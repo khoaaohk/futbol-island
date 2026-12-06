@@ -146,6 +146,7 @@ export const SOLO_CAM:Readonly<Record<string,{[v in View]?:{dt:number;phi:number
  footThighLadder:{side:{dt:-.17,phi:1.45}},
  toeBounce:{front:{dt:1.3,phi:1.45}},
  crossover:{front:{dt:.7,phi:1.4}},
+ toeStall:{front:{dt:.9,phi:1.4}},// night2: the stall rests on the same laces contact as laces keep-ups: the same low three-quarter
 };
 export const soloCamAngles=(id:string,v:View,sd:number)=>{const a=viewBase(v,sd),j=SOLO_CAM[id]?.[v];if(j){a.theta+=sd*j.dt;a.phi=j.phi;}return a;};
 /** (batch3a) a keyed camera move (Cam.arc.k): [dtheta, dphi] at progress p, smoothstep between the keys, held outside them */

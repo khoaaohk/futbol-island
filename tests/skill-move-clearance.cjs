@@ -273,7 +273,9 @@ function airTruth(k,side,run){
  const sk=SO.SOLO_SKILLS[k],clip=sk?.rep;if(!clip?.jug)return '';const J=clip.jug,TS=clip.seconds,{r,skin}=bean(process.env.RIG_ID||'a25-'+k),legs=r.profile.legs,sc=Math.abs(r.root.scale.y)||1,pr=.88+(legs-1)*.83;
  const cx=SO.createSoloCtx({legs,pelvisRest:pr,headTop:r.headTop!==undefined?r.headTop/sc:pr+1.01,ground:r.root.userData.beanBody?.ground??FT.CLASSIC_GROUND}),f=SO.createSoloFrame(),G=9.81;
  const at=p=>{SO.sampleSolo(clip,p,side,cx,f);return {...f.ball};},cts=clip.contacts.map(c=>c.p*TS),h=1/240,msgs=[];let worst=0;
- for(let t=h;t<TS-h;t+=h){if(cts.some(c=>Math.abs(c-t)<=h*1.01))continue;const a=at((t-h)/TS),b=at(t/TS),c=at((t+h)/TS),ax=(a.x-2*b.x+c.x)/h/h,ay=(a.y-2*b.y+c.y)/h/h,az=(a.z-2*b.z+c.z)/h/h,e=Math.max(Math.abs(ay+G),Math.abs(ax),Math.abs(az));if(e>worst)worst=e;
+ // (night2) a stall: the ball rests on the foot from the catch (a hold contact) to the pop: not a flight
+ const holds=clip.contacts.map((c,i)=>c.hold?[c.p*TS,(clip.contacts[i+1]?.p??1)*TS]:null).filter(Boolean);
+ for(let t=h;t<TS-h;t+=h){if(cts.some(c=>Math.abs(c-t)<=h*1.01)||holds.some(([a,b])=>t>=a-h*1.01&&t<=b+h*1.01))continue;const a=at((t-h)/TS),b=at(t/TS),c=at((t+h)/TS),ax=(a.x-2*b.x+c.x)/h/h,ay=(a.y-2*b.y+c.y)/h/h,az=(a.z-2*b.z+c.z)/h/h,e=Math.max(Math.abs(ay+G),Math.abs(ax),Math.abs(az));if(e>worst)worst=e;
   if(e>.05&&!msgs.length)msgs.push(`ball accelerates ${ax.toFixed(2)} ${ay.toFixed(2)} ${az.toFixed(2)} m/s^2 at p ${(t/TS).toFixed(3)} with no touch (one g down only)`);}
  let gaps=[];const inv=new T.Matrix4(),v=new T.Vector3(),cl=C.createClearance();
  for(const ct of clip.contacts){SO.sampleSolo(clip,ct.p,side,cx,f);for(let i=0;i<8;i++)r.update(0,0,DT,100+ct.p*TS,false,{facing:0,trick:f.pose});r.root.updateMatrixWorld(true);skin.sync();inv.copy(r.root.matrixWorld).invert();v.set(f.ball.x,f.ball.y,f.ball.z).applyMatrix4(inv);
@@ -359,7 +361,6 @@ const KNOWN={
  roulette:{fails:[],pen:0},
  elastico:{fails:[],pen:2},// b5: every check passes on all rig ids; the run-out touch presses 6 mm (A1 allows 8; this metric counts presses past 5 mm)
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
- toeStall:{fails:['A1', 'A5', 'A19'],pen:42},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
 };
 const A5TAB=process.argv.includes('--a5tab'),a5Rows=[],a22Rows=[],a24Rows=[];

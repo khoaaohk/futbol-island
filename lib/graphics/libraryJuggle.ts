@@ -23,7 +23,9 @@ export type JugglePart='laces'|'thigh';
 /** One touch of the cycle. `s` 1 = the trick foot, -1 = the other foot. `rise` = how far the ball's centre rises above where this
  *  touch meets it (the apex). `fx` 'atw': the same foot circles the ball (out, over the top, back under) in this touch's flight. */
 export type JuggleTouch={part:JugglePart;s:-1|1;rise:number;fx?:'atw'|'cross';/** (batch 4b) a LOW laces touch (toe bounce): the foot just off the grass */low?:boolean;
- /** (batch 4c) laces touch with the thigh this far forward of vertical (rad) instead of JUGGLE_LACES.hip: the ball met further out */hip?:number};
+ /** (batch 4c) laces touch with the thigh this far forward of vertical (rad) instead of JUGGLE_LACES.hip: the ball met further out */hip?:number;
+ /** (night2, toe stall) a STALL: the ball lands on the laces of the raised foot (ankle locked) and rests there this many seconds
+  *  (a small cushion dip as it lands), then the same foot pops it up with `rise` */hold?:number};
 /** Where a clip's apexes may sit (A25, tests/skill-move-clearance.cjs): bean landmarks, default knee .. chest. */
 export type JuggleLandmark='ankle'|'knee'|'chest'|'head';
 export type JuggleSpec={id:string;label:string;touches:readonly JuggleTouch[];/** forward lean of the torso (+ = forward) */lean?:number;
@@ -78,7 +80,7 @@ export function buildJuggle(spec:JuggleSpec,reps:number):JuggleClip{
  REF.pitch=spec.hipPitch??.02;const touches:JuggleTouch[]=[];for(let r=0;r<reps;r++)touches.push(...spec.touches);
  const n=touches.length,t:number[]=[],d:number[]=[];let T=0;
  for(let i=0;i<n;i++){const a=touches[i],b=touches[(i+1)%n];juggleContact(a.part,a.s,REF,tl,b0,a.low,a.hip);juggleContact(b.part,b.s,REF,tl,b1,b.low,b.hip);
-  t.push(T);const di=juggleFlight(b0.y,a.rise,b1.y);d.push(di);T+=di;}
+  t.push(T);const di=(a.hold??0)+juggleFlight(b0.y,a.rise,b1.y);d.push(di);T+=di;}
  const shift=t[n-1]+Math.sqrt(2*G*touches[n-1].rise)/G,at=t.map(x=>((x-shift)%T+T)%T).sort((x,y)=>x-y);
  return {spec,touches,t,d,T,shift,at};
 }
@@ -98,8 +100,15 @@ const flightAt=(J:JuggleClip,c:number)=>{let i=J.t.length-1;while(i>0&&J.t[i]>c)
 function ballAt(J:JuggleClip,c:number,side:number,o:V3){
  const n=J.t.length,i=flightAt(J,c),a=J.touches[i],b=J.touches[(i+1)%n],s=c-J.t[i],d=J.d[i];
  juggleContact(a.part,a.s*side,cc,kA,cA,a.low,a.hip);juggleContact(b.part,b.s*side,cc,kB,cB,b.low,b.hip);
- o.x=cA.x+(cB.x-cA.x)*s/d;o.z=cA.z+(cB.z-cA.z)*s/d;o.y=cA.y+((cB.y-cA.y)/d+G*d/2)*s-G*s*s/2;return i;
+ // (night2) a stall: the ball rests on the laces (riding the foot's cushion dip), then flies from the same point
+ const H=a.hold??0;if(s<H){o.x=cA.x;o.z=cA.z;o.y=cA.y+stallDip(s);return i;}
+ const u=s-H,e=d-H;
+ o.x=cA.x+(cB.x-cA.x)*u/e;o.z=cA.z+(cB.z-cA.z)*u/e;o.y=cA.y+((cB.y-cA.y)/e+G*e/2)*u-G*u*u/2;return i;
 }
+/** (night2) the stall's cushion: the foot (and the ball on it) gives STALL.dip m as the ball lands, back up over STALL.w s (smooth: the
+ *  ball arrives falling, the foot is moving down with it at the catch: -dip*pi/w m/s) */
+export const STALL={dip:.015,w:.55,/** balance wobble of the arms while the ball rests (rad, Hz) */wob:.13,hz:1.1};
+const stallDip=(s:number)=>s>=STALL.w?0:-STALL.dip*Math.sin(Math.PI*s/STALL.w);
 const tmpB:V3={x:0,y:0,z:0};
 /** One leg's ankle target at cycle time c: through its contacts, hovering (same-foot) or planted (another touch in between). */
 function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
@@ -120,10 +129,15 @@ function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
   else if(s>=D-up){const u=(s-(D-up))/up;o.x=herm(σL*REST.x,0,kB.x,0,u,up);o.y=herm(REST.y,0,kB.y,vB,u,up);o.z=herm(REST.z,0,kB.z,VFWD,u,up);o.toe=herm(0,0,kB.toe,0,u,up);}
   else{o.x=σL*REST.x;o.y=REST.y;o.z=REST.z;o.toe=0;}
   crossLeg(J,c,side,σL,o);return o.y;}
+ // (night2) after a stall touch the foot holds the contact pose (with the cushion dip) for the hold, then leaves as after a touch
+ const HA=A.hold??0;if(HA>0&&s<HA){o.x=kA.x;o.y=kA.y+stallDip(s);o.z=kA.z;o.toe=kA.toe;return o.y;}
+ // into a stall the foot arrives moving DOWN with the ball (the catch: -dip*pi/w m/s), not up through it
+ const vB2=B.hold?-STALL.dip*Math.PI/STALL.w:vB;
  // same foot again: hover low and a little back while the ball is up
- const h=D/2,hy=HOVER.y,hz=HOVER.z,hx=σL*HOVER.x;
- if(s<=h){const u=s/h;o.x=herm(kA.x,0,hx,0,u,h);o.y=herm(kA.y,vA,hy,0,u,h);o.z=herm(kA.z,VFWD,hz,0,u,h);o.toe=herm(kA.toe,0,HOVER.toe,0,u,h);}
- else{const u=(s-h)/h;o.x=herm(hx,0,kB.x,0,u,h);o.y=herm(hy,0,kB.y,vB,u,h);o.z=herm(hz,0,kB.z,VFWD,u,h);o.toe=herm(HOVER.toe,0,kB.toe,0,u,h);}
+ const h=(D-HA)/2,hy=HOVER.y,hz=HOVER.z,hx=σL*HOVER.x;
+ const sh=s-HA;
+ if(sh<=h){const u=sh/h;o.x=herm(kA.x,0,hx,0,u,h);o.y=herm(kA.y,vA,hy,0,u,h);o.z=herm(kA.z,VFWD,hz,0,u,h);o.toe=herm(kA.toe,0,HOVER.toe,0,u,h);}
+ else{const u=(sh-h)/h;o.x=herm(hx,0,kB.x,0,u,h);o.y=herm(hy,0,kB.y,vB2,u,h);o.z=herm(hz,0,kB.z,B.hold?0:VFWD,u,h);o.toe=herm(HOVER.toe,0,kB.toe,0,u,h);}
  // around the world: in this flight the same foot circles the ball (out, over the top, back under), clear of it
  if(A.fx==='atw'){const K=JUGGLE_ATW,w=atwW(s,D),q=sm((s-K.q0)/(D-K.q1)),ang=2*Math.PI*q,r=K.r;ballAt(J,c,side,tmpB);
   const x=tmpB.x+σL*(K.out+r*Math.sin(ang)),y=Math.max(.075,tmpB.y-r*Math.cos(ang)-K.lift),z=tmpB.z+K.z;
@@ -179,12 +193,14 @@ export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:T
  // arms out for balance, the arm on the lifted leg's other side a little forward
  // (batch 4c, audit dec5b: "the near arm hangs bent with a fist forward") wider and straighter: out to the sides like a tightrope walker
  for(let a=0;a<2;a++){const A=pose.arms[a],other=a===0?l1:l0;A.sx=-.08-.2*other;A.sz=1.15+.1*(a===0?l0:l1);A.el=-.28;A.w=1;}
+ // (night2) a stall: while the ball rests on the foot the arms keep balancing (small out-of-phase wobble; a held pose is never dead)
+ {const hs=J.touches[i].hold??0,s=cy-J.t[i];if(hs>0&&s<hs){const k=sm(s/.25)*(1-sm((s-(hs-.2))/.2));for(let a=0;a<2;a++){const ph=2*Math.PI*STALL.hz*s+a*Math.PI/2;pose.arms[a].sx+=k*STALL.wob*Math.sin(ph);pose.arms[a].sz+=k*STALL.wob*.6*Math.cos(ph);}pose.torsoRoll+=k*.025*Math.sin(2*Math.PI*STALL.hz*.5*s);}}
  // head follows the ball (the trick look, same law)
  const f=pose.pelvisPitch+pose.torsoPitch,dz=Math.max(.25,ball.z-pose.pelvisZ),eye=pose.pelvisY+.95*Math.cos(f);
  // (batch 4c, audit dec5b: the head barely turned) the full angle, a wider range
  pose.headPitch=clamp(Math.atan2(eye-ball.y,dz)-f,-.9,1);pose.headYaw=clamp(Math.atan2(ball.x,dz),-.7,.7);
  out.look.x=ball.x;out.look.y=ball.y;out.look.z=ball.z;out.air=true;out.contact=null;
- const s=cy-J.t[i];if(s<.02)out.contact=J.touches[i].part;
+ const s=cy-J.t[i],hs=J.touches[i].hold??0;if(s<.02||(hs>0&&s<hs+.02))out.contact=J.touches[i].part;
  return out;
 }
 
@@ -193,6 +209,9 @@ export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:T
 export function juggleDef(J:JuggleClip,id:string,label:string):TrickDef{
  const n=J.t.length,order=J.t.map((x,k)=>({k,at:wrap(x-J.shift,J.T)})).sort((a,b)=>a.at-b.at),beats:TrickBeat[]=[],starts:number[]=[];
  beats.push({c:'ground',s:0,d:order[0].at,h:0,st:'stand'});starts.push(0);
- order.forEach((o,j)=>{const tch=J.touches[o.k],end=j+1<n?order[j+1].at:J.T;starts.push(o.at);beats.push({c:tch.part,s:tch.s,d:end-o.at,h:tch.rise,st:'stand',...(tch.fx?{fx:tch.fx}:{})});});
+ order.forEach((o,j)=>{const tch=J.touches[o.k],end=j+1<n?order[j+1].at:J.T,H=tch.hold??0;
+  // (night2) a stall: the catch is a HOLD beat (not a counted touch), the pop off the foot H s later is the counted touch
+  if(H>0){starts.push(o.at);beats.push({c:tch.part,s:tch.s,d:H,st:'stand',hold:true});}
+  starts.push(o.at+H);beats.push({c:tch.part,s:tch.s,d:end-o.at-H,h:tch.rise,st:'stand',...(tch.fx?{fx:tch.fx}:{})});});
  return {id,label,purpose:label,category:'lower',beats,seconds:J.T,starts,pair:false,followSt:'stand'};
 }
