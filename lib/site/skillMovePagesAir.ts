@@ -113,7 +113,7 @@ const atw:MovePage={
  links:[
   {path:P('laces-keep-ups'),name:'Laces keep-ups',line:'Get to 20 of these first.'},
   {path:P('toe-bounce'),name:'Toe bounce',line:'The rung before: quick, low touches.'},
-  {path:P('crossover'),name:'Crossover',line:'The next rung: the other leg goes over the ball.'},
+  {path:P('crossover'),name:'Crossover',line:'The next rung: the other leg circles the ball.'},
   {path:P('toe-flick-up'),name:'Pull-back toe flick',line:'Start the trick without your hands.'},
   WEAK,CHALLENGE,GAME],
  play:{line:'On Futbol Island the freestyler Teo does around the world on the court, and your own player circles the ball once near the end of a juggling run when you use the Juggle ball button.',

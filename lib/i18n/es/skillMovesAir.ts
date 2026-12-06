@@ -129,7 +129,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   links:[
    {path:`${M}/laces-keep-ups`,name:'Dominadas con el empeine',line:'Llega primero a 20 de estas.'},
    {path:`${M}/toe-bounce`,name:'Toques de punta',line:'El escalón anterior: toques bajos y rápidos.'},
-   {path:`${M}/crossover`,name:'Cruce',line:'El siguiente escalón: la otra pierna pasa por encima del balón.'},
+   {path:`${M}/crossover`,name:'Cruce',line:'El siguiente escalón: la otra pierna rodea el balón.'},
    {path:`${M}/toe-flick-up`,name:'Levantar con la punta',line:'Empieza el truco sin usar las manos.'},
    DEBIL,RETO,JUEGO],
   play:{line:'En Futbol Island el freestyler Teo hace la vuelta al mundo en la cancha, y tu propio jugador rodea el balón una vez hacia el final de una serie de dominadas cuando usas “Juggle ball” (el botón de dominar).',
