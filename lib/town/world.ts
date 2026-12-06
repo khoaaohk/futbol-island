@@ -552,9 +552,15 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Benches (Dec 6 2026, benches job): every bench states its facing (lib/town/benchFacing.ts: 'auto' = the rule on its FINAL world
   // position, i.e. plus the district's later shift(), benchShift; or an override). yaw 0 = the sitter looks south (+z).
   /** The shift() still to come for the district being built (bench facing is decided at the bench's final spot). */
-  let benchShift={dx:0,dz:0};
-  function bench(x:number,z:number,face:BenchFace){const yaw=benchYaw(x+benchShift.dx,z+benchShift.dz,face);prop('bench',()=>seated(x,z,1.1,()=>benchParts(x,z,yaw)));}if(paceDue())yield;
-  function benchParts(x:number,z:number,yaw:number){
+  let benchShift={dx:0,dz:0},benchFrom=0;
+  // benches3 (Dec 6 2026): 'auto' counts a pitch only when no building built so far stands across the line to it (the district's own
+  // buildings from benchFrom on are still unshifted); tests/seat-view.cjs re-runs the rule on the finished world.
+  const benchSight=(x0:number,z0:number,x1:number,z1:number)=>{const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/.25);
+   for(let i=1;i<n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;for(let k=0;k<buildings.length;k++){const b=buildings[k],sx=k>=benchFrom?benchShift.dx:0,sz=k>=benchFrom?benchShift.dz:0;
+    if(Math.abs(x-b.x-sx)<=b.w/2&&Math.abs(z-b.z-sz)<=b.d/2)return true;}}return false;};
+  /** `from`: where a moved bench stood (same frame as x, z): the seeded scatter passes keep clearing that old 2 x 0.7 footprint (scatterFootprint.ts). */
+  function bench(x:number,z:number,face:BenchFace,from?:readonly [number,number]){const yaw=benchYaw(x+benchShift.dx,z+benchShift.dz,face,benchSight);prop('bench',()=>seated(x,z,1.1,()=>benchParts(x,z,yaw,from)));}if(paceDue())yield;
+  function benchParts(x:number,z:number,yaw:number,from?:readonly [number,number]){const ox=from?from[0]-x:0,oz=from?from[1]-z:0;
     const c=Math.cos(yaw),s=Math.sin(yaw),quarter=Math.abs(s)>.99,square=quarter||Math.abs(c)>.99;
     // footprint: 2 m long (local x), 0.7 m deep (local z); its axis-aligned extent for the grounding / depth passes
     const w=square?(quarter?.7:2):Math.abs(c)*2+Math.abs(s)*.7,d=square?(quarter?2:.7):Math.abs(s)*2+Math.abs(c)*.7;
@@ -564,8 +570,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const dx of [-.75,.75])part(.13,.5,.5,dx,.27,0,'#385a4e');
     // the collider turns with the bench: one box when it is square to the axes, else three short boxes along its length
     // (scatter passes: the pre-turn 2 x 0.7 footprint, scatterFootprint.ts)
-    if(square)obstacles.push(withScatterFootprint({x,z,w,d},{dx:0,dz:0,w:2,d:.7}));
-    else for(const t of [-.65,0,.65])obstacles.push(withScatterFootprint({x:x+t*c,z:z-t*s,w:.75,d:.75},t===0?{dx:0,dz:0,w:2,d:.7}:null));
+    // benches3 (Dec 6 2026): a turned bench is four boxes sized to its 0.7 m depth (was three 0.75 m boxes, which stood 0.35 m proud of
+    // the visible seat at 45°: a ball bounced short of it); the first carries the old footprint for the scatter passes.
+    if(square)obstacles.push(withScatterFootprint({x,z,w,d},{dx:ox,dz:oz,w:2,d:.7}));
+    else{const a=.7/(Math.abs(c)+Math.abs(s));for(const t of [-.75,-.25,.25,.75])obstacles.push(withScatterFootprint({x:x+t*c,z:z-t*s,w:a,d:a},t===-.75?{dx:ox+.75*c,dz:oz-.75*s,w:2,d:.7}:null));}
   }if(paceDue())yield;
   function planter(x:number,z:number){prop('planter',()=>seated(x,z,.8,()=>planterParts(x,z)));}
   function planterParts(x:number,z:number){
@@ -656,7 +664,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     obstacles.push({x,z:20,w:.15,d:50});
   }if(paceDue())yield;
   // Roof furniture stays outside all field markings and safety runoff.
-  for(const [x,z] of [[5,-7],[17,-7],[1,43]]){if(paceDue())yield;const n=town.children.length;bench(x,z,'auto');for(const child of town.children.slice(n)){if(paceDue())yield;child.position.y+=6;}}
+  for(const [x,z] of [[5,-7],[17,-7],[3,43]]){if(paceDue())yield;const n=town.children.length;bench(x,z,'auto',x===3?[1,43]:undefined);/* benches3: (1, 43) -> (3, 43): a floodlight mast stood 4 m in front */for(const child of town.children.slice(n)){if(paceDue())yield;child.position.y+=6;}}
   // Venue lettering belongs on the garage front, never across the roadside.
   box(20.4,1.65,.25,'#244d49',11,6.7,46.5);if(paceDue())yield;
   sign('PALM STREET FUTSAL',20,1.4,11,6.7,46.65,'#477c6a');
@@ -671,7 +679,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const a of assets.slice(start.asset)){a.x+=dx;a.z+=dz;}
     for(const a of surfaceAreas.slice(start.surface)){a.x+=dx;a.z+=dz;}
   };if(paceDue())yield;
-  const oldStart=checkpoint();benchShift={dx:-24,dz:155};
+  const oldStart=checkpoint();benchFrom=buildings.length;benchShift={dx:-24,dz:155};
   // Old Town: a dense quarter of taller stucco homes, arcades and intimate courtyards.
   const ox=24,oz=-65;
   const old:[number,number,number,number,number,string][]=[
@@ -686,7 +694,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Dec 6 2026 (benches job): both benches look north at the 7v7 now. The west one (x 21, world -3) moved to the other side of Wei's bench
   // (x 46, world 22): turned, it would have looked into the back of the ground's 8 m sign board 0.6 m away, and the gap by the goal is
   // taken by the gashapon and the vending machine.
-  for(const x of [39,46]){if(paceDue())yield;bench(x,-201.5,'auto');}
+  for(const x of [39,50]){if(paceDue())yield;bench(x,-201.5,'auto',x===50?[46,-201.5]:undefined);}/* benches3: the east one 4 m further east (world 26): at 22 the RAKE THE LEAVES job board (20.5, -49.5) and its compost bin stood in front */
   districtSign('COMMUNITY PARK',21,-202);
 
   // Trees and footways sit directly on the shared island lawn.
@@ -708,7 +716,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(let i=1;i<15;i++){if(paceDue())yield;const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_PENNANT,.288/* motion audit 2: .36 of its .8 m drop (the swing's radius; was .24) */,(px:number,py:number)=>[(top-py)/.8,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}
   }if(paceDue())yield;
 
-  const clubStart=checkpoint();benchShift={dx:-140,dz:125};
+  const clubStart=checkpoint();benchFrom=buildings.length;benchShift={dx:-140,dz:125};
   // Club Grounds: garden homes, tree-lined residential streets and a local clubhouse.
   const cx=100,cz=-35;if(paceDue())yield;
   const club:[number,number,number,number,number,string][]=[
@@ -815,7 +823,12 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   return {ferry,lockMaterial,updateFerry};};
   const staticRegion=function*(){
   for(const x of [272,328]){if(paceDue())yield;for(const z of [-270,-250,-229,-207]){if(paceDue())yield;tree(x,z);}}
-  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x,z);bench(x+3,z,'auto');}/* Dec 6: the two east benches look west at the 9v9 with their planter 3 m in front (a try at moving it behind them lost 2 props: see BENCHES-DEC6.md) */
+  // benches3 (Dec 6 2026): the four benches by the house fronts sat across the street from the 9v9 (27 m, houses and the road between):
+  // they moved to the pitch's verges, 3.5-4 m from the touchline between the street trees, and watch it (Bisi, Lan west; Mbali east, clear
+  // of the cone-setup job board at 185.5, -89); the planters stay by the houses. Pieter's (327, -176) stays by the Garden Café and looks
+  // south-west down the lawn at the roofs across it (the pitch is 26 m off behind the road). `from` = the old spot (scatterFootprint.ts).
+  const clubBenches:[number,number,number,number,BenchFace][]=[[249,-254,275.5,-254,'auto'],[351,-254,325,-254,'auto'],[248,-213.5,275.5,-213.5,'auto'],[350,-211,325,-222,'auto'],[327,-176,330,-176,'SW']];
+  for(const [x,z,bx,bz,face] of clubBenches){if(paceDue())yield;planter(x,z);bench(bx,bz,face,[x+3,z]);}
   districtSign('CLUB GROUNDS',316,-192);
 
   shift(clubStart,-140,125);
@@ -841,7 +854,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const x of [215.3,220.7])cylinder(.075,2.15,'#9d805b',x,1.075,-38.3);
   sign('POST-MATCH TABLES',6,.65,218,1.8,-38.22,'#477c6a');});if(paceDue())yield;
   obstacles.push({x:218,z:-38.3,w:6.2,d:.3});
-  const schoolStart=checkpoint();benchShift={dx:-230,dz:80};
+  const schoolStart=checkpoint();benchFrom=buildings.length;benchShift={dx:-230,dz:80};
   // Eleven Park: a formal high-school campus with bigger club buildings and supporter cafés.
   const ex=15,ez=80;if(paceDue())yield;
   const eleven:[number,number,number,number,number,string][]=[
@@ -1245,7 +1258,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const knockoutSign=sign('ROOFTOP KNOCKOUT',22,1.5,ar.x+ar.w/2+.13,7.8,ar.z,'#294f43','#f4cc7c');knockoutSign.rotation.y=Math.PI/2;
 
 
-  const hubStart=checkpoint();benchShift={dx:-105,dz:65};if(paceDue())yield;
+  const hubStart=checkpoint();benchFrom=buildings.length;benchShift={dx:-105,dz:65};if(paceDue())yield;
   // Shared civic centre: the existing square and arcade, moved between all four cities.
   const sx=130,sz=-118;
   box(57,.045,33,'#c1b699',60+sx,.005,18+sz);tintGroundMesh(box(54,.045,30,'#eddfbb',60+sx,.035,18+sz),'path');
@@ -1400,7 +1413,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const dx of [-.5,.45])put(new T.IcosahedronGeometry(.13,0),'#f4cc7c',x+dx,1.2,-46.7);});
     obstacles.push({x,z:-46.8,w:2.4,d:1.1});
   }if(paceDue())yield;
-  bench(71,-46.8,'auto')/* 8 m from the street court: it watches the court */;planter(63,-49);planter(114,-49);
+  bench(71,-46.8,{toward:BENCH_SQUARE})/* benches3: looks at the square again (as live; 'auto' turned it to the court through the Konbini front and its machines 4 m away) */;planter(63,-49);planter(114,-49);
 
 
   // Tall bushes frame the west/high end of the landing ramp; the jump clears their tops.
@@ -1507,7 +1520,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // The level paved forecourt meets the dock directly; no bridge or interior rails.
   sign('FERRY DOCK',12,1.8,222,4.2,190.1,'#294f43','#f4cc7c');if(paceDue())yield;
   for(const x of [216,228]){if(paceDue())yield;cylinder(.1,4.4,'#9d805b',x,2.2,190);}
-  for(const z of [196,202]){if(paceDue())yield;bench(213,z,'S');planter(216,z);}
+  for(const z of [196,202]){if(paceDue())yield;bench(213,z===202?200:z,'S',z===202?[213,202]:undefined);planter(216,z);}/* benches3: Seo-yeon's bench 2 m back from the Dockside Kick cage (her knees were 0.5-1 m from its net) */
   // Moored passenger ferry, animated by the existing island frame loop.
   const {ferry,lockMaterial,updateFerry}=yield* ferryBlock();
   for(const z of [193,205]){if(paceDue())yield;line(new T.Vector3(237,.7,z),new T.Vector3(242,1,z),.045,'#9d805b');}
@@ -1577,7 +1590,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(-16,-138.5,41);      // park approach meets its existing street at z -118.
   house(78,-146,14,12,7,'PARK LIBRARY',0);house(78,-126,14,12,6,'COMMUNITY WORKSHOP',1);
   path(80,-110,24,16);path(63,-108,20,4);if(paceDue())yield;
-  table(76,-108);table(85,-108);bench(78,-103,'S');planter(70,-104);planter(89,-115);tree(92,-107);
+  table(76,-108);table(85,-108);bench(78,-103,'N')/* benches3: looks at the library square's café tables (south was an empty lawn) */;planter(70,-104);planter(89,-115);tree(92,-107);
   // Pier trading rooms frame the school-to-water route; the middle stays open.
   for(const [x,label] of [[99,'PIER BAKERY'],[118,'COAST CAFÉ']] as [number,string][]){if(paceDue())yield;house(x,181,12,9,5,label,2);}
   // The History Museum and its west wing ("L shape building", Oct 3 2026), restyled Oct 10 2026 as a modern art museum to match

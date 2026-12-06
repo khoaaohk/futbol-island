@@ -18,7 +18,7 @@ import {buildGridTerrain} from './coralCayTerrain';
 import {effectiveTier,LOWEST_TIER} from '../graphics/heatTier';
 import {ISLAND_SUN_POSITION} from '../graphics/islandLighting';
 import {inCafeClear} from './seasideCafe';
-import {LOUNGER,SET_LOUNGER,loungerBack} from './beachLoungers';
+import {LOUNGER,SET_LOUNGER,loungerBack,caySetSign,caySetNudge,CAY_SET_SEATS} from './beachLoungers';import {withScatterFootprint} from './scatterFootprint';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {tintGroundMesh} from '../graphics/groundTint';
 import {surfOn} from './surfaceEdges';
@@ -27,6 +27,9 @@ import {softOn,softLow,pebbleGeometry} from '../graphics/softBox';
 import {hutWall,thatchRoof,hutDoor,hutWindow,onDrum,type HutPart} from './thatchHut';
 import {islandArch,ARCH_LANTERN_COLOR} from './islandArch';
 /** Polish Nov 27 2026: the welcome arch's paper lanterns (x, centre y, z, road height) for world.ts's night glows. */
+/** The Coral Cay's built-in benches as seats (tests/seat-view.cjs): the Konbini bench and the beach court's two team benches (look north at the court). */
+export const CAY_BENCH_SEATS:{x:number;z:number;yaw:number}[]=[];
+const cayBenchSeat=(x:number,z:number,yaw:number)=>{if(!CAY_BENCH_SEATS.some(b=>b.x===x&&b.z===z))CAY_BENCH_SEATS.push({x,z,yaw});};
 export const CAY_ARCH_LANTERNS:{x:number;y:number;z:number;floor:number}[]=[];
 const m0Lift=(x:number,z:number)=>cayGround(x,z);
 import {seawallX,seawallPier} from './eastCoast';
@@ -295,7 +298,10 @@ export function* buildCoralCay__steps(t:CayTools){
   // for the two gashapon capsule machines (Nov 8 2026, lib/gashapon/machines.ts), which stand flush west of the doors.
   // Bench in front of the west window, facing the roundabout: 2 m further west since Nov 8 2026, so the gashapon pair's buying
   // spot in front of them stays clear.
-  {const bx=x-5.4,bz=front+2.2;prop('bench',()=>{box(2.2,.1,.55,'#a67d55',bx,.48,bz);box(2.2,.45,.08,'#a67d55',bx,.78,bz-.25);for(const ex of [-.9,.9])box(.1,.45,.5,'#385a4e',bx+ex,.23,bz);});obstacles.push({x:bx,z:bz,w:2.2,d:.7});}
+  // benches3 (Dec 6 2026, bench audit S056): it looked south at the roundabout's carriageway 4.6 m away with its back to the shop; it
+  // turns to look west along the shop-front pavement (the sitter watches people come in off the causeway), backrest on the east side.
+  // The collider turns with it; the seeded scatter passes keep its old 2.2 x 0.7 footprint (scatterFootprint.ts).
+  {const bx=x-5.4,bz=front+2.2;cayBenchSeat(bx,bz,-Math.PI/2);prop('bench',()=>{box(.55,.1,2.2,'#a67d55',bx,.48,bz);box(.08,.45,2.2,'#a67d55',bx+.25,.78,bz);for(const ez of [-.9,.9])box(.5,.45,.1,'#385a4e',bx,.23,bz+ez);});obstacles.push(withScatterFootprint({x:bx,z:bz,w:.7,d:2.2},{dx:0,dz:0,w:2.2,d:.7}));}
   // Chalkboard A-frame at the east corner, past the drinks machine (clear of the machines' buying spots): the day's refuel pick.
   {const cx=x+K.w/2+.7,cz=front+1.6;prop('sign',()=>{for(const dz of [-.16,.16]){const leg=box(.72,1.05,.05,'#384443',cx,.5,cz+dz);leg.rotation.x=dz>0?-.28:.28;}
    sign('WATER + FRUIT',.6,.34,cx,.62,cz+.33,'#384443','#fff4dc');});obstacles.push({x:cx,z:cz,w:.8,d:.6});}
@@ -306,14 +312,17 @@ export function* buildCoralCay__steps(t:CayTools){
   if(softOn())box(K.w+.1,1.3,K.d+.1,'#b49d78',x,-.55,z).userData.skipRoofObstacle=true;
   buildings.push({x,z,w:K.w,d:K.d,height:4.52,name:'CORAL CAY KONBINI'});obstacles.push({x,z,w:K.w,d:K.d});}if(paceDue())yield;
  // ---- Shared beach props.
- function umbrella(x:number,z:number,i:number){
+ function umbrella(x0:number,z0:number,i:number){
+  const NS=caySetSign(x0,z0),nudge=caySetNudge(x0,z0),x=x0+nudge.dx,z=z0+nudge.dz,moved=nudge.dx!==0||nudge.dz!==0;if(!CAY_SET_SEATS.some(u=>u.x===x&&u.z===z))CAY_SET_SEATS.push({x,z,s:NS});
   const lPad=(w:number,h:number,len:number,c:string,x:number,y:number,z:number):Mesh[]=>{const L=loungerPad(w,h,len,y);if(!L)return [box(w,h,len,c,x,y,z)];const sh=!(h<=.2&&y<.2),bm=put(L.base.g,LOUNGER_WOOD,x,L.base.y,z),cm=put(L.cushion.g,c,x,L.cushion.y,z);bm.castShadow=true;cm.castShadow=sh;/* batch keys as before: the base joins the umbrella pole's batch, the cushion the old pad's */return [bm,cm];},
    lBack=(w:number,h:number,len:number,c:string,x:number,y:number,z:number)=>{const g=loungerBackGeo(w,h,len);return g?put(g,c,x,y,z):box(w,h,len,c,x,y,z);},
    lTowel=(w:number,d:number,c:string,x:number,z:number)=>{const t=towelGeo(w,d);if(!t)return box(w,.015,d,c,x,.008,z);const m=put(t.g,c,x,t.y,z);m.castShadow=false;return m;};// Rail + beach props (owner 185): puffy cushions on rounded bases, padded backrests, puffy mats
   assets.push({kind:'beach-umbrella',x,z,w:.25,d:.25,visualW:4.2,visualD:4.2});
   cylinder(.055,2.7,'#9d805b',x,1.35,z);const canopy=put(new T.ConeGeometry(2.1,.7,10),i%2?'#477c6a':'#bd7657',x,2.8,z);canopy.rotation.y=i*.4;
-  const targets:Mesh[]=[];canopy.userData.umbrellaTargets=targets;obstacles.push({x,z,w:.25,d:.25});
-  for(const dx of [-1.1,1.1]){targets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+1.2));const bk=loungerBack(z+SET_LOUNGER.padDz-SET_LOUNGER.padLen/2,SET_LOUNGER.top),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */targets.push(back);obstacles.push({x:x+dx,z:z+1,w:.8,d:2.5});}
+  const targets:Mesh[]=[];canopy.userData.umbrellaTargets=targets;obstacles.push(moved?withScatterFootprint({x,z,w:.25,d:.25},{dx:-nudge.dx,dz:-nudge.dz,w:.25,d:.25}):{x,z,w:.25,d:.25});
+  // benches3 (Dec 6 2026): sets on the south sand that looked inland are mirrored (NS -1, beachLoungers.ts CAY_MIRRORED_SETS) like North
+  // Beach; their lounger colliders keep the old footprint for the seeded scatter passes (scatterFootprint.ts).
+  for(const dx of [-1.1,1.1]){targets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+NS*1.2));const bk=loungerBack(z+NS*(SET_LOUNGER.padDz-SET_LOUNGER.padLen/2),SET_LOUNGER.top,NS),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt*NS;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */targets.push(back);obstacles.push(NS<0||moved?withScatterFootprint({x:x+dx,z:z+NS,w:.8,d:2.5},{dx:-nudge.dx,dz:1-NS-nudge.dz,w:.8,d:2.5}):{x:x+dx,z:z+1,w:.8,d:2.5});}
   const towel=lTowel(1.1,1.7,i%2?'#d69b61':'#8b9e6b',x+3,z+1);towel.rotation.y=.15*i;targets.push(towel);
  }if(paceDue())yield;
  function lifeguardChair(x:number,z:number){prop('post',()=>lifeguardChairParts(x,z));}if(paceDue())yield;
@@ -464,7 +473,7 @@ export function* buildCoralCay__steps(t:CayTools){
   for(const o of [{x:(gx+back)/2,z:K.z-gw,w:1.5,d:.14},{x:(gx+back)/2,z:K.z+gw,w:1.5,d:.14},{x:back,z:K.z,w:.14,d:K.goalWidth}])obstacles.push(o);
  }if(paceDue())yield;
  // Team benches face the pitch behind the substitution zone; low bleachers beyond them.
- for(const dx of [-6,6]){if(paceDue())yield;const x=K.x+dx,z=K.z+halfW+3.4;prop('bench',()=>{box(4,.12,.65,'#a67d55',x,.55,z);box(4,.5,.09,'#a67d55',x,.9,z+.28);for(const ex of [-1.5,1.5])box(.13,.5,.5,'#385a4e',x+ex,.26,z);});obstacles.push({x,z,w:4,d:.8});}if(paceDue())yield;
+ for(const dx of [-6,6]){if(paceDue())yield;const x=K.x+dx,z=K.z+halfW+3.4;cayBenchSeat(x,z,Math.PI);prop('bench',()=>{box(4,.12,.65,'#a67d55',x,.55,z);box(4,.5,.09,'#a67d55',x,.9,z+.28);for(const ex of [-1.5,1.5])box(.13,.5,.5,'#385a4e',x+ex,.26,z);});obstacles.push({x,z,w:4,d:.8});}if(paceDue())yield;
  for(let row=0;row<3;row++){if(paceDue())yield;const h=.4+row*.4,z=K.z+halfW+7.2+row;box(24,h,.95,'#d2bc94',K.x,h/2,z);for(let x=K.x-11.5;x<=K.x+11.5;x+=1)box(.7,.1,.7,'#477c6a',x,h+.05,z);}if(paceDue())yield;
  obstacles.push({x:K.x,z:K.z+halfW+8.2,w:24,d:3});if(paceDue())yield;
  // Court scoreboard (it replaced the Beach Soccer Club building, removed at the user's request): a sturdy stucco wall

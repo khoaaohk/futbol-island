@@ -22,6 +22,19 @@ export const CAY_SUNBATHER_UMBRELLA={x:599.4993,z:-247.887} as const;
 /** Dec 6 2026 (benches2, owner: seats face the view): the North Beach sets are mirrored about the umbrella (sign -1): pads north of
  *  it, the backrest at the south (head) end, so a sunbather lies looking north out to sea. The Coral Cay sets keep sign +1. */
 export const NORTH_SET_SIGN=-1 as const;
+/** benches3 (Dec 6 2026, independent bench audit S121-S124): four Coral Cay beach-ring sets on the south sand looked inland at the grass
+ *  and huts with the sea behind them; mirrored like North Beach (sign -1: pads north of the umbrella, sunbathers look north to sea).
+ *  Umbrella positions as the ring builds them (coralCayWorld.ts, every 17th shore point), matched within 0.5 m. Luana's set is one. */
+export const CAY_MIRRORED_SETS:readonly {x:number;z:number}[]=[{x:543.7193,z:-244.2929},{x:599.4993,z:-247.887},{x:651.6145,z:-253.2785},{x:662.1979,z:-219.8287}];
+/** The lounger-set sign for a Coral Cay umbrella at (x, z): -1 = mirrored (looks north), 1 = as built. */
+export const caySetSign=(x:number,z:number):1|-1=>CAY_MIRRORED_SETS.some(u=>Math.hypot(u.x-x,u.z-z)<.5)?-1:1;
+/** benches3: Coral Cay sets moved a little (umbrella as built -> + dx, dz; the scatter passes keep the old footprint):
+ *  S117 out from under the Island Line viaduct (a trestle post stood 1.5 m in front), S119 off the court scoreboard's back wall,
+ *  S124 clear of the palm its mirrored pads would have stood on. */
+export const CAY_SET_NUDGE:readonly {x:number;z:number;dx:number;dz:number}[]=[{x:344,z:-218.5,dx:-1.5,dz:-2},{x:687,z:-198,dx:1.5,dz:0},{x:662.1979,z:-219.8287,dx:2.5,dz:0}];
+export const caySetNudge=(x:number,z:number)=>CAY_SET_NUDGE.find(u=>Math.hypot(u.x-x,u.z-z)<.5)??{dx:0,dz:0};
+/** Every Coral Cay lounger set as built (umbrella x, z after any nudge; s = its sign): tests/seat-view.cjs. */
+export const CAY_SET_SEATS:{x:number;z:number;s:1|-1}[]=[];
 /** The backrest centre (y, z) for a pad whose head end is at `headZ` with its top at `top`; `s` -1 = a mirrored set (foot to the north). */
 export const loungerBack=(headZ:number,top:number,s:1|-1=1)=>({y:top+LOUNGER.backDy,z:headZ+s*LOUNGER.backDz});
 type Spot={x:number;z:number;yaw:number;top:number};
@@ -32,5 +45,5 @@ export const SUNBATHERS={
  aroha:onSet(NORTH_BEACH_UMBRELLAS[1],0,NORTH_SET_SIGN),
  fatou:onSet(NORTH_BEACH_UMBRELLAS[3],0,NORTH_SET_SIGN),
  tama:onPalm(PALM_COAST_UMBRELLAS[1]),
- luana:onSet(CAY_SUNBATHER_UMBRELLA,0),
+ luana:onSet(CAY_SUNBATHER_UMBRELLA,0,caySetSign(CAY_SUNBATHER_UMBRELLA.x,CAY_SUNBATHER_UMBRELLA.z)),
 } as const satisfies Record<string,Spot>;

@@ -99,7 +99,8 @@ t('every lying islander is on a lounger pad under an umbrella, head at the backr
   const pad=pads.find(p=>inRect(p,d.x,d.z,-.05));assert(pad,`${d.id} (${d.x}, ${d.z}) on a lounger pad`);
   assert(umbrellas.some(u=>Math.hypot(u.x-d.x,u.z-d.z)<2.6),`${d.id} under an umbrella`);
   // Dec 6 2026 (benches2): the North Beach sets are mirrored (Lg.NORTH_SET_SIGN -1): foot to the north, the sunbather looks out to sea (yaw π)
-  const north=['folk-aroha','folk-fatou'].includes(d.id),sg=north?Lg.NORTH_SET_SIGN:1;assert.equal(Lg.NORTH_SET_SIGN,-1);
+  // benches3: Luana's Coral Cay set is mirrored too (Lg.CAY_MIRRORED_SETS: it looked inland, the sea behind it)
+  const north=['folk-aroha','folk-fatou','folk-luana'].includes(d.id),sg=north?(d.id==='folk-luana'?Lg.caySetSign(Lg.CAY_SUNBATHER_UMBRELLA.x,Lg.CAY_SUNBATHER_UMBRELLA.z):Lg.NORTH_SET_SIGN):1;assert.equal(Lg.NORTH_SET_SIGN,-1);assert.equal(Lg.caySetSign(Lg.CAY_SUNBATHER_UMBRELLA.x,Lg.CAY_SUNBATHER_UMBRELLA.z),-1);
   assert.equal(d.workYaw,north?Math.PI:0,`${d.id} lies along the lounger, feet to its foot`);
   assert(typeof d.lounger==='number'&&d.lounger>.15,`${d.id} knows the pad height`);
   const head=pad.z-sg*pad.d/2;assert(sg*(d.z-head)>.4&&sg*(d.z-head)<1.1,`${d.id} hips just below the backrest`);}

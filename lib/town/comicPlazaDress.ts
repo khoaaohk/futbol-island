@@ -99,7 +99,7 @@ export const TOWN_SQUARE:PlazaDef={id:'town-square',density:1,x:85,z:-35,w:54,d:
   // south side: the Kick-Off Clock by the entrance, beds, a bench
   ['clock',98.7,-22.4,0],['bed',86,-21.15,0,9,1.2],['bed',108.6,-21.15,0,5,1.2],['bench',87.6,-22.7,P,2,1],['bin',90.6,-22.7,0,1,0],['tree',91.9,-25.3,0,5.2,1],['pigeons',100.4,-24.2,0,5,1],
   // north side: notice pillar, busker, bikes, arcade pots
-  ['pillar',91,-44.6,.2],['busker',96.6,-41.2,0],['board',94.8,-40.5,.25,2],['tree',97.6,-44.3,0,5.8,0],['bench',99.4,-47.2,0,0,2]/* Dec 6: 1.4 m east: the tree in its grate stood 2.9 m straight in front (now 3.4 m, 32° aside; the Arcade door keeps its 2.6 m) */,['bin',106.3,-46.4,0,0,2],
+  ['pillar',91,-44.6,.2],['busker',96.6,-41.2,0],['board',94.8,-40.5,.25,2],['tree',97.6,-44.3,0,5.8,0],['bench',99.4,-47.2,.35,0,2]/* benches3: turned 20° east: the grate tree's trunk was 3.2 m ahead at the cone's edge (now 50° aside) *//* Dec 6: 1.4 m east: the tree in its grate stood 2.9 m straight in front (now 3.4 m, 32° aside; the Arcade door keeps its 2.6 m) */,['bin',106.3,-46.4,0,0,2],
   ['bikes',80.3,-48.2,0,3],['pot',101.2,-51.6,0,5,2],['pot',104.8,-51.6,0,5,0],
   // east side
   ['tree',104.6,-30.9,0,5.4,2],['bench',107.5,-32.3,0,2,0]/* Dec 6: 2.8 m east: the tree's trunk stood 1.4 m in front of its knees (now 3.2 m, 64° aside; north is the east walk) */,['lamp',100.6,-27.6,0,1,2],['lamp',109.7,-42.2,P/2,2,3],['pot',111.2,-32.3,0,2,1],['pot',110.4,-31.9,0,0,3],['pigeons',106.5,-41.6,0,3,.6],['bed',111.3,-40.6,P/2,3.6,1.1],['bed',58.75,-30.9,P/2,3,1.1],
