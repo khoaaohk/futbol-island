@@ -1126,7 +1126,7 @@ const PI=Math.PI;
 const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // blocks the pass: closes on the side the pass would go (across the body, away from the kicking foot) and lunges to block it; the attacker drags the ball behind and turns away;
   // the defender recovers and chases late, facing the way the attacker went.
-  cruyffTurn:{keys:[[0,.18,1.2,PI,'set'],[.2,.3,1.55,PI,'set'],[.34,.5,1.85,PI-.3,'lunge'],[.46,.5,1.85,PI-.3,'lunge'],[.58,.4,1.8,PI,'set'],[.8,.2,1.6,PI+.6,'chase'],[1,-.05,1.4,PI+1.2,'chase']]}, // (b3c) backs off as he comes, blocks the pass toward the kicking side (the fake), turns late and chases
+  cruyffTurn:{keys:[[0,.18,1.2,PI,'set'],[.2,.3,1.45,PI,'set'],[.34,.45,1.62,PI-.3,'lunge'],[.46,.45,1.62,PI-.3,'lunge'],[.58,.38,1.6,PI,'set'],[.8,.2,1.5,PI+.6,'chase'],[1,-.05,1.4,PI+1.2,'chase']]}, // (b3c) backs off as he comes, blocks the pass toward the kicking side (the fake), turns late and chases
   // square on, waiting: bites on the step-over (weight to the fake side), then turns late and chases the other way.
   stepover:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.85,PI,'set'],[.42,.2,1.85,PI-.05,'lean+'],[.6,.24,1.84,PI,'lean+'],[.78,.2,2.02,PI+.4,'set'],[.88,.14,2.24,PI+1.1,'chase'],[1,.1,2.27,PI+1.3,'chase']]},
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
@@ -1148,7 +1148,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // presses you close from the front, on the side away from the spin, and stabs a foot at the ball as the sole takes it; the
   // spin puts the attacker's back between them and the ball, then the attacker comes out on the other side and goes past; the
   // defender turns late and chases.
-  roulette:{keys:[[0,-.5,1.95,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.55,.85,PI-1.6,'chase'],[1,0,.6,PI-2.8,'chase']]},
+  roulette:{keys:[[0,-.4,1.38,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.55,.85,PI-1.6,'chase'],[1,0,.6,PI-2.8,'chase']]},
   // square on and close: leans with the outside touch (weight to +x, the way the ball goes first), the inside touch snaps
   // the ball back the other way; the defender turns late and chases across.
   elastico:{keys:[[0,0,1.7,PI,'set'],[.28,.08,1.44,PI,'set'],[.44,.5,1.36,PI-.05,'lean+'],[.54,.62,1.36,PI,'lean+'],[.66,.6,1.4,PI+.4,'set'],[.84,.5,1.46,PI+1.1,'chase'],[1,.4,1.5,PI+1.3,'chase']]},
@@ -1157,7 +1157,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // (batch3d) re-placed ~2.2-3.4 m out so it is ON STAGE beside the bean (not behind him, not off the edge) and drawn solid
   // (>= 45 %) from frame 0 to 0.3 s after the cut, both feet, both phones: it closes down on the standing side, steps across and
   // LUNGES out at the shot on the downswing (.42), is stuck there through the cut and turns to chase the other way as it fades.
-  fakeShot:{keys:[[0,-.6,2.3,PI,'set'],[.28,-.55,2.2,PI,'set'],[.32,-.5,2.3,PI-.1,'set'],[.35,-.38,2.75,PI-.2,'set'],[.39,.1,2.7,PI-.4,'set'],[.425,.4,1.7,PI-.5,'lunge'],[.45,.32,1.36,PI-.5,'lunge'],[.5,.36,1.38,PI-.5,'lunge'],[.55,.62,1.9,PI-.3,'set'],[.61,1.1,2.35,PI-.1,'set'],[.67,1.38,2.5,PI,'set'],[.72,1.3,2.15,PI+.3,'set'],[.84,1.4,2.3,PI+.9,'chase'],[1,1.3,2.5,PI+1.1,'chase']]},
+  fakeShot:{keys:[[0,-.75,2.3,PI,'set'],[.28,-.72,2.2,PI,'set'],[.32,-.62,2.3,PI-.1,'set'],[.35,-.38,2.75,PI-.2,'set'],[.39,.1,2.7,PI-.4,'set'],[.425,.4,1.7,PI-.5,'lunge'],[.45,.32,1.36,PI-.5,'lunge'],[.5,.36,1.38,PI-.5,'lunge'],[.55,.62,1.9,PI-.3,'set'],[.61,1.1,2.35,PI-.1,'set'],[.67,1.38,2.5,PI,'set'],[.72,1.3,2.15,PI+.3,'set'],[.84,1.4,2.3,PI+.9,'chase'],[1,1.3,2.5,PI+1.1,'chase']]},
   // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.
