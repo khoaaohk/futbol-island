@@ -62,6 +62,21 @@ const ADDED_EN:Record<string,Added>={
    {q:'Can the goalkeeper pick up a back pass outside the penalty area?',a:'No, but that is not the back pass rule: outside their own penalty area the goalkeeper may never use hands, like any field player. A handball there is a direct free kick.'},
    {q:'Can a goalkeeper catch a back pass that a teammate volleys?',a:'No. A volley is still a deliberate kick, so the keeper has to play it with the feet, chest or head.'}]},
 
+ '/learn/soccer-positions/center-back':{date:'2026-12-05',
+  sections:[{id:'back-four-three-five',title:'Center back in a back four, a back three and a back five',
+   intro:'How many center backs a team uses depends on its back line. The job stays the same, guarding the middle in front of the goal, but who covers whom changes.',
+   head:['Back line','Center backs','How they share the work'],
+   rows:[['Back four (4-3-3, 4-4-2)','Two','One goes to the ball, the other stays behind and covers. Fullbacks guard the sides.'],
+    ['Back three (3-5-2)','Three','The middle one covers and talks. The outside two may step out wide to close down a winger.'],
+    ['Back five','Three, with two wingbacks','The wingbacks drop in next to the center backs, so the line of five can cover the whole width.'],
+    ['9v9 (3-2-3)','One','One center back between two outside backs, who tuck in when the ball is on the far side.'],
+    ['7v7 (2-3-1)','Two defenders','Each defender is a center back and a fullback at once.']],
+   paras:['On a team sheet a back four’s center backs are often written LCB and RCB: left center back and right center back. Many coaches put a left-footed player at LCB, because the first pass to the left side is easier with the left foot.',
+    'Worked example: in a back four the ball is on the right side. The right center back steps toward the striker who is receiving the ball. The left center back moves across and a little deeper, so if the striker turns and gets past, a second defender is waiting.'],
+   links:[{path:'/learn/soccer-positions/types-of-defenders',name:'Types of defenders'},{path:'/learn/soccer-positions/fullback',name:'The fullback'},{path:'/learn/soccer-positions/wingback',name:'The wingback'},{path:'/learn/soccer-formations/11v11-3-5-2',name:'The 3-5-2 formation'}]}],
+  faq:[{q:'How many center backs are on a soccer team?',a:'Usually two in a back four and three in a back three or back five. In 9v9 a 3-2-3 has one center back, and in 7v7 the two defenders share the center back job.'},
+   {q:'What do LCB and RCB mean?',a:'Left center back and right center back: the two center backs of a back four, named after the side of the middle they play on.'},
+   {q:'Do center backs go up for corners?',a:'Often, yes. Center backs are usually good in the air, so many teams send one or two forward for corners and free kicks near the goal, while others stay back to guard against a counterattack.'}]},
 };
 
 export const ADDED:Readonly<Record<string,Added>>={...ADDED_EN,...ADDED_ES};
