@@ -92,7 +92,8 @@ const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces
 const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.13},{part:'laces',s:1,rise:.68},{part:'thigh',s:-1,rise:.13},{part:'laces',s:-1,rise:.68}],lean:-.2,hipPitch:-.3};
 /** (batch 4b) tiny low taps foot to foot: the ball between ankle and knee height */
 const BOUNCE:JuggleSpec={id:'jugBounce',label:'Toe bounce',touches:[{part:'laces',s:1,rise:.12,low:true},{part:'laces',s:-1,rise:.12,low:true}],lean:.1,apexRange:['ankle','knee']};
-/** (air2) a pop (the trick foot goes straight down), the OTHER leg goes up the inside, over the top and out, round and under the ball
+/** (air2) a pop (the trick foot goes straight down), the OTHER leg goes up on its own side of the ball, over the top ACROSS the body
+ *  (toward the standing foot: the legs cross; night2 truth table, Dec 5), round and under the ball
  *  and touches it (JUGGLE_CROSS), then one touch with the trick foot before the next pop (was: a full circle back to the grass) */
 const CROSS:JuggleSpec={id:'jugCross',label:'Crossover',touches:[{part:'laces',s:1,rise:.44,fx:'cross'},{part:'laces',s:-1,rise:.42},{part:'laces',s:1,rise:.42}],lean:.04};
 const LACES:JuggleSpec={id:'jugLaces',label:'Laces keep-ups',touches:[{part:'laces',s:1,rise:.42}],lean:.07};
@@ -194,12 +195,12 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [3,-.08,'Same rhythm','Tap, tap, tap: try to make every touch the same height and the same beat.',0],
    [5,-.08,'Count them','Count each touch out loud. 6 in a row is a good start, then 12, then 20.',0]])),
   loop:jclip(BOUNCE,10,()=>LOOP_STEP('Tap, tap, tap','Tiny touches, foot to foot. Count each one out loud.'))},
- crossover:{id:'crossover',label:'Crossover',teach:'Pop the ball up, put that foot down, and take your OTHER leg over the top of the ball from the inside out, then round and under it to touch it up.',view:'front',
+ crossover:{id:'crossover',label:'Crossover',teach:'Pop the ball up, put that foot down, and swing your OTHER leg over the top of the ball across your body (your legs cross), then back under it to touch it up.',view:'front',
   rep:jclip(CROSS,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
    [0,-.12,'Pop it up','Meet it on the laces of your first foot and send it straight up to about your waist. Put that foot straight back down: now you stand on it.',0],
-   [0,.1,'Over the top','Lift your OTHER leg on the inside of the ball and take it over the top, from the inside out, without touching it. Lean back a little.',.28],
-   [1,-.14,'Round and touch','That leg comes down the outside, back under the ball, and touches it up on its laces before it drops below your knee.',0],
+   [0,.1,'Over the top','Lift your OTHER leg on its own side of the ball and swing it over the top, across your body toward your standing foot. Your legs cross. Lean back a little.',.28],
+   [1,-.14,'Round and touch','That leg comes down beside your standing foot, swings back under the ball and touches it up on its laces before it drops below your knee.',0],
    [2,-.12,'First foot again','Put it down. Your first foot touches the ball up once more, then you pop it for the next one.',0],
    [3,-.12,'Count them','Pop, over the top, touch: that is one crossover. Can you do 3 in a row?',.28]])),
   loop:jclip(CROSS,6,()=>LOOP_STEP('Keep it going','Pop it up, the other leg goes over the top and touches it, then one touch with your first foot. Count your touches out loud.'))},
