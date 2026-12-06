@@ -173,9 +173,9 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   answer:'Para hacer dominadas de pie a muslo, recibe con la parte plana de arriba del muslo el balón que cae a la altura de la cintura, y con el empeine el que cae por debajo de la rodilla. Dale al toque de empeine un poco más de fuerza para que el balón suba otra vez para un toque de muslo, y cambia de pierna: muslo, pie, el otro muslo, el otro pie. La altura del balón te dice qué superficie usar.',
   facts:{who:'',foot:'Muslo y empeine, las dos piernas',best:'Tus dominadas con empeine y muslo ya salen'},
   steps:[
-   {name:'Mira cómo cae',say:'El balón está arriba, a la altura del pecho. Un balón alto es un balón de muslo. No le quites la vista, brazos abiertos.'},
-   {name:'Primero el muslo',say:'Sube la rodilla hasta que el muslo quede plano y recibe el balón encima. Un toque pequeño y suave.'},
-   {name:'Después el pie',say:'El balón cae por debajo de la rodilla: tócalo con el empeine de la misma pierna, un poco más fuerte, para que suba otra vez hasta el muslo.'},
+   {name:'Mira cómo cae',say:'El balón está arriba, un poco por encima de la altura del muslo. Un balón alto es un balón de muslo. No le quites la vista, brazos abiertos.'},
+   {name:'Primero el muslo',say:'Sube la rodilla hasta que el muslo quede plano y recibe el balón en el medio. Un toque pequeño y suave, hasta el pecho más o menos.'},
+   {name:'Después el pie',say:'El balón cae por debajo de la rodilla: tócalo con el empeine de la misma pierna, un poco más fuerte, para que suba otra vez un poco por encima del muslo.'},
    {name:'Cambia de pierna',say:'Apoya ese pie. Ahora la misma pareja con la otra pierna: primero el muslo plano.'},
    {name:'El otro pie',say:'Después el empeine de esa pierna, otra vez un poco más fuerte. Balón alto: muslo. Balón bajo: pie.'},
    {name:'Cuéntalos',say:'Muslo, pie, el otro muslo, el otro pie. Cuenta cada toque en voz alta. ¿Llegas a 8?'}],

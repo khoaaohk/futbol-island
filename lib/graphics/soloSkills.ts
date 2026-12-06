@@ -87,7 +87,9 @@ const ALT:JuggleSpec={id:'jugAlt',label:'Alternating-feet keep-ups',touches:[{pa
 // front of the belly (A26; the old 60 cm pop met at the usual reach folded the knee into it)
 const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces',s:1,rise:.3,fx:'atw',hip:60*Math.PI/180},{part:'laces',s:1,rise:.42}],lean:.07};
 /** (batch 4b) thigh (a small lift) -> laces of the same leg (more lift, back up to thigh height) -> the same pair on the other leg */
-const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.12},{part:'laces',s:1,rise:.72},{part:'thigh',s:-1,rise:.12},{part:'laces',s:-1,rise:.72}],lean:-.28};
+// (fix-air, audit dec5d C) the thigh touches as thigh keep-ups (mid-thigh, hips turned + tipped back); thigh -> chest (13 cm), foot ->
+// just over the raised thigh (the ball drops onto it), not to the head
+const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.13},{part:'laces',s:1,rise:.68},{part:'thigh',s:-1,rise:.13},{part:'laces',s:-1,rise:.68}],lean:-.2,hipPitch:-.3};
 /** (batch 4b) tiny low taps foot to foot: the ball between ankle and knee height */
 const BOUNCE:JuggleSpec={id:'jugBounce',label:'Toe bounce',touches:[{part:'laces',s:1,rise:.12,low:true},{part:'laces',s:-1,rise:.12,low:true}],lean:.1,apexRange:['ankle','knee']};
 /** (batch 4b) one normal touch, then a high pop: the trick foot goes down and the OTHER leg circles the ball, then the trick foot again */
@@ -166,9 +168,9 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   loop:jclip(ALT,10,()=>LOOP_STEP('Keep it up','Count each touch out loud. First foot, other foot, every time.'))},
  footThighLadder:{id:'footThighLadder',label:'Foot-thigh ladder',teach:'Thigh, foot, thigh, foot: pick the surface that fits the height of the ball.',view:'side',
   rep:jclip(LADDER,2,jst([
-   [-1,0,'Watch it drop','The ball is at the top, about chest high. A high ball is a thigh ball. Eyes on it, arms out.',.02],
-   [0,-.12,'Thigh first','Lift your knee until your thigh is flat and meet the ball on top of it. A small, soft touch.',0],
-   [1,-.12,'Then the foot','The ball drops below your knee: tap it on the laces of the same leg, a bit harder, so it rises to thigh height again.',0],
+   [-1,0,'Watch it drop','The ball is at the top, just above thigh height. A high ball is a thigh ball. Eyes on it, arms out.',.01],
+   [0,-.03,'Thigh first','Lift your knee until your thigh is flat and meet the ball on the middle of it. A small, soft touch, up to about your chest.',0],
+   [1,-.12,'Then the foot','The ball drops below your knee: tap it on the laces of the same leg, a bit harder, so it rises just above thigh height again.',0],
    [2,-.12,'Switch legs','Put that foot down. Now the same pair on your other leg: flat thigh first.',0],
    [3,-.12,'Other foot','Then the laces of that leg, a bit harder again. High ball: thigh. Low ball: foot.',0],
    [4,-.12,'Count them','Thigh, foot, other thigh, other foot. Count every touch out loud. Can you do 8?',0]])),
