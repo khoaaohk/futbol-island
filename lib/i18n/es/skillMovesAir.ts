@@ -19,7 +19,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   facts:{who:'',foot:'Empeine, tobillo firme',best:'Quieres un primer toque más suave'},
   steps:[
     {name:'Mira cómo cae',say:'El balón está arriba, a la altura de la cintura. No le quites los ojos, abre los brazos y dobla un poco la rodilla de apoyo.'},
-    {name:'Tobillo firme',say:'Pon el pie debajo del balón, con los dedos un poco hacia arriba y el tobillo duro. Recíbelo en el empeine cuando haya bajado más o menos a la altura de la rodilla.'},
+    {name:'Tobillo firme',say:'Pon el pie debajo del balón, con los dedos un poco hacia arriba y el tobillo duro. Recíbelo en el empeine cuando haya bajado por debajo de la rodilla, más o menos a la altura de la espinilla.'},
     {name:'Toques cortos',say:'El balón sube recto, sin pasar de la cintura. Un toque corto es fácil de alcanzar otra vez.'},
     {name:'Otra vez el mismo pie',say:'Vuelve a poner el mismo pie debajo del balón y tócalo otra vez. El pie de apoyo se queda quieto.'},
     {name:'Misma altura',say:'Intenta que todos los toques suban igual. Cuenta cada toque en voz alta.'},
@@ -112,7 +112,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   steps:[
    {name:'Mira cómo cae',say:'El balón está arriba, a la altura de la cintura. No le quites los ojos, abre los brazos y dobla un poco la rodilla de apoyo.'},
    {name:'Súbelo',say:'Recíbelo un poco más adelante, en el empeine, y mándalo derecho hacia arriba hasta la cintura. Échate un poco hacia atrás.'},
-   {name:'Rodea el balón',say:'Mientras el balón está arriba, pasa el mismo pie alrededor en un círculo rápido: hacia fuera, lejos de tu pierna de apoyo, por encima y otra vez debajo. Es la vuelta al mundo de siempre (por fuera).'},
+   {name:'Rodea el balón',say:'Mientras el balón está arriba, pasa el mismo pie alrededor en un círculo rápido: sube por dentro, pasa por encima hacia fuera y vuelve por debajo. Es la vuelta al mundo de siempre (por fuera).'},
    {name:'Otra vez debajo',say:'Vuelve a poner el pie debajo del balón antes de que caiga y súbelo otra vez con el empeine.'},
    {name:'Súbelo y rodéalo',say:'Otra vez ese toque, y el mismo pie vuelve a dar la vuelta al balón. No le quites los ojos.'},
    {name:'Toque limpio',say:'Súbelo otra vez. Un círculo y un toque limpio es una vuelta al mundo. ¿Puedes hacer 3?'}],

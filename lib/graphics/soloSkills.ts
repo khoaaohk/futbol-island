@@ -124,7 +124,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  lacesKeepUps:{id:'lacesKeepUps',label:'Laces keep-ups',teach:'Small touches on the laces with a locked ankle keep the ball up.',view:'front',
   rep:jclip(LACES,4,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Keep your eyes on it, arms out, standing knee a little bent.',.02],
-   [0,-.06,'Lock your ankle','Lift your foot under the ball, toes a little up, ankle firm. Meet it on your laces when it has dropped to about knee height.',0],
+   [0,-.06,'Lock your ankle','Lift your foot under the ball, toes a little up, ankle firm. Meet it on your laces when it has dropped below your knee, about shin height.',0],
    [0,.08,'Keep it small','The ball goes straight up, no higher than your waist. A small touch is easy to reach again.',.3],
    [1,-.06,'Same foot again','Bring the same foot back under the ball and touch it up again. Keep your standing foot still.',0],
    [2,-.06,'Same height','Try to make every touch the same height. Count each touch out loud.',.15],
@@ -152,7 +152,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   rep:jclip(ATW,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
    [0,-.12,'Pop it up','Meet it a little further out in front, on your laces, and send it straight up to about your waist. Lean back a little.',0],
-   [0,.08,'Circle the ball','While the ball is up, swing the same foot round it in one quick circle: out away from your standing leg, over the top, back under. The usual (outside) way.',.3],
+   [0,.08,'Circle the ball','While the ball is up, swing the same foot round it in one quick circle: up the inside, over the top and out, back under. The usual (outside) way.',.3],
    [1,-.12,'Back underneath','Bring your foot back under the ball before it drops and touch it up again with your laces.',0],
    [2,-.12,'Pop and circle','The pop touch again, and the same foot goes round the ball once more. Keep your eyes on the ball.',.3],
    [3,-.12,'Clean touch','Touch it up again. One circle and a clean touch is one around the world. Can you do 3?',0]])),
