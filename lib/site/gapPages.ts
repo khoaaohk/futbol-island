@@ -4,6 +4,7 @@ import type {Marking,Signal} from '@/components/site/visual/FieldVisuals';
 import type {QuizQuestion} from './guideQuiz';
 import {diagramUrl,formationImage} from './guides';
 import {playLessonHref} from './playLinks';
+import {ASK_PAGES} from './askPages';
 /**
  * The gap pages (SEO lift + visual pass, Nov 26 2026): searches the site had no page for (GSC 28 days to Nov 25 2026), each a
  * real guide in its family, EN here and ES in lib/i18n/es/gapPages.ts (same keys, same block ids, same order). Rendered by
@@ -332,5 +333,7 @@ const WHICH:GapPage={key:'which-position',path:`${P}/what-position-should-my-chi
  sources:'Game formats: U.S. Soccer’s small-sided standards (lib/site/sizes.ts). The goalkeeper’s hands: IFAB Laws of the Game, Law 12. The rest is coaching practice, written for these pages.'};
 
 export const GAP_PAGES:readonly GapPage[]=[ABBR,SOLO,FUTSAL,DRIB,POSS,WARM,WHICH];
-export const gapByKey=(k:string)=>GAP_PAGES.find(p=>p.key===k);
-export const gapByPath=(path:string)=>GAP_PAGES.find(p=>p.path===path);
+/** Dec 5 2026: the question pages (lib/site/askPages.ts) share the gap template, its Spanish dispatcher and these lookups. */
+const WITH_ASK:readonly GapPage[]=[...GAP_PAGES,...ASK_PAGES];
+export const gapByKey=(k:string)=>WITH_ASK.find(p=>p.key===k);
+export const gapByPath=(path:string)=>WITH_ASK.find(p=>p.path===path);

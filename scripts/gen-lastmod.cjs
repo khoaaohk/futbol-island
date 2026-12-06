@@ -27,6 +27,7 @@ function load(file){
 /** The data each family of pages is built from, by path prefix (first match wins). Route files are found from the path. */
 const L='lib/site/',T='lib/town/',SHARED=[L+'GuideParts.tsx',L+'readNext.ts','components/site/ReadNext.tsx',L+'protectedAdditions.ts'/* Dec 5 2026: additions on protected pages (ADDED_DATES) */],X=L+'crossLinks.ts';/* X (Nov 20 2026): the cross-cluster links */
 const DEPS=[
+ [/^\/learn\/soccer-rules\/(direct-vs-indirect-free-kick|can-you-score-directly|how-to-explain-offside)$|^\/learn\/soccer-positions\/soccer-positions-in-spanish$|^\/learn\/soccer-age-groups\/what-does-u-mean-in-soccer$|^\/learn\/soccer-terms\/starting-lineup$/,[L+'askPages.ts','lib/i18n/es/askPages.ts','components/site/visual/GapPageView.tsx']],/* the question pages (Dec 5 2026) */
  [/^\/cards\/\d+$/,[L+'cards.ts',L+'cardNotes.ts',L+'cardNotes.json',L+'cardPlays.generated.json',L+'related.ts',L+'collections.ts',T+'playerProfiles.json',T+'playerCareers.json','components/site/RelatedLinks.tsx']],
  [/^\/cards\/./,[X,L+'collections.ts',L+'cardGroups.ts','components/site/CollectionHub.tsx',L+'cards.ts']],
  [/^\/fish\/spots$|^\/fish\/[a-z-]+-and-|^\/fish\/sharks$/,[L+'collections.ts','components/site/CollectionHub.tsx','lib/town/fishing/fishCatalog.ts']],

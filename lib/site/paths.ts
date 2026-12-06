@@ -14,6 +14,7 @@ import {COMPARISONS,COMPARISONS_UPDATED} from './comparisons';
 import {GAP_PAGES,GAP_UPDATED} from './gapPages';
 import {AGE_PAGES,AGE_UPDATED} from './agePages';
 import {EXPLAIN_PAGES,EXPLAIN_UPDATED} from './explainPages';
+import {ASK_PAGES,ASK_UPDATED} from './askPages';
 import {BOOKS_PATH,BUILT_BOOKS,bookPath} from './books';
 import {VIDEOS_PATH,VIDEOS_UPDATED,videoSitePaths} from './videos';
 import {pageModified} from './lastmod';
@@ -67,7 +68,8 @@ function sectionPaths():{path:string;priority:number;lastmod:string}[]{
   ...COMPARISONS.map(c=>({path:c.path,priority:.7,lastmod:COMPARISONS_UPDATED})),/* "A vs B" guides (lib/site/comparisons.ts) */
   ...GAP_PAGES.map(g=>({path:g.path,priority:.7,lastmod:GAP_UPDATED})),/* Nov 26 2026: the gap pages (lib/site/gapPages.ts) */
   ...AGE_PAGES.map(g=>({path:g.path,priority:.7,lastmod:AGE_UPDATED})),
-  ...EXPLAIN_PAGES.map(g=>({path:g.path,priority:.7,lastmod:EXPLAIN_UPDATED})),/* Dec 4 2026: the explain pages (lib/site/explainPages.ts) *//* Dec 1 2026: the age-group game guides (lib/site/agePages.ts) */
+  ...EXPLAIN_PAGES.map(g=>({path:g.path,priority:.7,lastmod:EXPLAIN_UPDATED})),
+  ...ASK_PAGES.map(g=>({path:g.path,priority:.7,lastmod:ASK_UPDATED})),/* Dec 5 2026: the question pages (lib/site/askPages.ts) *//* Dec 4 2026: the explain pages (lib/site/explainPages.ts) *//* Dec 1 2026: the age-group game guides (lib/site/agePages.ts) */
   ...videoSitePaths().map(path=>({path,priority:path===VIDEOS_PATH?.7:.6,lastmod:VIDEOS_UPDATED})),/* the video watch pages and their hub (lib/site/videos.ts) */
   {path:BOOKS_PATH,priority:.7,lastmod:U.books},...BUILT_BOOKS.map(id=>({path:bookPath(id),priority:.6,lastmod:U.books})),
   ...movePathsFor()];/* the skill-moves library, only once SKILL_MOVES_PUBLIC (lib/site/skillMovesPublic.ts) *//* the pop-up books (lib/site/books.ts) *//* "A vs B" guides (lib/site/comparisons.ts) */
