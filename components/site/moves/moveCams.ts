@@ -59,6 +59,8 @@ Object.assign(MOVE_CAM,{dragBack:{view:'side',adj:{side:{dt:0,phi:1}},arc:{p0:0,
 // (_recovery-nov20/skill-moves/nutmeg2-dec5): straight behind / high behind hid the ball under the body at the start; the front
 // quarters (either side) put the ghost over the bean and hid the poking boot; the pass side hid the poking boot behind the ball.
 Object.assign(MOVE_CAM,{nutmeg:{view:'behind',adj:{behind:{dt:-1.15,phi:1.1}}}});
+// (b5, Dec 5 2026) elastico: see the searched default below (EL_CAM)
+Object.assign(MOVE_CAM,{elastico:{view:'front',adj:{front:{dt:-1.6,phi:1.3}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,.35,0],[.25,.2,0],[.45,0,0],[.7,-.3,0],[1,-.7,0],[1.25,-.8,0]]}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // (scissors-dec5, audit dec5a) scissors re-keyed as its own move (the kicking boot circles outside -> front -> across, its OWN outside

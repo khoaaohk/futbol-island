@@ -183,14 +183,14 @@ for(const type of S.SKILL_TYPES)for(const side of [1,-1])for(const st of ['class
   // Feet, batch C: the hook. The toe is turned in more than 60° and the ball is BEHIND the boot (inside of the foot facing back).
   const hook=frames.find(f=>f.contact?.some(x=>x.c.p===.49)); // (b3c) one inside drag at .49 (was .36 + .44)assert(hook.contact[0].turn<-1.05,'cruyff: the boot hooks toe-in at the drag ('+hook.contact[0].turn.toFixed(2)+' rad)');
   assert(hook.ball.z<hook.ankles[1].z-.08,'cruyff: the ball sits behind the hooked boot');}
- {const {frames}=K('elastico');const out=frames.find(f=>f.contact?.some(x=>x.c.p===.28)).contact[0],inn=frames.find(f=>f.contact?.some(x=>x.c.p===.5)).contact[0];
+ {const {frames}=K('elastico');const out=frames.find(f=>f.contact?.some(x=>x.c.p===.2833)).contact[0],inn=frames.find(f=>f.contact?.some(x=>x.c.p===.4833)).contact[0];
   assert(out.turn<0&&inn.turn>.2,'elastico: toe in for the outside touch, then toe out for the inside snap of the same boot');}
  // Drag-back: sole on top of the ball, then it rolls back under the body.
  {const {frames}=K('dragBack');const top=at(frames,.26);assert(top.ankles[1].y>.4,'dragBack: sole on top of the ball');assert(at(frames,.5).ball.z<top.ball.z-.3,'dragBack: the ball rolls back');} // (batch3a) the re-keyed drag back releases at .38: read the roll-back at .5
  // La Croqueta: the ball crosses from one foot to the other.
  {const {frames}=K('croqueta');assert(at(frames,.3).ball.x-at(frames,.56).ball.x>.3,'croqueta: the ball crosses between the feet');}
  // Elastico: out, then back in with the same boot.
- {const {frames}=K('elastico');const a=at(frames,.28).ball.x,b=at(frames,.5).ball.x,c=at(frames,1).ball.x;assert(b>a+.08&&c<b-.5,'elastico: out, then snapped back across');}
+ {const {frames}=K('elastico');const a=at(frames,.2833).ball.x,b=at(frames,.4833).ball.x,c=at(frames,1).ball.x;assert(b>a+.08&&c<b-.5,'elastico: out, then snapped back across');}
  // Roulette: a full turn.
  {const {frames}=K('roulette');let turned=0;for(let i=1;i<frames.length;i++){turned+=Math.atan2(Math.sin(frames[i].yaw-frames[i-1].yaw),Math.cos(frames[i].yaw-frames[i-1].yaw));}assert(Math.abs(turned)>5.8,`roulette: spins a full circle (${turned.toFixed(2)})`);}
  // Rainbow flick: rolled up the back of the calf, flicked over the head, lands in front.

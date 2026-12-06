@@ -466,31 +466,36 @@ const MOVES:Record<SkillMove,MoveDef>={
   // Elastico (flip-flap): the outside of the boot pushes the ball out and the hips go with it; the boot stays behind the ball,
   // the ankle turns from toe-in to toe-out and the inside of the same boot snaps it back across (polish 5: knees bent, no lunge).
   elastico:{
-    spec:{label:'Elastico',group:'dribble',seconds:1,phases:[.14,.5,.64],contacts:[{p:.28,leg:'s',surface:'outside'},{p:.5,leg:'s',surface:'inside'}],priority:3,ball:true,
-      teach:'Out, then in, with the same foot. It needs soft ankles and a lot of practice.',
+    spec:{label:'Elastico',group:'dribble',seconds:1,phases:[.14,.5,.64],contacts:[{p:.2833,leg:'s',surface:'outside'},{p:.4833,leg:'s',surface:'inside'}],priority:3,ball:true,
+      teach:'Two touches with the same foot: out with the outside, then straight back across with the inside. It needs soft ankles and a lot of practice.',
       history:'Rivelino made the elastico famous (he credited Sérgio Echigo); Ronaldinho brought it back.',
       trigger:'Flair move; a defender close and square on.',
       steps:[
-        {p:0,name:'Dribble in',say:'Dribble at the defender with the ball just in front of your kicking foot. Bend your knees and stay over the ball.',show:.1},
-        {p:.22,name:'Outside push',say:'Push the ball out to the side with the outside of your kicking foot, toes turned in, as if you are going that way.',show:.31},
-        {p:.34,name:'Go with it',say:'Let your hips and shoulders go the same way, and keep your foot right behind the ball. The defender shifts across to block that side.',show:.42},
-        {p:.46,name:'Snap it back',say:'Before the ball gets away, turn your toes out round it and snap it back across with the inside of the same foot. Out, in: one quick move.',show:.52},
-        {p:.6,name:'Change direction',say:'Push off your standing foot and go the other way with the ball, across the front of the defender.',show:.68},
-        {p:.76,name:'Burst away',say:'Speed up past the defender on the side they just left open, and keep the ball close.',show:.9},
+        {p:0,name:'Dribble in',say:'Jog at the defender with the ball rolling just in front of your kicking foot. Bend your knees and stay over the ball.',show:.08},
+        {p:.21,name:'Outside push',say:'Touch one: push the ball out to the side with the outside of your kicking foot, toes turned in, as if you are going that way.',show:.2833},
+        {p:.33,name:'Go with it',say:'Lean your hips and shoulders the same way and keep your foot close behind the ball. The defender shifts across to block that side.',show:.37},
+        {p:.42,name:'Snap it back',say:'Touch two, the same foot: before the ball gets away, turn your toes out round it and snap it back across with the inside. Out, in: one quick move.',show:.4833},
+        {p:.56,name:'Change direction',say:'Push off and go the other way after the ball, past the side the defender just left open.',show:.7},
+        {p:.8,name:'Touch it on',say:'Touch three: take the ball on in your stride with your other foot, keep it close and run past the defender.',show:.97},
       ]},
-    hold:[0,0,.24,0,.25,1,.69,1,.71,-1,.8,-1,.84,0],
-    // (polish 5) the standing foot takes one keyed step in the approach and lands under the body, so the hips can go out over the ball with both knees bent
-    o:{w:[0,1,.62,1,.7,0],x:[0,-.12,.12,-.12,.24,-.15,.7,-.15],z:[0,0,.12,-.08,.18,-.02,.24,.02,.7,.02],lift:[0,0,.12,0,.15,.07,.2,.08,.24,0]},stops:[0,.12,.24],
-    s:{w:[0,0,.1,0,.16,1,.74,1,.82,0],x:[.16,.1,.22,.04,.28,PIN,.39,.26,.5,PIN,.6,.12,.68,-.04],z:[.16,.05,.22,.2,.28,PIN,.39,.26,.5,PIN,.6,.38,.68,.32],lift:[.16,.02,.28,PIN,.39,.05,.5,PIN,.56,.05,.66,.03,.7,0],
-      // (Feet) the snake: OUTSIDE of the boot first (toe in, inside edge up), then the same boot whips round and the INSIDE
-      // (toe out, outside edge up) snaps the ball back across
-    yaw:[.16,0,.28,-.55,.39,0,.5,.55,.6,.1,.68,0],roll:[.18,0,.28,-.25,.39,0,.5,.2,.62,0],toe:[.2,0,.28,.1,.5,-.1,.6,0]},
-    body:{pelvisDrop:[0,0,.28,.17,.5,.2,.7,.07,1,0],torsoRoll:[0,0,.2,-.06,.42,-.14,.5,-.08,.6,.2,.8,.08,1,0],torsoYaw:[0,0,.42,.32,.56,-.26,1,0],pelvisYaw:[0,0,.42,.15,.56,-.14,1,0],pelvisRoll:[0,0,.42,-.07,.6,.06,1,0],
-      torsoPitch:[0,.06,.4,.12,.6,.18,1,.08],headPitch:[0,.3,.5,.35,.7,.1,1,0]},
-    armS:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.4,.3,.55,-.3,.8,.2],sz:[0,.2,.4,.75,.55,.3],el:[0,-.5,.4,-.6,.55,-1]},
-    armO:{w:[0,0,.14,1,.8,1,.95,0],sx:[0,0,.4,-.3,.55,.3,.8,-.2],sz:[0,.2,.4,.3,.55,.7],el:[0,-.5,.4,-1,.55,-.6]},
-    heading:[0,0,.5,0,.8,-.45,1,-.45],travelX:[0,0,.28,.04,.5,.2,.6,.18,1.25,-.62],travelZ:[0,0,.28,.2,.5,.28,.6,.34,1.25,1],
-    ball:[[0,.09,R,.5,'l'],[.28,.1,R,.76,'o'],[.5,.46,R,.86,'l'],[.56,.37,R,.92,'l'],[.8,-.24,R,1.32,'o'],[1,-.49,R,1.48,'h']],squash:[[.28,.5],[.5,.8]],
+    // (b5, Dec 5 2026: the old clip failed A2 + A22, a KEYED ball that sped up with no touch) ON THE MOVE: jogs in at 1.2 m/s on a
+    // ball rolling from the first frame (rollBall: it changes speed ONLY at the two touches of the same boot, 0.2 s apart: the
+    // OUTSIDE pushes it out at p 17/60, the INSIDE snaps it back across at p 29/60), then away on the new line and the run-out touch.
+    hold:[0,0,.12,0,.13,1,.6,1,.62,-1,.74,-1,.78,0],
+    o:{w:[.02,0,.08,1,.7,1,.78,0],x:[.05,-.13,.12,-.17,.4833,-.17,.6,-.2,.7,-.24],z:[.05,.08,.12,.16,.4833,.0,.6,-.12,.7,.1],lift:[.05,.03,.09,.04,.12,0,.6,0,.64,.08,.7,0]},
+    s:{w:[0,0,.06,0,.14,1,.72,1,.8,0],x:[.14,.1,.21,-.06,.2833,PIN,.385,.24,.4833,PIN,.56,.12,.66,-.06],z:[.14,.12,.21,.2,.2833,PIN,.385,.27,.4833,PIN,.56,.42,.66,.36],lift:[.14,.04,.21,.05,.2833,PIN,.385,.05,.4833,PIN,.55,.05,.64,0],
+      // (Feet) the snake: OUTSIDE of the boot first (toe in, inside edge up), then the same boot whips round behind the ball and the
+      // INSIDE (toe out, outside edge up) snaps it back across
+    yaw:[.16,0,.2833,-.55,.385,0,.4833,.55,.58,.1,.66,0],roll:[.18,0,.2833,-.25,.385,0,.4833,.2,.6,0],toe:[.2,0,.2833,.1,.4833,-.1,.58,0]},
+    body:{pelvisDrop:[0,0,.2,.12,.2833,.15,.4833,.17,.7,.07,1,0],torsoRoll:[0,0,.2,-.08,.38,-.16,.4833,-.06,.6,.2,.8,.08,1,0],torsoYaw:[0,0,.38,.3,.56,-.26,1,0],pelvisYaw:[0,0,.38,.14,.56,-.14,1,0],pelvisRoll:[0,0,.38,-.07,.6,.06,1,0],
+      torsoPitch:[0,.06,.38,.12,.6,.18,1,.08],headPitch:[0,.3,.5,.35,.7,.1,1,0]},
+    // (b5) arms OUT and bent up for balance the whole clip (al from the near-side camera: an arm hanging by the body lies on the
+    // near thigh): the ball-side arm swings up and out with the outside push, the other one with the snap back
+    armS:{w:[0,1,1,1],sx:[0,-.3,.2833,-.1,.4833,-.5,.7,-.4,1,-.4],sz:[0,1.75,.2833,2.0,.4833,1.7,.7,1.8,1,1.8],el:[0,-1.9,.2833,-1.7,.4833,-2.0,1,-2.0]},
+    armO:{w:[0,1,1,1],sx:[0,-.4,.2833,-.6,.4833,-.2,.7,-.4,1,-.4],sz:[0,1.75,.2833,1.7,.4833,2.0,.7,1.8,1,1.8],el:[0,-1.9,.2833,-2.0,.4833,-1.7,1,-2.0]},
+    armRun:{sx:-.45,sz:1.8,el:-2.0,amp:.25,elS:.2,rest:[-.35,1.6,-1.9],settle:.12},
+    flow:true,entryV:[0,1.2],exitV:[-1.35,1.75],tail:{leg:'o',surface:'instep',reach:.545,ph:3.0,gap:.42,push:.1},heading:[0,0,.4833,0,.6,-.35,1,-.7],travelX:[0,0,.2833,.03,.4833,.12,.6,.1,1,.07],travelZ:[0,0,.1,.11,.2833,.24,.4833,.36,.6,.5,1,1.4],
+    ball:rollBall(1,0,.1,.55,0,1.066,[[.2833,1.3,.8],[.4833,-1.62,2.05]]),squash:[[.2833,.5],[.4833,.8]],
   },
   // Roulette (Marseille turn; re-authored in polish 5): the sole of the foot nearest the defender (the OTHER rig leg) stops the
   // ball and drags it back while the body starts to spin away over the planted active foot; that sole comes off and plants
@@ -1143,7 +1148,9 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   roulette:{keys:[[0,-.5,1.95,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.55,.85,PI-1.6,'chase'],[1,0,.6,PI-2.8,'chase']]},
   // square on and close: leans with the outside touch (weight to +x, the way the ball goes first), the inside touch snaps
   // the ball back the other way; the defender turns late and chases across.
-  elastico:{keys:[[0,0,1.7,PI,'set'],[.28,.08,1.44,PI,'set'],[.44,.5,1.36,PI-.05,'lean+'],[.54,.62,1.36,PI,'lean+'],[.66,.6,1.4,PI+.4,'set'],[.84,.5,1.46,PI+1.1,'chase'],[1,.4,1.5,PI+1.3,'chase']]},
+  // (b5) square on in front, the weight goes with the outside push (lean+ toward the ball's first way), then the ball and the
+  // attacker go the other way past his open side: he turns late and chases
+  elastico:{keys:[[0,-.05,2.1,PI,'set'],[.2833,0,1.95,PI,'set'],[.45,.35,1.6,PI-.1,'lean+'],[.56,.45,1.6,PI-.05,'lean+'],[.72,.6,1.8,PI+.5,'set'],[.88,.75,2.05,PI+1.1,'chase'],[1,.8,2.3,PI+1.3,'chase']]},
   // between you and goal: closes down, and on the backswing lunges a foot in front of the ball to block the shot; the ball
   // is cut back across, the blocker is stuck on that leg, gets up late and chases the other way.
   // (batch3d) re-placed ~2.2-3.4 m out so it is ON STAGE beside the bean (not behind him, not off the edge) and drawn solid
