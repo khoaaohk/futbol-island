@@ -7,12 +7,12 @@ const base = path.resolve(__dirname, '..'), req = require('node:module').createR
 const T = req('three');
 const read = f => fs.readFileSync(path.join(base, f), 'utf8');
 let N = 0; const ok = (name, fn) => { fn(); N++; console.log('ok   ' + name); };
-function load(query) {
+function load(query, nb = null) {
   let now = 0; const lines = [], pills = [];
   const L = { lagOn: n => { const p = new URLSearchParams(query); if (p.get('lag') === '0') return false; return p.get('lag_' + n) === '1'; } };
   const code = ts.transpileModule(read('lib/town/arrivePrep.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const mod = { exports: {} };
-  const rq = m => m === 'three' ? T : m === '../lagSwitches' ? L : m === '../loadBeacon' ? { beacon: s => lines.push(s) } : m === './areaResidency' ? { areaPillHold: on => pills.push(on) } : req(m);
+  const rq = m => m === 'three' ? T : m === '../lagSwitches' ? L : m === '../loadBeacon' ? { beacon: s => lines.push(s) } : m === './areaResidency' ? { areaPillHold: on => pills.push(on) } : m === '../graphics/noBlockPrograms' ? { noBlockFor: () => nb } : req(m);
   new Function('exports', 'require', 'module', 'performance', 'window', code)(mod.exports, rq, mod, { now: () => now }, {});
   return { A: mod.exports, lines, pills, adv: ms => { now += ms; }, get now() { return now; } };
 }
@@ -22,8 +22,11 @@ ok('default (no switch): wrapTravel returns the commit itself; tick does nothing
   assert.equal(E.A.stadPreOn(), false); assert.equal(E.A.beachPreOn(), false);
 });
 ok('beachDest: the beach stations / fields / Coral Cay only', () => {
-  const E = load(''); for (const d of ['station-west-beach', 'station-north-beach-west', 'cay', 'futsal', 'beach', 'station-coral-cay']) assert.equal(E.A.beachDest(d), true, d);
-  for (const d of ['stadium', 'square', 'summit', 'coaches', 'station-south', '7v7', 'lights']) assert.equal(E.A.beachDest(d), false, d);
+  const E = load(''); for (const d of ['station-west', 'station-north', 'station-cay', 'cay', 'futsal', 'beach', 'coast']) assert.equal(E.A.beachDest(d), true, d);
+  for (const d of ['stadium', 'square', 'summit', 'coaches', 'station-south', 'station-summit', '7v7', 'lights']) assert.equal(E.A.beachDest(d), false, d);
+  // night-fixes (Dec 6): the REAL station ids (the XS showed no bp: line for West Beach station = 'station-west')
+  const src = read('lib/town/trainTrack.ts'); for (const id of ['west', 'north', 'cay']) assert.match(src, new RegExp(`station\\('${id}',\\d,'[^']*'`), id);
+  assert.match(src, /station\('west',2,'West Beach'/); assert.match(src, /station\('north',1,'North','North Beach'/);
 });
 ok('travelsplit REMOVED (Dec 6, NIGHT-FIXES-DEC6.md): no switch, no tv: tag, no export; a trip to the stadium / summit is never wrapped by it', () => {
   const E = load('?lag_travelsplit=1'); const c = () => {}; for (const d of ['stadium', 'summit', 'square']) assert.equal(E.A.wrapTravel(d, { x: 0, z: 0 }, c), c, d);
@@ -34,8 +37,9 @@ ok('travelsplit REMOVED (Dec 6, NIGHT-FIXES-DEC6.md): no switch, no tv: tag, no 
 });
 ok('beachpre alone: only beach destinations; pill only while preparing; bp: line', () => {
   const E = load('?lag_beachpre=1'); const c = () => {}; assert.equal(E.A.wrapTravel('stadium', { x: 0, z: 0 }, c), c);
-  let committed = 0; const w = E.A.wrapTravel('station-west-beach', { x: 0, z: 0 }, () => { committed++; }); w(); E.adv(16); E.A.arriveTick(E.now);
-  assert.equal(committed, 1); assert.deepEqual(E.pills, [true, true, false]); for (let i = 0; i < 3; i++) { E.adv(20); E.A.arriveTick(E.now); } assert.match(E.lines[0], /^bp:station-west-beach /);
+  let committed = 0; const w = E.A.wrapTravel('station-west', { x: 0, z: 0 }, () => { committed++; }); w(); E.adv(16); E.A.arriveTick(E.now);
+  assert.equal(committed, 1); assert.deepEqual(E.pills, [true, true], 'the pill stays up through the frames after the cut');
+  for (let i = 0; i < 3; i++) { E.adv(20); E.A.arriveTick(E.now); } assert.deepEqual(E.pills, [true, true, false]); assert.match(E.lines[0], /^bp:station-west h\d+ p\d+ k1 m\d+ w0 l-1 f20,20,20$/);
 });
 ok('createDestWarm: compiles only renderables near the destination whose material has no program; uploads their textures; sliced', () => {
   const E = load('?lag_beachpre=1'); const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const tex = new T.Texture();
@@ -47,6 +51,24 @@ ok('createDestWarm: compiles only renderables near the destination whose materia
   const r = { properties: { get: m => props.get(m) || {} }, compile: o => compiled.push(o), initTexture: t => inited.push(t) };
   const w = E.A.createDestWarm(r, scene, cam, 0, 0); let k = 0; while (!w.step(6) && k < 50) k++;
   assert.deepEqual(compiled, [near]); assert.deepEqual(inited, [tex]); assert.equal(w.items, 1);
+});
+ok('createDestWarm settle (beachpre / stadpre=2): waits until noblock has settled every near program (new and older), named objects first, then done', () => {
+  let calls = [], leftN = 2; const nb = { settle: (progs, polls, touch) => { calls.push(progs.map(p => p.id)); return leftN; } };
+  const E = load('?lag_beachpre=1', nb); const scene = new T.Scene(), cam = new T.PerspectiveCamera();
+  const chunk = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); chunk.name = 'island-chunk--5:-1:x:1'; chunk.position.set(20, 0, 0);
+  const decor = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); decor.position.set(10, 0, 0);
+  const flags = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); flags.name = 'plaza-flags'; flags.position.set(900, 0, 0);
+  const old = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); old.position.set(5, 0, 0);
+  scene.add(decor, chunk, flags, old); const compiled = [];
+  const oldP = { id: 'old' }, props = new Map([[old.material, { currentProgram: oldP, programs: new Map([['k', oldP]]) }]]);
+  const r = { properties: { get: m => { if (!props.has(m)) props.set(m, {}); return props.get(m); } }, initTexture: () => {},
+    compile: o => { compiled.push(o.name || 'decor'); props.get(o.material).currentProgram = { id: o.name || 'decor' }; props.get(o.material).programs = new Map([['k', props.get(o.material).currentProgram]]); } };
+  const w = E.A.createDestWarm(r, scene, cam, 0, 0, { settle: true, names: ['plaza-flags'], first: /^island-chunk-/ });
+  let k = 0; while (!w.step(6) && k < 5) k++; assert.equal(k, 5, 'not done while programs are left');
+  assert.deepEqual(compiled, ['plaza-flags', 'island-chunk--5:-1:x:1', 'decor'], 'named first, then the ground chunk, then decor; the far flags issued by name');
+  assert.deepEqual(calls[0].slice(0, 2), ['plaza-flags', 'island-chunk--5:-1:x:1'], 'settle order: named + first'); assert.deepEqual(calls[0].slice(2).sort(), ['decor', 'old'], 'then the rest, incl. the older not-yet-used program');
+  assert.equal(w.left, 2); leftN = 0; assert.equal(w.step(6), true); assert.equal(w.left, 0);
+  const plain = E.A.createDestWarm(r, new T.Scene(), cam, 0, 0); assert.equal(plain.step(6), true); assert.equal(plain.left, -1, 'no settle without the option');
 });
 ok('Town wiring: go() and goField() wrap the commit; arriveTick before the travel step; stadiumSit.pre before the feed; ports set', () => {
   const s = read('components/Town.tsx');
