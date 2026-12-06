@@ -27,6 +27,7 @@ export type JuggleTouch={part:JugglePart;s:-1|1;rise:number;fx?:'atw'|'cross';/*
 /** Where a clip's apexes may sit (A25, tests/skill-move-clearance.cjs): bean landmarks, default knee .. chest. */
 export type JuggleLandmark='ankle'|'knee'|'chest'|'head';
 export type JuggleSpec={id:string;label:string;touches:readonly JuggleTouch[];/** forward lean of the torso (+ = forward) */lean?:number;
+ /** (fix-air) the pelvis pitch (+ = forward; default .02): a thigh move tips the hips back so the belly clears the ball on the thigh */hipPitch?:number;
  /** (batch 4b) the A25 apex band for this move (toe bounce: ankle .. knee) */apexRange?:readonly [JuggleLandmark,JuggleLandmark]};
 type V3={x:number;y:number;z:number};
 /** A built clip: the cycle unrolled, contact ball centres for the reference bean, flight times, the clip's start shift. */
@@ -44,12 +45,15 @@ export const JUGGLE_LACES={hip:52*Math.PI/180,knee:11*Math.PI/180,toe:-.06,x:.12
 /** (batch 4b) Low touch (toe bounce): thigh 40 deg forward, knee 10 deg, toes pointed down 17 deg so the ball sits on the front of
  *  the foot, low and forward of the shin (it clears the shin), ~9 cm off the grass. */
 export const JUGGLE_LOW={hip:40*Math.PI/180,knee:10*Math.PI/180,toe:.3,x:.12} as const;
-export const JUGGLE_THIGH={hip:Math.PI/2,knee:Math.PI/2,toe:.35,x:.108,at:.86,top:.078,out:.16} as const;
+/** (fix-air, audit dec5d C: "the ring sits on the knee") `yaw`: at a thigh touch the pelvis turns so the touching hip comes FORWARD
+ *  (pelvisYaw, the hips open toward the touching leg): the thigh starts further in front of the belly, so the ball can sit nearer
+ *  the middle of the thigh and still clear the belly. The contact is solved from that turned hip. */
+export const JUGGLE_THIGH={hip:Math.PI/2,knee:Math.PI/2,toe:.35,x:.108,at:.7,top:.074,out:.14,yaw:.55,/** share of the hip turn the chest turns back (arms stay out to the sides) */chest:1} as const;
 const HOVER={y:.15,z:.3,toe:.3,x:.13},REST={y:.075,z:.02,x:.12};
 /** Leg speed through a contact (m/s): up with the ball, a little forward. */
 const VUP=.9,VFWD=.15;
 
-type Ctx={legs:number;pelvisY:number};
+type Ctx={legs:number;pelvisY:number;/** the clip's pelvis pitch (JuggleSpec.hipPitch) */pitch:number};
 const pelvisOf=(ctx:TrickCtx)=>ctx.pelvisRest-.03-.035;
 /** Ankle target + toe for a touch of `part` on leg side σ, and the ball centre it meets. */
 export function juggleContact(part:JugglePart,σ:number,c:Ctx,leg:TrickLeg,ball:V3,low=false,hip?:number){
@@ -59,10 +63,11 @@ export function juggleContact(part:JugglePart,σ:number,c:Ctx,leg:TrickLeg,ball:
   const a=q.toe,cy=Math.cos(a),sy=Math.sin(a);ball.x=leg.x;ball.y=leg.y+LACES_OFF[0]*cy-LACES_OFF[1]*sy;ball.z=leg.z+LACES_OFF[0]*sy+LACES_OFF[1]*cy;return;}
  // (batch 4c) the knee turned OUT by `out` (hip opened): the thigh points forward and a little outward, so the ball on its top sits
  // beside the belly instead of against it (A1 with the viewer's bean); cy = the thigh's forward share
- const q=JUGGLE_THIGH,cyw=Math.sqrt(Math.max(0,1-(q.out/L1)**2));leg.x=σ*(q.x+q.out*c.legs);leg.y=c.pelvisY-L1*Math.cos(q.hip)-L2*Math.cos(q.hip-q.knee);leg.z=(L1*Math.sin(q.hip)+L2*Math.sin(q.hip-q.knee))*cyw;leg.toe=q.toe;leg.w=1;
- ball.x=σ*(q.x+q.out*c.legs*q.at);ball.y=c.pelvisY+q.top*c.legs+R;ball.z=L1*q.at*cyw;
+ const q=JUGGLE_THIGH,cyw=Math.sqrt(Math.max(0,1-(q.out/L1)**2)),hx=q.x*Math.cos(q.yaw),hy=-q.x*Math.sin(q.yaw)*Math.sin(c.pitch),hz=q.x*Math.sin(q.yaw)*Math.cos(c.pitch);
+ leg.x=σ*(hx+q.out*c.legs);leg.y=c.pelvisY+hy-L1*Math.cos(q.hip)-L2*Math.cos(q.hip-q.knee);leg.z=hz+(L1*Math.sin(q.hip)+L2*Math.sin(q.hip-q.knee))*cyw;leg.toe=q.toe;leg.w=1;
+ ball.x=σ*(hx+q.out*c.legs*q.at);ball.y=c.pelvisY+hy+q.top*c.legs+R;ball.z=hz+L1*q.at*cyw;
 }
-const REF:Ctx={legs:1,pelvisY:.88-.065};
+const REF:Ctx={legs:1,pelvisY:.88-.065,pitch:.02};
 const tl:TrickLeg={x:0,y:0,z:0,toe:0,w:1},b0:V3={x:0,y:0,z:0},b1:V3={x:0,y:0,z:0};
 /** Flight time of a ball leaving y0 with apex y0 + rise and landing at y1. */
 export const juggleFlight=(y0:number,rise:number,y1:number)=>{const vy=Math.sqrt(2*G*rise);return vy/G+Math.sqrt(2*Math.max(0,rise+y0-y1)/G);};
@@ -70,7 +75,7 @@ export const juggleFlight=(y0:number,rise:number,y1:number)=>{const vy=Math.sqrt
 /** Build a clip: the spec's cycle `reps` times. Flight times are solved once on the reference bean (legs 1), so the clip's length
  *  is fixed; on any other bean the contacts move with its legs and the ball is re-solved to stay ballistic over the same times. */
 export function buildJuggle(spec:JuggleSpec,reps:number):JuggleClip{
- const touches:JuggleTouch[]=[];for(let r=0;r<reps;r++)touches.push(...spec.touches);
+ REF.pitch=spec.hipPitch??.02;const touches:JuggleTouch[]=[];for(let r=0;r<reps;r++)touches.push(...spec.touches);
  const n=touches.length,t:number[]=[],d:number[]=[];let T=0;
  for(let i=0;i<n;i++){const a=touches[i],b=touches[(i+1)%n];juggleContact(a.part,a.s,REF,tl,b0,a.low,a.hip);juggleContact(b.part,b.s,REF,tl,b1,b.low,b.hip);
   t.push(T);const di=juggleFlight(b0.y,a.rise,b1.y);d.push(di);T+=di;}
@@ -84,7 +89,7 @@ const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** Cubic Hermite, tangents in units per second over a segment of `dur` seconds. */
 const herm=(p0:number,v0:number,p1:number,v1:number,u:number,dur:number)=>{const u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*p0+(u3-2*u2+u)*v0*dur+(-2*u3+3*u2)*p1+(u3-u2)*v1*dur;};
 const cA:V3={x:0,y:0,z:0},cB:V3={x:0,y:0,z:0},kA:TrickLeg={x:0,y:0,z:0,toe:0,w:1},kB:TrickLeg={x:0,y:0,z:0,toe:0,w:1};
-let ctxKey=-1;const cc:Ctx={legs:1,pelvisY:REF.pelvisY};
+let ctxKey=-1;const cc:Ctx={legs:1,pelvisY:REF.pelvisY,pitch:.02};
 const ctxFor=(ctx:TrickCtx)=>{const k=ctx.legs*1e4+ctx.pelvisRest;if(k!==ctxKey){ctxKey=k;cc.legs=ctx.legs;cc.pelvisY=pelvisOf(ctx);}return cc;};
 const wrap=(x:number,T:number)=>((x%T)+T)%T;
 /** Index of the touch whose flight holds cycle time c. */
@@ -147,7 +152,7 @@ function crossLeg(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg){
 }
 /** Pose + ball at clip time τ (0..T). Writes into `out`. */
 export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:TrickFrame):TrickFrame{
- const c=ctxFor(ctx),T=J.T,cy=wrap(τ+J.shift,T),pose=out.pose,ball=out.ball;
+ const c=ctxFor(ctx),T=J.T,cy=wrap(τ+J.shift,T),pose=out.pose,ball=out.ball;c.pitch=J.spec.hipPitch??.02;
  stancePose('stand',ctx,pose);pose.pelvisY=c.pelvisY;
  const i=ballAt(J,cy,side,ball);
  const y0=legAt(J,cy,side,-1,pose.legs[0]),y1=legAt(J,cy,side,1,pose.legs[1]);
@@ -155,7 +160,10 @@ export function sampleJuggle(J:JuggleClip,τ:number,side:-1|1,ctx:TrickCtx,out:T
  // a small knee dip at each touch (smooth, cyclic)
  let dip=0;for(let k=0;k<J.t.length;k++){const e=wrap(cy-J.t[k]+T/2,T)-T/2;dip+=Math.exp(-(e/.09)*(e/.09));}
  pose.pelvisY-=.012*dip;
- pose.pelvisRoll=.06*(l1-l0);pose.torsoRoll=-.03*(l1-l0);pose.torsoPitch=J.spec.lean??.05;pose.pelvisPitch=.02;
+ pose.pelvisRoll=.06*(l1-l0);pose.torsoRoll=-.03*(l1-l0);pose.torsoPitch=J.spec.lean??.05;pose.pelvisPitch=J.spec.hipPitch??.02;
+ // (fix-air) a thigh move: the hips turn toward the leg that is up at thigh height (exactly JUGGLE_THIGH.yaw at its thigh touch, the
+ // contact is solved from that turned hip); 0 on a laces / low touch
+ if(JUGGLE_THIGH.yaw&&J.spec.touches.some(t=>t.part==='thigh')){const top=c.pelvisY-TRICK_RIG.shin*c.legs,t0=clamp((y0-(top-.12))/.12,0,1),t1=clamp((y1-(top-.12))/.12,0,1);pose.pelvisYaw=-JUGGLE_THIGH.yaw*(sm(t1)-sm(t0));pose.torsoYaw=-pose.pelvisYaw*JUGGLE_THIGH.chest;}
  // (batch 4c) around the world: lean the body back and tip the hips away from the circling leg while the foot goes over the top, so
  // the raised knee / shin pass in front of the belly, not through it (A26)
  if(J.touches[i].fx==='atw'){const aw=atwW(cy-J.t[i],J.d[i]),σ=J.touches[i].s*side;pose.torsoPitch+=JUGGLE_ATW.lean*aw;pose.pelvisRoll+=σ*JUGGLE_ATW.roll*aw;}

@@ -78,13 +78,18 @@ function jclip(spec:JuggleSpec,reps:number,steps:(J:JuggleClip)=>SkillStep[]):So
 const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip):SkillStep[]=>rows.map(([k,dt,name,say,show])=>{const t0=k<0?0:J.at[k];return {p:+((t0+dt)/J.T).toFixed(4),name,say,show:+((t0+show)/J.T).toFixed(4)};});
 // (batch 4c) lower apex (24 cm: chest, under the chin) and the body leans back so the ball on the thigh (knee turned out, JUGGLE_THIGH)
 // stays clear of the belly with the viewer's own bean (A1 with RIG_ID=you)
-const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.24},{part:'thigh',s:-1,rise:.24}],lean:-.38};
+// (fix-air, audit dec5d C: ring on the knee, apex at the nose) the ball meets the thigh at .70 of its length (was .86): the hips turn
+// toward the touching leg and tip back (JUGGLE_THIGH.yaw, hipPitch) so the belly clears it; a 13 cm bounce (apex at the chest, below
+// the chin). .65 is not reachable on this bean: the egg belly sits over the top of the thigh (tools in skill-moves/fix-air-dec5).
+const THIGH:JuggleSpec={id:'jugThigh',label:'Thigh keep-ups',touches:[{part:'thigh',s:1,rise:.13},{part:'thigh',s:-1,rise:.13}],lean:-.2,hipPitch:-.3};
 const ALT:JuggleSpec={id:'jugAlt',label:'Alternating-feet keep-ups',touches:[{part:'laces',s:1,rise:.42},{part:'laces',s:-1,rise:.42}],lean:.07};
 // (batch 4c) the circle's pop is met further out (thigh 60 deg) and lower (30 cm): over the top the leg is long and the knee stays in
 // front of the belly (A26; the old 60 cm pop met at the usual reach folded the knee into it)
 const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces',s:1,rise:.3,fx:'atw',hip:60*Math.PI/180},{part:'laces',s:1,rise:.42}],lean:.07};
 /** (batch 4b) thigh (a small lift) -> laces of the same leg (more lift, back up to thigh height) -> the same pair on the other leg */
-const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.12},{part:'laces',s:1,rise:.72},{part:'thigh',s:-1,rise:.12},{part:'laces',s:-1,rise:.72}],lean:-.28};
+// (fix-air, audit dec5d C) the thigh touches as thigh keep-ups (mid-thigh, hips turned + tipped back); thigh -> chest (13 cm), foot ->
+// just over the raised thigh (the ball drops onto it), not to the head
+const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.13},{part:'laces',s:1,rise:.68},{part:'thigh',s:-1,rise:.13},{part:'laces',s:-1,rise:.68}],lean:-.2,hipPitch:-.3};
 /** (batch 4b) tiny low taps foot to foot: the ball between ankle and knee height */
 const BOUNCE:JuggleSpec={id:'jugBounce',label:'Toe bounce',touches:[{part:'laces',s:1,rise:.12,low:true},{part:'laces',s:-1,rise:.12,low:true}],lean:.1,apexRange:['ankle','knee']};
 /** (batch 4b) one normal touch, then a high pop: the trick foot goes down and the OTHER leg circles the ball, then the trick foot again */
@@ -119,7 +124,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  lacesKeepUps:{id:'lacesKeepUps',label:'Laces keep-ups',teach:'Small touches on the laces with a locked ankle keep the ball up.',view:'front',
   rep:jclip(LACES,4,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Keep your eyes on it, arms out, standing knee a little bent.',.02],
-   [0,-.06,'Lock your ankle','Lift your foot under the ball, toes a little up, ankle firm. Meet it on your laces when it has dropped to about knee height.',0],
+   [0,-.06,'Lock your ankle','Lift your foot under the ball, toes a little up, ankle firm. Meet it on your laces when it has dropped below your knee, about shin height.',0],
    [0,.08,'Keep it small','The ball goes straight up, no higher than your waist. A small touch is easy to reach again.',.3],
    [1,-.06,'Same foot again','Bring the same foot back under the ball and touch it up again. Keep your standing foot still.',0],
    [2,-.06,'Same height','Try to make every touch the same height. Count each touch out loud.',.15],
@@ -137,8 +142,8 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  thighKeepUps:{id:'thighKeepUps',label:'Thigh keep-ups',teach:'Lift the knee so the thigh is flat, and let the ball bounce softly off the top of it.',view:'side',
   rep:jclip(THIGH,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about chest high. Eyes on it, arms out to the sides, both feet on the ground.',.02],
-   [0,-.12,'Make a table','Lift your knee, a little out to the side, until your thigh is flat like a table. Lean back a little. Meet the ball on top of your thigh, not on your knee.',0],
-   [0,.06,'Soft bounce','Let the ball bounce up gently, to about your chest. Do not kick up at it with your knee.',.28],
+   [0,-.12,'Make a table','Lift your knee until your thigh is flat like a table. Turn your hips a little toward it and lean back a little. Meet the ball mid-thigh, not on your knee.',0],
+   [0,.06,'Soft bounce','Let the ball bounce up gently, to about your chest. Do not kick up at it with your knee.',.16],
    [1,-.12,'Other thigh','Put that foot down and lift your other thigh under the ball. Flat thigh, soft bounce.',0],
    [2,-.12,'Keep swapping','One thigh, then the other. Each foot goes back down so you always have a leg to stand on.',0],
    [3,-.12,'Count them','Touch number four. Can you do 5 in a row? Then 10?',0]])),
@@ -147,7 +152,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   rep:jclip(ATW,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
    [0,-.12,'Pop it up','Meet it a little further out in front, on your laces, and send it straight up to about your waist. Lean back a little.',0],
-   [0,.08,'Circle the ball','While the ball is up, swing the same foot round it in one quick circle: out away from your standing leg, over the top, back under. The usual (outside) way.',.3],
+   [0,.08,'Circle the ball','While the ball is up, swing the same foot round it in one quick circle: up the inside, over the top and out, back under. The usual (outside) way.',.3],
    [1,-.12,'Back underneath','Bring your foot back under the ball before it drops and touch it up again with your laces.',0],
    [2,-.12,'Pop and circle','The pop touch again, and the same foot goes round the ball once more. Keep your eyes on the ball.',.3],
    [3,-.12,'Clean touch','Touch it up again. One circle and a clean touch is one around the world. Can you do 3?',0]])),
@@ -163,9 +168,9 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   loop:jclip(ALT,10,()=>LOOP_STEP('Keep it up','Count each touch out loud. First foot, other foot, every time.'))},
  footThighLadder:{id:'footThighLadder',label:'Foot-thigh ladder',teach:'Thigh, foot, thigh, foot: pick the surface that fits the height of the ball.',view:'side',
   rep:jclip(LADDER,2,jst([
-   [-1,0,'Watch it drop','The ball is at the top, about chest high. A high ball is a thigh ball. Eyes on it, arms out.',.02],
-   [0,-.12,'Thigh first','Lift your knee until your thigh is flat and meet the ball on top of it. A small, soft touch.',0],
-   [1,-.12,'Then the foot','The ball drops below your knee: tap it on the laces of the same leg, a bit harder, so it rises to thigh height again.',0],
+   [-1,0,'Watch it drop','The ball is at the top, just above thigh height. A high ball is a thigh ball. Eyes on it, arms out.',.01],
+   [0,-.03,'Thigh first','Lift your knee until your thigh is flat and meet the ball on the middle of it. A small, soft touch, up to about your chest.',0],
+   [1,-.12,'Then the foot','The ball drops below your knee: tap it on the laces of the same leg, a bit harder, so it rises just above thigh height again.',0],
    [2,-.12,'Switch legs','Put that foot down. Now the same pair on your other leg: flat thigh first.',0],
    [3,-.12,'Other foot','Then the laces of that leg, a bit harder again. High ball: thigh. Low ball: foot.',0],
    [4,-.12,'Count them','Thigh, foot, other thigh, other foot. Count every touch out loud. Can you do 8?',0]])),

@@ -16,6 +16,19 @@
 //  o  at the touches no arm / hand / head / body over the ball's disc > 5 %
 //  f  (batch 4c) on every frame the ball's disc stays >= 2 px off the head's disc (never against the face)
 //  l  the loop: the second pass's first frame = the first pass's last frame + one step (no visible reset: joints <= 35 mm apart, as A5)
+// (fix-air, Dec 5 2026; audit dec5d C) four more, so the audit's blockers can not come back unseen:
+//  m  no helper overlay inside the ball's disc on ANY frame: the viewer's own draw order (SkillMoveViewer.tsx, read by
+//     skill-move-ball-occludes.cjs) + the overlays' geometry per frame (the air trail through the ball's centre with its reveal / fade,
+//     the up-arrow quad, the drop line, the touch ring): a sample inside the disc (1.5 px in from the rim) shows over the ball when its
+//     overlay draws AFTER the ball and is nearer than the ball's front there (or has no depth test). Fails on 9330e4a57 (alternating,
+//     thigh, toe bounce: the trail drawn after the ball).
+//  t  a thigh touch meets the thigh at <= THIGH_AT_MAX of its length from the hip (the ball's lowest point projected on hip -> knee of
+//     the drawn rig), the thigh within 8 deg of flat: the page says "on top of your thigh, not on your knee" (9330e4a57: .86)
+//  h  apex heights as the page states them, ON SCREEN: a thigh touch's apex (ball centre) at the chest: below the chin and no higher
+//     than 10 cm over the shoulder line; a laces touch that feeds a thigh touch (the ladder) rises only to just over that thigh contact
+//     (<= 6 cm over it: the ball drops onto the raised thigh) and no higher than the thigh touch's apex; and on those flights the ball's disc never overlaps the
+//     chest / chin part of the body on screen (the torso from the shoulder line up + the head), 1 px
+//  r  the touch ring (SOLO_GLOW_AT) is drawn at the contact point (<= 3 px from the ball's touching point on screen)
 // usage: node tests/skill-move-framing-air.cjs [id] [side] [390|375]   (SOLOCAM='dt,phi' tries another camera)
 const path=require('node:path'),fs=require('node:fs'),ROOT=path.resolve(process.env.REPO||path.join(__dirname,'..')),ts=require(path.join(ROOT,'node_modules/typescript')),vm=require('node:vm'),T=require(path.join(ROOT,'node_modules/three'));
 const G=path.join(ROOT,'lib/graphics'),loaded=new Map();
@@ -35,6 +48,7 @@ const rc=(o,d,a,bb,rad)=>{const ba=bb.clone().sub(a),oa=o.clone().sub(a),baba=ba
  if(h>=0&&A>1e-9){const t=(-Bq-Math.sqrt(h))/A,y=baoa+t*bard;if(y>0&&y<baba&&t>0)return t;}return Math.min(rs(o,d,a,rad),rs(o,d,bb,rad));};
 const hit=(o,d,caps)=>{let t=Infinity;for(const c of caps)t=Math.min(t,c.length===3?rc(o,d,c[0],c[1],c[2]):rs(o,d,c[0],c[1]));return t;};
 const BOOT={cy:-.03,cz:.052,rx:.072,ry:.058,rz:.132},CONTACT_ELEV=+(process.env.CONTACT_ELEV||25),SURF_MIN=+(process.env.SURF_MIN||.7); // BOOT = skillClearance.ts BOOT_ELLIPSOID
+const THIGH_AT_MAX=+(process.env.THIGH_AT_MAX||.72),OCC=require(path.join(__dirname,'skill-move-ball-occludes.cjs'));
 const NS=64,SUN=[];for(let i=0;i<NS;i++){const rr=Math.sqrt((i+.5)/NS),a=i*2.39996;SUN.push([rr*Math.cos(a),rr*Math.sin(a)]);}
 
 function play(id,side){
@@ -96,6 +110,46 @@ function evaluate(run,id,side,stageKey){
    const q=px(s.p);if(q.y>barTop)continue;if(Math.min(hit(cam.position,d,others),hit(cam.position,d,arms),rs(cam.position,d,f.ball,R))<L-.005)continue;sv++;}
   const cp=f.ball.clone().addScaledVector(nrm,-R),elev=Math.asin(Math.max(-1,Math.min(1,cam.position.clone().sub(cp).normalize().dot(nrm))))*180/Math.PI;res.elev.push(elev);if(elev>CONTACT_ELEV)res.c.push(`${f.p.toFixed(3)}(${t.part} contact elev ${elev.toFixed(0)}deg)`);
   const surfV=N?sv/N:0;res.surf.push(surfV);if(surfV<SURF_MIN||ballV<.7)res.c.push(`${f.p.toFixed(3)}(${t.part} ${(surfV*100).toFixed(0)} ball ${(ballV*100).toFixed(0)})`);});
+ // ---- (fix-air) m t h r
+ const DO=OCC.drawOrder(process.env.VIEWER||path.join(ROOT,'components/site/moves/SkillMoveViewer.tsx')),ordOf=n=>DO.overlays.find(o=>o.name===n),ballO=DO.ball,away=/uBody/.test(DO.src);
+ const air=ordOf('airMesh')||{order:0,depthTest:true},dropO=ordOf('drop')||{order:0,depthTest:true},glowO=ordOf('glowSprite')||{order:0,depthTest:false};
+ const ff=SO.createSoloFrame(),ballAt=q=>{SO.sampleSolo(run.clip,Math.min(1,Math.max(0,q)),side,run.ctx,ff);return new V(ff.ball.x,ff.ball.y,ff.ball.z);};
+ const flights=run.clip.flights.map(f=>({...f,pts:Array.from({length:23},(_,i)=>{const q=f.p0+(f.p1-f.p0)*i/22;return {q,P:ballAt(q)};})})),uFade=.25/run.clip.seconds;
+ const camR=new V().setFromMatrixColumn(cam.matrixWorld,0),camU=new V().setFromMatrixColumn(cam.matrixWorld,1);
+ const glowAt=SO.SOLO_GLOW_AT;let mFrames=0,mFirst='',mWhat='';const tFr=[],hBad=[],rBad=[];let rMax=0,hInfo='';
+ run.frames.filter(f=>f.pass===0).forEach(f=>{const bq=px(f.ball),br=rpx(f.ball,R),seen=[];
+  // is a world point P (an overlay fragment) drawn over the ball? inside the disc, and drawn after the ball + nearer than its front
+  const over=(P,o,name)=>{const q=px(P);if(Math.hypot(q.x-bq.x,q.y-bq.y)>br-1.5)return;if(o.order<ballO)return;
+   if(o.depthTest){const d=P.clone().sub(cam.position),L=d.length();d.normalize();const tb=rs(cam.position,d,f.ball,R);if(!(L<tb-.002))return;}seen.push(name);};
+  for(const fl of flights){if(f.p<fl.p0||f.p>fl.p1+uFade)continue;const pts=fl.pts.filter(x=>x.q<=f.p+1e-9);
+   for(const x of pts)for(const sgn of [-1,0,1])over(x.P.clone().addScaledVector(camR,sgn*.03),air,'trail');
+   if(f.p<=fl.pTop+uFade){const A=fl.pts[0].P.clone().add(new V(0,.1,0)),bodyS=px(new V(0,.9,0)),ax=px(A),sg=away?(ax.x>=bodyS.x?1:-1):1;for(const dx of [-.11,0,.11])for(const dy of [-.11,0,.11])over(A.clone().addScaledVector(camR,sg*.34+dx).addScaledVector(camU,dy),air,'arrow');}}
+  if(f.ball.y-R>.06)for(let k=0;k<=8;k++)over(new V(f.ball.x,(f.ball.y-R)*k/8,f.ball.z),dropO,'drop');
+  const gi=run.touches.findIndex(t=>{const dt=(f.p-t.p)*run.clip.seconds;return dt>=-.06&&dt<.22;});
+  if(gi>=0){const o=glowAt[run.touches[gi].part]||[0,-.18,0],G=f.ball.clone().add(new V(o[0],o[1],o[2])),gr=.46*.7*.5;for(let a=0;a<12;a++)over(G.clone().addScaledVector(camR,gr*Math.cos(a*Math.PI/6)).addScaledVector(camU,gr*Math.sin(a*Math.PI/6)),glowO,'ring');}
+  if(seen.length){mFrames++;if(!mFirst){mFirst=f.p.toFixed(3);mWhat=[...new Set(seen)].join('+');}}});
+ // t + r at the thigh / every touch
+ for(const t of run.touches){const f=run.frames.filter(x=>x.pass===0).reduce((a,x)=>Math.abs(x.p-t.p)<Math.abs(a.p-t.p)?x:a);
+  const o=glowAt[t.part]||[0,-.18,0],G=px(f.ball.clone().add(new V(o[0],o[1],o[2])));
+  if(t.part==='thigh'){const h=f.j[t.leg+'-hip'],k=f.j[t.leg+'-knee'],ax=k.clone().sub(h),L=ax.length();ax.normalize();const cp=f.ball.clone().add(new V(0,-R,0)),fr=cp.clone().sub(h).dot(ax)/L,pitch=Math.asin(ax.y)*180/Math.PI;tFr.push(fr);
+   if(fr>THIGH_AT_MAX||Math.abs(pitch)>8)tFr.bad=(tFr.bad||[]).concat(`${t.p.toFixed(3)}(${fr.toFixed(2)} of the thigh, ${pitch.toFixed(0)}deg)`);
+   const C=px(cp),d=Math.hypot(G.x-C.x,G.y-C.y);rMax=Math.max(rMax,d);if(d>3)rBad.push(`${t.p.toFixed(3)}(${d.toFixed(1)} px)`);}
+  else{const n=new V(0,-1,0),C=px(f.ball.clone().addScaledVector(n,R)),d=Math.hypot(G.x-C.x,G.y-C.y);rMax=Math.max(rMax,d);}}
+ // h: apexes after thigh touches, and laces touches that feed a thigh touch
+ {const fr0=run.frames.filter(x=>x.pass===0);const thighApex=[];
+  run.touches.forEach((t,i)=>{const nx=run.touches[i+1],p1=nx?nx.p:1;const seg=fr0.filter(x=>x.p>=t.p&&x.p<=p1);if(!seg.length)return;const top=seg.reduce((a,x)=>x.ball.y>a.ball.y?x:a);
+   const J=top.j,chin=px(J['player-head'].clone().add(new V(0,-.05,0))),sh=J['left-shoulder'].clone().add(J['right-shoulder']).multiplyScalar(.5),chest=px(sh.clone().add(new V(0,.1,0))),bq=px(top.ball),br=rpx(top.ball,R);
+   const feeds=t.part==='laces'&&nx&&nx.part==='thigh';if(t.part!=='thigh'&&!feeds)return;
+   const msg=[];if(bq.y<chin.y)msg.push(`apex above the chin by ${(chin.y-bq.y).toFixed(0)} px`);
+   if(t.part==='thigh'){thighApex.push(top.ball.y);if(bq.y<chest.y)msg.push(`apex ${(chest.y-bq.y).toFixed(0)} px over the chest line (shoulders + 10 cm)`);}
+   else{const nf=fr0.reduce((a,x)=>Math.abs(x.p-nx.p)<Math.abs(a.p-nx.p)?x:a);if(top.ball.y>nf.ball.y+.06)msg.push(`foot apex ${((top.ball.y-nf.ball.y)*100).toFixed(0)} cm over the thigh contact`);if(thighApex.length&&top.ball.y>Math.max(...thighApex)+.005)msg.push('foot apex over the thigh apex');}
+   // the ball's disc vs the chest / chin part of the body on screen, over the whole flight
+   let ov=0;for(const x of seg){const J2=x.j,b2=px(x.ball),r2=rpx(x.ball,R),s2=J2['left-shoulder'].clone().add(J2['right-shoulder']).multiplyScalar(.5),hd=J2['player-head'].clone().add(new V(0,.12,0));
+    const a=px(s2),c=px(hd),ra=rpx(s2,.2),rc=rpx(hd,.17);for(let k=0;k<=10;k++){const u=k/10,cx=a.x+(c.x-a.x)*u,cy=a.y+(c.y-a.y)*u,rr=ra+(rc-ra)*u;const g=Math.hypot(b2.x-cx,b2.y-cy)-r2-rr;if(g<-1){const pen=-g;if(pen>ov)ov=pen;}}}
+   if(ov>0)msg.push(`ball over the chest / chin by ${ov.toFixed(0)} px`);
+   hInfo+=` ${t.part[0]}${t.p.toFixed(2)}:${(chin.y-bq.y).toFixed(0)}/${(chest.y-bq.y).toFixed(0)}px`;
+   if(msg.length)hBad.push(`${t.p.toFixed(3)} ${t.part} (${msg.join(', ')})`);});}
+ res.m=mFrames;res.tFr=tFr;res.rMax=rMax;
  // l: the loop seam (pass 1's last frame -> pass 2's first frame moves like any other step)
  const i1=run.frames.findIndex(f=>f.pass===1),A=run.frames[i1-1],Bf=run.frames[i1],Cf=run.frames[i1+1];let seam=0;
  for(const nme of JN){const a=A.j[nme],b=Bf.j[nme],c=Cf.j[nme];seam=Math.max(seam,Math.hypot(b.x-(a.x+c.x)/2,b.y-(a.y+c.y)/2,b.z-(a.z+c.z)/2));}
@@ -113,7 +167,10 @@ function evaluate(run,id,side,stageKey){
  if(res.f.length)fails.push(`f: ball over the head's disc on ${res.f.length} frames (closest ${res.fMin.toFixed(1)} px)`);
  if(res.c.length)fails.push(`c: ${res.c.slice(0,4).join(' ')}`);if(res.e.length)fails.push(`e: bean < 45 % at ${res.e.length} touch frames`);if(res.o.length)fails.push(`o: ${res.o.slice(0,4).join(' ')}`);
  if(seam>.035)fails.push(`l: loop seam residual ${(seam*1000).toFixed(0)} mm (max 35)`);
- const line=`${id} ${side<0?'R':'L'} ${stageKey} ${view} th ${a.theta.toFixed(2)} ph ${a.phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch surface min ${(mn(res.surf)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% | contact elev max ${Math.max(...res.elev).toFixed(0)}deg | o max ${(res.oMax*100).toFixed(0)}% | bean ${(mn(res.hgt)*100).toFixed(0)}% | head gap ${res.fMin.toFixed(0)} px | seam ${(seam*1000).toFixed(1)} mm, ball ${(res.bSeam*1000).toFixed(2)} mm ${res.vSeam.toFixed(3)} m/s`;
+ if(mFrames)fails.push(`m: a helper overlay is drawn inside the ball's disc on ${mFrames} frames (first p ${mFirst}: ${mWhat})`);
+ if(tFr.bad)fails.push(`t: thigh contact past ${THIGH_AT_MAX} of the thigh / not flat: ${tFr.bad.slice(0,4).join(' ')}`);
+ if(hBad.length)fails.push(`h: ${hBad.slice(0,3).join('; ')}`);if(rBad.length)fails.push(`r: touch ring off the contact ${rBad.slice(0,3).join(' ')}`);
+ const line=`${id} ${side<0?'R':'L'} ${stageKey} ${view} th ${a.theta.toFixed(2)} ph ${a.phi.toFixed(2)} | margin min ${(res.minMarg*100).toFixed(1)}% | touch surface min ${(mn(res.surf)*100).toFixed(0)}% ball min ${(mn(res.ballV)*100).toFixed(0)}% | contact elev max ${Math.max(...res.elev).toFixed(0)}deg | o max ${(res.oMax*100).toFixed(0)}% | bean ${(mn(res.hgt)*100).toFixed(0)}% | head gap ${res.fMin.toFixed(0)} px | seam ${(seam*1000).toFixed(1)} mm, ball ${(res.bSeam*1000).toFixed(2)} mm ${res.vSeam.toFixed(3)} m/s | m ${mFrames} | thigh at ${tFr.length?Math.max(...tFr).toFixed(2):'-'} | ring ${rMax.toFixed(1)} px | apex chin/chest${hInfo||' -'}`;
  return {fails,line};}
 
 module.exports={play,evaluate,AIR_GATED};
@@ -121,4 +178,4 @@ if(require.main===module){
  const [idA,sideA,stA]=process.argv.slice(2),ids=idA?[idA]:AIR_GATED,bad=[];
  for(const id of ids)for(const side of (sideA?[Number(sideA)]:[-1,1])){const run=play(id,side);for(const st of (stA?[stA]:['390','375'])){const e=evaluate(run,id,side,st);console.log(e.line);for(const x of e.fails)console.log('   '+x);if(e.fails.length)bad.push(`${id} ${side<0?'R':'L'} ${st}`);}}
  if(bad.length){console.log(`skill-move-framing-air: FAIL ${bad.length}: ${bad.join(', ')}`);process.exit(idA?0:1);}
- console.log(`skill-move-framing-air: ${ids.join(', ')} pass a, b, c, e, f, o, l in their default views, both feet, 390x844 + 375x667`);}
+ console.log(`skill-move-framing-air: ${ids.join(', ')} pass a, b, c, e, f, o, l, m, t, h, r in their default views, both feet, 390x844 + 375x667`);}

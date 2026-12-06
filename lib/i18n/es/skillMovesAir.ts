@@ -19,7 +19,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   facts:{who:'',foot:'Empeine, tobillo firme',best:'Quieres un primer toque más suave'},
   steps:[
     {name:'Mira cómo cae',say:'El balón está arriba, a la altura de la cintura. No le quites los ojos, abre los brazos y dobla un poco la rodilla de apoyo.'},
-    {name:'Tobillo firme',say:'Pon el pie debajo del balón, con los dedos un poco hacia arriba y el tobillo duro. Recíbelo en el empeine cuando haya bajado más o menos a la altura de la rodilla.'},
+    {name:'Tobillo firme',say:'Pon el pie debajo del balón, con los dedos un poco hacia arriba y el tobillo duro. Recíbelo en el empeine cuando haya bajado por debajo de la rodilla, más o menos a la altura de la espinilla.'},
     {name:'Toques cortos',say:'El balón sube recto, sin pasar de la cintura. Un toque corto es fácil de alcanzar otra vez.'},
     {name:'Otra vez el mismo pie',say:'Vuelve a poner el mismo pie debajo del balón y tócalo otra vez. El pie de apoyo se queda quieto.'},
     {name:'Misma altura',say:'Intenta que todos los toques suban igual. Cuenta cada toque en voz alta.'},
@@ -80,7 +80,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   facts:{who:'',foot:'Parte plana del muslo',best:'Te cae un balón a la cintura'},
   steps:[
    {name:'Mira cómo cae',say:'El balón está arriba, a la altura del pecho. No le quites los ojos, abre los brazos a los lados, con los dos pies en el suelo.'},
-   {name:'Haz una mesa',say:'Sube la rodilla, un poco hacia fuera, hasta que el muslo quede plano como una mesa. Échate un poco hacia atrás. Recibe el balón encima del muslo, no en la rodilla.'},
+   {name:'Haz una mesa',say:'Sube la rodilla hasta que el muslo quede plano como una mesa. Gira un poco la cadera hacia ese lado y échate un poco atrás. Recibe el balón en medio del muslo, no en la rodilla.'},
    {name:'Rebote suave',say:'Deja que el balón rebote suave, hasta el pecho más o menos. No le pegues hacia arriba con la rodilla.'},
    {name:'El otro muslo',say:'Baja ese pie al suelo y sube el otro muslo debajo del balón. Muslo plano, rebote suave.'},
    {name:'Cambia cada vez',say:'Un muslo y después el otro. Cada pie vuelve al suelo, así siempre tienes una pierna para apoyarte.'},
@@ -112,7 +112,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   steps:[
    {name:'Mira cómo cae',say:'El balón está arriba, a la altura de la cintura. No le quites los ojos, abre los brazos y dobla un poco la rodilla de apoyo.'},
    {name:'Súbelo',say:'Recíbelo un poco más adelante, en el empeine, y mándalo derecho hacia arriba hasta la cintura. Échate un poco hacia atrás.'},
-   {name:'Rodea el balón',say:'Mientras el balón está arriba, pasa el mismo pie alrededor en un círculo rápido: hacia fuera, lejos de tu pierna de apoyo, por encima y otra vez debajo. Es la vuelta al mundo de siempre (por fuera).'},
+   {name:'Rodea el balón',say:'Mientras el balón está arriba, pasa el mismo pie alrededor en un círculo rápido: sube por dentro, pasa por encima hacia fuera y vuelve por debajo. Es la vuelta al mundo de siempre (por fuera).'},
    {name:'Otra vez debajo',say:'Vuelve a poner el pie debajo del balón antes de que caiga y súbelo otra vez con el empeine.'},
    {name:'Súbelo y rodéalo',say:'Otra vez ese toque, y el mismo pie vuelve a dar la vuelta al balón. No le quites los ojos.'},
    {name:'Toque limpio',say:'Súbelo otra vez. Un círculo y un toque limpio es una vuelta al mundo. ¿Puedes hacer 3?'}],
@@ -173,9 +173,9 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   answer:'Para hacer dominadas de pie a muslo, recibe con la parte plana de arriba del muslo el balón que cae a la altura de la cintura, y con el empeine el que cae por debajo de la rodilla. Dale al toque de empeine un poco más de fuerza para que el balón suba otra vez para un toque de muslo, y cambia de pierna: muslo, pie, el otro muslo, el otro pie. La altura del balón te dice qué superficie usar.',
   facts:{who:'',foot:'Muslo y empeine, las dos piernas',best:'Tus dominadas con empeine y muslo ya salen'},
   steps:[
-   {name:'Mira cómo cae',say:'El balón está arriba, a la altura del pecho. Un balón alto es un balón de muslo. No le quites la vista, brazos abiertos.'},
-   {name:'Primero el muslo',say:'Sube la rodilla hasta que el muslo quede plano y recibe el balón encima. Un toque pequeño y suave.'},
-   {name:'Después el pie',say:'El balón cae por debajo de la rodilla: tócalo con el empeine de la misma pierna, un poco más fuerte, para que suba otra vez hasta el muslo.'},
+   {name:'Mira cómo cae',say:'El balón está arriba, un poco por encima de la altura del muslo. Un balón alto es un balón de muslo. No le quites la vista, brazos abiertos.'},
+   {name:'Primero el muslo',say:'Sube la rodilla hasta que el muslo quede plano y recibe el balón en el medio. Un toque pequeño y suave, hasta el pecho más o menos.'},
+   {name:'Después el pie',say:'El balón cae por debajo de la rodilla: tócalo con el empeine de la misma pierna, un poco más fuerte, para que suba otra vez un poco por encima del muslo.'},
    {name:'Cambia de pierna',say:'Apoya ese pie. Ahora la misma pareja con la otra pierna: primero el muslo plano.'},
    {name:'El otro pie',say:'Después el empeine de esa pierna, otra vez un poco más fuerte. Balón alto: muslo. Balón bajo: pie.'},
    {name:'Cuéntalos',say:'Muslo, pie, el otro muslo, el otro pie. Cuenta cada toque en voz alta. ¿Llegas a 8?'}],
