@@ -218,5 +218,42 @@ export const ASK_ES:Record<string,Words>={
   tryIt:[{name:'Guía del tamaño de la cancha',line:'La cancha correcta para cada edad'},{name:'Tamaño del balón por edad',line:'Número 3, 4 o 5'},{name:'Fútbol 7, 9 y 11',line:'Cómo crece el partido con los jugadores'}],
   links:[{name:'Tabla de categorías por edad',line:'Cada edad con su cancha y su balón'},{name:'Fútbol U8',line:'4 contra 4 para los más pequeños'},{name:'Fútbol U10',line:'Fútbol 7 y la línea de salida'},{name:'Fútbol U12',line:'9 contra 9'},{name:'Fútbol U14',line:'11 contra 11'},{name:'Tamaño de la cancha por edad',line:'Del 4 contra 4 al 11 contra 11'}],
   about:'Las categorías Sub del fútbol',imageAlt:'Tabla de categorías del fútbol infantil de Sub-6 a Sub-19',
-  sources:'Fuentes: normas de fútbol reducido de U.S. Soccer (4 contra 4, fútbol 7, 9 contra 9 y 11 contra 11 por edad); registro por año de nacimiento de U.S. Soccer (desde 2016) y el corte del 1 de agosto desde 2026-27 que usan nuestras páginas de edades; reglamentos de la FIFA de los Mundiales Sub-17 y Sub-20; reglas del torneo olímpico de fútbol.'}
+  sources:'Fuentes: normas de fútbol reducido de U.S. Soccer (4 contra 4, fútbol 7, 9 contra 9 y 11 contra 11 por edad); registro por año de nacimiento de U.S. Soccer (desde 2016) y el corte del 1 de agosto desde 2026-27 que usan nuestras páginas de edades; reglamentos de la FIFA de los Mundiales Sub-17 y Sub-20; reglas del torneo olímpico de fútbol.'},
+
+ 'starting-lineup':{hubName:'Términos del fútbol',crumb:'Once inicial',rail:'Once inicial',
+  title:'Once inicial: qué es la alineación titular en fútbol',
+  desc:'Qué es el once inicial: los 11 titulares que empiezan el partido, los suplentes en la banca, lo que dicen las reglas y cómo elige el entrenador.',
+  h1:'El once inicial: ¿qué es la alineación titular?',
+  answer:'El once inicial es la alineación titular: los once jugadores que salen a la cancha en el saque inicial, un portero y diez de campo. El resto de la plantilla son suplentes y esperan en la banca. En inglés se dice starting XI o starting lineup. En el fútbol infantil reducido el once es más pequeño: siete titulares en el fútbol 7.',
+  facts:[{label:'Titulares',value:'11, uno es portero'},{label:'Cambios',value:'Hasta 5 (partidos oficiales)'},{label:'Haz la tuya',value:'Creador de alineaciones'},QUIZ],
+  blocks:{
+   'lineup-rules':{title:'Lo que dicen las reglas',head:['Regla','Qué dice','Dónde'],rows:[
+    ['Jugadores','Como máximo 11 por equipo, uno de ellos el portero','Regla 3'],['Muy pocos','No se puede empezar ni seguir si un equipo tiene menos de 7','Regla 3'],
+    ['Suplentes en la lista','La competición fija cuántos: de 3 a 15','Regla 3'],['Avisar al árbitro','Los suplentes se dan antes del saque inicial; uno que no está en la lista no puede jugar','Regla 3'],
+    ['Cambios','Hasta 5 en competiciones oficiales, en 3 pausas como máximo más el descanso','Regla 3'],['Fútbol infantil','Muchas ligas permiten cambios ilimitados, de ida y vuelta','Reglas de la liga']],
+    note:'Algunas competiciones permiten además cambios extra por sospecha de conmoción cerebral.'},
+   'pick':{title:'Cómo elige el entrenador',steps:[
+    {t:'Elige el sistema',d:'Empieza por la formación, como el 4-3-3 o el 4-4-2 en el fútbol 11, o el 2-3-1 en el fútbol 7, para que cada uno tenga su sitio.'},
+    {t:'Primero el portero',d:'Uno tiene que empezar en el arco: elige al portero y luego a los defensas que tiene delante.'},
+    {t:'Arma la columna',d:'Portero, centrales, mediocentro y delantero centro por el medio sostienen al equipo.'},
+    {t:'Planea los cambios',d:'Decide antes del partido quién entra y cuándo, para que los minutos sean justos.'}]},
+   'formats':{title:'El once en el fútbol infantil',head:['Partido','Titulares','Un sistema habitual'],rows:[
+    ['4 contra 4','4, sin portero','Un rombo'],['Fútbol 7','7, con portero','2-3-1 o 3-2-1'],['9 contra 9','9, con portero','3-2-3 o 3-3-2'],['Fútbol 11','11, con portero','4-3-3, 4-4-2 o 4-2-3-1']],
+    note:'Formatos de las normas de fútbol reducido de U.S. Soccer. Los sistemas son opciones habituales, no reglas.'},
+   'words':{title:'Palabras de la alineación',items:[
+    'Titular: el jugador que empieza el partido.','Suplente: el que espera para entrar; la banca o el banquillo es donde se sienta.','Plantilla o plantel: todos los jugadores entre los que se elige.',
+    'Once de gala o equipo de gala: la mejor alineación posible.','Acta o planilla: la lista de titulares y suplentes que se entrega antes del partido.',
+    'Starting XI o starting lineup: el once inicial en inglés; XI es once en números romanos.']}},
+  faq:[{q:'¿Qué es el once inicial?',a:'Los once jugadores que empiezan el partido: la alineación titular, con un portero y diez jugadores de campo.'},
+   {q:'¿Cuántos jugadores hay en una alineación?',a:'Once en el fútbol 11, uno de ellos el portero. En el fútbol infantil reducido son menos: 4, 7 o 9.'},
+   {q:'¿Puede jugar un suplente que no estaba en la lista?',a:'Según las Reglas de Juego, no: los suplentes se dan al árbitro antes del saque inicial. Las ligas infantiles suelen tener sus propias normas.'},
+   {q:'¿Los titulares juegan todo el partido?',a:'No siempre. En partidos oficiales se pueden cambiar hasta cinco jugadores; muchas ligas infantiles permiten cambios ilimitados para que todos jueguen.'}],
+  quizName:'el once inicial',quiz:[
+   q('¿Qué significa XI en starting XI?',['Once, en números romanos','Extra','Excelente'],0,'XI es once en números romanos.'),
+   q('A un equipo le quedan 6 jugadores en la cancha. ¿Qué pasa?',['No se puede seguir jugando','Siguen jugando','El rival tira un penal'],0,'Un partido no puede empezar ni seguir si un equipo tiene menos de siete jugadores.'),
+   q('¿Quién tiene que estar en todo once inicial?',['Un portero','Dos delanteros','El capitán'],0,'Uno de los once tiene que ser el portero.')],
+  tryIt:[{name:'Creador de alineaciones',line:'Pon a los jugadores en un sistema e imprímelo'},{name:'Calculadora de tiempo de juego',line:'Minutos justos para cada jugador'},{name:'Mantén la forma en el juego',line:'Una lección gratis del juego: guarda la forma del equipo'}],
+  links:[{name:'El 4-3-3',line:'Un once inicial muy común'},{name:'El 4-4-2',line:'Dos líneas de cuatro'},{name:'Fútbol 7: 2-3-1',line:'Un sistema para niños'},{name:'Cambios y duración del partido',line:'Quién puede entrar y cuándo'},{name:'Posiciones del fútbol en inglés',line:'Goalkeeper, fullback, winger, striker'},{name:'Posiciones del fútbol',line:'Cada puesto de la alineación'}],
+  about:'El once inicial en el fútbol',imageAlt:'Diagrama de un once inicial en 4-4-2',
+  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 3 (once jugadores con un portero; al menos siete; hasta cinco cambios en tres oportunidades más el descanso; de tres a quince suplentes en la lista; los nombres se dan al árbitro antes del saque inicial); normas de fútbol reducido de U.S. Soccer (4 contra 4, fútbol 7, 9 contra 9). Cómo se elige una alineación es un consejo de entrenamiento escrito para esta página.'},
 };
