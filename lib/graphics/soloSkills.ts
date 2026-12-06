@@ -141,9 +141,9 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   loop:null},
  thighKeepUps:{id:'thighKeepUps',label:'Thigh keep-ups',teach:'Lift the knee so the thigh is flat, and let the ball bounce softly off the top of it.',view:'side',
   rep:jclip(THIGH,2,jst([
-   [-1,0,'Watch it drop','The ball is at the top, about chest high. Eyes on it, arms out to the sides, both feet on the ground.',.02],
+   [-1,0,'Watch it drop','The ball is at the top, about chin high. Eyes on it, arms out to the sides, both feet on the ground.',.02],
    [0,-.12,'Make a table','Lift your knee until your thigh is flat like a table. Turn your hips a little toward it and lean back a little. Meet the ball mid-thigh, not on your knee.',0],
-   [0,.06,'Soft bounce','Let the ball bounce up gently, to about your chest. Do not kick up at it with your knee.',.16],
+   [0,.06,'Soft bounce','Let the ball bounce up gently, no higher than your chin. Do not kick up at it with your knee.',.16],
    [1,-.12,'Other thigh','Put that foot down and lift your other thigh under the ball. Flat thigh, soft bounce.',0],
    [2,-.12,'Keep swapping','One thigh, then the other. Each foot goes back down so you always have a leg to stand on.',0],
    [3,-.12,'Count them','Touch number four. Can you do 5 in a row? Then 10?',0]])),
@@ -169,7 +169,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
  footThighLadder:{id:'footThighLadder',label:'Foot-thigh ladder',teach:'Thigh, foot, thigh, foot: pick the surface that fits the height of the ball.',view:'side',
   rep:jclip(LADDER,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, just above thigh height. A high ball is a thigh ball. Eyes on it, arms out.',.01],
-   [0,-.03,'Thigh first','Lift your knee until your thigh is flat and meet the ball on the middle of it. A small, soft touch, up to about your chest.',0],
+   [0,-.03,'Thigh first','Lift your knee until your thigh is flat and meet the ball on the middle of it. A small, soft touch, no higher than your chin.',0],
    [1,-.12,'Then the foot','The ball drops below your knee: tap it on the laces of the same leg, a bit harder, so it rises just above thigh height again.',0],
    [2,-.12,'Switch legs','Put that foot down. Now the same pair on your other leg: flat thigh first.',0],
    [3,-.12,'Other foot','Then the laces of that leg, a bit harder again. High ball: thigh. Low ball: foot.',0],

@@ -72,7 +72,7 @@ const thigh:MovePage={
  title:'Thigh Keep-Ups: How to Juggle With Your Thigh, for Kids',
  h1:'How to do keep-ups with your thigh',
  desc:'Thigh juggling for kids: lift your knee so your thigh is flat and let the ball bounce off the middle. Watch it step by step, then try the counting drill.',
- answer:'To do thigh keep-ups, lift your knee until your thigh is flat like a table and let the ball land on top of it, not on your knee. Do not swing up at the ball: the thigh is big and soft, so a small lift is enough to send it back up to about your chest. Put your foot down, then lift again for the next one.',
+ answer:'To do thigh keep-ups, lift your knee until your thigh is flat like a table and let the ball land on top of it, not on your knee. Do not swing up at the ball: the thigh is big and soft, so a small lift is enough to send it back up, no higher than your chin. Put your foot down, then lift again for the next one.',
  facts:{who:'',foot:'Flat top of the thigh',best:'A ball drops to you at waist height'},
  when:{intro:'Thigh keep-ups are practice for one real job: taking a ball that drops out of the air at waist height and making it fall at your feet. It is the same soft give you use for thigh control in a match.',
   items:['After you can do five keep-ups with your laces. The thigh is a bigger target, but the timing is new.','To practise for high passes, throw-ins and goal kicks that drop toward you.','To train both legs: one thigh, then the other, is the first easy way to switch sides.','To link surfaces: thigh, then foot, then thigh. Choosing the right surface for the height is a real match skill.','In a match, use your thigh once to bring the ball down, not to juggle. One touch, then play.']},
