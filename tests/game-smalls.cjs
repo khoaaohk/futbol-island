@@ -69,6 +69,23 @@ ok('3 lag_swimres: class + state -> ratio table; other classes untouched; ON at 
  assert.equal(r.cap(t0+A+400,false),1.75,'a hop out does not flap');assert.equal(r.want,Infinity,'leaving: the normal sets come back first');
  assert.equal(r.cap(t0+A+500,true),1.75);assert.equal(r.cap(t0+A+600,false),1.75);assert.equal(r.cap(t0+A+900,false),Infinity,'out for 0.3 s: back');
  const off=new S.SwimRes(null,0);assert.equal(off.cap(1e6,true),Infinity,'other classes / switch off: no cap');assert.equal(off.want,Infinity);
- assert.match(town,/idleFrame>0,swimRes\.cap\(now,swimResWater\(water\.state\.phase\)\)/);assert.ok(town.includes('new SwimRes(swimResForPage(),performance.now())'));
+ assert.match(town,/idleFrame>0,(?:Math\.min\()?swimRes\.cap\(now,swimResWater\(water\.state\.phase\)\)/);assert.ok(town.includes('new SwimRes(swimResForPage(),performance.now())'));
+});
+ok('4 lag_fishres (DARK): class + state -> ratio table for both sources; rod out only; swim unchanged',()=>{
+ assert.ok(L.LAG_DEFAULT_OFF.includes('fishres'));
+ assert.equal(S.fishResTarget(''),null,'DARK: no query, no cap');assert.equal(S.fishResTarget('?lag_fishres=1'),1.75);assert.equal(S.fishResTarget('?lag_fishres=1.5'),1.5);
+ assert.equal(S.fishResTarget('?lag_fishres=0'),null);assert.equal(S.fishResTarget('?lag_fishres=2.5'),null);assert.equal(S.fishResTarget('?lag_fishres=1&lag=0'),null);
+ assert.equal(S.FISH_RES_DEFAULT,1.75);assert.equal(S.swimResTarget(''),1.5,'swim default unchanged');
+ // class gate is the swimres class (375x812 / 414x896 @3 iPhones only)
+ assert.equal(S.swimResClass({iphone:true,w:375,h:812,dpr:3}),true);assert.equal(S.swimResClass({iphone:true,w:390,h:844,dpr:3}),false);assert.equal(S.swimResClass({iphone:false,w:375,h:812,dpr:3}),false);
+ const t0=1000,A=S.SWIM_RES_AFTER_LOAD_MS,f=new S.ActivityRes(1.75,t0),w=new S.SwimRes(1.5,t0),both=(t,fish,water)=>Math.min(w.cap(t,water),f.cap(t,fish));
+ assert.equal(both(t0+100,true,false),Infinity,'never in the first seconds after load');
+ assert.equal(both(t0+A,true,false),Infinity,'rod out: waits the hold');assert.equal(f.want,1.75,'lag_rt prepares the fishing set during the hold');
+ assert.equal(both(t0+A+300,true,false),1.75,'rod out: 1.75');assert.equal(both(t0+A+400,false,false),1.75,'rod away: holds 0.3 s');assert.equal(f.want,Infinity);
+ assert.equal(both(t0+A+700,false,false),Infinity,'rod away 0.3 s: back to the normal ratio');
+ assert.equal(both(t0+A+1000,false,true),Infinity);assert.equal(both(t0+A+1300,false,true),1.5,'swimming alone: 1.5 as before');
+ assert.equal(both(t0+A+1400,true,true),1.5,'both: the lower cap');
+ const off=new S.ActivityRes(null,0);assert.equal(off.cap(1e6,true),Infinity,'other classes / switch off: no cap');assert.equal(off.want,Infinity);
+ assert.ok(town.includes('new ActivityRes(fishResForPage(),performance.now())'));assert.match(town,/Math\.min\(swimRes\.cap\(now,swimResWater\(water\.state\.phase\)\),fishRes\.cap\(now,fishing\.live\)\)/);assert.match(town,/swimRes\.want,fishRes\.want/);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('game-smalls: ok');
