@@ -219,7 +219,7 @@ export function planTick(){
  // travel holds: commit when in or past the cap
  for(const h of [...S.holds]){for(const id of h.packs)if(S.resident.has(id))h.packs.delete(id);
   if(!h.packs.size||t>=h.until){S.holds.splice(S.holds.indexOf(h),1);S.guard={packs:new Set([...(t<S.guard.until?S.guard.packs:[]),...h.all]),until:t+ARRIVAL_GUARD_MS};beacon(`area:travel ${h.name} ${Math.round(t-h.t0)}ms miss${h.packs.size}`);try{h.commit();}catch{/* Town's own */}}}
- if(!S.holds.length)pill(false);
+ if(!S.holds.length&&!extPill)pill(false);
  if(hidden()||islandPaused()){if(S.lastWait!=='paused'){S.lastWait='paused';alog('skip',hidden()?'hidden':'paused');}return;}
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
@@ -324,7 +324,10 @@ export function uploadSlice(budget:number,ms=Infinity){
 }
 
 // ---- the travel pill (tiny, plain DOM; the UI sans at 800 like the game's buttons) ----------------------------------------------
-let pillEl:HTMLElement|null=null;
+let pillEl:HTMLElement|null=null,extPill=false;
+/** arrive (Dec 5 2026, lib/town/arrivePrep.ts, DARK `&lag_travelsplit=1` / `&lag_beachpre=1`): the same pill held by the arrival prep
+ *  (after the pack hold, until the destination is ready and the first frames there are drawn). */
+export function areaPillHold(on:boolean){extPill=on;if(on)pill(true);else if(!S.holds.length)pill(false);}
 function pill(on:boolean){
  try{if(typeof document==='undefined')return;
   if(!on){if(pillEl){pillEl.remove();pillEl=null;}return;}if(pillEl)return;

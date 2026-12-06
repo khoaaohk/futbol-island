@@ -57,6 +57,8 @@ export const BEAN={rings:[[0,.15],[.22,.2],[.47,.175],[.61,.11]] as const,top:.6
 export const CROWD_SECTIONS=16,WAVE_WIDTH=.22;
 /** Flags in the stands (desktop / phone) and their size (m). */
 export const STAND_FLAGS={desktop:8,phone:6,poleH:3.3,poleR:.035,w:2.1,h:1.3,segW:8,segH:2,amp:.2,k:6,speed:3.8} as const;
+/** stadpre: one slice of the stepped crowd build (ms; at least one step runs). */
+export const STADPRE_SLICE_MS=6;
 export const FLAG_TRIS=STAND_FLAGS.segW*STAND_FLAGS.segH*2+6;
 
 /** The fill key for this device and heat tier (lib/graphics/heatTier: 0 default … 4 lowest / Battery saver). About 0.72 × the
@@ -184,15 +186,20 @@ const COMIC_FAN=`
    if(fk>.62){crown=vFanP.y>.555?(fk>.82?(vFanP.y>.64?trim:(vFanP.y<.585?trim:vColor)):vColor):vFanBody;}
    fanCol=vFanP.y<${BEAN.shirtTop.toFixed(4)}?shirt:crown;
    if(fk2>.42&&vFanP.y>${(BEAN.shirtTop-.035).toFixed(4)}&&vFanP.y<${(BEAN.shirtTop+.03).toFixed(4)})fanCol=fract(vFanP.x*7.+.5)<.5?trim:vColor;}`;
-export function createStadiumCrowd(parent:T.Object3D,phone:boolean){
+export function createStadiumCrowd(parent:T.Object3D,phone:boolean,stepped=false){
  let mesh:T.InstancedMesh|null=null,flags:T.Mesh|null=null,fans:Fan[]=[],cheer=0,shownFill=-1;const blocks:{mesh:T.InstancedMesh;fans:Fan[]}[]=[];
  const uniforms={uCheer:{value:0},uTime:{value:0},uClear:{value:new T.Vector3(0,0,-1)},uClearA:{value:new T.Vector3(0,0,-1)},uClearF:{value:Array.from({length:CLEAR_FRIENDS},()=>new T.Vector3(0,0,-1))},
   uBeat:{value:0},uSway:{value:0},uPump:{value:0},uExcite:{value:0},uWave:{value:new T.Vector2(0,0)},uScarf:{value:0},uCentre:{value:new T.Vector2(STADIUM.x,STADIUM.z)},
   uBodyPal:{value:BODY_COLOURS.slice(0,8).map(linear)},uSkinPal:{value:SKIN_TONES.slice(1,7).map(linear)}};
  const flagUniforms={uClock:{value:0},uFlagSwing:{value:0},uClear:uniforms.uClear};
  let life:CrowdLife=crowdLife(stadiumMood(),false,0);
- function build(){
-  const comicSeats=stadiumComicOn();fans=crowdSeats(comicSeats);
+ /** arrive (Dec 5 2026, ARRIVE-DEC5.md, DARK `&lag_stadpre=1`): the same build as steps (each `yield` = a slice boundary: seats, then one
+  *  instanced block, then the flags), advanced a few ms at a time ahead of need (stadiumSit.pre) or by update() itself; built meshes stay
+  *  hidden until open() (their programs issued through the non-blocking warm and linked). Default: build() runs it through at once. */
+ let steps:Generator<void,void,void>|null=null,pre=stepped,opened=!stepped;
+ function build(){if(!steps)steps=buildSteps();for(;;){if(steps.next().done)break;}steps=null;}
+ function* buildSteps():Generator<void,void,void>{
+  const comicSeats=stadiumComicOn();fans=crowdSeats(comicSeats);if(pre)yield;
   // Dev A/B (STADIUM-HEAT-NOV29.md): &dev_fanshader=0 draws the comic crowd with the shipped fan shader (cost of COMIC_FAN).
   const comic=comicSeats&&comicDevFlag('fanshader')!=='0';
   const mat=new T.MeshLambertMaterial();
@@ -252,7 +259,7 @@ vec2 fanRot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*
    im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
    // Bounds over the block's fans (the geometry's box covers every pose; +1 m for the cheer's lift and stretch).
    im.computeBoundingSphere();im.computeBoundingBox();im.boundingSphere!.radius+=1;im.matrixAutoUpdate=false;im.updateMatrix();
-   parent.add(im);blocks.push({mesh:im,fans:list});}
+   if(pre)im.visible=false;parent.add(im);blocks.push({mesh:im,fans:list});if(pre)yield;}
   mesh=blocks[0].mesh;
   // The stand flags: one merged mesh, one draw, waving in the vertex shader.
   const fm=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),F=STAND_FLAGS;
@@ -278,8 +285,11 @@ varying vec3 vFlagC2;varying float vFlagV;
   };
   fm.customProgramCacheKey=()=>'stadium-stand-flags';
   flags=new T.Mesh(standFlagGeometry(standFlagSpots(phone?F.phone:F.desktop,comicSeats)),fm);flags.name='stadium-stand-flags';flags.castShadow=flags.receiveShadow=false;
-  flags.matrixAutoUpdate=false;flags.updateMatrix();parent.add(flags);
+  flags.matrixAutoUpdate=false;flags.updateMatrix();if(pre)flags.visible=false;parent.add(flags);
  }
+ /** stadpre: advance the stepped build by up to `ms` (at least one step); true when built. */
+ function advance(ms:number):boolean{if(mesh&&!steps)return true;if(!steps){pre=true;opened=false;steps=buildSteps();}const t0=performance.now();
+  for(;;){if(steps.next().done){steps=null;return true;}if(performance.now()-t0>=ms)return false;}}
  return {
   /** Each frame near the stadium: dc = the player's distance from the centre; (x, z, onStand) = where to keep fans away;
    *  friends = seats other players sit in (stadiumSeatShare remoteSeatSpots), kept clear too. The crowd's life comes from the
@@ -287,7 +297,8 @@ varying vec3 vFlagC2;varying float vFlagV;
   update(dc:number,x:number,z:number,onStand:boolean,dt:number,reduced:boolean,friends:readonly {x:number;z:number}[]=[]){
    const near=dc<CROWD_RADIUS;
    if(!near){if(mesh?.visible)for(const b of blocks)b.mesh.visible=false;if(flags?.visible)flags.visible=false;return;}
-   if(!mesh)build();const me=mesh!,tier=effectiveTier();if(!me.visible)for(const b of blocks)b.mesh.visible=true;
+   if(steps||pre&&!mesh){advance(STADPRE_SLICE_MS);return;}/* stadpre: never the whole build in one frame */if(!mesh)build();if(!opened){if(blocks[0].mesh.visible)for(const b of blocks)b.mesh.visible=false;if(flags?.visible)flags.visible=false;return;}
+   const me=mesh!,tier=effectiveTier();if(!me.visible)for(const b of blocks)b.mesh.visible=true;
    const showFlags=!(tier>=3||(phone&&tier>=2));if(flags&&flags.visible!==showFlags)flags.visible=showFlags;
    const fill=crowdFill(phone,tier);if(fill!==shownFill){shownFill=fill;for(const b of blocks)b.mesh.count=crowdCount(b.fans,fill);}
    const cl=uniforms.uClear.value,ca=uniforms.uClearA.value;if(onStand){cl.set(x,z,CLEAR_RADIUS);aheadClear(x,z,ca);}else{if(cl.z>0)cl.z=-1;if(ca.z>0)ca.z=-1;}
@@ -303,6 +314,8 @@ varying vec3 vFlagC2;varying float vFlagV;
   /** A goal: the stands bounce for CHEER_TIME (the frames run anyway: the match is on). */
   cheer(){cheer=CHEER_TIME;},
   get cheering(){return cheer>0;},
+  /** stadpre (DARK): step the build ahead of need (true = built), then open() once its programs are linked. */
+  advance(ms:number){return advance(ms);},open(){opened=true;},get opened(){return opened;},get building(){return !!steps;},
   get mesh(){return mesh;},get meshes(){return blocks.map(b=>b.mesh);},get flags(){return flags;},get count(){return blocks.reduce((n,b)=>n+b.mesh.count,0);},
   /** The uniforms the shader reads (tests and the debug hooks). */
   get uniforms(){return uniforms;},get life(){return life;},
