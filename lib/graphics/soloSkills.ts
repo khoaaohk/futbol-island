@@ -187,7 +187,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
    [0,-.14,'Foot under it','Lift your foot under the falling ball, toes a little up, ankle locked. As it lands on your laces, let your foot give a little.',.04],
    [0,.36,'Hold it still','Keep your foot up and still, ankle locked. The ball rests on top of your laces. Count a quick one, two.',.9],
-   [0,1.38,'Pop it up','Lift your foot to pop the ball straight up off your laces, about waist high.',1.6],/* pub3 (audit H): the still shows the pop, .1 s after it leaves the foot */
+   [0,1.38,'Pop it up','Lift your foot to pop the ball straight up off your laces, about waist high.',1.65],/* pub3 (audit H): the still shows the pop, .15 s after it leaves the foot (ball well clear of it) */
    [1,-.12,'Two touches','Two normal touches on your laces, the same foot, to keep it going.',-.03],/* pub3: the still shows the touch, the foot meeting the ball */
    [3,-.14,'Stall again','Foot under the ball, ankle locked: stop it on your laces again. Can you hold 3 stalls in a row?',.5]])),
   loop:jclip(STALL_LOOP,4,()=>LOOP_STEP('Stall and go','Stop the ball on your laces, hold it, pop it up, then three touches. Count your touches out loud.'))},
