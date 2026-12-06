@@ -30,6 +30,23 @@ const ADDED_EN:Record<string,Added>={
    {q:'Are soccer positions called something different in British English?',a:'Some are. A center back is often called a centre-back or centre-half, a fullback is a right back or left back, the goalkeeper is the keeper, and a defensive midfielder is often called a holding midfielder or a number 6. The jobs are the same.'},
    {q:'Which formation should a youth team use?',a:'It depends on the format. In 7v7 a 2-3-1 is common, in 9v9 a 3-2-3, and in 11v11 a 4-3-3 or 4-4-2. Simple shapes with clear jobs help young players learn where to stand.'}]},
 
+ '/learn/soccer-terms/red-card':{date:'2026-12-05',
+  sections:[{id:'who-and-when',title:'Who can be shown a red card, and when?',
+   intro:'A red card is not only for players on the field during play. The Laws of the Game let the referee send off players, substitutes and team officials from the moment the referee enters the field before the game until they leave it after the final whistle.',
+   head:['Who, and when','What happens'],
+   rows:[['A player, during the game','Sent off. No one replaces them, and the team plays one short.'],
+    ['A player, after the team list is given but before kick-off','Sent off, but a named substitute may take their place, so the team still starts with eleven.'],
+    ['A substitute on the bench','Sent off. The team keeps the same number on the field, but that substitute can no longer come on.'],
+    ['A player, at half-time','Sent off. The team starts the second half one player short.'],
+    ['A coach or other team official','Sent off from the bench and the area around it.']],
+   paras:['Worked example: a substitute warming up behind the goal shouts insults at the referee. The referee shows the substitute a red card. The team on the field still has eleven players, but the coach now has one substitute fewer to use.',
+    'The red and yellow cards are fairly new in the game’s history: they were first used at the 1970 World Cup in Mexico, so that players and fans could see a referee’s decision without needing to share a language.'],
+   links:[{path:'/learn/soccer-rules/yellow-and-red-cards',name:'Yellow and red cards: the full rules'},{path:'/learn/soccer-rules/referee-signals',name:'Referee signals'},{path:'/learn/soccer-rules/substitutions-and-game-length',name:'Substitutions and game length'}],
+   note:'Source: IFAB Laws of the Game, Law 3 (The players), Law 5 (The referee) and Law 12 (Fouls and misconduct).'}],
+  faq:[{q:'Can a player get a red card at half-time?',a:'Yes. The referee can send a player off at half-time, for something they do or say during the break. The team then starts the second half one player short.'},
+   {q:'Can VAR give a red card?',a:'VAR does not show cards itself. It can tell the referee about a possible clear mistake on a straight red card, and the referee then decides, often after watching the replay. A second yellow card is not reviewed by VAR.'},
+   {q:'When were red cards first used?',a:'At the 1970 World Cup in Mexico. Before that, a referee told a player in words that they were sent off, which was not always clear to everyone watching.'}]},
+
 };
 
 export const ADDED:Readonly<Record<string,Added>>={...ADDED_EN,...ADDED_ES};

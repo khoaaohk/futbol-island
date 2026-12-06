@@ -106,7 +106,9 @@ const APPROVED_LINKS={'/learn/soccer-positions':[/* owner-delegated decision D, 
 // The two Spanish pages are not in PROTECTED_PAGES (that list drives other code) but qualify by their numbers, so they are checked here too.
 const APPROVED_ADDITIONS={
  '/learn/soccer-positions':{date:'2026-12-05',sections:['positions-by-formation'],faq:['What are the 11 positions in soccer in order?','Are soccer positions called something different in British English?','Which formation should a youth team use?'],
-  links:['/learn/soccer-formations/11v11-4-4-2','/learn/soccer-formations/11v11-4-2-3-1','/learn/soccer-formations/11v11-3-5-2']},};
+  links:['/learn/soccer-formations/11v11-4-4-2','/learn/soccer-formations/11v11-4-2-3-1','/learn/soccer-formations/11v11-3-5-2']},
+ '/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['who-and-when'],faq:['Can a player get a red card at half-time?','Can VAR give a red card?','When were red cards first used?'],
+  links:['/learn/soccer-rules/referee-signals','/learn/soccer-rules/substitutions-and-game-length']},};
 /** Check the cut-out blocks of an approved page: exactly the approved sections + FAQ questions, new links only from the approved list. */
 function checkAdded(p,a,b){
  const o=APPROVED_ADDITIONS[p],errs=[];
