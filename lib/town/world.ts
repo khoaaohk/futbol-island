@@ -227,7 +227,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // elev-drape reads (and re-cuts) these: kept until it has run (seatProps: anchored groups; drapePieces: flat or thin pieces)
     for(const p of elevBuild.pieces as {mesh:T.Mesh;anchored:boolean;group?:number}[]){if(p.anchored){if(p.group)drape.add(p.mesh);continue;}const g=p.mesh.geometry;if(!g.boundingBox)g.computeBoundingBox();g.boundingBox!.getSize(imgSize);if(imgSize.y<=.3&&Math.max(imgSize.x,imgSize.z)>=2.5||imgSize.y<=.05)drape.add(p.mesh);}
     town.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh||!m.geometry)return;const g=m.geometry,u=m.userData;
-      const ok=!(m as unknown as T.InstancedMesh).isInstancedMesh&&!u.umbrellaAnimated&&!u.ownDraw&&m.parent?.name!=='southeast-ferry'&&!Array.isArray(m.material)&&!u.cloth&&!u.clothAt&&(!u.propTag||u.propTag.dress)/* a dress tag's bounds come from the bake ('final') */&&!u.depthColors&&!kit.has(g)&&!drape.has(m)&&(late||!['coral-cay-foundation','coral-cay-sand','coral-cay-lawn'].includes(m.name))&&!(g instanceof T.ConeGeometry&&g.parameters.radius>1.5&&g.parameters.height<=1)/* umbrella canopies: umbrellaReaction animates them (registered at town-depth) */;
+      const ok=!(m as unknown as T.InstancedMesh).isInstancedMesh&&!u.umbrellaAnimated&&!u.ownDraw&&m.parent?.name!=='southeast-ferry'&&!Array.isArray(m.material)&&!u.cloth&&!u.clothAt&&!u.propTag&&!u.depthColors&&!kit.has(g)&&!drape.has(m)&&(late||!['coral-cay-foundation','coral-cay-sand','coral-cay-lawn'].includes(m.name))&&!(g instanceof T.ConeGeometry&&g.parameters.radius>1.5&&g.parameters.height<=1)/* umbrella canopies: umbrellaReaction animates them (registered at town-depth) */;
       verdict.set(g,(verdict.get(g)??true)&&ok);});
     let bytes=0;for(const [g,ok] of verdict){if(!ok||g.userData.imgFreed)continue;bytes+=freeGeometryArrays(g);}
     imgTotal+=bytes;beacon(`img:free ${step} ${(bytes/1048576).toFixed(0)}`);};if(paceDue())yield;
@@ -244,10 +244,12 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   let softFar=false;if(paceDue())yield;
   const softly=<R,>(o:(SoftOpts&{maxDim?:number})|null,fn:()=>R):R=>{const was=softBoxOpts;softBoxOpts=o;try{return fn();}finally{softBoxOpts=was;}};
   const prop=<R,>(kind:PropReactionKind,build:()=>R):R=>{if(propTag)return build();propTag={kind};const was=softBoxOpts;softBoxOpts=was??SOFT_KINDS[kind]??null;try{return rigid(build);/* elevation: a prop is one rigid object on a slope */}finally{propTag=null;softBoxOpts=was;}};
-  // Kick reactions for the comic dressing (Dec 6 2026, lib/town/dressReact.ts): the tag only. No box rounding, no elevation group (the dress
-  // kits are single meshes placed by their own builders), so the geometry is exactly as before; the prop-spec row is the only addition.
+  // Kick reactions for the comic dressing (Dec 6 2026, lib/town/dressReact.ts): the tag only. No box rounding, no elevation group, and put()
+  // stores it as userData.dressTag (not propTag), so the passes that read propTag (grounding feet / root flares, depth lift and train
+  // push-out groups, elevation drape, image-mode freeing, the chunk meta's piece kinds) see exactly what they saw before: the geometry
+  // is unchanged and the prop-spec row (batchObject reads dressTag too) is the only addition.
   const dressProp=<R,>(kind:PropReactionKind,build:()=>R):R=>{if(propTag)return build();propTag={kind,dress:true};try{return build();}finally{propTag=null;}};
-  const dressTag={prop:dressProp as PropTagger,propNow:()=>propTag};
+  const dressTools={prop:dressProp as PropTagger,propNow:()=>propTag};
   const museumRails:(Obstacle&{floor:number;top:number})[]=[];
   const walkSurfaces:(Obstacle&{height:number})[]=[];if(paceDue())yield;
   const landingExclusions:Obstacle[]=[];
@@ -261,7 +263,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const palette = new Map<string,T.MeshStandardMaterial>();
   const nightSigns:T.MeshStandardMaterial[]=[];
   const mat = (color: string) => { if (!palette.has(color)) {const m=new T.MeshStandardMaterial({color,roughness:.85});palette.set(color,m);materials.push(m);}return palette.get(color)!;};
-  const put = (g:T.BufferGeometry,color:string,x:number,y:number,z:number,parent:T.Group=town) => {const lift=parent===town?buildLift(x,z):0;if(parent===town&&g instanceof T.BoxGeometry&&y<.2&&['#7a9e67','#8b9e6b'].includes(color))surfaceAreas.push({kind:'garden',x,z,w:g.parameters.width,d:g.parameters.depth});const m=new T.Mesh(g,mat(color));if(propTag)m.userData.propTag=propTag;m.position.set(x,y+lift,z);if(elevBuild.active&&parent===town)elevBuild.pieces.push({mesh:m,lift,anchored:elevBuild.anchor!==null,group:elevBuild.group});m.castShadow=!(g instanceof T.BoxGeometry&&g.parameters.height<=.2&&y<.2);m.receiveShadow=true;parent.add(m);return m;};if(paceDue())yield;
+  const put = (g:T.BufferGeometry,color:string,x:number,y:number,z:number,parent:T.Group=town) => {const lift=parent===town?buildLift(x,z):0;if(parent===town&&g instanceof T.BoxGeometry&&y<.2&&['#7a9e67','#8b9e6b'].includes(color))surfaceAreas.push({kind:'garden',x,z,w:g.parameters.width,d:g.parameters.depth});const m=new T.Mesh(g,mat(color));if(propTag)m.userData[propTag.dress?'dressTag':'propTag']=propTag;m.position.set(x,y+lift,z);if(elevBuild.active&&parent===town)elevBuild.pieces.push({mesh:m,lift,anchored:elevBuild.anchor!==null,group:elevBuild.group});m.castShadow=!(g instanceof T.BoxGeometry&&g.parameters.height<=.2&&y<.2);m.receiveShadow=true;parent.add(m);return m;};if(paceDue())yield;
   // Elevation (?elev=1; lib/town/elevation.ts): from here to the batching pass every piece `put` / `sign` places stands on the raised
   // ground at its own spot (0 outside the regions), whole props at one height (anchored), and drapePieces lays the flat layers after.
   elevBuild.active=elevationOn();elevBuild.anchor=null;elevBuild.group=0;elevBuild.pieces.length=0;
@@ -291,7 +293,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // Keep the emissive-map shader present in every mode; mode changes only
     // adjust uniforms and reuse the existing sign texture (no extra image).
     const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);
-    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material);if(propTag)mesh.userData.propTag=propTag;mesh.position.set(x,y+buildLift(x,z),z);mesh.rotation.y=rotation;town.add(mesh);return mesh;
+    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material);if(propTag)mesh.userData[propTag.dress?'dressTag':'propTag']=propTag;mesh.position.set(x,y+buildLift(x,z),z);mesh.rotation.y=rotation;town.add(mesh);return mesh;
   };if(paceDue())yield;
 
   // Arcade roof neon. Letters are polylines in a 1.3 m cap height; every tube
@@ -1822,27 +1824,27 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // station). Paint-batch kits (0 draws) + one small signs mesh a beach on one shared atlas. The shipped look's beaches are untouched.
   // Heat trim 1 (comicHeatTrim.ts): every piece the comic dressers place is marked, so the batching pass can keep the small ones out of the shadow pass.
   const cput:typeof put=(...a)=>{const m=put(...a);m.userData.comicDress=true;return m;};if(paceDue())yield;
-  if(comicOn()&&comicDevFlag('beach')!=='0')try{town.userData.comicBeaches=(yield* dressBeachesComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTag}));}catch(error){console.error('Comic beach dressing failed to build',error);}
+  if(comicOn()&&comicDevFlag('beach')!=='0')try{town.userData.comicBeaches=(yield* dressBeachesComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic beach dressing failed to build',error);}
   // Comic look: the town square dressed by data (comicPlazaDress.ts: fountain, kiosk, lamps, bunting, kick wall...). Its own benches, tables and planters stay.
   imgFree('comic-facades');wBeacon('w:comic-facades');if(comicOn())try{town.userData.comicFacades=(yield* finishComicFacades__steps({put:cput,lit,town,textures,materials,nightSigns}));}catch(error){console.error('Comic facade signs failed to build',error);}
   // Street bunting by data (comicStreetBunting.ts, comic look only): more lines up Stadium Road, every flag in the cloth wind.
   if(comicOn()&&comicDevFlag('bunting')!=='0')try{town.userData.comicStreetBunting=(yield* dressStreetBunting__steps({put:cput}));}catch(error){console.error('Comic street bunting failed to build',error);}if(paceDue())yield;
-  if(comicOn())try{town.userData.comicPlazas=(yield* dressPlazasComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTag}));}catch(error){console.error('Comic plaza dressing failed to build',error);}
+  if(comicOn())try{town.userData.comicPlazas=(yield* dressPlazasComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic plaza dressing failed to build',error);}
   // Comic look: the stadium approach dressed by data (comicMatchdayDress.ts: club arch, matchday stalls, the Wall of Legends, the stadium wall's mural and ticket windows...). The plaza's own props stay.
-  if(comicOn())try{town.userData.comicMatchday=(yield* dressMatchdayComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTag}));}catch(error){console.error('Comic matchday dressing failed to build',error);}
+  if(comicOn())try{town.userData.comicMatchday=(yield* dressMatchdayComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic matchday dressing failed to build',error);}
   // Comic look: the ferry dock and the southern boardwalk dressed by data (comicHarbourDress.ts: harbour master hut, ticket booth, Matchday Ferry board, sea-wall mural, kick-about cage, harbour lamps...). The dock and boardwalk's own rails, benches, sign, ferry and colliders stay.
-  if(comicOn())try{town.userData.comicHarbour=(yield* dressHarbourComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTag}));}catch(error){console.error('Comic harbour dressing failed to build',error);}if(paceDue())yield;
+  if(comicOn())try{town.userData.comicHarbour=(yield* dressHarbourComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic harbour dressing failed to build',error);}if(paceDue())yield;
   // West Stadium (Nov 12 2026, docs/stadium/PLAN.md): Stadium Park, Stadium Plaza.
   westAreas[0]=surfaceAreas.length;
   softFar=true;
   const westPark=(yield* buildWestPark__steps({box,put,cylinder,sign,palm,bench,planter,path,districtSign,obstacles,assets,surfaceAreas,materials,add:o=>town.add(o),prop,seaRipples:waterRipples.texture/* the pond's water: the sea's own ripple tile */}));if(paceDue())yield;
   softFar=false;
   // Comic look (Nov 28 2026): Lily Pond Park dressed by data (comicParkDress.ts); the shipped park above is untouched.
-  if(comicOn())try{town.userData.comicPark=(yield* dressParksComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTag}));}catch(error){console.error('Comic park dressing failed to build',error);}
+  if(comicOn())try{town.userData.comicPark=(yield* dressParksComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic park dressing failed to build',error);}
   // Comic look: the matchday places built AFTER the park (`late`: the stadium's west side by the railway), so their colliders cannot shift the park's seeded tree scatter (tests/comic-trees.cjs).
-  if(comicOn())try{(town.userData.comicMatchday??=[]).push(...(yield* dressMatchdayComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTag},true)));}catch(error){console.error('Comic matchday dressing (west side) failed to build',error);}if(paceDue())yield;
+  if(comicOn())try{(town.userData.comicMatchday??=[]).push(...(yield* dressMatchdayComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools},true)));}catch(error){console.error('Comic matchday dressing (west side) failed to build',error);}if(paceDue())yield;
   // Comic look: Golden Goal Beach (West Beach) after the park too, for the same reason (its colliders lie west of x -90).
-  if(comicOn()&&comicDevFlag('beach')!=='0')try{(town.userData.comicBeaches??=[]).push(...(yield* dressBeachesComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTag},true)));}catch(error){console.error('Comic beach dressing (west) failed to build',error);}
+  if(comicOn()&&comicDevFlag('beach')!=='0')try{(town.userData.comicBeaches??=[]).push(...(yield* dressBeachesComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools},true)));}catch(error){console.error('Comic beach dressing (west) failed to build',error);}
   westAreas[1]=surfaceAreas.length;
   // Stadium Plaza's national flags (plazaFlags.ts): poles + waving cloth, one mesh of its own (never batched), 'flag' prop reactions.
   const plazaFlags=createPlazaFlags(plazaFlagPoles());town.add(plazaFlags.mesh);textures.push(plazaFlags.texture);materials.push(plazaFlags.material);if(paceDue())yield;
@@ -1981,7 +1983,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   if(comicOn())try{const q=comicRoadsQ,density=q!==null&&q!==''&&Number.isFinite(+q)?Math.max(0,Math.min(1,+q)):undefined;
    if(density!==0){const R=ROUNDABOUT,armEnd=R.roadOuter+5,arm=(west:boolean)=>CAUSEWAY_PATH.filter(p=>west?p.x<R.x:p.x>R.x).reduce((b,p)=>Math.abs(Math.hypot(p.x-R.x,p.z-R.z)-armEnd)<Math.abs(Math.hypot(b.x-R.x,b.z-R.z)-armEnd)?p:b);
     const inBox=(o:{x:number;z:number;w:number;d:number},x:number,z:number,m:number)=>Math.abs(x-o.x)<o.w/2+m&&Math.abs(z-o.z)<o.d/2+m;
-    town.userData.comicRoads=dressRoadsComic({put,obstacles,...dressTag},{roads,junctions:roadJunctions,crossings:depthCrossings.filter(k=>!roadJunctions.some(j=>Math.abs(k.x-j.x)<8&&Math.abs(k.z-j.z)<8)),
+    town.userData.comicRoads=dressRoadsComic({put,obstacles,...dressTools},{roads,junctions:roadJunctions,crossings:depthCrossings.filter(k=>!roadJunctions.some(j=>Math.abs(k.x-j.x)<8&&Math.abs(k.z-j.z)<8)),
      ground:(x,z)=>depthGroundAt(x,z),rail:(x,z,r)=>!!trackNearest(x,z,r),sand:(x,z)=>x<200&&depthGroundAt(x,z)===null&&!buildings.some(b=>inBox(b,x,z,1))&&!VENUES.some(v=>inBox({x:v.x,z:v.z,w:v.width,d:v.length},x,z,3)),
      keepClear:(x,z,r)=>obstacles.some(o=>inBox(o,x,z,r))||buildings.some(b=>inBox(b,x,z,r+2.5))||VENUES.some(v=>inBox({x:v.x,z:v.z,w:v.width,d:v.length},x,z,r+4))||!!trackNearest(x,z,r+3)||surfaceAreas.some(a=>a.kind!=='grass'&&a.kind!=='garden'&&inBox(a,x,z,r+.3)),
      cay:{line:CAUSEWAY_PATH.filter(p=>p.x>R.x+armEnd&&p.x<CAY_BOULEVARD.x1-2),ring:R,arms:[arm(true),arm(false)],sand:(x,z)=>onCourtBeach(x,z)||onCay(x,z)&&!insidePolygon(CAY_LAWN,x,z),shore:CAUSEWAY_PATH.filter(p=>p.x<R.x-armEnd&&onCay(p.x,p.z))},stadium:{x:STADIUM.x,z:STADIUM.z}},density);}}
@@ -2578,10 +2580,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // Cloth pieces are finished here, in traverse order, even in the direct merge: clothWind's ids and seeds are handed out island-wide in call order.
     const eager=directMerge&&!!(object.userData.cloth||object.userData.clothAt),built=directMerge&&!eager?null:object.geometry.clone().applyMatrix4(object.matrixWorld);
     if(built)finishPiece(built,d,false);if(eager)d.geom=built!;const geom=eager?null:built;
-    let batch=batches.get(key);if(!batch){batch={material,castShadow:object.castShadow,geometries:[],pieces:[],kinds:[]};batches.set(key,batch);}if(geom)batch.geometries.push(geom);else batch.pieces.push(d);{const pt=object.userData.propTag as PropTag|undefined;batch.kinds.push(pt&&!pt.dress?pt.kind:'');}original.push(object);if(object.userData.depthColors)batch.depthPiece=size(batch)-1;
+    let batch=batches.get(key);if(!batch){batch={material,castShadow:object.castShadow,geometries:[],pieces:[],kinds:[]};batches.set(key,batch);}if(geom)batch.geometries.push(geom);else batch.pieces.push(d);batch.kinds.push((object.userData.propTag as PropTag|undefined)?.kind??'');original.push(object);if(object.userData.depthColors)batch.depthPiece=size(batch)-1;
     {const far=object.userData.lampFar as number[]|undefined,near=object.userData.lampNear as number[]|undefined,lod=far?1:near?2:0;if(lod||batch.lod){batch.lod??=new Array(size(batch)-1).fill(0);batch.lod.push(lod);}
      if(near){batch.lamps??=[];const L=batch.lamps;let seen=false;for(let i=0;i<L.length;i+=3)if(L[i]===near[0]&&L[i+2]===near[2]){seen=true;break;}if(!seen)L.push(near[0],near[1],near[2]);}}
-    const tag=object.userData.propTag as PropTag|undefined;
+    const tag=(object.userData.propTag??object.userData.dressTag/* kick-react: comic dressing (dressReact.ts) */) as PropTag|undefined;
     const gid=object.userData.gashaponId as string|undefined;if(gid){let list=gashaponPieces.get(gid);if(!list)gashaponPieces.set(gid,list=[]);list.push({batch,index:size(batch)-1});}// gashapon live swap (gashaponStatic)
     // Dress lettering (dressReact.ts quadTagger): the quads of a tagged kit inside its place's one sign mesh join that kit's prop.
     {const runs=object.userData.propQuads as [PropTag,number,number][]|undefined;if(runs){const pa=object.geometry.getAttribute('position') as T.BufferAttribute,freed=!!object.geometry.userData.imgFreed,v=new T.Vector3();

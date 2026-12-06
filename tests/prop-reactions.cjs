@@ -150,8 +150,10 @@ function merged(){
 // lies inside its prop (the lettering quads of boards / stalls too), each new kind reacts and restores bit for bit, at most MAX_ACTIVE
 // animate at once, and idle stays one counter check.
 {
+ // Chrome's Math while the island builds, as the bake does (scripts/crMath.cjs): the same island the packs hold
+ const unMath=require(base+'/scripts/crMath.cjs').install(Math);
  const load2=await require(base+'/scripts/bake-island-data.cjs').sandbox('?look=comic'),R2=load2('lib/graphics/propReactions.ts');
- const world=load2('lib/town/world.ts').buildTown(new T.Scene()),specs=world.propSpecs;
+ let world;try{world=load2('lib/town/world.ts').buildTown(new T.Scene());}finally{unMath();}const specs=world.propSpecs;
  const ISLAND=897;// the comic island's own props (rc-22 bake comic-328ad806a5: 897), unchanged and first
  const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:53,lifebuoy:8,net:11,planter:39,pole:17,post:9,sign:59,stall:6,table:6,tree:17};// 386
  const isl={},dress={};specs.forEach((s,i)=>{const o=i<ISLAND?isl:dress;o[s.kind]=(o[s.kind]??0)+1;});
