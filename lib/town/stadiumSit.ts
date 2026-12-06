@@ -79,10 +79,10 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
  let farSaved=0,near:Seat|null=null,view:ReturnType<typeof seatView>|null=null,sponsorAsked=false,wasOutside=true,sponsorRetry=retryGate(),promptSeated:boolean|null=null,promptLive=false;
  let dc=Infinity,live=false,sponsors:{setScreenSponsor:(on:boolean)=>void}|null=null,screenSponsor=true,looking=false;
  const stadPre=lagOn('stadpre');let preWanted=false,lastPX=NaN,lastPZ=NaN,lastPT=0,lastPre=-1,preT0=-1,preK=0,preMs=0,issuedAt=-1,ringGroup:T.Object3D|null=null,ringMat:T.Material|null=null,ringAt=-1,listed=false;
- if(stadPre)arriveStadiumReady(()=>crowd.opened);
+ if(stadPre)arriveStadiumReady(()=>issuedAt>=0&&crowd.opened);
  const screen=createStadiumScreen(ports.parent,{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}),score:ScreenScore={home:'Red',away:'Blue',gold:0,blue:0,minute:0};
  const ball={x:0,z:0},look={x:0,y:0,z:0},want={x:0,y:0,z:0},me={x:0,z:0,h:0};let fovSaved=0;
- const crowd=createStadiumCrowd(ports.parent,!!ports.phone),feed=createStadiumFeed(ports.parent,{phone:!!ports.phone,colours:{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}});let goals=-1,lastMs=-1,exhibition=true,barShown='',ambience=0;
+ const crowd=createStadiumCrowd(ports.parent,!!ports.phone,stadPre),feed=createStadiumFeed(ports.parent,{phone:!!ports.phone,colours:{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}});let goals=-1,lastMs=-1,exhibition=true,barShown='',ambience=0;
  const cam=new T.PerspectiveCamera(),/* a camera: lookAt aims its -Z (an Object3D's would aim +Z, away from the pitch) */ camQ=new T.Quaternion(),camP=new T.Vector3(),v=new T.Vector3();
  const held=()=>m.phase==='sitting'||m.phase==='seated';
  return {
@@ -151,7 +151,7 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
   pre(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number){
    if(!stadPre)return;const dt=lastPre<0?0:nowMs-lastPre;lastPre=nowMs;if(!preWanted||dt>STADPRE_CALM_MS&&dc>=CROWD_RADIUS)return;
    const s0=performance.now();if(preT0<0)preT0=s0;
-   if(!crowd.opened){
+   if(issuedAt<0||!crowd.opened){
     if(issuedAt<0){if(crowd.advance(STADPRE_SLICE_MS)){try{for(const o of [crowd.mesh,crowd.flags])if(o)renderer.compile(o,camera,scene);}catch{/* issued at first draw instead */}issuedAt=performance.now();}preK++;preMs+=performance.now()-s0;return;}
     if(programsLinked(renderer,[crowd.mesh?.material as T.Material,crowd.flags?.material as T.Material])||s0-issuedAt>STADPRE_LINK_CAP_MS){crowd.open();beacon(`sp:crowd n${crowd.count} ${Math.round(preMs)}ms k${preK} l${Math.round(s0-issuedAt)} t${Math.round(s0-preT0)}`);}
     return;}

@@ -186,7 +186,7 @@ const COMIC_FAN=`
    if(fk>.62){crown=vFanP.y>.555?(fk>.82?(vFanP.y>.64?trim:(vFanP.y<.585?trim:vColor)):vColor):vFanBody;}
    fanCol=vFanP.y<${BEAN.shirtTop.toFixed(4)}?shirt:crown;
    if(fk2>.42&&vFanP.y>${(BEAN.shirtTop-.035).toFixed(4)}&&vFanP.y<${(BEAN.shirtTop+.03).toFixed(4)})fanCol=fract(vFanP.x*7.+.5)<.5?trim:vColor;}`;
-export function createStadiumCrowd(parent:T.Object3D,phone:boolean){
+export function createStadiumCrowd(parent:T.Object3D,phone:boolean,stepped=false){
  let mesh:T.InstancedMesh|null=null,flags:T.Mesh|null=null,fans:Fan[]=[],cheer=0,shownFill=-1;const blocks:{mesh:T.InstancedMesh;fans:Fan[]}[]=[];
  const uniforms={uCheer:{value:0},uTime:{value:0},uClear:{value:new T.Vector3(0,0,-1)},uClearA:{value:new T.Vector3(0,0,-1)},uClearF:{value:Array.from({length:CLEAR_FRIENDS},()=>new T.Vector3(0,0,-1))},
   uBeat:{value:0},uSway:{value:0},uPump:{value:0},uExcite:{value:0},uWave:{value:new T.Vector2(0,0)},uScarf:{value:0},uCentre:{value:new T.Vector2(STADIUM.x,STADIUM.z)},
@@ -196,7 +196,7 @@ export function createStadiumCrowd(parent:T.Object3D,phone:boolean){
  /** arrive (Dec 5 2026, ARRIVE-DEC5.md, DARK `&lag_stadpre=1`): the same build as steps (each `yield` = a slice boundary: seats, then one
   *  instanced block, then the flags), advanced a few ms at a time ahead of need (stadiumSit.pre) or by update() itself; built meshes stay
   *  hidden until open() (their programs issued through the non-blocking warm and linked). Default: build() runs it through at once. */
- let steps:Generator<void,void,void>|null=null,pre=false,opened=true;
+ let steps:Generator<void,void,void>|null=null,pre=stepped,opened=!stepped;
  function build(){if(!steps)steps=buildSteps();for(;;){if(steps.next().done)break;}steps=null;}
  function* buildSteps():Generator<void,void,void>{
   const comicSeats=stadiumComicOn();fans=crowdSeats(comicSeats);if(pre)yield;

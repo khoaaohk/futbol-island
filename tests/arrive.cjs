@@ -68,10 +68,10 @@ ok('Town wiring: go() and goField() wrap the commit; arriveTick before the trave
 ok('stadpre wiring: the crowd build is a generator (default runs it through at once, no hidden meshes), slices + open() only with stadpre', () => {
   const c = read('lib/town/stadiumCrowd.ts');
   assert.match(c, /function build\(\)\{if\(!steps\)steps=buildSteps\(\);for\(;;\)\{if\(steps\.next\(\)\.done\)break;\}steps=null;\}/);
-  assert.match(c, /let steps:Generator<void,void,void>\|null=null,pre=false,opened=true;/);
+  assert.match(c, /let steps:Generator<void,void,void>\|null=null,pre=stepped,opened=!stepped;/);
   for (const y of ['fans=crowdSeats(comicSeats);if(pre)yield;', 'if(pre)im.visible=false;', 'if(pre)flags.visible=false;']) assert.ok(c.includes(y), y);
   assert.match(c, /if\(steps\|\|pre&&!mesh\)\{advance\(STADPRE_SLICE_MS\);return;\}/);
-  const s = read('lib/town/stadiumSit.ts'); assert.match(s, /const stadPre=lagOn\('stadpre'\)/); assert.match(s, /pre\(renderer:T\.WebGLRenderer,scene:T\.Scene,camera:T\.Camera,nowMs:number\)\{\n\s*if\(!stadPre\)return;/);
+  const s = read('lib/town/stadiumSit.ts'); assert.match(s, /const stadPre=lagOn\('stadpre'\)/); assert.match(s, /createStadiumCrowd\(ports\.parent,!!ports\.phone,stadPre\)/); assert.match(c, /createStadiumCrowd\(parent:T\.Object3D,phone:boolean,stepped=false\)/); assert.match(s, /pre\(renderer:T\.WebGLRenderer,scene:T\.Scene,camera:T\.Camera,nowMs:number\)\{\n\s*if\(!stadPre\)return;/);
   assert.match(s, /if\(stadPre\)\{s\.group\.visible=false;/);
   const f = read('lib/town/stadiumFeed.ts'); assert.match(f, /if\(warm2==='cold'\)\{if\(preWalk\|\|lagOn\('stadpre'\)\)\{if\(!listStep\(scene,FEED_LIST_SLICE_MS\)\)return;\}else\{warmList=\[\];scene\.traverse\(/);
   const b = read('lib/loadBeacon.ts'); assert.match(b, /\|cw\|tv\|sp\|bp\):/); assert.match(b, /\|ess\|tv\|sp\|bp\):\|\^nb:block \//);
