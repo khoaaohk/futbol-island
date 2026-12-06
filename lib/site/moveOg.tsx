@@ -19,7 +19,7 @@ export function moveOg(slug:string,es:boolean){
  const e=es?MOVE_PAGES_ES[slug]:undefined;
  // eslint-disable-next-line @next/next/no-img-element
  const art=<img src={src} width={440} height={275} alt="" style={{borderRadius:24}}/>;
- return ogCard({eyebrow:es?'Movimientos de fútbol · Futbol Island':'Soccer skill moves · Futbol Island',title:e?e.name:p.name,lines:[es?'Paso a paso, con un jugador 3D que puedes frenar.':'Step by step, with a 3D player you can slow down.'],art});
+ return ogCard({eyebrow:es?'Movimientos de fútbol':'Soccer skill moves',title:e?e.name:p.name,lines:[es?'Paso a paso, con un jugador 3D que puedes frenar.':'Step by step, with a 3D player you can slow down.'],art});
 }
 /** The hub's share picture: the same card, "Soccer skill moves", with the first listed move's frame. */
 export const hubOgPath=(es:boolean)=>`/learn/soccer-skill-moves/${es?'og-es':'og'}.png`;
