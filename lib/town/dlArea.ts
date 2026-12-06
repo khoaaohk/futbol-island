@@ -26,8 +26,11 @@ export type DlMode='off'|'on'|'log';
 export function dlAreaModeOf(search:string):DlMode{let p:URLSearchParams;try{p=new URLSearchParams(search);}catch{return 'off';}
  if(p.get('lag')==='0')return 'off';const v=p.get('lag_dlarea');return v==='1'||v==='on'?'on':v==='log'?'log':'off';}
 let mode:DlMode|undefined;
-export function dlAreaMode():DlMode{if(mode!==undefined)return mode;let s='';try{s=(globalThis as unknown as {location?:{search?:string}}).location?.search??'';}catch{/* none */}
- const m=dlAreaModeOf(typeof s==='string'?s:'');if(typeof window!=='undefined')mode=m;return m;}
+/** night-fixes (Dec 6 2026, real XS: arriving on /play by client-side navigation from /privacy ignored the switch): the root island
+ *  preload imports this module on any page, so the mode is cached only once read ON /play (the URL at /play time); other pages read
+ *  their own URL each call. */
+export function dlAreaMode():DlMode{if(mode!==undefined)return mode;let s='',at='';try{const l=(globalThis as unknown as {location?:{search?:string;pathname?:string}}).location;s=l?.search??'';at=l?.pathname??'';}catch{/* none */}
+ const m=dlAreaModeOf(typeof s==='string'?s:'');if(typeof window!=='undefined'&&typeof at==='string'&&/^\/play(\/|$)/.test(at)){mode=m;if(m!=='off')rtBuffer();}return m;}
 /** the behaviour changes (a, b, c) */
 export const dlOn=()=>dlAreaMode()==='on';
 /** the ledger lines */
@@ -39,7 +42,12 @@ export const DL_WAIT_REPORT_MS=1000;
 /** the deferred files start at the latest this long after the first request for one (no phase-1 signal at all) */
 export const DL_CRITICAL_CAP_MS=30000;
 /** Safari keeps 250 Resource Timing entries by default: a first visit makes ~250 requests before frame 0 */
-try{if(dlLog()&&typeof performance!=='undefined'&&typeof performance.setResourceTimingBufferSize==='function')performance.setResourceTimingBufferSize(2000);}catch{/* none */}
+/* night-fixes (Dec 6): set when the mode is read ON on /play (was: at import, i.e. on the first page). NOTE (XS Dec 6, "+10-14 packs per
+   session"): that is THIS buffer, not more downloads: the default arm's Resource Timing stops at Safari's 250 entries (~21 s, 58 packs
+   seen); the ON arm records ~310 entries. Counted over the default's window, ON fetched the same 58 packs (b22 dla3 / dlb3 / dla0 JSON). */
+let rtSet=false;
+function rtBuffer(){if(rtSet)return;rtSet=true;try{if(typeof performance!=='undefined'&&typeof performance.setResourceTimingBufferSize==='function')performance.setResourceTimingBufferSize(2000);}catch{/* none */}}
+try{if(dlLog())rtBuffer();}catch{/* none */}
 
 // ---- the critical gate: the spawn packs are in (title prefetch done or phase 1 in) or frame 0 has been drawn ----------------------
 let critical=false,waiters:(()=>void)[]=[],capTimer:ReturnType<typeof setTimeout>|null=null;
