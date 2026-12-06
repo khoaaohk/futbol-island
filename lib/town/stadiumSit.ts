@@ -15,7 +15,6 @@ import {STADIUM} from './westParkLayout';
 import {createStadiumCrowd,CROWD_RADIUS,STADPRE_SLICE_MS} from './stadiumCrowd';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
-import {arriveStadiumReady} from './arrivePrep';
 import {createSitMachine,inGate,nearestSeat,seatView,followLook,portraitLook,PORTRAIT_FOV,sitDown,standUp,stepSit,stadiumSponsorLayout,GATE_ARCH_X,FOLLOW_RATE,type Seat} from './stadiumSeats';
 import {createStadiumFeed} from './stadiumFeed';
 import {stepStadiumMood} from './stadiumMood';
@@ -79,7 +78,6 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
  let farSaved=0,near:Seat|null=null,view:ReturnType<typeof seatView>|null=null,sponsorAsked=false,wasOutside=true,sponsorRetry=retryGate(),promptSeated:boolean|null=null,promptLive=false;
  let dc=Infinity,live=false,sponsors:{setScreenSponsor:(on:boolean)=>void}|null=null,screenSponsor=true,looking=false;
  const stadPre=lagOn('stadpre');let preWanted=false,lastPX=NaN,lastPZ=NaN,lastPT=0,lastPre=-1,preT0=-1,preK=0,preMs=0,issuedAt=-1,ringGroup:T.Object3D|null=null,ringMat:T.Material|null=null,ringAt=-1,listed=false;
- if(stadPre)arriveStadiumReady(()=>issuedAt>=0&&crowd.opened);
  const screen=createStadiumScreen(ports.parent,{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}),score:ScreenScore={home:'Red',away:'Blue',gold:0,blue:0,minute:0};
  const ball={x:0,z:0},look={x:0,y:0,z:0},want={x:0,y:0,z:0},me={x:0,z:0,h:0};let fovSaved=0;
  const crowd=createStadiumCrowd(ports.parent,!!ports.phone,stadPre),feed=createStadiumFeed(ports.parent,{phone:!!ports.phone,colours:{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}});let goals=-1,lastMs=-1,exhibition=true,barShown='',ambience=0;
@@ -161,7 +159,7 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
   },
   get broadcast(){return feed;},
   /** Teardown: the crowd, both screen faces and the feed's render target. */
-  dispose(){if(stadPre)arriveStadiumReady(null);crowd.dispose();screen.dispose();feed.dispose();},
+  dispose(){crowd.dispose();screen.dispose();feed.dispose();},
   /** A match is on at the stadium (the prompt says "Sit and watch"). */
   get live(){return live;},
   /** No human in the stadium match (an all-AI exhibition). */
