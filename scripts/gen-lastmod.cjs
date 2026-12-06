@@ -49,6 +49,10 @@ const DEPS=[
  [/^\/learn\/quizzes/,[L+'quizzes.ts',L+'quizBank.ts','lib/i18n/es/quizBank.ts','components/site/quiz']],/* the quiz pages (Nov 23 2026) */
  [/^\/learn\/soccer-(age-groups|field-size-by-age|ball-size-by-age)$/,[L+'sizes.ts','app/(site)/learn/ChartView.tsx']],/* Dec 1 2026: the size chart pages (their data was not a dependency) */
  [/^\/learn\/soccer-age-groups\/./,[L+'agePages.ts',L+'sizes.ts','components/site/visual/GapPageView.tsx']],/* the age-group game guides (Dec 1 2026) */
+ /* Dec 6 2026 (rc-19): a move page goes live when lib/site/skillMovesPublic.ts lists it, so that list is part of the family: a newly
+    public move (no entry yet) takes the publish commit's date; the live moves keep theirs through their unchanged fingerprints
+    (PUBLIC_MOVES is a list of strings, so it adds no fingerprint hits). */
+ [/^\/learn\/soccer-skill-moves\/./,[L+'skillMovesPublic.ts',L+'hubs.ts',L+'guides.ts','components/site/LessonHub.tsx']],
  [/^\/learn\//,[L+'hubs.ts',L+'guides.ts','components/site/LessonHub.tsx']],
  [/^\/library$/,[L+'library.ts',L+'footerHubs.ts','components/site/LibraryPage.tsx','components/site/library.module.css']],/* the Library (Nov 20 2026) */
  [/^\/tools/,[L+'tools']],[/^\/games/,[L+'games.ts']],[/^\/videos/,[L+'videos.ts',L+'gameMedia.ts',L+'gameMedia.json',L+'guideVideos.ts','components/site/videos/VideoThumbs.tsx']],
