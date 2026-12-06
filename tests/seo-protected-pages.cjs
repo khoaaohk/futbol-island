@@ -109,6 +109,8 @@ const APPROVED_ADDITIONS={
   links:['/learn/soccer-formations/11v11-4-4-2','/learn/soccer-formations/11v11-4-2-3-1','/learn/soccer-formations/11v11-3-5-2']},
  '/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['who-and-when'],faq:['Can a player get a red card at half-time?','Can VAR give a red card?','When were red cards first used?'],
   links:['/learn/soccer-rules/referee-signals','/learn/soccer-rules/substitutions-and-game-length']},
+ '/learn/soccer-rules/back-pass-rule':{date:'2026-12-05',sections:['pass-back-safely'],faq:['Does the back pass rule apply to a free kick or goal kick?','Can the goalkeeper pick up a back pass outside the penalty area?','Can a goalkeeper catch a back pass that a teammate volleys?'],
+  links:['/learn/soccer-rules/goalkeeper-rules','/learn/soccer-terms/penalty-area','/learn/soccer-positions/goalkeeper','/learn/soccer-rules/build-out-line']},
  '/es/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['roja-directa-o-doble-amarilla'],faq:['¿Qué es una roja directa?','¿El VAR puede sacar una tarjeta roja?','¿Puede ver la roja un suplente o el entrenador?'],
   links:['/es/learn/soccer-rules/yellow-and-red-cards','/es/learn/soccer-terms/yellow-card']},};
 /** Check the cut-out blocks of an approved page: exactly the approved sections + FAQ questions, new links only from the approved list. */

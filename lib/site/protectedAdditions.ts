@@ -47,6 +47,21 @@ const ADDED_EN:Record<string,Added>={
    {q:'Can VAR give a red card?',a:'VAR does not show cards itself. It can tell the referee about a possible clear mistake on a straight red card, and the referee then decides, often after watching the replay. A second yellow card is not reviewed by VAR.'},
    {q:'When were red cards first used?',a:'At the 1970 World Cup in Mexico. Before that, a referee told a player in words that they were sent off, which was not always clear to everyone watching.'}]},
 
+ '/learn/soccer-rules/back-pass-rule':{date:'2026-12-05',
+  sections:[{id:'pass-back-safely',title:'How to pass back to the goalkeeper safely',
+   intro:'The back pass rule does not stop teams from passing back. It changes how the pass and the keeper’s touch must look. These steps keep a pass back safe for a young team.',
+   steps:['Look first. Before you pass back, check where the goalkeeper is and whether an opponent is near them.',
+    'Pass to the side of the goal, not across the front of it. If the pass is too soft or bounces badly, it rolls wide of the post instead of into the net.',
+    'Pass firmly along the ground, to the keeper’s feet, not in the air.',
+    'Goalkeeper: open your body so you can play the ball away from pressure, and use your first touch to move it to the side.',
+    'If there is no safe pass, the keeper kicks it long or out of play. Never pick it up.'],
+   paras:['Worked example: a center back is chased by the other team’s striker near the sideline. The goalkeeper calls “keeper!” and moves to the side of the goal. The center back passes firmly along the ground toward that side. The keeper takes one touch away from the striker and passes to the free fullback. Nobody touched the ball with a hand, so play simply goes on.',
+    'The rule applies to any deliberate kick from a teammate, also from a free kick or a goal kick taken to the keeper. It only matters inside the penalty area, because outside it the keeper may not use hands anyway.'],
+   links:[{path:'/learn/soccer-rules/goalkeeper-rules',name:'Goalkeeper rules'},{path:'/learn/soccer-terms/penalty-area',name:'The penalty area'},{path:'/learn/soccer-positions/goalkeeper',name:'The goalkeeper position'},{path:'/learn/soccer-rules/build-out-line',name:'The build-out line'}]}],
+  faq:[{q:'Does the back pass rule apply to a free kick or goal kick?',a:'Yes. The rule is about any deliberate kick from a teammate to the goalkeeper, and a free kick or goal kick is a kick. If the keeper handles that ball, the other team gets an indirect free kick.'},
+   {q:'Can the goalkeeper pick up a back pass outside the penalty area?',a:'No, but that is not the back pass rule: outside their own penalty area the goalkeeper may never use hands, like any field player. A handball there is a direct free kick.'},
+   {q:'Can a goalkeeper catch a back pass that a teammate volleys?',a:'No. A volley is still a deliberate kick, so the keeper has to play it with the feet, chest or head.'}]},
+
 };
 
 export const ADDED:Readonly<Record<string,Added>>={...ADDED_EN,...ADDED_ES};
