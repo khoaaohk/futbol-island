@@ -6,6 +6,13 @@
  *    through the non-blocking warm (createDestWarm) and, since Dec 6, settled (complete + first-used); then the teleport; the pill stays
  *    up for the AFTER_FRAMES frames after the cut. Beacon `bp:<dest> h<hold ms> p<prep ms> k<slices> m<max slice ms> w<items warmed>
  *    l<programs left unsettled> f<frame ms after the cut, 3>` (+ `x` = capped).
+ *  - `&lag_stadpre=2` (night-fixes Dec 6 2026; =1 = the crowd prebuild only, lib/town/stadiumSit.ts): =1 + the map trip to the stadium
+ *    holds the pill while the destination's programs are issued AND settled (createDestWarm settle: the ground chunks first, plus
+ *    plaza-flags by name), capped at SP2_CAP_MS. Why: the XS's remaining > 500 ms frames at the stadium cut were `nb:block essential
+ *    island-chunk--5:-1` x2 (0.7-1.0 s) + `plaza-flags`: a merged ground chunk whose material is only used around the stadium gets its
+ *    program at the first draw there, and the ground under / around the arrival is ESSENTIAL (camera inside its sphere / big on screen),
+ *    so noblock blocks on it instead of skipping. Hidden ground chunks / named objects are compiled too (shown for the compile call
+ *    only). Beacon `sp:stadium h.. p.. k.. m.. w.. l.. f..` (same fields as bp:).
  *  - (`lag_travelsplit`, the same hold for EVERY trip, was REMOVED on Dec 6 2026, NIGHT-FIXES-DEC6.md: on the real XS it issued ~100
  *    destination programs right before the cut, so the essential ground chunk's own link queued behind them (cut frame 2.2-2.9 s, not
  *    smaller) and the pill stayed up through that frame: every trip +0.4-3.2 s of pill for nothing.)
@@ -19,13 +26,19 @@ import {areaPillHold} from './areaResidency';
 import {noBlockFor} from '../graphics/noBlockPrograms';
 
 export const PREP_SLICE_MS=6,PREP_CAP_MS=1500,AFTER_FRAMES=3,DEST_WARM_R=110,DEST_WARM_CHUNK=4,DEST_WALK_NODES=400,
- /* night-fixes (Dec 6): the settle phase (noblock's own poll + first use, budgeted per slice, like the card's ess wait) */SETTLE_POLLS=4,SETTLE_TOUCH=4;
+ /* night-fixes (Dec 6): the settle phase (noblock's own poll + first use, budgeted per slice, like the card's ess wait) */SETTLE_POLLS=4,SETTLE_TOUCH=4,
+ SP2_CAP_MS=1200;
+/** stadpre=2: the stadium's names prepared wherever they are, and the names that go first (the ground chunks). */
+export const SP2_NAMES:readonly string[]=['plaza-flags'],SP2_FIRST=/^island-chunk-/;
 const BEACH_DEST=/beach|cay|coral|coast|futsal/i;
 /** night-fixes (Dec 6 2026, real XS: no `bp:` line for West Beach station): the Island Line's beach stations go by their station ID
  *  (`station-west` = West Beach, `station-north` = North Beach, `station-cay` = Coral Cay; lib/town/trainTrack.ts TRAIN_STATIONS), which
  *  the name pattern never matched. */
 export const BEACH_STATIONS:readonly string[]=['station-west','station-north','station-cay'];
 export const stadPreOn=()=>lagOn('stadpre'),beachPreOn=()=>lagOn('beachpre');
+/** `&lag_stadpre=` level: 0 off, 1 the crowd prebuild, 2 = 1 + the settled destination hold (lagOn('stadpre') is true for both). */
+export function stadPreMode(q?:string):0|1|2{if(!lagOn('stadpre',q))return 0;let s=q;if(s===undefined)try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
+ try{return new URLSearchParams(s).get('lag_stadpre')==='2'?2:1;}catch{return 1;}}
 /** Is this map destination a beach (beachpre)? Exported for tests. */
 export function beachDest(to:string){return BEACH_STATIONS.includes(to)||BEACH_DEST.test(to);}
 
@@ -69,7 +82,8 @@ export function createDestWarm(renderer:R,scene:T.Scene,camera:T.Camera,x:number
      if(!Number.isFinite(sp.radius)||Math.hypot(sp.center.x-x,sp.center.z-z)-sp.radius<DEST_WARM_R){if(need)list.push(ob);keep(ob,ms0);}}
     if(performance.now()-t0>=ms)return false;}
    if(!sorted){sorted=true;const a=list.slice(at).filter(firstOf),b=list.slice(at).filter(ob=>!firstOf(ob));list.length=at;list.push(...a,...b);}
-   while(at<list.length&&performance.now()-t0<ms){const chunk=list.slice(at,at+DEST_WARM_CHUNK);at+=chunk.length;for(const ob of chunk){try{renderer.compile(ob,camera,scene);items++;}catch{/* a bad object: skip */}}}
+   while(at<list.length&&performance.now()-t0<ms){const chunk=list.slice(at,at+DEST_WARM_CHUNK);at+=chunk.length;for(const ob of chunk){const show=!ob.visible&&firstOf(ob);if(show)ob.visible=true;/* a hidden ground chunk / named object: compile() walks visible objects only */
+     try{renderer.compile(ob,camera,scene);items++;}catch{/* a bad object: skip */}finally{if(show)ob.visible=false;}}}
    while(texQ.length&&performance.now()-t0<ms){const t=texQ.shift()!;try{renderer.initTexture(t);}catch{/* not uploadable */}}
    if(at<list.length||texQ.length)return false;
    if(!o.settle)return true;
@@ -81,7 +95,7 @@ export function createDestWarm(renderer:R,scene:T.Scene,camera:T.Camera,x:number
 }
 
 type Job={step:(ms:number)=>boolean};
-type Trip={to:string;tag:'bp';t0:number;tHold:number;tPrep:number;jobs:Job[];k:number;max:number;commit:()=>void;capped:boolean;after:number;frames:number[];warm:ReturnType<typeof createDestWarm>|null};
+type Trip={to:string;tag:'bp'|'sp';cap:number;t0:number;tHold:number;tPrep:number;jobs:Job[];k:number;max:number;commit:()=>void;capped:boolean;after:number;frames:number[];warm:ReturnType<typeof createDestWarm>|null};
 let trip:Trip|null=null,ports:{renderer:R;scene:T.Scene;camera:T.Camera}|null=null;
 /** Town: the renderer / scene / camera the destination warm uses (null = none: nothing to prepare, the commit runs at the next tick). */
 export function arrivePorts(p:typeof ports){ports=p;}
@@ -92,10 +106,10 @@ export function arrivePorts(p:typeof ports){ports=p;}
  * teleport) when done or after PREP_CAP_MS.
  */
 export function wrapTravel(to:string,dest:{x:number;z:number}|null,commit:()=>void):()=>void{
- if(!(beachPreOn()&&beachDest(to)))return commit;
+ const sp2=to==='stadium'&&stadPreMode()===2;if(!sp2&&!(beachPreOn()&&beachDest(to)))return commit;
  const t0=performance.now();areaPillHold(true);
- return ()=>{const now=performance.now();const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,{settle:true}):null;
-  areaPillHold(true);trip={to,tag:'bp',t0,tHold:now,tPrep:now,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm};};
+ return ()=>{const now=performance.now();const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,sp2?{settle:true,names:SP2_NAMES,first:SP2_FIRST}:{settle:true}):null;
+  areaPillHold(true);trip={to,tag:sp2?'sp':'bp',cap:sp2?SP2_CAP_MS:PREP_CAP_MS,t0,tHold:now,tPrep:now,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm};};
 }
 /** Town, once per frame before the travel step (`now` = the frame's rAF time): one slice of the trip's jobs; the commit when they are done
  *  (or capped); then the next frames' lengths (the cut frame first) for the beacon. */
@@ -106,7 +120,7 @@ export function arriveTick(now:number){
  const s0=performance.now();let done=true;
  for(const j of t.jobs){const left=PREP_SLICE_MS-(performance.now()-s0);if(left<=0){done=false;break;}let ok=false;try{ok=j.step(left);}catch{ok=true;}if(!ok)done=false;}
  const ms=performance.now()-s0;t.k++;if(ms>t.max)t.max=ms;
- if(!done&&performance.now()-t.tHold<PREP_CAP_MS)return;
+ if(!done&&performance.now()-t.tHold<t.cap)return;
  t.capped=!done;t.tPrep=performance.now();t.after=0;try{t.commit();}catch{/* Town's own */}
  /* night-fixes (Dec 6): the pill stays up through the AFTER_FRAMES frames after the cut (the arrival's GPU-side first draws, 0.6-1.4 s
     on the XS at West Beach, happen behind it); released in finish() */

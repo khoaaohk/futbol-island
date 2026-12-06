@@ -9,11 +9,11 @@ const read = f => fs.readFileSync(path.join(base, f), 'utf8');
 let N = 0; const ok = (name, fn) => { fn(); N++; console.log('ok   ' + name); };
 function load(query, nb = null) {
   let now = 0; const lines = [], pills = [];
-  const L = { lagOn: n => { const p = new URLSearchParams(query); if (p.get('lag') === '0') return false; return p.get('lag_' + n) === '1'; } };
+  const L = { lagOn: (n, q) => { const p = new URLSearchParams(q === undefined ? query : q); if (p.get('lag') === '0') return false; const v = p.get('lag_' + n); return v === '1' || n === 'stadpre' && v === '2'; } };
   const code = ts.transpileModule(read('lib/town/arrivePrep.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const mod = { exports: {} };
   const rq = m => m === 'three' ? T : m === '../lagSwitches' ? L : m === '../loadBeacon' ? { beacon: s => lines.push(s) } : m === './areaResidency' ? { areaPillHold: on => pills.push(on) } : m === '../graphics/noBlockPrograms' ? { noBlockFor: () => nb } : req(m);
-  new Function('exports', 'require', 'module', 'performance', 'window', code)(mod.exports, rq, mod, { now: () => now }, {});
+  new Function('exports', 'require', 'module', 'performance', 'window', code)(mod.exports, rq, mod, { now: () => now }, { location: { search: query } });
   return { A: mod.exports, lines, pills, adv: ms => { now += ms; }, get now() { return now; } };
 }
 ok('default (no switch): wrapTravel returns the commit itself; tick does nothing; no pill, no beacon', () => {
@@ -40,6 +40,23 @@ ok('beachpre alone: only beach destinations; pill only while preparing; bp: line
   let committed = 0; const w = E.A.wrapTravel('station-west', { x: 0, z: 0 }, () => { committed++; }); w(); E.adv(16); E.A.arriveTick(E.now);
   assert.equal(committed, 1); assert.deepEqual(E.pills, [true, true], 'the pill stays up through the frames after the cut');
   for (let i = 0; i < 3; i++) { E.adv(20); E.A.arriveTick(E.now); } assert.deepEqual(E.pills, [true, true, false]); assert.match(E.lines[0], /^bp:station-west h\d+ p\d+ k1 m\d+ w0 l-1 f20,20,20$/);
+});
+ok('stadpre=2 (night-fixes): the stadium trip holds the pill while the destination settles (ground chunks first, plaza-flags by name), capped SP2_CAP_MS, sp: line; =1 / other trips untouched', () => {
+  const c = () => {};
+  const E1 = load('?lag_stadpre=1'); assert.equal(E1.A.stadPreMode(), 1); assert.equal(E1.A.wrapTravel('stadium', { x: 0, z: 0 }, c), c, '=1: no hold (the crowd prebuild only)');
+  assert.equal(load('').A.stadPreMode(), 0); assert.equal(load('?lag_stadpre=2&lag=0').A.stadPreMode(), 0);
+  const E = load('?lag_stadpre=2', { settle: () => 3 }); assert.equal(E.A.stadPreMode(), 2); assert.equal(E.A.stadPreOn(), true);
+  assert.equal(E.A.wrapTravel('summit', { x: 0, z: 0 }, c), c); assert.equal(E.A.wrapTravel('station-west', { x: 0, z: 0 }, c), c, 'beachpre off');
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const chunk = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); chunk.name = 'island-chunk--5:-1:u:1'; chunk.visible = false; scene.add(chunk);
+  const props = new Map(), seenVisible = [];
+  E.A.arrivePorts({ renderer: { properties: { get: m => { if (!props.has(m)) props.set(m, {}); return props.get(m); } }, initTexture: () => {}, compile: o => { seenVisible.push(o.visible); const p = { id: 1 }; props.get(o.material).currentProgram = p; props.get(o.material).programs = new Map([['k', p]]); } }, scene, camera: cam });
+  let committed = 0; const w = E.A.wrapTravel('stadium', { x: 0, z: 0 }, () => { committed++; }); assert.deepEqual(E.pills, [true]); w();
+  for (let i = 0; i < 200 && !committed; i++) { E.adv(16); E.A.arriveTick(E.now); }
+  assert.equal(committed, 1); assert.ok(E.now >= E.A.SP2_CAP_MS && E.now < E.A.PREP_CAP_MS, 'capped at SP2_CAP_MS'); assert.equal(E.pills[E.pills.length - 1], true, 'pill through the cut');
+  assert.deepEqual(seenVisible, [true], 'a hidden ground chunk is shown for its compile call'); assert.equal(chunk.visible, false, 'and hidden again');
+  for (let i = 0; i < 3; i++) { E.adv(30); E.A.arriveTick(E.now); } assert.equal(E.pills[E.pills.length - 1], false); assert.match(E.lines[0], /^sp:stadium h0 p\d+ k\d+ m\d+ w1 l3 f30,30,30 x$/);
+  assert.deepEqual([...E.A.SP2_NAMES], ['plaza-flags']); assert.ok(E.A.SP2_FIRST.test('island-chunk--5:-1:abc:1'));
+  E.A.arriveResetForTest();
 });
 ok('createDestWarm: compiles only renderables near the destination whose material has no program; uploads their textures; sliced', () => {
   const E = load('?lag_beachpre=1'); const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const tex = new T.Texture();

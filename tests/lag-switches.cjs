@@ -95,4 +95,13 @@ ok('lag_trainsmooth (TRAIN-SMOOTH-DEC4): ON since Dec 4 2026 (push 12); riding a
  const town=read('components/Town.tsx');assert(town.includes("trainSmooth=lagOn('trainsmooth')"));
  assert.match(town,/const footRest=rideRef\.current==='walk'&&!waterIdle&&!\(trainSmooth&&trainRide\.active\)\/\*[^*]*\*\/&&[^;]*\(coarse\?restNear:quietNear\);/);
 });
-if(failed){console.log(failed+' failed');process.exit(1);}console.log('lag-switches: ok');
+if(failed){console.log(failed+' failed');process.exit(1);}{ // night-fixes (Dec 6 2026): LAG_LEVELS: stadpre takes =1 and =2; every other dark switch only =1
+  const ts=require('typescript'),fs=require('node:fs'),path=require('node:path');const base=path.resolve(__dirname,'..');
+  const code=ts.transpileModule(fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  const mod={exports:{}};new Function('exports','require','module',code)(mod.exports,m=>m==='./graphics/pxClass'?{strongIphonePage:()=>false}:require(m),mod);const X=mod.exports;
+  assert.deepEqual(JSON.parse(JSON.stringify(X.LAG_LEVELS)),{stadpre:['1','2']});
+  assert.equal(X.lagOn('stadpre','?lag_stadpre=2'),true);assert.equal(X.lagOn('stadpre','?lag_stadpre=1'),true);assert.equal(X.lagOn('stadpre','?lag_stadpre=3'),false);assert.equal(X.lagOn('stadpre',''),false);
+  assert.equal(X.lagOn('stadpre','?lag_stadpre=2&lag=0'),false);assert.equal(X.lagOn('beachpre','?lag_beachpre=2'),false);assert.equal(X.lagOn('dlarea','?lag_dlarea=2'),false);
+  console.log('ok   LAG_LEVELS: lag_stadpre=2 is on (night-fixes), =2 means nothing for the other dark switches');
+}
+console.log('lag-switches: ok');

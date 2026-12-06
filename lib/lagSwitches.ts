@@ -165,7 +165,9 @@ function search():string{try{if(typeof window==='undefined'||!window.location)re
  *  these stay default OFF. Per device &lag_warm=1 / =0 still forces. ROLLBACK for everyone: put 'warm' back in LAG_DEFAULT_OFF. */
 export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm','rt'];/* lag4: rt off on 2024+ class iPhones (17 Pro Max: +31.5 MB for its 3.0 / 2.5 sets, no switch freeze measured there) */
 const classIphone=():boolean=>{try{return typeof strongIphonePage==='function'&&strongIphonePage();}catch{return false;}};
-function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name)||LAG_DEFAULT_OFF_CLASS_IPHONE.includes(name)&&classIphone();try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1':v!=='0';}catch{return !off;}}
+/** Dark switches with levels (night-fixes Dec 6 2026): any of these values turns them on (the module reads its own level). */
+export const LAG_LEVELS:Partial<Record<LagSwitch,readonly string[]>>={stadpre:['1','2']};
+function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name)||LAG_DEFAULT_OFF_CLASS_IPHONE.includes(name)&&classIphone();try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1'||v!==null&&!!LAG_LEVELS[name]?.includes(v):v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();
 /** True when the `name` lag fix is on (default on, except LAG_DEFAULT_OFF). `q`: test a given query string instead of the page's. */
 export function lagOn(name:LagSwitch,q?:string):boolean{
