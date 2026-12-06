@@ -27,6 +27,7 @@ import * as M from './comicMatchday';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import type {BeachTools} from './comicBeachDress';
+import {dressReact,quadTagger} from './dressReact';import type {PropReactionKind} from '../graphics/propReactions';
 
 const P=Math.PI,C=M.CLUB;
 type Prop=M.MatchProp&{/** no parachute / jetpack landing on it: narrow strips [dx, dz, w, d, floor, top] in the prop's frame (world.ts roof props) */noLand?:readonly (readonly [number,number,number,number,number,number])[]};
@@ -74,6 +75,10 @@ export type MatchdayLine=readonly [kind:'bunting'|'bulbs',x0:number,z0:number,x1
 export const MATCHDAY_TIER:Record<MatchdayKitName,number>={arch:.15,crest:.15,mast:.15,lamp:.15,welcome:.15,mural:.15,windows:.15,legends:.15,totem:.15,wagon:.15,stall:.15,booth:.15,wallLamp:.15,turnstile:.15,
  westMural:.15,players:.15,door:.15,hut:.15,ballstore:.15,station:.15,lampHung:.15,block:.3,ivy:.3,bed:.3,fence:.3,gravel:.3,posterHung:.4,barrow:.4,marker:.4,cones:.4,post:.4,
  tree:.3,flag:.3,pledge:.3,tactics:.3,record:.3,sizes:.3,way:.3,plate:.3,poster:.4,firstaid:.4,facepaint:.4,programme:.4,queue:.4,bikes:.6,bin:.6,pot:.6,bollard:.6,lostballs:.6,pipe:.6,stripes:.6};
+/** Kick reactions (Dec 6 2026, lib/town/dressReact.ts): the reaction kind each kit plays when a ball hits it (propReactions.ts). Kits left out
+ *  stay still: buildings, walls, murals, stone / heavy pieces, ground marks and kits without a collider (a ball never touches them). */
+export const MATCHDAY_REACT:Partial<Record<MatchdayKitName,PropReactionKind>>={flag:'flag',mast:'pole',lamp:'lamp',bollard:'bollard',welcome:'sign',sizes:'sign',record:'sign',post:'sign',stall:'stall',programme:'stall',wagon:'stall',facepaint:'stall',
+ lostballs:'crate',bin:'crate',barrow:'crate',cones:'crate',marker:'crate',queue:'fence',fence:'fence',bikes:'bike',pot:'planter',tree:'tree'};
 export const MATCHDAY_LINES_TIER=.4;
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const MATCHDAY_FAR_FADE:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['pot','bin','bollard','queue','lostballs','programme','facepaint','pipe','poster','plate','way','stripes','bikes','record']);
@@ -224,7 +229,7 @@ const floorAt=(d:MatchdayDef,x:number)=>d.low&&x<d.low.x?d.low.floor:d.floor;
 /** Dress one place from its definition. Returns the counts (tests, the cost table). */
 /** A lamp's ground pool lies this far over the floor it lights (never in the paving's plane: owner shot 285, striped flicker). */
 export const MATCHDAY_POOL_LIFT=.07;
-export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[],pools:number[][]=[];let triangles=0,pieces=0,solids=0,spots=0,rows=0;
+export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[],qt=quadTagger(t),pools:number[][]=[];let triangles=0,pieces=0,solids=0,spots=0,rows=0;
  const lift=(x:number,z:number)=>elevBuild.active?regionLift(x,z):0;
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
@@ -235,12 +240,12 @@ export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Materi
   for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);const fl=(hung?lift(gx,gz)+d.floor:up+y)+MATCHDAY_POOL_LIFT;glowSpot(gx,up+y+g.y,gz,fl,g.r,g.halo??0);pools.push([gx,fl,gz,g.r]);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=M.MATCH_ATLAS[q.r],A=M.MATCH_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
-   quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(MATCHDAY_TIER[row[0]]<=density){rows++;const hung=d.wallY!==undefined&&MATCHDAY_HUNG.has(row[0]);drop(matchdayProp(row),row[1],hung?d.wallY!-lift(row[1],row[2]):floorAt(d,row[1]),row[2],row[3]??0,MATCHDAY_FAR_FADE.has(row[0]),MATCHDAY_NO_SHADOW.has(row[0]),hung);}
+   qt.note(quads.length);quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
+ for(const row of d.rows)if(MATCHDAY_TIER[row[0]]<=density){rows++;const hung=d.wallY!==undefined&&MATCHDAY_HUNG.has(row[0]);dressReact(t,MATCHDAY_REACT[row[0]],()=>drop(matchdayProp(row),row[1],hung?d.wallY!-lift(row[1],row[2]):floorAt(d,row[1]),row[2],row[3]??0,MATCHDAY_FAR_FADE.has(row[0]),MATCHDAY_NO_SHADOW.has(row[0]),hung));}
  if(density>=MATCHDAY_LINES_TIER)for(const [kind,x0,z0,x1,z1,y,set=0] of d.lines??[]){const f0=floorAt(d,x0),to=[x1-x0,lift(x1,z1)+floorAt(d,x1)-lift(x0,z0)-f0,z1-z0] as const,s=seedAt(x0+x1,z0+z1);
   drop(shared(kind==='bunting'?Z.buntingLine(s,to,.42,set):Z.bulbString(s,to,.38,y,set===0)),x0,f0+y,z0,0);}
  let signs:T.Mesh|null=null;
- if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-matchday-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
+ if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-matchday-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;qt.apply(signs);t.town.add(signs);}
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs,/** [x, floor, z, r] of every ground pool */pools};}
 
 /** Every matchday place (world.ts, comic look only). One atlas texture and one material for all the lettering. */

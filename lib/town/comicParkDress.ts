@@ -26,6 +26,7 @@ import {elevBuild,regionLift} from './elevation';
 import {pondEdge,PARK_POND,POND_Y} from './westParkLayout';
 import {summitGround,SUMMIT_VISUAL_DROP,TERRACE,SUMMIT_PATHS} from './summitIsle';
 import type {BeachTools} from './comicBeachDress';
+import {dressReact,quadTagger} from './dressReact';import type {PropReactionKind} from '../graphics/propReactions';
 
 const P=Math.PI,C=K.PARK;
 type Prop=K.ParkProp;
@@ -72,6 +73,10 @@ export const PARK_FAR_FADE:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['ducks
 /** Out of the shadow pass: flat pieces (pads, stones, blankets), thin blades and strings, things sitting on the water. */
 export const PARK_NO_SHADOW:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['pennants','lily','stones','blanket','kite','reeds','swim','jumpers','cones','duckhouse']);
 /** Kits that stand on the pond's water (POND_Y), not on the lawn. */
+/** Kick reactions (Dec 6 2026, lib/town/dressReact.ts): the reaction kind each kit plays when a ball hits it (propReactions.ts). Kits left out
+ *  stay still: buildings, walls, murals, stone / heavy pieces, ground marks and kits without a collider (a ball never touches them). */
+export const PARK_REACT:Partial<Record<ParkKitName,PropReactionKind>>={name:'sign',map:'sign',rules:'sign',drill:'sign',ssg:'sign',keepy:'sign',sname:'sign',tmap:'sign',cname:'sign',crules:'sign',fname:'sign',frules:'sign',finger:'sign',
+ tree:'tree',hedge:'bush',shrub:'bush',bed:'planter',bench:'bench',ptable:'table',lamp:'lamp',birdbox:'post',bugs:'crate'};
 export const PARK_ON_WATER:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['lily','swim','duckhouse','reeds']);
 /** The lawn's top (westPark.ts: the lawn lies at -0.112); kits stand a centimetre into it. */
 export const PARK_LAWN_Y=-.1;
@@ -232,7 +237,7 @@ export function drawParkSigns(ctx:CanvasRenderingContext2D){const A=K.PARK_ATLAS
 export const parkProp=(row:ParkRow):Prop=>{const [kit,x,z,,a,b]=row;return PARK_KITS[kit](seedAt(x,z),a,b);};
 
 /** Dress one place from its definition. Returns the counts and its colliders (tests, the cost table). */
-export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[];let triangles=0,pieces=0,spots=0,rows=0;
+export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[],qt=quadTagger(t);let triangles=0,pieces=0,spots=0,rows=0;
  const solids:{x:number;z:number;w:number;d:number}[]=[];
  const lift=(x:number,z:number)=>elevBuild.active?regionLift(x,z):0;
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;
@@ -247,10 +252,10 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
   for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,up+y+.03,g.r,g.halo??0);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=K.PARK_ATLAS[q.r],A=K.PARK_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
-   quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(PARK_TIER[row[0]]<=density){rows++;drop(parkProp(row),row[1],d.ground?d.ground(row[1],row[2]):PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0]));}
+   qt.note(quads.length);quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
+ for(const row of d.rows)if(PARK_TIER[row[0]]<=density){rows++;dressReact(t,PARK_REACT[row[0]],()=>drop(parkProp(row),row[1],d.ground?d.ground(row[1],row[2]):PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0])));}
  let signs:T.Mesh|null=null;
- if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-park-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
+ if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-park-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;qt.apply(signs);t.town.add(signs);}
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
 
 /** Every park place (world.ts, comic look only). One atlas texture and one material for all the lettering. */

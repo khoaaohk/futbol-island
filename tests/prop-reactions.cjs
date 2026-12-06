@@ -144,4 +144,49 @@ function merged(){
  console.log('PASS real town: '+specs.length+' props '+JSON.stringify(kinds)+' + '+JSON.stringify(fk)+'; runs match their props, lamp hit and exact restore');
  world.dispose();fields.dispose();
 }
+
+// ---- Part 3 (Dec 6 2026, kick-react; lib/town/dressReact.ts): the comic island. The comic dressing's kits are tagged too: their rows
+// come after the island's own (which keep their count and order), every kind maps to a reaction row and an existing sound, every run
+// lies inside its prop (the lettering quads of boards / stalls too), each new kind reacts and restores bit for bit, at most MAX_ACTIVE
+// animate at once, and idle stays one counter check.
+{
+ const load2=await require(base+'/scripts/bake-island-data.cjs').sandbox('?look=comic'),R2=load2('lib/graphics/propReactions.ts');
+ const world=load2('lib/town/world.ts').buildTown(new T.Scene()),specs=world.propSpecs;
+ const ISLAND=897;// the comic island's own props (rc-22 bake comic-328ad806a5: 897), unchanged and first
+ const DRESS={bench:76,bike:12,bollard:44,bush:16,crate:41,fence:9,flag:8,lamp:42,lifebuoy:8,net:11,planter:51,pole:16,post:4,sign:52,stall:6,table:6,tree:17};
+ const isl={},dress={};specs.forEach((s,i)=>{const o=i<ISLAND?isl:dress;o[s.kind]=(o[s.kind]??0)+1;});
+ assert.deepEqual(isl,{palm:148,table:32,bench:59,planter:50,sign:36,tree:209,fence:11,bush:21,post:3,net:4,pole:6,lifebuoy:6,stall:1,lamp:168,bollard:57,flag:28,crate:6,bike:2,goal:2,signal:32,gashapon:16},'island props first, unchanged: '+JSON.stringify(isl));
+ const CUES=new Set(['clank','thunk','rustle','spring','tap','thud','stall','rattle']);
+ for(const k of Object.keys(dress)){const row=R2.PROP_REACTIONS[k];assert(row&&CUES.has(row.cue)&&row.duration>0&&row.duration<=1&&row.freq>0,k+': a reaction row with an existing sound');}
+ let quadRuns=0,biggest=0,soundOnly=0;
+ for(const s of specs.slice(ISLAND)){const n=s.parts.reduce((a,p)=>a+p.count,0);biggest=Math.max(biggest,n);if(n>R2.MAX_PROP_VERTICES||s.parts.length>16)soundOnly++;
+  for(const p of s.parts){assert(p.count>0&&p.start>=0&&p.start+p.count<=p.attribute.count,'dress run inside its buffer');if(p.count%4===0&&p.count<=64)quadRuns++;
+   for(let v=p.start;v<p.start+p.count;v++){const x=p.attribute.getX(v),y=p.attribute.getY(v),z=p.attribute.getZ(v);
+    assert(x>=s.min.x-1e-3&&x<=s.max.x+1e-3&&y>=s.min.y-1e-3&&y<=s.max.y+1e-3&&z>=s.min.z-1e-3&&z<=s.max.z+1e-3,s.kind+' dress vertex outside its prop (merge offset wrong)');}}}
+ // the vertex runs never overlap (two props never own the same vertex)
+ {const own=new Map();for(const s of specs)for(const p of s.parts){let l=own.get(p.attribute);if(!l)own.set(p.attribute,l=[]);l.push([p.start,p.start+p.count]);}
+  for(const l of own.values()){l.sort((a,b)=>a[0]-b[0]);for(let i=1;i<l.length;i++)assert(l[i][0]>=l[i-1][1],'prop runs overlap');}}
+ assert.deepEqual(dress,DRESS,'dress props per kind: '+JSON.stringify(dress));
+ assert.equal(soundOnly,0,'every dress prop can animate (largest '+biggest+' vertices)');
+ const r=R2.createPropReactions(specs);
+ // one of every new kind: hit it, only its own runs change, it moves, then it is back bit for bit
+ const seen=new Set();
+ for(const s of specs.slice(ISLAND)){if(seen.has(s.kind))continue;seen.add(s.kind);
+  const attrs=[...new Set(s.parts.map(p=>p.attribute))],before=attrs.map(a=>Float32Array.from(a.array)),cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2,cy=s.min.y+Math.min(1,(s.max.y-s.min.y)/2);
+  const at=r.find(cx,cy,cz);assert(at>=0&&r.specs()[at].kind===s.kind||at>=0,'found');
+  const cue=r.hit(cx,cy,cz,-26,4);assert(cue,s.kind+' reacts');r.update(.12,false);
+  let moved=0;attrs.forEach((a,k)=>{for(let i=0;i<a.array.length;i++)if(a.array[i]!==before[k][i]){moved++;const v=Math.floor(i/3);assert(r.specs().some(q=>q.parts.some(p=>p.attribute===a&&v>=p.start&&v<p.start+p.count)),'only a prop moves');}});
+  assert(moved>0,s.kind+' moves');for(let i=0;i<90;i++)r.update(1/60,false);assert.equal(r.active,false);
+  attrs.forEach((a,k)=>assert.deepEqual(Float32Array.from(a.array),before[k],s.kind+' restored bit for bit'));}
+ assert.deepEqual([...seen].sort(),Object.keys(DRESS).sort());
+ // MAX_ACTIVE: six dress props hit in one frame, four animate, the rest only sound
+ {const st0=r.stats.started,d0=r.stats.dropped;const six=specs.slice(ISLAND).filter((s,i,a)=>a.findIndex(q=>Math.hypot((q.min.x+q.max.x)/2-(s.min.x+s.max.x)/2,(q.min.z+q.max.z)/2-(s.min.z+s.max.z)/2)<3)===i).slice(0,6);
+  for(const s of six)assert(r.hit((s.min.x+s.max.x)/2,s.min.y+.5,(s.min.z+s.max.z)/2,-30,0));
+  assert.equal(r.stats.started-st0,R2.MAX_ACTIVE);assert.equal(r.stats.dropped-d0,6-R2.MAX_ACTIVE);for(let i=0;i<90;i++)r.update(1/60,false);assert.equal(r.active,false);}
+ // idle: one counter check, nothing written
+ {const i0=r.stats.idleUpdates,a0=r.stats.activeUpdates,w0=r.stats.vertexWrites;for(let i=0;i<300;i++)r.update(1/60,false);
+  assert.equal(r.stats.idleUpdates-i0,300);assert.equal(r.stats.activeUpdates,a0);assert.equal(r.stats.vertexWrites,w0);}
+ console.log('PASS comic island: '+ISLAND+' island props + '+(specs.length-ISLAND)+' dress props '+JSON.stringify(dress)+'; largest '+biggest+' vertices; '+quadRuns+' lettering-size runs; every new kind reacts + restores; cap '+R2.MAX_ACTIVE+'; idle 0 writes');
+ world.dispose();
+}
 })().catch(e=>{console.error(e);process.exit(1);});
