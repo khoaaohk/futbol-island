@@ -18,11 +18,11 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  assert.equal(R.roomTargetSamples(false),4,'desktop: the 4x target (the island rule)');
  assert.equal(R.comicRoomCanvasAntialias(),true,'without ?look=comic the room canvas keeps its MSAA (shipped look unchanged)');
  const look=read('lib/graphics/comicRoomLook.ts');
- assert.match(look,/comicRoomCanvasAntialias\(\):boolean\{if\(!comicOn\(\)\|\|effectiveTier\(\)>=2\)return true;/,'canvas MSAA kept off the look and when the room opens hot');
+ assert.match(look,/comicRoomCanvasAntialias\(\):boolean\{if\(!comicOn\(\)\|\|!comicInkOn\(\)[^|]*\|\|effectiveTier\(\)>=2\)return true;/,'canvas MSAA kept off the look and when the room opens hot');
  assert.match(look,/get\('roomaa'\)==='canvas'/,'the comparison switch is the only other way to the canvas MSAA');
  // 2. one target, one triangle, the scene once
  const count=(s,re)=>(s.match(re)||[]).length;
- assert.equal(count(look,/new T\.WebGLRenderTarget\(/g),1,'one render target');
+ assert.equal(count(look,/new T\.WebGLRenderTarget\(/g),2,'one render target (+ the outlines-off warm throw-away)');assert.match(look,/if\(!inkOn\)\{[^\n]*const t=new T\.WebGLRenderTarget\([^\n]*t\.dispose\(\);\}return;\}/,'outlines off (Dec 6 2026): the warm draws into a throw-away target, disposed at once, no composite compiled');
  assert.match(look,/samples:roomTargetSamples\(smooth\)/,'the target takes its samples from roomTargetSamples');
  assert.equal(count(look,/inner\(quadScene,quadCam\)/g),1,'one full-screen triangle per frame');
  assert.equal(count(look,/inner\(scene,camera\)/g),2,'the scene is drawn once per frame (pass or fallback, never both)');

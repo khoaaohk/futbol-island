@@ -1,7 +1,7 @@
 import {keepMuCoop} from '@/lib/muCoop';
 import {carryQuery} from '@/lib/carryQuery';
 import * as T from 'three';
-import {comicOn,comicTimeOverride,installComicLook,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN,COMIC_DEPTH} from './comicLook';
+import {comicOn,comicInkOn,comicTimeOverride,installComicLook,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN,COMIC_DEPTH} from './comicLook';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {readTimeOfDay,type TimeOfDay} from '../town/fishing/timeOfDay';
 import {noBlockSoft,essMode} from './noBlockPrograms';
@@ -41,7 +41,7 @@ export function withComicQuery(url:string):string{url=keepMuCoop(url);/* mem_unl
  *  is the one it had; a phone that only gets hot inside the room then draws unsmoothed until the next room (as the island's comic
  *  canvas, which has no MSAA at all: quality.ts). Without the switch: true, as before. `&roomaa=canvas` forces the old canvas MSAA
  *  (comparison only). */
-export function comicRoomCanvasAntialias():boolean{if(!comicOn()||effectiveTier()>=2)return true;try{return new URLSearchParams(window.location.search).get('roomaa')==='canvas';}catch{return false;}}
+export function comicRoomCanvasAntialias():boolean{if(!comicOn()||!comicInkOn()/* outlines off (Dec 6 2026): the room draws straight to this canvas, as at tier 2 */||effectiveTier()>=2)return true;try{return new URLSearchParams(window.location.search).get('roomaa')==='canvas';}catch{return false;}}
 /** The look's target MSAA in a room: none with the edge smoother (phones), 4x otherwise (desktop: the island's rule). */
 export function roomTargetSamples(smooth:boolean):number{return smooth?0:4;}
 /** `render` draws a scene through the look (what the wrapped renderer.render does); `warm` renders it into the look's target only (no
@@ -55,7 +55,8 @@ export function markRoomHostRenderer(renderer:T.WebGLRenderer){hostRenderers.add
 export function installComicRoomLook(renderer:T.WebGLRenderer,opts:{wrap?:boolean}={}):ComicRoomLook|null{
  if(!comicOn()||!installComicLook(renderer))return null;
  const aa=comicAaMode(),smooth=aa==='ink'||aa==='moveink',frag=roomCompositeFrag(smooth);if(!frag)return null;
- let passOn=effectiveTier()<2;const unsub=subscribeHeatTier(()=>{passOn=effectiveTier()<2;});
+ /* outlines off (owner Dec 6 2026, comicLook.ts comicInkOn): the rooms run the island's own composite, so they drop it too (= heat tier 2) */
+ const inkOn=comicInkOn();let passOn=inkOn&&effectiveTier()<2;const unsub=subscribeHeatTier(()=>{passOn=inkOn&&effectiveTier()<2;});
  let target:T.WebGLRenderTarget|null=null,drew=false;
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1),geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
  const mat=new T.ShaderMaterial({toneMapped:false,depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUv;varying float vUwRow;void main(){vUv=position.xy*.5+.5;vUwRow=0.;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:frag,
@@ -78,7 +79,9 @@ export function installComicRoomLook(renderer:T.WebGLRenderer,opts:{wrap?:boolea
   inner(quadScene,quadCam);renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;drew=true;
  };
  const look:ComicRoomLook={get pass(){return drew;},render:draw,
-  warm(sc,cam,w,h){/* prepare-time only, never per frame */const prev=renderer.getRenderTarget();if(!target)target=makeTarget(Math.max(1,w|0),Math.max(1,h|0));renderer.setRenderTarget(target);try{if(essMode()>0)noBlockSoft(renderer,()=>inner(sc,cam));/* coldfreeze b (lib/graphics/coldFreeze.ts): a still-compiling program is skipped in this prepare draw, never waited for (XS: gashapon-glass 0.76-1.33 s at the Arcade door) */else inner(sc,cam);}finally{renderer.setRenderTarget(prev);}
+  warm(sc,cam,w,h){/* prepare-time only, never per frame */const prev=renderer.getRenderTarget();
+   if(!inkOn){/* no ink pass: a plain throw-away target (what a room without the look warms into), no depth texture, no composite program */const t=new T.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{depthBuffer:true,colorSpace:T.SRGBColorSpace});(t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;renderer.setRenderTarget(t);try{if(essMode()>0)noBlockSoft(renderer,()=>inner(sc,cam));else inner(sc,cam);}finally{renderer.setRenderTarget(prev);t.dispose();}return;}
+   if(!target)target=makeTarget(Math.max(1,w|0),Math.max(1,h|0));renderer.setRenderTarget(target);try{if(essMode()>0)noBlockSoft(renderer,()=>inner(sc,cam));/* coldfreeze b (lib/graphics/coldFreeze.ts): a still-compiling program is skipped in this prepare draw, never waited for (XS: gashapon-glass 0.76-1.33 s at the Arcade door) */else inner(sc,cam);}finally{renderer.setRenderTarget(prev);}
    try{renderer.compile(quadScene,quadCam);}catch{/* compiled at the first draw */}},
   dispose(){unsub();target?.depthTexture?.dispose();target?.dispose();target=null;geo.dispose();mat.dispose();}};
  if(opts.wrap!==false&&!hostRenderers.has(renderer))renderer.render=draw;

@@ -1,4 +1,4 @@
-import { comicOn, urlSearch } from './comicLook';
+import { comicOn, urlSearch, comicCanvasMsaa } from './comicLook';
 import { pxDecide, pxClamp } from './lagPixels';
 import { tabLandCap, tabClampRung } from './tabPx';/* lag_tabpx (DARK): the tablet pixel budget */
 import { sharpDecide, sharpShiftNow, SHARP_TOP } from './detailBudget';
@@ -31,7 +31,7 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap(), typeof tabLandCap === 'function' ? tabLandCap(0) : Infinity/* lag_tabpx (DARK): Infinity unless a tablet with the switch */) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (sharpForced() ? COMIC_PHONE_SHADOW : crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
+    return { ...q, antialias: comicCanvasMsaa()/* false unless outlines off + &aa=msaa (RC-22-DEC6.md) */, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap(), typeof tabLandCap === 'function' ? tabLandCap(0) : Infinity/* lag_tabpx (DARK): Infinity unless a tablet with the switch */) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (sharpForced() ? COMIC_PHONE_SHADOW : crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
   }
   return q;
 }

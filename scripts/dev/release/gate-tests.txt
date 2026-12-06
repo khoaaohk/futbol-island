@@ -83,3 +83,5 @@ release-gate-moves
 roomslice
 # roomtex (Dec 6 2026): the Arcade print atlas in strips (inside roomslice), the flight gate, stadpre=2 throughput, XS-class flips
 roomtex
+# outlines off by default (Dec 6 2026, RC-22-DEC6.md): lag_ink switch, pass / targets / prog-bg gated
+comic-ink-off

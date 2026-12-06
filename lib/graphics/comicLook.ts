@@ -372,6 +372,17 @@ void main(){vec3 L=vec3(.299,.587,.114);vec2 t=uTexel;vec3 px=texture2D(tColor,v
 const POST_VERT=/* glsl */`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 const COMPOSITE_VERT=/* glsl */`uniform vec3 uUwRow;varying vec2 vUv;varying float vUwRow;void main(){vUv=position.xy*.5+.5;vUwRow=dot(uUwRow,vec3(vUv,1.));gl_Position=vec4(position.xy,0.,1.);}`;
 
+/** Outlines OFF (owner, Dec 6 2026: "let's apply outlines off"; _recovery-nov20/RC-22-DEC6.md, INK-COST-DEC6.md). The ink pass below
+ *  (outline, paper grain, far haze / softness, the under-water line tint) and the phones' edge smoother that only cleans its output are
+ *  OFF by default on every device and at every heat tier: the island draws straight to the canvas, exactly as heat tier >= 2 / Battery
+ *  saver already did (no full-size targets are allocated, the 3 pass programs are never compiled). Bands, shade tint, AgX, the sea and
+ *  the scene fog are untouched; the heat-tier water steps stay tied to the tier. The comic rooms follow (comicRoomLook.ts).
+ *  `&lag_ink=1` = push 21's look (the tier >= 2 auto-drop still applies). Per-device-class restores: lagSwitches LAG_DEFAULT_ON_CLASS_XS. */
+export function comicInkOn():boolean{return lagOn('ink');}
+/** Outlines off only: `&aa=msaa` turns the island canvas's own MSAA on (the browser's sample count, 4 on Apple / Chrome); for the A / B of
+ *  'is antialiasing worth its cost without the smoother' (RC-22-DEC6.md). Default false = the tier-2 look (no AA). With the ink on, `&aa=`
+ *  works as before (the pass's targets) and the canvas has no MSAA. */
+export function comicCanvasMsaa():boolean{if(comicInkOn())return false;try{return new URLSearchParams(urlSearch()).get('aa')==='msaa';}catch{return false;}}
 export type ComicStats={pass:boolean;width:number;height:number;post?:boolean};
 const installed=new WeakSet<T.WebGLRenderer>();
 export const comicStats:ComicStats={pass:false,width:0,height:0};
@@ -424,7 +435,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   return cacheOut;
  }
  // the ink pass: one target (colour half-float, depth float), one full-screen triangle
- let passOn=effectiveTier()<2;subscribeHeatTier(()=>{passOn=effectiveTier()<2;});
+ const inkOn=comicInkOn();let passOn=inkOn&&effectiveTier()<2;subscribeHeatTier(()=>{passOn=inkOn&&effectiveTier()<2;});
  let target:T.WebGLRenderTarget|null=null;
  const quadScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
@@ -438,7 +449,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  if(postMat){const pq=new T.Mesh(geo,postMat);pq.frustumCulled=false;postScene.add(pq);}
  const liteScene=new T.Scene(),liteMat=post?new T.ShaderMaterial({toneMapped:false,vertexShader:POST_VERT,fragmentShader:COMIC_POST_LITE_FRAG,depthTest:false,depthWrite:false,uniforms:{tColor:{value:null},uTexel:{value:new T.Vector2()}}}):null;
  if(liteMat){const lq=new T.Mesh(geo,liteMat);lq.frustumCulled=false;liteScene.add(lq);}
- warmScenes.set(renderer,{scenes:post?[quadScene,postScene,liteScene]:[quadScene],camera:quadCam,post});// prog-bg: compiled ahead (lib/graphics/progWarm.ts)
+ if(inkOn)warmScenes.set(renderer,{scenes:post?[quadScene,postScene,liteScene]:[quadScene],camera:quadCam,post});/* lag_ink off (default): nothing to compile ahead */// prog-bg: compiled ahead (lib/graphics/progWarm.ts)
  const vp=new T.Vector4(),samples=comicPhone()?2:4;
  let rtCur:[number,number]|null=null;
  /** The comic targets' size for this frame; a change of it (= a target reallocation) is counted: beacon `rt:resize <w>x<h> <n>`. */
