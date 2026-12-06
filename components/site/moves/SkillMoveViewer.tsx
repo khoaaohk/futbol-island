@@ -13,7 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {MOVE_CAM,camAngles,soloCamAngles,camArc,clipEnd,ghostFade,ghostOut,ghostThin,type View} from './moveCams';
+import {MOVE_CAM,MOVE_VIEWS,SOLO_VIEWS,camAngles,soloCamAngles,camArc,clipEnd,ghostFade,ghostOut,ghostThin,type View} from './moveCams';
 import {SAMPLE_SPHERES,beanPath,camFollow,camGlide,pathAt,safeBand,writeSample,type CamPath,type CamRig,type FrameSample} from './moveFraming';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
@@ -24,6 +24,8 @@ import {SAMPLE_SPHERES,beanPath,camFollow,camGlide,pathAt,safeBand,writeSample,t
  * and context loss on close. The move is simulated at a fixed 1/60 s of MOVE time, so 0.25× shows exactly the 1× poses, slower.
  */
 const FPS=30,MAX_PLAYS=3,SIM_DT=1/60,WARM=40,SETTLE=6,HOLD_S=.45,FADE_S=.16;
+/** (polish2) how long (s of the move) a touch mark rides with the ball after its contact while playing; a step still keeps it */
+const MARK_RIDE_S=.3;
 const STORAGE_KEY='futbol-island-customization-v1';
 const SPEEDS=[.25,.5,1] as const;
 const VIEWS:View[]=['front','side','behind','top'];
@@ -96,6 +98,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   // Teaching aids: the ball's path (a thin tube on the grass) and a gold marker where the boot touches the ball.
   const marks:T.Mesh[]=[];const markGeo=keep(new T.SphereGeometry(.045,14,10)),markMat=keep(new T.MeshBasicMaterial({color:'#ffd451'}));
   const haloGeo=keep(new T.RingGeometry(.07,.095,28)),haloMat=keep(new T.MeshBasicMaterial({color:'#fff2cd',side:T.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
+  const markOff=spec.contacts.map(()=>new T.Vector3());
   for(const _ of spec.contacts){void _;const m=new T.Mesh(markGeo,markMat);const h=new T.Mesh(haloGeo,haloMat);h.rotation.x=-Math.PI/2;m.add(h);m.visible=false;scene.add(m);marks.push(m);}
   // Ghost defender (viewer pass 2): the bean's own body on short bent legs, one translucent tint with a Fresnel edge, 2 draws;
   // it follows the move's own scripted track (skillMoves.ts DEFENDERS: hold, step in / lunge, bite on the fake, turn late and chase).
@@ -157,7 +160,10 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    rig.update(at.x,at.z,dp*spec.seconds,clip?(elapsed=100+(p+lap)*spec.seconds):(elapsed+=dp*spec.seconds),false,motion);
    if(!alive&&p>=END-1e-9)motion.skill=undefined;
    spec.contacts.forEach((c,i)=>{if(before<c.p&&p>=c.p){rig.root.updateMatrixWorld(true);rig.root.getObjectByName((c.leg==='s'?sd:-sd)<0?'left-ankle':'right-ankle')?.getWorldPosition(ankle);
-    touch.set(bp.x,bp.y,bp.z);const dir=ankle.clone().sub(touch);dir.y=0;dir.normalize();touch.addScaledVector(dir,.2);touch.y=Math.max(.09,Math.min(bp.y,ankle.y+.06));marks[i].position.copy(touch);}});
+    touch.set(bp.x,bp.y,bp.z);const dir=ankle.clone().sub(touch);dir.y=0;dir.normalize();touch.addScaledVector(dir,.2);touch.y=Math.max(.09,Math.min(bp.y,ankle.y+.06));marks[i].position.copy(touch);
+    /* (polish2, audits dec5d A / dec5f: the ring stayed at the boot after the ball had left, sat at the ball's lower side for a sole) the
+       mark sits on the ball's surface toward the touching ankle (in 3D: under a sole on top) and rides with the ball (markOff) */
+    markOff[i].copy(ankle).sub(touch.set(bp.x,bp.y,bp.z)).normalize().multiplyScalar(.2);if(bp.y+markOff[i].y<.09)markOff[i].y=.09-bp.y;marks[i].position.set(bp.x,bp.y,bp.z).add(markOff[i]);}});
    placeBall();blob.position.set(rig.root.position.x,-.004,rig.root.position.z);
   };
   // After the move (dec4i, audit dec4b V1): the run-out is a real burst. The bean accelerates onto the ball's line while the ball
@@ -389,7 +395,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
     if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];/* (fix-air, audit dec5d C: the glow turned the black boot cream) a foot touch's ring is depth-tested: it shows round the boot, never over it; the thigh's stays on top of the thigh */glowMat.depthTest=clip.contacts[gl.i].part==='thigh'?false:true;glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.7*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar((.46-.14*gl.k)*(clip.contacts[gl.i].part==='thigh'?.62:1));}}
-   spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();feetUpdate?.();renderer.render(scene,camera);frames++;
+   spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p)&&(reveal>=0||(p-c.p)*spec.seconds<=MARK_RIDE_S);if(marks[i].visible&&reveal<0)marks[i].position.set(bp.x,bp.y,bp.z).add(markOff[i]);});placeCamera();feetUpdate?.();renderer.render(scene,camera);frames++;
    syncStep();const v=Math.round((p-START)/(END-START)*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
   const wants=()=>playingNow||gliding;
@@ -543,7 +549,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     </div>
     <div className={s.menus}>
      <Menu id="speed" open={menu} setOpen={setMenu} label={W.speed(speed)} btn={<>{W.speedBtn(speed)}<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:W.speedItem(v),on:speed===v,act:()=>setSpeed(v)}))}]}/>
-     <Menu id="view" open={menu} setOpen={setMenu} label={W.view(W.views[view])} btn={<>{W.views[view]}<Chev/></>} sections={[{items:VIEWS.map(v=>({ctl:`view-${v}`,label:W.views[v],on:view===v,act:()=>pick(v)}))}]}/>
+     <Menu id="view" open={menu} setOpen={setMenu} label={W.view(W.views[view])} btn={<>{W.views[view]}<Chev/></>} sections={[{items:(move&&MOVE_VIEWS[move]||soloSkill&&SOLO_VIEWS[soloSkill.id]||VIEWS).map(v=>({ctl:`view-${v}`,label:W.views[v],on:view===v,act:()=>pick(v)}))}]}/>
      <Menu id="more" open={menu} setOpen={setMenu} label={W.more} icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
       {title:W.foot,items:([[-1,W.right],[1,W.left]] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
       ...(soloSkill?.loop?[{title:W.mode,items:[{ctl:'mode-rep',label:W.modeRep,on:!looping,act:()=>{setStep(0);setLoop(false);}},{ctl:'mode-loop',label:W.modeLoop,on:looping,act:()=>{setStep(0);setLoop(true);}}]}]:[]),

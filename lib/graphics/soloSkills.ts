@@ -68,11 +68,12 @@ const LOOP_STEP=(name:string,say:string):SkillStep[]=>[{p:0,name,say}];
 // The air moves on the JUGGLING FOUNDATION (libraryJuggle.ts): a whole number of touch cycles, ballistic ball, loops with no reset.
 function jclip(spec:JuggleSpec,reps:number,steps:(J:JuggleClip)=>SkillStep[]):SoloClip{
  const J=buildJuggle(spec,reps),def=juggleDef(J,spec.id,spec.label),T=J.T,contacts:SoloContact[]=[],flights:SoloFlight[]=[],f=createTrickFrame(),c=createTrickCtx();
- def.beats.forEach((b,i)=>{if(i===0)return;contacts.push({p:def.starts[i]/T,t:def.starts[i],part:b.c as SoloPart,s:b.s,counts:true,hold:false});});
+ // (night2) a stall's catch is a HOLD contact (not counted, no flight of its own); the pop off the foot is the counted touch
+ def.beats.forEach((b,i)=>{if(i===0)return;contacts.push({p:def.starts[i]/T,t:def.starts[i],part:b.c as SoloPart,s:b.s,counts:!b.hold,hold:!!b.hold});});
  const top=(p:number)=>sampleJuggle(J,p*T,1,c,f).ball.y;
  flights.push({p0:0,p1:contacts[0].p,pTop:1e-6,top:top(0)});
- contacts.forEach((ct,i)=>{const p1=i+1<contacts.length?contacts[i+1].p:1;let best=ct.p,y=0;for(let k=1;k<=48;k++){const q=ct.p+(p1-ct.p)*k/48,v=top(q);if(v>y){y=v;best=q;}}flights.push({p0:ct.p,p1,pTop:best,top:y});});
- return {def,seconds:T,contacts,touches:contacts.map(x=>x.p),flights,steps:steps(J),jug:J,seamless:true};
+ contacts.forEach((ct,i)=>{if(ct.hold)return;const p1=i+1<contacts.length?contacts[i+1].p:1;let best=ct.p,y=0;for(let k=1;k<=48;k++){const q=ct.p+(p1-ct.p)*k/48,v=top(q);if(v>y){y=v;best=q;}}flights.push({p0:ct.p,p1,pTop:best,top:y});});
+ return {def,seconds:T,contacts,touches:contacts.filter(x=>x.counts).map(x=>x.p),flights,steps:steps(J),jug:J,seamless:true};
 }
 /** Steps for a juggling clip, timed on its touches: [touch index (-1 = the clip start), seconds after it, name, say, show (s after the touch)]. */
 const jst=(rows:readonly [number,number,string,string,number][])=>(J:JuggleClip):SkillStep[]=>rows.map(([k,dt,name,say,show])=>{const t0=k<0?0:J.at[k];return {p:+((t0+dt)/J.T).toFixed(4),name,say,show:+((t0+show)/J.T).toFixed(4)};});
@@ -92,8 +93,15 @@ const ATW:JuggleSpec={id:'jugAtw',label:'Around the world',touches:[{part:'laces
 const LADDER:JuggleSpec={id:'jugLadder',label:'Foot-thigh ladder',touches:[{part:'thigh',s:1,rise:.13},{part:'laces',s:1,rise:.68},{part:'thigh',s:-1,rise:.13},{part:'laces',s:-1,rise:.68}],lean:-.2,hipPitch:-.3};
 /** (batch 4b) tiny low taps foot to foot: the ball between ankle and knee height */
 const BOUNCE:JuggleSpec={id:'jugBounce',label:'Toe bounce',touches:[{part:'laces',s:1,rise:.12,low:true},{part:'laces',s:-1,rise:.12,low:true}],lean:.1,apexRange:['ankle','knee']};
-/** (batch 4b) one normal touch, then a high pop: the trick foot goes down and the OTHER leg circles the ball, then the trick foot again */
-const CROSS:JuggleSpec={id:'jugCross',label:'Crossover',touches:[{part:'laces',s:1,rise:.62,fx:'cross'},{part:'laces',s:1,rise:.42}],lean:.04,};
+/** (air2) a pop (the trick foot goes straight down), the OTHER leg goes up on its own side of the ball, over the top ACROSS the body
+ *  (toward the standing foot: the legs cross; night2 truth table, Dec 5), round and under the ball
+ *  and touches it (JUGGLE_CROSS), then one touch with the trick foot before the next pop (was: a full circle back to the grass) */
+const CROSS:JuggleSpec={id:'jugCross',label:'Crossover',touches:[{part:'laces',s:1,rise:.44,fx:'cross'},{part:'laces',s:-1,rise:.42},{part:'laces',s:1,rise:.42}],lean:.04};
+/** (night2) toe stall: catch the dropping ball on the laces of the raised foot (ankle locked, toe a touch up), hold it 1.5 s, pop it
+ *  up off the same foot, two laces touches, catch again. The stall is the FIRST touch (a special touch never ends the cycle). */
+const STALL:JuggleSpec={id:'jugStall',label:'Toe stall',touches:[{part:'laces',s:1,rise:.42,hold:1.5},{part:'laces',s:1,rise:.42},{part:'laces',s:1,rise:.42}],lean:.07};
+/** (night2) the toe stall's Practice loop: a shorter hold (.8 s) and three touches between stalls, so 16 counted touches fit 30 s at 0.5x */
+const STALL_LOOP:JuggleSpec={...STALL,id:'jugStallLoop',touches:[{part:'laces',s:1,rise:.42,hold:.8},{part:'laces',s:1,rise:.42},{part:'laces',s:1,rise:.42},{part:'laces',s:1,rise:.42}]};
 const LACES:JuggleSpec={id:'jugLaces',label:'Laces keep-ups',touches:[{part:'laces',s:1,rise:.42}],lean:.07};
 // ------------------------------------------------------------------------------------------------ the skills
 // Step times: p = seconds into the clip / the clip's length. Intro: sole drag 0-.38 s, the boot goes behind the ball .38-.68 s,
@@ -114,8 +122,6 @@ const atwLoop=mkDef('soloAtwLoop','Around the world','Count your touches.',loopB
 // crossover :67, heelFlick :69, thighFoot :74); only the order and the heights / durations of existing beats are chosen here.
 const altRep=mkDef('soloAlt','Alternating-feet keep-ups','One touch on each foot: the quickest way to train your weaker foot.',[...intro(),L1(.5,.45),L2(.5,.45),L1(.5,.45),L2(.55,.4),...outro()]);
 const altLoop=mkDef('soloAltLoop','Alternating-feet keep-ups','Count your touches.',loopBeats(intro(),[L1(.5,.45),L2(.5,.45)],outro()));
-const stallRep=mkDef('soloStall','Toe stall','Stop a dropping ball dead on your foot.',[...intro(),L1(.5,.45),L1(.5,.5),H('laces',1,1.4),L1(.5,.5),L1(.5,.45),...outro()]);
-const stallLoop=mkDef('soloStallLoop','Toe stall','Count your touches.',loopBeats(intro(),[L1(.5,.45),L1(.5,.45),L1(.5,.45),L1(.5,.5),H('laces',1,.8)],[L1(.5,.45),...outro()],16));
 const heelRep=mkDef('soloHeel','Heel flick-up','Roll the ball behind you and flick it over your head with your heel.',
  [H('sole',1,.45,'stand',{at:R0,to:[.32,.19,.18]}),H('sole',1,.5,'stand',{at:[.32,.19,.18],to:[.27,.19,-.47]}),J('ground',0,.4,0,'stand',{at:[.27,.19,-.47]}),
   J('heel',1,1.05,2.15,'stand',{at:[.27,.19,-.47],fx:'late'}),L1(.5,.45),L2(.55,.4),...outro()]);
@@ -175,15 +181,16 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [3,-.12,'Other foot','Then the laces of that leg, a bit harder again. High ball: thigh. Low ball: foot.',0],
    [4,-.12,'Count them','Thigh, foot, other thigh, other foot. Count every touch out loud. Can you do 8?',0]])),
   loop:jclip(LADDER,5,()=>LOOP_STEP('Keep it up','Thigh, foot, other thigh, other foot. Count every touch out loud.'))},
- toeStall:{id:'toeStall',label:'Toe stall',teach:'Raise the foot under a dropping ball and let it stop on top of the foot.',view:'side',
-  rep:clip(stallRep,st(stallRep.seconds,[
-   [0,'Get the ball up','Flick the ball up with your toe and get ready on your standing leg.',.74],
-   [1.1,'Two easy touches','Take two small touches on your laces to settle the ball and your balance.',1.18],
-   [2.1,'Foot under the ball','Lift your foot a little under the falling ball, toes up a touch, and keep it still. The ball lands on top of your foot.',2.2],
-   [2.5,'Hold it still','Keep the ball balanced there, just off the ground, standing knee a little bent, arms out. Count one, two, three.',2.9],
-   [3.5,'Pop it off','Lift your foot to pop the ball up and play on. That is one stall.',3.62],
-   [4.05,'Land it','One more touch, then let it land and step on it with your sole.',4.6]])),
-  loop:clip(stallLoop,LOOP_STEP('Touch, then stall','Four touches, then stop the ball on your foot. Count the touches; try to hold every stall.'))},
+ toeStall:{id:'toeStall',label:'Toe stall',teach:'Raise the foot under a dropping ball, lock the ankle and let the ball stop on your laces. Hold it, then pop it up.',view:'front',
+  // (night2) rebuilt on the juggling foundation: a hold contact on the laces (was the old freestyle beats)
+  rep:jclip(STALL,2,jst([
+   [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
+   [0,-.14,'Foot under it','Lift your foot under the falling ball, toes a little up, ankle locked. As it lands on your laces, let your foot give a little.',.04],
+   [0,.36,'Hold it still','Keep your foot up and still, ankle locked. The ball rests on top of your laces. Count a quick one, two.',.9],
+   [0,1.38,'Pop it up','Lift your foot to pop the ball straight up off your laces, about waist high.',1.65],/* pub3 (audit H): the still shows the pop, .15 s after it leaves the foot (ball well clear of it) */
+   [1,-.12,'Two touches','Two normal touches on your laces, the same foot, to keep it going.',-.03],/* pub3: the still shows the touch, the foot meeting the ball */
+   [3,-.14,'Stall again','Foot under the ball, ankle locked: stop it on your laces again. Can you hold 3 stalls in a row?',.5]])),
+  loop:jclip(STALL_LOOP,4,()=>LOOP_STEP('Stall and go','Stop the ball on your laces, hold it, pop it up, then three touches. Count your touches out loud.'))},
  toeBounce:{id:'toeBounce',label:'Toe bounce',teach:'Very low, quick touches from one foot to the other.',view:'front',
   rep:jclip(BOUNCE,3,jst([
    [-1,0,'Light feet','The ball is up at about shin height. Stand light on the balls of your feet, knees bent, arms out.',.02],
@@ -193,15 +200,15 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [3,-.08,'Same rhythm','Tap, tap, tap: try to make every touch the same height and the same beat.',0],
    [5,-.08,'Count them','Count each touch out loud. 6 in a row is a good start, then 12, then 20.',0]])),
   loop:jclip(BOUNCE,10,()=>LOOP_STEP('Tap, tap, tap','Tiny touches, foot to foot. Count each one out loud.'))},
- crossover:{id:'crossover',label:'Crossover',teach:'Tap the ball up, then swing the OTHER leg around it before it lands.',view:'front',
+ crossover:{id:'crossover',label:'Crossover',teach:'Pop the ball up, put that foot down, and swing your OTHER leg over the top of the ball across your body (your legs cross), then back under it to touch it up.',view:'front',
   rep:jclip(CROSS,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
-   [0,-.12,'Pop it high','Meet it on your laces and lift it higher than usual, straight up, to about your belly. Put that foot straight back down.',0],
-   [0,.3,'Other leg around','Now stand on that foot. Swing your OTHER leg around the ball in one circle: up, over the top and back under.',.42],
-   [1,-.12,'First foot again','That leg goes back down. Bring your first foot under the ball and touch it up again before it drops.',0],
-   [2,-.12,'Pop and circle','A high touch again, first foot down, and the other leg goes round the ball once more.',.42],
-   [3,-.12,'Clean touch','Touch it up again. One circle and a clean touch is one crossover. Can you do 3?',0]])),
-  loop:jclip(CROSS,9,()=>LOOP_STEP('Keep it going','One normal touch, then a high pop and the other leg goes round. Count your touches out loud.'))},
+   [0,-.12,'Pop it up','Meet it on the laces of your first foot and send it straight up to about your waist. Put that foot straight back down: now you stand on it.',0],
+   [0,.1,'Over the top','Lift your OTHER leg on its own side of the ball and swing it over the top, across your body toward your standing foot. Your legs cross. Lean back a little.',.28],
+   [1,-.14,'Round and touch','That leg comes down to about the height of your standing shin, swings back under the ball and touches it up on its laces before it drops below your knee.',0],
+   [2,-.12,'First foot again','Put it down. Your first foot touches the ball up once more, then you pop it for the next one.',0],
+   [3,-.12,'Count them','Pop, over the top, touch: that is one crossover. Can you do 3 in a row?',.28]])),
+  loop:jclip(CROSS,6,()=>LOOP_STEP('Keep it going','Pop it up, the other leg goes over the top and touches it, then one touch with your first foot. Count your touches out loud.'))},
  heelFlick:{id:'heelFlick',label:'Heel flick-up',teach:'Roll the ball behind your standing leg, then flick it up and over with your heel.',view:'side',
   rep:clip(heelRep,st(heelRep.seconds,[
    [0,'Sole on the ball','Rest the sole of your kicking foot on top of the ball. Roll it a little out to the side.',.2],

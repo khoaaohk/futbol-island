@@ -152,6 +152,11 @@ assert(/alternates:\{canonical:path\}/.test(code('lib/site/seo.ts')),'pageMeta s
  for(const [src,list] of Object.entries(L('lib/site/specificLinks.ts').SPECIFIC_INLINKS))if(D.has(src))for(const l of list)set(l.path,D.get(src)+1);
  /* Dec 5 2026 (rc-18): the explain pages (Dec 4) and the question pages (Dec 5, lib/site/askPages.ts) are linked the same way from the mesh's Keep reading group */
  for(const m of [L('lib/site/explainLinks.ts').EXPLAIN_INLINKS,L('lib/site/askPages.ts').ASK_INLINKS])for(const [src,list] of Object.entries(m))if(D.has(src))for(const l of list)set(l.path,D.get(src)+1);
+ /* Dec 6 2026 (moves-pub3): the public skill-move pages are linked from the term / drill pages that teach the same thing (lib/site/moveInLinks.ts,
+    appended by the mesh; public moves only) and from their hub's cards */
+ {const MI=L('lib/site/moveInLinks.ts'),PUBM=L('lib/site/skillMovesPublic.ts'),MV='/learn/soccer-skill-moves';
+  for(const [src,slugs] of Object.entries(MI.MOVE_INLINKS))if(D.has(src))for(const sl of slugs)if(PUBM.movePublic(sl))set(`${MV}/${sl}`,D.get(src)+1);
+  if(D.has(MV))for(const sl of PUBM.PUBLIC_MOVES)set(`${MV}/${sl}`,D.get(MV)+1);}
  const deep=[...D.entries()].filter(([,d])=>d>3);assert.equal(deep.length,0,`deeper than 3: ${deep.slice(0,5).join(' ')}`);
  const modelled=SP.filter(x=>D.has(x.path)).length;assert(modelled/SP.length>=.9/* Nov 20 2026: the 450 single card pages left the sitemap, so /books and /games children are modelled to keep the bar */,`the model covers ${modelled}/${SP.length} pages (the crawl checks the rest)`);}
 

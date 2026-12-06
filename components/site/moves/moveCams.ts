@@ -59,6 +59,14 @@ Object.assign(MOVE_CAM,{dragBack:{view:'side',adj:{side:{dt:0,phi:1}},arc:{p0:0,
 // (_recovery-nov20/skill-moves/nutmeg2-dec5): straight behind / high behind hid the ball under the body at the start; the front
 // quarters (either side) put the ghost over the bean and hid the poking boot; the pass side hid the poking boot behind the ball.
 Object.assign(MOVE_CAM,{nutmeg:{view:'behind',adj:{behind:{dt:-1.15,phi:1.1}}}});
+// (b5, Dec 5 2026) elastico: see the searched default below (EL_CAM)
+/** (night2, Dec 5 2026, audit dec5g note 2) per-move view lists: a move listed here offers ONLY these views in the viewer's View menu
+ *  (every other move: front, side, behind, top). Elastico: Behind hides the ball under the body at both touches. */
+export const MOVE_VIEWS:Partial<Record<SkillMove,readonly View[]>>={elastico:['front','side','top']};
+/** (pub3, Dec 6 2026, audit H) the same for the solo (air) skills, by solo id: Behind hides the ball under the body for the whole
+ *  crossover and the whole toe stall, so those two offer front, side and top only. */
+export const SOLO_VIEWS:Readonly<Record<string,readonly View[]>>={crossover:['front','side','top'],toeStall:['front','side','top']};
+Object.assign(MOVE_CAM,{elastico:{view:'front',adj:{front:{dt:-1.6,phi:1.3}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,.35,0],[.25,.2,0],[.45,0,0],[.7,-.3,0],[1,-.7,0],[1.25,-.8,0]]}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.
 // (scissors-dec5, audit dec5a) scissors re-keyed as its own move (the kicking boot circles outside -> front -> across, its OWN outside
@@ -115,7 +123,7 @@ export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
 // stays drawn, wrong-footed on the side of the fake, ~0.35 s after the take-away (the ball leaves the other way, never over it: framecheck i / i2)
 const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={scissors:[.04,.35]};
 // (roulette2, Dec 5 2026) the roulette's beaten defender chases from behind: [-.95, 1.3] s around the last touch (was gone at p .61)
-Object.assign(GHOST_OUT,{roulette:[-.95,1.3]} satisfies Partial<Record<SkillMove,[number,number]>>);
+Object.assign(GHOST_OUT,{roulette:[-.55,.85]} satisfies Partial<Record<SkillMove,[number,number]>>);
 // (batch3d) the fake shot's defender is seen SOLD and BEATEN: drawn full until 0.3 s after the cut (lead -.3: the fade starts after
 // the touch), gone 0.5 s after it
 Object.assign(GHOST_OUT,{fakeShot:[-.3,.5]});
@@ -144,6 +152,7 @@ export const SOLO_CAM:Readonly<Record<string,{[v in View]?:{dt:number;phi:number
  footThighLadder:{side:{dt:-.17,phi:1.45}},
  toeBounce:{front:{dt:1.3,phi:1.45}},
  crossover:{front:{dt:.7,phi:1.4}},
+ toeStall:{front:{dt:.9,phi:1.4}},// night2: the stall rests on the same laces contact as laces keep-ups: the same low three-quarter
 };
 export const soloCamAngles=(id:string,v:View,sd:number)=>{const a=viewBase(v,sd),j=SOLO_CAM[id]?.[v];if(j){a.theta+=sd*j.dt;a.phi=j.phi;}return a;};
 /** (batch3a) a keyed camera move (Cam.arc.k): [dtheta, dphi] at progress p, smoothstep between the keys, held outside them */
