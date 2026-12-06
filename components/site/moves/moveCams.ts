@@ -115,7 +115,7 @@ export const GHOST_OUT_S=.1,GHOST_OUT_LEAD=.04;
 // stays drawn, wrong-footed on the side of the fake, ~0.35 s after the take-away (the ball leaves the other way, never over it: framecheck i / i2)
 const GHOST_OUT:Partial<Record<SkillMove,[number,number]>>={scissors:[.04,.35]};
 // (roulette2, Dec 5 2026) the roulette's beaten defender chases from behind: [-.95, 1.3] s around the last touch (was gone at p .61)
-Object.assign(GHOST_OUT,{roulette:[-.95,1.3]} satisfies Partial<Record<SkillMove,[number,number]>>);
+Object.assign(GHOST_OUT,{roulette:[-.55,.85]} satisfies Partial<Record<SkillMove,[number,number]>>);
 // (batch3d) the fake shot's defender is seen SOLD and BEATEN: drawn full until 0.3 s after the cut (lead -.3: the fade starts after
 // the touch), gone 0.5 s after it
 Object.assign(GHOST_OUT,{fakeShot:[-.3,.5]});

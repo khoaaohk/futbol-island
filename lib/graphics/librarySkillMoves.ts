@@ -92,6 +92,12 @@ export const FEET=!(typeof location!=='undefined'&&typeof URLSearchParams!=='und
 export const skillFootTilt=(type:SkillMove,p:number,leg:'s'|'o'):[number,number]=>{const d=MOVES[type],L=d[leg];return FEET&&L&&d.spec.steps?[L.toe?kf(p<0?0:p,L.toe):0,L.roll?kf(p<0?0:p,L.roll):0]:[0,0];};
 type K=number[];
 const smooth=(v:number)=>{const t=v<0?0:v>1?1:v;return t*t*(3-2*t);};
+/** (polish2, Dec 5 2026; audits dec4f/dec5d/dec5f "zombie arm": a stiff arm pointing straight forward in the run-out) THE shared
+ *  run-out arm swing of every `armRun` move: from p 1 its own carriage blends (over `blend` s) into this bent sprint swing opposite
+ *  the legs: upper arm near the body (sz), swinging fore / aft (amp around sx), elbow near 90 deg (el), hands between hip and chest.
+ *  The per-move armRun's high abduction (sz 1.2-1.85) only ROLLED the arm (forearm forward = the "zombie" arm from behind). */
+const RUN_OUT={sx:-.5,sz:.95,el:-1.9,amp:.45,elS:.2,fx:-.5,fe:-.8,rest:[-.4,.9,-1.9] as [number,number,number],blend:.4};
+const _ro=new WeakMap<object,typeof RUN_OUT>(),runOutOf=(o:Partial<typeof RUN_OUT>)=>{let v=_ro.get(o);if(!v)_ro.set(o,v={...RUN_OUT,...o});return v;};
 /** Smoothstep keyframes [t0,v0,t1,v1,…]; holds the end values outside. */
 const kf=(p:number,k:readonly number[])=>{if(p<=k[0])return k[1];for(let i=2;i<k.length;i+=2)if(p<=k[i]){const a=k[i-2];return k[i-1]+(k[i+1]-k[i-1])*smooth((p-a)/(k[i]-a||1));}return k[k.length-1];};
 /** (Maths phase 1) Pose channels run through the keys as a monotone cubic spline (continuous velocity, no overshoot, the key
@@ -167,7 +173,9 @@ type MoveDef={
    *  gait phase (opposite the legs, the gait's own phase law), centre sx / out sz / elbow el, swing amp (+ = back) and elbow swing
    *  elS; over the last `settle` s before the clip end it calms to `rest` [sx, sz, el]. The keyed armS / armO blend over it by
    *  their own weight. Library rig only (libraryPlayer's `runArm`); a move without it keeps the run gait's arms. */
-  armRun?:{sx:number;sz:number;el:number;amp:number;elS:number;rest:[number,number,number];settle:number};
+  armRun?:{sx:number;sz:number;el:number;amp:number;elS:number;rest:[number,number,number];settle:number;
+    /** (polish2) this move's departures from the shared run-out swing RUN_OUT (a camera that needs the elbows higher / wider) */
+    out?:Partial<typeof RUN_OUT>};
   /** (b3c) THE PIVOT: a turn over a PLANTED foot (Cruyff turn; for the drag back / roulette too). `leg` is planted (hold) at start-frame
    *  point `at`; from p0 to p1 the root's travel is WRITTEN (pivotKeys) so that foot sits at `path` in the body's frame ([u 0-1 of the
    *  window, x, z], smoothstep between) whatever the heading: the hips orbit the foot, the legs never cross. `yaw` (+ toe out, like a
@@ -345,7 +353,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       pelvisYaw:[0,0,.3,-.15,.44,-.15,.62,.15,1,0],torsoPitch:[0,.06,.3,.12,.6,.18,.85,.16,1,.08],headPitch:[0,.3,.5,.3,.62,.1,1,0]},
     armS:{w:[0,0,.15,1],sx:[0,0,.3,.15,.45,-.1,.55,-.2,.62,-.3,.72,-.9,.8,-1.35,.9,-1.3,1,-1.0],sz:[0,.6,.3,.9,.45,1.0,.55,1.0,.62,1.3,.72,.9,.8,.7,1,.5],el:[0,-1.6,.3,-1.5,.55,-1.7,.65,-2.0,.8,-2.5,.9,-2.5,1,-2.3]},
     armO:{w:[0,0,.15,1],sx:[0,0,.3,-.15,.45,.15,.55,.2,.7,-.2,.85,-0.9,1,-0.9],sz:[0,.6,.3,.7,.45,.6,.55,.7,.7,.7,1,0.5],el:[0,-1.6,.3,-1.5,.55,-1.6,1,-2.2]},
-    armRun:{sx:-1.2,sz:.5,el:-2.3,amp:.2,elS:.15,rest:[-.7,.5,-1.8],settle:.12},
+    armRun:{sx:-1.2,sz:.5,el:-2.3,amp:.2,elS:.15,rest:[-.7,.5,-1.8],settle:.12,out:{sx:-.9,sz:1.0,el:-2.2,amp:.35}},
     flow:true,entryV:[0,2.5],exitV:[1.6,1.7],tail:{leg:TL.scissors[0],surface:'instep'},heading:[0,0,.5,0,.6,.15,.8,.7,1,.75],travelX:[0,0,.2,0,.3,-.03,.45,-.14,.52,-.13,.6,-.1,1,.55],travelZ:[0,0,.16,.346,.2,.42,.24,.52,.28,.62,.31,.67,.35,.695,.4,.705,.46,.71,.52,.72,.6,.76,1,1.45],
     ball:rollBall(1.15,0,.12,.57,0,1.1,[[.52,1.9,1.7]],.4),squash:[[.43,-1.2],[.52,.9]],
   },
@@ -523,7 +531,7 @@ const MOVES:Record<SkillMove,MoveDef>={
     // over the ball; armRun owns the run-out (as the scissors: the ball-side arm out and rolled up)
     armS:{w:[0,1],sx:[0,-.8,1,-.8],sz:[0,2,1,2],el:[0,-2.1,1,-2.1]},
     armO:{w:[0,1],sx:[0,-.8,1,-.8],sz:[0,2,1,2],el:[0,-2.1,1,-2.1]},
-    armRun:{sx:-.6,sz:1.85,el:-2.05,amp:.12,elS:.2,rest:[-.15,1.0,-1.55],settle:.12},standIn:true,
+    armRun:{sx:-.6,sz:1.85,el:-2.05,amp:.12,elS:.2,rest:[-.15,1.0,-1.55],settle:.12,out:{sx:-.45,sz:1.4,el:-2.1,amp:.4}},standIn:true,
     flow:true,exitV:[-.3,2.2],stops:[.46],tail:{leg:'o',surface:'instep',min:.4,gap:.42,push:.1,after:.25,reach:.57},heading:[0,0,.24,0,.46,2.3562,.81,6.2832,1,6.2832],travelX:[0,0,.24,.03,.46,.1,.64,.17,.81,.3,1,.22],travelZ:[0,0,.24,.27,.46,.62,.64,.85,.81,1.04,1,1.66],
     ball:rollBall(2,0,-.19,.42,0,.8,[[.25,.15,-.9],[.31,.03,-.25],[67/120,-.2,.9],[.58,-.15,1.2],[.6,-.05,1.7],[.63,.6,2.9]]),squash:[[.25,-.4],[67/120,-.4]],
   },
@@ -1118,7 +1126,7 @@ const PI=Math.PI;
 const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // blocks the pass: closes on the side the pass would go (across the body, away from the kicking foot) and lunges to block it; the attacker drags the ball behind and turns away;
   // the defender recovers and chases late, facing the way the attacker went.
-  cruyffTurn:{keys:[[0,.18,1.2,PI,'set'],[.2,.3,1.55,PI,'set'],[.34,.5,1.85,PI-.3,'lunge'],[.46,.5,1.85,PI-.3,'lunge'],[.58,.4,1.8,PI,'set'],[.8,.2,1.6,PI+.6,'chase'],[1,-.05,1.4,PI+1.2,'chase']]}, // (b3c) backs off as he comes, blocks the pass toward the kicking side (the fake), turns late and chases
+  cruyffTurn:{keys:[[0,.18,1.2,PI,'set'],[.2,.3,1.45,PI,'set'],[.34,.45,1.62,PI-.3,'lunge'],[.46,.45,1.62,PI-.3,'lunge'],[.58,.38,1.6,PI,'set'],[.8,.2,1.5,PI+.6,'chase'],[1,-.05,1.4,PI+1.2,'chase']]}, // (b3c) backs off as he comes, blocks the pass toward the kicking side (the fake), turns late and chases
   // square on, waiting: bites on the step-over (weight to the fake side), then turns late and chases the other way.
   stepover:{keys:[[0,0,2.05,PI,'set'],[.28,0,1.85,PI,'set'],[.42,.2,1.85,PI-.05,'lean+'],[.6,.24,1.84,PI,'lean+'],[.78,.2,2.02,PI+.4,'set'],[.88,.14,2.24,PI+1.1,'chase'],[1,.1,2.27,PI+1.3,'chase']]},
   // rushes in to tackle: closes fast and stabs a foot where the ball was; the sole has already pulled it back, so the tackle
@@ -1140,7 +1148,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // presses you close from the front, on the side away from the spin, and stabs a foot at the ball as the sole takes it; the
   // spin puts the attacker's back between them and the ball, then the attacker comes out on the other side and goes past; the
   // defender turns late and chases.
-  roulette:{keys:[[0,-.5,1.95,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.55,.85,PI-1.6,'chase'],[1,0,.6,PI-2.8,'chase']]},
+  roulette:{keys:[[0,-.4,1.38,PI-.15,'set'],[.22,-.55,1.14,PI-.1,'set'],[.36,-.6,1.14,PI-.05,'lunge'],[.5,-.62,1.15,PI-.05,'lunge'],[.64,-.75,1.05,PI-.5,'set'],[.82,-.55,.85,PI-1.6,'chase'],[1,0,.6,PI-2.8,'chase']]},
   // square on and close: leans with the outside touch (weight to +x, the way the ball goes first), the inside touch snaps
   // the ball back the other way; the defender turns late and chases across.
   elastico:{keys:[[0,0,1.7,PI,'set'],[.28,.08,1.44,PI,'set'],[.44,.5,1.36,PI-.05,'lean+'],[.54,.62,1.36,PI,'lean+'],[.66,.6,1.4,PI+.4,'set'],[.84,.5,1.46,PI+1.1,'chase'],[1,.4,1.5,PI+1.3,'chase']]},
@@ -1149,7 +1157,7 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // (batch3d) re-placed ~2.2-3.4 m out so it is ON STAGE beside the bean (not behind him, not off the edge) and drawn solid
   // (>= 45 %) from frame 0 to 0.3 s after the cut, both feet, both phones: it closes down on the standing side, steps across and
   // LUNGES out at the shot on the downswing (.42), is stuck there through the cut and turns to chase the other way as it fades.
-  fakeShot:{keys:[[0,-.6,2.3,PI,'set'],[.28,-.55,2.2,PI,'set'],[.32,-.5,2.3,PI-.1,'set'],[.35,-.38,2.75,PI-.2,'set'],[.39,.1,2.7,PI-.4,'set'],[.425,.4,1.7,PI-.5,'lunge'],[.45,.32,1.36,PI-.5,'lunge'],[.5,.36,1.38,PI-.5,'lunge'],[.55,.62,1.9,PI-.3,'set'],[.61,1.1,2.35,PI-.1,'set'],[.67,1.38,2.5,PI,'set'],[.72,1.3,2.15,PI+.3,'set'],[.84,1.4,2.3,PI+.9,'chase'],[1,1.3,2.5,PI+1.1,'chase']]},
+  fakeShot:{keys:[[0,-.75,2.3,PI,'set'],[.28,-.72,2.2,PI,'set'],[.32,-.62,2.3,PI-.1,'set'],[.35,-.38,2.75,PI-.2,'set'],[.39,.1,2.7,PI-.4,'set'],[.425,.4,1.7,PI-.5,'lunge'],[.45,.32,1.36,PI-.5,'lunge'],[.5,.36,1.38,PI-.5,'lunge'],[.55,.62,1.9,PI-.3,'set'],[.61,1.1,2.35,PI-.1,'set'],[.67,1.38,2.5,PI,'set'],[.72,1.3,2.15,PI+.3,'set'],[.84,1.4,2.3,PI+.9,'chase'],[1,1.3,2.5,PI+1.1,'chase']]},
   // square on with the feet wide apart, as in the island's skill lab (0, 1.55): the ball goes between the feet; the defender
   // stays planted while it passes, turns late (away from the attacker's run) and chases the ball. tests/skill-moves.cjs
   // treats this as the one through-the-legs track: the ball may pass the centre only on the grass, between the feet.
@@ -1395,9 +1403,13 @@ export function createSkillDriver(){
      *  elbow x); returns its weight (0 = none). The rig applies it under the keyed arms (see armRun). */
     runArm(index:0|1,phase:number,reduced:boolean,o:{x:number;z:number;e:number}):number{
       const d=MOVES[type],R=d.armRun;if(fade<=0||!R)return 0;
-      const sec=d.spec.seconds,c=p>1?smooth((skillEnd(type)-p)*sec/R.settle):1,a=R.amp*(reduced?.5:1)*c,ph=phase+(1-index)*Math.PI;
-      o.x=R.rest[0]+(R.sx-R.rest[0])*c+a*Math.sin(ph-.32);o.z=(index?1:-1)*(R.rest[1]+(R.sz-R.rest[1])*c);
-      o.e=R.rest[2]+(R.el-R.rest[2])*c+R.elS*c*(reduced?.5:1)*Math.sin(ph-.55);
+      const sec=d.spec.seconds,c=p>1?smooth((skillEnd(type)-p)*sec/R.settle):1,ph=phase+(1-index)*Math.PI;
+      // (polish2) after p 1 every armRun move hands over to ONE shared sprint swing (RUN_OUT) instead of its own carriage
+      const RO=R.out?runOutOf(R.out):RUN_OUT,u=p>1?smooth((p-1)*sec/RO.blend):0,m=(k:number,s:number)=>k+(s-k)*u;
+      const hump=4*u*(1-u),sx=m(R.sx,RO.sx)+RO.fx*hump,sz=m(R.sz,RO.sz),el=m(R.el,RO.el)+RO.fe*hump,elS=m(R.elS,RO.elS),a=m(R.amp,RO.amp)*(reduced?.5:1)*c;
+      const r0=m(R.rest[0],RO.rest[0]),r1=m(R.rest[1],RO.rest[1]),r2=m(R.rest[2],RO.rest[2]);
+      o.x=r0+(sx-r0)*c+a*Math.sin(ph-.32);o.z=(index?1:-1)*(r1+(sz-r1)*c);
+      o.e=r2+(el-r2)*c+elS*c*(reduced?.5:1)*Math.sin(ph-.55);
       return smooth(fade);
     },
     /** (b3c) THE PIVOT (MoveDef.pivot): for rig leg `index` (0 = left), the planted boot's heading relative to the body (o.y, + toward
