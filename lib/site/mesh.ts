@@ -1,6 +1,7 @@
 import {RULES} from './rules';
 import {SPECIFIC_INLINKS} from './specificLinks';
 import {EXPLAIN_INLINKS} from './explainLinks';
+import {ASK_INLINKS} from './askPages';
 import {TERM_PAGES} from './terms';
 import {DRILLS} from './drills';
 import {DRILL_GUIDES} from './drillGuides';
@@ -162,7 +163,7 @@ export const GAP_INLINKS:Readonly<Record<string,readonly GapIn[]>>={
 };
 function gapInLinks(path:string,lang:'en'|'es',taken:ReadonlySet<string>):MeshLink[]{
  const en=path.startsWith('/es')?toEn(path)??path:path;
- return [...(GAP_INLINKS[en]??[]),...(SPECIFIC_INLINKS[en]??[])/* Dec 1 2026: lib/site/specificLinks.ts */,...(EXPLAIN_INLINKS[en]??[])/* Dec 4 2026: lib/site/explainLinks.ts */].filter(g=>!taken.has(g.path)&&!taken.has(toEs(g.path))&&(lang==='en'||(hasEs(en)&&hasEs(g.path))))
+ return [...(GAP_INLINKS[en]??[]),...(SPECIFIC_INLINKS[en]??[])/* Dec 1 2026: lib/site/specificLinks.ts */,...(EXPLAIN_INLINKS[en]??[])/* Dec 4 2026: lib/site/explainLinks.ts */,...(ASK_INLINKS[en]??[])/* Dec 5 2026: lib/site/askPages.ts */].filter(g=>!taken.has(g.path)&&!taken.has(toEs(g.path))&&(lang==='en'||(hasEs(en)&&hasEs(g.path))))
   .map(g=>{const [name,line]=g[lang];return {path:lang==='en'?g.path:toEs(g.path),name,line};});
 }
 /**

@@ -1,19 +1,21 @@
 import {gapByKey,gapByPath,type GapBlock,type GapPage} from '@/lib/site/gapPages';
 import type {QuizQuestion} from '@/lib/site/guideQuiz';
+import {ASK_ES} from './askPages';
 /**
  * The gap pages in Spanish (Nov 26 2026; English and sources: lib/site/gapPages.ts). Same keys, block ids, drill order and
  * drawings (the pitch spots and the drill set-ups are taken from the English page); only the words are here. Paths: the English
  * path, shown under /es with the Spanish slug of lib/i18n/esPaths.ts ES_GAP_SLUGS.
  */
-type DrillWords={name:string;meta:string[];steps:string[];tip?:string;link?:string};
-type SpotWords={name:string;abbr?:string;job:string;also?:string};
-type BlockWords={title:string;intro?:string;head?:string[];rows?:string[][];note?:string;items?:string[];text?:string;caption?:string;
+export type DrillWords={name:string;meta:string[];steps:string[];tip?:string;link?:string};
+export type SpotWords={name:string;abbr?:string;job:string;also?:string};
+export type BlockWords={/** Dec 5 2026: the referee's signal cards (lib/site/askPages.ts) */signals?:Record<string,{name:string;who:string;means:string;next:string}>;title:string;intro?:string;head?:string[];rows?:string[][];note?:string;items?:string[];text?:string;caption?:string;
  drills?:DrillWords[];steps?:{t:string;d:string}[];spots?:Record<string,SpotWords>;pitchTitle?:string;pitchDesc?:string;more?:string};
-type Words={hubName:string;crumb:string;rail:string;title:string;desc:string;h1:string;answer:string;facts:{label:string;value:string}[];blocks:Record<string,BlockWords>;
+export type Words={hubName:string;crumb:string;rail:string;title:string;desc:string;h1:string;answer:string;facts:{label:string;value:string}[];blocks:Record<string,BlockWords>;
  faq:{q:string;a:string}[];quizName:string;quiz:QuizQuestion[];tryIt:{name:string;line:string}[];links:{name:string;line:string}[];about:string;imageAlt:string;sources:string};
 const q=(qq:string,options:string[],correct:number,explain:string):QuizQuestion=>({q:qq,options,correct,explain});
 
 const ES:Record<string,Words>={
+ /* Dec 5 2026: the question pages (lib/i18n/es/askPages.ts) */...ASK_ES,
  'abbreviations':{hubName:'Posiciones del fútbol',crumb:'Abreviaturas de posiciones',rail:'Abreviaturas',
   title:'Abreviaturas de posiciones de fútbol: DFC, MCD, MCO, DC',
   desc:'Abreviaturas de las posiciones del fútbol para niños: qué es POR, DFC, LI, LD, MCD, MC, MCO, EI, ED y DC, en una cancha que puedes tocar, y en inglés.',
@@ -282,7 +284,8 @@ function block(b:GapBlock,w:BlockWords|undefined):GapBlock{
   case 'callout':return {...base,items:w.items,text:w.text};
   case 'scale':return {...base,caption:w.caption!};
   /* Dec 4 2026: the explain pages' drawings (lib/site/explainPages.ts) have no Spanish pages yet */
-  case 'markings':case 'signals':throw new Error(`gapPages ES: block kind ${base.k} has no Spanish version yet`);
+  case 'signals':if(!w.signals)throw new Error(`gapPages ES: block ${b.id} has no Spanish signal words`);return {...base,caption:w.caption,items:base.items.map(x=>({...x,...w.signals![x.id]}))};
+  case 'markings':throw new Error(`gapPages ES: block kind ${base.k} has no Spanish version yet`);
  }
 }
 function build(en:GapPage):GapPage{
