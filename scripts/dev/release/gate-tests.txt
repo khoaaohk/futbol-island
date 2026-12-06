@@ -85,3 +85,5 @@ roomslice
 roomtex
 # outlines off by default (Dec 6 2026, RC-22-DEC6.md): lag_ink switch, pass / targets / prog-bg gated
 comic-ink-off
+# benches3 (Dec 6 2026): every seat has a view
+seat-view
