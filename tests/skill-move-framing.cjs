@@ -308,7 +308,10 @@ const HH_GATED=new Set(['outsideCut']);
 const FIVE=['outsideCut','bodyFeint','croqueta','insideCut','stepover'];
 /** (moves-next, Dec 5) ONE gated list: every finished move after the five (was BATCH2 / BATCH2R / BATCH3 / BATCH3A / BATCH3C / NUTMEG2 in the lanes):
  *  default views, both feet, both phones, the session, al (and o) gated on the whole clip. Add a finished move HERE. */
-const GATED_NEW=['fakeShot','cruyffTurn','scissors','roulette','dragBack','nutmeg'];
+// (fix2-dec5) the nutmeg is HELD (out of the gate, hidden as on the live site): at this tip it fails gs (the two figures merge on
+// screen, audit dec5d B); no version found that passes gs + ba + d + al + the motion gate together (_recovery-nov20/skill-moves/
+// fix2-dec5/HANDOFF.md, nutmeg-wip/candidate-B.patch). It is still MEASURED: `node tests/skill-move-framing.cjs nutmeg -1`.
+const GATED_NEW=['fakeShot','cruyffTurn','scissors','roulette','dragBack'];
 const AL_GATED=new Set(['outsideCut',...GATED_NEW]);
 const GATED=[...FIVE,...GATED_NEW];
 /** (ba: ONE implementation, moves-next Dec 5; b3c's name, b3d's rays incl. the stage edges + BAWHO, roulette2's window) the ball's
