@@ -2,6 +2,9 @@ import type * as T from 'three';
 import {createArcadeRoomSceneSliced,type ArcadeRoomScene} from '@/lib/arcade/arcadeRoomScene';
 import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
 import {roomLookSig} from './roomStale';
+import {lagOn} from '@/lib/lagSwitches';
+import {beacon} from '@/lib/loadBeacon';
+import {roomSliceStep,roomSliceBeacon,roomSliceProgs} from './roomSlice';
 /**
  * Rooms R5: the Arcade ROOM as an in-page room module (lib/rooms/roomHost.ts). The SAME scene code as the /arcade page
  * (lib/arcade/arcadeRoomScene.ts: createArcadeRoomScene runs the build generator in one go; createArcadeRoomSceneSliced runs it with the
@@ -26,7 +29,8 @@ export const arcadeRoomModule:RoomModule<ArcadeRoomCtx>={
      ms=>{parts.push(+ms.toFixed(1));buildMs+=ms;longest=Math.max(longest,ms);});
     if(!built)throw new Error('arcade build cancelled');
     scene=built;slice.progress(.7);await slice.step();
-    await scene.prepareGpu();slice.progress(1);await slice.step();
+    // roomslice (DARK &lag_roomslice=1, lib/rooms/roomSlice.ts): the GPU warm in slices, one per calm frame; beacon `rs:` before room:ready
+    await scene.prepareGpu(lagOn('roomslice')?{step:roomSliceStep(()=>!!slice.urgent,()=>slice.step(true)),done:r=>beacon(roomSliceBeacon(r)),progs:roomSliceProgs(window.location.search)}:undefined);slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},

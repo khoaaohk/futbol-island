@@ -24,6 +24,8 @@ export interface RoomSlice{
  /** 0..1 progress for the door ring. */
  progress(p:number):void;
  readonly cancelled:boolean;
+ /** roomslice (Dec 6 2026): true once the door was tapped (the slices stop waiting for calm frames). Optional: fakes may omit it. */
+ readonly urgent?:boolean;
 }
 export interface RoomInstance{prepare(slice:RoomSlice):Promise<void>;enter():void;update?(dt:number):void;render?():void;leave():void;dispose():void;
  /** Approximate GPU bytes held (readout for the beacon). */bytes?():number;
@@ -53,7 +55,7 @@ export function createRoomHost(env:RoomHostEnv){
  const mb=(b:number)=>(b/1048576).toFixed(1);
  function makeSlice(t:{cancelled:boolean;urgent:boolean}):RoomSlice{
   let start=env.now();
-  return {get cancelled(){return t.cancelled;},progress(p){env.onProgress?.(Math.max(0,Math.min(1,p)));},
+  return {get cancelled(){return t.cancelled;},get urgent(){return t.urgent;},progress(p){env.onProgress?.(Math.max(0,Math.min(1,p)));},
    async step(force?:boolean){if(t.cancelled)throw new RoomCancelled();if(!force&&env.now()-start<budget)return;// R4: force = yield now (a sliced builder whose next piece may not fit the budget)
     do{await env.yieldTask(t.urgent);if(t.cancelled)throw new RoomCancelled();}while(!t.urgent&&env.blocked());start=env.now();}};
  }
