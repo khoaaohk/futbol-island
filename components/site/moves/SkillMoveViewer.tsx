@@ -13,7 +13,7 @@ import {beanClearance,bootSurfaceContact,clearanceNudge,createBootContact,create
 import s from './moves.module.css';
 import {VIEWER_WORDS,type ViewerLang} from './viewerWords';
 import {createGhostDefender} from './ghostDefender';
-import {MOVE_CAM,MOVE_VIEWS,camAngles,soloCamAngles,camArc,clipEnd,ghostFade,ghostOut,ghostThin,type View} from './moveCams';
+import {MOVE_CAM,MOVE_VIEWS,SOLO_VIEWS,camAngles,soloCamAngles,camArc,clipEnd,ghostFade,ghostOut,ghostThin,type View} from './moveCams';
 import {SAMPLE_SPHERES,beanPath,camFollow,camGlide,pathAt,safeBand,writeSample,type CamPath,type CamRig,type FrameSample} from './moveFraming';
 /**
  * The move library's 3D viewer (Nov 26 2026): one bean (the visitor's own saved look, read-only, else the house bean) performs
@@ -549,7 +549,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
     </div>
     <div className={s.menus}>
      <Menu id="speed" open={menu} setOpen={setMenu} label={W.speed(speed)} btn={<>{W.speedBtn(speed)}<Chev/></>} sections={[{items:SPEEDS.map(v=>({ctl:`speed-${v}`,label:W.speedItem(v),on:speed===v,act:()=>setSpeed(v)}))}]}/>
-     <Menu id="view" open={menu} setOpen={setMenu} label={W.view(W.views[view])} btn={<>{W.views[view]}<Chev/></>} sections={[{items:(move&&MOVE_VIEWS[move]||VIEWS).map(v=>({ctl:`view-${v}`,label:W.views[v],on:view===v,act:()=>pick(v)}))}]}/>
+     <Menu id="view" open={menu} setOpen={setMenu} label={W.view(W.views[view])} btn={<>{W.views[view]}<Chev/></>} sections={[{items:(move&&MOVE_VIEWS[move]||soloSkill&&SOLO_VIEWS[soloSkill.id]||VIEWS).map(v=>({ctl:`view-${v}`,label:W.views[v],on:view===v,act:()=>pick(v)}))}]}/>
      <Menu id="more" open={menu} setOpen={setMenu} label={W.more} icon btn={<Ico d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>} sections={[
       {title:W.foot,items:([[-1,W.right],[1,W.left]] as const).map(([v,l])=>({ctl:`foot-${v}`,label:l,on:side===v,act:()=>foot(v)}))},
       ...(soloSkill?.loop?[{title:W.mode,items:[{ctl:'mode-rep',label:W.modeRep,on:!looping,act:()=>{setStep(0);setLoop(false);}},{ctl:'mode-loop',label:W.modeLoop,on:looping,act:()=>{setStep(0);setLoop(true);}}]}]:[]),

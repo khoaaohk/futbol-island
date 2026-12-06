@@ -24,19 +24,23 @@ const N:Readonly<Record<string,MoveName>>={
  'foot-thigh-ladder':{en:['Foot-thigh juggling ladder','Thigh for a high ball, laces for a low one'],es:['Escalera pie-muslo','Muslo para el balón alto, empeine para el bajo']},
  'toe-bounce':{en:['Toe bounce: quick feet','Tiny touches from foot to foot, below the knee'],es:['Toques de punta','Toques pequeños de un pie al otro, bajo la rodilla']},
  'around-the-world':{en:['Around the world: the juggling trick','Circle your foot round the ball in the air'],es:['Vuelta al mundo','Rodea el balón con el pie en el aire']},
+ /* Dec 6 2026 batch 3 (moves-pub3) */
+ 'elastico':{en:['Elastico: how to do it','Out with the outside, back with the inside'],es:['Elástica: cómo hacerla','Fuera con el exterior, dentro con el interior']},
+ 'toe-stall':{en:['Toe stall: stop the ball on your foot','Kill a dropping ball on your laces'],es:['Parada en el pie','Deja muerto en el empeine un balón que cae']},
+ 'crossover':{en:['Crossover: the juggling trick','Swing your other leg over the ball'],es:['Cruce','Pasa la otra pierna por encima del balón']},
 };
 const T='/learn/soccer-terms',D='/learn/soccer-drills';
 export const MOVE_INLINKS:Readonly<Record<string,readonly string[]>>={
  [`${T}/dribble`]:['cruyff-turn','drag-back','scissors','roulette'],
- [`${T}/types-of-dribbling`]:['scissors','drag-back','roulette'],
+ [`${T}/types-of-dribbling`]:['scissors','drag-back','roulette','elastico'],
  [`${T}/step-over`]:['step-over','scissors'],
  [`${T}/nutmeg`]:['drag-back','scissors'],
  [`${T}/dummy`]:['body-feint','fake-shot','scissors'],
  [`${T}/shielding`]:['drag-back','roulette','cruyff-turn'],
- [`${T}/first-touch`]:['thigh-keep-ups','laces-keep-ups','foot-thigh-ladder'],
- [`${T}/weak-foot`]:['alternating-keep-ups','toe-bounce'],
- [`${D}/dribbling`]:['cruyff-turn','drag-back','scissors'],
- [`${D}/first-touch`]:['laces-keep-ups','thigh-keep-ups','foot-thigh-ladder'],
+ [`${T}/first-touch`]:['thigh-keep-ups','laces-keep-ups','foot-thigh-ladder','toe-stall'],
+ [`${T}/weak-foot`]:['alternating-keep-ups','toe-bounce','crossover'],
+ [`${D}/dribbling`]:['cruyff-turn','drag-back','scissors','elastico'],
+ [`${D}/first-touch`]:['laces-keep-ups','thigh-keep-ups','foot-thigh-ladder','toe-stall'],
 };
 const MV='/learn/soccer-skill-moves';
 /** The move links for an English source path (public moves only), in English or Spanish (`esPath` turns a move path Spanish). */

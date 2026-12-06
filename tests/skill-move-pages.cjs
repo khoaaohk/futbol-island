@@ -121,7 +121,7 @@ for(const c of SP.MOVE_CATALOG){assert(c.solo?!!SOLO.SOLO_SKILLS[c.solo]&&c.move
   assert(PUB.movePublic('inside-cut',one)&&!PUB.movePublic('roulette',one)&&PUB.hubPublic(one)&&!PUB.hubPublic({all:false,slugs:[]}),'movePublic / hubPublic');
   assert.deepEqual(paths.movePathsFor({all:true,slugs:[]}).map(x=>x.path),[...SP.MOVE_SITE_PATHS],'all: everything');
   // Dec 5 2026 (owner: "just ship the skills move"): the five audited moves are public, every other move stays hidden
-  const FIVE=['step-over','inside-cut','body-feint','outside-cut','croqueta','cruyff-turn','drag-back','scissors','roulette','fake-shot','laces-keep-ups','around-the-world','alternating-keep-ups','toe-bounce','thigh-keep-ups','foot-thigh-ladder'];/* the public set (name kept): push 16's five + push 17's ten */
+  const FIVE=['step-over','inside-cut','body-feint','outside-cut','croqueta','cruyff-turn','drag-back','scissors','roulette','fake-shot','laces-keep-ups','around-the-world','alternating-keep-ups','toe-bounce','thigh-keep-ups','foot-thigh-ladder','crossover','elastico','toe-stall'];/* the public set (name kept): push 16's five + push 17's ten */
   assert.deepEqual([...PUB.PUBLIC_MOVES].sort(),[...FIVE].sort(),'public: exactly the audited moves (audit-dec4f + dec4h; dec5d + dec5e)');
   assert(!PUB.SKILL_MOVES_PUBLIC,'the all-moves switch stays off');
   for(const p of SP.MOVE_PAGES)assert.deepEqual(PUB.moveRobots(p.slug),{index:FIVE.includes(p.slug),follow:true},`${p.slug}: ${FIVE.includes(p.slug)?'public':'hidden'} now`);

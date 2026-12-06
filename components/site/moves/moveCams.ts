@@ -63,6 +63,9 @@ Object.assign(MOVE_CAM,{nutmeg:{view:'behind',adj:{behind:{dt:-1.15,phi:1.1}}}})
 /** (night2, Dec 5 2026, audit dec5g note 2) per-move view lists: a move listed here offers ONLY these views in the viewer's View menu
  *  (every other move: front, side, behind, top). Elastico: Behind hides the ball under the body at both touches. */
 export const MOVE_VIEWS:Partial<Record<SkillMove,readonly View[]>>={elastico:['front','side','top']};
+/** (pub3, Dec 6 2026, audit H) the same for the solo (air) skills, by solo id: Behind hides the ball under the body for the whole
+ *  crossover and the whole toe stall, so those two offer front, side and top only. */
+export const SOLO_VIEWS:Readonly<Record<string,readonly View[]>>={crossover:['front','side','top'],toeStall:['front','side','top']};
 Object.assign(MOVE_CAM,{elastico:{view:'front',adj:{front:{dt:-1.6,phi:1.3}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,.35,0],[.25,.2,0],[.45,0,0],[.7,-.3,0],[1,-.7,0],[1.25,-.8,0]]}}} satisfies Partial<Record<SkillMove,Cam>>);
 // (dec4q item 3) inside cut from behind a little higher (phi 1.1 -> 1.35): the ball at the cut was 70-73 % visible (the inside of the
 // boot and the shin in front of it), now 83-86 % (run-out touch 77-80 %), the boot still 100 %, the bean 51-56 % of the stage.

@@ -186,9 +186,9 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
   rep:jclip(STALL,2,jst([
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
    [0,-.14,'Foot under it','Lift your foot under the falling ball, toes a little up, ankle locked. As it lands on your laces, let your foot give a little.',.04],
-   [0,.36,'Hold it still','Keep your foot up and still, ankle locked. The ball rests on top of your laces. Count one, two.',.9],
-   [0,1.38,'Pop it up','Lift your foot to pop the ball straight up off your laces, about waist high.',1.5],
-   [1,-.12,'Two touches','Two normal touches on your laces, the same foot, to keep it going.',0],
+   [0,.36,'Hold it still','Keep your foot up and still, ankle locked. The ball rests on top of your laces. Count a quick one, two.',.9],
+   [0,1.38,'Pop it up','Lift your foot to pop the ball straight up off your laces, about waist high.',1.6],/* pub3 (audit H): the still shows the pop, .1 s after it leaves the foot */
+   [1,-.12,'Two touches','Two normal touches on your laces, the same foot, to keep it going.',-.03],/* pub3: the still shows the touch, the foot meeting the ball */
    [3,-.14,'Stall again','Foot under the ball, ankle locked: stop it on your laces again. Can you hold 3 stalls in a row?',.5]])),
   loop:jclip(STALL_LOOP,4,()=>LOOP_STEP('Stall and go','Stop the ball on your laces, hold it, pop it up, then three touches. Count your touches out loud.'))},
  toeBounce:{id:'toeBounce',label:'Toe bounce',teach:'Very low, quick touches from one foot to the other.',view:'front',
@@ -205,7 +205,7 @@ export const SOLO_SKILLS:Readonly<Record<SoloSkillId,SoloSkill>>={
    [-1,0,'Watch it drop','The ball is at the top, about waist high. Eyes on it, arms out, standing knee a little bent.',.02],
    [0,-.12,'Pop it up','Meet it on the laces of your first foot and send it straight up to about your waist. Put that foot straight back down: now you stand on it.',0],
    [0,.1,'Over the top','Lift your OTHER leg on its own side of the ball and swing it over the top, across your body toward your standing foot. Your legs cross. Lean back a little.',.28],
-   [1,-.14,'Round and touch','That leg comes down beside your standing foot, swings back under the ball and touches it up on its laces before it drops below your knee.',0],
+   [1,-.14,'Round and touch','That leg comes down to about the height of your standing shin, swings back under the ball and touches it up on its laces before it drops below your knee.',0],
    [2,-.12,'First foot again','Put it down. Your first foot touches the ball up once more, then you pop it for the next one.',0],
    [3,-.12,'Count them','Pop, over the top, touch: that is one crossover. Can you do 3 in a row?',.28]])),
   loop:jclip(CROSS,6,()=>LOOP_STEP('Keep it going','Pop it up, the other leg goes over the top and touches it, then one touch with your first foot. Count your touches out loud.'))},

@@ -483,7 +483,7 @@ const MOVES:Record<SkillMove,MoveDef>={
         {p:.21,name:'Outside push',say:'Touch one: push the ball out to the side with the outside of your kicking foot, toes turned in, as if you are going that way.',show:.2833},
         {p:.33,name:'Go with it',say:'Lean your hips and shoulders the same way and keep your foot close behind the ball, so it really looks as if you are going that way.',show:.37},
         {p:.42,name:'Snap it back',say:'Touch two, the same foot: before the ball gets away, turn your toes out round it and snap it back across with the inside. Out, in: one quick move.',show:.4833},
-        {p:.56,name:'Change direction',say:'Push off and go the other way after the ball, past the side the defender just left open.',show:.7},
+        {p:.56,name:'Change direction',say:'Push off and go the other way after the ball, into the open space on that side.',show:.7},
         {p:.8,name:'Touch it on',say:'Touch three: take the ball on in your stride with your other foot, keep it close and run past the defender.',show:.97},
       ]},
     // (b5, Dec 5 2026: the old clip failed A2 + A22, a KEYED ball that sped up with no touch) ON THE MOVE: jogs in at 1.2 m/s on a
