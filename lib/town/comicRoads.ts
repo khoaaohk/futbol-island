@@ -19,6 +19,7 @@
 import * as T from 'three';
 import {KitBuilder,seedAt,rnd,planter,streetBench,streetBin,edgeClump,COMIC_PAINT as K,type Kit} from './comicProps';
 import {bikeRack} from './comicPlaza';
+import {BENCH_PITCHES} from './benchFacing';
 
 type Col=string|((x:number,y:number,z:number)=>string);
 export type RoadRect={x:number;z:number;w:number;d:number;vertical:boolean;carriageway:number};
@@ -126,6 +127,7 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
   if(on('bollard'))for(const across of [-1,1])for(const along of [-1,1]){const x=k.vertical?k.x+across*4.55:k.x+along*1.75,z=k.vertical?k.z+along*1.75:k.z+across*4.55;
    if(I.keepClear(x,z,.25))continue;place(bollard(s+across*3+along),x,yAt(x,z),z,0);solid(x,z,.24,.24);mark('bollard',x,z);}
  }
+ const backToPitch=(x:number,z:number,yaw:number)=>{const bx=-Math.sin(yaw),bz=-Math.cos(yaw);for(let t=1;t<=12;t+=.5){const px=x+bx*t,pz=z+bz*t;if(BENCH_PITCHES.some(p=>Math.abs(px-p.x)<=p.w/2&&Math.abs(pz-p.z)<=p.d/2))return true;}return false;};
  // ---- signs, bench groups and bike racks: on the lawn just behind the pavement (6.4-7.4 m off the centre line), spaced along each street
  for(const r of I.roads){const v=r.vertical,c=v?r.x:r.z,lo=(v?r.z-r.d/2:r.x-r.w/2),hi=(v?r.z+r.d/2:r.x+r.w/2),s0=seedAt(r.x+1,r.z-1);if(hi-lo<30)continue;
   const P=(along:number,across:number):[number,number]=>v?[c+across,along]:[along,c+across];
@@ -133,7 +135,9 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
   if(on('sign'))for(let a=lo+12+rnd(s0,1)*20;a<hi-10;a+=55+rnd(s0,a)*35){const side=rnd(s0,a+1)<.5?-1:1;if(nearJunction(...P(a,0),9)||!lawn(a,side*6.5,.4,.3))continue;
    const [x,z]=P(a,side*6.5),face=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0)/* the plate faces the street */;place(streetSign(s0+a,rnd(s0,a+2)<.5?'ball':'bike'),x,yAt(x,z),z,face);solid(x,z,.2,.2);mark('sign',x,z);}
   if(on('group'))for(let a=lo+30+rnd(s0,3)*25;a<hi-20;a+=70+rnd(s0,a+3)*40){const side=rnd(s0,a+4)<.5?-1:1,across=side*7.0;if(nearJunction(...P(a,0),12)||!lawn(a,across,4.8,.8))continue;
-   const yaw=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0)/* the bench faces the street */,[bx,bz]=P(a,across),[nx,nz]=P(a+1.55,across),[px,pz]=P(a-1.6,across);
+   const [bx,bz]=P(a,across),street=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0)/* the bench faces the street */,
+    // benches job (Dec 6 2026): a group with a pitch's touchline within 12 m behind it turns round to watch the pitch instead
+    yaw=backToPitch(bx,bz,street)?street+Math.PI:street,[nx,nz]=P(a+1.55,across),[px,pz]=P(a-1.6,across);
    place(streetBench((['slatted','backless','scroll','log'] as const)[Math.floor(rnd(s0,a+5)*4)],{paint:[K.wood,K.teal,K.coral,K.woodL][Math.floor(rnd(s0,a+6)*4)]}),bx,yAt(bx,bz),bz,yaw);solid(bx,bz,v?.6:1.8,v?1.8:.6);
    place(streetBin({kind:(['drum','slatted','dome'] as const)[Math.floor(rnd(s0,a+7)*3)],body:[K.navy,K.teal,K.coral][Math.floor(rnd(s0,a+8)*3)]}),nx,yAt(nx,nz),nz,yaw);solid(nx,nz,.5,.5);
    place(planter(seedAt(px,pz)),px,yAt(px,pz),pz,yaw);solid(px,pz,.6,.6);mark('group',bx,bz);}

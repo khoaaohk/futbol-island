@@ -28,9 +28,10 @@ const base=path.resolve(__dirname,'..');
  assert.ok(Z.plazaLamp(3).glow&&Z.plazaLamp(3).spots.length===1&&Z.newsKiosk(3).glow&&Z.bulbString(3,[9,0,0]).spots.length>=2,'lit kits carry glow spots');
  // 2. The dressed plaza(s)
  const keep=[[103,-48,2.6,'the Arcade door'],[85,-50,2.6,'the court gate'],[95,-35,3.2,'the arrival spot'],[103,-20,2.4,'the spawn'],[71,-52,3,'the Konbini door'],[89,-39,1.2,'Elena'],[110,-24,1.2,'Vera']];
- // the square's own props and lamps (world.ts, shipped): the comic dressing leaves them alone and must not stand on them
- const own=[[60,-44,1.6,1.6],[110,-44,1.6,1.6],[60,-24,1.6,1.6],[113,-30,1.6,1.6],[72,-31,3.1,1.5],[108,-39,3.1,1.5],[107,-27,3.1,1.5],[76,-25,2,.7],[105,-25,2,.7],[67,-46.8,2.4,1.1],[75,-46.8,2.4,1.1],[94,-46.8,2.4,1.1],[111,-46.8,2.4,1.1],[71,-46.8,2,.7],
-  [63,-49,1.6,1.6],[62,-28,2,.7],[78,-29,1.6,1.6],[69,-27,.2,.2],[75,-27,.2,.2],[79,-45,.4,.4],[108,-45,.4,.4],[113,-22,.4,.4]];
+ // the square's own props and lamps (world.ts, shipped): the comic dressing leaves them alone and must not stand on them (the four island
+ // benches turned toward the square on Dec 6 2026, benchFacing.ts: their footprints are the turned benches' axis-aligned boxes)
+ const own=[[60,-44,1.6,1.6],[110,-44,1.6,1.6],[60,-24,1.6,1.6],[113,-30,1.6,1.6],[72,-31,3.1,1.5],[108,-39,3.1,1.5],[107,-27,3.1,1.5],[76,-25,1.95,1.86],[105,-25,1.61,2.08],[67,-46.8,2.4,1.1],[75,-46.8,2.4,1.1],[94,-46.8,2.4,1.1],[111,-46.8,2.4,1.1],[71,-46.8,1.74,2.03],
+  [63,-49,1.6,1.6],[62,-28,1.3,2.12],[78,-29,1.6,1.6],[69,-27,.2,.2],[75,-27,.2,.2],[79,-45,.4,.4],[108,-45,.4,.4],[113,-22,.4,.4]];
  const lanes=[[48,72,-37,-33,'the west walk'],[104,120,-37,-33,'the east walk'],[93,97,-25,-12,'the south entrance']];
  assert.ok(D.COMIC_PLAZAS.length>=1);
  for(const d of D.COMIC_PLAZAS){let tris=0,lit=0,solids=0;const count={},x0=d.x-d.w/2,x1=d.x+d.w/2,z0=d.z-d.d/2,z1=d.z+d.d/2;

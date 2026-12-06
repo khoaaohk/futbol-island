@@ -70,6 +70,7 @@ import {memOn as geoMemOn,mergePacked,packStats,packValues,samplesUv} from '../g
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
 import { propBox, puffGeo, puffLevel, softLow, softOn, softPatchGeometry, sillGeometry, SoftBoxGeometry, pebbleGeometry, puffBall, type SoftOpts } from '../graphics/softBox';
 import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
+import {benchYaw,BENCH_SQUARE,type BenchFace} from './benchFacing';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
@@ -246,7 +247,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const walkSurfaces:(Obstacle&{height:number})[]=[];if(paceDue())yield;
   const landingExclusions:Obstacle[]=[];
   const obstacles: Obstacle[] = [], textures: T.Texture[] = [], materials: T.Material[] = [];
-  const assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;canopyHeight?:number;baseY?:number}[]=[];
+  const assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;canopyHeight?:number;baseY?:number;/** benches: the facing (benchFacing.ts) */yaw?:number}[]=[];
   const surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[]=[];if(paceDue())yield;
   /** Rectangles laid by path() (surfaceEdges.ts: only these, and the other builders' true rectangles, get lips and wear). */
   const rectPaths=new Set<object>();let westAreas:[number,number]=[0,0];
@@ -547,12 +548,22 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // (?elev=1, west audit Nov 26) a rigid prop on a grade is SEATED: anchored at the lowest ground under its footprint (r m either way), so no leg or post
   // floats at the downhill end (the uphill end stands a few cm into the ground instead). On level ground this is anchored(x, z).
   const seated=<R,>(x:number,z:number,r:number,build:()=>R,rz=r):R=>{if(!elevBuild.active)return build();let bx=x,bz=z,low=groundLift(x,z);for(const [ox,oz] of [[r,0],[-r,0],[0,rz],[0,-rz]]){const h=groundLift(x+ox,z+oz);if(h<low){low=h;bx=x+ox;bz=z+oz;}}return anchored(bx,bz,build);};
-  function bench(x:number,z:number){prop('bench',()=>seated(x,z,1.1,()=>benchParts(x,z)));}if(paceDue())yield;
-  function benchParts(x:number,z:number){
-    assets.push({kind:'bench',x,z,w:2,d:.7});
-    box(2,.12,.65,'#a67d55',x,.58,z);box(2,.45,.09,'#a67d55',x,.91,z-.25);
-    for(const dx of [-.75,.75])box(.13,.5,.5,'#385a4e',x+dx,.27,z);
-    obstacles.push({x,z,w:2,d:.7});
+  // Benches (Dec 6 2026, benches job): every bench states its facing (lib/town/benchFacing.ts: 'auto' = the rule on its FINAL world
+  // position, i.e. plus the district's later shift(), benchShift; or an override). yaw 0 = the sitter looks south (+z).
+  /** The shift() still to come for the district being built (bench facing is decided at the bench's final spot). */
+  let benchShift={dx:0,dz:0};
+  function bench(x:number,z:number,face:BenchFace){const yaw=benchYaw(x+benchShift.dx,z+benchShift.dz,face);prop('bench',()=>seated(x,z,1.1,()=>benchParts(x,z,yaw)));}if(paceDue())yield;
+  function benchParts(x:number,z:number,yaw:number){
+    const c=Math.cos(yaw),s=Math.sin(yaw),quarter=Math.abs(s)>.99,square=quarter||Math.abs(c)>.99;
+    // footprint: 2 m long (local x), 0.7 m deep (local z); its axis-aligned extent for the grounding / depth passes
+    const w=square?(quarter?.7:2):Math.abs(c)*2+Math.abs(s)*.7,d=square?(quarter?2:.7):Math.abs(s)*2+Math.abs(c)*.7;
+    assets.push(yaw===0?{kind:'bench',x,z,w,d}:{kind:'bench',x,z,w,d,yaw:+yaw.toFixed(4)});
+    const part=(bw:number,bh:number,bd:number,lx:number,y:number,lz:number,color:string)=>{const m=box(bw,bh,bd,color,x+lx*c+lz*s,y,z-lx*s+lz*c);if(yaw!==0)m.rotation.y=yaw;return m;};
+    part(2,.12,.65,0,.58,0,'#a67d55');part(2,.45,.09,0,.91,-.25,'#a67d55');
+    for(const dx of [-.75,.75])part(.13,.5,.5,dx,.27,0,'#385a4e');
+    // the collider turns with the bench: one box when it is square to the axes, else three short boxes along its length
+    if(square)obstacles.push({x,z,w,d});
+    else for(const t of [-.65,0,.65])obstacles.push({x:x+t*c,z:z-t*s,w:.75,d:.75});
   }if(paceDue())yield;
   function planter(x:number,z:number){prop('planter',()=>seated(x,z,.8,()=>planterParts(x,z)));}
   function planterParts(x:number,z:number){
@@ -643,13 +654,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     obstacles.push({x,z:20,w:.15,d:50});
   }if(paceDue())yield;
   // Roof furniture stays outside all field markings and safety runoff.
-  for(const [x,z] of [[5,-7],[17,-7],[1,43]]){if(paceDue())yield;const n=town.children.length;bench(x,z);for(const child of town.children.slice(n)){if(paceDue())yield;child.position.y+=6;}}
+  for(const [x,z] of [[5,-7],[17,-7],[1,43]]){if(paceDue())yield;const n=town.children.length;bench(x,z,'auto');for(const child of town.children.slice(n)){if(paceDue())yield;child.position.y+=6;}}
   // Venue lettering belongs on the garage front, never across the roadside.
   box(20.4,1.65,.25,'#244d49',11,6.7,46.5);if(paceDue())yield;
   sign('PALM STREET FUTSAL',20,1.4,11,6.7,46.65,'#477c6a');
 
   const checkpoint=()=>({child:town.children.length,obstacle:obstacles.length,building:buildings.length,road:roads.length,asset:assets.length,surface:surfaceAreas.length});
   const shift=(start:ReturnType<typeof checkpoint>,dx:number,dz:number)=>{
+    benchShift={dx:0,dz:0};
     for(const child of town.children.slice(start.child)){child.position.x+=dx;child.position.z+=dz;}
     for(const o of obstacles.slice(start.obstacle)){o.x+=dx;o.z+=dz;}
     for(const b of buildings.slice(start.building)){b.x+=dx;b.z+=dz;}
@@ -657,7 +669,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const a of assets.slice(start.asset)){a.x+=dx;a.z+=dz;}
     for(const a of surfaceAreas.slice(start.surface)){a.x+=dx;a.z+=dz;}
   };if(paceDue())yield;
-  const oldStart=checkpoint();
+  const oldStart=checkpoint();benchShift={dx:-24,dz:155};
   // Old Town: a dense quarter of taller stucco homes, arcades and intimate courtyards.
   const ox=24,oz=-65;
   const old:[number,number,number,number,number,string][]=[
@@ -669,7 +681,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(40,-273,64,false);
   path(35,-201,3,9);arcadeWalk(-5,-202,9);if(paceDue())yield;
   for(const [x,z] of [[-4,-201],[-6,-153]]){if(paceDue())yield;table(x,z);if(z!==-201)planter(x+3,z-2);}
-  for(const x of [21,39]){if(paceDue())yield;bench(x,-201.5);}
+  for(const x of [21,39]){if(paceDue())yield;bench(x,-201.5,'auto');}
   districtSign('COMMUNITY PARK',21,-202);
 
   // Trees and footways sit directly on the shared island lawn.
@@ -691,7 +703,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(let i=1;i<15;i++){if(paceDue())yield;const t=i/15,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.35,0,0,.35,0,0,0,-.8,0],3));g.computeVertexNormals();const flag=put(g,i%2?'#d69b61':'#eddfbb',from+(to-from)*t,y(t),z);(flag.material as T.MeshStandardMaterial).side=T.DoubleSide;const top=flag.position.y;flag.userData.clothAt=[CLOTH_PENNANT,.288/* motion audit 2: .36 of its .8 m drop (the swing's radius; was .24) */,(px:number,py:number)=>[(top-py)/.8,pennantA(Math.sin(Math.PI*Math.max(0,Math.min(1,(px-from)/(to-from)))))]];}
   }if(paceDue())yield;
 
-  const clubStart=checkpoint();
+  const clubStart=checkpoint();benchShift={dx:-140,dz:125};
   // Club Grounds: garden homes, tree-lined residential streets and a local clubhouse.
   const cx=100,cz=-35;if(paceDue())yield;
   const club:[number,number,number,number,number,string][]=[
@@ -798,7 +810,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   return {ferry,lockMaterial,updateFerry};};
   const staticRegion=function*(){
   for(const x of [272,328]){if(paceDue())yield;for(const z of [-270,-250,-229,-207]){if(paceDue())yield;tree(x,z);}}
-  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x,z);bench(x+3,z);}
+  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x,z);bench(x+3,z,'auto');}
   districtSign('CLUB GROUNDS',316,-192);
 
   shift(clubStart,-140,125);
@@ -824,7 +836,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const x of [215.3,220.7])cylinder(.075,2.15,'#9d805b',x,1.075,-38.3);
   sign('POST-MATCH TABLES',6,.65,218,1.8,-38.22,'#477c6a');});if(paceDue())yield;
   obstacles.push({x:218,z:-38.3,w:6.2,d:.3});
-  const schoolStart=checkpoint();
+  const schoolStart=checkpoint();benchShift={dx:-230,dz:80};
   // Eleven Park: a formal high-school campus with bigger club buildings and supporter cafés.
   const ex=15,ez=80;if(paceDue())yield;
   const eleven:[number,number,number,number,number,string][]=[
@@ -1108,7 +1120,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(318,19.5,131);street(412,19.5,131);street(365,-46,94,false);street(365,85,94,false);
   path(365,78,4,13);path(365,76,42,3);if(paceDue())yield;
   path(439.5,85.75,7,3.9);// paths-junctions (Nov 27 2026): the south-east stair's foot (x 440..443, z 84) joins the walk at x 436
-  for(const x of [325,405]){if(paceDue())yield;for(const z of [-34,-10,16,41,65]){if(paceDue())yield;if(x===405&&z===16)continue;tree(x,z);bench(x,z+4);}}
+  for(const x of [325,405]){if(paceDue())yield;for(const z of [-34,-10,16,41,65]){if(paceDue())yield;if(x===405&&z===16)continue;tree(x,z);bench(x,z+4,'auto');}}
   // Signs audit (Nov 25 2026): over the gate path between the fences (was at x 390, 1 m behind the east gate pillar and fence,
   // which stood in front of its words).
   districtSign('ISLAND HIGH SCHOOL',365,78);if(paceDue())yield;
@@ -1228,7 +1240,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const knockoutSign=sign('ROOFTOP KNOCKOUT',22,1.5,ar.x+ar.w/2+.13,7.8,ar.z,'#294f43','#f4cc7c');knockoutSign.rotation.y=Math.PI/2;
 
 
-  const hubStart=checkpoint();if(paceDue())yield;
+  const hubStart=checkpoint();benchShift={dx:-105,dz:65};if(paceDue())yield;
   // Shared civic centre: the existing square and arcade, moved between all four cities.
   const sx=130,sz=-118;
   box(57,.045,33,'#c1b699',60+sx,.005,18+sz);tintGroundMesh(box(54,.045,30,'#eddfbb',60+sx,.035,18+sz),'path');
@@ -1293,7 +1305,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const [x,z] of [[165,-109],[215,-109],[165,-89],[218,-95]]){if(paceDue())yield;planter(x,z);}if(paceDue())yield;
   // (213,-104) lands at (108,-39) after the hub shift: at (108,-35) the table sat in the middle of the 4 m plaza walk path(112,-35).
   for(const [x,z] of [[177,-96],[213,-104],[212,-92]]){if(paceDue())yield;if(x===177&&comicOn())continue;/* owner, Nov 28 2026: in the comic look the table by the kiosk (72,-31 after the hub shift) read as a stray canopy: "not needed" */table(x,z);}
-  for(const x of [181,210]){if(paceDue())yield;bench(x,-90);}
+  for(const x of [181,210]){if(paceDue())yield;bench(x,-90,{toward:BENCH_SQUARE});}
 
 
   shift(hubStart,-105,65);if(paceDue())yield;
@@ -1383,7 +1395,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const dx of [-.5,.45])put(new T.IcosahedronGeometry(.13,0),'#f4cc7c',x+dx,1.2,-46.7);});
     obstacles.push({x,z:-46.8,w:2.4,d:1.1});
   }if(paceDue())yield;
-  bench(71,-46.8);planter(63,-49);planter(114,-49);
+  bench(71,-46.8,{toward:BENCH_SQUARE});planter(63,-49);planter(114,-49);
 
 
   // Tall bushes frame the west/high end of the landing ramp; the jump clears their tops.
@@ -1409,9 +1421,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Buildings already face these streets; no additional generic houses are needed.
   box(16,.018,18,'#7a9e67',69,-.065,23);path(69,23,13,15);
   for(const [x,z] of [[74,15],[72,29]]){if(paceDue())yield;tree(x,z);}if(paceDue())yield;
-  table(68,23);bench(68,33);planter(75,34);
+  table(68,23);bench(68,33,'N');planter(75,34);
   // A small shuttle shelter and cycle stop sit on the pedestrian side of the avenue.
-  path(72,-24,11,7);bench(62,-28);planter(78,-29);
+  path(72,-24,11,7);bench(62,-28,{toward:BENCH_SQUARE});planter(78,-29);
   // Kick audit (Nov 13 2026): the shelter and its sign shiver as one ('post') when a ball hits a post.
   prop('post',()=>{box(7,.18,3,'#d2bc94',72,3,-27);
   for(const x of [69,75])box(.15,3,.15,'#9d805b',x,1.5,-27);
@@ -1457,7 +1469,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));const n=new Float32Array(pos.length);for(let q=1;q<n.length;q+=3){if(paceDue())yield;n[q]=1;}g.setAttribute('normal',new T.BufferAttribute(n,3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(pos.length/3*2),2));g.setIndex(Array.from({length:pos.length/3},(_,q)=>q));
     const tuft=put(g,'#8b9e6b',x-2.1+i*.62+Math.sin(i*5.3)*.3,-.07,z+Math.sin(i*2.7)*.75);tuft.rotation.y=Math.sin(i*1.9)*.35;tuft.castShadow=false;continue;}
    const grass=put(new T.ConeGeometry(.09,.5+(i%3)*.1,4),'#8b9e6b',x-2+i*.55,.22,z+Math.sin(i)*.4);grass.rotation.z=Math.sin(i)*.25;}}if(paceDue())yield;
-  bench(-40,-211.5);bench(83,-215);districtSign('NORTH BEACH',80,-201);// AAA audit (Nov 24 2026): the sign's arch stood ON the Island Line (z -207 is the rail centre, the north-beach-east crossing) and the bench 2.7 m from it; now the arch spans the path 6 m on the town side, the bench 6 m on the sand
+  bench(-40,-211.5,'N');bench(83,-215,'N');districtSign('NORTH BEACH',80,-201);// AAA audit (Nov 24 2026): the sign's arch stood ON the Island Line (z -207 is the rail centre, the north-beach-east crossing) and the bench 2.7 m from it; now the arch spans the path 6 m on the town side, the bench 6 m on the sand
   // Southern boardwalk sits on the extended shoreline, with open ocean beyond.
 
   // Southeast ferry dock: a broad deck follows the inside of the curved coast.
@@ -1490,7 +1502,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // The level paved forecourt meets the dock directly; no bridge or interior rails.
   sign('FERRY DOCK',12,1.8,222,4.2,190.1,'#294f43','#f4cc7c');if(paceDue())yield;
   for(const x of [216,228]){if(paceDue())yield;cylinder(.1,4.4,'#9d805b',x,2.2,190);}
-  for(const z of [196,202]){if(paceDue())yield;bench(213,z);planter(216,z);}
+  for(const z of [196,202]){if(paceDue())yield;bench(213,z,'S');planter(216,z);}
   // Moored passenger ferry, animated by the existing island frame loop.
   const {ferry,lockMaterial,updateFerry}=yield* ferryBlock();
   for(const z of [193,205]){if(paceDue())yield;line(new T.Vector3(237,.7,z),new T.Vector3(242,1,z),.045,'#9d805b');}
@@ -1519,7 +1531,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   {const [g0,g1]=BOARDWALK_WEST_GATE;const fixed=softOn();prop('fence',()=>{for(const [z0,z1] of [[207,g0],[g1,214.65]]){line(new T.Vector3(BW0,1.05,z0),new T.Vector3(BW0,1.05,z1),.045,'#eddfbb');if(fixed)line(new T.Vector3(BW0,.55,z0),new T.Vector3(BW0,.55,z1),.032,'#eddfbb');}});
    for(const [z0,z1] of [[207,g0],[g1,214.65]]){if(paceDue())yield;obstacles.push({x:BW0,z:(z0+z1)/2,w:.16,d:z1-z0});}
    prop('fence',()=>{for(const z of fixed?[207,g0,g1]:[g0,g1])cylinder(.065,1.05,'#9d805b',BW0,.525,z);});}if(paceDue())yield;
-  for(const x of [65,105,173,208.5]){if(paceDue())yield;bench(x,208);}
+  for(const x of [65,105,173,208.5]){if(paceDue())yield;bench(x,208,x===65?'N':'S');}
   districtSign('SOUTH PIER',146,203);
   // A sand court at the western pier approach; paths stay open on every side.
   surfaceAreas.push({kind:'sand',x:72,z:198,w:24,d:16});if(paceDue())yield;
@@ -1534,7 +1546,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const z of [193.4,202.6]){if(paceDue())yield;obstacles.push({x:72,z,w:.28,d:.28});}
   // Full net barrier prevents walking or riding through the mesh.
   obstacles.push({x:72,z:198,w:.12,d:9.2});
-  bench(86,198);palm(88,203,5.5);if(paceDue())yield;
+  bench(86,198,'auto');palm(88,203,5.5);if(paceDue())yield;
   sign('BEACH VOLLEYBALL',5.8,.7,84,1.8,191,'#477c6a');
   for(const x of [81.5,86.5]){if(paceDue())yield;cylinder(.055,1.8,'#9d805b',x,.9,191-SIGN_POST_SET);}// behind the face (signs audit, Nov 25 2026)
 
@@ -1545,10 +1557,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(-45,13.75,102.5);street(-29,65,32,false);if(paceDue())yield;
   // PRAÇA HOMES gave way to Stadium Plaza (West Stadium, Nov 12 2026); its scheme/shape draw keeps the later houses' looks.
   for(const [z,h,label] of [[-18,8,'PRAÇA HOMES'],[2,9,'THE GROCER'],[22,7,'MARÉ WORKSHOP'],[42,8.5,'COAST APARTMENTS']] as [number,number,string][]){if(paceDue())yield;if(label==='PRAÇA HOMES'){skipForPlaza(label);continue;}house(-64,z,14,12,h,label,3);}
-  path(-62,62,24,15);table(-66,61);table(-59,66);bench(-71,65);
+  path(-62,62,24,15);table(-66,61);table(-59,66);bench(-71,65,{toward:[-62,62]});
   planter(-70,55);planter(-53,56);tree(-76,62);if(paceDue())yield;
   house(-70,82,12,10,4.5,'BEACH KITCHEN',2);house(-49,83,12,10,5,'SURF & REPAIR',0);
-  beachKitchenSquare();table(-68,96);table(-58,96);bench(-71,101);
+  beachKitchenSquare();table(-68,96);table(-58,96);bench(-71,101,{toward:[-63,96]});
   path(-40.5,76,12,3);path(-36,83,3,14);
   for(const [x,z] of [[-80,87],[-78,101],[-44,100]]){if(paceDue())yield;palm(x,z,5.5);}if(paceDue())yield;
   // A small shared learning/workshop square fills the gap between park and club.
@@ -1560,7 +1572,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(-16,-138.5,41);      // park approach meets its existing street at z -118.
   house(78,-146,14,12,7,'PARK LIBRARY',0);house(78,-126,14,12,6,'COMMUNITY WORKSHOP',1);
   path(80,-110,24,16);path(63,-108,20,4);if(paceDue())yield;
-  table(76,-108);table(85,-108);bench(78,-103);planter(70,-104);planter(89,-115);tree(92,-107);
+  table(76,-108);table(85,-108);bench(78,-103,'S');planter(70,-104);planter(89,-115);tree(92,-107);
   // Pier trading rooms frame the school-to-water route; the middle stays open.
   for(const [x,label] of [[99,'PIER BAKERY'],[118,'COAST CAFÉ']] as [number,string][]){if(paceDue())yield;house(x,181,12,9,5,label,2);}
   // The History Museum and its west wing ("L shape building", Oct 3 2026), restyled Oct 10 2026 as a modern art museum to match
@@ -1574,14 +1586,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Connected promenades: museum front, cafe entrance, and the southern boardwalk.
   path(190.75,190,30.5,4);path(204,177,4,30);path(204,205.25,4,3.5);
   path(200,169,12,4);
-  for(const x of [99,118]){if(paceDue())yield;path(x,196,15,15);table(x-2,195);bench(x+4,200);}if(paceDue())yield;
+  for(const x of [99,118]){if(paceDue())yield;path(x,196,15,15);table(x-2,195);bench(x+4,200,'S');}if(paceDue())yield;
   // Path to deck sweep (Nov 26 2026): these two picnic patios stopped 3.5 m short of the boardwalk's open north edge across grass; a
   // 4 m walk joins each to it like the museum's and the café's (the first one west of the pier lamp at x 100).
   path(95,205.25,4,3.5).userData.batchCell='1:3';path(118,205.25,4,3.5).userData.batchCell='2:3';// in their patios' batches (cell z 150-200): no new draw
-  path(203.25,196,13.5,15);table(200,195);bench(207,200);if(paceDue())yield;
+  path(203.25,196,13.5,15);table(200,195);bench(207,200,'S');if(paceDue())yield;
   // The museum plaza (museumExterior.ts) keeps a clear central route to the pier.
   path(168,205.25,4,3.5);
-  table(163,195);bench(172,200);
+  table(163,195);bench(172,200,'S');
   // Fixed shade structures, showers and a fishing station give the shoreline use.
   for(const [x,z] of [[100,196],[200,196]]){if(paceDue())yield;
     prop('pole',()=>{cylinder(.055,2.8,'#9d805b',x,1.4,z);put(new T.ConeGeometry(2.2,.7,8),'#bd7657',x,2.9,z);});// kick audit: the shade sways
@@ -1622,7 +1634,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
 
   }if(paceDue())yield;
   for(const z of [-25,-20,-15]){if(paceDue())yield;const cone=put(new T.ConeGeometry(.22,.55,8),'#d69b61',143.5,.275,z);cone.castShadow=true;}
-  bench(175,-20);tree(179,-34);
+  bench(175,-20,'W');tree(179,-34);
   destinations.push({name:'Coaches Centre',...COACHES_DOOR});
 
   // Community allotments east of Coaches: broad paths remain open to every ride.
@@ -1658,7 +1670,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }}if(paceDue())yield;
   // A shaded gathering strip at the southern entrance and a shared potting table.
   // Nov 27 2026 (owner shots 167 + 205: "remove this canopy thing"): the big lone table at (207, 0) by the benches is gone.
-  bench(191,1);bench(222,1);
+  bench(191,1,'S');bench(222,1,'S');
   for(const [x,z] of [[186,-34],[230,-34],[230,4]]){if(paceDue())yield;tree(x,z);}if(paceDue())yield;
   // Soft sweep (Nov 27 2026, owner shot 167: "remove this thing next to the bench. out of place"): the lone potting table at (229, -15)
   // (a decorative slab + two pots, no feature) is gone with its collider; `?soft=0` keeps it for comparison.

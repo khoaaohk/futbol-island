@@ -40,6 +40,10 @@ type Who={ch:'female'|'male';skin:number;clothing:'classic'|'coast'|'sunset';age
 type How={pose?:NpcPoseKind;yaw?:number;travel?:'run';/** a lounger's pad top (pose 'lie') */lounger?:number;swim?:NpcSwim};
 type Talk=[question:string,answer:string,followQuestion:string,followAnswer:string];
 const face=(skin:number)=>skin<=2?'light' as const:skin<=4?'warm' as const:'deep' as const;
+// Benches (Dec 6 2026): the five islanders who sit on island benches sit where benchSeat(x, z, benchYaw(...)) puts them (lib/town/benchFacing.ts:
+// 5 cm forward of the bench centre, looking where the bench looks). Margit (76, -25) and Kwame (105, -25) look at the town square, Wei (15, -46.5)
+// at the 7v7 (north), Pieter (190, -51) at the 9v9's corner, Hiroshi (83, -215) at the sea (north); Bisi (112, -129) and Lan (111, -88.5) east and Mbali (213, -86) west to the 9v9,
+// Rohan (95, 125) east to the 11v11. tests/bench-facing.cjs checks these numbers.
 function folk(area:TownArea,id:string,name:string,role:string,pursuit:string,x:number,z:number,who:Who,how:How,persona:string,greeting:string,lines:string[],talk:Talk):NpcDefinition{
  return {id:`folk-${id}`,name,role,pursuit,x,z,area,character:who.ch,face:face(who.skin),clothing:who.clothing,body:who.body??'balanced',age:who.age,
   look:{skin:who.skin,...who.look},pose:how.pose,workYaw:how.yaw,lounger:how.lounger,swim:how.swim,travel:how.travel,persona,greeting,lines,
@@ -52,7 +56,7 @@ const T2=towel(2,[22,-229]),T4=towel(4,[105,-227]);// towels 1 and 3: Aroha and 
 
 export const TOWNSFOLK_CAST:NpcDefinition[]=[
  // ------------------------------------------------------------------ Island Square and the shop streets (15)
- folk('square','margit','Margit','Grandma who played in the 1970s','WATCHING THE SQUARE',76,-24.95,{ch:'female',skin:1,clothing:'classic',age:'elder',look:{hair:'bun',hairColor:WHITE}},{pose:'bench',yaw:0},
+ folk('square','margit','Margit','Grandma who played in the 1970s','WATCHING THE SQUARE',76.034,-25.037,{ch:'female',skin:1,clothing:'classic',age:'elder',look:{hair:'bun',hairColor:WHITE}},{pose:'bench',yaw:2.4038},
   'A grandmother who played left back in England in the 1970s, as soon as women were allowed back on proper pitches.',
   'Hello, dear! I played left back in the 1970s, right after women were allowed back on proper pitches. Sit with me a moment.',
   ['In 1920 a women’s team, Dick, Kerr Ladies, drew about 53,000 fans to Goodison Park. A year later the FA banned women’s teams from its grounds.',
@@ -60,7 +64,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'Have you seen the Women’s World Cup sculpture in the museum? The first one was played in China in 1991.'],
   ['Why weren’t women allowed to play?','In 1921 the FA in England banned women’s teams from its members’ grounds, even though crowds loved them. Germany and Brazil had bans too. Women kept playing anyway, in parks and on borrowed fields.',
    'When did that change?','The FA lifted its ban in 1971. Twenty years later, in 1991, FIFA held the first Women’s World Cup in China, and the USA won it.']),
- folk('square','kwame','Kwame','Africa Cup of Nations fan','WAITING OUTSIDE THE ARCADE',105,-24.95,{ch:'male',skin:6,clothing:'sunset',age:'adult',body:'strong',look:{hair:'crop'}},{pose:'bench',yaw:0},
+ folk('square','kwame','Kwame','Africa Cup of Nations fan','WAITING OUTSIDE THE ARCADE',104.957,-25.025,{ch:'male',skin:6,clothing:'sunset',age:'adult',body:'strong',look:{hair:'crop'}},{pose:'bench',yaw:-2.0956},
   'A dad who grew up watching the Africa Cup of Nations with his whole street, waiting for his daughter at the arcade.',
   'My daughter is in the arcade playing Island Strikers. I am resting my legs and planning our next kickabout.',
   ['The Africa Cup of Nations began in 1957 in Sudan, with just three teams: Egypt, Sudan and Ethiopia. Egypt won it.',
@@ -132,7 +136,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'We finish every training with a small game. Players learn the most when they’re having fun.'],
   ['What does a good warm-up look like?','Start gently with jogging, then skips, side steps and quick changes of direction, then some ball work. About 15 minutes gets your body ready.',
    'Do I need a cool-down after?','A calm cool-down helps your body settle: easy jogging, walking and gentle stretches. And drink some water!']),
- folk('square','wei','Wei','Team physio','RESTING BY OLD TOWN',15,-46.45,{ch:'male',skin:2,clothing:'coast',age:'adult',body:'slim',look:{hair:'crop'}},{pose:'bench',yaw:0},
+ folk('square','wei','Wei','Team physio','RESTING BY OLD TOWN',15,-46.55,{ch:'male',skin:2,clothing:'coast',age:'adult',body:'slim',look:{hair:'crop'}},{pose:'bench',yaw:3.1416},
   'A team physiotherapist who helps players recover, and reminds everyone that sleep is the best recovery tool.',
   'I’m a team physio. My job is helping players recover and stay healthy.',
   ['If a player bumps their head, remember: if in doubt, sit them out. Tell an adult straight away.',
@@ -156,7 +160,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'The Corner Deli’s window is my favourite spot for writing match notes.'],
   ['What does a scout look for?','Decisions as well as skills: where a player looks before receiving, how they help when the ball is lost, and how they bounce back after a mistake.',
    'Do scouts only watch big matches?','No. Scouts visit small local games, youth tournaments and training too. Every match is a chance to enjoy the game and learn.']),
- folk('square','pieter','Pieter','Retired stadium architect','SKETCHING ROOFS AT THE GARDEN CAFÉ',190,-50.95,{ch:'male',skin:0,clothing:'classic',age:'elder',look:{hair:'none',headwear:'bucket'}},{pose:'bench',yaw:0},
+ folk('square','pieter','Pieter','Retired stadium architect','SKETCHING ROOFS AT THE GARDEN CAFÉ',189.983,-51.047,{ch:'male',skin:0,clothing:'classic',age:'elder',look:{hair:'none',headwear:'bucket'}},{pose:'bench',yaw:-2.7917},
   'A retired architect who designed stadium roofs for forty years and still sketches them over coffee.',
   'I designed stadium roofs for forty years. A good roof keeps fans dry without hiding the pitch.',
   ['Wembley’s arch is 133 metres tall, and it helps hold up the roof.',
@@ -198,7 +202,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'The crowd keeps quiet while the ball is in play, so the players can hear it. Then everyone cheers a goal!'],
   ['How do blind football players find the goal?','A guide behind the goal calls out, and the goalkeeper and the coach help too. Players also feel the boards along the sides of the pitch.',
    'Is blind football in the Paralympics?','Yes, since Athens 2004. Brazil won the first five Paralympic gold medals, from 2004 to 2020.']),
- folk('beach','hiroshi','Hiroshi','Retired groundskeeper','WATCHING THE TIDE',83,-214.95,{ch:'male',skin:2,clothing:'classic',age:'elder',body:'slim',look:{hair:'crop',hairColor:WHITE}},{pose:'bench',yaw:0},
+ folk('beach','hiroshi','Hiroshi','Retired groundskeeper','WATCHING THE TIDE',83,-215.05,{ch:'male',skin:2,clothing:'classic',age:'elder',body:'slim',look:{hair:'crop',hairColor:WHITE}},{pose:'bench',yaw:3.1416},
   'A groundskeeper who cared for pitches for thirty years and still notices every blade of grass.',
   'I was a groundskeeper for thirty years. The stripes on a pitch come from mowing in two directions.',
   ['The lines on a pitch can be no wider than 12 centimetres, and they must all be the same width.',
@@ -461,7 +465,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'How do I practise sole rolls?','Roll the ball across your body with your sole, step, and roll it back with the other foot. Go slowly, then faster, then try it with your head up.']),
 
  // ------------------------------------------------------------------ Homes and parks (10)
- folk('residential','bisi','Bisi','Superfan grandma','READING BY THE PARK LIBRARY',112,-128.95,{ch:'female',skin:7,clothing:'sunset',age:'elder',body:'strong',look:{hair:'puffs',hairColor:GREY}},{pose:'bench',yaw:0},
+ folk('residential','bisi','Bisi','Superfan grandma','READING BY THE PARK LIBRARY',112.05,-129,{ch:'female',skin:7,clothing:'sunset',age:'elder',body:'strong',look:{hair:'puffs',hairColor:GREY}},{pose:'bench',yaw:1.5708},
   'A grandmother who has watched football for sixty years and claps for good play from both teams.',
   'I’ve watched football for sixty years. The best sound is a whole crowd clapping a good pass.',
   ['Clap for good play from both teams. That’s how a true fan shows respect.',
@@ -469,7 +473,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'I knit scarves in every team’s colours. Everyone deserves a warm neck!'],
   ['What makes a great fan?','Turning up, cheering loudly and being kind. Encourage your team when they’re losing, and applaud the other team’s great moments too.',
    'What shouldn’t fans do?','Shout at referees or players, or say unkind things. Football should feel safe and welcoming for everyone in the stands.']),
- folk('residential','lan','Lan','Match analyst','CHECKING MATCH NOTES',111,-88.45,{ch:'female',skin:2,clothing:'coast',age:'adult',body:'slim',look:{hair:'long'}},{pose:'bench',yaw:0},
+ folk('residential','lan','Lan','Match analyst','CHECKING MATCH NOTES',111.05,-88.5,{ch:'female',skin:2,clothing:'coast',age:'adult',body:'slim',look:{hair:'long'}},{pose:'bench',yaw:1.5708},
   'A match analyst for a women’s team who counts passes, sprints and where shots come from.',
   'I analyse matches with numbers: passes, sprints and where shots come from.',
   ['Numbers can’t tell the whole story, but they help coaches ask good questions.',
@@ -517,7 +521,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'Small spaces make quick feet. That’s the best thing about street football.'],
   ['What is street football?','Football anywhere safe: a playground, a park or a cage court. Small spaces mean quick feet and quick thinking, and you agree the rules together.',
    'Is it safe to play in the street?','Only where there are no cars, like a park or a court, and with a grown-up’s OK. Safety first, then skills.']),
- folk('residential','mbali','Mbali','Five-a-side regular','READING BEFORE HER GAME',213,-85.95,{ch:'female',skin:7,clothing:'classic',age:'adult',look:{hair:'bun'}},{pose:'bench',yaw:0},
+ folk('residential','mbali','Mbali','Five-a-side regular','READING BEFORE HER GAME',212.95,-86,{ch:'female',skin:7,clothing:'classic',age:'adult',look:{hair:'bun'}},{pose:'bench',yaw:-1.5708},
   'A South African five-a-side player who remembers the first World Cup in Africa.',
   'In 2010, South Africa hosted the first World Cup in Africa. Spain won it.',
   ['Fans played the vuvuzela, a long plastic horn. You could hear it everywhere!',
@@ -525,7 +529,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'In my team, the only rule is: pass to the person who hasn’t touched it for a while.'],
   ['Why was the 2010 World Cup a big moment?','It was the first time the World Cup came to Africa. Fans from all over the world visited, and the opening match was played in Johannesburg.',
    'What’s your five-a-side team like?','We’re all ages and all levels. Everybody gets the ball, and everybody gets a turn in goal.']),
- folk('residential','rohan','Rohan','Park match watcher','WATCHING FROM THE PARK BENCH',95,125.05,{ch:'male',skin:5,clothing:'classic',age:'adult',body:'strong',look:{hair:'crop',headwear:'cap'}},{pose:'bench',yaw:0},
+ folk('residential','rohan','Rohan','Park match watcher','WATCHING FROM THE PARK BENCH',95.05,125,{ch:'male',skin:5,clothing:'classic',age:'adult',body:'strong',look:{hair:'crop',headwear:'cap'}},{pose:'bench',yaw:1.5708},
   'A dad who watches the park games and loves the pass before the goal more than the goal.',
   'I come to watch the park games. The best moment isn’t always a goal: it’s the pass before it.',
   ['Miroslav Klose scored 16 men’s World Cup goals, a record.',
