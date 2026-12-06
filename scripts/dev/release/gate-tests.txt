@@ -57,3 +57,8 @@ warm-miss
 arrive
 dl-area
 game-smalls
+
+# stale-pin refresh (Dec 6 2026, branch test-pins): fast heat tests that now pass again on main
+heat-render
+heat-offsets
+heat-pass3
