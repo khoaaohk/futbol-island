@@ -19,15 +19,18 @@ export const PALM_COAST_UMBRELLAS=[{x:-19.5,z:109.3},{x:2,z:119},{x:12,z:127}] a
 /** The Coral Cay beach-ring umbrella on the south sand (coralCayWorld.ts ring, every 17th shore point; tests/beach-npcs.cjs checks
  *  it is still built there): Luana's set. */
 export const CAY_SUNBATHER_UMBRELLA={x:599.4993,z:-247.887} as const;
-/** The backrest centre (y, z) for a pad whose head end is at `headZ` with its top at `top`. */
-export const loungerBack=(headZ:number,top:number)=>({y:top+LOUNGER.backDy,z:headZ+LOUNGER.backDz});
+/** Dec 6 2026 (benches2, owner: seats face the view): the North Beach sets are mirrored about the umbrella (sign -1): pads north of
+ *  it, the backrest at the south (head) end, so a sunbather lies looking north out to sea. The Coral Cay sets keep sign +1. */
+export const NORTH_SET_SIGN=-1 as const;
+/** The backrest centre (y, z) for a pad whose head end is at `headZ` with its top at `top`; `s` -1 = a mirrored set (foot to the north). */
+export const loungerBack=(headZ:number,top:number,s:1|-1=1)=>({y:top+LOUNGER.backDy,z:headZ+s*LOUNGER.backDz});
 type Spot={x:number;z:number;yaw:number;top:number};
-const onSet=(u:{x:number;z:number},side:0|1):Spot=>({x:u.x+SET_LOUNGER.dx[side],z:u.z+SET_LOUNGER.padDz-SET_LOUNGER.padLen/2+LOUNGER.rootDz,yaw:0,top:SET_LOUNGER.top});
+const onSet=(u:{x:number;z:number},side:0|1,s:1|-1=1):Spot=>({x:u.x+SET_LOUNGER.dx[side],z:u.z+s*(SET_LOUNGER.padDz-SET_LOUNGER.padLen/2+LOUNGER.rootDz),yaw:s<0?Math.PI:0,top:SET_LOUNGER.top});
 const onPalm=(u:{x:number;z:number}):Spot=>({x:u.x+PALM_LOUNGER.dx,z:u.z+PALM_LOUNGER.padDz-PALM_LOUNGER.padLen/2+LOUNGER.rootDz,yaw:0,top:PALM_LOUNGER.top});
 /** Where each sunbather lies: root on the pad's centre line, facing +z (feet toward the pad's foot), `top` the pad's height. */
 export const SUNBATHERS={
- aroha:onSet(NORTH_BEACH_UMBRELLAS[1],0),
- fatou:onSet(NORTH_BEACH_UMBRELLAS[3],0),
+ aroha:onSet(NORTH_BEACH_UMBRELLAS[1],0,NORTH_SET_SIGN),
+ fatou:onSet(NORTH_BEACH_UMBRELLAS[3],0,NORTH_SET_SIGN),
  tama:onPalm(PALM_COAST_UMBRELLAS[1]),
  luana:onSet(CAY_SUNBATHER_UMBRELLA,0),
 } as const satisfies Record<string,Spot>;

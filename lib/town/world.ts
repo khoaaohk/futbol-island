@@ -78,7 +78,7 @@ import {comicOn,comicDevFlag,comicSeaMode,urlSearch} from '../graphics/comicLook
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {createTrailMaterial} from '../graphics/pondWater';
 import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
-import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,loungerBack} from './beachLoungers';
+import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,NORTH_SET_SIGN,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting,dressStreetBunting__steps} from './comicStreetBunting';
 import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';
@@ -1459,10 +1459,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     assets.push({kind:'beach-umbrella',x,z,w:.25,d:.25,visualW:4.2,visualD:4.2});
     cylinder(.055,2.7,'#9d805b',x,1.35,z);const canopy=put(new T.ConeGeometry(2.1,.7,10),i%2?'#477c6a':'#bd7657',x,2.8,z);canopy.rotation.y=i*.4;const umbrellaTargets:T.Mesh[]=[];canopy.userData.umbrellaTargets=umbrellaTargets;
     obstacles.push({x,z,w:.25,d:.25});
-    for(const dx of [-1.1,1.1]){if(paceDue())yield;umbrellaTargets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+1.2));const bk=loungerBack(z+SET_LOUNGER.padDz-SET_LOUNGER.padLen/2,SET_LOUNGER.top),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */umbrellaTargets.push(back);obstacles.push({x:x+dx,z:z+1,w:.8,d:2.5});}
+    for(const dx of [-1.1,1.1]){if(paceDue())yield;const NS=NORTH_SET_SIGN;/* Dec 6 2026 (benches2): mirrored, the sunbathers look north out to sea (they faced inland) */umbrellaTargets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+NS*1.2));const bk=loungerBack(z+NS*(SET_LOUNGER.padDz-SET_LOUNGER.padLen/2),SET_LOUNGER.top,NS),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt*NS;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */umbrellaTargets.push(back);obstacles.push({x:x+dx,z:z+NS,w:.8,d:2.5});}
     const towel=lTowel(1.1,1.7,i%2?'#d69b61':'#8b9e6b',x+3,z+1);towel.rotation.y=.15*i;umbrellaTargets.push(towel);
     if(i%2===0)palm(x-4,z+9,5.5);
-    for(let j=0;j<3;j++){if(paceDue())yield;const rock=put(softOn()?pebbleGeometry(.22+j*.1,x+j,softLowTier):new T.IcosahedronGeometry(.22+j*.1,0),'#d2bc94',x-2+j*.65,.1,z-3);rock.scale.y=.5;}
+    for(let j=0;j<3;j++){if(paceDue())yield;const rock=put(softOn()?pebbleGeometry(.22+j*.1,x+j,softLowTier):new T.IcosahedronGeometry(.22+j*.1,0),'#d2bc94',x-2+j*.65,.1,z-3*NORTH_SET_SIGN);rock.scale.y=.5;}
   }if(paceDue())yield;
   for(const x of [-30,45,125,182]){if(paceDue())yield;const z=x>160?-199:x>100?-206:-210;/* surf: no slab under the tufts (its 4 cm side drew a dark step on the sand) */if(!surfOn())tintGroundMesh(box(5,.04,2,'#d6c394',x,-.045,z),'sand');for(let i=0;i<7;i++){if(paceDue())yield;
    // Surface craft review (?surf=1): the row of seven dark cones read as spikes. Same count and the same eight triangles each, as
