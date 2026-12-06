@@ -65,6 +65,11 @@ L.run('gate', async () => {
     const base = c.str('base', ''), t = Date.now();
     if (!base) { res.push({ name: 'island-presence', status: 'FAIL', s: 0, out: 'island-presence is required: pass --base=<served build> (e.g. http://localhost:9672)' }); console.log('FAIL island-presence 0s (no --base: the fly-around check is required)'); }
     else {
+      // rc-17 (Dec 5 2026): the presence rows are load-sensitive (the 6 s map-hold cap failed iphone/offline at load 15 on a game-identical
+      // build). Wait (up to --load-wait minutes, default 60) for the 1-minute load average to drop under --max-load (default 6), and print
+      // the load at the start; the run still goes ahead after the wait, flagged. TODO: also hold _recovery-nov20/heavy.lock while flying.
+      { const os = require('os'), max = c.num('max-load', 6), until = Date.now() + c.num('load-wait', 60) * 60000; while (os.loadavg()[0] >= max && Date.now() < until) await new Promise(r => setTimeout(r, 30000));
+        console.log(`island-presence starts at load ${os.loadavg().map(x => x.toFixed(1)).join(' ')}${os.loadavg()[0] >= max ? ` (STILL >= ${max}: a presence FAIL may be machine load; re-run calm)` : ''}`); }
       const pj = path.join(require('os').tmpdir(), 'fi-release', `gate-presence-${process.pid}-${Date.now()}.json`);
       const args = [path.join(__dirname, 'island-presence.cjs'), base, '--table', '--json=' + pj, '--profiles=' + (c.opt.full ? 'desktop,bigdesk,deskwk,iphone,pixel' : 'desktop,iphone'), '--minutes=' + c.num('minutes', 4)];
       // rc-lag6 (Dec 3 2026): streamed, not spawnSync: each profile x variant result line shows as it finishes (rc-lag5 printed nothing for 45 min)
