@@ -118,6 +118,16 @@ ok('roomtex (Dec 6): stadpre=2 throughput: bigger hold / after-hold slices, 8 po
   assert.match(G.lines[1], / l3 e\d+ f30,30,30 x z0$/, 'l = at the cut, z = after the tail');
   F.A.arriveResetForTest(); G.A.arriveResetForTest();
 });
+ok('roomtex flips (Dec 6): the XS-class default levels reach stadPreMode / beachPreMode (stadpre=2, beachpre=1); a URL value wins; off elsewhere', () => {
+  const code = ts.transpileModule(read('lib/town/arrivePrep.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const mk = (query, xs) => { const D = { stadpre: '2', beachpre: '1' }; const L = { lagLevel: (n, q) => { const v = new URLSearchParams(q).get('lag_' + n); return v !== null ? v : xs ? D[n] ?? null : null; },
+    lagOn: (n, q) => { const p = new URLSearchParams(q === undefined ? query : q); if (p.get('lag') === '0') return false; const v = p.get('lag_' + n); if (v === null) return xs && !!D[n]; return v === '1' || v === '2'; } };
+    const mod = { exports: {} }; new Function('exports', 'require', 'module', 'performance', 'window', code)(mod.exports, m => m === 'three' ? T : m === '../lagSwitches' ? L : m === '../loadBeacon' ? { beacon: () => {} } : m === './areaResidency' ? { areaPillHold: () => {} } : m === '../graphics/noBlockPrograms' ? { noBlockFor: () => null } : req(m), mod, { now: () => 0 }, { location: { search: query } }); return mod.exports; };
+  const A = mk('', true); assert.equal(A.stadPreMode(), 2); assert.equal(A.beachPreMode(), 1); assert.equal(A.beachPreFor('station-west'), true); assert.equal(A.beachPreFor('futsal'), false, 'futsal untouched');
+  const B = mk('', false); assert.equal(B.stadPreMode(), 0); assert.equal(B.beachPreMode(), 0);
+  assert.equal(mk('?lag_stadpre=0&lag_beachpre=0', true).stadPreMode(), 0); assert.equal(mk('?lag_stadpre=0&lag_beachpre=0', true).beachPreMode(), 0);
+  assert.equal(mk('?lag_stadpre=1', true).stadPreMode(), 1, 'a URL value wins'); assert.equal(mk('?lag_beachpre=2', true).beachPreMode(), 2); assert.equal(mk('?lag=0', true).stadPreMode(), 0);
+});
 ok('createDestWarm: compiles only renderables near the destination whose material has no program; uploads their textures; sliced', () => {
   const E = load('?lag_beachpre=1'); const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const tex = new T.Texture();
   const near = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial({ map: tex })); near.position.set(10, 0, 0);

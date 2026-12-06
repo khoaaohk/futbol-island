@@ -171,7 +171,7 @@ export const LAG_LEVELS:Partial<Record<LagSwitch,readonly string[]>>={stadpre:['
 /** roomtex (Dec 6 2026, ROOMTEX-DEC6.md): dark switches ON by default on the older @3 iPhone class only (graphics/pxClass.ts xsClassPage: the
  *  swimres / fishres class), at this level; every other device unchanged; `&lag_<name>=0` (or `&lag=0`) restores off there; a URL value wins.
  *  ROLLBACK = delete the entry. */
-export const LAG_DEFAULT_ON_CLASS_XS:Partial<Record<LagSwitch,string>>={/* real XS shift 4 + 5 (6 runs): West Beach arrival visible worst 586-602 -> 50-95 ms behind a 1.3-2.4 s pill; =1 = the beach stations only (futsal untouched); a real iPad is already smooth there */beachpre:'1'};
+export const LAG_DEFAULT_ON_CLASS_XS:Partial<Record<LagSwitch,string>>={/* real XS shift 4 + 5 (6 runs): West Beach arrival visible worst 586-602 -> 50-95 ms behind a 1.3-2.4 s pill; =1 = the beach stations only (futsal untouched); a real iPad is already smooth there */beachpre:'1',/* real XS shift 4 + 5 (6 runs): stadium arrival visible worst 1.6-1.9 s -> 60-605 ms (the freeze moves behind the pill; the pill was 4.0-6.1 s before the roomtex throughput fix); a real iPad is already smooth there */stadpre:'2'};
 const classXs=():boolean=>{try{return typeof xsClassPage==='function'&&xsClassPage();}catch{return false;}};
 /** The switch's level: the URL's `lag_<name>` value, else its XS-class default (LAG_DEFAULT_ON_CLASS_XS) on that class, else null. */
 export function lagLevel(name:LagSwitch,q?:string):string|null{let s=q;if(s===undefined)s=search();try{const p=new URLSearchParams(s);const v=p.get('lag_'+name);if(v!==null)return v;}catch{return null;}

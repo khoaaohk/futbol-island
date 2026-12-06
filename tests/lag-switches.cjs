@@ -106,6 +106,7 @@ ok('roomtex (Dec 6 2026): XS-class defaults (LAG_DEFAULT_ON_CLASS_XS): on that c
   const XS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)';assert.equal(P.xsClassPage(XS,375,812,3),true);assert.equal(P.xsClassPage(XS,414,896,3),true);assert.equal(P.xsClassPage(XS,414,896,2),false,'XR @2');
   assert.equal(P.xsClassPage(XS,390,844,3),false);assert.equal(P.xsClassPage(XS,440,956,3),false);assert.equal(P.xsClassPage('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',820,1180,2),false,'iPad');assert.equal(P.xsClassPage('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)',375,812,3),false);
   assert.equal(D.beachpre,'1','beachpre ON at =1 (stations only) on the XS class');
+  assert.equal(D.stadpre,'2','stadpre ON at =2 on the XS class');assert.deepEqual(Object.keys(D).sort(),['beachpre','stadpre']);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}{ // night-fixes (Dec 6 2026): LAG_LEVELS: stadpre takes =1 and =2; every other dark switch only =1
   const ts=require('typescript'),fs=require('node:fs'),path=require('node:path');const base=path.resolve(__dirname,'..');
