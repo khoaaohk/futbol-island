@@ -14,7 +14,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Dominadas con el empeine',fem:true,pl:true,
   title:'Cómo hacer dominadas con el balón: guía para niños',
   h1:'Cómo hacer dominadas con el empeine',
-  desc:'Dominadas para niños: mantén el balón en el aire con toques cortos de empeine. Seis pasos en 3D con contador de toques, errores y un ejercicio.',
+  desc:'Dominadas para niños: mantén el balón en el aire con toques cortos de empeine. Seis pasos desde cualquier ángulo, contador de toques y un ejercicio.',
   answer:'Para hacer dominadas, pon el tobillo firme, con los dedos del pie un poco hacia arriba, y golpea el balón hacia arriba con el empeine, no más arriba de la cintura. Déjalo caer y vuelve a tocarlo con el mismo pie antes de que llegue al suelo. El secreto son los toques cortos y suaves: cuanto más bajo va el balón, más fácil es el toque siguiente.',
   facts:{who:'',foot:'Empeine, tobillo firme',best:'Quieres un primer toque más suave'},
   steps:[
@@ -44,7 +44,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Levantar con la punta',
   title:'Cómo levantar el balón con la punta: guía para niños',
   h1:'Cómo levantar el balón con la punta',
-  desc:'Levantar el balón con la punta, para niños: tira del balón con la planta, mete la punta debajo y sube el pie. Seis pasos en 3D, errores y un ejercicio.',
+  desc:'Levantar el balón con la punta, para niños: tira del balón con la planta, mete la punta debajo y sube el pie. Seis pasos lentos, errores y un ejercicio.',
   answer:'Para levantar el balón, pon la planta encima y hazlo rodar hacia ti. Mientras rueda, baja el pie por detrás, mete la punta debajo del balón y sube el pie. El balón se monta en tu pie y salta al aire, listo para tu primera dominada.',
   facts:{who:'',foot:'Planta, después la punta',best:'Quieres empezar las dominadas sin manos'},
   steps:[
@@ -75,7 +75,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Dominadas con el muslo',fem:true,pl:true,
   title:'Dominadas con el muslo: cómo hacerlas, para niños',
   h1:'Cómo hacer dominadas con el muslo',
-  desc:'Dominadas con el muslo para niños: sube la rodilla hasta dejar el muslo plano y deja que el balón rebote suave. Seis pasos en 3D, errores y un ejercicio.',
+  desc:'Dominadas con el muslo para niños: sube la rodilla hasta dejar el muslo plano y deja que el balón rebote suave. Míralo paso a paso y prueba el ejercicio.',
   answer:'Para hacer dominadas con el muslo, sube la rodilla hasta que el muslo quede plano como una mesa y deja que el balón caiga encima, no en la rodilla. No le pegues hacia arriba: el muslo es grande y blando, así que un movimiento corto basta para devolverlo arriba, más o menos hasta el pecho. Apoya el pie y vuelve a subir para el siguiente.',
   facts:{who:'',foot:'Parte plana del muslo',best:'Te cae un balón a la cintura'},
   steps:[
@@ -106,7 +106,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Vuelta al mundo',fem:true,
   title:'Vuelta al mundo con el balón: cómo hacerla paso a paso',
   h1:'Cómo hacer la vuelta al mundo',
-  desc:'La vuelta al mundo para niños: sube el balón, rodéalo con el pie y vuelve a tocarlo antes de que caiga. Seis pasos en 3D lento, errores y un ejercicio.',
+  desc:'La vuelta al mundo para niños: sube el balón, rodéalo con el pie y vuelve a tocarlo antes de que caiga. Seis pasos lentos, errores y un ejercicio.',
   answer:'Para hacer la vuelta al mundo, sube el balón más o menos hasta la cintura, pasa el mismo pie alrededor del balón en un círculo rápido mientras está en el aire (hacia fuera, lejos de tu pierna de apoyo, por encima y otra vez debajo: la vuelta al mundo de siempre, por fuera; la vuelta al mundo por dentro va al revés) y vuelve a ponerlo debajo para tocarlo otra vez antes de que caiga. Es un truco difícil. Aprende primero dominadas parejas y cuenta con muchos días de práctica.',
   facts:{who:'Los jugadores de freestyle',foot:'Empeine; el mismo pie da la vuelta',best:'Tus dominadas ya salen parejas'},
   steps:[
@@ -139,7 +139,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Dominadas alternando pies',fem:true,pl:true,
   title:'Dominadas alternando pies: con los dos pies, para niños',
   h1:'Cómo hacer dominadas con los dos pies',
-  desc:'Dominadas alternando pies para niños: un toque con cada pie, primero uno y después el otro. Seis pasos en 3D con contador, errores y un ejercicio.',
+  desc:'Dominadas alternando pies para niños: un toque con cada pie, primero uno y después el otro. Seis pasos lentos, contador y un ejercicio.',
   answer:'Para hacer dominadas con los dos pies, sube el balón con el empeine de un pie, sin pasar de la cintura, y que se vaya un poco hacia el otro pie. Después tócalo con el otro pie y sigue cambiando: un toque con cada uno. Apoya cada pie en el suelo después de su toque, para tener siempre una pierna en la que apoyarte.',
   facts:{who:'',foot:'Empeine, un toque con cada pie',best:'Tu pierna menos hábil necesita práctica'},
   steps:[
@@ -169,7 +169,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Escalera pie-muslo',fem:true,
   title:'Escalera pie-muslo: dominadas con pie y muslo, para niños',
   h1:'Cómo hacer dominadas de pie a muslo',
-  desc:'La escalera pie-muslo para niños: muslo para el balón alto, empeine para el bajo, y cambia de pierna. Seis pasos en 3D, contador y un ejercicio.',
+  desc:'La escalera pie-muslo para niños: muslo para el balón alto, empeine para el bajo, y cambia de pierna. Paso a paso desde cualquier ángulo, con contador.',
   answer:'Para hacer dominadas de pie a muslo, recibe con la parte plana de arriba del muslo el balón que cae a la altura de la cintura, y con el empeine el que cae por debajo de la rodilla. Dale al toque de empeine un poco más de fuerza para que el balón suba otra vez para un toque de muslo, y cambia de pierna: muslo, pie, el otro muslo, el otro pie. La altura del balón te dice qué superficie usar.',
   facts:{who:'',foot:'Muslo y empeine, las dos piernas',best:'Tus dominadas con empeine y muslo ya salen'},
   steps:[
@@ -200,7 +200,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Parada en el pie',fem:true,
   title:'Parada en el pie: cómo dejar el balón quieto, para niños',
   h1:'Cómo parar el balón en el pie',
-  desc:'La parada en el pie para niños: sube el pie bajo un balón que cae y deja que se quede quieto encima. Seis pasos en 3D, errores y un ejercicio.',
+  desc:'La parada en el pie para niños: sube el pie bajo un balón que cae y deja que se quede quieto encima. Seis pasos lentos, errores y un ejercicio.',
   answer:'Para hacer una parada en el pie, haz un par de dominadas cortas y después sube un poco el pie bajo el balón que cae, con los dedos un poco hacia arriba. Deja el pie quieto y que ceda un poquito cuando llega el balón, para que se quede encima del pie en vez de rebotar. Aguántalo contando hasta tres, súbelo otra vez y sigue jugando.',
   facts:{who:'',foot:'Encima del pie, cerca de la punta',best:'Quieres dejar muerto un balón que cae'},
   steps:[
@@ -231,7 +231,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Toques de punta',pl:true,
   title:'Toques de punta: dominadas bajas y rápidas, para niños',
   h1:'Cómo hacer toques de punta',
-  desc:'Toques de punta para niños: dominadas muy bajas y rápidas de un pie al otro, por debajo de la rodilla. Seis pasos en 3D, contador y un ejercicio.',
+  desc:'Toques de punta para niños: dominadas muy bajas y rápidas de un pie al otro, por debajo de la rodilla. Seis pasos, contador de toques y un ejercicio.',
   answer:'Para hacer toques de punta, quédate ligero sobre la parte de delante de los pies y sube el balón con la parte de delante de un pie, sin pasar de la rodilla. Antes de que caiga mucho, tócalo con el otro pie. Sigue cambiando de pie con toques pequeños y rápidos. Cuanto más bajo va el balón, más rápido tienen que moverse tus pies.',
   facts:{who:'',foot:'Parte de delante del pie, los dos pies',best:'Quieres pies más rápidos y ligeros'},
   steps:[
@@ -262,7 +262,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Cruce',
   title:'El cruce: rodea el balón con la otra pierna, para niños',
   h1:'Cómo hacer el cruce',
-  desc:'El cruce (crossover) para niños: sube el balón y rodéalo con la OTRA pierna antes de volver a tocarlo. Seis pasos en 3D lento, errores y un ejercicio.',
+  desc:'El cruce (crossover) para niños: sube el balón y rodéalo con la OTRA pierna antes de volver a tocarlo. Míralo paso a paso desde cualquier ángulo.',
   answer:'Para hacer el cruce, sube el balón recto hasta la cintura y apoya ese pie en el suelo. Mientras el balón está en el aire, pasa la otra pierna en un círculo rápido alrededor de él: hacia fuera, por encima y otra vez abajo. Después vuelve a tocar el balón con el primer pie antes de que caiga. Es un truco difícil: aprende antes la vuelta al mundo.',
   facts:{who:'',foot:'Empeine, la otra pierna rodea el balón',best:'La vuelta al mundo ya te sale fácil'},
   steps:[
@@ -293,7 +293,7 @@ export const MOVE_PAGES_ES_AIR:Readonly<Record<string,MovePageEs>>={
   name:'Levantada de talón',fem:true,
   title:'Levantada de talón: el balón por encima de la cabeza',
   h1:'Cómo hacer la levantada de talón',
-  desc:'La levantada de talón para niños: lleva el balón detrás de ti y súbelo por encima de la cabeza con el talón. Seis pasos en 3D lento y consejos.',
+  desc:'La levantada de talón para niños: lleva el balón detrás de ti y súbelo por encima de la cabeza con el talón. Seis pasos lentos y consejos.',
   answer:'Para hacer la levantada de talón, lleva el balón hacia atrás con la planta, por tu lado, hasta que quede justo detrás de tus talones. Quita la planta, apoya el talón contra el balón, abajo, y sube el talón rápido hacia atrás. El balón salta detrás de ti y cae por encima de tu cabeza hacia delante, donde lo recibes con el empeine. Al principio usa un balón blando.',
   facts:{who:'',foot:'Planta, después el talón',best:'La levantada con la punta ya te sale fácil'},
   steps:[

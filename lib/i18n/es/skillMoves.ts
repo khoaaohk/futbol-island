@@ -30,7 +30,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Giro de Cruyff',
   title:'Cómo hacer el giro de Cruyff: regate para niños',
   h1:'Cómo hacer el giro de Cruyff',
-  desc:'Cómo hacer el giro de Cruyff: amaga un pase, arrastra el balón por detrás del pie de apoyo con el interior y gira. Seis pasos en 3D y un ejercicio.',
+  desc:'Cómo hacer el giro de Cruyff: amaga un pase, arrastra el balón por detrás del pie de apoyo con el interior y gira. Míralo paso a paso y practícalo.',
   answer:'Para hacer el giro de Cruyff, haz como si fueras a pasar o a tirar, pero en vez de pegarle al balón, arrástralo hacia atrás, por detrás de tu pie de apoyo, con la parte de adentro del pie. Después gira sobre el pie de apoyo y sal corriendo hacia el otro lado, mientras el defensa sigue tapando un pase que nunca llegó.',
   facts:{who:'Johan Cruyff, 1974',foot:'Interior del pie',best:'Un defensa te tapa el pase'},
   steps:[
@@ -64,7 +64,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Bicicleta',fem:true,
   title:'Cómo hacer la bicicleta: regate para niños',
   h1:'Cómo hacer la bicicleta',
-  desc:'La bicicleta para niños: pasa el pie alrededor del balón, inclínate hacia un lado y sal por el otro. Seis pasos, un jugador 3D y un ejercicio.',
+  desc:'La bicicleta para niños: pasa el pie alrededor del balón, inclínate hacia un lado y sal por el otro. Seis pasos que puedes frenar y girar, y un ejercicio.',
   answer:'Para hacer la bicicleta, conduce hacia el defensa y pasa un pie por encima y por delante del balón, sin tocarlo. Apoya ese pie abierto, al lado del balón, e inclina el cuerpo hacia ese lado para que el defensa se mueva. Después empuja el balón hacia el otro lado con la parte de afuera del otro pie y sal corriendo.',
   facts:{who:'Ronaldo Nazário, años 90',foot:'Exterior del otro pie',best:'Un defensa te espera de frente'},
   steps:[
@@ -98,7 +98,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Pisada hacia atrás',fem:true,
   title:'Cómo hacer la pisada hacia atrás: regate para niños',
   h1:'Cómo hacer la pisada hacia atrás',
-  desc:'Pisada hacia atrás para niños: suela encima, rueda el balón atrás, gira sobre el pie de apoyo y juégalo al otro lado, en 3D.',
+  desc:'Pisada hacia atrás para niños: suela encima, rueda el balón atrás, gira sobre el pie de apoyo y juégalo al otro lado, paso a paso.',
   answer:'Para hacer la pisada hacia atrás, apoya la suela encima del balón y hazlo rodar hacia ti sin quitar el pie. La entrada del defensa llega adonde estaba el balón. Después gira sobre el pie de apoyo, empuja el balón hacia el otro lado con el exterior del otro pie y corre tras él.',
   facts:{who:'Ferenc Puskás, 1953',foot:'Suela del pie',best:'Un defensa se tira a quitarte el balón'},
   steps:[
@@ -167,7 +167,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Finta de cuerpo',fem:true,
   title:'Cómo hacer la finta de cuerpo: regate para niños',
   h1:'Cómo hacer la finta de cuerpo',
-  desc:'La finta de cuerpo para niños: baja el hombro, amaga hacia un lado y sal por el otro con el exterior del pie. Seis pasos y un jugador 3D.',
+  desc:'La finta de cuerpo para niños: baja el hombro, amaga hacia un lado y sal por el otro con el exterior del pie. Seis pasos lentos y un ejercicio.',
   answer:'Para hacer la finta de cuerpo, conduce hacia el defensa, baja el hombro y da un paso hacia un lado como si fueras a salir por ahí. Cuando el defensa se inclina contigo, empuja con ese pie y llévate el balón hacia el otro lado con el exterior del otro pie. Mientras amagas, el balón no se mueve: todo el engaño lo hace tu cuerpo. En muchos países a este regate también lo llaman amague.',
   facts:{who:'Stanley Matthews, años 30',foot:'Exterior del pie',best:'Un defensa espera a ver por dónde sales'},
   steps:[
@@ -201,7 +201,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Tijera',fem:true,
   title:'Cómo hacer la tijera: regate para niños',
   h1:'Cómo hacer la tijera (regate)',
-  desc:'La tijera (bicicleta inversa) para niños: el pie rodea el balón por delante de fuera hacia dentro y el mismo pie lo saca. Con 3D y un ejercicio.',
+  desc:'La tijera (bicicleta inversa) para niños: el pie rodea el balón por delante de fuera hacia dentro y el mismo pie lo saca. Paso a paso y un ejercicio.',
   answer:'Para hacer la tijera, conduce hacia el defensa con el balón rodando justo delante de ti. Saca tu pie bueno por fuera del balón y pásalo por delante, de fuera hacia dentro, sin tocarlo. Apóyalo cruzado delante de tu cuerpo, al otro lado del balón, y baja el hombro hacia ahí para que el defensa se incline contigo. Después saca el balón hacia el otro lado con el exterior de ese mismo pie y arranca detrás de él. También la llaman bicicleta inversa: en la bicicleta el pie rodea el balón al revés, de dentro hacia fuera, y lo saca el otro pie.',
   facts:{who:'Un regate clásico de extremo',foot:'Exterior del mismo pie',best:'Un defensa retrocede delante de ti'},
   steps:[
@@ -233,7 +233,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   name:'Croqueta',fem:true,
   title:'Cómo hacer la croqueta: regate para niños',
   h1:'Cómo hacer la croqueta',
-  desc:'La croqueta para niños: pasa el balón de la parte de adentro de un pie al otro, supera la entrada y arranca. Seis pasos, un jugador 3D y un ejercicio.',
+  desc:'La croqueta para niños: pasa el balón de la parte de adentro de un pie al otro, supera la entrada y arranca. Seis pasos lentos y un ejercicio.',
   answer:'Para hacer la croqueta, empuja el balón de lado con la parte de adentro del pie que patea, por delante de tu cuerpo, y recíbelo enseguida con la parte de adentro del otro pie para llevarlo hacia delante, más allá del defensa. Son dos toques rápidos, uno con cada pie, mientras te desplazas de lado con el balón. El pie del defensa llega adonde estaba el balón un momento antes.',
   facts:{who:'Michael Laudrup, Andrés Iniesta',foot:'Parte de adentro de los dos pies',best:'Un defensa entra a quitarte el balón'},
   steps:[
