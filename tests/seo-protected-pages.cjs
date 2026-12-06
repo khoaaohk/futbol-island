@@ -108,7 +108,9 @@ const APPROVED_ADDITIONS={
  '/learn/soccer-positions':{date:'2026-12-05',sections:['positions-by-formation'],faq:['What are the 11 positions in soccer in order?','Are soccer positions called something different in British English?','Which formation should a youth team use?'],
   links:['/learn/soccer-formations/11v11-4-4-2','/learn/soccer-formations/11v11-4-2-3-1','/learn/soccer-formations/11v11-3-5-2']},
  '/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['who-and-when'],faq:['Can a player get a red card at half-time?','Can VAR give a red card?','When were red cards first used?'],
-  links:['/learn/soccer-rules/referee-signals','/learn/soccer-rules/substitutions-and-game-length']},};
+  links:['/learn/soccer-rules/referee-signals','/learn/soccer-rules/substitutions-and-game-length']},
+ '/es/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['roja-directa-o-doble-amarilla'],faq:['¿Qué es una roja directa?','¿El VAR puede sacar una tarjeta roja?','¿Puede ver la roja un suplente o el entrenador?'],
+  links:['/es/learn/soccer-rules/yellow-and-red-cards','/es/learn/soccer-terms/yellow-card']},};
 /** Check the cut-out blocks of an approved page: exactly the approved sections + FAQ questions, new links only from the approved list. */
 function checkAdded(p,a,b){
  const o=APPROVED_ADDITIONS[p],errs=[];
