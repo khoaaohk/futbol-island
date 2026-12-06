@@ -93,5 +93,53 @@ export const ASK_ES:Record<string,Words>={
   tryIt:[{name:'Quiz del córner y el saque de meta',line:'Diez preguntas sobre las dos reanudaciones'},{name:'Quiz del saque de banda',line:'Pies, manos y desde dónde sacar'},{name:'Reanudaciones en el juego',line:'Una lección gratis del juego: dale dos opciones al portero'}],
   links:[{name:'El saque inicial',line:'Cómo empieza cada tiempo'},{name:'El córner',line:'Desde el arco de esquina'},{name:'El saque de banda',line:'Los dos pies, las dos manos'},{name:'El saque de meta',line:'Desde el área chica'},{name:'El balón a tierra',line:'Para quién y dónde'},{name:'Tiro libre directo e indirecto',line:'Qué faltas dan cada uno'}],
   about:'Goles directos de las reanudaciones del fútbol',imageAlt:'Diagrama del saque inicial en el centro de la cancha',
-  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 8 (saque inicial y balón a tierra), Regla 10 (el gol; no vale un lanzamiento con la mano del portero), Regla 13 (tiros libres), Regla 14 (penal), Regla 15 (saque de banda), Regla 16 (saque de meta) y Regla 17 (córner); Reglas de Juego del Futsal de la FIFA, Regla 15 (saque de banda).'}
+  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 8 (saque inicial y balón a tierra), Regla 10 (el gol; no vale un lanzamiento con la mano del portero), Regla 13 (tiros libres), Regla 14 (penal), Regla 15 (saque de banda), Regla 16 (saque de meta) y Regla 17 (córner); Reglas de Juego del Futsal de la FIFA, Regla 15 (saque de banda).'},
+
+ 'explain-offside':{hubName:'Reglas del fútbol',crumb:'Explicar el fuera de juego',rail:'Explicar el fuera de juego',
+  title:'Cómo explicar el fuera de juego a niños: guía para padres',
+  desc:'Cómo explicar el fuera de juego a un niño en cinco pasos: para qué sirve, los dos rivales en el pase, cuándo no existe y un juego para practicarlo.',
+  h1:'Cómo explicar el fuera de juego a los niños',
+  answer:'Dile esto: cuando un compañero te pasa el balón hacia delante, tiene que haber al menos dos rivales (casi siempre el portero y un defensa) a tu altura o entre tú y su línea de gol. Si no los hay, y estás en su campo y por delante del balón, estás en fuera de juego en cuanto juegas el balón o participas en la jugada.',
+  facts:[{label:'Cuenta',value:'2 rivales'},{label:'Se mira',value:'En el pase'},{label:'Nunca hay fuera de juego',value:'Banda, córner, saque de meta'},QUIZ],
+  blocks:{
+   'steps':{title:'Explícalo en cinco pasos',steps:[
+    {t:'Empieza por el porqué',d:'Sin esta regla, un jugador podría esperar todo el partido junto al arco rival a que le llegue un pelotazo. La regla obliga a jugar en equipo.'},
+    {t:'Congela el momento del pase',d:'El fuera de juego se mira cuando el compañero toca el balón, no cuando te llega. Correr y pasar a los defensas después del pase está permitido.'},
+    {t:'Cuenta dos rivales',d:'En ese instante, dos rivales tienen que estar a tu altura o más cerca de su línea de gol. El portero suele ser uno de ellos. A la misma altura es posición correcta.'},
+    {t:'Añade las salidas fáciles',d:'No hay fuera de juego en tu propio campo, si estás a la altura del balón o detrás, ni directo de un saque de banda, un córner o un saque de meta.'},
+    {t:'Solo si participas',d:'Estar en fuera de juego no es falta. Se pita si juegas el balón, tapas la vista al portero o disputas el balón. El rival saca un tiro libre indirecto.'}]},
+   'who-is-offside':{title:'¿Quién está en fuera de juego?',intro:'Nuestro equipo ataca hacia arriba y P está a punto de pasar. Toca un jugador para ver si está en fuera de juego o no.',
+    pitchTitle:'Quién está en fuera de juego: tres atacantes en el momento del pase',pitchDesc:'Cancha de 11v11 atacando hacia arriba. P con el balón en el medio. Su portero en la línea de gol y su último defensa D delante del área. El atacante A pasado de D y por delante del balón; B a la altura de D; C en nuestro campo.',
+    more:'Imagina una línea a lo ancho de la cancha que pasa por el penúltimo rival. En su campo, quien esté más allá de esa línea y por delante del balón está en posición de fuera de juego.',
+    spots:{passer:{name:'El pasador',job:'Nuestro jugador con el balón. El fuera de juego se mira en el momento en que pasa.'},
+     keeper:{abbr:'POR',name:'Su portero',job:'Casi siempre es el último rival, así que el defensa que tiene delante es el penúltimo, el que cuenta.'},
+     defender:{name:'Su último defensa',job:'El penúltimo rival. Imagina una línea a lo ancho de la cancha que pasa por él.'},
+     a:{name:'Atacante A: fuera de juego',job:'Más allá de la línea del defensa y por delante del balón, en su campo. Si juega el balón o molesta, es fuera de juego.'},
+     b:{name:'Atacante B: habilitado',job:'A la misma altura que el defensa. A la misma altura está habilitado.'},
+     c:{name:'Atacante C: habilitado',job:'En nuestro propio campo. Nadie está en fuera de juego en su campo.'}}},
+   'never':{title:'Cuándo no existe',items:[
+    'En tu propio campo. Quien pisa la línea de medio campo sin pasar la cabeza, el cuerpo o los pies al otro lado sigue en su campo.',
+    'Si estás a la altura del balón o detrás de él.','Directo de un saque de banda, un córner o un saque de meta.',
+    'Si el balón te llega de un rival que lo jugó a propósito (una parada del portero no cuenta como jugada a propósito).',
+    'En el 4 contra 4 de U.S. Soccer (U6 a U8) no hay fuera de juego, y en el fútbol 7 (U9 y U10) solo se pita entre la línea de salida y la línea de gol.']},
+   'try-at-practice':{title:'Un juego para practicarlo',steps:[
+    {t:'Prepara',d:'Media cancha. Tres atacantes contra dos defensas y un portero. El entrenador en el medio con los balones.'},
+    {t:'Juega',d:'El entrenador pasa a un atacante, que va al arco. Los defensas suben y bajan para dejar a los atacantes en fuera de juego.'},
+    {t:'Congela',d:'De vez en cuando, pita justo en el pase. Todos se quedan quietos y los niños gritan “dentro” o “fuera” para cada atacante.'},
+    {t:'Cuenta',d:'Un gol tras un desmarque bien hecho vale doble. Cambien los papeles cada cinco jugadas.'}]},
+   'mistakes':{title:'Errores al explicarlo',items:[
+    'Decir “pasado el último defensa”: el portero suele contar, así que es el penúltimo rival.','Mirar cuando llega el balón en vez de cuando sale el pase.',
+    'Pitarlo a un jugador que no participa en la jugada.','Enseñarlo a niños de 5 y 6 años, que juegan 4 contra 4 sin fuera de juego.']}},
+  faq:[{q:'¿Cómo se le explica el fuera de juego a un niño?',a:'Cuando un compañero te pasa hacia delante, tiene que haber dos rivales a tu altura o entre tú y su arco. El portero suele contar como uno.'},
+   {q:'¿A qué edad se pita el fuera de juego?',a:'En los partidos reducidos de U.S. Soccer, desde el fútbol 7 (U9 y U10), y solo entre la línea de salida y la línea de gol. El 4 contra 4 de los más pequeños no tiene fuera de juego. Desde el 9 contra 9 se juega con la regla normal.'},
+   {q:'¿Los brazos cuentan para el fuera de juego?',a:'No. Solo cuentan la cabeza, el cuerpo y los pies. Las manos y los brazos no cuentan para ningún jugador, tampoco para los porteros.'},
+   {q:'¿A la misma altura es fuera de juego?',a:'No. A la misma altura que el penúltimo rival, o que el balón, estás habilitado.'}],
+  quizName:'explicar el fuera de juego',quiz:[
+   q('¿En qué momento se mira el fuera de juego?',['Cuando el compañero juega el balón','Cuando te llega el balón','Cuando disparas'],0,'Se mira en el instante en que un compañero juega o toca el balón.'),
+   q('Estás a la misma altura que el penúltimo defensa cuando sale el pase. ¿Estás en fuera de juego?',['No, estás habilitado','Sí','Solo si marcas'],0,'A la misma altura estás habilitado.'),
+   q('¿Puede haber fuera de juego directo de un saque de banda?',['No','Sí','Solo dentro del área'],0,'No hay fuera de juego directo de un saque de banda, un córner ni un saque de meta.')],
+  tryIt:[{name:'Quiz del fuera de juego',line:'Diez preguntas sobre la regla'},{name:'La regla del fuera de juego',line:'La regla completa, dibujo a dibujo'},{name:'No te quedes en fuera de juego',line:'Una lección gratis del juego: elige el momento de tu carrera'}],
+  links:[{name:'La trampa del fuera de juego',line:'Cómo suben juntos los defensas'},{name:'La línea de salida',line:'Dónde empieza el fuera de juego en fútbol 7'},{name:'La defensa adelantada',line:'Defender lejos del arco'},{name:'Señales del árbitro',line:'La bandera del asistente'},{name:'Tiro libre directo e indirecto',line:'El fuera de juego da un indirecto'},{name:'Quiz del fuera de juego',line:'Comprueba lo que aprendió el equipo'}],
+  about:'Cómo explicar el fuera de juego a los niños',imageAlt:'Diagrama del fuera de juego con un atacante pasado del penúltimo defensa',
+  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 11 (posición de fuera de juego; las manos y los brazos no cuentan; no hay infracción directa de saque de meta, saque de banda o córner, ni con un balón jugado a propósito por un rival; el tiro libre indirecto); normas de fútbol reducido de U.S. Soccer (sin fuera de juego en 4 contra 4; en fútbol 7 solo entre la línea de salida y la línea de gol). Los cinco pasos y el juego son consejos de entrenamiento escritos para esta página.'}
 };
