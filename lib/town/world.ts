@@ -2610,7 +2610,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const r of propRecords.values()){if(paceDue())yield;fix(r.pieces);}for(const l of gashaponPieces.values()){if(paceDue())yield;fix(l);}}}if(paceDue())yield;
   // Island wind (Nov 8 2026, lib/graphics/islandWind.ts): trees, palms and bushes in the plain-paint chunks get per-vertex sway
   // weights (UV slot, unused there) from their own height; no new material, mesh or draw call.
-  {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){if(paceDue())yield;const amp=WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
+  {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){if(paceDue())yield;const amp=tag.dress?0/* kick-react: the dressing's wind stays as it was */:WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
     const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces){if(paceDue())yield;if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g)markSway(g,y0,h,amp);else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}}
   yield;
   wBeacon('w:chunk-merge');dlMark('merge');/* dl-area ledger (off: nothing) */if(paceDue())yield;
