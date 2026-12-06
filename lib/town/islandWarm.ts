@@ -1,7 +1,7 @@
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
 import {lagOn} from '../lagSwitches';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
-import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
+import {gashaponGlassMaterial} from '@/lib/graphics/gashaponMesh';import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
 import '@/lib/graphics/shadowEdgeFade';// soft shadow-box edge, patched into three's chunk before the warm-up compile
 import {createVendingMachines,type VendingMachines} from '@/lib/graphics/vendingMachines';
@@ -72,6 +72,7 @@ const progStep=()=>{if(lw)try{lw.tick(paceIdle()?'title':'load');}catch{/* best 
 function essTitleFirst():T.Object3D[]{const out:T.Object3D[]=[];
  try{const bf=WARM_MISS_RECIPES.find(r=>r.id==='beach-finds');if(bf)out.push(...bf.make());}catch{/* links later */}
  try{const b=createBackpack() as unknown as {root?:T.Object3D};if(b&&b.root)out.push(b.root);}catch{/* links later */}
+ try{const g=new T.Mesh(new T.BoxGeometry(1,1,1),gashaponGlassMaterial());g.name='gashapon-glass';out.push(g);}catch{/* links later */}// ROUND 3: the Arcade street's gashapon glass (XS: 1.4-2.4 s first use on the walk)
  for(const o of out)o.updateMatrixWorld(true);return out;}
 function essUploadKey(r:T.WebGLRenderer){
  const h=new T.Scene(),g=new T.BoxGeometry(1,1,1),m=uploadOverride(),rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),prev=r.getRenderTarget();
