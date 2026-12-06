@@ -1,3 +1,5 @@
+import AddedSections from '@/components/site/AddedSections';
+import {addedFaq} from '@/lib/site/protectedAdditions';
 import CloseWin from '@/components/site/CloseWin';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import KeepReading,{lessonLinks} from '@/components/site/KeepReading';
@@ -64,7 +66,7 @@ export default function RulePage({params}:{params:{slug:string}}){
  return <>
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={{...articleLd({headline:r.title,path:r.path,description:r.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${r.name} (soccer rule)`,teaches:r.answer,image:diagramUrl(r.picture)}),hasPart:guideQuizPart({path:r.path,name:`${r.name} quiz`,questions:quiz})}}/>
-  <JsonLd data={faqLd(r.faq)}/>
+  <JsonLd data={faqLd([...r.faq,...addedFaq(r.path)])}/>
   <GuideIntro top rail={<RailNav rail={guideRail('rules',[...(cards?['cards']:[]),...(r.bodies?['by-country']:[]),...(futsal?['futsal-vs-soccer']:[])],false,play)} current="#top"/>} onward={onwardFor(r.cta)} crumbs={crumbs} h1={r.h1} lead={r.answer} more={cards?<CardRulesPages c={CARD_RULES}/>:r.bodies?<span data-last-checked={r.bodies.checked}>Last checked against the official pages: <time dateTime={r.bodies.checked}>{longDate(r.bodies.checked)}</time>. <a href="#by-country">See the rules by country</a>.</span>:undefined} facts={facts}/>
   <CloseWin path={r.path}/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <PrintSheet path={r.path} what={cards?'card rules sheet':'rule sheet'} has={cards?'all 14 card offenses and the yellow vs red table':undefined}/>
@@ -104,7 +106,8 @@ export default function RulePage({params}:{params:{slug:string}}){
    <p className={styles.caption}>{FUTSAL_VS_SOCCER.note} <a href="/learn/soccer-rules/futsal-vs-soccer">Every difference, with a court drawn to scale</a>.</p>
   </Section>}
   {/* visual pass Nov 17 2026: one FAQ per page; the cards page's side questions join this list (not the FAQPage JSON-LD) */}
-  <QA id="faq" title={`Questions about ${r.name.toLowerCase().replace('futsal rules','futsal rules')}`} faq={r.faq} more={cards?CARD_RULES.side.items:undefined}>
+  <AddedSections path={r.path}/>{/* Dec 5 2026: additions only (lib/site/protectedAdditions.ts) */}
+  <QA id="faq" title={`Questions about ${r.name.toLowerCase().replace('futsal rules','futsal rules')}`} faq={r.faq} added={addedFaq(r.path)} more={cards?CARD_RULES.side.items:undefined}>
    {cards&&<CardRulesSources c={CARD_RULES} checked={`Checked on ${longDate(FAMILY_CHECKED.rules)}.`}/>}
   </QA>
   <CoachNotesSection name={r.name} notes={RULE_NOTES[r.slug]}/>

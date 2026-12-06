@@ -94,11 +94,12 @@ export function DataTable({head,rows,label}:{head:readonly string[];rows:readonl
 }
 /** `fold` (visual pass, Nov 17 2026): a "more detail" section on a long page. The heading stays a real h2 inside the <summary>,
  *  the body is closed until tapped; all of it is in the HTML (search, find-in-page and no-JS readers get it). */
-export function Section({id,title,children,panel,fold}:{id:string;title:string;children:React.ReactNode;panel?:boolean;fold?:boolean}){
+/** `added` (Dec 5 2026): marks a section appended to a protected page (data-added, tests/seo-protected-pages.cjs). */
+export function Section({id,title,children,panel,fold,added}:{id:string;title:string;children:React.ReactNode;panel?:boolean;fold?:boolean;added?:string}){
  if(fold)return <section className={`${styles.section} ${styles.fold}`} aria-labelledby={id} data-fold=""><details className={styles.foldBox}>
   <summary className={styles.foldSum}><h2 className={`${styles.h2} ${rt.target}`} id={id}>{title}</h2><span className={styles.plus} aria-hidden="true"/></summary>
   <div className={styles.foldBody}>{children}</div></details></section>;
- return <section className={panel?`${styles.section} ${styles.panel}`:styles.section} aria-labelledby={id}><h2 className={`${styles.h2} ${rt.target}`} id={id}>{title}</h2>{children}</section>;
+ return <section className={panel?`${styles.section} ${styles.panel}`:styles.section} aria-labelledby={id} data-added={added}><h2 className={`${styles.h2} ${rt.target}`} id={id}>{title}</h2>{children}</section>;
 }
 export const Bullets=({items}:{items:readonly string[]})=><ul>{items.map(t=><li key={t}>{t}</li>)}</ul>;
 export function LessonList({lessons}:{lessons:readonly SiteLesson[]}){
@@ -142,8 +143,8 @@ export function CoachNotesSection({name,notes}:{name:string;notes:{coach?:string
 
 /** Nov 23 2026 (SEO deep round): a rule page's optional extra section (lib/site/rules.ts RuleExtra): numbered steps or a table.
  *  Dec 4 2026: also renders a page's own `example` (worked match example) on rule, term, position, formation, plan and quiz pages. */
-export function RuleExtraSection({x}:{x:{id:string;title:string;intro?:string;steps?:readonly string[];head?:readonly string[];rows?:readonly (readonly string[])[];note?:string;paras?:readonly string[];links?:readonly {path:string;name:string}[]}}){
- return <Section id={x.id} title={x.title}>
+export function RuleExtraSection({x,added}:{added?:string;x:{id:string;title:string;intro?:string;steps?:readonly string[];head?:readonly string[];rows?:readonly (readonly string[])[];note?:string;paras?:readonly string[];links?:readonly {path:string;name:string}[]}}){
+ return <Section id={x.id} title={x.title} added={added}>
   {x.intro&&<p>{x.intro}</p>}
   {x.steps&&<ol>{x.steps.map(s=><li key={s}>{s}</li>)}</ol>}
   {x.head&&x.rows&&<DataTable label={x.title} head={x.head} rows={x.rows}/>}

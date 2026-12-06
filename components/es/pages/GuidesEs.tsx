@@ -1,3 +1,5 @@
+import AddedSections from '@/components/site/AddedSections';
+import {addedFaq} from '@/lib/site/protectedAdditions';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
 import type {GuideFormat as GuideFormatAll} from '@/lib/site/pitch';
@@ -207,7 +209,7 @@ export function TermEsPage({t}:{t:EsTerm}){
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={esLd({...articleLd({headline:t.title,path:t.esPath,description:t.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${t.name} (término de fútbol)`,teaches:t.answer,image:diagramUrl(t.picture)}),hasPart:guideQuizPart({path:t.esPath,name:`Prueba: ${t.name}`,questions:quiz})})}/>
   <JsonLd data={{'@context':'https://schema.org','@type':'DefinedTerm',name:t.name,description:t.short,url:abs(t.esPath),inLanguage:'es',inDefinedTermSet:abs(H.path)+'#terms',...(t.also?{alternateName:t.also.split(', ')}:{})}}/>
-  <JsonLd data={faqLd(t.faq)}/>
+  <JsonLd data={faqLd([...t.faq,...addedFaq(t.esPath)])}/>
   <EsIntro top rail={<RailNav rail={guideRail('terms',[],true)} current="#top"/>} onward={onwardFor(t.cta,true)} game={(c=>c&&<GameCard lang="es" card={c}/>)(termGameCard(t.slug,'es',t.cta))||undefined} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
   <CloseWin path={t.path} lang="es"/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <TermVisualTop slug={t.slug} lang="es"/>
@@ -219,7 +221,8 @@ export function TermEsPage({t}:{t:EsTerm}){
   <Section id="formats" title="En 7v7, 9v9, 11v11 y futsal" fold><p>{t.formats}</p></Section>
   <TermVisualTry slug={t.slug} lang="es"/>
   <EsLocal k={`terms/${t.slug}`}/>
-  <QA id="faq" title={`Preguntas sobre: ${t.name.toLowerCase()}`} faq={t.faq}/>
+  <AddedSections path={t.esPath}/>{/* Dec 5 2026: additions only (lib/site/protectedAdditions.ts) */}
+  <QA id="faq" title={`Preguntas sobre: ${t.name.toLowerCase()}`} faq={t.faq} added={addedFaq(t.esPath)}/>
   <EsCoachNotes name={t.name} notes={t.notes}/>
   <GuideQuiz id="quiz" name={t.name.toLowerCase()} questions={quiz} lang="es"/><TestYourself enPath={t.path} lang="es"/>
   <KeepReading lang="es" groups={withMesh([{id:'lessons',label:'Lección',icon:'steps',links:esLessonLinks(t.lessons)},{id:'drills',label:'Ejercicio',icon:'cone',links:esDrillLinksFor(t.path)},{id:'related',links:related}],t.path,'es')}/>

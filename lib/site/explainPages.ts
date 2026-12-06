@@ -311,7 +311,8 @@ const SIGNALS:GapPage={key:'referee-signals',path:L.signals.path,hub:RULE_HUB,cr
   {href:playLessonHref('learn11_restart'),name:'Restarts on the island',line:'A free lesson in the game: what each signal leads to'}],
  links:[{path:`${R}/advantage`,name:'The advantage rule',line:'When the referee lets play go on'},{path:`${R}/yellow-and-red-cards`,name:'Yellow and red cards',line:'What each card is for'},
   {path:`${R}/offside`,name:'The offside rule',line:'Offside in plain words'},{path:`${R}/fouls-and-free-kicks`,name:'Fouls and free kicks',line:'Direct and indirect free kicks'},
-  {path:`${R}/throw-in`,name:'The throw-in',line:'How a throw-in is taken'},{path:`${R}/drop-ball`,name:'The drop ball',line:'The restart without a signal for either team'},L.markings,L.keeper],
+  {path:`${R}/throw-in`,name:'The throw-in',line:'How a throw-in is taken'},{path:`${R}/drop-ball`,name:'The drop ball',line:'The restart without a signal for either team'},L.markings,L.keeper,
+  {path:'/learn/soccer-terms/red-card',name:'The red card',line:'Who can be sent off, and when'},{path:`${R}/back-pass-rule`,name:'The back pass rule',line:'The arm-up indirect free kick you see most'}],
  about:'Soccer referee signals',image:diagramUrl('advantage-rule.png'),imageAlt:'Diagram of the advantage rule in soccer',lessons:['learn11_restart'],
  sources:'Sources: IFAB Laws of the Game, Law 5 (The Referee: the referee’s and assistant referees’ signals, the use of the whistle), Law 3 (substitutions at the halfway line), Law 11 (offside), Law 12 (cards), Law 13 (free kicks) and Law 14 (penalty kick). The pictures are simple drawings of those signals.'};
 

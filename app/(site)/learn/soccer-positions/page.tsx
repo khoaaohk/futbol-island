@@ -1,3 +1,5 @@
+import AddedSections from '@/components/site/AddedSections';
+import {addedFaq} from '@/lib/site/protectedAdditions';
 import JsonLd from '@/components/seo/JsonLd';
 import RailNav from '@/components/site/shell/RailNav';
 import {anchor,hubRail} from '@/lib/site/railNavMore';
@@ -25,7 +27,7 @@ export default function PositionsHub(){
  return <>
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={collectionLd({name:HUB.h1,path:HUB.path,description:HUB.description,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,items:POSITIONS.map(p=>({name:p.name,path:p.path}))})}/>
-  <JsonLd data={faqLd(HUB.faq)}/>
+  <JsonLd data={faqLd([...HUB.faq,...addedFaq(HUB.path)])}/>
   <GuideIntro top rail={<RailNav rail={hubRail('Soccer positions on this page',[{title:'Each position',items:POSITIONS.map(p=>anchor('position',p.path,p.name))}])} current="#top"/>} crumbs={crumbs} h1={HUB.h1} lead={HUB.lead} cta/>
   <Section id="pitch" title="All eleven positions on one field">
    <Diagram id="all" format="11v11" lines={full.lines} what="the eleven soccer positions in a 4-3-3 formation" image={formationImage(full.slug)}/>
@@ -53,7 +55,8 @@ export default function PositionsHub(){
     <p><a href={f.path}>See the {f.name} formation</a>{g&&<> or <a href={g.path}>compare {x.format} formations</a></>}.</p></li>;})}</ul>
    <p>{HUB.futsal} <a href="/learn/soccer-formations/futsal-3-1">See the futsal 3-1</a>.</p>
   </Section>
-  <QA id="faq" title="Questions about positions" faq={HUB.faq}/>
+  <AddedSections path={HUB.path}/>{/* Dec 5 2026: additions only (lib/site/protectedAdditions.ts) */}
+  <QA id="faq" title="Questions about positions" faq={HUB.faq} added={addedFaq(HUB.path)}/>
   <KeepReading groups={[{id:'lessons',label:'Lesson',icon:'steps',links:lessonLinks(HUB.lessons)},{id:'books',label:'Pop-up book',icon:'book',links:booksWithoutCard()},/* Nov 20 2026: the books whose player has no card page yet */{id:'compare',links:[...COMPARISONS.filter(c=>c.kind==='position').map(c=>({path:c.path,name:c.h1,line:c.answer.split('. ')[0]+'.'})),...CARD_COLLECTIONS.filter(h=>h.slug!=='coaches'&&h.slug!=='futsal'&&h.slug!=='women'&&h.slug!=='world-cup-winners').map(h=>({path:h.path,name:h.h1.replace(/: player cards$/,''),line:h.blurb}))]},   {id:'related',links:[{path:'/tools/soccer-field-diagrams/soccer-positions-and-numbers',name:'Soccer positions and numbers chart',line:'Every position and its shirt number on one printable page'},/* Nov 23 2026 (seo-unindexed): the chart had 3 inlinks */gameLink('snake'),gameLink('airhockey'),/* Air Futbol: the goalkeeper's rule (Nov 11 2026) *//* the arcade game that builds formations (lib/site/games.ts) */{path:FORMATIONS_HUB.path,name:FORMATIONS_HUB.h1,line:FORMATIONS_HUB.blurb},{path:'/learn/lessons',name:'All football lessons',line:'Every lesson in 7v7, 9v9, 11v11 and futsal'},
    /* Dec 4 2026 (owner-delegated decision D): the four position explainers, appended at the end of this list only (protected page: nothing else changed) */
    {path:'/learn/soccer-positions/types-of-midfielders',name:'Types of midfielders',line:'CDM, CM, CAM, wide and box-to-box'},{path:'/learn/soccer-positions/types-of-defenders',name:'Types of defenders',line:'Center backs, fullbacks, wingbacks, the sweeper'},{path:'/learn/soccer-positions/types-of-forwards',name:'Types of forwards',line:'Striker, wingers, second striker, false 9'},{path:'/learn/soccer-positions/futsal-positions',name:'Futsal positions',line:'Goalkeeper, fixo, alas and pivot on a court'}]}]}/>

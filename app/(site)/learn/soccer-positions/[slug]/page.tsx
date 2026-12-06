@@ -1,3 +1,5 @@
+import AddedSections from '@/components/site/AddedSections';
+import {addedFaq} from '@/lib/site/protectedAdditions';
 import CloseWin from '@/components/site/CloseWin';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import KeepReading,{lessonLinks} from '@/components/site/KeepReading';
@@ -51,7 +53,7 @@ export default function PositionPage({params}:{params:{slug:string}}){
  return <>
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={{...articleLd({headline:p.title,path:p.path,description:p.desc,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,about:`${p.name} (soccer position)`,teaches:p.job,image:positionImage(p.slug)}),hasPart:guideQuizPart({path:p.path,name:`${p.name} quiz`,questions:quiz})}}/>
-  <JsonLd data={faqLd(p.faq)}/>
+  <JsonLd data={faqLd([...p.faq,...addedFaq(p.path)])}/>
   <GuideIntro top rail={<RailNav rail={guideRail('positions')} current="#top"/>} onward={onwardFor(p.lessons[0])} crumbs={crumbs} h1={p.h1} lead={p.answer} more={p.suits} facts={facts}/>
   <CloseWin path={p.path}/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <Section id="where" title={`Where the ${lower} stands`}>
@@ -73,7 +75,8 @@ export default function PositionPage({params}:{params:{slug:string}}){
    <p>{p.numberLine} The numbers are a coaching custom from the days when starters wore 1 to 11. Players today can wear any number. <a href={NUMBERS_PATH}>All soccer positions by number</a>.</p>
   </Section>
   <Section id="small" title="In 7v7, 9v9 and futsal" fold><p>{p.small}</p></Section>
-  <QA id="faq" title={`Questions about the ${lower}`} faq={p.faq}/>
+  <AddedSections path={p.path}/>{/* Dec 5 2026: additions only (lib/site/protectedAdditions.ts) */}
+  <QA id="faq" title={`Questions about the ${lower}`} faq={p.faq} added={addedFaq(p.path)}/>
   <CoachNotesSection name={p.name} notes={POSITION_NOTES[p.slug]}/>
   <GuideQuiz id="quiz" name={`the ${lower}`} questions={quiz}/>
   {/* Nov 23 2026: the matching quiz page (lib/site/quizzes.ts QUIZ_FOR) */}<TestYourself enPath={p.path}/>

@@ -32,12 +32,17 @@ export const hubCrumbs=(h:{crumb:string;path:string})=>libraryCrumbs({name:h.cru
  *  still matches what the page shows. The first one starts open. `more`: extra questions shown in the same list but not in the
  *  JSON-LD (the cards page's side questions, merged so a page has one FAQ). `children`: a caption under the list.
  *  components/learn/FaqEnhance.tsx animates open / close; without JS the plain <details> works. */
-export function QA({id,title,faq,more=[],children}:{id:string;title:string;faq:readonly {q:string;a:string}[];more?:readonly {q:string;a:string}[];children?:React.ReactNode}){
+/** `added` (Dec 5 2026, protected pages: additions only): extra questions shown AFTER the existing ones, each marked `data-added`
+ *  (tests/seo-protected-pages.cjs APPROVED_ADDITIONS). */
+export function QA({id,title,faq,more=[],added=[],children}:{id:string;title:string;faq:readonly {q:string;a:string}[];more?:readonly {q:string;a:string}[];added?:readonly {q:string;a:string}[];children?:React.ReactNode}){
  const seen=new Set<string>(),items=[...faq,...more].filter(f=>!seen.has(f.q)&&!!seen.add(f.q));
  return <section className={styles.section} aria-labelledby={id}><h2 className={`${styles.h2} ${rt.target}`} id={id}>{title}</h2>
   <div className={styles.faqList} data-faq={id}>{items.map((f,i)=><details key={f.q} className={styles.faqItem} open={i===0||undefined} data-x={i===0?'':undefined}>
    <summary className={styles.faqSum}><h3 className={styles.faqQ}>{f.q}</h3><span className={styles.plus} aria-hidden="true"/></summary>
-   <div className={styles.faqBody}><div className={styles.faqIn}><p>{f.a}</p></div></div></details>)}</div>
+   <div className={styles.faqBody}><div className={styles.faqIn}><p>{f.a}</p></div></div></details>)}
+   {added.filter(f=>!seen.has(f.q)).map(f=><details key={f.q} className={styles.faqItem} data-added="faq">
+    <summary className={styles.faqSum}><h3 className={styles.faqQ}>{f.q}</h3><span className={styles.plus} aria-hidden="true"/></summary>
+    <div className={styles.faqBody}><div className={styles.faqIn}><p>{f.a}</p></div></div></details>)}</div>
   {children}
   <FaqEnhance selector={`[data-faq="${id}"]`}/>
  </section>;
