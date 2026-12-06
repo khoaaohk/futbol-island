@@ -25,6 +25,7 @@ export type RsPorts<O extends RsObj,X>={
  /** the room's textures (deduplicated) */textures:readonly X[];upload(t:X):void;/** a texture's upload size (bytes, estimate) */bytes?(t:X):number;
  /** step 0 (optional): make the programs of these objects one by one; `one` returns how many NEW programs it made */compile?:{items:readonly O[];one(o:O):number};
  /** the drawable objects (all visible now), grouped by their program, in draw order */groups:readonly (readonly O[])[];
+ /** programs per slice (default RS_PROGS_PER_SLICE; `&rs_progs=1..4` on the phone) */progsPerSlice?:number;
  /** one warm draw of the scene with the objects' current visibility (the caller applies / restores the room render state) */draw():void;
  now():number;
 };
@@ -32,32 +33,34 @@ export type RsResult={steps:number;ms:number;max:number;textures:number;programs
 /** The beacon line: `rs:<steps> <ms total> <max slice ms> <textures> <programs>` (+ ` c<n>` = n programs made in step 0). */
 export function roomSliceBeacon(r:RsResult){return `rs:${r.steps} ${Math.round(r.ms)} ${r.max.toFixed(1)} ${r.textures} ${r.programs}${r.compiled>=0?` c${r.compiled}`:''}`;}
 /** Split the groups into draw slices: <= RS_PROGS_PER_SLICE programs and <= RS_OBJS_PER_SLICE objects each (a big group spans slices). */
-export function planDrawSlices<O>(groups:readonly (readonly O[])[]):O[][]{
+export function planDrawSlices<O>(groups:readonly (readonly O[])[],pp=RS_PROGS_PER_SLICE):O[][]{
  const out:O[][]=[];let cur:O[]=[],progs=0;
  for(const g of groups){if(!g.length)continue;
-  if(progs>=RS_PROGS_PER_SLICE||cur.length&&cur.length+g.length>RS_OBJS_PER_SLICE){out.push(cur);cur=[];progs=0;}
+  if(progs>=pp||cur.length&&cur.length+g.length>RS_OBJS_PER_SLICE){out.push(cur);cur=[];progs=0;}
   progs++;for(const o of g){if(cur.length>=RS_OBJS_PER_SLICE){out.push(cur);cur=[];progs=1;}cur.push(o);}}
  if(cur.length)out.push(cur);return out;
 }
 /** Run the slices; `step` = wait for the next slice (rejects when the prepare is cancelled: visibility is always put back first). */
 export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>Promise<void>):Promise<RsResult>{
- const t0=p.now();let steps=0,max=0,s0=p.now();
+ const t0=p.now(),PP=p.progsPerSlice??RS_PROGS_PER_SLICE;let steps=0,max=0,s0=p.now();
  const end=()=>{const d=p.now()-s0;if(d>max)max=d;};
  const next=async()=>{end();steps++;await step();s0=p.now();};
  let n=0;
  // 0. programs, a few per slice
- let compiled=-1;if(p.compile){let made=0;compiled=0;for(const o of p.compile.items){if(made>=RS_PROGS_PER_SLICE||n>0&&p.now()-s0>=RS_BUDGET_MS){await next();made=0;}let k=0;try{k=p.compile.one(o);}catch{/* compiled at its draw */}made+=k;compiled+=k;n++;}
+ let compiled=-1;if(p.compile){let made=0;compiled=0;for(const o of p.compile.items){if(made>=PP||n>0&&p.now()-s0>=RS_BUDGET_MS){await next();made=0;}let k=0;try{k=p.compile.one(o);}catch{/* compiled at its draw */}made+=k;compiled+=k;n++;}
   if(n>0){await next();n=0;}}
  // 1. textures, a budget of bytes + JS per slice
  let bytes=0;for(const t of p.textures){const b=p.bytes?.(t)??0;if(n>0&&(p.now()-s0>=RS_BUDGET_MS||bytes+b>RS_TEX_BYTES)){await next();bytes=0;}try{p.upload(t);}catch{/* not uploadable: the warm draw tries */}bytes+=b;n++;}
  // 2. the objects by program, one draw per slice
- const slices=planDrawSlices(p.groups),all=p.groups.flat();
+ const groups=p.groups,slices=planDrawSlices(groups,PP),all=groups.flat();/* read after step 0: grouped by the programs it made */
  for(const s of slices){if(n>0)await next();n++;
   const on=new Set<O>(s);try{for(const o of all)o.visible=on.has(o);p.draw();}finally{for(const o of all)o.visible=true;}}
  if(n>0)await next();// 3. the caller's whole-room warm draw gets a frame of its own too
  end();
- return {steps,ms:p.now()-t0,max,textures:p.textures.length,programs:p.groups.filter(g=>g.length).length,compiled};
+ return {steps,ms:p.now()-t0,max,textures:p.textures.length,programs:groups.filter(g=>g.length).length,compiled};
 }
+/** `&rs_progs=<1..4>` (phone tuning: new programs first-used per slice), else the default. */
+export function roomSliceProgs(search:string):number{try{const v=Number(new URLSearchParams(search).get('rs_progs'));return Number.isInteger(v)&&v>=1&&v<=4?v:RS_PROGS_PER_SLICE;}catch{return RS_PROGS_PER_SLICE;}}
 /** The wait between slices (browser): the next frame, then (not urgent) frames until one is calm (<= RS_CALM_MS, capped), then `after`. */
 export function roomSliceStep(urgent:()=>boolean,after:()=>Promise<void>):()=>Promise<void>{
  const frame=()=>new Promise<number>(r=>{let done=false;const f=(t:number)=>{if(!done){done=true;r(t);}};try{requestAnimationFrame(f);}catch{/* none */}setTimeout(()=>f(performance.now()),250);/* hidden tab: no rAF */});

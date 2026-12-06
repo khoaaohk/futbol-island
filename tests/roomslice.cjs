@@ -45,6 +45,11 @@ function fake({ textures = 0, groups = [3, 1, 30, 2, 5], texMs = 1.5, drawMs = 1
     const g = n => Array.from({ length: n }, (_, i) => i); const p = S.planDrawSlices([g(3), g(1), g(30), [], g(2)]);
     assert.deepEqual(p.map(s => s.length), [4, 24, 8], '3+1 | 24 | the last 6 of the big group + the next group (still 2 programs)');
   });
+  await ok('rs_progs: 1..4 tunes the programs per slice (draws + step 0); anything else = the default', async () => {
+    assert.equal(S.roomSliceProgs(''), 2); assert.equal(S.roomSliceProgs('?rs_progs=1'), 1); assert.equal(S.roomSliceProgs('?rs_progs=4'), 4); assert.equal(S.roomSliceProgs('?rs_progs=9'), 2); assert.equal(S.roomSliceProgs('?rs_progs=x'), 2);
+    const F = fake(); F.ports.progsPerSlice = 1; await S.runRoomSlices(F.ports, F.step); for (const e of F.log) if (e[0] === 'draw') assert.equal(e[2], 1);
+    const g = n => Array.from({ length: n }, (_, i) => i); assert.deepEqual(S.planDrawSlices([g(1), g(1), g(1)], 3).map(s => s.length), [3]);
+  });
   await ok('cancel: a rejecting step stops the slices; visibility is never left hidden', async () => {
     const F = fake(); let n = 0; const step = async () => { if (++n === 3) throw new Error('room prepare cancelled'); };
     await assert.rejects(S.runRoomSlices(F.ports, step), /cancelled/); assert.ok(F.objs.every(o => o.visible));
@@ -61,12 +66,27 @@ function fake({ textures = 0, groups = [3, 1, 30, 2, 5], texMs = 1.5, drawMs = 1
   await ok('wiring: DARK (LAG_DEFAULT_OFF); the module passes slices ONLY under lagOn(roomslice); the default whole-room warm draw is unchanged; rs: kept late', async () => {
     const lag = read('lib/lagSwitches.ts'); assert.match(lag.split('export const LAG_DEFAULT_OFF:')[1].split('export const LAG_DEFAULT_OFF_CLASS_IPHONE')[0].replace(/\/\*[\s\S]*?\*\//g, ''), /'roomslice'/);
     const m = read('lib/rooms/arcadeRoomModule.ts');
-    assert.match(m, /await scene\.prepareGpu\(lagOn\('roomslice'\)\?\{step:roomSliceStep\(\(\)=>!!slice\.urgent,\(\)=>slice\.step\(true\)\),done:r=>beacon\(roomSliceBeacon\(r\)\)\}:undefined\);slice\.progress\(1\);await slice\.step\(\);/);
+    assert.match(m, /await scene\.prepareGpu\(lagOn\('roomslice'\)\?\{step:roomSliceStep\(\(\)=>!!slice\.urgent,\(\)=>slice\.step\(true\)\),done:r=>beacon\(roomSliceBeacon\(r\)\),progs:roomSliceProgs\(window\.location\.search\)\}:undefined\);slice\.progress\(1\);await slice\.step\(\);/);
     const sc = read('lib/arcade/arcadeRoomScene.ts');
     assert.ok(sc.includes("applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));/* noblock2: a pending program is skipped, never waited for */}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();warm?.dispose();}},"), 'the whole-room warm draw (default) unchanged');
     assert.match(sc, /if\(slices\)\{try\{const r=await runRoomSlices/); assert.equal((sc.match(/await runRoomSlices/g) || []).length, 1);
     assert.match(read('lib/loadBeacon.ts'), /\|tabpx\|rs\):\|\^rt:resize /);
     assert.match(read('lib/rooms/roomHost.ts'), /get urgent\(\)\{return t\.urgent;\}/);
+  });
+  await ok('roomSlicePorts (three): visible drawables only, textures deduped (map + uniforms), step 0 counts new programs, groups re-keyed by program after it', async () => {
+    const T = require('node:module').createRequire(base + '/package.json')('three');
+    const code = ts.transpileModule(read('lib/rooms/roomSlicePorts.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+    const mod = { exports: {} }; new Function('exports', 'require', 'module', 'performance', code)(mod.exports, require, mod, { now: () => 0 });
+    const tex = new T.Texture(), tex2 = new T.Texture(); const scene = new T.Scene();
+    const mA = new T.MeshBasicMaterial({ map: tex }), mB = new T.MeshBasicMaterial({ map: tex }), mC = new T.ShaderMaterial({ uniforms: { t: { value: tex2 } } });
+    const a = new T.Mesh(new T.BoxGeometry(), mA), b = new T.Mesh(new T.BoxGeometry(), mB), c = new T.Mesh(new T.BoxGeometry(), mC), hid = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); hid.visible = false;
+    scene.add(a, b, c, hid); const props = new Map(), programs = [], P1 = { id: 1 }, P2 = { id: 2 };
+    const r = { properties: { get: m => { if (!props.has(m)) props.set(m, {}); return props.get(m); } }, info: { programs }, initTexture: () => {} };
+    const compiled = []; const ports = mod.exports.roomSlicePorts(scene, r, () => {}, o => { compiled.push(o); const p = o.material === mC ? P2 : P1; props.get(o.material) || props.set(o.material, {}); props.get(o.material).currentProgram = p; if (!programs.includes(p)) programs.push(p); }, 1);
+    assert.deepEqual(ports.textures, [tex, tex2]); assert.equal(ports.progsPerSlice, 1);
+    assert.equal(ports.groups.length, 3, 'before step 0: one group per material');
+    assert.deepEqual(ports.compile.items, [a, b, c]); assert.deepEqual(ports.compile.items.map(o => ports.compile.one(o)), [1, 0, 1]);
+    assert.deepEqual(ports.groups.map(g => g.length), [2, 1], 'after step 0: grouped by program'); assert.equal(ports.bytes({ image: { width: 4, height: 2 } }), 32);
   });
   console.log(`roomslice: ok (${N})`);
 })().catch(e => { console.error(e); process.exit(1); });
