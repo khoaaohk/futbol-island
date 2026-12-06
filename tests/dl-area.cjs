@@ -21,6 +21,16 @@ const src = f => fs.readFileSync(path.join(base, f), 'utf8');
     { setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: () => {} });
   assert.equal(D.dlAreaModeOf(''), 'off'); assert.equal(D.dlAreaModeOf('?lag_dlarea=1'), 'on'); assert.equal(D.dlAreaModeOf('?lag_dlarea=log'), 'log');
   assert.equal(D.dlAreaModeOf('?lag=0&lag_dlarea=1'), 'off'); assert.equal(D.dlAreaModeOf('?lag_dlarea=0'), 'off');
+  // ---- night-fixes (Dec 6): the mode is read from the URL at /play time (a client-side navigation from /privacy kept 'off') ----
+  { const loc = { pathname: '/privacy', search: '' }; const bufs = []; const perf = { now: () => 0, setResourceTimingBufferSize: n => bufs.push(n) };
+    const D2 = loadTs('lib/town/dlArea.ts', { '../loadBeacon': { beacon: () => {} }, './prebuiltSignals': { playTapped: () => false } }, { window: {}, location: loc, performance: perf });
+    // the module reads globalThis.location: point it at the fake page
+    const saved = globalThis.location; globalThis.location = loc;
+    try { assert.equal(D2.dlAreaMode(), 'off', '/privacy without the switch'); assert.deepEqual(bufs, []);
+      loc.pathname = '/play'; loc.search = '?lag_dlarea=1'; assert.equal(D2.dlAreaMode(), 'on', 'client-side navigation into /play: the switch is read there');
+      loc.search = ''; assert.equal(D2.dlAreaMode(), 'on', 'cached once read on /play');
+      assert.match(src('lib/town/dlArea.ts'), /if\(typeof window!=='undefined'&&typeof at==='string'&&\/\^\\\/play\(\\\/\|\$\)\/\.test\(at\)\)\{mode=m;if\(m!=='off'\)rtBuffer\(\);\}/);
+    } finally { if (saved === undefined) delete globalThis.location; else globalThis.location = saved; } }
   // ---- off: nothing waits, nothing is said, the picture wait is the old rule ----
   D.__dlResetForTest('off');
   let done = false; await D.dlAfterCritical().then(() => { done = true; }); assert.ok(done, 'off: the gate is open');
@@ -54,23 +64,28 @@ const src = f => fs.readFileSync(path.join(base, f), 'utf8');
   let cur; try { cur = JSON.parse(src('public/island/current.json')).comic; } catch { console.log('dl-area: PASS (pure parts; prefetch SKIPPED: no bake)'); return; }
   const dir = path.join(base, 'public/island', cur, 'packs');
   const L = loadTs('lib/town/islandPacks.ts');
-  const server = (failAt = -1) => { const s = { calls: [], inflight: 0, peak: 0, starts: [] }; s.fetch = async (url, init = {}) => {
+  const server = (failAt = -1, lat = 3) => { const s = { calls: [], inflight: 0, peak: 0, starts: [] }; s.fetch = async (url, init = {}) => {
     const n = s.calls.push(url); s.inflight++; s.peak = Math.max(s.peak, s.inflight);
-    try { await new Promise(r => setTimeout(r, 3)); if (init.signal && init.signal.aborted) throw new DOMException('aborted', 'AbortError');
+    try { await new Promise(r => setTimeout(r, lat)); if (init.signal && init.signal.aborted) throw new DOMException('aborted', 'AbortError');
       if (/\.bin$/.test(url) && failAt >= 0 && s.calls.filter(u => /\.bin$/.test(u)).length === failAt + 1) throw new TypeError('network down');
       const file = url.startsWith('/island/p/') ? path.join(base, 'public/island/p', path.basename(url)) : path.join(dir, path.basename(url));
       if (!fs.existsSync(file)) return new Response('nope', { status: 404 }); return new Response(fs.readFileSync(file)); } finally { s.inflight--; } }; return s; };
   const cacheStub = () => { const stores = new Map(); return { open: async n => { if (!stores.has(n)) stores.set(n, new Map()); const m = stores.get(n);
     return { match: async u => m.has(u) ? new Response(m.get(u)) : undefined, put: async (u, r) => { m.set(u, new Uint8Array(await r.arrayBuffer())); }, delete: async u => m.delete(u) }; }, keys: async () => [...stores.keys()], delete: async n => stores.delete(n) }; };
   const BASE = '/island/' + cur + '/packs/';
-  const pf = async (search, failAt) => { globalThis.location = { search }; const s = server(failAt); const t0 = Date.now(); const before = L.prefetchMeter();
+  const pf = async (search, failAt, lat) => { globalThis.location = { search }; const s = server(failAt, lat); const t0 = Date.now(); const before = L.prefetchMeter();
     const r = await L.prefetchIsland(BASE, { fetchImpl: s.fetch, caches: cacheStub(), stallMs: 60000, retries: 0 }); const m = L.prefetchMeter();
     return { r, s, wall: Date.now() - t0, bytes: m.bytes - before.bytes, ms: m.ms - before.ms, packs: s.calls.filter(u => /\/p\/[0-9a-f]{16}\.bin$/.test(u)) }; };
   const a = await pf('?pb_area=1'), b = await pf('?pb_area=1&lag_dlarea=1'), c = await pf('?pb_area=1&lag=0&lag_dlarea=1');
   assert.ok(a.r.ok && b.r.ok && c.r.ok); assert.equal(a.r.cached, b.r.cached); assert.equal(a.packs.length, b.packs.length);
   assert.deepEqual([...b.packs].sort(), [...a.packs].sort(), 'the same files'); assert.deepEqual(b.packs.slice(0, 3), a.packs.slice(0, 3), 'nearest first');
   assert.equal(a.s.peak, 1); assert.equal(c.s.peak, 1, 'lag=0 = one lane'); assert.equal(b.s.peak, 3, 'three lanes');
-  assert.equal(a.bytes, b.bytes, 'meter bytes equal'); assert.ok(b.ms <= b.wall + 5, `meter = busy wall time (${b.ms} ms <= ${b.wall} ms)`);
+  assert.equal(a.bytes, b.bytes, 'meter bytes equal'); assert.ok(b.ms >= b.wall - 5, `meter >= busy wall time (${b.ms} ms >= ${b.wall} ms)`);
+  // night-fixes (Dec 6, RC-18 Pixel slow line): with a real wait per request (each pack 12 ms to its first byte) the 3-lane meter must read
+  // the line like ONE lane does (busy wall + the hidden time to first byte x 2/3), or choosePackPath picks packs on a slow line
+  { const a2 = await pf('?pb_area=1', -1, 12), b2 = await pf('?pb_area=1&lag_dlarea=1', -1, 12); const r = b2.ms / a2.ms;
+    assert.ok(b2.wall < a2.wall * 0.6, `3 lanes are faster on the wall (${b2.wall} vs ${a2.wall} ms)`); assert.ok(r > 0.8 && r < 1.25, `3-lane meter ${b2.ms} ms ~ 1-lane meter ${a2.ms} ms (ratio ${r.toFixed(2)})`);
+    console.log(`ok   per-lane meter: 1 lane ${a2.ms} ms, 3 lanes ${b2.ms} ms (wall ${b2.wall} ms)`); }
   const f = await pf('?pb_area=1&lag_dlarea=1', 4); assert.equal(f.r.ok, false, 'a failed pack = prefetch not ok');
   await new Promise(r => setTimeout(r, 50)); const after = f.packs.length; await new Promise(r => setTimeout(r, 100)); assert.equal(f.packs.length, after, 'every lane stopped');
   assert.ok(after <= 4 + 3, `no lane went on (${after} pack requests)`);

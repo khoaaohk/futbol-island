@@ -13,6 +13,7 @@ import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
 import {createUploadGate,uploadOverride} from '@/lib/graphics/uploadBudget';import {WARM_MISS_RECIPES} from '@/lib/graphics/warmMiss';import {createBackpack} from '@/lib/graphics/backpack';import {essReadyMode} from '@/lib/graphics/coldFreeze';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
 import {memOn} from '@/lib/memSwitches';
+import {comicFx,fxMaterial,fxQuad,fxStrokeMaterial} from '@/lib/graphics/comicFx';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
 /**
@@ -73,7 +74,20 @@ function essTitleFirst():T.Object3D[]{const out:T.Object3D[]=[];
  try{const bf=WARM_MISS_RECIPES.find(r=>r.id==='beach-finds');if(bf)out.push(...bf.make());}catch{/* links later */}
  try{const b=createBackpack() as unknown as {root?:T.Object3D};if(b&&b.root)out.push(b.root);}catch{/* links later */}
  try{const g=new T.Mesh(new T.BoxGeometry(1,1,1),gashaponGlassMaterial());g.name='gashapon-glass';out.push(g);}catch{/* links later */}// ROUND 3: the Arcade street's gashapon glass (XS: 1.4-2.4 s first use on the walk)
+ out.push(...essTitleFx());// night-fixes (Dec 6): the comic effects of the first walk (XS: 1.2-1.35 s LATE first draw, both arms)
  for(const o of out)o.updateMatrixWorld(true);return out;}
+/** night-fixes (Dec 6 2026, real XS round 3: `LATE comic-fx-match-ring` / ball-trail-ribbon / hit-pulse / player-foot-ring / hit-star
+ *  1.2-1.35 s on the home-street walk): stand-ins with the SAME material recipes (program keys) as lib/graphics/matchFxRings.ts (instanced,
+ *  instance colours), ballEffects.ts (the trail stroke), ballReactions.ts (hit star, hit pulse) and Town's player-foot-ring, so their links
+ *  run on the title. Comic effects only in the comic look (comicFx). */
+function essTitleFx():T.Object3D[]{const out:T.Object3D[]=[];
+ try{if(comicFx()){
+  const ring=new T.InstancedMesh(fxQuad('ring',1.04),fxMaterial({zfade:true,dash:.46,dashN:9,cut:.09,name:'comic-fx-match-ring'}),1);ring.setColorAt(0,new T.Color(1,1,1));ring.name='match-fx-rings';out.push(ring);
+  const rib=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(9),3)),fxStrokeMaterial('#fff1b3'));rib.name='ball-trail-ribbon';out.push(rib);
+  const star=new T.Mesh(fxQuad('star',.2),fxMaterial({color:'#ffe17b',name:'comic-fx-hit-star'}));star.name='ball-hit-stars';out.push(star);
+  const pulse=new T.Mesh(fxQuad('ring',1.06),fxMaterial({color:'#ffffff',opacity:.8,dash:.42,dashN:9,cut:.12,name:'comic-fx-hit-pulse'}));pulse.name='ball-hit-stars';out.push(pulse);}}catch{/* links later */}
+ try{const foot=new T.Mesh(new T.RingGeometry(.48,.54,48),new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide}));foot.name='player-foot-ring';out.push(foot);}catch{/* links later */}
+ return out;}
 function essUploadKey(r:T.WebGLRenderer){
  const h=new T.Scene(),g=new T.BoxGeometry(1,1,1),m=uploadOverride(),rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),prev=r.getRenderTarget();
  h.add(new T.Mesh(g,m),new T.InstancedMesh(g,m,1));

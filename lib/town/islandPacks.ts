@@ -539,11 +539,17 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
   // dl-area (`&lag_dlarea=1`, DARK; lib/town/dlArea.ts): DL_PACK_LANES requests at once in the manifest's (nearest-first) order; the
   // meter then counts the lanes' BUSY WALL time (a union of the request intervals), so the measured throughput stays comparable with
   // the single lane's (summing three overlapping requests would read a third of the line and could flip choosePackPath to the device)
+  // + night-fixes (Dec 6): each request's hidden time to first byte x (lanes-1)/lanes (a slow line read fast = packs chosen, +5 MB)
   const lanes=dlPackLanes();let busy=0,busyT0=0;
   const one=async(p:IslandManifest['packs'][number])=>{aborted(o.signal);/* flipfix (wait audit): the hold ends on release OR on our abort (a device build with no background prefetch never releases it) */
    if(pfGate){const sig=o.signal,g=pfGate;await new Promise<void>(r=>{void g.then(()=>r());sig?.addEventListener('abort',()=>r(),{once:true});});}aborted(o.signal);
    if(cache||!fetchedPacks.has(joinUrl(m.base,p.file))){const t=clock();let hit=false;
-    if(lanes>1){if(!busy++)busyT0=t;try{await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});}finally{if(!--busy)pfMeter.ms+=clock()-busyT0;}if(!hit)pfMeter.bytes+=p.bytes;}
+    if(lanes>1){if(!busy++)busyT0=t;let first=-1;const o3:LoadOptions={...o,onBytes:n=>{if(first<0)first=clock();o.onBytes?.(n);}};
+     try{await packBytes(m,p,cache,o3,{priority:'low'} as RequestInit,()=>{hit=true;});}finally{if(!--busy)pfMeter.ms+=clock()-busyT0;}
+     /* night-fixes (Dec 6, RC-18 Pixel slow line: the 3-lane meter read the line as fast and pb chose PACKS, +5 MB): the lanes hide each
+        request's wait for its first byte (the RTT), which one lane pays in full; add the hidden part, (lanes-1)/lanes of each request's
+        time to headers, so the speed choosePackPath sees is the single lane's */
+     if(!hit){pfMeter.bytes+=p.bytes;if(first>=0)pfMeter.ms+=(first-t)*(lanes-1)/lanes;}}
     else{await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});
     if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}}
    cached+=p.bytes;};

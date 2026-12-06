@@ -325,8 +325,8 @@ export function uploadSlice(budget:number,ms=Infinity){
 
 // ---- the travel pill (tiny, plain DOM; the UI sans at 800 like the game's buttons) ----------------------------------------------
 let pillEl:HTMLElement|null=null,extPill=false;
-/** arrive (Dec 5 2026, lib/town/arrivePrep.ts, DARK `&lag_travelsplit=1` / `&lag_beachpre=1`): the same pill held by the arrival prep
- *  (after the pack hold, until the destination is ready and the first frames there are drawn). */
+/** arrive (Dec 5 2026, lib/town/arrivePrep.ts, DARK `&lag_beachpre=1` / `&lag_stadpre=2`): the same pill held by the arrival prep
+ *  (after the pack hold, until the destination is ready). */
 export function areaPillHold(on:boolean){extPill=on;if(on)pill(true);else if(!S.holds.length)pill(false);}
 function pill(on:boolean){
  try{if(typeof document==='undefined')return;

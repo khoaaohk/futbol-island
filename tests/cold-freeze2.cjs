@@ -73,8 +73,20 @@ ok('warmtrim=3: parse, 400 ms default front, boost lead 6 s at >= 35 m/s only wi
 ok('wiring: Town passes the v2 mode + cap, go() wraps the arrival in loadWarmDest with =3; the title issues the ESS list first; beacons keep ess / nb:block at 72',()=>{
  const town=src('components/Town.tsx');assert.match(town,/mode:essReadyMode\(\)===2\?2:1,capMs:/);assert.match(town,/const commit1=dp\?\(\)=>loadWarmDest\(dp\.x,dp\.z,commit0\):commit0;/);
  const iw=src('lib/town/islandWarm.ts');assert.match(iw,/if\(essReadyMode\(\)===2\)\{try\{essUploadKey\(renderer!\);\}catch\{\}lw\.add\(essTitleFirst\(\),true\);/);
- assert.match(src('lib/loadBeacon.ts'),/\(pb\|sharp\|fl\|warm\|wt\|ess(\|tv\|sp\|bp)?(\|dl)?\):\|\^nb:block / /* arrive Dec 5: tv: sp: bp: at 72 too */);
+ assert.match(src('lib/loadBeacon.ts'),/\(pb\|sharp\|fl\|warm\|wt\|ess(\|tv)?(\|sp\|bp)?(\|dl)?\):\|\^nb:block / /* arrive Dec 5: sp: bp: at 72 too (tv: removed Dec 6 with travelsplit) */);
  const lw=src('lib/graphics/loadWarm.ts');assert.match(lw,/qF\.shift\(\)\?\?qTA\.shift\(\)\?\?qB\.shift\(\)/);assert.match(lw,/\(trim==='2'\|\|trim==='3'\)&&why!=='warm'/);
+});
+ok('night-fixes (Dec 6): the first-walk comic effects in the ESS2 list + made first on the title (same recipes as the game), comic look only',()=>{
+ for(const n of ['match-fx-rings','ball-trail-ribbon','ball-hit-stars','player-foot-ring'])assert.ok(CF.ESS2_RE.test(n),n);
+ assert.ok(!CF.ESS2_RE.test('remote-player-foot-ring'),'anchored');
+ const iw=src('lib/town/islandWarm.ts');assert.match(iw,/out\.push\(\.\.\.essTitleFx\(\)\);/);assert.match(iw,/try\{if\(comicFx\(\)\)\{/);
+ // the stand-ins use the game's own recipes (program keys)
+ assert.ok(iw.includes("fxMaterial({zfade:true,dash:.46,dashN:9,cut:.09,name:'comic-fx-match-ring'})")&&src('lib/graphics/matchFxRings.ts').includes("fxMaterial({zfade:true,dash:.46,dashN:9,cut:.09,name:'comic-fx-match-ring'})"));
+ assert.ok(iw.includes("dash:.42,dashN:9,cut:.12,name:'comic-fx-hit-pulse'})")&&src('lib/graphics/ballReactions.ts').includes("dash:.42,dashN:9,cut:.12,name:'comic-fx-hit-pulse'})"));
+ assert.ok(iw.includes("fxMaterial({color:'#ffe17b',name:'comic-fx-hit-star'})")&&src('lib/graphics/ballReactions.ts').includes("fxMaterial({color:'#ffe17b',name:'comic-fx-hit-star'})"));
+ assert.ok(iw.includes("fxStrokeMaterial('#fff1b3')")&&src('lib/graphics/ballEffects.ts').includes("fxStrokeMaterial('#fff1b3')"));
+ assert.ok(iw.includes("new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide})")&&src('components/Town.tsx').includes("new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide})"));
+ assert.match(iw,/if\(essReadyMode\(\)===2\)\{try\{essUploadKey\(renderer!\);\}catch\{\}lw\.add\(essTitleFirst\(\),true\);/,'still only under essready=2');
 });
 ok('ROUND 3: gashapon-glass in the ESS2 list (+ made first on the title); clear-window-* soft with essready=2 only (default rule untouched)',()=>{
  assert.ok(CF.ESS2_RE.test('gashapon-glass'),'island gashapon glass in the ess list');assert.ok(!CF.ESS2_RE.test('arcade-gashapon-glass'),'anchored');

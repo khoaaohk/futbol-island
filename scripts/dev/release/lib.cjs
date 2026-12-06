@@ -42,17 +42,29 @@ async function run(name, main) {
 const swapUsedMB = () => { try { const m = /used = ([\d.]+)M/.exec(cp.execSync('sysctl -n vm.swapusage').toString()); return m ? +m[1] : 0; } catch { return 0; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitSwap(maxMB = 9000, maxWaitS = 600) { const t = Date.now(); while (swapUsedMB() > maxMB && Date.now() - t < maxWaitS * 1000) await sleep(15000); return swapUsedMB() <= maxMB; }
-async function heavyLock() {
-  const t = Date.now();
+// heavy lock (AGENT-MACHINE-RULES.md 2 + "Dec 5 2026 addition"): mkdir, then heavy.lock/owner = "<job> pid <pid> <hh:mm:ss>" at once; release
+// removes owner + dir (on cleanup, exit, SIGINT / SIGTERM). Another agent's lock is NEVER removed here: a stale one (no owner file and
+// older than 5 min, or an owner PID that is not running) is reported once and waited on. Re-entrant: a second call returns the same release.
+let heldRel = null;
+const lockOwner = () => { try { return fs.readFileSync(path.join(HEAVY_LOCK, 'owner'), 'utf8').trim(); } catch { return null; } };
+const pidAlive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+function ancestors(pid = process.pid, n = 12) { const out = []; let p = pid; for (let i = 0; i < n && p > 1; i++) { try { p = +cp.execFileSync('ps', ['-o', 'ppid=', '-p', String(p)]).toString().trim(); } catch { break; } if (p > 1) out.push(p); } return out; }
+/** The lock exists and its owner line names one of this process's ancestors (the caller took it for us). */
+function heavyLockHeldByCaller() { const o = lockOwner(); const m = o && /\bpid (\d+)\b/.exec(o); return !!m && ancestors().includes(+m[1]); }
+async function heavyLock(job = 'release-' + path.basename(process.argv[1] || 'script', '.cjs')) {
+  if (heldRel) return heldRel;
+  const t = Date.now(); let said = false;
   for (;;) {
     try { fs.mkdirSync(HEAVY_LOCK); break; } catch {
-      try { if (Date.now() - fs.statSync(HEAVY_LOCK).mtimeMs > 15 * 60 * 1000) { fs.rmdirSync(HEAVY_LOCK); continue; } } catch {}
-      if (Date.now() - t > 120 * 60 * 1000) throw new Error('heavy lock not free after 120 min');
+      if (!said) { const o = lockOwner(), m = o && /\bpid (\d+)\b/.exec(o); let age = 0; try { age = Date.now() - fs.statSync(HEAVY_LOCK).mtimeMs; } catch {}
+        if ((!o && age > 5 * 60 * 1000) || (m && !pidAlive(+m[1]))) { said = true; console.log(`heavy lock looks STALE (${o || 'no owner file'}, ${Math.round(age / 60000)} min): report it to the coordinator; waiting`); } }
+      if (Date.now() - t > 120 * 60 * 1000) throw new Error('heavy lock not free after 120 min (owner: ' + (lockOwner() || 'none') + ')');
       await sleep(1000);// rc-lag1: 15 s polling lost the lock to every other waiter for 50 min
     }
   }
-  const rel = () => { try { fs.rmdirSync(HEAVY_LOCK); } catch {} };
-  onCleanup(async () => rel()); process.on('exit', rel);
+  try { fs.writeFileSync(path.join(HEAVY_LOCK, 'owner'), `${job} pid ${process.pid} ${new Date().toTimeString().slice(0, 8)}\n`); } catch {}
+  const rel = () => { if (!heldRel) return; heldRel = null; try { fs.rmSync(path.join(HEAVY_LOCK, 'owner'), { force: true }); } catch {} try { fs.rmdirSync(HEAVY_LOCK); } catch {} };
+  heldRel = rel; onCleanup(async () => rel()); process.on('exit', rel);
   return rel;
 }
 
@@ -190,5 +202,5 @@ function writeJson(file, obj) { if (!file) return; fs.mkdirSync(path.dirname(pat
 // JSON result: --json=<file> or <tmpdir>/fi-release/<tool>-<time>.json (never inside the repo); returns the path
 function saveJson(opt, tool, obj) { const f = typeof opt.json === 'string' ? opt.json : path.join(os.tmpdir(), 'fi-release', `${tool}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`); writeJson(f, obj); return f; }
 
-module.exports = { MUTE, saveJson, ROOT, REPO, cli, baseUrl, run, onCleanup, trackPid, cleanup, swapUsedMB, waitSwap, heavyLock, sleep, pw, PROFILES, launch, newContext, persistentContext, watch, isPack, READY, play, openTitle,
+module.exports = { MUTE, saveJson, ROOT, REPO, cli, baseUrl, run, onCleanup, trackPid, cleanup, swapUsedMB, waitSwap, heavyLock, heavyLockHeldByCaller, HEAVY_LOCK, sleep, pw, PROFILES, launch, newContext, persistentContext, watch, isPack, READY, play, openTitle,
   beaconSteps, beaconNames, pbChoice, chunkCount, pbState, failRecord, hideTab, blockMain, NET, cdp, throttleProxy, wcPids, footprintMB, footprintSampler, table, sec, reporter, writeJson };

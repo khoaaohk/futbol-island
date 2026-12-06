@@ -1,55 +1,65 @@
 #!/usr/bin/env node
 'use strict';
-// arrive (Dec 5 2026, .claude/worktrees/_recovery-nov20/ARRIVE-DEC5.md): lib/town/arrivePrep.ts (lag_travelsplit / lag_beachpre, DARK) on a fake
+// arrive (Dec 5 2026, .claude/worktrees/_recovery-nov20/ARRIVE-DEC5.md): lib/town/arrivePrep.ts (lag_beachpre / lag_stadpre, DARK) on a fake
 // clock + the wiring of lag_stadpre (stadiumSit / stadiumCrowd / stadiumFeed) and of the trips in Town.tsx. Run: node tests/arrive.cjs
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), assert = require('node:assert');
 const base = path.resolve(__dirname, '..'), req = require('node:module').createRequire(base + '/package.json');
 const T = req('three');
 const read = f => fs.readFileSync(path.join(base, f), 'utf8');
 let N = 0; const ok = (name, fn) => { fn(); N++; console.log('ok   ' + name); };
-function load(query) {
+function load(query, nb = null) {
   let now = 0; const lines = [], pills = [];
-  const L = { lagOn: n => { const p = new URLSearchParams(query); if (p.get('lag') === '0') return false; return p.get('lag_' + n) === '1'; } };
+  const L = { lagOn: (n, q) => { const p = new URLSearchParams(q === undefined ? query : q); if (p.get('lag') === '0') return false; const v = p.get('lag_' + n); return v === '1' || n === 'stadpre' && v === '2'; } };
   const code = ts.transpileModule(read('lib/town/arrivePrep.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const mod = { exports: {} };
-  const rq = m => m === 'three' ? T : m === '../lagSwitches' ? L : m === '../loadBeacon' ? { beacon: s => lines.push(s) } : m === './areaResidency' ? { areaPillHold: on => pills.push(on) } : req(m);
-  new Function('exports', 'require', 'module', 'performance', 'window', code)(mod.exports, rq, mod, { now: () => now }, {});
+  const rq = m => m === 'three' ? T : m === '../lagSwitches' ? L : m === '../loadBeacon' ? { beacon: s => lines.push(s) } : m === './areaResidency' ? { areaPillHold: on => pills.push(on) } : m === '../graphics/noBlockPrograms' ? { noBlockFor: () => nb } : req(m);
+  new Function('exports', 'require', 'module', 'performance', 'window', code)(mod.exports, rq, mod, { now: () => now }, { location: { search: query } });
   return { A: mod.exports, lines, pills, adv: ms => { now += ms; }, get now() { return now; } };
 }
 ok('default (no switch): wrapTravel returns the commit itself; tick does nothing; no pill, no beacon', () => {
   const E = load(''); const c = () => {}; assert.equal(E.A.wrapTravel('stadium', { x: 0, z: 0 }, c), c); assert.equal(E.A.wrapTravel('station-west-beach', { x: 0, z: 0 }, c), c);
   E.A.arriveTick(16); assert.deepEqual(E.pills, []); assert.deepEqual(E.lines, []);
-  assert.equal(E.A.travelSplitOn(), false); assert.equal(E.A.stadPreOn(), false); assert.equal(E.A.beachPreOn(), false);
+  assert.equal(E.A.stadPreOn(), false); assert.equal(E.A.beachPreOn(), false);
 });
 ok('beachDest: the beach stations / fields / Coral Cay only', () => {
-  const E = load(''); for (const d of ['station-west-beach', 'station-north-beach-west', 'cay', 'futsal', 'beach', 'station-coral-cay']) assert.equal(E.A.beachDest(d), true, d);
-  for (const d of ['stadium', 'square', 'summit', 'coaches', 'station-south', '7v7', 'lights']) assert.equal(E.A.beachDest(d), false, d);
+  const E = load(''); for (const d of ['station-west', 'station-north', 'station-cay', 'cay', 'futsal', 'beach', 'coast']) assert.equal(E.A.beachDest(d), true, d);
+  for (const d of ['stadium', 'square', 'summit', 'coaches', 'station-south', 'station-summit', '7v7', 'lights']) assert.equal(E.A.beachDest(d), false, d);
+  // night-fixes (Dec 6): the REAL station ids (the XS showed no bp: line for West Beach station = 'station-west')
+  const src = read('lib/town/trainTrack.ts'); for (const id of ['west', 'north', 'cay']) assert.match(src, new RegExp(`station\\('${id}',\\d,'[^']*'`), id);
+  assert.match(src, /station\('west',2,'West Beach'/); assert.match(src, /station\('north',1,'North','North Beach'/);
 });
-ok('travelsplit: pill held from the map choice; the commit runs only after the jobs (sliced), then 3 frame lengths, pill off, tv: line', () => {
-  const E = load('?lag_travelsplit=1'); let committed = 0, steps = 0; const job = { step: () => ++steps >= 4 };
-  const w = E.A.wrapTravel('square', null, () => { committed++; }, [job]); assert.deepEqual(E.pills, [true]);
-  w(); // the pack hold's commit (or at once)
-  for (let f = 0; f < 3; f++) { E.adv(16); E.A.arriveTick(E.now); } assert.equal(committed, 0, 'not before the jobs are done');
-  E.adv(16); E.A.arriveTick(E.now); assert.equal(committed, 1); assert.equal(E.A.arriveBusy(), false);
-  for (const ms of [120, 40, 17]) { E.adv(ms); E.A.arriveTick(E.now); }
-  assert.equal(E.pills[E.pills.length - 1], false); assert.match(E.lines[0], /^tv:square h0 p\d+ k4 m\d+ w0 f120,40,17$/);
-});
-ok('travelsplit: capped at PREP_CAP_MS (x), a job that never finishes cannot hold the trip', () => {
-  const E = load('?lag_travelsplit=1'); let committed = 0; const w = E.A.wrapTravel('summit', null, () => { committed++; }, [{ step: () => false }]); w();
-  for (let i = 0; i < 200 && !committed; i++) { E.adv(16); E.A.arriveTick(E.now); } assert.equal(committed, 1); assert.ok(E.now >= E.A.PREP_CAP_MS);
-  for (let i = 0; i < 3; i++) { E.adv(16); E.A.arriveTick(E.now); } assert.match(E.lines[0], / x$/);
-});
-ok('travelsplit + stadium: waits for the stadpre crowd (arriveStadiumReady)', () => {
-  const E = load('?lag_travelsplit=1'); let ready = false, committed = 0; E.A.arriveStadiumReady(() => ready); const w = E.A.wrapTravel('stadium', null, () => { committed++; }); w();
-  for (let i = 0; i < 5; i++) { E.adv(16); E.A.arriveTick(E.now); } assert.equal(committed, 0); ready = true; E.adv(16); E.A.arriveTick(E.now); assert.equal(committed, 1);
+ok('travelsplit REMOVED (Dec 6, NIGHT-FIXES-DEC6.md): no switch, no tv: tag, no export; a trip to the stadium / summit is never wrapped by it', () => {
+  const E = load('?lag_travelsplit=1'); const c = () => {}; for (const d of ['stadium', 'summit', 'square']) assert.equal(E.A.wrapTravel(d, { x: 0, z: 0 }, c), c, d);
+  assert.equal(E.A.travelSplitOn, undefined); assert.equal(E.A.arcadeRoomJob, undefined); assert.equal(E.A.arriveStadiumReady, undefined);
+  assert.ok(!/travelsplit/.test(read('lib/lagSwitches.ts').split('export type LagSwitch')[1].split(';')[0]), 'not a LagSwitch');
+  assert.ok(!/\|tv\|/.test(read('lib/loadBeacon.ts')), 'no tv: beacon tag'); assert.ok(!/arriveStadiumReady|travelsplit/.test(read('lib/town/stadiumSit.ts')));
+  assert.ok(!/arcadeRoomJob/.test(read('components/Town.tsx')));
 });
 ok('beachpre alone: only beach destinations; pill only while preparing; bp: line', () => {
   const E = load('?lag_beachpre=1'); const c = () => {}; assert.equal(E.A.wrapTravel('stadium', { x: 0, z: 0 }, c), c);
-  let committed = 0; const w = E.A.wrapTravel('station-west-beach', { x: 0, z: 0 }, () => { committed++; }); w(); E.adv(16); E.A.arriveTick(E.now);
-  assert.equal(committed, 1); assert.deepEqual(E.pills, [true, true, false]); for (let i = 0; i < 3; i++) { E.adv(20); E.A.arriveTick(E.now); } assert.match(E.lines[0], /^bp:station-west-beach /);
+  let committed = 0; const w = E.A.wrapTravel('station-west', { x: 0, z: 0 }, () => { committed++; }); w(); E.adv(16); E.A.arriveTick(E.now);
+  assert.equal(committed, 1); assert.deepEqual(E.pills, [true, true], 'the pill stays up through the frames after the cut');
+  for (let i = 0; i < 3; i++) { E.adv(20); E.A.arriveTick(E.now); } assert.deepEqual(E.pills, [true, true, false]); assert.match(E.lines[0], /^bp:station-west h\d+ p\d+ k1 m\d+ w0 l-1 f20,20,20$/);
+});
+ok('stadpre=2 (night-fixes): the stadium trip holds the pill while the destination settles (ground chunks first, plaza-flags by name), capped SP2_CAP_MS, sp: line; =1 / other trips untouched', () => {
+  const c = () => {};
+  const E1 = load('?lag_stadpre=1'); assert.equal(E1.A.stadPreMode(), 1); assert.equal(E1.A.wrapTravel('stadium', { x: 0, z: 0 }, c), c, '=1: no hold (the crowd prebuild only)');
+  assert.equal(load('').A.stadPreMode(), 0); assert.equal(load('?lag_stadpre=2&lag=0').A.stadPreMode(), 0);
+  const E = load('?lag_stadpre=2', { settle: () => 3 }); assert.equal(E.A.stadPreMode(), 2); assert.equal(E.A.stadPreOn(), true);
+  assert.equal(E.A.wrapTravel('summit', { x: 0, z: 0 }, c), c); assert.equal(E.A.wrapTravel('station-west', { x: 0, z: 0 }, c), c, 'beachpre off');
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const chunk = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); chunk.name = 'island-chunk--5:-1:u:1'; chunk.visible = false; scene.add(chunk);
+  const props = new Map(), seenVisible = [];
+  E.A.arrivePorts({ renderer: { properties: { get: m => { if (!props.has(m)) props.set(m, {}); return props.get(m); } }, initTexture: () => {}, compile: o => { seenVisible.push(o.visible); const p = { id: 1 }; props.get(o.material).currentProgram = p; props.get(o.material).programs = new Map([['k', p]]); } }, scene, camera: cam });
+  let committed = 0; const w = E.A.wrapTravel('stadium', { x: 0, z: 0 }, () => { committed++; }); assert.deepEqual(E.pills, [true]); w();
+  for (let i = 0; i < 200 && !committed; i++) { E.adv(16); E.A.arriveTick(E.now); }
+  assert.equal(committed, 1); assert.ok(E.now >= E.A.SP2_CAP_MS && E.now < E.A.PREP_CAP_MS, 'capped at SP2_CAP_MS'); assert.equal(E.pills[E.pills.length - 1], true, 'pill through the cut');
+  assert.deepEqual(seenVisible, [true], 'a hidden ground chunk is shown for its compile call'); assert.equal(chunk.visible, false, 'and hidden again');
+  for (let i = 0; i < 3; i++) { E.adv(30); E.A.arriveTick(E.now); } assert.equal(E.pills[E.pills.length - 1], false); assert.match(E.lines[0], /^sp:stadium h0 p\d+ k\d+ m\d+ w1 l3 f30,30,30 x$/);
+  assert.deepEqual([...E.A.SP2_NAMES], ['plaza-flags']); assert.ok(E.A.SP2_FIRST.test('island-chunk--5:-1:abc:1'));
+  E.A.arriveResetForTest();
 });
 ok('createDestWarm: compiles only renderables near the destination whose material has no program; uploads their textures; sliced', () => {
-  const E = load('?lag_travelsplit=1'); const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const tex = new T.Texture();
+  const E = load('?lag_beachpre=1'); const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const tex = new T.Texture();
   const near = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial({ map: tex })); near.position.set(10, 0, 0);
   const far = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); far.position.set(900, 0, 0);
   const done = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); done.position.set(5, 0, 0);
@@ -58,6 +68,24 @@ ok('createDestWarm: compiles only renderables near the destination whose materia
   const r = { properties: { get: m => props.get(m) || {} }, compile: o => compiled.push(o), initTexture: t => inited.push(t) };
   const w = E.A.createDestWarm(r, scene, cam, 0, 0); let k = 0; while (!w.step(6) && k < 50) k++;
   assert.deepEqual(compiled, [near]); assert.deepEqual(inited, [tex]); assert.equal(w.items, 1);
+});
+ok('createDestWarm settle (beachpre / stadpre=2): waits until noblock has settled every near program (new and older), named objects first, then done', () => {
+  let calls = [], leftN = 2; const nb = { settle: (progs, polls, touch) => { calls.push(progs.map(p => p.id)); return leftN; } };
+  const E = load('?lag_beachpre=1', nb); const scene = new T.Scene(), cam = new T.PerspectiveCamera();
+  const chunk = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); chunk.name = 'island-chunk--5:-1:x:1'; chunk.position.set(20, 0, 0);
+  const decor = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); decor.position.set(10, 0, 0);
+  const flags = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); flags.name = 'plaza-flags'; flags.position.set(900, 0, 0);
+  const old = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); old.position.set(5, 0, 0);
+  scene.add(decor, chunk, flags, old); const compiled = [];
+  const oldP = { id: 'old' }, props = new Map([[old.material, { currentProgram: oldP, programs: new Map([['k', oldP]]) }]]);
+  const r = { properties: { get: m => { if (!props.has(m)) props.set(m, {}); return props.get(m); } }, initTexture: () => {},
+    compile: o => { compiled.push(o.name || 'decor'); props.get(o.material).currentProgram = { id: o.name || 'decor' }; props.get(o.material).programs = new Map([['k', props.get(o.material).currentProgram]]); } };
+  const w = E.A.createDestWarm(r, scene, cam, 0, 0, { settle: true, names: ['plaza-flags'], first: /^island-chunk-/ });
+  let k = 0; while (!w.step(6) && k < 5) k++; assert.equal(k, 5, 'not done while programs are left');
+  assert.deepEqual(compiled, ['plaza-flags', 'island-chunk--5:-1:x:1', 'decor'], 'named first, then the ground chunk, then decor; the far flags issued by name');
+  assert.deepEqual(calls[0].slice(0, 2), ['plaza-flags', 'island-chunk--5:-1:x:1'], 'settle order: named + first'); assert.deepEqual(calls[0].slice(2).sort(), ['decor', 'old'], 'then the rest, incl. the older not-yet-used program');
+  assert.equal(w.left, 2); leftN = 0; assert.equal(w.step(6), true); assert.equal(w.left, 0);
+  const plain = E.A.createDestWarm(r, new T.Scene(), cam, 0, 0); assert.equal(plain.step(6), true); assert.equal(plain.left, -1, 'no settle without the option');
 });
 ok('Town wiring: go() and goField() wrap the commit; arriveTick before the travel step; stadiumSit.pre before the feed; ports set', () => {
   const s = read('components/Town.tsx');
@@ -74,6 +102,6 @@ ok('stadpre wiring: the crowd build is a generator (default runs it through at o
   const s = read('lib/town/stadiumSit.ts'); assert.match(s, /const stadPre=lagOn\('stadpre'\)/); assert.match(s, /createStadiumCrowd\(ports\.parent,!!ports\.phone,stadPre\)/); assert.match(c, /createStadiumCrowd\(parent:T\.Object3D,phone:boolean,stepped=false\)/); assert.match(s, /pre\(renderer:T\.WebGLRenderer,scene:T\.Scene,camera:T\.Camera,nowMs:number\)\{\n\s*if\(!stadPre\)return;/);
   assert.match(s, /if\(stadPre\)\{s\.group\.visible=false;/);
   const f = read('lib/town/stadiumFeed.ts'); assert.match(f, /if\(warm2==='cold'\)\{if\(preWalk\|\|lagOn\('stadpre'\)\)\{if\(!listStep\(scene,FEED_LIST_SLICE_MS\)\)return;\}else\{warmList=\[\];scene\.traverse\(/);
-  const b = read('lib/loadBeacon.ts'); assert.match(b, /\|cw\|tv\|sp\|bp(\|dl)?\):/); assert.match(b, /\|ess\|tv\|sp\|bp(\|dl)?\):\|\^nb:block \//);
+  const b = read('lib/loadBeacon.ts'); assert.match(b, /\|cw\|sp\|bp(\|dl)?\):/); assert.match(b, /\|ess\|sp\|bp(\|dl)?\):\|\^nb:block \//);
 });
 console.log('arrive: ok (' + N + ')');

@@ -47,6 +47,10 @@ async function ensureBake() {
   if (!fs.existsSync(cur)) throw new Error('the bake failed (no public/island/current.json)'); return 'bake run';
 }
 L.run('gate', async () => {
+  // night-fixes (Dec 6 2026): the gate holds _recovery-nov20/heavy.lock for its whole run (tests + the presence flight are load-sensitive)
+  // instead of relying on the caller: taken here with an owner file (released on exit / SIGINT / SIGTERM by lib.cjs), unless the lock's
+  // owner is one of this process's ancestors (the caller already took it). The bake below reuses it (re-entrant).
+  if (!c.opt['no-lock']) { if (L.heavyLockHeldByCaller()) console.log('heavy lock: held by the caller'); else { await L.heavyLock('release-gate'); console.log('heavy lock: taken by the gate'); } }
   console.log(await ensureBake());
   const res = [], t0 = Date.now(), tail = c.num('tail', 12);
   for (const n of testPick) {
