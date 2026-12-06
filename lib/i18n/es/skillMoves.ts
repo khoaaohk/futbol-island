@@ -28,7 +28,7 @@ export const MOVES_HUB_ES={
 export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
  'cruyff-turn':{
   name:'Giro de Cruyff',
-  title:'Cómo hacer el giro de Cruyff en fútbol',
+  title:'Cómo hacer el giro de Cruyff: regate para niños',
   h1:'Cómo hacer el giro de Cruyff',
   desc:'Cómo hacer el giro de Cruyff: amaga un pase, arrastra el balón por detrás del pie de apoyo con el interior y gira. Míralo paso a paso y practícalo.',
   answer:'Para hacer el giro de Cruyff, haz como si fueras a pasar o a tirar, pero en vez de pegarle al balón, arrástralo hacia atrás, por detrás de tu pie de apoyo, con la parte de adentro del pie. Después gira sobre el pie de apoyo y sal corriendo hacia el otro lado, mientras el defensa sigue tapando un pase que nunca llegó.',
@@ -96,7 +96,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   posterAlt:'Un jugador frijol pasa un pie por encima del balón en una bicicleta'},
  'drag-back':{
   name:'Pisada hacia atrás',fem:true,
-  title:'Cómo hacer la pisada hacia atrás en fútbol',
+  title:'Cómo hacer la pisada hacia atrás: regate para niños',
   h1:'Cómo hacer la pisada hacia atrás',
   desc:'Pisada hacia atrás para niños: suela encima, rueda el balón atrás, gira sobre el pie de apoyo y juégalo al otro lado, paso a paso.',
   answer:'Para hacer la pisada hacia atrás, apoya la suela encima del balón y hazlo rodar hacia ti sin quitar el pie. La entrada del defensa llega adonde estaba el balón. Después gira sobre el pie de apoyo, empuja el balón hacia el otro lado con el exterior del otro pie y corre tras él.',
