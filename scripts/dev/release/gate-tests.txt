@@ -81,3 +81,5 @@ release-gate-moves
 
 # roomslice (Dec 6 2026): the Arcade room GPU warm in slices (DARK) + stadpre=2 at the map tap + beachpre levels
 roomslice
+# roomtex (Dec 6 2026): the Arcade print atlas in strips (inside roomslice), the flight gate, stadpre=2 throughput, XS-class flips
+roomtex
