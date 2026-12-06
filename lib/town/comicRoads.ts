@@ -19,7 +19,7 @@
 import * as T from 'three';
 import {KitBuilder,seedAt,rnd,planter,streetBench,streetBin,edgeClump,COMIC_PAINT as K,type Kit} from './comicProps';
 import {bikeRack} from './comicPlaza';
-import {BENCH_PITCHES} from './benchFacing';
+import {BENCH_PITCHES,ROADSIDE_GROUPS_TURNED} from './benchFacing';
 
 type Col=string|((x:number,y:number,z:number)=>string);
 export type RoadRect={x:number;z:number;w:number;d:number;vertical:boolean;carriageway:number};
@@ -59,7 +59,7 @@ const worn=(seed:number)=>(x:number,_y:number,z:number)=>{const r=rnd(seed+Math.
 /** Build every road detail. Returns the counts and the marks (tests). */
 export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY){
  const on=(k:RoadMarkKind)=>ROADS_TIER[k]<=density;
- const chunks=new Map<string,{b:KitBuilder;x:number;z:number}>(),marks:{kind:RoadMarkKind;x:number;z:number}[]=[],solids:{x:number;z:number;w:number;d:number}[]=[];
+ const chunks=new Map<string,{b:KitBuilder;x:number;z:number}>(),marks:{kind:RoadMarkKind;x:number;z:number;yaw?:number}[]=[],solids:{x:number;z:number;w:number;d:number}[]=[];
  let triangles=0,pieces=0;const ends:(string|number|boolean)[][]=[];
  const chunkOf=(x:number,z:number)=>{const ox=Math.floor(x/50)*50,oz=Math.floor(z/50)*50,k=ox+':'+oz;let c=chunks.get(k);if(!c){c={b:new KitBuilder(),x:ox,z:oz};chunks.set(k,c);}return c;};
  const yAt=(x:number,z:number,cayY?:number)=>cayY??(I.ground(x,z)?.y??-.01);
@@ -77,7 +77,7 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
   for(let i=0;i<n;i++){if(rnd(seed,i)<gaps)continue;const s0=L*i/n,s1=L*(i+1)/n,w0=wob(s0),w1=wob(s1),k=wid*(.85+.3*rnd(seed,i+50))/2;
    const p=(s:number,o:number):[number,number]=>[ax+ux*s-uz*o,az+uz*s+ux*o];
    poly([p(s0,w0-k),p(s1,w1-k),p(s1,w1+k),p(s0,w0+k)],worn(seed+i),LIFT.paint,cayY);}};
- const mark=(kind:RoadMarkKind,x:number,z:number)=>{marks.push({kind,x,z});};
+ const mark=(kind:RoadMarkKind,x:number,z:number,yaw?:number)=>{marks.push(yaw===undefined?{kind,x,z}:{kind,x,z,yaw});};/* yaw: bench groups (tests/seat-view.cjs) */
  const nearJunction=(x:number,z:number,r:number)=>I.junctions.some(j=>Math.abs(x-j.x)<r&&Math.abs(z-j.z)<r);
  const nearCrossing=(x:number,z:number,r:number)=>I.crossings.some(k=>Math.hypot(k.x-x,k.z-z)<r);
  // ---- the main island's streets
@@ -137,10 +137,11 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
   if(on('group'))for(let a=lo+30+rnd(s0,3)*25;a<hi-20;a+=70+rnd(s0,a+3)*40){const side=rnd(s0,a+4)<.5?-1:1,across=side*7.0;if(nearJunction(...P(a,0),12)||!lawn(a,across,4.8,.8))continue;
    const [bx,bz]=P(a,across),street=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0)/* the bench faces the street */,
     // benches job (Dec 6 2026): a group with a pitch's touchline within 12 m behind it turns round to watch the pitch instead
-    yaw=backToPitch(bx,bz,street)?street+Math.PI:street,[nx,nz]=P(a+1.55,across),[px,pz]=P(a-1.6,across);
+    // benches3: or a listed group (benchFacing.ts ROADSIDE_GROUPS_TURNED) turns its back to the street to look over the lawn it stands on
+    yaw=backToPitch(bx,bz,street)||ROADSIDE_GROUPS_TURNED.some(g=>Math.hypot(g.x-bx,g.z-bz)<1)?street+Math.PI:street,[nx,nz]=P(a+1.55,across),[px,pz]=P(a-1.6,across);
    place(streetBench((['slatted','backless','scroll','log'] as const)[Math.floor(rnd(s0,a+5)*4)],{paint:[K.wood,K.teal,K.coral,K.woodL][Math.floor(rnd(s0,a+6)*4)]}),bx,yAt(bx,bz),bz,yaw);solid(bx,bz,v?.6:1.8,v?1.8:.6);
    place(streetBin({kind:(['drum','slatted','dome'] as const)[Math.floor(rnd(s0,a+7)*3)],body:[K.navy,K.teal,K.coral][Math.floor(rnd(s0,a+8)*3)]}),nx,yAt(nx,nz),nz,yaw);solid(nx,nz,.5,.5);
-   place(planter(seedAt(px,pz)),px,yAt(px,pz),pz,yaw);solid(px,pz,.6,.6);mark('group',bx,bz);}
+   place(planter(seedAt(px,pz)),px,yAt(px,pz),pz,yaw);solid(px,pz,.6,.6);mark('group',bx,bz,yaw);}
   if(on('bikes'))for(let a=lo+50+rnd(s0,9)*30;a<hi-25;a+=120+rnd(s0,a+9)*60){const side=rnd(s0,a+10)<.5?-1:1,across=side*6.9;if(nearJunction(...P(a,0),12)||!lawn(a,across,2.4,.9))continue;
    const [x,z]=P(a,across),p=bikeRack(seedAt(x,z),2),yaw=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);place(p.body,x,yAt(x,z),z,yaw);solid(x,z,v?.9:1.8,v?1.8:.9);mark('bikes',x,z);}
  }

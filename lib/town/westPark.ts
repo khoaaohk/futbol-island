@@ -35,7 +35,7 @@ type Tools={
  put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
  cylinder:(r:number,h:number,c:string,x:number,y:number,z:number)=>T.Mesh;
  sign:(text:string,w:number,h:number,x:number,y:number,z:number,bg?:string,ink?:string,rotation?:number)=>T.Mesh;
- palm:(x:number,z:number,height?:number,yaw?:number,ribs?:boolean)=>void;bench:(x:number,z:number,face:BenchFace)=>void;planter:(x:number,z:number)=>void;
+ palm:(x:number,z:number,height?:number,yaw?:number,ribs?:boolean)=>void;bench:(x:number,z:number,face:BenchFace,from?:readonly [number,number])=>void;planter:(x:number,z:number)=>void;
  path:(x:number,z:number,w:number,d:number)=>void;districtSign:(text:string,x:number,z:number)=>void;
  obstacles:Obstacle[];assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;canopyHeight?:number}[];
  surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[];materials:T.Material[];add:(o:T.Object3D)=>void;prop?:PropTagger;
@@ -153,7 +153,9 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // The benches keep clear of the two trail mouths at x -106 (Nov 13 2026).
  // Dec 6 2026 (benches job): both rows look into the plaza (the south row used to face out); the two -118 benches slide 2.5 m east, off
  // the stadium-approach lamps (x -118, 2.2 m in front of them; now 49° aside).
- for(const x of [-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x;bench(bx,P_.minZ+3.2,'S');bench(bx,P_.maxZ-3.2,'N');}if(paceDue())yield;
+ // benches3 (Dec 6 2026): the two -130 benches slide off the stadium-approach food stall (-127.4, -46.4) and its bins: the north one 6 m
+ // west (the stall stood 2.6 m in front, a bin at its knee), the south one 2 m east (a bin 3.8 m ahead); `from` keeps their old footprint.
+ for(const x of [-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x,nx=x===-130?-136:bx,sx=x===-130?-128:bx;bench(nx,P_.minZ+3.2,'S',nx!==bx?[bx,P_.minZ+3.2]:undefined);bench(sx,P_.maxZ-3.2,'N',sx!==bx?[bx,P_.maxZ-3.2]:undefined);}if(paceDue())yield;
  for(const x of [-124,-80])for(const z of [P_.minZ+7,P_.maxZ-7])planter(x,z);if(paceDue())yield;
  districtSign(PLAZA_LABEL,-58,P_.maxZ+3.5);if(paceDue())yield;
 

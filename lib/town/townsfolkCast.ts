@@ -42,7 +42,7 @@ type Talk=[question:string,answer:string,followQuestion:string,followAnswer:stri
 const face=(skin:number)=>skin<=2?'light' as const:skin<=4?'warm' as const:'deep' as const;
 // Benches (Dec 6 2026): the five islanders who sit on island benches sit where benchSeat(x, z, benchYaw(...)) puts them (lib/town/benchFacing.ts:
 // 5 cm forward of the bench centre, looking where the bench looks). Margit (76, -25) and Kwame (105, -25) look at the town square, Wei (15, -46.5)
-// at the 7v7 (north), Pieter (190, -51) at the 9v9's corner, Hiroshi (83, -215) at the sea (north); Bisi (112, -129) and Lan (111, -88.5) east and Mbali (213, -86) west to the 9v9,
+// at the 7v7 (north), Pieter (190, -51) south-west across the lawn (benches3), Hiroshi (83, -215) at the sea (north); Bisi (135.5, -129) and Lan (135.5, -88.5) east and Mbali (185, -97) west to the 9v9 from its verges (benches3: they sat across the street behind houses),
 // Rohan (95, 125) east to the 11v11. tests/bench-facing.cjs checks these numbers.
 function folk(area:TownArea,id:string,name:string,role:string,pursuit:string,x:number,z:number,who:Who,how:How,persona:string,greeting:string,lines:string[],talk:Talk):NpcDefinition{
  return {id:`folk-${id}`,name,role,pursuit,x,z,area,character:who.ch,face:face(who.skin),clothing:who.clothing,body:who.body??'balanced',age:who.age,
@@ -160,7 +160,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'The Corner Deli’s window is my favourite spot for writing match notes.'],
   ['What does a scout look for?','Decisions as well as skills: where a player looks before receiving, how they help when the ball is lost, and how they bounce back after a mistake.',
    'Do scouts only watch big matches?','No. Scouts visit small local games, youth tournaments and training too. Every match is a chance to enjoy the game and learn.']),
- folk('square','pieter','Pieter','Retired stadium architect','SKETCHING ROOFS AT THE GARDEN CAFÉ',189.983,-51.047,{ch:'male',skin:0,clothing:'classic',age:'elder',look:{hair:'none',headwear:'bucket'}},{pose:'bench',yaw:-2.7917},
+ folk('square','pieter','Pieter','Retired stadium architect','SKETCHING ROOFS AT THE GARDEN CAFÉ',189.965,-50.965,{ch:'male',skin:0,clothing:'classic',age:'elder',look:{hair:'none',headwear:'bucket'}},{pose:'bench',yaw:-0.7854},
   'A retired architect who designed stadium roofs for forty years and still sketches them over coffee.',
   'I designed stadium roofs for forty years. A good roof keeps fans dry without hiding the pitch.',
   ['Wembley’s arch is 133 metres tall, and it helps hold up the roof.',
@@ -349,7 +349,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'When my legs get tired, I think about my teammates. That keeps me going.'],
   ['Who are the Super Falcons?','Nigeria’s women’s national team. They have played at every Women’s World Cup since the first one in 1991.',
    'How can I be a good teammate like them?','Run back to help, cheer good tries and keep going when you’re tired. Teams win when everyone works for each other.']),
- folk('pier','seoyeon','Seo-yeon','Waiting for the Matchday Ferry','WAITING AT THE FERRY DOCK',213,202.05,{ch:'female',skin:1,clothing:'classic',age:'teen',body:'slim',look:{hair:'ponytail'}},{pose:'bench',yaw:0},
+ folk('pier','seoyeon','Seo-yeon','Waiting for the Matchday Ferry','WAITING AT THE FERRY DOCK',213,200.05,{ch:'female',skin:1,clothing:'classic',age:'teen',body:'slim',look:{hair:'ponytail'}},{pose:'bench',yaw:0},
   'A teenager who has nearly finished every learning path and is ready for the Matchday Ferry.',
   'I’m waiting for the Matchday Ferry. It opens once you’ve finished every learning path!',
   ['My favourite path was 9v9 at the Club Grounds. More space means more scanning.',
@@ -465,7 +465,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'How do I practise sole rolls?','Roll the ball across your body with your sole, step, and roll it back with the other foot. Go slowly, then faster, then try it with your head up.']),
 
  // ------------------------------------------------------------------ Homes and parks (10)
- folk('residential','bisi','Bisi','Superfan grandma','READING BY THE PARK LIBRARY',112.05,-129,{ch:'female',skin:7,clothing:'sunset',age:'elder',body:'strong',look:{hair:'puffs',hairColor:GREY}},{pose:'bench',yaw:1.5708},
+ folk('residential','bisi','Bisi','Superfan grandma','READING BY THE PARK LIBRARY',135.55,-129,{ch:'female',skin:7,clothing:'sunset',age:'elder',body:'strong',look:{hair:'puffs',hairColor:GREY}},{pose:'bench',yaw:1.5708},
   'A grandmother who has watched football for sixty years and claps for good play from both teams.',
   'I’ve watched football for sixty years. The best sound is a whole crowd clapping a good pass.',
   ['Clap for good play from both teams. That’s how a true fan shows respect.',
@@ -473,7 +473,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'I knit scarves in every team’s colours. Everyone deserves a warm neck!'],
   ['What makes a great fan?','Turning up, cheering loudly and being kind. Encourage your team when they’re losing, and applaud the other team’s great moments too.',
    'What shouldn’t fans do?','Shout at referees or players, or say unkind things. Football should feel safe and welcoming for everyone in the stands.']),
- folk('residential','lan','Lan','Match analyst','CHECKING MATCH NOTES',111.05,-88.5,{ch:'female',skin:2,clothing:'coast',age:'adult',body:'slim',look:{hair:'long'}},{pose:'bench',yaw:1.5708},
+ folk('residential','lan','Lan','Match analyst','CHECKING MATCH NOTES',135.55,-88.5,{ch:'female',skin:2,clothing:'coast',age:'adult',body:'slim',look:{hair:'long'}},{pose:'bench',yaw:1.5708},
   'A match analyst for a women’s team who counts passes, sprints and where shots come from.',
   'I analyse matches with numbers: passes, sprints and where shots come from.',
   ['Numbers can’t tell the whole story, but they help coaches ask good questions.',
@@ -521,7 +521,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'Small spaces make quick feet. That’s the best thing about street football.'],
   ['What is street football?','Football anywhere safe: a playground, a park or a cage court. Small spaces mean quick feet and quick thinking, and you agree the rules together.',
    'Is it safe to play in the street?','Only where there are no cars, like a park or a court, and with a grown-up’s OK. Safety first, then skills.']),
- folk('residential','mbali','Mbali','Five-a-side regular','READING BEFORE HER GAME',212.95,-86,{ch:'female',skin:7,clothing:'classic',age:'adult',look:{hair:'bun'}},{pose:'bench',yaw:-1.5708},
+ folk('residential','mbali','Mbali','Five-a-side regular','READING BEFORE HER GAME',184.95,-97,{ch:'female',skin:7,clothing:'classic',age:'adult',look:{hair:'bun'}},{pose:'bench',yaw:-1.5708},
   'A South African five-a-side player who remembers the first World Cup in Africa.',
   'In 2010, South Africa hosted the first World Cup in Africa. Spain won it.',
   ['Fans played the vuvuzela, a long plastic horn. You could hear it everywhere!',

@@ -13,21 +13,24 @@ for(const f of ['lib/town/world.ts','lib/town/westPark.ts']){const s=src(f);let 
  for(const m of s.matchAll(/(?<![\w.])bench\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)){if(/^x:number/.test(m[1]))continue;n++;
   const args=m[1].split(/,(?![^{[]*[}\]])/);assert.ok(args.length>=3,f+': bench call without a facing: bench('+m[1]+')');}
  assert.ok(n>=3,f+': found its bench calls ('+n+')');}
-assert.match(src('lib/town/world.ts'),/function bench\(x:number,z:number,face:BenchFace\)/,'bench() takes a required facing');
+assert.match(src('lib/town/world.ts'),/function bench\(x:number,z:number,face:BenchFace(,from\?:readonly \[number,number\])?\)/,'bench() takes a required facing');
 assert.match(src('lib/town/world.ts'),/m\.rotation\.y=yaw/,'the bench parts turn with the bench');
 // 2. the rule
 const near=(a,b,t=1)=>Math.abs(((a-b+540)%360)-180)<=t;
 const rule=(x,z)=>F.benchRule(x,z);
-for(const [x,z,want,what] of [[95,74,90,'11v11 (east)'],[175,74,270,'11v11 (west)'],[-3,-46.5,180,'7v7 (north)'],[5,-7,0,'futsal (south)'],[112,-129,90,'9v9 (east)'],[213,-86,270,'9v9 (west)'],[86,198,270,'volleyball (west)']]){
+for(const [x,z,want,what] of [[95,74,90,'11v11 (east)'],[175,74,270,'11v11 (west)'],[26,-46.5,180,'7v7 (north)'],[5,-7,0,'futsal (south)'],[135.5,-129,90,'9v9 (east)'],[185,-97,270,'9v9 (west)'],[86,198,270,'volleyball (west)']]){
  const r=rule(x,z);assert.ok(r,'rule finds something at '+x+','+z);assert.ok(near(deg(r.yaw),want),what+': yaw '+deg(r.yaw)+' want '+want);}
 {const r=rule(-185.7,104.6);assert.equal(r.target,'Lily Pond');}
+// benches3: a pitch counts only beside it (<= 12 m) and seen: the old 9v9 ring spots (27 m, across the street) get no pitch
+assert.equal(rule(112,-129),null,'27 m from the 9v9: no pitch');assert.equal(rule(36,-46.5)?.kind,'pitch','beside the 7v7');
+assert.equal(F.benchRule(26,-46.5,()=>true),null,'a blocked line to the pitch does not count');
 assert.equal(rule(518.6,-175.8),null,'open lawn far from everything: no pick (needs an override)');
 assert.equal(F.benchYaw(0,0,'N'),Math.PI);assert.equal(F.benchYaw(0,0,'S'),0);assert.equal(F.benchYaw(0,0,'E'),Math.PI/2);
 assert.ok(near(deg(F.benchYaw(76,-25,{toward:F.BENCH_SQUARE})),deg(Math.atan2(10,-11))));
 // 3. the islanders on island benches sit 5 cm forward of the seat, looking where the bench looks
 const {TOWNSFOLK_CAST}=loadTs('lib/town/townsfolkCast.ts');
-const SEATS={margit:[76,-25,{toward:F.BENCH_SQUARE}],kwame:[105,-25,{toward:F.BENCH_SQUARE}],wei:[15,-46.5,'auto'],pieter:[190,-51,'auto'],hiroshi:[83,-215,'N'],
- bisi:[112,-129,'auto'],lan:[111,-88.5,'auto'],mbali:[213,-86,'auto'],rohan:[95,125,'auto'],chidi:[122,200,'S'],losa:[103,200,'S'],seoyeon:[213,202,'S'],rodrigo:[208.5,208,'S']};
+const SEATS={margit:[76,-25,{toward:F.BENCH_SQUARE}],kwame:[105,-25,{toward:F.BENCH_SQUARE}],wei:[15,-46.5,'auto'],pieter:[190,-51,'SW'],hiroshi:[83,-215,'N'],
+ bisi:[135.5,-129,'auto'],lan:[135.5,-88.5,'auto'],mbali:[185,-97,'auto'],rohan:[95,125,'auto'],chidi:[122,200,'S'],losa:[103,200,'S'],seoyeon:[213,200,'S'],rodrigo:[208.5,208,'S']};
 for(const [id,[x,z,face]] of Object.entries(SEATS)){const n=TOWNSFOLK_CAST.find(c=>c.id===id||c.id.endsWith('-'+id)||c.name.toLowerCase()===id);assert.ok(n,'cast has '+id);
  const s=F.benchSeat(x,z,F.benchYaw(x,z,face));assert.ok(Math.hypot(n.x-s.x,n.z-s.z)<.01,id+' sits on the seat: '+n.x+','+n.z+' want '+s.x.toFixed(3)+','+s.z.toFixed(3));
  assert.ok(near(deg(n.workYaw??0),deg(s.yaw)),id+' looks where the bench looks: '+deg(n.workYaw??0)+' want '+deg(s.yaw));assert.equal(n.pose,'bench');}
