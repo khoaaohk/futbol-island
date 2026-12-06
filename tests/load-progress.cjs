@@ -86,5 +86,5 @@ console.log('load-progress: ok');
  assert.match(pre,/paceSlice\(w\.mode==='idle'\|\|ep,w\.mode==='idle'\?idlePaceMs\(\):ep\?eagerPaceMs\(\):PACE_MS,w\.mode==='idle'\);/,'only idle (title) slices are paced (the desktop fast path too); rc-lag9: + eager slices only with lag_eagerpace (dark)');assert.match(pre,/const ep=w\.mode==='eager'&&!fast&&eagerPaceOn\(\);/,'ep = eager + not fast + the dark switch');assert.match(pre,/const eagerPaceOn=\(\):boolean=>\{try\{return lagOn\('eagerpace'\);\}catch\{return false;\}\};/);assert.ok(!/data-moving/.test(pre.replace(/\/\/[^\n]*/g,'')),'no parallax wait');
  assert.match(pre,/w0\.hold=afterPaint\(\);void w0\.hold\.then\(\(\)=>w0\.wake\?\.\(\)\)/,'Play: the press feedback paints before the next slice');
  const lb=fs.readFileSync(path.join(base,'lib/loadBeacon.ts'),'utf8');assert.match(lb,/export const PINNED:readonly string\[\]=\[[^\]]*'fl:'[,\]]/,'fl: lines pinned in the readout');
- assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/bootMark\('town:frame0-end'\);beacon\(flSummary\(\)\);/,'fl:fast at frame 0');}
+ assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/bootMark\('town:frame0-end'\);(dlMark\('f0'\);\/\*[^*]*\*\/)?beacon\(flSummary\(\)\);/ /* rc-18: dl-area's dlMark('f0') sits between */,'fl:fast at frame 0');}
 console.log('load-progress: fastload-2 ok');
