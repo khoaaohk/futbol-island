@@ -75,6 +75,6 @@ ok('5. Town wiring: one quiet flag feeds the deep rest, the rest shadows and the
  assert(town.includes(",quietNear=restNear&&islandNpcs.stats.moving===0;"),'quiet = rest gate + no townsfolk moving near');
  assert(town.includes("!fishing.focused&&!heat.focused&&(coarse?restNear:quietNear);"),'foot rest: phones accept walking townsfolk, desktop keeps the quiet gate');
  assert(town.includes("footRest?IDLE_FOOT_AFTER_MS:undefined,quietNear);heat.setRest(idleFrame>0&&quietNear,idleFrame);"),"deep rest + rest shadows + the governor pacing");
- assert(town.includes("paused||Boolean(quiz?.quiz)||aimWaiting,idleFrame>0);"),'soft resolution only at a rest');});
+ assert(town.includes("paused||Boolean(quiz?.quiz)||aimWaiting,idleFrame>0,"),'soft resolution only at a rest');});
 
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('heat-offsets: all passed');

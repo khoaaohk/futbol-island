@@ -51,7 +51,7 @@ const SP=load('lib/town/jobs/bugSpecies.ts'),SI=load('lib/town/summitIsle.ts'),V
 // ---- 2. Wiring: existing materials only ----
 {const w=read('lib/town/world.ts');
  assert.match(w,/shared=m\.clone\(\);shared\.color\.set\(0xffffff\);shared\.vertexColors=true;patchMachineGlowPaint\(patchIslandWind\(shared\)\);/,'chunk paint material patched once, where it is made');
- assert.match(w,/updateWater:\(dt:number,still:boolean(,landStill:boolean=still[^)]*)?\)=>\{stepWaterTime\(dt,still(,landStill)?\);stepIslandWind\(dt,(still|landStill)\);(stepClothWind\(dt,(still|landStill)\);)?\}/,/* TABPX-DEC6: lag_tabwater passes a separate land flag (default = still) */'wind clock rides the water step (same still flag, rendered frames only)');/* Nov 28 2026: the comic cloth clock (clothWind.ts, uniforms only the comic look reads) may follow it in the same step */
+ assert.match(w,/updateWater:\(dt:number,still:boolean\)=>\{stepWaterTime\(dt,still\);stepIslandWind\(dt,still\);(stepClothWind\(dt,still\);)?\}/,'wind clock rides the water step (same still flag, rendered frames only)');/* Nov 28 2026: the comic cloth clock (clothWind.ts, uniforms only the comic look reads) may follow it in the same step */
  const block=w.slice(w.indexOf('// Island wind (Nov 8 2026'),w.indexOf('// Island wind (Nov 8 2026')+700);
  assert(!/new T\.(Mesh|InstancedMesh|\w*Material)\b/.test(block),'no mesh or material in the wind marking');
  assert.match(block,/shared\.has\(piece\.batch\.material\)/,'only plain-paint chunk pieces are marked');

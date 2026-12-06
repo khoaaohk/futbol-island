@@ -51,16 +51,19 @@ export function swimResForPage():number|null{
   return swimResTarget(window.location.search);}catch{return null;}
 }
 
-/** lag_fishres (FISHRES-DEC5.md, Dec 5 2026; DARK until a real iPhone runs it): the SECOND source of the same activity ratio cap
+/** lag_fishres (FISHRES-DEC5.md, Dec 5 2026; ON since Dec 6 2026 at 1.5, FLIPS-DEC6.md): the SECOND source of the same activity ratio cap
  *  (`SwimRes` is the generic cap-with-hold machinery; the water is source 1, the rod out is source 2). On the same device class, while
- *  the rod is out (cast -> waiting -> bite -> reel: `fishing.live`) the ratio is capped at 1.75 (`&lag_fishres=1`) or the given value
- *  (`&lag_fishres=1.5`, any 1 < v < 2); one switch 0.3 s after the rod comes out / goes away, never in the first seconds after load.
+ *  the rod is out (cast -> waiting -> bite -> reel: `fishing.live`) the ratio is capped at 1.5 (default / `&lag_fishres=1`) or the given
+ *  value (`&lag_fishres=1.75`, any 1 < v < 2; `=0` = off); one switch 0.3 s after the rod comes out / goes away, never in the first seconds after load.
  *  Town applies Math.min(water cap, fishing cap) and the lowest `want`; the swim behaviour is untouched. */
-export const FISH_RES_DEFAULT=1.75;
+/** Dec 6 2026: ON at 1.5 on the swimres class. Real iPhone XS, rod out: 24.4 -> 29.0 fps, 90 % of frames on the 33 ms beat (16 % at
+ *  2.0), the ratio back to normal on leaving with no hitch. `&lag_fishres=1.75` = the milder cap, `=0` = off. */
+export const FISH_RES_DEFAULT=1.5;
 export const ActivityRes=SwimRes;
 export function fishResTarget(q:string):number|null{
  let v:string|null=null;try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return null;v=p.get('lag_fishres');}catch{return null;}
- if(v==='1')return FISH_RES_DEFAULT;const n=v===null?NaN:Number(v);return Number.isFinite(n)&&n>1&&n<2?n:null;
+ const n=v===null?NaN:Number(v);if(Number.isFinite(n)&&n>1&&n<2)return n;
+ return lagOn('fishres',q)?FISH_RES_DEFAULT:null;
 }
 export function fishResForPage():number|null{
  try{const ua=navigator.userAgent||'',iphone=/iPhone|iPod/.test(ua);

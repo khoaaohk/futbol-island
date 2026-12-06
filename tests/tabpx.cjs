@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// lag_tabpx / lag_tabwater (Dec 6 2026, lib/graphics/tabPx.ts, _recovery-nov20/TABPX-DEC6.md): the tablet pixel budget maths (megapixels ->
+// lag_tabpx (Dec 6 2026, ON by default since Dec 6 2026; lag_tabwater removed the same day, FLIPS-DEC6.md; lib/graphics/tabPx.ts, _recovery-nov20/TABPX-DEC6.md): the tablet pixel budget maths (megapixels ->
 // ratio, both orientations, clamps, heat tiers), which devices are tablets, the URL switches, and that phones / desktops get the
 // same ratios with and without the switches. Run: node tests/tabpx.cjs
 'use strict';
@@ -48,35 +48,38 @@ ok('tablet = coarse + iPad / iPadOS-as-Mac-with-touch / Android with short side 
  for(const [w,h] of [[375,812],[390,844],[430,932],[440,956],[402,874]])assert.equal(T(IPHONE,w,h),false,'iPhone '+w);
  assert.equal(T(AND_PHONE,412,915),false);assert.equal(T(AND_TAB,412,915),false,'short side < 600');assert.equal(T(AND_TAB,800,1280,false),false,'not coarse');});
 
-ok('switches: off by default; lag_tabpx=1 defaults; lag_tabwater=1 alone = land budget + still water; MP overrides; lag=0 off',()=>{
+ok('switches: tabpx ON by default on tablets (Dec 6 2026); lag_tabpx=0 off; lag_tabwater is gone; MP overrides; lag=0 off',()=>{
  const d={ua:IPAD_MAC,coarse:true,w:820,h:1180,maxTouch:5},C=q=>JSON.stringify(P.tabPxConfig(d,q));
- assert.equal(C(''),'null');assert.equal(C('?lag_tabpx=0'),'null');assert.equal(C('?tabpx_land=2'),'null','an MP alone does not switch it on');
- assert.equal(C('?lag_tabpx=1'),JSON.stringify({land:1.35,water:.86,still:false}));
- assert.equal(C('?lag_tabwater=1'),JSON.stringify({land:1.35,water:.86,still:true}));
- assert.equal(C('?lag_tabpx=1&tabpx_land=1.94&tabpx_water=1.09'),JSON.stringify({land:1.94,water:1.09,still:false}));
- assert.equal(C('?lag_tabpx=1&tabpx_land=9&tabpx_water=-1'),JSON.stringify({land:1.35,water:.86,still:false}),'out of range ignored');
+ assert.equal(C(''),JSON.stringify({land:1.35,water:.86}),'ON by default (FLIPS-DEC6.md)');assert.equal(C('?lag_tabpx=0'),'null','the escape hatch: today');
+ assert.equal(C('?tabpx_land=2'),JSON.stringify({land:2,water:.86}),'an MP override works with the default');assert.equal(C('?lag_tabpx=0&tabpx_land=2'),'null');
+ assert.ok(!L.LAG_DEFAULT_OFF.includes('tabpx'));
+ assert.equal(C('?lag_tabpx=1'),JSON.stringify({land:1.35,water:.86}));
+ assert.equal(C('?lag_tabpx=0&lag_tabwater=1'),'null','lag_tabwater does nothing (removed Dec 6 2026)');assert.equal(C('?lag_tabwater=1'),C(''));assert.ok(!('tabStillWater' in P));
+ assert.equal(C('?lag_tabpx=1&tabpx_land=1.94&tabpx_water=1.09'),JSON.stringify({land:1.94,water:1.09}));
+ assert.equal(C('?lag_tabpx=1&tabpx_land=9&tabpx_water=-1'),JSON.stringify({land:1.35,water:.86}),'out of range ignored');
  assert.equal(C('?lag_tabpx=1&lag=0'),'null');
- assert.equal(JSON.stringify(P.tabPxConfig({ua:IPHONE,coarse:true,w:390,h:844,maxTouch:5},'?lag_tabpx=1&lag_tabwater=1')),'null');});
+ assert.equal(JSON.stringify(P.tabPxConfig({ua:IPHONE,coarse:true,w:390,h:844,maxTouch:5},'?lag_tabpx=1')),'null');});
 
-ok('the ladder on the iPad: 2.0 / 1.75 today -> 1.25 / 1.25 with the budget; water cap 1.0; tabwater keeps 1.25 in the water; beacon',()=>{
+ok('the ladder on the iPad: 2.0 / 1.75 today -> 1.25 / 1.25 with the budget; water cap 1.0; beacon',()=>{
  P.tabPxResetForTest(null);const today=[0,1,2,3,4].map(t=>JSON.stringify(Q.comicPhoneLadder(t,2)));
  assert.equal(today[0],JSON.stringify({sharp:2,moving:1.75}));
- P.tabPxResetForTest({land:1.35,water:.86,still:false},1180,730);
+ P.tabPxResetForTest({land:1.35,water:.86},1180,730);
  assert.equal([0,1,2,3,4].map(t=>{const r=Q.comicPhoneLadder(t,2);return r.sharp+'/'+r.moving;}).join(' '),'1.25/1.25 1.25/1.25 1.125/1.125 1/1 1/1');
  assert.equal(P.tabWaterCap(0),1);assert.equal(P.tabLandCap(0),1.25);assert.equal(P.tabPxBeacon(2),'tabpx:1.25 1 1.35 1180x730');
- P.tabPxResetForTest({land:1.35,water:.86,still:true},820,1180);assert.equal(P.tabWaterCap(0),Infinity);assert.equal(P.tabStillWater(),true);assert.equal(P.tabPxBeacon(2),'tabpx:1.125 1.125 1.22 820x1180 still');
+ P.tabPxResetForTest({land:1.35,water:.86},820,1180);assert.equal(P.tabWaterCap(0),1);assert.equal(P.tabPxBeacon(2),'tabpx:1.125 1 1.22 820x1180');
  // a tablet at dpr 1.5 (Android): never above today's
- P.tabPxResetForTest({land:1.35,water:.86,still:false},600,960);const r=Q.comicPhoneLadder(0,1.5);assert.equal(r.sharp,1.5);assert.ok(r.moving<=1.5);
+ P.tabPxResetForTest({land:1.35,water:.86},600,960);const r=Q.comicPhoneLadder(0,1.5);assert.equal(r.sharp,1.5);assert.ok(r.moving<=1.5);
  P.tabPxResetForTest(null);});
 
 ok('phones (375x812, 390x844, 430x932, 440x956 @3) and desktops: identical ratios with and without the switches',()=>{
- const phones=[[375,812],[390,844],[430,932],[440,956]];const q='?lag_tabpx=1&lag_tabwater=1&tabpx_land=0.5&tabpx_water=0.3';
+ const phones=[[375,812],[390,844],[430,932],[440,956]];for(const q of ['','?lag_tabpx=1&tabpx_land=0.5&tabpx_water=0.3']){/* '' = the default (tabpx ON since Dec 6 2026) */
  for(const [w,h] of phones)for(const [cw,ch] of [[w,h],[h,w]]){
   const cfg=P.tabPxConfig({ua:IPHONE,coarse:true,w,h,maxTouch:5},q);assert.equal(cfg,null);
   P.tabPxResetForTest(null);const off=[0,1,2,3,4].map(t=>JSON.stringify(Q.comicPhoneLadder(t,3)));
   P.tabPxResetForTest(cfg,cw,ch);const on=[0,1,2,3,4].map(t=>JSON.stringify(Q.comicPhoneLadder(t,3)));
-  assert.equal(on.join(),off.join(),`${cw}x${ch}`);assert.equal(P.tabLandCap(0),Infinity);assert.equal(P.tabWaterCap(0),Infinity);assert.equal(P.tabStillWater(),false);assert.equal(P.tabPxBeacon(3),'');}
+  assert.equal(on.join(),off.join(),`${cw}x${ch}`);assert.equal(P.tabLandCap(0),Infinity);assert.equal(P.tabWaterCap(0),Infinity);assert.equal(P.tabPxBeacon(3),'');}
  for(const [ua,w,h,coarse,mt] of [[WIN,1920,1080,false,0],[IPAD_MAC,1512,982,false,0],[AND_PHONE,412,915,true,5]])assert.equal(P.tabPxConfig({ua,coarse,w,h,maxTouch:mt},q),null);
+ }
  P.tabPxResetForTest(null);});
 
 if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\ntabpx: all passed');

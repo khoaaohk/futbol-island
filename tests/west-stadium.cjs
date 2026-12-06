@@ -471,7 +471,7 @@ console.log('west stadium phase 2: ok');
  assert.equal(N.STADIUM_NIGHT.value,1,'night blend reaches the stadium');assert.equal(lens.material.emissiveIntensity,2.1);assert(glow.visible&&glow.material.opacity>0);
  for(const [dz,y] of [[30,0],[55,0],[0,50]]){fields.updateLighting('night',cam,null,.2,true,false,{x:S.x,y,z:S.z-S.bowlL/2-dz});assert.equal(pool.userData.active,'stadium','still lit '+dz+' m outside the bowl / flying at '+y+' m');}
  fields.updateLighting('night',cam,null,.2,true,false,{x:S.x,y:0,z:S.z-S.bowlL/2-90});assert.notEqual(pool.userData.active,'stadium','far from the stadium releases the pool');
- for(let i=0;i<400;i++)fields.updateLighting('day',cam,null,1/30);assert.equal(N.STADIUM_NIGHT.value,0);assert(!glow.visible);assert.equal(pool.visible,false);
+ for(let i=0;i<400;i++)fields.updateLighting('day',cam,null,1/30);assert.equal(N.STADIUM_NIGHT.value,0);assert(!glow.visible);/* lag_nightwarm is ON (11dc57ae7): the pool may stay in the light set by day, but at zero intensity (the shader guard skips it) */assert(!pool.visible||pool.children.filter(o=>o.isLight).every(l=>l.intensity===0),'the stadium pool adds no light by day');
  fields.dispose();console.log('west stadium night lighting: ok');}
 
 // 7. Night lights (Nov 13 2026, owner: "make the stadium look alive at night", stadiumLights.ts): roof lamps in the roof meshes,

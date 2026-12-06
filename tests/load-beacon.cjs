@@ -24,6 +24,8 @@ ok('rc-lag3: nb: lines (lag_noblock skip / wait / block) are kept after the 30 s
  assert.deepEqual(B.readBeacon(s).steps.map(x=>x[0]).slice(-3),['nb:skip 4 312','nb:block ocean essential','vs:fallback unstable']);/* + vsync2's vs: lines (rate re-measures / fallbacks can come minutes in; capped by frameCap.ts) */});
 ok('Dec 5: fps60: and cw: lines (switches on only) are kept after the 30 s marks; other late lines still are not',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('alive:30s',30000,s);B.beacon('fps60:on p95 9.1',84000,s);B.beacon('fps60:sw 60 30 area 34',90000,s);B.beacon('cw:waves 1 files 80 idle 2ms',95000,s);B.beacon('fps60x',96000,s);B.beacon('late',99000,s);
  assert.deepEqual(B.readBeacon(s).steps.map(x=>x[0]).slice(-3),['fps60:on p95 9.1','fps60:sw 60 30 area 34','cw:waves 1 files 80 idle 2ms']);});
+ok('Dec 6: tabpx: lines (tablets: lag_tabpx ON by default since Dec 6 2026; a rotation re-sends one) are kept after the 30 s marks',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('alive:30s',30000,s);B.beacon('tabpx:1.125 1 1.22 820x1180',60000,s);B.beacon('late',99000,s);
+ assert.deepEqual(B.readBeacon(s).steps.map(x=>x[0]).slice(-1),['tabpx:1.125 1 1.22 820x1180']);});
 ok('recording stops after alive:30s',()=>{B.beaconResetForTest();const s=mem();B.beacon('play',0,s);B.beacon('alive:30s',30000,s);B.beacon('late',40000,s);
  assert.equal(B.readBeacon(s).steps.at(-1)[0],'alive:30s');});
 ok('never throws when storage throws or is missing',()=>{B.beaconResetForTest();const bad={getItem(){throw new Error('x');},setItem(){throw new Error('QuotaExceeded');}};

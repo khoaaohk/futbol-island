@@ -107,7 +107,10 @@ function ballAt(J:JuggleClip,c:number,side:number,o:V3){
 }
 /** (night2) the stall's cushion: the foot (and the ball on it) gives STALL.dip m as the ball lands, back up over STALL.w s (smooth: the
  *  ball arrives falling, the foot is moving down with it at the catch: -dip*pi/w m/s) */
-export const STALL={dip:.015,w:.55,/** balance wobble of the arms while the ball rests (rad, Hz) */wob:.13,hz:1.1};
+// (moves-truth, Dec 6) the ankle TARGET gives STALL.foot x the dip: the solved rig lags the target in the dip, so with 1x the drawn laces
+//  sank only ~9.6 mm while the ball sank 15 mm (the boot pressed 6.4 mm into the ball at the deepest point, p .09 / .59; ratchet 1.4 mm).
+//  1.5x keeps the laces under the ball the whole hold (drawn gap -1.8 .. +1.8 mm) and the ball keeps its 15 mm cushion.
+export const STALL={dip:.015,w:.55,foot:1.5,/** balance wobble of the arms while the ball rests (rad, Hz) */wob:.13,hz:1.1};
 const stallDip=(s:number)=>s>=STALL.w?0:-STALL.dip*Math.sin(Math.PI*s/STALL.w);
 const tmpB:V3={x:0,y:0,z:0};
 /** One leg's ankle target at cycle time c: through its contacts, hovering (same-foot) or planted (another touch in between). */
@@ -130,9 +133,9 @@ function legAt(J:JuggleClip,c:number,side:number,σL:number,o:TrickLeg):number{
   else{o.x=σL*REST.x;o.y=REST.y;o.z=REST.z;o.toe=0;}
   crossLeg(J,c,side,σL,o);return o.y;}
  // (night2) after a stall touch the foot holds the contact pose (with the cushion dip) for the hold, then leaves as after a touch
- const HA=A.hold??0;if(HA>0&&s<HA){o.x=kA.x;o.y=kA.y+stallDip(s);o.z=kA.z;o.toe=kA.toe;return o.y;}
+ const HA=A.hold??0;if(HA>0&&s<HA){o.x=kA.x;o.y=kA.y+stallDip(s)*STALL.foot;o.z=kA.z;o.toe=kA.toe;return o.y;}
  // into a stall the foot arrives moving DOWN with the ball (the catch: -dip*pi/w m/s), not up through it
- const vB2=B.hold?-STALL.dip*Math.PI/STALL.w:vB;
+ const vB2=B.hold?-STALL.dip*STALL.foot*Math.PI/STALL.w:vB;
  // same foot again: hover low and a little back while the ball is up
  const h=(D-HA)/2,hy=HOVER.y,hz=HOVER.z,hx=σL*HOVER.x;
  const sh=s-HA;

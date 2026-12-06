@@ -1,4 +1,6 @@
-/** lag_tabpx + lag_tabwater (TABPX-DEC6.md, Dec 6 2026; both DARK: lib/lagSwitches.ts LAG_DEFAULT_OFF).
+/** lag_tabpx (TABPX-DEC6.md, Dec 6 2026). ON by default since Dec 6 2026 (FLIPS-DEC6.md: real iPad A16, every activity >= 29 fps at
+ *  heat tier 0, swim 12 -> 30, fishing 14 -> 30); `&lag_tabpx=0` restores today's ladder. lag_tabwater (the land ratio held in still
+ *  water) was REMOVED the same day: the real iPad showed no fps gain (23.4 fps at 1.25 with still water) and the water looked flat.
  *  The real iPad (A16, 1180x730 CSS landscape, dpr 2; REAL-IPAD-NIGHT-DEC5.md shifts 1-2) draws today's tablet path at 2.0 standing /
  *  1.75 moving (3.45 / 2.64 MP): fly 23 fps, swim 12, fishing 14, heat tier 0 -> 3. Fixed-ratio sweep: 1.25 (1.35 MP) holds every land
  *  activity at 29.3-30 fps with tier 0; water needs 1.0 (0.86 MP) for 30 (or 1.25 with the still water of the hot tiers).
@@ -7,8 +9,6 @@
  *    ratio = sqrt(MP / CSS viewport area), floored to 1/16, clamped 1.0-2.0, and NEVER above today's rung (min with the ladder).
  *  The heat governor still steps down from the budget (TABPX_TIER_STEP per tier, same 1.0 floor) and lag_px / swimres / fishres
  *  compose (each is a min). `&res=` (a fixed ratio) wins over all of it, as today.
- *  lag_tabwater: the tablet keeps the LAND budget ratio in the water and draws the still water of the hot tiers instead (no wave /
- *  ripple animation, no glitter / caustics, still ponds; Town decides which effects; the list is in TABPX-DEC6.md).
  *  TABLET = coarse pointer (touch-first) AND lib/analytics/deviceFamily.ts says ipad / ipad_large / android_tablet: iPad UA or iPadOS
  *  reporting as a Mac with touch (maxTouchPoints > 1), or an Android UA whose screen short side is >= 600 CSS px. Never an iPhone, an
  *  Android phone (short side < 600), or a desktop / laptop (fine pointer, or no iPad / Android UA). */
@@ -33,14 +33,14 @@ export function tabRatio(mp:number,cssW:number,cssH:number,tier=0):number{
  return Math.max(TABPX_MIN,Math.min(TABPX_MAX,q16(base*TABPX_TIER_STEP[t])));
 }
 export const tabMp=(cssW:number,cssH:number,ratio:number)=>Math.round(cssW*cssH*ratio*ratio/1e4)/100;
-export type TabCfg={land:number;water:number;still:boolean};
+export type TabCfg={land:number;water:number};
 const mpArg=(v:string|null,d:number)=>{const n=v===null?NaN:Number(v);return Number.isFinite(n)&&n>=TABPX_MP_RANGE[0]&&n<=TABPX_MP_RANGE[1]?n:d;};
-/** The switches for a tablet: null = off (not a tablet, or neither lag_tabpx=1 nor lag_tabwater=1, or lag=0). lag_tabwater alone
- *  implies the land budget (it keeps the land ratio in the water). `&tabpx_land=` / `&tabpx_water=` (MP) only with a switch on. */
+/** The switch for a tablet: null = off (not a tablet, or lag_tabpx=0, or lag=0). lag_tabpx is ON by default (Dec 6 2026).
+ *  `&tabpx_land=` / `&tabpx_water=` (MP) only with the switch on. */
 export function tabPxConfig(d:TabDevice,q:string):TabCfg|null{
- if(!isTablet(d))return null;const px=lagOn('tabpx',q),still=lagOn('tabwater',q);if(!px&&!still)return null;
+ if(!isTablet(d)||!lagOn('tabpx',q))return null;
  let p:URLSearchParams;try{p=new URLSearchParams(q);}catch{p=new URLSearchParams();}
- return {land:mpArg(p.get('tabpx_land'),TABPX_LAND_MP),water:mpArg(p.get('tabpx_water'),TABPX_WATER_MP),still};
+ return {land:mpArg(p.get('tabpx_land'),TABPX_LAND_MP),water:mpArg(p.get('tabpx_water'),TABPX_WATER_MP)};
 }
 /** Today's rung under the budget: both numbers capped at the land budget ratio (no moving step below today's). */
 export function tabClampRung(r:{sharp:number;moving:number},cap:number){return cap===Infinity?r:{sharp:Math.min(r.sharp,cap),moving:Math.min(r.moving,cap)};}
@@ -60,14 +60,12 @@ export function tabPxPage():TabCfg|null{
 export function tabPxViewport(w:number,h:number){vw=w;vh=h;}
 /** The land ratio cap at `tier` (Infinity = no budget: not a tablet / switches off / no viewport yet). */
 export function tabLandCap(tier=0):number{const c=tabPxPage();if(!c)return Infinity;const [w,h]=viewport();return w>0&&h>0?tabRatio(c.land,w,h,tier):Infinity;}
-/** The water ratio cap at `tier` (Infinity under lag_tabwater: the land ratio holds in the water). */
-export function tabWaterCap(tier=0):number{const c=tabPxPage();if(!c||c.still)return Infinity;const [w,h]=viewport();return w>0&&h>0?Math.min(tabRatio(c.water,w,h,tier),tabRatio(c.land,w,h,tier)):Infinity;}
-/** lag_tabwater on this tablet: the still water. */
-export const tabStillWater=():boolean=>!!tabPxPage()?.still;
-/** Beacon `tabpx:<land ratio> <water ratio> <land MP drawn> <w>x<h>` (water ratio = land under lag_tabwater); '' when off. */
+/** The water ratio cap at `tier` (Infinity = no budget). */
+export function tabWaterCap(tier=0):number{const c=tabPxPage();if(!c)return Infinity;const [w,h]=viewport();return w>0&&h>0?Math.min(tabRatio(c.water,w,h,tier),tabRatio(c.land,w,h,tier)):Infinity;}
+/** Beacon `tabpx:<land ratio> <water ratio> <land MP drawn> <w>x<h>`; '' when off. */
 export function tabPxBeacon(top:number):string{
  const c=tabPxPage();if(!c)return '';const [w,h]=viewport();if(!(w>0&&h>0))return '';
  const land=Math.min(top,tabLandCap(0)),water=Math.min(land,tabWaterCap(0));
- return `tabpx:${land} ${water} ${tabMp(w,h,land)} ${Math.round(w)}x${Math.round(h)}${c.still?' still':''}`;
+ return `tabpx:${land} ${water} ${tabMp(w,h,land)} ${Math.round(w)}x${Math.round(h)}`;
 }
 export function tabPxResetForTest(c:TabCfg|null|undefined=undefined,w=0,h=0){cfg=c;vw=w;vh=h;}

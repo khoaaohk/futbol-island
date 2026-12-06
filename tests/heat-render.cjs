@@ -13,12 +13,15 @@ function load(file){file=path.resolve(__dirname,'..',file);if(cache.has(file))re
 // 1. Spot pool
 {const scene=new T.Scene(),fields=load('lib/town/fields.ts').buildFormatFields(scene),venues=load('lib/town/venues.ts').VENUES,camera=new T.PerspectiveCamera(50,1,.1,500);
  const pool=scene.getObjectByName('field-floodlight-pool'),v=venues[0];camera.position.set(v.x+20,30,v.z+30);camera.lookAt(v.x,0,v.z);camera.updateMatrixWorld();
- for(const mode of ['day','sunset']){fields.updateLighting(mode,camera,null,1/30,true);assert.equal(pool.visible,false,`${mode}: pool out of the shader`);}
+ // lag_nightwarm is ON by default (push 10, 11dc57ae7): the pool then stays in every light set by day on purpose, at intensity 0 (the shader
+ // guard skips it). "Out of day shaders" = hidden (nightwarm off) or, with nightwarm, visible but every spot at zero intensity.
+ const dayOut=()=>!pool.visible||pool.children.filter(o=>o.isLight).every(l=>l.intensity===0);
+ for(const mode of ['day','sunset']){fields.updateLighting(mode,camera,null,1/30,true);assert(dayOut(),`${mode}: pool out of the shader`);}
  fields.updateLighting('night',camera,null,.2,true,false,{x:v.x,y:(v.elevation??0)+.105,z:v.z});assert.equal(pool.visible,true,'night: pool in the shader');
  fields.setIsolated(true);fields.updateLighting('night',camera,v.id,.2,true);assert.equal(pool.visible,true,'night lesson: zero intensity but no shader switch');
  assert(pool.children.filter(o=>o.isLight).every(l=>l.intensity===0));fields.setIsolated(false);
  fields.updateLighting('day',camera,null,1/30);assert.equal(pool.visible,true,'still visible while night fades');
- for(let i=0;i<400;i++)fields.updateLighting('day',camera,null,1/30);assert.equal(pool.visible,false,'hidden once the fade settles');
+ for(let i=0;i<400;i++)fields.updateLighting('day',camera,null,1/30);assert(dayOut(),'hidden once the fade settles');
  fields.dispose();}
 
 // 2. Dynamic shadow culling
@@ -58,9 +61,9 @@ assert.match(fs.readFileSync(path.join(__dirname,'..','components/Town.tsx'),'ut
  let back=0;for(;t<66+SHARP_SETTLE_MS+100;t+=33){const r=m.update(t,false);if(r)back=r;}assert.equal(back,2,'sharp after the settle time');
  assert.equal(m.update(t+=33,true),1.5);assert.equal(m.update(t+=33,false,true),2,'menus/quizzes are sharp at once');
  const j=new MotionResolution(2,true);let switches=0;for(let k=0;k<5000;k+=33){if(j.update(k,Math.floor(k/100)%2===0))switches++;}assert.equal(switches,1,'jittery move/still input never thrashes back to sharp');assert.equal(j.ratio,1.5);
- const town=fs.readFileSync(path.join(__dirname,'..','components/Town.tsx'),'utf8').replace(/noBlockBegin\(renderer\);try\{renderer\.render\(scene,camera\);\}finally\{noBlockEnd\(renderer\);\}(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?/,'renderer.render(scene,camera);')/* rc-lag3: lag_noblock's wrapper around the island render (noBlockPrograms.ts) */.replace(/comicDepthSoft\.value=[^;]*;(?:\/\*(?:[^*]|\*(?!\/))*\*\/)*lowChaseBegin\([^;]*\);(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?/,'').replace('renderer.render(scene,camera);lowChaseEnd(camera);','renderer.render(scene,camera);')/* comic-look per-frame touches (comicLook.ts: depth softness, ?cam=low): cosmetic, not a second render */;
+ const town=fs.readFileSync(path.join(__dirname,'..','components/Town.tsx'),'utf8').replace(/noBlockBegin\(renderer\);try\{renderer\.render\(scene,camera\);\}finally\{noBlockEnd\(renderer\);\}(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?/,'renderer.render(scene,camera);')/* rc-lag3: lag_noblock's wrapper around the island render (noBlockPrograms.ts) */.replace(/comicDepthSoft\.value=[^;]*;(?:\/\*(?:[^*]|\*(?!\/))*\*\/)*lowChaseBegin\([^;]*\);(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?/,'').replace('renderer.render(scene,camera);lowChaseEnd(camera);','renderer.render(scene,camera);')/* load-warm per-frame bookkeeping (warmQ / loadWarmFrameStart: a pending-program queue tick, not a second render) */.replace(/(?:const wtF=[^;]*;(?:\/\*(?:[^*]|\*(?!\/))*\*\/)*)?warmQ\?\.frameStart\(\);loadWarmFrameStart\([^;]*;(?:\/\*(?:[^*]|\*(?!\/))*\*\/)*/,'')/* comic-look per-frame touches (comicLook.ts: depth softness, ?cam=low): cosmetic, not a second render */;
  assert.match(town,/new MotionResolution\(quality\.pixelRatio,dynamicResolutionEnabled\(/,'Town builds the helper from the existing quality cap');
- assert.match(town,/motionResolution\.update\(now,viewMoved\|\|Math\.hypot\(velocity\.x,velocity\.z\)>\.1\|\|Boolean\(learning&&!quiz\?\.quiz\),paused\|\|Boolean\(quiz\?\.quiz\)\|\|aimWaiting,idleFrame>0\)/,'moving = camera/player/live view; menus, quizzes and aim are sharp');
+ assert.match(town,/motionResolution\.update\(now,viewMoved\|\|Math\.hypot\(velocity\.x,velocity\.z\)>\.1\|\|Boolean\(learning&&!quiz\?\.quiz\)(?:\|\|fishActive&&fishing\.live)?(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?,paused\|\|Boolean\(quiz\?\.quiz\)\|\|aimWaiting,idleFrame>0[,)]/,'moving = camera/player/live view; menus, quizzes and aim are sharp');
  assert.match(town,/if\(resolution\)\{renderer\.setPixelRatio\(resolution\);renderer\.setViewport\([^)]*\);\}\n(?:[^\n]*\n){0,14}[^\n]*?heat\.beforeRender\(location[^\n]*?\);renderer\.render\(scene,camera\)/,'switch happens at the frame boundary right before drawing (only the cosmetic per-frame poses between: the stadium feed, the train bonk, the tunnel walk camera / light / bump, a tumble)');
  // Only cosmetic per-frame touches sit between the switch and the draw (stadium feed into its own target, tumble / bump poses): no second main-scene render.
  const tail=town.slice(town.indexOf('if(resolution){renderer.setPixelRatio(resolution)')),gap=tail.slice(0,tail.indexOf('renderer.render(scene,camera)'));

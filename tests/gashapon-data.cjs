@@ -57,7 +57,9 @@ await ok('Konbini pairs: flush against the shopfront, on the side OPPOSITE the v
 await ok('Arcade pair: inside the room, clear of every cabinet, prop collider, bench and the exit',()=>{
  const {arcadeCabinets}=load('lib/arcade/arcadeCatalog.ts');
  const boxes=[...read('lib/arcade/arcadeRoomProps.ts').matchAll(/\{x:(-?[\d.]+),z:(-?[\d.]+),halfX:([\d.]+),halfZ:([\d.]+)/g),...read('lib/arcade/arcadeRoomScene.ts').matchAll(/\{x:(-?[\d.]+),z:(-?[\d.]+),halfX:([\d.]+),halfZ:([\d.]+)/g)].map(m=>m.slice(1).map(Number));
- assert(boxes.length>=5,'found the room colliders');
+ // The prize counter + shelf colliders and the pair's own machines are computed in arcadeRoomProps.ts now (prizePoint / GASHA_STYLE_SIZE, 810001e75), so
+ // only the literal boxes remain for the regex: 3 in arcadeRoomProps.ts (-10,-1 / -12,8 / 12.6,9.6) + 1 in arcadeRoomScene.ts. The counter box is pushed below.
+ assert(boxes.length>=4,'found the room colliders');
  boxes.push([13,-2,3.6,3.6]);// the prize counter + shelf (placed by a rotation in arcadeRoomProps.ts), a generous box
  for(const g of byZone('arcade')){
   for(const p of corners(g,true))assert(p.x>-13.7&&p.x<13.7&&p.z>-10.7&&p.z<11.1,`${g.id} on the floor (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);

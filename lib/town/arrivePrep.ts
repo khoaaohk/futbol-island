@@ -41,6 +41,13 @@ export function stadPreMode(q?:string):0|1|2{if(!lagOn('stadpre',q))return 0;let
  try{return new URLSearchParams(s).get('lag_stadpre')==='2'?2:1;}catch{return 1;}}
 /** Is this map destination a beach (beachpre)? Exported for tests. */
 export function beachDest(to:string){return BEACH_STATIONS.includes(to)||BEACH_DEST.test(to);}
+/** roomslice (Dec 6 2026, real XS shift 4): `&lag_beachpre=` level: 0 off, 1 = the beach STATIONS only (West Beach visible worst 586-602
+ *  -> 50-95 ms behind a 1.3-2.4 s pill), 2 = the Dec 5 set (stations + the beach pitches / Cay / coast: the futsal pitch only gained
+ *  0.4-1.7 s of pill there, its ~560 ms cut frame stayed). */
+export function beachPreMode(q?:string):0|1|2{if(!lagOn('beachpre',q))return 0;let s=q;if(s===undefined)try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
+ try{return new URLSearchParams(s).get('lag_beachpre')==='2'?2:1;}catch{return 1;}}
+/** Does beachpre prepare this map trip? =1 stations only, =2 every beach destination. Exported for tests. */
+export function beachPreFor(to:string,q?:string){const m=beachPreMode(q);return m===2?beachDest(to):m===1&&BEACH_STATIONS.includes(to);}
 
 type R=T.WebGLRenderer;
 type Prog=object;
@@ -95,7 +102,10 @@ export function createDestWarm(renderer:R,scene:T.Scene,camera:T.Camera,x:number
 }
 
 type Job={step:(ms:number)=>boolean};
-type Trip={to:string;tag:'bp'|'sp';cap:number;t0:number;tHold:number;tPrep:number;jobs:Job[];k:number;max:number;commit:()=>void;capped:boolean;after:number;frames:number[];warm:ReturnType<typeof createDestWarm>|null};
+type Trip={to:string;tag:'bp'|'sp';cap:number;t0:number;tHold:number;tPrep:number;jobs:Job[];k:number;max:number;commit:()=>void;capped:boolean;after:number;frames:number[];warm:ReturnType<typeof createDestWarm>|null;
+ /** roomslice (stadpre=2): the prep started at the map tap; false until the pack hold released the commit (no cut before it) */ready?:boolean;
+ /** stadpre=2 early start: the warm options + destination for the second pass after the hold (objects that came with the packs), the
+  *  slices + items done during the hold */again?:{x:number;z:number;o:WarmOpts}|null;early?:{k:number;w:number}};
 let trip:Trip|null=null,ports:{renderer:R;scene:T.Scene;camera:T.Camera}|null=null;
 /** Town: the renderer / scene / camera the destination warm uses (null = none: nothing to prepare, the commit runs at the next tick). */
 export function arrivePorts(p:typeof ports){ports=p;}
@@ -106,8 +116,17 @@ export function arrivePorts(p:typeof ports){ports=p;}
  * teleport) when done or after PREP_CAP_MS.
  */
 export function wrapTravel(to:string,dest:{x:number;z:number}|null,commit:()=>void):()=>void{
- const sp2=to==='stadium'&&stadPreMode()===2;if(!sp2&&!(beachPreOn()&&beachDest(to)))return commit;
+ const sp2=to==='stadium'&&stadPreMode()===2;if(!sp2&&!beachPreFor(to))return commit;
  const t0=performance.now();areaPillHold(true);
+ if(sp2){/* roomslice (Dec 6 2026, real XS shift 4: `sp:stadium h1290-2740 p1202-1227 .. l2/l11/l13 .. x`): the settle started only after
+   the pack hold (h), then always hit SP2_CAP_MS: pill 4-6 s. Now it starts AT THE MAP TAP and runs during the hold; the hold's commit
+   then runs a short second pass (objects that came with the packs) and the cut, capped SP2_CAP_MS after the hold as before. */
+  const o:WarmOpts={settle:true,names:SP2_NAMES,first:SP2_FIRST};const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,o):null;
+  const mine:Trip={to,tag:'sp',cap:SP2_CAP_MS,t0,tHold:t0,tPrep:t0,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm,ready:false,again:dest&&ports?{x:dest.x,z:dest.z,o}:null};
+  trip=mine;
+  return ()=>{if(trip!==mine){commit();return;}/* replaced by a later trip: as without the switch */
+   const now=performance.now();areaPillHold(true);mine.tHold=now;mine.tPrep=now;mine.early={k:mine.k,w:mine.warm?.items??0};mine.k=0;mine.ready=true;};
+ }
  return ()=>{const now=performance.now();const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,sp2?{settle:true,names:SP2_NAMES,first:SP2_FIRST}:{settle:true}):null;
   areaPillHold(true);trip={to,tag:sp2?'sp':'bp',cap:sp2?SP2_CAP_MS:PREP_CAP_MS,t0,tHold:now,tPrep:now,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm};};
 }
@@ -117,6 +136,11 @@ let lastNow=0;
 export function arriveTick(now:number){
  const dtMs=lastNow?now-lastNow:0;lastNow=now;const t=trip;if(!t)return;
  if(t.after>=0){t.frames.push(Math.round(dtMs));if(++t.after>=AFTER_FRAMES)finish(t);return;}
+ if(t.ready===false){/* stadpre=2, during the pack hold: slices only (no cut before the hold releases the commit) */if(!t.jobs.length)return;const s0=performance.now();let all=true;
+  for(const j of t.jobs){const left=PREP_SLICE_MS-(performance.now()-s0);if(left<=0){all=false;break;}let ok=false;try{ok=j.step(left);}catch{ok=true;}if(!ok)all=false;}
+  const ms=performance.now()-s0;t.k++;if(ms>t.max)t.max=ms;if(all)t.jobs=[];/* done early: the pass after the hold re-checks */return;}
+ if(t.ready===true&&t.again&&ports){/* the second pass after the hold: new objects (packs) issued, every near program settled again */const a=t.again;t.again=null;
+  const w=createDestWarm(ports.renderer,ports.scene,ports.camera,a.x,a.z,a.o);t.warm=w;t.jobs=[w];}
  const s0=performance.now();let done=true;
  for(const j of t.jobs){const left=PREP_SLICE_MS-(performance.now()-s0);if(left<=0){done=false;break;}let ok=false;try{ok=j.step(left);}catch{ok=true;}if(!ok)done=false;}
  const ms=performance.now()-s0;t.k++;if(ms>t.max)t.max=ms;
@@ -127,7 +151,7 @@ export function arriveTick(now:number){
 }
 function finish(t:Trip){
  trip=null;areaPillHold(false);
- beacon(`${t.tag}:${t.to} h${Math.round(t.tHold-t.t0)} p${Math.round(t.tPrep-t.tHold)} k${t.k} m${Math.round(t.max)} w${t.warm?.items??0} l${t.warm?.left??-1} f${t.frames.join(',')}${t.capped?' x':''}`.slice(0,72));
+ beacon(`${t.tag}:${t.to} h${Math.round(t.tHold-t.t0)} p${Math.round(t.tPrep-t.tHold)} k${t.k} m${Math.round(t.max)} w${(t.early?.w??0)+(t.warm?.items??0)} l${t.warm?.left??-1}${t.early?` e${t.early.k}`:''} f${t.frames.join(',')}${t.capped?' x':''}`.slice(0,72));
 }
 /** Tests. */
 export function arriveResetForTest(){trip=null;ports=null;}

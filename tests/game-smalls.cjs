@@ -71,11 +71,11 @@ ok('3 lag_swimres: class + state -> ratio table; other classes untouched; ON at 
  const off=new S.SwimRes(null,0);assert.equal(off.cap(1e6,true),Infinity,'other classes / switch off: no cap');assert.equal(off.want,Infinity);
  assert.match(town,/idleFrame>0,(?:Math\.min\()?swimRes\.cap\(now,swimResWater\(water\.state\.phase\)\)/);assert.ok(town.includes('new SwimRes(swimResForPage(),performance.now())'));
 });
-ok('4 lag_fishres (DARK): class + state -> ratio table for both sources; rod out only; swim unchanged',()=>{
- assert.ok(L.LAG_DEFAULT_OFF.includes('fishres'));
- assert.equal(S.fishResTarget(''),null,'DARK: no query, no cap');assert.equal(S.fishResTarget('?lag_fishres=1'),1.75);assert.equal(S.fishResTarget('?lag_fishres=1.5'),1.5);
- assert.equal(S.fishResTarget('?lag_fishres=0'),null);assert.equal(S.fishResTarget('?lag_fishres=2.5'),null);assert.equal(S.fishResTarget('?lag_fishres=1&lag=0'),null);
- assert.equal(S.FISH_RES_DEFAULT,1.75);assert.equal(S.swimResTarget(''),1.5,'swim default unchanged');
+ok('4 lag_fishres (ON at 1.5 since Dec 6 2026): class + state -> ratio table for both sources; rod out only; swim unchanged',()=>{
+ assert.ok(!L.LAG_DEFAULT_OFF.includes('fishres'));
+ assert.equal(S.fishResTarget(''),1.5,'ON at 1.5 (Dec 6 2026)');assert.equal(S.fishResTarget('?lag_fishres=1'),1.5);assert.equal(S.fishResTarget('?lag_fishres=1.75'),1.75,'the milder cap');assert.equal(S.fishResTarget('?lag_fishres=1.5'),1.5);
+ assert.equal(S.fishResTarget('?lag_fishres=0'),null,'the escape hatch');assert.equal(S.fishResTarget('?lag_fishres=2.5'),1.5,'out of range: the default');assert.equal(S.fishResTarget('?lag_fishres=1&lag=0'),null);assert.equal(S.fishResTarget('?lag=0'),null);
+ assert.equal(S.FISH_RES_DEFAULT,1.5);assert.equal(S.swimResTarget(''),1.5,'swim default unchanged');
  // class gate is the swimres class (375x812 / 414x896 @3 iPhones only)
  assert.equal(S.swimResClass({iphone:true,w:375,h:812,dpr:3}),true);assert.equal(S.swimResClass({iphone:true,w:390,h:844,dpr:3}),false);assert.equal(S.swimResClass({iphone:false,w:375,h:812,dpr:3}),false);
  const t0=1000,A=S.SWIM_RES_AFTER_LOAD_MS,f=new S.ActivityRes(1.75,t0),w=new S.SwimRes(1.5,t0),both=(t,fish,water)=>Math.min(w.cap(t,water),f.cap(t,fish));

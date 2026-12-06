@@ -96,7 +96,7 @@ const base=path.resolve(__dirname,'..');
  // 6. wiring: comic only, one patch on the shared paint, far-fade pieces left alone, no new material / mesh
  const world=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8'),src=fs.readFileSync(path.join(base,'lib/graphics/clothWind.ts'),'utf8');
  assert.ok(world.includes('if(comicOn())patchClothWind(shared)'),'the patch is comic-look only');assert.ok(world.includes("if(comicOn()&&comicDevFlag('bunting')!=='0')"),'street bunting is comic-look only');
- assert.ok(/cloth&&paint&&!fade&&material\.userData\.clothWind/.test(world),'only pieces in a patched paint batch are marked');assert.ok(world.includes('stepClothWind(dt,still)')||world.includes('stepClothWind(dt,landStill)')&&world.includes('landStill:boolean=still'),'cloth follows the still flag (TABPX-DEC6: the land flag, = still unless lag_tabwater)');
+ assert.ok(/cloth&&paint&&!fade&&material\.userData\.clothWind/.test(world),'only pieces in a patched paint batch are marked');assert.ok(world.includes('stepClothWind(dt,still)'));
  assert.ok(!/new T\.(Mesh|[A-Za-z]*Material)\(/.test(src),'clothWind.ts makes no mesh and no material');
  for(const f of ['comicPlazaDress','comicHarbourDress','comicParkDress','comicMatchdayDress','comicBeachDress'])assert.ok(fs.readFileSync(path.join(base,'lib/town/'+f+'.ts'),'utf8').includes('if(k.cloth)m.userData.cloth=k.cloth;'),f+' passes cloth on');
  console.table(table);console.log(`street bunting (stadium-road): ${lines.length} lines, ${flags} flags, ${tris} triangles; furthest any vertex moves: ${worst.toFixed(2)} m`);
