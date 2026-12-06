@@ -40,7 +40,10 @@ export function essReadyMode(q?:string):0|1|2{return essMode(q);}
  * (lib/town/islandWarm.ts, ahead of the world), so the wait is normally 0; cap ESS2_CAP_MS (`&ess_cap=<ms>` 100..4000). Everything else
  * that is still compiling at first use goes through noblock's non-blocking path (lib/graphics/noBlockPrograms.ts softEssential).
  */
-export const ESS2_SRC='^(beach-finds|backpack-|comic-fx-arrival|comic-fx-jet|jetpack-downwash)';
+/* ROUND 3 (Dec 5 night, real XS: `nb:first gashapon-glass 1351-2353 soft` at f0+7-8 s on the home-street walk, the worst frame of every
+ *  round-2 run): the gashapon machines' glass by the Arcade (seen within seconds of spawn) joins the list: made on the title (islandWarm
+ *  essTitleFirst) and compiled + FIRST-USED with Town's real key behind the card, so the walk never pays its link / first use. */
+export const ESS2_SRC='^(beach-finds|backpack-|comic-fx-arrival|comic-fx-jet|jetpack-downwash|gashapon-glass)';
 export const ESS2_RE=new RegExp(ESS2_SRC);
 export const ESS2_CAP_MS=800;
 export function essCapMs(q?:string):number{

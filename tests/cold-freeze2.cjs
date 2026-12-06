@@ -76,4 +76,13 @@ ok('wiring: Town passes the v2 mode + cap, go() wraps the arrival in loadWarmDes
  assert.match(src('lib/loadBeacon.ts'),/\(pb\|sharp\|fl\|warm\|wt\|ess(\|tv\|sp\|bp)?(\|dl)?\):\|\^nb:block / /* arrive Dec 5: tv: sp: bp: at 72 too */);
  const lw=src('lib/graphics/loadWarm.ts');assert.match(lw,/qF\.shift\(\)\?\?qTA\.shift\(\)\?\?qB\.shift\(\)/);assert.match(lw,/\(trim==='2'\|\|trim==='3'\)&&why!=='warm'/);
 });
+ok('ROUND 3: gashapon-glass in the ESS2 list (+ made first on the title); clear-window-* soft with essready=2 only (default rule untouched)',()=>{
+ assert.ok(CF.ESS2_RE.test('gashapon-glass'),'island gashapon glass in the ess list');assert.ok(!CF.ESS2_RE.test('arcade-gashapon-glass'),'anchored');
+ for(const n of ['beach-finds-main','backpack-flame','comic-fx-arrival','comic-fx-jet','jetpack-downwash'])assert.ok(CF.ESS2_RE.test(n),n);
+ const bed=new T.Mesh(new T.PlaneGeometry(),new T.MeshStandardMaterial());bed.name='clear-window-seabed';assert.equal(NB.softEssential(bed),true);
+ const iw=src('lib/town/islandWarm.ts');assert.match(iw,/new T\.Mesh\(new T\.BoxGeometry\(1,1,1\),gashaponGlassMaterial\(\)\);g\.name='gashapon-glass';out\.push\(g\);/);
+ // the seabed demotion only exists on the ess2 path: today (ess2 off) a clear-window-seabed size-essential draw still blocks at ~400 ms
+ const a=gateRun(false,'clear-window-seabed');const b=a.beacons.find(x=>x.startsWith('nb:block'));assert.ok(b&&/ essential clear-window-seabed$/.test(b),String(b));
+ const c=gateRun(true,'clear-window-seabed');const d=c.beacons.find(x=>x.startsWith('nb:block'));assert.ok(d&&/ timeout clear-window-seabed$/.test(d),String(d));assert.ok(c.t>=2000);
+});
 console.log(failed?`cold-freeze2: ${failed} FAILED`:'cold-freeze2: all ok');process.exit(failed?1:0);

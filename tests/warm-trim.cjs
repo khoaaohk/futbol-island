@@ -85,6 +85,16 @@ ok('2: the hold keeps the card up after tier A until class a is issued (<= wt_bu
  for(let i=0;i<10;i++)assert.ok(names(r).includes('bean-'+i));
  const s=fakeLw('2',5000,250);const ns=holdOut(s);assert.ok(ns*16<=250+LW.LW_CAP_MS+64,'budget bounds the hold: '+ns);assert.ok(s.beacons.some(b=>/^wt:front \d+ \d+ [1-9]\d*$/.test(b)));
 });
+ok('3 (ROUND 3): a front with nothing new to issue ends after WT_FRONT_IDLE_MS with an idle token; =2 keeps its full budget',()=>{
+ // every tier-B item already issued (a title that linked class a): the front only sees cache hits + unsifted b / c
+ const mk=trim=>{const r=fakeLw(trim,5000,1000);for(let i=0;i<40;i++){r.lw.tick('title');r.tick(16);}return r;};
+ const r=mk('3');const n=holdOut(r);const f=r.beacons.find(b=>/^wt:front /.test(b));assert.ok(f,r.beacons.filter(b=>/^(wt|lw):/.test(b)).join('|'));
+ const m=/^wt:front (\d+) (\d+) (\d+)( idle)?$/.exec(f);assert.ok(m,f);
+ assert.equal(m[2],'0',f);assert.ok(+m[3]>0&&m[4],'idle token: '+f);assert.ok(+m[1]<=WT.WT_FRONT_IDLE_MS+16,'ends after ~150 ms: '+f);// (fake: 13 title links still in flight = the XS's 0 issued)
+ assert.ok(WT.WT_FRONT_IDLE_MS===150);
+ const q=mk('2');holdOut(q);const g=q.beacons.find(b=>/^wt:front /.test(b));assert.ok(g&&!/ idle$/.test(g)&&+g.split(' ')[1]>=1000,'=2 unchanged (full budget): '+g);
+ assert.match(src('lib/graphics/loadWarm.ts'),/const idle=trim==='3'&&left>0&&stats\.issued===wtFrontI0&&t-wtFrontStart>=WT_FRONT_IDLE_MS;/);
+});
 ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);
  assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed\);/);

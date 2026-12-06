@@ -81,7 +81,9 @@ export function essMode(q?:string):0|1|2{
  *  player's jetpack flame, hidden until the first take-off), stadium-stand-flags / stadium-sponsors-ring (big on screen: the size rule's
  *  400 ms wait then a block, +40 / +95 s). Decor, gear effects and instanced props spread over an area are never what makes the frame
  *  wrong; the sky, the sea, the ground chunks, the player's own body, the full-screen passes stay essential. */
-export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gashapon-|pickup-|plaza-flags|vending-|comic-fx-|jetpack-|lantern-|train-)/;
+/* ROUND 3 (Dec 5 night, real XS 3/4 runs: `nb:block clear-window-seabed essential` 306-316 ms at the tour's landing ~f0+51 s): the
+ *  clear-window seabed / water (a swim-mode or by-place parked item, not warmed before a boost landing) skips until complete too. */
+export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gashapon-|pickup-|plaza-flags|vending-|comic-fx-|jetpack-|lantern-|train-|clear-window-)/;
 export function softEssential(o:any):boolean{
  if(!o)return false;let inPlayer=false;
  for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name&&ESS_SOFT.test(a.name))return true;if(a.name==='main-character')inPlayer=true;}
