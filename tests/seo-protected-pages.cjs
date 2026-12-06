@@ -104,7 +104,9 @@ const APPROVED_LINKS={'/learn/soccer-positions':[/* owner-delegated decision D, 
 // review Dec 19). Per path: the added section ids (lib/site/protectedAdditions.ts, lib/i18n/es/protectedAdditions.ts), the added FAQ
 // questions, and the new link targets. Everything else on the page must equal live. Inert once live has them; delete the entry after.
 // The two Spanish pages are not in PROTECTED_PAGES (that list drives other code) but qualify by their numbers, so they are checked here too.
-const APPROVED_ADDITIONS={};
+const APPROVED_ADDITIONS={
+ '/learn/soccer-positions':{date:'2026-12-05',sections:['positions-by-formation'],faq:['What are the 11 positions in soccer in order?','Are soccer positions called something different in British English?','Which formation should a youth team use?'],
+  links:['/learn/soccer-formations/11v11-4-4-2','/learn/soccer-formations/11v11-4-2-3-1','/learn/soccer-formations/11v11-3-5-2']},};
 /** Check the cut-out blocks of an approved page: exactly the approved sections + FAQ questions, new links only from the approved list. */
 function checkAdded(p,a,b){
  const o=APPROVED_ADDITIONS[p],errs=[];
