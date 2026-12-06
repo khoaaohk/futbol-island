@@ -356,7 +356,6 @@ const KNOWN={
  dragBack:{fails:[],pen:0},
  fakeShot:{fails:[],pen:0},
  croqueta:{fails:[],pen:0},
- crossover:{fails:['A5','A26'],pen:0},// batch 4c: A26 is a NEW check (leg vs body); the circling leg's knee is 133 mm in the belly (not in the batch 4c scope)
  roulette:{fails:[],pen:0},
  elastico:{fails:['A2', 'A22'],pen:0},
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
