@@ -318,7 +318,14 @@ export function buildGrounding(I:GroundingInput):{decal:T.Mesh|null;stats:Ground
     const geo=m.geometry.clone(),p=geo.getAttribute('position') as T.BufferAttribute,sy=e[5],cut=minY+.03,foot0=Math.min(minY,gy)-LEG_SINK;let moved=0;
     for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(v.y<cut){p.setY(i,p.getY(i)-(v.y-foot0)/sy);moved++;}}
     if(moved){p.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();m.geometry=geo;sunk++;}}
-   push({kind:'prop',x,z,hw,hd,fill:true,base,sink:sunk?gy-(Math.min(minY,gy)-LEG_SINK):undefined});if(sunk)P.counts.legs=(P.counts.legs??0)+sunk;}}
+   // Benches job (Dec 6 2026): a bench turned off the axes (benchFacing.ts) gets its shade in its own frame, not the square box around it
+   const e0=g.meshes[0].matrixWorld.elements,yaw=g.tag==='bench'?Math.atan2(e0[8],e0[0]):0;
+   if(Math.abs(Math.sin(2*yaw))>.02){const cs=Math.cos(yaw),sn=Math.sin(yaw);let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;
+    for(const m of g.meshes){bb.setFromObject(m);if(bb.min.y>minY+.35)continue;const p=m.geometry.getAttribute('position');
+     for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);const lx=v.x*cs-v.z*sn,lz=v.x*sn+v.z*cs;if(lx<a)a=lx;if(lx>b)b=lx;if(lz<c)c=lz;if(lz>d)d=lz;}}
+    const mx=(a+b)/2,mz=(c+d)/2,fx=mx*cs+mz*sn,fz=-mx*sn+mz*cs;
+    push({kind:'prop',x:fx,z:fz,hw:(b-a)/2,hd:(d-c)/2,yaw,fill:true,base,sink:sunk?gy-(Math.min(minY,gy)-LEG_SINK):undefined});}
+   else push({kind:'prop',x,z,hw,hd,fill:true,base,sink:sunk?gy-(Math.min(minY,gy)-LEG_SINK):undefined});if(sunk)P.counts.legs=(P.counts.legs??0)+sunk;}}
  // 1b. Catenary poles (train meshes are skipped above): the footing's shade, a sand mound on the beach.
  for(const m of I.masts??[]){const gy=I.ground(m.x,m.z);if(gy>m.r+5)continue;push({kind:'post',x:m.x,z:m.z,hw:m.r,hd:m.r,round:true});
   if(I.surface(m.x,m.z)==='sand'&&!I.keepClear(m.x,m.z)){sandMound(m.x,m.z,gy,m.r*1.3,.62,.07,8);P.counts.mound=(P.counts.mound??0)+1;}}

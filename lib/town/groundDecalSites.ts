@@ -1,6 +1,7 @@
 import {groundLift} from './elevation';
 import {lawnRise} from './townDepth';
 import {nearWestWall} from './westElevation';
+import {scatterRects} from './scatterFootprint';
 import './westElevation';
 import type * as T from 'three';
 import {buildGroundDecals,DECAL_CAPS,MACRO_CAP,edgePoint,insidePoly,planGroundDecals,ringBandPoint,RectIndex,type DecalPlan,type Pt,type Rect,MACRO_DETAIL_ENABLED,MACRO_KINDS_KEPT} from '../graphics/groundDecals';
@@ -35,10 +36,10 @@ function setups(w:DecalWorld){
  const fixed:Rect[]=[...venues,{x:BEACH_COURT.x,z:BEACH_COURT.z,w:BEACH_COURT.length+6,d:BEACH_COURT.width+6},
   {x:ROUNDABOUT.x,z:ROUNDABOUT.z,w:(ROUNDABOUT.roadOuter+2)*2,d:(ROUNDABOUT.roadOuter+2)*2},{x:(CAY_BOULEVARD.x0+CAY_BOULEVARD.x1)/2,z:CAY_BOULEVARD.z,w:CAY_BOULEVARD.x1-CAY_BOULEVARD.x0+4,d:CAY_BOULEVARD.half*2+4},
   {x:SUMMIT_PITCH.x,z:SUMMIT_PITCH.z,w:SUMMIT_PITCH.length+16,d:SUMMIT_PITCH.width+16},...DECK_RECTS];
- const rects=[...w.obstacles,...w.buildings,...w.roads,...w.surfaceAreas,...fixed];
+ const rects=[...scatterRects(w.obstacles),...w.buildings,...w.roads,...w.surfaceAreas,...fixed];
  const wide=new RectIndex(rects,OPEN_MARGIN),macroBlocked=new RectIndex(rects,.9);
  const bbox=(ring:Pt[])=>({minX:Math.min(...ring.map(p=>p.x)),maxX:Math.max(...ring.map(p=>p.x)),minZ:Math.min(...ring.map(p=>p.z)),maxZ:Math.max(...ring.map(p=>p.z))});
- const trees=w.obstacles.filter(o=>o.w<=4&&o.d<=4);
+ const trees=scatterRects(w.obstacles).filter(o=>o.w<=4&&o.d<=4);
  const main={bounds:bbox(ISLAND_SHORE),ground:(x:number,z:number):OpenKind|null=>!onIsland(x,z)||nearWestWall(x,z,.6)/* (?elev=1) none on the terrace's wall, its stairs or the trail laid to them */?null:insidePoly(INTERIOR_GRASS,x,z)?'grass':'sand',ring:ISLAND_SHORE,inside:centroid(ISLAND_SHORE),y:(x:number,z:number,k:OpenKind)=>(k==='sand'?-.105:-.112)+groundLift(x,z)/* the west side (?elev=1) */+(k==='grass'?lawnRise(x,z):0)/* the town's raised verge (?depth=1) */,
   trees:trees.filter(t=>onIsland(t.x,t.z)&&insidePoly(INTERIOR_GRASS,t.x,t.z))};
  const cay={bounds:bbox(CAY_SHORE),ground:(x:number,z:number):OpenKind|null=>insidePoly(CAY_LAWN,x,z)?'grass':insidePoly(CAY_SHORE,x,z)&&Math.hypot(x-CAY_CENTER.x,z-CAY_CENTER.z)<120?'sand':null,ring:CAY_SHORE,inside:CAY_CENTER,y:main.y,/* main.y already stands on the raised ground (elevation.ts groundLift covers every region): adding it again floated the cay's tufts, flowers and stones by their own lift after the west merge */
@@ -73,7 +74,7 @@ function planSmallDecals(w:DecalWorld):{main:DecalPlan;cay:DecalPlan;summit:Deca
  const fixed:Rect[]=[...venues,{x:BEACH_COURT.x,z:BEACH_COURT.z,w:BEACH_COURT.length+6,d:BEACH_COURT.width+6},
   {x:ROUNDABOUT.x,z:ROUNDABOUT.z,w:(ROUNDABOUT.roadOuter+2)*2,d:(ROUNDABOUT.roadOuter+2)*2},{x:(CAY_BOULEVARD.x0+CAY_BOULEVARD.x1)/2,z:CAY_BOULEVARD.z,w:CAY_BOULEVARD.x1-CAY_BOULEVARD.x0+4,d:CAY_BOULEVARD.half*2+4},
   {x:SUMMIT_PITCH.x,z:SUMMIT_PITCH.z,w:SUMMIT_PITCH.length+16,d:SUMMIT_PITCH.width+16},...DECK_RECTS];
- const blocked=new RectIndex([...w.obstacles,...w.buildings,...w.roads,...w.surfaceAreas,...fixed],.45);
+ const blocked=new RectIndex([...scatterRects(w.obstacles),...w.buildings,...w.roads,...w.surfaceAreas,...fixed],.45);
  const near=[...w.roads,...w.buildings,...w.surfaceAreas.filter(s=>s.w>=1&&s.d>=1)];
  // ---- main island: the coast ring's sand band; the lawn beside paths, roads and buildings
  const mainNear=near.filter(r=>onIsland(r.x,r.z)&&insidePoly(INTERIOR_GRASS,r.x,r.z)),shoreMid=centroid(ISLAND_SHORE);

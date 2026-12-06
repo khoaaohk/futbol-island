@@ -98,9 +98,11 @@ t('every lying islander is on a lounger pad under an umbrella, head at the backr
  for(const d of lying){
   const pad=pads.find(p=>inRect(p,d.x,d.z,-.05));assert(pad,`${d.id} (${d.x}, ${d.z}) on a lounger pad`);
   assert(umbrellas.some(u=>Math.hypot(u.x-d.x,u.z-d.z)<2.6),`${d.id} under an umbrella`);
-  assert.equal(d.workYaw,0,`${d.id} lies along the lounger, feet to its foot`);
+  // Dec 6 2026 (benches2): the North Beach sets are mirrored (Lg.NORTH_SET_SIGN -1): foot to the north, the sunbather looks out to sea (yaw π)
+  const north=['folk-aroha','folk-fatou'].includes(d.id),sg=north?Lg.NORTH_SET_SIGN:1;assert.equal(Lg.NORTH_SET_SIGN,-1);
+  assert.equal(d.workYaw,north?Math.PI:0,`${d.id} lies along the lounger, feet to its foot`);
   assert(typeof d.lounger==='number'&&d.lounger>.15,`${d.id} knows the pad height`);
-  const head=pad.z-pad.d/2;assert(d.z-head>.4&&d.z-head<1.1,`${d.id} hips just below the backrest`);}
+  const head=pad.z-sg*pad.d/2;assert(sg*(d.z-head)>.4&&sg*(d.z-head)<1.1,`${d.id} hips just below the backrest`);}
  assert.equal(JSON.stringify(lying.map(d=>d.id).sort()),JSON.stringify(['folk-aroha','folk-fatou','folk-luana','folk-tama']));
 });
 t('every Palm Coast umbrella set stands on dry sand, not the lawn (QA Nov 14 2026)',()=>{
@@ -123,6 +125,6 @@ t('Luana\'s set is the cay\'s own south-beach umbrella (no new prop), on the san
  const u=Lg.CAY_SUNBATHER_UMBRELLA;assert(world.assets.some(a=>a.kind==='beach-umbrella'&&Math.hypot(a.x-u.x,a.z-u.z)<.01),'still built there');
  const cay=load('lib/town/coralCay.ts'),L=Lg.SUNBATHERS.luana;assert(cay.onCay(L.x,L.z)&&cay.distanceToCayShore(L.x,L.z)>3,'on the cay, clear of the water');
 });
-t('the backrest rises toward the head end',()=>{assert(Lg.LOUNGER.backTilt>0&&/back\.rotation\.x=LOUNGER\.backTilt/.test(src('lib/town/world.ts'))&&/back\.rotation\.x=LOUNGER\.backTilt/.test(src('lib/town/coralCayWorld.ts')));void NORTH_BEACH_UMBRELLAS;});
+t('the backrest rises toward the head end',()=>{assert(Lg.LOUNGER.backTilt>0&&/back\.rotation\.x=LOUNGER\.backTilt\*NS/.test(src('lib/town/world.ts'))&&/back\.rotation\.x=LOUNGER\.backTilt/.test(src('lib/town/coralCayWorld.ts')));void NORTH_BEACH_UMBRELLAS;});
 console.log(`beach-npcs: ${n} checks passed`);
 })().catch(e=>{console.error(e);process.exit(1);});

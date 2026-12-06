@@ -145,8 +145,8 @@ export const GOLDEN_GOAL_BEACH:BeachDef={id:'golden-goal-beach',late:true,densit
   ['pitch',-323.6,-44,0,6,10],['prints',-321.2,-35.6,.4,10,.5],['ball',-322.4,-40.2,0,.24],['football',-324.8,-47.6,0,.11],
   ...([-52,-49,-46,-43,-40,-37] as const).map((z,i):BeachRow=>['towel',-318.6,z,P/2+(i%2?.12:-.1),i%6]),
   ['lifeguard',-327.2,-12,-P/2],['prints',-325,-15,P,8,.4],
-  ['parasol',-319.2,-4,.3,1,1.6,.08],['lounger',-320.6,-3.2,P/2,1],['deckChair',-318.2,-1.6,P/2+.3],
-  ['parasol',-319.6,-63,1.4,3,1.6,-.07],['lounger',-321,-62.2,P/2,2],['towel',-322.4,-58.8,1.2,3],['kite',-325.4,-66,.5,1],
+  ['parasol',-319.2,-4,.3,1,1.6,.08],['lounger',-320.6,-3.2,-P/2,1],['deckChair',-318.2,-1.6,-P/2-.3],/* Dec 6 (benches job): both turned to look out to sea (west, like the lifeguard) */
+  ['parasol',-319.6,-63,1.4,3,1.6,-.07],['lounger',-321,-62.2,-P/2,2],['towel',-322.4,-58.8,1.2,3],['kite',-325.4,-66,.5,1],
   ['surfRack',-317.2,-70,P/2,3],['castle',-326.4,-28,2.4,1],['crab',-328.2,-31,1],['driftwood',-328.4,-57,.6,1.6],
  ],
  lamps:[['torch',-319.8,-38.8],['torch',-319.8,-49.2],['post',-316.2,-27,P/2],['post',-316.4,-8,P/2],['jar',-318,-60],['post',-316.6,-66,P/2]],

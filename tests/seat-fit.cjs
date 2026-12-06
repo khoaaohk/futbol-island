@@ -82,8 +82,10 @@ for(const body of BODIES)for(const scale of SCALES)for(const legs of LEGS){
 }
 // Without a body argument (the ball-cannon seat) the default build still clears the board and backrest.
 for(const body of BODIES)for(const scale of [.88,1]){const m=measure(seated(body,scale,1),body,scale,0,false);assert.deepEqual(m.hits,[],`shapeless bench pose (${body}, ${scale}) clips: `+m.hits.slice(0,4).join('; '));}
-// The cast's benches: every townsperson posed 'bench' stands within 6 cm of a bench centre and faces away from its backrest (yaw 0 = open side +z, PI = the pier's mirrored bench).
+// The cast's benches: every townsperson posed 'bench' stands within 6 cm of a bench centre and faces away from its backrest (yaw = the bench's facing, benchFacing.ts).
 const cast=load('lib/town/townsfolkCast.ts');
 const benchFolk=cast.TOWNSFOLK_CAST.filter(n=>n.pose==='bench');assert(benchFolk.length>=15,'bench sitters exist ('+benchFolk.length+')');
-for(const n of benchFolk)assert(n.workYaw===0||Math.abs(n.workYaw-Math.PI)<1e-9,n.id+' sits square to its bench (yaw 0 or PI)');
+// Dec 6 2026 (benches job): island benches now face their pitch / square / sea (benchFacing.ts), so a sitter's yaw is its bench's yaw, any angle;
+// tests/bench-facing.cjs checks each island sitter against its bench (position and yaw).
+for(const n of benchFolk)assert(Number.isFinite(n.workYaw),n.id+' has a seat yaw');
 console.log(`seat-fit: ${runs} rig poses (4 builds x 5 scales x 3 leg scales x 4 yaws) clear the bench; worst bottom gap ${(worstLow*100).toFixed(1)} cm, worst back gap ${(worstBack*100).toFixed(1)} cm`);

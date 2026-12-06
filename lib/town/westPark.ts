@@ -10,6 +10,7 @@ import {mergeGeometries,mergeVertices} from 'three/examples/jsm/utils/BufferGeom
 import {onIsland,distanceToShore} from './shoreline';
 import {trackNearest} from './trainTrack';// Nov 23 2026: the Island Line's west leg (trainTrack.ts is import-free)
 import {trunkCollider,type Obstacle} from './simulation';
+import {scatterRects} from './scatterFootprint';
 import {elevationOn,groundLift} from './elevation';
 import {surfOn} from './surfaceEdges';
 /** Trail wear (?surf=1): the edge rows this much darker, the middle row lighter, the uphill edge of a climbing trail darker by `cut` more. */
@@ -25,6 +26,7 @@ import {softOn,softLow,SoftBoxGeometry,puffLevel,puffBall} from '../graphics/sof
 import {stadiumOrchardTrees,orchardPlanOf,ORCHARD_LEGACY,type StadiumOrchardTree} from './stadiumOrchard';
 import {createPondWaterMaterial,createPondPadMaterial,createPondBedMaterial,createTrailMaterial,pondSeaDistance} from '../graphics/pondWater';
 
+import type {BenchFace} from './benchFacing';
 import {STADIUM,STADIUM_GATE,PITCH_RING,STADIUM_PLAZA,PLAZA_FLAG_X,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_TRAILS,PARK_GROVES,BOWL_RING,BOWL_APRON,POND_RIM,POND_Y,POND_SIGN,POND_BENCHES,POND_BENCH_BEARINGS,POND_DEPTH,POND_JETTY,POND_JETTY_AT,POND_STALL_BEARING,POND_SAND,POND_LOBE_MAX,POND_REED_BEARINGS,POND_WALK_BEARING,PLAZA_LABEL,PARK_SIGNS,TRAIL_WIDTH,
  inStadiumFootprint,parkPathLines,trailPoints,ringPoints,segDistance,trailBeachRun,onApron,inPond,onGrass,grassEdgeDistance,pondEdge,pondShape,pondInset,pondDepthForInset,onPondJetty,type P} from './westParkLayout';
 export {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_GROVES,BOWL_RING,inStadiumFootprint,parkPathLines};
@@ -33,7 +35,7 @@ type Tools={
  put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
  cylinder:(r:number,h:number,c:string,x:number,y:number,z:number)=>T.Mesh;
  sign:(text:string,w:number,h:number,x:number,y:number,z:number,bg?:string,ink?:string,rotation?:number)=>T.Mesh;
- palm:(x:number,z:number,height?:number,yaw?:number,ribs?:boolean)=>void;bench:(x:number,z:number)=>void;planter:(x:number,z:number)=>void;
+ palm:(x:number,z:number,height?:number,yaw?:number,ribs?:boolean)=>void;bench:(x:number,z:number,face:BenchFace)=>void;planter:(x:number,z:number)=>void;
  path:(x:number,z:number,w:number,d:number)=>void;districtSign:(text:string,x:number,z:number)=>void;
  obstacles:Obstacle[];assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;canopyHeight?:number}[];
  surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[];materials:T.Material[];add:(o:T.Object3D)=>void;prop?:PropTagger;
@@ -149,7 +151,9 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
   obstacles.push({x,z,w:12,d:3});stats.beds++;
  }if(paceDue())yield;
  // The benches keep clear of the two trail mouths at x -106 (Nov 13 2026).
- for(const x of [-130,-118,-86,-64]){if(paceDue())yield;bench(x,P_.minZ+3.2);bench(x,P_.maxZ-3.2);}if(paceDue())yield;
+ // Dec 6 2026 (benches job): both rows look into the plaza (the south row used to face out); the two -118 benches slide 2.5 m east, off
+ // the stadium-approach lamps (x -118, 2.2 m in front of them; now 49° aside).
+ for(const x of [-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x;bench(bx,P_.minZ+3.2,'S');bench(bx,P_.maxZ-3.2,'N');}if(paceDue())yield;
  for(const x of [-124,-80])for(const z of [P_.minZ+7,P_.maxZ-7])planter(x,z);if(paceDue())yield;
  districtSign(PLAZA_LABEL,-58,P_.maxZ+3.5);if(paceDue())yield;
 
@@ -205,7 +209,7 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
    g.setAttribute('aSea',new T.BufferAttribute(sea,1));g.deleteAttribute('color');g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(pos.count*2),2));
    const pond=flat(g,water,POND_Y,'park-pond');pond.receiveShadow=true;}
   // Swimmable (Nov 13 2026): no collider; the water model (waterDepth.ts PARK_POND_WATER) wades and swims a walker in.
-  for(const [bx,bz] of POND_BENCHES)bench(bx,bz);
+  for(const [bx,bz] of POND_BENCHES)bench(bx,bz,'auto');
   {const {x:sx,z:sz,rotation}=POND_SIGN;prop('sign',()=>{sign('LILY POND',3.2,.6,sx,1.5,sz,'#477c6a',undefined,rotation);const b=behindSign(sx,sz,rotation);for(const d of [-1.3,1.3])cylinder(.05,1.5,'#9d805b',b.x,.75,b.z+d);});// posts behind the face (signs audit, Nov 25 2026)// kick audit: it wobbles
    obstacles.push({x:sx,z:sz,w:.2,d:3});}
   // Where the edge detail keeps clear: the pond walk's end, the jetty, the fishing stall's cast line, the benches, the sandy shore.
@@ -245,7 +249,8 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // Nov 13 2026 (owner): the four straight hedge rows round the bowl's corners are gone (one lay in the pond, two across lawns).
  let seed=7;if(paceDue())yield;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};if(paceDue())yield;
  // Only the park's own colliders can be near (x < -100): a short list, not the island's thousands (build-time budget).
- const paths=parkPathLines(),placed:P[]=[],local=obstacles.filter(o=>o.x<-90);if(paceDue())yield;
+ // Dec 6 2026 (benches2): turned benches count with their pre-turn footprint here (scatterFootprint.ts), so the trees stay put.
+ const paths=parkPathLines(),placed:P[]=[],local=scatterRects(obstacles.filter(o=>o.x<-90));if(paceDue())yield;
  const clearOfPaving=(x:number,z:number,r:number)=>{
   if(onApron(x,z,r+2)||inStadiumFootprint(x,z,BOWL_RING.width+6))return false;
   if(x>P_.minX-8&&x<P_.maxX+6&&z>P_.minZ-8&&z<P_.maxZ+8)return false;
