@@ -24,7 +24,9 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
 /* Dec 5 2026 (push 18, rc-18): gzip 2645 -> 2650 KB, raw 7580 -> 7595 KB (measured 2645 / 7583 in .next-rc18; push 17 = 2642 / 7572:
    +3 / +11 KB = three DARK lanes in the first-frame JS: arrive (lib/town/arrivePrep.ts + the stadpre generator), dl-area (lib/town/dlArea.ts),
    fishres (ActivityRes); a 5-12 KB headroom, not a new feature allowance; give it back when the dark switches are flipped or removed) */
-const JS_GZIP_BUDGET_KB=2650,JS_RAW_BUDGET_KB=7595;
+/* Dec 6 2026 (rc-22): gzip 2650 -> 2655 KB, raw 7595 -> 7600 KB (measured 2650 / 7596 in .next-rc22; push 21 = 2648 / 7590: benches +1 / +4 KB
+   (benchFacing, scatterFootprint), roomtex strips + lag_ink +1 / +2 KB). The ink pass code stays shipped for &lag_ink=1. */
+const JS_GZIP_BUDGET_KB=2655,JS_RAW_BUDGET_KB=7600;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
