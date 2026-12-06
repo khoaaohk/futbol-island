@@ -16,7 +16,7 @@ export const ASK_ES:Record<string,Words>={
   title:'Tiro libre directo e indirecto: la diferencia, para niños',
   desc:'Tiro libre directo e indirecto: qué faltas dan cada uno, por qué el indirecto necesita un segundo toque para ser gol y qué significa el brazo en alto.',
   h1:'Tiro libre directo e indirecto: ¿en qué se diferencian?',
-  answer:'Con un tiro libre directo puedes meter gol de un solo disparo en la portería rival. Con uno indirecto, el gol solo vale si otro jugador, de cualquier equipo, toca el balón antes. El árbitro avisa que es indirecto levantando un brazo bien recto, y no lo baja hasta que llega ese segundo toque o el balón sale.',
+  answer:'Con un tiro libre directo puedes meter gol de un solo disparo en el arco rival. Con uno indirecto, el gol solo vale si otro jugador, de cualquier equipo, toca el balón antes. El árbitro avisa que es indirecto levantando un brazo bien recto, y no lo baja hasta que llega ese segundo toque o el balón sale.',
   facts:[{label:'Directo',value:'Vale el gol de un disparo'},{label:'Indirecto',value:'Necesita un segundo toque'},{label:'Brazo arriba',value:'Es indirecto'},QUIZ],
   blocks:{
    'compare':{title:'Directo e indirecto, lado a lado',head:['','Tiro libre directo','Tiro libre indirecto'],rows:[
