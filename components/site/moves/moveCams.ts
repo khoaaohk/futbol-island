@@ -58,7 +58,11 @@ Object.assign(MOVE_CAM,{dragBack:{view:'side',adj:{side:{dt:0,phi:1}},arc:{p0:0,
 // beyond it, and the run-out touch with the other foot is seen past the body (100 %). Searched with tests/skill-move-framing.cjs CAMS
 // (_recovery-nov20/skill-moves/nutmeg2-dec5): straight behind / high behind hid the ball under the body at the start; the front
 // quarters (either side) put the ghost over the bean and hid the poking boot; the pass side hid the poking boot behind the ball.
-Object.assign(MOVE_CAM,{nutmeg:{view:'behind',adj:{behind:{dt:-1.15,phi:1.1}}}});
+// (nutmeg2-dec6) RESTAGED: the attacker goes round on the CAMERA side, so the camera starts SIDE-ON on the kicking side (poke boot
+// 100 %, the ball rolling between the legs), and swings ~80 deg toward the FRONT (a little higher) as he goes round, so attacker and
+// defender stand side by side on screen (gs) and the ball ahead of the runner is never behind him; it swings back to the side for the
+// collect (the boot in front of the ball). Searched with tests/skill-move-framing.cjs (nutmeg2-dec6/tools/fr.sh).
+Object.assign(MOVE_CAM,{nutmeg:{view:'side',adj:{side:{dt:0,phi:1.1}},arc:{p0:0,p1:1,dt:0,dphi:0,k:[[0,0,0],[.36,.25,0],[.47,-.5,-.1],[.62,-1.4,-.2],[.75,-1.4,0],[.95,-.3,0],[1.2,0,0]]}}});
 // (b5, Dec 5 2026) elastico: see the searched default below (EL_CAM)
 /** (night2, Dec 5 2026, audit dec5g note 2) per-move view lists: a move listed here offers ONLY these views in the viewer's View menu
  *  (every other move: front, side, behind, top). Elastico: Behind hides the ball under the body at both touches. */

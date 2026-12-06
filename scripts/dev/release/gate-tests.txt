@@ -62,3 +62,19 @@ game-smalls
 heat-render
 heat-offsets
 heat-pass3
+
+# skill-moves library (moves-truth, Dec 6 2026). The clearance ratchet failed (toeStall 1.4 mm) from 9ed52c0b2 to 6c2086015 and three lanes
+# reported it as "exit 0": their tool scripts ran it with `--report`, which prints the tables and NEVER fails (the test's own doc line 32).
+# It was not in this list, so the release gate never ran it. Every skill-move gate runs here now, in its failing form (no --report).
+# release-gate-moves is the self-test: every name below is listed, and a test that exits 1 makes run-tests (and so this gate) FAIL.
+skill-move-clearance
+skill-move-framing
+skill-move-framing-air
+skill-move-ball-occludes
+skill-moves
+skill-move-pages
+bean-motion
+bean-form
+presentation-only
+moves-game-cost
+release-gate-moves
