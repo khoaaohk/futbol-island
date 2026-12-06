@@ -29,7 +29,17 @@ function fake({ textures = 0, groups = [3, 1, 30, 2, 5], texMs = 1.5, drawMs = 1
     const drawn = F.log.filter(e => e[0] === 'draw').flatMap(e => e[1]); assert.equal(drawn.length, F.objs.length); assert.equal(new Set(drawn).size, F.objs.length);
     assert.ok(F.objs.every(o => o.visible), 'visibility put back');
     assert.equal(r.textures, 7); assert.equal(r.programs, 5); assert.equal(r.steps, F.log.filter(e => e[0] === 'step').length); assert.ok(r.max <= 4 + 1.5, 'max slice ' + r.max);
-    assert.match(S.roomSliceBeacon(r), /^rs:\d+ \d+ \d+\.\d \d+ \d+$/);
+    assert.match(S.roomSliceBeacon(r), /^rs:\d+ \d+ \d+\.\d \d+ \d+$/);assert.equal(r.compiled, -1);
+  });
+  await ok('step 0 (no warm queue): programs made <= 2 new a slice; textures <= RS_TEX_BYTES a slice (a bigger one alone)', async () => {
+    const F = fake({ textures: 4, texMs: 0.1 }); const made = []; F.ports.bytes = t => t === 't0' ? 9e6 : 1.5 * 1048576;
+    F.ports.compile = { items: F.objs.slice(0, 9), one: o => { F.log.push(['c', o.id]); made.push(o.id); return 1; } };
+    await S.runRoomSlices(F.ports, F.step);
+    let seg = [], segs = []; for (const e of F.log) { if (e[0] === 'step') { segs.push(seg); seg = []; } else seg.push(e); } segs.push(seg);
+    for (const s of segs) { assert.ok(s.filter(e => e[0] === 'c').length <= 2, 'programs per slice'); assert.ok(s.filter(e => e[0] === 'up').length <= 1, 'one 1.5 MB / 9 MB texture per slice'); assert.ok(!(s.some(e => e[0] === 'c') && s.some(e => e[0] !== 'c')), 'compile slices hold nothing else'); }
+    assert.equal(made.length, 9);
+    assert.equal(S.RS_TEX_BYTES, 2 * 1048576);
+    const sc = read('lib/arcade/arcadeRoomScene.ts'); assert.match(sc, /const sliceCompile=!!slices&&!\(lagOn\('warm'\)&&warmQueueFor\(renderer\)\)/); assert.match(sc, /pending=sliceCompile\?null\/\* roomslice: made in slices below \*\/:keepRoomPrograms\(renderer,\(\)=>lagOn\('warm'\)\?warmCompileAsync/);
   });
   await ok('planDrawSlices: groups packed 2 programs a slice, a big group split by 24', async () => {
     const g = n => Array.from({ length: n }, (_, i) => i); const p = S.planDrawSlices([g(3), g(1), g(30), [], g(2)]);

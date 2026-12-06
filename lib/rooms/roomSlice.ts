@@ -5,7 +5,11 @@
  * prepareGpu), which in a single GPU submit uploads every room texture and vertex buffer, allocates the look's target and first-uses
  * every room program (the rAF callback of that frame is 11-16 ms: the time is GPU / driver side).
  * What this does (only with the switch): BEFORE that warm draw, the same work in slices, each in its own frame:
- *  1. the room's textures uploaded (renderer.initTexture) a few per slice, RS_BUDGET_MS of JS each;
+ *  0. where the room's programs would all be made in ONE call (renderer.compileAsync: no island warm queue, e.g. 2024+ class iPhones;
+ *     headless WebKit: 38 links in one frame), they are made object by object, <= RS_PROGS_PER_SLICE new programs a slice (with the
+ *     warm queue, as on the XS, the queue already makes them one per island frame: unchanged);
+ *  1. the room's textures uploaded (renderer.initTexture) a few per slice: <= RS_TEX_BYTES (one bigger texture goes alone) and
+ *     RS_BUDGET_MS of JS each (headless WebKit: 7 textures / 8.4 MB went up in the one warm draw);
  *  2. the room's objects drawn through the SAME warm path (same target, same render state = the same program keys), at most
  *     RS_PROGS_PER_SLICE programs and RS_OBJS_PER_SLICE objects per slice (the rest hidden for that one draw, put back at once);
  *  3. then today's whole-room warm draw, which now finds everything uploaded and first-used; then `room:ready` as before.
@@ -15,17 +19,18 @@
  * hosted room only draws into its warm target until activate().
  * Pure (no three.js import): tests/roomslice.cjs drives it with fakes.
  */
-export const RS_BUDGET_MS=4,RS_PROGS_PER_SLICE=2,RS_OBJS_PER_SLICE=24,RS_CALM_MS=50,RS_CALM_WAIT_MS=1000;
+export const RS_TEX_BYTES=2*1048576,RS_BUDGET_MS=4,RS_PROGS_PER_SLICE=2,RS_OBJS_PER_SLICE=24,RS_CALM_MS=50,RS_CALM_WAIT_MS=1000;
 export type RsObj={visible:boolean};
 export type RsPorts<O extends RsObj,X>={
- /** the room's textures (deduplicated) */textures:readonly X[];upload(t:X):void;
+ /** the room's textures (deduplicated) */textures:readonly X[];upload(t:X):void;/** a texture's upload size (bytes, estimate) */bytes?(t:X):number;
+ /** step 0 (optional): make the programs of these objects one by one; `one` returns how many NEW programs it made */compile?:{items:readonly O[];one(o:O):number};
  /** the drawable objects (all visible now), grouped by their program, in draw order */groups:readonly (readonly O[])[];
  /** one warm draw of the scene with the objects' current visibility (the caller applies / restores the room render state) */draw():void;
  now():number;
 };
-export type RsResult={steps:number;ms:number;max:number;textures:number;programs:number};
-/** The beacon line: `rs:<steps> <ms total> <max slice ms> <textures> <programs>`. */
-export function roomSliceBeacon(r:RsResult){return `rs:${r.steps} ${Math.round(r.ms)} ${r.max.toFixed(1)} ${r.textures} ${r.programs}`;}
+export type RsResult={steps:number;ms:number;max:number;textures:number;programs:number;/** programs made in step 0 (-1 = step 0 not run: the warm queue made them) */compiled:number};
+/** The beacon line: `rs:<steps> <ms total> <max slice ms> <textures> <programs>` (+ ` c<n>` = n programs made in step 0). */
+export function roomSliceBeacon(r:RsResult){return `rs:${r.steps} ${Math.round(r.ms)} ${r.max.toFixed(1)} ${r.textures} ${r.programs}${r.compiled>=0?` c${r.compiled}`:''}`;}
 /** Split the groups into draw slices: <= RS_PROGS_PER_SLICE programs and <= RS_OBJS_PER_SLICE objects each (a big group spans slices). */
 export function planDrawSlices<O>(groups:readonly (readonly O[])[]):O[][]{
  const out:O[][]=[];let cur:O[]=[],progs=0;
@@ -39,15 +44,19 @@ export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>P
  const t0=p.now();let steps=0,max=0,s0=p.now();
  const end=()=>{const d=p.now()-s0;if(d>max)max=d;};
  const next=async()=>{end();steps++;await step();s0=p.now();};
- // 1. textures, a budget of JS per slice
- let n=0;for(const t of p.textures){if(n>0&&p.now()-s0>=RS_BUDGET_MS)await next();try{p.upload(t);}catch{/* not uploadable: the warm draw tries */}n++;}
+ let n=0;
+ // 0. programs, a few per slice
+ let compiled=-1;if(p.compile){let made=0;compiled=0;for(const o of p.compile.items){if(made>=RS_PROGS_PER_SLICE||n>0&&p.now()-s0>=RS_BUDGET_MS){await next();made=0;}let k=0;try{k=p.compile.one(o);}catch{/* compiled at its draw */}made+=k;compiled+=k;n++;}
+  if(n>0){await next();n=0;}}
+ // 1. textures, a budget of bytes + JS per slice
+ let bytes=0;for(const t of p.textures){const b=p.bytes?.(t)??0;if(n>0&&(p.now()-s0>=RS_BUDGET_MS||bytes+b>RS_TEX_BYTES)){await next();bytes=0;}try{p.upload(t);}catch{/* not uploadable: the warm draw tries */}bytes+=b;n++;}
  // 2. the objects by program, one draw per slice
  const slices=planDrawSlices(p.groups),all=p.groups.flat();
- for(const s of slices){if(n>0||steps>0)await next();n++;
+ for(const s of slices){if(n>0)await next();n++;
   const on=new Set<O>(s);try{for(const o of all)o.visible=on.has(o);p.draw();}finally{for(const o of all)o.visible=true;}}
  if(n>0)await next();// 3. the caller's whole-room warm draw gets a frame of its own too
  end();
- return {steps,ms:p.now()-t0,max,textures:p.textures.length,programs:p.groups.filter(g=>g.length).length};
+ return {steps,ms:p.now()-t0,max,textures:p.textures.length,programs:p.groups.filter(g=>g.length).length,compiled};
 }
 /** The wait between slices (browser): the next frame, then (not urgent) frames until one is calm (<= RS_CALM_MS, capped), then `after`. */
 export function roomSliceStep(urgent:()=>boolean,after:()=>Promise<void>):()=>Promise<void>{
