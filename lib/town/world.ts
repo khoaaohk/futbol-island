@@ -71,6 +71,7 @@ import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
 import { propBox, puffGeo, puffLevel, softLow, softOn, softPatchGeometry, sillGeometry, SoftBoxGeometry, pebbleGeometry, puffBall, type SoftOpts } from '../graphics/softBox';
 import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y} from './venues';
 import {benchYaw,BENCH_SQUARE,type BenchFace} from './benchFacing';
+import {withScatterFootprint} from './scatterFootprint';
 import {fieldLightLayout} from './fieldLightLayout';
 import {goalPostRadius} from './goalCollisions';
 import {NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,PALM_COAST_PROMENADE,onIsland,INTERIOR_GRASS} from './shoreline';
@@ -562,8 +563,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     part(2,.12,.65,0,.58,0,'#a67d55');part(2,.45,.09,0,.91,-.25,'#a67d55');
     for(const dx of [-.75,.75])part(.13,.5,.5,dx,.27,0,'#385a4e');
     // the collider turns with the bench: one box when it is square to the axes, else three short boxes along its length
-    if(square)obstacles.push({x,z,w,d});
-    else for(const t of [-.65,0,.65])obstacles.push({x:x+t*c,z:z-t*s,w:.75,d:.75});
+    // (scatter passes: the pre-turn 2 x 0.7 footprint, scatterFootprint.ts)
+    if(square)obstacles.push(withScatterFootprint({x,z,w,d},{dx:0,dz:0,w:2,d:.7}));
+    else for(const t of [-.65,0,.65])obstacles.push(withScatterFootprint({x:x+t*c,z:z-t*s,w:.75,d:.75},t===0?{dx:0,dz:0,w:2,d:.7}:null));
   }if(paceDue())yield;
   function planter(x:number,z:number){prop('planter',()=>seated(x,z,.8,()=>planterParts(x,z)));}
   function planterParts(x:number,z:number){
@@ -1459,7 +1461,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     assets.push({kind:'beach-umbrella',x,z,w:.25,d:.25,visualW:4.2,visualD:4.2});
     cylinder(.055,2.7,'#9d805b',x,1.35,z);const canopy=put(new T.ConeGeometry(2.1,.7,10),i%2?'#477c6a':'#bd7657',x,2.8,z);canopy.rotation.y=i*.4;const umbrellaTargets:T.Mesh[]=[];canopy.userData.umbrellaTargets=umbrellaTargets;
     obstacles.push({x,z,w:.25,d:.25});
-    for(const dx of [-1.1,1.1]){if(paceDue())yield;const NS=NORTH_SET_SIGN;/* Dec 6 2026 (benches2): mirrored, the sunbathers look north out to sea (they faced inland) */umbrellaTargets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+NS*1.2));const bk=loungerBack(z+NS*(SET_LOUNGER.padDz-SET_LOUNGER.padLen/2),SET_LOUNGER.top,NS),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt*NS;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */umbrellaTargets.push(back);obstacles.push({x:x+dx,z:z+NS,w:.8,d:2.5});}
+    for(const dx of [-1.1,1.1]){if(paceDue())yield;const NS=NORTH_SET_SIGN;/* Dec 6 2026 (benches2): mirrored, the sunbathers look north out to sea (they faced inland) */umbrellaTargets.push(...lPad(.8,.18,2.2,'#eddfbb',x+dx,.12,z+NS*1.2));const bk=loungerBack(z+NS*(SET_LOUNGER.padDz-SET_LOUNGER.padLen/2),SET_LOUNGER.top,NS),back=lBack(.8,.1,LOUNGER.backLen,i%2?'#589aa0':'#c8734f',x+dx,bk.y,bk.z);back.rotation.x=LOUNGER.backTilt*NS;/* Nov 13 2026: the backrest rises toward the head end (it leaned over the pad) */umbrellaTargets.push(back);obstacles.push(withScatterFootprint({x:x+dx,z:z+NS,w:.8,d:2.5},{dx:0,dz:1-NS,w:.8,d:2.5}));}
     const towel=lTowel(1.1,1.7,i%2?'#d69b61':'#8b9e6b',x+3,z+1);towel.rotation.y=.15*i;umbrellaTargets.push(towel);
     if(i%2===0)palm(x-4,z+9,5.5);
     for(let j=0;j<3;j++){if(paceDue())yield;const rock=put(softOn()?pebbleGeometry(.22+j*.1,x+j,softLowTier):new T.IcosahedronGeometry(.22+j*.1,0),'#d2bc94',x-2+j*.65,.1,z-3*NORTH_SET_SIGN);rock.scale.y=.5;}

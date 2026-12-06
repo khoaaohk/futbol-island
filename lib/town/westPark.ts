@@ -10,6 +10,7 @@ import {mergeGeometries,mergeVertices} from 'three/examples/jsm/utils/BufferGeom
 import {onIsland,distanceToShore} from './shoreline';
 import {trackNearest} from './trainTrack';// Nov 23 2026: the Island Line's west leg (trainTrack.ts is import-free)
 import {trunkCollider,type Obstacle} from './simulation';
+import {scatterRects} from './scatterFootprint';
 import {elevationOn,groundLift} from './elevation';
 import {surfOn} from './surfaceEdges';
 /** Trail wear (?surf=1): the edge rows this much darker, the middle row lighter, the uphill edge of a climbing trail darker by `cut` more. */
@@ -248,7 +249,8 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // Nov 13 2026 (owner): the four straight hedge rows round the bowl's corners are gone (one lay in the pond, two across lawns).
  let seed=7;if(paceDue())yield;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};if(paceDue())yield;
  // Only the park's own colliders can be near (x < -100): a short list, not the island's thousands (build-time budget).
- const paths=parkPathLines(),placed:P[]=[],local=obstacles.filter(o=>o.x<-90);if(paceDue())yield;
+ // Dec 6 2026 (benches2): turned benches count with their pre-turn footprint here (scatterFootprint.ts), so the trees stay put.
+ const paths=parkPathLines(),placed:P[]=[],local=scatterRects(obstacles.filter(o=>o.x<-90));if(paceDue())yield;
  const clearOfPaving=(x:number,z:number,r:number)=>{
   if(onApron(x,z,r+2)||inStadiumFootprint(x,z,BOWL_RING.width+6))return false;
   if(x>P_.minX-8&&x<P_.maxX+6&&z>P_.minZ-8&&z<P_.maxZ+8)return false;
