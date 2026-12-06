@@ -240,7 +240,7 @@ function motionChecks(kind,k,side,run,fail){
 const A22_LIM={up:.05,side:.3,max:1.5,min:.2,tol:.05,rest:.02,patch:.0015};
 function ballTruth(kind,k,side,run){
  const F=run.frames,dt=run.dt,spec=kind==='move'?SPEC(k):null,clip=spec?null:SO.SOLO_SKILLS[k].rep,sec=spec?spec.seconds:clip.seconds,L=A22_LIM,G=R+.005;
- const ends=spec?allc(spec).map(c=>{let e=c.to??c.p;for(const x of allc(spec))if(x.p>c.p&&x.leg===c.leg&&(x.p-c.p)*sec<C.CONTACT_CARRY)e=Math.max(e,x.p);return [c.p*sec,e*sec,c];}):[];
+ const ends=spec?allc(spec).map(c=>{let e=c.to??c.p;for(const x of allc(spec))if(x.p>c.p&&x.leg===c.leg&&x.surface===c.surface&&(x.p-c.p)*sec<C.CONTACT_CARRY)e=Math.max(e,x.p);return [c.p*sec,e*sec,c];}):[];
  const touching=t=>spec?ends.some(([a,b])=>t>=a-2*dt-1e-9&&t<=b+2*dt+1e-9):[t-dt,t,t+dt].some(q=>C.soloContactMask(clip.def.beats,clip.def.starts,q,side));
  const v=F.map((f,i)=>i&&f.ball&&F[i-1].ball&&f.ball.y<=G&&F[i-1].ball.y<=G?{x:(f.ball.x-F[i-1].ball.x)/dt,z:(f.ball.z-F[i-1].ball.z)/dt}:null);
  const bad={};const note=(id,val,p,msg)=>{if(!bad[id]||val>bad[id].val)bad[id]={val,p,msg};};
@@ -357,7 +357,7 @@ const KNOWN={
  fakeShot:{fails:[],pen:0},
  croqueta:{fails:[],pen:0},
  roulette:{fails:[],pen:0},
- elastico:{fails:['A2', 'A22'],pen:0},
+ elastico:{fails:[],pen:2},// b5: every check passes on all rig ids; the run-out touch presses 6 mm (A1 allows 8; this metric counts presses past 5 mm)
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
  toeStall:{fails:['A1', 'A5', 'A19'],pen:42},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
