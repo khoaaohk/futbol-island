@@ -1,5 +1,6 @@
 import { comicOn, urlSearch } from './comicLook';
 import { pxDecide, pxClamp } from './lagPixels';
+import { tabLandCap, tabClampRung } from './tabPx';/* lag_tabpx (DARK): the tablet pixel budget */
 import { sharpDecide, sharpShiftNow, SHARP_TOP } from './detailBudget';
 import { graphicsCrashLevel as crashLevel, resumedThisSession, stepUpPinned } from '../playSession';/* crashmark-fix (v): no penalty while the pre-built island is the next try */
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
@@ -30,7 +31,7 @@ export function graphicsQuality() {
   // the owner's &res= / &shadow= switches override both numbers.
   if (comicOn()) {
     const forced = forcedRenderRatio(), shadow = forcedShadowSize();
-    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap()) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (sharpForced() ? COMIC_PHONE_SHADOW : crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
+    return { ...q, antialias: false, pixelRatio: forced ?? (q.phone ? Math.min(dpr, COMIC_PHONE_SHARP, lostPageCap(), typeof tabLandCap === 'function' ? tabLandCap(0) : Infinity/* lag_tabpx (DARK): Infinity unless a tablet with the switch */) : q.pixelRatio), shadowSize: shadow ?? (q.phone ? (sharpForced() ? COMIC_PHONE_SHADOW : crashLevel() >= 2 ? CRASH_TWICE_SHADOW : resumedThisSession() || crashLevel() ? LOST_PAGE_SHADOW : COMIC_PHONE_SHADOW) : q.shadowSize) };
   }
   return q;
 }
@@ -111,7 +112,8 @@ export function forcedMoveStep(): number | null {
 export function comicPhoneLadder(tier: number, dpr: number) {
   const t0 = Math.max(0, Math.min(4, tier | 0)), t = typeof sharpShiftNow === 'function' && sharpShiftNow() && lostPageCap() > SHARP_TOP ? Math.min(4, t0 + sharpShiftNow()) : t0/* lag_sharp: one rung lower after the step-up (detailBudget.ts) */, sharp = Math.min(dpr || 1, COMIC_TIER_SHARP[t], lostPageCap()), step = forcedMoveStep() ?? (sharp > 2.25 ? COMIC_TIER_STEP[t] : COMIC_NOTCH)/* the 0.5 moving step was tuned for 3.0 / 2.5; at the 2.0 start cap and below, one notch (no grain while walking) */;
   const rung = { sharp, moving: Math.min(sharp, Math.max(COMIC_PHONE_FLOOR, sharp - step)) };
-  return typeof pxClamp === 'function' ? pxClamp(rung) : rung/* lag_px: <= 2.6 MP after the step-up (lagPixels.ts) */;
+  const px = typeof pxClamp === 'function' ? pxClamp(rung) : rung/* lag_px: <= 2.6 MP after the step-up (lagPixels.ts) */;
+  return typeof tabClampRung === 'function' && typeof tabLandCap === 'function' ? tabClampRung(px, tabLandCap(t)) : px/* lag_tabpx (DARK, tabPx.ts): a tablet's land budget, stepped by the tier; Infinity (unchanged) everywhere else */;
 }
 /** Owner's tuning switches (comic look, LIVE builds too): `&res=<1..3>` a fixed render ratio (no moving / rest / tier steps);
  *  `&shadow=<512|1024|1536|2048>` the sun's shadow-map size (no tier cap). Anything else is ignored. */

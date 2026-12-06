@@ -86,6 +86,6 @@ ok('4 lag_fishres (DARK): class + state -> ratio table for both sources; rod out
  assert.equal(both(t0+A+1000,false,true),Infinity);assert.equal(both(t0+A+1300,false,true),1.5,'swimming alone: 1.5 as before');
  assert.equal(both(t0+A+1400,true,true),1.5,'both: the lower cap');
  const off=new S.ActivityRes(null,0);assert.equal(off.cap(1e6,true),Infinity,'other classes / switch off: no cap');assert.equal(off.want,Infinity);
- assert.ok(town.includes('new ActivityRes(fishResForPage(),performance.now())'));assert.match(town,/Math\.min\(swimRes\.cap\(now,swimResWater\(water\.state\.phase\)\),fishRes\.cap\(now,fishing\.live\)\)/);assert.match(town,/swimRes\.want,fishRes\.want/);
+ assert.ok(town.includes('new ActivityRes(fishResForPage(),performance.now())'));assert.match(town,/Math\.min\(swimRes\.cap\(now,swimResWater\(water\.state\.phase\)\),fishRes\.cap\(now,fishing\.live\)(,tabWaterNow\([^;]*?)?\)/);/* TABPX-DEC6: a third min source (Infinity unless a tablet with lag_tabpx) */assert.match(town,/swimRes\.want,fishRes\.want/);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('game-smalls: ok');

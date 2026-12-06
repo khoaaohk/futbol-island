@@ -762,6 +762,9 @@ html:has([data-update-ready]) .hud-stack{top:calc(env(safe-area-inset-top,0px) +
    bottom edge as --hud-floor (one ResizeObserver; it fires only when the column's size changes). */
 .town-app{--entry-floor:calc(var(--hud-floor,calc(var(--island-hud-row-top) + var(--island-hud-row-height) + var(--island-hud-row-gap))) + var(--btn-height))}
 .store-enter-prompt[data-entry-prompt]{translate:var(--entry-x,0px) max(var(--entry-y,0px),var(--entry-floor,0px))}
+/* Dec 6 2026 (real iPad landscape: Enter Arcade over the "Other kids can be on your island" note): while that note shows (PeopleButton sets
+   --hint-floor = its bottom + 8px), door prompts sit below it; any width, only while the note is open */
+html[data-people-hint] .store-enter-prompt[data-entry-prompt]{translate:var(--entry-x,0px) max(var(--entry-y,0px),var(--entry-floor,0px),calc(var(--hint-floor,0px) + var(--btn-height,44px)))}
 
 /* Island job action cluster (Sep 30 2026, docs/island-jobs.md §10, components/JobActionButton.tsx): the job's own buttons sit in
    the Ride / Shoot / Juggle slots with the same size and colours, an icon and one short word. Disabled ones stay tappable for a hint. */

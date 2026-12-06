@@ -20,18 +20,24 @@ export const FPS60_CLASSES:readonly Fps60Class[]=[
  {id:'fast',sizes:[[402,874],[440,956],[420,912]],on:true,note:'2024+ (A18 / A19: 16 Pro, 16 Pro Max, 17, 17 Pro, 17 Pro Max, Air): 17 Pro Max holds ratio 3.0 at 30 with large headroom (REAL-17-DEC2.md)'},
  {id:'a16',sizes:[[393,852],[430,932]],on:false,note:'14 Pro / 15 / 15 Pro / 16 and 14 Pro Max / 15 Plus / 15 Pro Max / 16 Plus (A16-A18): not measured'},
  {id:'a15',sizes:[[390,844],[428,926]],on:false,note:'12 / 13 / 14 and 12-13 Pro Max / 14 Plus (A14 or A15): A15 work 8-13 ms at 30 (REAL-13PM-DEC2.md)'},
+ /* TABPX-DEC6.md (Dec 6 2026): not a screen size. A tablet (lib/graphics/tabPx.ts isTablet) is in this class ONLY while lag_tabpx /
+    lag_tabwater holds it to the pixel budget (Town passes `tablet`), so 60 is never tried at the unbudgeted 2.0 / 1.75 (the A16 iPad
+    is GPU-bound there at 30 already). Real A16 iPad at a fixed 1.0: v2 76-79 % of active frames on the 16.7 ms beat, tier 0. */
+ {id:'tablet',sizes:[],on:true,note:'tablets under lag_tabpx only (iPad A16 at res 1.0: fps60 v2 on, tier 0; REAL-IPAD-NIGHT-DEC5.md shift 2)'},
 ];
 /** NEVER, whatever the URL asks: the XS class (A12 and older; GPU / pixel-bound at 30, REAL-XS-DEC2.md) and the small old screens. */
 export const FPS60_NEVER:readonly (readonly [number,number])[]=[[375,812],[414,896],[375,667],[414,736],[320,568]];
 const sizeIs=(list:readonly (readonly [number,number])[],w:number,h:number)=>{const a=Math.min(w,h),b=Math.max(w,h);return list.some(([x,y])=>x===a&&y===b);};
 export type Fps60Verdict={ok:boolean;cls:string;why:string};
 /** `extra`: `&fps60_class=` (a class id, or `any` = any device not on the NEVER list; measurement and phone tests only). */
-export function fps60Eligible(o:{ua:string;w:number;h:number;reducedMotion:boolean;extra?:string|null}):Fps60Verdict{
+export function fps60Eligible(o:{ua:string;w:number;h:number;reducedMotion:boolean;extra?:string|null;
+ /** TABPX-DEC6: true only on a tablet held to the lag_tabpx budget (never an iPhone). */tablet?:boolean}):Fps60Verdict{
  const iphone=/iPhone|iPod/.test(o.ua);
  if(sizeIs(FPS60_NEVER,o.w,o.h)&&(iphone||o.extra!=='any'))return {ok:false,cls:'never',why:'class'};
  if(o.reducedMotion)return {ok:false,cls:'',why:'reduced-motion'};
  const c=iphone?FPS60_CLASSES.find(k=>sizeIs(k.sizes,o.w,o.h)):undefined;
  if(c&&(c.on||o.extra===c.id||o.extra==='any'))return {ok:true,cls:c.id,why:''};
+ if(!iphone&&o.tablet){const t=FPS60_CLASSES.find(k=>k.id==='tablet');if(t&&(t.on||o.extra==='tablet'))return {ok:true,cls:'tablet',why:''};}
  if(o.extra==='any')return {ok:true,cls:'any',why:''};
  return {ok:false,cls:c?.id??'',why:c?'class-off':iphone?'class':'device'};
 }
@@ -39,16 +45,28 @@ export function fps60Eligible(o:{ua:string;w:number;h:number;reducedMotion:boole
 /** LOW POWER MODE (iOS throttles rAF itself to 30 Hz) and any other throttled display: the median of the last RAF_N rAF-to-rAF
  *  deltas of the island loop (every callback, rendered or skipped). Throttled = median >= 25 ms (a 60 Hz display gives 16.7; a busy
  *  frame now and then does not move the median). Re-measured from scratch whenever the tab comes back (reset()). */
-export const RAF_N=60,RAF_MIN_MS=1000,RAF_SLOW_MS=25;
+export const RAF_N=60,RAF_MIN_MS=1000,RAF_SLOW_MS=25,RAF_LOW_Q=.2;
 export class RafMeter{
  private d=new Float64Array(RAF_N);private n=0;private head=0;private prev=-1;private start=-1;private s=new Float64Array(RAF_N);
  /** true / false once >= 1 s and RAF_N deltas are in; null while measuring. */
  throttled:boolean|null=null;median=0;
- observe(now:number){
+ /** TABPX-DEC6 (`fps60_lp`, on with lag_fps60; `&fps60_lp=0` = the old meter): the real iPad (A16) read `lowpower` falsely 2-6 times
+  *  a run in fly / boost / stadium: at 60 a GPU-bound frame holds the next rAF back (deltas 33 ms), and the MEDIAN of those crossed
+  *  25 ms. Low Power Mode is different: iOS throttles the DISPLAY LINK to 30 Hz, so EVERY callback is ~33 ms apart, rendered or not.
+  *  So in `low` mode (1) the deltas are only taken while the loop runs at its 30 fps cap (not at 60): there half the callbacks render
+  *  nothing and come back on the 16.7 ms display beat unless the display itself is throttled; a GPU-bound 60 fps frame is the miss
+  *  rule's job; the window restarts each time 60 ends (old 60 deltas never judge); (2) the verdict is the LOW quantile (p20, RAF_LOW_Q):
+  *  throttled only when even the fastest fifth of callbacks are >= 25 ms. Low Power Mode (all ~33 ms) is still caught within ~1 s of
+  *  30 fps play; a 60 fps session that enters it misses its beat (miss rule) and is then held by this meter at 30. While unknown
+  *  (the first second) `blocked` holds 60 off. */
+ low=false;private at60=false;
+ get blocked(){return this.low?this.throttled!==false:this.throttled===true;}
+ observe(now:number,at60=false){
+  if(this.low){if(at60){this.at60=true;this.prev=now;return;}if(this.at60){this.at60=false;this.reset();}}
   if(this.start<0)this.start=now;const dt=this.prev>=0?now-this.prev:-1;this.prev=now;if(dt<4||dt>250)return;
   this.d[this.head]=dt;this.head=(this.head+1)%RAF_N;if(this.n<RAF_N)this.n++;
   if(this.n<RAF_N||now-this.start<RAF_MIN_MS)return;
-  this.s.set(this.d);this.s.sort();this.median=this.s[RAF_N>>1];this.throttled=this.median>=RAF_SLOW_MS;
+  this.s.set(this.d);this.s.sort();this.median=this.s[RAF_N>>1];this.throttled=(this.low?this.s[Math.floor(RAF_N*RAF_LOW_Q)]:this.median)>=RAF_SLOW_MS;
  }
  reset(){this.n=0;this.head=0;this.prev=-1;this.start=-1;this.throttled=null;this.median=0;}
 }
@@ -62,6 +80,10 @@ export const FPS60_GOV={
  /** A frame MISSES the 16.7 ms beat when its interval is more than half a tick late (> 25 ms). Drop when the window's miss share is above this. */missLate:.5,missShare:.2,
  /** ... or when the window's work p95 is above this (ms): no headroom left for the GPU. */exitWorkP95:15,
  /** cool-downs after the 1st, 2nd, 3rd, 4th+ drop inside flapMs; maxDrops drops inside flapMs = off for the session. */coolMs:[20000,60000,180000,600000] as readonly number[],flapMs:600000,maxDrops:4,
+ /** TABPX-DEC6 (`fps60_retry`, on with lag_fps60; `&fps60_retry=0` = the old cool-downs): the real iPad's 10-min v2 run stayed at 30 for
+  *  2+ min after a `miss 21%` drop in boost: two FALSE lowpower drops earlier had used the first two cool-downs, so the miss was drop 3
+  *  inside 10 min = 180 s (and a 4th = off for the session). Retry: 20 s, 40 s, 80 s, then every 160 s, and never `off` by flapping. */
+ retryMs:[20000,40000,80000,160000] as readonly number[],
  /** Frames further apart than this are a stall (hidden tab, a menu, a blocked main thread): not judged, and the wait clock restarts. */stallMs:250,
  /** ROUND 2 `fps60_sw` (quick mode) only: after a heavy-scene drop (no penalty) back to 60 once the block has been clear this long with
   *  at least quickMinN frames (instead of enterMs); a heavy block drops only after heavyFrames frames in a row and never sooner than
@@ -81,7 +103,7 @@ const p95=(a:Float64Array,n:number,tmp:Float64Array)=>{if(!n)return 0;const s=tm
 export class Fps60Governor{
  state:Fps60State='wait';why='';until=0;drops:number[]=[];changes=0;
  /** ROUND 2: quick mode (`fps60_sw`), the last drop's reason (readout badge), switches between 60 and 30 (on <-> not on). */
- quick=false;lastDrop='';switches=0;private onAt=0;private heavyN=0;private heavyWait=false;
+ quick=false;lastDrop='';switches=0;/** TABPX-DEC6 `fps60_retry`: back-off 20/40/80/160 s, no session off. */retry=false;private onAt=0;private heavyN=0;private heavyWait=false;
  private waitFrom=-1;private w=new Float64Array(512);private wn=0;private tmp=new Float64Array(512);
  private mi=new Uint8Array(FPS60_GOV.windowN);private wk=new Float64Array(FPS60_GOV.windowN);private h=0;private n=0;private miss=0;
  /** Last window figures (readout / beacons). */beat=NaN;workP95=0;enterP95=0;
@@ -99,8 +121,8 @@ export class Fps60Governor{
   if(penalty)this.heavyWait=false;
   if(!penalty){this.heavyWait=this.quick;this.to('wait',now,why);this.log(`fps60:off ${why}`);return;}
   while(this.drops.length&&now-this.drops[0]>FPS60_GOV.flapMs)this.drops.shift();this.drops.push(now);
-  if(this.drops.length>=FPS60_GOV.maxDrops&&!this.force){this.to('off',now,'flap');return;}
-  this.until=now+FPS60_GOV.coolMs[Math.min(this.drops.length-1,FPS60_GOV.coolMs.length-1)];this.to('cool',now,why);
+  if(this.drops.length>=FPS60_GOV.maxDrops&&!this.force&&!this.retry){this.to('off',now,'flap');return;}
+  const cool=this.retry?FPS60_GOV.retryMs:FPS60_GOV.coolMs;this.until=now+cool[Math.min(this.drops.length-1,cool.length-1)];this.to('cool',now,why);
  }
  /** ROUND 2 demo (`&fps60_demo=1`, the owner's triple-tap on the `?fps=1` badge): back to 60 at once, no wait. */
  kick(now:number){if(this.state==='wait'||this.state==='cool'){this.heavyWait=false;this.to('on',now,'');}}
@@ -162,10 +184,11 @@ export const fps60Status=()=>active?active.status(typeof performance!=='undefine
  *  60 whenever a fast caster near moves (cars, train, the player at any walking speed, the ball); sw = clean switching (quick resume
  *  after a heavy scene, area heavy only when a fill really ran, debounce, `fps60:sw` beacons); cov = the pitch / stadium splits;
  *  badge = the `?fps=1` live 60 / 30 badge; demo (`&fps60_demo=1` only, never by v) = its triple-tap toggle. */
-export type Fps60Parts={ip:boolean;shd:boolean;sw:boolean;cov:boolean;badge:boolean;demo:boolean};
+export type Fps60Parts={ip:boolean;shd:boolean;sw:boolean;cov:boolean;badge:boolean;demo:boolean;
+ /** TABPX-DEC6 fixes, ON whenever lag_fps60 is (v1 and v2); `&fps60_lp=0` / `&fps60_retry=0` restore round 1-2 behaviour. */lp:boolean;retry:boolean};
 export function fps60Parts(q:{get(k:string):string|null}):Fps60Parts{
  const v2=q.get('fps60_v')==='2',p=(k:string)=>{const s=q.get('fps60_'+k);return s===null?v2:s==='1';};
- return {ip:p('ip'),shd:p('shd'),sw:p('sw'),cov:p('cov'),badge:p('badge'),demo:q.get('fps60_demo')==='1'};
+ return {ip:p('ip'),shd:p('shd'),sw:p('sw'),cov:p('cov'),badge:p('badge'),demo:q.get('fps60_demo')==='1',lp:q.get('fps60_lp')!=='0',retry:q.get('fps60_retry')!=='0'};
 }
 
 /** ROUND 2 `fps60_ip`: townsfolk drawn interpolated between their last two 30 Hz simulation states on the 60 fps frames in between.

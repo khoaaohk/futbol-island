@@ -74,7 +74,8 @@ const onAt=(g,t=0)=>{for(let i=0;i<400&&!g.on;i++)t=run(g,t,1/30,()=>({interval:
 ok('round 2 parts: all off by default (= round 1); v=2 turns all but demo on; one part on its own; a part wins over v',()=>{
  const d=fps60Parts(Q(''));for(const k of ['ip','shd','sw','cov','badge','demo'])assert.equal(d[k],false,k);
  const v=fps60Parts(Q('fps60_v=2'));for(const k of ['ip','shd','sw','cov','badge'])assert.equal(v[k],true,k);assert.equal(v.demo,false);
- assert.equal(JSON.stringify(fps60Parts(Q('fps60_ip=1'))),JSON.stringify({ip:true,shd:false,sw:false,cov:false,badge:false,demo:false}));
+ assert.equal(JSON.stringify(fps60Parts(Q('fps60_ip=1'))),JSON.stringify({ip:true,shd:false,sw:false,cov:false,badge:false,demo:false,lp:true,retry:true}));/* TABPX-DEC6: lp + retry on with lag_fps60 */
+ assert.equal(fps60Parts(Q('fps60_lp=0')).lp,false);assert.equal(fps60Parts(Q('fps60_retry=0')).retry,false);
  assert.equal(fps60Parts(Q('fps60_v=2&fps60_shd=0')).shd,false);assert.equal(fps60Parts(Q('fps60_demo=1')).demo,true);assert.ok(FPS60_SHD.player<1&&FPS60_SHD.ball<1);});
 ok('round 1 governor unchanged with quick off: a heavy block drops at once and needs the full 6 s back',()=>{const g=new Fps60Governor();let t=onAt(g);
  t=run(g,t,.05,()=>({interval:16.7,work:6,block:'area'}));assert.equal(g.state,'wait');t=run(g,t,3,()=>({interval:33.3,work:6}));assert.equal(g.on,false);t=run(g,t,3.5,()=>({interval:33.3,work:6}));assert.equal(g.on,true);});
@@ -120,5 +121,32 @@ ok('NpcInterp cost: 200 townsfolk, restore + after, < 0.15 ms a frame here (budg
   assert.match(src,/const govSlot=\(\)=>f60On&&!idleCap\?FPS60_SLOT_MS:Math\.max\(frameMsNow\(\),idleCap\);/);assert.match(src,/if\(governed&&\(held\|\|f60Seen&&f60Hold\(now\)\)\)/);
   assert.match(src,/setFps60\(on:boolean,half:boolean,due:boolean\)\{f60Seen=true;/);assert.equal(IH.FPS60_SLOT_MS,FPS60_MS);assert.equal(IH.F60_HOLD_MS,2000);});
 }
+
+// 6. TABPX-DEC6: tablet class, the low-power meter (`lp`), the retry back-off (`retry`)
+const IPAD='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Safari/605.1.15';
+ok('tablet class: only with tablet:true (lag_tabpx held); never for iPhones; default table rows unchanged',()=>{
+ assert.equal(fps60Eligible({ua:IPAD,w:820,h:1180,reducedMotion:false}).why,'device');
+ const v=fps60Eligible({ua:IPAD,w:820,h:1180,reducedMotion:false,tablet:true});assert.equal(v.ok,true);assert.equal(v.cls,'tablet');
+ assert.equal(fps60Eligible({ua:IPAD,w:820,h:1180,reducedMotion:true,tablet:true}).ok,false,'reduced motion still wins');
+ for(const [w,h] of [[390,844],[375,812],[440,956]]){const a=fps60Eligible({ua:IP,w,h,reducedMotion:false}),b=fps60Eligible({ua:IP,w,h,reducedMotion:false,tablet:true});assert.equal(JSON.stringify(b),JSON.stringify(a),'iPhone unchanged '+w);}
+ assert.equal(FPS60_CLASSES.map(c=>c.id).join(),'fast,a16,a15,tablet');assert.equal(FPS60_CLASSES.find(c=>c.id==='tablet').sizes.length,0);});
+const feedAt=(m,hz,secs,t0,at60)=>{let t=t0;for(let i=0;i<hz*secs;i++){t+=1000/hz;m.observe(t,at60);}return t;};
+ok('lp meter: Low Power Mode (30 Hz display) still caught at 30; a GPU-bound 60 (33 ms rAF while at 60) never reads lowpower',()=>{
+ const m=new RafMeter();m.low=true;assert.equal(m.blocked,true,'unknown = held off');feedAt(m,30,3,0,false);assert.equal(m.throttled,true);assert.equal(m.blocked,true);
+ const g=new RafMeter();g.low=true;let t=feedAt(g,60,2,0,false);assert.equal(g.blocked,false);
+ t=feedAt(g,30,5,t,true);assert.equal(g.blocked,false,'deltas at 60 are not judged');assert.equal(g.throttled,false);
+ const old=new RafMeter();let u=feedAt(old,60,2,0,false);feedAt(old,30,5,u,true);assert.equal(old.throttled,true,'the old meter read it as lowpower');});
+ok('lp meter: leaving 60 re-measures from scratch; mixed GPU-heavy 30 fps callbacks (1 in 2 at 33 ms) are not lowpower; all 33 ms are',()=>{
+ const m=new RafMeter();m.low=true;let t=feedAt(m,60,2,0,false);t=feedAt(m,60,1,t,true);m.observe(t+16.7,false);assert.equal(m.throttled,null);
+ let u=0;const h=new RafMeter();h.low=true;for(let i=0;i<240;i++){u+=i%2?33.3:16.7;h.observe(u,false);}assert.equal(h.throttled,false,'p20 16.7');
+ const o=new RafMeter();u=0;for(let i=0;i<240;i++){u+=i%2?33.3:16.7;o.observe(u);}assert.equal(o.throttled,true,'old median read it as lowpower');});
+ok('retry: 20 / 40 / 80 / 160 s cool-downs, never off by flapping; retry off = round 1 (20 / 60 / 180, 4th = off)',()=>{
+ const g=new Fps60Governor();g.retry=true;let t=run(g,0,7,phone(8,9));assert.equal(g.state,'on');const cools=[];
+ for(let k=0;k<6;k++){g.drop(t,'miss 21%',true);assert.equal(g.state,'cool');cools.push(Math.round((g.until-t)/1000));t=g.until+1;run(g,t,7,phone(8,9));t+=7000;assert.equal(g.state,'on','back on after retry '+k);}
+ assert.equal(cools.join(),'20,40,80,160,160,160');
+ const r=new Fps60Governor();let s=run(r,0,7,phone(8,9));const c=[];for(let k=0;k<4;k++){r.drop(s,'miss',true);if(r.state==='off')break;c.push(Math.round((r.until-s)/1000));s=r.until+1;run(r,s,7,phone(8,9));s+=7000;}
+ assert.equal(c.join(),'20,60,180');assert.equal(r.state,'off');});
+ok('the device case: 2 false lowpower drops then a miss: old = 180 s; with lp the lowpower drops do not happen, so the miss cools 20 s (retry: 20 s even after 2 real drops = 80 s)',()=>{
+ const g=new Fps60Governor();g.retry=true;let t=run(g,0,7,phone(8,9));g.drop(t,'miss 21%',true);return `first miss cool ${Math.round((g.until-t)/1000)} s`;});
 
 if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nfps60: all passed');

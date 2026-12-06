@@ -73,7 +73,7 @@ ok('heat / Battery saver / reduced motion gates: glitter + caustics off at tier 
  assert.equal(L(0,true,false,false),0,'saver');assert.equal(L(0,false,true,false),0,'governor slow');assert.equal(L(0,false,false,true),0,'reduced motion');
  assert.match(W.WATER_GLIMMER_GLSL,/if\(uWaterDetail<\.5\)return vec3\(0\.\);/,'still path (tiers 3-4, reduced, slow): none');
  const town=src('components/Town.tsx');
- assert(/setWaterDetail\(stillWater\?0:quality\.phone\?1:2\);setSunGlitter\(sunGlitterLevel\(heat\.tier,heat\.saver,heat\.governor\.last\.state==='slow',reduced\)\)/.test(town),'Town sets the gate next to the detail level, once per frame');
+ assert(/setWaterDetail\(stillWater\?0:quality\.phone\?1:2\);setSunGlitter\((tabStill\?0:)?sunGlitterLevel\(heat\.tier,heat\.saver,heat\.governor\.last\.state==='slow',reduced\)\)/.test(town)/* TABPX-DEC6: lag_tabwater (tablets, dark) forces 0 */,'Town sets the gate next to the detail level, once per frame');
  // no flashing: every speck's twinkle is a smooth cosine under 1 Hz (owner: nothing faster than 3 Hz)
  const m=/tw=\.5-\.5\*cos\(6\.2832\*\(uWaterTime\*\(([\d.]+)\+([\d.]+)\*h2\)\+h3\)\)/.exec(W.WATER_GLIMMER_GLSL);assert(m,'smooth cosine twinkle');assert(+m[1]+ +m[2]<1,'max '+(+m[1]+ +m[2])+' Hz');
  const shore=src('lib/graphics/islandShore.ts'),s=/sin\(t\*([\d.]+)\+lz\.r/.exec(shore);assert(s&&+s[1]/(2*Math.PI)<1,'strip glints under 1 Hz');});

@@ -141,7 +141,7 @@ export function setDiveSpots(spots:readonly {x:number;z:number;radius:number;blo
  for(let i=0;i<DIVE_SLOTS;i++){const s=spots[i];if(s){WATER_UNIFORMS.uDiveSpots.value[i].set(s.x,s.z,s.radius,1);WATER_UNIFORMS.uDiveTint.value[i].set(s.tint);WATER_UNIFORMS.uDiveBlob.value[i].fromArray(diveBlobParams(s.blob));}else WATER_UNIFORMS.uDiveSpots.value[i].w=0;}
 }
 /** Advance the shared water clock. Call once per rendered frame; `still` (reduced motion, static-ambience heat tiers) holds it. */
-export function stepWaterTime(dt:number,still:boolean){stepGroundTime(dt,still);/* cloud shadows, <= 10 Hz (groundTint.ts) */if(!still&&dt>0){const t=WATER_UNIFORMS.uWaterTime.value=(WATER_UNIFORMS.uWaterTime.value+Math.min(dt,.05))%WATER_WRAP;WATER_UNIFORMS.uSwashClock.value=swashClock(t);}}
+export function stepWaterTime(dt:number,still:boolean,groundStill:boolean=still/* lag_tabwater: cloud shadows keep moving */){stepGroundTime(dt,groundStill);/* cloud shadows, <= 10 Hz (groundTint.ts) */if(!still&&dt>0){const t=WATER_UNIFORMS.uWaterTime.value=(WATER_UNIFORMS.uWaterTime.value+Math.min(dt,.05))%WATER_WRAP;WATER_UNIFORMS.uSwashClock.value=swashClock(t);}}
 // Nov 24 2026 (warmer night): (.38,.5,.72) -> (.9,.55,.4). The day sea has almost no red, so the old blue-heavy multiply left a vivid
 // electric blue at night; weighting red up and blue down gives a calm slate teal (deep sea) and a soft lit teal (shallows) at about the
 // same brightness (deep-sea luminance .096 -> .098), the lamps and the warm sand reading against it. The same one multiply.

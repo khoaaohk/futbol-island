@@ -61,6 +61,16 @@ export default function PeopleButton({ className }: { className: string }) {
     // owner Nov 12 2026: the same note as the daily coins (IslandJobs .toast): centred, same width, title + line, tap to close
     setAt({ top: r.bottom + (count ? 22 : 10) });
   }, [hint]); // eslint-disable-line react-hooks/exhaustive-deps -- placed once when it opens
+  // Dec 6 2026 (real iPad, 1180x730 landscape, TABPX-DEC6.md): a door prompt (Enter Arcade, Konbini, Go, ...) floored just under the HUD
+  // row sat on top of this note. While the note shows, its bottom edge becomes one more floor for those prompts (globals.css
+  // html[data-people-hint]); nothing changes when the note is closed.
+  const hintEl = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const root = document.documentElement, el = hintEl.current;
+    if (!hint || !at || !el) return;
+    root.style.setProperty('--hint-floor', `${Math.ceil(Number(at.top) + el.offsetHeight + 8)}px`); root.dataset.peopleHint = '';
+    return () => { root.style.removeProperty('--hint-floor'); delete root.dataset.peopleHint; };
+  }, [hint, at]);
   return (
     <button ref={btn} type="button" className={`${className}${hint ? ' ' + styles.peoplePulse : ''}`} data-party-open data-party-live={partyLive ? 'true' : undefined} data-public-count={pub ? others : undefined}
       aria-label={label} aria-describedby={hint ? 'people-hint' : undefined} onClick={() => { if (hint) close(); openPartyMenu(); }}
@@ -69,7 +79,7 @@ export default function PeopleButton({ className }: { className: string }) {
       {partyLive && <span data-party-badge aria-hidden="true" style={BADGE}>{party.members.length}</span>}
       {count && <span className={styles.peopleCount} data-public-badge aria-hidden="true">{count}</span>}
       {hint && at && createPortal(
-        <button type="button" id="people-hint" className={styles.peopleHint} style={at} role="status" aria-live="polite" data-public-hint data-public-hint-ok onClick={(e) => { e.stopPropagation(); close(); }}>
+        <button ref={hintEl} type="button" id="people-hint" className={styles.peopleHint} style={at} role="status" aria-live="polite" data-public-hint data-public-hint-ok onClick={(e) => { e.stopPropagation(); close(); }}>
           <b>{PUBLIC_EXISTING_HINT.line}</b><span>{PUBLIC_EXISTING_HINT.solo}</span>
         </button>, document.body)}
     </button>
