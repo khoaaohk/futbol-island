@@ -43,7 +43,13 @@ export function essReadyMode(q?:string):0|1|2{return essMode(q);}
 /* ROUND 3 (Dec 5 night, real XS: `nb:first gashapon-glass 1351-2353 soft` at f0+7-8 s on the home-street walk, the worst frame of every
  *  round-2 run): the gashapon machines' glass by the Arcade (seen within seconds of spawn) joins the list: made on the title (islandWarm
  *  essTitleFirst) and compiled + FIRST-USED with Town's real key behind the card, so the walk never pays its link / first use. */
-export const ESS2_SRC='^(beach-finds|backpack-|comic-fx-arrival|comic-fx-jet|jetpack-downwash|gashapon-glass)';
+/* night-fixes (Dec 6 2026, real XS round 3: the worst frame of BOTH arms became a 1.2-1.35 s first draw of the comic effects on the
+ *  home-street walk, nb_log `LATE comic-fx-match-ring` / ball-trail-ribbon / hit-pulse / player-foot-ring / hit-star): their pools join the
+ *  list the same way the glass did (compiled + first-used with Town's key behind the card; made first on the title in islandWarm). NOTE
+ *  `ess:set2 5 4` (doc expected 6 5): the island's gashapon glass meshes are batched into the island chunks by the world merge (the swap
+ *  works on chunk ranges, prebuiltData `gashapon` runs), so no object named gashapon-glass exists at the hold; the glass program is made
+ *  on the title instead (XS: `nb:first gashapon-glass .. soft` gone). The counts are objects / programs found by name. */
+export const ESS2_SRC='^(beach-finds|backpack-|comic-fx-arrival|comic-fx-jet|jetpack-downwash|gashapon-glass|match-fx-rings|ball-trail-ribbon|ball-hit-stars|player-foot-ring)';
 export const ESS2_RE=new RegExp(ESS2_SRC);
 export const ESS2_CAP_MS=800;
 export function essCapMs(q?:string):number{

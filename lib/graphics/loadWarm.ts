@@ -127,7 +127,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const qTA:LwItem[]=[];const destSet=new Set<LwItem>();let destUntil=-1e9;
  type WtRec={n:string;k:string;t:'A'|'F'|'B';ph:string;i:number;u:number;said?:boolean};type Park={it:LwItem;trig:WtTrigger;place:{x:number;y:number;z:number;r:number}|null};
  const wtRecs:WtRec[]=[],wtByGl=new WeakMap<object,WtRec>(),wtUsedQ:WtRec[]=[],wtLines:string[]=[],parkedL:Park[]=[],qR:LwItem[]=[];
- let wtDropped=0,wtParkedN=0,wtReleased=0,wtIssuedR=0,wtFrontStart=-1,wtFrontI0=0,wtFrontSaid=false,wtCheckAt=-1e9,wtLastDt=0,wtGap=0,wtSumSaid=false,wtParkSaid=false,wtCSaid=false;
+ let wtDropped=0,wtParkedN=0,wtReleased=0,wtIssuedR=0,wtFrontStart=-1,wtFrontI0=0,wtFrontSaid=false,wtHoldPrev=-1,wtCheckAt=-1e9,wtLastDt=0,wtGap=0,wtSumSaid=false,wtParkSaid=false,wtCSaid=false;
  if(trim){beacon(`wt:mode ${trim}`);try{const gl=renderer.getContext?.() as {useProgram?:(p:unknown)=>void}|undefined;if(gl&&gl.useProgram){const u0=gl.useProgram;
   gl.useProgram=function(this:unknown,p:unknown){if(p&&typeof p==='object'){const r=wtByGl.get(p as object);if(r&&r.u<0){r.u=now();if(r.t!=='A')wtUsedQ.push(r);}}return u0.call(this,p);};}}catch{/* no table */}
   try{if(typeof window!=='undefined')(window as any).__fiWt={recs:wtRecs,get f0(){return holdEnd;},get t0(){return t0;},get parked(){return parkedL.map(x=>[wtName(x.it.o,x.it.src),x.trig,x.place?Math.round(x.place.x):null,x.place?Math.round(x.place.z):null]);},get stats(){return {dropped:wtDropped,parked:wtParkedN,released:wtReleased,issuedR:wtIssuedR,left:parkedL.length,qR:qR.length};}};}catch{}}
@@ -257,7 +257,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    maybeDone();
   },
   hold(scene,camera,isTierA){
-   if(disposed||holdEnd>=0)return false;const t=now();
+   if(disposed||holdEnd>=0)return false;const t=now();const holdGap=wtHoldPrev>=0?t-wtHoldPrev:0;wtHoldPrev=t;/* night-fixes: the last card frame's length */
    if(holdStart<0){holdStart=t;if(qTA.length){qB.unshift(...qTA);qTA.length=0;}/* =3: class a left over from the title goes first */
     // Town's real scene, real lights, its spawn camera: what frame 0 draws is tier A (anything already issued under the same key is a cache hit)
     try{scene.updateMatrixWorld();}catch{}camera.updateMatrixWorld();const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
@@ -266,7 +266,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
     W={scene,camera,lights:null,proxy:proxyOf(scene,null,false),depthProxy:proxyOf(scene,null,true),tierRule,camPos:cp};
     scanStack=[scene];scan(now()+40);// one synchronous walk behind the card (bounded to 40 ms); the rest per tick
     started=true;beacon(`lw:set ${qA.length} ${qB.length} ${stats.complete}/${stats.issued}`);}
-   lw.tick('load');
+   const iPre=stats.issued,k0=tickNo;lw.tick('load');const quietTick=tickNo!==k0&&stats.issued===iPre;
    const aLeft=qA.length+inFlight.filter(x=>x.tierA).length;
    const why=aLeft===0?'clean':stats.warm===1?'warm':t-holdStart>=capMs?'cap':'';
    if(!why)return true;
@@ -275,7 +275,11 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
     /* ROUND 3 (real XS: `wt:front 903-1113 0 671-813`): class a was linked on the title, so the front often has nothing NEW to issue (cache
      hits, or the in-flight cap full of title links still compiling) while `left` still counts the unsifted class b / c items it will
      park: with =3 the front ends once WT_FRONT_IDLE_MS pass with no new program (beacon gets a 4th token ` idle`) */
-    const idle=trim==='3'&&left>0&&stats.issued===wtFrontI0&&t-wtFrontStart>=WT_FRONT_IDLE_MS;
+    /* night-fixes (Dec 6, real XS round 3: `wt:front 869 / 1003 0 .. idle`, expected 150-400): the check runs once per card frame and a
+       cold XS card frame is 400-1000 ms (and the front usually starts on the hold's FIRST frame, tier A already clean), so the 150 ms clock
+       was read one whole card frame later. A card frame whose tick RAN and issued nothing, and that itself lasted >= WT_FRONT_IDLE_MS (or
+       is the hold's first frame: the title already ran this queue), counts as the idle window: the front ends in that frame */
+    const idle=trim==='3'&&left>0&&stats.issued===wtFrontI0&&(t-wtFrontStart>=WT_FRONT_IDLE_MS||quietTick&&(holdGap>=WT_FRONT_IDLE_MS||holdGap===0));
     if(left>0&&t-wtFrontStart<wtBudget&&!idle)return true;wtFrontSaid=true;beacon(`wt:front ${Math.round(t-wtFrontStart)} ${stats.issued-wtFrontI0} ${left}${idle?' idle':''}`);}
    // coldfreeze lag_warmpace=front: tier A is done (or capped): keep the card up and issue tier B at the load pace for up to WP_FRONT_MS
    if(pace==='front'&&why!=='warm'){if(frontStart<0){frontStart=t;frontIssued0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);

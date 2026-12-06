@@ -93,7 +93,16 @@ ok('3 (ROUND 3): a front with nothing new to issue ends after WT_FRONT_IDLE_MS w
  assert.equal(m[2],'0',f);assert.ok(+m[3]>0&&m[4],'idle token: '+f);assert.ok(+m[1]<=WT.WT_FRONT_IDLE_MS+16,'ends after ~150 ms: '+f);// (fake: 13 title links still in flight = the XS's 0 issued)
  assert.ok(WT.WT_FRONT_IDLE_MS===150);
  const q=mk('2');holdOut(q);const g=q.beacons.find(b=>/^wt:front /.test(b));assert.ok(g&&!/ idle$/.test(g)&&+g.split(' ')[1]>=1000,'=2 unchanged (full budget): '+g);
- assert.match(src('lib/graphics/loadWarm.ts'),/const idle=trim==='3'&&left>0&&stats\.issued===wtFrontI0&&t-wtFrontStart>=WT_FRONT_IDLE_MS;/);
+ assert.match(src('lib/graphics/loadWarm.ts'),/const idle=trim==='3'&&left>0&&stats\.issued===wtFrontI0&&\(t-wtFrontStart>=WT_FRONT_IDLE_MS\|\|quietTick&&\(holdGap>=WT_FRONT_IDLE_MS\|\|holdGap===0\)\);/);
+});
+ok('3 (night-fixes Dec 6, XS `wt:front 869-1003 0 .. idle`): on SLOW card frames (500 ms) the front ends at its FIRST frame with nothing issued, not one frame later',()=>{
+ const r=fakeLw('3',5000,1000);for(let i=0;i<40;i++){r.lw.tick('title');r.tick(16);}
+ let n=0;while(r.lw.hold(r.sc,r.cam)&&n++<5000)r.tick(500);
+ const f=r.beacons.find(b=>/^wt:front /.test(b));const m=/^wt:front (\d+) (\d+) (\d+)( idle)?$/.exec(f||'');assert.ok(m&&m[4],String(f));
+ assert.equal(m[2],'0');assert.ok(+m[1]<500,'ended inside the first slow front frame: '+f);
+ // fast (16 ms) card frames after a first frame that was not yet clean: the 150 ms clock as in round 3 (unchanged)
+ const q=fakeLw('3',5000,1000);holdOut(q);const g=q.beacons.find(b=>/^wt:front /.test(b));
+ assert.ok(/ idle$/.test(g)&&+g.split(' ')[1]>=WT.WT_FRONT_IDLE_MS&&+g.split(' ')[1]<=WT.WT_FRONT_IDLE_MS+16,'16 ms frames: ~150 ms: '+g);
 });
 ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);
