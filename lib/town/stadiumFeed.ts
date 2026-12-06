@@ -51,6 +51,8 @@ export const FEED_FPS={desktop:FEED_SPECS.desktop.fps,phone:FEED_SPECS.phone.fps
 export function feedSpec(phone:boolean,tier:number){const s=phone?FEED_SPECS.phone:FEED_SPECS.desktop;return {w:s.w,h:s.h,samples:s.samples,fps:tier>=2?s.hotFps:s.fps};}
 /** The feed renders only within this distance of the stadium centre (m): the bowl and Stadium Plaza (its east end is ~153 m out). */
 export const FEED_RADIUS=160;
+/** stadpre (DARK): one slice of the feed prewarm's list walk (ms). */
+export const FEED_LIST_SLICE_MS=4;
 /** The back face (card or feed) is shown within this distance; beyond it the slab's own dark paint shows (as before). */
 export const CARD_RADIUS=190;
 /** The broadcast camera's far plane (m): the bowl, not the island behind it. */
@@ -173,9 +175,20 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
   m.customProgramCacheKey=()=>lag?'stadium-feed-overlay-srgb':'stadium-feed-overlay';
   return m;
  }
+ /** arrive (Dec 5 2026, DARK `&lag_stadpre=1`): the prewarm's list (every renderable the feed keeps) found by a sliced walk of the scene
+  *  (a few ms per call: stadiumSit.pre ahead of need, or prewarm itself) instead of one whole-scene traverse in the first prewarm frame
+  *  (79 ms at 4x CPU on the Pixel profile). Same members (order differs: warm order only). true = the list is complete. */
+ let preWalk:T.Object3D[]|null=null,listDone=false;
+ function listStep(scene:T.Scene,ms:number):boolean{
+  if(listDone)return true;if(!preWalk){preWalk=[scene];warmList=[];}const t0=performance.now();
+  while(preWalk.length){for(let n=0;n<256&&preWalk.length;n++){const o=preWalk.pop()!;const ch=o.children;for(let i=0;i<ch.length;i++)preWalk.push(ch[i]);
+    if(((o as T.Mesh).isMesh||(o as T.Points).isPoints||(o as T.Line).isLine||(o as T.Sprite).isSprite)&&!feedLiteHides(o))warmList.push(o);}
+   if(preWalk.length&&performance.now()-t0>=ms)return false;}
+  preWalk=null;listDone=true;return true;
+ }
  function prewarm(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera){
   if(warm2==='done')return;
-  if(warm2==='cold'){warm2='list';warmAt=0;warmList=[];scene.traverse(o=>{if(((o as T.Mesh).isMesh||(o as T.Points).isPoints||(o as T.Line).isLine||(o as T.Sprite).isSprite)&&!feedLiteHides(o))warmList.push(o);});
+  if(warm2==='cold'){if(preWalk||lagOn('stadpre')){if(!listStep(scene,FEED_LIST_SLICE_MS))return;}else{warmList=[];scene.traverse(o=>{if(((o as T.Mesh).isMesh||(o as T.Points).isPoints||(o as T.Line).isLine||(o as T.Sprite).isSprite)&&!feedLiteHides(o))warmList.push(o);});}warm2='list';warmAt=0;
    warmRT=new T.WebGLRenderTarget(1,1,{depthBuffer:true,colorSpace:T.SRGBColorSpace});warmRT.texture.internalFormat='RGBA8';(warmRT as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;
    if(!feedMat){const ph=new T.Texture();ph.colorSpace=T.SRGBColorSpace;feedMat=makeFeedMat(ph);}
    if(mesh){warmProxy=new T.Mesh(mesh.geometry,feedMat);warmProxy.matrixAutoUpdate=false;warmProxy.matrixWorld.copy(mesh.matrixWorld);warmList.push(warmProxy);}
@@ -266,7 +279,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
  function release(){
   if(mesh&&mesh.material===feedMat&&cardMat)mesh.material=cardMat;
   feedMat?.dispose();overlayTex?.dispose();target?.dispose();feedMat=null;overlayTex=null;overlay=null;target=null;cam=null;warm='cold';
-  warmRT?.dispose();warmRT=null;warm2='cold';warmList=[];warmProxy=null;texSeen.clear();texQueue.length=0;uOverlay.value=null;
+  warmRT?.dispose();warmRT=null;warm2='cold';warmList=[];preWalk=null;listDone=false;warmProxy=null;texSeen.clear();texQueue.length=0;uOverlay.value=null;
   if(showing==='feed')showing='card';last=-Infinity;rendered=-Infinity;overlayShown='';lite.length=0;liteAt=-Infinity;stats.freed++;
  }
  return {
@@ -275,6 +288,8 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
   /** Each frame from stadiumSit, right before the main render. dc = the player's distance from the stadium centre; ball = the
    *  live match's ball (null = no match); hide = what must not appear in the feed (the crowd, the flags, the front score screen);
    *  score = the front screen's score (stadiumScreen.ts) for the overlay. */
+  /** stadpre (DARK): one slice of the prewarm list walk ahead of need (true = complete). */
+  preList(scene:T.Scene){return warm2!=='cold'||listStep(scene,FEED_LIST_SLICE_MS);},
   update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null=null,seated=false,busy?:()=>boolean,grounded=true){
    // the camera's speed (watching = standing still or seated), measured every frame the feed is near
    camera.updateMatrixWorld();const cx=camera.matrixWorld.elements[12],cy=camera.matrixWorld.elements[13],cz=camera.matrixWorld.elements[14];

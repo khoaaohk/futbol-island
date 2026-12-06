@@ -71,9 +71,9 @@ ok('warmtrim=3: parse, 400 ms default front, boost lead 6 s at >= 35 m/s only wi
  assert.equal(WT.wtNear({x:10+150+20*4,y:0,z:0},place,20,true),false,'below boost speed: 3 s');
 });
 ok('wiring: Town passes the v2 mode + cap, go() wraps the arrival in loadWarmDest with =3; the title issues the ESS list first; beacons keep ess / nb:block at 72',()=>{
- const town=src('components/Town.tsx');assert.match(town,/mode:essReadyMode\(\)===2\?2:1,capMs:/);assert.match(town,/const commit=dp\?\(\)=>loadWarmDest\(dp\.x,dp\.z,commit0\):commit0;/);
+ const town=src('components/Town.tsx');assert.match(town,/mode:essReadyMode\(\)===2\?2:1,capMs:/);assert.match(town,/const commit1=dp\?\(\)=>loadWarmDest\(dp\.x,dp\.z,commit0\):commit0;/);
  const iw=src('lib/town/islandWarm.ts');assert.match(iw,/if\(essReadyMode\(\)===2\)\{try\{essUploadKey\(renderer!\);\}catch\{\}lw\.add\(essTitleFirst\(\),true\);/);
- assert.match(src('lib/loadBeacon.ts'),/\(pb\|sharp\|fl\|warm\|wt\|ess\):\|\^nb:block /);
+ assert.match(src('lib/loadBeacon.ts'),/\(pb\|sharp\|fl\|warm\|wt\|ess(\|tv\|sp\|bp)?\):\|\^nb:block / /* arrive Dec 5: tv: sp: bp: at 72 too */);
  const lw=src('lib/graphics/loadWarm.ts');assert.match(lw,/qF\.shift\(\)\?\?qTA\.shift\(\)\?\?qB\.shift\(\)/);assert.match(lw,/\(trim==='2'\|\|trim==='3'\)&&why!=='warm'/);
 });
 console.log(failed?`cold-freeze2: ${failed} FAILED`:'cold-freeze2: all ok');process.exit(failed?1:0);

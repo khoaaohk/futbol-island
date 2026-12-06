@@ -12,7 +12,10 @@ import * as T from 'three';
 import {npcSeatPose} from '../graphics/npcSeatPose';
 import type {TrickPose} from '../graphics/trickPose';
 import {STADIUM} from './westParkLayout';
-import {createStadiumCrowd,CROWD_RADIUS} from './stadiumCrowd';
+import {createStadiumCrowd,CROWD_RADIUS,STADPRE_SLICE_MS} from './stadiumCrowd';
+import {lagOn} from '../lagSwitches';
+import {beacon} from '../loadBeacon';
+import {arriveStadiumReady} from './arrivePrep';
 import {createSitMachine,inGate,nearestSeat,seatView,followLook,portraitLook,PORTRAIT_FOV,sitDown,standUp,stepSit,stadiumSponsorLayout,GATE_ARCH_X,FOLLOW_RATE,type Seat} from './stadiumSeats';
 import {createStadiumFeed} from './stadiumFeed';
 import {stepStadiumMood} from './stadiumMood';
@@ -33,6 +36,23 @@ const PROMPT_GAP=14,PLAYER_HEAD=2.1;
 export const SEAT_FAR=175;
 /** The big screen's score shows within this distance of the stadium centre (m); beyond it the plane hides (heat). */
 export const SCREEN_RADIUS=190;
+/** arrive (Dec 5 2026, ARRIVE-DEC5.md, DARK `&lag_stadpre=1`): the crowd, its flags, the sponsor ring and the feed's prewarm list are built
+ *  in slices AHEAD of need (a map trip to the stadium was chosen: requestStadiumPre, within STADPRE_ASK_MS; or the player closes in fast
+ *  enough to be inside CROWD_RADIUS within STADPRE_LEAD_S; or already there), on calm frames only (the last frame <= STADPRE_CALM_MS, unless
+ *  already inside CROWD_RADIUS), their programs issued through renderer.compile (non-blocking with KHR_parallel_shader_compile) and the
+ *  meshes shown only once linked (or after STADPRE_LINK_CAP_MS). Same meshes and memory as today once built; released by the same rule
+ *  (never: dispose at teardown). Beacon `sp:crowd n<fans> <build ms> k<slices> l<link ms>`, `sp:ring l<ms>`, `sp:list <ms>`. */
+export const STADPRE_LEAD_S=6,STADPRE_ASK_MS=20000,STADPRE_CALM_MS=50,STADPRE_LINK_CAP_MS=2500;
+let preAskedAt=-Infinity;
+/** Town go('stadium') (stadpre): start the prebuild now (inside the map trip's pill). */
+export function requestStadiumPre(){preAskedAt=performance.now();}
+type GlProg={program?:WebGLProgram};
+/** Are these materials' programs linked (KHR_parallel_shader_compile's COMPLETION_STATUS; without it: issued = ready)? */
+export function programsLinked(renderer:T.WebGLRenderer,mats:readonly (T.Material|null|undefined)[]):boolean{
+ try{const gl=renderer.getContext();const ext=renderer.extensions.has('KHR_parallel_shader_compile')?renderer.extensions.get('KHR_parallel_shader_compile') as {COMPLETION_STATUS_KHR:number}:null;
+  for(const m of mats){if(!m)continue;const p=(renderer.properties.get(m) as {currentProgram?:GlProg}).currentProgram;if(!p)return false;if(ext&&p.program&&!gl.getProgramParameter(p.program,ext.COMPLETION_STATUS_KHR))return false;}
+  return true;}catch{return true;}
+}
 /** What Town hands over each frame while the stadium's match is awake (fieldRuntime's entry): its sim and its ball. */
 /** humans / puppet (phase 3b): the entry's human slots (me and any friends) and a friend's phone running it: neither = an
  *  all-AI exhibition. */
@@ -58,6 +78,8 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
  const m=createSitMachine(),pose:TrickPose=npcSeatPose('bench');pose.w=0;
  let farSaved=0,near:Seat|null=null,view:ReturnType<typeof seatView>|null=null,sponsorAsked=false,wasOutside=true,sponsorRetry=retryGate(),promptSeated:boolean|null=null,promptLive=false;
  let dc=Infinity,live=false,sponsors:{setScreenSponsor:(on:boolean)=>void}|null=null,screenSponsor=true,looking=false;
+ const stadPre=lagOn('stadpre');let preWanted=false,lastPX=NaN,lastPZ=NaN,lastPT=0,lastPre=-1,preT0=-1,preK=0,preMs=0,issuedAt=-1,ringGroup:T.Object3D|null=null,ringMat:T.Material|null=null,ringAt=-1,listed=false;
+ if(stadPre)arriveStadiumReady(()=>crowd.opened);
  const screen=createStadiumScreen(ports.parent,{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}),score:ScreenScore={home:'Red',away:'Blue',gold:0,blue:0,minute:0};
  const ball={x:0,z:0},look={x:0,y:0,z:0},want={x:0,y:0,z:0},me={x:0,z:0,h:0};let fovSaved=0;
  const crowd=createStadiumCrowd(ports.parent,!!ports.phone),feed=createStadiumFeed(ports.parent,{phone:!!ports.phone,colours:{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}});let goals=-1,lastMs=-1,exhibition=true,barShown='',ambience=0;
@@ -74,8 +96,10 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    *  not falling, no menu. */
   want(x:number,z:number,height:number,canSit:boolean):{key:string;distance:number}|null{
    dc=Math.hypot(x-STADIUM.x,z-STADIUM.z);me.x=x;me.z=z;me.h=height;
-   if(!sponsorAsked&&dc<SPONSOR_LOAD_RADIUS&&sponsorRetry.ready()){sponsorAsked=true;
-    ensureStadiumSponsors(ports.parent,stadiumSponsorLayout()).then(s=>{s.group.position.set(STADIUM.x,STADIUM_BASE-.045,STADIUM.z);sponsors=s;screenSponsor=!live;s.setScreenSponsor(screenSponsor);ports.wake();}).catch(()=>{sponsorAsked=false;sponsorRetry.fail();});}
+   if(stadPre){const tn=performance.now();let closing=0;if(Number.isFinite(lastPX)){const dts=(tn-lastPT)/1000;if(dts>0&&dts<.5)closing=Math.max(0,(Math.hypot(lastPX-STADIUM.x,lastPZ-STADIUM.z)-dc)/dts);}lastPX=x;lastPZ=z;lastPT=tn;
+    preWanted=dc<Math.max(CROWD_RADIUS,SPONSOR_LOAD_RADIUS)||tn-preAskedAt<STADPRE_ASK_MS||closing>0&&dc-closing*STADPRE_LEAD_S<CROWD_RADIUS;}
+   if(!sponsorAsked&&(dc<SPONSOR_LOAD_RADIUS||stadPre&&preWanted)&&sponsorRetry.ready()){sponsorAsked=true;
+    ensureStadiumSponsors(ports.parent,stadiumSponsorLayout()).then(s=>{if(stadPre){s.group.visible=false;ringGroup=s.group;ringMat=s.material;}s.group.position.set(STADIUM.x,STADIUM_BASE-.045,STADIUM.z);sponsors=s;screenSponsor=!live;s.setScreenSponsor(screenSponsor);ports.wake();}).catch(()=>{sponsorAsked=false;sponsorRetry.fail();});}
    const gate=inGate(x,z);if(gate&&wasOutside)countStadiumVisit();if(gate)wasOutside=false;else if(x>GATE_ARCH_X||dc>140)wasOutside=true;
    if(held())return {key:SIT_KEY,distance:0};
    near=canSit&&dc<110&&height>.2?nearestSeat(x,z,height,remoteSeatsTaken()):null;// phase 5: never a seat another player sits in
@@ -123,9 +147,21 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    *  flags in the broadcast picture (the tighter framing shows the far stand); phones hide them (heat). */
   // phones hide EVERY crowd block (Nov 30: since the 8-block split `crowd.mesh` was block 0 only and 7 blocks drew into the feed)
   feed(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,tier:number,busy?:()=>boolean,grounded=true){return feed.update(renderer,scene,camera,nowMs,dc,live?ball:null,tier,ports.phone?[screen.mesh,...crowd.meshes,crowd.flags]:[screen.mesh],live?score:null,held(),busy,grounded);},
+  /** stadpre (DARK; Town, every frame before the feed): one slice of the stadium's prebuild when wanted (see STADPRE_*). */
+  pre(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number){
+   if(!stadPre)return;const dt=lastPre<0?0:nowMs-lastPre;lastPre=nowMs;if(!preWanted||dt>STADPRE_CALM_MS&&dc>=CROWD_RADIUS)return;
+   const s0=performance.now();if(preT0<0)preT0=s0;
+   if(!crowd.opened){
+    if(issuedAt<0){if(crowd.advance(STADPRE_SLICE_MS)){try{for(const o of [crowd.mesh,crowd.flags])if(o)renderer.compile(o,camera,scene);}catch{/* issued at first draw instead */}issuedAt=performance.now();}preK++;preMs+=performance.now()-s0;return;}
+    if(programsLinked(renderer,[crowd.mesh?.material as T.Material,crowd.flags?.material as T.Material])||s0-issuedAt>STADPRE_LINK_CAP_MS){crowd.open();beacon(`sp:crowd n${crowd.count} ${Math.round(preMs)}ms k${preK} l${Math.round(s0-issuedAt)} t${Math.round(s0-preT0)}`);}
+    return;}
+   if(ringGroup){if(ringAt<0){try{renderer.compile(ringGroup,camera,scene);}catch{/* first draw */}ringAt=s0;return;}
+    if(programsLinked(renderer,[ringMat])||s0-ringAt>STADPRE_LINK_CAP_MS){ringGroup.visible=true;beacon(`sp:ring l${Math.round(s0-ringAt)}`);ringGroup=null;ringMat=null;}return;}
+   if(!listed){listed=feed.preList(scene);if(listed)beacon(`sp:list ${Math.round(s0-preT0)}`);}
+  },
   get broadcast(){return feed;},
   /** Teardown: the crowd, both screen faces and the feed's render target. */
-  dispose(){crowd.dispose();screen.dispose();feed.dispose();},
+  dispose(){if(stadPre)arriveStadiumReady(null);crowd.dispose();screen.dispose();feed.dispose();},
   /** A match is on at the stadium (the prompt says "Sit and watch"). */
   get live(){return live;},
   /** No human in the stadium match (an all-AI exhibition). */
