@@ -6,7 +6,7 @@ import {lagOn} from '../lagSwitches';import {machineTris} from './machineTris';
 import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './areaResidency';
 import {chunkToGeometry} from './islandPacksThree';
-import {snapWanted,startSnapLoad} from './snapLoad';
+import {snapWanted,startSnapLoad} from './snapLoad';import {dlOn,dlAfterCritical,dlMark} from './dlArea';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';import {townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {uploadOverride,releaseUploadOverride} from '../graphics/uploadBudget';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
@@ -171,7 +171,10 @@ export function startPrebuiltManifest(){
    // (lib/graphics/islandShore.ts decodes it in slices behind the cover; missing / failed / wrong = the field computed in slices from the
    // town-shore planes). It must belong to these planes (`src` = their sha1).
    if(town&&lagOn('shore')){const e=idx.files['shore-field'] as {file:string;raw:number;src?:string}|undefined,ts=(idx.files['town-shore'] as unknown as {sha1?:string}|undefined)?.sha1;
-    if(e&&e.src&&ts&&e.src===ts){const t0=Date.now();setShoreFieldFile(fetchIslandFile(e.file.startsWith('/')?e.file:m.base+e.file,{retries:1,timeoutMs:15000,stallMs:6000,backoffMs:300})
+    // dl-area (`&lag_dlarea=1`, DARK): the bake that reads this file runs after frame 0, so its 0.8 MB starts once the spawn packs are in
+    // (lib/town/dlArea.ts dlAfterCritical: title prefetch done / phase 1 in / frame 0); the consumer awaits the promise (no fallback)
+    if(e&&e.src&&ts&&e.src===ts){const t0=Date.now();const get=()=>fetchIslandFile(e.file.startsWith('/')?e.file:m.base+e.file,{retries:1,timeoutMs:15000,stallMs:6000,backoffMs:300});
+     setShoreFieldFile((dlOn()?dlAfterCritical().then(get):get())
      .then(b=>gunzipExact(b,e.raw,e.file)).then(b=>{beacon(`shore:file in ${Date.now()-t0}ms`);return new Uint8Array(b);}));}
     else if(e)beacon('shore:file src');}
    if(manifestAbort===ac)manifestAbort=null;
@@ -370,7 +373,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
     await tick();ts=performance.now();r=await iter.next();lap('wait');}
    const want=area?inP1.size:slots.length;if(n!==want)throw new PrebuiltFallback(`chunks ${n}/${want}`);
    // area-load: phase 1 is in (frame 0 may go); phase 2 (the rest, nearest first) starts after the first frame + CALM_MS
-   if(area){const done=new Set((swapped??m0).packs.map(p=>p.id));beginAreaResidency(swapped??m0,done,areaSlotApi(slots.slice(),renderer));whenInteractive(()=>setTimeout(startAreaPhase2,CALM_MS));}
+   dlMark('phase1');/* dl-area ledger + critical gate (off: nothing) */if(area){const done=new Set((swapped??m0).packs.map(p=>p.id));beginAreaResidency(swapped??m0,done,areaSlotApi(slots.slice(),renderer));whenInteractive(()=>setTimeout(startAreaPhase2,CALM_MS));}
    // the lazy fishing backdrop reads its packs itself, from the WHOLE manifest (area-load: not only the arrival set)
    setSharedBackdrop(scene,fp?fp.finish():lazyPrebuiltBackdrop(scene,wholeManifest(swapped??m0),slots.map(x=>x.mesh),meta.map(c=>(c as unknown as {backdrop:BackdropSourceInfo|null}).backdrop??null),meta.map(c=>c.key)) as unknown as FishingBackdrop);shadowB=sp;
    beacon(`pb:chunks ${n}`);{const S=packSteps,r=Math.round;beacon(`pb:steps w${r(S.wait)} d${r(S.decode)} g${r(S.gunzip)} u${r(S.upload)} m${r(S.machine)} s${r(S.shadow)} G${r(S.geom)} v${r(S.unview)} k${S.worker}`);}try{countStability('pb_ok');}catch{}notePacksWarm();beacon(`pb:ready ${Math.round(performance.now()-t0)}ms f${(freed/1048576).toFixed(0)}MB`);

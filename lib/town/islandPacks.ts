@@ -284,6 +284,8 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
 // returned whole, exactly as before (all packs before frame 0). On: loadManifest returns the PHASE-1 view (arrival packs + global),
 // so the title prefetch, choosePackPath, the water fill and the stream all price / fetch only the arrival set; `full` keeps the rest.
 const areaQ=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
+/** dl-area (`&lag_dlarea=1`, DARK, lib/town/dlArea.ts DL_PACK_LANES; read here: this module stays import-free): title prefetch lanes. */
+export const dlPackLanes=()=>areaQ('lag')!=='0'&&areaQ('lag_dlarea')==='1'?3:1;
 export const areaOn=()=>{const l=(globalThis as unknown as {location?:{search?:unknown}}).location;if(!l||typeof l.search!=='string')return false;/* no page (server / Node sandboxes without a location): off */return areaQ('pb_area')!=='0';};
 let areaStartAt:{x:number;z:number}|null=null;
 /** Where the player will appear (tests / a caller that knows better); null = the default rule (areaStartPoint). */
@@ -534,11 +536,19 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
  try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(cacheKey(m),o.caches);
   // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
   // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
-  for(const p of m.packs){aborted(o.signal);/* flipfix (wait audit): the hold ends on release OR on our abort (a device build with no background prefetch never releases it) */
+  // dl-area (`&lag_dlarea=1`, DARK; lib/town/dlArea.ts): DL_PACK_LANES requests at once in the manifest's (nearest-first) order; the
+  // meter then counts the lanes' BUSY WALL time (a union of the request intervals), so the measured throughput stays comparable with
+  // the single lane's (summing three overlapping requests would read a third of the line and could flip choosePackPath to the device)
+  const lanes=dlPackLanes();let busy=0,busyT0=0;
+  const one=async(p:IslandManifest['packs'][number])=>{aborted(o.signal);/* flipfix (wait audit): the hold ends on release OR on our abort (a device build with no background prefetch never releases it) */
    if(pfGate){const sig=o.signal,g=pfGate;await new Promise<void>(r=>{void g.then(()=>r());sig?.addEventListener('abort',()=>r(),{once:true});});}aborted(o.signal);
-   if(cache||!fetchedPacks.has(joinUrl(m.base,p.file))){const t=clock();let hit=false;await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});
-    if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}
-   cached+=p.bytes;}
+   if(cache||!fetchedPacks.has(joinUrl(m.base,p.file))){const t=clock();let hit=false;
+    if(lanes>1){if(!busy++)busyT0=t;try{await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});}finally{if(!--busy)pfMeter.ms+=clock()-busyT0;}if(!hit)pfMeter.bytes+=p.bytes;}
+    else{await packBytes(m,p,cache,o,{priority:'low'} as RequestInit,()=>{hit=true;});
+    if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}}
+   cached+=p.bytes;};
+  if(lanes<=1)for(const p of m.packs)await one(p);
+  else{let next=0;const lane=async()=>{try{for(;;){const k=next++;if(k>=m.packs.length)return;await one(m.packs[k]);}}catch(e){own.abort();/* the other lanes stop too */throw e;}};await Promise.all(Array.from({length:lanes},lane));}
   void pruneIslandCaches(m,o.caches);return {cached,total,ok:true};
  }catch{return {cached,total,ok:false};}
  finally{pfMeter.running=false;outer?.removeEventListener('abort',fwd);if(pfAbort===own)pfAbort=null;}

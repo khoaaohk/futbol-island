@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+'use strict';
+// dl-area (Dec 5 2026, _recovery-nov20/DL-AREA-DEC5.md): the first-visit download, critical bytes first (lib/town/dlArea.ts, DARK:
+// `&lag_dlarea=1`). Checks: the switch (default off, `=log`, `lag=0`), the ledger buckets / lines, the critical gate (shore-field file
+// waits for the spawn packs / frame 0 / the cap), the title build's picture wait, and the title pack prefetch in lanes on the real bake
+// (islandPacks.ts prefetchIsland: 1 request at a time by default, DL_PACK_LANES with the switch, same files, nearest first, the meter
+// counting busy wall time, a failure stops every lane).
+const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), assert = require('node:assert/strict');
+const base = path.resolve(__dirname, '..'), req = require('node:module').createRequire(base + '/package.json');
+function loadTs(file, map = {}, globals = {}) {
+  const code = ts.transpileModule(fs.readFileSync(path.join(base, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const mod = { exports: {} }; const names = Object.keys(globals);
+  new Function('exports', 'module', 'require', ...names, code)(mod.exports, mod, id => map[id] ?? req(id), ...names.map(n => globals[n])); return mod.exports;
+}
+const src = f => fs.readFileSync(path.join(base, f), 'utf8');
+(async () => {
+  // ---- the switch: DARK ----
+  assert.match(src('lib/lagSwitches.ts'), /'lookkeep','dlarea'/, 'dlarea is in LAG_DEFAULT_OFF');
+  const beacons = []; let tapped = false; const timers = [];
+  const D = loadTs('lib/town/dlArea.ts', { '../loadBeacon': { beacon: s => beacons.push(s) }, './prebuiltSignals': { playTapped: () => tapped } },
+    { setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: () => {} });
+  assert.equal(D.dlAreaModeOf(''), 'off'); assert.equal(D.dlAreaModeOf('?lag_dlarea=1'), 'on'); assert.equal(D.dlAreaModeOf('?lag_dlarea=log'), 'log');
+  assert.equal(D.dlAreaModeOf('?lag=0&lag_dlarea=1'), 'off'); assert.equal(D.dlAreaModeOf('?lag_dlarea=0'), 'off');
+  // ---- off: nothing waits, nothing is said, the picture wait is the old rule ----
+  D.__dlResetForTest('off');
+  let done = false; await D.dlAfterCritical().then(() => { done = true; }); assert.ok(done, 'off: the gate is open');
+  D.dlMark('merge'); D.dlMark('phase1'); D.dlMark('f0'); D.dlTexWait(5000); assert.deepEqual(beacons, [], 'off: no dl: line');
+  assert.equal(D.dlTexWaitOk(0, 1199, 1200), true); assert.equal(D.dlTexWaitOk(0, 1200, 1200), false);
+  // ---- buckets + ledger ----
+  const B = D.dlBucket; assert.equal(B('/island/p/012c470336d190f6.bin'), 'p'); assert.equal(B('/island/p/114de7739fc1069a.ktx2'), 't'); assert.equal(B('/island/p/5849a89230e7a85a.rgbz'), 't');
+  assert.equal(B('/basis/r169/basis_transcoder.wasm'), 't'); assert.equal(B('/island/p/shore-field-d9b8ccb0b8de.bin.gz'), 's'); assert.equal(B('/island/p/leftovers-505339c11e67.bin'), 's');
+  assert.equal(B('/island/comic-x/packs/manifest.json?x=1'), 's'); assert.equal(B('https://h/_next/static/chunks/88292-ab.js'), 'j'); assert.equal(B('/audio/welcome.m4a'), 'a'); assert.equal(B('/splash/cat.webp'), 'o');
+  const es = [{ name: '/island/p/012c470336d190f6.bin', transferSize: 1048576, responseEnd: 100 }, { name: '/x.js', encodedBodySize: 0, transferSize: 0, responseEnd: 50 },
+    { name: '/_next/static/chunks/a.js', encodedBodySize: 524288, responseEnd: 200 }, { name: '/m.mp3', transferSize: 2097152, responseEnd: 70000 }];
+  const l0 = D.dlLedger(es, 1000, 0, 1500); assert.equal(l0.n, 2); assert.equal(l0.b.p, 1048576); assert.equal(l0.b.j, 524288);
+  assert.equal(D.dlLedgerText('f0', l0), 'dl:f0 1.5MB 2 p1.0 t.0 j.5 s.0 o.0');
+  assert.equal(D.dlLedgerText('60', D.dlLedger(es, 1000, 1500, 61500)), 'dl:60 .0MB 0 p.0 t.0 j.0 s.0 a.0 o.0');
+  assert.equal(D.dlLedger(es, 1000, 1500, 71500).b.a, 2097152);
+  // ---- on: the gate waits for the spawn packs, frame 0 or the cap ----
+  D.__dlResetForTest('on'); beacons.length = 0;
+  const order = []; const g = D.dlAfterCritical().then(() => order.push('gate')); await null; await null; assert.deepEqual(order, [], 'on: waits');
+  D.dlMark('merge'); D.dlMark('phase1'); await g; assert.deepEqual(order, ['gate']); assert.ok(beacons.includes('dl:critical phase1'), beacons.join());
+  D.__dlResetForTest('on'); timers.length = 0; let capped = false; const g2 = D.dlAfterCritical().then(() => { capped = true; });
+  assert.equal(timers.length, 1); assert.equal(timers[0].ms, D.DL_CRITICAL_CAP_MS); timers[0].f(); await g2; assert.ok(capped, 'the cap opens the gate');
+  D.__dlResetForTest('on'); beacons.length = 0; D.dlMark('prefetch'); let at = false; await D.dlAfterCritical().then(() => { at = true; }); assert.ok(at, 'title prefetch done = open');
+  // ---- on: the title build's picture wait ----
+  D.__dlResetForTest('on'); tapped = false;
+  assert.equal(D.dlTexWaitOk(0, 5000, 1200), true, 'title: still waiting at 5 s'); assert.equal(D.dlTexWaitOk(0, D.DL_TITLE_TEX_MS, 1200), false, 'title cap');
+  tapped = true; assert.equal(D.dlTexWaitOk(0, 6000, 1200), true, 'tap seen at 6 s'); assert.equal(D.dlTexWaitOk(0, 7100, 1200), true); assert.equal(D.dlTexWaitOk(0, 7300, 1200), false, 'at most TEX_WAIT_MS after the tap');
+  D.__dlResetForTest('on'); tapped = true; D.dlTexWaitOk(500, 500, 1200); assert.equal(D.dlTexWaitOk(500, 1699, 1200), true); assert.equal(D.dlTexWaitOk(500, 1700, 1200), false, 'a build after the tap: the old rule');
+  // ---- on / log: ledger lines ----
+  D.__dlResetForTest('log'); beacons.length = 0; D.dlTexWait(900); D.dlTexWait(1500); assert.deepEqual(beacons, ['dl:wait tex 1500ms']);
+  // ---- the title pack prefetch on the real bake ----
+  let cur; try { cur = JSON.parse(src('public/island/current.json')).comic; } catch { console.log('dl-area: PASS (pure parts; prefetch SKIPPED: no bake)'); return; }
+  const dir = path.join(base, 'public/island', cur, 'packs');
+  const L = loadTs('lib/town/islandPacks.ts');
+  const server = (failAt = -1) => { const s = { calls: [], inflight: 0, peak: 0, starts: [] }; s.fetch = async (url, init = {}) => {
+    const n = s.calls.push(url); s.inflight++; s.peak = Math.max(s.peak, s.inflight);
+    try { await new Promise(r => setTimeout(r, 3)); if (init.signal && init.signal.aborted) throw new DOMException('aborted', 'AbortError');
+      if (/\.bin$/.test(url) && failAt >= 0 && s.calls.filter(u => /\.bin$/.test(u)).length === failAt + 1) throw new TypeError('network down');
+      const file = url.startsWith('/island/p/') ? path.join(base, 'public/island/p', path.basename(url)) : path.join(dir, path.basename(url));
+      if (!fs.existsSync(file)) return new Response('nope', { status: 404 }); return new Response(fs.readFileSync(file)); } finally { s.inflight--; } }; return s; };
+  const cacheStub = () => { const stores = new Map(); return { open: async n => { if (!stores.has(n)) stores.set(n, new Map()); const m = stores.get(n);
+    return { match: async u => m.has(u) ? new Response(m.get(u)) : undefined, put: async (u, r) => { m.set(u, new Uint8Array(await r.arrayBuffer())); }, delete: async u => m.delete(u) }; }, keys: async () => [...stores.keys()], delete: async n => stores.delete(n) }; };
+  const BASE = '/island/' + cur + '/packs/';
+  const pf = async (search, failAt) => { globalThis.location = { search }; const s = server(failAt); const t0 = Date.now(); const before = L.prefetchMeter();
+    const r = await L.prefetchIsland(BASE, { fetchImpl: s.fetch, caches: cacheStub(), stallMs: 60000, retries: 0 }); const m = L.prefetchMeter();
+    return { r, s, wall: Date.now() - t0, bytes: m.bytes - before.bytes, ms: m.ms - before.ms, packs: s.calls.filter(u => /\/p\/[0-9a-f]{16}\.bin$/.test(u)) }; };
+  const a = await pf('?pb_area=1'), b = await pf('?pb_area=1&lag_dlarea=1'), c = await pf('?pb_area=1&lag=0&lag_dlarea=1');
+  assert.ok(a.r.ok && b.r.ok && c.r.ok); assert.equal(a.r.cached, b.r.cached); assert.equal(a.packs.length, b.packs.length);
+  assert.deepEqual([...b.packs].sort(), [...a.packs].sort(), 'the same files'); assert.deepEqual(b.packs.slice(0, 3), a.packs.slice(0, 3), 'nearest first');
+  assert.equal(a.s.peak, 1); assert.equal(c.s.peak, 1, 'lag=0 = one lane'); assert.equal(b.s.peak, 3, 'three lanes');
+  assert.equal(a.bytes, b.bytes, 'meter bytes equal'); assert.ok(b.ms <= b.wall + 5, `meter = busy wall time (${b.ms} ms <= ${b.wall} ms)`);
+  const f = await pf('?pb_area=1&lag_dlarea=1', 4); assert.equal(f.r.ok, false, 'a failed pack = prefetch not ok');
+  await new Promise(r => setTimeout(r, 50)); const after = f.packs.length; await new Promise(r => setTimeout(r, 100)); assert.equal(f.packs.length, after, 'every lane stopped');
+  assert.ok(after <= 4 + 3, `no lane went on (${after} pack requests)`);
+  console.log(`dl-area: PASS (prefetch ${a.packs.length} packs: 1 lane ${a.wall} ms, 3 lanes ${b.wall} ms; meter ${b.ms} ms busy)`);
+})().catch(e => { console.error('dl-area: FAIL', e && e.stack || e); process.exit(1); });

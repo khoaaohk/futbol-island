@@ -1,7 +1,7 @@
 'use client';
 import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
-import {onUnload} from '@/lib/memUnload';
+import {onUnload} from '@/lib/memUnload';import {dlMark,dlOn} from '@/lib/town/dlArea';
 import {bootMark} from '@/lib/boot/perfMarks';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS,paceWasCut,eagerPaceMs} from '@/lib/fastload';import {lagOn} from '@/lib/lagSwitches';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
@@ -132,6 +132,7 @@ function prefetchPrebuiltPacks(){
  onGameModuleLoaded(()=>{if(ac.signal.aborted){window.removeEventListener('pagehide',leave);return;}
   {const early=connSaysDevice(!!memoryWhyNow());if(early){bootMark(('pb:prefetch-skip '+early).slice(0,60));window.removeEventListener('pagehide',leave);return;}}
   notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
+  let texLater:(()=>void)|null=null;/* dl-area: the pictures after this prefetch (unsure choice) */
   void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await import('@/lib/town/areaResidency');/* area-load: registers the phase-1 manifest view first */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
    try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
@@ -141,9 +142,12 @@ function prefetchPrebuiltPacks(){
     // tex-load (`pb_tex`, on by default on the pre-built path since Dec 2 2026; `&pb_tex=0` off): the baked pictures start with the
     // packs (lib/town/islandTextures.ts startIslandTextures decides: nothing is requested with pb_tex AND pb_snap off). Not tied to
     // this prefetch's abort.
-    if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */void import('@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});}catch{/* the prefetch reports its own failure */}
+    // dl-area (`&lag_dlarea=1`, DARK): the pictures (4.5 MB) only serve the packs path; on an UNSURE choice they wait for this prefetch
+    // to finish (a device choice aborts it: then none is downloaded; measured Pixel 9 Mbps: 4.5 MB of atlases fetched, then the device build)
+    if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */{const tex=()=>void import('@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});
+     if(!dlOn()||c.packs&&c.sure)tex();else{texLater=tex;bootMark('dl:tex-after-prefetch');}}}catch{/* the prefetch reports its own failure */}
    const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);
-   if(r.ok&&!ac.signal.aborted){notePacksWarm();titlePacksReady();}},()=>{})
+   if(r.ok&&!ac.signal.aborted){dlMark('prefetch');/* dl-area (off: nothing) */const t=texLater;texLater=null;t?.();notePacksWarm();titlePacksReady();}},()=>{})
    .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;})
    .catch(()=>{bootMark(ac.signal.aborted?'pb:prefetch-cancel':'pb:prefetch-fail no-manifest');});/* flipfix (verify S1): a missing current.json / manifest or an abort rejected here unhandled */});
 }

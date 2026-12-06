@@ -4,7 +4,7 @@ import {lagOn} from '../lagSwitches';
 import {comicOn,urlSearch} from '../graphics/comicLook';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {resolveIslandBase,loadManifest,islandSideFile,pruneIslandSideFiles,type IslandManifest} from './islandPacks';
-import {TEX_SIG_AS} from './texSigAs';import {setTexSource} from './texSource';import {snapWanted} from './snapLoad';import {pbSwitchDefault} from '../prebuiltPath';
+import {TEX_SIG_AS} from './texSigAs';import {dlTexWaitOk} from './dlArea';import {setTexSource} from './texSource';import {snapWanted} from './snapLoad';import {pbSwitchDefault} from '../prebuiltPath';
 /**
  * tex-load (P1b, Dec 1 2026, `pb_tex`; DEFAULT ON on the pre-built path since Dec 2 2026: on for everyone; owner tested everything-on on an iPhone XS on live; off with `&pb_tex=0`): the island's static pictures DOWNLOADED instead of drawn.
  * The bake (scripts/bake-textures.cjs, on a Mac: the pictures depend on its system fonts) draws the 99 static pictures with the game's
@@ -169,7 +169,8 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
 /** Build start (world.ts): resets the per-build sign counters. */
 export function beginTexBuild(){signCount.clear();}
 /** True while the build should keep waiting (pictures in flight, under `TEX_WAIT_MS` since `since`). */
-export function texWaiting(since:number,now=clock()):boolean{return texOn()&&phase==='loading'&&now-since<TEX_WAIT_MS&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
+/** dl-area (`&lag_dlarea=1`, DARK): a build started on the title waits longer (dlArea.ts dlTexWaitOk); off = now - since < TEX_WAIT_MS. */
+export function texWaiting(since:number,now=clock()):boolean{return texOn()&&phase==='loading'&&dlTexWaitOk(since,now,TEX_WAIT_MS)&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
 
 const fam=(id:string)=>id.split(':')[1]??'?';
 const missed:string[]=[];

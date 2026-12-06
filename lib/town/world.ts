@@ -64,7 +64,7 @@ import {createSchemePicker,awningColour,type BuildingScheme} from './buildingSty
 import {createShapePicker} from './buildingShapes';
 import {buildSoftHouse,roofDeckColour,roofSlab} from './softHouses';
 import * as T from 'three';import {memOn} from '../memSwitches';import {paceDue} from '../fastload';/* fastload-2: `if(paceDue())yield;` after the build's top-level statements = a task boundary every PACE_MS while the warm builds behind the title (off otherwise) */
-import {releaseAfterUpload} from '../graphics/releaseAfterUpload';import {bakedTexture,bakedSign,beginTexBuild,texOn,texFetchOn,startIslandTextures,texWaiting,atlasTexture,atlasesLoading,atlasPictureSize} from './islandTextures';
+import {releaseAfterUpload} from '../graphics/releaseAfterUpload';import {dlMark,dlTexWait} from './dlArea';import {bakedTexture,bakedSign,beginTexBuild,texOn,texFetchOn,startIslandTextures,texWaiting,atlasTexture,atlasesLoading,atlasPictureSize} from './islandTextures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {memOn as geoMemOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
@@ -218,7 +218,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   if(prebuiltOn()&&!oneGo){startPrebuiltManifest();while(prebuiltManifestWaiting()){if(paceDue())yield;if(oneGo){prebuiltFail('taken-early');break;}yield;}}
   // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked pictures (started with the title prefetch; started here when not). A
   // sliced build waits up to TEX_WAIT_MS for them; then each family takes its atlas if it is here, or draws as before.
-  beginTexBuild();if(texFetchOn())void startIslandTextures();/* snap-next: pb_snap=1 downloads them too (snapshot mode's dresser pictures); only pb_tex waits here */if(texOn()){if(!oneGo){const tw=performance.now();while(texWaiting(tw)){if(paceDue())yield;yield;}}}
+  beginTexBuild();if(texFetchOn())void startIslandTextures();/* snap-next: pb_snap=1 downloads them too (snapshot mode's dresser pictures); only pb_tex waits here */if(texOn()){if(!oneGo){const tw=performance.now();while(texWaiting(tw)){if(paceDue())yield;yield;}dlTexWait(performance.now()-tw);/* dl-area ledger (off: nothing) */}}
   const image=prebuiltOn()&&!oneGo&&prebuiltManifestReady();let imgTotal=0;ctx.image=image;
     const imgFree=(step:string,late=false)=>{if(!image)return;const verdict=new Map<T.BufferGeometry,boolean>();
     const kit=new Set<T.BufferGeometry>(cylShared?cylShared.values():[]),drape=new Set<T.Object3D>(),imgSize=new T.Vector3();void late;// elev-drape reads (and re-cuts) these: freed after it (seatProps: anchored groups; drapePieces: flat or thin pieces)
@@ -2573,7 +2573,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){if(paceDue())yield;const amp=WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
     const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces){if(paceDue())yield;if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g)markSway(g,y0,h,amp);else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}}
   yield;
-  wBeacon('w:chunk-merge');if(paceDue())yield;
+  wBeacon('w:chunk-merge');dlMark('merge');/* dl-area ledger (off: nothing) */if(paceDue())yield;
   let merges=0;const packChunks=geoMemOn('pack'),packUv=geoMemOn('uv');
   // Image mode (lib/town/prebuiltIsland.ts): no merge. One mesh per baked chunk, material by stable key, filled from the streamed packs;
   // the build waits here for the last pack ("island ready"). A one-go build (Town took the warm island early) cannot wait: fallback.
