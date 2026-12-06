@@ -210,9 +210,9 @@ export function withMesh<G extends {id:string;links:readonly {path:string}[]}>(g
  const links=meshLinks(path,{skip:[...given,...gap.map(l=>l.path),...lift.map(l=>l.path)],lang});
  const out:(G|{id:string;links:MeshLink[]})[]=[...(gap.length?[{id:'gap-guide',links:gap}]:[]),...groups,...(links.length?[{id:'similar',links}]:[])];
  /* the crawl-lift links are APPENDED after the page's own groups (owner rule, Dec 1: a top page's existing sections stay as they are) */
- const withLift=lift.length?[...out,{id:'crawl-lift',links:lift}]:out;
- /* push 17 (Dec 5 2026): links to the public skill-move pages, APPENDED last (lib/site/moveInLinks.ts) */
- const en=path.startsWith('/es')?toEn(path)??path:path,taken=new Set(withLift.flatMap(g=>g.links.map(l=>l.path.split('#')[0])));
- const moves=moveInLinks(en,lang,toEs,taken);
- return moves.length?[...withLift,{id:'skill-moves',links:moves}]:withLift;
+ /* push 17 (Dec 5 2026): links to the public skill-move pages, APPENDED after the page's own groups (lib/site/moveInLinks.ts); the
+    crawl-lift group stays the very last (tests/seo-crawl-lift.cjs) */
+ const en=path.startsWith('/es')?toEn(path)??path:path,taken=new Set([...out.flatMap(g=>g.links.map(l=>l.path.split('#')[0])),...lift.map(l=>l.path)]);
+ const moves=moveInLinks(en,lang,toEs,taken),withMoves=moves.length?[...out,{id:'skill-moves',links:moves}]:out;
+ return lift.length?[...withMoves,{id:'crawl-lift',links:lift}]:withMoves;
 }

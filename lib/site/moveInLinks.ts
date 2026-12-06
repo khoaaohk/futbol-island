@@ -4,7 +4,8 @@
  * a protected page's text and existing links stay as they are (tests/seo-protected-pages.cjs ignores appended links). Only PUBLIC
  * moves are linked (lib/site/skillMovesPublic.ts movePublic): a hidden move is never linked, and a move that goes public later joins
  * here by itself. The Spanish twin of a source page links the Spanish move page (every move has one: lib/i18n/esPaths.ts).
- * Source English path -> move slugs, most fitting first (2-4 each).
+ * Source English path -> move slugs, most fitting first (2-4 each). Not the thigh-and-chest-control drill: it sits at the 1250-word
+ * cap of tests/seo-drills-plans.cjs (and its move pages already link it).
  */
 import {movePublic} from './skillMovesPublic';
 
@@ -36,7 +37,6 @@ export const MOVE_INLINKS:Readonly<Record<string,readonly string[]>>={
  [`${T}/weak-foot`]:['alternating-keep-ups','toe-bounce'],
  [`${D}/dribbling`]:['cruyff-turn','drag-back','scissors'],
  [`${D}/first-touch`]:['laces-keep-ups','thigh-keep-ups','foot-thigh-ladder'],
- [`${D}/thigh-and-chest-control`]:['thigh-keep-ups','foot-thigh-ladder'],
 };
 const MV='/learn/soccer-skill-moves';
 /** The move links for an English source path (public moves only), in English or Spanish (`esPath` turns a move path Spanish). */
