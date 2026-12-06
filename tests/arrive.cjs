@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(base, f), 'utf8');
 let N = 0; const ok = (name, fn) => { fn(); N++; console.log('ok   ' + name); };
 function load(query, nb = null) {
   let now = 0; const lines = [], pills = [];
-  const L = { lagOn: (n, q) => { const p = new URLSearchParams(q === undefined ? query : q); if (p.get('lag') === '0') return false; const v = p.get('lag_' + n); return v === '1' || (n === 'stadpre' || n === 'beachpre') && v === '2'; } };
+  const L = { lagLevel: () => null, lagOn: (n, q) => { const p = new URLSearchParams(q === undefined ? query : q); if (p.get('lag') === '0') return false; const v = p.get('lag_' + n); return v === '1' || (n === 'stadpre' || n === 'beachpre') && v === '2'; } };
   const code = ts.transpileModule(read('lib/town/arrivePrep.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const mod = { exports: {} };
   const rq = m => m === 'three' ? T : m === '../lagSwitches' ? L : m === '../loadBeacon' ? { beacon: s => lines.push(s) } : m === './areaResidency' ? { areaPillHold: on => pills.push(on) } : m === '../graphics/noBlockPrograms' ? { noBlockFor: () => nb } : req(m);

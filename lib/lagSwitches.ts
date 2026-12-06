@@ -155,7 +155,7 @@
  *               duck-diving, not wading (lib/graphics/swimRes.ts); `&lag_swimres=1.75` = milder, `=0` = off. Every other device class unchanged
  *   fishres     (ON since Dec 6 2026 at 1.5; was DARK) the same class draws at 1.5 while the rod is out; `&lag_fishres=1.75` = milder, `=0` = off
  */
-import {strongIphonePage} from './graphics/pxClass';
+import {strongIphonePage,xsClassPage} from './graphics/pxClass';
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'shore'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt'|'noblock'|'loadwarm'|'swimhole'|'nightwarm'|'texpar'|'eagerpace'|'townslice'|'eagergap'|'packfast'|'mureturn'|'warmmiss'|'trainsmooth'|'load2'|'fps60'|'fishactive'|'swimres'|'essready'|'warmpace'|'calmsplit'|'warmtrim'|'chunkwave'|'fishres'|'stadpre'|'beachpre'|'dlarea'|'tabpx'|'roomslice';
 /** Switches that stay off unless the URL asks (`&lag_<name>=1`): measured no gain (HITCHES bench, Dec 1); the stadium feed's fps diet and
  *  resolution limit (visible / owner's call, Dec 2). */
@@ -168,7 +168,15 @@ export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm','rt'];/* 
 const classIphone=():boolean=>{try{return typeof strongIphonePage==='function'&&strongIphonePage();}catch{return false;}};
 /** Dark switches with levels (night-fixes Dec 6 2026): any of these values turns them on (the module reads its own level). */
 export const LAG_LEVELS:Partial<Record<LagSwitch,readonly string[]>>={stadpre:['1','2'],beachpre:['1','2']/* roomslice Dec 6: =1 beach stations only, =2 + the beach pitches / Cay (the Dec 5 set) */};
-function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name)||LAG_DEFAULT_OFF_CLASS_IPHONE.includes(name)&&classIphone();try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return off?v==='1'||v!==null&&!!LAG_LEVELS[name]?.includes(v):v!=='0';}catch{return !off;}}
+/** roomtex (Dec 6 2026, ROOMTEX-DEC6.md): dark switches ON by default on the older @3 iPhone class only (graphics/pxClass.ts xsClassPage: the
+ *  swimres / fishres class), at this level; every other device unchanged; `&lag_<name>=0` (or `&lag=0`) restores off there; a URL value wins.
+ *  ROLLBACK = delete the entry. */
+export const LAG_DEFAULT_ON_CLASS_XS:Partial<Record<LagSwitch,string>>={/* real XS shift 4 + 5 (6 runs): West Beach arrival visible worst 586-602 -> 50-95 ms behind a 1.3-2.4 s pill; =1 = the beach stations only (futsal untouched); a real iPad is already smooth there */beachpre:'1'};
+const classXs=():boolean=>{try{return typeof xsClassPage==='function'&&xsClassPage();}catch{return false;}};
+/** The switch's level: the URL's `lag_<name>` value, else its XS-class default (LAG_DEFAULT_ON_CLASS_XS) on that class, else null. */
+export function lagLevel(name:LagSwitch,q?:string):string|null{let s=q;if(s===undefined)s=search();try{const p=new URLSearchParams(s);const v=p.get('lag_'+name);if(v!==null)return v;}catch{return null;}
+ const d=LAG_DEFAULT_ON_CLASS_XS[name];return d!==undefined&&classXs()?d:null;}
+function read(name:LagSwitch,q:string):boolean{const off=LAG_DEFAULT_OFF.includes(name)||LAG_DEFAULT_OFF_CLASS_IPHONE.includes(name)&&classIphone();try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);if(off&&v===null&&LAG_DEFAULT_ON_CLASS_XS[name]!==undefined&&classXs())return true;return off?v==='1'||v!==null&&!!LAG_LEVELS[name]?.includes(v):v!=='0';}catch{return !off;}}
 const first=new Map<LagSwitch,boolean>();
 /** True when the `name` lag fix is on (default on, except LAG_DEFAULT_OFF). `q`: test a given query string instead of the page's. */
 export function lagOn(name:LagSwitch,q?:string):boolean{

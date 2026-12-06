@@ -95,6 +95,18 @@ ok('lag_trainsmooth (TRAIN-SMOOTH-DEC4): ON since Dec 4 2026 (push 12); riding a
  const town=read('components/Town.tsx');assert(town.includes("trainSmooth=lagOn('trainsmooth')"));
  assert.match(town,/const footRest=rideRef\.current==='walk'&&!waterIdle&&!\(trainSmooth&&trainRide\.active\)\/\*[^*]*\*\/&&[^;]*\(coarse\?restNear:quietNear\);/);
 });
+ok('roomtex (Dec 6 2026): XS-class defaults (LAG_DEFAULT_ON_CLASS_XS): on that class only, at its level; =0 / lag=0 restore; a URL value wins; the class = the swimres / fishres class',()=>{
+  const X=load('lib/lagSwitches.ts',{'./graphics/pxClass':{xsClassPage:()=>true,strongIphonePage:()=>false}}),O=load('lib/lagSwitches.ts',{'./graphics/pxClass':{xsClassPage:()=>false,strongIphonePage:()=>false}}),D=X.LAG_DEFAULT_ON_CLASS_XS;
+  assert.ok(Object.keys(D).length>=1);
+  for(const [n,lv] of Object.entries(D)){assert.ok(X.LAG_DEFAULT_OFF.includes(n),n+' stays in LAG_DEFAULT_OFF (other classes dark)');
+   assert.equal(X.lagOn(n,''),true,n+' on the XS class');assert.equal(X.lagLevel(n,''),lv);assert.equal(X.lagOn(n,'?lag_'+n+'=0'),false);assert.equal(X.lagOn(n,'?lag=0'),false);
+   assert.equal(O.lagOn(n,''),false,n+' off elsewhere');assert.equal(O.lagLevel(n,''),null);assert.equal(O.lagOn(n,'?lag_'+n+'=1'),true);
+   assert.equal(X.lagLevel(n,'?lag_'+n+'=2'),'2','a URL value wins');}
+  const P=load('lib/graphics/pxClass.ts'),SR=read('lib/graphics/swimRes.ts');assert.deepEqual(JSON.parse(JSON.stringify(P.XS_CLASS_SIZES)),[[375,812],[414,896]]);assert.match(SR,/SWIM_RES_CLASS_SIZES:readonly \(readonly \[number,number\]\)\[\]=\[\[375,812\],\[414,896\]\];/,'the same class as fishres');
+  const XS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)';assert.equal(P.xsClassPage(XS,375,812,3),true);assert.equal(P.xsClassPage(XS,414,896,3),true);assert.equal(P.xsClassPage(XS,414,896,2),false,'XR @2');
+  assert.equal(P.xsClassPage(XS,390,844,3),false);assert.equal(P.xsClassPage(XS,440,956,3),false);assert.equal(P.xsClassPage('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',820,1180,2),false,'iPad');assert.equal(P.xsClassPage('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)',375,812,3),false);
+  assert.equal(D.beachpre,'1','beachpre ON at =1 (stations only) on the XS class');
+});
 if(failed){console.log(failed+' failed');process.exit(1);}{ // night-fixes (Dec 6 2026): LAG_LEVELS: stadpre takes =1 and =2; every other dark switch only =1
   const ts=require('typescript'),fs=require('node:fs'),path=require('node:path');const base=path.resolve(__dirname,'..');
   const code=ts.transpileModule(fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;

@@ -20,7 +20,7 @@
  * Default (all off): wrapTravel returns the commit unchanged; tick / teleported return at once.
  */
 import * as T from 'three';
-import {lagOn} from '../lagSwitches';
+import {lagOn,lagLevel} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
 import {areaPillHold} from './areaResidency';
 import {noBlockFor} from '../graphics/noBlockPrograms';
@@ -44,14 +44,14 @@ export const BEACH_STATIONS:readonly string[]=['station-west','station-north','s
 export const stadPreOn=()=>lagOn('stadpre'),beachPreOn=()=>lagOn('beachpre');
 /** `&lag_stadpre=` level: 0 off, 1 the crowd prebuild, 2 = 1 + the settled destination hold (lagOn('stadpre') is true for both). */
 export function stadPreMode(q?:string):0|1|2{if(!lagOn('stadpre',q))return 0;let s=q;if(s===undefined)try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
- try{return new URLSearchParams(s).get('lag_stadpre')==='2'?2:1;}catch{return 1;}}
+ try{return (new URLSearchParams(s).get('lag_stadpre')??lagLevel('stadpre',s))==='2'?2:1;}catch{return 1;}}/* roomtex: the XS-class default level */
 /** Is this map destination a beach (beachpre)? Exported for tests. */
 export function beachDest(to:string){return BEACH_STATIONS.includes(to)||BEACH_DEST.test(to);}
 /** roomslice (Dec 6 2026, real XS shift 4): `&lag_beachpre=` level: 0 off, 1 = the beach STATIONS only (West Beach visible worst 586-602
  *  -> 50-95 ms behind a 1.3-2.4 s pill), 2 = the Dec 5 set (stations + the beach pitches / Cay / coast: the futsal pitch only gained
  *  0.4-1.7 s of pill there, its ~560 ms cut frame stayed). */
 export function beachPreMode(q?:string):0|1|2{if(!lagOn('beachpre',q))return 0;let s=q;if(s===undefined)try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
- try{return new URLSearchParams(s).get('lag_beachpre')==='2'?2:1;}catch{return 1;}}
+ try{return (new URLSearchParams(s).get('lag_beachpre')??lagLevel('beachpre',s))==='2'?2:1;}catch{return 1;}}/* roomtex: the XS-class default level */
 /** Does beachpre prepare this map trip? =1 stations only, =2 every beach destination. Exported for tests. */
 export function beachPreFor(to:string,q?:string){const m=beachPreMode(q);return m===2?beachDest(to):m===1&&BEACH_STATIONS.includes(to);}
 
