@@ -2804,8 +2804,10 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   COMIC_GLOW_SPOTS.length=0;// consumed: a rebuilt world registers its own
   // Kick reactions: each tagged prop's coalesced vertex runs in the merged chunk buffers, and a lamp's night pool instance.
   const propSpecs:PropSpec[]=[];
-  // The island's own props first, then the comic dressing's (dressReact.ts): the dress rows are appended, the earlier rows keep their order.
-  for(const [tag,{pieces,bounds}] of [...propRecords].sort((x,y)=>(x[0].dress?1:0)-(y[0].dress?1:0))){if(paceDue())yield;
+  // The comic dressing's props (dressReact.ts) wait in dressSpecs: appended after every other row (gashapon below), so the island's
+  // own rows keep their order and the bake's prop table only grows at its end.
+  const dressSpecs:PropSpec[]=[];
+  for(const [tag,{pieces,bounds}] of propRecords){if(paceDue())yield;
     const parts:PropSpec['parts']=[];
     for(const {batch,index,sub} of pieces){if(paceDue())yield;const attribute=batch.mesh?.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!attribute||!batch.starts)continue;
       const at0=batch.starts[index],all=(batch.starts[index+1]??attribute.count)-at0;if(sub&&sub[0]+sub[1]>all)continue;
@@ -2814,7 +2816,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
     if(!parts.length)continue;
     const cx=(bounds.min.x+bounds.max.x)/2,cz=(bounds.min.z+bounds.max.z)/2;
     const pool=tag.kind==='lamp'?poolInstances.find(p=>Math.abs(p.site.x-cx)<.6&&Math.abs(p.site.z-cz)<.6):undefined;
-    propSpecs.push({kind:tag.kind,parts,min:{x:bounds.min.x,y:bounds.min.y,z:bounds.min.z},max:{x:bounds.max.x,y:bounds.max.y,z:bounds.max.z},...(pool?{light:{mesh:pool.mesh,index:pool.index}}:{})});
+    (tag.dress?dressSpecs:propSpecs).push({kind:tag.kind,parts,min:{x:bounds.min.x,y:bounds.min.y,z:bounds.min.z},max:{x:bounds.max.x,y:bounds.max.y,z:bounds.max.z},...(pool?{light:{mesh:pool.mesh,index:pool.index}}:{})});
   }if(paceDue())yield;
   propSpecs.push(...plazaFlags.propSpecs);// the plaza flags sway on their own mesh's buffer (pole + cloth together)
   // Kick audit (Nov 13 2026; docs/kick-reactions-audit.md). A run's world bounds, read from its own vertices (world-space buffers).
@@ -2842,6 +2844,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
     // Kick audit (Nov 13 2026, owner: "when kicking the gashapon machine, it should shake"): the same runs (cabinet, capsules and
     // globe) are one 'gashapon' prop. Town settles any reaction before hide/show rewrites them (components/Town.tsx).
     if(runs.length)propSpecs.push({kind:'gashapon',parts:runs.map(r=>({attribute:r.attribute,start:r.start,count:r.count})),...runBounds(runs)});}if(paceDue())yield;
+  propSpecs.push(...dressSpecs);// kick-react (Dec 6 2026): the comic dressing's rows last
   const gashaponStatic={
     hide(id:string){for(const r of gashaponRuns.get(id)??[]){if(r.saved)continue;const a=r.attribute.array as Float32Array,from=r.start*3,n=r.count*3;r.saved=a.slice(from,from+n);
       for(let i=from+3;i<from+n;i+=3){a[i]=a[from];a[i+1]=a[from+1];a[i+2]=a[from+2];}r.attribute.clearUpdateRanges();r.attribute.addUpdateRange(from,n);r.attribute.needsUpdate=true;}},

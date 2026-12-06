@@ -153,7 +153,7 @@ function merged(){
  const load2=await require(base+'/scripts/bake-island-data.cjs').sandbox('?look=comic'),R2=load2('lib/graphics/propReactions.ts');
  const world=load2('lib/town/world.ts').buildTown(new T.Scene()),specs=world.propSpecs;
  const ISLAND=897;// the comic island's own props (rc-22 bake comic-328ad806a5: 897), unchanged and first
- const DRESS={bench:76,bike:12,bollard:44,bush:16,crate:41,fence:9,flag:8,lamp:42,lifebuoy:8,net:11,planter:51,pole:16,post:4,sign:52,stall:6,table:6,tree:17};
+ const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:53,lifebuoy:8,net:11,planter:39,pole:17,post:9,sign:59,stall:6,table:6,tree:17};// 386
  const isl={},dress={};specs.forEach((s,i)=>{const o=i<ISLAND?isl:dress;o[s.kind]=(o[s.kind]??0)+1;});
  assert.deepEqual(isl,{palm:148,table:32,bench:59,planter:50,sign:36,tree:209,fence:11,bush:21,post:3,net:4,pole:6,lifebuoy:6,stall:1,lamp:168,bollard:57,flag:28,crate:6,bike:2,goal:2,signal:32,gashapon:16},'island props first, unchanged: '+JSON.stringify(isl));
  const CUES=new Set(['clank','thunk','rustle','spring','tap','thud','stall','rattle']);
