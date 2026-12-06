@@ -23,15 +23,21 @@ export const RS_TEX_BYTES=2*1048576,RS_BUDGET_MS=4,RS_PROGS_PER_SLICE=2,RS_OBJS_
 export type RsObj={visible:boolean};
 export type RsPorts<O extends RsObj,X>={
  /** the room's textures (deduplicated) */textures:readonly X[];upload(t:X):void;/** a texture's upload size (bytes, estimate) */bytes?(t:X):number;
+ /** roomtex (Dec 6): a texture's level-0 pixels (the beacon's largest single upload) */px?(t:X):number;
+ /** roomtex (Dec 6, lib/rooms/roomTex.ts): a big canvas texture as strips, each in a slice of its own (null = upload(t) as before) */split?(t:X):readonly RsStrip[]|null;
  /** step 0 (optional): make the programs of these objects one by one; `one` returns how many NEW programs it made */compile?:{items:readonly O[];one(o:O):number};
  /** the drawable objects (all visible now), grouped by their program, in draw order */groups:readonly (readonly O[])[];
  /** programs per slice (default RS_PROGS_PER_SLICE; `&rs_progs=1..4` on the phone) */progsPerSlice?:number;
  /** one warm draw of the scene with the objects' current visibility (the caller applies / restores the room render state) */draw():void;
  now():number;
 };
-export type RsResult={steps:number;ms:number;max:number;textures:number;programs:number;/** programs made in step 0 (-1 = step 0 not run: the warm queue made them) */compiled:number};
-/** The beacon line: `rs:<steps> <ms total> <max slice ms> <textures> <programs>` (+ ` c<n>` = n programs made in step 0). */
-export function roomSliceBeacon(r:RsResult){return `rs:${r.steps} ${Math.round(r.ms)} ${r.max.toFixed(1)} ${r.textures} ${r.programs}${r.compiled>=0?` c${r.compiled}`:''}`;}
+/** roomtex: one strip of a split texture (`px` = pixels uploaded by it) */
+export type RsStrip={px:number;run():void};
+export type RsResult={steps:number;ms:number;max:number;textures:number;programs:number;/** programs made in step 0 (-1 = step 0 not run: the warm queue made them) */compiled:number;
+ /** roomtex: the largest single texture upload (pixels: a whole texture's level 0, or one strip) and the strips run */upx?:number;strips?:number};
+/** The beacon line: `rs:<steps> <ms total> <max slice ms> <textures> <programs>` (+ ` c<n>` = n programs made in step 0; roomtex:
+ *  ` u<px>` = the largest single texture upload in pixels, ` j<n>` = strips of split textures). */
+export function roomSliceBeacon(r:RsResult){return `rs:${r.steps} ${Math.round(r.ms)} ${r.max.toFixed(1)} ${r.textures} ${r.programs}${r.compiled>=0?` c${r.compiled}`:''}${r.upx!==undefined?` u${r.upx}`:''}${r.strips?` j${r.strips}`:''}`;}
 /** Split the groups into draw slices: <= RS_PROGS_PER_SLICE programs and <= RS_OBJS_PER_SLICE objects each (a big group spans slices). */
 export function planDrawSlices<O>(groups:readonly (readonly O[])[],pp=RS_PROGS_PER_SLICE):O[][]{
  const out:O[][]=[];let cur:O[]=[],progs=0;
@@ -50,14 +56,16 @@ export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>P
  let compiled=-1;if(p.compile){let made=0;compiled=0;for(const o of p.compile.items){if(made>=PP||n>0&&p.now()-s0>=RS_BUDGET_MS){await next();made=0;}let k=0;try{k=p.compile.one(o);}catch{/* compiled at its draw */}made+=k;compiled+=k;n++;}
   if(n>0){await next();n=0;}}
  // 1. textures, a budget of bytes + JS per slice
- let bytes=0;for(const t of p.textures){const b=p.bytes?.(t)??0;if(n>0&&(p.now()-s0>=RS_BUDGET_MS||bytes+b>RS_TEX_BYTES)){await next();bytes=0;}try{p.upload(t);}catch{/* not uploadable: the warm draw tries */}bytes+=b;n++;}
+ let bytes=0,upx=0,strips=0,alone=false;for(const t of p.textures){let split:readonly RsStrip[]|null=null;try{split=p.split?.(t)??null;}catch{split=null;}
+  if(split&&split.length){/* roomtex: each strip in a slice of its own */for(const s of split){if(n>0)await next();try{s.run();}catch{/* the strip's own fallback */}upx=Math.max(upx,s.px);strips++;n++;}alone=true;bytes=0;continue;}
+  const b=p.bytes?.(t)??0;if(n>0&&(alone||p.now()-s0>=RS_BUDGET_MS||bytes+b>RS_TEX_BYTES)){await next();bytes=0;}alone=false;try{p.upload(t);}catch{/* not uploadable: the warm draw tries */}upx=Math.max(upx,p.px?.(t)??0);bytes+=b;n++;}
  // 2. the objects by program, one draw per slice
  const groups=p.groups,slices=planDrawSlices(groups,PP),all=groups.flat();/* read after step 0: grouped by the programs it made */
  for(const s of slices){if(n>0)await next();n++;
   const on=new Set<O>(s);try{for(const o of all)o.visible=on.has(o);p.draw();}finally{for(const o of all)o.visible=true;}}
  if(n>0)await next();// 3. the caller's whole-room warm draw gets a frame of its own too
  end();
- return {steps,ms:p.now()-t0,max,textures:p.textures.length,programs:groups.filter(g=>g.length).length,compiled};
+ return {steps,ms:p.now()-t0,max,textures:p.textures.length,programs:groups.filter(g=>g.length).length,compiled,upx,strips};
 }
 /** `&rs_progs=<1..4>` (phone tuning: new programs first-used per slice), else the default. */
 export function roomSliceProgs(search:string):number{try{const v=Number(new URLSearchParams(search).get('rs_progs'));return Number.isInteger(v)&&v>=1&&v<=4?v:RS_PROGS_PER_SLICE;}catch{return RS_PROGS_PER_SLICE;}}

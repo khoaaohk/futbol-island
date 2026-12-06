@@ -1,5 +1,5 @@
 import {noBlockSoft} from '../graphics/noBlockPrograms';import * as T from 'three';
-import {runRoomSlices,type RsResult} from '@/lib/rooms/roomSlice';import {roomSlicePorts} from '@/lib/rooms/roomSlicePorts';import {warmCompileAsync,warmQueueFor} from '@/lib/graphics/warmQueue';import {keepRoomPrograms} from '@/lib/graphics/roomKeep';import {lagOn} from '@/lib/lagSwitches';
+import {runRoomSlices,type RsResult} from '@/lib/rooms/roomSlice';import {roomSlicePorts} from '@/lib/rooms/roomSlicePorts';import {canvasTexStrips} from '@/lib/rooms/roomTexStrips';import {warmCompileAsync,warmQueueFor} from '@/lib/graphics/warmQueue';import {keepRoomPrograms} from '@/lib/graphics/roomKeep';import {lagOn} from '@/lib/lagSwitches';
 import {wearBackpack} from '@/lib/graphics/backpack';import {arcadeApproachFront} from './arcadeApproach';
 import {separateArcadeBody,arcadeFreeSpot,arcadeDetour} from './arcadeBodyCollision';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -28,6 +28,9 @@ import {kitGeometry,printGeometry} from '../town/comicShopInterior';
 import {paintArcadePrint,ARCADE_PRINT_W,ARCADE_PRINT_H} from '../town/comicArcadeInterior';
 /** Nov 17 2026: the walks to the back row pass the centre gashapon pair this far either side of the centre line. */
 const GASHA_AISLE=2.2;
+/** roomtex (Dec 6 2026, DARK with &lag_roomslice=1; lib/rooms/roomTex.ts): the print atlas canvas is CPU-backed (willReadFrequently) so the
+ *  strips read it with getImageData (no GPU readback); default = a plain canvas, as before. */
+function printCanvas(){const c=document.createElement('canvas');if(lagOn('roomslice'))try{c.getContext('2d',{willReadFrequently:true});}catch{/* the painter's own getContext */}return c;}
 import {registerArcadeHost,arcadeLayerFrame,arcadeLayerPushOut,arcadeLayerDebug,arcadeLayerMeasure,type ArcadeHubPose} from './arcadeRoomHooks';
 import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
@@ -149,7 +152,7 @@ function* arcadeSceneBody(canvas:HTMLCanvasElement,onNear:(id:ArcadeCabinetId|nu
   if(d.glow)add(kitGeometry(d.glow),new T.MeshBasicMaterial({vertexColors:true}),'arcade-glow');
   if(d.pool)add(kitGeometry(d.pool),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'arcade-pools',1);
   const pg=printGeometry(d.prints,ARCADE_PRINT_W,ARCADE_PRINT_H);
-  if(pg){const print=new T.CanvasTexture(paintArcadePrint(document.createElement('canvas'),arcadePrintSpec(cabinets,ARCADE_GAME_WORD)));print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;textures.push(print);add(pg,new T.MeshBasicMaterial({map:print,alphaTest:.45,side:T.DoubleSide}),'arcade-print');}}
+  if(pg){const print=new T.CanvasTexture(paintArcadePrint(printCanvas(),arcadePrintSpec(cabinets,ARCADE_GAME_WORD)));print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;textures.push(print);add(pg,new T.MeshBasicMaterial({map:print,alphaTest:.45,side:T.DoubleSide}),'arcade-print');}}
  yield;
  const cabinetBounds=cabinets.map(c=>c.id===ARCADE_TABLE_ID?new T.Box3(new T.Vector3(c.x-ARCADE_TABLE_HALF.x,0,c.z-ARCADE_TABLE_HALF.z),new T.Vector3(c.x+ARCADE_TABLE_HALF.x,1.75,c.z+ARCADE_TABLE_HALF.z)):new T.Box3(new T.Vector3(c.x-1.25,0,c.z-1.25),new T.Vector3(c.x+1.25,3.2,c.z+1.25)));
  const player=createPlayer('you','home',true,true),progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),playerOutfit(custom));const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='arcade-room-player';scene.add(player.root);const playerShadow=shadow(0,0,.43,.28);
@@ -340,7 +343,7 @@ function restSoundLater(){clearTimeout(restSound);restSound=setTimeout(()=>{rest
    if(pending)await pending.catch(()=>{});if(disposed){warm?.dispose();return;}
    /* roomslice (DARK &lag_roomslice=1, lib/rooms/roomSlice.ts): the whole-room warm draw below in one GPU submit was the XS's 1.3-2.3 s
       first room:ready frame; with the switch its uploads + first uses come first, a few per frame, through the same draw path */
-   if(slices){try{const r=await runRoomSlices<T.Object3D,T.Texture>(roomSlicePorts(scene,renderer,()=>{if(disposed)return;applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();}},sliceCompile?o=>{if(disposed)return;applyRoomState();const prev=renderer.getRenderTarget();if(warm)renderer.setRenderTarget(warm);try{keepRoomPrograms(renderer,()=>renderer.compile(o,camera,scene));}finally{renderer.setRenderTarget(prev);restoreIslandState();}}:undefined,slices.progs),slices.step);slices.done(r);}
+   if(slices){try{const r=await runRoomSlices<T.Object3D,T.Texture>(roomSlicePorts(scene,renderer,()=>{if(disposed)return;applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();}},sliceCompile?o=>{if(disposed)return;applyRoomState();const prev=renderer.getRenderTarget();if(warm)renderer.setRenderTarget(warm);try{keepRoomPrograms(renderer,()=>renderer.compile(o,camera,scene));}finally{renderer.setRenderTarget(prev);restoreIslandState();}}:undefined,slices.progs,(t,swap)=>canvasTexStrips(renderer,t,d=>{swap(d);if(d!==t&&!textures.includes(d))textures.push(d);})/* roomtex: the 1024x1024 print atlas in strips */),slices.step);slices.done(r);}
     catch(e){warm?.dispose();throw e;/* cancelled: the host disposes the room */}if(disposed){warm?.dispose();return;}}
    applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));/* noblock2: a pending program is skipped, never waited for */}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();warm?.dispose();}},
   /** The room becomes the page's view: its render state, listeners and loop; a fresh arrival at the door. */

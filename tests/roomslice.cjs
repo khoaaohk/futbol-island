@@ -29,7 +29,7 @@ function fake({ textures = 0, groups = [3, 1, 30, 2, 5], texMs = 1.5, drawMs = 1
     const drawn = F.log.filter(e => e[0] === 'draw').flatMap(e => e[1]); assert.equal(drawn.length, F.objs.length); assert.equal(new Set(drawn).size, F.objs.length);
     assert.ok(F.objs.every(o => o.visible), 'visibility put back');
     assert.equal(r.textures, 7); assert.equal(r.programs, 5); assert.equal(r.steps, F.log.filter(e => e[0] === 'step').length); assert.ok(r.max <= 4 + 1.5, 'max slice ' + r.max);
-    assert.match(S.roomSliceBeacon(r), /^rs:\d+ \d+ \d+\.\d \d+ \d+$/);assert.equal(r.compiled, -1);
+    assert.match(S.roomSliceBeacon(r), /^rs:\d+ \d+ \d+\.\d \d+ \d+ u\d+$/);/* roomtex: + u<largest upload px> */assert.equal(r.compiled, -1);
   });
   await ok('step 0 (no warm queue): programs made <= 2 new a slice; textures <= RS_TEX_BYTES a slice (a bigger one alone)', async () => {
     const F = fake({ textures: 4, texMs: 0.1 }); const made = []; F.ports.bytes = t => t === 't0' ? 9e6 : 1.5 * 1048576;
