@@ -813,7 +813,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   return {ferry,lockMaterial,updateFerry};};
   const staticRegion=function*(){
   for(const x of [272,328]){if(paceDue())yield;for(const z of [-270,-250,-229,-207]){if(paceDue())yield;tree(x,z);}}
-  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x>340?x+6:x,z);bench(x+3,z,'auto');}/* Dec 6: the two east benches look west at the 9v9, so their planter moves to their back (it stood 3 m in front) */
+  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x,z);bench(x+3,z,'auto');}/* Dec 6: the two east benches look west at the 9v9 with their planter 3 m in front (a try at moving it behind them lost 2 props: see BENCHES-DEC6.md) */
   districtSign('CLUB GROUNDS',316,-192);
 
   shift(clubStart,-140,125);
