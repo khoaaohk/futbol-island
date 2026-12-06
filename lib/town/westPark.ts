@@ -150,9 +150,9 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
   obstacles.push({x,z,w:12,d:3});stats.beds++;
  }if(paceDue())yield;
  // The benches keep clear of the two trail mouths at x -106 (Nov 13 2026).
- // Dec 6 2026 (benches job): both rows look into the plaza (the south row used to face out); the north row's -118 bench slides 1.5 m east, off
- // the park lamp 2.2 m in front of it.
- for(const x of [-130,-118,-86,-64]){if(paceDue())yield;bench(x===-118?-116.5:x,P_.minZ+3.2,'S');bench(x,P_.maxZ-3.2,'N');}if(paceDue())yield;
+ // Dec 6 2026 (benches job): both rows look into the plaza (the south row used to face out); the two -118 benches slide 2.5 m east, off
+ // the stadium-approach lamps (x -118, 2.2 m in front of them; now 49° aside).
+ for(const x of [-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x;bench(bx,P_.minZ+3.2,'S');bench(bx,P_.maxZ-3.2,'N');}if(paceDue())yield;
  for(const x of [-124,-80])for(const z of [P_.minZ+7,P_.maxZ-7])planter(x,z);if(paceDue())yield;
  districtSign(PLAZA_LABEL,-58,P_.maxZ+3.5);if(paceDue())yield;
 

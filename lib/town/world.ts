@@ -681,7 +681,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(40,-273,64,false);
   path(35,-201,3,9);arcadeWalk(-5,-202,9);if(paceDue())yield;
   for(const [x,z] of [[-4,-201],[-6,-153]]){if(paceDue())yield;table(x,z);if(z!==-201)planter(x+3,z-2);}
-  for(const x of [21,39]){if(paceDue())yield;bench(x,-201.5,'auto');}
+  // Dec 6 2026 (benches job): both benches look north at the 7v7 now; the west one moved 8 m east (x 21 -> 29): turned, it would have looked
+  // straight into the back of the ground's 8 m sign board 0.6 m in front of it.
+  for(const x of [29,39]){if(paceDue())yield;bench(x,-201.5,'auto');}
   districtSign('COMMUNITY PARK',21,-202);
 
   // Trees and footways sit directly on the shared island lawn.
@@ -810,7 +812,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   return {ferry,lockMaterial,updateFerry};};
   const staticRegion=function*(){
   for(const x of [272,328]){if(paceDue())yield;for(const z of [-270,-250,-229,-207]){if(paceDue())yield;tree(x,z);}}
-  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x,z);bench(x+3,z,'auto');}
+  for(const [x,z] of [[249,-254],[351,-254],[248,-213.5],[350,-211],[327,-176]]){if(paceDue())yield;planter(x>340?x+6:x,z);bench(x+3,z,'auto');}/* Dec 6: the two east benches look west at the 9v9, so their planter moves to their back (it stood 3 m in front) */
   districtSign('CLUB GROUNDS',316,-192);
 
   shift(clubStart,-140,125);
@@ -1395,7 +1397,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const dx of [-.5,.45])put(new T.IcosahedronGeometry(.13,0),'#f4cc7c',x+dx,1.2,-46.7);});
     obstacles.push({x,z:-46.8,w:2.4,d:1.1});
   }if(paceDue())yield;
-  bench(71,-46.8,{toward:BENCH_SQUARE});planter(63,-49);planter(114,-49);
+  bench(71,-46.8,'auto')/* 8 m from the street court: it watches the court */;planter(63,-49);planter(114,-49);
 
 
   // Tall bushes frame the west/high end of the landing ramp; the jump clears their tops.
