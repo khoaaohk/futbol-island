@@ -285,7 +285,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
    for(const f of clip.flights){const N=22;let prev=-1;
     for(let i=0;i<=N;i++){const q=f.p0+(f.p1-f.p0)*i/N;ballAt(q,sd,o);ballAt(Math.min(1,q+(f.p1-f.p0)/N*.5),sd,o2);let tx=o2.x-o.x,ty=o2.y-o.y,tz=o2.z-o.z;const l=Math.hypot(tx,ty,tz);if(l<1e-5){tx=0;ty=i<N/2?1:-1;tz=0;}else{tx/=l;ty/=l;tz/=l;}
      const a=v(o.x,o.y,o.z,[tx,ty,tz],AIR_CREAM,[0,0],[-1,i/N],q,f.p1,0,-1);v(o.x,o.y,o.z,[tx,ty,tz],AIR_CREAM,[0,0],[1,i/N],q,f.p1,0,1);if(prev>=0)idx.push(prev,prev+1,a,prev+1,a+1,a);prev=a;}
-    ballAt(f.p0,sd,o);quad(o.x,o.y+.1,o.z,.34,0,.11,AIR_GOLD,f.p0,f.pTop,1);// the up-arrow beside the ball where the lift starts
+    ballAt(f.p0,sd,o);quad(o.x,o.y+.1,o.z,.34,0,.11,AIR_GOLD,f.p0,Math.min(f.pTop,f.p1-airMat.uniforms.uFade.value),1);/* (fix-air) gone by the next touch: a quick flight (thigh) never shows two arrows */// the up-arrow beside the ball where the lift starts
     }// (batch 4c, audit dec5b) no apex bar any more: the pale bar over the apex read as a stick in the hand / a plank across the chest; the trail's top shows the height
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.position,3));g.setAttribute('aTan',new T.Float32BufferAttribute(A.aTan,3));g.setAttribute('aCol',new T.Float32BufferAttribute(A.aCol,3));
    g.setAttribute('aOff',new T.Float32BufferAttribute(A.aOff,2));g.setAttribute('aUv',new T.Float32BufferAttribute(A.aUv,2));for(const n of ['aT','aEnd','aKind','aSide'])g.setAttribute(n,new T.Float32BufferAttribute(A[n],1));g.setIndex(idx);
@@ -388,7 +388,7 @@ export default function SkillMoveViewer({move,solo,onClose,labels,lang='en',name
   const render=()=>{if(followOn()){goal.radius=followR();camFollow(camS,goal,goalT);}placeCamera();placeGhost();clearanceNet();const shown=tail>0?1:reveal>=0?Math.max(p,reveal):p;pathMat.uniforms.uP.value=shown;
    if(clip){airMat.uniforms.uP.value=shown;const n=soloTouchCount(clip,tail>0?1:p);if(n!==shownTouches){shownTouches=n;setTouches(n);}
     soloGlow(clip,tail>0?1:p,gl);const on=glowOn&&gl.i>=0&&gl.k>.01;glowSprite.visible=on;
-    if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.7*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar((.46-.14*gl.k)*(clip.contacts[gl.i].part==='thigh'?.62:1));}}
+    if(on){const o=SOLO_GLOW_AT[clip.contacts[gl.i].part];/* (fix-air, audit dec5d C: the glow turned the black boot cream) a foot touch's ring is depth-tested: it shows round the boot, never over it; the thigh's stays on top of the thigh */glowMat.depthTest=clip.contacts[gl.i].part==='thigh'?false:true;glowSprite.position.set(bp.x+o[0],bp.y+o[1],bp.z+o[2]);glowMat.opacity=.7*Math.min(1,gl.k*1.6);glowSprite.scale.setScalar((.46-.14*gl.k)*(clip.contacts[gl.i].part==='thigh'?.62:1));}}
    spec.contacts.forEach((c,i)=>{marks[i].visible=uFeetOn&&tail===0&&shown>=c.p&&stepAt(shown)===stepAt(c.p);});placeCamera();feetUpdate?.();renderer.render(scene,camera);frames++;
    syncStep();const v=Math.round((p-START)/(END-START)*1000);if(v!==uiP&&scrub.current){uiP=v;scrub.current.value=String(v);}};
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;};
