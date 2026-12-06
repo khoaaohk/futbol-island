@@ -183,5 +183,40 @@ export const ASK_ES:Record<string,Words>={
   tryIt:[{name:'Creador de alineaciones',line:'Planea la alineación e imprímela'},{name:'Quiz de las posiciones',line:'Diez preguntas sobre quién juega dónde'},{name:'Aprende los puestos en el juego',line:'Una lección gratis del juego: qué hace cada posición'}],
   links:[{name:'Abreviaturas de posiciones',line:'DFC, MCD, MCO y sus letras en inglés'},{name:'Portero',line:'Qué hace un goalkeeper'},{name:'Lateral',line:'El trabajo del fullback'},{name:'Extremo',line:'El trabajo del winger'},{name:'Delantero centro',line:'El trabajo del striker'},{name:'Tipos de mediocampistas',line:'CDM, CM y CAM'}],
   about:'Las posiciones del fútbol en inglés',imageAlt:'Diagrama de las 11 posiciones del fútbol en un 4-3-3',
-  sources:'Fuentes: las Reglas de Juego solo nombran al portero; el resto de los nombres son costumbre. Los nombres en inglés son los habituales en Estados Unidos y el Reino Unido, y las letras, las de las alineaciones y los videojuegos en inglés (como en nuestra página de abreviaturas). Las palabras regionales cambian de un país a otro: aquí están las más comunes, no todas.'}
+  sources:'Fuentes: las Reglas de Juego solo nombran al portero; el resto de los nombres son costumbre. Los nombres en inglés son los habituales en Estados Unidos y el Reino Unido, y las letras, las de las alineaciones y los videojuegos en inglés (como en nuestra página de abreviaturas). Las palabras regionales cambian de un país a otro: aquí están las más comunes, no todas.'},
+
+ 'u-meaning':{hubName:'Categorías por edad',crumb:'Qué significa Sub',rail:'Qué significa Sub',
+  title:'Qué significa Sub en fútbol: Sub-12, Sub-17 y Sub-20',
+  desc:'Qué significa Sub en fútbol: Sub-17 es para jugadores que como mucho cumplen 17 ese año. Cómo funciona la fecha de corte y qué juega cada categoría.',
+  h1:'¿Qué significa Sub en el fútbol?',
+  answer:'Sub quiere decir “menor de”: un equipo Sub-17 es para jugadores que como mucho cumplen 17 años en ese año o temporada. El número marca la edad máxima. En inglés se escribe U17 (“under 17”), así que un U12 de Estados Unidos es lo mismo que un Sub-12.',
+  facts:[{label:'Sub significa',value:'Menor de'},{label:'Corte en EE. UU.',value:'1 de agosto, desde 2026-27'},{label:'Partido',value:'De 4v4 a 11v11'},QUIZ],
+  blocks:{
+   'how-it-works':{title:'Cómo funciona el número',steps:[
+    {t:'Sub o U, menor de',d:'Sub-10 en español, U10 o U-10 en inglés. Las dos formas dicen lo mismo: menores de 10.'},
+    {t:'Una fecha de corte reparte a los jugadores',d:'Cada liga o federación elige su fecha. Muchas agrupan por año de nacimiento; en Estados Unidos, desde la temporada 2026-27, el corte es el 1 de agosto, como un curso escolar.'},
+    {t:'La edad que cumples ese año',d:'Un jugador Sub-10 cumple 10 durante la temporada, o es más pequeño. Un niño que empieza la temporada con 9 años puede ser Sub-10.'},
+    {t:'Se sube cada temporada',d:'Cada nueva temporada todos suben una categoría: el Sub-9 pasa a Sub-10, y así sucesivamente.'}]},
+   'by-age':{title:'De Sub-6 a Sub-19: qué juega cada uno',head:['Categoría','Edad esa temporada','Partido (U.S. Soccer)'],rows:[
+    ['Sub-6 a Sub-8','8 o menos','4 contra 4, sin porteros ni fuera de juego'],['Sub-9 y Sub-10','9 y 10','Fútbol 7 con porteros y línea de salida'],
+    ['Sub-11 y Sub-12','11 y 12','9 contra 9'],['Sub-13 y Sub-14','13 y 14','11 contra 11'],['Sub-15 a Sub-19','15 a 19','11 contra 11 con todas las Reglas de Juego']],
+    note:'Formatos de las normas de fútbol reducido de U.S. Soccer. En España y en muchos países de Latinoamérica las categorías tienen nombres propios (benjamín, alevín, infantil, cadete, juvenil) y cada federación fija sus edades.'},
+   'tournaments':{title:'Sub en los grandes torneos',head:['Torneo','Quién puede jugar'],rows:[
+    ['Mundial Sub-17 de la FIFA','Jugadores que como mucho cumplen 17 en el año del torneo (masculino y femenino)'],
+    ['Mundial Sub-20 de la FIFA','Jugadores que como mucho cumplen 20 en el año del torneo (masculino y femenino)'],
+    ['Fútbol olímpico masculino','Selecciones Sub-23, con hasta tres jugadores mayores'],['Fútbol olímpico femenino','Sin límite de edad']],
+    note:'Es la misma idea que en el fútbol infantil: el número es la edad máxima de ese año. El reglamento de cada torneo da las fechas exactas.'},
+   'tip':{title:'Consejo para padres',text:'¿No sabes en qué categoría juega tu hijo? Busca su fecha de nacimiento en la tabla de edades de tu liga para esta temporada. Jugar en una categoría mayor suele estar permitido; en una menor, casi nunca.'}},
+  faq:[{q:'¿Qué significa Sub-17 en fútbol?',a:'Menores de 17: jugadores que como mucho cumplen 17 años en ese año o temporada.'},
+   {q:'¿Qué significa U19 en fútbol?',a:'Es la forma inglesa de Sub-19: under 19, menores de 19. Suele ser la última categoría juvenil antes del fútbol adulto.'},
+   {q:'¿Sub-10 es menor de 10 o 10 y menos?',a:'Diez y menos, contando toda la temporada: un Sub-10 puede cumplir los 10 durante la temporada o ser más pequeño.'},
+   {q:'¿Por qué cambió la categoría de mi hijo?',a:'Porque cada temporada se sube una. Además, en Estados Unidos la fecha de corte pasó del 1 de enero al 1 de agosto en la temporada 2026-27, y algunos jugadores cambiaron de grupo.'}],
+  quizName:'las categorías Sub',quiz:[
+   q('¿Qué significa Sub en Sub-12?',['Menor de','Suplente','Subcampeón'],0,'Sub quiere decir menor de: Sub-12 es para jugadores que como mucho cumplen 12.'),
+   q('¿Qué juega un equipo Sub-10 en Estados Unidos?',['Fútbol 7','11 contra 11','4 contra 4'],0,'Con las normas de U.S. Soccer, Sub-9 y Sub-10 juegan fútbol 7 con porteros.'),
+   q('La próxima temporada, un jugador Sub-9 normalmente pasa a…',['Sub-10','Sub-8','Sub-12'],0,'Cada temporada todos suben una categoría.')],
+  tryIt:[{name:'Guía del tamaño de la cancha',line:'La cancha correcta para cada edad'},{name:'Tamaño del balón por edad',line:'Número 3, 4 o 5'},{name:'Fútbol 7, 9 y 11',line:'Cómo crece el partido con los jugadores'}],
+  links:[{name:'Tabla de categorías por edad',line:'Cada edad con su cancha y su balón'},{name:'Fútbol U8',line:'4 contra 4 para los más pequeños'},{name:'Fútbol U10',line:'Fútbol 7 y la línea de salida'},{name:'Fútbol U12',line:'9 contra 9'},{name:'Fútbol U14',line:'11 contra 11'},{name:'Tamaño de la cancha por edad',line:'Del 4 contra 4 al 11 contra 11'}],
+  about:'Las categorías Sub del fútbol',imageAlt:'Tabla de categorías del fútbol infantil de Sub-6 a Sub-19',
+  sources:'Fuentes: normas de fútbol reducido de U.S. Soccer (4 contra 4, fútbol 7, 9 contra 9 y 11 contra 11 por edad); registro por año de nacimiento de U.S. Soccer (desde 2016) y el corte del 1 de agosto desde 2026-27 que usan nuestras páginas de edades; reglamentos de la FIFA de los Mundiales Sub-17 y Sub-20; reglas del torneo olímpico de fútbol.'}
 };
