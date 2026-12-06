@@ -681,9 +681,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   street(40,-273,64,false);
   path(35,-201,3,9);arcadeWalk(-5,-202,9);if(paceDue())yield;
   for(const [x,z] of [[-4,-201],[-6,-153]]){if(paceDue())yield;table(x,z);if(z!==-201)planter(x+3,z-2);}
-  // Dec 6 2026 (benches job): both benches look north at the 7v7 now; the west one moved 8 m east (x 21 -> 29): turned, it would have looked
-  // straight into the back of the ground's 8 m sign board 0.6 m in front of it.
-  for(const x of [29,39]){if(paceDue())yield;bench(x,-201.5,'auto');}
+  // Dec 6 2026 (benches job): both benches look north at the 7v7 now. The west one (x 21, world -3) moved to the other side of Wei's bench
+  // (x 46, world 22): turned, it would have looked into the back of the ground's 8 m sign board 0.6 m away, and the gap by the goal is
+  // taken by the gashapon and the vending machine.
+  for(const x of [39,46]){if(paceDue())yield;bench(x,-201.5,'auto');}
   districtSign('COMMUNITY PARK',21,-202);
 
   // Trees and footways sit directly on the shared island lawn.
