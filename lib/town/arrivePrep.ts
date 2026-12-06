@@ -27,7 +27,13 @@ import {noBlockFor} from '../graphics/noBlockPrograms';
 
 export const PREP_SLICE_MS=6,PREP_CAP_MS=1500,AFTER_FRAMES=3,DEST_WARM_R=110,DEST_WARM_CHUNK=4,DEST_WALK_NODES=400,
  /* night-fixes (Dec 6): the settle phase (noblock's own poll + first use, budgeted per slice, like the card's ess wait) */SETTLE_POLLS=4,SETTLE_TOUCH=4,
- SP2_CAP_MS=1200;
+ SP2_CAP_MS=1200,
+ /* roomtex (Dec 6 2026, real XS shift 5: `sp:stadium h1567-1826 p1206-1231 .. l1-l9 e28-35 .. x` every time): stadpre=2 only. The hold's
+    frames are behind the pill already, so its slices get SP2_HOLD_SLICE_MS; after the hold SP2_SLICE_MS; the settle polls / first-uses
+    SP2_SETTLE programs a slice (was 4 / 4: with ~120 near programs that alone needs ~30 slices = the whole 1.2 s cap); the warm started at
+    the tap is CONTINUED after the hold (it was thrown away and the scene walked again from scratch); what is still left at the cut keeps
+    settling behind the AFTER_FRAMES frames (` z<left then>`); the names of what was left go out as `sp:left ..`. */
+ SP2_HOLD_SLICE_MS=12,SP2_SLICE_MS=10,SP2_SETTLE=8;
 /** stadpre=2: the stadium's names prepared wherever they are, and the names that go first (the ground chunks). */
 export const SP2_NAMES:readonly string[]=['plaza-flags'],SP2_FIRST=/^island-chunk-/;
 const BEACH_DEST=/beach|cay|coral|coast|futsal/i;
@@ -51,7 +57,7 @@ export function beachPreFor(to:string,q?:string){const m=beachPreMode(q);return 
 
 type R=T.WebGLRenderer;
 type Prog=object;
-type WarmOpts={settle?:boolean;names?:readonly string[];first?:RegExp|null};
+type WarmOpts={settle?:boolean;names?:readonly string[];first?:RegExp|null;/** roomtex (stadpre=2): settle polls / first uses per slice */polls?:number;touches?:number};
 /** The destination warm: objects within DEST_WARM_R of (x, z) whose material has no program yet: their programs issued (renderer.compile:
  *  with KHR_parallel_shader_compile they link in the background; noBlockPrograms' gate waits for them without blocking) and their textures
  *  uploaded (initTexture), a few per step. The list is found by a sliced walk of the scene (DEST_WALK_NODES nodes per check).
@@ -65,17 +71,24 @@ export function createDestWarm(renderer:R,scene:T.Scene,camera:T.Camera,x:number
  const near=new Set<T.Material>(),nearFirst=new Set<T.Material>(),named=new Set<T.Object3D>();let progs:Prog[]|null=null,left=-1;
  const hasProgram=(m:T.Material)=>{try{return !!(renderer.properties.get(m) as {currentProgram?:unknown}).currentProgram;}catch{return true;}};
  const firstOf=(ob:T.Object3D)=>named.has(ob)||!!o.first&&!!ob.name&&o.first.test(ob.name);
- const keep=(ob:T.Object3D,ms0:readonly T.Material[])=>{if(!o.settle)return;for(const m of ms0)if(m)(firstOf(ob)?nearFirst:near).add(m);};
+ const label=new Map<T.Material,string>();/* roomtex: what an unsettled program belongs to (sp:left) */
+ const keep=(ob:T.Object3D,ms0:readonly T.Material[])=>{if(!o.settle)return;for(const m of ms0)if(m){(firstOf(ob)?nearFirst:near).add(m);if(!label.has(m))label.set(m,ob.name||m.name||m.type);}};
  if(o.names)for(const n of o.names){let ob:T.Object3D|undefined;try{ob=scene.getObjectByName(n);}catch{ob=undefined;}
   if(ob)ob.traverse(c=>{const r=c as T.Mesh;if(!(r.isMesh||(c as T.Points).isPoints||(c as T.Line).isLine)||!r.geometry)return;named.add(c);const ms0=Array.isArray(r.material)?r.material:[r.material];
-   if(o.settle)for(const m of ms0)if(m)nearFirst.add(m);if(ms0.some(m=>m&&!hasProgram(m))){for(const m of ms0)if(m)matSeen.add(m);list.push(c);}});}
+   if(o.settle)for(const m of ms0)if(m){nearFirst.add(m);if(!label.has(m))label.set(m,c.name||n);}if(ms0.some(m=>m&&!hasProgram(m))){for(const m of ms0)if(m)matSeen.add(m);list.push(c);}});}
  /** the programs three made for these materials (every object kind / variant), in priority order */
+ const progLabel=new Map<Prog,string>();
  const progsOf=()=>{const out:Prog[]=[],seen=new Set<Prog>();for(const set of [nearFirst,near])for(const m of set){try{const pr=renderer.properties.get(m) as {programs?:Map<unknown,Prog>;currentProgram?:Prog};
-   if(pr.programs)for(const p of pr.programs.values())if(p&&!seen.has(p)){seen.add(p);out.push(p);}if(pr.currentProgram&&!seen.has(pr.currentProgram)){seen.add(pr.currentProgram);out.push(pr.currentProgram);}}catch{/* none */}}return out;};
+   const add=(p:Prog)=>{seen.add(p);out.push(p);progLabel.set(p,label.get(m)??m.type);};
+   if(pr.programs)for(const p of pr.programs.values())if(p&&!seen.has(p))add(p);if(pr.currentProgram&&!seen.has(pr.currentProgram))add(pr.currentProgram);}catch{/* none */}}return out;};
  return {
   get items(){return items;},
   /** programs not yet first-used at the last settle step (-1 = not settling / not reached) */
   get left(){return left;},
+  /** roomtex: the walk, the issue and the texture uploads are done (only the settle may be left) */
+  issued(){return !walk.length&&sorted&&at>=list.length&&!texQ.length;},
+  /** roomtex: up to `n` labels (object / material) of the programs not first-used at the last settle step */
+  leftNames(n:number):string[]{const nb=noBlockFor(renderer);if(!nb||!progs)return [];const out:string[]=[];for(const p of progs){if(out.length>=n)break;try{if(nb.pendingOf(p)){const l=progLabel.get(p)??'?';if(!out.includes(l))out.push(l);}}catch{/* none */}}return out;},
   /** One step within `ms` (at least a little work); true when done. */
   step(ms:number):boolean{
    const t0=performance.now();
@@ -95,7 +108,7 @@ export function createDestWarm(renderer:R,scene:T.Scene,camera:T.Camera,x:number
    if(at<list.length||texQ.length)return false;
    if(!o.settle)return true;
    if(!progs)progs=progsOf();
-   const nb=noBlockFor(renderer);left=nb?nb.settle(progs,SETTLE_POLLS,SETTLE_TOUCH,Math.max(1,ms-(performance.now()-t0))):0;
+   const nb=noBlockFor(renderer);left=nb?nb.settle(progs,o.polls??SETTLE_POLLS,o.touches??SETTLE_TOUCH,Math.max(1,ms-(performance.now()-t0))):0;
    return left===0;
   },
  };
@@ -105,7 +118,8 @@ type Job={step:(ms:number)=>boolean};
 type Trip={to:string;tag:'bp'|'sp';cap:number;t0:number;tHold:number;tPrep:number;jobs:Job[];k:number;max:number;commit:()=>void;capped:boolean;after:number;frames:number[];warm:ReturnType<typeof createDestWarm>|null;
  /** roomslice (stadpre=2): the prep started at the map tap; false until the pack hold released the commit (no cut before it) */ready?:boolean;
  /** stadpre=2 early start: the warm options + destination for the second pass after the hold (objects that came with the packs), the
-  *  slices + items done during the hold */again?:{x:number;z:number;o:WarmOpts}|null;early?:{k:number;w:number}};
+  *  slices + items done during the hold */again?:{x:number;z:number;o:WarmOpts}|null;early?:{k:number;w:number};
+ /** roomtex (stadpre=2): programs left at the cut (they keep settling behind the AFTER_FRAMES frames) */tail?:number};
 let trip:Trip|null=null,ports:{renderer:R;scene:T.Scene;camera:T.Camera}|null=null;
 /** Town: the renderer / scene / camera the destination warm uses (null = none: nothing to prepare, the commit runs at the next tick). */
 export function arrivePorts(p:typeof ports){ports=p;}
@@ -121,7 +135,7 @@ export function wrapTravel(to:string,dest:{x:number;z:number}|null,commit:()=>vo
  if(sp2){/* roomslice (Dec 6 2026, real XS shift 4: `sp:stadium h1290-2740 p1202-1227 .. l2/l11/l13 .. x`): the settle started only after
    the pack hold (h), then always hit SP2_CAP_MS: pill 4-6 s. Now it starts AT THE MAP TAP and runs during the hold; the hold's commit
    then runs a short second pass (objects that came with the packs) and the cut, capped SP2_CAP_MS after the hold as before. */
-  const o:WarmOpts={settle:true,names:SP2_NAMES,first:SP2_FIRST};const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,o):null;
+  const o:WarmOpts={settle:true,names:SP2_NAMES,first:SP2_FIRST,polls:SP2_SETTLE,touches:SP2_SETTLE};const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,o):null;
   const mine:Trip={to,tag:'sp',cap:SP2_CAP_MS,t0,tHold:t0,tPrep:t0,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm,ready:false,again:dest&&ports?{x:dest.x,z:dest.z,o}:null};
   trip=mine;
   return ()=>{if(trip!==mine){commit();return;}/* replaced by a later trip: as without the switch */
@@ -135,23 +149,26 @@ export function wrapTravel(to:string,dest:{x:number;z:number}|null,commit:()=>vo
 let lastNow=0;
 export function arriveTick(now:number){
  const dtMs=lastNow?now-lastNow:0;lastNow=now;const t=trip;if(!t)return;
- if(t.after>=0){t.frames.push(Math.round(dtMs));if(++t.after>=AFTER_FRAMES)finish(t);return;}
+ if(t.after>=0){t.frames.push(Math.round(dtMs));if(t.tail!==undefined&&t.warm&&t.warm.left>0)try{t.warm.step(PREP_SLICE_MS);}catch{/* settle only */}/* roomtex (stadpre=2): the last few settle behind the pill */if(++t.after>=AFTER_FRAMES)finish(t);return;}
  if(t.ready===false){/* stadpre=2, during the pack hold: slices only (no cut before the hold releases the commit) */if(!t.jobs.length)return;const s0=performance.now();let all=true;
-  for(const j of t.jobs){const left=PREP_SLICE_MS-(performance.now()-s0);if(left<=0){all=false;break;}let ok=false;try{ok=j.step(left);}catch{ok=true;}if(!ok)all=false;}
+  for(const j of t.jobs){const left=SP2_HOLD_SLICE_MS-(performance.now()-s0);if(left<=0){all=false;break;}let ok=false;try{ok=j.step(left);}catch{ok=true;}if(!ok)all=false;}
   const ms=performance.now()-s0;t.k++;if(ms>t.max)t.max=ms;if(all)t.jobs=[];/* done early: the pass after the hold re-checks */return;}
- if(t.ready===true&&t.again&&ports){/* the second pass after the hold: new objects (packs) issued, every near program settled again */const a=t.again;t.again=null;
-  const w=createDestWarm(ports.renderer,ports.scene,ports.camera,a.x,a.z,a.o);t.warm=w;t.jobs=[w];}
- const s0=performance.now();let done=true;
- for(const j of t.jobs){const left=PREP_SLICE_MS-(performance.now()-s0);if(left<=0){done=false;break;}let ok=false;try{ok=j.step(left);}catch{ok=true;}if(!ok)done=false;}
+ if(t.ready===true&&t.again&&ports&&!(t.jobs.length&&t.warm&&!t.warm.issued())){/* the second pass after the hold: new objects (packs) issued, every near program settled again.
+   roomtex: only once the warm started at the tap has issued its list (it is continued, not walked again from scratch) */const a=t.again;t.again=null;
+  if(t.early&&t.warm)t.early.w=t.warm.items;const w=createDestWarm(ports.renderer,ports.scene,ports.camera,a.x,a.z,a.o);t.warm=w;t.jobs=[w];}
+ const s0=performance.now();let done=true;const slice=t.tag==='sp'&&t.ready!==undefined?SP2_SLICE_MS:PREP_SLICE_MS;
+ for(const j of t.jobs){const left=slice-(performance.now()-s0);if(left<=0){done=false;break;}let ok=false;try{ok=j.step(left);}catch{ok=true;}if(!ok)done=false;}
  const ms=performance.now()-s0;t.k++;if(ms>t.max)t.max=ms;
  if(!done&&performance.now()-t.tHold<t.cap)return;
- t.capped=!done;t.tPrep=performance.now();t.after=0;try{t.commit();}catch{/* Town's own */}
+ t.capped=!done;t.tPrep=performance.now();t.after=0;
+ if(t.ready!==undefined&&t.warm&&t.warm.left>0){t.tail=t.warm.left;const names=t.warm.leftNames(4);if(names.length)beacon(`sp:left ${t.warm.left} ${names.join(',')}`.slice(0,72));}/* roomtex: which programs */
+ try{t.commit();}catch{/* Town's own */}
  /* night-fixes (Dec 6): the pill stays up through the AFTER_FRAMES frames after the cut (the arrival's GPU-side first draws, 0.6-1.4 s
     on the XS at West Beach, happen behind it); released in finish() */
 }
 function finish(t:Trip){
  trip=null;areaPillHold(false);
- beacon(`${t.tag}:${t.to} h${Math.round(t.tHold-t.t0)} p${Math.round(t.tPrep-t.tHold)} k${t.k} m${Math.round(t.max)} w${(t.early?.w??0)+(t.warm?.items??0)} l${t.warm?.left??-1}${t.early?` e${t.early.k}`:''} f${t.frames.join(',')}${t.capped?' x':''}`.slice(0,72));
+ beacon(`${t.tag}:${t.to} h${Math.round(t.tHold-t.t0)} p${Math.round(t.tPrep-t.tHold)} k${t.k} m${Math.round(t.max)} w${(t.early?.w??0)+(t.warm?.items??0)} l${t.tail??t.warm?.left??-1}${t.early?` e${t.early.k}`:''} f${t.frames.join(',')}${t.capped?' x':''}${t.tail!==undefined?` z${t.warm?.left??-1}`:''}`.slice(0,72));
 }
 /** Tests. */
 export function arriveResetForTest(){trip=null;ports=null;}

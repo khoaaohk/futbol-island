@@ -54,7 +54,7 @@ ok('stadpre=2 (night-fixes): the stadium trip holds the pill while the destinati
   for (let i = 0; i < 200 && !committed; i++) { E.adv(16); E.A.arriveTick(E.now); }
   assert.equal(committed, 1); assert.ok(E.now >= E.A.SP2_CAP_MS && E.now < E.A.PREP_CAP_MS, 'capped at SP2_CAP_MS'); assert.equal(E.pills[E.pills.length - 1], true, 'pill through the cut');
   assert.deepEqual(seenVisible, [true], 'a hidden ground chunk is shown for its compile call'); assert.equal(chunk.visible, false, 'and hidden again');
-  for (let i = 0; i < 3; i++) { E.adv(30); E.A.arriveTick(E.now); } assert.equal(E.pills[E.pills.length - 1], false); assert.match(E.lines[0], /^sp:stadium h0 p\d+ k\d+ m\d+ w1 l3 e0 f30,30,30 x$/);
+  for (let i = 0; i < 3; i++) { E.adv(30); E.A.arriveTick(E.now); } assert.equal(E.pills[E.pills.length - 1], false); assert.match(E.lines[0], /^sp:stadium h0 p\d+ k\d+ m\d+ w1 l3 e0 f30,30,30 x z3$/);
   assert.deepEqual([...E.A.SP2_NAMES], ['plaza-flags']); assert.ok(E.A.SP2_FIRST.test('island-chunk--5:-1:abc:1'));
   E.A.arriveResetForTest();
 });
@@ -86,6 +86,37 @@ ok('roomslice (Dec 6): stadpre=2 starts the settle AT THE MAP TAP (during the pa
   // the commit of a trip replaced by a later one runs as without the switch
   let c2 = 0; const w2 = E.A.wrapTravel('stadium', { x: 0, z: 0 }, () => { c2++; }); E.A.wrapTravel('stadium', { x: 0, z: 0 }, () => {}); w2(); assert.equal(c2, 1);
   E.A.arriveResetForTest();
+});
+ok('roomtex (Dec 6): stadpre=2 throughput: bigger hold / after-hold slices, 8 polls + 8 first uses a slice, the tap warm CONTINUED after the hold, the left ones settle behind the pill (z), sp:left names', () => {
+  const src = read('lib/town/arrivePrep.ts');
+  const E = load('?lag_stadpre=2'); assert.equal(E.A.SP2_HOLD_SLICE_MS, 12); assert.equal(E.A.SP2_SLICE_MS, 10); assert.equal(E.A.SP2_SETTLE, 8); assert.equal(E.A.SP2_CAP_MS, 1200, 'cap NOT raised');
+  assert.match(src, /const o:WarmOpts=\{settle:true,names:SP2_NAMES,first:SP2_FIRST,polls:SP2_SETTLE,touches:SP2_SETTLE\}/);
+  assert.match(src, /nb\.settle\(progs,o\.polls\?\?SETTLE_POLLS,o\.touches\?\?SETTLE_TOUCH,/, 'beachpre keeps 4 / 4');
+  assert.match(src, /const slice=t\.tag==='sp'&&t\.ready!==undefined\?SP2_SLICE_MS:PREP_SLICE_MS;/, 'beachpre keeps PREP_SLICE_MS');
+  // a warm that has not issued its list by the end of the hold is continued (each object compiled ONCE), then the second pass
+  let left = 5; const calls = []; const pend = new Set();
+  const nb = { settle: (progs, polls, touches) => { calls.push([polls, touches]); progs.forEach(p => pend.add(p)); left = Math.max(0, left - 1); if (left === 0) pend.clear(); return left; }, pendingOf: p => pend.has(p) };
+  const F = load('?lag_stadpre=2', nb); const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const objs = [];
+  for (let i = 0; i < 30; i++) { const m = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); m.name = 'stand-' + i; scene.add(m); objs.push(m); }
+  const props = new Map(), compiled = [];
+  F.A.arrivePorts({ renderer: { properties: { get: m => { if (!props.has(m)) props.set(m, {}); return props.get(m); } }, initTexture: () => {}, compile: o => { compiled.push(o.name); F.adv(5); const p = { id: o.name }; props.get(o.material).currentProgram = p; props.get(o.material).programs = new Map([['k', p]]); } }, scene, camera: cam });
+  let committed = 0; const w = F.A.wrapTravel('stadium', { x: 0, z: 0 }, () => { committed++; });
+  F.adv(16); F.A.arriveTick(F.now); w(); // the hold ends after one slice: most objects not issued yet
+  for (let i = 0; i < 400 && !committed; i++) { F.adv(16); F.A.arriveTick(F.now); }
+  assert.equal(committed, 1); assert.equal(compiled.length, 30, 'every object compiled once (not walked + issued again)'); assert.equal(new Set(compiled).size, 30);
+  assert.ok(calls.every(c => c[0] === 8 && c[1] === 8), 'sp2 settle 8 / 8');
+  for (let i = 0; i < 3; i++) { F.adv(30); F.A.arriveTick(F.now); }
+  assert.match(F.lines[F.lines.length - 1], / l0 e1 f30,30,30$/, 'settled before the cut: no x, no z');
+  // left at the cap: sp:left names before the cut, then the tail settles behind the AFTER_FRAMES frames
+  let l2 = 1e9; const pend2 = new Set(); const nb2 = { settle: progs => { progs.forEach(p => pend2.add(p)); return l2; }, pendingOf: p => pend2.has(p) };
+  const G = load('?lag_stadpre=2', nb2); const s2 = new T.Scene(); const ch = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()); ch.name = 'island-chunk--5:-1:u:1'; s2.add(ch);
+  const pr2 = new Map(); G.A.arrivePorts({ renderer: { properties: { get: m => { if (!pr2.has(m)) pr2.set(m, {}); return pr2.get(m); } }, initTexture: () => {}, compile: o => { const p = { id: 1 }; pr2.get(o.material).currentProgram = p; pr2.get(o.material).programs = new Map([['k', p]]); } }, scene: s2, camera: cam });
+  let c2 = 0; const w2 = G.A.wrapTravel('stadium', { x: 0, z: 0 }, () => { c2++; }); w2(); l2 = 3;
+  for (let i = 0; i < 200 && !c2; i++) { G.adv(16); G.A.arriveTick(G.now); } assert.equal(c2, 1);
+  assert.match(G.lines[0], /^sp:left 3 island-chunk--5:-1:u:1$/, 'which program was left');
+  l2 = 0; for (let i = 0; i < 3; i++) { G.adv(30); G.A.arriveTick(G.now); }
+  assert.match(G.lines[1], / l3 e\d+ f30,30,30 x z0$/, 'l = at the cut, z = after the tail');
+  F.A.arriveResetForTest(); G.A.arriveResetForTest();
 });
 ok('createDestWarm: compiles only renderables near the destination whose material has no program; uploads their textures; sliced', () => {
   const E = load('?lag_beachpre=1'); const scene = new T.Scene(), cam = new T.PerspectiveCamera(); const tex = new T.Texture();
