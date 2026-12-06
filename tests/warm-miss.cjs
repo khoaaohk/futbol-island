@@ -13,7 +13,7 @@ const src=f=>fs.readFileSync(path.join(base,f),'utf8');
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const WQ=tsLoad('lib/graphics/warmQueue.ts');
 const L2=tsLoad('lib/graphics/load2.ts');/* load2 (Dec 4 2026) */
-const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:()=>false,noBlockFor:()=>null}});
+const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:()=>false,noBlockFor:()=>null,essMode:()=>0,nbObjLabel:()=>''}/* rc-18: stale mock, coldFreeze.ts imports essMode + nbObjLabel since coldfreeze2 (failed on main too) */});
 const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});/* coldfreeze (Dec 4 2026) */
 
 ok('switch: warmmiss default OFF, &lag_warmmiss=1 on, lag=0 off; listed in LAG_DEFAULT_OFF',()=>{
