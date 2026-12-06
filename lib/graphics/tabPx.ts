@@ -1,4 +1,5 @@
-/** lag_tabpx + lag_tabwater (TABPX-DEC6.md, Dec 6 2026; both DARK: lib/lagSwitches.ts LAG_DEFAULT_OFF).
+/** lag_tabpx + lag_tabwater (TABPX-DEC6.md, Dec 6 2026). lag_tabpx ON by default since Dec 6 2026 (FLIPS-DEC6.md: real iPad A16, every
+ *  activity >= 29 fps at heat tier 0, swim 12 -> 30, fishing 14 -> 30); `&lag_tabpx=0` restores today's ladder. lag_tabwater DARK.
  *  The real iPad (A16, 1180x730 CSS landscape, dpr 2; REAL-IPAD-NIGHT-DEC5.md shifts 1-2) draws today's tablet path at 2.0 standing /
  *  1.75 moving (3.45 / 2.64 MP): fly 23 fps, swim 12, fishing 14, heat tier 0 -> 3. Fixed-ratio sweep: 1.25 (1.35 MP) holds every land
  *  activity at 29.3-30 fps with tier 0; water needs 1.0 (0.86 MP) for 30 (or 1.25 with the still water of the hot tiers).
@@ -35,7 +36,7 @@ export function tabRatio(mp:number,cssW:number,cssH:number,tier=0):number{
 export const tabMp=(cssW:number,cssH:number,ratio:number)=>Math.round(cssW*cssH*ratio*ratio/1e4)/100;
 export type TabCfg={land:number;water:number;still:boolean};
 const mpArg=(v:string|null,d:number)=>{const n=v===null?NaN:Number(v);return Number.isFinite(n)&&n>=TABPX_MP_RANGE[0]&&n<=TABPX_MP_RANGE[1]?n:d;};
-/** The switches for a tablet: null = off (not a tablet, or neither lag_tabpx=1 nor lag_tabwater=1, or lag=0). lag_tabwater alone
+/** The switches for a tablet: null = off (not a tablet, or lag_tabpx=0 without lag_tabwater=1, or lag=0). lag_tabpx is ON by default. lag_tabwater alone
  *  implies the land budget (it keeps the land ratio in the water). `&tabpx_land=` / `&tabpx_water=` (MP) only with a switch on. */
 export function tabPxConfig(d:TabDevice,q:string):TabCfg|null{
  if(!isTablet(d))return null;const px=lagOn('tabpx',q),still=lagOn('tabwater',q);if(!px&&!still)return null;
