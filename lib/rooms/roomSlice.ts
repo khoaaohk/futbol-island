@@ -69,10 +69,18 @@ export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>P
 }
 /** `&rs_progs=<1..4>` (phone tuning: new programs first-used per slice), else the default. */
 export function roomSliceProgs(search:string):number{try{const v=Number(new URLSearchParams(search).get('rs_progs'));return Number.isInteger(v)&&v>=1&&v<=4?v:RS_PROGS_PER_SLICE;}catch{return RS_PROGS_PER_SLICE;}}
-/** The wait between slices (browser): the next frame, then (not urgent) frames until one is calm (<= RS_CALM_MS, capped), then `after`. */
-export function roomSliceStep(urgent:()=>boolean,after:()=>Promise<void>):()=>Promise<void>{
+/** roomtex (Dec 6 2026): while the player flies (jetpack; Town sets it, only with the switch: lib/rooms/roomSliceBusy.ts) a slice waits,
+ *  at most RS_BUSY_WAIT_MS, checked every RS_BUSY_POLL_MS; then the calm frame as before. A door tap (urgent) never waits. */
+export const RS_BUSY_WAIT_MS=8000,RS_BUSY_POLL_MS=120;
+/** The wait between slices (browser): the next frame, then (not urgent) while `busy()` (flying, capped), then frames until one is calm
+ *  (<= RS_CALM_MS, capped), then `after`. */
+export function roomSliceStep(urgent:()=>boolean,after:()=>Promise<void>,busy:()=>boolean=()=>false):()=>Promise<void>{
  const frame=()=>new Promise<number>(r=>{let done=false;const f=(t:number)=>{if(!done){done=true;r(t);}};try{requestAnimationFrame(f);}catch{/* none */}setTimeout(()=>f(performance.now()),250);/* hidden tab: no rAF */});
- return async()=>{let a=await frame();const w0=performance.now();
+ return async()=>{let a=await frame();
+  if(!urgent()){const b0=performance.now();let flying=false;try{flying=busy();}catch{flying=false;}const waited=flying;
+   while(flying&&!urgent()&&performance.now()-b0<RS_BUSY_WAIT_MS){await new Promise<void>(r=>setTimeout(r,RS_BUSY_POLL_MS));try{flying=busy();}catch{flying=false;}}
+   if(waited)a=await frame();}
+  const w0=performance.now();
   if(!urgent())while(performance.now()-w0<RS_CALM_WAIT_MS){const b=await frame();if(b-a<=RS_CALM_MS)break;a=b;}
   await after();};
 }

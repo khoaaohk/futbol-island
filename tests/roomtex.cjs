@@ -75,5 +75,19 @@ let N = 0; const ok = async (name, fn) => { await fn(); N++; console.log('ok   '
     const bad = new T.CanvasTexture({ width: 512, height: 512, getContext: () => ({ getImageData: () => { throw new Error('x'); } }) }); let cur = null;
     const bs = mod.exports.canvasTexStrips(renderer, bad, t => { cur = t; }); bs.forEach(s => s.run()); assert.equal(cur, bad, 'a failed strip swaps the canvas texture back');
   });
+  await ok('flight gate: a slice waits while busy() (flying), capped; a door tap (urgent) or a throwing busy never waits; Town sets it only with the switch', async () => {
+    global.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 5);
+    let flying = true, urgent = false, after = 0; setTimeout(() => { flying = false; }, 300);
+    const st = S.roomSliceStep(() => urgent, async () => { after++; }, () => flying);
+    let t0 = performance.now(); await st(); const waited = performance.now() - t0; assert.ok(waited >= 280, 'waited for the landing: ' + waited); assert.equal(after, 1);
+    flying = true; urgent = true; t0 = performance.now(); await st(); assert.ok(performance.now() - t0 < 200, 'urgent: no wait');
+    urgent = false; t0 = performance.now(); await S.roomSliceStep(() => false, async () => {}, () => { throw new Error('x'); })(); assert.ok(performance.now() - t0 < 200, 'a throwing busy: no wait');
+    t0 = performance.now(); await S.roomSliceStep(() => false, async () => {})(); assert.ok(performance.now() - t0 < 200, 'no busy port: as before');
+    assert.equal(S.RS_BUSY_WAIT_MS, 8000);
+    const town = read('components/Town.tsx'), mod = read('lib/rooms/arcadeRoomModule.ts');
+    assert.match(town, /if\(lagOn\('roomslice'\)\)roomSliceBusySet\(\(\)=>rideRef\.current==='jetpack'\);/);
+    assert.match(mod, /roomSliceStep\(\(\)=>!!slice\.urgent,\(\)=>slice\.step\(true\),roomSliceBusy/);
+    delete global.requestAnimationFrame;
+  });
   console.log(`roomtex: ${N} ok`);
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
