@@ -50,3 +50,10 @@ mu-coop
 # pushes the included chunk ids in compilation order ([66047,8007,88342] vs [66047,88342,8007]); content identical otherwise (follow-up).
 # Do NOT compare against push 15 (e8510596b) or older: those builds carry ?dpl= everywhere and fail by design.
 marketing-assets-stable
+
+# night-fixes (Dec 6 2026): the no-freeze / warm lanes and the Dec 5 dark game lanes (gate gap: these ran only by hand)
+noblock
+warm-miss
+arrive
+dl-area
+game-smalls

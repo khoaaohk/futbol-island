@@ -135,12 +135,13 @@ async function inventory(p, tag, move) {
 const COMBOS = [['ArrowUp'], ['ArrowUp', 'ArrowRight'], ['ArrowRight'], ['ArrowDown', 'ArrowRight'], ['ArrowDown'], ['ArrowDown', 'ArrowLeft'], ['ArrowLeft'], ['ArrowUp', 'ArrowLeft']];
 const camFwd = p => ev(p, () => { const e = window.__fi2.camera.matrixWorld.elements; const x = -e[8], z = -e[10], l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
 async function fly(p, ms, { boost = true, onHalf = null } = {}) {
-  let held = new Set(), wi = 0, laps = 0, metres = 0, taps = 0, half = false, passed = 0, skipped = 0, dmin = 1e9, tWp = Date.now(), tSet = 0;
+  let held = new Set(), wi = 0, laps = 0, metres = 0, taps = 0, half = false, passed = 0, skipped = 0, dmin = 1e9, tWp = Date.now(), tSet = 0, tCard = 0, cards = 0;
   const hold = async keys => { for (const k of held) if (!keys.includes(k)) await p.keyboard.up(k).catch(() => {}); for (const k of keys) if (!held.has(k)) await p.keyboard.down(k).catch(() => {}); held = new Set(keys); };
   await ev(p, () => window.__fi2.selectRide('jetpack')); await p.waitForTimeout(2500);
   let prev = await pos(p); const t = Date.now(); let lastTap = 0;
   while (Date.now() - t < ms || (laps < 2 && Date.now() - t < 2 * ms)) { // --minutes, longer (up to 2x) until two full laps are flown
     await p.waitForTimeout(120);
+    if (Date.now() - tCard >= 1500) { tCard = Date.now(); if (await closeCards(p)) { cards++; await hold([]); continue; } }// night-fixes (Dec 6): a pickup / lesson card ("Ball found") blocked a run on Dec 5
     if (boost && Date.now() - lastTap >= 700) { lastTap = Date.now(); taps++; p.keyboard.press('Space', { delay: 60 }).catch(() => {}); }
     if (onHalf && !half && Date.now() - t > ms / 2) { half = true; await hold([]); await onHalf(); await ev(p, () => window.__fi2.selectRide('jetpack')); await p.waitForTimeout(2500); prev = await pos(p); continue; }
     const q = await pos(p), f = await camFwd(p); if (!q || q.__err || !f || f.__err) continue;
@@ -152,7 +153,14 @@ async function fly(p, ms, { boost = true, onHalf = null } = {}) {
     if (keys.join() !== [...held].join() && Date.now() - tSet > 300) { tSet = Date.now(); await hold(keys); }
   }
   await hold([]);
-  return { s: Math.round((Date.now() - t) / 1000), laps, passed, skipped, wp: wi, of: LOOP.length, metres: Math.round(metres), taps };
+  return { s: Math.round((Date.now() - t) / 1000), laps, passed, skipped, wp: wi, of: LOOP.length, metres: Math.round(metres), taps, cards };
+}
+// night-fixes (Dec 6 2026): close an open ball-hunt pickup / lesson card (components/BallHuntLesson.tsx dialog[data-ball-lesson]) by pressing
+// its primary button through its steps (as a player would); true when one was open.
+async function closeCards(p) {
+  let any = false;
+  for (let i = 0; i < 12; i++) { const r = await ev(p, () => { const d = document.querySelector('dialog[open][data-ball-lesson]'); if (!d) return 0; const b = d.querySelector('[data-lesson-primary]'); if (b) b.click(); return 1; }); if (!r || r.__err) break; any = true; await p.waitForTimeout(150); }
+  return any;
 }
 async function flyTo(p, x, z, maxMs = 90000) { // jetpack steer to (x, z) (boost when far), then drop to the ground (walk)
   let held = new Set(); const t = Date.now(); let lastTap = 0, tSet = 0;
