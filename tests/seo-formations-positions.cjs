@@ -32,6 +32,8 @@ function load(file){
  return mod.exports;
 }
 const L=rel=>load(path.join(root,rel));
+/* Dec 5 2026: protected pages may add FAQ entries after their 3-5 (lib/site/protectedAdditions.ts, tests/seo-protected-pages.cjs APPROVED_ADDITIONS) */
+const ADDED_FAQ=where=>{const a=L('lib/site/protectedAdditions.ts').addedFor(String(where).replace(/^https?:\/\/[^/]+/,'').split(/[ #?]/)[0]);return a?a.faq.length:0;};
 const {renderToStaticMarkup}=require('react-dom/server'),React=require('react');
 
 const guides=L('lib/site/guides.ts'),formations=L('lib/site/formations.ts'),positions=L('lib/site/positions.ts'),pitch=L('lib/site/pitch.ts');
@@ -99,7 +101,7 @@ for(const g of guides.GUIDE_PAGES){
  const crumbs=ld.find(x=>x['@type']==='BreadcrumbList').itemListElement;
  assert.equal(crumbs[crumbs.length-1].item,'https://futbolisland.app'+g.path,`${where}: last crumb is the page`);
  for(const c of crumbs)assert(PATHS.has(c.item.replace('https://futbolisland.app','')||'/'),`${where}: crumb ${c.item} exists`);
- const faq=ld.find(x=>x['@type']==='FAQPage').mainEntity;assert(faq.length>=3&&faq.length<=5,`${where}: 3-5 questions`);
+ const faq=ld.find(x=>x['@type']==='FAQPage').mainEntity;assert(faq.length>=3&&faq.length<=5+ADDED_FAQ(where),`${where}: 3-5 questions`);
  for(const q of faq){assert(body.includes(q.name.replace(/'/g,'’')),`${where}: FAQ question is on the page: ${q.name}`);assert(q.acceptedAnswer.text.length>=60,`${where}: a real answer to ${q.name}`);}
  if(g.hub){const c=ld.find(x=>x['@type']==='CollectionPage');assert(c&&c.mainEntity['@type']==='ItemList'&&c.mainEntity.numberOfItems>=(g.path==='/learn/8v8-soccer-formations'?3:4)/* round 4F: fútbol 8 has three shapes */,`${where}: ItemList on the hub`);
   for(const it of c.mainEntity.itemListElement)assert(PATHS.has(it.url.replace('https://futbolisland.app','')),`${where}: list item ${it.url} exists`);assert(c.audience,`${where}: audience`);}

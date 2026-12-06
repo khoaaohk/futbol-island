@@ -28,6 +28,8 @@ function load(file){
  return mod.exports;
 }
 const L=rel=>load(path.join(root,rel));
+/* Dec 5 2026: protected pages may add FAQ entries after their 3-5 (lib/site/protectedAdditions.ts, tests/seo-protected-pages.cjs APPROVED_ADDITIONS) */
+const ADDED_FAQ=where=>{const a=L('lib/site/protectedAdditions.ts').addedFor(String(where).replace(/^https?:\/\/[^/]+/,'').split(/[ #?]/)[0]);return a?a.faq.length:0;};
 const {renderToStaticMarkup}=require('react-dom/server'),React=require('react');
 const guides=L('lib/site/guides.ts'),rules=L('lib/site/rules.ts'),terms=L('lib/site/terms.ts'),positions=L('lib/site/positions.ts'),formations=L('lib/site/formations.ts'),
  drills=L('lib/site/drills.ts'),tools=L('lib/site/tools/registry.ts'),games=L('lib/site/games.ts'),hubs=L('lib/site/hubs.ts'),paths=L('lib/site/paths.ts'),checked=L('lib/site/checked.ts');
@@ -69,13 +71,13 @@ for(const g of PAGES){const h=render(g.file,{slug:g.slug}),where=g.path;
  const lds=[...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
  const faqs=lds.filter(x=>x['@type']==='FAQPage');assert.equal(faqs.length,1,`${where}: exactly one FAQPage`);
  const types=lds.map(x=>x['@type']).flat();assert.equal(new Set(types).size,types.length,`${where}: no JSON-LD type twice`);
- const f=faqs[0];assert.equal(f['@context'],'https://schema.org');assert(Array.isArray(f.mainEntity)&&f.mainEntity.length>=3&&f.mainEntity.length<=5,`${where}: 3-5 questions`);
+ const f=faqs[0];assert.equal(f['@context'],'https://schema.org');assert(Array.isArray(f.mainEntity)&&f.mainEntity.length>=3&&f.mainEntity.length<=5+ADDED_FAQ(where),`${where}: 3-5 questions`);
  assert.equal(new Set(f.mainEntity.map(q=>q.name)).size,f.mainEntity.length,`${where}: no repeated question`);
  const body=text(h);
  for(const q of f.mainEntity){assert(q['@type']==='Question'&&typeof q.name==='string'&&q.name.endsWith('?'),`${where}: Question shape`);
   assert(q.acceptedAnswer&&q.acceptedAnswer['@type']==='Answer'&&q.acceptedAnswer.text.length>=20,`${where}: Answer shape for ${q.name}`);
   assert(body.includes(norm(q.name))&&body.includes(norm(q.acceptedAnswer.text)),`${where}: FAQ visible: ${q.name}`);nFaq++;}
- assert.deepEqual(f.mainEntity.map(q=>q.name),g.faq.map(q=>q.q),`${where}: FAQPage = the page's FAQ`);
+ assert.deepEqual(f.mainEntity.map(q=>q.name),[...g.faq.map(q=>q.q),...L('lib/site/protectedAdditions.ts').addedFaq(g.path||'').map(q=>q.q)],`${where}: FAQPage = the page's FAQ (+ approved additions)`);
  // last checked + trust page
  const want=checked.FAMILY_CHECKED[g.fam];assert(new RegExp(`data-checked="${want}"`).test(h),`${where}: Last checked ${want}`);
  assert(body.includes(`Last checked: ${checked.longDate(want)}`),`${where}: visible Last checked date`);

@@ -3,6 +3,9 @@
 // from origin/main (what is live: exported with `git archive`), and compares the two. Links appended to a related / keep-reading
 // list are not part of the compared text. To change a protected page on purpose, remove it from the list first (the owner decides).
 // Also: (--dups) no two sitemap pages share a title or a description in the working tree that did not share it live.
+// APPROVED_ADDITIONS (Dec 5 2026, owner: protected pages that dropped > 5 positions may get ADDITIONS ONLY): for a listed path every
+// element marked `data-added` is cut out of BOTH renders, and what is left must be IDENTICAL to live (title, description, H1, intro,
+// headings, all non-link text); the cut-out blocks must be exactly the listed sections and FAQ questions, and new links only the listed ones.
 // usage: node tests/seo-protected-pages.cjs [--ref origin/main] [--dups] [--table]
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),{execFileSync}=require('node:child_process');
 const here=path.join(__dirname,'..');
@@ -61,13 +64,26 @@ function routeOf(root,p){
  }
  return null;
 }
-async function pageFacts(env,p){
+/** Cut every element carrying data-added (balanced, same tag name) out of the HTML; returns the rest and the blocks cut. */
+function cutAdded(html){
+ const blocks=[];let out=html,m;const open=/<([a-z][a-z0-9]*)\b[^>]*\sdata-added="([^"]*)"[^>]*>/i;
+ while((m=open.exec(out))){
+  const tag=m[1],start=m.index,re=new RegExp(`<(/?)${tag}\\b[^>]*>`,'gi');re.lastIndex=start;let depth=0,end=-1,t;
+  while((t=re.exec(out))){if(t[1])depth--;else depth++;if(depth===0){end=t.index+t[0].length;break;}}
+  if(end<0)throw new Error('unbalanced data-added <'+tag+'>');
+  const h=out.slice(start,end);blocks.push({id:m[2],html:h,heads:[...h.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map(x=>norm(x[2])),hrefs:[...h.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(x=>x[1]),words:strip(h).split(' ').filter(Boolean).length});
+  out=out.slice(0,start)+out.slice(end);
+ }
+ return {html:out,blocks};
+}
+async function pageFacts(env,p,cut){
  const r=routeOf(env.root,p);if(!r)return {error:'no route'};
  const mod=env.L(r.file);let meta={};
  try{meta=(typeof mod.generateMetadata==='function'?await mod.generateMetadata({params:r.params}):mod.metadata)||{};}catch(e){return {error:'meta: '+e.message};}
  const t=meta.title;const title=typeof t==='string'?t:t&&(t.absolute||t.default)||'';
  let html;try{html=renderToStaticMarkup(React.createElement(mod.default,{params:r.params,searchParams:{}}));}catch(e){return {error:'render: '+e.message};}
- const body=html.replace(/<script[\s\S]*?<\/script>/g,'');
+ let body=html.replace(/<script[\s\S]*?<\/script>/g,''),added=[];
+ if(cut){const c=cutAdded(body);body=c.html;added=c.blocks;}
  const h1=(body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)||[])[1]||'';
  const after=body.slice(body.indexOf('</h1>')+5);
  const intro=[...after.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].slice(0,2).map(m=>norm(m[1]));
@@ -75,7 +91,7 @@ async function pageFacts(env,p){
  // everything that is not a link: links appended to a related / keep-reading list are allowed, new text or sections are not
  const rest=norm(body.replace(/<style[\s\S]*?<\/style>/g,' ').replace(/<a\b[^>]*>[\s\S]*?<\/a>/g,' ')).replace(/ ?(Show|Ver) \d+ (more|más)/g,'').replace(/\d{4}-\d{2}-\d{2}/g,'D').replace(/(Dec|Nov|Oct)[a-z]*\.? \d{1,2},? 2026/g,'D').replace(/\d{1,2} de (dic|nov|oct)[a-z]* de 2026/g,'D');
  const hrefs=[...body.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m=>m[1]);
- return {title:norm(title),desc:norm(meta.description),h1:norm(h1),intro,heads,rest,hrefs};
+ return {title:norm(title),desc:norm(meta.description),h1:norm(h1),intro,heads,rest,hrefs,added};
 }
 const firstDiff=(a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return `...${a.slice(Math.max(0,i-40),i+90)} | NOW: ${b.slice(Math.max(0,i-40),i+90)}`;};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -84,18 +100,34 @@ const OWNER_APPROVED={};/* empty since Dec 4 2026 (push 12): the /play entry (se
 // Owner-approved link additions to a protected page (exact set of hrefs added vs live). Inert once live has them; delete after.
 const APPROVED_LINKS={'/learn/soccer-positions':[/* owner-delegated decision D, Dec 4 2026 (seo-decisions-dec4): the four position explainers appended to the hub's Keep reading list */
  '/learn/soccer-positions/types-of-midfielders','/learn/soccer-positions/types-of-defenders','/learn/soccer-positions/types-of-forwards','/learn/soccer-positions/futsal-positions']};
+// ADDITIONS ONLY on protected pages that dropped > 5 positions (owner, Dec 5 2026; ~/Desktop/SEO/Futbol SEO protected additions Dec 5.md,
+// review Dec 19). Per path: the added section ids (lib/site/protectedAdditions.ts, lib/i18n/es/protectedAdditions.ts), the added FAQ
+// questions, and the new link targets. Everything else on the page must equal live. Inert once live has them; delete the entry after.
+// The two Spanish pages are not in PROTECTED_PAGES (that list drives other code) but qualify by their numbers, so they are checked here too.
+const APPROVED_ADDITIONS={};
+/** Check the cut-out blocks of an approved page: exactly the approved sections + FAQ questions, new links only from the approved list. */
+function checkAdded(p,a,b){
+ const o=APPROVED_ADDITIONS[p],errs=[];
+ const secs=b.added.filter(x=>x.id!=='faq').map(x=>x.id),faqs=b.added.filter(x=>x.id==='faq').map(x=>x.heads[0]);
+ if(!same([...secs].sort(),[...o.sections].sort()))errs.push(`added sections ${JSON.stringify(secs)} != approved ${JSON.stringify(o.sections)}`);
+ if(!same([...faqs].sort(),o.faq.map(norm).sort()))errs.push(`added FAQ ${JSON.stringify(faqs)} != approved`);
+ const live=new Set(a.hrefs),now=[...b.hrefs,...b.added.flatMap(x=>x.hrefs)],ok=new Set([...o.links,...(APPROVED_LINKS[p]||[])]);
+ const extra=[...new Set(now.filter(h=>!live.has(h)&&!ok.has(h)))];if(extra.length)errs.push('unapproved new links: '+extra.join(' '));
+ return {errs,words:b.added.reduce((n,x)=>n+x.words,0)};
+}
 const approved=(p,k,a,b)=>{const o=OWNER_APPROVED[p]&&OWNER_APPROVED[p][k];return !!o&&a===o[0]&&b===o[1];};
 (async()=>{
  const live=exportRef(),envLive=makeLoader(live.dir),envNow=makeLoader(here);
- const prot=[...envNow.L('lib/site/protectedPages.ts').PROTECTED_PAGES].sort();
+ const prot=[...new Set([...envNow.L('lib/site/protectedPages.ts').PROTECTED_PAGES,...Object.keys(APPROVED_ADDITIONS)])].sort();
  const rows=[];let bad=0,skipped=0;
  for(const p of prot){
-  const a=await pageFacts(envLive,p),b=await pageFacts(envNow,p);
+  const add=!!APPROVED_ADDITIONS[p],a=await pageFacts(envLive,p,add),b=await pageFacts(envNow,p,add);
   if(a.error&&b.error){rows.push([p,'skip ('+b.error+')']);skipped++;continue;}
   if(a.error||b.error){rows.push([p,'MISMATCH',`live: ${a.error||'ok'} / now: ${b.error||'ok'}`]);bad++;continue;}
   const ok=['title','desc'].filter(k=>!same(a[k],b[k])&&approved(p,k,a[k],b[k]));
   const diffs=['title','desc','h1','intro','heads','rest'].filter(k=>!same(a[k],b[k])&&!ok.includes(k));
   if(!diffs.length&&ok.length){rows.push([p,'identical (owner-approved change: '+ok.join(',')+')']);continue;}
+  if(add&&!diffs.length){const c=checkAdded(p,a,b);if(c.errs.length){bad++;rows.push([p,'CHANGED additions','\n   '+c.errs.join('\n   ')]);}else rows.push([p,b.added.length?`identical to live + approved additions (${APPROVED_ADDITIONS[p].date}: ${b.added.length} blocks, ${c.words} words)`:'identical']);continue;}
   if(diffs.length){bad++;rows.push([p,'CHANGED '+diffs.join(','),diffs.map(k=>k==='rest'?`\n   rest (non-link text) differs: ${firstDiff(a.rest,b.rest)}`:`\n   ${k} live: ${JSON.stringify(a[k]).slice(0,300)}\n   ${k} now : ${JSON.stringify(b[k]).slice(0,300)}`).join('')]);}
   else if(APPROVED_LINKS[p]){const live=new Set(a.hrefs),add=[...new Set(b.hrefs.filter(h=>!live.has(h)))].sort(),want=[...APPROVED_LINKS[p]].sort();
    if(same(add,[])&&want.every(h=>live.has(h)))rows.push([p,'identical']);

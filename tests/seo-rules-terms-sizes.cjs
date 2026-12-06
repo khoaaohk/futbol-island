@@ -31,6 +31,8 @@ function load(file){
  return mod.exports;
 }
 const L=rel=>load(path.join(root,rel));
+/* Dec 5 2026: protected pages may add FAQ entries after their 3-5 (lib/site/protectedAdditions.ts, tests/seo-protected-pages.cjs APPROVED_ADDITIONS) */
+const ADDED_FAQ=where=>{const a=L('lib/site/protectedAdditions.ts').addedFor(String(where).replace(/^https?:\/\/[^/]+/,'').split(/[ #?]/)[0]);return a?a.faq.length:0;};
 const {renderToStaticMarkup}=require('react-dom/server'),React=require('react');
 const guides=L('lib/site/guides.ts'),rules=L('lib/site/rules.ts'),sizes=L('lib/site/sizes.ts'),terms=L('lib/site/terms.ts'),paths=L('lib/site/paths.ts');
 const PATHS=new Set([...paths.sitePaths().map(p=>p.path),...paths.NOINDEX_PATHS]),/* Nov 26 2026: like seo-links/seo-discovery, on-purpose noindex pages (cards, fish, skill moves while SKILL_MOVES_PUBLIC is false) are real link targets */A='app/(site)/learn',PAGES=guides.REFERENCE_PAGES;
@@ -101,7 +103,7 @@ for(const g of PAGES){
  const crumbs=ld.find(x=>x['@type']==='BreadcrumbList').itemListElement;
  assert.equal(crumbs[crumbs.length-1].item,'https://futbolisland.app'+g.path,`${where}: last crumb is the page`);
  for(const c of crumbs)assert(PATHS.has(c.item.replace('https://futbolisland.app','')||'/'),`${where}: crumb ${c.item} exists`);
- const faq=ld.find(x=>x['@type']==='FAQPage').mainEntity;assert(faq.length>=3&&faq.length<=5,`${where}: 3-5 questions (${faq.length})`);
+ const faq=ld.find(x=>x['@type']==='FAQPage').mainEntity;assert(faq.length>=3&&faq.length<=5+ADDED_FAQ(where),`${where}: 3-5 questions (${faq.length})`);
  for(const q of faq){assert(body.includes(q.name.replace(/'/g,'’')),`${where}: FAQ question is visible: ${q.name}`);assert(q.acceptedAnswer.text.length>=20,`${where}: answer to ${q.name}`);}
  // tables have header cells
  for(const t of h.match(/<table[\s\S]*?<\/table>/g)||[]){tables++;assert(/<thead><tr>(<th scope="col">[^<]+<\/th>)+<\/tr><\/thead>/.test(t),`${where}: table column headers`);
