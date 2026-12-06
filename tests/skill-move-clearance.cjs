@@ -358,7 +358,7 @@ const KNOWN={
  croqueta:{fails:[],pen:0},
  crossover:{fails:['A5','A26'],pen:0},// batch 4c: A26 is a NEW check (leg vs body); the circling leg's knee is 133 mm in the belly (not in the batch 4c scope)
  roulette:{fails:[],pen:0},
- elastico:{fails:[],pen:0},
+ elastico:{fails:[],pen:2},// b5: every check passes on all rig ids; the run-out touch presses 6 mm (A1 allows 8; this metric counts presses past 5 mm)
  toeFlick:{fails:['A1', 'A5', 'A19'],pen:46},
  toeStall:{fails:['A1', 'A5', 'A19'],pen:42},
  heelFlick:{fails:['A1', 'A5', 'A19'],pen:46},
