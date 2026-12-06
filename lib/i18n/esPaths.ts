@@ -59,7 +59,7 @@ export const ES_LIBRARY='/library';
 /** Nov 26 2026 (SEO lift + visual pass): the gap pages (lib/site/gapPages.ts), each with a Spanish slug for the Spanish search. */
 export const ES_GAP_SLUGS:Readonly<Record<string,string>>={
  /* Dec 5 2026 (question pages, lib/site/askPages.ts) */'/learn/soccer-rules/direct-vs-indirect-free-kick':'/learn/soccer-rules/tiro-libre-directo-e-indirecto','/learn/soccer-rules/can-you-score-directly':'/learn/soccer-rules/se-puede-marcar-directo','/learn/soccer-rules/how-to-explain-offside':'/learn/soccer-rules/como-explicar-el-fuera-de-juego',
- 
+ '/learn/soccer-positions/soccer-positions-in-spanish':'/learn/soccer-positions/posiciones-de-futbol-en-ingles',
  /* Nov 27 2026 (ai-visibility) */'/learn/soccer-drills/soccer-warm-up-for-kids':'/learn/soccer-drills/calentamiento-de-futbol-para-ninos','/learn/soccer-positions/what-position-should-my-child-play':'/learn/soccer-positions/que-posicion-debe-jugar-mi-hijo','/learn/soccer-positions/abbreviations':'/learn/soccer-positions/abreviaturas',
  '/learn/soccer-drills/solo-soccer-drills':'/learn/soccer-drills/ejercicios-de-futbol-solo','/learn/soccer-rules/futsal-vs-soccer':'/learn/soccer-rules/futsal-vs-futbol',
  '/learn/soccer-terms/types-of-dribbling':'/learn/soccer-terms/tipos-de-regate','/learn/soccer-drills/teaching-kids-possession':'/learn/soccer-drills/ensenar-la-posesion'};

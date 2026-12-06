@@ -348,7 +348,7 @@ const LINEUP:GapPage={key:'starting-lineup',path:ASK_LINK.lineup.path,hub:TERM_H
  about:'The starting lineup in soccer',image:formationImage('11v11-4-4-2'),imageAlt:'Diagram of an 11v11 starting lineup in a 4-4-2',lessons:['learn11_shape'],
  sources:'Sources: IFAB Laws of the Game, Law 3 (eleven players including a goalkeeper; at least seven; up to five substitutions in three opportunities plus half-time; three to fifteen named substitutes; names given to the referee before kick-off); U.S. Soccer small-sided standards (4v4, 7v7, 9v9). How coaches pick a lineup is coaching advice written for this page.'};
 
-export const ASK_PAGES:readonly GapPage[]=[FREE_KICKS,SCORE_FROM,OFFSIDE];
+export const ASK_PAGES:readonly GapPage[]=[FREE_KICKS,SCORE_FROM,OFFSIDE,SPANISH];
 
 /** Links INTO the question pages from related pages that are NOT protected and had under 200 Google impressions in the 28 days to
  *  Dec 3 2026 (Search Console page table, read Dec 5). Merged into the "Keep reading" gap-guide group by lib/site/mesh.ts gapInLinks.

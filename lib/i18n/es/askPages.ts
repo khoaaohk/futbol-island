@@ -141,5 +141,47 @@ export const ASK_ES:Record<string,Words>={
   tryIt:[{name:'Quiz del fuera de juego',line:'Diez preguntas sobre la regla'},{name:'La regla del fuera de juego',line:'La regla completa, dibujo a dibujo'},{name:'No te quedes en fuera de juego',line:'Una lección gratis del juego: elige el momento de tu carrera'}],
   links:[{name:'La trampa del fuera de juego',line:'Cómo suben juntos los defensas'},{name:'La línea de salida',line:'Dónde empieza el fuera de juego en fútbol 7'},{name:'La defensa adelantada',line:'Defender lejos del arco'},{name:'Señales del árbitro',line:'La bandera del asistente'},{name:'Tiro libre directo e indirecto',line:'El fuera de juego da un indirecto'},{name:'Quiz del fuera de juego',line:'Comprueba lo que aprendió el equipo'}],
   about:'Cómo explicar el fuera de juego a los niños',imageAlt:'Diagrama del fuera de juego con un atacante pasado del penúltimo defensa',
-  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 11 (posición de fuera de juego; las manos y los brazos no cuentan; no hay infracción directa de saque de meta, saque de banda o córner, ni con un balón jugado a propósito por un rival; el tiro libre indirecto); normas de fútbol reducido de U.S. Soccer (sin fuera de juego en 4 contra 4; en fútbol 7 solo entre la línea de salida y la línea de gol). Los cinco pasos y el juego son consejos de entrenamiento escritos para esta página.'}
+  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 11 (posición de fuera de juego; las manos y los brazos no cuentan; no hay infracción directa de saque de meta, saque de banda o córner, ni con un balón jugado a propósito por un rival; el tiro libre indirecto); normas de fútbol reducido de U.S. Soccer (sin fuera de juego en 4 contra 4; en fútbol 7 solo entre la línea de salida y la línea de gol). Los cinco pasos y el juego son consejos de entrenamiento escritos para esta página.'},
+
+ 'positions-spanish':{hubName:'Posiciones del fútbol',crumb:'Posiciones en inglés',rail:'Posiciones en inglés',
+  title:'Posiciones del fútbol en inglés: goalkeeper, winger, striker',
+  desc:'Las posiciones del fútbol en inglés para niños y entrenadores: goalkeeper, center back, fullback, midfielder, winger y striker, con sus letras.',
+  h1:'Las posiciones del fútbol en inglés',
+  answer:'En inglés el portero es el goalkeeper (o goalie, o keeper), el defensa central es el center back, el lateral es el fullback, el mediocampista es el midfielder, el extremo es el winger y el delantero centro es el striker. En Estados Unidos se dice soccer y en Inglaterra football, y algunas palabras cambian de un país a otro.',
+  facts:[{label:'Cancha',value:'Toca una posición'},{label:'Nombres',value:'14 en una tabla'},{label:'EE. UU. y Reino Unido',value:'Las dos formas'},QUIZ],
+  blocks:{
+   'pitch':{title:'Toca una posición para ver su nombre en inglés',intro:'Un 4-3-3 atacando hacia arriba, con las letras que usa una alineación en inglés. Toca una posición para ver cómo se dice.',
+    pitchTitle:'Las posiciones del fútbol en inglés en una cancha',pitchDesc:'Cancha de 11v11 atacando hacia arriba. GK en el arco; dos CB y los laterales LB y RB atrás; CDM delante; CM y CAM en el medio; los extremos LW y RW abiertos; ST arriba.',
+    more:'Las letras son las abreviaturas en inglés; las españolas (DFC, MCD, MCO) están en la página de abreviaturas.',
+    spots:{gk:{abbr:'GK',name:'Goalkeeper (portero)',job:'También goalie o keeper. Es la única posición que nombran las Reglas de Juego.',also:'Dorsal 1.'},
+     cb:{abbr:'CB',name:'Center back (defensa central)',job:'En Inglaterra se escribe centre-back. También centre-half en el inglés de las islas.',also:'Dorsales 4 y 5 en muchos equipos.'},cb2:{abbr:'CB',name:'Center back',job:''},
+     lb:{abbr:'LB',name:'Left back / right back (lateral izquierdo / derecho)',job:'Los laterales son fullbacks. El carrilero es el wingback.',also:'LB es izquierdo, RB derecho.'},rb:{abbr:'RB',name:'Right back',job:''},
+     cdm:{abbr:'CDM',name:'Defensive midfielder (mediocentro defensivo, pivote)',job:'CDM son las siglas de central defensive midfielder. También holding midfielder.'},
+     cm:{abbr:'CM',name:'Central midfielder (mediocampista central)',job:'El que va de área a área es el box-to-box midfielder.'},
+     cam:{abbr:'CAM',name:'Attacking midfielder (mediapunta, enganche)',job:'CAM es central attacking midfielder. También playmaker o number 10.'},
+     lw:{abbr:'LW',name:'Left winger / right winger (extremo)',job:'Winger viene de wing, la banda.',also:'LW es izquierdo, RW derecho.'},rw:{abbr:'RW',name:'Right winger',job:''},
+     st:{abbr:'ST',name:'Striker (delantero centro)',job:'También center forward (CF) o number 9. Cualquier delantero es un forward.'}}},
+   'names':{title:'Las posiciones en español y en inglés',head:['Español','Inglés','Letras'],rows:[
+    ['Portero, arquero','Goalkeeper, goalie, keeper','GK'],['Defensa, defensor','Defender','DF'],['Defensa central, zaguero','Center back (EE. UU.), centre-back (Reino Unido)','CB'],
+    ['Lateral','Fullback, left back / right back','LB / RB'],['Carrilero','Wingback','LWB / RWB'],['Líbero','Sweeper','SW'],
+    ['Mediocentro defensivo, pivote, volante de contención','Defensive midfielder, holding midfielder','CDM / DM'],['Mediocampista, centrocampista, volante','Central midfielder','CM'],
+    ['Medio por la banda','Wide midfielder, left / right midfielder','LM / RM'],['Mediapunta, enganche','Attacking midfielder, playmaker','CAM / AM'],
+    ['Extremo, puntero','Winger','LW / RW'],['Segundo delantero','Second striker','SS'],['Delantero centro, centrodelantero, ariete','Striker, center forward','ST / CF'],['Delantero','Forward','FW']],
+    note:'No hay una lista oficial: las Reglas de Juego solo nombran al portero. Estas son las palabras más usadas en Estados Unidos y en Inglaterra.'},
+   'team-words':{title:'Palabras del equipo en inglés',intro:'Alrededor de las posiciones también hay palabras que cambian entre Estados Unidos y el Reino Unido.',head:['Español','Inglés (EE. UU.)','Inglés (Reino Unido)'],rows:[
+    ['Cancha, campo','Field','Pitch'],['Botines, tacos','Cleats','Boots'],['Uniforme','Uniform','Kit'],['Partido','Game','Match'],['Entrenador','Coach','Coach, manager'],
+    ['Titular','Starter','Starter'],['Suplente','Substitute, sub','Substitute, sub'],['Banca, banquillo','Bench','Bench'],['Empate','Tie','Draw'],['Cero (en el marcador)','Zero','Nil']]},
+   'tip':{title:'Consejo del entrenador',text:'¿Tu equipo mezcla niños que hablan español e inglés? Pon los dos nombres en la hoja de alineación. Nuestro creador de alineaciones está en los dos idiomas.'}},
+  faq:[{q:'¿Cómo se dice portero en inglés?',a:'Goalkeeper. En la cancha también se oye goalie (sobre todo en Estados Unidos) o keeper.'},
+   {q:'¿Qué significa striker?',a:'Delantero centro: el jugador más adelantado, el que más goles busca. También se le llama center forward o number 9.'},
+   {q:'¿Qué es un fullback?',a:'El lateral: el defensa de la banda, izquierdo (left back) o derecho (right back).'},
+   {q:'¿Qué significa CB en fútbol?',a:'Center back, el defensa central. CDM es el mediocentro defensivo y CAM el mediapunta.'}],
+  quizName:'posiciones en inglés',quiz:[
+   q('¿Qué es un winger?',['Un extremo','Un portero','Un árbitro'],0,'Winger viene de wing, la banda: es el extremo.'),
+   q('¿Cómo se dice lateral en inglés?',['Fullback','Striker','Goalie'],0,'El lateral es el fullback: left back o right back.'),
+   q('En el Reino Unido, ¿qué es el pitch?',['La cancha','El balón','El silbato'],0,'Pitch es la cancha en el inglés del Reino Unido; en Estados Unidos se dice field.')],
+  tryIt:[{name:'Creador de alineaciones',line:'Planea la alineación e imprímela'},{name:'Quiz de las posiciones',line:'Diez preguntas sobre quién juega dónde'},{name:'Aprende los puestos en el juego',line:'Una lección gratis del juego: qué hace cada posición'}],
+  links:[{name:'Abreviaturas de posiciones',line:'DFC, MCD, MCO y sus letras en inglés'},{name:'Portero',line:'Qué hace un goalkeeper'},{name:'Lateral',line:'El trabajo del fullback'},{name:'Extremo',line:'El trabajo del winger'},{name:'Delantero centro',line:'El trabajo del striker'},{name:'Tipos de mediocampistas',line:'CDM, CM y CAM'}],
+  about:'Las posiciones del fútbol en inglés',imageAlt:'Diagrama de las 11 posiciones del fútbol en un 4-3-3',
+  sources:'Fuentes: las Reglas de Juego solo nombran al portero; el resto de los nombres son costumbre. Los nombres en inglés son los habituales en Estados Unidos y el Reino Unido, y las letras, las de las alineaciones y los videojuegos en inglés (como en nuestra página de abreviaturas). Las palabras regionales cambian de un país a otro: aquí están las más comunes, no todas.'}
 };
