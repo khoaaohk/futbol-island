@@ -52,5 +52,46 @@ export const ASK_ES:Record<string,Words>={
   tryIt:[{name:'Quiz del tiro libre',line:'Pon a prueba lo que sabes del tiro libre y la barrera'},{name:'Señales del árbitro',line:'Cada señal con el brazo y la bandera, dibujada'},{name:'Saca un tiro libre corto',line:'Una lección gratis del juego: pásala corta y dispara'}],
   links:[{name:'Faltas y tiros libres',line:'Cada falta y cómo se reanuda'},{name:'La barrera',line:'Dónde se pone y por qué'},{name:'El penal',line:'Una falta de directo en el área'},{name:'La mano',line:'Cuándo es mano'},{name:'El fuera de juego',line:'Se castiga con indirecto'},{name:'¿Se puede marcar directo?',line:'Saque de banda, córner, saque de meta y más'}],
   about:'Tiro libre directo e indirecto en el fútbol',imageAlt:'Diagrama de un tiro libre con la barrera a 9,15 m',
-  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 5 (señales del árbitro), Regla 11 (fuera de juego), Regla 12 (qué faltas dan tiro libre directo o indirecto) y Regla 13 (tiros libres: los 9,15 m, la excepción de la línea de gol, el área chica, un tiro que entra directo en cualquier arco); normas de fútbol reducido de U.S. Soccer (fútbol 7: sin despejes de volea).'}
+  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 5 (señales del árbitro), Regla 11 (fuera de juego), Regla 12 (qué faltas dan tiro libre directo o indirecto) y Regla 13 (tiros libres: los 9,15 m, la excepción de la línea de gol, el área chica, un tiro que entra directo en cualquier arco); normas de fútbol reducido de U.S. Soccer (fútbol 7: sin despejes de volea).'},
+
+ 'score-directly':{hubName:'Reglas del fútbol',crumb:'Gol directo de una reanudación',rail:'¿Gol directo?',
+  title:'¿Se puede hacer gol directo de saque de banda o de córner?',
+  desc:'Qué reanudaciones pueden ser gol directo: saque inicial, de meta, córner, tiro libre directo y penal sí; saque de banda, indirecto y balón a tierra no.',
+  h1:'¿Se puede hacer gol directo de un saque de banda, un córner o un saque de meta?',
+  answer:'Sí se puede marcar directo de un saque inicial, un saque de meta, un córner, un tiro libre directo y un penal, pero solo en el arco rival. No se puede de un saque de banda, de un tiro libre indirecto ni de un balón a tierra: si uno de ellos entra directo en el arco rival, el árbitro da saque de meta.',
+  facts:[{label:'Pueden ser gol',value:'5 reanudaciones'},{label:'No pueden',value:'Banda, indirecto, balón a tierra'},{label:'Cancha',value:'Toca una reanudación'},QUIZ],
+  blocks:{
+   'restart-map':{title:'Las reanudaciones en la cancha',intro:'Nuestro equipo ataca hacia arriba. Toca una reanudación para ver si puede entrar directo.',
+    pitchTitle:'Dónde se saca cada reanudación y si puede ser gol directo',pitchDesc:'Cancha de 11v11 atacando hacia arriba. Saque inicial en el centro, saque de meta en nuestra área chica, córner en la esquina contraria, saque de banda en la banda izquierda, un tiro libre directo y uno indirecto fuera del área, el punto penal y un balón a tierra en nuestro campo.',
+    more:'Directo quiere decir que nadie más tocó el balón. Si otro jugador lo toca en el camino, de cualquier equipo, el gol vale (el balón a tierra necesita dos jugadores).',
+    spots:{ko:{abbr:'SI',name:'Saque inicial',job:'Sí. Puede entrar directo en el arco rival. En el arco propio: córner para el rival.'},
+     gk:{abbr:'SM',name:'Saque de meta',job:'Sí, en el arco rival (tiene que cruzar toda la cancha, así que casi nunca pasa). En el arco propio: córner para el rival.'},
+     ck:{abbr:'CK',name:'Córner',job:'Sí. Un córner que entra directo vale: es el famoso gol olímpico.'},
+     ti:{abbr:'SB',name:'Saque de banda',job:'No. Directo al arco rival: saque de meta. Directo al arco propio: córner para el rival.'},
+     df:{abbr:'TD',name:'Tiro libre directo',job:'Sí, en el arco rival. En el propio: córner para el rival.'},
+     if:{abbr:'TI',name:'Tiro libre indirecto',job:'No, hasta que lo toque otro jugador. Directo al arco: saque de meta.'},
+     pk:{abbr:'P',name:'Penal',job:'Sí. El penal es un disparo directo desde 11 m.'},
+     db:{abbr:'BT',name:'Balón a tierra',job:'No. Tienen que tocarlo al menos dos jugadores antes del gol. Directo: saque de meta (o córner si es en el arco propio).'}}},
+   'restarts':{title:'Cada reanudación: ¿puede entrar directo?',head:['Reanudación','¿Gol directo?','Directo al arco rival','Directo al arco propio'],rows:[
+    ['Saque inicial','Sí','Gol','Córner para el rival'],['Saque de meta','Sí','Gol','Córner para el rival'],['Córner','Sí','Gol (gol olímpico)','Córner para el rival'],
+    ['Tiro libre directo','Sí','Gol','Córner para el rival'],['Penal','Sí','Gol','No puede pasar'],
+    ['Saque de banda','No','Saque de meta','Córner para el rival'],['Tiro libre indirecto','No','Saque de meta','Córner para el rival'],['Balón a tierra','No','Saque de meta','Córner para el rival']],
+    note:'Un equipo nunca se mete un autogol directo de su propia reanudación: el rival recibe un córner.'},
+   'more-rules':{title:'Más reglas',items:[
+    'El portero puede marcar con el pie desde cualquier lugar, incluso desde su área. Si lanza el balón con la mano directo al arco rival, no es gol: es saque de meta.',
+    'Para que sea gol, el balón entero tiene que pasar entero la línea de gol, entre los postes y debajo del travesaño.',
+    'En el futsal el balón vuelve con un saque de banda con el pie, y tampoco se puede marcar directo de ese saque.']},
+   'tip':{title:'Consejo del entrenador',text:'Los niños cerca del arco rival a menudo intentan meter el saque de banda directo. Explícales que solo le regala un saque de meta al rival: mejor lanzarlo a los pies de un compañero para que dispare.'}},
+  faq:[{q:'¿Se puede hacer gol de saque de banda?',a:'No. Si entra directo en el arco rival es saque de meta; si entra en el propio, córner para el rival.'},
+   {q:'¿Vale el gol olímpico?',a:'Sí. Un córner que entra directo en el arco vale. Pasa poco porque el ángulo desde la esquina es muy cerrado.'},
+   {q:'¿Se puede hacer gol de saque de meta?',a:'Sí, en el arco rival. El balón tiene que recorrer casi toda la cancha, así que es rarísimo.'},
+   {q:'¿Se puede hacer gol desde el saque inicial?',a:'Sí. El saque inicial puede entrar directo en el arco rival. En el propio, el rival saca de córner.'}],
+  quizName:'goles de reanudaciones',quiz:[
+   q('Un saque de banda entra directo en el arco rival. ¿Qué pasa?',['Saque de meta para el rival','Gol','Córner'],0,'No se puede marcar directo de saque de banda: es saque de meta.'),
+   q('Un córner entra directo en el arco. ¿Vale?',['Sí, es gol olímpico','No','Solo en fútbol infantil'],0,'Se puede marcar directo de córner contra el rival.'),
+   q('¿Cuál de estos puede ser gol directo?',['Un saque de meta','Un saque de banda','Un tiro libre indirecto'],0,'El saque de meta puede entrar directo en el arco rival; los otros dos no.')],
+  tryIt:[{name:'Quiz del córner y el saque de meta',line:'Diez preguntas sobre las dos reanudaciones'},{name:'Quiz del saque de banda',line:'Pies, manos y desde dónde sacar'},{name:'Reanudaciones en el juego',line:'Una lección gratis del juego: dale dos opciones al portero'}],
+  links:[{name:'El saque inicial',line:'Cómo empieza cada tiempo'},{name:'El córner',line:'Desde el arco de esquina'},{name:'El saque de banda',line:'Los dos pies, las dos manos'},{name:'El saque de meta',line:'Desde el área chica'},{name:'El balón a tierra',line:'Para quién y dónde'},{name:'Tiro libre directo e indirecto',line:'Qué faltas dan cada uno'}],
+  about:'Goles directos de las reanudaciones del fútbol',imageAlt:'Diagrama del saque inicial en el centro de la cancha',
+  sources:'Fuentes: Reglas de Juego de la IFAB, Regla 8 (saque inicial y balón a tierra), Regla 10 (el gol; no vale un lanzamiento con la mano del portero), Regla 13 (tiros libres), Regla 14 (penal), Regla 15 (saque de banda), Regla 16 (saque de meta) y Regla 17 (córner); Reglas de Juego del Futsal de la FIFA, Regla 15 (saque de banda).'}
 };
