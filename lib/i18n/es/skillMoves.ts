@@ -305,7 +305,7 @@ export const MOVE_PAGES_ES:Readonly<Record<string,MovePageEs>>={
   steps:[
    {name:'Conduce',say:'Trota hacia el defensa con el balón rodando justo delante del pie que patea. Dobla las rodillas y quédate encima del balón.'},
    {name:'Toque de afuera',say:'Primer toque: empuja el balón hacia un lado con la parte de afuera del pie que patea, con la punta hacia dentro, como si fueras a ir por ahí.'},
-   {name:'Ve con el balón',say:'Inclina la cadera y los hombros hacia ese lado y deja el pie cerca, detrás del balón. El defensa se mueve para tapar ese lado.'},
+   {name:'Ve con el balón',say:'Inclina la cadera y los hombros hacia ese lado y deja el pie cerca, detrás del balón, para que de verdad parezca que te vas por ahí.'},
    {name:'Devuélvelo',say:'Segundo toque, con el mismo pie: antes de que el balón se escape, gira la punta hacia fuera y devuélvelo de golpe con la parte de adentro. Afuera, adentro: un solo gesto.'},
    {name:'Cambia de dirección',say:'Empújate y ve hacia el otro lado detrás del balón, por el lado que el defensa acaba de dejar libre.'},
    {name:'Sigue con el balón',say:'Tercer toque: llévate el balón en la carrera con el otro pie, pegado a ti, y pasa al defensa.'}],

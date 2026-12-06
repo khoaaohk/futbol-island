@@ -481,7 +481,7 @@ const MOVES:Record<SkillMove,MoveDef>={
       steps:[
         {p:0,name:'Dribble in',say:'Jog at the defender with the ball rolling just in front of your kicking foot. Bend your knees and stay over the ball.',show:.08},
         {p:.21,name:'Outside push',say:'Touch one: push the ball out to the side with the outside of your kicking foot, toes turned in, as if you are going that way.',show:.2833},
-        {p:.33,name:'Go with it',say:'Lean your hips and shoulders the same way and keep your foot close behind the ball. The defender shifts across to block that side.',show:.37},
+        {p:.33,name:'Go with it',say:'Lean your hips and shoulders the same way and keep your foot close behind the ball, so it really looks as if you are going that way.',show:.37},
         {p:.42,name:'Snap it back',say:'Touch two, the same foot: before the ball gets away, turn your toes out round it and snap it back across with the inside. Out, in: one quick move.',show:.4833},
         {p:.56,name:'Change direction',say:'Push off and go the other way after the ball, past the side the defender just left open.',show:.7},
         {p:.8,name:'Touch it on',say:'Touch three: take the ball on in your stride with your other foot, keep it close and run past the defender.',show:.97},
@@ -499,8 +499,11 @@ const MOVES:Record<SkillMove,MoveDef>={
       torsoPitch:[0,.06,.38,.12,.6,.18,1,.08],headPitch:[0,.3,.5,.35,.7,.1,1,0]},
     // (b5) arms OUT and bent up for balance the whole clip (al from the near-side camera: an arm hanging by the body lies on the
     // near thigh): the ball-side arm swings up and out with the outside push, the other one with the snap back
-    armS:{w:[0,1,1,1],sx:[0,-.3,.2833,-.1,.4833,-.5,.7,-.4,1,-.4],sz:[0,1.75,.2833,2.0,.4833,1.7,.7,1.8,1,1.8],el:[0,-1.9,.2833,-1.7,.4833,-2.0,1,-2.0]},
-    armO:{w:[0,1,1,1],sx:[0,-.4,.2833,-.6,.4833,-.2,.7,-.4,1,-.4],sz:[0,1.75,.2833,1.7,.4833,2.0,.7,1.8,1,1.8],el:[0,-1.9,.2833,-2.0,.4833,-1.7,1,-2.0]},
+    // (night2, audit dec5g / builder note: both arms held straight FORWARD at shoulder height, a "zombie" read) a counter-swing: the
+    // arms stay out and up for balance (the near forearm must stay off the thighs from this side camera: al) but swing in opposite
+    // phase: the ball-side arm goes back as the foot pushes out (touch 1) and forward as it snaps back (touch 2); the other arm the reverse
+    armS:{w:[0,1,1,1],sx:[0,-.5,.2833,.2,.4833,-.7,.7,.1,1,-.4],sz:[0,1.75,.2833,1.9,.4833,1.7,.7,1.8,1,1.8],el:[0,-1.9,.2833,-1.6,.4833,-2.0,1,-2.0]},
+    armO:{w:[0,1,1,1],sx:[0,.1,.2833,-.7,.4833,.2,.7,-.5,1,-.2],sz:[0,1.75,.2833,1.7,.4833,1.9,.7,1.8,1,1.8],el:[0,-1.9,.2833,-2.0,.4833,-1.6,1,-2.0]},
     armRun:{sx:-.45,sz:1.8,el:-2.0,amp:.25,elS:.2,rest:[-.35,1.6,-1.9],settle:.12},
     flow:true,entryV:[0,1.2],exitV:[-1.35,1.75],tail:{leg:'o',surface:'instep',reach:.545,ph:3.0,gap:.42,push:.1},heading:[0,0,.4833,0,.6,-.35,1,-.7],travelX:[0,0,.2833,.03,.4833,.12,.6,.1,1,.07],travelZ:[0,0,.1,.11,.2833,.24,.4833,.36,.6,.5,1,1.4],
     ball:rollBall(1,0,.1,.55,0,1.066,[[.2833,1.3,.8],[.4833,-1.62,2.05]]),squash:[[.2833,.5],[.4833,.8]],
@@ -1158,7 +1161,10 @@ const DEFENDERS:Partial<Record<SkillMove,SkillDefender>>={
   // the ball back the other way; the defender turns late and chases across.
   // (b5) square on in front, the weight goes with the outside push (lean+ toward the ball's first way), then the ball and the
   // attacker go the other way past his open side: he turns late and chases
-  elastico:{keys:[[0,-.05,2.1,PI,'set'],[.2833,0,1.95,PI,'set'],[.45,.35,1.6,PI-.1,'lean+'],[.56,.45,1.6,PI-.05,'lean+'],[.72,.6,1.8,PI+.5,'set'],[.88,.75,2.05,PI+1.1,'chase'],[1,.8,2.3,PI+1.3,'chase']]},
+  // (night2, audit dec5g note 1: on phone 390 the ghost started 2/3 off the LEFT stage edge) starts .3 m nearer (z 1.8 / 1.7): 75 % on
+  // stage at p 0 (was 33 %), drawn solid until p .25; it still thins as it passes behind the bean (ghostFade), so step 3 no longer
+  // promises a visible shift
+  elastico:{keys:[[0,-.05,1.8,PI,'set'],[.2833,0,1.7,PI,'set'],[.45,.35,1.6,PI-.1,'lean+'],[.56,.45,1.6,PI-.05,'lean+'],[.72,.6,1.8,PI+.5,'set'],[.88,.75,2.05,PI+1.1,'chase'],[1,.8,2.3,PI+1.3,'chase']]},
   // between you and goal: closes down, and on the backswing lunges a foot in front of the ball to block the shot; the ball
   // is cut back across, the blocker is stuck on that leg, gets up late and chases the other way.
   // (batch3d) re-placed ~2.2-3.4 m out so it is ON STAGE beside the bean (not behind him, not off the edge) and drawn solid
