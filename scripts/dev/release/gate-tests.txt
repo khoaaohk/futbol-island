@@ -87,3 +87,5 @@ roomtex
 comic-ink-off
 # benches3 (Dec 6 2026): every seat has a view
 seat-view
+# firstvisit2 (Dec 6 2026): lag_fv2 (DARK) first-visit card frames + download-phase warm, sc: labels
+firstvisit2
