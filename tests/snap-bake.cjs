@@ -40,7 +40,7 @@ const COVER={
  train:'live:trainTube + live:train (+ handles.trainMoved)',roadJunctions:'baked:pre',signalHeads:'baked:pre',squareArrival:'baked:pre',arcadeDoor:'baked:pre',roofObstacles:'baked:pre',canopies:'baked:pre',
  registerDepth:'stub: P2b hoists registerDepth with depthCrossings = handles.depthCrossings',depth:'stub: const depth=depthStreets() (pure; P2b keeps the line)',
  windowSources:'table: the 4 palette recipes of world.ts:1983 (P2b: mat(colour) from the table)',windowPaint:'table:role windowPaint',lampLens:'table:role lampLens',
- lampSites:'handles.lampSites',signStates:'table:nightSign (signStates = recipes with nightSign, in nightSign.i order)',bakedData:'image mode itself (P2b keeps the line)',
+ lampSites:'handles.lampSites',regionGlow:'handles.glowSpots (night-glow: the device build records its region spots; snapshot mode restores COMIC_GLOW_SPOTS from the handles)',signStates:'table:nightSign (signStates = recipes with nightSign, in nightSign.i order)',bakedData:'image mode itself (P2b keeps the line)',
  // made before the region, changed inside it, read after the resume point
  box:'closure kept (cleanup builds its own props with it)',put:'closure kept',softLowTier:'region-only argument',softFar:'region-only state (reset by softly)',softBoxOpts:'region-only state (restored by softly / prop)',propTag:'region-only state (restored by prop)',
  town:'leftovers pack + chunks',obstacles:'baked:pre',buildings:'baked:pre',surfaceAreas:'baked:pre',walkSurfaces:'baked:pre',assets:'baked:pre',landingExclusions:'baked:pre',roads:'baked:pre',railAudit:'baked:pre',
