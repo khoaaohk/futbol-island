@@ -164,11 +164,13 @@ function assemble(r,cap,look){
   if(v.isObject3D||v.isMaterial||v.isTexture||v.isBufferGeometry)throw new Error('snap: handle holds a three object at '+p);
   const tag=Object.prototype.toString.call(v);if(tag==='[object Map]'||tag==='[object Set]')throw new Error('snap: handle holds a '+tag+' at '+p);
   if(Array.isArray(v))return v.map((x,i)=>plain(x,p+'.'+i));const o={};for(const k of Object.keys(v)){if(v[k]===undefined)continue;o[k]=plain(v[k],p+'.'+k);}return o;};
+ let regionGlowSpots=null;scene.traverse(o=>{if(o.userData&&Array.isArray(o.userData.regionGlowSpots))regionGlowSpots=o.userData.regionGlowSpots;});
+ if(!regionGlowSpots)throw new Error('snap: no regionGlowSpots (world.ts night-glow)');
  const SI=load('lib/town/summitIsleWorld.ts'),TW=load('lib/town/trainWorld.ts'),CC=load('lib/town/coralCayWorld.ts');
  if(!st.depthIn)throw new Error('snap: setDepthStreets never called');
  const handles={v:1,look,
   lampSites:plain(lampSites.slice(0,-4)),farmDecor:plain(st.farmDecor),westPark:plain(world.westPark,'westPark'),stadium:plain(world.stadium,'stadium'),summitTreeSites:plain(SI.SUMMIT_TREE_SITES),
-  stationLanterns:plain(TW.STATION_LANTERNS),cayArchLanterns:plain(CC.CAY_ARCH_LANTERNS),depthCrossings:plain(st.depthIn.crossings),trainMoved:world.train?world.train.movedProps():0,
+  glowSpots:plain(regionGlowSpots),  stationLanterns:plain(TW.STATION_LANTERNS),cayArchLanterns:plain(CC.CAY_ARCH_LANTERNS),depthCrossings:plain(st.depthIn.crossings),trainMoved:world.train?world.train.movedProps():0,
   leftovers:[],live:[]};
  // the depth field itself is NOT shipped: townDepth.ts Streets holds closures (Outline.inside / dist / arcAt, Bins.get); the device
  // recomputes it once from 'pre' data + depthCrossings (as image mode does at world.ts:2230; exact, tests/snap-bake.cjs (c))

@@ -2402,7 +2402,16 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       signalHeads:[] as RegionOut['signalHeads'],squareArrival:{x:0,z:0},arcadeDoor:{x:0,z:0},windowSources,windowPaint,lampLens,lampSites:h.lampSites.slice() as unknown as RegionOut['lampSites'],signStates,
       roofObstacles:[] as RegionOut['roofObstacles'],bakedData:prebuiltWorldData(),canopies:[] as RegionOut['canopies']} as RegionOut;
   };
+  const glow0=COMIC_GLOW_SPOTS.length;let regionGlow:typeof COMIC_GLOW_SPOTS|null=null;
   const {ar,ferry,lockMaterial,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies}=snapIn?yield* snapRegion(snapIn):yield* staticRegion();
+  // night-glow (Dec 6 2026, kick audit 2: on the default pre-built path 0 of 53 comic dress lamps glowed at night, 26 spots vs 170 on the
+  // device path): the static builders the snapshot skips register their comic glow spots (comicProps.glowSpot) while they run. The bake
+  // records the region's spots (handles.glowSpots, from nightRoot.userData.regionGlowSpots below); snapshot mode puts them back here, in
+  // the device order, in place of any the LIVE constructors pushed again (matched by value; a live spot the bake lacks is kept).
+  if(snapIn){const baked=(snapIn.data.handles as {glowSpots?:typeof COMIC_GLOW_SPOTS}).glowSpots;if(baked?.length){const live=COMIC_GLOW_SPOTS.splice(glow0),key=(g:typeof live[number])=>g.x+','+g.y+','+g.z+','+g.floor+','+g.r+','+g.halo,left=new Map<string,number>();
+    for(const g of baked){if(paceDue())yield;left.set(key(g),(left.get(key(g))??0)+1);COMIC_GLOW_SPOTS.push({x:g.x,y:g.y,z:g.z,floor:g.floor,r:g.r,halo:g.halo});}
+    for(const g of live){const k=key(g),n=left.get(k)??0;if(n>0)left.set(k,n-1);else COMIC_GLOW_SPOTS.push(g);}}}
+  else regionGlow=COMIC_GLOW_SPOTS.slice(glow0).map(g=>({...g}));if(paceDue())yield;
   imgFree('batch-prep',true);wBeacon('w:batch-prep');
   // Image mode: every array the skipped steps would have produced, from the bake (in place; lib/town/prebuiltData.ts 'pre').
   if(bakedData){(yield* applyWorldData__steps({buildings,roofObstacles,obstacles,walkSurfaces,canopies,landingExclusions,surfaceAreas,roads,roadJunctions,destinations,assets,signalHeads,squareArrival,arcadeDoor,railAudit},bakedData,'pre'));if(depth||(snapIn&&townDepthOn()))registerDepth();}if(paceDue())yield;
@@ -2804,6 +2813,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
    for(const g of COMIC_GLOW_SPOTS){if(paceDue())yield;for(const [size0,lift] of [[g.r*1.12,0]] as const){if(paceDue())yield;const size=size0*(1.25+.3*comicPoolVary(g.x,g.z)[0]);/* wider (the profile has no core), a little variety */poolPosition.set(g.x,g.floor+lift,g.z);poolScale.set(size,1,size);poolMatrix.compose(poolPosition,flat,poolScale);mesh.setMatrixAt(k++,poolMatrix);}
     if(g.halo)for(const [yaw,tilt] of [[Math.PI/4,1],[-Math.PI/4,1],[Math.PI/4,-1],[-Math.PI/4,-1]]){if(paceDue())yield;q.setFromAxisAngle(new T.Vector3(1,0,0),tilt*Math.PI/2);yawQ.setFromAxisAngle(up,yaw);q.premultiply(yawQ);poolPosition.set(g.x,g.y,g.z);poolScale.set(g.halo,1,g.halo);poolMatrix.compose(poolPosition,q,poolScale);mesh.setMatrixAt(k++,poolMatrix);}}
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;mesh.name='comic-glow-spot-instances';duskGlows.add(mesh);nightRoot.userData.comicGlowSpots=COMIC_GLOW_SPOTS.length;}if(paceDue())yield;
+  if(regionGlow)nightRoot.userData.regionGlowSpots=regionGlow;// the snapshot bake reads it (scripts/bake-island-snap.cjs handles.glowSpots)
   COMIC_GLOW_SPOTS.length=0;// consumed: a rebuilt world registers its own
   // Kick reactions: each tagged prop's coalesced vertex runs in the merged chunk buffers, and a lamp's night pool instance.
   const propSpecs:PropSpec[]=[];
