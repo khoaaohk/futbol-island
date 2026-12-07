@@ -1,10 +1,10 @@
 import * as T from 'three';
 import {fv3DepthClasses,FV3_EARLY_CAP_MS,FV3_EARLY_POLL_MS,FV3_EARLY_RT} from './firstVisit3';
-import {PROG_RECIPES,depthTwins,applyDepthState} from './progWarm';
+import {PROG_RECIPES,depthTwins,applyDepthState} from './progWarm';import {createBackpack} from './backpack';
 /**
  * lag_fv3 early (Dec 7 2026, lib/graphics/firstVisit3.ts): the island's shadow-depth programs made and first-used on the TITLE.
  * The set: fv3's three shared depth classes (dep: plain / instanced / instanced + colour) + the depth twins of the title recipes that keep
- * their own depth program (the bean rig's custom depth materials, the far-fade batches' 'far-fade-depth', the backpack's morph depth).
+ * their own depth program (the bean rig's custom depth materials, the far-fade batches' 'far-fade-depth', Town's backpack morph depth).
  * 1. compile: FV3_EARLY_PER_TICK a tick, under Town's stand-in light set (`lights`: the keys frame 0 uses), into a FV3_EARLY_RT square
  *    target of the shadow map's own kind (RGBA8 colour + depth renderbuffer, nearest filters: WebGLShadowMap's map) with
  *    KHR_parallel_shader_compile (the link runs in the background; nothing reads its status but three's isReady below).
@@ -30,8 +30,10 @@ export function fv3EarlyStart(renderer:T.WebGLRenderer,lights:T.Object3D[],beaco
   const p=new T.Mesh(g,C.p),i=new T.InstancedMesh(g,C.i,1),ic=new T.InstancedMesh(g,C.ic,1);ic.setColorAt(0,new T.Color(1,1,1));
   for(const m of [p,i,ic]){m.material.side=T.BackSide;m.frustumCulled=false;m.updateMatrixWorld(true);items.push({o:m,mats:[m.material as T.Material]});}}catch{/* classes link at the first shadow draw */}
  try{const seen=new Set<string>();
-  for(const r of PROG_RECIPES){if(r.id!=='bean-rig'&&r.id!=='casters')continue;const holder=new T.Scene();
-   for(const o of r.make({scene:holder})){holder.add(o);}holder.updateMatrixWorld(true);
+  const makers:((sc:T.Scene)=>T.Object3D[])[]=PROG_RECIPES.filter(r=>r.id==='bean-rig'||r.id==='casters').map(r=>(sc:T.Scene)=>r.make({scene:sc}));
+  makers.push(()=>{const b=createBackpack() as unknown as {root?:T.Object3D};return b&&b.root?[b.root]:[];});/* Town's worn backpack: its own morph count */
+  for(const make of makers){const holder=new T.Scene();
+   for(const o of make(holder)){holder.add(o);}holder.updateMatrixWorld(true);
    const {twins}=depthTwins(holder,seen,true);
    for(const t of twins){const mesh=t as T.Mesh&{isInstancedMesh?:boolean};const geo=mesh.geometry as T.BufferGeometry;
     const m=mesh.material as T.Material,P=T.Material.prototype;
