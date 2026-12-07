@@ -26,21 +26,26 @@ export function rigidFrame<K extends {geometry:T.BufferGeometry}>(k:K,count:numb
 /**
  * Kick-react2 (independent audit, strip 31: at night a comic lamp's halo stayed where its head had been while the lamp swayed). The comic
  * glow spots' halos (comicProps.ts glowSpot `halo`: 4 upright quads at the light, world.ts 'comic-glow-spot-instances') follow their lamp /
- * pole while it reacts (a PropFollower: nothing per frame until that lamp is hit; its 4 matrices' translations are written back exactly at
- * rest). The ground pools (flat instances) stay where they are. Returns how many halos were attached.
+ * pole while it reacts. The night atmosphere rebuilds that mesh (by day it holds only the dusk-lit spots), so each dress lamp / pole gets a
+ * PropFollower that looks the mesh(es) up when ITS reaction starts (`find`, once per hit, never per frame), takes the halo instances
+ * inside the prop's bounds, moves their translations with the head and writes the saved values back exactly at rest. Ground pools
+ * (flat instances) stay. Nothing runs until such a prop is hit. Returns how many followers were registered.
  */
-export function followLampHalos(r:Pick<PropReactions,'follow'>,mesh:T.InstancedMesh):number{
- const a=mesh.instanceMatrix.array as Float32Array,groups=new Map<string,number[]>(),out={x:0,y:0,z:0};
- // every instance the buffer holds: by day the mesh draws only its first ones (mesh.count), the lamp halos come later
- for(let i=0;i<mesh.instanceMatrix.count;i++){const b=i*16;if(Math.abs(a[b+5])>.5)continue;// a flat pool keeps +y up; a halo quad stands upright
-  const k=a[b+12]+','+a[b+13]+','+a[b+14];let l=groups.get(k);if(!l)groups.set(k,l=[]);l.push(i);}
- let n=0;
- for(const idx of groups.values()){const b0=idx[0]*16,x=a[b0+12],y=a[b0+13],z=a[b0+14],lo=Math.min(...idx),hi=Math.max(...idx)+1;
-  const fn:PropFollower=move=>{if(move)move(x,y,z,out);else{out.x=x;out.y=y;out.z=z;}
-   for(const i of idx){const b=i*16;a[b+12]=out.x;a[b+13]=out.y;a[b+14]=out.z;}
-   mesh.instanceMatrix.addUpdateRange(lo*16,(hi-lo)*16);mesh.instanceMatrix.needsUpdate=true;};
-  if(r.follow('lamp',x,z,fn)||r.follow('pole',x,z,fn))n++;}
- mesh.userData.haloFollowers=n;return n;
+export function followLampHalos(r:Pick<PropReactions,'follow'|'specs'>,find:()=>readonly T.InstancedMesh[]):number{
+ let n=0;const out={x:0,y:0,z:0},PAD=.35;
+ for(const s of r.specs()){if(!s.dress||s.kind!=='lamp'&&s.kind!=='pole')continue;
+  let live:{mesh:T.InstancedMesh;idx:number[];rest:Float32Array}[]|null=null;
+  const start=()=>{live=[];for(const mesh of find()){const a=mesh.instanceMatrix.array as Float32Array,idx:number[]=[];
+    for(let i=0;i<mesh.instanceMatrix.count;i++){const b=i*16;if(Math.abs(a[b+5])>.5)continue;// a flat pool keeps +y up; a halo quad stands upright
+     const x=a[b+12],y=a[b+13],z=a[b+14];if(x>=s.min.x-PAD&&x<=s.max.x+PAD&&z>=s.min.z-PAD&&z<=s.max.z+PAD&&y>=s.min.y&&y<=s.max.y+PAD)idx.push(i);}
+    if(idx.length){const rest=new Float32Array(idx.length*3);idx.forEach((i,k)=>{rest[k*3]=a[i*16+12];rest[k*3+1]=a[i*16+13];rest[k*3+2]=a[i*16+14];});live.push({mesh,idx,rest});}}};
+  const fn:PropFollower=move=>{if(move&&!live)start();if(!live)return;
+   for(const {mesh,idx,rest} of live){const a=mesh.instanceMatrix.array as Float32Array;
+    idx.forEach((i,k)=>{if(move)move(rest[k*3],rest[k*3+1],rest[k*3+2],out);else{out.x=rest[k*3];out.y=rest[k*3+1];out.z=rest[k*3+2];}a[i*16+12]=out.x;a[i*16+13]=out.y;a[i*16+14]=out.z;});
+    mesh.instanceMatrix.addUpdateRange(idx[0]*16,(idx[idx.length-1]-idx[0]+1)*16);mesh.instanceMatrix.needsUpdate=true;}
+   if(!move)live=null;};
+  if(r.follow(s.kind,(s.min.x+s.max.x)/2,(s.min.z+s.max.z)/2,fn))n++;}
+ return n;
 }
 
 /** Each lettering quad is a PlaneGeometry (4 vertices), merged in push order. */

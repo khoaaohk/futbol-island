@@ -782,7 +782,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Kicked props sway, rustle, jolt or ripple for <1 s with a soft cue (lib/graphics/propReactions.ts); idle = one check.
     yield;const propSpecs=[...world.propSpecs,...fields.propSpecs],propReactions=createPropReactions(propSpecs);
     disposers.add(()=>propReactions.dispose());
-    {const halos=scene.getObjectByName('comic-glow-spot-instances');if(halos instanceof T.InstancedMesh)followLampHalos(propReactions,halos);}// kick-react2: lamp halos follow the head
+    // kick-react2: comic lamp halos follow the head (the night atmosphere rebuilds their mesh: looked up when a dress lamp is hit, not per frame)
+    followLampHalos(propReactions,()=>{const l:T.InstancedMesh[]=[];scene.traverse(o=>{if(o.name==='comic-glow-spot-instances'&&o instanceof T.InstancedMesh)l.push(o);});return l;});
     games.setNetHit((x,y,z,vx,vz,calm)=>{propReactions.hit(x,y,z,vx,vz,calm);});// a live-match goal billows the net (lib/town/kickFx.ts)
     const propCue=(cue:string|null)=>{if(cue)document.dispatchEvent(new CustomEvent('fi2-job-cue',{detail:cue}));};
     yield;const coachPractice=createCoachPractice(scene,ballReactions);
