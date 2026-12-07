@@ -135,6 +135,8 @@ function confirmDeath(mark:string,page:string,before:string|null,after:string){
    try{window.dispatchEvent(new Event('fi2-crash-undo'));}catch{/* none */}},()=>{/* no answer: counted */});}catch{/* counted */}
 }
 /** "Pre-built wanted?" for this page: read once (the first call consumes a died-in-pre-built mark), then fixed for the page. */
+/** rc-23: the early speed rule's answer behind a 'slow' decision (for the `pb:off slow <why>` beacon), or null. */
+export function prebuiltSlowWhy():string|null{return lastInputs?.slow??null;}
 export function prebuiltDecision():PbDecision{
  if(decided)return decided;
  if(typeof window==='undefined')return {on:false,why:'classic'};
@@ -152,7 +154,11 @@ export function prebuiltDecision():PbDecision{
  let ios=false;try{ios=isIosFamily(currentDeviceFamily().family);}catch{ios=false;}
  const all=pbAllFor(q);let slow:string|null=null,lowMem=false;
  if(all&&!ios)try{const n=navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;rtt?:number;saveData?:boolean};deviceMemory?:number};const dm=n.deviceMemory;lowMem=typeof dm==='number'&&dm>0&&dm<=4;
-  if(!lowMem&&!/[?&]pb_choose=(0|speed)(&|$)/.test(q)){const c=n.connection??null;slow=c?.saveData?'savedata':c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType)?'ect-'+c.effectiveType:pbAllEarlyRule({all,warm:packsWarmSeen(),conn:c,cpu:cpuFactor()});}}catch{slow=null;}
+  /* rc-23: a WARM device (this browser has had the packs: notePacksWarm) skips every early speed rule, not only the downlink one: the
+     packs come from Cache Storage, so the line's speed is moot. rc-22's gate (and rc-lag18's) took the device build on the desktop
+     OFFLINE reload after a warm visit ('pb:off slow'): Chrome's Network Information estimate (effectiveType) flips on a busy machine.
+     choosePackPath still prices a cold cache at the manifest (a stale flag from an older bake costs only that wait). */
+  if(!lowMem&&!packsWarmSeen()&&!/[?&]pb_choose=(0|speed)(&|$)/.test(q)){const c=n.connection??null;slow=c?.saveData?'savedata':c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType)?'ect-'+c.effectiveType:pbAllEarlyRule({all,warm:false,conn:c,cpu:cpuFactor()});}}catch{slow=null;}
  lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,defaultOn:all,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV,slow,lowMem};
  pbDiedBuild=!!(fail&&fail.b===BUILD&&fail.n>0);decided=resolvePrebuilt(lastInputs);
  if(!decided.on)path='device';

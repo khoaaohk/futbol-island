@@ -13,6 +13,7 @@ export const packPrefetchState=()=>pf;
  *  is ever prefetched, so the cache cannot be warm). Measured Slow 4G: waiting for current.json + manifest cost the device build ~4 s.
  *  Returns the reason, or null (no clear answer: ask the manifest). Never throws. */
 export function connSaysDevice(memory=false):string|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;if(!c)return null;
+ if(packsWarmSeen())return null;/* rc-23: a warm device asks the manifest (choosePackPath: 'cached' = the packs from Cache Storage, whatever the line says) */
  if(c.saveData)return 'savedata';if(c.effectiveType&&(memory?/^(slow-2g|2g)$/:/^(slow-2g|2g|3g)$/).test(c.effectiveType))return 'ect-'+c.effectiveType;
  if(memory)return null;/* a memory-constrained device takes the packs on 3g / a slow downlink too (memoryWhy below) */
  {let e=null;try{e=pbAllEarly(c);}catch{e=null;}if(e)return e;}

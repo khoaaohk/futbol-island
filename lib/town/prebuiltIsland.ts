@@ -1,7 +1,7 @@
 import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three';
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
-import {prebuiltWanted,prebuiltDecision,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
+import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {machineTris} from './machineTris';
 import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,type AreaSlotApi} from './areaResidency';
@@ -39,7 +39,7 @@ const progressFns=new Set<(f:number)=>void>();let progress=0;
  *  NEXT_PUBLIC_PREBUILT_DEFAULT=0 kill switch, this browser's failure record / a death in pre-built mode). Read once per page; a
  *  fallback turns it off for good. */
 export function prebuiltOn():boolean{
- if(phase===null){let on=false;try{on=prebuiltWanted()&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';if(!on){setPrebuiltPath('device');if(prebuiltDecision().why==='env')void pruneIslandCaches('');/* kill switch: no old bake left in Cache Storage */{let w='?';try{const d=prebuiltDecision();w=!d.on?d.why:!comicOn()?'look':'nofetch';}catch{/* keep '?' */}beacon(('pb:off '+w).slice(0,32));}/* rc-lag9 Dec 3 2026: a RULE decided against the pre-built island (early slow line, kill switch, died, classic...): one line, so live beacons tell a rule from a failure (pb:fallback) */}}
+ if(phase===null){let on=false;try{on=prebuiltWanted()&&comicOn()&&typeof fetch==='function';}catch{on=false;}phase=on?'idle':'off';if(!on){setPrebuiltPath('device');if(prebuiltDecision().why==='env')void pruneIslandCaches('');/* kill switch: no old bake left in Cache Storage */{let w='?';try{const d=prebuiltDecision();w=!d.on?d.why+(d.why==='slow'?' '+(prebuiltSlowWhy()??''):''):!comicOn()?'look':'nofetch';}catch{/* keep '?' */}beacon(('pb:off '+w).slice(0,72));/* rc-23: + the speed rule's answer */}/* rc-lag9 Dec 3 2026: a RULE decided against the pre-built island (early slow line, kill switch, died, classic...): one line, so live beacons tell a rule from a failure (pb:fallback) */}}
  return phase!=='off'&&phase!=='failed';
 }
 export const prebuiltState=()=>phase;

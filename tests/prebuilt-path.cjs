@@ -124,9 +124,20 @@ ok('first visit (FIRST-VISIT-BYTES-DEC1 finding A): no pack byte before the game
 });
 ok('a connection that already says device: no island request at all (connSaysDevice, before current.json)',()=>{
  const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
- const f=c=>new Function('navigator',fnTxt+';return connSaysDevice();')({connection:c});
+ const f=(c,warm=false)=>new Function('navigator','packsWarmSeen',fnTxt+';return connSaysDevice();')({connection:c},()=>warm);
  assert.equal(f(undefined),null);assert.equal(f({downlink:1.45}),'downlink 1.45');assert.equal(f({downlink:7.7}),null);assert.equal(f({saveData:true,downlink:10}),'savedata');assert.equal(f({effectiveType:'3g',downlink:10}),'ect-3g');
  assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(!!memoryWhyNow\(\)\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(!!memoryWhyNow\(\)\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
+});
+ok('rc-23: a WARM device skips the early speed rules (pb:off slow on a warm offline reload: Chrome said 3g on a busy Mac)',()=>{
+ const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'},nav=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ const setNav=v=>Object.defineProperty(globalThis,'navigator',{value:v,configurable:true,writable:true});
+ try{setNav({connection:{effectiveType:'3g',downlink:10,rtt:400},userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/158.0.0.0',maxTouchPoints:0,deviceMemory:8});
+  let p=page('',{env:E,flipped:true});assert.equal(p.M.prebuiltDecision().why,'slow','cold + 3g: the device build (unchanged)');assert.equal(p.M.prebuiltSlowWhy(),'ect-3g');p.done();
+  const store=new Map([['fi2-pb-warm-v1','1']]);p=page('',{env:E,flipped:true,store});assert.equal(p.M.prebuiltDecision().why,'default','warm + 3g: the packs (from the cache)');p.done();}
+ finally{if(nav)Object.defineProperty(globalThis,'navigator',nav);else delete globalThis.navigator;}
+ const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
+ const f=(c,warm)=>new Function('navigator','packsWarmSeen',fnTxt+';return connSaysDevice();')({connection:c},()=>warm);
+ assert.equal(f({effectiveType:'3g',downlink:10},false),'ect-3g');assert.equal(f({effectiveType:'3g',downlink:10},true),null,'warm: ask the manifest');
 });
 ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped true): pre-built only for a device that just failed on the device build',()=>{
  assert.equal(P.PREBUILT_RESCUE_ON,true,'rescue ON since Dec 1 (push 2)');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_RESCUE_ON=true;$/m);
@@ -184,7 +195,7 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
  assert.equal(W({family:'android_phone',deviceMemory:8}),null);assert.equal(W({crash:1}),'crash');assert.equal(W({died:true}),'died');
  assert.equal(W({family:'iphone_61',search:'?prebuilt=1&pb_choose=speed'}),null,'&pb_choose=speed = the old speed-only rule');
  const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
- const f=(c,mem)=>new Function('navigator',fnTxt+';return connSaysDevice('+mem+');')({connection:c});
+ const f=(c,mem,warm=false)=>new Function('navigator','packsWarmSeen',fnTxt+';return connSaysDevice('+mem+');')({connection:c},()=>warm);
  assert.equal(f({effectiveType:'3g',downlink:1},true),null,'memory: 3g asks the manifest');assert.equal(f({downlink:1.45},true),null);assert.equal(f({effectiveType:'2g'},true),'ect-2g');assert.equal(f({saveData:true},true),'savedata');
  assert.equal(f({effectiveType:'3g'},false),'ect-3g','others unchanged');
  const pi=src('lib/town/prebuiltIsland.ts'),pre=src('components/root/islandPreload.ts');
@@ -381,7 +392,7 @@ const flush=()=>new Promise(r=>setTimeout(r,0));
  }
  assert.match(src('lib/playSession.ts'),/^let PAGE_ID='';$/m,'PAGE is lazy (no Math.random at import: tests/flight-turning.cjs)');assert.doesNotMatch(src('lib/playSession.ts'),/const PAGE=rid\(\)/);
  ok('rc-lag9: prebuiltOn() logs ONE beacon pb:off <why> (<= 32 chars) when a rule decides against the pre-built island',()=>{const s=src('lib/town/prebuiltIsland.ts');const m=s.match(/export function prebuiltOn\(\):boolean\{[\s\S]*?\n\}/);assert.ok(m);
-  assert.match(m[0],/if\(phase===null\)\{[^\n]*if\(!on\)\{[^\n]*beacon\(\('pb:off '\+w\)\.slice\(0,32\)\)/,'inside the once-per-page branch, only when off');assert.match(m[0],/w=!d\.on\?d\.why:!comicOn\(\)\?'look':'nofetch'/,'why = the decision rule, else look / nofetch');
+  assert.match(m[0],/if\(phase===null\)\{[^\n]*if\(!on\)\{[^\n]*beacon\(\('pb:off '\+w\)\.slice\(0,(32|72)\)\)/,'inside the once-per-page branch, only when off');assert.match(m[0],/w=!d\.on\?d\.why(\+\(d\.why==='slow'\?' '\+\(prebuiltSlowWhy\(\)\?\?''\):''\))?:!comicOn\(\)\?'look':'nofetch'/,'why = the decision rule, else look / nofetch');
   for(const w of ['slow','died','failed','env','dark','classic','default','look','nofetch'])assert.ok(('pb:off '+w).length<=32);});
  console.log(`prebuilt-path: ${n} passed`);
 })().catch(e=>{console.error(e);process.exit(1);});
