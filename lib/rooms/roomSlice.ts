@@ -43,6 +43,7 @@ export type RsPorts<O extends RsObj,X>={
  /** programs per slice (default RS_PROGS_PER_SLICE; `&rs_progs=1..4` on the phone) */progsPerSlice?:number;
  /** one warm draw of the scene with the objects' current visibility (the caller applies / restores the room render state) */draw():void;
  now():number;
+ /** rc-25: objects whose program group gets the first draw slice to itself (the room's glass) */alone?(o:O):boolean;
  /** roomslice3: the program an object's draw first-uses (null = none yet / unknown: no wait) */prog?(o:O):unknown;
  /** roomslice3: ONE status read of a program (COMPLETION_STATUS_KHR through three's cached isReady); true = complete */ready?(p:unknown):boolean;
  /** roomslice3: when that program's link was issued (now() clock; undefined = before the slices) */born?(p:unknown):number|undefined;
@@ -68,8 +69,12 @@ export function roomSliceWorst(r:RsResult):string|null{if(r.after===undefined||!
 function rsKinds(r:RsResult){const k=r.kind??{};let o='';for(const c of ['p','t','m','d'] as const)if(k[c]!==undefined)o+=` ${c}${Math.round(k[c]!)}`;
  if(r.after!==undefined&&r.afterKind)o+=` f${Math.round(r.after)}${r.afterKind}`;if(r.waits)o+=` w${r.waits}${r.capped?`x${r.capped}`:''}`;if(r.readMax!==undefined&&Math.round(r.readMax)>0)o+=` s${Math.round(r.readMax)}`;return o;}
 /** Split the groups into draw slices: <= RS_PROGS_PER_SLICE programs and <= RS_OBJS_PER_SLICE objects each (a big group spans slices). */
-export function planDrawSlices<O>(groups:readonly (readonly O[])[],pp=RS_PROGS_PER_SLICE):O[][]{
+/** rc-25 (FIRSTVISIT2-DEC6.md item C: the XS's 1.2-1.6 s `FIRST gashapon-glass` in the Arcade prepare): a group with an `alone` object
+ *  (the room's glass) is drawn FIRST, in a slice of its own (its pipeline build then has a frame to itself, after its ready wait). */
+export function planDrawSlices<O>(groups:readonly (readonly O[])[],pp=RS_PROGS_PER_SLICE,alone?:(o:O)=>boolean):O[][]{
  const out:O[][]=[];let cur:O[]=[],progs=0;
+ if(alone){const solo:(readonly O[])[]=[],rest:(readonly O[])[]=[];for(const g of groups){let a=false;try{a=g.some(alone);}catch{a=false;}(a?solo:rest).push(g);}
+  if(solo.length){for(const g of solo)for(let i=0;i<g.length;i+=RS_OBJS_PER_SLICE)out.push(g.slice(i,i+RS_OBJS_PER_SLICE));groups=rest;}}
  for(const g of groups){if(!g.length)continue;
   if(progs>=pp||cur.length&&cur.length+g.length>RS_OBJS_PER_SLICE){out.push(cur);cur=[];progs=0;}
   progs++;for(const o of g){if(cur.length>=RS_OBJS_PER_SLICE){out.push(cur);cur=[];progs=1;}cur.push(o);}}
@@ -95,7 +100,7 @@ export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>P
   if(split&&split.length){/* roomtex: each strip in a slice of its own */for(const s of split){if(n>0)await next();kind=s.kind??'t';try{s.run();}catch{/* the strip's own fallback */}upx=Math.max(upx,s.px);strips++;n++;}alone=true;bytes=0;tick();continue;}
   const b=p.bytes?.(t)??0;if(n>0&&(alone||p.now()-s0>=RS_BUDGET_MS||bytes+b>RS_TEX_BYTES)){await next();bytes=0;}kind='t';alone=false;try{p.upload(t);}catch{/* not uploadable: the warm draw tries */}upx=Math.max(upx,p.px?.(t)??0);bytes+=b;n++;tick();}
  // 2. the objects by program, one draw per slice; roomslice3: never before the slice's programs report complete (capped)
- const groups=p.groups,slices=planDrawSlices(groups,PP),all=groups.flat();/* read after step 0: grouped by the programs it made */
+ const groups=p.groups,slices=planDrawSlices(groups,PP,p.alone),all=groups.flat();/* read after step 0: grouped by the programs it made */
  let di=0;const known=new Set<unknown>(),lastRead=new Map<unknown,number>();let backoffUntil=-1e9;
  for(const s of slices){if(n>0)await next();n++;kind='d';
   if(p.prog&&p.ready){const need:unknown[]=[];for(const o of s){let k:unknown=null;try{k=p.prog(o);}catch{k=null;}if(k!=null&&!known.has(k)&&!need.includes(k)){need.push(k);lab(o);}}

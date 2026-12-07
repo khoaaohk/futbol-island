@@ -41,6 +41,13 @@ function fake({ textures = 0, groups = [3, 1, 30, 2, 5], texMs = 1.5, drawMs = 1
     assert.equal(S.RS_TEX_BYTES, 2 * 1048576);
     const sc = read('lib/arcade/arcadeRoomScene.ts'); assert.match(sc, /const sliceCompile=!!slices&&!\(lagOn\('warm'\)&&warmQueueFor\(renderer\)\)/); assert.match(sc, /pending=sliceCompile\?null\/\* roomslice: made in slices below \*\/:keepRoomPrograms\(renderer,\(\)=>lagOn\('warm'\)\?warmCompileAsync/);
   });
+  await ok('rc-25: planDrawSlices alone: the glass group drawn first in a slice of its own; without the predicate unchanged', async () => {
+    const G = [['a', 'b'], ['glass'], ['c'], ['d']];
+    assert.deepEqual(S.planDrawSlices(G, 2, o => o === 'glass'), [['glass'], ['a', 'b', 'c'], ['d']]);
+    assert.deepEqual(S.planDrawSlices(G, 2), S.planDrawSlices(G, 2, () => false));
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../lib/rooms/roomSlicePorts.ts'), 'utf8');
+    assert.ok(/alone:o=>\{[^}]*\/glass\/i/.test(src), 'ports mark the glass');
+  });
   await ok('planDrawSlices: groups packed 2 programs a slice, a big group split by 24', async () => {
     const g = n => Array.from({ length: n }, (_, i) => i); const p = S.planDrawSlices([g(3), g(1), g(30), [], g(2)]);
     assert.deepEqual(p.map(s => s.length), [4, 24, 8], '3+1 | 24 | the last 6 of the big group + the next group (still 2 programs)');
