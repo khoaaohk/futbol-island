@@ -41,7 +41,7 @@ let N = 0; const ok = async (name, fn) => { await fn(); N++; console.log('ok   '
     let seg = [], segs = []; for (const e of log) { if (e[0] === 'step') { segs.push(seg); seg = []; } else seg.push(e); } segs.push(seg);
     for (const s of segs) { const st = s.filter(e => e[0] === 'strip').length; assert.ok(st <= 1, 'one strip a slice'); if (st) assert.equal(s.length, 1, 'a strip alone in its slice'); }
     assert.equal(r.strips, 10); assert.equal(r.upx, 262144);
-    assert.match(S.roomSliceBeacon(r), / u262144 j10$/); assert.ok(S.roomSliceBeacon(r).length <= 72);
+    assert.match(S.roomSliceBeacon(r), / u262144 j10 t\d+ d\d+$/);/* roomslice3: + kind maxima (the fake step returns no frame length: no f) */ assert.ok(S.roomSliceBeacon(r).length <= 72);
     assert.equal(S.roomSliceBeacon({ steps: 1, ms: 1, max: 1, textures: 1, programs: 1, compiled: -1 }), 'rs:1 1 1.0 1 1', 'old result shape: old line');
   });
   await ok('pins: three-side strips (allocate only, swap, copyTextureToTexture, no generateMipmap); default path untouched', () => {
