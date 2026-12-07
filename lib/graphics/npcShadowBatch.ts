@@ -1,4 +1,4 @@
-import {realCustomDepth} from './firstVisit3';import * as T from 'three';
+import * as T from 'three';
 import {BeanDepthMaterial,BD} from './beanSkin';
 import {progsOn,whiteInstanceColor} from './progMerge';
 /**
@@ -47,7 +47,7 @@ function copyRow(t:RowTex,i:number,array:Float32Array,from:number){
 }
 /** A plain rigid part whose default depth draw an instanced depth draw reproduces exactly. */
 function plainCaster(mesh:T.Mesh){
- const m=mesh.material;if(Array.isArray(m)||realCustomDepth(mesh)||(mesh as T.Object3D as T.SkinnedMesh).isSkinnedMesh||(mesh as T.Object3D as T.InstancedMesh).isInstancedMesh)return false;
+ const m=mesh.material;if(Array.isArray(m)||mesh.customDepthMaterial&&!mesh.customDepthMaterial.userData.fv3DepthClass||(mesh as T.Object3D as T.SkinnedMesh).isSkinnedMesh||(mesh as T.Object3D as T.InstancedMesh).isInstancedMesh)return false;
  if(mesh.morphTargetInfluences?.length||Object.keys(mesh.geometry.morphAttributes).length||mesh.onBeforeShadow!==defaultShadowHook)return false;
  const s=m as T.MeshStandardMaterial;
  return !s.transparent&&!(s.alphaTest>0)&&!s.alphaMap&&!s.displacementMap&&!s.clippingPlanes?.length&&!s.alphaHash&&!s.wireframe;

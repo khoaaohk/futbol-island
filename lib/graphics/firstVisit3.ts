@@ -44,7 +44,7 @@ export type Fv3Class='p'|'i'|'ic';
 let classes:Record<Fv3Class,T.MeshDepthMaterial>|null=null;const classSet=new WeakSet<T.Material>();
 /** The three shared depth materials (made once; RGBA packing like three's own shadow depth material). */
 export function fv3DepthClasses():Record<Fv3Class,T.MeshDepthMaterial>{
- if(!classes){const mk=(n:string)=>{const m=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});m.name=n;classSet.add(m);return m;};
+ if(!classes){const mk=(n:string)=>{const m=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});m.name=n;m.userData.fv3DepthClass=true;/* read inline by the shadow batches / caches (no import there) */classSet.add(m);return m;};
   classes={p:mk('fv3-depth'),i:mk('fv3-depth-i'),ic:mk('fv3-depth-ic')};}
  return classes;
 }

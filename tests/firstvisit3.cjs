@@ -54,7 +54,7 @@ ok('dep: classify assigns / re-assigns / removes; realCustomDepth ignores the cl
   F.fv3ClassifyCasters(root); assert.equal(i.customDepthMaterial, C.ic); assert.equal(p.customDepthMaterial, undefined, 'became alpha-tested: back to three\'s clone');
   assert.equal(F.fv3IsClass(C.p), true); assert.equal(F.fv3IsClass(real), false); assert.equal(F.fv3IsClass(null), false);
   assert.equal(F.realCustomDepth(i), undefined); assert.equal(F.realCustomDepth(cu), real);
-  for (const k of ['p', 'i', 'ic']) { assert.equal(C[k].depthPacking, T.RGBADepthPacking); assert.equal(C[k].isMeshDepthMaterial, true); }
+  for (const k of ['p', 'i', 'ic']) { assert.equal(C[k].userData.fv3DepthClass, true); assert.equal(C[k].depthPacking, T.RGBADepthPacking); assert.equal(C[k].isMeshDepthMaterial, true); }
 });
 ok('shadow identity (three r169 sources): a depth draw without alpha test writes packDepthToRGBA(depth) whatever its side / map', () => {
   const frag = T.ShaderLib.depth.fragmentShader, vert = T.ShaderLib.depth.vertexShader;
@@ -78,7 +78,9 @@ ok('wiring pins: default paths untouched (every fv3 call is gated); the prime / 
   assert.ok(prime.length > 100 && !/fv3/.test(prime), 'no fv3 code inside the prime');
   assert.match(iw, /if\(fv3On\('pre2'\)\)try\{const d=fv3DiveRecipe\(\);lw\.add\(d,false\);/);
   assert.match(iw, /if\(fv3On\('early'\)\)fv3EarlyStart\(renderer!,standInLights\(quality\.shadowSize\),bootMark\);/);
-  for (const f of ['lib/graphics/staticShadowBatches.ts', 'lib/graphics/scrollingShadowCache.ts', 'lib/graphics/npcShadowBatch.ts']) assert.match(read(f), /realCustomDepth\(/, f);
+  for (const f of ['lib/graphics/staticShadowBatches.ts', 'lib/graphics/scrollingShadowCache.ts', 'lib/graphics/npcShadowBatch.ts']) assert.match(read(f), /customDepthMaterial&&!\w+\.customDepthMaterial\.userData\.fv3DepthClass/, f);
+  assert.match(read('lib/graphics/loadWarm.ts'), /if\(!W\|\|o\.isBatchedMesh\)return null;if\(fv3Dep&&fv3ClassOf\(o as never\)\)return null;/, 'loadWarm skips class twins only with dep');
+  assert.match(read('lib/graphics/loadWarm.ts'), /const fv3Dep=fv3On\('dep'\);/);
   assert.match(read('lib/graphics/fv3Early.ts'), /sm\.autoUpdate=false;sm\.needsUpdate=false;/, 'early never renders a title shadow map');
 });
 console.log('firstvisit3: ' + N + ' ok');
