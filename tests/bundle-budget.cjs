@@ -32,7 +32,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    under 1 KB; raw unchanged) */
 /* Dec 7 2026 (firstvisit2, FIRSTVISIT2-DEC6.md): raw 7600 -> 7605 KB (rc-25: main already at 7610: kept the higher) (measured 2652 / 7600.x in .next-fv2: lag_fv2's dark code, ~+4 KB raw;
    gzip unchanged): coordinator: revert if you prefer to trim (the scrolling-cache sc: label is the first candidate) */
-const JS_GZIP_BUDGET_KB=2658,JS_RAW_BUDGET_KB=7610;
+/* Dec 7 2026 (rc-25): raw 7610 -> 7615 KB (measured 2656 / 7611 in .next-rc25 = push 24 7609 + lag_fv2 + roomslice3, all dark; gzip unchanged) */
+const JS_GZIP_BUDGET_KB=2658,JS_RAW_BUDGET_KB=7615;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
