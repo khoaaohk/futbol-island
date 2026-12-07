@@ -27,7 +27,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
 /* Dec 6 2026 (rc-22): gzip 2650 -> 2655 KB, raw 7595 -> 7600 KB (measured 2650 / 7596 in .next-rc22; push 21 = 2648 / 7590: benches +1 / +4 KB
    (benchFacing, scatterFootprint), roomtex strips + lag_ink +1 / +2 KB). The ink pass code stays shipped for &lag_ink=1. */
 /* Dec 6 2026 (kick-react): raw 7600 -> 7605 KB (measured 2652 / 7601 in .next-kick vs rc-22 2650 / 7596: the dress kit -> reaction maps + dressReact.ts, +2 / +5 KB) */
-const JS_GZIP_BUDGET_KB=2655,JS_RAW_BUDGET_KB=7605;
+/* Dec 6 2026 (kick-react3): raw 7605 -> 7610 KB (measured 2655 / 7608 in .next-kick5: GPU readback path, seats, night-glow restore, +3 KB raw) */
+const JS_GZIP_BUDGET_KB=2655,JS_RAW_BUDGET_KB=7610;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
