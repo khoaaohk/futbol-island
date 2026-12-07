@@ -12,6 +12,9 @@ const L = require('./lib.cjs'), fs = require('fs'), os = require('os'), path = r
 const c = L.cli(`last-spot.cjs <base> [--profiles=desktop,iphone] [--measure] [--spots=square,stadium,...] [--runs=2] [--shot=dir] [--json=f]`);
 const BASE = L.baseUrl(c.pos[0]), PROFS = c.str('profiles', 'desktop,iphone').split(',');
 const SQUARE = { x: 103, z: -20 };
+// pb_choose=0: the pre-built (packs) path on every load. A fresh headless profile otherwise reads this machine's network estimate as slow
+// (`pb:off slow est`) and builds on the device: no manifest = no bake id = nothing saved (a real returning player has packs warm: no estimate).
+const Q = 'time=day&pb_choose=0';
 const SPOTS = { square: [98, -26, 2.6], stadium: [-141, -38, -1.57], westbeach: [-63, 94, 0.8], cay: [572, -106, 3.1], summit: [646, 133, 1.6], kitshop: [170, -166, 0] };
 const PAGE = fs.readFileSync(path.join(__dirname, 'island-presence-page.js'), 'utf8');
 const ENV_ERR = /access control checks|Access-Control-Allow-Origin|relay|WebSocket|ERR_CONNECTION_REFUSED|Failed to load resource/i;
@@ -38,17 +41,17 @@ async function gateOne(profile) {
   const ctx = await L.newContext(b, profile, { welcome: true }); await ctx.addInitScript(FT); await ctx.addInitScript({ content: PAGE });
   const p = await ctx.newPage(); const w = L.watch(p);
   try {
-    await loadOnce(p, 'time=day'); res.first = await state(p);
+    await loadOnce(p, Q); res.first = await state(p);
     ok.push(['first load at the square (clean profile: no saved spot)', Math.hypot(res.first.x - SQUARE.x, res.first.z - SQUARE.z) < 4.5]);
     res.save = await goSave(p, 'stadium'); ok.push(['a far spot saved', !!res.save && Math.hypot(res.save.x - SPOTS.stadium[0], res.save.z - SPOTS.stadium[1]) < 6]);
-    const packsBefore = w.packReqs; await loadOnce(p, 'time=day'); res.resume = await state(p); res.packNet = w.packReqs - packsBefore;
+    const packsBefore = w.packReqs; await loadOnce(p, Q); res.resume = await state(p); res.packNet = w.packReqs - packsBefore;
     const bea = (await L.beaconSteps(p)).map(s => s[0]); res.beacon = bea.find(n => /^lastspot:/.test(n)) || null;
     await p.waitForTimeout(4000); res.pres = await presence(p, res.resume);
     const d = res.save ? Math.hypot(res.resume.x - res.save.x, res.resume.z - res.save.z) : 99; res.dist = +d.toFixed(2);
     ok.push(['warm reload starts at the saved spot (<= 6 m)', d <= 6], ['walk mode, on the ground', res.resume.mode === 'walk' && Math.abs(res.resume.y) < 4], ['lastspot:start beacon', /^lastspot:start/.test(res.beacon || '')],
       ['no island pack over the network before ready', res.packNet === 0], ['nothing lost in view', res.pres.lost === 0], ['no empty slot in view', !res.pres.empty]);
     await ev(p, async () => { for (const k of await caches.keys()) await caches.delete(k); });
-    await loadOnce(p, 'time=day'); res.cleared = await state(p);
+    await loadOnce(p, Q); res.cleared = await state(p);
     ok.push(['Cache Storage cleared -> the square', Math.hypot(res.cleared.x - SQUARE.x, res.cleared.z - SQUARE.z) < 4.5]);
     res.errors = w.errs.filter(e => !ENV_ERR.test(e)); ok.push(['0 page errors', !res.errors.length]);
   } catch (e) { res.err = String(e.message || e).slice(0, 200); ok.push(['ran', false]); }
@@ -72,14 +75,14 @@ async function measureSpot(profile, spot, runs) {
   const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'fi-lastspot-')); const out = { profile, spot, rows: [] };
   try {
     let ctx = await persistent(profile, udd), p = ctx.pages()[0] || await ctx.newPage();
-    await loadOnce(p, 'time=day'); await p.waitForTimeout(8000); const rec = await goSave(p, spot); out.saved = rec && { x: rec.x, z: rec.z };
+    await loadOnce(p, Q); await p.waitForTimeout(8000); const rec = await goSave(p, spot); out.saved = rec && { x: rec.x, z: rec.z };
     await leave(ctx, p); if (!rec) throw new Error('nothing saved at ' + spot);
     const recStr = JSON.stringify(rec);
     for (let i = 0; i < runs; i++) for (const kind of ['resume', 'square']) {
       ctx = await persistent(profile, udd, recStr); p = ctx.pages()[0] || await ctx.newPage(); const w = L.watch(p);
       const row = { kind, i };
       try {
-        const { r, t } = await loadOnce(p, 'time=day' + (kind === 'square' ? '&lastspot=0' : ''));
+        const { r, t } = await loadOnce(p, Q + (kind === 'square' ? '&lastspot=0' : ''));
         row.tapToReady = r.playToReady; const steps = await L.beaconSteps(p); const f0 = steps.find(s => /^town:frame0/.test(s[0])); row.frame0 = f0 ? Math.round(f0[1]) : null;
         row.beacon = (steps.map(s => s[0]).find(n => /^lastspot:/.test(n)) || '-').slice(0, 40); row.start = await state(p); row.net = await netBytes(p, t); row.packReqs = w.packReqs;
         if (c.str('shot', '') && kind === 'resume' && i === 0) { await p.waitForTimeout(1500); fs.mkdirSync(c.str('shot'), { recursive: true }); await p.screenshot({ path: path.join(c.str('shot'), `${spot}-${profile}.png`) }).catch(() => {}); }

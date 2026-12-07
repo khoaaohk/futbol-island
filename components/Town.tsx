@@ -110,7 +110,7 @@ import {ensureStarterKit} from '@/lib/town/backpackStore';
 import {WELCOME_GO,actWelcome,type WelcomeGo} from '@/lib/welcome/act';
 import {GO_PARAM,parseGo} from '@/lib/play/deepLink';
 import {shouldShowIslandOnboarding} from '@/lib/town/onboarding';
-import {WALK_START_YAW,isFirstEverSession,shouldWalkStart} from '@/lib/town/walkStart';import {takeLastSpotStart,resolveStartSpot,createLastSpotSaver,LAST_SPOT_NUDGE_M} from '@/lib/town/lastSpot';import {waterDepthAt} from '@/lib/town/water/waterDepth';import {trackPushOut} from '@/lib/town/trainLayout';
+import {WALK_START_YAW,isFirstEverSession,shouldWalkStart} from '@/lib/town/walkStart';import {takeLastSpotStart,lastSpotWhy,resolveStartSpot,createLastSpotSaver,LAST_SPOT_NUDGE_M} from '@/lib/town/lastSpot';import {waterDepthAt} from '@/lib/town/water/waterDepth';import {trackPushOut} from '@/lib/town/trainLayout';
 import {hasProgress} from '@/lib/saves/snapshot';
 import {countPathLaunch} from '@/lib/analytics/learnEvents';// Paths format share (Oct 9 2026): a map increment per launch
 import {LEARNING_LAUNCH} from '@/lib/town/learningProgress';
@@ -1013,7 +1013,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     };
     disposers.add(()=>{lessonAim.current=null;});
     /* lastspot: the saved point checked on the REAL colliders (the island may have changed; the invisible boxes): free + on land + dry, else the nearest such point within 5 m; none -> the square */
-    if(lastSpot&&!departure){const free=resolveStartSpot(sceneSpawn,(x,z)=>groundBlocked(x,z,world.obstacles,.5)||waterDepthAt(x,z)>0||!!trackPushOut(x,z,.5),LAST_SPOT_NUDGE_M);const to=free??INITIAL_SPAWN;bootMark(free?`lastspot:start ${to.x.toFixed(1)},${to.z.toFixed(1)}`:'lastspot:square invalid');sceneSpawn.x=to.x;sceneSpawn.z=to.z;positionStore.publish(sceneSpawn);const zone=zoneAt(sceneSpawn.x,sceneSpawn.z);zoneRef.current=zone;setLocationZone(zone);}
+    if(!lastSpot&&!departure)try{beacon('lastspot:square '+lastSpotWhy());}catch{}
+    if(lastSpot&&!departure){const free=resolveStartSpot(sceneSpawn,(x,z)=>groundBlocked(x,z,world.obstacles,.5)||waterDepthAt(x,z)>0||!!trackPushOut(x,z,.5),LAST_SPOT_NUDGE_M);const to=free??INITIAL_SPAWN;beacon(free?`lastspot:start ${to.x.toFixed(1)},${to.z.toFixed(1)}`:'lastspot:square invalid');sceneSpawn.x=to.x;sceneSpawn.z=to.z;positionStore.publish(sceneSpawn);const zone=zoneAt(sceneSpawn.x,sceneSpawn.z);zoneRef.current=zone;setLocationZone(zone);}
     /* lastspot: this device's last SAFE ground point (localStorage, never sent): offered each HUD tick (below), written <= every 5 s when it moved + on hidden / pagehide / unmount */
     const lastSpotSaver=createLastSpotSaver();let lastSpotX=NaN,lastSpotZ=NaN;{const flush=()=>lastSpotSaver.flush(),vis=()=>{if(document.visibilityState==='hidden')flush();};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flush);disposers.add(()=>{flush();document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flush);});}
     if(publicWorldEnabled()){const spot=publicArrivalSpot(sceneSpawn.x,sceneSpawn.z,world.obstacles);sceneSpawn.x=spot.x;sceneSpawn.z=spot.z;positionStore.publish(sceneSpawn);}/* public island: kids arrive on a 1.5-4 m ring, not inside each other (QA Nov 12 2026); since QA round 4 also out of a room door (two kids leaving the Museum together came out on exactly 160.2,188.1) */
