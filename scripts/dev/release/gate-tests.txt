@@ -89,3 +89,5 @@ comic-ink-off
 seat-view
 # xs-nostepup (Dec 6 2026, SHARPER-DEC6.md): no 20 s step-up on the 375x812 / 414x896 @3 class (lag_nostepup)
 xs-nostepup
+# prop-reactions (Dec 7 2026, rc-24): kick reactions for the 386 comic dress props, seats, GPU readback path, night-glow coverage
+prop-reactions
