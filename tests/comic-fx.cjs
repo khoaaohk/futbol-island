@@ -89,4 +89,12 @@ ok('fxCross: two quads, still one geometry',()=>{const g=K.fxCross('streak',1,.2
 ok('timing helpers: on twos, snap envelope ends at 0',()=>{assert.equal(K.fxStep(.26),.25);assert.equal(K.fxSnap(0),0);assert.equal(K.fxSnap(1),0);assert(K.fxSnap(.14)>1);assert.equal(K.fxOn(.05),0);assert.equal(K.fxOn(.5),1);});
 ok('fxMaterial: cut by default, a real fade only when asked (lag_progs: as uniforms; old defines: tests/lag-progs.cjs)',()=>{const KP=world('?look=comic&lag_progs=1')('lib/graphics/comicFx.ts')/* rc-lag2 FINAL: progs dark by default */,mode=o=>KP.fxMaterial(o).userData.fxSettings.uFxMode.value;assert.equal(mode().z,0);assert.equal(mode({fade:true}).z,1);assert.equal(mode({billboard:true}).x,1);});
 
+// play-snags (Dec 7 2026): landingDust.warm() draws the puff once with nothing visible (every instance at scale 0), hidden on the 2nd update
+for(const search of ['?look=comic','']){const D=world(search)('lib/graphics/landingDust.ts').createLandingDust();
+ ok('landingDust.warm (look '+(search||'classic')+'): one invisible draw, then hidden; not while a puff plays',()=>{const m=D.root;assert.equal(m.visible,false);
+  assert.equal(D.warm(),true);assert.equal(m.visible,true);assert(m.count>0);const e=m.instanceMatrix.array;
+  for(let i=0;i<m.count;i++)for(let k=0;k<15;k++)assert.equal(e[i*16+k],0,'instance '+i+' at scale 0 (degenerate: no pixel)');
+  D.update(1/60);assert.equal(m.visible,true,'drawn in the next frame');D.update(1/60);assert.equal(m.visible,false,'hidden after one drawn frame');
+  D.trigger(0,0,0,.5,false);assert.equal(D.warm(),false,'never while a puff plays');for(let i=0;i<60;i++)D.update(1/30);assert.equal(m.visible,false);});}
+
 console.log(failed?`comic-fx: ${failed} FAILED (${n} passed)`:`comic-fx: ${n} checks passed`);process.exit(failed?1:0);

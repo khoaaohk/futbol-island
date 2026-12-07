@@ -231,6 +231,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
  const stats={hits:0,started:0,reducedHits:0,dropped:0,idleUpdates:0,activeUpdates:0,vertexWrites:0,uploads:0,
   /** kick-react3: GPU readbacks (one per part per hit), their total / worst time (ms), GPU writes, hits dropped for no buffer */
   readbacks:0,readbackMs:0,readbackMaxMs:0,gpuWrites:0,gpuMissing:0};
+ let gpuWarmed=false;const warmRun=new Float32Array(3);
  const onGpu=(p:{dress?:true;parts:PropPart[]})=>!!(gpu&&p.dress&&p.parts.some(q=>gpu.freed(q.attribute)));
 
  /** Which prop (index) a ball at (x,y,z) is touching, or -1: inside its padded bounds, nearest base wins. */
@@ -349,6 +350,14 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
  }
  return {
   hit,find,update,stats,
+  /** play-snags (Dec 7 2026, real XS: one 427 ms GPU-side frame at the session's first dress hit): pay the driver's first-use cost of
+   *  the GPU path early, in an idle moment: one 3-float read-back (getBufferSubData: the first sync point) and the same 3 floats
+   *  written back (bufferSubData of a range) on the first GPU-path dress prop whose buffer is live. The data written is the data
+   *  read, so nothing changes on screen. True when done; false (try later) when no such buffer is resident yet. Once. */
+  warmGpu(){if(!gpu||gpuWarmed)return gpuWarmed;
+   for(const p of props){if(!onGpu(p))continue;const part=p.parts[0];if(!gpu.read(part.attribute,part.start*3,warmRun,0,3))continue;
+    gpu.write(part.attribute,part.start*3,warmRun,0,3);gpuWarmed=true;return true;}
+   return false;},
   /** The prop kind and hit point of the reaction the last hit() started (null: none yet); read right after hit() (fence dust). */
   get lastStart(){return lastStart;},
   get count(){return props.length;},

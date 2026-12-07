@@ -1386,6 +1386,11 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // The ball on the park pond (lib/town/pondSkip.ts): a fast low shot skips, a slow one floats to the bank; each touch a splash ring.
     const ballPond:BallPond={level:POND_Y,x:PARK_POND.x,z:PARK_POND.z,rx:PARK_POND.rx,rz:PARK_POND.rz,q:(x,z)=>!nearPond(x,z,1)?2:onPondJetty(x,z)?1.5:pondQ(x,z)/* a box reject off the pond (the ball asks every step), the jetty's planks are dry */};
     disposers.add(()=>{craterEffect.dispose();landingDust.dispose();parachuteTrail.dispose();sonicBurst.dispose();parachute.dispose();ballEffects.dispose();});
+    // play-snags (Dec 7 2026): the first kick's first-use GPU cost (the puff's first draw, the first read-back) paid ~3 s after interactive,
+    // standing at the arrival, not on the first hit (lib/lagSwitches.ts kickwarm). Invisible: the puff draws with every instance at scale 0;
+    // the read-back writes back the same 3 floats. Retried once a second (max 20) until a dress chunk buffer is resident.
+    if(lagOn('kickwarm')){let kwOff=false;disposers.add(()=>{kwOff=true;});disposers.add(calmQ().admit('kick-warm',3000,()=>{let n=0,d=false;const go=()=>{if(kwOff)return;d=d||landingDust.warm();const g=propReactions.warmGpu();
+     if(g||++n>=20){beacon(`kick:warm d${d?1:0} g${g?1:0} n${n}`);return;}setTimeout(go,1000);};go();}));}
     /* Tunnel ball (Nov 27 2026): a ball inside the bore stands on the bore's floor whoever is near (never the hill over it) */const ballFloor=(x:number,z:number)=>nearSummit(x,z)&&(inBore(x,walkBall.state.y,z)||tunnelWalk.state.active&&tunnelSpot(x,z))?tunnelFloorSample(x,z):Math.max(rooftop.surface(x,z,-Infinity,walkBall.state.y)/* the ball's height: the Starfish Sandbar hump is overhead from the boardwalk */,lighthouseFloor(x,z,walkBall.state.y-.15+Math.max(0,-walkBall.state.vy)/30,.25));
     // Sky keep-up (Oct 24 2026, lib/town/walkBall.ts KEEPUP_SKY): ONE pooled flat red ring (1 draw call, made once, hidden by default)
     // at the predicted landing spot while the ball is way up (shrinks, and pulses unless reduced motion / Battery saver, as it nears);
