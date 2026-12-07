@@ -218,6 +218,16 @@ function merged(){
   // the island's own rows are untouched (the owner's trees, lamps ...): the dress rows live in their own table
   assert.deepEqual({tilt:R2.PROP_REACTIONS.bench.tilt,jolt:R2.PROP_REACTIONS.bench.jolt,flag:R2.PROP_REACTIONS.flag.tilt,lamp:R2.PROP_REACTIONS.lamp.tilt,tree:R2.PROP_REACTIONS.tree.shake},{tilt:.12,jolt:.18,flag:.27,lamp:.14,tree:1.25});
   assert(specs.slice(0,ISLAND).every(s=>!s.cue),'island rows carry no cue override');
+  // lamp halos (comicProps glowSpot halo: 4 upright quads at the light) follow the lamp head while it reacts, then sit exactly at rest
+  {const D=load2('lib/town/dressReact.ts'),lamps=specs.filter(s=>s.dress&&s.kind==='lamp').slice(0,3),geo=new T.PlaneGeometry(1,1),mesh=new T.InstancedMesh(geo,new T.MeshBasicMaterial(),1+4*lamps.length),M=new T.Matrix4(),Q=new T.Quaternion();
+   mesh.setMatrixAt(0,M.makeScale(5,1,5));lamps.forEach((s,k)=>{const x=(s.min.x+s.max.x)/2,y=s.max.y-.3,z=(s.min.z+s.max.z)/2;for(let j=0;j<4;j++){Q.setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);mesh.setMatrixAt(1+k*4+j,M.compose(new T.Vector3(x,y,z),Q,new T.Vector3(.3,1,.3)));}});
+   mesh.count=1;// by day only the first instance draws: the halos must still be found
+   const r5=R2.createPropReactions(specs);assert.equal(D.followLampHalos(r5,mesh),lamps.length,'every halo found its lamp');
+   const before=Float32Array.from(mesh.instanceMatrix.array),s=lamps[0],cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2;
+   assert(r5.hit(cx,s.min.y+.6,cz,-38.6,5.6));r5.update(.09,false);const a=mesh.instanceMatrix.array;
+   const moved=Math.hypot(a[16+12]-before[16+12],a[16+14]-before[16+14]);assert(moved>.05,'the halo moved with the head ('+moved.toFixed(3)+' m)');assert.equal(a[12],before[12],'the ground pool stays');
+   for(let i=0;i<80;i++)r5.update(1/60,false);assert.deepEqual(Float32Array.from(mesh.instanceMatrix.array),before,'halos back exactly');
+   console.log('PASS lamp halos: '+lamps.length+' follow their lamp (moved '+moved.toFixed(3)+' m at 0.09 s), back exactly at rest');}
   console.log('PASS dress limits: every dress prop measured at 13 moments, top <= min(8% h, 0.5 m) (+ crate slide), feet planted, no snap, benches / racks / bollards / flags never slide, rack frames stiff, rest bit for bit');}
  world.dispose();
 }
