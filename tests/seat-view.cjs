@@ -28,7 +28,7 @@ const base=path.resolve(__dirname,'..');
  for(const b of w.buildings)box('building '+(b.name||''),b.x-b.w/2,b.z-b.d/2,b.x+b.w/2,b.z+b.d/2);
  for(const s of w.walls)if((s.floor??0)<.5&&(s.top??3)>1.2)box('wall',s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2);
  const SPEC={tree:'tree trunk',palm:'palm trunk',sign:'sign board',lamp:'lamp',gashapon:'vending machine',stall:'kiosk',signal:'traffic light'};
- for(const p of w.propSpecs||[])if(SPEC[p.kind]){const cx=(p.min.x+p.max.x)/2,cz=(p.min.z+p.max.z)/2;
+ for(const p of w.propSpecs||[])if(SPEC[p.kind]&&!p.dress/* kick-react: dress kits are blockers through ROW below */){const cx=(p.min.x+p.max.x)/2,cz=(p.min.z+p.max.z)/2;
   // trees and palms: the trunk only (their spec box is the crown)
   if(p.kind==='tree'||p.kind==='palm')box(SPEC[p.kind],cx-.3,cz-.3,cx+.3,cz+.3);else box(SPEC[p.kind],p.min.x,p.min.z,p.max.x,p.max.z);}
  const ROW={kiosk:['kiosk',1.4],board:['job / notice board',.8],bin:['bin',.3],lamp:['lamp',.2],tree:['tree trunk',.3],sign:['sign board',.6],booth:['kiosk',1],iceStand:['kiosk',1],stall:['kiosk',1.2],pillar:['pillar',.3]};

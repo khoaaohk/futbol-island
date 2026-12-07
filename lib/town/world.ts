@@ -2818,7 +2818,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
     if(!parts.length)continue;
     const cx=(bounds.min.x+bounds.max.x)/2,cz=(bounds.min.z+bounds.max.z)/2;
     const pool=tag.kind==='lamp'?poolInstances.find(p=>Math.abs(p.site.x-cx)<.6&&Math.abs(p.site.z-cz)<.6):undefined;
-    (tag.dress?dressSpecs:propSpecs).push({kind:tag.kind,parts,min:{x:bounds.min.x,y:bounds.min.y,z:bounds.min.z},max:{x:bounds.max.x,y:bounds.max.y,z:bounds.max.z},...(pool?{light:{mesh:pool.mesh,index:pool.index}}:{})});
+    (tag.dress?dressSpecs:propSpecs).push({kind:tag.kind,...(tag.dress?{dress:true as const}:{}),parts,min:{x:bounds.min.x,y:bounds.min.y,z:bounds.min.z},max:{x:bounds.max.x,y:bounds.max.y,z:bounds.max.z},...(pool?{light:{mesh:pool.mesh,index:pool.index}}:{})});
   }if(paceDue())yield;
   propSpecs.push(...plazaFlags.propSpecs);// the plaza flags sway on their own mesh's buffer (pole + cloth together)
   // Kick audit (Nov 13 2026; docs/kick-reactions-audit.md). A run's world bounds, read from its own vertices (world-space buffers).

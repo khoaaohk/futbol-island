@@ -106,6 +106,8 @@ export type PropPart={attribute:T.BufferAttribute;start:number;count:number;
  gain?:number};
 export type PropSpec={
  kind:PropReactionKind;parts:PropPart[];
+ /** A comic dressing kit (lib/town/dressReact.ts, Dec 6 2026); its row comes after the island's own. */
+ dress?:true;
  /** Bounds in the hit space (world), used to find which prop a ball touched. */
  min:{x:number;y:number;z:number};max:{x:number;y:number;z:number};
  /** Base of the prop in its buffer space (default: bottom centre of the bounds). */

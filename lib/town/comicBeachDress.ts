@@ -47,7 +47,7 @@ export type BeachKitName=keyof typeof BEACH_KITS;
 /** Colliders (w x d in the kit's own frame, turned with the row's yaw). Everything else is walk-through. */
 /** Kick reactions (Dec 6 2026, lib/town/dressReact.ts): the kind each kit plays when a ball hits it; the rope fences play 'fence', the post
  *  and torch lanterns 'lamp'. Everything else (shells, towels, castles, marks, kites...) has no collider: a ball never touches it. */
-export const BEACH_REACT:Partial<Record<BeachKitName,PropReactionKind>>={parasol:'sign',lounger:'bench',deckChair:'bench',lifeguard:'post',surfRack:'bike',sign:'sign',iceStand:'stall',tree:'tree'};
+export const BEACH_REACT:Partial<Record<BeachKitName,PropReactionKind>>={parasol:'post'/* a rigid rock on its pole, wooden tap (seat-view counts 'sign' rows as boards) */,lounger:'bench',deckChair:'bench',lifeguard:'post',surfRack:'bike',sign:'sign',iceStand:'stall',tree:'tree'};
 export const BEACH_SOLID:Partial<Record<BeachKitName,readonly [number,number]>>={parasol:[.3,.3],lounger:[.7,1.9],deckChair:[.6,.8],lifeguard:[1.6,1.9],surfRack:[3,.8],sign:[2.5,.3],iceStand:[1.7,1.1],tree:[.6,.6]};
 /** [kit, x, z, yaw, a, b, tilt]: yaw turns the kit's front (+z) toward (sin yaw, cos yaw); tilt leans it (parasols). */
 export type BeachRow=readonly [kit:BeachKitName,x:number,z:number,yaw?:number,a?:number,b?:number,tilt?:number];
