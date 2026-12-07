@@ -54,7 +54,9 @@ export async function decideLastSpot(o:{saved:LastSpot;urls:string[]|null;has:((
  if(!o.urls||!o.urls.length)return {start:null,why:'noview'};
  let timer:ReturnType<typeof setTimeout>|undefined;
  const all=Promise.all(o.urls.map(u=>o.has!(u).catch(()=>false))).then(r=>r.every(Boolean)?'ok' as const:'miss' as const);
- const out=await Promise.race([all,new Promise<'timeout'>(r=>{timer=setTimeout(()=>r('timeout'),o.timeoutMs??LAST_SPOT_DECIDE_MS);})]);
+ // the deadline gets ONE more task turn: a main thread busy past the deadline (game code evaluating) has the cache's answers already
+ // queued behind the timer; they win if they are there (measured: 96 matches take ~6 ms on desktop Chrome; the misses were load)
+ const out=await Promise.race([all,new Promise<'timeout'>(r=>{timer=setTimeout(()=>{timer=setTimeout(()=>r('timeout'),0);},o.timeoutMs??LAST_SPOT_DECIDE_MS);})]);
  clearTimeout(timer);
  return out==='ok'?{start:{x:o.saved.x,z:o.saved.z,yaw:o.saved.yaw},why:'ok'}:{start:null,why:out};
 }
@@ -70,7 +72,7 @@ type Store=Pick<Storage,'getItem'|'setItem'>;
 const local=():Store|null=>{try{return typeof localStorage!=='undefined'?localStorage:null;}catch{return null;}};
 const search=()=>{try{return (globalThis as unknown as {location?:{search?:string}}).location?.search??'';}catch{return '';}};
 const G=globalThis as unknown as {__fiLastSpotArmed?:boolean};
-let decided:LastSpotStart|null|undefined,why:LastSpotWhy='off',pending:Promise<LastSpotStart|null>|null=null,bakeNow:string|null=null;
+let decideMs=-1,decided:LastSpotStart|null|undefined,why:LastSpotWhy='off',pending:Promise<LastSpotStart|null>|null=null,bakeNow:string|null=null;
 /** The title screen: this page may resume (the decision itself runs with the first manifest). */
 export function armLastSpot(){try{G.__fiLastSpotArmed=true;}catch{/* frozen */}}
 export const lastSpotArmed=()=>{try{return G.__fiLastSpotArmed===true;}catch{return false;}};
@@ -90,7 +92,7 @@ export function lastSpotDecision(bake:string,urlsAt:(p:{x:number;z:number})=>str
   let raw:string|null=null;try{raw=st?.getItem(LAST_SPOT_KEY)??null;}catch{raw=null;}
   const v=lastSpotVerdict(raw,o.now??Date.now(),bake);if(!v.spot)return fin(null,v.why);
   let urls:string[]|null=null;try{urls=urlsAt(v.spot);}catch{urls=null;}
-  const r=await decideLastSpot({saved:v.spot,urls,has});return fin(r.start,r.why);
+  const t0=Date.now();const r=await decideLastSpot({saved:v.spot,urls,has});decideMs=Date.now()-t0;return fin(r.start,r.why);
  })();
  return pending;
 }
@@ -98,11 +100,12 @@ export function lastSpotDecision(bake:string,urlsAt:(p:{x:number;z:number})=>str
 export function takeLastSpotStart():LastSpotStart|null{if(decided===undefined){decided=null;why='locked';}return decided;}
 /** The start point the title warm / load2 order / upload gate follow (the decided resume spot, else the square). */
 export function startPointNow():{x:number;z:number}{return decided?{x:decided.x,z:decided.z}:SQUARE_START;}
-export const lastSpotWhy=()=>why;
+/** The outcome for the load beacon: why + the cache check's ms (-1 = no check ran). */
+export const lastSpotWhy=()=>why+(decideMs>=0?' '+decideMs+'ms':'');
 // islandPacks.ts (import-free) reaches this module through one global hook.
 try{(globalThis as unknown as {__fiStartHook?:unknown}).__fiStartHook={armed:lastSpotArmed,point:()=>startPointNow(),note:noteLastSpotBake,decide:(b:string,u:(p:{x:number;z:number})=>string[]|null,h:((u:string)=>Promise<boolean>)|null)=>lastSpotDecision(b,u,h)};}catch{/* frozen global: no resume */}
 /** Tests only. */
-export function _resetLastSpot(){try{G.__fiLastSpotArmed=false;}catch{}decided=undefined;why='off';pending=null;bakeNow=null;}
+export function _resetLastSpot(){decideMs=-1;try{G.__fiLastSpotArmed=false;}catch{}decided=undefined;why='off';pending=null;bakeNow=null;}
 
 // ---- saving (Town) ----------------------------------------------------------------------------------------------------------------
 /** Town's saver: `offer` the current SAFE ground point (or null when the player is not on safe ground: the last one stays), each HUD

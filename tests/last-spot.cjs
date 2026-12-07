@@ -67,7 +67,7 @@ const S=loadTs('lib/town/lastSpot.ts');
   S._resetLastSpot();S.armLastSpot();assert.equal(await S.lastSpotDecision('comic-A',()=>['u'],async()=>true,{store:throwing,now:NOW,search:''}),null);
   S._resetLastSpot();S.armLastSpot();assert.equal(await S.lastSpotDecision('comic-A',()=>['u'],async()=>true,{store:null,now:NOW,search:''}),null);
   // cache cleared
-  S._resetLastSpot();S.armLastSpot();assert.equal(await S.lastSpotDecision('comic-A',()=>['u'],async()=>false,{store:st,now:NOW,search:''}),null);assert.equal(S.lastSpotWhy(),'miss');
+  S._resetLastSpot();S.armLastSpot();assert.equal(await S.lastSpotDecision('comic-A',()=>['u'],async()=>false,{store:st,now:NOW,search:''}),null);assert.match(S.lastSpotWhy(),/^miss \d+ms$/,'the why carries the check ms');
   // bake changed
   S._resetLastSpot();S.armLastSpot();assert.equal(await S.lastSpotDecision('comic-B',()=>['u'],async()=>true,{store:st,now:NOW,search:''}),null);assert.equal(S.lastSpotWhy(),'bake');
   // &lastspot=0
@@ -75,7 +75,7 @@ const S=loadTs('lib/town/lastSpot.ts');
   // Town mounts while the cache check is still running: locked = square, the late answer is ignored
   S._resetLastSpot();S.armLastSpot();let release;const slow=new Promise(r=>{release=r;});
   const p=S.lastSpotDecision('comic-A',()=>['u'],()=>slow,{store:st,now:NOW,search:''});
-  assert.equal(S.takeLastSpotStart(),null);release(true);assert.equal(await p,null);assert.deepEqual(S.startPointNow(),S.SQUARE_START);assert.equal(S.lastSpotWhy(),'locked');
+  assert.equal(S.takeLastSpotStart(),null);release(true);assert.equal(await p,null);assert.deepEqual(S.startPointNow(),S.SQUARE_START);assert.equal(S.lastSpotWhy().split(' ')[0],'locked');
   S._resetLastSpot();
  });
  await ok('5 islandPacks.loadManifest: the decision runs before the phase-1 view; resume moves the view; a miss / not armed keeps the square',async()=>{
