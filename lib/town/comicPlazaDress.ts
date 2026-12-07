@@ -23,6 +23,7 @@ import * as Z from './comicPlaza';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import type {BeachTools} from './comicBeachDress';
 import {dressReact,quadTagger,type DressKind} from './dressReact';
+import {withScatterFootprint} from './scatterFootprint';
 
 const P=Math.PI;
 type Prop=Z.PlazaProp;
@@ -145,7 +146,11 @@ export function dressPlaza(t:BeachTools,d:PlazaDef,sign:{material:T.Material}|nu
  const place=(k:Kit,x:number,y:number,z:number,ry=0)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;if(k.noLand)m.userData.noLanding=k.noLand;triangles+=k.triangles;pieces++;return m;};
  const drop=(p:Prop,x:number,y:number,z:number,yaw:number)=>{const c=Math.cos(yaw),s=Math.sin(yaw),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
   place(p.body,x,y,z,yaw);if(p.glow)t.lit(place(p.glow,x,y,z,yaw),1+DUSK_LIT,p.warm??false);
-  for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz);t.obstacles.push({x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)});solids++;}
+  // A turned box collider is its axis-aligned bound; a round one keeps its size (play-snags). Props whose colliders changed carry
+  // their old ones (scatterSolid): the seeded scatter passes clear those, so the island's scatter is unchanged (scatterFootprint.ts).
+  const box=(dx:number,dz:number,w:number,dd:number)=>{const [ox,oz]=at(dx,dz);return {x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)};},old=p.scatterSolid?.map(([dx,dz,w,dd])=>box(dx,dz,w,dd));
+  (p.solid??[]).forEach(([dx,dz,w,dd,round],i)=>{let o:{x:number;z:number;w:number;d:number;cornerRadius?:number};if(round){const [ox,oz]=at(dx,dz);o={x:ox,z:oz,w,d:dd,cornerRadius:Math.min(w,dd)/2};}else o=box(dx,dz,w,dd);
+   if(old){const f=old[i];withScatterFootprint(o,f?{dx:f.x-o.x,dz:f.z-o.z,w:f.w,d:f.d}:null);}t.obstacles.push(o);solids++;});
   for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,y+g.y,gz,y+.03,g.r,g.halo??0);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=Z.PLAZA_ATLAS[q.r],A=Z.PLAZA_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);

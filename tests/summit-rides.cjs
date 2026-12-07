@@ -155,9 +155,9 @@ for(const mode of ['bike','scooter','moped'])for(const fps of [20,30,60])for(con
 {const trees=assets.filter(a=>a.kind==='tree'||a.kind==='palm');assert(trees.length>20,'trees and palms on the island');
  for(const t of trees.slice(0,40)){const o=obstacles.find(o=>Math.abs(o.x-t.x)<1e-6&&Math.abs(o.z-t.z)<1e-6);assert(o&&o.cornerRadius>=TRUNK_CLEARANCE,'a round trunk collider');
   assert(blocked(t.x+.3,t.z,obstacles,.32)&&blocked(t.x,t.z+.6,obstacles,.8),'walkers and rides cannot enter the trunk');
-  // Walk straight at it from 6 m: stopped outside the trunk, and slides past when aiming off-centre.
-  if(!S.onSummitLand(t.x-6,t.z)||!S.onSummitLand(t.x+6,t.z))continue;const {stepPlayer}=load('lib/town/simulation.ts');
-  const p={x:t.x-6,z:t.z},v={x:0,z:0};for(let i=0;i<240;i++)stepPlayer(p,v,{x:1,z:0,sprint:false},1/60,obstacles);assert(p.x<t.x-o.w/2,'a walker stops at the tree');}
+  // Walk straight at it from 6 m: never inside the trunk; since PLAY-SNAGS2 (Dec 7 2026) a walker dead-on slides round it (it used to stop).
+  if(!S.onSummitLand(t.x-6,t.z)||!S.onSummitLand(t.x+6,t.z))continue;const {stepPlayer,insideObstacle}=load('lib/town/simulation.ts');
+  const p={x:t.x-6,z:t.z},v={x:0,z:0};for(let i=0;i<240;i++){stepPlayer(p,v,{x:1,z:0,sprint:false},1/60,obstacles);assert(!insideObstacle(p.x,p.z,o,.3),'a walker never enters the tree');}}
  const bushes=obstacles.filter(o=>o.cornerRadius&&o.cornerRadius>.3&&!trees.some(t=>Math.abs(t.x-o.x)<1e-6&&Math.abs(t.z-o.z)<1e-6));assert(bushes.length>10,`bushes are solid too (${bushes.length})`);
  const lift=S.createSummitFlightLift();let h=0;for(let i=0;i<120;i++)h=28+lift.update(trees[0].x,trees[0].z,0,0,28,1/60);
  assert(!flightBlocked(trees[0].x,trees[0].z)&&h>(trees[0].canopyHeight??0)+2,'the jetpack hovers over the canopy');}

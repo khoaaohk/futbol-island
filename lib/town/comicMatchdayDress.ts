@@ -31,7 +31,7 @@ import {dressReact,quadTagger,type DressKind} from './dressReact';
 
 const P=Math.PI,C=M.CLUB;
 type Prop=M.MatchProp&{/** no parachute / jetpack landing on it: narrow strips [dx, dz, w, d, floor, top] in the prop's frame (world.ts roof props) */noLand?:readonly (readonly [number,number,number,number,number,number])[]};
-const shared=(p:Z.PlazaProp):Prop=>({body:p.body,glow:p.glow,spots:p.spots,solid:p.solid});
+const shared=(p:Z.PlazaProp):Prop=>({body:p.body,glow:p.glow,spots:p.spots,solid:(p.scatterSolid??p.solid)?.map(([x,z,w,d])=>[x,z,w,d] as const)});/* play-snags: the plaza kits' colliders as before here (box form) */
 const POTS:readonly PotKind[]=['terracotta','bucket','barrel','crate','glazed','tall'];
 const PLANTS=['flowers','rosette','bushy','grass'] as const;
 const BINS=['drum','slatted','dome'] as const;

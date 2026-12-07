@@ -52,6 +52,9 @@ export function beachDest(to:string){return BEACH_STATIONS.includes(to)||BEACH_D
  *  0.4-1.7 s of pill there, its ~560 ms cut frame stayed). */
 export function beachPreMode(q?:string):0|1|2{if(!lagOn('beachpre',q))return 0;let s=q;if(s===undefined)try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
  try{return (new URLSearchParams(s).get('lag_beachpre')??lagLevel('beachpre',s))==='2'?2:1;}catch{return 1;}}/* roomtex: the XS-class default level */
+/** PLAY-SNAGS2 (Dec 7 2026, DARK `&lag_stationpre=1`): the same settled prep for EVERY Island Line station destination (`station-*`:
+ *  South, East, the Arcade stop ...), not only the beach ones; beacon tag `tp:` (bp: when beachpre already takes the trip). Exported for tests. */
+export function stationPreFor(to:string,q?:string){return to.startsWith('station-')&&lagOn('stationpre',q);}
 /** Does beachpre prepare this map trip? =1 stations only, =2 every beach destination. Exported for tests. */
 export function beachPreFor(to:string,q?:string){const m=beachPreMode(q);return m===2?beachDest(to):m===1&&BEACH_STATIONS.includes(to);}
 
@@ -115,7 +118,7 @@ export function createDestWarm(renderer:R,scene:T.Scene,camera:T.Camera,x:number
 }
 
 type Job={step:(ms:number)=>boolean};
-type Trip={to:string;tag:'bp'|'sp';cap:number;t0:number;tHold:number;tPrep:number;jobs:Job[];k:number;max:number;commit:()=>void;capped:boolean;after:number;frames:number[];warm:ReturnType<typeof createDestWarm>|null;
+type Trip={to:string;tag:'bp'|'sp'|'tp';cap:number;t0:number;tHold:number;tPrep:number;jobs:Job[];k:number;max:number;commit:()=>void;capped:boolean;after:number;frames:number[];warm:ReturnType<typeof createDestWarm>|null;
  /** roomslice (stadpre=2): the prep started at the map tap; false until the pack hold released the commit (no cut before it) */ready?:boolean;
  /** stadpre=2 early start: the warm options + destination for the second pass after the hold (objects that came with the packs), the
   *  slices + items done during the hold */again?:{x:number;z:number;o:WarmOpts}|null;early?:{k:number;w:number};
@@ -130,7 +133,7 @@ export function arrivePorts(p:typeof ports){ports=p;}
  * teleport) when done or after PREP_CAP_MS.
  */
 export function wrapTravel(to:string,dest:{x:number;z:number}|null,commit:()=>void):()=>void{
- const sp2=to==='stadium'&&stadPreMode()===2;if(!sp2&&!beachPreFor(to))return commit;
+ const bp=beachPreFor(to),sp2=to==='stadium'&&stadPreMode()===2,tp=!bp&&!sp2&&stationPreFor(to);if(!sp2&&!bp&&!tp)return commit;
  const t0=performance.now();areaPillHold(true);
  if(sp2){/* roomslice (Dec 6 2026, real XS shift 4: `sp:stadium h1290-2740 p1202-1227 .. l2/l11/l13 .. x`): the settle started only after
    the pack hold (h), then always hit SP2_CAP_MS: pill 4-6 s. Now it starts AT THE MAP TAP and runs during the hold; the hold's commit
@@ -142,7 +145,7 @@ export function wrapTravel(to:string,dest:{x:number;z:number}|null,commit:()=>vo
    const now=performance.now();areaPillHold(true);mine.tHold=now;mine.tPrep=now;mine.early={k:mine.k,w:mine.warm?.items??0};mine.k=0;mine.ready=true;};
  }
  return ()=>{const now=performance.now();const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,sp2?{settle:true,names:SP2_NAMES,first:SP2_FIRST}:{settle:true}):null;
-  areaPillHold(true);trip={to,tag:sp2?'sp':'bp',cap:sp2?SP2_CAP_MS:PREP_CAP_MS,t0,tHold:now,tPrep:now,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm};};
+  areaPillHold(true);trip={to,tag:sp2?'sp':tp?'tp':'bp',cap:sp2?SP2_CAP_MS:PREP_CAP_MS,t0,tHold:now,tPrep:now,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm};};
 }
 /** Town, once per frame before the travel step (`now` = the frame's rAF time): one slice of the trip's jobs; the commit when they are done
  *  (or capped); then the next frames' lengths (the cut frame first) for the beacon. */

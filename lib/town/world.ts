@@ -82,7 +82,7 @@ import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,NORTH_SET_SIGN,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting,dressStreetBunting__steps} from './comicStreetBunting';
-import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';
+import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';import {POCKET_BRIDGES} from './pocketBridges.data';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
 import {STADIUM_SHOP_X,STADIUM_SHOP_WALL_Z,STADIUM_SHOP_POOL} from './stadiumShops';
@@ -1330,6 +1330,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // (213,-104) lands at (108,-39) after the hub shift: at (108,-35) the table sat in the middle of the 4 m plaza walk path(112,-35).
   for(const [x,z] of [[177,-96],[213,-104],[212,-92]]){if(paceDue())yield;if(x===177&&comicOn())continue;/* owner, Nov 28 2026: in the comic look the table by the kiosk (72,-31 after the hub shift) read as a stray canopy: "not needed" */table(x,z);}
   for(const x of [181,210]){if(paceDue())yield;bench(x,-90,{toward:BENCH_SQUARE});}
+  // play-snags (Dec 7 2026, tests/obstacle-pockets.cjs): Kwame's bench, turned to the square on Dec 6, left a 0.34 m slot between its
+  // south end and the table (212,-92): narrower than a walker, a notch to wedge in. A small box closes it (the scatter passes ignore it).
+  obstacles.push(withScatterFootprint({x:210.42,z:-91.075,w:.44,d:.45},null));
 
 
   shift(hubStart,-105,65);if(paceDue())yield;
@@ -2703,6 +2706,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const farmDecor=createFarmDecor(scene,coralCay.farmDecor);
   // Ground decals (groundDecals.ts): static instanced pebbles, shells, tufts and flowers, added after batching (it would merge them).
   const groundDecals=buildIslandDecals(town,{obstacles,buildings,roads,surfaceAreas});if(paceDue())yield;
+  // Walk pockets closed (PLAY-SNAGS2, Dec 7 2026; pocketBridges.data.ts): invisible boxes over gaps a walker could wedge into but never
+  // pass, pushed AFTER the scatter passes above so the seeded scatter is unchanged. Comic look only (its colliders were scanned).
+  if(comicOn())for(const b of POCKET_BRIDGES)obstacles.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});
   // East Jetty lighthouse beam (lighthouseBeam.ts, Oct 13 2026): a slow rotating sweep + flash, night only (Nov 8 2026), no scene
   // lights. Added after batching like the sharks/mantas so its two meshes stay separate (they animate every frame it's on).
   const lighthouseBeam=createLighthouseBeam(scene,{x:JETTY_BEACON.x,z:JETTY_BEACON.z},LIGHTHOUSE.lampY);// the lamp, 1 m above the gallery railing

@@ -15,8 +15,13 @@ export function createLandingDust(){
  mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(PUFFS*3),3);
  const puffs=Array.from({length:PUFFS},()=>({age:LIFE,x:0,y:0,z:0,vx:0,vy:0,vz:0,size:1}));
  const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),C=new T.Color(),GRASS=new T.Color('#b9b48a'),SAND=new T.Color('#f3e3bd');
- let cursor=0,live=0;
+ let cursor=0,live=0,warmLeft=0;
  return {root:mesh,
+  /** play-snags (Dec 7 2026, real XS: one 427 ms GPU frame at the session's first puff, no program link): draw the mesh ONCE with every
+   *  instance at scale 0 (degenerate quads: no pixel), so its first draw (pipeline for the instanced layout, instance buffers, texture
+   *  bind) is paid in an idle moment early, not on the first kick. Hidden again on the second update. No-op while a puff plays. */
+  warm(){if(live>0||mesh.visible)return false;M.makeScale(0,0,0);for(let i=0;i<PUFFS;i++){puffs[i].age=LIFE;mesh.setMatrixAt(i,M);}mesh.instanceMatrix.needsUpdate=true;
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.visible=true;warmLeft=2;return true;},
   /** A landing at (x, y, z): strength 0…1, sand true on a beach. Reduced motion: a smaller, slower puff. */
   trigger(x:number,y:number,z:number,strength:number,sand:boolean,reduced=false){
    const s=Math.max(.2,Math.min(1,strength)),n=reduced?4:PER_LANDING;C.copy(sand?SAND:GRASS);if(fx)C.lerp(WHITE,.5);
@@ -25,6 +30,7 @@ export function createLandingDust(){
     mesh.setColorAt(slot,C);}
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;live=LIFE;mesh.visible=true;},
   update(dt:number){
+   if(warmLeft>0&&--warmLeft===0&&live<=0)mesh.visible=false;
    if(live<=0)return;live-=dt;let any=false;
    for(let i=0;i<PUFFS;i++){const p=puffs[i];
     if(p.age>=LIFE){M.makeScale(0,0,0);mesh.setMatrixAt(i,M);continue;}

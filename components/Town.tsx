@@ -77,7 +77,7 @@ import {texturesReleasedAny} from '@/lib/graphics/releaseAfterUpload';
 const freedAny=()=>geometryFreedAny()||texturesReleasedAny()||canvasReleasedAny();
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
-import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,lateRun,LATE_MS} from '@/lib/graphics/settle';
+import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,interactiveSince,lateRun,LATE_MS} from '@/lib/graphics/settle';
 import {takeWarmIsland,townGone} from '@/lib/town/islandWarm';import {dlMark} from '@/lib/town/dlArea';import {areaUploadMsTake,areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency,areaFilling} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';
@@ -1386,6 +1386,18 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // The ball on the park pond (lib/town/pondSkip.ts): a fast low shot skips, a slow one floats to the bank; each touch a splash ring.
     const ballPond:BallPond={level:POND_Y,x:PARK_POND.x,z:PARK_POND.z,rx:PARK_POND.rx,rz:PARK_POND.rz,q:(x,z)=>!nearPond(x,z,1)?2:onPondJetty(x,z)?1.5:pondQ(x,z)/* a box reject off the pond (the ball asks every step), the jetty's planks are dry */};
     disposers.add(()=>{craterEffect.dispose();landingDust.dispose();parachuteTrail.dispose();sonicBurst.dispose();parachute.dispose();ballEffects.dispose();});
+    // play-snags (Dec 7 2026): the first kick's first-use GPU cost (the puff's first draw, the first read-back) paid ~3 s after interactive,
+    // standing at the arrival, not on the first hit (lib/lagSwitches.ts kickwarm). Invisible: the puff draws with every instance at scale 0;
+    // the read-back writes back the same 3 floats. Retried once a second (max 20) until a dress chunk buffer is resident.
+    // play-snags3 (Dec 7 2026): it never showed in the first seconds: behind the calm queue (phones: 10 s quiet + every job before it,
+    // later than most first kicks) and its one beacon waited for the GPU part (desktop has no freed dress buffer: 20 retries, ~22 s).
+    // Now KW_MS after game:interactive on its own timer (no memory: one degenerate draw + one 3-float read-back), beacon at the first
+    // try `kick:warm d<0|1> g<0|1> t<ms after interactive>`; a GPU part that had to wait reports `kick:warm2 d.. g.. n<tries>`.
+    if(lagOn('kickwarm')){const KW_MS=2000;let kwOff=false,kwT:ReturnType<typeof setTimeout>|null=null,n=0,d=false,g=false,said=false;disposers.add(()=>{kwOff=true;if(kwT)clearTimeout(kwT);});
+     const go=()=>{kwT=null;if(kwOff)return;const at=interactiveSince();if(at<0||Date.now()-at<KW_MS){kwT=setTimeout(go,250);return;}
+      d=d||landingDust.warm();g=g||propReactions.warmGpu();
+      if(!said){said=true;beacon(`kick:warm d${d?1:0} g${g?1:0} t${Date.now()-at}`);}else if(d&&g||n>=20){beacon(`kick:warm2 d${d?1:0} g${g?1:0} n${n}`);return;}
+      if(d&&g)return;n++;kwT=setTimeout(go,1000);};kwT=setTimeout(go,KW_MS);}
     /* Tunnel ball (Nov 27 2026): a ball inside the bore stands on the bore's floor whoever is near (never the hill over it) */const ballFloor=(x:number,z:number)=>nearSummit(x,z)&&(inBore(x,walkBall.state.y,z)||tunnelWalk.state.active&&tunnelSpot(x,z))?tunnelFloorSample(x,z):Math.max(rooftop.surface(x,z,-Infinity,walkBall.state.y)/* the ball's height: the Starfish Sandbar hump is overhead from the boardwalk */,lighthouseFloor(x,z,walkBall.state.y-.15+Math.max(0,-walkBall.state.vy)/30,.25));
     // Sky keep-up (Oct 24 2026, lib/town/walkBall.ts KEEPUP_SKY): ONE pooled flat red ring (1 draw call, made once, hidden by default)
     // at the predicted landing spot while the ball is way up (shrinks, and pulses unless reduced motion / Battery saver, as it nears);
@@ -1723,7 +1735,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(line){bonkBubble.show(0,line,BUBBLE_S,'shout');bonkShown=true;}knockWords.show('Bonk!',location.x,y0+2.7,location.z,reduced);
       velocity.x=velocity.z=0;walkBall.reset({x:spot.x,y:spot.y,z:spot.z,yaw:player.root.rotation.y});wakeLoop();return true;};
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.trainBonk=trainBonk;
-    (window as unknown as {__fi2:Record<string,unknown>}).__fi2.tunnelWalk=tunnelWalk;/* headless checks: the tunnel walk / bump */
+    (window as unknown as {__fi2:Record<string,unknown>}).__fi2.tunnelWalk=tunnelWalk;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.fieldBump=fieldBump;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.npcs=islandNpcs;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.landingDust=landingDust;/* kick-warm pixel check (root = the puff mesh) + walk checks: townsfolk bumps (stats.bumps) + where they stand (PLAY-SNAGS2) *//* headless checks: the tunnel walk / bump */
     // Tunnel ride + track + train bump (Nov 27 2026, owner: "if train comes by. add animation to get flatten and pushed to the sides";
     // lib/town/tunnelWalk.ts). In the bore the throw above has nowhere to land, so a train that reaches someone on the track squashes
     // them flat, pushes / tumbles them to the nearer walkway, they pop back with a wobble and the dizzy stars, ~1.5 s (reduced motion:

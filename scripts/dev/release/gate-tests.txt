@@ -93,3 +93,8 @@ xs-nostepup
 prop-reactions
 # firstvisit2 (Dec 6 2026): lag_fv2 (DARK) first-visit card frames + download-phase warm, sc: labels
 firstvisit2
+# play-snags (Dec 7 2026, PLAY-SNAGS2/4): dead-on walkers slide round round / lone small colliders; no walk pockets on paths;
+# walk-regress: 2,000 random walks new vs live collision code (worse-than-live ceiling 4), the Drip FC concourse, glancing = live, no cup rocking
+walk-dead-on
+obstacle-pockets
+walk-regress

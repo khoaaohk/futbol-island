@@ -41,6 +41,8 @@ export function settleResetForTest(){settleState=0;cached=null;}
 let interactiveAt=-1;
 /** Town: `game:interactive` happened now (the `late` clock starts). */
 export function markInteractive(now=Date.now()){if(interactiveAt<0)interactiveAt=now;}
+/** When `game:interactive` happened (Date.now() ms), -1 before it. */
+export const interactiveSince=()=>interactiveAt;
 /** `?late=1`: run `fn` once LATE_MS have passed since `game:interactive` (at once when late is off or that time has passed; before
  *  interactive the wait is measured from interactive, polled once a second). Returns a cancel. */
 export function lateRun(fn:()=>void,late=settleFlags().late):()=>void{

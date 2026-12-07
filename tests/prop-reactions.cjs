@@ -253,6 +253,12 @@ function merged(){
    const gpu={read(a,first,dst,off,n){const m=gpuMem.get(a);if(!m)return false;reads++;dst.set(m.subarray(first,first+n),off);return true;},write(a,first,src,off,n){const m=gpuMem.get(a);if(!m)return false;writes++;m.set(src.subarray(off,off+n),first);return true;},freed:a=>freedSet.has(a)};
    const shared=new Set(specs.filter(s=>!s.dress).flatMap(s=>s.parts.map(p=>p.attribute)));
    const r7=R2.createPropReactions(specs,{gpu});const cpuBefore=new Map([...gpuMem.keys()].map(a=>[a,Float32Array.from(a.array)]));
+   // play-snags (Dec 7 2026): warmGpu = one 3-float read-back + the same 3 floats written back, once; the GPU data is unchanged
+   {const snap=new Map([...gpuMem].map(([a,m])=>[a,Float32Array.from(m)]));const r0=reads,w0=writes;
+    assert.equal(r7.warmGpu(),true,'warmGpu finds a GPU-path dress buffer');assert.equal(reads-r0,1,'one read-back');assert.equal(writes-w0,1,'one write-back');
+    for(const [a,m] of gpuMem)assert.deepEqual(m,snap.get(a),'warmGpu leaves the GPU data bit for bit');
+    assert.equal(r7.warmGpu(),true);assert.equal(reads-r0,1,'warmGpu runs once');
+    assert.equal(R2.createPropReactions(specs,{}).warmGpu(),false,'no GPU access: nothing to warm');}
    let n=0,maxMove=0;const picks=['bench','table','crate','bike','bollard','planter','lamp','sign','net'];
    for(const kind of picks){const i=r7.specs().findIndex(s=>s.dress&&s.kind===kind&&!s.parts.some(p=>shared.has(p.attribute)));if(i<0)continue;const s=r7.specs()[i];
     const cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2,cy=s.min.y+Math.min(.6,(s.max.y-s.min.y)/2);if(r7.find(cx,cy,cz)!==i)continue;

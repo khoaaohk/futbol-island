@@ -59,7 +59,7 @@ export function nearVenue(v:FieldCollisionVenue,x:number,z:number,height:number,
  * Push `pos` out of a circle at (cx,cz) with combined radius `reach`, keeping tangential velocity.
  * Returns the approach speed into the body (≥0) or −1 when not touching.
  */
-export function pushOutCircle(pos:{x:number;z:number},vel:{x:number;z:number},cx:number,cz:number,reach:number,canMove?:(x:number,z:number)=>boolean){
+export function pushOutCircle(pos:{x:number;z:number},vel:{x:number;z:number},cx:number,cz:number,reach:number,canMove?:(x:number,z:number)=>boolean,slip=false){
  let dx=pos.x-cx,dz=pos.z-cz;const d2=dx*dx+dz*dz;
  if(d2>=reach*reach)return -1;
  let d=Math.sqrt(d2);
@@ -70,7 +70,10 @@ export function pushOutCircle(pos:{x:number;z:number},vel:{x:number;z:number},cx
  if(canMove&&!canMove(x,z))return -1;
  pos.x=x;pos.z=z;
  // Remove only the inward normal component: the slide round the player keeps its pace.
- if(into>0){vel.x+=nx*into;vel.z+=nz*into;}
+ if(into>0){vel.x+=nx*into;vel.z+=nz*into;
+  // PLAY-SNAGS2 (Dec 7 2026): a walker walking dead into a standing townsperson (Mr. Okafor by the café square) stopped: nothing was
+  // left once the inward part went. `slip` (walkers): met nearly dead-on, it steps round at half its pace, on the side it already leans.
+  if(slip){const tx=-nz,tz=nx,along=vel.x*tx+vel.z*tz;if(Math.abs(along)<.08*(into+Math.abs(along))){const sd=along<0?-1:1,k=.5*into;vel.x+=tx*sd*k;vel.z+=tz*sd*k;}}}
  return Math.max(0,into);
 }
 
@@ -89,7 +92,7 @@ export function createFieldCollision(){
 
  /** Push out of one body; on a fresh contact start a soft bump. Returns true when touching. */
  function contact(pos:{x:number;z:number},vel:{x:number;z:number},body:Bumpable,id:string,venue:FieldCollisionVenue|null,kind:'field'|'npc',cx:number,cz:number,reach:number,ride:string,fresh:boolean,canMove?:(x:number,z:number)=>boolean){
-  const pre=Math.hypot(vel.x,vel.z),into=pushOutCircle(pos,vel,cx,cz,reach,canMove);
+  const pre=Math.hypot(vel.x,vel.z),into=pushOutCircle(pos,vel,cx,cz,reach,canMove,ride==='walk');
   if(into<0)return false;
   const ud=body.root.userData;
   if(fresh&&into>=BUMP_MIN_SPEED&&clock-((ud.fieldBumpAt as number|undefined)??-Infinity)>BUMP_COOLDOWN){

@@ -33,7 +33,7 @@ import {withScatterFootprint} from './scatterFootprint';
 
 const P=Math.PI,C=H.HARB;
 type Prop=H.HarbourProp;
-const shared=(p:Z.PlazaProp):Prop=>({body:p.body,glow:p.glow,spots:p.spots,solid:p.solid});
+const shared=(p:Z.PlazaProp):Prop=>({body:p.body,glow:p.glow,spots:p.spots,solid:(p.scatterSolid??p.solid)?.map(([x,z,w,d])=>[x,z,w,d] as const)});/* play-snags: the plaza kits' colliders as before here (box form) */
 const POTS:readonly PotKind[]=['terracotta','bucket','barrel','crate','glazed','tall'];
 const PLANTS=['flowers','rosette','bushy','grass'] as const;
 const BINS=['drum','slatted','dome'] as const;

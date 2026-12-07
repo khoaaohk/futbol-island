@@ -4,7 +4,8 @@
 const fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
 /** Each fake canvas keeps the strings drawn on it (canvas.texts: the sign check names a board by its words).
  *  opts.onStep(scene, i): called at each buildTownSteps pause (i = 0, 1, ...) with the scene as built so far (the clearance check
- *  reads the meshes before the batching pass merges them). opts.search: the page's query string (`?look=comic` builds the comic look's world). */
+ *  reads the meshes before the batching pass merges them). opts.search: the page's query string (`?look=comic` builds the comic look's world).
+ *  opts.sources: { 'lib/…/file.ts': source text } loads that text in place of the file (tests/walk-regress.cjs: the live collision code). */
 async function loadIslandWorld(base=process.cwd(),opts={}){
  const T=require(path.join(base,'node_modules/three'));
  const utils=await import(path.join(base,'node_modules/three/examples/jsm/utils/BufferGeometryUtils.js'));
@@ -17,7 +18,7 @@ async function loadIslandWorld(base=process.cwd(),opts={}){
  function resolve(from,id){const p=id.startsWith('@/')?path.join(base,id.slice(2)):path.resolve(path.dirname(from),id);for(const c of [p+'.ts',p+'.tsx',path.join(p,'index.ts'),p])if(fs.existsSync(c)&&fs.statSync(c).isFile())return c;throw new Error('cannot resolve '+id+' from '+from);}
  function load(file){if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
   if(file.endsWith('.json')){m.exports=JSON.parse(fs.readFileSync(file,'utf8'));return m.exports;}
-  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React}}).outputText;
+  const src=opts.sources&&opts.sources[path.relative(base,file)];const out=ts.transpileModule(src!=null?src:fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React}}).outputText;
   vm.runInNewContext(out,{...sandbox,module:m,exports:m.exports,require:id=>id==='three'?T:id.includes('BufferGeometryUtils')?utils:(id.startsWith('.')||id.startsWith('@/'))?load(resolve(file,id)):require(require.resolve(id,{paths:[base]}))});
   return m.exports;}
  const L=rel=>load(path.join(base,rel));
