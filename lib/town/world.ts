@@ -1330,6 +1330,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // (213,-104) lands at (108,-39) after the hub shift: at (108,-35) the table sat in the middle of the 4 m plaza walk path(112,-35).
   for(const [x,z] of [[177,-96],[213,-104],[212,-92]]){if(paceDue())yield;if(x===177&&comicOn())continue;/* owner, Nov 28 2026: in the comic look the table by the kiosk (72,-31 after the hub shift) read as a stray canopy: "not needed" */table(x,z);}
   for(const x of [181,210]){if(paceDue())yield;bench(x,-90,{toward:BENCH_SQUARE});}
+  // play-snags (Dec 7 2026, tests/obstacle-pockets.cjs): Kwame's bench, turned to the square on Dec 6, left a 0.34 m slot between its
+  // south end and the table (212,-92): narrower than a walker, a notch to wedge in. A small box closes it (the scatter passes ignore it).
+  obstacles.push(withScatterFootprint({x:210.42,z:-91.075,w:.44,d:.45},null));
 
 
   shift(hubStart,-105,65);if(paceDue())yield;

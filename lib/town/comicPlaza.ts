@@ -27,8 +27,12 @@ export type PlazaRegion=Exclude<keyof typeof PLAZA_ATLAS,'w'|'h'>;
 export type SignQuad={r:PlazaRegion;w:number;h:number;x:number;y:number;z:number;yaw?:number;tilt?:number};
 export type GlowAt={x:number;y:number;z:number;r:number;halo?:number};
 export type PlazaProp={body:Kit;glow?:Kit;warm?:boolean;signs?:readonly SignQuad[];spots?:readonly GlowAt[];
- /** colliders in the prop's frame: [dx, dz, w, d] */
- solid?:readonly (readonly [number,number,number,number])[]};
+ /** colliders in the prop's frame: [dx, dz, w, d], or [dx, dz, w, d, 1] for a ROUND one (cornerRadius = half its size; not grown by
+  *  the prop's yaw, slid round by stepPlayer). play-snags Dec 7 2026: the round fountain was a 5 m square, the drum pillar a turned
+  *  square and the curved bench four turned squares (a 1.26 m staircase of notches 0.35 m proud of the seat): walkers stuck in them. */
+ solid?:readonly (readonly [number,number,number,number,number?])[];
+ /** the colliders this prop had before play-snags (same frame): the seeded scatter passes keep clearing these (scatterFootprint.ts) */
+ scatterSolid?:readonly (readonly [number,number,number,number])[]};
 /** Club colour sets (ours): [main, second, dark]. */
 export const CLUB_SETS=[[K.teal,K.cream,K.tealD],[K.coral,K.cream,'#b85a44'],[K.navy,K.yellow,'#274c70'],[K.yellow,K.navy,'#d4a52c'],[K.sea,K.white,K.navy]] as const;
 export const PLAZA_PAINT={stone:'#d9cdb8',stoneD:'#b8a98f',stoneL:'#f3ead6',iron:'#3f4650',ink:'#2c2433',water:'#7fd0de',waterL:'#c9eef2',waterD:'#5fb0c4',gold:'#e8b23c',goldD:'#c08a2a',
@@ -137,18 +141,20 @@ export function firstTouchFountain(seed:number):PlazaProp{const b=kb(),R=2.6,[c1
  b.kit(bootKit(C.gold,C.goldD,K.navy),0,1.66,-1.12,0,1.75,-.42);b.kit(football(.5,K.navy),0,4.0,.82);
  // lectern + plaque backing
  const P=FOUNTAIN.plaque;b.box(.5,.5,.3,C.stone,0,.25,P.z).box(1.1,.06,.5,C.stoneD,0,P.y-.03,P.z,P.tilt+PI/2).box(1.02,.05,.42,K.navy,0,P.y-.012,P.z+.008,P.tilt+PI/2);
- return {body:b.done(),signs:[{r:'plaque',w:P.w,h:P.h,x:0,y:P.y+.02,z:P.z+.03,yaw:0,tilt:P.tilt}],solid:[[0,0,R*2-.2,R*2-.2],[0,P.z,1.1,.5]]};}
+ return {body:b.done(),signs:[{r:'plaque',w:P.w,h:P.h,x:0,y:P.y+.02,z:P.z+.03,yaw:0,tilt:P.tilt}],solid:[[0,0,R*2-.2,R*2-.2,1],[0,P.z-.3,1.1,1.1]]/* the plaque's box reaches back to the basin: no 0.5 m slot between them */,scatterSolid:[[0,0,R*2-.2,R*2-.2],[0,P.z,1.1,.5]]};}
 
 // ------------------------------------------------------------------------------------------------------------ furniture
 /** A curved slatted bench on a circle of `radius` (the kit's origin is the circle's centre; the bench sits at +z and faces the
  *  centre), `arc` radians long: three seat slats, two back slats, iron legs, scrolled ends. 5 paints. */
-export function curvedBench(seed:number,radius=4.9,arc=.8):PlazaProp{const b=kb(),n=Math.max(4,Math.round(radius*arc/.5)),paint=pick([K.wood,K.teal,K.coral,K.woodL,K.navy],seed,1),da=arc/n,solid:[number,number,number,number][]=[];
+export function curvedBench(seed:number,radius=4.9,arc=.8):PlazaProp{const b=kb(),n=Math.max(4,Math.round(radius*arc/.5)),paint=pick([K.wood,K.teal,K.coral,K.woodL,K.navy],seed,1),da=arc/n,solid:[number,number,number,number,number][]=[],scatterSolid:[number,number,number,number][]=[];
  for(let i=0;i<n;i++){const a=-arc/2+(i+.5)*da,at=(r:number):[number,number]=>[Math.sin(a)*r,Math.cos(a)*r];
   for(const [r,y,h,d] of [[radius-.17,.46,.045,.14],[radius,.46,.045,.14],[radius+.17,.47,.045,.14],[radius+.3,.72,.12,.04],[radius+.33,.9,.12,.04]] as const){const [x,z]=at(r);b.box((r+.02)*da+.012,h,d,paint,x,y,z,0,a);}
   if(i%2===0||i===n-1){const [x,z]=at(radius+.03);b.box(.06,.44,.5,C.iron,x,.22,z,0,a);const [bx,bz]=at(radius+.32);b.box(.05,.55,.05,C.iron,bx,.7,bz,0,a);}
-  if(i%2===0){const [x,z]=at(radius);solid.push([x,z,.9,.9]);}}
+  // one round collider per segment over the seat + backrest (radius-.24 .. radius+.4), 0.5 m apart: a smooth arc the walker slides along
+  {const [x,z]=at(radius+.08);solid.push([x,z,.7,.7,1]);}
+  if(i%2===0){const [x,z]=at(radius);scatterSolid.push([x,z,.9,.9]);}}
  for(const s of [-1,1]){const a=s*arc/2,x=Math.sin(a),z=Math.cos(a);b.box(.06,.05,.5,C.iron,x*(radius+.05),.66,z*(radius+.05),0,a);b.cyl(.05,.05,.07,K.yellow,x*(radius-.2),.66,z*(radius-.2),6);}
- return {body:b.done(),solid};}
+ return {body:b.done(),solid,scatterSolid};}
 export const KIOSK={w:2.6,d:2,fascia:{w:2.5,h:.35,y:2.6,z:1.075},news:{w:.7,h:.3,y:.62,z:1.025}} as const;
 /** "The Back Page": a newspaper / snack kiosk. Board walls with corner posts, a lit hatch full of magazines, a counter with paper
  *  stacks and a sweets jar, a striped awning, a name fascia, a stepped roof with a football finial, magazine racks on both sides,
@@ -174,7 +180,7 @@ export function newsKiosk(seed:number):PlazaProp{const b=kb(),g=kb(),W=KIOSK.w,D
  for(const s of [-1,1])g.kit(bulb(seed+s,true),s*.85,2.12,D/2+.62);
  const F=KIOSK.fascia,N=KIOSK.news;
  return {body:b.done(),glow:g.done(),signs:[{r:'fascia',w:F.w,h:F.h,x:0,y:F.y,z:F.z,yaw:0},{r:'news1',w:N.w,h:N.h,x:-.48,y:N.y,z:N.z+.012},{r:'news2',w:N.w,h:N.h,x:.48,y:N.y,z:N.z+.012}],
-  spots:[{x:0,y:2.1,z:D/2+.7,r:4.2,halo:.5}],solid:[[0,.1,W+.2,D+.5],[W/2+.7,D/2+.1,.4,.4]]};}
+  spots:[{x:0,y:2.1,z:D/2+.7,r:4.2,halo:.5}],solid:[[0,.1,W+.2,D+.5],[W/2+.45,D/2+.1,.9,.4]]/* play-snags: the spinner's box reaches back to the kiosk (was a 0.4 m slot) */,scatterSolid:[[0,.1,W+.2,D+.5],[W/2+.7,D/2+.1,.4,.4]]};}
 /** A café table set: a round table with a setting, two or three bistro chairs turned to it, sometimes a parasol. */
 export function cafeSet(seed:number,shade=true):PlazaProp{const b=kb(),n=rnd(seed,1)>.45?3:2,a0=rnd(seed,2)*6.28;
  b.kit(roundTable(seed,.44));b.kit(tableSetting(seed+1),0,.74,0,a0);if(shade)b.kit(parasol(seed+2,1.35,2.4));
@@ -253,7 +259,7 @@ export function noticePillar(seed:number):PlazaProp{const b=kb(),[c1,c2,cd]=pick
   if(i%2===0){signs.push({r:(['poster1','poster2','poster3','poster4'] as const)[i/2],w:PILLAR.poster.w,h:PILLAR.poster.h,x:sx*(ap+.012),y:PILLAR.poster.y,z:sz*(ap+.012),yaw:a});b.add(new T.PlaneGeometry(.2,.26),pick(bills,seed,i),sx*(ap+.008)+sz*.12,.82,sz*(ap+.008)-sx*.12,0,a,(rnd(seed,i)-.5)*.2);}
   else{b.add(new T.PlaneGeometry(.42,.56),pick(bills,seed,i+3),sx*(ap+.008),1.72,sz*(ap+.008),0,a,(rnd(seed,i)-.5)*.12);b.add(new T.PlaneGeometry(.3,.1),K.ink,sx*(ap+.012),1.84,sz*(ap+.012),0,a,(rnd(seed,i)-.5)*.12);
    b.add(new T.CircleGeometry(.11,8),K.white,sx*(ap+.012),1.62,sz*(ap+.012),0,a);b.add(new T.PlaneGeometry(.36,.4),pick(bills,seed,i+9),sx*(ap+.008),1.02,sz*(ap+.008),0,a,(rnd(seed,i+5)-.5)*.2);}}
- return {body:b.done(),signs,solid:[[0,0,1.5,1.5]]};}
+ return {body:b.done(),signs,solid:[[0,0,1.5,1.5,1]],scatterSolid:[[0,0,1.5,1.5]]};}
 export const STAND_BOARD={w:.56,h:.84,y:.86} as const;
 /** A standing sign board (both faces carry the same lettering region): feet, a painted frame, a ball on top. */
 export function standBoard(seed:number,region:PlazaRegion='board1'):PlazaProp{const b=kb(),S=STAND_BOARD,[c1]=pick(CLUB_SETS,seed,1);
