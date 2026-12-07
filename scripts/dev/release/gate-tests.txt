@@ -93,3 +93,6 @@ xs-nostepup
 prop-reactions
 # firstvisit2 (Dec 6 2026): lag_fv2 (DARK) first-visit card frames + download-phase warm, sc: labels
 firstvisit2
+
+# walk-start (Dec 7 2026): the first-ever session starts on the ground (lib/town/walkStart.ts); the browser row is ground-start.cjs (gate.cjs)
+walk-start

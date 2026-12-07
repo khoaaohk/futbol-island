@@ -110,6 +110,8 @@ import {ensureStarterKit} from '@/lib/town/backpackStore';
 import {WELCOME_GO,actWelcome,type WelcomeGo} from '@/lib/welcome/act';
 import {GO_PARAM,parseGo} from '@/lib/play/deepLink';
 import {shouldShowIslandOnboarding} from '@/lib/town/onboarding';
+import {WALK_START_YAW,isFirstEverSession,shouldWalkStart} from '@/lib/town/walkStart';
+import {hasProgress} from '@/lib/saves/snapshot';
 import {countPathLaunch} from '@/lib/analytics/learnEvents';// Paths format share (Oct 9 2026): a map increment per launch
 import {LEARNING_LAUNCH} from '@/lib/town/learningProgress';
 import {journeyById,type LearningId} from '@/lib/town/learningJourneys';
@@ -353,6 +355,8 @@ const INITIAL_FLIGHT_HEIGHT=28;
 type Input = {charging?:boolean;shotPower?:number;x:number;z:number;sprint:boolean;kick:boolean;juggle:boolean};
 export default function Island({returningFromArcade=false,openArcadePacks=false}:{returningFromArcade?:boolean;openArcadePacks?:boolean}={}) {
   const initialSpawn=returningFromArcade?ARCADE_DOOR:INITIAL_SPAWN;
+  /* walk-start (owner Dec 7 2026, lib/town/walkStart.ts): a device's first-ever session starts on the ground at the square spawn, walking (jetpack free as always); `&walkstart=0` = the old jetpack arrival */
+  const walkStartRef=useRef<boolean|null>(null);if(walkStartRef.current===null)walkStartRef.current=typeof window!=='undefined'&&shouldWalkStart({search:window.location.search,returning:returningFromArcade,firstEver:()=>isFirstEverSession(k=>localStorage.getItem(k),()=>hasProgress(new Proxy({},{get:(_,k)=>typeof k==='string'?localStorage.getItem(k):null})))});const walkStart=walkStartRef.current;
   const [videoPlaying,setVideoPlaying]=useState(false);
   const [talkingNpc,setTalkingNpc]=useState<NpcDefinition|null>(null),[conversationOpen,setConversationOpen]=useState(false);
   const [nearbyNpc,setNearbyNpc]=useState<NpcDefinition|null>(null),nearbyNpcRef=useRef<NpcDefinition|null>(null);
@@ -492,7 +496,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   useEffect(()=>{if(!keepUps||keepUps.live)return;const t=setTimeout(()=>setKeepUps(null),keepUpLinger(!!keepUps.newBest));return()=>clearTimeout(t);},[keepUps]);
   const [parachuting,setParachuting]=useState(false),parachutingRef=useRef(false);
   const [skyJuggling,setSkyJuggling]=useState(false),skyJugglingRef=useRef(false);
-  const [rideMode,setRideMode]=useState<TravelMode>(returningFromArcade?'walk':'jetpack'),rideRef=useRef<TravelMode>(returningFromArcade?'walk':'jetpack');
+  const [rideMode,setRideMode]=useState<TravelMode>(returningFromArcade||walkStart?'walk':'jetpack'),rideRef=useRef<TravelMode>(returningFromArcade||walkStart?'walk':'jetpack');
   const pendingRide=useRef<TravelMode|null>(null),cancelLanding=useRef(false);
   const nearbyTruck=useRef<number|null>(null),requestedTruck=useRef<number|null>(null),truckExitRequested=useRef(false),truckBoostRequested=useRef(false),truckHonkRequested=useRef(false);
   const [truckRiding,setTruckRiding]=useState(false);
@@ -797,7 +801,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     setMapFootprints({roads:world.roads,buildings:world.buildings});
     yield;const liveKnockout=createLiveKnockout(scene);
     disposers.add(()=>liveKnockout.dispose());
-    yield;seg('player');const player=createPlayer('you','home',true,true);player.setShirtNumber(DEFAULT_PLAYER_NUMBER);player.setBeanLook(beanLookFor(customizationRef.current),playerOutfit(customizationRef.current));player.setProfile(profileFor('you',0));player.setDribbleFeel?.(true);scene.add(player.root);player.root.scale.setScalar(1.12);player.root.name='main-character';player.root.rotation.y=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));const characterGlow=createCharacterGlow(player.root,{comic:comicOn()});
+    yield;seg('player');const player=createPlayer('you','home',true,true);player.setShirtNumber(DEFAULT_PLAYER_NUMBER);player.setBeanLook(beanLookFor(customizationRef.current),playerOutfit(customizationRef.current));player.setProfile(profileFor('you',0));player.setDribbleFeel?.(true);scene.add(player.root);player.root.scale.setScalar(1.12);player.root.name='main-character';player.root.rotation.y=departure?.yaw??(returningFromArcade?0:walkStart?WALK_START_YAW:Math.atan2(16,33));const characterGlow=createCharacterGlow(player.root,{comic:comicOn()});
     disposers.add(()=>{characterGlow.dispose();player.dispose();});
     const characterRay=new T.Raycaster();let hoverPoint:T.Vector2|null=null,characterHovered=false;
     const ferryGlow=createBuildingGlow(world.ferry,8.3,17.3,4.8,'ferry');
@@ -941,7 +945,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const stairRidePose={height:0,pitch:0},slopeRidePose={height:0,pitch:0,roll:0},slopeGrad={gx:0,gz:0};
     // The Bug squad's catch stage (Oct 21 2026, lib/graphics/catchStage.ts): it borrows the rig and draws with the island's renderer.
     jobs.setStagePorts({player,renderer,scene,host:()=>host.current});
-    yield;seg('vehicle');const vehicle=createVehicle();scene.add(vehicle.root);/* Oct 20 2026: the always-worn backpack (backpack.ts) morphs into the classic jet */const backpack=createBackpack();backpack.attach(player.root);jobs.setBackpack({socket:backpack.sockets.sideRight,morph:()=>backpack.morph});wildBugs.setCamera(camera);/* bug-polish: the net rests on the pack's side socket while riding; the swarm spawns bugs out of the camera's view */backpack.setKit(playerOutfit(customizationRef.current));vehicle.setBackpackJet(true);const knockFace=createKnockdownFace(e=>player.setExpression(e));vehicle.root.scale.setScalar(1.12);let appliedCustomization:CharacterCustomization|null=null,appliedGear:IslandGear|null=null;let appliedTeamLook=false;let previousRide:TravelMode=rideRef.current;let arrivalFacing:number|undefined=departure?.yaw??(returningFromArcade?0:Math.atan2(16,33));
+    yield;seg('vehicle');const vehicle=createVehicle();scene.add(vehicle.root);/* Oct 20 2026: the always-worn backpack (backpack.ts) morphs into the classic jet */const backpack=createBackpack();backpack.attach(player.root);jobs.setBackpack({socket:backpack.sockets.sideRight,morph:()=>backpack.morph});wildBugs.setCamera(camera);/* bug-polish: the net rests on the pack's side socket while riding; the swarm spawns bugs out of the camera's view */backpack.setKit(playerOutfit(customizationRef.current));vehicle.setBackpackJet(true);const knockFace=createKnockdownFace(e=>player.setExpression(e));vehicle.root.scale.setScalar(1.12);let appliedCustomization:CharacterCustomization|null=null,appliedGear:IslandGear|null=null;let appliedTeamLook=false;let previousRide:TravelMode=rideRef.current;let arrivalFacing:number|undefined=departure?.yaw??(returningFromArcade?0:walkStart?WALK_START_YAW:Math.atan2(16,33));
     disposers.add(()=>{vehicle.dispose();backpack.dispose();});
     const npcs=Array.from({length:2},(_,i)=>{const rig=createPlayer('local'+i,i%2?'away':'home');rig.setShirtNumber(i?4:8);const dress=sideGameDress('local'+i,i%2?'away':'home',i?4:8);rig.setBeanLook(dress.look,dress.outfit);scene.add(rig.root);return rig;});
     disposers.add(()=>{npcs.forEach(r=>r.dispose());});
@@ -1417,7 +1421,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const landingMarker=createLandingMarker();scene.add(landingMarker.root);
     disposers.add(()=>landingMarker.dispose());
     let landingPreview:{x:number;z:number}|null=null,previewX=Infinity,previewZ=Infinity,previewAge=1;
-    const flight={cruiseHeight:departure?.ride==='jetpack'?departure.flightHeight:INITIAL_FLIGHT_HEIGHT,height:departure?.flightHeight??(returningFromArcade?fieldSurfaceHeight(location.x,location.z):INITIAL_FLIGHT_HEIGHT),takeoffTime:1.05,startHeight:fieldSurfaceHeight(location.x,location.z),landTime:-1,landHeight:0,landing:null as {x:number;z:number}|null};
+    const flight={cruiseHeight:departure?.ride==='jetpack'?departure.flightHeight:INITIAL_FLIGHT_HEIGHT,height:departure?.flightHeight??(returningFromArcade||walkStart?fieldSurfaceHeight(location.x,location.z):INITIAL_FLIGHT_HEIGHT),takeoffTime:1.05,startHeight:fieldSurfaceHeight(location.x,location.z),landTime:-1,landHeight:0,landing:null as {x:number;z:number}|null};
     saveArcadeDeparture.current=()=>saveIslandReturnPosition({version:1,x:location.x,z:location.z,yaw:player.root.rotation.y,ride:rideRef.current,flightHeight:flight.height,camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z}});
     disposers.add(()=>{saveArcadeDeparture.current=()=>{};});
     // Summit Isle activities (lib/graphics/summitActivities.ts): built on demand; idle = a few comparisons per frame.
