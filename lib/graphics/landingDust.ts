@@ -32,6 +32,6 @@ export function createLandingDust(){
     const t=Math.min(1,(fx?fxStep(p.age):p.age)/LIFE),grow=fx?p.size*(t<.18?.45+t*4.2:1.2*(1-(t-.18)/.82*(t-.18)/.82)):p.size*(.5+1.1*t)*(1-t*t);
     M.compose(P.set(p.x,p.y,p.z),fx?Q.setFromAxisAngle(Z,fxRoll(i)*.4):Q.identity(),S.set(grow,grow*(fx?.8:.7),grow));mesh.setMatrixAt(i,M);}
    mesh.instanceMatrix.needsUpdate=true;material.opacity=.7;
-   if(!any||live<=0){mesh.visible=false;live=0;}},
+   if(!any||live<=0){/* audit 3: no instance keeps a scale inside the hidden mesh */M.makeScale(0,0,0);for(let i=0;i<PUFFS;i++){puffs[i].age=LIFE;mesh.setMatrixAt(i,M);}mesh.visible=false;live=0;}},
   dispose(){mesh.removeFromParent();geometry.dispose();material.dispose();mesh.dispose();}};
 }
