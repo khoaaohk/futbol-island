@@ -161,9 +161,9 @@
  *   stationpre  (PLAY-SNAGS2 Dec 7 2026, DARK; `&lag_stationpre=1`) the beachpre prep (programs + textures issued and settled behind the
  *               pill, after the pack hold) for EVERY Island Line station trip (`station-*`, e.g. South station), not only the beach ones.
  *               Beacon `tp:<station> h.. p.. k.. m.. w.. l.. f..` (bp: fields). For the XS's 2.4-3.1 s South-station frame (`area:travel st-south`).
- *   kickwarm    (play-snags Dec 7 2026, ON; `=0` = off) ~3 s after game:interactive (calm queue) the landing-dust puff is drawn once with every
+ *   kickwarm    (play-snags Dec 7 2026, ON; `=0` = off) 2 s after game:interactive (own timer, not the calm queue) the landing-dust puff is drawn once with every
  *               instance at scale 0 and one 3-float GPU read-back + identical write-back is done on a dress chunk buffer: the first kick's
- *               first-use cost (real XS: one 427 ms GPU frame in 1 of 3 sessions) is paid while standing. Beacon `kick:warm d<0|1> g<0|1>`.
+ *               first-use cost (real XS: one 427 ms GPU frame in 1 of 3 sessions) is paid while standing. Beacon `kick:warm d<0|1> g<0|1> t<ms>` (+ `kick:warm2 .. n<tries>` when the GPU part waited).
  */
 import {strongIphonePage,xsClassPage} from './graphics/pxClass';
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'shore'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt'|'noblock'|'loadwarm'|'swimhole'|'nightwarm'|'texpar'|'eagerpace'|'townslice'|'eagergap'|'packfast'|'mureturn'|'warmmiss'|'trainsmooth'|'load2'|'fps60'|'fishactive'|'swimres'|'essready'|'warmpace'|'calmsplit'|'warmtrim'|'chunkwave'|'fishres'|'stadpre'|'beachpre'|'dlarea'|'tabpx'|'roomslice'|'ink'|'fv2'|'kickwarm'|'stationpre'|'nostepup';
