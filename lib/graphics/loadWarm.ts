@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {fv2DlBudget} from './firstVisit2';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
+import {nbMarkReady} from './noBlockPrograms';import {fv2DlBudget,fv2Log,FV2_LOG_SC} from './firstVisit2';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -119,7 +119,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
  /* coldfreeze lag_warmpace (lib/graphics/coldFreeze.ts): the tier-B pace after the hold; p5 = the per-5 s log window */
  const capMs=opts.capMs??lwCapQuery()??LW_CAP_MS,essA=opts.essA??essReadyOn();/* coldfreeze: &lw_cap=<ms>; essready: beach finds + backpack in tier A */
- const pace=opts.pace===undefined?warmPace():opts.pace,frontMs=opts.frontMs??(pace==='front'?warmPaceFrontMs():0);let dlSaid=false,paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
+ const pace=opts.pace===undefined?warmPace():opts.pace,frontMs=opts.frontMs??(pace==='front'?warmPaceFrontMs():0);const lwpLog=fv2Log();let lwpSaid=0,dlSaid=false,paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
  let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
  /* lag_warmtrim (lib/graphics/warmTrim.ts): the first-draw table (log), the parked class-b items, the approach queue qR */
  const trim=opts.trim===undefined?warmTrim():opts.trim,trimOn=trim==='1'||trim==='2'||trim==='3',wtBudget=opts.wtBudget??(trim==='2'?wtBudgetMs():trim==='3'?wtBudgetMs(undefined,WT_BUDGET3_MS):0);
@@ -169,6 +169,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   finally{try{if(renderer.getRenderTarget()!==prev)renderer.setRenderTarget(prev);}catch{}}
   const after=progsOf(renderer),made=after.length>b?after.slice(b):[];
   for(const p of made){stats.issued++;watchProg(p,it.tierA,true);}
+  if(made.length&&lwpLog&&curMode==='play'&&lwpSaid<FV2_LOG_SC){lwpSaid++;beacon(`lwp:${made.map(p=>p.name||'?').join(',').slice(0,48)} ${(it.o.name||'-').slice(0,24)}`);}/* lag_fv2 / fv2_log: names the play-time background links (labels only) */
   if(trim&&made.length)wtNote(made,it);
   if(!it.screen){for(const m of matsOf(it.o)){let cp:Prog|undefined;try{cp=renderer.properties.get(m)?.currentProgram;}catch{}if(cp&&!made.includes(cp))watchProg(cp,it.tierA,false);}}
   return made.length;
