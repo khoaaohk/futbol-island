@@ -50,7 +50,7 @@ const S=loadTs('lib/town/lastSpot.ts');
   r=await S.decideLastSpot({saved,urls:null,has:async()=>true});assert.equal(r.why,'noview');
   const t0=Date.now();r=await S.decideLastSpot({saved,urls:['a'],has:()=>new Promise(res=>setTimeout(()=>res(true),400)),timeoutMs:150});
   assert.equal(r.why,'timeout');assert.ok(Date.now()-t0<300,'bounded by the timeout');
-  assert.equal(S.LAST_SPOT_DECIDE_MS,150);
+  assert.equal(S.LAST_SPOT_DECIDE_MS,600,'cold first Cache Storage use measured 238-271 ms on WebKit');
  });
  await ok('4 page state: not armed = square; armed + returning + cached = resume; Town locks; a pending decision locked = square',async()=>{
   S._resetLastSpot();let st=mem({'fi2-welcome-v1':'1','fi2-last-spot-v1':rec()});

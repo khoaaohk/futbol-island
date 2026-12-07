@@ -20,7 +20,11 @@ export const LAST_SPOT_MAX_AGE_MS=30*864e5;
 /** A save stamped later than now by more than this (a clock moved back) is not trusted. */
 export const LAST_SPOT_SKEW_MS=10*60e3;
 export const LAST_SPOT_SAVE_MS=5000;
-export const LAST_SPOT_DECIDE_MS=150;
+/** The cache check's bound. Measured (Dec 7, cold PROCESS + warm cache, :9997): the FIRST Cache Storage use after a browser start costs
+ *  238-271 ms on WebKit (iPhone 13 profile) and ~250 ms once on desktop Chrome (the store opening), then 1-4 ms; 150 ms timed out on
+ *  4 of 6 first iPhone loads. That opening is paid by the title prefetch's first cache read anyway (it then finds the store open), so
+ *  the bound only caps a hung store: 600 ms (a timeout = the square). */
+export const LAST_SPOT_DECIDE_MS=600;
 export const LAST_SPOT_NUDGE_M=5;
 /** The town-square spawn (Town.tsx INITIAL_SPAWN). */
 export const SQUARE_START={x:103,z:-20} as const;
