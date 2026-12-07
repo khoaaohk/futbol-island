@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
+import {nbMarkReady} from './noBlockPrograms';import {fv2DlBudget} from './firstVisit2';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -119,7 +119,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  let disposed=false,tickNo=0,lastTick=-1e9,lastIssueAt=-1e9,backoffUntil=-1e9,holdStart=-1,holdEnd=-1,doneSaid=false,started=false,warmSamples=0,warmHits=0;
  /* coldfreeze lag_warmpace (lib/graphics/coldFreeze.ts): the tier-B pace after the hold; p5 = the per-5 s log window */
  const capMs=opts.capMs??lwCapQuery()??LW_CAP_MS,essA=opts.essA??essReadyOn();/* coldfreeze: &lw_cap=<ms>; essready: beach finds + backpack in tier A */
- const pace=opts.pace===undefined?warmPace():opts.pace,frontMs=opts.frontMs??(pace==='front'?warmPaceFrontMs():0);let paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
+ const pace=opts.pace===undefined?warmPace():opts.pace,frontMs=opts.frontMs??(pace==='front'?warmPaceFrontMs():0);let dlSaid=false,paused=false,playFrames=0,stillSince=-1,frontStart=-1,frontIssued0=0,p5At=-1,p5I=0,p5C=0;
  let frameLen=-1,lateNames=new Set<string>(),scanStack:T.Object3D[]=[],scanAt=-1e9,idleArmed=false,pwMax=0,pwAt=t0;
  /* lag_warmtrim (lib/graphics/warmTrim.ts): the first-draw table (log), the parked class-b items, the approach queue qR */
  const trim=opts.trim===undefined?warmTrim():opts.trim,trimOn=trim==='1'||trim==='2'||trim==='3',wtBudget=opts.wtBudget??(trim==='2'?wtBudgetMs():trim==='3'?wtBudgetMs(undefined,WT_BUDGET3_MS):0);
@@ -215,8 +215,8 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(d>LW_SLOW_POLL_MS){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;break;}}
   stats.inFlight=inFlight.length;
  };
- const issueRound=(t:number,k:number,sliceMs:number)=>{
-  const end=t+sliceMs,cap=backoff(t)?LW_BACKOFF_IN_FLIGHT:LW_MAX_IN_FLIGHT;let made=0;
+ const issueRound=(t:number,k:number,sliceMs:number,capIn?:number)=>{
+  const end=t+sliceMs,cap=capIn??(backoff(t)?LW_BACKOFF_IN_FLIGHT:LW_MAX_IN_FLIGHT);let made=0;
   while(made<k&&inFlight.length<cap&&now()<end){const it=qA.shift()??nextB();if(!it)break;const m=compileItem(it);if(m>0){made+=m;lastIssueAt=now();}}
   stats.inFlight=inFlight.length;
  };
@@ -252,7 +252,9 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(mode==='play'&&pace==='slow'){k=playFrames%WP_SLOW_EVERY===0&&dt!==undefined&&dt<=WP_SLOW_BEAT_MS&&inFlight.length<WP_SLOW_IN_FLIGHT?1:0;}// one program per N frames, after an on-beat frame, few compiling
    else if(mode==='play'&&pace==='idle'){k=stillSince>=0&&t-stillSince>=WP_IDLE_STILL_MS&&(dt===undefined||dt<=LW_PLAY_BUSY_MS)?k:0;}// only while the player stands still
    if(paused)k=0;
-   if(k>0)issueRound(now(),k,mode==='title'?LW_TITLE_SLICE_MS:mode==='play'?LW_PLAY_SLICE_MS:LW_SLICE_MS);
+   /* lag_fv2 dl (lib/graphics/firstVisit2.ts): after the tap, before the hold: the download is network time, link faster (off: null) */const dl=fv2DlBudget(stats.tapIssued>=0,holdStart>=0,mode);
+   if(dl&&k>0){if(!dlSaid){dlSaid=true;beacon(`fv2:dl ${stats.complete}/${stats.issued} q ${qA.length+qF.length+qB.length}`);}issueRound(now(),dl.k,dl.sliceMs,dl.cap);}
+   else if(k>0)issueRound(now(),k,mode==='title'?LW_TITLE_SLICE_MS:mode==='play'?LW_PLAY_SLICE_MS:LW_SLICE_MS);
    if(t-pwAt>10000&&pwMax>0){pwAt=t;beacon(`lw:poll max ${Math.round(pwMax)} slow ${stats.slowPolls} n ${stats.polls}`);pwMax=0;}
    maybeDone();
   },

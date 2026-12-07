@@ -70,7 +70,7 @@ const progStep=()=>{if(lw)try{lw.tick(paceIdle()?'title':'load');}catch{/* best 
  * PROG_RECIPES' tier A. Plus the upload gate's override (13 Pro Max: `nb:first upload-override 500-1000 out` on the TITLE page): linked in
  * the background at the renderer's creation, with the gate's own key (empty scene, a render target, ortho camera).
  */
-function essTitleFirst():T.Object3D[]{const out:T.Object3D[]=[];
+export function essTitleFirst():T.Object3D[]{/* also lag_fv2 pre (Town: drawn in the last prime slice) */const out:T.Object3D[]=[];
  try{const bf=WARM_MISS_RECIPES.find(r=>r.id==='beach-finds');if(bf)out.push(...bf.make());}catch{/* links later */}
  try{const b=createBackpack() as unknown as {root?:T.Object3D};if(b&&b.root)out.push(b.root);}catch{/* links later */}
  try{const g=new T.Mesh(new T.BoxGeometry(1,1,1),gashaponGlassMaterial());g.name='gashapon-glass';out.push(g);}catch{/* links later */}// ROUND 3: the Arcade street's gashapon glass (XS: 1.4-2.4 s first use on the walk)

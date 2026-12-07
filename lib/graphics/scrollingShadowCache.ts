@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import {fv2Log,FV2_LOG_SC} from './firstVisit2';import {beacon as fv2Beacon} from '../loadBeacon';
 /**
  * Comic look heat saving 1 (Nov 29 2026, SHADOW-CACHE-NOV29.md): static shadow reuse that keeps working while the player walks,
  * rides and turns (the older `staticShadowCache.ts` only helps a desktop camera at rest; the shipped look keeps using it).
@@ -41,7 +41,7 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
   statics=next;proxies=nextProxies;for(const o of [...statics,...proxies])o.layers.enable(STATIC_LAYER);childCount=scene.children.length;if(!same){force=true;stats.rescans++;}}
  const buildCamera=new T.PerspectiveCamera();buildCamera.layers.set(STATIC_LAYER);
  const stats={hits:0,builds:0,skipped:0,rescans:0,fallbacks:0,fallbackWhy:'',reasons:{} as Record<string,number>,lastBuildMs:0,offset:[0,0]};
- let running=true,cache:T.WebGLRenderTarget|null=null,key:Key|null=null,force=true;
+ let running=true,cache:T.WebGLRenderTarget|null=null,key:Key|null=null,force=true;const scLog=fv2Log();let scSaid=0;
  let cacheX=0,cacheY=0,depthNear=0,depthFar=0,pad=0,appBias:number|null=null,lastBias=NaN;
  const dir=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),basis=new T.Matrix4(),yUp=new T.Vector3(0,1,0);
  const invalidate=()=>{force=true;};renderer.domElement.addEventListener('webglcontextrestored',invalidate);
@@ -103,7 +103,7 @@ export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scen
   else if(lightDepth+cam.near<depthNear||lightDepth+cam.far>depthFar)why='depth';
   else if(Math.abs(ix)>pad||Math.abs(iy)>pad)why='walk';
   else if(Math.abs(ox-ix)>1e-3||Math.abs(oy-iy)>1e-3)why='subtexel';
-  if(why){reason(why);build(sm,lights,world,camera,map,lightDepth);key={n,l:cam.left,r:cam.right,t:cam.top,b:cam.bottom,dx:dir.x,dy:dir.y,dz:dir.z,sig};force=false;
+  if(why){reason(why);build(sm,lights,world,camera,map,lightDepth);if(scLog&&scSaid<FV2_LOG_SC){scSaid++;try{fv2Beacon(`sc:${why} ${Math.round(stats.lastBuildMs)}`);}catch{}}/* lag_fv2 / fv2_log: names the cache builds (labels only) */key={n,l:cam.left,r:cam.right,t:cam.top,b:cam.bottom,dx:dir.x,dy:dir.y,dz:dir.z,sig};force=false;
    return draw(this,lights,world,camera,map,lightDepth,pad,pad);}
   return draw(this,lights,world,camera,map,lightDepth,pad+ix,pad+iy);
  };
