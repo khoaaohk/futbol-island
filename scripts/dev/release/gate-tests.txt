@@ -98,3 +98,6 @@ firstvisit2
 walk-dead-on
 obstacle-pockets
 walk-regress
+
+# walk-start (Dec 7 2026): the first-ever session starts on the ground (lib/town/walkStart.ts); the browser row is ground-start.cjs (gate.cjs)
+walk-start

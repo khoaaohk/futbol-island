@@ -65,6 +65,14 @@ L.run('gate', async () => {
   }
   // the REQUIRED fly-around (island-presence.cjs): no --base = no pass
   const partial = !!c.str('only', '') && !pick.includes('island-presence');
+  // walk-start (Dec 7 2026): the new-player row: a fresh profile starts on the ground in walk mode at the square (desktop + iPhone);
+  // returning + &walkstart=0 keep the jetpack arrival (ground-start.cjs). Needs --base like the presence flight; runs before it.
+  if ((!partial || pick.includes('ground-start')) && c.str('base', '')) {
+    const t = Date.now(), r = cp.spawnSync(process.execPath, [path.join(__dirname, 'ground-start.cjs'), c.str('base'), '--profiles=desktop,iphone'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 24, timeout: 30 * 60 * 1000 });
+    const out = (r.stdout || '') + (r.stderr || ''), s = +((Date.now() - t) / 1000).toFixed(1), status = r.status === 0 ? 'PASS' : 'FAIL';
+    res.push({ name: 'ground-start', status, s, out: status === 'FAIL' ? out.split('\n').slice(-12).join('\n') : undefined });
+    console.log(`${status} ground-start ${s}s`); for (const l of out.split('\n').filter(l => /^  \S+ \S+ (PASS|FAIL)/.test(l))) console.log('    ' + l.slice(0, 240));
+  }
   if (!partial) {
     const base = c.str('base', ''), t = Date.now();
     if (!base) { res.push({ name: 'island-presence', status: 'FAIL', s: 0, out: 'island-presence is required: pass --base=<served build> (e.g. http://localhost:9672)' }); console.log('FAIL island-presence 0s (no --base: the fly-around check is required)'); }
