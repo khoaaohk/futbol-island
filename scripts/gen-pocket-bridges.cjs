@@ -26,7 +26,7 @@ const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2;
   if(oz1-oz0>.05&&!(ox1-ox0>.05)){x0=Math.min(A.x1,B.x1)-E;x1=Math.max(A.x0,B.x0)+E;z0=oz0;z1=oz1;}
   else if(ox1-ox0>.05&&!(oz1-oz0>.05)){z0=Math.min(A.z1,B.z1)-E;z1=Math.max(A.z0,B.z0)+E;x0=ox0;x1=ox1;}
   else{x0=Math.min(A.x1,B.x1)-E;x1=Math.max(A.x0,B.x0)+E;z0=Math.min(A.z1,B.z1)-E;z1=Math.max(A.z0,B.z0)+E;if(x0>x1)[x0,x1]=[x1,x0];if(z0>z1)[z0,z1]=[z1,z0];}
-  const w=x1-x0,d=z1-z0;if(!(w>0&&d>0)||Math.min(w,d)>.9||Math.max(w,d)>4){console.error('skip odd bridge',a,b);continue;}
+  const w=x1-x0,d=z1-z0;if(!(w>0&&d>0)||Math.min(w,d)>.9||Math.max(w,d)>1.8){console.error('skip odd bridge',a,b);continue;}
   bridges.push([+((x0+x1)/2).toFixed(3),+((z0+z1)/2).toFixed(3),+w.toFixed(3),+d.toFixed(3)]);}
   for(const b of bridges.slice(before)){const o={x:b[0],z:b[1],w:b[2],d:b[3],pocket:true},k=obstacles.length;obstacles.push(o);for(let i=Math.floor((o.x-o.w/2-1)/cell);i<=Math.floor((o.x+o.w/2+1)/cell);i++)for(let j=Math.floor((o.z-o.d/2-1)/cell);j<=Math.floor((o.z+o.d/2+1)/cell);j++){const q=i+','+j;if(!grid.has(q))grid.set(q,[]);grid.get(q).push(k);}}
   console.error('pass',pass,'bridges +',bridges.length-before);if(bridges.length===before)break;}

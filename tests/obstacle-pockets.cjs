@@ -12,9 +12,9 @@
 const assert=require('node:assert/strict'),path=require('node:path');
 const base=path.resolve(__dirname,'..');
 // Dec 7 2026 scan after the fix: 86 on walkable ground, 361 island-wide. PLAY-SNAGS2 (same day) closed them with invisible bridge boxes
-// (lib/town/pocketBridges.data.ts, scripts/gen-pocket-bridges.cjs): 0 on walkable ground, 10 island-wide left, all off paths (rocks /
+// (lib/town/pocketBridges.data.ts, scripts/gen-pocket-bridges.cjs): 0 on walkable ground, 11 island-wide left, all off paths (rocks /
 // boulders on the far isles, round-to-round diagonals where a box would stick out past the curve, a garage wall vs its roof box).
-const POCKET_CEILING={walk:0,all:10};
+const POCKET_CEILING={walk:0,all:11};
 const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2,STUCK=[90,-34],FIX_RADIUS=12;
 (async()=>{
  const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
