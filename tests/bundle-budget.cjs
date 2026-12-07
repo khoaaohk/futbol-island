@@ -30,6 +30,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
 /* Dec 6 2026 (kick-react3): raw 7605 -> 7610 KB (measured 2655 / 7608 in .next-kick5: GPU readback path, seats, night-glow restore, +3 KB raw) */
 /* Dec 7 2026 (rc-24): gzip 2655 -> 2658 KB (measured 2655.x / 7609 in .next-rc24 = rc-23 (xs-nostepup, S080, offline fix) + kick-react3: over by
    under 1 KB; raw unchanged) */
+/* Dec 7 2026 (firstvisit2, FIRSTVISIT2-DEC6.md): raw 7600 -> 7605 KB (rc-25: main already at 7610: kept the higher) (measured 2652 / 7600.x in .next-fv2: lag_fv2's dark code, ~+4 KB raw;
+   gzip unchanged): coordinator: revert if you prefer to trim (the scrolling-cache sc: label is the first candidate) */
 const JS_GZIP_BUDGET_KB=2658,JS_RAW_BUDGET_KB=7610;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';

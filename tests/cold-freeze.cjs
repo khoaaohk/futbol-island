@@ -14,7 +14,7 @@ const src=p=>fs.readFileSync(path.join(base,p),'utf8');
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const RS=tsLoad('lib/graphics/rtSets.ts');
-const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'../loadBeacon':{beacon(){}},'../lagSwitches':L});
 const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':NB});
 
 // ---- item 0
@@ -119,7 +119,7 @@ ok('1 wiring: Town makes the wait in the nb hold (card up), pauses the load warm
 
 // ---- item 2: the load warm's pace
 const WQ=tsLoad('lib/graphics/warmQueue.ts'),L2=tsLoad('lib/graphics/load2.ts');
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});
+const LW=tsLoad('lib/graphics/loadWarm.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});
 function fakeLw(pace,latency=300){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[];
  const r={info:{programs},extensions:{has:()=>true},shadowMap:{enabled:false},rt:null,beacons,programs,getRenderTarget:()=>r.rt,setRenderTarget:t=>{r.rt=t;},

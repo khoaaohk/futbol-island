@@ -47,6 +47,7 @@
 import * as T from 'three';
 import {beacon as loadBeacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
+import {fv2On} from './firstVisit2';
 
 export const NB_THREE_REVISION='169';
 /* noblock2: polls are rare and fair (POLL_GAP_MS per program, POLLS_PER_RENDER per island frame, oldest first, never a program issued
@@ -59,7 +60,7 @@ type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUnif
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};compile?:(s:any,c:any,t?:any)=>unknown;
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
-export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean;ess?:boolean;ess2?:boolean};
+export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean;ess?:boolean;ess2?:boolean;fv2Soft?:boolean};
 export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
  prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number;
@@ -84,6 +85,10 @@ export function essMode(q?:string):0|1|2{
 /* ROUND 3 (Dec 5 night, real XS 3/4 runs: `nb:block clear-window-seabed essential` 306-316 ms at the tour's landing ~f0+51 s): the
  *  clear-window seabed / water (a swim-mode or by-place parked item, not warmed before a boost landing) skips until complete too. */
 export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gashapon-|pickup-|plaza-flags|vending-|comic-fx-|jetpack-|lantern-|train-|clear-window-)/;
+/** lag_fv2 pre (lib/graphics/firstVisit2.ts): softEssential + the shore sheet made at the bake (island-shore-water: XS `BLOCK essential
+ *  island-shore-water` in the game:interactive frame, 629-827 ms): skips until complete, polled, the 2 s timeout still bounds it. */
+export const FV2_SOFT=/^island-shore-water$/;
+export function fv2SoftEssential(o:any):boolean{if(softEssential(o))return true;for(let a=o,i=0;a&&i<24;a=a.parent,i++)if(a.name&&FV2_SOFT.test(a.name))return true;return false;}
 export function softEssential(o:any):boolean{
  if(!o)return false;let inPlayer=false;
  for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name&&ESS_SOFT.test(a.name))return true;if(a.name==='main-character')inPlayer=true;}
@@ -153,7 +158,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  if(parallel===undefined){try{parallel=renderer.extensions.has?!!renderer.extensions.has('KHR_parallel_shader_compile'):renderer.extensions.get?.('KHR_parallel_shader_compile')!=null;}catch{parallel=false;}}
  beacon(`nb:ext ${parallel?1:0}`);
  const on=opts.on??lagOn('noblock');if(!on)return null;
- const essOn=opts.ess??essMode()>0,ess2=opts.ess2??essMode()===2;/* coldfreeze (lib/graphics/coldFreeze.ts): shared completion + an essential draw may read the status inside the quiet window */
+ const essOn=opts.ess??essMode()>0,ess2=opts.ess2??essMode()===2,fv2Soft=opts.fv2Soft??fv2On('pre');/* coldfreeze (lib/graphics/coldFreeze.ts): shared completion + an essential draw may read the status inside the quiet window */
  let near=!!opts.near;try{if(opts.near===undefined&&typeof window!=='undefined')near=/[?&]nb_near=1/.test(window.location.search);}catch{}
  const rev=opts.revision??T.REVISION;
  if(rev!==NB_THREE_REVISION){console.error(`lag_noblock: built for three r${NB_THREE_REVISION}, found r${rev}: NOT installed (re-check WebGLRenderer setProgram / WebGLProgram onFirstUse)`);beacon(`nb:rev ${rev}`);return null;}
@@ -243,6 +248,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   // essready=2 (1d): decor / gear / instanced props skip until complete (polled meanwhile; the 2 s timeout above still bounds them), and a
   // draw essential only by its size on screen keeps skipping (no SIZE_WAIT_MS block: the stadium flags / sponsor ring on the phone)
   if(ess2&&m==='frame'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)&&(lastBySize||softEssential(cObj))){pendingHit=S;throw PENDING;}
+  if(fv2Soft&&m==='frame'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)&&fv2SoftEssential(cObj)){pendingHit=S;throw PENDING;}/* lag_fv2 pre: the same skip for decor / gear + the shore sheet (off: never) */
   if(essentialDraw(cObj,cCam,cScene,cGeo,cMat)||(near&&nearEssential(cObj,cCam,cScene,cGeo,cMat))){if(S.lastPoll<t&&t-S.born>=1&&(pollOk(t)||essOn)&&poll(S,t)){finish(S,t);return;}// essential: one status read before blocking (coldfreeze: even in the quiet window: a read is never worse than the block)
    if(lastBySize&&(S.firstSkip<0||t-S.firstSkip<SIZE_WAIT_MS)){pendingHit=S;throw PENDING;}// big on screen only (a stand, a wall): up to SIZE_WAIT_MS late, then it blocks
    finish(S,t);noteBlock(S,'essential');return;}

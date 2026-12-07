@@ -91,3 +91,5 @@ seat-view
 xs-nostepup
 # prop-reactions (Dec 7 2026, rc-24): kick reactions for the 386 comic dress props, seats, GPU readback path, night-glow coverage
 prop-reactions
+# firstvisit2 (Dec 6 2026): lag_fv2 (DARK) first-visit card frames + download-phase warm, sc: labels
+firstvisit2
