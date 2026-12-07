@@ -270,13 +270,23 @@ export async function resolveIslandBase(look:string,o:LoadOptions&{root?:string}
  return joinUrl(root,cur[look]+'/packs/');
 }
 
+/** lastspot (lib/town/lastSpot.ts installs it on globalThis: this file stays import-free): the bake note + the title's resume decision. */
+type StartHook={armed:()=>boolean;note:(bake:string)=>void;decide:(bake:string,urlsAt:(p:{x:number;z:number})=>string[]|null,has:((u:string)=>Promise<boolean>)|null)=>Promise<{x:number;z:number}|null>};
 /** Fetches and checks the manifest. Throws PrebuiltUnavailable no-manifest / version-mismatch / aborted. */
 export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<IslandManifest>{
  let m:IslandManifest;
  try{m=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(baseUrl,'manifest.json'),o)));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest',String((e as Error)?.message??e));}
  if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
- m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';return areaManifestView(m);
+ m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';
+ // lastspot (Dec 7 2026, lib/town/lastSpot.ts): the title's resume decision, once per page, BEFORE the phase-1 view (so the title
+ // prefetch, the warm build and Town all take the same start point). Not armed (no title, `from=` returns) = nothing happens.
+ const hook=(globalThis as unknown as {__fiStartHook?:StartHook}).__fiStartHook;try{hook?.note(m.bakeId);}catch{/* a note only */}
+ if(hook&&hook.armed()&&areaOn()&&m.layout==='areas'&&m.arrival&&!m.full&&areaViewFn){const whole=m,view=areaViewFn;let cP:Promise<CacheLike|null>|undefined;
+  let start:{x:number;z:number}|null=null;try{start=await hook.decide(m.bakeId,p=>{const v=view(whole,p);return v===whole?null:v.packs.map(q=>joinUrl(whole.base,q.file));},
+   typeof caches==='undefined'?null:async u=>{const c=await (cP??=openCache(cacheKey(whole)));if(!c)return false;try{return !!(await c.match(u));}catch{return false;}});}catch{start=null;}
+  if(start)setAreaStart({x:start.x,z:start.z});}
+ return areaManifestView(m);
 }
 // ---- area-load (P5b, Dec 1 2026): `pb_area` = island by area, near first (AREA-LOAD-HANDOFF.md). DEFAULT ON since Dec 2 2026 (on for
 // everyone; owner tested everything-on on an iPhone XS on live; only the pre-built path reads a manifest, so the device-build path is
