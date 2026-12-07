@@ -207,13 +207,18 @@ function merged(){
    assert.equal(r4.active,false,s.kind+' settled by 1.2 s');s.parts.forEach((p,k)=>assert.deepEqual(Float32Array.from(p.attribute.array.subarray(p.start*3,(p.start+p.count)*3)),rest[k],s.kind+' back to rest bit for bit'));
    const big=s.kind==='sign'&&(H>R2.BIG_BOARD.h||W>R2.BIG_BOARD.w),lim=Math.min(R2.DRESS_LEAN_TOP*H,R2.DRESS_LEAN_MAX)+st.jolt;
    const bad=m=>fails.push(s.kind+(big?'(big)':'')+' @'+cx.toFixed(1)+','+cz.toFixed(1)+' h '+H.toFixed(2)+': '+m);
-   if(STRICT.has(s.kind)||big){if(top>lim+1e-4)bad('top '+top.toFixed(3)+' > '+lim.toFixed(3));if(lift>1e-4)bad('foot lift '+lift.toFixed(4));if(at03>.5*top+1e-6)bad('snap: '+at03.toFixed(3)+' of '+top.toFixed(3)+' at .03 s');}
+   // kick-react3: the .04 s ease-in (was .09) builds over two 60 fps frames: at .03 s at most 75 % of the peak (was 50 % with .09 s)
+   if(STRICT.has(s.kind)||big){if(top>lim+1e-4)bad('top '+top.toFixed(3)+' > '+lim.toFixed(3));if(lift>1e-4)bad('foot lift '+lift.toFixed(4));if(at03>.75*top+1e-6)bad('snap: '+at03.toFixed(3)+' of '+top.toFixed(3)+' at .03 s');}
+   // kick-react3 visibility floor (audit 2: the default walk camera shows 0.1 m as ~2.5 px, < 2 px reads as invisible): every dress prop
+   // moves >= 4 px (0.16 m) at the game's camera, or it has the secondary cue (the foot puff)
+   if(top*25<4&&!st.puff)bad('invisible at the game camera: '+(top*25).toFixed(1)+' px and no puff');
    if(NOSLIDE.has(s.kind)&&slide>.002)bad('slide '+slide.toFixed(4));if(s.kind==='crate'&&slide>.05)bad('slide '+slide.toFixed(3));
-   if((s.kind==='planter'||s.kind==='bush'&&W>1.5*H)&&top>.1*H+1e-4)bad('greenery sway '+top.toFixed(3)+' > 10% of '+H.toFixed(2));
+   if((s.kind==='planter'||s.kind==='bush'&&W>1.5*H)&&top>.16*H+1e-4)bad('greenery sway '+top.toFixed(3)+' > 16% of '+H.toFixed(2)+' (12 % sway + rustle)');
+   if(s.kind==='sign'&&!big&&st.tilt!==R2.PROP_REACTIONS.sign.tilt)bad('small sign capped: tilt '+st.tilt);
    if(s.kind==='net'&&!(frame<=.05&&mesh>2*frame))bad('frame '+frame.toFixed(3)+' vs mesh '+mesh.toFixed(3));
    const k=s.kind+(big?'(big)':s.kind==='bush'&&W>1.5*H?'(hedge)':'');const o=sum[k]??={n:0,skip:0,top:0,topPct:0,slide:0,lift:0,peak:9,frame:0};
-   o.n++;o.top=Math.max(o.top,top);o.topPct=Math.max(o.topPct,top/H);o.slide=Math.max(o.slide,slide);o.lift=Math.max(o.lift,lift);o.peak=Math.min(o.peak,peakAt);if(s.kind==='net')o.frame=Math.max(o.frame,frame);});
-  for(const [k,o] of Object.entries(sum))console.log('  dress '+k.padEnd(13)+' n '+o.n+(o.skip?' (skipped '+o.skip+': a neighbour nearer)':'')+'  top '+(o.top??0).toFixed(3)+' m ('+((o.topPct??0)*100).toFixed(1)+'%)  slide '+(o.slide??0).toFixed(3)+'  lift '+(o.lift??0).toFixed(4)+'  peak >= '+o.peak+' s'+(k==='net'?'  frame '+o.frame.toFixed(3):''));
+   o.n++;o.px=Math.min(o.px??99,top*25);o.puff=!!st.puff;o.top=Math.max(o.top,top);o.topPct=Math.max(o.topPct,top/H);o.slide=Math.max(o.slide,slide);o.lift=Math.max(o.lift,lift);o.peak=Math.min(o.peak,peakAt);if(s.kind==='net')o.frame=Math.max(o.frame,frame);});
+  for(const [k,o] of Object.entries(sum))console.log('  dress '+k.padEnd(13)+' n '+o.n+(o.skip?' (skipped '+o.skip+': a neighbour nearer)':'')+'  top '+(o.top??0).toFixed(3)+' m ('+((o.topPct??0)*100).toFixed(1)+'%)  slide '+(o.slide??0).toFixed(3)+'  lift '+(o.lift??0).toFixed(4)+'  peak >= '+o.peak+' s  min px '+(o.px??0).toFixed(1)+(o.puff?' +puff':'')+(k==='net'?'  frame '+o.frame.toFixed(3):''));
   assert.deepEqual(fails,[],'dress limits:\n'+fails.join('\n'));
   // the island's own rows are untouched (the owner's trees, lamps ...): the dress rows live in their own table
   assert.deepEqual({tilt:R2.PROP_REACTIONS.bench.tilt,jolt:R2.PROP_REACTIONS.bench.jolt,flag:R2.PROP_REACTIONS.flag.tilt,lamp:R2.PROP_REACTIONS.lamp.tilt,tree:R2.PROP_REACTIONS.tree.shake},{tilt:.12,jolt:.18,flag:.27,lamp:.14,tree:1.25});
@@ -228,7 +233,43 @@ function merged(){
    const moved=Math.hypot(a[16+12]-before[16+12],a[16+14]-before[16+14]);assert(moved>.05,'the halo moved with the head ('+moved.toFixed(3)+' m)');assert.equal(a[12],before[12],'the ground pool stays');
    for(let i=0;i<80;i++)r5.update(1/60,false);assert.deepEqual(Float32Array.from(mesh.instanceMatrix.array),before,'halos back exactly');assert.equal(finds,1,'one lookup per hit');
    console.log('PASS lamp halos: '+lamps.length+' follow their lamp (moved '+moved.toFixed(3)+' m at 0.09 s), back exactly at rest');}
-  console.log('PASS dress limits: every dress prop measured at 13 moments, top <= min(8% h, 0.5 m) (+ crate slide), feet planted, no snap, benches / racks / bollards / flags never slide, rack frames stiff, rest bit for bit');}
+  console.log('PASS dress limits: every dress prop measured at 13 moments, top <= min(8% h, 0.5 m) (+ crate slide), feet planted, no snap, benches / racks / bollards / flags never slide, rack frames stiff, >= 4 px at the game camera or a puff, small signs uncapped, rest bit for bit');
+  // ---- kick-react3: an occupied seat (a townsperson on it: pose bench / sit / lie) never slides, leans planted and at most SEAT_TILT
+  {const r6=R2.createPropReactions(specs),benches=specs.map((s,i)=>[s,i]).filter(([s])=>s.kind==='bench').slice(0,40);
+   const marked=r6.occupy(benches.map(([s])=>({x:(s.min.x+s.max.x)/2,z:(s.min.z+s.max.z)/2+.05})));assert.equal(marked.length,benches.length,'every seat point finds its bench');
+   let worst=0,worstSlide=0,worstLift=0,n=0;
+   for(const [s,i] of benches){const st=r6.specs()[i].style;assert(st.planted&&st.jolt===0&&st.tilt<=R2.SEAT_TILT&&st.puff,'seated style');
+    const H=s.max.y-s.min.y,cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2;if(r6.find(cx,s.min.y+.4,cz)!==i)continue;
+    const rest=s.parts.map(p=>Float32Array.from(p.attribute.array.subarray(p.start*3,(p.start+p.count)*3)));assert(r6.hit(cx,s.min.y+.4,cz,0,38.8));n++;
+    for(const t of [.03,.03,.03,.03,.05,.1,.2,.3,.5]){r6.update(t,false);s.parts.forEach((p,k)=>{const a=p.attribute.array,o=rest[k];for(let v=0;v<p.count;v++){const j=v*3,dx=a[p.start*3+j]-o[j],dy=a[p.start*3+j+1]-o[j+1],dz=a[p.start*3+j+2]-o[j+2];
+     worst=Math.max(worst,Math.hypot(dx,dy,dz)/Math.max(H,.3));if(o[j+1]<=s.min.y+.03){worstSlide=Math.max(worstSlide,Math.hypot(dx,dz));worstLift=Math.max(worstLift,dy);}}});}
+    for(let k=0;k<90;k++)r6.update(1/60,false);s.parts.forEach((p,k)=>assert.deepEqual(Float32Array.from(p.attribute.array.subarray(p.start*3,(p.start+p.count)*3)),rest[k],'seat back to rest'));}
+   assert(worst<=R2.SEAT_TILT+1e-4&&worstSlide<.002&&worstLift<1e-4,`seated: top ${worst.toFixed(4)} of h, foot slide ${worstSlide.toFixed(4)}, lift ${worstLift.toFixed(4)}`);
+   console.log('PASS occupied seats: '+marked.length+' benches marked ('+n+' hit), top <= '+(worst*100).toFixed(1)+' % of h, feet slide '+worstSlide.toFixed(4)+' m, lift 0, back exactly');}
+  // ---- kick-react3: the GPU readback path. Dress props' CPU arrays are "freed" (a fake GPU holds the only live copy): a hit reads the run
+  // back once (not per frame), the motion goes to the GPU copy only, the restore puts the GPU copy back bit for bit, the CPU array is never read.
+  {const gpuMem=new Map(),freedSet=new Set();let reads=0,writes=0;
+   const dressSpecs=specs.filter(s=>s.dress);for(const s of dressSpecs)for(const p of s.parts)if(!gpuMem.has(p.attribute)){gpuMem.set(p.attribute,Float32Array.from(p.attribute.array));freedSet.add(p.attribute);}
+   const gpu={read(a,first,dst,off,n){const m=gpuMem.get(a);if(!m)return false;reads++;dst.set(m.subarray(first,first+n),off);return true;},write(a,first,src,off,n){const m=gpuMem.get(a);if(!m)return false;writes++;m.set(src.subarray(off,off+n),first);return true;},freed:a=>freedSet.has(a)};
+   const shared=new Set(specs.filter(s=>!s.dress).flatMap(s=>s.parts.map(p=>p.attribute)));
+   const r7=R2.createPropReactions(specs,{gpu});const cpuBefore=new Map([...gpuMem.keys()].map(a=>[a,Float32Array.from(a.array)]));
+   let n=0,maxMove=0;const picks=['bench','table','crate','bike','bollard','planter','lamp','sign','net'];
+   for(const kind of picks){const i=r7.specs().findIndex(s=>s.dress&&s.kind===kind&&!s.parts.some(p=>shared.has(p.attribute)));if(i<0)continue;const s=r7.specs()[i];
+    const cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2,cy=s.min.y+Math.min(.6,(s.max.y-s.min.y)/2);if(r7.find(cx,cy,cz)!==i)continue;
+    const rest=r7.partsNow(i).map(a=>Float32Array.from(a));const r0=reads;assert(r7.hit(cx,cy,cz,-38.6,5.6),kind+' gpu hit');
+    const perHit=reads-r0;assert.equal(perHit,s.parts.length+0,kind+': one readback per part per hit');
+    r7.update(.06,false);const mid=r7.partsNow(i);let m=0;mid.forEach((a,k)=>{for(let v=0;v<a.length;v++)m=Math.max(m,Math.abs(a[v]-rest[k][v]));});assert(m>1e-3,kind+' moved on the GPU copy');maxMove=Math.max(maxMove,m);
+    const r1=reads;for(let k=0;k<90;k++)r7.update(1/60,false);assert.equal(r7.active,false);
+    const back=r7.partsNow(i);back.forEach((a,k)=>assert.deepEqual(a,rest[k],kind+' GPU copy back to rest bit for bit'));assert.equal(reads-r1,back.length,'no readback while it reacts (only the partsNow check)');n++;}
+   for(const [a,c] of cpuBefore)assert.deepEqual(Float32Array.from(a.array),c,'the CPU array is never written on the GPU path');
+   assert(r7.stats.readbacks>0&&r7.stats.gpuWrites>0);
+   // a missing buffer (chunk not resident): the sound only, nothing animates
+   {const s=dressSpecs.find(s=>!s.parts.some(p=>shared.has(p.attribute))),i=r7.specs().indexOf(s);const keep=new Map(s.parts.map(p=>[p.attribute,gpuMem.get(p.attribute)]));for(const p of s.parts)gpuMem.delete(p.attribute);
+    const cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2,cy=s.min.y+Math.min(.6,(s.max.y-s.min.y)/2);if(r7.find(cx,cy,cz)===i){const m0=r7.stats.gpuMissing;r7.update(5,false);assert(r7.hit(cx,cy,cz,-38.6,5.6));assert.equal(r7.stats.gpuMissing,m0+1);assert.equal(r7.active,false);}
+    for(const [a,m] of keep)gpuMem.set(a,m);}
+   // island props never take the GPU path
+   assert(specs.slice(0,ISLAND).every(s=>!s.dress));
+   console.log('PASS GPU readback path: '+n+' dress kinds hit with freed CPU arrays: one readback per part per hit ('+r7.stats.readbacks+' reads, '+r7.stats.gpuWrites+' range writes), moved up to '+maxMove.toFixed(3)+' m on the GPU copy, back bit for bit, CPU arrays untouched; missing buffer = sound only');}}
  world.dispose();
 }
 })().catch(e=>{console.error(e);process.exit(1);});
