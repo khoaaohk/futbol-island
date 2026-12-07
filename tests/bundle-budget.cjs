@@ -34,7 +34,12 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    gzip unchanged): coordinator: revert if you prefer to trim (the scrolling-cache sc: label is the first candidate) */
 /* Dec 7 2026 (rc-25): raw 7610 -> 7615 KB (measured 2656 / 7611 in .next-rc25 = push 24 7609 + lag_fv2 + roomslice3, all dark; gzip unchanged) */
 /* Dec 7 2026 (walk-start): raw 7615 -> 7620 KB (measured 2657 / 7616 in .next-walkstart: the first-ever check in Town (walkStart.ts + snapshot hasProgress import; the chunk split moved ~5 KB raw before frame 0); gzip under 2658. Trim candidate: a 2-key progress check instead of the hasProgress import) */
-const JS_GZIP_BUDGET_KB=2658,JS_RAW_BUDGET_KB=7620;
+/* Dec 7 2026 (rc-26 = play-snags + walk-start): gzip 2658 -> 2662, raw 7620 -> 7630 KB (measured 2661 / 7627 in .next-rc26). Trimmed first:
+   walk-start's hasProgress now its own module (walk-start alone had +5 KB raw; rc-26 measures the same as play-snags alone). Left: the
+   pocket-bridge rows (lib/town/pocketBridges.data.ts, 383 boxes, ~3 KB gzip / ~10 KB raw): the prebuilt path already gets them from the
+   baked gameplay pack, but the device-built path (slow-network desktops) and the Node bake read them synchronously in world.ts; moving
+   them out needs an async load + wait step in buildTownSteps (follow-up). */
+const JS_GZIP_BUDGET_KB=2662,JS_RAW_BUDGET_KB=7630;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
