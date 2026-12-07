@@ -14,12 +14,16 @@ const base=path.resolve(__dirname,'..');
 // Dec 7 2026 scan after the fix: 86 on walkable ground, 361 island-wide. PLAY-SNAGS2 (same day) closed them with invisible bridge boxes
 // (lib/town/pocketBridges.data.ts, scripts/gen-pocket-bridges.cjs): 0 on walkable ground, 11 island-wide left, all off paths (rocks /
 // boulders on the far isles, round-to-round diagonals where a box would stick out past the curve, a garage wall vs its roof box).
-const POCKET_CEILING={walk:0,all:11};
+// rc-26 (same day): stair treads / steps are climbed, not walked round (scripts/pocket-steps.cjs): no bridge joins or touches one any more
+// (477 -> 383 bridges) and a gap beside one is not counted; 0 on walkable ground, 12 island-wide (+1: 603.65,103.05 off paths, its
+// bridge would touch a step).
+const POCKET_CEILING={walk:0,all:12};
 const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2,STUCK=[90,-34],FIX_RADIUS=12;
 (async()=>{
  const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
  const {L,world,obstacles}=await loadIslandWorld(base,{search:'?look=comic'});
  const S=L('lib/town/simulation.ts'),PD=L('lib/town/comicPlazaDress.ts');
+ const {climbable,touchesTread}=require('../scripts/pocket-steps.cjs').stepPieces(world,obstacles);
  // 1. the café square's round pieces
  const near=(x,z,r)=>obstacles.filter(o=>Math.hypot(o.x-x,o.z-z)<r);
  const fountain=obstacles.find(o=>Math.abs(o.x-82.5)<1e-6&&Math.abs(o.z+36)<1e-6&&o.w>4);
@@ -41,6 +45,7 @@ const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2,STUCK=[90,-34],FIX_RADIUS=12;
  const seen=new Set(),pockets=[];
  for(const ks of grid.values())for(let u=0;u<ks.length;u++)for(let v=u+1;v<ks.length;v++){const i=Math.min(ks[u],ks[v]),j=Math.max(ks[u],ks[v]),pk=i+':'+j;if(seen.has(pk))continue;seen.add(pk);
   const a=obstacles[i],b=obstacles[j],g=rgap(a,b);if(!(g>MIN_GAP&&g<DIAM))continue;
+  if(climbable(a)||climbable(b))continue;// rc-26: a gap beside a stair tread / step is no pocket (the walker steps up onto it)
   // the middle of the gap: between the two nearest points of their outlines (clamped centres)
   const cx=(Math.max(a.x-a.w/2,Math.min(a.x+a.w/2,b.x))+Math.max(b.x-b.w/2,Math.min(b.x+b.w/2,a.x)))/2,cz=(Math.max(a.z-a.d/2,Math.min(a.z+a.d/2,b.z))+Math.max(b.z-b.d/2,Math.min(b.z+b.d/2,a.z)))/2;
   if(S.blocked(cx,cz,[],0)||obstacles.some(o=>S.insideObstacle(cx,cz,o,0)))continue;// in the sea / off the island, or covered by a third collider
