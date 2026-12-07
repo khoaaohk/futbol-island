@@ -11,7 +11,7 @@ import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';import {townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {uploadOverride,releaseUploadOverride} from '../graphics/uploadBudget';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
 import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop,createLazyBackdrop,primeBackdropColors,type BackdropSourceInfo,type FishingBackdrop} from '../graphics/fishingBackdrop';
-import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr,earlyKeptTris} from '../graphics/geometryCopies';import {VENDING_MACHINES} from './vendingCatalog';
+import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr,earlyKeptTris,gpuReadbackOn,freeUploadedAttribute} from '../graphics/geometryCopies';import {VENDING_MACHINES} from './vendingCatalog';
 
 /**
  * Pre-built island, STREAMED (Nov 30 2026, integration lane 2; `?prebuilt=1`, comic only, default off; PREBUILT-ISLAND-PLAN.md §4, §5).
@@ -51,7 +51,7 @@ export function onPrebuiltProgress(fn:(f:number)=>void):()=>void{progressFns.add
 export const prebuiltProgress=()=>progress;
 
 function fail(reason:string,e?:unknown){if(phase==='failed')return;phase='failed';why=reason;setPrebuiltPath('device');recordPrebuiltFailure(reason);try{countStability('pb_fallback');}catch{}let msg='';try{msg=e instanceof Error?(e.message||e.name):e?String(e):'';}catch{}beacon(('pb:fallback '+reason+(msg?' '+msg:'')).slice(0,72));try{console.warn('[prebuilt] fallback:',reason,e??'');}catch{}
- try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;manifestAbort?.abort();manifestAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;}
+ try{void iter?.return?.(undefined);}catch{}streamAbort?.abort();streamAbort=null;manifestAbort?.abort();manifestAbort=null;iter=null;first=null;stream=null;manifest=null;meta=[];data=null;gpuOnly=null;}
 /** Turns prebuilt off (a fallback decided elsewhere, e.g. Town took the warm island before the packs were in). */
 export function prebuiltFail(reason:string){fail(reason);}
 // flip-2 (verify W1): the 120 s wait cap while the packs still load = a counted 'wait-cap' failure (Town then builds on the device)
@@ -198,6 +198,21 @@ export const prebuiltManifestWaiting=()=>phase==='loading';
 export const prebuiltManifestReady=()=>phase==='ready';
 /** The baked gameplay data (applyWorldData), once the manifest step is done. */
 export const prebuiltWorldData=()=>data;
+/**
+ * kick-react3 (the dress props' memory job): chunks whose position only comic dressing props animate (spec.dress) and nothing else
+ * (island props, gashapon swap). With GPU readback (geometryCopies gpuReadbackOn) their position keeps its attribute OBJECT (spec
+ * identity, area-load refills) but not its CPU array: freed after each upload; propReactions reads the hit prop's run back from the GPU.
+ * Empty (= keep everything, as before) until the world data is in.
+ */
+let gpuOnly:Set<string>|null=null;
+function gpuOnlyKeys():ReadonlySet<string>{
+ if(gpuOnly)return gpuOnly;if(!data||!gpuReadbackOn())return new Set();
+ const dress=new Set<string>(),other=new Set<string>(),key=(r:unknown)=>(r as {c?:string}).c;
+ for(const sp of data.propSpecs as unknown as {dress?:boolean;parts:{r:unknown}[]}[])for(const p of sp.parts){const c=key(p.r);if(c)(sp.dress?dress:other).add(c);}
+ for(const [,runs] of data.gashapon)for(const r of runs){const c=key(r.r);if(c)other.add(c);}
+ gpuOnly=new Set([...dress].filter(k=>!other.has(k)));return gpuOnly;}
+/** After an upload: drop the CPU array of each GPU-only position (first fill and area-load refills alike). */
+function freeGpuOnly(meshes:readonly T.Mesh[]){for(const m of meshes)if(m.geometry.userData.gpuPos){const pos=m.geometry.getAttribute('position');if(pos)freeUploadedAttribute(pos as T.BufferAttribute,'prop-gpu:'+m.name);}}
 
 /**
  * Image mode: frees a geometry's arrays (bounding box / sphere computed first; counts, types and item sizes kept, so the batching
@@ -314,7 +329,7 @@ function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{ad
  if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
  // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
  // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
- if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos){keepCpuAttr(pos as T.BufferAttribute);g.userData.areaPos=pos;}}
+ if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos){if(gpuOnlyKeys().has(s.meta.key))g.userData.gpuPos=true;else keepCpuAttr(pos as T.BufferAttribute);g.userData.areaPos=pos;}}
  s.mesh.updateMatrixWorld(true);if(sp){const t=performance.now();sp.addChunk(s.mesh);packSteps.shadow+=performance.now()-t;packSteps.geom-=performance.now()-t;}fp?.addChunk(s.mesh);s.filled=true;return g;
 }
 /** Copies out every array still held that is a VIEW into a pack's decoded buffer (one survivor keeps the whole pack alive). */
@@ -328,7 +343,7 @@ function areaSlotApi(list:Slot[],r:T.WebGLRenderer|null):AreaSlotApi{
  return {spheres,filled:k=>!!byKey.get(k)?.filled,
   fill(c){const s=byKey.get(c.key);if(!s||s.filled)return -1;const n=arrBytesOf(c);fillSlot(s,c,null,null);batch.push(s.mesh);return n;},
   flush(){const meshes=batch;batch=[];if(!meshes.length)return;keepMachineTris(meshes);const prev=renderer;renderer=r;
-   try{if(upload(meshes))freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));}catch{/* a lost context: drawn (uploaded) at first use */}finally{renderer=prev;}
+   try{if(upload(meshes)){freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));freeGpuOnly(meshes);}}catch{/* a lost context: drawn (uploaded) at first use */}finally{renderer=prev;}
    unview(meshes);},
   release(k){const s=byKey.get(k);if(!s||!s.filled)return 0;const old=s.mesh.geometry;let n=old.index?.count?(old.index.array.byteLength):0;for(const a in old.attributes)n+=(old.attributes[a] as T.BufferAttribute).count*(old.attributes[a] as T.BufferAttribute).itemSize*4;
    const kept=old.userData.areaPos as T.BufferAttribute|undefined;const ph=placeholder(s.meta,kept??null);if(kept)ph.userData.areaPos=kept;
@@ -363,7 +378,7 @@ export function startPrebuiltStream(scene:T.Scene,{coarse=false,keepCpu=false}:{
      fillSlot(s,c,sp,fp);meshes.push(s.mesh);n++;}
     lap('geom');const m0=packSteps.machine;
     if(!keepCpu)keepMachineTris(meshes);
-    if(!keepCpu&&upload(meshes))freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));
+    if(!keepCpu&&upload(meshes)){freed+=freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));freeGpuOnly(meshes);}
     lap('upload');packSteps.upload-=packSteps.machine-m0;
     // Every array still held (keepCpu chunks, small / skipped attributes) is a VIEW into the pack's whole decoded buffer (~2.4 MB):
     // one survivor would keep the pack alive for the session (measured Nov 30: ~+80 MB steady, renderer). Copy them out.

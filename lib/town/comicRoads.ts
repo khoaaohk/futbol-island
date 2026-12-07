@@ -19,6 +19,7 @@
 import * as T from 'three';
 import {KitBuilder,seedAt,rnd,planter,streetBench,streetBin,edgeClump,COMIC_PAINT as K,type Kit} from './comicProps';
 import {bikeRack} from './comicPlaza';
+import {dressReact,type DressReactTools} from './dressReact';
 import {BENCH_PITCHES,ROADSIDE_GROUPS_TURNED} from './benchFacing';
 
 type Col=string|((x:number,y:number,z:number)=>string);
@@ -41,7 +42,7 @@ export type RoadsInput={
  /** the stadium (the football manhole covers: the streets nearest it, within 190 m) */
  stadium:{x:number;z:number};
 };
-export type RoadsTools={put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;obstacles:{x:number;z:number;w:number;d:number}[]};
+export type RoadsTools={put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;obstacles:{x:number;z:number;w:number;d:number}[]}&DressReactTools;
 
 /** Density tiers (a kind is built when its tier <= density): markings first, then the surface, then furniture, then small life. */
 export const ROADS_TIER={dash:.15,edge:.15,zebra:.15,stop:.15,giveway:.15,manhole:.4,drain:.4,patch:.4,arrow:.4,bollard:.6,sign:.6,group:.6,bikes:.6,tyre:.8,sand:.8,tuft:.8} as const;
@@ -125,7 +126,7 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
   if(on('zebra')){for(let n=-3.3;n<=3.31;n+=1.2){const x=k.vertical?k.x+n:k.x,z=k.vertical?k.z:k.z+n;if(rnd(s,n+9)<.04)continue;
     rect(x,z,ux,uz,2.5+rnd(s,n)*.15,.6,worn(s+n*7),LIFT.paint,undefined,(rnd(s,n+3)-.5)*.06);}mark('zebra',k.x,k.z);}
   if(on('bollard'))for(const across of [-1,1])for(const along of [-1,1]){const x=k.vertical?k.x+across*4.55:k.x+along*1.75,z=k.vertical?k.z+along*1.75:k.z+across*4.55;
-   if(I.keepClear(x,z,.25))continue;place(bollard(s+across*3+along),x,yAt(x,z),z,0);solid(x,z,.24,.24);mark('bollard',x,z);}
+   if(I.keepClear(x,z,.25))continue;dressReact(t,'bollard',()=>place(bollard(s+across*3+along),x,yAt(x,z),z,0));solid(x,z,.24,.24);mark('bollard',x,z);}
  }
  const backToPitch=(x:number,z:number,yaw:number)=>{const bx=-Math.sin(yaw),bz=-Math.cos(yaw);for(let t=1;t<=12;t+=.5){const px=x+bx*t,pz=z+bz*t;if(BENCH_PITCHES.some(p=>Math.abs(px-p.x)<=p.w/2&&Math.abs(pz-p.z)<=p.d/2))return true;}return false;};
  // ---- signs, bench groups and bike racks: on the lawn just behind the pavement (6.4-7.4 m off the centre line), spaced along each street
@@ -133,17 +134,17 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
   const P=(along:number,across:number):[number,number]=>v?[c+across,along]:[along,c+across];
   const lawn=(along:number,across:number,len:number,dep:number)=>{for(const da of [-len/2,0,len/2])for(const dc of [0,dep]){const [x,z]=P(along+da,across+Math.sign(across)*dc);if(I.ground(x,z)?.sort!=='lawn'||I.keepClear(x,z,.5))return false;}return true;};
   if(on('sign'))for(let a=lo+12+rnd(s0,1)*20;a<hi-10;a+=55+rnd(s0,a)*35){const side=rnd(s0,a+1)<.5?-1:1;if(nearJunction(...P(a,0),9)||!lawn(a,side*6.5,.4,.3))continue;
-   const [x,z]=P(a,side*6.5),face=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0)/* the plate faces the street */;place(streetSign(s0+a,rnd(s0,a+2)<.5?'ball':'bike'),x,yAt(x,z),z,face);solid(x,z,.2,.2);mark('sign',x,z);}
+   const [x,z]=P(a,side*6.5),face=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0)/* the plate faces the street */;dressReact(t,'sign',()=>place(streetSign(s0+a,rnd(s0,a+2)<.5?'ball':'bike'),x,yAt(x,z),z,face));solid(x,z,.2,.2);mark('sign',x,z);}
   if(on('group'))for(let a=lo+30+rnd(s0,3)*25;a<hi-20;a+=70+rnd(s0,a+3)*40){const side=rnd(s0,a+4)<.5?-1:1,across=side*7.0;if(nearJunction(...P(a,0),12)||!lawn(a,across,4.8,.8))continue;
    const [bx,bz]=P(a,across),street=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0)/* the bench faces the street */,
     // benches job (Dec 6 2026): a group with a pitch's touchline within 12 m behind it turns round to watch the pitch instead
     // benches3: or a listed group (benchFacing.ts ROADSIDE_GROUPS_TURNED) turns its back to the street to look over the lawn it stands on
     yaw=backToPitch(bx,bz,street)||ROADSIDE_GROUPS_TURNED.some(g=>Math.hypot(g.x-bx,g.z-bz)<1)?street+Math.PI:street,[nx,nz]=P(a+1.55,across),[px,pz]=P(a-1.6,across);
-   place(streetBench((['slatted','backless','scroll','log'] as const)[Math.floor(rnd(s0,a+5)*4)],{paint:[K.wood,K.teal,K.coral,K.woodL][Math.floor(rnd(s0,a+6)*4)]}),bx,yAt(bx,bz),bz,yaw);solid(bx,bz,v?.6:1.8,v?1.8:.6);
-   place(streetBin({kind:(['drum','slatted','dome'] as const)[Math.floor(rnd(s0,a+7)*3)],body:[K.navy,K.teal,K.coral][Math.floor(rnd(s0,a+8)*3)]}),nx,yAt(nx,nz),nz,yaw);solid(nx,nz,.5,.5);
-   place(planter(seedAt(px,pz)),px,yAt(px,pz),pz,yaw);solid(px,pz,.6,.6);mark('group',bx,bz,yaw);}
+   dressReact(t,'bench',()=>place(streetBench((['slatted','backless','scroll','log'] as const)[Math.floor(rnd(s0,a+5)*4)],{paint:[K.wood,K.teal,K.coral,K.woodL][Math.floor(rnd(s0,a+6)*4)]}),bx,yAt(bx,bz),bz,yaw));solid(bx,bz,v?.6:1.8,v?1.8:.6);
+   dressReact(t,['crate','clank'],()=>place(streetBin({kind:(['drum','slatted','dome'] as const)[Math.floor(rnd(s0,a+7)*3)],body:[K.navy,K.teal,K.coral][Math.floor(rnd(s0,a+8)*3)]}),nx,yAt(nx,nz),nz,yaw));solid(nx,nz,.5,.5);
+   dressReact(t,'planter',()=>place(planter(seedAt(px,pz)),px,yAt(px,pz),pz,yaw));solid(px,pz,.6,.6);mark('group',bx,bz,yaw);}
   if(on('bikes'))for(let a=lo+50+rnd(s0,9)*30;a<hi-25;a+=120+rnd(s0,a+9)*60){const side=rnd(s0,a+10)<.5?-1:1,across=side*6.9;if(nearJunction(...P(a,0),12)||!lawn(a,across,2.4,.9))continue;
-   const [x,z]=P(a,across),p=bikeRack(seedAt(x,z),2),yaw=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);place(p.body,x,yAt(x,z),z,yaw);solid(x,z,v?.9:1.8,v?1.8:.9);mark('bikes',x,z);}
+   const [x,z]=P(a,across),p=bikeRack(seedAt(x,z),2),yaw=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);dressReact(t,['bike','clank'],()=>place(p.body,x,yAt(x,z),z,yaw));solid(x,z,v?.9:1.8,v?1.8:.9);mark('bikes',x,z);}
  }
  // ---- Coral Cay: the boulevard (flat, y -0.01) and the roundabout
  if(I.cay){const C=I.cay,R=C.ring,Y=-.01;

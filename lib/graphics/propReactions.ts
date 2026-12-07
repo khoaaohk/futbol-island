@@ -56,6 +56,15 @@ export type PropReactionStyle={
   *  leans about the ground right under it (posts stay in the deck, their tops sway a few degrees), and the sway travels out from
   *  the hit along the fence (`wave` rad/m of phase lag) so the rope / rails ripple like a twanged line, with a small sag. */
  planted?:boolean;wave?:number;
+ /** Planted: the rope sag at full lean, metres (default .06, the fences); 0 = none (a bench, a board: nothing dips). */
+ sag?:number;
+ /** Ease-in, s: the motion grows from zero over this long (a heavy bench never snaps to its peak in one frame). */
+ rise?:number;
+ /** Share of the height (0..1) below which nothing moves (a pot's body and a bed's frame stay still, only the plants rustle). */
+ still?:number;
+ /** kick-react3: a small dust / leaf puff at the foot on a hit (Town.tsx, the fence's landingDust puff), for items whose own motion is
+  *  too small to read at the game's camera (heavy furniture, racks, bollards, pots, beds, hedges, an occupied seat). */
+ puff?:boolean;
 };
 
 const S=(o:Partial<PropReactionStyle>&Pick<PropReactionStyle,'freq'|'duration'|'cue'>):PropReactionStyle=>({tilt:0,shake:0,rustle:0,jolt:0,bob:0,damping:4,radius:0,cooldown:1.2,minSpeed:4,...o});
@@ -96,8 +105,60 @@ export const PROP_REACTIONS:Record<PropReactionKind,PropReactionStyle>={
 /** Reduced motion: the amplitude of the gentle version. */
 export const REDUCED_GAIN=.3;
 
+/**
+ * Kick-react round 2 (Dec 6 2026; the independent slow-motion audit, _recovery-nov20/kick-audit/AUDIT.md: "half the kinds too strong or
+ * wrong"). The comic dressing's props (spec.dress) do NOT use the island rows as they are: each gets its own row, sized to the item
+ * (dressStyle). The island's own props (trees, lamps, benches ... the owner likes) keep PROP_REACTIONS untouched.
+ * - Lean rule: a rigid lean's top moves at most DRESS_LEAN_TOP of the item's height or DRESS_LEAN_MAX, whichever is smaller.
+ * - Planted lean (heavy furniture, racks, bollards, big boards, flags): every vertex leans about the ground right under it, so no foot
+ *   ever leaves the ground and the lean has no pivot to get wrong (the matchday flag pivoted 1.4 m off its pole); no sag; ease-in.
+ * - Benches and tables never slide (a seated townsperson is never left behind); bins / crates slide a third of before; bollards only shiver.
+ * - Short wide greenery (flower beds, pots, hedges): the sway is at most 8 % of the height; beds and pots keep their body still.
+ */
+export const DRESS_LEAN_TOP=.08,DRESS_LEAN_MAX=.5;
+// kick-react3 (audit 2: the heavy kinds were invisible at the game's camera, 0.2-2.4 px): the ease-in is .04 s (was .09, which cut every
+// peak to ~53 % of its tilt), every heavy tilt is at the 8 % cap, and each of these items puffs a little dust at its foot on a hit.
+const HEAVY={planted:true,sag:0,wave:0,rise:.04,freq:4.2,damping:5.5,duration:.6,puff:true} as const;
+export const DRESS_REACTIONS:Partial<Record<PropReactionKind,Partial<PropReactionStyle>>>={
+ bench:  {...HEAVY,tilt:.08,jolt:0},
+ table:  {...HEAVY,tilt:.08,jolt:0},
+ crate:  {...HEAVY,tilt:.08,jolt:.035},
+ bike:   {...HEAVY,tilt:.08,jolt:0},
+ bollard:{...HEAVY,tilt:.05,jolt:0,damping:7,duration:.45},// the heavy 4.2 Hz (its old 8 Hz shiver peaked inside the .04 s ease-in: a snap)
+ flag:   {planted:true,sag:0,wave:0,rise:.06},
+ planter:{still:.45,puff:true},
+};
+/** Short wide greenery (beds, pots, hedges): the plants' sway is at most this share of the height (kick-react3: 12 %, was 8 %). */
+export const DRESS_GREEN_TOP=.12;
+/** kick-react3 visibility floor: a dress prop whose estimated top travel is under this (m; ~5 px at the default walk camera, where 0.1 m
+ *  is ~2.5 px) also gets the foot puff, so every reacting kind reads at the game's distance (audit 2: < 2 px is invisible). */
+export const DRESS_VISIBLE_TOP=.2;
+/** Kinds whose rigid lean follows the lean rule (the audit's failing kinds; lamps, poles, posts, life rings, stalls passed as they are).
+ *  A small sign (<= BIG_BOARD) is exempt (kick-react3: capped it lost 43 % of the swing that passed the first audit). */
+const LEAN_CAPPED:ReadonlySet<PropReactionKind>=new Set(['flag','sign','bench','table','crate','bike','bollard']);
+/** A big board: taller than 3 m or wider than 2 m (its lean is halved and planted). */
+export const BIG_BOARD={h:3,w:2} as const;
+/** kick-react3 (audit 2: Margit's island bench slid 13 cm out from under her): a seat with a townsperson on it (pose bench / sit / lie)
+ *  never slides or bobs, leans planted (no foot leaves the ground) and at most SEAT_TILT, so the seat moves about a centimetre under the
+ *  sitter; the dust puff and the sound carry the hit. Kinds that can hold a sitter: */
+export const SEAT_KINDS:ReadonlySet<PropReactionKind>=new Set(['bench','table','crate']);
+export const SEAT_TILT=.04;
+export function seatedStyle(st:PropReactionStyle):PropReactionStyle{return {...st,planted:true,sag:0,wave:0,jolt:0,bob:0,tilt:Math.min(st.tilt,SEAT_TILT),rise:Math.min(st.rise??.04,.04),puff:true};}
+/** The row a comic dressing prop plays: its kind's row resized to the item (h = height, w = widest horizontal extent, metres). */
+export function dressStyle(kind:PropReactionKind,h:number,w:number,cue?:PropReactionCue):PropReactionStyle{
+ const st:PropReactionStyle={...PROP_REACTIONS[kind],...DRESS_REACTIONS[kind]};
+ if(kind==='sign'&&(h>BIG_BOARD.h||w>BIG_BOARD.w))Object.assign(st,{tilt:st.tilt/2,planted:true,sag:0,wave:0,rise:.06});
+ if(LEAN_CAPPED.has(kind)&&!(kind==='sign'&&h<=BIG_BOARD.h&&w<=BIG_BOARD.w))st.tilt=Math.min(st.tilt,DRESS_LEAN_TOP,DRESS_LEAN_MAX/Math.max(h,.3));
+ if(kind==='planter'||kind==='bush'&&w>1.5*h){st.shake=Math.min(st.shake,DRESS_GREEN_TOP*h);st.rustle=Math.min(st.rustle,.045*h);st.puff=true;}
+ // estimated top travel at the first peak (env ~.72 there): rigid / planted lean + top shake + slide + rustle; a ripple moves part of it
+ const est=.72*(st.tilt*h+st.shake+Math.abs(st.jolt)*(st.anchor?.2:1)+st.rustle*h)*(st.radius>0?.6:1);
+ if(est<DRESS_VISIBLE_TOP)st.puff=true;
+ if(cue)st.cue=cue;
+ return st;
+}
+
 /** Builders wrap a prop's meshes in this so world.ts can find them after batching (identity when absent). */
-export type PropTagger=<R>(kind:PropReactionKind,build:()=>R)=>R;
+export type PropTagger=<R>(kind:PropReactionKind,build:()=>R,/** its own sound (the dress tagger only) */cue?:PropReactionCue)=>R;
 export const untaggedProp:PropTagger=(_kind,build)=>build();
 
 /** A run of vertices of one prop inside a (merged) position buffer, in that buffer's coordinate space. */
@@ -106,6 +167,10 @@ export type PropPart={attribute:T.BufferAttribute;start:number;count:number;
  gain?:number};
 export type PropSpec={
  kind:PropReactionKind;parts:PropPart[];
+ /** A comic dressing kit (lib/town/dressReact.ts, Dec 6 2026); its row comes after the island's own. It plays dressStyle(). */
+ dress?:true;
+ /** Its own sound instead of the row's (a metal bin or bike rack: 'clank'). */
+ cue?:PropReactionCue;
  /** Bounds in the hit space (world), used to find which prop a ball touched. */
  min:{x:number;y:number;z:number};max:{x:number;y:number;z:number};
  /** Base of the prop in its buffer space (default: bottom centre of the bounds). */
@@ -127,23 +192,44 @@ export const MAX_ACTIVE=4;
 export const MAX_PROP_VERTICES=8000;
 const MAX_PARTS=16,PAD=.35,CELL=8;
 
-export function createPropReactions(specs:readonly PropSpec[]){
+/**
+ * kick-react3 (Dec 6 2026, the dress props' memory job: keeping their chunks' CPU position arrays cost +4.8 MiB on phones): a comic
+ * dressing prop's buffers are NOT kept. When its run's array has been freed, a hit reads just that run back from the GPU buffer (one
+ * getBufferSubData per part, once per hit) into the slot's rest copy, each frame writes the moved run straight to the GPU buffer
+ * (bufferSubData of the range) and the restore writes the rest copy back, bit for bit. Island props keep the CPU path unchanged.
+ */
+export type PropGpuAccess={
+ read(a:object,first:number,dst:Float32Array,dstOffset:number,n:number):boolean;
+ write(a:object,first:number,src:Float32Array,srcOffset:number,n:number):boolean;
+ /** this attribute's CPU array is gone (geometryCopies isFreed) */
+ freed(a:object):boolean;
+};
+export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpuAccess|null}={}){
+ const gpu=opts.gpu??null;
  // Geometry freeing (lib/graphics/geometryCopies.ts): a reaction copies its vertex runs aside and rewrites them in the merged chunk
- // buffers (and the gashapon hide / show, which shares these runs, folds them), so those position buffers keep their CPU copy.
- for(const s of specs)for(const p of s.parts)keepCpu(p.attribute as T.BufferAttribute);
+ // buffers (and the gashapon hide / show, which shares these runs, folds them), so those position buffers keep their CPU copy; a
+ // dress prop's do not when GPU access is given (a buffer it shares with an island prop is kept by that prop).
+ for(const s of specs)if(!(s.dress&&gpu))for(const p of s.parts)keepCpu(p.attribute as T.BufferAttribute);
  const props=specs.map(s=>{
   const verts=s.parts.reduce((n,p)=>n+p.count,0),off=s.offset??{x:0,y:0,z:0};
   const pivot=s.pivot??{x:(s.min.x+s.max.x)/2-off.x,y:s.min.y-off.y,z:(s.min.z+s.max.z)/2-off.z};
-  return {...s,followers:null as PropFollower[]|null,style:PROP_REACTIONS[s.kind],off,pivot,height:Math.max(.3,s.max.y-s.min.y),verts,animatable:verts>0&&verts<=MAX_PROP_VERTICES&&s.parts.length<=MAX_PARTS,readyAt:-Infinity,slot:-1};
+  const style=s.dress?dressStyle(s.kind,s.max.y-s.min.y,Math.max(s.max.x-s.min.x,s.max.z-s.min.z),s.cue):PROP_REACTIONS[s.kind];
+  return {...s,followers:null as PropFollower[]|null,style,seated:false,off,pivot,height:Math.max(.3,s.max.y-s.min.y),verts,animatable:verts>0&&verts<=MAX_PROP_VERTICES&&s.parts.length<=MAX_PARTS,readyAt:-Infinity,slot:-1};
  });
  // Coarse grid over the props' bounds; only read on an actual ball collision.
  const grid=new Map<number,number[]>(),key=(cx:number,cz:number)=>(cx+2048)*4096+(cz+2048);
  props.forEach((p,i)=>{for(let cx=Math.floor((p.min.x-PAD)/CELL);cx<=Math.floor((p.max.x+PAD)/CELL);cx++)for(let cz=Math.floor((p.min.z-PAD)/CELL);cz<=Math.floor((p.max.z+PAD)/CELL);cz++){const k=key(cx,cz);const list=grid.get(k);if(list)list.push(i);else grid.set(k,[i]);}});
  let capacity=props.reduce((n,p)=>p.animatable?Math.max(n,p.verts):n,0);
- type Slot={prop:number;age:number;strength:number;gentle:boolean;ux:number;uz:number;hx:number;hz:number;orig:Float32Array|null;lo:Int32Array;hi:Int32Array;light0:number;light2:number};
- const slots:Slot[]=Array.from({length:MAX_ACTIVE},()=>({prop:-1,age:0,strength:0,gentle:false,ux:0,uz:1,hx:0,hz:0,orig:null,lo:new Int32Array(MAX_PARTS),hi:new Int32Array(MAX_PARTS),light0:1,light2:1}));
- let clock=0,active=0,lastStart:{kind:PropReactionKind;x:number;y:number;z:number}|null=null;
- const stats={hits:0,started:0,reducedHits:0,dropped:0,idleUpdates:0,activeUpdates:0,vertexWrites:0,uploads:0};
+ type Slot={prop:number;age:number;strength:number;gentle:boolean;ux:number;uz:number;hx:number;hz:number;orig:Float32Array|null;lo:Int32Array;hi:Int32Array;light0:number;light2:number;
+  /** kick-react3: this reaction runs on the GPU buffer (the run's CPU array is freed) */gpu:boolean};
+ const slots:Slot[]=Array.from({length:MAX_ACTIVE},()=>({prop:-1,age:0,strength:0,gentle:false,ux:0,uz:1,hx:0,hz:0,orig:null,lo:new Int32Array(MAX_PARTS),hi:new Int32Array(MAX_PARTS),light0:1,light2:1,gpu:false}));
+ // GPU path: one shared scratch run (moved vertices of one part, uploaded at once), made on the first GPU hit
+ let work:Float32Array|null=null;
+ let clock=0,active=0,lastStart:{kind:PropReactionKind;x:number;y:number;z:number;dress:boolean;puff:boolean}|null=null;
+ const stats={hits:0,started:0,reducedHits:0,dropped:0,idleUpdates:0,activeUpdates:0,vertexWrites:0,uploads:0,
+  /** kick-react3: GPU readbacks (one per part per hit), their total / worst time (ms), GPU writes, hits dropped for no buffer */
+  readbacks:0,readbackMs:0,readbackMaxMs:0,gpuWrites:0,gpuMissing:0};
+ const onGpu=(p:{dress?:true;parts:PropPart[]})=>!!(gpu&&p.dress&&p.parts.some(q=>gpu.freed(q.attribute)));
 
  /** Which prop (index) a ball at (x,y,z) is touching, or -1: inside its padded bounds, nearest base wins. */
  function find(x:number,y:number,z:number){
@@ -157,8 +243,9 @@ export function createPropReactions(specs:readonly PropSpec[]){
  function restore(s:Slot){
   const p=props[s.prop];let o=0;
   for(let k=0;k<p.parts.length;k++){const part=p.parts[k],a=part.attribute;
-   (a.array as Float32Array).set(s.orig!.subarray(o,o+part.count*3),part.start*3);
-   upload(part,0,part.count);o+=part.count*3;}
+   if(s.gpu){gpu!.write(a,part.start*3,s.orig!,o,part.count*3);stats.gpuWrites++;}
+   else{(a.array as Float32Array).set(s.orig!.subarray(o,o+part.count*3),part.start*3);upload(part,0,part.count);}
+   o+=part.count*3;}
   if(p.light&&p.style.flicker){const m=p.light.mesh.instanceMatrix.array,b=p.light.index*16;m[b]=s.light0;m[b+10]=s.light2;p.light.mesh.instanceMatrix.addUpdateRange(b,16);p.light.mesh.instanceMatrix.needsUpdate=true;}
   if(p.followers)for(const f of p.followers)f(null);
   p.slot=-1;s.prop=-1;active--;
@@ -187,8 +274,16 @@ export function createPropReactions(specs:readonly PropSpec[]){
   if(!p.animatable){stats.dropped++;return style.cue;}
   let s=p.slot>=0?slots[p.slot]:undefined;
   if(!s){const free=slots.findIndex(s=>s.prop<0);if(free<0){stats.dropped++;return style.cue;}
-   s=slots[free];s.orig??=new Float32Array(capacity*3);s.prop=i;p.slot=free;active++;
-   let o=0;for(const part of p.parts){s.orig.set((part.attribute.array as Float32Array).subarray(part.start*3,(part.start+part.count)*3),o);o+=part.count*3;}
+   s=slots[free];s.orig??=new Float32Array(capacity*3);
+   const g=onGpu(p);let o=0;
+   if(g){// kick-react3: the rest copy comes back from the GPU buffer (once per hit), straight into the slot's buffer
+    const t0=performance.now();let ok=true;
+    for(const part of p.parts){if(!gpu!.read(part.attribute,part.start*3,s.orig,o,part.count*3)){ok=false;break;}stats.readbacks++;o+=part.count*3;}
+    const ms=performance.now()-t0;stats.readbackMs+=ms;if(ms>stats.readbackMaxMs)stats.readbackMaxMs=ms;
+    if(!ok){stats.gpuMissing++;stats.dropped++;return style.cue;}// no live buffer (chunk not resident): the sound only
+    work??=new Float32Array(capacity*3);}
+   else for(const part of p.parts){s.orig.set((part.attribute.array as Float32Array).subarray(part.start*3,(part.start+part.count)*3),o);o+=part.count*3;}
+   s.gpu=g;s.prop=i;p.slot=free;active++;
    if(p.light&&style.flicker){const m=p.light.mesh.instanceMatrix.array,b=p.light.index*16;s.light0=m[b];s.light2=m[b+10];}
   }
   const l=speed||1;s.ux=vx/l;s.uz=vz/l;s.age=0;s.gentle=reduced;s.strength=Math.min(1,Math.max(.4,speed/28))*(reduced?REDUCED_GAIN:1);
@@ -198,7 +293,7 @@ export function createPropReactions(specs:readonly PropSpec[]){
    if(style.radius>0){const r2=(style.radius*1.6)**2;lo=part.count;hi=0;
     for(let v=0;v<part.count;v++){const j=o+v*3,dx=s.orig![j]-s.hx,dz=s.orig![j+2]-s.hz;if(dx*dx+dz*dz<r2){if(v<lo)lo=v;hi=v+1;}}}
    s.lo[k]=lo;s.hi[k]=hi;o+=part.count*3;}
-  stats.started++;lastStart={kind:p.kind,x,y,z};return style.cue;
+  stats.started++;lastStart={kind:p.kind,x,y,z,dress:!!p.dress,puff:!!style.puff};return style.cue;
  }
 
  function update(dt:number,reduced=false){
@@ -211,22 +306,26 @@ export function createPropReactions(specs:readonly PropSpec[]){
    if(dt<=0)continue;
    const t=s.age,phase=t*st.freq*Math.PI*2,fadeStart=st.duration*.65;
    const fade=t<fadeStart?1:1-(t-fadeStart)/(st.duration-fadeStart);
-   const env=s.strength*Math.exp(-st.damping*t)*fade*fade,osc=Math.sin(phase);
+   let env=s.strength*Math.exp(-st.damping*t)*fade*fade;const osc=Math.sin(phase);
+   if(st.rise&&t<st.rise){const u=t/st.rise;env*=u*u*(3-2*u);}
    const theta=st.tilt*env*osc,shakeA=st.shake*env,sA=osc,sB=.45*Math.sin(phase*1.63+1.1),rustleA=s.gentle?0:st.rustle*env,rs=Math.sin(phase*2.3),rc=Math.cos(phase*2.3);
    const jolt=st.jolt*env*osc,bob=st.bob*env*Math.sin(phase+.6),ux=s.ux,uz=s.uz,px=p.pivot.x,py=p.pivot.y,pz=p.pivot.z,invH=1/p.height;
-   const invR2=st.radius>0?1/(st.radius*st.radius):0,orig=s.orig!,anchor=!!st.anchor,exp=Math.exp,planted=!!st.planted,wave=st.wave??0,amp=st.tilt*env;
+   const invR2=st.radius>0?1/(st.radius*st.radius):0,orig=s.orig!,anchor=!!st.anchor,exp=Math.exp,planted=!!st.planted,wave=st.wave??0,amp=st.tilt*env,sag=st.sag??.06,still=st.still??0;
    let o=0;
-   for(let k=0;k<p.parts.length;k++){const part=p.parts[k],arr=part.attribute.array as Float32Array,lo=s.lo[k],hi=s.hi[k];
+   for(let k=0;k<p.parts.length;k++){const part=p.parts[k],lo=s.lo[k],hi=s.hi[k],onG=s.gpu;
+    // CPU path: the merged array itself; GPU path: the scratch run (index from 0 = this part's vertex lo), then one range write
+    const arr=onG?work!:part.attribute.array as Float32Array;
     const gain=part.gain??1;
-    for(let v=lo,out=(part.start+lo)*3;v<hi;v++,out+=3){const j=o+v*3,ox=orig[j],oy=orig[j+1],oz=orig[j+2];
+    for(let v=lo,out=onG?0:(part.start+lo)*3;v<hi;v++,out+=3){const j=o+v*3,ox=orig[j],oy=orig[j+1],oz=orig[j+2];
      const rx=ox-px,ry=oy-py,rz=oz-pz;let h=ry*invH;h=h<0?0:h>1.25?1.25:h;
      let w=gain;if(invR2){const dx=ox-s.hx,dz=oz-s.hz;w*=exp(-(dx*dx+dz*dz)*invR2);}
      if(anchor)w*=h<.6?h/.6:1;
+     if(still){const hs=(h-still)/(1-still);w*=hs<0?0:hs;}
      // Rigid small-angle tilt about the base, toward the ball's travel.
      let x:number,y:number,z:number;
      if(planted){// lean about the ground under this vertex; the phase lags with distance from the hit (a travelling ripple)
       const dx=ox-s.hx,dz=oz-s.hz,d=Math.sqrt(dx*dx+dz*dz),th=amp*w*Math.sin(phase-d*wave),hy=ry<0?0:ry;
-      x=ox+hy*th*ux;z=oz+hy*th*uz;y=oy-hy*th*th*.5-.06*Math.abs(th)/(st.tilt||1)*w*(hy>.3?1:hy/.3);}
+      x=ox+hy*th*ux;z=oz+hy*th*uz;y=oy-hy*th*th*.5-sag*Math.abs(th)/(st.tilt||1)*w*(hy>.3?1:hy/.3);}
      else{const th=theta*w,c=1-th*th*.5,along=rx*ux+rz*uz,moved=along*c+ry*th-along;
      x=ox+moved*ux;y=py+ry*c-along*th;z=oz+moved*uz;}
      if(shakeA){const sh=shakeA*h*h*w;x+=sh*(ux*sA-uz*sB);z+=sh*(uz*sA+ux*sB);}
@@ -236,7 +335,9 @@ export function createPropReactions(specs:readonly PropSpec[]){
      x+=jolt*w*ux;z+=jolt*w*uz;y+=bob*w;
      arr[out]=x;arr[out+1]=y;arr[out+2]=z;
     }
-    stats.vertexWrites+=hi-lo;upload(part,lo,hi);o+=part.count*3;
+    stats.vertexWrites+=hi-lo;
+    if(onG){if(hi>lo){gpu!.write(part.attribute,(part.start+lo)*3,work!,0,(hi-lo)*3);stats.gpuWrites++;}}else upload(part,lo,hi);
+    o+=part.count*3;
    }
    if(p.followers){mTheta=theta;mShake=shakeA;mA=sA;mB=sB;mJolt=jolt;mBob=bob;mUx=ux;mUz=uz;mPx=px;mPy=py;mPz=pz;mInvH=invH;mOx=p.off.x;mOy=p.off.y;mOz=p.off.z;for(const f of p.followers)f(move);}
    if(p.light&&st.flicker&&!s.gentle){// a short stutter in the first .35 s, never brighter than normal
@@ -266,6 +367,21 @@ export function createPropReactions(specs:readonly PropSpec[]){
   /** `fn` hears the motion of the prop of `kind` whose bounds hold world (x, z) while it reacts (see PropFollower): for things
    *  drawn elsewhere that must move with it. Costs nothing until that prop is hit. Returns false when no prop matched. */
   follow(kind:PropReactionKind,x:number,z:number,fn:PropFollower){const p=props.find(p=>p.kind===kind&&x>=p.min.x&&x<=p.max.x&&z>=p.min.z&&z<=p.max.z);if(!p)return false;(p.followers??=[]).push(fn);return true;},
+  /**
+   * kick-react3: seats with a townsperson on them (pose bench / sit / lie: their world x, z). A bench / table / crate whose bounds
+   * (padded PAD) hold one plays seatedStyle (planted, no slide, small lean, dust puff). Returns the indices of the props marked.
+   */
+  occupy(points:readonly {x:number;z:number}[]){const out:number[]=[];
+   for(const pt of points){let best=-1,bestD=Infinity;
+    for(let i=0;i<props.length;i++){const p=props[i];if(!SEAT_KINDS.has(p.kind))continue;
+     if(pt.x<p.min.x-PAD||pt.x>p.max.x+PAD||pt.z<p.min.z-PAD||pt.z>p.max.z+PAD)continue;
+     const d=(pt.x-(p.min.x+p.max.x)/2)**2+(pt.z-(p.min.z+p.max.z)/2)**2;if(d<bestD){bestD=d;best=i;}}
+    if(best>=0){const p=props[best];if(!p.seated){p.seated=true;p.style=seatedStyle(p.style);}out.push(best);}}
+   return out;},
+  /** Debug / audit read (kick-react3): prop i's vertex runs as they are now (the GPU copy when the CPU array is freed), one array per part. */
+  partsNow(i:number):Float32Array[]{const p=props[i];return p.parts.map(q=>{const n=q.count*3;
+   if(gpu&&gpu.freed(q.attribute)){const out=new Float32Array(n);return gpu.read(q.attribute,q.start*3,out,0,n)?out:new Float32Array(0);}
+   return (q.attribute.array as Float32Array).slice(q.start*3,q.start*3+n);});},
   /** Prop types registered, for the debug panel and tests. */
   kinds(){const n:Partial<Record<PropReactionKind,number>>={};for(const p of props)n[p.kind]=(n[p.kind]??0)+1;return n;},
   /** Ends every running reaction now, originals restored (before another system rewrites the same runs: the gashapon swap). */

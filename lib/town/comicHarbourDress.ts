@@ -27,6 +27,7 @@ import * as H from './comicHarbour';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import type {BeachTools} from './comicBeachDress';
+import {dressReact,quadTagger,type DressKind} from './dressReact';
 import {JETTY_PATH,jettySide,EAST_PIER} from './eastPier';
 import {withScatterFootprint} from './scatterFootprint';
 
@@ -64,6 +65,10 @@ export type HarbourLine=readonly [kind:'flags'|'bunting',x0:number,z0:number,x1:
 export const HARBOUR_TIER:Record<HarbourKitName,number>={hut:.15,rose:.15,booth:.15,board:.15,mural:.15,cage:.15,lamp:.15,anchor:.15,bell:.15,name:.15,
  bollard:.3,net:.3,pots:.3,cargo:.3,dinghy:.3,davit:.3,rail:.3,diving:.3,ring:.3,buoys:.3,cafe:.3,
  fishbox:.45,trolley:.45,gull:.45,gullOn:.45,bench:.45,kerb:.45,cleat:.6,planks:.6,bin:.6,pot:.6};
+/** Kick reactions (Dec 6 2026, lib/town/dressReact.ts): the reaction kind each kit plays when a ball hits it (propReactions.ts). Kits left out
+ *  stay still: buildings, walls, murals, stone / heavy pieces, ground marks and kits without a collider (a ball never touches them). */
+export const HARBOUR_REACT:Partial<Record<HarbourKitName,DressKind>>={bollard:'bollard',cargo:'crate',pots:'crate',fishbox:'crate',trolley:'crate',bin:['crate','clank']/* metal: kick-react2 */,buoys:'net',net:'net',cage:'net',ring:'lifebuoy',davit:'pole',bell:'pole',lamp:'lamp',
+ board:'sign',name:'sign',diving:'sign',bench:'bench',cafe:'table',pot:'planter',rail:'fence',gull:'post'};
 export const HARBOUR_LINES_TIER=.45;
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const HARBOUR_FAR_FADE:ReadonlySet<HarbourKitName>=new Set<HarbourKitName>(['cleat','planks','fishbox','pots','gull','gullOn','trolley','bin','pot','cargo','ring','bollard','buoys','kerb']);
@@ -172,7 +177,7 @@ export function drawHarbourSigns(ctx:CanvasRenderingContext2D){const A=H.HARBOUR
 export const harbourProp=(row:HarbourRow):Prop=>{const [kit,x,z,,a,b]=row;return HARBOUR_KITS[kit](seedAt(x,z),a,b);};
 
 /** Dress one place from its definition. Returns the counts (tests, the cost table). */
-export function dressHarbour(t:BeachTools,d:HarbourDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[];let triangles=0,pieces=0,solids=0,spots=0,rows=0;
+export function dressHarbour(t:BeachTools,d:HarbourDef,sign:{material:T.Material}|null,density=d.density){const quads:T.BufferGeometry[]=[],qt=quadTagger(t);let triangles=0,pieces=0,solids=0,spots=0,rows=0;
  const lift=(x:number,z:number)=>elevBuild.active?regionLift(x,z):0;
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
@@ -183,12 +188,12 @@ export function dressHarbour(t:BeachTools,d:HarbourDef,sign:{material:T.Material
   for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,up+y+.03,g.r,g.halo??0);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=H.HARBOUR_ATLAS[q.r],A=H.HARBOUR_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
-   quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(HARBOUR_TIER[row[0]]<=density){rows++;drop(harbourProp(row),row[1],d.floor,row[2],row[3]??0,HARBOUR_FAR_FADE.has(row[0]),HARBOUR_NO_SHADOW.has(row[0]),HARBOUR_ROW_FROM.get(row));}
+   qt.note(quads.length);quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
+ for(const row of d.rows)if(HARBOUR_TIER[row[0]]<=density){rows++;dressReact(t,HARBOUR_REACT[row[0]],()=>drop(harbourProp(row),row[1],d.floor,row[2],row[3]??0,HARBOUR_FAR_FADE.has(row[0]),HARBOUR_NO_SHADOW.has(row[0]),HARBOUR_ROW_FROM.get(row)));}
  if(density>=HARBOUR_LINES_TIER)for(const [kind,x0,z0,x1,z1,y,set=0] of d.lines??[]){const to=[x1-x0,lift(x1,z1)-lift(x0,z0),z1-z0] as const,s=seedAt(x0+x1,z0+z1);
   drop(kind==='bunting'?shared(Z.buntingLine(s,to,.42,set)):H.signalFlags(s,to,.4),x0,d.floor+y,z0,0,false,true);}
  let signs:T.Mesh|null=null;
- if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-harbour-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;t.town.add(signs);}
+ if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-harbour-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;qt.apply(signs);t.town.add(signs);}
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}
 
 /** Every harbour place (world.ts, comic look only). One atlas texture and one material for all the lettering. */

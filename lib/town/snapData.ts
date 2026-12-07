@@ -22,6 +22,7 @@ export type SnapHandlesV1={v:1;look:string;
  farmDecor:unknown[];
  /** world.westPark as built (orchard: the 30 orchard trees Town.tsx:1587 hands to createStadiumOrchard) */westPark:{orchard:unknown[]}&Record<string,unknown>;
  /** world.stadium (buildStadium stats) */stadium:Record<string,unknown>;summitTreeSites:unknown[];stationLanterns:unknown[];cayArchLanterns:unknown[];
+ /** night-glow (Dec 6 2026): the comic glow spots the skipped builders registered (comicProps.glowSpot), in order */glowSpots?:{x:number;y:number;z:number;floor:number;r:number;halo:number}[];
  depthCrossings:{x:number;z:number;vertical:boolean}[];trainMoved:number;leftovers:LeftoverRecord[];live:LiveObject[];
  /** snap-load: umbrella registrations of the skipped builders, in order (leftover canopy path, floor, target boxes [min xyz, max xyz]) */umbrellas?:{path:string;floor:number|null;boxes:number[][];radius:number}[]};
 

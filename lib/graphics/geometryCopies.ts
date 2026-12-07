@@ -46,6 +46,31 @@ const hooks=new Set<Hook>();
  *  streamed chunk's arrays right after its upload, during the build, while the vending close-up's onBeforeFree reader (created after the
  *  build) does not exist yet: lib/town/prebuiltIsland.ts keeps the triangles near every machine here and the reader falls back to them. */
 export const earlyKeptTris=new WeakMap<T.BufferGeometry,Float32Array>();
+// kick-react3: the GPU buffer behind each float vec3 attribute (installUploadMarks), and the re-free of a freed attribute that got a
+// new array (pre-built area-load refills a kept position attribute object).
+let created:WebGL2RenderingContext|null=null,gpuCapture=false;
+function gpuReadOff(){try{return typeof location!=='undefined'&&new URLSearchParams(location.search).get('gpuread')==='0';}catch{return false;}}
+const glBuffers=new WeakMap<object,{gl:WebGL2RenderingContext;buffer:WebGLBuffer}>();
+const refree=new WeakMap<object,()=>void>();
+/** Is GPU vertex readback available (WebGL2, upload marks installed, `&gpuread=0` not set)? */
+export const gpuReadbackOn=()=>gpuCapture;
+/**
+ * kick-react3 (Dec 6 2026, the dress props' memory job): read / write a vertex range of an uploaded float vec3 attribute directly on
+ * its GPU buffer (WebGL2 getBufferSubData / bufferSubData), for attributes whose CPU array was freed. `first` and `n` are in floats.
+ * read: one synchronous readback (the caller does it once per hit); false = no live buffer (not uploaded, disposed, context lost).
+ */
+export const gpuVertexAccess={
+ read(a:object,first:number,dst:Float32Array,dstOffset:number,n:number):boolean{const e=glBuffers.get(a);if(!e||!e.gl.isBuffer(e.buffer))return false;
+  const {gl}=e;gl.bindBuffer(gl.ARRAY_BUFFER,e.buffer);gl.getBufferSubData(gl.ARRAY_BUFFER,first*4,dst,dstOffset,n);return true;},
+ write(a:object,first:number,src:Float32Array,srcOffset:number,n:number):boolean{const e=glBuffers.get(a);if(!e)return false;
+  const {gl}=e;gl.bindBuffer(gl.ARRAY_BUFFER,e.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,first*4,src,srcOffset,n);return true;},
+};
+/** Free this uploaded attribute's CPU array now whatever its version (a kept-identity position the GPU path animates); a freed
+ *  attribute that has been given a new array since (area-load refill) drops it again. No-op before its upload. Returns bytes freed. */
+export function freeUploadedAttribute(a:T.BufferAttribute,label='prop-gpu'):number{
+ const before=geometryFreeStats.freedBytes;
+ if(freed.has(a))refree.get(a)?.();else if(uploadedAt.has(a)&&glBuffers.has(a)&&a.array&&a.array.byteLength>0)free(a as Attr,label);
+ return geometryFreeStats.freedBytes-before;}
 /** Called with each geometry (and the scene objects drawing it) just before its position / index arrays are freed: take what you need. */
 export function onBeforeFree(fn:Hook):()=>void{hooks.add(fn);return ()=>{hooks.delete(fn);};}
 /** Mark every attribute's first upload (instances that set their own onUploadCallback keep it and are never freed), and keep the
@@ -53,7 +78,14 @@ export function onBeforeFree(fn:Hook):()=>void{hooks.add(fn);return ()=>{hooks.d
 export function installUploadMarks(){
  if(installed||loadSwitchOff('marks'))return;installed=true;// ?marks=0 / ?bare=1: not installed (lib/loadSwitches.ts)
  const proto=T.BufferAttribute.prototype as unknown as {onUploadCallback:()=>void};
- proto.onUploadCallback=function(this:object){if(!uploadedAt.has(this)){uploadedAt.set(this,performance.now());geometryFreeStats.uploads++;}};
+ // kick-react3 (GPU readback): three calls onUploadCallback right after its gl.bufferData with the new buffer still bound; a float vec3
+ // attribute's (gl, buffer) pair is noted then (one getParameter per buffer creation, never per frame), so a prop reaction can read /
+ // write a vertex range of a freed position attribute straight on the GPU (gpuVertexAccess below).
+ const G2=(globalThis as {WebGL2RenderingContext?:{prototype:WebGL2RenderingContext}}).WebGL2RenderingContext;
+ if(G2&&!gpuReadOff()){const P=G2.prototype as unknown as {bufferData:(...a:unknown[])=>void},bd=P.bufferData;
+  P.bufferData=function(this:WebGL2RenderingContext,...a:unknown[]){created=this;return bd.apply(this,a);};gpuCapture=true;}
+ proto.onUploadCallback=function(this:object){if(!uploadedAt.has(this)){uploadedAt.set(this,performance.now());geometryFreeStats.uploads++;}
+  const gl=created;if(gl){created=null;const a=this as T.BufferAttribute;if(a.itemSize===3&&a.array instanceof Float32Array){const b=gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer|null;if(b)glBuffers.set(this,{gl,buffer:b});}}};
  const G=T.BufferGeometry.prototype,box=G.computeBoundingBox,sphere=G.computeBoundingSphere;
  G.computeBoundingBox=function(this:T.BufferGeometry){if(this.boundingBox&&freed.has(this.attributes.position))return;box.call(this);};
  G.computeBoundingSphere=function(this:T.BufferGeometry){if(this.boundingSphere&&freed.has(this.attributes.position))return;sphere.call(this);};
@@ -85,6 +117,7 @@ function free(a:Attr,label:string){
  const Ctor=(a.array as unknown as {constructor:new(n:number)=>T.TypedArray}).constructor,empty=new Ctor(0),bytes=a.array.byteLength;
  freed.add(a);geometryFreeStats.freedBytes+=bytes;geometryFreeStats.freedAttributes++;
  let current:T.TypedArray=empty,touched=false;
+ refree.set(a,()=>{if(current===empty)return;geometryFreeStats.freedBytes+=current.byteLength;current=empty;touched=false;});
  const touch=(what:string)=>{const first=!touched;touched=true;trap(label,what,first);};
  Object.defineProperty(a,'array',{configurable:true,enumerable:true,
   get(){if(current===empty)touch('read');return current;},

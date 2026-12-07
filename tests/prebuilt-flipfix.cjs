@@ -154,7 +154,7 @@ await ok('V1: streamed chunks near a vending machine keep their triangles for th
  const kept=gc.earlyKeptTris.get(near.geometry);assert.ok(kept&&kept.length===9,'one triangle near the plaza machine kept, the far one dropped: '+(kept&&kept.length));
  assert.equal(gc.earlyKeptTris.has(far.geometry),false);
  assert.match(fs.readFileSync(path.join(base,'lib/graphics/vendingMachines.ts'),'utf8'),/keptTris\.get\(g\)\?\?earlyKeptTris\.get\(g\)/,'the occluder pass reads them');
- assert.match(fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),/if\(!keepCpu\)keepMachineTris\(meshes\);\n\s*if\(!keepCpu&&upload\(meshes\)\)freed\+=freeUploadedNow/,'kept before the free');
+ assert.match(fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),/if\(!keepCpu\)keepMachineTris\(meshes\);\n\s*if\(!keepCpu&&upload\(meshes\)\)\{?freed\+=freeUploadedNow/,'kept before the free');
 });
 await ok('B2: a hung current.json -> the manifest step gives up by itself (PB_MANIFEST_MS)',async()=>{
  const {load}=await sandbox('?look=comic&prebuilt=1&pb_choose=0',{fetch:diskFetch(u=>/current\.json/.test(u)?'hang':null)});const pb=load('lib/town/prebuiltIsland.ts');
