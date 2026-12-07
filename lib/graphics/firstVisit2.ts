@@ -8,24 +8,26 @@ import {lagOn} from '../lagSwitches';
  *       (XS: lw:tap 42/52 -> lw:set .. 56/68: only ~16-31 programs issued in the 5 s between the tap and town:built, then ~190 tier-A
  *       programs were linked + first used by the prime frames behind the card, 4.8-5.8 s).
  *  sh   the sun's shadow pass gets a card frame of its own before load2 c's first prime slice, drawn with the WHOLE scene visible: the
- *       scrolling shadow cache (1536x1536 RGBA target for the phones' 1024 map) and the casters' depth programs are paid there, not inside
- *       the prime slice (XS: the 2.7-3.4 s pre-frame-0 frame = `l2:prime1` with `texImage2D raw 1536x1536` + the first FIRST 1.6-2.1 s);
- *       the prime slices hide the other groups, so a cache built inside slice 1 only saw slice 1's casters.
- *  slices  load2 c primes in FV2_PRIME_SLICES groups instead of L2_PRIME_SLICES (3): smaller card frames.
+ *       sun's 1536x1536 shadow map (PHONE_SHADOW_SIZE; the upload gates draw with shadows off, so the first shadowed render allocates it:
+ *       `texImage2D raw 1536x1536`, null data = a render target, not a texture that could be KTX2) and the casters' depth programs are
+ *       paid there, not inside the prime slice (XS: the 2.7-3.4 s pre-frame-0 frame = `l2:prime1` with that allocation + the first FIRST).
+ *  (slices REMOVED before hand-back: 6 prime groups made near-empty frames on the Mac (one top-level group holds most materials) and
+ *  the static shadow cache (lib/graphics/staticShadowCache.ts) builds on the 3rd stable frame: with 6 slices that frame had only one
+ *  group visible, so the cache could keep a partial set of static casters while the camera stays still. 3 slices = primef builds it.)
  *  pre  noblock2's preissue set (dive previews, the ocean hole) is compiled when the prime starts, behind the card, instead of after
  *       frame 0; and after frame 0 an essential draw of decor / gear (essready=2's softEssential list: beach-finds, backpack-flame,
  *       comic-fx- ..., instanced props) or of the shore sheet made at the bake (island-shore-water) skips until its program is complete
  *       (polled, 2 s timeout) instead of blocking the frame. XS: `BLOCK essential island-shore-water` + the dive programs in the
  *       game:interactive frame (629-827 ms), `nb:block essential beach-finds-main` / backpack-flame in every run.
  *       (A first version compiled + drew the warm-miss stand-ins in the prime: on the Mac it pushed the tier-A hold to its cap: dropped.)
- * Labels (`&lag_fv2=1` or `&fv2_log=1`, which changes nothing else): `sc:<why> <ms>` for the first FV2_LOG_SC scrolling shadow cache
- * builds (first / box / sun / scenery / depth / walk / subtexel), `lwp:<programs> <object>` for the first FV2_LOG_SC background links
+ * Labels (`&lag_fv2=1` or `&fv2_log=1`, which changes nothing else): `sc:<n> <ms>` for the first FV2_LOG_SC static shadow cache
+ * builds (`sc:<why> <ms>` with the scrolling cache, &shcache=1), `lwp:<programs> <object>` for the first FV2_LOG_SC background links
  * in play, `fv2:dl <complete>/<issued> q <queued>` (at the tap), `fv2:sh <ms>`, `fv2:pre <preissued>`.
  * Default (no param): nothing here runs; every caller checks fv2On / fv2Log first.
  */
-export type Fv2Part='dl'|'sh'|'slices'|'pre';
-export const FV2_PARTS:readonly Fv2Part[]=['dl','sh','slices','pre'];
-export const FV2_DL_K=6,FV2_DL_IN_FLIGHT=16,FV2_DL_SLICE_MS=10,FV2_PRIME_SLICES=6,FV2_LOG_SC=16;
+export type Fv2Part='dl'|'sh'|'pre';
+export const FV2_PARTS:readonly Fv2Part[]=['dl','sh','pre'];
+export const FV2_DL_K=6,FV2_DL_IN_FLIGHT=16,FV2_DL_SLICE_MS=10,FV2_LOG_SC=16;
 function search(q?:string):string{if(q!==undefined)return q;try{return typeof window!=='undefined'&&window.location&&typeof window.location.search==='string'?window.location.search:'';}catch{return '';}}
 function param(name:string,q?:string):string|null{try{return new URLSearchParams(search(q)).get(name);}catch{return null;}}
 const cache=new Map<string,boolean>();
@@ -44,5 +46,3 @@ export function fv2Log(q?:string):boolean{
 export function fv2DlBudget(tapped:boolean,holdStarted:boolean,mode:string,on=fv2On('dl')):{k:number;cap:number;sliceMs:number}|null{
  if(!on||!tapped||holdStarted||mode==='play')return null;return {k:FV2_DL_K,cap:FV2_DL_IN_FLIGHT,sliceMs:FV2_DL_SLICE_MS};
 }
-/** slices: load2 c's prime slice count. */
-export function fv2PrimeSlices(base:number,on=fv2On('slices')):number{return on?FV2_PRIME_SLICES:base;}
