@@ -150,6 +150,8 @@ export function dressStyle(kind:PropReactionKind,h:number,w:number,cue?:PropReac
  if(kind==='sign'&&(h>BIG_BOARD.h||w>BIG_BOARD.w))Object.assign(st,{tilt:st.tilt/2,planted:true,sag:0,wave:0,rise:.06});
  if(LEAN_CAPPED.has(kind)&&!(kind==='sign'&&h<=BIG_BOARD.h&&w<=BIG_BOARD.w))st.tilt=Math.min(st.tilt,DRESS_LEAN_TOP,DRESS_LEAN_MAX/Math.max(h,.3));
  if(kind==='planter'||kind==='bush'&&w>1.5*h){st.shake=Math.min(st.shake,DRESS_GREEN_TOP*h);st.rustle=Math.min(st.rustle,.045*h);st.puff=true;}
+ // independent audit 3, note 3: a crate taller than 1.5 m (bug hotel) does not slide (its 2.5 cm slide was invisible, < 1 px)
+ if(kind==='crate'&&h>1.5)st.jolt=0;
  // estimated top travel at the first peak (env ~.72 there): rigid / planted lean + top shake + slide + rustle; a ripple moves part of it
  const est=.72*(st.tilt*h+st.shake+Math.abs(st.jolt)*(st.anchor?.2:1)+st.rustle*h)*(st.radius>0?.6:1);
  if(est<DRESS_VISIBLE_TOP)st.puff=true;
@@ -225,7 +227,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
  const slots:Slot[]=Array.from({length:MAX_ACTIVE},()=>({prop:-1,age:0,strength:0,gentle:false,ux:0,uz:1,hx:0,hz:0,orig:null,lo:new Int32Array(MAX_PARTS),hi:new Int32Array(MAX_PARTS),light0:1,light2:1,gpu:false}));
  // GPU path: one shared scratch run (moved vertices of one part, uploaded at once), made on the first GPU hit
  let work:Float32Array|null=null;
- let clock=0,active=0,lastStart:{kind:PropReactionKind;x:number;y:number;z:number;dress:boolean;puff:boolean}|null=null;
+ let clock=0,active=0,lastStart:{kind:PropReactionKind;x:number;y:number;z:number;dress:boolean;puff:boolean;/** the prop's height, m (audit 3: a pot's puff is smaller) */h:number}|null=null;
  const stats={hits:0,started:0,reducedHits:0,dropped:0,idleUpdates:0,activeUpdates:0,vertexWrites:0,uploads:0,
   /** kick-react3: GPU readbacks (one per part per hit), their total / worst time (ms), GPU writes, hits dropped for no buffer */
   readbacks:0,readbackMs:0,readbackMaxMs:0,gpuWrites:0,gpuMissing:0};
@@ -293,7 +295,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
    if(style.radius>0){const r2=(style.radius*1.6)**2;lo=part.count;hi=0;
     for(let v=0;v<part.count;v++){const j=o+v*3,dx=s.orig![j]-s.hx,dz=s.orig![j+2]-s.hz;if(dx*dx+dz*dz<r2){if(v<lo)lo=v;hi=v+1;}}}
    s.lo[k]=lo;s.hi[k]=hi;o+=part.count*3;}
-  stats.started++;lastStart={kind:p.kind,x,y,z,dress:!!p.dress,puff:!!style.puff};return style.cue;
+  stats.started++;lastStart={kind:p.kind,x,y,z,dress:!!p.dress,puff:!!style.puff,h:p.height};return style.cue;
  }
 
  function update(dt:number,reduced=false){
