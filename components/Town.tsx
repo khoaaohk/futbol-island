@@ -78,7 +78,7 @@ const freedAny=()=>geometryFreedAny()||texturesReleasedAny()||canvasReleasedAny(
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,lateRun,LATE_MS} from '@/lib/graphics/settle';
-import {takeWarmIsland,townGone,essTitleFirst} from '@/lib/town/islandWarm';import {dlMark} from '@/lib/town/dlArea';import {areaUploadMsTake,areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency,areaFilling} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
+import {takeWarmIsland,townGone} from '@/lib/town/islandWarm';import {dlMark} from '@/lib/town/dlArea';import {areaUploadMsTake,areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency,areaFilling} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';
 import {stepFocusMode,type FocusFrame} from '@/lib/town/frame/focusFrame';
@@ -138,7 +138,7 @@ import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
 import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {createLinkGate,type LinkGate} from '@/lib/graphics/linkGate';import {PACE_LINKS_PHONE,PACE_LINKS_DESKTOP,PACE_HUD_MS} from '@/lib/graphics/paceBudget';import {flFast,flOn,flDefer,flArm,FL_LATE_MS,FL_NEAR_M,NPC_FILL_MS,FL_HIDE_M,FL_FORCE_MS,flSummary,TOWN_SPAWN_M} from '@/lib/fastload';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons,installRtWatch} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
 import {noteInteractive} from '@/lib/town/prebuiltSignals';
-import {lagOn} from '@/lib/lagSwitches';import {roomSliceBusySet} from '@/lib/rooms/roomSliceBusy';import {load2On,L2_PRIME_SLICES} from '@/lib/graphics/load2';import {fv2On,fv2PrimeSlices} from '@/lib/graphics/firstVisit2';import {warmMissObjects} from '@/lib/graphics/warmMiss';import {runTownMount,townSliceMs,type TownMount} from '@/lib/town/townSlice';import {stadiumArea} from '@/lib/town/stadiumLag';// play-lag fixes (HITCHES-DEC1): each behind &lag_<name>=0
+import {lagOn} from '@/lib/lagSwitches';import {roomSliceBusySet} from '@/lib/rooms/roomSliceBusy';import {load2On,L2_PRIME_SLICES} from '@/lib/graphics/load2';import {fv2On,fv2PrimeSlices} from '@/lib/graphics/firstVisit2';import {runTownMount,townSliceMs,type TownMount} from '@/lib/town/townSlice';import {stadiumArea} from '@/lib/town/stadiumLag';// play-lag fixes (HITCHES-DEC1): each behind &lag_<name>=0
 import {createPlayCompile,watchNewPrograms,isPoolMaterialObject,type PlayCompile} from '@/lib/graphics/playCompile';import {createWarmQueue,registerWarmQueue,WARM_RIDE_SPEED,type WarmQueue} from '@/lib/graphics/warmQueue';import {freeGeometryCopiesJob,runIdleSlices} from '@/lib/graphics/geometryCopies';import {createBallTargetList,buildBallTargetsFresh} from '@/lib/town/ballTargetList';import {isProductionHost} from '@/lib/dev/debugHooks';
 import {createScrollingShadowCache} from '@/lib/graphics/scrollingShadowCache';
 import {comicTrim,FAR_PEOPLE_SHADOW} from '@/lib/graphics/comicHeatTrim';
@@ -2285,7 +2285,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // load2 c: once the gates are done, the full frame is drawn once behind the card in no-block SOFT mode (a program still compiling is
     // skipped, never waited for) into the real comic targets at the real size: the driver's first-use cost of every ready program + texture
     // is paid here, inside the hold's wait, not as frame 0 (XS: frame0:comic-scene -> frame0:ink 1.7-2.3 s)
-    const l2a=load2On('a'),l2c=load2On('c'),l2Slices=fv2PrimeSlices(L2_PRIME_SLICES)/* lag_fv2 slices: more, smaller card frames (off: 3) */;let l2Primed=0,l2Skips=0;
+    const l2a=load2On('a'),l2c=load2On('c'),l2Slices=fv2PrimeSlices(L2_PRIME_SLICES)/* lag_fv2 slices: more, smaller card frames (off: 3) */,fv2Weigh=fv2On('slices');let l2Primed=0,l2Skips=0;
     // load2 c: one full frame (comic scene + ink) into the real targets, complete programs first-used, compiling ones skipped (noBlockPrimeSoft);
     // a second one after the hold if the first skipped draws (their programs completed during the hold); frame0:* beacons stay frame 0's
     // sliced: the scene's top-level children in L2_PRIME_SLICES groups (lights and anything holding one always drawn: same light set = same
@@ -2293,22 +2293,20 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let l2Groups:T.Object3D[][]|null=null;
     function l2PrimeRun(slice:number){l2Primed++;const nb=noBlockFor(renderer),s0=nb?.stats.softSkips??0,t0=performance.now(),p0=renderer.info.programs?.length??0;
      const hide:T.Object3D[]=[];
-     try{if(slice>0){if(!l2Groups){const kids=scene.children.filter(o=>o.visible),w=kids.map(o=>{let n=0,lit=false;o.traverse(x=>{if((x as T.Light).isLight)lit=true;else if((x as T.Mesh).isMesh||(x as T.Points).isPoints||(x as T.Line).isLine||(x as T.Sprite).isSprite)n++;});return lit?-1:n;});
+     try{if(slice>0){if(!l2Groups){const kids=scene.children.filter(o=>o.visible),w=kids.map(o=>{let n=0,lit=false;const mats=fv2Weigh?new Set<unknown>():null;o.traverse(x=>{if((x as T.Light).isLight)lit=true;else if((x as T.Mesh).isMesh||(x as T.Points).isPoints||(x as T.Line).isLine||(x as T.Sprite).isSprite){n++;if(mats){const mm=(x as T.Mesh).material;for(const m of Array.isArray(mm)?mm:[mm])if(m)mats.add(m);}}});return lit?-1:mats?mats.size:n;});/* lag_fv2 slices: weighed by materials (= first uses), not mesh count */
        const tot=w.reduce((a,n)=>a+Math.max(0,n),0),per=Math.max(1,tot/l2Slices);l2Groups=Array.from({length:l2Slices},()=>[]);let acc=0;kids.forEach((o,k)=>{if(w[k]<0)return;l2Groups![Math.min(l2Slices-1,Math.floor(acc/per))].push(o);acc+=w[k];});}
       for(let g=0;g<l2Groups.length;g++)if(g!==slice-1)for(const o of l2Groups[g])if(o.visible){o.visible=false;hide.push(o);}}
-      if(fv2Pre&&(slice===0||slice===l2Slices)){scene.add(fv2Pre);fv2PreIn=true;}/* lag_fv2 pre: play's first-second stand-ins first used behind the card */
-      comicPrimeQuiet(true);noBlockPrimeSoft(renderer,()=>renderer.render(scene,camera));}catch{/* frame 0 draws it as before */}finally{comicPrimeQuiet(false);for(const o of hide)o.visible=true;if(fv2PreIn){fv2PreIn=false;scene.remove(fv2Pre!);fv2PreDrawn++;}}
+      comicPrimeQuiet(true);noBlockPrimeSoft(renderer,()=>renderer.render(scene,camera));}catch{/* frame 0 draws it as before */}finally{comicPrimeQuiet(false);for(const o of hide)o.visible=true;}
      const sk=(nb?.stats.softSkips??0)-s0;if(slice>0)l2Skips+=sk;else l2Skips=sk;beacon(`l2:prime${slice||'f'} ${Math.round(performance.now()-t0)} skip${sk} +${(renderer.info.programs?.length??0)-p0}p`);}
     // lag_fv2 (lib/graphics/firstVisit2.ts; off: never called): sh = the sun's shadow pass (scrolling cache + map, every caster visible) in
-    // a card frame of its own, the main pass culled by a near-zero camera; pre = the warm-miss stand-ins + noblock2's preissue set compiled
-    // (+ essready=2's title list: beach finds, backpack, gashapon glass, the walk's comic fx) now (parallel, polled by three) and drawn (soft: still-compiling ones skipped) in the last prime slice and the after-hold prime
-    let fv2ShDone=false,fv2Pre:T.Group|null=null,fv2PreIn=false,fv2PreDrawn=0;
+    // a card frame of its own, the main pass culled by a near-zero camera; pre = noblock2's preissue set (dive previews, the ocean hole)
+    // compiled here, behind the card, instead of after frame 0 (then nb:preissue finds them made)
+    let fv2ShDone=false;
     function fv2ShadowFrame(){const t0=performance.now();
      try{const c=(camera as T.PerspectiveCamera).clone();c.near=.1;c.far=.2;c.updateProjectionMatrix();c.updateMatrixWorld();renderer.shadowMap.needsUpdate=true;comicPrimeQuiet(true);noBlockPrimeSoft(renderer,()=>renderer.render(scene,c));}
      catch{/* prime 1 draws it as before */}finally{comicPrimeQuiet(false);}beacon(`fv2:sh ${Math.round(performance.now()-t0)}`);}
-    function fv2PreStart(){if(!fv2On('pre')||fv2Pre)return;let n=0;
-     try{const g=new T.Group();g.name='fv2-pre';for(const o of [...warmMissObjects(),...essTitleFirst()]){o.traverse(x=>{x.castShadow=false;x.frustumCulled=false;});g.add(o);}g.updateMatrixWorld(true);fv2Pre=g;renderer.compileAsync(g,camera,scene).catch(()=>{});n+=g.children.length;}catch{fv2Pre=null;}
-     try{scene.traverse(o=>{if(o.userData&&o.userData.nbPreissue){n++;renderer.compileAsync(o,camera,scene).catch(()=>{});}});}catch{/* nb:preissue after frame 0 as before */}
+    function fv2PreStart(){if(!fv2On('pre'))return;let n=0;
+     try{if(lagOn('ocean')||lagOn('swimhole'))oceanFrameFor(scene).prepare();n=noBlockPreissue(renderer,scene,camera);}catch{/* nb:preissue after frame 0 as before */}
      beacon(`fv2:pre ${n}`);}
     function lwPrimeOnce(){if(!lwH||lwPrimed||disposed)return;lwPrimed=true;try{if(flOn('prelink')||warmMissOn())fields.primeLighting(timeRef.current);/* lag_warmmiss: on the device-build path too (the spot pool hid by day before the hold's walk) */}catch{}try{addWarmMiss(lwH);}catch{}try{const cw=lwComicScenes(renderer);if(cw)lwH.addScreen(cw.scenes,cw.camera,!!cw.post);}catch{}try{if(comicOn())lwH.add(highlightWarmObjects(),false);}catch{}}
     const l2Tick=()=>{if(!l2a||!lwH||disposed)return;try{lwPrimeOnce();lwH.hold(scene,camera);}catch{/* the normal hold below */}};

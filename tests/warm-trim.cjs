@@ -10,7 +10,7 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 const src=p=>fs.readFileSync(path.join(base,p),'utf8');
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
-const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'../loadBeacon':{beacon(){}},'../lagSwitches':L});
 const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':NB});
 const WT=tsLoad('lib/graphics/warmTrim.ts');
 const WQ=tsLoad('lib/graphics/warmQueue.ts'),L2=tsLoad('lib/graphics/load2.ts');

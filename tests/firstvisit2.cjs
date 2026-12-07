@@ -41,9 +41,14 @@ ok('wiring pins: default paths untouched (every fv2 call is gated)', () => {
   assert.match(town, /l2Slices=fv2PrimeSlices\(L2_PRIME_SLICES\)/);
   assert.equal((town.match(/L2_PRIME_SLICES/g) || []).length, 3, 'import + the one fallback + a comment: every use goes through l2Slices');
   assert.match(town, /if\(l2Primed===0&&!fv2ShDone&&\(fv2On\('sh'\)\|\|fv2On\('pre'\)\)\)\{fv2ShDone=true;fv2PreStart\(\);if\(fv2On\('sh'\)\)fv2ShadowFrame\(\);/);
-  assert.match(town, /function fv2PreStart\(\)\{if\(!fv2On\('pre'\)\|\|fv2Pre\)return;/);
-  assert.match(town, /if\(fv2Pre&&\(slice===0\|\|slice===l2Slices\)\)\{scene\.add\(fv2Pre\);fv2PreIn=true;\}/, 'fv2Pre is only ever set by fv2PreStart');
-  assert.equal((town.match(/fv2Pre=g;/g) || []).length, 1);
+  assert.match(town, /function fv2PreStart\(\)\{if\(!fv2On\('pre'\)\)return;/);
+  assert.match(town, /w=kids\.map\(o=>\{let n=0,lit=false;const mats=fv2Weigh\?new Set<unknown>\(\):null;[^\n]*return lit\?-1:mats\?mats\.size:n;\}\);/, 'default weight = mesh count');
+  assert.match(town, /,fv2Weigh=fv2On\('slices'\);/);
+  const nb = read('lib/graphics/noBlockPrograms.ts');
+  assert.match(nb, /fv2Soft=opts\.fv2Soft\?\?fv2On\('pre'\);/);
+  assert.match(nb, /if\(fv2Soft&&m==='frame'&&essentialDraw\(cObj,cCam,cScene,cGeo,cMat\)&&fv2SoftEssential\(cObj\)\)\{pendingHit=S;throw PENDING;\}/);
+  assert.match(nb, /if\(ess2&&m==='frame'&&essentialDraw\(cObj,cCam,cScene,cGeo,cMat\)&&\(lastBySize\|\|softEssential\(cObj\)\)\)\{pendingHit=S;throw PENDING;\}/, 'essready=2 rule untouched');
+  assert.match(lw, /if\(made\.length&&lwpLog&&curMode==='play'&&lwpSaid<FV2_LOG_SC\)/); assert.match(lw, /const lwpLog=fv2Log\(\);/);
   assert.match(sc, /const scLog=fv2Log\(\);let scSaid=0;/); assert.match(sc, /if\(scLog&&scSaid<FV2_LOG_SC\)/);
   assert.match(lag, /'roomslice','fv2'|'ink','roomslice',\/\*[^*]*\*\/'fv2'/, 'fv2 in LAG_DEFAULT_OFF');
 });

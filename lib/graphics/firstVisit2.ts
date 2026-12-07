@@ -12,12 +12,15 @@ import {lagOn} from '../lagSwitches';
  *       the prime slice (XS: the 2.7-3.4 s pre-frame-0 frame = `l2:prime1` with `texImage2D raw 1536x1536` + the first FIRST 1.6-2.1 s);
  *       the prime slices hide the other groups, so a cache built inside slice 1 only saw slice 1's casters.
  *  slices  load2 c primes in FV2_PRIME_SLICES groups instead of L2_PRIME_SLICES (3): smaller card frames.
- *  pre  play's first-second programs are compiled when the prime starts and first used in its slices behind the card instead of after
- *       frame 0: the warm-miss stand-ins (island-shore-water = the shore sheet made at the bake, beach-finds-main, crowd rows, truck
- *       indicator) and noblock2's preissue set (dive previews, the ocean hole). XS: `BLOCK essential island-shore-water` in the
- *       game:interactive frame (629-827 ms) and `nb:block essential beach-finds-main` in every run.
+ *  pre  noblock2's preissue set (dive previews, the ocean hole) is compiled when the prime starts, behind the card, instead of after
+ *       frame 0; and after frame 0 an essential draw of decor / gear (essready=2's softEssential list: beach-finds, backpack-flame,
+ *       comic-fx- ..., instanced props) or of the shore sheet made at the bake (island-shore-water) skips until its program is complete
+ *       (polled, 2 s timeout) instead of blocking the frame. XS: `BLOCK essential island-shore-water` + the dive programs in the
+ *       game:interactive frame (629-827 ms), `nb:block essential beach-finds-main` / backpack-flame in every run.
+ *       (A first version compiled + drew the warm-miss stand-ins in the prime: on the Mac it pushed the tier-A hold to its cap: dropped.)
  * Labels (`&lag_fv2=1` or `&fv2_log=1`, which changes nothing else): `sc:<why> <ms>` for the first FV2_LOG_SC scrolling shadow cache
- * builds (first / box / sun / scenery / depth / walk / subtexel), `fv2:sh <ms>` and `fv2:pre <compiled> <drawn>`.
+ * builds (first / box / sun / scenery / depth / walk / subtexel), `lwp:<programs> <object>` for the first FV2_LOG_SC background links
+ * in play, `fv2:dl <complete>/<issued> q <queued>` (at the tap), `fv2:sh <ms>`, `fv2:pre <preissued>`.
  * Default (no param): nothing here runs; every caller checks fv2On / fv2Log first.
  */
 export type Fv2Part='dl'|'sh'|'slices'|'pre';

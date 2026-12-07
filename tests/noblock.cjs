@@ -13,7 +13,7 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
  const m={exports:{}};new Function('exports','module','require',code)(m.exports,m,id=>id==='three'?T:id in stubs?stubs[id]:req(id));return m.exports;}
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
-const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'../loadBeacon':{beacon(){}},'../lagSwitches':L});
+const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'../loadBeacon':{beacon(){}},'../lagSwitches':L});
 function fake(parallel=true,near=false,withGl=false){
  let clock=0,idN=0;const programs=[],props=new WeakMap(),draws=[],firstUses=[],beacons=[];
  const r={info:{programs,render:{frame:0}},extensions:{has:()=>parallel},debug:{checkShaderErrors:true},rt:null,getRenderTarget:()=>r.rt,
