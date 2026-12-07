@@ -2299,11 +2299,11 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       comicPrimeQuiet(true);noBlockPrimeSoft(renderer,()=>renderer.render(scene,camera));}catch{/* frame 0 draws it as before */}finally{comicPrimeQuiet(false);for(const o of hide)o.visible=true;}
      const sk=(nb?.stats.softSkips??0)-s0;if(slice>0)l2Skips+=sk;else l2Skips=sk;beacon(`l2:prime${slice||'f'} ${Math.round(performance.now()-t0)} skip${sk} +${(renderer.info.programs?.length??0)-p0}p`);}
     // lag_fv2 (lib/graphics/firstVisit2.ts; off: never called): sh = the sun's shadow pass (scrolling cache + map, every caster visible) in
-    // a card frame of its own, the main pass culled by a near-zero camera; pre = noblock2's preissue set (dive previews, the ocean hole)
+    // a card frame of its own, the main pass culled by a near-zero camera (offset 1 mm: not a stable frame for the static cache); pre = noblock2's preissue set (dive previews, the ocean hole)
     // compiled here, behind the card, instead of after frame 0 (then nb:preissue finds them made)
     let fv2ShDone=false;
     function fv2ShadowFrame(){const t0=performance.now();
-     try{const c=(camera as T.PerspectiveCamera).clone();c.near=.1;c.far=.2;c.updateProjectionMatrix();c.updateMatrixWorld();renderer.shadowMap.needsUpdate=true;comicPrimeQuiet(true);noBlockPrimeSoft(renderer,()=>renderer.render(scene,c));}
+     try{const c=(camera as T.PerspectiveCamera).clone();c.near=.1;c.far=.2;c.updateProjectionMatrix();c.position.y+=.001;c.updateMatrixWorld();/* a key of its own for the static shadow cache (staticShadowCache.ts builds on the 3rd frame with the SAME camera: prime1-3 + primef stay as today, primef / frame 0 builds it with every group visible) */renderer.shadowMap.needsUpdate=true;comicPrimeQuiet(true);noBlockPrimeSoft(renderer,()=>renderer.render(scene,c));}
      catch{/* prime 1 draws it as before */}finally{comicPrimeQuiet(false);}beacon(`fv2:sh ${Math.round(performance.now()-t0)}`);}
     function fv2PreStart(){if(!fv2On('pre'))return;let n=0;
      try{if(lagOn('ocean')||lagOn('swimhole'))oceanFrameFor(scene).prepare();n=noBlockPreissue(renderer,scene,camera);}catch{/* nb:preissue after frame 0 as before */}

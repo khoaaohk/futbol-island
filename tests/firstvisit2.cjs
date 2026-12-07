@@ -39,6 +39,7 @@ ok('wiring pins: default paths untouched (every fv2 call is gated)', () => {
   assert.match(lw, /cap=capIn\?\?\(backoff\(t\)\?LW_BACKOFF_IN_FLIGHT:LW_MAX_IN_FLIGHT\)/, 'no cap passed = today\'s cap');
   assert.match(town, /,l2Slices=L2_PRIME_SLICES;/, 'prime slices unchanged (3): the static shadow cache builds in primef with every group visible');
   assert.match(town, /if\(l2Primed===0&&!fv2ShDone&&\(fv2On\('sh'\)\|\|fv2On\('pre'\)\)\)\{fv2ShDone=true;fv2PreStart\(\);if\(fv2On\('sh'\)\)fv2ShadowFrame\(\);/);
+  assert.match(town, /c\.near=\.1;c\.far=\.2;c\.updateProjectionMatrix\(\);c\.position\.y\+=\.001;c\.updateMatrixWorld\(\);/, 'the sh frame never counts as a stable frame of the static shadow cache');
   assert.match(town, /function fv2PreStart\(\)\{if\(!fv2On\('pre'\)\)return;/);
   const nb = read('lib/graphics/noBlockPrograms.ts');
   assert.match(nb, /fv2Soft=opts\.fv2Soft\?\?fv2On\('pre'\);/);
