@@ -34,7 +34,9 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    gzip unchanged): coordinator: revert if you prefer to trim (the scrolling-cache sc: label is the first candidate) */
 /* Dec 7 2026 (rc-25): raw 7610 -> 7615 KB (measured 2656 / 7611 in .next-rc25 = push 24 7609 + lag_fv2 + roomslice3, all dark; gzip unchanged) */
 /* Dec 7 2026 (walk-start): raw 7615 -> 7620 KB (measured 2657 / 7616 in .next-walkstart: the first-ever check in Town (walkStart.ts + snapshot hasProgress import; the chunk split moved ~5 KB raw before frame 0); gzip under 2658. Trim candidate: a 2-key progress check instead of the hasProgress import) */
-const JS_GZIP_BUDGET_KB=2658,JS_RAW_BUDGET_KB=7620;
+/* Dec 7 2026 (lastspot): gzip 2658 -> 2661, raw 7620 -> 7626 KB (measured 2659 / 7623 in .next-lastspot3 = walk-start + lib/town/lastSpot.ts
+   (decision + saver, in Town's chunk) + Town's save / validate lines; the title carries only lastSpotArm.ts) */
+const JS_GZIP_BUDGET_KB=2661,JS_RAW_BUDGET_KB=7626;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
