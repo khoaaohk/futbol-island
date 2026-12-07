@@ -73,7 +73,7 @@ ok('warmtrim=3: parse, 400 ms default front, boost lead 6 s at >= 35 m/s only wi
 ok('wiring: Town passes the v2 mode + cap, go() wraps the arrival in loadWarmDest with =3; the title issues the ESS list first; beacons keep ess / nb:block at 72',()=>{
  const town=src('components/Town.tsx');assert.match(town,/mode:essReadyMode\(\)===2\?2:1,capMs:/);assert.match(town,/const commit1=dp\?\(\)=>loadWarmDest\(dp\.x,dp\.z,commit0\):commit0;/);
  const iw=src('lib/town/islandWarm.ts');assert.match(iw,/if\(essReadyMode\(\)===2\)\{try\{essUploadKey\(renderer!\);\}catch\{\}lw\.add\(essTitleFirst\(\),true\);/);
- assert.match(src('lib/loadBeacon.ts'),/\(pb\|sharp\|fl\|warm\|wt\|ess(\|tv)?(\|sp\|bp)?(\|dl)?(\|tabpx)?\):\|\^nb:block / /* arrive Dec 5: sp: bp: at 72 too (tv: removed Dec 6 with travelsplit) */);
+ assert.match(src('lib/loadBeacon.ts'),/\(pb\|sharp\|fl\|warm\|wt\|ess(\|tv)?(\|sp\|bp)?(\|dl)?(\|tabpx)?(\|rs)?\):\|\^nb:block / /* rc-23: rs: too;  arrive Dec 5: sp: bp: at 72 too (tv: removed Dec 6 with travelsplit) */);
  const lw=src('lib/graphics/loadWarm.ts');assert.match(lw,/qF\.shift\(\)\?\?qTA\.shift\(\)\?\?qB\.shift\(\)/);assert.match(lw,/\(trim==='2'\|\|trim==='3'\)&&why!=='warm'/);
 });
 ok('night-fixes (Dec 6): the first-walk comic effects in the ESS2 list + made first on the title (same recipes as the game), comic look only',()=>{

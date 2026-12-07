@@ -172,6 +172,6 @@ ok('stadpre wiring: the crowd build is a generator (default runs it through at o
   const s = read('lib/town/stadiumSit.ts'); assert.match(s, /const stadPre=lagOn\('stadpre'\)/); assert.match(s, /createStadiumCrowd\(ports\.parent,!!ports\.phone,stadPre\)/); assert.match(c, /createStadiumCrowd\(parent:T\.Object3D,phone:boolean,stepped=false\)/); assert.match(s, /pre\(renderer:T\.WebGLRenderer,scene:T\.Scene,camera:T\.Camera,nowMs:number\)\{\n\s*if\(!stadPre\)return;/);
   assert.match(s, /if\(stadPre\)\{s\.group\.visible=false;/);
   const f = read('lib/town/stadiumFeed.ts'); assert.match(f, /if\(warm2==='cold'\)\{if\(preWalk\|\|lagOn\('stadpre'\)\)\{if\(!listStep\(scene,FEED_LIST_SLICE_MS\)\)return;\}else\{warmList=\[\];scene\.traverse\(/);
-  const b = read('lib/loadBeacon.ts'); assert.match(b, /\|cw\|sp\|bp(\|dl)?(\|tabpx)?(\|rs)?\):/); assert.match(b, /\|ess\|sp\|bp(\|dl)?(\|tabpx)?\):\|\^nb:block \//);
+  const b = read('lib/loadBeacon.ts'); assert.match(b, /\|cw\|sp\|bp(\|dl)?(\|tabpx)?(\|rs)?\):/); assert.match(b, /\|ess\|sp\|bp(\|dl)?(\|tabpx)?(\|rs)?\):\|\^nb:block \//);/* rc-23: rs: at 72 too */
 });
 console.log('arrive: ok (' + N + ')');

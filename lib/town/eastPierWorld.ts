@@ -25,7 +25,7 @@ export type PierTools={
  put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>Mesh;
  sign:(text:string,w:number,h:number,x:number,y:number,z:number,bg?:string,ink?:string,rotation?:number)=>Mesh;
  obstacles:Obstacle[];
- assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;baseY?:number}[];
+ assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;baseY?:number;yaw?:number}[];
  prop?:PropTagger;
 };
 export type PierLampSite={x:number;z:number;ground:number;region:'east-pier';poolWidth?:number;poolDepth?:number};
