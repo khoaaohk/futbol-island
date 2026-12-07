@@ -140,7 +140,7 @@ export function* buildEastPier__steps({box,cylinder,put,sign,obstacles,assets,pr
  const bench=(x:number,z:number,facing:1|-1)=>{
   prop('bench',()=>{box(2,.12,.65,'#a67d55',x,.58,z);box(2,.45,.09,'#a67d55',x,.91,z-facing*.25);
   for(const dx of [-.75,.75])box(.13,.5,.5,'#385a4e',x+dx,.27,z);});
-  obstacles.push({x,z,w:2,d:.7});assets.push({kind:'bench',x,z,w:2,d:.7});
+  obstacles.push({x,z,w:2,d:.7});assets.push({kind:'bench',x,z,w:2,d:.7,yaw:facing<0?Math.PI:0});// rc-23: the sitter's yaw (tests/seat-view.cjs read 0 for both: the north one looks away from the lighthouse)
  };if(paceDue())yield;
  bench(P.cx-.8,P.cz-5,-1);if(paceDue())yield;bench(P.cx-.8,P.cz+5,1);if(paceDue())yield;
  const bollard=(x:number,z:number)=>{prop('bollard',()=>{cylinder(.17,.5,IRON,x,.47,z);put(new T.SphereGeometry(.19,8,5,0,Math.PI*2,0,Math.PI/2),IRON,x,.72,z);});obstacles.push({x,z,w:.4,d:.4});};if(paceDue())yield;

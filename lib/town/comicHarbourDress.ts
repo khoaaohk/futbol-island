@@ -28,6 +28,7 @@ import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import type {BeachTools} from './comicBeachDress';
 import {JETTY_PATH,jettySide,EAST_PIER} from './eastPier';
+import {withScatterFootprint} from './scatterFootprint';
 
 const P=Math.PI,C=H.HARB;
 type Prop=H.HarbourProp;
@@ -105,13 +106,21 @@ export const FERRY_DOCK:HarbourDef={id:'ferry-dock',density:.8,floor:0,box:[209,
  ],
  lines:[['flags',229.2,190.5,235.2,200.0,3.3],['flags',220.7,214.3,226.3,212.7,3.3]]};
 const SR=214.25;// the boardwalk's south edge, inside the rail (rail at z 214.65)
+/** rc-23 (Dec 6 2026, bench re-audit S080): the boardwalk bench stood at (160, 213.7) between the two openings onto the South station,
+ *  so turned to the sea (benches3) it looked into the station house's back wall 1.4 m off. Moved 26 m west to the open stretch between
+ *  the life ring (130) and the lamp (140): rail, the coast line on its sea wall, then open water ahead. Its two pots stay by the station.
+ *  The collider keeps the old footprint for the seeded scatter (scatterFootprint.ts; HARBOUR_ROW_FROM). */
+const BOARDWALK_BENCH:HarbourRow=['bench',134,213.7,0,1,1];
+/** Rows that moved: the spot they stood on before (the scatter passes keep clearing that footprint). */
+const HARBOUR_ROW_FROM=new Map<HarbourRow,readonly [number,number]>([[BOARDWALK_BENCH,[160,213.7]]]);
 /** The southern boardwalk: x 49..210, z 207..215 (rail z 214.65, open x 146.5..155.2 and 164.8..173.5 onto the South station). */
 export const BOARDWALK:HarbourDef={id:'boardwalk',density:.8,floor:0,box:[48,211,206.5,215],
  rows:[
   ['name',50.2,207.85,P/2,0,1.8],
   ['lamp',60,SR,P,0,1],['lamp',80,SR,P,1,1],['lamp',100,SR,P,2,1],['lamp',120,SR,P,3,1],['lamp',140,SR,P,4,1],['lamp',180,SR,P,5,1],['lamp',200,SR,P,0,1],
   ['net',56,214.05,P,2.4],['cargo',73.5,213.9,P],['pots',90,213.95,P],['bollard',93.2,213.9],['fishbox',110,213.95,P],['buoys',128,214.05,P],['bollard',142.6,213.9,0,0],
-  ['trolley',144,213.4,P*.55],['bench',160,213.7,0,1,1]/* benches3: faces the sea (south), its back to the road */,['pot',157.4,214,0,0,0],['pot',162.6,214,0,4,1],['trolley',176.4,213.4,-P*.4],['cargo',186,213.9,P],['net',196,214.05,P,2.2],['bollard',199.2,213.9],['pots',205.6,213.95,P],
+  ['trolley',144,213.4,P*.55],['pot',157.4,214,0,0,0],['pot',162.6,214,0,4,1],['trolley',176.4,213.4,-P*.4],['cargo',186,213.9,P],['net',196,214.05,P,2.2],['bollard',199.2,213.9],['pots',205.6,213.95,P],
+  BOARDWALK_BENCH,
   ['ring',70,214.3,P],['ring',130,214.3,P],['ring',190,214.3,P],
   ['gullOn',64,214.65],['gullOn',112,214.65],['gullOn',139,214.65],['gullOn',187,214.65],['gullOn',202,214.65],
   ['cleat',83,214.1],['cleat',122,214.1],['cleat',191.6,214.1],
@@ -167,15 +176,15 @@ export function dressHarbour(t:BeachTools,d:HarbourDef,sign:{material:T.Material
  const lift=(x:number,z:number)=>elevBuild.active?regionLift(x,z):0;
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
- const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
+ const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false,from?:readonly [number,number])=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
   const body=place(p.body,x,y,z,yaw,fade,flat);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
   if(p.noLand)body.userData.noLanding=p.noLand.map(([dx,dz,w,dd,f0,f1])=>{const [ox,oz]=at(dx,dz);return [ox-x,oz-z,w*Math.abs(c)+dd*Math.abs(s),w*Math.abs(s)+dd*Math.abs(c),f0,f1];});
-  for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz);t.obstacles.push({x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)});solids++;}
+  for(const [dx,dz,w,dd] of p.solid??[]){const [ox,oz]=at(dx,dz);const o={x:ox,z:oz,w:w*Math.abs(c)+dd*Math.abs(s),d:w*Math.abs(s)+dd*Math.abs(c)};t.obstacles.push(from?withScatterFootprint(o,{dx:from[0]-x,dz:from[1]-z,w:o.w,d:o.d}):o);solids++;}
   for(const g of p.spots??[]){const [gx,gz]=at(g.x,g.z);glowSpot(gx,up+y+g.y,gz,up+y+.03,g.r,g.halo??0);spots++;}
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=H.HARBOUR_ATLAS[q.r],A=H.HARBOUR_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(HARBOUR_TIER[row[0]]<=density){rows++;drop(harbourProp(row),row[1],d.floor,row[2],row[3]??0,HARBOUR_FAR_FADE.has(row[0]),HARBOUR_NO_SHADOW.has(row[0]));}
+ for(const row of d.rows)if(HARBOUR_TIER[row[0]]<=density){rows++;drop(harbourProp(row),row[1],d.floor,row[2],row[3]??0,HARBOUR_FAR_FADE.has(row[0]),HARBOUR_NO_SHADOW.has(row[0]),HARBOUR_ROW_FROM.get(row));}
  if(density>=HARBOUR_LINES_TIER)for(const [kind,x0,z0,x1,z1,y,set=0] of d.lines??[]){const to=[x1-x0,lift(x1,z1)-lift(x0,z0),z1-z0] as const,s=seedAt(x0+x1,z0+z1);
   drop(kind==='bunting'?shared(Z.buntingLine(s,to,.42,set)):H.signalFlags(s,to,.4),x0,d.floor+y,z0,0,false,true);}
  let signs:T.Mesh|null=null;

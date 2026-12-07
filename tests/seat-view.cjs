@@ -1,6 +1,6 @@
 // Seat views (benches3, Dec 6 2026; _recovery-nov20/BENCHES3-DEC6.md). Builds the comic island in Node and checks EVERY seat (island
 // benches, the Coral Cay benches, the comic dress benches / loungers / deck chairs, the roadside bench groups, the beach lounger sets):
-//  1. the 6 m cone in front of the sitter (±35°) holds no building wall, tree / palm trunk, kiosk, sign board, vending / gashapon
+//  1. the 6 m cone in front of the sitter (±35°) holds no building wall, station house, hut, lighthouse base, tree / palm trunk, kiosk, sign board, vending / gashapon
 //     machine, bin or lamp (SEAT_VIEW_ALLOW below: the intended exceptions, each with its reason);
 //  2. every 'auto' island bench's pick is a pitch it sits beside (≤ 12 m) with a clear line to it, or the pond / the square
 //     (benchFacing.ts benchRule re-run on the finished world with every building and wall).
@@ -36,6 +36,12 @@ const base=path.resolve(__dirname,'..');
  for(const j of L('lib/town/jobs/jobCatalog.ts').JOBS??[]){if(j.board)box('job board '+j.id,j.board.x-.8,j.board.z-.3,j.board.x+.8,j.board.z+.3);if(j.deliver)box('job bin '+j.id,j.deliver.x-.4,j.deliver.z-.4,j.deliver.x+.4,j.deliver.z+.4);}
  for(const m of roads.marks)if(m.kind==='sign')box('street sign',m.x-.2,m.z-.2,m.x+.2,m.z+.2);
  for(const a of w.assets)if(/lamp|traffic-signal|field-light/.test(a.kind))box(a.kind,a.x-.2,a.z-.2,a.x+.2,a.z+.2);
+ // rc-23 (Dec 6 2026): structures that are neither world.buildings nor ground walls. The re-audit found the boardwalk bench (160, 213.7)
+ // facing the South station house 1.4 m off: the station houses are train colliders (trainWorld.ts, 8.2 x 4 m) and were not in this set.
+ // Also the huts (Coral Cay beach huts, the lighthouse keeper's hut), the lighthouse base ('beacon'), the greenhouse and the scoreboard.
+ for(const o of obstacles)if(o.train&&Math.min(o.w,o.d)>=3)box('station building',o.x-o.w/2,o.z-o.d/2,o.x+o.w/2,o.z+o.d/2);
+ const STRUCT={hut:'hut','keeper-hut':'hut',beacon:'lighthouse',greenhouse:'greenhouse',scoreboard:'scoreboard'};
+ for(const a of w.assets)if(STRUCT[a.kind])box(STRUCT[a.kind],a.x-a.w/2,a.z-a.d/2,a.x+a.w/2,a.z+a.d/2);
  // ---- the cone: 0.6..6 m from the seat centre, ±35°
  const inCone=(s)=>{const hits=new Map();const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);
   for(let t=.6;t<=6;t+=.2)for(let a=-35;a<=35;a+=2.5){const r=a*Math.PI/180,dx=fx*Math.cos(r)-fz*Math.sin(r),dz=fz*Math.cos(r)+fx*Math.sin(r),x=s.x+dx*t,z=s.z+dz*t;
