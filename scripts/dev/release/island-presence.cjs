@@ -289,7 +289,7 @@ async function session(profile, query, mode, variant = 'normal') {
   if (variant === 'offline-cold') await ctx.addInitScript(() => { try { localStorage.setItem('__ip-offline', '1'); } catch {} });
   try {
     const p = await ctx.newPage(); const w = L.watch(p); var loads = 1;
-    await L.openTitle(p, BASE, ['time=day', query].filter(Boolean).join('&'));
+    await L.openTitle(p, BASE, ['time=day', 'lastspot=0'/* lastspot (Dec 7 2026): always the square start: deterministic */, query].filter(Boolean).join('&'));
     let r = await playIn(p); if (!r.ok) throw new Error(profile + ': not playable');
     if (variant === 'offline') { // warm first visit, then the reload with onLine false
       for (let i = 0; i < 60; i++) { const a = await ev(p, () => (window.__fiArea ? window.__fiArea() : null)); if (!a || a.__err || a.phase === 'off' || (a.phase === 'resident' && a.resident === a.packs) || (/iphone|pixel/.test(profile) && a.phase === 'resident')) break; await p.waitForTimeout(1000); }
@@ -337,7 +337,7 @@ async function session(profile, query, mode, variant = 'normal') {
     if (move) { await tp(p, ...SPAWN); await settle(p); } await p.waitForTimeout(1500);
     const STUCK = !c.opt.landing && !c.opt['tour-only']; if (STUCK) await stuckOn(p, 'flight'); // rc-lag19: ar:stuck over the tour
     let p2 = null;
-    if (c.opt['second-tab']) { p2 = await ctx.newPage(); await L.openTitle(p2, BASE, ['time=day', query].filter(Boolean).join('&')); res.tab2 = await playIn(p2); await p.bringToFront(); }
+    if (c.opt['second-tab']) { p2 = await ctx.newPage(); await L.openTitle(p2, BASE, ['time=day', 'lastspot=0', query].filter(Boolean).join('&')); res.tab2 = await playIn(p2); await p.bringToFront(); }
     const onHalf = async () => {
       if (c.opt.sabotage) { res.sabotage = await ev(p, () => ({ town: window.__ipSabotage(60, -40, 90, 'hide'), lighthouse: window.__ipSabotage(343, 68, 25, 'dispose') })); }
       if (c.opt['reload-mid']) { await p.reload({ waitUntil: 'domcontentloaded' }); loads++; res.reload = await playIn(p); await p.waitForTimeout(6000); }
