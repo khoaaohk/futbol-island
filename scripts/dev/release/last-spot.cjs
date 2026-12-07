@@ -37,9 +37,11 @@ async function loadOnce(p, query) {
 }
 
 async function gateOne(profile) {
-  const P = L.PROFILES[profile]; const b = await L.launch(P.eng); const res = { profile }; const ok = [];
-  const ctx = await L.newContext(b, profile, { welcome: true }); await ctx.addInitScript(FT); await ctx.addInitScript({ content: PAGE });
-  const p = await ctx.newPage(); const w = L.watch(p);
+  // a PERSISTENT profile (a real phone keeps Cache Storage across loads; Playwright WebKit's ephemeral context empties it on every
+  // navigation: measured 90 entries -> 0 after a reload), clean (no saved spot), returning (welcome done)
+  const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'fi-lastspot-gate-')); const res = { profile }; const ok = [];
+  const ctx = await persistent(profile, udd); L.onCleanup(async () => { await ctx.close().catch(() => {}); try { fs.rmSync(udd, { recursive: true, force: true }); } catch {} });
+  const p = ctx.pages()[0] || await ctx.newPage(); const w = L.watch(p);
   try {
     await loadOnce(p, Q); res.first = await state(p);
     ok.push(['first load at the square (clean profile: no saved spot)', Math.hypot(res.first.x - SQUARE.x, res.first.z - SQUARE.z) < 4.5]);
@@ -48,14 +50,14 @@ async function gateOne(profile) {
     const bea = (await L.beaconSteps(p)).map(s => s[0]); res.beacon = bea.find(n => /^lastspot:/.test(n)) || null;
     await p.waitForTimeout(4000); res.pres = await presence(p, res.resume);
     const d = res.save ? Math.hypot(res.resume.x - res.save.x, res.resume.z - res.save.z) : 99; res.dist = +d.toFixed(2);
-    ok.push(['warm reload starts at the saved spot (<= 6 m)', d <= 6], ['walk mode, on the ground', res.resume.mode === 'walk' && Math.abs(res.resume.y) < 4], ['lastspot:start beacon', /^lastspot:start/.test(res.beacon || '')],
+    ok.push(['warm reload starts at the saved spot (<= 6 m)', d <= 6], ['walk mode, on the ground (not the 28 m arrival)', res.resume.mode === 'walk' && res.resume.y < 8], ['lastspot:start beacon', /^lastspot:start/.test(res.beacon || '')],
       ['no island pack over the network before ready', res.packNet === 0], ['nothing lost in view', res.pres.lost === 0], ['no empty slot in view', !res.pres.empty]);
     await ev(p, async () => { for (const k of await caches.keys()) await caches.delete(k); });
     await loadOnce(p, Q); res.cleared = await state(p);
     ok.push(['Cache Storage cleared -> the square', Math.hypot(res.cleared.x - SQUARE.x, res.cleared.z - SQUARE.z) < 4.5]);
     res.errors = w.errs.filter(e => !ENV_ERR.test(e)); ok.push(['0 page errors', !res.errors.length]);
   } catch (e) { res.err = String(e.message || e).slice(0, 200); ok.push(['ran', false]); }
-  await b.close().catch(() => {});
+  await leave(ctx, p); try { fs.rmSync(udd, { recursive: true, force: true }); } catch {}
   res.checks = ok.map(([n, v]) => (v ? 'ok ' : 'FAIL ') + n); res.pass = ok.every(x => x[1]);
   console.log(`  ${profile} lastspot ${res.pass ? 'PASS' : 'FAIL'} ${JSON.stringify({ first: res.first, save: res.save && { x: res.save.x, z: res.save.z }, resume: res.resume, dist: res.dist, beacon: res.beacon, packNet: res.packNet, pres: res.pres, cleared: res.cleared, checks: res.checks.filter(x => x.startsWith('FAIL')), err: res.err, errors: res.errors && res.errors.slice(0, 3) })}`);
   return res;
@@ -70,7 +72,8 @@ async function persistent(profile, udd, init) {
   await ctx.addInitScript(FT); await ctx.addInitScript({ content: PAGE });
   return ctx;
 }
-const leave = async (ctx, p) => { try { await p.goto('about:blank'); } catch {} await ctx.close().catch(() => {}); };
+async function leave(ctx, p) { return leaveImpl(ctx, p); }
+const leaveImpl = async (ctx, p) => { try { await p.goto('about:blank'); } catch {} await ctx.close().catch(() => {}); };
 async function measureSpot(profile, spot, runs) {
   const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'fi-lastspot-')); const out = { profile, spot, rows: [] };
   try {
