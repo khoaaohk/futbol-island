@@ -78,7 +78,8 @@ function fake({ textures = 0, groups = [3, 1, 30, 2, 5], texMs = 1.5, drawMs = 1
     const sc = read('lib/arcade/arcadeRoomScene.ts');
     assert.ok(sc.includes("applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));/* noblock2: a pending program is skipped, never waited for */}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();warm?.dispose();}},"), 'the whole-room warm draw (default) unchanged');
     assert.match(sc, /if\(slices\)\{try\{const r=await runRoomSlices/); assert.equal((sc.match(/await runRoomSlices/g) || []).length, 1);
-    assert.match(read('lib/loadBeacon.ts'), /\|tabpx\|rs\):\|\^rt:resize /);
+    // rs: lines are kept after the 30 s marks (late list) and up to 72 chars (rc-26: play-snags c10860d45 added ^tp: / ^area:travel to both lists)
+    { const lb = read('lib/loadBeacon.ts'); assert.match(lb, /const late=\/\^\([^)]*\|tabpx\|rs\):\|\^tp:\|\^rt:resize /); assert.match(lb, /\|\^\([^)]*\|tabpx\|rs\):\|\^nb:block \/\.test\(String\(step\)\)\?72:BEACON_NAME_MAX/); }
     assert.match(read('lib/rooms/roomHost.ts'), /get urgent\(\)\{return t\.urgent;\}/);
   });
   await ok('roomSlicePorts (three): visible drawables only, textures deduped (map + uniforms), step 0 counts new programs, groups re-keyed by program after it', async () => {

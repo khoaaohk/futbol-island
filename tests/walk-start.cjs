@@ -38,4 +38,8 @@ assert.match(town,/rideRef=useRef<TravelMode>\(returningFromArcade\|\|walkStart\
 assert.equal((town.match(/walkStart\?WALK_START_YAW:Math\.atan2\(16,33\)/g)||[]).length,2,'player facing + arrival facing');
 assert.match(town,/returningFromArcade\|\|walkStart\?fieldSurfaceHeight\(location\.x,location\.z\):INITIAL_FLIGHT_HEIGHT/);
 assert.doesNotMatch(town,/walkStart[^;]{0,80}(jetpackLock|lockJetpack|fuelOk\s*=\s*false)/,'no jetpack lock (owner ruling: flying stays free)');
+// rc-26: hasProgress lives in its own small module (first-frame JS); its wallet key must stay snapshot.ts's WALLET_KEY_NAME
+assert.match(town,/import \{hasProgress\} from '@\/lib\/saves\/hasProgress';/);
+assert.ok(fs.readFileSync('lib/saves/hasProgress.ts','utf8').includes("json('"+S.WALLET_KEY_NAME+"')"),'hasProgress reads the wallet key '+S.WALLET_KEY_NAME);
+assert.equal(first({[S.WALLET_KEY_NAME]:JSON.stringify({runs:{'quiz-1':1}})}),false,'a wallet run receipt is progress');
 console.log('walk-start: ok');

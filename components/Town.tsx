@@ -111,7 +111,7 @@ import {WELCOME_GO,actWelcome,type WelcomeGo} from '@/lib/welcome/act';
 import {GO_PARAM,parseGo} from '@/lib/play/deepLink';
 import {shouldShowIslandOnboarding} from '@/lib/town/onboarding';
 import {WALK_START_YAW,isFirstEverSession,shouldWalkStart} from '@/lib/town/walkStart';
-import {hasProgress} from '@/lib/saves/snapshot';
+import {hasProgress} from '@/lib/saves/hasProgress';
 import {countPathLaunch} from '@/lib/analytics/learnEvents';// Paths format share (Oct 9 2026): a map increment per launch
 import {LEARNING_LAUNCH} from '@/lib/town/learningProgress';
 import {journeyById,type LearningId} from '@/lib/town/learningJourneys';
