@@ -155,7 +155,7 @@ function merged(){
  const load2=await require(base+'/scripts/bake-island-data.cjs').sandbox('?look=comic'),R2=load2('lib/graphics/propReactions.ts');
  let world;try{world=load2('lib/town/world.ts').buildTown(new T.Scene());}finally{unMath();}const specs=world.propSpecs;
  const ISLAND=897;// the comic island's own props (rc-22 bake comic-328ad806a5: 897), unchanged and first
- const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:53,lifebuoy:8,net:11,planter:39,pole:17,post:20,sign:50,stall:6,table:6,tree:17};// 388 (Chrome Math, as the bake)
+ const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:53,lifebuoy:8,net:11,planter:39,pole:17,post:18,sign:50,stall:6,table:6,tree:17};// 388 (Chrome Math, as the bake)
  const isl={},dress={};specs.forEach((s,i)=>{const o=i<ISLAND?isl:dress;o[s.kind]=(o[s.kind]??0)+1;});
  specs.forEach((s,i)=>assert.equal(!!s.dress,i>=ISLAND,'dress flag marks exactly the appended rows'));
  assert.deepEqual(isl,{palm:148,table:32,bench:59,planter:50,sign:36,tree:209,fence:11,bush:21,post:3,net:4,pole:6,lifebuoy:6,stall:1,lamp:168,bollard:57,flag:28,crate:6,bike:2,goal:2,signal:32,gashapon:16},'island props first, unchanged: '+JSON.stringify(isl));
@@ -190,6 +190,35 @@ function merged(){
  {const i0=r.stats.idleUpdates,a0=r.stats.activeUpdates,w0=r.stats.vertexWrites;for(let i=0;i<300;i++)r.update(1/60,false);
   assert.equal(r.stats.idleUpdates-i0,300);assert.equal(r.stats.activeUpdates,a0);assert.equal(r.stats.vertexWrites,w0);}
  console.log('PASS comic island: '+ISLAND+' island props + '+(specs.length-ISLAND)+' dress props '+JSON.stringify(dress)+'; largest '+biggest+' vertices; '+quadRuns+' lettering-size runs; every new kind reacts + restores; cap '+R2.MAX_ACTIVE+'; idle 0 writes');
+ // ---- Part 4 (kick-react2, Dec 6 2026; the independent audit _recovery-nov20/kick-audit/AUDIT.md). EVERY dress prop, one full-strength
+ // hit (39 m/s, as the audit's low drive), read against its rest copy at the audit's 13 moments: top travel (largest move of any vertex),
+ // base slide / lift (vertices within 3 cm of its foot), the frame of a rack / cage, the first-frame snap, and bit-for-bit rest after.
+ {const r4=R2.createPropReactions(specs),AGES=[0,.03,.06,.09,.13,.18,.24,.32,.42,.55,.7,.85,1.2],sum={},fails=[];
+  const STRICT=new Set(['bench','table','crate','bike','bollard','flag']),NOSLIDE=new Set(['bench','table','bike','bollard','flag']);
+  r4.specs().forEach((s,i)=>{if(!s.dress)return;const H=s.max.y-s.min.y,W=Math.max(s.max.x-s.min.x,s.max.z-s.min.z),st=R2.dressStyle(s.kind,H,W,s.cue);
+   const cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2,cy=s.min.y+Math.min(.6,H/2);if(r4.find(cx,cy,cz)!==i){(sum[s.kind]??={n:0,skip:0}).skip=(sum[s.kind]?.skip??0)+1;return;}
+   const rest=s.parts.map(p=>Float32Array.from(p.attribute.array.subarray(p.start*3,(p.start+p.count)*3)));
+   assert(r4.hit(cx,cy,cz,-38.6,5.6),s.kind+' reacts');let age=0,top=0,slide=0,lift=0,frame=0,mesh=0,at03=0,peakAt=0;
+   for(const t of AGES){if(t>age){r4.update(t-age,false);age=t;}let m=0;
+    s.parts.forEach((p,k)=>{const a=p.attribute.array,o=rest[k];for(let v=0;v<p.count;v++){const j=v*3,dx=a[p.start*3+j]-o[j],dy=a[p.start*3+j+1]-o[j+1],dz=a[p.start*3+j+2]-o[j+2],d=Math.hypot(dx,dy,dz);
+     if(d>m)m=d;if(p.gain!==undefined&&p.gain<1){if(d>frame)frame=d;}else if(s.kind==='net'&&d>mesh)mesh=d;
+     if(o[j+1]<=s.min.y+.03){const h=Math.hypot(dx,dz);if(h>slide)slide=h;if(dy>lift)lift=dy;}}});
+    if(t===.03)at03=m;if(m>top){top=m;peakAt=t;}}
+   assert.equal(r4.active,false,s.kind+' settled by 1.2 s');s.parts.forEach((p,k)=>assert.deepEqual(Float32Array.from(p.attribute.array.subarray(p.start*3,(p.start+p.count)*3)),rest[k],s.kind+' back to rest bit for bit'));
+   const big=s.kind==='sign'&&(H>R2.BIG_BOARD.h||W>R2.BIG_BOARD.w),lim=Math.min(R2.DRESS_LEAN_TOP*H,R2.DRESS_LEAN_MAX)+st.jolt;
+   const bad=m=>fails.push(s.kind+(big?'(big)':'')+' @'+cx.toFixed(1)+','+cz.toFixed(1)+' h '+H.toFixed(2)+': '+m);
+   if(STRICT.has(s.kind)||big){if(top>lim+1e-4)bad('top '+top.toFixed(3)+' > '+lim.toFixed(3));if(lift>1e-4)bad('foot lift '+lift.toFixed(4));if(at03>.5*top+1e-6)bad('snap: '+at03.toFixed(3)+' of '+top.toFixed(3)+' at .03 s');}
+   if(NOSLIDE.has(s.kind)&&slide>.002)bad('slide '+slide.toFixed(4));if(s.kind==='crate'&&slide>.05)bad('slide '+slide.toFixed(3));
+   if((s.kind==='planter'||s.kind==='bush'&&W>1.5*H)&&top>.1*H+1e-4)bad('greenery sway '+top.toFixed(3)+' > 10% of '+H.toFixed(2));
+   if(s.kind==='net'&&!(frame<=.05&&mesh>2*frame))bad('frame '+frame.toFixed(3)+' vs mesh '+mesh.toFixed(3));
+   const k=s.kind+(big?'(big)':s.kind==='bush'&&W>1.5*H?'(hedge)':'');const o=sum[k]??={n:0,skip:0,top:0,topPct:0,slide:0,lift:0,peak:9,frame:0};
+   o.n++;o.top=Math.max(o.top,top);o.topPct=Math.max(o.topPct,top/H);o.slide=Math.max(o.slide,slide);o.lift=Math.max(o.lift,lift);o.peak=Math.min(o.peak,peakAt);if(s.kind==='net')o.frame=Math.max(o.frame,frame);});
+  for(const [k,o] of Object.entries(sum))console.log('  dress '+k.padEnd(13)+' n '+o.n+(o.skip?' (skipped '+o.skip+': a neighbour nearer)':'')+'  top '+(o.top??0).toFixed(3)+' m ('+((o.topPct??0)*100).toFixed(1)+'%)  slide '+(o.slide??0).toFixed(3)+'  lift '+(o.lift??0).toFixed(4)+'  peak >= '+o.peak+' s'+(k==='net'?'  frame '+o.frame.toFixed(3):''));
+  assert.deepEqual(fails,[],'dress limits:\n'+fails.join('\n'));
+  // the island's own rows are untouched (the owner's trees, lamps ...): the dress rows live in their own table
+  assert.deepEqual({tilt:R2.PROP_REACTIONS.bench.tilt,jolt:R2.PROP_REACTIONS.bench.jolt,flag:R2.PROP_REACTIONS.flag.tilt,lamp:R2.PROP_REACTIONS.lamp.tilt,tree:R2.PROP_REACTIONS.tree.shake},{tilt:.12,jolt:.18,flag:.27,lamp:.14,tree:1.25});
+  assert(specs.slice(0,ISLAND).every(s=>!s.cue),'island rows carry no cue override');
+  console.log('PASS dress limits: every dress prop measured at 13 moments, top <= min(8% h, 0.5 m) (+ crate slide), feet planted, no snap, benches / racks / bollards / flags never slide, rack frames stiff, rest bit for bit');}
  world.dispose();
 }
 })().catch(e=>{console.error(e);process.exit(1);});

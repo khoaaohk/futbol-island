@@ -1,5 +1,5 @@
 import type * as T from 'three';
-import type {PropReactionKind,PropTagger} from '../graphics/propReactions';
+import type {PropFollower,PropReactionCue,PropReactionKind,PropReactions,PropTagger} from '../graphics/propReactions';
 
 /**
  * Kick reactions for the comic dressing (Dec 6 2026, owner: "kick / bump reactions on the island items that do not have them, similar
@@ -13,8 +13,34 @@ import type {PropReactionKind,PropTagger} from '../graphics/propReactions';
  */
 export type DressReactTools={prop?:PropTagger;propNow?:()=>object|null};
 
+/** A kit's reaction: its kind, or [kind, its own sound] (kick-react2, audit: a metal bin / bike rack clanks instead of thud / tap). */
+export type DressKind=PropReactionKind|readonly [PropReactionKind,PropReactionCue];
 /** `build` inside the kit's reaction tag (when the place has a tagger and the kit a kind), else as is. */
-export function dressReact<R>(t:DressReactTools,kind:PropReactionKind|undefined,build:()=>R):R{return kind&&t.prop?t.prop(kind,build):build();}
+export function dressReact<R>(t:DressReactTools,kind:DressKind|undefined,build:()=>R):R{
+ if(!kind||!t.prop)return build();return typeof kind==='string'?t.prop(kind,build):t.prop(kind[0],build,kind[1]);}
+/** Kick-react2 (audit: a buoy rack's / cage's rigid frame bent with the hanging buoys / mesh): the first `count` vertices of the kit are
+ *  its frame, which moves at `gain` (0.1 like the goals' frames; 0 = still) while the rest (buoys, mesh, plants) moves fully. world.ts
+ *  reads geometry.userData.propRigid while batching (two runs of the piece). Geometry unchanged. */
+export function rigidFrame<K extends {geometry:T.BufferGeometry}>(k:K,count:number,gain:number):K{k.geometry.userData.propRigid=[count,gain];return k;}
+
+/**
+ * Kick-react2 (independent audit, strip 31: at night a comic lamp's halo stayed where its head had been while the lamp swayed). The comic
+ * glow spots' halos (comicProps.ts glowSpot `halo`: 4 upright quads at the light, world.ts 'comic-glow-spot-instances') follow their lamp /
+ * pole while it reacts (a PropFollower: nothing per frame until that lamp is hit; its 4 matrices' translations are written back exactly at
+ * rest). The ground pools (flat instances) stay where they are. Returns how many halos were attached.
+ */
+export function followLampHalos(r:Pick<PropReactions,'follow'>,mesh:T.InstancedMesh):number{
+ const a=mesh.instanceMatrix.array as Float32Array,groups=new Map<string,number[]>(),out={x:0,y:0,z:0};
+ for(let i=0;i<mesh.count;i++){const b=i*16;if(Math.abs(a[b+5])>.5)continue;// a flat pool keeps +y up; a halo quad stands upright
+  const k=a[b+12]+','+a[b+13]+','+a[b+14];let l=groups.get(k);if(!l)groups.set(k,l=[]);l.push(i);}
+ let n=0;
+ for(const idx of groups.values()){const b0=idx[0]*16,x=a[b0+12],y=a[b0+13],z=a[b0+14],lo=Math.min(...idx),hi=Math.max(...idx)+1;
+  const fn:PropFollower=move=>{if(move)move(x,y,z,out);else{out.x=x;out.y=y;out.z=z;}
+   for(const i of idx){const b=i*16;a[b+12]=out.x;a[b+13]=out.y;a[b+14]=out.z;}
+   mesh.instanceMatrix.addUpdateRange(lo*16,(hi-lo)*16);mesh.instanceMatrix.needsUpdate=true;};
+  if(r.follow('lamp',x,z,fn)||r.follow('pole',x,z,fn))n++;}
+ mesh.userData.haloFollowers=n;return n;
+}
 
 /** Each lettering quad is a PlaneGeometry (4 vertices), merged in push order. */
 export const QUAD_VERTS=4;

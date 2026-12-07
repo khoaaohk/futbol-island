@@ -22,7 +22,7 @@ import {seedAt,glowSpot,planter,streetBench,streetBin,type Kit,type PotKind,COMI
 import * as Z from './comicPlaza';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import type {BeachTools} from './comicBeachDress';
-import {dressReact,quadTagger} from './dressReact';import type {PropReactionKind} from '../graphics/propReactions';
+import {dressReact,quadTagger,type DressKind} from './dressReact';
 
 const P=Math.PI;
 type Prop=Z.PlazaProp;
@@ -58,7 +58,7 @@ export const PLAZA_TIER:Record<PlazaKitName,number>={border:.15,emblem:.15,round
  curvedBench:.4,cafe:.4,pillar:.4,scorePost:.4,bed:.4,pole:.4,bikes:.6,busker:.6,board:.6,bench:.6,bin:.6,pot:.6,hopscotch:.6,tactics:.6,pigeons:.8,drain:.8};
 /** Kick reactions (Dec 6 2026, lib/town/dressReact.ts): the reaction kind each kit plays when a ball hits it (propReactions.ts). Kits left out
  *  stay still: buildings, walls, murals, stone / heavy pieces, ground marks and kits without a collider (a ball never touches them). */
-export const PLAZA_REACT:Partial<Record<PlazaKitName,PropReactionKind>>={curvedBench:'bench',bench:'bench',cafe:'table',lamp:'lamp',pole:'pole',clock:'pole',scorePost:'pole',board:'sign',bin:'crate',pot:'planter',bed:'planter',tree:'tree',bikes:'bike'};
+export const PLAZA_REACT:Partial<Record<PlazaKitName,DressKind>>={curvedBench:'bench',bench:'bench',cafe:'table',lamp:'lamp',pole:'pole',clock:'pole',scorePost:'pole',board:'sign',bin:['crate','clank']/* metal: kick-react2 */,pot:'planter',bed:'planter',tree:'tree',bikes:['bike','clank']};
 export const PLAZA_LINES_TIER=.4,PLAZA_TILES_TIER=.5;
 export type PlazaDef={id:string;
  /** 0..1, see PLAZA_TIER (dev: `&plaza=<n>` overrides it for every plaza) */

@@ -27,7 +27,7 @@ import * as M from './comicMatchday';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import type {BeachTools} from './comicBeachDress';
-import {dressReact,quadTagger} from './dressReact';import type {PropReactionKind} from '../graphics/propReactions';
+import {dressReact,quadTagger,type DressKind} from './dressReact';
 
 const P=Math.PI,C=M.CLUB;
 type Prop=M.MatchProp&{/** no parachute / jetpack landing on it: narrow strips [dx, dz, w, d, floor, top] in the prop's frame (world.ts roof props) */noLand?:readonly (readonly [number,number,number,number,number,number])[]};
@@ -77,8 +77,8 @@ export const MATCHDAY_TIER:Record<MatchdayKitName,number>={arch:.15,crest:.15,ma
  tree:.3,flag:.3,pledge:.3,tactics:.3,record:.3,sizes:.3,way:.3,plate:.3,poster:.4,firstaid:.4,facepaint:.4,programme:.4,queue:.4,bikes:.6,bin:.6,pot:.6,bollard:.6,lostballs:.6,pipe:.6,stripes:.6};
 /** Kick reactions (Dec 6 2026, lib/town/dressReact.ts): the reaction kind each kit plays when a ball hits it (propReactions.ts). Kits left out
  *  stay still: buildings, walls, murals, stone / heavy pieces, ground marks and kits without a collider (a ball never touches them). */
-export const MATCHDAY_REACT:Partial<Record<MatchdayKitName,PropReactionKind>>={flag:'flag',mast:'pole',lamp:'lamp',bollard:'bollard',welcome:'sign',sizes:'sign',record:'sign',post:'sign',stall:'stall',programme:'stall',wagon:'stall',facepaint:'stall',
- lostballs:'crate',bin:'crate',barrow:'crate',cones:'crate',marker:'crate',queue:'fence',fence:'fence',bikes:'bike',pot:'planter',tree:'tree'};
+export const MATCHDAY_REACT:Partial<Record<MatchdayKitName,DressKind>>={flag:'flag',mast:'pole',lamp:'lamp',bollard:'bollard',welcome:'sign',sizes:'sign',record:'sign',post:'sign',stall:'stall',programme:'stall',wagon:'stall',facepaint:'stall',
+ lostballs:'crate',bin:['crate','clank']/* metal: kick-react2 */,barrow:'crate',cones:'crate',marker:'crate',queue:'fence',fence:'fence',bikes:['bike','clank'],pot:'planter',tree:'tree'};
 export const MATCHDAY_LINES_TIER=.4;
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */
 export const MATCHDAY_FAR_FADE:ReadonlySet<MatchdayKitName>=new Set<MatchdayKitName>(['pot','bin','bollard','queue','lostballs','programme','facepaint','pipe','poster','plate','way','stripes','bikes','record']);

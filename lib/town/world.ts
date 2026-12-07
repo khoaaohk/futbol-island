@@ -3,7 +3,7 @@ import type {SignalHead} from './trafficSignals';
 import {lampPost,lampStyleFor,lampNear2} from './lampPost';
 import {SIGN_POST_SET} from './signPosts';
 import {createUmbrellaReaction} from '../graphics/umbrellaReaction';
-import type {PropReactionKind,PropSpec,PropTagger} from '../graphics/propReactions';
+import type {PropReactionCue,PropReactionKind,PropSpec,PropTagger} from '../graphics/propReactions';
 import {ARENA_BLOCKS,ARENA_QUEUES,KNOCKOUT_ROOF,KNOCKOUT_STAIR_RAILS} from '../games/rooftopKnockout';
 import {shadeHex,STRIPE_LIGHT,STRIPE_DARK} from '../graphics/pitchStripes';
 import {ISLAND_SUN_POSITION} from '../graphics/islandLighting';
@@ -233,7 +233,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     imgTotal+=bytes;beacon(`img:free ${step} ${(bytes/1048576).toFixed(0)}`);};if(paceDue())yield;
   // Kick reactions (lib/graphics/propReactions.ts): meshes built inside prop(kind,…) carry a tag through the batching
   // pass below, which records where each prop's vertices land in the merged chunk buffers. Build-time only.
-  type PropTag={kind:PropReactionKind;/** comic dressing (dressReact.ts): its kind stays out of the chunk meta's piece kinds */dress?:true};let propTag:PropTag|null=null;
+  type PropTag={kind:PropReactionKind;/** comic dressing (dressReact.ts): its kind stays out of the chunk meta's piece kinds */dress?:true;/** its own sound (dressReact.ts) */cue?:PropReactionCue};let propTag:PropTag|null=null;
   // Soft sweep (Nov 27 2026, lib/graphics/softBox.ts, `?soft=0` = before): boxes built inside these props come out rounded (same
   // BoxGeometry parameters, same batches, 0 draws). `softly(opts, fn)` does the same for builders that are not tagged props.
   const SOFT_KINDS:Partial<Record<PropReactionKind,SoftOpts&{maxDim?:number}>>={bench:{r:.32},table:{r:.32},planter:{r:.24,maxDim:14},sign:{r:.3},fence:{r:.4},post:{r:.28},crate:{r:.22},stall:{r:.2},bollard:{r:.4},signal:{r:.3},net:{r:.4},goal:{r:.4},pole:{r:.35},
@@ -248,7 +248,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // stores it as userData.dressTag (not propTag), so the passes that read propTag (grounding feet / root flares, depth lift and train
   // push-out groups, elevation drape, image-mode freeing, the chunk meta's piece kinds) see exactly what they saw before: the geometry
   // is unchanged and the prop-spec row (batchObject reads dressTag too) is the only addition.
-  const dressProp=<R,>(kind:PropReactionKind,build:()=>R):R=>{if(propTag)return build();propTag={kind,dress:true};try{return build();}finally{propTag=null;}};
+  const dressProp=<R,>(kind:PropReactionKind,build:()=>R,cue?:PropReactionCue):R=>{if(propTag)return build();propTag={kind,dress:true,...(cue?{cue}:{})};try{return build();}finally{propTag=null;}};
   const dressTools={prop:dressProp as PropTagger,propNow:()=>propTag};
   const museumRails:(Obstacle&{floor:number;top:number})[]=[];
   const walkSurfaces:(Obstacle&{height:number})[]=[];if(paceDue())yield;
@@ -2410,7 +2410,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   type Batch={material:T.Material;castShadow:boolean;geometries:T.BufferGeometry[];pieces:Piece[];mesh?:T.Mesh;starts?:number[];kinds:string[];depthPiece?:number;/** lampPost.ts far / near lamp pieces: 1 far, 2 near, 0 neither */lod?:number[];lamps?:number[]};
   // Where each tagged prop's pieces go: batch + index in that batch (→ vertex start once merged) + world bounds.
   const gashaponPieces=new Map<string,{batch:Batch;index:number}[]>();if(paceDue())yield;
-  const propRecords=new Map<PropTag,{pieces:{batch:Batch;index:number;/** a vertex sub-run of the piece (dress lettering quads) */sub?:[number,number]}[];bounds:T.Box3}>();
+  const propRecords=new Map<PropTag,{pieces:{batch:Batch;index:number;/** a vertex sub-run of the piece (dress lettering quads; count -1 = to the piece's end) */sub?:[number,number];/** the run's motion scale (a kit's rigid frame, dressReact.ts rigidFrame) */gain?:number}[];bounds:T.Box3}>();
   const batches=new Map<string,Batch>(),original:T.Mesh[]=[],mergedMeshes:T.Mesh[]=[];
   // Plain palette paints share the same shader. Store paint in linear vertex
   // colors so each neighborhood needs fewer draws, without changing its light.
@@ -2587,9 +2587,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const gid=object.userData.gashaponId as string|undefined;if(gid){let list=gashaponPieces.get(gid);if(!list)gashaponPieces.set(gid,list=[]);list.push({batch,index:size(batch)-1});}// gashapon live swap (gashaponStatic)
     // Dress lettering (dressReact.ts quadTagger): the quads of a tagged kit inside its place's one sign mesh join that kit's prop.
     {const runs=object.userData.propQuads as [PropTag,number,number][]|undefined;if(runs){const pa=object.geometry.getAttribute('position') as T.BufferAttribute,freed=!!object.geometry.userData.imgFreed,v=new T.Vector3();
-     for(const [qt,first,count] of runs){const record=propRecords.get(qt);if(!record||first+count>pa.count&&!freed)continue;record.pieces.push({batch,index:size(batch)-1,sub:[first,count]});
+     for(const [qt,first,count] of runs){const record=propRecords.get(qt);if(!record||first+count>pa.count&&!freed)continue;record.pieces.push({batch,index:size(batch)-1,sub:[first,count],...(qt.kind==='net'?{gain:.1}:{})/* kick-react2: a cage's name board hangs on its stiff frame (comicHarbour.ts FRAME_GAIN) */});
       if(!freed)for(let i=first;i<first+count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(object.matrixWorld);record.bounds.expandByPoint(v.set(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z)));}}}}
-    if(tag){let record=propRecords.get(tag);if(!record){record={pieces:[],bounds:new T.Box3()};propRecords.set(tag,record);}record.bounds.union(geom?(geom.computeBoundingBox(),geom.boundingBox!):worldBox(object));record.pieces.push({batch,index:size(batch)-1});}
+    if(tag){let record=propRecords.get(tag);if(!record){record={pieces:[],bounds:new T.Box3()};propRecords.set(tag,record);}record.bounds.union(geom?(geom.computeBoundingBox(),geom.boundingBox!):worldBox(object));const rg=tag.dress?object.geometry.userData.propRigid as [number,number]|undefined:undefined;/* kick-react2: the frame stiff, the rest moves */
+     if(rg)record.pieces.push({batch,index:size(batch)-1,sub:[0,rg[0]],gain:rg[1]},{batch,index:size(batch)-1,sub:[rg[0],-1]});else record.pieces.push({batch,index:size(batch)-1});}
   };if(paceDue())yield;
   const imgOrder=image?traversalMaterialOrder(town):null;// stable material keys (prebuiltMeta.ts): the shells still carry their materials here
   {wBeacon('w:batch-objects');const all:T.Object3D[]=[];town.traverse(o=>{all.push(o);});
@@ -2811,14 +2812,14 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   const dressSpecs:PropSpec[]=[];
   for(const [tag,{pieces,bounds}] of propRecords){if(paceDue())yield;
     const parts:PropSpec['parts']=[];
-    for(const {batch,index,sub} of pieces){if(paceDue())yield;const attribute=batch.mesh?.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!attribute||!batch.starts)continue;
-      const at0=batch.starts[index],all=(batch.starts[index+1]??attribute.count)-at0;if(sub&&sub[0]+sub[1]>all)continue;
-      const start=at0+(sub?sub[0]:0),count=sub?sub[1]:all,run=parts.find(p=>p.attribute===attribute&&p.start+p.count===start);
-      if(run)run.count+=count;else parts.push({attribute,start,count});}
+    for(const {batch,index,sub,gain} of pieces){if(paceDue())yield;const attribute=batch.mesh?.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!attribute||!batch.starts)continue;
+      const at0=batch.starts[index],all=(batch.starts[index+1]??attribute.count)-at0,subN=sub?(sub[1]<0?all-sub[0]:sub[1]):all;if(sub&&(sub[0]+subN>all||subN<=0))continue;
+      const start=at0+(sub?sub[0]:0),count=subN,run=parts.find(p=>p.attribute===attribute&&p.start+p.count===start&&p.gain===gain);
+      if(run)run.count+=count;else parts.push({attribute,start,count,...(gain!==undefined?{gain}:{})});}
     if(!parts.length)continue;
     const cx=(bounds.min.x+bounds.max.x)/2,cz=(bounds.min.z+bounds.max.z)/2;
     const pool=tag.kind==='lamp'?poolInstances.find(p=>Math.abs(p.site.x-cx)<.6&&Math.abs(p.site.z-cz)<.6):undefined;
-    (tag.dress?dressSpecs:propSpecs).push({kind:tag.kind,...(tag.dress?{dress:true as const}:{}),parts,min:{x:bounds.min.x,y:bounds.min.y,z:bounds.min.z},max:{x:bounds.max.x,y:bounds.max.y,z:bounds.max.z},...(pool?{light:{mesh:pool.mesh,index:pool.index}}:{})});
+    (tag.dress?dressSpecs:propSpecs).push({kind:tag.kind,...(tag.dress?{dress:true as const}:{}),...(tag.cue?{cue:tag.cue}:{}),parts,min:{x:bounds.min.x,y:bounds.min.y,z:bounds.min.z},max:{x:bounds.max.x,y:bounds.max.y,z:bounds.max.z},...(pool?{light:{mesh:pool.mesh,index:pool.index}}:{})});
   }if(paceDue())yield;
   propSpecs.push(...plazaFlags.propSpecs);// the plaza flags sway on their own mesh's buffer (pole + cloth together)
   // Kick audit (Nov 13 2026; docs/kick-reactions-audit.md). A run's world bounds, read from its own vertices (world-space buffers).

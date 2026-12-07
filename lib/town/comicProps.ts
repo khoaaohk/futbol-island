@@ -62,6 +62,8 @@ const plainPart=(g:T.BufferGeometry)=>{if(Object.keys(g.morphAttributes).length)
  return !!g.attributes.position&&!!g.attributes.normal;};
 export class KitBuilder{
  private parts:T.BufferGeometry[]=[];private tints:number[]=[];private nv=0;private cl=new ClothTrack();
+ /** Vertices added so far (dressReact.ts rigidFrame: the frame is the kit's first vertices). */
+ verts(){return this.nv;}
  private direct=memOn('kit');private desc:KitPart[]=[];
  /** A mark for `cloth`: everything added after it. */
  at(){return this.direct?this.desc.length:this.parts.length;}

@@ -18,6 +18,9 @@
 import * as T from 'three';
 import {KitBuilder,CLOTH_FLAG,CLOTH_PENNANT,pennantA,COMIC_PAINT as K,rnd,pick,football,lifebuoy,crate,luggagePile,awning,type Kit,type P3} from './comicProps';
 import {beanSil,BEAN_POSES,KIT_SETS} from './comicMatchday';
+import {rigidFrame} from './dressReact';
+/** Kick-react2: a rack's / cage's frame (posts + bars, its first vertices) moves at this share of the hanging buoys / mesh (the goals': ~0.1). */
+const FRAME_GAIN=.1;
 
 const PI=Math.PI,kb=()=>new KitBuilder();
 /** Harbour paints: navy and white of a ferry line, signal red, weathered timber, tar, brass. */
@@ -79,21 +82,21 @@ export function lobsterPots(seed:number):HarbourProp{const b=kb(),pot=(x:number,
  coil(b,-.75,.35,.2);return {body:b.done(),solid:[[0,0,1.5,.6]]};}
 /** A fishing net hung to dry between two posts: the mesh as a grid of cords, a row of floats along the top, a folded bundle below. */
 export function netRack(seed:number,w=2.4):HarbourProp{const b=kb(),h=2,top=1.85,nh=1.25,c=pick([H.net,'#466b8a','#7a5a45'],seed,1);
- for(const s of [-1,1])post(b,h,H.woodG,s*w/2,0,.12);b.box(w+.3,.1,.1,H.woodD,0,h-.05,0);
+ for(const s of [-1,1])post(b,h,H.woodG,s*w/2,0,.12);b.box(w+.3,.1,.1,H.woodD,0,h-.05,0);const frame=b.verts();
  const n=Math.round((w-.2)/.24),m=5;for(let i=0;i<=n;i++){const x=-w/2+.1+i*(w-.2)/n,sag=Math.sin(i/n*PI)*.12;b.beam([x,top,0],[x,top-nh-sag,0],.026,.026,c);}
  for(let j=0;j<=m;j++){const y=top-j*nh/m;b.rope([-w/2+.1,y,0],[w/2-.1,y,0],.12*j/m,.014,c,4);}
  for(let i=0;i<6;i++)b.add(new T.IcosahedronGeometry(.07,0),i%2?H.buoy[3]:H.buoy[1],-w/2+.3+i*(w-.6)/5,top,.02);
- b.box(.9,.22,.4,c,(rnd(seed,2)-.5)*.6,.11,.15,0,rnd(seed,3)*.6);return {body:b.done(),solid:[[-w/2,0,.25,.25],[w/2,0,.25,.25]]};}
+ b.box(.9,.22,.4,c,(rnd(seed,2)-.5)*.6,.11,.15,0,rnd(seed,3)*.6);return {body:rigidFrame(b.done(),frame,FRAME_GAIN),solid:[[-w/2,0,.25,.25],[w/2,0,.25,.25]]};}
 /** Fish boxes on a pallet: plastic boxes, the top one full of ice and the catch, a scoop. */
 export function fishBoxes(seed:number):HarbourProp{const b=kb(),c=pick([[H.navy,H.red],[H.red,'#3f8f8a'],['#3f8f8a',H.navy]] as const,seed,1);
  b.box(.95,.1,.7,H.woodD,0,.05,0);const fb=(y:number,col:string,ry=0)=>{b.box(.78,.04,.5,col,0,y+.02,0,0,ry);for(const s of [-1,1]){b.box(.78,.2,.04,col,0,y+.12,s*.23,0,ry);b.box(.04,.2,.5,col,s*.37,y+.12,0,0,ry);}};
  fb(.1,c[0]);fb(.32,c[1],.06);b.box(.7,.12,.42,H.ice,0,.44,0,0,.06);for(let i=0;i<5;i++)fish(b,(rnd(seed,i)-.5)*.5,.53,(rnd(seed,i+5)-.5)*.24,rnd(seed,i+9)*6.28,1+rnd(seed,i+3)*.3);
  b.beam([.3,.56,.1],[.55,.8,.38],.035,.035,K.metal).box(.16,.05,.12,K.metal,.3,.56,.08);return {body:b.done(),solid:[[0,0,.95,.7]]};}
 /** Buoys hanging in a rack: two posts, a bar, four floats in signal colours (striped), ropes. */
-export function buoyRack(seed:number):HarbourProp{const b=kb(),w=2;for(const s of [-1,1])post(b,1.9,H.navy,s*w/2,0,.12);b.box(w+.2,.1,.1,H.white,0,1.85,0);
+export function buoyRack(seed:number):HarbourProp{const b=kb(),w=2;for(const s of [-1,1])post(b,1.9,H.navy,s*w/2,0,.12);b.box(w+.2,.1,.1,H.white,0,1.85,0);const frame=b.verts();
  for(let i=0;i<4;i++){const x=-w/2+.35+i*(w-.7)/3,c=H.buoy[(i+Math.floor(rnd(seed,1)*4))%4],y=1.05+rnd(seed,i)*.2,r=.17+(i%2)*.04;
   b.beam([x,1.8,0],[x,y+r,0],.025,.025,H.rope,4).add(new T.IcosahedronGeometry(r,1).scale(1,1.25,1),(_x,yy)=>Math.abs(yy)<r*.25?H.white:c,x,y,0);}
- return {body:b.done(),solid:[[-w/2,0,.25,.25],[w/2,0,.25,.25]]};}
+ return {body:rigidFrame(b.done(),frame,FRAME_GAIN),solid:[[-w/2,0,.25,.25],[w/2,0,.25,.25]]};}
 /** A small dock crane (davit): a post with a curved arm, a pulley, rope and hook with a crate in a net; a winch at its foot. */
 export function davit(seed:number):HarbourProp{const b=kb(),c=pick([H.navy,H.red],seed,1);
  b.cyl(.1,.13,3,c,0,1.5,0,8).cyl(.3,.3,.12,H.tar,0,.06,0,8).beam([0,3,0],[.5,3.25,0],.12,.12,c).beam([.5,3.25,0],[1.35,3.1,0],.11,.11,c).beam([0,2.2,0],[.9,3.12,0],.06,.06,c);
@@ -231,14 +234,14 @@ export function seaMural(seed:number,w=8,h=1.7):HarbourProp{const b=kb(),z=.012;
  *  ball and a painted line; the name plate on the front beam (atlas `cage`). Origin = the cage's centre. */
 export function kickCage(seed:number,w=5,d=3.2,h=2.4):HarbourProp{const b=kb(),c=pick([H.navy,H.red],seed,1),net=H.net;
  for(const [x,z] of [[-1,-1],[1,-1],[-1,1],[1,1],[0,-1]] as const)b.box(.1,h,.1,c,x*w/2,h/2,z*d/2);
- for(const z of [-d/2,d/2])b.box(w+.1,.1,.1,c,0,h,z);for(const x of [-w/2,w/2])b.box(.1,.1,d+.1,c,x,h,0);
+ for(const z of [-d/2,d/2])b.box(w+.1,.1,.1,c,0,h,z);for(const x of [-w/2,w/2])b.box(.1,.1,d+.1,c,x,h,0);const frame=b.verts();
  const grid=(x0:number,z0:number,x1:number,z1:number)=>{const L=Math.hypot(x1-x0,z1-z0),n=Math.round(L/.3);for(let i=1;i<n;i++){const u=i/n;b.beam([x0+(x1-x0)*u,.05,z0+(z1-z0)*u],[x0+(x1-x0)*u,h-.05,z0+(z1-z0)*u],.022,.022,net);}
   for(let j=1;j<8;j++){const y=j*h/8;b.beam([x0,y,z0],[x1,y,z1],.022,.022,net);}};
  grid(-w/2,-d/2,w/2,-d/2);grid(-w/2,-d/2,-w/2,d/2);grid(w/2,-d/2,w/2,d/2);
  const gw=1.6,gh=1.0,gz=-d/2+.45;for(const s of [-1,1])b.box(.07,gh,.07,H.white,s*gw/2,gh/2,gz);b.box(gw+.07,.07,.07,H.white,0,gh,gz);
  for(const s of [-1,1])b.beam([s*gw/2,gh,gz],[s*gw/2,.03,gz-.42],.04,.04,H.white);
  b.add(new T.PlaneGeometry(w-.2,.07),H.white,0,.012,.3,-PI/2).add(new T.RingGeometry(.5,.57,16),H.white,0,.012,.3,-PI/2);b.kit(football(.11),.6+rnd(seed,1)*.6,.11,.6);
- return {body:b.done(),signs:[{r:'cage',w:1.8,h:.45,x:0,y:h-.05,z:d/2+.06}],solid:[[0,-d/2,w,.14],[-w/2,0,.14,d],[w/2,0,.14,d]],noLand:[[0,-d/4-.2,w+.6,.5,h-.5,h+.6],[0,d/4+.2,w+.6,.5,h-.5,h+.6]]};}
+ return {body:rigidFrame(b.done(),frame,FRAME_GAIN),signs:[{r:'cage',w:1.8,h:.45,x:0,y:h-.05,z:d/2+.06}],solid:[[0,-d/2,w,.14],[-w/2,0,.14,d],[w/2,0,.14,d]],noLand:[[0,-d/4-.2,w+.6,.5,h-.5,h+.6],[0,d/4+.2,w+.6,.5,h-.5,h+.6]]};}
 /** A place-name board on two posts with a rope trim and a life ring (atlas `walk` or `jetty`). Front = +z. */
 export function nameBoard(seed:number,region:'walk'|'jetty'='walk',w=2.4):HarbourProp{const b=kb(),y=1.55;for(const s of [-1,1])b.box(.14,y+.55,.14,H.woodD,s*(w/2+.05),(y+.55)/2,0).add(new T.IcosahedronGeometry(.1,0),H.brass,s*(w/2+.05),y+.62,0);
  b.box(w+.1,.5,.08,H.navy,0,y+.15,0);b.rope([-w/2,y-.16,.05],[w/2,y-.16,.05],.05,.025,H.rope,6);b.kit(lifebuoy(seed,.24),-w/2+.2,y-.5,.1);

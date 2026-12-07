@@ -56,6 +56,12 @@ export type PropReactionStyle={
   *  leans about the ground right under it (posts stay in the deck, their tops sway a few degrees), and the sway travels out from
   *  the hit along the fence (`wave` rad/m of phase lag) so the rope / rails ripple like a twanged line, with a small sag. */
  planted?:boolean;wave?:number;
+ /** Planted: the rope sag at full lean, metres (default .06, the fences); 0 = none (a bench, a board: nothing dips). */
+ sag?:number;
+ /** Ease-in, s: the motion grows from zero over this long (a heavy bench never snaps to its peak in one frame). */
+ rise?:number;
+ /** Share of the height (0..1) below which nothing moves (a pot's body and a bed's frame stay still, only the plants rustle). */
+ still?:number;
 };
 
 const S=(o:Partial<PropReactionStyle>&Pick<PropReactionStyle,'freq'|'duration'|'cue'>):PropReactionStyle=>({tilt:0,shake:0,rustle:0,jolt:0,bob:0,damping:4,radius:0,cooldown:1.2,minSpeed:4,...o});
@@ -96,8 +102,43 @@ export const PROP_REACTIONS:Record<PropReactionKind,PropReactionStyle>={
 /** Reduced motion: the amplitude of the gentle version. */
 export const REDUCED_GAIN=.3;
 
+/**
+ * Kick-react round 2 (Dec 6 2026; the independent slow-motion audit, _recovery-nov20/kick-audit/AUDIT.md: "half the kinds too strong or
+ * wrong"). The comic dressing's props (spec.dress) do NOT use the island rows as they are: each gets its own row, sized to the item
+ * (dressStyle). The island's own props (trees, lamps, benches ... the owner likes) keep PROP_REACTIONS untouched.
+ * - Lean rule: a rigid lean's top moves at most DRESS_LEAN_TOP of the item's height or DRESS_LEAN_MAX, whichever is smaller.
+ * - Planted lean (heavy furniture, racks, bollards, big boards, flags): every vertex leans about the ground right under it, so no foot
+ *   ever leaves the ground and the lean has no pivot to get wrong (the matchday flag pivoted 1.4 m off its pole); no sag; ease-in.
+ * - Benches and tables never slide (a seated townsperson is never left behind); bins / crates slide a third of before; bollards only shiver.
+ * - Short wide greenery (flower beds, pots, hedges): the sway is at most 8 % of the height; beds and pots keep their body still.
+ */
+export const DRESS_LEAN_TOP=.08,DRESS_LEAN_MAX=.5;
+const HEAVY={planted:true,sag:0,wave:0,rise:.09,freq:4.2,damping:5.5,duration:.6} as const;
+export const DRESS_REACTIONS:Partial<Record<PropReactionKind,Partial<PropReactionStyle>>>={
+ bench:  {...HEAVY,tilt:.055,jolt:0},
+ table:  {...HEAVY,tilt:.045,jolt:0},
+ crate:  {...HEAVY,tilt:.04,jolt:.035},
+ bike:   {...HEAVY,tilt:.08,jolt:0},
+ bollard:{...HEAVY,tilt:.02,jolt:0,freq:8,damping:7,duration:.45,rise:.08},
+ flag:   {planted:true,sag:0,wave:0,rise:.06},
+ planter:{still:.45},
+};
+/** Kinds whose rigid lean follows the lean rule (the audit's failing kinds; lamps, poles, posts, life rings, stalls passed as they are). */
+const LEAN_CAPPED:ReadonlySet<PropReactionKind>=new Set(['flag','sign','bench','table','crate','bike','bollard']);
+/** A big board: taller than 3 m or wider than 2 m (its lean is halved and planted). */
+export const BIG_BOARD={h:3,w:2} as const;
+/** The row a comic dressing prop plays: its kind's row resized to the item (h = height, w = widest horizontal extent, metres). */
+export function dressStyle(kind:PropReactionKind,h:number,w:number,cue?:PropReactionCue):PropReactionStyle{
+ const st:PropReactionStyle={...PROP_REACTIONS[kind],...DRESS_REACTIONS[kind]};
+ if(kind==='sign'&&(h>BIG_BOARD.h||w>BIG_BOARD.w))Object.assign(st,{tilt:st.tilt/2,planted:true,sag:0,wave:0,rise:.06});
+ if(LEAN_CAPPED.has(kind))st.tilt=Math.min(st.tilt,DRESS_LEAN_TOP,DRESS_LEAN_MAX/Math.max(h,.3));
+ if(kind==='planter'||kind==='bush'&&w>1.5*h){st.shake=Math.min(st.shake,DRESS_LEAN_TOP*h);st.rustle=Math.min(st.rustle,.03*h);}
+ if(cue)st.cue=cue;
+ return st;
+}
+
 /** Builders wrap a prop's meshes in this so world.ts can find them after batching (identity when absent). */
-export type PropTagger=<R>(kind:PropReactionKind,build:()=>R)=>R;
+export type PropTagger=<R>(kind:PropReactionKind,build:()=>R,/** its own sound (the dress tagger only) */cue?:PropReactionCue)=>R;
 export const untaggedProp:PropTagger=(_kind,build)=>build();
 
 /** A run of vertices of one prop inside a (merged) position buffer, in that buffer's coordinate space. */
@@ -106,8 +147,10 @@ export type PropPart={attribute:T.BufferAttribute;start:number;count:number;
  gain?:number};
 export type PropSpec={
  kind:PropReactionKind;parts:PropPart[];
- /** A comic dressing kit (lib/town/dressReact.ts, Dec 6 2026); its row comes after the island's own. */
+ /** A comic dressing kit (lib/town/dressReact.ts, Dec 6 2026); its row comes after the island's own. It plays dressStyle(). */
  dress?:true;
+ /** Its own sound instead of the row's (a metal bin or bike rack: 'clank'). */
+ cue?:PropReactionCue;
  /** Bounds in the hit space (world), used to find which prop a ball touched. */
  min:{x:number;y:number;z:number};max:{x:number;y:number;z:number};
  /** Base of the prop in its buffer space (default: bottom centre of the bounds). */
@@ -136,7 +179,8 @@ export function createPropReactions(specs:readonly PropSpec[]){
  const props=specs.map(s=>{
   const verts=s.parts.reduce((n,p)=>n+p.count,0),off=s.offset??{x:0,y:0,z:0};
   const pivot=s.pivot??{x:(s.min.x+s.max.x)/2-off.x,y:s.min.y-off.y,z:(s.min.z+s.max.z)/2-off.z};
-  return {...s,followers:null as PropFollower[]|null,style:PROP_REACTIONS[s.kind],off,pivot,height:Math.max(.3,s.max.y-s.min.y),verts,animatable:verts>0&&verts<=MAX_PROP_VERTICES&&s.parts.length<=MAX_PARTS,readyAt:-Infinity,slot:-1};
+  const style=s.dress?dressStyle(s.kind,s.max.y-s.min.y,Math.max(s.max.x-s.min.x,s.max.z-s.min.z),s.cue):PROP_REACTIONS[s.kind];
+  return {...s,followers:null as PropFollower[]|null,style,off,pivot,height:Math.max(.3,s.max.y-s.min.y),verts,animatable:verts>0&&verts<=MAX_PROP_VERTICES&&s.parts.length<=MAX_PARTS,readyAt:-Infinity,slot:-1};
  });
  // Coarse grid over the props' bounds; only read on an actual ball collision.
  const grid=new Map<number,number[]>(),key=(cx:number,cz:number)=>(cx+2048)*4096+(cz+2048);
@@ -213,10 +257,11 @@ export function createPropReactions(specs:readonly PropSpec[]){
    if(dt<=0)continue;
    const t=s.age,phase=t*st.freq*Math.PI*2,fadeStart=st.duration*.65;
    const fade=t<fadeStart?1:1-(t-fadeStart)/(st.duration-fadeStart);
-   const env=s.strength*Math.exp(-st.damping*t)*fade*fade,osc=Math.sin(phase);
+   let env=s.strength*Math.exp(-st.damping*t)*fade*fade;const osc=Math.sin(phase);
+   if(st.rise&&t<st.rise){const u=t/st.rise;env*=u*u*(3-2*u);}
    const theta=st.tilt*env*osc,shakeA=st.shake*env,sA=osc,sB=.45*Math.sin(phase*1.63+1.1),rustleA=s.gentle?0:st.rustle*env,rs=Math.sin(phase*2.3),rc=Math.cos(phase*2.3);
    const jolt=st.jolt*env*osc,bob=st.bob*env*Math.sin(phase+.6),ux=s.ux,uz=s.uz,px=p.pivot.x,py=p.pivot.y,pz=p.pivot.z,invH=1/p.height;
-   const invR2=st.radius>0?1/(st.radius*st.radius):0,orig=s.orig!,anchor=!!st.anchor,exp=Math.exp,planted=!!st.planted,wave=st.wave??0,amp=st.tilt*env;
+   const invR2=st.radius>0?1/(st.radius*st.radius):0,orig=s.orig!,anchor=!!st.anchor,exp=Math.exp,planted=!!st.planted,wave=st.wave??0,amp=st.tilt*env,sag=st.sag??.06,still=st.still??0;
    let o=0;
    for(let k=0;k<p.parts.length;k++){const part=p.parts[k],arr=part.attribute.array as Float32Array,lo=s.lo[k],hi=s.hi[k];
     const gain=part.gain??1;
@@ -224,11 +269,12 @@ export function createPropReactions(specs:readonly PropSpec[]){
      const rx=ox-px,ry=oy-py,rz=oz-pz;let h=ry*invH;h=h<0?0:h>1.25?1.25:h;
      let w=gain;if(invR2){const dx=ox-s.hx,dz=oz-s.hz;w*=exp(-(dx*dx+dz*dz)*invR2);}
      if(anchor)w*=h<.6?h/.6:1;
+     if(still){const hs=(h-still)/(1-still);w*=hs<0?0:hs;}
      // Rigid small-angle tilt about the base, toward the ball's travel.
      let x:number,y:number,z:number;
      if(planted){// lean about the ground under this vertex; the phase lags with distance from the hit (a travelling ripple)
       const dx=ox-s.hx,dz=oz-s.hz,d=Math.sqrt(dx*dx+dz*dz),th=amp*w*Math.sin(phase-d*wave),hy=ry<0?0:ry;
-      x=ox+hy*th*ux;z=oz+hy*th*uz;y=oy-hy*th*th*.5-.06*Math.abs(th)/(st.tilt||1)*w*(hy>.3?1:hy/.3);}
+      x=ox+hy*th*ux;z=oz+hy*th*uz;y=oy-hy*th*th*.5-sag*Math.abs(th)/(st.tilt||1)*w*(hy>.3?1:hy/.3);}
      else{const th=theta*w,c=1-th*th*.5,along=rx*ux+rz*uz,moved=along*c+ry*th-along;
      x=ox+moved*ux;y=py+ry*c-along*th;z=oz+moved*uz;}
      if(shakeA){const sh=shakeA*h*h*w;x+=sh*(ux*sA-uz*sB);z+=sh*(uz*sA+ux*sB);}

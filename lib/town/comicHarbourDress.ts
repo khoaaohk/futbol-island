@@ -27,7 +27,7 @@ import * as H from './comicHarbour';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import type {BeachTools} from './comicBeachDress';
-import {dressReact,quadTagger} from './dressReact';import type {PropReactionKind} from '../graphics/propReactions';
+import {dressReact,quadTagger,type DressKind} from './dressReact';
 import {JETTY_PATH,jettySide,EAST_PIER} from './eastPier';
 
 const P=Math.PI,C=H.HARB;
@@ -66,7 +66,7 @@ export const HARBOUR_TIER:Record<HarbourKitName,number>={hut:.15,rose:.15,booth:
  fishbox:.45,trolley:.45,gull:.45,gullOn:.45,bench:.45,kerb:.45,cleat:.6,planks:.6,bin:.6,pot:.6};
 /** Kick reactions (Dec 6 2026, lib/town/dressReact.ts): the reaction kind each kit plays when a ball hits it (propReactions.ts). Kits left out
  *  stay still: buildings, walls, murals, stone / heavy pieces, ground marks and kits without a collider (a ball never touches them). */
-export const HARBOUR_REACT:Partial<Record<HarbourKitName,PropReactionKind>>={bollard:'bollard',cargo:'crate',pots:'crate',fishbox:'crate',trolley:'crate',bin:'crate',buoys:'net',net:'net',cage:'net',ring:'lifebuoy',davit:'pole',bell:'pole',lamp:'lamp',
+export const HARBOUR_REACT:Partial<Record<HarbourKitName,DressKind>>={bollard:'bollard',cargo:'crate',pots:'crate',fishbox:'crate',trolley:'crate',bin:['crate','clank']/* metal: kick-react2 */,buoys:'net',net:'net',cage:'net',ring:'lifebuoy',davit:'pole',bell:'pole',lamp:'lamp',
  board:'sign',name:'sign',diving:'sign',bench:'bench',cafe:'table',pot:'planter',rail:'fence',gull:'post'};
 export const HARBOUR_LINES_TIER=.45;
 /** Small pieces that shrink away 62 to 86 m from the camera (lib/graphics/farFade.ts): their own batch a chunk. */

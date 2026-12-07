@@ -141,10 +141,10 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
     // benches3: or a listed group (benchFacing.ts ROADSIDE_GROUPS_TURNED) turns its back to the street to look over the lawn it stands on
     yaw=backToPitch(bx,bz,street)||ROADSIDE_GROUPS_TURNED.some(g=>Math.hypot(g.x-bx,g.z-bz)<1)?street+Math.PI:street,[nx,nz]=P(a+1.55,across),[px,pz]=P(a-1.6,across);
    dressReact(t,'bench',()=>place(streetBench((['slatted','backless','scroll','log'] as const)[Math.floor(rnd(s0,a+5)*4)],{paint:[K.wood,K.teal,K.coral,K.woodL][Math.floor(rnd(s0,a+6)*4)]}),bx,yAt(bx,bz),bz,yaw));solid(bx,bz,v?.6:1.8,v?1.8:.6);
-   dressReact(t,'crate',()=>place(streetBin({kind:(['drum','slatted','dome'] as const)[Math.floor(rnd(s0,a+7)*3)],body:[K.navy,K.teal,K.coral][Math.floor(rnd(s0,a+8)*3)]}),nx,yAt(nx,nz),nz,yaw));solid(nx,nz,.5,.5);
+   dressReact(t,['crate','clank'],()=>place(streetBin({kind:(['drum','slatted','dome'] as const)[Math.floor(rnd(s0,a+7)*3)],body:[K.navy,K.teal,K.coral][Math.floor(rnd(s0,a+8)*3)]}),nx,yAt(nx,nz),nz,yaw));solid(nx,nz,.5,.5);
    dressReact(t,'planter',()=>place(planter(seedAt(px,pz)),px,yAt(px,pz),pz,yaw));solid(px,pz,.6,.6);mark('group',bx,bz,yaw);}
   if(on('bikes'))for(let a=lo+50+rnd(s0,9)*30;a<hi-25;a+=120+rnd(s0,a+9)*60){const side=rnd(s0,a+10)<.5?-1:1,across=side*6.9;if(nearJunction(...P(a,0),12)||!lawn(a,across,2.4,.9))continue;
-   const [x,z]=P(a,across),p=bikeRack(seedAt(x,z),2),yaw=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);dressReact(t,'bike',()=>place(p.body,x,yAt(x,z),z,yaw));solid(x,z,v?.9:1.8,v?1.8:.9);mark('bikes',x,z);}
+   const [x,z]=P(a,across),p=bikeRack(seedAt(x,z),2),yaw=v?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);dressReact(t,['bike','clank'],()=>place(p.body,x,yAt(x,z),z,yaw));solid(x,z,v?.9:1.8,v?1.8:.9);mark('bikes',x,z);}
  }
  // ---- Coral Cay: the boulevard (flat, y -0.01) and the roundabout
  if(I.cay){const C=I.cay,R=C.ring,Y=-.01;

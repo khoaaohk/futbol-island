@@ -200,7 +200,7 @@ import {createLearningView,type LearningAngle} from '@/lib/town/learningView';
 import {createJetExhaust} from '@/lib/graphics/jetExhaust';
 import {createVolleyballGame} from '@/lib/graphics/volleyballGame';
 import {createTreeDebris} from '@/lib/graphics/treeDebris';
-import {createPropReactions} from '@/lib/graphics/propReactions';
+import {createPropReactions} from '@/lib/graphics/propReactions';import {followLampHalos} from '@/lib/town/dressReact';
 import {createPropKick,propKickTargets} from '@/lib/town/propKick';
 import {stallKickNote,stallLessonStorage} from '@/lib/town/market/stallKick';
 import {MARKET_STAND,FISH_SPOTS} from '@/lib/town/fishing/fishSpots';
@@ -782,6 +782,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Kicked props sway, rustle, jolt or ripple for <1 s with a soft cue (lib/graphics/propReactions.ts); idle = one check.
     yield;const propSpecs=[...world.propSpecs,...fields.propSpecs],propReactions=createPropReactions(propSpecs);
     disposers.add(()=>propReactions.dispose());
+    {const halos=scene.getObjectByName('comic-glow-spot-instances');if(halos instanceof T.InstancedMesh)followLampHalos(propReactions,halos);}// kick-react2: lamp halos follow the head
     games.setNetHit((x,y,z,vx,vz,calm)=>{propReactions.hit(x,y,z,vx,vz,calm);});// a live-match goal billows the net (lib/town/kickFx.ts)
     const propCue=(cue:string|null)=>{if(cue)document.dispatchEvent(new CustomEvent('fi2-job-cue',{detail:cue}));};
     yield;const coachPractice=createCoachPractice(scene,ballReactions);
