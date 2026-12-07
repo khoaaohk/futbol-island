@@ -2646,6 +2646,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       vehicle.syncArmor(player.root,rideRef.current==='jetpack'&&!['parachute','fall'].includes(jetActions.state.phase));
       backpack.update(active?dt:0,rideRef.current,customizationRef.current.jetpack,jetActions.state.phase!=='parachute'&&jetActions.state.phase!=='fall',flightPose?.thrust??1,Math.hypot(velocity.x,velocity.z),water.pose.w,reduced);
       craterEffect.update(active?dt:0,reduced);if(fieldMenu.current)craterEffect.root.visible=false;
+      landingDust.update(active?dt:0);// kick-react3: never called before, so a triggered puff (touchdown, fence / prop hit) never animated: its 24 instances stayed at the world origin, shown for the rest of the session
       jetpackBreakup.update(active?dt:0,skySurface,!fieldMenu.current);
       sonicBurst.root.visible=!fieldMenu.current;sonicBurst.update(active?dt:0,reduced);
       parachuteTrail.root.visible=!fieldMenu.current;parachuteTrail.update(visualLocation.x,groundY,visualLocation.z,player.root.rotation.y,active?dt:0,jetActions.state.phase==='parachute',reduced);if(fieldMenu.current)parachuteTrail.root.visible=false;
