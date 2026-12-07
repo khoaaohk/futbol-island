@@ -29,7 +29,7 @@ export function flightBlocked(x:number,z:number){
  return (x-cx)**2+(z-cz)**2>r*r;
 }
 export type District = 'coast' | 'oldtown' | 'lights';
-export type Obstacle = { x: number; z: number; w: number; d: number; /** a closed door across a building's doorway (the parking garage's barrier arm): blocks like any wall; the island audit counts a path ending at it as a doorstep (Nov 27 2026) */ door?:boolean; cornerRadius?:number; stepAccess?:boolean; /** a walker may step up onto this surface from this far below (default .35; the stadium's 0.5 m rows) */ stepUp?:number; /** rides never roll onto it (the stadium's seat rows, QA Nov 14 2026: bikes rode along a row through the fans) */ noRide?:boolean; dynamic?:boolean };
+export type Obstacle = { x: number; z: number; w: number; d: number; /** a closed door across a building's doorway (the parking garage's barrier arm): blocks like any wall; the island audit counts a path ending at it as a doorstep (Nov 27 2026) */ door?:boolean; cornerRadius?:number; stepAccess?:boolean; /** a walker may step up onto this surface from this far below (default .35; the stadium's 0.5 m rows) */ stepUp?:number; /** rides never roll onto it (the stadium's seat rows, QA Nov 14 2026: bikes rode along a row through the fans) */ noRide?:boolean; dynamic?:boolean; /** an invisible bridge closing a walk pocket (pocketBridges.data.ts) */ pocket?:boolean };
 export const DISTRICTS = {
   coast: { name: 'Palm Coast', subtitle: 'SALT IN THE AIR. BALL AT YOUR FEET.', x: -7, z: 14 },
   oldtown: { name: 'Old Town', subtitle: 'EVERY WALL HAS A STORY.', x: -6, z: -10 },
@@ -105,44 +105,72 @@ function slideRound(position:{x:number;z:number},velocity:{x:number;z:number},px
 // smoothly up the mountain"). A ride that clipped a tree trunk or a rock used to grind round it: every blocked sub-step turned the
 // step and cut the speed to 40–87% (slideRound), so a glancing touch at 20 m/s ended at walking pace or held for most of a second.
 // Now a step blocked by round colliders (trees, palms, bushes, rocks, huts: cornerRadius) slides along their surface: the part of
-// the step into them is dropped and the rest (the tangent) is taken. A walker meeting one off-centre (more than ~5°) keeps
-// SLIDE_KEEP of its pace and steps round (one walking dead into a trunk still stops); a ride keeps at least SLIDE_KEEP of its top
+// the step into them is dropped and the rest (the tangent) is taken. A walker meeting one keeps SLIDE_KEEP of its pace and
+// steps round it, dead-on too since PLAY-SNAGS2 Dec 7 2026 (it used to stop dead; small boxes count as round for walkers); a ride keeps at least SLIDE_KEEP of its top
 // speed (a dead-centre hit goes round one side), so it brushes past instead of grinding to a halt; wedged in a notch two of them
 // make (two boulders), it works its way out along the "wall" the two make. Boxes (walls, nets, posts, fences) keep the axis
 // slide and the ride's turn away (slideRound), exactly as before.
 const SLIDE_KEEP:Record<TravelMode,number>={walk:.5,scooter:.7,bike:.7,moped:.7,jetpack:0};
+/** Walkers only: a box this small or smaller on both sides (bins, bollards, posts, lamp and field-light poles, crates, the plaque) is slid round like a
+ *  round collider, dead-on too (PLAY-SNAGS2 Dec 7 2026); bigger boxes (walls, fences, benches, kiosks) keep the axis response. */
+export const SMALL_BOX=1.2;
 /** Outward unit normal at (x, z) of the round colliders the circle of `radius` would overlap at the probe points (summed: in a notch
  *  between two rocks it points out of it, along the "wall" they make) and how many; null when a box (or a coast, or the island's
  *  bounds) is in the way too: those keep the old response. */
-function contactNormal(x:number,z:number,probes:number[],obstacles:Obstacle[],radius:number){
-  let sx=0,sz=0,count=0;
+function contactNormal(x:number,z:number,probes:number[],obstacles:Obstacle[],radius:number,small=0){
+  let sx=0,sz=0,count=0,A:Obstacle|null=null,B:Obstacle|null=null;
   for(const o of obstacles){let touch=false;for(let i=0;i<probes.length&&!touch;i+=2)touch=insideObstacle(probes[i],probes[i+1],o,radius);if(!touch)continue;
-    const r=Math.min(o.cornerRadius??0,o.w/2,o.d/2);if(!(r>0))return null;
+    if(count===0)A=o;else if(count===1)B=o;
+    // A small box (a bin, a post, a lamp: both sides <= `small`, walkers only) counts as convex: its normal is from its nearest point.
+    const r=Math.min(o.cornerRadius??0,o.w/2,o.d/2);if(!(r>0)&&!(o.w<=small&&o.d<=small))return null;
     const hx=o.w/2-r,hz=o.d/2-r,dx=x-o.x,dz=z-o.z;let nx=dx-Math.max(-hx,Math.min(hx,dx)),nz=dz-Math.max(-hz,Math.min(hz,dz));const l=Math.hypot(nx,nz);if(l<1e-6){nx=Math.sign(dx)||1;nz=0;}else{nx/=l;nz/=l;}
     sx+=nx;sz+=nz;count++;}
-  const l=Math.hypot(sx,sz);return count&&l>1e-6?{x:sx/l,z:sz/l,count}:null;
+  // PLAY-SNAGS2 (Dec 7 2026): two overlapping round colliders (a curved bench's seats, 0.5 m apart) leave a V-shaped crease 22° deep
+  // between them that caught a walker pushing into it (summed normals: the slide led back into the crease). Two touching discs of one
+  // size that overlap are treated as the capsule round both: the normal is from the nearest point of the segment between their centres
+  // (no crease), and `cap` lets slideAlong keep the step on the capsule's surface.
+  const disc=(o:Obstacle|null)=>!!o&&o.w===o.d&&o.cornerRadius===o.w/2;
+  // One disc touched, its overlapping twin right beside the walker (within 0.1 m): the same capsule (the walker sits by the crease).
+  if(count===1&&disc(A)){const a=A as Obstacle;for(const o of obstacles)if(o!==a&&disc(o)&&o.w===a.w&&Math.hypot(o.x-a.x,o.z-a.z)<a.w&&insideObstacle(x,z,o,radius+.1)){B=o;break;}}
+  if((count===2||count===1&&B)&&A&&B&&A.w===A.d&&B.w===B.d&&A.w===B.w&&A.cornerRadius===A.w/2&&B.cornerRadius===B.w/2){const ex=B.x-A.x,ez=B.z-A.z,e2=ex*ex+ez*ez;
+    if(e2>1e-8&&e2<A.w*A.w){const t=Math.max(0,Math.min(1,((x-A.x)*ex+(z-A.z)*ez)/e2)),cx=A.x+ex*t,cz=A.z+ez*t,dx=x-cx,dz=z-cz,dl=Math.hypot(dx,dz);
+      if(dl>1e-6)return {x:dx/dl,z:dz/dl,count,cap:{ax:A.x,az:A.z,ex,ez,e2,R:A.w/2+radius+.005}};}}
+  const l=Math.hypot(sx,sz);return count&&l>1e-6?{x:sx/l,z:sz/l,count,cap:null}:null;
 }
+type Cap={ax:number;az:number;ex:number;ez:number;e2:number;R:number}|null;
+/** (x, z) moved out to the capsule's surface when inside it (a step along a crease-free capsule round two discs). */
+function onCap(c:Cap,x:number,z:number):[number,number]{if(!c)return [x,z];const t=Math.max(0,Math.min(1,((x-c.ax)*c.ex+(z-c.az)*c.ez)/c.e2)),px=c.ax+c.ex*t,pz=c.az+c.ez*t,dx=x-px,dz=z-pz,l=Math.hypot(dx,dz);
+  return l<c.R&&l>1e-6?[px+dx/l*c.R,pz+dz/l*c.R]:[x,z];}
 /** The blocked step into (tx, tz) taken round the round colliders in the way instead; false (nothing moved) when that is blocked
  *  too, or a box is in the way. (ix, iz): the stick's direction (unit, or 0); top: the top speed the stick asks for; was: the speed
  *  this tick began with. */
 function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,mode:TravelMode,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean){
   const vx=velocity.x,vz=velocity.z,sp=Math.hypot(vx,vz);if(sp<1e-6)return false;
-  const probes=[tx,tz],keep=SLIDE_KEEP[mode],take=(x:number,z:number,ux:number,uz:number)=>{if(hit(x,z))return false;position.x=x;position.z=z;velocity.x=ux;velocity.z=uz;return true;};
+  const probes=[tx,tz],keep=SLIDE_KEEP[mode],small=mode==='walk'?SMALL_BOX:0,take=(x:number,z:number,ux:number,uz:number)=>{if(hit(x,z))return false;position.x=x;position.z=z;velocity.x=ux;velocity.z=uz;return true;};
   for(let pass=0;pass<2;pass++){
-    const n=contactNormal(position.x,position.z,probes,obstacles,radius);if(!n)return false;
+    const n=contactNormal(position.x,position.z,probes,obstacles,radius,small);if(!n)return false;
     const into=vx*n.x+vz*n.z;if(into>=0)return false;
-    let sx=vx-into*n.x,sz=vz-into*n.z,ts=Math.hypot(sx,sz);const square=ts<.35*sp;
+    let sx=vx-into*n.x,sz=vz-into*n.z,ts=Math.hypot(sx,sz);const square=ts<.35*sp,deadOn=ts<.08*sp;
     // The way round follows the stick where it leans along the surface (else the way already going).
-    const along=-n.z*ix+n.x*iz,leans=Math.abs(along)>.15,side=leans?Math.sign(along):1;
+    // Dead-on with nothing to lean on (PLAY-SNAGS2 Dec 7 2026: 8-way keys straight at a round bench stopped dead): the side whose way
+    // round stays clear 0.8 m on (the nearer tangent when the step already leans a hair: sx/sz keep that sign below).
+    const along=-n.z*ix+n.x*iz,leans=Math.abs(along)>.15,side=leans?Math.sign(along):hit(position.x-n.z*.8,position.z+n.x*.8)&&!hit(position.x+n.z*.8,position.z-n.x*.8)?-1:1;
     if(leans&&(sx*-n.z+sz*n.x)*along<0){sx=-sx;sz=-sz;}
     // The kept speed is a share of the top speed (never more than the speed this tick began with), not of the speed now, so
-    // grinding round a collider tick after tick does not shrink it away. A walker walking dead into a trunk keeps nothing.
-    const least=mode==='walk'&&ts<.08*sp?0:Math.min(Math.max(sp,was),keep*top);
-    if(least>0&&ts<least){if(ts<1e-3*sp){sx=-n.z*side;sz=n.x*side;ts=1;}const k=least/ts;sx*=k;sz*=k;ts=least;}
+    // grinding round a collider tick after tick does not shrink it away. A walker dead into a round (or small convex) one keeps it
+    // too and slides round (PLAY-SNAGS2 Dec 7 2026; it used to keep nothing and stop); boxes never get here (contactNormal null).
+    let least=Math.min(Math.max(sp,was),keep*top),way=side;
+    // ...but only round the OUTSIDE of something (convex): 0.6 m along the slide the stick must still lean the way of the slide. In
+    // a cup (the inside of a curved bench, between two big rocks) it would lean back and the walker would rock to and fro: it stops.
+    if(mode==='walk'&&deadOn&&(ix||iz)){let d=0;for(const sd of ts<1e-3*sp?[side,-side]:[Math.sign(sx*-n.z+sz*n.x)||side,0]){if(!sd)break;
+        const ux=-n.z*sd,uz=n.x*sd,qx=position.x+ux*.6,qz=position.z+uz*.6,m=contactNormal(qx,qz,[qx+ix*.3,qz+iz*.3],obstacles,radius,small),dn=m?ix*m.x+iz*m.z:0;
+        if(!m||(ix-dn*m.x)*ux+(iz-dn*m.z)*uz>0){d=sd;break;}}
+      if(!d)least=0;else{way=d;if(Math.sign(sx*-n.z+sz*n.x)!==d){sx=sz=0;ts=0;}}}
+    if(least>0&&ts<least){if(ts<1e-3*sp){sx=-n.z*way;sz=n.x*way;ts=1;}const k=least/ts;sx*=k;sz*=k;ts=least;}
     if(ts>=1e-4){
-      const nx=position.x+sx*h,nz=position.z+sz*h;if(take(nx,nz,sx,sz))return true;
+      const [nx,nz]=onCap(n.cap,position.x+sx*h,position.z+sz*h);if(take(nx,nz,sx,sz))return true;
       // Met nearly square on and that side is shut (the sea, another rock): the other way round.
-      if(square&&mode!=='walk'&&take(position.x-sx*h,position.z-sz*h,-sx,-sz))return true;
+      if(square&&(mode!=='walk'||deadOn)){const [bx,bz]=onCap(n.cap,position.x-sx*h,position.z-sz*h);if(take(bx,bz,-sx,-sz))return true;}
       probes.push(nx,nz);}
     // Wedged in a notch between two (the stick held into it): back out of it on the way along the wall the two make, so the rider
     // works its way out sideways (and round the end of the wall) instead of standing still.
@@ -204,7 +232,7 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
       if (!hit(nx,nz)) {
         // Clear: the whole step. Where only one axis of it grazes a collider (a diagonal step past a round one, the turn straight
         // after a slide) the step is still taken when what it grazes is round; a box's corner keeps the axis response below.
-        if (!hit(nx,position.z)&&!hit(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius)) {position.x=nx;position.z=nz;continue;}
+        if (!hit(nx,position.z)&&!hit(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius,mode==='walk'?SMALL_BOX:0)) {position.x=nx;position.z=nz;continue;}
       } else if (slideAlong(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,mode,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) continue;}
     const vx=velocity.x,vz=velocity.z,px=position.x,pz=position.z;
     if (!hit(nx,position.z)) position.x=nx; else velocity.x=0;

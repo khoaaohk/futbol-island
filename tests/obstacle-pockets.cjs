@@ -11,9 +11,10 @@
 // usage: node tests/obstacle-pockets.cjs [--list]
 const assert=require('node:assert/strict'),path=require('node:path');
 const base=path.resolve(__dirname,'..');
-// Dec 7 2026 scan after the fix: 86 on walkable ground (mostly lamp posts 0.25 m off a pitch fence / wall, bins 0.28 m off a bench end:
-// shallow notches beside visible things, listed in _recovery-nov20/PLAY-SNAGS-DEC7.md), 361 island-wide.
-const POCKET_CEILING={walk:86,all:361};
+// Dec 7 2026 scan after the fix: 86 on walkable ground, 361 island-wide. PLAY-SNAGS2 (same day) closed them with invisible bridge boxes
+// (lib/town/pocketBridges.data.ts, scripts/gen-pocket-bridges.cjs): 0 on walkable ground, 10 island-wide left, all off paths (rocks /
+// boulders on the far isles, round-to-round diagonals where a box would stick out past the curve, a garage wall vs its roof box).
+const POCKET_CEILING={walk:0,all:10};
 const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2,STUCK=[90,-34],FIX_RADIUS=12;
 (async()=>{
  const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
@@ -52,6 +53,10 @@ const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2,STUCK=[90,-34],FIX_RADIUS=12;
  const CEIL_WALK=+(process.env.POCKET_CEIL_WALK||POCKET_CEILING.walk),CEIL_ALL=+(process.env.POCKET_CEIL_ALL||POCKET_CEILING.all);
  assert.ok(onWalk.length<=CEIL_WALK,'pockets on walkable ground '+onWalk.length+' > ceiling '+CEIL_WALK+' (run with --list)');
  assert.ok(pockets.length<=CEIL_ALL,'pockets island-wide '+pockets.length+' > ceiling '+CEIL_ALL+' (run with --list)');
+ // 2b. the bridges are current: each one overlaps at least two other colliders (a stale bridge, its neighbours moved, would stand alone)
+ {const B=L('lib/town/pocketBridges.data.ts').POCKET_BRIDGES,rows=obstacles.filter(o=>o.pocket);assert.equal(rows.length,B.length,'every pocket bridge is in the comic world ('+rows.length+'/'+B.length+')');
+  const ov=(a,b)=>Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.z-b.z)<(a.d+b.d)/2;const lone=rows.filter(r=>obstacles.filter(o=>o!==r&&ov(r,o)).length<2);
+  assert.deepEqual(lone.map(r=>[r.x,r.z]),[],'stale pocket bridges (re-run node scripts/gen-pocket-bridges.cjs)');}
  // 3. 8 straight walks across the stuck point
  const C=[91,-33.5],R=7;let stuck=[];
  for(let k=0;k<8;k++){const a=k/8*Math.PI*2,p={x:C[0]+Math.cos(a)*R,z:C[1]+Math.sin(a)*R},t=[C[0]-Math.cos(a)*R,C[1]-Math.sin(a)*R],v={x:0,z:0},h=[];

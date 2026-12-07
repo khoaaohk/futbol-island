@@ -1728,7 +1728,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(line){bonkBubble.show(0,line,BUBBLE_S,'shout');bonkShown=true;}knockWords.show('Bonk!',location.x,y0+2.7,location.z,reduced);
       velocity.x=velocity.z=0;walkBall.reset({x:spot.x,y:spot.y,z:spot.z,yaw:player.root.rotation.y});wakeLoop();return true;};
     (window as unknown as {__fi2:Record<string,unknown>}).__fi2.trainBonk=trainBonk;
-    (window as unknown as {__fi2:Record<string,unknown>}).__fi2.tunnelWalk=tunnelWalk;/* headless checks: the tunnel walk / bump */
+    (window as unknown as {__fi2:Record<string,unknown>}).__fi2.tunnelWalk=tunnelWalk;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.fieldBump=fieldBump;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.npcs=islandNpcs;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.landingDust=landingDust;/* kick-warm pixel check (root = the puff mesh) + walk checks: townsfolk bumps (stats.bumps) + where they stand (PLAY-SNAGS2) *//* headless checks: the tunnel walk / bump */
     // Tunnel ride + track + train bump (Nov 27 2026, owner: "if train comes by. add animation to get flatten and pushed to the sides";
     // lib/town/tunnelWalk.ts). In the bore the throw above has nowhere to land, so a train that reaches someone on the track squashes
     // them flat, pushes / tumbles them to the nearer walkway, they pop back with a wobble and the dizzy stars, ~1.5 s (reduced motion:

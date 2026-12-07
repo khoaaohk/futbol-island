@@ -10,8 +10,9 @@ const base=process.cwd(),T=require('three'),ts=require('typescript');
   for(const mode of ['walk','bike','moped'])for(const axis of ['x','z'])for(const sign of [-1,1]){const p={x:light.x,z:light.z},v={x:0,z:0};p[axis]-=sign*3;const input={x:axis==='x'?sign:0,z:axis==='z'?sign:0,sprint:true};const rad=mode==='walk'?.32:.8,hb=size/2;let slid=false;for(let i=0;i<120;i++){stepPlayer(p,v,input,1/30,[body],mode);
    // never inside the pole's footprint (+ the body radius): distance from the point to the box
    assert(Math.hypot(Math.max(Math.abs(p.x-light.x)-hb,0),Math.max(Math.abs(p.z-light.z)-hb,0))>=rad-.06,'cannot enter the pole '+mode);if((p[axis]-light[axis])*sign>0)slid=true;}
-   // A walker stops dead; a ride head-on slides ROUND a collider (since 2026-10-13, 'still stuck', simulation.ts slideRound) so it may end past it, never through it.
-   if(mode==='walk')assert(!slid&&(p[axis]-light[axis])*sign<-.37,'cannot cross pole '+mode);}
+   // A ride head-on slides ROUND a collider (since 2026-10-13, 'still stuck', simulation.ts slideRound) so it may end past it, never through it.
+   // A walker too since PLAY-SNAGS2 (Dec 7 2026): a pole this small (SMALL_BOX) is slid round dead-on; it ends beside or past it, never inside (asserted above).
+   }
  }
  world.dispose();console.log('PASS all 22 field lights: 240 walking/bike/moped approaches, rooftop height separation');
 })().catch(e=>{console.error(e);process.exit(1)});

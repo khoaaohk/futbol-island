@@ -82,7 +82,7 @@ import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,NORTH_SET_SIGN,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting,dressStreetBunting__steps} from './comicStreetBunting';
-import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';
+import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';import {POCKET_BRIDGES} from './pocketBridges.data';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
 import {STADIUM_SHOP_X,STADIUM_SHOP_WALL_Z,STADIUM_SHOP_POOL} from './stadiumShops';
@@ -2706,6 +2706,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const farmDecor=createFarmDecor(scene,coralCay.farmDecor);
   // Ground decals (groundDecals.ts): static instanced pebbles, shells, tufts and flowers, added after batching (it would merge them).
   const groundDecals=buildIslandDecals(town,{obstacles,buildings,roads,surfaceAreas});if(paceDue())yield;
+  // Walk pockets closed (PLAY-SNAGS2, Dec 7 2026; pocketBridges.data.ts): invisible boxes over gaps a walker could wedge into but never
+  // pass, pushed AFTER the scatter passes above so the seeded scatter is unchanged. Comic look only (its colliders were scanned).
+  if(comicOn())for(const b of POCKET_BRIDGES)obstacles.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});
   // East Jetty lighthouse beam (lighthouseBeam.ts, Oct 13 2026): a slow rotating sweep + flash, night only (Nov 8 2026), no scene
   // lights. Added after batching like the sharks/mantas so its two meshes stay separate (they animate every frame it's on).
   const lighthouseBeam=createLighthouseBeam(scene,{x:JETTY_BEACON.x,z:JETTY_BEACON.z},LIGHTHOUSE.lampY);// the lamp, 1 m above the gallery railing
