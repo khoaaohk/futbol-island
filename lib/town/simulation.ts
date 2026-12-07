@@ -134,10 +134,33 @@ function contactNormal(x:number,z:number,probes:number[],obstacles:Obstacle[],ra
   if(count===1&&disc(A)){const a=A as Obstacle;for(const o of obstacles)if(o!==a&&disc(o)&&o.w===a.w&&Math.hypot(o.x-a.x,o.z-a.z)<a.w&&insideObstacle(x,z,o,radius+.1)){B=o;break;}}
   if((count===2||count===1&&B)&&A&&B&&A.w===A.d&&B.w===B.d&&A.w===B.w&&A.cornerRadius===A.w/2&&B.cornerRadius===B.w/2){const ex=B.x-A.x,ez=B.z-A.z,e2=ex*ex+ez*ez;
     if(e2>1e-8&&e2<A.w*A.w){const t=Math.max(0,Math.min(1,((x-A.x)*ex+(z-A.z)*ez)/e2)),cx=A.x+ex*t,cz=A.z+ez*t,dx=x-cx,dz=z-cz,dl=Math.hypot(dx,dz);
-      if(dl>1e-6)return {x:dx/dl,z:dz/dl,count,cap:{ax:A.x,az:A.z,ex,ez,e2,R:A.w/2+radius+.005}};}}
+      // Only when the walker is already at the capsule's surface (within CAP_NEAR): deep in the crease of two discs set wide apart (the
+      // Drip FC ring's 1.7 m discs 1.47 m apart, 0.26 m inside the capsule) the step out to it was a visible pop (PLAY-SNAGS4); the summed
+      // normals (live) slide along those smoothly.
+      const R=A.w/2+radius+.005;if(dl>1e-6&&dl>R-CAP_NEAR)return {x:dx/dl,z:dz/dl,count,cap:{ax:A.x,az:A.z,ex,ez,e2,R}};}}
   const l=Math.hypot(sx,sz);return count&&l>1e-6?{x:sx/l,z:sz/l,count,cap:null}:null;
 }
+const CAP_NEAR=.08;
 type Cap={ax:number;az:number;ex:number;ez:number;e2:number;R:number}|null;
+/** Walkers: how close to straight into a small box (its nearest-point normal) the step must be to be slid round it (cos 45°), and how
+ *  little of the step the old axis slide may make good for that (PLAY-SNAGS4 Dec 7 2026). */
+const SMALL_DEAD_ON=Math.cos(45*Math.PI/180),SMALL_STUCK=.2;
+/** True when the blocked step (px,pz)->(tx,tz) meets ONE small box (nothing else) dead-on and the old axis response (x, then z) would
+ *  make good less than SMALL_STUCK of it. In a corner (a small box and another collider both in the way: the plaque by the fountain) it
+ *  is false: the old response holds the walker still there, as live (PLAY-SNAGS3: the rounded one rocked it +-3 cm). */
+function smallDeadOn(px:number,pz:number,tx:number,tz:number,vx:number,vz:number,sp:number,ix:number,iz:number,obstacles:Obstacle[],radius:number,hit:(x:number,z:number)=>boolean){
+  const n=contactNormal(px,pz,[tx,tz],obstacles,radius,SMALL_BOX);if(!n||n.count!==1||n.cap)return false;
+  if(-(vx*n.x+vz*n.z)<SMALL_DEAD_ON*sp)return false;
+  const ox=hit(tx,pz)?px:tx,oz=hit(ox,tz)?pz:tz,step=Math.hypot(tx-px,tz-pz);
+  if(step>1e-9&&((ox-px)*vx+(oz-pz)*vz)/sp>=SMALL_STUCK*step)return false;
+  // ...and the way round is open: 0.3 and 0.6 m along the side slideAlong would take (the stick's lean, else the step's) are clear. A
+  // post with an invisible pocket bridge or a bench beside it (PLAY-SNAGS4: rounded into that cluster's corner it stopped dead, where
+  // live creeps along the face and gets past) keeps the old response.
+  const along=-n.z*ix+n.x*iz,vt=-n.z*vx+n.x*vz,sides=Math.abs(along)>.15?[Math.sign(along)]:Math.abs(vt)>1e-3*sp?[Math.sign(vt)]:[1,-1];
+  // Past it, on along the stick, nothing else is in the way either (0.3 and 0.6 m on from that point; the box itself not counted).
+  const box=obstacles.find(o=>insideObstacle(tx,tz,o,radius)),other=(x:number,z:number)=>obstacles.some(o=>o!==box&&insideObstacle(x,z,o,radius));
+  return sides.some(sd=>{const ax=px-n.z*sd*.6,az=pz+n.x*sd*.6;return !hit(px-n.z*sd*.3,pz+n.x*sd*.3)&&!hit(ax,az)&&!other(ax+ix*.3,az+iz*.3)&&!other(ax+ix*.6,az+iz*.6);});
+}
 /** (x, z) moved out to the capsule's surface when inside it (a step along a crease-free capsule round two discs). */
 function onCap(c:Cap,x:number,z:number):[number,number]{if(!c)return [x,z];const t=Math.max(0,Math.min(1,((x-c.ax)*c.ex+(z-c.az)*c.ez)/c.e2)),px=c.ax+c.ex*t,pz=c.az+c.ez*t,dx=x-px,dz=z-pz,l=Math.hypot(dx,dz);
   return l<c.R&&l>1e-6?[px+dx/l*c.R,pz+dz/l*c.R]:[x,z];}
@@ -146,7 +169,11 @@ function onCap(c:Cap,x:number,z:number):[number,number]{if(!c)return [x,z];const
  *  this tick began with. */
 function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,mode:TravelMode,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean){
   const vx=velocity.x,vz=velocity.z,sp=Math.hypot(vx,vz);if(sp<1e-6)return false;
-  const probes=[tx,tz],keep=SLIDE_KEEP[mode],small=mode==='walk'?SMALL_BOX:0,take=(x:number,z:number,ux:number,uz:number)=>{if(hit(x,z))return false;position.x=x;position.z=z;velocity.x=ux;velocity.z=uz;return true;};
+  const probes=[tx,tz],keep=SLIDE_KEEP[mode],take=(x:number,z:number,ux:number,uz:number)=>{if(hit(x,z))return false;position.x=x;position.z=z;velocity.x=ux;velocity.z=uz;return true;};
+  // PLAY-SNAGS4 (Dec 7 2026): a small box is slid round only when met DEAD-ON (the step within SMALL_DEAD_ON of straight into it) and
+  // the old axis slide would get nowhere (< SMALL_STUCK of the step). A glancing touch (a bin's corner on the Drip FC concourse, PLAY-SNAGS3:
+  // rounded, it slid the walker up the stand's stairs) keeps the old face slide, exactly as live.
+  const small=mode==='walk'&&!contactNormal(position.x,position.z,probes,obstacles,radius)&&smallDeadOn(position.x,position.z,tx,tz,vx,vz,sp,ix,iz,obstacles,radius,hit)?SMALL_BOX:0;
   for(let pass=0;pass<2;pass++){
     const n=contactNormal(position.x,position.z,probes,obstacles,radius,small);if(!n)return false;
     const into=vx*n.x+vz*n.z;if(into>=0)return false;
@@ -232,7 +259,7 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
       if (!hit(nx,nz)) {
         // Clear: the whole step. Where only one axis of it grazes a collider (a diagonal step past a round one, the turn straight
         // after a slide) the step is still taken when what it grazes is round; a box's corner keeps the axis response below.
-        if (!hit(nx,position.z)&&!hit(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius,mode==='walk'?SMALL_BOX:0)) {position.x=nx;position.z=nz;continue;}
+        if (!hit(nx,position.z)&&!hit(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius)) {position.x=nx;position.z=nz;continue;}
       } else if (slideAlong(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,mode,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) continue;}
     const vx=velocity.x,vz=velocity.z,px=position.x,pz=position.z;
     if (!hit(nx,position.z)) position.x=nx; else velocity.x=0;
