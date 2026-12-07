@@ -88,7 +88,7 @@ async function measureSpot(profile, spot, runs) {
         const { r, t } = await loadOnce(p, Q + (kind === 'square' ? '&lastspot=0' : ''));
         row.tapToReady = r.playToReady; const steps = await L.beaconSteps(p); const f0 = steps.find(s => /^town:frame0/.test(s[0])); row.frame0 = f0 ? Math.round(f0[1]) : null;
         row.beacon = (steps.map(s => s[0]).find(n => /^lastspot:/.test(n)) || '-').slice(0, 40); row.start = await state(p); row.net = await netBytes(p, t); row.packReqs = w.packReqs;
-        if (c.str('shot', '') && kind === 'resume' && i === 0) { await p.waitForTimeout(1500); fs.mkdirSync(c.str('shot'), { recursive: true }); await p.screenshot({ path: path.join(c.str('shot'), `${spot}-${profile}.png`) }).catch(() => {}); }
+        if (c.str('shot', '') && kind === 'resume' && i === c.num('shot-run', 0)) { await p.waitForTimeout(1500); fs.mkdirSync(c.str('shot'), { recursive: true }); await p.screenshot({ path: path.join(c.str('shot'), `${spot}-${profile}.png`) }).catch(() => {}); }
         await p.waitForTimeout(10500); row.frames = await frames(p, t); row.pres = await presence(p, row.start);
         row.errors = w.errs.filter(e => !ENV_ERR.test(e)).length;
       } catch (e) { row.err = String(e.message || e).slice(0, 120); }
