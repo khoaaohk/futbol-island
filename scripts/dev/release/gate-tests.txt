@@ -87,3 +87,5 @@ roomtex
 comic-ink-off
 # benches3 (Dec 6 2026): every seat has a view
 seat-view
+# xs-nostepup (Dec 6 2026, SHARPER-DEC6.md): no 20 s step-up on the 375x812 / 414x896 @3 class (lag_nostepup)
+xs-nostepup

@@ -2,6 +2,7 @@ import { comicOn, urlSearch, comicCanvasMsaa } from './comicLook';
 import { pxDecide, pxClamp } from './lagPixels';
 import { tabLandCap, tabClampRung } from './tabPx';/* lag_tabpx (DARK): the tablet pixel budget */
 import { sharpDecide, sharpShiftNow, SHARP_TOP } from './detailBudget';
+import { lagOn } from '../lagSwitches';/* xs-nostepup: lag_nostepup */
 import { graphicsCrashLevel as crashLevel, resumedThisSession, stepUpPinned } from '../playSession';/* crashmark-fix (v): no penalty while the pre-built island is the next try */
 /** Phone/tablet defaults (user decision, Sep 26 2026, heat pass 4): pixel ratio 1.5 at all times and a 1024² sun shadow map. Phones and
  * tablets = coarse pointer or DPR > 2 (same detection as MotionResolution). Desktop is unchanged.
@@ -64,12 +65,16 @@ export const CRASH_TWICE_RATIO = 1.25, CRASH_TWICE_SHADOW = 512;
  *  A page that dies while stepping up pins the device to 2.0 (playSession.ts stepUpPinned; 7 days or a new build). */
 export const COMIC_PHONE_CAP = 2.0, PHONE_STEP_UP = true, PHONE_FULL_FROM_START = false, STEP_UP_AFTER_MS = 20_000;
 let steppedUp = false, stepBlocked = false;
+/** xs-nostepup (Dec 6 2026, owner-approved; _recovery-nov20/SHARPER-DEC6.md): lag_nostepup (default ON on the older @3 iPhone class only,
+ *  lib/lagSwitches.ts LAG_DEFAULT_ON_CLASS_XS): the step-up never lifts the 2.0 start cap there (2.0 standing / 1.75 moving; heat tiers
+ *  still step down). `&lag_nostepup=0` restores the step-up. Every other class: off, unchanged. */
+export const noStepUpOn = (): boolean => { try { return typeof lagOn === 'function' && lagOn('nostepup') === true; } catch { return false; } };
 /** Town: the session ran smoothly; lift the start cap (call motionResolution.setTier after; playSession.markSteppingUp first). */
-export function stepUpSharp() { if (!stepBlocked) { steppedUp = true; if (typeof pxDecide === 'function') pxDecide(); /* lag_px: the pixel budget (lagPixels.ts) */ if (typeof sharpDecide === 'function') sharpDecide(); /* lag_sharp (detailBudget.ts) */ } }
+export function stepUpSharp() { if (!stepBlocked && !noStepUpOn()/* xs-nostepup */) { steppedUp = true; if (typeof pxDecide === 'function') pxDecide(); /* lag_px: the pixel budget (lagPixels.ts) */ if (typeof sharpDecide === 'function') sharpDecide(); /* lag_sharp (detailBudget.ts) */ } }
 /** The heat governor / start-up guard stepped this session down: no step-up to the screen ratio for the rest of it. */
 export function blockStepUp() { stepBlocked = true; steppedUp = false; }
 export const stepUpAllowed = () => !sharpForced() && PHONE_STEP_UP && !PHONE_FULL_FROM_START && !steppedUp && !stepBlocked && !crashLevel() && !stepUpPinned() && !resumedThisSession();
-type CapState = { crash?: number; resumed?: boolean; pinned?: boolean; stepped?: boolean; blocked?: boolean; stepUp?: boolean; full?: boolean };
+type CapState = { crash?: number; resumed?: boolean; pinned?: boolean; stepped?: boolean; blocked?: boolean; stepUp?: boolean; full?: boolean; noStep?: boolean };
 /** Real-iPhone test switch (Nov 30 2026, non-production hosts only: anything but futbolisland.app): `&sharp=3` = a phone draws at its
  *  full 3.0 cap from the first frame, `&sharp=2` pins 2.0; both ignore the crash mark / resume / pin lowering (ratio and shadow). */
 export function sharpForced(): 2 | 3 | null {
@@ -87,7 +92,7 @@ export function phoneRatioCap(o: CapState = {}) {
   if (resumed) return LOST_PAGE_RATIO;
   if (full) return Infinity;
   const pinned = o.pinned ?? stepUpPinned(), stepped = o.stepped ?? steppedUp, blocked = o.blocked ?? stepBlocked, stepUp = o.stepUp ?? PHONE_STEP_UP;
-  return stepUp && stepped && !pinned && !blocked ? Infinity : COMIC_PHONE_CAP;
+  return stepUp && stepped && !pinned && !blocked && !(o.noStep ?? noStepUpOn())/* xs-nostepup: read only once stepped */ ? Infinity : COMIC_PHONE_CAP;
 }
 /** `&heat=1` readout: why the phone draws at its current top ratio. */
 export function phoneRatioState(o: CapState = {}): string {
