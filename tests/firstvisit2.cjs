@@ -42,7 +42,7 @@ ok('wiring pins: default paths untouched (every fv2 call is gated)', () => {
   assert.match(town, /c\.near=\.1;c\.far=\.2;c\.updateProjectionMatrix\(\);c\.position\.y\+=\.001;c\.updateMatrixWorld\(\);/, 'the sh frame never counts as a stable frame of the static shadow cache');
   assert.match(town, /function fv2PreStart\(\)\{if\(!fv2On\('pre'\)\)return;/);
   const nb = read('lib/graphics/noBlockPrograms.ts');
-  assert.match(nb, /fv2Soft=opts\.fv2Soft\?\?fv2On\('pre'\);/);
+  assert.match(nb, /fv2Soft=opts\.fv2Soft\?\?\(fv2On\('pre'\)\|\|fv3On\('pre2'\)\);/);
   assert.match(nb, /if\(fv2Soft&&m==='frame'&&essentialDraw\(cObj,cCam,cScene,cGeo,cMat\)&&fv2SoftEssential\(cObj\)\)\{pendingHit=S;throw PENDING;\}/);
   assert.match(nb, /if\(ess2&&m==='frame'&&essentialDraw\(cObj,cCam,cScene,cGeo,cMat\)&&\(lastBySize\|\|softEssential\(cObj\)\)\)\{pendingHit=S;throw PENDING;\}/, 'essready=2 rule untouched');
   assert.match(lw, /if\(made\.length&&lwpLog&&curMode==='play'&&lwpSaid<FV2_LOG_SC\)/); assert.match(lw, /const lwpLog=fv2Log\(\);/);

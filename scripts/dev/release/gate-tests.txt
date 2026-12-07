@@ -93,3 +93,5 @@ xs-nostepup
 prop-reactions
 # firstvisit2 (Dec 6 2026): lag_fv2 (DARK) first-visit card frames + download-phase warm, sc: labels
 firstvisit2
+# firstvisit3 (Dec 7 2026): lag_fv3 (DARK) depth classes, title depth warm, room behind the card, pre2
+firstvisit3

@@ -1,4 +1,4 @@
-import * as T from 'three';import {fv2Log,FV2_LOG_SC} from './firstVisit2';import {beacon as fv2Beacon} from '../loadBeacon';
+import {realCustomDepth} from './firstVisit3';import * as T from 'three';import {fv2Log,FV2_LOG_SC} from './firstVisit2';import {beacon as fv2Beacon} from '../loadBeacon';
 /**
  * Comic look heat saving 1 (Nov 29 2026, SHADOW-CACHE-NOV29.md): static shadow reuse that keeps working while the player walks,
  * rides and turns (the older `staticShadowCache.ts` only helps a desktop camera at rest; the shipped look keeps using it).
@@ -28,7 +28,7 @@ type Key={n:number;l:number;r:number;t:number;b:number;dx:number;dy:number;dz:nu
 const defaultShadowHook=T.Object3D.prototype.onBeforeShadow;
 export function staticShadowCaster(o:T.Object3D):o is T.Mesh{
  const m=o as T.Mesh;
- return !!m.isMesh&&m.name.startsWith('island-chunk-')&&m.castShadow&&!m.customDepthMaterial&&!Array.isArray(m.material)&&
+ return !!m.isMesh&&m.name.startsWith('island-chunk-')&&m.castShadow&&!realCustomDepth(m)&&!Array.isArray(m.material)&&
   (m.onBeforeShadow===defaultShadowHook||m.userData.shadowCount!==undefined);
 }
 export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.DirectionalLight,hooks:ScrollingShadowCacheHooks={}){
