@@ -23,7 +23,7 @@ export function canvasTexStrips(renderer:T.WebGLRenderer,src:T.Texture,swap:(dst
  const srgb=src.colorSpace===T.SRGBColorSpace,pos=new T.Vector2();let dead=false,started=false;
  const put=(level:number,y0:number,y1:number)=>{const s=sizes[level],rb=s.w*4,strip=new T.DataTexture(data[level].subarray(y0*rb,y1*rb),s.w,y1-y0,T.RGBAFormat,T.UnsignedByteType);
   pos.set(0,y0);renderer.copyTextureToTexture(strip,dst,null,pos,level);};
- return rtJobs(w,h,sizes.length).map((jobs,i,all)=>({px:jobs.reduce((a,j)=>a+sizes[j.level].w*(j.y1-j.y0),0),run(){
+ return rtJobs(w,h,sizes.length).map((jobs,i,all)=>({px:jobs.reduce((a,j)=>a+sizes[j.level].w*(j.y1-j.y0),0),kind:jobs.some(j=>j.level===0)?'t' as const:'m' as const/* roomslice3 beacon */,run(){
   if(dead)return;
   try{
    if(!started){started=true;renderer.initTexture(dst);/* storage only (dataReady=false) */swap(dst);}
