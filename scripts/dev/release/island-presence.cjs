@@ -331,6 +331,8 @@ async function session(profile, query, mode, variant = 'normal') {
       res.ms = Date.now() - t0; res.errs = w.errs; res.shots = []; res.path = 'train-return'; return res;
     }
     const A = c.opt['tour-only'] ? { obs: await ev(p, s => window.__ipInv(s), SPOTS), visit: {}, shots: {} } : await inventory(p, 'A', move); res.path = pathOf(A); res.A = slim(A);
+    // rc-23: WHY the page took its path (rc-22 / rc-lag18 desktop offline took 'device' with no reason on record): the pb: rule lines
+    res.pbWhy = await ev(p, () => { try { return JSON.parse(localStorage.getItem('fi2-load-beacon-v1')).steps.map(x => String(x[0])).filter(n => /^pb:(off|choose|fallback|support)/.test(n)).join(' | '); } catch { return ''; } });
     if (mode === 'baseline') { res.ms = Date.now() - t0; res.errs = w.errs; await ctx.close(); return res; }
     if (move) { await tp(p, ...SPAWN); await settle(p); } await p.waitForTimeout(1500);
     const STUCK = !c.opt.landing && !c.opt['tour-only']; if (STUCK) await stuckOn(p, 'flight'); // rc-lag19: ar:stuck over the tour
@@ -447,7 +449,7 @@ L.run('island-presence', async () => {
   // rc-lag6 (Dec 3 2026): each profile x variant prints its result line (always, stdout) the moment it finishes, then its fail table
   for (const prof of profs) for (const v of variants) {
     say(`profile ${prof} ${v}`); const r = await session(prof, c.str('query', ''), 'tour', v); all.push(r);
-    console.log(`  ${prof} ${v} ${r.rows.length ? 'FAIL ' + r.rows.length : 'PASS'} ${(r.ms / 1000).toFixed(0)} s path ${r.path} area-load ${JSON.stringify(r.areaLoad)} laps ${r.flight ? r.flight.laps : '-'} train ${r.train ? r.train.rode : '-'} room ${JSON.stringify(r.room)}`);
+    console.log(`  ${prof} ${v} ${r.rows.length ? 'FAIL ' + r.rows.length : 'PASS'} ${(r.ms / 1000).toFixed(0)} s path ${r.path} area-load ${JSON.stringify(r.areaLoad)} laps ${r.flight ? r.flight.laps : '-'}${r.path === 'device' && r.pbWhy ? ' why [' + r.pbWhy + ']' : ''} train ${r.train ? r.train.rode : '-'} room ${JSON.stringify(r.room)}`);
     const em = e => e && !e.__err ? `r${e.ring}/v${e.view}/n${e.n200}` : '-';
     if (r.flightGaps) console.log(`    frame gaps > 100 ms: flight + landing ${JSON.stringify(r.flightGaps)} after landing ${JSON.stringify(r.afterGaps)}; fills / releases / resident at +2 / +30 / +120 s: ${(r.timeline || []).filter(t => t.at === 2 || t.at === 30 || t.at === 120).map(t => t.area ? t.area.fills + '/' + t.area.releases + ' ' + t.area.residentMB + 'MB' : '-').join(' -> ')}`);
     if (r.ret) console.log(`    return ${r.ret} from ${r.train && r.train.how} (train end at ${r.trainEnd && r.trainEnd.at}); stuckMax ${Math.max(0, ...(r.timeline || []).map(t => (t.st && t.st.stuckMax) || 0))}; resident/pending/queue at +0: ${r.timeline && r.timeline[0] && r.timeline[0].area ? [r.timeline[0].area.resident, r.timeline[0].area.pending, r.timeline[0].area.queue].join('/') : '-'}`);
