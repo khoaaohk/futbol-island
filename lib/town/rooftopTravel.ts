@@ -125,7 +125,8 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   else if(nearSteps(p.x,p.z)||nearSteps(p.x+v.x*dt*2,p.z+v.z*dt*2))collisionRadius=Math.min(collisionRadius,RIDE_STAIR_RADIUS);
   else if(collisionRadius<.8&&!blocked(p.x,p.z,barriers,.8))collisionRadius=.8;
   // A wall that turned solid under the rider (a building beside a stair, once a few treads below its roof) pushes it clear first.
-  if(mode!=='jetpack')pushOutOf(p,barriers,collisionRadius);
+  // A walker is eased out at about walking pace (5 m/s, at most 0.15 m a tick: CONCOURSE Dec 7 2026, no stuck, no 0.34 m pop).
+  if(mode!=='jetpack')pushOutOf(p,barriers,collisionRadius,mode==='walk'?Math.min(.15,5*dt):Infinity);
   const fromX=p.x,fromZ=p.z;
   // Summit Isle's slopes (rideSlope.ts createHillAssist): slower uphill but never stopped, a capped and braked roll downhill, and
   // a climb steeper than the limit taken across the slope. 1 and four comparisons anywhere else.

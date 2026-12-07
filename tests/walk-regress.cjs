@@ -63,6 +63,23 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
   assert.ok(n.hi<=o.hi+.5,`concourse z${z0} from ${fx} yaw ${Y}: climbs to ${n.hi.toFixed(2)} (live ${o.hi.toFixed(2)})`);
   assert.ok(n.arrived||!o.arrived,`concourse z${z0} from ${fx} yaw ${Y}: live arrives, new does not`);}
  console.log(`walk-regress: concourse play-test walks ${steerN}: new arrives ${steerNew}, live ${steerLive}`);
+ // CONCOURSE (Dec 7 2026, rc-26 browser play test): eastbound past the corner post the walker went round it onto the stand stair's two
+ // low treads and stepped off their side: its circle 0.32 m into the treads above (solid from the concourse), centre 2 mm off their face,
+ // the push out (0.328 m) was over the radius and refused: STUCK at (-268.66,-57.51) / (-268.66,-5.51); a hair further out live popped
+ // 0.34 m. Pinned: both stands, both ways, camera yaw -20..+20° (8), 3 lateral starts, 8-way keys + the play test's 1 s steer when
+ // stopped, at 30 and 60 fps: every walk arrives, no tick moves the walker > 0.3 m, never above that stair's top tread (6.45 m: a walk starting 0.4 m toward the stair goes up its edge at 30 fps, as live does).
+ function harness(G,fx,fz,tx,tz,Y,fps){const p={x:fx,z:fz},v={x:0,z:0},t=G.t;t.reset(fx,fz);let cur=-1,f=0,stops=0,aside=0,hist=[],maxJ=0,hi=0;
+  const kd=k=>{const a=(Y+45*k)*Math.PI/180;return [Math.cos(a),Math.sin(a)];},n=23*fps;
+  for(;f<n;f++){const dx=tx-p.x,dz=tz-p.z,l=Math.hypot(dx,dz);if(l<1)break;
+   if(aside>0)aside--;else{hist.push([f,p.x,p.z]);const old=hist.find(h=>f-h[0]<=2*fps);
+    if(hist.length>3&&f-hist[0][0]>2.2*fps&&old&&Math.hypot(p.x-old[1],p.z-old[2])<.4){stops++;cur=((cur<0?0:cur)+(stops&1?2:6))%8;aside=fps;hist=[];}
+    else{let best=-1,bd=-2;for(let k=0;k<8;k++){const [a,b]=kd(k),d=(a*dx+b*dz)/l;if(d>bd){bd=d;best=k;}}if(cur>=0){const [a,b]=kd(cur);if((a*dx+b*dz)/l>Math.cos(35*Math.PI/180))best=cur;}cur=best;}}
+   const [ix,iz]=kd(cur),px=p.x,pz=p.z;t.update(1/fps,p,v,{x:ix,z:iz,sprint:false},'walk');hi=Math.max(hi,t.state.height);maxJ=Math.max(maxJ,Math.hypot(p.x-px,p.z-pz));}
+  return {arrived:f<n,maxJ,hi,end:[+p.x.toFixed(2),+p.z.toFixed(2)]};}
+ let concN=0;for(const fps of [30,60])for(const zc of [-58.48,-6.48])for(const off of [-.4,0,.4])for(const [fx,tx] of [[-272.6,-265.6],[-265.6,-272.6]])for(let i=0;i<8;i++){const Y=-20+i*40/7;
+  const r=harness(NEW,fx,zc+off,tx,zc+off,Y,fps),tag=`concourse ${fx<tx?'E':'W'} z${(zc+off).toFixed(2)} yaw ${Y.toFixed(1)} ${fps} fps`;concN++;
+  assert.ok(r.arrived,`${tag}: stuck at ${r.end}`);assert.ok(r.maxJ<=.3,`${tag}: jumps ${r.maxJ.toFixed(3)} m`);assert.ok(r.hi<=6.5,`${tag}: climbs to ${r.hi.toFixed(2)}`);}
+ console.log(`walk-regress: CONCOURSE pinned ${concN} walks (2 stands x 2 ways x 8 yaws x 3 starts x 30/60 fps): all arrive, no jump > 0.3 m, never above the stair (6.45 m)`);
  const lone=props.filter(o=>!o.cornerRadius&&o.w<=S.SMALL_BOX&&o.d<=S.SMALL_BOX&&!obs.some(q=>q!==o&&Math.hypot(Math.max(0,Math.abs(q.x-o.x)-(q.w+o.w)/2),Math.max(0,Math.abs(q.z-o.z)-(q.d+o.d)/2))<2.5));
  let glance=0;for(let k=0;k<400&&glance<20;k++){const o=lone[Math.floor(rnd()*lone.length)],ax=Math.floor(rnd()*4),nx=[1,-1,0,0][ax],nz=[0,0,1,-1][ax];
   const off=(rnd()*2-1)*.8,half=nx?o.d/2:o.w/2,fx=o.x+nx*((nx?o.w:o.d)/2+.33)+(nx?0:off*half),fz=o.z+nz*((nz?o.d:o.w)/2+.33)+(nz?0:off*half);

@@ -212,15 +212,25 @@ function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx
 /** Out of a collider the rider already overlaps (one that turned solid under it: the hostel's wall once a ride on the outside
  *  stair is a few treads down; standing still it would never get free, every step "into" it). Moved off the nearest face of the
  *  padded outline (or the rounded edge) to just clear of it, when that spot is free; true when moved. Only colliders whose
- *  footprint the centre is outside of (inside one is not "touching" it). */
-export function pushOutOf(position:{x:number;z:number},obstacles:Obstacle[],radius:number){
-  let moved=false;
+ *  footprint the centre is outside of (inside one is not "touching" it).
+ *  `maxStep` (walkers, CONCOURSE Dec 7 2026; stair treads, stepAccess, only): the most the walker is moved out of treads per call (eased out over a few ticks instead of one pop),
+ *  and the push may then be the full radius + 1 cm. A walker stepping off the side of the Drip FC stands' low treads (4.7 -> the
+ *  4.2 concourse) lands with its circle 0.32 m into the treads above, now solid; its centre 2 mm off their face, the push (0.328 m)
+ *  was over `radius` and refused, and every step was "into" them: stuck for good (rc-26 browser play test), or, a hair further out,
+ *  popped 0.34 m in one tick (live). Every other collider, and rides, keep the one-tick push (maxStep Infinity), exactly as before. */
+export function pushOutOf(position:{x:number;z:number},obstacles:Obstacle[],radius:number,maxStep=Infinity){
+  let moved=false,left=maxStep;
   for(const o of obstacles){if(!insideObstacle(position.x,position.z,o,radius)||insideObstacle(position.x,position.z,o,0))continue;
+    const ease=maxStep<Infinity&&!!o.stepAccess,most=ease?radius+.011:radius;
     const r=Math.min(o.cornerRadius??0,o.w/2,o.d/2),dx=position.x-o.x,dz=position.z-o.z;let x=position.x,z=position.z;
     if(r>0){const hx=o.w/2-r,hz=o.d/2-r,qx=dx-Math.max(-hx,Math.min(hx,dx)),qz=dz-Math.max(-hz,Math.min(hz,dz)),l=Math.hypot(qx,qz);if(l<1e-6)continue;x+=qx/l*(r+radius+.01-l);z+=qz/l*(r+radius+.01-l);}
-    else if(Math.abs(dx)-o.w/2>Math.abs(dz)-o.d/2)x=o.x+Math.sign(dx)*(o.w/2+radius+.01);else z=o.z+Math.sign(dz)*(o.d/2+radius+.01);
-    if(Math.hypot(x-position.x,z-position.z)>radius||groundBlocked(x,z,obstacles,radius))continue;
-    position.x=x;position.z=z;moved=true;}
+    else{const fx=o.x+Math.sign(dx)*(o.w/2+radius+.01),fz=o.z+Math.sign(dz)*(o.d/2+radius+.01),xFirst=Math.abs(dx)-o.w/2>Math.abs(dz)-o.d/2;
+      if(xFirst)x=fx;else z=fz;
+      // A walker whose nearest face is shut (the stand stair's bottom tread beside the corner post) leaves by the other face.
+      if(ease&&groundBlocked(x,z,obstacles,radius)){const ax=xFirst?position.x:fx,az=xFirst?fz:position.z;if(Math.hypot(ax-position.x,az-position.z)<=most){x=ax;z=az;}}}
+    const d=Math.hypot(x-position.x,z-position.z);if(d>most||groundBlocked(x,z,obstacles,radius))continue;
+    if(ease&&d>left){if(left<=1e-6)continue;const k=left/d;x=position.x+(x-position.x)*k;z=position.z+(z-position.z)*k;}
+    if(ease)left-=Math.min(d,left);position.x=x;position.z=z;moved=true;}
   return moved;
 }
 /** `speedScale` scales the top speed (rides on Summit Isle's slopes: rideSlope.ts rideSlopeScale); 1 everywhere else. `coast` (per
@@ -264,6 +274,14 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
     const vx=velocity.x,vz=velocity.z,px=position.x,pz=position.z;
     if (!hit(nx,position.z)) position.x=nx; else velocity.x=0;
     if (!hit(position.x,nz)) position.z=nz; else velocity.z=0;
+    // A walker held a whole step short by a stair's treads only (CONCOURSE Dec 7 2026: the Drip FC stands' 0.35 m treads, the next
+    // tread up but one solid until the walker stands on the next: a 3 cm window a 30 fps step jumps over) takes a part of the step.
+    // The blocked axis creeps on by part of its step when only treads are in the way.
+    if (mode==='walk'){const treadsOnly=(x:number,z:number)=>{let tread=false;for(const o of obstacles)if(insideObstacle(x,z,o,collisionRadius)){if(!o.stepAccess)return false;
+        // ...and only up the flight: the walker's circle wholly within the tread's length (skirting a flight's side, it keeps the old stop).
+        if(o.d>=o.w?Math.abs(position.z-o.z)>o.d/2-collisionRadius:Math.abs(position.x-o.x)>o.w/2-collisionRadius)return false;tread=true;}return tread;};
+      if(!velocity.x&&vx&&treadsOnly(position.x+vx*dt/steps,position.z))for(const k of [.5,.25,.125]){const qx=position.x+vx*dt/steps*k;if(!hit(qx,position.z)){position.x=qx;velocity.x=vx;break;}}
+      if(!velocity.z&&vz&&treadsOnly(position.x,position.z+vz*dt/steps))for(const k of [.5,.25,.125]){const qz=position.z+vz*dt/steps*k;if(!hit(position.x,qz)){position.z=qz;velocity.z=vz;break;}}}
     // A ride stopped (or nearly) by a collider (a trunk, a bush, a rock, a wall) head-on slides round it instead (Oct 13 2026, user:
     // "still stuck"): the step turned up to 90° either side, slowed with the turn, the first free one taken. Only where the way
     // ahead is land (a coast or a deck edge still stops a ride, as before).
