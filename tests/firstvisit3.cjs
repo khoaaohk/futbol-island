@@ -7,9 +7,10 @@ const base = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(base, f), 'utf8');
 const T = require('three');
 let N = 0; const ok = (name, fn) => { fn(); N++; console.log('ok   ' + name); };
-function load() {
+function load(xs) {
   const code = ts.transpileModule(read('lib/graphics/firstVisit3.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  const lag = { lagOn: (n, q) => { const p = new URLSearchParams(q || ''); return p.get('lag') !== '0' && p.get('lag_' + n) === '1'; } };
+  const lag = { lagOn: (n, q) => { const p = new URLSearchParams(q || ''); return p.get('lag') !== '0' && (p.get('lag_' + n) === '1' || !!xs && p.get('lag_' + n) === null); },
+    lagLevel: (n, q) => { const v = new URLSearchParams(q || '').get('lag_' + n); return v !== null ? v : xs ? 'pre2' : null; } };
   const req = m => (m === '../lagSwitches' ? lag : require(m));
   const mod = { exports: {} }; new Function('exports', 'require', 'module', code)(mod.exports, req, mod); return mod.exports;
 }
@@ -22,6 +23,17 @@ ok('switch: every part off by default / lag=0 / lag_fv3=0; all on with lag_fv3=1
   assert.deepEqual([...F.FV3_PARTS], ['dep', 'early', 'room', 'pre2']);
   assert.equal(F.fv3On('dep', '?lag_fv3=1&fv3_off=room,pre2'), true); assert.equal(F.fv3On('room', '?lag_fv3=1&fv3_off=room,pre2'), false);
   assert.match(read('lib/lagSwitches.ts'), /'fv3',\/\* fv2 Dec 6/, 'fv3 in LAG_DEFAULT_OFF');
+});
+ok('fv3-pre2 (Dec 8 2026): XS class default = pre2 alone (= lag_fv3=1&fv3_off=dep,early,room); lag_fv3=0 / lag=0 restore; lag_fv3=1 = all parts', () => {
+  const X = load(true), O = load(false);
+  for (const p of F.FV3_PARTS) {
+    assert.equal(X.fv3On(p, ''), p === 'pre2', p + ' XS default'); assert.equal(X.fv3On(p, ''), X.fv3On(p, '?lag_fv3=1&fv3_off=dep,early,room'), p + ' equivalent');
+    assert.equal(X.fv3On(p, '?lag_fv3=0'), false); assert.equal(X.fv3On(p, '?lag=0'), false); assert.equal(X.fv3On(p, '?lag_fv3=1'), true, p + ' explicit =1: every part');
+    assert.equal(O.fv3On(p, ''), false, p + ' other classes dark'); assert.equal(O.fv3On(p, '?lag_fv3=1'), true);
+  }
+  assert.equal(X.fv3On('pre2', '?fv3_off=pre2'), false, 'fv3_off still applies');
+  const L = read('lib/lagSwitches.ts'); assert.match(L, /\*\/fv3:'pre2'\};/, 'LAG_DEFAULT_ON_CLASS_XS fv3:pre2');
+  assert.match(read('lib/town/islandWarm.ts'), /fv3:pre2 /, 'beacon fv3:pre2 <n>');
 });
 const box = new T.BoxGeometry();
 ok('dep: the class of a caster (three draws it with its shared depth material) or null (three\'s own path)', () => {
@@ -71,8 +83,12 @@ ok('shadow identity (three r169 sources): a depth draw without alpha test writes
 ok('wiring pins: default paths untouched (every fv3 call is gated); the prime / hold code unchanged', () => {
   const town = read('components/Town.tsx'), iw = read('lib/town/islandWarm.ts');
   assert.match(town, /if\(firstFrame&&!fv3DepDone&&!disposed\)\{fv3DepDone=true;if\(fv3On\('dep'\)\)fv3DepStart\(\);\}/);
-  assert.match(town, /function fv3RoomPending\(\):boolean\{if\(!fv3On\('room'\)\)return false;/);
-  assert.match(town, /if\(firstFrame&&!disposed&&fv3RoomPending\(\)\)\{frame=requestAnimationFrame\(animate\);last=now;accumulator=0;return;\}[^\n]*\n\s*if\(firstFrame&&!linkTried\)/, 'room: after the prime + hold, before the link gate / frame 0');
+  assert.doesNotMatch(town, /fv3RoomPending/, 'room: never behind the card (fv3-pre2 option A)');
+  assert.match(town, /function fv3RoomStart\(\)\{if\(!fv3On\('room'\)\|\|fv3RoomRun\)return;[^\n]*\},FV3_ROOM_AFTER_MS\);\}/);
+  assert.match(town, /bootMark\('town:frame0-end'\);[^\n]*?beacon\(flSummary\(\)\);\/\* fastload-2: which fast-path parts ran \(lib\/fastload\.ts\) \*\/fv3RoomStart\(\);/, 'room: started at frame 0, runs after it');
+  const rw = read('lib/rooms/fv3RoomWarm.ts'); assert.match(rw, /const calm=roomSliceStep\(\(\)=>false,async\(\)=>\{\},roomSliceBusy\);/); assert.match(rw, /urgent:false,/); assert.match(rw, /await calm\(\);/);
+  assert.match(read('lib/rooms/arcadeRoomModule.ts'), /prepareGpu\(lagOn\('roomslice'\)\|\|fv3On\('room'\)/, 'room: the roomslice (readiness-gated) path');
+  assert.equal(F.FV3_ROOM_CAP_MS, 20000); assert.equal(F.FV3_ROOM_AFTER_MS, 2500);
   assert.match(town, /\(l2Primed>0\|\|lwH\.hold\(scene,camera\)\)\)\{frame=requestAnimationFrame\(animate\);if\(l2Primed===0&&!fv2ShDone/, 'the prime still runs only while the hold waits, untouched');
   const prime = town.slice(town.indexOf('function l2PrimeRun('), town.indexOf('let fv2ShDone'));
   assert.ok(prime.length > 100 && !/fv3/.test(prime), 'no fv3 code inside the prime');

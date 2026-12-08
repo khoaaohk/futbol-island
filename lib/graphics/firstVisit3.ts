@@ -1,4 +1,4 @@
-import * as T from 'three';import {lagOn} from '../lagSwitches';
+import * as T from 'three';import {lagOn,lagLevel} from '../lagSwitches';
 /**
  * lag_fv3 (Dec 7 2026, _recovery-nov20/FIRSTVISIT3-DEC7.md). DARK (LAG_DEFAULT_OFF): `&lag_fv3=1` turns every part on, `&fv3_off=dep,room`
  * turns single parts off again. From the real iPhone XS cold first visits on push 25 (REAL-XS-DEC2.md shifts 9 + 10): the first SHADOWED
@@ -25,17 +25,24 @@ import * as T from 'three';import {lagOn} from '../lagSwitches';
  * Beacons: `fv3:dep <plain>/<inst>/<instcol> k<kept> m<morph> a<alpha-test> c<custom kinds>` (at the first prime), `fv3:early <links> <drawn>/<n>
  * <ms>`, `fv3:room <ok|cap|fail> <ms> +<n>p`, `fv3:pre2 <n>`.
  * Default (no param): nothing here runs; every caller checks fv3On first (fv3IsClass is false for every material then).
+ * fv3-pre2 (Dec 8 2026): on the XS class (375x812 / 414x896 @3, lagSwitches LAG_DEFAULT_ON_CLASS_XS fv3:'pre2') the default is pre2 ALONE
+ * (= &lag_fv3=1&fv3_off=dep,early,room); &lag_fv3=0 / &lag=0 restore off there; &lag_fv3=1 still turns every part on. Other classes: dark.
+ * room (fv3-pre2, option A): no longer behind the card: it starts FV3_ROOM_AFTER_MS after frame 0, one build part / GPU slice per calm
+ * frame (lib/rooms/roomSlice.ts roomSliceStep: waits while flying, readiness-gated roomslice3 slices via arcadeRoomModule), capped at
+ * FV3_ROOM_CAP_MS in the background (no load-time cost); beacon `fv3:room <ok|cap|fail|gone> <ms> +<n>p`.
  */
 export type Fv3Part='dep'|'early'|'room'|'pre2';
 export const FV3_PARTS:readonly Fv3Part[]=['dep','early','room','pre2'];
-export const FV3_ROOM_CAP_MS=4000,FV3_EARLY_CAP_MS=12000,FV3_EARLY_POLL_MS=150,FV3_EARLY_RT=16,FV3_SWEEP_MS=[1000,3000,10000,30000] as const;
+export const FV3_ROOM_CAP_MS=20000,FV3_ROOM_AFTER_MS=2500,FV3_EARLY_CAP_MS=12000,FV3_EARLY_POLL_MS=150,FV3_EARLY_RT=16,FV3_SWEEP_MS=[1000,3000,10000,30000] as const;
 function search(q?:string):string{if(q!==undefined)return q;try{return typeof window!=='undefined'&&window.location&&typeof window.location.search==='string'?window.location.search:'';}catch{return '';}}
 function param(name:string,q?:string):string|null{try{return new URLSearchParams(search(q)).get(name);}catch{return null;}}
 const cache=new Map<string,boolean>();
 /** True when lag_fv3 is on and `part` is not listed in `&fv3_off=`. `q`: test a given query string instead of the page's. */
 export function fv3On(part:Fv3Part,q?:string):boolean{
  if(q===undefined){const c=cache.get(part);if(c!==undefined)return c;}
- let v=false;if(lagOn('fv3',q)){const off=(param('fv3_off',q)??'').split(',').map(s=>s.trim());v=!off.includes(part);}
+ let v=false;if(lagOn('fv3',q)){const off=(param('fv3_off',q)??'').split(',').map(s=>s.trim());v=!off.includes(part);
+  /* fv3-pre2: the XS-class default level (LAG_DEFAULT_ON_CLASS_XS fv3:'pre2', no lag_fv3 in the URL) lists the parts it turns on */
+  let lv:string|null=null;try{lv=typeof lagLevel==='function'?lagLevel('fv3',q):null;}catch{lv=null;}if(v&&lv!==null&&param('lag_fv3',q)===null)v=lv.split(',').map(s=>s.trim()).includes(part);}
  if(q===undefined&&typeof window!=='undefined')cache.set(part,v);return v;
 }
 
