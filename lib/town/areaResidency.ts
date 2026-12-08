@@ -12,7 +12,7 @@
  * Three.js-free: the slot work (geometry in / out, upload, free) is prebuiltIsland.ts's, handed in as `AreaSlotApi`.
  */
 import {fetchAreaPack,wholeManifest,setAreaView,type IslandManifest,type PackChunk,type Pack} from './islandPacks';
-import {pickArrival,arrivalView,areaPack,planResidency,packDistance,frustumPlanes,followPose,sphereInFrustum,travelArrivalPoint,packsByRule,KEEP_R,FILL_R,NEAR_BUDGET,type AreaPack} from './areaPacks';
+import {AREA_CAM,pickArrival,arrivalView,areaPack,planResidency,packDistance,frustumPlanes,followPose,sphereInFrustum,travelArrivalPoint,packsByRule,KEEP_R,FILL_R,NEAR_BUDGET,type AreaPack} from './areaPacks';
 import {beacon} from '../loadBeacon';
 import {townShoreReady} from './townBake';
 import {isVideoPlaying,subscribeVideoPlayback} from '../videoPlayback';
@@ -85,7 +85,10 @@ export function areaLowMemory():boolean{
 }
 
 // the phase-1 manifest view (islandPacks.ts loadManifest applies it when pb_area=1): arrival set of where the player appears
-setAreaView((m,at)=>{const a=pickArrival(m,at.x,at.z);return arrivalView(m,a.packs,a.name) as IslandManifest;});
+/* rc-27: the short FILL_R rule (lastspot2) only where the residency is low-memory (phones never fetch view tiles past FILL_R); a
+   desktop keeps the whole camera reach (500 m, live's rule): its phase 2 caches the whole island, and the short set left 2 empty view
+   cells at a Summit resume's first frame (filled from cache 2.3 s later: the town below popped in) */
+setAreaView((m,at)=>{const a=pickArrival(m,at.x,at.z,areaLowMemory()?{}:{far:AREA_CAM.far});return arrivalView(m,a.packs,a.name) as IslandManifest;});
 
 type Phase='off'|'phase1'|'phase2'|'resident';
 /** measurement read-out (release toolkit / area harness): `window.__fiArea()` = areaStats(). */

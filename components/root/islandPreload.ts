@@ -2,7 +2,7 @@
 import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
 import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
 import {onUnload} from '@/lib/memUnload';import {dlMark,dlOn} from '@/lib/town/dlArea';
-import {bootMark} from '@/lib/boot/perfMarks';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
+import {bootMark} from '@/lib/boot/perfMarks';import {armLastSpot} from '@/lib/town/lastSpotArm';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS,paceWasCut,eagerPaceMs} from '@/lib/fastload';import {lagOn} from '@/lib/lagSwitches';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
@@ -62,6 +62,7 @@ let prefetchState:'none'|'scheduled'|'done'='none';
 
 /** Stage a. Schedules the prefetch for when the title screen has settled; returns a cancel (TitleActions unmounting). */
 export function prefetchIslandWhenSettled():()=>void{
+ armLastSpot();/* lastspot (lib/town/lastSpot.ts): this page came through the title: the first manifest decides resume vs the square */
  // fastload-2 fix: back on the title after a room (its warm was released on the way out): the title warm builds again once settled
  if(prefetchState==='done'){if(!titlePacksOk||warm)return()=>{};let c2=()=>{};const t=setTimeout(()=>{c2=whenVisible(titlePacksReady);},flFast()?FAST_SETTLE_MS:SETTLE_MS);return()=>{clearTimeout(t);c2();leaveTitleWarm();};}
  if(prefetchState!=='none')return()=>{};
@@ -133,7 +134,7 @@ function prefetchPrebuiltPacks(){
   {const early=connSaysDevice(!!memoryWhyNow());if(early){bootMark(('pb:prefetch-skip '+early).slice(0,60));window.removeEventListener('pagehide',leave);return;}}
   notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
   let texLater:(()=>void)|null=null;/* dl-area: the pictures after this prefetch (unsure choice) */
-  void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await import('@/lib/town/areaResidency');/* area-load: registers the phase-1 manifest view first */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
+  void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await Promise.all([import('@/lib/town/areaResidency'),import('@/lib/town/lastSpot')]);/* area-load: registers the phase-1 manifest view first; lastspot: its decision hook */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
    try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
     // load2 a: a SURE packs choice (mostly cached, or a connection that affords them) starts the title warm now: its build's stream joins
@@ -155,6 +156,7 @@ function connNow():{effectiveType?:string;downlink?:number;saveData?:boolean;rtt
 /** The title went away without a Play / Start intent (the player left): stop the pack prefetch. */
 export function cancelPackPrefetch(){if(!warm)packAbort?.abort();}
 export function warmIsland(intent:WarmIntent){
+ armLastSpot();
  if(intent==='play')notePlayTap();
  if(intent!=='play')prefetchPrebuiltPacks();
  if(intent==='restore'){prefetchIslandNow();return;}

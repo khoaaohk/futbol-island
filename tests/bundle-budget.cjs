@@ -34,12 +34,28 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    gzip unchanged): coordinator: revert if you prefer to trim (the scrolling-cache sc: label is the first candidate) */
 /* Dec 7 2026 (rc-25): raw 7610 -> 7615 KB (measured 2656 / 7611 in .next-rc25 = push 24 7609 + lag_fv2 + roomslice3, all dark; gzip unchanged) */
 /* Dec 7 2026 (walk-start): raw 7615 -> 7620 KB (measured 2657 / 7616 in .next-walkstart: the first-ever check in Town (walkStart.ts + snapshot hasProgress import; the chunk split moved ~5 KB raw before frame 0); gzip under 2658. Trim candidate: a 2-key progress check instead of the hasProgress import) */
+/* Dec 7 2026 (lastspot, before rc-26): gzip 2658 -> 2661, raw 7620 -> 7626 KB (measured 2659 / 7623 in .next-lastspot3 = walk-start + lib/town/lastSpot.ts
+   (decision + saver, in Town's chunk) + Town's save / validate lines; the title carries only lastSpotArm.ts) */
 /* Dec 7 2026 (rc-26 = play-snags + walk-start): gzip 2658 -> 2662, raw 7620 -> 7630 KB (measured 2661 / 7627 in .next-rc26). Trimmed first:
    walk-start's hasProgress now its own module (walk-start alone had +5 KB raw; rc-26 measures the same as play-snags alone). Left: the
    pocket-bridge rows (lib/town/pocketBridges.data.ts, 383 boxes, ~3 KB gzip / ~10 KB raw): the prebuilt path already gets them from the
    baked gameplay pack, but the device-built path (slow-network desktops) and the Node bake read them synchronously in world.ts; moving
    them out needs an async load + wait step in buildTownSteps (follow-up). */
-const JS_GZIP_BUDGET_KB=2662,JS_RAW_BUDGET_KB=7630;
+/* Dec 7 2026 (rc-27 = push 26 + lastspot + firstvisit3): gzip 2662 -> 2667, raw 7630 -> 7643 KB (measured 2666 / 7640 in .next-rc27; live
+   push 26 2661 / 7627). Trimmed first: fv3Early.ts (title depth warm) is now its own chunk loaded only under lag_fv3 (-1 gzip / -3 raw). Left:
+   Town's chunk +9 KB raw / +3.4 gzip (lastSpot.ts decision + saver + hold, Town's resume / ring / fallback lines, fv3 dep / room hooks),
+   the title's islandWarm chunk +2.7 raw / +0.8 gzip (firstVisit3.ts classes used by loadWarm, startPointNow). */
+/* Dec 7 2026 (welcome-freeze): gzip 2662 -> 2664 KB (measured 2662 / 7628 in .next-welcome vs rc-26 2661 / 7627: +1 KB = lib/town/welcomeWarm.ts
+   + Town's first-ever warm call; the stage warm itself lives in the CharacterPreview chunk, loaded by a dynamic import). Raw unchanged. */
+/* Dec 8 2026 (rc-28 = push 27 + welcome-freeze, then a TRIM): merged 2667 / 7641 KB (welcome-freeze +0.4 gzip); trimmed to 2658 / 7617
+   measured in .next-rc28 (-8.6 gzip / -24 raw): the 383 pocket-bridge rows are a lazy chunk in the browser (lib/town/pocketBridges.ts;
+   Node keeps them synchronous), lib/town/arrivePrep.ts (lag_stadpre / beachpre / stationpre, DARK) and lib/town/fps60.ts + fps60Badge.ts
+   (lag_fps60, DARK) load only with their switch on (arriveLazy.ts, fps60Lazy.ts; tests/bundle-trim.cjs). Budget = measured + 3 KB:
+   gzip 2667 -> 2661, raw 7643 -> 7620. RULE: a raise needs a trim attempt first: build with FI_SRCMAP=1 (next.config.mjs), list the
+   top modules of the JS before the first frame (_recovery-nov20/rc-28/analyze.cjs) and move out what the first frame does not need;
+   raise only by what is left, with the table in the hand-back. Left after rc-28 (RC-28-DEC8.md): crMathProbe.ts 4.2 gzip (image-mode
+   build start), lastSpot.ts 1.5 (frame-0 resume), Icon / DoneButton / hasProgress duplicated in two first-frame chunks (~2.7). */
+const JS_GZIP_BUDGET_KB=2661,JS_RAW_BUDGET_KB=7620;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 

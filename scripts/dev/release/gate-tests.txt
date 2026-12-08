@@ -101,3 +101,17 @@ walk-regress
 
 # walk-start (Dec 7 2026): the first-ever session starts on the ground (lib/town/walkStart.ts); the browser row is ground-start.cjs (gate.cjs)
 walk-start
+# lastspot (Dec 7 2026): returning players start at their last safe ground spot when its first-frame packs are cached (lib/town/lastSpot.ts); the browser row is last-spot.cjs (gate.cjs)
+last-spot
+# firstvisit3 (Dec 7 2026): lag_fv3 (DARK) depth classes, title depth warm, room behind the card, pre2
+firstvisit3
+# welcome-freeze (Dec 7 2026): lag_welcomeprep (DARK since rc-28b; =1 / =2) warms the welcome's character preview during the download; lag_welcomewarm DARK
+welcome-freeze
+# rc-28 bundle trim (Dec 8 2026): pocket-bridge rows, arrivePrep, fps60 stay out of the JS before the first frame
+bundle-trim
+
+# marketing pages load no game code (asset-stable2, Dec 8 2026; _recovery-nov20/ASSET-STABLE2-DEC8.md): the Dec 5 separation leaked (Icon ->
+# lib/lagSwitches.ts in a chunk on every marketing page, renamed by 8 of the pushes 17-27). Always: the static client import graph of the
+# marketing routes reaches no game-only module; with MNG_DIST / ASSET_DIST_B / ASSET_DIST_A = a build of this branch it reads the build's
+# fi-chunk-modules.json (next.config.mjs ChunkModulesReport) and fails on any game-only module inside a file a marketing page loads.
+marketing-no-game-code

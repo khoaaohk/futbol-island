@@ -16,7 +16,7 @@
  *   never reloads by itself (the prompt still works).
  * Saves live in local storage / the save server, so a reload keeps the island.
  */
-import {markUpdateReload} from './playSession';
+import {markUpdateReload} from './updateMark';/* not ./playSession: buildUpdate is on every marketing page (asset-stable2) */
 export const BUILD_ID:string=(typeof process!=='undefined'&&process.env.NEXT_PUBLIC_BUILD_ID)||'';
 export const CHECK_MIN_MS=5*60_000;
 export const FORCED_MIN_MS=20_000;

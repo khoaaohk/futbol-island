@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// rc-28 (Dec 8 2026, bundle trim; _recovery-nov20/RC-28-DEC8.md): code the first frame does not need stays out of the JS before the first
+// frame. Pins: the pocket-bridge rows load as a lazy chunk in the browser (Node keeps them synchronous), lag_stadpre / beachpre / stationpre
+// (arrivePrep.ts) and lag_fps60 (fps60.ts + fps60Badge.ts) load only with their switch on. Run: node tests/bundle-trim.cjs
+'use strict';
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
+const ROOT=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');let failed=0;
+const ok=(name,fn)=>{try{fn();console.log('ok  ',name);}catch(e){failed++;console.log('FAIL',name,'\n ',e.message);}};
+const walk=d=>fs.readdirSync(path.join(ROOT,d),{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):/\.(ts|tsx)$/.test(e.name)?[path.join(d,e.name)]:[]);
+const src=[...walk('lib'),...walk('components'),...walk('app')].map(f=>[f,read(f)]);
+const staticImporters=re=>src.filter(([f,s])=>re.test(s)).map(([f])=>f);
+ok('pocket bridges: the client build swaps pocketBridgesSync for the null stand-in; world.ts reads them through pocketBridges.ts',()=>{
+ assert.match(read('next.config.mjs'),/if \(!isServer\) config\.plugins\.push\(new wp\.NormalModuleReplacementPlugin\(\/\[\\\\\/\]pocketBridgesSync\$\/, r => \{ r\.request = r\.request \+ '\.web'; \}\)\);/);
+ assert.match(read('lib/town/pocketBridgesSync.web.ts'),/POCKET_BRIDGES_SYNC:[^=]+=null;/);
+ assert.match(read('lib/town/pocketBridgesSync.ts'),/export \{POCKET_BRIDGES as POCKET_BRIDGES_SYNC\} from '\.\/pocketBridges\.data';/);
+ assert.match(read('lib/town/pocketBridges.ts'),/pending=import\('\.\/pocketBridges\.data'\)/);
+ assert.deepEqual(staticImporters(/from '[^']*pocketBridges\.data'/),['lib/town/pocketBridgesSync.ts']);
+ const w=read('lib/town/world.ts');assert.match(w,/if\(typeof window!=='undefined'\)startPocketBridges\(\);/);
+ assert.match(w,/if\(!B&&!bakedData\)\{startPocketBridges\(\);const t0=performance\.now\(\);\n\s*while\(!\(B=pocketBridgesNow\(\)\)&&!pocketBridgesFailed\(\)&&!oneGo&&performance\.now\(\)-t0<POCKET_BRIDGES_WAIT_MS\)yield;/);
+ assert.match(w,/if\(B\)for\(const b of B\)obstacles\.push\(\{x:b\[0\],z:b\[1\],w:b\[2\],d:b\[3\],pocket:true\}\);/);
+});
+ok('pocket bridges in Node: synchronous, the same 383 rows',()=>{
+ const ts=require(path.join(ROOT,'node_modules/typescript'));const m={exports:{}};
+ new Function('module','exports',ts.transpileModule(read('lib/town/pocketBridges.data.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports);
+ assert.equal(m.exports.POCKET_BRIDGES.length,383);
+});
+ok('arrivePrep (lag_stadpre / beachpre / stationpre, DARK) is reached only through arriveLazy.ts, loaded with a switch on',()=>{
+ assert.deepEqual(staticImporters(/from '[^']*\/arrivePrep'/),[]);
+ const a=read('lib/town/arriveLazy.ts');assert.match(a,/if\(typeof window!=='undefined'&&arriveSwitchOn\(\)\)import\('\.\/arrivePrep'\)/);
+ assert.match(a,/return mod\?mod\.wrapTravel\(to,dest,commit\):commit;/);
+ assert.match(read('components/Town.tsx'),/import \{wrapTravel,arriveTick,arrivePorts,stadPreOn\} from '@\/lib\/town\/arriveLazy';/);
+});
+ok('fps60 (lag_fps60, DARK) + its badge load only with the switch on; Town / frameStats use fps60Lazy.ts',()=>{
+ assert.deepEqual(staticImporters(/import \{[^}]*\} from '[^']*\/fps60(Badge)?'/),[]);
+ assert.match(read('lib/town/fps60Lazy.ts'),/if\(typeof window!=='undefined'&&lagOn\('fps60'\)\)Promise\.all\(\[import\('\.\/fps60'\),import\('\.\/fps60Badge'\)\]\)/);
+ const t=read('components/Town.tsx');assert.match(t,/const F6=lagOn\('fps60'\)\?fps60Mod\(\):null;if\(lagOn\('fps60'\)&&!F6\)beacon\('fps60:lazy miss'\);[^\n]*const f60=F6\?\(\(\)=>\{/);
+ assert.match(read('lib/perf/frameStats.ts'),/import \{fps60Status\} from '\.\.\/town\/fps60Lazy';/);
+});
+// rc-28b: a ONE-GO device build (runSteps cannot yield) now waits in Town for the bridge chunk first (<= 500 ms), then builds anyway
+const pending=[];
+function bridgesMod(delayMs,fail){const ts=require('typescript');const out=ts.transpileModule(read('lib/town/pocketBridges.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const m={exports:{}};const req=n=>{if(/pocketBridgesSync$/.test(n))return {POCKET_BRIDGES_SYNC:null};if(/pocketBridges\.data$/.test(n)){if(fail)throw new Error('chunk failed');return {POCKET_BRIDGES:[[1,2,3,4]]};}throw new Error('unexpected '+n);};
+ const P=globalThis.Promise;const slowPromise={resolve:()=>({then:(f)=>new P(r=>setTimeout(r,delayMs)).then(f)})};
+ new Function('module','exports','require','Promise',out)(m,m.exports,req,{resolve:slowPromise.resolve,all:P.all.bind(P)});return m.exports;}
+const aok=(name,fn)=>pending.push(fn().then(()=>console.log('ok  ',name),e=>{failed++;console.log('FAIL',name,'\n ',e.message);}));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ok('one-go bridge wait: Town wires beforeOneGoBuild(comic && warmOneGoNeeded) around runTownMount; cap 500 ms',()=>{
+ const B=bridgesMod(0);assert.equal(B.POCKET_BRIDGES_ONEGO_WAIT_MS,500);
+ assert.match(read('components/Town.tsx'),/const cancelWait=beforeOneGoBuild\(comicOn\(\)&&warmOneGoNeeded\(\),\(\)=>\{if\(!unmounted\)stopMount=runTownMount\(townMount\(\),sliced,/);
+ assert.match(read('lib/town/islandWarm.ts'),/export function warmOneGoNeeded\(\):boolean\{return phase==='idle'\|\|phase==='taken'\|\|phase==='disposed'\|\|!scene\|\|phase==='building'&&!world;\}/);
+});
+aok('one-go bridge wait: not needed -> runs at once, no beacon, chunk not started',async()=>{const B=bridgesMod(10);const log=[];let ran=0;B.beforeOneGoBuild(false,()=>ran++,{beacon:s=>log.push(s)});assert.equal(ran,1);assert.deepEqual(log,[]);assert.equal(B.pocketBridgesNow(),null);});
+aok('one-go bridge wait: rows arrive in 40 ms -> waits, then builds WITH them (beacon wait)',async()=>{const B=bridgesMod(40);const log=[];let ran=0,rowsAtGo=null;B.beforeOneGoBuild(true,()=>{ran++;rowsAtGo=B.pocketBridgesNow();},{beacon:s=>log.push(s)});assert.equal(ran,0);await wait(120);assert.equal(ran,1);assert.deepEqual(rowsAtGo,[[1,2,3,4]]);assert.match(log[0],/^w:bridges onego wait \d+$/);});
+aok('one-go bridge wait: rows already here -> runs at once, no beacon',async()=>{const B=bridgesMod(0);B.startPocketBridges();await wait(20);assert.ok(B.pocketBridgesNow());const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{beacon:s=>log.push(s)});assert.equal(ran,1);assert.deepEqual(log,[]);});
+aok('one-go bridge wait: slow chunk -> cap, builds without (beacon cap), once only',async()=>{const B=bridgesMod(300);const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{capMs:60,beacon:s=>log.push(s)});await wait(30);assert.equal(ran,0);await wait(80);assert.equal(ran,1);assert.match(log[0],/^w:bridges onego cap \d+$/);await wait(300);assert.equal(ran,1);assert.equal(log.length,1);});
+aok('one-go bridge wait: failed chunk -> builds at once after the failure (beacon failed)',async()=>{const B=bridgesMod(10,true);const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{beacon:s=>log.push(s)});await wait(60);assert.equal(ran,1);assert.match(log[0],/^w:bridges onego failed \d+$/);assert.equal(B.pocketBridgesFailed(),true);});
+aok('one-go bridge wait: cancelled (unmount) before the rows -> never runs',async()=>{const B=bridgesMod(40);let ran=0;const c=B.beforeOneGoBuild(true,()=>ran++);c();await wait(120);assert.equal(ran,0);});
+Promise.all(pending).then(()=>{if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');});

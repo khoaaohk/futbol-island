@@ -136,16 +136,19 @@ export function packsByRule(m:AreaManifestLike,x:number,z:number,o:{groundY?:num
  return m.packs.filter(p=>{const a0=areaPack(p);if(!a0.tile)return true;
   // the union of the tile box and the chunks' real boxes (a chunk keyed in a tile may reach past its edge)
   const t=a0.tb,c=a0.bounds,b:[number,number,number,number]|undefined=t&&c?[Math.min(t[0],c[0]),Math.min(t[1],c[1]),Math.max(t[2],c[2]),Math.max(t[3],c[3])]:t??c;
-  if(!b)return true;const d=packDistance({...a0,tb:b},x,z);if(d<=nearR+RULE_MARGIN)return true;/* the chunk rule measures to bounding SPHERES (wider than boxes) */if(d>far)return false;const cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,r=Math.hypot(b[2]-b[0],b[3]-b[1])/2+20;
+  if(!b)return true;/* lastspot2: a short reach (FILL_R, a resume) requires only packs whose TILE box is within it, the residency's fill rule (planResidency packDistance): a phone's visit there fetches + caches every one (harbour t0_2: a chunk reaching 60 m past its tile) */if(far<AREA_CAM.far&&packDistance(a0,x,z)>far)return false;const d=packDistance({...a0,tb:b},x,z);if(d<=nearR+RULE_MARGIN)return true;/* the chunk rule measures to bounding SPHERES (wider than boxes) */if(d>far)return false;const cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,r=Math.hypot(b[2]-b[0],b[3]-b[1])/2+20;
   // no heights in the manifest: the box is tested at ground level and 40 / 120 m up (towers, the summit's slopes over the ground)
   return sphereInFrustum(pl,cx,g+10,cz,r)||sphereInFrustum(pl,cx,g+40,cz,r)||sphereInFrustum(pl,cx,g+120,cz,r);}).map(p=>p.id);
 }
 /** Which packs a player appearing at (x, z) needs before the first picture: the nearest baked arrival point within ARRIVAL_SNAP_M
- *  (its set, global packs included), else the rule. `name` = the baked point used (null = computed). Packs in manifest order. */
-export function pickArrival(m:AreaManifestLike,x:number,z:number,o:{groundY?:number}={}):{name:string|null;packs:string[]}{
+ *  (its set, global packs included), else the rule. The rule's camera reach is FILL_R (lastspot2, Dec 7 2026): the residency's own
+ *  urgent set (keep ring + the walk camera's view within FILL_R, areaResidency.ts urgentPacks), not 500 m, and (view packs) only within FILL_R
+ *  of the player by tile box, the residency's fill rule: a phone (low-memory residency) never fetched the far view tiles (West Beach
+ *  t-4_-2 at ~300 m, Summit t5_-2 at ~250 m), so those resumes always missed on iPhone WebKit. View packs past FILL_R stream after frame 0. `name` = the baked point used (null = computed). Packs in manifest order. */
+export function pickArrival(m:AreaManifestLike,x:number,z:number,o:{groundY?:number;far?:number}={}):{name:string|null;packs:string[]}{
  let best:string|null=null,bd=Infinity;for(const [k,a] of Object.entries(m.arrival??{})){const d=Math.hypot(a.x-x,a.z-z);if(d<bd){bd=d;best=k;}}
  if(best&&bd<=ARRIVAL_SNAP_M){const want=new Set(m.arrival![best].packs);for(const p of m.packs)if(p.area==='global')want.add(p.id);return {name:best,packs:m.packs.filter(p=>want.has(p.id)).map(p=>p.id)};}
- return {name:null,packs:packsByRule(m,x,z,o)};
+ return {name:null,packs:packsByRule(m,x,z,{far:FILL_R,...o})};
 }
 /** The phase-1 view of a manifest: the same object shape with only `ids` (bytes / raw re-summed) and `full` = the whole manifest
  *  (the Cache Storage clean-up and phase 2 read it). Everything that prices or streams "the island" (title prefetch, the network

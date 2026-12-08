@@ -1,3 +1,4 @@
+import {startPointNow} from './lastSpot';
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
 import {lagOn} from '../lagSwitches';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
@@ -11,7 +12,7 @@ import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
-import {createUploadGate,uploadOverride} from '@/lib/graphics/uploadBudget';import {WARM_MISS_RECIPES} from '@/lib/graphics/warmMiss';import {createBackpack} from '@/lib/graphics/backpack';import {essReadyMode} from '@/lib/graphics/coldFreeze';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
+import {createUploadGate,uploadOverride} from '@/lib/graphics/uploadBudget';import {WARM_MISS_RECIPES} from '@/lib/graphics/warmMiss';import {createBackpack} from '@/lib/graphics/backpack';import {essReadyMode} from '@/lib/graphics/coldFreeze';import {fv3On} from '@/lib/graphics/firstVisit3';import {fv3DiveRecipe} from './fv3Recipes';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
 import {memOn} from '@/lib/memSwitches';
 import {comicFx,fxMaterial,fxQuad,fxStrokeMaterial} from '@/lib/graphics/comicFx';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
@@ -134,7 +135,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  // kinds through their real factories (progWarm's recipes) first
  if(lw)try{const lc=new T.PerspectiveCamera(40,1,1,500);lc.updateMatrixWorld();lw.watch(scene,lc,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight));
   if(essReadyMode()===2){try{essUploadKey(renderer!);}catch{}lw.add(essTitleFirst(),true);bootMark('ess:title');}/* essready=2 (1c): first on the title */
-  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}if(!load2On('b'))addWarmMiss(lw);/* load2 b: after the world (warm:built) *//* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */lw.tick('title');}catch{/* today's path */}
+  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}if(fv3On('pre2'))try{const d=fv3DiveRecipe();lw.add(d,false);bootMark(`fv3:pre2 ${d.length}`);}catch{/* after frame 0 as before */}/* lag_fv3 pre2: the dive kinds on the title */if(fv3On('early')){const fr=renderer!,fl=standInLights(quality.shadowSize);void import('@/lib/graphics/fv3Early').then(m=>m.fv3EarlyStart(fr,fl,bootMark)).catch(()=>{});}/* rc-27: its own chunk (bundle budget; only lag_fv3 loads it) *//* lag_fv3 early: the depth programs on the title */if(!load2On('b'))addWarmMiss(lw);/* load2 b: after the world (warm:built) *//* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */lw.tick('title');}catch{/* today's path */}
  setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
  // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.
@@ -188,7 +189,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
    // behind a WebGL2 fence (nothing new until the GPU has drained the previous frame's), instead of one slice per 60 ms preload gate.
    // Slices on the title (idle) stay one per gate (no rAF on the title); a Play mid-way switches the rest to paced frames.
    const paceOk=flOn('pace')&&typeof window!=='undefined',pb=flFast()?PACE_DESKTOP:PACE_PHONE;
-   const gate=createUploadGate(r,r.render,sc,null,{x:103,z:-20},{textures:false,view:null},paceOk?paceSliceBytes(pb):undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');
+   const gate=createUploadGate(r,r.render,sc,null,startPointNow()/* lastspot: the decided start (resume spot or the square) */,{textures:false,view:null},paceOk?paceSliceBytes(pb):undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');
    while(gate.pending()){
     if(paceOk&&!paceIdle()){let fence:ReturnType<typeof webglFence>=null;try{fence=webglFence(r.getContext());}catch{fence=null;}
      yield runPaced(gate,pb,{now:()=>performance.now(),frame:fn=>{requestAnimationFrame(()=>fn());},fence,cancelled:()=>currentPhase()!=='compiling',onFrame:()=>{progStep();slices++;}})
@@ -212,6 +213,9 @@ const currentPhase=()=>phase;
 /** load2 b: how often a parked title warm re-checks that its program queue is drained before the room warm starts. */
 export const L2_ROOM_POLL_MS=300;
 
+/** rc-28b: true when takeWarmIsland() + Town would build the island in ONE GO now (no warm, or a warm still building the world): Town
+ *  then waits briefly for the pocket-bridge rows first (pocketBridges.ts beforeOneGoBuild). */
+export function warmOneGoNeeded():boolean{return phase==='idle'||phase==='taken'||phase==='disposed'||!scene||phase==='building'&&!world;}
 /** Town, on mount: the warm island, finishing any slices still to run. Null when nothing was warmed (a reload, /island-return). */
 export function takeWarmIsland():WarmIsland|null{
  townClaimed=true;

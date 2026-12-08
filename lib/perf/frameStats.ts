@@ -23,7 +23,7 @@ import {prebuiltPath} from '../prebuiltPath';
 import {comicOn} from '../graphics/comicLook';
 import {createFpsReadout,type FpsReadout} from './fpsReadout';
 import {vsyncStatus} from '../town/frameCap';
-import {fps60Status} from '../town/fps60';
+import {fps60Status} from '../town/fps60Lazy';
 
 /** Share of sessions measured (1 = every session). Lower it if the counters ever cost too much storage. */
 export const SAMPLE_RATE=1;

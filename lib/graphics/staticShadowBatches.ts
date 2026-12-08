@@ -31,7 +31,7 @@ export function shadowChunkInfo(object:T.Object3D):ShadowChunkInfo|null{
  const info:ShadowChunkInfo={id:shadowChunkId(object),key:null,vertexCount:count,indexCount:Math.min(g.index?.count??count,(object.userData.shadowCount as number|undefined)??Infinity)};/* shadowCount: world.ts, the kerb depth piece at the end of a chunk casts no shadow */
  if(!object.castShadow||Array.isArray(object.material))return info;
  const m=object.material as T.MeshStandardMaterial;
- if(m.transparent||m.alphaTest>0||m.alphaMap||m.displacementMap||m.clippingPlanes?.length||object.customDepthMaterial)return info;
+ if(m.transparent||m.alphaTest>0||m.alphaMap||m.displacementMap||m.clippingPlanes?.length||object.customDepthMaterial&&!object.customDepthMaterial.userData.fv3DepthClass/* lag_fv3 dep's shared depth classes count as none */)return info;
  info.key=object.name.split(':').slice(0,2).join(':')+':'+m.side+':'+m.shadowSide;
  return info;
 }

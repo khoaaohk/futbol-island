@@ -174,6 +174,7 @@ export const FPS60_HEAVY:Record<string,boolean>={swim:true,match:false,dive:true
  *  a per-frame decay `k` tuned at the phone's 30 fps, applied over `dt` seconds. */
 export const decay30=(k:number,dt:number)=>Math.pow(k,dt*30);
 
+/* rc-28: the app uses the copy in fps60Lazy.ts (Town / frameStats, first-frame code); this one stays for the Node tests. */
 let active:Fps60Governor|null=null;
 export function setActiveFps60(g:Fps60Governor|null){active=g;}
 /** `?fps=1` readout line ('' while lag_fps60 is off). */

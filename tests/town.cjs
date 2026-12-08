@@ -39,9 +39,12 @@ for(const [key,value] of Object.entries(DISTRICTS))assert.equal(districtAt(value
  for(let i=0;i<3;i++){const s2=publicArrivalSpot(103,-8,[],()=>seq[k++%seq.length]);const d=Math.hypot(s2.x-103,s2.z+8);assert.ok(d>=1.5-1e-9&&d<=4+1e-9,'on the ring: '+d);assert.equal(blocked(s2.x,s2.z,[],.5),false,'arrival is on land and clear');spots.push(s2);}
  assert.ok(Math.hypot(spots[0].x-spots[1].x,spots[0].z-spots[1].z)>.5,'two arrivals are apart');
  const wall=[{x:103,z:-8,w:5,d:2}];const s3=publicArrivalSpot(103,-8,wall,()=>.5);assert.equal(blocked(s3.x,s3.z,wall,.5),false,'turns round the ring past a collider');
+ /* lastspot2: the ring's extra test (Town: dry + off the rails; a resume: the resume check, 2 m) rejects wet / rail ring points; all rejected = the base spot */
+ {const wet=(x,z)=>x>103,rail=(x,z)=>Math.abs(z+8)<1.2;for(let k2=0;k2<40;k2++){const q=publicArrivalSpot(103,-8,[],Math.random,.5,{bad:(x,z)=>wet(x,z)||rail(x,z)});assert.ok(!wet(q.x,q.z)&&!rail(q.x,q.z),'ring point dry + off the rails: '+q.x+','+q.z);const q2=publicArrivalSpot(103,-8,[],Math.random,.5,{bad:wet,maxR:2});const d2=Math.hypot(q2.x-103,q2.z+8);assert.ok(d2>=1.5-1e-9&&d2<=2+1e-9&&!wet(q2.x,q2.z),'resume ring 1.5-2 m: '+d2);}
+  {const q3=publicArrivalSpot(103,-8,[],Math.random,.5,{bad:()=>true});assert.ok(q3.x===103&&q3.z===-8,'every ring point wet / on rails: the un-ringed point');}}
  const sea=publicArrivalSpot(-999,-999,[],()=>.3);assert.equal(sea.x,-999);assert.equal(sea.z,-999,'nothing clear: the base spot');
  const town=require('node:fs').readFileSync(require('node:path').join(__dirname,'../components/Town.tsx'),'utf8');
- assert.ok(/if\(publicWorldEnabled\(\)\)\{const spot=publicArrivalSpot\(sceneSpawn\.x,sceneSpawn\.z,world\.obstacles\);/.test(town),'Town: public worlds only, the room-door return spread too (QA round 4)');
+ assert.ok(/if\(publicWorldEnabled\(\)\)\{const spot=resumed\?publicArrivalSpot\(sceneSpawn\.x,sceneSpawn\.z,world\.obstacles,Math\.random,\.5,\{bad:startBad,maxR:LAST_SPOT_RING_M\}\):publicArrivalSpot\(sceneSpawn\.x,sceneSpawn\.z,world\.obstacles,Math\.random,\.5,\{bad:wetOrRail\}\);/.test(town),'Town: public worlds only, the room-door return spread too (QA round 4)');
  assert.ok(/const sceneSpawn=departure\?\{x:departure\.x,z:departure\.z\}:\{\.\.\.initialSpawn\};/.test(town),'INITIAL_SPAWN itself is never mutated');}
 console.log('Town simulation: diagonal speed, sprint, collision, wall sliding, braking, boundaries, travel and clear arrivals passed.');
 const {crossedGoal}=mod.exports;

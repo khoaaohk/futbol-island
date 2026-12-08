@@ -10,7 +10,8 @@
  * `touch` is what the toy does in the viewer (next round): squeeze, poke and a tap on the head. `sound` is a plain-words recipe for
  * the synthesised voice (Web Audio oscillators + a noise burst, no audio files). `colors` are [body, accent] for its small mesh.
  */
-import {gashaponSetOf,type GashaponMachineId} from './machines';
+import type {GashaponMachineId} from './machines';
+import {gashaponSetOf} from './sharedSets';/* not ./machines: toys are on every marketing page (analytics ids), machines carry the island's world positions (asset-stable2) */
 
 export type ToyRarity='common'|'uncommon'|'rare';
 export const RARITY_WEIGHT:Record<ToyRarity,number>={common:22,uncommon:12,rare:10};

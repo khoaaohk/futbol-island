@@ -1,5 +1,5 @@
 import { memo, type CSSProperties } from 'react';
-import { lagOn } from '@/lib/lagSwitches';
+import { panelsOn } from '@/lib/lagPanels';/* not lib/lagSwitches: Icon is on every marketing page (asset-stable2) */
 const paths: Record<string, string> = {
  speedup:'M4 18a9 9 0 1 1 16 0M7 18h10M12 14l5-6M5 11l2 1M8 6l1 2M13 4v2M18 5l2 2-2 2',
  horn:'M3 10h5l9-5v14l-9-5H3zM6 14v5h4v-4M20 8c2 2 2 6 0 8', 
@@ -8,4 +8,4 @@ const paths: Record<string, string> = {
 };
 function IconSvg({ name, size = 20, style }: { name: string; size?: number; style?: CSSProperties }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="island-icon" focusable="false" style={style}>{['ball', 'globe', 'clock', 'target'].includes(name) && <circle cx="12" cy="12" r="9" />}{name === 'sun' && <circle cx="12" cy="12" r="4" />}{name === 'search' && <circle cx="10" cy="10" r="6" />}{name === 'people' && <><circle cx="8" cy="7" r="3" /><path d="M17 4a3 3 0 0 1 0 6" /></>}<path d={paths[name] || paths.ball} /></svg>; }
 /** lag_panels (LAG-JS-DEC2): the same SVG, memoised (46-102 Icon renders per panel open / close were HUD re-renders with equal props). */
-export const Icon = lagOn('panels') ? memo(IconSvg) : IconSvg;
+export const Icon = panelsOn() ? memo(IconSvg) : IconSvg;
