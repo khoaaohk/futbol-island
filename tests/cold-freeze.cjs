@@ -37,7 +37,7 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
  assert.match(c,/renderer\.getViewport\(vp\);const \[w,h\]=stableSize\(vp\.z,vp\.w,renderer\.getPixelRatio\(\)\);/);
  assert.doesNotMatch(c,/getCurrentViewport\(vp\)/);
  assert.match(c,/rtStable\(rtCur,w0,h0\)/);assert.match(c,/beacon\(`rt:resize \$\{s\[0\]\}x\$\{s\[1\]\} \$\{rtResizes\}`\)/);
- assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\|wt(\|[a-z0-9]+)*\):\|\^rt:resize \|/);/* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
+ assert.match(src('lib/loadBeacon.ts'),/const late=\/\^\(warm\|gov\|px\|nb\|vs\|lw\|ess\|wp\|cj\|wt(\|[a-z0-9]+)*\):(\|\^[a-z]+:)*\|\^rt:resize \|/);/* rc-27: PLAY-SNAGS3's ^tp: sits before ^rt:resize (failed on f2cfab1f0 too) *//* only rt:resize: loadDiag's rt:<size> allocation lines stay inside the 30 s */
 });
 
 // ---- switches
