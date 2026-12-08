@@ -115,7 +115,9 @@ export function poFrame0End(renderer:T.WebGLRenderer):void{let t:Tap|undefined;t
  let usedN=0,usedB=0,allB=0;for(const [x,b] of t.texBytes){allB+=b;if(t.f0Tex.has(x)){usedN++;usedB+=b;}}
  let pUsed=0;for(const p of t.f0Prog)if(t.linked.has(p))pUsed++;
  const mb=(b:number)=>(b/1048576).toFixed(1);
- beaconFn(`po:f0 tex ${t.texBytes.size} ${mb(allB)}MB used ${usedN} ${mb(usedB)}MB store ${t.store} ${t.storeMB.toFixed(0)}MB mip ${t.mip} prog ${t.link} used ${pUsed}/${t.f0Prog.size} sync ${t.sync}`);
- beaconFn('po:sync '+Object.entries(t.syncBy).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k.replace(/^get/,'')+' '+v).join(' '));
+ /* beacon names are cut at 72 characters (lib/loadBeacon.ts `po:`): three short lines */
+ beaconFn(`po:f0 tex ${t.texBytes.size} ${mb(allB)}MB used ${usedN} ${mb(usedB)}MB mip ${t.mip}`);
+ beaconFn(`po:f0p prog ${t.link} used ${pUsed} f0 ${t.f0Prog.size} sync ${t.sync}`);
+ beaconFn(('po:sync '+Object.entries(t.syncBy).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>k.replace(/^get/,'').replace(/Program/,'P').replace(/Uniform/,'U').replace(/Attrib/,'A').replace(/Location/,'Loc')+' '+v).join(' ')).slice(0,72));
  t.texBytes.clear();t.f0Tex.clear();t.f0Prog.clear();t.linked.clear();
 }

@@ -50,6 +50,7 @@ ok('wiring: every caller is behind poOn / lagOn(primeorder); the gate path witho
   assert.match(town, /if\(firstFrame&&l2c&&l2Primed===0&&poOn\('ord'\)\)poQuietFrame\(\);/); assert.match(town, /&&\(l2Primed>0\|\|lwH\.hold\(scene,camera\)\)\)\{frame=requestAnimationFrame\(animate\);/, 'the prime condition untouched');
   assert.match(town, /bootMark\('town:frame0-start'\);if\(poOn\('log'\)\)poFrame0Start\(renderer\);/);
   assert.match(town, /bootMark\('town:frame0-end'\);if\(lagOn\('primeorder'\)\)\{if\(poOn\('log'\)\)poFrame0End\(renderer\);poTownPhase\(false\);if\(poOn\('tex'\)\)poStartDrip\(renderer,\(\)=>disposed\);\}/);
+  assert.match(read('lib/loadBeacon.ts'), /\|tabpx\|rs\|po\):/, 'po: beacons keep 72 characters');
   const ub = read('lib/graphics/uploadBudget.ts');
   assert.match(ub, /const po=scope\.textures&&scope\.texView&&scope\.onDefer\?/, 'po null unless the gate was given texView + onDefer');
   assert.match(ub, /if\(po&&!poNeedsTextures\(/); assert.match(ub, /if\(po&&scope\.onDefer\)\{/);
