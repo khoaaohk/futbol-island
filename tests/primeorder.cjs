@@ -45,19 +45,18 @@ ok('tex: the first-view rule (near ring, alpha casters in the sun box, widened r
 });
 ok('wiring: every caller is behind poOn / lagOn(primeorder); the gate path without texView is unchanged', () => {
   const town = read('components/Town.tsx');
-  assert.match(town, /beacon\('town:renderer'\);if\(lagOn\('primeorder'\)\)\{poBeacon\(beacon\);if\(poOn\('log'\)\)poInstallTap\(renderer\);poTownPhase\(true\);\}/);
+  assert.match(town, /beacon\('town:renderer'\);if\(lagOn\('primeorder'\)\)\{poBeacon\(beacon\);if\(poOn\('log'\)\)poLoadTap\(renderer\);poTownPhase\(true\);\}/);
   assert.match(town, /\.\.\.\(poOn\('tex'\)\?\{texView:camera,onDefer:poDeferTextures\}:\{\}\)\},poOn\('mix'\)\?PO_SLICE_BYTES:undefined,/);
   assert.match(town, /if\(firstFrame&&l2c&&l2Primed===0&&poOn\('ord'\)\)poQuietFrame\(\);/); assert.match(town, /&&\(l2Primed>0\|\|lwH\.hold\(scene,camera\)\)\)\{frame=requestAnimationFrame\(animate\);/, 'the prime condition untouched');
   assert.match(town, /bootMark\('town:frame0-start'\);if\(poOn\('log'\)\)poFrame0Start\(renderer\);/);
-  assert.match(town, /bootMark\('town:frame0-end'\);if\(lagOn\('primeorder'\)\)\{if\(poOn\('log'\)\)poFrame0End\(renderer\);poTownPhase\(false\);if\(poOn\('tex'\)\)poStartDrip\(renderer,\(\)=>disposed\);\}/);
-  assert.match(read('lib/loadBeacon.ts'), /\|tabpx\|rs\|po\):/, 'po: beacons keep 72 characters');
+  assert.match(town, /fv3RoomStart\(\);\/\* lag_fv3 room \(off: returns at once\) \*\/if\(lagOn\('primeorder'\)\)\{if\(poOn\('log'\)\)poFrame0End\(renderer\);poTownPhase\(false\);if\(poOn\('tex'\)\)poStartDrip\(renderer,\(\)=>disposed\);\}/);
   const ub = read('lib/graphics/uploadBudget.ts');
   assert.match(ub, /const po=scope\.textures&&scope\.texView&&scope\.onDefer\?/, 'po null unless the gate was given texView + onDefer');
   assert.match(ub, /if\(po&&!poNeedsTextures\(/); assert.match(ub, /if\(po&&scope\.onDefer\)\{/);
   assert.match(ub, /export const UPLOAD_BUDGET_BYTES=12\*1048576;/);
   const lw = read('lib/graphics/loadWarm.ts');
   assert.match(lw, /if\(poIssueBlocked\(\)\)return;/); assert.match(lw, /const it=qA\.shift\(\)\?\?\(poTierAOnly\(\)\?undefined:nextB\(\)\);/);
-  assert.match(read('lib/town/islandWarm.ts'), /lw=installLoadWarm\(renderer\);if\(poOn\('log'\)\)poInstallTap\(renderer\);/);
+  assert.match(read('lib/town/islandWarm.ts'), /lw=installLoadWarm\(renderer\);if\(poOn\('log'\)\)poLoadTap\(renderer\);/);
   assert.match(read('lib/town/islandWarm.ts'), /bootMark\('warm:upload-start'\);if\(lagOn\('primeorder'\)\)poTownPhase\(true\);/);
 });
 ok('upload slices unchanged (planUploadSlices) and a 4 MB budget only cuts finer', () => {

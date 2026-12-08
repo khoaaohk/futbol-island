@@ -5,8 +5,9 @@ import * as T from 'three';import {lagOn} from '../lagSwitches';
  * at the first synchronous point for the GPU process to drain what was queued just before it (the Town upload gate's textures, the shadow
  * map, the load-warm compiles); any extra GPU work issued during the load made that wait longer (fv2 sh, fv3 room, welcomeprep).
  * DARK behind `&lag_primeorder=1`; parts turned off with `&po_off=<part,...>`:
- *  - log : `po:` beacon lines (the inventory, on the phone): textures / MB uploaded, programs linked and synchronous GL calls before frame 0,
- *          and how many of them frame 0's own draws used (`po:f0 ..`), the deferred textures (`po:defer ..`) and their drip (`po:drip ..`).
+ *  - log : `po:` beacon lines (the inventory, on the phone; module ./primeOrderTap loaded on demand): `po:t <textures> <MB>M u<drawn by f0>
+ *          <MB>M m<device mipmaps>`, `po:p <links before f0> u<of them drawn by f0> f<programs f0 drew> s<sync calls>`, `po:s P<getProgramParameter>
+ *          U<getActiveUniform> A<getActiveAttrib> g<getParameter>`; tex adds `po:defer ..` / `po:drip ..`.
  *  - tex : Town's upload gate uploads only the textures of what the REAL spawn view can draw (the spawn camera's own frustum, widened a
  *          little, + PO_NEAR_M around the camera + alpha-tested casters in the sun's box); the rest (the gate's old widened 75 deg / 2.2-aspect
  *          view + 120 m ring) is uploaded after frame 0, PO_DRIP_BYTES per calm frame. three uploads any texture at its first draw, so a
@@ -79,45 +80,9 @@ export function poStartDrip(renderer:T.WebGLRenderer,gone:()=>boolean):void{
  requestAnimationFrame(step);
 }
 
-// ---- log: the GL tap (instance-level wrap of the renderer's context; installed only with the switch) ----
-type Tap={tex:number;texCalls:number;texMB:number;store:number;storeMB:number;mip:number;link:number;sync:number;syncBy:Record<string,number>;
- f0Tex:Set<WebGLTexture>;f0Prog:Set<WebGLProgram>;texBytes:Map<WebGLTexture,number>;linked:Set<WebGLProgram>;inF0:boolean;done:boolean};
-const taps=new WeakMap<object,Tap>();
-const SYNC=['getProgramParameter','getShaderParameter','getUniformLocation','getAttribLocation','getActiveUniform','getActiveAttrib','getError','readPixels','finish','getParameter','getSyncParameter','clientWaitSync','getProgramInfoLog','getShaderInfoLog','checkFramebufferStatus','getUniformBlockIndex','getBufferSubData'];
-/** Wraps the context's own methods (not the prototype: only this renderer). Counts until `poFrame0End`. */
-export function poInstallTap(renderer:T.WebGLRenderer):void{
- let gl:WebGL2RenderingContext;try{gl=renderer.getContext() as WebGL2RenderingContext;}catch{return;}if(!gl||taps.has(gl))return;
- const tap:Tap={tex:0,texCalls:0,texMB:0,store:0,storeMB:0,mip:0,link:0,sync:0,syncBy:{},f0Tex:new Set(),f0Prog:new Set(),texBytes:new Map(),linked:new Set(),inF0:false,done:false};taps.set(gl,tap);
- const g=gl as unknown as Record<string,(...a:unknown[])=>unknown>;const units:(WebGLTexture|null)[]=[];let unit=0;
- const wrap=(n:string,f:(a:unknown[])=>void)=>{const o=g[n];if(typeof o!=='function')return;g[n]=function(this:unknown,...a:unknown[]){if(!tap.done)try{f(a);}catch{/* count only */}return o.apply(gl,a);};};
- const bound=()=>units[unit]??null;
- const addBytes=(bytes:number)=>{const t=bound();tap.texMB+=bytes/1048576;if(t)tap.texBytes.set(t,(tap.texBytes.get(t)??0)+bytes);};
- wrap('activeTexture',a=>{unit=(a[0] as number)-gl.TEXTURE0;});
- wrap('bindTexture',a=>{units[unit]=(a[1] as WebGLTexture)??null;});
- wrap('texStorage2D',a=>{tap.store++;tap.storeMB+=(a[3] as number)*(a[4] as number)*4/1048576;const t=bound();if(t&&!tap.texBytes.has(t)){tap.texBytes.set(t,0);tap.tex++;}});
- const raw=(a:unknown[],sub:boolean)=>{tap.texCalls++;let w=0,h=0;if(a.length>=8){w=a[sub?4:3] as number;h=a[sub?5:4] as number;const d=a[a.length-1] as ArrayBufferView|null;if(!sub&&a.length>=9&&d==null){const t=bound();if(t&&!tap.texBytes.has(t)){tap.texBytes.set(t,0);tap.tex++;}return;}if(d&&typeof (d as ArrayBufferView).byteLength==='number'){addBytes((d as ArrayBufferView).byteLength);return;}}
-  else{const s=a[a.length-1] as {width?:number;height?:number;videoWidth?:number;videoHeight?:number}|null;w=s?.width??s?.videoWidth??0;h=s?.height??s?.videoHeight??0;}
-  const t=bound();if(t&&!tap.texBytes.has(t))tap.tex++;addBytes(w*h*4);};
- wrap('texImage2D',a=>raw(a,false));wrap('texSubImage2D',a=>raw(a,true));
- const cmp=(a:unknown[])=>{tap.texCalls++;const d=a[a.length-1] as ArrayBufferView|null;const t=bound();if(t&&!tap.texBytes.has(t))tap.tex++;addBytes(d&&typeof d.byteLength==='number'?d.byteLength:0);};
- wrap('compressedTexImage2D',cmp);wrap('compressedTexSubImage2D',cmp);
- wrap('generateMipmap',()=>{tap.mip++;});
- wrap('linkProgram',a=>{tap.link++;tap.linked.add(a[0] as WebGLProgram);});
- wrap('useProgram',a=>{if(tap.inF0&&a[0])tap.f0Prog.add(a[0] as WebGLProgram);});
- const draw=()=>{if(!tap.inF0)return;for(const t of units)if(t)tap.f0Tex.add(t);};
- for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements'])wrap(n,draw);
- for(const n of SYNC)wrap(n,()=>{tap.sync++;tap.syncBy[n]=(tap.syncBy[n]??0)+1;});
-}
-/** Town: frame 0's draw starts (textures / programs used from here to the end count as frame 0's). */
-export function poFrame0Start(renderer:T.WebGLRenderer):void{try{const t=taps.get(renderer.getContext());if(t)t.inF0=true;}catch{/* no tap */}}
-/** Town: frame 0 drawn: the `po:` lines; the tap stops counting (its wrappers stay, one flag read per call). */
-export function poFrame0End(renderer:T.WebGLRenderer):void{let t:Tap|undefined;try{t=taps.get(renderer.getContext());}catch{t=undefined;}if(!t||t.done)return;t.inF0=false;t.done=true;
- let usedN=0,usedB=0,allB=0;for(const [x,b] of t.texBytes){allB+=b;if(t.f0Tex.has(x)){usedN++;usedB+=b;}}
- let pUsed=0;for(const p of t.f0Prog)if(t.linked.has(p))pUsed++;
- const mb=(b:number)=>(b/1048576).toFixed(1);
- /* beacon names are cut at 72 characters (lib/loadBeacon.ts `po:`): three short lines */
- beaconFn(`po:f0 tex ${t.texBytes.size} ${mb(allB)}MB used ${usedN} ${mb(usedB)}MB mip ${t.mip}`);
- beaconFn(`po:f0p prog ${t.link} used ${pUsed} f0 ${t.f0Prog.size} sync ${t.sync}`);
- beaconFn(('po:sync '+Object.entries(t.syncBy).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>k.replace(/^get/,'').replace(/Program/,'P').replace(/Uniform/,'U').replace(/Attrib/,'A').replace(/Location/,'Loc')+' '+v).join(' ')).slice(0,72));
- t.texBytes.clear();t.f0Tex.clear();t.f0Prog.clear();t.linked.clear();
-}
+// ---- log: the GL tap lives in ./primeOrderTap (dynamic import: no bytes in the default bundle) ----
+type TapMod=typeof import('./primeOrderTap');let tapMod:TapMod|null=null;let tapLoad:Promise<TapMod>|null=null;
+/** Installs the GL tap on this renderer (log part; the module loads on demand, a few ms after the call). */
+export function poLoadTap(renderer:T.WebGLRenderer):void{if(!tapLoad)tapLoad=import('./primeOrderTap').then(m=>{m.poTapBeacon(s=>beaconFn(s));tapMod=m;return m;});void tapLoad.then(m=>m.poInstallTap(renderer)).catch(()=>{/* no tap */});}
+export function poFrame0Start(renderer:T.WebGLRenderer):void{tapMod?.poFrame0Start(renderer);}
+export function poFrame0End(renderer:T.WebGLRenderer):void{tapMod?.poFrame0End(renderer);}
