@@ -34,6 +34,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    gzip unchanged): coordinator: revert if you prefer to trim (the scrolling-cache sc: label is the first candidate) */
 /* Dec 7 2026 (rc-25): raw 7610 -> 7615 KB (measured 2656 / 7611 in .next-rc25 = push 24 7609 + lag_fv2 + roomslice3, all dark; gzip unchanged) */
 /* Dec 7 2026 (walk-start): raw 7615 -> 7620 KB (measured 2657 / 7616 in .next-walkstart: the first-ever check in Town (walkStart.ts + snapshot hasProgress import; the chunk split moved ~5 KB raw before frame 0); gzip under 2658. Trim candidate: a 2-key progress check instead of the hasProgress import) */
+/* Dec 7 2026 (lastspot, before rc-26): gzip 2658 -> 2661, raw 7620 -> 7626 KB (measured 2659 / 7623 in .next-lastspot3 = walk-start + lib/town/lastSpot.ts
+   (decision + saver, in Town's chunk) + Town's save / validate lines; the title carries only lastSpotArm.ts) */
 /* Dec 7 2026 (rc-26 = play-snags + walk-start): gzip 2658 -> 2662, raw 7620 -> 7630 KB (measured 2661 / 7627 in .next-rc26). Trimmed first:
    walk-start's hasProgress now its own module (walk-start alone had +5 KB raw; rc-26 measures the same as play-snags alone). Left: the
    pocket-bridge rows (lib/town/pocketBridges.data.ts, 383 boxes, ~3 KB gzip / ~10 KB raw): the prebuilt path already gets them from the

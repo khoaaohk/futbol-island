@@ -101,3 +101,5 @@ walk-regress
 
 # walk-start (Dec 7 2026): the first-ever session starts on the ground (lib/town/walkStart.ts); the browser row is ground-start.cjs (gate.cjs)
 walk-start
+# lastspot (Dec 7 2026): returning players start at their last safe ground spot when its first-frame packs are cached (lib/town/lastSpot.ts); the browser row is last-spot.cjs (gate.cjs)
+last-spot

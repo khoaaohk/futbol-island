@@ -47,8 +47,10 @@ const setSearch=s=>{globalThis.location={search:s};};
  const sph=meta.map(c=>({key:c.key,sphere:c.sphere}));let far=0;
  for(const at of [{x:300,z:40},{x:-250,z:150},{x:420,z:-200},{x:20,z:120}]){
   const r=A.pickArrival(raw,at.x,at.z);if(r.name)continue;far++;
-  const need=A.arrivalChunks(sph,A.followPose(at.x,at.z,0,{far:500}),{near:150}),packsNeed=A.packsFor(raw.packs.map(A.areaPack),need);
-  const got=new Set(r.packs);const miss=packsNeed.filter(id=>!got.has(id));assert.deepEqual(miss,[],`resume ${at.x},${at.z}: rule misses ${miss.length}`);}
+  // lastspot2: the rule = the keep ring (every chunk within 150 m) + view packs a phone's visit fills (tile box within FILL_R)
+  const need=A.arrivalChunks(sph,A.followPose(at.x,at.z,0,{far:A.FILL_R}),{near:150,R:0}),packsNeed=A.packsFor(raw.packs.map(A.areaPack),need);
+  const got=new Set(r.packs);const miss=packsNeed.filter(id=>!got.has(id));assert.deepEqual(miss,[],`resume ${at.x},${at.z}: rule misses ${miss.length} keep-ring packs`);
+  const past=raw.packs.filter(p=>got.has(p.id)&&A.packDistance(A.areaPack(p),at.x,at.z)>A.FILL_R&&p.area!=='global'&&!A.packsByRule(raw,at.x,at.z,{far:1}).includes(p.id));assert.deepEqual(past.map(p=>p.id),[],'every view pack required is within the phone fill radius');}
  assert.ok(far>=2,'some resume points are far from every baked point');
  L.setAreaStart({x:raw.arrival['map-cay'].x+10,z:raw.arrival['map-cay'].z});const mc=await L.loadManifest(BASE,{fetchImpl});assert.equal(mc.areaPoint,'map-cay');L.setAreaStart(null);
  console.log('3 arrival: 13 baked points pick their set; resume near a point -> its set; %d far resume points by rule cover the chunk rule: ok',far);
