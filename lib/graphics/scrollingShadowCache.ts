@@ -28,7 +28,7 @@ type Key={n:number;l:number;r:number;t:number;b:number;dx:number;dy:number;dz:nu
 const defaultShadowHook=T.Object3D.prototype.onBeforeShadow;
 export function staticShadowCaster(o:T.Object3D):o is T.Mesh{
  const m=o as T.Mesh;
- return !!m.isMesh&&m.name.startsWith('island-chunk-')&&m.castShadow&&!m.customDepthMaterial&&!Array.isArray(m.material)&&
+ return !!m.isMesh&&m.name.startsWith('island-chunk-')&&m.castShadow&&!(m.customDepthMaterial&&!m.customDepthMaterial.userData.fv3DepthClass)&&!Array.isArray(m.material)&&
   (m.onBeforeShadow===defaultShadowHook||m.userData.shadowCount!==undefined);
 }
 export function createScrollingShadowCache(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.DirectionalLight,hooks:ScrollingShadowCacheHooks={}){

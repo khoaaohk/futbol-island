@@ -88,7 +88,7 @@ export function depthTwins(root:T.Object3D,seen=new Set<string>(),hidden=false):
  return {twins,skipped};
 }
 /** Applies a twin's depth state to its (possibly shared, custom) depth material, as WebGLShadowMap.getDepthMaterial does per caster. */
-function applyDepthState(t:T.Object3D){const s=t.userData.progDepth;if(!s)return;const m=(t as T.Mesh).material as T.MeshDepthMaterial;
+export function applyDepthState(t:T.Object3D){const s=t.userData.progDepth;if(!s)return;const m=(t as T.Mesh).material as T.MeshDepthMaterial;
  m.side=s.side;m.map=s.map;m.alphaMap=s.alphaMap;m.alphaTest=s.alphaTest;m.displacementMap=s.displacementMap;m.displacementScale=s.displacementScale;}
 
 type Item={o:T.Object3D;mode:'scene'|'depth'|'rt'|'screen';camera?:T.Camera;target?:T.Scene};
