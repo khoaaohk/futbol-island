@@ -77,6 +77,19 @@ const ADDED_EN:Record<string,Added>={
   faq:[{q:'How many center backs are on a soccer team?',a:'Usually two in a back four and three in a back three or back five. In 9v9 a 3-2-3 has one center back, and in 7v7 the two defenders share the center back job.'},
    {q:'What do LCB and RCB mean?',a:'Left center back and right center back: the two center backs of a back four, named after the side of the middle they play on.'},
    {q:'Do center backs go up for corners?',a:'Often, yes. Center backs are usually good in the air, so many teams send one or two forward for corners and free kicks near the goal, while others stay back to guard against a counterattack.'}]},
+ /* Dec 8 2026 (owner approved in chat; ~/Desktop/SEO/Futbol SEO penalty area proposal Dec 8.md, review Dec 22): US searchers say
+  * "penalty box" and "18 yard box"; the page ranks 20 to 37 there. One added section, nothing existing changes. Facts: IFAB Law 1. */
+ '/learn/soccer-terms/penalty-area':{date:'2026-12-08',
+  sections:[{id:'penalty-box-or-area',title:'Penalty box or penalty area?',
+   intro:'They are the same place. “Penalty area” is the name in the Laws of the Game. “Penalty box”, “the box” and “18 yard box” are what players, coaches and commentators say.',
+   head:['Question','Answer'],
+   rows:[['How long is the penalty box?','18 yards (16.5 m), measured from the goal line into the field.'],
+    ['How wide is the penalty box?','44 yards (40.3 m): 18 yards out from each goalpost, plus the 8 yard goal between them.'],
+    ['How far is the penalty spot from the goal?','12 yards (11 m) from the middle of the goal line.'],
+    ['Why is it called the 18 yard box?','Its side lines start 18 yards from each goalpost, and the box reaches 18 yards into the field.']],
+   paras:['The curved line on top of the penalty box is the penalty arc, often called the D. It is not part of the box. It only keeps the other players 10 yards (9.15 m) from the penalty spot while a penalty kick is taken.'],
+   links:[{path:'/learn/soccer-rules/soccer-field-markings',name:'Soccer field markings: every line explained'},{path:'/learn/soccer-terms/goal-area',name:'The six-yard box (goal area)'}]}],
+  faq:[]},
 };
 
 export const ADDED:Readonly<Record<string,Added>>={...ADDED_EN,...ADDED_ES};

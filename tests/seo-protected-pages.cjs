@@ -119,7 +119,9 @@ const APPROVED_ADDITIONS={
  '/es/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['roja-directa-o-doble-amarilla'],faq:['¿Qué es una roja directa?','¿El VAR puede sacar una tarjeta roja?','¿Puede ver la roja un suplente o el entrenador?'],
   links:['/es/learn/soccer-rules/yellow-and-red-cards','/es/learn/soccer-terms/yellow-card']},
  '/es/learn/soccer-terms/false-nine':{date:'2026-12-05',sections:['falso-9-o-mediapunta'],faq:['¿Qué diferencia hay entre un falso 9 y un mediapunta?','¿Cómo se defiende contra un falso 9?','¿Un niño puede jugar de falso 9?'],
-  links:['/es/learn/soccer-positions/attacking-midfielder','/es/learn/soccer-positions/striker','/es/learn/soccer-positions/center-back']}};
+  links:['/es/learn/soccer-positions/attacking-midfielder','/es/learn/soccer-positions/striker','/es/learn/soccer-positions/center-back']},
+ /* Dec 8 2026: owner approved one added section (penalty box wording for US searches); the page did not drop, so this is his explicit exception */
+ '/learn/soccer-terms/penalty-area':{date:'2026-12-08',sections:['penalty-box-or-area'],faq:[],links:['/learn/soccer-rules/soccer-field-markings','/learn/soccer-terms/goal-area']}};
 /** Check the cut-out blocks of an approved page: exactly the approved sections + FAQ questions, new links only from the approved list. */
 function checkAdded(p,a,b){
  const o=APPROVED_ADDITIONS[p],errs=[];
