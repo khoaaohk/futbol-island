@@ -114,9 +114,10 @@ ok('welcome2 =3: the welcome opens on wl:ready, only at a calm moment (wl:open r
  a.set('ready');await tick(450);assert.equal(n,0,'not calm (mid-air / room / prompt)');calm='air';await tick(450);assert.equal(n,0);assert.ok(a.marks.includes('wl:hold air'));calm='';await tick(450);assert.equal(n,1);
  assert.ok(a.marks.some(m=>/^wl:open ready \d+$/.test(m)),a.marks.join());await tick(450);assert.equal(n,1,'once');stop();
 });
-ok('welcome2 =3: a showing Talk prompt holds the open at most WELCOME3_SOFT_MS; mid-air (calm false) holds it',async()=>{
+ok('welcome2 =3: a showing Talk prompt holds the open at most WELCOME3_SOFT_MS (1 s), never after the cap; mid-air (calm false) holds it',async()=>{
  const a=warm3();a.M.startWelcomeWarm({});a.M.welcomeAfterFrame0(()=>false);await tick(5);a.set('ready');let n=0;
- a.M.whenWelcomeReady3(()=>n++,()=>true,undefined,()=>true);await tick(1500);assert.equal(n,0,'prompt: waits');await tick(2200);assert.equal(n,1,'prompt: opens after <= 3 s');
+ a.M.whenWelcomeReady3(()=>n++,()=>true,undefined,()=>true);await tick(500);assert.equal(n,0,'prompt: waits');await tick(900);assert.equal(n,1,'prompt: opens after <= 1 s');
+ const b=warm3();b.M.startWelcomeWarm({});b.M.welcomeAfterFrame0(()=>false);await tick(5);let m=0;b.M.whenWelcomeReady3(()=>m++,()=>true,100,()=>true);await tick(400);assert.equal(m,1,'after the cap the prompt does not hold it');
 });
 ok('welcome2 =3: the cap opens it (wl:open cap) when the warm is slow; a failed warm opens it too; none = at once',async()=>{
  const a=warm3();a.M.startWelcomeWarm({});a.M.welcomeAfterFrame0(()=>false);await tick(5);let n=0;a.M.whenWelcomeReady3(()=>n++,()=>true,300);

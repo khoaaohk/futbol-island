@@ -24,7 +24,7 @@ import {bootMark} from '@/lib/boot/perfMarks';
 export const WELCOME_WAIT_MS=3000;
 type Mod=typeof import('@/components/CharacterPreview');
 let mod:Promise<Mod|null>|null=null,started=false;
-export const WELCOME3_CAP_MS=12_000,WELCOME3_BUSY_MS=8_000,WELCOME3_POLL_MS=200,WELCOME3_SOFT_MS=3_000;
+export const WELCOME3_CAP_MS=12_000,WELCOME3_BUSY_MS=8_000,WELCOME3_POLL_MS=200,WELCOME3_SOFT_MS=1_000;
 /** `&lag_welcomeprep=3` (DARK): the warm starts after frame 0, paced; the welcome opens on `wl:ready` (cap 12 s after frame 0). */
 export function welcomePaced():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='3';}
 /** The Spend step's ball is the baked 2D picture (no third WebGL renderer): lag_welcomewarm, or lag_welcomeprep=3. */
@@ -54,7 +54,8 @@ export function welcomeAfterFrame0(islandBusy:()=>boolean):void{
 }
 /** =3: calls `open` once the paced warm settled (ready / failed) or WELCOME3_CAP_MS after frame 0, and then only when `calm()` (the
  *  player is standing or walking: not mid-air, not in a room / conversation / lesson). `prompt()`: an interaction prompt is showing (the
- *  Talk button): waited for too, but at most WELCOME3_SOFT_MS (an NPC standing by the spawn must not hold the welcome forever).
+ *  Talk button): waited for too, but at most WELCOME3_SOFT_MS and never after the cap (the Mac runs: an NPC stands by the spawn, so the
+ *  prompt shows at nearly every open; a 3 s wait only delayed the welcome).
  *  Opens at once when no warm was armed. */
 export function whenWelcomeReady3(open:()=>void,calm:()=>boolean|string,capMs=WELCOME3_CAP_MS,prompt:()=>boolean=()=>false):()=>void{
  let done=false,timer:ReturnType<typeof setTimeout>|0=0,why='',soft=0;const held=new Set<string>();/* `calm` may name what holds it (true / '' = calm): `wl:hold <name>` once each */
@@ -64,7 +65,7 @@ export function whenWelcomeReady3(open:()=>void,calm:()=>boolean|string,capMs=WE
    else if(f0At){const st=importFailed?'failed':loaded?loaded.characterPreviewWarm().state:'idle';
     if(st==='ready'||st==='failed')why=st;else if(performance.now()-f0At>=capMs)why='cap';}}
   let c=true;try{const r=calm();c=r===true||r==='';if(why&&!c&&typeof r==='string'&&!held.has(r)){held.add(r);bootMark(`wl:hold ${r}`);}
-   if(c&&why&&prompt()&&soft<WELCOME3_SOFT_MS){if(!soft)bootMark('wl:hold prompt');soft+=WELCOME3_POLL_MS;c=false;}}catch{/* a broken probe never blocks the welcome */}
+   if(c&&why&&why!=='cap'&&prompt()&&soft<WELCOME3_SOFT_MS){if(!soft)bootMark('wl:hold prompt');soft+=WELCOME3_POLL_MS;c=false;}}catch{/* a broken probe never blocks the welcome */}
   if(why&&c){done=true;bootMark(`wl:open ${why} ${f0At?Math.round(performance.now()-f0At):-1}`);open();return;}
   timer=setTimeout(tick,WELCOME3_POLL_MS);};
  tick();
