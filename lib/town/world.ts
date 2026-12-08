@@ -82,7 +82,7 @@ import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,NORTH_SET_SIGN,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting,dressStreetBunting__steps} from './comicStreetBunting';
-import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';import {POCKET_BRIDGES} from './pocketBridges.data';
+import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {comicOn as comicLookOn} from '../graphics/comicLook';import {startPocketBridges,pocketBridgesNow,pocketBridgesFailed,POCKET_BRIDGES_WAIT_MS} from './pocketBridges';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
 import {STADIUM_SHOP_X,STADIUM_SHOP_WALL_Z,STADIUM_SHOP_POOL} from './stadiumShops';
@@ -120,6 +120,8 @@ export function comicPoolVary(x:number,z:number){const a=Math.sin(x*12.9898+z*78
 export const SOUTH_STATION_RAIL_GAPS:[number,number][]=[[146.5,155.2],[164.8,173.5]];
 /** The ferry's lock marker (matchday-ferry-locked + its particles) is seen only near the dock: full to [0] m, faded out by [1] m. */
 export const FERRY_LOCK_FADE=[55,90] as const;
+// rc-28: the pocket-bridge rows' lazy chunk starts as soon as the game code is evaluated (browser only; Node already has them).
+if(typeof window!=='undefined')startPocketBridges();
 export function buildTown(scene: T.Scene) {return runSteps(buildTownSteps(scene));}
 export type TownWorld=ReturnType<typeof buildTown>;
 /** Runs a sliced build to the end in one go. */
@@ -2708,7 +2710,13 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const groundDecals=buildIslandDecals(town,{obstacles,buildings,roads,surfaceAreas});if(paceDue())yield;
   // Walk pockets closed (PLAY-SNAGS2, Dec 7 2026; pocketBridges.data.ts): invisible boxes over gaps a walker could wedge into but never
   // pass, pushed AFTER the scatter passes above so the seeded scatter is unchanged. Comic look only (its colliders were scanned).
-  if(comicOn())for(const b of POCKET_BRIDGES)obstacles.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});
+  // rc-28: the rows are a lazy chunk in the browser (pocketBridges.ts). A sliced device build waits here for them (started when this
+  // module was evaluated, so normally already here); the prebuilt image build never waits (its baked gameplay data carries them).
+  if(comicOn()){let B=pocketBridgesNow();
+   if(!B&&!bakedData){startPocketBridges();const t0=performance.now();
+    while(!(B=pocketBridgesNow())&&!pocketBridgesFailed()&&!oneGo&&performance.now()-t0<POCKET_BRIDGES_WAIT_MS)yield;
+    beacon('w:bridges '+(B?'wait '+Math.round(performance.now()-t0):pocketBridgesFailed()?'failed':oneGo?'none one-go':'cap'));}
+   if(B)for(const b of B)obstacles.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
   // East Jetty lighthouse beam (lighthouseBeam.ts, Oct 13 2026): a slow rotating sweep + flash, night only (Nov 8 2026), no scene
   // lights. Added after batching like the sharks/mantas so its two meshes stay separate (they animate every frame it's on).
   const lighthouseBeam=createLighthouseBeam(scene,{x:JETTY_BEACON.x,z:JETTY_BEACON.z},LIGHTHOUSE.lampY);// the lamp, 1 m above the gallery railing

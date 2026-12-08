@@ -105,3 +105,7 @@ walk-start
 last-spot
 # firstvisit3 (Dec 7 2026): lag_fv3 (DARK) depth classes, title depth warm, room behind the card, pre2
 firstvisit3
+# welcome-freeze (Dec 7 2026): lag_welcomeprep (default ON) warms the welcome's character preview during the download; lag_welcomewarm DARK
+welcome-freeze
+# rc-28 bundle trim (Dec 8 2026): pocket-bridge rows, arrivePrep, fps60 stay out of the JS before the first frame
+bundle-trim
