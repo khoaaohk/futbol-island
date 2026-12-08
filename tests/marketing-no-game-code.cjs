@@ -24,7 +24,7 @@ const GAME_ONLY=[
 ];
 // Shared on purpose (content the marketing pages show, or analytics id lists): card art / data used by the card pages, the counter ids.
 const SHARED=[
- /^lib\/town\/(cardCollection|cardRewards|countryArt|pixelPortrait)\.ts$/,/^lib\/town\/(cardRoster|positionPlayers|playerAppearance)\.json$/,
+ /^lib\/town\/(cardCollection|cardRewards|countryArt|pixelPortrait)\.ts$/,/^lib\/town\/(cardRoster|positionPlayers|playerAppearance|playerPhotos(\.[a-z]+)?)\.json$/,
  /^lib\/graphics\/holoFoil\//,/^lib\/perf\/frameStatIds\.ts$/,
  /^components\/root\/useRootView\.ts$/,/* import-free hook over lib/rootViewState.ts (asset-stable2) */
 ];
