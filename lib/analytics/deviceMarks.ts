@@ -7,7 +7,7 @@
  * startFlags.ts on purpose (those flags still never carry a returning-visitor signal; tests/admin-analytics-learning.cjs).
  */
 import {FLAG_KEYS} from './startFlags';
-import {INSTALL_ID_KEY} from '../saves/snapshot';
+import {INSTALL_ID_KEY} from '../saves/installKey';/* not ../saves/snapshot: on every marketing page (asset-stable2) */
 import {playerHash} from './playerHash';
 
 /** The game's own keys (tests/admin-analytics-live.cjs checks they match the code that writes them). */

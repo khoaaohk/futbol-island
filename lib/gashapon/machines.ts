@@ -21,6 +21,7 @@ import {summitGround} from '../town/summitIsle';
 import {seatOnGround} from '../town/elevation';
 import '../town/westElevation';
 import '../town/coralCayElevation';
+import {GASHAPON_SHARED_SET,gashaponSetOf} from './sharedSets';
 import {STADIUM_SHOP_X,STADIUM_SHOP_YAW,STADIUM_VENDING_HALF,STADIUM_GASHA_OFFSETS,stadiumShopZ} from '../town/stadiumShops';
 
 export type GashaponMachineId=
@@ -145,10 +146,10 @@ export const GASHAPON_MACHINES:readonly GashaponMachine[]=([
  {id:'gs-summit',name:'Summit Orchard',theme:'Mountain fruit and summit landmarks',zone:'outdoor',place:'on the summit terrace, right beside the Summit Isle Konbini vending machines',...SUMMIT_SPOT,y:r2(summitGround(SUMMIT_SPOT.x,SUMMIT_SPOT.z)),color:'#6a5acd',accent:'#ffb03b'},
  // Nov 13 2026: the DRIP FC Stadium four sell the island's football sets (no new toys): Boots & Kits, Trophies & Legends, Pixel Pitch
  // and Beach Day. Own names and colours (the shelf lists each set once, under its home machine).
- {id:'gs-stadium-trophies',name:'Trophies & Legends · Stadium',theme:'Cups, medals and matchday',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-trophies'),y:0,color:'#b8860b',accent:'#2e7d4f',set:'gs-oldtown'},
- {id:'gs-stadium-boots',name:'Boots & Kits · Stadium',theme:'Football gear with faces',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-boots'),y:0,color:'#1d3a8a',accent:'#f4f1e6',set:'gs-eleven'},
- {id:'gs-stadium-pixel',name:'Pixel Pitch · Stadium',theme:'Retro 8-bit football',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-pixel'),y:0,color:'#6a4cff',accent:'#ffd447',set:'gs-arcade-pixel'},
- {id:'gs-stadium-beach',name:'Beach Day · Stadium',theme:'Beach soccer and sunny sand',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-beach'),y:0,color:'#ff8c42',accent:'#2bb3d1',set:'gs-westbeach'},
+ {id:'gs-stadium-trophies',name:'Trophies & Legends · Stadium',theme:'Cups, medals and matchday',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-trophies'),y:0,color:'#b8860b',accent:'#2e7d4f',set:GASHAPON_SHARED_SET['gs-stadium-trophies']},
+ {id:'gs-stadium-boots',name:'Boots & Kits · Stadium',theme:'Football gear with faces',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-boots'),y:0,color:'#1d3a8a',accent:'#f4f1e6',set:GASHAPON_SHARED_SET['gs-stadium-boots']},
+ {id:'gs-stadium-pixel',name:'Pixel Pitch · Stadium',theme:'Retro 8-bit football',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-pixel'),y:0,color:'#6a4cff',accent:'#ffd447',set:GASHAPON_SHARED_SET['gs-stadium-pixel']},
+ {id:'gs-stadium-beach',name:'Beach Day · Stadium',theme:'Beach soccer and sunny sand',zone:'stadium',place:STADIUM_PLACE,...stadiumSpot('gs-stadium-beach'),y:0,color:'#ff8c42',accent:'#2bb3d1',set:GASHAPON_SHARED_SET['gs-stadium-beach']},
 ] as GashaponMachine[]).map(m=>seatOnGround(m,GASHA_SIZE.w/2,GASHA_SIZE.d/2));/* on a grade: level at the footprint's high side, foot carried down (elevation.ts propSeat) */// (elevation.ts: outdoor machines stand on raised ground under ?elev=1)
 export const GASHAPON_MACHINE_IDS=GASHAPON_MACHINES.map(m=>m.id);
 export const gashaponMachine=(id:string)=>GASHAPON_MACHINES.find(m=>m.id===id);
@@ -156,6 +157,6 @@ export const isGashaponMachine=(id:unknown):id is GashaponMachineId=>typeof id==
 /** World machines (everything but the arcade room's pair), for the island's one instanced mesh. */
 export const islandGashaponMachines=()=>GASHAPON_MACHINES.filter(m=>m.zone!=='arcade');
 /** The machine whose six toys this machine sells (itself, unless it shares a set). */
-export const gashaponSetOf=(id:string):string=>gashaponMachine(id)?.set??id;
+export {gashaponSetOf};/* lib/gashapon/sharedSets.ts (asset-stable2): the same answer as gashaponMachine(id)?.set ?? id (tests/gashapon-data.cjs) */
 /** Machines that own a set of toys (one Toy Shelf section each). */
 export const setGashaponMachines=()=>GASHAPON_MACHINES.filter(m=>!m.set);

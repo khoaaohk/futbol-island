@@ -1,5 +1,5 @@
 'use client';
-import {markUpdateReload} from '@/lib/playSession';// a new release's missing chunk: a player in the game comes straight back in (Nov 30 2026)
+import {markUpdateReload} from '@/lib/updateMark';/* = playSession's, without the game's session code on every marketing page (asset-stable2) */// a new release's missing chunk: a player in the game comes straight back in (Nov 30 2026)
 import {useEffect,useState} from 'react';
 import {sendCrash,takeRecord} from '@/lib/crashRecord';
 import styles from './error.module.css';

@@ -109,3 +109,9 @@ firstvisit3
 welcome-freeze
 # rc-28 bundle trim (Dec 8 2026): pocket-bridge rows, arrivePrep, fps60 stay out of the JS before the first frame
 bundle-trim
+
+# marketing pages load no game code (asset-stable2, Dec 8 2026; _recovery-nov20/ASSET-STABLE2-DEC8.md): the Dec 5 separation leaked (Icon ->
+# lib/lagSwitches.ts in a chunk on every marketing page, renamed by 8 of the pushes 17-27). Always: the static client import graph of the
+# marketing routes reaches no game-only module; with MNG_DIST / ASSET_DIST_B / ASSET_DIST_A = a build of this branch it reads the build's
+# fi-chunk-modules.json (next.config.mjs ChunkModulesReport) and fails on any game-only module inside a file a marketing page loads.
+marketing-no-game-code

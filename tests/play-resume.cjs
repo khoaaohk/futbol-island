@@ -178,7 +178,7 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
  P.markVisible(false,NOW+4,s);assert.equal(P.readMark(s).left,undefined,'shown again (back-forward cache): playing again');}
 // wiring
 const root=read('lib/rootView.ts'),cfg=read('next.config.mjs'),town=read('components/Town.tsx'),upd=read('lib/buildUpdate.ts');
-assert.match(root,/ROOT_VIEW_BOOT=MU_BOUNCE_BOOT\+'if\(!fiMB\)\{'\+CRASH_BOOT\+RESUME_BOOT\+/,'ROOT_VIEW_BOOT runs the crash mark, then the resume check');assert.match(root,/'resume'/,'GAME_FROM has resume');
+assert.match(root,/ROOT_VIEW_BOOT=MU_BOUNCE_BOOT\+'if\(!fiMB\)\{'\+CRASH_BOOT\+RESUME_BOOT\+/,'ROOT_VIEW_BOOT runs the crash mark, then the resume check');assert.match(read('lib/rootViewState.ts'),/'resume'/,'GAME_FROM has resume');
 assert.match(cfg,/arcade\|konbini\|museum\|shop\|resume/,'next.config rewrites from=resume to /island-return');
 for(const re of [/markLoading\(\);\n[^\n]*\n\s*const warm=takeWarmIsland\(\)/,/markStable\(\)/,/clearCrashMark\(\)/,/markLeft\(\);clearSteppingUp\(\)/,/removeEventListener\('visibilitychange',onHiddenLoad\);clearLoading\(\)/,/markSteppingUp\(\);stepUpSharp\(\);motionResolution\.setTier/,/motionResolution\.settled\(t\)/,/blockStepUp\(\)/,/markPlaying\(/,/markLeft\(/,/takeResumeKind\(/,/webglcontextlost/,/webglcontextrestored/,/countStability\('ctxlost'\)/,/countStability\('ctxcard'\)/,/data-gl-lost/])assert.match(town,re,`Town: ${re}`);
 assert.match(upd,/markUpdateReload\(\)/,'the update reload comes straight back in');
