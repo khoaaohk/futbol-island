@@ -1,4 +1,4 @@
-import {homeStill,learnAsset,learnUrl} from '@/lib/site/learnMedia';
+import {homeStill,learnAsset,learnUrl,posterSrcSet} from '@/lib/site/learnMedia';
 import type {LearnGroupId} from '@/lib/site/learnFeatures';
 import s from './learn.module.css';
 
@@ -27,7 +27,8 @@ export default function LearnMedia({imageKey,label,eager,className,sizes}:{image
  const alt=a.alt??label;
  // Most shots are upright phone screens: crop around the middle (the HUD sits at the top), or the shot's own focus.
  const focus={objectPosition:a.focus??(a.image.height>a.image.width?'50% 50%':'50% 20%')};
- const img=<img className={s.still} src={learnUrl(a.image.src)} srcSet={`${learnUrl(a.image.src)} ${a.image.width}w`} sizes={sizes??'(min-width: 900px) 440px, 80vw'}
+ // Dec 8 2026 (rc-videos): a wide still (> 1080 px) with a public/<dir>/sm copy gets 1080w + full width, so a phone fetches the 1080 px poster.
+ const img=<img className={s.still} src={learnUrl(a.image.src)} srcSet={posterSrcSet(a.image.src,a.image.width)??`${learnUrl(a.image.src)} ${a.image.width}w`} sizes={sizes??'(min-width: 900px) 440px, 80vw'}
    width={a.image.width} height={a.image.height} alt={alt} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':undefined} decoding="async" style={focus}/>;
  // 4:5 shots (Nov 3): a phone (<= 640px wide) takes only the 720px still and clip, a wider screen only the 1080px ones.
  const m=a.image.m;

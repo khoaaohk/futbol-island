@@ -49,7 +49,10 @@ export function posterSrcSet(src:string,width:number):string|undefined{
  * LearnSlides, LearnMedia) reads public/learn/home/<name>.webp (the new clip's first frame) when it exists; every other page keeps
  * public/learn/<name>.webp byte for byte.
  */
-export function homeStill(img:LearnImage):LearnImage{const src=img.src.replace(/^\/learn\/(?=[a-z0-9_]+\.webp$)/,'/learn/home/');return src!==img.src&&exists(src.slice(1))?{...img,src}:img;}
+export function homeStill(img:LearnImage):LearnImage{const src=img.src.replace(/^\/learn\/(?=[a-z0-9_]+\.webp$)/,'/learn/home/');if(src===img.src||!exists(src.slice(1)))return img;
+ // Dec 8 2026 (rc-videos): the home copy may be larger than the shared still (fuel_konbini: 1920 vs 1600 px), so width / height come from its own header.
+ let size:{width:number;height:number}|null=null;try{const fd=fs.openSync(path.join(PUB,src),'r');const b=Buffer.alloc(32);fs.readSync(fd,b,0,32,0);fs.closeSync(fd);size=webpSize(b);}catch{size=null;}
+ return size?{...img,src,width:size.width,height:size.height}:{...img,src};}
 const vCache=new Map<string,string>();
 /** Optional media origin (no trailing slash). '' = the site serves its own clips. Set to 'https://futbol-media.khoa0aohk.workers.dev' once
  *  scripts/upload-learn-media.cjs has put every clip in R2 (this file reads no env, tests/seo-pages.cjs). */

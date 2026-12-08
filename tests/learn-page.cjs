@@ -191,8 +191,10 @@ assert.match(lm,/catch\{return out;\}/,'a missing or broken manifest is tolerate
 // Dec 8 (site-videos-retake): montage re-shot (the scooter no longer stops before the dissolve) at the OLD files' CRF 27 / 29 / 29 / 30
 // (xl 20.9 -> 25.4 MB, l 9.4 -> 10.8 MB), wide_npc walk-up (1.22 -> 2.89 MB at its old CRF 23), wide_multiplayer / wide_bugs / quiz / explore
 // retakes, one frame added to the town hero, and `/`'s own new-look posters (public/learn/home): totals = measured + ~1 MB: 168 / 158.5 MB
+// Dec 8 (rc-videos): mp_sidebyside_45 wired at its CRF 18 option (3.70 / 1.99 MB; the old file was CRF 14, the CRF 22 file was visibly softer on the
+// name tags and striped kits at 200 %), 1080 px q85 phone posters for the slides + fuel_konbini: totals = measured + ~1 MB: 171 / 161 MB
 console.log('learn media measured',(total/1e6).toFixed(2),(clips/1e6).toFixed(2));
-assert(total<168e6,`public/learn is ${(total/1e6).toFixed(1)} MB (< 168 MB)`);assert(clips<158.5e6,`clips ${(clips/1e6).toFixed(1)} MB (< 158.5 MB)`);
+assert(total<171e6,`public/learn is ${(total/1e6).toFixed(1)} MB (< 171 MB)`);assert(clips<161e6,`clips ${(clips/1e6).toFixed(1)} MB (< 161 MB)`);
  // the hero clip is ~3.5x longer than the other 4:5 clips (Nov 3: 30.9 s), so only it gets 7.5 MB (1080) / 3.6 MB (720 phone file)
  // Nov 3 montage: 34.3 s of moving wide shots (the old 27.8 s cut sat at CRF 35 under 4.5 / 2.2 / 1.1 MB and looked soft): CRF 29-30 needs 10 / 5 / 2.5 MB
 const cap={'montage_xl.mp4':26e6,'montage_l.mp4':11e6,'montage_m.mp4':5e6,'montage_s.mp4':2.5e6,'town_overview_45.mp4':12.5e6,'town_overview_45_m.mp4':5.6e6,
@@ -204,7 +206,7 @@ const cap={'montage_xl.mp4':26e6,'montage_l.mp4':11e6,'montage_m.mp4':5e6,'monta
   // Dec 7 (A3): fuel_konbini re-recorded in today's look at its old CRF 25 (preset slow, me hex): 5.26 / 2.42 MB
   'fuel_konbini_m.mp4':2.5e6,
   // Dec 7 (final retakes, same CRF as the old files): town 26 / 27 (11.98 / 5.35 MB), explore 22 (4.15 / 2.26 MB), beach _m 21 (2.04 MB), side by side _m 22 (1.21 MB)
-  'slide_beachmatch_m.mp4':2.1e6,'mp_sidebyside_45_m.mp4':1.3e6};
+  'slide_beachmatch_m.mp4':2.1e6,'mp_sidebyside_45_m.mp4':2.05e6,'mp_sidebyside_45.mp4':3.8e6};// rc-videos Dec 8: side by side at CRF 18
  // 4:5 clips: 1080x1350 <= 2.5 MB (the hero 3.5 MB), their 720x900 phone file <= 1.2 MB
  const capOf=b=>cap[b]||(/_45_m\.mp4$/.test(b)?1.2e6:/_45\.mp4$/.test(b)?2.5e6:2e6);
  for(const f of files.filter(f=>/\.(mp4|webm)$/.test(f))){const b=path.basename(f);assert(size(f)<=capOf(b),`${b} is ${(size(f)/1e6).toFixed(2)} MB (cap ${(capOf(b)/1e6)} MB)`);}

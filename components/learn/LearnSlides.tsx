@@ -1,5 +1,5 @@
 import {LEARN_SLIDES} from '@/lib/site/learnFeatures';
-import {homeStill,learnSlideAsset,learnUrl} from '@/lib/site/learnMedia';
+import {homeStill,learnSlideAsset,learnUrl,posterSrcSet} from '@/lib/site/learnMedia';
 import SlidesEnhance from './SlidesEnhance';
 import s from './learn.module.css';
 
@@ -28,7 +28,8 @@ export default function LearnSlides(){
    {slides.map(({x,a},i)=><div key={x.key} className={s.slide} role="group" aria-roledescription="slide" aria-label={`${i+1} of ${n}: ${x.title}`}
     data-slide="" data-active={i===0?'':undefined}>
     <div className={s.slideMedia} data-media="still">
-     <img className={s.still} src={learnUrl(a.image!.src)} width={a.image!.width} height={a.image!.height} alt={a.alt??x.caption} loading="lazy" decoding="async"/>
+     {/* Dec 8 2026 (rc-videos): phones pick a 1080 px copy (public/learn/sm, q85) instead of the 1920 px still; sizes = --sw */}
+     <img className={s.still} src={learnUrl(a.image!.src)} srcSet={posterSrcSet(a.image!.src,a.image!.width)} sizes="(min-width: 740px) min(1040px, 72vw), 84vw" width={a.image!.width} height={a.image!.height} alt={a.alt??x.caption} loading="lazy" decoding="async"/>
      {a.clip&&<>
       <video className={s.clip} data-sv="" muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} disablePictureInPicture>
        {a.clip.mp4m&&<source media="(max-width: 1280px)" src={learnUrl(a.clip.mp4m)} type="video/mp4"/>}
