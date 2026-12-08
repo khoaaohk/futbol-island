@@ -73,7 +73,7 @@ ok('comicPreviewLook.warmCompile: compiles into the pass target (XR-flagged, as 
  assert.match(w,/else renderer\.compile\(s,camera\)/);assert.match(s,/isXRRenderTarget=true;t\.depthTexture=/);
 });
 ok('depthTwins moved out of progWarm (re-exported there, same functions)',()=>{
- assert.match(read('lib/graphics/progWarm.ts'),/export \{DEPTH_SIDE,depthKey,depthTwins\} from '\.\/depthTwins'/);
+ assert.match(read('lib/graphics/progWarm.ts'),/export \{DEPTH_SIDE,depthKey,depthTwins,applyDepthState\} from '\.\/depthTwins'/);
  assert.match(read('lib/graphics/depthTwins.ts'),/export function applyDepthState/);
 });
 
