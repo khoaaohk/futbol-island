@@ -166,7 +166,7 @@
  *               first-use cost (real XS: one 427 ms GPU frame in 1 of 3 sessions) is paid while standing. Beacon `kick:warm d<0|1> g<0|1> t<ms>` (+ `kick:warm2 .. n<tries>` when the GPU part waited).
  *   welcomeprep (welcome-freeze Dec 7 2026, ON; `=0` = off) a first-ever session builds the welcome's 3D character preview while the island
  *               downloads: programs compiled with KHR parallel compile (completion polled), textures a few per slice, one off-screen draw;
- *               the welcome's first opening takes that stage (lib/town/welcomeWarm.ts). Beacons `wl:warm`, `wl:ready <ms> p<n> t<n>`, `wl:open warm|busy|cold <ms>`.
+ *               the welcome's first opening takes that stage (lib/town/welcomeWarm.ts). `=2` = no off-screen draw (A/B). Beacons `wl:warm`, `wl:ready <ms> p<n> t<n>`, `wl:open warm|busy|cold <ms>`.
  *   welcomewarm (welcome-freeze Dec 7 2026, DARK; `&lag_welcomewarm=1`) the welcome opens only once that warm settled (cap 3 s; the island runs
  *               meanwhile). Beacon `wl:gate ready|failed|cap|none <ms>`.
  */

@@ -30,7 +30,7 @@ const STAND_R=1.7;
  * unused, when the page is hidden, or when its context is lost. Each opening gets a fresh rig, driver and frame state, so the picture is
  * the one a new stage draws; the old rig is disposed after the new one's first frame (its programs stay cached). `&lag_lookkeep=0` = old. */
 type StageIO={appearance:{current:CharacterCustomization};moveRef:{current:number};refresh:{current:(()=>void)|null};selectMove:{current:((index:number)=>void)|null}};
-type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void)=>()=>void;readonly lost:boolean};
+type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void,draw?:boolean)=>()=>void;readonly lost:boolean};
 const KEEP_MS=5*60_000;
 let kept:Stage|null=null,keptTimer:ReturnType<typeof setTimeout>|0=0;
 const hiddenRelease=()=>{if(document.hidden)releaseKept();};
@@ -52,12 +52,12 @@ function releaseWarm(){const s=warmStage;warmStage=null;warmCancel?.();warmCance
  * session builds the welcome's stage ahead (Town, during the island's download), compiles it in the background and parks it for the
  * welcome's first opening. Idempotent; `&lag_welcomeprep=0` turns it off (caller). Beacons `wl:warm <n>` / `wl:ready|wl:fail ...`.
  */
-export function prewarmCharacterPreview(value:()=>CharacterCustomization,beacon:(s:string)=>void=()=>{}):void{
+export function prewarmCharacterPreview(value:()=>CharacterCustomization,beacon:(s:string)=>void=()=>{},draw=true):void{
  if(warmStage||warmState!=='idle'||typeof document==='undefined'||document.hidden)return;
  const s=buildStage();if(!s){warmSettle('failed');beacon('wl:fail build');return;}
  warmStage=s;warmState='busy';beacon('wl:warm');
  warmKeep=setTimeout(releaseWarm,WARM_KEEP_MS);document.addEventListener('visibilitychange',warmHidden);
- warmCancel=s.warm(value(),r=>{warmCancel=null;beacon(r.ok?`wl:ready ${r.ms} p${r.programs} t${r.textures}`:`wl:fail ${r.why} ${r.ms} p${r.programs} t${r.textures}`);warmSettle(r.ok?'ready':'failed');});
+ warmCancel=s.warm(value(),r=>{warmCancel=null;beacon(r.ok?`wl:ready ${r.ms} p${r.programs} t${r.textures}`:`wl:fail ${r.why} ${r.ms} p${r.programs} t${r.textures}`);warmSettle(r.ok?'ready':'failed');},draw);
 }
 /** The warm's state ('idle' = none started) and a one-shot wait for it to settle (ready / failed); returns an unsubscribe. */
 export function characterPreviewWarm(){return {state:warmState,since:warmAt,onSettled(f:()=>void){if(warmState!=='busy'){f();return()=>{};}warmWaiters.add(f);return()=>{warmWaiters.delete(f);};}};}
@@ -212,7 +212,7 @@ function buildStage():Stage|null{
     frame=0;last=0;elapsed=0;wakeUntil=0;idleSince=-1;visible=true;expression='neutral';still=false;timer=0;dragX=null;pointer=-1;turnFrame=0;
     revealed=false;canvas.style.opacity='0';
    }
-   if(warmedKey){if(JSON.stringify(stageIO.appearance.current)!==warmedKey)needsAppearance=true;warmedKey='';}// a warmed stage already wears this look
+   if(warmedKey){if(JSON.stringify(stageIO.appearance.current)!==warmedKey)needsAppearance=true;else if(comic)host.dataset.comicTone=stageIO.appearance.current.character!=='female'?'sky':'coral';warmedKey='';}// a warmed stage already wears this look (the host's stage tone is set here: the warm had no host)
    disposed=false;if(comic)host.classList.add(stage.stage);host.appendChild(canvas);
    fittedKey=sizeKey(appearance.current);stageIO.refresh.current=doRefresh;stageIO.selectMove.current=doSelect;
    observer.observe(host);intersection.observe(host);
@@ -229,7 +229,7 @@ function buildStage():Stage|null{
   // make it (scene through the ink pass's target + composite, the shadow-depth twins with a target bound), link completion polled ONLY
   // with COMPLETION_STATUS_KHR (three's isReady), then the textures uploaded WARM_TEX_PER_SLICE per slice, then ONE off-screen draw (its
   // uniform lookups now hit linked programs). The rig drawn here is the one the first attach shows (no fresh rig on a warmed stage).
-  const warm=(value:CharacterCustomization,done:(r:WarmResult)=>void)=>{
+  const warm=(value:CharacterCustomization,done:(r:WarmResult)=>void,drawToo=true)=>{
    const t0=performance.now(),gl=renderer.getContext(),parallel=renderer.extensions.get('KHR_parallel_shader_compile')!==null;
    let timer:ReturnType<typeof setTimeout>|0=0,cancelled=false;const r:WarmResult={ok:false,programs:0,textures:0,ms:0,why:''};
    const end=(ok:boolean,why:string)=>{if(cancelled)return;cancelled=true;if(timer)clearTimeout(timer);timer=0;r.ok=ok;r.why=why;r.ms=Math.round(performance.now()-t0);done(r);};
@@ -256,6 +256,7 @@ function buildStage():Stage|null{
    const upload=()=>{
     for(let i=0;i<WARM_TEX_PER_SLICE&&textures.length;i++){const t=textures.shift()!;try{renderer.initTexture(t);r.textures++;}catch{/* uploads at first draw as before */}}
     if(textures.length){later(upload);return;}
+    if(!drawToo){end(true,'');return;}// lag_welcomeprep=2: no off-screen draw (its uniform lookups + the rest of the uploads stay in the opening's frame)
     later(firstDraw);};
    const firstDraw=()=>{
     // off screen (the canvas is not in the page and still transparent): the first draw's shadow map, ink target and uniform lookups

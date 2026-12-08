@@ -1,5 +1,5 @@
 import type {CharacterCustomization} from './customization';
-import {lagOn} from '@/lib/lagSwitches';
+import {lagLevel,lagOn} from '@/lib/lagSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';
 /**
  * welcome-freeze (Dec 7 2026). The real iPhone XS (REAL-XS-DEC2.md shift 11, 6 / 6 first-ever sessions) froze for 3.1-3.5 s in the
@@ -19,7 +19,8 @@ let mod:Promise<Mod|null>|null=null,started=false;
 /** First-ever sessions only (the caller decides); once per page. */
 export function startWelcomeWarm(value:CharacterCustomization):void{
  if(started||!lagOn('welcomeprep'))return;started=true;
- mod=import('@/components/CharacterPreview').then(m=>{m.prewarmCharacterPreview(()=>value,bootMark);return m;},()=>null);
+ const draw=lagLevel('welcomeprep')!=='2';/* =2: compile + uploads only, no off-screen draw (an A/B for the phone) */
+ mod=import('@/components/CharacterPreview').then(m=>{m.prewarmCharacterPreview(()=>value,bootMark,draw);return m;},()=>null);
 }
 /** Calls `open` once the warm has settled (ready or failed), at once when no warm was started, or after `capMs` at the latest. */
 export function whenWelcomeWarm(open:()=>void,capMs=WELCOME_WAIT_MS):()=>void{

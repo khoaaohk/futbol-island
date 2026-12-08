@@ -26,9 +26,9 @@ ok('lag switches: welcomeprep on by default (=0 off), welcomewarm dark (=1 on, l
 // ── 2. welcomeWarm.ts ──
 function warmMod({prep=true}={}){
  const marks=[],calls=[];let state='idle',waiters=[];
- const fake={prewarmCharacterPreview:(get,b)=>{calls.push(get());state='busy';b('wl:warm');},
+ const fake={prewarmCharacterPreview:(get,b,draw)=>{calls.push(get());if(draw!==true)throw new Error('draw default on');state='busy';b('wl:warm');},
   characterPreviewWarm:()=>({state,since:0,onSettled(f){if(state!=='busy'){f();return()=>{};}waiters.push(f);return()=>{waiters=waiters.filter(x=>x!==f);};}})};
- const M=tsLoad('lib/town/welcomeWarm.ts',{'@/lib/lagSwitches':{lagOn:n=>n==='welcomeprep'?prep:false},'@/lib/boot/perfMarks':{bootMark:s=>marks.push(s)},'@/components/CharacterPreview':fake});
+ const M=tsLoad('lib/town/welcomeWarm.ts',{'@/lib/lagSwitches':{lagOn:n=>n==='welcomeprep'?prep:false,lagLevel:()=>null},'@/lib/boot/perfMarks':{bootMark:s=>marks.push(s)},'@/components/CharacterPreview':fake});
  return {M,marks,calls,settle:s=>{state=s;const w=waiters;waiters=[];for(const f of w)f();}};
 }
 ok('welcomeWarm: no warm started -> the gate opens at once (wl:gate none)',async()=>{
@@ -63,7 +63,7 @@ ok('CharacterPreview warm: completion polled with isReady only, never a synchron
 ok('CharacterPreview: the welcome takes the warmed stage first; a warmed stage keeps its rig and its look unless the look changed',()=>{
  const s=read('components/CharacterPreview.tsx');
  assert.match(s,/warmed=takeWarm\(\),s=warmed\?\?\(keep\?takeKept\(\):null\)\?\?buildStage\(\)/);
- assert.match(s,/if\(warmedKey\)\{if\(JSON\.stringify\(stageIO\.appearance\.current\)!==warmedKey\)needsAppearance=true;warmedKey='';\}/);
+ assert.match(s,/if\(warmedKey\)\{if\(JSON\.stringify\(stageIO\.appearance\.current\)!==warmedKey\)needsAppearance=true;else if\(comic\)host\.dataset\.comicTone=stageIO\.appearance\.current\.character!=='female'\?'sky':'coral';warmedKey='';\}/,'a warmed stage still sets the host tone (coral for female: shot diff Dec 7)');
  assert.match(s,/WARM_KEEP_MS/);assert.match(s,/visibilitychange',warmHidden/,'released when hidden / unused');
  assert.match(s,/wl:ready \$\{r\.ms\} p\$\{r\.programs\} t\$\{r\.textures\}/);assert.match(s,/wl:open \$\{warmed\?st\.state:'cold'\}/);
 });
