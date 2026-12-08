@@ -41,7 +41,11 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    pocket-bridge rows (lib/town/pocketBridges.data.ts, 383 boxes, ~3 KB gzip / ~10 KB raw): the prebuilt path already gets them from the
    baked gameplay pack, but the device-built path (slow-network desktops) and the Node bake read them synchronously in world.ts; moving
    them out needs an async load + wait step in buildTownSteps (follow-up). */
-const JS_GZIP_BUDGET_KB=2662,JS_RAW_BUDGET_KB=7630;
+/* Dec 7 2026 (rc-27 = push 26 + lastspot + firstvisit3): gzip 2662 -> 2667, raw 7630 -> 7643 KB (measured 2666 / 7640 in .next-rc27; live
+   push 26 2661 / 7627). Trimmed first: fv3Early.ts (title depth warm) is now its own chunk loaded only under lag_fv3 (-1 gzip / -3 raw). Left:
+   Town's chunk +9 KB raw / +3.4 gzip (lastSpot.ts decision + saver + hold, Town's resume / ring / fallback lines, fv3 dep / room hooks),
+   the title's islandWarm chunk +2.7 raw / +0.8 gzip (firstVisit3.ts classes used by loadWarm, startPointNow). */
+const JS_GZIP_BUDGET_KB=2667,JS_RAW_BUDGET_KB=7643;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
