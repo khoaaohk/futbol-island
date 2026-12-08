@@ -36,4 +36,23 @@ ok('fps60 (lag_fps60, DARK) + its badge load only with the switch on; Town / fra
  const t=read('components/Town.tsx');assert.match(t,/const F6=lagOn\('fps60'\)\?fps60Mod\(\):null;if\(lagOn\('fps60'\)&&!F6\)beacon\('fps60:lazy miss'\);[^\n]*const f60=F6\?\(\(\)=>\{/);
  assert.match(read('lib/perf/frameStats.ts'),/import \{fps60Status\} from '\.\.\/town\/fps60Lazy';/);
 });
-if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');
+// rc-28b: a ONE-GO device build (runSteps cannot yield) now waits in Town for the bridge chunk first (<= 500 ms), then builds anyway
+const pending=[];
+function bridgesMod(delayMs,fail){const ts=require('typescript');const out=ts.transpileModule(read('lib/town/pocketBridges.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const m={exports:{}};const req=n=>{if(/pocketBridgesSync$/.test(n))return {POCKET_BRIDGES_SYNC:null};if(/pocketBridges\.data$/.test(n)){if(fail)throw new Error('chunk failed');return {POCKET_BRIDGES:[[1,2,3,4]]};}throw new Error('unexpected '+n);};
+ const P=globalThis.Promise;const slowPromise={resolve:()=>({then:(f)=>new P(r=>setTimeout(r,delayMs)).then(f)})};
+ new Function('module','exports','require','Promise',out)(m,m.exports,req,{resolve:slowPromise.resolve,all:P.all.bind(P)});return m.exports;}
+const aok=(name,fn)=>pending.push(fn().then(()=>console.log('ok  ',name),e=>{failed++;console.log('FAIL',name,'\n ',e.message);}));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ok('one-go bridge wait: Town wires beforeOneGoBuild(comic && warmOneGoNeeded) around runTownMount; cap 500 ms',()=>{
+ const B=bridgesMod(0);assert.equal(B.POCKET_BRIDGES_ONEGO_WAIT_MS,500);
+ assert.match(read('components/Town.tsx'),/const cancelWait=beforeOneGoBuild\(comicOn\(\)&&warmOneGoNeeded\(\),\(\)=>\{if\(!unmounted\)stopMount=runTownMount\(townMount\(\),sliced,/);
+ assert.match(read('lib/town/islandWarm.ts'),/export function warmOneGoNeeded\(\):boolean\{return phase==='idle'\|\|phase==='taken'\|\|phase==='disposed'\|\|!scene\|\|phase==='building'&&!world;\}/);
+});
+aok('one-go bridge wait: not needed -> runs at once, no beacon, chunk not started',async()=>{const B=bridgesMod(10);const log=[];let ran=0;B.beforeOneGoBuild(false,()=>ran++,{beacon:s=>log.push(s)});assert.equal(ran,1);assert.deepEqual(log,[]);assert.equal(B.pocketBridgesNow(),null);});
+aok('one-go bridge wait: rows arrive in 40 ms -> waits, then builds WITH them (beacon wait)',async()=>{const B=bridgesMod(40);const log=[];let ran=0,rowsAtGo=null;B.beforeOneGoBuild(true,()=>{ran++;rowsAtGo=B.pocketBridgesNow();},{beacon:s=>log.push(s)});assert.equal(ran,0);await wait(120);assert.equal(ran,1);assert.deepEqual(rowsAtGo,[[1,2,3,4]]);assert.match(log[0],/^w:bridges onego wait \d+$/);});
+aok('one-go bridge wait: rows already here -> runs at once, no beacon',async()=>{const B=bridgesMod(0);B.startPocketBridges();await wait(20);assert.ok(B.pocketBridgesNow());const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{beacon:s=>log.push(s)});assert.equal(ran,1);assert.deepEqual(log,[]);});
+aok('one-go bridge wait: slow chunk -> cap, builds without (beacon cap), once only',async()=>{const B=bridgesMod(300);const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{capMs:60,beacon:s=>log.push(s)});await wait(30);assert.equal(ran,0);await wait(80);assert.equal(ran,1);assert.match(log[0],/^w:bridges onego cap \d+$/);await wait(300);assert.equal(ran,1);assert.equal(log.length,1);});
+aok('one-go bridge wait: failed chunk -> builds at once after the failure (beacon failed)',async()=>{const B=bridgesMod(10,true);const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{beacon:s=>log.push(s)});await wait(60);assert.equal(ran,1);assert.match(log[0],/^w:bridges onego failed \d+$/);assert.equal(B.pocketBridgesFailed(),true);});
+aok('one-go bridge wait: cancelled (unmount) before the rows -> never runs',async()=>{const B=bridgesMod(40);let ran=0;const c=B.beforeOneGoBuild(true,()=>ran++);c();await wait(120);assert.equal(ran,0);});
+Promise.all(pending).then(()=>{if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');});

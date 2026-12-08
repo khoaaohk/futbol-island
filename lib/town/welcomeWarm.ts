@@ -7,7 +7,7 @@ import {bootMark} from '@/lib/boot/perfMarks';
  * first draw made ~15 programs + ~27 textures in that context and read their link status synchronously (three's first-use uniform /
  * attribute lookups), which on WebKit waits for everything the GPU process has queued, the island's late links included.
  *
- * - startWelcomeWarm (ON; `&lag_welcomeprep=0` = off): a first-ever session (Town, while the island downloads) builds that stage ahead,
+ * - startWelcomeWarm (DARK since rc-28b; `&lag_welcomeprep=1` on, `=2` without the off-screen draw): a first-ever session (Town, while the island downloads) builds that stage ahead,
  *   compiles its programs with KHR_parallel_shader_compile (completion polled, never a synchronous status read), uploads its textures a
  *   few per slice and draws it once off screen; the welcome's first opening takes the ready stage. Nothing the player sees changes.
  * - whenWelcomeWarm (DARK; `&lag_welcomewarm=1`): the welcome OPENS only when that warm has settled, at most WELCOME_WAIT_MS after it would

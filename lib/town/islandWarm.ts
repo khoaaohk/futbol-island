@@ -213,6 +213,9 @@ const currentPhase=()=>phase;
 /** load2 b: how often a parked title warm re-checks that its program queue is drained before the room warm starts. */
 export const L2_ROOM_POLL_MS=300;
 
+/** rc-28b: true when takeWarmIsland() + Town would build the island in ONE GO now (no warm, or a warm still building the world): Town
+ *  then waits briefly for the pocket-bridge rows first (pocketBridges.ts beforeOneGoBuild). */
+export function warmOneGoNeeded():boolean{return phase==='idle'||phase==='taken'||phase==='disposed'||!scene||phase==='building'&&!world;}
 /** Town, on mount: the warm island, finishing any slices still to run. Null when nothing was warmed (a reload, /island-return). */
 export function takeWarmIsland():WarmIsland|null{
  townClaimed=true;

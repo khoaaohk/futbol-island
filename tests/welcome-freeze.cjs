@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // welcome-freeze (Dec 7 2026, _recovery-nov20/WELCOME-FREEZE-DEC7.md): the first-run welcome's 3D preview is prepared ahead.
-// (1) switches: welcomeprep ON (=0 off), welcomewarm DARK (=1 on); (2) lib/town/welcomeWarm.ts: once per page, off with the switch,
+// (1) switches: welcomeprep DARK since rc-28b (=1 / =2 on), welcomewarm DARK (=1 on); (2) lib/town/welcomeWarm.ts: once per page, off with the switch,
 // the gate opens at once with no warm / on settle / at the cap, and never twice; (3) the stage warm in components/CharacterPreview.tsx
 // polls completion with isReady only (no synchronous status getter), compiles through the ink pass's target + the depth twins, uploads
 // a few textures per slice, draws once off screen, and the welcome's first opening takes that stage; (4) Town + welcome wiring pins.
@@ -16,11 +16,11 @@ const ok=(name,fn)=>{try{const r=fn();if(r&&r.then){pending.push(r.then(()=>cons
 const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
 
 // ── 1. switches ──
-ok('lag switches: welcomeprep on by default (=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
+ok('lag switches: welcomeprep DARK since rc-28b (=1 / =2 on, lag=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
  globalThis.window=undefined;const L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
- assert.equal(L.lagOn('welcomeprep',''),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);
+ assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),false);
  assert.equal(L.lagOn('welcomewarm',''),false);assert.equal(L.lagOn('welcomewarm','?lag_welcomewarm=1'),true);assert.equal(L.lagOn('welcomewarm','?lag=0&lag_welcomewarm=1'),false);
- assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&!L.LAG_DEFAULT_OFF.includes('welcomeprep'));
+ assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&L.LAG_DEFAULT_OFF.includes('welcomeprep'));
 });
 
 // ── 2. welcomeWarm.ts ──
