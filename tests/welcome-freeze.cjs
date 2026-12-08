@@ -111,8 +111,12 @@ ok('welcome2 =3: frame 0 without an armed warm (returning player / switch off / 
 ok('welcome2 =3: the welcome opens on wl:ready, only at a calm moment (wl:open ready <ms after f0>)',async()=>{
  const a=warm3();a.M.startWelcomeWarm({});let n=0,calm=false;const stop=a.M.whenWelcomeReady3(()=>n++,()=>calm,5000);
  await tick(250);assert.equal(n,0,'before frame 0');a.M.welcomeAfterFrame0(()=>false);await tick(250);assert.equal(n,0,'warm busy');
- a.set('ready');await tick(450);assert.equal(n,0,'not calm (mid-air / room / prompt)');calm=true;await tick(450);assert.equal(n,1);
+ a.set('ready');await tick(450);assert.equal(n,0,'not calm (mid-air / room / prompt)');calm='air';await tick(450);assert.equal(n,0);assert.ok(a.marks.includes('wl:hold air'));calm='';await tick(450);assert.equal(n,1);
  assert.ok(a.marks.some(m=>/^wl:open ready \d+$/.test(m)),a.marks.join());await tick(450);assert.equal(n,1,'once');stop();
+});
+ok('welcome2 =3: a showing Talk prompt holds the open at most WELCOME3_SOFT_MS; mid-air (calm false) holds it',async()=>{
+ const a=warm3();a.M.startWelcomeWarm({});a.M.welcomeAfterFrame0(()=>false);await tick(5);a.set('ready');let n=0;
+ a.M.whenWelcomeReady3(()=>n++,()=>true,undefined,()=>true);await tick(1500);assert.equal(n,0,'prompt: waits');await tick(2200);assert.equal(n,1,'prompt: opens after <= 3 s');
 });
 ok('welcome2 =3: the cap opens it (wl:open cap) when the warm is slow; a failed warm opens it too; none = at once',async()=>{
  const a=warm3();a.M.startWelcomeWarm({});a.M.welcomeAfterFrame0(()=>false);await tick(5);let n=0;a.M.whenWelcomeReady3(()=>n++,()=>true,300);
@@ -135,10 +139,10 @@ ok('welcome2: the paced warm (CharacterPreview) uses calm rAF frames, polls isRe
 });
 ok('welcome2: Town wiring (=3 only): warm after town:frame0-end with the island-busy probe; open via whenWelcomeReady3 with the calm probe',()=>{
  const s=read('components/Town.tsx');
- assert.match(s,/bootMark\('town:frame0-end'\);if\(welcomePaced\(\)\)\{welcomeBusy\.current=\(\)=>rooftop\.state\.falling\|\|rooftop\.state\.air\|\|rooftop\.jump\.active\|\|rideRef\.current==='jetpack'/);
+ assert.match(s,/bootMark\('town:frame0-end'\);if\(welcomePaced\(\)\)\{welcomeBusy\.current=\(\)=>rooftop\.state\.falling\|\|rooftop\.state\.air\|\|rooftop\.jump\.active\?'air':rideRef\.current==='jetpack'\?'jetpack'/);
  assert.match(s,/welcomeAfterFrame0\(\(\)=>!!linkLate\?\.pending\(\)\|\|\(loadWarmStats\(\)\?\.inFlight\?\?0\)>0\)/);
- assert.match(s,/if\(welcomePaced\(\)\)return whenWelcomeReady3\(\(\)=>setOnboardingOpen\(true\),\(\)=>welcomeCalm\.current\(\)\);/);
- assert.match(s,/welcomeCalm\.current=\(\)=>!\(welcomeBusy\.current\(\)\|\|nearbyNpcRef\.current\|\|conversationOpen\|\|arcadeOpen/);
+ assert.match(s,/if\(welcomePaced\(\)\)return whenWelcomeReady3\(\(\)=>setOnboardingOpen\(true\),\(\)=>welcomeCalm\.current\(\),undefined,\(\)=>welcomePrompt\.current\(\)\);/);
+ assert.match(s,/welcomeCalm\.current=\(\)=>welcomeBusy\.current\(\)\|\|\(Object\.entries\(\{conversationOpen,arcadeOpen,storeOpen,shopOpen,museumOpen,learningOpen,coachesOpen,ferryOpen,fishingOpen,customizerOpen,settingsOpen,konbiniDoor/);assert.match(s,/welcomePrompt\.current=\(\)=>!!nearbyNpcRef\.current&&hudFocus==='talk'/);
 });
 ok('comicPreviewLook.warmCompilePart: one part into the pass target (as warmCompile), null = the composite',()=>{
  const s=read('lib/graphics/comicPreviewLook.ts'),w=s.slice(s.indexOf('warmCompilePart(part,camera,scene){'),s.indexOf('dispose(){if(disposed)return;disposed=true;COMIC_PREVIEW_STATS.live--'));
