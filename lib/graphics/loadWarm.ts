@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
-import {beacon as loadBeacon} from '../loadBeacon';
+import {beacon as loadBeacon} from '../loadBeacon';import {poIssueBlocked,poTierAOnly} from './primeOrder';
 import {lagOn} from '../lagSwitches';
 import {nbMarkReady} from './noBlockPrograms';import {fv2DlBudget,fv2Log,FV2_LOG_SC} from './firstVisit2';import {fv3On,fv3ClassOf} from './firstVisit3';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
@@ -219,7 +219,8 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  };
  const issueRound=(t:number,k:number,sliceMs:number,capIn?:number)=>{
   const end=t+sliceMs,cap=capIn??(backoff(t)?LW_BACKOFF_IN_FLIGHT:LW_MAX_IN_FLIGHT);let made=0;
-  while(made<k&&inFlight.length<cap&&now()<end){const it=qA.shift()??nextB();if(!it)break;const m=compileItem(it);if(m>0){made+=m;lastIssueAt=now();}}
+  if(poIssueBlocked())return;/* prime-order ord: the hold tick before a prime slice's draws issues nothing (off: false) */
+  while(made<k&&inFlight.length<cap&&now()<end){const it=qA.shift()??(poTierAOnly()?undefined:nextB());/* prime-order lwq: tier A only from Town's build to frame 0 (off: false) */if(!it)break;const m=compileItem(it);if(m>0){made+=m;lastIssueAt=now();}}
   stats.inFlight=inFlight.length;
  };
  const maybeDone=()=>{
