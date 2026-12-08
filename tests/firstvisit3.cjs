@@ -77,7 +77,7 @@ ok('wiring pins: default paths untouched (every fv3 call is gated); the prime / 
   const prime = town.slice(town.indexOf('function l2PrimeRun('), town.indexOf('let fv2ShDone'));
   assert.ok(prime.length > 100 && !/fv3/.test(prime), 'no fv3 code inside the prime');
   assert.match(iw, /if\(fv3On\('pre2'\)\)try\{const d=fv3DiveRecipe\(\);lw\.add\(d,false\);/);
-  assert.match(iw, /if\(fv3On\('early'\)\)fv3EarlyStart\(renderer!,standInLights\(quality\.shadowSize\),bootMark\);/);
+  assert.match(iw, /if\(fv3On\('early'\)\)\{const fr=renderer!,fl=standInLights\(quality\.shadowSize\);void import\('@\/lib\/graphics\/fv3Early'\)\.then\(m=>m\.fv3EarlyStart\(fr,fl,bootMark\)\)/);assert.doesNotMatch(iw, /import \{fv3EarlyStart\}/, 'fv3Early stays out of the title bundle (rc-27)');
   for (const f of ['lib/graphics/staticShadowBatches.ts', 'lib/graphics/scrollingShadowCache.ts', 'lib/graphics/npcShadowBatch.ts']) assert.match(read(f), /customDepthMaterial&&!\w+\.customDepthMaterial\.userData\.fv3DepthClass/, f);
   assert.match(read('lib/graphics/loadWarm.ts'), /if\(!W\|\|o\.isBatchedMesh\)return null;if\(fv3Dep&&fv3ClassOf\(o as never\)\)return null;/, 'loadWarm skips class twins only with dep');
   assert.match(read('lib/graphics/loadWarm.ts'), /const fv3Dep=fv3On\('dep'\);/);
