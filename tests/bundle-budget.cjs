@@ -47,7 +47,15 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    the title's islandWarm chunk +2.7 raw / +0.8 gzip (firstVisit3.ts classes used by loadWarm, startPointNow). */
 /* Dec 7 2026 (welcome-freeze): gzip 2662 -> 2664 KB (measured 2662 / 7628 in .next-welcome vs rc-26 2661 / 7627: +1 KB = lib/town/welcomeWarm.ts
    + Town's first-ever warm call; the stage warm itself lives in the CharacterPreview chunk, loaded by a dynamic import). Raw unchanged. */
-const JS_GZIP_BUDGET_KB=2667,JS_RAW_BUDGET_KB=7643;
+/* Dec 8 2026 (rc-28 = push 27 + welcome-freeze, then a TRIM): merged 2667 / 7641 KB (welcome-freeze +0.4 gzip); trimmed to 2658 / 7617
+   measured in .next-rc28 (-8.6 gzip / -24 raw): the 383 pocket-bridge rows are a lazy chunk in the browser (lib/town/pocketBridges.ts;
+   Node keeps them synchronous), lib/town/arrivePrep.ts (lag_stadpre / beachpre / stationpre, DARK) and lib/town/fps60.ts + fps60Badge.ts
+   (lag_fps60, DARK) load only with their switch on (arriveLazy.ts, fps60Lazy.ts; tests/bundle-trim.cjs). Budget = measured + 3 KB:
+   gzip 2667 -> 2661, raw 7643 -> 7620. RULE: a raise needs a trim attempt first: build with FI_SRCMAP=1 (next.config.mjs), list the
+   top modules of the JS before the first frame (_recovery-nov20/rc-28/analyze.cjs) and move out what the first frame does not need;
+   raise only by what is left, with the table in the hand-back. Left after rc-28 (RC-28-DEC8.md): crMathProbe.ts 4.2 gzip (image-mode
+   build start), lastSpot.ts 1.5 (frame-0 resume), Icon / DoneButton / hasProgress duplicated in two first-frame chunks (~2.7). */
+const JS_GZIP_BUDGET_KB=2661,JS_RAW_BUDGET_KB=7620;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
