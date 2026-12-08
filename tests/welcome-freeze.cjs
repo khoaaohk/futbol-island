@@ -140,7 +140,7 @@ ok('welcome2: the paced warm (CharacterPreview) uses calm rAF frames, polls isRe
 });
 ok('welcome2: Town wiring (=3 only): warm after town:frame0-end with the island-busy probe; open via whenWelcomeReady3 with the calm probe',()=>{
  const s=read('components/Town.tsx');
- assert.match(s,/bootMark\('town:frame0-end'\);if\(welcomePaced\(\)\)\{welcomeBusy\.current=\(\)=>rooftop\.state\.falling\|\|rooftop\.state\.air\|\|rooftop\.jump\.active\?'air':rideRef\.current==='jetpack'\?'jetpack'/);
+ assert.match(s,/beacon\(flSummary\(\)\);\/\*[^*]*\*\/if\(welcomePaced\(\)\)\{welcomeBusy\.current=\(\)=>rooftop\.state\.falling\|\|rooftop\.state\.air\|\|rooftop\.jump\.active\?'air':rideRef\.current==='jetpack'\?'jetpack'/);
  assert.match(s,/welcomeAfterFrame0\(\(\)=>!!linkLate\?\.pending\(\)\|\|\(loadWarmStats\(\)\?\.inFlight\?\?0\)>0\)/);
  assert.match(s,/if\(welcomePaced\(\)\)return whenWelcomeReady3\(\(\)=>setOnboardingOpen\(true\),\(\)=>welcomeCalm\.current\(\),undefined,\(\)=>welcomePrompt\.current\(\)\);/);
  assert.match(s,/welcomeCalm\.current=\(\)=>welcomeBusy\.current\(\)\|\|\(Object\.entries\(\{conversationOpen,arcadeOpen,storeOpen,shopOpen,museumOpen,learningOpen,coachesOpen,ferryOpen,fishingOpen,customizerOpen,settingsOpen,konbiniDoor/);assert.match(s,/welcomePrompt\.current=\(\)=>!!nearbyNpcRef\.current&&hudFocus==='talk'/);
