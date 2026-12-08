@@ -121,14 +121,24 @@ export const GAMES_LEAD_CLIP='matchmix';
  *  and not an arcade"): the main island game on a phone, a 7v7 match with the touch controls; captured at 390 x 844 on the preview. */
 export const GAMES_HERO_PHONE={src:'/games/shots/island-phone-7v7.webp',w:480,h:1039,alt:'Futbol Island on a phone: a 7v7 match on the island, the player in gold dribbling toward goal with the joystick and the Go! button on screen'};
 export const islandClips=()=>ISLAND_DEFS.map(clip).filter((c):c is GameClip=>!!c);
-/** Island stills (from the same takes), shown in the gallery between the clips. */
-export function islandStills():GameShot[]{
+/** Island stills (from the same takes), shown in the gallery between the clips. Each carries the key of the clip it was taken from. */
+export type IslandShot=GameShot&{key:string};
+export function islandStills():IslandShot[]{
  const words:Record<string,[string,string][]>={walk:[['Futbol Island on foot: the town square with its shops and benches','The town square'],['A path through the town toward the arcade building','On the way to the arcade']],
   stadium:[['The stadium plaza on the west coast, with the Welcome to the stadium banner','The stadium plaza'],['The stands of the stadium seen from the plaza','The stands']],
   fishing:[['The bite flash: something has taken the bait','A bite!'],['An octopus pulled up next to the ferry dock','Reeling in'],['The trophy card for an octopus caught at the pier','A trophy card for the catch']],
   fly:[['Looking down on the island town from the jetpack','From the jetpack'],['Flying out over the sea toward something shimmering in the water','Out over the sea']],
   room:[['The arcade room at night with its glowing game machines','The arcade room']]};
- return Object.entries(words).flatMap(([k,ws])=>(MEDIA.shots[k]??[]).slice(0,ws.length).map((s,i)=>({src:`${SHOTS_DIR}/${s.file}`,w:s.w,h:s.h,alt:ws[i][0],caption:ws[i][1]})));
+ return Object.entries(words).flatMap(([k,ws])=>(MEDIA.shots[k]??[]).slice(0,ws.length).map((s,i)=>({key:k,src:`${SHOTS_DIR}/${s.file}`,w:s.w,h:s.h,alt:ws[i][0],caption:ws[i][1]})));
+}
+/** Dec 8 2026 ("Inside the island" pairing fix): the gallery's items in their shown order. The clips keep ISLAND_DEFS' order and each
+ *  clip is followed by ITS OWN stills (matched by key: until today the stills were dealt out by index, so the stadium's stands sat
+ *  under the fishing clip). Stills whose clip is not shown (the skipped lead clip, or a clip without a file) keep their order at the
+ *  end. Tested by tests/games-island-gallery.cjs. */
+export type IslandGalleryItem={c:GameClip}|{s:IslandShot};
+export function islandGalleryItems(skip?:string):IslandGalleryItem[]{
+ const clips=islandClips().filter(c=>c.key!==skip),stills=islandStills(),shown=new Set(clips.map(c=>c.key));
+ return [...clips.flatMap(c=>[{c},...stills.filter(s=>s.key===c.key).map(s=>({s}))]),...stills.filter(s=>!shown.has(s.key)).map(s=>({s}))];
 }
 /** Nov 18 2026 (Search Console: "Video isn't on a watch page"): these clips are supporting media here; each one's VideoObject
  *  and video sitemap entry live on its own watch page, /videos/<slug> (lib/site/videos.ts). */

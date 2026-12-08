@@ -4,26 +4,26 @@
    "w": 720,
    "h": 406,
    "seconds": 7.8,
-   "mp4": 171535,
-   "webm": 149786,
+   "mp4": 312716,
+   "webm": 352793,
    "src": "learn/video/wide_museum.mp4",
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 16832
+    "bytes": 58682
    }
   },
   "match": {
    "w": 720,
    "h": 406,
    "seconds": 8,
-   "mp4": 291528,
-   "webm": 357344,
-   "src": "learn/video/slide_beachmatch.mp4",
+   "mp4": 312533,
+   "webm": 416711,
+   "src": "learn/video/slide_beachmatch_m.mp4",
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 12892
+    "bytes": 21438
    }
   },
   "matchmix": {
@@ -57,13 +57,13 @@
    "w": 720,
    "h": 406,
    "seconds": 8,
-   "mp4": 238156,
-   "webm": 350105,
+   "mp4": 290587,
+   "webm": 525062,
    "src": "learn/video/wide_multiplayer.mp4",
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 45396
+    "bytes": 90464
    }
   },
   "kitrush": {
@@ -189,13 +189,14 @@
   "fishing": {
    "w": 720,
    "h": 406,
-   "seconds": 10,
-   "mp4": 516137,
-   "webm": 663480,
+   "seconds": 7.9,
+   "mp4": 205608,
+   "webm": 305871,
+   "src": "learn/video/wide_fishing.mp4",
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 39578
+    "bytes": 65398
    }
   },
   "room": {
@@ -507,7 +508,7 @@
     "file": "walk-1.webp",
     "w": 960,
     "h": 540,
-    "bytes": 47316
+    "bytes": 97320
    },
    {
     "file": "walk-2.webp",
@@ -549,7 +550,7 @@
     "file": "fishing-1.webp",
     "w": 960,
     "h": 540,
-    "bytes": 39578
+    "bytes": 66368
    },
    {
     "file": "fishing-2.webp",

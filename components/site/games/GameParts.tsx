@@ -1,7 +1,7 @@
 import Breadcrumbs from '@/components/site/Breadcrumbs';
 import {allShots,gameById,GAME_ALSO,GAME_FACTS,GAME_KIND,andList,GAME_NAMES,GAMES_NAMES,GAMES_PATH,gameTypeAnchor,gameTypeOf,gameTypes,type GameId,type GamePage,type GameShot} from '@/lib/site/games';
 import {DataTable,LinkList,Section} from '@/lib/site/GuideParts';
-import {GAMES_HERO_PHONE,GAMES_LEAD_CLIP,gameClip,gameStills,islandClips,islandStills,type GameClip} from '@/lib/site/gameMedia';
+import {GAMES_HERO_PHONE,GAMES_LEAD_CLIP,gameClip,gameStills,islandClips,islandGalleryItems,islandStills,type GameClip} from '@/lib/site/gameMedia';
 import LoopClip from './LoopClip';
 import {posterSrcSet} from '@/lib/site/learnMedia';
 import {watchPathFor} from '@/lib/site/videos';
@@ -141,9 +141,7 @@ export function IslandBand({title,lines,note}:{title:string;lines:readonly strin
 }
 /** "Inside the island": the island game's clips and stills in one row that swipes sideways (scroll snap, no script). */
 export function IslandGallery({skip}:{skip?:string}={}){
- const clips=islandClips().filter(c=>c.key!==skip),stills=islandStills();
- const items:({c:GameClip}|{s:GameShot})[]=[];clips.forEach((c,i)=>{items.push({c});if(stills[i])items.push({s:stills[i]});});
- stills.slice(clips.length).forEach(s=>items.push({s}));
+ const items=islandGalleryItems(skip);/* Dec 8 2026: each still sits with its own clip (by key, lib/site/gameMedia.ts) */
  return <ul className={g.gallery} aria-label="Pictures and clips from the island">
   {items.map(x=>'c' in x?<li key={x.c.key}><ClipFigure c={x.c}/></li>:<li key={x.s.src}><Shot s={x.s}/></li>)}
  </ul>;
