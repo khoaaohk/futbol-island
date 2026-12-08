@@ -57,6 +57,7 @@ ok('wiring: every caller is behind poOn / lagOn(primeorder); the gate path witho
   const lw = read('lib/graphics/loadWarm.ts');
   assert.match(lw, /if\(poIssueBlocked\(\)\)return;/); assert.match(lw, /const it=qA\.shift\(\)\?\?\(poTierAOnly\(\)\?undefined:nextB\(\)\);/);
   assert.match(read('lib/town/islandWarm.ts'), /lw=installLoadWarm\(renderer\);if\(poOn\('log'\)\)poInstallTap\(renderer\);/);
+  assert.match(read('lib/town/islandWarm.ts'), /bootMark\('warm:upload-start'\);if\(lagOn\('primeorder'\)\)poTownPhase\(true\);/);
 });
 ok('upload slices unchanged (planUploadSlices) and a 4 MB budget only cuts finer', () => {
   const code = ts.transpileModule(read('lib/graphics/uploadBudget.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;

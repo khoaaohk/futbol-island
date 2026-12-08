@@ -12,8 +12,9 @@ import * as T from 'three';import {lagOn} from '../lagSwitches';
  *          view + 120 m ring) is uploaded after frame 0, PO_DRIP_BYTES per calm frame. three uploads any texture at its first draw, so a
  *          texture frame 0 needs is never missing (frame 0's pixels cannot change), at worst it is uploaded in that draw as before the gate.
  *  - mix : Town's upload gate slices of PO_SLICE_BYTES (4 MB) instead of 12 MB: smaller batches between card frames.
- *  - lwq : from Town's scene build to frame 0 the load warm issues tier A only (tier B / class-a title leftovers wait until play):
- *          no compile that frame 0 does not draw is queued in front of the prime's first draws.
+ *  - lwq : from the warm's upload gate (after the packs: CPU / GPU time, no longer network time) to frame 0 the load warm issues tier A
+ *          only (tier B / class-a title leftovers wait until play): no compile frame 0 does not draw is queued in front of the prime's first
+ *          draws (Mac inventory, live build: 22-32 programs linked between the warm gate and frame 0 that frame 0 never draws).
  *  - ord : prime 1's frame (the first sync point after the gates) issues no new load-warm link (polls still run): no compile is issued
  *          right in front of its first draws; the next card frame issues as before.
  * Off: nothing here is called (every caller checks poOn first). */
@@ -35,7 +36,7 @@ export function poBeacon(fn:(s:string)=>void):void{beaconFn=fn;}
 
 // ---- lwq / ord: the load warm's issue rules (read by lib/graphics/loadWarm.ts issueRound; both false when off) ----
 let townPhase=false,noIssue=false;
-/** lwq: Town's scene build started (true) / frame 0 drawn (false). */
+/** lwq: the warm's upload gate / Town's renderer (true) / frame 0 drawn (false). */
 export function poTownPhase(on:boolean):void{townPhase=on&&poOn('lwq');}
 /** True while the load warm may issue tier A only (lwq, Town's build -> frame 0). */
 export function poTierAOnly():boolean{return townPhase;}

@@ -1,6 +1,6 @@
 import {startPointNow} from './lastSpot';
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
-import {lagOn} from '../lagSwitches';import {poOn,poInstallTap} from '../graphics/primeOrder';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
+import {lagOn} from '../lagSwitches';import {poOn,poInstallTap,poTownPhase} from '../graphics/primeOrder';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {gashaponGlassMaterial} from '@/lib/graphics/gashaponMesh';import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
@@ -189,7 +189,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
    // behind a WebGL2 fence (nothing new until the GPU has drained the previous frame's), instead of one slice per 60 ms preload gate.
    // Slices on the title (idle) stay one per gate (no rAF on the title); a Play mid-way switches the rest to paced frames.
    const paceOk=flOn('pace')&&typeof window!=='undefined',pb=flFast()?PACE_DESKTOP:PACE_PHONE;
-   const gate=createUploadGate(r,r.render,sc,null,startPointNow()/* lastspot: the decided start (resume spot or the square) */,{textures:false,view:null},paceOk?paceSliceBytes(pb):undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');
+   const gate=createUploadGate(r,r.render,sc,null,startPointNow()/* lastspot: the decided start (resume spot or the square) */,{textures:false,view:null},paceOk?paceSliceBytes(pb):undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');if(lagOn('primeorder'))poTownPhase(true);/* prime-order lwq: tier A only from the warm gate to frame 0 (off: skipped) */
    while(gate.pending()){
     if(paceOk&&!paceIdle()){let fence:ReturnType<typeof webglFence>=null;try{fence=webglFence(r.getContext());}catch{fence=null;}
      yield runPaced(gate,pb,{now:()=>performance.now(),frame:fn=>{requestAnimationFrame(()=>fn());},fence,cancelled:()=>currentPhase()!=='compiling',onFrame:()=>{progStep();slices++;}})
