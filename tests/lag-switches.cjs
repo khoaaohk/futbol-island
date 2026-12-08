@@ -71,7 +71,7 @@ ok('wiring: each fix sits behind its switch',()=>{
  const gate=read('lib/graphics/hiddenTransformGate.ts'),icon=read('components/Icon.tsx'),cust=read('components/CharacterCustomizer.tsx'),bp=read('components/Backpack.tsx');
  assert.match(gate,/prune=lagOn\('static'\),shvis=lagOn\('shvis'\),cull=lagOn\('cull'\)/);assert.match(gate,/\(prune\|\|shvis\|\|cull\)&&originalScene===T\.Object3D\.prototype\.updateMatrixWorld\?createStaticTransforms/);
  assert.match(gate,/if\(statics\)statics\.walk\(force,originalScene\);else originalScene\.call\(this,force\);/);assert.match(town,/createHiddenTransformGate\(scene,renderer\)/);
- assert.match(icon,/export const Icon = lagOn\('panels'\) \? memo\(IconSvg\) : IconSvg;/);
+ assert.match(icon,/export const Icon = panelsOn\(\) \? memo\(IconSvg\) : IconSvg;/);/* asset-stable2: lib/lagPanels.ts (no lagSwitches import on marketing pages) */
  assert.match(cust,/keepBackpack=lagOn\('panels'\)&&\(backpackKept\|\|view==='backpack'\)/);assert.match(cust,/view==='backpack'\?\(keepBackpack\?null:<Backpack active=/);
  assert.match(bp,/style=\{hidden\?\{display:'none'\}:undefined\}/);assert.match(bp,/if\(wasHidden\.current&&!h\)\{setFilter\('all'\);setAllCards\(false\);setStatus\(''\);setFresh\(new Set\(\)\);setShows/);
  // Dec 2 (LAG-RIGS-DEC2): the Look preview stage is kept between openings (lag_lookkeep); off = built and disposed per opening as before
