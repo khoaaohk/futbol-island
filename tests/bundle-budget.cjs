@@ -45,6 +45,8 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    push 26 2661 / 7627). Trimmed first: fv3Early.ts (title depth warm) is now its own chunk loaded only under lag_fv3 (-1 gzip / -3 raw). Left:
    Town's chunk +9 KB raw / +3.4 gzip (lastSpot.ts decision + saver + hold, Town's resume / ring / fallback lines, fv3 dep / room hooks),
    the title's islandWarm chunk +2.7 raw / +0.8 gzip (firstVisit3.ts classes used by loadWarm, startPointNow). */
+/* Dec 7 2026 (welcome-freeze): gzip 2662 -> 2664 KB (measured 2662 / 7628 in .next-welcome vs rc-26 2661 / 7627: +1 KB = lib/town/welcomeWarm.ts
+   + Town's first-ever warm call; the stage warm itself lives in the CharacterPreview chunk, loaded by a dynamic import). Raw unchanged. */
 const JS_GZIP_BUDGET_KB=2667,JS_RAW_BUDGET_KB=7643;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';

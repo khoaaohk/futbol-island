@@ -48,7 +48,7 @@ ok('defence in depth: stepUpSharp() itself is a no-op on the XS class (a direct 
  assert.equal(Q.phoneRatioCap({crash:0,resumed:false,pinned:false,stepped:true,blocked:false,noStep:false}),Infinity);});
 ok('pins: lagSwitches entry, Town beacon before the step, load-beacon keeps px: lines late',()=>{
  const L=fs.readFileSync(path.join(ROOT,'lib/lagSwitches.ts'),'utf8'),T=fs.readFileSync(path.join(ROOT,'components/Town.tsx'),'utf8'),B=fs.readFileSync(path.join(ROOT,'lib/loadBeacon.ts'),'utf8');
- assert.match(L,/\|'nostepup';/);assert.match(L,/nostepup:'1'\};/);
+ assert.match(L,/\|'nostepup'(;|\|)/);assert.match(L,/nostepup:'1'\};/);
  assert.match(T,/&&stepUpAllowed\(\)\)\{clearInterval\(stepTimer\);if\(noStepUpOn\(\)\)\{beacon\('px:nostepup'\);return;\}/);
  assert.match(B,/\^\(warm\|gov\|px\|/,'px: lines are late-kept');});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('xs-nostepup: all ok');

@@ -59,7 +59,12 @@ export type ComicPreviewOpts={
 };
 export type ComicPreviewLook={hemi:T.HemisphereLight|null;key:T.DirectionalLight|null;rim:T.DirectionalLight|null;ground:T.Mesh|null;plinth:T.Group|null;
  /** True when the last frame went through the ink pass. */
- readonly pass:boolean;dispose():void};
+ readonly pass:boolean;
+ /** welcome-freeze (Dec 7 2026): compile (never draw) `s`'s programs exactly as the next `render(s, camera)` will make them: with the ink
+  *  pass on, into the pass's own target (created here at 1x1; the first draw resizes it) plus the composite; otherwise straight. Programs
+  *  link in the background with KHR_parallel_shader_compile; nothing here reads a link status. */
+ warmCompile(s:T.Object3D,camera:T.Camera):void;
+ dispose():void};
 /** Studio light strengths as shares of the look's Day sun. The island's sun rakes across a walking bean; a studio key meets the
  *  subject head on, so it runs a little under the island's sun (whites stay white, a kit is not washed out). */
 export const STUDIO={key:.9,rim:.3} as const;
@@ -118,14 +123,14 @@ export function installComicPreviewLook(renderer:T.WebGLRenderer,scene:T.Object3
   const quad=new T.Mesh(geo,mat);quad.frustumCulled=false;quadScene.add(quad);
  }
  const vp=new T.Vector4();
+ // as the island's target: flagged XR so every program writes the finished picture (tone curve + sRGB) into plain RGBA8
+ const makeTarget=(w:number,h:number)=>{const t=new T.WebGLRenderTarget(w,h,{samples:smooth?0:4,depthBuffer:true,colorSpace:T.SRGBColorSpace});t.texture.internalFormat='RGBA8';
+  (t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;t.depthTexture=new T.DepthTexture(w,h,T.FloatType);COMIC_PREVIEW_STATS.targets++;return t;};
  const render=(s:T.Object3D,camera:T.Camera)=>{
   const cam=camera as T.PerspectiveCamera;
   if(!mat||!passOn||renderer.getRenderTarget()!==null||!cam.isPerspectiveCamera||!(s as T.Scene).isScene||s===quadScene){drew=false;if(renderer.getRenderTarget()===null)COMIC_PREVIEW_STATS.directFrames++;return inner(s,camera);}
   renderer.getCurrentViewport(vp);const w=Math.max(1,vp.z|0),h=Math.max(1,vp.w|0);
-  if(!target){
-   // as the island's target: flagged XR so every program writes the finished picture (tone curve + sRGB) into plain RGBA8
-   target=new T.WebGLRenderTarget(w,h,{samples:smooth?0:4,depthBuffer:true,colorSpace:T.SRGBColorSpace});target.texture.internalFormat='RGBA8';
-   (target as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;target.depthTexture=new T.DepthTexture(w,h,T.FloatType);COMIC_PREVIEW_STATS.targets++;}
+  if(!target)target=makeTarget(w,h);
   else if(target.width!==w||target.height!==h)target.setSize(w,h);
   renderer.setRenderTarget(target);inner(s,camera);const calls=renderer.info.render.calls,tris=renderer.info.render.triangles;renderer.setRenderTarget(null);
   const u=mat.uniforms,ratio=renderer.getPixelRatio(),cssH=opts.height?.()||renderer.domElement.clientHeight||h/ratio;
@@ -138,6 +143,10 @@ export function installComicPreviewLook(renderer:T.WebGLRenderer,scene:T.Object3
  renderer.compile=withLook(renderer.compile.bind(renderer)) as typeof renderer.compile;
  COMIC_PREVIEW_STATS.installs++;COMIC_PREVIEW_STATS.live++;
  const look:ComicPreviewLook={hemi:lights?.hemi??null,key:lights?.key??null,rim:lights?.rim??null,ground,plinth:plinth?.group??null,get pass(){return drew;},
+  warmCompile(s,camera){if(disposed)return;const prev=renderer.getRenderTarget();
+   try{if(mat&&passOn&&(camera as T.PerspectiveCamera).isPerspectiveCamera&&(s as T.Scene).isScene){if(!target)target=makeTarget(1,1);renderer.setRenderTarget(target);renderer.compile(s,camera);renderer.setRenderTarget(null);renderer.compile(quadScene!,quadCam!);}
+    else renderer.compile(s,camera);}
+   finally{if(renderer.getRenderTarget()!==prev)renderer.setRenderTarget(prev);}},
   dispose(){if(disposed)return;disposed=true;COMIC_PREVIEW_STATS.live--;hooked.delete(renderer);unsub?.();renderer.render=ownRender;renderer.compile=ownCompile;
    target?.depthTexture?.dispose();target?.dispose();target=null;geo?.dispose();mat?.dispose();
    for(const l of lights?.made??[]){l.removeFromParent();l.dispose();}
