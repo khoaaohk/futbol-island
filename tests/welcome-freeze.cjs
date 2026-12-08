@@ -18,7 +18,7 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
 // ── 1. switches ──
 ok('lag switches: welcomeprep DARK since rc-28b (=1 / =2 on, lag=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
  globalThis.window=undefined;const L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
- assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),false);
+ assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),false);
  assert.equal(L.lagOn('welcomewarm',''),false);assert.equal(L.lagOn('welcomewarm','?lag_welcomewarm=1'),true);assert.equal(L.lagOn('welcomewarm','?lag=0&lag_welcomewarm=1'),false);
  assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&L.LAG_DEFAULT_OFF.includes('welcomeprep'));
 });
@@ -65,7 +65,7 @@ ok('CharacterPreview: the welcome takes the warmed stage first; a warmed stage k
  assert.match(s,/warmed=takeWarm\(\),s=warmed\?\?\(keep\?takeKept\(\):null\)\?\?buildStage\(\)/);
  assert.match(s,/if\(warmedKey\)\{if\(JSON\.stringify\(stageIO\.appearance\.current\)!==warmedKey\)needsAppearance=true;else if\(comic\)host\.dataset\.comicTone=stageIO\.appearance\.current\.character!=='female'\?'sky':'coral';warmedKey='';\}/,'a warmed stage still sets the host tone (coral for female: shot diff Dec 7)');
  assert.match(s,/WARM_KEEP_MS/);assert.match(s,/visibilitychange',warmHidden/,'released when hidden / unused');
- assert.match(s,/wl:ready \$\{r\.ms\} p\$\{r\.programs\} t\$\{r\.textures\}/);assert.match(s,/wl:open \$\{warmed\?st\.state:'cold'\}/);
+ assert.match(s,/wl:ready \$\{r\.ms\} p\$\{r\.programs\} t\$\{r\.textures\}/);assert.match(s,/\$\{pacedWarm\?'wl:take':'wl:open'\} \$\{warmed\?st\.state:'cold'\}/);
 });
 ok('comicPreviewLook.warmCompile: compiles into the pass target (XR-flagged, as the draw) + the composite; straight when the pass is off',()=>{
  const s=read('lib/graphics/comicPreviewLook.ts'),w=s.slice(s.indexOf('warmCompile(s,camera){'),s.indexOf('dispose(){if(disposed)return;disposed=true;COMIC_PREVIEW_STATS.live--'));
@@ -83,10 +83,67 @@ ok('Town: first-ever sessions start the warm with the loaded look; the open wait
  assert.match(s,/setCustomization\(value\);\s*\/\*[^*]*\*\/if\(!returningFromArcade&&shouldShowIslandOnboarding\(\)\)startWelcomeWarm\(value\);/);
  assert.match(s,/if\(!lagOn\('welcomewarm'\)\)\{setOnboardingOpen\(true\);return;\}return whenWelcomeWarm\(\(\)=>setOnboardingOpen\(true\)\);/);
 });
-ok('IslandOnboarding: the Spend step ball uses the baked picture only with lag_welcomewarm',()=>{
+ok('IslandOnboarding: the Spend step ball uses the baked picture only with lag_welcomewarm or lag_welcomeprep=3',()=>{
  const s=read('components/IslandOnboarding.tsx');
- assert.match(s,/const atlasGear=lagOn\('welcomewarm'\)&&!!vendingBallPicture\(GEAR_BALL\);/);
+ assert.match(s,/const atlasGear=welcomeBakedBall\(\)&&!!vendingBallPicture\(GEAR_BALL\);/);
+ assert.match(read('lib/town/welcomeWarm.ts'),/export function welcomeBakedBall\(\):boolean\{return lagOn\('welcomewarm'\)\|\|welcomePaced\(\);\}/);
  assert.match(s,/useStorePreviews\(open&&step===LEARN_STEP&&!atlasGear,GEAR_BALL\)/);
+});
+
+// ── 5. welcome2 (Dec 8 2026, lag_welcomeprep=3, DARK; WELCOME2-DEC8.md) ──
+function warm3({level='3',on=true}={}){
+ const marks=[],paced=[],old=[];let state='idle',busyArg=null;
+ const fake={prewarmCharacterPreview:()=>old.push(1),prewarmCharacterPreviewPaced:(get,b,busy)=>{paced.push(get());busyArg=busy;state='busy';b('wl:warm');},characterPreviewWarm:()=>({state,since:0,onSettled(){return()=>{};}})};
+ const M=tsLoad('lib/town/welcomeWarm.ts',{'@/lib/lagSwitches':{lagOn:n=>n==='welcomeprep'?on:false,lagLevel:n=>n==='welcomeprep'?level:null},'@/lib/boot/perfMarks':{bootMark:s=>marks.push(s)},'@/components/CharacterPreview':fake});
+ return {M,marks,paced,old,set:s=>{state=s;},busy:()=>busyArg};
+}
+ok('welcome2 =3: nothing starts before frame 0 (armed only); the paced warm starts at welcomeAfterFrame0, once',async()=>{
+ const a=warm3();const v={character:'male'};a.M.startWelcomeWarm(v);await tick(5);assert.equal(a.paced.length+a.old.length,0,'nothing before frame 0');
+ a.M.welcomeAfterFrame0(()=>false);a.M.welcomeAfterFrame0(()=>false);await tick(5);assert.deepEqual(a.paced,[v]);assert.equal(a.old.length,0);
+ assert.equal(typeof a.busy(),'function');assert.equal(a.busy()(),false);
+});
+ok('welcome2 =3: frame 0 without an armed warm (returning player / switch off / =1) starts nothing',async()=>{
+ const a=warm3();a.M.welcomeAfterFrame0(()=>false);await tick(5);assert.equal(a.paced.length,0);
+ const b=warm3({level:'1'});b.M.startWelcomeWarm({});b.M.welcomeAfterFrame0(()=>false);await tick(5);assert.equal(b.paced.length,0);assert.equal(b.old.length,1,'=1 keeps the old warm');
+ const c=warm3({level:null,on:false});c.M.startWelcomeWarm({});c.M.welcomeAfterFrame0(()=>false);await tick(5);assert.equal(c.paced.length+c.old.length,0,'default: nothing');
+ assert.equal(c.M.welcomePaced(),false);assert.equal(c.M.welcomeBakedBall(),false,'default keeps the 3D ball');assert.equal(a.M.welcomePaced(),true);assert.equal(a.M.welcomeBakedBall(),true);
+});
+ok('welcome2 =3: the welcome opens on wl:ready, only at a calm moment (wl:open ready <ms after f0>)',async()=>{
+ const a=warm3();a.M.startWelcomeWarm({});let n=0,calm=false;const stop=a.M.whenWelcomeReady3(()=>n++,()=>calm,5000);
+ await tick(250);assert.equal(n,0,'before frame 0');a.M.welcomeAfterFrame0(()=>false);await tick(250);assert.equal(n,0,'warm busy');
+ a.set('ready');await tick(450);assert.equal(n,0,'not calm (mid-air / room / prompt)');calm=true;await tick(450);assert.equal(n,1);
+ assert.ok(a.marks.some(m=>/^wl:open ready \d+$/.test(m)),a.marks.join());await tick(450);assert.equal(n,1,'once');stop();
+});
+ok('welcome2 =3: the cap opens it (wl:open cap) when the warm is slow; a failed warm opens it too; none = at once',async()=>{
+ const a=warm3();a.M.startWelcomeWarm({});a.M.welcomeAfterFrame0(()=>false);await tick(5);let n=0;a.M.whenWelcomeReady3(()=>n++,()=>true,300);
+ await tick(150);assert.equal(n,0);await tick(500);assert.equal(n,1);assert.ok(a.marks.some(m=>/^wl:open cap \d+$/.test(m)));
+ const b=warm3();b.M.startWelcomeWarm({});b.M.welcomeAfterFrame0(()=>false);await tick(5);b.set('failed');let m=0;b.M.whenWelcomeReady3(()=>m++,()=>true);await tick(30);assert.equal(m,1);assert.ok(b.marks.some(x=>/^wl:open failed/.test(x)));
+ const c=warm3();let k=0;c.M.whenWelcomeReady3(()=>k++,()=>true);assert.equal(k,1);assert.ok(c.marks.some(x=>/^wl:open none/.test(x)));
+});
+ok('welcome2: the paced warm (CharacterPreview) uses calm rAF frames, polls isReady only, <= 2 programs in flight, 1-2 uploads a step',()=>{
+ const s=read('components/CharacterPreview.tsx'),w=s.slice(s.indexOf('const warmPaced=('),s.indexOf('self={attach,detach,dispose,warm,warmPaced'));
+ const sch=s.slice(s.indexOf('export function prewarmCharacterPreviewPaced'),s.indexOf('/** The warm\'s state'));
+ assert.ok(w.length>800&&sch.length>500);
+ assert.doesNotMatch(w+sch,/getProgramParameter|getProgramInfoLog|getShaderParameter|checkShaderErrors/);
+ assert.match(w,/isReady\(\)/);assert.match(w,/'no-khr'/);assert.match(s,/PACED_INFLIGHT=2,PACED_TEX=2,PACED_STEP_MS=8/);
+ assert.match(w,/if\(pending\(\)\)return 'wait';/);assert.match(w,/comic\.warmCompilePart\(part,camera,scene\)/);assert.match(w,/depthTwins\(turntable\)/);assert.match(w,/setRenderTarget\(rt\)/);
+ assert.match(w,/renderer\.initTexture/);assert.match(w,/p\.getUniforms\(\);p\.getAttributes\(\);/);
+ assert.match(sch,/gap>PACED_LONG_MS\|\|busy\|\|document\.hidden/);assert.match(s,/PACED_LONG_MS=50/);assert.match(sch,/requestAnimationFrame\(frame\)/);
+ assert.match(sch,/wl:steps \$\{steps\} m\$\{Math\.round\(max\)\} k\$\{skips\}/);
+ // order: setup -> compile -> links -> upload -> use -> draw
+ const at=k=>w.indexOf(`if(phase==='${k}')`);assert.ok(at('setup')<at('compile')&&at('compile')<at('links')&&at('links')<at('upload')&&at('upload')<at('use'));
+});
+ok('welcome2: Town wiring (=3 only): warm after town:frame0-end with the island-busy probe; open via whenWelcomeReady3 with the calm probe',()=>{
+ const s=read('components/Town.tsx');
+ assert.match(s,/bootMark\('town:frame0-end'\);if\(welcomePaced\(\)\)\{welcomeBusy\.current=\(\)=>rooftop\.state\.falling\|\|rooftop\.state\.air\|\|rooftop\.jump\.active\|\|rideRef\.current==='jetpack'/);
+ assert.match(s,/welcomeAfterFrame0\(\(\)=>!!linkLate\?\.pending\(\)\|\|\(loadWarmStats\(\)\?\.inFlight\?\?0\)>0\)/);
+ assert.match(s,/if\(welcomePaced\(\)\)return whenWelcomeReady3\(\(\)=>setOnboardingOpen\(true\),\(\)=>welcomeCalm\.current\(\)\);/);
+ assert.match(s,/welcomeCalm\.current=\(\)=>!\(welcomeBusy\.current\(\)\|\|nearbyNpcRef\.current\|\|conversationOpen\|\|arcadeOpen/);
+});
+ok('comicPreviewLook.warmCompilePart: one part into the pass target (as warmCompile), null = the composite',()=>{
+ const s=read('lib/graphics/comicPreviewLook.ts'),w=s.slice(s.indexOf('warmCompilePart(part,camera,scene){'),s.indexOf('dispose(){if(disposed)return;disposed=true;COMIC_PREVIEW_STATS.live--'));
+ assert.match(w,/if\(!part\)\{if\(pass\)\{renderer\.setRenderTarget\(null\);try\{renderer\.compile\(quadScene!,quadCam!\);\}/);
+ assert.match(w,/if\(pass\)\{if\(!target\)target=makeTarget\(1,1\);renderer\.setRenderTarget\(target\);\}renderer\.compile\(holder,camera,scene\);/);
 });
 
 Promise.all(pending).then(()=>{if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nwelcome-freeze: all ok');});

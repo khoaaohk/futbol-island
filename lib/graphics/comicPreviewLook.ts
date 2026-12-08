@@ -64,6 +64,9 @@ export type ComicPreviewLook={hemi:T.HemisphereLight|null;key:T.DirectionalLight
   *  pass on, into the pass's own target (created here at 1x1; the first draw resizes it) plus the composite; otherwise straight. Programs
   *  link in the background with KHR_parallel_shader_compile; nothing here reads a link status. */
  warmCompile(s:T.Object3D,camera:T.Camera):void;
+ /** welcome2 (lag_welcomeprep=3): ONE part of warmCompile: `part` (one object, compiled under `scene`'s lights exactly as warmCompile
+  *  compiles it: into the pass target when the pass is on), or null = the pass composite only. */
+ warmCompilePart(part:T.Object3D|null,camera:T.Camera,scene:T.Scene):void;
  dispose():void};
 /** Studio light strengths as shares of the look's Day sun. The island's sun rakes across a walking bean; a studio key meets the
  *  subject head on, so it runs a little under the island's sun (whites stay white, a kit is not washed out). */
@@ -147,6 +150,11 @@ export function installComicPreviewLook(renderer:T.WebGLRenderer,scene:T.Object3
    try{if(mat&&passOn&&(camera as T.PerspectiveCamera).isPerspectiveCamera&&(s as T.Scene).isScene){if(!target)target=makeTarget(1,1);renderer.setRenderTarget(target);renderer.compile(s,camera);renderer.setRenderTarget(null);renderer.compile(quadScene!,quadCam!);}
     else renderer.compile(s,camera);}
    finally{if(renderer.getRenderTarget()!==prev)renderer.setRenderTarget(prev);}},
+  warmCompilePart(part,camera,scene){if(disposed)return;const prev=renderer.getRenderTarget(),pass=!!mat&&passOn&&(camera as T.PerspectiveCamera).isPerspectiveCamera;
+   if(!part){if(pass){renderer.setRenderTarget(null);try{renderer.compile(quadScene!,quadCam!);}finally{renderer.setRenderTarget(prev);}}return;}
+   const holder=new T.Scene();holder.children=[part];/* not re-parented: compile only walks it */
+   try{if(pass){if(!target)target=makeTarget(1,1);renderer.setRenderTarget(target);}renderer.compile(holder,camera,scene);}
+   finally{holder.children=[];if(renderer.getRenderTarget()!==prev)renderer.setRenderTarget(prev);}},
   dispose(){if(disposed)return;disposed=true;COMIC_PREVIEW_STATS.live--;hooked.delete(renderer);unsub?.();renderer.render=ownRender;renderer.compile=ownCompile;
    target?.depthTexture?.dispose();target?.dispose();target=null;geo?.dispose();mat?.dispose();
    for(const l of lights?.made??[]){l.removeFromParent();l.dispose();}

@@ -19,7 +19,7 @@ import VendingProductArt from './VendingProductArt';
 import {CostumeHoodArt,FruitArt,HuntBallArt,JobsArt,TipBookArt} from './PocketArt';
 import {StorePreview,useStorePreviews} from './StorePreviews';
 import {STORE_ITEMS} from '@/lib/town/store';
-import {lagOn} from '@/lib/lagSwitches';
+import {welcomeBakedBall} from '@/lib/town/welcomeWarm';
 import {vendingBallPicture} from '@/lib/graphics/vendingProductArt';
 import {Icon} from './Icon';
 import MiniCard from './MiniCard';
@@ -86,7 +86,7 @@ export default function IslandOnboarding({open,onClose,value,onChange}:Props){
  const tall=step===0&&!save;
  // Same shelf snapshot the vending machine and Backpack show, rendered once when the Spend step opens (one short-lived renderer).
  // welcome-freeze (lag_welcomewarm, DARK): the Spend step's ball is the baked vending picture (2D canvas) instead of a second WebGL renderer
- const atlasGear=lagOn('welcomewarm')&&!!vendingBallPicture(GEAR_BALL);
+ const atlasGear=welcomeBakedBall()&&!!vendingBallPicture(GEAR_BALL);/* welcome2: also lag_welcomeprep=3 */
  const gear=useStorePreviews(open&&step===LEARN_STEP&&!atlasGear,GEAR_BALL);
  // Learning analytics (Oct 9 2026): the step a Skip happens on, Explore at the end, and each step shown (map increments only).
  const dismiss=()=>{

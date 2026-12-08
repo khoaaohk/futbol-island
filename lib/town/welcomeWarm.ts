@@ -12,13 +12,28 @@ import {bootMark} from '@/lib/boot/perfMarks';
  *   few per slice and draws it once off screen; the welcome's first opening takes the ready stage. Nothing the player sees changes.
  * - whenWelcomeWarm (DARK; `&lag_welcomewarm=1`): the welcome OPENS only when that warm has settled, at most WELCOME_WAIT_MS after it would
  *   have opened (the island keeps running meanwhile). Changes the welcome's timing: owner's call.
+ * - welcome2 (Dec 8 2026, DARK; `&lag_welcomeprep=3`; _recovery-nov20/WELCOME2-DEC8.md): the real XS showed that ANY warm during the load
+ *   queues behind / in front of the island's own compiles (prime1 2.1-2.5 -> 4.5-5.2 s, a 5 s loading-card frame). `=3` starts NOTHING
+ *   before frame 0: startWelcomeWarm only arms it; welcomeAfterFrame0 (Town, right after `town:frame0-end`) starts the PACED warm
+ *   (prewarmCharacterPreviewPaced: calm frames only, 1-2 programs in flight, 1-2 uploads a frame, first-use lookups one program a frame);
+ *   the island's own first-seconds work (late links / load warm) has priority for WELCOME3_BUSY_MS. whenWelcomeReady3: the welcome opens
+ *   when the warm is ready (`wl:open ready <ms after frame 0>`), at the latest WELCOME3_CAP_MS after frame 0 (`wl:open cap <ms>`),
+ *   and only at a calm moment (Town's `calm`: not mid-air / in a room / at an interaction prompt). The Spend step's ball uses the baked
+ *   picture (IslandOnboarding, welcomeBakedBall).
  */
 export const WELCOME_WAIT_MS=3000;
 type Mod=typeof import('@/components/CharacterPreview');
 let mod:Promise<Mod|null>|null=null,started=false;
+export const WELCOME3_CAP_MS=12_000,WELCOME3_BUSY_MS=8_000,WELCOME3_POLL_MS=200;
+/** `&lag_welcomeprep=3` (DARK): the warm starts after frame 0, paced; the welcome opens on `wl:ready` (cap 12 s after frame 0). */
+export function welcomePaced():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='3';}
+/** The Spend step's ball is the baked 2D picture (no third WebGL renderer): lag_welcomewarm, or lag_welcomeprep=3. */
+export function welcomeBakedBall():boolean{return lagOn('welcomewarm')||welcomePaced();}
+let armed:CharacterCustomization|null=null,f0At=0,loaded:Mod|null=null,importFailed=false;
 /** First-ever sessions only (the caller decides); once per page. */
 export function startWelcomeWarm(value:CharacterCustomization):void{
  if(started||!lagOn('welcomeprep'))return;started=true;
+ if(welcomePaced()){armed=value;return;}/* =3: nothing before frame 0 (welcomeAfterFrame0) */
  const draw=lagLevel('welcomeprep')!=='2';/* =2: compile + uploads only, no off-screen draw (an A/B for the phone) */
  mod=import('@/components/CharacterPreview').then(m=>{m.prewarmCharacterPreview(()=>value,bootMark,draw);return m;},()=>null);
 }
@@ -30,4 +45,25 @@ export function whenWelcomeWarm(open:()=>void,capMs=WELCOME_WAIT_MS):()=>void{
  if(!mod){go('none');return()=>{done=true;clearTimeout(cap);};}
  void mod.then(m=>{if(done)return;if(!m){go('none');return;}unsub=m.characterPreviewWarm().onSettled(()=>go(m.characterPreviewWarm().state));});
  return()=>{done=true;clearTimeout(cap);unsub();};
+}
+/** =3: Town calls this right after `town:frame0-end` (every session; a no-op unless startWelcomeWarm armed it). `islandBusy`: the
+ *  island's own first-seconds GPU work is still going (late links / load warm): the warm skips those frames for WELCOME3_BUSY_MS. */
+export function welcomeAfterFrame0(islandBusy:()=>boolean):void{
+ const value=armed;if(!value||f0At)return;armed=null;f0At=performance.now();
+ mod=import('@/components/CharacterPreview').then(m=>{loaded=m;m.prewarmCharacterPreviewPaced(()=>value,bootMark,()=>performance.now()-f0At<WELCOME3_BUSY_MS&&islandBusy());return m;},()=>{importFailed=true;return null;});
+}
+/** =3: calls `open` once the paced warm settled (ready / failed) or WELCOME3_CAP_MS after frame 0, and then only when `calm()` (the
+ *  player is standing or walking: not mid-air, not in a room, not at an interaction prompt). Opens at once when no warm was armed. */
+export function whenWelcomeReady3(open:()=>void,calm:()=>boolean,capMs=WELCOME3_CAP_MS):()=>void{
+ let done=false,timer:ReturnType<typeof setTimeout>|0=0,why='';
+ const tick=()=>{timer=0;if(done)return;
+  if(!why){
+   if(!mod&&!armed)why='none';/* no warm armed (not a first-ever session / switch off) */
+   else if(f0At){const st=importFailed?'failed':loaded?loaded.characterPreviewWarm().state:'idle';
+    if(st==='ready'||st==='failed')why=st;else if(performance.now()-f0At>=capMs)why='cap';}}
+  let c=true;try{c=calm();}catch{/* a broken probe never blocks the welcome */}
+  if(why&&c){done=true;bootMark(`wl:open ${why} ${f0At?Math.round(performance.now()-f0At):-1}`);open();return;}
+  timer=setTimeout(tick,WELCOME3_POLL_MS);};
+ tick();
+ return()=>{done=true;if(timer)clearTimeout(timer);timer=0;};
 }

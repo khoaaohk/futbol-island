@@ -30,7 +30,9 @@ const STAND_R=1.7;
  * unused, when the page is hidden, or when its context is lost. Each opening gets a fresh rig, driver and frame state, so the picture is
  * the one a new stage draws; the old rig is disposed after the new one's first frame (its programs stay cached). `&lag_lookkeep=0` = old. */
 type StageIO={appearance:{current:CharacterCustomization};moveRef:{current:number};refresh:{current:(()=>void)|null};selectMove:{current:((index:number)=>void)|null}};
-type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void,draw?:boolean)=>()=>void;readonly lost:boolean};
+type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void,draw?:boolean)=>()=>void;warmPaced:(value:CharacterCustomization)=>PacedWarm;readonly lost:boolean};
+/** welcome2 (lag_welcomeprep=3): the stage warm as small steps, one per calm frame (prewarmCharacterPreviewPaced). */
+type PacedWarm={step:()=>'more'|'wait'|'done'|'fail';readonly why:string;readonly programs:number;readonly textures:number};
 const KEEP_MS=5*60_000;
 let kept:Stage|null=null,keptTimer:ReturnType<typeof setTimeout>|0=0;
 const hiddenRelease=()=>{if(document.hidden)releaseKept();};
@@ -39,9 +41,11 @@ function takeKept():Stage|null{const s=kept;if(!s)return null;kept=null;if(keptT
 function parkKept(s:Stage):boolean{if(kept||s.lost||document.hidden)return false;kept=s;keptTimer=setTimeout(releaseKept,KEEP_MS);document.addEventListener('visibilitychange',hiddenRelease);return true;}
 /** welcome-freeze: the warm's poll period, its give-up time, textures uploaded per slice, and how long an unused warmed stage is kept. */
 const WARM_POLL_MS=40,WARM_MAX_MS=20_000,WARM_TEX_PER_SLICE=2,WARM_KEEP_MS=5*60_000;
+/** welcome2 (lag_welcomeprep=3): programs in flight at most, textures per step at most, main-thread budget of one step (ms). */
+const PACED_INFLIGHT=2,PACED_TEX=2,PACED_STEP_MS=8;
 export type WarmResult={ok:boolean;programs:number;textures:number;ms:number;why:string};
 export type PreviewWarmState='idle'|'busy'|'ready'|'failed';
-let warmStage:Stage|null=null,warmCancel:(()=>void)|null=null,warmKeep:ReturnType<typeof setTimeout>|0=0,warmState:PreviewWarmState='idle',warmAt=0;
+let pacedWarm=false,warmStage:Stage|null=null,warmCancel:(()=>void)|null=null,warmKeep:ReturnType<typeof setTimeout>|0=0,warmState:PreviewWarmState='idle',warmAt=0;
 const warmWaiters=new Set<()=>void>();
 const warmSettle=(s:PreviewWarmState)=>{warmState=s;warmAt=performance.now();for(const f of [...warmWaiters])try{f();}catch{/* a waiter's own problem */}warmWaiters.clear();};
 const warmHidden=()=>{if(document.hidden)releaseWarm();};
@@ -59,10 +63,42 @@ export function prewarmCharacterPreview(value:()=>CharacterCustomization,beacon:
  warmKeep=setTimeout(releaseWarm,WARM_KEEP_MS);document.addEventListener('visibilitychange',warmHidden);
  warmCancel=s.warm(value(),r=>{warmCancel=null;beacon(r.ok?`wl:ready ${r.ms} p${r.programs} t${r.textures}`:`wl:fail ${r.why} ${r.ms} p${r.programs} t${r.textures}`);warmSettle(r.ok?'ready':'failed');},draw);
 }
+/** welcome2 (lag_welcomeprep=3): skip a frame after a long one; give up after this long; the wait for a calm frame never ends the warm. */
+const PACED_LONG_MS=50,PACED_MAX_MS=30_000;
+/**
+ * welcome2 (Dec 8 2026, DARK `&lag_welcomeprep=3`; the real XS, push 28: the `=1` warm during the load doubled the island's prime and froze
+ * the loading card for 5 s). Started by Town right AFTER frame 0 (lib/town/welcomeWarm.ts welcomeAfterFrame0). One small step per CALM
+ * animation frame: a frame is skipped when the previous one was long (> PACED_LONG_MS) or `islandBusy()` (its late links / load warm).
+ * Steps: build the stage; compile ONE part at a time with KHR_parallel_shader_compile (at most 2 programs in flight, completion polled
+ * with isReady, never a synchronous status read); upload 1-2 textures; run each new program's first-use lookups (now linked: cheap) one
+ * program a frame; ONE off-screen draw. Beacons `wl:warm`, `wl:build <ms>`, `wl:ready <ms> p t`, `wl:steps <n> m<max step ms> k<skips>`.
+ */
+export function prewarmCharacterPreviewPaced(value:()=>CharacterCustomization,beacon:(s:string)=>void=()=>{},islandBusy:()=>boolean=()=>false):void{
+ if(warmStage||warmState!=='idle'||typeof document==='undefined'||document.hidden||typeof requestAnimationFrame==='undefined')return;
+ warmState='busy';pacedWarm=true;beacon('wl:warm');const t0=performance.now();
+ let raf=0,last=0,steps=0,skips=0,max=0,paced:PacedWarm|null=null,over=false;
+ const finish=(ok:boolean,why:string)=>{if(over)return;over=true;if(raf)cancelAnimationFrame(raf);raf=0;warmCancel=null;
+  const ms=Math.round(performance.now()-t0),p=paced?.programs??0,t=paced?.textures??0;
+  beacon(ok?`wl:ready ${ms} p${p} t${t}`:`wl:fail ${why} ${ms} p${p} t${t}`);beacon(`wl:steps ${steps} m${Math.round(max)} k${skips}`);warmSettle(ok?'ready':'failed');};
+ const frame=(now:number)=>{raf=0;if(over)return;
+  const gap=last?now-last:0;last=now;
+  if(performance.now()-t0>PACED_MAX_MS){finish(false,'time');return;}
+  let busy=false;try{busy=islandBusy();}catch{/* the probe's own problem */}
+  if(gap>PACED_LONG_MS||busy||document.hidden){skips++;raf=requestAnimationFrame(frame);return;}
+  const a=performance.now();
+  if(!paced){const s=buildStage();if(!s){finish(false,'build');return;}
+   warmStage=s;warmKeep=setTimeout(releaseWarm,WARM_KEEP_MS);document.addEventListener('visibilitychange',warmHidden);
+   paced=s.warmPaced(value());const d=performance.now()-a;beacon(`wl:build ${Math.round(d)}`);steps++;max=Math.max(max,d);raf=requestAnimationFrame(frame);return;}
+  const r=paced.step(),d=performance.now()-a;if(r!=='wait'){steps++;max=Math.max(max,d);}
+  if(r==='done'){finish(true,'');return;}if(r==='fail'){finish(false,paced.why);return;}
+  raf=requestAnimationFrame(frame);};
+ warmCancel=()=>{if(!over){over=true;if(raf)cancelAnimationFrame(raf);raf=0;}};
+ raf=requestAnimationFrame(frame);
+}
 /** The warm's state ('idle' = none started) and a one-shot wait for it to settle (ready / failed); returns an unsubscribe. */
 export function characterPreviewWarm(){return {state:warmState,since:warmAt,onSettled(f:()=>void){if(warmState!=='busy'){f();return()=>{};}warmWaiters.add(f);return()=>{warmWaiters.delete(f);};}};}
 /** The warmed stage for the welcome's first opening (a warm still running is stopped: whatever it compiled is kept). */
-function takeWarm():Stage|null{const s=warmStage;if(!s)return null;warmStage=null;if(warmKeep)clearTimeout(warmKeep);warmKeep=0;document.removeEventListener('visibilitychange',warmHidden);
+function takeWarm():Stage|null{const s=warmStage;if(!s){if(pacedWarm&&warmCancel){warmCancel();warmCancel=null;if(warmState==='busy')warmSettle('failed');}/* welcome2: a paced warm that has not built its stage yet stops */return null;}warmStage=null;if(warmKeep)clearTimeout(warmKeep);warmKeep=0;document.removeEventListener('visibilitychange',warmHidden);
  if(warmCancel){warmCancel();warmCancel=null;if(warmState==='busy')warmSettle('failed');}
  if(s.lost){s.dispose();return null;}return s;}
 function buildStage():Stage|null{
@@ -264,7 +300,61 @@ function buildStage():Stage|null{
    later(compileAll,0);
    return()=>{if(!cancelled){cancelled=true;if(timer)clearTimeout(timer);timer=0;}};
   };
-  self={attach,detach,dispose,warm,get lost(){return lost;}};return self;
+  // welcome2 (lag_welcomeprep=3): the same preparation as `warm`, cut into steps that each fit a calm frame (prewarmCharacterPreviewPaced
+  // calls step() at most once per frame). Parts are compiled one object at a time (children before parents, so each step makes ~1 new
+  // program), never more than PACED_INFLIGHT programs pending; the shadow-depth twins and the ink composite are parts too.
+  const warmPaced=(value:CharacterCustomization):PacedWarm=>{
+   const gl=renderer.getContext(),parallel=renderer.extensions.get('KHR_parallel_shader_compile')!==null;
+   type Prog={isReady:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown};
+   const progs=()=>(renderer.info as unknown as {programs?:Prog[]}).programs??[];
+   const p0=progs().length,used=new Set<Prog>();
+   let phase:'setup'|'compile'|'links'|'upload'|'use'|'draw'='setup',why='',programs=0,textures=0;
+   let parts:(T.Object3D|'composite'|{twin:T.Object3D})[]=[],uploads:T.Texture[]=[];
+   const pending=()=>progs().some(p=>{try{return !p.isReady();}catch{return false;}});
+   const rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
+   const compilePart=(part:typeof parts[number])=>{
+    if(part==='composite'){comic?.warmCompilePart(null,camera,scene);return;}
+    if('twin' in part){const holder=new T.Scene(),prev=renderer.getRenderTarget();applyDepthState(part.twin);holder.children=[part.twin];
+     try{renderer.setRenderTarget(rt);renderer.compile(holder,camera,scene);}finally{holder.children=[];renderer.setRenderTarget(prev);}return;}
+    if(comic)comic.warmCompilePart(part,camera,scene);
+    else{const holder=new T.Scene();holder.children=[part];try{renderer.compile(holder,camera,scene);}finally{holder.children=[];}}};
+   const step=():'more'|'wait'|'done'|'fail'=>{
+    if(lost||gl.isContextLost()){why='lost';return 'fail';}
+    if(disposed&&uses>0){why='taken';return 'fail';}
+    try{
+     if(phase==='setup'){
+      if(!parallel){why='no-khr';return 'fail';}
+      appearance={current:value};applyAppearance();warmedKey=JSON.stringify(value);ball.visible=true;scene.updateMatrixWorld(true);
+      const objs:T.Object3D[]=[];const visit=(o:T.Object3D)=>{for(const c of o.children)visit(c);if((o as T.Mesh).material)objs.push(o);};visit(scene);
+      const {twins}=depthTwins(turntable);ball.visible=false;
+      parts=[...objs,...(comic?['composite' as const]:[]),...twins.map(t=>({twin:t}))];phase='compile';return 'more';}
+     if(phase==='compile'){
+      if(pending())return 'wait';/* at most PACED_INFLIGHT in flight: the island's own links stay first in the GPU queue */
+      const before=progs().length,t=performance.now();
+      while(parts.length&&progs().length-before<PACED_INFLIGHT&&performance.now()-t<PACED_STEP_MS){const part=parts.shift()!;ball.visible=true;try{compilePart(part);}finally{ball.visible=false;}}
+      if(!parts.length)phase='links';return 'more';}
+     if(phase==='links'){
+      if(pending())return 'wait';
+      programs=progs().length-p0;const seen=new Set<T.Texture>();
+      scene.traverse(o=>{const m=(o as T.Mesh).material;if(!m)return;for(const x of Array.isArray(m)?m:[m]){for(const v of Object.values(x as unknown as Record<string,unknown>))if(v instanceof T.Texture)seen.add(v);
+       const u=(x as T.ShaderMaterial).uniforms;if(u)for(const k in u){const v=u[k]?.value;if(v instanceof T.Texture)seen.add(v);}}});
+      uploads=[...seen].filter(t=>!(t as T.Texture&{isRenderTargetTexture?:boolean}).isRenderTargetTexture&&!(t as T.DepthTexture).isDepthTexture);
+      phase='upload';return 'more';}
+     if(phase==='upload'){
+      const t=performance.now();
+      for(let i=0;i<PACED_TEX&&uploads.length&&(i===0||performance.now()-t<PACED_STEP_MS/2);i++){const x=uploads.shift()!;try{renderer.initTexture(x);textures++;}catch{/* uploads at first draw as before */}}
+      if(!uploads.length)phase='use';return 'more';}
+     if(phase==='use'){
+      // first use of each new program: three's uniform / attribute lookups (+ its status check); the program reported complete, so cheap
+      const p=progs().slice(p0).find(x=>!used.has(x));
+      if(p){used.add(p);p.getUniforms();p.getAttributes();return 'more';}
+      phase='draw';return 'more';}
+     // ONE off-screen draw (the canvas is not in the page, still transparent): shadow map, ink target, the uniform uploads
+     ball.visible=true;try{renderer.render(scene,camera);}finally{ball.visible=false;}rt.dispose();return 'done';
+    }catch{why='error';rt.dispose();return 'fail';}};
+   return {step,get why(){return why;},get programs(){return programs;},get textures(){return textures;}};
+  };
+  self={attach,detach,dispose,warm,warmPaced,get lost(){return lost;}};return self;
 }
 
 /**
@@ -287,7 +377,7 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
   const element=host.current;if(!open||!element)return;
   setFailed(false);
   const st=characterPreviewWarm(),keep=lagOn('lookkeep'),warmed=takeWarm(),s=warmed??(keep?takeKept():null)??buildStage();
-  if(st.state!=='idle')bootMark(`wl:open ${warmed?st.state:'cold'} ${st.state==='busy'?0:Math.round(performance.now()-st.since)}`);
+  if(st.state!=='idle')bootMark(`${pacedWarm?'wl:take':'wl:open'} ${warmed?st.state:'cold'} ${st.state==='busy'?0:Math.round(performance.now()-st.since)}`);/* welcome2: the =3 gate writes wl:open itself */
   if(!s){setFailed(true);return;}
   s.attach(element,{appearance,moveRef,refresh,selectMove});
   return()=>{s.detach();if(!keep||!parkKept(s))s.dispose();};
