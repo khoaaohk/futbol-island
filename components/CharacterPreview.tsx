@@ -12,6 +12,8 @@ import {PREVIEW_MOVES,createPreviewDriver,moveBounds,stepBounds,type PreviewFram
 import {CUSTOMIZATION_OPTIONS,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,type CharacterCustomization} from '@/lib/town/customization';
 import {installComicPreviewLook,PREVIEW_STAGE} from '@/lib/graphics/comicPreviewLook';
 import {lagOn} from '@/lib/lagSwitches';
+import {bootMark} from '@/lib/boot/perfMarks';
+import {applyDepthState,depthTwins} from '@/lib/graphics/depthTwins';
 import styles from './CharacterCustomizer.module.css';
 import stage from './ComicPreviewStage.module.css';
 
@@ -28,13 +30,41 @@ const STAND_R=1.7;
  * unused, when the page is hidden, or when its context is lost. Each opening gets a fresh rig, driver and frame state, so the picture is
  * the one a new stage draws; the old rig is disposed after the new one's first frame (its programs stay cached). `&lag_lookkeep=0` = old. */
 type StageIO={appearance:{current:CharacterCustomization};moveRef:{current:number};refresh:{current:(()=>void)|null};selectMove:{current:((index:number)=>void)|null}};
-type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;readonly lost:boolean};
+type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void)=>()=>void;readonly lost:boolean};
 const KEEP_MS=5*60_000;
 let kept:Stage|null=null,keptTimer:ReturnType<typeof setTimeout>|0=0;
 const hiddenRelease=()=>{if(document.hidden)releaseKept();};
 function releaseKept(){const s=kept;kept=null;if(keptTimer)clearTimeout(keptTimer);keptTimer=0;document.removeEventListener('visibilitychange',hiddenRelease);s?.dispose();}
 function takeKept():Stage|null{const s=kept;if(!s)return null;kept=null;if(keptTimer)clearTimeout(keptTimer);keptTimer=0;document.removeEventListener('visibilitychange',hiddenRelease);if(s.lost){s.dispose();return null;}return s;}
 function parkKept(s:Stage):boolean{if(kept||s.lost||document.hidden)return false;kept=s;keptTimer=setTimeout(releaseKept,KEEP_MS);document.addEventListener('visibilitychange',hiddenRelease);return true;}
+/** welcome-freeze: the warm's poll period, its give-up time, textures uploaded per slice, and how long an unused warmed stage is kept. */
+const WARM_POLL_MS=40,WARM_MAX_MS=20_000,WARM_TEX_PER_SLICE=2,WARM_KEEP_MS=5*60_000;
+export type WarmResult={ok:boolean;programs:number;textures:number;ms:number;why:string};
+export type PreviewWarmState='idle'|'busy'|'ready'|'failed';
+let warmStage:Stage|null=null,warmCancel:(()=>void)|null=null,warmKeep:ReturnType<typeof setTimeout>|0=0,warmState:PreviewWarmState='idle',warmAt=0;
+const warmWaiters=new Set<()=>void>();
+const warmSettle=(s:PreviewWarmState)=>{warmState=s;warmAt=performance.now();for(const f of [...warmWaiters])try{f();}catch{/* a waiter's own problem */}warmWaiters.clear();};
+const warmHidden=()=>{if(document.hidden)releaseWarm();};
+function releaseWarm(){const s=warmStage;warmStage=null;warmCancel?.();warmCancel=null;if(warmKeep)clearTimeout(warmKeep);warmKeep=0;document.removeEventListener('visibilitychange',warmHidden);s?.dispose();if(warmState==='busy')warmSettle('failed');}
+/**
+ * welcome-freeze (Dec 7 2026, real iPhone XS shift 11: the welcome's first frame held 15-16 program links, 32 compiles and 27 uploads in
+ * ONE 3.1-3.5 s frame, all in THIS preview's own WebGL context, linked by its first `render` and read back synchronously): a first-ever
+ * session builds the welcome's stage ahead (Town, during the island's download), compiles it in the background and parks it for the
+ * welcome's first opening. Idempotent; `&lag_welcomeprep=0` turns it off (caller). Beacons `wl:warm <n>` / `wl:ready|wl:fail ...`.
+ */
+export function prewarmCharacterPreview(value:()=>CharacterCustomization,beacon:(s:string)=>void=()=>{}):void{
+ if(warmStage||warmState!=='idle'||typeof document==='undefined'||document.hidden)return;
+ const s=buildStage();if(!s){warmSettle('failed');beacon('wl:fail build');return;}
+ warmStage=s;warmState='busy';beacon('wl:warm');
+ warmKeep=setTimeout(releaseWarm,WARM_KEEP_MS);document.addEventListener('visibilitychange',warmHidden);
+ warmCancel=s.warm(value(),r=>{warmCancel=null;beacon(r.ok?`wl:ready ${r.ms} p${r.programs} t${r.textures}`:`wl:fail ${r.why} ${r.ms} p${r.programs} t${r.textures}`);warmSettle(r.ok?'ready':'failed');});
+}
+/** The warm's state ('idle' = none started) and a one-shot wait for it to settle (ready / failed); returns an unsubscribe. */
+export function characterPreviewWarm(){return {state:warmState,since:warmAt,onSettled(f:()=>void){if(warmState!=='busy'){f();return()=>{};}warmWaiters.add(f);return()=>{warmWaiters.delete(f);};}};}
+/** The warmed stage for the welcome's first opening (a warm still running is stopped: whatever it compiled is kept). */
+function takeWarm():Stage|null{const s=warmStage;if(!s)return null;warmStage=null;if(warmKeep)clearTimeout(warmKeep);warmKeep=0;document.removeEventListener('visibilitychange',warmHidden);
+ if(warmCancel){warmCancel();warmCancel=null;if(warmState==='busy')warmSettle('failed');}
+ if(s.lost){s.dispose();return null;}return s;}
 function buildStage():Stage|null{
   let element:HTMLDivElement|null=null,appearance!:StageIO['appearance'],moveRef!:StageIO['moveRef'],io:StageIO|null=null,lost=false,uses=0,oldRig:{rig:ReturnType<typeof createPlayer>;pack:ReturnType<typeof wearBackpack>}|null=null;
   const dropOldRig=()=>{if(!oldRig)return;oldRig.pack?.dispose();oldRig.rig.dispose();oldRig=null;};
@@ -44,7 +74,7 @@ function buildStage():Stage|null{
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');canvas.dataset.characterPreview='true';canvas.style.touchAction='pan-y';canvas.style.opacity='0';canvas.style.transition=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'opacity .24s ease-out';canvas.addEventListener('webglcontextlost',()=>{lost=true;if(kept===self)releaseKept();});
-  let revealed=false;
+  let revealed=false,warmedKey='';
   const scene=new T.Scene();scene.background=new T.Color('#e8b98b');
   const camera=new T.PerspectiveCamera(32,1,.1,20);camera.position.set(2.2,1.85,4.7);camera.lookAt(0,.9,0);
   const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=true;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
@@ -125,9 +155,10 @@ function buildStage():Stage|null{
   };
   /** Reduced motion: the move's still key pose, settled with a few calm updates, drawn once. */
   const poseStill=()=>{syncProbe();const f=driver.still(PREVIEW_MOVES[moveRef.current]?.id??'showcase',probe);for(let i=0;i<12;i++){elapsed+=1/60;apply(f,1/60,true);}still=true;};
+  const applyAppearance=()=>{const value=appearance.current,male=value.character!=='female';if(comic){if(element)element.dataset.comicTone=male?'sky':'coral';}else scene.background=new T.Color(male?'#a9cfe5':'#e8b6aa');rig.setAppearance(value);rig.setBeanLook(beanLookFor(value),playerOutfit(value));/* Oct 21 2026: the always-worn pack follows the kit (docs/backpack.md) */if(pack)pack.refresh(playerOutfit(value));else pack=wearBackpack(rig.root,playerOutfit(value));needsAppearance=false;syncProbe();};
   const draw=(dt=0)=>{
    if(!awake())return;
-   if(needsAppearance){const value=appearance.current,male=value.character!=='female';if(comic){if(element)element.dataset.comicTone=male?'sky':'coral';}else scene.background=new T.Color(male?'#a9cfe5':'#e8b6aa');rig.setAppearance(value);rig.setBeanLook(beanLookFor(value),playerOutfit(value));/* Oct 21 2026: the always-worn pack follows the kit (docs/backpack.md) */if(pack)pack.refresh(playerOutfit(value));else pack=wearBackpack(rig.root,playerOutfit(value));needsAppearance=false;syncProbe();}
+   if(needsAppearance)applyAppearance();
    if(reduced.matches){if(!still)poseStill();}
    else{still=false;elapsed+=dt;syncProbe();apply(driver.step(dt,probe),dt,false);if(driver.id==='showcase'&&driver.stepIndex!==framedStep)needsFit=true;}
    if(needsFit){fit();needsFit=false;}
@@ -181,6 +212,7 @@ function buildStage():Stage|null{
     frame=0;last=0;elapsed=0;wakeUntil=0;idleSince=-1;visible=true;expression='neutral';still=false;timer=0;dragX=null;pointer=-1;turnFrame=0;
     revealed=false;canvas.style.opacity='0';
    }
+   if(warmedKey){if(JSON.stringify(stageIO.appearance.current)!==warmedKey)needsAppearance=true;warmedKey='';}// a warmed stage already wears this look
    disposed=false;if(comic)host.classList.add(stage.stage);host.appendChild(canvas);
    fittedKey=sizeKey(appearance.current);stageIO.refresh.current=doRefresh;stageIO.selectMove.current=doSelect;
    observer.observe(host);intersection.observe(host);
@@ -192,7 +224,46 @@ function buildStage():Stage|null{
   };
   const detach=()=>{disposed=true;if(comic&&element){element.classList.remove(stage.stage);delete element.dataset.comicTone;}if(io){io.refresh.current=null;io.selectMove.current=null;}io=null;stop();cancelAnimationFrame(turnFrame);turnFrame=0;observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',resume);reduced.removeEventListener('change',motionChange);delete (window as unknown as {__fiPreview?:unknown}).__fiPreview;canvas.remove();element=null;dropOldRig();};
   const dispose=()=>{disposed=true;if(comic)comic.dispose();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',release);canvas.removeEventListener('pointercancel',release);canvas.removeEventListener('lostpointercapture',release);dropOldRig();pack?.dispose();rig.dispose();groundGeometry.dispose();groundMaterial.dispose();blobGeometry.dispose();blobMaterial.dispose();blobMap.dispose();ballGeometry.dispose();ballMaterial.dispose();ballMap.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
-  self={attach,detach,dispose,get lost(){return lost;}};return self;
+  // welcome-freeze (Dec 7 2026): prepare this stage before it is shown (prewarmCharacterPreview). Everything the first opening's frame
+  // would make is made here, off screen, in timed slices (setTimeout, no rAF): the look applied, every program compiled as the draw will
+  // make it (scene through the ink pass's target + composite, the shadow-depth twins with a target bound), link completion polled ONLY
+  // with COMPLETION_STATUS_KHR (three's isReady), then the textures uploaded WARM_TEX_PER_SLICE per slice, then ONE off-screen draw (its
+  // uniform lookups now hit linked programs). The rig drawn here is the one the first attach shows (no fresh rig on a warmed stage).
+  const warm=(value:CharacterCustomization,done:(r:WarmResult)=>void)=>{
+   const t0=performance.now(),gl=renderer.getContext(),parallel=renderer.extensions.get('KHR_parallel_shader_compile')!==null;
+   let timer:ReturnType<typeof setTimeout>|0=0,cancelled=false;const r:WarmResult={ok:false,programs:0,textures:0,ms:0,why:''};
+   const end=(ok:boolean,why:string)=>{if(cancelled)return;cancelled=true;if(timer)clearTimeout(timer);timer=0;r.ok=ok;r.why=why;r.ms=Math.round(performance.now()-t0);done(r);};
+   const later=(f:()=>void,ms=WARM_POLL_MS)=>{timer=setTimeout(()=>{timer=0;if(cancelled)return;if(disposed&&uses>0){end(false,'taken');return;}if(lost||gl.isContextLost()){end(false,'lost');return;}try{f();}catch{end(false,'error');}},ms);};
+   if(!parallel){end(false,'no-khr');return()=>{cancelled=true;};}
+   const progs=()=>(renderer.info as unknown as {programs?:{isReady:()=>boolean}[]}).programs??[];
+   const p0=progs().length;let textures:T.Texture[]=[];
+   const compileAll=()=>{
+    appearance={current:value};applyAppearance();warmedKey=JSON.stringify(value);ball.visible=true;scene.updateMatrixWorld(true);
+    if(comic)comic.warmCompile(scene,camera);else renderer.compile(scene,camera);
+    const {twins}=depthTwins(turntable);
+    if(twins.length){const holder=new T.Scene(),rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),prev=renderer.getRenderTarget();
+     try{for(const t of twins){applyDepthState(t);holder.children=[t];renderer.setRenderTarget(rt);renderer.compile(holder,camera,scene);}}
+     finally{holder.children=[];renderer.setRenderTarget(prev);rt.dispose();}}
+    ball.visible=false;r.programs=progs().length-p0;
+    const seen=new Set<T.Texture>();
+    scene.traverse(o=>{const m=(o as T.Mesh).material;if(!m)return;for(const x of Array.isArray(m)?m:[m]){for(const v of Object.values(x as unknown as Record<string,unknown>))if(v instanceof T.Texture)seen.add(v);
+     const u=(x as T.ShaderMaterial).uniforms;if(u)for(const k in u){const v=u[k]?.value;if(v instanceof T.Texture)seen.add(v);}}});
+    textures=[...seen].filter(t=>!(t as T.Texture&{isRenderTargetTexture?:boolean}).isRenderTargetTexture&&!(t as T.DepthTexture).isDepthTexture);
+    later(waitLinks);};
+   const waitLinks=()=>{
+    if(progs().some(p=>{try{return !p.isReady();}catch{return false;}})){if(performance.now()-t0>WARM_MAX_MS){end(false,'links');return;}later(waitLinks);return;}
+    later(upload,0);};
+   const upload=()=>{
+    for(let i=0;i<WARM_TEX_PER_SLICE&&textures.length;i++){const t=textures.shift()!;try{renderer.initTexture(t);r.textures++;}catch{/* uploads at first draw as before */}}
+    if(textures.length){later(upload);return;}
+    later(firstDraw);};
+   const firstDraw=()=>{
+    // off screen (the canvas is not in the page and still transparent): the first draw's shadow map, ink target and uniform lookups
+    ball.visible=true;renderer.render(scene,camera);ball.visible=false;end(true,'');};
+   later(compileAll,0);
+   return()=>{if(!cancelled){cancelled=true;if(timer)clearTimeout(timer);timer=0;}};
+  };
+  self={attach,detach,dispose,warm,get lost(){return lost;}};return self;
 }
 
 /**
@@ -214,7 +285,8 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
  useEffect(()=>{
   const element=host.current;if(!open||!element)return;
   setFailed(false);
-  const keep=lagOn('lookkeep'),s=(keep?takeKept():null)??buildStage();
+  const st=characterPreviewWarm(),keep=lagOn('lookkeep'),warmed=takeWarm(),s=warmed??(keep?takeKept():null)??buildStage();
+  if(st.state!=='idle')bootMark(`wl:open ${warmed?st.state:'cold'} ${st.state==='busy'?0:Math.round(performance.now()-st.since)}`);
   if(!s){setFailed(true);return;}
   s.attach(element,{appearance,moveRef,refresh,selectMove});
   return()=>{s.detach();if(!keep||!parkKept(s))s.dispose();};
