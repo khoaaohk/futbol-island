@@ -52,6 +52,10 @@ const setSearch=s=>{globalThis.location={search:s};};
   const got=new Set(r.packs);const miss=packsNeed.filter(id=>!got.has(id));assert.deepEqual(miss,[],`resume ${at.x},${at.z}: rule misses ${miss.length} keep-ring packs`);
   const past=raw.packs.filter(p=>got.has(p.id)&&A.packDistance(A.areaPack(p),at.x,at.z)>A.FILL_R&&p.area!=='global'&&!A.packsByRule(raw,at.x,at.z,{far:1}).includes(p.id));assert.deepEqual(past.map(p=>p.id),[],'every view pack required is within the phone fill radius');}
  assert.ok(far>=2,'some resume points are far from every baked point');
+ { /* rc-27: a desktop (not low-memory) keeps the whole camera reach for a rule arrival: a superset of the phone rule */
+  const at={x:651.9,z:133.8},ph=A.pickArrival(raw,at.x,at.z),dk=A.pickArrival(raw,at.x,at.z,{far:A.AREA_CAM.far});const ds=new Set(dk.packs);
+  assert.ok(ph.name===null&&ph.packs.every(id=>ds.has(id))&&dk.packs.length>ph.packs.length,'summit: desktop rule set is a strict superset of the phone set');
+  assert.match(fs.readFileSync(path.join(__dirname,'..','lib/town/areaResidency.ts'),'utf8'),/setAreaView\(\(m,at\)=>\{const a=pickArrival\(m,at\.x,at\.z,areaLowMemory\(\)\?\{\}:\{far:AREA_CAM\.far\}\);/,'phase-1 view: the FILL_R rule only on low-memory devices'); }
  L.setAreaStart({x:raw.arrival['map-cay'].x+10,z:raw.arrival['map-cay'].z});const mc=await L.loadManifest(BASE,{fetchImpl});assert.equal(mc.areaPoint,'map-cay');L.setAreaStart(null);
  console.log('3 arrival: 13 baked points pick their set; resume near a point -> its set; %d far resume points by rule cover the chunk rule: ok',far);
  // 4 phase-2 order + budget

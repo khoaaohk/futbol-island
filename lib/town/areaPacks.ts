@@ -145,7 +145,7 @@ export function packsByRule(m:AreaManifestLike,x:number,z:number,o:{groundY?:num
  *  urgent set (keep ring + the walk camera's view within FILL_R, areaResidency.ts urgentPacks), not 500 m, and (view packs) only within FILL_R
  *  of the player by tile box, the residency's fill rule: a phone (low-memory residency) never fetched the far view tiles (West Beach
  *  t-4_-2 at ~300 m, Summit t5_-2 at ~250 m), so those resumes always missed on iPhone WebKit. View packs past FILL_R stream after frame 0. `name` = the baked point used (null = computed). Packs in manifest order. */
-export function pickArrival(m:AreaManifestLike,x:number,z:number,o:{groundY?:number}={}):{name:string|null;packs:string[]}{
+export function pickArrival(m:AreaManifestLike,x:number,z:number,o:{groundY?:number;far?:number}={}):{name:string|null;packs:string[]}{
  let best:string|null=null,bd=Infinity;for(const [k,a] of Object.entries(m.arrival??{})){const d=Math.hypot(a.x-x,a.z-z);if(d<bd){bd=d;best=k;}}
  if(best&&bd<=ARRIVAL_SNAP_M){const want=new Set(m.arrival![best].packs);for(const p of m.packs)if(p.area==='global')want.add(p.id);return {name:best,packs:m.packs.filter(p=>want.has(p.id)).map(p=>p.id)};}
  return {name:null,packs:packsByRule(m,x,z,{far:FILL_R,...o})};
