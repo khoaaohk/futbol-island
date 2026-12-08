@@ -1,5 +1,5 @@
 import {LEARN_SLIDES} from '@/lib/site/learnFeatures';
-import {learnSlideAsset,learnUrl} from '@/lib/site/learnMedia';
+import {homeStill,learnSlideAsset,learnUrl} from '@/lib/site/learnMedia';
 import SlidesEnhance from './SlidesEnhance';
 import s from './learn.module.css';
 
@@ -15,7 +15,7 @@ import s from './learn.module.css';
  * viewports <= 1280px; SlidesEnhance plays only the active slide's clip.
  */
 export default function LearnSlides(){
- const slides=LEARN_SLIDES.map(x=>({x,a:learnSlideAsset(x.key)})).filter((y):y is {x:typeof y.x;a:NonNullable<typeof y.a>}=>!!y.a).slice(0,6);
+ const slides=LEARN_SLIDES.map(x=>({x,a:learnSlideAsset(x.key)})).map(y=>y.a?.image?{...y,a:{...y.a,image:homeStill(y.a.image)}}:y).filter((y):y is {x:typeof y.x;a:NonNullable<typeof y.a>}=>!!y.a).slice(0,6);
  if(!slides.length)return null;
  const n=slides.length;
  return <section className={s.slides} id="more" aria-labelledby="slides-h" data-slides="">

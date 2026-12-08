@@ -1,4 +1,4 @@
-import {learnAsset,learnUrl} from '@/lib/site/learnMedia';
+import {homeStill,learnAsset,learnUrl} from '@/lib/site/learnMedia';
 import type {LearnGroupId} from '@/lib/site/learnFeatures';
 import s from './learn.module.css';
 
@@ -22,7 +22,7 @@ import s from './learn.module.css';
  *   clips), and in a throttled Chrome test the hero webm hit a decode error mid-load while the same mp4 played.
  */
 export default function LearnMedia({imageKey,label,eager,className,sizes}:{imageKey:string;group?:LearnGroupId;label:string;eager?:boolean;className?:string;sizes?:string}){
- const a=learnAsset(imageKey);
+ const a0=learnAsset(imageKey),a=a0.image?{...a0,image:homeStill(a0.image)}:a0;// `/` only: its own new-look posters (lib/site/learnMedia.ts)
  if(!a.image)return null;
  const alt=a.alt??label;
  // Most shots are upright phone screens: crop around the middle (the HUD sits at the top), or the shot's own focus.
