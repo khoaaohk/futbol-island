@@ -39,7 +39,9 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    pocket-bridge rows (lib/town/pocketBridges.data.ts, 383 boxes, ~3 KB gzip / ~10 KB raw): the prebuilt path already gets them from the
    baked gameplay pack, but the device-built path (slow-network desktops) and the Node bake read them synchronously in world.ts; moving
    them out needs an async load + wait step in buildTownSteps (follow-up). */
-const JS_GZIP_BUDGET_KB=2662,JS_RAW_BUDGET_KB=7630;
+/* Dec 7 2026 (welcome-freeze): gzip 2662 -> 2664 KB (measured 2662 / 7628 in .next-welcome vs rc-26 2661 / 7627: +1 KB = lib/town/welcomeWarm.ts
+   + Town's first-ever warm call; the stage warm itself lives in the CharacterPreview chunk, loaded by a dynamic import). Raw unchanged. */
+const JS_GZIP_BUDGET_KB=2664,JS_RAW_BUDGET_KB=7630;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
