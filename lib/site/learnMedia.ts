@@ -43,6 +43,13 @@ export function posterSrcSet(src:string,width:number):string|undefined{
  if(width<=1080||!exists(small.replace(/^\//,'')))return undefined;
  return `${learnUrl(small)} 1080w, ${learnUrl(src)} ${width}w`;
 }
+/**
+ * The home page's own posters (Dec 8 2026). wide_cards / wide_museum / wide_fishing / fuel_konbini / slide_stories share their
+ * stills with the topic pages and /marketing/overview, but `/` plays re-recorded clips in today's look, so `/` (LearnReel,
+ * LearnSlides, LearnMedia) reads public/learn/home/<name>.webp (the new clip's first frame) when it exists; every other page keeps
+ * public/learn/<name>.webp byte for byte.
+ */
+export function homeStill(img:LearnImage):LearnImage{const src=img.src.replace(/^\/learn\/(?=[a-z0-9_]+\.webp$)/,'/learn/home/');return src!==img.src&&exists(src.slice(1))?{...img,src}:img;}
 const vCache=new Map<string,string>();
 /** Optional media origin (no trailing slash). '' = the site serves its own clips. Set to 'https://futbol-media.khoa0aohk.workers.dev' once
  *  scripts/upload-learn-media.cjs has put every clip in R2 (this file reads no env, tests/seo-pages.cjs). */

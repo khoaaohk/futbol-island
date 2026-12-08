@@ -188,16 +188,19 @@ assert.match(lm,/catch\{return out;\}/,'a missing or broken manifest is tolerate
 // Dec 7 (A3): fuel_konbini re-recorded at its old CRF 25 / old encoder (3.28 + 1.77 -> 5.26 + 2.42 MB): caps 149 / 141.5 -> 151.5 / 144 MB
 // Dec 7 (integration of the three re-record branches, site-videos-all): every home clip at its old clip's CRF in today's look; the town hero
 // alone grows 10.3 -> 17.3 MB (both sizes); totals = measured + ~1 MB: 151.5 / 144 -> 157.5 / 149.5 MB (_recovery-nov20/SITE-VIDEOS-FINAL-DEC7.md)
+// Dec 8 (site-videos-retake): montage re-shot (the scooter no longer stops before the dissolve) at the OLD files' CRF 27 / 29 / 29 / 30
+// (xl 20.9 -> 25.4 MB, l 9.4 -> 10.8 MB), wide_npc walk-up (1.22 -> 2.89 MB at its old CRF 23), wide_multiplayer / wide_bugs / quiz / explore
+// retakes, one frame added to the town hero, and `/`'s own new-look posters (public/learn/home): totals = measured + ~1 MB: 168 / 158.5 MB
 console.log('learn media measured',(total/1e6).toFixed(2),(clips/1e6).toFixed(2));
-assert(total<157.5e6,`public/learn is ${(total/1e6).toFixed(1)} MB (< 157.5 MB)`);assert(clips<149.5e6,`clips ${(clips/1e6).toFixed(1)} MB (< 149.5 MB)`);
+assert(total<168e6,`public/learn is ${(total/1e6).toFixed(1)} MB (< 168 MB)`);assert(clips<158.5e6,`clips ${(clips/1e6).toFixed(1)} MB (< 158.5 MB)`);
  // the hero clip is ~3.5x longer than the other 4:5 clips (Nov 3: 30.9 s), so only it gets 7.5 MB (1080) / 3.6 MB (720 phone file)
  // Nov 3 montage: 34.3 s of moving wide shots (the old 27.8 s cut sat at CRF 35 under 4.5 / 2.2 / 1.1 MB and looked soft): CRF 29-30 needs 10 / 5 / 2.5 MB
-const cap={'montage_xl.mp4':21e6,'montage_l.mp4':10e6,'montage_m.mp4':5e6,'montage_s.mp4':2.5e6,'town_overview_45.mp4':12.5e6,'town_overview_45_m.mp4':5.6e6,
+const cap={'montage_xl.mp4':26e6,'montage_l.mp4':11e6,'montage_m.mp4':5e6,'montage_s.mp4':2.5e6,'town_overview_45.mp4':12.5e6,'town_overview_45_m.mp4':5.6e6,
   // explore_45 is ~2x the other 4:5 clips (15.7 s: reef swim, wall-target ball, Summit Isle mango-tree ball): 4 MB / 2 MB;
   // fuel_konbini (16:9, 15.9 s: storefront walk-up, walk inside, then the shelf detail) needs 3.5 MB at 1920 for CRF 24 (its 1280 file keeps 2 MB)
   'explore_45.mp4':4.4e6,'explore_45_m.mp4':2.4e6,'fuel_konbini.mp4':5.4e6,'wide_cards.mp4':3e6,'wide_cards_m.mp4':1.5e6,
   // Dec 7 2026 same-CRF re-records in today's look (see the total caps above): museum CRF 22, vending 22, arcade 30, multiplayer 24, jobs 23
-  'wide_museum.mp4':3.05e6,'wide_vending.mp4':2.9e6,'wide_arcade.mp4':2.45e6,'wide_multiplayer.mp4':2.9e6,'wide_jobs.mp4':4.7e6,
+  'wide_museum.mp4':3.05e6,'wide_vending.mp4':2.9e6,'wide_arcade.mp4':2.45e6,'wide_multiplayer.mp4':3.15e6,'wide_npc.mp4':3e6,'wide_jobs.mp4':4.7e6,
   // Dec 7 (A3): fuel_konbini re-recorded in today's look at its old CRF 25 (preset slow, me hex): 5.26 / 2.42 MB
   'fuel_konbini_m.mp4':2.5e6,
   // Dec 7 (final retakes, same CRF as the old files): town 26 / 27 (11.98 / 5.35 MB), explore 22 (4.15 / 2.26 MB), beach _m 21 (2.04 MB), side by side _m 22 (1.21 MB)

@@ -1,5 +1,5 @@
 import {LEARN_CAROUSEL,learnBoldParts,learnPlain} from '@/lib/site/learnFeatures';
-import {learnUrl,learnWideAsset,posterSrcSet} from '@/lib/site/learnMedia';
+import {homeStill,learnUrl,learnWideAsset,posterSrcSet} from '@/lib/site/learnMedia';
 import ReelEnhance from './ReelEnhance';
 import s from './learn.module.css';
 
@@ -14,7 +14,7 @@ import s from './learn.module.css';
  * `poster` attribute: the <img> underneath is the poster, so a clip crossfades in only once it really plays).
  */
 export default function LearnReel(){
- const cards=LEARN_CAROUSEL.map(c=>({c,a:learnWideAsset(c.key)})).filter((x):x is {c:typeof x.c;a:NonNullable<typeof x.a>}=>!!x.a).slice(0,11);
+ const cards=LEARN_CAROUSEL.map(c=>({c,a:learnWideAsset(c.key)})).map(x=>x.a?.image?{...x,a:{...x.a,image:homeStill(x.a.image)}}:x).filter((x):x is {c:typeof x.c;a:NonNullable<typeof x.a>}=>!!x.a).slice(0,11);
  if(!cards.length)return null;
  const n=cards.length;
  return <section className={s.reel} id="in-action" aria-labelledby="reel-h" data-reel="">
