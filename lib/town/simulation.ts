@@ -83,9 +83,11 @@ export function landingSpot(p:{x:number;z:number},obstacles:Obstacle[],radius=.3
   for(let r=.25;r<=maxRadius+1e-6;r+=.25){const n=Math.max(8,Math.ceil(r*2*Math.PI/.25));for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(!hit(x,z)){p.x=x;p.z=z;return true;}}}
   return false;
 }
-export function publicArrivalSpot(x:number,z:number,obstacles:Obstacle[],rand:()=>number=Math.random,radius=.5):{x:number;z:number}{
-  const a0=rand()*2*Math.PI,r=1.5+rand()*2.5;
-  for(let i=0;i<12;i++){const a=a0+i*Math.PI/6;for(const d of [r,1.5]){const nx=x+Math.cos(a)*d,nz=z+Math.sin(a)*d;if(!blocked(nx,nz,obstacles,radius))return {x:nx,z:nz};}}
+/** lastspot2 (Dec 7 2026): `o.bad` = an extra test every ring point must also pass (Town: dry + off the rails everywhere; a resume
+ *  also the resume check itself, groundBlocked r 0.5), `o.maxR` = the ring's outer radius (a resume: 2 m). Nothing passes = (x, z). */
+export function publicArrivalSpot(x:number,z:number,obstacles:Obstacle[],rand:()=>number=Math.random,radius=.5,o:{bad?:(x:number,z:number)=>boolean;maxR?:number}={}):{x:number;z:number}{
+  const maxR=Math.max(1.5,o.maxR??4),a0=rand()*2*Math.PI,r=1.5+rand()*(maxR-1.5),bad=o.bad;
+  for(let i=0;i<12;i++){const a=a0+i*Math.PI/6;for(const d of [r,1.5]){const nx=x+Math.cos(a)*d,nz=z+Math.sin(a)*d;if(!blocked(nx,nz,obstacles,radius)&&!(bad&&bad(nx,nz)))return {x:nx,z:nz};}}
   return {x,z};
 }
 const RIDES_SLIDE:Record<TravelMode,boolean>={walk:false,scooter:true,bike:true,moped:true,jetpack:false};

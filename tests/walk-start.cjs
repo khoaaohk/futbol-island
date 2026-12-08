@@ -36,6 +36,6 @@ const town=fs.readFileSync('components/Town.tsx','utf8');
 assert.match(town,/useState<TravelMode>\(returningFromArcade\|\|walkStart\?'walk':'jetpack'\)/);
 assert.match(town,/rideRef=useRef<TravelMode>\(returningFromArcade\|\|walkStart\?'walk':'jetpack'\)/);
 assert.equal((town.match(/walkStart\?WALK_START_YAW:Math\.atan2\(16,33\)/g)||[]).length,2,'player facing + arrival facing');
-assert.match(town,/returningFromArcade\|\|walkStart\?fieldSurfaceHeight\(location\.x,location\.z\):INITIAL_FLIGHT_HEIGHT/);
+assert.match(town,/returningFromArcade\|\|\(walkStart&&!lastSpotJet\)\?fieldSurfaceHeight\(location\.x,location\.z\):INITIAL_FLIGHT_HEIGHT/);
 assert.doesNotMatch(town,/walkStart[^;]{0,80}(jetpackLock|lockJetpack|fuelOk\s*=\s*false)/,'no jetpack lock (owner ruling: flying stays free)');
 console.log('walk-start: ok');

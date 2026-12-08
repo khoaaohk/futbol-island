@@ -132,7 +132,7 @@ const S=loadTs('lib/town/lastSpot.ts');
   assert.match(town,/!returningFromArcade\?takeLastSpotStart\(\):null/);
   assert.match(town,/initialSpawn=returningFromArcade\?ARCADE_DOOR:lastSpot\?\{x:lastSpot\.x,z:lastSpot\.z\}:INITIAL_SPAWN/);
   assert.match(town,/const walkStart=walkStartRef\.current\|\|!!lastSpot;/,'a resume starts walking');
-  assert.match(town,/resolveStartSpot\(sceneSpawn,\(x,z\)=>groundBlocked\(x,z,world\.obstacles,\.5\)\|\|waterDepthAt\(x,z\)>0\|\|!!trackPushOut\(x,z,\.5\),LAST_SPOT_NUDGE_M\)/);
+  assert.match(town,/wetOrRail=\(x:number,z:number\)=>waterDepthAt\(x,z\)>0\|\|!!trackPushOut\(x,z,\.5\),startBad=\(x:number,z:number\)=>groundBlocked\(x,z,world\.obstacles,\.5\)\|\|wetOrRail\(x,z\)/);assert.match(town,/resolveStartSpot\(sceneSpawn,startBad,LAST_SPOT_NUDGE_M\)/);
   assert.match(town,/lastSpotSaver\.offer\(safe\?/);for(const k of ["rideRef.current!=='jetpack'",'!travel.current','!liveJoin.joined','!trainRide.active','!water.inWater','!zipline.active','!tunnelWalk.state.active','!fieldSession.current'])assert.ok(town.includes(k),k);
   assert.match(town,/addEventListener\('pagehide',flush\)/);
   const pre=fs.readFileSync(path.join(base,'components/root/islandPreload.ts'),'utf8');assert.equal((pre.match(/armLastSpot\(\);/g)||[]).length,2);assert.match(pre,/from '@\/lib\/town\/lastSpotArm'/,'the title bundle carries the arm only');
@@ -141,6 +141,15 @@ const S=loadTs('lib/town/lastSpot.ts');
   const L2=loadTs('lib/graphics/load2.ts');globalThis.__fiStartHook=undefined;assert.deepEqual(L2.l2Start(),{x:103,z:-20});
   S._resetLastSpot();assert.deepEqual(L2.l2Start(),{x:103,z:-20});
   const ip=fs.readFileSync(path.join(base,'lib/town/islandPacks.ts'),'utf8');assert.doesNotMatch(ip,/^import /m,'islandPacks stays import-free');
+ });
+ await ok('9 drift (lastspot2): 10 reloads without input keep the saved point within 0.1 m (the saver holds the ring-moved arrival point); a walk > 1 m saves again',()=>{
+  let t=NOW;const st=mem({'fi2-last-spot-v1':rec({x:-66.6,z:118.7,at:NOW})});const P={x:-66.6,z:118.7};
+  for(let i=0;i<10;i++){const r=JSON.parse(st.d['fi2-last-spot-v1']),a=Math.random()*Math.PI*2,d=1.5+Math.random()*.5,arr={x:r.x+Math.cos(a)*d,z:r.z+Math.sin(a)*d};
+   const sv=S.createLastSpotSaver({store:()=>st,bake:()=>'comic-A',now:()=>t});sv.hold(arr);
+   for(let k=0;k<40;k++){t+=150;sv.offer({x:arr.x+(k%3)*.2,z:arr.z,yaw:k*.1});}sv.offer(null);t+=6000;sv.flush();assert.equal(sv.writes,0,'reload '+i+': nothing written without a walk');}
+  const r=JSON.parse(st.d['fi2-last-spot-v1']);assert.ok(Math.hypot(r.x-P.x,r.z-P.z)<=.1,'drift '+Math.hypot(r.x-P.x,r.z-P.z));
+  const sv=S.createLastSpotSaver({store:()=>st,bake:()=>'comic-A',now:()=>t});sv.hold({x:-65,z:118});sv.offer({x:-62,z:118,yaw:0});assert.equal(sv.writes,1,'walked 3 m: saved');assert.equal(JSON.parse(st.d['fi2-last-spot-v1']).x,-62);
+  sv.hold({x:NaN,z:0});sv.offer({x:-62.3,z:118,yaw:0});t+=6000;sv.flush();assert.equal(sv.writes,1,'a bad hold is ignored');
  });
  console.log(fails?`${fails} FAILED`:'last-spot: all ok');process.exit(fails?1:0);
 })();

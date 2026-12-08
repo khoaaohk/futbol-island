@@ -110,7 +110,7 @@ import {ensureStarterKit} from '@/lib/town/backpackStore';
 import {WELCOME_GO,actWelcome,type WelcomeGo} from '@/lib/welcome/act';
 import {GO_PARAM,parseGo} from '@/lib/play/deepLink';
 import {shouldShowIslandOnboarding} from '@/lib/town/onboarding';
-import {WALK_START_YAW,isFirstEverSession,shouldWalkStart} from '@/lib/town/walkStart';import {takeLastSpotStart,lastSpotWhy,resolveStartSpot,createLastSpotSaver,LAST_SPOT_NUDGE_M} from '@/lib/town/lastSpot';import {waterDepthAt} from '@/lib/town/water/waterDepth';import {trackPushOut} from '@/lib/town/trainLayout';
+import {WALK_START_YAW,isFirstEverSession,shouldWalkStart} from '@/lib/town/walkStart';import {takeLastSpotStart,lastSpotWhy,resolveStartSpot,createLastSpotSaver,LAST_SPOT_NUDGE_M,LAST_SPOT_RING_M} from '@/lib/town/lastSpot';import {waterDepthAt} from '@/lib/town/water/waterDepth';import {trackPushOut} from '@/lib/town/trainLayout';
 import {hasProgress} from '@/lib/saves/snapshot';
 import {countPathLaunch} from '@/lib/analytics/learnEvents';// Paths format share (Oct 9 2026): a map increment per launch
 import {LEARNING_LAUNCH} from '@/lib/town/learningProgress';
@@ -1014,10 +1014,13 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>{lessonAim.current=null;});
     /* lastspot: the saved point checked on the REAL colliders (the island may have changed; the invisible boxes): free + on land + dry, else the nearest such point within 5 m; none -> the square */
     if(!lastSpot&&!departure)try{beacon('lastspot:square '+lastSpotWhy());}catch{}
-    if(lastSpot&&!departure){const free=resolveStartSpot(sceneSpawn,(x,z)=>groundBlocked(x,z,world.obstacles,.5)||waterDepthAt(x,z)>0||!!trackPushOut(x,z,.5),LAST_SPOT_NUDGE_M);const to=free??INITIAL_SPAWN;beacon(free?`lastspot:start ${to.x.toFixed(1)},${to.z.toFixed(1)} ${lastSpotWhy()}`:'lastspot:square invalid');sceneSpawn.x=to.x;sceneSpawn.z=to.z;positionStore.publish(sceneSpawn);const zone=zoneAt(sceneSpawn.x,sceneSpawn.z);zoneRef.current=zone;setLocationZone(zone);}
+    /* lastspot2: an invalid point falls back to TODAY's returning-player start (the jetpack arrival at the square, like every other fallback), not the square on foot; a first-ever session keeps its walk */
+    const wetOrRail=(x:number,z:number)=>waterDepthAt(x,z)>0||!!trackPushOut(x,z,.5),startBad=(x:number,z:number)=>groundBlocked(x,z,world.obstacles,.5)||wetOrRail(x,z);let resumed=false,lastSpotJet=false;
+    if(lastSpot&&!departure){const free=resolveStartSpot(sceneSpawn,startBad,LAST_SPOT_NUDGE_M);const to=free??INITIAL_SPAWN;resumed=!!free;beacon(free?`lastspot:start ${to.x.toFixed(1)},${to.z.toFixed(1)} ${lastSpotWhy()}`:'lastspot:square invalid');sceneSpawn.x=to.x;sceneSpawn.z=to.z;positionStore.publish(sceneSpawn);const zone=zoneAt(sceneSpawn.x,sceneSpawn.z);zoneRef.current=zone;setLocationZone(zone);
+      if(!free&&!walkStartRef.current){lastSpotJet=true;rideRef.current='jetpack';previousRide='jetpack';setRideMode('jetpack');arrivalFacing=Math.atan2(16,33);player.root.rotation.y=arrivalFacing;}}
     /* lastspot: this device's last SAFE ground point (localStorage, never sent): offered each HUD tick (below), written <= every 5 s when it moved + on hidden / pagehide / unmount */
     const lastSpotSaver=createLastSpotSaver();let lastSpotX=NaN,lastSpotZ=NaN;{const flush=()=>lastSpotSaver.flush(),vis=()=>{if(document.visibilityState==='hidden')flush();};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flush);disposers.add(()=>{flush();document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flush);});}
-    if(publicWorldEnabled()){const spot=publicArrivalSpot(sceneSpawn.x,sceneSpawn.z,world.obstacles);sceneSpawn.x=spot.x;sceneSpawn.z=spot.z;positionStore.publish(sceneSpawn);}/* public island: kids arrive on a 1.5-4 m ring, not inside each other (QA Nov 12 2026); since QA round 4 also out of a room door (two kids leaving the Museum together came out on exactly 160.2,188.1) */
+    if(publicWorldEnabled()){const spot=resumed?publicArrivalSpot(sceneSpawn.x,sceneSpawn.z,world.obstacles,Math.random,.5,{bad:startBad,maxR:LAST_SPOT_RING_M}):publicArrivalSpot(sceneSpawn.x,sceneSpawn.z,world.obstacles,Math.random,.5,{bad:wetOrRail});sceneSpawn.x=spot.x;sceneSpawn.z=spot.z;positionStore.publish(sceneSpawn);}lastSpotSaver.hold(sceneSpawn);/* lastspot2: a resume's ring is 1.5-2 m and passes the resume check itself (else the un-ringed point); every ring is dry + off the rails; the saver holds the arrival point (the record stays the pre-ring point until the player walks > 1 m) *//* public island: kids arrive on a 1.5-4 m ring, not inside each other (QA Nov 12 2026); since QA round 4 also out of a room door (two kids leaving the Museum together came out on exactly 160.2,188.1) */
     const location={...sceneSpawn},velocity={x:0,z:0},orb={x:sceneSpawn.x+.7,z:sceneSpawn.z,vx:0,vz:0};
     yield;seg('volley');const volleyballGame=createVolleyballGame(scene,ballReactions);
     disposers.add(()=>volleyballGame.dispose());
@@ -1428,7 +1431,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const landingMarker=createLandingMarker();scene.add(landingMarker.root);
     disposers.add(()=>landingMarker.dispose());
     let landingPreview:{x:number;z:number}|null=null,previewX=Infinity,previewZ=Infinity,previewAge=1;
-    const flight={cruiseHeight:departure?.ride==='jetpack'?departure.flightHeight:INITIAL_FLIGHT_HEIGHT,height:departure?.flightHeight??(returningFromArcade||walkStart?fieldSurfaceHeight(location.x,location.z):INITIAL_FLIGHT_HEIGHT),takeoffTime:1.05,startHeight:fieldSurfaceHeight(location.x,location.z),landTime:-1,landHeight:0,landing:null as {x:number;z:number}|null};
+    const flight={cruiseHeight:departure?.ride==='jetpack'?departure.flightHeight:INITIAL_FLIGHT_HEIGHT,height:departure?.flightHeight??(returningFromArcade||(walkStart&&!lastSpotJet)?fieldSurfaceHeight(location.x,location.z):INITIAL_FLIGHT_HEIGHT),takeoffTime:1.05,startHeight:fieldSurfaceHeight(location.x,location.z),landTime:-1,landHeight:0,landing:null as {x:number;z:number}|null};
     saveArcadeDeparture.current=()=>saveIslandReturnPosition({version:1,x:location.x,z:location.z,yaw:player.root.rotation.y,ride:rideRef.current,flightHeight:flight.height,camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z}});
     disposers.add(()=>{saveArcadeDeparture.current=()=>{};});
     // Summit Isle activities (lib/graphics/summitActivities.ts): built on demand; idle = a few comparisons per frame.

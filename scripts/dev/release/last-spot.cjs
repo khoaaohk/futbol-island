@@ -15,7 +15,7 @@ const SQUARE = { x: 103, z: -20 };
 // pb_choose=0: the pre-built (packs) path on every load. A fresh headless profile otherwise reads this machine's network estimate as slow
 // (`pb:off slow est`) and builds on the device: no manifest = no bake id = nothing saved (a real returning player has packs warm: no estimate).
 const Q = 'time=day&pb_choose=0';
-const SPOTS = { square: [98, -26, 2.6], stadium: [-141, -38, -1.57], westbeach: [-63, 94, 0.8], cay: [572, -106, 3.1], summit: [646, 133, 1.6], kitshop: [170, -166, 0] };
+const SPOTS = { square: [98, -26, 2.6], stadium: [-141, -38, -1.57], westbeach: [-63, 94, 0.8], cay: [572, -106, 3.1], summit: [651.9, 133.8, 1.6] /* lastspot2: 646,133 was inside a collider (the player could not move off it); 651.9,133.8 saves + resumes (tester) */, kitshop: [170, -166, 0] };
 const PAGE = fs.readFileSync(path.join(__dirname, 'island-presence-page.js'), 'utf8');
 const ENV_ERR = /access control checks|Access-Control-Allow-Origin|relay|WebSocket|ERR_CONNECTION_REFUSED|Failed to load resource/i;
 const FT = () => { window.__wsFt = []; const f = t => { window.__wsFt.push(t); if (window.__wsFt.length < 20000) requestAnimationFrame(f); }; requestAnimationFrame(f); };

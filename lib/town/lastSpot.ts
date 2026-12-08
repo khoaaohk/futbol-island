@@ -26,6 +26,10 @@ export const LAST_SPOT_SAVE_MS=5000;
  *  the bound only caps a hung store: 600 ms (a timeout = the square). */
 export const LAST_SPOT_DECIDE_MS=600;
 export const LAST_SPOT_NUDGE_M=5;
+/** lastspot2: the saver writes nothing until the player has walked this far from the arrival point (the ring-moved start is never saved). */
+export const LAST_SPOT_HOLD_M=1;
+/** lastspot2: a resume's arrival ring (un-stacking players) is at most this far out, and must pass the resume check itself. */
+export const LAST_SPOT_RING_M=2;
 /** The town-square spawn (Town.tsx INITIAL_SPAWN). */
 export const SQUARE_START={x:103,z:-20} as const;
 export type LastSpot={v:1;x:number;z:number;yaw:number;bake:string;at:number};
@@ -116,14 +120,17 @@ export function _resetLastSpot(){decideMs=-1;try{G.__fiLastSpotArmed=false;}catc
  *  tick; it writes at most every `everyMs` when the point moved (> 0.5 m or turned > 0.3 rad), and on `flush` (hidden / pagehide). */
 export function createLastSpotSaver(o:{store?:()=>Store|null;bake?:()=>string|null;now?:()=>number;everyMs?:number}={}){
  const store=o.store??local,bake=o.bake??lastSpotBake,now=o.now??(()=>Date.now()),every=o.everyMs??LAST_SPOT_SAVE_MS;
- let cur:LastSpotStart|null=null,written:LastSpotStart|null=null,lastWrite=-Infinity,writes=0;
+ let cur:LastSpotStart|null=null,written:LastSpotStart|null=null,lastWrite=-Infinity,writes=0,held:{x:number;z:number}|null=null;
  const moved=()=>!!cur&&(!written||Math.hypot(cur.x-written.x,cur.z-written.z)>.5||Math.abs(cur.yaw-written.yaw)>.3);
  const write=(t:number)=>{const b=bake();if(!cur||!b)return false;
   const rec:LastSpot={v:1,x:Math.round(cur.x*100)/100,z:Math.round(cur.z*100)/100,yaw:Math.round(cur.yaw*1000)/1000,bake:b,at:t};
   try{const s=store();if(!s)return false;s.setItem(LAST_SPOT_KEY,JSON.stringify(rec));}catch{return false;/* private mode / quota: no resume, never an error */}
   written={...cur};lastWrite=t;writes++;return true;};
  return {
-  offer(p:LastSpotStart|null,t:number=now()){if(p&&finite(p.x)&&finite(p.z)&&finite(p.yaw))cur={x:p.x,z:p.z,yaw:p.yaw};if(t-lastWrite>=every&&moved())write(t);},
+  /** lastspot2: the arrival point (after the public ring). Nothing is offered / written until the player is > LAST_SPOT_HOLD_M from it:
+   *  the stored record stays the pre-ring point (6 reloads without a step used to walk the spot 12 m away, one ring each). */
+  hold(p:{x:number;z:number}){if(finite(p.x)&&finite(p.z)){held={x:p.x,z:p.z};cur=null;}},
+  offer(p:LastSpotStart|null,t:number=now()){if(p&&finite(p.x)&&finite(p.z)&&finite(p.yaw)){if(held&&Math.hypot(p.x-held.x,p.z-held.z)<=LAST_SPOT_HOLD_M)return;held=null;cur={x:p.x,z:p.z,yaw:p.yaw};}if(t-lastWrite>=every&&moved())write(t);},
   flush(t:number=now()){if(moved())write(t);},
   get writes(){return writes;},get current(){return cur;},
  };
