@@ -169,7 +169,7 @@ ok('welcome3 =4 wiring: Town opens via whenWelcomeOpen4 only under =4; the welco
  assert.match(read('components/IslandOnboarding.tsx'),/<CharacterPreview open=\{open&&step===0\} value=\{value\} light=\{welcomeLight\(\)\}\/>/);
  const s=read('components/CharacterPreview.tsx');
  assert.match(s,/renderer\.shadowMap\.enabled=!light;/);assert.match(s,/sun\.castShadow=!light;/);assert.match(s,/\{ink:light\?'none':'pass',/);assert.match(s,/if\(!light\)turntable\.add\(ground\);/);
- assert.match(s,/renderer\.compileAsync\(scene,camera\)\.then\(/);assert.match(s,/if\(lightState!=='ready'\)\{lightKick\(\);return;\}/);
+ /* rc-34: the light stage polls its own compile (three's compileAsync threw on a material disposed mid-poll) */assert.match(s,/lightCompile\(\)\.then\(/);assert.match(s,/const p=props\.get\(m\)\.currentProgram;ok=!p\|\|p\.isReady\(\);/);assert.ok(!/compileAsync\(scene/.test(s),'no unguarded compileAsync in the preview');assert.match(s,/if\(lightState!=='ready'\)\{lightKick\(\);return;\}/);
  assert.match(s,/if\(light\)\{const l=buildStage\(true\);[^\n]*\n  const st=characterPreviewWarm\(\),keep=lagOn\('lookkeep'\),warmed=takeWarm\(\),s=warmed\?\?\(keep\?takeKept\(\):null\)\?\?buildStage\(\);/,'default path: the same stage choice');
  assert.match(s,/lightState:'idle'\|'compiling'\|'upload'\|'ready'=light\?'idle':'ready'/,'default: always ready (no gate)');
  assert.doesNotMatch(s.slice(s.indexOf('const lightKick='),s.indexOf('const draw=(dt=0)=>{')),/getProgramParameter|LINK_STATUS/,'no synchronous status read');
