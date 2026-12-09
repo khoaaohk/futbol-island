@@ -1385,7 +1385,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         duetNext.role=a===you?0:1;duetNext.friend=a===you?b:a;duetNext.emote=emote;duetNext.seed=seed;duetFire=true;emoteBus.fire(emote);duetFire=false;
         if(duet.on&&emoteFx.kind===emote)party.duet(duetNext.friend,-1,1-duetNext.role,emote,seed);}}):null;// friends' balls look like this ball (live feel)
     disposers.add(()=>emoteAsk?.dispose());
-    const noObstacles:Parameters<typeof blocked>[2]=[],fieldBumpCtx={entries:games.entries,npcs:islandNpcs.entries,height:0,ride:'walk',disabled:false,canMove:(x:number,z:number)=>!blocked(x,z,noObstacles,0)};
+    const noObstacles:Parameters<typeof blocked>[2]=[],fieldBumpCtx={entries:games.entries,npcs:islandNpcs.entries,height:0,ride:'walk',disabled:false,stickX:0,stickZ:0,canMove:(x:number,z:number)=>!blocked(x,z,noObstacles,0)};
     const onboardingNpcFocus=createOnboardingNpcFocus(islandNpcs),npcHover=createNpcHover(scene);
     disposers.add(()=>{npcHover.dispose();onboardingNpcFocus.dispose();});
     let hoveredNpcId:string|null=null,boardPromptShown=false;
@@ -2083,7 +2083,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(jobFrame.stand&&rideRef.current==='walk'&&!rooftop.state.falling){const sx=jobFrame.stand.x-location.x,sz=jobFrame.stand.z-location.z,sd=Math.hypot(sx,sz);
         if(sd>.03){const stepLen=Math.min(sd,(jobMoves.kicking?6:3.5)*dt),nx=location.x+sx/sd*stepLen,nz=location.z+sz/sd*stepLen;if(jobFrame.free?!groundBlocked(nx,nz,ballObstacleGrid.query(nx,nz,.6),.32)&&Math.abs(rooftop.surface(nx,nz)-rooftop.state.height)<.35:canStandJob(nx,nz)){location.x=nx;location.z=nz;}}}
       // Live-field players are solid: slide round them with a soft bump, never a knockdown (lib/town/fieldCollision).
-      {fieldBumpCtx.height=rooftop.state.height;fieldBumpCtx.ride=rideRef.current;fieldBumpCtx.disabled=rampStep.owns||rooftop.state.falling||rooftop.state.recovery>0||!!phase||liveKnockout.joined||liveJoin.joined;const bump=fieldBump.step(dt,location,velocity,fieldBumpCtx);if(bump&&fieldBump.feedbackReady()){sound.ball('receive');if(!reduced)navigator.vibrate?.(bump.strength>.6?12:8);}}
+      {fieldBumpCtx.height=rooftop.state.height;fieldBumpCtx.ride=rideRef.current;fieldBumpCtx.stickX=holdStill?0:mx;fieldBumpCtx.stickZ=holdStill?0:mz;/* WALK-STOPS: the walker slides round a townsperson at half the stick's pace */fieldBumpCtx.disabled=rampStep.owns||rooftop.state.falling||rooftop.state.recovery>0||!!phase||liveKnockout.joined||liveJoin.joined;const bump=fieldBump.step(dt,location,velocity,fieldBumpCtx);if(bump&&fieldBump.feedbackReady()){sound.ball('receive');if(!reduced)navigator.vibrate?.(bump.strength>.6?12:8);}}
       const stairDelta=rooftop.state.height-stairBefore;
       if(!rampStep.owns&&!wasFalling&&!rooftop.state.falling&&rooftop.state.recovery===0&&Math.abs(stairDelta)>.01&&Math.abs(stairDelta)<=1&&world.walkSurfaces.some(s=>Math.abs(location.x-s.x)<=s.w/2+.1&&Math.abs(location.z-s.z)<=s.d/2+.5))sound.stair(rideRef.current,stairDelta>0?'up':'down');
       if(rampStep.crashed){resetInputs();rideTricks.reset();sound.impact();if(!reduced)navigator.vibrate?.([25,30,35]);}
