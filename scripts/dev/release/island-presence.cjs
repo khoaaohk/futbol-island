@@ -2,7 +2,7 @@
 'use strict';
 // island-presence: fly around the whole island like a player and prove nothing that was there is gone (owner, Dec 3 2026: "for any release,
 // i need you to fly around the island to make sure everything is still"). Page probe: island-presence-page.js. README: "island-presence.cjs".
-const L = require('./lib.cjs'), fs = require('fs'), path = require('path');
+const L = require('./lib.cjs'), fs = require('fs'), path = require('path'), { namedRows } = require('./presence-named.cjs');
 const DEF_OUT = path.join(L.REPO, '.claude/worktrees/_recovery-nov20/island-presence');
 const BASELINE = path.join(__dirname, 'island-presence-baseline.json');
 const c = L.cli(`
@@ -270,11 +270,7 @@ function invChecks(rows, A, X, label, lowMem) {
     if (o && o.lost > 0) rows.push({ spot: s.id, kind: 'observe: in view not drawn', expected: 0, [label]: o.lost + ' ' + o.lostNames.join(','), vs: '-' });
     if (!lowMem && o && a && low(o.filled, a.filled, TOL, 1)) rows.push({ spot: s.id, kind: 'observe: chunks filled', expected: a.filled, [label]: o.filled, vs: 'A' });
   }
-  if (X.obs && A.obs && X.obs.named) for (const [n, v] of Object.entries(A.obs.named)) {
-    const x = X.obs.named[n] || { present: 0, vis: 0 };
-    if (x.present < v.present) rows.push({ spot: '(island)', kind: 'named ' + n, expected: v.present, [label]: x.present, vs: 'A' });
-    else if (A.obs.always.includes(n) && x.vis < v.vis) rows.push({ spot: '(island)', kind: 'named visible ' + n, expected: v.vis, [label]: x.vis, vs: 'A' });
-  }
+  rows.push(...namedRows(A, X, label)); // presence-named.cjs: view-culled stadium roofs (westShown false) are not "missing"
   if (X.obs && A.obs && X.obs.total && !lowMem && low(X.obs.total.filled, A.obs.total.filled, 0.02)) rows.push({ spot: '(island)', kind: 'chunks filled total', expected: A.obs.total.filled, [label]: X.obs.total.filled, vs: 'A' });
 }
 const slim = inv => ({ tag: inv.tag, obs: inv.obs, visit: inv.visit });
@@ -381,6 +377,7 @@ const gapsOn = () => p.evaluate(() => { const g = window.__ipGaps = { n: 0, wors
     const gameB = await ev(p, ([x, z]) => window.__ipGame(x, z, 400, 2000), SPAWN); // the real frame first, before any visit
     if (STUCK) { const st = await stuckOff(p); res.stuck = st ? st.by : null; if (!st) res.notes.push('ar:stuck sampler lost (page reloaded)'); }
     if (c.opt['tour-only']) { res.ms = Date.now() - t0; res.errs = w.errs; return res; }
+    if (c.opt['shot-b']) { fs.mkdirSync(OUT, { recursive: true }); const f = path.join(OUT, `${profile}-${variant}-B-obs.jpg`); const img = await p.screenshot({ type: 'jpeg', quality: 60, scale: 'css' }).catch(() => null); if (img) { fs.writeFileSync(f, img); res.notes.push('B obs shot ' + f); } }
     const B = await inventory(p, 'B', move); res.B = slim(B); res.gameB = gameB;
     if (move) { await tp(p, ...SPAWN); await settle(p); } await walkMode(p); // the debug teleport back from the last B visit: let it land first
     if (STUCK) await stuckOn(p, 'stand');

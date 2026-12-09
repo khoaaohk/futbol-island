@@ -93,6 +93,10 @@
     const cnt = {}; for (const n of NAMES) cnt[n] = { present: 0, vis: 0 };
     scene.traverse(o => { if (o.name && cnt[o.name]) { cnt[o.name].present++; if (chain(o, scene)) cnt[o.name].vis++; } });
     res.named = cnt; res.always = ALWAYS;
+    // the stadium roofs (and the west chunks) are view-culled by the game: world.ts updateCoralCay hides them while the game camera's
+    // frustum misses the west region (westShown). Record that, so a hidden roof with the west out of view is not read as missing.
+    { const Wd = F.world; const c = F.camera, d = new c.position.constructor(); c.getWorldDirection(d);
+      res.view = { westShown: Wd && typeof Wd.westShown === 'boolean' ? Wd.westShown : null, cam: [c.position.x, c.position.y, c.position.z].map(Math.round), dir: [d.x, d.y, d.z].map(v => +v.toFixed(2)), fov: c.fov, aspect: +(c.aspect || 0).toFixed(3), far: c.far }; }
     const A = window.__fiArea ? window.__fiArea() : null; res.area = A ? { phase: A.phase, resident: A.resident, packs: A.packs, pending: A.pending, queue: A.queue, fills: A.fills, releases: A.releases, fails: A.fails } : null;
     res.pb = F.prebuilt ? F.prebuilt.active + '/' + F.prebuilt.phase : null;
     const p = F.player && F.player.root && F.player.root.position; res.at = p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null;
