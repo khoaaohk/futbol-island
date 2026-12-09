@@ -11,7 +11,9 @@ const root=path.join(__dirname,'..'),town=fs.readFileSync(path.join(root,'compon
 const fit=town.indexOf('if(!(learning&&venueById(learning)))islandShadowFit.update(camera);');
 const render=town.indexOf('renderer.render(scene,camera);');
 assert(fit>0,'Town fits the shadow box to the drawn view');
-assert(render>fit&&render-fit<1200,'the fit sits right before the island render');
+// TESTS-TRIAGE Dec 9 2026: warm hooks (lag_warmtrim 75d18ced8, lag_warmpace) and comments now sit between the fit and the render (~1500 chars): bound widened, and the span must hold no camera writer.
+assert(render>fit&&render-fit<2400,'the fit sits right before the island render');
+assert(!/applyCamera\(|zipline\.update\(|camera\.position\.(?:set|copy|lerp)\(|camera\.lookAt\(/.test(town.slice(fit,render)),'no camera writer between the fit and the render');
 assert.equal(town.split('islandShadowFit.update(').length-1,1,'one fit per frame (the early one, before the ride camera, is gone)');
 for(const writer of ['trainRide.applyCamera(','zipline.update(']){const at=town.indexOf(writer);if(at>0)assert(at<fit,`${writer} runs before the shadow fit`);}
 const {createLoader,browser}=require('./summit-harness.cjs');browser();

@@ -52,7 +52,8 @@ const mem=()=>{const d=new Map();return {getItem:k=>d.has(k)?d.get(k):null,setIt
   const {load}=loader({window:win});const G=load('lib/retryGate.ts').retryGate(5000,()=>t);
   assert.equal(G.ready(),true);G.fail();assert.equal(G.ready(),false,'held after a failure');t=4999;assert.equal(G.ready(),false);t=5000;assert.equal(G.ready(),true,'tries again after 5 s');
   G.fail();assert.equal(G.ready(),false);listeners.online.forEach(f=>f());assert.equal(G.ready(),true,'back online: at once');}
- for(const [f,needle] of [['lib/town/fishing/fishingWorld.ts',"if(!visualsLoading&&!visualsRetry.ready())return Promise.resolve();"],['lib/town/water/diveRuntime.ts',"if(roomModule||(!roomLoading&&!roomRetry.ready()))return Promise.resolve();"],['lib/town/stadiumSit.ts',"dc<SPONSOR_LOAD_RADIUS&&sponsorRetry.ready()"]])
+ // TESTS-TRIAGE Dec 9 2026: the stadium sponsor ask became (near || pre-warm wanted) && sponsorRetry.ready(), 27bc5d14f; still paced by the retry gate.
+ for(const [f,needle] of [['lib/town/fishing/fishingWorld.ts',"if(!visualsLoading&&!visualsRetry.ready())return Promise.resolve();"],['lib/town/water/diveRuntime.ts',"if(roomModule||(!roomLoading&&!roomRetry.ready()))return Promise.resolve();"],['lib/town/stadiumSit.ts',"dc<SPONSOR_LOAD_RADIUS||stadPre&&preWanted)&&sponsorRetry.ready()"]])
   assert(read(f).includes(needle),'per-frame lazy load is paced: '+f);
  // retryImport: offline, a failed download waits for `online` and tries again; online, once more after a pause; then it rejects.
  {const listeners={};const nav={onLine:false};const win={addEventListener:(n,f)=>{(listeners[n]??=[]).push(f);}};

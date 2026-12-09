@@ -34,7 +34,8 @@ const base=path.resolve(__dirname,'..');
  // 2. The dressed park in the comic world
  let dressed=null;scene.traverse(o=>{if(o.userData&&o.userData.comicPark)dressed=o.userData.comicPark;});
  assert.ok(dressed&&dressed.length===D.COMIC_PARKS.length,'the comic world dressed the park');
- const mine=new Set(dressed.flatMap(r=>r.solids)),bare=obstacles.filter(o=>!mine.has(o));
+ // TESTS-TRIAGE Dec 9 2026: pocket bridges (added after the scatter, bridging dressed props to neighbours) are not shipped props, a07ca051c
+ const mine=new Set(dressed.flatMap(r=>r.solids)),bare=obstacles.filter(o=>!mine.has(o)&&!o.pocket);
  const hit=(o,list,pad=0)=>list.some(b=>Math.abs(o.x-b.x)<(o.w+(b.w||0))/2+pad-.05&&Math.abs(o.z-b.z)<(o.d+(b.d||0))/2+pad-.05);
  const stall=Lay.pondEdge(Lay.POND_STALL_BEARING,Lay.POND_STALL_OUT),near=(x,z,r)=>{const h=TT.trackNearest(x,z,r+.01);return h&&(h.d??h.distance)<r;};
  const WATER=D.PARK_ON_WATER;

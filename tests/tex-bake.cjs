@@ -12,6 +12,10 @@ const arg=(k,d)=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:d
 const OUT=path.resolve(process.argv[2]&&!process.argv[2].startsWith('--')?process.argv[2]:path.join(root,'.tex-bake'));
 const INV=arg('--inventory',path.resolve(root,'../_recovery-nov20/bake-inventory/textures.json'));
 let pass=0;const ok=(c,m)=>{assert.ok(c,m);pass++;};
+// TESTS-TRIAGE Dec 9 2026: an ENVIRONMENT test: it checks a texture bake made by scripts/bake-textures.cjs (+ one headless Chrome run), which a
+// fresh worktree / the whole-suite run does not have. With no bake dir given and no .tex-bake/, it says so and skips (exit 0); a dir given
+// on the command line that has no manifest still fails. To run: node scripts/bake-textures.cjs && node tests/tex-bake.cjs
+if(!(process.argv[2]&&!process.argv[2].startsWith('--'))&&!fs.existsSync(path.join(OUT,'textures-manifest.json'))){console.log('tex-bake: SKIP (no .tex-bake/textures-manifest.json: run node scripts/bake-textures.cjs first)');process.exit(0);}
 (async()=>{
  const man=JSON.parse(fs.readFileSync(path.join(OUT,'textures-manifest.json'),'utf8'));
  // 3. ids + files

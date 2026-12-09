@@ -246,7 +246,8 @@ t('wiring: the layer is made on the way under and ended on the way up; the dive 
   assert.match(town, /beforeRender:\(_s,cam,dt\)=>\{if\(reefParty\)reefParty\.update\(dt,performance\.now\(\),cam\);\}/);
   assert.ok(dr.indexOf('ports.beforeRender?.(room.scene,room.camera,dt);') > 0 && dr.indexOf('ports.beforeRender?.(room.scene,room.camera,dt);') < dr.indexOf('ports.renderer.render(room.scene,room.camera);'), 'before the room render');
   // the island stays frozen: the dive branch still returns before party.update
-  const branch = town.indexOf('if(dive.diving){const rest0='), upd = town.indexOf('party?.update(active?dt:0');
+  // TESTS-TRIAGE Dec 9 2026: lag_fps60 (dark) put a governor drop before 'const rest0=', 4a111a09a; anchor on rest0 and walk back to the branch head.
+  const rest0At = town.indexOf('const rest0=idleRide.interval(now,dive.resting,'), branch = rest0At > 0 ? town.lastIndexOf('if(dive.diving){', rest0At) : -1, upd = town.indexOf('party?.update(active?dt:0');
   assert.ok(branch > 0 && upd > branch, 'island party update after the dive branch (never while under)');
   assert.ok(/disposers\.add\(endReefParty\)/.test(town), 'page teardown ends the layer');
   // no analytics in the reef module

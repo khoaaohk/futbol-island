@@ -30,7 +30,8 @@ for(const [label,move] of [['slow drift',t=>({p:{x:t/1000*(IDLE_TRAVEL_MPS*2),y:
 // Wiring: Town samples each rendered frame and caps at max(idle, heat tier) on every device.
 const town=fs.readFileSync('components/Town.tsx','utf8');
 // Oct 15 2026: treading water / floating (lib/town/water) counts like an idle ride (water.resting()).
-assert.match(town,/const idleFrame=idleRide\.interval\(now,rideRef\.current!=='walk'\|\|waterIdle\|\|footRest,footRest\?IDLE_FOOT_AFTER_MS:undefined,quietNear\);[^\n]*\s*renderStats\.idleRide=idleFrame;[^\n]*\n[^\n]*\n\s*if\(idleFrame\|\|coarse\|\|heat\.cap30\)\{const slot=(?:frameCapSlot|capSlot)\(now,lastRendered,Math\.max\(idleFrame,heat\.frameMs\)(,FRAME_SLOT_TOLERANCE_MS,gridLate)?\)/);
+// TESTS-TRIAGE Dec 9 2026: lag_fps60 (dark) added an optional 60 fps slot ternary, 4a111a09a (F6! lazy handle 505205b5f)
+assert.match(town,/const idleFrame=idleRide\.interval\(now,rideRef\.current!=='walk'\|\|waterIdle\|\|footRest,footRest\?IDLE_FOOT_AFTER_MS:undefined,quietNear\);[^\n]*\s*renderStats\.idleRide=idleFrame;[^\n]*\n[^\n]*\n\s*if\(idleFrame\|\|coarse\|\|heat\.cap30\)\{const slot=(?:frameCapSlot|capSlot)\(now,lastRendered,(?:f60&&f60\.gov\.on&&!idleFrame\?(?:F6!\.)?FPS60_MS\/\*[^*]*\*\/:)?Math\.max\(idleFrame,heat\.frameMs\)(,FRAME_SLOT_TOLERANCE_MS,gridLate)?\)/);
 assert.match(town,/idleRide\.sample\(now,player\.root\.position,camera\.position\)/);
 assert.match(town,/for\(const type of \['pointerdown','pointermove','keydown','wheel'\]\)window\.addEventListener\(type,stir,\{capture:true,passive:true,signal:idleInput\.signal\}\)/);
 assert.match(town,/disposers\.add\(\(\)=>idleInput\.abort\(\)\);/);assert.match(town,/return(?: registerIslandTeardown\()?\(\)=>\{disposers\.runAll\(\);/,'the unmount runs every registered disposer (lib/town/townCleanup.ts)');

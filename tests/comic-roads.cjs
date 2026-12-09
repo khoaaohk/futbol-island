@@ -34,8 +34,9 @@ const base=path.resolve(__dirname,'..');
  // 4. furniture: off the carriageway; off the pavement unless a crossing's bollard; clear of every other collider
  const mine=new Set(r.solids);
  for(const s of r.solids){const g=D.groundAt(s.x,s.z);assert.notEqual(g?.sort,'asphalt',`furniture (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) on the carriageway`);
+ // TESTS-TRIAGE Dec 9 2026: pocket bridges close sub-0.64 m gaps between colliders by design (they touch both sides): not a clash, a07ca051c
   const bollard=r.marks.some(m=>m.kind==='bollard'&&Math.hypot(m.x-s.x,m.z-s.z)<.01);if(!bollard)assert.notEqual(g?.sort,'pave',`furniture (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) on the pavement (the walking line)`);
-  const hit=obstacles.find(o=>!mine.has(o)&&Math.abs(o.x-s.x)<(o.w+s.w)/2+.1&&Math.abs(o.z-s.z)<(o.d+s.d)/2+.1);
+  const hit=obstacles.find(o=>!mine.has(o)&&!o.pocket&&Math.abs(o.x-s.x)<(o.w+s.w)/2+.1&&Math.abs(o.z-s.z)<(o.d+s.d)/2+.1);
   assert.ok(!hit,`furniture (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) against another collider ${hit&&JSON.stringify(hit)}`);}
  // 5. budget, density switch, determinism
  assert.ok(r.triangles<40000,`triangle budget: ${r.triangles}`);

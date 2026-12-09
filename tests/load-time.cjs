@@ -41,6 +41,7 @@ const tex=fs.readFileSync('lib/town/islandTextures.ts','utf8');
 assert(/setWorkerLimit\(phone\(\)&&!texParOn\(\)\?1:TEX_PAR_LANES\)/.test(tex),'texpar: 2 workers on phones only with the switch');
 assert(/const lanes=texParOn\(\)\?TEX_PAR_LANES:1;/.test(tex),'texpar: one lane when off');
 const town=fs.readFileSync('components/Town.tsx','utf8');
-assert(/const townMount=function\*\(\):TownMount\{/.test(town)&&/return runTownMount\(townMount\(\),sliced,/.test(town)&&/const sliced=lagOn\('townslice'\);/.test(town),'Town mount runs through runTownMount');
+// TESTS-TRIAGE Dec 9 2026: the mount call is now assigned to stopMount (not returned) inside the one-go bridge wait, 9b408d95e
+assert(/const townMount=function\*\(\):TownMount\{/.test(town)&&/(?:return |stopMount=)runTownMount\(townMount\(\),sliced,/.test(town)&&/const sliced=lagOn\('townslice'\);/.test(town),'Town mount runs through runTownMount');
 assert((town.match(/^    yield;/mg)||[]).length>=40,'Town mount has its segment yields');
 console.log('load-time ok');

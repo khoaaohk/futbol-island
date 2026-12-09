@@ -151,12 +151,13 @@ const base=path.resolve(__dirname,'..');
  const rt=R.createRooftopTravel([...world.buildings,...world.walkSurfaces],world.obstacles,{x:0,z:0},world.roofObstacles,(x,z)=>TL.trainWalkHeight(x,z),world.landingExclusions,world.canopies);
  for(const def of D.ALL_FACADES){const [x,z,w,d,h,radius]=SHELLS[def.label],b=world.buildings.find(q=>q.name===def.label),p0=plain.world.buildings.find(q=>q.name===def.label);
   if(D.COMIC_SMALL.has(def.label)){// a small separate-code house: still no town record, its own colliders kept, its roof under a no-landing strip
-   assert.ok(!b&&!p0,def.label+': no town building record in either look');const ob=q=>q.obstacles.filter(o=>Math.abs(o.x-x)<Math.max(w,d)/2+1.5&&Math.abs(o.z-z)<Math.max(w,d)/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();
+   assert.ok(!b&&!p0,def.label+': no town building record in either look');const ob=q=>q.obstacles.filter(o=>!o.pocket&&Math.abs(o.x-x)<Math.max(w,d)/2+1.5&&Math.abs(o.z-z)<Math.max(w,d)/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();
    {const was=new Set(ob(plain.world)),now=ob(world);assert.ok([...was].every(k=>now.includes(k)),def.label+': ground colliders kept '+JSON.stringify([...was].filter(k=>!now.includes(k))));}const me=placed.find(q=>q.label===def.label);assert.ok(me&&me.masses.length,def.label+': placed with its roof');
    for(const m of me.masses)assert.ok(world.roofObstacles.some(o=>o.noLanding&&Math.abs(o.x-m.x)<o.w/2&&Math.abs(o.z-m.z)<o.d/2&&o.top>=m.top-.02),`${def.label} ${m.kind}: under a no-landing strip (top ${m.top.toFixed(2)})`);continue;}
   assert.equal(JSON.stringify([b.x,b.z,b.w,b.d,b.height,b.cornerRadius]),JSON.stringify([p0.x,p0.z,p0.w,p0.d,p0.height,p0.cornerRadius]),def.label+': the building record is the shipped one');
   assert.ok(Math.abs(b.height-(h+.23))<1e-3&&b.x===x&&b.z===z&&(b.cornerRadius||0)===radius,def.label+': shell as the test expects');
-  const ob=q=>q.obstacles.filter(o=>Math.abs(o.x-x)<w/2+1.5&&Math.abs(o.z-z)<d/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();
+  // TESTS-TRIAGE Dec 9 2026: pocket bridges (invisible boxes over sub-0.64 m gaps a walker could wedge in) are not facade colliders, a07ca051c
+  const ob=q=>q.obstacles.filter(o=>!o.pocket&&Math.abs(o.x-x)<w/2+1.5&&Math.abs(o.z-z)<d/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();
   // (a comic place kit may stand a planter in front of a landmark's door: extra colliders are allowed only outside the footprint)
   {const was=new Set(ob(plain.world)),now=ob(world),extra=now.filter(k=>!was.has(k));assert.ok([...was].every(k=>now.includes(k)),def.label+': ground colliders kept');
    for(const k of extra){const [ox,oz]=k.split(':').map(Number);assert.ok(Math.abs(ox-x)>w/2+.3||Math.abs(oz-z)>d/2+.3,def.label+': ground colliders unchanged (new one at '+k+')');}}

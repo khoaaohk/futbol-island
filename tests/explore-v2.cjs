@@ -15,7 +15,8 @@ const D=load('lib/town/water/diveSpots.ts'),S=load('lib/town/water/diveSession.t
 
 ok('the island is frozen while under: the dive branch runs first in the frame and every island system comes after it',()=>{
  const town=read('components/Town.tsx'),a=town.indexOf('    function animate(now:number){'),body=town.slice(a);
- const branch=body.indexOf('if(dive.diving){const rest0=idleRide.interval(now,dive.resting,');assert(branch>0,'the dive branch');
+ // TESTS-TRIAGE Dec 9 2026: lag_fps60 (dark) put a governor drop between 'if(dive.diving){' and 'const rest0=', 4a111a09a; anchor on the rest0 line and walk back to its branch head.
+ const rest0At=body.indexOf('const rest0=idleRide.interval(now,dive.resting,'),branch=rest0At>0?body.lastIndexOf('if(dive.diving){',rest0At):-1;assert(branch>0&&rest0At-branch<300,'the dive branch');
  const end=body.indexOf('return;}',branch),seg=body.slice(branch,end);
  // What runs under the water: the room rest cap, the heat governor fed with the room's frames, the motion resolution, the dive step,
  // the reef sound bed, the stick paint. Nothing of the island.

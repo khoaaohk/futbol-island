@@ -9,7 +9,8 @@ ok('binder: the full-back side tab fits ("Backs")',()=>{assert.match(read('compo
 ok('lineup format landings: the h1 follows the builder format (server text = the registry h1)',()=>{
  const ts=require('typescript');require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
  const src=read('lib/site/tools/registry.ts'),{lineupHeading}=require('../lib/site/tools/lineupHeading.ts');
- for(const f of ['7v7','9v9','11v11','futsal']){const m=new RegExp(`slug:'${f}-lineup-builder'[^}]*?h1:'([^']*)'`).exec(src);assert(m,f);assert.equal(lineupHeading(f),m[1],`${f} heading words match the registry h1`);}
+ // TESTS-TRIAGE Dec 9 2026: the not-indexed pass put a nested example:{...} object between slug and h1, so [^}]*? no longer reaches h1, db04a7e01; scan to the entry's own h1 but never past the next slug.
+ for(const f of ['7v7','9v9','11v11','futsal']){const m=new RegExp(`slug:'${f}-lineup-builder'(?:(?!slug:')[\\s\\S])*?[,{ ]h1:'([^']*)'`).exec(src);assert(m,f);assert.equal(lineupHeading(f),m[1],`${f} heading words match the registry h1`);}
  assert.match(read('components/site/tools/LineupBuilder.tsx'),/useEffect\(\(\)=>\{window\.dispatchEvent\(new CustomEvent\(LINEUP_FORMAT_EVENT,\{detail:format\}\)\);\},\[format\]\)/);
  assert.match(read('components/site/tools/LineupHeading.tsx'),/addEventListener\(LINEUP_FORMAT_EVENT,on\)/);
  assert.match(read('app/(site)/tools/[slug]/page.tsx'),/headingFormat=\{p\.format&&lineupHeading\(p\.format\)===p\.h1\?p\.format:undefined\}/);});

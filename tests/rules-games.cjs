@@ -43,7 +43,7 @@ ok(RP.RULE_PLAY['fouls-and-free-kicks'].game.choices.length===3&&['back-pass-rul
 ok(/checked Nov 16 2026/.test(read('lib/site/rulePlay.ts'))&&/fouls-and-misconduct/.test(read('lib/site/rulePlay.ts'))&&/the-throw-in/.test(read('lib/site/rulePlay.ts')),'rulePlay.ts cites its IFAB sources and check date');
 ok(!/from '@\//.test(read('lib/i18n/es/rulePlay.ts'))&&!/from '@\/lib\/i18n/.test(read('lib/site/rulePlay.ts')),'i18n imports are relative');
 // ---- 2. server HTML ----
-const P=L('app/(site)/learn/soccer-rules/[slug]/page.tsx'),routes=L('components/es/routes.tsx'),rules=L('lib/site/rules.ts'),esReg=L('lib/i18n/es/registry.ts');
+const PA=L('lib/site/protectedAdditions.ts'),P=L('app/(site)/learn/soccer-rules/[slug]/page.tsx'),routes=L('components/es/routes.tsx'),rules=L('lib/site/rules.ts'),esReg=L('lib/i18n/es/registry.ts');
 for(const slug of SLUGS){
  const pages=[['en',decode(render(React.createElement(P.default,{params:{slug}}))),RP.RULE_PLAY[slug],rules.ruleBySlug(slug)],
   ['es',decode(render(routes.esRoute(`/learn/soccer-rules/${slug}`).render())),ES.RULE_PLAY_ES[slug],esReg.esRule(slug)]];
@@ -57,7 +57,10 @@ for(const slug of SLUGS){
   ok(h.indexOf(`aria-labelledby="${c.deck.id}"`)<h.indexOf('aria-labelledby="diagram"')&&h.indexOf('aria-labelledby="diagram"')<h.indexOf(`data-ref-call="${c.game.id}"`),`${tag}/${slug}: deck, then the diagram, then the game`);
   ok(!/aria-labelledby="card-rules"/.test(h)&&/data-print-sheet=""/.test(h),`${tag}/${slug}: the normal rule sheet (not the card rules sheet)`);
   const ld=ldOf(h),faq=ld.find(x=>x['@type']==='FAQPage');
-  ok(faq&&faq.mainEntity.length===r.faq.length&&faq.mainEntity.every((e,i)=>e.name===r.faq[i].q&&e.acceptedAnswer.text),`${tag}/${slug}: FAQPage JSON-LD unchanged and valid`);
+  // TESTS-TRIAGE Dec 9 2026: the FAQPage now carries the page's own FAQ + its protected additions (74f4eb04e, Dec 5 owner rule:
+  // dropped protected pages get additions only): the page's questions first, unchanged, then exactly the added ones.
+  const want=[...r.faq,...PA.addedFaq(tag==='en'?r.path:r.esPath)];
+  ok(faq&&faq.mainEntity.length===want.length&&faq.mainEntity.every((e,i)=>e.name===want[i].q&&e.acceptedAnswer.text),`${tag}/${slug}: FAQPage JSON-LD = the page FAQ + its protected additions, valid`);
  }
 }
 const off=decode(render(React.createElement(P.default,{params:{slug:'offside'}})));
