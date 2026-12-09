@@ -85,7 +85,7 @@ ok('wiring pins: default paths untouched (every fv3 call is gated); the prime / 
   assert.match(town, /if\(firstFrame&&!fv3DepDone&&!disposed\)\{fv3DepDone=true;if\(fv3On\('dep'\)\)fv3DepStart\(\);\}/);
   assert.doesNotMatch(town, /fv3RoomPending/, 'room: never behind the card (fv3-pre2 option A)');
   assert.match(town, /function fv3RoomStart\(\)\{if\(!fv3On\('room'\)\|\|fv3RoomRun\)return;[^\n]*\},FV3_ROOM_AFTER_MS\);\}/);
-  assert.match(town, /bootMark\('town:frame0-end'\);[^\n]*?beacon\(flSummary\(\)\);\/\* fastload-2: which fast-path parts ran \(lib\/fastload\.ts\) \*\/(if\(welcomePaced\(\)\)\{[^\n]*?\/\* welcome2 \(DARK lag_welcomeprep=3\)[^*]*\*\/)?fv3RoomStart\(\);/ /* rc-29: welcome2's frame-0 hook may sit between */, 'room: started at frame 0, runs after it');
+  assert.match(town, /bootMark\('town:frame0-end'\);[^\n]*?beacon\(flSummary\(\)\);\/\* fastload-2: which fast-path parts ran \(lib\/fastload\.ts\) \*\/(if\(welcomePaced\(\)(\|\|welcomeLight\(\))?\)\{[^\n]*?\/\* welcome2 \(DARK lag_welcomeprep=3\)[^*]*\*\/)?fv3RoomStart\(\);/ /* rc-29: welcome2's frame-0 hook may sit between */, 'room: started at frame 0, runs after it');
   const rw = read('lib/rooms/fv3RoomWarm.ts'); assert.match(rw, /const calm=roomSliceStep\(\(\)=>false,async\(\)=>\{\},roomSliceBusy\);/); assert.match(rw, /urgent:false,/); assert.match(rw, /await calm\(\);/);
   assert.match(read('lib/rooms/arcadeRoomModule.ts'), /prepareGpu\(lagOn\('roomslice'\)\|\|fv3On\('room'\)/, 'room: the roomslice (readiness-gated) path');
   assert.equal(F.FV3_ROOM_CAP_MS, 20000); assert.equal(F.FV3_ROOM_AFTER_MS, 2500);

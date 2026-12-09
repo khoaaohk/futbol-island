@@ -13,6 +13,7 @@ import {CUSTOMIZATION_OPTIONS,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,type C
 import {installComicPreviewLook,PREVIEW_STAGE} from '@/lib/graphics/comicPreviewLook';
 import {lagOn} from '@/lib/lagSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';
+import {welcomeIslandBusy} from '@/lib/town/welcomeWarm';
 import {applyDepthState,depthTwins} from '@/lib/graphics/depthTwins';
 import styles from './CharacterCustomizer.module.css';
 import stage from './ComicPreviewStage.module.css';
@@ -30,7 +31,7 @@ const STAND_R=1.7;
  * unused, when the page is hidden, or when its context is lost. Each opening gets a fresh rig, driver and frame state, so the picture is
  * the one a new stage draws; the old rig is disposed after the new one's first frame (its programs stay cached). `&lag_lookkeep=0` = old. */
 type StageIO={appearance:{current:CharacterCustomization};moveRef:{current:number};refresh:{current:(()=>void)|null};selectMove:{current:((index:number)=>void)|null}};
-type Stage={attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void,draw?:boolean)=>()=>void;warmPaced:(value:CharacterCustomization)=>PacedWarm;readonly lost:boolean};
+type Stage={readonly light:boolean;attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void,draw?:boolean)=>()=>void;warmPaced:(value:CharacterCustomization)=>PacedWarm;readonly lost:boolean};
 /** welcome2 (lag_welcomeprep=3): the stage warm as small steps, one per calm frame (prewarmCharacterPreviewPaced). */
 type PacedWarm={step:()=>'more'|'wait'|'done'|'fail';readonly why:string;readonly programs:number;readonly textures:number};
 const KEEP_MS=5*60_000;
@@ -101,33 +102,47 @@ export function characterPreviewWarm(){return {state:warmState,since:warmAt,onSe
 function takeWarm():Stage|null{const s=warmStage;if(!s){if(pacedWarm&&warmCancel){warmCancel();warmCancel=null;if(warmState==='busy')warmSettle('failed');}/* welcome2: a paced warm that has not built its stage yet stops */return null;}warmStage=null;if(warmKeep)clearTimeout(warmKeep);warmKeep=0;document.removeEventListener('visibilitychange',warmHidden);
  if(warmCancel){warmCancel();warmCancel=null;if(warmState==='busy')warmSettle('failed');}
  if(s.lost){s.dispose();return null;}return s;}
-function buildStage():Stage|null{
+/** welcome3 (Dec 8 2026, DARK `&lag_welcomeprep=4`, WELCOME3-DEC8.md): the welcome's LIGHT preview. Same rig, comic shading and studio lights,
+ *  but no shadow pass (no depth programs, no shadow map, no shadow catcher: the contact blob stays), no ink pass (no composite program, no
+ *  MSAA target + depth texture; outlines are off game-wide since Dec 6) and the stand's lit sides share the ball's map program (a 1x1 white
+ *  map). Nothing draws until its programs are linked: compileAsync (KHR_parallel_shader_compile, completion polled, no synchronous status
+ *  read), then one texture upload per frame, then the first draw and the usual fade. The card's text and buttons work meanwhile. A look
+ *  change compiles its new programs the same way (the old frame stays up until they link). The island's first-seconds GPU work goes first
+ *  (welcomeIslandBusy, at most LIGHT_DEFER_MS). Beacons `wl:light ...` (first preview of the page only). */
+const LIGHT_DEFER_MS=3000,LIGHT_CAP_MS=10_000;let lightLines=0;
+const lightMark=(s:string)=>{if(lightLines<8){lightLines++;bootMark('wl:light '+s);}};
+function buildStage(light=false):Stage|null{
   let element:HTMLDivElement|null=null,appearance!:StageIO['appearance'],moveRef!:StageIO['moveRef'],io:StageIO|null=null,lost=false,uses=0,oldRig:{rig:ReturnType<typeof createPlayer>;pack:ReturnType<typeof wearBackpack>}|null=null;
   const dropOldRig=()=>{if(!oldRig)return;oldRig.pack?.dispose();oldRig.rig.dispose();oldRig=null;};
   let self:Stage|null=null;
   let renderer:T.WebGLRenderer;
   try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch{return null;}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=!light;renderer.shadowMap.type=T.PCFSoftShadowMap;
   const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');canvas.dataset.characterPreview='true';canvas.style.touchAction='pan-y';canvas.style.opacity='0';canvas.style.transition=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'opacity .24s ease-out';canvas.addEventListener('webglcontextlost',()=>{lost=true;if(kept===self)releaseKept();});
   let revealed=false,warmedKey='';
   const scene=new T.Scene();scene.background=new T.Color('#e8b98b');
   const camera=new T.PerspectiveCamera(32,1,.1,20);camera.position.set(2.2,1.85,4.7);camera.lookAt(0,.9,0);
-  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=true;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
+  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=!light;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
   createIslandLighting(scene,hemi,sun,renderer).update('sunset',0,true);
   const turntable=new T.Group();
   // `?look=comic` (lib/graphics/comicPreviewLook.ts): the island's banded shading, studio lights, the ink pass (this is the one hero
   // canvas) and a display stand; the backdrop becomes a CSS halftone stage behind a transparent scene. Null without the switch.
-  const comic=installComicPreviewLook(renderer,scene,{ink:'pass',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
+  const comic=installComicPreviewLook(renderer,scene,{ink:light?'none':'pass',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
   if(comic)scene.background=null;
   let rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
   // No coloured ground (user, Sep 26 2026): the bean stands on the plain background. An invisible shadow catcher keeps
   // the sun's soft shadows (feet and ball), and a small radial blob under the player gives a contact shadow.
   const groundGeometry=new T.CircleGeometry(2.1,48),groundMaterial=new T.ShadowMaterial({color:comic?PREVIEW_STAGE.shade:'#1d3b33',opacity:comic?.3:.22});// comic: the look's lavender shade
-  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;turntable.add(ground);if(comic)ground.scale.setScalar(STAND_R/2.1);// the shadow catcher ends with the stand's top
+  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;if(!light)turntable.add(ground);if(comic)ground.scale.setScalar(STAND_R/2.1);// the shadow catcher ends with the stand's top
   const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);const c=comic?'74,58,128':'29,59,51';r.addColorStop(0,`rgba(${c},.34)`);r.addColorStop(.55,`rgba(${c},.16)`);r.addColorStop(1,`rgba(${c},0)`);g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const blobMap=new T.CanvasTexture(blobCanvas),blobGeometry=new T.PlaneGeometry(1,1),blobMaterial=new T.MeshBasicMaterial({map:blobMap,transparent:true,depthWrite:false});
   const blob=new T.Mesh(blobGeometry,blobMaterial);blob.rotation.x=-Math.PI/2;blob.position.y=-.005;blob.scale.set(.95,.7,1);blob.renderOrder=-1;turntable.add(blob);
+  // light: no mip chain for the soft blob; the stand's lit sides get a white map so they use the ball's program (same defines)
+  let white:T.DataTexture|null=null;
+  if(light){blobMap.generateMipmaps=false;blobMap.minFilter=T.LinearFilter;
+   if(comic?.plinth){white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.colorSpace=T.SRGBColorSpace;white.needsUpdate=true;const w=white;
+    comic.plinth.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m&&(m as T.MeshStandardMaterial).isMeshStandardMaterial&&!m.map){m.map=w;m.needsUpdate=true;}});}}
   const ballMap=createMatchBallTexture(),ballGeometry=new T.SphereGeometry(.19,20,14),ballMaterial=new T.MeshStandardMaterial({map:ballMap,roughness:.8});
   const ball=new T.Mesh(ballGeometry,ballMaterial);ball.castShadow=true;ball.visible=false;ball.name='preview-ball';turntable.add(ball);
   let driver=createPreviewDriver();
@@ -143,6 +158,7 @@ function buildStage():Stage|null{
   // Framing: the standing rig (tall ears, horns, oversized heads) united with the move's own box (bicycle height,
   // dive width, travel). Refit after appearance, viewport or move changes, never while turning.
   let needsFit=true,needsAppearance=true,needsMeasure=true,cameraSnap=true,framedStep=-9;
+  let lightState:'idle'|'compiling'|'upload'|'ready'=light?'idle':'ready',lightAt=0,lightOpen=0,lightGen=0;
   const bounds=new T.Box3(),center=new T.Vector3(),offset=new T.Vector3(2.2,.95,4.7).normalize(),corner=new T.Vector3(),size=new T.Vector3(),rigBox=new T.Box3();
   const right=new T.Vector3().crossVectors(camera.up,offset).normalize(),up=new T.Vector3().crossVectors(offset,right).normalize();
   const goal={position:new T.Vector3(),target:new T.Vector3(),far:20},look=new T.Vector3(0,.9,0);
@@ -192,9 +208,35 @@ function buildStage():Stage|null{
   /** Reduced motion: the move's still key pose, settled with a few calm updates, drawn once. */
   const poseStill=()=>{syncProbe();const f=driver.still(PREVIEW_MOVES[moveRef.current]?.id??'showcase',probe);for(let i=0;i<12;i++){elapsed+=1/60;apply(f,1/60,true);}still=true;};
   const applyAppearance=()=>{const value=appearance.current,male=value.character!=='female';if(comic){if(element)element.dataset.comicTone=male?'sky':'coral';}else scene.background=new T.Color(male?'#a9cfe5':'#e8b6aa');rig.setAppearance(value);rig.setBeanLook(beanLookFor(value),playerOutfit(value));/* Oct 21 2026: the always-worn pack follows the kit (docs/backpack.md) */if(pack)pack.refresh(playerOutfit(value));else pack=wearBackpack(rig.root,playerOutfit(value));needsAppearance=false;syncProbe();};
+  // light: compile (KHR, polled) -> one upload per frame -> ready; the first preview of a page waits for the island's busy seconds first
+  const lightProgs=()=>((renderer.info as unknown as {programs?:unknown[]}).programs??[]).length;
+  const lightTextures=()=>{const seen=new Set<T.Texture>();scene.traverseVisible(o=>{const m=(o as T.Mesh).material;if(!m)return;for(const x of Array.isArray(m)?m:[m]){
+    for(const v of Object.values(x as unknown as Record<string,unknown>))if(v instanceof T.Texture)seen.add(v);
+    for(const u of [(x as T.ShaderMaterial).uniforms,(x as unknown as {beanUniforms?:Record<string,{value:unknown}>}).beanUniforms])if(u)for(const k in u){const v=u[k]?.value;if(v instanceof T.Texture)seen.add(v);}}});
+   return [...seen].filter(t=>!(t as T.Texture&{isRenderTargetTexture?:boolean}).isRenderTargetTexture&&!(t as T.DepthTexture).isDepthTexture&&!(t as T.DataTexture&{userData:{beanRow?:boolean}}).userData?.beanRow);};
+  const lightKick=()=>{
+   if(lightState!=='idle'||disposed)return;
+   const fresh=lightOpen!==-1;if(fresh&&!lightOpen){lightOpen=performance.now();lightAt=lightOpen;}
+   if(fresh&&welcomeIslandBusy()&&performance.now()-lightOpen<LIGHT_DEFER_MS){requestAnimationFrame(()=>{if(!disposed&&lightState==='idle')lightKick();});return;}
+   if(fresh&&performance.now()-lightOpen>32)lightMark(`wait ${Math.round(performance.now()-lightOpen)}`);
+   const p0=lightProgs(),t0=performance.now(),g=lightGen;lightState='compiling';
+   if(needsFit){fit();needsFit=false;}scene.updateMatrixWorld(true);
+   let settled=false;const cap=setTimeout(()=>{if(!settled){settled=true;lightMark('cap');lightState='ready';run(SETTLE_MS);}},LIGHT_CAP_MS);
+   renderer.compileAsync(scene,camera).then(()=>{
+    if(settled)return;settled=true;clearTimeout(cap);if(disposed&&!element)return;
+    const made=lightProgs()-p0,ms=Math.round(performance.now()-t0);
+    if(!fresh){if(made)lightMark(`look p${made} ${ms}`);lightState=lightGen!==g?'idle':'ready';run(SETTLE_MS);return;}/* a newer look came in meanwhile: compile again */
+    // first showing: upload the visible textures one per frame, then draw (the canvas fades in on its first real frame)
+    const ups=lightTextures();let n=0;lightState='upload';
+    const up=()=>{if(disposed){lightState='ready';return;}const x=ups.shift();if(x){try{renderer.initTexture(x);n++;}catch{/* uploads at the draw */}requestAnimationFrame(up);return;}
+     lightOpen=-1;lightState=lightGen!==g?'idle':'ready';lightMark(`ready ${Math.round(performance.now()-lightAt)} p${made} t${n} c${ms} m${(renderer.info.memory.textures)}`);cameraSnap=true;resume();};
+    requestAnimationFrame(up);
+   },()=>{if(!settled){settled=true;clearTimeout(cap);lightState='ready';run(SETTLE_MS);}});
+  };
   const draw=(dt=0)=>{
    if(!awake())return;
-   if(needsAppearance)applyAppearance();
+   if(needsAppearance){applyAppearance();if(light){lightGen++;if(lightState==='ready')lightState='idle';}}
+   if(lightState!=='ready'){lightKick();return;}// light: nothing draws before its programs linked (lightKick)
    if(reduced.matches){if(!still)poseStill();}
    else{still=false;elapsed+=dt;syncProbe();apply(driver.step(dt,probe),dt,false);if(driver.id==='showcase'&&driver.stepIndex!==framedStep)needsFit=true;}
    if(needsFit){fit();needsFit=false;}
@@ -215,7 +257,7 @@ function buildStage():Stage|null{
    const resting=reduced.matches||driver.finished;
    if(resting&&idleSince<0)idleSince=time;if(!resting)idleSince=-1;
    const settled=resting&&time-idleSince>IDLE_TAIL_MS;
-   if(settled&&!reduced.matches){camera.position.copy(goal.position);look.copy(goal.target);camera.lookAt(look);renderer.render(scene,camera);}
+   if(settled&&!reduced.matches&&lightState==='ready'){camera.position.copy(goal.position);look.copy(goal.target);camera.lookAt(look);renderer.render(scene,camera);}
    if(!reduced.matches&&(!settled||time<wakeUntil))schedule();
   };
   const run=(ms=0)=>{wakeUntil=Math.max(wakeUntil,performance.now()+ms);if(!awake())return;if(reduced.matches){draw();return;}idleSince=-1;if(!frame&&!timer){last=performance.now();frame=requestAnimationFrame(tick);}};
@@ -230,7 +272,7 @@ function buildStage():Stage|null{
   const doSelect=(index:number)=>{const id=PREVIEW_MOVES[index]?.id;if(!id)return;if(!reduced.matches)driver.set(id);still=false;idleSince=-1;needsFit=true;if(reduced.matches){cameraSnap=true;draw();}else run();};
   // Drag to turn: one coalesced frame per pointer move, nothing when idle.
   let dragX:number|null=null,pointer=-1,turnFrame=0;
-  const turn=()=>{turnFrame=0;if(frame||timer)return;renderer.render(scene,camera);};
+  const turn=()=>{turnFrame=0;if(frame||timer||lightState!=='ready')return;renderer.render(scene,camera);};
   const down=(e:PointerEvent)=>{if(e.button>0)return;dragX=e.clientX;pointer=e.pointerId;};
   const move=(e:PointerEvent)=>{if(dragX===null||e.pointerId!==pointer)return;const dx=e.clientX-dragX;if(Math.abs(dx)<1)return;if(!canvas.hasPointerCapture(pointer)&&Math.abs(dx)>4)canvas.setPointerCapture(pointer);turntable.rotation.y+=dx*.012;dragX=e.clientX;if(!turnFrame&&awake())turnFrame=requestAnimationFrame(turn);};
   const release=(e:PointerEvent)=>{if(e.pointerId===pointer){dragX=null;pointer=-1;}};
@@ -248,6 +290,7 @@ function buildStage():Stage|null{
     frame=0;last=0;elapsed=0;wakeUntil=0;idleSince=-1;visible=true;expression='neutral';still=false;timer=0;dragX=null;pointer=-1;turnFrame=0;
     revealed=false;canvas.style.opacity='0';
    }
+   if(light){lightAt=0;lightOpen=0;lightState='idle';}
    if(warmedKey){if(JSON.stringify(stageIO.appearance.current)!==warmedKey)needsAppearance=true;else if(comic)host.dataset.comicTone=stageIO.appearance.current.character!=='female'?'sky':'coral';warmedKey='';}// a warmed stage already wears this look (the host's stage tone is set here: the warm had no host)
    disposed=false;if(comic)host.classList.add(stage.stage);host.appendChild(canvas);
    fittedKey=sizeKey(appearance.current);stageIO.refresh.current=doRefresh;stageIO.selectMove.current=doSelect;
@@ -259,7 +302,7 @@ function buildStage():Stage|null{
   (window as unknown as {__fiPreview?:unknown}).__fiPreview={seek:(t:number)=>{stop();driver.set(PREVIEW_MOVES[moveRef.current].id);for(let s=0;s<t;s+=1/30){elapsed+=1/30;syncProbe();apply(driver.step(1/30,probe),1/30,false);}needsFit=true;cameraSnap=true;fit();renderer.render(scene,camera);},get sleeping(){return frame===0&&timer===0;},get step(){return driver.finished?'idle':'playing';}};
   };
   const detach=()=>{disposed=true;if(comic&&element){element.classList.remove(stage.stage);delete element.dataset.comicTone;}if(io){io.refresh.current=null;io.selectMove.current=null;}io=null;stop();cancelAnimationFrame(turnFrame);turnFrame=0;observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',resume);reduced.removeEventListener('change',motionChange);delete (window as unknown as {__fiPreview?:unknown}).__fiPreview;canvas.remove();element=null;dropOldRig();};
-  const dispose=()=>{disposed=true;if(comic)comic.dispose();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',release);canvas.removeEventListener('pointercancel',release);canvas.removeEventListener('lostpointercapture',release);dropOldRig();pack?.dispose();rig.dispose();groundGeometry.dispose();groundMaterial.dispose();blobGeometry.dispose();blobMaterial.dispose();blobMap.dispose();ballGeometry.dispose();ballMaterial.dispose();ballMap.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
+  const dispose=()=>{disposed=true;if(comic)comic.dispose();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',release);canvas.removeEventListener('pointercancel',release);canvas.removeEventListener('lostpointercapture',release);dropOldRig();pack?.dispose();rig.dispose();groundGeometry.dispose();groundMaterial.dispose();blobGeometry.dispose();blobMaterial.dispose();blobMap.dispose();ballGeometry.dispose();ballMaterial.dispose();ballMap.dispose();white?.dispose();sun.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
   // welcome-freeze (Dec 7 2026): prepare this stage before it is shown (prewarmCharacterPreview). Everything the first opening's frame
   // would make is made here, off screen, in timed slices (setTimeout, no rAF): the look applied, every program compiled as the draw will
   // make it (scene through the ink pass's target + composite, the shadow-depth twins with a target bound), link completion polled ONLY
@@ -354,7 +397,7 @@ function buildStage():Stage|null{
     }catch{why='error';rt.dispose();return 'fail';}};
    return {step,get why(){return why;},get programs(){return programs;},get textures(){return textures;}};
   };
-  self={attach,detach,dispose,warm,warmPaced,get lost(){return lost;}};return self;
+  self={light,attach,detach,dispose,warm,warmPaced,get lost(){return lost;}};return self;
 }
 
 /**
@@ -365,7 +408,7 @@ function buildStage():Stage|null{
  * page or the preview is hidden; once the move settles into idle the preview sleeps (no rAF). Reduced motion shows
  * one still key pose per move and never loops.
  */
-export default function CharacterPreview({open,value,move=0}:{open:boolean;value:CharacterCustomization;move?:number}){
+export default function CharacterPreview({open,value,move=0,light=false}:{open:boolean;value:CharacterCustomization;move?:number;light?:boolean}){
  const host=useRef<HTMLDivElement>(null),appearance=useRef(value),refresh=useRef<(()=>void)|null>(null),selectMove=useRef<((index:number)=>void)|null>(null),moveRef=useRef(move);
  const [failed,setFailed]=useState(false);
  appearance.current=value;moveRef.current=move;
@@ -376,6 +419,7 @@ export default function CharacterPreview({open,value,move=0}:{open:boolean;value
  useEffect(()=>{
   const element=host.current;if(!open||!element)return;
   setFailed(false);
+  if(light){const l=buildStage(true);if(!l){setFailed(true);return;}l.attach(element,{appearance,moveRef,refresh,selectMove});return()=>{l.detach();l.dispose();};}/* welcome3 (=4): a light stage, never warmed / kept */
   const st=characterPreviewWarm(),keep=lagOn('lookkeep'),warmed=takeWarm(),s=warmed??(keep?takeKept():null)??buildStage();
   if(st.state!=='idle')bootMark(`${pacedWarm?'wl:take':'wl:open'} ${warmed?st.state:'cold'} ${st.state==='busy'?0:Math.round(performance.now()-st.since)}`);/* welcome2: the =3 gate writes wl:open itself */
   if(!s){setFailed(true);return;}
