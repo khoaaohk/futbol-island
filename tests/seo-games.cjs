@@ -94,7 +94,7 @@ for(const g of games.ALL_GAME_PAGES){assert.equal(games.GAME_TYPES.filter(t=>t.g
  /* Nov 22 2026 (games4 release; owner approved Nov 21 2026): 23 MB, the smallest whole cap that fits (22.85 MB). Flick It, FootGolf Island and Pop-Up Shot are 3D games with moving cameras, so their clips cost about 1.0, 0.8 and 1.0 MB (H.264 CRF 34 / 29 / 31, VP9 capped at 360k / 320k / 330k: any lower and the ball blurs); Hold the Line's 0.45 MB is gone. Was 21 MB. */
  /* Dec 8 2026 (games-media-A): 24 MB. The island clips fishing / match / museum / plaza were re-cut from the approved new-look home takes at the OLD quality (H.264 CRF 29, VP9 CRF 38, same 720x406 / 30 fps) with q85 first-frame posters: the new look has more detail, so they weigh about 0.1 MB more than the 23 MB cap (23.1 MB measured). Was 23 MB. */
  /* Dec 8 2026 (games-media-B): 26 MB, pending the owner's OK. The last island clips (walk, fly, stadium, room, fishing back at 10 s) and the hero matchmix were re-recorded in the new look at the OLD settings (CRF 29 / VP9 CRF 38; matchmix two-pass 2200k / 450k, VP9 CRF 36 capped 1500k) with q85 first-frame posters: the busier new look costs about 1.4 MB more (25.0 MB measured), mostly the walk webm (+0.47 MB), the matchmix webm (+0.65 MB) and the posters. Was 24 MB. */
- assert(total<26*1024*1024,`gameplay media weighs ${Math.round(total/1024)} KB`);}
+ /* Dec 8 2026: the owner accepted ~25 MB on Dec 8 (25.3 MB after the retakes, listed to him before his OK); cap stays 26 MB. */assert(total<26*1024*1024,`gameplay media weighs ${Math.round(total/1024)} KB`);}
 
 // ---- 2 + 3. metadata and rendered HTML -------------------------------------------------------------------------------------
 const hubMod=L(`${G}/page.tsx`),pageMod=L(`${G}/[slug]/page.tsx`);
