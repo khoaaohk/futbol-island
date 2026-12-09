@@ -28,11 +28,17 @@ export const WELCOME3_CAP_MS=12_000,WELCOME3_BUSY_MS=8_000,WELCOME3_POLL_MS=200,
 /** `&lag_welcomeprep=3` (DARK): the warm starts after frame 0, paced; the welcome opens on `wl:ready` (cap 12 s after frame 0). */
 export function welcomePaced():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='3';}
 /** The Spend step's ball is the baked 2D picture (no third WebGL renderer): lag_welcomewarm, or lag_welcomeprep=3. */
-export function welcomeBakedBall():boolean{return lagOn('welcomewarm')||welcomePaced();}
-let armed:CharacterCustomization|null=null,f0At=0,loaded:Mod|null=null,importFailed=false;
+export function welcomeBakedBall():boolean{return lagOn('welcomewarm')||welcomePaced()||welcomeLight();}
+/** welcome3 (Dec 8 2026, DARK `&lag_welcomeprep=4`; _recovery-nov20/WELCOME3-DEC8.md): no warm at all; the welcome's preview is LIGHT
+ *  (CharacterPreview `light`: no shadow pass, no ink pass, fewer programs, compiled with KHR and shown only once linked) and the welcome
+ *  opens on the first calm island frame after frame 0 (late links / load warm idle), at the latest WELCOME4_CAP_MS after frame 0. */
+export function welcomeLight():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='4';}
+export const WELCOME4_CAP_MS=5_000;
+let armed:CharacterCustomization|null=null,f0At=0,loaded:Mod|null=null,importFailed=false,busy4:(()=>boolean)|null=null;
 /** First-ever sessions only (the caller decides); once per page. */
 export function startWelcomeWarm(value:CharacterCustomization):void{
  if(started||!lagOn('welcomeprep'))return;started=true;
+ if(welcomeLight())return;/* =4: no warm */
  if(welcomePaced()){armed=value;return;}/* =3: nothing before frame 0 (welcomeAfterFrame0) */
  const draw=lagLevel('welcomeprep')!=='2';/* =2: compile + uploads only, no off-screen draw (an A/B for the phone) */
  mod=import('@/components/CharacterPreview').then(m=>{m.prewarmCharacterPreview(()=>value,bootMark,draw);return m;},()=>null);
@@ -49,6 +55,7 @@ export function whenWelcomeWarm(open:()=>void,capMs=WELCOME_WAIT_MS):()=>void{
 /** =3: Town calls this right after `town:frame0-end` (every session; a no-op unless startWelcomeWarm armed it). `islandBusy`: the
  *  island's own first-seconds GPU work is still going (late links / load warm): the warm skips those frames for WELCOME3_BUSY_MS. */
 export function welcomeAfterFrame0(islandBusy:()=>boolean):void{
+ if(welcomeLight()){if(!f0At){f0At=performance.now();busy4=islandBusy;}return;}/* =4: only the frame-0 time + the island-busy probe */
  const value=armed;if(!value||f0At)return;armed=null;f0At=performance.now();
  mod=import('@/components/CharacterPreview').then(m=>{loaded=m;m.prewarmCharacterPreviewPaced(()=>value,bootMark,()=>performance.now()-f0At<WELCOME3_BUSY_MS&&islandBusy());return m;},()=>{importFailed=true;return null;});
 }
@@ -70,4 +77,20 @@ export function whenWelcomeReady3(open:()=>void,calm:()=>boolean|string,capMs=WE
   timer=setTimeout(tick,WELCOME3_POLL_MS);};
  tick();
  return()=>{done=true;if(timer)clearTimeout(timer);timer=0;};
+}
+/** =4: the island's own first-seconds GPU work is going (late links / load warm; WELCOME3_BUSY_MS after frame 0 at most). */
+export function welcomeIslandBusy():boolean{if(!busy4||!f0At||performance.now()-f0At>=WELCOME3_BUSY_MS)return false;try{return busy4();}catch{return false;}}
+/** =4: calls `open` on the first frame after frame 0 that follows two short frames (< 100 ms) with the island idle (welcomeIslandBusy), at
+ *  the latest WELCOME4_CAP_MS after frame 0 (then on the first frame after a short one); `calm()` holds it like =3 (mid-air / a room).
+ *  Line: `wl:open4 calm|cap <ms after frame 0>`. */
+export function whenWelcomeOpen4(open:()=>void,calm:()=>boolean|string,capMs=WELCOME4_CAP_MS):()=>void{
+ let done=false,raf=0,last=0,quiet=0;const t0=performance.now(),held=new Set<string>();
+ const tick=(t:number)=>{raf=0;if(done)return;
+  const since=performance.now()-(f0At||t0),dt=last?t-last:0;last=t;const short=dt>0&&dt<100;
+  let why='';if(since>=capMs){if(short)why='cap';}else if(short&&!welcomeIslandBusy()){if(++quiet>=2)why='calm';}else quiet=0;
+  if(why){let c=true;try{const r=calm();c=r===true||r==='';if(!c&&typeof r==='string'&&!held.has(r)){held.add(r);bootMark(`wl:hold ${r}`);}}catch{/* never blocks */}
+   if(c){done=true;bootMark(`wl:open4 ${why} ${Math.round(since)}`);open();return;}}
+  raf=requestAnimationFrame(tick);};
+ raf=requestAnimationFrame(tick);
+ return()=>{done=true;if(raf)cancelAnimationFrame(raf);raf=0;};
 }

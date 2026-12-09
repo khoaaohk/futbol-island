@@ -18,7 +18,7 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
 // ── 1. switches ──
 ok('lag switches: welcomeprep DARK since rc-28b (=1 / =2 on, lag=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
  globalThis.window=undefined;const L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
- assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),false);
+ assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),true,'welcome3: =4 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=5'),false);
  assert.equal(L.lagOn('welcomewarm',''),false);assert.equal(L.lagOn('welcomewarm','?lag_welcomewarm=1'),true);assert.equal(L.lagOn('welcomewarm','?lag=0&lag_welcomewarm=1'),false);
  assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&L.LAG_DEFAULT_OFF.includes('welcomeprep'));
 });
@@ -86,7 +86,7 @@ ok('Town: first-ever sessions start the warm with the loaded look; the open wait
 ok('IslandOnboarding: the Spend step ball uses the baked picture only with lag_welcomewarm or lag_welcomeprep=3',()=>{
  const s=read('components/IslandOnboarding.tsx');
  assert.match(s,/const atlasGear=welcomeBakedBall\(\)&&!!vendingBallPicture\(GEAR_BALL\);/);
- assert.match(read('lib/town/welcomeWarm.ts'),/export function welcomeBakedBall\(\):boolean\{return lagOn\('welcomewarm'\)\|\|welcomePaced\(\);\}/);
+ assert.match(read('lib/town/welcomeWarm.ts'),/export function welcomeBakedBall\(\):boolean\{return lagOn\('welcomewarm'\)\|\|welcomePaced\(\)\|\|welcomeLight\(\);\}/);
  assert.match(s,/useStorePreviews\(open&&step===LEARN_STEP&&!atlasGear,GEAR_BALL\)/);
 });
 
@@ -140,7 +140,7 @@ ok('welcome2: the paced warm (CharacterPreview) uses calm rAF frames, polls isRe
 });
 ok('welcome2: Town wiring (=3 only): warm after town:frame0-end with the island-busy probe; open via whenWelcomeReady3 with the calm probe',()=>{
  const s=read('components/Town.tsx');
- assert.match(s,/beacon\(flSummary\(\)\);\/\*[^*]*\*\/if\(welcomePaced\(\)\)\{welcomeBusy\.current=\(\)=>rooftop\.state\.falling\|\|rooftop\.state\.air\|\|rooftop\.jump\.active\?'air':rideRef\.current==='jetpack'\?'jetpack'/);
+ assert.match(s,/beacon\(flSummary\(\)\);\/\*[^*]*\*\/if\(welcomePaced\(\)\|\|welcomeLight\(\)\)\{welcomeBusy\.current=\(\)=>rooftop\.state\.falling\|\|rooftop\.state\.air\|\|rooftop\.jump\.active\?'air':rideRef\.current==='jetpack'\?'jetpack'/);
  assert.match(s,/welcomeAfterFrame0\(\(\)=>!!linkLate\?\.pending\(\)\|\|\(loadWarmStats\(\)\?\.inFlight\?\?0\)>0\)/);
  assert.match(s,/if\(welcomePaced\(\)\)return whenWelcomeReady3\(\(\)=>setOnboardingOpen\(true\),\(\)=>welcomeCalm\.current\(\),undefined,\(\)=>welcomePrompt\.current\(\)\);/);
  assert.match(s,/welcomeCalm\.current=\(\)=>welcomeBusy\.current\(\)\|\|\(Object\.entries\(\{conversationOpen,arcadeOpen,storeOpen,shopOpen,museumOpen,learningOpen,coachesOpen,ferryOpen,fishingOpen,customizerOpen,settingsOpen,konbiniDoor/);assert.match(s,/welcomePrompt\.current=\(\)=>!!nearbyNpcRef\.current&&hudFocus==='talk'/);
@@ -149,6 +149,30 @@ ok('comicPreviewLook.warmCompilePart: one part into the pass target (as warmComp
  const s=read('lib/graphics/comicPreviewLook.ts'),w=s.slice(s.indexOf('warmCompilePart(part,camera,scene){'),s.indexOf('dispose(){if(disposed)return;disposed=true;COMIC_PREVIEW_STATS.live--'));
  assert.match(w,/if\(!part\)\{if\(pass\)\{renderer\.setRenderTarget\(null\);try\{renderer\.compile\(quadScene!,quadCam!\);\}/);
  assert.match(w,/if\(pass\)\{if\(!target\)target=makeTarget\(1,1\);renderer\.setRenderTarget\(target\);\}renderer\.compile\(holder,camera,scene\);/);
+});
+
+// ── 6. welcome3 (Dec 8 2026, lag_welcomeprep=4, DARK; WELCOME3-DEC8.md): the light preview + the calm-frame open ──
+if(typeof globalThis.requestAnimationFrame!=='function'){globalThis.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),16);globalThis.cancelAnimationFrame=id=>clearTimeout(id);}
+ok('welcome3 =4: no warm (before or after frame 0); frame 0 stores the busy probe; baked ball; default / =3 not light',async()=>{
+ const a=warm3({level:'4'});a.M.startWelcomeWarm({});a.M.welcomeAfterFrame0(()=>true);await tick(5);assert.equal(a.paced.length+a.old.length,0,'=4: no warm');
+ assert.equal(a.M.welcomeLight(),true);assert.equal(a.M.welcomePaced(),false);assert.equal(a.M.welcomeBakedBall(),true);assert.equal(a.M.welcomeIslandBusy(),true,'busy probe from frame 0');
+ const c=warm3({level:null,on:false});assert.equal(c.M.welcomeLight(),false);assert.equal(c.M.welcomeIslandBusy(),false);const d=warm3();assert.equal(d.M.welcomeLight(),false);
+});
+ok('welcome3 =4: opens after two short idle frames (wl:open4 calm); busy island -> at the cap (wl:open4 cap); a calm hold names itself',async()=>{
+ const a=warm3({level:'4'});a.M.welcomeAfterFrame0(()=>false);let n=0;a.M.whenWelcomeOpen4(()=>n++,()=>true);await tick(150);assert.equal(n,1);assert.ok(a.marks.some(x=>/^wl:open4 calm \d+/.test(x)));
+ const b=warm3({level:'4'});b.M.welcomeAfterFrame0(()=>true);let m=0;b.M.whenWelcomeOpen4(()=>m++,()=>true,300);await tick(200);assert.equal(m,0,'busy: waits');await tick(250);assert.equal(m,1);assert.ok(b.marks.some(x=>/^wl:open4 cap \d+/.test(x)));
+ const c=warm3({level:'4'});c.M.welcomeAfterFrame0(()=>false);let k=0,air='air';const stop=c.M.whenWelcomeOpen4(()=>k++,()=>air);await tick(150);assert.equal(k,0);assert.ok(c.marks.includes('wl:hold air'));air='';await tick(80);assert.equal(k,1);stop();
+ const e=warm3({level:'4'});e.M.welcomeAfterFrame0(()=>false);let q=0;e.M.whenWelcomeOpen4(()=>q++,()=>true)();await tick(120);assert.equal(q,0,'cancel stops it');
+});
+ok('welcome3 =4 wiring: Town opens via whenWelcomeOpen4 only under =4; the welcome passes light; the light stage (no shadow / ink pass, KHR compile, draw gate)',()=>{
+ const t=read('components/Town.tsx');assert.match(t,/if\(welcomeLight\(\)\)return whenWelcomeOpen4\(\(\)=>setOnboardingOpen\(true\),\(\)=>welcomeCalm\.current\(\)\);/);
+ assert.match(read('components/IslandOnboarding.tsx'),/<CharacterPreview open=\{open&&step===0\} value=\{value\} light=\{welcomeLight\(\)\}\/>/);
+ const s=read('components/CharacterPreview.tsx');
+ assert.match(s,/renderer\.shadowMap\.enabled=!light;/);assert.match(s,/sun\.castShadow=!light;/);assert.match(s,/\{ink:light\?'none':'pass',/);assert.match(s,/if\(!light\)turntable\.add\(ground\);/);
+ assert.match(s,/renderer\.compileAsync\(scene,camera\)\.then\(/);assert.match(s,/if\(lightState!=='ready'\)\{lightKick\(\);return;\}/);
+ assert.match(s,/if\(light\)\{const l=buildStage\(true\);[^\n]*\n  const st=characterPreviewWarm\(\),keep=lagOn\('lookkeep'\),warmed=takeWarm\(\),s=warmed\?\?\(keep\?takeKept\(\):null\)\?\?buildStage\(\);/,'default path: the same stage choice');
+ assert.match(s,/lightState:'idle'\|'compiling'\|'upload'\|'ready'=light\?'idle':'ready'/,'default: always ready (no gate)');
+ assert.doesNotMatch(s.slice(s.indexOf('const lightKick='),s.indexOf('const draw=(dt=0)=>{')),/getProgramParameter|LINK_STATUS/,'no synchronous status read');
 });
 
 Promise.all(pending).then(()=>{if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nwelcome-freeze: all ok');});

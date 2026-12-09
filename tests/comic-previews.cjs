@@ -92,7 +92,7 @@ const T=require('three');
  assert.equal(count(helper,/new T\.WebGLRenderTarget\(/g),1,'one render target (hero pass only)');
  assert.match(helper,/if\(!comicPreviewOn\(\)\)return null;/,'null without the switch');
  const cp=read('components/CharacterPreview.tsx');
- assert.match(cp,/installComicPreviewLook\(renderer,scene,\{ink:'pass',lights:\{hemi,key:sun\}/,'character preview: the helper with the ink pass (one hero canvas) and its own lights');
+ assert.match(cp,/installComicPreviewLook\(renderer,scene,\{ink:(light\?'none':)?'pass',lights:\{hemi,key:sun\}/,'character preview: the helper with the ink pass (one hero canvas) and its own lights');
  assert.match(cp,/if\(comic\)(?:\{if\(element\))?element\.dataset\.comicTone=male\?'sky':'coral';\}?else scene\.background=new T\.Color\(male\?'#a9cfe5':'#e8b6aa'\);/,'the shipped backdrop colours stay without the look');/* {if(element)...}: lag_lookkeep (4f1116c9d) keeps the stage while the host is detached */
  /* lag_lookkeep (4f1116c9d): the stage splits into detach() (host class + tone off, every close) and dispose() (look freed; also when a kept stage is released) */assert.match(cp,/const dispose=\(\)=>\{disposed=true;if\(comic\)comic\.dispose\(\);/,'disposed with the preview');assert.match(cp,/const detach=\(\)=>\{disposed=true;if\(comic&&element\)\{element\.classList\.remove\(stage\.stage\);delete element\.dataset\.comicTone;\}/,'host stage class removed on detach');assert.match(cp,/return\(\)=>\{s\.detach\(\);if\(!keep\|\|!parkKept\(s\)\)s\.dispose\(\);\};/,'every close detaches; not kept = disposed');
  assert.equal(count(cp,/new T\.WebGLRenderer\(/g),1,'character preview: still one renderer');
