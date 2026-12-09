@@ -74,7 +74,9 @@ ok('night-trim: the pass-lesson engine (learningPass.ts + lib/passPuzzle) loads 
  assert.match(t,/const LE=lessonEngine\(\);if\(input\.current\.kick&&!LE\)loadLessonEngine\(\);[^\n]*\n\s*if\(input\.current\.kick&&LE\)\{[^\n]*lessonWorld=LE\.createLessonWorld\(/,'the call for the ball waits for the engine (kick stays pending)');
  const z=read('lib/town/learningPassLazy.ts');assert.match(z,/import\('\.\/learningPass'\)/);assert.doesNotMatch(z,/from '\.\/learningPass'/);
  assert.match(read('lib/town/learningPass.ts'),/export \* from '\.\/learningPassLite';/);assert.doesNotMatch(read('lib/town/learningPassLite.ts'),/^import \{[^}]*\} from '\.\.\/passPuzzle/m);
- assert.deepEqual(staticImporters(/from '@\/lib\/town\/learningPass'|from '\.\/learningPass'|from '\.\.\/town\/learningPass'/).sort(),['components/CoachLesson.tsx'],'only the lazy CoachLesson chunk imports learningPass');
+ assert.deepEqual(staticImporters(/from '@\/lib\/town\/learningPass'|from '\.\/learningPass'|from '\.\.\/town\/learningPass'/).sort(),[],'tests-triage: nothing imports the engine file statically (CoachLesson takes its words from learningPassCopy, so its panel never waits for the engine chunk)');
+ const c=read('components/CoachLesson.tsx');assert.match(c,/from '@\/lib\/town\/learningPassCopy'/);assert.match(c,/from '@\/lib\/town\/learningPassLite'/);
+ assert.doesNotMatch(read('lib/town/learningPassCopy.ts'),/^import (?!type )[^\n]*from/m,'learningPassCopy imports types only');
 });
 ok('night-trim: arcadeToday counts expert puzzles from expertIds.ts (= EXPERT_SCENARIOS ids), not the scenario data',()=>{
  assert.doesNotMatch(read('lib/arcade/arcadeToday.ts'),/passPuzzle\/expert'/);

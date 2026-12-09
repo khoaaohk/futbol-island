@@ -9,7 +9,7 @@ import {insideObstacle,setRowSlide,SLIDE_KEEP,type Obstacle} from './simulation'
  *  every box of the row (so it never lets the walker through anything that blocked it). Its ends are round: met dead-on there, the walker
  *  goes round at SLIDE_KEEP like a round collider; dead-on into the middle it stops, as at any wall. The colliders themselves are not
  *  changed (blocked() is the same); only the response to a blocked step is. Rows are found from the colliders handed in (a local query). */
-const ROW_NEAR=.15,ROW_GAP=.7,ROW_DEV=.06,ROW_AXIS=Math.sin(8*Math.PI/180),ROW_MAX=1.5,ROW_EASE=.03,ROW_SHORT=2;
+const ROW_NEAR=.15,ROW_GAP=.7,ROW_DEV=.06,ROW_AXIS=Math.sin(8*Math.PI/180),ROW_MAX=1.5,ROW_EASE=.03,ROW_SHORT=2,ROW_NOTCH=.45;
 type Row={ax:number;az:number;ex:number;ez:number;e2:number;rho:number;pad:number;members:Set<Obstacle>};
 const rowBox=(o:Obstacle)=>!o.cornerRadius&&!o.pocket&&!o.stepAccess&&!o.dynamic&&o.w>0&&o.d>0&&Math.max(o.w,o.d)<=ROW_MAX;
 export function rowOf(o:Obstacle,obstacles:Obstacle[]):Row|null{
@@ -46,6 +46,11 @@ export function rowSlide(position:{x:number;z:number},velocity:{x:number;z:numbe
   let row:Row|null=null;const touched:Obstacle[]=[];
   for(const o of obstacles)if(insideObstacle(tx,tz,o,radius+ROW_NEAR))touched.push(o);
   for(const o of touched)if(!o.pocket){if(row){if(!row.members.has(o))return false;}else{row=rowOf(o,obstacles);if(!row)return false;}}
+  // TESTS-TRIAGE (Dec 9 2026): in a notch between two posts the step touches no box within ROW_NEAR, so the row was not found and the plain
+  // step dipped into the notch; the next tick slid out again: a 2-3 cm rock once per post (0.75 m posts at (222-226,-198..-205)). With
+  // nothing touched, the row's boxes a little further out (ROW_NOTCH) are looked at too, and only when every non-pocket box there is one
+  // row's: the free-step-into-the-envelope case below then keeps the walker on the envelope. A blocked step never gets here (it touches).
+  if(!row&&!touched.length){for(const o of obstacles)if(!o.pocket&&insideObstacle(tx,tz,o,radius+ROW_NOTCH)){if(row){if(!row.members.has(o))return false;}else{row=rowOf(o,obstacles);if(!row)return false;}}}
   if(!row)return false;
   const segD=(x:number,z:number)=>{const t=Math.max(0,Math.min(1,((x-row!.ax)*row!.ex+(z-row!.az)*row!.ez)/row!.e2));return [row!.ax+row!.ex*t,row!.az+row!.ez*t,t] as const;};
   {const el=Math.sqrt(row.e2),lx=-row.ez/el,lz=row.ex/el;// the line's normal: a bridge's reach across the line (centre off it + its half-extent along the normal)

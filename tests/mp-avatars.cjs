@@ -5,8 +5,15 @@ const root=path.join(__dirname,'..'),read0=f=>fs.readFileSync(path.join(root,f),
 const read=f=>f==='lib/multiplayer/townBridge.ts'?read0(f)+'\n'+read0('lib/multiplayer/roomParty.ts'):read0(f);
 const stub=()=>new Proxy(function(){},{get:(_,k)=>k==='__esModule'?false:stub(),apply:()=>stub(),construct:()=>({})});
 // TS loader: relative imports resolve to .ts; `over` maps a module's file name (no extension) to a replacement export object.
+// TESTS-TRIAGE (Dec 9 2026): modules are cached per (over, env), as node caches them. Uncached, every import re-ran its whole graph; once
+// remoteAvatars' graph reached lib/town (shoreline, trainTrack, townDepth) that was thousands of loads and the test died of heap exhaustion
+// (SIGABRT, ~350 s). Each harness passes its own `over` object, so harnesses stay isolated.
+const loadCache=new WeakMap();
 function load(file,over={},env={}){
- const m={exports:{}},full=path.join(root,file);
+ let byEnv=loadCache.get(over);if(!byEnv){byEnv=new Map();loadCache.set(over,byEnv);}
+ const ek=JSON.stringify(env);let c=byEnv.get(ek);if(!c){c=new Map();byEnv.set(ek,c);}
+ if(c.has(file))return c.get(file).exports;
+ const m={exports:{}},full=path.join(root,file);c.set(file,m);
  const out=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  vm.runInNewContext(out,{module:m,exports:m.exports,process:{env},document:{createElement:()=>({getContext:()=>null,width:0,height:0})},
   Date,Math,Number,Set,Map,Float64Array,Uint8Array,Promise,

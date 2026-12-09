@@ -12,7 +12,7 @@
 const assert=require('node:assert/strict'),path=require('path'),{execFileSync}=require('child_process');
 const base=path.resolve(__dirname,'..');
 const LIVE_REV='6d6522848',SIM='lib/town/simulation.ts';
-const CEILING=+(process.env.CEILING??5);// RC-34 Dec 9 2026: kept at 5, the 5th case is pinned below (not worse than live: more progress). WALK-STOPS Dec 9 2026: 5 = the 4 PLAY-SNAGS4 climbs + one zig-zag ("rock") along the 0.75 m row at (222.3..223.7,-200..-202) beside a roof prop, new makes MORE progress (2.26 vs 1.47 m); PLAY-SNAGS4: 4 at SEED 20261207, all 'climb': the new code gets past a dead-on stop live never leaves and walks on straight up a slope / stair ahead (lateral <= 1.14 m)
+const CEILING=+(process.env.CEILING??4);// TESTS-TRIAGE Dec 9 2026: back to 4 (the row zig-zag at 222.27,-199.77 is gone: the row slide now sees the row from a notch, osc 0, progress 2.22 m vs live 1.47). RC-34 Dec 9 2026: kept at 5, the 5th case pinned. WALK-STOPS Dec 9 2026: 5 = the 4 PLAY-SNAGS4 climbs + one zig-zag ("rock") along the 0.75 m row at (222.3..223.7,-200..-202) beside a roof prop, new makes MORE progress (2.26 vs 1.47 m); PLAY-SNAGS4: 4 at SEED 20261207, all 'climb': the new code gets past a dead-on stop live never leaves and walks on straight up a slope / stair ahead (lateral <= 1.14 m)
 const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
 (async()=>{
  const {loadIslandWorld}=require(base+'/scripts/island-world-load.cjs');
@@ -154,9 +154,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  console.log(`walk-regress: ${done} walks (${tried} starts tried), worse than live ${worse.length} (ceiling ${CEILING})`);
  assert.equal(done,N,'enough walkable starts');
  assert.ok(worse.length<=CEILING,`worse than live: ${worse.length} > ${CEILING}`);
- // RC-34 (Dec 9 2026): the 5th is pinned, not open: the only non-climb case allowed is the zig-zag along the 0.75 m post row at
- // (222.3..223.7,-200..-202) (the row crosses the x = 224 obstacle-grid cell edge, so the walker's local query sees it cut short), and it
- // must stay NOT WORSE than live in progress: live 1.47 m (stuck against the teeth), new 2.26 m (slides on, with a 2-3 cm rock per post).
- for(const w of worse.filter(w=>w.why!=='climb')){assert.ok(w.why==='rock'&&Math.hypot(w.start[0]-222.27,w.start[1]+199.77)<.05,`unexpected worse case ${w.why} at ${w.start.join(',')}`);
-  assert.ok(w.new.prog>=w.old.prog,`the pinned row zig-zag makes less progress than live: ${w.new.prog.toFixed(2)} < ${w.old.prog.toFixed(2)}`);}
+ // TESTS-TRIAGE (Dec 9 2026): the RC-34 pin is removed: no non-climb worse case is allowed (the 0.75 m post row zig-zag at 222.27,-199.77
+ // was a notch between posts where the step touched no box, not the obstacle-grid cell edge; fixed in rowSlide: ROW_NOTCH).
+ assert.deepEqual(worse.filter(w=>w.why!=='climb').map(w=>w.why+' '+w.start.join(',')),[],'only the 4 PLAY-SNAGS4 climbs may be worse than live');
 })().catch(e=>{console.error(e);process.exit(1);});

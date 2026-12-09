@@ -2,7 +2,8 @@
 import {useEffect,useState} from 'react';
 import {Icon} from './Icon';
 import { LessonPhase } from '@/lib/town/learning';
-import {PASS_COPY,LESSON_FORMATS,LESSON_ATTEMPTS,REPLAY_SPEED,attemptsLeft,attemptMessage,type AttemptState,type LessonFormat} from '@/lib/town/learningPass';
+import {LESSON_FORMATS,LESSON_ATTEMPTS,REPLAY_SPEED,attemptsLeft,type AttemptState,type LessonFormat} from '@/lib/town/learningPassLite';
+import {PASS_COPY,attemptMessage} from '@/lib/town/learningPassCopy';
 type Props={phase:LessonPhase;open:boolean;feedback:string;onWatch:()=>void;onPractice:()=>void;onPass:()=>void;onExit:()=>void;
   format:LessonFormat;onFormat:(f:LessonFormat)=>void;attempts:AttemptState;aimStatus:'none'|'clear'|'threat'|'nobody';onStraight:()=>void;onPlay:()=>void;onCancel:()=>void;onReplay:()=>void};
 function Formats({format,onFormat}:{format:LessonFormat;onFormat:(f:LessonFormat)=>void}){
