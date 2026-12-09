@@ -28,7 +28,9 @@ import type {EventKind,TalkRole,TalkTopic} from './trainPassengerTalkPools';
 // their own talk and need no pools. Node tests hand the module in with useTalkPools.
 type Pools=typeof import('./trainPassengerTalkPools');
 let P:Pools|null=null,poolsLoad:Promise<void>|null=null;
-export function loadTalkPools():void{if(!P&&!poolsLoad)poolsLoad=import('./trainPassengerTalkPools').then(m=>{P=m;},()=>{poolsLoad=null;/* retried on the next ride frame */});}
+let poolsFailAt=-1e9;
+// rc-34: a failed fetch (offline) is retried at most every 2 s (it is asked every ride frame); landing after the ride ended is harmless (P only).
+export function loadTalkPools():void{if(P||poolsLoad||performance.now()-poolsFailAt<2000)return;poolsLoad=import('./trainPassengerTalkPools').then(m=>{P=m;},()=>{poolsLoad=null;poolsFailAt=performance.now();/* retried on a later ride frame */});}
 export function useTalkPools(m:Pools):void{P=m;}
 export const talkPoolsReady=():boolean=>!!P;
 

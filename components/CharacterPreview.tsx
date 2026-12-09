@@ -214,6 +214,14 @@ function buildStage(light=false):Stage|null{
     for(const v of Object.values(x as unknown as Record<string,unknown>))if(v instanceof T.Texture)seen.add(v);
     for(const u of [(x as T.ShaderMaterial).uniforms,(x as unknown as {beanUniforms?:Record<string,{value:unknown}>}).beanUniforms])if(u)for(const k in u){const v=u[k]?.value;if(v instanceof T.Texture)seen.add(v);}}});
    return [...seen].filter(t=>!(t as T.Texture&{isRenderTargetTexture?:boolean}).isRenderTargetTexture&&!(t as T.DepthTexture).isDepthTexture&&!(t as T.DataTexture&{userData:{beanRow?:boolean}}).userData?.beanRow);};
+  // RC-34 (Dec 9 2026): three's compileAsync polls properties.get(material).currentProgram.isReady() with no guard; a material disposed
+  // while it polls (an appearance change mid-compile swaps the rig's materials; a stage disposed) has no program and the timer threw
+  // `s.get(e).currentProgram.isReady` (a page error; the promise never settled, so the character waited for LIGHT_CAP_MS). The same
+  // poll (renderer.compile, then COMPLETION_STATUS_KHR every 10 ms), where a material without a program is done and a disposed stage stops.
+  const lightCompile=()=>new Promise<void>(done=>{const mats=renderer.compile(scene,camera) as Set<T.Material>,props=(renderer as unknown as {properties:{get:(m:T.Material)=>{currentProgram?:{isReady:()=>boolean}}}}).properties;
+    const check=()=>{if(disposed){done();return;}
+    for(const m of mats){let ok=true;try{const p=props.get(m).currentProgram;ok=!p||p.isReady();}catch{/* lost context: done */}if(ok)mats.delete(m);}
+    if(!mats.size)done();else setTimeout(check,10);};check();});
   const lightKick=()=>{
    if(lightState!=='idle'||disposed)return;
    const fresh=lightOpen!==-1;if(fresh&&!lightOpen){lightOpen=performance.now();lightAt=lightOpen;}
@@ -222,7 +230,7 @@ function buildStage(light=false):Stage|null{
    const p0=lightProgs(),t0=performance.now(),g=lightGen;lightState='compiling';
    if(needsFit){fit();needsFit=false;}scene.updateMatrixWorld(true);
    let settled=false;const cap=setTimeout(()=>{if(!settled){settled=true;lightMark('cap');lightState='ready';run(SETTLE_MS);}},LIGHT_CAP_MS);
-   renderer.compileAsync(scene,camera).then(()=>{
+   lightCompile().then(()=>{
     if(settled)return;settled=true;clearTimeout(cap);if(disposed&&!element)return;
     const made=lightProgs()-p0,ms=Math.round(performance.now()-t0);
     if(!fresh){if(made)lightMark(`look p${made} ${ms}`);lightState=lightGen!==g?'idle':'ready';run(SETTLE_MS);return;}/* a newer look came in meanwhile: compile again */

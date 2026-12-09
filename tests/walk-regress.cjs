@@ -12,7 +12,7 @@
 const assert=require('node:assert/strict'),path=require('path'),{execFileSync}=require('child_process');
 const base=path.resolve(__dirname,'..');
 const LIVE_REV='6d6522848',SIM='lib/town/simulation.ts';
-const CEILING=+(process.env.CEILING??5);// WALK-STOPS Dec 9 2026: 5 = the 4 PLAY-SNAGS4 climbs + one zig-zag ("rock") along the 0.75 m row at (222.3..223.7,-200..-202) beside a roof prop, new makes MORE progress (2.26 vs 1.47 m); PLAY-SNAGS4: 4 at SEED 20261207, all 'climb': the new code gets past a dead-on stop live never leaves and walks on straight up a slope / stair ahead (lateral <= 1.14 m)
+const CEILING=+(process.env.CEILING??5);// RC-34 Dec 9 2026: kept at 5, the 5th case is pinned below (not worse than live: more progress). WALK-STOPS Dec 9 2026: 5 = the 4 PLAY-SNAGS4 climbs + one zig-zag ("rock") along the 0.75 m row at (222.3..223.7,-200..-202) beside a roof prop, new makes MORE progress (2.26 vs 1.47 m); PLAY-SNAGS4: 4 at SEED 20261207, all 'climb': the new code gets past a dead-on stop live never leaves and walks on straight up a slope / stair ahead (lateral <= 1.14 m)
 const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
 (async()=>{
  const {loadIslandWorld}=require(base+'/scripts/island-world-load.cjs');
@@ -103,7 +103,11 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  function stopsOf(x,z,dx,dz,secs){const p={x,z},v={x:0,z:0},t=NEW.t;t.reset(x,z);let slow=0,n=0,inside=0;const h0=t.state.height;
   for(let f=0;f<secs*60;f++){const px=p.x,pz=p.z;t.update(1/60,p,v,{x:dx,z:dz,sprint:false},'walk');if(Math.abs(t.state.height-h0)<.05&&obs.some(o=>!o.stepAccess&&S.insideObstacle(p.x,p.z,o,.2)))inside++;
    const sp=Math.hypot(p.x-px,p.z-pz)*60;if(sp<.555&&f>20)slow++;else{if(slow>24)n++;slow=0;}}if(slow>24)n++;return {stops:n,inside,x:p.x,z:p.z};}
- let rowWalks=0,rowNew=0,rowOld=0,rowInside=0,rowInsideOld=0,rowThrough=0;const insideEx=[],throughEx=[];
+ let rowWalks=0,rowNew=0,rowOld=0,rowInside=0,rowInsideOld=0,rowThrough=0,rowRound=0;
+ function crossOf(x,z,dx,dz,secs,r){const p={x,z},v={x:0,z:0},t=NEW.t;t.reset(x,z);const L=Math.sqrt(r.e2),ux=r.ex/L,uz=r.ez/L,nx=-uz,nz=ux,s0=Math.sign((x-r.ax)*nx+(z-r.az)*nz);let through=false,round=false;
+  for(let f=0;f<secs*60;f++){const px=p.x,pz=p.z;t.update(1/60,p,v,{x:dx,z:dz,sprint:false},'walk');const a=(px-r.ax)*nx+(pz-r.az)*nz,b=(p.x-r.ax)*nx+(p.z-r.az)*nz;
+   if(Math.sign(b)!==s0&&Math.sign(a)===s0){const k=a/(a-b),cx=px+(p.x-px)*k,cz=pz+(p.z-pz)*k,tl=(cx-r.ax)*ux+(cz-r.az)*uz;if(tl>=-.05&&tl<=L+.05)through=true;else round=true;}}
+  return {x:p.x,z:p.z,through,round};}const insideEx=[],throughEx=[];
  for(const r of rows){const L=Math.sqrt(r.e2),ux=r.ex/L,uz=r.ez/L,nx=-uz,nz=ux,mx=r.ax+r.ex/2,mz=r.az+r.ez/2;
   for(const side of [1,-1]){
    for(const dir of [1,-1])for(const deg of [20,35]){const a=deg*Math.PI/180,hx=ux*dir*Math.cos(a)-nx*side*Math.sin(a),hz=uz*dir*Math.cos(a)-nz*side*Math.sin(a);
@@ -111,17 +115,29 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
     const secs=Math.min(4,L/3.7+2);S.setRowSlide(null);const o=stopsOf(sx,sz,hx,hz,secs);NEW.RS.installRowSlide();const n=stopsOf(sx,sz,hx,hz,secs);
     rowWalks++;rowNew+=n.stops;rowOld+=o.stops;rowInside+=n.inside;rowInsideOld+=o.inside;if(n.inside>o.inside)insideEx.push(`${sx.toFixed(2)},${sz.toFixed(2)} h ${hx.toFixed(3)},${hz.toFixed(3)} new ${n.inside} off ${o.inside}`);}
    // straight at the middle from this side: still on this side after 3 s (never through the row)
-   const sx=mx+nx*side*(r.rho+1.6),sz=mz+nz*side*(r.rho+1.6);if(ground(sx,sz)){const n=stopsOf(sx,sz,-nx*side,-nz*side,3);S.setRowSlide(null);const o=stopsOf(sx,sz,-nx*side,-nz*side,3);NEW.RS.installRowSlide();
-    const thr=q=>((q.x-mx)*nx+(q.z-mz)*nz)*side<0;if(thr(n)&&!thr(o)){rowThrough++;throughEx.push(`${sx.toFixed(2)},${sz.toFixed(2)} -> ${n.x.toFixed(2)},${n.z.toFixed(2)} (off ${o.x.toFixed(2)},${o.z.toFixed(2)}) row len ${Math.sqrt(r.e2).toFixed(2)}`);}}}}
+   // RC-34 (Dec 9 2026): a short row (a turned bench <= 2 m) met dead-on is now gone ROUND (like a round collider), so the walker may end
+   // on the far side: "through" = the walk crosses the row's line WITHIN the row's span (between its end boxes), never beside it.
+   const sx=mx+nx*side*(r.rho+1.6),sz=mz+nz*side*(r.rho+1.6);if(ground(sx,sz)){const n=crossOf(sx,sz,-nx*side,-nz*side,3,r);S.setRowSlide(null);const o=crossOf(sx,sz,-nx*side,-nz*side,3,r);NEW.RS.installRowSlide();
+    if(n.round)rowRound++;const thr=q=>q.through;if(thr(n)&&!thr(o)){rowThrough++;throughEx.push(`${sx.toFixed(2)},${sz.toFixed(2)} -> ${n.x.toFixed(2)},${n.z.toFixed(2)} (off ${o.x.toFixed(2)},${o.z.toFixed(2)}) row len ${Math.sqrt(r.e2).toFixed(2)}`);}}}}
  assert.ok(rows.length>=25,`rows found: ${rows.length}`);// frames whose centre is within 0.2 m-padded box of any collider at the start height (both arms: roofs / ramps / pocket bridges the
  // rooftop filter drops make most of it); the row slide must not add more than 5% to it
  assert.ok(rowInside<=rowInsideOld*1.05+5,`row walks inside a collider: ${rowInside} frames (row slide off ${rowInsideOld}) ${insideEx.slice(0,5).join(' ; ')}`);assert.equal(rowThrough,0,'a walk straight at a row gets past it where the row slide off does not: '+throughEx.join(' ; '));
  assert.ok(rowNew<=rowOld,`row walks: stops with the row slide ${rowNew} > without ${rowOld}`);
- console.log(`walk-regress: ROWS ${rows.length}: ${rowWalks} shallow walks, stops ${rowNew} (row slide off ${rowOld}), frames inside a collider ${rowInside} (off ${rowInsideOld}), through 0`);
+ console.log(`walk-regress: ROWS ${rows.length}: ${rowWalks} shallow walks, stops ${rowNew} (row slide off ${rowOld}), frames inside a collider ${rowInside} (off ${rowInsideOld}), through 0, dead-on walks gone round a short row ${rowRound}`);
  // The two XS spots. Café turned cells (70.6-71.4, -46.2..-47.4): along them both ways on the café side; ferry ramp post fence (235.8,200.4)-(235.1,203.5) east side.
  for(const [name,x,z,dx,dz,minD] of [['café cells NE->SW',72.6,-48.3,-.62,.78,1.6],['café cells SW->NE',69.6,-45.0,.62,-.78,1.6],['ramp fence N',237.5,199.0,-.87,.5,3.2],['ramp fence S',235.95,202.6,.21,-.98,2.5]]){
   const p={x,z},v={x:0,z:0};NEW.t.reset(x,z);for(let f=0;f<120;f++)NEW.t.update(1/60,p,v,{x:dx,z:dz,sprint:false},'walk');const d=Math.hypot(p.x-x,p.z-z);
   assert.ok(d>=minD,`${name}: walked ${d.toFixed(2)} m in 2 s (want >= ${minD})`);}
+ // RC-34 (Dec 9 2026): the iPhone touch route to the café cells' far side (stick re-aimed at the goal every frame, as the touch stick is):
+ // it stopped dead at (71.58,-46.23) (dead-on into the middle of the 1.5 m bench). From 36 starts round it + the stop spot: every walker
+ // arrives, never stopped > 0.4 s, never inside a cell.
+ {const G=[70.2,-47.3],cells=obs.filter(o=>Math.abs(o.x-71)<.6&&Math.abs(o.z+46.8)<.8&&Math.abs(o.w-.5)<.02&&!o.pocket);assert.ok(cells.length>=4,'café cells found');let bad=0,n=0;const ex=[];
+  const starts=[[71.58,-46.23],[72.2,-45.6],[71.9,-46.6]];for(let a=0;a<360;a+=10)starts.push([71+Math.cos(a*Math.PI/180)*4,-46.8+Math.sin(a*Math.PI/180)*4]);
+  for(const [x,z] of starts){if(S.blocked(x,z,obs,.33))continue;n++;const p={x,z},v={x:0,z:0};NEW.t.reset(x,z);let slow=0,stop=0,inside=0,ok=false;
+   for(let f=0;f<20*60;f++){const dx=G[0]-p.x,dz=G[1]-p.z,d=Math.hypot(dx,dz);if(d<.6){ok=true;break;}const px=p.x,pz=p.z;NEW.t.update(1/60,p,v,{x:dx/d,z:dz/d,sprint:false},'walk');
+    if(cells.some(o=>S.insideObstacle(p.x,p.z,o,0)))inside++;if(Math.hypot(p.x-px,p.z-pz)*60<.555&&f>20)slow++;else{if(slow>24)stop++;slow=0;}}
+   if(!ok||stop||inside){bad++;ex.push(`${x.toFixed(2)},${z.toFixed(2)} ${ok?'':'not arrived '}stops ${stop} inside ${inside} end ${p.x.toFixed(2)},${p.z.toFixed(2)}`);}}
+  assert.equal(bad,0,`café cells touch route: ${bad}/${n} ${ex.slice(0,4).join(' ; ')}`);console.log(`walk-regress: café cells touch route ${n} walkers, all arrive, 0 stops, 0 inside`);}
  // (2) Townsfolk: a walker dead into a standing body (game order: stepPlayer, then fieldCollision with the stick) gets round it.
  {let bad=0,n=0;const badEx=[];for(const [bx,bz] of [[74,-44],[94,-29],[91.5,-37.5],[100,-25]])for(let a=0;a<360;a+=45)for(const off of [0,.03]){const dx=Math.cos(a*Math.PI/180),dz=Math.sin(a*Math.PI/180),x=bx-dx*3.5-dz*off,z=bz-dz*3.5+dx*off;
    if(!ground(x,z))continue;const p={x,z},v={x:0,z:0};NEW.t.reset(x,z);let deep=0;for(let f=0;f<180;f++){NEW.t.update(1/60,p,v,{x:dx,z:dz,sprint:false},'walk');NEW.FC.pushOutCircle(p,v,bx,bz,.73,(a,b)=>!S.blocked(a,b,[],0),true,{x:dx*3.7,z:dz*3.7});if(Math.hypot(p.x-bx,p.z-bz)<.72)deep++;}
@@ -138,4 +154,9 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  console.log(`walk-regress: ${done} walks (${tried} starts tried), worse than live ${worse.length} (ceiling ${CEILING})`);
  assert.equal(done,N,'enough walkable starts');
  assert.ok(worse.length<=CEILING,`worse than live: ${worse.length} > ${CEILING}`);
+ // RC-34 (Dec 9 2026): the 5th is pinned, not open: the only non-climb case allowed is the zig-zag along the 0.75 m post row at
+ // (222.3..223.7,-200..-202) (the row crosses the x = 224 obstacle-grid cell edge, so the walker's local query sees it cut short), and it
+ // must stay NOT WORSE than live in progress: live 1.47 m (stuck against the teeth), new 2.26 m (slides on, with a 2-3 cm rock per post).
+ for(const w of worse.filter(w=>w.why!=='climb')){assert.ok(w.why==='rock'&&Math.hypot(w.start[0]-222.27,w.start[1]+199.77)<.05,`unexpected worse case ${w.why} at ${w.start.join(',')}`);
+  assert.ok(w.new.prog>=w.old.prog,`the pinned row zig-zag makes less progress than live: ${w.new.prog.toFixed(2)} < ${w.old.prog.toFixed(2)}`);}
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -9,7 +9,7 @@ import {insideObstacle,setRowSlide,SLIDE_KEEP,type Obstacle} from './simulation'
  *  every box of the row (so it never lets the walker through anything that blocked it). Its ends are round: met dead-on there, the walker
  *  goes round at SLIDE_KEEP like a round collider; dead-on into the middle it stops, as at any wall. The colliders themselves are not
  *  changed (blocked() is the same); only the response to a blocked step is. Rows are found from the colliders handed in (a local query). */
-const ROW_NEAR=.15,ROW_GAP=.7,ROW_DEV=.06,ROW_AXIS=Math.sin(8*Math.PI/180),ROW_MAX=1.5,ROW_EASE=.03;
+const ROW_NEAR=.15,ROW_GAP=.7,ROW_DEV=.06,ROW_AXIS=Math.sin(8*Math.PI/180),ROW_MAX=1.5,ROW_EASE=.03,ROW_SHORT=2;
 type Row={ax:number;az:number;ex:number;ez:number;e2:number;rho:number;pad:number;members:Set<Obstacle>};
 const rowBox=(o:Obstacle)=>!o.cornerRadius&&!o.pocket&&!o.stepAccess&&!o.dynamic&&o.w>0&&o.d>0&&Math.max(o.w,o.d)<=ROW_MAX;
 export function rowOf(o:Obstacle,obstacles:Obstacle[]):Row|null{
@@ -55,11 +55,19 @@ export function rowSlide(position:{x:number;z:number},velocity:{x:number;z:numbe
   const [cx,cz,t]=segD(position.x,position.z);let nx=position.x-cx,nz=position.z-cz;const dl=Math.hypot(nx,nz);if(dl<1e-6)return false;nx/=dl;nz/=dl;
   const into=vx*nx+vz*nz;if(into>=0)return false;
   let sx=vx-into*nx,sz=vz-into*nz,ts=Math.hypot(sx,sz);const cap=t<=0||t>=1;
-  if(cap){// round end: dead-on too, at SLIDE_KEEP of the stick's pace, round the side the stick leans (else the way already going, else the open side)
+  const round=row.e2<=ROW_SHORT*ROW_SHORT&&ix*ix+iz*iz>.25&&(()=>{for(let k=0;k<=3;k+=.1)if(dist(position.x+ix*k,position.z+iz*k)<R)return true;return false;})();
+  if(round){
+   // RC-34 (Dec 9 2026): a SHORT row (a turned bench, <= ROW_SHORT end to end) the stick points through is a small thing in the way, not
+   // a wall: the walker goes round it like a round collider (PLAY-SNAGS2): the tangent of the circle round its middle, at least
+   // SLIDE_KEEP, the side the stick leans (else the nearer end). Seen: the café bench's touch-stick route stopped at (71.58,-46.23).
+   const mx=row.ax+row.ex/2,mz=row.az+row.ez/2;let rx=position.x-mx,rz=position.z-mz;const rl=Math.hypot(rx,rz);if(rl<1e-6)return false;rx/=rl;rz/=rl;
+   const qx=-rz,qz=rx,along=qx*ix+qz*iz,least=Math.min(Math.max(sp,was),SLIDE_KEEP.walk*top),k=Math.max(least,Math.abs(along)*sp);
+   const sd=Math.abs(along)>.02?Math.sign(along):(t<.5?-1:1)*Math.sign(qx*row.ex+qz*row.ez||1);sx=qx*sd*k;sz=qz*sd*k;ts=k;}
+  else if(cap){// round end: dead-on too, at SLIDE_KEEP of the stick's pace, round the side the stick leans (else the way already going, else the open side)
     const least=Math.min(Math.max(sp,was),SLIDE_KEEP.walk*top);
     if(ts<least){const along=-nz*ix+nx*iz;let sd=Math.abs(along)>.15?Math.sign(along):ts>1e-3*sp?Math.sign(sx*-nz+sz*nx):0;
       if(!sd)sd=hit(position.x-nz*.8,position.z+nx*.8)&&!hit(position.x+nz*.8,position.z-nx*.8)?-1:1;sx=-nz*sd*least;sz=nx*sd*least;ts=least;}}
-  else if(ts<.08*sp)return false;// dead-on into the middle: a wall
+  else if(ts<.08*sp)return false;// dead-on into the middle of a long row: a wall
   // The step along the line, kept at the envelope (a walker inside it, in a notch, eased out by <= ROW_EASE a step).
   let px=position.x+sx*h,pz=position.z+sz*h;
   {const [qx,qz]=segD(px,pz),ux=px-qx,uz=pz-qz,ul=Math.hypot(ux,uz);if(ul>1e-6&&ul<R){const k=Math.min(R-ul,Math.max(0,dl+ROW_EASE-ul));px+=ux/ul*k;pz+=uz/ul*k;}}
