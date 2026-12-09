@@ -95,7 +95,7 @@ await ok('walk-up spots are clear: 0.9 m in front of each glass, no collider; th
 await ok('Coral Cay Konbini made room: no west potted plant, the bench moved 2 m west, no exemption left in the data test',()=>{
  const K=CC.CAY_KONBINI,door=CC.CAY_KONBINI_DOOR.x;
  assert(!withG.world.obstacles.some(o=>Math.abs(o.x-(door-2.25))<.05&&Math.abs(o.z-(K.front+.6))<.05),'the west planter is gone');
- assert(withG.world.obstacles.some(o=>Math.abs(o.x-(K.x-5.4))<.05&&Math.abs(o.z-(K.front+2.2))<.05&&Math.abs(o.w-.7)<.01&&Math.abs(o.d-2.2)<.01),'the bench stands at x − 5.4');// TESTS-TRIAGE Dec 9 2026: benches3 (7bd4e52ce) turned it to look west: collider 0.7 x 2.2 (where it stands is the owner's call: island-connectivity)
+ assert(withG.world.obstacles.some(o=>Math.abs(o.x-(K.x-5.4))<.05&&Math.abs(o.z-(K.front+3.7))<.05&&Math.abs(o.w-.7)<.01&&Math.abs(o.d-2.2)<.01),'the bench stands at x − 5.4');// TESTS-TRIAGE Dec 9 2026: benches3 (7bd4e52ce) turned it to look west: collider 0.7 x 2.2 (where it stands is the owner's call: island-connectivity)
  assert(!/GASHAPON_MAKE_ROOM/.test(read('tests/gashapon-data.cjs')+read('lib/gashapon/machines.ts')),'the make-room exemption is removed');
 });
 

@@ -75,7 +75,9 @@ export type JobDef={
 // Oct 26 2026 (owner): the leaf piles lie OFF the 7v7 pitch (x -6.1–28.1, z -106.1–-53.9), where a match is played: blown behind
 // the north goal line and along the open grass band east of the touchline (x 30.5–41), ≥ 1.5 m outside every pitch, off the roads,
 // ≥ 1.6 m from every obstacle and building (tests/job-boards.cjs). Ordered as a walk from the sign down the east band.
-const LEAVES:JobPoint[]=[[4,-49.5],[13,-50],[28,-48],[33,-57],[37,-62],[35,-71],[38,-76],[34,-80],[37,-86],[34,-95],[37,-99],[35,-106]].map(([x,z])=>({x,z}));
+// bench-fixes (Dec 9 2026): leaf pile (28,-48) -> (28.5,-48.5) and the second cone gate (184.5 / 186.5, -99.5) -> z -100 (both
+// cones, so the gate stays square): they stood 1.5 / 1.9 m from a benches3 bench (7v7 north (26,-46.5), 9v9 east (185,-97)); now >= 2 m.
+const LEAVES:JobPoint[]=[[4,-49.5],[13,-50],[28.5,-48.5],[33,-57],[37,-62],[35,-71],[38,-76],[34,-80],[37,-86],[34,-95],[37,-99],[35,-106]].map(([x,z])=>({x,z}));
 // Eleven Park 11v11: centre (135,100); the centre circle radius is 9.15 m (Law 1). Start where the halfway line meets it.
 const CIRCLE:JobPoint[]=Array.from({length:16},(_,i)=>{const a=Math.PI+i/16*Math.PI*2;return {x:135+Math.cos(a)*9.15,z:100+Math.sin(a)*9.15};});
 export const JOBS:JobDef[]=[
@@ -101,7 +103,7 @@ export const JOBS:JobDef[]=[
  // ≥ 1.6 m from them, ≥ 1 m outside the touchline and ≥ 2 m from the sidewalk (tests/job-boards.cjs checks it on the real town).
  // The sign stands on the same grass at the north end of the session, facing the north road the players arrive from.
  {id:'cone-setup',title:'Set out the cones',role:"Coach's assistant",place:'Club Grounds (9v9), beside the pitch',board:{x:185.5,z:-89,yaw:0},color:'#d9772f',kind:'collect',prop:'cone',
-  targets:[{x:183,z:-110},{x:188,z:-110},{x:188,z:-120},{x:183,z:-120},{x:184.5,z:-94},{x:186.5,z:-94},{x:184.5,z:-99.5},{x:186.5,z:-99.5}],radius:1.6,/* 1.4 → 1.6 (Oct 25 2026): a forgiving reach on a phone; the nearest mark arms */
+  targets:[{x:183,z:-110},{x:188,z:-110},{x:188,z:-120},{x:183,z:-120},{x:184.5,z:-94},{x:186.5,z:-94},{x:184.5,z:-100},{x:186.5,z:-100}],radius:1.6,/* 1.4 → 1.6 (Oct 25 2026): a forgiving reach on a phone; the nearest mark arms */
   intro:'Tonight\'s session needs a 10 m passing channel and two dribbling gates, set out on the grass beside the pitch, so the match can keep going. Carry the cone stack to each glowing mark and place a cone on it.',howTo:'Carry the cone stack to each mark beside the pitch and place a cone.',unit:'Cones placed',
   work:{target:[{id:'place',label:'Place cone',mode:'tap',hint:'Set the cone down exactly on the mark.'}]},
   lesson:'Coaches set drills with care: a 10 m channel gives passers time on the ball, and narrow gates reward close control. Set up beside the pitch, never on it while a game is being played. The right space makes practice feel like a real match.'},

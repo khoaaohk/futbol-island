@@ -301,7 +301,9 @@ export function* buildCoralCay__steps(t:CayTools){
   // benches3 (Dec 6 2026, bench audit S056): it looked south at the roundabout's carriageway 4.6 m away with its back to the shop; it
   // turns to look west along the shop-front pavement (the sitter watches people come in off the causeway), backrest on the east side.
   // The collider turns with it; the seeded scatter passes keep its old 2.2 x 0.7 footprint (scatterFootprint.ts).
-  {const bx=x-5.4,bz=front+2.2;cayBenchSeat(bx,bz,-Math.PI/2);prop('bench',()=>{box(.55,.1,2.2,'#a67d55',bx,.48,bz);box(.08,.45,2.2,'#a67d55',bx+.25,.78,bz);for(const ez of [-.9,.9])box(.5,.45,.1,'#385a4e',bx,.23,bz+ez);});obstacles.push(withScatterFootprint({x:bx,z:bz,w:.7,d:2.2},{dx:0,dz:0,w:2.2,d:.7}));}
+  // bench-fixes (Dec 9 2026, owner OK; RC-34 d): 1.5 m toward the roundabout, same west-facing turn: the shop-front pavement (z -176)
+  // keeps its full width (16 of 16 walkers stopped at the old bench face; island-connectivity pinch at (518.25,-176)).
+  {const bx=x-5.4,bz=front+3.7;cayBenchSeat(bx,bz,-Math.PI/2);prop('bench',()=>{box(.55,.1,2.2,'#a67d55',bx,.48,bz);box(.08,.45,2.2,'#a67d55',bx+.25,.78,bz);for(const ez of [-.9,.9])box(.5,.45,.1,'#385a4e',bx,.23,bz+ez);});obstacles.push(withScatterFootprint({x:bx,z:bz,w:.7,d:2.2},{dx:0,dz:0,w:2.2,d:.7}));}
   // Chalkboard A-frame at the east corner, past the drinks machine (clear of the machines' buying spots): the day's refuel pick.
   {const cx=x+K.w/2+.7,cz=front+1.6;prop('sign',()=>{for(const dz of [-.16,.16]){const leg=box(.72,1.05,.05,'#384443',cx,.5,cz+dz);leg.rotation.x=dz>0?-.28:.28;}
    sign('WATER + FRUIT',.6,.34,cx,.62,cz+.33,'#384443','#fff4dc');});obstacles.push({x:cx,z:cz,w:.8,d:.6});}
