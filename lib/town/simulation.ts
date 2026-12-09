@@ -112,7 +112,7 @@ function slideRound(position:{x:number;z:number},velocity:{x:number;z:number},px
 // speed (a dead-centre hit goes round one side), so it brushes past instead of grinding to a halt; wedged in a notch two of them
 // make (two boulders), it works its way out along the "wall" the two make. Boxes (walls, nets, posts, fences) keep the axis
 // slide and the ride's turn away (slideRound), exactly as before.
-const SLIDE_KEEP:Record<TravelMode,number>={walk:.5,scooter:.7,bike:.7,moped:.7,jetpack:0};
+export const SLIDE_KEEP:Record<TravelMode,number>={walk:.5,scooter:.7,bike:.7,moped:.7,jetpack:0};
 /** Walkers only: a box this small or smaller on both sides (bins, bollards, posts, lamp and field-light poles, crates, the plaque) is slid round like a
  *  round collider, dead-on too (PLAY-SNAGS2 Dec 7 2026); bigger boxes (walls, fences, benches, kiosks) keep the axis response. */
 export const SMALL_BOX=1.2;
@@ -211,6 +211,10 @@ function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx
   }
   return false;
 }
+/** WALK-STOPS (Dec 9 2026): the row slide (lib/town/rowSlide.ts: diagonal post fences and turned benches baked into cells, walkers
+ *  only) lives in its own chunk, installed by Town after load (first-load JS budget) and by tests; until then the old response. */
+export type RowSlideImpl={slide:(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean)=>boolean;graze:(probes:number[],obstacles:Obstacle[],radius:number)=>boolean};
+let rowImpl:RowSlideImpl|null=null;export function setRowSlide(impl:RowSlideImpl|null){rowImpl=impl;}
 /** Out of a collider the rider already overlaps (one that turned solid under it: the hostel's wall once a ride on the outside
  *  stair is a few treads down; standing still it would never get free, every step "into" it). Moved off the nearest face of the
  *  padded outline (or the rounded edge) to just clear of it, when that spot is free; true when moved. Only colliders whose
@@ -268,11 +272,13 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
     // A clear step is taken whole (checking x then z alone would stop a diagonal step whose x-only half grazes a collider it
     // already clears, the turn straight after a slide); a blocked one slides along the collider first.
     if (mode!=='jetpack') {
+      if (mode==='walk'&&rowImpl&&rowImpl.slide(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) continue;
       if (!hit(nx,nz)) {
         // Clear: the whole step. Where only one axis of it grazes a collider (a diagonal step past a round one, the turn straight
         // after a slide) the step is still taken when what it grazes is round; a box's corner keeps the axis response below.
-        if (!hit(nx,position.z)&&!hit(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius)) {position.x=nx;position.z=nz;continue;}
-      } else if (slideAlong(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,mode,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) continue;}
+        if (!hit(nx,position.z)&&!hit(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius) || mode==='walk'&&!!rowImpl&&rowImpl.graze([nx,position.z,position.x,nz],obstacles,collisionRadius)) {position.x=nx;position.z=nz;continue;}
+      }
+      else if (slideAlong(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,mode,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) continue;}
     const vx=velocity.x,vz=velocity.z,px=position.x,pz=position.z;
     if (!hit(nx,position.z)) position.x=nx; else velocity.x=0;
     if (!hit(position.x,nz)) position.z=nz; else velocity.z=0;

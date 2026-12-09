@@ -30,6 +30,10 @@ export type FieldCollisionContext={
  canMove?:(x:number,z:number)=>boolean;
  /** Island townsfolk (islandNpcs.entries); their `distance` from islandNpcs.update is the broad phase. */
  npcs?:readonly FieldCollisionNpc[];
+ /** The stick this tick (world x/z, length <= 1; 0 when none / held still). WALK-STOPS (Dec 9 2026): a walker pushing dead into a body slides
+  *  round it at half the pace the stick asks for (the old slip, a share of this tick's inward speed only, left it creeping ~0.1 m/s: the
+  *  Amaka stop by the café, XS shift 11). Without it the old slip applies. */
+ stickX?:number;stickZ?:number;
 };
 
 /** Limb clearance added round the bean shell (arms swing a little wider than the body). */
@@ -39,6 +43,8 @@ export const FIELD_BODY_MIN=.35,FIELD_BODY_MAX=.45,FIELD_BODY_DEFAULT=.38;
 export const RIDE_PAD:Record<string,number>={scooter:.08,bike:.12,moped:.14};
 /** Townsfolk further than this (islandNpcs' own per-frame distance) are skipped with one compare. */
 const NPC_BROAD=3,NPC_RIDE_PAD=.1;
+/** Walking top speed (travelModes.ts walk.maxSpeed) for the stick's pace in the walker slip. */
+const WALK_TOP=3.7;
 const MARGIN=1.5,HEIGHT_TOLERANCE=.9,BUMP_MIN_SPEED=.6,BUMP_COOLDOWN=.45,FEEDBACK_COOLDOWN=.45,NUDGE_TIME=.45;
 
 /** Body radius from the bean body dims the skin publishes on the rig (`userData.beanBody`), scaled by the rig. */
@@ -59,7 +65,7 @@ export function nearVenue(v:FieldCollisionVenue,x:number,z:number,height:number,
  * Push `pos` out of a circle at (cx,cz) with combined radius `reach`, keeping tangential velocity.
  * Returns the approach speed into the body (≥0) or −1 when not touching.
  */
-export function pushOutCircle(pos:{x:number;z:number},vel:{x:number;z:number},cx:number,cz:number,reach:number,canMove?:(x:number,z:number)=>boolean,slip=false){
+export function pushOutCircle(pos:{x:number;z:number},vel:{x:number;z:number},cx:number,cz:number,reach:number,canMove?:(x:number,z:number)=>boolean,slip=false,want?:{x:number;z:number}){
  let dx=pos.x-cx,dz=pos.z-cz;const d2=dx*dx+dz*dz;
  if(d2>=reach*reach)return -1;
  let d=Math.sqrt(d2);
@@ -73,7 +79,13 @@ export function pushOutCircle(pos:{x:number;z:number},vel:{x:number;z:number},cx
  if(into>0){vel.x+=nx*into;vel.z+=nz*into;
   // PLAY-SNAGS2 (Dec 7 2026): a walker walking dead into a standing townsperson (Mr. Okafor by the café square) stopped: nothing was
   // left once the inward part went. `slip` (walkers): met nearly dead-on, it steps round at half its pace, on the side it already leans.
-  if(slip){const tx=-nz,tz=nx,along=vel.x*tx+vel.z*tz;if(Math.abs(along)<.08*(into+Math.abs(along))){const sd=along<0?-1:1,k=.5*into;vel.x+=tx*sd*k;vel.z+=tz*sd*k;}}}
+  if(slip&&!want){const tx=-nz,tz=nx,along=vel.x*tx+vel.z*tz;if(Math.abs(along)<.08*(into+Math.abs(along))){const sd=along<0?-1:1,k=.5*into;vel.x+=tx*sd*k;vel.z+=tz*sd*k;}}}
+ // WALK-STOPS (Dec 9 2026): with the stick known (`want`, the velocity it asks for), a walker pushing into the body (the stick within ~30° of
+ // straight at it) keeps at least half that pace round it, on the side it already moves (else the stick's lean, else +): the same SLIDE_KEEP
+ // a round static collider gives (simulation.ts). Only ever raises the tangential part; never pushes the walker into the body.
+ if(slip&&want){const wl=Math.hypot(want.x,want.z),win=-(want.x*nx+want.z*nz);
+  if(wl>.05&&win>0){const tx=-nz,tz=nx,keep=.5*wl,along=vel.x*tx+vel.z*tz;
+   if(Math.abs(along)<keep){const wt=want.x*tx+want.z*tz,sd=Math.abs(along)>1e-3?Math.sign(along):Math.abs(wt)>1e-3?Math.sign(wt):1,k=sd*keep-along;vel.x+=tx*k;vel.z+=tz*k;}}}
  return Math.max(0,into);
 }
 
@@ -89,10 +101,12 @@ export function createFieldCollision(){
  // One reused event: the step allocates nothing per tick (a bump allocates a nudge record once per body).
  const event:FieldBumpEvent={id:'',venue:null,nx:0,nz:0,speed:0,strength:0,kind:'field'};
  let best=0;
+ // The stick's velocity for the walker slip (reused; `wantOn` false = no stick passed in: the old slip).
+ const want={x:0,z:0};let wantOn=false;
 
  /** Push out of one body; on a fresh contact start a soft bump. Returns true when touching. */
  function contact(pos:{x:number;z:number},vel:{x:number;z:number},body:Bumpable,id:string,venue:FieldCollisionVenue|null,kind:'field'|'npc',cx:number,cz:number,reach:number,ride:string,fresh:boolean,canMove?:(x:number,z:number)=>boolean){
-  const pre=Math.hypot(vel.x,vel.z),into=pushOutCircle(pos,vel,cx,cz,reach,canMove,ride==='walk');
+  const pre=Math.hypot(vel.x,vel.z),into=pushOutCircle(pos,vel,cx,cz,reach,canMove,ride==='walk',ride==='walk'&&wantOn?want:undefined);
   if(into<0)return false;
   const ud=body.root.userData;
   if(fresh&&into>=BUMP_MIN_SPEED&&clock-((ud.fieldBumpAt as number|undefined)??-Infinity)>BUMP_COOLDOWN){
@@ -116,6 +130,7 @@ export function createFieldCollision(){
   clock+=Math.max(0,dt);
   if(ctx.disabled||ctx.ride==='jetpack')return null;
   const self=FIELD_BODY_DEFAULT+(RIDE_PAD[ctx.ride]??0);best=0;
+  if(ctx.stickX!==undefined&&ctx.stickZ!==undefined){const l=Math.hypot(ctx.stickX,ctx.stickZ),k=WALK_TOP/Math.max(1,l);want.x=ctx.stickX*k;want.z=ctx.stickZ*k;wantOn=true;}else wantOn=false;
   for(const e of ctx.entries){
    const v=e.venue;stats.checks++;
    if(!e.root.visible||!nearVenue(v,pos.x,pos.z,ctx.height))continue;
