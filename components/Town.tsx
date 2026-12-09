@@ -185,7 +185,7 @@ import {createFieldRuntime,teachingPoseAdvances} from '@/lib/town/fieldRuntime';
 import {createFieldCollision} from '@/lib/town/fieldCollision';
 import {quizOutcomeStep,type FieldSession} from '@/lib/town/formatLessons';
 import { PASSER, DEFENDER, passingLane, LessonPhase } from '@/lib/town/learning';
-import { lessonFormat, newAttempts, recordAttempt, readLessonStroke, predictLessonPass, lessonFrame, createLessonWorld, replayLessonPass, strokeStartsAtBall, PASSER_FACING, REPLAY_SPEED, LESSON_FORMAT_KEY, type AttemptState, type AttemptRecord, type LessonFormat, type LessonPrediction, type StrokePoint } from '@/lib/town/learningPass';
+import { lessonFormat, newAttempts, recordAttempt, strokeStartsAtBall, PASSER_FACING, REPLAY_SPEED, LESSON_FORMAT_KEY, type AttemptState, type AttemptRecord, type LessonFormat, type LessonPrediction, type StrokePoint } from '@/lib/town/learningPassLite';import { loadLessonEngine, lessonEngine } from '@/lib/town/learningPassLazy';/* night-trim: the pass-lesson engine loads when a lesson starts */
 import type { PuzzleWorld, PuzzleState } from '@/lib/passPuzzle';
 import { createIslandShadowFit, fitShadowsToBox, shadowAreaCap, SUN_OFFSET } from '@/lib/graphics/islandShadows';
 import { createVehicle } from '@/lib/graphics/vehicle';
@@ -966,7 +966,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>guide.geometry.dispose());
     const receiveRing=new T.Mesh(new T.RingGeometry(.65,.72,48),new T.MeshBasicMaterial({color:'#b7e7a6',side:T.DoubleSide,transparent:true,opacity:.8}));receiveRing.rotation.x=-Math.PI/2;receiveRing.visible=false;scene.add(receiveRing);
     let lessonTime=0,lastLane=false;
-    const setPhase=(phase:LessonPhase|null)=>{lessonRef.current=phase;setLesson(phase);lessonTime=0;};
+    const setPhase=(phase:LessonPhase|null)=>{lessonRef.current=phase;setLesson(phase);lessonTime=0;if(phase)loadLessonEngine();};
     // Draw-the-pass: one fixed-size predicted-path line, a red threat ring and a target ring. Prediction
     // runs only on pointer move; while the child aims, the frozen scene sleeps until the stroke changes.
     // The path is a flat ground ribbon (a 1px line vanishes on a phone), rewritten only when the stroke changes.
@@ -990,9 +990,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const threat=prediction.threats.length>0;aimMaterial.color.set(threat?'#f1a06c':'#b7f1a4');aimLine.visible=true;
       threatRing.visible=threat;const end=path[path.length-1];aimTarget.position.set(end.x,.15+fieldSurfaceHeight(end.x,end.z),end.z);aimTarget.visible=true;};
     // Lane C's engine (lib/passPuzzle) owns stroke reading, prediction, the pass itself and the replay.
-    const updateAim=()=>{const kick=stroke&&lessonWorld?readLessonStroke(stroke,lessonWorld):null;
-      if(!kick||!lessonWorld){aimRecord=null;showAim(null);setAimStatus('none');return;}
-      const prediction=predictLessonPass(lessonWorld,kick);
+    const updateAim=()=>{const LE=lessonEngine(),kick=stroke&&lessonWorld&&LE?LE.readLessonStroke(stroke,lessonWorld):null;
+      if(!kick||!lessonWorld||!LE){aimRecord=null;showAim(null);setAimStatus('none');return;}
+      const prediction=LE.predictLessonPass(lessonWorld,kick);
       aimRecord={kick,prediction,receiver:{x:location.x,z:location.z},defender:{x:DEFENDER.x,z:DEFENDER.z},start:lessonWorld.snapshot(),inputs:[]};showAim(prediction);setAimStatus(prediction.threats.length||prediction.end==='intercept'?'threat':prediction.end==='receive'?'clear':'nobody');};
     const groundAt=(event:PointerEvent)=>{const r=renderer.domElement.getBoundingClientRect(),view=renderer.getViewport(new T.Vector4()),top=r.height-view.y-view.w;
       aimRay.setFromCamera(new T.Vector2((event.clientX-r.left-view.x)/view.z*2-1,1-(event.clientY-r.top-top)/view.w*2),camera);aimPlane.constant=-fieldSurfaceHeight(PASSER.x,PASSER.z);
@@ -1011,7 +1011,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       straight:()=>{if(lessonRef.current!=='aim')return;stroke=[{x:PASSER.x,z:PASSER.z,t:0},{x:location.x,z:location.z,t:.3}];updateAim();wakeLoop();},
       play:()=>{if(lessonRef.current==='aim'&&aimRecord)startLessonPass(aimRecord);wakeLoop();},
       cancel:()=>{if(lessonRef.current!=='aim')return;stroke=null;updateAim();setPhase('practice');wakeLoop();},
-      replay:()=>{const last=passAttemptsRef.current.last;if(!last||lessonRef.current==='replay'||lessonRef.current==='passing')return;replayReturn=lessonRef.current==='complete'?'complete':'practice';lessonPass=last;const run=replayLessonPass(last.start,last.inputs,REPLAY_SPEED);lessonSim={state:()=>run.world.state,advance:dt=>{run.advance(dt);}};lessonHold=0;showAim(last.prediction);setPhase('replay');wakeLoop();},
+      replay:()=>{const last=passAttemptsRef.current.last;const LE=lessonEngine();if(!last||!LE||lessonRef.current==='replay'||lessonRef.current==='passing')return;replayReturn=lessonRef.current==='complete'?'complete':'practice';lessonPass=last;const run=LE.replayLessonPass(last.start,last.inputs,REPLAY_SPEED);lessonSim={state:()=>run.world.state,advance:dt=>{run.advance(dt);}};lessonHold=0;showAim(last.prediction);setPhase('replay');wakeLoop();},
     };
     disposers.add(()=>{lessonAim.current=null;});
     /* lastspot: the saved point checked on the REAL colliders (the island may have changed; the invisible boxes): free + on land + dry, else the nearest such point within 5 m; none -> the square */
@@ -1951,7 +1951,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         }
         if((phase==='passing'||phase==='replay')&&lessonPass&&lessonSim){
           // The live pass steps the engine; "Watch again" re-runs the recorded kick through replay() at 0.38×.
-          const record=lessonPass,sim=lessonSim;sim.advance(dt);const f=lessonFrame(sim.state());
+          const record=lessonPass,sim=lessonSim;sim.advance(dt);const f=lessonEngine()!.lessonFrame(sim.state());
           orb.x=f.ball.x;orb.z=f.ball.z;location.x=f.receiver.x;location.z=f.receiver.z;lessonDefender.x=f.defender.x;lessonDefender.z=f.defender.z;passerKick=f.kick;passerFacing=f.passerFacing;lessonCalled=f.done||!f.flying&&f.kick>=.36?0:1;
           threatRing.position.set(lessonDefender.x,.15+fieldSurfaceHeight(lessonDefender.x,lessonDefender.z),lessonDefender.z);
           if(f.done)lessonHold+=dt;
@@ -2099,7 +2099,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         const lane=passingLane(location);
         // Calling for the ball freezes play: the receiver waves, and the child draws the pass from the ball.
         if(input.current.kick&&passAttemptsRef.current.result==='spent')input.current.kick=false;
-        if(input.current.kick){velocity.x=velocity.z=0;setCoachFeedback(lane.open?'':'You called from behind the defender. Watch for the red ring.');stroke=null;aimRecord=null;lessonWorld=createLessonWorld({x:location.x,z:location.z},passAttemptsRef.current.format);showAim(null);setAimStatus('none');setPhase('aim');input.current.kick=false;}
+        const LE=lessonEngine();if(input.current.kick&&!LE)loadLessonEngine();/* night-trim: the call waits for the engine chunk (kick stays pending) */
+        if(input.current.kick&&LE){velocity.x=velocity.z=0;setCoachFeedback(lane.open?'':'You called from behind the defender. Watch for the red ring.');stroke=null;aimRecord=null;lessonWorld=LE.createLessonWorld({x:location.x,z:location.z},passAttemptsRef.current.format);showAim(null);setAimStatus('none');setPhase('aim');input.current.kick=false;}
         return;
       }
       if(liveKnockout.frozen)return;

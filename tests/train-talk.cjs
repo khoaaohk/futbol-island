@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
 const T=require('three');
 const fs=require('node:fs');
 const {L,read}=require('./lib/tsLoad.cjs');
-const PL=L('lib/town/trainPassengerTalkPools.ts'),TK=L('lib/town/trainPassengerTalk.ts'),PX=L('lib/town/trainPassengers.ts'),TG=L('lib/town/trainTalkTags.ts');
+const PL=L('lib/town/trainPassengerTalkPools.ts'),TK=L('lib/town/trainPassengerTalk.ts');TK.useTalkPools(PL);/* night-trim: the pools are a lazy chunk in the game */const PX=L('lib/town/trainPassengers.ts'),TG=L('lib/town/trainTalkTags.ts');
 const TOPICS=new Set(TG.FOOTBALL_TOPICS);
 // ---- 1. pools
 {const roles=new Set(PX.CAST.filter(c=>!c.boarder).map(c=>c.role));

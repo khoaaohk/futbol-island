@@ -21,7 +21,16 @@ import type {NpcDefinition} from './npcDialogues';
 import type {TalkSpot,TrainPassengers} from './trainPassengers';
 import {TRAIN_STOPS,TRAIN_CARS} from './trainSchedule';
 import {HALF_W,CAR_FLOOR_Y,ROOF_TOP,WIN_Y0,WIN_Y1,DOORS,DOOR_HALF,DOOR_Y0,DOOR_Y1} from './trainCarModel';
-import {EVENTS,FITNESS,ROLE_POOLS,isTalkRole,type EventKind,type TalkRole,type TalkTopic} from './trainPassengerTalkPools';
+import type {EventKind,TalkRole,TalkTopic} from './trainPassengerTalkPools';
+// night-trim (Dec 9 2026, bundle headroom): the talk text pools (trainPassengerTalkPools.ts, ~20 KB raw / ~7 KB gzip) are their own
+// chunk, fetched the first time the player rides a train (frame() with k >= 0) instead of with the island. Until they are here
+// (a moment after boarding) no generic passenger is offered: no Talk prompt / tag / tap for them; station islanders who board keep
+// their own talk and need no pools. Node tests hand the module in with useTalkPools.
+type Pools=typeof import('./trainPassengerTalkPools');
+let P:Pools|null=null,poolsLoad:Promise<void>|null=null;
+export function loadTalkPools():void{if(!P&&!poolsLoad)poolsLoad=import('./trainPassengerTalkPools').then(m=>{P=m;},()=>{poolsLoad=null;/* retried on the next ride frame */});}
+export function useTalkPools(m:Pools):void{P=m;}
+export const talkPoolsReady=():boolean=>!!P;
 
 /** Standing: talk reach (m) and the view cone (cos of the half angle, ~50°). Seated: reach (m, about two seats along the bench or across the aisle: SEAT_TABLE pitch ~1 m, benches ~1.9 m apart). */
 export const TALK_STAND=1.5,TALK_VIEW_COS=Math.cos(50*Math.PI/180),SEAT_REACH=3;
@@ -51,8 +60,8 @@ const fill=(text:string,next:string)=>text.replace(/\{next\}/g,next||'the next s
  * gets banter + an island event + teaching + a quick question. `next`: the next stop's name.
  */
 export function talkDefFor(base:NpcDefinition&{boarder?:string},next:string,rand:()=>number=Math.random):NpcDefinition{
- if(base.boarder||!isTalkRole(base.role))return base;
- const role:TalkRole=base.role,pool=ROLE_POOLS[role];
+ if(base.boarder||!P||!P.isTalkRole(base.role))return base;
+ const {EVENTS,FITNESS,ROLE_POOLS}=P,role:TalkRole=base.role,pool=ROLE_POOLS[role];
  const kind:EventKind=take(`likes:${role}`,pool.likes.map(id=>({id})),1,rand)[0].id;
  const event=take('events',EVENTS[kind],1,rand)[0]??take('events',EVENTS.collect,1,rand)[0];
  const teach=[...take(`teach:${role}`,pool.teach,1,rand),...take('fitness',FITNESS,1,rand)];// one archetype tip + one fitness / everyday-football idea
@@ -152,7 +161,7 @@ export function createTrainPassengerTalk(scene:T.Scene,pax:TrainPassengers,ports
  const castOf=(id:string|null)=>{if(!id||!id.startsWith('pax-'))return -1;const n=Number(id.slice(4));return Number.isInteger(n)?n:-1;};
  const nextName=(k:number)=>{const st=ports.states()?.[k];return st?TRAIN_STOPS[st.next]?.station.name??'':'';};
  function defOf(spot:Readonly<TalkSpot>,k:number):NpcDefinition|null{
-  const base=pax.def(spot.cast);if(!base)return null;let d=defs.get(spot.cast);if(!d){d=talkDefFor(base,nextName(k));defs.set(spot.cast,d);}
+  const base=pax.def(spot.cast);if(!base)return null;let d=defs.get(spot.cast);if(!d){if(!P&&!base.boarder){loadTalkPools();return null;}d=talkDefFor(base,nextName(k));defs.set(spot.cast,d);}
   d.x=spot.x;d.z=spot.z;return d;}
  // POLISH 3: a passenger behind the car's side panel or roof (outside views) is not hit: the eye → body line must pass each car of
  // the train clear (inside it, or in through a window band / an open doorway): two small matrix inverses per candidate tested
@@ -174,7 +183,7 @@ export function createTrainPassengerTalk(scene:T.Scene,pax:TrainPassengers,ports
    el.addEventListener('pointerdown',onDown,{passive:true});el.addEventListener('pointerup',onUp,{capture:true});el.addEventListener('click',onClick,{capture:true});},
   /** Every frame after trainPassengers.update. k: the train I ride (-1: not riding); my world spot; the open chat's NPC id. */
   frame(camera:T.Camera,k:number,standing:boolean,x:number,z:number,talkingId:string|null,dt=1/60,reduced=false){
-   cam=camera;curK=k;curStanding=standing;curTalking=!!talkingId;
+   cam=camera;curK=k;curStanding=standing;curTalking=!!talkingId;if(k>=0&&!P)loadTalkPools();
    if(k<0){candCast=-1;if(tag.visible)tag.visible=false;if(hovered>=0||hoverOn||talkCast>=0){hovered=hoveredCast=-1;hoverOn=false;setCursor(false);}if(glow.root.visible)glow.update(null,dt,reduced);if(talkCast>=0){talkCast=-1;pax.face(-1);}if(lastTalkId!==talkingId)lastTalkId=talkingId;return;}
    me.x=x;me.z=z;const reach=standing?TALK_STAND+.5:SEAT_REACH;
    // the chat: who turns to me; when it closes, their next talk gets fresh content

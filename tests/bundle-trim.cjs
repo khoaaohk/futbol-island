@@ -68,4 +68,22 @@ aok('rc-33: welcomeLazy bridges with the switches off: no chunk, the open waits 
  W.startWelcomeWarm({});W.welcomeAfterFrame0(()=>false);let n=0;W.whenWelcomeOpen4(()=>n++,()=>true);W.whenWelcomeReady3(()=>n++,()=>true);const stop=W.whenWelcomeWarm(()=>n++);stop();
  await wait(5);assert.equal(n,2,'open called for the two live waits, not for the cancelled one');assert.equal(imported,0,'welcomeWarm never fetched');
 });
+ok('night-trim: the pass-lesson engine (learningPass.ts + lib/passPuzzle) loads only through learningPassLazy.ts when a lesson starts',()=>{
+ const t=read('components/Town.tsx');assert.doesNotMatch(t,/from '@\/lib\/town\/learningPass'/);assert.match(t,/from '@\/lib\/town\/learningPassLite'/);assert.match(t,/from '@\/lib\/town\/learningPassLazy'/);
+ assert.match(t,/const setPhase=\(phase:LessonPhase\|null\)=>\{lessonRef\.current=phase;setLesson\(phase\);lessonTime=0;if\(phase\)loadLessonEngine\(\);\};/);
+ assert.match(t,/const LE=lessonEngine\(\);if\(input\.current\.kick&&!LE\)loadLessonEngine\(\);[^\n]*\n\s*if\(input\.current\.kick&&LE\)\{[^\n]*lessonWorld=LE\.createLessonWorld\(/,'the call for the ball waits for the engine (kick stays pending)');
+ const z=read('lib/town/learningPassLazy.ts');assert.match(z,/import\('\.\/learningPass'\)/);assert.doesNotMatch(z,/from '\.\/learningPass'/);
+ assert.match(read('lib/town/learningPass.ts'),/export \* from '\.\/learningPassLite';/);assert.doesNotMatch(read('lib/town/learningPassLite.ts'),/^import \{[^}]*\} from '\.\.\/passPuzzle/m);
+ assert.deepEqual(staticImporters(/from '@\/lib\/town\/learningPass'|from '\.\/learningPass'|from '\.\.\/town\/learningPass'/).sort(),['components/CoachLesson.tsx'],'only the lazy CoachLesson chunk imports learningPass');
+});
+ok('night-trim: arcadeToday counts expert puzzles from expertIds.ts (= EXPERT_SCENARIOS ids), not the scenario data',()=>{
+ assert.doesNotMatch(read('lib/arcade/arcadeToday.ts'),/passPuzzle\/expert'/);
+ const ts=require('typescript'),load=f=>{const m={exports:{}};new Function('exports','module','require',ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,require);return m.exports;};
+ assert.deepEqual([...load('lib/passPuzzle/expertIds.ts').EXPERT_IDS],load('lib/passPuzzle/expert.ts').EXPERT_SCENARIOS.map(x=>x.id),'add a new expert scenario id to lib/passPuzzle/expertIds.ts');
+});
+ok('night-trim: the train talk pools are a lazy chunk (first train ride); nothing imports them statically in the game',()=>{
+ const k=read('lib/town/trainPassengerTalk.ts');assert.doesNotMatch(k,/^import \{[^}]*\} from '\.\/trainPassengerTalkPools'/m);assert.match(k,/import\('\.\/trainPassengerTalkPools'\)/);
+ assert.match(k,/if\(k>=0&&!P\)loadTalkPools\(\);/);assert.match(k,/if\(!P&&!base\.boarder\)\{loadTalkPools\(\);return null;\}/);
+ assert.deepEqual(staticImporters(/^import \{[^}]*\} from '[^']*trainPassengerTalkPools'/m),[],'value imports of the pools: dynamic only');
+});
 Promise.all(pending).then(()=>{if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');});

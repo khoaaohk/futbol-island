@@ -9,7 +9,7 @@ import {localPlayDay} from '../town/dailyPlay';
 import {createLearnCoins,LEARN_COINS_EARNED} from '../town/learnCoins';
 import {creditOnce} from './arcadeWallet';
 import {arcadeCabinets} from './arcadeCatalog';
-import {EXPERT_SCENARIOS} from '../passPuzzle/expert';
+import {EXPERT_IDS} from '../passPuzzle/expertIds';/* night-trim: ids only (the scenario data stays with the game) */
 import {readArcadeRecord} from './arcadeRecords';
 import {ARCADE_TODAY_KEY,ARCADE_TROPHIES,arcadeTrophiesFrom,emptyToday,markTodayDone,sanitizeToday,todayMet,
  type ArcadeTodaySave,type ArcadeTrophyFacts,type TodayCabinet,type TodayFacts} from './arcadeTodayCore';
@@ -62,7 +62,7 @@ export const ARCADE_TROPHY_SOURCE_KEYS={runner:'fi2-runner-routes-v1',pinball:'f
 const RUNNER_ROUTES=['warmup','classic','night','storm','cup','legend'] as const,LEGEND_CUP_COURT=9;
 export function readArcadeTrophyFacts(s=readArcadeToday()):ArcadeTrophyFacts{
  const k=ARCADE_TROPHY_SOURCE_KEYS,runner=json(k.runner),pin=json(k.pinball),tennis=json(k.tennis),str=json(k.strikers),pz=json(k.puzzles);
- const expert=EXPERT_SCENARIOS.map(x=>x.id);
+ const expert=EXPERT_IDS;
  return {runnerStars:RUNNER_ROUTES.map(id=>n(runner?.v===1?runner.stars?.[id]:0)),pinballFinalGoals:n(pin?.final?.goals),
   tennisLegendCup:Array.isArray(tennis)&&n(tennis[LEGEND_CUP_COURT-1])>=1,strikerLegendWins:n(str?.legend?.wins),
   expertSolved:expert.filter(id=>n(pz?.stars?.[id])>=1).length,expertTotal:expert.length,pennants:s.pennants.length};

@@ -14,34 +14,9 @@ import {PASSER,DEFENDER,type Point} from './learning';
 import {createPuzzle,predict,readStroke,replay} from '../passPuzzle';
 import type {Scenario,PuzzleWorld,PuzzleState,PuzzleSnapshot,PuzzleInput,Kick} from '../passPuzzle';
 export {replay as replayLessonPass};
+export * from './learningPassLite';
+import {LESSON_ATTEMPTS,strokeStartsAtBall,type LessonFormat,type LessonPrediction,type PathPoint,type StrokePoint,type AttemptState,type AttemptRecord} from './learningPassLite';
 
-export type LessonFormat='7v7'|'9v9'|'11v11';
-export const LESSON_FORMATS:LessonFormat[]=['7v7','9v9','11v11'];
-export const LESSON_ATTEMPTS=3;
-/** Slow-motion "Watch again" speed, shared with the pass-puzzle replay. */
-export const REPLAY_SPEED=.38;
-export const LESSON_FORMAT_KEY='fi2-lesson-format-v1',PATH_FORMAT_KEY='fi2-path-format-v1';
-/** The passer faces down the court (-z, toward the receiver) before the pass. */
-export const PASSER_FACING=Math.PI;
-/** A stroke must begin this close to the ball (metres on the ground). */
-export const STROKE_GRAB=2.2;
-
-export type StrokePoint={x:number;z:number;t:number};
-export type PathPoint={x:number;y:number;z:number;t:number};
-export type LessonPrediction={
- path:PathPoint[];
- end:'receive'|'intercept'|'rest'|'out';
- /** Indices into the defender list whose reach beats the ball somewhere on the path. */
- threats:number[];
- interceptAt?:PathPoint;
- receiveAt?:PathPoint;
- /** Passer wind-up before the ball leaves the foot (windupSeconds). */
- windup:number;
- /** Seconds from the start of the wind-up until the ball settles. */
- duration:number;
-};
-/** Everything needed to re-run an attempt deterministically (engine replay at REPLAY_SPEED). */
-export type AttemptRecord={kick:Kick;prediction:LessonPrediction;receiver:Point;defender:Point;start:PuzzleSnapshot;inputs:PuzzleInput[];outcome?:'receive'|'intercept'|'rest'|'out'};
 
 /** Kid wording scaled 7v7 → 9v9 → 11v11 (AGENTS.md; docs/quiz-design.md). */
 export const PASS_COPY:Record<LessonFormat,{brief:string;hint:string;threat:string;clear:string;miss:string;rest:string;success:string}>={
@@ -74,11 +49,6 @@ export const PASS_COPY:Record<LessonFormat,{brief:string;hint:string;threat:stri
  },
 };
 
-export function lessonFormat(storage?:{getItem(key:string):string|null}|null):LessonFormat{
- try{const own=storage?.getItem(LESSON_FORMAT_KEY);if(own&&(LESSON_FORMATS as string[]).includes(own))return own as LessonFormat;
-  const path=storage?.getItem(PATH_FORMAT_KEY);if(path&&(LESSON_FORMATS as string[]).includes(path))return path as LessonFormat;}catch{}
- return '7v7';
-}
 
 // ── Engine boundary ──────────────────────────────────────────────────────────────────────────
 // Lesson world (Town metres, passer at z 21 playing toward -z) ⇄ pass-puzzle pitch (goal at +z).
@@ -100,7 +70,6 @@ export function lessonScenario(receiver:Point,format:LessonFormat,defender:Point
 }
 export const createLessonWorld=(receiver:Point,format:LessonFormat,defender:Point=DEFENDER)=>createPuzzle(lessonScenario(receiver,format,defender));
 
-export const strokeStartsAtBall=(p:Point,ball:Point=PASSER,radius=STROKE_GRAB)=>Math.hypot(p.x-ball.x,p.z-ball.z)<=radius;
 
 /** Stroke (lesson world points) → engine Kick. The lesson teaches ground passing lanes, so a held
  * finger never turns into a chip over the marker: loft is always 0 here. */
@@ -133,13 +102,6 @@ export function lessonFrame(state:PuzzleState){
 }
 
 /** Brief → hint → 3 attempts. The hint unlocks after the first miss (or on request). */
-export type AttemptState={format:LessonFormat;used:number;hint:boolean;result:'aiming'|'success'|'miss'|'spent';last?:AttemptRecord};
-export const newAttempts=(format:LessonFormat):AttemptState=>({format,used:0,hint:false,result:'aiming'});
-export function recordAttempt(state:AttemptState,record:AttemptRecord):AttemptState{
- const used=state.used+1,success=(record.outcome??record.prediction.end)==='receive';
- return {...state,used,last:record,hint:state.hint||!success,result:success?'success':used>=LESSON_ATTEMPTS?'spent':'miss'};
-}
-export const attemptsLeft=(s:AttemptState)=>Math.max(0,LESSON_ATTEMPTS-s.used);
 export function attemptMessage(s:AttemptState){const copy=PASS_COPY[s.format],p=s.last?.prediction;
  if(!p)return copy.brief;const end=s.last?.outcome??p.end;if(end==='receive')return copy.success;return end==='intercept'?copy.miss:copy.rest;}
 /** Engine state → lesson outcome. A deflection that ends with someone collecting the loose ball
