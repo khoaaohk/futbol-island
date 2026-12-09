@@ -9,7 +9,7 @@
 //    grind round it, each blocked sub-step cutting the speed, down to walking pace for most of a second);
 //  - nothing holds a rider still (under 80% of the crawl for over 0.5 s) except a real dead end: a cave's mouth, a hut, a corner
 //    two colliders make (the stick held into it) or the sea;
-//  - a walker walking dead into a trunk still stops (can't walk through trees), and off-centre slides round it.
+//  - a walker walking dead into a trunk steps round it (PLAY-SNAGS2, Dec 7 2026; it used to stop), and off-centre slides round it.
 // usage: node tests/summit-arrival.cjs
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path');
@@ -63,10 +63,12 @@ for(const [mode,sprint] of [['moped',false],['bike',false],['scooter',false],['w
   // Never held still, except in a real dead end.
   let slow=0;for(const t of tr){if(t.sp<crawl)slow+=TICK;else slow=0;if(slow>.5){if(deadEnd(t.x,t.z,mode)){stats.deadEnds++;break;}stats.holds++;assert.fail(`${tag}: held still at ${t.x.toFixed(1)}, ${t.z.toFixed(1)} (${touching(t.x,t.z,mode).map(o=>`collider ${o.x.toFixed(1)},${o.z.toFixed(1)} ${o.w.toFixed(1)} m`).join(', ')||'no collider'})`);}}}
 }
-// A walker walking dead into a trunk still stops; one aiming 20° off its centre slides round it at a fair pace.
+// A walker walking dead into a trunk steps round it (PLAY-SNAGS2); one aiming 20° off its centre slides round it at a fair pace.
 {const tree=obstacles.find(o=>o.cornerRadius&&o.cornerRadius<.6&&S.summitSlope(o.x,o.z)<.15&&S.onSummitIsle(o.x-6,o.z)&&!obstacles.some(q=>q!==o&&Math.hypot(q.x-o.x,q.z-o.z)<4));assert(tree,'a lone trunk on gentle ground');
  const go=(ax,az,secs)=>{const p={x:tree.x-6,z:tree.z},v={x:0,z:0};for(let i=0;i<secs*60;i++)stepPlayer(p,v,{x:ax,z:az,sprint:false},1/60,obstacles);return p;};
- assert(go(1,0,4).x<tree.x-tree.w/2,'a walker walking dead into a trunk stops at it');
+ /* night-trim (Dec 9 2026): since a07ca051c (PLAY-SNAGS2, Dec 7, tests/walk-dead-on.cjs) a walker meeting a round collider dead-on steps
+    round it on purpose (it used to stop dead); the next block still proves nobody ends up inside a collider */
+ {const d=go(1,0,4);assert(d.x>tree.x+tree.w/2,`a walker walking dead into a trunk steps round it (play-snags2) (${(d.x-tree.x).toFixed(1)} m past)`);}
  const p=go(Math.cos(.35),Math.sin(.35),4);assert(p.x>tree.x+1,`a walker 20° off-centre slides round it (${(p.x-tree.x).toFixed(1)} m past)`);}
 // The slide never lets anyone into a collider.
 {let inside=0;for(const mode of ['walk','bike','moped'])for(let k=0;k<40;k++){const o=obstacles[(k*37)%obstacles.length];if(!S.onSummitIsle(o.x,o.z))continue;
