@@ -12,6 +12,7 @@
 import {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PLAZA_FLAG_X} from './westParkLayout';
 import type {SponsorLayout,SponsorQuad} from '../stadium/sponsors/layout';
 import {STADIUM_BASE} from './westElevation';
+import {groundLift} from './elevation';
 /** Elevation (?elev=1): the bowl stands on the west terrace. EVERY height this file gives (rowHeight, CONCOURSE_HEIGHT, ROOF.y,
  *  SCREEN.y, the stands' surfaces and rails, a seat's y) is a WORLD height: the stadium's own ground is B, 0 with elevation off.
  *  stadiumWorld.ts builds in the stadium's own frame (world.ts `put` stands each piece on the terrace): it takes B off again. */
@@ -200,6 +201,9 @@ export const ROOF_OVERHANG=2;
 export const FRAME_PROUD=.04,FASCIA_PROUD=.12;
 export function roofBox(s:StandDef){return {...standRect(s,ROOF.front,ROOF.back,s.from-ROOF_OVERHANG,s.to+ROOF_OVERHANG),floor:ROOF.y-ROOF.frameBelow,top:ROOF.y+ROOF.frameAbove};}
 /** The sponsor layout matching this geometry (stadium-local: origin on the centre spot, +X east, +Z south). */
+/** Dec 9 2026 (stadium-screen): the layout is LOCAL to the sponsor group, which stadiumSit.ts already stands on STADIUM_BASE, so the
+ *  world heights above (SCREEN.y, FASCIA.y) take B off again (since the Nov 26 elevation push the screen card and the roof banners
+ *  were drawn 4.2 m too high). A flag banner hangs under its flag: 4.6 m above the pole's own ground (the plaza ramps up to the terrace). */
 /** The plaza's 14 flag poles (westPark.ts places them with this same rule). */
 export function plazaFlagPoles(){const P=STADIUM_PLAZA,pcz=(P.minZ+P.maxZ)/2,out:{x:number;z:number}[]=[];
  for(const side of [-1,1])for(const x of PLAZA_FLAG_X)out.push({x,z:pcz+side*(P.maxZ-P.minZ)/2+side*.8});return out;}
@@ -209,14 +213,14 @@ export function stadiumSponsorLayout(plazaFlags:readonly {x:number;z:number}[]=p
  for(let i=0;i<4;i++)boards.push({x:-22.5+i*15,y,z:54,w:14,h:H,yaw:Math.PI});
  for(let i=0;i<4;i++)boards.push({x:35.5,y,z:37.5-i*25,w:22,h:H,yaw:-E});
  for(let i=0;i<4;i++)boards.push({x:22.5-i*15,y,z:-54,w:14,h:H,yaw:0});
- const fy=FASCIA.y,fx=ROOF.back+FRAME_PROUD+FASCIA_PROUD;
+ const fy=FASCIA.y-B,fx=ROOF.back+FRAME_PROUD+FASCIA_PROUD;
  return {
   boards,
-  screen:{x:0,y:SCREEN.y,z:SCREEN.z-.32,w:SCREEN.w,h:SCREEN.h,yaw:Math.PI},
+  screen:{x:0,y:SCREEN.y-B,z:SCREEN.z-.32,w:SCREEN.w,h:SCREEN.h,yaw:Math.PI},
   gate:{x:GATE_ARCH_X-STADIUM.x+.76,y:9.4,z:0,w:12,h:2,yaw:E},
   fascia:[{x:-fx,y:fy,z:0,w:FASCIA.w,h:FASCIA.h,yaw:-E},{x:fx,y:fy,z:0,w:FASCIA.w,h:FASCIA.h,yaw:E}],
   // A vertical banner under each plaza flag (uploaded flag sponsors only; the poles fly national flags, plazaFlags.ts).
-  flags:plazaFlags.map(f=>({x:f.x-STADIUM.x+.62,y:4.6,z:f.z-STADIUM.z,w:1,h:1.8,yaw:0})),
+  flags:plazaFlags.map(f=>({x:f.x-STADIUM.x+.62,y:4.6+groundLift(f.x,f.z)-B,z:f.z-STADIUM.z,w:1,h:1.8,yaw:0})),
   centre:{x:0,z:0,r:4.6},
  };
 }

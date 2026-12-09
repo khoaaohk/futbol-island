@@ -21,7 +21,8 @@ const S=L.STADIUM,R=Q.ROOF;
 
 // 1. The fascia banner: 1.6–2× its old 1.6 m, inside its (taller) frame, proud of it, whole 8:1 repeats (adidas never squashed).
 {const lay=Q.stadiumSponsorLayout(),spec=SL.SLOT_SPECS.fascia,fb=R.y-R.frameBelow,ft=R.y+R.frameAbove;
- for(const f of lay.fascia){
+ // the layout is local to the sponsor group, which stands on STADIUM_BASE (stadiumSit.ts): world y = f.y + STADIUM_BASE (Dec 9 2026)
+ for(const f0 of lay.fascia){const f={...f0,y:f0.y+load('lib/town/westElevation.ts').STADIUM_BASE};
   assert(f.h>=1.6*1.6&&f.h<=1.6*2,`banner ${f.h} m tall (1.6–2× the old 1.6 m)`);
   assert(f.y-f.h/2>fb+.05&&f.y+f.h/2<ft-.05,'banner inside the frame face, top and bottom');
   assert(f.y+f.h/2-(R.y-.1+.8)>.8,'grown mostly upward');
