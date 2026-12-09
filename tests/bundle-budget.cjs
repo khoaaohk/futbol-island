@@ -55,7 +55,11 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    top modules of the JS before the first frame (_recovery-nov20/rc-28/analyze.cjs) and move out what the first frame does not need;
    raise only by what is left, with the table in the hand-back. Left after rc-28 (RC-28-DEC8.md): crMathProbe.ts 4.2 gzip (image-mode
    build start), lastSpot.ts 1.5 (frame-0 resume), Icon / DoneButton / hasProgress duplicated in two first-frame chunks (~2.7). */
-const JS_GZIP_BUDGET_KB=2661,JS_RAW_BUDGET_KB=7620;
+/* Dec 9 2026 (night-trim, NIGHT-TRIM-DEC9.md): trimmed 2660 / 7620 -> 2634 / 7551 KB measured in .next-nighttrim (-26 gzip / -69 raw): the
+   pass-lesson engine (lib/passPuzzle + learningPass.ts' engine half, ~48 raw) loads when a coach lesson starts (learningPassLazy.ts), the
+   train talk pools (~20 raw) on the first train ride, arcadeToday reads expertIds.ts instead of the expert scenarios. Budget LOWERED to
+   measured + 8 raw / + 3 gzip (2661 -> 2637, 7620 -> 7559) so the freed room stays a guard: a raise still needs a trim attempt first. */
+const JS_GZIP_BUDGET_KB=2637,JS_RAW_BUDGET_KB=7559;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
