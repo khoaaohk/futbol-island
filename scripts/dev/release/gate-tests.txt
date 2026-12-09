@@ -115,3 +115,7 @@ bundle-trim
 # marketing routes reaches no game-only module; with MNG_DIST / ASSET_DIST_B / ASSET_DIST_A = a build of this branch it reads the build's
 # fi-chunk-modules.json (next.config.mjs ChunkModulesReport) and fails on any game-only module inside a file a marketing page loads.
 marketing-no-game-code
+# prime-order (Dec 8 2026): lag_primeorder (DARK) first-view textures, load-warm issue order, po: inventory lines
+primeorder
+# presence-named (pixel-roofs, Dec 8 2026; PIXEL-ROOFS-DEC8.md): island-presence skips the stadium-roof "named visible" row only when the probe says the west region is out of view
+presence-named

@@ -15,7 +15,7 @@ const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'
 const WQ=tsLoad('lib/graphics/warmQueue.ts');
 const L2=tsLoad('lib/graphics/load2.ts');/* load2 (Dec 4 2026) */
 const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:()=>false,noBlockFor:()=>null,essMode:()=>0,nbObjLabel:()=>'-'}});/* coldfreeze (Dec 4 2026) */
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});
+const LW=tsLoad('lib/graphics/loadWarm.ts',{/* prime-order (off) */'./primeOrder':{poIssueBlocked:()=>false,poTierAOnly:()=>false},'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});
 
 function fake({parallel=true,latency=80,slowPoll=0}={}){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[],idle=[];

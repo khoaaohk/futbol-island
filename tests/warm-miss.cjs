@@ -14,7 +14,7 @@ const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'
 const WQ=tsLoad('lib/graphics/warmQueue.ts');
 const L2=tsLoad('lib/graphics/load2.ts');/* load2 (Dec 4 2026) */
 const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:()=>false,noBlockFor:()=>null,essMode:()=>0,nbObjLabel:()=>''}/* rc-18: stale mock, coldFreeze.ts imports essMode + nbObjLabel since coldfreeze2 (failed on main too) */});
-const LW=tsLoad('lib/graphics/loadWarm.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});/* coldfreeze (Dec 4 2026) */
+const LW=tsLoad('lib/graphics/loadWarm.ts',{/* prime-order (off) */'./primeOrder':{poIssueBlocked:()=>false,poTierAOnly:()=>false},'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){}},'./coldFreeze':CF,'./warmTrim':tsLoad('lib/graphics/warmTrim.ts')});/* coldfreeze (Dec 4 2026) */
 
 ok('switch: warmmiss default OFF, &lag_warmmiss=1 on, lag=0 off; listed in LAG_DEFAULT_OFF',()=>{
  assert.equal(L.lagOn('warmmiss',''),false);assert.equal(L.lagOn('warmmiss','?lag_warmmiss=1'),true);assert.equal(L.lagOn('warmmiss','?lag=0'),false);
@@ -100,7 +100,7 @@ ok('wiring: title warm + Town queue the stand-ins once; Town primes the pool for
 });
 
 // ---- PART 2 (Dec 3 2026): the shared upload override, the background room warm, the shadow-batch bean depth stand-ins ----
-function uploadMod(on){const Lq={lagOn:(n)=>n==='warmmiss'?on:L.lagOn(n,'')};return tsLoad('lib/graphics/uploadBudget.ts',{'./load2':{...L2,load2On:()=>false}/* load2 ON by default since Dec 5 2026 (its b shares the override): this part tests warmmiss alone */,'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:0},'../lagSwitches':Lq});}
+function uploadMod(on){const Lq={lagOn:(n)=>n==='warmmiss'?on:L.lagOn(n,'')};return tsLoad('lib/graphics/uploadBudget.ts',{'./primeOrder':{poViewFrustum:()=>null,poNeedsTextures:()=>true},'./load2':{...L2,load2On:()=>false}/* load2 ON by default since Dec 5 2026 (its b shares the override): this part tests warmmiss alone */,'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:0},'../lagSwitches':Lq});}
 /** three r169's program cache, modelled: a program per cache key, used by the materials drawn with it, deleted when its last material
  *  is disposed (WebGLPrograms.releaseProgram via the material's dispose event); a draw with a key not in the cache links. */
 function programCache(){const progs=new Map();let links=0;const users=new Map();
