@@ -13,7 +13,9 @@
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),D=require(base+'/scripts/bake-island-data.cjs'),B=require(base+'/scripts/bake-town.cjs');
 const T=require('node:module').createRequire(base+'/package.json')('three');
-const PIN={npcs:'1db559c7139c8dca',ramps:'474ee59b12395941'};
+/* night-trim (Dec 9 2026): npcs pin refreshed 1db559c7139c8dca -> 0038465fdd5ee91c: the townsfolk seats moved on purpose in c19e01c28 (benches: every
+   bench states its facing) and 7bd4e52ce (benches3: Bisi / Lan / Mbali / Pieter / Seo-yeon re-seated); checks 1 + 2 (baked == computed) were green throughout */
+const PIN={npcs:'0038465fdd5ee91c',ramps:'474ee59b12395941'};
 const sha=x=>crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0,16);
 const view=entries=>entries.map(e=>({id:e.id,home:e.home,route:e.route}));
 (async()=>{
