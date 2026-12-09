@@ -119,3 +119,9 @@ marketing-no-game-code
 primeorder
 # presence-named (pixel-roofs, Dec 8 2026; PIXEL-ROOFS-DEC8.md): island-presence skips the stadium-roof "named visible" row only when the probe says the west region is out of view
 presence-named
+# night-trim (Dec 9 2026, NIGHT-TRIM-DEC9.md): load-path tests that were red on main outside the gate, fixed (stale pins) and fast:
+# mem_freeup / upload slices (0 s), the lag_warm queue (0 s), lag_packfast parity (1 s; needs the prebuild's public/island), the town bake oracle (~90 s)
+mem-freeup
+smooth-warm
+pack-place
+town-bake
