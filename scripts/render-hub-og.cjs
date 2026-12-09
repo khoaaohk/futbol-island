@@ -1,7 +1,9 @@
 // Share pictures (1200x630 JPEG) for the Library (/library, /es/library) and the game (/play) (SEO plan, Nov 20 2026, owner:
 // "go with your recommendations"). Each is a plain HTML card drawn in headless Chrome from repo files only: Inter (lib/site/fonts/
 // inter, SIL OFL) for the words, IslandBrush for the wordmark, and real captures from public/ (the Library hero pictures; the
-// lead clip poster of /games). No network. Text sits inside a 64px safe margin.
+// lead clip of /games). No network. Text sits inside a 64px safe margin.
+// The /play card background is scripts/og-src/play-og-bg.webp (Dec 9 2026): frame 2.10 s of public/games/clips/matchmix.mp4 (a kick,
+// ball at the foot), cropped 1200x675 at native scale, saved lossless; re-render from it so the card is reproducible.
 //   node scripts/render-hub-og.cjs            writes public/og/learn-soccer-library-og.jpg and public/og/free-3d-soccer-game-og.jpg
 //   node scripts/render-hub-og.cjs learn      only the files whose name contains `learn` (Dec 1 2026: the section label is Education;
 //                                             the file name / URL keeps `library`)
@@ -42,7 +44,7 @@ h1{font-weight:800;font-size:66px;line-height:1.02;letter-spacing:-.035em}
 p{font-weight:600;font-size:26px;line-height:1.3;margin-top:18px;color:#e6f1ec;white-space:nowrap}
 .pill{align-self:flex-start;padding:12px 26px;border-radius:999px;background:#f2c14e;color:#244d40;font-weight:800;font-size:24px}
 </style>
-<img class="bg" src="${img('public/games/clips/matchmix.webp')}"><div class="shade"></div>
+<img class="bg" src="${img('scripts/og-src/play-og-bg.webp')}"><div class="shade"></div>
 <div class="txt"><div class="mark">Futbol Island</div>
 <div><h1>Free 3D soccer game in your browser</h1><p>For kids 7 to 12 · no download, no account</p></div>
 <div class="pill">futbolisland.app/play</div></div>`;
