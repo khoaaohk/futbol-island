@@ -125,3 +125,24 @@ mem-freeup
 smooth-warm
 pack-place
 town-bake
+
+# TESTS-TRIAGE (Dec 9 2026): whole-suite failures fixed today (stale pins); fast (< 20 s each, ~53 s together) and deterministic.
+# Town frame-loop / heat / load wiring
+load-time
+idle-ride
+heat-tiers
+heat-water
+shadow-view-fit
+boost-render-work
+area-refill
+explore-v2
+dive-edge
+qa-robust-nov14
+# multiplayer (mp-avatars ran out of heap before its loader cache)
+mp-avatars
+mp-reef
+friend-bump
+# site / SEO (seo-links also runs gen-lastmod --check on a clean tree)
+qa-leftovers-nov14
+rules-games
+seo-links
