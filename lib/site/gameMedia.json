@@ -30,14 +30,14 @@
    "w": 1280,
    "h": 720,
    "seconds": 15,
-   "mp4": 4125822,
-   "webm": 2030279,
-   "mp4s": 854524,
-   "src": "live matches recorded Nov 20 2026 (canvas capture at 1920x1080, 30 fps, five 3 s cuts; stadium and beach re-cut from the Close camera)",
+   "mp4": 4084333,
+   "webm": 2679584,
+   "mp4s": 842298,
+   "src": "live matches recorded Dec 8 2026 (games-media-B: frame-exact canvas capture at 1920x1080, 30 fps, five 3 s cuts; beach cropped 1600x900 around the play)",
    "poster": {
     "w": 1920,
     "h": 1080,
-    "bytes": 76550
+    "bytes": 125092
    }
   },
   "kitstudio": {
@@ -154,62 +154,66 @@
    "w": 720,
    "h": 406,
    "seconds": 9.3,
-   "mp4": 535970,
-   "webm": 725322,
+   "mp4": 680453,
+   "webm": 1198690,
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 47316
-   }
+    "bytes": 89236
+   },
+   "src": "recorded Dec 8 2026 (games-media-B): town square toward the arcade, 1920x1080 frame-exact, down to 720x406"
   },
   "fly": {
    "w": 720,
    "h": 406,
    "seconds": 8.5,
-   "mp4": 461015,
-   "webm": 591733,
+   "mp4": 306992,
+   "webm": 395127,
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 48498
-   }
+    "bytes": 68424
+   },
+   "src": "recorded Dec 8 2026 (games-media-B): jetpack from the town over the beach to the sea"
   },
   "stadium": {
    "w": 720,
    "h": 406,
    "seconds": 7.7,
-   "mp4": 352866,
-   "webm": 511587,
+   "mp4": 403479,
+   "webm": 636804,
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 40544
-   }
+    "bytes": 75042
+   },
+   "src": "recorded Dec 8 2026 (games-media-B): the stadium plaza by the Drip FC arch"
   },
   "fishing": {
    "w": 720,
    "h": 406,
-   "seconds": 7.9,
-   "mp4": 205608,
-   "webm": 305871,
-   "src": "learn/video/wide_fishing.mp4",
+   "seconds": 10.0,
+   "mp4": 426075,
+   "webm": 704842,
+   "src": "recorded Dec 8 2026 (games-media-B): South Pier, seeded octopus catch, two parts joined by a 0.5 s fade",
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 65398
+    "bytes": 51994
    }
   },
   "room": {
    "w": 720,
    "h": 406,
    "seconds": 8.9,
-   "mp4": 193485,
-   "webm": 231027,
+   "mp4": 419063,
+   "webm": 513379,
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 18896
-   }
+    "bytes": 50496
+   },
+   "src": "recorded Dec 8 2026 (games-media-B): the arcade room, walking to a machine"
   },
   "hero": {
    "w": 720,
@@ -514,7 +518,7 @@
     "file": "walk-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 49438
+    "bytes": 107448
    }
   ],
   "fly": [
@@ -522,13 +526,13 @@
     "file": "fly-1.webp",
     "w": 960,
     "h": 540,
-    "bytes": 48498
+    "bytes": 68424
    },
    {
     "file": "fly-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 15260
+    "bytes": 16464
    }
   ],
   "stadium": [
@@ -536,13 +540,13 @@
     "file": "stadium-1.webp",
     "w": 960,
     "h": 540,
-    "bytes": 40544
+    "bytes": 75042
    },
    {
     "file": "stadium-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 46772
+    "bytes": 75096
    }
   ],
   "fishing": [
@@ -556,13 +560,13 @@
     "file": "fishing-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 38804
+    "bytes": 52398
    },
    {
     "file": "fishing-3.webp",
     "w": 960,
     "h": 540,
-    "bytes": 83410
+    "bytes": 114760
    }
   ],
   "room": [
@@ -570,7 +574,7 @@
     "file": "room-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 23224
+    "bytes": 73316
    }
   ],
   "lineup": [
