@@ -15,7 +15,10 @@ const G=load('lib/graphics/geometryCopies.ts',{'../loadSwitches':{loadSwitchOff:
 let backdropReady=false;const built=[];
 const FB={isChunk:o=>o instanceof T.Mesh&&o.name.startsWith('island-chunk-'),sharedBackdrop:s=>({step:()=>{backdropReady=true;built.push(s);return true;}}),sharedBackdropReady:()=>backdropReady};
 const F=load('lib/graphics/freeAtUpload.ts',{'../memSwitches':{memOn:()=>true},'./geometryCopies':G,'./fishingBackdrop':FB});
-const U=load('lib/graphics/uploadBudget.ts',{'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:40}});
+// night-trim (Dec 9 2026): uploadBudget.ts imports ../lagSwitches (5bb30c400, lag_warmmiss part 2, Dec 3) and ./load2 since this test was written;
+// the real modules are loaded here (Node: no window, so every switch is at its default), as the page would see them.
+const LS=load('lib/lagSwitches.ts',{'./graphics/pxClass':load('lib/graphics/pxClass.ts',{})}),L2=load('lib/graphics/load2.ts',{'../lagSwitches':LS});
+const U=load('lib/graphics/uploadBudget.ts',{'../loadBeacon':{beacon(){}},'./loadDiag':{loadDiag:()=>null,DIAG_OBJECT_CAP:40},'../lagSwitches':LS,'./load2':L2});
 let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
 const MB=1048576;
 const geo=(verts)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(verts*3).map((_,i)=>i%5),3));
