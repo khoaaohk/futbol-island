@@ -1,4 +1,4 @@
-import * as T from 'three';import {lagOn} from '../lagSwitches';
+import type * as T from 'three';import {lagOn} from '../lagSwitches';
 /**
  * prime-order (Dec 8 2026, PRIME-ORDER-DEC8.md): the GPU work queued before the island's frame 0 on older iPhones.
  * Real XS (FIRSTVISIT3 section 0, REAL-XS shifts 9 / 10 / 13): `l2:prime1` (2.1-2.7 s) is mostly ONE first draw of an island chunk that waits
@@ -21,7 +21,7 @@ import * as T from 'three';import {lagOn} from '../lagSwitches';
  * Off: nothing here is called (every caller checks poOn first). */
 export type PoPart='log'|'tex'|'mix'|'lwq'|'ord';
 export const PO_PARTS:readonly PoPart[]=['log','tex','mix','lwq','ord'];
-export const PO_SLICE_BYTES=4*1048576,PO_DRIP_BYTES=1.5*1048576,PO_DRIP_AFTER_MS=2500,PO_DRIP_CALM_MS=40,PO_NEAR_M=30,PO_SUN_BOX_M=70,PO_FOV_PAD=12,PO_ASPECT_PAD=1.3;
+export const PO_SLICE_BYTES=4*1048576;
 function search(q?:string):string{if(q!==undefined)return q;try{return typeof window!=='undefined'&&window.location&&typeof window.location.search==='string'?window.location.search:'';}catch{return '';}}
 function param(name:string,q?:string):string|null{try{return new URLSearchParams(search(q)).get(name);}catch{return null;}}
 const cache=new Map<string,boolean>();
@@ -48,37 +48,15 @@ export function poIssueBlocked():boolean{return noIssue;}
  *  Cleared after the current task (a microtask): the next card frame issues as before. */
 export function poQuietFrame():void{if(!poOn('ord'))return;noIssue=true;queueMicrotask(()=>{noIssue=false;});}
 
-// ---- tex: the real first view's texture scope ----
-/** The spawn camera's own frustum, widened by PO_FOV_PAD degrees and PO_ASPECT_PAD (the first frame's follow adjustment). */
-export function poViewFrustum(view:T.Camera):T.Frustum|null{
- const src=view as T.PerspectiveCamera;if(!src.isPerspectiveCamera)return null;
- const cam=src.clone();cam.fov=Math.min(150,src.fov+PO_FOV_PAD);cam.aspect=src.aspect*PO_ASPECT_PAD;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
- return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
-}
-const sph=new T.Sphere();
-/** Pure-ish: does the first view need this mesh's textures? Inside the widened real frustum, within PO_NEAR_M of the camera, or an
- *  alpha-tested shadow caster within PO_SUN_BOX_M (its map is sampled by the shadow pass). */
-export function poNeedsTextures(fr:T.Frustum|null,camPos:{x:number;z:number},centre:T.Vector3,radius:number,alphaCaster:boolean):boolean{
- if(!fr)return true;const d=Math.hypot(centre.x-camPos.x,centre.z-camPos.z)-radius;
- if(d<=PO_NEAR_M)return true;if(alphaCaster&&d<=PO_SUN_BOX_M)return true;
- sph.center.copy(centre);sph.radius=radius;return fr.intersectsSphere(sph);
-}
-type Deferred={t:T.Texture;bytes:number};
-const deferred:Deferred[]=[];let deferBytes=0,dripStarted=false;
-/** The gate hands over the textures it left out (bytes as the gate counts them). */
-export function poDeferTextures(list:readonly Deferred[]):void{for(const d of list){deferred.push(d);deferBytes+=d.bytes;}
- beaconFn(`po:defer ${list.length} ${(deferBytes/1048576).toFixed(1)}MB`);}
-export function poDeferredCount():number{return deferred.length;}
-/** After frame 0: PO_DRIP_AFTER_MS later, PO_DRIP_BYTES per calm frame (previous frame < PO_DRIP_CALM_MS), until none is left. A texture
- *  three already uploaded (drawn meanwhile) costs a bind only. */
-export function poStartDrip(renderer:T.WebGLRenderer,gone:()=>boolean):void{
- if(dripStarted||!deferred.length)return;dripStarted=true;const t0=performance.now();let last=0,n=0,b=0;
- const step=(t:number)=>{if(gone()){deferred.length=0;return;}const dt=last?t-last:1e9;last=t;
-  if(t-t0>=PO_DRIP_AFTER_MS&&dt<PO_DRIP_CALM_MS&&typeof document!=='undefined'&&!document.hidden){let sent=0;
-   while(deferred.length&&sent<PO_DRIP_BYTES){const d=deferred.shift()!;sent+=d.bytes;try{renderer.initTexture(d.t);n++;b+=d.bytes;}catch{/* uploads at its first draw */}}}
-  if(deferred.length)requestAnimationFrame(step);else beaconFn(`po:drip ${n} ${(b/1048576).toFixed(1)}MB ${Math.round(performance.now()-t0)}`);};
- requestAnimationFrame(step);
-}
+// ---- tex: the first-view texture rule + the drip live in ./primeOrderTex (rc-33 bundle trim: dynamic import, no bytes in the default
+// bundle); fetched when this file is evaluated with the part on (the title, long before Town's upload gate). Not here by then: that session
+// runs as with tex off and says `po:tex miss`. ----
+type TexMod=typeof import('./primeOrderTex');let texMod:TexMod|null=null;
+/** Town's upload gate scope for tex: {texView, texRule, onDefer} once the module is here; {} (+ `po:tex miss`) if not. */
+export function poTexScope(view:T.Camera):{texView?:T.Camera;texRule?:TexMod;onDefer?:(list:{t:T.Texture;bytes:number}[])=>void}{
+ if(!texMod){beaconFn('po:tex miss');return {};}return {texView:view,texRule:texMod,onDefer:list=>texMod?.poDeferTextures(list)};}
+export function poDeferredCount():number{return texMod?texMod.poDeferredCount():0;}
+export function poStartDrip(renderer:T.WebGLRenderer,gone:()=>boolean):void{texMod?.poStartDrip(renderer,gone);}
 
 // ---- log: the GL tap lives in ./primeOrderTap (dynamic import: no bytes in the default bundle) ----
 type TapMod=typeof import('./primeOrderTap');let tapMod:TapMod|null=null;let tapLoad:Promise<TapMod>|null=null;
@@ -86,3 +64,4 @@ type TapMod=typeof import('./primeOrderTap');let tapMod:TapMod|null=null;let tap
 export function poLoadTap(renderer:T.WebGLRenderer):void{if(!tapLoad)tapLoad=import('./primeOrderTap').then(m=>{m.poTapBeacon(s=>beaconFn(s));tapMod=m;return m;});void tapLoad.then(m=>m.poInstallTap(renderer)).catch(()=>{/* no tap */});}
 export function poFrame0Start(renderer:T.WebGLRenderer):void{tapMod?.poFrame0Start(renderer);}
 export function poFrame0End(renderer:T.WebGLRenderer):void{tapMod?.poFrame0End(renderer);}
+if(typeof window!=='undefined'&&poOn('tex'))import('./primeOrderTex').then(m=>{m.poTexBeacon(s=>beaconFn(s));texMod=m;},()=>{/* tex stays off */});

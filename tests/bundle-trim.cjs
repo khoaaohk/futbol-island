@@ -55,4 +55,17 @@ aok('one-go bridge wait: rows already here -> runs at once, no beacon',async()=>
 aok('one-go bridge wait: slow chunk -> cap, builds without (beacon cap), once only',async()=>{const B=bridgesMod(300);const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{capMs:60,beacon:s=>log.push(s)});await wait(30);assert.equal(ran,0);await wait(80);assert.equal(ran,1);assert.match(log[0],/^w:bridges onego cap \d+$/);await wait(300);assert.equal(ran,1);assert.equal(log.length,1);});
 aok('one-go bridge wait: failed chunk -> builds at once after the failure (beacon failed)',async()=>{const B=bridgesMod(10,true);const log=[];let ran=0;B.beforeOneGoBuild(true,()=>ran++,{beacon:s=>log.push(s)});await wait(60);assert.equal(ran,1);assert.match(log[0],/^w:bridges onego failed \d+$/);assert.equal(B.pocketBridgesFailed(),true);});
 aok('one-go bridge wait: cancelled (unmount) before the rows -> never runs',async()=>{const B=bridgesMod(40);let ran=0;const c=B.beforeOneGoBuild(true,()=>ran++);c();await wait(120);assert.equal(ran,0);});
+ok('rc-33: welcomeWarm (lag_welcomeprep / welcomewarm, DARK) loads only through welcomeLazy.ts with a switch on; prime-order tex only with its part on',()=>{
+ assert.match(read('components/Town.tsx'),/import \{startWelcomeWarm,whenWelcomeWarm,welcomePaced,welcomeAfterFrame0,whenWelcomeReady3,welcomeLight,whenWelcomeOpen4\} from '@\/lib\/town\/welcomeLazy';/);
+ const w=read('lib/town/welcomeLazy.ts');assert.match(w,/load=welcomeDark\(\)\?import\('\.\/welcomeWarm'\)/);assert.match(w,/if\(typeof window!=='undefined'&&welcomeDark\(\)\)void ww\(\);/);assert.doesNotMatch(w,/from '\.\/welcomeWarm'/);
+ assert.deepEqual(staticImporters(/from '@\/lib\/town\/welcomeWarm'|from '\.\/welcomeWarm'/).sort(),['components/CharacterPreview.tsx','components/IslandOnboarding.tsx'],'only the lazy welcome chunks import welcomeWarm');
+ assert.deepEqual(staticImporters(/from '\.\/primeOrderTex'|from '@\/lib\/graphics\/primeOrderTex'/),[],'primeOrderTex: dynamic import only');
+});
+aok('rc-33: welcomeLazy bridges with the switches off: no chunk, the open waits call open (async), start / frame-0 calls do nothing',async()=>{
+ const ts=require('typescript');let imported=0;const code=ts.transpileModule(read('lib/town/welcomeLazy.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText.replace(/Promise\.resolve\(\)\.then\(\(\) => __importStar\(require\('\.\/welcomeWarm'\)\)\)/g,'(imported++,Promise.resolve(null))');
+ const m={exports:{}};new Function('exports','require','module','window',code)(m.exports,x=>x==='@/lib/lagSwitches'?{lagOn:()=>false,lagLevel:()=>null}:require(x),m,{});
+ const W=m.exports;assert.equal(W.welcomeDark(),false);assert.equal(W.welcomePaced(),false);assert.equal(W.welcomeLight(),false);
+ W.startWelcomeWarm({});W.welcomeAfterFrame0(()=>false);let n=0;W.whenWelcomeOpen4(()=>n++,()=>true);W.whenWelcomeReady3(()=>n++,()=>true);const stop=W.whenWelcomeWarm(()=>n++);stop();
+ await wait(5);assert.equal(n,2,'open called for the two live waits, not for the cancelled one');assert.equal(imported,0,'welcomeWarm never fetched');
+});
 Promise.all(pending).then(()=>{if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');});

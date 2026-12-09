@@ -1,4 +1,4 @@
-import * as T from 'three';import {beacon} from '../loadBeacon';import {loadDiag,DIAG_OBJECT_CAP} from './loadDiag';import {lagOn} from '../lagSwitches';import {load2On} from './load2';import {poViewFrustum,poNeedsTextures} from './primeOrder';
+import * as T from 'three';import {beacon} from '../loadBeacon';import {loadDiag,DIAG_OBJECT_CAP} from './loadDiag';import {lagOn} from '../lagSwitches';import {load2On} from './load2';
 /**
  * Budgeted GPU upload before the island's first frame (Nov 30 2026, lane B item 4, audit/MEMLOAD-NOV30.md "mem_upload").
  *
@@ -54,7 +54,7 @@ export type UploadScope={/** Upload textures too (Town). The warm build uploads 
  /** Only these objects' meshes (their whole subtrees, visible or not: the shore bake's ground), instead of the visible scene. */only?:readonly T.Object3D[];
  /** Beacon prefix for this gate (default `gate`). */label?:string;
  /** prime-order tex (lib/graphics/primeOrder.ts; off: never set): textures only for what this camera's real first view needs; the others
-  *  are handed to `onDefer` (uploaded after frame 0). */texView?:T.Camera|null;onDefer?:(list:{t:T.Texture;bytes:number}[])=>void};
+  *  are handed to `onDefer` (uploaded after frame 0). */texView?:T.Camera|null;texRule?:{poViewFrustum(view:T.Camera):T.Frustum|null;poNeedsTextures(fr:T.Frustum|null,camPos:{x:number;z:number},centre:T.Vector3,radius:number,alphaCaster:boolean):boolean};onDefer?:(list:{t:T.Texture;bytes:number}[])=>void};
 /** Near radius always uploaded by the view scope (m): the phone's sun box with its scrolling-cache padding sits well inside it. */
 export const VIEW_NEAR=120;
 /** True when a sphere (world centre, radius) can be drawn by the first frame: near the spawn, or inside the spawn camera's view widened
@@ -71,7 +71,7 @@ export function inSpawnView(frustum:T.Frustum|null,from:{x:number;z:number},cent
 }
 function collect(scene:T.Scene,from:{x:number;z:number},scope:UploadScope):Entry[]{
  const frustum=scope.view?spawnFrustum(scope.view):null;
- const po=scope.textures&&scope.texView&&scope.onDefer?{fr:poViewFrustum(scope.texView),cam:new T.Vector3().setFromMatrixPosition(scope.texView.matrixWorld),later:new Map<T.Texture,number>()}:null;
+ const po=scope.textures&&scope.texView&&scope.texRule&&scope.onDefer?{rule:scope.texRule,fr:scope.texRule.poViewFrustum(scope.texView),cam:new T.Vector3().setFromMatrixPosition(scope.texView.matrixWorld),later:new Map<T.Texture,number>()}:null;
  const out:Entry[]=[],seenTex=new Set<T.Texture>(),seenGeo=new Set<T.BufferGeometry>(),seenSrc=new Set<unknown>(),c=new T.Vector3();let id=0;
  /* tex-load: clones of one baked atlas share its source and its single GPU upload: its bytes are counted once */
  const srcBytes=(t:T.Texture)=>{if(!(t as T.CompressedTexture).isCompressedTexture)return texBytes(t);if(seenSrc.has(t.source))return 0;seenSrc.add(t.source);return texBytes(t);};
@@ -80,7 +80,7 @@ function collect(scene:T.Scene,from:{x:number;z:number},scope:UploadScope):Entry
   if(!g.boundingSphere)g.computeBoundingSphere();c.copy(g.boundingSphere?.center??c.set(0,0,0)).applyMatrix4(m.matrixWorld);
   if(scope.view&&!inSpawnView(frustum,from,c,(g.boundingSphere?.radius??0)*m.matrixWorld.getMaxScaleOnAxis()))return;
   const fresh=!seenGeo.has(g)&&!doneGeo.has(g);seenGeo.add(g);
-  if(po&&!poNeedsTextures(po.fr,po.cam,c,(g.boundingSphere?.radius??0)*m.matrixWorld.getMaxScaleOnAxis(),m.castShadow&&(Array.isArray(m.material)?m.material:[m.material]).some(x=>!!x&&x.alphaTest>0))){for(const t of texturesOf(m.material,new Set(seenTex)))if(!doneTex.has(t)&&!po.later.has(t))po.later.set(t,srcBytes(t));if(!fresh)return;out.push({id:id++,dist:Math.hypot(c.x-from.x,c.z-from.z),bytes:attrBytes(g),mesh:m,textures:[]});return;}/* prime-order tex: geometry as before, its textures after frame 0 */
+  if(po&&!po.rule.poNeedsTextures(po.fr,po.cam,c,(g.boundingSphere?.radius??0)*m.matrixWorld.getMaxScaleOnAxis(),m.castShadow&&(Array.isArray(m.material)?m.material:[m.material]).some(x=>!!x&&x.alphaTest>0))){for(const t of texturesOf(m.material,new Set(seenTex)))if(!doneTex.has(t)&&!po.later.has(t))po.later.set(t,srcBytes(t));if(!fresh)return;out.push({id:id++,dist:Math.hypot(c.x-from.x,c.z-from.z),bytes:attrBytes(g),mesh:m,textures:[]});return;}/* prime-order tex: geometry as before, its textures after frame 0 */
   const textures=scope.textures?texturesOf(m.material,seenTex).filter(t=>!doneTex.has(t)):[];
   if(!fresh&&!textures.length)return;
   const bytes=(fresh?attrBytes(g):0)+textures.reduce((s,t)=>s+srcBytes(t),0);
