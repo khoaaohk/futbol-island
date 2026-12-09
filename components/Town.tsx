@@ -1386,6 +1386,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         if(duet.on&&emoteFx.kind===emote)party.duet(duetNext.friend,-1,1-duetNext.role,emote,seed);}}):null;// friends' balls look like this ball (live feel)
     disposers.add(()=>emoteAsk?.dispose());
     const noObstacles:Parameters<typeof blocked>[2]=[],fieldBumpCtx={entries:games.entries,npcs:islandNpcs.entries,height:0,ride:'walk',disabled:false,stickX:0,stickZ:0,canMove:(x:number,z:number)=>!blocked(x,z,noObstacles,0)};
+    void import('@/lib/town/rowSlide').then(m=>m.installRowSlide()).catch(()=>{});// WALK-STOPS: the walker's row slide (own chunk: first-load JS budget)
     const onboardingNpcFocus=createOnboardingNpcFocus(islandNpcs),npcHover=createNpcHover(scene);
     disposers.add(()=>{npcHover.dispose();onboardingNpcFocus.dispose();});
     let hoveredNpcId:string|null=null,boardPromptShown=false;

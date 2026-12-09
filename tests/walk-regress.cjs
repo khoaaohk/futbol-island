@@ -20,7 +20,8 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  const make=async sources=>{const r=await loadIslandWorld(base,{search:'?look=comic',sources});const {L,world,obstacles}=r;
   const {createRooftopTravel}=L('lib/town/rooftopTravel.ts');
   const t=createRooftopTravel([...world.buildings,...world.walkSurfaces],obstacles,{x:0,z:0},world.roofObstacles,()=>0,world.landingExclusions,world.canopies);
-  return {S:L(SIM),V:L('lib/town/venues.ts'),FC:L('lib/town/fieldCollision.ts'),t,obstacles};};
+  const RS=sources?null:L('lib/town/rowSlide.ts');if(RS)RS.installRowSlide();
+  return {S:L(SIM),V:L('lib/town/venues.ts'),FC:L('lib/town/fieldCollision.ts'),RS,t,obstacles};};
  const NEW=await make(),OLD=await make({[SIM]:liveSrc});
  assert.equal(NEW.obstacles.length,OLD.obstacles.length,'same colliders both runs');
  let s=SEED>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
@@ -98,7 +99,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  // ramp's post fence keep the walker moving (the two XS spots); straight at each row's middle the walker never gets through it.
  const G=new Map(),gk=(x,z)=>Math.floor(x/4)+':'+Math.floor(z/4);for(const o of obs){const k=gk(o.x,o.z);(G.get(k)||G.set(k,[]).get(k)).push(o);}
  const local=o=>{const r=[];const cx=Math.floor(o.x/4),cz=Math.floor(o.z/4);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)r.push(...(G.get((cx+i)+':'+(cz+j))||[]));return r;};
- const seenRow=new Set(),rows=[];for(const o of obs){if(seenRow.has(o))continue;const r=S.rowOf(o,local(o));if(!r)continue;for(const m of r.members)seenRow.add(m);rows.push(r);}
+ const seenRow=new Set(),rows=[];for(const o of obs){if(seenRow.has(o))continue;const r=NEW.RS.rowOf(o,local(o));if(!r)continue;for(const m of r.members)seenRow.add(m);rows.push(r);}
  function stopsOf(x,z,dx,dz,secs){const p={x,z},v={x:0,z:0},t=NEW.t;t.reset(x,z);let slow=0,n=0,inside=0;const h0=t.state.height;
   for(let f=0;f<secs*60;f++){const px=p.x,pz=p.z;t.update(1/60,p,v,{x:dx,z:dz,sprint:false},'walk');if(Math.abs(t.state.height-h0)<.05&&obs.some(o=>!o.stepAccess&&S.insideObstacle(p.x,p.z,o,.2)))inside++;
    const sp=Math.hypot(p.x-px,p.z-pz)*60;if(sp<.555&&f>20)slow++;else{if(slow>24)n++;slow=0;}}if(slow>24)n++;return {stops:n,inside,x:p.x,z:p.z};}
@@ -107,10 +108,10 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
   for(const side of [1,-1]){
    for(const dir of [1,-1])for(const deg of [20,35]){const a=deg*Math.PI/180,hx=ux*dir*Math.cos(a)-nx*side*Math.sin(a),hz=uz*dir*Math.cos(a)-nz*side*Math.sin(a);
     const sx=mx+nx*side*(r.rho+.5)-hx*2.4,sz=mz+nz*side*(r.rho+.5)-hz*2.4;if(!ground(sx,sz))continue;
-    const secs=Math.min(4,L/3.7+2);S.setRowSlide(false);const o=stopsOf(sx,sz,hx,hz,secs);S.setRowSlide(true);const n=stopsOf(sx,sz,hx,hz,secs);
+    const secs=Math.min(4,L/3.7+2);S.setRowSlide(null);const o=stopsOf(sx,sz,hx,hz,secs);NEW.RS.installRowSlide();const n=stopsOf(sx,sz,hx,hz,secs);
     rowWalks++;rowNew+=n.stops;rowOld+=o.stops;rowInside+=n.inside;rowInsideOld+=o.inside;if(n.inside>o.inside)insideEx.push(`${sx.toFixed(2)},${sz.toFixed(2)} h ${hx.toFixed(3)},${hz.toFixed(3)} new ${n.inside} off ${o.inside}`);}
    // straight at the middle from this side: still on this side after 3 s (never through the row)
-   const sx=mx+nx*side*(r.rho+1.6),sz=mz+nz*side*(r.rho+1.6);if(ground(sx,sz)){const n=stopsOf(sx,sz,-nx*side,-nz*side,3);S.setRowSlide(false);const o=stopsOf(sx,sz,-nx*side,-nz*side,3);S.setRowSlide(true);
+   const sx=mx+nx*side*(r.rho+1.6),sz=mz+nz*side*(r.rho+1.6);if(ground(sx,sz)){const n=stopsOf(sx,sz,-nx*side,-nz*side,3);S.setRowSlide(null);const o=stopsOf(sx,sz,-nx*side,-nz*side,3);NEW.RS.installRowSlide();
     const thr=q=>((q.x-mx)*nx+(q.z-mz)*nz)*side<0;if(thr(n)&&!thr(o)){rowThrough++;throughEx.push(`${sx.toFixed(2)},${sz.toFixed(2)} -> ${n.x.toFixed(2)},${n.z.toFixed(2)} (off ${o.x.toFixed(2)},${o.z.toFixed(2)}) row len ${Math.sqrt(r.e2).toFixed(2)}`);}}}}
  assert.ok(rows.length>=25,`rows found: ${rows.length}`);// frames whose centre is within 0.2 m-padded box of any collider at the start height (both arms: roofs / ramps / pocket bridges the
  // rooftop filter drops make most of it); the row slide must not add more than 5% to it
