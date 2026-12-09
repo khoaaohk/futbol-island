@@ -30,10 +30,10 @@
    "w": 1280,
    "h": 720,
    "seconds": 15,
-   "mp4": 4084333,
-   "webm": 2679584,
-   "mp4s": 842298,
-   "src": "live matches recorded Dec 8 2026 (games-media-B: frame-exact canvas capture at 1920x1080, 30 fps, five 3 s cuts; beach cropped 1600x900 around the play)",
+   "mp4": 4094875,
+   "webm": 2506275,
+   "mp4s": 841202,
+   "src": "live matches recorded Dec 8 2026 (games-media-B cuts 1, 2, 5; games-media-C retake of cut 3, a 9v9 shot and goal, cropped 1440x810, and cut 4, an 11v11 tackle, cropped 1280x720; frame-exact canvas capture at 1920x1080, 30 fps)",
    "poster": {
     "w": 1920,
     "h": 1080,
@@ -167,39 +167,39 @@
    "w": 720,
    "h": 406,
    "seconds": 8.5,
-   "mp4": 306992,
-   "webm": 395127,
+   "mp4": 566636,
+   "webm": 880997,
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 68424
+    "bytes": 114766
    },
-   "src": "recorded Dec 8 2026 (games-media-B): jetpack from the town over the beach to the sea"
+   "src": "recorded Dec 8 2026 (games-media-C retake): jetpack from over the town plaza across the beach to the sea, started after the reef hint cleared"
   },
   "stadium": {
    "w": 720,
    "h": 406,
    "seconds": 7.7,
-   "mp4": 403479,
-   "webm": 636804,
+   "mp4": 392624,
+   "webm": 581653,
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 75042
+    "bytes": 74000
    },
-   "src": "recorded Dec 8 2026 (games-media-B): the stadium plaza by the Drip FC arch"
+   "src": "recorded Dec 8 2026 (games-media-C retake): the stadium plaza by the Drip FC arch and the stands, island time set to Day"
   },
   "fishing": {
    "w": 720,
    "h": 406,
    "seconds": 10.0,
-   "mp4": 426075,
-   "webm": 704842,
-   "src": "recorded Dec 8 2026 (games-media-B): South Pier, seeded octopus catch, two parts joined by a 0.5 s fade",
+   "mp4": 328347,
+   "webm": 446093,
+   "src": "recorded Dec 8 2026 (games-media-C retake): South Pier, seeded octopus catch, two parts joined by a 0.5 s fade, camera held on the trophy card",
    "poster": {
     "w": 960,
     "h": 540,
-    "bytes": 51994
+    "bytes": 50880
    }
   },
   "room": {
@@ -526,7 +526,7 @@
     "file": "fly-1.webp",
     "w": 960,
     "h": 540,
-    "bytes": 68424
+    "bytes": 114766
    },
    {
     "file": "fly-2.webp",
@@ -540,13 +540,13 @@
     "file": "stadium-1.webp",
     "w": 960,
     "h": 540,
-    "bytes": 75042
+    "bytes": 74000
    },
    {
     "file": "stadium-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 75096
+    "bytes": 66442
    }
   ],
   "fishing": [
@@ -560,7 +560,7 @@
     "file": "fishing-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 52398
+    "bytes": 51552
    },
    {
     "file": "fishing-3.webp",
@@ -574,7 +574,7 @@
     "file": "room-2.webp",
     "w": 960,
     "h": 540,
-    "bytes": 73316
+    "bytes": 71472
    }
   ],
   "lineup": [
