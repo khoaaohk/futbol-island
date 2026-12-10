@@ -43,7 +43,7 @@
 .root :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (min-width:760px) and (min-height:520px){
  .root{align-items:center;background:rgba(20,38,32,.46);padding:24px}
- .sheet{width:min(920px,100%);max-height:min(620px,100%);border-radius:28px;background:var(--ground);padding:22px 24px 24px;box-shadow:0 18px 48px rgba(20,38,32,.28)}
+ .sheet{width:min(920px,100%);max-height:min(620px,100%);border-radius:28px;background:var(--ground);padding:22px 24px 24px;box-shadow:0 18px 48px rgba(20,38,32,.28)} /* taste-skill-ignore: the sheet is a real dialog floating over the island */
  .title{font-size:32px}
  .body{flex-direction:row;gap:22px}
  .view{flex:1 1 56%;min-height:420px}
