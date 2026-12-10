@@ -80,7 +80,7 @@ console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, g
 // snap-bake (Dec 1 2026): the data build also records the snapshot-mode material table, handles and leftovers (scripts/bake-island-snap.cjs;
 // read-only capture, tests/snap-bake.cjs (e)); FI_SNAP=0 = off. New world-index entries only: today's client ignores them.
 const snapOn=process.env.FI_SNAP!=='0',SNAP=snapOn?require('./bake-island-snap.cjs'):null,snapCap=snapOn?SNAP.createCapture():null;
-const D=require('./bake-island-data.cjs'),r=await D.bakeWorld('?look='+look,snapOn?{snap:snapCap}:{});
+const D=require('./bake-island-data.cjs'),r=await D.bakeWorld(search/* '?look=<look>' (+ '&lag_stadium2=1' for FI_STADIUM2) */,snapOn?{snap:snapCap}:{});
 if(r.chunks.length!==counts.length)throw new Error(`data bake: ${r.chunks.length} chunks, packs ${counts.length}`);
 r.chunks.forEach((c,i)=>{if(c.userData.mergeIndex!==i||c.geometry.attributes.position.count!==counts[i])throw new Error('data bake differs at chunk '+i);});
 const wi=D.writeWorldFiles(r,out,look);
