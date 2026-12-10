@@ -196,6 +196,11 @@ ok('phone-prep =5: beanMerged sources: one beanShape per kind renamed + one disp
  assert.match(v,/beanShape\(\);vec3 objectNormal=beanN;/);assert.match(v,/vec3 transformed=beanP;/);assert.match(v,/if\(beanKindU==0\)\{vBeanPx=beanPxPerMetre\(gl_Position\);\}/);
  assert.match(f,/if\(beanKindU==0\)\n\{BODYF\}\nelse if\(beanKindU==1\)\n\{LIMBF\}\nelse \n\{HEADF\}/);assert.match(f,/\{CLAY\}\n\{UND\}\n#include <opaque_fragment>/);
  assert.equal(M.BEAN_MERGED_KEY,'bean-merged-v1');
+ {const T=require('three'),st=new T.Group(),top=new T.Mesh(new T.CylinderGeometry(1,1,.1),new T.MeshBasicMaterial({color:'#fff4cd',toneMapped:false})),side=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());st.add(top,side);
+  const blob=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({transparent:true,depthWrite:false}));blob.renderOrder=-1;const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);
+  assert.equal(M.unlitShare(st,white,blob,[74,58,128]),2);const tm=top.material,bm=blob.material;
+  assert.ok(tm.map===white&&tm.transparent&&tm.opacity===1&&tm.depthWrite&&!tm.toneMapped&&top.renderOrder<blob.renderOrder);assert.ok(!bm.toneMapped&&bm.transparent&&!bm.depthWrite);
+  assert.equal(M.unlitShare(st,white,blob,[74,58,128]),0,'idempotent');}
  const a=M.agx([.18,.18,.18],1);assert.ok(a.every(x=>x>.15&&x<.3),'AgX mid grey '+a);assert.deepEqual(M.agx([0,0,0],1).map(x=>+x.toFixed(3)),[0,0,0]);
 });
 
