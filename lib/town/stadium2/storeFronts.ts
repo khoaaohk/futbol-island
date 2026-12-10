@@ -6,12 +6,17 @@
  * ANCHOR CONTRACT (S1's facade mounts these; mountStoreFronts takes a list of StoreFrontMount):
  *  - origin (x, y, z): the middle of the shop front's OUTER face at its floor (y = the walkway's world height there; from the one
  *    stadium layout file, never added twice);
- *  - yaw: the front faces (sin yaw, 0, cos yaw), the island's prop convention (gashapon / vending: walk-up spot = origin + 0.9-1.8 m
- *    along it); the front's right-hand edge (seen from outside) is at origin + width/2 * (cos yaw, 0, -sin yaw);
+ *  - yaw: the LAYOUT-CONTRACT convention (_recovery-nov20/stadium/LAYOUT-CONTRACT.md: yaw 0 looks along -z, yaw -PI/2 along -x):
+ *    the shop front faces (sin yaw, 0, -cos yaw); the walk-up spot is origin + 1.8 m along it;
  *  - bay: width x height (default STORE_BAY 7.0 x 4.4 m) is the opening S1 leaves in the facade; the piece fills it and reaches
  *    STORE_BAY.depth (0.6 m) BEHIND the face (a closed box: it reads as a wall from behind) and the awning STORE_BAY.awning (1.1 m)
  *    in front of it, between 2.75 and 3.2 m up. Width 5-9 m and height 3.6-5.5 m are supported (clamped).
  *  - store: a storeCatalog.json store id ('club-shop' | 'matchday-store').
+ *  - On the new west land (LAYOUT-CONTRACT v1.3, forecourt x -190..-130, z -103.5..-3.5, y 4.2): Store 1 fills the north band
+ *    (z -103.5..-73.5), Store 2 the south band (z -33.5..-3.5), each up to 25 m deep from x -190; the entrance walk between them
+ *    (z -73.5..-33.5) leads to the Main Entrance on z -53.5. contractMounts() gives the default anchors: each front on its band's
+ *    edge facing the entrance walk, 12.5 m in from x -190 (Store 1 at (-177.5, 4.2, -73.5) yaw PI, facing south; Store 2 at
+ *    (-177.5, 4.2, -33.5) yaw 0, facing north). S1 may move them along the band edge; width <= 9 m keeps them inside a band.
  *
  * COST (research section 5 budget lines "store atlas 1", "programs 0", "transparent area 0"): every front of every store is ONE
  * merged mesh, ONE draw, ONE 1024x1024 canvas atlas (4 MB; signs, "Store partner" placards, the window cards and the colour
@@ -29,6 +34,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {STORE_CATALOG,PARTNER_LABEL,storeById,type Store} from './storeCatalog';
 import {drawBoot,drawJersey,createBallSpinner} from './itemArt';
 import {STADIUM_GATE} from '../westParkLayout';
+import {westGround} from '../westElevation';
 import {storePanel} from './storePanelState';
 
 export const STORE_FOCUS_KEY='s2store';
@@ -41,8 +47,13 @@ export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;
  *  main gate on the east side of the bowl, facing east to the arrival spot (the walkthrough's "two stores either side of the
  *  main entrance"). S1 replaces these with its own anchors. */
 export function demoMounts():StoreFrontMount[]{
- const x=STADIUM_GATE.x+11,yaw=Math.PI/2,off=STADIUM_GATE.halfWidth+7.5;
- return [{store:'club-shop',x,y:0,z:STADIUM_GATE.z-off,yaw},{store:'matchday-store',x,y:0,z:STADIUM_GATE.z+off,yaw}];
+ const x=STADIUM_GATE.x+11,yaw=Math.PI/2,off=STADIUM_GATE.halfWidth+7.5,zn=STADIUM_GATE.z-off,zs=STADIUM_GATE.z+off;
+ // the walkway's world height at each front (the west terrace is 4.2 m up with elevation on): one height source, never added twice
+ return [{store:'club-shop',x,y:westGround(x,zn),z:zn,yaw},{store:'matchday-store',x,y:westGround(x,zs),z:zs,yaw}];
+}
+/** The default anchors on the new west land (LAYOUT-CONTRACT v1.3 store bands; terrace y 4.2). For S1 / the merge, not used yet. */
+export function contractMounts():StoreFrontMount[]{
+ return [{store:'club-shop',x:-177.5,y:4.2,z:-73.5,yaw:Math.PI},{store:'matchday-store',x:-177.5,y:4.2,z:-33.5,yaw:0}];
 }
 
 // --- the atlas -----------------------------------------------------------------------------------------------------------
@@ -112,7 +123,7 @@ function buildFront(m:StoreFrontMount,s:Store,i:number,swatch:Map<string,number>
  const cnt=s.window.length,cw=Math.min(1.05,(W-2*pil-.6)/cnt*.62),ch=cw*232/168;
  for(let k=0;k<cnt;k++){const x=(k-(cnt-1)/2)*(W-2*pil)/(cnt+.4);box(cw+.2,.32,.42,x,sill+.24,-D+.42,'#e8dfcc');quad(cw,ch,x,sill+.4+ch/2,-D+.5,CARD(i,k));}
  // place in the world
- const mat=new T.Matrix4().makeRotationY(m.yaw).setPosition(m.x,m.y,m.z);
+ const mat=new T.Matrix4().makeRotationY(Math.PI-m.yaw).setPosition(m.x,m.y,m.z);/* local +z (the front) -> (sin yaw, 0, -cos yaw) */
  for(const p of parts)p.applyMatrix4(mat);
  return parts;
 }
@@ -137,8 +148,8 @@ export type StoreFrontsUpdate={x:number;z:number;onFoot:boolean;canEnter:boolean
 
 export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void}){
  const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));
- const spots=mounts.map(m=>({m,fx:m.x+Math.sin(m.yaw)*1.8,fz:m.z+Math.cos(m.yaw)*1.8,ax:m.x+Math.sin(m.yaw)*1.2,az:m.z+Math.cos(m.yaw)*1.2,ay:m.y+2.4}));
- let sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
+ const spots=mounts.map(m=>({m,fx:m.x+Math.sin(m.yaw)*1.8,fz:m.z-Math.cos(m.yaw)*1.8,ax:m.x+Math.sin(m.yaw)*1.2,az:m.z-Math.cos(m.yaw)*1.2,ay:m.y+2.4}));
+ let tries=0,timer:ReturnType<typeof setTimeout>|0=0,sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
  let stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null;
  const timings:Record<string,number>={};
  const anchor=new T.Vector3(),R2=STORE_REACH*STORE_REACH;
@@ -150,6 +161,8 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   else if(step===1){const parts:T.BufferGeometry[]=[];for(const m of mounts){const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildFront(m,stores[i],i,swatch));}
    geo=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());geo.computeBoundingSphere();}
   else if(step===2){const src=linkedTexturedMaterial(scene,renderer);
+   // the island links its ground chunks after frame 0: wait for one (1 s apart, <= 60 tries) rather than compile a program of our own
+   if(!src&&tries<60){tries++;timer=setTimeout(()=>{timer=0;if(!gone)raf=requestAnimationFrame(tick);},1000);return;}
    if(src){const c=src.clone() as T.MeshStandardMaterial;c.map=map;map!.colorSpace=(src as T.MeshStandardMaterial).map!.colorSpace;sourceName=(src as T.MeshStandardMaterial).map!.name||src.type;c.color.set('#ffffff');
     if('emissive' in c)(c as T.MeshStandardMaterial).emissive.set('#000000');c.name='s2-store-fronts';material=c;}
    else{fallback=true;material=new T.MeshLambertMaterial({map});material.name='s2-store-fronts-fallback';}
@@ -161,7 +174,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   get ready(){return !!mesh;},
   get near(){return near?.m.store??null;},
   /** Harness / hand-back numbers: triangles, draws, the atlas, whether the program had to be new. */
-  counts(){const tris=geo?(geo.index?geo.index.count:geo.attributes.position.count)/3:0;return {fronts:mounts.length,triangles:tris,draws:mesh?1:0,atlas:map?A+'x'+A:null,fallback,material:material?.type??null,source:sourceName,timings:{...timings}};},
+  counts(){const tris=geo?(geo.index?geo.index.count:geo.attributes.position.count)/3:0;return {fronts:mounts.length,triangles:tris,draws:mesh?1:0,atlas:map?A+'x'+A:null,fallback,tries,material:material?.type??null,source:sourceName,timings:{...timings}};},
   update(c:StoreFrontsUpdate):{key:string;distance:number}|null{
    if(!mesh){return null;}
    near=null;let best=R2;
@@ -174,7 +187,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
     c.hide(el,hidden);}
    return near?{key:STORE_FOCUS_KEY,distance:Math.sqrt(best)}:null;
   },
-  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
+  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
  };
  return api;
 }

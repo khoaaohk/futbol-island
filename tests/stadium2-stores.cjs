@@ -65,4 +65,11 @@ ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked pr
  assert.match(s,/castShadow=false/);assert.ok(!/transparent:true|opacity:\s*0?\./.test(s));assert.match(s,/currentProgram/);
 });
 
+ok('the store panel / HUD / fronts are reached only from Town (never from site / marketing code); contract mounts sit on the LAYOUT-CONTRACT bands',()=>{
+ const walk=d=>fs.readdirSync(path.join(ROOT,d),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(['node_modules','.next'].some(x=>e.name.startsWith(x))?[]:walk(path.join(d,e.name))):/\.(tsx?|mjs|cjs|js)$/.test(e.name)?[path.join(d,e.name)]:[]);
+ const users=['app','components','lib'].flatMap(walk).filter(f=>!f.includes('stadium2')&&/stadium2\/(StoreHud|StorePanel|storeFronts|storeCatalog|itemArt|storePanelState)/.test(read(f)));
+ assert.deepEqual(users,['components/Town.tsx']);
+ const s=read('lib/town/stadium2/storeFronts.ts');assert.match(s,/x:-177\.5,y:4\.2,z:-73\.5,yaw:Math\.PI\}/);assert.match(s,/x:-177\.5,y:4\.2,z:-33\.5,yaw:0\}/);
+ assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);assert.match(s,/y:westGround\(x,zn\)/);
+});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('stadium2-stores: ok');
