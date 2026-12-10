@@ -22,6 +22,7 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
+import {lagOn} from './lagSwitches';
 import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK,writePbLoading,dropPbStash} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
@@ -140,6 +141,8 @@ export function prebuiltSlowWhy():string|null{return lastInputs?.slow??null;}
 export function prebuiltDecision():PbDecision{
  if(decided)return decided;
  if(typeof window==='undefined')return {on:false,why:'classic'};
+ /* stadium-S1 (DARK `&lag_stadium2=1`): the new stadium replaces the old one, which the bake holds: the device build (off: no change) */
+ if(lagOn('stadium2')){decided={on:false,why:'param'};path='device';return decided;}
  const l=local(),q=search();let fail:PbFailRecord|null=null,died=false,deadMark='';
  try{fail=parseFailRecord(l?.getItem(PB_FAIL_KEY));}catch{fail=null;}
  try{const d=l?.getItem(PB_LOADING_KEY);if(d!==null&&d!==undefined){died=markIsDeath(d,BUILD,tabId(),Date.now());

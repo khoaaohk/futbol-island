@@ -31,7 +31,7 @@ import {buildParkingGarage,GARAGE_ENTRANCE,GARAGE_BARRIER} from './parkingGarage
 import {westLawnTriangles} from './fields';
 import {buildSeasideCafe,type CafeBuild,buildSeasideCafe__steps} from './seasideCafeWorld';
 import {buildWestPark,buildWestPark__steps} from './westPark';
-import {buildStadium,buildStadium__steps} from './stadiumWorld';
+import {buildStadium,buildStadium__steps} from './stadiumWorld';import {stadium2Mod,stadium2Loading,stadium2Platform} from './stadium2Lazy';
 import {buildStadiumLights,buildStadiumLights__steps} from './stadiumLights';
 import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
@@ -1854,14 +1854,23 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Stadium Plaza's national flags (plazaFlags.ts): poles + waving cloth, one mesh of its own (never batched), 'flag' prop reactions.
   const plazaFlags=createPlazaFlags(plazaFlagPoles());town.add(plazaFlags.mesh);textures.push(plazaFlags.texture);materials.push(plazaFlags.material);if(paceDue())yield;
   // West Stadium phase 2 (stadiumWorld.ts): walkable stands, seats, gate, roofs; its rails join the roof props below.
+  // stadium-S1 (`&lag_stadium2=1`, DARK; lib/town/stadium2Lazy.ts): a sliced build waits here for the new stadium's chunk; with it the old
+  // bowl below is built and then taken out again (not drawn, no colliders) and the new one is mounted after the batch pass. Off: no change.
+  while(stadium2Loading()&&!oneGo)yield;const s2=stadium2Mod(),s2c0=town.children.length,s2o0=obstacles.length,s2a0=surfaceAreas.length;
   const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
   // Elevation (?elev=1): the bowl stands on the west terrace (westElevation.ts STADIUM_BASE; `put` lifted its pieces): its walk
   // surfaces, rails and landable roofs carry absolute heights, so they rise with it. Then the terrace's retaining wall and stairs.
   if(STADIUM_BASE){for(let i=stadiumSurface0;i<walkSurfaces.length;i++){if(paceDue())yield;walkSurfaces[i].height+=STADIUM_BASE;}for(const r of stadiumRails){if(paceDue())yield;r.floor+=STADIUM_BASE;r.top+=STADIUM_BASE;}for(const c of stadiumRoofCanopies){if(paceDue())yield;c.height+=STADIUM_BASE;}}if(paceDue())yield;
+  const s2c1=town.children.length,s2o1=obstacles.length,s2w1=walkSurfaces.length,s2a1=surfaceAreas.length;
   const westWalls=unlifted(()=>buildWestWalls({put,obstacles}));
   // Stadium night lights (stadiumLights.ts): lamp posts round the plaza, apron and trails, uplights, bollards, gate lamps (1 draw)
   // and the roof beams / glows (1 additive draw, night only); the posts' pools join the night pools below as one batch.
+  const s2c2=town.children.length,s2o2=obstacles.length;
   const stadiumLights=(yield* buildStadiumLights__steps({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade}));if(paceDue())yield;
+  if(s2){const keep=(o:T.Object3D)=>(o as T.Mesh).material===stadiumGateSign;// the Drip FC gate sign moves onto the new facade (stadium2/mount.ts)
+    for(const [c0,c1] of [[s2c2,town.children.length],[s2c0,s2c1]] as const)for(const o of town.children.slice(c0,c1))if(!keep(o))town.remove(o);
+    obstacles.splice(s2o2,obstacles.length-s2o2);obstacles.splice(s2o0,s2o1-s2o0);walkSurfaces.splice(stadiumSurface0,s2w1-stadiumSurface0);surfaceAreas.splice(s2a0,s2a1-s2a0);
+    stadiumRails.length=0;stadiumRoofCanopies.length=0;(stadiumRoofs.roofs as T.Mesh[]).length=0;stadiumLights.lamps.visible=false;}
   destinations.push(...coralCay.destinations);
   // Summit Isle (lib/town/summitIsleWorld.ts, Oct 12 2026): its terrain, sandbar and Summit 5s join the same batches.
   // Guarded: a failure here must never stop the island loading (the island's land and flight rules still apply without it).
@@ -2894,6 +2903,15 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   const cayRegion=new T.Box3(new T.Vector3(220,-2,-330),new T.Vector3(800,16,20));let cayShown=true,sceneryShown=true;
   const isleRegion=new T.Box3(new T.Vector3(440,-2,-30),new T.Vector3(870,50,300));let isleShown=true;
   const westRegion=new T.Box3(new T.Vector3(-420,-2,-330),new T.Vector3(-100,36,300));let westShown=true;if(paceDue())yield;
+  // stadium-S1 (DARK, `&lag_stadium2=1`): the new two-deck stadium's meshes on the island's own shared paint (no new program), shown and
+  // hidden with the west region through the old roofs' list (emptied above), its camera drop-out run with the roof fade's call
+  // (Town.tsx), its colliders joined before Town builds its grids. Only on the device build (prebuiltPath.ts: the switch takes it).
+  {const s2m=image?null:stadium2Mod(),s2Paint=s2m?[...paintMaterials.values()][0]:undefined;if(s2m&&s2Paint){
+    const gate=town.children.find(o=>(o as T.Mesh).material===stadiumGateSign)??null,m=s2m.mountStadium2({paintMaterial:s2Paint,platform:stadium2Platform(),textures,materials,gateSign:gate});
+    for(const o of [...m.meshes,...(m.labels?[m.labels]:[])])town.add(o);(stadiumRoofs.roofs as T.Mesh[]).push(...m.meshes,...(m.labels?[m.labels]:[]));
+    for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});
+    const roofUpdate=stadiumRoofs.update.bind(stadiumRoofs);stadiumRoofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
+    town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');}}
   // Nov 23 2026 (owner: "certain angles, it doesn't show the tracks"): a chunk joins a region only when ALL its geometry lies inside
   // that region's box. Chunks are keyed by their source mesh's ORIGIN cell, and the Island Line's 100 m track chunks reach far
   // outside it (island-chunk-5:4, the South beach line, hid with the Coral Cay box). Anything outside keeps per-object culling.

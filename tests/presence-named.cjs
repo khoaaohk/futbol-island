@@ -19,4 +19,9 @@ const gone = inv(0, false); gone.obs.named['stadium-roof-west'] = { present: 0, 
 assert.deepStrictEqual(namedRows(A, gone, 'B').map(r => r.kind), ['named stadium-roof-west']);
 // all visible -> nothing
 assert.deepStrictEqual(namedRows(A, inv(1, true), 'C'), []);
+// stadium-S1: the new stadium's parts (switch on) are region-culled like the roofs, and still fail when gone or hidden with the west in view
+{const n2={'stadium2-east':{present:1,vis:1},'stadium2-base':{present:1,vis:1}},A2={obs:{named:n2,always:['stadium2-east','stadium2-base'],view:{westShown:true}}};
+ const x=(vis,westShown)=>({obs:{named:{'stadium2-east':{present:1,vis},'stadium2-base':{present:1,vis}},view:{westShown}}});
+ assert.deepStrictEqual(namedRows(A2,x(0,false),'B'),[]);assert.strictEqual(namedRows(A2,x(0,true),'B').length,2);
+ assert.deepStrictEqual(namedRows(A2,{obs:{named:{'stadium2-base':{present:1,vis:1}},view:{westShown:false}}},'B').map(r=>r.kind),['named stadium2-east']);}
 console.log('presence-named: ok');

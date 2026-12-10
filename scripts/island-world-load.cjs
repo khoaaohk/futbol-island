@@ -5,6 +5,7 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescr
 /** Each fake canvas keeps the strings drawn on it (canvas.texts: the sign check names a board by its words).
  *  opts.onStep(scene, i): called at each buildTownSteps pause (i = 0, 1, ...) with the scene as built so far (the clearance check
  *  reads the meshes before the batching pass merges them). opts.search: the page's query string (`?look=comic` builds the comic look's world).
+ *  opts.before(L): called with the loader before the world module loads.
  *  opts.sources: { 'lib/…/file.ts': source text } loads that text in place of the file (tests/walk-regress.cjs: the live collision code). */
 async function loadIslandWorld(base=process.cwd(),opts={}){
  const T=require(path.join(base,'node_modules/three'));
@@ -22,6 +23,7 @@ async function loadIslandWorld(base=process.cwd(),opts={}){
   vm.runInNewContext(out,{...sandbox,module:m,exports:m.exports,require:id=>id==='three'?T:id.includes('BufferGeometryUtils')?utils:(id.startsWith('.')||id.startsWith('@/'))?load(resolve(file,id)):require(require.resolve(id,{paths:[base]}))});
   return m.exports;}
  const L=rel=>load(path.join(base,rel));
+ if(opts.before)opts.before(L);// stadium-S1: e.g. hand a lazily loaded module in before the build (`&lag_stadium2=1`)
  const worldMod=L('lib/town/world.ts'),sim=L('lib/town/simulation.ts'),venues=L('lib/town/venues.ts');
  const scene=new T.Scene();let world;
  if(opts.onStep){const it=worldMod.buildTownSteps(scene);for(let i=0;;i++){const r=it.next();if(r.done){world=r.value;break;}opts.onStep(scene,i,L);}}else world=worldMod.buildTown(scene);
