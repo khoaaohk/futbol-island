@@ -102,7 +102,7 @@ export function prewarmCharacterPreviewPaced(value:()=>CharacterCustomization,be
 let light6:Stage|null=null;
 export function prelight6(value:()=>CharacterCustomization,beacon:(s:string)=>void=()=>{}):void{
  if(light6||typeof document==='undefined'||document.hidden)return;
- const s=buildStage(true);if(!s){beacon('wl:pre6 fail build');return;}light6=s;s.prelight(value());
+ const s=buildStage(true);if(!s){beacon('wl:pre6 fail build');return;}light6=s;try{s.prelight(value());}catch{light6=null;s.dispose();beacon('wl:pre6 fail');}
 }
 export function light6Ready():boolean{return !!light6&&!light6.lost&&light6.lightReady;}
 export function releaseLight6():void{const s=light6;light6=null;if(!s)return;let n=0;const go=()=>{if(s.lightBusy&&n++<100){setTimeout(go,100);return;}s.dispose();};go();}
@@ -420,7 +420,7 @@ function buildStage(light=false):Stage|null{
     }catch{why='error';rt.dispose();return 'fail';}};
    return {step,get why(){return why;},get programs(){return programs;},get textures(){return textures;}};
   };
-  const prelight=(value:CharacterCustomization)=>{if(!light||lightState!=='idle')return;pre=true;appearance={current:value};applyAppearance();warmedKey=JSON.stringify(value);lightKick();};
+  const prelight=(value:CharacterCustomization)=>{if(!light||lightState!=='idle')return;pre=true;appearance={current:value};if(!moveRef)moveRef={current:0};/* the welcome's first move until attach */applyAppearance();warmedKey=JSON.stringify(value);lightKick();};
   self={light,attach,detach,dispose,warm,warmPaced,prelight,get lightReady(){return lightState==='ready';},get lightBusy(){return lightState==='compiling'||lightState==='upload';},get lost(){return lost;}};return self;
 }
 
