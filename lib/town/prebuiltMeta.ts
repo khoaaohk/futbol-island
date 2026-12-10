@@ -112,7 +112,7 @@ export function bindShadowCut(mesh:T.Mesh){const g=mesh.geometry;if(!g.boundingS
 
 // ---- regions (world.ts cleanup: the cay / isle / west sets used by setVisible and updateSharks) -----------------------------------
 /** Same boxes and rule as world.ts cleanup (cayRegion / isleRegion / westRegion, `inside`, chunkCell). */
-export const CHUNK_REGIONS={cay:[220,-330,800,20],isle:[440,-30,870,300],west:[-420,-330,-100,300]} as const;
+export const CHUNK_REGIONS={cay:[220,-330,800,20],isle:[440,-30,870,300],west:[((globalThis as {__fiStadium2Land?:{S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land?.S2_WEST_REGION_MIN_X??-420)/* lag_stadium2: the west extension (stadium2Land.ts; world.ts westRegion reads the same) */,-330,-100,300]} as const;
 export function chunkRegion(mesh:T.Mesh):'cay'|'isle'|'west'|null{
  const [cx,cz]=chunkNameParts(mesh).cell.split(':').map(Number);if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
  mesh.updateMatrixWorld();const b=mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);

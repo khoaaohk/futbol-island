@@ -85,7 +85,10 @@ let decideMs=-1,decided:LastSpotStart|null|undefined,why:LastSpotWhy='off',pendi
 export function armLastSpot(){try{G.__fiLastSpotArmed=true;}catch{/* frozen */}}
 export const lastSpotArmed=()=>{try{return G.__fiLastSpotArmed===true;}catch{return false;}};
 /** The current bake id (islandPacks.loadManifest notes it; Town stamps saves with it; null = unknown: nothing is saved). */
-export function noteLastSpotBake(id:string|null|undefined){if(typeof id==='string'&&id)bakeNow=id;}
+/** stadium2-land (Dec 10 2026): the layout tag. A spot saved with lag_stadium2 on carries '+s2' on its bake, so reopened with the switch
+ *  off (or the other way) it fails the bake check and the player starts at the square, walking (never over the sea). */
+const LAYOUT_TAG=((globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land)?'+s2':'';
+export function noteLastSpotBake(id:string|null|undefined){if(typeof id==='string'&&id)bakeNow=id+LAYOUT_TAG;}
 export const lastSpotBake=()=>bakeNow;
 /** islandPacks.loadManifest (once per page, memoized): decide on the WHOLE manifest. `urlsAt(spot)` = the phase-1 view's pack urls
  *  there (null = no area view); `has(url)` = a Cache Storage hit (null = no Cache Storage). */

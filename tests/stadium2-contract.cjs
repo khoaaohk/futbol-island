@@ -19,6 +19,8 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.ok(LAG_DEFAULT_OFF.includes('stadium2'));
   for(const f of ['lib/town/stadium2Gate.ts','lib/town/stadium2Land.ts'])assert.ok(!/^\s*import\s(?!type\b)/m.test(read(f)),f+' must stay import-free');
   assert.ok(!/^\s*import\s(?!type\b)/m.test(read('lib/town/shoreline.ts').split('\n').filter(l=>/stadium2/.test(l)).join('\n')),'shoreline reads the global inline');
+  assert.equal(read('lib/prebuiltPath.ts').includes('stadium2'),false,'prebuiltPath.ts untouched: the switch-on page takes the pre-built path with its own bake (islandPacks.ts current-s2.json)');
+  assert.match(read('lib/town/islandPacks.ts'),/'current-s2\.json':'current\.json'/);
   assert.match(read('components/root/gameLoader.ts'),/stadium2On\(\)\?[^:]*import\('@\/lib\/town\/stadium2Land'\)/,'the numbers are a lazy chunk fetched only with the switch on');
  });
  await ok('foundation seams: stadium view (L3) defaults to away and pauses the open-sea life inside; prepare hook (L2) is safe; approach timing',()=>{
@@ -36,7 +38,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.deepEqual(J(S.S2_COAST_WEST),[[-265,158],[-345,160],[-402,135],[-420,60],[-420,-110],[-412,-188],[-370,-225],[-290,-228]]);
   assert.deepEqual(J(S.S2_RAIL_WEST),[[-270,-206],[-335,-205],[-378,-192],[-400,-160],[-404,-110],[-403,-50],[-402,20],[-396,75],[-372,115],[-325,138],[-265,140]]);
   assert.deepEqual({...S.S2_WEST_STATION},{x:-401.5,z:-53.5,towardX:-370,towardZ:-53.5});
-  assert.equal(S.S2_STAIR_Z,-42);assert.deepEqual({...S.S2_WEST_GATE},{x:-370,z:-53.5,y:4.2,halfWidth:5});assert.deepEqual(J(S.S2_GATE_WALK),{path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]],half:3});assert.equal(S.S2_WEST_GATE.x,S.S2_STADIUM.x-S.S2_STADIUM.bowlW/2);assert.equal(S.S2_WEST_REGION_MIN_X,-500);
+  assert.equal(S.S2_STAIR_Z,-42);assert.deepEqual({...S.S2_WEST_GATE},{x:-370,z:-53.5,y:4.2,halfWidth:5});assert.deepEqual(J(S.S2_GATE_WALK),{path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]],half:2.25});assert.equal(S.S2_WEST_GATE.x,S.S2_STADIUM.x-S.S2_STADIUM.bowlW/2);assert.equal(S.S2_WEST_REGION_MIN_X,-500);
   // derived: the bowl fits the allowed area with the stated growth margin; the forecourt touches its east edge; the stores' bands lie inside it
   const A=S.S2_ALLOWED,B=S.S2_STADIUM,F=S.S2_FORECOURT;assert.equal((A.w-B.bowlW)/2,15);assert.equal((A.d-B.bowlL)/2,14);assert.equal(A.x+A.w/2,F.minX);assert.equal(F.maxX-F.minX,60);assert.equal((F.minZ+F.maxZ)/2,B.z);
   assert.equal(A.x,B.x);assert.equal(A.z,B.z);

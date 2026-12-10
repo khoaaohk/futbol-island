@@ -14,6 +14,14 @@ const {spawnSync}=require('node:child_process'),fs=require('node:fs'),path=requi
 const base=path.resolve(__dirname,'..'),island=path.join(base,'public/island'),cur=path.join(island,'current.json');
 if(process.env.FI_SKIP_BAKE==='1'){console.log('[bake-island] skipped (FI_SKIP_BAKE=1)');process.exit(0);}
 const t0=Date.now();
+/* stadium2-land (Dec 10 2026, MEMORY-RULES R8): FI_BAKE_S2=1 also bakes the lag_stadium2 island as its own bake (scripts/bake-island.cjs
+ * FI_STADIUM2=1: id comics2-..., pointer public/island/current-s2.json, west tiles new in the shared /island/p/ store, every other tile
+ * the default's own file). Runs AFTER the default bake and after its cache entry is saved, so public/island/current.json, the default
+ * bake's folder and its files are exactly what they are without it. Default: not run (the switch-on page then device-builds). */
+function bakeS2(){if(process.env.FI_BAKE_S2!=='1')return;const t=Date.now(),s2=path.join(island,'current-s2.json');
+ const q=spawnSync(process.execPath,['--expose-gc','--max-old-space-size=4096',path.join(__dirname,'bake-island.cjs')],{cwd:base,stdio:['ignore','pipe','pipe'],timeout:10*60*1000,encoding:'utf8',env:{...process.env,FI_STADIUM2:'1',FI_BAKE_ROOT:''}});
+ if(q.status===0&&fs.existsSync(s2))console.log(`[bake-island] stadium2 bake ok in ${((Date.now()-t)/1000).toFixed(0)} s: ${fs.readFileSync(s2,'utf8').slice(0,60)}`);
+ else{try{fs.rmSync(s2,{force:true});}catch{}console.warn(`[bake-island] stadium2 bake FAILED (status ${q.status}): the switch-on page device-builds\n${(q.stderr||'').trim().split('\n').slice(-4).join('\n')}`);}}
 const cacheOn=process.env.FI_BAKE_CACHE!=='0',cacheDir=path.resolve(base,process.env.FI_BAKE_CACHE_DIR||'.next/cache/fi-island-bake');
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const listFiles=(dir,rel='')=>{let out=[];let ents=[];try{ents=fs.readdirSync(path.join(dir,rel),{withFileTypes:true});}catch{return out;}
@@ -42,7 +50,7 @@ if(cacheOn)try{
   if(treeHash(tmp)!==e.outTree||!fs.existsSync(path.join(tmp,'current.json'))){fs.rmSync(tmp,{recursive:true,force:true});throw new Error('restore check failed');}
   fs.rmSync(island,{recursive:true,force:true});fs.renameSync(tmp,island);// public/island is only replaced by a checked copy
   console.log(`[bake-island] ok in ${((Date.now()-t0)/1000).toFixed(0)} s (cached: same inputs as the bake of ${e.made}, key ${e.key.slice(0,12)}, ${e.deps.reads.length} files read)\n${e.out||''}`);
-  process.exit(0);}
+  bakeS2();process.exit(0);}
  if(process.env.FI_BAKE_CACHE_CHECK==='1'){console.log('[bake-island] cache check: MISS');process.exit(0);}// FI_BAKE_CACHE_CHECK=1: report only, never bake
  console.log(`[bake-island] cache: no entry for these inputs (${entries.length} cached); baking`);
 }catch(e){console.warn('[bake-island] cache skipped: '+(e&&e.message));islandTree=null;}
@@ -59,7 +67,7 @@ if(r.status===0&&fs.existsSync(cur)){
   fs.renameSync(tmp,dir);console.log(`[bake-island] cached for the next build (key ${key.slice(0,12)}, ${deps.reads.length} files read)`);
  }catch(e){console.warn('[bake-island] cache not saved: '+(e&&e.message));}
  try{fs.rmSync(depsOut,{force:true});}catch{}
- process.exit(0);}
+ bakeS2();process.exit(0);}
 try{fs.rmSync(depsOut,{force:true});}catch{}
 try{fs.rmSync(cur,{force:true});}catch{}
 console.warn(`[bake-island] FAILED (status ${r.status}${r.error?', '+r.error.message:''}): the site builds without the pre-built island (device build).\n${(r.stderr||'').trim().split('\n').slice(-5).join('\n')}`);

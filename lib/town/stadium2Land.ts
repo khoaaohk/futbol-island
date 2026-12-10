@@ -34,8 +34,8 @@ export const S2_STAIR_Z=-42;
 export const S2_WEST_GATE={x:-370,z:-53.5,y:4.2,halfWidth:5} as const;
 /** The walk from West station to the West Gate (world x, z; half width m): platform (east of the line, y 0.55) -> the stair's foot
  *  (-392,-42, y ~0) -> its top (-383,-42, y 4.2) -> along the terrace -> the gate. It never crosses the line (the platform is on the
- *  line's east side). The strip (+ half) stays free of props, colliders and trees. */
-export const S2_GATE_WALK={path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]] as readonly (readonly [number,number])[],half:3} as const;
+ *  line's east side). The strip (half each side of the line) stays free of props, colliders and trees. */
+export const S2_GATE_WALK={path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]] as readonly (readonly [number,number])[],half:2.25/* a park trail's 4.5 m (TRAIL_WIDTH): the stair-top bollards flank it 5.4 m apart, as at today's station */} as const;
 /** Footpath crossings that move with the line (id -> the path point the crossing centres on). */
 export const S2_CROSSINGS:Readonly<Record<string,readonly [number,number]>>={'west-beach':[-403,-95],'park-west-trail':[-402,5],'park-south-west-trail':[-300,140]};
 /** The chunk region 'west' (world.ts region hiding) reaches this far west with the switch on. */

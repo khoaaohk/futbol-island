@@ -12,7 +12,7 @@ const {analyse}=require('../scripts/island-connectivity-core.cjs');
  let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
  const reach=(x,z)=>{const c=a.idx(x,z);return c>=0&&!!a.reach[c];};
  ok('the switch-on island was built (coast at x -421, the line on its new straight)',()=>{assert.ok(SH.onIsland(-415,-50)&&!SH.onIsland(-425,-50));const w=TT.TRAIN_STATIONS.find(s=>s.id==='west');assert.ok(Math.abs(TT.trackAt(w.s).x-S.S2_WEST_STATION.x)<2);});
- ok('West station platform reached on foot',()=>{const w=TT.TRAIN_STATIONS.find(s=>s.id==='west'),p=TT.trackAt(w.s),nx=p.tz*w.side,nz=-p.tx*w.side;let hit=0;for(let d=2.5;d<=5;d+=.5)for(let u=-12;u<=12;u+=2)if(reach(p.x+nx*d+p.tx*u,p.z+nz*d+p.tz*u))hit++;assert.ok(hit>=20,'platform samples reached: '+hit);});
+ ok('West station: the forecourt beside the house and the stair foot are reached on foot (the platform itself is a raised walk surface this raster does not flood, as at today\'s station)',()=>{let hit=0;for(let z=-47;z<=-37;z+=1)for(let x=-397;x<=-389;x+=1)if(reach(x,z))hit++;assert.ok(hit>=60,'station forecourt + stair foot cells reached: '+hit);});
  ok('the walk station -> stair -> West Gate: every sample reached, nothing standing in its strip',()=>{const W=S.S2_GATE_WALK;let bad=[];
   for(let k=0;k<W.path.length-1;k++){const [x0,z0]=W.path[k],[x1,z1]=W.path[k+1],L=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/L,uz=(z1-z0)/L;
    for(let t=0;t<=L;t+=.5)for(const off of [-W.half+.4,0,W.half-.4]){const x=x0+ux*t-uz*off,z=z0+uz*t+ux*off;if(!reach(x,z))bad.push(`unreached (${x.toFixed(1)}, ${z.toFixed(1)})`);

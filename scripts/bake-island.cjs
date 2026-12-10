@@ -17,8 +17,10 @@ const M=Object.create(Math);M.random=()=>{seed=(seed*1103515245+12345)%214748364
 const measured=new Map();// BAKE_TRACE_MEASURE=1: who calls measureText during the build
 const ctx=new Proxy({measureText(t){if(process.env.BAKE_TRACE_MEASURE){const st=(new Error().stack||'').split('\n').slice(2,4).map(l=>l.trim()).join(' < ');measured.set(st,(measured.get(st)||0)+1);}return {width:t.length*20};},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
-// stadium2-land (Dec 10 2026, L1): FI_STADIUM2=1 bakes the lag_stadium2 (west extension) island into FI_BAKE_ROOT (default
-// public/island-s2), never public/island: the default bake is untouched. Its packs are what the switch-on page should download.
+// stadium2-land (Dec 10 2026, L1 / MEMORY-RULES R8): FI_STADIUM2=1 bakes the lag_stadium2 (west extension) island as its OWN bake:
+// id '<look>s2-<hash>' (never matches the default's '<look>-' cleanup), pointer current-s2.json (current.json is not touched), packs in the
+// shared content-addressed /island/p/ store, so every tile that did not change is the default's own file (0 new bytes) and only the
+// west tiles are new. FI_BAKE_ROOT moves the whole thing elsewhere (measurements).
 const S2BAKE=process.env.FI_STADIUM2==='1';
 const search='?look='+look+(S2BAKE?'&lag_stadium2=1':'');
 const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
@@ -71,7 +73,7 @@ hash.update('pack-v2-q1');// pb-size: the pack codec is part of the bake identit
 // packs-stable (Dec 1 2026): stable keys + content-defined grouping + content-addressed files (scripts/bake-island-stable.cjs); FI_PACK_STABLE=0 = old
 const stableOn=process.env.FI_PACK_STABLE!=='0';if(stableOn)hash.update('stable-v3');
 const areasOn=stableOn&&(process.env.FI_PACK_LAYOUT||'areas')==='areas';if(areasOn)hash.update('areas-v1');// area-packs: packs by 100 m tile (scripts/island-area-plan.cjs); FI_PACK_LAYOUT=rings = before
-const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=S2BAKE?path.resolve(base,process.env.FI_BAKE_ROOT||'public/island-s2'):path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
+const bakeId=look+(S2BAKE?'s2':'')+'-'+hash.digest('hex').slice(0,10),root=S2BAKE&&process.env.FI_BAKE_ROOT?path.resolve(base,process.env.FI_BAKE_ROOT):path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
 fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});
 let pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
 console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, gzip ${(pm.bytes/1048576).toFixed(1)} MB (${pm.filter})`);
@@ -90,7 +92,8 @@ const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,
 // publish: current.json last; older bakes of this look go
 for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});
 if(stableOn)S.pruneShared(root);// files no bake references any more
-let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,'current.json'),'utf8'));}catch{}cur[look]=bakeId;
+const CUR=S2BAKE?'current-s2.json':'current.json';
+let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,CUR),'utf8'));}catch{}cur[look]=bakeId;
 // release-2: what this bake IS, independent of the gzip bytes (zlib may differ between this Mac and Vercel's Linux; the device decodes
 // either the same): the chunk bytes (= the bake id), the pack layout (ids, raw sizes, chunk keys), the chunk metadata (material keys,
 // order) and the gameplay data. scripts/check-live-island.cjs <baseUrl> compares a deployment's with a local bake of the same commit.
@@ -98,7 +101,7 @@ let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,'current.json'),'ut
  const info=(cur.info&&typeof cur.info==='object')?cur.info:{};
  info[look]={id:bakeId,chunks:counts.length,packs:pm.packs.length,raw:pm.raw,gzip:pm.bytes,layout,meta:wi.files['chunks-meta'].sha1,data:wi.files.gameplay.sha1,node:process.version,platform:process.platform+'-'+process.arch,ms:Date.now()-t0};
  cur.info=info;}
-fs.writeFileSync(path.join(root,'current.json'),JSON.stringify(cur));
+fs.writeFileSync(path.join(root,CUR),JSON.stringify(cur));
 const MB=b=>(b/1048576).toFixed(1);
 console.log(`bake ${bakeId}: ${counts.length} chunks (missing merge indices ${missing.length}); build ${(buildMs/1000).toFixed(1)} s, total ${((Date.now()-t0)/1000).toFixed(1)} s; raw ${MB(raw)} MB`);
 console.log('by attribute: '+Object.entries(attrBytes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${MB(v)}`).join(', '));

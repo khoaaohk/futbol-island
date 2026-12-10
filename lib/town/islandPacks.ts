@@ -264,7 +264,9 @@ export function fetchIslandFile(url:string,o:LoadOptions={}):Promise<Uint8Array>
  */
 export async function resolveIslandBase(look:string,o:LoadOptions&{root?:string}={}):Promise<string>{
  const root=o.root??'/island/';let cur:Record<string,string>;
- try{cur=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(root,'current.json'),{...o,retries:o.retries??1},{cache:'no-cache'})));}
+ /* stadium2-land (Dec 10 2026): with lag_stadium2 the switch-on island's own bake (scripts/bake-island.cjs FI_STADIUM2=1: pointer current-s2.json, packs shared in /island/p/); none there = PrebuiltUnavailable = the device build, as for any missing bake */
+ const ptr=((globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land||(()=>{try{const q=typeof location!=='undefined'?location.search:'';return /[?&]lag_stadium2=1(&|$)/.test(q)&&!/[?&]lag=0(&|$)/.test(q);}catch{return false;}})()/* = stadium2Gate stadium2On(): the title prefetch runs before the loader hands the numbers over */)?'current-s2.json':'current.json';
+ try{cur=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(root,ptr),{...o,retries:o.retries??1},{cache:'no-cache'})));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest','current.json');}
  if(!cur||typeof cur[look]!=='string')throw new PrebuiltUnavailable('no-manifest','no bake for '+look);
  return joinUrl(root,cur[look]+'/packs/');

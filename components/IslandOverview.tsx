@@ -31,6 +31,8 @@ import type {FriendDot} from '@/lib/town/friendMarks';
 import {layoutMap,CLASSIC_MAP_NAMES,type MapLayout} from '@/lib/town/mapLayout';
 import {comicOn} from '@/lib/graphics/comicLook';
 import {ComicMapSea,ComicMapTown,ComicBadge,PLACE_ICONS,MapIcon,comicMapNames,COMIC_MAP} from './IslandMapComic';
+/** lag_stadium2 (stadium-land): the west coast moved ~90.5 m west. */
+const WEST_BEACH_LABEL_X=((globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land?-90.5:0)-312;
 // East Jetty (eastPier.ts): the straight stone walkway from the market seawall curling into its spiral, drawn from the same
 // centre-line samples movement uses (every 3rd sample, fixed precision: static string built once).
 const PIER=EAST_PIER,JETTY_POINTS=JETTY_PATH.filter((p,i)=>p.x>=EAST_PIER.wallX&&(i%3===0||i===JETTY_PATH.length-1)).map(p=>`${Math.round(p.x*100)/100},${Math.round(p.z*100)/100}`).join(' ');
@@ -178,7 +180,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
   {localMap&&!comic&&<g aria-label="Stadium labels" data-west-stadium="labels">
    {/* The stadium's name is its tappable place label below (Nov 13 2026, owner: same size and style as the other places). */}
    <text x={(STADIUM_PLAZA.minX+STADIUM_PLAZA.maxX)/2} y={STADIUM.z+4} textAnchor="middle" fontSize={localMap?7:10} fill="#76583a" fontWeight="700">{PLAZA_LABEL}</text>
-   <text x={-312} y={STADIUM.z} textAnchor="middle" fontSize={localMap?9:11} fill="#76583a" fontWeight="700" transform={`rotate(-90 -312 ${STADIUM.z})`}>WEST BEACH</text>
+   <text x={WEST_BEACH_LABEL_X} y={STADIUM.z} textAnchor="middle" fontSize={localMap?9:11} fill="#76583a" fontWeight="700" transform={`rotate(-90 ${WEST_BEACH_LABEL_X} ${STADIUM.z})`}>WEST BEACH</text>
   </g>}
   {placeLabels.map(({id,label,point,dx,dy,width})=>{const lab=L?.byId[id],lx=lab?lab.x:point.x+dx,lz=lab?lab.z:point.z+dy,lw=lab?lab.w:width,lh=lab?lab.h:14;
    return <g key={id} {...destination(id,id==='coaches'?'Coaches Centre':id==='cay'?'Coral Cay':id==='museum'?'History Museum':id==='shop'?'Kit Shop':id==='stadium'?'DRIP FC Stadium':'Arcade')}>
