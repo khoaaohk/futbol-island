@@ -33,7 +33,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {STORE_CATALOG,PARTNER_LABEL,storeById,type Store} from './storeCatalog';
 import {drawBoot,drawJersey,createBallSpinner} from './itemArt';
-import {STADIUM_GATE} from '../westParkLayout';
+import {STADIUM_GATE,STADIUM_PLAZA} from '../westParkLayout';
 import {westGround} from '../westElevation';
 import {storePanel} from './storePanelState';
 
@@ -43,13 +43,13 @@ export const STORE_BAY={width:7,height:4.4,depth:.6,awning:1.1} as const;
 export const STORE_REACH=3.2;
 export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;width?:number;height?:number};
 
-/** The TEMPORARY test mounts (`&lag_stadium2=1&s2_demo=1` only) until S1's facade carries the anchors: either side of today's
- *  main gate on the east side of the bowl, facing east to the arrival spot (the walkthrough's "two stores either side of the
- *  main entrance"). S1 replaces these with its own anchors. */
+/** The TEMPORARY test mounts (`&lag_stadium2=1&s2_demo=1` only) until S1's facade carries the anchors: side by side on the
+ *  north edge of today's Plaza east of the gate, facing south (yaw PI) into the open paving, clear of the gate's props.
+ *  S1 replaces these with its own anchors (contractMounts). */
 export function demoMounts():StoreFrontMount[]{
- const x=STADIUM_GATE.x+11,yaw=Math.PI/2,off=STADIUM_GATE.halfWidth+7.5,zn=STADIUM_GATE.z-off,zs=STADIUM_GATE.z+off;
+ const z=STADIUM_PLAZA.minZ+3.5,yaw=Math.PI,xa=STADIUM_GATE.x+22,xb=xa+10;
  // the walkway's world height at each front (the west terrace is 4.2 m up with elevation on): one height source, never added twice
- return [{store:'club-shop',x,y:westGround(x,zn),z:zn,yaw},{store:'matchday-store',x,y:westGround(x,zs),z:zs,yaw}];
+ return [{store:'club-shop',x:xa,y:westGround(xa,z),z,yaw},{store:'matchday-store',x:xb,y:westGround(xb,z),z,yaw}];
 }
 /** The default anchors on the new west land (LAYOUT-CONTRACT v1.3 store bands; terrace y 4.2). For S1 / the merge, not used yet. */
 export function contractMounts():StoreFrontMount[]{
@@ -66,13 +66,14 @@ const SIGN=(i:number):Rect=>({x:storeCol(i),y:40,w:512,h:128});
 const PARTNER=(i:number):Rect=>({x:storeCol(i),y:176,w:256,h:128});
 const CARD=(i:number,k:number):Rect=>({x:storeCol(i)+k*170,y:312,w:168,h:232});
 
-function paintAtlas(stores:readonly Store[]):{canvas:HTMLCanvasElement;swatch:Map<string,number>}{
+function paintAtlas(stores:readonly Store[]):{canvas:HTMLCanvasElement;swatch:Map<string,number>;jobs:(()=>void)[]}{
  const canvas=document.createElement('canvas');canvas.width=A;canvas.height=A;const g=canvas.getContext('2d')!;
  g.fillStyle=CREAM;g.fillRect(0,0,A,A);
  const swatch=new Map<string,number>(),cols=[...BASE_SWATCHES];for(const s of stores)for(const c of [s.sign.ground,s.sign.ink])if(!cols.includes(c))cols.push(c);
  cols.slice(0,SW).forEach((c,k)=>{g.fillStyle=c;g.fillRect(k*SW,0,SW,SW);swatch.set(c,k);});
  const font=(px:number)=>`800 ${px}px ${getComputedStyle(document.body).getPropertyValue('--font-body').trim()||'Arial'}, Arial, sans-serif`;
- stores.forEach((s,i)=>{
+ const jobs:(()=>void)[]=[];
+ stores.forEach((s,i)=>jobs.push(()=>{
   // the store sign: its own colours, a rounded panel (a different frame shape from the stadium fascia)
   const r=SIGN(i);g.fillStyle=s.sign.ground;g.fillRect(r.x,r.y,r.w,r.h);g.fillStyle=s.sign.ink;g.textAlign='center';g.textBaseline='middle';
   let px=78;g.font=font(px);while(g.measureText(s.name).width>r.w-48&&px>30){px-=4;g.font=font(px);}g.fillText(s.name,r.x+r.w/2,r.y+r.h/2+4);
@@ -80,7 +81,8 @@ function paintAtlas(stores:readonly Store[]):{canvas:HTMLCanvasElement;swatch:Ma
   const p=PARTNER(i);g.fillStyle='#e8dfcc';g.fillRect(p.x,p.y,p.w,p.h);g.setLineDash([14,10]);g.lineWidth=6;g.strokeStyle='#33474c';g.strokeRect(p.x+12,p.y+12,p.w-24,p.h-24);g.setLineDash([]);
   g.fillStyle='#33474c';g.font=font(30);g.fillText(PARTNER_LABEL,p.x+p.w/2,p.y+p.h/2+2);
   // the window cards: each item on a cream card with its name
-  s.window.forEach((id,k)=>{const it=s.items.find(x=>x.id===id)!,c=CARD(i,k);g.fillStyle='#fbf7ee';g.fillRect(c.x,c.y,c.w,c.h);
+  }));
+ stores.forEach((s,i)=>s.window.forEach((id,k)=>jobs.push(()=>{const it=s.items.find(x=>x.id===id)!,c=CARD(i,k);g.fillStyle='#fbf7ee';g.fillRect(c.x,c.y,c.w,c.h);
    const art=document.createElement('canvas');art.width=c.w-16;art.height=c.h-64;const ag=art.getContext('2d')!;
    if(it.kind==='jersey')drawJersey(ag,it.asset,art.width,art.height);
    else if(it.kind==='ball'){const sp=createBallSpinner(it.asset,Math.min(art.width,art.height)-12),b=document.createElement('canvas');b.width=b.height=sp.size;sp.draw(b.getContext('2d')!,.7);ag.drawImage(b,(art.width-sp.size)/2,(art.height-sp.size)/2);b.width=b.height=1;}
@@ -89,9 +91,8 @@ function paintAtlas(stores:readonly Store[]):{canvas:HTMLCanvasElement;swatch:Ma
    g.fillStyle=INK;g.font=font(19);g.textAlign='center';const words=it.name.split(' ');let line='',y=c.y+c.h-38;const lines:string[]=[];
    for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>c.w-14&&line){lines.push(line);line=w;}else line=t;}lines.push(line);
    lines.slice(-2).forEach((l,n)=>g.fillText(l,c.x+c.w/2,y+(lines.length>1?n*21:10)));
-  });
- });
- return {canvas,swatch};
+  })));
+ return {canvas,swatch,jobs};
 }
 
 // --- the geometry --------------------------------------------------------------------------------------------------------
@@ -149,15 +150,16 @@ export type StoreFrontsUpdate={x:number;z:number;onFoot:boolean;canEnter:boolean
 export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void}){
  const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));
  const spots=mounts.map(m=>({m,fx:m.x+Math.sin(m.yaw)*1.8,fz:m.z-Math.cos(m.yaw)*1.8,ax:m.x+Math.sin(m.yaw)*1.2,az:m.z-Math.cos(m.yaw)*1.2,ay:m.y+2.4}));
- let tries=0,timer:ReturnType<typeof setTimeout>|0=0,sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
+ let jobs:(()=>void)[]|null=null,atlas:HTMLCanvasElement|null=null,tries=0,timer:ReturnType<typeof setTimeout>|0=0,sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
  let stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null;
  const timings:Record<string,number>={};
  const anchor=new T.Vector3(),R2=STORE_REACH*STORE_REACH;
  const unsub=storePanel.subscribe(()=>{if(storePanel.get())opts.onOpen?.();});
  // paced preparation: one step per animation frame (research 0.9 rule 2: uploads and first-use draws spread over calm frames)
  const tick=()=>{raf=0;if(gone)return;const t0=performance.now();
-  if(step===0){stores=STORE_CATALOG.stores.filter(s=>mounts.some(m=>m.store===s.id));const a=paintAtlas(stores);swatch=a.swatch;
-   map=new T.CanvasTexture(a.canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=1;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.name='s2-store-atlas';}
+  if(step===0){if(!jobs){stores=STORE_CATALOG.stores.filter(s=>mounts.some(m=>m.store===s.id));const a=paintAtlas(stores);swatch=a.swatch;jobs=a.jobs;atlas=a.canvas;}
+   const job=jobs.shift();if(job){job();timings['paint'+jobs.length]=+(performance.now()-t0).toFixed(1);raf=requestAnimationFrame(tick);return;}/* one sign / card per frame */
+   map=new T.CanvasTexture(atlas!);map.colorSpace=T.SRGBColorSpace;map.anisotropy=1;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.name='s2-store-atlas';}
   else if(step===1){const parts:T.BufferGeometry[]=[];for(const m of mounts){const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildFront(m,stores[i],i,swatch));}
    geo=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());geo.computeBoundingSphere();}
   else if(step===2){const src=linkedTexturedMaterial(scene,renderer);
