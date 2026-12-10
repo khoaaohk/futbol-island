@@ -30,7 +30,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.deepEqual(J(S.S2_COAST_WEST),[[-265,158],[-345,160],[-402,135],[-420,60],[-420,-110],[-412,-188],[-370,-225],[-290,-228]]);
   assert.deepEqual(J(S.S2_RAIL_WEST),[[-270,-206],[-335,-205],[-378,-192],[-400,-160],[-404,-110],[-403,-50],[-402,20],[-396,75],[-372,115],[-325,138],[-265,140]]);
   assert.deepEqual({...S.S2_WEST_STATION},{x:-401.5,z:-53.5,towardX:-370,towardZ:-53.5});
-  assert.equal(S.S2_STAIR_Z,-42);assert.equal(S.S2_WEST_REGION_MIN_X,-500);
+  assert.equal(S.S2_STAIR_Z,-42);assert.deepEqual({...S.S2_WEST_GATE},{x:-370,z:-53.5,y:4.2,halfWidth:5});assert.deepEqual(J(S.S2_GATE_WALK),{path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]],half:3});assert.equal(S.S2_WEST_GATE.x,S.S2_STADIUM.x-S.S2_STADIUM.bowlW/2);assert.equal(S.S2_WEST_REGION_MIN_X,-500);
   // derived: the bowl fits the allowed area with the stated growth margin; the forecourt touches its east edge; the stores' bands lie inside it
   const A=S.S2_ALLOWED,B=S.S2_STADIUM,F=S.S2_FORECOURT;assert.equal((A.w-B.bowlW)/2,15);assert.equal((A.d-B.bowlL)/2,14);assert.equal(A.x+A.w/2,F.minX);assert.equal(F.maxX-F.minX,60);assert.equal((F.minZ+F.maxZ)/2,B.z);
   assert.equal(A.x,B.x);assert.equal(A.z,B.z);
@@ -59,16 +59,20 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   let minR=Infinity,minA=Infinity,minC=Infinity,dev=0;for(let i=0;i<n;i++){const a=(i-3+n)%n,b=(i+3)%n,ax=X[a],az=Z[a],bx=X[i],bz=Z[i],cx=X[b],cz=Z[b];
    const l1=Math.hypot(bx-ax,bz-az),l2=Math.hypot(cx-bx,cz-bz),l3=Math.hypot(cx-ax,cz-az),cr=Math.abs((bx-ax)*(cz-az)-(bz-az)*(cx-ax));if(bx< -150)minR=Math.min(minR,l1*l2*l3/(2*cr||1e-9));
    if(bx< -150){minA=Math.min(minA,rr(bx,bz,A));minC=Math.min(minC,SH.distanceToShore(bx,bz));}
-   if(bx> -170){const h=TTo.trackNearest(bx,bz,3);dev=Math.max(dev,h?h.d??Math.hypot(h.x-bx,h.z-bz):9);}}
+   if(bx> -170){const h=TTo.trackNearest(bx,bz,3);dev=Math.max(dev,h?Math.abs(h.d):9);}}
   assert.ok(minR>=40,'smallest west curve '+minR.toFixed(1));assert.ok(minA>=15,'line to allowed area '+minA.toFixed(1));assert.ok(minC>=15,'line to coast '+minC.toFixed(1));assert.ok(dev<1,'line east of x -170 moved '+dev.toFixed(2));
   const w=TT.TRAIN_STATIONS.find(s=>s.id==='west'),p=TT.trackAt(w.s);assert.ok(Math.hypot(p.x-S.S2_WEST_STATION.x,p.z-S.S2_WEST_STATION.z)<2,'West station on the new straight');
   const tw=TT.trackAt(w.s),nx=tw.tz*w.side,nz=-tw.tx*w.side;assert.ok(nx>.9,'platform faces east (the stadium)');
   for(const c of TT.TRAIN_CROSSINGS){const q=TT.trackAt(c.s);assert.ok(!(q.x>=F.minX-20&&q.x<=F.maxX+20&&q.z>=F.minZ-20&&q.z<=F.maxZ+20),'no crossing at the forecourt: '+c.id);}
   for(const [id,[x,z]] of Object.entries(S.S2_CROSSINGS)){const c=TT.TRAIN_CROSSINGS.find(k=>k.id===id),q=TT.trackAt(c.s);assert.ok(Math.hypot(q.x-x,q.z-z)<3,id+' on the new line');}
+  {const W=S.S2_GATE_WALK.path;for(let k=0;k<W.length-1;k++)for(let t=0;t<=1;t+=.05){const x=W[k][0]+(W[k+1][0]-W[k][0])*t,z=W[k][1]+(W[k+1][1]-W[k][1])*t,h=TT.trackNearest(x,z,30);assert.ok(!h||Math.abs(h.d)>=4.5,'gate walk keeps off the line at ('+x.toFixed(1)+', '+z.toFixed(1)+')');assert.ok(SH.onIsland(x,z));}
+   assert.ok(WE.onWestTerrace(-383+.5,-42)||WE.onWestStair(-383,-42),'stair top on the terrace');assert.ok(WE.onWestTerrace(S.S2_WEST_GATE.x,S.S2_WEST_GATE.z));assert.ok(WE.onWestStair(-388,-42),'the stair is where the walk says');}
   const pond=WP.PARK_POND;let pm=Infinity;for(let a=0;a<360;a++){const t=a*Math.PI/180;pm=Math.min(pm,rr(pond.x+Math.cos(t)*pond.rx*(1+WP.POND_LOBE_MAX),pond.z+Math.sin(t)*pond.rz*(1+WP.POND_LOBE_MAX),A));}assert.ok(pm-WP.POND_RIM>=20,'pond rim to allowed area '+(pm-WP.POND_RIM).toFixed(1));
  });
  await ok('switch ON: the sea side moved off the new land (fishing casts on the shore, buoys + sea life in open water, beach dress on the sand)',()=>{
   const FS=on('lib/town/fishing/fishSpots.ts').FISH_SPOTS,LM=on('lib/town/landmass.ts');
+  {const FO=off('lib/town/fishing/fishSpots.ts').FISH_SPOTS,LMo=off('lib/town/landmass.ts'),SHo2=off('lib/town/shoreline.ts');FS.forEach((f,i)=>{const o=FO[i];if(LMo.onLand(o.buoy.x,o.buoy.z))return;
+   assert.ok(!LM.onLand(f.buoy.x,f.buoy.z),f.id+' buoy stays in water');const a=SHo2.distanceToShore(o.x,o.z),b=SH.distanceToShore(f.x,f.z);assert.ok(b<=Math.max(6,a+.5),f.id+' cast '+b.toFixed(1)+' m from the shore (switch off '+a.toFixed(1)+')');});}
   for(const id of ['west-cove','north-point']){const s=FS.find(f=>f.id===id);assert.ok(SH.onIsland(s.x,s.z)&&SH.distanceToShore(s.x,s.z)<6,id+' cast on the shore ('+SH.distanceToShore(s.x,s.z).toFixed(1)+' m)');assert.ok(!LM.onLand(s.buoy.x,s.buoy.z)&&SH.distanceToShore(s.buoy.x,s.buoy.z)>=15,id+' buoy in open water ('+SH.distanceToShore(s.buoy.x,s.buoy.z).toFixed(1)+' m)');}
   // every sea-life loop (whales, rays, zone life) that is clear of land with the switch off stays clear of the new land with it on
   const SLo=off('lib/town/seaLifeAreas.ts'),LMo=off('lib/town/landmass.ts');

@@ -180,9 +180,9 @@ export const FISH_SPOTS:(FishSpot&{id:SpotId})[]=[
  // ≈ the shore's 4.0. Appended after the pond, so every older index (and the signature waves' SHORE_SPOTS slices) holds.
  {id:'north-point',name:'North Point',...(S2F?{x:S2F.S2_SEA.northPoint.x,z:S2F.S2_SEA.northPoint.z,buoy:{...S2F.S2_SEA.northPoint.buoy}}:{x:-306.5,z:-171.9,buoy:{x:-328.6,z:-183.6}}),
   reef:'point-boulders',weights:{},story:'A rocky point on the island’s north-west corner, past the DRIP FC Stadium’s north stand. Cold, clear water swirls round the rocks, where big-headed cabezon and long-lived rockfish hide.'},
- {id:'stadium-rocks',name:'Stadium Rocks',x:-211.6,z:-213.8,buoy:{x:-215.1,z:-238.5},
+ {id:'stadium-rocks',name:'Stadium Rocks',...(S2F?{x:S2F.S2_SEA.stadiumRocks.x,z:S2F.S2_SEA.stadiumRocks.z,buoy:{...S2F.S2_SEA.stadiumRocks.buoy}}:{x:-211.6,z:-213.8,buoy:{x:-215.1,z:-238.5}}),
   reef:'kelp-edge',weights:{},story:'Rocks on the north shore, straight out from the DRIP FC Stadium, where a kelp forest sways at the edge of deeper water. Kelp bass and sheephead patrol the fronds, and a king salmon sometimes cruises past.'},
- {id:'sunset-shoals',name:'Sunset Shoals',x:-290.5,z:95.9,buoy:{x:-309.2,z:112.4},
+ {id:'sunset-shoals',name:'Sunset Shoals',...(S2F?{x:S2F.S2_SEA.sunsetShoals.x,z:S2F.S2_SEA.sunsetShoals.z,buoy:{...S2F.S2_SEA.sunsetShoals.buoy}}:{x:-290.5,z:95.9,buoy:{x:-309.2,z:112.4}}),
   reef:'sunset-sand',weights:{},story:'Shallow sandy shoals on the south-west shore, south of the stadium, where the sun sets over the sea. Flatfish lie hidden in the sand, crabs scuttle about, and leopard sharks glide over the shallows.'},
 ];
 

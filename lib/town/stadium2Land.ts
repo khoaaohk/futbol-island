@@ -29,6 +29,13 @@ export const S2_WEST_STATION={x:-401.5,z:-53.5,towardX:-370,towardZ:-53.5} as co
 export const S2_STATION_PIN={x:-396.5,z:-53.5,w:13,d:36} as const;
 /** The station stair's z (off the terrace's west edge, today's +11.5 m offset from the station). */
 export const S2_STAIR_Z=-42;
+/** The WEST GATE (owner, Dec 10 2026: "yes add the west gate"): the sixth way in (Gates A-D at the corners, the Main Entrance east, this
+ *  one), free to walk through, centred on the bowl's west face, y 4.2 (terrace). stadium-S1 builds the gate; stadium-land owns the ground. */
+export const S2_WEST_GATE={x:-370,z:-53.5,y:4.2,halfWidth:5} as const;
+/** The walk from West station to the West Gate (world x, z; half width m): platform (east of the line, y 0.55) -> the stair's foot
+ *  (-392,-42, y ~0) -> its top (-383,-42, y 4.2) -> along the terrace -> the gate. It never crosses the line (the platform is on the
+ *  line's east side). The strip (+ half) stays free of props, colliders and trees. */
+export const S2_GATE_WALK={path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]] as readonly (readonly [number,number])[],half:3} as const;
 /** Footpath crossings that move with the line (id -> the path point the crossing centres on). */
 export const S2_CROSSINGS:Readonly<Record<string,readonly [number,number]>>={'west-beach':[-403,-95],'park-west-trail':[-402,5],'park-south-west-trail':[-300,140]};
 /** The chunk region 'west' (world.ts region hiding) reaches this far west with the switch on. */
@@ -36,6 +43,7 @@ export const S2_WEST_REGION_MIN_X=-500;
 /** Sea-side moves (old -> new). */
 export const S2_SEA={
  westCove:{x:-418,z:24,buoy:{x:-445,z:24}},northPoint:{x:-402.7,z:-199.4,buoy:{x:-423.1,z:-213.9}},
+ sunsetShoals:{x:-375.6,z:147.7,buoy:{x:-384.5,z:171.1}}/* was inland: the south-west coast moved ~60 m out */,stadiumRocks:{x:-217,z:-217.9,buoy:{x:-215.6,z:-242.6}}/* the north coast's curve shifted: the cast stood 8.8 m inland */,
  seaArea:{x:-470,z:-30,radius:150},whale:[-466,-62] as const,raySting:[-446,-150] as const,rayEagle:[-230,185] as const/* the south coast moved ~31 m south at x -230 */,
  beachScatter:[-424.5,-78,-410.5,10] as const,
 } as const;

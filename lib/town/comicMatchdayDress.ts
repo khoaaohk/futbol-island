@@ -180,7 +180,12 @@ export const WEST_WALL:MatchdayDef={id:'west-wall',density:.7,floor:0,wallY:.75,
   // --- the south-west corner
   arc('ballstore',2.9),arc('ivy',7.4,2.6,2.3),arc('posterHung',14.8,1,1),arc('posterHung',17,3,0),arc('block',19.6,3,0),arc('pipe',25,3.0),arc('ivy',29,3,1.9),
  ]};
-export const COMIC_MATCHDAY:readonly MatchdayDef[]=[STADIUM_APPROACH,WEST_STEPS,WEST_WALL];
+/** lag_stadium2 (Dec 10 2026, stadium-land; LAYOUT-CONTRACT.md): West station's stair moved with the line ((-285,-18.5) -> (-383,-42)):
+ *  the stair-top dressing moves with it; the west wall's bay-by-bay dressing was laid out for the old wall (x -289) and the old station
+ *  house, so it is left off the new wall (a plain wall) until the stadium's dressing pass. Switch off: the three sets above. */
+const S2D=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
+const shiftDef=(d:MatchdayDef,dx:number,dz:number):MatchdayDef=>({...d,box:[d.box[0]+dx,d.box[1]+dx,d.box[2]+dz,d.box[3]+dz],rows:d.rows.map(r=>{const c=[...r] as unknown as unknown[];c[1]=(c[1] as number)+dx;c[2]=(c[2] as number)+dz;return c as unknown as MatchdayRow;})});
+export const COMIC_MATCHDAY:readonly MatchdayDef[]=S2D?[STADIUM_APPROACH,shiftDef(WEST_STEPS,-98,S2D.S2_STAIR_Z+18.5)]:[STADIUM_APPROACH,WEST_STEPS,WEST_WALL];
 
 /** Draws the matchday signs atlas (our own wording; the signs teach). Canvas calls kept to the plain 2D set. */
 export function drawMatchdaySigns(ctx:CanvasRenderingContext2D){const A=M.MATCH_ATLAS,W=MATCHDAY_WORDS,TEAL=C.teal,GOLD=C.gold,CREAM='#fdfaf0',INK='#2c2433',RED=C.red;

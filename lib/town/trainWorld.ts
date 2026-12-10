@@ -618,7 +618,7 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
  /** The catenary mesh (wire + thin arms) in vertex colours, with the near-camera fade (see the catenary section above). */
  function buildCatenary(){
   const pos:number[]=[],nor:number[]=[],col:number[]=[],wire:number[]=[],tmp=new T.Color(),up=skyOn()&&!comic;
-  for(const [g,c] of [[catWire,C.wire],[catArm,C.pole]] as const){tmp.set(c);pos.push(...g.p);nor.push(...g.n);for(let k=0;k<g.p.length;k+=3){col.push(tmp.r,tmp.g,tmp.b);wire.push(g===catWire?1:0);}}
+  for(const [g,c] of [[catWire,C.wire],[catArm,C.pole]] as const){tmp.set(c);/* stadium2-land (Dec 10 2026): element loops, not push(...g.p): the switch-on line's longer wire overflowed the call stack (argument spread over ~10^5 numbers; JavaScriptCore caps arguments lower still). Same arrays. */for(let k=0;k<g.p.length;k++)pos.push(g.p[k]);for(let k=0;k<g.n.length;k++)nor.push(g.n[k]);for(let k=0;k<g.p.length;k+=3){col.push(tmp.r,tmp.g,tmp.b);wire.push(g===catWire?1:0);}}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
   if(comic){tmp.set(C.wire);const join=(a:number[],b:number[])=>{const o=new Float32Array(a.length+b.length);o.set(a);o.set(b,a.length);return o;},wc=new Float32Array(cw.p.length);for(let k=0;k<wc.length;k+=3){wc[k]=tmp.r;wc[k+1]=tmp.g;wc[k+2]=tmp.b;}
    const cc=new Float32Array(col.length+wc.length);cc.set(col);cc.set(wc,col.length);
