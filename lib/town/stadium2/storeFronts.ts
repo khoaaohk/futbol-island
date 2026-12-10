@@ -125,6 +125,8 @@ function linkedTexturedMaterial(scene:T.Object3D,renderer:T.WebGLRenderer):T.Mat
   const m=mesh.material as T.MeshStandardMaterial&T.MeshLambertMaterial;if(!m||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)||m.type!=='MeshStandardMaterial'&&m.type!=='MeshLambertMaterial')return;
   if(!m.map||m.vertexColors||m.transparent||m.alphaTest>0||m.alphaMap||m.normalMap||m.bumpMap||m.emissiveMap||m.aoMap||m.lightMap||m.envMap||(m as T.MeshStandardMaterial).roughnessMap||(m as T.MeshStandardMaterial).metalnessMap||m.displacementMap||m.side!==T.FrontSide||m.flatShading||m.wireframe)return;
   if(mesh.geometry.attributes.color||mesh.geometry.attributes.uv1||mesh.geometry.morphAttributes.position)return;
+  // a plain island material only: no shader patch of its own (the ocean / sponsor / ground patches hide, fade or tint by region)
+  if(m.onBeforeCompile!==T.Material.prototype.onBeforeCompile||m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey||m.defines&&Object.keys(m.defines).length)return;
   if(!props.get(m).currentProgram)return;// not linked yet: a clone would compile
   best=m;});
  return best;
@@ -136,7 +138,7 @@ export type StoreFrontsUpdate={x:number;z:number;onFoot:boolean;canEnter:boolean
 export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void}){
  const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));
  const spots=mounts.map(m=>({m,fx:m.x+Math.sin(m.yaw)*1.8,fz:m.z+Math.cos(m.yaw)*1.8,ax:m.x+Math.sin(m.yaw)*1.2,az:m.z+Math.cos(m.yaw)*1.2,ay:m.y+2.4}));
- let mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
+ let sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
  let stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null;
  const timings:Record<string,number>={};
  const anchor=new T.Vector3(),R2=STORE_REACH*STORE_REACH;
@@ -148,7 +150,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   else if(step===1){const parts:T.BufferGeometry[]=[];for(const m of mounts){const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildFront(m,stores[i],i,swatch));}
    geo=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());geo.computeBoundingSphere();}
   else if(step===2){const src=linkedTexturedMaterial(scene,renderer);
-   if(src){const c=src.clone() as T.MeshStandardMaterial;c.onBeforeCompile=src.onBeforeCompile;c.customProgramCacheKey=src.customProgramCacheKey;c.map=map;c.color.set('#ffffff');
+   if(src){const c=src.clone() as T.MeshStandardMaterial;c.map=map;map!.colorSpace=(src as T.MeshStandardMaterial).map!.colorSpace;sourceName=(src as T.MeshStandardMaterial).map!.name||src.type;c.color.set('#ffffff');
     if('emissive' in c)(c as T.MeshStandardMaterial).emissive.set('#000000');c.name='s2-store-fronts';material=c;}
    else{fallback=true;material=new T.MeshLambertMaterial({map});material.name='s2-store-fronts-fallback';}
    renderer.initTexture(map!);}
@@ -159,7 +161,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   get ready(){return !!mesh;},
   get near(){return near?.m.store??null;},
   /** Harness / hand-back numbers: triangles, draws, the atlas, whether the program had to be new. */
-  counts(){const tris=geo?(geo.index?geo.index.count:geo.attributes.position.count)/3:0;return {fronts:mounts.length,triangles:tris,draws:mesh?1:0,atlas:map?A+'x'+A:null,fallback,material:material?.type??null,timings:{...timings}};},
+  counts(){const tris=geo?(geo.index?geo.index.count:geo.attributes.position.count)/3:0;return {fronts:mounts.length,triangles:tris,draws:mesh?1:0,atlas:map?A+'x'+A:null,fallback,material:material?.type??null,source:sourceName,timings:{...timings}};},
   update(c:StoreFrontsUpdate):{key:string;distance:number}|null{
    if(!mesh){return null;}
    near=null;let best=R2;
