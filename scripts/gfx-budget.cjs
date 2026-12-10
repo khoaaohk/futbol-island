@@ -82,6 +82,16 @@ if(process.env.GFX_VIEWS==='edge'){const CC=load('lib/town/coralCay.ts'),SI=load
  const SB=SI.SANDBAR_PATH,near=p=>cs.reduce((m,q)=>Math.min(m,Math.hypot(q.outer.x-p.x,q.outer.z-p.z)),1e9),k=SB.findIndex(p=>near(p)<1.5),j=k<0?2:k,p=SB[j],q=SB[Math.min(SB.length-1,j+1)],tl=Math.hypot(q.x-p.x,q.z-p.z)||1,nx=(q.z-p.z)/tl,nz=-(q.x-p.x)/tl,w=SI.sandbarHalfWidth(p.s);
  for(const sgn of [1,-1])VIEWS.push({id:'corner-bar-'+(sgn>0?'a':'b'),note:'where the sandbar runs onto Coral Cay, at the inside corner',x:p.x+nx*sgn*(w+.5),z:p.z+nz*sgn*(w+.5),yaw:0});
  VIEWS.push({id:'corner-konbini',note:'the cove by the Coral Cay konbini',x:CC.CAY_KONBINI.x-14,z:CC.CAY_KONBINI.front+14,yaw:0});}
+// stadium-S1 (Dec 10 2026): GFX_VIEWS=stadium2, the plan's standard viewpoints round the NEW stadium (stadium2Land.ts contract numbers; run
+// with GFX_QUERY='&lag_stadium2=1&s1_platform=1' for the switch-on column, without for off): plaza arrival, the forecourt facing the
+// main entrance, the lower (ground) concourse, pitch-side, the West Gate (the station side), and from the air (GFX_FLY on 'air').
+if(process.env.GFX_VIEWS==='stadium2'){const S2=load('lib/town/stadium2Land.ts'),c=S2.S2_STADIUM;
+ VIEWS.splice(0,VIEWS.length,
+  {id:'plaza',note:'map arrival on the forecourt, facing the gate',x:S2.S2_ARRIVAL.x,z:S2.S2_ARRIVAL.z,yaw:S2.S2_ARRIVAL.yaw},
+  {id:'forecourt',note:'forecourt, 14 m from the main entrance',x:c.x+c.bowlW/2+14,z:c.z,yaw:-Math.PI/2},
+  {id:'concourse',note:'east ground concourse under the stands',x:c.x+59,z:c.z+20,yaw:0},
+  {id:'pitchside',note:'pitch side, east touchline, facing the pitch',x:c.x+36,z:c.z,yaw:-Math.PI/2},
+  {id:'westgate',note:'inside the West Gate, facing the pitch (the station side)',x:c.x-70,z:c.z,yaw:Math.PI/2});}
 // GFX_ONLY=id,id keeps those views; GFX_FLY=<m> arrives at the first kept view on the jetpack at that height (no teleport after:
 // the high camera, where the clear water window is off) and measures only that view.
 if(process.env.GFX_ONLY){const keep=process.env.GFX_ONLY.split(',');VIEWS.splice(0,VIEWS.length,...VIEWS.filter(v=>keep.includes(v.id)));}
@@ -92,9 +102,9 @@ const median=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  // GFX_VIEWPORT=desktop (Nov 23 2026, Island Line): a 1440x900 desktop window instead of the phone.
- const DESKTOP=process.env.GFX_VIEWPORT==='desktop';
- const DPR=Number(process.env.GFX_DPR||1);// GFX_DPR=2: sharper shots for close-up crops (the counts are the same)
- const ctx=await browser.newContext(DESKTOP?{viewport:{width:1440,height:900},deviceScaleFactor:DPR}:{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:DPR});
+ const DESKTOP=process.env.GFX_VIEWPORT==='desktop',XS=process.env.GFX_VIEWPORT==='xs';// xs (stadium-S1): the iPhone XS profile, 375x812 @3 (counts only: SwiftShader)
+ const DPR=Number(process.env.GFX_DPR||(XS?3:1));// GFX_DPR=2: sharper shots for close-up crops (the counts are the same)
+ const ctx=await browser.newContext(DESKTOP?{viewport:{width:1440,height:900},deviceScaleFactor:DPR}:{viewport:XS?{width:375,height:812}:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:DPR,...(XS?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.7 Mobile/15E148 Safari/604.1'}:{})});
  const page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>errors.push('pageerror: '+e.message.slice(0,300)));
  await page.addInitScript(({x,z,time,seed,noTrain,saver,noCafe,fly,yaw})=>{
@@ -107,7 +117,8 @@ const median=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:
   sessionStorage.setItem('fi2-arcade-departure-v1',JSON.stringify(fly?{version:1,x,z,yaw,ride:'jetpack',flightHeight:fly}:{version:1,x,z,yaw:0,ride:'walk',flightHeight:0}));
   if(seed){let s=20261117;Math.random=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
  },{x:VIEWS[0].x,z:VIEWS[0].z,time:TIME,seed:SEED,noTrain:NO_TRAIN,saver:SAVER,noCafe:NO_CAFE,fly:FLY,yaw:VIEWS[0].yaw||0});
- await page.goto(BASE+'/play?from=arcade',{timeout:240000});
+ const net=[];page.on('request',q=>net.push(q.url()));
+ await page.goto(BASE+'/play?from=arcade'+(process.env.GFX_QUERY||''),{timeout:240000});
  await page.waitForFunction(()=>window.__fi2&&window.__fi2.renderer&&window.__fi2.heat&&window.__fi2.water&&!document.querySelector('[data-island-return-loading]'),null,{timeout:240000});
  // GFX_NO_PASSENGERS=1 (Nov 24 2026, Gameplay 3 A/B): the train passengers never update, so their instanced mesh is never built (0 draws)
  if(process.env.GFX_NO_PASSENGERS==='1')await page.evaluate(()=>{const p=window.__fi2.trainPassengers;if(p)p.update=()=>{};});
@@ -155,7 +166,7 @@ const median=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:
  console.log('|---|---|---|---|---|---|---|---|---|---|');
  for(const v of VIEWS)if(v.cw)console.log(`clear window at ${v.id}: strength ${v.cw.strength}, ocean blended ${v.cw.open}`);
  for(const o of out)console.log(`| ${o.view} | ${o.calls} (${o.callsMin}-${o.callsMax}) | ${o.triangles} | ${o.programs} | ${o.textures} | ${o.geometries} | ${o.renderMs} | ${o.phase}${o.reached?'':' (swim NOT reached)'} | ${o.oceanBlended?'yes':'no'} | ${o.frames} |`);
- if(process.env.GFX_JSON)fs.writeFileSync(process.env.GFX_JSON,JSON.stringify({base:BASE,tier:TIER,time:TIME,views:out},null,1));
+ if(process.env.GFX_JSON)fs.writeFileSync(process.env.GFX_JSON,JSON.stringify({base:BASE,tier:TIER,time:TIME,views:out,net},null,1));
  if(errors.length){console.log('page errors:');for(const e of errors.slice(0,5))console.log('  '+e);}
  if(out.some(o=>o.frames<FRAMES/2)){console.log('FAIL: too few frames at a viewpoint');process.exit(1);}
 })().catch(e=>{console.error(e);process.exit(1);});

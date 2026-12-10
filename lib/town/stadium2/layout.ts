@@ -72,6 +72,11 @@ export const S2_PARAMS={
  allowed:{...S2_ALLOWED},
  /** far tiers / crowd LOD: beyond this the side meshes draw their shell only */
  lodFar:230,
+ /** F3 (owner Dec 10): the stadium's own budget caps (plan section 5: fixed <= 130k triangles, crowd <= 40k, <= +6 draws, 0 new programs,
+  *  0 new see-through area, <= 1 atlas (4 MB), geometry <= +6 MB). tests/stadium2-layout.cjs fails a build that exceeds them; the whole-frame
+  *  GL caps per view (scripts/gfx-budget.cjs GFX_VIEWS=stadium2) are measured against `frame`. */
+ budget:{fixedTris:130000,crowdTris:40000,outsideTris:60000,draws:7,newPrograms:0,transparentM2:0,atlasMB:4,geometryMB:6,
+  frame:{plaza:{tris:180000,draws:80},inside:{tris:160000,draws:80}}},
 };
 export type S2Params=typeof S2_PARAMS;
 let P:S2Params=S2_PARAMS;

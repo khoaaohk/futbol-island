@@ -69,4 +69,12 @@ ok('parametric: moving the centre / base moves every gate, store and collider wi
  const after={g:L.s2Gates(),c:PT.s2Colliders(),s:L.s2Stores()};L.s2Configure(null);
  before.g.forEach((g,i)=>{assert.ok(near(after.g[i].x-g.x,40)&&near(after.g[i].z-g.z,10)&&near(after.g[i].y-g.y,.8));});
  before.c.forEach((c,i)=>assert.ok(near(after.c[i].x-c.x,40)&&near(after.c[i].z-c.z,10)));before.s.forEach((s,i)=>assert.ok(near(after.s[i].sign.y-s.sign.y,.8)));});
+ok('F3 budget caps (layout data): fixed / crowd / OUTSIDE triangles, draws, geometry memory, one atlas, nothing see-through',()=>{
+ const {parts,labels}=PT.s2Parts({platform:true}),B=P.budget,tri=p=>p.kind==='card'?2:12;let fixed=0,crowd=0,outside=0,verts=0;const groups=new Set();
+ for(const p of parts){const t=tri(p);verts+=t*3;groups.add(p.group);if(p.kind==='card')crowd+=t;else fixed+=t;if(p.group==='outer'||(p.group!=='inner'&&!p.far))outside+=t;}
+ const geoMB=verts*9*4/1048576+labels.length*4*8*4/1048576;// position + normal + colour floats per vertex (non-indexed); labels: 4 verts x (pos,nrm,uv)
+ console.log('     tris fixed '+fixed+' crowd '+crowd+' outside '+outside+'; draws '+(groups.size+1)+'; geometry '+geoMB.toFixed(2)+' MB');
+ assert.ok(fixed<=B.fixedTris&&crowd<=B.crowdTris&&outside<=B.outsideTris,'triangles over the caps');assert.ok(groups.size+1<=B.draws,'draws '+(groups.size+1));assert.ok(geoMB<=B.geometryMB,'geometry MB');
+ const src=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');assert.ok(!/transparent\s*:\s*true|opacity\s*:/.test(src),'no blended material in the stadium');
+ assert.equal((src.match(/new T\.CanvasTexture|new T\.Texture\(/g)||[]).length,1,'one atlas (the labels), 512 x 512 = 1 MB');assert.ok(/castShadow=false/.test(src),'F4: no live shadow casters');});
 console.log('stadium2-layout: '+n+' ok');

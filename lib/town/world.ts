@@ -2911,7 +2911,9 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
     for(const o of [...m.meshes,...(m.labels?[m.labels]:[])])town.add(o);(stadiumRoofs.roofs as T.Mesh[]).push(...m.meshes,...(m.labels?[m.labels]:[]));
     for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});
     const roofUpdate=stadiumRoofs.update.bind(stadiumRoofs);stadiumRoofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
-    town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');}}
+    town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');
+    // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
+    m.onView(v=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory;beacon('s2:'+v+(mem?' '+Math.round(mem.usedJSHeapSize/1048576)+'MB':''));});}}
   // Nov 23 2026 (owner: "certain angles, it doesn't show the tracks"): a chunk joins a region only when ALL its geometry lies inside
   // that region's box. Chunks are keyed by their source mesh's ORIGIN cell, and the Island Line's 100 m track chunks reach far
   // outside it (island-chunk-5:4, the South beach line, hid with the Coral Cay box). Anything outside keeps per-object culling.

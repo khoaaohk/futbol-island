@@ -4,7 +4,7 @@
 // (long before the island's build reaches the stadium step, which waits for it in a sliced build).
 // `&s1_platform=1` (with the switch): a flat stand-in platform at the stadium's ground height under the footprint, until the new
 // west land (job stadium-land) exists in this branch.
-import {lagOn} from '@/lib/lagSwitches';
+import {lagOn} from '../lagSwitches';
 type S2=typeof import('./stadium2/mount');
 let mod:S2|null=null,load:Promise<S2|null>|null=null;
 /** True when the new stadium is asked for (default: false). */

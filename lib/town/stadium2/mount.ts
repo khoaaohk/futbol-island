@@ -11,7 +11,7 @@
 // Region hiding: mount() returns the meshes; world.ts puts them in the list its west-region pass shows / hides (like today's roofs).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {s2Params,s2Facade,sideTallBox,sideById,type SideId} from './layout';
+import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,type SideId} from './layout';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
 export * as layout from './layout';
@@ -26,25 +26,38 @@ function pieceGeometry(p:Part):T.BufferGeometry{
   const m=new T.Matrix4().lookAt(a,b,new T.Vector3(0,1,0));m.setPosition(a.clone().add(b).multiplyScalar(.5));g.applyMatrix4(m);return paint(g,p.c);}
  const g=new T.PlaneGeometry(p.w,p.h).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,p.y,p.z);return paint(g,p.c);}
 
+/** F1 (owner Dec 10): ONE state the stadium's draw sets (and later the match, crowd, feed, NPCs, sea life: F7) read. */
+export type StadiumView='away'|'outside'|'inside'|'air';
 export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;colliders:ReturnType<typeof s2Colliders>;
  stats:{triangles:Record<string,number>;near:Record<string,number>;draws:number};
- update:(px:number,py:number,pz:number,cx:number,cy:number,cz:number)=>void;hidden:()=>SideId[]};
+ update:(px:number,py:number,pz:number,cx:number,cy:number,cz:number)=>void;hidden:()=>SideId[];
+ /** the view state now, and a listener for changes (F1/F7 seam) */view:()=>StadiumView;onView:(fn:(v:StadiumView)=>void)=>()=>void;
+ /** F8 seam: one paced warm-up step (compile one mesh's program / upload one geometry or the label texture); true when all done.
+  *  Callable by the travel map, the train approaching the West station and an on-foot distance trigger; one step per calm frame. */
+ prepareStep:(renderer:T.WebGLRenderer,camera:T.Camera,scene:T.Scene)=>boolean;prepareCount:()=>{done:number;total:number};
+ /** M5: everything this chunk made (geometries, the label texture + material; the shared paint is the island's, not ours) */dispose:()=>void};
 
 /** Build the meshes. `paintMaterial`: one of the island's shared vertex-colour paints (world.ts passes it). */
 export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Object3D|null}):Stadium2Mount{
- const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['base','east','west','north','south'];
+ const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['outer','inner','east','west','north','south'];
  const meshes:T.Mesh[]=[],tri:Record<string,number>={},near:Record<string,number>={};
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
   const geos=order.map(pieceGeometry),nearVerts=geos.slice(0,mine.filter(p=>!p.far).length).reduce((s,g)=>s+g.getAttribute('position').count,0);
   const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();merged.computeBoundingBox();
-  const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
-  mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2Group=gid;
+  const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=false;mesh.receiveShadow=true;// F4: no live shadows from the stadium (its shading is baked in the vertex colours)mesh.matrixAutoUpdate=false;mesh.updateMatrix();
+  mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;// M1: counts cached (the arrays are freed after upload: geometryCopies.ts)mesh.userData.s2Group=gid;
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);}
  const labelMesh=buildLabels(labels,o.textures,o.materials);
  // "DRIP FC Stadium": the old gate sign (same mesh, same canvas, Drip FC's own wordmark art) moved onto the new facade, scaled x2
  if(o.gateSign){const f=s2Facade().sign,g=o.gateSign;g.position.set(f.x+.02,f.y,f.z);g.rotation.set(0,s2Facade().yaw,0);g.scale.set(f.w/13,f.h/2.2,1);g.updateMatrix();g.updateMatrixWorld(true);}
  const boxes=(['east','west','north','south'] as SideId[]).map(id=>{const b=sideTallBox(sideById(id));return {id,b,mesh:meshes.find(m=>m.userData.s2Group===id)!,hideT:0};});
- const base=meshes.find(m=>m.userData.s2Group==='base');let hiddenNow:SideId[]=[];
+ const outer=meshes.find(m=>m.userData.s2Group==='outer'),inner=meshes.find(m=>m.userData.s2Group==='inner');let hiddenNow:SideId[]=[],view:StadiumView='away';const viewFns=new Set<(v:StadiumView)=>void>();
+ // F1: inside = past the perimeter's wall line by HYST (in) / back out past it by HYST (out); 'air' by the CAMERA (seated / flying /
+ // train cameras choose by camera, not player); 'away' = the camera far from the bowl. Near any gate both sets stay drawn (no pop).
+ const HYST=1.5,AIR_Y=P.baseY+P.roof.trussTop+12,AWAY=P.lodFar+120,gates=s2Gates();
+ const inBowl=(x:number,z:number,m:number)=>Math.abs(x-P.centre.x)<P.footprint.halfX-m&&Math.abs(z-P.centre.z)<P.footprint.halfZ-m;
+ const nearGate=(x:number,z:number)=>gates.some(g=>Math.hypot(x-g.x,z-g.z)<g.width/2+8);
+ const prepList:(T.Object3D)[]=[...meshes,...(labelMesh?[labelMesh]:[])];let prepped=0;
  const hit=(ax:number,ay:number,az:number,bx:number,by:number,bz:number,b:{x:number;z:number;w:number;d:number;y0:number;y1:number})=>{
   let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-b.d/2],hi=[b.x+b.w/2,b.y1,b.z+b.d/2],A=[ax,ay,az],Dv=[bx-ax,by-ay,bz-az];
   for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],v=(hi[k]-A[k])/Dv[k];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return false;}return true;};
@@ -53,14 +66,26 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    *  a side's tall mesh is not drawn while the camera-to-player line (hips or head) crosses its box, or the player is under it with
    *  the camera above; it comes back 0.35 s after the line is clear (no flicker at the edge). */
   update(px,py,pz,cx,cy,cz){const c=P.centre,dist=Math.hypot(cx-c.x,cz-c.z),far=dist>P.lodFar;hiddenNow=[];
-   const draw=(m:T.Mesh|undefined,on:boolean)=>{if(!m)return;const all=m.geometry.getAttribute('position').count,n=!on?0:far?m.userData.s2Near as number:all;
+   const draw=(m:T.Mesh|undefined,on:boolean)=>{if(!m)return;const all=m.userData.s2All as number,n=!on?0:far?m.userData.s2Near as number:all;
     if(m.geometry.drawRange.count!==n)m.geometry.setDrawRange(0,n===all?Infinity:n);};
-   draw(base,true);
+   const camFar=Math.hypot(cx-P.centre.x,cz-P.centre.z)>AWAY+P.footprint.halfZ;
+   const next:StadiumView=camFar?'away':cy>AIR_Y?'air':view==='inside'?(inBowl(px,pz,-HYST)?'inside':'outside'):(inBowl(px,pz,HYST)?'inside':'outside');
+   if(next!==view){view=next;for(const fn of viewFns)fn(view);}
+   draw(outer,true);draw(inner,view==='inside'||view==='air'||nearGate(px,pz));
    const nearBowl=Math.abs(px-c.x)<P.footprint.halfX+30&&Math.abs(pz-c.z)<P.footprint.halfZ+30,now=performance.now();
    for(const s of boxes){const b=s.b,under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;
     const blocks=nearBowl&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
-    const off=nearBowl&&now-s.hideT<350;if(off)hiddenNow.push(s.id);draw(s.mesh,!off);}
-  }};
+    const off=nearBowl&&now-s.hideT<350;if(off)hiddenNow.push(s.id);
+    // OUTSIDE / AWAY: the tall sides draw their shell only (their crowd cards face the pitch: not seen from outside); INSIDE / AIR: all
+    if(!s.mesh)continue;const all=s.mesh.userData.s2All as number,n=off?0:(view==='inside'||view==='air')&&!far?all:s.mesh.userData.s2Near as number;
+    if(s.mesh.geometry.drawRange.count!==(n===all?Infinity:n))s.mesh.geometry.setDrawRange(0,n===all?Infinity:n);}
+  },
+  view:()=>view,onView:fn=>{viewFns.add(fn);return ()=>{viewFns.delete(fn);};},
+  prepareCount:()=>({done:prepped,total:prepList.length}),
+  dispose(){for(const o of prepList){o.removeFromParent();const m=o as T.Mesh;m.geometry.dispose();if(m===labelMesh){const mt=m.material as T.MeshStandardMaterial;mt.map?.dispose();mt.dispose();}}},
+  prepareStep(renderer,camera,scene){if(prepped>=prepList.length)return true;const o=prepList[prepped++];
+   try{const m=(o as T.Mesh).material as T.MeshStandardMaterial;if(m.map)renderer.initTexture(m.map);renderer.compile(o,camera,scene);}catch{/* a failed warm is only a missed warm */}
+   return prepped>=prepList.length;}};
 }
 
 /** The label atlas: 8 rows of 512 x 64 cells; one quad per label, one mesh. Browser only (Node tests: no canvas, no labels). */
@@ -69,7 +94,7 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');if(!ctx||typeof ctx.fillRect!=='function')return null;
  const cellH=512/8;texts.forEach((t,i)=>{const partner=t==='Store partner',y=i*cellH;ctx.fillStyle=partner?'#2d6a6a':t.startsWith('STORE')?'#f4efe2':'#244d49';ctx.fillRect(0,y,512,cellH);
   ctx.fillStyle=partner?'#ffffff':t.startsWith('STORE')?'#244d49':'#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.round(cellH*.56)}px system-ui, sans-serif`;ctx.fillText(t,256,y+cellH/2,488);});
- const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;textures?.push(tex);
+ const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;// M3: no mip generation on the device (seam: the shipped compressed atlas replaces this canvas, F9)textures?.push(tex);
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials?.push(mat);// = world.ts sign(): same program
  const geos=labels.map(l=>{const g=new T.PlaneGeometry(l.w,l.h),uv=g.getAttribute('uv'),i=texts.indexOf(l.text),v0=1-(i+1)/8,v1=1-i/8;
   for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});
