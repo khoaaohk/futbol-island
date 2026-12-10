@@ -31,7 +31,7 @@ const STAND_R=1.7;
  * unused, when the page is hidden, or when its context is lost. Each opening gets a fresh rig, driver and frame state, so the picture is
  * the one a new stage draws; the old rig is disposed after the new one's first frame (its programs stay cached). `&lag_lookkeep=0` = old. */
 type StageIO={appearance:{current:CharacterCustomization};moveRef:{current:number};refresh:{current:(()=>void)|null};selectMove:{current:((index:number)=>void)|null}};
-type Stage={readonly light:boolean;attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void,draw?:boolean)=>()=>void;warmPaced:(value:CharacterCustomization)=>PacedWarm;readonly lost:boolean};
+type Stage={readonly light:boolean;/* welcome6 */prelight:(value:CharacterCustomization)=>void;readonly lightReady:boolean;readonly lightBusy:boolean;attach:(host:HTMLDivElement,io:StageIO)=>void;detach:()=>void;dispose:()=>void;warm:(value:CharacterCustomization,done:(r:WarmResult)=>void,draw?:boolean)=>()=>void;warmPaced:(value:CharacterCustomization)=>PacedWarm;readonly lost:boolean};
 /** welcome2 (lag_welcomeprep=3): the stage warm as small steps, one per calm frame (prewarmCharacterPreviewPaced). */
 type PacedWarm={step:()=>'more'|'wait'|'done'|'fail';readonly why:string;readonly programs:number;readonly textures:number};
 const KEEP_MS=5*60_000;
@@ -96,6 +96,16 @@ export function prewarmCharacterPreviewPaced(value:()=>CharacterCustomization,be
  warmCancel=()=>{if(!over){over=true;if(raf)cancelAnimationFrame(raf);raf=0;}};
  raf=requestAnimationFrame(frame);
 }
+/** welcome6 (DARK `&lag_welcomeprep=6`, WELCOME6-DEC10.md): the welcome's LIGHT stage built and linked after frame 0 (lib/town/welcomeWarm.ts
+ *  arm6, on calm frames), so the card opens with its character ready; kept for Back; released (once its compile settled: no context loss
+ *  mid-compile) when the welcome closes. Beacons `wl:pre6 start|fail`, `wl:light ready ... pre6`, `wl:take6 ready|busy`. */
+let light6:Stage|null=null;
+export function prelight6(value:()=>CharacterCustomization,beacon:(s:string)=>void=()=>{}):void{
+ if(light6||typeof document==='undefined'||document.hidden)return;
+ const s=buildStage(true);if(!s){beacon('wl:pre6 fail build');return;}light6=s;s.prelight(value());
+}
+export function light6Ready():boolean{return !!light6&&!light6.lost&&light6.lightReady;}
+export function releaseLight6():void{const s=light6;light6=null;if(!s)return;let n=0;const go=()=>{if(s.lightBusy&&n++<100){setTimeout(go,100);return;}s.dispose();};go();}
 /** The warm's state ('idle' = none started) and a one-shot wait for it to settle (ready / failed); returns an unsubscribe. */
 export function characterPreviewWarm(){return {state:warmState,since:warmAt,onSettled(f:()=>void){if(warmState!=='busy'){f();return()=>{};}warmWaiters.add(f);return()=>{warmWaiters.delete(f);};}};}
 /** The warmed stage for the welcome's first opening (a warm still running is stopped: whatever it compiled is kept). */
@@ -160,7 +170,7 @@ function buildStage(light=false):Stage|null{
   let needsFit=true,needsAppearance=true,needsMeasure=true,cameraSnap=true,framedStep=-9;
   let lightState:'idle'|'compiling'|'upload'|'ready'=light?'idle':'ready',lightAt=0,lightOpen=0,lightGen=0;
   // phone-prep (DARK `&lag_welcomeprep=5`, lib/graphics/beanMerged.ts by dynamic import): one bean program, one unlit program, visible parts only
-  const merged=light&&lagLevel('welcomeprep')==='5';let mm:typeof import('@/lib/graphics/beanMerged')|null=null,mmFail=false,mmStand=false;
+  const lv=light?lagLevel('welcomeprep'):null,w6=lv==='6',merged=light&&(lv==='5'||w6);let pre=false;/* welcome6: built + linked before the card opened (prelight6) */let mm:typeof import('@/lib/graphics/beanMerged')|null=null,mmFail=false,mmStand=false;
   if(merged)void import('@/lib/graphics/beanMerged').then(m=>{mm=m;},()=>{mmFail=true;});
   const bounds=new T.Box3(),center=new T.Vector3(),offset=new T.Vector3(2.2,.95,4.7).normalize(),corner=new T.Vector3(),size=new T.Vector3(),rigBox=new T.Box3();
   const right=new T.Vector3().crossVectors(camera.up,offset).normalize(),up=new T.Vector3().crossVectors(offset,right).normalize();
@@ -228,7 +238,7 @@ function buildStage(light=false):Stage|null{
   const lightKick=()=>{
    if(lightState!=='idle'||disposed)return;
    const fresh=lightOpen!==-1;if(fresh&&!lightOpen){lightOpen=performance.now();lightAt=lightOpen;}
-   if(fresh&&welcomeIslandBusy()&&performance.now()-lightOpen<LIGHT_DEFER_MS){requestAnimationFrame(()=>{if(!disposed&&lightState==='idle')lightKick();});return;}
+   if(fresh&&!w6&&welcomeIslandBusy()&&performance.now()-lightOpen<LIGHT_DEFER_MS){requestAnimationFrame(()=>{if(!disposed&&lightState==='idle')lightKick();});return;}
    if(merged&&!mm&&!mmFail){requestAnimationFrame(()=>{if(!disposed&&lightState==='idle')lightKick();});return;}/* =5: the merge module first */
    if(mm){mm.mergeBeanMaterials(scene);if(!mmStand&&white){mmStand=true;mm.unlitShare(comic?.plinth,white,blob,comic?[74,58,128]:[29,59,51]);}}
    if(fresh&&performance.now()-lightOpen>32)lightMark(`wait ${Math.round(performance.now()-lightOpen)}`);
@@ -242,7 +252,7 @@ function buildStage(light=false):Stage|null{
     // first showing: upload the visible textures one per frame, then draw (the canvas fades in on its first real frame)
     const ups=lightTextures();let n=0;lightState='upload';
     const up=()=>{if(disposed){lightState='ready';return;}const x=ups.shift();if(x){try{renderer.initTexture(x);n++;}catch{/* uploads at the draw */}requestAnimationFrame(up);return;}
-     lightOpen=-1;lightState=lightGen!==g?'idle':'ready';lightMark(`ready ${Math.round(performance.now()-lightAt)} p${made} t${n} c${ms} m${(renderer.info.memory.textures)}${mm?' v5':''}`);cameraSnap=true;resume();};
+     lightOpen=-1;lightState=lightGen!==g?'idle':'ready';lightMark(`ready ${Math.round(performance.now()-lightAt)} p${made} t${n} c${ms} m${(renderer.info.memory.textures)}${mm?' v5':''}${pre&&!element?' pre6':''}`);cameraSnap=true;if(pre&&!element){draw(0);return;}/* welcome6: one off-screen first draw, no loop until attached */resume();};
     requestAnimationFrame(up);
    },()=>{if(!settled){settled=true;clearTimeout(cap);lightState='ready';run(SETTLE_MS);}});
   };
@@ -303,7 +313,7 @@ function buildStage(light=false):Stage|null{
     frame=0;last=0;elapsed=0;wakeUntil=0;idleSince=-1;visible=true;expression='neutral';still=false;timer=0;dragX=null;pointer=-1;turnFrame=0;
     revealed=false;canvas.style.opacity='0';
    }
-   if(light){lightAt=0;lightOpen=0;lightState='idle';}
+   if(light&&!pre){lightAt=0;lightOpen=0;lightState='idle';}pre=false;/* welcome6: a prelit stage keeps its (linked or linking) state */
    if(warmedKey){if(JSON.stringify(stageIO.appearance.current)!==warmedKey)needsAppearance=true;else if(comic)host.dataset.comicTone=stageIO.appearance.current.character!=='female'?'sky':'coral';warmedKey='';}// a warmed stage already wears this look (the host's stage tone is set here: the warm had no host)
    disposed=false;if(comic)host.classList.add(stage.stage);host.appendChild(canvas);
    fittedKey=sizeKey(appearance.current);stageIO.refresh.current=doRefresh;stageIO.selectMove.current=doSelect;
@@ -410,7 +420,8 @@ function buildStage(light=false):Stage|null{
     }catch{why='error';rt.dispose();return 'fail';}};
    return {step,get why(){return why;},get programs(){return programs;},get textures(){return textures;}};
   };
-  self={light,attach,detach,dispose,warm,warmPaced,get lost(){return lost;}};return self;
+  const prelight=(value:CharacterCustomization)=>{if(!light||lightState!=='idle')return;pre=true;appearance={current:value};applyAppearance();warmedKey=JSON.stringify(value);lightKick();};
+  self={light,attach,detach,dispose,warm,warmPaced,prelight,get lightReady(){return lightState==='ready';},get lightBusy(){return lightState==='compiling'||lightState==='upload';},get lost(){return lost;}};return self;
 }
 
 /**
@@ -432,7 +443,7 @@ export default function CharacterPreview({open,value,move=0,light=false}:{open:b
  useEffect(()=>{
   const element=host.current;if(!open||!element)return;
   setFailed(false);
-  if(light){const l=buildStage(true);if(!l){setFailed(true);return;}l.attach(element,{appearance,moveRef,refresh,selectMove});return()=>{l.detach();l.dispose();};}/* welcome3 (=4): a light stage, never warmed / kept */
+  if(light){const p6=light6&&!light6.lost?light6:null,l=p6??buildStage(true);if(!l){setFailed(true);return;}if(p6)bootMark(`wl:take6 ${p6.lightReady?'ready':'busy'}`);l.attach(element,{appearance,moveRef,refresh,selectMove});return()=>{l.detach();if(l!==light6)l.dispose();/* welcome6: the prelit stage stays for Back until the welcome closes (releaseLight6) */};}/* welcome3 (=4): a light stage, never warmed / kept */
   const st=characterPreviewWarm(),keep=lagOn('lookkeep'),warmed=takeWarm(),s=warmed??(keep?takeKept():null)??buildStage();
   if(st.state!=='idle')bootMark(`${pacedWarm?'wl:take':'wl:open'} ${warmed?st.state:'cold'} ${st.state==='busy'?0:Math.round(performance.now()-st.since)}`);/* welcome2: the =3 gate writes wl:open itself */
   if(!s){setFailed(true);return;}

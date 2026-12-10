@@ -175,6 +175,8 @@
  *   welcomeprep=4 (welcome3 Dec 8 2026, DARK; WELCOME3-DEC8.md): no warm; the welcome's preview is LIGHT (no shadow / ink pass, fewer programs,
  *               compiled with KHR and shown once linked: `wl:light ready <ms> p<n> t<n>`); the welcome opens on the first calm island frame after
  *               frame 0, cap 5 s (`wl:open4 calm|cap <ms after f0>`); the Spend step's ball is the baked picture.
+ *   welcomeprep=6 (welcome6 Dec 10 2026, DARK; WELCOME6-DEC10.md): =5 + the light stage built and linked after frame 0 BEFORE the card opens,
+ *               the open on calm frame time once linked (or f0+3.5 s; cap 5 s), the Arcade room's last step one program a frame, held while the card is open.
  */
 import {strongIphonePage,xsClassPage} from './graphics/pxClass';
 export type LagSwitch='res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'shore'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt'|'noblock'|'loadwarm'|'swimhole'|'nightwarm'|'texpar'|'eagerpace'|'townslice'|'eagergap'|'packfast'|'mureturn'|'warmmiss'|'trainsmooth'|'load2'|'fps60'|'fishactive'|'swimres'|'essready'|'warmpace'|'calmsplit'|'warmtrim'|'chunkwave'|'fishres'|'stadpre'|'beachpre'|'dlarea'|'tabpx'|'roomslice'|'ink'|'fv2'|'kickwarm'|'stationpre'|'fv3'|'nostepup'|'welcomeprep'|'welcomewarm'|'primeorder';
@@ -188,7 +190,7 @@ function search():string{try{if(typeof window==='undefined'||!window.location)re
 export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm','rt'];/* lag4: rt off on 2024+ class iPhones (17 Pro Max: +31.5 MB for its 3.0 / 2.5 sets, no switch freeze measured there) */
 const classIphone=():boolean=>{try{return typeof strongIphonePage==='function'&&strongIphonePage();}catch{return false;}};
 /** Dark switches with levels (night-fixes Dec 6 2026): any of these values turns them on (the module reads its own level). */
-export const LAG_LEVELS:Partial<Record<LagSwitch,readonly string[]>>={stadpre:['1','2'],beachpre:['1','2'],welcomeprep:['1','2','3','4','5']/* phone-prep (Dec 10): =5 = =4 + the merged light preview (lib/graphics/beanMerged.ts); rc-28b: =1 warm with the off-screen draw, =2 without; welcome2 (Dec 8): =3 paced warm AFTER frame 0 + the welcome opens on wl:ready (cap 12 s) */ /* roomslice Dec 6: =1 beach stations only, =2 + the beach pitches / Cay (the Dec 5 set) */};
+export const LAG_LEVELS:Partial<Record<LagSwitch,readonly string[]>>={stadpre:['1','2'],beachpre:['1','2'],welcomeprep:['1','2','3','4','5','6']/* phone-prep (Dec 10): =5 = =4 + the merged light preview (lib/graphics/beanMerged.ts); rc-28b: =1 warm with the off-screen draw, =2 without; welcome2 (Dec 8): =3 paced warm AFTER frame 0 + the welcome opens on wl:ready (cap 12 s) */ /* roomslice Dec 6: =1 beach stations only, =2 + the beach pitches / Cay (the Dec 5 set) */};
 /** roomtex (Dec 6 2026, ROOMTEX-DEC6.md): dark switches ON by default on the older @3 iPhone class only (graphics/pxClass.ts xsClassPage: the
  *  swimres / fishres class), at this level; every other device unchanged; `&lag_<name>=0` (or `&lag=0`) restores off there; a URL value wins.
  *  ROLLBACK = delete the entry. */

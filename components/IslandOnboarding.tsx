@@ -13,13 +13,13 @@ import {finishIslandOnboarding} from '@/lib/town/onboarding';
 import {countWalkthroughExplore,countWalkthroughSkip,countWalkthroughStep} from '@/lib/analytics/learnEvents';
 import {FISH} from '@/lib/town/fishing/fishCatalog';
 import {goodById} from '@/lib/town/market/goods';
-import CharacterPreview from './CharacterPreview';
+import CharacterPreview,{releaseLight6} from './CharacterPreview';
 import FishArt from './FishArt';
 import VendingProductArt from './VendingProductArt';
 import {CostumeHoodArt,FruitArt,HuntBallArt,JobsArt,TipBookArt} from './PocketArt';
 import {StorePreview,useStorePreviews} from './StorePreviews';
 import {STORE_ITEMS} from '@/lib/town/store';
-import {welcomeBakedBall,welcomeLight} from '@/lib/town/welcomeWarm';
+import {welcomeBakedBall,welcomeLight,welcome6} from '@/lib/town/welcomeWarm';import {welcomeOpened6,welcomeClosed6} from '@/lib/town/welcomeHold';
 import {vendingBallPicture} from '@/lib/graphics/vendingProductArt';
 import {Icon} from './Icon';
 import MiniCard from './MiniCard';
@@ -100,6 +100,7 @@ export default function IslandOnboarding({open,onClose,value,onChange}:Props){
   if(step===0&&mustSave()){offered.current=true;setSave('offer');return;}
   if(last){countWalkthroughExplore();finishIslandOnboarding('completed');onClose();}else setStep(n=>n+1);};
  useEffect(()=>{if(open)countWalkthroughStep(steps[step].id);},[open,step]);
+ useEffect(()=>{if(!open||!welcome6())return;welcomeOpened6();return()=>{welcomeClosed6();releaseLight6();};},[open]);/* welcome6 (DARK =6): the room's held step may go; the prelit stage goes */
  useEffect(()=>{const el=dialog.current;if(!el)return;if(open){setStep(0);setSave(null);offered.current=false;restore.current=document.activeElement instanceof HTMLElement?document.activeElement:null;if(!el.open)el.showModal();heading.current?.focus({preventScroll:true});}else if(el.open){el.close();if(restore.current?.isConnected)restore.current.focus({preventScroll:true});}},[open]);
  useEffect(()=>{if(open)heading.current?.focus({preventScroll:true});},[open,step,save]);
  // Heat pass 4 (audit F10): measured on the step, after it settles and on resize — no layout poll (the island is paused behind the tour).

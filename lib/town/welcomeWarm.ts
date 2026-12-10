@@ -32,7 +32,9 @@ export function welcomeBakedBall():boolean{return lagOn('welcomewarm')||welcomeP
 /** welcome3 (Dec 8 2026, DARK `&lag_welcomeprep=4`; _recovery-nov20/WELCOME3-DEC8.md): no warm at all; the welcome's preview is LIGHT
  *  (CharacterPreview `light`: no shadow pass, no ink pass, fewer programs, compiled with KHR and shown only once linked) and the welcome
  *  opens on the first calm island frame after frame 0 (late links / load warm idle), at the latest WELCOME4_CAP_MS after frame 0. */
-export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return v==='4'||v==='5';/* phone-prep: =5 = =4 + the merged preview */}
+export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return v==='4'||v==='5'||v==='6';/* phone-prep: =5 = =4 + the merged preview; welcome6: =6 */}
+/** welcome6 (DARK `&lag_welcomeprep=6`): =5 + the stage linked before the open, the open on calm frame time, the room held (WELCOME6-DEC10.md). */
+export function welcome6():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='6';}
 export const WELCOME4_CAP_MS=5_000;
 let armed:CharacterCustomization|null=null,f0At=0,loaded:Mod|null=null,importFailed=false,busy4:(()=>boolean)|null=null;
 /** First-ever sessions only (the caller decides); once per page. */
@@ -84,12 +86,40 @@ export function welcomeIslandBusy():boolean{if(!busy4||!f0At||performance.now()-
  *  the latest WELCOME4_CAP_MS after frame 0 (then on the first frame after a short one); `calm()` holds it like =3 (mid-air / a room).
  *  Line: `wl:open4 calm|cap <ms after frame 0>`. */
 export function whenWelcomeOpen4(open:()=>void,calm:()=>boolean|string,capMs=WELCOME4_CAP_MS):()=>void{
+ if(welcome6())return whenWelcomeOpen6(open,calm);
  let done=false,raf=0,last=0,quiet=0;const t0=performance.now(),held=new Set<string>();
  const tick=(t:number)=>{raf=0;if(done)return;
   const since=performance.now()-(f0At||t0),dt=last?t-last:0;last=t;const short=dt>0&&dt<100;
   let why='';if(since>=capMs){if(short)why='cap';}else if(short&&!welcomeIslandBusy()){if(++quiet>=2)why='calm';}else quiet=0;
   if(why){let c=true;try{const r=calm();c=r===true||r==='';if(!c&&typeof r==='string'&&!held.has(r)){held.add(r);bootMark(`wl:hold ${r}`);}}catch{/* never blocks */}
    if(c){done=true;bootMark(`wl:open4 ${why} ${Math.round(since)}`);open();return;}}
+  raf=requestAnimationFrame(tick);};
+ raf=requestAnimationFrame(tick);
+ return()=>{done=true;if(raf)cancelAnimationFrame(raf);raf=0;};
+}
+/** welcome6: the light stage is built and linked after frame 0, on calm frames, before the card opens (CharacterPreview prelight6). */
+export const WELCOME6_READY_MS=3_500,WELCOME6_CAP_MS=5_000;
+let pre6:Mod|null=null;
+export function arm6(value:CharacterCustomization):void{
+ if(!welcome6()||typeof requestAnimationFrame==='undefined')return;
+ let last=0,quiet=0;const t0=performance.now();
+ const tick=(t:number)=>{const dt=last?t-last:0;last=t;if(dt>0&&dt<100)quiet++;else quiet=0;
+  if(quiet<2&&performance.now()-t0<WELCOME6_READY_MS){requestAnimationFrame(tick);return;}
+  bootMark(`wl:pre6 start ${Math.round(performance.now()-(f0At||t0))}`);
+  void import('@/components/CharacterPreview').then(m=>{pre6=m;m.prelight6(()=>value,bootMark);},()=>{bootMark('wl:pre6 fail import');});};
+ requestAnimationFrame(tick);
+}
+/** welcome6: opens on the first calm frame (two frames < 100 ms by frame TIME; never by the player's speed or the island's late links)
+ *  once the light stage is linked, or WELCOME6_READY_MS after frame 0, whichever first; WELCOME6_CAP_MS = the first short frame.
+ *  `calm()` still holds it (mid-air / a room / a lesson). Line `wl:open6 ready|time|cap <ms after f0>`. */
+export function whenWelcomeOpen6(open:()=>void,calm:()=>boolean|string):()=>void{
+ let done=false,raf=0,last=0,quiet=0;const t0=performance.now(),held=new Set<string>();
+ const tick=(t:number)=>{raf=0;if(done)return;
+  const since=performance.now()-(f0At||t0),dt=last?t-last:0;last=t;const short=dt>0&&dt<100;quiet=short?quiet+1:0;
+  let ready=false;try{ready=!!pre6&&pre6.light6Ready();}catch{/* never blocks */}
+  let why='';if(since>=WELCOME6_CAP_MS){if(short)why='cap';}else if(quiet>=2&&(ready||since>=WELCOME6_READY_MS))why=ready?'ready':'time';
+  if(why){let c=true;try{const r=calm();c=r===true||r==='';if(!c&&typeof r==='string'&&!held.has(r)){held.add(r);bootMark(`wl:hold ${r}`);}}catch{/* never blocks */}
+   if(c){done=true;bootMark(`wl:open6 ${why} ${Math.round(since)}`);open();return;}}
   raf=requestAnimationFrame(tick);};
  raf=requestAnimationFrame(tick);
  return()=>{done=true;if(raf)cancelAnimationFrame(raf);raf=0;};
