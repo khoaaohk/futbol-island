@@ -1,0 +1,14 @@
+{
+ "note": "Words and phrases the stadium stores may never show (brand / league / licensing terms), stored as sha256 of the lowercase text so no names sit in the repo. Add a hash: node -e \"console.log(require('crypto').createHash('sha256').update('<word>').digest('hex'))\"",
+ "sha256": [
+  "ef3ff703d7565ab5215cdbe043858f2b8a0415b2b35dd17a3da1354f86009b98",
+  "c2e0c347e274d2c3b61e77f9aa1d7de04b689ce60defb6a079ee47eedb4c6dfd",
+  "6896191a14f6c66534bac457f50996b9330cd702cb6dbaae4c08d1d213e93d98",
+  "e0cb72609262795e8e009bc8653008d84ffc69d94c57d13021e2c7d7d1adb81d",
+  "8178ac72b28d77fcb851fcd301583182bd05d9663ed2ec8131e60f057c2795f7",
+  "cc1d3b0234846714b0aeda6cc34b057b4305bb83dd447fb88f816efeb59a4e96",
+  "fbb31a6f7c8d6b0ecaf95d4954f3e645baeeec998330934aaf72709867f52cd9",
+  "38731fe83b8ca4e65b57577a354408e91a9018eae718a90ff6d9a33267028efb",
+  "9c1f8ae116256dcd7f7694cadfa98737fc0fa8df730ee1f298cc3125e7a77886"
+ ]
+}
