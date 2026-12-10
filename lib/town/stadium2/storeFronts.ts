@@ -137,7 +137,7 @@ function linkedTexturedMaterial(scene:T.Object3D,renderer:T.WebGLRenderer):T.Mat
   if(!m.map||m.vertexColors||m.transparent||m.alphaTest>0||m.alphaMap||m.normalMap||m.bumpMap||m.emissiveMap||m.aoMap||m.lightMap||m.envMap||(m as T.MeshStandardMaterial).roughnessMap||(m as T.MeshStandardMaterial).metalnessMap||m.displacementMap||m.side!==T.FrontSide||m.flatShading||m.wireframe)return;
   if(mesh.geometry.attributes.color||mesh.geometry.attributes.uv1||mesh.geometry.morphAttributes.position)return;
   // a plain island material only: no shader patch of its own (the ocean / sponsor / ground patches hide, fade or tint by region)
-  if(m.onBeforeCompile!==T.Material.prototype.onBeforeCompile||m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey||m.defines&&Object.keys(m.defines).length)return;
+  if(m.onBeforeCompile!==T.Material.prototype.onBeforeCompile||m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey||m.defines&&Object.keys(m.defines).some(k=>k!=='STANDARD'))return;/* MeshStandardMaterial's own define is STANDARD */
   if(!props.get(m).currentProgram)return;// not linked yet: a clone would compile
   best=m;});
  return best;
