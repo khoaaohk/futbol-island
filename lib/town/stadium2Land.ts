@@ -3,27 +3,12 @@
  * layout contract for stadium-land / stadium-S1 / stadium-S2: _recovery-nov20/stadium/LAYOUT-CONTRACT.md; every number below is
  * pinned by tests/stadium2-contract.cjs (import from here, never retype).
  *
- * DARK behind `lag_stadium2` (LAG_DEFAULT_OFF in lib/lagSwitches.ts). This module has NO imports (trainTrack.ts and shoreline.ts read
- * it at module load and must stay standalone): stadium2On(q) gives the same answer as lagOn('stadium2', q) (ON only with
- * `lag_stadium2=1` and no `lag=0`; tests/stadium2-contract.cjs checks they agree). Read once per page: the island's coast, the rail
- * and the terrace are module-level tables, so the switch cannot change after the first read.
+ * DARK behind `lag_stadium2` (LAG_DEFAULT_OFF in lib/lagSwitches.ts). NO imports, and NOT first-frame code: this module is a lazy
+ * chunk (components/root/gameLoader.ts loads it before the game chunk only with the switch on; ./stadium2Gate.ts s2Land() hands it to
+ * shoreline.ts / trainTrack.ts / westElevation.ts ...). Stadium code (S1 / S2) imports it from its own lazy chunks only.
  *
  * Convention (the island's): metres, +x east, -x WEST, +z SOUTH, y up; sea y -0.43, natural ground 0, the west terrace y 4.2.
  */
-let first:boolean|undefined;
-let forced:boolean|undefined;
-function readOn(q:string):boolean{try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_stadium2')==='1';}catch{return false;}}
-/** True when the west extension (and stadium 2) is on. `q`: test a given query string instead of the page's. */
-export function stadium2On(q?:string):boolean{
- if(q!==undefined)return readOn(q);
- if(forced!==undefined)return forced;
- if(first!==undefined)return first;
- let s='';try{s=typeof window!=='undefined'&&window.location&&typeof window.location.search==='string'?window.location.search:'';}catch{s='';}
- const v=readOn(s);if(typeof window!=='undefined')first=v;return v;
-}
-/** Node tools only (the bake / headless gates): force the answer before any island module loads. */
-export function forceStadium2(on:boolean|undefined){forced=on;}
-
 /** The stadium's ALLOWED AREA: bowl + ring walk + growth (rounded rectangle; y 4.2 terrace). */
 export const S2_ALLOWED={x:-287.5,z:-53.5,w:195,d:233,r:40} as const;
 /** The stadium centre and today's planned bowl (165 x 205). Growth margin: (S2_ALLOWED.w - w) / 2 = 15 m a side in x, 14 m in z. */
@@ -50,9 +35,9 @@ export const S2_CROSSINGS:Readonly<Record<string,readonly [number,number]>>={'we
 export const S2_WEST_REGION_MIN_X=-500;
 /** Sea-side moves (old -> new). */
 export const S2_SEA={
- westCove:{x:-418,z:24,buoy:{x:-445,z:24}},northPoint:{x:-398,z:-196,buoy:{x:-420,z:-208}},
- seaArea:{x:-470,z:-30,radius:150},whale:[-466,-62] as const,raySting:[-446,-150] as const,
- beachScatter:[-428,-78,-414,10] as const,
+ westCove:{x:-418,z:24,buoy:{x:-445,z:24}},northPoint:{x:-402.7,z:-199.4,buoy:{x:-423.1,z:-213.9}},
+ seaArea:{x:-470,z:-30,radius:150},whale:[-466,-62] as const,raySting:[-446,-150] as const,rayEagle:[-230,185] as const/* the south coast moved ~31 m south at x -230 */,
+ beachScatter:[-424.5,-78,-410.5,10] as const,
 } as const;
 /** Inside the stadium's allowed area (+ margin m)? */
 export function inS2Allowed(x:number,z:number,margin=0){const A=S2_ALLOWED,qx=Math.abs(x-A.x)-(A.w/2-A.r),qz=Math.abs(z-A.z)-(A.d/2-A.r);return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-A.r<=margin;}

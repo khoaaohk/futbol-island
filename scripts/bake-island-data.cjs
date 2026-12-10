@@ -30,6 +30,9 @@ async function sandbox(search,hooks={}){
   const r=id=>id==='react'?{useSyncExternalStore:(_s,get)=>get(),useEffect(){},useState(){},useRef(){},createContext(){}}:id==='three'?T:id.includes('BufferGeometryUtils')?utils:id.startsWith('@/')?load(id.slice(2)):
    id.endsWith('.json')?JSON.parse(fs.readFileSync(path.resolve(path.dirname(file),id),'utf8')):id.startsWith('.')?load(path.resolve(path.dirname(file),id)):req(id);
   vm.runInContext('(function(exports,module,require){'+code+'\n})',context,{filename:file})(mod.exports,mod,r);cache.set(file,mod.exports);if(hooks.onModule)hooks.onModule(file,mod.exports);return mod.exports;}
+ // lag_stadium2 (Dec 10 2026, stadium-land): a switch-on search hands the west extension's numbers over before any island module loads
+ // (components/root/gameLoader.ts does it on the page). Switch off: nothing is loaded and the realm is as before.
+ if(load('lib/town/stadium2Gate.ts').stadium2On(search??''))context.__fiStadium2Land=load('lib/town/stadium2Land.ts');
  return load;}
 /** search: '?look=comic' etc.; null = a window without location (tests/comic-inert.cjs's shipped island). */
 async function bakeWorld(search='?look=comic',opts={}){

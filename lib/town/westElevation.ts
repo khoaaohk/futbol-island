@@ -21,10 +21,13 @@ import {createRegion,registerRegion,elevationOn,smooth,insidePolygon,ringDistanc
 export const WEST={terrace:4.2,clear:7.5,railBand:24,pondClear:1,pondBand:20,town:-72/* west of Old Town's last row of buildings (x -71..-57): they stay on the flat */,ramp:55} as const;
 /** The terrace's outline: the bowl's apron (x -277.5..-132.5, z -122.5..62.5) plus an 11.5 m promenade on the west, 4.5 m of
  *  verge north and east and 1 m on the south (the ring walk is a balcony over the pond). */
-export const WEST_TERRACE:Pad={x:-208.5,z:-31.75,w:161,d:190.5,r:45};
-const box={minX:-316,maxX:-58,minZ:-206,maxZ:130};
+/* lag_stadium2 (Dec 10 2026, stadium-land; LAYOUT-CONTRACT.md): the terrace reaches west over the new land (x -387..-128, z -175.25..63.25;
+ * east and south edges = today's), the grid box follows the new coast, West station's pin moves with the line. Switch off: today's. */
+const S2=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
+export const WEST_TERRACE:Pad=S2?{...S2.S2_TERRACE}:{x:-208.5,z:-31.75,w:161,d:190.5,r:45};
+const box=S2?{minX:-424,maxX:-58,minZ:-232,maxZ:164}:{minX:-316,maxX:-58,minZ:-206,maxZ:130};
 /** West station (the building x -303..-293, z -36..-20, its platform and forecourt, the stair's landing): pinned with the line. */
-export const WEST_STATION_PIN={x:-299,z:-30,w:13,d:36};
+export const WEST_STATION_PIN=S2?{...S2.S2_STATION_PIN}:{x:-299,z:-30,w:13,d:36};
 const trackNear=(()=>{const out:number[]=[];for(let i=0;i<TRACK.n;i++){const x=TRACK.x[i],z=TRACK.z[i];if(x<box.maxX+30&&z>box.minZ-30&&z<box.maxZ+30)out.push(x,z);}return out;})();
 function trackDistance(x:number,z:number){let best=Infinity;for(let i=0;i<trackNear.length;i+=2){const d=(trackNear[i]-x)**2+(trackNear[i+1]-z)**2;if(d<best)best=d;}return Math.sqrt(best);}
 /** Metres outside the pond's stone rim (negative inside), along the radius. */
@@ -47,7 +50,7 @@ const EDGE={west:WEST_TERRACE.x-WEST_TERRACE.w/2,south:WEST_TERRACE.z+WEST_TERRA
 export const WEST_STAIRS:readonly Stair[]=[
  // West station: off the promenade where the west trail comes down, landing beside the station building's south end (the
  // building stands x -303..-293, z -36..-20; the stair's foot is at x -293.4).
- {id:'station',x:EDGE.west+4,z:WEST_STAIR_TRAIL.z/* -18.5: the west trail's stair route (westParkLayout) */,dx:-1,dz:0,w:9,slope:.5,len:9,inset:4},
+ {id:'station',x:EDGE.west+4,z:S2?S2.S2_STAIR_Z:WEST_STAIR_TRAIL.z/* -18.5: the west trail's stair route (westParkLayout) */,dx:-1,dz:0,w:9,slope:.5,len:9,inset:4},
  // The pond: off the ring walk's south edge down into the sunken garden.
  {id:'pond',x:-182,z:EDGE.south,dx:0,dz:1,w:5,slope:.42,len:10.5,inset:0},
 ];

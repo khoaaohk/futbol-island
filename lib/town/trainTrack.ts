@@ -20,12 +20,18 @@
  */
 export const TRACK_STEP=2;
 /** Route waypoints (world x, z), loop order (phase0/route.cjs with the causeway samples resolved). */
-export const TRAIN_WAYPOINTS:readonly (readonly [number,number])[]=[
+/* lag_stadium2 (Dec 10 2026, stadium-land; LAYOUT-CONTRACT.md): the west side re-laid ~98 m west round the new stadium (stadium2Land.ts
+ * S2_RAIL_WEST replaces [-258,-193] .. [-255,108]; leaves at (-200,-203), rejoins at (-205,126); loop 2540 -> ~2764 m, smallest new curve
+ * 62 m). Read INLINE from the global stadium2Gate.ts hands over (this file keeps NO runtime imports); switch off = today's line. */
+const S2=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
+const WAYPOINTS0:readonly (readonly [number,number])[]=[
  [150,-207],[60,-207],[-60,-205],[-200,-203],[-258,-193],[-292,-163],[-305,-110],[-305,-30],[-304,40],[-288,78],[-255,108],[-205,126],[-150,128],[-100,116],[-55,100],[-20,99],[12,108],[33,130],[40,160],[29,195],[28,226],[58,229],[95,224],[160,223],[215,224],[252,233],[300,242],[380,243],[445,230],[490,213],
  [515,198],[536,172],[664,51],[688,27],[699,5],[701,-40],[699,-76],[688,-90],[655,-87],[630,-74],[600,-70],[572,-71],[552,-82],[526,-100],[511,-116],[503,-136],[496,-152],[488,-160],
  [459.2,-151.1],[455.2,-150.1],[452.9,-150.1],[449.2,-150.7],[444.6,-152.3],[439.6,-154.7],[435.3,-157.3],[431.5,-160.5],[426.7,-165.1],[421.2,-170.8],[414.8,-177.2],[409.7,-182.1],[404.2,-187.8],[397.7,-194.2],[389.5,-201.1],[380,-207.1],[370.7,-211.6],[360.3,-215.3],[348.5,-217.6],[334.9,-217.5],[322.8,-214.7],[313.2,-211],[305.3,-207.4],[296.6,-203],[288.2,-197.8],[281.6,-193.3],[276.3,-189.9],[272.2,-187.9],[266.6,-186],[261.1,-184.6],[254.9,-183.6],[248,-182.9],[241.3,-182.6],
  [222,-196],[195,-206],
 ];
+/** Route waypoints (world x, z), loop order. */
+export const TRAIN_WAYPOINTS:readonly (readonly [number,number])[]=S2?[...WAYPOINTS0.slice(0,4),...S2.S2_RAIL_WEST,...WAYPOINTS0.slice(11)]:WAYPOINTS0;
 
 export type Track={x:Float64Array;z:Float64Array;tx:Float64Array;tz:Float64Array;n:number;length:number};
 function buildTrack():Track{
@@ -281,7 +287,7 @@ export const TRAIN_STATIONS:readonly TrainStation[]=[
  // Nov 24 2026 (owner: "move the train station on the north beach side more to the center of the main island and not near the kit
  // shop"): the middle of North Beach, above the 7v7 pitch, on the straight between the two beach crossings (was 170,-207 by the Kit Shop).
  station('north',1,'North','North Beach',15,-206,15,-170,"No. 1 is the goalkeeper's shirt"),
- station('west',2,'West Beach','Drip FC Stadium',-305,-30,-260,-30,'No. 2 is the right-back'),
+ S2?station('west',2,'West Beach','Drip FC Stadium',S2.S2_WEST_STATION.x,S2.S2_WEST_STATION.z,S2.S2_WEST_STATION.towardX,S2.S2_WEST_STATION.towardZ,'No. 2 is the right-back'):station('west',2,'West Beach','Drip FC Stadium',-305,-30,-260,-30,'No. 2 is the right-back'),
  station('south',3,'South','Museum',160,223,160,185,'No. 3 is the left-back'),
  station('summit',4,'Summit Isle','Summit 5s',512,202,498,188,'No. 4: a centre-back or holding midfielder'),
  station('cay',5,'Coral Cay','Hostel · Farm',588,-72,591,-100,'No. 5 is a centre-back'),
@@ -290,18 +296,20 @@ export const TRAIN_STATIONS:readonly TrainStation[]=[
 export type TrainCrossing={id:string;s:number;width:number;ped?:boolean;/** a footpath meeting the line at an angle: its centre moves `skew` m along the line per m across (the machine's posts follow it) */skew?:number};
 /** Rail fixes (Nov 26 2026, owner 151): a crossing's s is the exact foot of its path point on the line (sNear snapped it to the 2 m
  *  table, up to 1 m off the path; the deck and the machine centre on c.s). */
-const sOn=(x:number,z:number)=>trackNearest(x,z)?.s??sNear(x,z);
+const sOn0=(x:number,z:number)=>trackNearest(x,z)?.s??sNear(x,z);
+/** stadium2: the crossings on the re-laid west side move with it (stadium2Land.ts S2_CROSSINGS, by id: the first argument's id below). */
+const sOn=(x:number,z:number,id?:string)=>{const m=id&&S2?S2.S2_CROSSINGS[id]:undefined;return m?sOn0(m[0],m[1]):sOn0(x,z);};
 export const TRAIN_CROSSINGS:readonly TrainCrossing[]=[
  {id:'north-beach-west',s:sOn(-45,-205),width:3.4,ped:true},
  {id:'north-beach-east',s:sOn(80,-207),width:3.4,ped:true},
- {id:'west-beach',s:sOn(-305,-52),width:3,ped:true},
+ {id:'west-beach',s:sOn(-305,-52,'west-beach'),width:3,ped:true},
  {id:'cay-beach',s:sOn(562,-76),width:3,ped:true},
  {id:'causeway',s:sOn(492.4,-142.2),width:16},// Nov 23 2026: centred on the road and the full skewed width of its 14 m deck (was 9 m at 494,-148: ballast stood on the road edges)
  // Phase 4 (Nov 23 2026, owner: "every path that meets the line gets a way across"): the west park's three beach trails and the
  // Beach Kitchen square's walk down to the sand (westParkLayout PARK_TRAILS 'west' / 'south-west' / 'south-east', TRAIL_WIDTH 4.5,
  // and beachKitchenSquare.ts). Width = the trail's footprint along the line (4.5 m / sin of the crossing angle) + a little.
- {id:'park-west-trail',s:sOn(-304.6,5.5),width:9.6,ped:true,skew:-1.43},// meets the line at 34° (8.1 m along it; its paving boxes reach 9.6 m)
- {id:'park-south-west-trail',s:sOn(-249.11,106.97),width:5.4,ped:true,skew:.4},
+ {id:'park-west-trail',s:sOn(-304.6,5.5,'park-west-trail'),width:9.6,ped:true,skew:-1.43},// meets the line at 34° (8.1 m along it; its paving boxes reach 9.6 m)
+ {id:'park-south-west-trail',s:sOn(-249.11,106.97,'park-south-west-trail'),width:5.4,ped:true,skew:.4},
  {id:'park-south-east-trail',s:sOn(-99.36,114.87),width:5,ped:true,skew:.24},
  {id:'beach-kitchen-square',s:sOn(-59.5,104.4),width:6.6,ped:true},// the square's middle 6.6 m column, in line with its vending machine
 ];

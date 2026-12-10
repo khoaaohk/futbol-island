@@ -1,11 +1,16 @@
 // Shared by the rendered foundation and walking boundary.
+import type {S2Land} from './stadium2Gate';
 // West Stadium (Nov 12 2026, docs/stadium/PLAN.md): the west coast is pushed about 230 m out for Stadium Park and the stadium
 // (centre -205,-30); every anchor east of x -72 is unchanged. Nov 13 2026 (owner, the bigger pond): the south coast below Stadium
 // Park's pond moved out ~20 m ([-150,130] → [-155,150], [-262,120] → [-262,126]) for a wider beach between the pond and the sea. Old west anchors: [-85,-160] … [-45,112],[-85,112],[-96,70],[-99,-40].
 // Nov 23 2026 (owner, Island Line: "extend the beach for the entire south area"): the south and south-west coast from the Ferry Dock
 // round to the west curve now runs ~16 m outside the train line (a wide beach outside the rails, never the line at the waterline).
 // Old anchors: [227,219],[145,224],[65,220],[40,211],[33,177],[25,155],[12,133],[-5,120]. Points are trainTrack.ts's line offset seaward.
-const anchors=[[-190,-222],[-72,-228],[80,-243],[209,-218],[239,-150],[246,-30],[240,110],[242,190],[233,246],[176,239],[116,240],[54,240],[26,226],[17,197],[17,158],[6,134],[-16,121],[-45,112],[-155,150],[-262,126],[-322,50],[-330,-80],[-300,-190]];
+const anchors0=[[-190,-222],[-72,-228],[80,-243],[209,-218],[239,-150],[246,-30],[240,110],[242,190],[233,246],[176,239],[116,240],[54,240],[26,226],[17,197],[17,158],[6,134],[-16,121],[-45,112],[-155,150],[-262,126],[-322,50],[-330,-80],[-300,-190]];
+/* lag_stadium2 (Dec 10 2026, stadium-land; _recovery-nov20/stadium/LAYOUT-CONTRACT.md): the west extension's headland replaces the four
+ * west anchors (stadium2Land.ts S2_COAST_WEST; the coast x at z -50 goes -331.8 -> -421.4); everything that follows the coast (sand,
+ * lawn, onIsland, the maps, the west terrace's natural ground) follows. Switch off: s2Land() is null and the table is today's. */
+const S2=(globalThis as {__fiStadium2Land?:S2Land|null}).__fiStadium2Land??null/* stadium2Gate.ts s2Land(), read inline: no runtime import */,anchors=S2?[...anchors0.slice(0,19),...S2.S2_COAST_WEST.map(p=>[p[0],p[1]])]:anchors0;
 export const ISLAND_SHORE: {x:number;z:number}[]=[];
 for(let i=0;i<anchors.length;i++)for(let j=0;j<8;j++){
  const t=j/8,p0=anchors[(i+anchors.length-1)%anchors.length],p1=anchors[i],p2=anchors[(i+1)%anchors.length],p3=anchors[(i+2)%anchors.length];

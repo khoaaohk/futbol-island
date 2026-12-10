@@ -2,6 +2,7 @@
 // phases (stands, match venue, sponsor slots). Pure data, no three.js, so the map component can import it cheaply.
 import {onIsland,distanceToShore,INTERIOR_GRASS} from './shoreline';
 import {elevationOn} from './elevation';
+const S2W=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
 /** The stadium bowl: centre, outer size (x × z) and the full-size pitch inside (long axis north–south). */
 export const STADIUM={x:-205,z:-30,bowlW:124,bowlL:164,pitchW:63,pitchL:100} as const;
 /** The gate on the bowl's east side, facing the plaza. */
@@ -118,7 +119,9 @@ const POND_STAIR_WALK:Curve=(()=>{const fx=-182,fz=72.6;/* the flight ends at z 
 export const PARK_TRAILS:readonly Trail[]=[
  {id:'north',curve:[[-205,-120],[-205,-152],[-168,-165],[-152,-200]],from:'ring',to:'beach'},
  {id:'south-west',curve:[[-205,60],[-205,88],[-242,94],[-261,119]],from:'ring',to:'beach'},
- {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach'},
+ // lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves West station 98 m west (stadium2Land.ts): the trail runs from the ring
+ // walk over the wider terrace to the new station stair's top (S2_STAIR_Z, x -383), not to the old beach (now inland).
+ {id:'west',curve:S2W?[[-275,-30],[-310,-30],[-350,S2W.S2_STAIR_Z],[-383,S2W.S2_STAIR_Z]]:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:S2W?'stair':'beach'},
  {id:'north-east',curve:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
  {id:'south-east',curve:T_SOUTH_EAST,from:'plaza',to:'beach'},
  // The pond walk: off the south-east trail to the pond's east rim (its benches and sign).
@@ -159,7 +162,7 @@ function westStairLegs(c:Curve):readonly Curve[]{
  return [[[W.x0,W.z],[W.x0+dx/3,W.z],[W.x0+dx*2/3,W.z],[W.bend,W.z]],[[W.bend,W.z],[W.bend-W.lead,W.z],[m[0]-tx/l*W.meet,m[1]-tz/l*W.meet],m],tail];
 }
 /** A trail's route as cubic legs end to end: its curve, or (elevation on) the west trail's stair route. */
-export const trailLegs=(t:Trail):readonly Curve[]=>elevationOn()&&t.id==='west'?westStairLegs(t.curve):[t.curve];
+export const trailLegs=(t:Trail):readonly Curve[]=>elevationOn()&&t.id==='west'&&!S2W?westStairLegs(t.curve):[t.curve];
 /** A trail as drawn, mapped and walked: its legs' points end to end (one point every ~1.2 m). */
 export const trailPoints=(t:Trail):P[]=>trailLegs(t).flatMap((c,i)=>i?pathPoints(c).slice(1):pathPoints(c));
 /** The ring as a closed polyline (first point repeated last), 16 points per rounded corner. */

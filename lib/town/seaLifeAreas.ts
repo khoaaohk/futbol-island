@@ -14,6 +14,9 @@
 // SWIM_RANGE), so a swimmer can always reach them. South-east of Summit Isle (Oct 20 2026): its south-east shark patrol was
 // trimmed (34–58° → 42–62°) to free a pocket between it, the Turtle Pool dive zone and the flyable edge for the humpback.
 import {SHARK_LOOPS,type CayPoint} from './coralCay';
+/** lag_stadium2 (Dec 10 2026, stadium-land): the west extension covers today's west-coast water: its area, whale and sting ray move
+ *  west with the coast (stadium2Land.ts S2_SEA). Switch off: today's. */
+const S2S=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
 import {MANTA_LOOPS,type RayLoop} from './mantaLoops';
 import {SUMMIT_SHARK_LOOPS,WHALE_SHARK_LOOP} from './summitSeaLife';
 import {FISH_SPOTS} from './fishing/fishSpots';
@@ -26,7 +29,7 @@ export type SeaArea={readonly id:SeaAreaId;readonly name:string;readonly x:numbe
 /** The water areas. Membership is by the nearest centre (a loop's centroid), so every loop belongs to exactly one area; the radius
  *  is the area's rough reach (for the map / dive zones), not a hard edge. */
 export const SEA_AREAS:readonly SeaArea[]=[
- {id:'main-west',name:'West Coast',x:-380,z:-20,radius:150,big:true},
+ S2S?{id:'main-west',name:'West Coast',...S2S.S2_SEA.seaArea,big:true}:{id:'main-west',name:'West Coast',x:-380,z:-20,radius:150,big:true},
  {id:'main-north',name:'North Shore',x:60,z:-285,radius:130,big:true},
  {id:'main-south',name:'South Bay',x:60,z:262,radius:130,big:true},
  {id:'north-sea',name:'Open Sea north of the causeway',x:300,z:-275,radius:90,big:true},
@@ -63,7 +66,7 @@ export const OPEN_SEA_WHALE_LOOPS:readonly OpenSeaWhaleLoop[]=[
  // its shadow sliding past the wreck: a short loop squeezed between the starfish mantas, the shore band and the shark patrols.
  whale('whale-north-sea','north-sea',zoneEllipse('captains-cup',10,18,14,6),.8,.1),
  whale('whale-main-north','main-north',[120,-280,32,12,0],.75,.6),
- whale('whale-main-west','main-west',[-372,-62,45,12,1.57],.8,.3),
+ whale('whale-main-west','main-west',S2S?[S2S.S2_SEA.whale[0],S2S.S2_SEA.whale[1],45,12,1.57]:[-372,-62,45,12,1.57],.8,.3),
  // Oct 20 2026: South Bay's whale is the humpback (a slow surface cruiser with a tail lift), on the whale shark's old loop.
  whale('humpback-main-south','main-south',[140,276,45,16,0]/* Nov 23 2026: (135,260) → (140,276), the south beach moved out (clear of Lifebuoy Point's float too) */,.7,.8,'humpback'),
  whale('whale-jetty-south','jetty-south',[275,165,40,9,1.57],.8,.45),
@@ -99,8 +102,8 @@ const ray=(id:string,area:SeaAreaId,species:RaySpecies,e:[number,number,number,n
  return {id,island:area,area,species,points:ellipseLoop(...e),speed:k.speed,scale:k.scale,tint:species==='manta'?undefined:k.tint,ridable:k.ridable,zone};};
 /** The open-sea rays, added where the sea was thin (see seaLifeInventory): each area gets its own mix. */
 export const OPEN_SEA_RAY_LOOPS:readonly OpenSeaRayLoop[]=[
- ray('ray-west-sting','main-west','sting',[-354,-136,18,10,0]),// Nov 13 2026: moved (was -344,-150 along the coast), clear of North Point's float and cast
- ray('ray-west-eagle','main-west','eagle',[-230,162,22,10,.4]),
+ ray('ray-west-sting','main-west','sting',S2S?[S2S.S2_SEA.raySting[0],S2S.S2_SEA.raySting[1],18,10,0]:[-354,-136,18,10,0]),// Nov 13 2026: moved (was -344,-150 along the coast), clear of North Point's float and cast
+ ray('ray-west-eagle','main-west','eagle',S2S?[S2S.S2_SEA.rayEagle[0],S2S.S2_SEA.rayEagle[1],22,10,.4]:[-230,162,22,10,.4]),
  ray('ray-north-eagle','main-north','eagle',[-110,-260,22,10,3]),
  ray('ray-north-manta','main-north','manta',[-30,-265,22,10,2.4]),
  ray('ray-south-manta','main-south','manta',[6,247,22,10,.8]),// Nov 23 2026: was (15,240); the south beach moved out

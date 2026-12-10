@@ -22,7 +22,7 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK,writePbLoading,dropPbStash} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
+import {stadium2On} from './town/stadium2Gate';import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK,writePbLoading,dropPbStash} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
@@ -30,7 +30,7 @@ export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
  *  were in (taken-early: the load path's timing, not the device); packs-stable: a release mid-load (stale-bake). */
 export const PB_FAIL_IGNORED:readonly string[]=['aborted','no-manifest','slow','version-mismatch','taken-early','stale-bake','snap'];/* snap-load: snapshot mode's failures count in their own record (recordSnapFailure) */
 export type PbFailRecord={b:string;n:number;r:string};
-export type PbWhy='forced'|'param'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue'|'rescued'|'ios'|'slow';
+export type PbWhy='forced'|'param'|'stadium2'|'env'|'dark'|'classic'|'failed'|'died'|'default'|'rescue'|'rescued'|'ios'|'slow';
 /** crashmark-fix (owner's iPhone XS, Dec 1 11:39: die -> rescue OK -> 120 s cleared the crash mark -> device build again -> died): a device
  *  that got in on the pre-built island BECAUSE of rescue stays on it for the rest of the build (value = build id). Cleared only by a new
  *  build id, the failure record (PB_FAIL_LIMIT) or ?prebuilt=0. */
@@ -60,6 +60,8 @@ export type PbDecision={on:boolean;why:PbWhy};
 /** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
 export function resolvePrebuilt(i:PbInputs):PbDecision{
  if(i.classic)return {on:false,why:'classic'};
+ /* lag_stadium2 (Dec 10 2026, stadium-land): the west extension's coast / rail / terrace are not in the bake: that page builds the island on the device (LAND-DEC10.md: the switch-on bake plan) (before ?prebuilt=1: the old bake cannot draw this world) */
+ if(stadium2On(i.search))return {on:false,why:'stadium2'};
  let v:string|null=null;try{v=new URLSearchParams(i.search).get('prebuilt');}catch{v=null;}
  if(v==='1')return {on:true,why:'forced'};
  if(v==='0')return {on:false,why:'param'};

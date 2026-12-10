@@ -22,6 +22,9 @@ async function loadIslandWorld(base=process.cwd(),opts={}){
   vm.runInNewContext(out,{...sandbox,module:m,exports:m.exports,require:id=>id==='three'?T:id.includes('BufferGeometryUtils')?utils:(id.startsWith('.')||id.startsWith('@/'))?load(resolve(file,id)):require(require.resolve(id,{paths:[base]}))});
   return m.exports;}
  const L=rel=>load(path.join(base,rel));
+ // lag_stadium2 (Dec 10 2026, stadium-land): the west extension's numbers are handed over before any island module loads, as
+ // components/root/gameLoader.ts does on the page (every module's context copies `sandbox`, so the global is seen by all of them).
+ if(L('lib/town/stadium2Gate.ts').stadium2On(opts.search||''))sandbox.__fiStadium2Land=L('lib/town/stadium2Land.ts');
  const worldMod=L('lib/town/world.ts'),sim=L('lib/town/simulation.ts'),venues=L('lib/town/venues.ts');
  const scene=new T.Scene();let world;
  if(opts.onStep){const it=worldMod.buildTownSteps(scene);for(let i=0;;i++){const r=it.next();if(r.done){world=r.value;break;}opts.onStep(scene,i,L);}}else world=worldMod.buildTown(scene);

@@ -21,6 +21,7 @@ import {CORAL_CAY_ARRIVAL,HOSTEL,FARM,BEACH_COURT,CAY_SHORE} from './coralCay';
 import {CAFE_MAP} from './seasideCafe';
 import {SUMMIT_CENTER,SUMMIT_PITCH,SUMMIT_SHORE} from './summitIsle';
 import {STADIUM,STADIUM_ARRIVAL,STADIUM_PLAZA,PARK_POND,PLAZA_LABEL} from './westParkLayout';
+const S2M=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
 import {EAST_PIER} from './eastPier';
 import {TRACK,TRAIN_STATIONS,trackAt,inTunnelS} from './trainTrack';
 import {ZIP_MAP} from './zipline';
@@ -124,7 +125,7 @@ function specs(names:MapNames,comic:boolean):Spec[]{
  list.push({id:'market',text:'ROSA’S MARKET',short:'MARKET',style:'market',tier:1,fs:11,at:MARKET_STAND,anchor:MARKET_STAND,first:[-75,0]});
  list.push({id:'cafe',text:CAFE_MAP.label,short:'CAFÉ',style:'chip',tier:1,fs:10,at:{x:CAFE_MAP.labelX,z:CAFE_MAP.labelZ},alts:[[0,8],[14,0],[14,10],[-14,6],[0,-34],[20,-34],[30,14],[0,18],[-30,16],[-40,4],[-20,-36],[0,-46],[-36,-30],[-50,14],[-24,24],[10,26]]});
  list.push({id:'north-beach',text:names.northBeach,style:'sand',tier:1,fs:11,at:{x:names.northBeachEast?-20:80,z:-218},alts:[[0,-5],[30,0],[-30,0],[60,0],[-60,0],[30,-5],[-30,-5],[90,0],[-90,-5],[-90,0],[-120,0],[-120,-5],[-150,0],[-150,-4],[-180,0],[-180,-3],[-60,-5],[0,-8],[-45,-7],[-75,-6],[-105,-4]]});
- list.push({id:'west-beach',text:names.westBeach,style:'sand',tier:1,fs:comic?10:11,rot:true,at:{x:comic?-322.5:-317,z:STADIUM.z},alts:[[0,60],[0,-70],[-3,0],[-3,60],[-3,-70],[0,100],[0,-110],[-3,100]]});
+ list.push({id:'west-beach',text:names.westBeach,style:'sand',tier:1,fs:comic?10:11,rot:true,at:{x:(S2M?-90.5/* lag_stadium2: the coast moved ~90.5 m west (stadium2Land.ts) */:0)+(comic?-322.5:-317),z:STADIUM.z},alts:[[0,60],[0,-70],[-3,0],[-3,60],[-3,-70],[0,100],[0,-110],[-3,100]]});
  list.push({id:'park',text:names.park,style:comic?'ink':'dark',tier:1,fs:11,at:{x:PARK_POND.x,z:PARK_POND.z+PARK_POND.rz+10},alts:[[0,-PARK_POND.rz-10],[0,-2*PARK_POND.rz-20],[-40,-2*PARK_POND.rz-20],[46,-PARK_POND.rz-40],[0,-10],[60,-PARK_POND.rz-10]]});
  list.push({id:'jetty',text:names.jetty,style:'ink',tier:1,fs:11,at:{x:(P.wallX+P.cx)/2,z:P.z-P.flankHalf-7},alts:[[0,22],[20,22],[-10,0],[30,0],[40,22]]});
  list.push({id:'beach-soccer',text:'BEACH SOCCER',style:'ink',tier:1,fs:11,at:{x:BEACH_COURT.x,z:BEACH_COURT.z-BEACH_COURT.width/2-10},alts:[[0,BEACH_COURT.width+20],[0,-8],[20,0],[-20,0],[0,BEACH_COURT.width/2+10]]});

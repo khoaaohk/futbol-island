@@ -5,6 +5,8 @@
  * (it fills them); only the catch code reads them, and it imports fishCatalog.ts. fishCatalog.ts re-exports everything here.
  */
 import {DEEP_SEA_BOATS} from './deepSeaBoatData';
+/** lag_stadium2 (Dec 10 2026, stadium-land): West Cove and North Point stand on the new west coast (stadium2Land.ts S2_SEA). */
+const S2F=(globalThis as {__fiStadium2Land?:import('../stadium2Gate').S2Land|null}).__fiStadium2Land??null;
 import {EAST_PIER_FISHING} from '../eastPier';
 import {beachPoint} from '../summitIsle';
 import {POND_Y,PARK_POND,POND_STALL_BEARING,POND_STALL_OUT,pondEdge} from '../westParkLayout';
@@ -108,7 +110,7 @@ export const FISH_SPOTS:(FishSpot&{id:SpotId})[]=[
   reef:'harbour-fan-wall',weights:{},story:'The stone harbour wall behind the farmers market. Deep, cold water for cod and haddock.',camera:{lift:1.6,out:0,look:0}},
  {id:'north-rocks',name:'North Beach Rocks',x:60,z:-238,buoy:{x:60,z:-266.9},
   reef:'tidepool-flat',weights:{},story:'Tide-pool rocks at the quiet end of North Beach. Octopuses hide in the cracks.'},
- {id:'west-cove',name:'West Cove',x:-324.5,z:24,buoy:{x:-351.4,z:24},
+ {id:'west-cove',name:'West Cove',...(S2F?{x:S2F.S2_SEA.westCove.x,z:S2F.S2_SEA.westCove.z,buoy:{...S2F.S2_SEA.westCove.buoy}}:{x:-324.5,z:24,buoy:{x:-351.4,z:24}}),
   reef:'stream-channel',weights:{},story:'A windy cove on the west coast where a little stream meets the sea, so river fish swim in beside the rays and sharks.'},
  // Deep Sea Boats (Sep 29 2026; moved and joined by a second boat Oct 14 2026, ./deepSeaBoatData.ts): moored out in the deep
  // open bay, reached by jetpack or parachute. Stand on the aft deck and cast off the starboard (east, seaward) side. Deep water
@@ -176,7 +178,7 @@ export const FISH_SPOTS:(FishSpot&{id:SpotId})[]=[
  // -320,22, south-west -261,119), the West Beach palms (10+ m), the orchards, the pond and the plaza flags; tests/fishing-northwest.cjs
  // checks the shore, the casts and the clearances. Each has its own spot-only species (./northWestFish.ts) and legend; mean catch
  // ≈ the shore's 4.0. Appended after the pond, so every older index (and the signature waves' SHORE_SPOTS slices) holds.
- {id:'north-point',name:'North Point',x:-306.5,z:-171.9,buoy:{x:-328.6,z:-183.6},
+ {id:'north-point',name:'North Point',...(S2F?{x:S2F.S2_SEA.northPoint.x,z:S2F.S2_SEA.northPoint.z,buoy:{...S2F.S2_SEA.northPoint.buoy}}:{x:-306.5,z:-171.9,buoy:{x:-328.6,z:-183.6}}),
   reef:'point-boulders',weights:{},story:'A rocky point on the island’s north-west corner, past the DRIP FC Stadium’s north stand. Cold, clear water swirls round the rocks, where big-headed cabezon and long-lived rockfish hide.'},
  {id:'stadium-rocks',name:'Stadium Rocks',x:-211.6,z:-213.8,buoy:{x:-215.1,z:-238.5},
   reef:'kelp-edge',weights:{},story:'Rocks on the north shore, straight out from the DRIP FC Stadium, where a kelp forest sways at the edge of deeper water. Kelp bass and sheephead patrol the fronds, and a king salmon sometimes cruises past.'},
