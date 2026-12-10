@@ -22,6 +22,7 @@ import {buildVehicleGeometry,createVehicleMaterial,CAR_STYLES,WHEEL_RADIUS} from
 import {createTrafficSignalLamps} from './trafficSignalLamps';
 import {elevationOn,groundLift} from '../town/elevation';
 import {townDepthOn} from '../town/townDepth';
+import {lightMode} from './sunsetLights';
 /** A townsperson the traffic stops for: anything with a position (islandNpcs.entries). */
 export type TrafficPerson={position:{x:number;y:number;z:number}};
 /** Stop line: STOP_ZONE metres before a route's end. Routes end TURN_MARGIN short of the node, so a waiting vehicle's centre is
@@ -289,7 +290,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   car.speech.visible=car.crashAge<4.5;const data=car.group.userData;data.controlled=false;data.waiting=car.v<.05||visitor||junctionWaiting;data.roadFrom=car.from;data.roadTo=car.to;
  }}
  /** Day, sunset or night (Town calls it beside world.updateTrafficSignals): headlamps and tail lamps come on. Emissive only. */
- function setTimeOfDay(mode:string){glow.head=mode==='night'?1.5:mode==='sunset'?.7:.12;glow.tail=mode==='night'?.55:mode==='sunset'?.3:.06;for(const car of cars){car.look.lamp.x=glow.head;car.look.lamp.y=glow.tail;}lamps?.setNight(mode==='night');}
+ function setTimeOfDay(mode0:string){const mode=lightMode(mode0);/* owner Dec 9 2026: car lamps follow Day at Sunset (sunsetLights.ts) */glow.head=mode==='night'?1.5:mode==='sunset'?.7:.12;glow.tail=mode==='night'?.55:mode==='sunset'?.3:.06;for(const car of cars){car.look.lamp.x=glow.head;car.look.lamp.y=glow.tail;}lamps?.setNight(mode==='night');}
  paintLamps(0,0);update(0,{x:0,y:99,z:0});
  return {barriers,stats,root,cars,nodes,cayTraffic,rider,boost,bedAt,bedPoint,overTruck,landingTruckAt,touchdown,updateLandingIndicator,update,setTimeOfDay,
   /** The lights: heads, which node each belongs to (-1: flashing yellow), per-node cycle offsets (-1: none), the lamp mesh, the clock. */
