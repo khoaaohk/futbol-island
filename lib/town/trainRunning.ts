@@ -108,6 +108,7 @@ import {ROOF_HALF,ROOF_END_PAD,roofY,roofLift} from './trainRoof';
 import {KENJI,kenjiWarn,KENJI_SEAT} from './trainConductor';
 import {RATTLE,bridgeTable,bridgeFactor,carRattle,carCentreS,type Rattle} from './trainRattle';// the trestle rattle (Nov 28 2026, owner 290): drawn matrix only
 import {createTrainNightGlow} from './trainNightGlow';
+import {sunsetLightsOn} from '../graphics/sunsetLights';
 import {createTrainWraps} from './trainWraps';// WRAPS (train-wraps, Nov 24 2026): the kindness wraps, one mesh
 /** Gameplay 2: the player's radius against a car's box (block and slide); a car's box: ±HALF_W across, ±CAR_LENGTH/2 along. */
 export const PLAYER_R=.35;
@@ -118,7 +119,7 @@ export {buildCarGeometry,buildCarBox};
  *  The time setting is read about once a second (localStorage), never per frame. */
 export const DUSK_LIT=.62;
 let duskAt=-9,duskOn=false;
-const litFactor=(night:number,clock:number)=>{if(!comicOn())return night;if(Math.abs(clock-duskAt)>1){duskAt=clock;duskOn=(comicTimeOverride()??readTimeOfDay())==='sunset';}return duskOn?Math.max(night,DUSK_LIT):night;};
+const litFactor=(night:number,clock:number)=>{if(!comicOn())return night;if(Math.abs(clock-duskAt)>1){duskAt=clock;duskOn=(comicTimeOverride()??readTimeOfDay())==='sunset';}return duskOn&&sunsetLightsOn()?Math.max(night,DUSK_LIT):night;};// owner Dec 9 2026: carriage lights night-only (sunsetLights.ts); duskOn still drives the Sunset sun patches
 /** Comic look: the longest crossing arm (m). */
 export const XING_COMIC_ARM=3.4;
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)

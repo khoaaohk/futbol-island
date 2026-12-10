@@ -7737,3 +7737,17 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   segments + 2 ellipsoids, plus one extra `skin.sync()`), and nudged out of any non-contact overlap. Viewer only; the game never
   runs it. Not measured on a phone; the added work is far below the rig update it follows.
 - Presentation only: `tests/presentation-only.cjs` (simulation byte-identical), `live-mechanics`, `live-balance` unchanged.
+
+## Sunset without the lights (Dec 9 2026, branch `sunset-lights`, both looks; `&sunsetlights=1` = before; not deployed)
+- Owner: "for the sunset mode, we should not show the lights to save on rendering this and heat". The island has three player-picked
+  times (Day / Sunset / Night, no running clock; new players start on Sunset). Every artificial light now treats Sunset as Day
+  (`lib/graphics/sunsetLights.ts`): `world.updateTrafficSignals` hides the comic ground glow pools + halos (`comic-glow-spots`, one
+  instanced additive draw) and the lantern pools/halos (`night-lantern-pools`), and zeroes the dusk emission shares (COMIC_DUSK,
+  LANTERN_DUSK, window glow .26, lamp lens .6, sign glow .16); the arcade neon follows Day; the train's carriage lights
+  (`trainRunning` litFactor, `train-night-glow` draw) and the car lamps (`streetTraffic.setTimeOfDay`) follow Day. The Sunset look
+  (sky, sun, ambient, water tint, the train's sun patches) is unchanged. Night and Day: same code path as before.
+- Measured headless (Chrome desktop 1440x900, 5 views at Sunset, before -> after): the light quads covered 9.8 % (town square),
+  7.2 % (west plaza), 1.8-2.2 % (street, stadium, station) of the canvas with additive blended pixels -> 0; 3-6 draw calls fewer;
+  no new programs. Frame time: no difference measurable headless (render proxy within noise). Not measured on a real phone; the
+  saving is blended overdraw (the expensive part on phone GPUs), not a claimed temperature change.
+- Tests: `tests/sunset-lights.cjs` (Sunset = Day for every light effect, Night on, escape restores), `night-atmosphere` pin updated.
