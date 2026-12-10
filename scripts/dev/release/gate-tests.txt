@@ -146,3 +146,10 @@ friend-bump
 qa-leftovers-nov14
 rules-games
 seo-links
+# bench-fixes (Dec 9 2026, BENCH-FIXES-DEC9.md): benches vs walkers, NPC routes and job marks (the three were red after benches3; ~90 s together)
+bench-facing
+coral-cay
+job-boards
+stadium-npcs
+gashapon-world
+island-connectivity
