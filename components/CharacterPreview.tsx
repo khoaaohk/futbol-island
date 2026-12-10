@@ -11,7 +11,7 @@ import {applyCelebrationArms} from '@/lib/graphics/celebrations';
 import {PREVIEW_MOVES,createPreviewDriver,moveBounds,stepBounds,type PreviewFrame,type PreviewProbe} from '@/lib/graphics/previewMoves';
 import {CUSTOMIZATION_OPTIONS,MAIN_PLAYER_NUMBER,beanLookFor,playerOutfit,type CharacterCustomization} from '@/lib/town/customization';
 import {installComicPreviewLook,PREVIEW_STAGE} from '@/lib/graphics/comicPreviewLook';
-import {lagOn} from '@/lib/lagSwitches';
+import {lagOn,lagLevel} from '@/lib/lagSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';
 import {welcomeIslandBusy} from '@/lib/town/welcomeWarm';
 import {applyDepthState,depthTwins} from '@/lib/graphics/depthTwins';
@@ -159,6 +159,9 @@ function buildStage(light=false):Stage|null{
   // dive width, travel). Refit after appearance, viewport or move changes, never while turning.
   let needsFit=true,needsAppearance=true,needsMeasure=true,cameraSnap=true,framedStep=-9;
   let lightState:'idle'|'compiling'|'upload'|'ready'=light?'idle':'ready',lightAt=0,lightOpen=0,lightGen=0;
+  // phone-prep (DARK `&lag_welcomeprep=5`, lib/graphics/beanMerged.ts by dynamic import): one bean program, one unlit program, visible parts only
+  const merged=light&&lagLevel('welcomeprep')==='5';let mm:typeof import('@/lib/graphics/beanMerged')|null=null,mmFail=false,mmStand=false;
+  if(merged)void import('@/lib/graphics/beanMerged').then(m=>{mm=m;},()=>{mmFail=true;});
   const bounds=new T.Box3(),center=new T.Vector3(),offset=new T.Vector3(2.2,.95,4.7).normalize(),corner=new T.Vector3(),size=new T.Vector3(),rigBox=new T.Box3();
   const right=new T.Vector3().crossVectors(camera.up,offset).normalize(),up=new T.Vector3().crossVectors(offset,right).normalize();
   const goal={position:new T.Vector3(),target:new T.Vector3(),far:20},look=new T.Vector3(0,.9,0);
@@ -218,7 +221,7 @@ function buildStage(light=false):Stage|null{
   // while it polls (an appearance change mid-compile swaps the rig's materials; a stage disposed) has no program and the timer threw
   // `s.get(e).currentProgram.isReady` (a page error; the promise never settled, so the character waited for LIGHT_CAP_MS). The same
   // poll (renderer.compile, then COMPLETION_STATUS_KHR every 10 ms), where a material without a program is done and a disposed stage stops.
-  const lightCompile=()=>new Promise<void>(done=>{const mats=renderer.compile(scene,camera) as Set<T.Material>,props=(renderer as unknown as {properties:{get:(m:T.Material)=>{currentProgram?:{isReady:()=>boolean}}}}).properties;
+  const lightCompile=()=>new Promise<void>(done=>{const mats=mm?mm.visibleCompile(renderer,scene,camera):renderer.compile(scene,camera) as Set<T.Material>,props=(renderer as unknown as {properties:{get:(m:T.Material)=>{currentProgram?:{isReady:()=>boolean}}}}).properties;
     const check=()=>{if(disposed){done();return;}
     for(const m of mats){let ok=true;try{const p=props.get(m).currentProgram;ok=!p||p.isReady();}catch{/* lost context: done */}if(ok)mats.delete(m);}
     if(!mats.size)done();else setTimeout(check,10);};check();});
@@ -226,6 +229,8 @@ function buildStage(light=false):Stage|null{
    if(lightState!=='idle'||disposed)return;
    const fresh=lightOpen!==-1;if(fresh&&!lightOpen){lightOpen=performance.now();lightAt=lightOpen;}
    if(fresh&&welcomeIslandBusy()&&performance.now()-lightOpen<LIGHT_DEFER_MS){requestAnimationFrame(()=>{if(!disposed&&lightState==='idle')lightKick();});return;}
+   if(merged&&!mm&&!mmFail){requestAnimationFrame(()=>{if(!disposed&&lightState==='idle')lightKick();});return;}/* =5: the merge module first */
+   if(mm){mm.mergeBeanMaterials(scene);if(!mmStand&&white){mmStand=true;mm.unlitShare(comic?.plinth,white,blob,comic?[74,58,128]:[29,59,51]);}}
    if(fresh&&performance.now()-lightOpen>32)lightMark(`wait ${Math.round(performance.now()-lightOpen)}`);
    const p0=lightProgs(),t0=performance.now(),g=lightGen;lightState='compiling';
    if(needsFit){fit();needsFit=false;}scene.updateMatrixWorld(true);
@@ -237,7 +242,7 @@ function buildStage(light=false):Stage|null{
     // first showing: upload the visible textures one per frame, then draw (the canvas fades in on its first real frame)
     const ups=lightTextures();let n=0;lightState='upload';
     const up=()=>{if(disposed){lightState='ready';return;}const x=ups.shift();if(x){try{renderer.initTexture(x);n++;}catch{/* uploads at the draw */}requestAnimationFrame(up);return;}
-     lightOpen=-1;lightState=lightGen!==g?'idle':'ready';lightMark(`ready ${Math.round(performance.now()-lightAt)} p${made} t${n} c${ms} m${(renderer.info.memory.textures)}`);cameraSnap=true;resume();};
+     lightOpen=-1;lightState=lightGen!==g?'idle':'ready';lightMark(`ready ${Math.round(performance.now()-lightAt)} p${made} t${n} c${ms} m${(renderer.info.memory.textures)}${mm?' v5':''}`);cameraSnap=true;resume();};
     requestAnimationFrame(up);
    },()=>{if(!settled){settled=true;clearTimeout(cap);lightState='ready';run(SETTLE_MS);}});
   };

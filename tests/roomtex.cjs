@@ -50,7 +50,7 @@ let N = 0; const ok = async (name, fn) => { await fn(); N++; console.log('ok   '
     assert.match(st, /dst\.flipY=false;dst\.premultiplyAlpha=false/); assert.ok(!/generateMipmap\(/.test(st));
     assert.match(st, /willReadFrequently:true/); assert.match(st, /swap\(src\)/, 'a failed strip puts the canvas texture back');
     assert.match(sc, /function printCanvas\(\)\{const c=document\.createElement\('canvas'\);if\(lagOn\('roomslice'\)\)/, 'CPU canvas only with the switch');
-    assert.match(sc, /canvasTexStrips\(renderer,t,/); assert.match(sc, /if\(slices\)\{try\{const r=await runRoomSlices/, 'strips only inside the roomslice path');
+    assert.match(sc, /canvasTexStrips\(renderer,t,/); assert.match(sc, /if\(slices\)\{try\{(const r=await runRoomSlices|const ports=Object\.assign\(roomSlicePorts\()//* phone-prep: the ports are shared with the &rs_fine=1 path */, 'strips only inside the roomslice path');
     assert.match(po, /if\(split\)ports\.split=/);
   });
   await ok('canvasTexStrips (three, fake GL): allocate without upload, swap at the first strip, every level filled by strips (flipped level 0, sRGB mips), same sampling', async () => {

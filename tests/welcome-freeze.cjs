@@ -18,7 +18,7 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
 // ── 1. switches ──
 ok('lag switches: welcomeprep DARK since rc-28b (=1 / =2 on, lag=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
  globalThis.window=undefined;const L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
- assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),true,'welcome3: =4 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=5'),false);
+ assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),true,'welcome3: =4 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=5'),true,'phone-prep: =5 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=6'),false);
  assert.equal(L.lagOn('welcomewarm',''),false);assert.equal(L.lagOn('welcomewarm','?lag_welcomewarm=1'),true);assert.equal(L.lagOn('welcomewarm','?lag=0&lag_welcomewarm=1'),false);
  assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&L.LAG_DEFAULT_OFF.includes('welcomeprep'));
 });
@@ -173,6 +173,30 @@ ok('welcome3 =4 wiring: Town opens via whenWelcomeOpen4 only under =4; the welco
  assert.match(s,/if\(light\)\{const l=buildStage\(true\);[^\n]*\n  const st=characterPreviewWarm\(\),keep=lagOn\('lookkeep'\),warmed=takeWarm\(\),s=warmed\?\?\(keep\?takeKept\(\):null\)\?\?buildStage\(\);/,'default path: the same stage choice');
  assert.match(s,/lightState:'idle'\|'compiling'\|'upload'\|'ready'=light\?'idle':'ready'/,'default: always ready (no gate)');
  assert.doesNotMatch(s.slice(s.indexOf('const lightKick='),s.indexOf('const draw=(dt=0)=>{')),/getProgramParameter|LINK_STATUS/,'no synchronous status read');
+});
+
+ok('phone-prep =5: welcomeLight on for =4 and =5; the merged module only by dynamic import under =5; visible-only compile + merge before the light compile',()=>{
+ const s=read('components/CharacterPreview.tsx');
+ assert.match(s,/const merged=light&&lagLevel\('welcomeprep'\)==='5';/);assert.match(s,/if\(merged\)void import\('@\/lib\/graphics\/beanMerged'\)/);
+ assert.ok(!/^import [^\n]*beanMerged/m.test(s),'no static import of the merged module');
+ assert.match(s,/const mats=mm\?mm\.visibleCompile\(renderer,scene,camera\):renderer\.compile\(scene,camera\) as Set<T\.Material>/);
+ assert.match(s,/if\(mm\)\{mm\.mergeBeanMaterials\(scene\);/);
+ for(const f of ['lib/town/welcomeWarm.ts','lib/town/welcomeLazy.ts'])assert.match(read(f),/return v==='4'\|\|v==='5';/);
+});
+ok('phone-prep =5: beanMerged sources: one beanShape per kind renamed + one dispatcher, attributes / varyings declared once, kind-picked paint',()=>{
+ const V=(attrs,body)=>attrs+'\nvoid beanShape(){'+body+'}';
+ const G={COMMON:'\nbool beanCollapse;\n',BODY_VERTEX:V('attribute vec2 beanUA;\nflat varying float vBeanRow;\nvarying float vBeanU;','B();'),LIMB_VERTEX:V('attribute vec4 beanLimb;\nflat varying float vBeanRow;\nflat varying float vBeanPaint;\nstruct S{float a;};','L();'),
+  HEAD_VERTEX:V('attribute vec4 beanAnchor;\nflat varying float vBeanRow;','H(bt(BEAN_STYLE_TEXEL));'),FRAG_COMMON:'\nint beanRowI;\n',BODY_FRAG_PARS:'\nflat varying float vBeanRow;\n',BODY_FRAG:'\n{BODYF}',LIMB_FRAG:'\n{LIMBF}',HEAD_FRAG:'\n{HEADF}',CLAY:'\n{CLAY}',
+  BEAN_WORLD_VERTEX:'\n{W}',BEAN_UNDER_PARS:'\nvarying vec3 vBeanW;',BEAN_WOBBLE_VERTEX:'\n{WOB}',BEAN_UNDER:'\n{UND}'};
+ const mod={exports:{}};const code=ts.transpileModule(read('lib/graphics/beanMerged.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('exports','require','module',code)(mod.exports,n=>n==='./beanSkin'?{BEAN_GLSL:G,BD:{hair:10,hat1:11},BeanMaterial:class{}}:n==='./islandLighting'?{COMIC_LIGHT_PRESETS:{day:{exposure:1}}}:require(n),mod);
+ const M=mod.exports,v=M.mergedVertex('#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <project_vertex>\n'),f=M.mergedFragment('#include <common>\n#include <color_fragment>\n#include <opaque_fragment>\n');
+ for(const k of ['Body','Limb','Head'])assert.equal(v.split('void beanShape'+k+'(){').length,2,k);assert.match(v,/void beanShape\(\)\{if\(beanKindU==0\)beanShapeBody\(\);else if\(beanKindU==1\)beanShapeLimb\(\);else beanShapeHead\(\);\}/);
+ assert.equal(v.split('flat varying float vBeanRow;').length,2,'vBeanRow once');assert.equal(v.split('attribute vec4 beanLimb;').length,2);assert.match(v,/H\(bt\(beanStyleU\)\)/);assert.ok(!/BEAN_STYLE_TEXEL/.test(v));
+ assert.match(v,/beanShape\(\);vec3 objectNormal=beanN;/);assert.match(v,/vec3 transformed=beanP;/);assert.match(v,/if\(beanKindU==0\)\{vBeanPx=beanPxPerMetre\(gl_Position\);\}/);
+ assert.match(f,/if\(beanKindU==0\)\n\{BODYF\}\nelse if\(beanKindU==1\)\n\{LIMBF\}\nelse \n\{HEADF\}/);assert.match(f,/\{CLAY\}\n\{UND\}\n#include <opaque_fragment>/);
+ assert.equal(M.BEAN_MERGED_KEY,'bean-merged-v1');
+ const a=M.agx([.18,.18,.18],1);assert.ok(a.every(x=>x>.15&&x<.3),'AgX mid grey '+a);assert.deepEqual(M.agx([0,0,0],1).map(x=>+x.toFixed(3)),[0,0,0]);
 });
 
 Promise.all(pending).then(()=>{if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nwelcome-freeze: all ok');});

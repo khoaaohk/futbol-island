@@ -188,7 +188,7 @@ function search():string{try{if(typeof window==='undefined'||!window.location)re
 export const LAG_DEFAULT_OFF_CLASS_IPHONE:readonly LagSwitch[]=['warm','rt'];/* lag4: rt off on 2024+ class iPhones (17 Pro Max: +31.5 MB for its 3.0 / 2.5 sets, no switch freeze measured there) */
 const classIphone=():boolean=>{try{return typeof strongIphonePage==='function'&&strongIphonePage();}catch{return false;}};
 /** Dark switches with levels (night-fixes Dec 6 2026): any of these values turns them on (the module reads its own level). */
-export const LAG_LEVELS:Partial<Record<LagSwitch,readonly string[]>>={stadpre:['1','2'],beachpre:['1','2'],welcomeprep:['1','2','3','4']/* rc-28b: =1 warm with the off-screen draw, =2 without; welcome2 (Dec 8): =3 paced warm AFTER frame 0 + the welcome opens on wl:ready (cap 12 s) */ /* roomslice Dec 6: =1 beach stations only, =2 + the beach pitches / Cay (the Dec 5 set) */};
+export const LAG_LEVELS:Partial<Record<LagSwitch,readonly string[]>>={stadpre:['1','2'],beachpre:['1','2'],welcomeprep:['1','2','3','4','5']/* phone-prep (Dec 10): =5 = =4 + the merged light preview (lib/graphics/beanMerged.ts); rc-28b: =1 warm with the off-screen draw, =2 without; welcome2 (Dec 8): =3 paced warm AFTER frame 0 + the welcome opens on wl:ready (cap 12 s) */ /* roomslice Dec 6: =1 beach stations only, =2 + the beach pitches / Cay (the Dec 5 set) */};
 /** roomtex (Dec 6 2026, ROOMTEX-DEC6.md): dark switches ON by default on the older @3 iPhone class only (graphics/pxClass.ts xsClassPage: the
  *  swimres / fishres class), at this level; every other device unchanged; `&lag_<name>=0` (or `&lag=0`) restores off there; a URL value wins.
  *  ROLLBACK = delete the entry. */

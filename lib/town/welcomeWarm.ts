@@ -32,7 +32,7 @@ export function welcomeBakedBall():boolean{return lagOn('welcomewarm')||welcomeP
 /** welcome3 (Dec 8 2026, DARK `&lag_welcomeprep=4`; _recovery-nov20/WELCOME3-DEC8.md): no warm at all; the welcome's preview is LIGHT
  *  (CharacterPreview `light`: no shadow pass, no ink pass, fewer programs, compiled with KHR and shown only once linked) and the welcome
  *  opens on the first calm island frame after frame 0 (late links / load warm idle), at the latest WELCOME4_CAP_MS after frame 0. */
-export function welcomeLight():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='4';}
+export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return v==='4'||v==='5';/* phone-prep: =5 = =4 + the merged preview */}
 export const WELCOME4_CAP_MS=5_000;
 let armed:CharacterCustomization|null=null,f0At=0,loaded:Mod|null=null,importFailed=false,busy4:(()=>boolean)|null=null;
 /** First-ever sessions only (the caller decides); once per page. */

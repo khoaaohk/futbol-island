@@ -1173,3 +1173,6 @@ export function attachBeanSkin<R extends HookedRig>(rig:R,j:BeanJoints,id:string
 }
 /** The bean skin attached to a rig (undefined in classic style). */
 export function beanSkinOf(rig:object):BeanSkin|undefined{return (rig as {beanSkin?:BeanSkin}).beanSkin;}
+/** phone-prep (Dec 10 2026, DARK `&lag_welcomeprep=5`): the bean shader parts for lib/graphics/beanMerged.ts (dynamic import: the welcome's
+ *  light preview draws body / limbs / hair / hat with ONE program); nothing here changes the shipped shaders. */
+export const BEAN_GLSL={COMMON,BODY_VERTEX,LIMB_VERTEX,HEAD_VERTEX,FRAG_COMMON,BODY_FRAG_PARS,BODY_FRAG,LIMB_FRAG,HEAD_FRAG,CLAY,BEAN_WORLD_VERTEX,BEAN_UNDER_PARS,BEAN_WOBBLE_VERTEX,BEAN_UNDER};

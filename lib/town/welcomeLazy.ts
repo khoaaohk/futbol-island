@@ -14,7 +14,7 @@ const ww=():Promise<WW|null>=>{if(!load)load=welcomeDark()?import('./welcomeWarm
 if(typeof window!=='undefined'&&welcomeDark())void ww();
 /** Same as welcomeWarm.welcomePaced / welcomeLight (kept here so Town reads them without the chunk). */
 export function welcomePaced():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='3';}
-export function welcomeLight():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='4';}
+export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return v==='4'||v==='5';/* phone-prep: =5 = =4 + the merged preview */}
 export function startWelcomeWarm(value:CharacterCustomization):void{if(welcomeDark())void ww().then(m=>m?.startWelcomeWarm(value));}
 export function welcomeAfterFrame0(islandBusy:()=>boolean):void{if(welcomeDark())void ww().then(m=>m?.welcomeAfterFrame0(islandBusy));}
 function bridge(open:()=>void,run:(m:WW)=>()=>void):()=>void{

@@ -4,7 +4,7 @@ import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
 import {roomLookSig} from './roomStale';
 import {lagOn} from '@/lib/lagSwitches';import {fv3On} from '@/lib/graphics/firstVisit3';
 import {beacon} from '@/lib/loadBeacon';
-import {roomSliceStep,roomSliceBeacon,roomSliceWorst,roomSliceProgs} from './roomSlice';import {roomSliceBusy} from './roomSliceBusy';
+import {roomSliceStep,roomSliceBeacon,roomSliceWorst,roomSliceProgs} from './roomSlice';import {roomSliceFineOn,roomSliceFineLines,type RfResult} from './roomSliceFine';import {roomSliceBusy} from './roomSliceBusy';
 /**
  * Rooms R5: the Arcade ROOM as an in-page room module (lib/rooms/roomHost.ts). The SAME scene code as the /arcade page
  * (lib/arcade/arcadeRoomScene.ts: createArcadeRoomScene runs the build generator in one go; createArcadeRoomSceneSliced runs it with the
@@ -30,7 +30,7 @@ export const arcadeRoomModule:RoomModule<ArcadeRoomCtx>={
     if(!built)throw new Error('arcade build cancelled');
     scene=built;slice.progress(.7);await slice.step();
     // roomslice (DARK &lag_roomslice=1, lib/rooms/roomSlice.ts): the GPU warm in slices, one per calm frame; beacon `rs:` before room:ready
-    await scene.prepareGpu(lagOn('roomslice')||fv3On('room')/* fv3-pre2: fv3's room part after frame 0 = the roomslice path */?{step:roomSliceStep(()=>!!slice.urgent,()=>slice.step(true),roomSliceBusy/* roomtex: not while flying */),done:r=>{beacon(roomSliceBeacon(r));const wl=roomSliceWorst(r);if(wl)beacon(wl);},progs:roomSliceProgs(window.location.search),urgent:()=>!!slice.urgent,progress:f=>slice.progress(.7+.3*f)/* roomslice3: the door ring moves while slicing */}:undefined);slice.progress(1);await slice.step();
+    await scene.prepareGpu(lagOn('roomslice')||fv3On('room')/* fv3-pre2: fv3's room part after frame 0 = the roomslice path */?{step:roomSliceStep(()=>!!slice.urgent,()=>slice.step(true),roomSliceBusy/* roomtex: not while flying */),done:r=>{beacon(roomSliceBeacon(r));const wl=roomSliceWorst(r);if(wl)beacon(wl);},progs:roomSliceProgs(window.location.search),urgent:()=>!!slice.urgent,progress:f=>slice.progress(.7+.3*f)/* roomslice3: the door ring moves while slicing */,...(roomSliceFineOn(window.location.search)?{fine:(r:RfResult)=>{for(const l of roomSliceFineLines(r))beacon(l);}}/* phone-prep (DARK &rs_fine=1): count-sized slices, per-slice counts */:{})}:undefined);slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},
