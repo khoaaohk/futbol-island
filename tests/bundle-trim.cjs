@@ -57,7 +57,7 @@ aok('one-go bridge wait: failed chunk -> builds at once after the failure (beaco
 aok('one-go bridge wait: cancelled (unmount) before the rows -> never runs',async()=>{const B=bridgesMod(40);let ran=0;const c=B.beforeOneGoBuild(true,()=>ran++);c();await wait(120);assert.equal(ran,0);});
 ok('rc-33: welcomeWarm (lag_welcomeprep / welcomewarm, DARK) loads only through welcomeLazy.ts with a switch on; prime-order tex only with its part on',()=>{
  assert.match(read('components/Town.tsx'),/import \{startWelcomeWarm,whenWelcomeWarm,welcomePaced,welcomeAfterFrame0,whenWelcomeReady3,welcomeLight,whenWelcomeOpen4\} from '@\/lib\/town\/welcomeLazy';/);
- const w=read('lib/town/welcomeLazy.ts');assert.match(w,/load=welcomeDark\(\)\?import\('\.\/welcomeWarm'\)/);assert.match(w,/if\(typeof window!=='undefined'&&welcomeDark\(\)\)void ww\(\);/);assert.doesNotMatch(w,/from '\.\/welcomeWarm'/);
+ const w=read('lib/town/welcomeLazy.ts');assert.match(w,/load=!welcomeDark\(\)\?Promise\.resolve\(null\):w6\(\)\?f0Seen\.then\(\(\)=>import\('\.\/welcomeWarm'\)\)\.then\(m=>m,\(\)=>null\):import\('\.\/welcomeWarm'\)/);assert.match(w,/if\(typeof window!=='undefined'&&welcomeDark\(\)&&!w6\(\)\)void ww\(\);/);/* welcome6: =6 fetches it only after frame 0 */assert.doesNotMatch(w,/from '\.\/welcomeWarm'/);
  assert.deepEqual(staticImporters(/from '@\/lib\/town\/welcomeWarm'|from '\.\/welcomeWarm'/).sort(),['components/CharacterPreview.tsx','components/IslandOnboarding.tsx'],'only the lazy welcome chunks import welcomeWarm');
  assert.deepEqual(staticImporters(/from '\.\/primeOrderTex'|from '@\/lib\/graphics\/primeOrderTex'/),[],'primeOrderTex: dynamic import only');
 });
