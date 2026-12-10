@@ -84,7 +84,7 @@ export function unlitShare(stand:T.Object3D|null|undefined,white:T.Texture,blob:
  let n=0;stand?.traverse(o=>{const x=o as T.Mesh,m=x.material as T.MeshBasicMaterial|undefined;if(!x.isMesh||!m||Array.isArray(m)||!m.isMeshBasicMaterial||m.map||m.transparent||m.toneMapped)return;
   m.map=white;m.transparent=true;m.opacity=1;m.depthWrite=true;m.needsUpdate=true;x.renderOrder=Math.min(x.renderOrder,blob.renderOrder-1);n++;});
  const bm=blob.material as T.MeshBasicMaterial;
- if(bm&&bm.toneMapped){const lin=rgb.map(v=>T.SRGBToLinear(v/255)) as [number,number,number],t=agx(lin,exposure);
+ if(bm&&bm.toneMapped){const c=new T.Color().setRGB(rgb[0]/255,rgb[1]/255,rgb[2]/255,T.SRGBColorSpace)/* sRGB -> linear working space */,lin:[number,number,number]=[c.r,c.g,c.b],t=agx(lin,exposure);
   /* map rgb (constant) x colour, tone-mapped -> the same rgb x colour' untonemapped: colour' = AgX(map rgb) / map rgb (linear) */
   bm.color.setRGB(t[0]/Math.max(lin[0],1e-6),t[1]/Math.max(lin[1],1e-6),t[2]/Math.max(lin[2],1e-6),T.LinearSRGBColorSpace);bm.toneMapped=false;bm.needsUpdate=true;n++;}
  return n;
