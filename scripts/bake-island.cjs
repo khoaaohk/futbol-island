@@ -90,7 +90,7 @@ if(snapOn){const sf=SNAP.writeSnapFiles(SNAP.assemble(r,snapCap,look),out);SNAP.
 if(process.env.FI_RINGREF==='1'){const rr=path.join(root,'_ringsref');fs.rmSync(rr,{recursive:true,force:true});fs.cpSync(out,rr,{recursive:true});}// area-packs: the v2 ring packs kept for tests (tests/packs-stable.cjs, tests/area-packs.cjs); never in a release build
 const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,prune:false});// packs-stable: stable keys, content-addressed /island/p/
 // publish: current.json last; older bakes of this look go
-for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});
+for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+(S2BAKE?'s2':'')+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});// stadium2-land: each bake clears only its OWN older folders (the switch-on bake once deleted the default's: Dec 10)
 if(stableOn)S.pruneShared(root);// files no bake references any more
 const CUR=S2BAKE?'current-s2.json':'current.json';
 let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,CUR),'utf8'));}catch{}cur[look]=bakeId;
