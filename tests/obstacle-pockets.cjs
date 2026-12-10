@@ -21,7 +21,7 @@ const POCKET_CEILING={walk:0,all:12};
 const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2,STUCK=[90,-34],FIX_RADIUS=12;
 (async()=>{
  const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
- const {L,world,obstacles}=await loadIslandWorld(base,{search:'?look=comic'});
+ const {L,world,obstacles}=await loadIslandWorld(base,{search:'?look=comic'+(process.env.STADIUM2==='1'?'&lag_stadium2=1':'')/* stadium2-land: STADIUM2=1 = the switch-on island */});
  const S=L('lib/town/simulation.ts'),PD=L('lib/town/comicPlazaDress.ts');
  const {climbable,touchesTread}=require('../scripts/pocket-steps.cjs').stepPieces(world,obstacles);
  // 1. the café square's round pieces

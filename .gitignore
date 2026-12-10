@@ -46,3 +46,4 @@ __pycache__/
 
 # tex-bake output (scripts/bake-textures.cjs; not deployed yet)
 /.tex-bake
+public/island-s2/

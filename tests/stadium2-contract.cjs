@@ -21,6 +21,12 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.ok(!/^\s*import\s(?!type\b)/m.test(read('lib/town/shoreline.ts').split('\n').filter(l=>/stadium2/.test(l)).join('\n')),'shoreline reads the global inline');
   assert.match(read('components/root/gameLoader.ts'),/stadium2On\(\)\?[^:]*import\('@\/lib\/town\/stadium2Land'\)/,'the numbers are a lazy chunk fetched only with the switch on');
  });
+ await ok('foundation seams: stadium view (L3) defaults to away and pauses the open-sea life inside; prepare hook (L2) is safe; approach timing',()=>{
+  const G=plain('lib/town/stadium2Gate.ts');assert.equal(G.stadiumView(),'away');G.setStadiumView('inside');assert.equal(G.stadiumView(),'inside');
+  let got=null;G.stadiumPrepare('outside');G.setStadiumPrepare(v=>{got=v;});G.stadiumPrepare('outside');assert.equal(got,'outside');G.setStadiumPrepare(()=>{throw new Error('x');});G.stadiumPrepare('outside');
+  assert.ok(G.westApproachDue(100,12,180,2764,8)&&!G.westApproachDue(100,12,300,2764,8)&&G.westApproachDue(2760,12,20,2764,8)&&!G.westApproachDue(181,12,180,2764,8));
+  assert.match(read('lib/town/world.ts'),/if\(stadiumView\(\)!=='inside'\)\{sharks\.update/);
+ });
  await ok('contract numbers (pinned: change only with a contract change)',()=>{
   assert.deepEqual({...S.S2_ALLOWED},{x:-287.5,z:-53.5,w:195,d:233,r:40});
   assert.deepEqual({...S.S2_STADIUM},{x:-287.5,z:-53.5,bowlW:165,bowlL:205});

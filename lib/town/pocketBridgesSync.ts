@@ -2,3 +2,5 @@
 // webpack build swaps it for pocketBridgesSync.web.ts (null) in next.config.mjs, so the 383 rows leave the JS before the first frame and
 // arrive as their own small chunk (pocketBridges.ts startPocketBridges).
 export {POCKET_BRIDGES as POCKET_BRIDGES_SYNC} from './pocketBridges.data';
+// stadium2-land (Dec 10 2026): the switch-on island's rows (lag_stadium2; scripts/gen-pocket-bridges.cjs with STADIUM2=1).
+export {POCKET_BRIDGES as POCKET_BRIDGES_S2_SYNC} from './pocketBridges.s2.data';

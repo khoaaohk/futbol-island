@@ -17,13 +17,18 @@ const M=Object.create(Math);M.random=()=>{seed=(seed*1103515245+12345)%214748364
 const measured=new Map();// BAKE_TRACE_MEASURE=1: who calls measureText during the build
 const ctx=new Proxy({measureText(t){if(process.env.BAKE_TRACE_MEASURE){const st=(new Error().stack||'').split('\n').slice(2,4).map(l=>l.trim()).join(' < ');measured.set(st,(measured.get(st)||0)+1);}return {width:t.length*20};},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
-const search='?look='+look;
+// stadium2-land (Dec 10 2026, L1): FI_STADIUM2=1 bakes the lag_stadium2 (west extension) island into FI_BAKE_ROOT (default
+// public/island-s2), never public/island: the default bake is untouched. Its packs are what the switch-on page should download.
+const S2BAKE=process.env.FI_STADIUM2==='1';
+const search='?look='+look+(S2BAKE?'&lag_stadium2=1':'');
 const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
   window:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
 // --phone: what a phone's build sees (coarse pointer, DPR 3, 393x852): the bake must match the device that loads it.
 if(args.includes('--phone')){Object.assign(context.window,{matchMedia:q=>({matches:/coarse/.test(q)&&!/fine/.test(q),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),devicePixelRatio:3,innerWidth:393,innerHeight:852});context.navigator.userAgent='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';context.navigator.maxTouchPoints=5;}
 if(process.env.BAKE_PROBE)process.on('exit',()=>{});
+let s2Pending=S2BAKE;
 function load(name){
+ if(s2Pending){s2Pending=false;context.__fiStadium2Land=load('lib/town/stadium2Land.ts');}
  let file=path.isAbsolute(name)?name:path.resolve(base,name);if(!fs.existsSync(file)||fs.statSync(file).isDirectory())for(const ext of ['.ts','.tsx','.js'])if(fs.existsSync(file+ext)){file+=ext;break;}
  if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,allowJs:true}}).outputText;
@@ -66,7 +71,7 @@ hash.update('pack-v2-q1');// pb-size: the pack codec is part of the bake identit
 // packs-stable (Dec 1 2026): stable keys + content-defined grouping + content-addressed files (scripts/bake-island-stable.cjs); FI_PACK_STABLE=0 = old
 const stableOn=process.env.FI_PACK_STABLE!=='0';if(stableOn)hash.update('stable-v3');
 const areasOn=stableOn&&(process.env.FI_PACK_LAYOUT||'areas')==='areas';if(areasOn)hash.update('areas-v1');// area-packs: packs by 100 m tile (scripts/island-area-plan.cjs); FI_PACK_LAYOUT=rings = before
-const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
+const bakeId=look+'-'+hash.digest('hex').slice(0,10),root=S2BAKE?path.resolve(base,process.env.FI_BAKE_ROOT||'public/island-s2'):path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
 fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});
 let pm=P.writePacks(chunksIn,{outDir:out,bakeId,look});const counts=chunksIn.map(c=>c.count);chunksIn.length=0;items.length=0;
 console.log(`packs: ${pm.packs.length}, raw ${(pm.raw/1048576).toFixed(1)} MB, gzip ${(pm.bytes/1048576).toFixed(1)} MB (${pm.filter})`);

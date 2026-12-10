@@ -17,7 +17,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
 (async()=>{
  const {loadIslandWorld}=require(base+'/scripts/island-world-load.cjs');
  const liveSrc=execFileSync('git',['show',LIVE_REV+':'+SIM],{cwd:base,encoding:'utf8',maxBuffer:1<<26});
- const make=async sources=>{const r=await loadIslandWorld(base,{search:'?look=comic',sources});const {L,world,obstacles}=r;
+ const make=async sources=>{const r=await loadIslandWorld(base,{search:'?look=comic'+(process.env.STADIUM2==='1'?'&lag_stadium2=1':'')/* stadium2-land: STADIUM2=1 = the switch-on island */,sources});const {L,world,obstacles}=r;
   const {createRooftopTravel}=L('lib/town/rooftopTravel.ts');
   const t=createRooftopTravel([...world.buildings,...world.walkSurfaces],obstacles,{x:0,z:0},world.roofObstacles,()=>0,world.landingExclusions,world.canopies);
   const RS=sources?null:L('lib/town/rowSlide.ts');if(RS)RS.installRowSlide();
