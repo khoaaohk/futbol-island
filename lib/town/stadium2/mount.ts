@@ -11,6 +11,7 @@
 // Region hiding: mount() returns the meshes; world.ts puts them in the list its west-region pass shows / hides (like today's roofs).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
 import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,type SideId} from './layout';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
@@ -94,7 +95,7 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');if(!ctx||typeof ctx.fillRect!=='function')return null;
  const cellH=512/8;texts.forEach((t,i)=>{const partner=t==='Store partner',y=i*cellH;ctx.fillStyle=partner?'#2d6a6a':t.startsWith('STORE')?'#f4efe2':'#244d49';ctx.fillRect(0,y,512,cellH);
   ctx.fillStyle=partner?'#ffffff':t.startsWith('STORE')?'#244d49':'#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.round(cellH*.56)}px system-ui, sans-serif`;ctx.fillText(t,256,y+cellH/2,488);});
- const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;// M3: no mip generation on the device (seam: the shipped compressed atlas replaces this canvas, F9)textures?.push(tex);
+ const tex=releaseAfterUpload(new T.CanvasTexture(canvas));// MEMORY-RULES R6: the 512² canvas is not held after upload (a shipped KTX2 replaces it before default)tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;// M3: no mip generation on the device (seam: the shipped compressed atlas replaces this canvas, F9)textures?.push(tex);
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials?.push(mat);// = world.ts sign(): same program
  const geos=labels.map(l=>{const g=new T.PlaneGeometry(l.w,l.h),uv=g.getAttribute('uv'),i=texts.indexOf(l.text),v0=1-(i+1)/8,v1=1-i/8;
   for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});

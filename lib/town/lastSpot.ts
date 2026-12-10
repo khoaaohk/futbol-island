@@ -14,6 +14,9 @@
  * `&lastspot=0` = today's square start; `&lastspot=1` = forced on any profile (still needs a valid save + cached packs).
  * Tiny, no imports (the title bundle reads it; islandPacks.ts reaches it via globalThis.__fiStartHook). Tests: tests/last-spot.cjs.
  */
+import {stadium2On as s2On,S2_STADIUM,S2_ARRIVAL} from './stadium2Land';
+/** stadium-S1: inside the new stadium's bowl (switch on only). */
+const inS2Bowl=(x:number,z:number)=>s2On()&&Math.abs(x-S2_STADIUM.x)<S2_STADIUM.bowlW/2&&Math.abs(z-S2_STADIUM.z)<S2_STADIUM.bowlL/2;
 export const LAST_SPOT_KEY='fi2-last-spot-v1';
 export const LAST_SPOT_WELCOME_KEY='fi2-welcome-v1';
 export const LAST_SPOT_MAX_AGE_MS=30*864e5;
@@ -130,7 +133,7 @@ export function createLastSpotSaver(o:{store?:()=>Store|null;bake?:()=>string|nu
   /** lastspot2: the arrival point (after the public ring). Nothing is offered / written until the player is > LAST_SPOT_HOLD_M from it:
    *  the stored record stays the pre-ring point (6 reloads without a step used to walk the spot 12 m away, one ring each). */
   hold(p:{x:number;z:number}){if(finite(p.x)&&finite(p.z)){held={x:p.x,z:p.z};cur=null;}},
-  offer(p:LastSpotStart|null,t:number=now()){if(p&&finite(p.x)&&finite(p.z)&&finite(p.yaw)){if(held&&Math.hypot(p.x-held.x,p.z-held.z)<=LAST_SPOT_HOLD_M)return;held=null;cur={x:p.x,z:p.z,yaw:p.yaw};}if(t-lastWrite>=every&&moved())write(t);},
+  offer(p:LastSpotStart|null,t:number=now()){if(p&&finite(p.x)&&finite(p.z)&&inS2Bowl(p.x,p.z))p={x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw};/* stadium-S1 (MEMORY-RULES R12a): never inside the new bowl: a resume starts at the Main Entrance plaza */if(p&&finite(p.x)&&finite(p.z)&&finite(p.yaw)){if(held&&Math.hypot(p.x-held.x,p.z-held.z)<=LAST_SPOT_HOLD_M)return;held=null;cur={x:p.x,z:p.z,yaw:p.yaw};}if(t-lastWrite>=every&&moved())write(t);},
   flush(t:number=now()){if(moved())write(t);},
   get writes(){return writes;},get current(){return cur;},
  };

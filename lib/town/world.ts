@@ -2913,7 +2913,10 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
     const roofUpdate=stadiumRoofs.update.bind(stadiumRoofs);stadiumRoofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
     town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');
     // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
-    m.onView(v=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory;beacon('s2:'+v+(mem?' '+Math.round(mem.usedJSHeapSize/1048576)+'MB':''));});}}
+    // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
+    const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;
+      beacon('s2v:'+(v==='inside'?'in':v==='outside'?'out':v)+' r'+(mem?Math.round(mem.usedJSHeapSize/1048576):'?')+' p?');beacon('s2m:g'+(info?info.memory.geometries:'?')+' t'+(info?info.memory.textures:'?')+' x1');};
+    m.onView(v=>{s2Lines(v);setTimeout(()=>{if(m.view()===v)s2Lines(v);},10000);});}}
   // Nov 23 2026 (owner: "certain angles, it doesn't show the tracks"): a chunk joins a region only when ALL its geometry lies inside
   // that region's box. Chunks are keyed by their source mesh's ORIGIN cell, and the Island Line's 100 m track chunks reach far
   // outside it (island-chunk-5:4, the South beach line, hid with the Coral Cay box). Anything outside keeps per-object culling.

@@ -76,5 +76,6 @@ ok('F3 budget caps (layout data): fixed / crowd / OUTSIDE triangles, draws, geom
  console.log('     tris fixed '+fixed+' crowd '+crowd+' outside '+outside+'; draws '+(groups.size+1)+'; geometry '+geoMB.toFixed(2)+' MB');
  assert.ok(fixed<=B.fixedTris&&crowd<=B.crowdTris&&outside<=B.outsideTris,'triangles over the caps');assert.ok(groups.size+1<=B.draws,'draws '+(groups.size+1));assert.ok(geoMB<=B.geometryMB,'geometry MB');
  const src=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');assert.ok(!/transparent\s*:\s*true|opacity\s*:/.test(src),'no blended material in the stadium');
- assert.equal((src.match(/new T\.CanvasTexture|new T\.Texture\(/g)||[]).length,1,'one atlas (the labels), 512 x 512 = 1 MB');assert.ok(/castShadow=false/.test(src),'F4: no live shadow casters');});
+ assert.equal((src.match(/new T\.CanvasTexture|new T\.Texture\(/g)||[]).length,1,'one atlas (the labels), 512 x 512 = 1 MB');assert.ok(/castShadow=false/.test(src),'F4: no live shadow casters');assert.ok(/releaseAfterUpload\(new T\.CanvasTexture/.test(src),'R6: the label canvas is released after upload');
+ assert.ok(!/raycast|needsUpdate\s*=\s*true|getContext\('webgl/.test(src.replace(/tex\.needsUpdate/g,'')),'R7/M6: no raycasts, re-colours or a second context on stadium meshes');});
 console.log('stadium2-layout: '+n+' ok');
