@@ -268,18 +268,22 @@ export type DeckRect={x:number;z:number;w:number;d:number;id:string};
  *  stair mechanism, stepAccess); `canopies` = floors over walkable ground (mid concourse over the ground concourse, the vomitories' treads,
  *  the aisle: a floor only from its own level, CANOPY_STEP); `rails` = height bands (floor..top, world) that block only a walker between
  *  them: parapets, the back walls at the decks' levels, the stair sides, the bench footprints (thin: never a landing surface). */
+/** stadium-fix6: the deck back / end walls' rail bands stop 2.5 m over their floor (they were the outer block's full 22.6 m): blocking is
+ *  unchanged (a walker's jump apex is 1.15 m), but the walk camera's occlusion probe reads the same boxes (world.walls), and a
+ *  22.6 m box over the mid concourse / aisle showed the "you are hidden" arrow over a visible player (the stand above is dropped out). */
+export const WALL_OCC=2.5;
 export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:number;stepAccess?:true})[]=[],canopies:(DeckRect&{height:number})[]=[],rails:(DeckRect&{floor:number;top:number})[]=[];
  const B=P.baseY,rect=(s:S2Side,d0:number,d1:number,a0:number,a1:number,id:string):DeckRect=>{const b=worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,id};};
  for(const s of deckSides()){const F=deckFrame(s),{D,mid,aisleH}=F,S=F.stair,St=K.stair,id=s.id;
   const band=(lo:number,hi:number)=>({floor:B+lo+.2,top:B+hi});// a walker is blocked while floor-.2 <= height < top (rooftopTravel props)
-  const midBand=band(mid-R.below-.2,mid+R.h),highBand=band(mid-R.below-.2,P.outer.top),aisleBand=band(aisleH-R.below-.2,aisleH+R.h),aisleHigh=band(aisleH-R.below-.2,P.outer.top),stairBand=band(.4,mid+R.h);
+  const midBand=band(mid-R.below-.2,mid+R.h),highBand=band(mid-R.below-.2,mid+WALL_OCC),aisleBand=band(aisleH-R.below-.2,aisleH+R.h),aisleHigh=band(aisleH-R.below-.2,aisleH+WALL_OCC),stairBand=band(.4,mid+R.h);
   if(F.stairs){
   // ground -> mid: treads + landing in the outer block (side open to the ground concourse at the foot, a rail along it from the third tread)
   for(let k=1;k<=S.n;k++)surfaces.push({...rect(s,S.d0,S.d1,S.t0+(k-1)*St.tread,S.t0+k*St.tread,id+'-tread-'+k),height:B+St.rise*k,stepAccess:true});
   surfaces.push({...rect(s,S.d0,S.d1,S.t1,S.a1,id+'-landing'),height:B+mid});
   const edge=S.t0+2*St.tread;
   rails.push({...rect(s,S.d0-R.t,S.d0,-s.span,edge,id+'-mid-back-n'),...highBand},{...rect(s,S.d0-R.t,S.d0,edge,S.t1,id+'-stair-edge'),...stairBand},
-   {...rect(s,S.d0-R.t,S.d0,S.a1,s.span,id+'-mid-back-s'),...highBand},{...rect(s,S.d1-R.t,S.d1,S.a0,S.a1,id+'-stair-side'),...stairBand,top:B+P.outer.top},
+   {...rect(s,S.d0-R.t,S.d0,S.a1,s.span,id+'-mid-back-s'),...highBand},{...rect(s,S.d1-R.t,S.d1,S.a0,S.a1,id+'-stair-side'),...stairBand,top:B+mid+WALL_OCC}/* stadium-shape: fix6's recipe (the wrong 'hidden' arrow at the landing) */,
    {...rect(s,S.d0,S.d1,S.a1-R.t,S.a1,id+'-landing-end'),...highBand});}
   else rails.push({...rect(s,D.outerStart-R.t,D.outerStart,-s.span,s.span,id+'-mid-back'),...highBand});
   // the mid concourse (over the ground concourse) + its pitch parapet. stadium-shape: no end walls: it runs on through the corners
@@ -288,7 +292,10 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   // vomitories: treads up from the mid concourse to a landing that joins the aisle; side walls enclose the space under them
   for(const [j,v] of F.voms.entries()){for(let k=1;k<=K.vom.treads;k++)canopies.push({...rect(s,v.top+(K.vom.treads-k)*K.vom.tread,v.top+(K.vom.treads-k+1)*K.vom.tread,v.a0,v.a1,id+'-vom'+j+'-'+k),height:B+mid+F.vomRise*k});
    canopies.push({...rect(s,F.aisleBack,v.top,v.a0,v.a1,id+'-vom'+j+'-landing'),height:B+aisleH});
-   for(const [a0,a1] of [[v.a0,v.a0+R.t],[v.a1-R.t,v.a1]])rails.push({...rect(s,F.aisleBack,v.foot,a0,a1,id+'-vom'+j+'-side'),...band(mid-R.below-.2,aisleH+R.h)});}
+   /* stadium-shape: fix6's recipe: the side walls in tread segments, each topped 1.1 m over its highest tread (was one band to aisle + 1.1 over the
+      whole length: the "hidden" arrow over a visible walker at the foot); the landing part keeps aisle + 1.1 */
+   for(const [a0,a1] of [[v.a0,v.a0+R.t],[v.a1-R.t,v.a1]]){rails.push({...rect(s,F.aisleBack,v.top,a0,a1,id+'-vom'+j+'-side'),...band(mid-R.below-.2,aisleH+R.h)});
+    for(let k0=0;k0<K.vom.treads;k0+=5){const k1=Math.min(K.vom.treads,k0+5);rails.push({...rect(s,v.top+(K.vom.treads-k1)*K.vom.tread,v.top+(K.vom.treads-k0)*K.vom.tread,a0,a1,id+'-vom'+j+'-side'),...band(mid-R.below-.2,mid+F.vomRise*k1+R.h)});}}}
   // the upper deck's cross aisle (its front rows made flat), the front parapet, the rows behind (no ends: the corners continue it)
   canopies.push({...rect(s,D.upperFront,F.aisleBack,-s.span,s.span,id+'-aisle'),height:B+aisleH});
   rails.push({...rect(s,D.upperFront,D.upperFront+R.t,-s.span,s.span,id+'-aisle-front'),...aisleBand});
@@ -303,10 +310,10 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   for(const q of s2Corners()){const id='corner-'+q.id;
    for(const r of cornerRaster(q,u=>u>C.lowerBack-.2&&u<C.outerStart+.2,'any'))canopies.push({...r,id:id+'-mid',height:B+mid});
    for(const r of cornerRaster(q,line(C.lowerBack+R.t/2,.2),'any'))rails.push({...r,id:id+'-parapet',...band(mid-R.below-.2,mid+R.h)});
-   for(const r of cornerRaster(q,line(C.outerStart-R.t/2,.2),'any'))rails.push({...r,id:id+'-mid-back',...band(mid-R.below-.2,P.outer.top)});
+   for(const r of cornerRaster(q,line(C.outerStart-R.t/2,.2),'any'))rails.push({...r,id:id+'-mid-back',...band(mid-R.below-.2,mid+WALL_OCC)});
    for(const r of cornerRaster(q,u=>u>C.upperFront-.2&&u<aisleU+.2,'any'))canopies.push({...r,id:id+'-aisle',height:B+aisleH});
    for(const r of cornerRaster(q,line(C.upperFront+R.t/2,.2),'any'))rails.push({...r,id:id+'-aisle-front',...band(aisleH-R.below-.2,aisleH+R.h)});
-   for(const r of cornerRaster(q,line(aisleU-R.t/2,.2),'any'))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,P.outer.top)});}}
+   for(const r of cornerRaster(q,line(aisleU-R.t/2,.2),'any'))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});}}
  return {surfaces,canopies,rails};}
 /** The hang-out bench line (d of the benches' front edge) and the NPC's standing point on the mid concourse (world, with its floor). */
 export const deckBenchD=(s:S2Side)=>sideDepths(s).lowerBack+4;
