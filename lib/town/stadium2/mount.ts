@@ -23,6 +23,8 @@ import {setLastSpotGuard} from '../lastSpot';
 import {installStadium2Flight} from './flight';
 import {parkStadium2Cast} from './cast';
 export {installStadium2Flight,parkStadium2Cast};
+import {s2Dress} from './dress';
+export {s2Landscape__steps} from './landscapeBuild';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';
 
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// the chunk batch's baked light (as the old roofs: undersides, tops, sides)
@@ -49,6 +51,7 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the Drip FC si
 /** Build the meshes. `paintMaterial`: one of the island's shared vertex-colour paints (world.ts passes it). */
 export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null}):Stadium2Mount{
  const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['outer','inner','east','west','north','south'];
+ {const d=s2Dress();parts.push(...d.parts);labels.push(...d.labels);}// stadium-dress: the facade / gates / roofs dress joins the same meshes (0 draws)
  const meshes:T.Mesh[]=[],tri:Record<string,number>={},near:Record<string,number>={};
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
   const geos=order.map(pieceGeometry),nearVerts=geos.slice(0,mine.filter(p=>!p.far).length).reduce((s,g)=>s+g.getAttribute('position').count,0);

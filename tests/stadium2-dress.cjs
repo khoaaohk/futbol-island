@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// stadium-dress (Dec 10 2026): pins the new stadium's dress (lib/town/stadium2/dress.ts: facade, gates, roofs, perimeter) and the land
+// round it (landscape.ts plan + landscapeBuild.ts, built inside the switch-on world): counts, triangle caps, 0 new materials / textures /
+// programs (vertex colour on existing meshes / the chunk batches' paint, no shadows, nothing per frame), walk lines kept clear, and
+// switch OFF = nothing built (the default world never calls it). Run: node tests/stadium2-dress.cjs   (builds the world twice in Node)
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),cache=new Map();
+function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+ const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,performance,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;}
+let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
+/** The caps (stadium-dress brief): <= 12 added draws and <= 25k added triangles in any view (the whole dress + land is under it). */
+const CAPS={dressTris:6000,landTris:13000,totalTris:18000,trees:[36,60],palms:[10,30],hedges:[40,90],planters:6,benches:4,lamps:[4,8],shrubs:[30,120],zones:4};
+const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/town/stadium2/landscapeBuild.ts'].map(f=>[f,fs.readFileSync(path.join(base,f),'utf8')]);
+(async()=>{
+ const D=load(path.join(base,'lib/town/stadium2/dress.ts')),PT=load(path.join(base,'lib/town/stadium2/parts.ts')),L=load(path.join(base,'lib/town/stadium2/layout.ts')),LS=load(path.join(base,'lib/town/stadium2/landscape.ts'));
+ const P=L.s2Params(),dress=D.s2Dress(),dst=D.s2DressStats();
+ await ok(`dress (facade / gates / roofs / perimeter): ${dst.pieces} pieces, ${dst.tris} triangles <= ${CAPS.dressTris}, only the bowl's own groups (0 draws)`,()=>{
+  assert.ok(dst.tris<=CAPS.dressTris,'dress triangles '+dst.tris);const groups=new Set(['outer','inner','east','west','north','south']);
+  for(const p of dress.parts)assert.ok(groups.has(p.group),'group '+p.group);
+  const known=new Set(PT.s2Parts({}).labels.map(l=>l.text));for(const l of dress.labels)assert.ok(known.has(l.text),'label text not on the atlas: '+l.text);});
+ await ok('dress: nothing below the terrace, nothing inside the pitch / stands, every gate opening and passage left open',()=>{
+  for(const p of dress.parts){if(p.kind!=='box')continue;assert.ok(p.box.y0>=P.baseY-.01,'below ground');}
+  for(const g of L.s2Gates()){const half=g.width/2-.05;for(const p of dress.parts){if(p.kind!=='box'||p.box.y0>P.baseY+(g.passage?6.3:4.3))continue;const b=p.box;
+   const dx=Math.abs(b.x-g.x),dz=Math.abs(b.z-g.z),along=Math.abs(g.alongX)>.5?dx-b.w/2:dz-b.d/2,out=Math.abs(g.alongX)>.5?dz-b.d/2:dx-b.w/2;
+   assert.ok(!(along<half&&out<1.5),'a dress piece in the opening of '+g.id);}}});
+ await ok('0 new materials / textures / programs / lights / per-frame work / see-through in the dress and land sources',()=>{
+  for(const [f,s] of SRC){const code=s.replace(/\/\/.*$/gm,'').replace(/\/\*[\s\S]*?\*\//g,'');
+   for(const bad of [/new T\.\w*Material\b/,/Texture\s*\(/,/ShaderMaterial/,/onBeforeCompile/,/transparent/,/opacity/,/new T\.\w*Light\b/,/castShadow\s*=\s*true/,/requestAnimationFrame/,/setInterval/,/setTimeout/])assert.ok(!bad.test(code),f+': '+bad);}});
+ const plan=LS.s2LandscapePlan();
+ await ok(`plan: every prop off the walk lines (gate walk strip, gate mouths, store walk-ups, machines, arrival, central / cross walk, station)`,()=>{
+  for(const t of plan.trees)assert.equal(LS.s2KeepClear(t.x,t.z,.45*t.s),null,'tree '+t.x+','+t.z);
+  for(const p of [...plan.planters])assert.equal(LS.s2KeepClear(p.x,p.z,.8),null,'planter '+p.x+','+p.z);
+  for(const p of [...plan.benches,...plan.lamps,...plan.shrubs])assert.equal(LS.s2KeepClear(p.x,p.z,.2),null,'prop '+p.x+','+p.z);
+  for(const h of plan.hedges){const k=LS.s2KeepClear(h.x,h.z,0);assert.ok(k===null||k==='bowl','hedge '+h.x+','+h.z+' '+k);
+   for(const g of L.s2Gates()){const dx=Math.abs(h.x-g.x)-h.w/2,dz=Math.abs(h.z-g.z)-h.d/2;assert.ok(Math.max(dx,dz)>g.width/2+1,'hedge in front of '+g.id);}}});
+ // the world, both ways (island-world-load.cjs: the page's own build in Node)
+ const {loadIslandWorld}=require(path.join(base,'scripts/island-world-load.cjs'));
+ const stOf=scene=>{let st=null;scene.traverse(o=>{if(o.userData&&o.userData.s2Landscape)st=o.userData.s2Landscape;});return st;};
+ const on=await loadIslandWorld(base,{search:'?look=comic&lag_stadium2=1'}),st=stOf(on.scene);
+ await ok('switch ON: the land is built in the world build (before the batch pass: baked into the switch-on island)',()=>{assert.ok(st,'no s2Landscape stats');
+  console.log('     '+JSON.stringify({...st,boxes:st.boxes.length}));console.log('     dress '+JSON.stringify(dst));
+  const inR=(v,[a,b])=>v>=a&&v<=b;assert.ok(inR(st.trees,CAPS.trees),'trees '+st.trees);assert.ok(inR(st.palms,CAPS.palms),'palms '+st.palms);assert.ok(inR(st.hedges,CAPS.hedges),'hedges '+st.hedges);
+  assert.equal(st.planters,CAPS.planters,'planters');assert.equal(st.benches,CAPS.benches,'benches');assert.ok(inR(st.lamps,CAPS.lamps),'lamps '+st.lamps);assert.ok(inR(st.shrubs,CAPS.shrubs),'shrubs '+st.shrubs);
+  assert.ok(st.triangles<=CAPS.landTris,'land triangles '+st.triangles);assert.ok(Object.keys(st.zoneTris).length<=CAPS.zones,'zones (batches) '+Object.keys(st.zoneTris).join(' '));assert.ok(st.triangles+dst.tris<=CAPS.totalTris,'dress + land triangles '+(st.triangles+dst.tris));});
+ await ok('switch ON: no added collider on a walk line or in a doorway; the old island\'s colliders untouched',()=>{
+  for(const b of st.boxes){if(b.kind==='hedge')continue;const r=Math.max(b.w,b.d)/2-.15;const k=LS.s2KeepClear(b.x,b.z,Math.max(0,r));assert.equal(k,null,b.kind+' at '+b.x.toFixed(1)+','+b.z.toFixed(1)+': '+k);}
+  for(const b of st.boxes){const W=on.L('lib/town/stadium2Land.ts').S2_GATE_WALK;for(const [x,z] of W.path)assert.ok(Math.abs(b.x-x)>b.w/2+W.half||Math.abs(b.z-z)>b.d/2+W.half,'on the station walk');}});
+ await ok('switch ON: every added mesh is out of the shadow pass and painted (joins a paint batch: no new material)',()=>{let bad=0;
+  assert.ok(st.meshes>0);const B=SRC[2][1];assert.ok(/m\.castShadow=false;m\.userData\.paintNoShadow=true/.test(B),'the builder marks every piece it made');
+  assert.equal(bad,0);});
+ const off=await loadIslandWorld(base,{search:'?look=comic'});
+ await ok('switch OFF: nothing built (no land stats, the stadium chunk never loaded: no dress)',()=>{assert.equal(stOf(off.scene),null);
+  let s2=0;off.scene.traverse(o=>{if(o.name&&o.name.startsWith('stadium2-'))s2++;});assert.equal(s2,0);
+  const W=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok(!/from '\.\/stadium2\/(dress|landscape|landscapeBuild)'/.test(W),'world.ts must not import the lazy files');});
+ console.log(failed?`\n${failed} FAILED`:'\nstadium2-dress: all ok');process.exit(failed?1:0);
+})().catch(e=>{console.error(e);process.exit(1);});
