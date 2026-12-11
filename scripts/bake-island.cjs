@@ -32,7 +32,7 @@ if(args.includes('--phone')){Object.assign(context.window,{matchMedia:q=>({match
 if(process.env.BAKE_PROBE)process.on('exit',()=>{});
 let s2Pending=S2BAKE;
 function load(name){
- if(s2Pending){s2Pending=false;context.__fiStadium2Land=load('lib/town/stadium2Land.ts');}
+ if(s2Pending){s2Pending=false;context.__fiStadium2Land=load('lib/town/stadium2Land.ts');load('lib/town/stadium2Lazy.ts').setStadium2Mod(load('lib/town/stadium2/mount.ts'));/* stadium-join: the packs world gets S1's cut too (same as bake-island-data.cjs) */}
  let file=path.isAbsolute(name)?name:path.resolve(base,name);if(!fs.existsSync(file)||fs.statSync(file).isDirectory())for(const ext of ['.ts','.tsx','.js'])if(fs.existsSync(file+ext)){file+=ext;break;}
  if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,allowJs:true}}).outputText;
