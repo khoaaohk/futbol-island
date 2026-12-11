@@ -6,7 +6,6 @@
 // west land (job stadium-land) exists in this branch.
 import {lagOn} from '../lagSwitches';
 import {setLastSpotGuard} from './lastSpot';
-import {S2_STADIUM,S2_ARRIVAL} from './stadium2Land';
 type S2=typeof import('./stadium2/mount');
 let mod:S2|null=null,load:Promise<S2|null>|null=null;
 /** True when the new stadium is asked for (default: false). */
@@ -25,18 +24,21 @@ export function setStadium2ModForTests(m:S2|null){mod=m;settled=true;}
 /** stadium-S1b: the mounted stadium's view state for first-frame readers (crowd gate F7, updater gates F1, last spot R12a).
  *  null = switch off / not mounted. Set by world.ts when the new bowl is mounted. */
 type S2View='away'|'outside'|'inside'|'air';
-type S2Prep={prepareStep:(r:never,c:never,s:never)=>boolean;prepareCount:()=>{done:number;total:number}};
-let mounted:({view:()=>S2View}&Partial<S2Prep>)|null=null;
-export function setStadium2Mounted(m:({view:()=>S2View}&Partial<S2Prep>)|null){mounted=m;setLastSpotGuard(m?s2SpotGuard:null);
- /* headless probes (switch on only; counts, no control): the view, the F1 counters and the warm progress */
- if(m&&typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount?.()??null};}
-/** R12a + gate thresholds: inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza (S2_ARRIVAL). */
-export const S2_THRESHOLD_M=2;
-export function s2SpotGuard(p:{x:number;z:number;yaw:number}){const S=S2_STADIUM;
- return Math.abs(p.x-S.x)<S.bowlW/2+S2_THRESHOLD_M&&Math.abs(p.z-S.z)<S.bowlL/2+S2_THRESHOLD_M?{x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw}:p;}
+type S2Hooks={prepTick?:(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>void;prepAsk?:(why:string)=>void;spotGuard?:(p:{x:number;z:number;yaw:number})=>{x:number;z:number;yaw:number}};
+let mounted:({view:()=>S2View}&S2Hooks)|null=null;
+/** world.ts: the mounted bowl (its view, warm steps and R12a spot guard live in the lazy chunk: stadium2/mount.ts). */
+export function setStadium2Mounted(m:({view:()=>S2View}&S2Hooks)|null){mounted=m;setLastSpotGuard(m?.spotGuard??null);}
 export const stadium2View=():S2View|null=>mounted?mounted.view():null;
 /** F1: true while the player is INSIDE the new bowl (the rest of the island is not drawn / updated). */
 export const stadium2Inside=():boolean=>mounted!==null&&mounted.view()==='inside';
+/** F1 counters (stadium-S1b): frames inside, chunk meshes hidden now, and per-updater skips (by name) while inside. */
+export const s2F1={inside:0,hidden:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
+/** F1: true while inside (counts the skip for `name`). Off / outside: false (the updater runs as today). */
+export function s2Skip(name:string):boolean{if(!mounted||mounted.view()!=='inside')return false;s2F1.skips[name]=(s2F1.skips[name]??0)+1;return true;}
+/** F8 (stadium-S1b): `prepareStadium(why)` (travel map) asks for every warm step on the next tick (behind the arrival pill);
+ *  s2PrepareTick (every frame) does one step once the player is near the bowl (on foot, train or flight). Logic: stadium2/mount.ts. */
+export function prepareStadium(why:string){mounted?.prepAsk?.(why);}
+export function s2PrepareTick(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void){mounted?.prepTick?.(r,c,s,px,pz,cx,cz,beacon);}
 /** F1 counters (stadium-S1b): frames inside, chunk meshes hidden now, and per-updater skips (by name) while inside. */
 export const s2F1={inside:0,hidden:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
 /** F1: true while inside (counts the skip for `name`). Off / outside: false (the updater runs as today). */

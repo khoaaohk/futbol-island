@@ -16,6 +16,7 @@ import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,type SideId} from './layo
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
 import {stadium2Inside,s2Skip,s2F1} from '../stadium2Lazy';
+import {S2_STADIUM,S2_ARRIVAL} from '../stadium2Land';
 export {installStadium2Flight} from './flight';
 export {parkStadium2Cast} from './cast';
 export * as layout from './layout';
@@ -121,3 +122,16 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
    if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;}
    else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.restored++;restore();}}
   if(inside){s2F1.inside++;s2Skip('trains');s2Skip('sharks');s2Skip('mantas');s2Skip('whaleShark');}return inside;};}
+
+/** R12a + gate thresholds (stadium-S1b; lazy): inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza. */
+export const S2_THRESHOLD_M=2;
+export function s2SpotGuard(p:{x:number;z:number;yaw:number}){const S=S2_STADIUM;
+ return Math.abs(p.x-S.x)<S.bowlW/2+S2_THRESHOLD_M&&Math.abs(p.z-S.z)<S.bowlL/2+S2_THRESHOLD_M?{x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw}:p;}
+/** F8 warm steps: the map asks for all (behind the pill); otherwise one a frame within S2_PREP_RADIUS m. Beacon `s2p:<why> <done>/<total>`. */
+export const S2_PREP_RADIUS=300;
+export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
+ if(typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount()};// headless probes (switch on only)
+ return {spotGuard:s2SpotGuard,prepAsk:(why:string)=>{all=why;},
+  prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>{const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
+   if(!all&&Math.hypot(px-cx,pz-cz)>=S2_PREP_RADIUS)return;const why=all??'near',R=r as T.WebGLRenderer,C=c as T.Camera,S=sc as T.Scene;
+   if(all){while(!m.prepareStep(R,C,S)){/* all now */}all=null;}else m.prepareStep(R,C,S);const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}};}

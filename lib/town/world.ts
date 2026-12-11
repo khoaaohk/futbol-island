@@ -2916,7 +2916,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
     for(const o of [...m.meshes,...(m.labels?[m.labels]:[])])town.add(o);(stadiumRoofs.roofs as T.Mesh[]).push(...m.meshes,...(m.labels?[m.labels]:[]));
     for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});
     const roofUpdate=stadiumRoofs.update.bind(stadiumRoofs);stadiumRoofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
-    town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');setStadium2Mounted(m);s2m.installStadium2Flight();s2m.parkStadium2Cast();/* S1b: flight rules + cast parking (lazy chunk) */
+    town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');setStadium2Mounted({...s2m.s2Hooks(m),view:m.view});s2m.installStadium2Flight();s2m.parkStadium2Cast();/* S1b: flight rules + cast parking (lazy chunk) */
     // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
     // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
     const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;

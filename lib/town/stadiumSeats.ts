@@ -36,19 +36,14 @@ export type StandId='west'|'east'|'north'|'south';
  *  inner: centre to the front row (m); along: the stand's span across (local metres from the centre); aisles / stairs: centres. */
 export type StandDef={id:StandId;axis:'x'|'z';out:1|-1;inner:number;from:number;to:number;aisles:readonly number[];stairs:readonly number[];gap?:readonly [number,number];team:readonly [string,string];roof:boolean};
 const GATE=STADIUM_GATE.halfWidth;
-const STANDS_S2:readonly StandDef[]=[
- {id:'west',axis:'x',out:-1,inner:40,from:-56,to:56,aisles:[-39,-13,13,39],stairs:[-26,26],gap:[-5,5],team:['#2f6fb5','#e9eef5'],roof:true},
- {id:'east',axis:'x',out:1,inner:40,from:-56,to:56,aisles:[-39,-21,21,39],stairs:[-31,31],gap:[-GATE,GATE],team:['#d6453d','#f4f1e6'],roof:true},
- {id:'north',axis:'z',out:-1,inner:57.5,from:-38,to:38,aisles:[-22,0,22],stairs:[-12,12],team:['#f2c230','#2f6fb5'],roof:false},
- {id:'south',axis:'z',out:1,inner:57.5,from:-38,to:38,aisles:[-22,0,22],stairs:[-24,24],team:['#2f9a5a','#f4f1e6'],roof:false},
-];
 const STANDS_OLD:readonly StandDef[]=[
  {id:'west',axis:'x',out:-1,inner:40,from:-52,to:52,aisles:[-39,-13,13,39],stairs:[-26,26],team:['#2f6fb5','#e9eef5'],roof:true},
  {id:'east',axis:'x',out:1,inner:40,from:-52,to:52,aisles:[-39,-21,21,39],stairs:[-31,31],gap:[-GATE,GATE],team:['#d6453d','#f4f1e6'],roof:true},
  {id:'north',axis:'z',out:-1,inner:57.5,from:-36,to:36,aisles:[-22,0,22],stairs:[-12,12],team:['#f2c230','#2f6fb5'],roof:false},
  {id:'south',axis:'z',out:1,inner:57.5,from:-36,to:36,aisles:[-22,0,22],stairs:[-24,24],team:['#2f9a5a','#f4f1e6'],roof:false},
 ];
-export const STANDS:readonly StandDef[]=STADIUM2?STANDS_S2:STANDS_OLD;
+/** S1b: the new lower deck's runs (stadium2/layout.ts spans 56 / 38) and the West Gate's gap (passage half 5). */
+export const STANDS:readonly StandDef[]=STADIUM2?STANDS_OLD.map(s=>({...s,...(s.axis==='x'?{from:-56,to:56}:{from:-38,to:38}),...(s.id==='west'?{gap:[-5,5] as const}:{})})):STANDS_OLD;
 export const standBack=(s:StandDef)=>s.inner+ROWS*ROW_DEPTH+CONCOURSE;
 export const stairEnd=(s:StandDef)=>standBack(s)+STAIR_TREADS*TREAD;
 
