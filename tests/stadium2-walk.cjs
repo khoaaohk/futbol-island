@@ -139,6 +139,17 @@ ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO
  const none=flood([],stairs);assert.equal(none.levels.mid+none.levels.aisle+none.levels.other,0,'with the two ground stairs plugged nothing above is reached: '+JSON.stringify(none.levels));
  const voms=L.deckSides().flatMap(s=>{const F=L.deckFrame(s);return F.voms.map(v=>plugAt(s,v.foot-.5,v.foot+1,v.a0,v.a1));});
  const noV=flood([],voms);assert.ok(noV.levels.mid>8000&&noV.levels.aisle===0,'vomitories plugged: mid yes, aisle no '+JSON.stringify(noV.levels));});
+// stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium"): THE RIM WALK. From the Main Entrance on foot it
+// is reached only by the two rim stairs (E / W, from the upper aisle); its ring is continuous (every side + every corner, both ends of
+// each long side, reached at the rim height); 0 falls (the flood above counts them for every level); with the rim stairs plugged no
+// rim cell is reached on foot (= only by air or by the stair below)
+ok('rim: the ring is reached all the way round on foot via the E / W rim stairs (sides, both ends, every corner); with the rim stairs plugged it is not reached at all',()=>{
+ const top=P.outer.top,all=flood(),rim=[...all.seen.values()].filter(v=>Math.abs(v.h-B-top)<.05),hit=(x,z)=>rim.some(v=>Math.hypot(v.x-x,v.z-z)<1.2);
+ console.log('     rim cells '+rim.length+'; falls '+all.falls.length);assert.equal(all.falls.length,0,'walk-off edges');assert.ok(rim.length>3000,'rim reached: '+rim.length);
+ for(const s of P.sides){const D=L.sideDepths(s),d=(D.outerStart+s.wall)/2+3;for(const a of [-s.span+3,0,s.span-3]){if(s.id==='south'&&Math.abs(a)<13)continue;const m=at(s,d,a);assert.ok(hit(m.x,m.z),s.id+' rim reached at a '+a);}}
+ for(const q of L.s2Corners()){const C=L.cornerDeltas(),u=(C.outerStart+L.cornerWallU(q))/2;for(const t of [.1,.5,.9]){const [dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,t,dE,dN);assert.ok(hit(p.x,p.z),'corner '+q.id+' rim reached at t '+t);}}
+ const plugs=L.deckSides().filter(s=>L.deckFrame(s).stairs).map(s=>{const R=L.rimStair(s),F=L.deckFrame(s),b=L.worldBox(s,F.aisleBack-.5,F.aisleBack+2,R.a0,R.a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500};});
+ const none=flood([],plugs),nr=[...none.seen.values()].filter(v=>v.h-B>L.upperRowTop(0)+1).length;assert.equal(nr,0,'with the rim stairs plugged nothing over the aisle is reached on foot: '+nr);});
 ok('decks: no walk pockets between the rails of one level or between the treads / landings and the bowl\'s colliders (0.2 .. 0.64 m)',()=>{
  const D=L.s2Decks(),bad=[];const gap=(a,b)=>Math.hypot(Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),Math.max(0,Math.abs(a.z-b.z)-(a.d+b.d)/2));
  const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(a.id===b.id&&a.id.startsWith('corner-'))continue;/* stadium-shape: one raster line (its strips: continuous by construction, the flood above proves no walk-off) */if(sameBand(a,b)&&g>.2&&g<.64)bad.push([a.id,b.id,g]);}

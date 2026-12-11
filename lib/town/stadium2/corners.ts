@@ -44,6 +44,9 @@ function cornerBuilder(q:CornerQ,parts:Part[]){const P=s2Params(),{xs,zs}=corner
 const facetTs=(t0:number,t1:number)=>{const n=s2Params().corner.facets.length-1,out:number[]=[];for(let k=1;k<n;k++){const t=k/n;if(t>t0+1e-4&&t<t1-1e-4)out.push(t);}
  if(.5>t0+1e-4&&.5<t1-1e-4&&!out.includes(.5))out.push(.5);return out.sort((a,b)=>a-b);};
 
+/** The corners' crowd card shares (the straight stands: .4 / .42). stadium-shape2: .37 / .39 in the corners pay for the rim walk (its
+ *  parapets' walk faces + the two rim stairs) so the bowl stays inside its pre-reshape 22,728 triangles. */
+const CARD_LO=.37,CARD_UP=.39;
 /** Every visible piece of the four corners (stands, outer block + its dress, crowd cards, gate tunnels) and their labels. */
 export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],K=P.corner,Cd=cornerDeltas();
  const L=P.lower,U=P.upper,mid=P.concourse.top,slab=mid-P.concourse.thick,top=P.outer.top,aisleU=Cd.upperFront+P.decks.aisle.depth,aisleH=upperRowTop(0);
@@ -109,8 +112,8 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
    for(let l=.6;l<len-.3;l+=1.2){if(hash(++seq+q.sx*7919+q.sz*104729)>share)continue;const t=(pts.find(e=>e.l>=l)??pts[pts.length-1]).t;if(skip(t))continue;
     const p=cornerXZ(q,t,dE,dN),d=B.outDir(t,u),g:Group=tallRow?(t<.5?cornerSides(q).xs.id:cornerSides(q).zs.id) as Group:'inner';
     parts.push({kind:'card',group:g,far:true,x:p.x,y:P.baseY+h+.36,z:p.z,w:.5,h:.72,yaw:Math.atan2(-d[0],-d[1]),c:CROWD[Math.floor(hash(seq*7+3)*CROWD.length)]});}};
-  for(let i=0;i<L.rows;i++){const u=i*L.rowDepth+.45,h=lowerRowTop(i),[dE,dN]=cornerDU(q,u),a=vL(dE,dN)-.01,b=vR(dE,dN)+.01;cards(u,h,.4,false,t=>h<=K.vomCeil+1e-6&&t>a&&t<b);}
-  for(let i=aisleRows;i<U.rows;i++)cards(Cd.upperFront+i*U.rowDepth+.45,upperRowTop(i),.42,true,()=>false);
+  for(let i=0;i<L.rows;i++){const u=i*L.rowDepth+.45,h=lowerRowTop(i),[dE,dN]=cornerDU(q,u),a=vL(dE,dN)-.01,b=vR(dE,dN)+.01;cards(u,h,CARD_LO,false,t=>h<=K.vomCeil+1e-6&&t>a&&t<b);}
+  for(let i=aisleRows;i<U.rows;i++)cards(Cd.upperFront+i*U.rowDepth+.45,upperRowTop(i),CARD_UP,true,()=>false);
   // the gate's name on the tunnel's inner mouth (the facade's portal name is the dress's, outside)
   {const A=cornerAxis(q),[dE,dN]=cornerDU(q,os),p=cornerXZ(q,A.tMid,dE,dN),g=s2Params().gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);
    if(g)labels.push({kind:'label',text:g.name,x:p.x-A.nx*.08,y:P.baseY+slab-.75,z:p.z-A.nz*.08,w:6,h:.75,yaw:Math.atan2(-A.nx,-A.nz)});}
