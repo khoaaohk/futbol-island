@@ -103,7 +103,7 @@ export type MatchdayDef={id:string;
 
 /** Our own wording (tests pin it). The club and its fixture are the game's own (railComic.ts posters: Drip FC v Summit Goats). */
 export const MATCHDAY_WORDS={
- arch:'WELCOME TO DRIP FC STADIUM',crest:'DFC',
+ arch:'WELCOME TO MLS GO STADIUM',crest:'DFC',
  welcome:{head:'MATCHDAY',sub:"TODAY'S MATCH",home:'DRIP FC',away:'SUMMIT GOATS',when:'KICK-OFF 3 PM · GATES OPEN 2 PM',foot:'Two halves of 45 minutes · Gates A, B and C'},
  menu:{head:'MATCHDAY MENU',lines:['Pie and peas','Half-time oranges','Hot chocolate','Water'],foot:'Sip water all match long'},
  sizes:{head:'WHICH BALL IS YOURS?',rows:[['SIZE 3','up to age 8'],['SIZE 4','ages 8 to 12'],['SIZE 5','age 13 and up']],foot:'A lighter ball is easier to control. A common guide: your league may differ.'},
@@ -113,7 +113,7 @@ export const MATCHDAY_WORDS={
  pledge:{head:'OUR FAIR PLAY PLEDGE',lines:['I play fair.','I respect the referee.','I shake hands, win or lose.','I help a player back up.'],foot:'Add your hand!'},
  posters:[{head:'MATCH DAY',lines:['DRIP FC','v','SUMMIT GOATS'],foot:'TODAY · KICK-OFF 3 PM'},{head:'STADIUM TOUR',lines:['TUNNEL','DUGOUT','CENTRE SPOT'],foot:'ASK AT THE TICKET WINDOW'},
   {head:'JUNIOR DAY',lines:['BRING YOUR','BOOTS'],foot:'EVERY POSITION GETS A TURN'},{head:'KNOW THE LAW',lines:['A GOAL?','The WHOLE ball','must cross','the WHOLE line.'],foot:'LAW 10'}],
- tactics:{head:'THE 4-3-3',sub:'Four defend · three link · three attack'},mural:{line:'PLAY FAIR · PLAY TOGETHER',sub:'DRIP FC STADIUM'},legends:'WALL OF LEGENDS',
+ tactics:{head:'THE 4-3-3',sub:'Four defend · three link · three attack'},mural:{line:'PLAY FAIR · PLAY TOGETHER',sub:'MLS GO STADIUM'},legends:'WALL OF LEGENDS',
  plates:[['THE KEEPER','Last line, first pass'],['THE DEFENDER','Wins it, plays it simple'],['THE PLAYMAKER','Head up, picks the pass'],['THE STRIKER','Finishes the move']],
  west:{mural:'FROM THE BACK TO THE NET · PASS · MOVE · SCORE',players:"PLAYERS' ENTRANCE",grounds:'GROUNDS TEAM',kitroom:'KIT ROOM',station:'WEST BEACH STATION',blocks:['W1','W2','W3','W4'],keeper:'CROSSING KEEPER',stop:['STOP · LOOK','LISTEN'],ballstore:'BALL STORE'},
  fascia:{scarves:'SCARVES & SHIRTS',wagon:'THE PIE WAGON',tickets:'TICKETS',programmes:'PROGRAMMES',facepaint:'FACE PAINT',firstaid:'FIRST AID',lostballs:'LOST BALLS',windows:'TICKET WINDOWS · COLLECTIONS'},

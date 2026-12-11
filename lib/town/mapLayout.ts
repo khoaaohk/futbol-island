@@ -60,7 +60,7 @@ export const STATION_PINS=TRAIN_STATIONS.map(st=>{const c=trackAt(st.s),nx=c.tz*
 const MUSEUM_POINT={x:MUSEUM_DOOR.x,z:MUSEUM_DOOR.front},SHOP_POINT={x:SHOP_DOOR.x,z:SHOP_DOOR.front};
 /** The six tappable places (IslandOverview's destinations), their label and a short form for a crowded map. */
 export const MAP_PLACES=[{id:'square',label:'ARCADE',point:ARCADE_DOOR,first:[0,30]},{id:'coaches',label:'COACHES',point:COACHES_DOOR,first:[29,3]},{id:'cay',label:'CORAL CAY',point:CORAL_CAY_ARRIVAL,first:[0,-32]},
- {id:'museum',label:'MUSEUM',point:MUSEUM_POINT,first:[0,-28]},{id:'shop',label:'KIT SHOP',point:SHOP_POINT,first:[0,-26]},{id:'stadium',label:'DRIP FC STADIUM',short:'STADIUM',point:STADIUM_ARRIVAL,first:[0,30]}] as const;
+ {id:'museum',label:'MUSEUM',point:MUSEUM_POINT,first:[0,-28]},{id:'shop',label:'KIT SHOP',point:SHOP_POINT,first:[0,-26]},{id:'stadium',label:'MLS GO STADIUM',short:'STADIUM',point:STADIUM_ARRIVAL,first:[0,30]}] as const;
 
 /** The mark sources, the same way IslandOverview builds them (machines side by side share one V; gashapon and J nudged clear). */
 export function mapPinSources(){

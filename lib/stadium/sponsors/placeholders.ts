@@ -16,10 +16,10 @@
  */
 import {INK,PAPER,drawSponsorLabel,type AtlasRect,type CellSource,type Ctx2D} from './atlas';
 import type {SponsorSlot} from './slots';
-import {CREST_ASPECT,WORDMARK_ASPECT,FOOTY_BANNER_ASPECT,type DripArtKey} from '../dripfc';
+import {MLS_GO_ASPECT,MLS_GO_BAND} from '../dripfc';
 
-/** Drip FC's decoded pictures (any may be missing: lettering instead). */
-export type HouseArt=Partial<Record<DripArtKey,CellSource>>;
+/** The stadium's own decoded picture (Dec 11 2026: the MLS GO mark; may be missing: lettering instead). */
+export type HouseArt={mlsgo?:CellSource;band?:CellSource};
 
 const SUN='#ffc83a',ORANGE='#ff8a3c',RED='#f0452e',TEAL='#19b5a5',VIOLET='#8f78b8';
 const BRUSH='IslandBrush,"Arial Black",system-ui,sans-serif';
@@ -30,7 +30,10 @@ export const BOARD_LINES:readonly [string,string][]=[['HEAD UP','LOOK BEFORE YOU
 export const BOARD_PANELS:readonly (readonly [string,string]|'drip-paper'|'drip-ink')[]=[BOARD_LINES[0],'drip-paper',BOARD_LINES[1],BOARD_LINES[2],'drip-ink',BOARD_LINES[3]];
 /** The gate panel's welcome (big line, small line). */
 export const WELCOME_LINES=['WELCOME TO THE STADIUM','Enjoy the match and cheer loud!'] as const;
-export const PLACEHOLDER_COUNT:Record<SponsorSlot,number>={board:BOARD_PANELS.length,screen:3,gate:1,fascia:1,flag:1,centre:1};
+export const PLACEHOLDER_COUNT:Record<SponsorSlot,number>={board:BOARD_PANELS.length,screen:3,gate:1,fascia:2,flag:1,centre:1};
+/** The roof band's lock-ups, one row per fascia cell (cell 0 the west roof, 1 the east; each repeats 4 times along its roof): green
+ *  every other mark, the three accents between (owner, Dec 11 2026: green is the primary). Indexes into MLS_GO_BAND.order. */
+export const FASCIA_ORDER:readonly (readonly number[])[]=[[0,1,0,2],[0,3,0,1]];
 /** Plaza flags (Nov 13 2026, owner): the poles fly national flags (lib/town/plazaFlags.ts); the banner under each flag is built only
  *  for an uploaded flag sponsor (surfaces.ts), so the flag placeholder is a plain cell that is never shown. */
 /** Which placeholders are Drip FC's (tests; the rest are Futbol Island's own). */
@@ -76,16 +79,14 @@ function ball(c:Ctx2D,cx:number,cy:number,r:number){
 function fit(c:Ctx2D,img:CellSource,aspect:number,cx:number,cy:number,maxW:number,maxH:number){
  const h=Math.min(maxH,maxW/aspect),w=h*aspect;c.drawImage(img,cx-w/2,cy-h/2,w,h);
 }
-/** The Drip FC wordmark (light or dark), or the name lettered. */
-function wordmark(c:Ctx2D,house:HouseArt|undefined,light:boolean,cx:number,cy:number,maxW:number,maxH:number){
- const img=house?.[light?'wordmarkLight':'wordmarkDark'];
- if(img)fit(c,img,WORDMARK_ASPECT,cx,cy,maxW,maxH);else words(c,'DRIP FC',cx,cy,maxH*.8,maxW,light?PAPER:SUN);
+/** The MLS GO mark (owner-supplied, never recoloured: its own proportions), or "MLS GO" lettered. `plate`: on a white plate (dark
+ *  boards), so the mark's black outline keeps its contrast. */
+function mark(c:Ctx2D,house:HouseArt|undefined,cx:number,cy:number,maxW:number,maxH:number,plate:boolean){
+ const pad=plate?Math.min(maxW,maxH)*.08:0,h=Math.min(maxH-pad*2,(maxW-pad*2)/MLS_GO_ASPECT),w=h*MLS_GO_ASPECT;
+ if(plate){c.fillStyle=PAPER_WHITE;c.fillRect(cx-w/2-pad,cy-h/2-pad,w+pad*2,h+pad*2);}
+ if(house?.mlsgo)c.drawImage(house.mlsgo,cx-w/2,cy-h/2,w,h);else words(c,'MLS GO',cx,cy,h*.7,w,MLS_GREEN,'system-ui,-apple-system,sans-serif','900');
 }
-/** The crest on an ink disc with a paper ring. */
-function crest(c:Ctx2D,house:HouseArt|undefined,cx:number,cy:number,r:number){
- c.fillStyle=INK;c.strokeStyle=PAPER;c.lineWidth=Math.max(1,r*.1);c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.fill();c.stroke();
- if(house?.crest)fit(c,house.crest,CREST_ASPECT,cx,cy,r*1.25,r*1.4);else words(c,'DFC',cx,cy,r*.7,r*1.5,PAPER);
-}
+const MLS_GREEN='#00ff17';// the mark's own green (sampled from the supplied PNG)
 
 /** Draw placeholder `index` for `slot` into the atlas rect (already clipped round for the centre circle). */
 export function drawPlaceholder(c:Ctx2D,slot:SponsorSlot,index:number,r:AtlasRect,house?:HouseArt){
@@ -96,7 +97,7 @@ export function drawPlaceholder(c:Ctx2D,slot:SponsorSlot,index:number,r:AtlasRec
   // Left empty since Nov 13 2026: without an uploaded centre sponsor surfaces.ts builds no centre disc, and the circle shows
   // Drip FC's painted drop (stadiumWorld.ts pitchLogo). An uploaded centre sponsor still gets its disc, over the drop.
  }else if(slot==='fascia'){
-  drawFootyAccess(c,r,house);// adidas (drawAdidas) waits until their deal is final (owner, Nov 13 2026)
+  drawStadiumFascia(c,r,house,index);// Dec 11 2026 (owner): the MLS GO mark replaces Footy Access; adidas (drawAdidas) still waits
  }else if(slot==='board'){
   // Boards: paper ground, a torn colour strip, the habit in brush letters, the small line beside it.
   c.fillStyle=PAPER;c.fillRect(x-4,y-4,w+8,h+8);
@@ -124,24 +125,25 @@ export function drawPlaceholder(c:Ctx2D,slot:SponsorSlot,index:number,r:AtlasRec
  c.restore();
 }
 
-/** Drip FC's panels: wordmark / crest in the same cut-paper frame, plus the "Sponsor" tag. */
+/** The stadium's own panels (Dec 11 2026, owner: MLS GO Stadium; were Drip FC's wordmark / crest): the MLS GO mark + STADIUM, in the
+ *  same cut-paper frame, plus the "Sponsor" tag. */
 function drawDrip(c:Ctx2D,slot:SponsorSlot,index:number,r:AtlasRect,house?:HouseArt){
  const {x,y,w,h}=r;c.save();
  if(slot==='board'){
   const ink=BOARD_PANELS[index%BOARD_PANELS.length]==='drip-ink';
   c.fillStyle=ink?INK:PAPER;c.fillRect(x-4,y-4,w+8,h+8);
-  if(ink){crest(c,house,x+h*.75,y+h*.47,h*.36);wordmark(c,house,true,x+w*.46,y+h*.47,w*.5,h*.64);}
-  else{paper(c,x+w*.18,y+h*.12,w*.56,h*.7,TEAL,index*7+3);wordmark(c,house,false,x+w*.46,y+h*.47,w*.48,h*.6);}
+  if(!ink)paper(c,x+w*.06,y+h*.12,w*.88,h*.7,PAPER_WHITE,index*7+3);
+  mark(c,house,x+w*.36,y+h*.47,w*.2,h*(ink?.8:.62),ink);
+  words(c,'STADIUM',x+w*.6,y+h*.47,h*.42,w*.26,ink?PAPER:MLS_GREEN,'system-ui,-apple-system,sans-serif','900');
  }else if(slot==='screen'){
   c.fillStyle=INK;c.fillRect(x-4,y-4,w+8,h+8);dots(c,x,y,w,h,h*.06,TEAL);
-  crest(c,house,x+w/2,y+h*.3,h*.19);
-  wordmark(c,house,true,x+w/2,y+h*.64,w*.7,h*.28);
+  mark(c,house,x+w/2,y+h*.4,w*.7,h*.5,true);
+  words(c,'STADIUM',x+w/2,y+h*.8,h*.16,w*.6,PAPER,'system-ui,-apple-system,sans-serif','900');
  }else if(slot==='gate'){
   c.fillStyle=SUN;c.fillRect(x-4,y-4,w+8,h+8);dots(c,x,y,w,h,h*.09,ORANGE);
-  paper(c,x+w*.04,y+h*.16,w*.92,h*.64,RED,5);
-  crest(c,house,x+w*.13,y+h*.48,h*.27);
-  wordmark(c,house,true,x+w*.45,y+h*.48,w*.42,h*.44);
-  words(c,'STADIUM',x+w*.8,y+h*.48,h*.24,w*.2);
+  paper(c,x+w*.04,y+h*.16,w*.92,h*.64,PAPER_WHITE,5);
+  mark(c,house,x+w*.35,y+h*.48,w*.4,h*.56,false);
+  words(c,'STADIUM',x+w*.72,y+h*.48,h*.24,w*.3);
  }
  drawSponsorLabel(c,r);
  c.restore();
@@ -161,12 +163,14 @@ function adidasPart(c:Ctx2D,part:keyof typeof ADIDAS_PARTS,x:number,y:number,h:n
  c.restore();return w;
 }
 const PAPER_WHITE='#ffffff';
-/** The fascia banner today: Footy Access, white shield + name on black, two lock-ups along the cell at a uniform scale (lettered while
- *  the picture loads). */
-function drawFootyAccess(c:Ctx2D,r:AtlasRect,house?:HouseArt){
+/** The roof fascia banner today (Dec 11 2026, owner: "replace all the signage where it says foot access to MLS GO"): the MLS GO
+ *  mark on a white plate, two lock-ups along the black cell at a uniform scale (lettered while the picture loads). */
+function drawStadiumFascia(c:Ctx2D,r:AtlasRect,house:HouseArt|undefined,index:number){
  const {x,y,w,h}=r;c.fillStyle='#000000';c.fillRect(x-4,y-4,w+8,h+8);
- for(const f of [.25,.75]){if(house?.footyBanner)fit(c,house.footyBanner,FOOTY_BANNER_ASPECT,x+w*f,y+h/2,w*.44,h*.74);
-  else words(c,'FOOTY ACCESS',x+w*f,y+h/2,h*.5,w*.4,PAPER_WHITE,'system-ui,-apple-system,sans-serif','800');}
+ const B=MLS_GO_BAND,row=FASCIA_ORDER[index%FASCIA_ORDER.length],mh=h*.8,mw=mh*B.cellW/B.cellH;
+ row.forEach((v,i)=>{const cx=x+w*(i+.5)/row.length;
+  if(house?.band)c.drawImage(house.band,v*B.cellW,0,B.cellW,B.cellH,cx-mw/2,y+(h-mh)/2,mw,mh);
+  else words(c,'MLS GO',cx,y+h/2,h*.5,w/row.length*.8,PAPER_WHITE,'system-ui,-apple-system,sans-serif','900');});
  drawSponsorLabel(c,r);
 }
 /** adidas's fascia banner (kept for when the deal is final): black panel, mark + wordmark side by side, two lock-ups spaced along the cell, uniform scale (never squashed). */

@@ -21,7 +21,7 @@ import * as T from 'three';import '../graphics/safeCompileAsync';
 import {STADIUM} from './westParkLayout';
 import {SCREEN} from './stadiumSeats';
 import {LOWEST_TIER} from '../graphics/heatTier';
-import {DRIP_FC_ART,WORDMARK_ASPECT,drawGateSign} from '../stadium/dripfc';
+import {MLS_GO_ART,MLS_GO_ASPECT,drawGateSign} from '../stadium/dripfc';
 import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
 import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';
@@ -120,9 +120,9 @@ export function drawOverlay(c:Ctx2D,w:number,h:number,s:ScreenScore,colours:{hom
  c.font=font(15,700);c.fillStyle='#0d1b22';c.fillText(clock,x0+teamW*2+scoreW+clockW/2,y+bh/2+k);
  if(s.exhibition){c.textAlign='left';c.font=font(11,800);const t='EXHIBITION',ew=c.measureText(t).width+gap*2;c.fillStyle='rgba(10,20,28,.78)';c.fillRect(x0,y+bh,ew,Math.round(18*k));c.fillStyle='#ffd23f';c.fillText(t,x0+gap,y+bh+Math.round(9*k)+k);}
  // The wordmark, top right (white letters with a soft shadow so it reads on grass and on the stands).
- const lh=Math.round(30*k),lw=lh*WORDMARK_ASPECT;
- if(logo){c.save();c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=4*k;c.globalAlpha=.92;c.drawImage(logo,w-pad-lw,y,lw,lh);c.restore();}
- else{c.textAlign='right';c.font=`italic 900 ${Math.round(20*k)}px system-ui,sans-serif`;c.fillStyle='rgba(255,255,255,.9)';c.fillText('DRIP FC',w-pad,y+bh/2);}
+ const lh=Math.round(40*k),lw=lh*MLS_GO_ASPECT;// Dec 11 2026: the MLS GO mark (was the Drip FC wordmark)
+ if(logo){c.save();c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=4*k;c.drawImage(logo,w-pad-lw,y,lw,lh);c.restore();}
+ else{c.textAlign='right';c.font=`italic 900 ${Math.round(20*k)}px system-ui,sans-serif`;c.fillStyle='rgba(255,255,255,.9)';c.fillText('MLS GO',w-pad,y+bh/2);}
 }
 
 // Nov 30 2026 (LIVE-MATCH-COST-NOV30.md, owner: "it seems to slow down with the screen to show the live play and replay"):
@@ -226,7 +226,7 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    c.fillStyle='#19b5a5';c.fillRect(0,0,FEED_SIZE.w,5);c.fillRect(0,FEED_SIZE.h-5,FEED_SIZE.w,5);
    cardTex!.needsUpdate=true;};
   paint(null);
-  if(typeof Image!=='undefined'){const img=new Image();img.decoding='async';img.onload=()=>{logoReady=true;overlayShown='';if(cardTex)paint(img);};img.src=DRIP_FC_ART.wordmarkLight;logo=img;}
+  if(typeof Image!=='undefined'){const img=new Image();img.decoding='async';img.onload=()=>{logoReady=true;overlayShown='';if(cardTex)paint(img);};img.src=MLS_GO_ART;logo=img;}
   cardMat=new T.MeshBasicMaterial({map:cardTex,toneMapped:false});
   mesh=new T.Mesh(new T.PlaneGeometry(BACK_FACE.w,BACK_FACE.h),cardMat);mesh.name='stadium-screen-back';
   mesh.position.set(BACK_FACE.x,BACK_FACE.y,BACK_FACE.z);mesh.visible=false;mesh.castShadow=mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();

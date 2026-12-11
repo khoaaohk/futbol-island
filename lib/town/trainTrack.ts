@@ -281,7 +281,7 @@ export const TRAIN_STATIONS:readonly TrainStation[]=[
  // Nov 24 2026 (owner: "move the train station on the north beach side more to the center of the main island and not near the kit
  // shop"): the middle of North Beach, above the 7v7 pitch, on the straight between the two beach crossings (was 170,-207 by the Kit Shop).
  station('north',1,'North','North Beach',15,-206,15,-170,"No. 1 is the goalkeeper's shirt"),
- station('west',2,'West Beach','Drip FC Stadium',-305,-30,-260,-30,'No. 2 is the right-back'),
+ station('west',2,'West Beach','MLS GO Stadium',-305,-30,-260,-30,'No. 2 is the right-back'),
  station('south',3,'South','Museum',160,223,160,185,'No. 3 is the left-back'),
  station('summit',4,'Summit Isle','Summit 5s',512,202,498,188,'No. 4: a centre-back or holding midfielder'),
  station('cay',5,'Coral Cay','Hostel · Farm',588,-72,591,-100,'No. 5 is a centre-back'),

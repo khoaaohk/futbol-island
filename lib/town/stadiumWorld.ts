@@ -16,7 +16,7 @@ import {goalGeometry} from './fields';
 import {GOAL_DEPTH} from './goalCollisions';
 import {STADIUM_VENUE,STADIUM_PITCH_Y} from './venues';
 import {STADIUM,STADIUM_GATE,PITCH_RING} from './westParkLayout';
-import {STADIUM_NAME,DRIP_FC_ART,PITCH_DROP,drawGateSign} from '../stadium/dripfc';
+import {STADIUM_NAME,MLS_GO_ART,MLS_GO_ASPECT,drawGateSign} from '../stadium/dripfc';
 import {segmentHitsBox} from './walkControl';
 import {SCREEN_FRAME} from './stadiumFeed';
 import {DUGOUTS,GANTRY,GANTRY_CAMERAS as GANTRY_CAMERAS_W,GANTRY_FLOOR as GANTRY_FLOOR_W,PHOTO_SPOTS,TECH_AREAS,photoLens as photoLensW} from './stadiumNpcs';
@@ -55,14 +55,16 @@ function dressGateSign(mesh:T.Mesh):T.Material{
  const paint=(img:HTMLImageElement|null)=>{drawGateSign(ctx,canvas!.width,canvas!.height,img);tex.needsUpdate=true;};
  paint(null);
  if(typeof Image==='undefined')return m;
- const img=new Image();img.decoding='async';img.onload=()=>paint(img);img.src=DRIP_FC_ART.wordmarkLight;
+ const img=new Image();img.decoding='async';img.onload=()=>paint(img);img.src=MLS_GO_ART;
  return m;
 }
 /** Drip FC's drop (Nov 13 2026, owner): white paint, semi-transparent, flat in the centre circle (r 8.66 m), ~70% of its diameter,
  *  its top to the north so it reads upright from overhead and its width runs along the halfway line. One quad, one lit
  *  (Lambert) material so at night it darkens with the turf like paint instead of glowing; depthWrite off + polygon offset above the
  *  line paint, so no z-fighting. Self-contained (its own mesh / material here), hidden until the 6 KB picture has loaded. */
-export const PITCH_LOGO={url:PITCH_DROP,height:12.1,aspect:217/273,opacity:.4} as const;
+// Dec 11 2026 (owner): the MLS GO mark replaces the drop, its own colours, 13.1 x 6.9 m (corners 7.4 m from the spot, inside r 8.66).
+//  Drawn down to a 512-wide canvas once (0.7 MB GPU instead of 2.3 MB for the 902 x 476 file).
+export const PITCH_LOGO={url:MLS_GO_ART,height:6.9,aspect:MLS_GO_ASPECT,opacity:.6,px:512} as const;
 function pitchLogo(y:number,materials?:T.Material[]){
  const g=new T.PlaneGeometry(PITCH_LOGO.height*PITCH_LOGO.aspect,PITCH_LOGO.height);g.rotateX(-Math.PI/2);
  const m=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:PITCH_LOGO.opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
@@ -71,7 +73,8 @@ function pitchLogo(y:number,materials?:T.Material[]){
  mesh.castShadow=false;mesh.receiveShadow=false;mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
  if(typeof Image==='undefined')return mesh;// tests: no picture, the mesh stays hidden
  const img=new Image();img.decoding='async';
- img.onload=()=>{const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;m.map=tex;m.needsUpdate=true;mesh.visible=true;m.addEventListener('dispose',()=>tex.dispose());};
+ img.onload=()=>{let src:HTMLImageElement|HTMLCanvasElement=img;try{const cv=document.createElement('canvas');cv.width=PITCH_LOGO.px;cv.height=Math.round(PITCH_LOGO.px/PITCH_LOGO.aspect);const g=cv.getContext('2d');if(g){g.imageSmoothingQuality='high';g.drawImage(img,0,0,cv.width,cv.height);src=cv;}}catch{/* the file as is */}
+  const tex=new T.Texture(src);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;m.map=tex;m.needsUpdate=true;mesh.visible=true;m.addEventListener('dispose',()=>tex.dispose());};
  img.src=PITCH_LOGO.url;
  return mesh;
 }

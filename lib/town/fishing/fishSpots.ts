@@ -169,7 +169,7 @@ export const FISH_SPOTS:(FishSpot&{id:SpotId})[]=[
  // the pond's stone rim on its north-east side (bearing 300° round PARK_POND, 3.4 m out from the water, so the stall clears the rim walk; computed from the pond's outline), casting
  // in toward the middle. Fresh water: its own koi, perch and pike (./pondFish.ts), pond-only. Mean catch ≈ 4.1 coins (shore ≈ 4.0). Kept LAST so the signature waves' SHORE_SPOTS slices hold.
  {id:'park-pond',name:'Stadium Park Pond',pond:true,x:+POND_STALL.x.toFixed(2),z:+POND_STALL.z.toFixed(2),buoy:{x:+POND_BUOY.x.toFixed(2),z:+POND_BUOY.z.toFixed(2)},
-  weights:{},story:'The still pond in Stadium Park, a short walk from the DRIP FC Stadium. Koi and perch nose round the middle, and now and then an eel slips past the rim.'},
+  weights:{},story:'The still pond in Stadium Park, a short walk from the MLS GO Stadium. Koi and perch nose round the middle, and now and then an eel slips past the rim.'},
  // ---- The north-west coast round the DRIP FC Stadium (Nov 13 2026, owner: "three new fishing spots … two north of the stadium,
  // one south"). Each stands 5 m up the sand from the waterline (a shore point of shoreline.ts ISLAND_SHORE, half way along a
  // segment: 166, 174 and 147) and casts square out to sea, ~25 m. Placed clear of the trails' beach ends (north -152,-200, west
@@ -177,9 +177,9 @@ export const FISH_SPOTS:(FishSpot&{id:SpotId})[]=[
  // checks the shore, the casts and the clearances. Each has its own spot-only species (./northWestFish.ts) and legend; mean catch
  // ≈ the shore's 4.0. Appended after the pond, so every older index (and the signature waves' SHORE_SPOTS slices) holds.
  {id:'north-point',name:'North Point',x:-306.5,z:-171.9,buoy:{x:-328.6,z:-183.6},
-  reef:'point-boulders',weights:{},story:'A rocky point on the island’s north-west corner, past the DRIP FC Stadium’s north stand. Cold, clear water swirls round the rocks, where big-headed cabezon and long-lived rockfish hide.'},
+  reef:'point-boulders',weights:{},story:'A rocky point on the island’s north-west corner, past the MLS GO Stadium’s north stand. Cold, clear water swirls round the rocks, where big-headed cabezon and long-lived rockfish hide.'},
  {id:'stadium-rocks',name:'Stadium Rocks',x:-211.6,z:-213.8,buoy:{x:-215.1,z:-238.5},
-  reef:'kelp-edge',weights:{},story:'Rocks on the north shore, straight out from the DRIP FC Stadium, where a kelp forest sways at the edge of deeper water. Kelp bass and sheephead patrol the fronds, and a king salmon sometimes cruises past.'},
+  reef:'kelp-edge',weights:{},story:'Rocks on the north shore, straight out from the MLS GO Stadium, where a kelp forest sways at the edge of deeper water. Kelp bass and sheephead patrol the fronds, and a king salmon sometimes cruises past.'},
  {id:'sunset-shoals',name:'Sunset Shoals',x:-290.5,z:95.9,buoy:{x:-309.2,z:112.4},
   reef:'sunset-sand',weights:{},story:'Shallow sandy shoals on the south-west shore, south of the stadium, where the sun sets over the sea. Flatfish lie hidden in the sand, crabs scuttle about, and leopard sharks glide over the shallows.'},
 ];

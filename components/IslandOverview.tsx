@@ -110,7 +110,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
  const names=useMemo(()=>comic?comicMapNames(buildings):CLASSIC_MAP_NAMES,[comic,buildings]);
  const L=useMemo(()=>localMap?null:layoutMap({k:labelScale,names,comic}),[localMap,labelScale,names,comic]);
  const pinR=localMap?5.4:L?.pins[0]?.r??9.5,at=(kind:string,m:{id:string;x:number;z:number})=>L?.pinAt[kind+':'+m.id]??m,plain=comic&&localMap;
- const placeLabels=([{id:'square',label:'ARCADE',point:ARCADE_DOOR,dx:0,dy:localMap?19:30,width:localMap?42:64},{id:'coaches',label:'COACHES',point:COACHES_DOOR,dx:localMap?27:29,dy:localMap?1:3,width:localMap?46:74},{id:'cay',label:'CORAL CAY',point:CORAL_CAY_ARRIVAL,dx:0,dy:localMap?-19:-32,width:localMap?56:88},{id:'museum',label:'MUSEUM',point:MUSEUM_MAP_POINT,dx:0,dy:localMap?-18:-28,width:localMap?48:74}/* owner Nov 24: above the door so it clears the South station label */,{id:'shop',label:'KIT SHOP',point:SHOP_MAP_POINT,dx:0,dy:localMap?-17:-26,width:localMap?52:78}/* Nov 24 2026: back above its door (it sat below only to clear the North station label; North moved to mid North Beach) */,{id:'stadium',label:'DRIP FC STADIUM',point:STADIUM_ARRIVAL,dx:0,dy:localMap?19:30,width:localMap?78:122}] as const);
+ const placeLabels=([{id:'square',label:'ARCADE',point:ARCADE_DOOR,dx:0,dy:localMap?19:30,width:localMap?42:64},{id:'coaches',label:'COACHES',point:COACHES_DOOR,dx:localMap?27:29,dy:localMap?1:3,width:localMap?46:74},{id:'cay',label:'CORAL CAY',point:CORAL_CAY_ARRIVAL,dx:0,dy:localMap?-19:-32,width:localMap?56:88},{id:'museum',label:'MUSEUM',point:MUSEUM_MAP_POINT,dx:0,dy:localMap?-18:-28,width:localMap?48:74}/* owner Nov 24: above the door so it clears the South station label */,{id:'shop',label:'KIT SHOP',point:SHOP_MAP_POINT,dx:0,dy:localMap?-17:-26,width:localMap?52:78}/* Nov 24 2026: back above its door (it sat below only to clear the North station label; North moved to mid North Beach) */,{id:'stadium',label:'MLS GO STADIUM',point:STADIUM_ARRIVAL,dx:0,dy:localMap?19:30,width:localMap?78:122}] as const);
  const terrain=useMemo(()=> <>
   {/* The whole map is playable sea (Oct 12 2026, user: "the border is the edge of the map"): no inner border line; the frame is
       the edge (flightBlocked is the map's rectangle with soft corners). */}
@@ -181,7 +181,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
    <text x={-312} y={STADIUM.z} textAnchor="middle" fontSize={localMap?9:11} fill="#76583a" fontWeight="700" transform={`rotate(-90 -312 ${STADIUM.z})`}>WEST BEACH</text>
   </g>}
   {placeLabels.map(({id,label,point,dx,dy,width})=>{const lab=L?.byId[id],lx=lab?lab.x:point.x+dx,lz=lab?lab.z:point.z+dy,lw=lab?lab.w:width,lh=lab?lab.h:14;
-   return <g key={id} {...destination(id,id==='coaches'?'Coaches Centre':id==='cay'?'Coral Cay':id==='museum'?'History Museum':id==='shop'?'Kit Shop':id==='stadium'?'DRIP FC Stadium':'Arcade')}>
+   return <g key={id} {...destination(id,id==='coaches'?'Coaches Centre':id==='cay'?'Coral Cay':id==='museum'?'History Museum':id==='shop'?'Kit Shop':id==='stadium'?'MLS GO Stadium':'Arcade')}>
     {!plain&&<path d={`M${point.x} ${point.z} L${lx} ${lz}`} fill="none" stroke={INK} strokeWidth="1.2"/>}
     {comic?<ComicBadge icon={PLACE_ICONS[id]} x={point.x} z={point.z} r={localMap?8:L?.dotR??9.5}/>:<circle cx={point.x} cy={point.z} r={localMap?4.5:L?.dotR??6} fill="#f9ca70" stroke="#294f43" strokeWidth="1.5"/>}
     {!localMap&&<circle cx={point.x} cy={point.z} r="12" fill="transparent"/>}
