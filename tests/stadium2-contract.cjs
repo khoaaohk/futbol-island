@@ -21,7 +21,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.ok(!/^\s*import\s(?!type\b)/m.test(read('lib/town/shoreline.ts').split('\n').filter(l=>/stadium2/.test(l)).join('\n')),'shoreline reads the global inline');
   assert.equal(read('lib/prebuiltPath.ts').includes('stadium2'),false,'prebuiltPath.ts untouched: the switch-on page takes the pre-built path with its own bake (islandPacks.ts current-s2.json)');
   assert.match(read('lib/town/islandPacks.ts'),/'current-s2\.json':'current\.json'/);
-  assert.match(read('components/root/gameLoader.ts'),/location\.search\.includes\('lag_stadium2=1'\)\?[\s\S]{0,120}import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon\)\)/,'the numbers are a lazy chunk fetched only with the switch asked for (stadium-merge2: the ONE first-load entry; s2Enter checks the exact switch)');
+  assert.match(read('components/root/gameLoader.ts'),/location\.search\.includes\('lag_stadium2=1'\)\?[\s\S]{0,120}import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon,prebuiltWanted\)\)/,'the numbers are a lazy chunk fetched only with the switch asked for (stadium-merge2: the ONE first-load entry; s2Enter checks the exact switch)');
  });
  await ok('foundation seams: stadium view (L3) defaults to away and pauses the open-sea life inside; prepare hook (L2) is safe; approach timing',()=>{
   const G=plain('lib/town/stadium2Gate.ts');assert.equal(G.stadiumView(),'away');G.setStadiumView('inside');assert.equal(G.stadiumView(),'inside');

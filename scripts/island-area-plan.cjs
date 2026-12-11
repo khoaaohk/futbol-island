@@ -93,7 +93,20 @@ function arrivalSets(chunks,packs,{points=ARRIVALS,ground=null}={}){
   out[pt.name]={x:pt.x,z:pt.z,packs:sel.map(p=>p.id),bytes:sel.reduce((s,p)=>s+p.bytes,0),raw:sel.reduce((s,p)=>s+p.raw,0),arr:sel.reduce((s,p)=>s+(p.arr||0),0)};}
  return out;
 }
+/** stadium-fix3 (switch-on bake only, MEMORY-RULES R8 / L1): the switch must not ADD far view tiles to an arrival set. A tile pack enters
+ *  an s2 arrival set only if the default bake's set for the same point holds that tile, or its tile box is within FILL_R (220 m,
+ *  lib/town/areaPacks.ts) of the point: a phone (low-memory residency) never keeps a west tile past FILL_R (stadium2Area R8 away
+ *  release: it was fetched for frame 0 and released 30 s later), so it streams after frame 0 like any view pack past FILL_R (pickArrival's
+ *  rule). Without the default manifest: unchanged. bytes / raw / arr re-summed. */
+const S2_FILL_R=220;
+function trimS2Arrival(arrival,packs,def){if(!def||!def.arrival||!Array.isArray(def.packs))return arrival;
+ const byId=new Map(packs.map(p=>[p.id,p])),dArea=new Map(def.packs.map(p=>[p.id,p.area])),out={};
+ const boxD=(b,x,z)=>Math.hypot(Math.max(b[0]-x,0,x-b[2]),Math.max(b[1]-z,0,z-b[3]));
+ for(const [name,a] of Object.entries(arrival)){const d=def.arrival[name],keepTiles=new Set(d?d.packs.map(id=>dArea.get(id)):[]);
+  const sel=a.packs.map(id=>byId.get(id)).filter(p=>p&&(p.area==='global'||!p.tb||keepTiles.has(p.area)||boxD(p.tb,a.x,a.z)<=S2_FILL_R));
+  out[name]={x:a.x,z:a.z,packs:sel.map(p=>p.id),bytes:sel.reduce((s,p)=>s+p.bytes,0),raw:sel.reduce((s,p)=>s+p.raw,0),arr:sel.reduce((s,p)=>s+(p.arr||0),0)};}
+ return out;}
 /** The extra manifest entry fields of a plan item. */
 const packExtra=p=>({area:p.area,sub:p.sub,part:p.part,tb:p.tb,arr:p.chunks.reduce((s,c)=>s+c.arr,0),arrival:p.arrival});
 const manifestExtra=()=>({layout:'areas',areas:{v:AREAS_V,tile:TILE,cell:CELL,globalR:GLOBAL_R,split:SPLIT,nearR:NEAR_R,far:FAR}});
-module.exports={AREAS_V,TILE,CELL,GLOBAL_R,SPLIT,CUT,NEAR_R,FAR,ARRIVALS,arrBytes,cellOf,fileCell,cdSplit,planAreas,arrivalChunks,arrivalSets,packExtra,manifestExtra};
+module.exports={AREAS_V,TILE,CELL,GLOBAL_R,SPLIT,CUT,NEAR_R,FAR,ARRIVALS,arrBytes,cellOf,fileCell,cdSplit,planAreas,arrivalChunks,arrivalSets,trimS2Arrival,S2_FILL_R,packExtra,manifestExtra};

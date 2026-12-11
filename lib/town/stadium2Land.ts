@@ -84,14 +84,14 @@ export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;j
  *  The title prefetch already found no switch-on bake (S2_OFF_KEY) = ignored; else the bake gate decides; on = the numbers are handed
  *  over (`m` = this module). The bowl's chunk is fetched by world.ts when the game's modules evaluate (from INSIDE the game's chunk graph:
  *  fetched from here, webpack split the island modules it shares into extra first-load files, +1 KB gzip: MERGE2-DEC11.md). One beacon line. */
-export async function s2Enter(m:unknown,beacon:(s:string)=>void):Promise<void>{
+export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>boolean):Promise<void>{
  const G=globalThis as {__fiStadium2Off?:boolean;__fiStadium2Land?:unknown};
  let line='s2:off no bake';
  if(!G.__fiStadium2Off){const g=await stadium2BakeGate(u=>fetch(u,{cache:'no-cache'}));line='s2:'+(g.on?'on ':'off ')+g.why;
   /* stadium-fix2: the page's pre-built decision is made before this (gameLoader, lib/prebuiltPath.ts resolvePrebuilt). When it took the
      device build (the early speed rule 'slow' on a busy desktop, a died / failed record), a PHONE ignores the switch: the device build of
      the stadium is never run on a phone (iPhone / iPad and <= 4 GB devices never get 'slow'; this covers the rest). `prebuilt=0` = asked. */
-  if(g.on&&g.why!=='prebuilt=0'){let pb=true,phone=false;try{pb=(await import('../prebuiltPath')).prebuiltWanted();}catch{pb=true;}
+  if(g.on&&g.why!=='prebuilt=0'){let pb=true,phone=false;try{pb=pbWanted?pbWanted():true;}catch{pb=true;}/* stadium-fix3: the loader hands prebuiltWanted in (an import() here made prebuiltPath a namespace module in first-load JS: +0.47 KB gzip) */
    try{phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;}catch{phone=false;}
    if(!pb&&phone){g.on=false;line='s2:off device phone';G.__fiStadium2Off=true;}}
   if(g.on)G.__fiStadium2Land=m;}

@@ -75,6 +75,9 @@ const P:S2Policy={
   keep:(s,ps)=>{packs=ps;return inside&&s.t-inside.t>=FOCUS_HOLD_MS?focusKeepSet(ps,inside.rect,inside.gates,s.x,s.z):null;},
   more:(s,ps,res)=>{packs=ps;if(inside||!s.low)return [];const away=bowlShape(L).rect;
    if(rectPointDistance(away,s.x,s.z)<=AWAY_R){farSince=-1;return [];}if(farSince<0)farSince=s.t;return s.t-farSince>=AWAY_MS?westAwayRelease(ps,res,west,s.x,s.z):[];},
+  /* stadium-fix3 (first load with the switch on): a low-memory device away from the bowl never FETCHES a west pack the plan did not mark
+   *  urgent (the phase-2 fill took t-2_0, 366 KB, at the square; R8 released it 30 s later): the west fills on approach (urgent / within AWAY_R) */
+  skip:(s,id)=>s.low&&!inside&&isWest(id)&&rectPointDistance(bowlShape(L).rect,s.x,s.z)>AWAY_R,
   moved:(sign,ids,mb,res)=>{const n=ids.filter(isWest).length;if(!n)return;let w=0;for(const id of res)if(isWest(id))w++;D.beacon(`s2w:${sign}${n} r${mb.toFixed(0)} p${w}`.slice(0,32));},
   tick:s=>{const d=Math.hypot(st.x-s.x,st.z-s.z);if(!resumeDone&&Math.hypot(s.x-L.S2_STADIUM.x,s.z-L.S2_STADIUM.z)<170)void cacheResumeSet(L.S2_ARRIVAL);/* at the stadium only */
    if(!prepping&&approachDue(s,st)){prepping=true;D.areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
@@ -87,13 +90,14 @@ const P:S2Policy={
 
 /** stadium-merge2 (Dec 11 2026, first-load JS): what areaResidency.ts used to do with the policy (it now only calls plan / after /
  *  fill): keep set (inside: only it may be urgent / fetched, the rest resident releases), the away release, the tick, the s2w note. */
-type S2Policy={keep?(s:AreaPlanState,packs:readonly AreaPack[]):Set<string>|null;more?(s:AreaPlanState,packs:readonly AreaPack[],resident:ReadonlySet<string>):string[];
+type S2Policy={keep?(s:AreaPlanState,packs:readonly AreaPack[]):Set<string>|null;skip?(s:AreaPlanState,id:string):boolean;more?(s:AreaPlanState,packs:readonly AreaPack[],resident:ReadonlySet<string>):string[];
  tick?(s:AreaPlanState):void;moved?(sign:'+'|'-',ids:readonly string[],residentMB:number,resident:ReadonlySet<string>):void};
 export function s2PolicyEngine(P:S2Policy):import('./areaResidency').AreaPolicy{let res:Set<string>=new Set();
  const moved=(sign:'+'|'-',ids:readonly string[])=>{if(P.moved&&ids.length)try{P.moved(sign,ids,D.areaStats?.().residentMB??0,res);}catch{/* a note only */}};
  return {plan(S,t,x,z,urgent){const s:AreaPlanState={t,x,z,y:S.py,vx:S.vx,vz:S.vz,train:S.train,low:S.low&&!S.keep},packs=S.packs,resident=S.resident;/* stadium-trim: built here, not in first-load areaResidency */res=resident;let fk:Set<string>|null=null;try{fk=P.keep?.(s,packs)??null;}catch{fk=null;}
    if(fk)for(const id of [...urgent])if(!fk.has(id))urgent.delete(id);
    return {after(plan,protect,rel,released){if(fk){for(const id of protect)fk.add(id);plan.fetch=plan.fetch.filter(id=>fk!.has(id));}
+     else if(P.skip)try{plan.fetch=plan.fetch.filter(id=>urgent.has(id)||protect.has(id)||!P.skip!(s,id));}catch{/* the plan's own list */}
      let more:string[]=[];try{more=fk?[...resident].filter(id=>!fk!.has(id)):(P.more?.(s,packs,resident)??[]);}catch{more=[];}
      for(const id of more)if(resident.has(id))rel(id);moved('-',released);try{P.tick?.(s);}catch{/* the land's hook never stops the plan */}}};},
   fill(id){moved('+',[id]);}};}

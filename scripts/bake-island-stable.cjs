@@ -81,7 +81,9 @@ function restable(dir,{root=path.resolve(dir,'../..'),prune=true,level=9,cut=CUT
  fs.writeFileSync(wiPath,JSON.stringify(wi,null,1));
  const old=src.manifest.packs.map(p=>p.file).filter(f=>!f.startsWith('/island/'));for(const f of old)fs.rmSync(path.join(dir,f),{force:true});
  const m={format:src.manifest.format,v:VERSION,layout:'rings',content:'sha256-raw',bakeId:src.manifest.bakeId,look:src.manifest.look,spawn:src.manifest.spawn,filter,encoding:'gzip',raw,bytes,made:src.manifest.made,packs,ch};const tx=texturesEntry(root);if(tx&&src.manifest.look==='comic')m.textures=tx;// tex-load: optional, ignored by older clients
- if(AP)Object.assign(m,AP.manifestExtra(),{arrival:AP.arrivalSets(chunks,packs)});// area-packs: layout 'areas', areas{}, arrival{}
+ if(AP){let arrival=AP.arrivalSets(chunks,packs);/* stadium-fix3: the switch-on bake (FI_STADIUM2=1) trims far view tiles the default set lacks (island-area-plan.cjs trimS2Arrival) */
+  if(process.env.FI_STADIUM2==='1'){let def=null;try{const cur=JSON.parse(fs.readFileSync(path.join(root,'current.json'),'utf8'));def=JSON.parse(fs.readFileSync(path.join(root,cur[src.manifest.look],'packs','manifest.json'),'utf8'));}catch{def=null;}arrival=AP.trimS2Arrival(arrival,packs,def);}
+  Object.assign(m,AP.manifestExtra(),{arrival});}// area-packs: layout 'areas', areas{}, arrival{}
 
  fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(m));
  if(prune)pruneShared(root);

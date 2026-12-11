@@ -41,7 +41,7 @@ export function loadGameModule(idle=false):Promise<GameModule|null>{
   const math0=prebuiltMathWanted()?(gate??Promise.resolve()).then(()=>import('@/lib/crMathProbe')).then(p=>{un=p.installBakeMath(Math);}):gate;
   /* lag_stadium2 (Dec 10 2026, stadium-land): the west extension's numbers (a lazy chunk) are handed over BEFORE the island's modules evaluate (their coast / rail / terrace tables read them at module load); switch off = not fetched */
   /* stadium-merge2 (first-load JS): the ONE stadium entry: a cheap URL test, then the lazy land chunk decides everything (stadium2Land.s2Enter: the exact switch, the switch-on bake, the bowl's chunk) BEFORE the island's modules evaluate; switch off = nothing fetched */
-  const math=location.search.includes('lag_stadium2=1')?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>m.s2Enter(m,beacon)):math0;
+  const math=location.search.includes('lag_stadium2=1')?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>m.s2Enter(m,beacon,prebuiltWanted)):math0;
   const staged=idle&&stagesOn()?(math??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
   promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;
