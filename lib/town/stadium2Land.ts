@@ -18,6 +18,8 @@
 export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl chunk's download (world.ts starts it) */wait?:Promise<unknown>|null;hub?:{view:()=>'away'|'outside'|'inside'|'air';prepAsk:(why:string)=>void;
  prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>void}|null;
  flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number}|null;
+ /** stadium-interior: the bowl's own camera inside (stadium2/interiorView.ts): Town's walk input + camera hooks. */
+ cam?:Pick<ReturnType<typeof import('./stadium2/interiorView').installInteriorView>,'apply'|'steer'>|null;
  /** stadium-fix2: Town's store hook. The shops (mount.ts s2Stores) are made on the first HUD update after the bowl's chunk is in, so a
   *  Town that starts before the chunk lands still gets them (Town used to ask `mod?.s2Stores` once at start: null = no shops for the page). */
  st?:(o:Parameters<typeof import('./stadium2/mount').s2Stores>[0])=>{update:(a:import('./stadium2/storeFronts').StoreFrontsUpdate)=>{key:string;distance:number}|null;dispose:()=>void}};
