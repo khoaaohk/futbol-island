@@ -12,7 +12,8 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
-import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,inS2Bowl,type SideId} from './layout';
+import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,inS2Bowl,s2World as s2At,outYaw,type SideId} from './layout';
+import {MLS_GO_BAND} from '../../stadium/dripfc';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
@@ -123,6 +124,16 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials?.push(mat);// = world.ts sign(): same program
  const geos=labels.map(l=>{const g=new T.PlaneGeometry(l.w,l.h),uv=g.getAttribute('uv'),i=texts.indexOf(l.text),v0=1-(i+1)/8,v1=1-i/8;
   for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});
+ /* MLS GO Stadium (owner Dec 11 2026, the sibling rebrand's band art lib/stadium/dripfc.ts MLS_GO_BAND: 4 cells green, blue, yellow, purple):
+    the facade's red band carries the mark every 12 m, green alternating with blue, yellow, purple (green the primary). The strip is drawn
+    into this atlas's last free row (4 cells of 128 x 64) when it loads; the quads join the labels' mesh (0 draws, 0 programs, 0 textures). */
+ const row=texts.length;if(row<8){const y=row*cellH,B=MLS_GO_BAND;ctx.fillStyle='#b8352f';ctx.fillRect(0,y,512,cellH);
+  const img=new Image();img.decoding='async';img.onload=()=>{if(tex.image!==canvas||canvas.width<512)return;/* already uploaded + released: the band stays plain */
+   for(let k=0;k<4;k++)ctx.drawImage(img,k*B.cellW,0,B.cellW,B.cellH,k*128+4,y+2,120,cellH-4);tex.needsUpdate=true;};img.src=B.url;
+  const P=s2Params(),order=[0,1,0,2,0,3];let n=0;
+  for(const s of P.sides)for(let a=-s.span+6;a<=s.span-6+1e-6;a+=12){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
+   const p=s2At(s,s.wall+.1,a,P.concourse.top+.65),cell=order[n++%order.length],g=new T.PlaneGeometry(1.45,.8),uv=g.getAttribute('uv'),v0=1-(row+1)/8,v1=1-row/8;
+   for(let k=0;k<uv.count;k++){uv.setY(k,uv.getY(k)>.5?v1:v0);uv.setX(k,(cell*128+(uv.getX(k)>.5?124:4))/512);}g.rotateY(outYaw(s));g.translate(p.x,p.y,p.z);geos.push(g);}}
  const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();
  const mesh=new T.Mesh(merged,mat);mesh.name='stadium2-labels';mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.ownDraw=true;mesh.userData.skipRoofObstacle=true;return mesh;}
 
