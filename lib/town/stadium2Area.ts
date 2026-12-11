@@ -10,10 +10,26 @@
  *    on the travel map (Town.tsx) = stadiumPrepare('outside') once (stadium-S1's prepareStadium, guarded if absent) + an area viewer
  *    at the station so its packs fill (paced, by the plan) before arrival; the viewer goes when the player is there or has turned away.
  */
-import {areaFocus,areaWestRect,areaPlanHook,areaViewer,type FocusRect,type AreaPlanState} from './areaResidency';
+import {areaPolicy,areaViewer,type AreaPlanState} from './areaResidency';
+import {packDistance,KEEP_R,FILL_R,type AreaPack} from './areaPacks';
+import {beacon} from '../loadBeacon';
 import {onStadiumView,stadiumShape,stadiumPrepare,type S2Land} from './stadium2Gate';
 
 export const S2_PREP_LEAD_S=12,S2_PREP_R=120,S2_PREP_DONE_M=60,S2_PREP_FAR_M=520;
+export type FocusRect={x0:number;z0:number;x1:number;z1:number};
+/** R4 / R8 timings: the inside keep set applies FOCUS_HOLD_MS after 'inside'; a FOCUS_GATE_R ring round each gate stays; AWAY = farther
+ *  than AWAY_R from the bowl for AWAY_MS (release-mode devices only: elsewhere the plan keeps every pack resident by design). */
+export const FOCUS_HOLD_MS=10000,FOCUS_GATE_R=40,AWAY_MS=30000,AWAY_R=260;
+/** Distance from a pack's tile box to a rect (0 = they meet); global packs = 0. Pure. */
+export function rectPackDistance(p:AreaPack,r:FocusRect):number{if(!p.tile)return 0;const b=p.tb??p.bounds;if(!b)return 0;
+ return Math.hypot(Math.max(r.x0-b[2],0,b[0]-r.x1),Math.max(r.z0-b[3],0,b[1]-r.z1));}
+const rectPointDistance=(r:FocusRect,x:number,z:number)=>Math.hypot(Math.max(r.x0-x,0,x-r.x1),Math.max(r.z0-z,0,z-r.z1));
+/** The INSIDE keep set (pure): global packs, packs meeting the bowl rect, within gateR of a gate or keepR of the player. */
+export function focusKeepSet(packs:readonly AreaPack[],rect:FocusRect,gates:readonly {x:number;z:number}[],px:number,pz:number,gateR=FOCUS_GATE_R,keepR=KEEP_R):Set<string>{
+ const out=new Set<string>();for(const p of packs){if(!p.tile||rectPackDistance(p,rect)===0||packDistance(p,px,pz)<=keepR||gates.some(g=>packDistance(p,g.x,g.z)<=gateR))out.add(p.id);}return out;}
+/** West packs (tile box meets the west rect) that may go AWAY: resident, beyond fillR of the player. Pure. */
+export function westAwayRelease(packs:readonly AreaPack[],resident:ReadonlySet<string>,west:FocusRect,px:number,pz:number,fillR=FILL_R):string[]{
+ return packs.filter(p=>p.tile&&resident.has(p.id)&&rectPackDistance(p,west)===0&&packDistance(p,px,pz)>fillR).map(p=>p.id);}
 /** The west area (R8): everything west of the terrace's east edge (x -128) out to the chunk region's west edge. */
 export function westRect(L:Pick<S2Land,'S2_TERRACE'|'S2_WEST_REGION_MIN_X'>):FocusRect{const T=L.S2_TERRACE;return {x0:L.S2_WEST_REGION_MIN_X,z0:-330,x1:T.x+T.w/2,z1:240};}
 /** The bowl footprint (S2_ALLOWED) and its 6 gates (A-D at the corners, the Main Entrance east, the West Gate): the defaults until S1 hands
@@ -32,14 +48,19 @@ let installed:(()=>void)|null=null;
 export function stadium2TravelPrepare(to:string){if(!installed)return;if(to==='stadium'||to==='station-west'){stadiumPrepare('outside');}}
 export function installStadium2Area(L:S2Land):()=>void{
  installed?.();
- const west=westRect(L),st={x:L.S2_WEST_STATION.x,z:L.S2_WEST_STATION.z};areaWestRect(west,(stadiumShape()??bowlShape(L)).rect);/* away = farther than AWAY_R from the bowl */
- const unView=onStadiumView(v=>{const sh=stadiumShape()??bowlShape(L);areaFocus(v==='inside'?sh.rect:null,sh.gates);});
- let prepping=false;
- areaPlanHook((s:AreaPlanState)=>{
-  const d=Math.hypot(st.x-s.x,st.z-s.z);
-  if(!prepping&&approachDue(s,st)){prepping=true;areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
-  else if(prepping&&(d<=S2_PREP_DONE_M||d>S2_PREP_FAR_M)){prepping=false;areaViewer('s2-west',null);}
+ const west=westRect(L),st={x:L.S2_WEST_STATION.x,z:L.S2_WEST_STATION.z},now=()=>{try{return performance.now();}catch{return Date.now();}};
+ let inside:{rect:FocusRect;gates:{x:number;z:number}[];t:number}|null=null,farSince=-1,prepping=false,packs:readonly AreaPack[]=[];
+ const unView=onStadiumView(v=>{const sh=stadiumShape()??bowlShape(L);const was=!!inside;inside=v==='inside'?{rect:{...sh.rect},gates:sh.gates.map(g=>({x:g.x,z:g.z})),t:now()}:null;if(was!==!!inside)beacon(inside?'s2v:in focus':'s2v:out focus');});
+ const isWest=(id:string)=>{const p=packs.find(q=>q.id===id);return !!p&&!!p.tile&&rectPackDistance(p,west)===0;};
+ areaPolicy({
+  keep:(s,ps)=>{packs=ps;return inside&&s.t-inside.t>=FOCUS_HOLD_MS?focusKeepSet(ps,inside.rect,inside.gates,s.x,s.z):null;},
+  more:(s,ps,res)=>{packs=ps;if(inside||!s.low)return [];const away=stadiumShape()?.rect??bowlShape(L).rect;
+   if(rectPointDistance(away,s.x,s.z)<=AWAY_R){farSince=-1;return [];}if(farSince<0)farSince=s.t;return s.t-farSince>=AWAY_MS?westAwayRelease(ps,res,west,s.x,s.z):[];},
+  moved:(sign,ids,mb,res)=>{const n=ids.filter(isWest).length;if(!n)return;let w=0;for(const id of res)if(isWest(id))w++;beacon(`s2w:${sign}${n} r${mb.toFixed(0)} p${w}`.slice(0,32));},
+  tick:s=>{const d=Math.hypot(st.x-s.x,st.z-s.z);
+   if(!prepping&&approachDue(s,st)){prepping=true;areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
+   else if(prepping&&(d<=S2_PREP_DONE_M||d>S2_PREP_FAR_M)){prepping=false;areaViewer('s2-west',null);}},
  });
- installed=()=>{unView();areaPlanHook(null);areaViewer('s2-west',null);areaWestRect(null);areaFocus(null);installed=null;};
+ installed=()=>{unView();areaPolicy(null);areaViewer('s2-west',null);installed=null;};
  return installed;
 }

@@ -24,7 +24,7 @@ function run(){
   '../videoPlayback':{isVideoPlaying:()=>false,subscribeVideoPlayback:()=>()=>{}},'../fastload':{flOn:()=>false,flFast:()=>false},'../graphics/paceBudget':{PACE_PHONE:{},PACE_DESKTOP:{},paceSliceBytes:()=>1}},
   {performance:perf,setInterval:undefined,requestAnimationFrame:undefined,document:undefined,setTimeout:fakeTimeout});
  const G=tsLoad('lib/town/stadium2Gate.ts',{});
- const S2A=tsLoad('lib/town/stadium2Area.ts',{'./areaResidency':R,'./stadium2Gate':G});
+ const S2A=tsLoad('lib/town/stadium2Area.ts',{'./areaResidency':R,'./stadium2Gate':G,'./areaPacks':A,'../loadBeacon':{beacon:s=>beacons.push(String(s))}},{performance:perf});
  const spheres=new Map(meta.map(c=>[c.key,c.sphere])),filled=new Set();let fillsThisTick=0,maxFillTick=0;
  const api={spheres,filled:k=>filled.has(k),fill:c=>{if(filled.has(c.key))return -1;filled.add(c.key);fillsThisTick++;return 1000;},flush:()=>{},release:k=>{if(!filled.has(k))return 0;filled.delete(k);return (raw.packs.find(p=>p.chunks.includes(k))?.arr??0)/Math.max(1,raw.packs.find(p=>p.chunks.includes(k))?.chunks.length??1);}};
  const glob=raw.packs.filter(p=>p.area==='global').map(p=>p.id),arr=new Set([...raw.arrival.spawn.packs,...glob]);
@@ -56,7 +56,7 @@ function run(){
   const s=run();s.S2A.installStadium2Area(L);s.move(-160,-53.5);await s.step(40000);
   const before=s.resident(),mb0=s.R.areaStats().residentMB;
   s.move(-287.5,-53.5);s.G.setStadiumView('inside');await s.step(9000);
-  const sh=s.S2A.bowlShape(L),keep=s.R.focusKeepSet(s.R.__packsForTest?.()??raw.packs.map(p=>({id:p.id,bytes:p.bytes,chunks:p.chunks,tile:p.area==='global'?null:p.area,tb:p.tb})),sh.rect,sh.gates,-287.5,-53.5);
+  const sh=s.S2A.bowlShape(L),keep=s.S2A.focusKeepSet(raw.packs.map(p=>({id:p.id,bytes:p.bytes,chunks:p.chunks,tile:p.area==='global'?null:p.area,tb:p.tb})),sh.rect,sh.gates,-287.5,-53.5);
   await s.step(40000);const inside=s.resident(),mb1=s.R.areaStats().residentMB;
   const sph=new Map(meta.map(c=>[c.key,c.sphere])),ring=id=>raw.packs.find(p=>p.id===id).chunks.some(k=>{const q=sph.get(k);return q&&Math.hypot(q[0]+287.5,q[2]+53.5)-q[3]<=s.A.KEEP_R;});
   const extra=[...inside].filter(id=>!keep.has(id)&&!ring(id));assert.deepEqual(extra,[],'resident outside the keep set (tile box rule + the keep ring by chunk sphere)');

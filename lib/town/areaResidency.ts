@@ -216,41 +216,17 @@ function landingKeep(lead:number):Set<string>{
   for(const k of p.chunks){const s=api.spheres.get(k);if(s&&Math.hypot(s[0]-fx,s[2]-fz)-s[3]<=KEEP_R){out.add(p.id);break;}}}
  return out;
 }
-/* stadium-land-b (Dec 10 2026, MEMORY-RULES R4 / R8 / R11; nothing calls these with lag_stadium2 off = no change):
- *  areaFocus(rect, gates): the player is INSIDE the new bowl (stadium-S1's stadiumView calls it; null = left). After FOCUS_HOLD_MS the
- *    keep set = packs whose tile box meets the bowl rect, a FOCUS_GATE_R ring round each gate, the KEEP_R ring round the player and the
- *    global packs; every other resident pack releases (RELEASE_MAX a tick, never a protected / pending one) WITHOUT the pressure
- *    condition, and nothing outside the keep set is fetched while inside. Leaving = the usual paced fill (AREA_FILL_MS / FRAME_UPLOAD_BYTES).
- *  areaWestRect(rect): the land registers the west extension's area; on a low-memory device (release mode) the west packs release
- *    AWAY_MS after the player is farther than RELEASE_R from it and beyond FILL_R from each pack (so the plan does not refetch them).
- *  Beacon `s2w:+<n> r<MB> p<west>` / `s2w:-<n> r<MB> p<west>` (<= 32 chars, counts only) when west packs fill / release. */
-export type FocusRect={x0:number;z0:number;x1:number;z1:number};
-export const FOCUS_HOLD_MS=10000,FOCUS_GATE_R=40,AWAY_MS=30000,AWAY_R=260;
-const F={rect:null as FocusRect|null,gates:[] as {x:number;z:number}[],t:-1e9,west:null as FocusRect|null,awayFrom:null as FocusRect|null,farSince:-1e9};
-export function areaFocus(rect:FocusRect|null,gates:readonly {x:number;z:number}[]=[]){
- const was=!!F.rect;F.rect=rect?{...rect}:null;F.gates=rect?gates.map(g=>({x:g.x,z:g.z})):[];F.t=now();
- if(was!==!!rect){alog('focus',rect?'in':'out');beacon(rect?'s2v:in focus':'s2v:out focus');}
-}
-/** `awayFrom` (the bowl): AWAY counts while the player is farther than AWAY_R from it (default: the west rect itself). */
-export function areaWestRect(rect:FocusRect|null,awayFrom?:FocusRect|null){F.west=rect?{...rect}:null;F.awayFrom=rect&&awayFrom?{...awayFrom}:null;F.farSince=-1e9;}
-/** stadium-land-b L2: one hook run at the end of every plan tick (PLAN_MS) with the player's state; null clears. No new timer. */
-export type AreaPlanState={t:number;x:number;z:number;y:number;vx:number;vz:number;train:boolean};
-let planHook:((s:AreaPlanState)=>void)|null=null;
-export function areaPlanHook(fn:((s:AreaPlanState)=>void)|null){planHook=fn;}
-/** Distance from a pack's tile box to a rect (0 = they meet); global packs = 0. Pure. */
-export function rectPackDistance(p:AreaPack,r:FocusRect):number{if(!p.tile)return 0;const b=p.tb??p.bounds;if(!b)return 0;
- const dx=Math.max(r.x0-b[2],0,b[0]-r.x1),dz=Math.max(r.z0-b[3],0,b[1]-r.z1);return Math.hypot(dx,dz);}
-const rectPointDistance=(r:FocusRect,x:number,z:number)=>Math.hypot(Math.max(r.x0-x,0,x-r.x1),Math.max(r.z0-z,0,z-r.z1));
-/** The INSIDE keep set (pure): global packs, packs meeting the bowl rect, within gateR of a gate or keepR of the player. */
-export function focusKeepSet(packs:readonly AreaPack[],rect:FocusRect,gates:readonly {x:number;z:number}[],px:number,pz:number,gateR=FOCUS_GATE_R,keepR=KEEP_R):Set<string>{
- const out=new Set<string>();for(const p of packs){if(!p.tile||rectPackDistance(p,rect)===0||packDistance(p,px,pz)<=keepR||gates.some(g=>packDistance(p,g.x,g.z)<=gateR))out.add(p.id);}return out;}
-/** West packs (tile box meets the west rect) that may go AWAY: resident, beyond fillR of the player. Pure. */
-export function westAwayRelease(packs:readonly AreaPack[],resident:ReadonlySet<string>,west:FocusRect,px:number,pz:number,fillR=FILL_R):string[]{
- return packs.filter(p=>p.tile&&resident.has(p.id)&&rectPackDistance(p,west)===0&&packDistance(p,px,pz)>fillR).map(p=>p.id);}
-const isWest=(id:string)=>{const p=S.byId.get(id) as AreaPack|undefined;if(!F.west||!p)return false;const q=S.packs.find(x=>x.id===id);return !!q&&!!q.tile&&rectPackDistance(q,F.west)===0;};
-function westBeacon(sign:string,n:number){if(!F.west||!n)return;let w=0;for(const id of S.resident)if(isWest(id))w++;beacon(`s2w:${sign}${n} r${areaStats().residentMB.toFixed(0)} p${w}`.slice(0,32));}
-/** The keep set while the INSIDE focus has held FOCUS_HOLD_MS, else null. */
-function focusKeep(t:number,px:number,pz:number):Set<string>|null{if(!F.rect||t-F.t<FOCUS_HOLD_MS)return null;return focusKeepSet(S.packs,F.rect,F.gates,px,pz);}
+/* stadium-land-b (Dec 10 2026, MEMORY-RULES R4 / R8 / R11): ONE optional residency policy, set only by lag_stadium2's lazy
+ * lib/town/stadium2Area.ts (nothing sets it with the switch off = no change). keep(): a set while the player is inside the new bowl:
+ * only it may be urgent / fetched, everything else resident releases (RELEASE_MAX a tick, never protected / pending), no pressure
+ * condition. more(): extra releases (the west packs AWAY). tick(): run at the end of each plan tick (no new timer). moved(): fills /
+ * releases, for the s2w beacon line. */
+export type AreaPlanState={t:number;x:number;z:number;y:number;vx:number;vz:number;train:boolean;low:boolean};
+export type AreaPolicy={keep?(s:AreaPlanState,packs:readonly AreaPack[]):Set<string>|null;more?(s:AreaPlanState,packs:readonly AreaPack[],resident:ReadonlySet<string>):string[];
+ tick?(s:AreaPlanState):void;moved?(sign:'+'|'-',ids:readonly string[],residentMB:number,resident:ReadonlySet<string>):void};
+let policy:AreaPolicy|null=null;
+export function areaPolicy(p:AreaPolicy|null){policy=p;}
+const pmoved=(sign:'+'|'-',ids:readonly string[])=>{if(policy?.moved&&ids.length)try{policy.moved(sign,ids,areaStats().residentMB,S.resident);}catch{/* a note only */}};
 export function planTick(){
  const api=S.api;if(!api||S.phase==='off'||S.phase==='phase1')return;
  const t=now();
@@ -261,7 +237,7 @@ export function planTick(){
  if(hidden()||islandPaused()){if(S.lastWait!=='paused'){S.lastWait='paused';alog('skip',hidden()?'hidden':'paused');}return;}
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
- const fk=focusKeep(t,px,pz);if(fk)for(const id of [...urgent])if(!fk.has(id))urgent.delete(id);// stadium-land-b R4: inside the bowl only the keep set is urgent
+ const ps:AreaPlanState={t,x:px,z:pz,y:S.py,vx:S.vx,vz:S.vz,train:S.train,low:S.low&&!S.keep};let fk:Set<string>|null=null;try{fk=policy?.keep?.(ps,S.packs)??null;}catch{fk=null;}if(fk)for(const id of [...urgent])if(!fk.has(id))urgent.delete(id);// stadium-land-b R4: inside the new bowl only the keep set is urgent
  const ride=areaRide();S.urgent=urgent;if(ride&&S.queue.length>1)urgentFirst();
  // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
  // in: the player is still at the departure point, so the budget release would otherwise free the destination's packs first
@@ -272,15 +248,14 @@ export function planTick(){
   young:S.churn?new Set([...youngPacks(t),...protect]):protect,...(S.churn?{pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
  // release (never what a hold waits on, never a pack being filled); churn fix: rate limited unless far over the budget
  let freedArr=0,freedN=0;const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne());
- let relW=0;for(const id of plan.release){if(freedN>=cap)break;if(protect.has(id)||S.pending.has(id))continue;const p=S.byId.get(id);if(!p)continue;
-  if(isWest(id))relW++;for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}westBeacon('-',relW);
+ const relIds:string[]=[];for(const id of plan.release){if(freedN>=cap)break;if(protect.has(id)||S.pending.has(id))continue;const p=S.byId.get(id);if(!p)continue;
+  relIds.push(id);for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}
  if(fk)plan.fetch=plan.fetch.filter(id=>fk.has(id));// R4: nothing outside the keep set is fetched while inside
- // R4 inside: release what the keep set does not hold (no pressure condition); R8 away: the west packs on a release-mode device
- {let more:string[]=[];if(fk)more=[...S.resident].filter(id=>!fk.has(id));
-  else if(F.west&&S.low&&!S.keep&&!F.rect){if(rectPointDistance(F.awayFrom??F.west,px,pz)>AWAY_R){if(F.farSince<0)F.farSince=t;if(t-F.farSince>=AWAY_MS)more=westAwayRelease(S.packs,S.resident,F.west,px,pz);}else F.farSince=-1e9;}
-  let wn=0;for(const id of more){if(freedN>=RELEASE_MAX)break;if(protect.has(id)||S.pending.has(id)||!S.resident.has(id))continue;const p=S.byId.get(id);if(!p)continue;
-   if(isWest(id))wn++;for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}
-  if(more.length)alog('focusrel',`${fk?'in':'away'} ${more.length}`);westBeacon('-',wn);}
+ // R4 inside: release what the keep set does not hold; R8 away: the policy's extra releases (both: switch-on only)
+ {let more:string[]=[];try{more=fk?[...S.resident].filter(id=>!fk.has(id)):(policy?.more?.(ps,S.packs,S.resident)??[]);}catch{more=[];}
+  for(const id of more){if(freedN>=RELEASE_MAX)break;if(protect.has(id)||S.pending.has(id)||!S.resident.has(id))continue;const p=S.byId.get(id);if(!p)continue;
+   relIds.push(id);for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}
+  if(more.length)alog('policyrel',`${fk?'in':'more'} ${more.length}`);pmoved('-',relIds);}
  if(freedN)S.lastRel=t;
  if(freedN){S.stats.releases+=freedN;beacon(`area:release ${freedN} ${(freedArr/1048576).toFixed(1)}MB`);alog('rel',`${plan.release.filter(id=>!S.resident.has(id)).slice(0,freedN).join(',')} p ${Math.round(px)},${Math.round(pz)}`);}
  // fetch (offline: wait; failed packs wait for their backoff)
@@ -289,7 +264,7 @@ export function planTick(){
  waitCheck(t,urgent);
  if(S.phase==='phase2'&&!S.pending.size&&!S.queue.length&&!plan.fetch.length){S.phase='resident';beacon(`area:phase2-done ${S.resident.size}/${S.packs.length}`);}
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
- if(planHook)try{planHook({t,x:px,z:pz,y:S.py,vx:S.vx,vz:S.vz,train:S.train});}catch{/* the land's hook never stops the plan */}
+ if(policy?.tick)try{policy.tick(ps);}catch{/* the land's hook never stops the plan */}
  if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
 }
 /** Packs a plan tick may release. rc-on: no cap without the churn fix or past 1.2 x the budget, else RELEASE_MAX (RELEASE_GAP_MS apart).
@@ -364,7 +339,7 @@ export function uploadSlice(budget:number,ms=Infinity){
  while(S.queue.length&&used<budget&&inTime()){const job=S.queue[0];
   while(job.k<job.chunks.length&&used<budget&&inTime()){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
    if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;S.popLog.push([c.key,job.pack,Math.round(Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]),Math.round(now())]);if(S.popLog.length>40)S.popLog.shift();}}}
-  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;done++;if(F.west&&isWest(job.pack))westBeacon('+',1);alog('up',`${job.pack}${S.urgent.has(job.pack)?' !':''} q${S.queue.length}`);if(job.done)finished.push(job.done);}}
+  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;done++;if(policy)pmoved('+',[job.pack]);alog('up',`${job.pack}${S.urgent.has(job.pack)?' !':''} q${S.queue.length}`);if(job.done)finished.push(job.done);}}
  if(used)api.flush();upMsAcc+=now()-t0;/* lag_fps60 round 2 (fps60_sw): main-thread ms of fills + upload, read by areaUploadMsTake */
  if(done&&areaRide())refillSoon();// area-ride: a slot is free: the next missing urgent pack now
  // the pack's decode buffer goes back to the pool only after the flush (upload + free + unview: no array views it any more)
