@@ -70,6 +70,6 @@ ok('the store panel / HUD / fronts are reached only from Town (never from site /
  const users=['app','components','lib'].flatMap(walk).filter(f=>!f.includes('stadium2')&&/stadium2\/(StoreHud|StorePanel|storeFronts|storeCatalog|itemArt|storePanelState)/.test(read(f)));
  assert.deepEqual(users,['components/Town.tsx']);
  const s=read('lib/town/stadium2/storeFronts.ts');assert.match(s,/x:-177\.5,y:4\.2,z:-73\.5,yaw:Math\.PI\}/);assert.match(s,/x:-177\.5,y:4\.2,z:-33\.5,yaw:0\}/);
- assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);assert.match(s,/y:westGround\(x,zn\)/);
+ assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);assert.match(s,/y:westGround\(xa,z\)/);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('stadium2-stores: ok');
