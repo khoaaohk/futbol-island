@@ -53,7 +53,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  const flatQuad=(x:number,z:number,w:number,d:number,yaw:number,c:string,y:number)=>{const g=new T.PlaneGeometry(w,d);g.rotateX(-Math.PI/2);g.rotateY(yaw);put(g,c,x,y,z);st.flats++;};
  yield;
  // ---- paving (flat, no colliders): joints, walks, edges, the gate-walk strip, the apron kerb ----
- for(const f of plan.flats){flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone==='central-walk'||f.zone==='cross-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
+ for(const f of plan.flats){flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
  const paths=parkPathLines();
  for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),cx=(ax+bx)/2,cz=(az+bz)/2;
   if(k.zone==='gate-walk-paving'){/* stadium-fix5 (REVIEW-DEC11 #10, the shard at the foot of the West Gate stair): the first segment ran 2.25 m back past

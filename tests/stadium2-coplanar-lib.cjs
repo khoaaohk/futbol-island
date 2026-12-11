@@ -11,6 +11,8 @@ function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.sta
 const TOL=.012,MIN_AREA=.0025;
 function partGeometry(p){
  if(p.kind==='box'){const b=p.box,g=new T.BoxGeometry(b.w,b.y1-b.y0,b.d).toNonIndexed();g.translate(b.x,(b.y0+b.y1)/2,b.z);return g;}
+ if(p.kind==='mesh'){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.pos,3));return g;}
+ if(p.kind==='obox'){const g=new T.BoxGeometry(p.w,p.y1-p.y0,p.d).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,(p.y0+p.y1)/2,p.z);return g;}
  if(p.kind==='beam'){const a=new T.Vector3(...p.a),b=new T.Vector3(...p.b),len=a.distanceTo(b),g=new T.BoxGeometry(p.t,p.t,len).toNonIndexed();
   const m=new T.Matrix4().lookAt(a,b,new T.Vector3(0,1,0));m.setPosition(a.clone().add(b).multiplyScalar(.5));g.applyMatrix4(m);return g;}
  const g=new T.PlaneGeometry(p.w,p.h).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,p.y,p.z);return g;}
@@ -26,7 +28,9 @@ function pieces(){
  const PT=load(path.join(base,'lib/town/stadium2/parts.ts')),D=load(path.join(base,'lib/town/stadium2/dress.ts')),L=load(path.join(base,'lib/town/stadium2/layout.ts')),LS=load(path.join(base,'lib/town/stadium2/landscape.ts'));
  const P=L.s2Params(),list=[];let id=0;
  const {parts,labels}=PT.s2Parts({}),dr=D.s2Dress();
- for(const p of [...parts,...dr.parts])list.push({g:partGeometry(p),src:(p.id||p.kind)+':'+p.group,c:p.c,id:id++,box:p.kind==='box'?p.box:null});
+ for(const p of [...parts,...dr.parts]){/* stadium-shape: a merged 'mesh' piece is one face per quad (6 vertices): its faces' rectangles stay true */
+  if(p.kind==='mesh'){for(let i=0;i<p.pos.length;i+=18)list.push({g:partGeometry({...p,pos:p.pos.slice(i,i+18)}),src:(p.id||p.kind)+':'+p.group,c:p.c,id:id++,box:null});continue;}
+  list.push({g:partGeometry(p),src:(p.id||p.kind)+':'+p.group,c:p.c,id:id++,box:p.kind==='box'?p.box:null});}
  for(const l of [...labels,...dr.labels])list.push({g:partGeometry({...l,kind:'card'}),src:'label:'+l.text,c:'label',id:id++});
  {const F=L.s2Facade(),f=F.sign,g=new T.PlaneGeometry(f.w,f.h);g.rotateY(F.yaw);g.translate(f.x+.04,f.y,f.z);list.push({g,src:'fascia',c:'fascia',id:id++});}
  try{const SF=load(path.join(base,'lib/town/stadium2/storeFronts.ts')),CAT=load(path.join(base,'lib/town/stadium2/storeCatalog.ts'));

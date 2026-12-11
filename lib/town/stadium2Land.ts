@@ -26,7 +26,8 @@ export const S2RT:S2Runtime={st(o){let h:ReturnType<typeof import('./stadium2/mo
 export const S2_ALLOWED={x:-287.5,z:-53.5,w:195,d:233,r:40} as const;
 /** The stadium centre and today's planned bowl (165 x 205). Growth margin: (S2_ALLOWED.w - w) / 2 = 15 m a side in x, 14 m in z. */
 export const S2_STADIUM={x:-287.5,z:-53.5,bowlW:165,bowlL:205} as const;
-/** The forecourt / fan plaza on the bowl's east side (y 4.2). Stores: north band z -103.5..-73.5, south band z -33.5..-3.5. */
+/** The forecourt / fan plaza on the bowl's east side (y 4.2). stadium-shape (Dec 11 2026): the shops moved into the east facade's store
+ *  bays (stadium2/layout.ts s2Stores: z -100.5..-74.5 Club Shop, z -32.5..-6.5 Matchday Store); the old store bands are free forecourt. */
 export const S2_FORECOURT={minX:-190,maxX:-130,minZ:-103.5,maxZ:-3.5} as const;
 /** The map / travel arrival: on the forecourt, facing the main gate (west). */
 export const S2_ARRIVAL={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)} as const;/* stadium-fix2: the follow camera never turns (it looks along -16,-23,-33: walkControl.ts), so the

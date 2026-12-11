@@ -41,11 +41,14 @@ ok('no second pitch: the new bowl\'s parts have no turf / stripe / line colour a
 ok('each stand is continuous along its span except at its passages: front row of the lower deck and the outer block\'s ground floor',()=>{
  const {parts}=PT.s2Parts({platform:false});
  for(const s of P.sides){const along=s.axis==='x'?'z':'x',cuts=s.passages.map(p=>[p.a-p.half,p.a+p.half]),stores=s.stores.map(t=>[Math.min(t.a0,t.a1),Math.max(t.a0,t.a1)]);
-  const cover=(test,allow)=>{const iv=[];for(const p of parts){if(p.kind!=='box'||!test(p))continue;const b=p.box,c=(along==='z'?b.z:b.x)-(along==='z'?C.z:C.x),h=(along==='z'?b.d:b.w)/2;iv.push([c-h,c+h]);}
-   iv.sort((a,b)=>a[0]-b[0]);const gaps=[];let at=-s.span;for(const [a0,a1] of iv){if(a0>at+1e-3)gaps.push([at,a0]);at=Math.max(at,a1);}if(at<s.span-1e-3)gaps.push([at,s.span]);
+  const cover=(test,allow,triTest)=>{const iv=[];for(const p of parts){if(p.kind==='mesh'&&triTest){for(let i=0;i<p.pos.length;i+=9){const v=[0,1,2].map(k=>({x:p.pos[i+k*3],y:p.pos[i+k*3+1],z:p.pos[i+k*3+2]}));if(!triTest(v))continue;
+     const al=v.map(q=>(along==='z'?q.z-C.z:q.x-C.x));iv.push([Math.min(...al),Math.max(...al)]);}continue;}
+    if(p.kind!=='box'||!test(p))continue;const b=p.box,c=(along==='z'?b.z:b.x)-(along==='z'?C.z:C.x),h=(along==='z'?b.d:b.w)/2;iv.push([c-h,c+h]);}
+   for(const r of iv){r[0]=Math.max(r[0],-s.span);r[1]=Math.min(r[1],s.span);}/* stadium-shape: pieces past the stand ends are the corners */iv.splice(0,iv.length,...iv.filter(r=>r[1]>r[0]));iv.sort((a,b)=>a[0]-b[0]);const gaps=[];let at=-s.span;for(const [a0,a1] of iv){if(a0>at+1e-3)gaps.push([at,a0]);at=Math.max(at,a1);}if(at<s.span-1e-3)gaps.push([at,s.span]);
    for(const g of gaps)assert.ok(allow.some(([c0,c1])=>g[0]>=c0-1e-3&&g[1]<=c1+1e-3),s.id+': a hole along the stand at '+g.map(v=>v.toFixed(1)).join('..')+' (not a passage)');};
   const dOf=b=>s.axis==='x'?Math.abs(b.x-C.x):Math.abs(b.z-C.z);
-  cover(p=>p.group==='inner'&&Math.abs(dOf(p.box)-(s.inner+.5))<.01&&p.box.y1<=P.baseY+.51,cuts);// the first row
+  /* stadium-shape: the rows are faces now (parts.ts sq/row): the first row's tread triangles */
+  cover(()=>false,cuts,v=>v.every(q=>Math.abs(q.y-(P.baseY+.5))<1e-6&&dOf(q)>=s.inner-1e-6&&dOf(q)<=s.inner+1+1e-6)&&v.every(q=>Math.abs((along==='z'?q.z-C.z:q.x-C.x))<=s.span+1e-6));// the first row
   cover(p=>p.group==='outer'&&p.box.y0<=P.baseY+1e-6&&p.box.y1>=P.baseY+P.concourse.top-1e-6&&dOf(p.box)>s.inner+P.lower.rows,[...cuts,...stores]);}});
 ok('the facade: no empty "Store partner" frames (stadium-fix1); the Drip FC sign fills the frame over the Main Entrance',()=>{
  const f=L.s2Facade();assert.equal(f.partners.length,0);assert.ok(f.sign.w>=20&&f.sign.h>=4,'sign '+f.sign.w+' x '+f.sign.h);

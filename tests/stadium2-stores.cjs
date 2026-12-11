@@ -61,17 +61,25 @@ ok('Town wiring: lazy only, behind the live lag_stadium2 switch (land handed ove
 });
 ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked program; the anchor contract is documented',()=>{
  const s=read('lib/town/stadium2/storeFronts.ts');
- assert.match(s,/ANCHOR CONTRACT/);assert.match(s,/STORE_BAY=\{width:7,height:4\.4,depth:\.6,awning:1\.1\}/);
+ assert.match(s,/ANCHOR CONTRACT/);assert.match(s,/STORE_FRONT=\{awning:2\.2,walk:2\.8,solid:\.95\}/);/* stadium-shape: the shops fill the east facade's store bays */
  assert.match(s,/castShadow=false/);assert.ok(!/transparent:true|opacity:\s*0?\./.test(s));assert.match(s,/currentProgram/);
 });
 
-ok('the store panel / HUD / fronts are reached only from Town (never from site / marketing code); contract mounts sit on the LAYOUT-CONTRACT bands',()=>{
+ok('the store panel / HUD / fronts are reached only from Town (never from site / marketing code); the shops fill the east facade store bays',()=>{
  const walk=d=>fs.readdirSync(path.join(ROOT,d),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(['node_modules','.next'].some(x=>e.name.startsWith(x))?[]:walk(path.join(d,e.name))):/\.(tsx?|mjs|cjs|js)$/.test(e.name)?[path.join(d,e.name)]:[]);
  const users=['app','components','lib'].flatMap(walk).filter(f=>!f.includes('stadium2')&&/stadium2\/(StoreHud|StorePanel|storeFronts|storeCatalog|itemArt|storePanelState)/.test(read(f)));
  assert.deepEqual(users,[]);/* stadium-merge2: only the bowl's lazy chunk (lib/town/stadium2/mount.ts s2Stores) reaches them; Town calls s2Stores */
- const s=read('lib/town/stadium2/storeFronts.ts');assert.match(s,/x:-177\.5,y:4\.2,z:-73\.5,yaw:Math\.PI\}/);assert.match(s,/x:-177\.5,y:4\.2,z:-33\.5,yaw:0\}/);
- assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);
- {const mt=read('lib/town/stadium2/mount.ts');/* stadium-join: the fronts are solid: mount.ts S2_STORE_BOXES = each contract mount's 7 x 0.6 m body behind its face */
-  assert.match(mt,/S2_STORE_BOXES[^=]*=\[\{x:-177\.5,z:-73\.8,w:7,d:\.6\},\{x:-177\.5,z:-33\.2,w:7,d:\.6\}\]/);assert.match(mt,/for\(const b of S2_STORE_BOXES\)obstacles\.push/);}assert.ok(!/demoMounts|s2_demo/.test(s),'stadium-join: the demo mounts are gone');
+ const s=read('lib/town/stadium2/storeFronts.ts');assert.ok(!/-177\.5/.test(s),'stadium-shape: the forecourt kiosk anchors are gone');
+ assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);assert.match(s,/return s2Stores\(\)\.filter/,'the anchors come from the bowl layout (s2Stores), never retyped');
+ /* stadium-shape (Dec 11 2026, owner: "the stores / virtual shops should be here and not in the plaza"): each shop fills its east facade bay */
+ const SF=require('./stadium2-coplanar-lib.cjs').load(path.join(ROOT,'lib/town/stadium2/storeFronts.ts')),ms=SF.contractMounts(),by=Object.fromEntries(ms.map(m=>[m.store,m]));
+ assert.deepEqual([...ms.map(m=>m.store)].sort(),['club-shop','matchday-store']);
+ for(const m of ms){assert.ok(Math.abs(m.x+206.48)<.005&&m.y===4.2&&Math.abs(m.yaw-Math.PI/2)<1e-9,m.store+' on the bay back, facing out of the east wall');
+  assert.equal(m.bay.width,26);assert.ok(m.bay.window.x1-m.bay.window.x0>19,'a wide window');assert.deepEqual([m.bay.window.h0,m.bay.window.h1,m.bay.sign.h0,m.bay.sign.h1],[.6,4.4,5.2,7]);}
+ assert.equal(by['club-shop'].z,-87.5,'Club Shop: the north bay (its kiosk stood north)');assert.equal(by['matchday-store'].z,-19.5,'Matchday Store: the south bay');
+ {const mt=read('lib/town/stadium2/mount.ts');/* the fronts are solid: mount.ts S2_STORE_BOXES = storeFrontBoxes() (each bay's front, 0.95 m deep) */
+  const lit=(mt.match(/S2_STORE_BOXES[^=]*=(\[[^;]*\]);/)||[])[1];assert.ok(lit,'S2_STORE_BOXES literal');const got=vm.runInNewContext('('+lit+')');
+  const key=b=>[b.x,b.z,b.w,b.d].map(v=>+(+v).toFixed(3)).join(','),want=SF.storeFrontBoxes().map(key).sort();assert.deepEqual([...got.map(key)].sort(),[...want],'mount.ts S2_STORE_BOXES = storeFrontBoxes()');
+  assert.match(mt,/for\(const b of S2_STORE_BOXES\)obstacles\.push/);}assert.ok(!/demoMounts|s2_demo/.test(s),'stadium-join: the demo mounts are gone');
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('stadium2-stores: ok');

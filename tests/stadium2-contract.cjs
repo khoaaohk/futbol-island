@@ -39,7 +39,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.deepEqual(J(S.S2_RAIL_WEST),[[-270,-206],[-335,-205],[-378,-192],[-400,-160],[-404,-110],[-403,-50],[-402,20],[-396,75],[-372,115],[-325,138],[-265,140]]);
   assert.deepEqual({...S.S2_WEST_STATION},{x:-401.5,z:-53.5,towardX:-370,towardZ:-53.5});
   assert.equal(S.S2_STAIR_Z,-42);assert.deepEqual({...S.S2_WEST_GATE},{x:-370,z:-53.5,y:4.2,halfWidth:5});assert.deepEqual(J(S.S2_GATE_WALK),{path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]],half:2.25});assert.equal(S.S2_WEST_GATE.x,S.S2_STADIUM.x-S.S2_STADIUM.bowlW/2);assert.equal(S.S2_WEST_REGION_MIN_X,-500);
-  // derived: the bowl fits the allowed area with the stated growth margin; the forecourt touches its east edge; the stores' bands lie inside it
+  // derived: the bowl fits the allowed area with the stated growth margin; the forecourt touches its east edge (stadium-shape: no store bands: the shops are in the facade)
   const A=S.S2_ALLOWED,B=S.S2_STADIUM,F=S.S2_FORECOURT;assert.equal((A.w-B.bowlW)/2,15);assert.equal((A.d-B.bowlL)/2,14);assert.equal(A.x+A.w/2,F.minX);assert.equal(F.maxX-F.minX,60);assert.equal((F.minZ+F.maxZ)/2,B.z);
   assert.equal(A.x,B.x);assert.equal(A.z,B.z);
   // the terrace covers the allowed area and the forecourt (y 4.2 everywhere the stadium stands)
@@ -48,6 +48,13 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
  });
  // switch OFF: the coast, the rail and the stations are today's, exactly
  const off=await sandbox('?look=comic'),SHo=off('lib/town/shoreline.ts'),TTo=off('lib/town/trainTrack.ts');
+ await ok('stadium-shape (store parts): the shops are built into the east facade bays either side of the Main Entrance, not on the forecourt',()=>{
+  const L=read('lib/town/stadium2/layout.ts'),SF=read('lib/town/stadium2/storeFronts.ts'),LS=read('lib/town/stadium2/landscape.ts');
+  assert.match(L,/stores:\[\{id:'store-1',label:'STORE 1',a0:21,a1:47\},\{id:'store-2',label:'STORE 2',a0:-47,a1:-21\}\]/,'east facade bays a 21..47 (south) / -47..-21 (north)');
+  assert.match(SF,/STORE_BAY_OF[^=]*=\{'store-2':'club-shop','store-1':'matchday-store'\}/);assert.match(SF,/return s2Stores\(\)\.filter/);assert.ok(!/-177\.5/.test(SF),'no kiosk anchors');
+  const F=S.S2_FORECOURT,B=S.S2_STADIUM,bays=[[21,47],[-47,-21]].map(([a,b])=>[B.z+a,B.z+b]);for(const [z0,z1] of bays)assert.ok(z0>=F.minZ&&z1<=F.maxZ,'each bay faces the forecourt\'s span');
+  assert.match(LS,/S2_WALKUPS[^=]*=\[\[-203\.7,-87\.5\],\[-203\.7,-19\.5\]\]/);assert.ok(!/FC_CROSS/.test(LS),'the kiosks\' cross walk is gone');
+ });
  await ok('switch OFF: coast anchors, track table, stations and crossings are today\'s (byte-identical tables)',()=>{
   assert.equal(SHo.ISLAND_SHORE.length,23*8);assert.deepEqual(J([SHo.ISLAND_SHORE[19*8],SHo.ISLAND_SHORE[20*8],SHo.ISLAND_SHORE[21*8],SHo.ISLAND_SHORE[22*8]].map(p=>[p.x,p.z])),[[-262,126],[-322,50],[-330,-80],[-300,-190]]);
   assert.equal(TTo.TRAIN_WAYPOINTS.length,83);assert.deepEqual(J(TTo.TRAIN_WAYPOINTS[7]),[-305,-30]);

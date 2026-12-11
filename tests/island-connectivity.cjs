@@ -36,7 +36,7 @@ runChecks().then(r=>{const s=summarise(r);
   // stadium-join (Dec 10 2026, STADIUM2=1: the joined switch-on island): walked to from the spawn (the old island) on the new land: both
   // sides of every gate, the forecourt arrival, both store fronts' walk-up spots, the West station route (platform -> stair -> West Gate)
   // to the pitch side, and the far new coast.
-  if(process.env.STADIUM2==='1'){const a=r.a,G=a.L('lib/town/stadium2/layout.ts').s2Gates(),pts=[['forecourt arrival',-160,-53.5],['Club Shop walk-up',-177.5,-71.7],['Matchday Store walk-up',-177.5,-35.3],
+  if(process.env.STADIUM2==='1'){const a=r.a,G=a.L('lib/town/stadium2/layout.ts').s2Gates(),pts=[['forecourt arrival',-160,-53.5],['Club Shop walk-up',-203.7,-87.5],['Matchday Store walk-up',-203.7,-19.5]/* stadium-shape: the shops' bays in the east facade (landscape.ts S2_WALKUPS) */,
     ['West station platform (S2_GATE_WALK start)',-396,-42],['station stair foot',-392,-42],['station stair top',-383,-42],['pitch side west',-325.5,-53.5],['pitch side east',-249.5,-53.5],['new west coast',-412,-110],['new south-west land',-330,120]];
    for(const g of G)pts.push([g.id+' outside',g.x+g.outX*3,g.z+g.outZ*3],[g.id+' inside',g.x-g.outX*3,g.z-g.outZ*3]);
    const miss=pts.filter(([,x,z])=>!a.reach[a.idx(x,z)]).map(p=>p.join(' '));assert.deepEqual(miss,[],'switch on: every stadium / new-land point is walked to from the spawn');

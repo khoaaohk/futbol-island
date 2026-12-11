@@ -6,41 +6,57 @@ import {setStadium2Flight} from '../stadium2Lazy';
 // = stadiumFlight.ts FLIGHT_BODY (tests/stadium2-flight.cjs flies with that one: a mismatch fails its clearances).
 const FLIGHT_BODY={r:.6,h:1.8} as const;
 import {addFlightTall} from '../summitIsle';
-// stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). The new bowl (stadium2/layout.ts, a
-// lazy chunk: these few numbers are pinned against it by tests/stadium2-flight.cjs) is 26-28 m tall over the 4.2 m terrace, today's
-// cruise is 28 m: (1) the jetpack lift (summitIsle.ts addFlightTall) holds the feet S2_FLIGHT.clear m over the truss tops above the
-// stands and eases down a cone over the open roof hole (so a flyer can drop in onto the pitch and climb out without meeting the roof
-// edge); (2) the bumps below are the new stands' masses, roof and overhang (not the old bowl's pieces).
+import {s2Corners,cornerOf,cornerRing,cornerXZ,cornerDU,cornerWallU,inS2Bowl} from './layout';
+import {S2_MAST,S2_SCREEN} from './parts';
+// stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). stadium-shape (Dec 11, owner: "i don't
+// think we need the roofs"): the roofs are gone, so (1) the jetpack lift (summitIsle.ts addFlightTall) holds the feet S2_FLIGHT.clear m over
+// the RIM (the outer block's top, 0.9 m over the upper deck's back row) above the stands and eases down a cone over the whole open bowl
+// (a flyer may drop in onto the pitch from any side and climb out); the big screen on the south rim and the four corner floodlight masts
+// get their own hold; (2) the bumps are the stands' masses (straight + the four corner stands, facet by facet), the screen and the masts.
 export const S2_FLIGHT={base:4.2,
- ew:{inner:40,lowerBack:54,upperFront:48,roofFront:44,wall:82.5,span:56},ns:{inner:57.5,lowerBack:71.5,upperFront:65.5,roofFront:61.5,wall:102.5,span:38},
- lowerTop:7,soffit:10,outerTop:22.6,roofUnder:25.4,roofTop:26.6,trussTop:28,clear:6,cone:.25,ramp:110,rampGrade:.1} as const;
+ ew:{inner:40,lowerBack:54,upperFront:48,wall:82.5,span:56},ns:{inner:57.5,lowerBack:71.5,upperFront:65.5,wall:102.5,span:38},
+ lowerTop:7,soffit:10,outerTop:22.6,clear:6,cone:.25,ramp:110,rampGrade:.1,
+ /** the screen on the south rim (local z, half width, top over the ground) and the masts (local +-x, +-z, top, head half width) */
+ screen:{z:S2_SCREEN.d,hw:11.4,top:36.7},mast:{x:S2_MAST.x,z:S2_MAST.z,top:32.7,head:3.4}} as const;
 /** The feet height the flight holds at (x, z) over the new bowl (-Infinity off its footprint). */
 export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z),m=FLIGHT_BODY.r+2;
- const top=F.base+F.trussTop+F.clear,ox=Math.max(0,dx-F.ew.wall-m),oz=Math.max(0,dz-F.ns.wall-m),o=Math.hypot(ox,oz);
- if(o>0)return o>F.ramp?-Infinity:top-F.rampGrade*o;// the approach ramp: already climbing before the outer wall
- if(dx<F.ew.roofFront&&dz<F.ns.roofFront)return top-F.cone*Math.min(F.ew.roofFront-dx,F.ns.roofFront-dz);
- return top;}
+ const top=F.base+F.outerTop+F.clear,ox=Math.max(0,dx-F.ew.wall-m),oz=Math.max(0,dz-F.ns.wall-m),o=Math.hypot(ox,oz);
+ // the screen and the masts: their own hold near them (a flyer at the rim's hold would meet them)
+ let extra=-Infinity;const sz=z-STADIUM.z-F.screen.z;if(Math.abs(x-STADIUM.x)<F.screen.hw+m+4&&Math.abs(sz)<m+6)extra=F.base+F.screen.top+F.clear;
+ if(Math.hypot(dx-F.mast.x,dz-F.mast.z)<F.mast.head+m+4)extra=Math.max(extra,F.base+F.mast.top+F.clear);
+ if(o>0)return Math.max(extra,o>F.ramp?-Infinity:top-F.rampGrade*o);// the approach ramp: already climbing before the outer wall
+ if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return Math.max(extra,top-F.cone*Math.min(F.ew.upperFront-dx,F.ns.upperFront-dz));// the open bowl: a cone down to the pitch
+ return Math.max(extra,top);}
 export function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],B=F.base;
  const add=(kind:FlightSolidKind,x0:number,x1:number,z0:number,z1:number,y0:number,y1:number)=>{const hw=(x1-x0)/2,hd=(z1-z0)/2;
   out.push({kind,x:STADIUM.x+(x0+x1)/2,z:STADIUM.z+(z0+z1)/2,hw,hd,c:1,s:0,y0,y1,round:false,flag:-1,reach:Math.hypot(hw,hd)});};
  for(const [ax,D] of [['x',F.ew],['z',F.ns]] as const)for(const sg of [-1,1]){
   const band=(d0:number,d1:number,y0:number,y1:number,kind:FlightSolidKind)=>{const a=sg>0?[d0,d1]:[-d1,-d0];
    if(ax==='x')add(kind,a[0],a[1],-D.span,D.span,y0,y1);else add(kind,-D.span,D.span,a[0],a[1],y0,y1);};
-  band(D.inner,D.lowerBack,B,B+F.lowerTop,'stand');// the lower deck (its rows are not landing floors in S1b: no walk surface)
-  band(D.lowerBack,D.wall,B,B+F.roofUnder,'stand');// mid concourse, upper deck, outer block
-  band(D.upperFront,D.lowerBack,B+F.soffit,B+F.roofUnder,'stand');// the upper deck hanging over the lower one
-  band(D.roofFront,D.wall,B+F.roofUnder,B+F.trussTop,'roof');}// roof slab + trusses
+  band(D.inner,D.lowerBack,B,B+F.lowerTop,'stand');// the lower deck
+  band(D.lowerBack,D.wall,B,B+F.outerTop,'stand');// mid concourse, upper deck, outer block (to the rim)
+  band(D.upperFront,D.lowerBack,B+F.soffit,B+F.outerTop,'stand');}// the upper deck hanging over the lower one
+ // the corners, facet by facet: oriented boxes over the same three masses (a facet's trapezoid, its longer chord)
+ for(const q of s2Corners()){const n=5;for(let k=0;k<n;k++){const t0=k/n,t1=(k+1)/n,ob=(u0:number,u1:number,y0:number,y1:number)=>{
+   const P=(t:number,u:number)=>{const [dE,dN]=cornerDU(q,u);return cornerXZ(q,t,dE,dN);},a0=P(t0,u0),b0=P(t1,u0),a1=P(t0,u1),b1=P(t1,u1);
+   let tx=b1.x-a1.x,tz=b1.z-a1.z;const L=Math.hypot(tx,tz);tx/=L;tz/=L;const cx=(a0.x+b0.x+a1.x+b1.x)/4,cz=(a0.z+b0.z+a1.z+b1.z)/4,nx=-tz,nz=tx;
+   const ds=[a0,b0,a1,b1].map(p=>(p.x-cx)*nx+(p.z-cz)*nz),hd=Math.max(...ds.map(Math.abs)),hw=L/2+.5;
+   out.push({kind:'stand',x:cx,z:cz,hw,hd,c:tx,s:tz,y0:B+y0,y1:B+y1,round:false,flag:-1,reach:Math.hypot(hw,hd)});};
+  ob(0,F.ew.lowerBack-F.ew.inner,0,F.lowerTop);ob(F.ew.lowerBack-F.ew.inner,cornerWallU(q),0,F.outerTop);ob(F.ew.upperFront-F.ew.inner,F.ew.lowerBack-F.ew.inner,F.soffit,F.outerTop);}}
+ // the screen (frame + legs) and the masts (poles + heads)
+ out.push({kind:'stand',x:STADIUM.x,z:STADIUM.z+F.screen.z,hw:F.screen.hw,hd:.6,c:1,s:0,y0:B+F.outerTop,y1:B+F.screen.top,round:false,flag:-1,reach:F.screen.hw});// kind 'stand' (a bump)
+ for(const sx of [-1,1])for(const sz of [-1,1]){const x=STADIUM.x+sx*F.mast.x,z=STADIUM.z+sz*F.mast.z;out.push({kind:'mast',x,z,hw:.6,hd:.6,c:1,s:0,y0:B,y1:B+F.mast.top-2,round:true,flag:-1,reach:.6});
+  out.push({kind:'head',x,z,hw:F.mast.head,hd:F.mast.head,c:1,s:0,y0:B+F.mast.top-3.5,y1:B+F.mast.top,round:true,flag:-1,reach:F.mast.head});}
  return out;}
-/** Under the new roof (between its front edge and the back wall) a flyer that is below it stays below the underside. */
-const S2_CEILING=S2_FLIGHT.base+S2_FLIGHT.roofUnder-FLIGHT_BODY.h-.15,S2_SOFFIT=S2_FLIGHT.base+S2_FLIGHT.soffit-FLIGHT_BODY.h-.15;
-export function s2Ceiling(x:number,z:number,was:number){if(was>S2_CEILING+.05)return Infinity;const F=S2_FLIGHT,R=FLIGHT_BODY.r,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z);
- if(dx>F.ew.wall+R||dz>F.ns.wall+R)return Infinity;
- /* stadium-decks: under the upper deck (its soffit over the lower deck's back rows and the walkable mid concourse) a flyer below it stays
-    below it: a take-off from the mid concourse is pushed out of the stand's mass to the bowl side and flies out under the overhang
-    (tests/stadium2-flight.cjs); the upper aisle stands above the soffit (its take-off is pushed out over the pitch, under the roof) */
- if(was<=S2_SOFFIT+.05&&(dx>F.ew.upperFront-R&&dz<F.ew.span+R||dz>F.ns.upperFront-R&&dx<F.ns.span+R))return S2_SOFFIT;
- if(dx<F.ew.roofFront-R&&dz<F.ns.roofFront-R)return Infinity;
- const ewRoof=dx>F.ew.roofFront-R&&dz<F.ew.span+R,nsRoof=dz>F.ns.roofFront-R&&dx<F.ns.span+R;return ewRoof||nsRoof?S2_CEILING:Infinity;}
+/** Under the upper deck (its soffit over the lower deck's back rows and the walkable mid concourse; straight or corner) a flyer below it
+ *  stays below it: a take-off from the mid concourse is pushed out to the bowl side and flies out under the overhang. Nothing else is
+ *  overhead any more (no roof). */
+const S2_SOFFIT=S2_FLIGHT.base+S2_FLIGHT.soffit-FLIGHT_BODY.h-.15;
+export function s2Ceiling(x:number,z:number,was:number){if(was>S2_SOFFIT+.05)return Infinity;const F=S2_FLIGHT,R=FLIGHT_BODY.r,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z);
+ if(!inS2Bowl(x,z,-R))return Infinity;
+ if(dx>F.ew.upperFront-R&&dz<F.ew.span+R||dz>F.ns.upperFront-R&&dx<F.ns.span+R)return S2_SOFFIT;
+ const q=cornerOf(x,z);if(q&&cornerRing(q,x,z).u>F.ew.upperFront-F.ew.inner-R)return S2_SOFFIT;
+ return Infinity;}
 let installed=false;
 /** world.ts calls this when the new bowl is mounted: the bumps, the ceiling and the lift envelope go live together. */
 export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling});

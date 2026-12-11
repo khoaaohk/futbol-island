@@ -16,16 +16,16 @@ ok('the contract (stadium2Land.ts v1): centre (-287.5, -53.5), 165 x 205 m, pitc
 ok('one height convention: baseY is added once (s2World / worldBox), local heights come out at baseY + h',()=>{
  for(const s of P.sides){assert.ok(near(L.s2World(s,10,3,0).y,P.baseY));assert.ok(near(L.s2World(s,10,3,7.5).y,P.baseY+7.5));
   const b=L.worldBox(s,1,2,3,4,0,5);assert.ok(near(b.y0,P.baseY)&&near(b.y1,P.baseY+5));}});
-ok('the plan\'s heights (section 3): lower back row 7.0, concourse 7.5, upper front 10.5 -> back 21.7, roof 26-28',()=>{
+ok('the plan\'s heights (section 3): lower back row 7.0, concourse 7.5, upper front 10.5 -> back 21.7; stadium-shape: NO roof, the rim (outer block top) 22.6 = 0.9 m over the back row',()=>{
  assert.ok(near(L.lowerRowTop(P.lower.rows-1),7));assert.equal(P.concourse.top,7.5);assert.equal(P.upper.frontY,10.5);assert.ok(near(L.upperRowTop(P.upper.rows-1),21.7));
- assert.equal(P.roof.y,26);assert.equal(P.roof.trussTop,28);assert.equal(P.upper.overhang,6);assert.equal(P.concourse.width,6);
+ assert.equal(P.roof,undefined,'no roof');assert.equal(P.outer.top,22.6);assert.ok(near(P.outer.top-L.upperRowTop(P.upper.rows-1),.9),'a 0.9 m rear wall over the back row');assert.equal(P.upper.overhang,6);assert.equal(P.concourse.width,6);
  for(const s of P.sides){const D=L.sideDepths(s);assert.ok(near(D.upperFront,D.lowerBack-6),'the upper deck hangs 6 m over the lower deck ('+s.id+')');assert.ok(D.outerStart<s.wall-10,'an outer block behind the decks ('+s.id+')');}});
-ok('the six ways in (world, pinned): Gates A-D in the open corners, the Main Entrance (east) and Gate W (the West station, contract); openings 10 / 12 / 10 m',()=>{
+ok('the six ways in (world, pinned): stadium-shape: Gates A-D in the corner stands\' middle facets (tunnel mouths, moved in from the old open-corner walls), the Main Entrance (east) and Gate W (the West station, contract); openings 10 / 12 / 10 m',()=>{
  const g=Object.fromEntries(L.s2Gates().map(q=>[q.id,q]));
- const want={'gate-a':[-205,-132.75,10],'gate-b':[-205,25.75,10],'gate-c':[-370,25.75,10],'gate-d':[-370,-132.75,10],main:[-205,-53.5,12],'gate-w':[-370,-53.5,10]};
+ const want={'gate-a':[-218.42,-141.98,10],'gate-b':[-218.42,34.98,10],'gate-c':[-356.58,34.98,10],'gate-d':[-356.58,-141.98,10],main:[-205,-53.5,12],'gate-w':[-370,-53.5,10]};
  eq(Object.keys(g).sort(),Object.keys(want).sort());
- for(const [id,[x,z,w]] of Object.entries(want)){assert.ok(near(g[id].x,x)&&near(g[id].z,z)&&g[id].width===w,id+' at '+g[id].x+','+g[id].z+' w '+g[id].width);assert.ok(near(g[id].y,4.2));}
- for(const q of Object.values(g)){const s=P.sides.find(v=>v.id===q.side);if(!q.passage)assert.ok(Math.abs(q.a)>s.span+q.width/2,q.id+' is in an open corner, past the stand');}});
+ for(const [id,[x,z,w]] of Object.entries(want)){assert.ok(near(g[id].x,x,.01)&&near(g[id].z,z,.01)&&g[id].width===w,id+' at '+g[id].x+','+g[id].z+' w '+g[id].width);assert.ok(near(g[id].y,4.2));}
+ for(const q of Object.values(g)){if(q.passage)continue;const c=L.cornerOf(q.x-q.outX*2,q.z-q.outZ*2);assert.ok(c&&c.sx===q.corner[0]&&c.sz===q.corner[1],q.id+' in its corner');assert.ok(Math.abs(L.cornerRing(c,q.x-q.outX*.5,q.z-q.outZ*.5).t-.5)<.02,q.id+' on the middle facet');assert.ok(!L.inS2Bowl(q.x+q.outX*.5,q.z+q.outZ*.5)&&L.inS2Bowl(q.x-q.outX*.5,q.z-q.outZ*.5),q.id+' on the rounded wall line');}});
 ok('each gate opening is clear for a walker on 3 lanes (>= 2.3 m) and the wall either side is solid',()=>{
  const col=PT.s2Colliders();
  for(const g of L.s2Gates()){const s=P.sides.find(v=>v.id===g.side),lanes=g.passage?[0,-(g.width/2-1.2),g.width/2-1.2]:[0,-3.85,3.85];
@@ -52,8 +52,11 @@ ok('store fronts (anchors for job S2): door + window inside the bay, sign zone a
  eq(pin,[['store-1',-206.48,-29.8,-19.5,25],['store-2',-206.48,-77.2,-87.5,25]]);});
 ok('nothing below ground; every piece inside the footprint (+ the forecourt / platform when asked)',()=>{
  const {parts}=PT.s2Parts({platform:false}),f=L.s2Footprint();
- for(const p of parts){const y=p.kind==='box'?p.box.y0:p.kind==='beam'?Math.min(p.a[1],p.b[1]):p.y-p.h/2;assert.ok(y>=P.baseY-1e-6,'below ground: '+JSON.stringify(p).slice(0,120));
-  const x=p.kind==='box'?p.box.x:p.kind==='beam'?p.a[0]:p.x,z=p.kind==='box'?p.box.z:p.kind==='beam'?p.a[2]:p.z;assert.ok(x>=f.minX-1&&x<=f.maxX+1&&z>=f.minZ-1&&z<=f.maxZ+1,'outside the footprint');}
+ const xyz=p=>{if(p.kind==='mesh'){let y=1e9,x=0,z=0;for(let i=0;i<p.pos.length;i+=3){y=Math.min(y,p.pos[i+1]);x+=p.pos[i];z+=p.pos[i+2];}const n=p.pos.length/3;return {y,x:x/n,z:z/n};}if(p.kind==='obox')return {y:p.y0,x:p.x,z:p.z};return null;};
+ for(const p of parts){const m=xyz(p);if(m){assert.ok(m.y>=P.baseY-1e-6,'below ground: '+p.kind);assert.ok(m.x>=f.minX-1&&m.x<=f.maxX+1&&m.z>=f.minZ-1&&m.z<=f.maxZ+1,'outside the footprint');continue;}const y=p.kind==='box'?p.box.y0:p.kind==='beam'?Math.min(p.a[1],p.b[1]):p.y-p.h/2;assert.ok(y>=P.baseY-1e-6,'below ground: '+JSON.stringify(p).slice(0,120));
+  const x=p.kind==='box'?p.box.x:p.kind==='beam'?p.a[0]:p.x,z=p.kind==='box'?p.box.z:p.kind==='beam'?p.a[2]:p.z;
+  if(Math.hypot(Math.abs(x-P.centre.x)-PT.S2_MAST.x,Math.abs(z-P.centre.z)-PT.S2_MAST.z)<5)continue;/* stadium-shape: the floodlight masts stand outside the rounded corners (inside the allowed area) */
+  assert.ok(x>=f.minX-1&&x<=f.maxX+1&&z>=f.minZ-1&&z<=f.maxZ+1,'outside the footprint');}
  const plat=PT.s2Parts({platform:true}).parts.length-parts.length;assert.equal(plat,2,'the platform flag adds the platform + forecourt paving only');});
 ok('the land (contract v1): the bowl inside the allowed area (growth 15 / 14 m), clear of the new west straight (x -399.7) and station; forecourt 60 x 100 m, 15 m east of the facade',()=>{
  const f=L.s2Footprint(),fc=L.s2Forecourt(),Land=load(path.join(base,'lib/town/stadium2Land.ts'));
@@ -62,15 +65,15 @@ ok('the land (contract v1): the bowl inside the allowed area (growth 15 / 14 m),
  assert.equal(fc.maxX-fc.minX,60);assert.equal(fc.maxZ-fc.minZ,100);assert.equal(fc.minX-f.maxX,15);
  const ar=Land.S2_ARRIVAL;assert.ok(ar.x>-205+2&&ar.x<fc.maxX&&Math.abs(ar.z+53.5)<20,'map arrival in front of the facade, by the main entrance');{const cx=ar.x+16,cz=ar.z+33,a1=Math.atan2(-16,-33),a2=Math.atan2(-205-cx,-53.5-cz);assert.ok(Math.abs(a1-a2)<5*Math.PI/180,'stadium-fix2: the Main Entrance on the portrait camera view line from the arrival');}
  const c=path.join(base,'..','_recovery-nov20','stadium','LAYOUT-CONTRACT.md');if(fs.existsSync(c))console.log('     (contract present: align S2_PARAMS with it)');});
-ok('presence list (switch on only): both decks on every side, the roof ring, five gates, both stores, the fascia',()=>{
- const ids=L.s2PresenceParts().map(p=>p.id);assert.equal(ids.length,17);assert.ok(ids.includes('gate-w'),'the West Gate');for(const id of ['upper-deck-east','roof-west','gate-a','main','store-1','store-2','fascia'])assert.ok(ids.includes(id),id);});
+ok('presence list (switch on only): both decks on every side, the rim ring, the four corner stands, six gates, both stores, the fascia',()=>{
+ const ids=L.s2PresenceParts().map(p=>p.id);assert.equal(ids.length,21);assert.ok(ids.includes('gate-w'),'the West Gate');for(const id of ['upper-deck-east','rim-west','corner-ne','corner-sw','gate-a','main','store-1','store-2','fascia'])assert.ok(ids.includes(id),id);});
 ok('parametric: moving the centre / base moves every gate, store and collider with it (no second copy of a number)',()=>{
  const before={g:L.s2Gates(),c:PT.s2Colliders(),s:L.s2Stores()};L.s2Configure({centre:{x:P.centre.x+40,z:P.centre.z+10},baseY:5});
  const after={g:L.s2Gates(),c:PT.s2Colliders(),s:L.s2Stores()};L.s2Configure(null);
  before.g.forEach((g,i)=>{assert.ok(near(after.g[i].x-g.x,40)&&near(after.g[i].z-g.z,10)&&near(after.g[i].y-g.y,.8));});
  before.c.forEach((c,i)=>assert.ok(near(after.c[i].x-c.x,40)&&near(after.c[i].z-c.z,10)));before.s.forEach((s,i)=>assert.ok(near(after.s[i].sign.y-s.sign.y,.8)));});
 ok('F3 budget caps (layout data): fixed / crowd / OUTSIDE triangles, draws, geometry memory, one atlas, nothing see-through',()=>{
- const {parts,labels}=PT.s2Parts({platform:true}),B=P.budget,tri=p=>p.kind==='card'?2:12;let fixed=0,crowd=0,outside=0,verts=0;const groups=new Set();
+ const {parts,labels}=PT.s2Parts({platform:true}),B=P.budget,tri=PT.partTris;let fixed=0,crowd=0,outside=0,verts=0;const groups=new Set();
  for(const p of parts){const t=tri(p);verts+=t*3;groups.add(p.group);if(p.kind==='card')crowd+=t;else fixed+=t;if(p.group==='outer'||(p.group!=='inner'&&!p.far))outside+=t;}
  const geoMB=verts*9*4/1048576+labels.length*4*8*4/1048576;// position + normal + colour floats per vertex (non-indexed); labels: 4 verts x (pos,nrm,uv)
  console.log('     tris fixed '+fixed+' crowd '+crowd+' outside '+outside+'; draws '+(groups.size+1)+'; geometry '+geoMB.toFixed(2)+' MB');

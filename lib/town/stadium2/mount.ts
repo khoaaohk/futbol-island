@@ -12,7 +12,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
-import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,type SideId} from './layout';
+import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,inS2Bowl,type SideId} from './layout';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
@@ -35,6 +35,8 @@ function paint(g:T.BufferGeometry,colour:string){const col=new T.Color(colour),n
  g.setAttribute('color',new T.BufferAttribute(out,3));if(g.getAttribute('uv'))g.deleteAttribute('uv');return g;}
 function pieceGeometry(p:Part):T.BufferGeometry{
  if(p.kind==='box'){const b=p.box,g=new T.BoxGeometry(b.w,b.y1-b.y0,b.d).toNonIndexed();g.translate(b.x,(b.y0+b.y1)/2,b.z);return paint(g,p.c);}
+ if(p.kind==='mesh'){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.pos,3));g.computeVertexNormals();return paint(g,p.c);}/* stadium-shape: the corners' swept faces (flat normals: non-indexed) */
+ if(p.kind==='obox'){const g=new T.BoxGeometry(p.w,p.y1-p.y0,p.d).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,(p.y0+p.y1)/2,p.z);return paint(g,p.c);}
  if(p.kind==='beam'){const a=new T.Vector3(...p.a),b=new T.Vector3(...p.b),len=a.distanceTo(b),g=new T.BoxGeometry(p.t,p.t,len).toNonIndexed();
   const m=new T.Matrix4().lookAt(a,b,new T.Vector3(0,1,0));m.setPosition(a.clone().add(b).multiplyScalar(.5));g.applyMatrix4(m);return paint(g,p.c);}
  const g=new T.PlaneGeometry(p.w,p.h).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,p.y,p.z);return paint(g,p.c);}
@@ -73,8 +75,8 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  const outer=meshes.find(m=>m.userData.s2Group==='outer'),inner=meshes.find(m=>m.userData.s2Group==='inner');let hiddenNow:SideId[]=[],view:StadiumView='away';const viewFns=new Set<(v:StadiumView)=>void>();
  // F1: inside = past the perimeter's wall line by HYST (in) / back out past it by HYST (out); 'air' by the CAMERA (seated / flying /
  // train cameras choose by camera, not player); 'away' = the camera far from the bowl. Near any gate both sets stay drawn (no pop).
- const HYST=1.5,AIR_Y=P.baseY+P.roof.trussTop+12,AWAY=P.lodFar+120,gates=s2Gates();
- const inBowl=(x:number,z:number,m:number)=>Math.abs(x-P.centre.x)<P.footprint.halfX-m&&Math.abs(z-P.centre.z)<P.footprint.halfZ-m;
+ const HYST=1.5,AIR_Y=P.baseY+P.outer.top+16/* stadium-shape: no roof; 38.6 m (was the trusses + 12 = 44.2) */,AWAY=P.lodFar+120,gates=s2Gates();
+ const inBowl=(x:number,z:number,m:number)=>inS2Bowl(x,z,m);/* stadium-shape: the rounded outer wall */
  const nearGate=(x:number,z:number)=>gates.some(g=>Math.hypot(x-g.x,z-g.z)<g.width/2+8);
  const prepList:(T.Object3D)[]=[...meshes,...(labelMesh?[labelMesh]:[]),...(fascia?[fascia]:[])];let prepped=0;
  const hit=(ax:number,ay:number,az:number,bx:number,by:number,bz:number,b:{x:number;z:number;w:number;d:number;y0:number;y1:number})=>{
@@ -143,13 +145,13 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
    else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.restored++;restore();}}
   if(inside){s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
 
-/** stadium-join: the two shop fronts' bodies (S2 storeFronts contractMounts: 7 m bays, 0.6 m deep behind the face; the Club Shop faces
- *  south at z -73.5, the Matchday Store north at z -33.5; tests/stadium2-stores.cjs pins them to the mounts): solid for the walker. */
-export const S2_STORE_BOXES:readonly {x:number;z:number;w:number;d:number}[]=[{x:-177.5,z:-73.8,w:7,d:.6},{x:-177.5,z:-33.2,w:7,d:.6}];
+/** stadium-shape (owner Dec 11: "the stores / virtual shops should be here and not in the plaza"): the two shop fronts' bodies in the
+ *  east facade's bays (storeFronts.ts storeFrontBoxes(): ~0.95 m out from the bay back; tests/stadium2-stores.cjs pins them): solid. */
+export const S2_STORE_BOXES:readonly {x:number;z:number;w:number;d:number}[]=[{x:-206.005,z:-87.5,w:.95,d:25.9},{x:-206.005,z:-19.5,w:.95,d:25.9}];
 /** R12a + gate thresholds (stadium-S1b; lazy): inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza. */
 export const S2_THRESHOLD_M=2;
 export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{const S=S2_STADIUM;// the same object when it is fine (S1c: lastSpot keeps no copy logic)
- return Math.abs(p.x-S.x)<S.bowlW/2+S2_THRESHOLD_M&&Math.abs(p.z-S.z)<S.bowlL/2+S2_THRESHOLD_M?{...p,x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw}:p;}
+ void S;return inS2Bowl(p.x,p.z,-S2_THRESHOLD_M)/* stadium-shape: the rounded wall */?{...p,x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw}:p;}
 /** F8 warm steps: the map asks for all (behind the pill); otherwise one a frame within S2_PREP_RADIUS m. Beacon `s2p:<why> <done>/<total>`. */
 export const S2_PREP_RADIUS=300;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;

@@ -188,7 +188,7 @@ export const GATE_ARCH_X=STADIUM.x+standBack(STANDS[1])+3.5;
 export const inGate=(x:number,z:number)=>Math.abs(z-STADIUM_GATE.z)<GATE&&x<GATE_ARCH_X-.5&&x>STADIUM.x+STANDS[1].inner;
 /** stadium-S1b: with lag_stadium2 the screen hangs from the SOUTH roof's front edge (roof front 61.5 m from the centre, underside 25.4 m
  *  above the terrace), over the lower deck and in front of the upper deck: the old spot is inside the new south stand. */
-export const SCREEN:{readonly z:number;readonly y:number;readonly w:number;readonly h:number}={z:STADIUM2?60.8:standBack(STANDS[3])+1.2,y:B+(STADIUM2?20.4:12.6),w:16,h:9};
+export const SCREEN:{readonly z:number;readonly y:number;readonly w:number;readonly h:number}={z:STADIUM2?83:standBack(STANDS[3])+1.2,y:B+(STADIUM2?30:12.6),w:STADIUM2?21.6:16,h:STADIUM2?12.15:9};/* stadium-shape: on the south rim (no roof to hang from), x1.35 for the same size on screen from the pitch (stadium2/parts.ts S2_SCREEN) */
 /** The long stands' roofs. front 44.5 (Nov 12 2026, was 37, over the boards): the roof covers rows 4–9 and the concourse, so the
  *  follow camera (above and south-east of the player) sees the whole pitch past the east roof's front edge. */
 /** Nov 13 2026 (owner: the adidas banner read too thin): the back fascia frame is 3.3 m tall (was 1.7), grown mostly UP (frameAbove
@@ -233,4 +233,4 @@ export function stadiumSponsorLayout(plazaFlags:readonly {x:number;z:number}[]=p
 /** Board colliders (world): each board of the ring as a thin box; the 1–3 m gaps between boards stay open. */
 export function boardColliders(l:SponsorLayout):Rect[]{return l.boards.map(b=>{const side=Math.abs(Math.sin(b.yaw))>.5;return side?{x:STADIUM.x+b.x,z:STADIUM.z+b.z,w:.3,d:b.w}:{x:STADIUM.x+b.x,z:STADIUM.z+b.z,w:b.w,d:.3};});}
 /** Floodlight masts at the four open corners (world). */
-export const MASTS=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*51,z:STADIUM.z+sz*67,sx,sz}));
+export const MASTS=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*(STADIUM2?86:51),z:STADIUM.z+sz*(STADIUM2?72:67),sx,sz}));/* stadium-shape: outside the new bowl's rounded corners (stadium2/parts.ts S2_MAST) */

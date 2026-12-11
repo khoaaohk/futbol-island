@@ -1,32 +1,33 @@
 /**
- * Stadium stores (S2, Dec 10 2026; DARK `&lag_stadium2=1`, lazy chunk): the two entrance stores as SHOP FRONTS with a
- * "Look inside" prompt that opens the item panel (components/stadium2/StorePanel.tsx). Research "Futbol Union Stadium research
- * Dec 10" section 4 option C (weekend: both stores are fronts) and the build rules in 0.9.
+ * Stadium stores (S2, Dec 10 2026; DARK `&lag_stadium2=1`, lazy chunk): the two stores as SHOP FRONTS with a "Look inside" prompt
+ * that opens the item panel (components/stadium2/StorePanel.tsx). Research "Futbol Union Stadium research Dec 10" section 4 option C.
  *
- * ANCHOR CONTRACT (S1's facade mounts these; mountStoreFronts takes a list of StoreFrontMount):
- *  - origin (x, y, z): the middle of the shop front's OUTER face at its floor (y = the walkway's world height there; from the one
- *    stadium layout file, never added twice);
- *  - yaw: the LAYOUT-CONTRACT convention (_recovery-nov20/stadium/LAYOUT-CONTRACT.md: yaw 0 looks along -z, yaw -PI/2 along -x):
- *    the shop front faces (sin yaw, 0, -cos yaw); the walk-up spot is origin + 1.8 m along it;
- *  - bay: width x height (default STORE_BAY 7.0 x 4.4 m) is the opening S1 leaves in the facade; the piece fills it and reaches
- *    STORE_BAY.depth (0.6 m) BEHIND the face (a closed box: it reads as a wall from behind) and the awning STORE_BAY.awning (1.1 m)
- *    in front of it, between 2.75 and 3.2 m up. Width 5-9 m and height 3.6-5.5 m are supported (clamped).
+ * stadium-shape (Dec 11 2026, owner: "the stores / virtual shops should be here and not in the plaza"): the shops are BUILT INTO THE
+ * EAST FACADE, one in each store bay either side of the Main Entrance (layout.ts s2Stores: store-2 = the north bay a -47..-21 = the
+ * Club Shop, store-1 = the south bay a 21..47 = the Matchday Store). The two free-standing forecourt kiosks (and their colliders) are gone.
+ *
+ * ANCHOR CONTRACT (mountStoreFronts takes a list of StoreFrontMount; contractMounts() derives them from s2Stores, never retyped):
+ *  - origin (x, y, z): the middle of the bay's back face (2 cm proud of the recess stone, = s2Stores sign.x/z) at its floor (y = the
+ *    stadium's ground height, from the one layout file, never added twice);
+ *  - yaw: the LAYOUT-CONTRACT convention (_recovery-nov20/stadium/LAYOUT-CONTRACT.md: yaw 0 looks along -z, yaw -PI/2 along -x): the
+ *    shop front faces (sin yaw, 0, -cos yaw) (east bays: yaw PI/2, out of the wall along +x);
+ *  - bay: the bay in the front's own frame (local x along the bay, metres from the origin): its width, recess depth, the door
+ *    (centre, w, h), the window (x0..x1, h0..h1) and the sign zone (w, h0..h1), all from s2Stores (door / window / sign anchors);
  *  - store: a storeCatalog.json store id ('club-shop' | 'matchday-store').
- *  - On the new west land (LAYOUT-CONTRACT v1.3, forecourt x -190..-130, z -103.5..-3.5, y 4.2): Store 1 fills the north band
- *    (z -103.5..-73.5), Store 2 the south band (z -33.5..-3.5), each up to 25 m deep from x -190; the entrance walk between them
- *    (z -73.5..-33.5) leads to the Main Entrance on z -53.5. contractMounts() gives the default anchors: each front on its band's
- *    edge facing the entrance walk, 12.5 m in from x -190 (Store 1 at (-177.5, 4.2, -73.5) yaw PI, facing south; Store 2 at
- *    (-177.5, 4.2, -33.5) yaw 0, facing north). S1 may move them along the band edge; width <= 9 m keeps them inside a band.
+ *  Every piece stands 2-90 cm out from the origin plane (nothing on the stone itself: no z-fighting), the awning reaches STORE_FRONT.awning
+ *  m out (0.7 m past the facade line, over the window only, from 4.6 m down to 4.05 m). The walk-up is the line STORE_FRONT.walk m out from
+ *  the bay back along the bay (1 m in from each end): within STORE_REACH of it = "at the store" (the 6 m strip in front of the bay).
+ *  Solid for the walker: mount.ts S2_STORE_BOXES = storeFrontBoxes() numbers (each bay's front, STORE_FRONT.solid m deep).
  *
- * COST (research section 5 budget lines "store atlas 1", "programs 0", "transparent area 0"): every front of every store is ONE
- * merged mesh, ONE draw, ONE 1024x1024 canvas atlas (4 MB; signs, "Store partner" placards, the window cards and the colour
- * swatches the plain boxes use), opaque (no blending), no shadow casting, and NO new shader program: the material is a clone of an
- * opaque textured material the island has ALREADY linked (renderer.properties currentProgram set; same program cache key), found
- * at mount time; if none is found the fallback is a MeshLambertMaterial and the hand-back says so (counted by the harness).
- * Work is paced one step per animation frame: atlas paint -> geometry -> texture upload (initTexture) -> shown.
+ * COST (research section 5 budget lines "store atlas 1", "programs 0", "transparent area 0"): both fronts are ONE merged mesh, ONE draw,
+ * ONE 1024x1024 canvas atlas (4 MB; signs, "Store partner" placards, the window cards and the colour swatches the plain boxes use; the
+ * same atlas and cells as the kiosks it replaces: re-laid, nothing new), opaque (no blending), no shadow casting, and NO new shader
+ * program: the material is a clone of an opaque textured material the island has ALREADY linked (renderer.properties currentProgram set;
+ * same program cache key), found at mount time; if none is found the fallback is a MeshLambertMaterial and the hand-back says so.
+ * Work is paced one step per animation frame: atlas paint -> geometry -> texture upload (initTexture) -> shown. Built once per page.
  *
  * The prompt follows lib/graphics/cafePrompt.ts (HUD stack kind 'enter', key STORE_FOCUS_KEY): Town's HUD block calls update().
- * Idle cost: one squared distance per front per frame; the button is placed only while one is in reach and the stack gave us
+ * Idle cost: one point-to-segment distance per front per frame; the button is placed only while one is in reach and the stack gave us
  * the slot. Kid-safe: view-only; no link, price or form anywhere (lib/town/stadium2/storeCatalog.ts).
  */
 import * as T from 'three';
@@ -34,18 +35,30 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {STORE_CATALOG,PARTNER_LABEL,storeById,type Store} from './storeCatalog';
 import {drawBoot,drawJersey,createBallSpinner} from './itemArt';
 import {storePanel,storeArt} from './storePanelState';
+import {s2Stores,s2Params} from './layout';
 Object.assign(storeArt,{createBallSpinner,drawBoot,drawJersey});/* the panel reads the art here (storePanelState storeArt) */
 
 export const STORE_FOCUS_KEY='s2store';
-export const STORE_BAY={width:7,height:4.4,depth:.6,awning:1.1} as const;
-/** Metres from the walk-up spot (1.8 m out from the face) that count as "at the store". */
+/** awning reach / walk-up line / solid depth, metres out from the bay back (the recess is 1.5 m deep) */
+export const STORE_FRONT={awning:2.2,walk:2.8,solid:.95} as const;
+/** Metres from the walk-up line that count as "at the store". */
 export const STORE_REACH=3.2;
-export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;width?:number;height?:number};
+export type StoreBay={width:number;depth:number;door:{x:number;w:number;h:number};window:{x0:number;x1:number;h0:number;h1:number};sign:{w:number;h0:number;h1:number}};
+export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;bay:StoreBay};
 
-/** The default anchors on the new west land (LAYOUT-CONTRACT v1.3 store bands; terrace y 4.2). For S1 / the merge, not used yet. */
-export function contractMounts():StoreFrontMount[]{
- return [{store:'club-shop',x:-177.5,y:4.2,z:-73.5,yaw:Math.PI},{store:'matchday-store',x:-177.5,y:4.2,z:-33.5,yaw:0}];
+/** Which facade bay holds which shop (each keeps the side of its old kiosk: Club Shop north, Matchday Store south). */
+export const STORE_BAY_OF:Readonly<Record<string,string>>={'store-2':'club-shop','store-1':'matchday-store'};
+/** The anchors: the east facade's store bays (layout.ts s2Stores), in each front's own frame. */
+export function contractMounts():StoreFrontMount[]{const P=s2Params();
+ return s2Stores().filter(b=>STORE_BAY_OF[b.id]).map(b=>{const th=Math.PI-b.yaw,c=Math.cos(th),s=Math.sin(th),ox=b.sign.x,oz=b.sign.z,floor=b.front.y;
+  const lx=(p:{x:number;z:number})=>{const v=(p.x-ox)*c-(p.z-oz)*s;return Math.abs(v)<1e-9?0:+v.toFixed(4);},wx=lx(b.window);
+  return {store:STORE_BAY_OF[b.id],x:ox,y:floor,z:oz,yaw:b.yaw,bay:{width:b.sign.w+1,depth:P.store.recess,door:{x:lx(b.door),w:b.door.w,h:b.door.h},
+   window:{x0:+(wx-b.window.w/2).toFixed(4),x1:+(wx+b.window.w/2).toFixed(4),h0:+(b.window.y-b.window.h/2-floor).toFixed(4),h1:+(b.window.y+b.window.h/2-floor).toFixed(4)},
+   sign:{w:b.sign.w,h0:+(b.sign.y-b.sign.h/2-floor).toFixed(4),h1:+(b.sign.y+b.sign.h/2-floor).toFixed(4)}}};});
 }
+/** The fronts' solid bodies for the walker (axis-aligned world boxes; mount.ts S2_STORE_BOXES pins these numbers). */
+export function storeFrontBoxes(){return contractMounts().map(m=>{const ox=Math.sin(m.yaw),oz=-Math.cos(m.yaw),d=STORE_FRONT.solid,w=m.bay.width-.1;
+ const x=m.x+ox*d/2,z=m.z+oz*d/2;return Math.abs(ox)>.5?{x:+x.toFixed(3),z:+z.toFixed(3),w:d,d:w}:{x:+x.toFixed(3),z:+z.toFixed(3),w,d};});}
 
 // --- the atlas -----------------------------------------------------------------------------------------------------------
 const A=1024,SW=32;/* swatch cells across the top row */
@@ -92,31 +105,38 @@ function uvTo(geo:T.BufferGeometry,r:Rect){const uv=geo.attributes.uv as T.Buffe
 function swatchUv(geo:T.BufferGeometry,k:number){const uv=geo.attributes.uv as T.BufferAttribute,u=(k*SW+SW/2)/A,v=1-(SW/2)/A;for(let i=0;i<uv.count;i++)uv.setXY(i,u,v);}
 
 export function buildFront(/* exported for tests/stadium2-dress.cjs (coplanar sweep) */m:StoreFrontMount,s:Store,i:number,swatch:Map<string,number>):T.BufferGeometry[]{
- const W=Math.min(9,Math.max(5,m.width??STORE_BAY.width)),H=Math.min(5.5,Math.max(3.6,m.height??STORE_BAY.height)),D=STORE_BAY.depth;
- const parts:T.BufferGeometry[]=[];
- const box=(w:number,h:number,d:number,x:number,y:number,z:number,colour:string,rotX=0)=>{const g=new T.BoxGeometry(w,h,d);swatchUv(g,swatch.get(colour)??0);if(rotX)g.rotateX(rotX);g.translate(x,y,z);parts.push(g);};
+ const B=m.bay,W=B.width-.1/* 5 cm clear of each side wall's accent strip */,parts:T.BufferGeometry[]=[];
+ /* local frame: x along the bay, y up from the floor, z out of the wall (z 0 = 2 cm proud of the recess stone). Each box is given by its
+    x / y / z RANGES; every face plane below is >= 12 mm from any other same-facing face it overlaps (tests/stadium2-dress.cjs sweep) */
+ const box=(x0:number,x1:number,y0:number,y1:number,z0:number,z1:number,colour:string,rotX=0,pivot?:[number,number])=>{const g=new T.BoxGeometry(x1-x0,y1-y0,z1-z0);swatchUv(g,swatch.get(colour)??0);
+  if(rotX&&pivot){g.translate(0,(y1-y0)/2,(z1-z0)/2);g.rotateX(rotX);g.translate((x0+x1)/2,pivot[0],pivot[1]);}else g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);parts.push(g);};
  const quad=(w:number,h:number,x:number,y:number,z:number,r:Rect)=>{const g=new T.PlaneGeometry(w,h);uvTo(g,r);g.translate(x,y,z);parts.push(g);};
- const winTop=3.0,sill=.6,pil=.35;
- /* stadium-fix5 (REVIEW-DEC11 #2, the flickering blue slab behind the Matchday Store): the back, the riser and the fascia band all ended on
-    the same back plane z -D and the same top y H (navy / ink z-fighting the stone from the forecourt camera): the back now stands 3 cm
-    proud of both, so it is the only face there (tests/stadium2-dress.cjs coplanar sweep) */
- box(W+.06,H+.03,.15,0,(H+.03)/2,-D+.045,'#7a8f86');// the back of the box (a wall from behind)
- box(pil,H,D,-W/2+pil/2,H/2,-D/2,'#7a8f86');box(pil,H,D,W/2-pil/2,H/2,-D/2,'#7a8f86');// the pilasters
- box(W-2*pil,sill,D,0,sill/2,-D/2,INK);// the stall riser under the window
- box(W-2*pil,H-winTop,D,0,winTop+(H-winTop)/2,-D/2,s.sign.ground);// the fascia band: the store's own colour
- box(W-2*pil-.04,winTop-sill,.06,0,sill+(winTop-sill)/2,-D+.15,'#2b4a52');/* fix5: 2 cm in from the sill's ends (coplanar) */// the window field, painted solid (no glass, no blending)
- box(W-2*pil,.08,D,0,sill+.04,-D/2+.02,CREAM);// the sill
- // the sign: a gold-wood frame, the painted name panel (rounded corners come from the frame boxes)
- const sw=Math.min(4,W*.56),sh=sw/4,sx=-W*.08,sy=winTop+(H-winTop)/2+.02;
- box(sw+.16,sh+.16,.08,sx,sy,.02,'#c9a066');quad(sw,sh,sx,sy,.075,SIGN(i));/* fix5: 15 mm proud of its frame (was 5) */
- // the empty "Store partner" frame on the fascia's right
- const pw=Math.min(1.3,W*.18),ph=pw/2,px=W/2-pil-pw/2-.25;box(pw+.12,ph+.12,.08,px,sy,.02,'#33474c');quad(pw,ph,px,sy,.075,PARTNER(i));
- // the awning: stripes in the store's colour and cream, sloping out and down, with a valance
- const n=7,aw=(W-2*pil)/n,slope=Math.atan2(.45,STORE_BAY.awning),len=Math.hypot(.45,STORE_BAY.awning);
- for(let k=0;k<n;k++){const x=-W/2+pil+aw*(k+.5),c=k%2?CREAM:s.sign.ground;box(aw,.05,len,x,winTop-.02-.225,STORE_BAY.awning/2,c,slope);box(aw,.22,.04,x,winTop-.47-.11,STORE_BAY.awning,c);}
- // the window display: 2-3 plinths with the items' cards standing on them
- const cnt=s.window.length,cw=Math.min(1.05,(W-2*pil-.6)/cnt*.62),ch=cw*232/168;
- for(let k=0;k<cnt;k++){const x=(k-(cnt-1)/2)*(W-2*pil)/(cnt+.4);box(cw+.2,.32,.42,x,sill+.24,-D+.42,'#e8dfcc');quad(cw,ch,x,sill+.4+ch/2,-D+.5,CARD(i,k));}
+ const {x0:wx0,x1:wx1,h0:sill,h1:head}=B.window,wm=(wx0+wx1)/2,ww=wx1-wx0,FRONT=.9;
+ // 1. THE SHOP WINDOW: the stall riser, a cream sill, the glass field (painted solid: no blending), an ink frame with mullions
+ box(wx0,wx1,0,sill,0,.8,INK);// the riser under the window
+ box(wx0-.06,wx1+.06,sill,sill+.08,0,FRONT+.02,CREAM);// the sill (the display shelf)
+ box(wx0+.02,wx1-.02,sill+.06,head,.025,.065,'#2b4a52');// the window field
+ const len=s.window.length,n=Math.max(len,Math.round(ww/3.3/len)*len)/* the window's items, repeated to fill the width */,pitch=ww/n;
+ for(const x of [wx0+.06,wx1-.06])box(x-.06,x+.06,sill+.08,head,FRONT-.12,FRONT,INK);// the frame's end posts
+ box(wx0,wx1,head-.1,head,FRONT-.12,FRONT,INK);// the head
+ for(let k=1;k<n;k++){const x=wx0+k*pitch;box(x-.05,x+.05,sill+.08,head-.1,FRONT-.1,FRONT,INK);}// the mullions, one between each pair of cards
+ // 2. THE DISPLAY: a plinth per card on the sill, the item card standing on it behind the glazing line
+ const cw=Math.min(1.5,pitch*.5),ch=cw*232/168;
+ for(let k=0;k<n;k++){const x=wx0+(k+.5)*pitch;box(x-cw/2-.15,x+cw/2+.15,sill+.08,sill+.48,.1,.6,'#e8dfcc');quad(cw,ch,x,sill+.53+ch/2,.35,CARD(i,k%len));}
+ // 3. THE DOOR (closed; the panel is the way in): an ink leaf with a glass light, cream jambs + head, a handle
+ {const d=B.door,h=d.h;box(d.x-d.w/2,d.x+d.w/2,0,h,.02,.1,'#33474c');box(d.x-d.w/2+.3,d.x+d.w/2-.3,h*.45,h-.3,.1,.13,'#2b4a52');
+  for(const sg of [-1,1])box(sg<0?d.x-d.w/2-.15:d.x+d.w/2,sg<0?d.x-d.w/2:d.x+d.w/2+.15,0,h,0,.3,CREAM);
+  box(d.x-d.w/2-.15,d.x+d.w/2+.15,h,h+.15,0,.3,CREAM);const hx=d.x+Math.sign(wm-d.x)*(d.w/2-.25);box(hx-.04,hx+.04,1,1.3,.1,.16,CREAM);
+  // the empty "Store partner" placard over the door, on the fascia band
+  box(d.x-.8,d.x+.8,4.45,5.15,.45,.51,'#33474c');quad(1.4,.6,d.x,4.8,.53,PARTNER(i));}
+ // 4. THE FASCIA BAND (the store's own colour) across the bay between the window head and the sign
+ box(-W/2,W/2,head,B.sign.h0,0,.45,s.sign.ground);
+ // 5. THE SIGN across the bay in the sign zone: a gold-wood frame, the board in the store's colour, the painted name panel centred
+ {const sw=B.sign.w,sy=(B.sign.h0+B.sign.h1)/2,nh=Math.min(1.6,B.sign.h1-B.sign.h0-.2),nw=nh*4;
+  box(-sw/2-.1,sw/2+.1,B.sign.h0,B.sign.h1,.04,.24,'#c9a066');box(-sw/2,sw/2,B.sign.h0+.1,B.sign.h1-.1,.06,.34,s.sign.ground);quad(nw,nh,0,sy,.36,SIGN(i));}
+ // 6. THE AWNING over the window: stripes in the store's colour and cream sloping out and down from the band, each with a valance
+ {const rise=.55,reach=STORE_FRONT.awning-.45,slope=Math.atan2(rise,reach),L=Math.hypot(rise,reach),na=Math.max(5,Math.round(ww/1.65)),aw=(ww-.04)/na,top=head+.2;/* 2 cm in from the frame's end posts (their side faces) */
+  for(let k=0;k<na;k++){const x0=wx0+.02+k*aw,c=k%2?CREAM:s.sign.ground;box(x0,x0+aw,0,.05,0,L,c,slope,[top,.45]);box(x0,x0+aw,top-rise-.25,top-rise,STORE_FRONT.awning-.04,STORE_FRONT.awning,c);}}
  // place in the world
  const mat=new T.Matrix4().makeRotationY(Math.PI-m.yaw).setPosition(m.x,m.y,m.z);/* local +z (the front) -> (sin yaw, 0, -cos yaw) */
  for(const p of parts)p.applyMatrix4(mat);
@@ -143,7 +163,11 @@ export type StoreFrontsUpdate={x:number;z:number;onFoot:boolean;canEnter:boolean
 
 export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void}){
  const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));
- const spots=mounts.map(m=>({m,fx:m.x+Math.sin(m.yaw)*1.8,fz:m.z-Math.cos(m.yaw)*1.8,ax:m.x+Math.sin(m.yaw)*1.2,az:m.z-Math.cos(m.yaw)*1.2,ay:m.y+2.4}));
+ /* stadium-shape: the walk-up is a LINE along the bay (STORE_FRONT.walk m out, 1 m in from each end; the bays are 26 m wide): world ends
+    a -> b; the button's anchor is the nearest point of the window line (1 m out, 2.4 m up) */
+ const spots=mounts.map(m=>{const th=Math.PI-m.yaw,c=Math.cos(th),s=Math.sin(th),at=(lx:number,lz:number)=>[m.x+lx*c+lz*s,m.z-lx*s+lz*c] as const,h=m.bay.width/2-1;
+  const [ax,az]=at(-h,STORE_FRONT.walk),[bx,bz]=at(h,STORE_FRONT.walk),[wx,wz]=at(-h,1),[vx,vz]=at(h,1);return {m,ax,az,dx:bx-ax,dz:bz-az,wx,wz,wdx:vx-wx,wdz:vz-wz,ay:m.y+2.4,t:0};});
+ const lineD2=(sp:typeof spots[number],x:number,z:number)=>{const l2=sp.dx*sp.dx+sp.dz*sp.dz,t=Math.max(0,Math.min(1,((x-sp.ax)*sp.dx+(z-sp.az)*sp.dz)/(l2||1)));sp.t=t;return (x-sp.ax-t*sp.dx)**2+(z-sp.az-t*sp.dz)**2;};
  let jobs:(()=>void)[]|null=null,atlas:HTMLCanvasElement|null=null,tries=0,timer:ReturnType<typeof setTimeout>|0=0,sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
  let stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null,goEl:HTMLButtonElement|null=null;
  const timings:Record<string,number>={};
@@ -174,12 +198,12 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   update(c:StoreFrontsUpdate):{key:string;distance:number}|null{
    if(!mesh){return null;}
    near=null;let best=R2;
-   if(c.onFoot&&c.canEnter&&!storePanel.get())for(const s of spots){const d2=(c.x-s.fx)**2+(c.z-s.fz)**2;if(d2<best){best=d2;near=s;}}
+   let nt=0;if(c.onFoot&&c.canEnter&&!storePanel.get())for(const s of spots){const d2=lineD2(s,c.x,c.z);if(d2<best){best=d2;near=s;nt=s.t;}}
    /* stadium-fix2: the button lives in the store HUD's own root on <body> (mount.ts s2Stores), outside the game UI that c.ui searches:
       c.ui never found it, so the prompt never showed. Look it up on the document (kept while connected). */
    const el=goEl&&goEl.isConnected?goEl:(goEl=c.ui<HTMLButtonElement>('[data-s2store-go]')??document.querySelector<HTMLButtonElement>('[data-s2store-go]'));
    if(el){let hidden=!(near&&c.focusKey===STORE_FOCUS_KEY);
-    if(!hidden&&near){anchor.set(near.ax,near.ay,near.az).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
+    if(!hidden&&near){anchor.set(near.wx+nt*near.wdx,near.ay,near.wz+nt*near.wdz).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
      if(!hidden){if(el.dataset.s2storeGo!==near.m.store){el.dataset.s2storeGo=near.m.store;el.setAttribute('aria-label','Look inside the '+storeById(near.m.store)!.name);}
       c.place(el,T.MathUtils.clamp((anchor.x+1)*c.width/2,75,c.width-75),T.MathUtils.clamp((1-anchor.y)*c.height/2,90,c.height-160));}}
     c.hide(el,hidden);}
