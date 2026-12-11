@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// Stadium stores (S2, Dec 10 2026; DARK lag_stadium2): the catalogue schema, kid-safe words, the neutral-brand fixture, the panel's
+// view-only source and the lazy-only wiring in Town. Run: node tests/stadium2-stores.cjs
+'use strict';
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm'),ts=require('typescript'),crypto=require('crypto');
+const ROOT=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
+let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+const cat=JSON.parse(read('lib/town/stadium2/storeCatalog.json'));
+const C=(()=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(read('lib/town/stadium2/storeCatalog.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,
+ {module:m,exports:m.exports,require:n=>n==='./storeCatalog.json'?cat:{}});return m.exports;})();
+const strings=[];for(const s of cat.stores){strings.push(s.name,s.zone);for(const i of s.items)strings.push(i.name,i.text);}
+
+ok('catalogue: validateCatalog passes; two stores, 4-6 items each, ids unique across the file',()=>{
+ assert.equal(JSON.stringify(C.validateCatalog(cat)),'[]');assert.equal(cat.stores.length,2);
+ const ids=[];for(const s of cat.stores){assert.ok(s.items.length>=4&&s.items.length<=6,s.id);ids.push(s.id,...s.items.map(i=>i.id));}
+ assert.equal(new Set(ids).size,ids.length);
+});
+ok('catalogue: descriptions 1-2 sentences under DESCRIPTION_MAX; kinds the game draws or a picture card; partner slots empty',()=>{
+ for(const s of cat.stores){assert.equal(s.partner,null);for(const i of s.items){assert.ok(i.text.length<=C.DESCRIPTION_MAX,i.id);assert.equal(i.partner,null);
+  assert.ok(['jersey','ball','boots'].includes(i.kind)?i.asset.startsWith(i.kind+':'):i.asset.startsWith('toy:'),i.id);}}
+});
+ok('catalogue: every asset is existing art (a Kit Shop preset or a gashapon toy icon)',()=>{
+ const jersey=read('lib/shop/jersey.ts'),ball=read('lib/shop/ball.ts'),boots=read('lib/shop/boots.ts'),toys=fs.readdirSync(path.join(ROOT,'lib/gashapon/toyIcons')).map(f=>read('lib/gashapon/toyIcons/'+f)).join('\n');
+ for(const s of cat.stores)for(const i of s.items){const [k,id]=i.asset.split(':');const src={jersey,ball,boots,toy:toys}[k];
+  assert.ok(k==='toy'?src.includes(`'${id}':`):src.includes(`{id:'${id}',`),i.asset);}
+});
+ok('kid-safe words: none of buy / price / $ / shop now / order (or the other sale words) in any store text; the checker catches them',()=>{
+ for(const w of ['buy','price','$','shop now','order'])assert.ok(C.FORBIDDEN_WORDS.includes(w),w);
+ for(const t of strings)assert.equal(C.forbiddenIn(t),null,t);
+ for(const t of ['Buy it now','Price: 5','Only $3','Shop now!','Order today','Ordering is easy'])assert.ok(C.forbiddenIn(t),t);
+ for(const t of ['a border of stripes','Supporters sing'])assert.equal(C.forbiddenIn(t),null,t);
+ const bad=JSON.parse(JSON.stringify(cat));bad.stores[0].items[0].text='Buy this shirt for the best price.';assert.ok(C.validateCatalog(bad).some(e=>/forbidden/.test(e)));
+});
+ok('neutral brand: no word or 2-3 word phrase of any store text, file name or panel label is on the hashed fixture list',()=>{
+ const H=new Set(JSON.parse(read('tests/fixtures/store-words.json')).sha256),h=w=>crypto.createHash('sha256').update(w).digest('hex');
+ const extra=['Store partner','Look inside',...fs.readdirSync(path.join(ROOT,'lib/town/stadium2')),...fs.readdirSync(path.join(ROOT,'components/stadium2'))];
+ for(const t of [...strings,...extra]){const w=t.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean);
+  for(let i=0;i<w.length;i++)for(let n=1;n<=3&&i+n<=w.length;n++)assert.ok(!H.has(h(w.slice(i,i+n).join(' '))),'banned phrase in: '+t);}
+ assert.ok(H.size>=3);
+});
+ok('panel is view-only: no link, form, input, price or buy in the panel / HUD / store-front sources; the partner strip is empty',()=>{
+ for(const f of ['components/stadium2/StorePanel.tsx','components/stadium2/StoreHud.tsx','lib/town/stadium2/storeFronts.ts']){const src=read(f).replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
+  assert.ok(!/<a[\s>]|href=|<form|<input|window\.open|location\.href/.test(src),f+': link / form');
+  for(const m of src.matchAll(/>([^<>{}]+)</g)){assert.equal(C.forbiddenIn(m[1]),null,f+': '+m[1]);}
+  assert.ok(!/['"`](Buy|Price|Order|Shop now)/i.test(src),f);}
+ assert.match(read('components/stadium2/StorePanel.tsx'),/partnerSlot\} aria-hidden="true"\/>/);
+ assert.equal(C.PARTNER_LABEL,'Store partner');
+});
+ok('panel opens no WebGL context (2D art only) and frees its canvases',()=>{
+ const p=read('components/stadium2/StorePanel.tsx')+read('lib/town/stadium2/itemArt.ts');
+ assert.ok(!/WebGLRenderer|getContext\(['"]webgl|from 'three'/.test(p));assert.match(p,/shrink\(c\)/);assert.match(p,/cancelAnimationFrame/);
+});
+ok('Town wiring: lazy only, behind lag_stadium2 + s2_demo; no static import of the stadium2 modules',()=>{
+ const t=read('components/Town.tsx');
+ assert.ok(!/from ['"][^'"]*stadium2/.test(t),'no static import');
+ assert.match(t,/const S2StoreHud=dynamic\(\(\)=>retryImport\(\(\)=>import\('\.\/stadium2\/StoreHud'\)\)/);
+ assert.match(t,/s2DemoOn=\(\)=>typeof window!=='undefined'&&lagOn\('stadium2'\)&&new URLSearchParams\(window\.location\.search\)\.get\('s2_demo'\)==='1'/);
+ assert.match(t,/if\(s2DemoOn\(\)\)import\('@\/lib\/town\/stadium2\/storeFronts'\)/);
+ assert.match(t,/\{ready&&!failed&&s2DemoOn\(\)&&<S2StoreHud\/>\}/);
+ assert.match(read('lib/lagSwitches.ts'),/'primeorder','stadium2',\]/);
+});
+ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked program; the anchor contract is documented',()=>{
+ const s=read('lib/town/stadium2/storeFronts.ts');
+ assert.match(s,/ANCHOR CONTRACT/);assert.match(s,/STORE_BAY=\{width:7,height:4\.4,depth:\.6,awning:1\.1\}/);
+ assert.match(s,/castShadow=false/);assert.ok(!/transparent:true|opacity:\s*0?\./.test(s));assert.match(s,/currentProgram/);
+});
+
+ok('the store panel / HUD / fronts are reached only from Town (never from site / marketing code); contract mounts sit on the LAYOUT-CONTRACT bands',()=>{
+ const walk=d=>fs.readdirSync(path.join(ROOT,d),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(['node_modules','.next'].some(x=>e.name.startsWith(x))?[]:walk(path.join(d,e.name))):/\.(tsx?|mjs|cjs|js)$/.test(e.name)?[path.join(d,e.name)]:[]);
+ const users=['app','components','lib'].flatMap(walk).filter(f=>!f.includes('stadium2')&&/stadium2\/(StoreHud|StorePanel|storeFronts|storeCatalog|itemArt|storePanelState)/.test(read(f)));
+ assert.deepEqual(users,['components/Town.tsx']);
+ const s=read('lib/town/stadium2/storeFronts.ts');assert.match(s,/x:-177\.5,y:4\.2,z:-73\.5,yaw:Math\.PI\}/);assert.match(s,/x:-177\.5,y:4\.2,z:-33\.5,yaw:0\}/);
+ assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);assert.match(s,/y:westGround\(xa,z\)/);
+});
+if(failed){console.log(failed+' failed');process.exit(1);}console.log('stadium2-stores: ok');

@@ -1,0 +1,45 @@
+{
+  "v": 1,
+  "stores": [
+    {
+      "id": "club-shop",
+      "name": "Club Shop",
+      "zone": "Entrance, left of the main gate",
+      "sign": { "ground": "#1f5c3f", "ink": "#f7f3ea" },
+      "partner": null,
+      "window": ["lagoon-hoops", "sunset-ball", "retro-boots"],
+      "items": [
+        { "id": "lagoon-hoops", "name": "Lagoon hoops shirt", "kind": "jersey", "asset": "jersey:lagoon", "partner": null,
+          "text": "Bright lagoon blue with white hoops. Hoops go round the body, so you can spot a teammate from far away." },
+        { "id": "midnight-waves", "name": "Midnight waves shirt", "kind": "jersey", "asset": "jersey:midnight", "partner": null,
+          "text": "A long-sleeved navy shirt with sea-blue waves. Long sleeves keep you warm in an evening match." },
+        { "id": "sunset-ball", "name": "Island sunset ball", "kind": "ball", "asset": "ball:sunset", "partner": null,
+          "text": "Six curved panels in sunset colours. Fewer panels means fewer seams, so the ball flies more smoothly." },
+        { "id": "retro-boots", "name": "Retro Leather boots", "kind": "boots", "asset": "boots:retro-cream", "partner": null,
+          "text": "Black and cream boots in the old style. Leather softens as you wear it and shapes itself to your foot." },
+        { "id": "supporters-scarf", "name": "Supporters' scarf", "kind": "scarf", "asset": "toy:scarf-skye", "partner": null,
+          "text": "A green and white striped scarf. Fans hold scarves up high and sing together before kick-off." }
+      ]
+    },
+    {
+      "id": "matchday-store",
+      "name": "Matchday Store",
+      "zone": "Entrance, right of the main gate",
+      "sign": { "ground": "#1b2a4a", "ink": "#ffd23f" },
+      "partner": null,
+      "window": ["coral-halves", "ocean-ball", "fins-boots"],
+      "items": [
+        { "id": "coral-halves", "name": "Coral halves shirt", "kind": "jersey", "asset": "jersey:coral", "partner": null,
+          "text": "Half coral, half navy, split down the middle. Halves are one of the oldest shirt patterns in football." },
+        { "id": "ocean-ball", "name": "Ocean wave ball", "kind": "ball", "asset": "ball:ocean", "partner": null,
+          "text": "Fourteen panels with a wave pattern and a dimpled skin. Dimples help the ball fly straight through the air." },
+        { "id": "classic-ball", "name": "Classic black and white ball", "kind": "ball", "asset": "ball:classic", "partner": null,
+          "text": "Thirty-two panels: twelve black and twenty white. This pattern was made so the ball shows up on old TVs." },
+        { "id": "fins-boots", "name": "Power Fins boots", "kind": "boots", "asset": "boots:fins-red", "partner": null,
+          "text": "Black boots with red fins on the side. The fins add grip on the ball when you curl a pass." },
+        { "id": "track-boots", "name": "Track Sprinter boots", "kind": "boots", "asset": "boots:track-coral", "partner": null,
+          "text": "Light coral boots built for speed. A thin upper and small studs help you turn quickly on firm grass." }
+      ]
+    }
+  ]
+}
