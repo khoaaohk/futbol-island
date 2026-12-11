@@ -3,7 +3,7 @@
 // DEFAULT bake, and a page with lag_stadium2 on but no switch-on bake served ignores the switch (never builds the west on the phone).
 //   node tests/stadium2-bake-safety.cjs                 unit checks (jail, page gate, pack resolver fallback): fast, no bake
 //   node tests/stadium2-bake-safety.cjs --record=<f>    write a fingerprint of public/island (every file + sha256)
-//   node tests/stadium2-bake-safety.cjs --check=<f>     after another prebuild: every DEFAULT file of <f> still there, byte-identical;
+//   node tests/stadium2-bake-safety.cjs --check=<f> [--strict]  after another prebuild (--strict: after the switch-on bake ALONE): every DEFAULT file of <f> still there, byte-identical;
 //                                                       current.json unchanged; current-s2.json present with its packs in /island/p/
 //                                                       (--no-s2: the s2 pointer is not required)
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),os=require('node:os'),crypto=require('node:crypto'),ts=require('typescript');
@@ -13,15 +13,18 @@ const args=process.argv.slice(2),arg=k=>{const a=args.find(x=>x.startsWith('--'+
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const list=(d,rel='')=>{let o=[];for(const e of fs.readdirSync(path.join(d,rel),{withFileTypes:true}).sort((a,b)=>a.name<b.name?-1:1)){const r=rel?rel+'/'+e.name:e.name;if(e.isDirectory())o=o.concat(list(d,r));else o.push(r);}return o;};
 const own=r=>/^[a-z]+s2-/.test(r)||r==='current-s2.json';
+// a re-run DEFAULT bake rewrites its own timestamps (manifest / world-index `made`, current.json info `ms`): --check compares JSON files
+// with those fields blanked (norm); the switch-on bake alone (no default re-bake in between) must leave even those bytes (--strict)
+const norm=(r,b)=>{if(!/\.json$/.test(r))return sha(b);try{return sha(JSON.stringify(JSON.parse(b.toString('utf8')),(k,v)=>k==='made'||k==='ms'?0:v));}catch{return sha(b);}};
 let failed=0;const ok=async(name,fn)=>{try{await fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 
-if(arg('record')){const f={};for(const r of list(ISL))f[r]=sha(fs.readFileSync(path.join(ISL,r)));fs.writeFileSync(arg('record'),JSON.stringify(f));
+if(arg('record')){const f={};for(const r of list(ISL)){const b=fs.readFileSync(path.join(ISL,r));f[r]=sha(b)+' '+norm(r,b);}fs.writeFileSync(arg('record'),JSON.stringify(f));
  const cur=fs.existsSync(path.join(ISL,'current.json'))?JSON.parse(fs.readFileSync(path.join(ISL,'current.json'),'utf8')).comic:null;
  console.log(`recorded ${Object.keys(f).length} files (${Object.keys(f).filter(own).length} switch-on), current.json comic=${cur}`);process.exit(0);}
 if(arg('check')){
  const rec=JSON.parse(fs.readFileSync(arg('check'),'utf8'));(async()=>{
- await ok('every DEFAULT file of the record is still there and byte-identical (current.json included)',()=>{
-  const miss=[],diff=[];for(const [r,h] of Object.entries(rec)){if(own(r))continue;const p=path.join(ISL,r);if(!fs.existsSync(p)){miss.push(r);continue;}if(sha(fs.readFileSync(p))!==h)diff.push(r);}
+ await ok('every DEFAULT file of the record is still there and byte-identical (current.json included; --strict: timestamps too)',()=>{
+  const strict=args.includes('--strict'),miss=[],diff=[];for(const [r,h0] of Object.entries(rec)){if(own(r))continue;const [h,hn]=h0.split(' '),p=path.join(ISL,r);if(!fs.existsSync(p)){miss.push(r);continue;}const b=fs.readFileSync(p);if(strict?sha(b)!==h:norm(r,b)!==(hn??h))diff.push(r);}
   assert.deepEqual({miss:miss.slice(0,5),diff:diff.slice(0,5)},{miss:[],diff:[]},`${miss.length} missing, ${diff.length} changed`);
   assert.ok(rec['current.json'],'record has current.json');});
  await ok('the default bake folder named by current.json exists with its manifest and every pack it names',()=>{

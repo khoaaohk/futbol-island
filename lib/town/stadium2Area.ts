@@ -32,7 +32,7 @@ let installed:(()=>void)|null=null;
 export function stadium2TravelPrepare(to:string){if(!installed)return;if(to==='stadium'||to==='station-west'){stadiumPrepare('outside');}}
 export function installStadium2Area(L:S2Land):()=>void{
  installed?.();
- const west=westRect(L),st={x:L.S2_WEST_STATION.x,z:L.S2_WEST_STATION.z};areaWestRect(west);
+ const west=westRect(L),st={x:L.S2_WEST_STATION.x,z:L.S2_WEST_STATION.z};areaWestRect(west,(stadiumShape()??bowlShape(L)).rect);/* away = farther than AWAY_R from the bowl */
  const unView=onStadiumView(v=>{const sh=stadiumShape()??bowlShape(L);areaFocus(v==='inside'?sh.rect:null,sh.gates);});
  let prepping=false;
  areaPlanHook((s:AreaPlanState)=>{

@@ -226,12 +226,13 @@ function landingKeep(lead:number):Set<string>{
  *  Beacon `s2w:+<n> r<MB> p<west>` / `s2w:-<n> r<MB> p<west>` (<= 32 chars, counts only) when west packs fill / release. */
 export type FocusRect={x0:number;z0:number;x1:number;z1:number};
 export const FOCUS_HOLD_MS=10000,FOCUS_GATE_R=40,AWAY_MS=30000,AWAY_R=260;
-const F={rect:null as FocusRect|null,gates:[] as {x:number;z:number}[],t:-1e9,west:null as FocusRect|null,farSince:-1e9};
+const F={rect:null as FocusRect|null,gates:[] as {x:number;z:number}[],t:-1e9,west:null as FocusRect|null,awayFrom:null as FocusRect|null,farSince:-1e9};
 export function areaFocus(rect:FocusRect|null,gates:readonly {x:number;z:number}[]=[]){
  const was=!!F.rect;F.rect=rect?{...rect}:null;F.gates=rect?gates.map(g=>({x:g.x,z:g.z})):[];F.t=now();
  if(was!==!!rect){alog('focus',rect?'in':'out');beacon(rect?'s2v:in focus':'s2v:out focus');}
 }
-export function areaWestRect(rect:FocusRect|null){F.west=rect?{...rect}:null;F.farSince=-1e9;}
+/** `awayFrom` (the bowl): AWAY counts while the player is farther than AWAY_R from it (default: the west rect itself). */
+export function areaWestRect(rect:FocusRect|null,awayFrom?:FocusRect|null){F.west=rect?{...rect}:null;F.awayFrom=rect&&awayFrom?{...awayFrom}:null;F.farSince=-1e9;}
 /** stadium-land-b L2: one hook run at the end of every plan tick (PLAN_MS) with the player's state; null clears. No new timer. */
 export type AreaPlanState={t:number;x:number;z:number;y:number;vx:number;vz:number;train:boolean};
 let planHook:((s:AreaPlanState)=>void)|null=null;
@@ -265,6 +266,7 @@ export function planTick(){
  // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
  // in: the player is still at the departure point, so the budget release would otherwise free the destination's packs first
  const protect=landingKeep(lead);for(const h of S.holds)for(const id of h.all)protect.add(id);if(t<S.guard.until)for(const id of S.guard.packs)protect.add(id);
+ if(fk)for(const id of protect)fk.add(id);// the keep ring by chunk sphere (landingKeep), a travel hold's set and the arrival guard stay too
  const plan=planResidency({packs:S.packs,resident:S.resident,pending:S.pending,px,pz,vx:S.vx,vz:S.vz,lead,
   extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep,evict:areaRefill()&&!airborne(),
   young:S.churn?new Set([...youngPacks(t),...protect]):protect,...(S.churn?{pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
@@ -275,7 +277,7 @@ export function planTick(){
  if(fk)plan.fetch=plan.fetch.filter(id=>fk.has(id));// R4: nothing outside the keep set is fetched while inside
  // R4 inside: release what the keep set does not hold (no pressure condition); R8 away: the west packs on a release-mode device
  {let more:string[]=[];if(fk)more=[...S.resident].filter(id=>!fk.has(id));
-  else if(F.west&&S.low&&!S.keep&&!F.rect){if(rectPointDistance(F.west,px,pz)>AWAY_R){if(F.farSince<0)F.farSince=t;if(t-F.farSince>=AWAY_MS)more=westAwayRelease(S.packs,S.resident,F.west,px,pz);}else F.farSince=-1e9;}
+  else if(F.west&&S.low&&!S.keep&&!F.rect){if(rectPointDistance(F.awayFrom??F.west,px,pz)>AWAY_R){if(F.farSince<0)F.farSince=t;if(t-F.farSince>=AWAY_MS)more=westAwayRelease(S.packs,S.resident,F.west,px,pz);}else F.farSince=-1e9;}
   let wn=0;for(const id of more){if(freedN>=RELEASE_MAX)break;if(protect.has(id)||S.pending.has(id)||!S.resident.has(id))continue;const p=S.byId.get(id);if(!p)continue;
    if(isWest(id))wn++;for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;}
   if(more.length)alog('focusrel',`${fk?'in':'away'} ${more.length}`);westBeacon('-',wn);}
