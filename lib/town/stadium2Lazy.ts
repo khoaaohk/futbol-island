@@ -27,7 +27,9 @@ export function setStadium2ModForTests(m:S2|null){mod=m;settled=true;}
 type S2View='away'|'outside'|'inside'|'air';
 type S2Prep={prepareStep:(r:never,c:never,s:never)=>boolean;prepareCount:()=>{done:number;total:number}};
 let mounted:({view:()=>S2View}&Partial<S2Prep>)|null=null;
-export function setStadium2Mounted(m:({view:()=>S2View}&Partial<S2Prep>)|null){mounted=m;setLastSpotGuard(m?s2SpotGuard:null);}
+export function setStadium2Mounted(m:({view:()=>S2View}&Partial<S2Prep>)|null){mounted=m;setLastSpotGuard(m?s2SpotGuard:null);
+ /* headless probes (switch on only; counts, no control): the view, the F1 counters and the warm progress */
+ if(m&&typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount?.()??null};}
 /** R12a + gate thresholds: inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza (S2_ARRIVAL). */
 export const S2_THRESHOLD_M=2;
 export function s2SpotGuard(p:{x:number;z:number;yaw:number}){const S=S2_STADIUM;
