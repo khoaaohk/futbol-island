@@ -4,7 +4,7 @@
 // 0 programs. Ground-floor pieces join 'outer' (drawn whenever the region is); anything above the concourse joins its side's tall mesh
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
-import {s2Params,sideDepths,worldBox,s2World,spans,cornerRuns,s2Gates,s2Facade,outYaw,type S2Side,type WBox} from './layout';
+import {s2Params,sideDepths,worldBox,s2World,spans,cornerRuns,s2Gates,s2Facade,s2Footprint,outYaw,type S2Side,type WBox} from './layout';
 import type {Part,LabelPart,Group} from './parts';
 
 /** The dress palette (vertex colours on the island's shared paint). GLAZE = the island's window glass (world.ts windowSources). */
@@ -73,7 +73,22 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  {const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
   for(const [a0,a1,h0,h1] of [[-hw-b,hw+b,cy+hh,cy+hh+b],[-hw-b,hw+b,cy-hh-b,cy-hh],[-hw-b,-hw,cy-hh,cy+hh],[hw,hw+b,cy-hh,cy+hh]] as const)
    box(T,worldBox(s,s.wall,s.wall+.22,a0,a1,h0,h1),C.cream);
-  box(T,worldBox(s,s.wall,s.wall+.7,-hw-b-.3,hw+b+.3,signLo+.1,signLo+.42),C.frame);}
+  box(T,worldBox(s,s.wall,s.wall+.7,-hw-b-.3,hw+b+.3,signLo+.1,signLo+.42),C.frame);
+  // stadium-fix2 (VERIFY-DEC11 #7): the ledge read as floating: three corbels (wall to the ledge's outer edge) carry it
+  for(const a of [-hw+1.5,0,hw-1.5])box(T,worldBox(s,s.wall,s.wall+.62,a-.18,a+.18,signLo-1.1,signLo+.1),C.frame);}
+ // 10. stadium-fix2 (VERIFY-DEC11 #5 / #2): every side's GROUND CONCOURSE (behind the lower tier, under the slab) gets a paved floor (it
+ //     was the island's grass), and each STAND END a clean end wall in the facade's stone with the coping: four steps along the rake instead
+ //     of the 30 raw row teeth, open 3.6 m high over the concourse (the walkers' way round); the OPEN CORNERS between the stands are paved
+ //     (the aprons to gates A-D: they were bare grass). Vertex colours on the dress's paint: 0 new materials. No seats.
+ for(const s of P.sides){const D=sideDepths(s),T=s.id as Group,U=P.upper,top=P.outer.top;
+  box('outer',worldBox(s,D.lowerBack,D.outerStart,-s.span,s.span,0,.06),C.rib);
+  const steps:[number,number,number,number][]=[[s.inner,s.inner+7,0,P.lower.rise*7.5],[s.inner+7,D.lowerBack,0,P.concourse.top],
+   [D.lowerBack,(D.lowerBack+D.upperBack)/2,3.6,Math.min(top,U.frontY+U.rise*((D.lowerBack+D.upperBack)/2-D.upperFront)+U.parapet)],[(D.lowerBack+D.upperBack)/2,D.outerStart,3.6,top]];
+  for(const e of [-1,1])for(const [d0,d1,h0,h1] of steps){const a0=e>0?s.span:-s.span-.3,a1=a0+.3,g:Group=h1<=floor+1e-6?'outer':T;
+   box(g,worldBox(s,d0,d1,a0,a1,h0,h1),C.pier);if(h1>P.lower.rise*7.5+1e-6)box(g,worldBox(s,d0,d1,a0-.08,a1+.08,h1,h1+.25),C.coping);}}
+ {const F=s2Footprint(),Pz=P.sides.find(q=>q.axis==='x')!,Nz=P.sides.find(q=>q.axis==='z')!,cx=P.centre.x,cz=P.centre.z,t=P.cornerWall.thick;
+  for(const sx of [-1,1])for(const sz of [-1,1]){const x0=sx>0?cx+Nz.span:F.minX+t,x1=sx>0?F.maxX-t:cx-Nz.span,z0=sz>0?cz+Pz.span:F.minZ+t,z1=sz>0?F.maxZ-t:cz-Pz.span;
+   parts.push({kind:'box',group:'outer',far:false,box:{x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,y0:P.baseY,y1:P.baseY+.05},c:C.rib,id:'dress'});}}
  return {parts,labels};
 }
 

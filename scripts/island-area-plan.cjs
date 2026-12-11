@@ -36,6 +36,10 @@ const ARRIVALS=[
  {name:'st-north',x:14.59,z:-199.29},{name:'st-west',x:-298.28,z:-30.51},{name:'st-south',x:160.51,z:216.23},{name:'st-summit',x:504.2,z:192.85},
  {name:'st-cay',x:588.58,z:-81.02},
 ];
+/* stadium-fix2: the switch-on bake (FI_STADIUM2=1) moves the stadium arrival and the West station (lib/town/stadium2Land.ts S2_ARRIVAL,
+   S2_STATION_PIN): its arrival sets are made there (the old points were 66 m / 100 m off: the travel hold and the quit-inside resume
+   priced the wrong packs). */
+if(process.env.FI_STADIUM2==='1')for(const a of ARRIVALS){if(a.name==='map-stadium'){a.x=-196.5;a.z=-36;}else if(a.name==='st-west'){a.x=-396.5;a.z=-53.5;}}
 const fnv=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193);}return h>>>0;};
 const BYTES={f32:4,u32:4,i32:4,f16:2,u16:2,i16:2,u8:1,i8:1};
 /** Decoded array bytes of a chunk (what the GPU gets): every attribute count x itemSize x type + the index. */

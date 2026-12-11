@@ -7,7 +7,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,type LTree} from './landscape';
 import {S2_CROSSINGS} from '../stadium2Land';
-import {broadleafTree,pineTiers,hedgeClump,TREE_GREENS} from '../broadleafTrees';
+import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
+import {s2Gates} from './layout';
 import {lampPost} from '../lampPost';
 import {onIsland,distanceToShore} from '../shoreline';
 import {trackNearest} from '../trainTrack';
@@ -27,12 +28,18 @@ export type S2LandscapeStats={trees:number;pines:number;palms:number;hedges:numb
 /** FOUR batches, not one per 50 m cell (the batch key's cell: world.ts userData.batchCell): the forecourt + its east corners, the
  *  north side (ring + NE grove), the south side, the west (strip, station walk, shore). A zone's key is a real cell inside it, so a piece
  *  there joins that cell's own no-shadow paint batch when one exists. Dec 10 measure: per-cell batches cost +9..+29 draws in a view. */
-export function s2LandZoneCell(x:number,z:number):string{if(x<-362)return '-8:-2';if(x>-207&&z>-112&&z<20)return '-4:-2';return z<-53.5?'-5:-4':'-5:1';}
+/*  stadium-fix2 (first load): the four zones were 150-300 m across, so their batches' bounding spheres (75-152 m) went over the area
+ *  planner's globalR (75: scripts/island-area-plan.cjs isGlobal) and rode in the GLOBAL packs every page loads at the square (+80 KB gzip
+ *  with the switch on). One batch per 100 m pack tile (its first 50 m cell = a real cell) keeps each sphere <= ~72 m: the pieces go
+ *  to the west tile packs that load on the way west. A view sees 2-4 of these tiles (a few more draws than four zones). */
+export function s2LandZoneCell(x:number,z:number):string{return Math.floor(x/100)*2+':'+Math.floor(z/100)*2;}
 /** The fishing casts on the new coast (LAYOUT-CONTRACT v1.2): no palm or rock within 9 m. */
 const CASTS:readonly (readonly [number,number])[]=[[-418,24],[-402.7,-199.4],[-375.6,147.7]];
 
 export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2LandscapeStats,unknown>{
  const {town,put,prop,obstacles,assets,surfaceAreas}=t,plan=s2LandscapePlan(),n0=town.children.length;
+ const SHRUB_LOBES:[number,number,number,number,number][]=[[-.38,0,0,.72,.8],[.42,-.02,.12,.6,.8]];/* two clumps (~50 triangles): inside the land's triangle cap */
+ const gatesXZ=s2Gates();/* stadium-fix2: shrub() keeps 16 m off every gate opening */
  const st:S2LandscapeStats={trees:0,pines:0,palms:0,hedges:0,planters:0,benches:0,lamps:0,shrubs:0,rocks:0,flats:0,kerbs:0,colliders:0,meshes:0,triangles:0,rejected:{},boxes:[],zoneTris:{},sectionTris:{}};
  let mark=n0;const section=(name:string)=>{let tr=0;for(let i=mark;i<town.children.length;i++)town.children[i].traverse(o=>{const m=o as T.Mesh;if(m.isMesh){const g=m.geometry;tr+=(g.index?g.index.count:g.getAttribute('position').count)/3;}});st.sectionTris[name]=tr;mark=town.children.length;};
  const reject=(why:string)=>{st.rejected[why]=(st.rejected[why]??0)+1;return false;};
@@ -52,11 +59,14 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   if(k.zone==='gate-walk-paving'){flatQuad(cx,cz,l+4.5,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx,z:cz,w:Math.abs(bx-ax)+4.5,d:Math.abs(bz-az)+4.5});continue;}
   if(ax<-205.5&&bx<-205.5)continue;flatQuad(cx,cz,l+.05,.45,yaw,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;
   // low shrubs on the grass side of the apron's edge (outward normal), every ~3.2 m, never on a trail or the park walk's mouth
-  const nx=(bz-az)/l,nz=-(bx-ax)/l;for(let d=1.6;d<l;d+=3.2){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
+  const nx=(bz-az)/l,nz=-(bx-ax)/l;for(let d=1.6;d<l;d+=6.4){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
    if(x>-150&&z>-58&&z<-2){reject('park-walk');continue;}if(paths.some(p=>segDistance(x,z,p)<TRAIL_WIDTH/2+1.6)){reject('trail');continue;}
    if(s2KeepClear(x,z,.5)||!onS2Terrace(x,z,1)){reject('shrub-clear');continue;}shrub(x,z,1);}}
  yield;
- function shrub(x:number,z:number,k:number){prop('bush',()=>{const m=put(hedgeClump(x*3.1+z),LAND_C.hedge,x,.25*k,z);m.scale.set(.75*k,.55*k,.75*k);m.rotation.y=(x*7.3+z*1.9)%6.283;});st.shrubs++;}
+ /* stadium-fix2 (VERIFY-DEC11 #6): the hedgeClump read as little green pyramids on the grass; the island's own round 3-clump bush
+    (broadleafBush, the shared foliage paint: 0 new materials) at half the old rhythm, and none within 16 m of a gate opening */
+ function shrub(x:number,z:number,k:number){if(gatesXZ.some(g=>Math.hypot(x-g.x,z-g.z)<16)){reject('gate');return;}
+  prop('bush',()=>{const b=broadleafBush(x,z,.55*k,{low:true,lobes:SHRUB_LOBES});put(b.leaves,b.paint??LAND_C.hedge,x,.42*k,z).userData.leafShade=b.shade;});st.shrubs++;}
  for(const p of plan.shrubs)shrub(p.x,p.z,.9);section('paving+kerb+shrubs');
  // ---- hedges hugging the bowl's walls (solid: each box collides, flush with the wall, so no gap a walker can enter) ----
  for(const h of plan.hedges){if(!onS2Terrace(h.x,h.z,.2)){reject('hedge-terrace');continue;}
@@ -84,14 +94,14 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  yield;
  section('lamps');
  // ---- the new shore: palms (pairs, leaning their own way) on the sand line, a few rocks at the waterline ----
- const rocks:T.BufferGeometry[][]=[[],[]];let sd=41;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+ const rocks=new Map<string,T.BufferGeometry[]>();/* stadium-fix2: per colour AND tile (one coast-long merge was a global chunk) */let sd=41;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
  for(const s of plan.palmSpots){let x=-440;while(x<-396&&!(onIsland(x,s.z)&&distanceToShore(x,s.z)>=6))x+=.5;if(x>=-396){reject('no-sand');continue;}
   for(const [dx,dz,hk] of (s.z%48===0?[[0,0,1],[2.6,3.4,.8]]:[[0,0,1]]) as [number,number,number][]){const px=x+dx,pz=s.z+dz;
    if(CASTS.some(([cx,cz])=>Math.hypot(px-cx,pz-cz)<9)){reject('fishing');continue;}if(!free(px,pz,.6,false))continue;placed.push([px,pz,1.5]);t.palm(px,pz,s.h*hk,0,false);st.palms++;}
   // rocks: two or three at the waterline a little way along
   let wx=-440;const rz=s.z+9;while(wx<-396&&!onIsland(wx,rz))wx+=.5;if(wx>=-396||CASTS.some(([cx,cz])=>Math.hypot(wx-cx,rz-cz)<9)||Object.values(S2_CROSSINGS).some(([cx,cz])=>Math.hypot(wx-cx,rz-cz)<9))continue;
-  for(let k=0;k<2;k++){const rad=.3+rnd()*.35,g=new T.IcosahedronGeometry(rad,0);g.scale(1,.55+rnd()*.25,.8+rnd()*.4);g.rotateY(rnd()*6.283);g.translate(wx+.6+rnd()*1.6,rad*.25-.04,rz+(rnd()-.5)*2.4);rocks[k%2].push(g);st.rocks++;}}
- rocks.forEach((list,i)=>{if(!list.length)return;const m=mergeGeometries(list)!;list.forEach(g=>g.dispose());m.computeVertexNormals();m.computeBoundingBox();const c=m.boundingBox!.getCenter(new T.Vector3());m.translate(-c.x,0,-c.z);put(m,i?'#9a968c':'#7f7b72',c.x,0,c.z);});
+  for(let k=0;k<2;k++){const rad=.3+rnd()*.35,g=new T.IcosahedronGeometry(rad,0);g.scale(1,.55+rnd()*.25,.8+rnd()*.4);g.rotateY(rnd()*6.283);g.translate(wx+.6+rnd()*1.6,rad*.25-.04,rz+(rnd()-.5)*2.4);{const rk=(k%2)+'|'+s2LandZoneCell(wx,rz);let l=rocks.get(rk);if(!l)rocks.set(rk,l=[]);l.push(g);}st.rocks++;}}
+ rocks.forEach((list,rk)=>{const i=+rk[0];if(!list.length)return;const m=mergeGeometries(list)!;list.forEach(g=>g.dispose());m.computeVertexNormals();m.computeBoundingBox();const c=m.boundingBox!.getCenter(new T.Vector3());m.translate(-c.x,0,-c.z);put(m,i?'#9a968c':'#7f7b72',c.x,0,c.z);});
  yield;
  section('palms+rocks');
  // ---- every piece made here: out of the shadow pass, painted (joins the chunk's no-shadow paint batch); count its triangles ----

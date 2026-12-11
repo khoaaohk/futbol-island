@@ -48,6 +48,21 @@ export function approachDue(p:{x:number;z:number;vx:number;vz:number},st:{x:numb
  const closing=(p.vx*dx+p.vz*dz)/Math.max(d,1e-6);return closing>.5&&d<Math.max(v,1)*leadS+40/* the line curves: a little slack */;
 }
 let installed:(()=>void)|null=null;
+/** stadium-fix2 (quit inside -> reload on a phone started at the square, `lastspot:square miss`): the resume spot (S2_ARRIVAL, the
+ *  guard's target) is judged by its baked arrival set being in Cache Storage (lastSpot.ts / islandPacks loadManifest), but inside the
+ *  bowl R4 lets only the bowl's packs be fetched, so a phone never held that set. Once a page, at the stadium, the missing packs of that
+ *  set go INTO the cache only (one at a time, nothing decoded or kept in memory; the clean-up keeps them: they are in the manifest). */
+let resumeDone=false;
+async function cacheResumeSet(a:{x:number;z:number}){if(resumeDone)return;resumeDone=true;
+ try{if(typeof caches==='undefined')return;const ptr=await (await fetch('/island/current-s2.json',{cache:'no-cache'})).json() as {comic?:string}|null,id=ptr&&ptr.comic;if(!id)return;
+  type M={content?:string;bakeId:string;packs:{id:string;file:string;bytes:number;area?:string}[];arrival?:Record<string,{x:number;z:number;packs:string[]}>};
+  const m=await (await fetch('/island/'+id+'/packs/manifest.json')).json() as M;let best:{packs:string[]}|null=null,bd=1e9;
+  for(const v of Object.values(m.arrival??{})){const d=Math.hypot(v.x-a.x,v.z-a.z);if(d<bd){bd=d;best=v;}}if(!best||bd>60)return;/* areaPacks ARRIVAL_SNAP_M */
+  const want=new Set(best.packs);for(const p of m.packs)if(p.area==='global')want.add(p.id);
+  const c=await caches.open('fi-island-'+(m.content?'p':m.bakeId));let n=0;/* islandPacks cacheKey / SHARED_CACHE; keys = the pack file, as the loader's */
+  for(const p of m.packs){if(!want.has(p.id)||!p.file.startsWith('/')||await c.match(p.file))continue;const r=await fetch(p.file);if(!r.ok)continue;const b=await r.arrayBuffer();
+   if(b.byteLength!==p.bytes)continue;await c.put(p.file,new Response(b,{headers:{'content-type':'application/octet-stream'}}));n++;}
+  D.beacon(('s2:resume +'+n).slice(0,32));}catch{/* best effort: a miss only means the square, as before */}}
 /** Map travel (Town.tsx go): the stadium / West station chosen = prepare now (once per trip). */
 export function stadium2TravelPrepare(to:string){if(!installed)return;if(to==='stadium'||to==='station-west'){stadiumPrepare('outside');}}
 export function installStadium2Area(L:S2Land,deps?:S2AreaDeps):()=>void{if(deps)D=deps;
@@ -61,7 +76,7 @@ const P:S2Policy={
   more:(s,ps,res)=>{packs=ps;if(inside||!s.low)return [];const away=bowlShape(L).rect;
    if(rectPointDistance(away,s.x,s.z)<=AWAY_R){farSince=-1;return [];}if(farSince<0)farSince=s.t;return s.t-farSince>=AWAY_MS?westAwayRelease(ps,res,west,s.x,s.z):[];},
   moved:(sign,ids,mb,res)=>{const n=ids.filter(isWest).length;if(!n)return;let w=0;for(const id of res)if(isWest(id))w++;D.beacon(`s2w:${sign}${n} r${mb.toFixed(0)} p${w}`.slice(0,32));},
-  tick:s=>{const d=Math.hypot(st.x-s.x,st.z-s.z);
+  tick:s=>{const d=Math.hypot(st.x-s.x,st.z-s.z);if(!resumeDone&&Math.hypot(s.x-L.S2_STADIUM.x,s.z-L.S2_STADIUM.z)<170)void cacheResumeSet(L.S2_ARRIVAL);/* at the stadium only */
    if(!prepping&&approachDue(s,st)){prepping=true;D.areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
    else if(prepping&&(d<=S2_PREP_DONE_M||d>S2_PREP_FAR_M)){prepping=false;D.areaViewer('s2-west',null);}},
  };

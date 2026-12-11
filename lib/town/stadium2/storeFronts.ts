@@ -142,7 +142,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
  const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));
  const spots=mounts.map(m=>({m,fx:m.x+Math.sin(m.yaw)*1.8,fz:m.z-Math.cos(m.yaw)*1.8,ax:m.x+Math.sin(m.yaw)*1.2,az:m.z-Math.cos(m.yaw)*1.2,ay:m.y+2.4}));
  let jobs:(()=>void)[]|null=null,atlas:HTMLCanvasElement|null=null,tries=0,timer:ReturnType<typeof setTimeout>|0=0,sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
- let stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null;
+ let stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null,goEl:HTMLButtonElement|null=null;
  const timings:Record<string,number>={};
  const anchor=new T.Vector3(),R2=STORE_REACH*STORE_REACH;
  const unsub=storePanel.subscribe(()=>{if(storePanel.get())opts.onOpen?.();});
@@ -172,7 +172,9 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
    if(!mesh){return null;}
    near=null;let best=R2;
    if(c.onFoot&&c.canEnter&&!storePanel.get())for(const s of spots){const d2=(c.x-s.fx)**2+(c.z-s.fz)**2;if(d2<best){best=d2;near=s;}}
-   const el=c.ui<HTMLButtonElement>('[data-s2store-go]');
+   /* stadium-fix2: the button lives in the store HUD's own root on <body> (mount.ts s2Stores), outside the game UI that c.ui searches:
+      c.ui never found it, so the prompt never showed. Look it up on the document (kept while connected). */
+   const el=goEl&&goEl.isConnected?goEl:(goEl=c.ui<HTMLButtonElement>('[data-s2store-go]')??document.querySelector<HTMLButtonElement>('[data-s2store-go]'));
    if(el){let hidden=!(near&&c.focusKey===STORE_FOCUS_KEY);
     if(!hidden&&near){anchor.set(near.ax,near.ay,near.az).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
      if(!hidden){if(el.dataset.s2storeGo!==near.m.store){el.dataset.s2storeGo=near.m.store;el.setAttribute('aria-label','Look inside the '+storeById(near.m.store)!.name);}

@@ -10,7 +10,7 @@ function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.sta
  vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,performance,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;}
 let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 /** The caps (stadium-dress brief): <= 12 added draws and <= 25k added triangles in any view (the whole dress + land is under it). */
-const CAPS={dressTris:6000,landTris:13000,totalTris:18000,trees:[36,60],palms:[10,30],hedges:[40,90],planters:6,benches:4,lamps:[4,8],shrubs:[30,120],zones:4};
+const CAPS={dressTris:6000,landTris:13000,totalTris:18000,trees:[36,60],palms:[10,30],hedges:[40,90],planters:6,benches:4,lamps:[4,8],shrubs:[30,120],zones:12};/* stadium-fix2: one batch per 100 m pack tile (was 4 zones: their 75-152 m spheres made GLOBAL first-load chunks) */
 const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/town/stadium2/landscapeBuild.ts'].map(f=>[f,fs.readFileSync(path.join(base,f),'utf8')]);
 (async()=>{
  const D=load(path.join(base,'lib/town/stadium2/dress.ts')),PT=load(path.join(base,'lib/town/stadium2/parts.ts')),L=load(path.join(base,'lib/town/stadium2/layout.ts')),LS=load(path.join(base,'lib/town/stadium2/landscape.ts'));
@@ -18,10 +18,10 @@ const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/to
  await ok(`dress (facade / gates / roofs / perimeter): ${dst.pieces} pieces, ${dst.tris} triangles <= ${CAPS.dressTris}, only the bowl's own groups (0 draws)`,()=>{
   assert.ok(dst.tris<=CAPS.dressTris,'dress triangles '+dst.tris);const groups=new Set(['outer','inner','east','west','north','south']);
   for(const p of dress.parts)assert.ok(groups.has(p.group),'group '+p.group);
-  const known=new Set(PT.s2Parts({}).labels.map(l=>l.text));for(const l of dress.labels)assert.ok(known.has(l.text),'label text not on the atlas: '+l.text);});
+  const known=new Set([...PT.s2Parts({}).labels.map(l=>l.text),...L.s2Gates().filter(g=>!g.passage).map(g=>g.name)]);/* stadium-fix2: the gate names live only on the dress's arch (one per face); same atlas texts */for(const l of dress.labels)assert.ok(known.has(l.text),'label text not on the atlas: '+l.text);});
  await ok('dress: nothing below the terrace, nothing inside the pitch / stands, every gate opening and passage left open',()=>{
   for(const p of dress.parts){if(p.kind!=='box')continue;assert.ok(p.box.y0>=P.baseY-.01,'below ground');}
-  for(const g of L.s2Gates()){const half=g.width/2-.05;for(const p of dress.parts){if(p.kind!=='box'||p.box.y0>P.baseY+(g.passage?6.3:4.3))continue;const b=p.box;
+  for(const g of L.s2Gates()){const half=g.width/2-.05;for(const p of dress.parts){if(p.kind!=='box'||p.box.y0>P.baseY+(g.passage?6.3:4.3)||p.box.y1<=P.baseY+.1)continue;/* stadium-fix2: floor paving (<= 10 cm) never blocks an opening */const b=p.box;
    const dx=Math.abs(b.x-g.x),dz=Math.abs(b.z-g.z),along=Math.abs(g.alongX)>.5?dx-b.w/2:dz-b.d/2,out=Math.abs(g.alongX)>.5?dz-b.d/2:dx-b.w/2;
    assert.ok(!(along<half&&out<1.5),'a dress piece in the opening of '+g.id);}}});
  await ok('0 new materials / textures / programs / lights / per-frame work / see-through in the dress and land sources',()=>{

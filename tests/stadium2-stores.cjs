@@ -55,7 +55,7 @@ ok('Town wiring: lazy only, behind the live lag_stadium2 switch (land handed ove
  assert.ok(!/from ['"][^'"]*stadium2\//.test(t),'no static import of the lazy stadium2/ folder (stadium-join: the first-frame seams stadium2Gate / stadium2Lazy are allowed)');
  assert.ok(!/stadium2\/StoreHud/.test(t),'stadium-merge2: the HUD is mounted by the lazy chunk (mount.ts s2Stores), not by Town');
  assert.ok(!/s2DemoOn/.test(t));assert.match(read('lib/town/stadium2/mount.ts'),/mounts:m\.contractMounts\(\)/);assert.ok(!/s2_demo'\)/.test(t));
- assert.match(t,/const s2Stores=S2G\(\)\?\.mod\?\.s2Stores\(\{scene,renderer,onOpen:\(\)=>resetInputs\(\)\}\)\?\?null;/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\/storeFronts'\)/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\.\/\.\.\/\.\.\/components\/stadium2\/StoreHud'\)/);
+ assert.match(t,/const s2Stores=S2G\(\)\?\.st\?\.\(\{scene,renderer,onOpen:\(\)=>resetInputs\(\)\}\)\?\?null;/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\/storeFronts'\)/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\.\/\.\.\/\.\.\/components\/stadium2\/StoreHud'\)/);
  
  assert.match(read('lib/lagSwitches.ts'),/'primeorder',\/\*[^*]*\*\/'stadium2',\]/);
 });

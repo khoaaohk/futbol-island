@@ -17,15 +17,22 @@
  *  prebuiltIsland.ts. Empty with the switch off (the object is never handed over). */
 export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl chunk's download (world.ts starts it) */wait?:Promise<unknown>|null;hub?:{view:()=>'away'|'outside'|'inside'|'air';prepAsk:(why:string)=>void;
  prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>void}|null;
- flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number}|null};
-export const S2RT:S2Runtime={};
+ flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number}|null;
+ /** stadium-fix2: Town's store hook. The shops (mount.ts s2Stores) are made on the first HUD update after the bowl's chunk is in, so a
+  *  Town that starts before the chunk lands still gets them (Town used to ask `mod?.s2Stores` once at start: null = no shops for the page). */
+ st?:(o:Parameters<typeof import('./stadium2/mount').s2Stores>[0])=>{update:(a:import('./stadium2/storeFronts').StoreFrontsUpdate)=>{key:string;distance:number}|null;dispose:()=>void}};
+export const S2RT:S2Runtime={st(o){let h:ReturnType<typeof import('./stadium2/mount').s2Stores>|null=null,gone=false;
+ return {update:a=>{if(!h&&!gone&&S2RT.mod&&a.x<-60)h=S2RT.mod.s2Stores(o);/* the fronts + HUD chunks (~45 KB JS + css) load on the way west, not at the square (x ~100) */return h?h.update(a):null;},dispose(){gone=true;h?.dispose();h=null;}};}};
 export const S2_ALLOWED={x:-287.5,z:-53.5,w:195,d:233,r:40} as const;
 /** The stadium centre and today's planned bowl (165 x 205). Growth margin: (S2_ALLOWED.w - w) / 2 = 15 m a side in x, 14 m in z. */
 export const S2_STADIUM={x:-287.5,z:-53.5,bowlW:165,bowlL:205} as const;
 /** The forecourt / fan plaza on the bowl's east side (y 4.2). Stores: north band z -103.5..-73.5, south band z -33.5..-3.5. */
 export const S2_FORECOURT={minX:-190,maxX:-130,minZ:-103.5,maxZ:-3.5} as const;
 /** The map / travel arrival: on the forecourt, facing the main gate (west). */
-export const S2_ARRIVAL={x:-134,z:-53.5,yaw:-Math.PI/2} as const;/* stadium-merge2 (Dec 11): -160 -> -134 (back along the entrance axis, still on the forecourt paving, x <= -130): the shop fronts sit ~23 deg off the axis instead of ~49 */
+export const S2_ARRIVAL={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)} as const;/* stadium-fix2: the follow camera never turns (it looks along -16,-23,-33: walkControl.ts), so the
+   arrival stands 19.5 m back from the Main Entrance ON that view line (clear of the entrance planters) (facing it): the gate is the first frame's centre-top on a portrait phone
+   and desktop. (-134,-53.5) looked north over the plaza and flags (VERIFY-DEC11 #1). The 17-22 m high Drip FC sign cannot be in a portrait
+   frame from any walkable spot (frame top 12 deg under the horizon from 23 m up = the sign must be < 26 m from the camera). *//* stadium-merge2 (Dec 11): -160 -> -134 (back along the entrance axis, still on the forecourt paving, x <= -130): the shop fronts sit ~23 deg off the axis instead of ~49 */
 /** The west terrace with the switch on (y 4.2; east and south edges = today's WEST_TERRACE). */
 export const S2_TERRACE={x:-257.5,z:-56,w:259,d:238.5,r:45} as const;
 /** The coast: these anchors REPLACE today's [-262,126] [-322,50] [-330,-80] [-300,-190] (shoreline.ts, between [-155,150] and [-190,-222]). */
@@ -81,6 +88,12 @@ export async function s2Enter(m:unknown,beacon:(s:string)=>void):Promise<void>{
  const G=globalThis as {__fiStadium2Off?:boolean;__fiStadium2Land?:unknown};
  let line='s2:off no bake';
  if(!G.__fiStadium2Off){const g=await stadium2BakeGate(u=>fetch(u,{cache:'no-cache'}));line='s2:'+(g.on?'on ':'off ')+g.why;
+  /* stadium-fix2: the page's pre-built decision is made before this (gameLoader, lib/prebuiltPath.ts resolvePrebuilt). When it took the
+     device build (the early speed rule 'slow' on a busy desktop, a died / failed record), a PHONE ignores the switch: the device build of
+     the stadium is never run on a phone (iPhone / iPad and <= 4 GB devices never get 'slow'; this covers the rest). `prebuilt=0` = asked. */
+  if(g.on&&g.why!=='prebuilt=0'){let pb=true,phone=false;try{pb=(await import('../prebuiltPath')).prebuiltWanted();}catch{pb=true;}
+   try{phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;}catch{phone=false;}
+   if(!pb&&phone){g.on=false;line='s2:off device phone';G.__fiStadium2Off=true;}}
   if(g.on)G.__fiStadium2Land=m;}
  try{beacon(line.slice(0,32));}catch{/* a note only */}
 }

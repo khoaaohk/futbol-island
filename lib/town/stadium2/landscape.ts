@@ -20,9 +20,9 @@ export type LandscapePlan={trees:LTree[];flats:LFlat[];hedges:LHedge[];planters:
 /** Colours (vertex paint on the shared batch paint). Paving tones sit between the apron's '#eddfbb' and the trails' rim '#cdbb93'. */
 export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#d3bf98',pitPave:'#a8977a',pitGrass:'#5f7f52',kerb:'#c4b28c',hedge:'#5d8a4f',gateWalk:'#e4d4ae'} as const;
 /** Heights of the flat layers over the apron (-0.05: -0.08 + its 3 cm lift with elevation on) / the trails (-0.015) / the ground: joints < walks < edges (each a few cm above the one under it). */
-export const LAND_Y={joint:-.044,walk:-.038,edge:-.032,pit:-.035,kerb:-.04,grassPit:-.07,gateWalk:-.008} as const;
+export const LAND_Y={joint:-.056,walk:-.032,edge:-.018,pit:-.044,kerb:-.05,grassPit:-.07,gateWalk:-.008} as const;/* stadium-fix2 (VERIFY-DEC11 #9): the overlapping flats were 3-6 mm apart and striped (z-fighting) at the game camera's 45 m: now >= 12 mm */
 /** The forecourt's central walk (Main Entrance -> the park walk) and the cross walk between the two shop fronts. */
-export const FC_WALK={minX:-205,maxX:-131,minZ:S2_ARRIVAL.z-6,maxZ:S2_ARRIVAL.z+6} as const;
+export const FC_WALK={minX:-205,maxX:-131,minZ:S2_STADIUM.z-6,maxZ:S2_STADIUM.z+6} as const;/* stadium-fix2: on the entrance axis (the arrival moved off it) */
 export const FC_CROSS={minX:-181,maxX:-174,minZ:-73.5,maxZ:-33.5} as const;
 /** The shop fronts' walk-ups (tests/island-connectivity.cjs points) and the vending machines (Town.tsx) */
 export const S2_WALKUPS:readonly (readonly [number,number])[]=[[-177.5,-71.7],[-177.5,-35.3]];
@@ -64,7 +64,7 @@ export function s2LandscapePlan():LandscapePlan{
  // tree rows along both long edges (x: 8 m rhythm), each in a paved pit
  for(const z of [F.minZ+4,F.maxZ-4])for(let x=F.minX+4;x<=F.maxX-3;x+=8)tree(x,z,1.15,'forecourt-row');
  // the shop fronts' setting: planters either side, a bench pair facing each window (flanking the cross walk)
- for(const [,wz] of S2_WALKUPS){const north=wz<S2_ARRIVAL.z,zp=north?wz+1.1:wz-1.1,zb=north?wz+6.9:wz-6.9;
+ for(const [,wz] of S2_WALKUPS){const north=wz<S2_STADIUM.z,zp=north?wz+1.1:wz-1.1,zb=north?wz+6.9:wz-6.9;
   for(const x of [-185.2,-169.8])plan.planters.push({x,z:zp,zone:'store'});
   for(const x of [-184.6,-170.4])plan.benches.push({x,z:zb,face:north?'N':'S'});}
  // planters either side of the Main Entrance's mouth; lamps along the central walk (none on the cross walk's line)

@@ -16,7 +16,7 @@ export type LabelPart={kind:'label';text:string;x:number;y:number;z:number;w:num
 export type Part=BoxPart|BeamPart|CardPart;
 export type Collider={x:number;z:number;w:number;d:number;id:string};
 
-const SEAT=['#d8cfbd','#cec4af'],CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',STEEL='#e9e4d6',FRAME='#244d49',GLASS='#5f8fa3',DOOR='#2c3b40',
+const SEAT=['#d8cfbd','#cec4af'],CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',STEEL='#e9e4d6',FRAME='#244d49',SHUTTER='#a59c8b',SHUTTER_D='#8d8474',
  PAVING='#cfc3a8',PLATFORM='#b9ad8f',STORE_SIGN='#f4efe2',PARTNER='#efe7d2',CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
 /** Deterministic 0..1 (the crowd fill, never Math.random: the build is reproducible). */
 const hash=(i:number)=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
@@ -70,14 +70,16 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  for(const g of s2Gates()){if(g.passage)continue;const s=P.sides.find(q=>q.id===g.side)!,G=P.gate,h=g.width/2,dd=s.wall-P.cornerWall.thick/2;
   for(const sgn of [-1,1])box('outer',worldBox(s,dd-G.post/2,dd+G.post/2,g.a+sgn*(h+G.post/2)-G.post/2,g.a+sgn*(h+G.post/2)+G.post/2,0,G.postH),FRAME,false,g.id+'-post');
   box('outer',worldBox(s,dd-.4,dd+.4,g.a-h-G.post,g.a+h+G.post,G.headerY,G.headerY+.8),FRAME);
-  for(const sgn of [-1,1])box('outer',worldBox(s,dd-G.turnstile.d/2,dd+G.turnstile.d/2,g.a+sgn*G.turnstile.off-G.turnstile.w/2,g.a+sgn*G.turnstile.off+G.turnstile.w/2,0,G.turnstile.h),STEEL,false,g.id+'-turnstile');
-  for(const side of [1,-1]){const p=s2World(s,dd+side*.42,g.a,G.headerY+.4);labels.push({kind:'label',text:g.name,x:p.x,y:p.y,z:p.z,w:5.6,h:.7,yaw:outYaw(s)+(side>0?0:Math.PI)});}}
+  /* stadium-fix2 (VERIFY-DEC11 #4 / #6): the turnstile islands read as bare grey cubes: a dark body in the posts' colour under a cream cap;
+     the header carries no name (the dress's big arch name is the gate's one sign per face: "GATE A" showed twice) */
+  for(const sgn of [-1,1]){const a0=g.a+sgn*G.turnstile.off-G.turnstile.w/2,a1=a0+G.turnstile.w;box('outer',worldBox(s,dd-G.turnstile.d/2,dd+G.turnstile.d/2,a0,a1,0,G.turnstile.h-.14),FRAME,false,g.id+'-turnstile');
+   box('outer',worldBox(s,dd-G.turnstile.d/2-.04,dd+G.turnstile.d/2+.04,a0-.04,a1+.04,G.turnstile.h-.14,G.turnstile.h),STEEL,false,g.id+'-turnstile-cap');}}
  // MAIN ENTRANCE: its name over the passage (the Drip FC fascia above it is the old gate sign, moved by mount.ts)
  for(const s of P.sides)for(const m of s.passages){const p=s2World(s,s.wall+.05,m.a,m.h+.45);labels.push({kind:'label',text:m.name,x:p.x,y:p.y,z:p.z,w:Math.min(7.2,m.half*1.2),h:Math.min(7.2,m.half*1.2)/8,yaw:outYaw(s)});}
  // STORE FRONTS: window ("glass" painted solid: build rule 5), door, sign zone (its own frame shape / colour), "Store partner" tag
  for(const st of s2Stores()){const s=P.sides.find(q=>q.id===st.side)!,flat=(r:{x:number;z:number;y:number;w:number;h:number},c:string,proud:number)=>{
    const along=s.axis==='x';box('outer',{x:r.x+(along?s.out*proud:0),z:r.z+(along?0:s.out*proud),w:along?.06:r.w,d:along?r.w:.06,y0:r.y-r.h/2,y1:r.y+r.h/2},c);};
-  flat(st.window,GLASS,.03);flat(st.door,DOOR,.03);/* stadium-join: the two shops stand on the forecourt (S2 storeFronts contractMounts, LAYOUT-CONTRACT bands): the facade bays keep glass + door, no STORE sign / partner tag */}
+  flat(st.window,SHUTTER,.03);flat(st.door,SHUTTER_D,.03);/* stadium-fix2 (#12): the bays behind the forecourt shops read as empty blue panels: closed shutters in the facade's stone *//* stadium-join: the two shops stand on the forecourt (S2 storeFronts contractMounts, LAYOUT-CONTRACT bands): the facade bays keep glass + door, no STORE sign / partner tag */}
  // FASCIA frame + the empty partner frames under it (labelled "Store partner"; licensed art later via data, never in code)
  {const f=s2Facade(),s=P.sides.find(q=>q.id==='east')!,flat=(r:{x:number;z:number;y:number;w:number;h:number},c:string,proud:number)=>
    box('outer',{x:r.x+s.out*proud,z:r.z,w:.08,d:r.w,y0:r.y-r.h/2,y1:r.y+r.h/2},c);
