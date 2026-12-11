@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// stadium-land-b (Dec 10 2026; MEMORY-RULES R10 / plan L5): the west extension's measured budget, pinned as caps BEHIND the switch.
+// Numbers: Mac, Playwright WebKit iPhone 13 profile (release mode), production build, pre-built path, per frame (all passes), from
+// _recovery-nov20/stadium/land-b/measure.cjs. 'XS' = to be confirmed on the iPhone XS (only Mac numbers exist).
+//   node tests/stadium2-budget.cjs                      the table is well formed; lag_stadium2 stays default OFF while any cap is TBM / XS
+//   node tests/stadium2-budget.cjs --measure=<json>     checks a measure.cjs result (iphone) against the caps
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const ROOT=path.resolve(__dirname,'..');
+// measured Dec 10 (switch OFF -> ON): square 273 / 597k / 264 / 44 / 99.6 MB -> 271 / 593k / 264 / 43 / 100.9 MB; West station view
+// (off: today's station) 100 / 265k -> 79 / 171k, programs 269 = 269, textures 48 = 48; on the train passing it 106 / 276k -> 86 / 184k;
+// air over the west 119 / 287k -> 92 / 222k; trips town -> West station -> town x3: resident 101.9 / peak 115.3 / 101.9 every trip.
+const CAPS={
+ square:{draws:{off:273,cap:281},tris:{off:597038,cap:615000},programs:{cap:'= off'},residentMB:{off:99.6,cap:102.6/* off + 3: the 2 west view tiles (t-4_-2, t-3_-3) */},state:'XS'},
+ station:{draws:{cap:100},tris:{cap:265000},programs:{cap:'= off'},textures:{cap:'= off'},residentMB:{cap:120},state:'XS'},
+ trainpass:{draws:{cap:106},tris:{cap:276000},state:'XS'},
+ air:{draws:{cap:119},tris:{cap:287000},state:'XS'},
+ trips:{residentBackMB:3/* after within +-3 of before, every trip */,peakMB:150/* MEMORY-RULES section 2: peak on a trip west <= 150 */,programsGrow:0,texturesGrowAfterTrip1:0,geometriesGrow:40,state:'XS'},
+};
+let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
+ok('caps table: every view has numbers and a state (XS = confirm on the iPhone XS)',()=>{for(const [k,v] of Object.entries(CAPS)){assert.ok(['XS','TBM','pinned'].includes(v.state),k);}});
+ok('R10: lag_stadium2 is default OFF while any cap is TBM / XS',()=>{const pending=Object.values(CAPS).some(v=>v.state!=='pinned');
+ const L=fs.readFileSync(path.join(ROOT,'lib/lagSwitches.ts'),'utf8');const m=/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[([\s\S]*?)\];/.exec(L);
+ if(pending)assert.ok(m&&/'stadium2'/.test(m[1]),'stadium2 must stay in LAG_DEFAULT_OFF until every cap is confirmed');});
+const mf=(process.argv.find(a=>a.startsWith('--measure='))||'').slice(10);
+if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')),get=(mode,id)=>r.find(o=>o.mode===mode&&o.id===id);
+ for(const id of ['square','station','trainpass','air'])ok(`measure ${id}: inside the caps`,()=>{const on=get('on',id),off=get('off',id),c=CAPS[id];assert.ok(on,'no on row');
+  for(const k of ['draws','tris','residentMB','textures','programs']){if(!c[k])continue;const cap=c[k].cap==='= off'?off?.[k]:c[k].cap;if(cap==null)continue;assert.ok(on[k]<=cap,`${k} ${on[k]} > ${cap}`);}});
+ ok('measure trips: resident back within +-3 MB, peak <= 150, programs +0, textures +0 after trip 1',()=>{const t=get('on','trips').trips,c=CAPS.trips;
+  for(const x of t){assert.ok(Math.abs(x.after-x.before)<=c.residentBackMB,`resident ${x.before} -> ${x.after}`);assert.ok(x.peak<=c.peakMB,'peak '+x.peak);assert.ok(x.progs[1]-x.progs[0]<=c.programsGrow,'programs');assert.ok(Math.abs(x.geoAfter-x.geoBefore)<=c.geometriesGrow,'geometries');}
+  for(let i=1;i<t.length;i++)assert.ok(t[i].tex[1]-t[i].tex[0]<=c.texturesGrowAfterTrip1,'textures after trip 1');});}
+console.log(failed?`\n${failed} FAILED`:'\nstadium2-budget: all ok');process.exit(failed?1:0);
