@@ -30,7 +30,7 @@ function landmarks(a){
  // one is moved by the placement search to the nearest walkable point within 12 m, so it only needs walkable ground that near.
  // Boat crews (boat-*) stand on moored boats out at sea and are reached by boat, not on foot.
  for(const n of npcs.values()){const fixed=!!(n.pose||n.floor||n.seat||n.activity||n.freestyle!==undefined);add(n.id.startsWith('boat-')?'boat-crew':'npc',n.name+' ('+n.id+')',n.x,n.z,fixed?3.5:12,{fixed});}
- tryLoad(a,'lib/town/coinQuest.ts',m=>m.COIN_QUEST.forEach(s=>add('ball-hunt',s.name+' ['+s.id+', '+s.kind+']',s.x,s.z,3,{y:s.y,kind:s.kind})));
+ tryLoad(a,'lib/town/coinQuest.ts',m=>m.COIN_QUEST.filter(s=>!m.coinSpotPlaced||m.coinSpotPlaced(s.id)/* stadium-join: lag_stadium2 hides the 13 old-bowl balls (stadiumBalls.ts) */).forEach(s=>add('ball-hunt',s.name+' ['+s.id+', '+s.kind+']',s.x,s.z,3,{y:s.y,kind:s.kind})));
  tryLoad(a,'lib/town/eastPier.ts',m=>{add('pier','East Pier fisher spot',m.EAST_PIER_NPC_SPOTS.fisher.x,m.EAST_PIER_NPC_SPOTS.fisher.z,2);add('pier','East Pier kid spot',m.EAST_PIER_NPC_SPOTS.kid.x,m.EAST_PIER_NPC_SPOTS.kid.z,2);add('pier','East Pier kick spot',m.PIER_KICK_SPOT.x,m.PIER_KICK_SPOT.z,2);});
  tryLoad(a,'lib/town/ferryBoarding.ts',m=>{add('ferry','Ferry ramp',m.FERRY_RAMP.x,m.FERRY_RAMP.z,2);add('ferry','Ferry deck',m.FERRY_DECK.x,m.FERRY_DECK.z,4);});
  tryLoad(a,'lib/town/summitIsle.ts',m=>add('summit','Summit peak terrace',m.SUMMIT_PEAK.x,m.SUMMIT_PEAK.z,5));

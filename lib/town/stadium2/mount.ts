@@ -133,6 +133,9 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
    else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.restored++;restore();}}
   if(inside){s2F1.inside++;s2Skip('trains');s2Skip('sharks');s2Skip('mantas');s2Skip('whaleShark');}return inside;};}
 
+/** stadium-join: the two shop fronts' bodies (S2 storeFronts contractMounts: 7 m bays, 0.6 m deep behind the face; the Club Shop faces
+ *  south at z -73.5, the Matchday Store north at z -33.5; tests/stadium2-stores.cjs pins them to the mounts): solid for the walker. */
+export const S2_STORE_BOXES:readonly {x:number;z:number;w:number;d:number}[]=[{x:-177.5,z:-73.8,w:7,d:.6},{x:-177.5,z:-33.2,w:7,d:.6}];
 /** R12a + gate thresholds (stadium-S1b; lazy): inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza. */
 export const S2_THRESHOLD_M=2;
 export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{const S=S2_STADIUM;// the same object when it is fine (S1c: lastSpot keeps no copy logic)
@@ -172,7 +175,7 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  if(!paint)return;const gate=town.children.find(c=>(c as T.Mesh).material===gateSign)??null;
  const m=mountStadium2({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:gate});
  const all=[...m.meshes,...(m.labels?[m.labels]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
- for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});
+ for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
  // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)

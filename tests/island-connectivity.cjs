@@ -33,6 +33,14 @@ runChecks().then(r=>{const s=summarise(r);
   // Nov 28 2026 night (roads + loose ends): the west-park finding was the pergola's no-landing strips, whose bounding box (turned
   // 100 degrees) read as a 4.3 m roof over the walk; comicParkDress cuts turned strips now, and the comic audit is gated (0 findings).
   assert.deepEqual(list,[],'the comic island has no unreachable landmark, dead-end path or pinch');
+  // stadium-join (Dec 10 2026, STADIUM2=1: the joined switch-on island): walked to from the spawn (the old island) on the new land: both
+  // sides of every gate, the forecourt arrival, both store fronts' walk-up spots, the West station route (platform -> stair -> West Gate)
+  // to the pitch side, and the far new coast.
+  if(process.env.STADIUM2==='1'){const a=r.a,G=a.L('lib/town/stadium2/layout.ts').s2Gates(),pts=[['forecourt arrival',-160,-53.5],['Club Shop walk-up',-177.5,-71.7],['Matchday Store walk-up',-177.5,-35.3],
+    ['West station platform (S2_GATE_WALK start)',-396,-42],['station stair foot',-392,-42],['station stair top',-383,-42],['pitch side west',-325.5,-53.5],['pitch side east',-249.5,-53.5],['new west coast',-412,-110],['new south-west land',-330,120]];
+   for(const g of G)pts.push([g.id+' outside',g.x+g.outX*3,g.z+g.outZ*3],[g.id+' inside',g.x-g.outX*3,g.z-g.outZ*3]);
+   const miss=pts.filter(([,x,z])=>!a.reach[a.idx(x,z)]).map(p=>p.join(' '));assert.deepEqual(miss,[],'switch on: every stadium / new-land point is walked to from the spawn');
+   console.log('stadium2 points reached: '+pts.length);}
   console.log(`PASS island connectivity (LOOK=${process.env.LOOK}: spawn, Starfish Sandbar crossing and the audit gated; 0 findings)`);process.exit(0);}
  assert.ok(s.reachM2>225000,`most of the islands are walkable from the spawn (${s.reachM2.toFixed(0)} m²)`);
  assert.ok(s.landmarks>500,'the landmark list loaded ('+s.landmarks+')');
