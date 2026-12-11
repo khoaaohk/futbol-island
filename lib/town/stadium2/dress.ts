@@ -36,7 +36,6 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
    if(!inCut(mid,[...cuts,...storeCuts],R.bay/2))face(s,0,.05,a0,a1,2.3,5.9,C.glaze);
    if(!east)face(s,0,.05,a0,a1,11.6,13.8,C.glazeDark);
    face(s,0,.05,a0,a1,18.4,21.4,C.glaze);// above the sign's frame (its top is 18.35 on the entrance face)
-   face(s,0,.07,a0,a1,21.4,21.6,C.frame,true);// a slim transom under the top band (near only)
   }
   // 4. CORNICE: a coping proud of the wall at the outer block's top, the length of the stand
   face(s,0,.5,-s.span-.3,s.span+.3,top-.1,top+.5,C.coping);

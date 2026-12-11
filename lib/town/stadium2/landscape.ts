@@ -69,7 +69,7 @@ export function s2LandscapePlan():LandscapePlan{
   for(const x of [-184.6,-170.4])plan.benches.push({x,z:zb,face:north?'N':'S'});}
  // planters either side of the Main Entrance's mouth; lamps along the central walk (none on the cross walk's line)
  for(const z of [Wk.minZ-4.4,Wk.maxZ+4.4])plan.planters.push({x:-198.4,z,zone:'entrance'});// clear of the 4 m walk round the bowl (x -201)
- for(const x of [-197,-187,-167,-157,-147,-137])for(const z of [Wk.minZ-2.1,Wk.maxZ+2.1])if(!s2KeepClear(x,z,.3))plan.lamps.push({x,z,zone:'forecourt'});
+ for(const x of [-189,-145])for(const z of [Wk.minZ-2.1,Wk.maxZ+2.1])/* 4 (a lamp post is ~500 triangles with its far twin: Dec 10 measure) */if(!s2KeepClear(x,z,.3))plan.lamps.push({x,z,zone:'forecourt'});
  // ---- 3. THE SURROUNDINGS ------------------------------------------------------------------------------------------------------------
  // perimeter hedges hugging the walls (stand faces N / S / W, all corner walls) in <= 10 m runs, open at every gate and the West Gate
  const HEDGE={off:.05,depth:1.05,run:10};// flush with the wall (a gap under 0.2 m is no walk pocket: tests/obstacle-pockets.cjs)
@@ -78,9 +78,9 @@ export function s2LandscapePlan():LandscapePlan{
   for(const [a0,a1] of runs){const n=Math.ceil((a1-a0)/HEDGE.run);for(let k=0;k<n;k++){const b0=a0+(a1-a0)*k/n,b1=a0+(a1-a0)*(k+1)/n,m=hedgeBox(s,HEDGE.off,HEDGE.off+HEDGE.depth,b0,b1);plan.hedges.push({...m,zone:'perimeter-'+s.id});}}}
  // the ring of trees between the bowl and the terrace's edge (west strip x -387..-370, north z -175..-156, south z 49..63)
  const f=s2Footprint();
- for(let z=f.minZ+6;z<=f.maxZ-4;z+=15)tree(-378.5,z,1,'ring-west',Math.abs(z+100)<20?'pine':'broad');
- for(let x=f.minX+12;x<=f.maxX-6;x+=15)tree(x,-165.8,1.05,'ring-north',(Math.round(x/15)%3===0)?'pine':'broad');
- for(let x=f.minX+14;x<=f.maxX-6;x+=18)tree(x,55.6,.85,'ring-south');
+ for(let z=f.minZ+6;z<=f.maxZ-4;z+=19)tree(-378.5,z,1,'ring-west',Math.abs(z+100)<20?'pine':'broad');
+ for(let x=f.minX+12;x<=f.maxX-6;x+=19)tree(x,-165.8,1.05,'ring-north',(Math.round(x/15)%3===0)?'pine':'broad');
+ for(let x=f.minX+14;x<=f.maxX-6;x+=24)tree(x,55.6,.85,'ring-south');
  // groves at the open corners east of the bowl (few, larger trees; the builder drops any that miss the terrace or touch a collider)
  for(const [x,z,s] of [[-180,-166,1.3],[-168,-170,1.2],[-157,-163,1.35],[-188,-152,1.15],[-139,-167,1.25],[-131,-155,1.2],
   [-186,58,1.2],[-176,57,1.05],[-140,48,1.25],[-131,40,1.15]] as const)tree(x,z,s,'grove');
