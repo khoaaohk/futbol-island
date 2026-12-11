@@ -40,7 +40,15 @@ export function setS2Land(m:S2Land|null){(globalThis as G)[KEY]=m;}
 export type StadiumView='away'|'outside'|'inside';
 let view:StadiumView='away';
 export const stadiumView=():StadiumView=>view;
-export function setStadiumView(v:StadiumView){view=v;}
+const viewFns=new Set<(v:StadiumView)=>void>();
+export function setStadiumView(v:StadiumView){if(v===view)return;view=v;for(const f of [...viewFns])try{f(v);}catch{/* a listener never stops the view change */}}
+/** stadium-land-b: the land's residency (lib/town/stadium2Area.ts: areaFocus on 'inside') listens here; returns the unsubscribe. */
+export function onStadiumView(fn:(v:StadiumView)=>void):()=>void{viewFns.add(fn);return ()=>{viewFns.delete(fn);};}
+/** stadium-land-b: S1 may hand over its real bowl footprint + gate points (world x, z); null = the land's defaults (S2_ALLOWED + 6 gates). */
+export type StadiumShape={rect:{x0:number;z0:number;x1:number;z1:number};gates:readonly {x:number;z:number}[]};
+let shape:StadiumShape|null=null;
+export const stadiumShape=():StadiumShape|null=>shape;
+export function setStadiumShape(s:StadiumShape|null){shape=s;}
 /** L2 seam (arrival without a freeze): stadium-S1 registers its `prepareStadium(view)` here; the train approach (westApproachDue, N s
  *  before the West stop) and the travel map's stadium / West station choice call stadiumPrepare('outside') so S1's paced uploads start
  *  before arrival. Not wired into the ride / map yet (LAND-DEC10.md: seam only). */

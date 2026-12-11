@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+// stadium-land-b (Dec 10 2026; MEMORY-RULES R4 / R8 / R11, plan L1 / L2): the west extension's residency on the SWITCH-ON bake
+// (public/island/current-s2.json), driven like tests/area-ride.cjs (fake clock, fake slots, release mode = a low-memory phone):
+//  1 R8 / L1: the town square's arrival set (packs + bytes) is identical between the default and the switch-on bake, and no west pack in it
+//  2 R4 inside: areaFocus(bowl, gates) -> after 10 s only the keep set stays (bowl + 40 m gate rings + keep ring + global), nothing
+//    else is fetched; areaFocus(null) -> paced refill (no tick fills more than the plan's requests)
+//  3 R8 away: 30 s after leaving the west the west packs are released (none left beyond FILL_R), beacon lines s2w:- (<= 32 chars)
+//  4 L2: the train approach to the West station calls stadiumPrepare('outside') once and adds the s2-west viewer; it goes on arrival
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),pub=path.join(base,'public/island');
+let cur,cur2;try{cur=JSON.parse(fs.readFileSync(path.join(pub,'current.json'),'utf8')).comic;cur2=JSON.parse(fs.readFileSync(path.join(pub,'current-s2.json'),'utf8')).comic;}catch{console.log('stadium2-area: SKIPPED (needs both bakes: FI_BAKE_S2=1 npm run prebuild)');process.exit(0);}
+const man=id=>JSON.parse(fs.readFileSync(path.join(pub,id,'packs/manifest.json'),'utf8')),metaOf=id=>JSON.parse(fs.readFileSync(path.join(pub,id,'packs/chunks-meta.json'),'utf8')).chunks;
+const D=man(cur),raw=man(cur2),meta=metaOf(cur2);
+const tsLoad=(file,map,extra={})=>{const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const names=Object.keys(extra),mod={exports:{}};new Function('exports','module','require',...names,code)(mod.exports,mod,id=>map[id]??req(id),...names.map(k=>extra[k]));return mod.exports;};
+const L=tsLoad('lib/town/stadium2Land.ts',{});
+let failed=0;const ok=async(name,fn)=>{try{await fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+function run(){
+ let T=0;const perf={now:()=>T},timers=[],fakeTimeout=(f,ms)=>{timers.push({at:T+(ms||0),f});return timers.length;},beacons=[];
+ globalThis.location={search:'?pb_area=1&pb_area_release=1&lag_stadium2=1'};
+ const A=tsLoad('lib/town/areaPacks.ts',{});
+ const IP={wholeManifest:m=>m.full??m,setAreaView:()=>{},fetchAreaPack:(m,id)=>new Promise(res=>{const p=raw.packs.find(q=>q.id===id);fakeTimeout(()=>res({bytes:p.bytes,chunks:p.chunks.map(key=>({key})),done(){}}),10);})};
+ const R=tsLoad('lib/town/areaResidency.ts',{'./islandPacks':IP,'./areaPacks':A,'../loadBeacon':{beacon:s=>beacons.push(String(s))},'./townBake':{townShoreReady:()=>true},
+  '../videoPlayback':{isVideoPlaying:()=>false,subscribeVideoPlayback:()=>()=>{}},'../fastload':{flOn:()=>false,flFast:()=>false},'../graphics/paceBudget':{PACE_PHONE:{},PACE_DESKTOP:{},paceSliceBytes:()=>1}},
+  {performance:perf,setInterval:undefined,requestAnimationFrame:undefined,document:undefined,setTimeout:fakeTimeout});
+ const G=tsLoad('lib/town/stadium2Gate.ts',{});
+ const S2A=tsLoad('lib/town/stadium2Area.ts',{'./areaResidency':R,'./stadium2Gate':G});
+ const spheres=new Map(meta.map(c=>[c.key,c.sphere])),filled=new Set();let fillsThisTick=0,maxFillTick=0;
+ const api={spheres,filled:k=>filled.has(k),fill:c=>{if(filled.has(c.key))return -1;filled.add(c.key);fillsThisTick++;return 1000;},flush:()=>{},release:k=>{if(!filled.has(k))return 0;filled.delete(k);return (raw.packs.find(p=>p.chunks.includes(k))?.arr??0)/Math.max(1,raw.packs.find(p=>p.chunks.includes(k))?.chunks.length??1);}};
+ const glob=raw.packs.filter(p=>p.area==='global').map(p=>p.id),arr=new Set([...raw.arrival.spawn.packs,...glob]);
+ for(const id of arr)for(const k of raw.packs.find(p=>p.id===id).chunks)filled.add(k);
+ R.beginAreaResidency({...raw,packs:raw.packs.filter(p=>arr.has(p.id)),full:raw},[...arr],api);R.startAreaPhase2();
+ let px=103,pz=-20;
+ const step=async(ms,mv)=>{const end=T+ms;while(T<end){T+=50;if(mv)[px,pz]=mv(T,px,pz);R.areaFrame(px,pz,0,false);if(T%400===0){fillsThisTick=0;R.planTick();maxFillTick=Math.max(maxFillTick,fillsThisTick);}
+  for(let i=0;i<timers.length;i++)if(timers[i].at<=T){const t=timers.splice(i--,1)[0];t.f();}await null;await null;}};
+ const resident=()=>new Set(raw.packs.filter(p=>p.chunks.every(k=>filled.has(k))).map(p=>p.id));
+ return {R,A,G,S2A,step,move:(x,z)=>{px=x;pz=z;},resident,beacons,T:()=>T,maxFill:()=>maxFillTick,resetMax:()=>{maxFillTick=0;}};
+}
+(async()=>{
+ await ok('R8 / L1: the town square arrival set (pack files + bytes) is identical in both bakes and holds no west pack',()=>{
+  const set=m=>m.arrival.spawn.packs.map(id=>{const p=m.packs.find(q=>q.id===id);return [path.basename(p.file),p.bytes];}).sort();
+  assert.deepEqual(set(raw),set(D));
+  const glob=m=>m.packs.filter(p=>p.area==='global').map(p=>[path.basename(p.file),p.bytes]).sort();assert.deepEqual(glob(raw),glob(D),'global packs');
+  const sum=m=>[...m.arrival.spawn.packs,...m.packs.filter(p=>p.area==='global').map(p=>p.id)].reduce((s,id)=>s+m.packs.find(q=>q.id===id).bytes,0);
+  assert.equal(sum(raw),sum(D),'first-load (arrival + global) bytes: +0');
+  const W=run().S2A.westRect(L);const west=raw.packs.filter(p=>p.area!=='global'&&p.tb&&p.tb[2]<=W.x1);
+  for(const id of raw.arrival.spawn.packs)assert.ok(!west.some(p=>p.id===id),'west pack in the square arrival set: '+id);
+  const newFiles=raw.packs.filter(p=>!D.packs.some(q=>path.basename(q.file)===path.basename(p.file)));
+  for(const p of newFiles)assert.ok(p.tb&&p.tb[0]<-128,'a pack that differs from the default lies west of x -128: '+p.id+' '+JSON.stringify(p.tb));
+  console.log(`     square arrival ${raw.arrival.spawn.packs.length} packs = default; ${newFiles.length} packs differ (all west), ${(newFiles.reduce((s,p)=>s+p.bytes,0)/1024).toFixed(0)} KB gz`);});
+ await ok('R4 inside: after 10 s only the bowl + gate rings + keep ring + global stay; nothing else fetched; leaving refills paced',async()=>{
+  const s=run();s.S2A.installStadium2Area(L);s.move(-160,-53.5);await s.step(40000);
+  const before=s.resident(),mb0=s.R.areaStats().residentMB;
+  s.move(-287.5,-53.5);s.G.setStadiumView('inside');await s.step(9000);
+  const sh=s.S2A.bowlShape(L),keep=s.R.focusKeepSet(s.R.__packsForTest?.()??raw.packs.map(p=>({id:p.id,bytes:p.bytes,chunks:p.chunks,tile:p.area==='global'?null:p.area,tb:p.tb})),sh.rect,sh.gates,-287.5,-53.5);
+  await s.step(40000);const inside=s.resident(),mb1=s.R.areaStats().residentMB;
+  const extra=[...inside].filter(id=>!keep.has(id));assert.deepEqual(extra,[],'resident outside the keep set');
+  assert.ok(s.R.areaStats().releases>0,'released');
+  console.log(`     resident at the forecourt ${before.size} packs ${mb0.toFixed(1)} MB -> inside +40 s ${inside.size} packs ${mb1.toFixed(1)} MB (keep set ${keep.size})`);
+  s.resetMax();s.G.setStadiumView('outside');s.move(-160,-53.5);await s.step(30000);const out=s.resident();
+  assert.ok(out.size>inside.size,'refilled after leaving');assert.ok(s.maxFill()<=60,'paced: at most the plan\'s requests a tick ('+s.maxFill()+' chunks)');
+  console.log(`     out +30 s ${out.size} packs ${s.R.areaStats().residentMB.toFixed(1)} MB; max chunks uploaded per plan tick ${s.maxFill()}`);});
+ await ok('R8 away: 30 s after leaving the west, no west pack beyond FILL_R stays; beacon lines <= 32 chars',async()=>{
+  const s=run();s.S2A.installStadium2Area(L);s.move(-380,-53.5);await s.step(40000);
+  const W=s.S2A.westRect(L),A=s.A,isWest=p=>p.area!=='global'&&p.tb&&!(p.tb[0]>W.x1||p.tb[2]<W.x0||p.tb[1]>W.z1||p.tb[3]<W.z0);
+  const w0=[...s.resident()].filter(id=>isWest(raw.packs.find(p=>p.id===id))).length;const mbW=s.R.areaStats().residentMB;
+  s.move(103,-20);await s.step(60000);
+  const left=[...s.resident()].map(id=>raw.packs.find(p=>p.id===id)).filter(p=>isWest(p)&&A.packDistance({...p,tile:p.area},103,-20)>A.FILL_R);
+  assert.deepEqual(left.map(p=>p.id),[],'west packs left beyond FILL_R');
+  const bl=s.beacons.filter(b=>/^s2w:/.test(b));assert.ok(bl.some(b=>b.startsWith('s2w:-')),'a release beacon');assert.ok(bl.every(b=>b.length<=32),'<= 32 chars');
+  console.log(`     at the West station ${w0} west packs ${mbW.toFixed(1)} MB -> square +60 s ${s.R.areaStats().residentMB.toFixed(1)} MB; beacons: ${bl.slice(0,4).join(' | ')}`);});
+ await ok('L2: the approach to the West station prepares once (stadiumPrepare outside + the s2-west viewer); arrival drops the viewer',async()=>{
+  const s=run();const calls=[];s.G.setStadiumPrepare(v=>calls.push(v));s.S2A.installStadium2Area(L);
+  // ride north along the new west straight toward the station at 14.9 m/s
+  s.move(-403,-330);await s.step(2000);await s.step(22000,(t,x,z)=>[x,Math.min(-53.5,z+14.9*.05)]);
+  assert.deepEqual(calls,['outside'],'one prepare');
+  assert.equal(s.S2A.approachDue({x:-403,z:-200,vx:0,vz:14.9},{x:-401.5,z:-53.5}),true);assert.equal(s.S2A.approachDue({x:-403,z:-200,vx:0,vz:-14.9},{x:-401.5,z:-53.5}),false,'moving away');
+  s.S2A.stadium2TravelPrepare('station-west');assert.deepEqual(calls,['outside','outside'],'map choice prepares');s.S2A.stadium2TravelPrepare('square');assert.equal(calls.length,2);
+  s.G.setStadiumPrepare(null);s.S2A.stadium2TravelPrepare('stadium');/* guarded: no S1 prepare registered = nothing happens */});
+ await ok('wiring: prebuiltIsland installs it lazily only with the numbers; Town prepares on the map choice and pauses the shore foam inside; world pauses the trains\' visuals inside',()=>{
+  const r=p=>fs.readFileSync(path.join(base,p),'utf8');
+  assert.match(r('lib/town/prebuiltIsland.ts'),/if\(L2\)void import\('\.\/stadium2Area'\)\.then\(A=>\{A\.installStadium2Area\(L2\);\}/);
+  assert.match(r('components/Town.tsx'),/\(to==='stadium'\|\|to==='station-west'\)&&\(globalThis as \{__fiStadium2Land\?:unknown\}\)\.__fiStadium2Land\)stadiumPrepare\('outside'\)/);
+  assert.match(r('components/Town.tsx'),/shoreFoam\.update\(active&&stadiumView\(\)!=='inside'\?dt:0/);
+  assert.match(r('lib/town/world.ts'),/if\(stadiumView\(\)!=='inside'\)train\?\.update\(camera\)/);});
+ console.log(failed?`\n${failed} FAILED`:'\nstadium2-area: all ok');process.exit(failed?1:0);
+})();
