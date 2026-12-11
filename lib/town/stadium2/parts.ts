@@ -210,6 +210,6 @@ export function s2Colliders():Collider[]{const P=s2Params(),out:Collider[]=[];
  /* stadium-shape: the corner gates' posts and turnstiles stand at an angle: each gets axis-aligned boxes INSIDE its footprint (posts:
     the inscribed square; turnstiles: two squares along the cabinet), so the lanes keep their width */
  for(const g of s2Gates()){if(g.passage)continue;const G=P.gate,h=g.width/2,at=(a:number,d:number)=>({x:g.x+g.alongX*a+g.outX*d,z:g.z+g.alongZ*a+g.outZ*d});
-  for(const sgn of [-1,1]){const p=at(sgn*(h+G.post/2),0);out.push({x:p.x,z:p.z,w:G.post*.7,d:G.post*.7,id:g.id+'-post'});}
+  /* the posts are part of the tunnel wall's raster (corners.ts: the corridor narrows to the gate's opening at the mouth): no pocket */
   for(const sgn of [-1,1])for(const e of [-.35,.35]){const p=at(sgn*G.turnstile.off,e);out.push({x:p.x,z:p.z,w:.5,d:.5,id:g.id+'-turnstile'});}}
  return out;}

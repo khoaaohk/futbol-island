@@ -119,5 +119,7 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
 export function s2CornerColliders():Collider[]{const P=s2Params(),K=P.corner,Cd=cornerDeltas(),out:Collider[]=[];
  for(const q of s2Corners()){const wU=cornerWallU(q);
   for(const r of cornerRaster(q,(u,_t,x,z)=>u>-.05&&u<Cd.lowerBack&&!inCornerCorridor(q,x,z,K.vomHalf),'in'))out.push({...r,id:'lower-corner-'+q.id});
-  for(const r of cornerRaster(q,(u,_t,x,z)=>u>Cd.outerStart&&u<wU&&!inCornerCorridor(q,x,z,K.tunnelHalf),'in'))out.push({...r,id:'outer-corner-'+q.id});}
+  const A=cornerAxis(q),G=P.gates.find(g=>g.corner&&g.corner[0]===q.sx&&g.corner[1]===q.sz),open=(G?.width??10)/2;
+  /* the gate's posts stand in the mouth (the last P.gate.post + .3 m): there the corridor is the gate's clear opening, so posts + wall are one solid */
+  for(const r of cornerRaster(q,(u,_t,x,z)=>u>Cd.outerStart&&u<wU+.6&&!inCornerCorridor(q,x,z,(x-A.x)*A.nx+(z-A.z)*A.nz>-(P.gate.post+.3)?open:K.tunnelHalf),'in'))out.push({...r,id:'outer-corner-'+q.id});}
  return out;}

@@ -24,14 +24,15 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
 ok(WP.STADIUM2===true&&WP.STADIUM.x===Land.S2_STADIUM.x&&WP.STADIUM.z===Land.S2_STADIUM.z,'STADIUM switched to the contract centre');
 const P=L.s2Params(),F=S2F.S2_FLIGHT;
 for(const [id,D] of [['east',F.ew],['north',F.ns]]){const s=L.sideById(id),d=L.sideDepths(s);
- ok(D.inner===s.inner&&D.lowerBack===d.lowerBack&&D.upperFront===d.upperFront&&D.roofFront===d.roofFront&&D.wall===s.wall&&D.span===s.span,'S2_FLIGHT '+id+' = layout');}
-ok(F.base===P.baseY&&F.lowerTop===P.lower.rows*P.lower.rise&&F.soffit===P.upper.soffit&&F.trussTop===P.roof.trussTop&&F.roofUnder<=P.roof.y&&F.roofTop>=P.roof.y+P.roof.thick,'heights = layout');
+ ok(D.inner===s.inner&&D.lowerBack===d.lowerBack&&D.upperFront===d.upperFront&&D.wall===s.wall&&D.span===s.span,'S2_FLIGHT '+id+' = layout');}
+ok(F.base===P.baseY&&F.lowerTop===P.lower.rows*P.lower.rise&&F.soffit===P.upper.soffit&&F.outerTop===P.outer.top&&P.roof===undefined,'heights = layout (stadium-shape: no roof; the rim is the top)');
+const PTm=load(path.join(base,'lib/town/stadium2/parts.ts'));ok(F.mast.x===PTm.S2_MAST.x&&F.mast.z===PTm.S2_MAST.z&&F.screen.z===PTm.S2_SCREEN.d,'masts + screen = parts.ts');
 // 2. flights
 const solids=FL.stadiumFlightSolids(),R=FL.FLIGHT_BODY.r,H=FL.FLIGHT_BODY.h;
-ok(solids.length===16&&solids.every(q=>q.y1<=F.base+F.trussTop+1e-9),'16 new-bowl solids, none above the trusses');
-const inside=(x,y,z,r,h)=>solids.find(q=>y<q.y1&&y+h>q.y0&&Math.abs(x-q.x)<q.hw+r&&Math.abs(z-q.z)<q.hd+r);
+ok(solids.length===12+4*5*3+1+8&&solids.every(q=>q.y1<=F.base+Math.max(F.outerTop,F.screen.top,F.mast.top)+1e-9),'stadium-shape: 12 straight + 60 corner-facet solids + the screen + 4 masts with heads, none above the screen / mast tops');
+const inside=(x,y,z,r,h)=>solids.find(q=>{if(!(y<q.y1&&y+h>q.y0))return false;const dx=x-q.x,dz=z-q.z;if(q.round)return Math.hypot(dx,dz)<q.hw+r;const lx=dx*q.c+dz*q.s,lz=-dx*q.s+dz*q.c;return Math.abs(lx)<q.hw+r&&Math.abs(lz)<q.hd+r;});/* stadium-shape: oriented (corner facets) and round (masts) solids */
 const C=WP.STADIUM,CRUISE=28,DT=1/30,CAM=[18,23,30];
-const standTop=(x,z)=>{const dx=Math.abs(x-C.x),dz=Math.abs(z-C.z);if(dx>F.ew.wall+R||dz>F.ns.wall+R)return -Infinity;if(dx<F.ew.roofFront-R&&dz<F.ns.roofFront-R)return -Infinity;return F.base+F.trussTop;};
+const standTop=(x,z)=>{const dx=Math.abs(x-C.x),dz=Math.abs(z-C.z);if(!L.inS2Bowl(x,z,-R))return -Infinity;if(dx<F.ew.upperFront-R&&dz<F.ns.upperFront-R){const q=L.cornerOf(x,z);if(!q||L.cornerRing(q,x,z).u<F.ew.upperFront-F.ew.inner-R)return -Infinity;}return F.base+F.outerTop;};/* stadium-shape: the stands (straight + corners) up to the rim */
 let minClear=Infinity,maxH=0,worst='';
 function fly(x0,z0,x1,z1,speed,h0=CRUISE,label=''){const lift=SI.createSummitFlightLift(),len=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/len,uz=(z1-z0)/len;
  let x=x0,z=z0,h=h0,t=0;
@@ -46,9 +47,9 @@ for(const sp of [20,40]){
  const ex=F.ew.wall+5,ez=F.ns.wall+5;
  for(const [ax,az,bx,bz,l] of [[-ex,-far,-ex,far,'west side'],[ex,-far,ex,far,'east side'],[-far,-ez,far,-ez,'north side'],[-far,ez,far,ez,'south side'],
   [-far,-far*1.24,far,far*1.24,'diag 1'],[-far,far*1.24,far,-far*1.24,'diag 2']]){fly(C.x+ax,C.z+az,C.x+bx,C.z+bz,sp,CRUISE,l+'@'+sp);lines++;}
- for(const g of [[-F.ew.wall,-79.25],[F.ew.wall,-79.25],[-F.ew.wall,79.25],[F.ew.wall,79.25]]){const gx=C.x+g[0],gz=C.z+g[1],ox=Math.sign(g[0]),oz=Math.sign(g[1]);
-  fly(gx+ox*far,gz+oz*far*.3,gx-ox*far,gz-oz*far*.3,sp,CRUISE,'corner gate '+g+'@'+sp);lines++;}}
-ok(lines===2*(16+6+4)&&minClear>=3,'cruise lines (20 m/s and the 40 m/s boost) clear the trusses by >= 3 m (min '+minClear.toFixed(2)+' on '+worst+')');
+ for(const g of L.s2Gates().filter(q=>q.corner)){/* stadium-shape: in over each corner stand (its gate's axis) and out over the opposite one */
+  fly(g.x+g.outX*far,g.z+g.outZ*far,g.x-g.outX*far,g.z-g.outZ*far,sp,CRUISE,'corner '+g.id+'@'+sp);lines++;}}
+ok(lines===2*(16+6+4)&&minClear>=3,'cruise lines (20 m/s and the 40 m/s boost) clear the rim by >= 3 m (min '+minClear.toFixed(2)+' on '+worst+')');
 // stadium-join (Dec 10 2026): the land's new West station (roof) and the re-laid west railway (embankment, posts) under the cruise:
 // measured on the joined world (scripts/island-world-load.cjs, switch on); the cruise (Town INITIAL_FLIGHT_HEIGHT 28 m) clears both by >= 10 m.
 {const top=JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"const T=require(process.argv[3]+'/node_modules/three');require(process.argv[1]).loadIslandWorld(process.argv[3],{search:'?look=comic&lag_stadium2=1'}).then(e=>{e.scene.updateMatrixWorld(true);const B={station:[-410,-388,-75,-32],railWest:[-412,-395,-200,140]},top={station:0,railWest:0},v=new T.Vector3();e.scene.traverse(o=>{if(!o.isMesh||o.userData.s2Group)return;const p=o.geometry.getAttribute('position');if(!p)return;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);for(const k in B){const [x0,x1,z0,z1]=B[k];if(v.x>x0&&v.x<x1&&v.z>z0&&v.z<z1&&v.y<80&&v.y>top[k])top[k]=v.y;}}});process.stdout.write(JSON.stringify(top));})",path.join(base,'scripts/island-world-load.cjs'),'x',base],{maxBuffer:16<<20,encoding:'utf8'}));
@@ -59,7 +60,7 @@ for(const [px,pz] of [[0,0],[F.ew.inner-5,0],[-(F.ew.inner-5),0],[0,F.ns.inner-5
  // take-off from the pitch side: Town eases to summitCruiseHeight over 1.05 s, then flies at 20 m/s out over the nearest stand
  const top=SI.summitCruiseHeight(x,z,CRUISE),g=F.base;let h=g;for(let t=0;t<=1.05;t+=DT){const u=Math.min(1,t/1.05);h=g+(top-g)*u*u*(3-2*u);const q=inside(x,h,z,R,H);if(q)assert.fail('take-off at '+px+','+pz+' meets '+q.kind);}
  const out=px||pz?[Math.sign(px),Math.sign(pz)]:[1,0];fly(x,z,x+out[0]*250,z+out[1]*250,20,h,'out from '+px+','+pz);n++;}
-ok(maxH<F.base+F.trussTop+F.clear+12,'never soars: max feet '+maxH.toFixed(1)+' m');
+ok(maxH<F.base+F.screen.top+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+' m');
 // stadium-decks (Dec 11 2026): a take-off from the walkable decks (mid concourse, upper aisle: inside the stands' flight mass) is pushed out
 // to the bowl side by the bump's resolve (Town's flight step), stays under the roof's ceiling, and then flies out of the bowl clear
 {const fl=FL.createStadiumFlight(solids),keep=[minClear,worst];/* these low flights under the roof are not cruise clearances */
@@ -68,4 +69,4 @@ ok(maxH<F.base+F.trussTop+F.clear+12,'never soars: max feet '+maxH.toFixed(1)+' 
   for(let t=0;t<=1.05;t+=DT){const u=Math.min(1,t/1.05),was=h;h=g+(top-g)*u*u*(3-2*u);h=Math.min(h,Math.max(was,FL.roofCeiling(p.x,p.z,was)));fl.resolve(p,p.x,p.z,h,v);}
   ok(!inside(p.x,h,p.z,R,H),s.id+' '+label+' take-off: clear of every solid after the push-out (at '+p.x.toFixed(1)+','+p.z.toFixed(1)+' feet '+h.toFixed(1)+')');
   const out=s.out*(s.axis==='x'?1:0);fly(p.x,p.z,p.x-out*60,p.z+.01,20,h,s.id+' '+label+' take-off, out over the pitch');n++;}}[minClear,worst]=keep;}
-console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.trussTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');
+console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.outerTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');

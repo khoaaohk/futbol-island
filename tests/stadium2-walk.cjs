@@ -37,6 +37,18 @@ function walk(from,steer,secs,o=obs){const p={x:from[0],z:from[1]},v={x:0,z:0};l
 const W=(s,d,a)=>{const q=L.s2World(s,d,a,0);return [q.x,q.z];};
 ok('every gate both ways: dead-on on each lane and at +-35 degrees, on the touch-stick walker',()=>{
  for(const g of L.s2Gates()){const s=sideOf(g.side),lanes=g.passage?[0,-(g.width/2-1.2),g.width/2-1.2]:[0,-3.85,3.85],D=L.sideDepths(s);
+  if(g.corner){/* stadium-shape: a corner gate = a tunnel on the gate's own axis (out / along, world) into the ground concourse ring, then the
+     vomitory to the pitch: every lane in + out of the tunnel, +-35 degrees at the mouth, and the vomitory both ways */
+   const q=L.s2Corners().find(c=>c.sx===g.corner[0]&&c.sz===g.corner[1]),G=(d,a)=>[g.x+g.outX*d+g.alongX*a,g.z+g.outZ*d+g.alongZ*a];
+   const [rE,rN]=L.cornerDU(q,19),A=L.cornerAxis(q),ring=L.cornerXZ(q,A.tMid,rE,rN),ringD=(ring.x-g.x)*g.outX+(ring.z-g.z)*g.outZ;
+   for(const lane of lanes)for(const [d0,d1,label] of [[8,ringD,'in'],[ringD,8,'out']]){const from=G(d0,lane),to=G(d1,lane),dir=[to[0]-from[0],to[1]-from[1]];
+    const r=walk(from,p=>Math.hypot(to[0]-p.x,to[1]-p.z)<.6?null:dir,40);assert.ok(r.done,g.id+' lane '+lane+' '+label+': stopped at '+r.p.x.toFixed(1)+','+r.p.z.toFixed(1));}
+   for(const ang of [35,-35]){const t=Math.tan(ang*Math.PI/180),start=G(9,9*t),aim=G(0,0),dir=[aim[0]-start[0],aim[1]-start[1]];
+    const r=walk(start,p=>((p.x-g.x)*g.outX+(p.z-g.z)*g.outZ)<-4?null:dir,20);assert.ok(r.done,g.id+' at '+ang+' deg in: stopped at '+r.p.x.toFixed(1)+','+r.p.z.toFixed(1));}
+   const [pE,pN]=L.cornerDU(q,-4),pitch=L.cornerXZ(q,A.tMid,pE,pN);
+   for(const [a,b,label] of [[[ring.x,ring.z],[pitch.x,pitch.z],'vomitory down to the pitch'],[[pitch.x,pitch.z],[ring.x,ring.z],'vomitory up from the pitch']]){
+    const r=walk(a,p=>Math.hypot(b[0]-p.x,b[1]-p.z)<.8?null:[b[0]-p.x,b[1]-p.z],40);assert.ok(r.done,g.id+' '+label+': stopped at '+r.p.x.toFixed(1)+','+r.p.z.toFixed(1));}
+   continue;}
   // inside target: a passage leads to the pitch side; a corner gate to the open corner
   const inD=g.passage?s.inner-2:s.wall-8;/* stadium-join: on the real world the kept pitch-side boards stand ~4 m inside the stand line (walked round at their gaps): the passage target is the pitch-side walk in front of them */
   for(const lane of lanes)for(const [d0,d1,label] of [[s.wall+8,inD,'in'],[inD,s.wall+8,'out']]){
@@ -52,12 +64,12 @@ ok('the whole outside of the perimeter, walked round (4 m out), never stuck',()=
  // stadium-join: on the real land the terrace's rounded south-west corner (r 45) passes ~2 m off the bowl's square corner: each corner
  // is rounded close (1 m off it, diagonally) instead of walked square 4 m out (that point is off the terrace, behind its edge rail)
  loop([[f.maxX-6,f.minZ-m],[f.maxX+1,f.minZ-1],[f.maxX+m,f.minZ+6],[f.maxX+m,f.maxZ-6],[f.maxX+1,f.maxZ+1],[f.maxX-6,f.maxZ+m],[f.minX+6,f.maxZ+m],[f.minX-1,f.maxZ+1],[f.minX-m,f.maxZ-6],[f.minX-m,f.minZ+6],[f.minX-1,f.minZ-1],[f.minX+6,f.minZ-m]],'outside');});
-ok('the whole inside: the ground concourse ring under the stands and through the four open corners, never stuck',()=>{
- const e=sideOf('east'),no=sideOf('north'),De=L.sideDepths(e),Dn=L.sideDepths(no),x=(De.lowerBack+De.outerStart)/2,z=(Dn.lowerBack+Dn.outerStart)/2,c=P.centre;
- loop([[c.x+x,c.z-z],[c.x+x,c.z+z],[c.x-x,c.z+z],[c.x-x,c.z-z]],'inside ring');});
+ok('the whole inside: the ground concourse ring under the stands and round the four corner stands (stadium-shape), never stuck',()=>{
+ const pts=[];for(const id of ['ne','se','sw','nw']){const q=L.s2Corners().find(c=>c.id===id),[dE,dN]=L.cornerDU(q,19),ts=q.sx*q.sz<0?[1,.75,.5,.25,0]:[0,.25,.5,.75,1];for(const t of ts){const p=L.cornerXZ(q,t,dE,dN);pts.push([p.x,p.z]);}}
+ loop(pts,'inside ring');});
 ok('closed perimeter: from outside the pitch is reached through ANY one gate alone, and NOT at all with every gate plugged; every gate reached from the forecourt',()=>{
  const f=L.s2Footprint(),m=12,step=.5,x0=f.minX-m,z0=f.minZ-m,nx=Math.ceil((f.maxX-f.minX+2*m)/step),nz=Math.ceil((f.maxZ-f.minZ+2*m)/step);
- const plugs=L.s2Gates().map(g=>{const s=sideOf(g.side),b=L.worldBox(s,s.wall-6,s.wall+2,g.a-g.width/2-1,g.a+g.width/2+1,0,1);return {id:g.id,o:{x:b.x,z:b.z,w:b.w,d:b.d}};});
+ const plugs=L.s2Gates().map(g=>{if(g.corner)return {id:g.id,o:{x:g.x-g.outX*4,z:g.z-g.outZ*4,w:15,d:15}};/* stadium-shape: the tunnel's mouth section */const s=sideOf(g.side),b=L.worldBox(s,s.wall-6,s.wall+2,g.a-g.width/2-1,g.a+g.width/2+1,0,1);return {id:g.id,o:{x:b.x,z:b.z,w:b.w,d:b.d}};});
  const flood=extra=>{const all=[...obs,...extra],free=new Uint8Array(nx*nz),seen=new Uint8Array(nx*nz);
   for(let i=0;i<nx;i++)for(let k=0;k<nz;k++){const x=x0+i*step,z=z0+k*step;free[i*nz+k]=all.some(o=>S.insideObstacle(x,z,o,R))?0:1;}
   const si=Math.round((f.maxX+6-x0)/step),sk=Math.round((P.centre.z-z0)/step);/* stadium-join: the flood starts on the Main Entrance plaza (the grid's corner is off the real terrace) */
@@ -110,13 +122,17 @@ function flood(extraObs=[],extraProps=[]){const og=grid([...WORLD.obs,...extraOb
  const seen=new Map(),key=(x,z,h)=>Math.round(x/st)+':'+Math.round(z/st)+':'+Math.round(h*10),falls=[],q=[];
  const push=(x,z,h)=>{const k=key(x,z,h);if(seen.has(k))return;seen.set(k,{x,z,h});q.push([x,z,h]);};/* seeds: inside the Main Entrance and the West Gate passages (the two long stands' bands are flooded: |x - centre| >= 38) */
  for(const g of L.s2Gates().filter(x=>x.passage))push(Math.round((g.x-g.outX*12)/st)*st,Math.round(g.z/st)*st,B);
- while(q.length){const [x,z,h]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const nx=x+dx,nz=z+dz;if(nx<f.minX+.7||nx>f.maxX-.7||Math.abs(nx-P.centre.x)<38||Math.abs(nz-P.centre.z)>70)continue;
+ while(q.length){const [x,z,h]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const nx=x+dx,nz=z+dz;if(nx<f.minX+.7||nx>f.maxX-.7||Math.abs(nx-P.centre.x)<38&&Math.abs(nz-P.centre.z)<56||!L.inS2Bowl(nx,nz,.7))continue;/* stadium-shape: the whole ring (all four sides + the corners), never the pitch */
   const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;/* the walker's height follows its centre in small steps: the walls are tested at the new floor too */if(blocked(nx,nz,h,Math.max(h,nh)))continue;if(h-nh>1){falls.push({x:nx,z:nz,from:h-B,to:nh-B});continue;}push(nx,nz,nh);}}
  const levels={mid:0,aisle:0,other:0};for(const v of seen.values()){const l=v.h-B;if(Math.abs(l-P.concourse.top)<.05)levels.mid++;else if(Math.abs(l-L.upperRowTop(0))<.05)levels.aisle++;else if(l>1.05&&l<P.concourse.top-.05||l>P.concourse.top+.05&&l<L.upperRowTop(0)-.05)levels.other++;}
  return {levels,falls,seen};}
 ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO walk-off edge anywhere up there (0 falls); with the stairs plugged nothing above the ground is reached; with the vomitories plugged the aisle is not',()=>{
  const all=flood();console.log('     reached: mid '+all.levels.mid+' cells, aisle '+all.levels.aisle+', on stairs '+all.levels.other+'; falls '+all.falls.length);
  assert.equal(all.falls.length,0,'walk-off edges: '+JSON.stringify(all.falls.slice(0,4)));assert.ok(all.levels.mid>8000&&all.levels.aisle>1500,'both levels reached');
+ /* stadium-shape: the FULL mid ring and the aisle ring: every side and every corner (its t = .5) reached at both levels */
+ const hit2=(x,z,h)=>[...all.seen.values()].some(v=>Math.abs(v.h-B-h)<.05&&Math.hypot(v.x-x,v.z-z)<1.2);
+ for(const q of L.s2Corners()){const C=L.cornerDeltas();for(const [u,h,lv] of [[(C.lowerBack+C.outerStart)/2,P.concourse.top,'mid'],[C.upperFront+1.5,L.upperRowTop(0),'aisle']]){const [dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,.5,dE,dN);assert.ok(hit2(p.x,p.z,h),'corner '+q.id+' '+lv+' reached');}}
+ for(const s of P.sides){const D=L.sideDepths(s),m=L.s2World(s,(D.lowerBack+D.outerStart)/2,0,0);assert.ok(hit2(m.x,m.z,P.concourse.top),s.id+' mid reached (the ring)');}
  for(const s of L.deckSides()){const F=L.deckFrame(s);assert.ok([...all.seen.values()].some(v=>Math.abs(v.h-B-F.aisleH)<.05&&Math.hypot(v.x-at(s,F.aisleBack-1,0).x,v.z-at(s,F.aisleBack-1,0).z)<1),s.id+' aisle reached');}
  const plugAt=(s,d0,d1,a0,a1)=>{const b=L.worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500};};
  const stairs=L.deckSides().map(s=>{const S=L.deckFrame(s).stair;return plugAt(s,S.d0-1,S.d1,S.a0,S.t0+1);});
@@ -125,7 +141,7 @@ ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO
  const noV=flood([],voms);assert.ok(noV.levels.mid>8000&&noV.levels.aisle===0,'vomitories plugged: mid yes, aisle no '+JSON.stringify(noV.levels));});
 ok('decks: no walk pockets between the rails of one level or between the treads / landings and the bowl\'s colliders (0.2 .. 0.64 m)',()=>{
  const D=L.s2Decks(),bad=[];const gap=(a,b)=>Math.hypot(Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),Math.max(0,Math.abs(a.z-b.z)-(a.d+b.d)/2));
- const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(sameBand(a,b)&&g>.2&&g<.64)bad.push([a.id,b.id,g]);}
+ const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(a.id===b.id&&a.id.startsWith('corner-'))continue;/* stadium-shape: one raster line (its strips: continuous by construction, the flood above proves no walk-off) */if(sameBand(a,b)&&g>.2&&g<.64)bad.push([a.id,b.id,g]);}
  for(const t of D.surfaces)for(const c of own){const g=gap(t,c);if(g>.2&&g<.64)bad.push([t.id,'collider',g]);}
  assert.equal(bad.length,0,JSON.stringify(bad.slice(0,4)));});
 ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never inside a drawn piece along the routes (the side\'s tall mesh drops out as mount.ts does); occlusion reported',()=>{

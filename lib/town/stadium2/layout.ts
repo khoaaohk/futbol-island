@@ -98,7 +98,7 @@ export const S2_PARAMS={
   vomitories and hang-out spots stay on `stairs` */sides:['east','west','north','south'] as readonly SideId[],stairs:['east','west'] as readonly SideId[],stair:{width:4.5,flat:1,rise:.25,tread:.35,landing:3.5},
   vom:{at:[-30,30] as readonly number[],width:4,treads:15,tread:.35,lead:1.25},aisle:{depth:3,parapet:1},rail:{t:.2,h:1.1,below:.6},
   spots:[{side:'east',a:12,npc:'stadium-coach-mireille'},{side:'east',a:-12,npc:'stadium-coach-nkechi'},{side:'east',a:42,npc:'stadium-coach-gustavo'}] as readonly {side:SideId;a:number;npc:string}[],
-  budget:{tris:9000,draws:0}},
+  budget:{tris:5000,draws:0}},
 };
 export type S2Params=typeof S2_PARAMS;
 let P:S2Params=S2_PARAMS;
@@ -193,14 +193,18 @@ const fields=new Map<string,{P:S2Params;f:Float64Array;nx:number;nz:number}>();
 function cornerField(q:CornerQ,step:number){const key=q.id+'|'+step,c0=fields.get(key);if(c0&&c0.P===P)return c0;const k=kit(q),dx=.4,nx=Math.floor((k.wE+1-k.cx)/dx)+1,ns=Math.ceil((k.wN+1-k.cz)/step),nz=ns*3,f=new Float64Array(nx*nz*2);
  for(let j=0;j<ns;j++){const za=k.cz+j*step,zb=Math.min(k.wN+1,za+step),zs=[za+.01,(za+zb)/2,zb-.01];for(let m=0;m<3;m++)for(let i=0;i<nx;i++){const X=P.centre.x+q.sx*(k.cx+i*dx),Z=P.centre.z+q.sz*zs[m],r=cornerRing(q,X,Z),o=((j*3+m)*nx+i)*2;f[o]=r.u;f[o+1]=r.t;}}
  const v={P,f,nx,nz};fields.set(key,v);return v;}
-export function cornerRaster(q:CornerQ,inside:(u:number,t:number,x:number,z:number)=>boolean,mode:'in'|'any',step=.75):{x:number;z:number;w:number;d:number}[]{
+export function cornerRaster(q:CornerQ,inside:(u:number,t:number,x:number,z:number)=>boolean,mode:'in'|'any',step=.75,thin=false):{x:number;z:number;w:number;d:number}[]{
  const {cx,cz,wE,wN}=kit(q),c=P.centre,dx=.4,x0=cx,x1=wE+1,z0=cz,z1=wN+1,strips:{a:number;b:number;runs:[number,number][]}[]=[],F=cornerField(q,step);let j=-1;
  for(let za=z0;za<z1-1e-9;za+=step){j++;const zb=Math.min(z1,za+step),zs=[za+.01,(za+zb)/2,zb-.01];const runs:[number,number][]=[];let open:number|null=null;
   for(let i=0,lx=x0;i<F.nx;i++,lx=x0+i*dx){const hits=zs.map((lz,m)=>{const X=c.x+q.sx*(lx),Z=c.z+q.sz*lz,o=((j*3+m)*F.nx+i)*2;return inside(F.f[o],F.f[o+1],X,Z);}),on=mode==='in'?hits.every(Boolean):hits.some(Boolean);
    if(on&&open===null)open=lx;if(!on&&open!==null){runs.push([open,lx-dx]);open=null;}}
   if(open!==null)runs.push([open,x1]);
   // 'in' boxes stop half a sample short at their ends; 'any' boxes reach half a sample past them
-  const pad=mode==='in'?0:dx;strips.push({a:za,b:zb,runs:runs.map(([p,r])=>[Math.max(x0,p-pad),r+pad] as [number,number]).filter(([p,r])=>r-p>1e-6)});}
+  const pad=mode==='in'?0:thin?dx/2:dx;/* thin (rails): the hit samples only (.4 m apart: under a walker's .64 m) */strips.push({a:za,b:zb,runs:runs.map(([p,r])=>[Math.max(x0,p-pad),r+pad] as [number,number]).filter(([p,r])=>r-p>1e-6)});}
+ // thin (rails): a run that does not touch the previous strip's nearest run is stretched to meet it (no diagonal gap a walker could find)
+ if(thin)for(let i=1;i<strips.length;i++)for(const r of strips[i].runs){const prev=strips[i-1].runs;if(!prev.length)continue;
+  const near=prev.reduce((b,p)=>Math.min(Math.abs(p[0]-r[1]),Math.abs(p[1]-r[0]))<Math.min(Math.abs(b[0]-r[1]),Math.abs(b[1]-r[0]))?p:b);
+  if(near[1]<r[0])r[0]=near[1];else if(near[0]>r[1])r[1]=near[0];}
  // merge consecutive strips with the same number of runs whose ends move < .3 m
  const out:{x:number;z:number;w:number;d:number}[]=[];let cur:{a:number;b:number;runs:[number,number][]}|null=null;
  const flush=()=>{if(!cur)return;for(const [p,r] of cur.runs){const X0=c.x+q.sx*p,X1=c.x+q.sx*r,Z0=c.z+q.sz*cur.a,Z1=c.z+q.sz*cur.b;
@@ -309,11 +313,11 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   const band=(lo:number,hi:number)=>({floor:B+lo+.2,top:B+hi}),line=(u0:number,w:number)=>(u:number)=>u>u0-w&&u<u0+w;
   for(const q of s2Corners()){const id='corner-'+q.id;
    for(const r of cornerRaster(q,u=>u>C.lowerBack-.2&&u<C.outerStart+.2,'any'))canopies.push({...r,id:id+'-mid',height:B+mid});
-   for(const r of cornerRaster(q,line(C.lowerBack+R.t/2,.2),'any'))rails.push({...r,id:id+'-parapet',...band(mid-R.below-.2,mid+R.h)});
-   for(const r of cornerRaster(q,line(C.outerStart-R.t/2,.2),'any'))rails.push({...r,id:id+'-mid-back',...band(mid-R.below-.2,mid+WALL_OCC)});
+   for(const r of cornerRaster(q,line(C.lowerBack+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-parapet',...band(mid-R.below-.2,mid+R.h)});
+   for(const r of cornerRaster(q,line(C.outerStart-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-mid-back',...band(mid-R.below-.2,mid+WALL_OCC)});
    for(const r of cornerRaster(q,u=>u>C.upperFront-.2&&u<aisleU+.2,'any'))canopies.push({...r,id:id+'-aisle',height:B+aisleH});
-   for(const r of cornerRaster(q,line(C.upperFront+R.t/2,.2),'any'))rails.push({...r,id:id+'-aisle-front',...band(aisleH-R.below-.2,aisleH+R.h)});
-   for(const r of cornerRaster(q,line(aisleU-R.t/2,.2),'any'))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});}}
+   for(const r of cornerRaster(q,line(C.upperFront+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-front',...band(aisleH-R.below-.2,aisleH+R.h)});
+   for(const r of cornerRaster(q,line(aisleU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});}}
  return {surfaces,canopies,rails};}
 /** The hang-out bench line (d of the benches' front edge) and the NPC's standing point on the mid concourse (world, with its floor). */
 export const deckBenchD=(s:S2Side)=>sideDepths(s).lowerBack+4;

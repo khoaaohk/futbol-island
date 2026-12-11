@@ -22,8 +22,9 @@ export const S2_FLIGHT={base:4.2,
 export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z),m=FLIGHT_BODY.r+2;
  const top=F.base+F.outerTop+F.clear,ox=Math.max(0,dx-F.ew.wall-m),oz=Math.max(0,dz-F.ns.wall-m),o=Math.hypot(ox,oz);
  // the screen and the masts: their own hold near them (a flyer at the rim's hold would meet them)
- let extra=-Infinity;const sz=z-STADIUM.z-F.screen.z;if(Math.abs(x-STADIUM.x)<F.screen.hw+m+4&&Math.abs(sz)<m+6)extra=F.base+F.screen.top+F.clear;
- if(Math.hypot(dx-F.mast.x,dz-F.mast.z)<F.mast.head+m+4)extra=Math.max(extra,F.base+F.mast.top+F.clear);
+ let extra=-Infinity;const sz=Math.abs(z-STADIUM.z-F.screen.z),sx=Math.abs(x-STADIUM.x)-F.screen.hw-m,sd=Math.hypot(Math.max(0,sx),Math.max(0,sz-m));// a ramp up to the screen's hold, like the bowl's own
+ if(sd<F.ramp)extra=F.base+F.screen.top+F.clear-F.rampGrade*2*Math.max(0,sd-4);
+ {const md=Math.hypot(dx-F.mast.x,dz-F.mast.z)-F.mast.head-m;if(md<F.ramp)extra=Math.max(extra,F.base+F.mast.top+F.clear-F.rampGrade*2*Math.max(0,md-4));}
  if(o>0)return Math.max(extra,o>F.ramp?-Infinity:top-F.rampGrade*o);// the approach ramp: already climbing before the outer wall
  if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return Math.max(extra,top-F.cone*Math.min(F.ew.upperFront-dx,F.ns.upperFront-dz));// the open bowl: a cone down to the pitch
  return Math.max(extra,top);}
