@@ -15,6 +15,8 @@ import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
 import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,type SideId} from './layout';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
+export {installStadium2Flight} from './flight';
+export {parkStadium2Cast} from './cast';
 export * as layout from './layout';
 
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// the chunk batch's baked light (as the old roofs: undersides, tops, sides)

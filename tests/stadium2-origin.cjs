@@ -22,6 +22,8 @@ const IMPORTERS={
  'lib/town/exploreZones.ts':'S (Visit the stadium tick)',
  'lib/town/fieldLighting.ts':'S (floodlight pool on the new pitch)',
  'lib/town/mapLayout.ts':'F (pin = S2 arrival; WEST BEACH / PLAZA labels on STADIUM_OLD.z)',
+ 'lib/town/stadium2/cast.ts':'F (lazy: parks the cast for the new bowl at mount)',
+ 'lib/town/stadium2/flight.ts':'F (lazy: new-bowl flight solids, lift envelope, roof ceiling)',
  'lib/town/stadiumBalls.ts':'F (13 balls hidden with the switch, ids/state kept)',
  'lib/town/stadiumComic.ts':'S (bowl dress: built then removed with the old stands)',
  'lib/town/stadiumCrowd.ts':'S (crowd on the switched seat table, F7 view gate)',
@@ -71,7 +73,7 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  ok(V.STADIUM_VENUE.x===-205&&V.STADIUM_VENUE.z===-30&&Q.ROWS===10&&Q.ROW_DEPTH===1.3&&Q.SCREEN.y>16&&Q.SCREEN.y<17,'OFF: venue, rows, screen today');
  ok(LG.inBowl(-205,-30)&&!B.stadiumBallHidden('stadium-gate')&&SH.STADIUM_SHOP_X===-205,'OFF: heat area, balls, shops today');
  ok(PB.pocketBridgesNow()===null||PB.pocketBridgesNow().length===383,'OFF: every pocket bridge');}
-{const {Land,load}=graph(true),W=load('westParkLayout'),V=load('venues'),Q=load('stadiumSeats'),LG=load('stadiumLag'),EZ=load('exploreZones'),B=load('stadiumBalls'),SH=load('stadiumShops'),N=load('stadiumNpcs'),PB=load('pocketBridges');
+{const {Land,load}=graph(true),W=load('westParkLayout'),V=load('venues'),Q=load('stadiumSeats'),LG=load('stadiumLag'),EZ=load('exploreZones'),B=load('stadiumBalls'),SH=load('stadiumShops'),N=load('stadiumNpcs'),PB=load('pocketBridges'),CA=load('stadium2/cast');CA.parkStadium2Cast();
  ok(W.STADIUM2===true&&W.STADIUM.x===Land.S2_STADIUM.x&&W.STADIUM.z===Land.S2_STADIUM.z&&W.STADIUM.bowlW===165&&W.STADIUM.bowlL===205,'ON: STADIUM = contract centre / bowl');
  ok(W.STADIUM_GATE.x===-205&&W.STADIUM_GATE.z===-53.5&&W.STADIUM_ARRIVAL.x===Land.S2_ARRIVAL.x&&W.STADIUM_ARRIVAL.z===Land.S2_ARRIVAL.z,'ON: gate = Main Entrance, arrival = S2_ARRIVAL');
  ok(W.BOWL_RING.x===-205&&W.STADIUM_PLAZA.minZ===-52,'ON: the park frame (ring, plaza) stays');
@@ -81,7 +83,7 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  ok(EZ&&W.inStadiumFootprint(-300,-53.5,-4)&&!W.inStadiumFootprint(-160,-53.5,-4),'ON: explore tick at the far side of the pitch, not on the forecourt');
  ok(B.STADIUM_BALL_IDS.length===13&&B.STADIUM_BALL_IDS.every(B.stadiumBallHidden),'ON: the 13 hunt balls hidden (ids kept)');
  const sx=SH.stadiumVendingSpot();ok(sx.z>-3.5&&sx.z<0&&sx.x>-165&&sx.x<-135,'ON: vending on the forecourt south edge, clear of Store 2 ('+sx.x+','+sx.z+')');
- ok(N.S2_NPC_PARKED.length>0&&N.S2_NPC_PARKED.includes('stadium-guide-beatrix')&&N.S2_NPC_PARKED.length<=N.S2_NPC_PARK.length,'ON: '+N.S2_NPC_PARKED.length+' cast parked on '+N.S2_NPC_PARK.length+' forecourt spots');
- for(const [id,r] of Object.entries(N.STADIUM_NPC_ROUTES))for(const p of r)ok(N.s2NpcGroundOk(p.x,p.z),'ON: route '+id+' on walkable ground');
+ ok(CA.S2_NPC_PARKED.length>0&&CA.S2_NPC_PARKED.includes('stadium-guide-beatrix')&&CA.S2_NPC_PARKED.length<=CA.S2_NPC_PARK.length,'ON: '+CA.S2_NPC_PARKED.length+' cast parked on '+CA.S2_NPC_PARK.length+' forecourt spots');
+ for(const [id,r] of Object.entries(N.STADIUM_NPC_ROUTES))for(const p of r)ok(CA.s2NpcGroundOk(p.x,p.z),'ON: route '+id+' on walkable ground');
  const rows=PB.pocketBridgesNow();ok(rows===null||rows.length===383-41,'ON: 41 old-bowl pocket bridges dropped');}
 console.log('stadium2-origin: '+n+' ok ('+found.length+' importers pinned)');

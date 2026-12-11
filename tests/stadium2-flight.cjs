@@ -18,11 +18,11 @@ function load(file){for(const c of [file,file+'.ts',file+'.tsx'])if(fs.existsSyn
  return m.exports;}
 const town=f=>path.join(base,'lib/town',f);
 const Land=load(town('stadium2Land'));Land.forceStadium2(true);
-const WP=load(town('westParkLayout')),FL=load(town('stadiumFlight')),SI=load(town('summitIsle')),L=load(town('stadium2/layout'));
+const WP=load(town('westParkLayout')),FL=load(town('stadiumFlight')),SI=load(town('summitIsle')),L=load(town('stadium2/layout')),S2F=load(town('stadium2/flight'));S2F.installStadium2Flight();
 let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
 // 1. pins
 ok(WP.STADIUM2===true&&WP.STADIUM.x===Land.S2_STADIUM.x&&WP.STADIUM.z===Land.S2_STADIUM.z,'STADIUM switched to the contract centre');
-const P=L.s2Params(),F=FL.S2_FLIGHT;
+const P=L.s2Params(),F=S2F.S2_FLIGHT;
 for(const [id,D] of [['east',F.ew],['north',F.ns]]){const s=L.sideById(id),d=L.sideDepths(s);
  ok(D.inner===s.inner&&D.lowerBack===d.lowerBack&&D.upperFront===d.upperFront&&D.roofFront===d.roofFront&&D.wall===s.wall&&D.span===s.span,'S2_FLIGHT '+id+' = layout');}
 ok(F.base===P.baseY&&F.lowerTop===P.lower.rows*P.lower.rise&&F.soffit===P.upper.soffit&&F.trussTop===P.roof.trussTop&&F.roofUnder<=P.roof.y&&F.roofTop>=P.roof.y+P.roof.thick,'heights = layout');
