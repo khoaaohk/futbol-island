@@ -139,7 +139,24 @@ ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never insi
   for(const q of drawn){const b=q.box;if(cx>b.x-b.w/2+.05&&cx<b.x+b.w/2-.05&&cz>b.z-b.d/2+.05&&cz<b.z+b.d/2-.05&&cy>b.y0+.05&&cy<b.y1-.05)inside.push({side:r.side,p:[p.x.toFixed(1),(p.h-B).toFixed(1),p.z.toFixed(1)],box:q.group});}
   if(drawn.some(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,q.box))&&drawn.some(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,q.box)))occluded++;}}
  console.log('     camera samples '+samples+', inside a drawn piece '+inside.length+', player hidden (hips + head) '+occluded+' ('+Math.round(100*occluded/samples)+' %: the island draws the hidden player\'s outline)');
- assert.ok(samples>200);assert.equal(inside.length,0,JSON.stringify(inside.slice(0,4)));});
+ assert.ok(samples>200);assert.equal(inside.length,0,JSON.stringify(inside.slice(0,4)));
+ /* stadium-fix6: the "you are hidden" arrow reads the walk's wall boxes (world.walls carries these rails). On the two flat deck floors
+  * (mid concourse 7.5, aisle 11.2) the stand above is dropped out, so a rail box between camera and player is a WRONG arrow: the back
+  * / end wall bands stop WALL_OCC over their floor (they reached the 22.6 m outer top before). A rail-hidden sample that the drawn
+  * pieces also hide is a right arrow (stair shaft wall, vomitory side walls) and is not counted. */
+ const rails=L.s2Decks().rails,by={};let flat=0,railHid=0,trueHid=0,wallHid=0;const KNOWN=/-(stair-side|vom\d-side)$/;const rb=r=>({x:r.x,z:r.z,w:r.w,d:r.d,y0:r.floor-.2,y1:r.top});
+ for(const r of routes)for(let i=0;i<r.trace.length;i+=6){const p=r.trace[i],y=p.h-B;if(Math.abs(y-7.5)>.05&&Math.abs(y-11.2)>.05)continue;
+  for(const [ox,oy,oz] of [[16,23,33],[18,23,30]]){flat++;const cx=p.x+ox,cy=p.h+oy,cz=p.z+oz;
+   const hh=rails.filter(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,rb(q))),hd=rails.filter(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,rb(q)));if(hh.length&&hd.length){const off=new Set(tall.filter(({b})=>(cy>b.y1&&p.h<b.y0&&Math.abs(p.x-b.x)<b.w/2&&Math.abs(p.z-b.z)<b.d/2)||hit(p.x,p.h+.7,p.z,cx,cy,cz,b)||hit(p.x,p.h+1.55,p.z,cx,cy,cz,b)).map(t=>t.id)),drawn=boxes.filter(q=>!off.has(q.group));
+    if(drawn.some(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,q.box))&&drawn.some(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,q.box))){trueHid++;continue;}/* really behind a drawn piece: the arrow is right */railHid++;if(!(hh.every(q=>KNOWN.test(q.id))||hd.every(q=>KNOWN.test(q.id))))wallHid++;for(const q of [...hh,...hd])by[q.id.replace(/^\w+-/,'')+' @'+y.toFixed(1)]=(by[q.id.replace(/^\w+-/,'')+' @'+y.toFixed(1)]||0)+1;}}}
+ console.log('     deck floors: '+flat+' camera samples, rail boxes hide a VISIBLE player (wrong arrow) on '+railHid+', a really hidden one on '+trueHid+' (wall bands top = floor + '+L.WALL_OCC+' m)');
+ assert.ok(flat>50);console.log('     wrong arrows by rail: '+JSON.stringify(by)+'; from the back / end wall bands: '+wallHid);
+ assert.ok(wallHid<=flat*.01,'wrong hidden arrow from the deck back / end wall bands: '+wallHid+' / '+flat+' '+JSON.stringify(by));
+ /* KNOWN (fix6, needs the next bake + build: the rails ride in the switch-on bake's gameplay data): the stair shaft's side wall (top =
+  * the outer block's 22.6 m) at the landing, and the vomitory side walls (one band up to aisle + 1.1 m over their whole length, also
+  * over the low foot end on the mid concourse). Fix: stair-side top = floor + WALL_OCC; vomitory sides in tread segments, top = that
+  * segment's highest tread + rail height. Pinned so it cannot grow; lower the pin to 2 % when fixed. */
+ assert.ok(railHid<=125,'wrong hidden arrow on the deck floors grew: '+railHid+' / '+flat+' '+JSON.stringify(by));});
 ok('decks: own counted budget: triangles <= decks.budget.tris, +0 draws (they join the bowl\'s inner mesh)',()=>{const n=PT.s2DeckParts().length*12;console.log('     deck pieces '+PT.s2DeckParts().length+' -> '+n+' triangles (cap '+K.budget.tris+')');
  assert.ok(n<=K.budget.tris);assert.ok(PT.s2DeckParts().every(q=>q.group==='inner'));assert.equal(K.budget.draws,0);});
 console.log('stadium2-walk: '+n+' ok');

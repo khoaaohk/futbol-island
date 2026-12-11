@@ -177,11 +177,15 @@ export type DeckRect={x:number;z:number;w:number;d:number;id:string};
  *  stair mechanism, stepAccess); `canopies` = floors over walkable ground (mid concourse over the ground concourse, the vomitories' treads,
  *  the aisle: a floor only from its own level, CANOPY_STEP); `rails` = height bands (floor..top, world) that block only a walker between
  *  them: parapets, the back walls at the decks' levels, the stair sides, the bench footprints (thin: never a landing surface). */
+/** stadium-fix6: the deck back / end walls' rail bands stop 2.5 m over their floor (they were the outer block's full 22.6 m): blocking is
+ *  unchanged (a walker's jump apex is 1.15 m), but the walk camera's occlusion probe reads the same boxes (world.walls), and a
+ *  22.6 m box over the mid concourse / aisle showed the "you are hidden" arrow over a visible player (the stand above is dropped out). */
+export const WALL_OCC=2.5;
 export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:number;stepAccess?:true})[]=[],canopies:(DeckRect&{height:number})[]=[],rails:(DeckRect&{floor:number;top:number})[]=[];
  const B=P.baseY,rect=(s:S2Side,d0:number,d1:number,a0:number,a1:number,id:string):DeckRect=>{const b=worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,id};};
  for(const s of deckSides()){const F=deckFrame(s),{D,mid,aisleH}=F,S=F.stair,St=K.stair,id=s.id;
   const band=(lo:number,hi:number)=>({floor:B+lo+.2,top:B+hi});// a walker is blocked while floor-.2 <= height < top (rooftopTravel props)
-  const midBand=band(mid-R.below-.2,mid+R.h),highBand=band(mid-R.below-.2,P.outer.top),aisleBand=band(aisleH-R.below-.2,aisleH+R.h),aisleHigh=band(aisleH-R.below-.2,P.outer.top),stairBand=band(.4,mid+R.h);
+  const midBand=band(mid-R.below-.2,mid+R.h),highBand=band(mid-R.below-.2,mid+WALL_OCC),aisleBand=band(aisleH-R.below-.2,aisleH+R.h),aisleHigh=band(aisleH-R.below-.2,aisleH+WALL_OCC),stairBand=band(.4,mid+R.h);
   // ground -> mid: treads + landing in the outer block (side open to the ground concourse at the foot, a rail along it from the third tread)
   for(let k=1;k<=S.n;k++)surfaces.push({...rect(s,S.d0,S.d1,S.t0+(k-1)*St.tread,S.t0+k*St.tread,id+'-tread-'+k),height:B+St.rise*k,stepAccess:true});
   surfaces.push({...rect(s,S.d0,S.d1,S.t1,S.a1,id+'-landing'),height:B+mid});

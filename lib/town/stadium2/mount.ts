@@ -129,18 +129,28 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  *  Leaving restores every mesh's own visibility at once (compiled and drawn before: no new program). Returns the per-frame step. */
 export const F1_KEEP=190;
 /** F1 counters (headless probes: window.__s2probe.f1): frames inside, chunk meshes hidden now, restores, per-updater skips while inside. */
-export const s2F1={inside:0,hidden:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
+export const s2F1={inside:0,hidden:0,extra:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
 let viewNow:()=>StadiumView=()=>'away';
 /** F1: true while the player is INSIDE the new bowl (the mounted one's view; s2World sets it). */
 const stadium2Inside=()=>viewNow()==='inside';
 function s2Skip(name:string):boolean{if(!stadium2Inside())return false;s2F1.skips[name]=(s2F1.skips[name]??0)+1;return true;}
+/** stadium-fix6: island-wide meshes that are not batched chunks but drew inside the bowl for nothing (iPhone pitch side: fishing posts
+ *  11.5k tris + the same again in the shadow pass, the old park orchard's fruit 5.7k (its update is skipped inside, so it froze shown),
+ *  the fishing floats 5.3k; every fishing spot is 176+ m out, every fruit 130+ m, behind 22 m walls). Hidden while inside, by name;
+ *  `F1_FAR_NAMES` (shore-water / catenary tiles) follow the chunks' rule (bounds wholly beyond F1_KEEP). Restored with the chunks. */
+export const F1_EXTRA_NAMES:readonly string[]=['fishing-posts','fishing-floats','stadium-orchard-fruit'];
+export const F1_FAR_NAMES:readonly string[]=['island-shore-water','train-catenary'];
+function beyondKeep(m:T.Mesh,c:{x:number;z:number},v:T.Vector3):boolean{if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;
+ v.copy(b.center).applyMatrix4(m.matrixWorld);return Math.hypot(v.x-c.x,v.z-c.z)-b.radius>F1_KEEP;}
 export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:()=>void):()=>boolean{
  const far:T.Mesh[]=[],was=new Map<T.Mesh,boolean>(),v=new T.Vector3();let hid=false;
- for(const m of meshes){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;v.copy(b.center).applyMatrix4(m.matrixWorld);
-  if(Math.hypot(v.x-c.x,v.z-c.z)-b.radius>F1_KEEP)far.push(m);}
+ for(const m of meshes)if(beyondKeep(m,c,v))far.push(m);
+ /* the extras are made after the world (Town: fishing, orchard), so they are looked up at each entry, from the chunks' scene root */
+ const extras=():T.Mesh[]=>{let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;const out:T.Mesh[]=[];if(!root)return out;
+  root.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;if(F1_EXTRA_NAMES.includes(m.name)||(F1_FAR_NAMES.includes(m.name)&&beyondKeep(m,c,v)))out.push(m);});return out;};
  return ()=>{const inside=stadium2Inside();if(inside!==hid){hid=inside;
-   if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;}
-   else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.restored++;restore();}}
+   if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;for(const m of extras())if(!was.has(m)){was.set(m,m.visible);m.visible=false;s2F1.extra++;}}
+   else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.extra=0;s2F1.restored++;restore();}}
   if(inside){s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
 
 /** stadium-join: the two shop fronts' bodies (S2 storeFronts contractMounts: 7 m bays, 0.6 m deep behind the face; the Club Shop faces

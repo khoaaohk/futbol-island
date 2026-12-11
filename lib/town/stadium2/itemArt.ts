@@ -58,7 +58,7 @@ export function createBallSpinner(asset:string,size:number){
  const row=new Int32Array(n).fill(-1),col=new Float32Array(n),shade=new Float32Array(n),spec=new Float32Array(n);
  const L=[-.45,.6,.66],Ll=Math.hypot(L[0],L[1],L[2]);L[0]/=Ll;L[1]/=Ll;L[2]/=Ll;const HV=[L[0],L[1],L[2]+1],Hl=Math.hypot(HV[0],HV[1],HV[2]);HV[0]/=Hl;HV[1]/=Hl;HV[2]/=Hl;/* half vector, viewer on +z */
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const nx=(x+.5-size/2)/r,ny=-(y+.5-size/2)/r,q=nx*nx+ny*ny;if(q>1)continue;const nz=Math.sqrt(1-q),i=y*size+x;
-  // the bake's direction convention (islandGear dirOf): dir=(-cos(ph) sin(th), cos(th), sin(ph) sin(th)); u=ph/2pi, v=th/pi
+  // the bake's direction convention (islandGear dirOf): dir = (-cos(ph) sin(th), cos(th), sin(ph) sin(th)), u = ph/2pi, v = th/pi
   let u=Math.atan2(nz,-nx)/(Math.PI*2);if(u<0)u+=1;row[i]=Math.min(H-1,Math.floor(Math.acos(Math.max(-1,Math.min(1,ny)))/Math.PI*H));col[i]=u*W;
   const lam=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);shade[i]=.5+.58*lam;spec[i]=Math.pow(Math.max(0,nx*HV[0]+ny*HV[1]+nz*HV[2]),48)*.32;}
  let img:ImageData|null=null;
