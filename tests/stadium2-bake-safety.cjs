@@ -66,6 +66,7 @@ if(arg('check')){
    assert.ok(fs.existsSync(path.join(isl,'comic-aaaa/packs/manifest.json')));assert.ok(!fs.existsSync(path.join(isl,'comics2-old')));
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}});
  await ok('bake-island.cjs installs the jail for FI_STADIUM2, never prunes the shared store in it, cleans only <look>s2- folders; the wrapper hashes the default around it',()=>{
+  for(const f of ['scripts/bake-island.cjs','scripts/bake-island-build.cjs','scripts/bake-s2-jail.cjs']){const q=spawnSync(process.execPath,['--check',path.join(ROOT,f)],{encoding:'utf8'});assert.equal(q.status,0,f+' does not parse: '+q.stderr);}
   const b=read('scripts/bake-island.cjs'),w=read('scripts/bake-island-build.cjs');
   assert.match(b,/if\(S2BAKE\)require\('\.\/bake-s2-jail\.cjs'\)\.install\(path\.join\(base,'public\/island'\),look\)/);
   assert.match(b,/if\(stableOn&&!S2BAKE\)S\.pruneShared\(root\)/);

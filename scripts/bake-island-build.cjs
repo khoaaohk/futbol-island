@@ -55,7 +55,7 @@ if(cacheOn)try{
   if(treeHash(tmp)!==e.outTree||!fs.existsSync(path.join(tmp,'current.json'))){fs.rmSync(tmp,{recursive:true,force:true});throw new Error('restore check failed');}
   fs.rmSync(island,{recursive:true,force:true});fs.renameSync(tmp,island);// public/island is only replaced by a checked copy
   console.log(`[bake-island] ok in ${((Date.now()-t0)/1000).toFixed(0)} s (cached: same inputs as the bake of ${e.made}, key ${e.key.slice(0,12)}, ${e.deps.reads.length} files read)\n${e.out||''}`);
-  bakeS2();process.exit(process.exitCode||0);// stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only)}
+  bakeS2();process.exit(process.exitCode||0);/* stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only) */}
  if(process.env.FI_BAKE_CACHE_CHECK==='1'){console.log('[bake-island] cache check: MISS');process.exit(0);}// FI_BAKE_CACHE_CHECK=1: report only, never bake
  console.log(`[bake-island] cache: no entry for these inputs (${entries.length} cached); baking`);
 }catch(e){console.warn('[bake-island] cache skipped: '+(e&&e.message));islandTree=null;}
@@ -72,7 +72,7 @@ if(r.status===0&&fs.existsSync(cur)){
   fs.renameSync(tmp,dir);console.log(`[bake-island] cached for the next build (key ${key.slice(0,12)}, ${deps.reads.length} files read)`);
  }catch(e){console.warn('[bake-island] cache not saved: '+(e&&e.message));}
  try{fs.rmSync(depsOut,{force:true});}catch{}
- bakeS2();process.exit(process.exitCode||0);// stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only)}
+ bakeS2();process.exit(process.exitCode||0);/* stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only) */}
 try{fs.rmSync(depsOut,{force:true});}catch{}
 try{fs.rmSync(cur,{force:true});}catch{}
 console.warn(`[bake-island] FAILED (status ${r.status}${r.error?', '+r.error.message:''}): the site builds without the pre-built island (device build).\n${(r.stderr||'').trim().split('\n').slice(-5).join('\n')}`);
