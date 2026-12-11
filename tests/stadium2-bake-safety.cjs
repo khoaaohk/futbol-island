@@ -89,7 +89,7 @@ if(arg('check')){
   {const {M}=plain('lib/town/stadium2Land.ts',{window:{location:{search:''}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{});});assert.equal(g.on,false);assert.equal(n,0,'switch off: no fetch at all');}});
  await ok('loader: the numbers are fetched only after the gate says on; a beacon line names the decision',()=>{
   const s=read('components/root/gameLoader.ts');
-  assert.match(s,/stadium2On\(\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.stadium2BakeGate\(/);
+  assert.match(s,/location\.search\.includes\('lag_stadium2=1'\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon\)\)/);
   assert.match(s,/if\(g\.on\)setS2Land\(m\);/);assert.match(s,/__fiStadium2Off&&beacon\('s2:off no bake'\)/);
   assert.match(s,/beacon\(\('s2:'\+\(g\.on\?'on ':'off '\)\+g\.why\)\.slice\(0,32\)\)/);});
  await ok('pack resolver: switch in the URL, numbers NOT handed over, no current-s2.json = the default bake (never PrebuiltUnavailable = device build); numbers handed over = still fails (no world / bake mismatch)',async()=>{
