@@ -127,7 +127,7 @@ export const stadiumCabinetOnLeft=(id:string)=>{const i=STADIUM_ROW.indexOf(id a
  const w=(m:GashaponMachineId)=>GASHA_STYLE_SIZE[GASHA_LOOK[m].style].w+.06,me=stadiumSpot(STADIUM_ROW[i]).x-w(STADIUM_ROW[i])/2;
  const left=i===2?STADIUM_SHOP_X+STADIUM_VENDING_HALF:stadiumSpot(STADIUM_ROW[i-1]).x+w(STADIUM_ROW[i-1])/2;
  return me-left<.5;};
-const STADIUM_PLACE='at the DRIP FC Stadium, against the south stand under the big screen, beside the vending machines';
+const STADIUM_PLACE='at the MLS GO Stadium, against the south stand under the big screen, beside the vending machines';
 
 export const GASHAPON_MACHINES:readonly GashaponMachine[]=([
  {id:'gs-square-snacks',name:'Onigiri Pals',theme:'Konbini snacks with faces',zone:'konbini-square',place:'outside the Island Square Konbini, west of the sliding doors',...SQUARE_PAIR[0],y:0,color:'#e94b3c',accent:'#fff3d6'},

@@ -21,7 +21,8 @@ import {CLUB_LABEL,CLUB_NAME,CLUB_STICKERS,JERSEY_CLUB_SPOTS,MAX_CLUB_BALL,SPONS
 import {DECAL_ZONES} from '@/lib/shop/boots';
 import {SLOT_SPECS,type SponsorSlot} from '@/lib/stadium/sponsors/slots';
 import {SPONSOR_KIT_LINE} from '@/lib/site/safety';
-import {STADIUM_NAME} from '@/lib/stadium/dripfc';
+/** Site / sponsor-deck text keeps the old name until the owner decides (Dec 11 2026: the MLS GO Stadium rename is the game only). */
+const STADIUM_NAME='DRIP FC Stadium';
 import {TRAIN_COUNT} from '@/lib/town/trainSchedule';
 
 export {CLUB_LABEL,CLUB_NAME,SPONSOR_TAG,SPONSOR_KIT_LINE};

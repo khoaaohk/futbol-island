@@ -13,7 +13,7 @@ import * as T from 'three';
 import {atlasItems,composeAtlas,packAtlas,pickKey,uvOf,BLANK_KEY,DESKTOP_ATLAS_MAX,PHONE_ATLAS_MAX,type CellSource,type UvRect,type AtlasPlan} from './atlas';
 import {defaultStadiumLayout,layoutProblems,repeatsFor,type SponsorLayout,type SponsorQuad} from './layout';
 import {drawPlaceholder,PLACEHOLDER_COUNT,type HouseArt} from './placeholders';
-import {DRIP_FC_ART,type DripArtKey} from '../dripfc';
+import {MLS_GO_ART,MLS_GO_BAND} from '../dripfc';
 import {boardPick,parseFeed,pickSlots,rotationStep,SLOT_SPECS,type SlotPick,type SponsorFeed,type SponsorSlot} from './slots';
 import {countStadiumSeen} from '@/lib/analytics/sponsorEvents';
 
@@ -191,10 +191,10 @@ export async function loadSponsorArt(feed:SponsorFeed,fetchImpl:typeof fetch=fet
  }));
  const ok={...feed,entries:feed.entries.filter(e=>images.has(e.id))};
  const picks=pickSlots(ok.entries,s=>PLACEHOLDER_COUNT[s]);
- // Drip FC's three small pictures (same origin, ~26 KB), only while some slot still shows the built-in panels.
+ // The stadium's MLS GO mark (same origin, 13 KB; Dec 11 2026, was Drip FC's three pictures), only while some slot still shows the built-in panels.
  const house:HouseArt={};
- if(Object.values(picks).some(l=>l.some(p=>!p.sponsor)))await Promise.all((Object.keys(DRIP_FC_ART) as DripArtKey[]).map(async k=>{
-  try{const r=await fetchImpl(DRIP_FC_ART[k],{credentials:'omit',signal:AbortSignal.timeout(8000)});if(r.ok)house[k]=await createImageBitmap(await r.blob());}catch{/* lettering instead */}
+ if(Object.values(picks).some(l=>l.some(p=>!p.sponsor)))await Promise.all(([['mlsgo',MLS_GO_ART],['band',MLS_GO_BAND.url]] as const).map(async ([k,url])=>{
+  try{const r=await fetchImpl(url,{credentials:'omit',signal:AbortSignal.timeout(8000)});if(r.ok)house[k]=await createImageBitmap(await r.blob());}catch{/* lettering instead */}
  }));
  try{await Promise.race([document.fonts.load('400 48px IslandBrush'),new Promise(r=>setTimeout(r,1500))]);}catch{/* fallback font */}
  return {picks,images,feed:ok,house};

@@ -162,22 +162,27 @@ await ok('built-in art: Drip FC naming sponsor, adidas fascia, Futbol Island pan
  const drip=(slot)=>Array.from({length:P.PLACEHOLDER_COUNT[slot]},(_,i)=>P.isDripPlaceholder(slot,i));
  assert.deepEqual(drip('board'),[false,true,false,false,true,false],'a third of the boards, never two side by side');
  assert.deepEqual(drip('screen'),[false,true,false]);assert.deepEqual(drip('gate'),[false],'the gate panel is a welcome (the sign above names the stadium)');
- assert.deepEqual(drip('flag'),[false],'the flag placeholder is never shown (national flags)');assert.deepEqual(drip('fascia'),[false],'the fascia is a sponsor panel (Footy Access today)');assert.deepEqual(drip('centre'),[false]);
+ assert.deepEqual(drip('flag'),[false],'the flag placeholder is never shown (national flags)');assert.deepEqual(drip('fascia'),[false,false],'the fascia is a sponsor panel (the MLS GO mark today)');assert.deepEqual(drip('centre'),[false]);
  // Drawn with the pictures: Drip panels draw the art and the Sponsor tag; Futbol Island's own panels draw no tag.
  const rec=()=>{const log=[];const ctx=new Proxy({},{get:(t,k)=>k==='measureText'?(s=>({width:String(s).length*7})):k in t?t[k]:((...a)=>{log.push([k,...a]);}),set:(t,k,v)=>{t[k]=v;return true;}});return {ctx,log};};
- const house={wordmarkLight:{width:800,height:197},wordmarkDark:{width:800,height:197},crest:{width:179,height:226},footyBanner:{width:960,height:222}};
+ const house={mlsgo:{width:902,height:476},band:{width:1284,height:176}};
  const tagged=(slot,i)=>{const {ctx,log}=rec();const [w,h]=S.SLOT_SPECS[slot].cell;P.drawPlaceholder(ctx,slot,i,{x:0,y:0,w,h},house);return {log,tag:log.some(k=>k[0]==='fillText'&&k[1]==='Sponsor'),imgs:log.filter(k=>k[0]==='drawImage').length};};
- for(const [slot,i] of [['board',1],['board',4],['screen',1]]){const r=tagged(slot,i);assert(r.tag&&r.imgs>=1,`${slot} ${i}: Drip FC art + Sponsor tag`);}
+ for(const [slot,i] of [['board',1],['board',4],['screen',1]]){const r=tagged(slot,i);assert(r.tag&&r.imgs>=1,`${slot} ${i}: the MLS GO mark + Sponsor tag`);}
  for(const [slot,i] of [['board',0],['screen',0],['gate',0]]){const r=tagged(slot,i);assert(!r.tag&&r.imgs===0,`${slot} ${i}: Futbol Island's own panel, no tag`);}
  {const {log}=tagged('gate',0),said=log.filter(k=>k[0]==='fillText').map(k=>k[1]);assert.deepEqual(said,[...P.WELCOME_LINES],'the gate welcomes, no Drip FC repeat');}
  // adidas: vector paths filled into the cell, white on black, uniform scale (never squashed), two lock-ups, Sponsor tag.
  globalThis.Path2D=class{constructor(d){this.d=d;}};
  try{
-  // Today the fascia flies Footy Access (owner, Nov 13 2026, until the adidas deal is final): two banner pictures at a uniform scale.
-  {const {log,tag}=tagged('fascia',0),imgs=log.filter(k=>k[0]==='drawImage');assert.equal(imgs.length,2,'two Footy Access lock-ups');
-   for(const k of imgs)assert(Math.abs(k[4]/k[5]-960/222)<1e-9,'banner proportions kept');assert(tag,'Footy Access carries the Sponsor tag');
+  // Today the fascia flies the MLS GO mark (owner, Dec 11 2026: "replace all the signage where it says foot access to MLS GO"; was Footy
+  // Access since Nov 13): two lock-ups at a uniform scale.
+  // Four lock-ups per cell from the 4-variant strip, green every other one (green the primary), never stretched.
+  for(const cell of [0,1]){const {log,tag}=tagged('fascia',cell),imgs=log.filter(k=>k[0]==='drawImage');assert.equal(imgs.length,4,'four MLS GO lock-ups');
+   assert.deepEqual(imgs.map(k=>k[2]/321),[...P.FASCIA_ORDER[cell]],'variant order');assert(imgs[0][2]===0&&imgs[2][2]===0,'green first and third');
+   for(const k of imgs)assert(Math.abs(k[4]/k[5]-k[8]/k[9])<1e-9&&k[4]===321&&k[5]===176,'the strip cell drawn at its own proportions');assert(tag,'the fascia carries the Sponsor tag');}
+  assert.deepEqual([...new Set(P.FASCIA_ORDER.flat())].sort(),[0,1,2,3],'all four colours on the band');
+  {
    const {log:lettered}=(()=>{const {ctx,log}=rec();const [w,h]=S.SLOT_SPECS.fascia.cell;P.drawPlaceholder(ctx,'fascia',0,{x:0,y:0,w,h},{});return {log};})();
-   assert(lettered.some(k=>k[0]==='fillText'&&k[1]==='FOOTY ACCESS'),'lettered while the picture loads');}
+   assert(lettered.some(k=>k[0]==='fillText'&&k[1]==='MLS GO'),'lettered while the picture loads');}
   // adidas (kept for later, drawAdidas):
   const adi=()=>{const {ctx,log}=rec();const [w,h]=S.SLOT_SPECS.fascia.cell;P.drawAdidas(ctx,{x:0,y:0,w,h});return {log,tag:log.some(k=>k[0]==='fillText'&&k[1]==='Sponsor')};};
   const {log,tag}=adi();
@@ -189,7 +194,7 @@ await ok('built-in art: Drip FC naming sponsor, adidas fascia, Futbol Island pan
   {const cell=S.SLOT_SPECS.fascia.cell;assert(cell[0]/cell[1]===8&&cell[1]>=80,'fascia cell 8:1, 80 px tall');
    assert(/for\(const f of \[\.25,\.75\]\)/.test(read('lib/stadium/sponsors/placeholders.ts')),'lock-ups at the quarter points');}
  }finally{delete globalThis.Path2D;}
- assert(/drawFootyAccess\(c,r,house\)/.test(read('lib/stadium/sponsors/placeholders.ts'))&&!/['"`][^'"`\n]*\.svg['"`]/.test(read('lib/stadium/sponsors/placeholders.ts')+read('lib/stadium/sponsors/surfaces.ts')),'no SVG loaded at runtime');
+ assert(/drawStadiumFascia\(c,r,house,index\)/.test(read('lib/stadium/sponsors/placeholders.ts'))&&!/['"`][^'"`\n]*\.svg['"`]/.test(read('lib/stadium/sponsors/placeholders.ts')+read('lib/stadium/sponsors/surfaces.ts')),'no SVG loaded at runtime');
  // An upload replaces the built-in art exactly as before.
  const picks=S.pickSlots([{id:'f',slot:'fascia',label:'X',image:'/x.png',position:0},{id:'g',slot:'gate',label:'Y',image:'/y.png',position:0}],s=>P.PLACEHOLDER_COUNT[s]);
  assert(picks.fascia.every(p=>p.sponsor)&&picks.gate.every(p=>p.sponsor),'uploads override the fascia and the gate');

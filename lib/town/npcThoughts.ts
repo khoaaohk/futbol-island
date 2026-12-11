@@ -524,7 +524,7 @@ const BY_AREA:Record<string,NpcThoughts>={
   ['The fridge is humming softly.','A bell rings as the door opens.','Shelves neat and tidy.']),
  station:t(['Trains every two minutes round the island.','Mind the gap as you board.','Next stop: somewhere new to play.','Hear the bell? The barriers are coming down.','Stations bring fans together.'],
   ['A train hums along the line.','The departure board flips to a new time.','Lanterns sway under the station roof.']),
- stadium:t(['The stadium is buzzing before kick-off.','Can you hear the crowd warming up?','Floodlights, stands and a perfect pitch.','Match day at DRIP FC Stadium!','Fans streaming in from every gate.'],
+ stadium:t(['The stadium is buzzing before kick-off.','Can you hear the crowd warming up?','Floodlights, stands and a perfect pitch.','Match day at MLS GO Stadium!','Fans streaming in from every gate.'],
   ['Flags flutter on the stadium roof.','The groundstaff watered the pitch.','A buzz of chatter round the stands.'])
 };
 

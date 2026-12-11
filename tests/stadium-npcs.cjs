@@ -47,7 +47,7 @@ for(const n of cast){const c=info[n.id];assert(c.concept.length>=4&&c.place.leng
  assert(n.lines.length>=3&&n.lines.every(l=>l.length<=60),n.id+' 3+ short openers');
  assert(n.topics.length>=1&&n.topics.every(t=>t.question&&t.answer.length<=260&&t.followUp&&t.followUp.answer.length<=260),n.id+' topics with follow-ups');
  for(const s of [n.greeting,...n.lines,...n.topics.flatMap(t=>[t.question,t.answer,t.followUp.question,t.followUp.answer])])assert(!BANNED.test(s),n.id+' kid-safe: '+s);}
-assert(cast.some(n=>/Welcome to DRIP FC Stadium/.test(n.greeting)),'a greeter says Welcome to DRIP FC Stadium');
+assert(cast.some(n=>/Welcome to MLS GO Stadium/.test(n.greeting)),'a greeter says Welcome to MLS GO Stadium');
 // 4. Routes: every leg sampled every 0.25 m is on park paving (plaza, apron, ring, trails), off the pitch (+2 m), not in the bowl
 //    except the gate mouth's apron, clear of every prop and stand piece (sim.blocked, 0.32 m) and on even ground.
 const pitch=(x,z,m)=>Math.abs(x-S.x)<S.pitchW/2+m&&Math.abs(z-S.z)<S.pitchL/2+m;

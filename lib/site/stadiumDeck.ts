@@ -13,7 +13,8 @@
  * No prices: the packages are described, never priced.
  */
 import {SLOT_SPECS,aspectText,type SponsorSlot} from '@/lib/stadium/sponsors/slots';
-import {STADIUM_NAME} from '@/lib/stadium/dripfc';
+/** Site / sponsor-deck text keeps the old name until the owner decides (Dec 11 2026: the MLS GO Stadium rename is the game only). */
+const STADIUM_NAME='DRIP FC Stadium';
 import {CONTACT_EMAIL} from '@/lib/site/aboutCopy';
 import {SPONSOR_BOARDS_LINE} from '@/lib/site/safety';
 

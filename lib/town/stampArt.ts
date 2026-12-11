@@ -180,7 +180,7 @@ const SCENES:Record<StampId,()=>Layer[]>={
    {art:hatch(stand,'s')+P('M44 112Q100 88 156 112M46 115.6Q100 94 154 115.6',.8)+mast(46)+mast(154)+P(flags,.9)},
    {art:hatch(roof,'d')+line(roof,1.4)+P(`M40 106${truss}`,.7),occ:occ(roof)},
    {art:line(wall,1.4)+P(arches,1)+F('M70 112.6H130V118.4H70Z'),occ:occ(wall)},
-   {art:'',occ:txtO(100,117.3,5.2,'DRIP FC',' font-weight="900" letter-spacing="1.2"'),pad:.2},
+   {art:'',occ:txtO(100,117.3,5.2,'MLS GO',' font-weight="900" letter-spacing="1.2"'),pad:.2},
    {art:P('M30 124H170',1.4)+HF('M30 124H170V160H30Z','s')+sea(127,140,3,.85)+P('M30 141Q60 137 90 142T170 140',1)},
    {art:hatch(umb,'x')+line(umb,1.2)+P('M134 120V146M134 146l-3 0M128 146h12',1.2)+ball(152,142,4.4,1.2),occ:occ(umb)},
    {art:pl.art,occ:occ(pl.id),pad:1.6},

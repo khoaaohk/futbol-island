@@ -203,14 +203,14 @@ export const STADIUM_NPCS:NpcDefinition[]=[
  // ---- Greeters at the gate
  npc('stadium-greeter-anouk','Anouk','Stadium greeter','WELCOMING FANS',start('stadium-greeter-anouk'),{character:'female',face:'warm',clothing:'sunset'},
   'A cheerful match-day greeter who has welcomed fans at the gate for years.',
-  'Welcome to DRIP FC Stadium! Come on in, cheer loud and enjoy the match.',
-  ['Hello, and welcome to DRIP FC Stadium! First time here?','Welcome! Head through the gate, the stands are open.','Big smiles at the gate today. Welcome in!'],
+  'Welcome to MLS GO Stadium! Come on in, cheer loud and enjoy the match.',
+  ['Hello, and welcome to MLS GO Stadium! First time here?','Welcome! Head through the gate, the stands are open.','Big smiles at the gate today. Welcome in!'],
   [['How should fans behave at a match?','Cheer for your team, clap good play from both sides and never boo a player for a mistake. Respect makes the stadium fun for everyone.','Why clap the other team?','Because football is better with good opponents. Clapping a great save or a fair tackle is part of fair play.'],
    ['Where can I sit?','Walk through the gate and up into any stand. Find a free seat, sit down and watch the big screen for the score.','Can I sit with my friends?','Yes! Seats next to your friends stay free for them, so you can watch the match together.']]),
  npc('stadium-greeter-tomasz','Tomasz','Stadium greeter','HOLDING THE GATE',start('stadium-greeter-tomasz'),{character:'male',face:'light',clothing:'classic',body:'strong'},
   'A friendly gate greeter who loves the build-up before kick-off.',
-  'Welcome to DRIP FC Stadium! You are just in time for the build-up.',
-  ['Welcome, welcome! The pitch looks perfect today.','Hello! Have you seen the big screen yet?','Welcome to DRIP FC Stadium! Enjoy the match.'],
+  'Welcome to MLS GO Stadium! You are just in time for the build-up.',
+  ['Welcome, welcome! The pitch looks perfect today.','Hello! Have you seen the big screen yet?','Welcome to MLS GO Stadium! Enjoy the match.'],
   [['What happens before kick-off?','The teams warm up, go back to the dressing rooms, then walk out together. They line up, shake hands, and the captains meet the referee for the coin toss.','What is the coin toss for?','The winning captain chooses which goal to attack in the first half, or to take the kick-off. The other team gets the other choice.'],
    ['How does a match start?','With a kick-off from the centre mark. Every player starts in their own half, and the ball must clearly move before anyone else touches it.','Can you score from a kick-off?','Yes, a goal can be scored straight from a kick-off, against the other team. It almost never happens, but it is allowed.']]),
  // ---- Guides
