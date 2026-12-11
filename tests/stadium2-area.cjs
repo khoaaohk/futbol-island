@@ -25,6 +25,7 @@ function run(){
   {performance:perf,setInterval:undefined,requestAnimationFrame:undefined,document:undefined,setTimeout:fakeTimeout});
  const G=tsLoad('lib/town/stadium2Gate.ts',{});
  const S2A=tsLoad('lib/town/stadium2Area.ts',{'./areaResidency':R,'./stadium2Gate':G,'./areaPacks':A,'../loadBeacon':{beacon:s=>beacons.push(String(s))}},{performance:perf});
+ S2A.setS2AreaDeps({areaPolicy:R.areaPolicy,areaViewer:R.areaViewer,packDistance:A.packDistance,KEEP_R:A.KEEP_R,FILL_R:A.FILL_R,beacon:s=>beacons.push(String(s))});/* stadium-join: deps come in from prebuiltIsland.ts */
  const spheres=new Map(meta.map(c=>[c.key,c.sphere])),filled=new Set();let fillsThisTick=0,maxFillTick=0;
  const api={spheres,filled:k=>filled.has(k),fill:c=>{if(filled.has(c.key))return -1;filled.add(c.key);fillsThisTick++;return 1000;},flush:()=>{},release:k=>{if(!filled.has(k))return 0;filled.delete(k);return (raw.packs.find(p=>p.chunks.includes(k))?.arr??0)/Math.max(1,raw.packs.find(p=>p.chunks.includes(k))?.chunks.length??1);}};
  const glob=raw.packs.filter(p=>p.area==='global').map(p=>p.id),arr=new Set([...raw.arrival.spawn.packs,...glob]);

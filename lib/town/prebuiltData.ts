@@ -106,7 +106,8 @@ export function serializeWorldData(world:Record<string,unknown>,ctx:SerializeCtx
  const objects:Record<string,unknown>={};for(const k of DATA_OBJECTS)objects[k]=JSON.parse(JSON.stringify(world[k]));
  const obstacles=world.obstacles as Row[],cleanupObstacles=ctx.obstaclesBeforeCleanup===undefined?0:obstacles.length-ctx.obstaclesBeforeCleanup;
  const owners=refIndex(ctx.scene),refAttr=(a:unknown):RefV1=>{const o=owners.get(a);if(!o)throw new Error('world data: a prop buffer outside the scene');return refOf(o,ctx);};
- const propSpecs=(world.propSpecs as Row[]).map(spec=>{const o:Row={};for(const [k,v] of Object.entries(spec)){if(v===undefined)continue;
+ // stadium-join: lag_stadium2's cut (stadium2/mount.ts s2Cut) takes the old bowl's props out of the scene; their specs are not baked (default world: none skipped)
+ const propSpecs=(world.propSpecs as Row[]).filter(spec=>!Array.isArray(spec.parts)||(spec.parts as {attribute:unknown}[]).every(p=>owners.has(p.attribute))).map(spec=>{const o:Row={};for(const [k,v] of Object.entries(spec)){if(v===undefined)continue;
    if(k==='parts')o.parts=(v as {attribute:unknown;start:number;count:number;gain?:number}[]).map(p=>{const q:Row={r:refAttr(p.attribute),s:p.start,n:p.count};for(const [pk,pv] of Object.entries(p))if(pk!=='attribute'&&pk!=='start'&&pk!=='count'&&pv!==undefined)q[pk]=pv;return q;});
    else if(k==='light'){const l=v as {mesh:T.Object3D;index:number};o.light={r:refOf(l.mesh,ctx),i:l.index};}
    else{if(!isPlain(v))throw new Error('world data: propSpec.'+k+' is not plain');o[k]=JSON.parse(JSON.stringify(v));}}return o;});

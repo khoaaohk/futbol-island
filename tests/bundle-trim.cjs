@@ -13,7 +13,7 @@ ok('pocket bridges: the client build swaps pocketBridgesSync for the null stand-
  assert.match(read('next.config.mjs'),/if \(!isServer\) config\.plugins\.push\(new wp\.NormalModuleReplacementPlugin\(\/\[\\\\\/\]pocketBridgesSync\$\/, r => \{ r\.request = r\.request \+ '\.web'; \}\)\);/);
  assert.match(read('lib/town/pocketBridgesSync.web.ts'),/POCKET_BRIDGES_SYNC:[^=]+=null;/);
  assert.match(read('lib/town/pocketBridgesSync.ts'),/export \{POCKET_BRIDGES as POCKET_BRIDGES_SYNC\} from '\.\/pocketBridges\.data';/);
- assert.match(read('lib/town/pocketBridges.ts'),/pending=import\('\.\/pocketBridges\.data'\)/);
+ assert.match(read('lib/town/pocketBridges.ts'),/pending=\(S2P\?import\('\.\/pocketBridges\.s2\.data'\):import\('\.\/pocketBridges\.data'\)\)/);/* stadium-join: the switch-on rows are their own lazy chunk too (stadium2-land) */
  assert.deepEqual(staticImporters(/from '[^']*pocketBridges\.data'/),['lib/town/pocketBridgesSync.ts']);
  const w=read('lib/town/world.ts');assert.match(w,/if\(typeof window!=='undefined'\)startPocketBridges\(\);/);
  assert.match(w,/if\(!B&&!bakedData\)\{startPocketBridges\(\);const t0=performance\.now\(\);\n\s*while\(!\(B=pocketBridgesNow\(\)\)&&!pocketBridgesFailed\(\)&&!oneGo&&performance\.now\(\)-t0<POCKET_BRIDGES_WAIT_MS\)yield;/);
