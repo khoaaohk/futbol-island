@@ -183,8 +183,10 @@ export function createInteriorView(){
 export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0,z:0};let fov0=0,far0=0;
  const ease=(t:number)=>t*t*(3-2*t);
  const api={view:v,
-  apply(camera:T.PerspectiveCamera,dt:number,px:number,floor:number,pz:number,face:number,busy:boolean,reduced:boolean){
-   const p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
+  /** Town's ONE call (first-load bytes: objects, not their fields): the walker's eased spot, its floor, its rig (facing), and what keeps
+   *  the follow camera in charge: flying, a stadium seat, a coach lesson, a live match, an emote's camera. */
+  apply(camera:T.PerspectiveCamera,dt:number,at:{x:number;z:number},floor:number,root:{rotation:{y:number}},flying:boolean,sit:{seated:boolean},lesson:{current:unknown},live:{joined:boolean},emote:{active:boolean},reduced:boolean){
+   const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
    const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
    if(s.w<=0){if(fov0){camera.fov=fov0;camera.far=far0;fov0=far0=0;camera.updateProjectionMatrix();}return;}
    if(!fov0){fov0=camera.fov;far0=camera.far;}
@@ -196,6 +198,7 @@ export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0
    camera.lookAt(lx+(s.look.x-lx)*k,ly+(s.look.y-ly)*k,lz+(s.look.z-lz)*k);
    const f=busy?fov0:fov0+(s.fov-fov0)*k,fr=s.w>.5&&!busy?Math.min(far0,s.far):far0;
    if(Math.abs(camera.fov-f)>.01||camera.far!==fr){camera.fov=f;camera.far=fr;camera.updateProjectionMatrix();}},
-  steer(sx:number,sy:number,ix:number,iz:number,dt:number,out:{x:number;z:number}){return v.steer(sx,sy,ix,iz,dt,out);}};
+  /** Town's walk-input call: `io` holds the island's (and the tunnel's) mapped move and gets this view's. */
+  steer(sx:number,sy:number,dt:number,io:{x:number;z:number}){return v.steer(sx,sy,io.x,io.z,dt,io);}};
  if(typeof window!=='undefined')(window as unknown as {__s2cam?:unknown}).__s2cam=v.state;// headless probes (switch on only)
  return api;}
