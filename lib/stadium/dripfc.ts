@@ -33,25 +33,26 @@ export type DripArtKey=keyof typeof DRIP_FC_ART;
 
 type SignCtx=Pick<CanvasRenderingContext2D,'fillStyle'|'fillRect'|'drawImage'|'font'|'textAlign'|'textBaseline'|'fillText'|'measureText'>;
 const SIGN_FONT='italic 900 {}px system-ui,-apple-system,"Segoe UI",sans-serif';
-/** The logo's height as a multiple of the "Stadium" cap height (the mark stands taller than the letters, like a club badge). */
-export const SIGN_LOGO_K=1.7;
+/** The mark's height as a share of the board's height (Dec 11 2026 review: "MLS GO" reads first, ~1.6x the first try). */
+export const SIGN_MARK_H=.9;
+/** "Stadium"'s cap height as a share of the board's height. */
+export const SIGN_CAP_H=.3;
 /**
  * The gate's facade sign (stadiumWorld.ts) and the big screen's idle card (stadiumFeed.ts), one line that reads as one name: the
- * MLS GO mark on a white plate (its own colours, its own proportions), then "Stadium" in heavy italic letters, centred on the dark
- * board. Without the picture (still loading, or it failed) "MLS GO" is lettered in its place, so the sign always reads
- * "MLS GO Stadium".
+ * green MLS GO mark with its white keyline (MLS_GO_BAND cell 0: the owner's file, untouched, outlined), straight on the dark board,
+ * then "Stadium" in heavy italic letters, the lock-up centred with even margins. `band` = the decoded band strip; without it (still
+ * loading, or it failed) "MLS GO" is lettered in its place, so the sign always reads "MLS GO Stadium".
  */
-export function drawGateSign(c:SignCtx,w:number,h:number,logo:(CanvasImageSource&{width:number;height:number})|null,bg='#244d49',ink='#ffffff'){
+export function drawGateSign(c:SignCtx,w:number,h:number,band:(CanvasImageSource&{width:number;height:number})|null,bg='#244d49',ink='#ffffff'){
  c.fillStyle=bg;c.fillRect(0,0,w,h);
  c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=ink;
- // Sizes for a cap height `cap`; then shrink everything to fit 90% of the width.
- const lay=(cap:number)=>{const fs=cap/.72;c.font=SIGN_FONT.replace('{}',String(fs));const tw=c.measureText('Stadium').width;
-  const lh=cap*SIGN_LOGO_K,pad=lh*.08;let lead:number;if(logo)lead=lh*MLS_GO_ASPECT+pad*2;else{lead=c.measureText('MLS GO').width;}
-  return {fs,tw,lead,lh,pad,gap:cap*.45,total:lead+cap*.45+tw};};
- let cap=h*.44,L=lay(cap);if(L.total>w*.9){cap*=w*.9/L.total;L=lay(cap);}
- const x0=(w-L.total)/2,base=h*.5+cap/2;
- if(logo){const top=h*.5-L.lh/2;c.fillStyle='#ffffff';c.fillRect(x0,top-L.pad,L.lead,L.lh+L.pad*2);
-  c.drawImage(logo,x0+L.pad,top,L.lh*MLS_GO_ASPECT,L.lh);c.fillStyle=ink;}
+ const B=MLS_GO_BAND,aspect=B.cellW/B.cellH;
+ // Sizes for a mark height `mh`; then shrink everything to fit 92% of the width.
+ const lay=(mh:number)=>{const cap=mh*SIGN_CAP_H/SIGN_MARK_H,fs=cap/.72;c.font=SIGN_FONT.replace('{}',String(fs));const tw=c.measureText('Stadium').width;
+  const lead=band?mh*aspect:c.measureText('MLS GO').width;return {cap,mh,lead,gap:cap*.5,total:lead+cap*.5+tw};};
+ let L=lay(h*SIGN_MARK_H);if(L.total>w*.92)L=lay(L.mh*w*.92/L.total);
+ const x0=(w-L.total)/2,base=h*.5+L.cap/2;
+ if(band)c.drawImage(band,0,0,B.cellW,B.cellH,x0,(h-L.mh)/2,L.lead,L.mh);
  else c.fillText('MLS GO',x0,base);
  c.fillText('Stadium',x0+L.lead+L.gap,base);
 }

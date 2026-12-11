@@ -24,7 +24,7 @@ function makeBundle(root,entries){
   if(file.endsWith('.json'))code='module.exports='+src+';';
   else if(file.endsWith('three/build/three.cjs'))code=src;
   else{const tr=ts.transpileModule(src,{fileName:file,compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,allowJs:true,sourceMap:true,jsx:ts.JsxEmit.ReactJSX}});
-   code=tr.outputText.replace(/\n\/\/# sourceMappingURL=.*$/,'');if(tr.sourceMapText)maps.set(rel(file),tr.sourceMapText);}
+   code=tr.outputText.replace(/\n\/\/# sourceMappingURL=.*$/,'');code=code.replace(/\bimport\.meta\b/g,'({url:location.href})');/* Dec 11 2026: a module using import.meta (islandPackDecode.ts worker URL) broke the whole bundle in new Function */if(tr.sourceMapText)maps.set(rel(file),tr.sourceMapText);}
   for(const m of code.matchAll(/require\(["']([^"']+)["']\)/g)){const id=m[1];try{deps[id]=resolve(file,id);}catch(e){deps[id]=null;}}
   mods.set(file,{code,deps});order.push(file);
   for(const d of Object.values(deps))if(d)add(d);}

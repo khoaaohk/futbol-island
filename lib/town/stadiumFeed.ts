@@ -21,7 +21,7 @@ import * as T from 'three';import '../graphics/safeCompileAsync';
 import {STADIUM} from './westParkLayout';
 import {SCREEN} from './stadiumSeats';
 import {LOWEST_TIER} from '../graphics/heatTier';
-import {MLS_GO_ART,MLS_GO_ASPECT,drawGateSign} from '../stadium/dripfc';
+import {MLS_GO_ART,MLS_GO_ASPECT,MLS_GO_BAND,drawGateSign} from '../stadium/dripfc';
 import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
 import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';
@@ -226,7 +226,8 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    c.fillStyle='#19b5a5';c.fillRect(0,0,FEED_SIZE.w,5);c.fillRect(0,FEED_SIZE.h-5,FEED_SIZE.w,5);
    cardTex!.needsUpdate=true;};
   paint(null);
-  if(typeof Image!=='undefined'){const img=new Image();img.decoding='async';img.onload=()=>{logoReady=true;overlayShown='';if(cardTex)paint(img);};img.src=MLS_GO_ART;logo=img;}
+  if(typeof Image!=='undefined'){const img=new Image();img.decoding='async';img.onload=()=>{logoReady=true;overlayShown='';};img.src=MLS_GO_ART;logo=img;
+   const band=new Image();band.decoding='async';band.onload=()=>{if(cardTex)paint(band);};band.src=MLS_GO_BAND.url;}
   cardMat=new T.MeshBasicMaterial({map:cardTex,toneMapped:false});
   mesh=new T.Mesh(new T.PlaneGeometry(BACK_FACE.w,BACK_FACE.h),cardMat);mesh.name='stadium-screen-back';
   mesh.position.set(BACK_FACE.x,BACK_FACE.y,BACK_FACE.z);mesh.visible=false;mesh.castShadow=mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();

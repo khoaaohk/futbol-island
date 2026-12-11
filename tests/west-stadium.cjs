@@ -428,17 +428,20 @@ console.log('west stadium phase 2: ok');
  for(const f of ['lib/stadium/dripfc.ts','lib/stadium/sponsors/placeholders.ts','lib/town/stadiumWorld.ts'])assert(!/https?:|dripfcofficial|adidas\.com/.test(src(f)),f+': pictures only, no links');
  // Gate sign: ONE line, the wordmark then "Stadium" on the same baseline (lettered "DRIP FC" until the picture loads).
  const calls=[],c={measureText:t=>({width:t.length*10}),fillRect(){},drawImage:(...a)=>calls.push(['img',...a]),fillText:(t,x,y)=>calls.push(['text',t,x,y])};
- D.drawGateSign(c,512,87,{width:902,height:476});const img=calls.find(k=>k[0]==='img'),txt=calls.find(k=>k[0]==='text');
- assert(img&&txt&&txt[1]==='Stadium'&&txt[2]>img[2]+img[4]-1,'the MLS GO mark, then Stadium to its right');
- assert(Math.abs(img[4]/img[5]-D.MLS_GO_ASPECT)<1e-9&&img[3]>=0&&img[3]+img[5]<=87,'the mark at its own proportions, inside the board');
- assert(Math.abs((img[3]+img[5]/2)-87/2)<.5,'mark centred on the board');
- calls.length=0;D.drawGateSign(c,512,87,null);assert.deepEqual(calls.map(k=>k[1]),['MLS GO','Stadium'],'lettered fallback reads MLS GO Stadium');
+ D.drawGateSign(c,512,118,{width:1284,height:176});const img=calls.find(k=>k[0]==='img'),txt=calls.find(k=>k[0]==='text');
+ // [img, band, sx, sy, sw, sh, dx, dy, dw, dh]: the green keyline cell of the band strip, straight on the board (no plate)
+ assert(img&&img[2]===0&&img[4]===D.MLS_GO_BAND.cellW&&img[5]===D.MLS_GO_BAND.cellH,'the green keyline mark (band cell 0)');
+ assert(txt&&txt[1]==='Stadium'&&txt[2]>img[6]+img[8]-1,'the MLS GO mark, then Stadium to its right');
+ assert(Math.abs(img[8]/img[9]-img[4]/img[5])<1e-9&&img[7]>=0&&img[7]+img[9]<=118,'the mark at its own proportions, inside the board');
+ assert(Math.abs((img[7]+img[9]/2)-118/2)<.5&&img[9]>=118*.85,'mark centred, ~90% of the board height');
+ assert(Math.abs(img[6]-(512-(txt[2]+'Stadium'.length*10)))<1,'even margins either side of the lock-up');
+ calls.length=0;D.drawGateSign(c,512,118,null);assert.deepEqual(calls.map(k=>k[1]),['MLS GO','Stadium'],'lettered fallback reads MLS GO Stadium');
  assert(/dressGateSign\(skip\(sign\(STADIUM_NAME,/.test(src('lib/town/stadiumWorld.ts')),'the gate sign is the stadium name');
  // The painted drop: one flat quad in the centre circle, ~70% of its diameter, white semi-transparent lit paint, no depth fight.
  const logo=scene.getObjectByName('stadium-pitch-logo');assert(logo&&logo.isMesh,'the centre drop mesh');
  const m=logo.material,b=new T.Box3().setFromObject(logo),sz=b.getSize(new T.Vector3());
  assert(m.isMeshLambertMaterial&&m.transparent&&!m.depthWrite&&m.polygonOffset&&m.polygonOffsetFactor<0,'lit (no night glow), transparent, depthWrite off, polygon offset');
- assert(m.opacity>=.5&&m.opacity<=.7&&m.color.getHexString()==='ffffff','the mark\'s own colours as paint at 50-70% (Dec 11 2026, MLS GO)');
+ assert(m.opacity>=.85&&m.opacity<=.95,'the mark nearly opaque (Dec 11 2026 review: brand colours, shown as emissive once the picture loads)');
  assert(Math.abs(logo.position.x-S.x)<1e-6&&Math.abs(logo.position.z-S.z)<1e-6&&sz.y<1e-6,'flat on the centre spot');
  assert(Math.abs(sz.x/sz.z-D.MLS_GO_ASPECT)<1e-6&&Math.hypot(sz.x,sz.z)/2<8.66,'the MLS GO mark at its own proportions, corners inside the circle, width along the halfway line');
  assert(logo.position.y-B>-.034&&logo.position.y-B<0,'just above the line paint');
@@ -532,8 +535,8 @@ console.log('west stadium phase 2: ok');
  // Bollards at the foot of every back stair, clear of the stair's walk line; the gate sign lights up at night.
  assert.equal(st.bollards,Q.STANDS.reduce((n,s)=>n+s.stairs.length*2,0));
  for(const s of Q.STANDS)for(const a of s.stairs){const f=Q.standWorld(s,Q.stairEnd(s)+.6,a);assert(!blocked(f.x,f.z),'stair foot open');}
- world.updateTrafficSignals('night');assert(world.stadiumGateSign.emissiveIntensity>0&&world.stadiumGateSign.emissiveMap,'the DRIP FC Stadium sign glows at night');
- world.updateTrafficSignals('day');assert.equal(world.stadiumGateSign.emissiveIntensity,0,'and is plain by day');
+ world.updateTrafficSignals('night');assert(world.stadiumGateSign.emissiveIntensity>0&&world.stadiumGateSign.emissiveMap,'the MLS GO Stadium sign glows at night');
+ world.updateTrafficSignals('day');assert.equal(world.stadiumGateSign.emissiveIntensity,1,'and shows its picture at full colour by day too (Dec 11 2026, MLS GO: no diffuse, emissive 1)');assert.equal(world.stadiumGateSign.color.getHexString(),'000000');
  // The light on the stadium itself is in the paint patch (seat pools, beam hits, wall washes): 0 draws.
  {const m=scene.children.find(o=>o.isMesh&&o.name.startsWith('island-chunk-')&&o.material.customProgramCacheKey().includes('stadium-night')).material,sh=fake(m);
   assert(/inLong/.test(sh.fragmentShader)&&/washL/.test(sh.fragmentShader)&&/vStadiumW/.test(sh.vertexShader),'seat pools, beam hits and wall washes in the stadium paint');}
