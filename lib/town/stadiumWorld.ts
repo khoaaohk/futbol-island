@@ -16,7 +16,7 @@ import {goalGeometry} from './fields';
 import {GOAL_DEPTH} from './goalCollisions';
 import {STADIUM_VENUE,STADIUM_PITCH_Y} from './venues';
 import {STADIUM,STADIUM_GATE,PITCH_RING} from './westParkLayout';
-import {STADIUM_NAME,MLS_GO_ART,MLS_GO_ASPECT,drawGateSign} from '../stadium/dripfc';
+import {STADIUM_NAME,MLS_GO_ART,MLS_GO_ASPECT,MLS_GO_BAND,drawGateSign} from '../stadium/dripfc';
 import {segmentHitsBox} from './walkControl';
 import {SCREEN_FRAME} from './stadiumFeed';
 import {DUGOUTS,GANTRY,GANTRY_CAMERAS as GANTRY_CAMERAS_W,GANTRY_FLOOR as GANTRY_FLOOR_W,PHOTO_SPOTS,TECH_AREAS,photoLens as photoLensW} from './stadiumNpcs';
@@ -46,16 +46,19 @@ export type StadiumStats={surfaces:number;rails:number;boxes:number;seatsStrips:
 
 /** The gate's facade sign (Nov 13 2026): "DRIP FC Stadium" on one line (the club's wordmark, then Stadium), standing on the arch
  *  (top 10.6 m) facing the plaza. 13 × 2.2 m: about 0.9 m letters, readable from the plaza on a phone. */
-export const GATE_SIGN_H=2.2;
+export const GATE_SIGN_H=3;// Dec 11 2026: 2.2 -> 3 m so the MLS GO mark stands 2.7 m tall (review: ~1.6x)
 /** Redraw the sign's own canvas (no new texture or draw) with the wordmark once the small picture has loaded; until then, or if it
  *  fails, the lettered fallback. Browser only: a test tool's sign without a canvas map is left as it is. */
 function dressGateSign(mesh:T.Mesh):T.Material{
  const m=mesh.material as T.MeshStandardMaterial,tex=m?.map,canvas=tex?.image as HTMLCanvasElement|undefined;
+ // Dec 11 2026 (review: the lit sign paint dulled the green and tinted the white): the sign shows its picture at full colour, day and
+ // night: no diffuse, the picture as emissive at 1 (world.ts night signs keep max(base, night glow) = 1). Same material, same program.
+ if(tex&&m?.color&&m.emissive){m.color.set('#000000');m.emissive.set('#ffffff');m.emissiveMap=tex;m.emissiveIntensity=1;m.needsUpdate=true;}
  const ctx=canvas&&typeof canvas.getContext==='function'?canvas.getContext('2d'):null;if(!tex||!ctx)return m;
  const paint=(img:HTMLImageElement|null)=>{drawGateSign(ctx,canvas!.width,canvas!.height,img);tex.needsUpdate=true;};
  paint(null);
  if(typeof Image==='undefined')return m;
- const img=new Image();img.decoding='async';img.onload=()=>paint(img);img.src=MLS_GO_ART;
+ const img=new Image();img.decoding='async';img.onload=()=>paint(img);img.src=MLS_GO_BAND.url;
  return m;
 }
 /** Drip FC's drop (Nov 13 2026, owner): white paint, semi-transparent, flat in the centre circle (r 8.66 m), ~70% of its diameter,
@@ -64,7 +67,7 @@ function dressGateSign(mesh:T.Mesh):T.Material{
  *  line paint, so no z-fighting. Self-contained (its own mesh / material here), hidden until the 6 KB picture has loaded. */
 // Dec 11 2026 (owner): the MLS GO mark replaces the drop, its own colours, 13.1 x 6.9 m (corners 7.4 m from the spot, inside r 8.66).
 //  Drawn down to a 512-wide canvas once (0.7 MB GPU instead of 2.3 MB for the 902 x 476 file).
-export const PITCH_LOGO={url:MLS_GO_ART,height:6.9,aspect:MLS_GO_ASPECT,opacity:.6,px:512} as const;
+export const PITCH_LOGO={url:MLS_GO_ART,height:6.9,aspect:MLS_GO_ASPECT,opacity:.92,px:512} as const;
 function pitchLogo(y:number,materials?:T.Material[]){
  const g=new T.PlaneGeometry(PITCH_LOGO.height*PITCH_LOGO.aspect,PITCH_LOGO.height);g.rotateX(-Math.PI/2);
  const m=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:PITCH_LOGO.opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
@@ -74,7 +77,7 @@ function pitchLogo(y:number,materials?:T.Material[]){
  if(typeof Image==='undefined')return mesh;// tests: no picture, the mesh stays hidden
  const img=new Image();img.decoding='async';
  img.onload=()=>{let src:HTMLImageElement|HTMLCanvasElement=img;try{const cv=document.createElement('canvas');cv.width=PITCH_LOGO.px;cv.height=Math.round(PITCH_LOGO.px/PITCH_LOGO.aspect);const g=cv.getContext('2d');if(g){g.imageSmoothingQuality='high';g.drawImage(img,0,0,cv.width,cv.height);src=cv;}}catch{/* the file as is */}
-  const tex=new T.Texture(src);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;m.map=tex;m.needsUpdate=true;mesh.visible=true;m.addEventListener('dispose',()=>tex.dispose());};
+  const tex=new T.Texture(src);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;m.map=tex;/* Dec 11 2026 review: brand colours, not dulled by the turf light: the picture as emissive, no diffuse */m.color.set('#000000');m.emissive.set('#ffffff');m.emissiveMap=tex;m.needsUpdate=true;mesh.visible=true;m.addEventListener('dispose',()=>tex.dispose());};
  img.src=PITCH_LOGO.url;
  return mesh;
 }

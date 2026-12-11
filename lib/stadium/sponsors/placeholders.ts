@@ -134,7 +134,7 @@ function drawDrip(c:Ctx2D,slot:SponsorSlot,index:number,r:AtlasRect,house?:House
   c.fillStyle=ink?INK:PAPER;c.fillRect(x-4,y-4,w+8,h+8);
   if(!ink)paper(c,x+w*.06,y+h*.12,w*.88,h*.7,PAPER_WHITE,index*7+3);
   mark(c,house,x+w*.36,y+h*.47,w*.2,h*(ink?.8:.62),ink);
-  words(c,'STADIUM',x+w*.6,y+h*.47,h*.42,w*.26,ink?PAPER:MLS_GREEN,'system-ui,-apple-system,sans-serif','900');
+  words(c,'STADIUM',x+w*.6,y+h*.47,h*.42,w*.26,PAPER,'system-ui,-apple-system,sans-serif','900');
  }else if(slot==='screen'){
   c.fillStyle=INK;c.fillRect(x-4,y-4,w+8,h+8);dots(c,x,y,w,h,h*.06,TEAL);
   mark(c,house,x+w/2,y+h*.4,w*.7,h*.5,true);
