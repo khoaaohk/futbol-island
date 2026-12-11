@@ -16,11 +16,16 @@ const ok=(name,fn)=>{try{const r=fn();if(r&&r.then){pending.push(r.then(()=>cons
 const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
 
 // ── 1. switches ──
-ok('lag switches: welcomeprep DARK since rc-28b (=1 / =2 on, lag=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
+ok('lag switches: welcomeprep off everywhere EXCEPT level 6 on the XS class (welcome-on Dec 10 2026, REAL-XS-DEC2.md shift 17; DARK since rc-28b: =1..=6 on, lag=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
  globalThis.window=undefined;const L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
  assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),true,'welcome3: =4 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=5'),true,'phone-prep: =5 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=6'),true);/* welcome6 */assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=7'),false);
  assert.equal(L.lagOn('welcomewarm',''),false);assert.equal(L.lagOn('welcomewarm','?lag_welcomewarm=1'),true);assert.equal(L.lagOn('welcomewarm','?lag=0&lag_welcomewarm=1'),false);
- assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&L.LAG_DEFAULT_OFF.includes('welcomeprep'));
+ assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&L.LAG_DEFAULT_OFF.includes('welcomeprep'));assert.equal(L.lagLevel('welcomeprep',''),null,'non-XS: no level');
+ /* welcome-on (Dec 10 2026): the XS class (375x812 / 414x896 @3) defaults to =6; =0 restores today's welcome there; =5 / =6 still work */
+ const X=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>true}});
+ assert.equal(X.lagOn('welcomeprep',''),true);assert.equal(X.lagLevel('welcomeprep',''),'6');assert.deepEqual(JSON.parse(JSON.stringify(X.LAG_DEFAULT_ON_CLASS_XS)).welcomeprep,'6');
+ assert.equal(X.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(X.lagOn('welcomeprep','?lag=0'),false);assert.equal(X.lagLevel('welcomeprep','?lag_welcomeprep=5'),'5');assert.equal(X.lagOn('welcomeprep','?lag_welcomeprep=5'),true);assert.equal(X.lagLevel('welcomeprep','?lag_welcomeprep=6'),'6');
+ assert.equal(X.lagOn('welcomewarm',''),false,'welcomewarm stays dark on the XS');
 });
 
 // ── 2. welcomeWarm.ts ──

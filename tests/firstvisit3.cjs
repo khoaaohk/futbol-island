@@ -32,7 +32,7 @@ ok('fv3-pre2 (Dec 8 2026): XS class default = pre2 alone (= lag_fv3=1&fv3_off=de
     assert.equal(O.fv3On(p, ''), false, p + ' other classes dark'); assert.equal(O.fv3On(p, '?lag_fv3=1'), true);
   }
   assert.equal(X.fv3On('pre2', '?fv3_off=pre2'), false, 'fv3_off still applies');
-  const L = read('lib/lagSwitches.ts'); assert.match(L, /\*\/fv3:'pre2'\};/, 'LAG_DEFAULT_ON_CLASS_XS fv3:pre2');
+  const L = read('lib/lagSwitches.ts'); assert.match(L, /\*\/fv3:'pre2',/, 'LAG_DEFAULT_ON_CLASS_XS fv3:pre2 (welcome-on: welcomeprep follows it)');
   assert.match(read('lib/town/islandWarm.ts'), /fv3:pre2 /, 'beacon fv3:pre2 <n>');
 });
 const box = new T.BoxGeometry();
