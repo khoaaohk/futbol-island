@@ -78,7 +78,7 @@ export const S2_PARAMS={
  ] as readonly S2GateDef[],
  /** the store fronts (S2 builds the rooms): recess depth, window / door / sign zone sizes, the "Store partner" tag */
  store:{recess:1.5,window:{h0:.6,h1:4.4,margin:1.5},door:{w:2.4,h:3.2},sign:{h0:5.2,h1:7},tag:{w:3.2,h:.7}},
- /** "DRIP FC Stadium" over the main entrance (the old gate sign, moved and scaled x2: 26 x 4.4 m) and the partner frames under it */
+ /** "MLS GO Stadium" (was "DRIP FC Stadium") over the main entrance (the old gate sign, moved and scaled x2: 26 x 4.4 m) and the partner frames under it */
  fascia:{w:26,h:4.4,y:15.2,frame:.5},
  partnerFrames:[] as readonly {id:string;a:number;w:number;h:number;y:number}[],/* stadium-fix1: the two empty "Store partner" frames left the facade (meant to go in the join; the shops carry their own) */
  /** the fan plaza in front of the main entrance (Concept B: about 60 m deep) */
@@ -251,7 +251,7 @@ export function s2Stores():S2Store[]{const out:S2Store[]=[],S=P.store;
    front:s2World(s,s.wall+.8,mid,0)});}
  return out;}
 
-/** The fascia (Drip FC's sign) and the empty partner frames, on the east facade, world, facing out. */
+/** The fascia (the MLS GO Stadium sign) and the empty partner frames, on the east facade, world, facing out. */
 export function s2Facade(){const s=sideById('east'),F=P.fascia,at=(a:number,h:number)=>s2World(s,s.wall+.06,a,h);
  return {yaw:outYaw(s),sign:{...at(0,F.y),w:F.w,h:F.h},frame:{...s2World(s,s.wall+.03,0,F.y),w:F.w+2*F.frame,h:F.h+2*F.frame},
   partners:P.partnerFrames.map(f=>({id:f.id,label:'Store partner',...at(f.a,f.y),w:f.w,h:f.h}))};}

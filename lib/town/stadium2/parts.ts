@@ -162,7 +162,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    for(const e of [-1,1]){const fa=e<0?a0:a1,hub=W(0,fa+e*.09,.92),tip=W(0,fa+e*.72,.92);
     ob(e<0?fa-.14:fa,e<0?fa:fa+.14,-.09,.09,.83,1.01,FRAME,g.id+'-turnstile-hub');
     parts.push({kind:'beam',group:'outer',far:false,a:[hub.x,hub.y,hub.z],b:[tip.x,tip.y,tip.z],t:.06,c:FRAME});}}}
- // MAIN ENTRANCE: its name over the passage (the Drip FC fascia above it is the old gate sign, moved by mount.ts)
+ // MAIN ENTRANCE: its name over the passage (the MLS GO Stadium fascia above it is the old gate sign, moved by mount.ts)
  for(const s of P.sides)for(const m of s.passages){const p=s2World(s,s.wall+.64,m.a,m.h+.7);/* fix5: on the dress's portal head (proud .6, ph+.2..ph+1.2): it was buried inside it */labels.push({kind:'label',text:m.name,x:p.x,y:p.y,z:p.z,w:Math.min(7.2,m.half*1.2),h:Math.min(7.2,m.half*1.2)/8,yaw:outYaw(s)});}
  // STORE FRONTS: window ("glass" painted solid: build rule 5), door, sign zone (its own frame shape / colour), "Store partner" tag
  for(const st of s2Stores()){const s=P.sides.find(q=>q.id===st.side)!,flat=(r:{x:number;z:number;y:number;w:number;h:number},c:string,proud:number)=>{

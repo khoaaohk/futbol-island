@@ -12,8 +12,17 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
-import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,inS2Bowl,s2World as s2At,outYaw,type SideId} from './layout';
-import {MLS_GO_BAND} from '../../stadium/dripfc';
+import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,inS2Bowl,s2World as s2At,outYaw,sideDepths,deckFrame,type SideId} from './layout';
+import {MLS_GO_BAND,drawGateSign} from '../../stadium/dripfc';
+/* stadium-shape3 (MLS GO Stadium, owner Dec 11 2026): the band strip (54.9 KB, the live rebrand's 4 keylined marks) is fetched ONCE, as
+   soon as this lazy chunk runs, and every painter here waits on it (`withBand`): the label atlas's two band rows and the fascia's
+   green mark. Fixes shape2's race (the atlas uploaded + released before the picture arrived = a plain red band). */
+let bandImg:HTMLImageElement|null=null,bandState:0|1|2=0;const bandWaiting:((img:HTMLImageElement|null)=>void)[]=[];
+function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undefined'){fn(null);return;}
+ if(!bandImg){const im=new Image();bandImg=im;im.decoding='async';const done=(ok:boolean)=>{bandState=ok?1:2;for(const f of bandWaiting.splice(0))f(ok?im:null);};
+  im.onload=()=>done(true);im.onerror=()=>done(false);im.src=MLS_GO_BAND.url;}
+ if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
+if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
@@ -45,7 +54,7 @@ function pieceGeometry(p:Part):T.BufferGeometry{
 
 /** F1 (owner Dec 10): ONE state the stadium's draw sets (and later the match, crowd, feed, NPCs, sea life: F7) read. */
 export type StadiumView='away'|'outside'|'inside'|'air';
-export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the Drip FC sign quad (stadium-fix1; replaces the old gate sign's draw) */fascia:T.Mesh|null;colliders:ReturnType<typeof s2Colliders>;
+export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the MLS GO Stadium sign quad (stadium-fix1; replaces the old gate sign's draw) */fascia:T.Mesh|null;colliders:ReturnType<typeof s2Colliders>;
  stats:{triangles:Record<string,number>;near:Record<string,number>;draws:number};
  update:(px:number,py:number,pz:number,cx:number,cy:number,cz:number)=>void;hidden:()=>SideId[];
  /** the view state now, and a listener for changes (F1/F7 seam) */view:()=>StadiumView;onView:(fn:(v:StadiumView)=>void)=>()=>void;
@@ -66,12 +75,21 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
   mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;mesh.userData.s2Group=gid;/* M1: counts cached (the arrays are freed after upload: geometryCopies.ts) */
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);}
  const labelMesh=buildLabels(labels,o.textures,o.materials);
- // "DRIP FC Stadium" (stadium-fix1): the old gate sign's MATERIAL (its canvas = Drip FC's own wordmark art; on the pre-built path the
+ // "MLS GO Stadium" (stadium-fix1; shape3): the old gate sign's MATERIAL (its canvas = the MLS GO lock-up; on the pre-built path the
  // bake's role material, its map handed in from the live builder) on ONE quad that fills the facade frame (26 x 4.4 m). The old sign
  // itself is not moved any more: on the pre-built path it sits baked in its own chunk at the old arch, inside the new east stand
  // (s2World stops that chunk drawing), so the moved-mesh version left the frame empty. Replaces the old sign's draw: no new program.
  let fascia:T.Mesh|null=null;
  if(o.gateSign){const F=s2Facade(),f=F.sign,g=new T.PlaneGeometry(f.w,f.h);g.rotateY(F.yaw);g.translate(f.x+.04,f.y,f.z);/* fix5: 30 mm proud of the dark frame (was 10: the sign flickered) */g.computeBoundingSphere();
+  /* stadium-shape3 (MLS GO): the gate sign's canvas is the old arch's 11 x 3 m board (512 x 140): stretched onto this 26 x 4.4 m frame the
+     mark read 1.6x too wide. Switch on, the canvas takes the fascia's own shape at 1024 x 173 (the mark ~156 px tall, its source cell is
+     176: crisp) and is repainted with drawGateSign (the live gate's lock-up: green keyline mark, no plate, full colour, "Stadium"). The old
+     sign that shares this material is not drawn with the switch on (inside the new east stand). Same material, program and texture
+     object: +0.6 MB GPU (1024 x 173 + mips vs 512 x 140). The GL texture is re-made once for the new size (dispose). */
+  const sm=o.gateSign as T.MeshStandardMaterial,tex=sm.map,cv=tex?.image as HTMLCanvasElement|undefined,ctx=cv&&typeof cv.getContext==='function'?cv.getContext('2d'):null;
+  if(tex&&cv&&ctx&&typeof ctx.fillRect==='function'){const W=1024,H=Math.round(W*f.h/f.w);
+   const paint=(img:HTMLImageElement|null)=>{if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;tex.dispose();}drawGateSign(ctx,W,H,img);tex.needsUpdate=true;};
+   paint(null);withBand(img=>{if(img)paint(img);});}
   fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;}
  const boxes=(['east','west','north','south'] as SideId[]).map(id=>{const b=sideTallBox(sideById(id));return {id,b,mesh:meshes.find(m=>m.userData.s2Group===id)!,hideT:0};});
  const outer=meshes.find(m=>m.userData.s2Group==='outer'),inner=meshes.find(m=>m.userData.s2Group==='inner');let hiddenNow:SideId[]=[],view:StadiumView='away';const viewFns=new Set<(v:StadiumView)=>void>();
@@ -115,25 +133,35 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
 function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Material[]):T.Mesh|null{
  if(typeof document==='undefined'||!labels.length)return null;const texts=[...new Set(labels.map(l=>l.text))];
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');if(!ctx||typeof ctx.fillRect!=='function')return null;
- const cellH=512/8;texts.forEach((t,i)=>{const partner=t==='Store partner',y=i*cellH;ctx.fillStyle=partner?'#2d6a6a':t.startsWith('STORE')?'#f4efe2':'#244d49';ctx.fillRect(0,y,512,cellH);
-  ctx.fillStyle=partner?'#ffffff':t.startsWith('STORE')?'#244d49':'#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.round(cellH*.56)}px system-ui, sans-serif`;ctx.fillText(t,256,y+cellH/2,488);});
- const tex=releaseAfterUpload(new T.CanvasTexture(canvas));
- // MEMORY-RULES R6: the 512² canvas is not held after upload (a shipped KTX2 replaces it before default).
+ const cellH=512/8,B=MLS_GO_BAND,R0=texts.length;
+ /* MLS GO Stadium (owner Dec 11 2026; the live rebrand's band art lib/stadium/dripfc.ts MLS_GO_BAND: 4 keylined cells green, blue, yellow,
+    purple). Two free rows of this atlas hold the 4 marks (each 113 x 62 px = the cell's own 321 x 176 shape, no stretch) on the paint
+    they sit on: row R0 = the facade's red band (every 12 m round the outside), row R0+1 = the inner fascia between the decks (the upper
+    deck's front, facing the pitch, every 12 m on all four sides). Green leads: green, blue, green, yellow, green, purple. The quads join
+    this one mesh (0 draws, 0 programs, 0 textures, 0 materials; +2 triangles a mark). stadium-shape3: the atlas is painted WHOLE again
+    when the picture arrives and only released after that (shape2's race left the band plain red when the upload came first). */
+ const bandRows=[{row:R0,bg:'#b8352f'},{row:R0+1,bg:'#b8352f'}].filter(r=>r.row<8),MX=(128-113)/2,MY=1,MW=113,MH=62;
+ const paint=(img:HTMLImageElement|null)=>{
+  texts.forEach((t,i)=>{const partner=t==='Store partner',y=i*cellH;ctx.fillStyle=partner?'#2d6a6a':t.startsWith('STORE')?'#f4efe2':'#244d49';ctx.fillRect(0,y,512,cellH);
+   ctx.fillStyle=partner?'#ffffff':t.startsWith('STORE')?'#244d49':'#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.round(cellH*.56)}px system-ui, sans-serif`;ctx.fillText(t,256,y+cellH/2,488);});
+  for(const r of bandRows){const y=r.row*cellH;ctx.fillStyle=r.bg;ctx.fillRect(0,y,512,cellH);
+   if(img)for(let k=0;k<4;k++)ctx.drawImage(img,k*B.cellW,0,B.cellW,B.cellH,k*128+MX,y+MY,MW,MH);}};
+ paint(null);
+ const tex=new T.CanvasTexture(canvas);
+ // MEMORY-RULES R6: the 512² canvas is not held after upload (a shipped KTX2 replaces it before default): released once the band is in.
  // M3: no mip generation on the device (seam: the shipped compressed atlas replaces this canvas, F9). S1b: these settings sat inside the comment.
  tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;textures?.push(tex);
+ withBand(img=>{if(img){paint(img);tex.needsUpdate=true;}releaseAfterUpload(tex);});
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials?.push(mat);// = world.ts sign(): same program
  const geos=labels.map(l=>{const g=new T.PlaneGeometry(l.w,l.h),uv=g.getAttribute('uv'),i=texts.indexOf(l.text),v0=1-(i+1)/8,v1=1-i/8;
   for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});
- /* MLS GO Stadium (owner Dec 11 2026, the sibling rebrand's band art lib/stadium/dripfc.ts MLS_GO_BAND: 4 cells green, blue, yellow, purple):
-    the facade's red band carries the mark every 12 m, green alternating with blue, yellow, purple (green the primary). The strip is drawn
-    into this atlas's last free row (4 cells of 128 x 64) when it loads; the quads join the labels' mesh (0 draws, 0 programs, 0 textures). */
- const row=texts.length;if(row<8){const y=row*cellH,B=MLS_GO_BAND;ctx.fillStyle='#b8352f';ctx.fillRect(0,y,512,cellH);
-  const img=new Image();img.decoding='async';img.onload=()=>{if(tex.image!==canvas||canvas.width<512)return;/* already uploaded + released: the band stays plain */
-   for(let k=0;k<4;k++)ctx.drawImage(img,k*B.cellW,0,B.cellW,B.cellH,k*128+4,y+2,120,cellH-4);tex.needsUpdate=true;};img.src=B.url;
-  const P=s2Params(),order=[0,1,0,2,0,3];let n=0;
-  for(const s of P.sides)for(let a=-s.span+6;a<=s.span-6+1e-6;a+=12){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
-   const p=s2At(s,s.wall+.1,a,P.concourse.top+.65),cell=order[n++%order.length],g=new T.PlaneGeometry(1.45,.8),uv=g.getAttribute('uv'),v0=1-(row+1)/8,v1=1-row/8;
-   for(let k=0;k<uv.count;k++){uv.setY(k,uv.getY(k)>.5?v1:v0);uv.setX(k,(cell*128+(uv.getX(k)>.5?124:4))/512);}g.rotateY(outYaw(s));g.translate(p.x,p.y,p.z);geos.push(g);}}
+ const P=s2Params(),order=[0,1,0,2,0,3];let n=0;
+ const mark=(row:number,w:number,x:number,y:number,z:number,yaw:number)=>{const cell=order[n++%order.length],g=new T.PlaneGeometry(w,w*MH/MW),uv=g.getAttribute('uv');
+  for(let k=0;k<uv.count;k++){uv.setY(k,1-(row*cellH+(uv.getY(k)>.5?MY:MY+MH))/512);uv.setX(k,(cell*128+MX+(uv.getX(k)>.5?MW:0))/512);}g.rotateY(yaw);g.translate(x,y,z);geos.push(g);};
+ if(bandRows[0])for(const s of P.sides)for(let a=-s.span+6;a<=s.span-6+1e-6;a+=12){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
+  const p=s2At(s,s.wall+.1,a,P.concourse.top+.65);mark(bandRows[0].row,1.46,p.x,p.y,p.z,outYaw(s));}
+ n=0;if(bandRows[1])for(const s of P.sides){const D=sideDepths(s),F=deckFrame(s),h=(P.upper.soffit-.6+F.aisleH+P.decks.aisle.parapet)/2;
+  for(let a=-s.span+8;a<=s.span-8+1e-6;a+=12){const p=s2At(s,D.upperFront-.3-.03,a,h);mark(bandRows[1].row,2.6,p.x,p.y,p.z,outYaw(s)+Math.PI);}}
  const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();
  const mesh=new T.Mesh(merged,mat);mesh.name='stadium2-labels';mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.ownDraw=true;mesh.userData.skipRoofObstacle=true;return mesh;}
 
@@ -186,7 +214,7 @@ export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
 
 /** stadium-S1c (moved out of world.ts: first-frame JS budget). The old builder ran with marks; take its pieces out again except the
  *  PITCH-LEVEL ones between `keep0` / `keep1` marks (pitch, markings, goals + nets, boards, the screen without posts, dugouts: the new
- *  bowl's stand lines are the old ones, 40 / 57.5 m from the centre) and the Drip FC gate sign (it moves onto the new facade).
+ *  bowl's stand lines are the old ones, 40 / 57.5 m from the centre) and the MLS GO Stadium gate sign (it moves onto the new facade).
  *  `at`: [children, obstacles, walk surfaces, surface areas] counts before the stadium, after it (+ elevation), before its lights;
  *  `keep`: the same counts at each mark (pairs). Then the old rails, canopies, roofs and lamps are dropped. */
 /** stadium-shape2 (owner pictures: the markings barely read from the stands / the air): the kept pitch's white lines (stadiumWorld.ts:
