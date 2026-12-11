@@ -91,7 +91,9 @@ import {createNeonFlicker,NEON_FLICKER_DISTANCE} from './arcadeNeonFlicker';
 import {broadleafTreesOn,broadleafTree,broadleafBush,spotHash,treeSize,TREE_GREENS,PLANTER_LOBES,RAMP_BUSH_LOBES} from './broadleafTrees';
 
 /** stadium-merge2: the new stadium's lazy chunk (lib/town/stadium2/mount.ts), handed over by stadium2Land.s2Enter BEFORE the game chunk (or by Node tools via stadium2Lazy.setStadium2Mod); undefined with the switch off. Read inline: no runtime import. */
-const S2M=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land?.S2RT.mod??null;
+const S2RT=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land?.S2RT,S2M=()=>S2RT?.mod??null;
+/* the bowl's chunk, fetched once the game's modules evaluate (switch on only; Node tools hand it in first) */
+if(S2RT&&!S2RT.mod&&typeof window!=='undefined')S2RT.wait=import('./stadium2/mount').then(m=>{S2RT.mod=m;},()=>{/* no bowl */}).finally(()=>{S2RT.wait=null;});
 
 
 /** The island's static world (Town's scene). Synchronous: runs every slice of buildTownSteps at once. */
@@ -1861,7 +1863,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // stadium-S1 (`&lag_stadium2=1`, DARK; lib/town/stadium2Lazy.ts): a sliced build waits here for the new stadium's chunk; with it the old
   // bowl below is built and then taken out again (not drawn, no colliders) and the new one is mounted after the batch pass. Off: no change.
   // stadium-S1b: the old builder's PITCH-LEVEL pieces are kept (stadium2/mount.ts s2Cut: the counts below and at each mark; S1c moved it there).
-  const s2c=S2M()?.s2Begin(town,[obstacles,walkSurfaces,surfaceAreas]);/* stadium-merge2: the counts are kept in the lazy chunk */
+  while(S2RT?.wait&&!oneGo)yield;/* a sliced build waits for the bowl's chunk */const s2c=S2M()?.s2Begin(town,[obstacles,walkSurfaces,surfaceAreas]);/* stadium-merge2: the counts are kept in the lazy chunk */
   const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,mark:s2c?.mark,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
   // Elevation (?elev=1): the bowl stands on the west terrace (westElevation.ts STADIUM_BASE; `put` lifted its pieces): its walk
   // surfaces, rails and landable roofs carry absolute heights, so they rise with it. Then the terrace's retaining wall and stairs.

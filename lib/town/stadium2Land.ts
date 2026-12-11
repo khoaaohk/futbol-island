@@ -15,7 +15,7 @@
  *  object): mod = the bowl's lazy chunk (stadium2/mount.ts), hub = the mounted bowl's bridges (view, warm steps), flight = its solids +
  *  roof ceiling. Written by s2Enter / lib/town/stadium2Lazy.ts setters; read inline by world.ts, Town.tsx, stadiumFlight.ts, stadiumSit.ts,
  *  prebuiltIsland.ts. Empty with the switch off (the object is never handed over). */
-export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;hub?:{view:()=>'away'|'outside'|'inside'|'air';prepAsk:(why:string)=>void;
+export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl chunk's download (world.ts starts it) */wait?:Promise<unknown>|null;hub?:{view:()=>'away'|'outside'|'inside'|'air';prepAsk:(why:string)=>void;
  prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>void}|null;
  flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number}|null};
 export const S2RT:S2Runtime={};
@@ -75,13 +75,13 @@ export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;j
 }
 /** stadium-merge2 (Dec 11 2026, first-load JS): the page's ONE stadium entry (components/root/gameLoader.ts, before the game chunk).
  *  The title prefetch already found no switch-on bake (S2_OFF_KEY) = ignored; else the bake gate decides; on = the numbers are handed
- *  over (`m` = this module) and THEN the bowl's chunk is fetched (its modules read the numbers at module load) and handed over too
- *  (S2RT.mod: world.ts / Town.tsx read it inline). One beacon line either way. A failed chunk leaves S2RT.mod empty (no bowl). */
+ *  over (`m` = this module). The bowl's chunk is fetched by world.ts when the game's modules evaluate (from INSIDE the game's chunk graph:
+ *  fetched from here, webpack split the island modules it shares into extra first-load files, +1 KB gzip: MERGE2-DEC11.md). One beacon line. */
 export async function s2Enter(m:unknown,beacon:(s:string)=>void):Promise<void>{
  const G=globalThis as {__fiStadium2Off?:boolean;__fiStadium2Land?:unknown};
  let line='s2:off no bake';
  if(!G.__fiStadium2Off){const g=await stadium2BakeGate(u=>fetch(u,{cache:'no-cache'}));line='s2:'+(g.on?'on ':'off ')+g.why;
-  if(g.on){G.__fiStadium2Land=m;try{S2RT.mod=await import('./stadium2/mount');}catch{S2RT.mod=null;line='s2:on no chunk';}}}
+  if(g.on)G.__fiStadium2Land=m;}
  try{beacon(line.slice(0,32));}catch{/* a note only */}
 }
 /** stadium-merge2 (Dec 11 2026, first-load JS): the switch-on table changes the island's first-frame modules used to carry; each
@@ -107,7 +107,7 @@ export function s2Station(stand:Record<string,{x:number;z:number}>,bench:Record<
 /** trainTrack.ts station('west', ...) arguments with the switch on: x, z, towardX, towardZ. */
 export const S2_WEST_STATION_ARGS=[S2_WEST_STATION.x,S2_WEST_STATION.z,S2_WEST_STATION.towardX,S2_WEST_STATION.towardZ] as const;
 /** westParkLayout.ts: the west trail runs from the old ring to the West station stair (not the old beach). */
-export const S2_WEST_TRAIL={curve:[[-275,-30],[-310,-30],[-350,S2_STAIR_Z],[-383,S2_STAIR_Z]] as [number,number][],to:'stair' as const};
+export const S2_WEST_TRAIL={curve:[[-275,-30],[-310,-30],[-350,S2_STAIR_Z],[-383,S2_STAIR_Z]] as [[number,number],[number,number],[number,number],[number,number]],to:'stair' as const};
 /** westParkLayout.ts trailPoints: no trail runs through the new bowl (the old ring walk is gone): each ends at the stadium's wall. */
 export function s2TrailCut<P extends readonly number[]>(pts:P[]):P[]{const S=S2_STADIUM;return pts.filter(p=>!(Math.abs(p[0]-S.x)<S.bowlW/2+2&&Math.abs(p[1]-S.z)<S.bowlL/2+2));}
 /** shoreline.ts: the west extension's headland replaces the four old west anchors (the first 19 stay). */

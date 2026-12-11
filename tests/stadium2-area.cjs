@@ -85,7 +85,7 @@ function run(){
   s.G.setStadiumPrepare(null);s.S2A.stadium2TravelPrepare('stadium');/* guarded: no S1 prepare registered = nothing happens */});
  await ok('wiring: prebuiltIsland installs it lazily only with the numbers; Town prepares on the map choice and pauses the shore foam inside; world pauses the trains\' visuals inside',()=>{
   const r=p=>fs.readFileSync(path.join(base,p),'utf8');
-  assert.match(r('lib/town/prebuiltIsland.ts'),/__fiStadium2Land\?\.S2RT\.mod\?\.s2Area\(\{areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,beacon,areaStats\}\)/);assert.match(r('lib/town/stadium2/mount.ts'),/export const s2Area=\(d:S2AreaDeps\)=>installStadium2Area\(S2Land,d\)/);/* stadium-merge2: the deps go in through the bowl's chunk (no import() of its own in first-load) */
+  assert.match(r('lib/town/prebuiltIsland.ts'),/R\.mod\?\.s2Area\(\{areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,beacon,areaStats\}\)/);assert.match(r('lib/town/stadium2/mount.ts'),/export const s2Area=\(d:S2AreaDeps\)=>installStadium2Area\(S2Land,d\)/);/* stadium-merge2: the deps go in through the bowl's chunk (no import() of its own in first-load) */
   assert.match(r('components/Town.tsx'),/if\(to==='stadium'\|\|to==='station-west'\)S2G\(\)\?\.hub\?\.prepAsk\('map'\);/);/* stadium-fix1: the join kept S1's prepareStadium('map') (it reaches the land's prepare through setStadiumPrepare) */
   assert.match(r('components/Town.tsx'),/shoreFoam\.update\(active&&stadiumView\(\)!=='inside'\?dt:0/);
   assert.match(r('lib/town/world.ts'),/if\(s2F1Step\(\)\)return;train\?\.update\(camera\)/);/* stadium-fix1: the join's ONE inside gate (mount.ts f1Setup) */});

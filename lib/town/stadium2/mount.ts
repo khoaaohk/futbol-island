@@ -24,7 +24,7 @@ import {installStadium2Flight} from './flight';
 import {parkStadium2Cast} from './cast';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
-import {mountStoreFronts,contractMounts} from './storeFronts';
+import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';
