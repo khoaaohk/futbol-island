@@ -81,16 +81,16 @@ if(arg('check')){
  const res=(ok2,json)=>Promise.resolve({ok:ok2,json:async()=>json});
  await ok('page gate: switch on + no switch-on bake served = the switch is IGNORED (flag set, stadium2On() false); a bake = on; prebuilt=0 = on (dev)',async()=>{
   const q='?lag_stadium2=1';
-  {const {M,G}=plain('lib/town/stadium2Gate.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(false,null));assert.deepEqual({...g},{on:false,why:'no pointer'});assert.equal(G.__fiStadium2Off,true);assert.equal(M.stadium2On(),false);assert.equal(M.stadium2On(q),true,'explicit q still parses');}
-  {const {M,G}=plain('lib/town/stadium2Gate.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>Promise.reject(new Error('net')));assert.equal(g.on,false);assert.equal(g.why,'fetch failed');assert.equal(G.__fiStadium2Off,true);}
-  {const {M,G}=plain('lib/town/stadium2Gate.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(true,{classic:'x'}));assert.equal(g.on,false);assert.equal(g.why,'no comic bake');assert.equal(G.__fiStadium2Off,true);}
-  {const {M,G}=plain('lib/town/stadium2Gate.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(true,{comic:'comics2-df2ae1cf7e'}));assert.equal(g.on,true);assert.equal(G.__fiStadium2Off,undefined);assert.equal(M.stadium2On(),true);}
-  {const {M,G}=plain('lib/town/stadium2Gate.ts',{window:{location:{search:q+'&prebuilt=0'}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(false,null);});assert.equal(g.on,true);assert.equal(n,0);assert.equal(G.__fiStadium2Off,undefined);}
-  {const {M}=plain('lib/town/stadium2Gate.ts',{window:{location:{search:''}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{});});assert.equal(g.on,false);assert.equal(n,0,'switch off: no fetch at all');}});
+  {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(false,null));assert.deepEqual({...g},{on:false,why:'no pointer'});assert.equal(G.__fiStadium2Off,true);const Gt=plain('lib/town/stadium2Gate.ts',{window:{location:{search:q}},__fiStadium2Off:true}).M;assert.equal(Gt.stadium2On(),false,'the flag turns the switch off');assert.equal(Gt.stadium2On(q),true,'explicit q still parses');}
+  {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>Promise.reject(new Error('net')));assert.equal(g.on,false);assert.equal(g.why,'fetch failed');assert.equal(G.__fiStadium2Off,true);}
+  {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(true,{classic:'x'}));assert.equal(g.on,false);assert.equal(g.why,'no comic bake');assert.equal(G.__fiStadium2Off,true);}
+  {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(true,{comic:'comics2-df2ae1cf7e'}));assert.equal(g.on,true);assert.equal(G.__fiStadium2Off,undefined);}
+  {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q+'&prebuilt=0'}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(false,null);});assert.equal(g.on,true);assert.equal(n,0);assert.equal(G.__fiStadium2Off,undefined);}
+  {const {M}=plain('lib/town/stadium2Land.ts',{window:{location:{search:''}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{});});assert.equal(g.on,false);assert.equal(n,0,'switch off: no fetch at all');}});
  await ok('loader: the numbers are fetched only after the gate says on; a beacon line names the decision',()=>{
   const s=read('components/root/gameLoader.ts');
-  assert.match(s,/stadium2On\(\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>stadium2BakeGate\(/);
-  assert.match(s,/return g\.on\?import\('@\/lib\/town\/stadium2Land'\)\.then\(m=>\{setS2Land\(m\);\}\):undefined;/);
+  assert.match(s,/stadium2On\(\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.stadium2BakeGate\(/);
+  assert.match(s,/if\(g\.on\)setS2Land\(m\);/);assert.match(s,/__fiStadium2Off&&beacon\('s2:off no bake'\)/);
   assert.match(s,/beacon\(\('s2:'\+\(g\.on\?'on ':'off '\)\+g\.why\)\.slice\(0,32\)\)/);});
  await ok('pack resolver: switch in the URL, numbers NOT handed over, no current-s2.json = the default bake (never PrebuiltUnavailable = device build); numbers handed over = still fails (no world / bake mismatch)',async()=>{
   const served={'/island/current.json':{comic:'comic-4539bb1d58'}};

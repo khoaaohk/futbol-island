@@ -49,3 +49,18 @@ export const S2_SEA={
 } as const;
 /** Inside the stadium's allowed area (+ margin m)? */
 export function inS2Allowed(x:number,z:number,margin=0){const A=S2_ALLOWED,qx=Math.abs(x-A.x)-(A.w/2-A.r),qz=Math.abs(z-A.z)-(A.d/2-A.r);return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-A.r<=margin;}
+
+/** stadium-land-b (bake safety): lives in this LAZY chunk (first-frame JS): gameLoader imports it with the switch on, asks this gate and
+ *  hands the numbers over only when it says on. Same answer as stadium2Gate stadium2On(q) (import-free copy). */
+const stadium2OnQ=(s:string)=>{try{const p=new URLSearchParams(s);return p.get('lag')!=='0'&&p.get('lag_stadium2')==='1';}catch{return false;}};
+/** Decides once per page, BEFORE the island's modules evaluate: true = hand the west numbers over; false = ignore the switch (sets
+ *  S2_OFF_KEY and returns the reason for one beacon line). `prebuilt=0` (explicit device build: dev / headless tests) skips the check. */
+export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;json:()=>Promise<unknown>}>,look='comic',q?:string):Promise<{on:boolean;why:string}>{
+ let s=q;if(s===undefined){try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}}
+ if(!stadium2OnQ(s))return {on:false,why:'switch off'};
+ let p:URLSearchParams;try{p=new URLSearchParams(s);}catch{p=new URLSearchParams('');}
+ if(p.get('prebuilt')==='0')return {on:true,why:'prebuilt=0'};
+ let why='no bake';
+ try{const r=await fetchFn('/island/current-s2.json');if(r.ok){const j=await r.json() as Record<string,unknown>|null;if(j&&typeof j[look]==='string')return {on:true,why:'bake '+String(j[look]).slice(0,16)};why='no '+look+' bake';}else why='no pointer';}catch{why='fetch failed';}
+ (globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;return {on:false,why};
+}

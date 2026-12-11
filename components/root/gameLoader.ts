@@ -5,7 +5,7 @@ import {bootMark} from '@/lib/boot/perfMarks';
 import {secondLoadGate} from '@/lib/memUnload';
 import {logChunkWaves} from './chunkWave';
 import {pinGameChunks} from '@/lib/gameDeployPin';
-import {stadium2On,setS2Land,stadium2BakeGate} from '@/lib/town/stadium2Gate';
+import {stadium2On,setS2Land} from '@/lib/town/stadium2Gate';
 import {beacon} from '@/lib/loadBeacon';
 
 // Dec 5 2026: the game's lazy chunks stay on the deployment that served this page (Vercel Skew Protection, lib/gameDeployPin.ts).
@@ -41,8 +41,8 @@ export function loadGameModule(idle=false):Promise<GameModule|null>{
   const gate=secondLoadGate();if(gate)bootMark('mu:wait');
   const math0=prebuiltMathWanted()?(gate??Promise.resolve()).then(()=>import('@/lib/crMathProbe')).then(p=>{un=p.installBakeMath(Math);}):gate;
   /* lag_stadium2 (Dec 10 2026, stadium-land): the west extension's numbers (a lazy chunk) are handed over BEFORE the island's modules evaluate (their coast / rail / terrace tables read them at module load); switch off = not fetched */
-  const math=stadium2On()?(math0??Promise.resolve()).then(()=>stadium2BakeGate(u=>fetch(u,{cache:'no-cache'}))).then(g=>{try{beacon(('s2:'+(g.on?'on ':'off ')+g.why).slice(0,32));}catch{}/* stadium-land-b: no switch-on bake served = the switch is ignored (default world + default bake), never a device build of the west */
-   return g.on?import('@/lib/town/stadium2Land').then(m=>{setS2Land(m);}):undefined;}):math0;
+  const math=stadium2On()?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>m.stadium2BakeGate(u=>fetch(u,{cache:'no-cache'})).then(g=>{try{beacon(('s2:'+(g.on?'on ':'off ')+g.why).slice(0,32));}catch{}/* stadium-land-b: no switch-on bake served = the switch is ignored (default world + default bake), never a device build of the west */
+   if(g.on)setS2Land(m);})):((globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off&&beacon('s2:off no bake'),math0)/* the title prefetch found no switch-on bake first */;
   const staged=idle&&stagesOn()?(math??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
   promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;
