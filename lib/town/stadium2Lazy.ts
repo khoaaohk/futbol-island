@@ -39,19 +39,3 @@ export function s2Skip(name:string):boolean{if(!mounted||mounted.view()!=='insid
  *  s2PrepareTick (every frame) does one step once the player is near the bowl (on foot, train or flight). Logic: stadium2/mount.ts. */
 export function prepareStadium(why:string){mounted?.prepAsk?.(why);}
 export function s2PrepareTick(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void){mounted?.prepTick?.(r,c,s,px,pz,cx,cz,beacon);}
-/** F1 counters (stadium-S1b): frames inside, chunk meshes hidden now, and per-updater skips (by name) while inside. */
-export const s2F1={inside:0,hidden:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
-/** F1: true while inside (counts the skip for `name`). Off / outside: false (the updater runs as today). */
-export function s2Skip(name:string):boolean{if(!mounted||mounted.view()!=='inside')return false;s2F1.skips[name]=(s2F1.skips[name]??0)+1;return true;}
-/** F8 (stadium-S1b): warm the new stadium's meshes + label texture before they are seen. `prepareStadium(why)` asks for ALL steps on the
- *  next tick (the travel map: they land behind the arrival pill); otherwise s2PrepareTick does ONE step a frame once the player (on foot,
- *  on the train toward West station, or flying) is within S2_PREP_RADIUS m of the bowl's centre. Beacon `s2p:<why> <done>/<total>`. */
-export const S2_PREP_RADIUS=300;
-let prepAll:string|null=null;
-export function prepareStadium(why:string){if(mounted)prepAll=why;}
-export function s2PrepareTick(renderer:unknown,camera:unknown,scene:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void):void{
- const m=mounted;if(!m||!m.prepareStep||!m.prepareCount)return;const c=m.prepareCount();if(c.done>=c.total){prepAll=null;return;}
- const near=Math.hypot(px-cx,pz-cz)<S2_PREP_RADIUS;if(!prepAll&&!near)return;const why=prepAll??'near';
- const step=m.prepareStep as unknown as (r:unknown,c:unknown,s:unknown)=>boolean;
- if(prepAll){while(!step(renderer,camera,scene)){/* all steps now (behind the pill) */}prepAll=null;}else step(renderer,camera,scene);
- const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}
