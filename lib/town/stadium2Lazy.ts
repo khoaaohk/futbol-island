@@ -20,13 +20,11 @@ export function stadium2Loading():boolean{if(!stadium2On()||settled)return false
 /** The mounted bowl's bridges for first-frame readers (crowd gate F7, updater gates F1, warm steps F8). null = switch off / not mounted.
  *  Set by the lazy chunk (stadium2/mount.ts s2World) when the new bowl is mounted. */
 type S2View='away'|'outside'|'inside'|'air';
-export type S2Mounted={view:()=>S2View;skip:(name:string)=>boolean;prepAsk:(why:string)=>void;
+export type S2Mounted={view:()=>S2View;prepAsk:(why:string)=>void;
  prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>void};
 let mounted:S2Mounted|null=null;
 export function setStadium2Mounted(m:S2Mounted|null){mounted=m;}
 export const stadium2View=():S2View|null=>mounted?stadiumView():null;/* stadium-join: the ONE view state lives in stadium2Gate.ts (the mount sets it) */
-/** F1: true while inside (the lazy chunk counts the skip for `name`). Off / outside: false (the updater runs as today). */
-export const s2Skip=(name:string):boolean=>!!mounted&&mounted.skip(name);
 /** F8: `prepareStadium(why)` (travel map) asks for every warm step on the next tick; s2PrepareTick (every frame) does one near the bowl. */
 export function prepareStadium(why:string){if(mounted)mounted.prepAsk(why);}
 export function s2PrepareTick(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void){if(mounted)mounted.prepTick(r,c,s,px,pz,cx,cz,beacon);}
