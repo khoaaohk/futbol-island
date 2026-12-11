@@ -108,13 +108,13 @@ function axisOf(key:number,x:number,z:number,o:{x:number;z:number}){const k=key>
  else if(k===VIEW.STAIR){o.x=0;o.z=1;}
  return o;}
 
-export type InteriorState={key:number;kind:ViewKind;w:number;dir:1|-1;yaw:number;flips:number;cam:{x:number;y:number;z:number};look:{x:number;y:number;z:number};fov:number;far:number;ctl:number};
+export type InteriorState={/** probes: true = the follow camera keeps it (A/B cost at one spot) */off:boolean;key:number;kind:ViewKind;w:number;dir:1|-1;yaw:number;flips:number;cam:{x:number;y:number;z:number};look:{x:number;y:number;z:number};fov:number;far:number;ctl:number};
 /** The view's whole state machine (pure: Node tests run it on scripted walks). step(): the walker at (px, floor y, pz), facing `yaw`
  *  (the game's: +z at 0); busy = flying / seated / a lesson / a live match / an emote's camera: the follow camera keeps it. */
 export function createInteriorView(){
  let key=-1,dir:1|-1=1,flips=0,revT=0,w=0,yawE=Math.atan2(-16,-33),B=0,H=0,A=0,LH=0,floorE=NaN,lastX=NaN,lastZ=NaN,vx=0,vz=0,fovK=40,farK=500,synced=false;
  let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false;
- const st:InteriorState={key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
+ const st:InteriorState={off:false,key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
  const ax={x:0,z:0},cv={x:0,y:0,z:0};
  const ang=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
  function pickDir(k:number,px:number,pz:number,face:number){axisOf(k,px,pz,ax);const sp=Math.hypot(vx,vz),al=(vx*ax.x+vz*ax.z);
@@ -127,7 +127,7 @@ export function createInteriorView(){
    const d=Math.min(.1,Math.max(0,dt));if(lastX===lastX&&d>0){const k=1-Math.exp(-d*8);vx+=((px-lastX)/d-vx)*k;vz+=((pz-lastZ)/d-vz)*k;}lastX=px;lastZ=pz;
    const h=floor-P.baseY,nk=zoneAt(px,pz,h,key),kind=(nk>>4) as ViewKind;
    if(nk!==key){const was=key;key=nk;if(kind===VIEW.RING||kind===VIEW.PASS||kind===VIEW.STAIR)dir=(was>>4)===kind&&kind===VIEW.RING?dir:pickDir(nk,px,pz,face);revT=0;}
-   const active=kind!==VIEW.OUT&&!busy;
+   const active=kind!==VIEW.OUT&&!busy&&!st.off;
    floorE=floorE===floorE&&Math.abs(floor-floorE)<6?floorE+(floor-floorE)*(reduced?1:1-Math.exp(-d*7)):floor;
    if(!active&&w===0){// the follow camera's pose read as this view's numbers: entering starts from where the camera is (no swing)
     const hx=px-cam0.x,hz=pz-cam0.z;yawE=Math.atan2(hx,hz);B=Math.hypot(hx,hz);H=cam0.y-floorE;A=2;LH=.8;synced=true;}
