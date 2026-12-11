@@ -54,9 +54,9 @@ ok('Town wiring: lazy only, behind the live lag_stadium2 switch (land handed ove
  const t=read('components/Town.tsx');
  assert.ok(!/from ['"][^'"]*stadium2\//.test(t),'no static import of the lazy stadium2/ folder (stadium-join: the first-frame seams stadium2Gate / stadium2Lazy are allowed)');
  assert.match(t,/const S2StoreHud=dynamic\(\(\)=>retryImport\(\(\)=>import\('\.\/stadium2\/StoreHud'\)\)/);
- assert.match(t,/s2DemoOn=\(\)=>!!\(globalThis as \{__fiStadium2Land\?:unknown\}\)\.__fiStadium2Land;/);assert.match(t,/mounts:m\.contractMounts\(\)/);assert.ok(!/s2_demo'\)/.test(t));
- assert.match(t,/if\(s2DemoOn\(\)\)import\('@\/lib\/town\/stadium2\/storeFronts'\)/);
- assert.match(t,/\{ready&&!failed&&s2DemoOn\(\)&&<S2StoreHud\/>\}/);
+ assert.ok(!/s2DemoOn/.test(t));assert.match(t,/mounts:m\.contractMounts\(\)/);assert.ok(!/s2_demo'\)/.test(t));
+ assert.match(t,/if\(STADIUM2\)import\('@\/lib\/town\/stadium2\/storeFronts'\)/);
+ assert.match(t,/\{ready&&!failed&&STADIUM2&&<S2StoreHud\/>\}/);
  assert.match(read('lib/lagSwitches.ts'),/'primeorder',\/\*[^*]*\*\/'stadium2',\]/);
 });
 ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked program; the anchor contract is documented',()=>{
