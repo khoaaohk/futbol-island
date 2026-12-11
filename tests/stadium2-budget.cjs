@@ -21,6 +21,20 @@ ok('caps table: every view has numbers and a state (XS = confirm on the iPhone X
 ok('R10: lag_stadium2 is default OFF while any cap is TBM / XS',()=>{const pending=Object.values(CAPS).some(v=>v.state!=='pinned');
  const L=fs.readFileSync(path.join(ROOT,'lib/lagSwitches.ts'),'utf8');const m=/LAG_DEFAULT_OFF:readonly LagSwitch\[\]=\[([\s\S]*?)\];/.exec(L);
  if(pending)assert.ok(m&&/'stadium2'/.test(m[1]),'stadium2 must stay in LAG_DEFAULT_OFF until every cap is confirmed');});
+// stadium-fix4 (Dec 11 2026): +0 shader programs. The bowl's own material sites (every other stadium mesh joins the island's linked paint
+// batches): the label atlas = world.ts sign()'s MeshStandardMaterial(map + emissiveMap) program, the store fronts = a CLONE of a material
+// the island already linked (fallback Lambert only if none linked in 60 s). Any other new material / shader patch = a new program = a
+// compile freeze on the XS. Browser proof: _recovery-nov20/stadium/fix4/prog.cjs -> --programs=<prog-iphone-*.json> below.
+ok('+0 programs: the stadium chunk creates no material / shader besides the label atlas and the store-front clone',()=>{
+ const dir=path.join(ROOT,'lib/town/stadium2'),files=[...fs.readdirSync(dir).filter(f=>f.endsWith('.ts')).map(f=>path.join(dir,f)),...fs.readdirSync(path.join(ROOT,'lib/town')).filter(f=>/^stadium2\w*\.ts$/.test(f)).map(f=>path.join(ROOT,'lib/town',f))];
+ const seen=[];for(const f of files){const code=fs.readFileSync(f,'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
+  for(const m of code.matchAll(/new T\.(\w*Material)\b|\b(ShaderMaterial|RawShaderMaterial|onBeforeCompile\s*=|customProgramCacheKey\s*=)/g))seen.push(path.basename(f)+':'+(m[1]||m[2]).replace(/\s*=$/,''));}
+ assert.deepEqual(seen.sort(),['mount.ts:MeshStandardMaterial','storeFronts.ts:MeshLambertMaterial'].sort(),'material sites: '+seen.join(', '));});
+const pf=(process.argv.find(a=>a.startsWith('--programs='))||'').slice(11);
+if(pf){const r=JSON.parse(fs.readFileSync(pf,'utf8'));const N=k=>{const a=k.split(',');if(/^\d+$/.test(a[0])&&/^\d+$/.test(a[1]))a[0]=a[1]='S';return a.join(',');};/* a ShaderMaterial key starts with its shader ids (creation order): compare the rest */
+ for(let i=0;i<r.on.per.length;i++){const on=r.on.per[i],off=r.off.per[i];ok(`programs ${on.id}: ON ${on.progs.length} <= OFF ${off.progs.length}, every ON program also in OFF`,()=>{
+  assert.equal(on.id,off.id);assert.ok(on.progs.length<=off.progs.length,'count');const O=new Set(off.progs.map(q=>N(q.k)+'|'+q.n));
+  const extra=on.progs.filter(q=>!O.has(N(q.k)+'|'+q.n)).map(q=>q.n+' '+JSON.stringify((on.users[q.id]||[]).slice(0,2)));assert.deepEqual(extra,[],'new with the switch on');});}}
 const mf=(process.argv.find(a=>a.startsWith('--measure='))||'').slice(10);
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')),get=(mode,id)=>r.find(o=>o.mode===mode&&o.id===id);
  for(const id of ['square','station','trainpass','air'])ok(`measure ${id}: inside the caps`,()=>{const on=get('on',id),off=get('off',id),c=CAPS[id];assert.ok(on,'no on row');
