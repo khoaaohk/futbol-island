@@ -22,6 +22,8 @@ const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k
 // shared content-addressed /island/p/ store, so every tile that did not change is the default's own file (0 new bytes) and only the
 // west tiles are new. FI_BAKE_ROOT moves the whole thing elsewhere (measurements).
 const S2BAKE=process.env.FI_STADIUM2==='1';
+// stadium-land-b (Dec 10 2026): the switch-on bake runs in a filesystem jail: it can never delete / rename / change the default bake (scripts/bake-s2-jail.cjs)
+if(S2BAKE)require('./bake-s2-jail.cjs').install(path.join(base,'public/island'),look);
 const search='?look='+look+(S2BAKE?'&lag_stadium2=1':'');
 const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
   window:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
@@ -91,7 +93,7 @@ if(process.env.FI_RINGREF==='1'){const rr=path.join(root,'_ringsref');fs.rmSync(
 const S=require('./bake-island-stable.cjs');if(stableOn)pm=S.restable(out,{root,prune:false});// packs-stable: stable keys, content-addressed /island/p/
 // publish: current.json last; older bakes of this look go
 for(const d of fs.readdirSync(root))if(d!==bakeId&&d.startsWith(look+(S2BAKE?'s2':'')+'-'))fs.rmSync(path.join(root,d),{recursive:true,force:true});// stadium2-land: each bake clears only its OWN older folders (the switch-on bake once deleted the default's: Dec 10)
-if(stableOn)S.pruneShared(root);// files no bake references any more
+if(stableOn&&!S2BAKE)S.pruneShared(root);// files no bake references any more (stadium-land-b: never in the switch-on bake: it deletes nothing in the shared store; the next default bake prunes)
 const CUR=S2BAKE?'current-s2.json':'current.json';
 let cur={};try{cur=JSON.parse(fs.readFileSync(path.join(root,CUR),'utf8'));}catch{}cur[look]=bakeId;
 // release-2: what this bake IS, independent of the gzip bytes (zlib may differ between this Mac and Vercel's Linux; the device decodes

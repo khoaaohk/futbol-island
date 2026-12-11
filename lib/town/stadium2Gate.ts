@@ -11,8 +11,24 @@ export const S2_LAND_KEY='__fiStadium2Land';const KEY=S2_LAND_KEY;
 type G={[KEY]?:S2Land|null};
 /** Same answer as lagOn('stadium2', q): ON only with `lag_stadium2=1` and no `lag=0` (tests/stadium2-contract.cjs checks they agree). */
 export function stadium2On(q?:string):boolean{
+ if(q===undefined&&(globalThis as {[S2_OFF_KEY]?:boolean})[S2_OFF_KEY])return false;// the page found no switch-on bake: the switch is ignored (stadium2BakeGate)
  let s=q;if(s===undefined){try{s=typeof window!=='undefined'&&window.location&&typeof window.location.search==='string'?window.location.search:'';}catch{s='';}}
  try{const p=new URLSearchParams(s);return p.get('lag')!=='0'&&p.get('lag_stadium2')==='1';}catch{return false;}
+}
+/** stadium-land-b (Dec 10 2026, bake safety): set on globalThis when the switch is on but the served site has NO switch-on bake
+ *  (/island/current-s2.json missing / without a bake for the look: every release build made without FI_BAKE_S2=1). The page then
+ *  IGNORES the switch (default world, default bake) instead of building the west extension on the phone (the Nov 30 iPhone-kill path). */
+export const S2_OFF_KEY='__fiStadium2Off';
+/** Decides once per page, BEFORE the island's modules evaluate: true = hand the west numbers over; false = ignore the switch (sets
+ *  S2_OFF_KEY and returns the reason for one beacon line). `prebuilt=0` (explicit device build: dev / headless tests) skips the check. */
+export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;json:()=>Promise<unknown>}>,look='comic',q?:string):Promise<{on:boolean;why:string}>{
+ let s=q;if(s===undefined){try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}}
+ if(!stadium2On(s))return {on:false,why:'switch off'};
+ let p:URLSearchParams;try{p=new URLSearchParams(s);}catch{p=new URLSearchParams('');}
+ if(p.get('prebuilt')==='0')return {on:true,why:'prebuilt=0'};
+ let why='no bake';
+ try{const r=await fetchFn('/island/current-s2.json');if(r.ok){const j=await r.json() as Record<string,unknown>|null;if(j&&typeof j[look]==='string')return {on:true,why:'bake '+String(j[look]).slice(0,16)};why='no '+look+' bake';}else why='no pointer';}catch{why='fetch failed';}
+ (globalThis as {[S2_OFF_KEY]?:boolean})[S2_OFF_KEY]=true;return {on:false,why};
 }
 /** The loaded west-extension numbers, or null (switch off, or the island's modules were evaluated before the loader handed them over). */
 export const s2Land=():S2Land|null=>(globalThis as G)[KEY]??null;

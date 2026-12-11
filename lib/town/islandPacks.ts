@@ -265,10 +265,14 @@ export function fetchIslandFile(url:string,o:LoadOptions={}):Promise<Uint8Array>
 export async function resolveIslandBase(look:string,o:LoadOptions&{root?:string}={}):Promise<string>{
  const root=o.root??'/island/';let cur:Record<string,string>;
  /* stadium2-land (Dec 10 2026): with lag_stadium2 the switch-on island's own bake (scripts/bake-island.cjs FI_STADIUM2=1: pointer current-s2.json, packs shared in /island/p/); none there = PrebuiltUnavailable = the device build, as for any missing bake */
- const ptr=((globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land||(()=>{try{const q=typeof location!=='undefined'?location.search:'';return /[?&]lag_stadium2=1(&|$)/.test(q)&&!/[?&]lag=0(&|$)/.test(q);}catch{return false;}})()/* = stadium2Gate stadium2On(): the title prefetch runs before the loader hands the numbers over */)?'current-s2.json':'current.json';
+ const ptr=((globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land||(()=>{try{const q=typeof location!=='undefined'?location.search:'';return !(globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off&&/[?&]lag_stadium2=1(&|$)/.test(q)&&!/[?&]lag=0(&|$)/.test(q);}catch{return false;}})()/* = stadium2Gate stadium2On(): the title prefetch runs before the loader hands the numbers over */)?'current-s2.json':'current.json';
  try{cur=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(root,ptr),{...o,retries:o.retries??1},{cache:'no-cache'})));}
- catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest','current.json');}
- if(!cur||typeof cur[look]!=='string')throw new PrebuiltUnavailable('no-manifest','no bake for '+look);
+ catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;
+  /* stadium-land-b: the switch-on pointer is missing and the west numbers were NOT handed over yet (title prefetch) = the same answer
+   * the loader's stadium2BakeGate reaches: the switch is ignored, the default bake is the right one */
+  if(ptr!=='current.json'&&!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land){(globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;return resolveIslandBase(look,o);}
+  throw new PrebuiltUnavailable('no-manifest','current.json');}
+ if(!cur||typeof cur[look]!=='string'){if(ptr!=='current.json'&&!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land){(globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;return resolveIslandBase(look,o);}throw new PrebuiltUnavailable('no-manifest','no bake for '+look);}
  return joinUrl(root,cur[look]+'/packs/');
 }
 
