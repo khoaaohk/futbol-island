@@ -7,3 +7,9 @@ export const storePanel={
  close(){if(open===null)return;open=null;ls.forEach(l=>l());},
  subscribe(l:L){ls.add(l);return()=>{ls.delete(l);};},
 };
+/** stadium-trim (Dec 11 2026, first-load JS): the item art, handed in by storeFronts.ts (the ONE importer of itemArt.ts) when its chunk
+ *  loads. The panel can only open from the fronts' "Look inside" prompt, so it is always set by then. Importing itemArt from the panel
+ *  too made webpack split the shop modules both chunks shared into 7 small async chunks, each one more entry in the first-load webpack
+ *  runtime's chunk maps. */
+export type StoreArt=Pick<typeof import('./itemArt'),'createBallSpinner'|'drawBoot'|'drawJersey'>;
+export const storeArt={} as StoreArt;

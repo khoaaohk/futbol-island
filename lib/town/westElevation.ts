@@ -23,7 +23,7 @@ export const WEST={terrace:4.2,clear:7.5,railBand:24,pondClear:1,pondBand:20,tow
  *  verge north and east and 1 m on the south (the ring walk is a balcony over the pond). */
 /* lag_stadium2 (Dec 10 2026, stadium-land; LAYOUT-CONTRACT.md): the terrace reaches west over the new land (x -387..-128, z -175.25..63.25;
  * east and south edges = today's), the grid box follows the new coast, West station's pin moves with the line. Switch off: today's. */
-const S2=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
+const S2=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 export const WEST_TERRACE:Pad=S2?{...S2.S2_TERRACE}:{x:-208.5,z:-31.75,w:161,d:190.5,r:45};
 const box=S2?{minX:-424,maxX:-58,minZ:-232,maxZ:164}:{minX:-316,maxX:-58,minZ:-206,maxZ:130};
 /** West station (the building x -303..-293, z -36..-20, its platform and forecourt, the stair's landing): pinned with the line. */

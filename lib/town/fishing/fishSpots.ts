@@ -99,7 +99,7 @@ export const DEEP_BITE_DELAY=8;
 // water, clear of rocks, piers and the sandbar). castPoint (fishingCore.ts) now casts to the buoy's own distance (capped
 // by what is actually open water), so this is the one lever that makes the live cast land farther too.
 /** stadium-merge2: lag_stadium2 moves four spots with the new coast (stadium2Land.s2Ids, lazy); off = this table. */
-function s2Spots<T extends {id:string}>(l:T[]):T[]{return (globalThis as {__fiStadium2Land?:import('../stadium2Gate').S2Land|null}).__fiStadium2Land?.s2Ids(l)??l;}
+function s2Spots<T extends {id:string}>(l:T[]):T[]{const L=(globalThis as {__fiStadium2Land?:import('../stadium2Gate').S2Land|null}).__fiStadium2Land;return L?L.s2Ids(l):l;}
 export const FISH_SPOTS:(FishSpot&{id:SpotId})[]=s2Spots([
  // Nov 23 2026 (Island Line): the south coast moved ~20 m out for the beach outside the rails, so the two south spots stand on that
  // beach at the water's edge now (were on the boardwalk edge at z 212.6, buoys z 241.5 / 239.3, now sand).

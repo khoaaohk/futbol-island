@@ -85,7 +85,7 @@ const BACK_SPLIT=.92;
 const CONCRETE=['#d8cfbd','#cec4af'],TREAD_C='#c2b59c',CONCOURSE_C='#e3d9c3',RAIL_C='#315b50',STEEL='#e9e4d6';
 
 export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:StadiumStats;roofFade:RoofFade;roofCanopies:{x:number;z:number;w:number;d:number;height:number;overhead:true}[];gateSign:T.Material;goalNets:{nets:T.LineSegments|null;runs:{start:number;count:number;x:number;z:number}[]}},unknown>{
- const {put,cylinder,sign,obstacles,walkSurfaces,rails,surfaceAreas}=t,S=STADIUM,prop=t.prop??untaggedProp;if(paceDue())yield;let boxes=0,strips=0,surfaces=0;if(paceDue())yield;const rails0=rails.length;if(paceDue())yield;
+ const {put,cylinder,sign,obstacles,walkSurfaces,rails,surfaceAreas}=t,S=STADIUM,prop=t.prop??untaggedProp,mark=t.mark||Boolean/* lag_stadium2 marks; Boolean = a no-op */;if(paceDue())yield;let boxes=0,strips=0,surfaces=0;if(paceDue())yield;const rails0=rails.length;if(paceDue())yield;
  // stadiumPaint: the batching pass (world.ts) gives the piece's paint the stadium night fill (stadiumNight.ts) and keys it to the
  // stadium's own batch; textured or tinted pieces keep their material.
  const skip=(m:T.Mesh)=>{m.userData.skipRoofObstacle=true;m.userData.stadiumPaint=true;boxes++;return m;};if(paceDue())yield;
@@ -203,7 +203,7 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
    skip(cylinder(.28,ROOF.y,STEEL,p.x,ROOF.y/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}
  }if(paceDue())yield;
 
- t.mark?.('keep0');
+ mark('keep0');
  // --- Pitch: apron, runoff, mown stripes, white markings (0.12 m lines), goals ----------------------------------------------------
  const W=S.pitchW,L=S.pitchL;if(paceDue())yield;
  surfaceAreas.push({kind:'pitch',x:S.x,z:S.z,w:W+8,d:L+8});if(paceDue())yield;
@@ -269,7 +269,7 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  {const z=S.z+SCREEN.z;box(SCREEN_FRAME.w,SCREEN_FRAME.h,SCREEN_FRAME.depth,'#1d2b33',S.x,SCREEN.y,z);box(SCREEN.w,SCREEN.h,.02,'#2b3f48',S.x,SCREEN.y,z-.26);
   for(const sx of [-1,1]){if(paceDue())yield;if(STADIUM2)break;/* S1b: hung from the new roof, no posts */const p=screenPosts()[sx<0?0:1];skip(cylinder(SCREEN_POST.r,p.top-B,STEEL,p.x,(p.top-B)/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}}if(paceDue())yield;
 
- t.mark?.('keep1');
+ mark('keep1');
  // --- Main gate: arch over the east stand's gap, turnstiles either side of an open middle ------------------------------------------
  {const G=STADIUM_GATE,gx=GATE_ARCH_X;
   for(const sz of [-1,1]){if(paceDue())yield;box(1.6,11,1.6,'#e2c766',gx,5.5,G.z+sz*(G.halfWidth+.4));obstacles.push({x:gx,z:G.z+sz*(G.halfWidth+.4),w:1.6,d:1.6});
@@ -309,14 +309,14 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
   box(.2,.18,.16,'#1f2427',mid.x-Math.sin(yaw)*.22,lens.y+.02,mid.z-Math.cos(yaw)*.22).rotation.y=yaw;
   skip(cylinder(.02,lens.y-STADIUM_PITCH_Y,'#2a2f33',mid.x,(lens.y+STADIUM_PITCH_Y)/2,mid.z));
   obstacles.push({x:p.x,z:p.z,w:.9,d:.9});}if(paceDue())yield;
- t.mark?.('keep0');
+ mark('keep0');
  // Dugouts (two, against the west stand's front, behind the boards) and each team's painted technical area on the touchline side.
  for(const d of DUGOUTS){if(paceDue())yield;const y0=STADIUM_PITCH_Y;box(d.w,.45,d.d-.2,'#2c3a52',d.x+.15,y0+.22,d.z);box(.12,1.6,d.d,'#d9d6cc',d.x-d.w/2+.06,y0+.8,d.z);
   box(d.w+.3,.08,d.d+.2,'#e8e2d2',d.x+.05,y0+2.1,d.z).rotation.z=-.12;for(const e of [-1,1])box(d.w,1.9,.08,'#d9d6cc',d.x,y0+.95,d.z+e*d.d/2);
   obstacles.push({x:d.x,z:d.z,w:d.w,d:d.d});}if(paceDue())yield;
  for(const a of TECH_AREAS){if(paceDue())yield;const y=STADIUM_PITCH_Y+.012,lw=.08,zc=(a.z0+a.z1)/2,len=Math.abs(a.z1-a.z0);
   box(lw,.012,len,'#f4f1e6',a.x1,y,zc);box(lw,.012,len,'#f4f1e6',a.x0,y,zc);for(const z of [a.z0,a.z1])box(a.x1-a.x0,.012,lw,'#f4f1e6',(a.x0+a.x1)/2,y,z);}if(paceDue())yield;
- t.mark?.('keep1');
+ mark('keep1');
  return {stats:{surfaces,rails:rails.length-rails0,boxes,seatsStrips:strips,seats:seatCount()},roofFade:createRoofFade(roofs),roofCanopies,gateSign:gateSign!,goalNets:{nets,runs:netRuns}};
 }
 /** title-smooth: the same build in one call (other callers, tests); the warm uses buildStadium__steps. */

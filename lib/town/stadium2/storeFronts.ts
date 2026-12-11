@@ -33,7 +33,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {STORE_CATALOG,PARTNER_LABEL,storeById,type Store} from './storeCatalog';
 import {drawBoot,drawJersey,createBallSpinner} from './itemArt';
-import {storePanel} from './storePanelState';
+import {storePanel,storeArt} from './storePanelState';
+Object.assign(storeArt,{createBallSpinner,drawBoot,drawJersey});/* the panel reads the art here (storePanelState storeArt) */
 
 export const STORE_FOCUS_KEY='s2store';
 export const STORE_BAY={width:7,height:4.4,depth:.6,awning:1.1} as const;

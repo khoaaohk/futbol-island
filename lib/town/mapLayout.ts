@@ -21,7 +21,7 @@ import {CORAL_CAY_ARRIVAL,HOSTEL,FARM,BEACH_COURT,CAY_SHORE} from './coralCay';
 import {CAFE_MAP} from './seasideCafe';
 import {SUMMIT_CENTER,SUMMIT_PITCH,SUMMIT_SHORE} from './summitIsle';
 import {STADIUM,STADIUM_OLD,STADIUM_ARRIVAL,STADIUM_PLAZA,PARK_POND,PLAZA_LABEL} from './westParkLayout';
-const S2M=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
+const S2M=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 import {EAST_PIER} from './eastPier';
 import {TRACK,TRAIN_STATIONS,trackAt,inTunnelS} from './trainTrack';
 import {ZIP_MAP} from './zipline';

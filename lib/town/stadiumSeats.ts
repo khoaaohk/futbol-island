@@ -43,7 +43,7 @@ const STANDS_OLD:readonly StandDef[]=[
  {id:'south',axis:'z',out:1,inner:57.5,from:-36,to:36,aisles:[-22,0,22],stairs:[-24,24],team:['#2f9a5a','#f4f1e6'],roof:false},
 ];
 /** S1b: the new lower deck's runs (stadium2/layout.ts spans 56 / 38) and the West Gate's gap (passage half 5). */
-export const STANDS:readonly StandDef[]=STADIUM2?STANDS_OLD.map(s=>({...s,...(s.axis==='x'?{from:-56,to:56}:{from:-38,to:38}),...(s.id==='west'?{gap:[-5,5] as const}:{})})):STANDS_OLD;
+export const STANDS:readonly StandDef[]=STADIUM2?STANDS_OLD.map(s=>{const h=s.axis==='x'?56:38;return {...s,from:-h,to:h,...(s.id==='west'?{gap:[-5,5] as const}:{})};}):STANDS_OLD;
 export const standBack=(s:StandDef)=>s.inner+ROWS*ROW_DEPTH+CONCOURSE;
 export const stairEnd=(s:StandDef)=>standBack(s)+STAIR_TREADS*TREAD;
 
@@ -188,7 +188,7 @@ export const GATE_ARCH_X=STADIUM.x+standBack(STANDS[1])+3.5;
 export const inGate=(x:number,z:number)=>Math.abs(z-STADIUM_GATE.z)<GATE&&x<GATE_ARCH_X-.5&&x>STADIUM.x+STANDS[1].inner;
 /** stadium-S1b: with lag_stadium2 the screen hangs from the SOUTH roof's front edge (roof front 61.5 m from the centre, underside 25.4 m
  *  above the terrace), over the lower deck and in front of the upper deck: the old spot is inside the new south stand. */
-export const SCREEN:{readonly z:number;readonly y:number;readonly w:number;readonly h:number}=STADIUM2?{z:60.8,y:B+20.4,w:16,h:9}:{z:standBack(STANDS[3])+1.2,y:B+12.6,w:16,h:9};
+export const SCREEN:{readonly z:number;readonly y:number;readonly w:number;readonly h:number}={z:STADIUM2?60.8:standBack(STANDS[3])+1.2,y:B+(STADIUM2?20.4:12.6),w:16,h:9};
 /** The long stands' roofs. front 44.5 (Nov 12 2026, was 37, over the boards): the roof covers rows 4–9 and the concourse, so the
  *  follow camera (above and south-east of the player) sees the whole pitch past the east roof's front edge. */
 /** Nov 13 2026 (owner: the adidas banner read too thin): the back fascia frame is 3.3 m tall (was 1.7), grown mostly UP (frameAbove

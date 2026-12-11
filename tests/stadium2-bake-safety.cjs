@@ -90,8 +90,14 @@ if(arg('check')){
  await ok('loader: the numbers are fetched only after the gate says on; a beacon line names the decision',()=>{
   const s=read('components/root/gameLoader.ts');
   assert.match(s,/location\.search\.includes\('lag_stadium2=1'\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon\)\)/);
-  assert.match(s,/if\(g\.on\)setS2Land\(m\);/);assert.match(s,/__fiStadium2Off&&beacon\('s2:off no bake'\)/);
-  assert.match(s,/beacon\(\('s2:'\+\(g\.on\?'on ':'off '\)\+g\.why\)\.slice\(0,32\)\)/);});
+  /* stadium-trim (Dec 11 2026): the decision moved from the loader into the lazy land chunk (stadium2Land.s2Enter, stadium-merge2). Same
+   * property: the island's modules see the switch-on numbers (the handed-over global) ONLY when the bake gate says on; a page whose
+   * switch-on bake is missing (__fiStadium2Off) never asks the gate and beacons 's2:off no bake'; the beacon names on / off + why (<= 32). */
+  const L=read('lib/town/stadium2Land.ts');
+  assert.match(L,/let line='s2:off no bake';\n if\(!G\.__fiStadium2Off\)\{const g=await stadium2BakeGate\(/);
+  assert.match(L,/line='s2:'\+\(g\.on\?'on ':'off '\)\+g\.why;\n  if\(g\.on\)G\.__fiStadium2Land=m;\}/);
+  assert.match(L,/beacon\(line\.slice\(0,32\)\)/);
+  assert.equal((L.match(/__fiStadium2Land=/g)||[]).length,1,'the land object is handed over in one place only');});
  await ok('pack resolver: switch in the URL, numbers NOT handed over, no current-s2.json = the default bake (never PrebuiltUnavailable = device build); numbers handed over = still fails (no world / bake mismatch)',async()=>{
   const served={'/island/current.json':{comic:'comic-4539bb1d58'}};
   const fetch=async(u)=>{const k=String(u).replace(/^https?:\/\/[^/]+/,'').split('?')[0];const j=served[k];if(!j)return {ok:false,status:404,headers:{get:()=>null},body:null,arrayBuffer:async()=>new ArrayBuffer(0)};const b=new TextEncoder().encode(JSON.stringify(j));

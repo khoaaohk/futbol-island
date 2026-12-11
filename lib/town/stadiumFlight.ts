@@ -12,7 +12,7 @@ import {groundLift} from './elevation';
 import {STANDS,ROOF,FRONT_FRAME,ROOF_OVERHANG,FRAME_PROUD,FASCIA_PROUD,MASTS,SCREEN,GATE_ARCH_X,CONCOURSE_HEIGHT,ROWS,ROW_DEPTH,rowHeight,standBack,standRect,standSpans,standWorld,plazaFlagPoles} from './stadiumSeats';
 import {STADIUM,STADIUM2,STADIUM_GATE} from './westParkLayout';
 /** stadium-merge2: the new bowl's flight bridge, set by the lazy chunk (stadium2Lazy.setStadium2Flight -> stadium2Land S2RT.flight); read inline (no runtime import). */
-const stadium2Flight=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land?.S2RT.flight;
+const stadium2Flight=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land!.S2RT.flight;/* called only when STADIUM2 (the land is handed over and never taken back) */
 import {createBumpReact,createBumpPose,startBump,stepBump,bumpPose,type BumpReact,type BumpPose} from './friendBump';
 import {Mode} from '../../multiplayer/protocol/types';
 

@@ -91,7 +91,7 @@ import {createNeonFlicker,NEON_FLICKER_DISTANCE} from './arcadeNeonFlicker';
 import {broadleafTreesOn,broadleafTree,broadleafBush,spotHash,treeSize,TREE_GREENS,PLANTER_LOBES,RAMP_BUSH_LOBES} from './broadleafTrees';
 
 /** stadium-merge2: the new stadium's lazy chunk (lib/town/stadium2/mount.ts), handed over by stadium2Land.s2Enter BEFORE the game chunk (or by Node tools via stadium2Lazy.setStadium2Mod); undefined with the switch off. Read inline: no runtime import. */
-const S2RT=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land?.S2RT,S2M=()=>S2RT?.mod??null;
+const S2L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime;S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land,S2RT=S2L&&S2L.S2RT,S2M=()=>S2RT?S2RT.mod:null;
 /* the bowl's chunk, fetched once the game's modules evaluate (switch on only; Node tools hand it in first) */
 if(S2RT&&!S2RT.mod&&typeof window!=='undefined')S2RT.wait=import('./stadium2/mount').then(m=>{S2RT.mod=m;},()=>{/* no bowl */}).finally(()=>{S2RT.wait=null;});
 
@@ -1863,16 +1863,16 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // stadium-S1 (`&lag_stadium2=1`, DARK; lib/town/stadium2Lazy.ts): a sliced build waits here for the new stadium's chunk; with it the old
   // bowl below is built and then taken out again (not drawn, no colliders) and the new one is mounted after the batch pass. Off: no change.
   // stadium-S1b: the old builder's PITCH-LEVEL pieces are kept (stadium2/mount.ts s2Cut: the counts below and at each mark; S1c moved it there).
-  while(S2RT?.wait&&!oneGo)yield;/* a sliced build waits for the bowl's chunk */const s2c=S2M()?.s2Begin(town,[obstacles,walkSurfaces,surfaceAreas]);/* stadium-merge2: the counts are kept in the lazy chunk */
-  const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,mark:s2c?.mark,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
+  while(S2RT&&S2RT.wait&&!oneGo)yield;/* a sliced build waits for the bowl's chunk */const s2m0=S2M(),s2c=s2m0?s2m0.s2Begin(town,[obstacles,walkSurfaces,surfaceAreas]):void 0;/* stadium-merge2: the counts are kept in the lazy chunk */
+  const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,mark:s2c&&s2c.mark,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
   // Elevation (?elev=1): the bowl stands on the west terrace (westElevation.ts STADIUM_BASE; `put` lifted its pieces): its walk
   // surfaces, rails and landable roofs carry absolute heights, so they rise with it. Then the terrace's retaining wall and stairs.
   if(STADIUM_BASE){for(let i=stadiumSurface0;i<walkSurfaces.length;i++){if(paceDue())yield;walkSurfaces[i].height+=STADIUM_BASE;}for(const r of stadiumRails){if(paceDue())yield;r.floor+=STADIUM_BASE;r.top+=STADIUM_BASE;}for(const c of stadiumRoofCanopies){if(paceDue())yield;c.height+=STADIUM_BASE;}}if(paceDue())yield;
-  s2c?.at();
+  if(s2c)s2c.at();
   const westWalls=unlifted(()=>buildWestWalls({put,obstacles}));
   // Stadium night lights (stadiumLights.ts): lamp posts round the plaza, apron and trails, uplights, bollards, gate lamps (1 draw)
   // and the roof beams / glows (1 additive draw, night only); the posts' pools join the night pools below as one batch.
-  s2c?.at();
+  if(s2c)s2c.at();
   const stadiumLights=(yield* buildStadiumLights__steps({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade}));if(paceDue())yield;
   if(s2c)yield* s2c.cut(stadiumGateSign,[stadiumRails,stadiumRoofCanopies,stadiumRoofs.roofs as unknown[]],stadiumLights.lamps,{put,palm,bench,planter,prop,assets});/* positional: first-frame JS; stadium-dress: + the land round the new bowl (lazy chunk, baked) */
   destinations.push(...coralCay.destinations);
@@ -2906,7 +2906,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // minX 220: chunk island-chunk-5:-4's causeway geometry reaches x ≈ 226 (code review finding 15).
   const cayRegion=new T.Box3(new T.Vector3(220,-2,-330),new T.Vector3(800,16,20));let cayShown=true,sceneryShown=true;
   const isleRegion=new T.Box3(new T.Vector3(440,-2,-30),new T.Vector3(870,50,300));let isleShown=true;
-  const westRegion=new T.Box3(new T.Vector3((globalThis as {__fiStadium2Land?:{S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land?.S2_WEST_REGION_MIN_X??-420,-2,-330)/* lag_stadium2: the west extension reaches x -421 (stadium2Land.ts S2_WEST_REGION_MIN_X) */,new T.Vector3(-100,36,300));let westShown=true;if(paceDue())yield;
+  const westRegion=new T.Box3(new T.Vector3(S2L?S2L.S2_WEST_REGION_MIN_X:-420,-2,-330)/* lag_stadium2: the west extension reaches x -421 (stadium2Land.ts S2_WEST_REGION_MIN_X) */,new T.Vector3(-100,36,300));let westShown=true;if(paceDue())yield;
   // stadium-S1 (DARK, `&lag_stadium2=1`): the new two-deck stadium's meshes on the island's own shared paint (no new program), shown and
   // hidden with the west region through the old roofs' list (emptied above), its camera drop-out run with the roof fade's call
   // (Town.tsx), its colliders joined before Town builds its grids. Device build AND the pre-built path (stadium-join).

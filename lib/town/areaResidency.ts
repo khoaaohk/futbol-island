@@ -223,7 +223,9 @@ function landingKeep(lead:number):Set<string>{
  * through rel(): never protected / pending, RELEASE_MAX a tick) and fill() per filled pack. */
 export type AreaPlanState={t:number;x:number;z:number;y:number;vx:number;vz:number;train:boolean;low:boolean};
 export type AreaPolicyTick={after(plan:{fetch:string[]},protect:Set<string>,rel:(id:string)=>void,released:readonly string[]):void};
-export type AreaPolicy={plan(s:AreaPlanState,packs:readonly AreaPack[],resident:Set<string>,urgent:Set<string>):AreaPolicyTick;fill(id:string):void};
+/** stadium-trim: plan() gets the residency state itself (the lazy policy builds its AreaPlanState from it: first-load JS) */
+export type AreaPolicyState={py:number;vx:number;vz:number;train:boolean;low:boolean;keep:boolean;packs:readonly AreaPack[];resident:Set<string>};
+export type AreaPolicy={plan(S:AreaPolicyState,t:number,x:number,z:number,urgent:Set<string>):AreaPolicyTick;fill(id:string):void};
 let policy:AreaPolicy|null=null;
 export function areaPolicy(p:AreaPolicy|null){policy=p;}
 /** stadium-fix1 (first-frame JS): prebuiltIsland.ts hands these to the lazy stadium2Area from HERE, never by importing areaPacks itself: a
@@ -239,7 +241,7 @@ export function planTick(){
  if(hidden()||islandPaused()){if(S.lastWait!=='paused'){S.lastWait='paused';alog('skip',hidden()?'hidden':'paused');}return;}
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
- const pol=policy?.plan({t,x:px,z:pz,y:S.py,vx:S.vx,vz:S.vz,train:S.train,low:S.low&&!S.keep},S.packs,S.resident,urgent);// stadium-land-b R4: inside the new bowl only the keep set is urgent
+ const pol=policy&&policy.plan(S,t,px,pz,urgent);// stadium-land-b R4: inside the new bowl only the keep set is urgent
  const ride=areaRide();S.urgent=urgent;if(ride&&S.queue.length>1)urgentFirst();
  // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
  // in: the player is still at the departure point, so the budget release would otherwise free the destination's packs first
@@ -252,7 +254,7 @@ export function planTick(){
  const relIds:string[]=[],rel=(id:string,max=RELEASE_MAX)=>{if(freedN>=max||protect.has(id)||S.pending.has(id))return;const p=S.byId.get(id);if(!p)return;
   relIds.push(id);for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;};
  for(const id of plan.release){if(freedN>=cap)break;rel(id,cap);}
- pol?.after(plan,protect,rel,relIds);// R4 inside / R8 away (switch-on only): the policy's fetch filter + extra releases
+ if(pol)pol.after(plan,protect,rel,relIds);// R4 inside / R8 away (switch-on only): the policy's fetch filter + extra releases
  if(freedN)S.lastRel=t;
  if(freedN){S.stats.releases+=freedN;beacon(`area:release ${freedN} ${(freedArr/1048576).toFixed(1)}MB`);alog('rel',`${plan.release.filter(id=>!S.resident.has(id)).slice(0,freedN).join(',')} p ${Math.round(px)},${Math.round(pz)}`);}
  // fetch (offline: wait; failed packs wait for their backoff)
@@ -335,7 +337,7 @@ export function uploadSlice(budget:number,ms=Infinity){
  while(S.queue.length&&used<budget&&inTime()){const job=S.queue[0];
   while(job.k<job.chunks.length&&used<budget&&inTime()){const c=job.chunks[job.k++];const s=api.spheres.get(c.key);const n=api.fill(c);if(n>0){used+=n;
    if(s&&Number.isFinite(S.px)&&Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]<KEEP_R){S.stats.popin++;S.popLog.push([c.key,job.pack,Math.round(Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3]),Math.round(now())]);if(S.popLog.length>40)S.popLog.shift();}}}
-  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;done++;policy?.fill(job.pack);alog('up',`${job.pack}${S.urgent.has(job.pack)?' !':''} q${S.queue.length}`);if(job.done)finished.push(job.done);}}
+  if(job.k>=job.chunks.length){S.queue.shift();job.chunks=[];S.pending.delete(job.pack);S.resident.add(job.pack);S.filledAt.set(job.pack,now());S.stats.fills++;done++;if(policy)policy.fill(job.pack);alog('up',`${job.pack}${S.urgent.has(job.pack)?' !':''} q${S.queue.length}`);if(job.done)finished.push(job.done);}}
  if(used)api.flush();upMsAcc+=now()-t0;/* lag_fps60 round 2 (fps60_sw): main-thread ms of fills + upload, read by areaUploadMsTake */
  if(done&&areaRide())refillSoon();// area-ride: a slot is free: the next missing urgent pack now
  // the pack's decode buffer goes back to the pool only after the flush (upload + free + unview: no array views it any more)

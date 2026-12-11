@@ -165,16 +165,15 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  {const {w,d,r}=BOWL_APRON,a=w/2-r,b=d/2-r,shape=new T.Shape();
   // stadium-S1b (lag_stadium2): the new bowl's east face is the apron's centre line (x -205): only its EAST half is paved (the forecourt
   // and the ring's east side); the west half would lie under the new pitch / stands (the old pitch hole is not needed).
-  const s2East=STADIUM2;
-  if(s2East){shape.moveTo(0,-d/2);shape.lineTo(a,-d/2);shape.absarc(a,-b,r,-Math.PI/2,0,false);shape.lineTo(w/2,b);shape.absarc(a,b,r,0,Math.PI/2,false);shape.lineTo(0,d/2);shape.lineTo(0,-d/2);}
-  else{shape.moveTo(-a,-d/2);shape.lineTo(a,-d/2);shape.absarc(a,-b,r,-Math.PI/2,0,false);shape.lineTo(w/2,b);shape.absarc(a,b,r,0,Math.PI/2,false);
-  shape.lineTo(-a,d/2);shape.absarc(-a,b,r,Math.PI/2,Math.PI,false);shape.lineTo(-w/2,-b);shape.absarc(-a,-b,r,Math.PI,Math.PI*1.5,false);}
+  const s2East=STADIUM2,x0=s2East?0:-a;/* the same path calls both ways; on: from the centre line, closed back along it */
+  shape.moveTo(x0,-d/2);shape.lineTo(a,-d/2);shape.absarc(a,-b,r,-Math.PI/2,0,false);shape.lineTo(w/2,b);shape.absarc(a,b,r,0,Math.PI/2,false);shape.lineTo(x0,d/2);
+  if(s2East)shape.lineTo(0,-d/2);else{shape.absarc(-a,b,r,Math.PI/2,Math.PI,false);shape.lineTo(-w/2,-b);shape.absarc(-a,-b,r,Math.PI,Math.PI*1.5,false);}
   // Pitch flicker fix (Nov 29 2026, STADIUM-HEAT-NOV29.md): no paving under the pitch ring (stadiumWorld.ts PITCH_RING): it lay 5 mm
   // under the turf and flashed through it from a high camera. The ring and the turf cover the hole exactly.
   if(!s2East){const hw=PITCH_RING.w/2,hd=PITCH_RING.d/2,hole=new T.Path();hole.moveTo(-hw,-hd);hole.lineTo(-hw,hd);hole.lineTo(hw,hd);hole.lineTo(hw,-hd);hole.lineTo(-hw,-hd);shape.holes.push(hole);}
   const g=new T.ShapeGeometry(shape,16);g.rotateX(-Math.PI/2);// faces up (the shape is symmetric, so its y → -z mirror is harmless)
   g.translate(BOWL_APRON.x,0,BOWL_APRON.z);const m=flat(paint(g,pathC),trailMat,-.08,'stadium-apron');m.receiveShadow=true;
-  surfaceAreas.push(s2East?{kind:'path',x:BOWL_APRON.x+w/4,z:BOWL_APRON.z,w:w/2,d}:{kind:'path',x:BOWL_APRON.x,z:BOWL_APRON.z,w,d});}if(paceDue())yield;
+  surfaceAreas.push({kind:'path',x:BOWL_APRON.x+(s2East?w/4:0),z:BOWL_APRON.z,w:s2East?w/2:w,d});}if(paceDue())yield;
 
  // --- Park trails, lawns and the pond --------------------------------------------------------------------------------------
  // A pond walk's square end runs 0.3 m on over the rim sand (its line ends just off the rim so the round caps of the walk mask and

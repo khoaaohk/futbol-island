@@ -176,7 +176,7 @@ export const LONG_BALL_BEACH:BeachDef={id:'long-ball-beach',density:{scatter:.5,
 /** lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves the West Beach coast ~90.5 m west (x at z -50: -331.8 -> -421.4,
  *  at z 0: -330.8 -> -421.7; stadium2Land.ts S2_SEA.beachScatter): Golden Goal Beach moves with it, whole (rows, lamps, scatter, edge,
  *  clear band). Switch off: the definition above, untouched. */
-export const COMIC_BEACHES:readonly BeachDef[]=[NUTMEG_COVE,KICK_ABOUT_SANDS,(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land?.s2Beach(GOLDEN_GOAL_BEACH)??GOLDEN_GOAL_BEACH/* stadium-merge2: the move lives in the lazy land chunk */,LONG_BALL_BEACH];
+export const COMIC_BEACHES:readonly BeachDef[]=[NUTMEG_COVE,KICK_ABOUT_SANDS,(L=>L?L.s2Beach(GOLDEN_GOAL_BEACH):GOLDEN_GOAL_BEACH)((globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land)/* stadium-merge2: the move lives in the lazy land chunk */,LONG_BALL_BEACH];
 
 /** Draws the beach signs atlas (our own names and wording; the rules teach how to play together). */
 export function drawBeachSigns(ctx:CanvasRenderingContext2D){const A=BEACH_ATLAS,W=BEACH_WORDS;

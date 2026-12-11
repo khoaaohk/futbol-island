@@ -15,7 +15,7 @@
 import {useCallback,useEffect,useId,useMemo,useRef,useState,type KeyboardEvent as RKey,type PointerEvent as RPointer} from 'react';
 import styles from './StorePanel.module.css';
 import {PARTNER_LABEL,storeById,type StoreItem} from '@/lib/town/stadium2/storeCatalog';
-import {createBallSpinner,drawBoot,drawJersey} from '@/lib/town/stadium2/itemArt';
+import {storeArt as A} from '@/lib/town/stadium2/storePanelState';/* stadium-trim: the item art comes from the fronts' chunk (one importer of itemArt) */
 import {toyIconMarkup} from '@/lib/gashapon/toyIcons';
 
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,11 +29,11 @@ function ItemStage({item,reduced}:{item:StoreItem;reduced:boolean}){
  useEffect(()=>{const c=canvas.current,w=wrap.current;if(!drawn||!c||!w)return;
   const css=Math.round(Math.min(w.clientWidth,w.clientHeight,420))||280,dpr=Math.min(2,window.devicePixelRatio||1),px=Math.round(Math.min(css*dpr,item.kind==='ball'?360:840));/* the ball is shaded per pixel every turn frame: <= 360 px (130k pixels), the CSS scales it */
   c.width=px;c.height=px;c.style.width=css+'px';c.style.height=css+'px';const g=c.getContext('2d');if(!g)return;
-  const ball=item.kind==='ball'?createBallSpinner(item.asset,px):null;
+  const ball=item.kind==='ball'?A.createBallSpinner(item.asset,px):null;
   let angle=item.kind==='ball'?.7:0,face=-1,raf=0,last=0,start=0,drag:{x:number;a:number}|null=null,alive=true;
   const AUTO_MS=20000;/* heat: the auto-turn stops after 20 s (a drag still turns it) */
   const paintFace=(back:boolean)=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,px,px);
-   if(item.kind==='jersey')drawJersey(g,item.asset,px,px,back);else drawBoot(g,item.asset,px*.04,px*.18,px*.92,px*.64,back);};
+   if(item.kind==='jersey')A.drawJersey(g,item.asset,px,px,back);else A.drawBoot(g,item.asset,px*.04,px*.18,px*.92,px*.64,back);};
   const render=()=>{if(ball){ball.draw(g,angle);return;}
    // a flat turntable: the face shown is front or back by the angle, squashed by |cos| (a CSS transform, no redraw per frame)
    const cs=Math.cos(angle),back=cs<0;if(face!==(back?1:0)){face=back?1:0;paintFace(back);}c.style.transform=`scaleX(${Math.max(.04,Math.abs(cs)).toFixed(3)})`;};
@@ -61,8 +61,8 @@ function Thumb({item,order}:{item:StoreItem;order:number}){
  const ref=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{const c=ref.current;if(!c||item.kind==='scarf'||item.kind==='cap')return;let id=0,n=order+2;/* one thumbnail per frame, after the open frame */
   const draw=()=>{if(--n>0){id=requestAnimationFrame(draw);return;}id=0;const px=112;c.width=px;c.height=px;const g=c.getContext('2d');if(!g)return;
-  if(item.kind==='jersey')drawJersey(g,item.asset,px,px);else if(item.kind==='boots')drawBoot(g,item.asset,4,20,px-8,px-40);
-  else{const b=createBallSpinner(item.asset,px-12);const t=document.createElement('canvas');t.width=t.height=b.size;b.draw(t.getContext('2d')!,.7);g.drawImage(t,6,6);shrink(t);}};
+  if(item.kind==='jersey')A.drawJersey(g,item.asset,px,px);else if(item.kind==='boots')A.drawBoot(g,item.asset,4,20,px-8,px-40);
+  else{const b=A.createBallSpinner(item.asset,px-12);const t=document.createElement('canvas');t.width=t.height=b.size;b.draw(t.getContext('2d')!,.7);g.drawImage(t,6,6);shrink(t);}};
   id=requestAnimationFrame(draw);
   return()=>{if(id)cancelAnimationFrame(id);shrink(c);};},[item,order]);
  if(item.kind==='scarf'||item.kind==='cap'){const m=toyIconMarkup(toyId(item.asset));return m?<svg className={styles.thumbArt} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" dangerouslySetInnerHTML={{__html:m}}/>:<span className={styles.thumbArt}/>;}

@@ -2,7 +2,7 @@
 // phases (stands, match venue, sponsor slots). Pure data, no three.js, so the map component can import it cheaply.
 import {onIsland,distanceToShore,INTERIOR_GRASS} from './shoreline';
 import {elevationOn} from './elevation';
-const S2W=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
+const S2W=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 /** The stadium bowl: centre, outer size (x × z) and the full-size pitch inside (long axis north–south). */
 // stadium-S1b (Dec 10 2026, INTEGRATION-CHECKLIST row Z1): ONE switched stadium origin, read once at module load. Switch OFF (default):
 // today's bowl, byte-identical. `&lag_stadium2=1`: the new two-deck bowl (LAYOUT-CONTRACT S2_STADIUM; same 63 x 100 pitch, same
@@ -15,7 +15,7 @@ export const STADIUM_OLD={x:-205,z:-30,bowlW:124,bowlL:164,pitchW:63,pitchL:100}
 export const STADIUM2=!!S2W;
 export const STADIUM={x:-205,z:-30,bowlW:124,bowlL:164,pitchW:63,pitchL:100};
 // (the literal above is today's, which tests read from this source; the switch re-centres it here, before any importer runs)
-if(S2W)Object.assign(STADIUM,{x:S2W.S2_STADIUM.x,z:S2W.S2_STADIUM.z,bowlW:S2W.S2_STADIUM.bowlW,bowlL:S2W.S2_STADIUM.bowlL});
+if(S2W)Object.assign(STADIUM,S2W.S2_STADIUM);
 /** The gate on the bowl's east side, facing the plaza (switch on: the Main Entrance, 12 m clear). */
 export const STADIUM_GATE:{readonly x:number;readonly z:number;readonly halfWidth:number}={x:STADIUM.x+STADIUM.bowlW/2,z:STADIUM.z,halfWidth:STADIUM2?6:7};
 /** Stadium Plaza: the fan walk from Old Town's west street (x -45) to the gate. */
@@ -132,7 +132,7 @@ export const PARK_TRAILS:readonly Trail[]=[
  {id:'south-west',curve:[[-205,60],[-205,88],[-242,94],[-261,119]],from:'ring',to:'beach'},
  // lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves West station 98 m west (stadium2Land.ts): the trail runs from the ring
  // walk over the wider terrace to the new station stair's top (S2_STAIR_Z, x -383), not to the old beach (now inland).
- {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach',...S2W?.S2_WEST_TRAIL}/* stadium-merge2: lag_stadium2's west trail = stadium2Land S2_WEST_TRAIL */,
+ {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach',...S2W&&S2W.S2_WEST_TRAIL}/* stadium-merge2: lag_stadium2's west trail = stadium2Land S2_WEST_TRAIL */,
  {id:'north-east',curve:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
  {id:'south-east',curve:T_SOUTH_EAST,from:'plaza',to:'beach'},
  // The pond walk: off the south-east trail to the pond's east rim (its benches and sign).
@@ -177,7 +177,7 @@ export const trailLegs=(t:Trail):readonly Curve[]=>elevationOn()&&t.id==='west'&
 /** A trail as drawn, mapped and walked: its legs' points end to end (one point every ~1.2 m). */
 export const trailPoints=(t:Trail):P[]=>{const pts=trailLegs(t).flatMap((c,i)=>i?pathPoints(c).slice(1):pathPoints(c));
  /* stadium-join (lag_stadium2): no trail runs through the new bowl (the old ring walk is gone): each ends at the stadium's wall */
- return S2W?.s2TrailCut(pts)??pts;};
+ return S2W?S2W.s2TrailCut(pts):pts;};
 /** The ring as a closed polyline (first point repeated last), 16 points per rounded corner. */
 export const ringPoints=()=>{const {x,z,w,d,r}=BOWL_RING,a=w/2-r,b=d/2-r,pts:P[]=[];
  for(const [cx,cz,a0] of [[a,b,0],[-a,b,Math.PI/2],[-a,-b,Math.PI],[a,-b,Math.PI*1.5]] as const)for(let i=0;i<=16;i++){const t=a0+i/16*Math.PI/2;pts.push([x+cx+Math.cos(t)*r,z+cz+Math.sin(t)*r]);}

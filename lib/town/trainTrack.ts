@@ -23,7 +23,7 @@ export const TRACK_STEP=2;
 /* lag_stadium2 (Dec 10 2026, stadium-land; LAYOUT-CONTRACT.md): the west side re-laid ~98 m west round the new stadium (stadium2Land.ts
  * S2_RAIL_WEST replaces [-258,-193] .. [-255,108]; leaves at (-200,-203), rejoins at (-205,126); loop 2540 -> ~2764 m, smallest new curve
  * 62 m). Read INLINE from the global stadium2Gate.ts hands over (this file keeps NO runtime imports); switch off = today's line. */
-const S2=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
+const S2=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 const WAYPOINTS0:readonly (readonly [number,number])[]=[
  [150,-207],[60,-207],[-60,-205],[-200,-203],[-258,-193],[-292,-163],[-305,-110],[-305,-30],[-304,40],[-288,78],[-255,108],[-205,126],[-150,128],[-100,116],[-55,100],[-20,99],[12,108],[33,130],[40,160],[29,195],[28,226],[58,229],[95,224],[160,223],[215,224],[252,233],[300,242],[380,243],[445,230],[490,213],
  [515,198],[536,172],[664,51],[688,27],[699,5],[701,-40],[699,-76],[688,-90],[655,-87],[630,-74],[600,-70],[572,-71],[552,-82],[526,-100],[511,-116],[503,-136],[496,-152],[488,-160],
@@ -287,7 +287,7 @@ export const TRAIN_STATIONS:readonly TrainStation[]=[
  // Nov 24 2026 (owner: "move the train station on the north beach side more to the center of the main island and not near the kit
  // shop"): the middle of North Beach, above the 7v7 pitch, on the straight between the two beach crossings (was 170,-207 by the Kit Shop).
  station('north',1,'North','North Beach',15,-206,15,-170,"No. 1 is the goalkeeper's shirt"),
- station('west',2,'West Beach','Drip FC Stadium',...(S2?.S2_WEST_STATION_ARGS??[-305,-30,-260,-30]) as [number,number,number,number],'No. 2 is the right-back'),/* stadium-merge2: lag_stadium2's West station = stadium2Land S2_WEST_STATION */
+ station('west',2,'West Beach','Drip FC Stadium',...(S2?S2.S2_WEST_STATION_ARGS:[-305,-30,-260,-30]) as [number,number,number,number],'No. 2 is the right-back'),/* stadium-merge2: lag_stadium2's West station = stadium2Land S2_WEST_STATION */
  station('south',3,'South','Museum',160,223,160,185,'No. 3 is the left-back'),
  station('summit',4,'Summit Isle','Summit 5s',512,202,498,188,'No. 4: a centre-back or holding midfielder'),
  station('cay',5,'Coral Cay','Hostel · Farm',588,-72,591,-100,'No. 5 is a centre-back'),
