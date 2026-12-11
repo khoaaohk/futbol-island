@@ -37,7 +37,7 @@ function pieceGeometry(p:Part):T.BufferGeometry{
 
 /** F1 (owner Dec 10): ONE state the stadium's draw sets (and later the match, crowd, feed, NPCs, sea life: F7) read. */
 export type StadiumView='away'|'outside'|'inside'|'air';
-export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;colliders:ReturnType<typeof s2Colliders>;
+export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the Drip FC sign quad (stadium-fix1; replaces the old gate sign's draw) */fascia:T.Mesh|null;colliders:ReturnType<typeof s2Colliders>;
  stats:{triangles:Record<string,number>;near:Record<string,number>;draws:number};
  update:(px:number,py:number,pz:number,cx:number,cy:number,cz:number)=>void;hidden:()=>SideId[];
  /** the view state now, and a listener for changes (F1/F7 seam) */view:()=>StadiumView;onView:(fn:(v:StadiumView)=>void)=>()=>void;
@@ -47,7 +47,7 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;colliders:ReturnTy
  /** M5: everything this chunk made (geometries, the label texture + material; the shared paint is the island's, not ours) */dispose:()=>void};
 
 /** Build the meshes. `paintMaterial`: one of the island's shared vertex-colour paints (world.ts passes it). */
-export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Object3D|null}):Stadium2Mount{
+export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null}):Stadium2Mount{
  const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['outer','inner','east','west','north','south'];
  const meshes:T.Mesh[]=[],tri:Record<string,number>={},near:Record<string,number>={};
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
@@ -57,8 +57,13 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
   mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;// M1: counts cached (the arrays are freed after upload: geometryCopies.ts)mesh.userData.s2Group=gid;
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);}
  const labelMesh=buildLabels(labels,o.textures,o.materials);
- // "DRIP FC Stadium": the old gate sign (same mesh, same canvas, Drip FC's own wordmark art) moved onto the new facade, scaled x2
- if(o.gateSign){const f=s2Facade().sign,g=o.gateSign;g.position.set(f.x+.02,f.y,f.z);g.rotation.set(0,s2Facade().yaw,0);g.scale.set(f.w/13,f.h/2.2,1);g.updateMatrix();g.updateMatrixWorld(true);}
+ // "DRIP FC Stadium" (stadium-fix1): the old gate sign's MATERIAL (its canvas = Drip FC's own wordmark art; on the pre-built path the
+ // bake's role material, its map handed in from the live builder) on ONE quad that fills the facade frame (26 x 4.4 m). The old sign
+ // itself is not moved any more: on the pre-built path it sits baked in its own chunk at the old arch, inside the new east stand
+ // (s2World stops that chunk drawing), so the moved-mesh version left the frame empty. Replaces the old sign's draw: no new program.
+ let fascia:T.Mesh|null=null;
+ if(o.gateSign){const F=s2Facade(),f=F.sign,g=new T.PlaneGeometry(f.w,f.h);g.rotateY(F.yaw);g.translate(f.x+.02,f.y,f.z);g.computeBoundingSphere();
+  fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;}
  const boxes=(['east','west','north','south'] as SideId[]).map(id=>{const b=sideTallBox(sideById(id));return {id,b,mesh:meshes.find(m=>m.userData.s2Group===id)!,hideT:0};});
  const outer=meshes.find(m=>m.userData.s2Group==='outer'),inner=meshes.find(m=>m.userData.s2Group==='inner');let hiddenNow:SideId[]=[],view:StadiumView='away';const viewFns=new Set<(v:StadiumView)=>void>();
  // F1: inside = past the perimeter's wall line by HYST (in) / back out past it by HYST (out); 'air' by the CAMERA (seated / flying /
@@ -66,11 +71,11 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  const HYST=1.5,AIR_Y=P.baseY+P.roof.trussTop+12,AWAY=P.lodFar+120,gates=s2Gates();
  const inBowl=(x:number,z:number,m:number)=>Math.abs(x-P.centre.x)<P.footprint.halfX-m&&Math.abs(z-P.centre.z)<P.footprint.halfZ-m;
  const nearGate=(x:number,z:number)=>gates.some(g=>Math.hypot(x-g.x,z-g.z)<g.width/2+8);
- const prepList:(T.Object3D)[]=[...meshes,...(labelMesh?[labelMesh]:[])];let prepped=0;
+ const prepList:(T.Object3D)[]=[...meshes,...(labelMesh?[labelMesh]:[]),...(fascia?[fascia]:[])];let prepped=0;
  const hit=(ax:number,ay:number,az:number,bx:number,by:number,bz:number,b:{x:number;z:number;w:number;d:number;y0:number;y1:number})=>{
   let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-b.d/2],hi=[b.x+b.w/2,b.y1,b.z+b.d/2],A=[ax,ay,az],Dv=[bx-ax,by-ay,bz-az];
   for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],v=(hi[k]-A[k])/Dv[k];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return false;}return true;};
- return {meshes,labels:labelMesh,colliders:s2Colliders(),stats:{triangles:tri,near,draws:meshes.length+(labelMesh?1:0)},hidden:()=>hiddenNow,
+ return {meshes,labels:labelMesh,fascia,colliders:s2Colliders(),stats:{triangles:tri,near,draws:meshes.length+(labelMesh?1:0)},hidden:()=>hiddenNow,
   /** Each frame near the stadium (world.ts calls it with the roof fade's arguments): LOD by distance, and the camera drop-out:
    *  a side's tall mesh is not drawn while the camera-to-player line (hips or head) crosses its box, or the player is under it with
    *  the camera above; it comes back 0.35 s after the line is clear (no flicker at the edge). */
@@ -172,9 +177,14 @@ type RoofFadeLike={roofs:unknown;update:(dt:number,px:number,py:number,pz:number
  *  the flight rules, the cast parking and the R11 / M8 beacons. Only on the device build (prebuiltPath.ts: the switch takes it). */
 export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Texture[],materials:T.Material[],gateSign:unknown,
  roofs:RoofFadeLike,obstacles:{x:number;z:number;w:number;d:number}[],beacon:(s:string)=>void){
- if(!paint)return;const gate=town.children.find(c=>(c as T.Mesh).material===gateSign)??null;
- const m=mountStadium2({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:gate});
- const all=[...m.meshes,...(m.labels?[m.labels]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
+ if(!paint)return;
+ // stadium-fix1: the old gate sign stops drawing wherever it is: a town child (device build) leaves the town; a baked chunk on the
+ // pre-built path (a top-level `island-chunk-*` on the same material, at the old arch inside the new east stand) draws nothing.
+ const sign=(gateSign as T.Material|null)??null;
+ if(sign)for(const root of [town,...(town.parent?[town.parent]:[])])for(const c of [...root.children]){const k=c as T.Mesh;if(!k.isMesh||k.material!==sign)continue;
+  if(root===town){town.remove(k);k.geometry.dispose();}else{k.geometry.setDrawRange(0,0);k.scale.setScalar(0);k.updateMatrix();k.updateMatrixWorld(true);/* region / LOD passes set visible, never scale */}}
+ const m=mountStadium2({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
+ const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
  for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();

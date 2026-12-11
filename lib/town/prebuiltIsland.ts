@@ -4,7 +4,7 @@ import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../f
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {machineTris} from './machineTris';
 import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
-import {beginAreaResidency,startAreaPhase2,CALM_MS,areaPolicy,areaViewer,type AreaSlotApi} from './areaResidency';import {packDistance,KEEP_R,FILL_R} from './areaPacks';
+import {beginAreaResidency,startAreaPhase2,CALM_MS,areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,type AreaSlotApi} from './areaResidency';/* stadium-fix1: not from './areaPacks' (keeps it concatenated into areaResidency) */
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';import {dlOn,dlAfterCritical,dlMark} from './dlArea';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';

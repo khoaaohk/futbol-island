@@ -1,0 +1,53 @@
+// stadium-fix1 (Dec 10 2026): ONE pitch, sized and centred inside the new bowl (the air picture's "second pitch" was the real pitch's
+// south-east corner seen through the open corner: tests/stadium2-layout.cjs "Gates A-D in the open corners"). With lag_stadium2 on:
+//  - the old builder's kept pitch-level pieces (stadiumWorld.ts keep0..keep1: turf, ring, boards, dugouts, technical areas) are centred on
+//    the new centre and lie inside the bowl's inner rectangle (the stand fronts: east / west 40 m, north / south 57.5 m);
+//  - the new bowl's own parts carry no pitch: no turf / stripe colour, no ground-level piece on the playing area;
+//  - each stand's lower deck is continuous along its span except at its passages (Main Entrance, West Gate), and its outer block too
+//    (plus the store recesses), so nothing at ground level shows "under" a stand but the passages.
+// usage: node tests/stadium2-pitch.cjs
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
+const base=path.resolve(__dirname,'..');
+function graph(on){const cache=new Map();let LAND=null;
+ function load(file){for(const c of [file,file+'.ts',file+'.tsx'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  vm.runInNewContext(out,{__fiStadium2Land:LAND,module:m,exports:m.exports,console,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,
+   require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});
+  return m.exports;}
+ const Land=load(path.join(base,'lib/town/stadium2Land'));if(on)LAND=Land;
+ return {Land,load:f=>load(path.join(base,'lib/town',f))};}
+let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok  ',name);};
+const {Land,load}=graph(true),W=load('westParkLayout'),Q=load('stadiumSeats'),N=load('stadiumNpcs'),L=load('stadium2/layout'),PT=load('stadium2/parts');
+const P=L.s2Params(),side=id=>P.sides.find(s=>s.id===id),C=P.centre;
+const inner={minX:C.x-side('east').inner,maxX:C.x+side('east').inner,minZ:C.z-side('north').inner,maxZ:C.z+side('north').inner};
+const inside=(r,what,e=1e-6)=>assert.ok(r.minX>=inner.minX-e&&r.maxX<=inner.maxX+e&&r.minZ>=inner.minZ-e&&r.maxZ<=inner.maxZ+e,
+ what+' '+JSON.stringify(r)+' is not inside the bowl opening '+JSON.stringify(inner));
+const rect=(x,z,w,d)=>({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
+ok('one centre: the old builder\'s pitch (STADIUM) = the new bowl\'s centre = the contract; pitch 63 x 100, long side north-south',()=>{
+ assert.equal(W.STADIUM2,true);assert.equal(W.STADIUM.x,Land.S2_STADIUM.x);assert.equal(W.STADIUM.z,Land.S2_STADIUM.z);
+ assert.equal(C.x,W.STADIUM.x);assert.equal(C.z,W.STADIUM.z);assert.equal(W.STADIUM.pitchW,P.pitch.w);assert.equal(W.STADIUM.pitchL,P.pitch.l);
+ assert.ok(P.pitch.l>P.pitch.w&&side('north').inner>side('east').inner,'the long axis runs north-south in both');});
+ok('the kept pitch-level pieces lie inside the bowl opening (turf + run-off, the pitch ring, the boards, dugouts, technical areas)',()=>{
+ const S=W.STADIUM;inside(rect(S.x,S.z,S.pitchW+8,S.pitchL+8),'turf');inside(rect(S.x,S.z,W.PITCH_RING.w,W.PITCH_RING.d),'pitch ring');
+ for(const b of Q.stadiumSponsorLayout([]).boards){const sideB=Math.abs(Math.sin(b.yaw))>.5;inside(rect(S.x+b.x,S.z+b.z,sideB?.3:b.w,sideB?b.w:.3),'board');}
+ for(const d of N.DUGOUTS)inside(rect(d.x,d.z,d.w,d.d),'dugout');
+ for(const a of N.TECH_AREAS)inside({minX:Math.min(a.x0,a.x1),maxX:Math.max(a.x0,a.x1),minZ:Math.min(a.z0,a.z1),maxZ:Math.max(a.z0,a.z1)},'technical area');});
+ok('no second pitch: the new bowl\'s parts have no turf / stripe / line colour and no ground-level piece on the playing area',()=>{
+ const {parts}=PT.s2Parts({platform:false}),TURF=['#7ba476','#83b07e','#f4f1e6'],S=W.STADIUM,pitch=rect(S.x,S.z,S.pitchW+8,S.pitchL+8);
+ for(const p of parts){if(p.kind!=='box')continue;const b=p.box,r=rect(b.x,b.z,b.w,b.d);
+  assert.ok(!TURF.includes(p.c.toLowerCase())||b.y0>P.baseY+1,'a pitch-coloured ground piece '+p.c+' '+JSON.stringify(b));
+  const over=r.maxX>pitch.minX+1e-6&&r.minX<pitch.maxX-1e-6&&r.maxZ>pitch.minZ+1e-6&&r.minZ<pitch.maxZ-1e-6;
+  assert.ok(!over,'a bowl part on the playing area: '+p.group+' '+p.c+' '+JSON.stringify(b));}});
+ok('each stand is continuous along its span except at its passages: front row of the lower deck and the outer block\'s ground floor',()=>{
+ const {parts}=PT.s2Parts({platform:false});
+ for(const s of P.sides){const along=s.axis==='x'?'z':'x',cuts=s.passages.map(p=>[p.a-p.half,p.a+p.half]),stores=s.stores.map(t=>[Math.min(t.a0,t.a1),Math.max(t.a0,t.a1)]);
+  const cover=(test,allow)=>{const iv=[];for(const p of parts){if(p.kind!=='box'||!test(p))continue;const b=p.box,c=(along==='z'?b.z:b.x)-(along==='z'?C.z:C.x),h=(along==='z'?b.d:b.w)/2;iv.push([c-h,c+h]);}
+   iv.sort((a,b)=>a[0]-b[0]);const gaps=[];let at=-s.span;for(const [a0,a1] of iv){if(a0>at+1e-3)gaps.push([at,a0]);at=Math.max(at,a1);}if(at<s.span-1e-3)gaps.push([at,s.span]);
+   for(const g of gaps)assert.ok(allow.some(([c0,c1])=>g[0]>=c0-1e-3&&g[1]<=c1+1e-3),s.id+': a hole along the stand at '+g.map(v=>v.toFixed(1)).join('..')+' (not a passage)');};
+  const dOf=b=>s.axis==='x'?Math.abs(b.x-C.x):Math.abs(b.z-C.z);
+  cover(p=>p.group==='inner'&&Math.abs(dOf(p.box)-(s.inner+.5))<.01&&p.box.y1<=P.baseY+.51,cuts);// the first row
+  cover(p=>p.group==='outer'&&p.box.y0<=P.baseY+1e-6&&p.box.y1>=P.baseY+P.concourse.top-1e-6&&dOf(p.box)>s.inner+P.lower.rows,[...cuts,...stores]);}});
+ok('the facade: no empty "Store partner" frames (stadium-fix1); the Drip FC sign fills the frame over the Main Entrance',()=>{
+ const f=L.s2Facade();assert.equal(f.partners.length,0);assert.ok(f.sign.w>=20&&f.sign.h>=4,'sign '+f.sign.w+' x '+f.sign.h);
+ assert.ok(!PT.s2Parts({}).labels.some(l=>l.text==='Store partner'),'no "Store partner" label on the facade');});
+console.log(`stadium2-pitch: ${n} ok`);

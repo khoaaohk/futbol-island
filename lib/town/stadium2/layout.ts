@@ -66,7 +66,7 @@ export const S2_PARAMS={
  store:{recess:1.5,window:{h0:.6,h1:4.4,margin:1.5},door:{w:2.4,h:3.2},sign:{h0:5.2,h1:7},tag:{w:3.2,h:.7}},
  /** "DRIP FC Stadium" over the main entrance (the old gate sign, moved and scaled x2: 26 x 4.4 m) and the partner frames under it */
  fascia:{w:26,h:4.4,y:15.2,frame:.5},
- partnerFrames:[{id:'partner-1',a:-12,w:8,h:3,y:10.6},{id:'partner-2',a:12,w:8,h:3,y:10.6}],
+ partnerFrames:[] as readonly {id:string;a:number;w:number;h:number;y:number}[],/* stadium-fix1: the two empty "Store partner" frames left the facade (meant to go in the join; the shops carry their own) */
  /** the fan plaza in front of the main entrance (Concept B: about 60 m deep) */
  forecourt:{minX:S2_FORECOURT.minX as number,maxX:S2_FORECOURT.maxX as number,minZ:S2_FORECOURT.minZ as number,maxZ:S2_FORECOURT.maxZ as number},
  /** the land's allowed area (contract): the bowl and its ring walk stay inside */

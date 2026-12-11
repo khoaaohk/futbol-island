@@ -226,6 +226,9 @@ export type AreaPolicy={keep?(s:AreaPlanState,packs:readonly AreaPack[]):Set<str
  tick?(s:AreaPlanState):void;moved?(sign:'+'|'-',ids:readonly string[],residentMB:number,resident:ReadonlySet<string>):void};
 let policy:AreaPolicy|null=null;
 export function areaPolicy(p:AreaPolicy|null){policy=p;}
+/** stadium-fix1 (first-frame JS): prebuiltIsland.ts hands these to the lazy stadium2Area from HERE, never by importing areaPacks itself: a
+ *  second importer outside this module kept webpack from concatenating areaPacks into it (+0.8 KB gzip and a split chunk, JOIN-DEC10). */
+export {packDistance,KEEP_R,FILL_R};
 const pmoved=(sign:'+'|'-',ids:readonly string[])=>{if(policy?.moved&&ids.length)try{policy.moved(sign,ids,areaStats().residentMB,S.resident);}catch{/* a note only */}};
 export function planTick(){
  const api=S.api;if(!api||S.phase==='off'||S.phase==='phase1')return;
