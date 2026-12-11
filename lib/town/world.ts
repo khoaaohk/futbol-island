@@ -2723,7 +2723,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    if(!B&&!bakedData){startPocketBridges();const t0=performance.now();
     while(!(B=pocketBridgesNow())&&!pocketBridgesFailed()&&!oneGo&&performance.now()-t0<POCKET_BRIDGES_WAIT_MS)yield;
     beacon('w:bridges '+(B?'wait '+Math.round(performance.now()-t0):pocketBridgesFailed()?'failed':oneGo?'none one-go':'cap'));}
-   if(B&&s2)B=s2.layout.s2Bridges(B);/* stadium-S1b F7: the old bowl's pockets (lazy chunk) */if(B)for(const b of B)obstacles.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
+   if(B&&town.userData.s2Cut)B=stadium2Mod()!.layout.s2Bridges(B);/* stadium-S1b F7: the old bowl's pockets (lazy chunk; s2Cut ran) */if(B)for(const b of B)obstacles.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
   // East Jetty lighthouse beam (lighthouseBeam.ts, Oct 13 2026): a slow rotating sweep + flash, night only (Nov 8 2026), no scene
   // lights. Added after batching like the sharks/mantas so its two meshes stay separate (they animate every frame it's on).
   const lighthouseBeam=createLighthouseBeam(scene,{x:JETTY_BEACON.x,z:JETTY_BEACON.z},LIGHTHOUSE.lampY);// the lamp, 1 m above the gallery railing

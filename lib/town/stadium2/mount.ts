@@ -154,6 +154,7 @@ export function stadium2Platform():boolean{try{return STADIUM2&&typeof window!==
  *  `at`: [children, obstacles, walk surfaces, surface areas] counts before the stadium, after it (+ elevation), before its lights;
  *  `keep`: the same counts at each mark (pairs). Then the old rails, canopies, roofs and lamps are dropped. */
 export function s2Cut(town:T.Object3D,[obstacles,walkSurfaces,surfaceAreas]:unknown[][],at:number[][],keep:number[][],gateSign:unknown,drop:unknown[][],lamps:T.Object3D){
+ town.userData.s2Cut=true;// world.ts's bridge step drops the old bowl's pocket boxes when this ran (layout.ts s2Bridges)
  const [c0,o0,w0,a0]=at[0],[c1,o1,w1,a1]=at[1],[c2,o2]=at[2];
  const kept=(f:number,i:number)=>{for(let j=0;j+1<keep.length;j+=2)if(i>=keep[j][f]&&i<keep[j+1][f])return true;return false;};
  for(const [x0,x1] of [[c2,town.children.length],[c0,c1]]){const kids=town.children.slice(x0,x1);
