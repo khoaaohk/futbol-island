@@ -44,7 +44,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
    pane(s,.05,a0,a1,18.4,21.4,C.glaze);// above the sign's frame (its top is 18.35 on the entrance face)
   }
   // 4. CORNICE: a coping proud of the wall at the outer block's top, the length of the stand
-  face(s,0,.5,-s.span,s.span,top-.1,top+.5,C.coping);/* stadium-shape: ends at the corners (their coping continues it) */
+  face(s,0,.5,-s.span,s.span,top-.1,top+.1+P.outer.parapet,C.coping);/* stadium-shape2: the rim walk's outer parapet (was 0.5 m over the rim) *//* stadium-shape: ends at the corners (their coping continues it) */
   // 5. (stadium-shape: no roof: its edge fascia, accent stripe and ribs went with it)
   // 6. PASSAGES (Main Entrance, West Gate): a portal frame (two pylons + head), a cantilevered canopy above the name, tie rods
   for(const p of s.passages){const T=s.id as Group,ph=p.h,cw=p.half+1.5,depth=east?5:3.5,cy=east?8.8:8.2;

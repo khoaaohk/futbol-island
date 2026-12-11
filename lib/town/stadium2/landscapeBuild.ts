@@ -6,7 +6,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,type LTree} from './landscape';
-import {S2_CROSSINGS,S2_GATE_WALK} from '../stadium2Land';
+import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
 import {s2Gates} from './layout';
 import {lampPost} from '../lampPost';
@@ -50,10 +50,13 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   if(placed.some(([px,pz,pr])=>Math.hypot(px-x,pz-z)<pr+r+.6))return reject('spacing');
   if(trackNearest(x,z,4.6+r))return reject('track');return true;};
  const collide=(o:Obstacle,kind:string)=>{obstacles.push(o);local.push(o);st.colliders++;st.boxes.push({x:o.x,z:o.z,w:o.w,d:o.d,kind});};
- const flatQuad=(x:number,z:number,w:number,d:number,yaw:number,c:string,y:number)=>{const g=new T.PlaneGeometry(w,d);g.rotateX(-Math.PI/2);g.rotateY(yaw);put(g,c,x,y,z);st.flats++;};
+ const flatQuad=(x:number,z:number,w:number,d:number,yaw:number,c:string,y:number)=>{const g=new T.PlaneGeometry(w,d);g.rotateX(-Math.PI/2);g.rotateY(yaw);const m=put(g,c,x,y,z);st.flats++;return m;};
  yield;
  // ---- paving (flat, no colliders): joints, walks, edges, the gate-walk strip, the apron kerb ----
- for(const f of plan.flats){flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
+ /* stadium-shape2: the shop walk runs along the facade (x -204.9..-199.4), across the x -200 zone line: its two quads would be a zone (and a
+    batch / draw) of their own (cell -6:-2, 4 triangles). It is the forecourt's paving: it joins the forecourt's batch (world.ts batchCell idiom). */
+ const FC_CELL=s2LandZoneCell((S2_FORECOURT.minX+S2_FORECOURT.maxX)/2,(S2_FORECOURT.minZ+S2_FORECOURT.maxZ)/2);
+ for(const f of plan.flats){const m=flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone.startsWith('shop-walk')&&m)m.userData.s2Cell=FC_CELL;if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
  const paths=parkPathLines();
  for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),cx=(ax+bx)/2,cz=(az+bz)/2;
   if(k.zone==='gate-walk-paving'){/* stadium-fix5 (REVIEW-DEC11 #10, the shard at the foot of the West Gate stair): the first segment ran 2.25 m back past
@@ -109,7 +112,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  yield;
  section('palms+rocks');
  // ---- every piece made here: out of the shadow pass, painted (joins the chunk's no-shadow paint batch); count its triangles ----
- for(let i=n0;i<town.children.length;i++){const top=town.children[i],cell=s2LandZoneCell(top.position.x,top.position.z);top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;m.castShadow=false;m.userData.paintNoShadow=true;m.userData.batchCell=cell;st.meshes++;
+ for(let i=n0;i<town.children.length;i++){const top=town.children[i],cell=(top.userData.s2Cell as string|undefined)??s2LandZoneCell(top.position.x,top.position.z);top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;m.castShadow=false;m.userData.paintNoShadow=true;m.userData.batchCell=cell;st.meshes++;
   const g=m.geometry,tr=(g.index?g.index.count:g.getAttribute('position').count)/3;st.triangles+=tr;st.zoneTris[cell]=(st.zoneTris[cell]??0)+tr;});}
  (town.userData as {s2Landscape?:S2LandscapeStats}).s2Landscape=st;
  return st;

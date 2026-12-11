@@ -41,7 +41,11 @@ export const S2_PARAMS={
  upper:{rows:16,rowDepth:1,rise:.7,frontY:10.5,soffit:10,overhang:6,parapet:1.1},
  /** the outer block (back of the stands, the facade) = the bowl's rim: stadium-shape (owner Dec 11: "i don't think we need the roofs")
   *  took the roofs off; its top is the highest part of the bowl, 0.9 m over the upper deck's back row (the rear wall) */
- outer:{top:22.6},
+ outer:{top:22.6,
+  /** stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium"): the top is a ROOFTOP WALK round the whole
+   *  bowl (outerStart .. wall, straight + corners): a landable canopy at `top`, parapets on both edges `parapet` m high (the rear wall's
+   *  cream cap inside, the facade's coping outside), and a stair down to the upper cross aisle on each deck side at `stairA` (rimStair) */
+  parapet:1,stairA:-44,stairW:2.4},
  /** stadium-shape (owner Dec 11: "it's too rectangular"): the four CORNERS are stand sections that turn the corner, so the seating is
   *  continuous all the way round. Plan: each corner follows quarter-ellipses round the point (north/south span, east/west span) =
   *  local (38, 56): a profile depth d of the long side and of the end join exactly (row i of both = semi-axes 2+i / 1.5+i; the outer
@@ -276,6 +280,18 @@ export type DeckRect={x:number;z:number;w:number;d:number;id:string};
  *  unchanged (a walker's jump apex is 1.15 m), but the walk camera's occlusion probe reads the same boxes (world.walls), and a
  *  22.6 m box over the mid concourse / aisle showed the "you are hidden" arrow over a visible player (the stand above is dropped out). */
 export const WALL_OCC=2.5;
+/** stadium-shape2: the stair from the rim down to the upper cross aisle on deck side s (local d / a, heights over the base): a strip
+ *  `stairW` wide at a = `stairA`. From the aisle's back line it climbs 16 steps (0.35 m rise) through a slot cut in rows 3-7 to row 8's
+ *  top, then each row is a step plus a half-step on its back half (row 15: two thirds), the last 0.3 m onto the rim. Each step is a
+ *  canopy (CANOPY_STEP 0.4: stood on from the one below); `geo` = the step blocks drawn (parts.ts), the row tops carry the rest. */
+export function rimStair(s:S2Side){const D=sideDepths(s),F=deckFrame(s),U=P.upper,O=P.outer,a0=O.stairA-O.stairW/2,a1=O.stairA+O.stairW/2;
+ const steps:{d0:number;d1:number;h:number;geo:boolean}[]=[],firstRow=Math.round((F.aisleBack-D.upperFront)/U.rowDepth),slotRows=5,slotEnd=F.aisleBack+slotRows*U.rowDepth;
+ const n=Math.round((upperRowTop(firstRow+slotRows)-F.aisleH)/.35),dd=(slotEnd-F.aisleBack)/n;
+ for(let k=0;k<n;k++)steps.push({d0:F.aisleBack+k*dd,d1:F.aisleBack+(k+1)*dd,h:F.aisleH+(upperRowTop(firstRow+slotRows)-F.aisleH)*(k+1)/n,geo:true});
+ for(let i=firstRow+slotRows;i<U.rows;i++){const d0=D.upperFront+i*U.rowDepth,T=upperRowTop(i);
+  if(i<U.rows-1){steps.push({d0,d1:d0+.5,h:T,geo:false},{d0:d0+.5,d1:d0+1,h:T+U.rise/2,geo:true});}
+  else{const r=(O.top-T)/3;steps.push({d0,d1:d0+1/3,h:T,geo:false},{d0:d0+1/3,d1:d0+2/3,h:T+r,geo:true},{d0:d0+2/3,d1:d0+1,h:T+2*r,geo:true});}}
+ return {a0,a1,slotEnd,steps};}
 export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:number;stepAccess?:true})[]=[],canopies:(DeckRect&{height:number})[]=[],rails:(DeckRect&{floor:number;top:number})[]=[];
  const B=P.baseY,rect=(s:S2Side,d0:number,d1:number,a0:number,a1:number,id:string):DeckRect=>{const b=worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,id};};
  for(const s of deckSides()){const F=deckFrame(s),{D,mid,aisleH}=F,S=F.stair,St=K.stair,id=s.id;
@@ -303,7 +319,17 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   // the upper deck's cross aisle (its front rows made flat), the front parapet, the rows behind (no ends: the corners continue it)
   canopies.push({...rect(s,D.upperFront,F.aisleBack,-s.span,s.span,id+'-aisle'),height:B+aisleH});
   rails.push({...rect(s,D.upperFront,D.upperFront+R.t,-s.span,s.span,id+'-aisle-front'),...aisleBand});
-  for(const [a0,a1] of spans(-s.span,s.span,F.voms.map(v=>[v.a0,v.a1] as const)))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
+  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.a0,v.a1] as const),...stairCut]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
+  /* stadium-shape2: THE RIM on this side (canopy at the top; the E / W stair shaft stays an open hole with a rail round it), its two
+     parapets, and the stair down to the aisle (canopy steps, a rail along both sides from the aisle to the rim) */
+  {const top=P.outer.top,rimBand=band(top-R.below-.2,top+R.h),S2=F.stairs?F.stair:null;
+   if(S2){canopies.push({...rect(s,S2.d1,s.wall,-s.span,s.span,id+'-rim-out'),height:B+top});for(const [a0,a1] of spans(-s.span,s.span,[[S2.a0,S2.a1]]))canopies.push({...rect(s,D.outerStart,S2.d1,a0,a1,id+'-rim-in'),height:B+top});
+    rails.push({...rect(s,S2.d1,S2.d1+R.t,S2.a0,S2.a1,id+'-rim-shaft'),...rimBand},{...rect(s,D.outerStart,S2.d1,S2.a0-R.t,S2.a0,id+'-rim-shaft'),...rimBand},{...rect(s,D.outerStart,S2.d1,S2.a1,S2.a1+R.t,id+'-rim-shaft'),...rimBand});}
+   else canopies.push({...rect(s,D.outerStart,s.wall,-s.span,s.span,id+'-rim'),height:B+top});
+   rails.push({...rect(s,s.wall-R.t,s.wall,-s.span,s.span,id+'-rim-outer'),...rimBand});
+   for(const [a0,a1] of spans(-s.span,s.span,stairCut))rails.push({...rect(s,D.outerStart,D.outerStart+R.t,a0,a1,id+'-rim-inner'),...rimBand});
+   if(RS){for(const [k,st] of RS.steps.entries())canopies.push({...rect(s,st.d0,st.d1,RS.a0,RS.a1,id+'-rim-stair-'+k),height:B+st.h});
+   for(const [a0,a1] of [[RS.a0-R.t,RS.a0],[RS.a1,RS.a1+R.t]])rails.push({...rect(s,F.aisleBack,D.outerStart,a0,a1,id+'-rim-stair-side'),...band(aisleH-R.below,top+R.h)});}}
   // hang-out benches (the island bench, two side by side facing the pitch): one footprint each spot
   for(const sp of K.spots)if(sp.side===s.id)rails.push({...rect(s,deckBenchD(s),deckBenchD(s)+.7,sp.a-2,sp.a+2,id+'-bench'),...midBand});}
  // stadium-shape: THE CORNERS carry both levels on round (the raster: axis-aligned rects over the faceted rings): the mid concourse floor
@@ -317,8 +343,16 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
    for(const r of cornerRaster(q,line(C.outerStart-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-mid-back',...band(mid-R.below-.2,mid+WALL_OCC)});
    for(const r of cornerRaster(q,u=>u>C.upperFront-.2&&u<aisleU+.2,'any'))canopies.push({...r,id:id+'-aisle',height:B+aisleH});
    for(const r of cornerRaster(q,line(C.upperFront+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-front',...band(aisleH-R.below-.2,aisleH+R.h)});
-   for(const r of cornerRaster(q,line(aisleU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});}}
+   for(const r of cornerRaster(q,line(aisleU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});
+   /* stadium-shape2: the rim round the corner (its ring from the outer block's inner face to the wall) and its two parapets */
+   const top=P.outer.top,wU=cornerWallU(q),rimBand=band(top-R.below-.2,top+R.h);
+   for(const r of cornerRaster(q,u=>u>C.outerStart-.2&&u<wU-.05,'any'))canopies.push({...r,id:id+'-rim',height:B+top});
+   for(const r of cornerRaster(q,line(wU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
+   for(const r of cornerRaster(q,line(C.outerStart+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-rim-inner',...rimBand});}}
+ {const s=sideById('south'),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,'south-rim-screen'),floor:B+top-R.below,top:B+top+12});}
  return {surfaces,canopies,rails};}
+/** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
+const S2_SCREEN_D=83,S2_SCREEN_HW=11.4;
 /** The hang-out bench line (d of the benches' front edge) and the NPC's standing point on the mid concourse (world, with its floor). */
 export const deckBenchD=(s:S2Side)=>sideDepths(s).lowerBack+4;
 export function s2DeckSpots(){return P.decks.spots.map(sp=>{const s=sideById(sp.side),D=sideDepths(s),p=s2World(s,D.lowerBack+2.2,sp.a+.6,P.concourse.top);

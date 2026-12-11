@@ -92,8 +92,11 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   const D=P.sides[0];void D;
   for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474');seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474');seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73');}
   seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,tall);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',tall);seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',tall);
-  seg(all,wU+.5,top-.1,wU+.5,top+.5,1,0,'#efe9dc',tall);seg(all,wU,top+.5,wU+.5,top+.5,0,1,'#efe9dc',tall);seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc',tall);
-  seg(all,ub-.15,top,ub-.15,top+.3,-1,0,'#efe9dc',tall);seg(all,ub-.15,top+.3,ub+.35,top+.3,0,1,'#efe9dc',tall);
+  /* stadium-shape2: the rim walk's parapets: the facade coping and the rear wall's cap rise to P.outer.parapet over the rim, each with
+     its face to the walk */
+  {const pt=top+P.outer.parapet,po=pt+.1;seg(all,wU+.5,top-.1,wU+.5,po,1,0,'#efe9dc',tall);seg(all,wU,po,wU+.5,po,0,1,'#efe9dc',tall);seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc',tall);
+   seg(all,wU,top,wU,po,-1,0,'#efe9dc',tall);
+   seg(all,ub-.15,top,ub-.15,pt,-1,0,'#efe9dc',tall);seg(all,ub-.15,pt,ub+.35,pt,0,1,'#efe9dc',tall);seg(all,ub+.35,pt,ub+.35,top,1,0,'#efe9dc',tall);}
   B.flush();
   // piers (oriented boxes, 12 triangles each): full height on the facet joints and mid-facets, clear of the gate
   for(let k=1;k<10;k++){const t=k/10;if(Math.abs(t-.5)<.15)continue;/* the gate's portal frames the middle facet */const [dE,dN]=cornerDU(q,wU),p=cornerXZ(q,t,dE,dN),d=B.outDir(t,wU-.5),yaw=Math.atan2(-d[0],-d[1])+Math.PI;

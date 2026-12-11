@@ -31,10 +31,19 @@ ok('+0 programs: the stadium chunk creates no material / shader besides the labe
   for(const m of code.matchAll(/new T\.(\w*Material)\b|\b(ShaderMaterial|RawShaderMaterial|onBeforeCompile\s*=|customProgramCacheKey\s*=)/g))seen.push(path.basename(f)+':'+(m[1]||m[2]).replace(/\s*=$/,''));}
  assert.deepEqual(seen.sort(),['mount.ts:MeshStandardMaterial','storeFronts.ts:MeshLambertMaterial'].sort(),'material sites: '+seen.join(', '));});
 const pf=(process.argv.find(a=>a.startsWith('--programs='))||'').slice(11);
-if(pf){const r=JSON.parse(fs.readFileSync(pf,'utf8'));const N=k=>{const a=k.split(',');if(/^\d+$/.test(a[0])&&/^\d+$/.test(a[1]))a[0]=a[1]='S';return a.join(',');};/* a ShaderMaterial key starts with its shader ids (creation order): compare the rest */
- for(let i=0;i<r.on.per.length;i++){const on=r.on.per[i],off=r.off.per[i];ok(`programs ${on.id}: ON ${on.progs.length} <= OFF ${off.progs.length}, every ON program also in OFF`,()=>{
-  assert.equal(on.id,off.id);assert.ok(on.progs.length<=off.progs.length,'count');const O=new Set(off.progs.map(q=>N(q.k)+'|'+q.n));
-  const extra=on.progs.filter(q=>!O.has(N(q.k)+'|'+q.n)).map(q=>q.n+' '+JSON.stringify((on.users[q.id]||[]).slice(0,2)));assert.deepEqual(extra,[],'new with the switch on');});}}
+/* stadium-shape2 (SHAPE2-DEC11 item 1): the program IDENTITY key, order-independent and stricter than fix4's. three.js r169's cacheKey
+   (WebGLPrograms.getProgramCacheKey) is order-independent except fields 0 / 1 of a ShaderMaterial / RawShaderMaterial key: the
+   customVertexShaderID / customFragmentShaderID of WebGLShaderCache, a session-wide counter (_id++) handed to each distinct shader
+   string the first time it is seen (and handed out again after a stage is freed). fix4 collapsed both to 'S' (every ShaderMaterial with
+   the same parameters then looked alike: a NEW ShaderMaterial could hide behind an old one). Now they are replaced by the SHA-1 of the
+   program's final GLSL (vertex + fragment as sent to shaderSource; prog2.cjs records it as `sk`). The program's `name` is not used: for
+   a built-in program shared by several materials it is the first one to compile (order again), and it is not part of three's identity.
+   Built-in keys stay as three makes them (shaderID + parameters + customProgramCacheKey): a material whose onBeforeCompile inlines a
+   stadium constant compiles ONE program in either mode, the same key; its GLSL differs (listed, not failed: SHAPE2-DEC11 table). */
+if(pf){const r=JSON.parse(fs.readFileSync(pf,'utf8'));const K=q=>{const a=q.k.split(',');if(/^\d+$/.test(a[0])&&/^\d+$/.test(a[1])){assert.ok(q.sk,'a ShaderMaterial program without its GLSL hash: record with _recovery-nov20/stadium/shape2/prog2.cjs');a[0]='glsl:'+q.sk;a[1]='';}return a.join(',');};
+ for(let i=0;i<r.on.per.length;i++){const on=r.on.per[i],off=r.off.per[i];ok(`programs ${on.id}: ON ${on.progs.length} <= OFF ${off.progs.length}, every ON program also in OFF (order-independent key)`,()=>{
+  assert.equal(on.id,off.id);assert.ok(on.progs.length<=off.progs.length,'count');const O=new Set(off.progs.map(K));
+  const extra=on.progs.filter(q=>!O.has(K(q))).map(q=>(q.n||'(unnamed)')+' '+JSON.stringify((on.users[q.id]||[]).slice(0,2)));assert.deepEqual(extra,[],'new with the switch on');});}}
 const mf=(process.argv.find(a=>a.startsWith('--measure='))||'').slice(10);
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')),get=(mode,id)=>r.find(o=>o.mode===mode&&o.id===id);
  for(const id of ['square','station','trainpass','air'])ok(`measure ${id}: inside the caps`,()=>{const on=get('on',id),off=get('off',id),c=CAPS[id];assert.ok(on,'no on row');

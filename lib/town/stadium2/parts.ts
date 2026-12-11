@@ -2,7 +2,7 @@
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
 import {s2CornerParts,s2CornerColliders} from './corners';
-import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,type S2Side,type WBox,type SideId} from './layout';
+import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,type S2Side,type WBox,type SideId} from './layout';
 
 /** Which mesh a piece joins (stadiumView, F1): 'outer' (the shell seen from outside: outer blocks, perimeter, gates, facade, store fronts,
  *  forecourt; drawn whenever the region is), 'inner' (the bowl: lower decks, concourse slab, lower crowd; drawn INSIDE / from the air /
@@ -23,7 +23,7 @@ export const partTris=(p:Part)=>p.kind==='card'?2:p.kind==='mesh'?p.pos.length/9
 export type Collider={x:number;z:number;w:number;d:number;id:string};
 
 const SEAT=['#d8cfbd','#cec4af'],CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',STEEL='#e9e4d6',FRAME='#244d49',SHUTTER='#a59c8b',SHUTTER_D='#8d8474',
- PAVING='#cfc3a8',PLATFORM='#b9ad8f',STORE_SIGN='#f4efe2',PARTNER='#efe7d2',CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
+ PAVING='#cfc3a8',STEP_TOP='#cfc3a8',STEP_RISE='#a89d86',PLATFORM='#b9ad8f',STORE_SIGN='#f4efe2',PARTNER='#efe7d2',CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
 /** stadium-shape: the floodlight masts stand outside the rounded corners (local +-x, +-z: = stadiumSeats.ts MASTS with the switch on,
  *  pinned by tests/stadium2-layout.cjs), and the big screen on the south rim (= stadiumSeats.ts SCREEN: z = `d`, its frame `lift` m over
  *  the rim; legs at +-`legs`). */
@@ -119,14 +119,20 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    box('outer',worldBox(s,s.wall-P.store.recess,s.wall+.03,a0-.4,a0+.03,0,outerTop),s.accent);box('outer',worldBox(s,s.wall-P.store.recess,s.wall+.03,a1-.03,a1+.4,0,outerTop),s.accent);}
   for(const [a0,a1] of spans(-s.span,s.span,stairCut))box(T,worldBox(s,D.outerStart,s.wall,a0,a1,outerTop,P.outer.top),CONCRETE_D);
   if(FS)box(T,worldBox(s,FS.stair.d1,s.wall,FS.stair.a0,FS.stair.a1,outerTop,P.outer.top),CONCRETE_D);/* the stair's shaft stays open to the sky */
+  /* stadium-shape2: the rim stair (layout.ts rimStair: E / W): its step blocks (top + riser; on the rows also both sides), 'inner' like
+     the aisle floor (never dropped with the tall mesh): faces on the shared paint */
+  const RS=FS?rimStair(s):null;
+  if(RS){let prev=deckFrame(s).aisleH;for(const st of RS.steps){if(st.geo){const lo=prev,hi=st.h,{a0,a1}=RS;
+    sq(s,'inner',STEP_TOP,[[st.d0,a0,hi],[st.d0,a1,hi],[st.d1,a1,hi],[st.d1,a0,hi]],[0,0,1]);sq(s,'inner',STEP_RISE,[[st.d0,a0,lo],[st.d0,a1,lo],[st.d0,a1,hi],[st.d0,a0,hi]],[-1,0,0]);
+    if(st.d0>=RS.slotEnd-1e-6)for(const [a,e] of [[a0,-1],[a1,1]] as const){const rt=upperRowTop(Math.floor(st.d0-D.upperFront+1e-6));sq(s,'inner',STEP_RISE,[[st.d0,a,rt],[st.d1,a,rt],[st.d1,a,hi],[st.d0,a,hi]],[0,e,0]);}}prev=st.h;}}
   /* stadium-shape: the rim's finish (no roof any more): a cream cap on the rear wall over the upper deck's back row */
-  box(T,worldBox(s,D.outerStart-.15,D.outerStart+.35,-s.span,s.span,P.outer.top,P.outer.top+.3),'#efe9dc');
+  for(const [a0,a1] of spans(-s.span,s.span,RS?[[RS.a0,RS.a1]]:[]))box(T,worldBox(s,D.outerStart-.15,D.outerStart+.35,a0,a1,P.outer.top,P.outer.top+P.outer.parapet),'#efe9dc');/* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
   box(T,worldBox(s,s.wall,s.wall+.08,-s.span,s.span,outerTop+.2,outerTop+1.1),s.accent);// a team-colour band on the facade
   let soff0=Infinity;// the soffit under the rows with no vomitory slot: one quad
   // UPPER DECK (tall): one box per row from the soffit, a parapet along its front; crowd cards (near only)
   for(let i=0;i<P.upper.rows;i++){const d0=D.upperFront+i*P.upper.rowDepth,d1=d0+P.upper.rowDepth;
    /* stadium-decks: on a deck side the two front rows are the cross aisle (deckParts) and the vomitories' slots are cut out of the rows over their stairs */
-   const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?F.voms.filter(v=>d0<v.foot-1e-6).map(v=>[v.a0,v.a1] as const):[];
+   const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?[...F.voms.filter(v=>d0<v.foot-1e-6).map(v=>[v.a0,v.a1] as const),...(RS&&d1<=RS.slotEnd+1e-6?[[RS.a0,RS.a1] as const]:[])]:[];/* stadium-shape2: + the rim stair's slot (rows 3-7) */
    const firstRow=!!F&&d0<F.aisleBack+1e-6;
    if(!aisleRow)for(const [a0,a1] of spans(-s.span,s.span,slots)){row(s,T,SEAT[i%2],d0,d1,a0,a1,P.upper.soffit,firstRow?F!.aisleH:upperRowTop(i-1),upperRowTop(i));if(slots.length)sq(s,T,CONCRETE_D,[[d0,a0,P.upper.soffit],[d1,a0,P.upper.soffit],[d1,a1,P.upper.soffit],[d0,a1,P.upper.soffit]],[0,0,-1]);else soff0=Math.min(soff0,d0);}
    for(let a=-s.span+.6;a<s.span-.3;a+=1.2){if(hash(++seq)>.42||aisleRow||slots.some(([a0,a1])=>a>a0-.4&&a<a1+.4))continue;const p=s2World(s,d0+.45,a,upperRowTop(i));

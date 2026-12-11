@@ -14,8 +14,8 @@ import {S2_MAST,S2_SCREEN} from './parts';
 // (a flyer may drop in onto the pitch from any side and climb out); the big screen on the south rim and the four corner floodlight masts
 // get their own hold; (2) the bumps are the stands' masses (straight + the four corner stands, facet by facet), the screen and the masts.
 export const S2_FLIGHT={base:4.2,
- ew:{inner:40,lowerBack:54,upperFront:48,wall:82.5,span:56},ns:{inner:57.5,lowerBack:71.5,upperFront:65.5,wall:102.5,span:38},
- lowerTop:7,soffit:10,outerTop:22.6,clear:6,cone:.25,ramp:110,rampGrade:.1,
+ ew:{inner:40,lowerBack:54,upperFront:48,outerStart:64,wall:82.5,span:56},ns:{inner:57.5,lowerBack:71.5,upperFront:65.5,outerStart:81.5,wall:102.5,span:38},
+ lowerTop:7,soffit:10,outerTop:22.6,clear:6,cone:.25,ramp:110,rampGrade:.1,rimKeep:5,
  /** the screen on the south rim (local z, half width, top over the ground) and the masts (local +-x, +-z, top, head half width) */
  screen:{z:S2_SCREEN.d,hw:11.4,top:36.7},mast:{x:S2_MAST.x,z:S2_MAST.z,top:32.7,head:3.4}} as const;
 /** The feet height the flight holds at (x, z) over the new bowl (-Infinity off its footprint). */
@@ -24,9 +24,14 @@ export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-
  // the screen and the masts: their own hold near them (a flyer at the rim's hold would meet them)
  let extra=-Infinity;const sz=Math.abs(z-STADIUM.z-F.screen.z),sx=Math.abs(x-STADIUM.x)-F.screen.hw-m,sd=Math.hypot(Math.max(0,sx),Math.max(0,sz-m));// a ramp up to the screen's hold, like the bowl's own
  if(sd<F.ramp)extra=F.base+F.screen.top+F.clear-F.rampGrade*2*Math.max(0,sd-4);
- {const md=Math.hypot(dx-F.mast.x,dz-F.mast.z)-F.mast.head-m;if(md<F.ramp)extra=Math.max(extra,F.base+F.mast.top+F.clear-F.rampGrade*2*Math.max(0,md-4));}
+ const md=Math.hypot(dx-F.mast.x,dz-F.mast.z)-F.mast.head-m;if(md<F.ramp)extra=Math.max(extra,F.base+F.mast.top+F.clear-F.rampGrade*2*Math.max(0,md-4));
  if(o>0)return Math.max(extra,o>F.ramp?-Infinity:top-F.rampGrade*o);// the approach ramp: already climbing before the outer wall
  if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return Math.max(extra,top-F.cone*Math.min(F.ew.upperFront-dx,F.ns.upperFront-dz));// the open bowl: a cone down to the pitch
+ /* stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium") */
+ // stadium-shape2: over THE RIM (the outer block's top, straight or corner ring) the hold is the rim itself: a flyer comes down onto
+ // the rooftop walk and lands (the canopy, layout.ts s2Decks); over the rows / the bowl it keeps the rim + clear hold and the cone
+ const rim=F.base+F.outerTop,onRim=(dx>=F.ew.outerStart&&dx<=F.ew.wall&&dz<F.ew.span)||(dz>=F.ns.outerStart&&dz<=F.ns.wall&&dx<F.ns.span)||(()=>{const q=cornerOf(x,z);return !!q&&inS2Bowl(x,z,0)&&cornerRing(q,x,z).u>=F.ew.outerStart-F.ew.inner;})();
+ if(onRim)return Math.max(sd<F.rimKeep||md<F.rimKeep?extra:-Infinity,rim-8/* summitIsle cruiseWant's smooth max adds up to 2 m within 8 m of the need: 8 under the rim, the rim canopy is the floor */);// (stadium-shape2) the screen's / masts' holds stand only within rimKeep m of them
  return Math.max(extra,top);}
 export function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],B=F.base;
  const add=(kind:FlightSolidKind,x0:number,x1:number,z0:number,z1:number,y0:number,y1:number)=>{const hw=(x1-x0)/2,hd=(z1-z0)/2;

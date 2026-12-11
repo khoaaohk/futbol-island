@@ -21,6 +21,7 @@ import {STADIUM2} from '../westParkLayout';
 import {S2_STADIUM,S2_ARRIVAL} from '../stadium2Land';
 import {setLastSpotGuard} from '../lastSpot';
 import {installStadium2Flight} from './flight';
+import {STADIUM_NIGHT} from '../stadiumNight';
 import {parkStadium2Cast} from './cast';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
@@ -90,7 +91,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    const draw=(m:T.Mesh|undefined,on:boolean)=>{if(!m)return;const all=m.userData.s2All as number,n=!on?0:far?m.userData.s2Near as number:all;
     if(m.geometry.drawRange.count!==n)m.geometry.setDrawRange(0,n===all?Infinity:n);};
    const camFar=Math.hypot(cx-P.centre.x,cz-P.centre.z)>AWAY+P.footprint.halfZ;
-   const next:StadiumView=camFar?'away':cy>AIR_Y?'air':view==='inside'?(inBowl(px,pz,-HYST)?'inside':'outside'):(inBowl(px,pz,HYST)?'inside':'outside');
+   const next:StadiumView=camFar?'away':cy>AIR_Y||py>P.baseY+P.outer.top-1.5/* stadium-shape2: on the rim walk the island is in view: 'air' (nothing hidden) */?'air':view==='inside'?(inBowl(px,pz,-HYST)?'inside':'outside'):(inBowl(px,pz,HYST)?'inside':'outside');
    if(next!==view){view=next;setStadiumView(view);for(const fn of viewFns)fn(view);}
    draw(outer,true);draw(inner,view==='inside'||view==='air'||nearGate(px,pz));
    const nearBowl=Math.abs(px-c.x)<P.footprint.halfX+30&&Math.abs(pz-c.z)<P.footprint.halfZ+30,now=performance.now();
@@ -177,12 +178,24 @@ export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
  *  bowl's stand lines are the old ones, 40 / 57.5 m from the centre) and the Drip FC gate sign (it moves onto the new facade).
  *  `at`: [children, obstacles, walk surfaces, surface areas] counts before the stadium, after it (+ elevation), before its lights;
  *  `keep`: the same counts at each mark (pairs). Then the old rails, canopies, roofs and lamps are dropped. */
+/** stadium-shape2 (owner pictures: the markings barely read from the stands / the air): the kept pitch's white lines (stadiumWorld.ts:
+ *  0.12 m boxes 8 mm thick at y -0.026, the 0.12 m rings / arcs and the spots at y -0.022) are widened to S2_LINE m and lifted 8 mm
+ *  (22 mm over the mown stripes: no depth fight from a high camera). Geometry only, baked with the switch-on island: 0 draws / programs. */
+export const S2_LINE=.3;const LINE_WHITE=new T.Color('#f4f1e6');
+function s2PitchLine(m:T.Mesh){if(!m||!m.isMesh||!m.geometry)return;const g0=m.geometry;if(!g0.boundingBox)g0.computeBoundingBox();const b=g0.boundingBox!,sx=b.max.x-b.min.x,sy=b.max.y-b.min.y,sz=b.max.z-b.min.z,y=m.position.y,lift=.008;
+ const mc=(m.material as T.MeshStandardMaterial)?.color,white=!!mc&&mc.getHexString()===LINE_WHITE.getHexString();void y;
+ const box=white&&Math.abs(sy-.008)<.002&&Math.min(sx,sz)<.15,flat=white&&sy<.002;if(!box&&!flat)return;
+ const g=g0.clone();m.geometry=g;const p=g.getAttribute('position') as T.BufferAttribute;
+ if(box){const k=S2_LINE/Math.min(sx,sz),cx=(b.max.x+b.min.x)/2,cz=(b.max.z+b.min.z)/2;for(let i=0;i<p.count;i++){if(sx<sz)p.setX(i,cx+(p.getX(i)-cx)*k);else p.setZ(i,cz+(p.getZ(i)-cz)*k);p.setY(i,p.getY(i)+lift);}}
+ else{let r0=Infinity,r1=0;for(let i=0;i<p.count;i++){const r=Math.hypot(p.getX(i),p.getZ(i));r0=Math.min(r0,r);r1=Math.max(r1,r);}const w=(S2_LINE-(r1-r0))/2;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z);let nr=r;if(r1-r0<.2&&r0>.5)nr=r<(r0+r1)/2?r-w:r+w;else if(r0<.01&&r1<.2)nr=r*1.6;const f=r>1e-6?nr/r:1;p.setXYZ(i,x*f,p.getY(i)+lift,z*f);}}
+ g.computeBoundingBox();g.computeBoundingSphere();if(m.parent){const u=m.parent.userData as {s2Lines?:number};u.s2Lines=(u.s2Lines??0)+1;}/* tests/stadium2-pitch.cjs */}
 export function s2Cut(town:T.Object3D,[obstacles,walkSurfaces,surfaceAreas]:unknown[][],at:number[][],keep:number[][],gateSign:unknown,drop:unknown[][],lamps:T.Object3D){
  town.userData.s2Cut=true;// world.ts's bridge step drops the old bowl's pocket boxes when this ran (layout.ts s2Bridges)
  const [c0,o0,w0,a0]=at[0],[c1,o1,w1,a1]=at[1],[c2,o2]=at[2];
  const kept=(f:number,i:number)=>{for(let j=0;j+1<keep.length;j+=2)if(i>=keep[j][f]&&i<keep[j+1][f])return true;return false;};
  for(const [x0,x1] of [[c2,town.children.length],[c0,c1]]){const kids=town.children.slice(x0,x1);
-  kids.forEach((c,k)=>{if((c as T.Mesh).material!==gateSign&&!(x0===c0&&kept(0,x0+k)))town.remove(c);});}
+  kids.forEach((c,k)=>{if((c as T.Mesh).material!==gateSign&&!(x0===c0&&kept(0,x0+k)))town.remove(c);else if(x0===c0)s2PitchLine(c as T.Mesh);});}
  const cut=(arr:unknown[],i0:number,i1:number,f:number)=>{for(let i=i1-1;i>=i0;i--)if(!kept(f,i))arr.splice(i,1);};
  obstacles.splice(o2,obstacles.length-o2);cut(obstacles,o0,o1,1);cut(walkSurfaces,w0,w1,2);cut(surfaceAreas,a0,a1,3);
  for(const a of drop)a.length=0;lamps.visible=false;// the old rails, roof canopies and roofs; the old lamps
@@ -197,6 +210,7 @@ type RoofFadeLike={roofs:unknown;update:(dt:number,px:number,py:number,pz:number
  *  program), shown and hidden with the west region through the old roofs' list (emptied by s2Cut), its camera drop-out run with the
  *  roof fade's call (Town.tsx), its colliders joined before Town builds its grids; then the bridges (stadium2Lazy), the R12a spot guard,
  *  the flight rules, the cast parking and the R11 / M8 beacons. Only on the device build (prebuiltPath.ts: the switch takes it). */
+export const S2_TURF_NIGHT=.55;
 export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Texture[],materials:T.Material[],gateSign:unknown,
  roofs:RoofFadeLike,obstacles:{x:number;z:number;w:number;d:number}[],beacon:(s:string)=>void){
  if(!paint)return;
@@ -208,7 +222,12 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const m=mountStadium2({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
  const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
  for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});
- const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
+ /* stadium-shape2 (night pictures: the pitch read dark from the air): the turf's own material (stadiumWorld.ts, the night fill patch) also
+    takes its colour x the night factor x S2_TURF_NIGHT as its emissive (a uniform: same program); set only when the factor changes */
+ const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;
+  if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
+ let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(v*S2_TURF_NIGHT);};
+ const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);nightStep();};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
  // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
  // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)

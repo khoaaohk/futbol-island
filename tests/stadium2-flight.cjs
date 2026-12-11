@@ -69,4 +69,12 @@ ok(maxH<F.base+F.screen.top+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+'
   for(let t=0;t<=1.05;t+=DT){const u=Math.min(1,t/1.05),was=h;h=g+(top-g)*u*u*(3-2*u);h=Math.min(h,Math.max(was,FL.roofCeiling(p.x,p.z,was)));fl.resolve(p,p.x,p.z,h,v);}
   ok(!inside(p.x,h,p.z,R,H),s.id+' '+label+' take-off: clear of every solid after the push-out (at '+p.x.toFixed(1)+','+p.z.toFixed(1)+' feet '+h.toFixed(1)+')');
   const out=s.out*(s.axis==='x'?1:0);fly(p.x,p.z,p.x-out*60,p.z+.01,20,h,s.id+' '+label+' take-off, out over the pitch');n++;}}[minClear,worst]=keep;}
+// stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium"): over the rim the hold lets a descending flyer
+// down onto it (jetpack: the base sinks at 3 m/s from 40 m, then sits on the rim 3 s: feet end on the rim, never under it); the same
+// descent over the upper rows / near the screen stays held above the rim (they are not landable)
+{const rimY=F.base+F.outerTop,mid=(a,b)=>(a+b)/2,spots=[['east',C.x+mid(F.ew.outerStart,F.ew.wall),C.z+10],['west',C.x-mid(F.ew.outerStart,F.ew.wall),C.z-20],['north',C.x+20,C.z-mid(F.ns.outerStart,F.ns.wall)],
+  ['south (36 m from the screen axis)',C.x-36,C.z+mid(F.ns.outerStart,F.ns.wall)],...[[1,1],[-1,-1]].map(([sx,sz])=>{const q=L.s2Corners().find(c=>c.sx===sx&&c.sz===sz),A=L.cornerAxis(q),u=mid(F.ew.outerStart-F.ew.inner,L.cornerWallU(q)),[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,sx>0?.3:.7,dE,dN);return ['corner '+q.id,p.x,p.z];})];
+ const land=(x,z)=>{const lift=SI.createSummitFlightLift();let base=40,h=40,lo=Infinity;for(let t=0;t<12;t+=DT){base=Math.max(rimY,base-3*DT);h=base+lift.update(x,z,0,0,base,DT,base);if(t>6)lo=Math.min(lo,h);}return {h,lo};};
+ for(const [id,x,z] of spots){const r=land(x,z);if(process.env.DBG)console.log('DBG',id,(x-C.x).toFixed(1),(z-C.z).toFixed(1),S2F.s2FlightNeed(x,z).toFixed(2));ok(Math.abs(r.h-rimY)<.15&&r.lo>rimY-.05,'rim landing '+id+': feet '+r.h.toFixed(2)+' on the rim '+rimY.toFixed(2));n++;}
+ const rows=land(C.x+mid(F.ew.upperFront,F.ew.outerStart),C.z);ok(rows.h>rimY+2,'over the upper rows the hold stays above the rim ('+rows.h.toFixed(1)+')');n++;}
 console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.outerTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');
