@@ -1871,6 +1871,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   s2I.push(s2At());
   const stadiumLights=(yield* buildStadiumLights__steps({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade}));if(paceDue())yield;
   if(s2)s2.s2Cut(town,[obstacles,walkSurfaces,surfaceAreas],s2I,s2Keep,stadiumGateSign,[stadiumRails,stadiumRoofCanopies,stadiumRoofs.roofs as unknown[]],stadiumLights.lamps);/* positional: first-frame JS */
+  if(s2)yield* s2.s2Landscape__steps({town,put,palm,bench,planter,prop,obstacles,assets,surfaceAreas});/* stadium-dress: the land round the new bowl (lazy chunk, baked) */
   destinations.push(...coralCay.destinations);
   // Summit Isle (lib/town/summitIsleWorld.ts, Oct 12 2026): its terrain, sandbar and Summit 5s join the same batches.
   // Guarded: a failure here must never stop the island loading (the island's land and flight rules still apply without it).
