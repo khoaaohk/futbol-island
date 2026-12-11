@@ -11,6 +11,7 @@
 // first: the newcomer's screen showed it taken, so a late overlap only comes from a friend I could not see, who then yields by id).
 // Heat: one nearestSeat() (a few dozen comparisons) per friend only when their seated spot changes; otherwise a Set add per frame.
 import {nearestSeat,type Seat} from './stadiumSeats';
+import {STADIUM2} from './westParkLayout';
 
 /** How far (m) a seated pose may sit from a seat's centre (the wire keeps decimetres). */
 export const SEAT_MATCH_M=.35;
@@ -19,7 +20,7 @@ const taken=new Set<string>();
 const spots:Seat[]=[];
 type Memo={x:number;y:number;z:number;seat:Seat|null};
 const memo=new Map<number,Memo>();
-type SeatPose={x:number;y:number;z:number;yaw:number;seated?:boolean};
+type SeatPose={x:number;y:number;z:number;yaw:number;seated?:boolean;fade?:number};
 /** Who holds each seat this frame (and their pose before the snap, to put a deposed holder back). Pooled: no allocation per frame. */
 type Hold={id:number;p:SeatPose;x:number;y:number;z:number;yaw:number};
 const holder=new Map<string,Hold>(),pool:Hold[]=[];let used=0;
@@ -50,6 +51,9 @@ export function seatFriend(id:number,p:SeatPose):Seat|null{
  if(!m){m={x:NaN,y:NaN,z:NaN,seat:null};memo.set(id,m);}
  if(m.x!==p.x||m.y!==p.y||m.z!==p.z){m.x=p.x;m.y=p.y;m.z=p.z;m.seat=seatAt(p.x,p.y,p.z);}
  const s=m.seat;
+ // stadium-S1b (INTEGRATION D1, lag_stadium2): FAIL CLOSED. A friend on the other version sits on a seat of the other bowl; with the
+ // switch on, a seated pose that is not on one of OUR seats facing OUR pitch (yaw within 0.5 rad) is hidden, never drawn in mid-air.
+ if(STADIUM2&&(!s||Math.abs(Math.atan2(Math.sin(p.yaw-s.yaw),Math.cos(p.yaw-s.yaw)))>.5)){p.seated=false;p.fade=0;return null;}
  if(!s){p.seated=false;return null;}// an older client slowing to a stop
  if(mine&&s.id===mine.id&&me>=0&&id!==me){// the seat race: a friend in MY seat
   const race=mineAt===mineAt&&now-mineAt<=SEAT_CLAIM_MS;

@@ -15,7 +15,7 @@ import {roofLampAlongs,roofLampPart,noGlow} from './stadiumLights';
 import {goalGeometry} from './fields';
 import {GOAL_DEPTH} from './goalCollisions';
 import {STADIUM_VENUE,STADIUM_PITCH_Y} from './venues';
-import {STADIUM,STADIUM_GATE,PITCH_RING} from './westParkLayout';
+import {STADIUM,STADIUM2,STADIUM_GATE,PITCH_RING} from './westParkLayout';
 import {STADIUM_NAME,DRIP_FC_ART,PITCH_DROP,drawGateSign} from '../stadium/dripfc';
 import {segmentHitsBox} from './walkControl';
 import {SCREEN_FRAME} from './stadiumFeed';
@@ -31,7 +31,7 @@ import {STANDS,ROWS,ROW_DEPTH,CONCOURSE_HEIGHT as CONCOURSE_W,SEAT_DEPTH,SEAT_TO
 // (createRoofFade) compares with the player's world height and uses the world values.
 const B=STADIUM_BASE,CONCOURSE_HEIGHT=CONCOURSE_W-B,ROOF={...ROOF_W,y:ROOF_W.y-B},SCREEN={...SCREEN_W,y:SCREEN_W.y-B},rowHeight=(i:number)=>rowHeightW(i)-B,GANTRY_FLOOR=GANTRY_FLOOR_W-B,
  GANTRY_CAMERAS=GANTRY_CAMERAS_W.map(c=>({...c,y:c.y-B})),photoLens=(p:{x:number;z:number;yaw:number})=>{const l=photoLensW(p);return {...l,y:l.y-B};};
-export type StadiumTools={
+export type StadiumTools={/** stadium-S1b (lag_stadium2): world.ts notes where the pitch-level pieces start / end (kept, the stands are not) */mark?:(k:'keep0'|'keep1')=>void;
  box:(w:number,h:number,d:number,c:string,x:number,y:number,z:number)=>T.Mesh;
  put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
  cylinder:(r:number,h:number,c:string,x:number,y:number,z:number)=>T.Mesh;
@@ -203,6 +203,7 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
    skip(cylinder(.28,ROOF.y,STEEL,p.x,ROOF.y/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}
  }if(paceDue())yield;
 
+ t.mark?.('keep0');
  // --- Pitch: apron, runoff, mown stripes, white markings (0.12 m lines), goals ----------------------------------------------------
  const W=S.pitchW,L=S.pitchL;if(paceDue())yield;
  surfaceAreas.push({kind:'pitch',x:S.x,z:S.z,w:W+8,d:L+8});if(paceDue())yield;
@@ -266,8 +267,9 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  // depth (radius SCREEN_POST.r < half the depth), so they meet it from below and never pass in front of either face. The back
  // face's picture (card / live feed) is stadiumFeed.ts.
  {const z=S.z+SCREEN.z;box(SCREEN_FRAME.w,SCREEN_FRAME.h,SCREEN_FRAME.depth,'#1d2b33',S.x,SCREEN.y,z);box(SCREEN.w,SCREEN.h,.02,'#2b3f48',S.x,SCREEN.y,z-.26);
-  for(const sx of [-1,1]){if(paceDue())yield;const p=screenPosts()[sx<0?0:1];skip(cylinder(SCREEN_POST.r,p.top-B,STEEL,p.x,(p.top-B)/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}}if(paceDue())yield;
+  for(const sx of [-1,1]){if(paceDue())yield;if(STADIUM2)break;/* S1b: hung from the new roof, no posts */const p=screenPosts()[sx<0?0:1];skip(cylinder(SCREEN_POST.r,p.top-B,STEEL,p.x,(p.top-B)/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}}if(paceDue())yield;
 
+ t.mark?.('keep1');
  // --- Main gate: arch over the east stand's gap, turnstiles either side of an open middle ------------------------------------------
  {const G=STADIUM_GATE,gx=GATE_ARCH_X;
   for(const sz of [-1,1]){if(paceDue())yield;box(1.6,11,1.6,'#e2c766',gx,5.5,G.z+sz*(G.halfWidth+.4));obstacles.push({x:gx,z:G.z+sz*(G.halfWidth+.4),w:1.6,d:1.6});
@@ -307,12 +309,14 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
   box(.2,.18,.16,'#1f2427',mid.x-Math.sin(yaw)*.22,lens.y+.02,mid.z-Math.cos(yaw)*.22).rotation.y=yaw;
   skip(cylinder(.02,lens.y-STADIUM_PITCH_Y,'#2a2f33',mid.x,(lens.y+STADIUM_PITCH_Y)/2,mid.z));
   obstacles.push({x:p.x,z:p.z,w:.9,d:.9});}if(paceDue())yield;
+ t.mark?.('keep0');
  // Dugouts (two, against the west stand's front, behind the boards) and each team's painted technical area on the touchline side.
  for(const d of DUGOUTS){if(paceDue())yield;const y0=STADIUM_PITCH_Y;box(d.w,.45,d.d-.2,'#2c3a52',d.x+.15,y0+.22,d.z);box(.12,1.6,d.d,'#d9d6cc',d.x-d.w/2+.06,y0+.8,d.z);
   box(d.w+.3,.08,d.d+.2,'#e8e2d2',d.x+.05,y0+2.1,d.z).rotation.z=-.12;for(const e of [-1,1])box(d.w,1.9,.08,'#d9d6cc',d.x,y0+.95,d.z+e*d.d/2);
   obstacles.push({x:d.x,z:d.z,w:d.w,d:d.d});}if(paceDue())yield;
  for(const a of TECH_AREAS){if(paceDue())yield;const y=STADIUM_PITCH_Y+.012,lw=.08,zc=(a.z0+a.z1)/2,len=Math.abs(a.z1-a.z0);
   box(lw,.012,len,'#f4f1e6',a.x1,y,zc);box(lw,.012,len,'#f4f1e6',a.x0,y,zc);for(const z of [a.z0,a.z1])box(a.x1-a.x0,.012,lw,'#f4f1e6',(a.x0+a.x1)/2,y,z);}if(paceDue())yield;
+ t.mark?.('keep1');
  return {stats:{surfaces,rails:rails.length-rails0,boxes,seatsStrips:strips,seats:seatCount()},roofFade:createRoofFade(roofs),roofCanopies,gateSign:gateSign!,goalNets:{nets,runs:netRuns}};
 }
 /** title-smooth: the same build in one call (other callers, tests); the warm uses buildStadium__steps. */

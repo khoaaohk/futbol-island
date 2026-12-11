@@ -10,7 +10,8 @@
 import {STADIUM_BASE} from './westElevation';
 import {groundLift} from './elevation';
 import {STANDS,ROOF,FRONT_FRAME,ROOF_OVERHANG,FRAME_PROUD,FASCIA_PROUD,MASTS,SCREEN,GATE_ARCH_X,CONCOURSE_HEIGHT,ROWS,ROW_DEPTH,rowHeight,standBack,standRect,standSpans,standWorld,plazaFlagPoles} from './stadiumSeats';
-import {STADIUM,STADIUM_GATE} from './westParkLayout';
+import {STADIUM,STADIUM2,STADIUM_GATE} from './westParkLayout';
+import {stadium2Flight} from './stadium2Lazy';
 import {createBumpReact,createBumpPose,startBump,stepBump,bumpPose,type BumpReact,type BumpPose} from './friendBump';
 import {Mode} from '../../multiplayer/protocol/types';
 
@@ -27,7 +28,12 @@ export const FLIGHT_BUMP={minOut:8,restitution:.55,rearm:.9,step:.35} as const;
 export const LAND_GLIDE={hop:7,climb:9} as const;
 
 /** The stadium's flight colliders (world). Sizes follow stadiumWorld.ts / stadiumFeed.ts / plazaFlags.ts (checked by tests). */
+// stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"): the new bowl's flight solids, its
+// lift envelope (summitIsle addFlightTall) and its roof ceiling live in the lazy stadium chunk (stadium2/flight.ts; first-frame JS is at
+// its budget) and are handed in when the bowl is mounted (stadium2/mount.ts s2World). Switch off: nothing here changes.
+// S1c: the hook lives in stadium2Lazy.ts (setStadium2Flight / stadium2Flight) so the lazy chunk never imports this file.
 export function stadiumFlightSolids():FlightSolid[]{
+ if(STADIUM2){const h=stadium2Flight();return h?h.solids() as FlightSolid[]:[];}
  const out:FlightSolid[]=[];
  // Elevation (?elev=1): the pieces given here from the stadium's own ground (masts and heads, the gate, its sign) stand on the terrace;
  // the stands, roofs and screen read stadiumSeats.ts's world heights; a flag pole stands on the plaza's own grade.
@@ -81,7 +87,7 @@ export type StadiumFlight=ReturnType<typeof createStadiumFlight>;
 export const ROOF_CEILING=ROOF.y-FRONT_FRAME.below-FLIGHT_BODY.h-.15;
 const ROOF_RECTS=STANDS.filter(s=>s.roof).map(s=>standRect(s,ROOF.front-FRAME_PROUD-.12,ROOF.back+FRAME_PROUD,s.from-ROOF_OVERHANG-FRAME_PROUD,s.to+ROOF_OVERHANG+FRAME_PROUD));
 /** The highest the feet may go at (x, z) for a flyer whose feet were at `was` (Infinity when no roof is overhead or it was above). */
-export function roofCeiling(x:number,z:number,was:number){if(was>ROOF_CEILING+.05)return Infinity;const R=FLIGHT_BODY.r;
+export function roofCeiling(x:number,z:number,was:number){if(STADIUM2){const h=stadium2Flight();return h?h.ceiling(x,z,was):Infinity;}if(was>ROOF_CEILING+.05)return Infinity;const R=FLIGHT_BODY.r;
  for(const r of ROOF_RECTS)if(Math.abs(x-r.x)<r.w/2+R&&Math.abs(z-r.z)<r.d/2+R)return ROOF_CEILING;return Infinity;}
 export function createStadiumFlight(solids:readonly FlightSolid[]=stadiumFlightSolids()){
  const b=boundsOf(solids),R=FLIGHT_BODY.r,contact:FlightContact={solid:null,nx:0,nz:0,depth:0};

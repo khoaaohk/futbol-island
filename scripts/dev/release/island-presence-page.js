@@ -10,6 +10,11 @@
     'east-pier-lighthouse-sweep', 'stadium-roof-west', 'stadium-roof-east', 'stadium-pitch-logo', 'stadium-goal-nets', 'stadium-floodlights',
     'pitch-surface', 'parking-garage', 'manhole-covers'];
   const ALWAYS = ['island-line-trains', 'train-catenary', 'stadium-roof-west', 'stadium-roof-east', 'stadium-pitch-logo', 'pitch-surface', 'stadium-floodlights'];
+  // stadium-S1 (Dec 10 2026): with the DARK `&lag_stadium2=1` the old bowl is not built; the new stadium's named meshes (stadium2/mount.ts)
+  // take its rows: the base (lower decks, gates, store fronts), the four tall sides (upper decks + roof ring) and the label atlas.
+  const S2_ON = /[?&]lag_stadium2=1(&|$)/.test(location.search) && !/[?&]lag=0(&|$)/.test(location.search);
+  if (S2_ON) { const OLD = ['stadium-roof-west', 'stadium-roof-east', 'stadium-pitch-logo', 'stadium-goal-nets', 'stadium-floodlights'], NEW = ['stadium2-base', 'stadium2-east', 'stadium2-west', 'stadium2-north', 'stadium2-south', 'stadium2-labels'];
+    for (const L of [NAMES, ALWAYS]) { for (let i = L.length - 1; i >= 0; i--) if (OLD.includes(L[i])) L.splice(i, 1); L.push(...(L === ALWAYS ? NEW.slice(0, 5) : NEW)); } }
   const chain = (o, scene) => { let p = o; for (; p; p = p.parent) { if (!p.visible) return false; if (p === scene) return true; } return false; };
   const matOk = m => (Array.isArray(m) ? m.some(x => x && x.visible !== false) : !!m && m.visible !== false);
   const vcount = g => { const a = g && g.attributes && g.attributes.position; return a ? a.count : 0; };

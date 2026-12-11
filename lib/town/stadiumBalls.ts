@@ -23,7 +23,7 @@
  */
 import {onGround} from './elevation';
 import type {CoinSpot,WallFacing} from './coinQuest';
-import {STADIUM,STADIUM_GATE} from './westParkLayout';
+import {STADIUM,STADIUM2,STADIUM_GATE} from './westParkLayout';
 import {STANDS,ROOF,ROW_DEPTH,SEAT_DEPTH,SEAT_TOP,SEAT_PITCH,AISLE_WIDTH,SCREEN,GATE_ARCH_X,rowHeight,standBack,standWorld,standSpans,spanSeats,type StandDef} from './stadiumSeats';
 
 const r2=(n:number)=>Math.round(n*100)/100;
@@ -125,3 +125,9 @@ export const STADIUM_BALL_SPOTS:CoinSpot[]=([
   teaching:'The scoreboard tells everyone the story. It shows both teams, the score and the match clock, which counts up from 0 to 45 minutes in the first half and from 45 to 90 in the second.',lesson:'support'},
 ] as CoinSpot[]).map(s=>s.y===0?onGround(s):s);// ground-level spots (and their wall targets) stand on the west terrace (?elev=1, elevation.ts)
 export const STADIUM_BALL_IDS=STADIUM_BALL_SPOTS.map(s=>s.id);
+/** stadium-S1b (lag_stadium2; owner ruling Dec 10, INTEGRATION F12): the 13 balls hang on the OLD bowl (gate pillars, back walls,
+ *  roofs, seats, screen posts), which is not built with the switch on. Moving them (new reachable spots + true clue texts) is not a
+ *  small job this weekend, so they are HIDDEN in the world: not drawn, no collider, no prompt. Their ids, order and every saved
+ *  found / revealed state are untouched (COIN_QUEST still lists them; never reset). Switch off: unchanged. */
+const S2_HIDE=new Set(STADIUM2?STADIUM_BALL_IDS:[]);
+export const stadiumBallHidden=(id:string)=>S2_HIDE.has(id);

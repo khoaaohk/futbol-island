@@ -26,7 +26,7 @@ export function setS2Land(m:S2Land|null){(globalThis as G)[KEY]=m;}
 /** L3 (owner Dec 10: "make this load fast and not lag"): the shared stadium VIEW state. stadium-S1 owns it and sets it
  *  ('inside' = the player is past a gate: the rest of the island is not drawn or updated); the land's systems read it. Always 'away'
  *  with the switch off (nothing sets it). */
-export type StadiumView='away'|'outside'|'inside';
+export type StadiumView='away'|'outside'|'inside'|'air';/* stadium-join: 'air' = the camera above the roof (stadium-S1's mount sets every value; this file owns the state) */
 let view:StadiumView='away';
 export const stadiumView=():StadiumView=>view;
 const viewFns=new Set<(v:StadiumView)=>void>();

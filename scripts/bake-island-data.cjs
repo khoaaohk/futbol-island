@@ -32,7 +32,7 @@ async function sandbox(search,hooks={}){
   vm.runInContext('(function(exports,module,require){'+code+'\n})',context,{filename:file})(mod.exports,mod,r);cache.set(file,mod.exports);if(hooks.onModule)hooks.onModule(file,mod.exports);return mod.exports;}
  // lag_stadium2 (Dec 10 2026, stadium-land): a switch-on search hands the west extension's numbers over before any island module loads
  // (components/root/gameLoader.ts does it on the page). Switch off: nothing is loaded and the realm is as before.
- if(load('lib/town/stadium2Gate.ts').stadium2On(search??''))context.__fiStadium2Land=load('lib/town/stadium2Land.ts');
+ if(load('lib/town/stadium2Gate.ts').stadium2On(search??'')){context.__fiStadium2Land=load('lib/town/stadium2Land.ts');load('lib/town/stadium2Lazy.ts').setStadium2Mod(load('lib/town/stadium2/mount.ts'));}/* stadium-join: S1's bowl chunk in too (s2Cut: the old bowl is not baked) */
  return load;}
 /** search: '?look=comic' etc.; null = a window without location (tests/comic-inert.cjs's shipped island). */
 async function bakeWorld(search='?look=comic',opts={}){

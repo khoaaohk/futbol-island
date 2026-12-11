@@ -4,7 +4,7 @@ import {comicOn,comicDevFlag,COMIC_GROUND_MARK} from './comicLook';
 import {comicGroundTile,comicTileUv,comicGrassToneGlsl,comicFlatGlsl,COMIC_GRASS,COMIC_TRAIL,comicTileBias} from './comicGround';
 import {gfxFlag} from './gfxFlags';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
-import {STADIUM,STADIUM_PLAZA} from '../town/westParkLayout';
+import {STADIUM,STADIUM_OLD,STADIUM_PLAZA} from '../town/westParkLayout';
 import {surfOn,EDGE as LAWN_EDGE,WEAR,WEAR_BASE} from '../town/surfaceEdges';
 
 /**
@@ -118,7 +118,7 @@ export const GROUND_DETAIL_MIX:Record<GroundKind,readonly [number,number,number]
 /** Slab joints (plan T5): the stadium plaza (with the gate's walk-in) and the pitch-level concourse inside the bowl. World-space
  *  rectangles {centre x, centre z, half width, half depth}; `path` pieces inside them show 2.4 m slabs. Everything else is untouched. */
 export const GROUND_SLAB={size:2.4,joint:.03,rects:[
- [(STADIUM.x+40+-50.7)/2,STADIUM_PLAZA.minZ/2+STADIUM_PLAZA.maxZ/2,(-50.7-(STADIUM.x+40))/2,(STADIUM_PLAZA.maxZ-STADIUM_PLAZA.minZ)/2],
+ [(STADIUM_OLD.x+40+-50.7)/2,STADIUM_PLAZA.minZ/2+STADIUM_PLAZA.maxZ/2,(-50.7-(STADIUM_OLD.x+40))/2,(STADIUM_PLAZA.maxZ-STADIUM_PLAZA.minZ)/2],
  [STADIUM.x,STADIUM.z,40,57.5],
 ] as readonly (readonly [number,number,number,number])[]} as const;
 /** The beach's wet band (m inland of the sand ribbon's outline; the still waterline is about 1.1 m seaward of it and the moving shore

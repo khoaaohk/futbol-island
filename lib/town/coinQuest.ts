@@ -4,7 +4,7 @@ import type {LearningId} from './learningJourneys';
 import {CORAL_CAY_SPOTS} from './coralCayBalls';
 import {SUMMIT_BALL_SPOTS} from './summitBalls';
 import {EAST_JETTY_BALL_SPOTS} from './eastJettyBalls';
-import {STADIUM_BALL_SPOTS} from './stadiumBalls';
+import {STADIUM_BALL_SPOTS,stadiumBallHidden} from './stadiumBalls';
 export const COIN_REWARD_ID='matchday-fox',COIN_STORAGE_KEY='fi2-matchday-coins-v1';
 /** The way a wall target looks: south +z (the default), east +x, north -z, west -x. */
 export type WallFacing='south'|'east'|'north'|'west';
@@ -138,6 +138,8 @@ const ALL_SPOTS:CoinSpot[]=[
 // Elevation (?elev=1, elevation.ts): the main island's own spots stand on its raised west side; the other lists place themselves.
 const PLACED=new Set([...CORAL_CAY_SPOTS,...SUMMIT_BALL_SPOTS,...EAST_JETTY_BALL_SPOTS,...STADIUM_BALL_SPOTS].map(s=>s.id));
 export const COIN_QUEST:CoinSpot[]=ALL_SPOTS.map(s=>PLACED.has(s.id)||s.parachute||s.buoy?s:onGround(s));
+/** stadium-S1b: false for a spot that is listed (ids, order, saves) but not placed in the world this build (lag_stadium2 hides the old bowl's 13). */
+export const coinSpotPlaced=(id:string)=>!stadiumBallHidden(id);
 const CORAL_CAY_IDS=new Set(CORAL_CAY_SPOTS.map(spot=>spot.id)),SUMMIT_IDS=new Set(SUMMIT_BALL_SPOTS.map(spot=>spot.id)),JETTY_IDS=new Set(EAST_JETTY_BALL_SPOTS.map(spot=>spot.id)),STADIUM_IDS=new Set(STADIUM_BALL_SPOTS.map(spot=>spot.id));
 /**
  * `pendingLesson` (version 8, Oct 26 2026, owner): the found-ball lesson card still open (ball id + the step on screen), so a reload

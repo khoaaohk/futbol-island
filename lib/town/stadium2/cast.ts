@@ -1,0 +1,20 @@
+// stadium-S1b (lag_stadium2; INTEGRATION E1/E2/C11, owner ruling Dec 10; lazy chunk): the stadium cast was authored on the OLD bowl's
+// stands, concourse, gantry, ring and screen. When the new bowl is mounted (world.ts, before Town builds the islanders), everyone whose
+// spot or route is not on walkable ground for the new bowl (outside its walls clear of the store bands, or the pitch side inside the
+// boards) is PARKED on the forecourt (a fixed spot, no route), so no NPC walks or stands through a wall; Beatrix (the ring guide) is one.
+// Their talks are unchanged.
+import {STADIUM} from '../westParkLayout';
+import {STADIUM_BASE} from '../westElevation';
+import {STADIUM_NPCS,STADIUM_NPC_ROUTES} from '../stadiumNpcs';
+export const S2_NPC_PARK:readonly {x:number;z:number}[]=(()=>{const out:{x:number;z:number}[]=[];for(const z of [-98,-91,-84,-77,-30,-23,-16,-9])for(const x of [-160,-152,-144])out.push({x,z});return out;})();
+export function s2NpcGroundOk(x:number,z:number){const S=STADIUM,dx=Math.abs(x-S.x),dz=Math.abs(z-S.z);
+ if(dx>S.bowlW/2+3||dz>S.bowlL/2+3)return !(x>-191&&x<-164&&(z>-104.5&&z<-72.5||z>-34.5&&z<-2.5));
+ return dx<38.5&&dz<56;}
+export const S2_NPC_PARKED:string[]=[];
+let done=false;
+export function parkStadium2Cast(){if(done)return S2_NPC_PARKED;done=true;let k=0;
+ for(const d of STADIUM_NPCS){const r=STADIUM_NPC_ROUTES[d.id],pts=r??[{x:d.x,z:d.z}],fl=(d as {floor?:()=>number}).floor;
+  const raised=typeof fl==='function'&&fl()>STADIUM_BASE+.3;
+  if(!raised&&pts.every(p=>s2NpcGroundOk(p.x,p.z)))continue;const p=S2_NPC_PARK[k++%S2_NPC_PARK.length];
+  const m=d as {x:number;z:number;floor?:unknown};m.x=p.x;m.z=p.z;m.floor=undefined;if(r)STADIUM_NPC_ROUTES[d.id]=[{x:p.x,z:p.z}];S2_NPC_PARKED.push(d.id);}
+ return S2_NPC_PARKED;}

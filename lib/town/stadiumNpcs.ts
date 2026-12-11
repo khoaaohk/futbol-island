@@ -444,6 +444,8 @@ export const STADIUM_NPCS:NpcDefinition[]=[
    ['Why do you wear a bib?','The bib shows the stewards and officials that I am allowed beside the pitch. It also makes sure players know I am a photographer.','Can anyone be a pitch-side photographer?','You need permission from the club or the competition first. Many start by photographing local and youth matches.']],
   {floor:pitchSide,pose:'sit',workYaw:PHOTO_SPOTS[2].yaw}),
 ];
+// stadium-S1b (lag_stadium2): the cast is parked for the new bowl by stadium2/cast.ts (lazy chunk) when the bowl is mounted.
+
 
 // ---- Score fan bubbles: from the island news cache only (never a fetch, never an invented score) --------------------------------
 /** A short bubble (max 48 characters) with a real, verified result for this league from an already-loaded feed, or null. */

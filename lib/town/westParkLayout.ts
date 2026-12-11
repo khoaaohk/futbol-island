@@ -4,13 +4,24 @@ import {onIsland,distanceToShore,INTERIOR_GRASS} from './shoreline';
 import {elevationOn} from './elevation';
 const S2W=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
 /** The stadium bowl: centre, outer size (x × z) and the full-size pitch inside (long axis north–south). */
-export const STADIUM={x:-205,z:-30,bowlW:124,bowlL:164,pitchW:63,pitchL:100} as const;
-/** The gate on the bowl's east side, facing the plaza. */
-export const STADIUM_GATE={x:STADIUM.x+STADIUM.bowlW/2,z:STADIUM.z,halfWidth:7} as const;
+// stadium-S1b (Dec 10 2026, INTEGRATION-CHECKLIST row Z1): ONE switched stadium origin, read once at module load. Switch OFF (default):
+// today's bowl, byte-identical. `&lag_stadium2=1`: the new two-deck bowl (LAYOUT-CONTRACT S2_STADIUM; same 63 x 100 pitch, same
+// stand inner lines 40 / 57.5 m from the centre), so every reader of STADIUM / STADIUM_GATE / STADIUM_ARRIVAL / inStadiumFootprint
+// (the live venue, seats, screen, heat, sound, lights, flight, NPCs, explore, analytics: tests/stadium2-origin.cjs lists them) follows.
+// The PARK frame (ring walk, apron, trails: owned by the land / C5 rows) stays on STADIUM_OLD.
+/** Today's bowl (the park's frame: ring walk, apron, trails, terrain). */
+export const STADIUM_OLD={x:-205,z:-30,bowlW:124,bowlL:164,pitchW:63,pitchL:100} as const;
+/** True when the new stadium (lag_stadium2) is on: read once at load (stadium2Land.ts has no imports). */
+export const STADIUM2=!!S2W;
+export const STADIUM={x:-205,z:-30,bowlW:124,bowlL:164,pitchW:63,pitchL:100};
+// (the literal above is today's, which tests read from this source; the switch re-centres it here, before any importer runs)
+if(S2W)Object.assign(STADIUM,{x:S2W.S2_STADIUM.x,z:S2W.S2_STADIUM.z,bowlW:S2W.S2_STADIUM.bowlW,bowlL:S2W.S2_STADIUM.bowlL});
+/** The gate on the bowl's east side, facing the plaza (switch on: the Main Entrance, 12 m clear). */
+export const STADIUM_GATE:{readonly x:number;readonly z:number;readonly halfWidth:number}={x:STADIUM.x+STADIUM.bowlW/2,z:STADIUM.z,halfWidth:STADIUM2?6:7};
 /** Stadium Plaza: the fan walk from Old Town's west street (x -45) to the gate. */
 /** Map travel ("Stadium", phase 3): you land on the plaza just outside the gate, facing it. */
-export const STADIUM_ARRIVAL={x:STADIUM_GATE.x+8,z:STADIUM_GATE.z,yaw:-Math.PI/2} as const;
-export const STADIUM_PLAZA={minX:-140,maxX:-52,minZ:STADIUM.z-22,maxZ:STADIUM.z+22} as const;
+export const STADIUM_ARRIVAL:{readonly x:number;readonly z:number;readonly yaw:number}=S2W?S2W.S2_ARRIVAL:{x:STADIUM_GATE.x+8,z:STADIUM_GATE.z,yaw:-Math.PI/2};
+export const STADIUM_PLAZA={minX:-140,maxX:-52,minZ:STADIUM_OLD.z-22,maxZ:STADIUM_OLD.z+22} as const;
 /** The x of the 7 flag poles on each side of the plaza, west (the stadium apron) to east (owner, Nov 13 2026: no pole on a path):
  *  on the grass verge 0.8 m outside the plaza's long edges, clear of the apron (x < -132) and the trail mouths at x -106. */
 export const PLAZA_FLAG_X=[-129,-120,-111,-99,-88,-77,-66] as const;
@@ -85,11 +96,11 @@ const bezier=([a,b,c,d]:Curve,t:number):P=>{const u=1-t;return [u*u*u*a[0]+3*u*u
 /** The stadium's pitch-level ring round the boards (m, centred on STADIUM; stadiumWorld.ts): the bowl's apron (westPark.ts) leaves a
  *  hole this size under the pitch (pitch flicker fix, Nov 29 2026). */
 export const PITCH_RING={w:80,d:115} as const;
-export const BOWL_RING={x:STADIUM.x,z:STADIUM.z,w:STADIUM.bowlW+16,d:STADIUM.bowlL+16,r:40,width:5} as const;
+export const BOWL_RING={x:STADIUM_OLD.x,z:STADIUM_OLD.z,w:STADIUM_OLD.bowlW+16,d:STADIUM_OLD.bowlL+16,r:40,width:5} as const;
 /** The bowl's apron (Nov 13 2026, owner: "a strip of grass separates the plaza from the gate"): one paved rounded rectangle from
  *  the stands out to the ring path's outer edge, under the bowl, so the gate, every back stair and the four open corners land on
  *  paving that runs on into the plaza and the trails. */
-export const BOWL_APRON={x:STADIUM.x,z:STADIUM.z,w:BOWL_RING.w+BOWL_RING.width,d:BOWL_RING.d+BOWL_RING.width,r:BOWL_RING.r+BOWL_RING.width/2} as const;
+export const BOWL_APRON={x:STADIUM_OLD.x,z:STADIUM_OLD.z,w:BOWL_RING.w+BOWL_RING.width,d:BOWL_RING.d+BOWL_RING.width,r:BOWL_RING.r+BOWL_RING.width/2} as const;
 export function onApron(x:number,z:number,margin=0){const {w,d,r}=BOWL_APRON,ax=Math.abs(x-BOWL_APRON.x)-(w/2-r),az=Math.abs(z-BOWL_APRON.z)-(d/2-r);
  return Math.hypot(Math.max(ax,0),Math.max(az,0))+Math.min(Math.max(ax,az),0)<r+margin;}
 /** Trail width (m), the same on every trail. */

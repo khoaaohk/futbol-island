@@ -15,13 +15,15 @@
  * the wall uplights (none within 9 m of the middle, stadiumLights.ts), both screen-post ball targets and their kick lanes (straight
  * south from each post), and the viewers (≥ 6 m out from the wall). The machines are ≤ 2.2 m tall: the screen's underside is 7.6 m up.
  */
-import {STADIUM} from './westParkLayout';
+import {STADIUM,STADIUM2} from './westParkLayout';
 import {STANDS,standBack} from './stadiumSeats';
 
 const r2=(v:number)=>Math.round(v*100)/100;
 /** The wall's world z (its outer face) and the row's middle (x, under the screen's centre). */
-export const STADIUM_SHOP_WALL_Z=STADIUM.z+standBack(STANDS.find(s=>s.id==='south')!);
-export const STADIUM_SHOP_X=STADIUM.x;
+// stadium-S1b (lag_stadium2; owner ruling Dec 10): the machines move to the forecourt's SOUTH EDGE (z -3.5, the line behind them),
+// east of Store 2's band (x -190..-165, z -33.5..-3.5) and west of the ring walk (x -135): same row, same facing (south).
+export const STADIUM_SHOP_WALL_Z=STADIUM2?-3.5:STADIUM.z+standBack(STANDS.find(s=>s.id==='south')!);
+export const STADIUM_SHOP_X=STADIUM2?-150:STADIUM.x;
 /** Facing out from the wall, to the viewing area (+z, south): the Konbini machines' yaw. */
 export const STADIUM_SHOP_YAW=0;
 /** Back gap to the wall (vendingPlaces.ts KONBINI_BACK_GAP) and the gap between neighbouring cabinets. */
