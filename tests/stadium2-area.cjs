@@ -85,9 +85,9 @@ function run(){
   s.G.setStadiumPrepare(null);s.S2A.stadium2TravelPrepare('stadium');/* guarded: no S1 prepare registered = nothing happens */});
  await ok('wiring: prebuiltIsland installs it lazily only with the numbers; Town prepares on the map choice and pauses the shore foam inside; world pauses the trains\' visuals inside',()=>{
   const r=p=>fs.readFileSync(path.join(base,p),'utf8');
-  assert.match(r('lib/town/prebuiltIsland.ts'),/if\(L2\)void import\('\.\/stadium2Area'\)\.then\(A=>\{A\.installStadium2Area\(L2\);\}/);
-  assert.match(r('components/Town.tsx'),/\(to==='stadium'\|\|to==='station-west'\)&&\(globalThis as \{__fiStadium2Land\?:unknown\}\)\.__fiStadium2Land\)stadiumPrepare\('outside'\)/);
+  assert.match(r('lib/town/prebuiltIsland.ts'),/if\(L2\)void import\('\.\/stadium2Area'\)\.then\(A=>\{A\.installStadium2Area\(L2,\{areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,beacon\}\);\}/);/* stadium-fix1: the join hands the deps in (the pin had not followed) */
+  assert.match(r('components/Town.tsx'),/if\(to==='stadium'\|\|to==='station-west'\)prepareStadium\('map'\);/);/* stadium-fix1: the join kept S1's prepareStadium('map') (it reaches the land's prepare through setStadiumPrepare) */
   assert.match(r('components/Town.tsx'),/shoreFoam\.update\(active&&stadiumView\(\)!=='inside'\?dt:0/);
-  assert.match(r('lib/town/world.ts'),/if\(stadiumView\(\)!=='inside'\)train\?\.update\(camera\)/);});
+  assert.match(r('lib/town/world.ts'),/if\(s2F1Step\(\)\)return;train\?\.update\(camera\)/);/* stadium-fix1: the join's ONE inside gate (mount.ts f1Setup) */});
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-area: all ok');process.exit(failed?1:0);
 })();
