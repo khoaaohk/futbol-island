@@ -32,9 +32,14 @@ export function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],
   band(D.roofFront,D.wall,B+F.roofUnder,B+F.trussTop,'roof');}// roof slab + trusses
  return out;}
 /** Under the new roof (between its front edge and the back wall) a flyer that is below it stays below the underside. */
-const S2_CEILING=S2_FLIGHT.base+S2_FLIGHT.roofUnder-FLIGHT_BODY.h-.15;
+const S2_CEILING=S2_FLIGHT.base+S2_FLIGHT.roofUnder-FLIGHT_BODY.h-.15,S2_SOFFIT=S2_FLIGHT.base+S2_FLIGHT.soffit-FLIGHT_BODY.h-.15;
 export function s2Ceiling(x:number,z:number,was:number){if(was>S2_CEILING+.05)return Infinity;const F=S2_FLIGHT,R=FLIGHT_BODY.r,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z);
- if(dx>F.ew.wall+R||dz>F.ns.wall+R)return Infinity;if(dx<F.ew.roofFront-R&&dz<F.ns.roofFront-R)return Infinity;
+ if(dx>F.ew.wall+R||dz>F.ns.wall+R)return Infinity;
+ /* stadium-decks: under the upper deck (its soffit over the lower deck's back rows and the walkable mid concourse) a flyer below it stays
+    below it: a take-off from the mid concourse is pushed out of the stand's mass to the bowl side and flies out under the overhang
+    (tests/stadium2-flight.cjs); the upper aisle stands above the soffit (its take-off is pushed out over the pitch, under the roof) */
+ if(was<=S2_SOFFIT+.05&&(dx>F.ew.upperFront-R&&dz<F.ew.span+R||dz>F.ns.upperFront-R&&dx<F.ns.span+R))return S2_SOFFIT;
+ if(dx<F.ew.roofFront-R&&dz<F.ns.roofFront-R)return Infinity;
  const ewRoof=dx>F.ew.roofFront-R&&dz<F.ew.span+R,nsRoof=dz>F.ns.roofFront-R&&dx<F.ns.span+R;return ewRoof||nsRoof?S2_CEILING:Infinity;}
 let installed=false;
 /** world.ts calls this when the new bowl is mounted: the bumps, the ceiling and the lift envelope go live together. */

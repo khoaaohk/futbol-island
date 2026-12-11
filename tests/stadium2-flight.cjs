@@ -60,4 +60,12 @@ for(const [px,pz] of [[0,0],[F.ew.inner-5,0],[-(F.ew.inner-5),0],[0,F.ns.inner-5
  const top=SI.summitCruiseHeight(x,z,CRUISE),g=F.base;let h=g;for(let t=0;t<=1.05;t+=DT){const u=Math.min(1,t/1.05);h=g+(top-g)*u*u*(3-2*u);const q=inside(x,h,z,R,H);if(q)assert.fail('take-off at '+px+','+pz+' meets '+q.kind);}
  const out=px||pz?[Math.sign(px),Math.sign(pz)]:[1,0];fly(x,z,x+out[0]*250,z+out[1]*250,20,h,'out from '+px+','+pz);n++;}
 ok(maxH<F.base+F.trussTop+F.clear+12,'never soars: max feet '+maxH.toFixed(1)+' m');
+// stadium-decks (Dec 11 2026): a take-off from the walkable decks (mid concourse, upper aisle: inside the stands' flight mass) is pushed out
+// to the bowl side by the bump's resolve (Town's flight step), stays under the roof's ceiling, and then flies out of the bowl clear
+{const fl=FL.createStadiumFlight(solids),keep=[minClear,worst];/* these low flights under the roof are not cruise clearances */
+ for(const s of L.deckSides()){const Fd=L.deckFrame(s);for(const [d,hl,label] of [[(Fd.D.lowerBack+Fd.D.outerStart)/2,Fd.mid,'mid concourse'],[Fd.aisleBack-1,Fd.aisleH,'upper aisle']]){
+  const w=L.s2World(s,d,10,0),p={x:w.x,z:w.z},v={x:0,z:0},g=F.base+hl,top=SI.summitCruiseHeight(p.x,p.z,CRUISE);let h=g;
+  for(let t=0;t<=1.05;t+=DT){const u=Math.min(1,t/1.05),was=h;h=g+(top-g)*u*u*(3-2*u);h=Math.min(h,Math.max(was,FL.roofCeiling(p.x,p.z,was)));fl.resolve(p,p.x,p.z,h,v);}
+  ok(!inside(p.x,h,p.z,R,H),s.id+' '+label+' take-off: clear of every solid after the push-out (at '+p.x.toFixed(1)+','+p.z.toFixed(1)+' feet '+h.toFixed(1)+')');
+  const out=s.out*(s.axis==='x'?1:0);fly(p.x,p.z,p.x-out*60,p.z+.01,20,h,s.id+' '+label+' take-off, out over the pitch');n++;}}[minClear,worst]=keep;}
 console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.trussTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');

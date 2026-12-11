@@ -6,14 +6,23 @@
 import {STADIUM} from '../westParkLayout';
 import {STADIUM_BASE} from '../westElevation';
 import {STADIUM_NPCS,STADIUM_NPC_ROUTES} from '../stadiumNpcs';
+import {s2DeckSpots} from './layout';
 export const S2_NPC_PARK:readonly {x:number;z:number}[]=(()=>{const out:{x:number;z:number}[]=[];for(const z of [-98,-91,-84,-77,-30,-23,-16,-9])for(const x of [-160,-152,-144])out.push({x,z});return out;})();
 export function s2NpcGroundOk(x:number,z:number){const S=STADIUM,dx=Math.abs(x-S.x),dz=Math.abs(z-S.z);
  if(dx>S.bowlW/2+3||dz>S.bowlL/2+3)return !(x>-191&&x<-164&&(z>-104.5&&z<-72.5||z>-34.5&&z<-2.5));
  return dx<38.5&&dz<56;}
 export const S2_NPC_PARKED:string[]=[];
 let done=false;
+/** stadium-decks: the coaches who used to watch from the old stands' aisles stand at the mid concourse's hang-out spots (layout.ts
+ *  decks.spots: east side, by the benches, facing the pitch, on the concourse's floor). Their talks are unchanged (offside, a keeper's
+ *  angles, set pieces: no league or club names). */
+export const S2_NPC_DECK:string[]=[];
 export function parkStadium2Cast(){if(done)return S2_NPC_PARKED;done=true;let k=0;
- for(const d of STADIUM_NPCS){const r=STADIUM_NPC_ROUTES[d.id],pts=r??[{x:d.x,z:d.z}],fl=(d as {floor?:()=>number}).floor;
+ const spots=new Map(s2DeckSpots().map(sp=>[sp.npc,sp])),face=(STADIUM_NPCS.find(d=>d.id==='stadium-coach-mireille') as {workYaw?:number}|undefined)?.workYaw;
+ for(const d of STADIUM_NPCS){const sp=spots.get(d.id);if(!sp)continue;const m=d as {x:number;z:number;floor?:unknown;workYaw?:number};
+  m.x=sp.x;m.z=sp.z;const y=sp.floor;m.floor=()=>y;if(face!==undefined)m.workYaw=face;/* the east stand's facing (the pitch) */
+  if(STADIUM_NPC_ROUTES[d.id])STADIUM_NPC_ROUTES[d.id]=[{x:sp.x,z:sp.z}];S2_NPC_DECK.push(d.id);}
+ for(const d of STADIUM_NPCS){if(S2_NPC_DECK.includes(d.id))continue;const r=STADIUM_NPC_ROUTES[d.id],pts=r??[{x:d.x,z:d.z}],fl=(d as {floor?:()=>number}).floor;
   const raised=typeof fl==='function'&&fl()>STADIUM_BASE+.3;
   if(!raised&&pts.every(p=>s2NpcGroundOk(p.x,p.z)))continue;const p=S2_NPC_PARK[k++%S2_NPC_PARK.length];
   const m=d as {x:number;z:number;floor?:unknown};m.x=p.x;m.z=p.z;m.floor=undefined;if(r)STADIUM_NPC_ROUTES[d.id]=[{x:p.x,z:p.z}];S2_NPC_PARKED.push(d.id);}

@@ -12,7 +12,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
-import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,type SideId} from './layout';
+import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,type SideId} from './layout';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
@@ -173,7 +173,12 @@ export function s2Cut(town:T.Object3D,[obstacles,walkSurfaces,surfaceAreas]:unkn
   kids.forEach((c,k)=>{if((c as T.Mesh).material!==gateSign&&!(x0===c0&&kept(0,x0+k)))town.remove(c);});}
  const cut=(arr:unknown[],i0:number,i1:number,f:number)=>{for(let i=i1-1;i>=i0;i--)if(!kept(f,i))arr.splice(i,1);};
  obstacles.splice(o2,obstacles.length-o2);cut(obstacles,o0,o1,1);cut(walkSurfaces,w0,w1,2);cut(surfaceAreas,a0,a1,3);
- for(const a of drop)a.length=0;lamps.visible=false;}// the old rails, roof canopies and roofs; the old lamps
+ for(const a of drop)a.length=0;lamps.visible=false;// the old rails, roof canopies and roofs; the old lamps
+ /* stadium-decks: the new bowl's walking route up (layout.ts s2Decks): the stairs' treads + landings are walk surfaces AND obstacles (the
+    island's stair mechanism), the floors over walkable ground (mid concourse, vomitories, aisle) canopies, the parapets / walls / stair sides
+    height-banded rails. Into the same lists the old bowl's went (baked with the switch-on island; prebuiltData restores them). */
+ const K=s2Decks();for(const q of K.surfaces){const o=q.stepAccess?{x:q.x,z:q.z,w:q.w,d:q.d,height:q.height,stepAccess:true}:{x:q.x,z:q.z,w:q.w,d:q.d,height:q.height};walkSurfaces.push(o);obstacles.push(o);}
+ if(drop[0])for(const r of K.rails)drop[0].push({x:r.x,z:r.z,w:r.w,d:r.d,floor:r.floor,top:r.top});if(drop[1])for(const c of K.canopies)drop[1].push({x:c.x,z:c.z,w:c.w,d:c.d,height:c.height,overhead:true});}
 
 type RoofFadeLike={roofs:unknown;update:(dt:number,px:number,py:number,pz:number,cx:number,cy:number,cz:number,reduced:boolean)=>void};
 /** stadium-S1c (moved out of world.ts): mount the new bowl after the batch pass: its meshes on the island's shared paint (no new

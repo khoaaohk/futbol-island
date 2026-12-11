@@ -21,7 +21,10 @@ const L=load(path.join(base,'lib/town/stadium2/layout.ts')),PT=load(path.join(ba
 const onLand=(x,z)=>I.onIsland(x,z);
 {const f=L.s2Footprint();assert.ok([[f.minX-15,f.minZ-15],[f.maxX+15,f.maxZ+15],[f.minX-15,f.maxZ+15],[f.maxX+15,f.minZ-15]].every(([x,z])=>onLand(x,z)),'the bowl stands on the real west land (no re-base)');}
 const P=L.s2Params(),own=PT.s2Colliders().map(c=>({x:c.x,z:c.z,w:c.w,d:c.d})),R=.32;
-const obs=JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"require(process.argv[1]).loadIslandWorld(process.argv[2],{search:'?look=comic&lag_stadium2=1'}).then(e=>process.stdout.write(JSON.stringify(e.obstacles.filter(o=>o.x>-440&&o.x<-110&&o.z>-200&&o.z<90).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,...(o.pocket?{pocket:true}:{})})))))",path.join(base,'scripts/island-world-load.cjs'),base],{maxBuffer:64<<20,encoding:'utf8'}));
+/* stadium-decks: the joined world's walk surfaces, height-banded rails (roofObstacles) and canopies round the bowl come back too (the 3D walker) */
+const WORLD=process.env.S2W_LOAD?JSON.parse(fs.readFileSync(process.env.S2W_LOAD,'utf8')):JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"require(process.argv[1]).loadIslandWorld(process.argv[2],{search:'?look=comic&lag_stadium2=1'}).then(e=>{const W=e.world,inA=o=>o.x>-440&&o.x<-110&&o.z>-200&&o.z<90;process.stdout.write(JSON.stringify({obs:e.obstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,...(o.pocket?{pocket:true}:{}),...(o.stepAccess?{stepAccess:true}:{})})),roofs:[...W.buildings,...W.walkSurfaces].filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,...(o.stepAccess?{stepAccess:true}:{})})),props:W.roofObstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,floor:o.floor,top:o.top})),canopies:W.canopies.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,overhead:true}))}));})",path.join(base,'scripts/island-world-load.cjs'),base],{maxBuffer:64<<20,encoding:'utf8'}));
+if(process.env.S2W_DUMP)fs.writeFileSync(process.env.S2W_DUMP,JSON.stringify(WORLD));/* dev: S2W_DUMP / S2W_LOAD skip the world build */
+const obs=WORLD.obs;
 assert.ok(own.every(c=>obs.some(o=>Math.abs(o.x-c.x)<1e-6&&Math.abs(o.z-c.z)<1e-6)),'the joined world carries every bowl collider');
 let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok  ',name);};
 const sideOf=id=>P.sides.find(s=>s.id===id);
@@ -73,4 +76,70 @@ ok('the West station route (contract: station (-401.5, -53.5), stair off the ter
 ok('no walk pockets between the new colliders (a gap of 0.2 m .. a walker\'s 0.64 m: obstacle-pockets\' rule)',()=>{
  const bad=[];for(let i=0;i<own.length;i++)for(let j=i+1;j<own.length;j++){const a=own[i],b=own[j],gx=Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),gz=Math.max(0,Math.abs(a.z-b.z)-(a.d+b.d)/2),g=Math.hypot(gx,gz);if(g>.2&&g<.64)bad.push([a,b,g]);}
  assert.equal(bad.length,0,'pockets: '+JSON.stringify(bad.slice(0,3)));});
+// ---------------------------------------------------------------------------------------------------------------------------------
+// stadium-decks (Dec 11 2026): the walking route up, on the game's own height-aware walker (rooftopTravel.ts: walk surfaces, canopies,
+// height-banded rails, buildings), against the JOINED world's data (the same lists Town hands it).
+const RT=load(path.join(base,'lib/town/rooftopTravel.ts')),B=P.baseY,K=P.decks;
+const travel=RT.createRooftopTravel(WORLD.roofs,WORLD.obs,{x:P.centre.x,z:P.centre.z},WORLD.props,()=>0,[],WORLD.canopies);
+const at=(s,d,a)=>{const q=L.s2World(s,d,a,0);return {x:q.x,z:q.z};};
+function climb(from,h0,legs,label){// legs: [{to:{x,z},h}] -> the walker reaches each point at the expected floor, never falls, never stuck
+ const p={...from},v={x:0,z:0};travel.reset(p.x,p.z,B+h0);const trace=[];
+ for(const [i,l] of legs.entries()){let f=0,stuck=0,last={...p};
+  for(;f<30*90;f++){const dx=l.to.x-p.x,dz=l.to.z-p.z,dist=Math.hypot(dx,dz);if(dist<.5)break;
+   travel.update(1/30,p,v,{x:dx/dist,z:dz/dist,sprint:false},'walk');trace.push({x:p.x,z:p.z,h:travel.state.height});
+   assert.ok(!travel.state.falling&&!travel.state.impact&&!travel.state.recovery,label+' leg '+i+': fell at '+p.x.toFixed(2)+','+p.z.toFixed(2)+' h '+travel.state.height.toFixed(2));
+   if(f%30===29){stuck=Math.hypot(p.x-last.x,p.z-last.z)<.3?stuck+1:0;last={...p};assert.ok(stuck<2,label+' leg '+i+': stuck at '+p.x.toFixed(2)+','+p.z.toFixed(2)+' h '+travel.state.height.toFixed(2));}}
+  assert.ok(f<30*90,label+' leg '+i+': never arrived (at '+p.x.toFixed(2)+','+p.z.toFixed(2)+')');
+  assert.ok(Math.abs(travel.state.height-(B+l.h))<.06,label+' leg '+i+': floor '+(travel.state.height-B).toFixed(2)+' m, expected '+l.h);}
+ return trace;}
+const routes=[];// for the camera check below
+for(const s of L.deckSides()){const F=L.deckFrame(s),S=F.stair,ground=(F.D.lowerBack+F.D.outerStart)/2;
+ ok('decks '+s.id+': ground concourse -> stair -> mid concourse -> each vomitory -> upper aisle -> back down, 3 lanes, both ways (never falls, never stuck)',()=>{
+  for(const lane of [S.d0+.9,(S.d0+S.d1)/2,S.d1-.9])for(const [j,vm] of F.voms.entries())for(const va of [-1.2,0,1.2]){const a=(vm.a0+vm.a1)/2+va;
+   const up=[{to:at(s,ground,S.a0-2),h:0},{to:at(s,lane,S.a0+.5),h:0},{to:at(s,lane,S.t1+1.5),h:F.mid},{to:at(s,ground,S.t1+1.5),h:F.mid},{to:at(s,vm.foot+1.5,a),h:F.mid},{to:at(s,F.aisleBack-1,a),h:F.aisleH},{to:at(s,F.aisleBack-1,a+(a<0?6:-6)),h:F.aisleH}];
+   const tr=climb(at(s,ground,S.a0-6),0,up,s.id+' up lane '+lane.toFixed(1)+' vom '+j+' '+va);
+   const down=[...up].reverse().slice(1).map(l=>l);const t2=climb(up[up.length-1].to,F.aisleH,[...down,{to:at(s,ground,S.a0-6),h:0}],s.id+' down lane '+lane.toFixed(1)+' vom '+j+' '+va);
+   if(lane===(S.d0+S.d1)/2&&va===0)routes.push({side:s.id,trace:[...tr,...t2]});}});}
+// the reachable set, on the same rules (rooftopTravel: rails block between floor-.2 and top; a building blocks above its height + .35; a plain
+// obstacle only below 1 m over the ground; floor = travel.surface(x, z, from)): a 0.5 m 3-D flood from the Main Entrance's ground
+const grid=(list,cell=4)=>{const m=new Map();for(const o of list){for(let i=Math.floor((o.x-o.w/2-1)/cell);i<=Math.floor((o.x+o.w/2+1)/cell);i++)for(let k=Math.floor((o.z-o.d/2-1)/cell);k<=Math.floor((o.z+o.d/2+1)/cell);k++){const key=i+':'+k;if(!m.has(key))m.set(key,[]);m.get(key).push(o);}}return (x,z)=>m.get(Math.floor(x/cell)+':'+Math.floor(z/cell))??[];};
+const fp=o=>[o.x,o.z,o.w,o.d].join(':'),roofBy=new Map(WORLD.roofs.map(r=>[fp(r),r]));
+function flood(extraObs=[],extraProps=[]){const og=grid([...WORLD.obs,...extraObs]),pg=grid([...WORLD.props,...extraProps]),f=L.s2Footprint(),st=.25,R=.32;/* 0.25 m: finer than a 0.35 m tread */
+ const blocked=(x,z,h,hb=h)=>{for(const q of pg(x,z))if((h>=q.floor-.2&&h<q.top||hb>=q.floor-.2&&hb<q.top)&&S.insideObstacle(x,z,q,R))return true;const elev=h>B+1;
+  for(const o of og(x,z)){if(!S.insideObstacle(x,z,o,R))continue;const b=roofBy.get(fp(o));if(b?b.height>hb+.35:!elev)return true;}return false;};
+ const seen=new Map(),key=(x,z,h)=>Math.round(x/st)+':'+Math.round(z/st)+':'+Math.round(h*10),falls=[],q=[];
+ const push=(x,z,h)=>{const k=key(x,z,h);if(seen.has(k))return;seen.set(k,{x,z,h});q.push([x,z,h]);};/* seeds: inside the Main Entrance and the West Gate passages (the two long stands' bands are flooded: |x - centre| >= 38) */
+ for(const g of L.s2Gates().filter(x=>x.passage))push(Math.round((g.x-g.outX*12)/st)*st,Math.round(g.z/st)*st,B);
+ while(q.length){const [x,z,h]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const nx=x+dx,nz=z+dz;if(nx<f.minX+.7||nx>f.maxX-.7||Math.abs(nx-P.centre.x)<38||Math.abs(nz-P.centre.z)>70)continue;
+  const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;/* the walker's height follows its centre in small steps: the walls are tested at the new floor too */if(blocked(nx,nz,h,Math.max(h,nh)))continue;if(h-nh>1){falls.push({x:nx,z:nz,from:h-B,to:nh-B});continue;}push(nx,nz,nh);}}
+ const levels={mid:0,aisle:0,other:0};for(const v of seen.values()){const l=v.h-B;if(Math.abs(l-P.concourse.top)<.05)levels.mid++;else if(Math.abs(l-L.upperRowTop(0))<.05)levels.aisle++;else if(l>1.05&&l<P.concourse.top-.05||l>P.concourse.top+.05&&l<L.upperRowTop(0)-.05)levels.other++;}
+ return {levels,falls,seen};}
+ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO walk-off edge anywhere up there (0 falls); with the stairs plugged nothing above the ground is reached; with the vomitories plugged the aisle is not',()=>{
+ const all=flood();console.log('     reached: mid '+all.levels.mid+' cells, aisle '+all.levels.aisle+', on stairs '+all.levels.other+'; falls '+all.falls.length);
+ assert.equal(all.falls.length,0,'walk-off edges: '+JSON.stringify(all.falls.slice(0,4)));assert.ok(all.levels.mid>8000&&all.levels.aisle>1500,'both levels reached');
+ for(const s of L.deckSides()){const F=L.deckFrame(s);assert.ok([...all.seen.values()].some(v=>Math.abs(v.h-B-F.aisleH)<.05&&Math.hypot(v.x-at(s,F.aisleBack-1,0).x,v.z-at(s,F.aisleBack-1,0).z)<1),s.id+' aisle reached');}
+ const plugAt=(s,d0,d1,a0,a1)=>{const b=L.worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500};};
+ const stairs=L.deckSides().map(s=>{const S=L.deckFrame(s).stair;return plugAt(s,S.d0-1,S.d1,S.a0,S.t0+1);});
+ const none=flood([],stairs);assert.equal(none.levels.mid+none.levels.aisle+none.levels.other,0,'with the two ground stairs plugged nothing above is reached: '+JSON.stringify(none.levels));
+ const voms=L.deckSides().flatMap(s=>{const F=L.deckFrame(s);return F.voms.map(v=>plugAt(s,v.foot-.5,v.foot+1,v.a0,v.a1));});
+ const noV=flood([],voms);assert.ok(noV.levels.mid>8000&&noV.levels.aisle===0,'vomitories plugged: mid yes, aisle no '+JSON.stringify(noV.levels));});
+ok('decks: no walk pockets between the rails of one level or between the treads / landings and the bowl\'s colliders (0.2 .. 0.64 m)',()=>{
+ const D=L.s2Decks(),bad=[];const gap=(a,b)=>Math.hypot(Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),Math.max(0,Math.abs(a.z-b.z)-(a.d+b.d)/2));
+ const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(sameBand(a,b)&&g>.2&&g<.64)bad.push([a.id,b.id,g]);}
+ for(const t of D.surfaces)for(const c of own){const g=gap(t,c);if(g>.2&&g<.64)bad.push([t.id,'collider',g]);}
+ assert.equal(bad.length,0,JSON.stringify(bad.slice(0,4)));});
+ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never inside a drawn piece along the routes (the side\'s tall mesh drops out as mount.ts does); occlusion reported',()=>{
+ const {parts}=PT.s2Parts(),Dr=load(path.join(base,'lib/town/stadium2/dress.ts')).s2Dress();const boxes=[...parts,...Dr.parts].filter(q=>q.kind==='box');
+ const hit=(ax,ay,az,bx,by,bz,b)=>{let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-b.d/2],hi=[b.x+b.w/2,b.y1,b.z+b.d/2],A=[ax,ay,az],Dv=[bx-ax,by-ay,bz-az];
+  for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],w=(hi[k]-A[k])/Dv[k];if(u>w)[u,w]=[w,u];t0=Math.max(t0,u);t1=Math.min(t1,w);if(t0>t1)return false;}return true;};
+ const tall=P.sides.map(s=>({id:s.id,b:L.sideTallBox(s)}));let samples=0,occluded=0;const inside=[];
+ for(const r of routes)for(let i=0;i<r.trace.length;i+=6){const p=r.trace[i];for(const [ox,oy,oz] of [[16,23,33],[18,23,30]]){samples++;const cx=p.x+ox,cy=p.h+oy,cz=p.z+oz;
+  const off=new Set(tall.filter(({b})=>(cy>b.y1&&p.h<b.y0&&Math.abs(p.x-b.x)<b.w/2&&Math.abs(p.z-b.z)<b.d/2)||hit(p.x,p.h+.7,p.z,cx,cy,cz,b)||hit(p.x,p.h+1.55,p.z,cx,cy,cz,b)).map(t=>t.id));
+  const drawn=boxes.filter(q=>!off.has(q.group));
+  for(const q of drawn){const b=q.box;if(cx>b.x-b.w/2+.05&&cx<b.x+b.w/2-.05&&cz>b.z-b.d/2+.05&&cz<b.z+b.d/2-.05&&cy>b.y0+.05&&cy<b.y1-.05)inside.push({side:r.side,p:[p.x.toFixed(1),(p.h-B).toFixed(1),p.z.toFixed(1)],box:q.group});}
+  if(drawn.some(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,q.box))&&drawn.some(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,q.box)))occluded++;}}
+ console.log('     camera samples '+samples+', inside a drawn piece '+inside.length+', player hidden (hips + head) '+occluded+' ('+Math.round(100*occluded/samples)+' %: the island draws the hidden player\'s outline)');
+ assert.ok(samples>200);assert.equal(inside.length,0,JSON.stringify(inside.slice(0,4)));});
+ok('decks: own counted budget: triangles <= decks.budget.tris, +0 draws (they join the bowl\'s inner mesh)',()=>{const n=PT.s2DeckParts().length*12;console.log('     deck pieces '+PT.s2DeckParts().length+' -> '+n+' triangles (cap '+K.budget.tris+')');
+ assert.ok(n<=K.budget.tris);assert.ok(PT.s2DeckParts().every(q=>q.group==='inner'));assert.equal(K.budget.draws,0);});
 console.log('stadium2-walk: '+n+' ok');
