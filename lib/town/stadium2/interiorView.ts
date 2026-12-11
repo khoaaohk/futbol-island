@@ -25,13 +25,13 @@ export type ViewKind=typeof VIEW[keyof typeof VIEW];
  *  portrait), far plane (m; corridors see < 140 m: everything past it is not drawn). */
 export const CAM:Record<1|2|3|4,{B:number;H:number;A:number;LH:number;fov:number;fovP:number;far:number}>={
  1:{B:10,H:9,A:7,LH:.6,fov:44,fovP:50,far:300},
- 2:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:140},
+ 2:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:90},
  3:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:140},
- 4:{B:6,H:4.6,A:4,LH:.9,fov:54,fovP:62,far:140}};
+ 4:{B:6,H:4.6,A:4,LH:.9,fov:54,fovP:62,far:90}};
 /** Zone hysteresis (m): a walker keeps the zone they are in while any point this far round them is still in it. */
 export const HYST=.9;
 /** Blend in / out with the follow camera (s); a corridor's camera end turns round after walking back toward it for REVERSE_HOLD s. */
-export const BLEND_S=.6,REVERSE_HOLD=.6,CTL_BLEND=.3;
+export const BLEND_S=.6,REVERSE_HOLD=.6,CTL_BLEND=.3,CTL_TURN=2.5;
 /** The gate lead-in: this far outside a gate's mouth (on its axis) the corridor view already starts (the camera is behind you). */
 export const LEAD=4;
 /** The camera's spring (rad/s): settles in ~0.5 s, trails a walker by ~0.2 s. */
@@ -113,7 +113,7 @@ export type InteriorState={/** probes: true = the follow camera keeps it (A/B co
  *  (the game's: +z at 0); busy = flying / seated / a lesson / a live match / an emote's camera: the follow camera keeps it. */
 export function createInteriorView(){
  let key=-1,dir:1|-1=1,flips=0,revT=0,w=0,yawE=Math.atan2(-16,-33),B=0,H=0,A=0,LH=0,floorE=NaN,lastX=NaN,lastZ=NaN,vx=0,vz=0,fovK=40,farK=500,synced=false;
- let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false;
+ let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false,gripA=0;
  const st:InteriorState={off:false,key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
  const ax={x:0,z:0},cv={x:0,y:0,z:0};
  const ang=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -169,9 +169,13 @@ export function createInteriorView(){
    *  reversal); round the ring / the bowl the frame follows the curve. Same length as Town's (speeds untouched). */
   steer(sx:number,sy:number,ix:number,iz:number,dt:number,out:{x:number;z:number}){
    out.x=ix;out.z=iz;const on=w>0&&st.kind!==VIEW.OUT;ctlW=on?Math.min(1,ctlW+dt/CTL_BLEND):Math.max(0,ctlW-dt/CTL_BLEND);st.ctl=ctlW;
-   const hold=Math.hypot(sx,sy)>.12;
-   if(!hold||!held||ctlKey===key&&ctlFlips===flips)ctlYaw=on?yawE:ISLAND_UP;
-   if(!hold||!held){ctlKey=key;ctlFlips=flips;}held=hold;
+   const hold=Math.hypot(sx,sy)>.12,sa=Math.atan2(sx,-sy),want=on?yawE:ISLAND_UP;
+   // a new grip (or a held stick / key set turned > ~30 deg: the player re-aimed from what they see) takes the view's frame at once; a held
+   // one follows the view at most CTL_TURN rad/s (a zone change turns it with the camera, smoothly); a corridor camera turning ROUND
+   // (a new camera end) never turns a held stick: that frame waits for the next grip (no reversal)
+   if(!hold||!held||Math.abs(ang(sa-gripA))>.55){ctlYaw=want;ctlKey=key;ctlFlips=flips;gripA=sa;}
+   else if(ctlFlips===flips){const dd=ang(want-ctlYaw),mx=CTL_TURN*dt;ctlYaw+=Math.max(-mx,Math.min(mx,dd));}
+   held=hold;
    if(ctlW<=0)return out;
    const fx=Math.sin(ctlYaw),fz=Math.cos(ctlYaw);let tx=-fz*sx-fx*sy,tz=fx*sx-fz*sy;
    const il=Math.hypot(ix,iz),tl=Math.hypot(tx,tz);if(tl>1e-6){tx*=il/tl;tz*=il/tl;}
