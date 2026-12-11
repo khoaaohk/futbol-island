@@ -15,6 +15,7 @@ import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
 import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,type SideId} from './layout';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
+import {stadium2Inside,s2Skip,s2F1} from '../stadium2Lazy';
 export {installStadium2Flight} from './flight';
 export {parkStadium2Cast} from './cast';
 export * as layout from './layout';
@@ -106,3 +107,17 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
   for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});
  const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();
  const mesh=new T.Mesh(merged,mat);mesh.name='stadium2-labels';mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.ownDraw=true;mesh.userData.skipRoofObstacle=true;return mesh;}
+
+/** F1 (stadium-S1b; lazy): while the player is INSIDE the new bowl the rest of the island is not drawn (every batched chunk whose bounds
+ *  lie wholly beyond F1_KEEP m of the bowl's centre: the near ring stays for the open corners) and world.ts's per-frame updaters stop
+ *  (trains' visual pass, sharks, mantas, whale shark; Town stops traffic, open sea, pond life and the orchard: stadium2Lazy s2Skip).
+ *  Leaving restores every mesh's own visibility at once (compiled and drawn before: no new program). Returns the per-frame step. */
+export const F1_KEEP=190;
+export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:()=>void):()=>boolean{
+ const far:T.Mesh[]=[],was=new Map<T.Mesh,boolean>(),v=new T.Vector3();let hid=false;
+ for(const m of meshes){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;v.copy(b.center).applyMatrix4(m.matrixWorld);
+  if(Math.hypot(v.x-c.x,v.z-c.z)-b.radius>F1_KEEP)far.push(m);}
+ return ()=>{const inside=stadium2Inside();if(inside!==hid){hid=inside;
+   if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;}
+   else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.restored++;restore();}}
+  if(inside){s2F1.inside++;s2Skip('trains');s2Skip('sharks');s2Skip('mantas');s2Skip('whaleShark');}return inside;};}
