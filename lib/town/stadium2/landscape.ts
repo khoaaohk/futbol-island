@@ -86,8 +86,7 @@ export function s2LandscapePlan():LandscapePlan{
   [-186,58,1.2],[-176,57,1.05],[-140,48,1.25],[-131,40,1.15]] as const)tree(x,z,s,'grove');
  // the West station walk: a paved strip on the terrace (stair top -> gate), low shrubs lining both sides, two lamps at the stair top
  {const W=S2_GATE_WALK.path,top=W.slice(2);for(let i=0;i+1<top.length;i++)plan.kerb.push({a:[top[i][0],top[i][1]],b:[top[i+1][0],top[i+1][1]],zone:'gate-walk-paving'});
-  for(let i=0;i+1<top.length;i++){const [ax,az]=top[i],[bx,bz]=top[i+1],l=Math.hypot(bx-ax,bz-az),nx=-(bz-az)/l,nz=(bx-ax)/l;
-   for(let d=1.2;d<l-.6;d+=2.4)for(const sg of [-1,1]){const x=ax+(bx-ax)*d/l+nx*sg*3.5,z=az+(bz-az)*d/l+nz*sg*3.5;if(!s2KeepClear(x,z,.4))plan.shrubs.push({x,z,zone:'gate-walk'});}}
+  /* stadium-merge2 (owner view): the low shrubs that lined this walk read as small pyramids close up (hedgeClump): dropped (no new kind) */
   for(const sg of [-1,1])plan.lamps.push({x:-380.5,z:-42+sg*4.7,zone:'stair-top'});}
  // the new shore: palm spots every 24 m (the builder finds the sand line and keeps clear of the track, crossings and fishing spots)
  for(let z=-176;z<=124;z+=24)plan.palmSpots.push({z,h:5.6+((z+176)/24%3)*.6});

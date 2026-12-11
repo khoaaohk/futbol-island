@@ -31,7 +31,7 @@ import {buildParkingGarage,GARAGE_ENTRANCE,GARAGE_BARRIER} from './parkingGarage
 import {westLawnTriangles} from './fields';
 import {buildSeasideCafe,type CafeBuild,buildSeasideCafe__steps} from './seasideCafeWorld';
 import {buildWestPark,buildWestPark__steps} from './westPark';
-import {buildStadium,buildStadium__steps} from './stadiumWorld';import {stadium2Mod,stadium2Loading} from './stadium2Lazy';
+import {buildStadium,buildStadium__steps} from './stadiumWorld';
 import {buildStadiumLights,buildStadiumLights__steps} from './stadiumLights';
 import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
@@ -90,7 +90,9 @@ import { Obstacle, trunkCollider } from './simulation';
 import {createNeonFlicker,NEON_FLICKER_DISTANCE} from './arcadeNeonFlicker';
 import {broadleafTreesOn,broadleafTree,broadleafBush,spotHash,treeSize,TREE_GREENS,PLANTER_LOBES,RAMP_BUSH_LOBES} from './broadleafTrees';
 
-const S2_WEST_MIN_X=((globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null)?.S2_WEST_REGION_MIN_X??-420;
+/** stadium-merge2: the new stadium's lazy chunk (lib/town/stadium2/mount.ts), handed over by stadium2Land.s2Enter BEFORE the game chunk (or by Node tools via stadium2Lazy.setStadium2Mod); undefined with the switch off. Read inline: no runtime import. */
+const S2M=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land?.S2RT.mod??null;
+
 
 /** The island's static world (Town's scene). Synchronous: runs every slice of buildTownSteps at once. */
 /** Oct 23 2026: x range of the 3 m beach gate in the ferry dock's south rail (z 215), linking the South Pier sand strip to the dock. */
@@ -1859,19 +1861,18 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // stadium-S1 (`&lag_stadium2=1`, DARK; lib/town/stadium2Lazy.ts): a sliced build waits here for the new stadium's chunk; with it the old
   // bowl below is built and then taken out again (not drawn, no colliders) and the new one is mounted after the batch pass. Off: no change.
   // stadium-S1b: the old builder's PITCH-LEVEL pieces are kept (stadium2/mount.ts s2Cut: the counts below and at each mark; S1c moved it there).
-  while(stadium2Loading()&&!oneGo)yield;const s2=stadium2Mod(),s2At=()=>[town.children.length,obstacles.length,walkSurfaces.length,surfaceAreas.length],s2I=[s2At()],s2Keep:number[][]=[];
-  const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,mark:()=>{if(s2)s2Keep.push(s2At());},add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
+  const s2c=S2M()?.s2Begin(town,[obstacles,walkSurfaces,surfaceAreas]);/* stadium-merge2: the counts are kept in the lazy chunk */
+  const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,mark:s2c?.mark,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
   // Elevation (?elev=1): the bowl stands on the west terrace (westElevation.ts STADIUM_BASE; `put` lifted its pieces): its walk
   // surfaces, rails and landable roofs carry absolute heights, so they rise with it. Then the terrace's retaining wall and stairs.
   if(STADIUM_BASE){for(let i=stadiumSurface0;i<walkSurfaces.length;i++){if(paceDue())yield;walkSurfaces[i].height+=STADIUM_BASE;}for(const r of stadiumRails){if(paceDue())yield;r.floor+=STADIUM_BASE;r.top+=STADIUM_BASE;}for(const c of stadiumRoofCanopies){if(paceDue())yield;c.height+=STADIUM_BASE;}}if(paceDue())yield;
-  s2I.push(s2At());
+  s2c?.at();
   const westWalls=unlifted(()=>buildWestWalls({put,obstacles}));
   // Stadium night lights (stadiumLights.ts): lamp posts round the plaza, apron and trails, uplights, bollards, gate lamps (1 draw)
   // and the roof beams / glows (1 additive draw, night only); the posts' pools join the night pools below as one batch.
-  s2I.push(s2At());
+  s2c?.at();
   const stadiumLights=(yield* buildStadiumLights__steps({obstacles,assets,add:o=>town.add(o),materials,roofFade:stadiumRoofs.fade}));if(paceDue())yield;
-  if(s2)s2.s2Cut(town,[obstacles,walkSurfaces,surfaceAreas],s2I,s2Keep,stadiumGateSign,[stadiumRails,stadiumRoofCanopies,stadiumRoofs.roofs as unknown[]],stadiumLights.lamps);/* positional: first-frame JS */
-  if(s2)yield* s2.s2Landscape__steps({town,put,palm,bench,planter,prop,obstacles,assets,surfaceAreas});/* stadium-dress: the land round the new bowl (lazy chunk, baked) */
+  if(s2c)yield* s2c.cut(stadiumGateSign,[stadiumRails,stadiumRoofCanopies,stadiumRoofs.roofs as unknown[]],stadiumLights.lamps,{put,palm,bench,planter,prop,assets});/* positional: first-frame JS; stadium-dress: + the land round the new bowl (lazy chunk, baked) */
   destinations.push(...coralCay.destinations);
   // Summit Isle (lib/town/summitIsleWorld.ts, Oct 12 2026): its terrain, sandbar and Summit 5s join the same batches.
   // Guarded: a failure here must never stop the island loading (the island's land and flight rules still apply without it).
@@ -2903,11 +2904,11 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // minX 220: chunk island-chunk-5:-4's causeway geometry reaches x ≈ 226 (code review finding 15).
   const cayRegion=new T.Box3(new T.Vector3(220,-2,-330),new T.Vector3(800,16,20));let cayShown=true,sceneryShown=true;
   const isleRegion=new T.Box3(new T.Vector3(440,-2,-30),new T.Vector3(870,50,300));let isleShown=true;
-  const westRegion=new T.Box3(new T.Vector3(S2_WEST_MIN_X,-2,-330)/* lag_stadium2: the west extension reaches x -421 (stadium2Land.ts S2_WEST_REGION_MIN_X) */,new T.Vector3(-100,36,300));let westShown=true;if(paceDue())yield;
+  const westRegion=new T.Box3(new T.Vector3((globalThis as {__fiStadium2Land?:{S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land?.S2_WEST_REGION_MIN_X??-420,-2,-330)/* lag_stadium2: the west extension reaches x -421 (stadium2Land.ts S2_WEST_REGION_MIN_X) */,new T.Vector3(-100,36,300));let westShown=true;if(paceDue())yield;
   // stadium-S1 (DARK, `&lag_stadium2=1`): the new two-deck stadium's meshes on the island's own shared paint (no new program), shown and
   // hidden with the west region through the old roofs' list (emptied above), its camera drop-out run with the roof fade's call
   // (Town.tsx), its colliders joined before Town builds its grids. Device build AND the pre-built path (stadium-join).
-  {const s2m=stadium2Mod();/* stadium-join: the pre-built (image) path mounts the bowl too: the switch-on bake (FI_BAKE_S2) holds the island with the old bowl cut, and the bowl's colliders come back with its baked gameplay data */if(s2m)s2m.s2World(town,[...paintMaterials.values()][0],textures,materials,stadiumGateSign,stadiumRoofs,obstacles,beacon);}
+  {const s2m=S2M();/* stadium-join: the pre-built (image) path mounts the bowl too: the switch-on bake (FI_BAKE_S2) holds the island with the old bowl cut, and the bowl's colliders come back with its baked gameplay data */if(s2m)s2m.s2World(town,[...paintMaterials.values()][0],textures,materials,stadiumGateSign,stadiumRoofs,obstacles,beacon);}
   // Nov 23 2026 (owner: "certain angles, it doesn't show the tracks"): a chunk joins a region only when ALL its geometry lies inside
   // that region's box. Chunks are keyed by their source mesh's ORIGIN cell, and the Island Line's 100 m track chunks reach far
   // outside it (island-chunk-5:4, the South beach line, hid with the Coral Cay box). Anything outside keeps per-object culling.
@@ -2928,7 +2929,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // bounds lie wholly beyond S2_F1_KEEP m of the bowl's centre: the near ring stays for the open corners) and its per-frame updaters
   // here stop (trains' visual pass, sharks, mantas, whale shark); Town stops traffic, open sea, pond life and the orchard by name
   // (stadium2Lazy s2Skip). Leaving restores every mesh's own visibility at once (they were compiled and drawn before: no new program).
-  const s2F1Step=town.userData.stadium2?stadium2Mod()!.f1Setup(mergedMeshes,STADIUM,applyCayVisibility):()=>false;
+  const s2F1Step=town.userData.stadium2?S2M()!.f1Setup(mergedMeshes,STADIUM,applyCayVisibility):()=>false;
   const updateCoralCay=(dt:number,reduced:boolean,camera:T.Camera,player:{x:number;z:number})=>{if(s2F1Step())return;train?.update(camera);sharks.update(dt,reduced,camera,player);mantas.update(dt,reduced,sharks.frustum,player);whaleShark.update(dt,reduced,sharks.frustum,player);const show=sharks.frustum.intersectsBox(cayRegion),isle=sharks.frustum.intersectsBox(isleRegion),west=sharks.frustum.intersectsBox(westRegion);if(show!==cayShown||isle!==isleShown||west!==westShown){cayShown=show;isleShown=isle;westShown=west;applyCayVisibility();}
     if(trimBore){const deep=train!.boreDepth>BORE_HIDE.depth;if(deep!==boreHide){boreHide=deep;for(const m of boreHidden)if(!cayChunks.has(m)&&!isleChunks.has(m)&&!westChunks.has(m))m.visible=sceneryShown&&!deep;applyCayVisibility();}}};
   const noTrainFrame:TrainFrameResult={nudgeX:0,nudgeZ:0,walkInTrain:-1,walkInCar:-1,walkInDoor:-1,note:null,say:null,sayTrain:-1,cabX:0,cabY:0,cabZ:0,knock:null,knockX:0,knockZ:0,dirX:0,dirZ:0,knockV:0,knockTrain:-1};

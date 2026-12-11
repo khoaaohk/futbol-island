@@ -14,7 +14,7 @@ import type {AreaPlanState} from './areaResidency';
 import type {AreaPack} from './areaPacks';
 /** stadium-join (bundle): the residency functions come in from the first-frame caller (prebuiltIsland.ts) instead of static imports, so
  *  this lazy chunk does not split areaResidency / areaPacks out of the first frame's concatenated module (+0.8 KB gzip measured). */
-export type S2AreaDeps={areaPolicy:typeof import('./areaResidency').areaPolicy;areaViewer:typeof import('./areaResidency').areaViewer;packDistance:typeof import('./areaPacks').packDistance;KEEP_R:number;FILL_R:number;beacon:(s:string)=>void};
+export type S2AreaDeps={areaStats?:()=>{residentMB:number};areaPolicy:typeof import('./areaResidency').areaPolicy;areaViewer:typeof import('./areaResidency').areaViewer;packDistance:typeof import('./areaPacks').packDistance;KEEP_R:number;FILL_R:number;beacon:(s:string)=>void};
 let D:S2AreaDeps=null as unknown as S2AreaDeps;
 export function setS2AreaDeps(d:S2AreaDeps){D=d;}
 import {onStadiumView,stadiumPrepare,type S2Land} from './stadium2Gate';
@@ -56,7 +56,7 @@ export function installStadium2Area(L:S2Land,deps?:S2AreaDeps):()=>void{if(deps)
  let inside:{rect:FocusRect;gates:{x:number;z:number}[];t:number}|null=null,farSince=-1,prepping=false,packs:readonly AreaPack[]=[];
  const unView=onStadiumView(v=>{const sh=bowlShape(L);/* stadium-join: S1's bowl = the contract's (the shape seam left the first-frame gate) */const was=!!inside;inside=v==='inside'?{rect:{...sh.rect},gates:sh.gates.map(g=>({x:g.x,z:g.z})),t:now()}:null;if(was!==!!inside)D.beacon(inside?'s2v:in focus':'s2v:out focus');});
  const isWest=(id:string)=>{const p=packs.find(q=>q.id===id);return !!p&&!!p.tile&&rectPackDistance(p,west)===0;};
- D.areaPolicy({
+const P:S2Policy={
   keep:(s,ps)=>{packs=ps;return inside&&s.t-inside.t>=FOCUS_HOLD_MS?focusKeepSet(ps,inside.rect,inside.gates,s.x,s.z):null;},
   more:(s,ps,res)=>{packs=ps;if(inside||!s.low)return [];const away=bowlShape(L).rect;
    if(rectPointDistance(away,s.x,s.z)<=AWAY_R){farSince=-1;return [];}if(farSince<0)farSince=s.t;return s.t-farSince>=AWAY_MS?westAwayRelease(ps,res,west,s.x,s.z):[];},
@@ -64,7 +64,21 @@ export function installStadium2Area(L:S2Land,deps?:S2AreaDeps):()=>void{if(deps)
   tick:s=>{const d=Math.hypot(st.x-s.x,st.z-s.z);
    if(!prepping&&approachDue(s,st)){prepping=true;D.areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
    else if(prepping&&(d<=S2_PREP_DONE_M||d>S2_PREP_FAR_M)){prepping=false;D.areaViewer('s2-west',null);}},
- });
+ };
+ D.areaPolicy(s2PolicyEngine(P));
  installed=()=>{unView();D.areaPolicy(null);D.areaViewer('s2-west',null);installed=null;};
  return installed;
 }
+
+/** stadium-merge2 (Dec 11 2026, first-load JS): what areaResidency.ts used to do with the policy (it now only calls plan / after /
+ *  fill): keep set (inside: only it may be urgent / fetched, the rest resident releases), the away release, the tick, the s2w note. */
+type S2Policy={keep?(s:AreaPlanState,packs:readonly AreaPack[]):Set<string>|null;more?(s:AreaPlanState,packs:readonly AreaPack[],resident:ReadonlySet<string>):string[];
+ tick?(s:AreaPlanState):void;moved?(sign:'+'|'-',ids:readonly string[],residentMB:number,resident:ReadonlySet<string>):void};
+export function s2PolicyEngine(P:S2Policy):import('./areaResidency').AreaPolicy{let res:Set<string>=new Set();
+ const moved=(sign:'+'|'-',ids:readonly string[])=>{if(P.moved&&ids.length)try{P.moved(sign,ids,D.areaStats?.().residentMB??0,res);}catch{/* a note only */}};
+ return {plan(s,packs,resident,urgent){res=resident;let fk:Set<string>|null=null;try{fk=P.keep?.(s,packs)??null;}catch{fk=null;}
+   if(fk)for(const id of [...urgent])if(!fk.has(id))urgent.delete(id);
+   return {after(plan,protect,rel,released){if(fk){for(const id of protect)fk.add(id);plan.fetch=plan.fetch.filter(id=>fk!.has(id));}
+     let more:string[]=[];try{more=fk?[...resident].filter(id=>!fk!.has(id)):(P.more?.(s,packs,resident)??[]);}catch{more=[];}
+     for(const id of more)if(resident.has(id))rel(id);moved('-',released);try{P.tick?.(s);}catch{/* the land's hook never stops the plan */}}};},
+  fill(id){moved('+',[id]);}};}

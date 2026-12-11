@@ -10,13 +10,22 @@
  * Convention (the island's): metres, +x east, -x WEST, +z SOUTH, y up; sea y -0.43, natural ground 0, the west terrace y 4.2.
  */
 /** The stadium's ALLOWED AREA: bowl + ring walk + growth (rounded rectangle; y 4.2 terrace). */
+/** stadium-merge2 (Dec 11 2026, first-load JS): the RUNTIME slots of the switch-on world, on this module's (handed-over) object so every
+ *  reader reaches them through the one global `__fiStadium2Land` (also across the Node tools' per-module contexts, which share this
+ *  object): mod = the bowl's lazy chunk (stadium2/mount.ts), hub = the mounted bowl's bridges (view, warm steps), flight = its solids +
+ *  roof ceiling. Written by s2Enter / lib/town/stadium2Lazy.ts setters; read inline by world.ts, Town.tsx, stadiumFlight.ts, stadiumSit.ts,
+ *  prebuiltIsland.ts. Empty with the switch off (the object is never handed over). */
+export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;hub?:{view:()=>'away'|'outside'|'inside'|'air';prepAsk:(why:string)=>void;
+ prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>void}|null;
+ flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number}|null};
+export const S2RT:S2Runtime={};
 export const S2_ALLOWED={x:-287.5,z:-53.5,w:195,d:233,r:40} as const;
 /** The stadium centre and today's planned bowl (165 x 205). Growth margin: (S2_ALLOWED.w - w) / 2 = 15 m a side in x, 14 m in z. */
 export const S2_STADIUM={x:-287.5,z:-53.5,bowlW:165,bowlL:205} as const;
 /** The forecourt / fan plaza on the bowl's east side (y 4.2). Stores: north band z -103.5..-73.5, south band z -33.5..-3.5. */
 export const S2_FORECOURT={minX:-190,maxX:-130,minZ:-103.5,maxZ:-3.5} as const;
 /** The map / travel arrival: on the forecourt, facing the main gate (west). */
-export const S2_ARRIVAL={x:-160,z:-53.5,yaw:-Math.PI/2} as const;
+export const S2_ARRIVAL={x:-134,z:-53.5,yaw:-Math.PI/2} as const;/* stadium-merge2 (Dec 11): -160 -> -134 (back along the entrance axis, still on the forecourt paving, x <= -130): the shop fronts sit ~23 deg off the axis instead of ~49 */
 /** The west terrace with the switch on (y 4.2; east and south edges = today's WEST_TERRACE). */
 export const S2_TERRACE={x:-257.5,z:-56,w:259,d:238.5,r:45} as const;
 /** The coast: these anchors REPLACE today's [-262,126] [-322,50] [-330,-80] [-300,-190] (shoreline.ts, between [-155,150] and [-190,-222]). */
@@ -64,3 +73,42 @@ export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;j
  try{const r=await fetchFn('/island/current-s2.json');if(r.ok){const j=await r.json() as Record<string,unknown>|null;if(j&&typeof j[look]==='string')return {on:true,why:'bake '+String(j[look]).slice(0,16)};why='no '+look+' bake';}else why='no pointer';}catch{why='fetch failed';}
  (globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;return {on:false,why};
 }
+/** stadium-merge2 (Dec 11 2026, first-load JS): the page's ONE stadium entry (components/root/gameLoader.ts, before the game chunk).
+ *  The title prefetch already found no switch-on bake (S2_OFF_KEY) = ignored; else the bake gate decides; on = the numbers are handed
+ *  over (`m` = this module) and THEN the bowl's chunk is fetched (its modules read the numbers at module load) and handed over too
+ *  (S2RT.mod: world.ts / Town.tsx read it inline). One beacon line either way. A failed chunk leaves S2RT.mod empty (no bowl). */
+export async function s2Enter(m:unknown,beacon:(s:string)=>void):Promise<void>{
+ const G=globalThis as {__fiStadium2Off?:boolean;__fiStadium2Land?:unknown};
+ let line='s2:off no bake';
+ if(!G.__fiStadium2Off){const g=await stadium2BakeGate(u=>fetch(u,{cache:'no-cache'}));line='s2:'+(g.on?'on ':'off ')+g.why;
+  if(g.on){G.__fiStadium2Land=m;try{S2RT.mod=await import('./stadium2/mount');}catch{S2RT.mod=null;line='s2:on no chunk';}}}
+ try{beacon(line.slice(0,32));}catch{/* a note only */}
+}
+/** stadium-merge2 (Dec 11 2026, first-load JS): the switch-on table changes the island's first-frame modules used to carry; each
+ *  calls one of these (through the handed-over global) only with the switch on. Pure; they get the default rows handed in. */
+type BeachDef=import('./comicBeachDress').BeachDef;type MatchdayDef=import('./comicMatchdayDress').MatchdayDef;
+const shiftRow=<R extends readonly unknown[]>(r:R,dx:number,dz=0):R=>{const c=[...r];c[1]=(c[1] as number)+dx;c[2]=(c[2] as number)+dz;return c as unknown as R;};
+/** Golden Goal Beach moves with the West Beach coast (~90.5 m west), whole: rows, lamps, scatter, edge, clear band. */
+export function s2Beach(b:BeachDef):BeachDef{const dx=S2_SEA.beachScatter[0]-b.scatter!.box[0];
+ return {...b,clear:b.clear&&((x:number,z:number)=>b.clear!(x-dx,z)),rows:b.rows.map(r=>shiftRow(r,dx)),lamps:b.lamps?.map(l=>shiftRow(l,dx)),
+  scatter:b.scatter&&{...b.scatter,box:[b.scatter.box[0]+dx,b.scatter.box[1],b.scatter.box[2]+dx,b.scatter.box[3]]},
+  edge:b.edge&&{...b.edge,line:b.edge.line.map(([x,z])=>[x+dx,z] as [number,number]),skip:b.edge.skip&&((x:number,z:number)=>b.edge!.skip!(x-dx,z))}};}
+/** stadium-S1b (owner ruling Dec 10): the old gate's dress and the west steps / wall rows are RETIRED: every row west of x -124 (the
+ *  plaza's east arrival end, x >= -124, stays); the stair-top set moves with the stair (it then lies west of -124 too: retired). */
+export const MATCHDAY_S2_WEST_X=-124;
+export function s2Matchday(approach:MatchdayDef,steps:MatchdayDef):readonly MatchdayDef[]{const keep=(d:MatchdayDef):MatchdayDef=>({...d,rows:d.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X)});
+ const dx=-98,dz=S2_STAIR_Z+18.5;return [keep(approach),keep({...steps,box:[steps.box[0]+dx,steps.box[1]+dx,steps.box[2]+dz,steps.box[3]+dz],rows:steps.rows.map(r=>shiftRow(r,dx,dz))})];}
+/** Fishing spots on the new coast (by id). */
+const S2_IDS:Record<string,object>={'west-cove':S2_SEA.westCove,'north-point':S2_SEA.northPoint,'stadium-rocks':S2_SEA.stadiumRocks,'sunset-shoals':S2_SEA.sunsetShoals};
+export function s2Ids<T extends {id:string}>(l:T[]):T[]{return l.map(e=>{const o=S2_IDS[e.id] as {buoy?:object}|undefined;return o?{...e,...o,...(o.buoy?{buoy:{...o.buoy}}:{})}:e;});}
+/** West station's NPC stand + bench move with the station ((-305,-30) -> S2_WEST_STATION). */
+export function s2Station(stand:Record<string,{x:number;z:number}>,bench:Record<string,{x:number;z:number}>){const dx=S2_WEST_STATION.x+305,dz=S2_WEST_STATION.z+30;
+ for(const t of [stand,bench])t.west={...t.west,x:t.west.x+dx,z:t.west.z+dz};}
+/** trainTrack.ts station('west', ...) arguments with the switch on: x, z, towardX, towardZ. */
+export const S2_WEST_STATION_ARGS=[S2_WEST_STATION.x,S2_WEST_STATION.z,S2_WEST_STATION.towardX,S2_WEST_STATION.towardZ] as const;
+/** westParkLayout.ts: the west trail runs from the old ring to the West station stair (not the old beach). */
+export const S2_WEST_TRAIL={curve:[[-275,-30],[-310,-30],[-350,S2_STAIR_Z],[-383,S2_STAIR_Z]] as [number,number][],to:'stair' as const};
+/** westParkLayout.ts trailPoints: no trail runs through the new bowl (the old ring walk is gone): each ends at the stadium's wall. */
+export function s2TrailCut<P extends readonly number[]>(pts:P[]):P[]{const S=S2_STADIUM;return pts.filter(p=>!(Math.abs(p[0]-S.x)<S.bowlW/2+2&&Math.abs(p[1]-S.z)<S.bowlL/2+2));}
+/** shoreline.ts: the west extension's headland replaces the four old west anchors (the first 19 stay). */
+export function s2Coast(a:number[][]):number[][]{return [...a.slice(0,19),...S2_COAST_WEST.map(p=>[p[0],p[1]])];}

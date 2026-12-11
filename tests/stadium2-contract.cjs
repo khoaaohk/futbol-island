@@ -21,7 +21,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.ok(!/^\s*import\s(?!type\b)/m.test(read('lib/town/shoreline.ts').split('\n').filter(l=>/stadium2/.test(l)).join('\n')),'shoreline reads the global inline');
   assert.equal(read('lib/prebuiltPath.ts').includes('stadium2'),false,'prebuiltPath.ts untouched: the switch-on page takes the pre-built path with its own bake (islandPacks.ts current-s2.json)');
   assert.match(read('lib/town/islandPacks.ts'),/'current-s2\.json':'current\.json'/);
-  assert.match(read('components/root/gameLoader.ts'),/stadium2On\(\)\?[\s\S]{0,120}import\('@\/lib\/town\/stadium2Land'\)/,'the numbers are a lazy chunk fetched only with the switch on');
+  assert.match(read('components/root/gameLoader.ts'),/location\.search\.includes\('lag_stadium2=1'\)\?[\s\S]{0,120}import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon\)\)/,'the numbers are a lazy chunk fetched only with the switch asked for (stadium-merge2: the ONE first-load entry; s2Enter checks the exact switch)');
  });
  await ok('foundation seams: stadium view (L3) defaults to away and pauses the open-sea life inside; prepare hook (L2) is safe; approach timing',()=>{
   const G=plain('lib/town/stadium2Gate.ts');assert.equal(G.stadiumView(),'away');G.setStadiumView('inside');assert.equal(G.stadiumView(),'inside');
@@ -33,7 +33,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.deepEqual({...S.S2_ALLOWED},{x:-287.5,z:-53.5,w:195,d:233,r:40});
   assert.deepEqual({...S.S2_STADIUM},{x:-287.5,z:-53.5,bowlW:165,bowlL:205});
   assert.deepEqual({...S.S2_FORECOURT},{minX:-190,maxX:-130,minZ:-103.5,maxZ:-3.5});
-  assert.deepEqual({...S.S2_ARRIVAL},{x:-160,z:-53.5,yaw:-Math.PI/2});
+  assert.deepEqual({...S.S2_ARRIVAL},{x:-134,z:-53.5,yaw:-Math.PI/2});/* stadium-merge2: moved back along the axis (LAYOUT-CONTRACT changes list) */
   assert.deepEqual({...S.S2_TERRACE},{x:-257.5,z:-56,w:259,d:238.5,r:45});
   assert.deepEqual(J(S.S2_COAST_WEST),[[-265,158],[-345,160],[-402,135],[-420,60],[-420,-110],[-412,-188],[-370,-225],[-290,-228]]);
   assert.deepEqual(J(S.S2_RAIL_WEST),[[-270,-206],[-335,-205],[-378,-192],[-400,-160],[-404,-110],[-403,-50],[-402,20],[-396,75],[-372,115],[-325,138],[-265,140]]);

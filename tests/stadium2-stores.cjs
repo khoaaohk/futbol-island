@@ -53,10 +53,10 @@ ok('panel opens no WebGL context (2D art only) and frees its canvases',()=>{
 ok('Town wiring: lazy only, behind the live lag_stadium2 switch (land handed over); fronts at contractMounts; no static import of the stadium2 modules',()=>{
  const t=read('components/Town.tsx');
  assert.ok(!/from ['"][^'"]*stadium2\//.test(t),'no static import of the lazy stadium2/ folder (stadium-join: the first-frame seams stadium2Gate / stadium2Lazy are allowed)');
- assert.match(t,/const S2StoreHud=dynamic\(\(\)=>retryImport\(\(\)=>import\('\.\/stadium2\/StoreHud'\)\)/);
- assert.ok(!/s2DemoOn/.test(t));assert.match(t,/mounts:m\.contractMounts\(\)/);assert.ok(!/s2_demo'\)/.test(t));
- assert.match(t,/if\(STADIUM2\)import\('@\/lib\/town\/stadium2\/storeFronts'\)/);
- assert.match(t,/\{ready&&!failed&&STADIUM2&&<S2StoreHud\/>\}/);
+ assert.ok(!/stadium2\/StoreHud/.test(t),'stadium-merge2: the HUD is mounted by the lazy chunk (mount.ts s2Stores), not by Town');
+ assert.ok(!/s2DemoOn/.test(t));assert.match(read('lib/town/stadium2/mount.ts'),/mounts:m\.contractMounts\(\)/);assert.ok(!/s2_demo'\)/.test(t));
+ assert.match(t,/const s2Stores=S2G\(\)\?\.mod\?\.s2Stores\(\{scene,renderer,onOpen:\(\)=>resetInputs\(\)\}\)\?\?null;/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\/storeFronts'\)/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\.\/\.\.\/\.\.\/components\/stadium2\/StoreHud'\)/);
+ 
  assert.match(read('lib/lagSwitches.ts'),/'primeorder',\/\*[^*]*\*\/'stadium2',\]/);
 });
 ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked program; the anchor contract is documented',()=>{
@@ -68,7 +68,7 @@ ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked pr
 ok('the store panel / HUD / fronts are reached only from Town (never from site / marketing code); contract mounts sit on the LAYOUT-CONTRACT bands',()=>{
  const walk=d=>fs.readdirSync(path.join(ROOT,d),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(['node_modules','.next'].some(x=>e.name.startsWith(x))?[]:walk(path.join(d,e.name))):/\.(tsx?|mjs|cjs|js)$/.test(e.name)?[path.join(d,e.name)]:[]);
  const users=['app','components','lib'].flatMap(walk).filter(f=>!f.includes('stadium2')&&/stadium2\/(StoreHud|StorePanel|storeFronts|storeCatalog|itemArt|storePanelState)/.test(read(f)));
- assert.deepEqual(users,['components/Town.tsx']);
+ assert.deepEqual(users,[]);/* stadium-merge2: only the bowl's lazy chunk (lib/town/stadium2/mount.ts s2Stores) reaches them; Town calls s2Stores */
  const s=read('lib/town/stadium2/storeFronts.ts');assert.match(s,/x:-177\.5,y:4\.2,z:-73\.5,yaw:Math\.PI\}/);assert.match(s,/x:-177\.5,y:4\.2,z:-33\.5,yaw:0\}/);
  assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);
  {const mt=read('lib/town/stadium2/mount.ts');/* stadium-join: the fronts are solid: mount.ts S2_STORE_BOXES = each contract mount's 7 x 0.6 m body behind its face */

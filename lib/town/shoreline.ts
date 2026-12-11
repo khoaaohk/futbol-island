@@ -10,7 +10,7 @@ const anchors0=[[-190,-222],[-72,-228],[80,-243],[209,-218],[239,-150],[246,-30]
 /* lag_stadium2 (Dec 10 2026, stadium-land; _recovery-nov20/stadium/LAYOUT-CONTRACT.md): the west extension's headland replaces the four
  * west anchors (stadium2Land.ts S2_COAST_WEST; the coast x at z -50 goes -331.8 -> -421.4); everything that follows the coast (sand,
  * lawn, onIsland, the maps, the west terrace's natural ground) follows. Switch off: s2Land() is null and the table is today's. */
-const S2=(globalThis as {__fiStadium2Land?:S2Land|null}).__fiStadium2Land??null/* stadium2Gate.ts s2Land(), read inline: no runtime import */,anchors=S2?[...anchors0.slice(0,19),...S2.S2_COAST_WEST.map(p=>[p[0],p[1]])]:anchors0;
+const S2=(globalThis as {__fiStadium2Land?:S2Land|null}).__fiStadium2Land??null/* stadium2Gate.ts s2Land(), read inline: no runtime import */,anchors=S2?.s2Coast(anchors0)??anchors0;
 export const ISLAND_SHORE: {x:number;z:number}[]=[];
 for(let i=0;i<anchors.length;i++)for(let j=0;j<8;j++){
  const t=j/8,p0=anchors[(i+anchors.length-1)%anchors.length],p1=anchors[i],p2=anchors[(i+1)%anchors.length],p3=anchors[(i+2)%anchors.length];

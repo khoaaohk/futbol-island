@@ -24,7 +24,9 @@ import {installStadium2Flight} from './flight';
 import {parkStadium2Cast} from './cast';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
-export {s2Landscape__steps} from './landscapeBuild';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
+import {mountStoreFronts,contractMounts} from './storeFronts';
+import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
+import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';
 
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// the chunk batch's baked light (as the old roofs: undersides, tops, sides)
@@ -153,7 +155,7 @@ export const S2_PREP_RADIUS=300;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
  if(typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount()};// headless probes (switch on only)
  return {view:m.view,prepAsk:(why:string)=>{all=why;},
-  prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>{const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
+  prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>{const cx=S2_STADIUM.x,cz=S2_STADIUM.z;/* stadium-merge2: the centre is ours (Town passes none: first-frame JS) */const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
    if(!all&&Math.hypot(px-cx,pz-cz)>=S2_PREP_RADIUS)return;const why=all??'near',R=r as T.WebGLRenderer,C=c as T.Camera,S=sc as T.Scene;
    if(all==='map'){while(!m.prepareStep(R,C,S)){/* all now, behind the travel pill */}all=null;}else m.prepareStep(R,C,S);/* stadium-join: the land's train approach ('land-outside') is paced: one step a frame until done */const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}};}
 
@@ -196,3 +198,22 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;
   beacon('s2v:'+(v==='inside'?'in':v==='outside'?'out':v)+' r'+(mem?Math.round(mem.usedJSHeapSize/1048576):'?')+' p?');beacon('s2m:g'+(info?info.memory.geometries:'?')+' t'+(info?info.memory.textures:'?')+' x1');};
  m.onView(v=>{s2Lines(v);setTimeout(()=>{if(m.view()===v)s2Lines(v);},10000);});}
+
+/** stadium-merge2 (Dec 11 2026, first-load JS): Town's ONE store hook (`S2RT.mod.s2Stores`): the two shop fronts (S2 storeFronts) and
+ *  their HUD / panel (components/stadium2/StoreHud, its own small chunk, rendered into its own root on the page: Town carries no
+ *  `dynamic()` or import for it). dispose() removes both. */
+export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=>void}){let s:StoreFronts|null=null,gone=false,un:(()=>void)|null=null;
+ if(typeof window!=='undefined'){/* the fronts' own small chunk (storeFronts.ts is not loadable by the Node tools that load this file) */
+  void import('./storeFronts').then(m=>{if(gone)return;s=m.mountStoreFronts({...o,mounts:m.contractMounts()});(window as unknown as {__s2?:unknown}).__s2=s;}).catch(()=>{/* no shops */});
+  void Promise.all([import('../../../components/stadium2/StoreHud'),import('react'),import('react-dom/client')]).then(([H,R,D])=>{if(gone)return;
+   const el=document.createElement('div');el.setAttribute('data-s2-hud','');document.body.appendChild(el);const root=D.createRoot(el);root.render(R.createElement(H.default));
+   un=()=>{root.unmount();el.remove();};}).catch(()=>{/* no panel: the fronts still stand */});}
+ return {update:(a:StoreFrontsUpdate)=>s?s.update(a):null,dispose(){gone=true;try{un?.();}catch{/* unmounting never stops the dispose */}un=null;s?.dispose();s=null;}};}
+/** stadium-merge2: the land's residency policy (lib/town/stadium2Area.ts) rides in this chunk; prebuiltIsland.ts hands the deps in. */
+export const s2Area=(d:S2AreaDeps)=>installStadium2Area(S2Land,d);
+/** stadium-merge2 (first-load JS): world.ts's whole old-bowl cut in one handle: begin (counts), mark (pitch-level keep marks, handed
+ *  to stadiumWorld as `mark`), at (after each builder part), cut (s2Cut + the land round the bowl). */
+export function s2Begin(town:T.Object3D,lists:unknown[][]){const n=()=>[town.children.length,...lists.map(l=>l.length)],at=[n()],keep:number[][]=[];
+ return {mark:()=>{keep.push(n());},at:()=>{at.push(n());},
+  *cut(gateSign:unknown,drop:unknown[][],lamps:T.Object3D,o:Omit<Parameters<typeof s2Landscape__steps>[0],'town'|'obstacles'|'surfaceAreas'>){
+   s2Cut(town,lists,at,keep,gateSign,drop,lamps);yield* s2Landscape__steps({...o,town,obstacles:lists[0],surfaceAreas:lists[2]} as Parameters<typeof s2Landscape__steps>[0]);}};}

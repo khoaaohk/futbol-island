@@ -1,36 +1,18 @@
-// stadium-S1 (Dec 10 2026): the stub that mounts the new two-deck stadium (lib/town/stadium2/) behind the DARK switch `lag_stadium2`
-// (lib/lagSwitches.ts; `&lag_stadium2=1`). Same pattern as welcomeLazy.ts: with the switch off (the default for every device) nothing
-// is fetched, nothing is built differently and every bridge returns null; with it on the chunk is fetched when this file is evaluated
-// (long before the island's build reaches the stadium step, which waits for it in a sliced build).
-// stadium-S1c (bundle budget): this file is FIRST-FRAME JS: only the loader and thin bridges live here. The view state, F1 counters,
-// warm steps, spot guard, `&s1_platform=1` and the mount into the world are in the lazy chunk (stadium2/mount.ts s2World).
-import {stadiumView} from './stadium2Gate';
+// stadium-S1 (Dec 10 2026) / stadium-merge2 (Dec 11 2026, first-load JS): the new two-deck stadium's bridges. NOT first-frame JS any
+// more: only the lazy chunk (stadium2/mount, flight) and Node tools (bake, headless gates) import this file. The slots live on the land
+// module's object (stadium2Land.ts S2RT), which first-frame readers reach INLINE through the one handed-over global `__fiStadium2Land`
+// (world.ts, Town.tsx, stadiumFlight.ts, stadiumSit.ts, prebuiltIsland.ts): with the switch off nothing is handed over, every read is
+// undefined and every reader keeps today's path.
+import {S2RT,type S2Runtime} from './stadium2Land';
 type S2=typeof import('./stadium2/mount');
-let mod:S2|null=null,load:Promise<S2|null>|null=null,settled=false;
-/** True when the new stadium is asked for (default: false). Readers elsewhere use westParkLayout STADIUM2 (the same answer, read once). */
-function stadium2On():boolean{return !!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land;}/* stadium-join: ONE switch: on = the land's numbers were handed over (stadium2Gate stadium2On + a switch-on bake: gameLoader) */
-function start():Promise<S2|null>{if(!load)load=!stadium2On()?Promise.resolve(null):import('./stadium2/mount').then(m=>{mod=m;return m;},()=>null);return load;}
-if(typeof window!=='undefined'&&typeof document!=='undefined'&&stadium2On())void start();
-/** The chunk once it is here (null: switch off, still loading, or failed). */
-export const stadium2Mod=():S2|null=>mod;
-/** stadium-join: Node tools (bake, headless gates) hand the chunk in synchronously before the island builds. */
-export function setStadium2Mod(m:S2|null){mod=m;load=Promise.resolve(m);settled=true;}
-/** True while the switch is on and the chunk has not landed or failed yet. */
-export function stadium2Loading():boolean{if(!stadium2On()||settled)return false;void start().then(()=>{settled=true;});return !mod;}
-/** The mounted bowl's bridges for first-frame readers (crowd gate F7, updater gates F1, warm steps F8). null = switch off / not mounted.
- *  Set by the lazy chunk (stadium2/mount.ts s2World) when the new bowl is mounted. */
-type S2View='away'|'outside'|'inside'|'air';
-export type S2Mounted={view:()=>S2View;prepAsk:(why:string)=>void;
- prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>void};
-let mounted:S2Mounted|null=null;
-export function setStadium2Mounted(m:S2Mounted|null){mounted=m;}
-export const stadium2View=():S2View|null=>mounted?stadiumView():null;/* stadium-join: the ONE view state lives in stadium2Gate.ts (the mount sets it) */
-/** F8: `prepareStadium(why)` (travel map) asks for every warm step on the next tick; s2PrepareTick (every frame) does one near the bowl. */
-export function prepareStadium(why:string){if(mounted)mounted.prepAsk(why);}
-export function s2PrepareTick(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void){if(mounted)mounted.prepTick(r,c,s,px,pz,cx,cz,beacon);}
-/** stadium-S1b flight: the new bowl's solids + roof ceiling, handed in by the lazy chunk (stadium2/flight.ts installStadium2Flight) and
- *  read by stadiumFlight.ts (which must not be imported by the lazy chunk: it would leave Town's module scope, +0.5 KB gzip first-frame). */
-type S2Flight={solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number};
-let flight:S2Flight|null=null;
-export function setStadium2Flight(h:S2Flight|null){flight=h;}
-export const stadium2Flight=():S2Flight|null=>flight;
+export type S2Mounted=NonNullable<S2Runtime['hub']>;
+/** The chunk once it is here (null: switch off, or failed). */
+export const stadium2Mod=():S2|null=>S2RT.mod??null;
+/** Node tools (bake, headless gates) hand the chunk in synchronously before the island builds (the page: stadium2Land.s2Enter). */
+export function setStadium2Mod(m:S2|null){S2RT.mod=m;}
+/** The mounted bowl's bridges (crowd gate F7, updater gates F1, warm steps F8). Set by the lazy chunk when the new bowl is mounted. */
+export function setStadium2Mounted(m:S2Mounted|null){S2RT.hub=m;}
+export const stadium2Mounted=():S2Mounted|null=>S2RT.hub??null;
+/** stadium-S1b flight: the new bowl's solids + roof ceiling (read by stadiumFlight.ts). */
+export function setStadium2Flight(h:S2Runtime['flight']){S2RT.flight=h;}
+export const stadium2Flight=()=>S2RT.flight??null;

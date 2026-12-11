@@ -14,7 +14,8 @@ import type {TrickPose} from '../graphics/trickPose';
 import {STADIUM} from './westParkLayout';
 import {createStadiumCrowd,CROWD_RADIUS,STADPRE_SLICE_MS} from './stadiumCrowd';
 import {lagOn} from '../lagSwitches';
-import {stadium2View} from './stadium2Lazy';
+/** stadium-merge2: the new bowl's view (set by the lazy chunk on stadium2Land S2RT.hub; undefined with the switch off). Read inline: no runtime import. */
+const stadium2View=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land?.S2RT.hub?.view();
 import {beacon} from '../loadBeacon';
 import {createSitMachine,inGate,nearestSeat,seatView,followLook,portraitLook,PORTRAIT_FOV,sitDown,standUp,stepSit,stadiumSponsorLayout,GATE_ARCH_X,FOLLOW_RATE,type Seat} from './stadiumSeats';
 import {createStadiumFeed} from './stadiumFeed';

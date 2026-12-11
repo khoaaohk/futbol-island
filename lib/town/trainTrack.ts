@@ -287,7 +287,7 @@ export const TRAIN_STATIONS:readonly TrainStation[]=[
  // Nov 24 2026 (owner: "move the train station on the north beach side more to the center of the main island and not near the kit
  // shop"): the middle of North Beach, above the 7v7 pitch, on the straight between the two beach crossings (was 170,-207 by the Kit Shop).
  station('north',1,'North','North Beach',15,-206,15,-170,"No. 1 is the goalkeeper's shirt"),
- S2?station('west',2,'West Beach','Drip FC Stadium',S2.S2_WEST_STATION.x,S2.S2_WEST_STATION.z,S2.S2_WEST_STATION.towardX,S2.S2_WEST_STATION.towardZ,'No. 2 is the right-back'):station('west',2,'West Beach','Drip FC Stadium',-305,-30,-260,-30,'No. 2 is the right-back'),
+ station('west',2,'West Beach','Drip FC Stadium',...(S2?.S2_WEST_STATION_ARGS??[-305,-30,-260,-30]),'No. 2 is the right-back'),/* stadium-merge2: lag_stadium2's West station = stadium2Land S2_WEST_STATION */
  station('south',3,'South','Museum',160,223,160,185,'No. 3 is the left-back'),
  station('summit',4,'Summit Isle','Summit 5s',512,202,498,188,'No. 4: a centre-back or holding midfielder'),
  station('cay',5,'Coral Cay','Hostel · Farm',588,-72,591,-100,'No. 5 is a centre-back'),
@@ -298,7 +298,7 @@ export type TrainCrossing={id:string;s:number;width:number;ped?:boolean;/** a fo
  *  table, up to 1 m off the path; the deck and the machine centre on c.s). */
 const sOn0=(x:number,z:number)=>trackNearest(x,z)?.s??sNear(x,z);
 /** stadium2: the crossings on the re-laid west side move with it (stadium2Land.ts S2_CROSSINGS, by id: the first argument's id below). */
-const sOn=(x:number,z:number,id?:string)=>{const m=id&&S2?S2.S2_CROSSINGS[id]:undefined;return m?sOn0(m[0],m[1]):sOn0(x,z);};
+const sOn=(x:number,z:number,id?:string)=>sOn0(...(S2&&id&&S2.S2_CROSSINGS[id]||[x,z]) as [number,number]);
 export const TRAIN_CROSSINGS:readonly TrainCrossing[]=[
  {id:'north-beach-west',s:sOn(-45,-205),width:3.4,ped:true},
  {id:'north-beach-east',s:sOn(80,-207),width:3.4,ped:true},

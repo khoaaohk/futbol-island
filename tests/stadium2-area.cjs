@@ -25,7 +25,7 @@ function run(){
   {performance:perf,setInterval:undefined,requestAnimationFrame:undefined,document:undefined,setTimeout:fakeTimeout});
  const G=tsLoad('lib/town/stadium2Gate.ts',{});
  const S2A=tsLoad('lib/town/stadium2Area.ts',{'./areaResidency':R,'./stadium2Gate':G,'./areaPacks':A,'../loadBeacon':{beacon:s=>beacons.push(String(s))}},{performance:perf});
- S2A.setS2AreaDeps({areaPolicy:R.areaPolicy,areaViewer:R.areaViewer,packDistance:A.packDistance,KEEP_R:A.KEEP_R,FILL_R:A.FILL_R,beacon:s=>beacons.push(String(s))});/* stadium-join: deps come in from prebuiltIsland.ts */
+ S2A.setS2AreaDeps({areaStats:R.areaStats,areaPolicy:R.areaPolicy,areaViewer:R.areaViewer,packDistance:A.packDistance,KEEP_R:A.KEEP_R,FILL_R:A.FILL_R,beacon:s=>beacons.push(String(s))});/* stadium-join: deps come in from prebuiltIsland.ts */
  const spheres=new Map(meta.map(c=>[c.key,c.sphere])),filled=new Set();let fillsThisTick=0,maxFillTick=0;
  const api={spheres,filled:k=>filled.has(k),fill:c=>{if(filled.has(c.key))return -1;filled.add(c.key);fillsThisTick++;return 1000;},flush:()=>{},release:k=>{if(!filled.has(k))return 0;filled.delete(k);return (raw.packs.find(p=>p.chunks.includes(k))?.arr??0)/Math.max(1,raw.packs.find(p=>p.chunks.includes(k))?.chunks.length??1);}};
  const glob=raw.packs.filter(p=>p.area==='global').map(p=>p.id),arr=new Set([...raw.arrival.spawn.packs,...glob]);
@@ -85,8 +85,8 @@ function run(){
   s.G.setStadiumPrepare(null);s.S2A.stadium2TravelPrepare('stadium');/* guarded: no S1 prepare registered = nothing happens */});
  await ok('wiring: prebuiltIsland installs it lazily only with the numbers; Town prepares on the map choice and pauses the shore foam inside; world pauses the trains\' visuals inside',()=>{
   const r=p=>fs.readFileSync(path.join(base,p),'utf8');
-  assert.match(r('lib/town/prebuiltIsland.ts'),/if\(L2\)void import\('\.\/stadium2Area'\)\.then\(A=>\{A\.installStadium2Area\(L2,\{areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,beacon\}\);\}/);/* stadium-fix1: the join hands the deps in (the pin had not followed) */
-  assert.match(r('components/Town.tsx'),/if\(to==='stadium'\|\|to==='station-west'\)prepareStadium\('map'\);/);/* stadium-fix1: the join kept S1's prepareStadium('map') (it reaches the land's prepare through setStadiumPrepare) */
+  assert.match(r('lib/town/prebuiltIsland.ts'),/__fiStadium2Land\?\.S2RT\.mod\?\.s2Area\(\{areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,beacon,areaStats\}\)/);assert.match(r('lib/town/stadium2/mount.ts'),/export const s2Area=\(d:S2AreaDeps\)=>installStadium2Area\(S2Land,d\)/);/* stadium-merge2: the deps go in through the bowl's chunk (no import() of its own in first-load) */
+  assert.match(r('components/Town.tsx'),/if\(to==='stadium'\|\|to==='station-west'\)S2G\(\)\?\.hub\?\.prepAsk\('map'\);/);/* stadium-fix1: the join kept S1's prepareStadium('map') (it reaches the land's prepare through setStadiumPrepare) */
   assert.match(r('components/Town.tsx'),/shoreFoam\.update\(active&&stadiumView\(\)!=='inside'\?dt:0/);
   assert.match(r('lib/town/world.ts'),/if\(s2F1Step\(\)\)return;train\?\.update\(camera\)/);/* stadium-fix1: the join's ONE inside gate (mount.ts f1Setup) */});
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-area: all ok');process.exit(failed?1:0);

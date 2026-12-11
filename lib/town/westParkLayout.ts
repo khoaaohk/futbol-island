@@ -132,7 +132,7 @@ export const PARK_TRAILS:readonly Trail[]=[
  {id:'south-west',curve:[[-205,60],[-205,88],[-242,94],[-261,119]],from:'ring',to:'beach'},
  // lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves West station 98 m west (stadium2Land.ts): the trail runs from the ring
  // walk over the wider terrace to the new station stair's top (S2_STAIR_Z, x -383), not to the old beach (now inland).
- {id:'west',curve:S2W?[[-275,-30],[-310,-30],[-350,S2W.S2_STAIR_Z],[-383,S2W.S2_STAIR_Z]]:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:S2W?'stair':'beach'},
+ {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach',...S2W?.S2_WEST_TRAIL}/* stadium-merge2: lag_stadium2's west trail = stadium2Land S2_WEST_TRAIL */,
  {id:'north-east',curve:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
  {id:'south-east',curve:T_SOUTH_EAST,from:'plaza',to:'beach'},
  // The pond walk: off the south-east trail to the pond's east rim (its benches and sign).
@@ -177,7 +177,7 @@ export const trailLegs=(t:Trail):readonly Curve[]=>elevationOn()&&t.id==='west'&
 /** A trail as drawn, mapped and walked: its legs' points end to end (one point every ~1.2 m). */
 export const trailPoints=(t:Trail):P[]=>{const pts=trailLegs(t).flatMap((c,i)=>i?pathPoints(c).slice(1):pathPoints(c));
  /* stadium-join (lag_stadium2): no trail runs through the new bowl (the old ring walk is gone): each ends at the stadium's wall */
- return S2W?pts.filter(p=>!(Math.abs(p[0]-STADIUM.x)<STADIUM.bowlW/2+2&&Math.abs(p[1]-STADIUM.z)<STADIUM.bowlL/2+2)):pts;};
+ return S2W?.s2TrailCut(pts)??pts;};
 /** The ring as a closed polyline (first point repeated last), 16 points per rounded corner. */
 export const ringPoints=()=>{const {x,z,w,d,r}=BOWL_RING,a=w/2-r,b=d/2-r,pts:P[]=[];
  for(const [cx,cz,a0] of [[a,b,0],[-a,b,Math.PI/2],[-a,-b,Math.PI],[a,-b,Math.PI*1.5]] as const)for(let i=0;i<=16;i++){const t=a0+i/16*Math.PI/2;pts.push([x+cx+Math.cos(t)*r,z+cz+Math.sin(t)*r]);}

@@ -176,13 +176,7 @@ export const LONG_BALL_BEACH:BeachDef={id:'long-ball-beach',density:{scatter:.5,
 /** lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves the West Beach coast ~90.5 m west (x at z -50: -331.8 -> -421.4,
  *  at z 0: -330.8 -> -421.7; stadium2Land.ts S2_SEA.beachScatter): Golden Goal Beach moves with it, whole (rows, lamps, scatter, edge,
  *  clear band). Switch off: the definition above, untouched. */
-const S2B=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
-const shiftBeach=(b:BeachDef,dx:number):BeachDef=>({...b,clear:b.clear&&((x:number,z:number)=>b.clear!(x-dx,z)),
- rows:b.rows.map(r=>{const c=[...r] as unknown as unknown[];c[1]=(c[1] as number)+dx;return c as unknown as BeachRow;}),
- lamps:b.lamps?.map(l=>{const c=[...l] as unknown as unknown[];c[1]=(c[1] as number)+dx;return c as unknown as NonNullable<BeachDef['lamps']>[number];}),
- scatter:b.scatter&&{...b.scatter,box:[b.scatter.box[0]+dx,b.scatter.box[1],b.scatter.box[2]+dx,b.scatter.box[3]]},
- edge:b.edge&&{...b.edge,line:b.edge.line.map(([x,z])=>[x+dx,z] as [number,number]),skip:b.edge.skip&&((x:number,z:number)=>b.edge!.skip!(x-dx,z))}});
-export const COMIC_BEACHES:readonly BeachDef[]=[NUTMEG_COVE,KICK_ABOUT_SANDS,S2B?shiftBeach(GOLDEN_GOAL_BEACH,S2B.S2_SEA.beachScatter[0]-GOLDEN_GOAL_BEACH.scatter!.box[0]):GOLDEN_GOAL_BEACH,LONG_BALL_BEACH];
+export const COMIC_BEACHES:readonly BeachDef[]=[NUTMEG_COVE,KICK_ABOUT_SANDS,(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land?.s2Beach(GOLDEN_GOAL_BEACH)??GOLDEN_GOAL_BEACH/* stadium-merge2: the move lives in the lazy land chunk */,LONG_BALL_BEACH];
 
 /** Draws the beach signs atlas (our own names and wording; the rules teach how to play together). */
 export function drawBeachSigns(ctx:CanvasRenderingContext2D){const A=BEACH_ATLAS,W=BEACH_WORDS;

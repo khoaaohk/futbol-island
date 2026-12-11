@@ -1,4 +1,3 @@
-import {STADIUM2} from './westParkLayout';
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Matchday dressing for the comic look (Nov 28 2026): the DRIP FC Stadium approach, dressed BY DATA with the matchday kit
@@ -76,8 +75,7 @@ export type MatchdayLine=readonly [kind:'bunting'|'bulbs',x0:number,z0:number,x1
 /** stadium-S1b (lag_stadium2; owner ruling Dec 10): the old gate's dress (crest, legends wall, totem, stripes, record, way arrows, bins,
  *  pots, stalls by the old gate) and the west steps / west wall rows (inside the new bowl) are RETIRED with the switch on: every row
  *  west of x -124 (the forecourt starts at -130; the plaza's east arrival end, x >= -124, stays). Switch off: every row. */
-export const MATCHDAY_S2_WEST_X=-124;
-export const matchdayKept=(x:number)=>!STADIUM2||x>=MATCHDAY_S2_WEST_X;
+/* stadium-merge2: the retired rows (x < -124) are dropped by stadium2Land.s2Matchday (lazy) */
 export const MATCHDAY_TIER:Record<MatchdayKitName,number>={arch:.15,crest:.15,mast:.15,lamp:.15,welcome:.15,mural:.15,windows:.15,legends:.15,totem:.15,wagon:.15,stall:.15,booth:.15,wallLamp:.15,turnstile:.15,
  westMural:.15,players:.15,door:.15,hut:.15,ballstore:.15,station:.15,lampHung:.15,block:.3,ivy:.3,bed:.3,fence:.3,gravel:.3,posterHung:.4,barrow:.4,marker:.4,cones:.4,post:.4,
  tree:.3,flag:.3,pledge:.3,tactics:.3,record:.3,sizes:.3,way:.3,plate:.3,poster:.4,firstaid:.4,facepaint:.4,programme:.4,queue:.4,bikes:.6,bin:.6,pot:.6,bollard:.6,lostballs:.6,pipe:.6,stripes:.6};
@@ -189,9 +187,7 @@ export const WEST_WALL:MatchdayDef={id:'west-wall',density:.7,floor:0,wallY:.75,
 /** lag_stadium2 (Dec 10 2026, stadium-land; LAYOUT-CONTRACT.md): West station's stair moved with the line ((-285,-18.5) -> (-383,-42)):
  *  the stair-top dressing moves with it; the west wall's bay-by-bay dressing was laid out for the old wall (x -289) and the old station
  *  house, so it is left off the new wall (a plain wall) until the stadium's dressing pass. Switch off: the three sets above. */
-const S2D=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land??null;
-const shiftDef=(d:MatchdayDef,dx:number,dz:number):MatchdayDef=>({...d,box:[d.box[0]+dx,d.box[1]+dx,d.box[2]+dz,d.box[3]+dz],rows:d.rows.map(r=>{const c=[...r] as unknown as unknown[];c[1]=(c[1] as number)+dx;c[2]=(c[2] as number)+dz;return c as unknown as MatchdayRow;})});
-export const COMIC_MATCHDAY:readonly MatchdayDef[]=S2D?[STADIUM_APPROACH,shiftDef(WEST_STEPS,-98,S2D.S2_STAIR_Z+18.5)]:[STADIUM_APPROACH,WEST_STEPS,WEST_WALL];
+export const COMIC_MATCHDAY:readonly MatchdayDef[]=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land?.s2Matchday(STADIUM_APPROACH,WEST_STEPS)??[STADIUM_APPROACH,WEST_STEPS,WEST_WALL];
 
 /** Draws the matchday signs atlas (our own wording; the signs teach). Canvas calls kept to the plain 2D set. */
 export function drawMatchdaySigns(ctx:CanvasRenderingContext2D){const A=M.MATCH_ATLAS,W=MATCHDAY_WORDS,TEAL=C.teal,GOLD=C.gold,CREAM='#fdfaf0',INK='#2c2433',RED=C.red;
@@ -252,7 +248,7 @@ export function dressMatchday(t:BeachTools,d:MatchdayDef,sign:{material:T.Materi
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=M.MATCH_ATLAS[q.r],A=M.MATCH_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    qt.note(quads.length);quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(MATCHDAY_TIER[row[0]]<=density&&matchdayKept(row[1])){rows++;const hung=d.wallY!==undefined&&MATCHDAY_HUNG.has(row[0]);dressReact(t,MATCHDAY_REACT[row[0]],()=>drop(matchdayProp(row),row[1],hung?d.wallY!-lift(row[1],row[2]):floorAt(d,row[1]),row[2],row[3]??0,MATCHDAY_FAR_FADE.has(row[0]),MATCHDAY_NO_SHADOW.has(row[0]),hung));}
+ for(const row of d.rows)if(MATCHDAY_TIER[row[0]]<=density){rows++;const hung=d.wallY!==undefined&&MATCHDAY_HUNG.has(row[0]);dressReact(t,MATCHDAY_REACT[row[0]],()=>drop(matchdayProp(row),row[1],hung?d.wallY!-lift(row[1],row[2]):floorAt(d,row[1]),row[2],row[3]??0,MATCHDAY_FAR_FADE.has(row[0]),MATCHDAY_NO_SHADOW.has(row[0]),hung));}
  if(density>=MATCHDAY_LINES_TIER)for(const [kind,x0,z0,x1,z1,y,set=0] of d.lines??[]){const f0=floorAt(d,x0),to=[x1-x0,lift(x1,z1)+floorAt(d,x1)-lift(x0,z0)-f0,z1-z0] as const,s=seedAt(x0+x1,z0+z1);
   drop(shared(kind==='bunting'?Z.buntingLine(s,to,.42,set):Z.bulbString(s,to,.38,y,set===0)),x0,f0+y,z0,0);}
  let signs:T.Mesh|null=null;
