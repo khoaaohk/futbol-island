@@ -49,6 +49,10 @@ for(const sp of [20,40]){
  for(const g of [[-F.ew.wall,-79.25],[F.ew.wall,-79.25],[-F.ew.wall,79.25],[F.ew.wall,79.25]]){const gx=C.x+g[0],gz=C.z+g[1],ox=Math.sign(g[0]),oz=Math.sign(g[1]);
   fly(gx+ox*far,gz+oz*far*.3,gx-ox*far,gz-oz*far*.3,sp,CRUISE,'corner gate '+g+'@'+sp);lines++;}}
 ok(lines===2*(16+6+4)&&minClear>=3,'cruise lines (20 m/s and the 40 m/s boost) clear the trusses by >= 3 m (min '+minClear.toFixed(2)+' on '+worst+')');
+// stadium-join (Dec 10 2026): the land's new West station (roof) and the re-laid west railway (embankment, posts) under the cruise:
+// measured on the joined world (scripts/island-world-load.cjs, switch on); the cruise (Town INITIAL_FLIGHT_HEIGHT 28 m) clears both by >= 10 m.
+{const top=JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"const T=require(process.argv[3]+'/node_modules/three');require(process.argv[1]).loadIslandWorld(process.argv[3],{search:'?look=comic&lag_stadium2=1'}).then(e=>{e.scene.updateMatrixWorld(true);const B={station:[-410,-388,-75,-32],railWest:[-412,-395,-200,140]},top={station:0,railWest:0},v=new T.Vector3();e.scene.traverse(o=>{if(!o.isMesh||o.userData.s2Group)return;const p=o.geometry.getAttribute('position');if(!p)return;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);for(const k in B){const [x0,x1,z0,z1]=B[k];if(v.x>x0&&v.x<x1&&v.z>z0&&v.z<z1&&v.y<80&&v.y>top[k])top[k]=v.y;}}});process.stdout.write(JSON.stringify(top));})",path.join(base,'scripts/island-world-load.cjs'),'x',base],{maxBuffer:16<<20,encoding:'utf8'}));
+ ok(top.station>3&&top.station<18&&top.railWest>1&&top.railWest<18,'West station roof '+top.station.toFixed(1)+' m and west railway '+top.railWest.toFixed(1)+' m: the 28 m cruise clears both by >= 10 m');console.log('     station top '+top.station.toFixed(2)+' m, west rail top '+top.railWest.toFixed(2)+' m');}
 // 3. down into the bowl and out again
 for(const [px,pz] of [[0,0],[F.ew.inner-5,0],[-(F.ew.inner-5),0],[0,F.ns.inner-5],[0,-(F.ns.inner-5)]]){const x=C.x+px,z=C.z+pz;
  for(let h=40;h>=F.base;h-=.25){const q=inside(x,h,z,R,H);if(q)assert.fail('descent at '+px+','+pz+' meets '+q.kind+' at '+h);}
