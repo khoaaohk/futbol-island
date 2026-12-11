@@ -507,9 +507,19 @@ const SPRING_W=1.6,RISE_ACCEL=9,SINK_ACCEL=5,SETTLE_TAU=1.3,RISE_TAU=.3,BLEND_TA
 /** The height the flight holds over (x, z) at cruise height `cruise` when not moving (no look-ahead): `cruise` itself away from the
  *  island, else the smooth max of it and the envelope + FLIGHT_CLEARANCE (createSummitFlightLift's target). Grid reads only. */
 export function summitCruiseHeight(x:number,z:number,cruise:number){
- const B=SUMMIT_BOX,m=LIFT_RANGE;if(x<B.minX-m||x>B.maxX+m||z<B.minZ-m||z>B.maxZ+m)return cruise;
- return cruiseWant(summitEnvelope(x,z)+FLIGHT_CLEARANCE,cruise);
+ const B=SUMMIT_BOX,m=LIFT_RANGE;if(x<B.minX-m||x>B.maxX+m||z<B.minZ-m||z>B.maxZ+m){if(!TALL.length||tallFar(x,z))return cruise;return cruiseWant(tallNeed(x,z),cruise);}
+ return cruiseWant(envNeed(x,z),cruise);
 }
+/** stadium-S1b (owner Dec 10: "fly higher near the stadium or else we run into it"): other tall places the same lift climbs over.
+ *  `need(x, z)` = the feet height to hold there (its top + its own clearance), -Infinity where it does not matter. Empty by default
+ *  (switch off: the lift is byte-identical); stadiumFlight.ts adds the new bowl with lag_stadium2. */
+export type FlightTall={minX:number;maxX:number;minZ:number;maxZ:number;need:(x:number,z:number)=>number};
+const TALL:FlightTall[]=[];
+export function addFlightTall(t:FlightTall){TALL.push(t);}
+const tallFar=(x:number,z:number)=>{const m=LIFT_RANGE;for(const t of TALL)if(!(x<t.minX-m||x>t.maxX+m||z<t.minZ-m||z>t.maxZ+m))return false;return true;};
+const tallNeed=(x:number,z:number)=>{let n=-Infinity;for(const t of TALL)if(x>=t.minX&&x<=t.maxX&&z>=t.minZ&&z<=t.maxZ)n=Math.max(n,t.need(x,z));return n;};
+const envNeed=(x:number,z:number)=>{if(!TALL.length)return summitEnvelope(x,z)+FLIGHT_CLEARANCE;const B=SUMMIT_BOX,m=LIFT_RANGE,inS=!(x<B.minX-m||x>B.maxX+m||z<B.minZ-m||z>B.maxZ+m);
+ return Math.max(inS?summitEnvelope(x,z)+FLIGHT_CLEARANCE:-Infinity,tallNeed(x,z));};
 const cruiseWant=(need:number,base:number)=>{const gap=Math.max(0,8-Math.abs(need-base))/8;return Math.max(base,need)+gap*gap*2;};// a smooth max (exact 8 m either side): the climb eases in
 export function createSummitFlightLift(){
  let y=NaN,v=0,acc=0,pre=NaN,target=NaN,prevBase=NaN,lookX=0,lookZ=0,floorHits=0;
@@ -517,15 +527,15 @@ export function createSummitFlightLift(){
  return {get lift(){return Number.isFinite(y)&&Number.isFinite(prevBase)?y-prevBase:0;},get floorHits(){return floorHits;},get speed(){return v;},
   reset(){y=NaN;v=0;acc=0;pre=target=NaN;prevBase=NaN;lookX=lookZ=0;},
   update(x:number,z:number,vx:number,vz:number,base:number,dt:number,cruise=base){
-   const B=SUMMIT_BOX,m=LIFT_RANGE,far=x<B.minX-m||x>B.maxX+m||z<B.minZ-m||z>B.maxZ+m,fresh=!Number.isFinite(y);
+   const B=SUMMIT_BOX,m=LIFT_RANGE,far=(x<B.minX-m||x>B.maxX+m||z<B.minZ-m||z>B.maxZ+m)&&(!TALL.length||tallFar(x,z)),fresh=!Number.isFinite(y);
    if(fresh||far&&settled(base)){y=base;v=0;acc=0;pre=target=base;prevBase=base;lookX=vx;lookZ=vz;if(far)return 0;}
    const rising=base>prevBase+1e-6,baseRate=dt>0&&rising?(base-prevBase)/dt:0;prevBase=base;
    if(!(dt>0))return y-base;
    let want=cruise;
    // The look-ahead swings round with the flight's heading over ~0.3 s (a sudden turn toward the peak eases the climb in).
    const turn=1-Math.exp(-dt*LOOK_TURN);lookX+=(vx-lookX)*turn;lookZ+=(vz-lookZ)*turn;
-   if(!far){const sp=Math.hypot(lookX,lookZ),dx=sp>.5?lookX/sp:0,dz=sp>.5?lookZ/sp:0,reach=Math.min(sp,40);let need=summitEnvelope(x,z)+FLIGHT_CLEARANCE;
-    if(sp>.5)for(const t of LOOK_TIMES){const d=reach*t;need=Math.max(need,summitEnvelope(x+dx*d,z+dz*d)+FLIGHT_CLEARANCE-FLIGHT_CLIMB_GRADE*d);}
+   if(!far){const sp=Math.hypot(lookX,lookZ),dx=sp>.5?lookX/sp:0,dz=sp>.5?lookZ/sp:0,reach=Math.min(sp,40);let need=envNeed(x,z);
+    if(sp>.5)for(const t of LOOK_TIMES){const d=reach*t;need=Math.max(need,envNeed(x+dx*d,z+dz*d)-FLIGHT_CLIMB_GRADE*d);}
     want=cruiseWant(need,cruise);}
    want=Math.max(want,base);
    // Take-off: the cruise height eases up from the ground and the flight rides on it (never below the base), keeping the

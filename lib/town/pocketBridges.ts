@@ -3,11 +3,18 @@
 // world.ts is evaluated (the Game chunk, long before the build reaches the bridge step); a sliced build waits for it at that step
 // (world.ts), the prebuilt path gets the same rows from the baked gameplay pack anyway.
 import {POCKET_BRIDGES_SYNC} from './pocketBridgesSync';
+import {STADIUM2,STADIUM_OLD} from './westParkLayout';
+import {inS2Allowed} from './stadium2Land';
 export type PocketBridgeRows=readonly (readonly [number,number,number,number])[];
-let rows:PocketBridgeRows|null=POCKET_BRIDGES_SYNC;let pending:Promise<void>|null=null;let failed=false;
+/** stadium-S1b (lag_stadium2; INTEGRATION F7): the generated boxes that closed gaps between the OLD bowl's / old gate's colliders (removed
+ *  with the switch on) are dropped: inside the new stadium's allowed area or the old bowl's footprint + 6 m (41 of 383 on Dec 7's table).
+ *  The new bowl's own colliders leave no pocket (tests/stadium2-walk.cjs). Switch off: the table as generated. */
+export const s2BridgeDropped=(x:number,z:number)=>STADIUM2&&(inS2Allowed(x,z)||Math.abs(x-STADIUM_OLD.x)<STADIUM_OLD.bowlW/2+6&&Math.abs(z-STADIUM_OLD.z)<STADIUM_OLD.bowlL/2+6);
+const s2Rows=(r:PocketBridgeRows|null):PocketBridgeRows|null=>r&&STADIUM2?r.filter(b=>!s2BridgeDropped(b[0],b[1])):r;
+let rows:PocketBridgeRows|null=s2Rows(POCKET_BRIDGES_SYNC);let pending:Promise<void>|null=null;let failed=false;
 /** Starts the lazy load once (no-op in Node, where the rows are already here). */
 export function startPocketBridges():void{if(rows||pending)return;
- pending=import('./pocketBridges.data').then(m=>{rows=m.POCKET_BRIDGES;},()=>{failed=true;});}
+ pending=import('./pocketBridges.data').then(m=>{rows=s2Rows(m.POCKET_BRIDGES);},()=>{failed=true;});}
 export const pocketBridgesNow=():PocketBridgeRows|null=>rows;
 export const pocketBridgesFailed=():boolean=>failed;
 /** world.ts: the longest a sliced build waits at the bridge step (then it goes on without them and says so). */

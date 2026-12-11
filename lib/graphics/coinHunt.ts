@@ -1,7 +1,7 @@
 import {createCoinEffects} from './coinEffects';
 import type {Obstacle} from '../town/simulation';
 import * as T from 'three';
-import {COIN_QUEST,wallAxis,type CoinSpot} from '../town/coinQuest';
+import {COIN_QUEST,coinSpotPlaced,wallAxis,type CoinSpot} from '../town/coinQuest';
 import {CORAL_CAY_BALL_IDS} from '../town/coralCayBalls';
 /** Coral Cay parcels (Sep 29 2026) stay out of the shadow pass: 15 more casters for small boxes far from the main island (heat). */
 const CORAL_CAY_IDS=new Set(CORAL_CAY_BALL_IDS);
@@ -43,7 +43,7 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
  const phi=(1+Math.sqrt(5))/2;
  for(const a of [-1,1])for(const b of [-1,1])for(const raw of [[0,a,b*phi],[a,b*phi,0],[a*phi,0,b]]){const n=new T.Vector3(...raw).normalize();const patch=mesh(targetDisc,6,ballTemplate,n.x*.339,n.y*.339,n.z*.339,.82,.82,.82);patch.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),n);}
  const ballGeometry=pack(ballTemplate)!;
- const entries=COIN_QUEST.map(original=>{const spot={...original};
+ const entries=COIN_QUEST.filter(s=>coinSpotPlaced(s.id)).map(original=>{const spot={...original};
   const group=new T.Group();group.name='coin-spot-'+spot.id;group.position.set(spot.x,spot.y,spot.z);root.add(group);
   const parcel=new T.Group();group.add(parcel);
   if(spot.wall){
@@ -129,7 +129,7 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
  const RING_ENTER=4.5,RING_KEEP=6,RING_LINGER=.8,LAND_RADIUS=3.5;let lock:typeof entries[number]|null=null,lingering=0;
  const marker=new T.Mesh(new T.TorusGeometry(1.1,.07,5,28),materials[1]);marker.rotation.x=-Math.PI/2;root.add(marker);marker.visible=false;
  const stats={reveals:0,collections:0,animated:0};
- const colliders=COIN_QUEST.filter(s=>!s.parachute&&!s.wall&&!s.ramp&&s.truck===undefined&&!s.manhole&&!s.loose&&!s.reveal).map(s=>({spot:s,box:{dynamic:true,x:s.x,z:s.z+(s.kind==='hidden'?.2:0),w:s.grass?2.6:s.kind==='hidden'?1.5:1.6,d:s.grass?2.6:s.kind==='hidden'?.8:1.3,floor:s.y,top:s.y+(s.grass?.14:s.kind==='landing'?.55:s.kind==='hidden'?.75:.9),noLanding:s.kind!=='landing'}}));
+ const colliders=COIN_QUEST.filter(s=>coinSpotPlaced(s.id)&&!s.parachute&&!s.wall&&!s.ramp&&s.truck===undefined&&!s.manhole&&!s.loose&&!s.reveal).map(s=>({spot:s,box:{dynamic:true,x:s.x,z:s.z+(s.kind==='hidden'?.2:0),w:s.grass?2.6:s.kind==='hidden'?1.5:1.6,d:s.grass?2.6:s.kind==='hidden'?.8:1.3,floor:s.y,top:s.y+(s.grass?.14:s.kind==='landing'?.55:s.kind==='hidden'?.75:.9),noLanding:s.kind!=='landing'}}));
  const dimensions=colliders.map(c=>({w:c.box.w,d:c.box.d,top:c.box.top}));
  function syncCollisions(){colliders.forEach((c,i)=>{const opened=(c.spot.kind==='hidden'?readCoinProgress().collected:readCoinProgress().revealed).includes(c.spot.id);c.box.w=opened?0:dimensions[i].w;c.box.d=opened?0:dimensions[i].d;c.box.top=opened?c.spot.y:dimensions[i].top;});}
  function connectCollisions(obstacles:Obstacle[],props:(Obstacle&{floor:number;top:number;noLanding?:boolean})[]){syncCollisions();for(const c of colliders){props.push(c.box);if(c.spot.y===0)obstacles.push(c.box);}}

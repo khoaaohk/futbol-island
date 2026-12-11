@@ -95,7 +95,10 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');if(!ctx||typeof ctx.fillRect!=='function')return null;
  const cellH=512/8;texts.forEach((t,i)=>{const partner=t==='Store partner',y=i*cellH;ctx.fillStyle=partner?'#2d6a6a':t.startsWith('STORE')?'#f4efe2':'#244d49';ctx.fillRect(0,y,512,cellH);
   ctx.fillStyle=partner?'#ffffff':t.startsWith('STORE')?'#244d49':'#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.round(cellH*.56)}px system-ui, sans-serif`;ctx.fillText(t,256,y+cellH/2,488);});
- const tex=releaseAfterUpload(new T.CanvasTexture(canvas));// MEMORY-RULES R6: the 512² canvas is not held after upload (a shipped KTX2 replaces it before default)tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;// M3: no mip generation on the device (seam: the shipped compressed atlas replaces this canvas, F9)textures?.push(tex);
+ const tex=releaseAfterUpload(new T.CanvasTexture(canvas));
+ // MEMORY-RULES R6: the 512² canvas is not held after upload (a shipped KTX2 replaces it before default).
+ // M3: no mip generation on the device (seam: the shipped compressed atlas replaces this canvas, F9). S1b: these settings sat inside the comment.
+ tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;textures?.push(tex);
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials?.push(mat);// = world.ts sign(): same program
  const geos=labels.map(l=>{const g=new T.PlaneGeometry(l.w,l.h),uv=g.getAttribute('uv'),i=texts.indexOf(l.text),v0=1-(i+1)/8,v1=1-i/8;
   for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});

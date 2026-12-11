@@ -1,0 +1,59 @@
+// stadium-S1b (Dec 10 2026; owner: "we also need to take into account when flying to fly higher near the stadium or else we run into
+// [it]"): the jetpack over the NEW bowl, switch ON (stadium2Land.forceStadium2(true) before any island module loads).
+//  1. pins: stadiumFlight.ts S2_FLIGHT = the layout's numbers (stadium2/layout.ts sideDepths, heights, footprint), STADIUM = contract centre;
+//  2. cruise at 28 m (Town INITIAL_FLIGHT_HEIGHT) in 16 directions through the centre, along the four sides (5 m outside the walls),
+//     the two diagonals and through each corner gate, at 20 m/s and 40 m/s (boost), 30 fps, Town's update order (the lift
+//     summitIsle.createSummitFlightLift, then the roof ceiling): the body never meets a new-bowl solid, the feet stay >= the top below
+//     + clearance over the stands, the camera (fixed offset +18, +23, +30) is never inside a solid, and the flight never stops;
+//  3. over the open roof hole a flyer may come down to the pitch (vertical descent at the centre, and at 5 m in front of each stand's
+//     lower deck) and take off again (Town's take-off to summitCruiseHeight, then flying out over each stand) with no contact.
+// Switch OFF stays as tests/stadium-flight-bump.cjs pins it (the lift registry is empty: summitIsle byte-identical).
+// usage: node tests/stadium2-flight.cjs
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),cache=new Map();
+function load(file){for(const c of [file,file+'.ts',file+'.tsx'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+ const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,
+  require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});
+ return m.exports;}
+const town=f=>path.join(base,'lib/town',f);
+const Land=load(town('stadium2Land'));Land.forceStadium2(true);
+const WP=load(town('westParkLayout')),FL=load(town('stadiumFlight')),SI=load(town('summitIsle')),L=load(town('stadium2/layout'));
+let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
+// 1. pins
+ok(WP.STADIUM2===true&&WP.STADIUM.x===Land.S2_STADIUM.x&&WP.STADIUM.z===Land.S2_STADIUM.z,'STADIUM switched to the contract centre');
+const P=L.s2Params(),F=FL.S2_FLIGHT;
+for(const [id,D] of [['east',F.ew],['north',F.ns]]){const s=L.sideById(id),d=L.sideDepths(s);
+ ok(D.inner===s.inner&&D.lowerBack===d.lowerBack&&D.upperFront===d.upperFront&&D.roofFront===d.roofFront&&D.wall===s.wall&&D.span===s.span,'S2_FLIGHT '+id+' = layout');}
+ok(F.base===P.baseY&&F.lowerTop===P.lower.rows*P.lower.rise&&F.soffit===P.upper.soffit&&F.trussTop===P.roof.trussTop&&F.roofUnder<=P.roof.y&&F.roofTop>=P.roof.y+P.roof.thick,'heights = layout');
+// 2. flights
+const solids=FL.stadiumFlightSolids(),R=FL.FLIGHT_BODY.r,H=FL.FLIGHT_BODY.h;
+ok(solids.length===16&&solids.every(q=>q.y1<=F.base+F.trussTop+1e-9),'16 new-bowl solids, none above the trusses');
+const inside=(x,y,z,r,h)=>solids.find(q=>y<q.y1&&y+h>q.y0&&Math.abs(x-q.x)<q.hw+r&&Math.abs(z-q.z)<q.hd+r);
+const C=WP.STADIUM,CRUISE=28,DT=1/30,CAM=[18,23,30];
+const standTop=(x,z)=>{const dx=Math.abs(x-C.x),dz=Math.abs(z-C.z);if(dx>F.ew.wall+R||dz>F.ns.wall+R)return -Infinity;if(dx<F.ew.roofFront-R&&dz<F.ns.roofFront-R)return -Infinity;return F.base+F.trussTop;};
+let minClear=Infinity,maxH=0,worst='';
+function fly(x0,z0,x1,z1,speed,h0=CRUISE,label=''){const lift=SI.createSummitFlightLift(),len=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/len,uz=(z1-z0)/len;
+ let x=x0,z=z0,h=h0,t=0;
+ for(let s=0;s<=len;s+=speed*DT){x=x0+ux*s;z=z0+uz*s;const was=h;h+=lift.update(x,z,ux*speed,uz*speed,h,DT,CRUISE);h=Math.min(h,Math.max(was,FL.roofCeiling(x,z,was)));t+=DT;
+  const q=inside(x,h,z,R,H);if(q)assert.fail(label+': body meets '+q.kind+' at '+x.toFixed(1)+','+z.toFixed(1)+' feet '+h.toFixed(2));
+  const cq=inside(x+CAM[0],h+CAM[1],z+CAM[2],.3,.01);if(cq)assert.fail(label+': camera inside '+cq.kind);
+  const top=standTop(x,z);if(top>-Infinity){const c=h-top;if(c<minClear){minClear=c;worst=label;}}maxH=Math.max(maxH,h);}
+ return {h,t};}
+const far=300;let lines=0;
+for(const sp of [20,40]){
+ for(let k=0;k<16;k++){const a=k/16*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);fly(C.x-dx*far,C.z-dz*far,C.x+dx*far,C.z+dz*far,sp,CRUISE,'dir'+k+'@'+sp);lines++;}
+ const ex=F.ew.wall+5,ez=F.ns.wall+5;
+ for(const [ax,az,bx,bz,l] of [[-ex,-far,-ex,far,'west side'],[ex,-far,ex,far,'east side'],[-far,-ez,far,-ez,'north side'],[-far,ez,far,ez,'south side'],
+  [-far,-far*1.24,far,far*1.24,'diag 1'],[-far,far*1.24,far,-far*1.24,'diag 2']]){fly(C.x+ax,C.z+az,C.x+bx,C.z+bz,sp,CRUISE,l+'@'+sp);lines++;}
+ for(const g of [[-F.ew.wall,-79.25],[F.ew.wall,-79.25],[-F.ew.wall,79.25],[F.ew.wall,79.25]]){const gx=C.x+g[0],gz=C.z+g[1],ox=Math.sign(g[0]),oz=Math.sign(g[1]);
+  fly(gx+ox*far,gz+oz*far*.3,gx-ox*far,gz-oz*far*.3,sp,CRUISE,'corner gate '+g+'@'+sp);lines++;}}
+ok(lines===2*(16+6+4)&&minClear>=3,'cruise lines (20 m/s and the 40 m/s boost) clear the trusses by >= 3 m (min '+minClear.toFixed(2)+' on '+worst+')');
+// 3. down into the bowl and out again
+for(const [px,pz] of [[0,0],[F.ew.inner-5,0],[-(F.ew.inner-5),0],[0,F.ns.inner-5],[0,-(F.ns.inner-5)]]){const x=C.x+px,z=C.z+pz;
+ for(let h=40;h>=F.base;h-=.25){const q=inside(x,h,z,R,H);if(q)assert.fail('descent at '+px+','+pz+' meets '+q.kind+' at '+h);}
+ // take-off from the pitch side: Town eases to summitCruiseHeight over 1.05 s, then flies at 20 m/s out over the nearest stand
+ const top=SI.summitCruiseHeight(x,z,CRUISE),g=F.base;let h=g;for(let t=0;t<=1.05;t+=DT){const u=Math.min(1,t/1.05);h=g+(top-g)*u*u*(3-2*u);const q=inside(x,h,z,R,H);if(q)assert.fail('take-off at '+px+','+pz+' meets '+q.kind);}
+ const out=px||pz?[Math.sign(px),Math.sign(pz)]:[1,0];fly(x,z,x+out[0]*250,z+out[1]*250,20,h,'out from '+px+','+pz);n++;}
+ok(maxH<F.base+F.trussTop+F.clear+12,'never soars: max feet '+maxH.toFixed(1)+' m');
+console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.trussTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');

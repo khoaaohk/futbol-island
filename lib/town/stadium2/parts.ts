@@ -23,7 +23,7 @@ const hash=(i:number)=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Mat
 
 function sideCuts(s:S2Side){return s.passages.map(p=>[p.a-p.half,p.a+p.half] as const);}
 
-export function s2Parts(opts:{platform?:boolean}={}):{parts:Part[];labels:LabelPart[]}{
+export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:Part[];labels:LabelPart[]}{
  const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[];let seq=0;
  const box=(group:Group,b:WBox,c:string,far=false,id?:string)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)parts.push({kind:'box',group,far,box:b,c,id});};
  for(const s of P.sides){const D=sideDepths(s),cuts=sideCuts(s),T=s.id as Group,inward=outYaw(s)+Math.PI;
@@ -31,7 +31,8 @@ export function s2Parts(opts:{platform?:boolean}={}):{parts:Part[];labels:LabelP
   // LOWER DECK (base): one stepped box per row and run, seat colours alternating; a crowd card on ~30% of the seats (drawn near only)
   for(let i=0;i<P.lower.rows;i++){const d0=s.inner+i*P.lower.rowDepth,d1=d0+P.lower.rowDepth;
    for(const [a0,a1] of run){box('inner',worldBox(s,d0,d1,a0,a1,0,lowerRowTop(i)),SEAT[i%2]);
-    for(let a=a0+.6;a<a1-.3;a+=1.2){if(hash(++seq)>.3)continue;const p=s2World(s,d0+.45,a,lowerRowTop(i));
+    // S1b: the lower deck's crowd is the island's crowd blocks (stadiumCrowd.ts on the switched seat table); `lowerCards` keeps the cards
+    if(opts.lowerCards)for(let a=a0+.6;a<a1-.3;a+=1.2){if(hash(++seq)>.3)continue;const p=s2World(s,d0+.45,a,lowerRowTop(i));
      parts.push({kind:'card',group:'inner',far:true,x:p.x,y:p.y+.36,z:p.z,w:.5,h:.72,yaw:inward,c:CROWD[Math.floor(hash(seq*7+3)*CROWD.length)]});}}}
   // MID CONCOURSE slab (base) over the ground concourse
   box('inner',worldBox(s,D.lowerBack,D.concourseBack,-s.span,s.span,P.concourse.top-P.concourse.thick,P.concourse.top),CONCRETE);

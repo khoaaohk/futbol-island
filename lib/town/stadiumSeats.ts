@@ -9,7 +9,7 @@
 // main gate: a ground-level gap from the plaza onto the pitch-level ring round the boards. The corners are open (pitch-side gaps).
 // Rows, treads and the concourse are walk surfaces (a box from the ground up to its height: nothing to fall through); the seats
 // are a grid computed on demand (no per-seat objects): nearestSeat() snaps to one, facing the pitch.
-import {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PLAZA_FLAG_X} from './westParkLayout';
+import {STADIUM,STADIUM2,STADIUM_GATE,STADIUM_PLAZA,PLAZA_FLAG_X} from './westParkLayout';
 import type {SponsorLayout,SponsorQuad} from '../stadium/sponsors/layout';
 import {STADIUM_BASE} from './westElevation';
 import {groundLift} from './elevation';
@@ -18,9 +18,11 @@ import {groundLift} from './elevation';
  *  stadiumWorld.ts builds in the stadium's own frame (world.ts `put` stands each piece on the terrace): it takes B off again. */
 const B=STADIUM_BASE;
 
-export const ROWS=10,ROW_DEPTH=1.3,RISE=.5,TREAD_RISE=.25,TREAD=.35,CONCOURSE=4,STAIR_WIDTH=3,AISLE_WIDTH=2.2,SEAT_PITCH=.6;
+// stadium-S1b (lag_stadium2, read at load): the new bowl's LOWER DECK (stadium2/layout.ts: 14 rows, 1 m deep, the same 0.5 m rise and the
+// same inner lines) carries the crowd, the seat table and the screen; switch off: today's numbers.
+export const ROWS=STADIUM2?14:10,ROW_DEPTH=STADIUM2?1:1.3,RISE=.5,TREAD_RISE=.25,TREAD=.35,CONCOURSE=4,STAIR_WIDTH=3,AISLE_WIDTH=2.2,SEAT_PITCH=.6;
 /** Seat centre from the row's front edge (m), and the sitter's root (BENCH.rootZ = .05 in front of the seat centre). */
-export const SEAT_DEPTH=.95,SEAT_ROOT=.9;
+export const SEAT_DEPTH=STADIUM2?.8:.95,SEAT_ROOT=STADIUM2?.6:.9;
 /** Seat top above its row (npcSeatPose BENCH.seatTop: the seated pose's bottom rests here). */
 export const SEAT_TOP=.64;
 export const rowHeight=(i:number)=>B+RISE*(i+1);
@@ -34,12 +36,19 @@ export type StandId='west'|'east'|'north'|'south';
  *  inner: centre to the front row (m); along: the stand's span across (local metres from the centre); aisles / stairs: centres. */
 export type StandDef={id:StandId;axis:'x'|'z';out:1|-1;inner:number;from:number;to:number;aisles:readonly number[];stairs:readonly number[];gap?:readonly [number,number];team:readonly [string,string];roof:boolean};
 const GATE=STADIUM_GATE.halfWidth;
-export const STANDS:readonly StandDef[]=[
+const STANDS_S2:readonly StandDef[]=[
+ {id:'west',axis:'x',out:-1,inner:40,from:-56,to:56,aisles:[-39,-13,13,39],stairs:[-26,26],gap:[-5,5],team:['#2f6fb5','#e9eef5'],roof:true},
+ {id:'east',axis:'x',out:1,inner:40,from:-56,to:56,aisles:[-39,-21,21,39],stairs:[-31,31],gap:[-GATE,GATE],team:['#d6453d','#f4f1e6'],roof:true},
+ {id:'north',axis:'z',out:-1,inner:57.5,from:-38,to:38,aisles:[-22,0,22],stairs:[-12,12],team:['#f2c230','#2f6fb5'],roof:false},
+ {id:'south',axis:'z',out:1,inner:57.5,from:-38,to:38,aisles:[-22,0,22],stairs:[-24,24],team:['#2f9a5a','#f4f1e6'],roof:false},
+];
+const STANDS_OLD:readonly StandDef[]=[
  {id:'west',axis:'x',out:-1,inner:40,from:-52,to:52,aisles:[-39,-13,13,39],stairs:[-26,26],team:['#2f6fb5','#e9eef5'],roof:true},
  {id:'east',axis:'x',out:1,inner:40,from:-52,to:52,aisles:[-39,-21,21,39],stairs:[-31,31],gap:[-GATE,GATE],team:['#d6453d','#f4f1e6'],roof:true},
  {id:'north',axis:'z',out:-1,inner:57.5,from:-36,to:36,aisles:[-22,0,22],stairs:[-12,12],team:['#f2c230','#2f6fb5'],roof:false},
  {id:'south',axis:'z',out:1,inner:57.5,from:-36,to:36,aisles:[-22,0,22],stairs:[-24,24],team:['#2f9a5a','#f4f1e6'],roof:false},
 ];
+export const STANDS:readonly StandDef[]=STADIUM2?STANDS_S2:STANDS_OLD;
 export const standBack=(s:StandDef)=>s.inner+ROWS*ROW_DEPTH+CONCOURSE;
 export const stairEnd=(s:StandDef)=>standBack(s)+STAIR_TREADS*TREAD;
 
@@ -182,7 +191,9 @@ export function stepSit(m:SitMachine,dt:number,o:{push:number;walk:boolean;away:
 /** Through the gate: inside the east stand's gap, past the gate arch, before the pitch-level ring. */
 export const GATE_ARCH_X=STADIUM.x+standBack(STANDS[1])+3.5;
 export const inGate=(x:number,z:number)=>Math.abs(z-STADIUM_GATE.z)<GATE&&x<GATE_ARCH_X-.5&&x>STADIUM.x+STANDS[1].inner;
-export const SCREEN={z:standBack(STANDS[3])+1.2,y:B+12.6,w:16,h:9} as const;
+/** stadium-S1b: with lag_stadium2 the screen hangs from the SOUTH roof's front edge (roof front 61.5 m from the centre, underside 25.4 m
+ *  above the terrace), over the lower deck and in front of the upper deck: the old spot is inside the new south stand. */
+export const SCREEN:{readonly z:number;readonly y:number;readonly w:number;readonly h:number}=STADIUM2?{z:60.8,y:B+20.4,w:16,h:9}:{z:standBack(STANDS[3])+1.2,y:B+12.6,w:16,h:9};
 /** The long stands' roofs. front 44.5 (Nov 12 2026, was 37, over the boards): the roof covers rows 4–9 and the concourse, so the
  *  follow camera (above and south-east of the player) sees the whole pitch past the east roof's front edge. */
 /** Nov 13 2026 (owner: the adidas banner read too thin): the back fascia frame is 3.3 m tall (was 1.7), grown mostly UP (frameAbove

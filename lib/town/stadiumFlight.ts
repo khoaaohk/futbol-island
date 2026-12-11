@@ -10,7 +10,8 @@
 import {STADIUM_BASE} from './westElevation';
 import {groundLift} from './elevation';
 import {STANDS,ROOF,FRONT_FRAME,ROOF_OVERHANG,FRAME_PROUD,FASCIA_PROUD,MASTS,SCREEN,GATE_ARCH_X,CONCOURSE_HEIGHT,ROWS,ROW_DEPTH,rowHeight,standBack,standRect,standSpans,standWorld,plazaFlagPoles} from './stadiumSeats';
-import {STADIUM,STADIUM_GATE} from './westParkLayout';
+import {STADIUM,STADIUM2,STADIUM_GATE} from './westParkLayout';
+import {addFlightTall} from './summitIsle';
 import {createBumpReact,createBumpPose,startBump,stepBump,bumpPose,type BumpReact,type BumpPose} from './friendBump';
 import {Mode} from '../../multiplayer/protocol/types';
 
@@ -27,7 +28,33 @@ export const FLIGHT_BUMP={minOut:8,restitution:.55,rearm:.9,step:.35} as const;
 export const LAND_GLIDE={hop:7,climb:9} as const;
 
 /** The stadium's flight colliders (world). Sizes follow stadiumWorld.ts / stadiumFeed.ts / plazaFlags.ts (checked by tests). */
+// stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). The new bowl (stadium2/layout.ts, a
+// lazy chunk: these few numbers are pinned against it by tests/stadium2-flight.cjs) is 26-28 m tall over the 4.2 m terrace, today's
+// cruise is 28 m: (1) the jetpack lift (summitIsle.ts addFlightTall) holds the feet S2_FLIGHT.clear m over the truss tops above the
+// stands and eases down a cone over the open roof hole (so a flyer can drop in onto the pitch and climb out without meeting the roof
+// edge); (2) the bumps below are the new stands' masses, roof and overhang (not the old bowl's pieces).
+export const S2_FLIGHT={base:4.2,
+ ew:{inner:40,lowerBack:54,upperFront:48,roofFront:44,wall:82.5,span:56},ns:{inner:57.5,lowerBack:71.5,upperFront:65.5,roofFront:61.5,wall:102.5,span:38},
+ lowerTop:7,soffit:10,outerTop:22.6,roofUnder:25.4,roofTop:26.6,trussTop:28,clear:6,cone:.25,ramp:110,rampGrade:.1} as const;
+/** The feet height the flight holds at (x, z) over the new bowl (-Infinity off its footprint). */
+export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z),m=FLIGHT_BODY.r+2;
+ const top=F.base+F.trussTop+F.clear,ox=Math.max(0,dx-F.ew.wall-m),oz=Math.max(0,dz-F.ns.wall-m),o=Math.hypot(ox,oz);
+ if(o>0)return o>F.ramp?-Infinity:top-F.rampGrade*o;// the approach ramp: already climbing before the outer wall
+ if(dx<F.ew.roofFront&&dz<F.ns.roofFront)return top-F.cone*Math.min(F.ew.roofFront-dx,F.ns.roofFront-dz);
+ return top;}
+function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],B=F.base;
+ const add=(kind:FlightSolidKind,x0:number,x1:number,z0:number,z1:number,y0:number,y1:number)=>{const hw=(x1-x0)/2,hd=(z1-z0)/2;
+  out.push({kind,x:STADIUM.x+(x0+x1)/2,z:STADIUM.z+(z0+z1)/2,hw,hd,c:1,s:0,y0,y1,round:false,flag:-1,reach:Math.hypot(hw,hd)});};
+ for(const [ax,D] of [['x',F.ew],['z',F.ns]] as const)for(const sg of [-1,1]){
+  const band=(d0:number,d1:number,y0:number,y1:number,kind:FlightSolidKind)=>{const a=sg>0?[d0,d1]:[-d1,-d0];
+   if(ax==='x')add(kind,a[0],a[1],-D.span,D.span,y0,y1);else add(kind,-D.span,D.span,a[0],a[1],y0,y1);};
+  band(D.inner,D.lowerBack,B,B+F.lowerTop,'stand');// the lower deck (its rows are not landing floors in S1b: no walk surface)
+  band(D.lowerBack,D.wall,B,B+F.roofUnder,'stand');// mid concourse, upper deck, outer block
+  band(D.upperFront,D.lowerBack,B+F.soffit,B+F.roofUnder,'stand');// the upper deck hanging over the lower one
+  band(D.roofFront,D.wall,B+F.roofUnder,B+F.trussTop,'roof');}// roof slab + trusses
+ return out;}
 export function stadiumFlightSolids():FlightSolid[]{
+ if(STADIUM2)return s2Solids();
  const out:FlightSolid[]=[];
  // Elevation (?elev=1): the pieces given here from the stadium's own ground (masts and heads, the gate, its sign) stand on the terrace;
  // the stands, roofs and screen read stadiumSeats.ts's world heights; a flag pole stands on the plaza's own grade.
@@ -81,7 +108,13 @@ export type StadiumFlight=ReturnType<typeof createStadiumFlight>;
 export const ROOF_CEILING=ROOF.y-FRONT_FRAME.below-FLIGHT_BODY.h-.15;
 const ROOF_RECTS=STANDS.filter(s=>s.roof).map(s=>standRect(s,ROOF.front-FRAME_PROUD-.12,ROOF.back+FRAME_PROUD,s.from-ROOF_OVERHANG-FRAME_PROUD,s.to+ROOF_OVERHANG+FRAME_PROUD));
 /** The highest the feet may go at (x, z) for a flyer whose feet were at `was` (Infinity when no roof is overhead or it was above). */
-export function roofCeiling(x:number,z:number,was:number){if(was>ROOF_CEILING+.05)return Infinity;const R=FLIGHT_BODY.r;
+/** stadium-S1b: under the new roof (between its front edge and the back wall) a flyer that is below it stays below the underside. */
+const S2_CEILING=S2_FLIGHT.base+S2_FLIGHT.roofUnder-FLIGHT_BODY.h-.15;
+function s2Ceiling(x:number,z:number,was:number){if(was>S2_CEILING+.05)return Infinity;const F=S2_FLIGHT,R=FLIGHT_BODY.r,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z);
+ if(dx>F.ew.wall+R||dz>F.ns.wall+R)return Infinity;if(dx<F.ew.roofFront-R&&dz<F.ns.roofFront-R)return Infinity;
+ const ewRoof=dx>F.ew.roofFront-R&&dz<F.ew.span+R,nsRoof=dz>F.ns.roofFront-R&&dx<F.ns.span+R;return ewRoof||nsRoof?S2_CEILING:Infinity;}
+if(STADIUM2)addFlightTall({minX:STADIUM.x-S2_FLIGHT.ew.wall-115,maxX:STADIUM.x+S2_FLIGHT.ew.wall+115,minZ:STADIUM.z-S2_FLIGHT.ns.wall-115,maxZ:STADIUM.z+S2_FLIGHT.ns.wall+115,need:s2FlightNeed});
+export function roofCeiling(x:number,z:number,was:number){if(STADIUM2)return s2Ceiling(x,z,was);if(was>ROOF_CEILING+.05)return Infinity;const R=FLIGHT_BODY.r;
  for(const r of ROOF_RECTS)if(Math.abs(x-r.x)<r.w/2+R&&Math.abs(z-r.z)<r.d/2+R)return ROOF_CEILING;return Infinity;}
 export function createStadiumFlight(solids:readonly FlightSolid[]=stadiumFlightSolids()){
  const b=boundsOf(solids),R=FLIGHT_BODY.r,contact:FlightContact={solid:null,nx:0,nz:0,depth:0};

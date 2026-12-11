@@ -14,6 +14,7 @@ import type {TrickPose} from '../graphics/trickPose';
 import {STADIUM} from './westParkLayout';
 import {createStadiumCrowd,CROWD_RADIUS,STADPRE_SLICE_MS} from './stadiumCrowd';
 import {lagOn} from '../lagSwitches';
+import {stadium2View} from './stadium2Lazy';
 import {beacon} from '../loadBeacon';
 import {createSitMachine,inGate,nearestSeat,seatView,followLook,portraitLook,PORTRAIT_FOV,sitDown,standUp,stepSit,stadiumSponsorLayout,GATE_ARCH_X,FOLLOW_RATE,type Seat} from './stadiumSeats';
 import {createStadiumFeed} from './stadiumFeed';
@@ -135,7 +136,8 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    // The crowd's shared mood (stadiumMood.ts: beat clock, chant cycle, excitement, the wave), read by the crowd and later the audio.
    stepStadiumMood(dt,{live,exhibition,goals:score.gold+score.blue,ball:live?ball:null});
    if(e)score.clock=e.sim.clock;
-   crowd.update(dc,me.x,me.z,me.h>.2&&dc<110,dt,reduced,remoteSeatSpots());
+   // stadium-S1b F7: with lag_stadium2 the lower-deck crowd is drawn only when the bowl's inside is seen (inside / from the air)
+   {const v=stadium2View(),cdc=v==='outside'||v==='away'?Infinity:dc;crowd.update(cdc,me.x,me.z,me.h>.2&&dc<110,dt,reduced,remoteSeatSpots());}
    ambience=live?ambienceLevel(me.x,me.z):0;
    if(sponsors&&screenSponsor===live){screenSponsor=!live;sponsors.setScreenSponsor(screenSponsor);}
    screen.update(live&&dc<SCREEN_RADIUS,live?score:null,nowMs);
