@@ -27,7 +27,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   const G=plain('lib/town/stadium2Gate.ts');assert.equal(G.stadiumView(),'away');G.setStadiumView('inside');assert.equal(G.stadiumView(),'inside');
   let got=null;G.stadiumPrepare('outside');G.setStadiumPrepare(v=>{got=v;});G.stadiumPrepare('outside');assert.equal(got,'outside');G.setStadiumPrepare(()=>{throw new Error('x');});G.stadiumPrepare('outside');
   assert.ok(G.westApproachDue(100,12,180,2764,8)&&!G.westApproachDue(100,12,300,2764,8)&&G.westApproachDue(2760,12,20,2764,8)&&!G.westApproachDue(181,12,180,2764,8));
-  assert.match(read('lib/town/world.ts'),/if\(stadiumView\(\)!=='inside'\)\{sharks\.update/);
+  assert.match(read("lib/town/world.ts"),/if\(s2F1Step\(\)\)return;train\?\.update\(camera\);sharks\.update/);/* stadium-join: S1 F1 step (fed by the ONE view in stadium2Gate) pauses trains + sea life inside */
  });
  await ok('contract numbers (pinned: change only with a contract change)',()=>{
   assert.deepEqual({...S.S2_ALLOWED},{x:-287.5,z:-53.5,w:195,d:233,r:40});

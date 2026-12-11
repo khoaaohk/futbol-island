@@ -10,14 +10,14 @@
 // Switch OFF stays as tests/stadium-flight-bump.cjs pins it (the lift registry is empty: summitIsle byte-identical).
 // usage: node tests/stadium2-flight.cjs
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
-const base=path.resolve(__dirname,'..'),cache=new Map();
+const base=path.resolve(__dirname,'..'),cache=new Map();let LAND=null;
 function load(file){for(const c of [file,file+'.ts',file+'.tsx'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,
+ vm.runInNewContext(out,{__fiStadium2Land:LAND,module:m,exports:m.exports,console,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,
   require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});
  return m.exports;}
 const town=f=>path.join(base,'lib/town',f);
-const Land=load(town('stadium2Land'));Land.forceStadium2(true);
+const Land=load(town("stadium2Land"));LAND=Land;/* stadium-join */
 const WP=load(town('westParkLayout')),FL=load(town('stadiumFlight')),SI=load(town('summitIsle')),L=load(town('stadium2/layout')),S2F=load(town('stadium2/flight'));S2F.installStadium2Flight();
 let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
 // 1. pins

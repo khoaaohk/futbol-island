@@ -77,10 +77,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  // STORE FRONTS: window ("glass" painted solid: build rule 5), door, sign zone (its own frame shape / colour), "Store partner" tag
  for(const st of s2Stores()){const s=P.sides.find(q=>q.id===st.side)!,flat=(r:{x:number;z:number;y:number;w:number;h:number},c:string,proud:number)=>{
    const along=s.axis==='x';box('outer',{x:r.x+(along?s.out*proud:0),z:r.z+(along?0:s.out*proud),w:along?.06:r.w,d:along?r.w:.06,y0:r.y-r.h/2,y1:r.y+r.h/2},c);};
-  flat(st.window,GLASS,.03);flat(st.door,DOOR,.03);flat({...st.sign,w:st.sign.w+.5,h:st.sign.h+.4},FRAME,.04);flat(st.sign,STORE_SIGN,.1);
-  labels.push({kind:'label',text:st.label,x:st.sign.x+(s.axis==='x'?s.out*.14:0),y:st.sign.y,z:st.sign.z+(s.axis==='x'?0:s.out*.14),w:Math.min(st.sign.w-1,st.sign.h*8),h:st.sign.h*.8,yaw:st.yaw});
-  flat({...st.tag,w:st.tag.w+.2,h:st.tag.h+.12},'#2d6a6a',.12);
-  labels.push({kind:'label',text:'Store partner',x:st.tag.x+(s.axis==='x'?s.out*.16:0),y:st.tag.y,z:st.tag.z+(s.axis==='x'?0:s.out*.16),w:st.tag.h*4.5,h:st.tag.h*.8,yaw:st.yaw});}
+  flat(st.window,GLASS,.03);flat(st.door,DOOR,.03);/* stadium-join: the two shops stand on the forecourt (S2 storeFronts contractMounts, LAYOUT-CONTRACT bands): the facade bays keep glass + door, no STORE sign / partner tag */}
  // FASCIA frame + the empty partner frames under it (labelled "Store partner"; licensed art later via data, never in code)
  {const f=s2Facade(),s=P.sides.find(q=>q.id==='east')!,flat=(r:{x:number;z:number;y:number;w:number;h:number},c:string,proud:number)=>
    box('outer',{x:r.x+s.out*proud,z:r.z,w:.08,d:r.w,y0:r.y-r.h/2,y1:r.y+r.h/2},c);

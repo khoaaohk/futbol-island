@@ -175,14 +175,16 @@ function westStairLegs(c:Curve):readonly Curve[]{
 /** A trail's route as cubic legs end to end: its curve, or (elevation on) the west trail's stair route. */
 export const trailLegs=(t:Trail):readonly Curve[]=>elevationOn()&&t.id==='west'&&!S2W?westStairLegs(t.curve):[t.curve];
 /** A trail as drawn, mapped and walked: its legs' points end to end (one point every ~1.2 m). */
-export const trailPoints=(t:Trail):P[]=>trailLegs(t).flatMap((c,i)=>i?pathPoints(c).slice(1):pathPoints(c));
+export const trailPoints=(t:Trail):P[]=>{const pts=trailLegs(t).flatMap((c,i)=>i?pathPoints(c).slice(1):pathPoints(c));
+ /* stadium-join (lag_stadium2): no trail runs through the new bowl (the old ring walk is gone): each ends at the stadium's wall */
+ return S2W?pts.filter(p=>!(Math.abs(p[0]-STADIUM.x)<STADIUM.bowlW/2+2&&Math.abs(p[1]-STADIUM.z)<STADIUM.bowlL/2+2)):pts;};
 /** The ring as a closed polyline (first point repeated last), 16 points per rounded corner. */
 export const ringPoints=()=>{const {x,z,w,d,r}=BOWL_RING,a=w/2-r,b=d/2-r,pts:P[]=[];
  for(const [cx,cz,a0] of [[a,b,0],[-a,b,Math.PI/2],[-a,-b,Math.PI],[a,-b,Math.PI*1.5]] as const)for(let i=0;i<=16;i++){const t=a0+i/16*Math.PI/2;pts.push([x+cx+Math.cos(t)*r,z+cz+Math.sin(t)*r]);}
  pts.push(pts[0]);return pts;};
 export const segDistance=(x:number,z:number,pts:readonly P[])=>{let best=Infinity;for(let i=0;i<pts.length-1;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(x-ax-t*dx,z-az-t*dz));}return best;};
 /** Every park path as a polyline (the trails, then the bowl's ring): the world's ribbons and the map draw these same points. */
-export const parkPathLines=()=>[...PARK_TRAILS.map(trailPoints),ringPoints()];
+export const parkPathLines=()=>[...PARK_TRAILS.map(trailPoints),...(S2W?[]:[ringPoints()])/* stadium-join: no old ring walk with lag_stadium2 */];
 /** Inside the bowl's footprint (+ margin)? */
 export const inStadiumFootprint=(x:number,z:number,margin=0)=>Math.abs(x-STADIUM.x)<STADIUM.bowlW/2+margin&&Math.abs(z-STADIUM.z)<STADIUM.bowlL/2+margin;
 const inPoly=(poly:readonly {x:number;z:number}[],x:number,z:number)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)c=!c;}return c;};

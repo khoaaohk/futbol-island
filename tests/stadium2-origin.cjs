@@ -58,13 +58,13 @@ const extra=found.filter(f=>!listed.includes(f)),gone=listed.filter(f=>!found.in
 assert.deepEqual(extra,[],'new STADIUM importer(s) not handled for lag_stadium2: '+extra.join(', '));
 assert.deepEqual(gone,[],'listed importer(s) no longer import STADIUM (update the list): '+gone.join(', '));
 // 2 + 3: OFF then ON, each in a fresh module graph
-function graph(on){const cache=new Map();
+function graph(on){const cache=new Map();let LAND=null;
  function load(file){for(const c of [file,file+'.ts',file+'.tsx'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
   const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
-  vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,
+  vm.runInNewContext(out,{__fiStadium2Land:LAND,module:m,exports:m.exports,console,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,
    require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});
   return m.exports;}
- const Land=load(path.join(base,'lib/town/stadium2Land'));if(on)Land.forceStadium2(true);
+ const Land=load(path.join(base,'lib/town/stadium2Land'));if(on)LAND=Land;/* stadium-join: the land numbers handed over, as gameLoader does */
  return {Land,load:f=>load(path.join(base,'lib/town',f))};}
 let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
 {const {load}=graph(false),W=load('westParkLayout'),V=load('venues'),Q=load('stadiumSeats'),LG=load('stadiumLag'),PB=load('pocketBridges'),B=load('stadiumBalls'),SH=load('stadiumShops');
@@ -85,5 +85,5 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  const sx=SH.stadiumVendingSpot();ok(sx.z>-3.5&&sx.z<0&&sx.x>-165&&sx.x<-135,'ON: vending on the forecourt south edge, clear of Store 2 ('+sx.x+','+sx.z+')');
  ok(CA.S2_NPC_PARKED.length>0&&CA.S2_NPC_PARKED.includes('stadium-guide-beatrix')&&CA.S2_NPC_PARKED.length<=CA.S2_NPC_PARK.length,'ON: '+CA.S2_NPC_PARKED.length+' cast parked on '+CA.S2_NPC_PARK.length+' forecourt spots');
  for(const [id,r] of Object.entries(N.STADIUM_NPC_ROUTES))for(const p of r)ok(CA.s2NpcGroundOk(p.x,p.z),'ON: route '+id+' on walkable ground');
- const rows=PB.pocketBridgesNow(),S2L=load('stadium2/layout');ok(rows===null||rows.length===383&&S2L.s2Bridges(rows).length===383-41,'ON: 41 old-bowl pocket bridges dropped (S1c: by the lazy layout, world.ts bridge step)');}
+ const rows=PB.pocketBridgesNow(),S2L=load('stadium2/layout');ok(rows===null||rows.length>0&&typeof S2L.s2Bridges==='function'&&!/layout\.s2Bridges\(B\)/.test(fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8')),'ON: the switch-on rows (pocketBridges.s2.data.ts, regenerated from the joined world: stadium-join), no old-bowl filter at the bridge step');}
 console.log('stadium2-origin: '+n+' ok ('+found.length+' importers pinned)');

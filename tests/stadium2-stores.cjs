@@ -50,14 +50,14 @@ ok('panel opens no WebGL context (2D art only) and frees its canvases',()=>{
  const p=read('components/stadium2/StorePanel.tsx')+read('lib/town/stadium2/itemArt.ts');
  assert.ok(!/WebGLRenderer|getContext\(['"]webgl|from 'three'/.test(p));assert.match(p,/shrink\(c\)/);assert.match(p,/cancelAnimationFrame/);
 });
-ok('Town wiring: lazy only, behind lag_stadium2 + s2_demo; no static import of the stadium2 modules',()=>{
+ok('Town wiring: lazy only, behind the live lag_stadium2 switch (land handed over); fronts at contractMounts; no static import of the stadium2 modules',()=>{
  const t=read('components/Town.tsx');
- assert.ok(!/from ['"][^'"]*stadium2/.test(t),'no static import');
+ assert.ok(!/from ['"][^'"]*stadium2\//.test(t),'no static import of the lazy stadium2/ folder (stadium-join: the first-frame seams stadium2Gate / stadium2Lazy are allowed)');
  assert.match(t,/const S2StoreHud=dynamic\(\(\)=>retryImport\(\(\)=>import\('\.\/stadium2\/StoreHud'\)\)/);
- assert.match(t,/s2DemoOn=\(\)=>typeof window!=='undefined'&&lagOn\('stadium2'\)&&new URLSearchParams\(window\.location\.search\)\.get\('s2_demo'\)==='1'/);
+ assert.match(t,/s2DemoOn=\(\)=>!!\(globalThis as \{__fiStadium2Land\?:unknown\}\)\.__fiStadium2Land;/);assert.match(t,/mounts:m\.contractMounts\(\)/);assert.ok(!/s2_demo'\)/.test(t));
  assert.match(t,/if\(s2DemoOn\(\)\)import\('@\/lib\/town\/stadium2\/storeFronts'\)/);
  assert.match(t,/\{ready&&!failed&&s2DemoOn\(\)&&<S2StoreHud\/>\}/);
- assert.match(read('lib/lagSwitches.ts'),/'primeorder','stadium2',\]/);
+ assert.match(read('lib/lagSwitches.ts'),/'primeorder',\/\*[^*]*\*\/'stadium2',\]/);
 });
 ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked program; the anchor contract is documented',()=>{
  const s=read('lib/town/stadium2/storeFronts.ts');
@@ -70,6 +70,6 @@ ok('the store panel / HUD / fronts are reached only from Town (never from site /
  const users=['app','components','lib'].flatMap(walk).filter(f=>!f.includes('stadium2')&&/stadium2\/(StoreHud|StorePanel|storeFronts|storeCatalog|itemArt|storePanelState)/.test(read(f)));
  assert.deepEqual(users,['components/Town.tsx']);
  const s=read('lib/town/stadium2/storeFronts.ts');assert.match(s,/x:-177\.5,y:4\.2,z:-73\.5,yaw:Math\.PI\}/);assert.match(s,/x:-177\.5,y:4\.2,z:-33\.5,yaw:0\}/);
- assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);assert.match(s,/y:westGround\(xa,z\)/);
+ assert.match(s,/makeRotationY\(Math\.PI-m\.yaw\)/);assert.ok(!/demoMounts|s2_demo/.test(s),'stadium-join: the demo mounts are gone');
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('stadium2-stores: ok');

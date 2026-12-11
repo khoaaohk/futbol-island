@@ -33,8 +33,6 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {STORE_CATALOG,PARTNER_LABEL,storeById,type Store} from './storeCatalog';
 import {drawBoot,drawJersey,createBallSpinner} from './itemArt';
-import {STADIUM_GATE,STADIUM_PLAZA} from '../westParkLayout';
-import {westGround} from '../westElevation';
 import {storePanel} from './storePanelState';
 
 export const STORE_FOCUS_KEY='s2store';
@@ -43,14 +41,6 @@ export const STORE_BAY={width:7,height:4.4,depth:.6,awning:1.1} as const;
 export const STORE_REACH=3.2;
 export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;width?:number;height?:number};
 
-/** The TEMPORARY test mounts (`&lag_stadium2=1&s2_demo=1` only) until S1's facade carries the anchors: side by side on the
- *  north edge of today's Plaza east of the gate, facing south (yaw PI) into the open paving, clear of the gate's props.
- *  S1 replaces these with its own anchors (contractMounts). */
-export function demoMounts():StoreFrontMount[]{
- const z=STADIUM_PLAZA.minZ+3.5,yaw=Math.PI,xa=STADIUM_GATE.x+22,xb=xa+10;
- // the walkway's world height at each front (the west terrace is 4.2 m up with elevation on): one height source, never added twice
- return [{store:'club-shop',x:xa,y:westGround(xa,z),z,yaw},{store:'matchday-store',x:xb,y:westGround(xb,z),z,yaw}];
-}
 /** The default anchors on the new west land (LAYOUT-CONTRACT v1.3 store bands; terrace y 4.2). For S1 / the merge, not used yet. */
 export function contractMounts():StoreFrontMount[]{
  return [{store:'club-shop',x:-177.5,y:4.2,z:-73.5,yaw:Math.PI},{store:'matchday-store',x:-177.5,y:4.2,z:-33.5,yaw:0}];
