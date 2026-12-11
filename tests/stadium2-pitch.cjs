@@ -50,4 +50,12 @@ ok('each stand is continuous along its span except at its passages: front row of
 ok('the facade: no empty "Store partner" frames (stadium-fix1); the Drip FC sign fills the frame over the Main Entrance',()=>{
  const f=L.s2Facade();assert.equal(f.partners.length,0);assert.ok(f.sign.w>=20&&f.sign.h>=4,'sign '+f.sign.w+' x '+f.sign.h);
  assert.ok(!PT.s2Parts({}).labels.some(l=>l.text==='Store partner'),'no "Store partner" label on the facade');});
+ok('stadium-fix5: the lower-deck cards copy the crowd\'s seat table (stadiumSeats STANDS + stadiumCrowd key) and never stand on a seat the crowd can fill; the lower deck reads fuller than the upper',()=>{
+ const CR=load('stadiumCrowd'),T=PT.S2_CROWD_TABLE;assert.equal(T.maxFill,CR.CROWD_MAX_FILL);assert.equal(T.rows,Q.ROWS);assert.equal(T.pitch,Q.SEAT_PITCH);assert.equal(T.aisle,Q.AISLE_WIDTH);assert.equal(T.seatDepth,Q.SEAT_DEPTH);
+ assert.equal(JSON.stringify(T.stands.map(s=>[s.id,s.axis,s.out,s.inner,s.from,s.to,[...s.aisles].join(),s.gap?[...s.gap].join():null])),JSON.stringify(Q.STANDS.map(s=>[s.id,s.axis,s.out,s.inner,s.from,s.to,[...s.aisles].join(),s.gap?[...s.gap].join():null])));
+ const fans=CR.crowdSeats(true),key=f=>Math.round(f.x*100)+':'+Math.round(f.z*100),taken=new Set(fans.map(key)),cards=PT.s2LowerCards();
+ for(const c of cards)assert.ok(!taken.has(key(c)),'a card on a crowd seat at '+c.x.toFixed(2)+','+c.z.toFixed(2));
+ const seats=Q.seatCount(),share=cards.length/seats;console.log('     lower cards '+cards.length+' / '+seats+' seats = '+(share*100).toFixed(0)+' % (+ the crowd 22-36 %); crowd-able seats '+fans.length);
+ assert.ok(share>=.3&&share<=.5,'lower card share '+share);
+ const near=cards.filter(c=>fans.some(f=>Math.abs(f.x-c.x)+Math.abs(f.z-c.z)<.55));assert.equal(near.length,0,'a card closer than one seat to a fan');});
 console.log(`stadium2-pitch: ${n} ok`);

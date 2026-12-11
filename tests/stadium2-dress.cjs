@@ -53,5 +53,8 @@ const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/to
  await ok('switch OFF: nothing built (no land stats, the stadium chunk never loaded: no dress)',()=>{assert.equal(stOf(off.scene),null);
   let s2=0;off.scene.traverse(o=>{if(o.name&&o.name.startsWith('stadium2-'))s2++;});assert.equal(s2,0);
   const W=fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8');assert.ok(!/from '\.\/stadium2\/(dress|landscape|landscapeBuild)'/.test(W),'world.ts must not import the lazy files');});
+ await ok('stadium-fix5: no z-fighting: 0 same-facing face pairs of different colours within 12 mm of one plane (parts + dress + masts + lower cards, fascia, store fronts, land paving)',()=>{
+  const r=require('./stadium2-coplanar-lib.cjs').sweep({});assert.deepEqual(r.errors,[]);
+  assert.equal(r.pairs.length,0,r.pairs.slice(0,6).map(p=>p.a.src+' | '+p.b.src+' at '+p.where.join(',')+' gap '+(p.gap*1000).toFixed(0)+' mm').join('; '));});
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-dress: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

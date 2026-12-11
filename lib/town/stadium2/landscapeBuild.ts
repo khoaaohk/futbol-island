@@ -6,7 +6,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,type LTree} from './landscape';
-import {S2_CROSSINGS} from '../stadium2Land';
+import {S2_CROSSINGS,S2_GATE_WALK} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
 import {s2Gates} from './layout';
 import {lampPost} from '../lampPost';
@@ -56,7 +56,11 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  for(const f of plan.flats){flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone==='central-walk'||f.zone==='cross-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
  const paths=parkPathLines();
  for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),cx=(ax+bx)/2,cz=(az+bz)/2;
-  if(k.zone==='gate-walk-paving'){flatQuad(cx,cz,l+4.5,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx,z:cz,w:Math.abs(bx-ax)+4.5,d:Math.abs(bz-az)+4.5});continue;}
+  if(k.zone==='gate-walk-paving'){/* stadium-fix5 (REVIEW-DEC11 #10, the shard at the foot of the West Gate stair): the first segment ran 2.25 m back past
+    the stair top (-383) over the terrace's edge and draped down the drop as a pale slab: it now starts at the stair top */
+   const first=k.a[0]===S2_GATE_WALK.path[2][0]&&k.a[1]===S2_GATE_WALK.path[2][1],ux=(bx-ax)/l,uz=(bz-az)/l;
+   if(first){flatQuad(cx+ux*1.125,cz+uz*1.125,l+2.25,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx+ux*1.125,z:cz+uz*1.125,w:Math.abs(bx-ax)+2.25,d:Math.abs(bz-az)+4.5});continue;}
+   flatQuad(cx,cz,l+4.5,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx,z:cz,w:Math.abs(bx-ax)+4.5,d:Math.abs(bz-az)+4.5});continue;}
   if(ax<-205.5&&bx<-205.5)continue;flatQuad(cx,cz,l+.05,.45,yaw,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;
   // low shrubs on the grass side of the apron's edge (outward normal), every ~3.2 m, never on a trail or the park walk's mouth
   const nx=(bz-az)/l,nz=-(bx-ax)/l;for(let d=1.6;d<l;d+=6.4){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;

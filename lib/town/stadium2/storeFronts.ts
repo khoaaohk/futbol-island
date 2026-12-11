@@ -91,23 +91,26 @@ function uvTo(geo:T.BufferGeometry,r:Rect){const uv=geo.attributes.uv as T.Buffe
  for(let i=0;i<uv.count;i++)uv.setXY(i,(r.x+uv.getX(i)*r.w)/A,1-(r.y+(1-uv.getY(i))*r.h)/A);}
 function swatchUv(geo:T.BufferGeometry,k:number){const uv=geo.attributes.uv as T.BufferAttribute,u=(k*SW+SW/2)/A,v=1-(SW/2)/A;for(let i=0;i<uv.count;i++)uv.setXY(i,u,v);}
 
-function buildFront(m:StoreFrontMount,s:Store,i:number,swatch:Map<string,number>):T.BufferGeometry[]{
+export function buildFront(/* exported for tests/stadium2-dress.cjs (coplanar sweep) */m:StoreFrontMount,s:Store,i:number,swatch:Map<string,number>):T.BufferGeometry[]{
  const W=Math.min(9,Math.max(5,m.width??STORE_BAY.width)),H=Math.min(5.5,Math.max(3.6,m.height??STORE_BAY.height)),D=STORE_BAY.depth;
  const parts:T.BufferGeometry[]=[];
  const box=(w:number,h:number,d:number,x:number,y:number,z:number,colour:string,rotX=0)=>{const g=new T.BoxGeometry(w,h,d);swatchUv(g,swatch.get(colour)??0);if(rotX)g.rotateX(rotX);g.translate(x,y,z);parts.push(g);};
  const quad=(w:number,h:number,x:number,y:number,z:number,r:Rect)=>{const g=new T.PlaneGeometry(w,h);uvTo(g,r);g.translate(x,y,z);parts.push(g);};
  const winTop=3.0,sill=.6,pil=.35;
- box(W,H,.12,0,H/2,-D+.06,'#7a8f86');// the back of the box (a wall from behind)
+ /* stadium-fix5 (REVIEW-DEC11 #2, the flickering blue slab behind the Matchday Store): the back, the riser and the fascia band all ended on
+    the same back plane z -D and the same top y H (navy / ink z-fighting the stone from the forecourt camera): the back now stands 3 cm
+    proud of both, so it is the only face there (tests/stadium2-dress.cjs coplanar sweep) */
+ box(W+.06,H+.03,.15,0,(H+.03)/2,-D+.045,'#7a8f86');// the back of the box (a wall from behind)
  box(pil,H,D,-W/2+pil/2,H/2,-D/2,'#7a8f86');box(pil,H,D,W/2-pil/2,H/2,-D/2,'#7a8f86');// the pilasters
  box(W-2*pil,sill,D,0,sill/2,-D/2,INK);// the stall riser under the window
  box(W-2*pil,H-winTop,D,0,winTop+(H-winTop)/2,-D/2,s.sign.ground);// the fascia band: the store's own colour
- box(W-2*pil,winTop-sill,.06,0,sill+(winTop-sill)/2,-D+.15,'#2b4a52');// the window field, painted solid (no glass, no blending)
+ box(W-2*pil-.04,winTop-sill,.06,0,sill+(winTop-sill)/2,-D+.15,'#2b4a52');/* fix5: 2 cm in from the sill's ends (coplanar) */// the window field, painted solid (no glass, no blending)
  box(W-2*pil,.08,D,0,sill+.04,-D/2+.02,CREAM);// the sill
  // the sign: a gold-wood frame, the painted name panel (rounded corners come from the frame boxes)
  const sw=Math.min(4,W*.56),sh=sw/4,sx=-W*.08,sy=winTop+(H-winTop)/2+.02;
- box(sw+.16,sh+.16,.08,sx,sy,.02,'#c9a066');quad(sw,sh,sx,sy,.065,SIGN(i));
+ box(sw+.16,sh+.16,.08,sx,sy,.02,'#c9a066');quad(sw,sh,sx,sy,.075,SIGN(i));/* fix5: 15 mm proud of its frame (was 5) */
  // the empty "Store partner" frame on the fascia's right
- const pw=Math.min(1.3,W*.18),ph=pw/2,px=W/2-pil-pw/2-.25;box(pw+.12,ph+.12,.08,px,sy,.02,'#33474c');quad(pw,ph,px,sy,.065,PARTNER(i));
+ const pw=Math.min(1.3,W*.18),ph=pw/2,px=W/2-pil-pw/2-.25;box(pw+.12,ph+.12,.08,px,sy,.02,'#33474c');quad(pw,ph,px,sy,.075,PARTNER(i));
  // the awning: stripes in the store's colour and cream, sloping out and down, with a valance
  const n=7,aw=(W-2*pil)/n,slope=Math.atan2(.45,STORE_BAY.awning),len=Math.hypot(.45,STORE_BAY.awning);
  for(let k=0;k<n;k++){const x=-W/2+pil+aw*(k+.5),c=k%2?CREAM:s.sign.ground;box(aw,.05,len,x,winTop-.02-.225,STORE_BAY.awning/2,c,slope);box(aw,.22,.04,x,winTop-.47-.11,STORE_BAY.awning,c);}

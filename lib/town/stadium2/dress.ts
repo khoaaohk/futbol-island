@@ -43,14 +43,14 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   {const ra=s.span+2,T=s.id as Group,ry=P.roof.y;
    box(T,worldBox(s,s.wall+.5,s.wall+.78,-ra,ra,ry-1.1,ry+.25),C.roofEdge);
    box(T,worldBox(s,D.roofFront,D.roofFront+1.4,-ra,ra,ry,ry+.06),s.accent);
-   for(let a=-ra+R.rib;a<ra-.5;a+=R.rib)box(T,worldBox(s,D.roofFront+1.6,s.wall+.4,a-.16,a+.16,ry,ry+.14),C.rib);}
+   for(let a=-ra+R.rib;a<ra-.5;a+=R.rib)box(T,worldBox(s,D.roofFront+1.6,s.wall+.4,a-.2,a+.2,ry,ry+.14),C.rib);}/* fix5: .4 wide (was .32): the truss posts (.3 / .35) stood 10 mm inside its faces (z-fight) */
   // 6. PASSAGES (Main Entrance, West Gate): a portal frame (two pylons + head), a cantilevered canopy above the name, tie rods
   for(const p of s.passages){const T=s.id as Group,ph=p.h,cw=p.half+1.5,depth=east?5:3.5,cy=east?8.8:8.2;
    for(const sg of [-1,1]){face(s,0,.6,sg*(p.half+.25),sg*(p.half+1.15),0,ph+1.2,C.pier);face(s,.6,.66,sg*(p.half+.35),sg*(p.half+1.05),.9,ph+.8,s.accent,true);}
    face(s,0,.6,-p.half-1.15,p.half+1.15,ph+.2,ph+1.2,C.pier);
    box(T,worldBox(s,s.wall,s.wall+depth,-cw,cw,cy,cy+.35),C.frame);
    box(T,worldBox(s,s.wall,s.wall+depth,-cw+.1,cw-.1,cy-.05,cy),C.cream,true);// the canopy's light soffit (near only)
-   box(T,worldBox(s,s.wall+depth-.12,s.wall+depth+.05,-cw,cw,cy-.25,cy+.45),C.cream);
+   box(T,worldBox(s,s.wall+depth-.12,s.wall+depth+.05,-cw-.03,cw+.03,cy-.25,cy+.45),C.cream);/* fix5: 3 cm past the canopy's ends (coplanar) */
    for(const sg of [-1,1]){const a=s2World(s,s.wall,sg*(cw-.6),cy+3),b=s2World(s,s.wall+depth-.2,sg*(cw-.6),cy+.35);
     parts.push({kind:'beam',group:T,far:true,a:[a.x,a.y,a.z],b:[b.x,b.y,b.z],t:.14,c:C.frame});}}
   // 7. THE PERIMETER (corner walls between the stands): a coping and low piers on a rhythm (round the gate openings)
@@ -67,7 +67,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
    box('outer',worldBox(s,dd-.68,dd+.68,a-.68,a+.68,0,PY),C.pier);
    box('outer',worldBox(s,dd-.74,dd+.74,a-.74,a+.74,PY-2.6,PY-2),s.accent);
    box('outer',worldBox(s,dd-.78,dd+.78,a-.78,a+.78,0,.7),C.plinth);}
-  box('outer',worldBox(s,dd-.55,dd+.55,g.a-h-G.post-.68,g.a+h+G.post+.68,PY-1.5,PY),C.frame);
+  box('outer',worldBox(s,dd-.55,dd+.55,g.a-h-G.post-.68,g.a+h+G.post+.68,PY-1.5,PY+.03),C.frame);/* fix5: 3 cm over the pylon tops (coplanar) */
   for(const side of [1,-1]){const p=s2World(s,dd+side*.58,g.a,PY-.75);labels.push({kind:'label',text:g.name,x:p.x,y:p.y,z:p.z,w:9,h:1.125,yaw:outYaw(s)+(side>0?0:Math.PI)});}}
  // 9. THE SIGN PANEL: a cream picture frame round the fascia's dark frame and a ledge under it (the sign's art itself is the old gate sign)
  {const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
@@ -82,6 +82,11 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  //     (the aprons to gates A-D: they were bare grass). Vertex colours on the dress's paint: 0 new materials. No seats.
  for(const s of P.sides){const D=sideDepths(s),T=s.id as Group,U=P.upper,top=P.outer.top;
   box('outer',worldBox(s,D.lowerBack,D.outerStart,-s.span,s.span,0,.06),C.rib);
+  /* stadium-fix5 (REVIEW-DEC11 #6 "green floor at the base of the wall"; sweep: both passages): the Main Entrance / West Gate passages through
+     the lower deck and the outer block were the island's grass: paved like the concourse; the east facade's foot (wall line to the forecourt's
+     4 m walk, the full footprint) showed a grass strip between the paving and the wall: paved too */
+  for(const p of s.passages)for(const [d0,d1] of [[s.inner,D.lowerBack],[D.outerStart,s.wall]])box('outer',worldBox(s,d0,d1,p.a-p.half,p.a+p.half,0,.06),C.rib);
+  if(s.id==='east')box('outer',worldBox(s,s.wall,s.wall+4.2,-P.footprint.halfZ,P.footprint.halfZ,0,.04),C.rib);
   const steps:[number,number,number,number][]=[[s.inner,s.inner+7,0,P.lower.rise*7.5],[s.inner+7,D.lowerBack,0,P.concourse.top],
    [D.lowerBack,(D.lowerBack+D.upperBack)/2,3.6,Math.min(top,U.frontY+U.rise*((D.lowerBack+D.upperBack)/2-D.upperFront)+U.parapet)],[(D.lowerBack+D.upperBack)/2,D.outerStart,3.6,top]];
   for(const e of [-1,1])for(const [d0,d1,h0,h1] of steps){const a0=e>0?s.span:-s.span-.3,a1=a0+.3,g:Group=h1<=floor+1e-6?'outer':T;

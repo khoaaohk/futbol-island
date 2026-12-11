@@ -111,7 +111,8 @@ export default function StorePanel({storeId,onClose}:{storeId:string;onClose:()=
      <div className={styles.row} role="group" aria-label={'Items in the '+store.name}>
       {items.map((it,i)=><button key={it.id} type="button" className={styles.thumb} aria-pressed={i===index} aria-label={it.name} onClick={()=>setIndex(i)} data-s2-thumb={it.id}><Thumb item={it} order={i}/></button>)}
      </div>
-     <div className={styles.partner} data-s2-partner=""><span className={styles.partnerTag}>{PARTNER_LABEL}</span><span className={styles.partnerSlot} aria-hidden="true"/></div>
+     {/* stadium-fix5 (REVIEW-DEC11 #13): the row shows only once a partner is set (the data slot stays: storeCatalog partner, null today) */}
+     {store.partner!==null&&<div className={styles.partner} data-s2-partner=""><span className={styles.partnerTag}>{PARTNER_LABEL}</span><span className={styles.partnerSlot} aria-hidden="true"/></div>}
     </div>
    </div>
   </div>

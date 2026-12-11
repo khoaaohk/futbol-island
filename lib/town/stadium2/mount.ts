@@ -67,7 +67,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  // itself is not moved any more: on the pre-built path it sits baked in its own chunk at the old arch, inside the new east stand
  // (s2World stops that chunk drawing), so the moved-mesh version left the frame empty. Replaces the old sign's draw: no new program.
  let fascia:T.Mesh|null=null;
- if(o.gateSign){const F=s2Facade(),f=F.sign,g=new T.PlaneGeometry(f.w,f.h);g.rotateY(F.yaw);g.translate(f.x+.02,f.y,f.z);g.computeBoundingSphere();
+ if(o.gateSign){const F=s2Facade(),f=F.sign,g=new T.PlaneGeometry(f.w,f.h);g.rotateY(F.yaw);g.translate(f.x+.04,f.y,f.z);/* fix5: 30 mm proud of the dark frame (was 10: the sign flickered) */g.computeBoundingSphere();
   fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;}
  const boxes=(['east','west','north','south'] as SideId[]).map(id=>{const b=sideTallBox(sideById(id));return {id,b,mesh:meshes.find(m=>m.userData.s2Group===id)!,hideT:0};});
  const outer=meshes.find(m=>m.userData.s2Group==='outer'),inner=meshes.find(m=>m.userData.s2Group==='inner');let hiddenNow:SideId[]=[],view:StadiumView='away';const viewFns=new Set<(v:StadiumView)=>void>();
