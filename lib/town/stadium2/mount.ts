@@ -58,8 +58,8 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
   const geos=order.map(pieceGeometry),nearVerts=geos.slice(0,mine.filter(p=>!p.far).length).reduce((s,g)=>s+g.getAttribute('position').count,0);
   const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();merged.computeBoundingBox();
-  const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=false;mesh.receiveShadow=true;// F4: no live shadows from the stadium (its shading is baked in the vertex colours)mesh.matrixAutoUpdate=false;mesh.updateMatrix();
-  mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;// M1: counts cached (the arrays are freed after upload: geometryCopies.ts)mesh.userData.s2Group=gid;
+  const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();/* F4: no live shadows from the stadium (its shading is baked in the vertex colours). stadium-decks: this statement and the s2Group tag below sat inside `//` comments, so the camera drop-out, the inner set's outside cull and the LOD never found their meshes */
+  mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;mesh.userData.s2Group=gid;/* M1: counts cached (the arrays are freed after upload: geometryCopies.ts) */
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);}
  const labelMesh=buildLabels(labels,o.textures,o.materials);
  // "DRIP FC Stadium" (stadium-fix1): the old gate sign's MATERIAL (its canvas = Drip FC's own wordmark art; on the pre-built path the
