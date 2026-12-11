@@ -17,7 +17,7 @@
 /** stadium-S1 / S1b (MEMORY-RULES R12a): a guard the new stadium installs when it is mounted (stadium2Lazy.setStadium2Mounted): a spot
  *  inside the new bowl or on a gate threshold is offered as the Main Entrance plaza instead. No guard (switch off): unchanged. This module
  *  keeps no imports (tests/last-spot.cjs loads it bare). */
-type SpotGuard=(p:{x:number;z:number;yaw:number})=>{x:number;z:number;yaw:number};
+type SpotGuard=<P extends {x:number;z:number;yaw:number}>(p:P)=>P;
 let spotGuard:SpotGuard|null=null;
 export function setLastSpotGuard(g:SpotGuard|null){spotGuard=g;}
 export const LAST_SPOT_KEY='fi2-last-spot-v1';
@@ -136,7 +136,7 @@ export function createLastSpotSaver(o:{store?:()=>Store|null;bake?:()=>string|nu
   /** lastspot2: the arrival point (after the public ring). Nothing is offered / written until the player is > LAST_SPOT_HOLD_M from it:
    *  the stored record stays the pre-ring point (6 reloads without a step used to walk the spot 12 m away, one ring each). */
   hold(p:{x:number;z:number}){if(finite(p.x)&&finite(p.z)){held={x:p.x,z:p.z};cur=null;}},
-  offer(p:LastSpotStart|null,t:number=now()){if(p&&spotGuard&&finite(p.x)&&finite(p.z)){const g=spotGuard({x:p.x,z:p.z,yaw:p.yaw});if(g.x!==p.x||g.z!==p.z)p={...p,x:g.x,z:g.z,yaw:g.yaw};}/* stadium-S1 (MEMORY-RULES R12a): never inside the new bowl: a resume starts at the Main Entrance plaza */if(p&&finite(p.x)&&finite(p.z)&&finite(p.yaw)){if(held&&Math.hypot(p.x-held.x,p.z-held.z)<=LAST_SPOT_HOLD_M)return;held=null;cur={x:p.x,z:p.z,yaw:p.yaw};}if(t-lastWrite>=every&&moved())write(t);},
+  offer(p:LastSpotStart|null,t:number=now()){if(p&&spotGuard)p=spotGuard(p);/* stadium-S1 (MEMORY-RULES R12a): never inside the new bowl: a resume starts at the Main Entrance plaza */if(p&&finite(p.x)&&finite(p.z)&&finite(p.yaw)){if(held&&Math.hypot(p.x-held.x,p.z-held.z)<=LAST_SPOT_HOLD_M)return;held=null;cur={x:p.x,z:p.z,yaw:p.yaw};}if(t-lastWrite>=every&&moved())write(t);},
   flush(t:number=now()){if(moved())write(t);},
   get writes(){return writes;},get current(){return cur;},
  };

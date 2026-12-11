@@ -15,10 +15,13 @@ import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
 import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,type SideId} from './layout';
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
 export {s2Colliders} from './parts';
-import {stadium2Inside,s2Skip,s2F1} from '../stadium2Lazy';
+import {setStadium2Mounted} from '../stadium2Lazy';
+import {STADIUM2} from '../westParkLayout';
 import {S2_STADIUM,S2_ARRIVAL} from '../stadium2Land';
-export {installStadium2Flight} from './flight';
-export {parkStadium2Cast} from './cast';
+import {setLastSpotGuard} from '../lastSpot';
+import {installStadium2Flight} from './flight';
+import {parkStadium2Cast} from './cast';
+export {installStadium2Flight,parkStadium2Cast};
 export * as layout from './layout';
 
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// the chunk batch's baked light (as the old roofs: undersides, tops, sides)
@@ -114,6 +117,12 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  *  (trains' visual pass, sharks, mantas, whale shark; Town stops traffic, open sea, pond life and the orchard: stadium2Lazy s2Skip).
  *  Leaving restores every mesh's own visibility at once (compiled and drawn before: no new program). Returns the per-frame step. */
 export const F1_KEEP=190;
+/** F1 counters (headless probes: window.__s2probe.f1): frames inside, chunk meshes hidden now, restores, per-updater skips while inside. */
+export const s2F1={inside:0,hidden:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
+let viewNow:()=>StadiumView=()=>'away';
+/** F1: true while the player is INSIDE the new bowl (the mounted one's view; s2World sets it). */
+const stadium2Inside=()=>viewNow()==='inside';
+function s2Skip(name:string):boolean{if(!stadium2Inside())return false;s2F1.skips[name]=(s2F1.skips[name]??0)+1;return true;}
 export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:()=>void):()=>boolean{
  const far:T.Mesh[]=[],was=new Map<T.Mesh,boolean>(),v=new T.Vector3();let hid=false;
  for(const m of meshes){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;v.copy(b.center).applyMatrix4(m.matrixWorld);
@@ -125,13 +134,49 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
 
 /** R12a + gate thresholds (stadium-S1b; lazy): inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza. */
 export const S2_THRESHOLD_M=2;
-export function s2SpotGuard(p:{x:number;z:number;yaw:number}){const S=S2_STADIUM;
- return Math.abs(p.x-S.x)<S.bowlW/2+S2_THRESHOLD_M&&Math.abs(p.z-S.z)<S.bowlL/2+S2_THRESHOLD_M?{x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw}:p;}
+export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{const S=S2_STADIUM;// the same object when it is fine (S1c: lastSpot keeps no copy logic)
+ return Math.abs(p.x-S.x)<S.bowlW/2+S2_THRESHOLD_M&&Math.abs(p.z-S.z)<S.bowlL/2+S2_THRESHOLD_M?{...p,x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw}:p;}
 /** F8 warm steps: the map asks for all (behind the pill); otherwise one a frame within S2_PREP_RADIUS m. Beacon `s2p:<why> <done>/<total>`. */
 export const S2_PREP_RADIUS=300;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
  if(typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount()};// headless probes (switch on only)
- return {spotGuard:s2SpotGuard,prepAsk:(why:string)=>{all=why;},
+ return {view:m.view,skip:s2Skip,prepAsk:(why:string)=>{all=why;},
   prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>{const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
    if(!all&&Math.hypot(px-cx,pz-cz)>=S2_PREP_RADIUS)return;const why=all??'near',R=r as T.WebGLRenderer,C=c as T.Camera,S=sc as T.Scene;
    if(all){while(!m.prepareStep(R,C,S)){/* all now */}all=null;}else m.prepareStep(R,C,S);const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}};}
+
+/** `&s1_platform=1` (with the switch): a flat stand-in platform at the stadium's ground height under the footprint (test flag). */
+export function stadium2Platform():boolean{try{return STADIUM2&&typeof window!=='undefined'&&/[?&]s1_platform=1(&|$)/.test(window.location.search);}catch{return false;}}
+
+/** stadium-S1c (moved out of world.ts: first-frame JS budget). The old builder ran with marks; take its pieces out again except the
+ *  PITCH-LEVEL ones between `keep0` / `keep1` marks (pitch, markings, goals + nets, boards, the screen without posts, dugouts: the new
+ *  bowl's stand lines are the old ones, 40 / 57.5 m from the centre) and the Drip FC gate sign (it moves onto the new facade).
+ *  `at`: [children, obstacles, walk surfaces, surface areas] counts before the stadium, after it (+ elevation), before its lights;
+ *  `keep`: the same counts at each mark (pairs). Then the old rails, canopies, roofs and lamps are dropped. */
+export function s2Cut(town:T.Object3D,[obstacles,walkSurfaces,surfaceAreas]:unknown[][],at:number[][],keep:number[][],gateSign:unknown,drop:unknown[][],lamps:T.Object3D){
+ const [c0,o0,w0,a0]=at[0],[c1,o1,w1,a1]=at[1],[c2,o2]=at[2];
+ const kept=(f:number,i:number)=>{for(let j=0;j+1<keep.length;j+=2)if(i>=keep[j][f]&&i<keep[j+1][f])return true;return false;};
+ for(const [x0,x1] of [[c2,town.children.length],[c0,c1]]){const kids=town.children.slice(x0,x1);
+  kids.forEach((c,k)=>{if((c as T.Mesh).material!==gateSign&&!(x0===c0&&kept(0,x0+k)))town.remove(c);});}
+ const cut=(arr:unknown[],i0:number,i1:number,f:number)=>{for(let i=i1-1;i>=i0;i--)if(!kept(f,i))arr.splice(i,1);};
+ obstacles.splice(o2,obstacles.length-o2);cut(obstacles,o0,o1,1);cut(walkSurfaces,w0,w1,2);cut(surfaceAreas,a0,a1,3);
+ for(const a of drop)a.length=0;lamps.visible=false;}// the old rails, roof canopies and roofs; the old lamps
+
+type RoofFadeLike={roofs:unknown;update:(dt:number,px:number,py:number,pz:number,cx:number,cy:number,cz:number,reduced:boolean)=>void};
+/** stadium-S1c (moved out of world.ts): mount the new bowl after the batch pass: its meshes on the island's shared paint (no new
+ *  program), shown and hidden with the west region through the old roofs' list (emptied by s2Cut), its camera drop-out run with the
+ *  roof fade's call (Town.tsx), its colliders joined before Town builds its grids; then the bridges (stadium2Lazy), the R12a spot guard,
+ *  the flight rules, the cast parking and the R11 / M8 beacons. Only on the device build (prebuiltPath.ts: the switch takes it). */
+export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Texture[],materials:T.Material[],gateSign:unknown,
+ roofs:RoofFadeLike,obstacles:{x:number;z:number;w:number;d:number}[],beacon:(s:string)=>void){
+ if(!paint)return;const gate=town.children.find(c=>(c as T.Mesh).material===gateSign)??null;
+ const m=mountStadium2({paintMaterial:paint,platform:stadium2Platform(),textures,materials,gateSign:gate});
+ const all=[...m.meshes,...(m.labels?[m.labels]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
+ for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});
+ const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);};
+ viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');setStadium2Mounted(s2Hooks(m));setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
+ // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
+ // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
+ const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;
+  beacon('s2v:'+(v==='inside'?'in':v==='outside'?'out':v)+' r'+(mem?Math.round(mem.usedJSHeapSize/1048576):'?')+' p?');beacon('s2m:g'+(info?info.memory.geometries:'?')+' t'+(info?info.memory.textures:'?')+' x1');};
+ m.onView(v=>{s2Lines(v);setTimeout(()=>{if(m.view()===v)s2Lines(v);},10000);});}

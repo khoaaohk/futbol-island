@@ -85,5 +85,5 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  const sx=SH.stadiumVendingSpot();ok(sx.z>-3.5&&sx.z<0&&sx.x>-165&&sx.x<-135,'ON: vending on the forecourt south edge, clear of Store 2 ('+sx.x+','+sx.z+')');
  ok(CA.S2_NPC_PARKED.length>0&&CA.S2_NPC_PARKED.includes('stadium-guide-beatrix')&&CA.S2_NPC_PARKED.length<=CA.S2_NPC_PARK.length,'ON: '+CA.S2_NPC_PARKED.length+' cast parked on '+CA.S2_NPC_PARK.length+' forecourt spots');
  for(const [id,r] of Object.entries(N.STADIUM_NPC_ROUTES))for(const p of r)ok(CA.s2NpcGroundOk(p.x,p.z),'ON: route '+id+' on walkable ground');
- const rows=PB.pocketBridgesNow();ok(rows===null||rows.length===383-41,'ON: 41 old-bowl pocket bridges dropped');}
+ const rows=PB.pocketBridgesNow(),S2L=load('stadium2/layout');ok(rows===null||rows.length===383&&S2L.s2Bridges(rows).length===383-41,'ON: 41 old-bowl pocket bridges dropped (S1c: by the lazy layout, world.ts bridge step)');}
 console.log('stadium2-origin: '+n+' ok ('+found.length+' importers pinned)');

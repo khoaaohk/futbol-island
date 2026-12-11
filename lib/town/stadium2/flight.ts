@@ -1,6 +1,10 @@
 // stadium-S1b: the new bowl's flight rules (lazy chunk). Numbers pinned against layout.ts by tests/stadium2-flight.cjs.
 import {STADIUM} from '../westParkLayout';
-import {FLIGHT_BODY,setStadium2Flight,type FlightSolid,type FlightSolidKind} from '../stadiumFlight';
+import type {FlightSolid,FlightSolidKind} from '../stadiumFlight';
+import {setStadium2Flight} from '../stadium2Lazy';
+// stadium-S1c: NOT imported from stadiumFlight.ts (a lazy-chunk import pulled it out of Town's module scope: +0.5 KB gzip first-frame JS).
+// = stadiumFlight.ts FLIGHT_BODY (tests/stadium2-flight.cjs flies with that one: a mismatch fails its clearances).
+const FLIGHT_BODY={r:.6,h:1.8} as const;
 import {addFlightTall} from '../summitIsle';
 // stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). The new bowl (stadium2/layout.ts, a
 // lazy chunk: these few numbers are pinned against it by tests/stadium2-flight.cjs) is 26-28 m tall over the 4.2 m terrace, today's

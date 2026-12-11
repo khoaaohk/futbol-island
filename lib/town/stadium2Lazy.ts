@@ -2,40 +2,35 @@
 // (lib/lagSwitches.ts; `&lag_stadium2=1`). Same pattern as welcomeLazy.ts: with the switch off (the default for every device) nothing
 // is fetched, nothing is built differently and every bridge returns null; with it on the chunk is fetched when this file is evaluated
 // (long before the island's build reaches the stadium step, which waits for it in a sliced build).
-// `&s1_platform=1` (with the switch): a flat stand-in platform at the stadium's ground height under the footprint, until the new
-// west land (job stadium-land) exists in this branch.
+// stadium-S1c (bundle budget): this file is FIRST-FRAME JS: only the loader and thin bridges live here. The view state, F1 counters,
+// warm steps, spot guard, `&s1_platform=1` and the mount into the world are in the lazy chunk (stadium2/mount.ts s2World).
 import {lagOn} from '../lagSwitches';
-import {setLastSpotGuard} from './lastSpot';
 type S2=typeof import('./stadium2/mount');
-let mod:S2|null=null,load:Promise<S2|null>|null=null;
-/** True when the new stadium is asked for (default: false). */
-export function stadium2On():boolean{return lagOn('stadium2');}
-/** The stand-in platform (test flag, only with the switch). */
-export function stadium2Platform():boolean{try{return stadium2On()&&typeof window!=='undefined'&&/[?&]s1_platform=1(&|$)/.test(window.location.search);}catch{return false;}}
+let mod:S2|null=null,load:Promise<S2|null>|null=null,settled=false;
+/** True when the new stadium is asked for (default: false). Readers elsewhere use westParkLayout STADIUM2 (the same answer, read once). */
+function stadium2On():boolean{return lagOn('stadium2');}
 function start():Promise<S2|null>{if(!load)load=!stadium2On()?Promise.resolve(null):import('./stadium2/mount').then(m=>{mod=m;return m;},()=>null);return load;}
 if(typeof window!=='undefined'&&typeof document!=='undefined'&&stadium2On())void start();
 /** The chunk once it is here (null: switch off, still loading, or failed). */
 export const stadium2Mod=():S2|null=>mod;
 /** True while the switch is on and the chunk has not landed or failed yet. */
-let settled=false;
 export function stadium2Loading():boolean{if(!stadium2On()||settled)return false;void start().then(()=>{settled=true;});return !mod;}
-/** Tests (Node): hand the module in directly (no dynamic import there). */
-export function setStadium2ModForTests(m:S2|null){mod=m;settled=true;}
-/** stadium-S1b: the mounted stadium's view state for first-frame readers (crowd gate F7, updater gates F1, last spot R12a).
- *  null = switch off / not mounted. Set by world.ts when the new bowl is mounted. */
+/** The mounted bowl's bridges for first-frame readers (crowd gate F7, updater gates F1, warm steps F8). null = switch off / not mounted.
+ *  Set by the lazy chunk (stadium2/mount.ts s2World) when the new bowl is mounted. */
 type S2View='away'|'outside'|'inside'|'air';
-type S2Hooks={prepTick?:(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>void;prepAsk?:(why:string)=>void;spotGuard?:(p:{x:number;z:number;yaw:number})=>{x:number;z:number;yaw:number}};
-let mounted:({view:()=>S2View}&S2Hooks)|null=null;
-/** world.ts: the mounted bowl (its view, warm steps and R12a spot guard live in the lazy chunk: stadium2/mount.ts). */
-export function setStadium2Mounted(m:({view:()=>S2View}&S2Hooks)|null){mounted=m;setLastSpotGuard(m?.spotGuard??null);}
+export type S2Mounted={view:()=>S2View;skip:(name:string)=>boolean;prepAsk:(why:string)=>void;
+ prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void)=>void};
+let mounted:S2Mounted|null=null;
+export function setStadium2Mounted(m:S2Mounted|null){mounted=m;}
 export const stadium2View=():S2View|null=>mounted?mounted.view():null;
-/** F1: true while the player is INSIDE the new bowl (the rest of the island is not drawn / updated). */
-export const stadium2Inside=():boolean=>mounted!==null&&mounted.view()==='inside';
-/** F1 counters (stadium-S1b): frames inside, chunk meshes hidden now, and per-updater skips (by name) while inside. */
-export const s2F1={inside:0,hidden:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
-/** F1: true while inside (counts the skip for `name`). Off / outside: false (the updater runs as today). */
-export function s2Skip(name:string):boolean{if(!mounted||mounted.view()!=='inside')return false;s2F1.skips[name]=(s2F1.skips[name]??0)+1;return true;}
-/** F8 (stadium-S1b): `prepareStadium(why)` (travel map) asks for every warm step on the next tick (behind the arrival pill);
- *  s2PrepareTick (every frame) does one step once the player is near the bowl (on foot, train or flight). Logic: stadium2/mount.ts. */
-export function prepareStadium(why:string){mounted?.prepAsk?.(why);}
-export function s2PrepareTick(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void){mounted?.prepTick?.(r,c,s,px,pz,cx,cz,beacon);}
+/** F1: true while inside (the lazy chunk counts the skip for `name`). Off / outside: false (the updater runs as today). */
+export const s2Skip=(name:string):boolean=>!!mounted&&mounted.skip(name);
+/** F8: `prepareStadium(why)` (travel map) asks for every warm step on the next tick; s2PrepareTick (every frame) does one near the bowl. */
+export function prepareStadium(why:string){if(mounted)mounted.prepAsk(why);}
+export function s2PrepareTick(r:unknown,c:unknown,s:unknown,px:number,pz:number,cx:number,cz:number,beacon?:(s:string)=>void){if(mounted)mounted.prepTick(r,c,s,px,pz,cx,cz,beacon);}
+/** stadium-S1b flight: the new bowl's solids + roof ceiling, handed in by the lazy chunk (stadium2/flight.ts installStadium2Flight) and
+ *  read by stadiumFlight.ts (which must not be imported by the lazy chunk: it would leave Town's module scope, +0.5 KB gzip first-frame). */
+type S2Flight={solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number};
+let flight:S2Flight|null=null;
+export function setStadium2Flight(h:S2Flight|null){flight=h;}
+export const stadium2Flight=():S2Flight|null=>flight;

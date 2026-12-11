@@ -10,7 +10,8 @@
 // pin is derived from it. The land (coast, railway, West station, ground height) belongs to the stadium-land job: its contract
 // (_recovery-nov20/stadium/LAYOUT-CONTRACT.md) sets centre / footprint / baseY; until then these are the plan's Concept B numbers.
 
-import {S2_STADIUM,S2_FORECOURT,S2_ALLOWED} from '../stadium2Land';
+import {S2_STADIUM,S2_FORECOURT,S2_ALLOWED,inS2Allowed} from '../stadium2Land';
+import {STADIUM_OLD} from '../westParkLayout';
 export type SideId='east'|'west'|'north'|'south';
 export type S2Side={id:SideId;axis:'x'|'z';out:1|-1;
  /** centre -> the front of the lower deck (pitch half + run-off) */inner:number;
@@ -164,3 +165,10 @@ export function s2PresenceParts(){const out:{id:string;x:number;z:number;top:num
  for(const st of s2Stores())out.push({id:st.id,x:st.sign.x,z:st.sign.z,top:st.sign.y+st.sign.h/2});
  const f=s2Facade();out.push({id:'fascia',x:f.sign.x,z:f.sign.z,top:f.sign.y+f.sign.h/2});
  return out;}
+
+/** stadium-S1b (INTEGRATION F7; S1c moved it here from pocketBridges.ts, which must keep no imports: tests/bundle-trim.cjs): the generated
+ *  walk-pocket boxes that closed gaps between the OLD bowl's / old gate's colliders (not built with the switch on) are dropped: inside the
+ *  new stadium's allowed area or the old bowl's footprint + 6 m (41 of 383 on Dec 7's table). The new bowl's own colliders leave no
+ *  pocket (tests/stadium2-walk.cjs). world.ts applies it at the bridge step when the new bowl is mounted. */
+export const s2BridgeDropped=(x:number,z:number)=>inS2Allowed(x,z)||Math.abs(x-STADIUM_OLD.x)<STADIUM_OLD.bowlW/2+6&&Math.abs(z-STADIUM_OLD.z)<STADIUM_OLD.bowlL/2+6;
+export const s2Bridges=<R extends readonly [number,number,number,number]>(rows:readonly R[]):readonly R[]=>rows.filter(b=>!s2BridgeDropped(b[0],b[1]));
