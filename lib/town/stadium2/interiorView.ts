@@ -17,30 +17,32 @@
 // frame it started in until the stick is let go). Town.tsx calls `cam.steer` (walk input) and `cam.apply` (after the follow camera) through
 // the S2RT global (no import: first-load JS). No allocation per frame; FOV / far restored exactly on leaving.
 import type * as T from 'three';
-import {s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,inCornerCorridor,inS2Bowl,type S2Gate,type CornerQ} from './layout';
+import {s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,cornerAxis as cornerAxisOf,inCornerCorridor,inS2Bowl,type S2Gate,type CornerQ} from './layout';
 
 export const VIEW={OUT:0,STAND:1,RING:2,PASS:3,STAIR:4} as const;
 export type ViewKind=typeof VIEW[keyof typeof VIEW];
 /** Camera recipe per view: B = behind (m, horizontal), H = over the floor, A = look point ahead, LH = look point height, fov (desktop /
  *  portrait), far plane (m; corridors see < 140 m: everything past it is not drawn). */
 export const CAM:Record<1|2|3|4,{B:number;H:number;A:number;LH:number;fov:number;fovP:number;far:number}>={
- 1:{B:10,H:8,A:7,LH:.6,fov:44,fovP:50,far:300},
+ 1:{B:10,H:9,A:7,LH:.6,fov:44,fovP:50,far:300},
  2:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:140},
  3:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:140},
  4:{B:6,H:4.6,A:4,LH:.9,fov:54,fovP:62,far:140}};
 /** Zone hysteresis (m): a walker keeps the zone they are in while any point this far round them is still in it. */
 export const HYST=.9;
 /** Blend in / out with the follow camera (s); a corridor's camera end turns round after walking back toward it for REVERSE_HOLD s. */
-export const BLEND_S=.5,REVERSE_HOLD=.6,CTL_BLEND=.3;
+export const BLEND_S=.6,REVERSE_HOLD=.6,CTL_BLEND=.3;
 /** The gate lead-in: this far outside a gate's mouth (on its axis) the corridor view already starts (the camera is behind you). */
 export const LEAD=4;
+/** The camera's spring (rad/s): settles in ~0.5 s, trails a walker by ~0.2 s. */
+export const SPRING=9;
 /** The island's own stick frame (Town: Up = (-.515, -.857)): the heading a frozen outdoor frame maps with (= Town's mapping exactly). */
 const ISLAND_UP=Math.atan2(-.515,-.857);
 
 const P=s2Params(),C0=P.centre,E=sideById('east'),N=sideById('north');
 /** The corner centres (local, unsigned) = the straight stands' ends; the ring depth `d` = the corner family's delta from the front row. */
 const CX=N.span,CZ=E.span,LB=P.lower.rows*P.lower.rowDepth,OS_EW=sideDepths(E).outerStart-E.inner,OS_NS=sideDepths(N).outerStart-N.inner,
- SLAB=P.concourse.top-P.concourse.thick,VOM_BRIDGE=Math.ceil(P.corner.vomCeil/P.lower.rise)*P.lower.rowDepth,HIGH=5;
+ SLAB=P.concourse.top-P.concourse.thick,VOM_BRIDGE=Math.ceil(P.corner.vomCeil/P.lower.rise)*P.lower.rowDepth,HIGH=5,RIM=P.outer.top-2,AISLE_BACK=sideDepths(E).upperFront-E.inner+P.decks.aisle.depth;
 const gates:S2Gate[]=s2Gates(),corners=s2Corners(),gateQ:(CornerQ|null)[]=gates.map(g=>g.corner?corners.find(q=>q.sx===g.corner![0]&&q.sz===g.corner![1])!:null);
 const stairs=deckSides().map(s=>({s,F:deckFrame(s)})).filter(x=>x.F.stairs).map(({s,F})=>{const S=F.stair;
  return {x0:C0.x+s.out*S.d0,x1:C0.x+s.out*S.d1,xc:C0.x+s.out*(S.d0+S.d1)/2,z0:C0.z+S.a0,z1:C0.z+S.a1,zFoot:C0.z+S.t0,id:s.id};});
@@ -65,14 +67,15 @@ export function classify(x:number,z:number,h:number):number{
    if(o>-1&&o<LEAD&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
   return VIEW.OUT*16;}
  const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lx)<CX-5&&Math.abs(lz)<CZ-5)return VIEW.OUT*16;// the pitch: the follow camera
+ if(h>=RIM)return VIEW.OUT*16;/* the top rim ring (stadium-shape2: walkable, its 'air' view) and anything over the stands: the follow camera */
  for(let j=0;j<stairs.length;j++){const s=stairs[j];if(x>Math.min(s.x0,s.x1)-.2&&x<Math.max(s.x0,s.x1)+.2&&z>s.z0+.3&&z<s.z1+.2)return VIEW.STAIR*16+j;}
  if(h>=HIGH)return VIEW.STAND*16;
  const r=ringAt(x,z),d=r.d,oS=r.oS,q=r.q;
  if(d>-3&&(d>=oS-.2||d<LB))for(let i=0;i<gates.length;i++){const g=gates[i],gq=gateQ[i];
-  if(gq){if(inCornerCorridor(gq,x,z,d>=oS-.2?P.corner.tunnelHalf:P.corner.vomHalf)&&(q===gq||d<LB))return VIEW.PASS*16+i;}
+  if(gq){if(d>.3&&inCornerCorridor(gq,x,z,d>=oS-.2?P.corner.tunnelHalf:P.corner.vomHalf)&&(q?.id===gq.id||d<LB))return VIEW.PASS*16+i;}
   else if(Math.abs((x-g.x)*g.alongX+(z-g.z)*g.alongZ)<g.width/2&&(x-g.x)*g.outX+(z-g.z)*g.outZ<.5&&(x-g.x)*g.outX+(z-g.z)*g.outZ>-(E.wall-E.inner+3))return VIEW.PASS*16+i;}
  if(d>=LB-.2&&d<=oS+.6){JG=-1;for(let i=0;i<gates.length&&JG<0;i++){const g=gates[i],gq=gateQ[i];
-   if(gq?q===gq&&inCornerCorridor(gq,x,z,P.corner.tunnelHalf):Math.abs((x-g.x)*g.alongX+(z-g.z)*g.alongZ)<g.width/2&&Math.abs((x-g.x)*g.outX+(z-g.z)*g.outZ)<E.wall-E.inner+3)JG=i;}
+   if(gq?q?.id===gq.id&&inCornerCorridor(gq,x,z,P.corner.tunnelHalf):Math.abs((x-g.x)*g.alongX+(z-g.z)*g.alongZ)<g.width/2&&Math.abs((x-g.x)*g.outX+(z-g.z)*g.outZ)<E.wall-E.inner+3)JG=i;}
   return VIEW.RING*16;}
  return VIEW.STAND*16;}
 /** The gate whose corridor crosses the ring at the last RING answer (-1: none): there the walker keeps the view they came with (walking
@@ -84,11 +87,18 @@ export function zoneAt(x:number,z:number,h:number,prev:number){JG=-1;const k=cla
  for(const [dx,dz] of OFFS)if(classify(x+dx*HYST,z+dz*HYST,h)===prev)return prev;return k;}
 const OFFS:readonly (readonly [number,number])[]=[[1,0],[-1,0],[0,1],[0,-1]];
 
-/** The local ceiling over a camera spot at ground level (the mid slab's underside over the ring and the passages, the corner vomitory's
+/** The ceiling (world y) over a camera spot at ground level (the mid slab's underside over the ring and the passages, the corner vomitory's
  *  bridging rows), or Infinity (open sky). */
-export function ceilingAt(x:number,z:number){if(!inS2Bowl(x,z,0))return Infinity;
+export function ceilingAt(x:number,z:number){return P.baseY+ceilingLocal(x,z);}
+function ceilingLocal(x:number,z:number){if(!inS2Bowl(x,z,0))return Infinity;
  for(const s of stairs)if(x>Math.min(s.x0,s.x1)&&x<Math.max(s.x0,s.x1)&&z>s.z0&&z<s.z1)return Infinity;/* the stair shafts are open to the sky */const r=ringAt(x,z);
- if(r.d>=LB-.05)return SLAB;if(r.q&&r.d>=VOM_BRIDGE-.05&&inCornerCorridor(r.q,x,z,P.corner.vomHalf+.3))return P.corner.vomCeil;return Infinity;}
+ if(r.d>=LB-.05)return SLAB;if(r.d>=VOM_BRIDGE-.05)for(const q of corners)if(inCornerCorridor(q,x,z,P.corner.vomHalf+.3)&&cornerIn(q,x,z)<60)return P.corner.vomCeil;/* the corner vomitory (bridged and its trench: low, to see through the ~2.5 m gap at the pitch) */return Infinity;}
+/** Solid at ground level (the outer block's ground floor, except the passages, tunnels and stair shafts): the camera never moves into it. */
+export function solidAt(x:number,y:number,z:number){if(y-P.baseY>SLAB+.5||!inS2Bowl(x,z,0))return false;const r=ringAt(x,z);if(r.d<r.oS+.1)return false;
+ for(const s of stairs)if(x>Math.min(s.x0,s.x1)&&x<Math.max(s.x0,s.x1)&&z>s.z0-6&&z<s.z1)return false;
+ for(let i=0;i<gates.length;i++){const g=gates[i],gq=gateQ[i];if(gq?inCornerCorridor(gq,x,z,P.corner.tunnelHalf-1.1):Math.abs((x-g.x)*g.alongX+(z-g.z)*g.alongZ)<g.width/2-.2)return false;}
+ return true;}
+const cornerIn=(q:CornerQ,x:number,z:number)=>{const A=cornerAxisOf(q);return -((x-A.x)*A.nx+(z-A.z)*A.nz);};
 
 /** The corridor's axis (unit, the camera's "dir +1" heading) of a zone, into `o`; STAND: the inward normal. */
 function axisOf(key:number,x:number,z:number,o:{x:number;z:number}){const k=key>>4,i=key&15;
@@ -105,7 +115,7 @@ export function createInteriorView(){
  let key=-1,dir:1|-1=1,flips=0,revT=0,w=0,yawE=Math.atan2(-16,-33),B=0,H=0,A=0,LH=0,floorE=NaN,lastX=NaN,lastZ=NaN,vx=0,vz=0,fovK=40,farK=500,synced=false;
  let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false;
  const st:InteriorState={key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
- const ax={x:0,z:0};
+ const ax={x:0,z:0},cv={x:0,y:0,z:0};
  const ang=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
  function pickDir(k:number,px:number,pz:number,face:number){axisOf(k,px,pz,ax);const sp=Math.hypot(vx,vz),al=(vx*ax.x+vz*ax.z);
   if(sp>.6&&Math.abs(al)>.5*sp)return al>=0?1:-1;
@@ -129,17 +139,29 @@ export function createInteriorView(){
    if(w>0||active){
     axisOf(key,px,pz,ax);const yT=kind===VIEW.OUT?yawE:Math.atan2(ax.x*(kind===VIEW.STAND?1:dir),ax.z*(kind===VIEW.STAND?1:dir));
     const ky=reduced?1:1-Math.exp(-d*5),kp=reduced?1:1-Math.exp(-d*4);
-    if(kind!==VIEW.OUT){yawE+=ang(yT-yawE)*ky;B+=(R0.B-B)*kp;H+=(R0.H-H)*kp;A+=(R0.A-A)*kp;LH+=(R0.LH-LH)*kp;}
+    let Bt:number=R0.B;if(kind===VIEW.STAND&&h>=HIGH){const r=ringAt(px,pz),gap=(h>P.concourse.top+2?AISLE_BACK:r.oS)-r.d;Bt=Math.max(4,R0.B-Math.max(0,3.5-gap)*2);}
+    let Ht:number=R0.H;if(kind===VIEW.STAND&&Bt<R0.B)Ht+=(R0.B-Bt)*.5;/* near a deck's back wall band: closer and steeper (over the band: the 'hidden' arrow reads it) */
+    if(kind===VIEW.PASS&&gateQ[key&15]&&ringAt(px,pz).d<VOM_BRIDGE)Ht=6.5;/* the corner vomitory's open trench (rows <= 3.5 m cut): look down into it over its walls */
+    if(kind!==VIEW.OUT){yawE+=ang(yT-yawE)*ky;B+=(Bt-B)*kp;H+=(Ht-H)*kp;A+=(R0.A*Bt/R0.B-A)*kp;LH+=(R0.LH-LH)*kp;}
     const fx=Math.sin(yawE),fz=Math.cos(yawE);let cx=px-fx*B,cz=pz-fz*B,cy=floorE+H;
     // keep the camera in the walker's space: round the ring between the lower deck's back and the outer block; across a passage /
     // tunnel inside its walls; over a stair inside its shaft; always under a ceiling at ground level
     if(kind===VIEW.RING){const r=ringAt(cx,cz),lo=LB+.6,hi=r.oS-.6,want=Math.max(lo,Math.min(hi,r.d));if(want!==r.d){const n=outward(cx,cz);cx+=n.x*(want-r.d);cz+=n.z*(want-r.d);}}
     else if(kind===VIEW.PASS){const g=gates[key&15],gq=gateQ[key&15],ra=ringAt(cx,cz),half=(gq&&ra.d<LB?P.corner.vomHalf:g.width/2)-.7,
-      across=(cx-g.x)*g.alongX+(cz-g.z)*g.alongZ,pa=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ,want=Math.max(-half,Math.min(half,pa*.5+(across-pa)));
+      across=(cx-g.x)*g.alongX+(cz-g.z)*g.alongZ,pa=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ,want=gq&&ra.d<LB?Math.max(-1.2,Math.min(1.2,pa))/* the corner vomitory narrows to ~2.5 m at the pitch: in line with the walker, near its axis */:Math.max(-half,Math.min(half,pa*.5+(across-pa)));
      cx+=g.alongX*(want-across);cz+=g.alongZ*(want-across);}
-    else if(kind===VIEW.STAIR){const s=stairs[key&15];cx+=(s.xc-cx);if(cy>SLAB-.6)cz=Math.max(s.z0+.6,Math.min(s.z1-.6,cz));}
-    if(h<HIGH){const c=ceilingAt(cx,cz);if(cy>c-.7)cy=c-.7;}
-    st.cam.x=cx;st.cam.y=cy;st.cam.z=cz;st.look.x=px+fx*A;st.look.y=floorE+LH;st.look.z=pz+fz*A;
+    else if(kind===VIEW.STAIR){const s=stairs[key&15];cx=s.xc;cz=Math.min(s.z1-.6,cz);/* over the passage the lintel caps it; into the shaft a ramp (no step) */cy=Math.min(cy,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0));}
+    if(h<HIGH&&(kind===VIEW.RING||kind===VIEW.PASS)){const c=Math.min(ceilingAt(cx,cz),ceilingAt(px,pz));if(cy>c-.7)cy=c-.7;}/* under a low bridge the camera comes down to see under it */
+    // the clamps above move the target with the zone (a ring's outer face changes depth at a corner, a stair's shaft): the camera eases
+    // to it (no jump), and starts there when the view comes in from the follow camera (the blend weight does that ease)
+    // a critically damped spring (smooth start and stop: no step in the camera's speed at a zone change or a clamp)
+    if(w<=d/BLEND_S+1e-6||reduced){st.cam.x=cx;st.cam.y=cy;st.cam.z=cz;cv.x=cv.y=cv.z=0;}
+    else{const O=SPRING,c=st.cam,ox=c.x,oz=c.z;cv.x+=(O*O*(cx-c.x)-2*O*cv.x)*d;cv.y+=(O*O*(cy-c.y)-2*O*cv.y)*d;cv.z+=(O*O*(cz-c.z)-2*O*cv.z)*d;c.x+=cv.x*d;c.y+=cv.y*d;c.z+=cv.z*d;
+     // never slide in under a ceiling lower than the camera (it comes down first, then moves in: no clipping, no snap)
+     if(kind!==VIEW.STAND&&kind!==VIEW.STAIR&&h<HIGH&&c.y>ceilingAt(c.x,c.z)-.6&&!(c.y>ceilingAt(ox,oz)-.6)){c.x=ox;c.z=oz;cv.x=cv.z=0;}
+     // never into the outer block's solid ground floor: slide along it (x alone, z alone, else stay)
+     if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
+    st.look.x=px+fx*A*near;st.look.y=floorE+LH;st.look.z=pz+fz*A*near;
     fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0?Infinity:R0.far;}
    st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right
