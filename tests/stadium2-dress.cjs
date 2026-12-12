@@ -10,7 +10,7 @@ function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.sta
  vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,performance,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;}
 let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 /** The caps (stadium-dress brief): <= 12 added draws and <= 25k added triangles in any view (the whole dress + land is under it). */
-const CAPS={dressTris:6000,landTris:13000,totalTris:18000,trees:[36,60],palms:[10,30],hedges:[20,90]/* stadium-shape: the corners' perimeter walls are gone (their hedges with them); the rounded corners carry shrubs */,planters:6,benches:4,lamps:[4,8],shrubs:[30,120],zones:12};/* stadium-fix2: one batch per 100 m pack tile (was 4 zones: their 75-152 m spheres made GLOBAL first-load chunks) */
+const CAPS={dressTris:6000,landTris:16000/* stadium-ground2: + the perimeter walk (~3.1k: 660 m of paving, its edge band and kerb face) (was 13000) */,totalTris:18000,trees:[36,60],palms:[10,30],hedges:[0,0]/* stadium-ground2: the wall-hugging hedges stood in the new perimeter walk: gone; the walk's outer edge carries shrubs all round (was [20,90]) */,planters:6,benches:4,lamps:[4,8],shrubs:[30,120],zones:12};/* stadium-fix2: one batch per 100 m pack tile (was 4 zones: their 75-152 m spheres made GLOBAL first-load chunks) */
 const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/town/stadium2/landscapeBuild.ts'].map(f=>[f,fs.readFileSync(path.join(base,f),'utf8')]);
 (async()=>{
  const D=load(path.join(base,'lib/town/stadium2/dress.ts')),PT=load(path.join(base,'lib/town/stadium2/parts.ts')),L=load(path.join(base,'lib/town/stadium2/layout.ts')),LS=load(path.join(base,'lib/town/stadium2/landscape.ts'));
@@ -31,7 +31,7 @@ const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/to
  await ok(`plan: every prop off the walk lines (gate walk strip, gate mouths, store walk-ups, machines, arrival, central / shop walk, station)`,()=>{
   for(const t of plan.trees)assert.equal(LS.s2KeepClear(t.x,t.z,.45*t.s),null,'tree '+t.x+','+t.z);
   for(const p of [...plan.planters])assert.equal(LS.s2KeepClear(p.x,p.z,.8),null,'planter '+p.x+','+p.z);
-  for(const p of [...plan.benches,...plan.lamps,...plan.shrubs])assert.equal(LS.s2KeepClear(p.x,p.z,.2),null,'prop '+p.x+','+p.z);
+  for(const p of [...plan.benches,...plan.lamps.filter(l=>l.zone!=='stair-top')/* stadium-ground2: the pair flanking the station stair's top stands on the West Gate's apron by design */,...plan.shrubs])assert.equal(LS.s2KeepClear(p.x,p.z,.2),null,'prop '+p.x+','+p.z);
   for(const h of plan.hedges){const k=LS.s2KeepClear(h.x,h.z,0);assert.ok(k===null||k==='bowl','hedge '+h.x+','+h.z+' '+k);
    for(const g of L.s2Gates()){const dx=Math.abs(h.x-g.x)-h.w/2,dz=Math.abs(h.z-g.z)-h.d/2;assert.ok(Math.max(dx,dz)>g.width/2+1,'hedge in front of '+g.id);}}});
  // the world, both ways (island-world-load.cjs: the page's own build in Node)

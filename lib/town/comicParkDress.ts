@@ -235,6 +235,23 @@ export function drawParkSigns(ctx:CanvasRenderingContext2D){const A=K.PARK_ATLAS
  {const [x,y,w,h]=A.sundial;ground(A.sundial,'#c9a94a');text(W.sundial,x+w/2,y+h/2,w-20,22,INK,ital);ball(x+18,y+h/2,10);void h;}
 }
 
+/* stadium-ground (Dec 12 2026, lag_stadium2 only; the switch-off world never takes these paths): (1) owner: "let's remove the kite" and
+ * "remove this blue and white carousel looking thing": the lily-pond park's kite (its string + cloth wind ride on the same body) and the
+ * bandstand under the terrace wall (its 8-sided base collider and the board lamp glow go with it) are not built in the switch-on world.
+ * (2) owner: "many of the trees are floating": the park's props stand on the pond garden's banks (westElevation.ts pondBand: up to
+ * ~30 % grade); each body was lifted rigidly by the ground under its centre, so a 2-5 m footprint floated up to 0.46 m on the downhill
+ * side. slopeSeat bends each body onto the ground under it: a low prop (<= 1.2 m: stumps, beds, tables, blankets) follows the slope
+ * whole; a tall one (trees, boards, lamps, pergola) only its foot (full below 0.15 m, fading out by 0.5 m), so trunks and posts stay
+ * upright. Level ground (< 1.5 cm across the footprint) is untouched. */
+const S2_PARK=!!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land;
+export const S2_PARK_DROP:ReadonlySet<ParkKitName>=new Set<ParkKitName>(['kite','band']);
+export const SLOPE_SEAT={flat:.015,low:1.2,foot:.15,fade:.5} as const;
+function slopeSeat(m:T.Mesh,x:number,z:number,yaw:number,lift:(x:number,z:number)=>number){const g0=m.geometry,pos0=g0.getAttribute('position') as T.BufferAttribute;if(!pos0)return;
+ if(!g0.boundingBox)g0.computeBoundingBox();const b=g0.boundingBox!,c=Math.cos(yaw),s=Math.sin(yaw),l0=lift(x,z),low=b.max.y-b.min.y<=SLOPE_SEAT.low;
+ const d=(lx:number,lz:number)=>lift(x+lx*c+lz*s,z-lx*s+lz*c)-l0;let lo=0,hi=0;for(const [lx,lz] of [[b.min.x,b.min.z],[b.max.x,b.min.z],[b.min.x,b.max.z],[b.max.x,b.max.z]]){const v=d(lx,lz);lo=Math.min(lo,v);hi=Math.max(hi,v);}
+ if(hi-lo<SLOPE_SEAT.flat)return;const g=m.geometry=g0.clone(),pos=g.getAttribute('position') as T.BufferAttribute,y0=b.min.y;
+ for(let i=0;i<pos.count;i++){const h=pos.getY(i)-y0,w=low?1:h<=SLOPE_SEAT.foot?1:h>=SLOPE_SEAT.fade?0:1-(h-SLOPE_SEAT.foot)/(SLOPE_SEAT.fade-SLOPE_SEAT.foot);if(w>0)pos.setY(i,pos.getY(i)+w*d(pos.getX(i),pos.getZ(i)));}
+ pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();}
 export const parkProp=(row:ParkRow):Prop=>{const [kit,x,z,,a,b]=row;return PARK_KITS[kit](seedAt(x,z),a,b);};
 
 /** Dress one place from its definition. Returns the counts and its colliders (tests, the cost table). */
@@ -244,7 +261,7 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
  const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
-  const body=place(p.body,x,y,z,yaw,fade,flat);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
+  const body=place(p.body,x,y,z,yaw,fade,flat);if(S2_PARK&&!d.ground)slopeSeat(body,x,z,yaw,lift);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
   // a narrow strip (< 0.9 m: never a landing surface) turned off the axes has a wide bounding box (the pergola at 100 degrees: 1.8 m,
   // a 4.3 m "roof" over the east entrance's walk in the connectivity audit): cut it along its length so each piece's box stays narrow
   if(p.noLand)body.userData.noLanding=p.noLand.flatMap(([dx,dz,w,dd,f0,f1])=>{const long=w>=dd,L=long?w:dd,n=Math.min(w,dd)<.9?Math.max(1,Math.ceil(L*Math.min(Math.abs(c),Math.abs(s))/Math.max(.05,.85-Math.min(w,dd)))):1;
@@ -254,7 +271,7 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=K.PARK_ATLAS[q.r],A=K.PARK_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    qt.note(quads.length);quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(PARK_TIER[row[0]]<=density){rows++;dressReact(t,PARK_REACT[row[0]],()=>drop(parkProp(row),row[1],d.ground?d.ground(row[1],row[2]):PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0])));}
+ for(const row of d.rows)if(PARK_TIER[row[0]]<=density&&!(S2_PARK&&d.id===LILY_POND.id&&S2_PARK_DROP.has(row[0]))){rows++;dressReact(t,PARK_REACT[row[0]],()=>drop(parkProp(row),row[1],d.ground?d.ground(row[1],row[2]):PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0])));}
  let signs:T.Mesh|null=null;
  if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-park-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;qt.apply(signs);t.town.add(signs);}
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}

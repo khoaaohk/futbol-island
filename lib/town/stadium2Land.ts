@@ -66,6 +66,15 @@ export const S2_WEST_GATE={x:-370,z:-53.5,y:4.2,halfWidth:5} as const;
  *  (-392,-42, y ~0) -> its top (-383,-42, y 4.2) -> along the terrace -> the gate. It never crosses the line (the platform is on the
  *  line's east side). The strip (half each side of the line) stays free of props, colliders and trees. */
 export const S2_GATE_WALK={path:[[-396,-42],[-392,-42],[-383,-42],[-376,-42],[-370,-53.5]] as readonly (readonly [number,number])[],half:2.25/* a park trail's 4.5 m (TRAIL_WIDTH): the stair-top bollards flank it 5.4 m apart, as at today's station */} as const;
+/** stadium-ground2 (Dec 12 2026; owner at Gate B: "the entrance is not connected. it just goes from grass"): the park trails that serve the
+ *  bowl's south-east / north-east corners leave from Gate B's / Gate A's apron (stadium2/perimeterWalk.ts), square to it: the first two
+ *  control points are on the gate's outward axis (the trail's start 1.5 m inside the apron's outer edge, so its gravel lies under the walk's
+ *  paving and the visible join is the walk's kerb line). Pinned to layout.ts s2Gates() + the apron by tests/stadium2-paths.cjs (the map
+ *  module cannot load the bowl's lazy layout). */
+export const S2_GATE_TRAILS={
+ north:[[-211.2,-148.9],[-200.4,-159.3],[-170,-170],[-152,-200]] as [[number,number],[number,number],[number,number],[number,number]],
+ southWest:[[-211.2,41.9],[-201.1,51.6],[-222,92],[-261,119]] as [[number,number],[number,number],[number,number],[number,number]],
+} as const;
 /** Footpath crossings that move with the line (id -> the path point the crossing centres on). */
 export const S2_CROSSINGS:Readonly<Record<string,readonly [number,number]>>={'west-beach':[-403,-95],'park-west-trail':[-402,5],'park-south-west-trail':[-300,140]};
 /** The chunk region 'west' (world.ts region hiding) reaches this far west with the switch on. */
@@ -125,9 +134,12 @@ type ParkTrail={id:string;curve:readonly (readonly [number,number])[];from:strin
  *  south edge, the west trail to the new station stair (S2_WEST_TRAIL), the shuttle's footpaths (north-east, south-east, the pond spur;
  *  stadium2/shuttleLine.ts), the apron -> pond-stair walk and the footpath back to the beach (after the pond stair). */
 export function s2ParkTrails(t:ParkTrail[],A:{z:number;d:number},L:typeof import('./stadium2/shuttleFirst')){const {SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR}=L;const by=(id:string)=>t.find(q=>q.id===id)!,e=A.z+A.d/2-2;
- by('south-west').curve=[[-200,e],[-202,80],[-242,94],[-261,119]];Object.assign(by('west'),S2_WEST_TRAIL);by('north-east').curve=SHUTTLE_FOOT_N;by('south-east').curve=SHUTTLE_FOOT_S;
+ /* merge-a (stadium-ground2): 'north' + 'south-west' leave from Gate A's / Gate B's apron (S2_GATE_TRAILS); the west trail is dropped (the
+  * West Gate apron, stadium2/perimeterWalk.ts, is that link now; S2_WEST_TRAIL ran under the pitch); the 'pond-stair' walk is not laid
+  * (stadium-ground, owner: "remove this path, it looks broken"): its slot takes the apron -> stair walk + the footpath to the beach. */
+ by('north').curve=S2_GATE_TRAILS.north;by('south-west').curve=S2_GATE_TRAILS.southWest;by('north-east').curve=SHUTTLE_FOOT_N;by('south-east').curve=SHUTTLE_FOOT_S;
  const p=by('pond'),c=[...p.curve];c[0]=SHUTTLE_POND_SPUR;c[1]=[SHUTTLE_POND_SPUR[0]-5,SHUTTLE_POND_SPUR[1]];p.curve=c;
- t.splice(t.indexOf(by('pond-stair'))+1,0,{id:'pond-stair-top',curve:[[-182,e],[-182,52],[-182,58],[-182,63.5]],from:'ring',to:'stair'},{id:'south-east-beach',curve:SHUTTLE_FOOT_BEACH,from:'trail',to:'beach'});}
+ t.splice(t.indexOf(by('pond-stair')),1,{id:'pond-stair-top',curve:[[-182,e],[-182,52],[-182,58],[-182,63.5]],from:'ring',to:'stair'},{id:'south-east-beach',curve:SHUTTLE_FOOT_BEACH,from:'trail',to:'beach'});t.splice(t.indexOf(by('west')),1);}
 /** stadium-fix13 (first-load JS, were inline ternaries in stadiumSeats.ts): the new LOWER DECK's seat-row numbers (14 rows, 1 m deep;
  *  seat centre .8 from the row front, sitter root .6: stadium-S1b), set by stadiumSeats.ts at load. */
 export const S2_SEAT_ROWS:[number,number,number,number]=[14,1,.8,.6];

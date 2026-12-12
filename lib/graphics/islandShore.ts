@@ -78,7 +78,13 @@ export const STRIP_FAR={near:45,far:65} as const;
 // Oct 12 2026: the whole playable rectangle (x −152…864, z −318…300) plus a rim, so Summit Isle, its sandbar and every corner of
 // the map's sea are covered (was x −132…752, z −296…256: +31% texels).
 // Nov 12 2026 (West Stadium): the west coast moved to x ≈ -332, so the rectangle starts at x -422 (FLIGHT_BOUNDS -416 plus the rim).
-const MIN_X=-422,MIN_Z=-322,SIZE_X=1302,SIZE_Z=626,STEP=2,TILE=128,BAND_IN=-2.4,BAND_OUT=2.6;
+/* stadium-ground (Dec 12 2026, owner over the new west shore: "the ocean near the shore doesn't look right, no waves and foam"): with
+ * lag_stadium2 the coast moves out to x ~ -421..-440 (stadium2Land.ts S2_COAST_WEST), ON or past this frame's west edge (-422), so the
+ * field had no sea texels there: no swash strip, no foam, no shallows gradient (the ocean shader clamps to the edge texel). Switch on, the
+ * frame starts 60 m further west (x -482, the same east edge: +60 texel columns, +4.6 %; the texture's size is a uniform: same program).
+ * Switch off: today's frame (the default bake's shore planes are unchanged). */
+const S2_SHORE=!!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land,S2_WEST=S2_SHORE?60:0;
+const MIN_X=-422-S2_WEST,MIN_Z=-322,SIZE_X=1302+S2_WEST,SIZE_Z=626,STEP=2,TILE=128,BAND_IN=-2.4,BAND_OUT=2.6;
 const NX=SIZE_X,NZ=SIZE_Z,TX=SIZE_X/STEP,TZ=SIZE_Z/STEP;
 /** town-bake (scripts/bake-town.cjs): the raster's frame and what counts as ground, for the build-time CPU raster. */
 export const SHORE_RASTER={MIN_X,MIN_Z,NX,NZ,WATER_Y,OVERHEAD,isGround:(o:T.Object3D)=>isGround(o)};

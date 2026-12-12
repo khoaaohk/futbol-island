@@ -189,7 +189,10 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // onWalkPath read the same points.
  for(const tr of PARK_TRAILS){if(paceDue())yield;const pts=trailPoints(tr);ribbon(tr.to==='pond'?onToRim(pts):pts,TRAIL_WIDTH,-.045,{beach:tr.to==='beach'});}if(paceDue())yield;
  if(!STADIUM2)ribbon(ringPoints(),BOWL_RING.width,-.045,{verge:false});/* stadium-join: the old bowl's ring walk is gone with lag_stadium2 */if(paceDue())yield;
- for(const l of PARK_LAWNS)disc(l.x,l.z,l.rx,l.rz,-.075,'#86ad79','grass');if(paceDue())yield;
+ /* stadium-ground (Dec 12 2026, lag_stadium2 only; owner: "this grass area looks broken"): the three lighter mown-lawn ellipses lie on the
+    new terrace (x -387..-128) where the bowl, forecourt and paving now cover parts of them: what showed were notched fragments. Not drawn
+    with the switch on (the spots stay open lawn: tree / orchard placement still keeps off them, so nothing else moves). */
+ if(!STADIUM2)for(const l of PARK_LAWNS)disc(l.x,l.z,l.rx,l.rz,-.075,'#86ad79','grass');if(paceDue())yield;
  {const {x,z,rx,rz}=PARK_POND,c=(h:string)=>new T.Color(h),SEG=96,tmpE={x:0,z:0},sandK=(a:number)=>{const d=Math.atan2(Math.sin(a-POND_SAND.bearing),Math.cos(a-POND_SAND.bearing));return 1-smooth(POND_SAND.half*.55,POND_SAND.half,Math.abs(d));};
   /** A ring mesh round the pond's own outline (westParkLayout.ts pondEdge, Nov 13 2026: no longer an ellipse): each ring is the edge
    *  scaled by `f` (0 = the centre) and pushed `out` m along the radius; per-vertex colour (and an optional attribute) from `paint`. */

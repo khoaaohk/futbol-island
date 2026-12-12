@@ -115,6 +115,11 @@ export const BOWL_APRON={x:STADIUM_OLD.x,z:PLAZA_AXIS_Z/* stadium-plaza: on the 
 export function onApron(x:number,z:number,margin=0){const {w,d,r}=BOWL_APRON,ax=Math.abs(x-BOWL_APRON.x)-(w/2-r),az=Math.abs(z-BOWL_APRON.z)-(d/2-r);
  return Math.hypot(Math.max(ax,0),Math.max(az,0))+Math.min(Math.max(ax,az),0)<r+margin;}
 /** Trail width (m), the same on every trail. */
+/** stadium-ground2 (lag_stadium2): the perimeter walk's outer outline for the maps (the lazy stadium chunk's stadium2/perimeterWalk.ts hands
+ *  its outline function in when it loads; null before / with the switch off: nothing drawn). */
+let s2WalkSource:(()=>readonly (readonly [number,number])[])|null=null;
+export const setS2WalkSource=(f:typeof s2WalkSource)=>{s2WalkSource=f;};
+export const s2WalkOutlinePoints=()=>s2WalkSource?s2WalkSource():null;
 export const TRAIL_WIDTH=4.5;
 /** Where a trail starts and ends: 'ring' / 'plaza' / 'pond' (on that paving), 'trail' (on another trail's centreline: a junction)
  *  or 'beach' (it runs on onto the sand, its paving blending into the beach). */
