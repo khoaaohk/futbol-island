@@ -135,7 +135,7 @@ function flood(extraObs=[],extraProps=[]){const og=grid([...WORLD.obs,...extraOb
  const RING_MODES=(process.env.S2_RING_MODES||'walk,bike,scooter,moped').split(',');
  for(const [name,R] of Object.entries(rings)){const pts=[];
   for(const [sid,qid] of [['east','se'],['south','sw'],['west','nw'],['north','ne']]){const s=sideOf(sid),d=R.d(s);for(const a of [-s.span*.66,0,s.span*.66].map(v=>v*(sid==='east'||sid==='north'?1:-1)))pts.push(L.s2World(s,d,a,0));
-   const q=L.s2Corners().find(c=>c.id===qid),[dE,dN]=L.cornerDU(q,R.u(q));for(const t of (q.sx*q.sz<0?[1,.75,.5,.25,0]:[0,.25,.5,.75,1]))pts.push(L.cornerXZ(q,t,dE,dN));}
+   const q=L.s2Corners().find(c=>c.id===qid),[dE,dN]=L.cornerDU(q,R.u(q));for(const t of (q.sx*q.sz<0?[8,7,6,5,4,3,2,1,0]:[0,1,2,3,4,5,6,7,8]).map(k=>k/8))pts.push(L.cornerXZ(q,t,dE,dN));}/* stadium-shape4: round the corner in eighths (a rider follows the curve; quarters cut its chords into the parapet) */
   for(const mode of RING_MODES)for(const dir of ['one way','the other way']){const seq=dir==='one way'?pts:[...pts].reverse();
    ok('ring '+name+' all the way round, '+dir+', '+mode,()=>{const legs=[...seq.slice(1),seq[0]].map(q=>({to:{x:q.x,z:q.z},h:R.h}));climb({x:seq[0].x,z:seq[0].z},R.h,legs,'ring '+name+' '+mode+' '+dir,mode);});}}}
 ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO walk-off edge anywhere up there (0 falls); with the stairs plugged nothing above the ground is reached; with the vomitories plugged the aisle is not',()=>{
@@ -164,7 +164,7 @@ ok('rim: the ring is reached all the way round on foot via the E / W rim stairs 
  const none=flood([],plugs),nr=[...none.seen.values()].filter(v=>v.h-B>L.upperRowTop(0)+1).length;assert.equal(nr,0,'with the rim stairs plugged nothing over the aisle is reached on foot: '+nr);});
 ok('decks: no walk pockets between the rails of one level or between the treads / landings and the bowl\'s colliders (0.2 .. 0.64 m)',()=>{
  const D=L.s2Decks(),bad=[];const gap=(a,b)=>Math.hypot(Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),Math.max(0,Math.abs(a.z-b.z)-(a.d+b.d)/2));
- const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(a.id===b.id&&a.id.startsWith('corner-'))continue;/* stadium-shape: one raster line (its strips: continuous by construction, the flood above proves no walk-off) */if(sameBand(a,b)&&g>.2&&g<.64)bad.push([a.id,b.id,g]);}
+ const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(a.id===b.id&&a.id.startsWith('corner-'))continue;/* stadium-shape: one raster line (its strips: continuous by construction, the flood above proves no walk-off) */if(sameBand(a,b)&&g>.2&&g<.64&&!D.rails.some(c=>c!==a&&c!==b&&sameBand(a,c)&&sameBand(b,c)&&gap(a,c)===0&&gap(b,c)===0))bad.push([a.id,b.id,g]);}/* stadium-shape4: a gap a third rail closes (touching both) is no pocket */
  for(const t of D.surfaces)for(const c of own){const g=gap(t,c);if(g>.2&&g<.64)bad.push([t.id,'collider',g]);}
  assert.equal(bad.length,0,JSON.stringify(bad.slice(0,4)));});
 ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never inside a drawn piece along the routes (the side\'s tall mesh drops out as mount.ts does); occlusion reported',()=>{
