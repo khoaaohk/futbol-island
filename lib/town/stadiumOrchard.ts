@@ -13,7 +13,7 @@
  * written), and the save has the forage save's shape and sanitising under its own key. Unlike Summit Isle (a fresh set each
  * day), a picked fruit regrows on its tree after ORCHARD_RULES.regrowMin minutes (and all of it at local midnight).
  */
-import {STADIUM_PLAZA,PARK_SIGNS,PARK_LAWNS,BOWL_RING,inStadiumFootprint,inPond,onParkPaving,onGrass,grassEdgeDistance,POND_RIM} from './westParkLayout';
+import {STADIUM_PLAZA,inShuttleCorridor,PARK_SIGNS,PARK_LAWNS,BOWL_RING,inStadiumFootprint,inPond,onParkPaving,onGrass,grassEdgeDistance,POND_RIM} from './westParkLayout';
 import {onIsland,distanceToShore} from './shoreline';
 import {nearWestWall} from './westElevation';
 import {elevationOn} from './elevation';
@@ -73,6 +73,7 @@ export function orchardSpotClear(x:number,z:number,r:number=ORCHARD_RULES.canopy
  if(nearWestWall(x,z,1.2,1.6))return false;
  if(onParkPaving(x,z,r+1.2)||inStadiumFootprint(x,z,BOWL_RING.width+6))return false;
  const P=STADIUM_PLAZA;if(x>P.minX-10&&x<P.maxX+10&&z>P.minZ-11&&z<P.maxZ+11)return false;// the beds, benches and planters round the plaza
+ if(inShuttleCorridor(x,z,r))return false;// stadium-plaza (lag_stadium2): the shuttle corridor x -114..-92 stays clear
  if(inPond(x,z,POND_RIM+4+r))return false;
  // Nov 23 2026: clear of the Island Line (4 m), and of the West Beach station's platform and house strip (12 m; station at -305,-30)
  if(trackNearest(x,z,(x<-280&&Math.abs(z+30)<22?12:4)+r))return false;

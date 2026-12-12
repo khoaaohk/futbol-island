@@ -20,7 +20,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {SoftBoxGeometry,puffLevel,roundCyl} from '../graphics/softBox';
 import type {Obstacle} from './simulation';
-import {STADIUM_GATE,STADIUM_PLAZA,BOWL_APRON,PARK_TRAILS,PARK_SIGNS,TRAIL_WIDTH,trailPoints,onParkPaving,inPond,POND_RIM,onGrass,inStadiumFootprint,type P} from './westParkLayout';
+import {STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,STADIUM2,inShuttleCorridor,BOWL_APRON,PARK_TRAILS,PARK_SIGNS,TRAIL_WIDTH,trailPoints,onParkPaving,inPond,POND_RIM,onGrass,inStadiumFootprint,type P} from './westParkLayout';
 import {onIsland} from './shoreline';
 import {STANDS,ROOF,STAIR_WIDTH,GATE_ARCH_X,standBack,stairEnd,standWorld,type StandDef} from './stadiumSeats';
 import {STADIUM_NIGHT,STADIUM_NIGHT_LIGHTS,patchLampGlow,registerStadiumNightObject,refreshStadiumNightObjects} from './stadiumNight';
@@ -38,13 +38,13 @@ export const LAMP_POST={baseR:.19,baseH:.22,poleR:.065,poleH:4.2,cap:.62,head:.4
 export const STADIUM_LAMPS={plazaOut:2.4,plazaX:[-131,-116,-102.5,-90.5,-73.5]/* QA Nov 14 2026: -101 and -86 stood 2 m from the x -99 / -88 flag poles and read as touching; now about 3 m+ from every flag but the apron-edge post (12–17 m apart, no longer exactly even) */,apronOut:1.6,apronEvery:24,trailEvery:26,trailStart:12,trailOut:TRAIL_WIDTH/2+1.4,
  spacing:12,pavingClear:.75,signClear:5,obstacleClear:.6,canopyClear:.5} as const;
 /** The PLAZA district sign (westPark.ts) the posts keep clear of, like the park signs. */
-const PLAZA_SIGN:P=[-58,STADIUM_PLAZA.maxZ+3.5];
+const PLAZA_SIGN:P=[-58,(PLAZA_ROAD?PLAZA_ROAD.maxZ:STADIUM_PLAZA.maxZ)+3.5];
 
 export type StadiumLampCandidate={x:number;z:number;kind:'plaza'|'apron'|'trail'};
 /** Candidate post positions (pure): the build drops the ones that meet paving, water, signs, props or trees. */
 export function stadiumLampCandidates():StadiumLampCandidate[]{
  const out:StadiumLampCandidate[]=[],C=STADIUM_LAMPS,P_=STADIUM_PLAZA;
- for(const z of [P_.minZ-C.plazaOut,P_.maxZ+C.plazaOut])for(const x of C.plazaX)out.push({x,z,kind:'plaza'});
+ for(const z of [P_.minZ-C.plazaOut,P_.maxZ+C.plazaOut])for(const x of STADIUM2?[-124,-84,-76]/* stadium-plaza: between the flags, out of the shuttle corridor */:C.plazaX)out.push({x,z,kind:'plaza'});
  // Round the apron's outer edge (a rounded rectangle), one every apronEvery m.
  {const {x:cx,z:cz,w,d,r}=BOWL_APRON,R=r+C.apronOut,a=w/2-r,b=d/2-r,pts:P[]=[];
   for(const [sx,sz,a0] of [[a,b,0],[-a,b,Math.PI/2],[-a,-b,Math.PI],[a,-b,Math.PI*1.5]] as const)for(let i=0;i<=16;i++){const t=a0+i/16*Math.PI/2;pts.push([cx+sx+Math.cos(t)*R,cz+sz+Math.sin(t)*R]);}
@@ -65,7 +65,7 @@ type Clearance={obstacles:readonly Obstacle[];trees:readonly {x:number;z:number;
 export function stadiumLampPosts(c:Clearance){
  const C=STADIUM_LAMPS,kept:StadiumLampCandidate[]=[],local=c.obstacles.filter(o=>o.x<-40),trees=c.trees.filter(o=>o.x<-40);
  for(const p of stadiumLampCandidates()){const {x,z}=p;
-  if(x>-55||!onIsland(x,z)||!onGrass(x,z)||onParkPaving(x,z,C.pavingClear)||inStadiumFootprint(x,z,2)||inPond(x,z,POND_RIM+1.5)||nearWestWall(x,z,.4))continue;
+  if(x>-55||inShuttleCorridor(x,z,.5)||!onIsland(x,z)||!onGrass(x,z)||onParkPaving(x,z,C.pavingClear)||inStadiumFootprint(x,z,2)||inPond(x,z,POND_RIM+1.5)||nearWestWall(x,z,.4))continue;
   if([...PARK_SIGNS,PLAZA_SIGN].some(([sx,sz])=>Math.hypot(x-sx,z-sz)<C.signClear))continue;
   if(local.some(o=>Math.abs(x-o.x)<o.w/2+C.obstacleClear&&Math.abs(z-o.z)<o.d/2+C.obstacleClear))continue;
   if(trees.some(t=>Math.hypot(x-t.x,z-t.z)<(t.visualW??1)/2+C.canopyClear))continue;
