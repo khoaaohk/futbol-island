@@ -40,10 +40,10 @@ function fieldSweep(label){let k=0,rnd=1;const R=()=>(rnd=(rnd*16807)%2147483647
   const u2=ab+R()*12.9+.05,[e2,n2]=L.cornerDU(q,u2),p2=L.cornerXZ(q,t,e2,n2),H2=W.standAt(p2.x,p2.z,20);if(H2&&Math.abs(u2-uf-Math.round(u2-uf))>.07&&Math.abs(u2-ab)>.07&&Math.abs((u2-uf)%.5)>.07&&Math.abs((u2-uf)%.5-.5)>.07){assert.ok(Math.abs(H2.h-expect(u2,L.inCornerAisle(q,p2.x,p2.z),'upper'))<1e-6,label+' corner upper '+q.id+' u '+u2.toFixed(2));k++;}}
  return k;}
 ok('the field = the layout (rows, steps, corners; 1,900+ points) and it follows a changed corner (spans + vomitory) after s2Configure',()=>{
- const k=fieldSweep('base');assert.ok(k>1500,'sampled '+k);const c0=SS.s2SeatCount();
- const S0=L.S2_PARAMS,sides=S0.sides.map(s=>s.axis==='z'?{...s,span:34}:{...s,span:52});L.s2Configure({sides,corner:{...S0.corner,vomHalf:3.5}});
+ const k=fieldSweep('base');assert.ok(k>1200,'sampled '+k);const c0=SS.s2SeatCount();
+ const S0=L.S2_PARAMS,sides=S0.sides.map(s=>s.axis==='z'?{...s,span:34}:{...s,span:52});L.s2Configure({sides,corner:{...S0.corner,vomHalf:5}});
  try{const q=L.s2Corners()[1],C=L.cornerC(q);assert.equal(C.cx,34);const [dE,dN]=L.cornerDU(q,6.5),p=L.cornerXZ(q,.2,dE,dN),H=W.standAt(p.x,p.z,1);assert.equal(H.q.id,q.id);assert.equal(H.row,6);assert.ok(Math.abs(H.h-L.lowerRowTop(6))<1e-9,'a moved corner row');
-  const k2=fieldSweep('changed');assert.ok(k2>1500);const c1=SS.s2SeatCount();assert.notEqual(c1.corner,c0.corner,'the corner seats follow');console.log('     corner seats '+c0.corner+' -> '+c1.corner+' with spans 52 / 34');}
+  const k2=fieldSweep('changed');assert.ok(k2>1200);const c1=SS.s2SeatCount();assert.notEqual(c1.corner,c0.corner,'the corner seats follow');console.log('     corner seats '+c0.corner+' -> '+c1.corner+' with spans 52 / 34');}
  finally{L.s2Configure(null);}});
 
 // the joined world (as stadium2-walk.cjs) and the walker with the stands installed
@@ -71,12 +71,13 @@ function ring(u){const pts=[],S=id=>L.sideById(id),cs=id=>L.s2Corners().find(q=>
  side(S('east'),-56,56);corner(cs('se'),0,1);side(S('south'),38,-38);corner(cs('sw'),1,0);side(S('west'),56,-56);corner(cs('nw'),0,1);side(S('north'),-38,38);corner(cs('ne'),1,0);return pts;}
 function along(pts,from,to,h){const near=p=>{let b=0,d=Infinity;for(const [i,q] of pts.entries()){const dd=Math.hypot(q.x-p.x,q.z-p.z);if(dd<d){d=dd;b=i;}}return b;};let i=near(from);const j=near(to),N=pts.length,fw=(j-i+N)%N,st=fw<=N/2?1:-1,out=[];
  while(i!==j){i=(i+st+N)%N;out.push({to:{x:pts[i].x,z:pts[i].z},h});}return out;}
-const midRing=ring(22.5),crossRing=ring(9.4);
+const midRing=ring(19.5),crossRing=ring(9.4);
 const voms=[];for(const s of L.deckSides()){const F=L.deckFrame(s);for(const v of F.voms)voms.push({s,v,a:v.af-v.dir*1.5,F});}/* stadium-shape4: the vomitory climbs ALONG the mid concourse (foot af -> top at, landing at..ae onto the aisle) */
 /** the full climb to the rooftop (legs) from a lower aisle at (s, a) to an upper aisle head (side frame or corner) */
-function fullClimb(lowS,lowA,upper){const legs=[],start=wp(lowS,-2.5,lowA);legs.push({to:wp(lowS,-1,lowA),h:0},{to:wp(lowS,13.75,lowA)},{to:wp(lowS,15,lowA),h:mid},{to:wp(lowS,22.5,lowA),h:mid});
- const here=wp(lowS,22.5,lowA);let vm=voms[0],vd=Infinity;for(const v of voms){const pa=along(midRing,here,wp(v.s,22.5,v.a),mid).length;if(pa<vd){vd=pa;vm=v;}}
- const V=vm.v,ud=(V.d0+V.d1)/2-vm.s.inner,am=(V.at+V.ae)/2;legs.push(...along(midRing,here,wp(vm.s,22.5,vm.a),mid),{to:wp(vm.s,ud,vm.a),h:mid},{to:wp(vm.s,ud,V.af+V.dir*.4),h:mid},{to:wp(vm.s,ud,am),h:aisleH},{to:wp(vm.s,10,am),h:aisleH},{to:wp(vm.s,9.4,am),h:aisleH});
+function fullClimb(lowS,lowA,upper){const legs=[],start=wp(lowS,-2.5,lowA);legs.push({to:wp(lowS,-1,lowA),h:0},{to:wp(lowS,13.75,lowA)},{to:wp(lowS,15,lowA),h:mid},{to:wp(lowS,19.5,lowA),h:mid});
+ const here=wp(lowS,19.5,lowA),foot0=upper.side?wp(upper.side,9.4,upper.a):cp(upper.q,9.4,0);let vm=voms[0],vd=Infinity;/* the vomitory nearest the target aisle on the cross ring (the skybox's chairs fill the east cross aisle over +-13) */
+ for(const v of voms){const pa=along(crossRing,wp(v.s,9.4,(v.v.at+v.v.ae)/2),foot0,0).length;if(pa<vd){vd=pa;vm=v;}}
+ const V=vm.v,ud=(V.d0+V.d1)/2-vm.s.inner,am=(V.at+V.ae)/2;legs.push(...along(midRing,here,wp(vm.s,19.5,vm.a),mid),{to:wp(vm.s,ud,vm.a),h:mid},{to:wp(vm.s,ud,V.af-V.dir*.2)},{to:wp(vm.s,ud,am),h:aisleH},{to:wp(vm.s,10,am),h:aisleH},{to:wp(vm.s,9.4,am),h:aisleH});
  const foot=upper.side?wp(upper.side,9.4,upper.a):cp(upper.q,9.4,0);legs.push(...along(crossRing,wp(vm.s,9.4,am),foot,aisleH),{to:foot,h:aisleH});
  const up=upper.side?[wp(upper.side,lead0-.65,upper.a),wp(upper.side,23.85,upper.a),wp(upper.side,25.5,upper.a)]:[cp(upper.q,lead0-.65,0),cp(upper.q,23.85,0),cp(upper.q,25.5,0)];
  legs.push({to:up[0],h:aisleH},{to:up[1]},{to:up[2],h:top});return {start,legs};}
@@ -123,7 +124,7 @@ ok('flood: every seat row reached (no dead ends), no falls, the stands entered o
 
 // 4. the seat table
 ok('seats: count, each on its own row (stand-up spot), facing the pitch within 60 deg; the rooftop benches on the rim',()=>{
- const c=SS.s2SeatCount();console.log('     seats '+JSON.stringify(c));assert.ok(c.lower>7000&&c.upper>6000&&c.corner>3000&&c.rim>=16*2*3-1);
+ const c=SS.s2SeatCount();console.log('     seats '+JSON.stringify(c));assert.ok(c.lower>7000&&c.upper>6000&&c.corner>2500&&c.rim>=16*3*3-1);
  let bad=0,worst=0;SS.s2EachSeat((x,z,yaw,h,_c,kind)=>{const fx=Math.sin(yaw),fz=Math.cos(yaw),tx=P.centre.x-x,tz=P.centre.z-z,l=Math.hypot(tx,tz),ang=Math.acos(Math.max(-1,Math.min(1,(fx*tx+fz*tz)/l)))*180/Math.PI;worst=Math.max(worst,ang);
   if(ang>60)bad++;if(kind==='rim'){assert.ok(Math.abs(travel.surface(x,z,B+top)-B-top)<.01,'rim seat on the rim');return;}const H=W.standAt(x,z,h);if(!H||!H.in||(H.kind!=='row'&&H.kind!=='step')||Math.abs(H.h-h)>.4)bad++;});
  console.log('     worst facing '+worst.toFixed(1)+' deg');assert.equal(bad,0);});

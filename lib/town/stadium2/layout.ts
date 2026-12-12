@@ -299,7 +299,9 @@ export function deckFrame(s:S2Side){const K=P.decks,D=sideDepths(s),A=s.passages
   voms,vomRise:(aisleH-mid)/V.treads,stairs:P.decks.stairs.includes(s.id)};}
 export const deckSides=()=>P.sides.filter(s=>P.decks.sides.includes(s.id));
 /** stadium-stands: a side's radial aisles (along-side spans): `lower` (the crowd table's) and `upper` (up to the rooftop). */
-export function standAisles(s:S2Side){const L=P.stands.lower,U=P.stands.upper;
+const aisleMemo=new Map<string,{P:S2Params;v:{lower:[number,number][];upper:[number,number][]}}>();
+export function standAisles(s:S2Side){const c=aisleMemo.get(s.id);if(c&&c.P===P)return c.v;const v=standAisles0(s);aisleMemo.set(s.id,{P,v});return v;}
+function standAisles0(s:S2Side){const L=P.stands.lower,U=P.stands.upper;
  return {lower:L.aisles[s.id].map(a=>[a-L.width/2,a+L.width/2] as [number,number]),upper:U.aisles[s.id].map(a=>[a-U.width/2,a+U.width/2] as [number,number])};}
 /** stadium-stands: (x, z) on corner q's upper-deck aisle (the middle facet's axis, P.stands.corner.width wide; + m). */
 export function inCornerAisle(q:CornerQ,x:number,z:number,m=0){const A=cornerAxis(q);return Math.abs((x-A.x)*A.tx+(z-A.z)*A.tz)<P.stands.corner.width/2+m;}

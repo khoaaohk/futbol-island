@@ -48,7 +48,9 @@ const inSpans=(a:number,sp:readonly (readonly [number,number])[])=>{for(const [a
 function inTrench(x:number,z:number){const P=s2Params(),C=P.centre;for(const q of s2Corners()){const {cx,cz}=cornerC(q);if(inCornerCorridor(q,x,z,P.corner.vomHalf)&&(x-C.x-q.sx*cx)*q.sx>-14&&(z-C.z-q.sz*cz)*q.sz>-14)return true;}return false;}
 /** The upper deck's cuts on a straight side at row j (along-side spans): the vomitories (stadium-shape4: the landing's span over the rows
  *  in front of the lower deck's back line, the whole stair's span over the rows above the treads: parts.ts slots) and the rim stair's strip. */
-export function upperCuts(s:S2Side,j:number):[number,number][]{const P=s2Params(),F=deckFrame(s),D=sideDepths(s),d0=D.upperFront+j*P.upper.rowDepth,out:[number,number][]=[];
+const cutMemo=new Map<string,{P:unknown;v:[number,number][]}>();
+export function upperCuts(s:S2Side,j:number):[number,number][]{const k=s.id+j,c=cutMemo.get(k);if(c&&c.P===s2Params())return c.v;const v=upperCuts0(s,j);cutMemo.set(k,{P:s2Params(),v});return v;}
+function upperCuts0(s:S2Side,j:number):[number,number][]{const P=s2Params(),F=deckFrame(s),D=sideDepths(s),d0=D.upperFront+j*P.upper.rowDepth,out:[number,number][]=[];
  for(const v of F.voms){if(d0<D.lowerBack-1e-6)out.push([v.la0,v.la1]);else if(d0<v.d1-1e-6)out.push([v.a0,v.a1]);}
  if(F.stairs){const RS=rimStair(s);out.push([RS.a0,RS.a1]);}
  if(s2SkyboxRow(s,d0+P.upper.rowDepth))out.push(...s2SkyboxCut(s));/* stadium-skybox: its terrace (rows 3-7 over its span: its own walk data) */return out;}
@@ -87,18 +89,15 @@ export function s2SurfaceAt(x:number,z:number):{y:number;kind:'row'|'step';layer
  if(!h||!h.in||(h.kind!=='row'&&h.kind!=='step'))return null;return {y:s2Params().baseY+h.h,kind:h.kind,layer:h.layer};}
 
 type Mode=string;type Surface=(x:number,z:number,from?:number)=>number;
-let lastC=0;
 /** The move check (rooftopTravel.update, after the walker's step from (fx, fz)): a step that changes the floor by more than
  *  P.stands.step, or a ride onto a row / step, is taken back (sliding along x or z when one of them is fine). */
+function okAt(x:number,z:number,h:number,lh:number,mode:Mode,surface:Surface,fromIn:boolean){const H=standAt(x,z,lh);if(!H||!H.in){if(!fromIn)return true;}
+ else if(mode!=='walk'&&(H.kind==='row'||H.kind==='step'))return false;return Math.abs(surface(x,z,h)-h)<=s2Params().stands.step;}
 function check(fx:number,fz:number,p:{x:number;z:number},v:{x:number;z:number},h:number,mode:Mode,surface:Surface){
- if(mode==='jetpack'||fx===p.x&&fz===p.z)return;const t0=performance.now();
- const B=s2Params().baseY,step=s2Params().stands.step,lh=h-B;
- const okAt=(x:number,z:number)=>{const H=standAt(x,z,lh);if(!H||!H.in)return true;if(mode!=='walk'&&(H.kind==='row'||H.kind==='step'))return false;return Math.abs(surface(x,z,h)-h)<=step;};
- const fromIn=(()=>{const H=standAt(fx,fz,lh);return !!H&&H.in;})(),toH=standAt(p.x,p.z,lh),toIn=!!toH&&toH.in;
- if(!fromIn&&!toIn){lastC=performance.now()-t0;return;}
- if(okAt(p.x,p.z)){lastC=performance.now()-t0;return;}
- if(okAt(p.x,fz)){p.z=fz;v.z=0;}else if(okAt(fx,p.z)){p.x=fx;v.x=0;}else{p.x=fx;p.z=fz;v.x=v.z=0;}
- lastC=performance.now()-t0;}
+ if(mode==='jetpack'||fx===p.x&&fz===p.z)return;
+ const lh=h-s2Params().baseY,F=standAt(fx,fz,lh),fromIn=!!F&&F.in;
+ if(okAt(p.x,p.z,h,lh,mode,surface,fromIn))return;
+ if(okAt(p.x,fz,h,lh,mode,surface,fromIn)){p.z=fz;v.z=0;}else if(okAt(fx,p.z,h,lh,mode,surface,fromIn)){p.x=fx;v.x=0;}else{p.x=fx;p.z=fz;v.x=v.z=0;}}
 /** Landing from the sky on the stands: true on a row / step whose floor is the same under the whole footprint (+-0.35 m), false on
  *  one that is not (a row edge); null = not the stands' business (the island's own rules). */
 function land(x:number,z:number,from=-Infinity){if(from!==Infinity)return null;const h=standAt(x,z,Infinity);if(!h||!h.in)return null;
@@ -110,6 +109,6 @@ export function s2StandsLandAt(x:number,z:number):{x:number;z:number}|null{const
  let p:{x:number;z:number};if(h.side)p=s2World(h.side,h.side.inner+um,h.a);else{const [dE,dN]=cornerDU(h.q!,um);p=cornerXZ(h.q!,h.t,dE,dN);}
  return land(p.x,p.z,Infinity)?{x:p.x,z:p.z}:null;}
 /** The runtime slot (stadium2Land.ts S2RT.walk): f = floor, c = move check, land = landing test; cost = the last check's ms (probe). */
-export const S2_STANDS_WALK={f:floorW,c:check,land,cost:()=>lastC};
+export const S2_STANDS_WALK={f:floorW,c:check,land,cost:()=>0};
 /** The corner aisle's axis frame (for the parts / tests). */
 export const cornerAisleAxis=(q:CornerQ)=>cornerAxis(q);
