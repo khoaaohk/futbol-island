@@ -479,3 +479,69 @@ export function s2RoofMasts(){const M=S2_ROOF_MAST,c=P.centre,out:{id:string;x:n
 export function s2Levels(){const p=s2Params();return {base:p.baseY,ring:0,ringCeil:p.concourse.top-p.concourse.thick,mid:p.concourse.top,midClear:p.upper.soffit-p.concourse.top,
  soffit:p.upper.soffit,aisle:upperRowTop(0),backRow:upperRowTop(p.upper.rows-1),rim:p.outer.top,crown:p.outer.top+p.outer.parapet,tunnelCeil:p.corner.vomCeil,tunnelHalf:p.corner.vomHalf,
  portal:Math.max(...p.sides.flatMap(s=>s.passages.map(q=>q.h)))};}
+
+/* ---------------------------------------------------------------------------------------------------------------------------------
+ * stadium-corners (owner Dec 12, three reports: the corner "doesn't look right" (a blank slab, ragged row ends, green slivers); in a corner
+ * tunnel "the walls blend in with the floor ... a triangle shape on the left. remove that"; the hall stair unfinished). THE CORNER TUNNEL is
+ * one straight BOX in its gate axis frame (offset `o` along the facet tangent, distance `s` in from the outer wall's mid point A):
+ *  - the TRENCH: the lower rows up to vomCeil are cut between two straight WING WALLS (o = +-vomHalf, `wing` m thick into the rows, top a
+ *    clean slope `rail` m over the rows' rake) from the stands' front line (u = 0) to the MOUTH: a flat plane across the axis at `sM`, where
+ *    both walls' u = the first bridged row's front (rectangular: 8 m x vomCeil, a solid LINTEL from vomCeil to the wing top, `lintelD` deep);
+ *  - the TUNNEL: floor, the two wall planes, a flat ceiling at vomCeil, from the mouth to the ground ring (u = lowerBack, faceted).
+ * Every number the drawing (corners.ts), the walk / seat tables and the other branches need comes from here (s2CornerTunnels).
+ * --------------------------------------------------------------------------------------------------------------------------------- */
+export const S2_TUNNEL={wing:.35,rail:1} as const;
+/** A world point's depth `u` in the lower stands next to corner q (0 = the front row's front; the corner's faceted ring inside the corner
+ *  square, the straight stand's depth outside it). */
+export function standU(q:CornerQ,x:number,z:number){const {xs,zs}=cornerSides(q),{cx,cz}=cornerC(q),lx=(x-P.centre.x)*q.sx,lz=(z-P.centre.z)*q.sz;
+ if(lx>cx&&lz>cz)return cornerRing(q,x,z).u;return lx<=cx?lz-zs.inner:lx-xs.inner;}
+/** The wing wall's top (local height) at stand depth u: the rake (the row whose front is at u) + `rail`. */
+export const wingTop=(u:number)=>P.lower.rise*(u/P.lower.rowDepth+1)+S2_TUNNEL.rail;
+type Tunnel={q:CornerQ;A:{x:number;z:number;nx:number;nz:number;tx:number;tz:number};half:number;W:(o:number,s:number)=>{x:number;z:number};
+ sM:(o:number)=>number;gap:number;lintelD:number;mouthU:number;backU:number;lintelTop:number;front:{o:number;s:number}[];back:{o:number;s:number}[];wingS:(o:number)=>number[]};
+const tunnels=new Map<string,{P:S2Params;t:Tunnel}>();
+export function cornerTunnel(q:CornerQ):Tunnel{const c=tunnels.get(q.id);if(c&&c.P===P)return c.t;
+ const A=cornerAxis(q),K=P.corner,half=K.vomHalf,W=(o:number,s:number)=>({x:A.x+A.tx*o-A.nx*s,z:A.z+A.tz*o-A.nz*s});
+ const sAt=(o:number,u:number)=>{let lo=0,hi=90;for(let i=0;i<40;i++){const m=(lo+hi)/2,p=W(o,m);if(standU(q,p.x,p.z)>u)lo=m;else hi=m;}return (lo+hi)/2;};
+ const mouthU=Math.ceil(K.vomCeil/P.lower.rise-1e-9)*P.lower.rowDepth,backU=cornerDeltas().lowerBack,sMm=sAt(-half,mouthU),sMp=sAt(half,mouthU),
+  /* the mouth's plane is the CHORD of the first bridged row's front between the two walls (the corner is not symmetric about its axis: the
+     two sides' rows meet it at different depths, so the plane is ~10 deg off square: still a flat 8 m x vomCeil rectangle) */
+  sM=(o:number)=>sMm+(o+half)/(2*half)*(sMp-sMm);
+ /* the edges' offsets: the two walls plus the faceted ring's vertices between them (so every floor / ceiling strip edge is straight) */
+ const offs=(u:number)=>{const [dE,dN]=cornerDU(q,u),n=P.corner.facets.length-1,o=[-half,half];for(let k=0;k<=n;k++){const p=cornerXZ(q,k/n,dE,dN),v=(p.x-A.x)*A.tx+(p.z-A.z)*A.tz;if(Math.abs(v)<half-.05)o.push(v);}return o.sort((a,b)=>a-b);};
+ const front=offs(0).map(o=>({o,s:sAt(o,0)})),back=offs(backU).map(o=>({o,s:sAt(o,backU)}));
+ const wingS=(o:number)=>{const s0=sAt(o,0),n=4;return Array.from({length:n+1},(_,k)=>s0+(sM(o)-s0)*k/n);};
+ let gap=0;for(let k=0;k<=16;k++){const o=-half+2*half*k/16;gap=Math.max(gap,sM(o)-sAt(o,mouthU));}/* the arc of the first bridged row bulges this far behind the chord */
+ const t:Tunnel={q,A,half,W,sM,gap,lintelD:gap+.06,mouthU,backU,lintelTop:wingTop(mouthU)+.25/* off the treads' .5 m levels: its coping is never coplanar with a row behind it */,front,back,wingS};tunnels.set(q.id,{P,t});return t;}
+/** EXPORTED DESCRIPTORS (stadium-corners) for the surface / ground / ball branches: world x / z, heights world (base included).
+ *  Per corner tunnel: the centre line (pitch end -> ring end), width, floor / ceiling y, the two wall planes (a point + the normal INTO the
+ *  tunnel), the pitch-side mouth (the lintel plane: centre, width, y0..y1, the lintel's top) and the ring-side mouth, the trench (the
+ *  open cut from the stands' front to the mouth) with its wing walls' tops, and the gate's facade mouth. */
+export function s2CornerTunnels(){const B=P.baseY;return s2Corners().map(q=>{const T=cornerTunnel(q),{A,half,W}=T,sM=T.sM(0),g=s2Gates().find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz)!,
+  sF=Math.max(...T.front.map(f=>f.s)),sB=Math.min(...T.back.map(f=>f.s)),pitchEnd=W(0,sF),ringEnd=W(0,sB),m=W(0,sM);
+  return {id:q.id,gate:g.name,width:2*half,floorY:B+.06,ceilY:B+P.corner.vomCeil,dir:{x:-A.nx,z:-A.nz},
+   centreLine:{pitch:pitchEnd,ring:ringEnd},
+   walls:[-1,1].map(e=>{const p=W(e*half,T.sM(e*half));return {x:p.x,z:p.z,nx:-e*A.tx,nz:-e*A.tz};}),
+   mouthPitch:{x:m.x,z:m.z,ends:[W(-half,T.sM(-half)),W(half,T.sM(half))],w:2*half,y0:B+.06,y1:B+P.corner.vomCeil,lintelTop:B+T.lintelTop,lintelDepth:T.lintelD},
+   mouthRing:{x:ringEnd.x,z:ringEnd.z,w:2*half,y0:B+.06,y1:B+P.corner.vomCeil},
+   trench:{from:pitchEnd,to:m,wing:S2_TUNNEL.wing,wingTop:{pitch:B+wingTop(0),mouth:B+T.lintelTop}},
+   gateMouth:{x:g.x,z:g.z,w:2*P.corner.tunnelHalf}};});}
+/** Per straight passage (Main Entrance, West Gate): the centre line (pitch end -> facade), width, floor / ceiling y (the mid slab's
+ *  underside over the ground ring; open to the sky over the lower deck), the two wall planes (normal into the passage), the pitch-side
+ *  mouth (the lower deck's front) and the ring-side mouth (the lower deck's back line). */
+export function s2PassageMouths(){const B=P.baseY;return P.sides.flatMap(s=>s.passages.map(p=>{const D=sideDepths(s),w=(d:number,a:number)=>{const v=s2World(s,d,a,0);return {x:v.x,z:v.z};},
+  al=w(0,1),o=w(0,0),ax=al.x-o.x,az=al.z-o.z;
+  return {id:p.id,name:p.name,side:s.id,width:2*p.half,floorY:B+.06,ceilY:B+P.concourse.top-P.concourse.thick,
+   centreLine:{pitch:w(s.inner,p.a),facade:w(s.wall,p.a)},
+   walls:[-1,1].map(e=>({...w(s.inner,p.a+e*p.half),nx:-e*ax,nz:-e*az})),
+   mouthPitch:{...w(s.inner,p.a),w:2*p.half,y0:B+.06,wingTop:{pitch:B+wingTop(0),ring:B+Math.min(wingTop(D.lowerBack-s.inner),P.concourse.top)}},
+   mouthRing:{...w(D.lowerBack,p.a),w:2*p.half,y0:B+.06,y1:B+P.concourse.top-P.concourse.thick}};}));}
+/** Per stair (the hall stairs ground -> mid, the vomitories mid -> upper aisle, the rim stairs upper aisle -> rooftop): its foot and top
+ *  (world, on the walk line's centre), width, and the two side planes (a point + the normal OUT of the stair). */
+export function s2StairBodies(){const B=P.baseY,out:{id:string;kind:'hall'|'vom'|'rim';foot:{x:number;y:number;z:number};top:{x:number;y:number;z:number};width:number;sides:{x:number;z:number;nx:number;nz:number}[]}[]=[];
+ for(const s of P.sides){if(!P.decks.stairs.includes(s.id))continue;const F=deckFrame(s),S=F.stair,w=(d:number,a:number,h:number)=>{const v=s2World(s,d,a,h);return {x:v.x,y:v.y,z:v.z};};
+  const o=w(0,0,0),dX=w(1,0,0),aX=w(0,1,0),nd={x:dX.x-o.x,z:dX.z-o.z},na={x:aX.x-o.x,z:aX.z-o.z},side=(d:number,a:number,n:{x:number;z:number},e:number)=>{const p=w(d,a,0);return {x:p.x,z:p.z,nx:n.x*e,nz:n.z*e};};
+  const dm=(S.d0+S.d1)/2;out.push({id:s.id+'-hall',kind:'hall',foot:w(dm,S.t0,0),top:w(dm,S.t1,F.mid),width:S.d1-S.d0,sides:[side(S.d0,S.t0,nd,-1),side(S.d1,S.t0,nd,1)]});
+  for(const v of F.voms){const vm=(v.d0+v.d1)/2;out.push({id:s.id+'-vom'+(v.dir>0?'+':'-'),kind:'vom',foot:w(vm,v.af,F.mid),top:w(vm,v.at,F.aisleH),width:v.d1-v.d0,sides:[side(v.d0,v.af,nd,-1),side(v.d1,v.af,nd,1)]});}
+  const R=rimStair(s),am=(R.a0+R.a1)/2,last=R.steps[R.steps.length-1];out.push({id:s.id+'-rim',kind:'rim',foot:w(F.aisleBack,am,F.aisleH),top:w(last.d1,am,P.outer.top),width:R.a1-R.a0,sides:[side(F.aisleBack,R.a0,na,-1),side(F.aisleBack,R.a1,na,1)]});}
+ return out;}

@@ -35,6 +35,10 @@ export const HOT_HUD_MS=50;
 const PROMPT_GAP=14,PLAYER_HEAD=2.1;
 /** The camera's far plane while seated (m): the whole bowl (the far stand's back is ~115 m away, the end stand from the other end ~150 m). */
 export const SEAT_FAR=175;
+/** stadium-corners (owner J, Dec 12: the far stand cut off / hazed from the new bowl's seats): a seat in the NEW bowl (switch on only: its
+ *  seat views carry `s2`) sees the whole bowl: its diagonal (corner rim to corner rim ~225 m) + margin. The bowl haze (stadium2/bowlHaze.ts)
+ *  keeps the fog clear to >= 235 m while inside. */
+export const S2_SEAT_FAR=260;
 /** The big screen's score shows within this distance of the stadium centre (m); beyond it the plane hides (heat). */
 export const SCREEN_RADIUS=190;
 /** arrive (Dec 5 2026, ARRIVE-DEC5.md, DARK `&lag_stadpre=1`): the crowd, its flags, the sponsor ring and the feed's prewarm list are built
@@ -182,7 +186,7 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
   applyCamera(camera:T.PerspectiveCamera,dt=1/60){
    // Heat: the stand view looks level across the island (the follow camera looks down on ~100 m of it), so the far plane comes in
    // to SEAT_FAR while seated: the far stands' backs and roofs hide what it cuts; without it ~900 draw calls (desktop) on screen.
-   if(m.blend>.5){if(!farSaved){farSaved=camera.far;camera.far=SEAT_FAR;camera.updateProjectionMatrix();}}
+   if(m.blend>.5){if(!farSaved){farSaved=camera.far;camera.far=(view as {s2?:boolean}|null)?.s2?S2_SEAT_FAR:SEAT_FAR;camera.updateProjectionMatrix();}}
    else if(farSaved){camera.far=farSaved;farSaved=0;camera.updateProjectionMatrix();}
    // Portrait phones (phase 3b): the FOV opens to PORTRAIT_FOV with the ease and comes back with it (restored exactly at 0).
    const portrait=camera.aspect<1;

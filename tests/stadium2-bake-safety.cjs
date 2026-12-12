@@ -95,7 +95,7 @@ if(arg('check')){
    * switch-on bake is missing (__fiStadium2Off) never asks the gate and beacons 's2:off no bake'; the beacon names on / off + why (<= 32). */
   const L=read('lib/town/stadium2Land.ts');
   assert.match(L,/let line='s2:off no bake';\n if\(!G\.__fiStadium2Off\)\{const g=await stadium2BakeGate\(/);
-  assert.match(L,/line='s2:'\+\(g\.on\?'on ':'off '\)\+g\.why;\n[\s\S]{0,900}?if\(!pb&&phone\)\{g\.on=false;line='s2:off device phone';G\.__fiStadium2Off=true;\}\}\n  if\(g\.on\)G\.__fiStadium2Land=m;\}/);/* stadium-fix2: a phone on the device build ignores the switch */
+  assert.match(L,/line='s2:'\+\(g\.on\?'on ':'off '\)\+g\.why;\n[\s\S]{0,900}?if\(!pb&&phone\)\{g\.on=false;line='s2:off device phone';G\.__fiStadium2Off=true;\}\}\n  if\(g\.on\)G\.__fiStadium2Land=m;(?:if\(g\.on\)import\('\.\/stadium2\/mapArt'\)\.then\(a=>\{S2RT\.map=a;\},\(\)=>\{\/\*[^*]*\*\/\}\);)?\}/);/* stadium-corners: fix13 added the map art's lazy import, also only when the gate says on (the same property) *//* stadium-fix2: a phone on the device build ignores the switch */
   assert.match(L,/beacon\(line\.slice\(0,32\)\)/);
   assert.equal((L.match(/__fiStadium2Land=/g)||[]).length,1,'the land object is handed over in one place only');});
  await ok('pack resolver: switch in the URL, numbers NOT handed over, no current-s2.json = the default bake (never PrebuiltUnavailable = device build); numbers handed over = still fails (no world / bake mismatch)',async()=>{

@@ -208,6 +208,6 @@ ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never insi
   * over the low foot end on the mid concourse). Fix: stair-side top = floor + WALL_OCC; vomitory sides in tread segments, top = that
   * segment's highest tread + rail height. Pinned so it cannot grow; lower the pin to 2 % when fixed. */
  assert.ok(railHid<=125,'wrong hidden arrow on the deck floors grew: '+railHid+' / '+flat+' '+JSON.stringify(by));});
-ok('decks: own counted budget: triangles <= decks.budget.tris, +0 draws (they join the bowl\'s inner mesh)',()=>{const n=PT.s2DeckParts().length*12;console.log('     deck pieces '+PT.s2DeckParts().length+' -> '+n+' triangles (cap '+K.budget.tris+')');
+ok('decks: own counted budget: triangles <= decks.budget.tris, +0 draws (they join the bowl\'s inner mesh)',()=>{const n=PT.s2DeckParts().reduce((t,p)=>t+PT.partTris(p),0);/* stadium-corners: the stair bodies are faces (mesh), not boxes */console.log('     deck pieces '+PT.s2DeckParts().length+' -> '+n+' triangles (cap '+K.budget.tris+')');
  assert.ok(n<=K.budget.tris);assert.ok(PT.s2DeckParts().every(q=>q.group==='inner'));assert.equal(K.budget.draws,0);});
 console.log('stadium2-walk: '+n+' ok');

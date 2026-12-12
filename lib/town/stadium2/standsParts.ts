@@ -6,13 +6,13 @@
 //    from the air); a yellow chevron on the cross aisle at the foot of each upper aisle (the way up to the rooftop; vertex colour)
 //  - the rooftop viewing benches (groups along the inner parapet: the island bench's colours, 4 faces each)
 import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2World,spans,s2Corners,cornerSides,cornerDU,cornerXZ,cornerCutT,cornerDeltas,cornerAxis,
- deckFrame,rimStair,standAisles,type S2Side,type CornerQ} from './layout';
+ deckFrame,rimStair,standAisles,S2_TUNNEL,type S2Side,type CornerQ} from './layout';
 import type {Part,Group} from './parts';
 import {upperCuts} from './standsWalk';
 
 export const SEAT_PITCH=.6,/** the sitter's root from the row's front edge (stadiumSeats.ts SEAT_ROOT, switch on) */SEAT_ROOT=.6,/** a card from the row's front */CARD_D=.45;
 /** Card shares per SEAT (the cards were one per 1.2 m slot at .42 / .37 / .39: the same density on a 0.6 m seat grid is half). */
-export const CARD_SHARE={upper:.15,cornerLower:.14,cornerUpper:.14};/* stadium-open: thinned again (was .195 / .17 / .18) to pay for the longer vomitory stairs, the concourse light strips + lit back wall and the tunnel skirting *//* stadium-fix9: thinned (~7 %) to pay for the closing faces (passage walls, seam ends, bridge, shaft cap): the bowl stays <= 24,000 */
+export const CARD_SHARE={upper:.145,cornerLower:.14,cornerUpper:.13};/* stadium-corners: .15 / .14 / .14 -> .145 / .14 / .13 (the stair bodies + corner tunnels) *//* stadium-open: thinned again (was .195 / .17 / .18) to pay for the longer vomitory stairs, the concourse light strips + lit back wall and the tunnel skirting *//* stadium-fix9: thinned (~7 %) to pay for the closing faces (passage walls, seam ends, bridge, shaft cap): the bowl stays <= 24,000 */
 const hash=(i:number)=>{let h=Math.imul(i^0x2c1b3c6d,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 /** Seats along a span (centres): SEAT_PITCH apart, centred (stadiumSeats.ts spanSeats). */
 export const spanSeats=(a0:number,a1:number)=>{const n=Math.max(0,Math.floor((a1-a0)/SEAT_PITCH+1e-9));return {n,start:(a0+a1)/2-(n-1)*SEAT_PITCH/2};};
@@ -38,7 +38,9 @@ export function cornerRow(q:CornerQ,upper:boolean,row:number,at=SEAT_ROOT):Ring{
  const Cd=cornerDeltas(),u=(upper?Cd.upperFront:0)+row*(upper?P.upper.rowDepth:P.lower.rowDepth)+at,[dE,dN]=cornerDU(q,u),n=P.corner.facets.length-1;
  const pts=Array.from({length:n+1},(_,k)=>cornerXZ(q,k/n,dE,dN)),cum=[0];for(let k=1;k<=n;k++)cum.push(cum[k-1]+Math.hypot(pts[k].x-pts[k-1].x,pts[k].z-pts[k-1].z));
  const sOf=(t:number)=>{const v=Math.min(n-1e-9,Math.max(0,t*n)),k=Math.floor(v);return cum[k]+(v-k)*(cum[k+1]-cum[k]);},len=cum[n];
- const half=upper?P.stands.corner.width/2:P.corner.vomHalf,cut=upper||lowerRowTop(row)<=P.corner.vomCeil+1e-6;
+ /* stadium-corners: the lower rows stop clear of the trench's wing walls (S2_TUNNEL.wing into the rows), and the first bridged row is cut over
+    the mouth too (the lintel block takes in its front) */
+ const half=upper?P.stands.corner.width/2:P.corner.vomHalf+S2_TUNNEL.wing+.15,cut=upper||lowerRowTop(row)<=P.corner.vomCeil+P.lower.rise+1e-6;
  const runs:[number,number][]=cut?[[0,sOf(cornerCutT(q,dE,dN,-half))],[sOf(cornerCutT(q,dE,dN,half)),len]]:[[0,len]];
  const r={pts,cum,runs:runs.filter(([a,b])=>b-a>1e-6)};rings.set(key,{P,r});return r;}
 /** The point at arc s of a ring and the inward (pitch-ward) unit normal there. */

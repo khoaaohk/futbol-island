@@ -152,7 +152,7 @@ assert.equal(roofBad,0,'rooftop: the slab is solid round the player');
 assert.equal(tallTop.length,0,'the rooftop / shell is never in a droppable mesh');
 /* KNOWN (fix9, 3 spots, 4-10 rays each, reported): the NW ring at the west stand's seam (row 13's back corner, at the floor) and one
    corner-trench camera at the NE pitch end (the north stand's stepped row ends behind the new flat edge wall) */
-const KNOWN=3;assert.ok(fails.length<=KNOWN,`no see-through from any walkable point inside (${fails.length} > known ${KNOWN})`);
+const KNOWN=2;/* stadium-corners: the NE passage spot is gone (the tunnel box); the two NW ring spots stay */assert.ok(fails.length<=KNOWN,`no see-through from any walkable point inside (${fails.length} > known ${KNOWN})`);
 
 // stadium-fix13 H (owner 04:55, on the bike on the grass just outside Gate B: "stadium is see through"): the OUTSIDE pass. From any player
 // spot outside the outer wall (3..120 m out, every side and corner, ground / 10 m / 30 m up) with the follow camera (23 m over the player
@@ -180,9 +180,41 @@ const KNOWN=3;assert.ok(fails.length<=KNOWN,`no see-through from any walkable po
   for(const h of [2,10,20]){const o=[C0.x+ca*r,B+h,C0.z+sa*r];for(const t of tg){const d=[t[0]-o[0],t[1]-o[1],t[2]-o[2]],l=Math.hypot(...d);d[0]/=l;d[1]/=l;d[2]/=l;n++;
    const open=(dx,dz)=>{const e=[t[0]+dx-o[0],t[1]-o[1],t[2]+dz-o[2]],m=Math.hypot(...e);e[0]/=m;e[1]/=m;e[2]/=m;return cast(o,e,m-.3,true)===Infinity&&!viaGate(o,e,m);};
    /* a leak = the ray AND two neighbours 7 cm either side get through (a ray exactly along a seam between two faces of one wall is a float graze, not a hole: 46 such of ~200k) */
-   if(open(0,0)&&open(.07,.05)&&open(-.06,-.07)){leak++;if(ex.length<6)ex.push(`cam ${o.map(v=>v.toFixed(0))} -> ${t.map(v=>v.toFixed(0))}`);}}}}
+   if(open(0,0)&&open(.07,.05)&&open(-.06,-.07)){leak++;if(ex.length<6)ex.push(`cam ${o.map(v=>v.toFixed(0))} -> ${t.map(v=>v.toFixed(0))}`);if(VERB){let w=0;while(!L.inS2Bowl(o[0]+d[0]*w,o[2]+d[2]*w,0)&&w<l)w+=.05;console.log('  LEAK wall@',(o[0]+d[0]*w-C0.x).toFixed(1),(o[1]+d[1]*w-B).toFixed(1),(o[2]+d[2]*w-C0.z).toFixed(1));}}}}}
  console.log(`     drawn-shell rays from outside: ${n}; reach the inside with nothing drawn and no gate ${leak}${process.env.S2_LEGACY_CORNER?' (legacy corner grouping)':''}`);
  /* KNOWN 25 (fix14): rays through the shell's facet / side-end seams at (+-82.4,-55.8), (+-37.7,+-102.4), (+-64,+-93.4) (local): they also pass with
     EVERY face counted (4) or hit only interior pieces: a seam in the wall itself, not grouping; the legacy corner grouping leaks 25,298 */
- assert.ok(leak<=25,'outside rays see into the bowl through an undrawn shell ('+leak+' > known 25): '+ex.join(' | '));}
+ /* stadium-corners: a pier on each corner's two side-end seams welds the (+-82.4,-55.8) / (+-37.7,+-102.4) joints: 33 (after the +3.5 m deck) -> 9 (the SE gate facet joint, (64,93.6)) */
+ assert.ok(leak<=9,'outside rays see into the bowl through an undrawn shell ('+leak+' > known 9): '+ex.join(' | '));}
+// stadium-corners (owner Dec 12, report 1: "fix the stadium corner areas": a blank slab, ragged row ends, green slivers along the seams;
+// report 2: in a corner tunnel "a triangle shape on the left"). (a) From pitch-side spots and seats on both neighbouring stands (lower +
+// upper) looking AT each corner, rays toward points just outside the corner's outer wall (13 along it x 9 heights) must hit a drawn front
+// face before them, unless they pass through the tunnel (its box: the corridor, under the ceiling, between the mouth and the ring); a ray
+// that reaches the GROUND inside the bowl's footprint off the pitch (a gap in a floor: the "green sliver") is a leak too. (b) The tunnel
+// is a clean box: its pieces are exactly floor, two walls, ceiling, two lintels (+ the lintel's coping), and no other triangle of the
+// bowl reaches into it (the stray triangle).
+{let n=0,leak=0;const ex=[],CS=L.s2Corners();
+ for(const q of CS){const T=L.cornerTunnel(q),A=T.A,W=(lx,lz)=>[C0.x+lx*q.sx,C0.z+lz*q.sz],wU=L.cornerWallU(q),oOf=(x,z)=>(x-A.x)*A.tx+(z-A.z)*A.tz,sOf=(x,z)=>-((x-A.x)*A.nx+(z-A.z)*A.nz);
+  const sB=o=>{const b=T.back;for(let k=0;k+1<b.length;k++)if(o<=b[k+1].o+1e-9)return b[k].s+(b[k+1].s-b[k].s)*(o-b[k].o)/(b[k+1].o-b[k].o||1);return b[b.length-1].s;};
+  const inTunnel=(x,y,z)=>{const o=oOf(x,z),s=sOf(x,z);return Math.abs(o)<T.half-.02&&y<B+K.vomCeil-.02&&s>sB(o)-.3&&s<T.sM(o)+.02;};
+  const seatH=(x,z)=>{const u=L.standU(q,x,z);return u<=0?1.7:(u<Cd.lowerBack?L.lowerRowTop(Math.floor(u)):L.upperRowTop(Math.floor(u-Cd.upperFront)))+1.2;};/* a seated eye over the row it is on */
+  const cams=[[30,47],[36,44],[25,52],[47.5,30],[22,65],[59.5,24],[30,78.5]].map(([a,b])=>W(a,b)).map(([x,z])=>[x,B+seatH(x,z),z]);
+  const tg=[];for(let k=0;k<=12;k++){const t=k/12,[dE,dN]=L.cornerDU(q,wU),p=L.cornerXZ(q,t,dE,dN),[dE2,dN2]=L.cornerDU(q,wU-1),p2=L.cornerXZ(q,t,dE2,dN2),l=Math.hypot(p.x-p2.x,p.z-p2.z)||1;
+   for(const h of [.5,2,4,7,10,14,18,22,25])tg.push([p.x+(p.x-p2.x)/l*4,B+h,p.z+(p.z-p2.z)/l*4]);}
+  for(const o of cams)for(const t of tg){const d=[t[0]-o[0],t[1]-o[1],t[2]-o[2]],m=Math.hypot(...d);d[0]/=m;d[1]/=m;d[2]/=m;n++;
+   const hit=cast(o,d,m-.2);let viaT=false;for(let u=0;u<Math.min(m,hit);u+=.2){if(inTunnel(o[0]+d[0]*u,o[1]+d[1]*u,o[2]+d[2]*u)){viaT=true;break;}}if(viaT)continue;
+   let bad=hit===Infinity;if(!bad){const x=o[0]+d[0]*hit,y=o[1]+d[1]*hit,z=o[2]+d[2]*hit;if(y<B+.005){const lx=Math.abs(x-C0.x),lz=Math.abs(z-C0.z);bad=L.inS2Bowl(x,z,0)&&(lx>P.pitch.w/2+8||lz>P.pitch.l/2+8)&&L.standU(q,x,z)>.05;}}
+   if(bad){leak++;if(ex.length<6)ex.push(`${q.id} cam ${o.map(v=>v.toFixed(1))} -> ${t.map(v=>v.toFixed(1))} ${hit===Infinity?'through':'ground'}`);}}}
+ console.log(`     corner pass: ${n} rays from pitch side / seats at the four corners; reach beyond the stand (or the ground under it) outside the tunnel ${leak}`);
+ assert.equal(leak,0,'the corners are solid except their tunnel mouth: '+ex.join(' | '));}
+{const want=['ceil','floor','lintel-cap','lintel-pitch','lintel-ring','wall-l','wall-r'];
+ for(const q of L.s2Corners()){const T=L.cornerTunnel(q),A=T.A,pre='tunnel-'+q.id+'-',got=parts.filter(p=>typeof p.id==='string'&&p.id.startsWith(pre)).map(p=>p.id.slice(pre.length)).sort();
+  assert.equal(got.join(','),want.join(','),'the tunnel '+q.id+' is floor + 2 walls + ceiling + lintels only: '+got.join(','));
+  const b=T.back,sB=o=>{for(let k=0;k+1<b.length;k++)if(o<=b[k+1].o+1e-9)return b[k].s+(b[k+1].s-b[k].s)*(o-b[k].o)/(b[k+1].o-b[k].o||1);return b[b.length-1].s;};
+  const inside=(x,y,z)=>{const o=(x-A.x)*A.tx+(z-A.z)*A.tz,s=-((x-A.x)*A.nx+(z-A.z)*A.nz);return Math.abs(o)<T.half-.05&&y>B+.12&&y<B+K.vomCeil-.05&&s>sB(o)+.05&&s<T.sM(o)-.05;};
+  const stray=[];for(const p of all){let pts=[];if(p.kind==='mesh'){for(let i=0;i+8<p.pos.length;i+=9){const c=[0,1,2].map(j=>(p.pos[i+j]+p.pos[i+3+j]+p.pos[i+6+j])/3);pts.push(c,[p.pos[i],p.pos[i+1],p.pos[i+2]],[p.pos[i+3],p.pos[i+4],p.pos[i+5]],[p.pos[i+6],p.pos[i+7],p.pos[i+8]]);}}
+   else if(p.kind==='box'){const bx=p.box;pts=[[bx.x,(bx.y0+bx.y1)/2,bx.z]];}else if(p.kind==='card'||p.kind==='obox')pts=[[p.x,p.y??(p.y0+p.y1)/2,p.z]];else if(p.kind==='beam')pts=[p.a,p.b];
+   if(pts.some(v=>inside(v[0],v[1],v[2])))stray.push((p.id||p.kind)+':'+p.c);}
+  assert.equal(stray.join(', '),'','nothing else reaches into tunnel '+q.id+': '+stray.join(', '));}
+ console.log('     tunnels: 4 x '+want.join(' / ')+'; nothing else inside');}
 console.log('ok   stadium2-solid');

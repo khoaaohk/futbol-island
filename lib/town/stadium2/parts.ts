@@ -5,7 +5,7 @@ import {s2CornerParts,s2CornerColliders} from './corners';
 import {concourseBayCuts,CONCOURSE_BAY} from './concourseData';// stadium-concourse: the machines' bay
 import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow} from './skybox';
 import {s2StandsParts,s2StandCards} from './standsParts';
-import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,s2RoofMasts,S2_ROOF_MAST,standAisles,type S2Side,type WBox,type SideId} from './layout';
+import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,cornerAxis,cornerXZ,cornerDU,S2_TUNNEL,wingTop,s2RoofMasts,S2_ROOF_MAST,standAisles,type S2Side,type WBox,type SideId} from './layout';
 
 /** Which mesh a piece joins (stadiumView, F1): 'outer' (the shell seen from outside: outer blocks, perimeter, gates, facade, store fronts,
  *  forecourt; drawn whenever the region is), 'inner' (the bowl: lower decks, concourse slab, lower crowd; drawn INSIDE / from the air /
@@ -54,7 +54,7 @@ export function s2LowerCards(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number
   for(const [a0,a1] of seats){const n=Math.max(0,Math.floor((a1-a0)/Q.pitch)),start=(a0+a1)/2-(n-1)*Q.pitch/2;
    for(let k=1;k<n-1;k++){const sa=start+k*Q.pitch;for(let i=0;i<Q.rows;i++){
     if(!lowerCardAt(si,i,sa,reach))continue;const d=st.inner+i+Q.seatDepth-.04,wx=st.axis==='x'?P.centre.x+d*st.out:P.centre.x+sa,wz=st.axis==='x'?P.centre.z+sa:P.centre.z+d*st.out;
-    if(lowerRowTop(i)<=P.corner.vomCeil+1e-6&&inCornerTrench(wx,wz))continue;/* stadium-shape3: none in a corner vomitory's trench */
+    if(lowerRowTop(i)<=P.corner.vomCeil+1e-6&&inCornerTrench(wx,wz,S2_TUNNEL.wing+.3))continue;/* stadium-corners: + the wing wall *//* stadium-shape3: none in a corner vomitory's trench */
     out.push({x:wx,y:P.baseY+lowerRowTop(i)+.36,z:wz,yaw:inward,pick:h3(sa,i+9,si+29),sa,row:i,stand:st.id});}}}});
  return out;}
 
@@ -64,6 +64,15 @@ export function rowCornerCut(s:S2Side,d0:number,d1:number):[number,number][]{con
  for(const sg of [-1,1] as const){let am:number|null=null;for(let a=s.span;a>=s.span-14;a-=.05){const hit=[d0,(d0+d1)/2,d1].some(d=>{const p=s2World(s,d,sg*a,0);
    return s2Corners().some(q=>inCornerCorridor(q,p.x,p.z,P.corner.vomHalf)&&(p.x-C.x-q.sx*38)*q.sx>-14&&(p.z-C.z-q.sz*56)*q.sz>-14);});if(hit)am=a;}
   if(am!==null)out.push(sg>0?[am-.05,s.span]:[-s.span,-am+.05]);}return out;}
+/** stadium-corners: where a straight stand's lower row (d0..d1) meets a corner trench's straight side line (the corridor's near edge, layout
+ *  cornerAxis +- vomHalf): per cut end `e` (the stand's end sign), the line's a at the row's front (aF) and back (aB). Exact (a line). */
+export function rowTrenchEnds(s:S2Side,d0:number,d1:number):{e:1|-1;aF:number;aB:number}[]{const P=s2Params(),half=P.corner.vomHalf,out:{e:1|-1;aF:number;aB:number}[]=[];
+ for(const q of s2Corners()){const A=cornerAxis(q),pe=s2World(s,s.inner,s.span,0),me=s2World(s,s.inner,-s.span,0),C=cornerXZ(q,.5,...cornerDU(q,0));
+  const e:1|-1=Math.hypot(pe.x-C.x,pe.z-C.z)<Math.hypot(me.x-C.x,me.z-C.z)?1:-1;if(Math.min(Math.hypot(pe.x-C.x,pe.z-C.z),Math.hypot(me.x-C.x,me.z-C.z))>8)continue;
+  const oAt=(d:number,a:number)=>{const p=s2World(s,d,a,0);return (p.x-A.x)*A.tx+(p.z-A.z)*A.tz;};
+  const at=(d:number)=>{const o0=oAt(d,0),k=oAt(d,1)-o0;if(Math.abs(k)<1e-9)return e*s.span;const r=[(half-o0)/k,(-half-o0)/k];const v=e>0?Math.min(...r):Math.max(...r);return Math.max(-s.span,Math.min(s.span,v));};
+  const aF=at(d0),aB=at(d1);if(e>0?Math.min(aF,aB)>=s.span-1e-6:Math.max(aF,aB)<=-s.span+1e-6)continue;out.push({e,aF,aB});}
+ return out;}
 const isDeck=(s:S2Side)=>s2Params().decks.sides.includes(s.id);
 /** stadium-decks: the walking route's pieces (layout.ts deckFrame / s2Decks: the same numbers as the walk data), all in 'inner' (drawn with
  *  the bowl: inside / air / near a gate; never dropped by the camera: the floor a player stands on stays drawn while the side's tall mesh
@@ -71,21 +80,61 @@ const isDeck=(s:S2Side)=>s2Params().decks.sides.includes(s.id);
 export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],TREAD=['#d6ccb6','#c9bea6'],RAIL='#53605f';
  const box=(b:WBox,c:string,far=false)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)out.push({kind:'box',group:'inner',far,box:b,c,id:'deck'});};
  const beam=(s:S2Side,d0:number,a0:number,h0:number,d1:number,a1:number,h1:number,t=.08)=>{const p=s2World(s,d0,a0,h0),q=s2World(s,d1,a1,h1);out.push({kind:'beam',group:'inner',far:false,a:[p.x,p.y,p.z],b:[q.x,q.y,q.z],t,c:RAIL});};
+ const face=(s:S2Side,c:string,q:[number,number,number][],n:[number,number,number],id='stair')=>{const w=q.map(([d,a,h])=>s2World(s,d,a,h)),o=s2World(s,1,0,0),z=s2World(s,0,0,0),al=s2World(s,0,1,0);
+  const want=[(o.x-z.x)*n[0]+(al.x-z.x)*n[1],n[2],(o.z-z.z)*n[0]+(al.z-z.z)*n[1]],e1=[w[1].x-w[0].x,w[1].y-w[0].y,w[1].z-w[0].z],e2=[w[2].x-w[0].x,w[2].y-w[0].y,w[2].z-w[0].z];
+  const nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=nn[0]*want[0]+nn[1]*want[1]+nn[2]*want[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2],pos:number[]=[];
+  for(const i of ord)pos.push(w[i].x,w[i].y,w[i].z);out.push({kind:'mesh',group:'inner',far:false,c,pos,id});};
+ /** a stair's STRINGER along a (d from dIn..dOut: the side wall), from the first tread's nosing at `af` to the top `at`: its top = the nosing
+  *  line + lip; bottom `base`; `tread` signed (the run's direction); `outSide` = which d face is the visible outside (+1: dOut... both drawn) */
+ const stringer=(s:S2Side,dA:number,dB:number,af:number,at:number,rise:number,topH:number,tread:number,base:number,dir:number,toFloor:boolean,kind:string)=>{
+  const lip=.15,h0=base+rise+lip,h1=topH+lip,aL=at-tread,dm=(dA+dB)/2,id='stair-'+kind+'-side';void toFloor;af=af-dir*.03;/* 3 cm before the first riser: its end face is not in the riser's plane */
+  for(const [d,nd] of [[dA,-1],[dB,1]] as const)face(s,CONCRETE_D,[[d,af,base],[d,aL,base],[d,aL,h1],[d,af,h0]],[nd,0,0],id),face(s,CONCRETE_D,[[d,aL,base],[d,at,base],[d,at,h1],[d,aL,h1]],[nd,0,0],id);
+  face(s,'#efe9dc',[[dA,af,h0],[dB,af,h0],[dB,aL,h1],[dA,aL,h1]],[0,0,1],id+'-cap');face(s,'#efe9dc',[[dA,aL,h1],[dB,aL,h1],[dB,at,h1],[dA,at,h1]],[0,0,1],id+'-cap');
+  face(s,CONCRETE_D,[[dA,af,base],[dB,af,base],[dB,af,h0],[dA,af,h0]],[0,-dir,0],id);
+  // the handrail on posts: posts every <= 3 m from the foot to the top (end posts at both), the rail .9 m over the coping
+  const len=Math.abs(at-af),n=Math.max(2,Math.ceil(len/3)+1),rail=.9,hAt=(a:number)=>a*dir<=aL*dir?h0+(h1-h0)*(a-af)/(aL-af):h1;
+  for(let k=0;k<n;k++){const a=af+(at-af)*(k===0?.04:k===n-1?.98:k/(n-1));beam(s,dm,a,hAt(a),dm,a,hAt(a)+rail,.06);}
+  beam(s,dm,af+(at-af)*.04,h0+rail,dm,aL,h1+rail);if(Math.abs(at-aL)>.5)beam(s,dm,aL,h1+rail,dm,at-(at-af)*.02,h1+rail);};
  for(const s of P.sides){if(!isDeck(s))continue;const F=deckFrame(s),{D,mid,aisleH}=F,S=F.stair,St=K.stair,R=K.rail;
   // ground -> mid stair: paved flat, solid treads (no void under them), the landing, a handrail along the open side
-  if(F.stairs){box(worldBox(s,S.d0,S.d1,S.a0,S.t0,0,.06),PAVING);
-  for(let k=1;k<=S.n;k++)box(worldBox(s,S.d0,S.d1,S.t0+(k-1)*St.tread,S.t0+k*St.tread,0,St.rise*k),TREAD[k%2]);
+  /* stadium-corners (owner Dec 12, report 3: the hall stair "unfinished": no side walls, vertical stripes under the flight, a handrail of
+     two floating lines with no posts, a sliver on the floor at the foot): every stair is a finished BODY: a solid STRINGER on each open side
+     (the wall role, a cream coping `lip` over the nosing line), one handrail on posts (every <= `postGap` m + an end post each end), and a
+     foot that is a flat face (no 6 cm box edge). Treads and landing are unchanged (the walk / collider data are the same numbers). */
+  if(F.stairs){face(s,PAVING,[[S.d0,S.a0,.06],[S.d1,S.a0,.06],[S.d1,S.t0,.06],[S.d0,S.t0,.06]],[0,0,1]);
+  /* the treads as faces (top + riser): their sides are behind the stringer / the outer block, their bottoms on the floor, their backs inside
+     the next tread (a box per tread was 12 triangles, 8 of them never seen: they pay for the stringers and posts) */
+  for(let k=1;k<=S.n;k++){const p0=S.t0+(k-1)*St.tread,p1=S.t0+k*St.tread;face(s,TREAD[k%2],[[S.d0,p0,St.rise*k],[S.d1,p0,St.rise*k],[S.d1,p1,St.rise*k],[S.d0,p1,St.rise*k]],[0,0,1],'deck');face(s,TREAD[k%2],[[S.d0,p0,St.rise*(k-1)],[S.d1,p0,St.rise*(k-1)],[S.d1,p0,St.rise*k],[S.d0,p0,St.rise*k]],[0,-1,0],'deck');}
   box(worldBox(s,S.d0,S.d1,S.t1,S.a1,0,mid),PAVING);
-  const e0=S.t0+2*St.tread;beam(s,S.d0+.12,e0,3*St.rise+1,S.d0+.12,S.t1,mid+1);beam(s,S.d0+.12,e0,3*St.rise+.5,S.d0+.12,S.t1,mid+.5,.06);}
+  stringer(s,S.d0-R.t,S.d0,S.t0,S.t1,St.rise,mid,St.tread,0,1,true,'hall');}
   // mid concourse: a parapet on the pitch side (the slab itself is the floor)
   const pa=s.span-.05;for(const [p0,p1] of spans(-pa,pa,standAisles(s).lower)){box(worldBox(s,D.lowerBack-.1,D.lowerBack+R.t,p0,p1,mid-.55,mid+R.h-.1),CONCRETE_D);box(worldBox(s,D.lowerBack-.14,D.lowerBack+R.t+.04,p0,p1,mid+R.h-.1,mid+R.h),s.accent);}/* stadium-stands: open at the lower aisles' heads */
   // upper cross aisle (replaces rows 0-1)
   box(worldBox(s,D.upperFront,F.aisleBack,-s.span,s.span,P.upper.soffit,aisleH),PAVING);
   // vomitories (stadium-shape4: along the concourse against the parapet): solid treads, the landing slab bridging to the aisle (filled
   // down to the concourse over the stair's own strip), handrails on both sides and across the landing's end
-  for(const v of F.voms){for(let k=1;k<=K.vom.treads;k++){const [p,q]=v.tread(k);box(worldBox(s,v.d0,v.d1,p,q,mid,mid+F.vomRise*k),TREAD[k%2]);}
+  for(const v of F.voms){for(let k=1;k<=K.vom.treads;k++){const [p,q]=v.tread(k),h=mid+F.vomRise*k,fa=v.dir>0?p:q;face(s,TREAD[k%2],[[v.d0,p,h],[v.d1,p,h],[v.d1,q,h],[v.d0,q,h]],[0,0,1],'deck');face(s,TREAD[k%2],[[v.d0,fa,h-F.vomRise],[v.d1,fa,h-F.vomRise],[v.d1,fa,h],[v.d0,fa,h]],[0,-v.dir,0],'deck');}/* stadium-corners: faces (the stringers close the sides) */
    box(worldBox(s,F.aisleBack,v.d1,v.la0,v.la1,aisleH-.5,aisleH),PAVING);box(worldBox(s,v.d0,v.d1,v.la0,v.la1,mid,aisleH-.5),CONCRETE_D);
-   for(const d of [v.d0+.06,v.d1-.06]){beam(s,d,v.af,mid+F.vomRise+1,d,v.at,aisleH+1);}beam(s,v.d1-.06,v.at,aisleH+1,v.d1-.06,v.ae,aisleH+1);beam(s,F.aisleBack+.1,v.ae-v.dir*.06,aisleH+1,v.d1,v.ae-v.dir*.06,aisleH+1);beam(s,F.aisleBack+.1,v.at+v.dir*.06,aisleH+1,v.d0,v.at+v.dir*.06,aisleH+1);}
+   /* stadium-corners: both sides are open: a stringer each side (3 cm proud of the treads' ends), the rail on posts on both; the landing keeps
+      its end rails */
+   stringer(s,v.d0-.03,v.d0+.12,v.af,v.at,F.vomRise,aisleH,K.vom.tread*v.dir,mid,v.dir,false,'vom');stringer(s,v.d1-.12,v.d1+.03,v.af,v.at,F.vomRise,aisleH,K.vom.tread*v.dir,mid,v.dir,false,'vom');
+   beam(s,v.d1-.06,v.at,aisleH+1,v.d1-.06,v.ae,aisleH+1);beam(s,F.aisleBack+.1,v.ae-v.dir*.06,aisleH+1,v.d1,v.ae-v.dir*.06,aisleH+1);beam(s,F.aisleBack+.1,v.at+v.dir*.06,aisleH+1,v.d0,v.at+v.dir*.06,aisleH+1);
+   for(const a of [v.ae-v.dir*.06])for(const d of [F.aisleBack+.1,v.d1-.06])beam(s,d,a,aisleH,d,a,aisleH+1,.06);}
+  /* stadium-corners: the RIM STAIR's body (its steps stay in s2Parts): a stringer each side (outside the steps, where its side rails'
+     colliders are: R.t), from the soffit under its slot to the nosing line + lip, a cream coping, a handrail on posts both sides */
+  if(F.stairs){const RS=rimStair(s),lip=.15,rail=.9,geo=RS.steps,last=geo[geo.length-1],line:[number,number][]=[];
+   const dMax=sideDepths(s).outerStart-.17;/* stop short of the rim's inner parapet (its box ends at the stair's sides) */for(const st of geo)if(st.d0<dMax)line.push([st.d0,st.h]);{const [pd,ph]=line[line.length-1],nd=Math.min(last.d1,dMax),nh=last.d1>dMax?ph+(P.outer.top-ph)*(nd-pd)/(last.d1-pd):P.outer.top;line.push([nd,nh]);}
+   /* the nosing line's corners only (the slot's uniform flight, the rows' half steps, the last row's thirds: 3 straight runs) */
+   const kept=line.filter((p,k)=>k===0||k===line.length-1||Math.abs((p[1]-line[k-1][1])/(p[0]-line[k-1][0]||1e-9)-(line[k+1][1]-p[1])/(line[k+1][0]-p[0]||1e-9))>1e-3);
+   const bot=P.upper.soffit,id='stair-rim-side';
+   for(const [a,e] of [[RS.a0-R.t,-1],[RS.a1+R.t,1]] as const){const ai=e<0?RS.a0:RS.a1,am=(a+ai)/2;
+    for(let k=0;k+1<kept.length;k++){const [da,ha]=kept[k],[db,hb]=kept[k+1];
+     face(s,CONCRETE_D,[[da,a,bot],[db,a,bot],[db,a,hb+lip],[da,a,ha+lip]],[0,e,0],id);face(s,CONCRETE_D,[[da,ai,ha-.4],[db,ai,hb-.4],[db,ai,hb+lip],[da,ai,ha+lip]],[0,-e,0],id);
+     face(s,'#efe9dc',[[da,a,ha+lip],[db,a,hb+lip],[db,ai,hb+lip],[da,ai,ha+lip]],[0,0,1],id+'-cap');
+     beam(s,da+(k===0?.08:0),am,ha+lip+rail,db-(k+2===kept.length?.08:0),am,hb+lip+rail);}
+    /* (no end face at the foot: row 3's riser and the aisle's slab stand in front of it there) */
+    const len=kept[kept.length-1][0]-kept[0][0],n=Math.ceil(len/3)+1,hAt=(d:number)=>{for(let k=0;k+1<kept.length;k++)if(d<=kept[k+1][0]+1e-6)return kept[k][1]+(kept[k+1][1]-kept[k][1])*(d-kept[k][0])/(kept[k+1][0]-kept[k][0]);return kept[kept.length-1][1];};
+    for(let k=0;k<n;k++){const d=kept[0][0]+.08+(len-.16)*k/(n-1),h=hAt(d)+lip;beam(s,d,am,h,d,am,h+rail,.06);}}}
   // hang-out spots: two island benches (world.ts benchParts' pieces and colours) side by side, facing the pitch
   for(const sp of K.spots){if(sp.side!==s.id)continue;const d0=deckBenchD(s);
    for(const ac of [sp.a-1,sp.a+1]){box(worldBox(s,d0+.03,d0+.68,ac-1,ac+1,mid+.52,mid+.64),'#a67d55',true);box(worldBox(s,d0+.56,d0+.65,ac-1,ac+1,mid+.685,mid+1.135),'#a67d55',true);
@@ -105,30 +154,40 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   const nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=nn[0]*want[0]+nn[1]*want[1]+nn[2]*want[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
   const k=group+'|'+c;let e=acc.get(k);if(!e){e={group,c,pos:[]};acc.set(k,e);}for(const i of ord)e.pos.push(w[i].x,w[i].y,w[i].z);};
  /** one row of a deck as faces: riser (d0, hp..h), tread (d0..d1 at h), the ends at a0 / a1 unless they meet the corner (|a| = span) */
- const row=(s:S2Side,group:Group,c:string,d0:number,d1:number,a0:number,a1:number,bot:number,hp:number,h:number)=>{
+ const row=(s:S2Side,group:Group,c:string,d0:number,d1:number,a0:number,a1:number,bot:number,hp:number,h:number,skip?:Set<number>)=>{
   sq(s,group,c,[[d0,a0,hp],[d0,a1,hp],[d0,a1,h],[d0,a0,h]],[-1,0,0]);sq(s,group,c,[[d0,a0,h],[d0,a1,h],[d1,a1,h],[d1,a0,h]],[0,0,1]);
-  for(const [a,e] of [[a0,-1],[a1,1]] as const)if(Math.abs(Math.abs(a)-s.span)>1e-6)sq(s,group,c,[[d0,a,bot||.06],[d1,a,bot||.06],[d1,a,h],[d0,a,h]],[0,e,0]);};/* from the passage paving's top (6 cm) */
+  for(const [a,e] of [[a0,-1],[a1,1]] as const)if(Math.abs(Math.abs(a)-s.span)>1e-6&&!skip?.has(a))sq(s,group,c,[[d0,a,bot||.06],[d1,a,bot||.06],[d1,a,h],[d0,a,h]],[0,e,0]);};/* from the passage paving's top (6 cm) */
  for(const s of P.sides){const D=sideDepths(s),cuts=sideCuts(s),T=s.id as Group,inward=outYaw(s)+Math.PI;
   const run=spans(-s.span,s.span,cuts);
   // LOWER DECK (base): one stepped box per row and run, seat colours alternating; a crowd card on ~30% of the seats (drawn near only)
   /* stadium-shape3 (sibling camera job, Dec 11): the corner vomitories' trench (half P.corner.vomHalf, rows up to vomCeil) reaches past
      the corner into this stand's end rows near the pitch; their colliders were cut there but the rows were drawn across the walk. The
      cut rows now stop at the trench (the row's own end face closes them: a finished edge in the seat colour). */
-  const vomCut=(d0:number,d1:number)=>rowCornerCut(s,d0,d1);
-  for(let i=0;i<P.lower.rows;i++){const d0=s.inner+i*P.lower.rowDepth,d1=d0+P.lower.rowDepth;
-   const vc=lowerRowTop(i)<=P.corner.vomCeil+1e-6?vomCut(d0,d1):[];
-   /* stadium-fix9 (owner C: "finished flat end walls on the stand ends flanking the passage"): the cut row ends step 1 m a row along the
-      passage's diagonal edge; a flat wall on that edge (from the row's front to its back, floor to the row's top) faces the passage */
-   if(vc.length){const e0=rowCornerCut(s,d0,d0+1e-3),e1=rowCornerCut(s,d1-1e-3,d1);for(let k=0;k<vc.length&&k<e0.length&&k<e1.length;k++){const neg=vc[k][0]<=-s.span+1e-6,a0e=neg?e0[k][1]:e0[k][0],a1e=neg?e1[k][1]:e1[k][0];
-    sq(s,'inner',CONCRETE_D,[[d0,a0e,.06],[d1,a1e,.06],[d1,a1e,lowerRowTop(i)],[d0,a0e,lowerRowTop(i)]],[0,neg?-1:1,0]);}}
-   for(const [c0,c1] of vc)sq(s,'inner',PAVING,[[d0,c0,.06],[d0,c1,.06],[d1,c1,.06],[d1,c0,.06]],[0,0,1]);/* stadium-shape4: the passage floor is paved through the cut row ends (no island grass) */
-   /* stadium-fix9 (owner C: "raw stepped stand ends"): every lower row closes its end at the corner seam
-      (|a| = span): the corner's trench meets them there and their inside was seen from the passage (finished flat end, the seat colour) */
-   for(const e of [-1,1] as const)if(!vc.some(([c0,c1])=>e<0?c0<=-s.span+1e-6:c1>=s.span-1e-6))sq(s,'inner',lowerRowTop(i)<=P.corner.vomCeil+1e-6?CONCRETE_D:SEAT[i%2],[[d0,e*s.span,.06],[d1,e*s.span,.06],[d1,e*s.span,lowerRowTop(i)],[d0,e*s.span,lowerRowTop(i)]],[0,e,0]);/* stadium-open (owner Dec 12, in a corner tunnel: "the walls blend in with the floor"): next to the pitch the corner passage's wall IS these row ends (the corner's cut line is clamped onto its end there): the WALL role, not the seat tan */
-   for(const [a0,a1] of vc.length?spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])):run){row(s,'inner',SEAT[i%2],d0,d1,a0,a1,0,i?lowerRowTop(i-1):0,lowerRowTop(i));if(i===P.lower.rows-1)sq(s,'inner',SEAT[i%2],[[d1,a0,0],[d1,a1,0],[d1,a1,lowerRowTop(i)],[d1,a0,lowerRowTop(i)]],[1,0,0]);
+  /* stadium-corners (owner Dec 12, report 1: "ragged raw wedges" beside the corner's trench): a cut row now ends EXACTLY on the trench's
+     straight side line (its tread a trapezoid, its riser to the line), with no end face: the corner's WING WALL (corners.ts) stands on that
+     line and closes it; fix9's stepped diagonal walls and per-row paving patches are gone (the trench floor is one piece in corners.ts) */
+  for(let i=0;i<P.lower.rows;i++){const d0=s.inner+i*P.lower.rowDepth,d1=d0+P.lower.rowDepth,hp=i?lowerRowTop(i-1):0,h=lowerRowTop(i);
+   const te=h<=P.corner.vomCeil+1e-6?rowTrenchEnds(s,d0,d1):[];
+   const vc:[number,number][]=te.map(t=>t.e>0?[Math.min(t.aF,t.aB),s.span] as [number,number]:[-s.span,Math.max(t.aF,t.aB)] as [number,number]);
+   for(const t of te){const am=t.e>0?Math.min(t.aF,t.aB):Math.max(t.aF,t.aB);
+    if(Math.abs(t.aF-am)>1e-4)sq(s,'inner',SEAT[i%2],[[d0,am,hp],[d0,t.aF,hp],[d0,t.aF,h],[d0,am,h]],[-1,0,0]);
+    sq(s,'inner',SEAT[i%2],[[d0,am,h],[d0,t.aF,h],[d1,t.aB,h],[d1,am,h]],[0,0,1]);}
+   /* stadium-fix9 (owner C: "raw stepped stand ends"): every lower row closes its end at the corner seam (|a| = span) where it is not cut */
+   for(const e of [-1,1] as const)if(!vc.some(([c0,c1])=>e<0?c0<=-s.span+1e-6:c1>=s.span-1e-6))sq(s,'inner',lowerRowTop(i)<=P.corner.vomCeil+1e-6?CONCRETE_D:SEAT[i%2],[[d0,e*s.span,.06],[d1,e*s.span,.06],[d1,e*s.span,lowerRowTop(i)],[d0,e*s.span,lowerRowTop(i)]],[0,e,0]);
+   const cutEnds=new Set([...vc.map(([c0,c1])=>c0<=-s.span+1e-6?c1:c0),...cuts.flat()]);/* + the passages' cut edges: their wing walls close them */
+   for(const [a0,a1] of vc.length?spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])):run){row(s,'inner',SEAT[i%2],d0,d1,a0,a1,0,i?lowerRowTop(i-1):0,lowerRowTop(i),cutEnds);if(i===P.lower.rows-1)sq(s,'inner',SEAT[i%2],[[d1,a0,0],[d1,a1,0],[d1,a1,lowerRowTop(i)],[d1,a0,lowerRowTop(i)]],[1,0,0]);
     // S1b: the lower deck's crowd is the island's crowd blocks (stadiumCrowd.ts on the switched seat table); `lowerCards` keeps the cards
     if(opts.lowerCards)for(let a=a0+.6;a<a1-.3;a+=1.2){if(hash(++seq)>.3)continue;const p=s2World(s,d0+.45,a,lowerRowTop(i));
      parts.push({kind:'card',group:'inner',far:true,x:p.x,y:p.y+.36,z:p.z,w:.5,h:.72,yaw:inward,c:CROWD[Math.floor(hash(seq*7+3)*CROWD.length)]});}}}
+  /* stadium-corners (owner Dec 12: the passages' pitch-side mouths finished like the corner tunnels'): a WING WALL each side of a passage
+     through the lower deck (on the cut line, `wing` m into the rows, a clean slope `rail` m over the rake up to the mid slab), a cream
+     coping; the rows' stepped end faces there are gone */
+  for(const p of s.passages){const wg=S2_TUNNEL.wing,D=sideDepths(s),n=4,top=(d:number)=>Math.min(P.concourse.top,wingTop(d-s.inner));
+   for(const e of [-1,1] as const){const a=p.a+e*p.half,aw=a+e*wg;
+    for(let k=0;k<n;k++){const da=s.inner+(D.lowerBack-s.inner)*k/n,db=s.inner+(D.lowerBack-s.inner)*(k+1)/n,ha=top(da),hb=top(db);
+     sq(s,'inner',CONCRETE_D,[[da,a,0],[db,a,0],[db,a,hb],[da,a,ha]],[0,-e,0]);sq(s,'inner',CONCRETE_D,[[da,aw,0],[db,aw,0],[db,aw,hb],[da,aw,ha]],[0,e,0]);
+     sq(s,'inner','#efe9dc',[[da,a,ha],[db,a,hb],[db,aw,hb],[da,aw,ha]],[0,0,1]);}
+    const r0=lowerRowTop(0);sq(s,'inner',CONCRETE_D,[[s.inner,a,r0],[s.inner,aw,r0],[s.inner,aw,top(s.inner)],[s.inner,a,top(s.inner)]],[-1,0,0]);}}/* over row 0's riser (the same plane: not coplanar with it) */
   // MID CONCOURSE slab (base) over the ground concourse
   box('inner',worldBox(s,D.lowerBack,D.outerStart,-s.span,s.span,P.concourse.top-P.concourse.thick,P.concourse.top),CONCRETE);/* stadium-fix5 (REVIEW-DEC11 #6, the grey triangle in 08): the slab stopped 4 m short of the outer wall (concourseBack 60 < outerStart 64): the upper deck's dark soffit showed through the slot; it now reaches the wall */
   // OUTER BLOCK: ground floor (base) with the passages and the store recesses cut out; above the concourse (tall)
@@ -173,7 +232,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    /* stadium-decks: on a deck side the two front rows are the cross aisle (deckParts) and the vomitories' slots are cut out of the rows over their stairs */
    const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?[...F.voms.flatMap(v=>d0<D.lowerBack-1e-6?[[v.la0,v.la1] as const]:d0<v.d1-1e-6?[[v.a0,v.a1] as const]:[]),...(RS&&d1<=RS.slotEnd+1e-6?[[RS.a0,RS.a1] as const]:[]),...(s2SkyboxRow(s,d1)?s2SkyboxCut(s):[])/* stadium-skybox: rows 3-7 over the terrace */]:[];/* stadium-shape2: + the rim stair's slot (rows 3-7) */
    const firstRow=!!F&&d0<F.aisleBack+1e-6;
-   if(!aisleRow)for(const [a0,a1] of spans(-s.span,s.span,slots)){row(s,T,SEAT[i%2],d0,d1,a0,a1,P.upper.soffit,firstRow?F!.aisleH:upperRowTop(i-1),upperRowTop(i));if(slots.length)sq(s,T,SOFFIT_LIT,[[d0,a0,P.upper.soffit],[d1,a0,P.upper.soffit],[d1,a1,P.upper.soffit],[d0,a1,P.upper.soffit]],[0,0,-1]);else soff0=Math.min(soff0,d0);}
+   if(!aisleRow)for(const [a0,a1] of spans(-s.span,s.span,slots)){row(s,T,SEAT[i%2],d0,d1,a0,a1,P.upper.soffit,firstRow?F!.aisleH:upperRowTop(i-1),upperRowTop(i),RS&&d1<=RS.slotEnd+1e-6?new Set([RS.a0,RS.a1]):undefined);/* stadium-corners: the rim stair's stringers close its slot (deckParts) */if(slots.length)sq(s,T,SOFFIT_LIT,[[d0,a0,P.upper.soffit],[d1,a0,P.upper.soffit],[d1,a1,P.upper.soffit],[d0,a1,P.upper.soffit]],[0,0,-1]);else soff0=Math.min(soff0,d0);}
    /* stadium-stands: the upper crowd cards moved onto the seat grid (standsParts.ts s2StandCards: never on a free seat beside an aisle) */}
   /* stadium-shape4: the vomitory slot's closing faces: the rows behind it (d1, soffit .. row 8's top) and the rows beside the treads (lowerBack, soffit .. row 5's top) */
   if(F)for(const v of F.voms){const r8=Math.round(v.d1-D.upperFront)-1,r5=Math.round(D.lowerBack-D.upperFront)-1,ta0=Math.min(v.af,v.at),ta1=Math.max(v.af,v.at);
