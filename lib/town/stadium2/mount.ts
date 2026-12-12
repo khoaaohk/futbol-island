@@ -23,7 +23,7 @@ function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undef
   im.onload=()=>done(true);im.onerror=()=>done(false);im.src=MLS_GO_BAND.url;}
  if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
-import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
+import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels} from './standsParts';// POLISH2 P2: the boards' panels + the rim roundels' marks
 import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
@@ -193,12 +193,15 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  const geos=labels.map(l=>{const g=new T.PlaneGeometry(l.w,l.h),uv=g.getAttribute('uv'),i=texts.indexOf(l.text),v0=1-(i+1)/8,v1=1-i/8;
   for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});
  const P=s2Params(),order=[0,1,0,2,0,3];let n=0;
- const mark=(row:number,w:number,x:number,y:number,z:number,yaw:number)=>{const cell=order[n++%order.length],g=new T.PlaneGeometry(w,w*MH/MW),uv=g.getAttribute('uv');
-  for(let k=0;k<uv.count;k++){uv.setY(k,1-(row*cellH+(uv.getY(k)>.5?MY:MY+MH))/512);uv.setX(k,(cell*128+MX+(uv.getX(k)>.5?MW:0))/512);}g.rotateY(yaw);g.translate(x,y,z);geos.push(g);};
+ const mark=(row:number,w:number,x:number,y:number,z:number,yaw:number,cell=order[n++%order.length],flat=false)=>{const g=new T.PlaneGeometry(w,w*MH/MW),uv=g.getAttribute('uv');
+  for(let k=0;k<uv.count;k++){uv.setY(k,1-(row*cellH+(uv.getY(k)>.5?MY:MY+MH))/512);uv.setX(k,(cell*128+MX+(uv.getX(k)>.5?MW:0))/512);}if(flat)g.rotateX(-Math.PI/2);g.rotateY(yaw);g.translate(x,y,z);geos.push(g);};
  if(bandRows[0])for(const s of P.sides)for(let a=-s.span+6;a<=s.span-6+1e-6;a+=12){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
   const p=s2At(s,s.wall+.1,a,P.concourse.top+.65);mark(bandRows[0].row,1.46,p.x,p.y,p.z,outYaw(s));}
  n=0;if(bandRows[1])for(const s of P.sides){const D=sideDepths(s),F=deckFrame(s),h=(P.upper.soffit-.6+F.aisleH+P.decks.aisle.parapet)/2;
   for(let a=-s.span+8;a<=s.span-8+1e-6;a+=12){const p=s2At(s,D.upperFront-.3-.03,a,h);mark(bandRows[1].row,2.6,p.x,p.y,p.z,outYaw(s)+Math.PI);}}
+ /* POLISH2 P2 (owner: the MLS GO name + mark approved): the pitch boards' panels (parts.ts s2BoardMarks, the fascia row's cells in turn) and
+    the four corner roundels' marks lying flat on the rim (standsParts.ts s2RoofRoundels, green) */
+ n=0;if(bandRows[1]){for(const b of s2BoardMarks())mark(bandRows[1].row,b.w,b.x,b.y,b.z,b.yaw);for(const r of s2RoofRoundels())mark(bandRows[1].row,r.w,r.x,r.y,r.z,r.yaw,0,true);}
  const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();
  const mesh=new T.Mesh(merged,mat);mesh.name='stadium2-labels';mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.ownDraw=true;mesh.userData.skipRoofObstacle=true;return mesh;}
 
@@ -310,7 +313,7 @@ type RoofFadeLike={roofs:unknown;update:(dt:number,px:number,py:number,pz:number
  *  program), shown and hidden with the west region through the old roofs' list (emptied by s2Cut), its camera drop-out run with the
  *  roof fade's call (Town.tsx), its colliders joined before Town builds its grids; then the bridges (stadium2Lazy), the R12a spot guard,
  *  the flight rules, the cast parking and the R11 / M8 beacons. Only on the device build (prebuiltPath.ts: the switch takes it). */
-export const S2_TURF_NIGHT=.55;
+export const S2_TURF_NIGHT=.8;/* POLISH2 P2 (audit A10 / H3: the pitch was the darkest thing from the air at night): the brightest surface in the bowl at night (was .55); the same uniform, no light */
 export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Texture[],materials:T.Material[],gateSign:unknown,
  roofs:RoofFadeLike,obstacles:{x:number;z:number;w:number;d:number}[],beacon:(s:string)=>void){
  if(!paint)return;

@@ -8,10 +8,13 @@
 import {s2Params,s2Corners,cornerSides,cornerXZ,cornerDU,cornerWallU,cornerAxis,cornerCutT,cornerDeltas,cornerRaster,inCornerCorridor,lowerRowTop,upperRowTop,cornerTunnel,standU,wingTop,S2_TUNNEL,type CornerQ} from './layout';
 import type {Part,Group,LabelPart,Collider} from './parts';
 import {S2C,S2C_WALK} from './palette';
+import {CONCOURSE_Q} from './concourseData';// POLISH2 P2: the quarter colours (wing-wall bands)
 
 /* merge-b (owner Dec 12: corner tunnel "walls blend in with the floor"): the trench + tunnel floor in the walk-in floor role, the tunnel + wing walls
    in the wall role (were RIB #cdc6b5 on CONCRETE_D #bdb39d: a lighter tan floor between near-tan walls = the "tan wedge" before each pitch tunnel) */
 const TUN_FLOOR=S2C_WALK.floor,TUN_WALL=S2C.wall;
+/** POLISH2 P2 (audit E1): the gate's name on the pitch-side lintel at 1.6 x (was 4.4 x 0.66: unreadable from the far rows) */
+export const GATE_LABEL={w:4.4*1.6,h:.66*1.6} as const;
 const TRIM='#efe9dc',SEAT=['#d8cfbd','#cec4af'],SOFFIT_LIT='#ede6d6',LAMP='#fffbe8',/* stadium-open */CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',PAVING='#cfc3a8',RIB='#cdc6b5',
  CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
 const hash=(i:number)=>{let h=Math.imul(i^0x7f4a7c15,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
@@ -113,7 +116,9 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
    /* stadium-stands: the inner parapet opens at the corner aisle's stair head (its two ends closed) */
    const aL=cut(P.stands.corner.width/2,-1),aR=cut(P.stands.corner.width/2,1);
    for(const ts of [left(aL),right(aR)]){seg(ts,ub-.15,top,ub-.15,pt,-1,0,'#efe9dc');seg(ts,ub-.15,pt,ub+.35,pt,0,1,'#efe9dc');seg(ts,ub+.35,pt,ub+.35,top,1,0,'#efe9dc');}
-   cutWall(aL,ub-.15,ub+.35,top,pt,-1,'#efe9dc');cutWall(aR,ub-.15,ub+.35,top,pt,1,'#efe9dc');}
+   cutWall(aL,ub-.15,ub+.35,top,pt,-1,'#efe9dc');cutWall(aR,ub-.15,ub+.35,top,pt,1,'#efe9dc');
+   /* POLISH2 P2 (the roof deck kind): an ink skirting 0.2 m at the foot of both parapets' rooftop faces (7 cm proud: the faceted sweep's normal gap is under the u offset) */
+   for(const ts of [left(aL),right(aR)])seg(ts,ub+.42,top,ub+.42,top+.2,1,0,'#244d49',SH);seg(all,wU-.04,top+.2,wU-.04,top,-1,0,'#244d49',SH);}
   B.flush();
   s2CornerTunnelParts(q,parts,labels);
   // piers (oriented boxes, 12 triangles each): full height on the facet joints and mid-facets, clear of the gate
@@ -198,8 +203,14 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
   for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1],ha=ht(a),hb=k+2===S.length?top:ht(b);
    face(w,[V(o,a,0),V(o,b,0),V(o,b,hb),V(o,a,ha)],IN);face(wo,[V(ow,a,0),V(ow,b,0),V(ow,b,hb),V(ow,a,ha)],OUT);face(cp,[V(o,a,ha),V(o,b,hb),V(ow,b,hb),V(ow,a,ha)],UP);}
   const h0=ht(S[0]);face(wo,[V(o,S[0],0),V(ow,S[0],0),V(ow,S[0],h0),V(o,S[0],h0)],TO_PITCH);
+  /* POLISH2 P2 (audit E1, VERIFY #3: "big blank grey slopes" from the rows): a 0.5 m band in the quarter's colour under the coping on
+     both faces (3 cm proud; the ink dado at the trench foot is entrances.ts's skirting), the quarter = the stand the wall's rows belong to */
+  {const pm=W(o,S[Math.floor(S.length/2)]),C=P.centre,ew=P.sides.find(x=>x.id==='east')!,ns=P.sides.find(x=>x.id==='north')!,dx=Math.abs(pm.x-C.x)-ew.inner,dz=Math.abs(pm.z-C.z)-ns.inner;
+   const qc=CONCOURSE_Q[dx>dz?(pm.x>C.x?'east':'west'):(pm.z>C.z?'south':'north')].paint,oi=o-e*.03,oo=ow+e*.03,bi:number[]=[],bo:number[]=[];
+   for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1],ha=ht(a),hb=k+2===S.length?top:ht(b);face(bi,[V(oi,a,ha-.5),V(oi,b,hb-.5),V(oi,b,hb),V(oi,a,ha)],IN);face(bo,[V(oo,a,ha-.5),V(oo,b,hb-.5),V(oo,b,hb),V(oo,a,ha)],OUT);}
+   piece('wing-'+q.id+(e<0?'-l':'-r')+'-band',qc,[...bi,...bo]);}
   piece('wing-'+q.id+(e<0?'-l':'-r'),TUN_WALL,w);if(wo.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE_D,pos:wo,id:'wing-'+q.id+(e<0?'-l':'-r')});/* merge-b: the trench face in the wall role; the face to the rows + the end keep CONCRETE_D (coplanar with the lintel's end) */piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
  // the gate's name on the lintel, facing the pitch (on the chord's own normal: the lintel is ~10 deg off square)
  {const g=P.gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);if(g){const a=W(-half,sM(-half)),b=W(half,sM(half)),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);let nx=dz/l,nz=-dx/l;
-  if(nx*TO_PITCH[0]+nz*TO_PITCH[2]<0){nx=-nx;nz=-nz;}const m=W(0,sM(0));labels.push({kind:'label',text:g.name,x:m.x+nx*.04,y:B+(ceil+top)/2,z:m.z+nz*.04,w:4.4,h:.66,yaw:Math.atan2(nx,nz)});}}
+  if(nx*TO_PITCH[0]+nz*TO_PITCH[2]<0){nx=-nx;nz=-nz;}const m=W(0,sM(0));labels.push({kind:'label',text:g.name,x:m.x+nx*.04,y:B+(ceil+top)/2,z:m.z+nz*.04,w:GATE_LABEL.w,h:GATE_LABEL.h,yaw:Math.atan2(nx,nz)});}}
  void Cd;}

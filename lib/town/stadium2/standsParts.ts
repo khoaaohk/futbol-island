@@ -5,14 +5,14 @@
 //    row in thirds), drawn as faces on the shared paint (top in a light tread colour, the riser darker: the edge reads from the pitch and
 //    from the air); a yellow chevron on the cross aisle at the foot of each upper aisle (the way up to the rooftop; vertex colour)
 //  - the rooftop viewing benches (groups along the inner parapet: the island bench's colours, 4 faces each)
-import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2World,spans,s2Corners,cornerSides,cornerDU,cornerXZ,cornerCutT,cornerDeltas,cornerAxis,
+import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2World,spans,s2Corners,cornerSides,cornerDU,cornerXZ,cornerCutT,cornerDeltas,cornerAxis,cornerWallU,
  deckFrame,rimStair,standAisles,S2_TUNNEL,type S2Side,type CornerQ} from './layout';
 import type {Part,Group} from './parts';
 import {upperCuts} from './standsWalk';
 
 export const SEAT_PITCH=.6,/** the sitter's root from the row's front edge (stadiumSeats.ts SEAT_ROOT, switch on) */SEAT_ROOT=.6,/** a card from the row's front */CARD_D=.45;
 /** Card shares per SEAT (the cards were one per 1.2 m slot at .42 / .37 / .39: the same density on a 0.6 m seat grid is half). */
-export const CARD_SHARE={upper:.145,cornerLower:.14,cornerUpper:.13};/* stadium-corners: .15 / .14 / .14 -> .145 / .14 / .13 (the stair bodies + corner tunnels) *//* stadium-open: thinned again (was .195 / .17 / .18) to pay for the longer vomitory stairs, the concourse light strips + lit back wall and the tunnel skirting *//* stadium-fix9: thinned (~7 %) to pay for the closing faces (passage walls, seam ends, bridge, shaft cap): the bowl stays <= 24,000 */
+export const CARD_SHARE={upper:.08,cornerLower:.14,cornerUpper:.0715};/* POLISH2 P2: the UPPER tier thinned evenly (.145 / .13 x .55: -554 cards, -1,108 triangles) to pay for the rooftop's dress, the wing-wall bands and the parapet skirtings; the lower tier (closest to the players) keeps its share *//* stadium-corners: .15 / .14 / .14 -> .145 / .14 / .13 (the stair bodies + corner tunnels) *//* stadium-open: thinned again (was .195 / .17 / .18) to pay for the longer vomitory stairs, the concourse light strips + lit back wall and the tunnel skirting *//* stadium-fix9: thinned (~7 %) to pay for the closing faces (passage walls, seam ends, bridge, shaft cap): the bowl stays <= 24,000 */
 const hash=(i:number)=>{let h=Math.imul(i^0x2c1b3c6d,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 /** Seats along a span (centres): SEAT_PITCH apart, centred (stadiumSeats.ts spanSeats). */
 export const spanSeats=(a0:number,a1:number)=>{const n=Math.max(0,Math.floor((a1-a0)/SEAT_PITCH+1e-9));return {n,start:(a0+a1)/2-(n-1)*SEAT_PITCH/2};};
@@ -27,7 +27,9 @@ export const cornerIx=(q:CornerQ)=>4+s2Corners().findIndex(c=>c.id===q.id);
 export const upperFirstRow=()=>{const P=s2Params();return Math.round(P.decks.aisle.depth/P.upper.rowDepth);};
 /** Straight side: the along-spans with seats on the lower deck (the crowd table's: aisles + passages) and on upper row j (aisles,
  *  the vomitory slots over their stairs, the rim stair's slot). */
-export function lowerRuns(s:S2Side){return spans(-s.span,s.span,[...standAisles(s).lower,...s.passages.map(p=>[p.a-p.half,p.a+p.half] as [number,number])]);}
+/* POLISH2 P2 (VERIFY #10, merge-b #7: seats sat on the passages' wing walls, a = half + 0.35): the runs stop 0.5 m clear of each wing wall's
+   outer face (the wall stands on half .. half + S2_TUNNEL.wing) */
+export function lowerRuns(s:S2Side){const m=S2_TUNNEL.wing+.5;return spans(-s.span,s.span,[...standAisles(s).lower,...s.passages.map(p=>[p.a-p.half-m,p.a+p.half+m] as [number,number])]);}
 export function upperRuns(s:S2Side,j:number){return spans(-s.span,s.span,[...standAisles(s).upper,...(deckFrame(s).stairs?upperCuts(s,j):[])]);}
 
 /** A corner row's seat line: the faceted ring at the seat root, as a polyline with its arc lengths, and the runs (arc spans) with seats:
@@ -40,7 +42,7 @@ export function cornerRow(q:CornerQ,upper:boolean,row:number,at=SEAT_ROOT):Ring{
  const sOf=(t:number)=>{const v=Math.min(n-1e-9,Math.max(0,t*n)),k=Math.floor(v);return cum[k]+(v-k)*(cum[k+1]-cum[k]);},len=cum[n];
  /* stadium-corners: the lower rows stop clear of the trench's wing walls (S2_TUNNEL.wing into the rows), and the first bridged row is cut over
     the mouth too (the lintel block takes in its front) */
- const half=upper?P.stands.corner.width/2:P.corner.vomHalf+S2_TUNNEL.wing+.15,cut=upper||lowerRowTop(row)<=P.corner.vomCeil+P.lower.rise+1e-6;
+ const half=upper?P.stands.corner.width/2:P.corner.vomHalf+S2_TUNNEL.wing+.5/* POLISH2 P2: 0.5 m clear of the wing wall's outer face (was .15) */,cut=upper||lowerRowTop(row)<=P.corner.vomCeil+P.lower.rise+1e-6;
  const runs:[number,number][]=cut?[[0,sOf(cornerCutT(q,dE,dN,-half))],[sOf(cornerCutT(q,dE,dN,half)),len]]:[[0,len]];
  const r={pts,cum,runs:runs.filter(([a,b])=>b-a>1e-6)};rings.set(key,{P,r});return r;}
 /** The point at arc s of a ring and the inward (pitch-ward) unit normal there. */
@@ -120,3 +122,71 @@ export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{gr
  const out:Part[]=[];for(const v of acc.values())out.push({kind:'mesh',group:v.group,far:false,c:v.c,pos:v.pos,id:'stands'});return out;}
 /** Triangles of the stands' own pieces (budget pin). */
 export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p.pos.length/9:0),0);
+
+/* POLISH2 P2 (Dec 12 2026; audit F1 / F2, VERIFY #5: "the roof is an empty pale ring 20 m wide"; owner earlier: rooftop "greenery and
+   gardens" + "space to sit and watch the game too"). The ROOF DECK kind of the design system: paving joints every 8 m on the pier rhythm
+   (base role), a painted WALKING LANE (two ink lines 3 m apart mid-deck, all the way round; they run into each corner's roundel), PLANTERS
+   along the outer parapet in the garden zone (layout s2RooftopZones: clear of the masts, the stair heads, the screen and the inner walk's
+   >= 4 m), an MLS GO ROUNDEL on each corner deck (an ink disc + a brand-green ring here; the mark itself is the label atlas's band cell, flat:
+   mount.ts buildLabels reads s2RoofRoundels) and an ink skirting at the foot of both parapets (parts.ts / corners.ts). Raw faces on the
+   shared paint in 'outer' (the shell: never dropped with a tall mesh): +0 draws / programs / materials / textures; joints near only. */
+// POLISH2: move to palette.ts as hedge (the land's LAND_C.hedge: one hedge green on the ground and the roof)
+const ROOF_HEDGE='#5d8a4f';
+// POLISH2: move to palette.ts as inkRoundel (ink pre-darkened so the disc matches the band cell's ink plate under the up-face light)
+const ROOF_ROUNDEL='#1f4441';
+export const S2_ROOF_DRESS={joint:{step:8,w:.15,y:.015},lane:{u:33,gap:3,w:.25,y:.03},
+ planter:{len:2.4,dep:.9,box:.45,top:.8,ew:[-52,-30,-8,8,30,50],ns:[-12,12],cornerT:[.2,.8]},
+ roundel:{u:33,r:4,ring:.35,y:.045,mark:5.6,markY:.09,segs:12}} as const;
+/** The corner roundels' centres (world, on the rim) and the yaw that turns a flat mark's top toward the pitch centre (mount.ts labels). */
+export function s2RoofRoundels(){const P=s2Params(),R=S2_ROOF_DRESS.roundel,C=P.centre;
+ return s2Corners().map(q=>{const [dE,dN]=cornerDU(q,R.u),p=cornerXZ(q,.5,dE,dN),ux=C.x-p.x,uz=C.z-p.z,l=Math.hypot(ux,uz)||1;
+  return {id:q.id,x:p.x,z:p.z,y:P.baseY+P.outer.top+R.markY,w:R.mark,yaw:Math.atan2(-ux/l,-uz/l)};});}
+/** The planters (world centre, along-axis unit tangent, inward normal): sides by `a`, corners on the ring at `cornerT`. */
+export function s2RoofPlanters(){const P=s2Params(),K=S2_ROOF_DRESS.planter,out:{id:string;x:number;z:number;tx:number;tz:number;nx:number;nz:number;corner:boolean}[]=[];
+ for(const s of P.sides){const d=s.wall-.3-.15-K.dep/2,o=s2World(s,d,0),i1=s2World(s,d-1,0),t1=s2World(s,d,1);
+  for(const a of s.axis==='x'?K.ew:K.ns){const p=s2World(s,d,a);out.push({id:s.id+':'+a,x:p.x,z:p.z,tx:t1.x-o.x,tz:t1.z-o.z,nx:i1.x-o.x,nz:i1.z-o.z,corner:false});}}
+ for(const q of s2Corners()){const r=cornerRow(q,false,0,cornerWallU(q)-.3-.15-K.dep/2),len=r.cum[r.cum.length-1];
+  for(const t of K.cornerT){const p=ringAt(r,t*len);out.push({id:q.id+':'+t,x:p.x,z:p.z,tx:p.tx,tz:p.tz,nx:p.nx,nz:p.nz,corner:true});}}
+ return out;}
+/** The planters' walk rails (height-banded, the rim's band; never a landing floor: every box < 0.9 m on one side, rooftopTravel's
+ *  landing-prop size): a side planter one box, a corner planter (at an angle) three 0.6 m squares along its axis. NOT JOINED YET: the
+ *  rooftop's rails live in layout.ts s2Decks (not this package's file); like the rim benches the planters are walk-through until that one
+ *  line (`rails.push(...s2RoofPlanterRails())`) lands with the merge. */
+export function s2RoofPlanterRails(){const P=s2Params(),K=S2_ROOF_DRESS.planter,B=P.baseY,top=P.outer.top,R=P.decks.rail,band={floor:B+top-R.below,top:B+top+K.top},out:{x:number;z:number;w:number;d:number;id:string;floor:number;top:number}[]=[];
+ for(const p of s2RoofPlanters()){if(!p.corner){const alongX=Math.abs(p.tx)>.5;out.push({x:p.x,z:p.z,w:alongX?K.len:.8,d:alongX?.8:K.len,id:'roof-planter',...band});continue;}
+  for(const o of [-.85,0,.85])out.push({x:p.x+p.tx*o,z:p.z+p.tz*o,w:.6,d:.6,id:'roof-planter',...band});}
+ return out;}
+export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{far:boolean;c:string;pos:number[]}>(),top=P.baseY+P.outer.top,Dz=S2_ROOF_DRESS,INK='#244d49',BASE='#a2977f',WALLC='#d9d0bc',BRAND='#5fbf4e'/* the roundel's frame: brand green (a cream ring vanished on the pale deck) */;
+ type V={x:number;y:number;z:number};
+ const quad=(c:string,q:V[],want:[number,number,number],far=false)=>{const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z];
+  const nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];if(Math.hypot(nn[0],nn[1],nn[2])<1e-9)return;const ord=nn[0]*want[0]+nn[1]*want[1]+nn[2]*want[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
+  const k=c+(far?'|f':'');let e=acc.get(k);if(!e){e={far,c,pos:[]};acc.set(k,e);}for(const i of ord)e.pos.push(q[i].x,q[i].y,q[i].z);};
+ const tri=(c:string,a:V,b:V,d:V)=>{const e1=[b.x-a.x,b.z-a.z],e2=[d.x-a.x,d.z-a.z],up=e1[1]*e2[0]-e1[0]*e2[1]>=0;let e=acc.get(c);if(!e){e={far:false,c,pos:[]};acc.set(c,e);}for(const v of up?[a,b,d]:[a,d,b])e.pos.push(v.x,v.y,v.z);};
+ const UP:[number,number,number]=[0,1,0],rnd=s2RoofRoundels(),RD=Dz.roundel,inDisc=(x:number,z:number,m:number)=>rnd.some(r=>Math.hypot(x-r.x,z-r.z)<RD.r+RD.ring+m);
+ const ring=(q:CornerQ,u:number,t:number,y:number):V=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,t,dE,dN);return {x:p.x,y,z:p.z};};
+ const Cd=cornerDeltas(),nF=P.corner.facets.length-1;
+ // 1. JOINTS (near only: a 15 cm line shimmers from the air): straight sides every 8 m on the pier rhythm (none through the middle mast),
+ //    the corners on their facet joints
+ {const J=Dz.joint,y=top+J.y;for(const s of P.sides){const D=sideDepths(s),d0=D.outerStart+.37,d1=s.wall-.02,W=(d:number,a:number)=>s2World(s,d,a,P.outer.top+J.y);/* local height: s2World adds baseY */
+   for(let a=-s.span+J.step;a<s.span-1;a+=J.step){if(Math.abs(a)<2)continue;quad(BASE,[W(d0,a-J.w/2),W(d0,a+J.w/2),W(d1,a+J.w/2),W(d1,a-J.w/2)],UP,true);}}
+  for(const q of s2Corners()){const u0=Cd.outerStart+.37,u1=cornerWallU(q)-.02;for(let k=1;k<nF;k++){const t=k/nF,[dE,dN]=cornerDU(q,(u0+u1)/2),a=cornerXZ(q,t-.002,dE,dN),b=cornerXZ(q,t+.002,dE,dN),l=Math.hypot(b.x-a.x,b.z-a.z)||1,ox=(b.x-a.x)/l*J.w/2,oz=(b.z-a.z)/l*J.w/2;
+    const p0=ring(q,u0,t,y),p1=ring(q,u1,t,y);quad(BASE,[{x:p0.x-ox,y,z:p0.z-oz},{x:p0.x+ox,y,z:p0.z+oz},{x:p1.x+ox,y,z:p1.z+oz},{x:p1.x-ox,y,z:p1.z-oz}],UP,true);}}}
+ // 2. THE WALKING LANE: two ink lines `gap` m apart at ring depth u (mid-deck), straight on the sides, on the faceted ring round the
+ //    corners (exact: both edges are rings), stopping at the roundel's ring
+ {const Ln=Dz.lane,y=top+Ln.y;for(const uc of [Ln.u-Ln.gap/2,Ln.u+Ln.gap/2]){
+   for(const s of P.sides){const d=s.inner+uc,W=(dd:number,a:number)=>s2World(s,dd,a,P.outer.top+Ln.y);/* local height */quad(INK,[W(d-Ln.w/2,-s.span),W(d-Ln.w/2,s.span),W(d+Ln.w/2,s.span),W(d+Ln.w/2,-s.span)],UP);}
+   for(const q of s2Corners()){const ts:number[]=[];for(let k=0;k<=nF;k++)ts.push(k/nF);
+    /* the roundel's cut: on the middle facet, bisect for where the line's centre meets the disc's outer edge + 0.2 m */
+    const R0=rnd.find(r=>r.id===q.id)!,dd=(t:number)=>{const p=ring(q,uc,t,y);return Math.hypot(p.x-R0.x,p.z-R0.z)-(RD.r+RD.ring+.2);};
+    const cut=(lo:number,hi:number)=>{for(let i=0;i<40;i++){const m=(lo+hi)/2;if(Math.sign(dd(m))===Math.sign(dd(lo)))lo=m;else hi=m;}return (lo+hi)/2;};
+    const c0=cut(.3,.5),c1=cut(.5,.7);const pts=[...ts.filter(t=>t<c0),c0,c1,...ts.filter(t=>t>c1)];
+    for(let k=0;k+1<pts.length;k++){if(pts[k]===c0)continue;const a=pts[k],b=pts[k+1];quad(INK,[ring(q,uc-Ln.w/2,a,y),ring(q,uc-Ln.w/2,b,y),ring(q,uc+Ln.w/2,b,y),ring(q,uc+Ln.w/2,a,y)],UP);}}}}
+ // 3. ROUNDELS: an ink disc (fan) and a brand-green ring, flat (the MLS GO mark lies on the disc: the label mesh)
+ for(const r of rnd){const y=top+RD.y,n=RD.segs,at=(k:number,rr:number):V=>({x:r.x+Math.cos(k/n*2*Math.PI)*rr,y,z:r.z+Math.sin(k/n*2*Math.PI)*rr}),c:V={x:r.x,y,z:r.z};
+  for(let k=0;k<n;k++){tri(ROOF_ROUNDEL,c,at(k,RD.r),at(k+1,RD.r));{const r0=at(k,RD.r),r1=at(k+1,RD.r),r2=at(k+1,RD.r+RD.ring),r3=at(k,RD.r+RD.ring);for(const v of [r0,r1,r2,r3])v.y+=.015;quad(BRAND,[r0,r1,r2,r3],UP);}/* 15 mm over the disc (the coplanar sweep: they share an edge) */}}
+ // 4. PLANTERS: a box in the wall role (4 sides) under a hedge band and a hedge top (the land's hedge green): 18 triangles each
+ {const K=Dz.planter;for(const p of s2RoofPlanters()){if(inDisc(p.x,p.z,1))continue;const W=(o:number,n:number,h:number):V=>({x:p.x+p.tx*o+p.nx*n,y:top+h,z:p.z+p.tz*o+p.nz*n}),hl=K.len/2,hd=K.dep/2;
+  const sides:[number,number,number,number,[number,number,number]][]=[[-hl,hd,hl,hd,[p.nx,0,p.nz]],[hl,-hd,-hl,-hd,[-p.nx,0,-p.nz]],[hl,hd,hl,-hd,[p.tx,0,p.tz]],[-hl,-hd,-hl,hd,[-p.tx,0,-p.tz]]];
+  for(const [o0,n0,o1,n1,w] of sides){quad(WALLC,[W(o0,n0,0),W(o1,n1,0),W(o1,n1,K.box),W(o0,n0,K.box)],w);quad(ROOF_HEDGE,[W(o0,n0,K.box),W(o1,n1,K.box),W(o1,n1,K.top),W(o0,n0,K.top)],w);}
+  quad(ROOF_HEDGE,[W(-hl,-hd,K.top),W(hl,-hd,K.top),W(hl,hd,K.top),W(-hl,hd,K.top)],UP);}}
+ const out:Part[]=[];for(const v of acc.values())out.push({kind:'mesh',group:'outer',far:v.far,c:v.c,pos:v.pos,id:'rooftop'});return out;}
