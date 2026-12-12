@@ -10,7 +10,7 @@
 // The shop windows (kind 'kiosk') and the lessons' walk-up spots are on the shops' fronts (storeFronts.ts), opened by the same prompt.
 // Nothing per frame but one visibility test (a few compares + the ring lookup) in the bowl's existing update.
 import * as T from 'three';
-import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ} from './layout';
+import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ,s2World,deckFrame} from './layout';
 import {S2C} from './palette';
 import {concoursePlan,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
 import {ringAt} from './interiorView';
@@ -121,7 +121,40 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=conc
    const f=[W(sg,c-h,-d+.03,RF+.012),W(sg,c+h,-d+.03,RF+.012),W(sg,c+h,1.6,RF+.012),W(sg,c-h,1.6,RF+.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.light);}
   else if(it.kind==='kiosk'){// the window itself is the shops' (storeFronts.ts); here: a quarter-colour surround and a floor mat
    wq(sg,c-h-.35,c-h,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c+h,c+h+.35,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c-h,c+h,3.95,4.25,.02,q.paint,'kiosk surround');
-   const f=[W(sg,c-1,1.9,RF+.012),W(sg,c+1,1.9,RF+.012),W(sg,c+1,3.4,RF+.012),W(sg,c-1,3.4,RF+.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}}
+   const f=[W(sg,c-1,1.9,RF+.012),W(sg,c+1,1.9,RF+.012),W(sg,c+1,3.4,RF+.012),W(sg,c-1,3.4,RF+.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}
+  else if(it.kind==='gateletter'){// stadium-entrances2: the gate's big letter on the facet either side of its tunnel (quarter colour, ink letter cell)
+   const lt=({ne:'A',se:'B',sw:'C',nw:'D'} as Record<string,'A'|'B'|'C'|'D'>)[it.ref!]??'A',lw=Math.min(3,it.w-.6);
+   wq(sg,c-h,c+h,1.15,5.85,.02,q.paint,'gate letter');wa(sg,c,lw,1.5,1.5+lw,.04,smallRect(lt),'gate letter');wa(sg,c,lw,4.85,4.85+lw*48/256,.04,wordRect(('GATE '+lt) as Word),'gate letter');}}
+
+ // 11. THE HALLS (stadium-entrances2; owner Dec 12, inside the Main Entrance looking out): the Main Entrance and the West Gate passages
+ //     (outer block, ring end d = outerStart .. the facade d = wall; walls at a = +-half) get a welcome supergraphic on the wall on your left
+ //     going out (the MLS GO mark in the quarter's colour + MLS GO STADIUM), two quarter-colour banners on the other wall, a board at the
+ //     ring end for arrivals (TO PITCH ahead, SHOPS / UPPER LEVEL to their sides) and an EXIT board inside the mouth for leavers (its back:
+ //     MLS GO STADIUM for arrivals). All past the mouth's dark first metres (entrances.ts: the mat + 4 m), above the 1.1 m skirting.
+ for(const sd of ['east','west'] as const){const s=sideById(sd),m=s.passages[0];if(!m)continue;const D=sideDepths(s),q=Qc(sd as Quarter);
+  const H=(d:number,a:number,y:number):V3=>{const p=s2World(s,d,m.a+a);return [p.x,Y+y,p.z];};
+  const outV:[number,number]=s.axis==='x'?[s.out,0]:[0,s.out],aV:[number,number]=s.axis==='x'?[0,1]:[1,0];
+  const left=-(outV[0]*aV[1]-outV[1]*aV[0])>0?1:-1;/* the a side on a leaver's left (facing out: right = (-fz, fx)) */
+  const hw=m.half,d0=D.outerStart,voidAt=s.wall-(sd==='east'?3.4:2.8)-4.2;
+  // the supergraphic on the leaver's left wall: panel in the quarter colour, white ground, the mark and the name (reads for a viewer facing it)
+  {const a=left*(hw-.02),n:V3=[-left*aV[0],0,-left*aV[1]],e0=d0+1,e1=Math.min(voidAt,d0+10.2),rt:[number,number]=[n[2],-n[0]];/* viewer's right */
+   const P2=(d:number,y:number,p:number):V3=>{const b=H(d,a-left*p,y);return b;};
+   const dirR=(rt[0]*outV[0]+rt[1]*outV[1])>0?1:-1;/* +d (toward the facade) is the viewer's right? */
+   const span=(c:number,w:number,y0:number,y1:number,p:number):[V3,V3,V3,V3]=>{const l=c-dirR*w/2,r=c+dirR*w/2;return [P2(l,y0,p),P2(r,y0,p),P2(r,y1,p),P2(l,y1,p)];};
+   const c=(e0+e1)/2,w=e1-e0;quad(span(c,w,1.25,6.55,.02),n,q.paint);quad(span(c,w-.4,1.45,6.35,.03),n,K.white);probe.push({what:'hall supergraphic',y0:Y+1.25,y1:Y+6.55,proud:.03});
+   const mw=Math.min(w-1.2,7.4);aquad(span(c,mw,2.55,2.55+mw*140/256,.045),muralRect(q.logo));const ww=Math.min(w-1.6,5.6);aquad(span(c,ww,1.6,1.6+ww*48/256,.045),wordRect('MLS GO STADIUM'));}
+  // two banners off the other wall (across the hall, both faces + a point), under the light strips' line
+  for(const dd of [d0+4.5,d0+9]){const a0=-left*(hw-.35),a1=-left*(hw-1.75),t:V3=[outV[0],0,outV[1]];
+   for(const sg2 of [1,-1]){const o=sg2*.012,n:V3=[t[0]*sg2,0,t[2]*sg2];quad([H(dd+o,a0,5.45),H(dd+o,a1,5.45),H(dd+o,a1,6.95),H(dd+o,a0,6.95)],n,q.paint);tri(H(dd+o,a0,5.45),H(dd+o,a1,5.45),H(dd+o,(a0+a1)/2,4.95),n,q.light);}
+   probe.push({what:'hall banner',y0:Y+4.95,y1:Y+6.95,proud:9});}
+  // the ring-end board, read by arrivals (its front faces the facade): SHOPS (the ring kiosks: -a) / TO PITCH (ahead) / UPPER LEVEL (the stair: +a)
+  {const st=deckFrame(s).stair,stairA=Math.sign((st.a0+st.a1)/2)||1,b=H(d0+.8,0,0),u:[number,number]=[outV[1],-outV[0]];/* front normal = out: u = (nz, -nx) */
+   const sA=(u[0]*aV[0]+u[1]*aV[1])>0?1:-1;/* +a along u? */const ux=u[0],uz=u[1],bw=2*hw-1.2,k=sA*stairA,f=Math.min(1,bw/10.8),e=5.15;
+   const it:[number,Rect,number][]=([[-.95,smallRect('▲'),.45],[.55,wordRect('TO PITCH'),2.3],
+    [k*(e-1.4),wordRect('UPPER LEVEL'),2.0],[k*(e-.2),smallRect(k>0?'▶':'◀'),.4],[-k*(e-1.25),wordRect('SHOPS'),1.6],[-k*(e-.2),smallRect(k>0?'◀':'▶'),.4]] as [number,Rect,number][]).map(([x,r,w])=>[x*f,r,w*f]);
+   board(b[0],b[2],ux,uz,bw,5.75,6.55,it,K.ink);}
+  // the EXIT board inside the mouth (front faces the ring: read by leavers), its back: MLS GO STADIUM (read by arrivals)
+  {const b=H(s.wall-4.4,0,0),u:[number,number]=[-outV[1],outV[0]];board(b[0],b[2],u[0],u[1],Math.min(6,2*hw-2),5.75,6.55,[[-1.05,smallRect('▲'),.45],[.55,wordRect('EXIT'),2.3]],K.ink,[[0,wordRect('MLS GO STADIUM'),3.6]]);}}
 
  // 10. CEILING + FLOOR, 9. the floor stripe: along the INNER wall's segments (offsets into the corridor; the corridor is 10 m everywhere)
  const ins=segs.filter(s=>s.wall==='in');let dash=0;
