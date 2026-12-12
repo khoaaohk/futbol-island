@@ -24,6 +24,7 @@ function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undef
  if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
+import {s2Tone,s2Light,s2Face} from './palette';import {s2WallHides,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
@@ -48,17 +49,32 @@ import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as 
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';
 
-const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// the chunk batch's baked light (as the old roofs: undersides, tops, sides)
-function paint(g:T.BufferGeometry,colour:string){const col=new T.Color(colour),n=g.getAttribute('normal'),out=new Float32Array(n.count*3);
- for(let v=0;v<n.count;v++){const f=LIGHT(n.getY(v));out[v*3]=col.r*f;out[v*3+1]=col.g*f;out[v*3+2]=col.b*f;}
+/* stadium-polish (Dec 11 2026): every piece is painted through the ONE palette (palette.ts: s2Tone = the piece's role colour, s2Face =
+   the two faces that take their role from where they are: the rim's green crown, the lighter rooftop) and the ONE baked light
+   (s2Light: a continuous ramp by height on walls, dark undersides, tops a touch lighter higher up). It replaces the 3-step light
+   (underside .62 / top 1.03 / side .8): a wall was one flat colour from foot to rim. 0 triangles, nothing per frame. */
+let PK:{B:number;rim:number;cx:number;cz:number}|null=null;const PAINT_ALT=new Map<string,T.Color>();
+function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.baseY,rim:P.outer.top,cx:P.centre.x,cz:P.centre.z};}
+ const {B,rim,cx,cz}=PK,card=p.kind==='card',tone=s2Tone(p.c,p.kind,(p as {id?:string}).id),col=new T.Color(tone),n=g.getAttribute('normal'),q=g.getAttribute('position'),out=new Float32Array(n.count*3);
+ for(let v=0;v<n.count;v++){const ny=n.getY(v),f=s2Light(ny,q.getY(v)-B,rim,p.kind);let c=col;
+  if(!card){const t=v-v%3,ov=s2Face(tone,ny,Math.min(q.getY(t),q.getY(t+1),q.getY(t+2))-B,rim,n.getX(v)*(q.getX(v)-cx)+n.getZ(v)*(q.getZ(v)-cz)>0);
+   if(ov){c=PAINT_ALT.get(ov)??new T.Color(ov);PAINT_ALT.set(ov,c);}}
+  out[v*3]=c.r*f;out[v*3+1]=c.g*f;out[v*3+2]=c.b*f;}
  g.setAttribute('color',new T.BufferAttribute(out,3));if(g.getAttribute('uv'))g.deleteAttribute('uv');return g;}
+/** stadium-polish: the camera, as the mount's update last saw it (the wall-occlusion step in f1Setup reads it). */
+const S2_CAM={x:0,y:1e9,z:0};
+/** stadium-polish: a box standing on the terrace never shows its underside (no camera goes under the ground): its bottom face (the
+ *  4th of BoxGeometry's six: +x, -x, +y, -y, +z, -z; 6 vertices each once non-indexed) is not built. -2 triangles a box. */
+function noBottom(g:T.BufferGeometry):T.BufferGeometry{for(const k of ['position','normal','uv'] as const){const at=g.getAttribute(k);if(!at)continue;const n=at.itemSize,src=at.array as Float32Array,out=new Float32Array(src.length-6*n);
+  out.set(src.subarray(0,18*n),0);out.set(src.subarray(24*n),18*n);g.setAttribute(k,new T.BufferAttribute(out,n));}return g;}
+export const S2_GROUND_EPS=.07;
 function pieceGeometry(p:Part):T.BufferGeometry{
- if(p.kind==='box'){const b=p.box,g=new T.BoxGeometry(b.w,b.y1-b.y0,b.d).toNonIndexed();g.translate(b.x,(b.y0+b.y1)/2,b.z);return paint(g,p.c);}
- if(p.kind==='mesh'){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.pos,3));g.computeVertexNormals();return paint(g,p.c);}/* stadium-shape: the corners' swept faces (flat normals: non-indexed) */
- if(p.kind==='obox'){const g=new T.BoxGeometry(p.w,p.y1-p.y0,p.d).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,(p.y0+p.y1)/2,p.z);return paint(g,p.c);}
+ if(p.kind==='box'){const b=p.box,g=new T.BoxGeometry(b.w,b.y1-b.y0,b.d).toNonIndexed();g.translate(b.x,(b.y0+b.y1)/2,b.z);return paint(b.y0<=s2Params().baseY+S2_GROUND_EPS?noBottom(g):g,p);}
+ if(p.kind==='mesh'){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.pos,3));g.computeVertexNormals();return paint(g,p);}/* stadium-shape: the corners' swept faces (flat normals: non-indexed) */
+ if(p.kind==='obox'){const g=new T.BoxGeometry(p.w,p.y1-p.y0,p.d).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,(p.y0+p.y1)/2,p.z);return paint(g,p);}
  if(p.kind==='beam'){const a=new T.Vector3(...p.a),b=new T.Vector3(...p.b),len=a.distanceTo(b),g=new T.BoxGeometry(p.t,p.t,len).toNonIndexed();
-  const m=new T.Matrix4().lookAt(a,b,new T.Vector3(0,1,0));m.setPosition(a.clone().add(b).multiplyScalar(.5));g.applyMatrix4(m);return paint(g,p.c);}
- const g=new T.PlaneGeometry(p.w,p.h).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,p.y,p.z);return paint(g,p.c);}
+  const m=new T.Matrix4().lookAt(a,b,new T.Vector3(0,1,0));m.setPosition(a.clone().add(b).multiplyScalar(.5));g.applyMatrix4(m);return paint(g,p);}
+ const g=new T.PlaneGeometry(p.w,p.h).toNonIndexed();g.rotateY(p.yaw);g.translate(p.x,p.y,p.z);return paint(g,p);}
 
 /** F1 (owner Dec 10): ONE state the stadium's draw sets (and later the match, crowd, feed, NPCs, sea life: F7) read. */
 export type StadiumView='away'|'outside'|'inside'|'air';
@@ -114,7 +130,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
   /** Each frame near the stadium (world.ts calls it with the roof fade's arguments): LOD by distance, and the camera drop-out:
    *  a side's tall mesh is not drawn while the camera-to-player line (hips or head) crosses its box, or the player is under it with
    *  the camera above; it comes back 0.35 s after the line is clear (no flicker at the edge). */
-  update(px,py,pz,cx,cy,cz){const c=P.centre,dist=Math.hypot(cx-c.x,cz-c.z),far=dist>P.lodFar;hiddenNow=[];
+  update(px,py,pz,cx,cy,cz){S2_CAM.x=cx;S2_CAM.y=cy;S2_CAM.z=cz;const c=P.centre,dist=Math.hypot(cx-c.x,cz-c.z),far=dist>P.lodFar;hiddenNow=[];
    const draw=(m:T.Mesh|undefined,on:boolean)=>{if(!m)return;const all=m.userData.s2All as number,n=!on?0:far?m.userData.s2Near as number:all;
     if(m.geometry.drawRange.count!==n)m.geometry.setDrawRange(0,n===all?Infinity:n);};
    const camFar=Math.hypot(cx-P.centre.x,cz-P.centre.z)>AWAY+P.footprint.halfZ;
@@ -152,7 +168,8 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
     deck's front, facing the pitch, every 12 m on all four sides). Green leads: green, blue, green, yellow, green, purple. The quads join
     this one mesh (0 draws, 0 programs, 0 textures, 0 materials; +2 triangles a mark). stadium-shape3: the atlas is painted WHOLE again
     when the picture arrives and only released after that (shape2's race left the band plain red when the upload came first). */
- const bandRows=[{row:R0,bg:'#b8352f'},{row:R0+1,bg:'#b8352f'}].filter(r=>r.row<8),MX=(128-113)/2,MY=1,MW=113,MH=62;
+ const PB=s2Params(),bandBg=(h:number)=>'#'+new T.Color(s2Tone('#d6453d','box')).multiplyScalar(s2Light(0,h,PB.outer.top,'box')).getHexString();/* stadium-polish: the marks sit on the bands' own paint (ink, as painted at that height), not on the old red */
+ const bandRows=[{row:R0,bg:bandBg(PB.concourse.top+.65)},{row:R0+1,bg:bandBg(PB.upper.frontY)}].filter(r=>r.row<8),MX=(128-113)/2,MY=1,MW=113,MH=62;
  const paint=(img:HTMLImageElement|null)=>{
   texts.forEach((t,i)=>{const partner=t==='Store partner',y=i*cellH;ctx.fillStyle=partner?'#2d6a6a':t.startsWith('STORE')?'#f4efe2':'#244d49';ctx.fillRect(0,y,512,cellH);
    ctx.fillStyle=partner?'#ffffff':t.startsWith('STORE')?'#244d49':'#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.round(cellH*.56)}px system-ui, sans-serif`;ctx.fillText(t,256,y+cellH/2,488);});
@@ -183,7 +200,7 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  *  Leaving restores every mesh's own visibility at once (compiled and drawn before: no new program). Returns the per-frame step. */
 export const F1_KEEP=190;
 /** F1 counters (headless probes: window.__s2probe.f1): frames inside, chunk meshes hidden now, restores, per-updater skips while inside. */
-export const s2F1={inside:0,hidden:0,extra:0,restored:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
+export const s2F1={inside:0,hidden:0,extra:0,restored:0,/** stadium-polish: chunk meshes the walls hide now */occ:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
 let viewNow:()=>StadiumView=()=>'away';
 /** F1: true while the player is INSIDE the new bowl (the mounted one's view; s2World sets it). */
 const stadium2Inside=()=>viewNow()==='inside';
@@ -194,6 +211,8 @@ function s2Skip(name:string):boolean{if(!stadium2Inside())return false;s2F1.skip
  *  `F1_FAR_NAMES` (shore-water / catenary tiles) follow the chunks' rule (bounds wholly beyond F1_KEEP). Restored with the chunks. */
 export const F1_EXTRA_NAMES:readonly string[]=['fishing-posts','fishing-floats','stadium-orchard-fruit'];
 export const F1_FAR_NAMES:readonly string[]=['island-shore-water','train-catenary'];
+/** stadium-polish: static per-tile meshes that are not batched chunks; hidden by the walls with the chunks (f1Setup's occlusion step). */
+export const F1_OCC_NAMES:readonly string[]=['interior-island-grass','island-grounding','island-shore-water','train-catenary'];
 function beyondKeep(m:T.Mesh,c:{x:number;z:number},v:T.Vector3):boolean{if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;
  v.copy(b.center).applyMatrix4(m.matrixWorld);return Math.hypot(v.x-c.x,v.z-c.z)-b.radius>F1_KEEP;}
 export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:()=>void):()=>boolean{
@@ -202,10 +221,27 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
  /* the extras are made after the world (Town: fishing, orchard), so they are looked up at each entry, from the chunks' scene root */
  const extras=():T.Mesh[]=>{let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;const out:T.Mesh[]=[];if(!root)return out;
   root.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;if(F1_EXTRA_NAMES.includes(m.name)||(F1_FAR_NAMES.includes(m.name)&&beyondKeep(m,c,v)))out.push(m);});return out;};
- return ()=>{const inside=stadium2Inside();if(inside!==hid){hid=inside;
+ /* stadium-polish (Dec 11 2026): WALL OCCLUSION. Inside the bowl the island within F1_KEEP was still drawn behind the 22 m walls
+    (measured on desktop at pitch side: 49 chunk meshes, most of them only into the shadow map: 175 draws / 499k -> 162 / 450k).
+    While the camera is inside the outer wall and under the rim parapet's top, a static mesh wholly outside the wall and wholly
+    under that top is hidden unless an opening's wedge (the six gates, as seen from the camera, padded) covers its bearing
+    (occlude.ts s2WallHides; nothing is hidden within 8 m of an opening). Re-evaluated when the camera has moved 1 m. */
+ const OP=s2Params(),foot={x:OP.centre.x,z:OP.centre.z,halfX:OP.footprint.halfX,halfZ:OP.footprint.halfZ},horizon=OP.baseY+OP.outer.top+OP.outer.parapet;
+ const ops:S2Opening[]=s2Gates().map(g=>({x:g.x,z:g.z,ax:g.alongX,az:g.alongZ,half:g.width/2})),inWall=(x:number,z:number)=>inS2Bowl(x,z,1);
+ let occ:{m:T.Mesh;b:S2Box}[]|null=null,ox=1e9,oy=1e9,oz=1e9;const occHid=new Set<T.Mesh>(),bb=new T.Box3();
+ const occList=()=>{const out:{m:T.Mesh;b:S2Box}[]=[],add=(m:T.Mesh)=>{if(was.has(m)||!m.geometry)return;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+   if(bb.max.y>=horizon||(bb.max.x>foot.x-foot.halfX&&bb.min.x<foot.x+foot.halfX&&bb.max.z>foot.z-foot.halfZ&&bb.min.z<foot.z+foot.halfZ))return;out.push({m,b:{x0:bb.min.x,x1:bb.max.x,z0:bb.min.z,z1:bb.max.z,top:bb.max.y}});};
+  for(const m of meshes)add(m);let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
+  root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&!(m as unknown as T.InstancedMesh).isInstancedMesh&&F1_OCC_NAMES.includes(m.name))add(m);});return out;};
+ const occOff=()=>{for(const m of occHid)m.visible=true;occHid.clear();occ=null;ox=1e9;s2F1.occ=0;};
+ const occStep=()=>{const c=S2_CAM;if(Math.abs(c.x-ox)+Math.abs(c.y-oy)+Math.abs(c.z-oz)<1)return;ox=c.x;oy=c.y;oz=c.z;if(!occ)occ=occList();
+  for(const o of occ){const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
+   if(hide){if(!occHid.has(o.m)&&o.m.visible){o.m.visible=false;occHid.add(o.m);}}else if(occHid.delete(o.m))o.m.visible=true;}
+  s2F1.occ=occHid.size;};
+ return ()=>{const inside=stadium2Inside();if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;
    if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;for(const m of extras())if(!was.has(m)){was.set(m,m.visible);m.visible=false;s2F1.extra++;}}
    else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.extra=0;s2F1.restored++;restore();}}
-  if(inside){s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
+  if(inside){occStep();s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
 
 /** stadium-shape (owner Dec 11: "the stores / virtual shops should be here and not in the plaza"): the two shop fronts' bodies in the
  *  east facade's bays (storeFronts.ts storeFrontBoxes(): ~0.95 m out from the bay back; tests/stadium2-stores.cjs pins them): solid. */

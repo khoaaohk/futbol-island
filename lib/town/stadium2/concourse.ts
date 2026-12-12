@@ -11,6 +11,7 @@
 // Nothing per frame but one visibility test (a few compares + the ring lookup) in the bowl's existing update.
 import * as T from 'three';
 import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ} from './layout';
+import {S2C} from './palette';
 import {concoursePlan,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
 import {ringAt} from './interiorView';
 
@@ -64,7 +65,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=conc
 
  // 1. WALL BANDS (both walls, every segment, round the openings): the quarter's colour as a dado (0-1 m) with a cream line, and a high band
  for(const sg of segs){const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0;const runs:[number,number][]=[];for(const [o0,o1] of cuts){if(o0>at+.05)runs.push([at,o0]);at=Math.max(at,o1);}if(sg.len>at+.05)runs.push([at,sg.len]);
-  const q=Qc(sg.q);for(const [a0,a1] of runs){wq(sg,a0,a1,.02,1,.015,q.paint,'dado');wq(sg,a0,a1,1,1.1,.016,K.cream,'dado line');wq(sg,a0,a1,6.15,6.7,.015,q.paint,'high band');}
+  const q=Qc(sg.q);for(const [a0,a1] of runs){wq(sg,a0,a1,.02,1,.015,S2C.ink,'dado');/* stadium-polish: the dado is the building's ink on every quarter (the quarter's colour stays on the high band, the floor stripe, the frames, the banners and the signs: wayfinding, not wall paint) */wq(sg,a0,a1,1,1.1,.016,K.cream,'dado line');wq(sg,a0,a1,6.15,6.7,.015,q.paint,'high band');}
   // 8. SEAT ENTRANCES / ways out: a bright frame (white + the quarter colour) either side of every opening
   sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],vom=id.startsWith('vom-'),H=vom?P.corner.vomCeil:6.98;
    for(const [e,sgn] of [[o0,-1],[o1,1]] as const){if(e<.05||e>sg.len-.05||sg.open.some(([p0,p1])=>sgn<0?Math.abs(p1-e)<.1:Math.abs(p0-e)<.1))continue;const a=e+sgn*.02,b=e+sgn*.55;wq(sg,Math.min(a,b),Math.max(a,b),.02,H,.03,q.paint,'entrance frame');
