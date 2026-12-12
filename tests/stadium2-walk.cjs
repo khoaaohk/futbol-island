@@ -107,8 +107,8 @@ function climb(from,h0,legs,label,mode='walk'){// legs: [{to:{x,z},h}] -> the wa
 const routes=[];// for the camera check below
 for(const s of L.deckSides()){const F=L.deckFrame(s),S=F.stair,ground=(F.D.lowerBack+F.D.outerStart)/2;
  ok('decks '+s.id+': ground concourse -> stair -> mid concourse -> each vomitory -> upper aisle -> back down, 3 lanes, both ways (never falls, never stuck)',()=>{
-  for(const lane of [S.d0+.9,(S.d0+S.d1)/2,S.d1-.9])for(const [j,vm] of F.voms.entries())for(const va of [-1.2,0,1.2]){const a=(vm.a0+vm.a1)/2+va;
-   const up=[{to:at(s,ground,S.a0-2),h:0},{to:at(s,lane,S.a0+.5),h:0},{to:at(s,lane,S.t1+1.5),h:F.mid},{to:at(s,ground,S.t1+1.5),h:F.mid},{to:at(s,vm.foot+1.5,a),h:F.mid},{to:at(s,F.aisleBack-1,a),h:F.aisleH},{to:at(s,F.aisleBack-1,a+(a<0?6:-6)),h:F.aisleH}];
+  for(const lane of [S.d0+.9,(S.d0+S.d1)/2,S.d1-.9])for(const [j,vm] of F.voms.entries())for(const va of [-.7,0,.7]){/* stadium-shape4: the stair runs along the concourse: in at its foot, up along a, onto the landing, back to the aisle */const vd=(vm.d0+vm.d1)/2+va,la=(vm.la0+vm.la1)/2;
+   const up=[{to:at(s,ground,S.a0-2),h:0},{to:at(s,lane,S.a0+.5),h:0},{to:at(s,lane,S.t1+1.5),h:F.mid},{to:at(s,ground,S.t1+1.5),h:F.mid},{to:at(s,ground,vm.af-vm.dir*2),h:F.mid},{to:at(s,vd,vm.af-vm.dir*1),h:F.mid},{to:at(s,vd,vm.at+vm.dir*.8),h:F.aisleH},{to:at(s,F.aisleBack-1,la),h:F.aisleH},{to:at(s,F.aisleBack-1,la-vm.dir*8),h:F.aisleH}];
    const tr=climb(at(s,ground,S.a0-6),0,up,s.id+' up lane '+lane.toFixed(1)+' vom '+j+' '+va);
    const down=[...up].reverse().slice(1).map(l=>l);const t2=climb(up[up.length-1].to,F.aisleH,[...down,{to:at(s,ground,S.a0-6),h:0}],s.id+' down lane '+lane.toFixed(1)+' vom '+j+' '+va);
    if(lane===(S.d0+S.d1)/2&&va===0)routes.push({side:s.id,trace:[...tr,...t2]});}});}
@@ -129,13 +129,13 @@ function flood(extraObs=[],extraProps=[]){const og=grid([...WORLD.obs,...extraOb
 /* stadium-shape3 (owner Dec 11, on the east upper aisle on the BIKE: "unable to go all the way around"): the three rings (mid concourse,
    upper aisle, rim) driven all the way round from the east side, both directions, on foot and on every ride (the bike / moped bodies are
    the widest: stepPlayer radius .8), never stuck, never falling, always at the ring's own floor. */
-{const Cd=L.cornerDeltas(),rings={mid:{h:P.concourse.top,d:s=>{const D=L.sideDepths(s);return (D.lowerBack+D.concourseBack)/2;},u:()=>Cd.lowerBack+3},
+{const Cd=L.cornerDeltas(),rings={mid:{h:P.concourse.top,d:s=>{const D=L.sideDepths(s);return (D.lowerBack+P.decks.vom.width+D.outerStart)/2;},u:()=>Cd.lowerBack+6.5},/* stadium-shape4: the middle of the concourse's clear width behind the vomitory stairs (57 .. 64) */
   aisle:{h:L.upperRowTop(0),d:s=>L.sideDepths(s).upperFront+P.decks.aisle.depth/2,u:()=>Cd.upperFront+P.decks.aisle.depth/2},
   rim:{h:P.outer.top,d:s=>(L.sideDepths(s).outerStart+s.wall)/2,u:q=>(Cd.outerStart+L.cornerWallU(q))/2}};
- const RING_MODES=(process.env.S2_RING_MODES||'walk,bike,scooter,moped').split(',');
+ const RING_MODES=process.env.S2_RING_MODES==='none'?[]:(process.env.S2_RING_MODES||'walk,bike,scooter,moped').split(',');/* dev: S2_RING_MODES=none skips the rings */
  for(const [name,R] of Object.entries(rings)){const pts=[];
   for(const [sid,qid] of [['east','se'],['south','sw'],['west','nw'],['north','ne']]){const s=sideOf(sid),d=R.d(s);for(const a of [-s.span*.66,0,s.span*.66].map(v=>v*(sid==='east'||sid==='north'?1:-1)))pts.push(L.s2World(s,d,a,0));
-   const q=L.s2Corners().find(c=>c.id===qid),[dE,dN]=L.cornerDU(q,R.u(q));for(const t of (q.sx*q.sz<0?[1,.75,.5,.25,0]:[0,.25,.5,.75,1]))pts.push(L.cornerXZ(q,t,dE,dN));}
+   const q=L.s2Corners().find(c=>c.id===qid),[dE,dN]=L.cornerDU(q,R.u(q));for(const t of (q.sx*q.sz<0?[8,7,6,5,4,3,2,1,0]:[0,1,2,3,4,5,6,7,8]).map(k=>k/8))pts.push(L.cornerXZ(q,t,dE,dN));}/* stadium-shape4: round the corner in eighths (a rider follows the curve; quarters cut its chords into the parapet) */
   for(const mode of RING_MODES)for(const dir of ['one way','the other way']){const seq=dir==='one way'?pts:[...pts].reverse();
    ok('ring '+name+' all the way round, '+dir+', '+mode,()=>{const legs=[...seq.slice(1),seq[0]].map(q=>({to:{x:q.x,z:q.z},h:R.h}));climb({x:seq[0].x,z:seq[0].z},R.h,legs,'ring '+name+' '+mode+' '+dir,mode);});}}}
 ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO walk-off edge anywhere up there (0 falls); with the stairs plugged nothing above the ground is reached; with the vomitories plugged the aisle is not',()=>{
@@ -149,7 +149,7 @@ ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO
  const plugAt=(s,d0,d1,a0,a1)=>{const b=L.worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500};};
  const stairs=L.deckSides().map(s=>{const S=L.deckFrame(s).stair;return plugAt(s,S.d0-1,S.d1,S.a0,S.t0+1);});
  const none=flood([],stairs);assert.equal(none.levels.mid+none.levels.aisle+none.levels.other,0,'with the two ground stairs plugged nothing above is reached: '+JSON.stringify(none.levels));
- const voms=L.deckSides().flatMap(s=>{const F=L.deckFrame(s);return F.voms.map(v=>plugAt(s,v.foot-.5,v.foot+1,v.a0,v.a1));});
+ const voms=L.deckSides().flatMap(s=>{const F=L.deckFrame(s);return F.voms.map(v=>plugAt(s,v.d0-.3,v.d1+.3,Math.min(v.af,v.af+v.dir*1.2),Math.max(v.af,v.af+v.dir*1.2)));});
  const noV=flood([],voms);assert.ok(noV.levels.mid>8000&&noV.levels.aisle===0,'vomitories plugged: mid yes, aisle no '+JSON.stringify(noV.levels));});
 // stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium"): THE RIM WALK. From the Main Entrance on foot it
 // is reached only by the two rim stairs (E / W, from the upper aisle); its ring is continuous (every side + every corner, both ends of
@@ -164,7 +164,7 @@ ok('rim: the ring is reached all the way round on foot via the E / W rim stairs 
  const none=flood([],plugs),nr=[...none.seen.values()].filter(v=>v.h-B>L.upperRowTop(0)+1).length;assert.equal(nr,0,'with the rim stairs plugged nothing over the aisle is reached on foot: '+nr);});
 ok('decks: no walk pockets between the rails of one level or between the treads / landings and the bowl\'s colliders (0.2 .. 0.64 m)',()=>{
  const D=L.s2Decks(),bad=[];const gap=(a,b)=>Math.hypot(Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),Math.max(0,Math.abs(a.z-b.z)-(a.d+b.d)/2));
- const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(a.id===b.id&&a.id.startsWith('corner-'))continue;/* stadium-shape: one raster line (its strips: continuous by construction, the flood above proves no walk-off) */if(sameBand(a,b)&&g>.2&&g<.64)bad.push([a.id,b.id,g]);}
+ const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++){const a=D.rails[i],b=D.rails[j],g=gap(a,b);if(a.id===b.id&&a.id.startsWith('corner-'))continue;/* stadium-shape: one raster line (its strips: continuous by construction, the flood above proves no walk-off) */if(sameBand(a,b)&&g>.2&&g<.64&&!D.rails.some(c=>c!==a&&c!==b&&sameBand(a,c)&&sameBand(b,c)&&gap(a,c)===0&&gap(b,c)===0))bad.push([a.id,b.id,g]);}/* stadium-shape4: a gap a third rail closes (touching both) is no pocket */
  for(const t of D.surfaces)for(const c of own){const g=gap(t,c);if(g>.2&&g<.64)bad.push([t.id,'collider',g]);}
  assert.equal(bad.length,0,JSON.stringify(bad.slice(0,4)));});
 ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never inside a drawn piece along the routes (the side\'s tall mesh drops out as mount.ts does); occlusion reported',()=>{
@@ -187,7 +187,7 @@ ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never insi
  for(const r of routes)for(let i=0;i<r.trace.length;i+=6){const p=r.trace[i],y=p.h-B;if(Math.abs(y-7.5)>.05&&Math.abs(y-11.2)>.05)continue;
   for(const [ox,oy,oz] of [[16,23,33],[18,23,30]]){flat++;const cx=p.x+ox,cy=p.h+oy,cz=p.z+oz;
    const hh=rails.filter(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,rb(q))),hd=rails.filter(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,rb(q)));if(hh.length&&hd.length){const off=new Set(tall.filter(({b})=>(cy>b.y1&&p.h<b.y0&&Math.abs(p.x-b.x)<b.w/2&&Math.abs(p.z-b.z)<b.d/2)||hit(p.x,p.h+.7,p.z,cx,cy,cz,b)||hit(p.x,p.h+1.55,p.z,cx,cy,cz,b)).map(t=>t.id)),drawn=boxes.filter(q=>!off.has(q.group));
-    if(drawn.some(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,q.box))&&drawn.some(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,q.box))){trueHid++;continue;}/* really behind a drawn piece: the arrow is right */railHid++;if(!(hh.every(q=>KNOWN.test(q.id))||hd.every(q=>KNOWN.test(q.id))))wallHid++;for(const q of [...hh,...hd])by[q.id.replace(/^\w+-/,'')+' @'+y.toFixed(1)]=(by[q.id.replace(/^\w+-/,'')+' @'+y.toFixed(1)]||0)+1;}}}
+    if(drawn.some(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,q.box))&&drawn.some(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,q.box))){trueHid++;continue;}/* really behind a drawn piece: the arrow is right */railHid++;if(!(hh.every(q=>KNOWN.test(q.id))||hd.every(q=>KNOWN.test(q.id)))){wallHid++;if(process.env.S2W_DEBUG)console.log('DBG',r.side,(p.x).toFixed(1),(p.z).toFixed(1),y.toFixed(1),ox,JSON.stringify(hh.map(q=>[q.id,+q.x.toFixed(1),+q.z.toFixed(1),+q.w.toFixed(1),+q.d.toFixed(1),+q.floor.toFixed(1),+q.top.toFixed(1)])));}for(const q of [...hh,...hd])by[q.id.replace(/^\w+-/,'')+' @'+y.toFixed(1)]=(by[q.id.replace(/^\w+-/,'')+' @'+y.toFixed(1)]||0)+1;}}}
  console.log('     deck floors: '+flat+' camera samples, rail boxes hide a VISIBLE player (wrong arrow) on '+railHid+', a really hidden one on '+trueHid+' (wall bands top = floor + '+L.WALL_OCC+' m)');
  assert.ok(flat>50);console.log('     wrong arrows by rail: '+JSON.stringify(by)+'; from the back / end wall bands: '+wallHid);
  assert.ok(wallHid<=flat*.01,'wrong hidden arrow from the deck back / end wall bands: '+wallHid+' / '+flat+' '+JSON.stringify(by));
