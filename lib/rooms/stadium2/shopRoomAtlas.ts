@@ -35,7 +35,8 @@ export function atlasJobs(store:string,brand:'logo'|'band',board:{ground:string;
  if(!shared){const canvas=document.createElement('canvas');canvas.width=canvas.height=SR_ATLAS;shared={canvas,g:canvas.getContext('2d')!,painted:new Set()};}
  const S=shared,jobs:(()=>void)[]=[],once=(key:string,f:()=>void)=>{if(!S.painted.has(key))jobs.push(()=>{if(S.painted.has(key))return;f();S.painted.add(key);});};
  const s=STORE_CATALOG.stores.find(x=>x.id===store);
- for(const it of s?.items??[])once('item:'+it.id,()=>{const c=itemCell(it.id)!,A=storeArt;if(!A.drawJersey)return;/* the shopfronts' chunk hands the art in */
+ /* every item of BOTH stores (the rooms show each other's balls / boots as wall fillers): ten small pieces, once per page */
+ for(const it of STORE_CATALOG.stores.flatMap(x=>x.items))once('item:'+it.id,()=>{const c=itemCell(it.id)!,A=storeArt;if(!A.drawJersey)return;/* the shopfronts' chunk hands the art in */
   const t=document.createElement('canvas');t.width=c.w;t.height=c.h;const tg=t.getContext('2d')!;
   if(it.kind==='jersey')A.drawJersey(tg,it.asset,c.w,c.h);
   else if(it.kind==='boots')A.drawBoot(tg,it.asset,2,c.h*.12,c.w-4,c.h*.76);
