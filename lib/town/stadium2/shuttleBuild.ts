@@ -25,8 +25,19 @@ export type ShuttleTools={town:T.Object3D;put:Put;prop:PropTagger;obstacles:Obst
 export type ShuttleStats={triangles:number;meshes:number;colliders:number;surfaces:number;boxes:{x:number;z:number;w:number;d:number;kind:string}[];tris:Record<string,number>};
 /** The Island Line's paints (trainWorld.ts C) + the station boards' green / cream and the park hedge. */
 const C={rail:'#5d6166',railTop:'#a7abae',sleeper:'#6f5843',ballast:'#9a948a',platform:'#d3cbbb',platformSide:'#a8a091',edge:'#f2c230',timber:'#5e4630',
- roof:'#566270',pane:'#a9c9d2',bench:'#b48a5e',crossDeck:'#55524d',board:'#244d49',ink:'#fff0cf',white:'#f4f1e6',red:'#d6453d',cap:'#2c2a28',hedge:'#5d8a4f',green:'#2f9a5a'} as const;
-const RAIL_HALF_GAUGE=.68,BALLAST_TOP=.12,SLEEPER_TOP=.2,RAIL_TOP=.34,INLAY=-.03;/* the plaza's paving top is ground -0.0375 (world.ts path(): a 3.5 cm slab at -0.055): the inlay sits 7.5 mm over it */
+ roof:'#566270',pane:'#a9c9d2',bench:'#b48a5e',crossDeck:'#55524d',bed:'#b8ab93',groove:'#3a3835',board:'#244d49',ink:'#fff0cf',white:'#f4f1e6',red:'#d6453d',cap:'#2c2a28',hedge:'#5d8a4f',green:'#2f9a5a'} as const;
+const RAIL_HALF_GAUGE=.68,BALLAST_TOP=.12,SLEEPER_TOP=.2,RAIL_TOP=.34;
+/** stadium-fix8 (owner Dec 11: "tracks are incomplete": across the whole plaza he saw only paving). The plaza's paving is NOT at the
+ *  designed -0.0375: elevationDrape.ts lays every flat sheet DRAPE_UP (2 cm) higher, so its top is ground -0.0175; the old inlay at
+ *  -0.03 and the rail heads at -0.018 lay UNDER / in it and never drew. Now the trackbed inlay is 1.2 cm over the draped paving and
+ *  the rail heads 1.2 cm over the inlay (2.4 cm over the paving: flush to the eye, no collider, no walk surface, so no bump for walkers,
+ *  bikes or scooters). The drape's 4 m cells follow the ground within 1.5 cm (westPark.ts): the margin covers that. Pinned by
+ *  tests/stadium2-shuttle-rails.cjs (ray-cast over the paving every 2 m). */
+const PAVE_TOP=-.0175,INLAY=PAVE_TOP+.012,RAIL_FLUSH=INLAY+.012;
+/** Rows: at most this long outside the plaza (6 m: a 7.5 mm chord on the ~600 m curve; was 4 m: the saving pays for the street
+ *  running's rails, grooves and edge lines under the 4,000-triangle cap). The rails ramp from flush to their full height over RAMP m
+ *  outside each plaza edge, so they run on unbroken (no 0.33 m step). */
+const ROW_OUT=6,ROW_IN=4,RAMP=4;
 /** One 50 m batch cell column for the whole line (x -150..-100): see the header. */
 export const shuttleCell=(z:number)=>'-3:'+Math.floor(z/50);
 
@@ -74,25 +85,36 @@ function build(t:ShuttleTools):ShuttleStats{
  const surface=(x:number,z:number,w:number,d:number,height:number)=>{walkSurfaces.push({x,z,w,d,height});st.surfaces++;};
  const off=(s:number,v:number,y:number)=>{const p=shuttleAt(s);const x=p.x+p.tz*v,z=p.z-p.tx*v;return [x,g(x,z)+y,z];};
  const inPlaza=(s:number)=>s>SHUTTLE_PLAZA_S.s0&&s<SHUTTLE_PLAZA_S.s1,inXing=(s:number)=>s>=SHUTTLE_XING.s0&&s<=SHUTTLE_XING.s1;
- const ROW=4,rows=Math.ceil(S.length/ROW);
- // ---- the track: 4 m rows (the line's tightest radius is ~600 m: a 4 m chord is 3 mm off the curve) ----
- for(let r=0;r<rows;r++){const s0=r*ROW,s1=Math.min(S.length,s0+ROW),sm=(s0+s1)/2,z=shuttleAt(sm).z,under=[shuttleAt(sm).x,g(shuttleAt(sm).x,z)-1,z];
-  const plaza=inPlaza(sm);
-  for(const side of [-1,1]){const v=side*RAIL_HALF_GAUGE,w=.055,top=plaza?INLAY+.012:RAIL_TOP,foot=plaza?INLAY:SLEEPER_TOP;
-   soup(C.railTop,z).quad(off(s0,v-w,top),off(s1,v-w,top),off(s1,v+w,top),off(s0,v+w,top),under);
-   if(!plaza){/* the rail's OUTER web only (the inner one is hidden between the heads from every walking view: -228 tris on the 4k budget) */const mid=off(sm,v,foot+.07),vo=v+side*w;soup(C.rail,z).quad(off(s0,vo,foot),off(s1,vo,foot),off(s1,vo,top),off(s0,vo,top),mid);}}
-  if(plaza){// flush inlay (the crossing deck's own paint and width across the crossing)
-   const x0=inXing(sm),h=x0?2:1.45;soup(C.crossDeck,z).quad(off(s0,-h,INLAY),off(s1,-h,INLAY),off(s1,h,INLAY),off(s0,h,INLAY),under);continue;}
-  // ballast: top + two sloping sides (to 1.9 m, just under the ground)
-  soup(C.ballast,z).quad(off(s0,-1.45,BALLAST_TOP),off(s1,-1.45,BALLAST_TOP),off(s1,1.45,BALLAST_TOP),off(s0,1.45,BALLAST_TOP),under);
-  soup(C.ballast,z).quad(off(s0,-1.9,-.06),off(s1,-1.9,-.06),off(s1,-1.45,BALLAST_TOP),off(s0,-1.45,BALLAST_TOP),under);
-  soup(C.ballast,z).quad(off(s0,1.45,BALLAST_TOP),off(s1,1.45,BALLAST_TOP),off(s1,1.9,-.06),off(s0,1.9,-.06),under);
-  // sleepers: top face only (the Island Line's own rule)
-  for(let s=s0+.6;s<s1;s+=1.25){/* (1.25 m: the 4k triangle budget; the Island Line lays one a metre) */const p=shuttleAt(s),hw=.125,a=off(s-hw,-1.15,SLEEPER_TOP),b=off(s+hw,-1.15,SLEEPER_TOP),c=off(s+hw,1.15,SLEEPER_TOP),d=off(s-hw,1.15,SLEEPER_TOP);soup(C.sleeper,p.z).quad(a,b,c,d,under);}
+ // stadium-fix8: row breaks at the plaza's edges, the crossing's edges and the ramps' ends, so no row straddles a change of section
+ const P0=SHUTTLE_PLAZA_S.s0,P1=SHUTTLE_PLAZA_S.s1,breaks=[0,P0-RAMP,P0,SHUTTLE_XING.s0,SHUTTLE_XING.s1,P1,P1+RAMP,S.length].sort((a,b)=>a-b),rowsS:[number,number][]=[];
+ for(let i=0;i+1<breaks.length;i++){const a=breaks[i],b=breaks[i+1],inP=a>=P0-1e-6&&b<=P1+1e-6,n=Math.max(1,Math.ceil((b-a)/(inP?ROW_IN:ROW_OUT)-1e-9));for(let k=0;k<n;k++)rowsS.push([a+(b-a)*k/n,a+(b-a)*(k+1)/n]);}
+ /** 0 on the plaza (street running), rising to 1 RAMP m outside it */
+ const lift=(s:number)=>s>=P0&&s<=P1?0:Math.min(1,(s<P0?P0-s:s-P1)/RAMP);
+ const mix=(a:number,b:number,k:number)=>a+(b-a)*k;
+ // ---- the track ----
+ for(const [s0,s1] of rowsS){const sm=(s0+s1)/2,z=shuttleAt(sm).z,under=[shuttleAt(sm).x,g(shuttleAt(sm).x,z)-1,z];
+  const plaza=inPlaza(sm),k0=lift(s0),k1=lift(s1);
+  const top=(k:number)=>mix(RAIL_FLUSH,RAIL_TOP,k),foot=(k:number)=>mix(INLAY,SLEEPER_TOP,k),bt=(k:number)=>mix(INLAY,BALLAST_TOP,k);
+  for(const side of [-1,1]){const v=side*RAIL_HALF_GAUGE,w=.055;
+   soup(C.railTop,z).quad(off(s0,v-w,top(k0)),off(s1,v-w,top(k1)),off(s1,v+w,top(k1)),off(s0,v+w,top(k0)),under);
+   if(plaza){/* the flangeway: a dark groove along the gauge side of each embedded rail (tram street track) */const gi=v-side*w;soup(C.groove,z).quad(off(s0,gi-side*.07,INLAY+.006),off(s1,gi-side*.07,INLAY+.006),off(s1,gi,INLAY+.006),off(s0,gi,INLAY+.006),under);}
+   else{/* the rail's OUTER web only (the inner one is hidden between the heads from every walking view: -228 tris on the 4k budget) */const mid=off(sm,v,foot((k0+k1)/2)+.07),vo=v+side*w;soup(C.rail,z).quad(off(s0,vo,foot(k0)),off(s1,vo,foot(k1)),off(s1,vo,top(k1)),off(s0,vo,top(k0)),mid);}}
+  if(plaza){// the trackbed inlay (sett-toned, the sleepers' width), the crossing deck across the crossing; white edge lines either side
+   const x0=inXing(sm),h=x0?2:1.45;soup(x0?C.crossDeck:C.bed,z).quad(off(s0,-h,INLAY),off(s1,-h,INLAY),off(s1,h,INLAY),off(s0,h,INLAY),under);
+   if(!x0)for(const e of [-1,1]){const a=e*1.45,b=e*1.6;soup(C.white,z).quad(off(s0,a,INLAY),off(s1,a,INLAY),off(s1,b,INLAY),off(s0,b,INLAY),under);}
+   continue;}
+  // ballast: top + two sloping sides (to 1.9 m, just under the ground); on the ramps it sinks to the inlay's level
+  soup(C.ballast,z).quad(off(s0,-1.45,bt(k0)),off(s1,-1.45,bt(k1)),off(s1,1.45,bt(k1)),off(s0,1.45,bt(k0)),under);
+  soup(C.ballast,z).quad(off(s0,-1.9,-.06),off(s1,-1.9,-.06),off(s1,-1.45,bt(k1)),off(s0,-1.45,bt(k0)),under);
+  soup(C.ballast,z).quad(off(s0,1.45,bt(k0)),off(s1,1.45,bt(k1)),off(s1,1.9,-.06),off(s0,1.9,-.06),under);
+  // sleepers: top face only (the Island Line's own rule), on the global 1.25 m rhythm (row breaks never double or drop one)
+  for(let s=Math.ceil((s0-.6)/1.25)*1.25+.6;s<s1;s+=1.25){/* (1.25 m: the 4k triangle budget; the Island Line lays one a metre) */const k=lift(s),y=foot(k),p=shuttleAt(s),hw=.125,a=off(s-hw,-1.15,y),b=off(s+hw,-1.15,y),c=off(s+hw,1.15,y),d=off(s-hw,1.15,y);soup(C.sleeper,p.z).quad(a,b,c,d,under);}
+  // walk surface on the bed (feet on the sleepers, as on the Island Line: trainLayout.trainWalkHeight), one per row, never on the plaza
+  {const p=shuttleAt(sm),q=shuttleAt(s0),r2=shuttleAt(s1),w=Math.abs(r2.x-q.x)+2.6,d=Math.abs(r2.z-q.z)+2.6*Math.abs(p.tx)+.01;
+   surface(p.x,p.z,w,Math.max(d,s1-s0),g(p.x,p.z)+foot((k0+k1)/2)/* SLEEPER_TOP away from the plaza */);}
  }
- // walk surfaces on the bed (feet on the sleepers, as on the Island Line: trainLayout.trainWalkHeight), 6 m pieces, outside the plaza
- for(let s=0;s<S.length;s+=6){const sm=Math.min(S.length,s+3),e=Math.min(S.length,s+6);if(inPlaza(sm))continue;const p=shuttleAt(sm),q=shuttleAt(s),r2=shuttleAt(e);
-  const w=Math.abs(r2.x-q.x)+2.6,d=Math.abs(r2.z-q.z)+2.6*Math.abs(p.tx)+.01;surface(p.x,p.z,w,Math.max(d,e-s),g(p.x,p.z)+SLEEPER_TOP);}
+ // the ballast's open ends: at both buffers (a trapezoid face)
+ for(const [s,dir] of [[0,-1],[S.length,1]] as const){const p=shuttleAt(s),o=[p.x-p.tx*dir,g(p.x,p.z),p.z-p.tz*dir];soup(C.ballast,p.z).quad(off(s,-1.9,-.06),off(s,-1.45,BALLAST_TOP),off(s,1.45,BALLAST_TOP),off(s,1.9,-.06),o);}
  // ---- buffer stops: two posts, a beam, a red board, sleepers stacked behind ----
  for(const [s,dir] of [[.6,-1],[S.length-.6,1]] as const){const p=shuttleAt(s),y=g(p.x,p.z),tx=p.tx*dir,tz=p.tz*dir,o=soup(C.timber,p.z);
   for(const v of [-.75,.75]){const q=off(s,v,0);o.box(q[0],y+.55,q[2],tx,tz,.12,.12,.45);}
@@ -138,7 +160,11 @@ function build(t:ShuttleTools):ShuttleStats{
   // two half-barriers on opposite corners (each closes the road's right half for traffic toward the track): post, light head, raised arm
   for(const [s,v] of [[sb+.7,-2.9],[sa-.7,2.9]] as const)/* west post at the crossing's south end (the Stadium platform's ramp comes down at its north end), east post at the north end */{const q=off(s,v,0),y=q[1],pc=soup(C.white,z);pc.box(q[0],y+.8,q[2],tx,tz,.09,.09,.8);
    soup(C.cap,z).box(q[0],y+1.75,q[2],tx,tz,.06,.42,.16);for(const dv of [-.28,.28]){const l=off(s,v+dv,0);soup(C.red,z).box(l[0]-p.tz*.08*Math.sign(v),y+1.75,l[2]+p.tx*.08*Math.sign(v),tx,tz,.07,.07,.07);}
-   const arm=off(s,v+(v<0?.25:-.25),0);soup(C.red,z).box(arm[0],y+1.0+1.6,arm[2],tx,tz,.045,.045,1.6);soup(C.white,z).box(arm[0],y+1.0+2.2,arm[2],tx,tz,.05,.05,.32);
+   /* stadium-fix8 (owner: "gate posts standing alone", the arm floated 11 cm off its post): a concrete base, the arm hinged ON the
+      post's track-side face (a hub joins them), a counterweight below the hinge, red / white bands on the raised arm */
+   soup(C.platformSide,z).box(q[0],y+.06,q[2],tx,tz,.32,.32,.06);
+   const sv=v<0?1:-1,arm=off(s,v+sv*.14,0),hub=off(s,v+sv*.07,0);soup(C.cap,z).box(hub[0],y+1.05,hub[2],tx,tz,.07,.09,.07);soup(C.cap,z).box(arm[0],y+.78,arm[2],tx,tz,.07,.06,.18);
+   soup(C.red,z).box(arm[0],y+1.05+1.6,arm[2],tx,tz,.045,.045,1.6);for(const yb of [1.75,2.75])soup(C.white,z).box(arm[0],y+1.05+yb,arm[2],tx,tz,.05,.05,.25);
    collideO(q[0],q[2],tx,tz,.2,.2,'gate-post');}
   t.surfaceAreas.push({kind:'path',x:p.x,z:p.z,w:4,d:SHUTTLE_XING.width});}
  // ---- hedges between the track and the footpath (park stretches; 6 m pieces, gaps mid-way) ----

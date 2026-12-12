@@ -41,7 +41,7 @@ ok('the line is NOT in the Island Line\'s TRACK, the shuttle module is import-fr
 // by a source check so a later change that drops the handling fails here. Stage 2 (the tram) must revisit the rows marked 'stage 2'.
 const AUDIT=[
  ['lib/town/trainTrack.ts TRACK / wrapS / trackNearest / crossings','ignores the shuttle (separate table)',()=>assert.ok(!/shuttle/i.test(fs.readFileSync(path.join(ROOT,'lib/town/trainTrack.ts'),'utf8')))],
- ['lib/town/trainLayout.ts trainWalkHeight (feet on the sleepers)','handled: the shuttle bed is walk surfaces at the sleeper top (shuttleBuild.ts)',()=>assert.ok(/surface\(p\.x,p\.z,w,Math\.max\(d,e-s\),g\(p\.x,p\.z\)\+SLEEPER_TOP\)/.test(src('lib/town/stadium2/shuttleBuild.ts')))],
+ ['lib/town/trainLayout.ts trainWalkHeight (feet on the sleepers)','handled: the shuttle bed is walk surfaces at the sleeper top (shuttleBuild.ts)',()=>assert.ok(/surface\(p\.x,p\.z,w,Math\.max\(d,s1-s0\),g\(p\.x,p\.z\)\+foot\(/.test(src('lib/town/stadium2/shuttleBuild.ts')))],
  ['lib/town/trainLayout.ts trackPushOut / TRACK_CLEAR (props off the line)','handled: the plaza job keeps x -114..-92 clear (westParkLayout inShuttleCorridor) + the Node scan below',()=>assert.ok(/inShuttleCorridor/.test(src('lib/town/westParkLayout.ts')))],
  ['lib/town/lastSpot.ts (quit on the track)','handled: stadium2/mount.ts s2SpotGuard moves a spot on the bed to the footpath',()=>assert.ok(/shuttleNearest\(p\.x,p\.z,1\.9\)/.test(src('lib/town/stadium2/mount.ts')))],
  ['lib/town/stadiumNpcs.ts park walker on trail(\'south-east\')','handled: the trail keeps its id; with the switch on it IS the footpath',()=>assert.ok(/'south-east'/.test(src('lib/town/stadiumNpcs.ts')))],
