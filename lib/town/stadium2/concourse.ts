@@ -72,6 +72,9 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=conc
     const c=e+sgn*.62,d2=e+sgn*.78;wq(sg,Math.min(c,d2),Math.max(c,d2),.02,H,.03,K.white,'entrance frame');}
    if(vom&&o1-o0>1&&H+.75<=CONCOURSE_RULES.ceiling+1e-3/* stadium-join2: shape4's 7 m corner portals reach the slab: no head band / plaques over them (the corner signs say the way) */){wq(sg,o0-.55,o1+.55,H,H+.75,.03,q.paint,'vomitory head');const c=(o0+o1)/2,lt=('ABCD'[['ne','se','sw','nw'].indexOf(sg.corner!)]) as Small;
     wa(sg,c-.75,.55,H+.1,H+.65,.05,smallRect('▲'),'plaque');wa(sg,c+.35,1.6,H+.1,H+.4,.05,wordRect('TO PITCH'),'plaque');wa(sg,c+1.45,.45,H+.12,H+.62,.05,smallRect(lt),'plaque');}});}
+ // stadium-fix13 (owner pictures: the hanging boards cut across the top of a phone's corridor view when walking under them): the boards
+ // hang 6.2..6.85 m (were 5.75..6.55), 0.65 m deep, tight under the 7 m ceiling: the corridor camera (3.9 m over the floor) sees them later and smaller
+ const HB0=6.2,HB1=6.85;
  // plaques hung in the opening planes of the straight-side ways (the slab is open over them: a board under the ceiling, both faces)
  const board=(x:number,z:number,ux:number,uz:number,w:number,y0:number,y1:number,front:[number,Rect,number][]|null,colour:string,back:[number,Rect,number][]|null=null)=>{
   const nx=-uz,nz=ux,c=(s:number,y:number,o=0):V3=>[x+ux*s+nx*o,Y+y,z+uz*s+nz*o];
@@ -86,10 +89,10 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=conc
   const R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz;
   const word:Word=id==='main'?'MAIN ENTRANCE':id==='gate-w'?'WEST GATE':id.startsWith('stair-')?'UPPER LEVEL':'TO PITCH';
   const items:[number,Rect,number][]=sg.wall==='in'?[[-1.5,smallRect('▲'),.6],[.4,wordRect('TO PITCH'),2.8]]:id.startsWith('stair-')?(sg.side==='east'?[[-1.3,wordRect('UPPER LEVEL'),2.3],[1.3,wordRect('VIP SKYBOX'),2.3]]:[[-1.5,smallRect('↑'),.6],[.4,wordRect('UPPER LEVEL'),2.8]]):[[0,wordRect(word),3.6]];
-  board(p.x,p.z,ux,uz,w,5.75,6.55,items,K.ink);});}
+  board(p.x,p.z,ux,uz,w,HB0,HB1,items,K.ink);});}
  // corner tunnels (outer wall): the gate's name on a board in the opening plane
  for(const sg of segs){if(sg.side||sg.wall!=='out')continue;sg.open.forEach(([o0,o1])=>{if(o1-o0<3)return;const p=segAt(sg,(o0+o1)/2,0),R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz,
-  g=({ne:'GATE A',se:'GATE B',sw:'GATE C',nw:'GATE D'} as Record<string,Word>)[sg.corner!];board(p.x,p.z,ux,uz,Math.min(4.2,o1-o0-.6),5.75,6.55,[[-.3,wordRect(g),2.8],[1.7,smallRect('▶'),.5]],K.ink);});}
+  g=({ne:'GATE A',se:'GATE B',sw:'GATE C',nw:'GATE D'} as Record<string,Word>)[sg.corner!];board(p.x,p.z,ux,uz,Math.min(4.2,o1-o0-.6),HB0,HB1,[[-.3,wordRect(g),2.8],[1.7,smallRect('▶'),.5]],K.ink);});}
 
  // 2-7. THE ITEMS
   for(const it of items){const sg=segFind(it.wall,it.seg),c=it.at,h=it.w/2,q=Qc(it.q);

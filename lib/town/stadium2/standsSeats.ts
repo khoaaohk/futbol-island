@@ -88,8 +88,8 @@ export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|sky:|[a-z]+:[UL
     (stadiumSeats: 0.4 m behind the seat at the mid concourse's level: the sitter's head filled the picture and a concourse sign's pennant
     hung in front of the lens). Now the sitter's own eyes (the player is not drawn while seated: stadiumSit hidesPlayer), looking at the pitch;
     a portrait phone aims at the centre spot with the portrait lens */
- if(/^(?!sky:|rim:)[a-z]+:\d/.test(seat.id)){const open=seat.row<LOWER_EYE.openRows,front=seat.row<2,bk=front?LOWER_EYE.frontBack:open?LOWER_EYE.openBack:LOWER_EYE.back,x=seat.x-fx*bk,z=seat.z-fz*bk,y=seat.y+(front?LOWER_EYE.frontUp:open?LOWER_EYE.openUp:LOWER_EYE.up);
-  return raised?{x,y,z,lx:C.x,ly:P.baseY,lz:C.z,s2:true,fovP:S2_PORTRAIT_FOV}:{x,y,z,lx:C.x+(seat.x-C.x)*LOWER_EYE.toward,ly:P.baseY+ROW_VIEW.lookUp,lz:C.z+(seat.z-C.z)*LOWER_EYE.toward,s2:true};}
+ if(/^(?!sky:|rim:)[a-z]+:\d/.test(seat.id)){const open=seat.row<LOWER_EYE.openRows,front=seat.row<2,bk=front?LOWER_EYE.frontBack:open?LOWER_EYE.openBack:LOWER_EYE.back,x=seat.x-fx*bk,z=seat.z-fz*bk,y=seat.y+(front?LOWER_EYE.frontUp:open?LOWER_EYE.openUp:LOWER_EYE.underUp),tw=open?LOWER_EYE.toward:LOWER_EYE.underToward;
+  return raised?{x,y,z,lx:C.x,ly:P.baseY,lz:C.z,s2:true,fovP:S2_PORTRAIT_FOV}:{x,y,z,lx:C.x+(seat.x-C.x)*tw,ly:P.baseY+(open?ROW_VIEW.lookUp:0),lz:C.z+(seat.z-C.z)*tw,s2:true};}
  const back=rim?(raised?RIM_VIEW.raisedBack:RIM_VIEW.back):ROW_VIEW.back,up=rim?(raised?RIM_VIEW.raisedUp:RIM_VIEW.up):ROW_VIEW.up;
  /* stadium-fix10 (owner B): a portrait phone (raised) sits the row / corner / skybox camera PORTRAIT_ROW back and up and aims it at the
     pitch's centre spot (the lens is S2_PORTRAIT_FOV); a seat under the upper deck keeps its camera under the soffit (the camera sat inside
@@ -102,7 +102,10 @@ export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|sky:|[a-z]+:[UL
 /** stadium-fix11: a lower straight seat's camera (the sitter is not drawn): rows 0-1 (frontBack / frontUp) and rows 2-5 (openBack / openUp)
  *  in front of the upper deck's overhang look from behind and above like the other rows; rows 6-13 (under the overhang: a camera behind them
  *  sits among the mid concourse's hanging signs) from the sitter's eyes (back / up). toward: the look point's share of the seat's offset from the centre */
-export const LOWER_EYE={back:.1,up:1.3,toward:.3,openRows:6,openBack:3,openUp:6,frontBack:6,frontUp:10} as const;
+export const LOWER_EYE={back:.1,up:1.3,toward:.3,openRows:6,openBack:3,openUp:6,frontBack:6,frontUp:10,underToward:.5,underUp:1.1} as const;
+/* stadium-fix13 (owner pictures: a low row under the overhang looked at a plain grey ceiling): rows under the upper deck sit the eye
+   0.2 m lower and aim at a point half way from the centre spot to the seat, on the grass (was 0.3 of the way, 0.4 m up): the view tilts
+   down ~6 deg more, the soffit leaves the top of the frame and the pitch fills it (the far touchline stays in: tests/stadium2-seatview.cjs) */
 export const PORTRAIT_ROW={back:4,up:12} as const,S2_PORTRAIT_FOV=72;
 /** A camera over a seat that is under the upper deck (ring depth past the deck's front edge, the seat below the soffit) stays 0.5 m under the soffit. */
 function underSoffit(x:number,y:number,z:number,seatY:number){const P=s2Params(),cap=P.baseY+P.upper.soffit-.5;if(seatY>=cap||y<=cap)return y;

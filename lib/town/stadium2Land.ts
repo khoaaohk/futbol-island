@@ -29,6 +29,8 @@ export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl 
   *  (stadium2/standsSeats.ts: every seat of both decks, the corners and the rooftop benches) for stadiumSeats.ts nearestSeat / seatView */
  walk?:{f:(x:number,z:number,from?:number)=>number;c:(fx:number,fz:number,p:{x:number;z:number},v:{x:number;z:number},h:number,mode:string,surface:(x:number,z:number,from?:number)=>number)=>void;land:(x:number,z:number,from?:number)=>boolean|null;cost:()=>number}|null;
  seats?:{near:(x:number,z:number,height:number,occupied?:ReadonlySet<string>,reach?:number)=>import('./stadiumSeats').Seat|null;view:(seat:import('./stadiumSeats').Seat,raised:boolean)=>{x:number;y:number;z:number;lx:number;ly:number;lz:number}|null}|null;
+ /** stadium-fix13: the switch-on map art (stadium2/mapArt.tsx), fetched by s2Enter; read by IslandMapComic / TrainMapMarks. */
+ map?:typeof import('./stadium2/mapArt')|null;
  st?:(o:Parameters<typeof import('./stadium2/mount').s2Stores>[0])=>{update:(a:import('./stadium2/storeFronts').StoreFrontsUpdate)=>{key:string;distance:number}|null;dispose:()=>void}};
 export const S2RT:S2Runtime={st(o){let h:ReturnType<typeof import('./stadium2/mount').s2Stores>|null=null,gone=false;
  return {update:a=>{if(!h&&!gone&&S2RT.mod&&a.x<-60)h=S2RT.mod.s2Stores(o);/* the fronts + HUD chunks (~45 KB JS + css) load on the way west, not at the square (x ~100) */return h?h.update(a):null;},dispose(){gone=true;h?.dispose();h=null;}};}};
@@ -104,8 +106,55 @@ export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>bo
   if(g.on&&g.why!=='prebuilt=0'){let pb=true,phone=false;try{pb=pbWanted?pbWanted():true;}catch{pb=true;}/* stadium-fix3: the loader hands prebuiltWanted in (an import() here made prebuiltPath a namespace module in first-load JS: +0.47 KB gzip) */
    try{phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;}catch{phone=false;}
    if(!pb&&phone){g.on=false;line='s2:off device phone';G.__fiStadium2Off=true;}}
-  if(g.on)G.__fiStadium2Land=m;}
+  if(g.on){G.__fiStadium2Land=m;import('./stadium2/mapArt').then(a=>{S2RT.map=a;},()=>{/* no map art: the map draws no new bowl */});}}
  try{beacon(line.slice(0,32));}catch{/* a note only */}
+}
+/** stadium-fix13 (first-load JS, were inline ternaries in westParkLayout.ts). stadium-plaza (owner Dec 11: "shift up the plaza so it lines
+ *  up with the entrance"): the plaza on the Main Entrance axis, x -140..-74; returns the Stadium Road band (plaza east end -> the street's
+ *  west sidewalk x -50.7, 22 m wide, on the axis). */
+export function s2Plaza(p:{minX:number;maxX:number;minZ:number;maxZ:number}){const z=S2_STADIUM.z;Object.assign(p,{minX:-140,maxX:-74,minZ:z-22,maxZ:z+22});return {minX:-74,maxX:-50.7,minZ:z-11,maxZ:z+11};}
+/** The Stadium Shuttle's corridor (track on x -106, RAIL-STUDY-DEC11.md): no props, trees, lamps or paving features. */
+export const S2_SHUTTLE_CORRIDOR={minX:-114,maxX:-92,minZ:-195,maxZ:85} as const;
+export const inShuttleCorridor=(x:number,z:number,m=0)=>{const C=S2_SHUTTLE_CORRIDOR;return x>C.minX-m&&x<C.maxX+m&&z>C.minZ-m&&z<C.maxZ+m;};
+/** stadium-plaza: the flag poles' x, out of the shuttle corridor, inside the shorter plaza. */
+export const S2_FLAG_X:readonly number[]=[-128,-120,-88,-80];
+type ParkTrail={id:string;curve:readonly (readonly [number,number])[];from:string;to:string};
+/** The park trails with the switch on (applied in place, same order as the inline version): the south-west trail from the moved apron's
+ *  south edge, the west trail to the new station stair (S2_WEST_TRAIL), the shuttle's footpaths (north-east, south-east, the pond spur;
+ *  stadium2/shuttleLine.ts), the apron -> pond-stair walk and the footpath back to the beach (after the pond stair). */
+export function s2ParkTrails(t:ParkTrail[],A:{z:number;d:number},L:typeof import('./stadium2/shuttleFirst')){const {SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR}=L;const by=(id:string)=>t.find(q=>q.id===id)!,e=A.z+A.d/2-2;
+ by('south-west').curve=[[-200,e],[-202,80],[-242,94],[-261,119]];Object.assign(by('west'),S2_WEST_TRAIL);by('north-east').curve=SHUTTLE_FOOT_N;by('south-east').curve=SHUTTLE_FOOT_S;
+ const p=by('pond'),c=[...p.curve];c[0]=SHUTTLE_POND_SPUR;c[1]=[SHUTTLE_POND_SPUR[0]-5,SHUTTLE_POND_SPUR[1]];p.curve=c;
+ t.splice(t.indexOf(by('pond-stair'))+1,0,{id:'pond-stair-top',curve:[[-182,e],[-182,52],[-182,58],[-182,63.5]],from:'ring',to:'stair'},{id:'south-east-beach',curve:SHUTTLE_FOOT_BEACH,from:'trail',to:'beach'});}
+/** stadium-fix13 (first-load JS, were inline ternaries in stadiumSeats.ts): the new LOWER DECK's seat-row numbers (14 rows, 1 m deep;
+ *  seat centre .8 from the row front, sitter root .6: stadium-S1b), set by stadiumSeats.ts at load. */
+export const S2_SEAT_ROWS:[number,number,number,number]=[14,1,.8,.6];
+/** S1b: the new lower deck's runs (stadium2/layout.ts spans 56 / 38) and the West Gate's gap (passage half 5). */
+export const s2Stands=<S extends {axis:'x'|'z';id:string}>(old:readonly S[]):S[]=>old.map(s=>{const h=s.axis==='x'?56:38;return {...s,from:-h,to:h,...(s.id==='west'?{gap:[-5,5] as const}:{})};});
+/** stadium-S1b / shape: the screen on the south rim (x1.35 for the same size on screen from the pitch; stadium2/parts.ts S2_SCREEN). */
+export const s2Screen=(B:number)=>({z:83,y:B+30,w:21.6,h:12.15});
+/** stadium-shape4: the end boards next to the corners stop short of the 8 m corner passages (x 15.5 .. 26.8): boards 4..7 (z 54) and 12..15 (z -54). */
+export function s2EndBoards(b:{x:number;w:number}[]){for(const [k,x] of [[4,-21.15],[7,21.15],[12,21.15],[15,-21.15]] as const){b[k].x=x;b[k].w=11.3;}}
+/** stadium-shape4 (owner Dec 11: "add stadium lights to the top of the roof"): EIGHT banks on the new bowl's rim (stadium2/layout.ts
+ *  s2RoofMasts, pinned by tests/stadium2-pitch.cjs): four corners first (fieldLighting's pool reach reads MASTS[0]), the sides' middles,
+ *  the south one on the screen; y = height over the stadium ground, t = tilt down (rad). */
+export const s2Masts=(C:{x:number;z:number})=>([[67.42,-86.43,32.1],[67.42,86.43,32.1],[-67.42,86.43,32.1],[-67.42,-86.43,32.1],[79.85,0,32.1],[-79.85,0,32.1],[0,-99.85,32.1],[0,83.2,38.7]] as const).map(([x,z,y])=>{const l=Math.hypot(x,z);return {x:C.x+x,z:C.z+z,sx:x/l,sz:z/l,y,t:.35};});
+/** stadium-fix13 (first-load JS, was inline in mapLayout.ts specs()): the switch-on travel-map label changes, applied to the default list
+ *  in place (same entries, same order as the inline version): West Beach follows the coast ~90.5 m west (on the old bowl's z), the West
+ *  station's chip says WEST on the beach side (stadium-fix8), the Stadium Shuttle's stops + the line's name right after the stations
+ *  (stadium-shuttle / fix8), the plaza's label east of the shuttle corridor (fix7), Stadium Road named on its band (stadium-plaza). */
+type MapSpec={id:string;text:string;style:string;tier:number;fs:number;at:{x:number;z:number};anchor?:{x:number;z:number};first?:readonly [number,number];alts?:readonly (readonly [number,number])[];glyph?:boolean};
+export function s2MapSpecs(L:typeof import('./stadium2/shuttleFirst'),list:MapSpec[],pins:readonly {id:string;name:string;x:number;z:number;nx:number;nz:number}[],plaza:{maxX:number},road:{minX:number;maxX:number}){
+ const by=(id:string)=>list.find(l=>l.id===id),wb=by('west-beach'),pl=by('plaza'),st0=list.findIndex(l=>l.id.startsWith('station-')),pi=list.indexOf(pl!);
+ if(wb)wb.at={x:wb.at.x-90.5,z:-30};
+ const taken=new Set(list.slice(0,st0<0?pi:st0).map(l=>l.text.toUpperCase()));
+ const w=pins.find(s=>s.id==='west');let end=pi;
+ if(w&&!taken.has('WEST')){const e:MapSpec={id:'station-west',text:'WEST',style:'station',tier:0,fs:10,at:w,anchor:w,first:[-w.nx*20,-w.nz*20],glyph:!!list.find(l=>l.id.startsWith('station-'))?.glyph};
+  const k=list.findIndex(l=>l.id==='station-west');if(k>=0)list[k]={...e,glyph:list[k].glyph};else{const after=new Set(pins.slice(pins.indexOf(w)+1).map(s=>'station-'+s.id));let at=st0<0?pi:st0;while(at<pi&&!after.has(list[at].id))at++;list.splice(at,0,e);end++;}}
+ const sh:MapSpec[]=[];for(const p of [...L.SHUTTLE_MAP.pins,{id:'line',name:L.SHUTTLE_NAME,x:-82,z:-128}])if(!taken.has(p.name.toUpperCase()))sh.push({id:'shuttle-'+p.id,text:p.id==='stadium'?'STADIUM STATION':p.name.toUpperCase(),style:p.id==='line'?'ink':'station',tier:2,fs:p.id==='line'?9:10,at:p.id==='line'?p:{x:p.x-16,z:p.z},anchor:p.id==='line'?undefined:p,alts:[[0,-10],[0,10],[-10,0],[-20,-8],[-20,8]]});
+ list.splice(end,0,...sh);
+ if(pl)pl.at={x:plaza.maxX-12,z:pl.at.z};
+ const r=by('street-stadium-road');if(r)r.at={x:(road.minX+road.maxX)/2,z:S2_STADIUM.z};
 }
 /** stadium-merge2 (Dec 11 2026, first-load JS): the switch-on table changes the island's first-frame modules used to carry; each
  *  calls one of these (through the handed-over global) only with the switch on. Pure; they get the default rows handed in. */

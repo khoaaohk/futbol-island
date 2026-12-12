@@ -20,9 +20,11 @@ const B=STADIUM_BASE;
 
 // stadium-S1b (lag_stadium2, read at load): the new bowl's LOWER DECK (stadium2/layout.ts: 14 rows, 1 m deep, the same 0.5 m rise and the
 // same inner lines) carries the crowd, the seat table and the screen; switch off: today's numbers.
-export const ROWS=STADIUM2?14:10,ROW_DEPTH=STADIUM2?1:1.3,RISE=.5,TREAD_RISE=.25,TREAD=.35,CONCOURSE=4,STAIR_WIDTH=3,AISLE_WIDTH=2.2,SEAT_PITCH=.6;
+export let ROWS=10,ROW_DEPTH=1.3;export const RISE=.5,TREAD_RISE=.25,TREAD=.35,CONCOURSE=4,STAIR_WIDTH=3,AISLE_WIDTH=2.2,SEAT_PITCH=.6;
 /** Seat centre from the row's front edge (m), and the sitter's root (BENCH.rootZ = .05 in front of the seat centre). */
-export const SEAT_DEPTH=STADIUM2?.8:.95,SEAT_ROOT=STADIUM2?.6:.9;
+export let SEAT_DEPTH=.95,SEAT_ROOT=.9;
+/* stadium-fix13 (first-load JS): the switch-on numbers come from the land module (stadium2Land.ts S2_SEAT_ROWS), set here at load */
+const S2W=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land;if(S2W)[ROWS,ROW_DEPTH,SEAT_DEPTH,SEAT_ROOT]=S2W.S2_SEAT_ROWS;
 /** Seat top above its row (npcSeatPose BENCH.seatTop: the seated pose's bottom rests here). */
 export const SEAT_TOP=.64;
 export const rowHeight=(i:number)=>B+RISE*(i+1);
@@ -36,14 +38,14 @@ export type StandId='west'|'east'|'north'|'south';
  *  inner: centre to the front row (m); along: the stand's span across (local metres from the centre); aisles / stairs: centres. */
 export type StandDef={id:StandId;axis:'x'|'z';out:1|-1;inner:number;from:number;to:number;aisles:readonly number[];stairs:readonly number[];gap?:readonly [number,number];team:readonly [string,string];roof:boolean};
 const GATE=STADIUM_GATE.halfWidth;
-const STANDS_OLD:readonly StandDef[]=[
+export const STANDS:readonly StandDef[]=[
  {id:'west',axis:'x',out:-1,inner:40,from:-52,to:52,aisles:[-39,-13,13,39],stairs:[-26,26],team:['#2f6fb5','#e9eef5'],roof:true},
  {id:'east',axis:'x',out:1,inner:40,from:-52,to:52,aisles:[-39,-21,21,39],stairs:[-31,31],gap:[-GATE,GATE],team:['#d6453d','#f4f1e6'],roof:true},
  {id:'north',axis:'z',out:-1,inner:57.5,from:-36,to:36,aisles:[-22,0,22],stairs:[-12,12],team:['#f2c230','#2f6fb5'],roof:false},
  {id:'south',axis:'z',out:1,inner:57.5,from:-36,to:36,aisles:[-22,0,22],stairs:[-24,24],team:['#2f9a5a','#f4f1e6'],roof:false},
 ];
-/** S1b: the new lower deck's runs (stadium2/layout.ts spans 56 / 38) and the West Gate's gap (passage half 5). */
-export const STANDS:readonly StandDef[]=STADIUM2?STANDS_OLD.map(s=>{const h=s.axis==='x'?56:38;return {...s,from:-h,to:h,...(s.id==='west'?{gap:[-5,5] as const}:{})};}):STANDS_OLD;
+/* S1b (lag_stadium2): the new lower deck's runs (stadium2/layout.ts spans 56 / 38) and the West Gate's gap (passage half 5): stadium2Land s2Stands */
+if(S2W)(STANDS as StandDef[]).splice(0,4,...S2W.s2Stands(STANDS));
 export const standBack=(s:StandDef)=>s.inner+ROWS*ROW_DEPTH+CONCOURSE;
 export const stairEnd=(s:StandDef)=>standBack(s)+STAIR_TREADS*TREAD;
 
@@ -198,7 +200,7 @@ export const GATE_ARCH_X=STADIUM.x+standBack(STANDS[1])+3.5;
 export const inGate=(x:number,z:number)=>Math.abs(z-STADIUM_GATE.z)<GATE&&x<GATE_ARCH_X-.5&&x>STADIUM.x+STANDS[1].inner;
 /** stadium-S1b: with lag_stadium2 the screen hangs from the SOUTH roof's front edge (roof front 61.5 m from the centre, underside 25.4 m
  *  above the terrace), over the lower deck and in front of the upper deck: the old spot is inside the new south stand. */
-export const SCREEN:{readonly z:number;readonly y:number;readonly w:number;readonly h:number}={z:STADIUM2?83:standBack(STANDS[3])+1.2,y:B+(STADIUM2?30:12.6),w:STADIUM2?21.6:16,h:STADIUM2?12.15:9};/* stadium-shape: on the south rim (no roof to hang from), x1.35 for the same size on screen from the pitch (stadium2/parts.ts S2_SCREEN) */
+export const SCREEN:{readonly z:number;readonly y:number;readonly w:number;readonly h:number}={z:standBack(STANDS[3])+1.2,y:B+12.6,w:16,h:9};if(S2W)Object.assign(SCREEN,S2W.s2Screen(B));/* stadium-shape: on the south rim (no roof to hang from), x1.35 for the same size on screen from the pitch (stadium2/parts.ts S2_SCREEN) */
 /** The long stands' roofs. front 44.5 (Nov 12 2026, was 37, over the boards): the roof covers rows 4–9 and the concourse, so the
  *  follow camera (above and south-east of the player) sees the whole pitch past the east roof's front edge. */
 /** Nov 13 2026 (owner: the adidas banner read too thin): the back fascia frame is 3.3 m tall (was 1.7), grown mostly UP (frameAbove
@@ -226,11 +228,10 @@ export function plazaFlagPoles(){const P=STADIUM_PLAZA,pcz=(P.minZ+P.maxZ)/2,out
 export function stadiumSponsorLayout(plazaFlags:readonly {x:number;z:number}[]=plazaFlagPoles()):SponsorLayout{
  const boards:SponsorQuad[]=[],H=.92,y=H/2,E=Math.PI/2;
  for(let i=0;i<4;i++)boards.push({x:-35.5,y,z:-37.5+i*25,w:22,h:H,yaw:E});
- /* stadium-shape4 (lag_stadium2): the end boards next to the corners stop short of the 8 m corner passages (x 15.5 .. 26.8) */
- const eb=(i:number)=>STADIUM2&&(i===0||i===3)?{x:i?21.15:-21.15,w:11.3}:{x:-22.5+i*15,w:14};
- for(let i=0;i<4;i++)boards.push({...eb(i),y,z:54,h:H,yaw:Math.PI});
+ for(let i=0;i<4;i++)boards.push({x:-22.5+i*15,y,z:54,w:14,h:H,yaw:Math.PI});
  for(let i=0;i<4;i++)boards.push({x:35.5,y,z:37.5-i*25,w:22,h:H,yaw:-E});
- for(let i=0;i<4;i++){const e=eb(i);boards.push({x:-e.x,y,z:-54,w:e.w,h:H,yaw:0});}
+ for(let i=0;i<4;i++)boards.push({x:22.5-i*15,y,z:-54,w:14,h:H,yaw:0});
+ if(S2W)S2W.s2EndBoards(boards);/* stadium-shape4 (lag_stadium2): the end boards next to the corners stop short of the 8 m corner passages */
  const fy=FASCIA.y-B,fx=ROOF.back+FRAME_PROUD+FASCIA_PROUD;
  return {
   boards,
@@ -249,4 +250,4 @@ export function boardColliders(l:SponsorLayout):Rect[]{return l.boards.map(b=>{c
  *  stadium lights to the top of the roof"): EIGHT banks on the new bowl's rim (stadium2/layout.ts s2RoofMasts, pinned by
  *  tests/stadium2-layout.cjs): four corners first (fieldLighting's pool reach reads MASTS[0]), the sides' middles, the south one on the
  *  screen; `y` = the bank's height over the stadium ground, `t` = its tilt down (rad). */
-export const MASTS:readonly {x:number;z:number;sx:number;sz:number;y?:number;t?:number}[]=STADIUM2?([[67.42,-86.43,32.1],[67.42,86.43,32.1],[-67.42,86.43,32.1],[-67.42,-86.43,32.1],[79.85,0,32.1],[-79.85,0,32.1],[0,-99.85,32.1],[0,83.2,38.7]] as const).map(([x,z,y])=>{const l=Math.hypot(x,z);return {x:STADIUM.x+x,z:STADIUM.z+z,sx:x/l,sz:z/l,y,t:.35};}):[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*51,z:STADIUM.z+sz*67,sx,sz}));
+export const MASTS:readonly {x:number;z:number;sx:number;sz:number;y?:number;t?:number}[]=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*51,z:STADIUM.z+sz*67,sx,sz}));if(S2W)(MASTS as {}[]).splice(0,4,...S2W.s2Masts(STADIUM));

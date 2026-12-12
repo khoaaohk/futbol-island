@@ -19,3 +19,17 @@ export function s2WallHides(cx:number,cy:number,cz:number,b:S2Box,ops:readonly S
   const m=wrap(ang(o.x,o.z)-c),d1=wrap(ang(o.x-o.ax*o.half,o.z-o.az*o.half)-c-m),d2=wrap(ang(o.x+o.ax*o.half,o.z+o.az*o.half)-c-m),w0=m+Math.min(d1,d2)-S2_OCC.pad,w1=m+Math.max(d1,d2)+S2_OCC.pad;
   for(const k of [-1,0,1])if(w0+k*2*Math.PI<=hi&&w1+k*2*Math.PI>=lo)return false;}
  return true;}
+
+export type S2TallBox={x:number;z:number;w:number;d:number;y0:number;y1:number};
+/** Segment (a -> b) crosses the box? */
+export function s2SegHitsBox(ax:number,ay:number,az:number,bx:number,by:number,bz:number,b:S2TallBox){
+ let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-b.d/2],hi=[b.x+b.w/2,b.y1,b.z+b.d/2],A=[ax,ay,az],Dv=[bx-ax,by-ay,bz-az];
+ for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],v=(hi[k]-A[k])/Dv[k];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return false;}return true;}
+/** The camera drop-out rule (mount.ts update): does this side's tall mesh drop for player p / camera c? `inWall(x,z)` = within the
+ *  outer wall. stadium-fix13 (owner, 04:55 "stadium is see through" by Gate B): a player OUTSIDE the outer wall never drops a side: the
+ *  tall boxes are axis-aligned round the rounded corners, so a player on the grass by a corner stood "in" the south / east boxes and the
+ *  follow camera's line crossed them: the side meshes (with their corner wall panels) vanished. `legacy` = the rule before fix13 (tests). */
+export function s2SideDrops(px:number,py:number,pz:number,cx:number,cy:number,cz:number,b:S2TallBox,o:{nearBowl:boolean;camUnder:boolean;midNow:boolean;inWall:(x:number,z:number)=>boolean;legacy?:boolean}){
+ if(!o.nearBowl||!(py+.2<b.y0)||o.camUnder||o.midNow)return false;if(!o.legacy&&!o.inWall(px,pz))return false;
+ const under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;
+ return under||s2SegHitsBox(px,py+.7,pz,cx,cy,cz,b)||s2SegHitsBox(px,py+1.55,pz,cx,cy,cz,b);}
