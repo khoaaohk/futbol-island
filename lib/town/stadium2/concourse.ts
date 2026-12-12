@@ -29,6 +29,8 @@ const lessonRect=(k:number):Rect=>[(k%4)*256,680+Math.floor(k/4)*172,256,172];
 const LESSON_IDS=Object.keys(CONCOURSE_LESSONS);
 
 // --- colours ---------------------------------------------------------------------------------------------------------------------
+/** stadium-entrances: the ring's floor skin (entrances.ts RING_FLOOR_Y) sits over the paving (6 cm); every floor mark here rides on it */
+const RF=.065;
 const K={ink:'#24312f',cream:'#f4efe2',white:'#fbf8f0',stone:'#cfc6b2',steel:'#5d6766',joint:'#a89f8b',glass:'#a8dcf0',glassD:'#2f5566',light:'#fff8e2',wood:'#b98d5a',
  awn:'#f4efe2',crate:['#e0703a','#f2c14e','#7fb85a'] as const};
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// mount.ts paint(): the bowl's baked light
@@ -116,20 +118,20 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=conc
   else if(it.kind==='bay'){// the machines' bay (its recess is the bowl's: parts.ts): a bright frame, a back panel, the header
    const b=CONCOURSE_BAY,d=b.depth;wq(sg,c-h-.5,c-h,.02,b.h+.6,.03,q.paint,'bay frame');wq(sg,c+h,c+h+.5,.02,b.h+.6,.03,q.paint,'bay frame');wq(sg,c-h,c+h,b.h,b.h+.6,.03,q.paint,'bay frame');
    wq(sg,c-h+.05,c+h-.05,.02,b.h-.05,-d+.02,q.light,'bay back');wa(sg,c,3.6,b.h+.66,b.h+.66+3.6*48/256,.05,wordRect('SNACKS & PRIZES'),'bay header');
-   const f=[W(sg,c-h,-d+.03,.012),W(sg,c+h,-d+.03,.012),W(sg,c+h,1.6,.012),W(sg,c-h,1.6,.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.light);}
+   const f=[W(sg,c-h,-d+.03,RF+.012),W(sg,c+h,-d+.03,RF+.012),W(sg,c+h,1.6,RF+.012),W(sg,c-h,1.6,RF+.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.light);}
   else if(it.kind==='kiosk'){// the window itself is the shops' (storeFronts.ts); here: a quarter-colour surround and a floor mat
    wq(sg,c-h-.35,c-h,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c+h,c+h+.35,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c-h,c+h,3.95,4.25,.02,q.paint,'kiosk surround');
-   const f=[W(sg,c-1,1.9,.012),W(sg,c+1,1.9,.012),W(sg,c+1,3.4,.012),W(sg,c-1,3.4,.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}}
+   const f=[W(sg,c-1,1.9,RF+.012),W(sg,c+1,1.9,RF+.012),W(sg,c+1,3.4,RF+.012),W(sg,c-1,3.4,RF+.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}}
 
  // 10. CEILING + FLOOR, 9. the floor stripe: along the INNER wall's segments (offsets into the corridor; the corridor is 10 m everywhere)
  const ins=segs.filter(s=>s.wall==='in');let dash=0;
  for(const sg of ins){const q=Qc(sg.q),ext=sg.side?0:.25;
   // the stripe (0.5 m, the quarter's colour) 3.5 m out from the inner wall; corner pieces overlap their ends a little (no gaps at the facet joints)
-  for(const [o0,o1] of [[3.25,3.75]] as const)quad([W(sg,-ext,o0,.015),W(sg,sg.len+ext,o0,.015),W(sg,sg.len+ext,o1,.015),W(sg,-ext,o1,.015)],[0,1,0],q.paint);
+  for(const [o0,o1] of [[3.25,3.75]] as const)quad([W(sg,-ext,o0,RF+.015),W(sg,sg.len+ext,o0,RF+.015),W(sg,sg.len+ext,o1,RF+.015),W(sg,-ext,o1,RF+.015)],[0,1,0],q.paint);
   // paving joints across the corridor every 3 m (straight) / at the facet joints (corners)
-  if(sg.side){for(let a=3;a<sg.len-1;a+=3)quad([W(sg,a-.03,.05,.008),W(sg,a+.03,.05,.008),W(sg,a+.03,9.95,.008),W(sg,a-.03,9.95,.008)],[0,1,0],K.joint);}
-  else quad([W(sg,-.03,.05,.008),W(sg,.03,.05,.008),W(sg,.03,9.95,.008),W(sg,-.03,9.95,.008)],[0,1,0],K.joint);
-  quad([W(sg,0,.05,.009),W(sg,sg.len,.05,.009),W(sg,sg.len,.3,.009),W(sg,0,.3,.009)],[0,1,0],K.joint);
+  if(sg.side){for(let a=3;a<sg.len-1;a+=3)quad([W(sg,a-.03,.05,RF+.008),W(sg,a+.03,.05,RF+.008),W(sg,a+.03,9.95,RF+.008),W(sg,a-.03,9.95,RF+.008)],[0,1,0],K.joint);}
+  else quad([W(sg,-.03,.05,RF+.008),W(sg,.03,.05,RF+.008),W(sg,.03,9.95,RF+.008),W(sg,-.03,9.95,RF+.008)],[0,1,0],K.joint);
+  quad([W(sg,0,.05,RF+.009),W(sg,sg.len,.05,RF+.009),W(sg,sg.len,.3,RF+.009),W(sg,0,.3,RF+.009)],[0,1,0],K.joint);
   // light strips: two lines, 4 m lit / 2 m dark, bright (unlit colour: no light, no emissive)
   for(const off of [2.4,7.6]){const yC=6.975;for(let a=(dash%6);a<sg.len;a+=6){const a1=Math.min(sg.len,a+4);if(a1-a<.5)continue;
     quad([W(sg,a,off-.28,yC),W(sg,a1,off-.28,yC),W(sg,a1,off+.28,yC),W(sg,a,off+.28,yC)],[0,-1,0],K.light,false);}}

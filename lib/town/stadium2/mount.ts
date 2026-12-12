@@ -41,7 +41,7 @@ import {STADIUM_NIGHT} from '../stadiumNight';
 import {parkStadium2Cast} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
-import {s2Dress} from './dress';
+import {s2Dress} from './dress';import {buildEntrances,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
@@ -90,7 +90,8 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the MLS GO Sta
 /** Build the meshes. `paintMaterial`: one of the island's shared vertex-colour paints (world.ts passes it). */
 export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null}):Stadium2Mount{
  const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['outer','inner','east','west','north','south'];
- {const d=s2Dress();parts.push(...d.parts);labels.push(...d.labels);}// stadium-dress: the facade / gates / roofs dress joins the same meshes (0 draws)
+ {const d=s2Dress();parts.push(...d.parts);labels.push(...d.labels);}
+ {for(let k=parts.length-1;k>=0;k--)if(isOldGateFrame(parts[k] as Parameters<typeof isOldGateFrame>[0]))parts.splice(k,1);}// stadium-entrances: the corner gates' frame is entrances.ts's (posts to the opening's top, no floating header)// stadium-dress: the facade / gates / roofs dress joins the same meshes (0 draws)
  const meshes:T.Mesh[]=[],tri:Record<string,number>={},near:Record<string,number>={};
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
   const geos=order.map(pieceGeometry),nearVerts=geos.slice(0,mine.filter(p=>!p.far).length).reduce((s,g)=>s+g.getAttribute('position').count,0);
@@ -98,6 +99,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
   const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();/* F4: no live shadows from the stadium (its shading is baked in the vertex colours). stadium-decks: this statement and the s2Group tag below sat inside `//` comments, so the camera drop-out, the inner set's outside cull and the LOD never found their meshes */
   mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;mesh.userData.s2Group=gid;/* M1: counts cached (the arrays are freed after upload: geometryCopies.ts) */
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);}
+ {const e=buildEntrances(T,o.paintMaterial);if(e){meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
  const labelMesh=buildLabels(labels,o.textures,o.materials);
  // "MLS GO Stadium" (stadium-fix1; shape3): the old gate sign's MATERIAL (its canvas = the MLS GO lock-up; on the pre-built path the
  // bake's role material, its map handed in from the live builder) on ONE quad that fills the facade frame (26 x 4.4 m). The old sign

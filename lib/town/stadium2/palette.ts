@@ -50,3 +50,10 @@ export function s2Light(ny:number,h:number,rim:number,kind:string):number{
  if(kind==='card')return .9;const t=Math.max(0,Math.min(1,h/rim));
  if(ny<-.5)return .6;if(ny>.7)return .97+.07*t;
  return (h<.12?.66:.74)+.14*t;}
+/** stadium-entrances (Dec 12 2026, owner: the ring / tunnels / Main Entrance "blend in with the floor"): the walk-in spaces' FLOOR role, one
+ *  rule everywhere (ring, corner bays, the ring -> pitch tunnels): a cooler, darker paving than the warm wall, so floor and wall never
+ *  read as one surface (the skirting is the ink role, the glow the brand role). Added here at the end (merge-safe). */
+export const S2C_WALK={floor:'#868c82'} as const;
+export type S2WalkRole=keyof typeof S2C_WALK;
+/** A role's hex: S2C or the walk-in floor. */
+export const s2RoleHex=(r:S2Role|S2WalkRole):string=>(S2C as Record<string,string>)[r]??S2C_WALK[r as S2WalkRole];
