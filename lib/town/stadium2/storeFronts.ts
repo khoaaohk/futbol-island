@@ -224,7 +224,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
    /* stadium-fix2: the button lives in the store HUD's own root on <body> (mount.ts s2Stores), outside the game UI that c.ui searches:
       c.ui never found it, so the prompt never showed. Look it up on the document (kept while connected). */
    const el=goEl&&goEl.isConnected?goEl:(goEl=c.ui<HTMLButtonElement>('[data-s2store-go]')??document.querySelector<HTMLButtonElement>('[data-s2store-go]'));
-   if(el){let hidden=!(near&&c.focusKey===STORE_FOCUS_KEY)||!!storeDoor.inside/* stadium-fix8: the prompt floated inside the shop room (this pass kept running under it) */;
+   if(el){let hidden=!(near&&c.focusKey===STORE_FOCUS_KEY)||!!storeDoor.inside||performance.now()-(storeDoor.askedAt??-1e9)<4000/* stadium-fix8: the prompt floated inside the shop room: this pass ran once between the Enter tap and the swap, then the island paused with it shown */;
     if(!hidden&&near){anchor.set(near.wx+nt*near.wdx,near.ay,near.wz+nt*near.wdz).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
      if(!hidden){const word=storeDoor.enter?'Enter':'Look inside';/* stadium-shoprooms: the walk-in shop room's door when the rooms are on */
       if(el.dataset.s2storeGo!==near.m.store||el.textContent!==word){el.dataset.s2storeGo=near.m.store;el.textContent=word;el.setAttribute('aria-label',word+' the '+storeById(near.m.store)!.name);}

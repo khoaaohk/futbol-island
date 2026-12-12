@@ -16,4 +16,4 @@ export const storeArt={} as StoreArt;
 /** stadium-shoprooms (Dec 11 2026): the fronts' "Enter" (set by mount.ts s2Stores when Town's in-page rooms are on): true = the shop
  *  room was asked for; false / unset = the item panel opens as before. */
 /** stadium-fix8: `inside` = a shop room is on screen (ShopRoomUi sets it): the fronts' prompt stays hidden (it floated inside the room). */
-export const storeDoor:{enter:((store:string)=>boolean)|null;inside?:boolean}={enter:null,inside:false};
+export const storeDoor:{enter:((store:string)=>boolean)|null;inside?:boolean;/** when Enter was tapped (the swap takes a few frames: the island's prompt pass ran once more in between and showed it again) */askedAt?:number}={enter:null,inside:false};
