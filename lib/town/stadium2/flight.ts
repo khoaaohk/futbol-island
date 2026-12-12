@@ -2,6 +2,7 @@
 import {STADIUM} from '../westParkLayout';
 import type {FlightSolid,FlightSolidKind} from '../stadiumFlight';
 import {setStadium2Flight} from '../stadium2Lazy';
+import {installStadium2Ball} from './ballSurface';
 // stadium-S1c: NOT imported from stadiumFlight.ts (a lazy-chunk import pulled it out of Town's module scope: +0.5 KB gzip first-frame JS).
 // = stadiumFlight.ts FLIGHT_BODY (tests/stadium2-flight.cjs flies with that one: a mismatch fails its clearances).
 const FLIGHT_BODY={r:.6,h:1.8} as const;
@@ -160,5 +161,5 @@ export function s2LandAt(x:number,z:number,ok?:(x:number,z:number)=>boolean):{x:
 export function s2SkyOk(x:number,z:number):boolean|null{return inS2Bowl(x,z,0)?skyLandOk(x,z):null;}
 let installed=false;
 /** world.ts calls this when the new bowl is mounted: the bumps, the ceiling and the lift envelope go live together. */
-export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling,noFly:s2NoFly,landAt:s2LandAt,skyOk:s2SkyOk,ceilingAt:s2CeilingAt});
+export function installStadium2Flight(){if(installed)return;installed=true;installStadium2Ball();/* stadium-ball: the player's ball on the bowl's floors */setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling,noFly:s2NoFly,landAt:s2LandAt,skyOk:s2SkyOk,ceilingAt:s2CeilingAt});
  const F=S2_FLIGHT,m=F.ramp+5;addFlightTall({minX:STADIUM.x-F.ew.wall-m,maxX:STADIUM.x+F.ew.wall+m,minZ:STADIUM.z-F.ns.wall-m,maxZ:STADIUM.z+F.ns.wall+m,need:s2FlightNeed});}
