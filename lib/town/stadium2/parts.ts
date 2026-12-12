@@ -2,7 +2,7 @@
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
 import {s2CornerParts,s2CornerColliders} from './corners';
-import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,type S2Side,type WBox,type SideId} from './layout';
+import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,s2RoofMasts,S2_ROOF_MAST,type S2Side,type WBox,type SideId} from './layout';
 
 /** Which mesh a piece joins (stadiumView, F1): 'outer' (the shell seen from outside: outer blocks, perimeter, gates, facade, store fronts,
  *  forecourt; drawn whenever the region is), 'inner' (the bowl: lower decks, concourse slab, lower crowd; drawn INSIDE / from the air /
@@ -27,7 +27,7 @@ const SEAT=['#d8cfbd','#cec4af'],CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',STEEL='
 /** stadium-shape: the floodlight masts stand outside the rounded corners (local +-x, +-z: = stadiumSeats.ts MASTS with the switch on,
  *  pinned by tests/stadium2-layout.cjs), and the big screen on the south rim (= stadiumSeats.ts SCREEN: z = `d`, its frame `lift` m over
  *  the rim; legs at +-`legs`). */
-export const S2_MAST={x:86,z:72} as const,S2_SCREEN={d:83,lift:.8,legs:7} as const;
+export const S2_SCREEN={d:83,lift:.8,legs:7} as const;
 /** Deterministic 0..1 (the crowd fill, never Math.random: the build is reproducible). */
 const hash=(i:number)=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 
@@ -51,6 +51,12 @@ export function s2LowerCards(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number
     out.push({x:wx,y:P.baseY+lowerRowTop(i)+.36,z:wz,yaw:inward,pick:h3(sa,i+9,si+29),sa,row:i,stand:st.id});}}}});
  return out;}
 
+/** stadium-shape3 / shape4: the a ranges of a straight stand's lower row (d0..d1) cut by a corner passage (sampled every 5 cm from the end:
+ *  the row stops where the passage's corridor first touches any of its front, middle or back line). */
+export function rowCornerCut(s:S2Side,d0:number,d1:number):[number,number][]{const P=s2Params(),out:[number,number][]=[],C=P.centre;
+ for(const sg of [-1,1] as const){let am:number|null=null;for(let a=s.span;a>=s.span-14;a-=.05){const hit=[d0,(d0+d1)/2,d1].some(d=>{const p=s2World(s,d,sg*a,0);
+   return s2Corners().some(q=>inCornerCorridor(q,p.x,p.z,P.corner.vomHalf)&&(p.x-C.x-q.sx*38)*q.sx>-14&&(p.z-C.z-q.sz*56)*q.sz>-14);});if(hit)am=a;}
+  if(am!==null)out.push(sg>0?[am-.05,s.span]:[-s.span,-am+.05]);}return out;}
 const isDeck=(s:S2Side)=>s2Params().decks.sides.includes(s.id);
 /** stadium-decks: the walking route's pieces (layout.ts deckFrame / s2Decks: the same numbers as the walk data), all in 'inner' (drawn with
  *  the bowl: inside / air / near a gate; never dropped by the camera: the floor a player stands on stays drawn while the side's tall mesh
@@ -68,10 +74,11 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
   const pa=s.span-.05;box(worldBox(s,D.lowerBack-.1,D.lowerBack+R.t,-pa,pa,mid-.55,mid+R.h-.1),CONCRETE_D);box(worldBox(s,D.lowerBack-.14,D.lowerBack+R.t+.04,-pa,pa,mid+R.h-.1,mid+R.h),s.accent);
   // upper cross aisle (replaces rows 0-1)
   box(worldBox(s,D.upperFront,F.aisleBack,-s.span,s.span,P.upper.soffit,aisleH),PAVING);
-  // vomitories: solid treads from the mid concourse, a landing slab to the aisle (filled down to the concourse over it), side rails
-  for(const v of F.voms){for(let k=1;k<=K.vom.treads;k++)box(worldBox(s,v.top+(K.vom.treads-k)*K.vom.tread,v.top+(K.vom.treads-k+1)*K.vom.tread,v.a0,v.a1,mid,mid+F.vomRise*k),TREAD[k%2]);
-   box(worldBox(s,F.aisleBack,v.top,v.a0,v.a1,aisleH-.5,aisleH),PAVING);box(worldBox(s,D.lowerBack+R.t,v.top,v.a0,v.a1,mid,aisleH-.5),CONCRETE_D);
-   for(const a of [v.a0+.06,v.a1-.06]){beam(s,F.aisleBack,a,aisleH+1,v.top,a,aisleH+1);beam(s,v.top,a,aisleH+1,v.foot,a,mid+F.vomRise+1);}}
+  // vomitories (stadium-shape4: along the concourse against the parapet): solid treads, the landing slab bridging to the aisle (filled
+  // down to the concourse over the stair's own strip), handrails on both sides and across the landing's end
+  for(const v of F.voms){for(let k=1;k<=K.vom.treads;k++){const [p,q]=v.tread(k);box(worldBox(s,v.d0,v.d1,p,q,mid,mid+F.vomRise*k),TREAD[k%2]);}
+   box(worldBox(s,F.aisleBack,v.d1,v.la0,v.la1,aisleH-.5,aisleH),PAVING);box(worldBox(s,v.d0,v.d1,v.la0,v.la1,mid,aisleH-.5),CONCRETE_D);
+   for(const d of [v.d0+.06,v.d1-.06]){beam(s,d,v.af,mid+F.vomRise+1,d,v.at,aisleH+1);}beam(s,v.d1-.06,v.at,aisleH+1,v.d1-.06,v.ae,aisleH+1);beam(s,F.aisleBack+.1,v.ae-v.dir*.06,aisleH+1,v.d1,v.ae-v.dir*.06,aisleH+1);beam(s,F.aisleBack+.1,v.at+v.dir*.06,aisleH+1,v.d0,v.at+v.dir*.06,aisleH+1);}
   // hang-out spots: two island benches (world.ts benchParts' pieces and colours) side by side, facing the pitch
   for(const sp of K.spots){if(sp.side!==s.id)continue;const d0=deckBenchD(s);
    for(const ac of [sp.a-1,sp.a+1]){box(worldBox(s,d0+.03,d0+.68,ac-1,ac+1,mid+.52,mid+.64),'#a67d55',true);box(worldBox(s,d0+.56,d0+.65,ac-1,ac+1,mid+.685,mid+1.135),'#a67d55',true);
@@ -100,12 +107,10 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   /* stadium-shape3 (sibling camera job, Dec 11): the corner vomitories' trench (half P.corner.vomHalf, rows up to vomCeil) reaches past
      the corner into this stand's end rows near the pitch; their colliders were cut there but the rows were drawn across the walk. The
      cut rows now stop at the trench (the row's own end face closes them: a finished edge in the seat colour). */
-  const vomCut=(d0:number,d1:number):[number,number][]=>{const out:[number,number][]=[],C=P.centre;
-   for(const sg of [-1,1] as const){let am:number|null=null;for(let a=s.span;a>=s.span-12;a-=.05){const hit=[d0,(d0+d1)/2,d1].some(d=>{const p=s2World(s,d,sg*a,0);
-     return s2Corners().some(q=>inCornerCorridor(q,p.x,p.z,P.corner.vomHalf)&&(p.x-C.x-q.sx*38)*q.sx>-12&&(p.z-C.z-q.sz*56)*q.sz>-12);});if(hit)am=a;}
-    if(am!==null)out.push(sg>0?[am-.05,s.span]:[-s.span,-am+.05]);}return out;};
+  const vomCut=(d0:number,d1:number)=>rowCornerCut(s,d0,d1);
   for(let i=0;i<P.lower.rows;i++){const d0=s.inner+i*P.lower.rowDepth,d1=d0+P.lower.rowDepth;
    const vc=lowerRowTop(i)<=P.corner.vomCeil+1e-6?vomCut(d0,d1):[];
+   for(const [c0,c1] of vc)sq(s,'inner',PAVING,[[d0,c0,.06],[d0,c1,.06],[d1,c1,.06],[d1,c0,.06]],[0,0,1]);/* stadium-shape4: the passage floor is paved through the cut row ends (no island grass) */
    for(const [a0,a1] of vc.length?spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])):run){row(s,'inner',SEAT[i%2],d0,d1,a0,a1,0,i?lowerRowTop(i-1):0,lowerRowTop(i));if(i===P.lower.rows-1)sq(s,'inner',SEAT[i%2],[[d1,a0,0],[d1,a1,0],[d1,a1,lowerRowTop(i)],[d1,a0,lowerRowTop(i)]],[1,0,0]);
     // S1b: the lower deck's crowd is the island's crowd blocks (stadiumCrowd.ts on the switched seat table); `lowerCards` keeps the cards
     if(opts.lowerCards)for(let a=a0+.6;a<a1-.3;a+=1.2){if(hash(++seq)>.3)continue;const p=s2World(s,d0+.45,a,lowerRowTop(i));
@@ -143,11 +148,15 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   // UPPER DECK (tall): one box per row from the soffit, a parapet along its front; crowd cards (near only)
   for(let i=0;i<P.upper.rows;i++){const d0=D.upperFront+i*P.upper.rowDepth,d1=d0+P.upper.rowDepth;
    /* stadium-decks: on a deck side the two front rows are the cross aisle (deckParts) and the vomitories' slots are cut out of the rows over their stairs */
-   const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?[...F.voms.filter(v=>d0<v.foot-1e-6).map(v=>[v.a0,v.a1] as const),...(RS&&d1<=RS.slotEnd+1e-6?[[RS.a0,RS.a1] as const]:[])]:[];/* stadium-shape2: + the rim stair's slot (rows 3-7) */
+   const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?[...F.voms.flatMap(v=>d0<D.lowerBack-1e-6?[[v.la0,v.la1] as const]:d0<v.d1-1e-6?[[v.a0,v.a1] as const]:[]),...(RS&&d1<=RS.slotEnd+1e-6?[[RS.a0,RS.a1] as const]:[])]:[];/* stadium-shape2: + the rim stair's slot (rows 3-7) */
    const firstRow=!!F&&d0<F.aisleBack+1e-6;
    if(!aisleRow)for(const [a0,a1] of spans(-s.span,s.span,slots)){row(s,T,SEAT[i%2],d0,d1,a0,a1,P.upper.soffit,firstRow?F!.aisleH:upperRowTop(i-1),upperRowTop(i));if(slots.length)sq(s,T,CONCRETE_D,[[d0,a0,P.upper.soffit],[d1,a0,P.upper.soffit],[d1,a1,P.upper.soffit],[d0,a1,P.upper.soffit]],[0,0,-1]);else soff0=Math.min(soff0,d0);}
    for(let a=-s.span+.6;a<s.span-.3;a+=1.2){if(hash(++seq)>.42||aisleRow||slots.some(([a0,a1])=>a>a0-.4&&a<a1+.4))continue;const p=s2World(s,d0+.45,a,upperRowTop(i));
     parts.push({kind:'card',group:T,far:true,x:p.x,y:p.y+.36,z:p.z,w:.5,h:.72,yaw:inward,c:CROWD[Math.floor(hash(seq*5+1)*CROWD.length)]});}}
+  /* stadium-shape4: the vomitory slot's closing faces: the rows behind it (d1, soffit .. row 8's top) and the rows beside the treads (lowerBack, soffit .. row 5's top) */
+  if(F)for(const v of F.voms){const r8=Math.round(v.d1-D.upperFront)-1,r5=Math.round(D.lowerBack-D.upperFront)-1,ta0=Math.min(v.af,v.at),ta1=Math.max(v.af,v.at);
+   sq(s,T,CONCRETE_D,[[v.d1,v.a0,P.upper.soffit],[v.d1,v.a1,P.upper.soffit],[v.d1,v.a1,upperRowTop(r8)],[v.d1,v.a0,upperRowTop(r8)]],[-1,0,0]);
+   sq(s,T,CONCRETE_D,[[D.lowerBack,ta0,P.upper.soffit],[D.lowerBack,ta1,P.upper.soffit],[D.lowerBack,ta1,upperRowTop(r5)],[D.lowerBack,ta0,upperRowTop(r5)]],[1,0,0]);}
   if(soff0<D.upperBack)sq(s,T,CONCRETE_D,[[soff0,-s.span,P.upper.soffit],[D.upperBack,-s.span,P.upper.soffit],[D.upperBack,s.span,P.upper.soffit],[soff0,s.span,P.upper.soffit]],[0,0,-1]);
   if(F)box('inner',worldBox(s,D.upperFront-.3,D.upperFront,-s.span,s.span,P.upper.soffit-.6,F.aisleH+P.decks.aisle.parapet),s.accent);// stadium-decks: the aisle's parapet (drawn with the walk: 'inner')
   else box(T,worldBox(s,D.upperFront-.3,D.upperFront,-s.span,s.span,P.upper.soffit-.6,P.upper.frontY+P.upper.parapet),s.accent);
@@ -170,7 +179,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
      the colliders stay the cabinets, so the 2.3 m lanes keep their width) */
   for(const sgn of [-1,1]){const a0=sgn*G.turnstile.off-G.turnstile.w/2,a1=a0+G.turnstile.w,td=G.turnstile.d/2;ob(a0,a1,-td,td,0,G.turnstile.h-.14,STEEL,g.id+'-turnstile');
    ob(a0-.04,a1+.04,-td-.04,td+.04,G.turnstile.h-.14,G.turnstile.h,FRAME,g.id+'-turnstile-cap');
-   for(const e of [-1,1]){const fa=e<0?a0:a1,hub=W(0,fa+e*.09,.92),tip=W(0,fa+e*.72,.92);
+   for(const e of [-sgn]){/* stadium-shape4: the arm only on the lane side (the cabinet stands against the post) */const fa=e<0?a0:a1,hub=W(0,fa+e*.09,.92),tip=W(0,fa+e*.72,.92);
     ob(e<0?fa-.14:fa,e<0?fa:fa+.14,-.09,.09,.83,1.01,FRAME,g.id+'-turnstile-hub');
     parts.push({kind:'beam',group:'outer',far:false,a:[hub.x,hub.y,hub.z],b:[tip.x,tip.y,tip.z],t:.06,c:FRAME});}}}
  // MAIN ENTRANCE: its name over the passage (the MLS GO Stadium fascia above it is the old gate sign, moved by mount.ts)
@@ -190,13 +199,22 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  // stadium-shape: the big screen stands on the south stand's rim (stadiumSeats.ts SCREEN with the switch on): two legs + a back brace
  {const s=P.sides.find(q=>q.id==='south')!,sc=S2_SCREEN,legTop=P.outer.top+sc.lift+.4;for(const a of [-sc.legs,sc.legs]){box('outer',worldBox(s,sc.d-.3,sc.d+.3,a-.3,a+.3,P.outer.top,legTop),FRAME,false,'screen-leg');}
   box('outer',worldBox(s,sc.d+.25,sc.d+.55,-sc.legs-.3,sc.legs+.3,P.outer.top+.3,P.outer.top+sc.lift),FRAME,false,'screen-brace');}
- // stadium-fix5 (REVIEW-DEC11 #3): FLOODLIGHT MASTS. The lit lens grids (fieldLighting.ts, MASTS: stadiumSeats.ts, centre +-51 / +-67 at the
- // terrace + 30.5 m) hung in the air: the old bowl's poles / heads are cut with the switch on (mount.ts s2Cut). Each gets the old pole
- // (0.9 m, stopping under the head), the short bracket and a 6 x 3.5 m head panel behind its lenses: merged into 'outer' (0 draws).
- for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]] as const){const mx=P.centre.x+sx*S2_MAST.x,mz=P.centre.z+sz*S2_MAST.z,y=P.baseY,yaw=Math.atan2(-sx,-sz),ax=Math.cos(yaw),az=-Math.sin(yaw);
-  box('outer',{x:mx-sx*.55,z:mz-sz*.55,w:.9,d:.9,y0:y,y1:y+28.6},'#d9d6cc',false,'mast');
-  box('outer',{x:mx-sx*.45,z:mz-sz*.45,w:.5,d:.5,y0:y+28.3,y1:y+29.5},'#53605f',false,'mast');
-  for(let k=0;k<7;k++){const hy=y+28.75+.25+k*.5;parts.push({kind:'beam',group:'outer',far:false,a:[mx-ax*3,hy,mz-az*3],b:[mx+ax*3,hy,mz+az*3],t:.5,c:'#f7f3e3'});}}
+ // stadium-shape4 (owner Dec 11: "add stadium lights to the top of the roof ... the ones outside are not positioned well"): the four
+ // free-standing corner masts are gone; EIGHT masts stand on the rim's outer edge (layout.ts s2RoofMasts; the south one on the screen):
+ // a plinth, a leaning pole and a lamp bank tilted down at the pitch (a frame behind a cream panel; the lit lenses are fieldLighting.ts's,
+ // stadiumSeats.ts MASTS: night glow on the shared lens material, no light). Raw faces on the shared paint in 'outer': 0 draws.
+ {const M=S2_ROOF_MAST,acc=new Map<string,number[]>();type V=[number,number,number];
+  const slab=(c:string,o:V,ax:V[],h:number[])=>{const e=acc.get(c)??[];acc.set(c,e);const pt=(i:number,j:number,k:number):V=>[o[0]+ax[0][0]*h[0]*i+ax[1][0]*h[1]*j+ax[2][0]*h[2]*k,o[1]+ax[0][1]*h[0]*i+ax[1][1]*h[1]*j+ax[2][1]*h[2]*k,o[2]+ax[0][2]*h[0]*i+ax[1][2]*h[1]*j+ax[2][2]*h[2]*k];
+   for(let a=0;a<3;a++)for(const sg of [-1,1]){const b=(a+1)%3,c2=(a+2)%3,q:V[]=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const w=[0,0,0];w[a]=sg;w[b]=u;w[c2]=v;return pt(w[0],w[1],w[2]);});
+    const n=ax[a].map(x=>x*sg),e1=q[1].map((x,i)=>x-q[0][i]),e2=q[2].map((x,i)=>x-q[0][i]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
+    for(const i of ord)e.push(...q[i]);}};
+  for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=M.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
+   const H:V=[m.hx,m.hy,m.hz],at=(p:V,k:V,d:number):V=>[p[0]+k[0]*d,p[1]+k[1]*d,p[2]+k[2]*d];
+   slab('#f7f3e3',H,[r,up,nn],[3,1.7,.25]);slab('#53605f',at(H,nn,-.42),[r,up,nn],[3.2,1.9,.17]);
+   const foot=at(at(H,up,-1.5),nn,-.55);
+   if(m.onScreen)parts.push({kind:'beam',group:'outer',far:false,a:[foot[0],M.screenTop+P.baseY-.3,foot[2]],b:foot,t:.5,c:'#53605f'});
+   else{parts.push({kind:'obox',group:'outer',far:false,x:m.x,z:m.z,yaw:m.yaw,w:1.1,d:1.1,y0:m.y0,y1:m.y0+.7,c:'#8d8474',id:'mast'});parts.push({kind:'beam',group:'outer',far:false,a:[m.x,m.y0+.6,m.z],b:foot,t:.55,c:'#d9d6cc'});}}
+  for(const [c,pos] of acc)parts.push({kind:'mesh',group:'outer',far:false,pos,c,id:'mast'});}
  // stadium-fix5 (REVIEW-DEC11 #8: "lower deck nearly empty, upper full"): the lower deck's own cards, on the seats the island's crowd
  // (stadiumCrowd.ts crowdSeats on the switched seat table) NEVER fills (its key >= CROWD_MAX_FILL .5): a card never stands in a fan. About
  // 40 % of the lower seats get one, so with the crowd's own 22-36 % the lower deck reads fuller than the upper (42 % cards). Near / inside only
@@ -215,7 +233,10 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
 export function s2Colliders():Collider[]{const P=s2Params(),out:Collider[]=[];
  const add=(b:WBox,id:string)=>{if(b.w>1e-3&&b.d>1e-3)out.push({x:b.x,z:b.z,w:b.w,d:b.d,id});};
  for(const s of P.sides){const D=sideDepths(s),cuts=sideCuts(s);
-  for(const [a0,a1] of spans(-s.span,s.span,cuts))add(worldBox(s,s.inner,D.lowerBack,a0,a1,0,1),'lower-'+s.id);
+  /* stadium-shape4: the lower deck row by row where a corner passage cuts its ends (rows with the same cut merge), so no collider stands in the 8 m passage */
+  {let r0=0;const key=(i:number)=>JSON.stringify(rowCornerCut(s,s.inner+i*P.lower.rowDepth,s.inner+(i+1)*P.lower.rowDepth).map(c=>c.map(v=>Math.round(v*2)/2)));
+   for(let i=1;i<=P.lower.rows;i++){if(i<P.lower.rows&&key(i)===key(r0))continue;let vc:[number,number][]=[];for(let k=r0;k<i;k++)for(const c of rowCornerCut(s,s.inner+k*P.lower.rowDepth,s.inner+(k+1)*P.lower.rowDepth)){const o=vc.find(x=>x[0]<0===c[0]<0);if(!o)vc.push([...c]);else{o[0]=Math.min(o[0],c[0]);o[1]=Math.max(o[1],c[1]);}}
+    for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])))add(worldBox(s,s.inner+r0*P.lower.rowDepth,s.inner+i*P.lower.rowDepth,a0,a1,0,1),'lower-'+s.id);r0=i;}}
   const storeCuts=s.stores.map(st=>[Math.min(st.a0,st.a1),Math.max(st.a0,st.a1)] as const);
   const F0=isDeck(s)?deckFrame(s):null,F=F0&&F0.stairs?F0:null;/* stadium-decks: the stair's slot (its treads are walk surfaces + obstacles: world.ts via s2Cut) */
   for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts,...(F?[[F.stair.a0,F.stair.a1] as const]:[])]))add(worldBox(s,D.outerStart,s.wall,a0,a1,0,1),'outer-'+s.id);
@@ -223,10 +244,8 @@ export function s2Colliders():Collider[]{const P=s2Params(),out:Collider[]=[];
   for(const [a0,a1] of storeCuts)add(worldBox(s,D.outerStart,s.wall-P.store.recess,a0,a1,0,1),'store-back-'+s.id);
 }
  out.push(...s2CornerColliders());/* stadium-shape: the corner stands (raster boxes round the vomitory and the gate tunnel) */
- for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]] as const)add({x:P.centre.x+sx*(S2_MAST.x-.55),z:P.centre.z+sz*(S2_MAST.z-.55),w:1,d:1,y0:0,y1:1},'mast');/* fix5: the floodlight poles */
+ /* stadium-shape4: no ground masts any more (the rim masts' bases are rails: layout.ts s2Decks) */
  /* stadium-shape: the corner gates' posts and turnstiles stand at an angle: each gets axis-aligned boxes INSIDE its footprint (posts:
     the inscribed square; turnstiles: two squares along the cabinet), so the lanes keep their width */
- for(const g of s2Gates()){if(g.passage)continue;const G=P.gate,h=g.width/2,at=(a:number,d:number)=>({x:g.x+g.alongX*a+g.outX*d,z:g.z+g.alongZ*a+g.outZ*d});
-  /* the posts are part of the tunnel wall's raster (corners.ts: the corridor narrows to the gate's opening at the mouth): no pocket */
-  for(const sgn of [-1,1])for(const e of [-.35,.35]){const p=at(sgn*G.turnstile.off,e);out.push({x:p.x,z:p.z,w:.5,d:.5,id:g.id+'-turnstile'});}}
+ /* stadium-shape4: the corner gates' posts AND turnstiles (against the posts) are part of the tunnel wall's raster (corners.ts: the corridor narrows to the 8.6 m lane at the mouth): no separate boxes, no pocket */
  return out;}

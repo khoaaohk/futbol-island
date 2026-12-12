@@ -36,7 +36,7 @@ import {buildStadiumLights,buildStadiumLights__steps} from './stadiumLights';
 import {createPlazaFlags} from './plazaFlags';
 import {plazaFlagPoles} from './stadiumSeats';
 import {patchStadiumNight,STADIUM_NIGHT_GAIN} from './stadiumNight';
-import {STADIUM} from './westParkLayout';
+import {STADIUM,PLAZA_ROAD} from './westParkLayout';
 import {buildSummitIsle,SUMMIT_TREE_SITES,buildSummitIsle__steps} from './summitIsleWorld';import {snapState,snapLoading,snapData,snapFallback,snapRelease,SNAP_TEX_WAIT_MS} from './snapLoad';import {buildSnapMaterials,applyTexSettings,type SnapMaterials} from './snapBuild';import {placeSnapLeftovers} from './snapData';import type {MaterialTable} from './materialRecipes';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback,prebuiltState,prebuiltFail} from './prebuiltIsland';import {applyWorldData,findByPath,applyWorldData__steps} from './prebuiltData';import {installBakeMath} from '../crMathProbe';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
@@ -2600,7 +2600,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const fade=paint&&object.userData.farFade===true&&!stadiumPiece&&!object.userData.machineGlow&&!object.userData.swayRock?farFadeOf(paint):undefined;
     const material=fade??paint??object.material;
     // userData.batchCell (Nov 26 2026): a small piece that sits just over a cell border joins its neighbour's batch (no batch of its own)
-    const key=`${stadiumPiece&&paint?STADIUM_CELL:(object.userData.batchCell as string|undefined)??`${Math.floor(position.x/50)}:${Math.floor(position.z/50)}`}:${material.uuid}:${object.castShadow}${trimShadow&&object.castShadow&&object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear?':cd':''}`;// :cd = comic dressing that casts (heat trim 3: shadow cut-off by distance)
+    const key=`${stadiumPiece&&paint?STADIUM_CELL:(object.userData.batchCell as string|undefined)??`${Math.floor(position.x/50)}:${PLAZA_ROAD&&position.x>-141&&position.x<-50&&position.z>-77&&position.z<-30?-2/* stadium-plaza (lag_stadium2): the plaza on the z -53.5 axis straddles the z -50 cell line: its pieces join the -2 row's batches (no second batch per material) */:Math.floor(position.z/50)}`}:${material.uuid}:${object.castShadow}${trimShadow&&object.castShadow&&object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear?':cd':''}`;// :cd = comic dressing that casts (heat trim 3: shadow cut-off by distance)
     // Direct merge (vertexPack.ts, Nov 30 2026 memory lane C; `&mem_direct=0` = the clone-per-piece path): the piece is only described
     // here; the merge writes its transformed vertices straight into the chunk's final arrays (no clone, no filler, no merge copy).
     const d:Piece={object,matrix:directMerge?object.matrixWorld.clone():object.matrixWorld,paint,fade,material,stadiumPiece,px:position.x,pz:position.z};
