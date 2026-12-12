@@ -2,7 +2,7 @@
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
 import {s2CornerParts,s2CornerColliders} from './corners';
-import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,type S2Side,type WBox,type SideId} from './layout';
+import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,type S2Side,type WBox,type SideId} from './layout';
 
 /** Which mesh a piece joins (stadiumView, F1): 'outer' (the shell seen from outside: outer blocks, perimeter, gates, facade, store fronts,
  *  forecourt; drawn whenever the region is), 'inner' (the bowl: lower decks, concourse slab, lower crowd; drawn INSIDE / from the air /
@@ -37,6 +37,8 @@ const hash=(i:number)=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Mat
 export const S2_CROWD_TABLE={rows:14,pitch:.6,aisle:2.2,seatDepth:.8,maxFill:.5,cardShare:.62,stands:[
  {id:'west',axis:'x',out:-1,inner:40,from:-56,to:56,aisles:[-39,-13,13,39],gap:[-5,5]},{id:'east',axis:'x',out:1,inner:40,from:-56,to:56,aisles:[-39,-21,21,39],gap:[-6,6]},
  {id:'north',axis:'z',out:-1,inner:57.5,from:-38,to:38,aisles:[-22,0,22],gap:null},{id:'south',axis:'z',out:1,inner:57.5,from:-38,to:38,aisles:[-22,0,22],gap:null}]} as const;
+/** stadium-shape3: (x, z) in a corner vomitory's trench (its corridor, near that corner): the rows up to vomCeil are cut there. */
+export function inCornerTrench(x:number,z:number,m=0){const P=s2Params(),C=P.centre;return s2Corners().some(q=>inCornerCorridor(q,x,z,P.corner.vomHalf+m)&&(x-C.x-q.sx*38)*q.sx>-12&&(z-C.z-q.sz*56)*q.sz>-12);}
 export function s2LowerCards(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number;y:number;z:number;yaw:number;pick:number;sa:number;row:number;stand:string}[]=[];
  const h3=(a:number,b:number,c:number)=>{const v=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return v-Math.floor(v);};
  Q.stands.forEach((st,si)=>{const reach=Math.max(Math.abs(st.from),Math.abs(st.to)),cuts:[number,number][]=st.aisles.map(a=>[a-Q.aisle/2,a+Q.aisle/2]);if(st.gap)cuts.push([st.gap[0],st.gap[1]]);cuts.sort((p,q)=>p[0]-q[0]);
@@ -45,6 +47,7 @@ export function s2LowerCards(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number
   for(const [a0,a1] of seats){const n=Math.max(0,Math.floor((a1-a0)/Q.pitch)),start=(a0+a1)/2-(n-1)*Q.pitch/2;
    for(let k=1;k<n-1;k++){const sa=start+k*Q.pitch;for(let i=0;i<Q.rows;i++){const w=.45+.4*(1-Math.abs(sa)/reach)+.15*(1-i/Q.rows);
     if(h3(si,i,sa)/w<Q.maxFill||h3(sa+3.1,i+5,si+17)>=Q.cardShare)continue;const d=st.inner+i+Q.seatDepth-.04,wx=st.axis==='x'?P.centre.x+d*st.out:P.centre.x+sa,wz=st.axis==='x'?P.centre.z+sa:P.centre.z+d*st.out;
+    if(lowerRowTop(i)<=P.corner.vomCeil+1e-6&&inCornerTrench(wx,wz))continue;/* stadium-shape3: none in a corner vomitory's trench */
     out.push({x:wx,y:P.baseY+lowerRowTop(i)+.36,z:wz,yaw:inward,pick:h3(sa,i+9,si+29),sa,row:i,stand:st.id});}}}});
  return out;}
 
@@ -94,8 +97,16 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  for(const s of P.sides){const D=sideDepths(s),cuts=sideCuts(s),T=s.id as Group,inward=outYaw(s)+Math.PI;
   const run=spans(-s.span,s.span,cuts);
   // LOWER DECK (base): one stepped box per row and run, seat colours alternating; a crowd card on ~30% of the seats (drawn near only)
+  /* stadium-shape3 (sibling camera job, Dec 11): the corner vomitories' trench (half P.corner.vomHalf, rows up to vomCeil) reaches past
+     the corner into this stand's end rows near the pitch; their colliders were cut there but the rows were drawn across the walk. The
+     cut rows now stop at the trench (the row's own end face closes them: a finished edge in the seat colour). */
+  const vomCut=(d0:number,d1:number):[number,number][]=>{const out:[number,number][]=[],C=P.centre;
+   for(const sg of [-1,1] as const){let am:number|null=null;for(let a=s.span;a>=s.span-12;a-=.05){const hit=[d0,(d0+d1)/2,d1].some(d=>{const p=s2World(s,d,sg*a,0);
+     return s2Corners().some(q=>inCornerCorridor(q,p.x,p.z,P.corner.vomHalf)&&(p.x-C.x-q.sx*38)*q.sx>-12&&(p.z-C.z-q.sz*56)*q.sz>-12);});if(hit)am=a;}
+    if(am!==null)out.push(sg>0?[am-.05,s.span]:[-s.span,-am+.05]);}return out;};
   for(let i=0;i<P.lower.rows;i++){const d0=s.inner+i*P.lower.rowDepth,d1=d0+P.lower.rowDepth;
-   for(const [a0,a1] of run){row(s,'inner',SEAT[i%2],d0,d1,a0,a1,0,i?lowerRowTop(i-1):0,lowerRowTop(i));if(i===P.lower.rows-1)sq(s,'inner',SEAT[i%2],[[d1,a0,0],[d1,a1,0],[d1,a1,lowerRowTop(i)],[d1,a0,lowerRowTop(i)]],[1,0,0]);
+   const vc=lowerRowTop(i)<=P.corner.vomCeil+1e-6?vomCut(d0,d1):[];
+   for(const [a0,a1] of vc.length?spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])):run){row(s,'inner',SEAT[i%2],d0,d1,a0,a1,0,i?lowerRowTop(i-1):0,lowerRowTop(i));if(i===P.lower.rows-1)sq(s,'inner',SEAT[i%2],[[d1,a0,0],[d1,a1,0],[d1,a1,lowerRowTop(i)],[d1,a0,lowerRowTop(i)]],[1,0,0]);
     // S1b: the lower deck's crowd is the island's crowd blocks (stadiumCrowd.ts on the switched seat table); `lowerCards` keeps the cards
     if(opts.lowerCards)for(let a=a0+.6;a<a1-.3;a+=1.2){if(hash(++seq)>.3)continue;const p=s2World(s,d0+.45,a,lowerRowTop(i));
      parts.push({kind:'card',group:'inner',far:true,x:p.x,y:p.y+.36,z:p.z,w:.5,h:.72,yaw:inward,c:CROWD[Math.floor(hash(seq*7+3)*CROWD.length)]});}}}
