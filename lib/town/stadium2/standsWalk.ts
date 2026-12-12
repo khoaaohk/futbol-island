@@ -53,7 +53,7 @@ export function upperCuts(s:S2Side,j:number):[number,number][]{const k=s.id+j,c=
 function upperCuts0(s:S2Side,j:number):[number,number][]{const P=s2Params(),F=deckFrame(s),D=sideDepths(s),d0=D.upperFront+j*P.upper.rowDepth,out:[number,number][]=[];
  for(const v of F.voms){if(d0<D.lowerBack-1e-6)out.push([v.la0,v.la1]);else if(d0<v.d1-1e-6)out.push([v.a0,v.a1]);}
  if(F.stairs){const RS=rimStair(s);out.push([RS.a0,RS.a1]);}
- if(s2SkyboxRow(s,d0+P.upper.rowDepth))out.push(...s2SkyboxCut(s));/* stadium-skybox: its terrace (rows 3-7 over its span: its own walk data) */return out;}
+ if(s2SkyboxRow(s,d0+P.upper.rowDepth))for(const [c0,c1] of s2SkyboxCut(s))out.push([c0,c1]);/* stadium-skybox: its terrace (rows 3-7 over its span: its own walk data) */return out;}
 
 /** The lower deck under (x, z) (local heights). */
 function lowerAt(x:number,z:number,o:StandHit){const P=s2Params(),L=P.lower,S=P.stands.lower;o.layer='lower';o.row=-1;o.h=0;o.kind='ground';
