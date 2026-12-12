@@ -145,3 +145,10 @@ export const S2_WEST_TRAIL={curve:[[-275,-30],[-310,-30],[-350,S2_STAIR_Z],[-383
 export function s2TrailCut<P extends readonly number[]>(pts:P[]):P[]{const S=S2_STADIUM;return pts.filter(p=>!(Math.abs(p[0]-S.x)<S.bowlW/2+2&&Math.abs(p[1]-S.z)<S.bowlL/2+2));}
 /** shoreline.ts: the west extension's headland replaces the four old west anchors (the first 19 stay). */
 export function s2Coast(a:number[][]):number[][]{return [...a.slice(0,19),...S2_COAST_WEST.map(p=>[p[0],p[1]])];}
+/** stadium-shuttle (stage 1): comicParkDress LILY_POND rows with the Stadium Shuttle: the pond walk now leaves the footpath at z 89.7 (it
+ *  left the old trail at 84.3; west of x -107 it runs where it did), so the entrance hedge that now stood on its mouth moves 5.9 m south; the
+ *  kick-about lawn pieces that stood 0.3-1.5 m behind the Lily Pond platform (rebound board, shrub, small-sided goal) step 3 m west. */
+export function s2LilyRows<R extends readonly unknown[]>(rows:readonly R[]):R[]{return rows.map(r=>{const x=r[1] as number,z=r[2] as number;
+ const at=(l:readonly (readonly [number,number])[])=>l.some(([a,b])=>a===x&&b===z);
+ return at(LILY_ENTRANCE)?shiftRow(r,0,5.9):at(LILY_NEAR)?shiftRow(r,-3,0):r;});}
+const LILY_ENTRANCE=[[-105.1,87.6]] as const,LILY_NEAR=[[-108.4,68.8],[-107.8,61.4],[-109.2,75.6]] as const;

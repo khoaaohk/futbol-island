@@ -69,5 +69,6 @@ const {analyse}=require('../scripts/island-connectivity-core.cjs');
   for(const [x,z,n] of [[-113,-53.5,'crossing west'],[-99,-53.5,'crossing east'],[-106,-53.5,'on the crossing'],[-112.5,-82,'Stadium ramp foot N'],[-108.7,-58.6,'Stadium ramp foot S']])if(!reach(x,z))miss.push(n);
   for(const st of L.SHUTTLE_STOPS)for(const se of [st.s0-3.5,st.s1+3.5]){const p=L.shuttleSide(Math.max(.2,Math.min(L.SHUTTLE.length-.2,se)),-2.95);if(!reach(p.x,p.z)&&!reach(p.x+1,p.z)&&!reach(p.x-1,p.z))miss.push(st.id+' ramp '+se.toFixed(0));}
   for(const c of [L.SHUTTLE_FOOT_N,L.SHUTTLE_FOOT_S,L.SHUTTLE_FOOT_BEACH])for(let i=0;i<=60;i++){const p=bz(c,i/60);if(!reach(p[0],p[1]))miss.push('footpath '+p.map(v=>v.toFixed(0)).join(','));}
+  const pond=W.PARK_TRAILS.find(t=>t.id==='pond').curve;for(let i=0;i<=40;i++){const p=bz(pond,i/40);if(!reach(p[0],p[1]))miss.push('pond walk '+p.map(v=>v.toFixed(0)).join(','));}
   assert.deepEqual(miss.slice(0,12),[]);});
  console.log(failed?failed+' FAILED':'all passed');process.exit(failed?1:0);})();
