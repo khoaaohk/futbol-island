@@ -328,6 +328,8 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(v*S2_TURF_NIGHT);};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
+ /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */
+ if(typeof window!=='undefined')void import('./shuttleRide').then(r=>{r.installShuttle({town,paint,view:m.view});},()=>{/* no tram */});
  // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
  // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
  const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;

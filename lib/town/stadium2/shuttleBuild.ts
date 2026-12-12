@@ -42,13 +42,13 @@ const ROW_OUT=6,ROW_IN=4,RAMP=4;
 export const shuttleCell=(z:number)=>'-3:'+Math.floor(z/50);
 
 // A 5 x 7 pixel font for the boards (only the letters the names use); each glyph is drawn as merged rectangles (~6 quads a letter).
-const GLYPHS:Record<string,string>={A:'.###.#...##...######...##...##...#',B:'####.#...##...#####.#...##...#####.',C:'.#####....#....#....#....#.....####',D:'####.#...##...##...##...##...#####.',
+export const GLYPHS:Record<string,string>={A:'.###.#...##...######...##...##...#',B:'####.#...##...#####.#...##...#####.',C:'.#####....#....#....#....#.....####',D:'####.#...##...##...##...##...#####.',
  E:'######....#....####.#....#....#####',H:'#...##...##...#######...##...##...#',I:'#####..#....#....#....#....#..#####',K:'#...##..#.#.#..##...#.#..#..#.#...#',
  L:'#....#....#....#....#....#....#####',M:'#...###.###.#.##.#.##...##...##...#',N:'#...###..##.#.##..###...##...##...#',O:'.###.#...##...##...##...##...#.###.',
  P:'####.#...##...#####.#....#....#....',S:'.#####....#.....###.....#....#####.',T:'#####..#....#....#....#....#....#..',U:'#...##...##...##...##...##...#.###.',
  Y:'#...##...#.#.#...#....#....#....#..','-':'...............###...............'};
 /** The rectangles of a glyph (col, row, w, h in pixels; row 0 = top): runs per row, merged down while the run repeats. */
-function glyphRects(g:string):[number,number,number,number][]{const out:[number,number,number,number][]=[],used=new Set<string>();
+export function glyphRects(g:string):[number,number,number,number][]{const out:[number,number,number,number][]=[],used=new Set<string>();
  const on=(c:number,r:number)=>g[r*5+c]==='#';
  for(let r=0;r<7;r++)for(let c=0;c<5;c++){if(!on(c,r)||used.has(c+','+r))continue;let w=1;while(c+w<5&&on(c+w,r)&&!used.has((c+w)+','+r))w++;
   let h=1;outer:while(r+h<7){for(let k=0;k<w;k++)if(!on(c+k,r+h)||used.has((c+k)+','+(r+h)))break outer;if((c>0&&on(c-1,r+h)&&!used.has((c-1)+','+(r+h)))&&!on(c-1,r))break;h++;}
@@ -159,12 +159,10 @@ function build(t:ShuttleTools):ShuttleStats{
   for(const v of [-3.6,3.6]){o.quad(off(sa,v-.15,INLAY+.004),off(sb,v-.15,INLAY+.004),off(sb,v+.15,INLAY+.004),off(sa,v+.15,INLAY+.004),under);}
   // two half-barriers on opposite corners (each closes the road's right half for traffic toward the track): post, light head, raised arm
   for(const [s,v] of [[sb+.7,-2.9],[sa-.7,2.9]] as const)/* west post at the crossing's south end (the Stadium platform's ramp comes down at its north end), east post at the north end */{const q=off(s,v,0),y=q[1],pc=soup(C.white,z);pc.box(q[0],y+.8,q[2],tx,tz,.09,.09,.8);
-   soup(C.cap,z).box(q[0],y+1.75,q[2],tx,tz,.06,.42,.16);for(const dv of [-.28,.28]){const l=off(s,v+dv,0);soup(C.red,z).box(l[0]-p.tz*.08*Math.sign(v),y+1.75,l[2]+p.tx*.08*Math.sign(v),tx,tz,.07,.07,.07);}
+   soup(C.cap,z).box(q[0],y+1.75,q[2],tx,tz,.06,.42,.16);/* stadium-shuttle2: the two lamp lenses, the hub, the counterweight and the arm are the moving crossing machine now (shuttleTram.ts XING_GATES) */
    /* stadium-fix8 (owner: "gate posts standing alone", the arm floated 11 cm off its post): a concrete base, the arm hinged ON the
       post's track-side face (a hub joins them), a counterweight below the hinge, red / white bands on the raised arm */
    soup(C.platformSide,z).box(q[0],y+.06,q[2],tx,tz,.32,.32,.06);
-   const sv=v<0?1:-1,arm=off(s,v+sv*.14,0),hub=off(s,v+sv*.07,0);soup(C.cap,z).box(hub[0],y+1.05,hub[2],tx,tz,.07,.09,.07);soup(C.cap,z).box(arm[0],y+.78,arm[2],tx,tz,.07,.06,.18);
-   soup(C.red,z).box(arm[0],y+1.05+1.6,arm[2],tx,tz,.045,.045,1.6);for(const yb of [1.75,2.75])soup(C.white,z).box(arm[0],y+1.05+yb,arm[2],tx,tz,.05,.05,.25);
    collideO(q[0],q[2],tx,tz,.2,.2,'gate-post');}
   t.surfaceAreas.push({kind:'path',x:p.x,z:p.z,w:4,d:SHUTTLE_XING.width});}
  // ---- hedges between the track and the footpath (park stretches; 6 m pieces, gaps mid-way) ----
