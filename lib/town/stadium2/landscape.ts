@@ -8,7 +8,7 @@
 import {S2_FORECOURT,S2_ARRIVAL,S2_GATE_WALK,S2_STATION_PIN,S2_TERRACE,S2_CROSSINGS,S2_STADIUM} from '../stadium2Land';
 import {s2Gates,s2Footprint} from './layout';
 import {onS2Walk,s2WalkStrip,S2_WALK,type WalkPair} from './perimeterWalk';
-import {parkPathLines,segDistance,TRAIL_WIDTH} from '../westParkLayout';
+import {parkPathLines,segDistance,TRAIL_WIDTH,STADIUM2} from '../westParkLayout';
 
 export type LTree={x:number;z:number;s:number;kind:'broad'|'pine';zone:string};
 export type LFlat={x:number;z:number;w:number;d:number;c:string;y:number;zone:string};
@@ -60,7 +60,7 @@ export function s2KeepClear(x:number,z:number,r:number):string|null{
  const f=s2Footprint();if(x>f.minX-.5-r&&x<f.maxX+.5+r&&z>f.minZ-.5-r&&z<f.maxZ+.5+r)return 'bowl';
  /* stadium-ground2: nothing stands on the perimeter walk / a gate apron (the walking width) or on a park trail */
  if(onS2Walk(x,z,r+.4))return 'perimeter-walk';
- for(const l of (trailLines??=parkPathLines()))if(segDistance(x,z,l)<TRAIL_WIDTH/2+.4+r)return 'trail';
+ if(STADIUM2)for(const l of (trailLines??=parkPathLines()))if(segDistance(x,z,l)<TRAIL_WIDTH/2+.4+r)return 'trail';
  return null;}
 let trailLines:ReturnType<typeof parkPathLines>|null=null;
 
@@ -117,11 +117,11 @@ export function s2LandscapePlan():LandscapePlan{
   for(let i=0;i+1<pts.length;i++)plan.kerb.push({a:pts[i],b:pts[i+1],zone:'apron-kerb'});}
  // stadium-ground2: THE PERIMETER WALK (perimeterWalk.ts) round the whole outer wall; on the east side the shop walk (FC_SHOP_WALK) already
  // paves the facade's foot, so the walk is laid north and south of it only (flush: same paving, edge and line). Its planting: low shrubs
- // (no collider) 1.6 m outside the walk's outer edge every ~8 m all the way round (was: hedges against the walls + shrubs round the corners),
+ // (no collider) 1.6 m outside the walk's outer edge every ~12 m all the way round (was: hedges against the walls + shrubs round the corners),
  // open at trails, gate aprons and every other keep-clear
  {const Sh=FC_SHOP_WALK,br:[number,number][]=[[-205,Sh.minZ],[-205,Sh.maxZ]];plan.walk=s2WalkStrip(br);const at=(z:number)=>plan.walk.find(p=>Math.abs(p.x+205)<.2&&Math.abs(p.z-z)<.05&&Math.abs(p.nx-1)<1e-6)!.s;
   const s0=at(Sh.maxZ),s1=at(Sh.minZ);plan.walkSkip.push([Math.min(s0,s1),Math.max(s0,s1)]);
-  let last=-1e9;for(const p of plan.walk){if(p.s-last<8)continue;const o=p.out+S2_WALK.edge+1.35,x=p.x+p.nx*o,z=p.z+p.nz*o;if(plan.walkSkip.some(([a,b])=>p.s>a-1&&p.s<b+1))continue;
+  let last=-1e9;for(const p of plan.walk){if(p.s-last<12)continue;const o=p.out+S2_WALK.edge+1.35,x=p.x+p.nx*o,z=p.z+p.nz*o;if(plan.walkSkip.some(([a,b])=>p.s>a-1&&p.s<b+1))continue;
    if(s2KeepClear(x,z,.6))continue;last=p.s;plan.shrubs.push({x,z,zone:'walk-edge'});}}
  return plan;}
 
