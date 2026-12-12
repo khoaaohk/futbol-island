@@ -281,6 +281,8 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
   clearInput,
   /** Check hooks (scripts): stand somewhere; the state. */
   debugPlace(px:number,pz:number,a=yaw){if(leaving)return;x=px;z=pz;yaw=a;vx=vz=0;target=null;route=[];settle=.5;wake();},
+  /** Check hook: where a display ('look' item id) or the keeper ('talk') is on screen now (CSS px), for scripted taps. */
+  screenOf(id:string){const a=anchorOf(id==='talk'?{kind:'talk'}:{kind:'look',item:id});projected.set(a.x,a.y-.45,a.z).project(camera);return {x:viewportLeft+(projected.x*.5+.5)*viewportW,y:viewportTop+(-projected.y*.5+.5)*viewportH};},
   get state(){return {x,z,yaw,near:nearKey||null,leaving,covered,sleeping:frame===0,frames,draws,poses,counts:counts(),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}};},
   threeScene:scene,counts,
   /** Programs + uploads on the island renderer without touching the canvas: the Kit Shop room's prepareGpu, step for step. */

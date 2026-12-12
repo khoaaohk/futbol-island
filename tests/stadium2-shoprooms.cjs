@@ -66,7 +66,7 @@ ok('+0 programs: the scene uses exactly the Kit Shop room\'s material set, its l
  assert.match(sc,/dispose\(\)\{disposed=true;[\s\S]*atlasTex\.dispose\(\)/,'everything the room made is disposed');
 });
 ok('lazy only: Town has no import of the rooms code; the plugin is made by the bowl\'s lazy chunk; module + UI are dynamic imports',()=>{
- const t=read('components/Town.tsx');assert.ok(!/from ['"][^'"]*(rooms\/stadium2|ShopRoomUi)/.test(t)&&!/import\([^)]*rooms\/stadium2/.test(t));assert.match(t,/__fiS2Rooms=\{plugins:roomPlugins,request:setS2Room\}/);assert.match(t,/s2Room\?\{room:'s2shop',door:s2Room\}/);
+ const t=read('components/Town.tsx');assert.ok(!/from ['"][^'"]*(rooms\/stadium2|ShopRoomUi)/.test(t)&&!/import\([^)]*rooms\/stadium2/.test(t));assert.match(t,/__fiS2Rooms=\{plugins:roomPlugins,request:setS2Room\}/);assert.match(t,/\{\.\.\.s2Room\?\{request:\{room:'s2shop',door:s2Room\},onRequestDone:\(\)=>setS2Room\(null\)/);
  const pl=read('lib/rooms/stadium2/shopPlugin.ts');assert.match(pl,/load:\(\)=>import\('\.\/shopRoomModule'\)/);assert.match(pl,/loadUi:\(\)=>import\('\.\.\/\.\.\/\.\.\/components\/stadium2\/ShopRoomUi'\)/);
  assert.ok(!/^import [^t][^;]*from/m.test(pl.replace(/^import type[^;]*;/gm,'')),'shopPlugin: type-only static imports');
  const mt=read('lib/town/stadium2/mount.ts');assert.match(mt,/from '\.\.\/\.\.\/rooms\/stadium2\/shopPlugin'/);
