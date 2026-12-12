@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import {retryImport} from '@/lib/retryImport';
 import {NavigationButton} from '../DoneButton';
 import StorePanel from './StorePanel';
+import {storeDoor} from '@/lib/town/stadium2/storePanelState';
 import {paintJoystick} from '@/lib/town/joystickFeedback';
 import {stickInput,stickTravel} from '@/lib/town/floatingStick';
 import {useJoystickBounds} from '@/lib/town/useJoystickBounds';
@@ -33,8 +34,8 @@ function Interior({scene,store,active,onLeave}:{scene:ShopRoomScene;store:string
  useEffect(()=>{if(!active)return;
   scene.setCallbacks({onNear:setNear,onExit:()=>leave(),onFirstFrame:()=>setGreet(true),
    onPrompt:(x,y,visible)=>{const b=promptRef.current;if(!b)return;const half=(b.offsetWidth||120)/2,vw=window.innerWidth;b.style.left=`${Math.round(Math.max(half+8,Math.min(vw-half-8,x)))}px`;b.style.top=`${Math.round(Math.max(64,y))}px`;b.style.visibility=visible?'visible':'hidden';}});
-  (window as unknown as {__s2room?:unknown}).__s2room=scene;
-  return()=>{scene.setCallbacks({});delete (window as unknown as {__s2room?:unknown}).__s2room;};
+  (window as unknown as {__s2room?:unknown}).__s2room=scene;storeDoor.inside=true;/* stadium-fix8: the island's front prompt stays hidden while inside */
+  return()=>{storeDoor.inside=false;scene.setCallbacks({});delete (window as unknown as {__s2room?:unknown}).__s2room;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[active,scene]);
  useEffect(()=>{if(!greet)return;const t=setTimeout(()=>setGreet(false),4200);return()=>clearTimeout(t);},[greet]);
