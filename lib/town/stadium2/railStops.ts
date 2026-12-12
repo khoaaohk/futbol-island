@@ -77,7 +77,7 @@ export function s2Halt(k:Kit,st:{id:string},c:{tx:number;tz:number},nrm:{x:numbe
  const sw=1.9,sh=sw*k.row/(1024-1024*sx0),sign=(st as {sign?:boolean}).sign;if(sign){board(7.2,v0+2.1,top+1.7,sw,sh,1,[sx0,r0,1,r1]);board(7.2,v0+2.14,top+1.7,sw,sh,-1,[sx0,r0,1,r1]);}
  const posts=new k.Geo();for(const [u,hw] of sign?[[10,1.52],[7.2,sw/2+.08]]:[[10,1.52]]){for(const s of [-1,1]){const a=P(u+s*hw,v0+2.12,0);posts.box(a[0],top+1.2,a[2],c.tx,c.tz,.06,.06,1.2);}
   const n=Math.ceil(hw*2/.5);for(let i=0;i<=n;i++){const a=P(u-hw+hw*2*i/n,v0+2.12,0);k.solid({x:a[0],z:a[2],w:.45,d:.45});k.feet.push(a[0],a[2]);}}
- for(let u=SU-2.9;u<=SU+2.91;u+=1.16){const a=P(u,wb,0);k.solid({x:a[0],z:a[2],w:.6,d:.6});}for(const u of [SU-2.9,SU+2.9]){const a=P(u,wf,0);k.solid({x:a[0],z:a[2],w:.3,d:.3});}
+ for(let u=SU-2.9;u<=SU+2.91;u+=.58){const a=P(u,wb,0);k.solid({x:a[0],z:a[2],w:.6,d:.6});}/* overlapping tiles: no 0.2-0.64 m pocket between them (tests/obstacle-pockets) */for(const u of [SU-2.9,SU+2.9]){const a=P(u,wf,0);k.solid({x:a[0],z:a[2],w:.3,d:.3});}
  k.tris[st.id]=[...g,posts].reduce((t,q)=>t+q.p.length/9,0);
  const paint:[G3,string][]=[[plat,C.platform],[footing,C.footing],[platSide,C.platformSide],[edge,C.edge],[plaster,C.plaster],[timber,C.timber],[posts,C.timber],[roof,C.roof],[ridge,C.ridge],[cap,C.cap],[bench,k.lite?C.timber:C.bench]];
  for(const [q,col] of paint)k.emit(q,col,ox,oz);{const m=k.emit(lantern,C.lantern,ox,oz);if(m)k.lit(m as never,.42,'lantern');}

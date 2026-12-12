@@ -12,7 +12,6 @@
 /** The stadium's ALLOWED AREA: bowl + ring walk + growth (rounded rectangle; y 4.2 terrace). */
 /** stadium-shuttle (Dec 11 2026, stage 1): the Stadium Shuttle's line (pure data, no imports) rides in this chunk: island modules read it
  *  through the handed-over global like every other switch-on number (westParkLayout's footpath trails, the map, travel). */
-import {s2NorthNpc} from './stadium2/railStops';
 export {S2_NORTH_STATION_ARGS,S2_NORTH_SUB,S2_HALTS,S2_LAP,S2_NORTH_NPC,S2_RAIL_LINKS,s2RailStations,s2NorthNpc,s2Halt,s2Links,s2HaltSign,S2_LINE_TEXT,S2_STATION_XZ,s2RiderOurs} from './stadium2/railStops';/* rail-stops (Dec 12 2026) */
 export {SHUTTLE_NAME,SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR,SHUTTLE_ARRIVAL,SHUTTLE_MAP} from './stadium2/shuttleFirst';/* stadium-fix7: only the numbers the island reads before the lazy chunk (was export * of the whole line: first-load JS) */
 /** stadium-merge2 (Dec 11 2026, first-load JS): the RUNTIME slots of the switch-on world, on this module's (handed-over) object so every
@@ -144,8 +143,7 @@ const S2_IDS:Record<string,object>={'west-cove':S2_SEA.westCove,'north-point':S2
 export function s2Ids<T extends {id:string}>(l:T[]):T[]{return l.map(e=>{const o=S2_IDS[e.id] as {buoy?:object}|undefined;return o?{...e,...o,...(o.buoy?{buoy:{...o.buoy}}:{})}:e;});}
 /** West station's NPC stand + bench move with the station ((-305,-30) -> S2_WEST_STATION). */
 export function s2Station(stand:Record<string,{x:number;z:number}>,bench:Record<string,{x:number;z:number}>){const dx=S2_WEST_STATION.x+305,dz=S2_WEST_STATION.z+30;
- for(const t of [stand,bench])t.west={...t.west,x:t.west.x+dx,z:t.west.z+dz};
- s2NorthNpc(stand,bench);/* rail-stops: North's attendant + bench move with North to the Kit Shop */}
+ for(const t of [stand,bench])t.west={...t.west,x:t.west.x+dx,z:t.west.z+dz};}
 /** trainTrack.ts station('west', ...) arguments with the switch on: x, z, towardX, towardZ. */
 export const S2_WEST_STATION_ARGS=[S2_WEST_STATION.x,S2_WEST_STATION.z,S2_WEST_STATION.towardX,S2_WEST_STATION.towardZ] as const;
 /** westParkLayout.ts: the west trail runs from the old ring to the West station stair (not the old beach). */

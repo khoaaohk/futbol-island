@@ -51,7 +51,7 @@ const STAND:Record<keyof typeof PLATFORM_Y,Spot>={north:{x:20.73,z:-203.09,yaw:.
 const BENCH:Record<keyof typeof PLATFORM_Y,Spot>={north:{x:23.54,z:-202.84,yaw:3.15},west:{x:-301.75,z:-39.48,yaw:-1.56},south:{x:151.49,z:219.59,yaw:0},summit:{x:499.12,z:201.03,yaw:.65},cay:{x:597.15,z:-76.66,yaw:-.11}};
 /* lag_stadium2 (Dec 10 2026, stadium-land): West station moved with the line ((-305,-30) -> (-401.5,-53.5) on a parallel north-south
  * straight, platform on the same side): its two platform NPCs move with it. Switch off: today's spots. */
-{const L=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land;if(L)L.s2Station(STAND,BENCH);}/* stadium-merge2: the move lives in the lazy land chunk */
+{const L=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land;if(L){L.s2Station(STAND,BENCH);L.s2NorthNpc(STAND,BENCH);/* rail-stops: North at the Kit Shop */}}/* stadium-merge2: the move lives in the lazy land chunk */
 export const STATION_NPC_SPOTS={stand:STAND,bench:BENCH,platformY:PLATFORM_Y};
 type St=keyof typeof PLATFORM_Y;
 type Talk=[question:string,answer:string,followQuestion:string,followAnswer:string];
