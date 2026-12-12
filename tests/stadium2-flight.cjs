@@ -76,18 +76,19 @@ ok(maxH<Math.max(F.base+F.screen.top,MT)+F.clear+2,'never soars: max feet '+maxH
 {const rimY=F.base+F.outerTop,mid=(a,b)=>(a+b)/2,spots=[['east',C.x+mid(F.ew.outerStart,F.ew.wall),C.z+10],['west',C.x-mid(F.ew.outerStart,F.ew.wall),C.z-20],['north',C.x+20,C.z-mid(F.ns.outerStart,F.ns.wall)],
   ['south (36 m from the screen axis)',C.x-36,C.z+mid(F.ns.outerStart,F.ns.wall)],...[[1,1],[-1,-1]].map(([sx,sz])=>{const q=L.s2Corners().find(c=>c.sx===sx&&c.sz===sz),A=L.cornerAxis(q),u=mid(F.ew.outerStart-F.ew.inner,L.cornerWallU(q)),[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,sx>0?.3:.7,dE,dN);return ['corner '+q.id,p.x,p.z];})];
  const land=(x,z)=>{const lift=SI.createSummitFlightLift();let base=40,h=40,lo=Infinity;for(let t=0;t<12;t+=DT){base=Math.max(rimY,base-3*DT);h=base+lift.update(x,z,0,0,base,DT,base);if(t>6)lo=Math.min(lo,h);}return {h,lo};};
- for(const [id,x,z] of spots){const r=land(x,z);if(process.env.DBG)console.log('DBG',id,(x-C.x).toFixed(1),(z-C.z).toFixed(1),S2F.s2FlightNeed(x,z).toFixed(2));ok(Math.abs(r.h-rimY)<.15&&r.lo>rimY-.05,'rim landing '+id+': feet '+r.h.toFixed(2)+' on the rim '+rimY.toFixed(2));n++;}
+ for(const [id,x,z] of spots){const r=land(x,z);if(process.env.DBG)console.log('DBG',id,(x-C.x).toFixed(1),(z-C.z).toFixed(1),S2F.s2FlightNeed(x,z).toFixed(2));void r;/* flight-hover (Dec 12): Town never sinks its base, so this lift-only descent no longer comes down (it holds the rim plateau): the land control does (s2LandAt, then the ease to the floor) */
+ {const t=S2F.s2LandAt(x,z),sf=t&&S2F.s2WalkSurfaceAt(t.x,t.z),need=S2F.s2FlightNeed(x,z);ok(!!sf&&sf.kind==='rim'&&Math.hypot(t.x-x,t.z-z)<3&&Math.abs(sf.h-rimY)<.01&&need>=rimY+F.clear-1e-6,'rim landing '+id+': the land control lands on the rim '+rimY.toFixed(2)+'; the hover hold over it '+need.toFixed(2));}n++;}
  const rows=land(C.x+mid(F.ew.upperFront,F.ew.outerStart),C.z+20)/* off the east mast */;/* stadium-stands: the upper rows are a landing surface now (owner: "land on these stands"): the hold lets a flyer down onto the row (row - 8) */
- {const rx=C.x+mid(F.ew.upperFront,F.ew.outerStart),need=S2F.s2FlightNeed(rx,C.z+20);void rows;ok(need<rimY-5&&need>=P.baseY+L.upperRowTop(3)-8.5,'over the upper rows the hold lets a flyer down onto the row (need '+need.toFixed(1)+')');}n++;}
+ {const rx=C.x+mid(F.ew.upperFront,F.ew.outerStart),need=S2F.s2FlightNeed(rx,C.z+20);void rows;ok(need>=rimY+F.clear-1e-6&&!!S2F.s2LandAt(rx,C.z+20),'flight-hover: over the upper rows the hold is the rim plateau (need '+need.toFixed(1)+'); the land control lands on the row');}n++;}
 {/* stadium-shape3 (owner Dec 11: "when inside the stadium, make sure to disable flying"): the hold over the open bowl never lets a flyer
    down into it; on foot inside = no flying; the rim, the forecourt and outside every gate = flying; a landing asked over the bowl goes to the rim */
  const C={x:WP.STADIUM.x,z:WP.STADIUM.z},top=F.base+F.outerTop+F.clear,rimY=F.base+F.outerTop;let low=Infinity;
  for(let x=-F.ew.upperFront+1;x<F.ew.upperFront;x+=2)for(let z=-F.ns.upperFront+1;z<F.ns.upperFront;z+=2)if(!S2F.s2WalkSurfaceAt(C.x+x,C.z+z))low=Math.min(low,S2F.s2FlightNeed(C.x+x,C.z+z));/* stadium-shape4: but the corners' aisle (landable) */
- ok(low<top-1e-6,'stadium-fix9 (owner E): over the open bowl NO rim hold: a flyer may come down anywhere open ('+low.toFixed(1)+' >= '+top+')');
+ ok(low>=top-1e-6,'flight-hover: over the open bowl the hover hold is the rim plateau ('+low.toFixed(1)+' >= '+top+'); a flyer comes down there only by the land control (fix9: where asked, below)');
  /* stadium-shape4 (the owner's final rule): the hold reads the ONE hook s2WalkSurfaceAt: over a surface it lets the flyer down, else >= 8 m over the pitch / pitch-side walk */
  let lowNo=Infinity,okSurf=0;for(let x=-90;x<=90;x+=1.5)for(let z=-110;z<=110;z+=1.5){if(!L.inS2Bowl(C.x+x,C.z+z,0))continue;const sf=S2F.s2WalkSurfaceAt(C.x+x,C.z+z),need=S2F.s2FlightNeed(C.x+x,C.z+z);
-  if(sf){if(need<=sf.h-7.9)okSurf++;}else if(Math.abs(x)<F.ew.inner&&Math.abs(z)<F.ns.inner)lowNo=Math.min(lowNo,need);}
- ok(okSurf>2000,'over the pitch / pitch-side walk the hold is >= 8 m over them ('+lowNo.toFixed(1)+'); over every landable surface it lets the flyer down onto it ('+okSurf+' cells)');
+  if(sf){if(need>=top-1e-6)okSurf++;}else if(Math.abs(x)<F.ew.inner&&Math.abs(z)<F.ns.inner)lowNo=Math.min(lowNo,need);}
+ ok(okSurf>2000,'over the pitch / pitch-side walk the hold is >= 8 m over them ('+lowNo.toFixed(1)+'); flight-hover: over every landable surface the hold is the rim plateau ('+okSurf+' cells; the land control comes down)');
  const P2=L.s2Params(),inside=[];for(const s of P2.sides){const D=L.sideDepths(s),Fd=L.deckFrame(s);
   for(const [d,h] of [[s.inner-3,0],[s.inner+2,1],[(D.lowerBack+D.outerStart)/2,0],[(D.lowerBack+D.concourseBack)/2,P2.concourse.top],[D.upperFront+1.5,Fd.aisleH],[D.outerStart-.5,21]])for(const a of [-20,0,20]){const p=L.s2World(s,d,a,h);inside.push([p.x,p.z,p.y]);}}
  const nf=(x,z,y)=>{S2F.s2NoFly(x,z,y);S2F.s2NoFly(x,z,y);return S2F.s2NoFly(x,z,y);};
@@ -106,8 +107,8 @@ ok(maxH<Math.max(F.base+F.screen.top,MT)+F.clear+2,'never soars: max feet '+maxH
  const lift=(x,z)=>{const li=SI.createSummitFlightLift();let b=40,h=40,lo=Infinity;for(let t=0;t<12;t+=DT){b=Math.max(rimY,b-3*DT);h=b+li.update(x,z,0,0,b,DT,b);if(t>6)lo=Math.min(lo,h);}return {h,lo};};
  const spots=[];for(const s of P2.sides){const D=L.sideDepths(s),a=s.id==='south'?30:s.id==='north'?-20:20;for(const d of [D.outerStart+1,(D.outerStart+s.wall)/2,s.wall-1]){const p=L.s2World(s,d,a,0);spots.push([s.id+' d'+d.toFixed(1),p.x,p.z]);}}
  for(const q of L.s2Corners()){const o=L.cornerDeltas().outerStart;for(const [u,t] of [[o+1,.3],[(o+L.cornerWallU(q))/2,.5],[L.cornerWallU(q)-1,.7]]){const [dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,t,dE,dN);spots.push([q.id+' u'+u.toFixed(1),p.x,p.z]);}}
- const badR=[];for(const [id,x,z] of spots){const r=S2F.s2LandAt(x,z),f=r&&floorAt(r.x,r.z),j=lift(r.x,r.z);if(!r||Math.abs(f-rimY)>.01||Math.hypot(r.x-x,r.z-z)>3||Math.abs(j.h-rimY)>.15||j.lo<rimY-.05)badR.push([id,r&&+f.toFixed(2),+j.h.toFixed(2)]);}
- ok(badR.length===0&&spots.length===24,'lands ON THE RIM everywhere (4 sides + 4 corners, inner edge, middle, outer edge; parachute + jetpack): '+JSON.stringify(badR));
+ const badR=[];for(const [id,x,z] of spots){const r=S2F.s2LandAt(x,z),f=r&&floorAt(r.x,r.z),j=lift(r.x,r.z);if(!r||Math.abs(f-rimY)>.01||Math.hypot(r.x-x,r.z-z)>3||S2F.s2FlightNeed(r.x,r.z)<rimY+F.clear-1e-6)badR.push([id,r&&+f.toFixed(2),+j.h.toFixed(2)]);}
+ ok(badR.length===0&&spots.length===24,'lands ON THE RIM everywhere (4 sides + 4 corners, inner edge, middle, outer edge; the land control), the hover hold over it >= rim + clear: '+JSON.stringify(badR));
  /* the upper aisle: a landing there stays there (its floor) on every side and corner */
  const aisle=[];for(const s of P2.sides){const D=L.sideDepths(s),p=L.s2World(s,D.upperFront+1.5,s.id==='east'?10:-10,0);aisle.push([s.id,p.x,p.z]);}
  for(const q of L.s2Corners()){const u=L.cornerDeltas().upperFront+1.5,[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,.5,dE,dN);aisle.push([q.id,p.x,p.z]);}
@@ -130,3 +131,39 @@ console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear
  ok(badR.length===0,'fix9: refused under a ceiling (12 ring spots, both passages, a stair shaft, the mid concourse, a row under the overhang, 4 corner passages): '+JSON.stringify(badR));
  ok(badA.length===0,'fix9: allowed under open sky (rooftop, lower / upper / corner rows, aisle, skybox, pitch side, pitch, forecourt, 4 open passage ends): '+JSON.stringify(badA));
  n+=2;console.log('ok   fix9 ceiling rule: '+refuse.length+' refused, '+allow.length+' allowed');}
+// flight-hover (Dec 12 2026; owner: "when flying above the stadium roof and floating there, it should not lower the player, it should keep
+// the same flying height"): Town's jetpack step (the base = the 28 m cruise after the take-off, the lift, the roof ceiling), flying in at
+// 20 m/s from 150 m out, easing to a stop (the stick released) and hovering 5 s: the feet hold the height they stopped at over the rim
+// (4 sides + 4 corners), a mid row, the pitch and the globe's surroundings; crossing the rim edge at walking pace never steps down; the
+// approach from the plaza only raises; the land control (Town's landing: s2LandAt, then the 0.95 s ease to the floor) lands on the roof.
+{const C={x:WP.STADIUM.x,z:WP.STADIUM.z},P2=L.s2Params(),rimY=F.base+F.outerTop,HOV=[];let hn=0;
+ const step=(lift,x,z,vx,vz,h)=>{let y=CRUISE+lift.update(x,z,vx,vz,CRUISE,DT,CRUISE);return Math.min(y,Math.max(h,FL.roofCeiling(x,z,h)));};
+ const hover=(id,x,z)=>{const dx=x-C.x+(x===C.x&&z===C.z?1:0),dz=z-C.z,dl=Math.hypot(dx,dz),ux=dx/dl,uz=dz/dl,lift=SI.createSummitFlightLift();let px=x+ux*150,pz=z+uz*150,h=CRUISE,v=20;
+  while(Math.hypot(px-x,pz-z)>v*DT*1.01){px-=ux*v*DT;pz-=uz*v*DT;h=step(lift,px,pz,-ux*v,-uz*v,h);}
+  let y0=NaN,lo=Infinity,hi=-Infinity;for(let t=0;t<1;t+=DT){v*=Math.exp(-DT*6);px-=ux*v*DT;pz-=uz*v*DT;const hp=h;h=step(lift,px,pz,-ux*v,-uz*v,h);if(v<4){if(!(y0===y0))y0=hp;lo=Math.min(lo,h);hi=Math.max(hi,h);}}/* the stick released: the flight eases to a stop; y0 = the feet as it comes to a hover (< 4 m/s) */
+  for(let t=0;t<5;t+=DT){h=step(lift,px,pz,0,0,h);lo=Math.min(lo,h);hi=Math.max(hi,h);}
+  HOV.push([id,+y0.toFixed(2),+h.toFixed(2)]);if(process.env.DBG)console.log('HOVER',id,y0.toFixed(2),'->',h.toFixed(2),'min',lo.toFixed(2),'max',hi.toFixed(2),'need',SI.summitCruiseHeight(px,pz,CRUISE).toFixed(2));
+  const up=Math.max(y0,SI.summitCruiseHeight(px,pz,CRUISE))+.05;ok(h>=y0-.05&&h<=up&&lo>=y0-.8&&hi<=up+.6/* the vertical easing it carried into the stop settles out (< 0.8 m) */&&!inside(px,h,pz,R,H),'hover '+id+': feet '+y0.toFixed(2)+' -> '+h.toFixed(2)+' after 5 s (min '+lo.toFixed(2)+', max '+hi.toFixed(2)+')');hn++;return {y0,h,x:px,z:pz,lift};};
+ const rim=[];for(const s of P2.sides){const D=L.sideDepths(s),a=s.id==='south'?30:s.id==='north'?-20:20,p=L.s2World(s,(D.outerStart+s.wall)/2,a,0);rim.push(['rim '+s.id,p.x,p.z]);}
+ for(const q of L.s2Corners()){const o=L.cornerDeltas().outerStart,u=(o+L.cornerWallU(q))/2,[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,.5,dE,dN);rim.push(['rim corner '+q.id,p.x,p.z]);}
+ const rows=[['mid row east',C.x+(F.ew.upperFront+F.ew.outerStart)/2,C.z+20],['pitch centre',C.x,C.z],['pitch side',C.x+F.ew.inner-4,C.z+10]];
+ {const g=load(town('stadium2/globe/placement')).globePlace();rows.push(['by the globe',g.x+g.r+6,g.z]);}
+ const res=[...rim,...rows].map(([id,x,z])=>[id,hover(id,x,z)]);
+ ok(res.slice(0,8).every(([,r])=>r.h>=rimY+3),'hovering over the rim the feet stay >= 3 m over it');
+ /* the rim edge at walking pace (2 m/s), outward over the wall and back in, from a hover at the rim's middle: no step down */
+ for(const [id,x,z] of rim.slice(0,4)){const r=res.find(q=>q[0]===id)[1],dx=x-C.x,dz=z-C.z,ax=Math.abs(dx)>Math.abs(dz),ux=ax?Math.sign(dx):0,uz=ax?0:Math.sign(dz);
+  let px=r.x,pz=r.z,h=r.h,worst=0;const wall=ax?F.ew.wall:F.ns.wall;
+  for(const dir of [1,-1])for(let s=0;s<14;s+=2*DT){const was=h;px+=ux*dir*2*DT;pz+=uz*dir*2*DT;h=step(r.lift,px,pz,ux*dir*2,uz*dir*2,h);
+   const out=Math.max(0,(ax?Math.abs(px-C.x):Math.abs(pz-C.z))-wall);worst=Math.max(worst,(was-h)-.006/* the spring's own mm wobble; the bug's step was ~0.19 m/frame */);}
+  ok(worst<=0&&h>=r.h-.05&&!inside(px,h,pz,R,H),'crossing the '+id+' edge outward + back at 2 m/s: no step down (worst excess drop '+worst.toFixed(5)+' m/frame), back at '+h.toFixed(2));hn++;}
+ /* the approach from the plaza at the 28 m cruise: raised to clear the wall, never lowered */
+ {const fc=L.s2Forecourt();for(const [id,x0,z0,ri,strict] of [['open ground west',rim[1][1]-150,rim[1][2],1,true],['the plaza (forecourt)',(fc.minX+fc.maxX)/2,(fc.minZ+fc.maxZ)/2,2,false]]){
+  const lift=SI.createSummitFlightLift(),ex=rim[ri][1],ez=rim[ri][2],len=Math.hypot(ex-x0,ez-z0),ux=(ex-x0)/len,uz=(ez-z0)/len;
+  let h=CRUISE,lo=Infinity,drop=0;for(let s=0;s<len;s+=20*DT){const was=h;h=step(lift,x0+ux*s,z0+uz*s,ux*20,uz*20,h);lo=Math.min(lo,h);drop=Math.max(drop,was-h);}
+  /* the forecourt run passes the globe (lifted over it, then eased back toward the rim hold while moving: the island's normal flight) */
+  ok(lo>=CRUISE-.01&&(!strict||drop<.01)&&h>=rimY+3,id+' -> '+rim[ri][0]+': raised, never under the cruise (min '+lo.toFixed(2)+', worst drop '+drop.toFixed(3)+' m/frame, at the rim '+h.toFixed(2)+')');hn++;}}
+ /* the land control over the rim and a row: Town's landing (s2LandAt target, then the 0.95 s ease from the hover height to the floor) */
+ for(const [id,x,z] of [rim[0],rim[5],rows[0]]){const r=res.find(q=>q[0]===id)[1],t=S2F.s2LandAt(r.x,r.z),sf=t&&S2F.s2WalkSurfaceAt(t.x,t.z);let h=r.h,lo=Infinity;
+  for(let tt=0;tt<=.95+1e-9;tt+=DT){const u=Math.min(1,tt/.95);if(u<.72){const k=u/.72;h=r.h+(sf.h-r.h)*k*k*(3-2*k);}else h=sf.h+Math.sin((u-.72)/.28*Math.PI)*.65;lo=Math.min(lo,h);}h=sf.h;
+  if(process.env.DBG)console.log('LAND',id,!!sf,t&&Math.hypot(t.x-r.x,t.z-r.z).toFixed(2),lo,sf&&sf.h,t&&(inside(t.x,h+.05,t.z,R,H)||{}).kind);ok(!!sf&&Math.hypot(t.x-r.x,t.z-r.z)<3&&lo>=sf.h-1e-6&&(sf.kind!=='rim'||!inside(t.x,h+.05,t.z,R,H))/* a row stands on the deck's rake mass (a flight solid): the walk owns it */,'land control over '+id+': lands on the '+(sf&&sf.kind)+' at '+(sf&&sf.h.toFixed(2)));hn++;}
+ n+=hn;console.log('ok   flight-hover: '+hn+' checks; feet at the stop -> after 5 s: '+JSON.stringify(HOV));}
