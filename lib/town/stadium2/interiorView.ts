@@ -19,16 +19,27 @@
 import type * as T from 'three';
 import {inS2Skybox,S2_SKYBOX} from './skybox';
 import {s2World,s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,cornerAxis as cornerAxisOf,inCornerCorridor,inS2Bowl,standAisles,inCornerAisle,cornerDeltas,upperRowTop,type S2Gate,type CornerQ} from './layout';
+import {s2WallLoop} from './perimeterWalk';
 
-export const VIEW={OUT:0,STAND:1,RING:2,PASS:3,STAIR:4} as const;
+export const VIEW={OUT:0,STAND:1,RING:2,PASS:3,STAIR:4,WALL:5} as const;
 export type ViewKind=typeof VIEW[keyof typeof VIEW];
 /** Camera recipe per view: B = behind (m, horizontal), H = over the floor, A = look point ahead, LH = look point height, fov (desktop /
  *  portrait), far plane (m; corridors see < 140 m: everything past it is not drawn). */
-export const CAM:Record<1|2|3|4,{B:number;H:number;A:number;LH:number;fov:number;fovP:number;far:number}>={
+export const CAM:Record<1|2|3|4|5,{B:number;H:number;A:number;LH:number;fov:number;fovP:number;far:number}>={
  1:{B:10,H:9,A:7,LH:.6,fov:44,fovP:50,far:300},
- 2:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:90},
+ /* polish2-P4 (audit C3: the ring's straights ended in a sky-blue rectangle: the far plane at 90 m cut the 112 m east / west straights) */
+ 2:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:130},
  3:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:140},
- 4:{B:6,H:4.6,A:4,LH:.9,fov:54,fovP:62,far:90}};
+ 4:{B:6,H:4.6,A:4,LH:.9,fov:54,fovP:62,far:90},
+ /* polish2-P4 (audit A1 / A2 / G1: on the north + west perimeter walk the follow camera's fixed offset (+16, +23, +33) sat INSIDE the
+    building: one flat beige screen): the WALL-WALK camera: on the outer side, behind the walker along the wall, low; far = the island's */
+ 5:{B:9,H:5.5,A:8,LH:1.2,fov:50,fovP:58,far:Infinity}};
+/** polish2-P4 wall walk: the camera this far further out from the wall than the walker; the zone: the line from the walker toward the
+ *  follow camera's offset, extended WALL_EXT x (so the view is in before the follow camera reaches the wall), comes within WALL_M m of it */
+export const WALL_OUT=2,WALL_EXT=1.3,WALL_M=3;
+/** polish2-P4 (G2): a stair camera clamped at a stair's end never closer than STAIR_MIN m (horizontal) to the walker: it slides sideways
+ *  toward the landing's open side (the pitch side) instead; pitch caps (deg) for the stair cameras and the upper levels */
+export const STAIR_MIN=4,PITCH_STAIR=40,PITCH_RADIAL=30,PITCH_AISLE=30,AISLE_HMAX=7;
 /** Zone hysteresis (m): a walker keeps the zone they are in while any point this far round them is still in it. */
 export const HYST=.9;
 /** stadium-fix11: a portrait phone's look-ahead share (the corridor cameras) */
@@ -64,7 +75,7 @@ export const LEAD_FAR=20;
 export const LEAD_STAIR=2.5;
 const gateLead=gates.map(g=>g.outX*16+g.outZ*33<0?LEAD_FAR:LEAD);
 const stairs=deckSides().map(s=>({s,F:deckFrame(s)})).filter(x=>x.F.stairs).map(({s,F})=>{const S=F.stair;
- return {x0:C0.x+s.out*S.d0,x1:C0.x+s.out*S.d1,xc:C0.x+s.out*(S.d0+S.d1)/2,z0:C0.z+S.a0,z1:C0.z+S.a1,zFoot:C0.z+S.t0,id:s.id};});
+ return {x0:C0.x+s.out*S.d0,x1:C0.x+s.out*S.d1,xc:C0.x+s.out*(S.d0+S.d1)/2,z0:C0.z+S.a0,z1:C0.z+S.a1,zFoot:C0.z+S.t0,zTop:C0.z+S.t1,id:s.id};});
 
 /** The ring position of a world point (no allocation: `R`): d = depth from the front row (negative on the pitch), oS = the outer
  *  block's inner face there, q = the corner (or null). */
@@ -79,6 +90,19 @@ export function ringAt(x:number,z:number){const lx=x-C0.x,lz=z-C0.z,ax=Math.abs(
 const NV={x:1,z:0};
 export function outward(x:number,z:number){const lx=x-C0.x,lz=z-C0.z,vx=lx-Math.max(-CX,Math.min(CX,lx))+.05*lx,vz=lz-Math.max(-CZ,Math.min(CZ,lz))+.05*lz,l=Math.hypot(vx,vz)||1;
  NV.x=vx/l;NV.z=vz/l;return NV;}
+/** polish2-P4 wall walk: the bowl's outer wall (perimeterWalk.ts's loop: convex, the corners' facets + the straights; read once, lazily).
+ *  wallD = signed distance (> 0 outside): the largest edge half-plane distance (exact off a straight; a little short off a vertex) */
+let WL:ReturnType<typeof s2WallLoop>|null=null;const wl=()=>WL??=s2WallLoop();
+export function wallD(x:number,z:number){const W=wl();let m=-Infinity;for(let i=0;i<W.pts.length;i++){const a=W.pts[i],n=W.nrm[i],d=(x-a.x)*n.x+(z-a.z)*n.z;if(d>m)m=d;}return m;}
+/** the outward normal at the wall's nearest point (into WN, no allocation; outside it turns round a vertex smoothly) */
+const WN={x:1,z:0};
+export function wallNormal(x:number,z:number){const W=wl(),n=W.pts.length;let best=Infinity,bx=0,bz=0,bi=0;
+ for(let i=0;i<n;i++){const a=W.pts[i],b=W.pts[(i+1)%n],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/l2)),qx=a.x+dx*t,qz=a.z+dz*t,d=Math.hypot(x-qx,z-qz);if(d<best){best=d;bx=qx;bz=qz;bi=i;}}
+ if(best>.05&&wallD(x,z)>0){WN.x=(x-bx)/best;WN.z=(z-bz)/best;}else{WN.x=W.nrm[bi].x;WN.z=W.nrm[bi].z;}return WN;}
+/** the follow camera's offsets (Town: portrait 16 / 33, landscape 18 / 30; both 23 up) */
+const WOFF=[16,33,18,30];
+/** (x, z) outside on the ground where the line toward the follow camera (extended WALL_EXT x) meets the wall: the wall-walk zone */
+export function wallZone(x:number,z:number){for(let k=0;k<4;k+=2)for(let t=.2;t<=WALL_EXT+1e-6;t+=.1)if(wallD(x+WOFF[k]*t,z+WOFF[k+1]*t)<WALL_M)return true;return false;}
 
 /** The zone (VIEW kind * 16 + index: the gate / stair) at a walker's spot; h = the floor's height over the stadium ground (local). */
 /** stadium-fix10: the vomitory slots (ramp + landing, d0..d1 x a0..a1 of each deck side), world rects. */
@@ -127,6 +151,7 @@ export function stairCore(x:number,z:number,h:number){if(radialAt(x,z,h))return 
 export function classify(x:number,z:number,h:number):number{
  if(!inS2Bowl(x,z,0)){if(h<3)for(let i=0;i<gates.length;i++){const g=gates[i],o=(x-g.x)*g.outX+(z-g.z)*g.outZ,a=(x-g.x)*g.alongX+(z-g.z)*g.alongZ;
    if(o>-1&&o<gateLead[i]&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
+  if(h>-3&&h<3&&wallZone(x,z))return VIEW.WALL*16;/* polish2-P4: the wall walk */
   return VIEW.OUT*16;}
  const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lx)<CX-5&&Math.abs(lz)<CZ-5)return VIEW.OUT*16;// the pitch: the follow camera
  if(h>=RIM&&!radialAt(x,z,h))return VIEW.OUT*16;/* stadium-open: a radial stair keeps its camera up to the rooftop *//* the top rim ring (stadium-shape2: walkable, its 'air' view) and anything over the stands: the follow camera */
@@ -173,16 +198,25 @@ function axisOf(key:number,x:number,z:number,o:{x:number;z:number}){const k=key>
  if(k===VIEW.STAND){const n=outward(x,z);o.x=-n.x;o.z=-n.z;}
  else if(k===VIEW.RING){const n=outward(x,z);o.x=n.z;o.z=-n.x;}
  else if(k===VIEW.PASS){o.x=-gates[i].outX;o.z=-gates[i].outZ;}
+ else if(k===VIEW.WALL){const n=wallNormal(x,z);o.x=-n.z;o.z=n.x;}/* polish2-P4: along the wall (its tangent) */
  else if(k===VIEW.STAIR){if(i<VOM0){o.x=0;o.z=1;}else if(i<RADIAL){const v=voms[i-VOM0];o.x=v.ux;o.z=v.uz;}
   else{const q=cornerOf(x,z),lx=Math.abs(x-C0.x),lz=Math.abs(z-C0.z);if(q&&lx>CX&&lz>CZ){const A=cornerAxisOf(q);o.x=A.nx;o.z=A.nz;}else if(lx>CX){o.x=Math.sign(x-C0.x);o.z=0;}else{o.x=0;o.z=Math.sign(z-C0.z);}}}/* a straight stand's aisle runs exactly along its normal (outward() leans toward the centre spot: the camera sat off the aisle's line) *//* stadium-open: a vomitory's axis up its treads; a radial aisle's = the stand's outward normal (up the rake) */
  return o;}
 
+/** polish2-P4: a stair camera's side step (see sideStep): the stair's axis (u), the side toward the pitch (s), a point on its centre line,
+ *  the camera height (local) over which it may leave the stair's width (free), the room inside it, the distance kept */
+const SD2={on:false,ux:0,uz:1,sx:1,sz:0,ox:0,oz:0,free:0,wfree:0,room:1,froom:99,min:STAIR_MIN,step:Infinity},SC={x:0,z:0};
+/** X moved sideways (toward the pitch) until it is >= SD2.min (horizontal) from the walker; inside the stair's width unless the camera is
+ *  higher than SD2.free and the walker's floor (local, h) at least SD2.wfree (on the landing: no rail between them) */
+function sideStep(X:{x:number;z:number},px:number,pz:number,y:number,h:number){const a=(X.x-px)*SD2.ux+(X.z-pz)*SD2.uz,q=SD2.min*SD2.min-a*a;if(q<=0)return;
+ const lw=(px-SD2.ox)*SD2.sx+(pz-SD2.oz)*SD2.sz,lc=(X.x-SD2.ox)*SD2.sx+(X.z-SD2.oz)*SD2.sz,want=Math.min(y-P.baseY>SD2.free&&h>=SD2.wfree?SD2.froom:SD2.room,Math.max(lc,lw+Math.sqrt(q)));
+ if(want>lc){const m=Math.min(want-lc,SD2.step);X.x+=SD2.sx*m;X.z+=SD2.sz*m;}}
 export type InteriorState={/** probes: true = the follow camera keeps it (A/B cost at one spot) */off:boolean;key:number;kind:ViewKind;w:number;dir:1|-1;yaw:number;flips:number;cam:{x:number;y:number;z:number};look:{x:number;y:number;z:number};fov:number;far:number;ctl:number};
 /** The view's whole state machine (pure: Node tests run it on scripted walks). step(): the walker at (px, floor y, pz), facing `yaw`
  *  (the game's: +z at 0); busy = flying / seated / a lesson / a live match / an emote's camera: the follow camera keeps it. */
 export function createInteriorView(){
  let key=-1,dir:1|-1=1,flips=0,revT=0,w=0,yawE=Math.atan2(-16,-33),B=0,H=0,A=0,LH=0,floorE=NaN,lastX=NaN,lastZ=NaN,vx=0,vz=0,fovK=40,farK=500,synced=false;
- let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false,gripA=0;
+ let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false,gripA=0,outT=0,leftWall=false,leftOrbit=false;
  const st:InteriorState={off:false,key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
  const ax={x:0,z:0},cv={x:0,y:0,z:0};
  const ang=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -200,28 +234,45 @@ export function createInteriorView(){
       a > 8 m jump) places this view's camera at once (weight 1, no easing) when its zone is an inside one */
    const spawn=!(lastX===lastX)||Math.hypot(px-lastX,pz-lastZ)>8;if(spawn){reduced=true;vx=vz=0;}
    const d=Math.min(.1,Math.max(0,dt));if(lastX===lastX&&d>0&&!spawn){const k=1-Math.exp(-d*8);vx+=((px-lastX)/d-vx)*k;vz+=((pz-lastZ)/d-vz)*k;}lastX=px;lastZ=pz;
-   const h=floor-P.baseY,nk=zoneAt(px,pz,h,key),kind=(nk>>4) as ViewKind;
-   if(nk!==key){const was=key;key=nk;if(kind===VIEW.RING||kind===VIEW.PASS||kind===VIEW.STAIR)dir=(was>>4)===kind&&kind===VIEW.RING?dir:pickDir(nk,px,pz,face,h);revT=0;}
+   const h=floor-P.baseY;let nk=zoneAt(px,pz,h,key);
+   /* polish2-P4: walking PAST a gate's apron along the wall keeps the wall (or follow) camera: only heading in (or standing on its lead-in
+      after a spawn) turns to the gate's corridor view */
+   if(((key>>4)===VIEW.WALL||(key>>4)===VIEW.OUT&&key>=0)&&(nk>>4)===VIEW.PASS&&!inS2Bowl(px,pz,0)){const g=gates[nk&15],sp=Math.hypot(vx,vz);if(sp<.3||-(vx*g.outX+vz*g.outZ)<.6*sp)nk=key;}
+   const kind=(nk>>4) as ViewKind;
+   if(nk!==key){const was=key;key=nk;if(kind===VIEW.RING||kind===VIEW.PASS||kind===VIEW.STAIR||kind===VIEW.WALL)dir=(was>>4)===kind&&kind===VIEW.RING?dir:pickDir(nk,px,pz,face,h);revT=0;leftWall=(was>>4)===VIEW.WALL&&kind===VIEW.OUT;leftOrbit=leftWall||was===VIEW.STAIR*16+RADIAL&&kind===VIEW.OUT;outT=0;}
    const active=kind!==VIEW.OUT&&!busy&&!st.off;
+   /* polish2-P4: leaving the wall walk (the follow camera is clear of the wall again) or a rim / upper stair onto the rooftop, this view
+      first ORBITS to the follow camera's pose (round the open side, rising and pulling back), then hands over: a straight blend between the
+      two (they look 120-150 deg apart) dipped to -71 deg (wall) / -47 deg (rim top) and grazed the wall */
+   const fhx=px-cam0.x,fhz=pz-cam0.z,fyT=Math.atan2(fhx,fhz),fB=Math.hypot(fhx,fhz),fH=cam0.y-floor;
+   const orbitOut=kind===VIEW.OUT&&leftOrbit&&!busy&&!st.off&&w>0&&outT<1.6,aligned=Math.abs(ang(fyT-yawE))<.25&&Math.abs(B-fB)<4&&Math.abs(H-fH)<3;if(orbitOut)outT+=d;
    floorE=floorE===floorE&&Math.abs(floor-floorE)<6?floorE+(floor-floorE)*(reduced?1:1-Math.exp(-d*7)):floor;
    if(!active&&w===0){// the follow camera's pose read as this view's numbers: entering starts from where the camera is (no swing)
     const hx=px-cam0.x,hz=pz-cam0.z;yawE=Math.atan2(hx,hz);B=Math.hypot(hx,hz);H=cam0.y-floorE;A=2;LH=.8;synced=true;}
    // the corridor's camera end: walking back toward it for REVERSE_HOLD s turns it round (once; a held stick keeps its frame)
    if(active&&kind!==VIEW.STAND){axisOf(key,px,pz,ax);const al=(vx*ax.x+vz*ax.z)*dir,sp=Math.hypot(vx,vz);
-    if(al< -1&&-al>.7*sp)revT+=d;else revT=Math.max(0,revT-2*d);if(revT>=REVERSE_HOLD){dir=-dir as 1|-1;revT=0;flips++;}}
-   w=active?(spawn?1:Math.min(1,w+d/BLEND_S)):Math.max(0,w-d/BLEND_S);
-   const k=kind===VIEW.OUT?1:kind as 1|2|3|4,R0=CAM[k];
+    /* polish2-P4 (G2): on a stair's top landing the camera end turns round sooner (the walker is still on the landing: room beside them) */
+    const si0=key&15,rh=kind===VIEW.STAIR&&si0<RADIAL&&h>=(si0<VOM0?P.concourse.top:AISLE_H)-.3?REVERSE_HOLD*.4:REVERSE_HOLD;
+    if(al< -1&&-al>.7*sp)revT+=d;else revT=Math.max(0,revT-2*d);if(revT>=rh){dir=-dir as 1|-1;revT=0;flips++;}}
+   w=active?(spawn?1:Math.min(1,w+d/BLEND_S)):orbitOut&&!aligned?w:Math.max(0,w-d/BLEND_S);
+   const k=kind===VIEW.OUT?(orbitOut?5:1):kind as 1|2|3|4|5,R0=CAM[k],wk=kind===VIEW.WALL||orbitOut&&leftWall;
    if(w>0||active){
-    axisOf(key,px,pz,ax);const isMid=kind===VIEW.RING&&(key&15)===MID,si=key&15,vomI=kind===VIEW.STAIR&&si>=VOM0&&si<RADIAL?si-VOM0:-1,radial=kind===VIEW.STAIR&&si===RADIAL;
+    SD2.on=false;axisOf(key,px,pz,ax);const isMid=kind===VIEW.RING&&(key&15)===MID,si=key&15,vomI=kind===VIEW.STAIR&&si>=VOM0&&si<RADIAL?si-VOM0:-1,radial=kind===VIEW.STAIR&&si===RADIAL;
     let hx=ax.x*(kind===VIEW.STAND?1:dir),hz=ax.z*(kind===VIEW.STAND?1:dir);
     if(isMid){const n=outward(px,pz);hx-=n.x*MID_IN;hz-=n.z*MID_IN;}/* stadium-open: the corridor camera turned toward the pitch (the balcony side in view) */
-    const yT=kind===VIEW.OUT?yawE:Math.atan2(hx,hz);
+    const yT=orbitOut?fyT:kind===VIEW.OUT?yawE:Math.atan2(hx,hz);
     const ky=reduced?1:1-Math.exp(-d*5),kp=reduced?1:1-Math.exp(-d*4);
     let Bt:number=R0.B;if(kind===VIEW.STAND&&h>=HIGH){const r=ringAt(px,pz),gap=(h>P.concourse.top+2?AISLE_BACK:r.oS)-r.d;Bt=Math.max(4,R0.B-Math.max(0,3.5-gap)*2);}
     let Ht:number=isMid?MID_H:R0.H;if(kind===VIEW.STAND&&Bt<R0.B)Ht+=(R0.B-Bt)*.5;/* near a deck's back wall band: closer and steeper (over the band: the 'hidden' arrow reads it) */
-    if(kind===VIEW.STAND&&inS2Skybox(px,pz,P.baseY+h)){const n=outward(px,pz),dW=(px-C0.x)*n.x+(pz-C0.z)*n.z;Bt=Math.max(1.5,Math.min(Bt,S2_SKYBOX.back-.5-dW));Ht=Math.min(Ht,4.4);}/* stadium-join2: in the skybox the camera stays in front of its back wall (d 55.5) and under its top (4.9 m) */
+    if(kind===VIEW.STAND&&h>=AISLE_H-.3)Ht=Math.min(Ht,AISLE_HMAX);/* polish2-P4 (G3: the upper aisle's camera sat 10-12 m over the walker, looking down on steps): <= 7 m */
+    let At=R0.A*Bt/R0.B,LHt=isMid?MID_LH:R0.LH;const sky=kind===VIEW.STAND&&inS2Skybox(px,pz,P.baseY+h);
+    if(sky){const n=outward(px,pz),dW=(px-C0.x)*n.x+(pz-C0.z)*n.z;Bt=Math.max(1.5,Math.min(Bt,S2_SKYBOX.back-.5-dW));Ht=3;At=12;LHt=Ht-(Bt+At)*.49;}/* stadium-join2: in the skybox the camera stays in front of its back wall (d 55.5) and under its top (4.9 m); polish2-P4 (D5: it looked at the floor, -44 deg): 3 m up, looking 12 m ahead at ~26 deg down: the pitch */
     if(kind===VIEW.PASS&&gateQ[key&15]&&ringAt(px,pz).d<VOM_BRIDGE)Ht=6.5;/* the corner vomitory's open trench (rows <= 3.5 m cut): look down into it over its walls */
-    if(kind!==VIEW.OUT){yawE+=ang(yT-yawE)*ky;B+=(Bt-B)*kp;H+=(Ht-H)*kp;A+=(R0.A*Bt/R0.B-A)*kp;LH+=((isMid?MID_LH:R0.LH)-LH)*kp;}
+    if(orbitOut){Bt=fB;Ht=fH;At=2;LHt=.8;}
+    if(kind!==VIEW.OUT||orbitOut){let dy=ang(yT-yawE);
+     /* polish2-P4: the wall camera turning round (walked back along the wall) swings round the walker's OPEN side (never through the wall) */
+     if(wk&&Math.abs(dy)>1.6){const n=wallNormal(px,pz),di=ang(Math.atan2(-n.x,-n.z)-yawE);if(Math.sign(di)!==Math.sign(dy))dy-=2*Math.PI*Math.sign(dy);}
+     yawE+=dy*ky;B+=(Bt-B)*kp;H+=(Ht-H)*kp;A+=(At-A)*kp;LH+=(LHt-LH)*kp;}
     const fx=Math.sin(yawE),fz=Math.cos(yawE);let cx=px-fx*B,cz=pz-fz*B,cy=floorE+H;
     // keep the camera in the walker's space: round the ring between the lower deck's back and the outer block; across a passage /
     // tunnel inside its walls; over a stair inside its shaft; always under a ceiling at ground level
@@ -237,18 +288,35 @@ export function createInteriorView(){
        the soffit wherever it is not over the stair's open slot (behind the foot, on the concourse) */
      const v=voms[vomI],along=(cx-v.fx)*v.ux+(cz-v.fz)*v.uz,al=Math.min(v.len-.3,along);
      {const ox=v.fx+v.ux*al,oz=v.fz+v.uz*al,nx=-v.uz,nz=v.ux,off=(v.mx-v.fx)*nx+(v.mz-v.fz)*nz;cx=ox+nx*off;cz=oz+nz*off;}
+     /* polish2-P4 (G2): never over the walker (the top end's clamp; a camera end turning round): sideways toward the pitch; out of the trench
+        only near the top (over the rows there), inside it elsewhere */
+     {const n=outward(v.mx,v.mz);let sx=-n.x,sz=-n.z;const sd=sx*v.ux+sz*v.uz;sx-=v.ux*sd;sz-=v.uz*sd;const sl=Math.hypot(sx,sz)||1;
+      SD2.on=true;SD2.ux=v.ux;SD2.uz=v.uz;SD2.sx=sx/sl;SD2.sz=sz/sl;SD2.ox=v.mx;SD2.oz=v.mz;SD2.free=AISLE_H+1.2;SD2.wfree=AISLE_H-1.5;SD2.room=P.decks.vom.width/2-.6;SD2.froom=SD2.room;/* never out of its trench: over the rows beside it the view was all close-up steps (build 1's G-02 frames) */SC.x=cx;SC.z=cz;sideStep(SC,px,pz,cy,h);cx=SC.x;cz=SC.z;}
      /* lifted so the line from the walker's chest to it clears the treads / the landing (descending: the camera is uphill; it sat level
         with the landing slab and hid the walker) */
      const run=P.decks.vom.treads*P.decks.vom.tread,surf=(q:number)=>q<=0?P.concourse.top:q>=run?AISLE_H:P.concourse.top+(AISLE_H-P.concourse.top)*q/run,aw=(px-v.fx)*v.ux+(pz-v.fz)*v.uz,yw=floorE+1.2;
      for(const t of LIFT_T){const need=P.baseY+surf(aw+(al-aw)*t)+(t<1?.45:2.2);if(need>yw+(cy-yw)*t)cy=yw+(need-yw)/t;}
-     if(al<0)cy=Math.min(cy,MID_CEIL);}
+     if(al<0)cy=Math.min(cy,MID_CEIL);
+     /* polish2-P4 (G2): at the top end the camera stays in the trench just behind / beside the walker, LOW (an over-the-shoulder view down the
+        stair): never higher than the walker's chest + 1.43 x its distance (the walker <= ~55 deg under it: the view looks down the stair) */
+     if(aw>v.len-STAIR_MIN-1){const cdv=Math.max(.9,Math.hypot(cx-px,cz-pz));cy=Math.min(cy,floorE+1+cdv*1.43);}}
     else if(radial){/* stadium-open: a radial aisle: on its line (the yaw); lifted so the line from the walker's chest to it clears the
        stand's surface (rows, the rim stair's steep slot, the rim parapet); never into the outer block under the rim; never past the lower
        deck's back under the upper deck (the mid slab) */
      const lowDeck=h<AISLE_H-.5,rim=rimStairAt(px,pz),yw=floorE+1.2,lift=()=>{for(const t of LIFT_T){const x=px+(cx-px)*t,z=pz+(cz-pz)*t,need=P.baseY+standTop(x,z,rim,lowDeck)+(t<1?.45:2.2);if(need>yw+(cy-yw)*t)cy=yw+(need-yw)/t;}};
      lift();const r=ringAt(cx,cz),lim=lowDeck?LB-.4:r.oS-.6;if(r.d>lim&&(lowDeck||cy<P.baseY+P.outer.top+P.outer.parapet+.6)){const n=outward(cx,cz),dd=lim-r.d;cx+=n.x*dd;cz+=n.z*dd;lift();}
      if(lowDeck&&ringAt(cx,cz).d>LB-P.upper.overhang-.5)cy=Math.min(cy,MID_CEIL);/* under the upper deck's overhang */}
-    else if(kind===VIEW.STAIR){const s=stairs[key&15];cx=s.xc;cz=Math.min(s.z1-.6,cz);/* over the passage the lintel caps it; into the shaft a ramp (no step) */cy=Math.min(cy,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0),MID_CEIL);/* stadium-fix10: under the soffit line too: the shaft's bowl-side wall above the concourse opening hid the walker at the stair head */}
+    else if(wk){/* polish2-P4: the wall walk: WALL_OUT m further out than the walker, never closer to the wall than the walker + 1 m */
+     const n=wallNormal(px,pz),nx=n.x,nz=n.z,want=Math.max(0,wallD(px,pz))+1;cx+=nx*WALL_OUT;cz+=nz*WALL_OUT;const dc=wallD(cx,cz);if(dc<want){const m=wallNormal(cx,cz);cx+=m.x*(want-dc);cz+=m.z*(want-dc);}}
+    else if(kind===VIEW.STAIR){const s=stairs[key&15];cx=s.xc;cz=Math.min(s.z1-.6,cz);/* over the passage the lintel caps it; into the shaft a ramp (no step) */cy=Math.min(cy,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0),MID_CEIL);/* stadium-fix10: under the soffit line too: the shaft's bowl-side wall above the concourse opening hid the walker at the stair head */
+     /* polish2-P4 (G2: turning round at the top, the camera clamped at the shaft's end hung over the walker: -84 to -89 deg while the key was
+        held): never closer than STAIR_MIN m: it slides sideways toward the pitch (over the mid concourse once it is above its floor; inside
+        the shaft's width below that) */
+     /* polish2-P4: uphill of a walker who stopped at the foot the camera was under the treads (floor + 4.6 m < the stair 6 m up): lifted so the
+        line from the walker's chest to it clears the treads (the vomitories' rule), then under the ceilings again */
+     {const yw=floorE+1.2,surf=(z:number)=>P.baseY+P.concourse.top*Math.max(0,Math.min(1,(z-s.zFoot)/(s.zTop-s.zFoot)));for(const t of LIFT_T){const need=surf(pz+(cz-pz)*t)+(t<1?.45:1.8);if(need>yw+(cy-yw)*t)cy=yw+(need-yw)/t;}
+      cy=Math.min(cy,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0),MID_CEIL);}
+     SD2.on=true;SD2.ux=0;SD2.uz=1;SD2.sx=-Math.sign(s.xc-C0.x);SD2.sz=0;SD2.ox=s.xc;SD2.oz=pz;SD2.free=P.concourse.top+1.4;SD2.wfree=P.concourse.top-2;SD2.room=P.decks.stair.width/2-.6;SD2.froom=P.decks.stair.width/2+1.25;/* just over the concourse's edge (further in, the shaft's undrawn back faces showed: stadium2-solid) */SC.x=cx;SC.z=cz;sideStep(SC,px,pz,cy,h);cx=SC.x;cz=SC.z;}
     if(h<HIGH&&(kind===VIEW.RING||kind===VIEW.PASS)){const c=Math.min(ceilingAt(cx,cz),ceilingAt(px,pz));if(cy>c-.7)cy=c-.7;}/* under a low bridge the camera comes down to see under it */
     // the clamps above move the target with the zone (a ring's outer face changes depth at a corner, a stair's shaft): the camera eases
     // to it (no jump), and starts there when the view comes in from the follow camera (the blend weight does that ease)
@@ -260,12 +328,28 @@ export function createInteriorView(){
      // stadium-fix10: easing in to a stair camera from the mid concourse, the camera never crosses the outer block: inside the block it stays in the shaft's footprint
      if(kind===VIEW.STAIR&&(key&15)<VOM0){const sh=stairs[key&15],xa=Math.min(sh.x0,sh.x1)-.7,xb=Math.max(sh.x0,sh.x1)+.7,ok=(x:number,z:number)=>{const r3=ringAt(x,z);return r3.d<=r3.oS-.6||x>=xa&&x<=xb&&z<=sh.z1-.6;};
       if(!ok(c.x,c.z)&&ok(ox,oz)){if(ok(c.x,oz)){c.z=oz;cv.z=0;}else if(ok(ox,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}
-      if(c.z>sh.z1-.6){c.z=Math.max(sh.z1-.6,c.z-.15);if(cv.z>0)cv.z=0;}}/* slides along the block's face (no jump); in line with the shaft at <= 4.5 m/s (past its end the block's face hid the walker) */
+      if(c.z>sh.z1-.6){c.z=Math.max(sh.z1-.6,c.z-.15);if(cv.z>0)cv.z=0;}}
+     /* polish2-P4: the spring cuts the corner of a camera end's half-turn: the same side step on the camera itself (it never passes over the head) */
+     if(SD2.on){SD2.min=STAIR_MIN*.85;SD2.step=20*d;
+      sideStep(c,px,pz,c.y,h);SD2.min=STAIR_MIN;SD2.step=Infinity;}/* <= 20 m/s (no jump) *//* slides along the block's face (no jump); in line with the shaft at <= 4.5 m/s (past its end the block's face hid the walker) */
      // never into the outer block's solid ground floor: slide along it (x alone, z alone, else stay)
-     if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
+     if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}
+    /* polish2-P4: the wall camera's spring never carries it into the bowl's outer wall (pushed back out along the wall's normal) */
+    if(wk&&st.cam.y<P.baseY+P.outer.top+P.outer.parapet+1){const dc=wallD(st.cam.x,st.cam.z);if(dc<1){const m=wallNormal(st.cam.x,st.cam.z);st.cam.x+=m.x*(1-dc);st.cam.z+=m.z*(1-dc);}}
+    const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
     /* stadium-fix11 (interior: out of frame on phone corners / the concourse): a portrait lens is narrow (~18 deg each side): its look point
        stays nearer the walker (PORTRAIT_LEAD of the look-ahead), so a camera the ring's walls push sideways in a turn keeps them in frame */
-    const lead=kind===VIEW.OUT?0:aspect<.85&&kind!==VIEW.PASS?(radial?.15:PORTRAIT_LEAD):1;/* stadium-open: a radial stair on a phone (the lifted camera over a steep run): look nearly at the walker */st.look.x=px+fx*A*near*lead;st.look.y=floorE+LH;st.look.z=pz+fz*A*near*lead;
+    const lead=kind===VIEW.OUT&&!orbitOut?0:wk||sky?1:aspect<.85&&kind!==VIEW.PASS?(radial?.15:PORTRAIT_LEAD):1;/* stadium-open: a radial stair on a phone (the lifted camera over a steep run): look nearly at the walker */st.look.x=px+fx*A*near*lead;st.look.y=floorE+LH;st.look.z=pz+fz*A*near*lead;
+    /* polish2-P4: the wall camera aims along its own line through the walker (its spring trails a half-turn: the walker stays mid-frame on a
+       narrow portrait lens) */
+    if(wk){const ex=px-st.cam.x,ez=pz-st.cam.z,el=Math.hypot(ex,ez);if(el>.5){st.look.x=px+ex/el*A;st.look.z=pz+ez/el*A;}}
+    /* polish2-P4 (G2 / G3): pitch caps: a stair camera looks down <= PITCH_STAIR deg (radial stairs and the upper levels PITCH_RADIAL),
+       steeper only as far as it takes to keep the walker's chest 7 deg inside the lens */
+    {const pc=kind===VIEW.STAIR?(radial?PITCH_RADIAL:PITCH_STAIR):sky?26:kind===VIEW.STAND&&h>=AISLE_H-.3?PITCH_AISLE:0;
+     if(pc){const c=st.cam,hd=Math.hypot(st.look.x-c.x,st.look.z-c.z),wh=Math.max(.05,Math.hypot(px-c.x,pz-c.z)),hv=(aspect<.85?R0.fovP:R0.fov)/2-7,
+       lim=Math.max(pc,Math.atan2(c.y-floorE-1,wh)*57.29578-hv),tl=Math.tan(lim/57.29578);if(hd>.05&&c.y-st.look.y>hd*tl)st.look.y=c.y-hd*tl;
+      /* the VIP terrace: its camera is close (the box's back wall): steeper when it must be, so the walker stays in frame */
+      else if(sky&&hd>.05&&c.y-st.look.y<hd*tl)st.look.y=c.y-hd*tl;}}
     fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
    st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right
@@ -291,7 +375,21 @@ export function createInteriorView(){
 
 /** The camera half (browser): Town passes the camera after the follow camera has placed it. Saves fov / far on the first frame the
  *  view has a weight and restores them exactly when the weight is back to 0. */
+/** polish2-P4 corridor end (owner Dec 12, east ground ring looking south at sunset: "at the end, it shouldn't show the sky"): the scene's
+ *  background Color is ALSO the horizon haze's fog colour and the sky dome's horizon (lib/graphics/horizonHaze.ts, skyDome.ts: one shared
+ *  object), so past ~60 % of a corridor camera's far plane the far end faded into the sky's colour and the cut showed it flat. While a
+ *  corridor view (ring, mid concourse, passages, tunnels) holds the camera that Color is eased to the corridor's own shade (CORR_TONE x the
+ *  sky's brightness: day / sunset / night), so the far end fades into shade, never sky; restored exactly on leaving. No draw, no material:
+ *  longer far planes cost +5 to +9 draws on the iPhone profile (ringcost-*.json). */
+export const CORR_TONE='#958b93',CORR_EASE=.5;
+const lin=(c:number)=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),TONE=[1,3,5].map(i=>lin(parseInt(CORR_TONE.slice(i,i+2),16)/255));
+type RGB={r:number;g:number;b:number};
 export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0,z:0};let fov0=0,far0=0,near0=1;
+ let scene:{background?:unknown}|null=null,ov=0;const sky={r:0,g:0,b:0},set={r:-1,g:-1,b:-1};
+ /** the corridor shade over the shared background Color (k 0..1): the sky's own value is kept whenever anything else wrote it */
+ const tone=(bg:RGB|null,k:number)=>{if(!bg)return;if(bg.r!==set.r||bg.g!==set.g||bg.b!==set.b){sky.r=bg.r;sky.g=bg.g;sky.b=bg.b;}
+  if(k<=0){if(set.r>=0&&bg.r===set.r&&bg.g===set.g&&bg.b===set.b){bg.r=sky.r;bg.g=sky.g;bg.b=sky.b;}set.r=-1;return;}
+  const L=Math.max(.06,Math.min(1,(.2126*sky.r+.7152*sky.g+.0722*sky.b)*1.6));bg.r=sky.r+(TONE[0]*L-sky.r)*k;bg.g=sky.g+(TONE[1]*L-sky.g)*k;bg.b=sky.b+(TONE[2]*L-sky.b)*k;set.r=bg.r;set.g=bg.g;set.b=bg.b;};
  const ease=(t:number)=>t*t*(3-2*t);
  const api={view:v,
   /** Town's ONE call (first-load bytes: objects, not their fields): the walker's eased spot, its floor, its rig (facing), and what keeps
@@ -299,6 +397,9 @@ export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0
   apply(camera:T.PerspectiveCamera,dt:number,at:{x:number;z:number},floor:number,root:{rotation:{y:number}},flying:boolean,sit:{seated:boolean},lesson:{current:unknown},live:{joined:boolean},emote:{active:boolean},reduced:boolean){
    const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
    const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
+   {if(!scene){let o=root as unknown as {parent?:unknown;isScene?:boolean};while(o&&!o.isScene&&o.parent)o=o.parent as typeof o;if(o&&o.isScene)scene=o as {background?:unknown};}
+    const want=s.w>.5&&!busy&&(s.kind===VIEW.RING||s.kind===VIEW.PASS)?1:0;ov=reduced?want:want>ov?Math.min(1,ov+dt/CORR_EASE):Math.max(0,ov-dt/CORR_EASE);
+    const bg=scene&&scene.background&&typeof (scene.background as RGB).r==='number'?scene.background as RGB:null;if(ov>0||set.r>=0)tone(bg,ov*ov*(3-2*ov));}
    if(s.w<=0){if(fov0){camera.fov=fov0;camera.far=far0;camera.near=near0;fov0=far0=0;camera.updateProjectionMatrix();}return;}
    if(!fov0){fov0=camera.fov;far0=camera.far;near0=camera.near;}
    const k=ease(s.w);
