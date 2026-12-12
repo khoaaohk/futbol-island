@@ -1,7 +1,7 @@
 // The STADIUM SHUTTLE's static scenery, stage 1 (Dec 11 2026; RAIL-STUDY-DEC11.md; data: ./shuttleLine.ts). Lazy chunk (./mount.ts's
 // s2Begin cut calls it after the land round the bowl, only with lag_stadium2): built inside the world build BEFORE the batch pass, so
-// everything is baked into the switch-on island (FI_BAKE_S2) and joins the chunk batches on the shared vertex paint: 0 new materials,
-// textures or programs; out of the shadow pass; static, no per-frame updater. NO tram in stage 1 (stage 2: shuttleSchedule / running).
+// everything is baked into the switch-on island (FI_BAKE_S2) and joins the park cells' existing chunk batches on the shared vertex paint:
+// 0 new materials, textures or programs, +0 batches (Node A/B: _recovery-nov20/stadium/shuttle/ab.cjs); static, no per-frame updater. NO tram in stage 1 (stage 2: shuttleSchedule / running).
 //  - track: rails, sleepers (one a metre) and a ballast bed in the Island Line's own colours and section (trainWorld.ts: ballast top
 //    0.12, sleeper top 0.2, rail top 0.34, half gauge 0.68); through the plaza the rails lie FLUSH in a dark inlay (no ballast) and the
 //    16 m level crossing on the plaza axis is a flush deck with stop lines;
@@ -26,7 +26,7 @@ export type ShuttleStats={triangles:number;meshes:number;colliders:number;surfac
 /** The Island Line's paints (trainWorld.ts C) + the station boards' green / cream and the park hedge. */
 const C={rail:'#5d6166',railTop:'#a7abae',sleeper:'#6f5843',ballast:'#9a948a',platform:'#d3cbbb',platformSide:'#a8a091',edge:'#f2c230',timber:'#5e4630',
  roof:'#566270',pane:'#a9c9d2',bench:'#b48a5e',crossDeck:'#55524d',board:'#244d49',ink:'#fff0cf',white:'#f4f1e6',red:'#d6453d',cap:'#2c2a28',hedge:'#5d8a4f',green:'#2f9a5a'} as const;
-const RAIL_HALF_GAUGE=.68,BALLAST_TOP=.12,SLEEPER_TOP=.2,RAIL_TOP=.34,INLAY=.03;
+const RAIL_HALF_GAUGE=.68,BALLAST_TOP=.12,SLEEPER_TOP=.2,RAIL_TOP=.34,INLAY=-.03;/* the plaza's paving top is ground -0.0375 (world.ts path(): a 3.5 cm slab at -0.055): the inlay sits 7.5 mm over it */
 /** One 50 m batch cell column for the whole line (x -150..-100): see the header. */
 export const shuttleCell=(z:number)=>'-3:'+Math.floor(z/50);
 
@@ -56,6 +56,9 @@ class Soup{p:number[]=[];
  box(x:number,y:number,z:number,tx:number,tz:number,hu:number,hv:number,hh:number,bottom=false){const nx=tz,nz=-tx,P=(a:number,b:number,c:number)=>[x+tx*a+nx*b,y+c,z+tz*a+nz*b];
   const k=[P(-hu,-hv,-hh),P(hu,-hv,-hh),P(hu,hv,-hh),P(-hu,hv,-hh),P(-hu,-hv,hh),P(hu,-hv,hh),P(hu,hv,hh),P(-hu,hv,hh)],o=[x,y,z];
   this.quad(k[4],k[5],k[6],k[7],o);this.quad(k[0],k[1],k[5],k[4],o);this.quad(k[1],k[2],k[6],k[5],o);this.quad(k[2],k[3],k[7],k[6],o);this.quad(k[3],k[0],k[4],k[7],o);if(bottom)this.quad(k[0],k[1],k[2],k[3],o);}
+ /** top + the two long sides only (a hedge run: its ends are hidden by the next piece / never seen) */
+ sides(x:number,y:number,z:number,tx:number,tz:number,hu:number,hv:number,hh:number){const nx=tz,nz=-tx,P=(a:number,b:number,c:number)=>[x+tx*a+nx*b,y+c,z+tz*a+nz*b],o=[x,y,z];
+  this.quad(P(-hu,-hv,hh),P(hu,-hv,hh),P(hu,hv,hh),P(-hu,hv,hh),o);this.quad(P(-hu,-hv,-hh),P(hu,-hv,-hh),P(hu,-hv,hh),P(-hu,-hv,hh),o);this.quad(P(-hu,hv,-hh),P(hu,hv,-hh),P(hu,hv,hh),P(-hu,hv,hh),o);}
  geometry(cx:number,cz:number):T.BufferGeometry|null{if(!this.p.length)return null;const a=new Float32Array(this.p);for(let i=0;i<a.length;i+=3){a[i]-=cx;a[i+2]-=cz;}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));g.computeVertexNormals();return g;}}
 
@@ -77,15 +80,15 @@ function build(t:ShuttleTools):ShuttleStats{
   const plaza=inPlaza(sm);
   for(const side of [-1,1]){const v=side*RAIL_HALF_GAUGE,w=.055,top=plaza?INLAY+.012:RAIL_TOP,foot=plaza?INLAY:SLEEPER_TOP;
    soup(C.railTop,z).quad(off(s0,v-w,top),off(s1,v-w,top),off(s1,v+w,top),off(s0,v+w,top),under);
-   if(!plaza){const mid=off(sm,v,foot+.07);soup(C.rail,z).quad(off(s0,v-w,foot),off(s1,v-w,foot),off(s1,v-w,top),off(s0,v-w,top),mid);soup(C.rail,z).quad(off(s0,v+w,foot),off(s1,v+w,foot),off(s1,v+w,top),off(s0,v+w,top),mid);}}
+   if(!plaza){/* the rail's OUTER web only (the inner one is hidden between the heads from every walking view: -228 tris on the 4k budget) */const mid=off(sm,v,foot+.07),vo=v+side*w;soup(C.rail,z).quad(off(s0,vo,foot),off(s1,vo,foot),off(s1,vo,top),off(s0,vo,top),mid);}}
   if(plaza){// flush inlay (the crossing deck's own paint and width across the crossing)
    const x0=inXing(sm),h=x0?2:1.45;soup(C.crossDeck,z).quad(off(s0,-h,INLAY),off(s1,-h,INLAY),off(s1,h,INLAY),off(s0,h,INLAY),under);continue;}
   // ballast: top + two sloping sides (to 1.9 m, just under the ground)
   soup(C.ballast,z).quad(off(s0,-1.45,BALLAST_TOP),off(s1,-1.45,BALLAST_TOP),off(s1,1.45,BALLAST_TOP),off(s0,1.45,BALLAST_TOP),under);
   soup(C.ballast,z).quad(off(s0,-1.9,-.06),off(s1,-1.9,-.06),off(s1,-1.45,BALLAST_TOP),off(s0,-1.45,BALLAST_TOP),under);
   soup(C.ballast,z).quad(off(s0,1.45,BALLAST_TOP),off(s1,1.45,BALLAST_TOP),off(s1,1.9,-.06),off(s0,1.9,-.06),under);
-  // sleepers: one a metre, top face only (the Island Line's own rule)
-  for(let s=s0+.5;s<s1;s+=1){const p=shuttleAt(s),hw=.125,a=off(s-hw,-1.15,SLEEPER_TOP),b=off(s+hw,-1.15,SLEEPER_TOP),c=off(s+hw,1.15,SLEEPER_TOP),d=off(s-hw,1.15,SLEEPER_TOP);soup(C.sleeper,p.z).quad(a,b,c,d,under);}
+  // sleepers: top face only (the Island Line's own rule)
+  for(let s=s0+.6;s<s1;s+=1.25){/* (1.25 m: the 4k triangle budget; the Island Line lays one a metre) */const p=shuttleAt(s),hw=.125,a=off(s-hw,-1.15,SLEEPER_TOP),b=off(s+hw,-1.15,SLEEPER_TOP),c=off(s+hw,1.15,SLEEPER_TOP),d=off(s-hw,1.15,SLEEPER_TOP);soup(C.sleeper,p.z).quad(a,b,c,d,under);}
  }
  // walk surfaces on the bed (feet on the sleepers, as on the Island Line: trainLayout.trainWalkHeight), 6 m pieces, outside the plaza
  for(let s=0;s<S.length;s+=6){const sm=Math.min(S.length,s+3),e=Math.min(S.length,s+6);if(inPlaza(sm))continue;const p=shuttleAt(sm),q=shuttleAt(s),r2=shuttleAt(e);
@@ -113,7 +116,7 @@ function build(t:ShuttleTools):ShuttleStats{
    const r=off(sm+u0,back+.7,0);soup(C.roof,z).box(r[0],top+2.45,r[2],tx,tz,2.4,.95,.05);const pn=off(sm+u0,back,0);soup(C.pane,z).box(pn[0],top+1.25,pn[2],tx,tz,2.05,.03,.85);
    // bench under it, facing the track (east): seat, back, two legs
    const bs=off(sm+u0,back+.45,0),bk=off(sm+u0,back+.2,0),bb=soup(C.bench,z);bb.box(bs[0],top+.45,bs[2],tx,tz,.8,.2,.035);bb.box(bk[0],top+.72,bk[2],tx,tz,.8,.03,.16);
-   for(const du of [-.65,.65]){const q=off(sm+u0+du,back+.4,0);soup(C.cap,z).box(q[0],top+.21,q[2],tx,tz,.04,.2,.21);}collideO(bs[0],bs[2],tx,tz,.85,.3,'bench');}
+   {const q=off(sm+u0,back+.4,0);soup(C.cap,z).box(q[0],top+.21,q[2],tx,tz,.6,.04,.21);}/* one iron frame under the seat */collideO(bs[0],bs[2],tx,tz,.85,.3,'bench');}
   // park lamp at the north end of the platform's back edge
   {const q=off(stp.s0+1.2,-P.v0-P.depth+.35,0);prop('lamp',()=>{lampPost(put,q[0],q[2],top,'park');});collide({x:q[0],z:q[2],w:.42,d:.42},'lamp');}
   // name board on two legs at the platform's south part, facing EAST (the track, the footpath, the tram's windows)
@@ -133,18 +136,18 @@ function build(t:ShuttleTools):ShuttleStats{
  {const sa=SHUTTLE_XING.s0,sb=SHUTTLE_XING.s1,p=shuttleAt((sa+sb)/2),z=p.z,tx=p.tx,tz=p.tz,o=soup(C.white,z),under=[p.x,g(p.x,z)-1,z];
   for(const v of [-3.6,3.6]){o.quad(off(sa,v-.15,INLAY+.004),off(sb,v-.15,INLAY+.004),off(sb,v+.15,INLAY+.004),off(sa,v+.15,INLAY+.004),under);}
   // two half-barriers on opposite corners (each closes the road's right half for traffic toward the track): post, light head, raised arm
-  for(const [s,v] of [[sa-.7,-2.9],[sb+.7,2.9]] as const){const q=off(s,v,0),y=q[1],pc=soup(C.white,z);pc.box(q[0],y+.8,q[2],tx,tz,.09,.09,.8);
+  for(const [s,v] of [[sb+.7,-2.9],[sa-.7,2.9]] as const)/* west post at the crossing's south end (the Stadium platform's ramp comes down at its north end), east post at the north end */{const q=off(s,v,0),y=q[1],pc=soup(C.white,z);pc.box(q[0],y+.8,q[2],tx,tz,.09,.09,.8);
    soup(C.cap,z).box(q[0],y+1.75,q[2],tx,tz,.06,.42,.16);for(const dv of [-.28,.28]){const l=off(s,v+dv,0);soup(C.red,z).box(l[0]-p.tz*.08*Math.sign(v),y+1.75,l[2]+p.tx*.08*Math.sign(v),tx,tz,.07,.07,.07);}
    const arm=off(s,v+(v<0?.25:-.25),0);soup(C.red,z).box(arm[0],y+1.0+1.6,arm[2],tx,tz,.045,.045,1.6);soup(C.white,z).box(arm[0],y+1.0+2.2,arm[2],tx,tz,.05,.05,.32);
    collideO(q[0],q[2],tx,tz,.2,.2,'gate-post');}
   t.surfaceAreas.push({kind:'path',x:p.x,z:p.z,w:4,d:SHUTTLE_XING.width});}
  // ---- hedges between the track and the footpath (park stretches; 6 m pieces, gaps mid-way) ----
- const HEDGE=[[-165,-130],[-120,-82],[-26,18],[26,54]] as const;
- for(const [za,zb] of HEDGE)for(let zz=za;zz+6<=zb+1e-6;zz+=6.5){const s=(shuttleSAtZ(zz)+shuttleSAtZ(zz+6))/2,p=shuttleAt(s),q=off(s,3.5,0);soup(C.hedge,p.z).box(q[0],q[1]+.38,q[2],p.tx,p.tz,3,.28,.4);collideO(q[0],q[2],p.tx,p.tz,3,.3,'hedge');}
- // ---- the soups -> meshes (out of the shadow pass, painted, keyed to the line's cell column) ----
+ const HEDGE=[[-165,-130],[-120,-82],[-26,18]] as const;/* none by the pond (the walk round the buffer stays open) */
+ for(const [za,zb] of HEDGE)for(let zz=za;zz+6<=zb+1e-6;zz+=6.5){const s=(shuttleSAtZ(zz)+shuttleSAtZ(zz+6))/2,p=shuttleAt(s),q=off(s,3.5,0);soup(C.hedge,p.z).sides(q[0],q[1]+.38,q[2],p.tx,p.tz,3,.28,.4);collideO(q[0],q[2],p.tx,p.tz,3,.3,'hedge');}
+ // ---- the soups -> meshes (painted, keyed to the line's cell column) ----
  soups.forEach((sp,k)=>{const [paint,cell]=[k.slice(0,k.indexOf('|')),k.slice(k.indexOf('|')+1)];const cz=(+cell.split(':')[1]+.5)*50,cx=-103,geo=sp.geometry(cx,cz);if(!geo)return;
   const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;void m;});
- for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;m.castShadow=false;m.userData.paintNoShadow=true;m.userData.batchCell=shuttleCell(top.position.z);st.meshes++;
+ for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;/* put()'s own shadow flag, as the Island Line's pieces: they join the park cells' existing batches (+0 draws; a no-shadow piece made a batch of its own in 5 cells: Node A/B +6) */m.userData.batchCell=shuttleCell(top.position.z);st.meshes++;
   const gm=m.geometry,tr=(gm.index?gm.index.count:gm.getAttribute('position').count)/3;st.triangles+=tr;const key=m.userData.shuttle?'line':'lamps';st.tris[key]=(st.tris[key]??0)+tr;});}
  (town.userData as {shuttle?:ShuttleStats}).shuttle=st;
  return st;

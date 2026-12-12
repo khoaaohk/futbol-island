@@ -125,8 +125,8 @@ export type Trail={id:string;curve:Curve;from:TrailEnd;to:TrailEnd};
 // cubic Bézier that leaves the ring (on a straight side) or the plaza edge square to it, so the join is tangent-smooth.
 // Nov 13 2026 (owner: "extend the beach south of that to make room for the pond"): the south coast moved out ~20 m here, so the
 // south-east and south-west trails run on further to reach the new sand.
-const T_SOUTH_EAST:Curve=S2W?[[-106,STADIUM_PLAZA.maxZ-.5],[-106,30],[-100,78],[-99,128]]/* stadium-plaza: from the moved plaza's south edge */:[[-106,-8.5],[-106,40],[-100,78],[-99,128]];
-const SPUR_T=.69,spurStart=bezier(T_SOUTH_EAST,SPUR_T);
+const T_SOUTH_EAST:Curve=S2W?S2W.SHUTTLE_FOOT_S/* stadium-shuttle: the Stadium Shuttle's track took the trail's line (stadium2/shuttleLine.ts): the trail is the footpath 6.5 m east of it, from the plaza's south edge */:[[-106,-8.5],[-106,40],[-100,78],[-99,128]];
+const SPUR_T=.69,spurStart:P=S2W?S2W.SHUTTLE_POND_SPUR/* stadium-shuttle: past the south buffer */:bezier(T_SOUTH_EAST,SPUR_T);
 /** Where the pond walk meets the rim, on the pond's east side at z 86. Nov 13 2026 (owner: "the pathway is overlapping into the
  *  pond"): it used to end half way across the rim, so its round end (the map's line cap, the walk mask, the surface boxes) poked
  *  ~1.2 m past the rim into the shallows. It now ends a trail half-width out from the water's edge, at the rim's outer edge (the bank curves in a little either side, hence +10 cm): the
@@ -145,7 +145,7 @@ export const PARK_TRAILS:readonly Trail[]=[
  // lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves West station 98 m west (stadium2Land.ts): the trail runs from the ring
  // walk over the wider terrace to the new station stair's top (S2_STAIR_Z, x -383), not to the old beach (now inland).
  {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach',...S2W&&S2W.S2_WEST_TRAIL}/* stadium-merge2: lag_stadium2's west trail = stadium2Land S2_WEST_TRAIL */,
- {id:'north-east',curve:S2W?[[-106,STADIUM_PLAZA.minZ+.5],[-106,-115],[-100,-150],[-99,-193]]/* stadium-plaza */:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
+ {id:'north-east',curve:S2W?S2W.SHUTTLE_FOOT_N/* stadium-shuttle: the footpath east of the track */:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
  {id:'south-east',curve:T_SOUTH_EAST,from:'plaza',to:'beach'},
  // The pond walk: off the south-east trail to the pond's east rim (its benches and sign).
  // paths-junctions (Nov 27 2026): the pond stair (westElevation.ts WEST_STAIRS 'pond', x -182, from the ring walk at z 63.5) came down onto
@@ -153,6 +153,7 @@ export const PARK_TRAILS:readonly Trail[]=[
  {id:'pond-stair',curve:POND_STAIR_WALK,from:'stair',to:'pond'},
  // stadium-plaza (lag_stadium2): the apron moved 23.5 m north with the axis, so a short walk joins its south edge to the pond stair's top.
  ...(S2W?[{id:'pond-stair-top',curve:[[-182,BOWL_APRON.z+BOWL_APRON.d/2-2],[-182,52],[-182,58],[-182,63.5]] as Curve,from:'ring' as TrailEnd,to:'stair' as TrailEnd}]:[]),
+ ...(S2W?[{id:'south-east-beach',curve:S2W.SHUTTLE_FOOT_BEACH,from:'trail' as TrailEnd,to:'beach' as TrailEnd}]:[])/* stadium-shuttle: the footpath back onto the old trail's line, the Island Line crossing and the beach */,
  {id:'pond',curve:[spurStart,[spurStart[0]-5,spurStart[1]],[POND_WALK_END.x+POND_WALK_IN.x*5,POND_WALK_END.z+POND_WALK_IN.z*5],[POND_WALK_END.x,POND_WALK_END.z]],from:'trail',to:'pond'},
 ];
 /** The trails' curves (the older name; the map and tests read either). */
