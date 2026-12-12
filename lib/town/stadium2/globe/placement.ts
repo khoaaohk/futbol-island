@@ -14,9 +14,13 @@ import {SHUTTLE} from '../shuttleLine';
  *  the shuttle road's edge; `perim`: the perimeter walk's width round the bowl; sphere = `sphereK` x the rim height, its top level with
  *  the rim; plinth = `plinthK` x the sphere's radius (capped), narrowed (the ball overhangs its stand) when the plaza is too tight. */
 export const GLOBE_RULES={walk:5,axis:14,road:14,roadHalf:3,perim:5.5,sphereK:.4,plinthK:1.3,plinthMax:14,plinthMin:.75,
- kioskOut:3.6,keepOut:5.5,step:1} as const;
+ kioskOut:3.6,keepOut:5.5,step:1,
+ /** polish2-P3 (owner, Dec 12: "remove the gold ring around the globe and also the gold bottom. just have the globe float and rotating"):
+  *  the sphere FLOATS over the pool (its water at `waterY` over the ground), `gap` m of air under it, its top still level with the rim;
+  *  the plinth keeps the size `sphereK` gives (so the plaza's layout does not move) */
+ waterY:1.06,gap:3} as const;
 export type GlobePlace={x:number;z:number;/** ground (world y) */y:number;/** sphere radius / centre height over the ground / top */r:number;cy:number;top:number;
- /** plinth radius, the hedge ring on its step, the pool */R:number;rim:number;/** the meridian arc's radius */arc:number;
+ /** plinth radius, the hedge ring on its step, the pool */R:number;rim:number;/** the air between the pool's water and the sphere's underside (m) */gap:number;
  /** kiosks (world x / z, yaw: the face looks out from the globe) */kiosks:{x:number;z:number;yaw:number;stat:GlobeStatId}[];
  /** nothing else (trees, lamps, benches, planters) inside this radius */keep:number;/** the slack the search found (m over every rule) */slack:number;
  /** framing trees just outside the keep ring */frame:{x:number;z:number}[]};
@@ -44,12 +48,12 @@ export function globeSlack(x:number,z:number,R:number){const G=GLOBE_RULES,f=s2F
 let memo:{P:unknown;g:GlobePlace}|null=null;
 /** THE place (memoised per layout parameter set: s2Configure re-bases it). */
 export function globePlace():GlobePlace{const P=s2Params();if(memo&&memo.P===P)return memo.g;const g=place0();memo={P,g};return g;}
-function place0():GlobePlace{const G=GLOBE_RULES,P=s2Params(),A=BOWL_APRON,rimH=P.outer.top,r=+(rimH*G.sphereK).toFixed(2),R0=Math.min(G.plinthMax,r*G.plinthK);
+function place0():GlobePlace{const G=GLOBE_RULES,P=s2Params(),A=BOWL_APRON,rimH=P.outer.top,r0=rimH*G.sphereK,r=+((rimH-G.waterY-G.gap)/2).toFixed(2),R0=Math.min(G.plinthMax,r0*G.plinthK);
  // 1 m grid over the apron's north half: the point with the most slack for the full plinth (the "centre of the open paving")
  let best={x:0,z:0,s:-Infinity};for(let x=Math.ceil(A.x-A.w/2);x<=A.x+A.w/2;x+=4)for(let z=Math.ceil(A.z-A.d/2);z<PLAZA_AXIS_Z;z+=4){const s=globeSlack(x,z,R0);if(s>best.s)best={x,z,s};}
  {const c=best;for(let x=c.x-4;x<=c.x+4;x+=G.step)for(let z=c.z-4;z<=c.z+4;z+=G.step){const s=globeSlack(x,z,R0);if(s>best.s)best={x,z,s};}}/* a 4 m pass, then 1 m round its best */
  // too tight: keep the sphere's height, narrow the plinth (never under plinthMin x the sphere: the ball overhangs its stand)
- const R=best.s>=0?R0:Math.max(r*G.plinthMin,R0+best.s);
+ const R=best.s>=0?R0:Math.max(r0*G.plinthMin,R0+best.s);
  const x=best.x,z=best.z,y=P.baseY,cy=rimH-r;
  // kiosks: on the ring just off the plinth, facing out, spread round the side people arrive from (south / east: the plaza), none on
  // the side against the facade (west) or the apron's edge (north)
@@ -57,7 +61,7 @@ function place0():GlobePlace{const G=GLOBE_RULES,P=s2Params(),A=BOWL_APRON,rimH=
  const kiosks=GLOBE_KIOSK_STATS.map((stat,i)=>{const a=angs[i];return {x:+(x+Math.cos(a)*kr).toFixed(2),z:+(z+Math.sin(a)*kr).toFixed(2),yaw:-a+Math.PI/2,stat};});
  const keep=R+G.keepOut+1.5,frame:{x:number;z:number}[]=[];
  for(let k=0;k<9;k++){const a=Math.PI*(1.05+k*.11)/1;/* the north-west -> north-east arc behind the globe (seen from the plaza) */const fr=keep+3;frame.push({x:+(x+Math.cos(a)*fr).toFixed(2),z:+(z+Math.sin(a)*fr).toFixed(2)});}
- return {x,z,y,r,cy,top:rimH,R:+R.toFixed(2),rim:+(R-1.4).toFixed(2),arc:+(r+1.1).toFixed(2),kiosks,keep:+keep.toFixed(2),slack:+best.s.toFixed(2),frame};}
+ return {x,z,y,r,cy,top:rimH,R:+R.toFixed(2),rim:+(R-1.4).toFixed(2),gap:+(cy-r-G.waterY).toFixed(2),kiosks,keep:+keep.toFixed(2),slack:+best.s.toFixed(2),frame};}
 
 /** Inside the globe's keep ring (props, trees, lamps: landscapeBuild free()). */
 export function inGlobeKeep(x:number,z:number,r=0){const g=globePlace();return Math.hypot(x-g.x,z-g.z)<g.keep+r;}

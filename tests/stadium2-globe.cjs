@@ -25,9 +25,14 @@ ok(`place: (${G.x}, ${G.z}) in the north half, plinth R ${G.R} m, slack ${G.slac
  let road=Infinity;const T=SH.SHUTTLE;for(let i=0;i<=T.n;i++)road=Math.min(road,Math.hypot(G.x-T.x[i],G.z-T.z[i]));assert.ok(road-3>=G.R+14,'shuttle road '+road);
  for(let a=0;a<64;a++){const x=G.x+Math.cos(a/64*6.283)*(G.R+5),z=G.z+Math.sin(a/64*6.283)*(G.R+5);assert.ok(WP.onApron(x,z,0),'walk room off the apron at '+a);}});
 ok(`size: sphere r ${G.r} (diameter ${(2*G.r).toFixed(1)} m), centre ${G.cy.toFixed(2)} m up, top = the rim (${P.outer.top} m); follows a 3.5 m taller bowl`,()=>{
- assert.ok(Math.abs(G.cy+G.r-P.outer.top)<1e-6);assert.ok(G.arc>G.r);
+ assert.ok(Math.abs(G.cy+G.r-P.outer.top)<1e-6);
+ /* polish2-P3 (owner: "remove the gold ring ... and also the gold bottom. just have the globe float"): 2.5-3.5 m of air between the pool's
+    water and the sphere, the sphere inside the pool's rim (nothing under it to walk into: the plinth's collider is the whole drum), and no
+    stand / cup / meridian ring in the plinth build (a dark disc on the water under it instead) */
+ const W=PL.GLOBE_RULES.waterY;assert.ok(G.cy-G.r-W>=2.5-1e-6&&G.cy-G.r-W<=3.5+1e-6,'air gap '+(G.cy-G.r-W));assert.ok(Math.abs(G.gap-(G.cy-G.r-W))<.01);assert.ok(G.r<G.R-1.5,'over the pool');
+ {const B=src('lib/town/stadium2/landscapeBuild.ts'),pl=B.slice(B.indexOf('function globePlinth'),B.indexOf('collide({x,z,w:2*R'));assert.ok(!/TorusGeometry\(G\.arc|#c9a14a|colH/.test(pl),'no stand / meridian');assert.ok(/CircleGeometry\(G\.r\*\.82/.test(pl),'the shadow disc');}
  L.s2Configure({outer:{...P.outer,top:P.outer.top+3.5}});const H=PL.globePlace();L.s2Configure(null);
- assert.ok(Math.abs(H.cy+H.r-P.outer.top-3.5)<1e-6,'top follows');assert.ok(G.r>10&&G.r<10.7,'~21 m sphere (the taller bowl is merged: stadium2-open): '+G.r);assert.ok(H.r>G.r,'grows with a taller bowl: '+H.r);assert.ok(H.slack>=0||H.R>=H.r*.75,'still fits: '+H.slack);
+ assert.ok(Math.abs(H.cy+H.r-P.outer.top-3.5)<1e-6,'top follows');assert.ok(G.r>10.5&&G.r<11.5,'~22 m floating sphere (polish2-P3: top at the rim, 3 m over the water): '+G.r);assert.ok(H.r>G.r,'grows with a taller bowl: '+H.r);assert.ok(H.slack>=0||H.R>=H.r*.75,'still fits: '+H.slack);
  console.log('     taller bowl: r '+H.r+' R '+H.R+' slack '+H.slack+' at ('+H.x+', '+H.z+')');});
 ok('kiosks: 5 (players / countries / games / minutes / cards), on the apron, off the plinth, inside the keep ring; framing trees outside it',()=>{
  assert.deepEqual([...G.kiosks.map(k=>k.stat)],['players','countries','games','minutes','cards']);
@@ -69,6 +74,12 @@ ok('lazy (build): no first-load chunk of / , /play or /marketing carries globe c
   const t=fs.readFileSync(path.join(dir,f),'utf8');assert.ok(!/s2-globe-sphere|s2globe|data-s2globe-go|FUTBOL ISLAND  /.test(t),'globe code in '+f);}
  console.log('     first-load chunks checked: '+seen.size);});
 // ---- privacy ----
+ok('polish2-P3 where players come from: every arc flies to the island marker, pings in the points program, sample data only on a local host and marked',()=>{
+ assert.ok(/I\.lon\*rad,I\.lat\*rad\);Q\.push\(s,side,kind,sd\)/.test(GS),'arcs end at GLOBE_ISLAND');assert.ok(/places\.length=Math\.min\(places\.length,299\)/.test(GS),'<= 299 places + the marker');
+ assert.ok(/fract\(sin\(floor\(cyc\)/.test(GS),'pings by the time uniform');assert.ok(/if\(globeSampleAllowed\(location\.hostname\)\)/.test(GS),'sample gated');
+ const D=load('lib/town/stadium2/globe/globeData.ts');assert.ok(D.globeSampleAllowed('127.0.0.1')&&!D.globeSampleAllowed('futbolisland.app')&&!D.globeSampleAllowed('www.futbolisland.app'));
+ assert.ok(D.GLOBE_SAMPLE.places.length>=30&&D.GLOBE_SAMPLE.places.length<=60);const top=D.globeTopCountries(D.GLOBE_SAMPLE);assert.equal(top[0].code,'US');assert.ok(top.every(c=>c.n%5===0));
+ assert.ok(/Sample data/.test(src('components/stadium2/GlobeHud.tsx')),'the panel says Sample data');});
 ok('privacy: thresholds (>= 5), counts rounded down to 5s, whole degrees, regions fold into their country, <= 300 places, no ids / days / names',()=>{
  const row=(day,o)=>({day,visitors:o.v||0,areaMs:{island:600000,paths:999999},counts:{'gp:p_snake':3,'lm:7v7_join':2,'en:card_gashapon':4,'en:cardtier_gold':50,'fi:land':6,'lm:7v7_goal_for':7,'st:view':9},dims:{country:o.c,region:o.r},
   visitorHash:'abc',playerId:'p-123',sessions:[{id:'x'}]});

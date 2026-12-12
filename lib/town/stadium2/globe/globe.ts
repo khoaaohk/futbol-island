@@ -2,7 +2,7 @@
 // a stadium-tall turning globe on the north plaza that shows where Futbol Island is played (aggregate places only: globeData.ts).
 // Our own design in the island's comic palette: a dark ocean with bright flat continents, two bold FUTBOL ISLAND wordmark bands and
 // three thin ticker bands of gold pills carrying the live totals, sparkling points where players are (count-sized), glowing arcs
-// flying between places and a few looping high over the top, a soft rim light; the plinth, pool, hedge ring, stand, meridian arc and
+// flying between places and a few looping high over the top, a soft rim light; the plinth, pool, hedge ring (polish2-P3: no stand or meridian: the sphere floats) arc and
 // kiosk bodies are baked with the plaza (landscapeBuild.ts). COST (the owner's budget): 4 draws (sphere, points + arcs, the plinth's
 // scrolling rim band, the kiosk screens), 2 new programs (the sphere, the points + arcs; the band / screens reuse a linked island
 // material), ONE 1024 x 512 canvas texture (continents / wordmark / tickers in the R / G / B channels of its top half, the rim band
@@ -10,7 +10,7 @@
 // per frame only while within range (a few uniforms + two rotations); beyond FAR nothing is drawn or updated.
 import * as T from 'three';
 import {globePlace,type GlobeStatId} from './placement';
-import {cleanSnapshot,fmtStat,type GlobeSnapshot} from './globeData';
+import {cleanSnapshot,fmtStat,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
 import {LAND,WATER} from './landMask';
 import {globePanel} from './globePanelState';
 import {linkedTexturedMaterial,type StoreFrontsUpdate} from '../storeFronts';
@@ -20,17 +20,17 @@ import {COMIC_DUSK} from '../../../graphics/machineNightGlow';
 export const GLOBE_FOCUS_KEY='s2globe';
 /** draw ranges (m from the camera): everything / the sphere alone (a far stand-in) / nothing */
 export const GLOBE_RANGE={near:150,far:520,reach:3.4,turnS:75,rimTurnS:260,/** one stats request per session: refreshed at most this often (ms) */refreshMs:600_000} as const;
+/** polish2-P3: the floating sphere's gentle bob (m up / down, period s) */
+export const GLOBE_BOB={m:.25,s:10} as const;
 export const GLOBE_ATLAS={w:1024,h:512,card:{y:320,h:192,w:204}} as const;
 /** sphere bands: [centre v, half height, kind (0 wordmark, 1..3 ticker strip), repeats round, scroll direction] */
 /*  polish2-P3 (owner: "a globe almost covered in huge wordmark lettering"): THREE wordmark bands 0.15 tall (were two at 0.10: letters 1.5 x)
     with the three ticker strips between them 0.068 tall (were 0.044): far less plain ocean; the shader's band calls are generated from this */
 const BANDS:readonly (readonly [number,number,number,number,number])[]=[[.885,.034,2,1,1],[.755,.075,0,2,-1],[.615,.034,1,3,1],[.5,.075,0,2,1],[.385,.034,3,1,-1],[.245,.075,0,2,-1]];
-/** polish2-P3: a built-in spread of 40 football cities (whole degrees; DECORATION, not player data): the sparkle tops up to SPARKLE_MIN
- *  points from it when the live list is short / empty, and the arcs fly between it and the busiest places, spread round the sphere */
-const SPREAD:readonly (readonly [number,number])[]=[[51,0],[40,-4],[41,2],[45,9],[48,2],[52,13],[53,-2],[38,-9],[52,5],[41,29],[55,37],[50,14],[60,25],[59,18],
- [-23,-43],[-35,-58],[-34,-71],[-12,-77],[5,-74],[19,-99],[34,-118],[40,-74],[43,-79],[25,-80],[47,-122],[30,31],[6,3],[-26,28],[34,-7],[-1,37],
- [36,140],[37,127],[31,121],[35,51],[25,55],[19,73],[13,101],[-6,107],[-34,151],[-37,175]];
-export const SPARKLE_MIN=60;
+/** polish2-P3 (owner: "the effects to show where the players are coming from"): every arc flies FROM a players' place TO the island's
+ *  marker, a small bright island with a star in open ocean (mid-Atlantic, between the Americas and Europe / Africa, where most arcs are
+ *  short and stay on the visible face together); it pulses as arcs land */
+export const GLOBE_ISLAND={lat:22,lon:-38} as const;
 const C={ocean:'#173a5a',land:'#56dc92',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
 const SEG={w:56,h:36,arc:32} as const;
 /** at most 24 arcs at once (the owner's cost limit): 20 between places + 4 high loops, all in ONE buffer */
@@ -47,12 +47,15 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  let group:T.Group|null=null,sphere:T.Mesh|null=null,glow:T.Mesh|null=null,rim:T.Mesh|null=null,screens:T.Mesh|null=null;
  let step=0,raf=0,gone=false,tries=0,timer:ReturnType<typeof setTimeout>|0=0,cam:T.Camera|null=null,shown=false,compiling=false;
  let data:GlobeSnapshot|null=null,painted:GlobeSnapshot|null=null,built:GlobeSnapshot|null=null,goEl:HTMLButtonElement|null=null,near:typeof G.kiosks[number]|null=null;
- let forceHide=false;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'};
+ let forceHide=false;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'|'sample'};
  const font=(px:number)=>`800 ${px}px ${getComputedStyle(document.body).getPropertyValue('--font-body').trim()||'Arial'}, Arial, sans-serif`;
  const uni={uMap:{value:null as T.Texture|null},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uFade:{value:0},uR:{value:G.r}};
  // ---- data: the live endpoint (CDN cached), else the bundled snapshot; repaint the tickers / cards + rebuild the points when it lands
  const load=async()=>{const have=globePanel.data();if(performance.now()-lastFetch<GLOBE_RANGE.refreshMs){if(have){data=have;stats.source=globePanel.source()??'';}return;}lastFetch=performance.now();/* one ask per 10 min, answered or not */for(const [url,from] of [['/api/globe','live'],['/globe/fallback.json','saved']] as const){try{const r=await fetch(url,{cache:'default'});if(!r.ok)continue;
-   const s=cleanSnapshot(await r.json());if(s&&s.totals.days>0){data=s;stats.source=from;globePanel.setData(s,from);return;}}catch{/* next */}}};
+   const s=cleanSnapshot(await r.json());if(s&&s.totals.days>0){data=s;stats.source=from;globePanel.setData(s,from);return;}}catch{/* next */}}
+   /* polish2-P3: nothing real (a local build: the endpoint answers 503, the fallback is empty): the SAMPLE set, on a local host ONLY (the
+      live site never shows it: there no data = no points and "…" in the pills) */
+   if(globeSampleAllowed(location.hostname)){data=GLOBE_SAMPLE;stats.source='sample';globePanel.setData(GLOBE_SAMPLE,'sample');}};
  void load();
  // ---- the atlas -----------------------------------------------------------------------------------------------------------------
  const ll=(lon:number,lat:number):[number,number]=>[(lon+180)/360*A.w,(90-lat)/180*256];
@@ -61,6 +64,8 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   g.globalCompositeOperation='lighter';g.fillStyle='#ff0000';for(const r of LAND){ring(r);g.fill();}
   g.globalCompositeOperation='source-over';/* water back over the land: clear only the red */
   for(const r of WATER){g.save();ring(r);g.clip();g.fillStyle='#000';g.fillRect(0,0,A.w,256);g.restore();}
+  // polish2-P3: the island's marker as land (a small island + a star round it) at GLOBE_ISLAND
+  {const [ix,iy]=ll(GLOBE_ISLAND.lon,GLOBE_ISLAND.lat);g.fillStyle='#ff0000';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?5:12;g.lineTo(ix+Math.cos(a)*rr*1.3,iy+Math.sin(a)*rr);}g.closePath();g.fill();}
   // the wordmark (green, rows 0..127): FUTBOL ISLAND + a star, repeated to fill the strip exactly (the shader repeats it round the band)
   g.globalCompositeOperation='lighter';g.fillStyle='#00ff00';g.textBaseline='middle';g.textAlign='left';
   const word='FUTBOL ISLAND',sep='  ★  ';let px=104;g.font=font(px);const unit=()=>g.measureText(word+sep).width;let n=Math.max(1,Math.floor(A.w/unit()));
@@ -91,21 +96,23 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  function rimGeo(){const h=.66,c=new T.CylinderGeometry(G.R+.02,G.R+.02,h,128,1,true),uv=c.getAttribute('uv') as T.BufferAttribute,n=Math.max(1,Math.round(2*Math.PI*G.R/(h*16)));
   for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*n,.375+uv.getY(j)*.125);return c;}
  /** points + arcs: one batch of camera-facing quads / ribbons whose shape and motion live in the shader (glow program) */
- function glowGeo(s:GlobeSnapshot|null){const live=(s?.places??[]).slice(0,300),P:number[]=[],Q:number[]=[],W:number[]=[],idx:number[]=[];let v=0;
-  type Pl={lat:number;lon:number;n:number};const liveMax=Math.max(1,...live.map(p=>p.n)),spread:Pl[]=SPREAD.map(([lat,lon],i)=>({lat,lon,n:liveMax*(.3+.25*((i*7)%5)/4)}));
-  /* the sparkle never drops under SPARKLE_MIN points: the spread fills the gap (a second, nudged copy when 40 are not enough) */
-  const places:Pl[]=[...live];for(let i=0;places.length<Math.min(300,SPARKLE_MIN);i++){const b=spread[i%spread.length],k=Math.floor(i/spread.length);places.push(k?{lat:b.lat+3*k,lon:b.lon+5*k,n:b.n*.6}:b);}
+ function glowGeo(s:GlobeSnapshot|null){const places=(s?.places??[]).slice(0,300),P:number[]=[],Q:number[]=[],W:number[]=[],idx:number[]=[];let v=0;
+  places.length=Math.min(places.length,299);/* + the island's marker: <= 300 points */
   const rad=Math.PI/180,max=Math.max(1,...places.map(p=>p.n));let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
-  for(const p of places){const k=Math.sqrt(p.n/max),sd=rnd();for(const [cx,cy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(p.lon*rad,p.lat*rad,0,0);Q.push(cx,cy,0,sd);W.push(.45+1.05*k,.6+.4*k);}/* polish2-P3: bigger, brighter points (were .32 + .9k / .45 + .55k) */
-   idx.push(v,v+1,v+2,v,v+2,v+3);v+=4;}
-  /* polish2-P3 (owner: "arcs flying all over"; they clumped in one spot): the pool = the busiest 24 places + the spread, in longitude
-     order; arc k leaves from the k-th of 20 evenly spaced pool slots for a place a quarter to half the pool further round */
-  const top=[...live.slice(0,24),...spread].sort((a,b)=>a.lon-b.lon);if(top.length>=2){let slot=0;const pick=()=>top[Math.floor((slot++)*top.length/ARCS.pairs)%top.length];
-   const arc=(a:typeof top[number],b:typeof top[number],lift:number,kind:number)=>{const sd=rnd();for(let i=0;i<=SEG.arc;i++){const s=i/SEG.arc;for(const side of [-1,1]){P.push(a.lon*rad,a.lat*rad,b.lon*rad,b.lat*rad);Q.push(s,side,kind,sd);W.push(lift,1);}
+  const quad=(lon:number,lat:number,kind:number,sd:number,size:number,gain:number)=>{for(const [cx,cy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(lon*rad,lat*rad,0,0);Q.push(cx,cy,kind,sd);W.push(size,gain);}idx.push(v,v+1,v+2,v,v+2,v+3);v+=4;};
+  /* the places: size + brightness by player count (aW), a twinkle and now and then a PING ripple (the shader picks which, by time and the
+     count: GLOW_VS); polish2-P3: bigger, brighter (were .32 + .9k / .45 + .55k) */
+  for(const p of places){const k=Math.sqrt(p.n/max);quad(p.lon,p.lat,0,rnd(),.45+1.05*k,.6+.4*k);}
+  if(places.length)quad(GLOBE_ISLAND.lon,GLOBE_ISLAND.lat,3,.5,1.5,1);
+  /* the arcs: players coming TO the island. Origins spread round the sphere and weighted by count: the busiest place in each of 20
+     longitude buckets of 18 degrees first, then the next busiest places anywhere; 4 high loops from the very busiest */
+  if(places.length){const from:typeof places=[],used=new Set<number>();
+   for(let b=0;b<ARCS.pairs;b++){let bi=-1;places.forEach((p,i)=>{if(used.has(i))return;const k=Math.floor((p.lon+180)/360*ARCS.pairs)%ARCS.pairs;if(k===b&&(bi<0||p.n>places[bi].n))bi=i;});if(bi>=0){used.add(bi);from.push(places[bi]);}}
+   for(let i=0;i<places.length&&from.length<ARCS.pairs;i++)if(!used.has(i)){used.add(i);from.push(places[i]);}
+   const I=GLOBE_ISLAND,arc=(a:{lat:number;lon:number},lift:number,kind:number)=>{const sd=rnd();for(let i=0;i<=SEG.arc;i++){const s=i/SEG.arc;for(const side of [-1,1]){P.push(a.lon*rad,a.lat*rad,I.lon*rad,I.lat*rad);Q.push(s,side,kind,sd);W.push(lift,1);}
      if(i<SEG.arc){const b0=v+i*2;idx.push(b0,b0+1,b0+3,b0,b0+3,b0+2);}}v+=(SEG.arc+1)*2;};
-   for(let k=0;k<ARCS.pairs;k++){const a=pick(),ia=top.indexOf(a),b=top[(ia+Math.floor(top.length*(.25+.25*rnd())))%top.length];if(a===b)continue;
-    const d=Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*rad)*Math.sin(b.lat*rad)+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((a.lon-b.lon)*rad))));arc(a,b,.08+.3*d/Math.PI,1);}
-   for(let k=0;k<ARCS.loops;k++){const a=top[(k*5)%top.length],b=top[(k*5+Math.floor(top.length/2))%top.length];if(a===b)continue;arc(a,b,.55+.25*rnd(),2);}}
+   for(const a of from){const d=Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*rad)*Math.sin(I.lat*rad)+Math.cos(a.lat*rad)*Math.cos(I.lat*rad)*Math.cos((a.lon-I.lon)*rad))));if(d<.02)continue;arc(a,.08+.3*d/Math.PI,1);}
+   for(let k=0;k<ARCS.loops&&k<places.length;k++)arc(places[k],.55+.25*rnd(),2);}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(v*3),3));geo.setAttribute('aP',new T.Float32BufferAttribute(P,4));
   geo.setAttribute('aQ',new T.Float32BufferAttribute(Q,4));geo.setAttribute('aW',new T.Float32BufferAttribute(W,2));geo.setIndex(idx);geo.boundingSphere=new T.Sphere(new T.Vector3(),G.r*1.9);return geo;}
  // ---- materials -------------------------------------------------------------------------------------------------------------------
@@ -150,7 +157,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
     c.hide(el,hidden);}
    if(shown){c.camera.getWorldPosition(camPos);const d=camPos.distanceTo(group!.position),on=d<GLOBE_RANGE.far&&!forceHide;
     group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;glow!.visible=on&&d<GLOBE_RANGE.near&&uni.uFade.value<.3;/* the follow camera inside / behind the ball: no sparkle quads in its face */
-    if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
+    if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
      // the follow camera inside / right behind the ball: screen-door it (the island's see-through rule for what stands between camera and player)
      toC.copy(camPos).sub(group!.position);const inside=toC.length()<G.r+1.5;let between=false;
@@ -189,15 +196,16 @@ const SPHERE_FS=`#include <common>
 uniform sampler2D uMap;uniform float uTime,uNight,uDusk,uFade;uniform vec3 uOcean,uLand,uBandBg,uCream,uGold,uInk,uRim;
 varying vec2 vUv;varying vec3 vN;varying vec3 vV;
 float bandT(float c,float h){return (vUv.y-(c-h))/(2.*h);}
+float LAND;/* polish2-P3: the continents stay legible under the bands (the band's ground thins over land) */
 vec3 word(vec3 base,float c,float h,float k,float dir,float off){float t=bandT(c,h);if(t<0.||t>1.)return base;
- float g=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.006+off,1.-(1.-t)*.25)).g;vec3 bg=mix(base,uBandBg,.62);vec3 col=mix(bg,uCream*(1.+.6*uNight),smoothstep(.25,.6,g));
+ float g=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.006+off,1.-(1.-t)*.25)).g;vec3 bg=mix(base,uBandBg,mix(.62,.28,LAND));vec3 col=mix(bg,uCream*(1.+.6*uNight),smoothstep(.25,.6,g));
  return (t<.04||t>.96)?uGold:col;}
 vec3 tick(vec3 base,float c,float h,float k,float dir,float row){float t=bandT(c,h);if(t<0.||t>1.)return base;
- float b=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.004,1.-(row+(1.-t))*.125)).b;vec3 col=mix(base,uBandBg,.5);col=mix(col,uGold,smoothstep(.06,.16,b));return mix(col,uInk,smoothstep(.45,.85,b));}
+ float b=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.004,1.-(row+(1.-t))*.125)).b;vec3 col=mix(base,uBandBg,mix(.5,.22,LAND));col=mix(col,uGold,smoothstep(.06,.16,b));return mix(col,uInk,smoothstep(.45,.85,b));}
 void main(){
  if(uFade>0.){float th=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(th<uFade)discard;}
  float land=smoothstep(.3,.7,texture2D(uMap,vec2(vUv.x,.5+.5*vUv.y)).r);
- vec3 col=mix(uOcean,uLand,land);
+ LAND=land;vec3 col=mix(uOcean,uLand,land);
  ${bandCalls()}
  vec3 N=normalize(vN),V=normalize(vV);float sun=.74+.26*max(dot(N,normalize(vec3(.35,.8,.45))),0.);
  float light=1.-.22*uDusk-.4*uNight;col*=sun*light;
@@ -210,20 +218,25 @@ void main(){
 // points (kind 0: a sparkle quad on the surface, aQ.xy its corner) and arcs (kind 1: great circle lifted by aW.x, 2: a high loop):
 // ribbons built in view space so they stay ~3 px wide at any distance (polish2-P3: was ~1.5); a head runs along each arc with a fading trail
 const GLOW_VS=`uniform float uR,uTime,uNight,uDusk;attribute vec4 aP;attribute vec4 aQ;attribute vec2 aW;
-varying vec2 vC;varying float vA;varying float vK;
+varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
 vec3 dirOf(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),-cos(lat)*sin(lon));}
 vec3 arcAt(vec3 a,vec3 b,float s,float lift){float d=acos(clamp(dot(a,b),-1.,1.));vec3 p=d<1e-3?mix(a,b,s):(sin((1.-s)*d)*a+sin(s*d)*b)/sin(d);return normalize(p)*uR*(1.+lift*sin(3.14159265*s));}
 void main(){float kind=aQ.z,seed=aQ.w;vK=kind;vec3 a=dirOf(aP.x,aP.y);
- if(kind<.5){float tw=.6+.4*sin(uTime*(2.2+seed*2.)+seed*40.);vec4 mv=modelViewMatrix*vec4(a*uR*1.012,1.);float sz=max(aW.x*(.8+.35*tw),(.006+.004*uNight)*-mv.z);
-  mv.xy+=aQ.xy*sz;vC=aQ.xy;vA=aW.y*tw;gl_Position=projectionMatrix*mv;return;}
+ if(kind<.5||kind>2.5){float mk=step(2.5,kind),tw=.6+.4*sin(uTime*(2.2+seed*2.)+seed*40.);
+  /* polish2-P3: a PING now and then (a ring that grows and fades): each place rolls once per ~4.5 s cycle, more often the more players
+     (aW.y); the island's marker (kind 3) pulses all the time */
+  float cyc=uTime*.22+seed*17.,on=(1.-mk)*step(fract(sin(floor(cyc)*12.9898+seed*78.233)*43758.5453),.08+.3*aW.y),grow=1.+2.6*max(on,mk);
+  vec4 mv=modelViewMatrix*vec4(a*uR*1.012,1.);float sz=max(aW.x*(.8+.35*tw),(.006+.004*uNight)*-mv.z)*grow;
+  mv.xy+=aQ.xy*sz;vC=aQ.xy*grow;vG=grow;vP=mk>.5?fract(uTime*.6):on>.5?fract(cyc):-1.;vA=aW.y*mix(tw,1.,mk);gl_Position=projectionMatrix*mv;return;}
  vec3 b=dirOf(aP.z,aP.w);float s=aQ.x;vec4 m0=modelViewMatrix*vec4(arcAt(a,b,s,aW.x),1.),m1=modelViewMatrix*vec4(arcAt(a,b,min(s+.02,1.),aW.x),1.),m2=modelViewMatrix*vec4(arcAt(a,b,max(s-.02,0.),aW.x),1.);
  vec2 dir=normalize(m1.xy-m2.xy+1e-5);float w=max(kind>1.5?.16:.12,.0044*-m0.z);m0.xy+=vec2(-dir.y,dir.x)*aQ.y*w;
- float h=fract(uTime*(kind>1.5?.07:.11)*(.7+.6*seed)+seed)*1.45,L=kind>1.5?.45:.32;float tr=(s<=h&&s>=h-L)?pow((s-(h-L))/L,1.6):0.;
- vC=vec2(0.,aQ.y);vA=.1+.9*tr;gl_Position=projectionMatrix*m0;}`;
-const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop;uniform float uNight,uDusk;varying vec2 vC;varying float vA;varying float vK;
+ float h=fract(uTime*(kind>1.5?.07:.11)*(.7+.6*seed)+seed)*(kind>1.5?1.8:2.8)/* polish2-P3: staggered: ~8 of the 20 in the air at once */,L=kind>1.5?.45:.32;float tr=(s<=h&&s>=h-L)?pow((s-(h-L))/L,1.6):0.;
+ vC=vec2(0.,aQ.y);vA=.1+.9*tr;vP=-1.;vG=1.;gl_Position=projectionMatrix*m0;}`;
+const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop;uniform float uNight,uDusk;varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
 void main(){float boost=1.+2.2*uNight-.25*uDusk;
- if(vK<.5){float d=dot(vC,vC);if(d>1.)discard;float core=exp(-d*7.),star=max(0.,1.-abs(vC.x)*7.)*max(0.,1.-abs(vC.y))+max(0.,1.-abs(vC.y)*7.)*max(0.,1.-abs(vC.x));
-  float a=clamp((core+.55*star)*vA,0.,1.);gl_FragColor=vec4(uPoint*a*boost,a*(.35+.3*uNight));}
+ if(vK<.5||vK>2.5){float r=length(vC);if(r>vG)discard;float d=r*r,core=exp(-d*7.)+.35*exp(-d*1.6)/* bright core + soft halo */,star=max(0.,1.-abs(vC.x)*7.)*max(0.,1.-abs(vC.y))+max(0.,1.-abs(vC.y)*7.)*max(0.,1.-abs(vC.x));
+  float ring=vP<0.?0.:exp(-pow((r-.9-vP*(vG-1.2))*5.,2.))*(1.-vP);
+  float a=clamp((core+.55*star)*vA+.9*ring,0.,1.);gl_FragColor=vec4((vK>2.5?uLoop:uPoint)*a*boost,a*(.35+.3*uNight));}
  else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.);vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*boost,a*(.55+.25*uNight));}
 #include <colorspace_fragment>
 }`;
