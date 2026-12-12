@@ -96,6 +96,17 @@ ok('stadium-fix9 (owner A): rides take the stepped aisles (a bike climbs an uppe
  // and cannot step up a row off an aisle
  r=climb(r.p,h6,[{to:wp(s,9,30),stop:true}],'off-aisle climb');assert.ok(r.maxH<h6+.05,'stepped off-aisle onto '+r.maxH);});
 
+ok('stadium-fix10 (owner A): EVERY lower aisle (all sides), up from the pitch-side walk to row 12 and back down, on foot, bike and scooter; every upper aisle up from the cross aisle on bike and scooter (never a silent wall)',()=>{
+ const lt=L.lowerRowTop(12)-.6;let n=0;
+ for(const s of P.sides)for(const a of ST.lower.aisles[s.id])for(const mode of ['walk','bike','scooter']){const r=climb(wp(s,-3,a),0,[{to:wp(s,12.2,a),stop:true}],s.id+' lower '+a+' '+mode,mode);
+  assert.ok(r.h>lt,s.id+' lower aisle '+a+' '+mode+' up: reached only '+r.h.toFixed(2)+' m');const d=climb(r.p,r.h,[{to:wp(s,-3,a),stop:true}],s.id+' lower '+a+' '+mode+' down',mode);
+  assert.ok(d.h<.05,s.id+' lower aisle '+a+' '+mode+' down: stopped at '+d.h.toFixed(2)+' m');n++;}
+ for(const s of P.sides)for(const a of ST.upper.aisles[s.id])for(const mode of ['bike','scooter']){const r=climb(wp(s,9.4,a),aisleH,[{to:wp(s,15,a),stop:true}],s.id+' upper '+a+' '+mode,mode);
+  assert.ok(r.maxH>aisleH+1,s.id+' upper aisle '+a+' '+mode+': climbed only to '+r.maxH.toFixed(2));n++;}
+ for(const q of L.s2Corners())for(const mode of ['bike','scooter']){const r=climb(cp(q,9.4,0),aisleH,[{to:cp(q,15,0),stop:true}],q.id+' corner aisle '+mode,mode);assert.ok(r.maxH>aisleH+1,q.id+' corner aisle '+mode+': climbed only to '+r.maxH.toFixed(2));
+  const d=climb(r.p,r.h,[{to:cp(q,9.4,0),stop:true}],q.id+' corner aisle down '+mode,mode);assert.ok(d.h<aisleH+.05,q.id+' corner aisle '+mode+' down: stopped at '+d.h.toFixed(2));n++;}
+ console.log('     aisle rides '+n);});
+
 // 3. the flood (the walker's rules + the stands' step rule)
 ok('flood: every seat row reached (no dead ends), no falls, the stands entered only on aisle steps, the rooftop only by a stair head',()=>{
  const grid=(list,cell=4)=>{const g=new Map();for(const o of list){for(let i=Math.floor((o.x-o.w/2-1)/cell);i<=Math.floor((o.x+o.w/2+1)/cell);i++)for(let k=Math.floor((o.z-o.d/2-1)/cell);k<=Math.floor((o.z+o.d/2+1)/cell);k++){const key=i+':'+k;if(!g.has(key))g.set(key,[]);g.get(key).push(o);}}return (x,z)=>g.get(Math.floor(x/cell)+':'+Math.floor(z/cell))??[];};

@@ -62,7 +62,9 @@ function lowerAt(x:number,z:number,o:StandHit){const P=s2Params(),L=P.lower,S=P.
  if(u<0){if(o.aisle){o.kind='step';o.h=S.half;}return o;}
  const i=Math.floor(u/L.rowDepth),f=u/L.rowDepth-i,top=lowerRowTop(i);o.row=i;
  if(o.side&&o.side.passages.some(p=>Math.abs(o.a-p.a)<p.half)||(top<=P.corner.vomCeil+1e-6||lowFrom<P.corner.vomCeil-.3/* stadium-fix9: under the restored rows (the bridge over the corner passage) the floor is the passage's */)&&(o.q?inCornerCorridor(o.q,x,z,P.corner.vomHalf):inTrench(x,z))){o.kind='hole';return o;}
- if(o.aisle&&f>=.5){o.kind='step';o.h=top+S.half;}else{o.kind='row';o.h=top;}return o;}
+ /* stadium-fix10 (owner A: the bike stopped after the lower aisle's first step): an aisle's FRONT half is a tread too (kind 'step', as the
+    upper aisles' are), not a seat row: rides were refused on it (okAt: rides never onto a 'row') */
+ if(o.aisle){o.kind='step';o.h=f>=.5?top+S.half:top;}else{o.kind='row';o.h=top;}return o;}
 
 /** The rooftop strip behind a corner's rear wall the field carries itself (the layout's corner rim canopy starts conservatively). */
 const RIM_STRIP=1.5;

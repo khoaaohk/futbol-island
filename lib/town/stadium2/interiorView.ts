@@ -18,7 +18,7 @@
 // the S2RT global (no import: first-load JS). No allocation per frame; FOV / far restored exactly on leaving.
 import type * as T from 'three';
 import {inS2Skybox,S2_SKYBOX} from './skybox';
-import {s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,cornerAxis as cornerAxisOf,inCornerCorridor,inS2Bowl,type S2Gate,type CornerQ} from './layout';
+import {s2World,s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,cornerAxis as cornerAxisOf,inCornerCorridor,inS2Bowl,type S2Gate,type CornerQ} from './layout';
 
 export const VIEW={OUT:0,STAND:1,RING:2,PASS:3,STAIR:4} as const;
 export type ViewKind=typeof VIEW[keyof typeof VIEW];
@@ -65,6 +65,10 @@ export function outward(x:number,z:number){const lx=x-C0.x,lz=z-C0.z,vx=lx-Math.
  NV.x=vx/l;NV.z=vz/l;return NV;}
 
 /** The zone (VIEW kind * 16 + index: the gate / stair) at a walker's spot; h = the floor's height over the stadium ground (local). */
+/** stadium-fix10: the vomitory slots (ramp + landing, d0..d1 x a0..a1 of each deck side), world rects. */
+const voms=deckSides().flatMap(s=>deckFrame(s).voms.map(v=>{const c=[s2World(s,v.d0,v.a0),s2World(s,v.d1,v.a1)];return {x0:Math.min(c[0].x,c[1].x),x1:Math.max(c[0].x,c[1].x),z0:Math.min(c[0].z,c[1].z),z1:Math.max(c[0].z,c[1].z),u1:v.d1-s.inner};}));
+const vomAt=(x:number,z:number)=>voms.find(v=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3);
+const inVom=(x:number,z:number)=>voms.some(v=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3);
 export function classify(x:number,z:number,h:number):number{
  if(!inS2Bowl(x,z,0)){if(h<3)for(let i=0;i<gates.length;i++){const g=gates[i],o=(x-g.x)*g.outX+(z-g.z)*g.outZ,a=(x-g.x)*g.alongX+(z-g.z)*g.alongZ;
    if(o>-1&&o<LEAD&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
@@ -75,7 +79,7 @@ export function classify(x:number,z:number,h:number):number{
  /* stadium-fix9 (owner F, Dec 11: "shouldn't be able to see through here"): the MID CONCOURSE is a covered space (the upper deck is its
     ceiling, 2.5 m over the floor): the CORRIDOR camera inside it, along the concourse, under the soffit (key RING*16+MID). The stand
     camera sat 10 m back / 9 m up = inside the outer block, which dropped out with the side: sky, trees and lamps through the shell. */
- if(h>=HIGH&&h<MID_TOP){const r=ringAt(x,z);if(!r.q&&Math.abs(x-C0.x)>CX&&r.d>=LB-.2&&r.d<=r.oS+.6)return VIEW.RING*16+MID;}
+ if(h>=HIGH&&h<MID_TOP&&!inVom(x,z)){const r=ringAt(x,z);if(!r.q&&Math.abs(x-C0.x)>CX&&r.d>=LB-.2&&r.d<=r.oS+.6)return VIEW.RING*16+MID;}/* stadium-fix10: a vomitory's ramp + landing keep the stand camera (the corridor camera along the concourse sat inside its landing block) */
  if(h>=HIGH)return VIEW.STAND*16;
  const r=ringAt(x,z),d=r.d,oS=r.oS,q=r.q;
  if(d>-3&&(d>=oS-.2||d<LB))for(let i=0;i<gates.length;i++){const g=gates[i],gq=gateQ[i];
@@ -155,12 +159,14 @@ export function createInteriorView(){
     // keep the camera in the walker's space: round the ring between the lower deck's back and the outer block; across a passage /
     // tunnel inside its walls; over a stair inside its shaft; always under a ceiling at ground level
     if(kind===VIEW.RING){const r=ringAt(cx,cz),lo=LB+.6,hi=r.oS-.6,want=Math.max(lo,Math.min(hi,r.d));if(want!==r.d){const n=outward(cx,cz);cx+=n.x*(want-r.d);cz+=n.z*(want-r.d);}
-     if((key&15)===MID){const lim=E.span-.6;cz=Math.max(C0.z-lim,Math.min(C0.z+lim,cz));cy=Math.min(cy,MID_CEIL);}}/* stadium-fix9: the mid concourse: between its end walls, under the upper deck's soffit */
+     if((key&15)===MID){const lim=E.span-.6;cz=Math.max(C0.z-lim,Math.min(C0.z+lim,cz));cy=Math.min(cy,MID_CEIL);
+      /* stadium-fix10: behind the walker along the concourse, never into a vomitory's ramp / landing: closer behind the walker (in line: it stays in frame) */
+      if(vomAt(cx,cz)&&!vomAt(px,pz)){const x0=cx,z0=cz;for(let t=.1;t<=1.001&&vomAt(cx,cz);t+=.1){cx=x0+(px-x0)*t;cz=z0+(pz-z0)*t;}}}}/* stadium-fix9: the mid concourse: between its end walls, under the upper deck's soffit */
     else if(kind===VIEW.STAND){const r=ringAt(cx,cz);if(r.d>r.oS-.6&&cy<P.baseY+P.outer.top+.5){const n=outward(cx,cz),dd=r.oS-.6-r.d;cx+=n.x*dd;cz+=n.z*dd;}}/* stadium-fix9 (HARD RULE): the stand camera never goes into the outer block (the shell is never seen from inside) */
     else if(kind===VIEW.PASS){const g=gates[key&15],gq=gateQ[key&15],ra=ringAt(cx,cz),half=(gq&&ra.d<LB?P.corner.vomHalf:g.width/2)-.7,
       across=(cx-g.x)*g.alongX+(cz-g.z)*g.alongZ,pa=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ,want=gq&&ra.d<LB?Math.max(-1.2,Math.min(1.2,pa))/* the corner vomitory narrows to ~2.5 m at the pitch: in line with the walker, near its axis */:Math.max(-half,Math.min(half,pa*.5+(across-pa)));
      cx+=g.alongX*(want-across);cz+=g.alongZ*(want-across);}
-    else if(kind===VIEW.STAIR){const s=stairs[key&15];cx=s.xc;cz=Math.min(s.z1-.6,cz);/* over the passage the lintel caps it; into the shaft a ramp (no step) */cy=Math.min(cy,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0));}
+    else if(kind===VIEW.STAIR){const s=stairs[key&15];cx=s.xc;cz=Math.min(s.z1-.6,cz);/* over the passage the lintel caps it; into the shaft a ramp (no step) */cy=Math.min(cy,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0),MID_CEIL);/* stadium-fix10: under the soffit line too: the shaft's bowl-side wall above the concourse opening hid the walker at the stair head */}
     if(h<HIGH&&(kind===VIEW.RING||kind===VIEW.PASS)){const c=Math.min(ceilingAt(cx,cz),ceilingAt(px,pz));if(cy>c-.7)cy=c-.7;}/* under a low bridge the camera comes down to see under it */
     // the clamps above move the target with the zone (a ring's outer face changes depth at a corner, a stair's shaft): the camera eases
     // to it (no jump), and starts there when the view comes in from the follow camera (the blend weight does that ease)
@@ -169,6 +175,10 @@ export function createInteriorView(){
     else{const O=SPRING,c=st.cam,ox=c.x,oz=c.z;cv.x+=(O*O*(cx-c.x)-2*O*cv.x)*d;cv.y+=(O*O*(cy-c.y)-2*O*cv.y)*d;cv.z+=(O*O*(cz-c.z)-2*O*cv.z)*d;c.x+=cv.x*d;c.y+=cv.y*d;c.z+=cv.z*d;
      // never slide in under a ceiling lower than the camera (it comes down first, then moves in: no clipping, no snap)
      if(kind!==VIEW.STAND&&kind!==VIEW.STAIR&&h<HIGH&&c.y>ceilingAt(c.x,c.z)-.6&&!(c.y>ceilingAt(ox,oz)-.6)){c.x=ox;c.z=oz;cv.x=cv.z=0;}
+     // stadium-fix10: easing in to a stair camera from the mid concourse, the camera never crosses the outer block: inside the block it stays in the shaft's footprint
+     if(kind===VIEW.STAIR){const sh=stairs[key&15],xa=Math.min(sh.x0,sh.x1)-.7,xb=Math.max(sh.x0,sh.x1)+.7,ok=(x:number,z:number)=>{const r3=ringAt(x,z);return r3.d<=r3.oS-.6||x>=xa&&x<=xb&&z<=sh.z1-.6;};
+      if(!ok(c.x,c.z)&&ok(ox,oz)){if(ok(c.x,oz)){c.z=oz;cv.z=0;}else if(ok(ox,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}
+      if(c.z>sh.z1-.6){c.z=Math.max(sh.z1-.6,c.z-.15);if(cv.z>0)cv.z=0;}}/* slides along the block's face (no jump); in line with the shaft at <= 4.5 m/s (past its end the block's face hid the walker) */
      // never into the outer block's solid ground floor: slide along it (x alone, z alone, else stay)
      if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
     st.look.x=px+fx*A*near;st.look.y=floorE+LH;st.look.z=pz+fz*A*near;

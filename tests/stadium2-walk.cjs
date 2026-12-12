@@ -180,13 +180,16 @@ ok('decks: the follow camera (portrait 16/23/33, desktop 18/23/30) is never insi
  const hit=(ax,ay,az,bx,by,bz,b)=>{let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-b.d/2],hi=[b.x+b.w/2,b.y1,b.z+b.d/2],A=[ax,ay,az],Dv=[bx-ax,by-ay,bz-az];
   for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],w=(hi[k]-A[k])/Dv[k];if(u>w)[u,w]=[w,u];t0=Math.max(t0,u);t1=Math.min(t1,w);if(t0>t1)return false;}return true;};
  const tall=P.sides.map(s=>({id:s.id,b:L.sideTallBox(s)}));let samples=0,occluded=0;const inside=[];
- for(const r of routes)for(let i=0;i<r.trace.length;i+=6){const p=r.trace[i];for(const [ox,oy,oz] of [[16,23,33],[18,23,30]]){samples++;const cx=p.x+ox,cy=p.h+oy,cz=p.z+oz;
+ /* stadium-fix10: the follow camera is the camera only in zone OUT; inside the bowl's covered zones (stand / ring / passage / stair)
+    interiorView.ts places its own camera (proven never inside a drawn piece by tests/stadium2-solid.cjs), so those samples are not the follow camera's */
+ const IVw=load(path.join(base,'lib/town/stadium2/interiorView.ts'));let interior=0;
+ for(const r of routes)for(let i=0;i<r.trace.length;i+=6){const p=r.trace[i];if(IVw.classify(p.x,p.z,p.h)>>4!==IVw.VIEW.OUT){interior++;continue;}for(const [ox,oy,oz] of [[16,23,33],[18,23,30]]){samples++;const cx=p.x+ox,cy=p.h+oy,cz=p.z+oz;
   const off=new Set(tall.filter(({b})=>(cy>b.y1&&p.h<b.y0&&Math.abs(p.x-b.x)<b.w/2&&Math.abs(p.z-b.z)<b.d/2)||hit(p.x,p.h+.7,p.z,cx,cy,cz,b)||hit(p.x,p.h+1.55,p.z,cx,cy,cz,b)).map(t=>t.id));
   const drawn=boxes.filter(q=>!off.has(q.group));
   for(const q of drawn){const b=q.box;if(cx>b.x-b.w/2+.05&&cx<b.x+b.w/2-.05&&cz>b.z-b.d/2+.05&&cz<b.z+b.d/2-.05&&cy>b.y0+.05&&cy<b.y1-.05)inside.push({side:r.side,p:[p.x.toFixed(1),(p.h-B).toFixed(1),p.z.toFixed(1)],box:q.group});}
   if(drawn.some(q=>hit(p.x,p.h+.7,p.z,cx,cy,cz,q.box))&&drawn.some(q=>hit(p.x,p.h+1.55,p.z,cx,cy,cz,q.box)))occluded++;}}
- console.log('     camera samples '+samples+', inside a drawn piece '+inside.length+', player hidden (hips + head) '+occluded+' ('+Math.round(100*occluded/samples)+' %: the island draws the hidden player\'s outline)');
- assert.ok(samples>200);assert.equal(inside.length,0,JSON.stringify(inside.slice(0,4)));
+ console.log('     camera samples '+samples+' (+'+interior+' route points under the interior camera),'+' inside a drawn piece '+inside.length+', player hidden (hips + head) '+occluded+' ('+Math.round(100*occluded/samples)+' %: the island draws the hidden player\'s outline)');
+ assert.ok(samples+interior>200,"route points checked");assert.equal(inside.length,0,JSON.stringify(inside.slice(0,4)));
  /* stadium-fix6: the "you are hidden" arrow reads the walk's wall boxes (world.walls carries these rails). On the two flat deck floors
   * (mid concourse 7.5, aisle 11.2) the stand above is dropped out, so a rail box between camera and player is a WRONG arrow: the back
   * / end wall bands stop WALL_OCC over their floor (they reached the 22.6 m outer top before). A rail-hidden sample that the drawn

@@ -258,9 +258,12 @@ export function s2Colliders():Collider[]{const P=s2Params(),out:Collider[]=[];
  const add=(b:WBox,id:string)=>{if(b.w>1e-3&&b.d>1e-3)out.push({x:b.x,z:b.z,w:b.w,d:b.d,id});};
  for(const s of P.sides){const D=sideDepths(s),cuts=sideCuts(s);
   /* stadium-shape4: the lower deck row by row where a corner passage cuts its ends (rows with the same cut merge), so no collider stands in the 8 m passage */
+  /* stadium-fix10 (owner A: a bike stopped on a lower aisle's row 1): the lower aisles are open in these boxes (the treads are standsWalk's
+     walk surface; its step rule keeps the rows on foot): a ride's wider body met the row-2 box face while still at 1 m */
+  const aisleCut:[number,number][]=standAisles(s).lower.map(([a0,a1])=>[a0,a1] as [number,number]);
   {let r0=P.stands.colliderFrom;/* stadium-stands: rows 0-1 are walked (standsWalk.ts) */const key=(i:number)=>JSON.stringify(rowCornerCut(s,s.inner+i*P.lower.rowDepth,s.inner+(i+1)*P.lower.rowDepth).map(c=>c.map(v=>Math.round(v*2)/2)));
    for(let i=r0+1;i<=P.lower.rows;i++){if(i<P.lower.rows&&key(i)===key(r0))continue;let vc:[number,number][]=[];for(let k=r0;k<i;k++)for(const c of rowCornerCut(s,s.inner+k*P.lower.rowDepth,s.inner+(k+1)*P.lower.rowDepth)){const o=vc.find(x=>x[0]<0===c[0]<0);if(!o)vc.push([...c]);else{o[0]=Math.min(o[0],c[0]);o[1]=Math.max(o[1],c[1]);}}
-    for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])))add(worldBox(s,s.inner+r0*P.lower.rowDepth,s.inner+i*P.lower.rowDepth,a0,a1,0,1),'lower-'+s.id);r0=i;}}
+    for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...vc,...aisleCut].sort((x,y)=>x[0]-y[0])))add(worldBox(s,s.inner+r0*P.lower.rowDepth,s.inner+i*P.lower.rowDepth,a0,a1,0,1),'lower-'+s.id);r0=i;}}
   const storeCuts=s.stores.map(st=>[Math.min(st.a0,st.a1),Math.max(st.a0,st.a1)] as const);
   const F0=isDeck(s)?deckFrame(s):null,F=F0&&F0.stairs?F0:null;/* stadium-decks: the stair's slot (its treads are walk surfaces + obstacles: world.ts via s2Cut) */
   const bays=concourseBayCuts(s.id);

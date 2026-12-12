@@ -85,7 +85,19 @@ export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|sky:|[a-z]+:[UL
     out of the picture on desktop and portrait alike) at the pitch's own level (the old bowl's look heights were world heights for a
     pitch at y 0: this pitch is at baseY). The rooftop benches keep RIM_VIEW. */
  const back=rim?(raised?RIM_VIEW.raisedBack:RIM_VIEW.back):ROW_VIEW.back,up=rim?(raised?RIM_VIEW.raisedUp:RIM_VIEW.up):ROW_VIEW.up;
- const lx=C.x+(seat.x-C.x)*.3,lz=C.z+(seat.z-C.z)*.3;return {x:seat.x-fx*back,y:seat.y+up,z:seat.z-fz*back,lx,ly:rim?(raised?-2:.4):P.baseY+ROW_VIEW.lookUp,lz};}
+ /* stadium-fix10 (owner B): a portrait phone (raised) sits the row / corner / skybox camera PORTRAIT_ROW back and up and aims it at the
+    pitch's centre spot (the lens is S2_PORTRAIT_FOV); a seat under the upper deck keeps its camera under the soffit (the camera sat inside
+    the deck's front block: corner seats saw 1-4 % of the pitch) */
+ if(!rim&&raised){const dx=C.x-seat.x,dz=C.z-seat.z,l=Math.hypot(dx,dz)||1;let x=seat.x-dx/l*PORTRAIT_ROW.back,z=seat.z-dz/l*PORTRAIT_ROW.back,y=seat.y+PORTRAIT_ROW.up;
+  y=underSoffit(x,y,z,seat.y);return {x,y,z,lx:C.x,ly:P.baseY,lz:C.z,s2:true,fovP:S2_PORTRAIT_FOV};}
+ const lx=C.x+(seat.x-C.x)*.3,lz=C.z+(seat.z-C.z)*.3,x=seat.x-fx*back,z=seat.z-fz*back,y=rim?seat.y+up:underSoffit(x,seat.y+up,z,seat.y);return {x,y,z,lx,ly:rim?(raised?-2:.4):P.baseY+ROW_VIEW.lookUp,lz,s2:true};}
+/** stadium-fix10: the portrait seat camera (m back from the seat away from the centre spot, m up) and its vertical lens (deg; the game's
+ *  portrait lenses run 55-78: the train's driver view is 78) */
+export const PORTRAIT_ROW={back:4,up:12} as const,S2_PORTRAIT_FOV=72;
+/** A camera over a seat that is under the upper deck (ring depth past the deck's front edge, the seat below the soffit) stays 0.5 m under the soffit. */
+function underSoffit(x:number,y:number,z:number,seatY:number){const P=s2Params(),cap=P.baseY+P.upper.soffit-.5;if(seatY>=cap||y<=cap)return y;
+ const lx=Math.abs(x-P.centre.x),lz=Math.abs(z-P.centre.z),E=sideById('east'),N=sideById('north'),D=sideDepths(E),uf=D.upperFront-E.inner;
+ const d=Math.max(lx-E.inner,lz-N.inner);return d>=uf-1.2?Math.max(seatY+1.9,cap):y;}
 /** Every seat (tests / report; never at runtime): world root, facing yaw, local floor, carded, kind. */
 export function s2EachSeat(fn:(x:number,z:number,yaw:number,h:number,carded:boolean,kind:'lower'|'upper'|'corner'|'rim',row:number)=>void){const P=s2Params(),C=P.centre,f0=upperFirstRow();
  for(const s of P.sides){const D=sideDepths(s),yaw=Math.atan2(-(s.axis==='x'?s.out:0),-(s.axis==='z'?s.out:0)),W=(d:number,a:number)=>s.axis==='x'?[C.x+d*s.out,C.z+a]:[C.x+a,C.z+d*s.out];
