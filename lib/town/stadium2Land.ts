@@ -138,7 +138,7 @@ export function s2EndBoards(b:{x:number;w:number}[]){for(const [k,x] of [[4,-21.
 /** stadium-shape4 (owner Dec 11: "add stadium lights to the top of the roof"): EIGHT banks on the new bowl's rim (stadium2/layout.ts
  *  s2RoofMasts, pinned by tests/stadium2-pitch.cjs): four corners first (fieldLighting's pool reach reads MASTS[0]), the sides' middles,
  *  the south one on the screen; y = height over the stadium ground, t = tilt down (rad). */
-export const s2Masts=(C:{x:number;z:number})=>([[67.42,-86.43,32.1],[67.42,86.43,32.1],[-67.42,86.43,32.1],[-67.42,-86.43,32.1],[79.85,0,32.1],[-79.85,0,32.1],[0,-99.85,32.1],[0,83.2,38.7]] as const).map(([x,z,y])=>{const l=Math.hypot(x,z);return {x:C.x+x,z:C.z+z,sx:x/l,sz:z/l,y,t:.35};});
+export const s2Masts=(C:{x:number;z:number})=>([[67.42,-86.43,35.6],[67.42,86.43,35.6],[-67.42,86.43,35.6],[-67.42,-86.43,35.6],[79.85,0,35.6],[-79.85,0,35.6],[0,-99.85,35.6],[0,83.2,42.2]] as const).map(([x,z,y])=>{const l=Math.hypot(x,z);return {x:C.x+x,z:C.z+z,sx:x/l,sz:z/l,y,t:.35};});
 /** stadium-fix13 (first-load JS, was inline in mapLayout.ts specs()): the switch-on travel-map label changes, applied to the default list
  *  in place (same entries, same order as the inline version): West Beach follows the coast ~90.5 m west (on the old bowl's z), the West
  *  station's chip says WEST on the beach side (stadium-fix8), the Stadium Shuttle's stops + the line's name right after the stations
