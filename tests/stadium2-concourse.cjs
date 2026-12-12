@@ -71,4 +71,20 @@ ok('the machines\' bay: the row (stadiumShops.ts with the switch on) fits the ba
  const front=z+.03+1.118;assert.ok(front-wall.z<=.35&&front>wall.z-.1,'front '+(front-wall.z).toFixed(2)+' m proud');
  assert.ok(5.42+.64<=b.half,'end slots walkable');});
 
+
+// polish2-P1 (POLISH2-SPEC P1.2): the MID concourse's back wall (the ring's outer line lifted to the mid floor; only the hall stair's slot is
+// open there) has something every <= 12 m round the whole lap; its dress fits the spec's budget; the mesh is drawn on the mid level too
+ok('the MID back wall: no stretch longer than '+R.maxBlank+' m without an item or the stair slot (whole lap); items clear of the slot, <= 0.35 m proud',()=>{
+ const mid=D.concoursePlan().mid,outs=segs.filter(s=>s.wall==='out'),T=total('out'),iv=[];assert.ok(mid.length>=30,'mid items '+mid.length);
+ for(const s of outs)for(const [a,b] of D.midOpen(s))iv.push([s.lap+a,s.lap+b]);
+ for(const it of mid){const sg=outs.find(s=>s.i===it.seg),c=sg.lap+it.at;iv.push([c-it.w/2,c+it.w/2]);assert.ok(it.mid&&it.wall==='out');
+  for(const [o0,o1] of D.midOpen(sg))assert.ok(it.at+it.w/2<=o0-R.openingMargin||it.at-it.w/2>=o1+R.openingMargin,it.kind+' covers the stair slot');
+  assert.ok(it.at-it.w/2>=-1e-6&&it.at+it.w/2<=sg.len+1e-6,it.kind+' off its segment');assert.ok(it.kind!=='kiosk','no shop window upstairs (storeFronts draws the ring only)');}
+ iv.sort((a,b)=>a[0]-b[0]);let worst=0,where=0;for(let i=0;i<iv.length;i++){const end=Math.max(...iv.slice(0,i+1).map(v=>v[1])),next=i+1<iv.length?iv[i+1][0]:iv[0][0]+T;if(next-end>worst){worst=next-end;where=end;}}
+ console.log('      mid: '+mid.length+' items ('+[...new Set(mid.map(i=>i.kind))].join(', ')+'), longest blank '+worst.toFixed(1)+' m (at lap '+where.toFixed(0)+')');
+ assert.ok(worst<=R.maxBlank,'mid back wall blank '+worst.toFixed(2)+' m at lap '+where.toFixed(1));});
+ok('polish2 budget: the ring + mid + hall stair dress <= 6,600 triangles (spec: concourse +1,900 over 4,646); the mid part counted',()=>{
+ const kiosk=D.concourseMounts().length*C.KIOSK_TRIS,t=G.paintTris+G.atlasTris+kiosk;console.log('      total '+t+' (mid + hall stairs '+G.midTris+')');
+ assert.ok(t<=6600,'triangles '+t);assert.ok(G.midTris>=600,'mid dress '+G.midTris);
+ const src=fs.readFileSync(path.join(base,'lib/town/stadium2/concourse.ts'),'utf8');assert.match(src,/show=on\|\|inB&&cy<P\.baseY\+P\.upper\.soffit/,'drawn up to the soffit');assert.match(src,/if\(on!==CC\.on\)CC\.on=on/,'the ring shop windows stay the ring');});
 console.log(n+' ok');

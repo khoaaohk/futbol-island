@@ -84,4 +84,16 @@ if(SF)ok('shop signs: box sign past the facade line, a tilted name board, a blad
  const SHOP_SIGN_ADDED=tris-STORE_FRONT_TRIS_BEFORE;
  console.log(`     store fronts: ${tris} triangles in all; the new signs add ${SHOP_SIGN_ADDED} (entrances ${st.tris} + signs ${SHOP_SIGN_ADDED} = ${st.tris+SHOP_SIGN_ADDED} <= 1,400)`);
  assert.ok(st.tris+SHOP_SIGN_ADDED<=1400,'entrances + signs + ring over 1,400');void before;});
+
+// polish2-P1: the mouths' first walls are a dark GREEN wall (ink x .75), faded to the wall over the next metres; the passage + tunnel walls
+// carry panel joints (no blank run > 4.5 m) and a cap band; the ring floor is slabs; the hall stair's side ends the dado at the slot
+ok('polish2: mouth walls ink x .75 (no near-black stop), a fade to the wall; joints + cap band on every passage and tunnel wall; ring slabs; dado ends at the hall stair',()=>{
+ for(const g of GATES){const v=Q.filter(q=>q.gate===g&&q.kind==='void'&&Math.abs(q.n[1])<.5);assert.ok(v.length>=2,g);for(const q of v)for(let i=0;i<4;i++)assert.ok(q.role[i]!=='inkDeep'&&q.f[i]>=.7,g+' wall stop '+q.role[i]+' x '+q.f[i]);
+  assert.ok(Q.some(q=>q.gate===g&&q.kind==='fade'&&q.role.includes('wall')),g+' fade');assert.equal(Q.filter(q=>q.gate===g&&q.kind==='band').length,2,g+' cap bands');assert.ok(Q.filter(q=>q.gate===g&&q.kind==='panel').length>=2,g+' joints');}
+ for(const c of ['ne','se','sw','nw']){const k=Q.filter(q=>q.gate==='tunnel-'+c);assert.equal(k.filter(q=>q.kind==='band').length,2,c+' band');assert.ok(k.filter(q=>q.kind==='panel').length>=2,c+' joints');
+  assert.ok(k.filter(q=>q.kind==='joint').length>=3,c+' floor joints');assert.ok(k.some(q=>q.kind==='soffit'),c+' light strip');}
+ const ring=Q.filter(q=>q.gate==='ring'&&q.kind==='floor');assert.ok(ring.length>=100,'slabs '+ring.length);assert.ok(ring.some(q=>q.f[0]<1)&&ring.some(q=>q.f[0]===1),'two tones');
+ for(const id of ['main','gate-w']){const m=mouths.find(x=>x.id===id),sk=Q.filter(q=>q.gate===id&&q.kind==='skirting'),ds=sk.map(q=>Math.min(...q.p.map(p=>(p[0]-m.F.x)*m.F.ox+(p[2]-m.F.z)*m.F.oz)));
+  assert.ok(Math.max(...ds)>-m.depth+3,id+': one wall\'s dado ends at the stair slot ('+ds.map(d=>d.toFixed(1)).join(' / ')+')');}
+ if(E.S2_NIGHT_WINDOWS){const w=Q.filter(q=>q.kind==='window');assert.ok(w.length>=20&&w.length<=50,'windows '+w.length);for(const q of w){assert.equal(q.flag,E.GLOW_WARM_FLAG);const dk=(q.glow*100)%1;assert.ok(!(dk>.25&&dk<.75),'dusk band');assert.ok(q.role.every(r=>r==='glass'),'day = the glass');}}});
 console.log(failed?`\n${failed} FAILED`:'\nall passed');process.exit(failed?1:0);

@@ -17,10 +17,16 @@
 // COST: ONE mesh on the bowl's own shared paint (the island's linked vertex-colour paint: 0 materials, 0 textures, 0 programs), +1 draw,
 // <= ENTRANCE_CAP triangles, no collider (everything is a skin <= 9 cm off a surface that already exists or lies on the floor), nothing
 // per frame (the night share is the shared uniform the island already writes). Pure geometry below; three.js only in buildEntrances.
-import {s2Params,s2Gates,s2Stores,sideById,sideDepths,s2Corners,cornerAxis,cornerDU,cornerXZ,cornerTunnel,s2PassageMouths,type S2Gate} from './layout';
-import {s2RoleHex,type S2Role,type S2WalkRole} from './palette';
-import {concoursePlan} from './concourseData';
+import {s2Params,s2Gates,s2Stores,sideById,sideDepths,s2Corners,cornerAxis,cornerDU,cornerXZ,cornerTunnel,s2PassageMouths,deckFrame,s2World,type S2Gate} from './layout';
+import {s2RoleHex,s2Light,type S2Role,type S2WalkRole} from './palette';
+import {DRESS_RHYTHM} from './dress';
+import {concoursePlan,RING_LANE} from './concourseData';
 
+/** polish2-P1 (POLISH2-SPEC P1.8, owner decision 4 "warm lit windows at night": PENDING): every third pane of the facade's two upper
+ *  glazing bands (dress.ts 3) gets a warm-lit pane over it: by day the glass's own colour at the bowl's baked light (looks unchanged), at
+ *  NIGHT a lit interior (the machine glow's warm white, flag 2000); at Sunset nothing (the island's rule: uMachineNight = 0). The owner's
+ *  "no" = this one line false. */
+export const S2_NIGHT_WINDOWS=true;
 /** The triangle cap of this file's mesh (coordinator: its own counted budget, <= 700). */
 export const ENTRANCE_CAP=1400-240/* the coordinator's 1,400 for entrances + shop signs + ring: the signs take 232 */;
 /** Paint gain of the glowing pieces (vertex colour x gain: brighter than lit white concrete in daylight; tone mapping rolls it off). */
@@ -32,7 +38,7 @@ export const GLOW_FLAG=1000,GLOW_WARM_FLAG=2000;
 /** Floor lift of the overlays (the paving is at 4-6 cm; the stadium-ground apron sits under 8 cm). */
 export const Y_FLOOR=.075,Y_MAT=.085,Y_LINE=.092;
 
-export type EntranceKind='mat'|'line'|'chevron'|'frame'|'void'|'soffit'|'gateframe'|'floor'|'skirting';
+export type EntranceKind='mat'|'line'|'chevron'|'frame'|'void'|'soffit'|'gateframe'|'floor'|'skirting'|/* polish2-P1 */'fade'|'panel'|'band'|'joint'|'window';
 type Role=S2Role|S2WalkRole;
 /** The ring's floor skin over the 6 cm paving (concourse.ts RF: its floor marks ride on it). */
 export const RING_FLOOR_Y=.065;
@@ -40,6 +46,13 @@ export const RING_FLOOR_Y=.065;
 export const GATE_HEADER_D=.8;
 /** stadium-entrances2: the hall floor's fade from the mouth's dark to the walk-in floor role (m past the dark run) */
 export const FADE=5;
+/** polish2-P1 (POLISH2-SPEC design system): the mouth's darkest wall stop (ink x this, was near-black inkDeep x .45), held for MOUTH_DARK m,
+ *  then faded to the wall field over the next metres (`fade` quads); panel joints every PANEL m (wall x JOINT_F); the cap band's depth */
+export const MOUTH_INK=.75,MOUTH_DARK=2,PANEL=4,JOINT_F=.68,CAP=.4;
+/** the walls' wall-field factor (the bowl's s2Light at mid height, so the fade ends on the wall's own tone) */
+const FIELD_F=.78;
+/** each passage's cap-band role: the quarter it opens from (four different colours on the four corner gates) */
+const CAP_ROLE:Record<string,Role>={main:'brandDeep','gate-w':'purple','gate-a':'blue','gate-b':'brandDeep','gate-c':'yellow','gate-d':'purple'};
 /** One quad: corners p0..p3 (world), their colours (palette role x baked factor), the side it faces (world normal), glow weight + flag. */
 export type EntranceQuad={gate:string;kind:EntranceKind;p:[number,number,number][];role:Role[];f:number[];n:[number,number,number];glow:number;flag:number};
 
@@ -86,14 +99,26 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   const fh=M.inner-.02;
   for(const [d0,d1,r0,f0,r1,f1] of fl)quad(id,'void',[W(F,d0,-fh,Y_FLOOR),W(F,d0,fh,Y_FLOOR),W(F,d1,fh,Y_FLOOR),W(F,d1,-fh,Y_FLOOR)],[r0,r0,r1,r1],[f0,f0,f1,f1],up);
   // the side walls (the jambs' reveal and the passage walls), facing into the passage: dark from the mouth in, a touch lighter at the foot
-  const wd:[number,number,number,number][]=[[M.start,dk,.7,.5]];
+  /* polish2-P1 (audit B1 "near-black, then jump to a light wall"): the mouth's first walls are ink x MOUTH_INK (a dark green wall, not a
+     hole) for MOUTH_DARK m, then fade to the wall's own field by dk; past it the hall's walls take the design system: the skirting (ink
+     dado + cream line), panel joints every PANEL m and the quarter's cap band under the ceiling. On the hall stair's side the stair's
+     slot opens the wall: everything there ends square at the slot (B5: the dado no longer runs on in the air past the first tread) */
+  const dm=M.start-MOUTH_DARK,G0=s2Gates().find(g=>g.id===id)!,sd=G0.passage?sideById(G0.side):null,FS=sd?deckFrame(sd):null;
   for(const sg of [-1,1]){const a=sg*(M.inner-.03),inward=N(F,0,-sg,0);
-   quad(id,'skirting',[W(F,dk,a,0),W(F,-M.depth,a,0),W(F,-M.depth,a,1),W(F,dk,a,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inward);
-   quad(id,'skirting',[W(F,dk,a,1),W(F,-M.depth,a,1),W(F,-M.depth,a,1.1),W(F,dk,a,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward);
-   for(const [d0,d1,f0,f1] of wd){const top=d0>-1.01&&M.rank<2?M.lintel:M.ceil;
-    quad(id,'void',[W(F,d0,a,0),W(F,d1,a,0),W(F,d1,a,M.ceil-.03),W(F,d0,a,Math.min(top,M.ceil)-.03)],['inkSoft','inkSoft','inkDeep','inkDeep'],[f0,f1,f1*.9,f0*.9],inward);}}
+   /* the far end of this wall's run: the stair slot's near edge when the slot opens this wall (side frame a beyond the wall is in it) */
+   let dEnd=-M.depth;if(sd&&FS&&FS.stairs){const p=W(F,-M.depth+.5,sg*(M.inner+.3),0),c=s2Params().centre,sa=sd.axis==='x'?p[2]-c.z:p[0]-c.x;
+    if(sa>=FS.stair.a0-.05&&sa<=FS.stair.a1)dEnd=-(sd.wall-FS.stair.d1);}
+   quad(id,'skirting',[W(F,dk,a,0),W(F,dEnd,a,0),W(F,dEnd,a,1),W(F,dk,a,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inward);
+   quad(id,'skirting',[W(F,dk,a,1),W(F,dEnd,a,1),W(F,dEnd,a,1.1),W(F,dk,a,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward);
+   {const top=M.start>-1.01&&M.rank<2?M.lintel:M.ceil,I=MOUTH_INK;
+    quad(id,'void',[W(F,M.start,a,0),W(F,dm,a,0),W(F,dm,a,M.ceil-.03),W(F,M.start,a,Math.min(top,M.ceil)-.03)],['ink','ink','ink','ink'],[I,I,I,I],inward);
+    quad(id,'fade',[W(F,dm,a,0),W(F,dk,a,0),W(F,dk,a,M.ceil-.03),W(F,dm,a,M.ceil-.03)],['ink','wall','wall','ink'],[I,FIELD_F,FIELD_F,I],inward);}
+   const ac=sg*(M.inner-.04),cr=CAP_ROLE[id]??'ink';
+   quad(id,'band',[W(F,dk,ac,M.ceil-.03-CAP),W(F,dEnd,ac,M.ceil-.03-CAP),W(F,dEnd,ac,M.ceil-.04),W(F,dk,ac,M.ceil-.04)],[cr,cr,cr,cr],[1,1,1,1],inward);
+   const art=M.rank<2&&sg*(F.ax*F.oz-F.az*F.ox)>0;/* the halls' welcome supergraphic covers the leaver's-left wall (concourse.ts 11): no joints behind it */
+   if(!art)for(let d=dk-2;d>dEnd+.5;d-=PANEL)quad(id,'panel',[W(F,d+.03,ac,1.1),W(F,d-.03,ac,1.1),W(F,d-.03,ac,M.ceil-.03-CAP),W(F,d+.03,ac,M.ceil-.03-CAP)],['wall','wall','wall','wall'],[JOINT_F,JOINT_F,JOINT_F,JOINT_F],inward);}
   // the ceiling (the slab's underside through the passage) and, on the two passages, the lintel's underside (the facade's last metre)
-  {const c0=M.rank<2?-1:M.start;quad(id,'void',[W(F,c0,-fh,M.ceil-.03),W(F,c0,fh,M.ceil-.03),W(F,dk,fh,M.ceil-.03),W(F,dk,-fh,M.ceil-.03)],['inkDeep','inkDeep','inkDeep','inkDeep'],[.5,.5,.45,.45],down);
+  {const c0=M.rank<2?-1:M.start;quad(id,'fade',[W(F,c0,-fh,M.ceil-.03),W(F,c0,fh,M.ceil-.03),W(F,dk,fh,M.ceil-.03),W(F,dk,-fh,M.ceil-.03)],['ink','ink','slab','slab'],[.7,.7,.6,.6],down);/* polish2-P1: ink -> the slab's underside (was inkDeep x .45) */
    for(const o of [-M.inner*.5,M.inner*.5])quad(id,'soffit',[W(F,dk-1,o-.28,M.ceil-.025),W(F,dk-1,o+.28,M.ceil-.025),W(F,-M.depth+.5,o+.28,M.ceil-.025),W(F,-M.depth+.5,o-.28,M.ceil-.025)],['cream','cream','cream','cream'],[1.2,1.2,1.2,1.2],down,SOFFIT_NIGHT,GLOW_WARM_FLAG);/* the ring's light strips, carried through the hall */
    if(M.rank<2)quad(id,'void',[W(F,0,-fh,M.lintel-.03),W(F,0,fh,M.lintel-.03),W(F,-1,fh,M.lintel-.03),W(F,-1,-fh,M.lintel-.03)],['ink','ink','ink','ink'],[.6,.6,.55,.55],down);}
   // 2. THE THRESHOLD: an ink mat across the mouth, a green edge line at its outer edge, a green threshold line, chevrons pointing in
@@ -144,9 +169,22 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   quad(id,'mat',[W(F,m0,-mh,Y_MAT),W(F,m0,mh,Y_MAT),W(F,m1,mh,Y_MAT),W(F,m1,-mh,Y_MAT)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up);
   quad(id,'line',[W(F,m1-.12,-mh,Y_LINE),W(F,m1-.12,mh,Y_LINE),W(F,m1,mh,Y_LINE),W(F,m1,-mh,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);
   const cm=m0+.32,cd=.22;for(const sg of [-1,1])quad(id,'chevron',[W(F,cm-cd,0,Y_LINE),W(F,cm,sg*.6,Y_LINE),W(F,cm+.12,sg*.6,Y_LINE),W(F,cm-cd+.12,0,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);}
+ if(S2_NIGHT_WINDOWS)nightWindows(quad);
  ringSkin(quad);
  return out;
 }
+
+/** dress.ts 3's upper glazing panes (same rhythm: piers every bay from -span, a pane between two piers inset 0.35 m; 11.6-13.8 m not on
+ *  the entrance face; 18.4-21.4 m on every side), every third one lit; 2 cm proud of the pane (7 cm off the wall), facing out. */
+function nightWindows(quad:(gate:string,kind:EntranceKind,p:[number,number,number][],role:Role[],f:number[],want:[number,number,number],glow?:number,flag?:number)=>void){
+ const P=s2Params(),R=DRESS_RHYTHM,rim=P.outer.top;let k=0;
+ for(const s of P.sides){const piers:number[]=[];for(let a=-s.span;a<=s.span+1e-6;a+=R.bay)piers.push(a);const n:[number,number,number]=s.axis==='x'?[s.out,0,0]:[0,0,s.out];
+  const at=(a:number,h:number):[number,number,number]=>{const w=s2World(s,s.wall+.07,a,h);return [w.x,w.y,w.z];};
+  for(const [h0,h1] of (s.id==='east'?[[18.4,21.4]]:[[11.6,13.8],[18.4,21.4]]) as [number,number][])for(let i=0;i+1<piers.length;i++){if((k++)%3)continue;
+   const a0=piers[i]+R.pierW/2+.35,a1=piers[i+1]-R.pierW/2-.35,f0=s2Light(0,h0,rim,'mesh'),f1=s2Light(0,h1,rim,'mesh');
+   quad('windows','window',[at(a0,h0),at(a1,h0),at(a1,h1),at(a0,h1)],['glass','glass','glass','glass'],[f0,f0,f1,f1],n,WINDOW_NIGHT,GLOW_WARM_FLAG);}}}
+/** the lit windows' night weight (fract(w*100) = 0: never in the comic dusk band) */
+export const WINDOW_NIGHT=.9;
 
 /** Counts for the tests / hand-back. */
 export function entranceStats(){const q=entranceQuads(),by:Record<string,number>={};for(const x of q)by[x.gate]=(by[x.gate]??0)+2;return {quads:q.length,tris:q.length*2,byGate:by};}
@@ -177,7 +215,12 @@ function ringSkin(quad:(gate:string,kind:EntranceKind,p:[number,number,number][]
  // (the bend opens 10*tan(9 deg) = 1.6 m there): neighbours overlap in the same colour, no gap (the old corner seam's grass wedge is covered)
  const {segs}=concoursePlan();for(const sg of segs){if(sg.wall!=='in')continue;const e0=sg.side?0:.12,e1=sg.side?0:1.8;
   const at=(a:number,o:number):[number,number,number]=>[sg.x0+sg.tx*a+sg.nx*o,Y+RING_FLOOR_Y,sg.z0+sg.tz*a+sg.nz*o];
-  quad('ring','floor',[at(-e0,0),at(sg.len+e0,0),at(sg.len+e1,10.05),at(-e1,10.05)],fl,ff,up);}
+  /* polish2-P1 (audit C1 "one flat grey"): the straight runs are two-tone SLABS, 6 m long in two lanes (split RING_LANE m from the inner
+     wall), running bond (the outer lane's ends 3 m off the inner lane's), slab factor 1.0 / 0.93 in the floor role; concourse.ts draws the
+     joints on their edges + the border courses; a corner keeps one quad per facet */
+  if(!sg.side){quad('ring','floor',[at(-e0,0),at(sg.len+e0,0),at(sg.len+e1,10.05),at(-e1,10.05)],fl,ff,up);continue;}
+  for(const [o0,o1,sh] of [[0,RING_LANE,0],[RING_LANE,10.05,3]] as const){let k=0;for(let a=-sh;a<sg.len-1e-6;a+=6,k++){const a0=Math.max(0,a),a1=Math.min(sg.len,a+6);if(a1-a0<.05)continue;
+   const f=(k+(sh?1:0))%2?.93:1;quad('ring','floor',[at(a0,o0),at(a1,o0),at(a1,o1),at(a0,o1)],fl,[f,f,f,f],up);}}}
  /* merge-b: the tunnels ring -> pitch from stadium-corners' BOX (layout.ts cornerTunnel: the same W(o,s) frame corners.ts draws in). The
     floor + walls themselves are now painted in the floor / wall roles by corners.ts (no overlay quad: no 5 mm z-fight); here the ink
     skirting + cream line run the FULL length of both walls (the trench's wing walls from the stands' front + the tunnel to the ring) and
@@ -188,7 +231,17 @@ function ringSkin(quad:(gate:string,kind:EntranceKind,p:[number,number,number][]
   for(const e of [-1,1] as const){const o=e*(half-.03),sF=(e<0?fr[0]:fr[fr.length-1]).s,sB=(e<0?bk[0]:bk[bk.length-1]).s,inw:[number,number,number]=[-e*A.tx,0,-e*A.tz];
    quad(id,'skirting',[V(o,sF,0),V(o,sB,0),V(o,sB,1),V(o,sF,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inw);
    quad(id,'skirting',[V(o,sF,1),V(o,sB,1),V(o,sB,1.1),V(o,sF,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inw);
+   /* polish2-P1 (audit C5 "the flattest room on the ground floor"): the covered tunnel's walls (mouth sM .. the ring sB): panel joints every
+      PANEL m and the quarter's cap band under the ceiling */
+   {const sM=T.sM(e*half),oc=e*(half-.04),cr=CAP_ROLE['gate-'+'abcd'['ne,se,sw,nw'.split(',').indexOf(q.id)]]??'ink';
+    quad(id,'band',[V(oc,sB,vc-.03-CAP),V(oc,sM,vc-.03-CAP),V(oc,sM,vc-.04),V(oc,sB,vc-.04)],[cr,cr,cr,cr],[1,1,1,1],inw);
+    for(let s=sB+2;s<sM-.5;s+=PANEL)quad(id,'panel',[V(oc,s-.03,1.1),V(oc,s+.03,1.1),V(oc,s+.03,vc-.03-CAP),V(oc,s-.03,vc-.03-CAP)],['wall','wall','wall','wall'],[JOINT_F,JOINT_F,JOINT_F,JOINT_F],inw);}
    const oj=e*(half-.04);quad(id,'frame',[V(oj,sB+.6,0),V(oj,sB,0),V(oj,sB,vc-.03),V(oj,sB+.6,vc-.03)],['brand','brand','brand','brand'],[G,G,G,G],inw,GLOW_NIGHT,GLOW_FLAG);}
+  /* polish2-P1: the floor's cross joints every 3 m (ring -> the stands' front) and one light strip down the ceiling (4 m lit / 2 m dark,
+     the halls' warm night mark) */
+  {const s0=Math.max(...bk.map(b=>b.s)),s1=Math.min(...fr.map(f=>f.s)),sMc=T.sM(0);
+   for(let s=s0+3;s<s1-.5;s+=3)quad(id,'joint',[V(-half+.05,s-.03,RING_FLOOR_Y+.008),V(half-.05,s-.03,RING_FLOOR_Y+.008),V(half-.05,s+.03,RING_FLOOR_Y+.008),V(-half+.05,s+.03,RING_FLOOR_Y+.008)],['joint','joint','joint','joint'],[1,1,1,1],up);
+   for(let s=s0+.6;s<sMc-.8;s+=6){const e2=Math.min(s+4,sMc-.6);if(e2-s<1)continue;quad(id,'soffit',[V(-.28,s,vc-.025),V(.28,s,vc-.025),V(.28,e2,vc-.025),V(-.28,e2,vc-.025)],['cream','cream','cream','cream'],[1.2,1.2,1.2,1.2],[0,-1,0],SOFFIT_NIGHT,GLOW_WARM_FLAG);}}
   const sl=bk[0].s,sr=bk[bk.length-1].s;
   quad(id,'frame',[V(-half,sl+.6,vc-.04),V(-half,sl,vc-.04),V(half,sr,vc-.04),V(half,sr+.6,vc-.04)],['brand','brand','brand','brand'],[G,G,G,G],[0,-1,0],GLOW_NIGHT,GLOW_FLAG);}
  /* merge-b: the two straight passages (Main Entrance, West Gate) through the lower deck, pitch mouth -> the ground ring's line: the floor
