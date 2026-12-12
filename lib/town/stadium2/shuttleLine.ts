@@ -32,12 +32,25 @@ export const SHUTTLE_XING_Z={z0:-61.5,z1:-45.5} as const;
 export const SHUTTLE_FOOT_OFFSET=6.5,SHUTTLE_FOOT_WIDTH=4.5;
 /** Platforms: 16 m long, 3 m deep, the near edge 1.45 m off the centre line (the Island Line's STATION_PLATFORM_V0), WEST side,
  *  top y 0.55 above the ground (STATION_PLATFORM_Y). */
-export const SHUTTLE_PLATFORM={len:16,depth:3,v0:1.45,y:.55} as const;
+export const SHUTTLE_PLATFORM={len:14,depth:2.2,v0:3.05,y:.22} as const;
+/** stadium-shuttle2 (owner Dec 12 2026: "the stadium shuttle shouldn't use tracks. it's like a little road. two way. for two shuttles"):
+ *  the road's half width (6 m: two 3 m lanes) and each lane's centre off the centre line (keep RIGHT like the island's traffic:
+ *  southbound = the WEST lane -lane, northbound = the EAST lane +lane). The stops above are bus-stop pads (kerb 0.22 m, ramps) on the
+ *  WEST side, the southbound bays; the Stadium also has a northbound bay on the EAST side (the plaza paving: SHUTTLE_EAST_STOP). */
+export const SHUTTLE_ROAD={half:3,lane:1.5} as const;
+/** The Stadium's east waiting place (v metres east of the centre line: from the kerb to the shelter's back). */
+export const SHUTTLE_EAST_STOP={v0:3,v1:8.6,back:7.9} as const;
+/** Paved links from the two end stops toward the Island Line (where the "rail-stops" job puts a main-line platform): from, to (x, z),
+ *  width, the "STADIUM SHUTTLE" sign's place and the way it faces (toward the train). North: the main loop runs at z -204.7 (heading
+ *  west) 15 m north of the road's end. South: it runs at ~(-90, 112) heading ENE, ~30 m south-east of the road's end. */
+export const SHUTTLE_LINKS:readonly {from:readonly [number,number];to:readonly [number,number];width:number;sign:readonly [number,number];face:readonly [number,number]}[]=[
+ {from:[-103.9,-185],to:[-103.9,-200.3],width:3,sign:[-106,-199.6],face:[0,-1]},
+ {from:[-102,81],to:[-91.5,105.5],width:3,sign:[-93.4,105.6],face:[.273,.962]}];
 /** Clear distance from the centre line kept free of props, trees and colliders (= trainLayout TRACK_CLEAR). */
 export const SHUTTLE_CLEAR=3.4;
 export type ShuttleStopId='sands'|'stadium'|'pond';
 type StopDef={id:ShuttleStopId;name:string;z0:number;z1:number};
-const STOP_DEFS:readonly StopDef[]=[{id:'sands',name:'Kick-about Sands',z0:-186,z1:-170},{id:'stadium',name:'Stadium',z0:-78,z1:-62},{id:'pond',name:'Lily Pond',z0:60,z1:76}];
+const STOP_DEFS:readonly StopDef[]=[{id:'sands',name:'Kick-about Sands',z0:-185,z1:-171},{id:'stadium',name:'Stadium',z0:-77,z1:-63},{id:'pond',name:'Lily Pond',z0:61,z1:75}];
 /** The line's player-facing name. */
 export const SHUTTLE_NAME='Stadium Shuttle';
 
