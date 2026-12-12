@@ -40,7 +40,12 @@ function ride(c,k,from,dir,to,label){
  const view=c.hooks.seats.view(s,false),pt=Ln.shuttleAt(st().s);assert.ok(view.s2&&Math.hypot(view.x-pt.x,view.z-pt.z)<16,'ride camera near the shuttle');
  c.standUp();c.frame();c.step();const z=S.stopZone(c.me.x,c.me.z);assert.ok(z&&z.stop===to,label+': off at the arrival stop');assert.equal(z.side,st().lat>0?1:-1,'on the bay side');
  for(let q=0;q<4;q++)c.step();const top=E.groundLift(c.me.x,c.me.z)+(z.side<0?Ln.SHUTTLE_PLATFORM.y:0);assert.ok(Math.abs(c.me.h-top)<.05,label+': standing on the stop ('+c.me.h.toFixed(2)+' vs '+top.toFixed(2)+')');
- assert.equal(c.root.rotation.y,-Math.PI/2,'facing west');c.frame();return steps/30;}
+ /* merge-a: the rider faces the way on (shuttleSchedule exitYaw): Sands north to the Island Line halt, Lily Pond south to the link, the
+    Stadium toward the bowl's Main Entrance; still so after more frames standing still (Town's own facing used to come back at +1.57) */
+ {const e={x:0,z:0,yaw:0,platform:true};S.exitSpot(st(),e);const id=Ln.SHUTTLE_STOPS[to].id,want=id==='sands'?Math.PI:id==='pond'?0:Math.atan2(-185-e.x,-53.5-e.z);
+  assert.ok(Math.abs(e.yaw-want)<1e-9&&Math.abs(c.root.rotation.y-want)<1e-9,label+': facing the way on ('+c.root.rotation.y.toFixed(3)+' vs '+want.toFixed(3)+')');if(id==='stadium')assert.ok(Math.sin(want)<-.9,'the Stadium exit faces west, to the Main Entrance');
+  for(let q=0;q<40;q++)c.frame();assert.ok(Math.abs(c.root.rotation.y-want)<1e-9,label+': the facing holds while standing');}
+ c.frame();return steps/30;}
 ok('board / ride / get off at each stop, both ways, on both shuttles',()=>{for(const k of [0,1]){const c=client();
  const legs=[[0,1,1,'Sands->Stadium'],[1,1,2,'Stadium->Pond'],[2,-1,1,'Pond->Stadium(east bay)'],[1,-1,0,'Stadium(east bay)->Sands']].map(([a,d,b,n])=>n+' '+ride(c,k,a,d,b,n).toFixed(1)+' s');console.log('     shuttle '+'AB'[k]+': '+legs.join(', '));}});
 ok('end to end (Sands -> Lily Pond -> Sands) without getting off at the Stadium',()=>{const c=client();ride(c,0,0,1,2,'Sands->Pond');ride(c,0,2,-1,0,'Pond->Sands');});

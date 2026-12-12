@@ -41,6 +41,6 @@ ok('wire spots: 16 distinct, on the west pad, matched back; yaw of every seat wi
  assert.equal(S.seatBus(7),0);assert.equal(S.seatBus(8),1);
  for(let t=0;t<P;t+=2){S.shuttleScheduleAt(t,s0);for(let j=0;j<S.TOTAL_SEATS;j++){S.busSeat(s0,j,a);S.platformSpot(1,j,o);assert.ok(Math.abs(Math.atan2(Math.sin(a.yaw-o.yaw),Math.cos(a.yaw-o.yaw)))<.5);}}});
 ok('stop zones + exit spots: west pads, the Stadium east bay; the footpath between stops',()=>{const o=st(),e={x:0,z:0,yaw:0,platform:false};
- for(const g of S.SHUTTLE_SEGS.filter(g=>g.kind==='dwell')){S.shuttleScheduleAt(g.t0+5,o);S.exitSpot(o,e);const z=S.stopZone(e.x,e.z);assert.ok(z&&z.stop===g.stop&&z.side===(o.lat>0?1:-1));assert.equal(e.yaw,-Math.PI/2);}
+ for(const g of S.SHUTTLE_SEGS.filter(g=>g.kind==='dwell')){S.shuttleScheduleAt(g.t0+5,o);S.exitSpot(o,e);const z=S.stopZone(e.x,e.z);assert.ok(z&&z.stop===g.stop&&z.side===(o.lat>0?1:-1));assert.equal(e.yaw,S.exitYaw(Ln.SHUTTLE_STOPS[g.stop].id,e.x,e.z)/* merge-a: the way on, not always west */);}
  S.shuttleScheduleAt(S.SHUTTLE_SEGS[3].t0+10,o);S.exitSpot(o,e);const h=Ln.shuttleNearest(e.x,e.z,8);assert.ok(h&&h.d>6&&h.side===1);});
 console.log(failed?failed+' FAILED':'all ok');process.exit(failed?1:0);
