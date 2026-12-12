@@ -132,6 +132,10 @@ function S2Bowl(){const x=P.x,z=P.z,W=S2B.ew,N=S2B.ns,out=rr(x,z,W.wall,N.wall,3
   {[[0,-1],[0,1],[-1,0],[1,0]].map(([sx,sz],i)=><path key={i} d={sx?`M${x+sx*W.inner} ${z-N.inner+10}V${z+N.inner-10}`:`M${x-W.inner+10} ${z+sz*N.inner}H${x+W.inner-10}`} stroke={['#e8b730','#2f9a5a','#2f7fd0','#d04a3a'][i]/* N, S, W, E: the old map's stand colours */} strokeWidth="5"/>)}
   <rect aria-label="Main Entrance" data-s2-map-gate="main" x={x+W.wall-3} y={z-S2B.gate} width="6" height={S2B.gate*2} rx="1.5" fill={C.yellow} stroke={C.ink} strokeWidth="1"/>
   <rect aria-label="West Gate" data-s2-map-gate="west" x={x-W.wall-3} y={z-S2B.gate} width="6" height={S2B.gate*2} rx="1.5" fill={C.yellow} stroke={C.ink} strokeWidth="1"/>
+  {/* stadium-fix8: the four corner gates (stadium2/layout.ts gate-a..d: the middle facet of each corner, A north-east, B south-east,
+      C south-west, D north-west) as small ticks across the wall where the rounded corner turns 45 degrees */}
+  {([['A',1,-1],['B',1,1],['C',-1,1],['D',-1,-1]] as const).map(([id,sx,sz])=>{const R=34,k=Math.SQRT1_2,cx=x+sx*(W.wall-R+R*k),cz=z+sz*(N.wall-R+R*k);
+   return <path key={id} aria-label={'Gate '+id} data-s2-map-gate={'corner-'+id.toLowerCase()} d={`M${cx-sx*k*3} ${cz-sz*k*3}L${cx+sx*k*4} ${cz+sz*k*4}`} stroke={C.yellow} strokeWidth="4" strokeLinecap="round"/>;})}
  </g>;}
 /** Roads, Lily Pond Park, the stadium, the buildings as roofs and the striped pitches (after the rail line). */
 export const ComicMapTown=memo(function ComicMapTown({localMap,roads,buildings}:{localMap:boolean;roads:readonly Footprint[];buildings:readonly Footprint[]}){

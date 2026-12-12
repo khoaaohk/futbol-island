@@ -86,12 +86,12 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
  for(const px of [-HW-.15,dl,dr,HW+.15])box(.14,1.1,.16,S.ink,{x:px,y:.55,z:FR+.05});
  box(2.6,.012,.9,S.feature,{y:.012,z:FR-.5});// the entrance mat in the shop's colour
  // ---- The brand wall: a feature panel in the store colour, a cream board framed in gold, the MLS GO art on it, the name board under
- {/* stadium-fix7: the whole brand wall sits under ~3.7 m (the top of the frame on the back wall from the arrival view): the mark was cropped at the top edge */const pw=5.6,ph=2.75,py=2.3;box(pw,ph,.08,S.feature,{y:py,z:BK+.05},S.featureLow,[py-ph/2,py+ph/2]);
-  const bw=L.brand==='logo'?2.9:4.8,bh=L.brand==='logo'?1.5:.82,by=L.brand==='logo'?2.75:3.05;
+ {/* stadium-fix7: the whole brand wall sits under ~3.7 m (the top of the frame on the back wall from the arrival view): the mark was cropped at the top edge *//* stadium-fix8: and a little lower again (the desktop arrival frame's top edge meets the back wall at ~3.7 m: the panel top 3.5) */const pw=5.6,ph=2.6,py=2.2;box(pw,ph,.08,S.feature,{y:py,z:BK+.05},S.featureLow,[py-ph/2,py+ph/2]);
+  const bw=L.brand==='logo'?2.7:4.8,bh=L.brand==='logo'?1.4:.82,by=L.brand==='logo'?2.6:2.95;
   box(bw+.16,bh+.16,.06,S.trim,{y:by,z:BK+.1});box(bw,bh,.05,S.cream,{y:by,z:BK+.13});
   if(L.brand==='logo')quad(LOGO_RECT,bw-.1,(bw-.1)*LOGO_RECT.h/LOGO_RECT.w,{y:by,z:BK+.165});
   else quad(BAND_RECT,bw-.1,(bw-.1)*BAND_RECT.h/BAND_RECT.w,{y:by,z:BK+.165});
-  const nr=nameRect(L.store),nw=2.6;quad(nr,nw,nw*nr.h/nr.w,{y:L.brand==='logo'?1.62:2.25,z:BK+.11});
+  const nr=nameRect(L.store),nw=2.6;quad(nr,nw,nw*nr.h/nr.w,{y:L.brand==='logo'?1.45:2.2,z:BK+.11});
   if(L.brand==='band'){/* under the banner: a row of ball pictures on the panel (the match balls in the shop) */
    const balls=['ocean-ball','classic-ball','sunset-ball'];balls.forEach((id,k)=>{const c=itemCell(id);if(c)quad(c,.62,.62,{x:-.9+k*.9,y:1.42,z:BK+.11});});}
   // three pendant lamps over the floor (lit lenses + ink rods)
@@ -213,7 +213,7 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
  let aspect=1,camX=0,camZ=0,dist=12.5,pitch=.66,xr=0,viewportW=1,viewportH=1,viewportLeft=0,viewportTop=0;
  function frameRoom(){const portrait=aspect<.8,vfov=portrait?56:aspect<1.2?48:42;dist=13.5;/* stadium-fix7: the Kit Shop's (lib/shop/shopScene.ts frameRoom) */pitch=portrait?.86:.68;camera.fov=vfov;camera.aspect=aspect;camera.updateProjectionMatrix();
   const halfVis=dist*Math.tan(T.MathUtils.degToRad(vfov/2))*aspect;xr=Math.max(0,HW+.8-halfVis);}
- const wantX=()=>T.MathUtils.clamp(x,-xr,xr),wantZ=()=>aspect<.8?T.MathUtils.clamp(z-1.9,BK+2.2,FR-3.2):T.MathUtils.clamp(z-.8,BK+2.6,FR-2.4);
+ const wantX=()=>T.MathUtils.clamp(x,-xr,xr),wantZ=()=>aspect<.8?T.MathUtils.clamp(z-1.9,BK+2.2,FR-3.4/* the Kit Shop's */):T.MathUtils.clamp(z-.8,BK+2.6,FR-2.4);
  function placeCamera(){const ly=.9;camera.position.set(camX*.8,ly+Math.sin(pitch)*dist,camZ+Math.cos(pitch)*dist);camera.lookAt(camX,ly,camZ);camera.updateMatrixWorld();}
  const anchorOf=(n:ShopRoomNear)=>{if(n.kind==='talk')return {x:L.clerk.x,y:2.3,z:L.clerk.z};const d=L.displays.find(e=>e.item===n.item)!;return {x:d.x,y:d.y+d.h/2+.35,z:d.z};};
  const standOf=(n:ShopRoomNear)=>n.kind==='talk'?L.talk:L.displays.find(e=>e.item===n.item)!.stand;
