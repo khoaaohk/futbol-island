@@ -57,6 +57,20 @@ ok('occlusion uses the solid test\'s declared outer openings (gate mouths width 
 ok('mount.ts paints through the palette (s2Tone + s2Light + s2Face) and hides by s2WallHides',()=>{const s=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');
  for(const k of ['s2Tone(','s2Light(','s2Face(','s2WallHides('])assert.ok(s.includes(k),k);assert.ok(!/const LIGHT=\(ny:number\)=>/.test(s.replace(/\/\*[\s\S]*?\*\//g,'')),'the old 3-step light is gone');});
 const mf=(process.argv.find(a=>a.startsWith('--measure='))||'').slice(10);
+
+// polish2-P1 (POLISH2-SPEC design system): the interior roles and the DECK floor rule
+ok('polish2: interior roles pinned (floorDark / joint / deck), floor darker + cooler than the wall; no upward face 5 m .. under the roof keeps paving / slab',()=>{
+ const W=PAL.S2C_WALK;assert.equal(W.floor,'#868c82');assert.equal(W.floorDark,'#757b72');assert.equal(W.joint,'#666c64');assert.equal(W.deck,'#9a9f93');
+ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),lum=h=>{const [r,g,b]=rgb(h);return .2126*r+.7152*g+.0722*b;};
+ assert.ok(lum(W.deck)<=lum(C.lit)*.82&&lum(W.deck)<=lum(C.wall)*.82,'deck >= 18 % darker than the wall field');{const [r,,b]=rgb(W.deck),[r2,,b2]=rgb(C.wall);assert.ok(b-r>b2-r2,'deck cooler');}
+ const rim=P.outer.top,B=P.baseY;let n=0;
+ const chk=(tone,h,what)=>{if(h<5||h>=rim-.6)return;const f=PAL.s2Face(tone,1,h,rim,false)??tone;assert.ok(f!==C.paving&&f!==C.slab,what+' at '+h.toFixed(2)+' keeps '+f);if(tone===C.paving||tone===C.slab){assert.equal(f,W.deck);n++;}};
+ for(const p of parts){if(p.kind==='card'||p.kind==='label')continue;const tone=PAL.s2Tone(p.c,p.kind,p.id);
+  if(p.kind==='box'||p.kind==='obox'){const b=p.kind==='box'?p.box:p;chk(tone,b.y1-B,p.kind+' '+(p.id||''));}
+  else if(p.kind==='mesh'){const q=p.pos;for(let i=0;i<q.length;i+=9){const e1=[q[i+3]-q[i],q[i+4]-q[i+1],q[i+5]-q[i+2]],e2=[q[i+6]-q[i],q[i+7]-q[i+1],q[i+8]-q[i+2]],ny=e1[2]*e2[0]-e1[0]*e2[2],l=Math.hypot(e1[1]*e2[2]-e1[2]*e2[1],ny,e1[0]*e2[1]-e1[1]*e2[0]);
+   if(l>0&&ny/l>.7)chk(tone,Math.min(q[i+1],q[i+4],q[i+7])-B,'mesh '+(p.id||p.group));}}}
+ console.log('     deck faces: '+n);assert.ok(n>=20,'the mid slab + aisle are deck');
+ assert.equal(PAL.s2Face(C.slab,1,P.concourse.top,rim,false),W.deck);assert.equal(PAL.s2Face(C.paving,1,1,rim,false),null,'ground paving unchanged');assert.equal(PAL.s2Face(C.slab,1,rim,rim,false),C.roof,'the roof rule first');});
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')).cost;for(const [id,[d,t]] of Object.entries(BUDGET))ok(`budget ${id}: draws <= ${d}, triangles <= ${t}`,()=>{const c=r[id];assert.ok(c,'no row');
   assert.ok(c.draws<=d+2,'draws '+c.draws);assert.ok(c.tris<=t*1.02,'tris '+c.tris);/* +2 draws / +2 %: the run-to-run noise of a live match */});}
 console.log(failed?`\n${failed} FAILED`:'\nstadium2-polish: all ok');process.exit(failed?1:0);

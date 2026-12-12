@@ -31,7 +31,7 @@ export type CSeg={wall:Wall;i:number;x0:number;z0:number;x1:number;z1:number;len
  /** openings (local along, metres) */open:[number,number][];/** the opening's name (same order as open) */openId:string[]};
 export type CKind='stand'|'kiosk'|'window'|'mural'|'lesson'|'legends'|'badge'|'bay'|'gateletter';
 export type CItem={kind:CKind;wall:Wall;seg:number;/** centre along the segment */at:number;w:number;q:Quarter;
- /** stand: 'food' | 'drinks'; kiosk: catalogue store id; lesson: COIN_QUEST spot id */ref?:string;npc?:string};
+ /** stand: 'food' | 'drinks'; kiosk: catalogue store id; lesson: COIN_QUEST spot id */ref?:string;npc?:string;/** polish2-P1: on the MID concourse's back wall */mid?:true};
 
 const LB=()=>{const e=sideById('east');return sideDepths(e).lowerBack-e.inner;};
 const OS=()=>{const e=sideById('east');return sideDepths(e).outerStart-e.inner;};
@@ -43,7 +43,7 @@ const cornerQuarter=(q:CornerQ,t:number):Quarter=>t<.5?(q.sx>0?'east':'west'):(q
 /** Corner polyline t values: the facets' ends, the middle facet split at 0.5 (the quarter colour changes there). */
 const CT=[0,.2,.4,.5,.6,.8,1];
 
-let cache:{P:unknown;v:{segs:CSeg[];items:CItem[]}}|null=null;
+let cache:{P:unknown;v:{segs:CSeg[];items:CItem[];mid:CItem[]}}|null=null;
 /** The plan (cached per layout parameter set). */
 export function concoursePlan(){const P=s2Params();if(cache&&cache.P===P)return cache.v;const v=build();cache={P,v};return v;}
 
@@ -68,7 +68,7 @@ function build(){const P=s2Params(),segs:CSeg[]=[],lap={in:0,out:0};
   else{const q=cornerQ(sg.corner!),A=cornerAxis(q),half=sg.wall==='in'?P.corner.vomHalf:P.corner.tunnelHalf,id=(sg.wall==='in'?'vom-':'tunnel-')+q.id;let o:number|null=null;
    for(let u=0;u<=sg.len+1e-9;u+=.05){const x=sg.x0+sg.tx*u,z=sg.z0+sg.tz*u,inside=Math.abs((x-A.x)*A.tx+(z-A.z)*A.tz)<half;
     if(inside&&o===null)o=u;if((!inside||u+.05>sg.len+1e-9)&&o!==null){sg.open.push([o,inside?sg.len:u]);sg.openId.push(id);o=null;}}}}
- return {segs,items:place(segs)};}
+ return {segs,items:place(segs),mid:placeMid(segs)};}
 
 /** Straight-side item positions by side `a` (the side frame's along-coordinate), per wall. */
 type Spec={kind:CKind;a:number;w:number;ref?:string;npc?:string};
@@ -105,6 +105,33 @@ function place(segs:CSeg[]):CItem[]{const out:CItem[]=[];
    for(const [o0,o1] of [...cuts,[sg.len,sg.len] as [number,number]]){if(o0-at>best[1]-best[0])best=[at,o0];at=Math.max(at,o1);}
    const run=best[1]-best[0]-2*CONCOURSE_RULES.openingMargin;if(run<2)continue;out.push({kind:'gateletter',wall,seg:sg.i,at:(best[0]+best[1])/2,w:Math.min(W.gateletter,run-.05),q:sg.q,ref:id});}}
  return out;}
+
+/** polish2-P1 (POLISH2-SPEC P1.2, audit D1 / D2: the mid concourse "the flattest part of the whole stadium"): the MID concourse's back wall
+ *  (= the ring's outer wall line lifted to the mid floor, P.concourse.top) carries the ring's kit, calmer: per straight side two counters
+ *  (stand), two lesson boards and MLS GO marks (mural / badge), per corner two marks and the gate's letter; something every <= 12 m of
+ *  wall (tests/stadium2-concourse.cjs). Paint + atlas only (no shop window: storeFronts' kiosks are the ring's), <= 0.35 m proud, no
+ *  collider. The only opening in that wall is the hall stair's slot (E / W); the ring's passages / tunnels / bay are under the floor. */
+const MID_TABLE:Readonly<Record<SideId,readonly Spec[]>>={
+ east:[{kind:'badge',a:-46,w:W.badge},{kind:'stand',a:-34,w:W.stand,ref:'food'},{kind:'lesson',a:-21,w:W.lesson,ref:'store'},{kind:'mural',a:-8,w:W.mural},{kind:'stand',a:28,w:W.stand,ref:'drinks'},{kind:'lesson',a:40,w:W.lesson,ref:'coaches'},{kind:'badge',a:50,w:W.badge}],
+ west:[{kind:'badge',a:-46,w:W.badge},{kind:'stand',a:-34,w:W.stand,ref:'drinks'},{kind:'lesson',a:-21,w:W.lesson,ref:'beach'},{kind:'mural',a:-8,w:W.mural},{kind:'stand',a:28,w:W.stand,ref:'food'},{kind:'lesson',a:40,w:W.lesson,ref:'wall-right'},{kind:'badge',a:50,w:W.badge}],
+ north:[{kind:'badge',a:-31,w:W.badge},{kind:'stand',a:-20,w:W.stand,ref:'food'},{kind:'lesson',a:-8,w:W.lesson,ref:'market-north'},{kind:'mural',a:5,w:W.mural},{kind:'stand',a:18,w:W.stand,ref:'drinks'},{kind:'lesson',a:30,w:W.lesson,ref:'northwest'}],
+ south:[{kind:'badge',a:-31,w:W.badge},{kind:'stand',a:-20,w:W.stand,ref:'drinks'},{kind:'lesson',a:-8,w:W.lesson,ref:'parcel-north'},{kind:'mural',a:5,w:W.mural},{kind:'stand',a:18,w:W.stand,ref:'food'},{kind:'lesson',a:30,w:W.lesson,ref:'parcel-west'}],
+};
+/** the mid back wall's openings (along, per out segment): only the hall stair's slot */
+export const midOpen=(sg:CSeg)=>sg.open.filter((_,k)=>sg.openId[k].startsWith('stair-'));
+function placeMid(segs:CSeg[]):CItem[]{const out:CItem[]=[];
+ for(const sg of segs){if(sg.wall!=='out')continue;
+  if(sg.side){const s=sideById(sg.side),L=LAP.find(l=>l.side===sg.side)!,al=(a:number)=>L.up?a+s.span:s.span-a;
+   for(const sp of MID_TABLE[sg.side])out.push({kind:sp.kind,wall:'out',seg:sg.i,at:al(sp.a),w:sp.w,q:sg.q,ref:sp.ref,mid:true});}}
+ /* corners (lap order, six facets 8 / 8 / 4 / 4 / 8 / 8 m): a badge on the first and last long facets, the gate's letter on the second */
+ for(const C of s2Corners()){const mine=segs.filter(s=>s.wall==='out'&&s.corner===C.id),L=mine.length;if(L<6)continue;
+  for(const [k,kind] of [[0,'badge'],[1,'gateletter'],[L-2,'mural'],[L-1,'badge']] as [number,CKind][]){const sg=mine[k],w=kind==='mural'?Math.min(5.4,sg.len-1.2):kind==='gateletter'?Math.min(W.gateletter,sg.len-1.2):W.badge;
+   out.push({kind,wall:'out',seg:sg.i,at:sg.len/2,w,q:sg.q,ref:kind==='gateletter'?C.id:undefined,mid:true});}}
+ return out;}
+
+/** polish2-P1: the ring floor's slab lanes (entrances.ts ringSkin lays the slabs; concourse.ts the joints + border courses): the border
+ *  course width at both walls and the lane split, m from the inner wall */
+export const RING_BORDER=.6,RING_LANE=5;
 
 /** A wall segment by wall + index. */
 export const segOf=(wall:Wall,i:number)=>concoursePlan().segs.find(s=>s.wall===wall&&s.i===i)!;

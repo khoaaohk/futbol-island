@@ -51,7 +51,11 @@ export function s2Tone(c:string,kind:string,id?:string):string{const k=c.toLower
  *  the whole stadium; the ROOF = the rooftop's upward faces in the wall colour (h >= rim - .6): lighter and cooler than the plaza.
  *  Returns the role colour, or null to keep the piece's own. `tone` = s2Tone's result; `h` = the lowest vertex of the vertex's triangle. */
 export function s2Face(tone:string,ny:number,h:number,rim:number,outward:boolean):string|null{
- if(ny>.7)return h>=rim-.6&&h<=rim+.05&&(tone===R.wall||tone===R.slab)?R.roof:null;
+ if(ny>.7){if(h>=rim-.6&&h<=rim+.05&&(tone===R.wall||tone===R.slab))return R.roof;
+  /* polish2-P1 (owner Dec 12: "should the interior have some type of texture for the flooring so it's different from the wall?"): every
+     raised walking floor (the mid concourse slab + its corners, the hall stair's landing, the upper cross aisle + landings, the rim stair's
+     steps: the upward paving / slab faces from 5 m to under the roof) is the DECK paving, darker + cooler than the lit wall beside it */
+  return h>=5&&h<rim-.6&&(tone===R.paving||tone===R.slab)?S2C_WALK.deck:null;}
  if(ny<-.5)return null;return outward&&h>=rim-.15&&tone===R.trim?R.brand:null;}
 /** The baked light of one vertex (multiplies its colour; the island's lights then shade the face as they do every building).
  *  ny = the face normal's y, h = the vertex height above the terrace (m), rim = the rim's height. Undersides are dark; tops are
@@ -66,7 +70,10 @@ export function s2Light(ny:number,h:number,rim:number,kind:string,tone?:string):
 /** stadium-entrances (Dec 12 2026, owner: the ring / tunnels / Main Entrance "blend in with the floor"): the walk-in spaces' FLOOR role, one
  *  rule everywhere (ring, corner bays, the ring -> pitch tunnels): a cooler, darker paving than the warm wall, so floor and wall never
  *  read as one surface (the skirting is the ink role, the glow the brand role). Added here at the end (merge-safe). */
-export const S2C_WALK={floor:'#868c82'} as const;
+export const S2C_WALK={floor:'#868c82',
+ /** polish2-P1 (POLISH2-SPEC design system): the interior paving's second slab tone + border course, its joints, and the raised DECK paving
+  *  (mid concourse, upper aisle, landings: s2Face) that replaces the wall-coloured paving on upward faces */
+ floorDark:'#757b72',joint:'#666c64',deck:'#9a9f93'} as const;
 export type S2WalkRole=keyof typeof S2C_WALK;
 /** A role's hex: S2C or the walk-in floor. */
 export const s2RoleHex=(r:S2Role|S2WalkRole):string=>(S2C as Record<string,string>)[r]??S2C_WALK[r as S2WalkRole];
