@@ -35,6 +35,8 @@ import {STADIUM_NIGHT} from '../stadiumNight';
 import {parkStadium2Cast} from './cast';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
+import {installInteriorView} from './interiorView';
+import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
@@ -263,13 +265,14 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const m=mountStadium2({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
  const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
  for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});
+ const cc=mountConcourse({town,paint,labels:m.labels,withBand});/* stadium-concourse: drawn only while the camera is in the ground ring */
  /* stadium-shape2 (night pictures: the pitch read dark from the air): the turf's own material (stadiumWorld.ts, the night fill patch) also
     takes its colour x the night factor x S2_TURF_NIGHT as its emissive (a uniform: same program); set only when the factor changes */
  const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;
   if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
  let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(v*S2_TURF_NIGHT);};
- const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);nightStep();};
- viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
+ const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();};
+ viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
  // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
  // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
  const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;
@@ -287,7 +290,7 @@ export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=
  if(B&&plug&&!B.plugins.some(p=>p.id===plug.id))B.plugins.push(plug);
  if(B)B.fallback=()=>{const id=lastAsk;if(id)storePanelOpen?.(id);};let lastAsk:string|null=null,storePanelOpen:((id:string)=>void)|null=null;
  if(typeof window!=='undefined'){/* the fronts' own small chunk (storeFronts.ts is not loadable by the Node tools that load this file) */
-  void import('./storeFronts').then(m=>{if(gone)return;s=m.mountStoreFronts({...o,mounts:m.contractMounts()});(window as unknown as {__s2?:unknown}).__s2=s;
+  void import('./storeFronts').then(m=>{if(gone)return;s=m.mountStoreFronts({...o,mounts:[...m.contractMounts(),...concourseMounts()],extraOn:()=>CC.on});/* stadium-concourse: + the ring's shop windows and lesson spots */(window as unknown as {__s2?:unknown}).__s2=s;
    for(const f of m.contractMounts()){const th=Math.PI-f.yaw;spots[f.store]={x:+(f.x+f.bay.door.x*Math.cos(th)+m.STORE_FRONT.walk*Math.sin(th)).toFixed(3),front:+(f.z-f.bay.door.x*Math.sin(th)+m.STORE_FRONT.walk*Math.cos(th)).toFixed(3)};}
    storePanelOpen=id=>m.openStorePanel(id);if(B)m.setStoreEnter(id=>{if(!plug||!plug.doors[id])return false;lastAsk=id;B.request(id);return true;});}).catch(()=>{/* no shops */});
   void Promise.all([import('../../../components/stadium2/StoreHud'),import('react'),import('react-dom/client')]).then(([H,R,D])=>{if(gone)return;

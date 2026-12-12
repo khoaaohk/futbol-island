@@ -1,0 +1,142 @@
+// stadium-interior (Dec 11 2026): the camera INSIDE the new bowl (lib/town/stadium2/interiorView.ts). Pins: the zone map (every walkable
+// stadium spot in exactly one view zone; the zones where they belong; hysteresis at every boundary), and the camera + stick along scripted
+// walks on the game's own walker (rooftopTravel) over the joined world: the camera never inside a drawn solid, the player in frame and not
+// hidden by drawn geometry for > 0.3 s, no camera jump, the stick's held direction never reverses. usage: node tests/stadium2-interior.cjs
+// (S2W_LOAD=<world.json> reuses a world dump from tests/stadium2-walk.cjs S2W_DUMP).
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),cache=new Map();let LAND=null;
+function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+ const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ vm.runInNewContext(out,{__fiStadium2Land:LAND,module:m,exports:m.exports,console,Math,performance,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;}
+LAND=load(path.join(base,'lib/town/stadium2Land.ts'));
+const L=load(path.join(base,'lib/town/stadium2/layout.ts')),PT=load(path.join(base,'lib/town/stadium2/parts.ts')),IV=load(path.join(base,'lib/town/stadium2/interiorView.ts'));
+const P=L.s2Params(),B=P.baseY,V=IV.VIEW,kindOf=k=>k>>4,NAME=['out','stand','ring','pass','stair'];
+let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok  ',name);};
+const side=id=>L.sideById(id),at=(s,d,a)=>{const q=L.s2World(side(s),d,a,0);return {x:q.x,z:q.z};};
+const E=side('east'),W=side('west'),Nn=side('north');
+
+// 1. ZONE MAP ---------------------------------------------------------------------------------------------------------------------------
+ok('zone map: the zones sit where they belong (passages, tunnels, ring on all sides + corners, stairs, decks, pitch side, pitch, forecourt, rim)',()=>{
+ const z=(p,h,want,label)=>{const k=IV.classify(p.x,p.z,h);assert.equal(NAME[kindOf(k)],want,label+' ('+p.x.toFixed(1)+','+p.z.toFixed(1)+' h '+h+') = '+NAME[kindOf(k)]);};
+ z({x:-175,z:-53.5},0,'out','forecourt');z({x:P.centre.x,z:P.centre.z},0,'out','centre spot');z(at('east',E.wall+2,0),0,'pass','Main Entrance lead-in');
+ z(at('east',72,0),0,'pass','Main Entrance in the outer block');z(at('east',47,0),0,'pass','Main Entrance trench through the lower deck');z(at('west',72,0),0,'pass','West Gate');
+ for(const s of ['east','west'])for(const a of [-50,-25,25,50])z(at(s,59,a),0,'ring',s+' ground ring a '+a);
+ for(const s of ['north','south'])for(const a of [-30,0,30])z(at(s,Nn.inner+17,a),0,'ring',s+' ground ring a '+a);
+ for(const q of L.s2Corners())for(const t of [.15,.85]){const [dE,dN]=L.cornerDU(q,19);z(L.cornerXZ(q,t,dE,dN),0,'ring','corner '+q.id+' ring t '+t);}
+ for(const q of L.s2Corners()){const A=L.cornerAxis(q);z({x:A.x-A.nx*6,z:A.z-A.nz*6},0,'pass','corner '+q.id+' tunnel');z({x:A.x+A.nx*2,z:A.z+A.nz*2},0,'pass','corner '+q.id+' lead-in');}
+ for(const s of ['east','west']){const F=L.deckFrame(side(s)),S=F.stair;z(at(s,(S.d0+S.d1)/2,(S.t0+S.t1)/2),3.75,'stair',s+' stair');z(at(s,57,40),P.concourse.top,'stand',s+' mid concourse');
+  z(at(s,F.aisleBack-1,0),F.aisleH,'stand',s+' upper aisle');z(at(s,F.voms[0].foot-1,(F.voms[0].a0+F.voms[0].a1)/2),F.mid+1.5,'stand',s+' vomitory');z(at(s,37,30),0,'stand',s+' pitch side');}
+ z(at('east',62,-30),P.outer.top,'out','the top rim (stadium-shape2: its own air view)');});
+ok('zone map: hysteresis: a walker rocking +-0.4 m over ANY zone boundary on the walk floors keeps one zone (<= 1 change per spot)',()=>{
+ const f=L.s2Footprint();let spots=0,bad=[];
+ for(const h of [0,P.concourse.top,L.upperRowTop(0)])for(let x=f.minX-6;x<f.maxX+6;x+=1)for(let zz=f.minZ-6;zz<f.maxZ+6;zz+=1){
+  const k0=IV.classify(x,zz,h);for(const [dx,dz] of [[1,0],[0,1]]){if(IV.classify(x+dx,zz+dz*1,h)===k0)continue;spots++;
+   let key=IV.zoneAt(x,zz,h,-1),ch=0;for(let c=0;c<12;c++)for(const o of [.1,.3,.5,.7,.9,.7,.5,.3,.1]){const k=IV.zoneAt(x+dx*o,zz+dz*o,h,key);if(k!==key){ch++;key=k;}}
+   if(ch>1)bad.push([x,zz,h,ch]);}}
+ console.log('     boundary spots '+spots+', flip-flopping '+bad.length);assert.ok(spots>500);assert.equal(bad.length,0,JSON.stringify(bad.slice(0,5)));});
+
+// 2. WALKS: the walker, the stick, the camera ----------------------------------------------------------------------------------------
+const WORLD=process.env.S2W_LOAD?JSON.parse(fs.readFileSync(process.env.S2W_LOAD,'utf8')):JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"require(process.argv[1]).loadIslandWorld(process.argv[2],{search:'?look=comic&lag_stadium2=1'}).then(e=>{const W=e.world,inA=o=>o.x>-440&&o.x<-110&&o.z>-200&&o.z<90;process.stdout.write(JSON.stringify({obs:e.obstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,...(o.pocket?{pocket:true}:{}),...(o.stepAccess?{stepAccess:true}:{})})),roofs:[...W.buildings,...W.walkSurfaces].filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,...(o.stepAccess?{stepAccess:true}:{})})),props:W.roofObstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,floor:o.floor,top:o.top})),canopies:W.canopies.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,overhead:true}))}));})",path.join(base,'scripts/island-world-load.cjs'),base],{maxBuffer:64<<20,encoding:'utf8'}));
+if(process.env.S2W_DUMP)fs.writeFileSync(process.env.S2W_DUMP,JSON.stringify(WORLD));
+const RT=load(path.join(base,'lib/town/rooftopTravel.ts'));
+const travel=RT.createRooftopTravel(WORLD.roofs,WORLD.obs,{x:P.centre.x,z:P.centre.z},WORLD.props,()=>0,[],WORLD.canopies);
+
+// drawn triangles (boxes, oriented boxes, faces) by group: the occlusion / inside tests (crowd cards and thin beams left out)
+const {parts}=PT.s2Parts(),Dr=load(path.join(base,'lib/town/stadium2/dress.ts')).s2Dress();const all=[...parts,...Dr.parts];
+const tris=[],solids=[];
+const boxTris=(c,g)=>{const F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]];for(const f of F){tris.push({g,a:c[f[0]],b:c[f[1]],c:c[f[2]]},{g,a:c[f[0]],b:c[f[2]],c:c[f[3]]});}};
+for(const p of all){if(p.kind==='box'){const b=p.box,x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2,c=[];for(const x of [x0,x1])for(const y of [b.y0,b.y1])for(const z of [z0,z1])c.push([x,y,z]);boxTris(c,p.group);
+  solids.push({g:p.group,inside:(X,Y,Z)=>X>x0+.05&&X<x1-.05&&Z>z0+.05&&Z<z1-.05&&Y>b.y0+.05&&Y<b.y1-.05});}
+ else if(p.kind==='obox'){const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),c=[],tf=(lx,lz)=>[p.x+lx*cs+lz*sn,p.z-lx*sn+lz*cs];for(const lx of [-p.w/2,p.w/2])for(const y of [p.y0,p.y1])for(const lz of [-p.d/2,p.d/2]){const [X,Z]=tf(lx,lz);c.push([X,y,Z]);}boxTris(c,p.group);
+  solids.push({g:p.group,inside:(X,Y,Z)=>{const dx=X-p.x,dz=Z-p.z,lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;return Math.abs(lx)<p.w/2-.05&&Math.abs(lz)<p.d/2-.05&&Y>p.y0+.05&&Y<p.y1-.05;}});}
+ else if(p.kind==='mesh'){const q=p.pos;for(let i=0;i+8<q.length;i+=9)tris.push({g:p.group,a:[q[i],q[i+1],q[i+2]],b:[q[i+3],q[i+4],q[i+5]],c:[q[i+6],q[i+7],q[i+8]]});}}
+const CELL=4,grid=new Map();for(const t of tris){const xs=[t.a[0],t.b[0],t.c[0]],zs=[t.a[2],t.b[2],t.c[2]];
+ for(let i=Math.floor(Math.min(...xs)/CELL);i<=Math.floor(Math.max(...xs)/CELL);i++)for(let k=Math.floor(Math.min(...zs)/CELL);k<=Math.floor(Math.max(...zs)/CELL);k++){const key=i+':'+k;let l=grid.get(key);if(!l)grid.set(key,l=[]);l.push(t);}}
+function segTri(o,d,t){const e1=[t.b[0]-t.a[0],t.b[1]-t.a[1],t.b[2]-t.a[2]],e2=[t.c[0]-t.a[0],t.c[1]-t.a[1],t.c[2]-t.a[2]],p=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],det=e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2];
+ if(Math.abs(det)<1e-12)return false;const inv=1/det,s=[o[0]-t.a[0],o[1]-t.a[1],o[2]-t.a[2]],u=(s[0]*p[0]+s[1]*p[1]+s[2]*p[2])*inv;if(u<0||u>1)return false;
+ const q=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],v=(d[0]*q[0]+d[1]*q[1]+d[2]*q[2])*inv;if(v<0||u+v>1)return false;const tt=(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])*inv;return tt>.02&&tt<.98;}
+function blocked(a,b,off){const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],seen=new Set();const steps=Math.ceil(Math.hypot(d[0],d[2])/2)+1;
+ for(let s=0;s<=steps;s++){const x=a[0]+d[0]*s/steps,z=a[2]+d[2]*s/steps;for(const key of [Math.floor(x/CELL)+':'+Math.floor(z/CELL)])for(const t of grid.get(key)??[]){if(seen.has(t))continue;seen.add(t);if(off.has(t.g))continue;if(segTri(a,d,t)){LASTT=t;return t.g;}}}return null;}
+let LASTT=null;
+/* KNOWN (geometry, not the camera; reported in INTERIOR-DEC11.md): in a corner vomitory's open trench (ring depth < 7.5 m) the drawn
+ * corner rows are NOT cut over the walk (54 row faces per corner at 0.3-3.4 m inside the trench; the colliders are cut, so the walker walks
+ * through them): a hide whose blocking face is one of them is counted, not failed. */
+const KNOWN_HID=(x,z)=>{const r=IV.ringAt(x,z);return r.d>-.5&&r.d<7.5&&L.s2Corners().some(q=>L.inCornerCorridor(q,x,z,2.6));};const OUTS=[],ARR=[];
+const hitBox=(ax,ay,az,bx,by,bz,b)=>{let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-b.d/2],hi=[b.x+b.w/2,b.y1,b.z+b.d/2],A=[ax,ay,az],Dv=[bx-ax,by-ay,bz-az];
+ for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],w=(hi[k]-A[k])/Dv[k];if(u>w)[u,w]=[w,u];t0=Math.max(t0,u);t1=Math.min(t1,w);if(t0>t1)return false;}return true;};
+const tall=P.sides.map(s=>({id:s.id,b:L.sideTallBox(s)}));
+/** mount.ts's drop-out for a camera / player pair: the sides whose tall mesh is not drawn */
+const dropped=(px,py,pz,cx,cy,cz)=>new Set(tall.filter(({b})=>(cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2)||hitBox(px,py+.7,pz,cx,cy,cz,b)||hitBox(px,py+1.55,pz,cx,cy,cz,b)).map(t=>t.id));
+const rails=L.s2Decks().rails,rb=r=>({x:r.x,z:r.z,w:r.w,d:r.d,y0:r.floor-.2,y1:r.top});
+
+/** One walk: legs of world points; the simulated player picks the stick toward the next point IN THE VIEW THEY SEE and re-grips every
+ *  0.5 s (between, the stick is HELD); the walker moves by the mapped input (Town's steer chain). Two screens: portrait phone, desktop. */
+function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/30,p={...start},vel={x:0,z:0},tun={x:0,z:0};travel.reset(p.x,p.z,B+h0);
+ const ofs=aspect<1?[16,23,33]:[18,23,30];let knownHid=0,cam=null,look=null,prevD=null,maxJerk=0,stick=null,grip=0,face=0,prevOut=null,holdTurn=0,hidT=0,maxHid=0,maxJump=0,frames=0,inside=[],outFrame=0,wrongArrow=0,arrowS=0,reversals=0,maxTurn=0;
+ const kinds={},trace=[],jumps=[];
+ for(const [i,l] of legs.entries()){let f=0,stuck=0,last={...p};
+  for(;f<30*120;f++){const dx=l.x-p.x,dz=l.z-p.z,dist=Math.hypot(dx,dz);if(dist<.6)break;
+   const floor=travel.state.height,st=v.state;
+   // the stick: the player's view frame (the inside camera's heading once it is in, else the island's)
+   if(!stick||grip<=0){const Y=st.w>.5?st.yaw:Math.atan2(-.515,-.857),fx=Math.sin(Y),fz=Math.cos(Y),ux=dx/dist,uz=dz/dist;stick={sx:-fz*ux+fx*uz,sy:-fx*ux-fz*uz};grip=.5;
+    v.steer(0,0,0,0,dt,tun);/* a release frame */prevOut=null;holdTurn=0;}
+   grip-=dt;const {sx,sy}=stick,ix=sx*.857+sy*.515,iz=-sx*.515+sy*.857;v.steer(sx,sy,ix,iz,dt,tun);
+   const ol=Math.hypot(tun.x,tun.z),ox=tun.x/ol,oz=tun.z/ol;
+   if(prevOut){const turn=Math.acos(Math.max(-1,Math.min(1,ox*prevOut.x+oz*prevOut.z)))*180/Math.PI;holdTurn+=turn;maxTurn=Math.max(maxTurn,turn);if(turn>25)reversals++;}
+   prevOut={x:ox,z:oz};if(holdTurn>100)reversals++;
+   travel.update(dt,p,vel,{x:ox,z:oz,sprint:false},'walk');if(Math.hypot(vel.x,vel.z)>.3)face=Math.atan2(vel.x,vel.z);
+   assert.ok(!travel.state.falling,label+' leg '+i+': fell at '+p.x.toFixed(1)+','+p.z.toFixed(1));
+   // the camera: the follow camera (eased toward its fixed offset), then the inside view over it with its weight
+   const fl=travel.state.height,tgt=[p.x+ofs[0],fl+ofs[1],p.z+ofs[2]];if(!cam)cam=[...tgt];
+   const kf=1-Math.exp(-dt*4),follow=[cam[0]+(tgt[0]-cam[0])*kf,cam[1]+(tgt[1]-cam[1])*kf,cam[2]+(tgt[2]-cam[2])*kf];
+   const s=v.step(p.x,fl,p.z,face,dt,false,false,{x:follow[0],y:follow[1],z:follow[2]},aspect),k=s.w*s.w*(3-2*s.w);
+   const fLook=[follow[0]-16,follow[1]-23,follow[2]-33],fd=Math.hypot(s.look.x-s.cam.x,s.look.y-s.cam.y,s.look.z-s.cam.z)||40,fl0=Math.hypot(16,23,33);
+   const lf=[follow[0]+(fLook[0]-follow[0])*fd/fl0,follow[1]+(fLook[1]-follow[1])*fd/fl0,follow[2]+(fLook[2]-follow[2])*fd/fl0];
+   const c=[follow[0]+(s.cam.x-follow[0])*k,follow[1]+(s.cam.y-follow[1])*k,follow[2]+(s.cam.z-follow[2])*k],lk=[lf[0]+(s.look.x-lf[0])*k,lf[1]+(s.look.y-lf[1])*k,lf[2]+(s.look.z-lf[2])*k];
+   if(look){const dv=[c[0]-cam[0],c[1]-cam[1],c[2]-cam[2]],j=Math.hypot(...dv),jk=prevD?Math.hypot(dv[0]-prevD[0],dv[1]-prevD[1],dv[2]-prevD[2]):0;prevD=dv;if(j>maxJump)maxJump=j;if(jk>maxJerk)maxJerk=jk;if(j>6||jk>1.5)jumps.push([i,p.x.toFixed(1),p.z.toFixed(1),j.toFixed(2),NAME[s.kind],s.w.toFixed(2)]);}cam=c;look=lk;frames++;
+   kinds[NAME[s.kind]]=(kinds[NAME[s.kind]]??0)+1;
+   if(s.w>0){// checks on the inside view's frames
+    const off=dropped(p.x,fl,p.z,c[0],c[1],c[2]);for(const q of solids)if(!off.has(q.g)&&q.inside(c[0],c[1],c[2])){inside.push([label,i,p.x.toFixed(1),p.z.toFixed(1),(fl-B).toFixed(1),q.g,NAME[s.kind],c.map(x=>x.toFixed(1)).join(',')]);break;}
+    const g1=blocked([p.x,fl+.7,p.z],c,off),g2=g1&&blocked([p.x,fl+1.55,p.z],c,off),known=!!g2&&KNOWN_HID((LASTT.a[0]+LASTT.b[0]+LASTT.c[0])/3,(LASTT.a[2]+LASTT.b[2]+LASTT.c[2])/3),hid=!!g2&&!known;if(known)knownHid+=dt;if(hid){hidT+=dt;maxHid=Math.max(maxHid,hidT);if(hidT>.3&&(!trace.length||trace[trace.length-1][6]!==i))trace.push(['hidden',p.x.toFixed(1),p.z.toFixed(1),(fl-B).toFixed(1),NAME[s.kind],g2+' cam '+c.map(x=>x.toFixed(1)).join(',')+' tri '+JSON.stringify([LASTT.a,LASTT.b,LASTT.c].map(v=>v.map(x=>+x.toFixed(2)))),i]);}else hidT=0;
+    // in frame: the chest within the lens (vertical fov, horizontal from the aspect), 2 deg inside the edges
+    const fwd=[lk[0]-c[0],lk[1]-c[1],lk[2]-c[2]],fl2=Math.hypot(...fwd);for(let m=0;m<3;m++)fwd[m]/=fl2;const r=[-fwd[2],0,fwd[0]],rl=Math.hypot(r[0],r[2]);r[0]/=rl;r[2]/=rl;
+    const up=[r[1]*fwd[2]-r[2]*fwd[1],r[2]*fwd[0]-r[0]*fwd[2],r[0]*fwd[1]-r[1]*fwd[0]],to=[p.x-c[0],fl+1-c[1],p.z-c[2]],zf=to[0]*fwd[0]+to[1]*fwd[1]+to[2]*fwd[2];
+    const fov=40+(s.fov-40)*k,tv=Math.tan((fov/2-2)*Math.PI/180),th=Math.tan(Math.atan(Math.tan(fov/2*Math.PI/180)*aspect)-2*Math.PI/180);
+    const yv=Math.abs((to[0]*up[0]+to[1]*up[1]+to[2]*up[2])/zf),xh=Math.abs((to[0]*r[0]+to[2]*r[2])/zf);if(zf<=0||yv>tv||xh>th){outFrame++;if(OUTS.length<400)OUTS.push([label,i,p.x.toFixed(1),p.z.toFixed(1),(fl-B).toFixed(1),NAME[s.kind],s.w.toFixed(2),(zf<=0?'behind':yv>tv?'v':'h')]);}
+    // the "you are hidden" arrow (the deck rails in world.walls, 18 m reach) over a player the drawn pieces do NOT hide
+    if(!hid&&s.w>=1&&Math.hypot(c[0]-p.x,c[2]-p.z)<40){arrowS++;const hh=rails.some(q=>q.top>fl+.7&&hitBox(p.x,fl+.7,p.z,c[0],c[1],c[2],rb(q))),hd=rails.some(q=>q.top>fl+1.55&&hitBox(p.x,fl+1.55,p.z,c[0],c[1],c[2],rb(q)));if(hh&&hd){wrongArrow++;if(ARR.length<400)ARR.push([label,i,p.x.toFixed(1),p.z.toFixed(1),(fl-B).toFixed(1),NAME[s.kind],rails.filter(q=>q.top>fl+1.55&&hitBox(p.x,fl+1.55,p.z,c[0],c[1],c[2],rb(q))).map(q=>q.id).join('|')]);}}}
+   if(f%30===29){stuck=Math.hypot(p.x-last.x,p.z-last.z)<.3?stuck+1:0;last={...p};assert.ok(stuck<3,label+' leg '+i+': stuck at '+p.x.toFixed(1)+','+p.z.toFixed(1)+' h '+(travel.state.height-B).toFixed(2));}}
+  assert.ok(f<30*120,label+' leg '+i+': never arrived ('+p.x.toFixed(1)+','+p.z.toFixed(1)+')');
+  if(l.h!==undefined)assert.ok(Math.abs(travel.state.height-B-l.h)<.06,label+' leg '+i+': floor '+(travel.state.height-B).toFixed(2)+', expected '+l.h);}
+ return {knownHid,maxJerk,frames,kinds,inside,maxHid,maxJump,jumps,outFrame,wrongArrow,arrowS,reversals,maxTurn,trace};}
+
+const eF=L.deckFrame(E),eS=eF.stair,vm0=eF.voms[1],vA=(vm0.a0+vm0.a1)/2,ring=59;
+const cornerPt=(id,t,u=19)=>{const q=L.s2Corners().find(c=>c.id===id),[dE,dN]=L.cornerDU(q,u);return L.cornerXZ(q,t,dE,dN);};
+const gB=L.s2Gates().find(g=>g.id==='gate-b'),onAxis=(g,k)=>({x:g.x-g.outX*k,z:g.z-g.outZ*k});
+const ROUTES={
+ // the owner's journey: forecourt -> Main Entrance -> ground ring a quarter round (NE corner) and back -> stair -> mid concourse (past a
+ // hang-out spot) -> vomitory -> upper aisle -> back down -> pitch side -> out through the corner tunnel B
+ journey:[{x:-178,z:-53.5},[at('east',E.wall-3,0),at('east',ring,0),at('east',ring,-40),cornerPt('ne',0),cornerPt('ne',.25),cornerPt('ne',.5),cornerPt('ne',.75),cornerPt('ne',1),at('north',Nn.inner+17,10),
+   cornerPt('ne',1),cornerPt('ne',.5),cornerPt('ne',0),at('east',ring,-40),at('east',ring,eS.a0-2),{...at('east',(eS.d0+eS.d1)/2,eS.a0+.5),h:0},{...at('east',(eS.d0+eS.d1)/2,eS.t1+1.5),h:eF.mid},
+   {...at('east',57,eS.t1+1.5),h:eF.mid},{...at('east',57,12),h:eF.mid},{...at('east',vm0.foot+1.5,vA),h:eF.mid},{...at('east',eF.aisleBack-1,vA),h:eF.aisleH},{...at('east',eF.aisleBack-1,vA-6),h:eF.aisleH},
+   {...at('east',eF.aisleBack-1,vA),h:eF.aisleH},{...at('east',vm0.foot+1.5,vA),h:eF.mid},{...at('east',57,eS.t1+1.5),h:eF.mid},{...at('east',(eS.d0+eS.d1)/2,eS.t1+1.5),h:eF.mid},at('east',(eS.d0+eS.d1)/2,eS.a0+.5),
+   {...at('east',ring,eS.a0-2),h:0},at('east',ring,0),at('east',47,0),{...at('east',37,0),h:0},at('east',37,45),onAxis(gB,(()=>{let k=20;for(;k<90;k+=.5){const q=onAxis(gB,k),r=IV.ringAt(q.x,q.z);if(r.d<-1)break;}return k;})()),onAxis(gB,40),onAxis(gB,20),onAxis(gB,-5)]],
+ // the west side: West Gate -> ring south through the SW corner -> west stair up and down
+ west:[{x:-382,z:-53.5},[at('west',W.wall-3,0),at('west',ring,0),at('west',ring,40),cornerPt('sw',0),cornerPt('sw',.5),cornerPt('sw',1),cornerPt('sw',.5),cornerPt('sw',0),at('west',ring,40),
+   at('west',ring,L.deckFrame(W).stair.a0-2),{...at('west',(L.deckFrame(W).stair.d0+L.deckFrame(W).stair.d1)/2,L.deckFrame(W).stair.a0+.5),h:0},{...at('west',(L.deckFrame(W).stair.d0+L.deckFrame(W).stair.d1)/2,L.deckFrame(W).stair.t1+1.5),h:P.concourse.top},
+   {...at('west',62.5,L.deckFrame(W).stair.t1+1.5),h:P.concourse.top},{...at('west',62.5,-40),h:P.concourse.top},{...at('west',57,-45),h:P.concourse.top}]]};
+const results={};
+for(const [name,[start,legs]] of Object.entries(ROUTES))for(const [scr,aspect] of [['phone',375/812],['desktop',1.6]])
+ ok('walk '+name+' ('+scr+'): camera never inside a drawn solid, player never hidden > 0.3 s, in frame, no jump (step <= 6 m and step change <= 1.5 m a frame), held stick never reverses',()=>{
+  const r=walk(name+' '+scr,start,0,legs,aspect);results[name+'-'+scr]=r;
+  console.log('     frames '+r.frames+' '+JSON.stringify(r.kinds)+'; inside '+r.inside.length+'; longest hidden '+r.maxHid.toFixed(2)+' s; out of frame '+r.outFrame+'; known geometry hide (corner vomitory rows) '+r.knownHid.toFixed(2)+' s; max step '+r.maxJump.toFixed(2)+' m, max step change '+r.maxJerk.toFixed(2)+' m; max held turn '+r.maxTurn.toFixed(1)+' deg/frame; wrong arrow '+r.wrongArrow+' / '+r.arrowS);
+  if(!process.env.S2I_SOFT)assert.equal(r.inside.length,0,JSON.stringify(r.inside.slice(0,4)));
+  if(process.env.S2I_SOFT)console.log('     INSIDE '+JSON.stringify(r.inside.slice(0,6))+'\n     HID '+JSON.stringify(r.trace.slice(0,12))+'\n     JUMPS '+JSON.stringify(r.jumps.slice(0,12)));else assert.ok(r.maxHid<=.3,'player hidden > 0.3 s: '+JSON.stringify(r.trace.slice(0,4)));
+  if(!process.env.S2I_SOFT)assert.equal(r.jumps.length,0,'camera jumps: '+JSON.stringify(r.jumps.slice(0,4)));
+  if(!process.env.S2I_SOFT)assert.equal(r.reversals,0,'held stick turned > 25 deg in a frame or > 100 deg in one hold');
+  if(!process.env.S2I_SOFT)assert.ok(r.outFrame<=r.frames*.01,'player out of frame on '+r.outFrame+' frames');
+  if(!process.env.S2I_SOFT){assert.ok(r.wrongArrow<=r.arrowS*.01,'wrong hidden arrow (deck rails) on '+r.wrongArrow+' / '+r.arrowS);assert.ok(r.knownHid<=3,'the known corner-vomitory hide grew: '+r.knownHid);}
+  assert.ok((r.kinds.ring??0)>0&&(r.kinds.pass??0)>0&&(r.kinds.stair??0)>0&&(r.kinds.stand??0)>0,'every inside view used');});
+if(process.env.S2I_DBG)fs.writeFileSync(process.env.S2I_DBG,JSON.stringify({OUTS,ARR}));
+if(process.env.S2I_OUT)fs.writeFileSync(process.env.S2I_OUT,JSON.stringify(results,null,1));
+console.log(n+' ok');

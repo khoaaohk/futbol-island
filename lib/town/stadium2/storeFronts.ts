@@ -47,7 +47,8 @@ export const STORE_FRONT={awning:2.2,walk:2.8,solid:.95} as const;
 /** Metres from the walk-up line that count as "at the store". */
 export const STORE_REACH=3.2;
 export type StoreBay={width:number;depth:number;door:{x:number;w:number;h:number};window:{x0:number;x1:number;h0:number;h1:number};sign:{w:number;h0:number;h1:number}};
-export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;bay:StoreBay};
+export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;bay:StoreBay;
+ /** stadium-concourse: 'kiosk' = a slim shop window flush on the ground ring's wall (this atlas's cards, the same prompt + panel) */kind?:'kiosk'};
 
 /** Which facade bay holds which shop (each keeps the side of its old kiosk: Club Shop north, Matchday Store south). */
 export const STORE_BAY_OF:Readonly<Record<string,string>>={'store-2':'club-shop','store-1':'matchday-store'};
@@ -146,6 +147,21 @@ export function buildFront(/* exported for tests/stadium2-dress.cjs (coplanar sw
  return parts;
 }
 
+/** stadium-concourse: a SLIM shop window flush on the ground ring's outer wall (<= 0.12 m proud): the store's window cards on a glass
+ *  field, an ink frame, a sill, the store's sign over it. Same atlas, same mesh (0 draws). KIOSK_TRIS in concourse.ts pins its count. */
+export function buildKiosk(m:StoreFrontMount,s:Store,i:number,swatch:Map<string,number>):T.BufferGeometry[]{
+ const B=m.bay,parts:T.BufferGeometry[]=[],{x0,x1,h0,h1}=B.window,w=x1-x0,len=s.window.length;
+ const quad=(qw:number,qh:number,x:number,y:number,z:number,r:Rect|null,colour?:string)=>{const g=new T.PlaneGeometry(qw,qh);if(r)uvTo(g,r);else swatchUv(g,swatch.get(colour!)??0);g.translate(x,y,z);parts.push(g);};
+ const box=(bx0:number,bx1:number,y0:number,y1:number,z0:number,z1:number,colour:string)=>{const g=new T.BoxGeometry(bx1-bx0,y1-y0,z1-z0);swatchUv(g,swatch.get(colour)??0);g.translate((bx0+bx1)/2,(y0+y1)/2,(z0+z1)/2);parts.push(g);};
+ quad(w+.3,h1-h0+.3,(x0+x1)/2,(h0+h1)/2,.02,null,INK);// the frame
+ quad(w,h1-h0,(x0+x1)/2,(h0+h1)/2,.04,null,'#2b4a52');// the glass field (painted solid)
+ const cw=Math.min(.9,w/len-.15),ch=cw*232/168;for(let k=0;k<len;k++)quad(cw,ch,x0+(k+.5)*w/len,h0+.12+ch/2,.07,CARD(i,k));
+ box(x0-.1,x1+.1,h0-.08,h0,0,.12,CREAM);// the sill
+ quad(B.width,.15,0,h0/2,.02,null,s.sign.ground);// a kick plate in the store's colour
+ const sw=B.sign.w,sh=B.sign.h1-B.sign.h0;quad(sw+.2,sh+.2,0,(B.sign.h0+B.sign.h1)/2,.02,null,s.sign.ground);quad(sw,sw/4>sh?sh:sw/4,0,(B.sign.h0+B.sign.h1)/2,.04,SIGN(i));
+ const mat=new T.Matrix4().makeRotationY(Math.PI-m.yaw).setPosition(m.x,m.y,m.z);for(const p of parts)p.applyMatrix4(mat);
+ return parts;}
+
 /** An opaque textured material the island has ALREADY linked (same program cache key for a clone), or null. */
 function linkedTexturedMaterial(scene:T.Object3D,renderer:T.WebGLRenderer):T.Material|null{
  let best:T.Material|null=null;
@@ -164,8 +180,8 @@ function linkedTexturedMaterial(scene:T.Object3D,renderer:T.WebGLRenderer):T.Mat
 export type StoreFrontsUpdate={x:number;z:number;onFoot:boolean;canEnter:boolean;focusKey:string|null;camera:T.Camera;width:number;height:number;
  ui:<E extends HTMLElement>(selector:string)=>E|null|undefined;place:(el:HTMLElement,x:number,y:number)=>void;hide:(el:HTMLElement,hidden:boolean)=>void};
 
-export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void}){
- const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));
+export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void;/** stadium-concourse: the kiosk windows draw only while this is true (the ring is in view) */extraOn?:()=>boolean}){
+ const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));let baseIdx=-1,extraShown=true;
  /* stadium-shape: the walk-up is a LINE along the bay (STORE_FRONT.walk m out, 1 m in from each end; the bays are 26 m wide): world ends
     a -> b; the button's anchor is the nearest point of the window line (1 m out, 2.4 m up) */
  const spots=mounts.map(m=>{const th=Math.PI-m.yaw,c=Math.cos(th),s=Math.sin(th),at=(lx:number,lz:number)=>[m.x+lx*c+lz*s,m.z-lx*s+lz*c] as const,h=m.bay.width/2-1;
@@ -181,7 +197,9 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   if(step===0){if(!jobs){stores=STORE_CATALOG.stores.filter(s=>mounts.some(m=>m.store===s.id));const a=paintAtlas(stores);swatch=a.swatch;jobs=a.jobs;atlas=a.canvas;}
    const job=jobs.shift();if(job){job();timings['paint'+jobs.length]=+(performance.now()-t0).toFixed(1);raf=requestAnimationFrame(tick);return;}/* one sign / card per frame */
    map=new T.CanvasTexture(atlas!);map.colorSpace=T.SRGBColorSpace;map.anisotropy=1;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.name='s2-store-atlas';}
-  else if(step===1){const parts:T.BufferGeometry[]=[];for(const m of mounts){const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildFront(m,stores[i],i,swatch));}
+  else if(step===1){const parts:T.BufferGeometry[]=[];for(const m of mounts){if(m.kind)continue;const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildFront(m,stores[i],i,swatch));}
+   baseIdx=parts.reduce((a,g)=>a+(g.index?g.index.count:g.attributes.position.count),0);/* stadium-concourse: the kiosk windows come after the fronts (drawRange) */
+   for(const m of mounts){if(m.kind!=='kiosk')continue;const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildKiosk(m,stores[i],i,swatch));}
    geo=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());geo.computeBoundingSphere();}
   else if(step===2){const src=linkedTexturedMaterial(scene,renderer);
    // the island links its ground chunks after frame 0: wait for one (1 s apart, <= 60 tries) rather than compile a program of our own
@@ -200,6 +218,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   counts(){const tris=geo?(geo.index?geo.index.count:geo.attributes.position.count)/3:0;return {fronts:mounts.length,triangles:tris,draws:mesh?1:0,atlas:map?A+'x'+A:null,fallback,tries,material:material?.type??null,source:sourceName,timings:{...timings}};},
   update(c:StoreFrontsUpdate):{key:string;distance:number}|null{
    if(!mesh){return null;}
+   if(opts.extraOn){const on=opts.extraOn();if(on!==extraShown&&geo&&baseIdx>=0){extraShown=on;geo.setDrawRange(0,on?Infinity:baseIdx);}}
    near=null;let best=R2;
    let nt=0;if(c.onFoot&&c.canEnter&&!storePanel.get())for(const s of spots){const d2=lineD2(s,c.x,c.z);if(d2<best){best=d2;near=s;nt=s.t;}}
    /* stadium-fix2: the button lives in the store HUD's own root on <body> (mount.ts s2Stores), outside the game UI that c.ui searches:

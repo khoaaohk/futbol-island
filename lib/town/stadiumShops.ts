@@ -22,8 +22,10 @@ const r2=(v:number)=>Math.round(v*100)/100;
 /** The wall's world z (its outer face) and the row's middle (x, under the screen's centre). */
 // stadium-S1b (lag_stadium2; owner ruling Dec 10): the machines move to the forecourt's SOUTH EDGE (z -3.5, the line behind them),
 // east of Store 2's band (x -190..-165, z -33.5..-3.5) and west of the ring walk (x -135): same row, same facing (south).
-export const STADIUM_SHOP_WALL_Z=STADIUM2?-3.5:STADIUM.z+standBack(STANDS.find(s=>s.id==='south')!);
-export const STADIUM_SHOP_X=STADIUM2?-150:STADIUM.x;
+// stadium-concourse (owner Dec 11: "have both walls be filled with things"): the row moves INTO the new bowl's ground concourse, a recessed
+// bay in the north ring's outer wall (stadium2/concourseData.ts CONCOURSE_BAY: back z -136, centre x -275), facing the corridor (+z).
+export const STADIUM_SHOP_WALL_Z=STADIUM2?-136:STADIUM.z+standBack(STANDS.find(s=>s.id==='south')!);
+export const STADIUM_SHOP_X=STADIUM2?-275:STADIUM.x;
 /** Facing out from the wall, to the viewing area (+z, south): the Konbini machines' yaw. */
 export const STADIUM_SHOP_YAW=0;
 /** Back gap to the wall (vendingPlaces.ts KONBINI_BACK_GAP) and the gap between neighbouring cabinets. */

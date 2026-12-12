@@ -1,0 +1,234 @@
+// Stadium 2 GROUND CONCOURSE dress (stadium-concourse, Dec 11 2026): the plan of concourseData.ts as TWO meshes, both drawn only while
+// the camera is in the ring (under the mid slab, between the walls, or in a way in), hidden everywhere else (pitch side, decks, air,
+// outside: 0 draws there):
+//  - PAINT: everything solid-coloured (wall bands, counters, awnings, frames, glazing panels, banners, ceiling light strips, the floor's
+//    quarter stripe and paving joints) on the island's shared vertex-colour paint (the bowl's own material: +0 programs / materials);
+//  - ATLAS: everything with words or pictures (MLS GO murals in the four colour variants, the lesson gallery, the Wall of Legends, menu
+//    boards, overhead wayfinding signs, the seat-entrance plaques) on ONE 1024 x 1024 canvas atlas, on a clone of the stadium labels'
+//    material (= world.ts sign(): the program the island's signs already link). Painted a cell group per frame, only once the camera
+//    comes within 160 m of the bowl; the canvas is released after upload (GPU 4 MB, no mips: memory rule M3); kept after (flat over trips).
+// The shop windows (kind 'kiosk') and the lessons' walk-up spots are on the shops' fronts (storeFronts.ts), opened by the same prompt.
+// Nothing per frame but one visibility test (a few compares + the ring lookup) in the bowl's existing update.
+import * as T from 'three';
+import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ} from './layout';
+import {concoursePlan,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,concourseTargets,type CSeg,type Quarter} from './concourseData';
+import {ringAt} from './interiorView';
+
+// --- atlas layout (pixels; 1024 x 1024) ----------------------------------------------------------------------------------------
+const AW=1024,AH=1024;type Rect=readonly [number,number,number,number];
+export const WORDS=['GATE A','GATE B','GATE C','GATE D','MAIN ENTRANCE','WEST GATE','TO PITCH','UPPER LEVEL','VIP SKYBOX','FOOD & DRINKS','SHOPS','SNACKS & PRIZES','LEARN THE GAME','WALL OF LEGENDS','HOT FOOD','COLD DRINKS','MLS GO STADIUM','EXIT'] as const;
+export type Word=typeof WORDS[number];
+const wordRect=(w:Word):Rect=>{const i=WORDS.indexOf(w);return i<16?[(i%4)*256,Math.floor(i/4)*48,256,48]:[384+(i-16)*256,192,256,48];};
+const SMALL=['▲','◀','▶','↑','A','B','C','D'] as const;type Small=typeof SMALL[number];
+const smallRect=(s:Small):Rect=>[SMALL.indexOf(s)*48,192,48,48];
+const muralRect=(k:number):Rect=>[k*256,240,256,140];
+const legendRect=(k:number):Rect=>[k*192,380,192,300];
+const menuRect=(food:boolean):Rect=>[768,food?380:530,256,150];
+const lessonRect=(k:number):Rect=>[(k%4)*256,680+Math.floor(k/4)*172,256,172];
+const LESSON_IDS=Object.keys(CONCOURSE_LESSONS);
+
+// --- colours ---------------------------------------------------------------------------------------------------------------------
+const K={ink:'#24312f',cream:'#f4efe2',white:'#fbf8f0',stone:'#cfc6b2',steel:'#5d6766',joint:'#a89f8b',glass:'#a8dcf0',glassD:'#2f5566',light:'#fff8e2',wood:'#b98d5a',
+ awn:'#f4efe2',crate:['#e0703a','#f2c14e','#7fb85a'] as const};
+const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// mount.ts paint(): the bowl's baked light
+
+/** Triangles of one kiosk front (storeFronts.ts buildKiosk): pinned here for the ring's budget (tests/stadium2-concourse.cjs). */
+export const KIOSK_TRIS=28;
+
+type V3=[number,number,number];
+/** The arrays (pure: Node tests count them). paint: positions + colours; atlas: positions + uvs; probe: every piece's height range and
+ *  how far it stands from its wall (the clear-width rule). */
+export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=concoursePlan(),pp:number[]=[],pc:number[]=[],ap:number[]=[],au:number[]=[],probe:{what:string;y0:number;y1:number;proud:number}[]=[];
+ const col=(c:string,ny:number,lit:boolean)=>{const h=parseInt(c.slice(1),16),f=lit?LIGHT(ny):1,s=(v:number)=>Math.pow(v/255,2.2)*f;return [s(h>>16&255),s(h>>8&255),s(h&255)] as V3;};
+ // one triangle wound to face `n` (world), colour by its normal
+ const tri=(a:V3,b:V3,c:V3,n:V3,colour:string,lit=true)=>{const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],x=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+  const flip=x[0]*n[0]+x[1]*n[1]+x[2]*n[2]<0,o=flip?[a,c,b]:[a,b,c],k=col(colour,n[1],lit);for(const v of o){pp.push(...v);pc.push(...k);}};
+ const quad=(q:[V3,V3,V3,V3],n:V3,colour:string,lit=true)=>{tri(q[0],q[1],q[2],n,colour,lit);tri(q[0],q[2],q[3],n,colour,lit);};
+ /** atlas quad: corners in order bottom-left, bottom-right, top-right, top-left (as seen from the front) */
+ const aquad=(q:[V3,V3,V3,V3],r:Rect)=>{const e=.5,u0=(r[0]+e)/AW,u1=(r[0]+r[2]-e)/AW,v1=1-(r[1]+e)/AH,v0=1-(r[1]+r[3]-e)/AH,uv=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
+  for(const i of [0,1,2,0,2,3]){ap.push(...q[i]);au.push(...uv[i]);}};
+ const W=(sg:CSeg,along:number,off:number,y:number):V3=>{const p=segAt(sg,along,off);return [p.x,Y+y,p.z];};
+ const N=(sg:CSeg):V3=>[sg.nx,0,sg.nz];
+ /** is "along" increasing = to the right for someone facing this wall? (texts read left to right) */
+ const rightward=(sg:CSeg)=>sg.tx*sg.nz-sg.tz*sg.nx>0;
+ /** a flat panel on the wall */
+ const wq=(sg:CSeg,a0:number,a1:number,y0:number,y1:number,p:number,colour:string,what='panel',lit=true)=>{quad([W(sg,a0,p,y0),W(sg,a1,p,y0),W(sg,a1,p,y1),W(sg,a0,p,y1)],N(sg),colour,lit);probe.push({what,y0:Y+y0,y1:Y+y1,proud:p});};
+ const wa=(sg:CSeg,c:number,w:number,y0:number,y1:number,p:number,r:Rect,what='label')=>{const R=rightward(sg),l=R?c-w/2:c+w/2,rr=R?c+w/2:c-w/2;aquad([W(sg,l,p,y0),W(sg,rr,p,y0),W(sg,rr,p,y1),W(sg,l,p,y1)],r);probe.push({what,y0:Y+y0,y1:Y+y1,proud:p});};
+ /** a block on the wall: front + top + both ends (its back is the wall) */
+ const wb=(sg:CSeg,a0:number,a1:number,y0:number,y1:number,p0:number,p1:number,colour:string,what='block')=>{const n=N(sg),t:V3=[sg.tx,0,sg.tz];
+  quad([W(sg,a0,p1,y0),W(sg,a1,p1,y0),W(sg,a1,p1,y1),W(sg,a0,p1,y1)],n,colour);quad([W(sg,a0,p0,y1),W(sg,a1,p0,y1),W(sg,a1,p1,y1),W(sg,a0,p1,y1)],[0,1,0],colour);
+  quad([W(sg,a0,p0,y0),W(sg,a0,p1,y0),W(sg,a0,p1,y1),W(sg,a0,p0,y1)],[-t[0],0,-t[2]],colour);quad([W(sg,a1,p0,y0),W(sg,a1,p1,y0),W(sg,a1,p1,y1),W(sg,a1,p0,y1)],t,colour);
+  probe.push({what,y0:Y+y0,y1:Y+y1,proud:p1});};
+ const segFind=(wall:'in'|'out',i:number)=>segs.find(s=>s.wall===wall&&s.i===i)!;
+ const Qc=(q:Quarter)=>CONCOURSE_Q[q];
+
+ // 1. WALL BANDS (both walls, every segment, round the openings): the quarter's colour as a dado (0-1 m) with a cream line, and a high band
+ for(const sg of segs){const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0;const runs:[number,number][]=[];for(const [o0,o1] of cuts){if(o0>at+.05)runs.push([at,o0]);at=Math.max(at,o1);}if(sg.len>at+.05)runs.push([at,sg.len]);
+  const q=Qc(sg.q);for(const [a0,a1] of runs){wq(sg,a0,a1,.02,1,.015,q.paint,'dado');wq(sg,a0,a1,1,1.1,.016,K.cream,'dado line');wq(sg,a0,a1,6.15,6.7,.015,q.paint,'high band');}
+  // 8. SEAT ENTRANCES / ways out: a bright frame (white + the quarter colour) either side of every opening
+  sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],vom=id.startsWith('vom-'),H=vom?P.corner.vomCeil:6.98;
+   for(const [e,sgn] of [[o0,-1],[o1,1]] as const){if(e<.05||e>sg.len-.05||sg.open.some(([p0,p1])=>sgn<0?Math.abs(p1-e)<.1:Math.abs(p0-e)<.1))continue;const a=e+sgn*.02,b=e+sgn*.55;wq(sg,Math.min(a,b),Math.max(a,b),.02,H,.03,q.paint,'entrance frame');
+    const c=e+sgn*.62,d2=e+sgn*.78;wq(sg,Math.min(c,d2),Math.max(c,d2),.02,H,.03,K.white,'entrance frame');}
+   if(vom&&o1-o0>1){wq(sg,o0-.55,o1+.55,H,H+.75,.03,q.paint,'vomitory head');const c=(o0+o1)/2,lt=('ABCD'[['ne','se','sw','nw'].indexOf(sg.corner!)]) as Small;
+    wa(sg,c-.75,.55,H+.1,H+.65,.05,smallRect('▲'),'plaque');wa(sg,c+.35,1.6,H+.1,H+.4,.05,wordRect('TO PITCH'),'plaque');wa(sg,c+1.45,.45,H+.12,H+.62,.05,smallRect(lt),'plaque');}});}
+ // plaques hung in the opening planes of the straight-side ways (the slab is open over them: a board under the ceiling, both faces)
+ const board=(x:number,z:number,ux:number,uz:number,w:number,y0:number,y1:number,front:[number,Rect,number][]|null,colour:string,back:[number,Rect,number][]|null=null)=>{
+  const nx=-uz,nz=ux,c=(s:number,y:number,o=0):V3=>[x+ux*s+nx*o,Y+y,z+uz*s+nz*o];
+  quad([c(-w/2,y0,.03),c(w/2,y0,.03),c(w/2,y1,.03),c(-w/2,y1,.03)],[nx,0,nz],colour);quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],colour);
+  for(const s of [-w/2+.3,w/2-.3])for(const o of [.02,-.02])quad([c(s-.03,y1,o),c(s+.03,y1,o),c(s+.03,6.99,o),c(s-.03,6.99,o)],[o>0?nx:-nx,0,o>0?nz:-nz],K.steel);/* rods */
+  probe.push({what:'hanging board',y0:Y+y0,y1:Y+6.99,proud:9});
+  const put=(list:[number,Rect,number][],o:number)=>{const yy=(y0+y1)/2;for(const [s,r,ww] of list){const hh=ww*r[3]/r[2],L=o>0?s-ww/2:s+ww/2,Rr=o>0?s+ww/2:s-ww/2;
+   aquad([c(L,yy-hh/2,o),c(Rr,yy-hh/2,o),c(Rr,yy+hh/2,o),c(L,yy+hh/2,o)],r);}};
+  if(front)put(front,.05);if(back)put(back,-.05);};
+ for(const sg of segs){if(!sg.side)continue;sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],p=segAt(sg,(o0+o1)/2,0),w=Math.min(5.2,o1-o0-1);
+  // the board faces the corridor: its +normal = the wall's normal (u = the wall's rightward direction for a reader facing it)
+  const R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz;
+  const word:Word=id==='main'?'MAIN ENTRANCE':id==='gate-w'?'WEST GATE':id.startsWith('stair-')?'UPPER LEVEL':'TO PITCH';
+  const items:[number,Rect,number][]=sg.wall==='in'?[[-1.5,smallRect('▲'),.6],[.4,wordRect('TO PITCH'),2.8]]:id.startsWith('stair-')?(sg.side==='east'?[[-1.3,wordRect('UPPER LEVEL'),2.3],[1.3,wordRect('VIP SKYBOX'),2.3]]:[[-1.5,smallRect('↑'),.6],[.4,wordRect('UPPER LEVEL'),2.8]]):[[0,wordRect(word),3.6]];
+  board(p.x,p.z,ux,uz,w,5.75,6.55,items,K.ink);});}
+ // corner tunnels (outer wall): the gate's name on a board in the opening plane
+ for(const sg of segs){if(sg.side||sg.wall!=='out')continue;sg.open.forEach(([o0,o1])=>{if(o1-o0<3)return;const p=segAt(sg,(o0+o1)/2,0),R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz,
+  g=({ne:'GATE A',se:'GATE B',sw:'GATE C',nw:'GATE D'} as Record<string,Word>)[sg.corner!];board(p.x,p.z,ux,uz,Math.min(4.2,o1-o0-.6),5.75,6.55,[[-.3,wordRect(g),2.8],[1.7,smallRect('▶'),.5]],K.ink);});}
+
+ // 2-7. THE ITEMS
+  for(const it of items){const sg=segFind(it.wall,it.seg),c=it.at,h=it.w/2,q=Qc(it.q);
+  if(it.kind==='stand'){const food=it.ref==='food';
+   wq(sg,c-h,c+h,.02,3.1,.02,q.light,'stand back');
+   wb(sg,c-h+.2,c+h-.2,0,1.02,.02,.33,K.wood,'counter');wb(sg,c-h+.1,c+h-.1,1.02,1.1,.02,.35,K.cream,'counter top');
+   for(let k=0;k<3;k++){const x=c-h+1+k*(it.w-2)/2;wb(sg,x-.25,x+.25,1.1,1.36,.06,.3,K.crate[k],'counter goods');}
+   for(const s of [-1,1])wb(sg,c+s*h-(s>0?.16:0),c+s*h+(s<0?.16:0),0,3.62,.02,.22,K.ink,'stand post');
+   // the awning: stripes sloping out and down (3.62 -> 3.3 m at 0.34 m out) + a valance
+   const n=Math.max(4,Math.round(it.w/1)),sw=(it.w-.1)/n;for(let k=0;k<n;k++){const a0=c-h+.05+k*sw,a1=a0+sw,cc=k%2?K.awn:q.paint;
+    quad([W(sg,a0,.02,3.62),W(sg,a1,.02,3.62),W(sg,a1,.34,3.32),W(sg,a0,.34,3.32)],[sg.nx*.7,.7,sg.nz*.7],cc);quad([W(sg,a0,.34,3.08),W(sg,a1,.34,3.08),W(sg,a1,.34,3.32),W(sg,a0,.34,3.32)],N(sg),cc);}
+   probe.push({what:'awning',y0:Y+3.08,y1:Y+3.62,proud:.34});
+   wq(sg,c-1.05,c+1.05,1.45,2.72,.03,K.ink,'menu frame');wa(sg,c,1.95,1.5,1.5+1.95*150/256,.05,menuRect(food),'menu');
+   wq(sg,c-1.45,c+1.45,3.72,4.32,.03,K.ink,'header');wa(sg,c,2.6,3.78,3.78+2.6*48/256,.05,wordRect(food?'HOT FOOD':'COLD DRINKS'),'header');}
+  else if(it.kind==='window'){wq(sg,c-h-.15,c+h+.15,1.75,4.65,.02,K.glassD,'window frame');wq(sg,c-h,c+h,1.9,4.5,.04,K.glass,'glazing',false);
+   wq(sg,c-.04,c+.04,1.9,4.5,.05,K.cream,'mullion');wq(sg,c-h,c+h,3.17,3.25,.05,K.cream,'transom');wb(sg,c-h-.2,c+h+.2,1.66,1.76,.02,.2,K.cream,'sill');}
+  else if(it.kind==='mural'){wq(sg,c-h,c+h,.95,6.0,.02,q.paint,'mural frame');wq(sg,c-h+.18,c+h-.18,1.13,5.82,.03,K.white,'mural ground');wa(sg,c,it.w-.5,1.18+.1,1.18+.1+(it.w-.5)*140/256,.05,muralRect(q.logo),'mural');}
+  else if(it.kind==='badge'){wq(sg,c-h,c+h,1.25,4.8,.02,q.paint,'badge');wq(sg,c-h+.12,c+h-.12,2.4,3.9,.03,K.ink,'badge ground');wa(sg,c,it.w-.35,2.5,2.5+(it.w-.35)*140/256,.05,muralRect(q.logo),'badge');}
+  else if(it.kind==='lesson'){const k=Math.max(0,LESSON_IDS.indexOf(it.ref!));wq(sg,c-h,c+h,.95,3.3,.02,K.ink,'lesson frame');wa(sg,c,it.w-.3,1.08,1.08+(it.w-.3)*172/256,.04,lessonRect(k),'lesson');
+   wq(sg,c-1.35,c+1.35,3.42,3.98,.02,q.paint,'lesson header');wa(sg,c,2.4,3.47,3.47+2.4*48/256,.04,wordRect('LEARN THE GAME'),'lesson header');}
+  else if(it.kind==='legends'){wb(sg,c-h,c+h,0,.5,.02,.3,K.stone,'legends plinth');wq(sg,c-h,c+h,.5,4.75,.02,K.ink,'legends wall');wq(sg,c-h-.1,c+h+.1,4.75,4.9,.03,'#c9a94a','legends cap');
+   const bw=(it.w-.4)/4;for(let k=0;k<4;k++){const x=c-h+.2+bw*(k+.5)*1,R=rightward(sg),xx=R?x:2*c-x;wa(sg,xx,bw-.12,.7,.7+(bw-.12)*300/192,.04,legendRect(k),'legend');}
+   wa(sg,c,3.3,4.12,4.12+3.3*48/256,.05,wordRect('WALL OF LEGENDS'),'legends header');}
+  else if(it.kind==='bay'){// the machines' bay (its recess is the bowl's: parts.ts): a bright frame, a back panel, the header
+   const b=CONCOURSE_BAY,d=b.depth;wq(sg,c-h-.5,c-h,.02,b.h+.6,.03,q.paint,'bay frame');wq(sg,c+h,c+h+.5,.02,b.h+.6,.03,q.paint,'bay frame');wq(sg,c-h,c+h,b.h,b.h+.6,.03,q.paint,'bay frame');
+   wq(sg,c-h+.05,c+h-.05,.02,b.h-.05,-d+.02,q.light,'bay back');wa(sg,c,3.6,b.h+.66,b.h+.66+3.6*48/256,.05,wordRect('SNACKS & PRIZES'),'bay header');
+   const f=[W(sg,c-h,-d+.03,.012),W(sg,c+h,-d+.03,.012),W(sg,c+h,1.6,.012),W(sg,c-h,1.6,.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.light);}
+  else if(it.kind==='kiosk'){// the window itself is the shops' (storeFronts.ts); here: a quarter-colour surround and a floor mat
+   wq(sg,c-h-.35,c-h,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c+h,c+h+.35,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c-h,c+h,3.95,4.25,.02,q.paint,'kiosk surround');
+   const f=[W(sg,c-1,1.9,.012),W(sg,c+1,1.9,.012),W(sg,c+1,3.4,.012),W(sg,c-1,3.4,.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}}
+
+ // 10. CEILING + FLOOR, 9. the floor stripe: along the INNER wall's segments (offsets into the corridor; the corridor is 10 m everywhere)
+ const ins=segs.filter(s=>s.wall==='in');let dash=0;
+ for(const sg of ins){const q=Qc(sg.q),ext=sg.side?0:.25;
+  // the stripe (0.5 m, the quarter's colour) 3.5 m out from the inner wall; corner pieces overlap their ends a little (no gaps at the facet joints)
+  for(const [o0,o1] of [[3.25,3.75]] as const)quad([W(sg,-ext,o0,.015),W(sg,sg.len+ext,o0,.015),W(sg,sg.len+ext,o1,.015),W(sg,-ext,o1,.015)],[0,1,0],q.paint);
+  // paving joints across the corridor every 3 m (straight) / at the facet joints (corners)
+  if(sg.side){for(let a=3;a<sg.len-1;a+=3)quad([W(sg,a-.03,.05,.008),W(sg,a+.03,.05,.008),W(sg,a+.03,9.95,.008),W(sg,a-.03,9.95,.008)],[0,1,0],K.joint);}
+  else quad([W(sg,-.03,.05,.008),W(sg,.03,.05,.008),W(sg,.03,9.95,.008),W(sg,-.03,9.95,.008)],[0,1,0],K.joint);
+  quad([W(sg,0,.05,.009),W(sg,sg.len,.05,.009),W(sg,sg.len,.3,.009),W(sg,0,.3,.009)],[0,1,0],K.joint);
+  // light strips: two lines, 4 m lit / 2 m dark, bright (unlit colour: no light, no emissive)
+  for(const off of [2.4,7.6]){const yC=6.975;for(let a=(dash%6);a<sg.len;a+=6){const a1=Math.min(sg.len,a+4);if(a1-a<.5)continue;
+    quad([W(sg,a,off-.28,yC),W(sg,a1,off-.28,yC),W(sg,a1,off+.28,yC),W(sg,a,off+.28,yC)],[0,-1,0],K.light,false);}}
+  dash=(dash+Math.ceil(sg.len))%6;probe.push({what:'ceiling',y0:Y+6.97,y1:Y+6.98,proud:9});
+  // banners (the quarter's colours) hanging across from the walls, alternating sides, every 12 m on straight runs; one per corner
+  const ban=(a:number,fromInner:boolean)=>{const o0=fromInner?.35:8.25,o1=fromInner?1.75:9.65,n1:V3=[sg.tx,0,sg.tz],n2:V3=[-sg.tx,0,-sg.tz];
+   for(const n of [n1,n2]){const s=n===n1?.012:-.012;quad([W(sg,a+s,o0,5.45),W(sg,a+s,o1,5.45),W(sg,a+s,o1,6.95),W(sg,a+s,o0,6.95)],n,q.paint);
+    tri(W(sg,a+s,o0,5.45),W(sg,a+s,o1,5.45),W(sg,a+s,(o0+o1)/2,4.95),n,q.light);}
+   probe.push({what:'banner',y0:Y+4.95,y1:Y+6.95,proud:9});};
+  if(sg.side)for(let a=6,k=0;a<sg.len-2;a+=12,k++){if(sg.open.some(([o0,o1])=>a>o0-1&&a<o1+1))continue;ban(a,k%2===0);}else if(sg.len>3&&sg.open.length===0)ban(sg.len/2,true);}
+
+ // 9. OVERHEAD SIGNS: boards across the side halves of the corridor, both faces: the next way in / out ahead and the next amenity ahead
+ const T2=concourseTargets(),inner=ins,lapLen=inner.reduce((a,s)=>a+s.len,0);
+ const lapAt=(x:number,z:number)=>{let best=1e9,lap=0;for(const s of inner){const u=Math.max(0,Math.min(s.len,(x-s.x0)*s.tx+(z-s.z0)*s.tz)),d=Math.hypot(x-s.x0-s.tx*u,z-s.z0-s.tz*u);if(d<best){best=d;lap=s.lap+u;}}return lap;};
+ const tl=T2.map(t=>({...t,lap:lapAt(t.x,t.z)}));
+ CONCOURSE_SIGNS.forEach((spec,k)=>{let sg:CSeg,along:number;
+  if('side' in spec){sg=inner.find(s=>s.side===spec.side)!;const s=sideById(spec.side),up=spec.side==='east'||spec.side==='north';along=up?spec.a+s.span:s.span-spec.a;}
+  else{const q=s2Corners().find(c=>c.id===spec.corner)!,[dE,dN]=cornerDU(q,19),p=cornerXZ(q,spec.t,dE,dN),lap=lapAt(p.x,p.z);sg=inner.find(s=>lap>=s.lap&&lap<=s.lap+s.len)!;along=lap-sg.lap;}
+  const lap=sg.lap+along,fromInner=k%2===0,o0=fromInner?.7:5.8,o1=fromInner?4.2:9.3,y0=5.55,y1=6.65,mid=W(sg,along,(o0+o1)/2,0);
+  const ahead=(dir:1|-1,kind:'gate'|'amenity')=>{let best:typeof tl[number]|null=null,bd=1e9;for(const t of tl){if(t.kind!==kind)continue;let d=(t.lap-lap)*dir;if(d<0)d+=lapLen;if(d<3)continue;if(d<bd){bd=d;best=t;}}return best!.word as Word;};
+  // board across the corridor (u = the corridor's cross direction), its +normal = the lap direction
+  const ux=sg.nx,uz=sg.nz,w=o1-o0,cx=mid[0],cz=mid[2];
+  // two lines: the gate ahead (top) and the amenity ahead (bottom), each face its own direction
+  const lines=(dir:1|-1):[number,Rect,number][]=>[[-1.3,smallRect('▲'),.4],[.25,wordRect(ahead(dir,'gate')),2.45]];
+  const lines2=(dir:1|-1):[number,Rect,number][]=>[[-1.3,smallRect('▲'),.4],[.25,wordRect(ahead(dir,'amenity')),2.45]];
+  // the front face (normal = +lap) is read by walkers going -lap; build two boards stacked (gate over amenity) sharing the rods
+  const bx=-uz,bz=ux;/* board normal */const fwdIsLap=bx*sg.tx+bz*sg.tz>0;
+  board(cx,cz,ux,uz,w,y0+.56,y1,fwdIsLap?lines(-1):lines(1),K.ink,fwdIsLap?lines(1):lines(-1));
+  board(cx,cz,ux,uz,w,y0,y0+.5,fwdIsLap?lines2(-1):lines2(1),q2(sg.q),fwdIsLap?lines2(1):lines2(-1));});
+ function q2(q:Quarter){return CONCOURSE_Q[q].paint;}
+ return {paint:{pos:pp,col:pc},atlas:{pos:ap,uv:au},paintTris:pp.length/9,atlasTris:ap.length/9,probe};}
+
+// --- the atlas painter (browser) ---------------------------------------------------------------------------------------------------
+type Ctx=CanvasRenderingContext2D;
+const FONT=(px:number,w=900)=>`${w} ${px}px system-ui, -apple-system, 'Segoe UI', Arial, sans-serif`;
+function fitText(g:Ctx,text:string,x:number,y:number,maxW:number,px:number,w=900){let s=px;g.font=FONT(s,w);while(g.measureText(text).width>maxW&&s>10){s-=2;g.font=FONT(s,w);}g.fillText(text,x,y);}
+function paintWords(g:Ctx){g.textAlign='center';g.textBaseline='middle';
+ for(const w of WORDS){const [x,y,cw,ch]=wordRect(w);g.fillStyle='#1d3b3a';g.fillRect(x,y,cw,ch);g.fillStyle='#ffe9a8';g.fillRect(x,y+ch-4,cw,4);g.fillStyle='#fff6e0';fitText(g,w,x+cw/2,y+ch/2,cw-16,30);}
+ for(const s of SMALL){const [x,y,cw,ch]=smallRect(s);g.fillStyle='#1d3b3a';g.fillRect(x,y,cw,ch);
+  if('ABCD'.includes(s)){g.fillStyle='#fff6e0';g.beginPath();g.arc(x+24,y+24,21,0,Math.PI*2);g.fill();g.fillStyle='#1d3b3a';g.font=FONT(30);g.fillText(s,x+24,y+26);}
+  else{g.fillStyle='#ffd23f';g.save();g.translate(x+24,y+24);g.rotate(s==='◀'?-Math.PI/2:s==='▶'?Math.PI/2:0);g.beginPath();
+   if(s==='↑'){g.moveTo(0,-18);g.lineTo(14,-2);g.lineTo(5,-2);g.lineTo(5,18);g.lineTo(-5,18);g.lineTo(-5,-2);g.lineTo(-14,-2);}else{g.moveTo(0,-17);g.lineTo(17,13);g.lineTo(-17,13);}g.closePath();g.fill();g.restore();}}}
+function paintMurals(g:Ctx,img:HTMLImageElement|null){for(let k=0;k<4;k++){const [x,y,w,h]=muralRect(k);g.fillStyle='#1d2b2b';g.fillRect(x,y,w,h);
+ if(img){const cw=321,ch=176,s=Math.min((w-16)/cw,(h-12)/ch);g.drawImage(img,k*cw,0,cw,ch,x+(w-cw*s)/2,y+(h-ch*s)/2,cw*s,ch*s);}
+ else{g.fillStyle='#fff6e0';g.textAlign='center';g.textBaseline='middle';fitText(g,'MLS GO',x+w/2,y+h/2,w-30,56);}}}
+function paintMenus(g:Ctx){const M:[boolean,string,string[]][]=[[true,'HOT FOOD',['Fresh fruit cups','Veggie wraps','Warm pretzels','Popcorn']],[false,'COLD DRINKS',['Water','Orange juice','Lemonade','Milk']]];
+ for(const [food,head,lines] of M){const [x,y,w,h]=menuRect(food);g.fillStyle='#2b3534';g.fillRect(x,y,w,h);g.fillStyle='#f4efe2';g.fillRect(x+6,y+6,w-12,h-12);
+  g.fillStyle=food?'#d6453d':'#2f6fb5';g.fillRect(x+6,y+6,w-12,32);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';fitText(g,head,x+w/2,y+23,w-30,24);
+  g.textAlign='left';lines.forEach((l,i)=>{const yy=y+56+i*24;g.fillStyle=['#e0703a','#f2c14e','#7fb85a','#4d9fd0'][i];g.beginPath();g.arc(x+24,yy,7,0,Math.PI*2);g.fill();g.fillStyle='#24312f';fitText(g,l,x+40,yy+1,w-56,19,700);});}}
+const POSES=[{lean:-1.05,arms:[2.5,2.95],legs:[-.5,.35]},{lean:.75,arms:[-.9,1.9],legs:[.8,-.3]},{lean:.1,arms:[-.6,.9],legs:[-.35,.7]},{lean:.35,arms:[1.2,-1.4],legs:[1.1,-.4]}];
+const KITS:[string,string][]=[['#244d49','#e2c766'],['#d6453d','#f4f1e6'],['#2f6fb5','#f4f1e6'],['#f2c14e','#2f5f8f']];
+function paintLegends(g:Ctx){for(let k=0;k<4;k++){const [x,y,w,h]=legendRect(k),[c1,c2]=KITS[k],p=POSES[k];g.fillStyle=c1;g.fillRect(x,y,w,h);g.fillStyle=c2;g.fillRect(x+8,y+8,w-16,8);
+ // a bean silhouette in the job's pose (the old wall's keeper / defender / playmaker / striker), cream on the kit colour
+ const cx=x+w/2,cy=y+120;g.save();g.translate(cx,cy);g.rotate(p.lean*.35);g.fillStyle='#f4f1e6';g.strokeStyle='#f4f1e6';g.lineCap='round';g.lineWidth=13;
+ g.beginPath();g.ellipse(0,0,26,40,0,0,Math.PI*2);g.fill();g.beginPath();g.arc(0,-58,17,0,Math.PI*2);g.fill();
+ for(const a of p.arms){g.beginPath();g.moveTo(0,-18);g.lineTo(Math.sin(a)*46,-18-Math.cos(a)*46);g.stroke();}
+ for(const l of p.legs){g.beginPath();g.moveTo(0,32);g.lineTo(Math.sin(l)*44,32+Math.cos(l)*44);g.stroke();}g.restore();
+ g.fillStyle='#fdfaf0';g.beginPath();g.arc(cx+(k===0?40:44),cy+(k===0?-70:80),11,0,Math.PI*2);g.fill();
+ g.fillStyle='#24312f';g.fillRect(x+8,y+h-84,w-16,76);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#e2c766';fitText(g,CONCOURSE_LEGENDS[k][0],x+w/2,y+h-60,w-28,24);
+ g.fillStyle='#f4efe2';fitText(g,CONCOURSE_LEGENDS[k][1],x+w/2,y+h-28,w-24,16,700);}}
+function paintLesson(g:Ctx,k:number){const [x,y,w,h]=lessonRect(k),id=LESSON_IDS[k],title=CONCOURSE_LESSONS[id];g.fillStyle='#f4efe2';g.fillRect(x,y,w,h);
+ // a little pitch: stripes, lines, two teams' dots and the move's arrow (seeded by the panel)
+ const px=x+10,py=y+10,pw=w-20,ph=92;for(let i=0;i<6;i++){g.fillStyle=i%2?'#4f9a55':'#5aa860';g.fillRect(px+i*pw/6,py,pw/6+1,ph);}
+ g.strokeStyle='#ffffff';g.lineWidth=2;g.strokeRect(px+4,py+4,pw-8,ph-8);g.beginPath();g.moveTo(px+pw/2,py+4);g.lineTo(px+pw/2,py+ph-4);g.stroke();g.beginPath();g.arc(px+pw/2,py+ph/2,14,0,Math.PI*2);g.stroke();
+ const r=(i:number)=>{let s=Math.imul(k*977+i*131,0x9e3779b1)>>>0;s^=s>>>15;return (s%1000)/1000;};
+ const pts=[0,1,2].map(i=>[px+30+r(i)*(pw-60),py+18+r(i+7)*(ph-36)]);
+ g.strokeStyle='#ffe066';g.lineWidth=4;g.setLineDash([8,6]);g.beginPath();g.moveTo(pts[0][0],pts[0][1]);g.lineTo(pts[1][0],pts[1][1]);g.stroke();g.setLineDash([]);
+ for(const [i,[a,b]] of pts.entries()){g.fillStyle=i<2?'#2f6fb5':'#d6453d';g.beginPath();g.arc(a,b,8,0,Math.PI*2);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();}
+ g.fillStyle='#24312f';g.textAlign='center';g.textBaseline='middle';
+ const words=title.split(' '),lines:string[]=[];let line='';g.font=FONT(22);for(const wd of words){const t=line?line+' '+wd:wd;if(g.measureText(t).width>w-20&&line){lines.push(line);line=wd;}else line=t;}lines.push(line);
+ lines.slice(0,2).forEach((l,i)=>fitText(g,l,x+w/2,y+ph+30+(lines.length>1?i*24-4:6),w-20,22));
+ g.fillStyle='#2f6fb5';g.font=FONT(13,800);g.fillText('FIND ITS BALL ON THE ISLAND',x+w/2,y+h-10);}
+
+export type ConcourseMount={/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
+/** The ring state the shops' fronts read (storeFronts.ts extraOn: the kiosk windows draw only with the rest of the ring). */
+export const CC={on:false};
+export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:HTMLImageElement|null)=>void)=>void}):ConcourseMount{
+ const P=s2Params(),A=concourseArrays(),LBk=sideDepths(sideById('east')).lowerBack-sideById('east').inner;
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.paint.pos,3));g.setAttribute('color',new T.Float32BufferAttribute(A.paint.col,3));g.computeVertexNormals();g.computeBoundingSphere();
+ const paintMesh=new T.Mesh(g,o.paint);paintMesh.name='stadium2-concourse';paintMesh.castShadow=false;paintMesh.receiveShadow=true;/* = the bowl's meshes (same program variant) */
+ paintMesh.matrixAutoUpdate=false;paintMesh.updateMatrix();paintMesh.visible=false;paintMesh.userData.ownDraw=true;paintMesh.userData.skipRoofObstacle=true;o.town.add(paintMesh);
+ const meshes:T.Mesh[]=[paintMesh];let atlasMesh:T.Mesh|null=null,tex:T.CanvasTexture|null=null,mat:T.Material|null=null,started=false,gone=false,raf=0,steps=0;
+ const startAtlas=()=>{started=true;if(typeof document==='undefined'||!o.labels)return;const cv=document.createElement('canvas');cv.width=AW;cv.height=AH;const ctx=cv.getContext('2d');if(!ctx||typeof ctx.fillRect!=='function')return;
+  let band:HTMLImageElement|null=null,bandDone=false;o.withBand(img=>{band=img;bandDone=true;if(tex&&img){paintMurals(ctx,img);tex.needsUpdate=true;}});
+  const jobs:(()=>void)[]=[()=>{ctx.fillStyle='#1d3b3a';ctx.fillRect(0,0,AW,AH);paintWords(ctx);},()=>paintMurals(ctx,band),()=>paintMenus(ctx),()=>paintLegends(ctx),...LESSON_IDS.map((_,k)=>()=>paintLesson(ctx,k))];
+  const tick=()=>{raf=0;if(gone)return;const j=jobs.shift();if(j){j();steps++;raf=requestAnimationFrame(tick);return;}
+   tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;tex.anisotropy=1;tex.name='s2-concourse-atlas';
+   const m=(o.labels!.material as T.MeshStandardMaterial).clone();m.map=tex;m.emissiveMap=tex;m.name='s2-concourse-signs';mat=m;
+   const ag=new T.BufferGeometry();ag.setAttribute('position',new T.Float32BufferAttribute(A.atlas.pos,3));ag.setAttribute('uv',new T.Float32BufferAttribute(A.atlas.uv,2));ag.computeVertexNormals();ag.computeBoundingSphere();
+   atlasMesh=new T.Mesh(ag,m);atlasMesh.name='stadium2-concourse-signs';atlasMesh.castShadow=false;atlasMesh.receiveShadow=false;/* = the labels mesh */atlasMesh.matrixAutoUpdate=false;atlasMesh.updateMatrix();
+   atlasMesh.visible=CC.on;atlasMesh.userData.ownDraw=true;atlasMesh.userData.skipRoofObstacle=true;o.town.add(atlasMesh);meshes.push(atlasMesh);
+   // MEMORY-RULES R6: the canvas is not held after upload once the band picture is in (a late picture repaints it first)
+   const release=()=>{const t=tex;if(!t)return;const prev=t.onUpdate;t.onUpdate=()=>{prev?.call(t);t.onUpdate=null as unknown as ()=>void;requestAnimationFrame(()=>{cv.width=cv.height=1;});};};
+   if(bandDone)release();else o.withBand(()=>release());};
+  raf=requestAnimationFrame(tick);};
+ const api:ConcourseMount={off:false,meshes,
+  update(cx,cy,cz){if(gone)return;if(!started&&Math.hypot(cx-P.centre.x,cz-P.centre.z)<160)startAtlas();
+   const on=!api.off&&cy<P.baseY+6.9&&inS2Bowl(cx,cz,-1.5)&&ringAt(cx,cz).d>LBk-3;
+   if(on!==CC.on){CC.on=on;paintMesh.visible=on;if(atlasMesh)atlasMesh.visible=on;}},
+  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);for(const m of meshes){m.removeFromParent();m.geometry.dispose();}tex?.dispose();mat?.dispose();CC.on=false;},
+  stats:()=>({paintTris:A.paintTris,atlasTris:A.atlasTris,on:CC.on,atlas:tex?AW+'x'+AH:null,steps})};
+ if(typeof window!=='undefined')(window as unknown as {__s2cc?:unknown}).__s2cc=api;// headless probes (switch on only)
+ return api;}

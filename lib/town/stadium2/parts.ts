@@ -2,6 +2,7 @@
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
 import {s2CornerParts,s2CornerColliders} from './corners';
+import {concourseBayCuts,CONCOURSE_BAY} from './concourseData';// stadium-concourse: the machines' bay
 import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,s2RoofMasts,S2_ROOF_MAST,type S2Side,type WBox,type SideId} from './layout';
 
 /** Which mesh a piece joins (stadiumView, F1): 'outer' (the shell seen from outside: outer blocks, perimeter, gates, facade, store fronts,
@@ -121,7 +122,9 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   const storeCuts=s.stores.map(st=>[Math.min(st.a0,st.a1),Math.max(st.a0,st.a1)] as const);
   const outerTop=P.concourse.top;
   const deck=isDeck(s),F=deck?deckFrame(s):null,FS=F&&F.stairs?F:null,stairCut=FS?[[FS.stair.a0,FS.stair.a1] as const]:[];/* stadium-decks: the stair's slot in the outer block */
-  for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts,...stairCut]))box('outer',worldBox(s,D.outerStart,s.wall,a0,a1,0,outerTop),CONCRETE_D);
+  const bays=concourseBayCuts(s.id);/* stadium-concourse: the machines' recessed bay (inside face) */
+  for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts,...stairCut,...bays]))box('outer',worldBox(s,D.outerStart,s.wall,a0,a1,0,outerTop),CONCRETE_D);
+  for(const [a0,a1] of bays){box('outer',worldBox(s,D.outerStart+CONCOURSE_BAY.depth,s.wall,a0,a1,0,outerTop),CONCRETE_D);box('outer',worldBox(s,D.outerStart,D.outerStart+CONCOURSE_BAY.depth,a0,a1,CONCOURSE_BAY.h,outerTop),CONCRETE_D);}
   if(FS)box('outer',worldBox(s,FS.stair.d1,s.wall,FS.stair.a0,FS.stair.a1,0,outerTop),CONCRETE_D);
   /* the lintel over a passage. stadium-decks (REVIEW-DEC11 #6 / FIX5 open: the lower concourse's "grey triangle"): it was the passage's
      ceiling, 0.6 m under the concourse ceiling for the whole 18.5 m, seen from the corridor as a dark wedge next to the wall top. The
@@ -239,7 +242,9 @@ export function s2Colliders():Collider[]{const P=s2Params(),out:Collider[]=[];
     for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])))add(worldBox(s,s.inner+r0*P.lower.rowDepth,s.inner+i*P.lower.rowDepth,a0,a1,0,1),'lower-'+s.id);r0=i;}}
   const storeCuts=s.stores.map(st=>[Math.min(st.a0,st.a1),Math.max(st.a0,st.a1)] as const);
   const F0=isDeck(s)?deckFrame(s):null,F=F0&&F0.stairs?F0:null;/* stadium-decks: the stair's slot (its treads are walk surfaces + obstacles: world.ts via s2Cut) */
-  for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts,...(F?[[F.stair.a0,F.stair.a1] as const]:[])]))add(worldBox(s,D.outerStart,s.wall,a0,a1,0,1),'outer-'+s.id);
+  const bays=concourseBayCuts(s.id);
+  for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts,...(F?[[F.stair.a0,F.stair.a1] as const]:[]),...bays]))add(worldBox(s,D.outerStart,s.wall,a0,a1,0,1),'outer-'+s.id);
+  for(const [a0,a1] of bays)add(worldBox(s,D.outerStart+CONCOURSE_BAY.depth,s.wall,a0,a1,0,1),'outer-'+s.id);
   if(F)add(worldBox(s,F.stair.d1,s.wall,F.stair.a0,F.stair.a1,0,1),'outer-'+s.id);
   for(const [a0,a1] of storeCuts)add(worldBox(s,D.outerStart,s.wall-P.store.recess,a0,a1,0,1),'store-back-'+s.id);
 }
