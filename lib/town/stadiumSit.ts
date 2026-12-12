@@ -96,8 +96,9 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    *  not falling, no menu. */
   want(x:number,z:number,height:number,canSit:boolean):{key:string;distance:number}|null{
    me.x=x;me.z=z;me.h=height;
-   // stadium-skybox (lag_stadium2): only the skybox's armchairs (nearestSeat); no sponsor ring, gate count or hot HUD (dc stays far)
-   if(!STADIUM2){dc=Math.hypot(x-STADIUM.x,z-STADIUM.z);
+   dc=Math.hypot(x-STADIUM.x,z-STADIUM.z);/* stadium-stands: the distance to the (switched) bowl's centre with the switch on too: the crowd, the screen's score, the feed and the goal cheers wake in the new bowl (their own radii / view gates) */
+   // stadium-skybox (lag_stadium2): no sponsor ring, gate count or stadpre slices in the new bowl
+   if(!STADIUM2){
    if(stadPre){const tn=performance.now();let closing=0;if(Number.isFinite(lastPX)){const dts=(tn-lastPT)/1000;if(dts>0&&dts<.5)closing=Math.max(0,(Math.hypot(lastPX-STADIUM.x,lastPZ-STADIUM.z)-dc)/dts);}lastPX=x;lastPZ=z;lastPT=tn;
     preWanted=dc<Math.max(CROWD_RADIUS,SPONSOR_LOAD_RADIUS)||tn-preAskedAt<STADPRE_ASK_MS||closing>0&&dc-closing*STADPRE_LEAD_S<CROWD_RADIUS;}
    if(!sponsorAsked&&(dc<SPONSOR_LOAD_RADIUS||stadPre&&preWanted)&&sponsorRetry.ready()){sponsorAsked=true;

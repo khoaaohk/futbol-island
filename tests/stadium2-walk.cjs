@@ -92,6 +92,8 @@ ok('no walk pockets between the new colliders (a gap of 0.2 m .. a walker\'s 0.6
 // stadium-decks (Dec 11 2026): the walking route up, on the game's own height-aware walker (rooftopTravel.ts: walk surfaces, canopies,
 // height-banded rails, buildings), against the JOINED world's data (the same lists Town hands it).
 const RT=load(path.join(base,'lib/town/rooftopTravel.ts')),B=P.baseY,K=P.decks;
+/* stadium-stands: the walkable stands (installed at mount in the game) join the walker */
+const SWF=load(path.join(base,'lib/town/stadium2/standsWalk.ts'));LAND.S2RT.walk=SWF.S2_STANDS_WALK;
 const travel=RT.createRooftopTravel(WORLD.roofs,WORLD.obs,{x:P.centre.x,z:P.centre.z},WORLD.props,()=>0,[],WORLD.canopies);
 const at=(s,d,a)=>{const q=L.s2World(s,d,a,0);return {x:q.x,z:q.z};};
 function climb(from,h0,legs,label,mode='walk'){// legs: [{to:{x,z},h}] -> the walker reaches each point at the expected floor, never falls, never stuck
@@ -123,7 +125,7 @@ function flood(extraObs=[],extraProps=[]){const og=grid([...WORLD.obs,...extraOb
  const push=(x,z,h)=>{const k=key(x,z,h);if(seen.has(k))return;seen.set(k,{x,z,h});q.push([x,z,h]);};/* seeds: inside the Main Entrance and the West Gate passages (the two long stands' bands are flooded: |x - centre| >= 38) */
  for(const g of L.s2Gates().filter(x=>x.passage))push(Math.round((g.x-g.outX*12)/st)*st,Math.round(g.z/st)*st,B);
  while(q.length){const [x,z,h]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const nx=x+dx,nz=z+dz;if(nx<f.minX+.7||nx>f.maxX-.7||Math.abs(nx-P.centre.x)<38&&Math.abs(nz-P.centre.z)<56||!L.inS2Bowl(nx,nz,.7))continue;/* stadium-shape: the whole ring (all four sides + the corners), never the pitch */
-  const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;/* the walker's height follows its centre in small steps: the walls are tested at the new floor too */if(blocked(nx,nz,h,Math.max(h,nh)))continue;if(h-nh>1){falls.push({x:nx,z:nz,from:h-B,to:nh-B});continue;}push(nx,nz,nh);}}
+  const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;/* the walker's height follows its centre in small steps: the walls are tested at the new floor too */if(blocked(nx,nz,h,Math.max(h,nh)))continue;{const a=SWF.standAt(x,z,h-B),ai=!!a&&a.in,b=SWF.standAt(nx,nz,h-B);if((ai||b&&b.in)&&Math.abs(nh-h)>.41)continue;}/* stadium-stands: the stands' step rule (standsWalk.ts check) */if(h-nh>1){falls.push({x:nx,z:nz,from:h-B,to:nh-B});continue;}push(nx,nz,nh);}}
  const levels={mid:0,aisle:0,other:0};for(const v of seen.values()){const l=v.h-B;if(Math.abs(l-P.concourse.top)<.05)levels.mid++;else if(Math.abs(l-L.upperRowTop(0))<.05)levels.aisle++;else if(l>1.05&&l<P.concourse.top-.05||l>P.concourse.top+.05&&l<L.upperRowTop(0)-.05)levels.other++;}
  return {levels,falls,seen};}
 /* stadium-shape3 (owner Dec 11, on the east upper aisle on the BIKE: "unable to go all the way around"): the three rings (mid concourse,

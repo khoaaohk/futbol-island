@@ -159,4 +159,12 @@ ok('walk-step cost on a row, with / without the stands (us per step, 3000 steps)
  const s=e,p0=wp(s,6.5,30),run=()=>{const p={...p0},v={x:0,z:0};travel.reset(p.x,p.z,B+L.lowerRowTop(6));const t=process.hrtime.bigint();for(let i=0;i<3000;i++){const dir=(i/300|0)%2?1:-1;travel.update(1/60,p,v,{x:0,z:dir,sprint:false},'walk');}return Number(process.hrtime.bigint()-t)/3000/1000;};
  run();const on=run();const keep=LAND.S2RT.walk;LAND.S2RT.walk=null;run();const off=run();LAND.S2RT.walk=keep;console.log('     walk step '+off.toFixed(2)+' us (no stands) -> '+on.toFixed(2)+' us (on a row)');
  assert.ok(on<off+60,'walk step cost');});
+// 8. the match atmosphere in the new bowl (owner: the crowd, the screen's score, the feed and the cheers): stadiumSit's want() measures the
+//    distance to the switched centre with the switch ON too (it stayed Infinity: all of them dormant); sponsors / gate count / stadpre stay off
+ok('atmosphere pin: want() sets dc with the switch on (before the switch-off-only block); the crowd / screen / feed / cheer radii cover the whole new bowl',()=>{
+ const src=fs.readFileSync(path.join(base,'lib/town/stadiumSit.ts'),'utf8'),w=src.slice(src.indexOf('want(x:number'),src.indexOf('press(reduced'));
+ assert.ok(/dc=Math\.hypot\(x-STADIUM\.x,z-STADIUM\.z\)/.test(w)&&w.indexOf('dc=Math.hypot')<w.indexOf('if(!STADIUM2)'),'dc set for both bowls');
+ const far=Math.max(...[...SS.rimSeats().map(r=>Math.hypot(r.x-P.centre.x,r.z-P.centre.z)),...L.s2Corners().map(q=>{const [dE,dN]=L.cornerDU(q,L.cornerWallU(q)),p=L.cornerXZ(q,.5,dE,dN);return Math.hypot(p.x-P.centre.x,p.z-P.centre.z);})]);
+ const CR=+/CROWD_RADIUS=(\d+)/.exec(fs.readFileSync(path.join(base,'lib/town/stadiumCrowd.ts'),'utf8'))[1],SR=+/SCREEN_RADIUS=(\d+)/.exec(src)[1];console.log('     farthest seat / rim corner '+far.toFixed(1)+' m; crowd radius '+CR+', screen '+SR);
+ assert.ok(far<CR&&far<SR);});
 console.log(n+' ok');

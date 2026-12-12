@@ -90,7 +90,7 @@ function flood(extraProps=[]){const og=grid(WORLD.obs),pg=grid([...WORLD.props,.
 const onTerrace=v=>{const q=loc(v.x,v.z);return Math.abs(v.h-FLOOR)<.05&&q.d>F.aisleBack+.3&&q.d<K.back&&Math.abs(q.a)<K.a-.3;};
 ok('flood from the Main Entrance: the terrace is reached, every armchair\'s spot is reached, 0 walk-off edges; with the two doors plugged the terrace is NOT reached (no other way in)',()=>{
  const all=flood(),cells=[...all.seen.values()],tr=cells.filter(onTerrace);console.log('     east band cells '+cells.length+', terrace '+tr.length+', falls '+all.falls.length);
- assert.ok(tr.length>600);assert.equal(all.falls.length,0,JSON.stringify(all.falls.slice(0,3)));
+ assert.ok(tr.length>450/* stadium-stands: both chair rows now stand on the terrace (the aisle stays the ring) */);assert.equal(all.falls.length,0,JSON.stringify(all.falls.slice(0,3)));
  for(const s of seats)assert.ok(cells.some(v=>Math.abs(v.h-FLOOR)<.05&&Math.hypot(v.x-s.x,v.z-s.z)<.2),'seat spot reached '+s.id);
  const plug=sg=>({...L.s2World(E,49.6,sg*K.a,0),w:3.4,d:.3,floor:FLOOR-.6,top:FLOOR+3}),none=flood([plug(-1),plug(1)]);
  assert.equal([...none.seen.values()].filter(onTerrace).length,0,'doors plugged: terrace reached another way');});

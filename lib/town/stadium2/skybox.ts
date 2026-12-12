@@ -22,9 +22,11 @@ import type {Seat} from '../stadiumSeats';
 /** The skybox's numbers (side frame). `a` = half its length; `back` = its back wall's front face, d; rows: the armchairs' seat points (d,
  *  the player's spot when seated: 0.4 m in front of the chair's back); groups of `perGroup` chairs `pitch` m apart, `gap` m between. */
 export const S2_SKYBOX={side:'east' as const,a:13,back:56,wallT:.3,
- rows:[49.1,51.4] as readonly number[],perGroup:6,groups:3,pitch:1.05,gap:1.5,
+ /* stadium-stands (the upper ring clash): both armchair rows stand on the terrace behind the aisle's back line (51), so the cross aisle in front
+    of the skybox stays a clear 2.55 m ring walk between the door posts (front row was on the aisle at 49.1) */
+ rows:[51.55,52.6] as readonly number[],/* the second row clear of the bar + tables by >= .64 m (no pocket) */perGroup:6,groups:3,pitch:1.05,gap:1.5,
  chair:{seat:.45,back:1.05,arm:.68,armW:.14,cushion:.8,front:.35,depth:.4,backT:.22},
- door:{post:.3,clear0:48.5,clear1:50.6,h:2.5,head:.7},
+ door:{post:.3,clear0:48.25,clear1:50.8,h:2.5,head:.7},/* stadium-stands: the aisle runs 48.25 .. 50.8 under the door heads (>= 2.5 m clear) */
  bar:{d0:53.9,d1:54.55,a:4,h:1.08,cab:55.35},tables:[[-8,54.3],[8,54.3]] as readonly (readonly [number,number])[],
  /** the host at the bar: an existing stadium islander (their own talk; re-parked by cast.ts on the terrace floor, facing the pitch) */
  host:{npc:'stadium-guide-iris',d:54.95,a:0},
@@ -59,7 +61,7 @@ export function s2SkyboxWalk(){const P=s2Params(),{s,floor}=skyFrame(),B=P.baseY
  const {aisleBack}=skyFrame(),Dp=K.door,wT=.2,bw=K.back-K.wallT;
  canopies.push({...rect(aisleBack,K.back,-K.a,K.a,'sky-floor'),height:B+floor});
  for(const e of [-1,1]){const a0=e*K.a-Dp.post/2,a1=e*K.a+Dp.post/2,id=e<0?'n':'s';
-  rails.push({...rect(skyFrame().front+R.t,Dp.clear0,a0,a1,'sky-door-'+id),...wall},{...rect(Dp.clear1,aisleBack,a0,a1,'sky-door-'+id),...wall},
+  rails.push({...rect(skyFrame().front,Dp.clear0,a0,a1,'sky-door-'+id),...wall}/* stadium-stands: from the aisle front rail's back (shape4 moved it onto the drawn parapet): no gap */,{...rect(Dp.clear1,aisleBack,a0,a1,'sky-door-'+id),...wall},
    {...rect(aisleBack,bw,a0,a1,'sky-side-'+id),...wall});}
  rails.push({...rect(bw-wT,bw,-K.a,K.a,'sky-back'),...wall});
  for(const d of K.rows)for(const g of skyGroups())rails.push({...rect(d+K.chair.depth,d+K.chair.depth+K.chair.backT,g.a0-K.chair.armW/2,g.a1+K.chair.armW/2,'sky-chairs'),...low});
