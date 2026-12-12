@@ -94,11 +94,11 @@ ok('no walk pockets between the new colliders (a gap of 0.2 m .. a walker\'s 0.6
 const RT=load(path.join(base,'lib/town/rooftopTravel.ts')),B=P.baseY,K=P.decks;
 const travel=RT.createRooftopTravel(WORLD.roofs,WORLD.obs,{x:P.centre.x,z:P.centre.z},WORLD.props,()=>0,[],WORLD.canopies);
 const at=(s,d,a)=>{const q=L.s2World(s,d,a,0);return {x:q.x,z:q.z};};
-function climb(from,h0,legs,label){// legs: [{to:{x,z},h}] -> the walker reaches each point at the expected floor, never falls, never stuck
+function climb(from,h0,legs,label,mode='walk'){// legs: [{to:{x,z},h}] -> the walker reaches each point at the expected floor, never falls, never stuck
  const p={...from},v={x:0,z:0};travel.reset(p.x,p.z,B+h0);const trace=[];
  for(const [i,l] of legs.entries()){let f=0,stuck=0,last={...p};
   for(;f<30*90;f++){const dx=l.to.x-p.x,dz=l.to.z-p.z,dist=Math.hypot(dx,dz);if(dist<.5)break;
-   travel.update(1/30,p,v,{x:dx/dist,z:dz/dist,sprint:false},'walk');trace.push({x:p.x,z:p.z,h:travel.state.height});
+   travel.update(1/30,p,v,{x:dx/dist,z:dz/dist,sprint:false},mode);trace.push({x:p.x,z:p.z,h:travel.state.height});
    assert.ok(!travel.state.falling&&!travel.state.impact&&!travel.state.recovery,label+' leg '+i+': fell at '+p.x.toFixed(2)+','+p.z.toFixed(2)+' h '+travel.state.height.toFixed(2));
    if(f%30===29){stuck=Math.hypot(p.x-last.x,p.z-last.z)<.3?stuck+1:0;last={...p};assert.ok(stuck<2,label+' leg '+i+': stuck at '+p.x.toFixed(2)+','+p.z.toFixed(2)+' h '+travel.state.height.toFixed(2));}}
   assert.ok(f<30*90,label+' leg '+i+': never arrived (at '+p.x.toFixed(2)+','+p.z.toFixed(2)+')');
@@ -126,6 +126,18 @@ function flood(extraObs=[],extraProps=[]){const og=grid([...WORLD.obs,...extraOb
   const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;/* the walker's height follows its centre in small steps: the walls are tested at the new floor too */if(blocked(nx,nz,h,Math.max(h,nh)))continue;if(h-nh>1){falls.push({x:nx,z:nz,from:h-B,to:nh-B});continue;}push(nx,nz,nh);}}
  const levels={mid:0,aisle:0,other:0};for(const v of seen.values()){const l=v.h-B;if(Math.abs(l-P.concourse.top)<.05)levels.mid++;else if(Math.abs(l-L.upperRowTop(0))<.05)levels.aisle++;else if(l>1.05&&l<P.concourse.top-.05||l>P.concourse.top+.05&&l<L.upperRowTop(0)-.05)levels.other++;}
  return {levels,falls,seen};}
+/* stadium-shape3 (owner Dec 11, on the east upper aisle on the BIKE: "unable to go all the way around"): the three rings (mid concourse,
+   upper aisle, rim) driven all the way round from the east side, both directions, on foot and on every ride (the bike / moped bodies are
+   the widest: stepPlayer radius .8), never stuck, never falling, always at the ring's own floor. */
+{const Cd=L.cornerDeltas(),rings={mid:{h:P.concourse.top,d:s=>{const D=L.sideDepths(s);return (D.lowerBack+D.concourseBack)/2;},u:()=>Cd.lowerBack+3},
+  aisle:{h:L.upperRowTop(0),d:s=>L.sideDepths(s).upperFront+P.decks.aisle.depth/2,u:()=>Cd.upperFront+P.decks.aisle.depth/2},
+  rim:{h:P.outer.top,d:s=>(L.sideDepths(s).outerStart+s.wall)/2,u:q=>(Cd.outerStart+L.cornerWallU(q))/2}};
+ const RING_MODES=(process.env.S2_RING_MODES||'walk,bike,scooter,moped').split(',');
+ for(const [name,R] of Object.entries(rings)){const pts=[];
+  for(const [sid,qid] of [['east','se'],['south','sw'],['west','nw'],['north','ne']]){const s=sideOf(sid),d=R.d(s);for(const a of [-s.span*.66,0,s.span*.66].map(v=>v*(sid==='east'||sid==='north'?1:-1)))pts.push(L.s2World(s,d,a,0));
+   const q=L.s2Corners().find(c=>c.id===qid),[dE,dN]=L.cornerDU(q,R.u(q));for(const t of (q.sx*q.sz<0?[1,.75,.5,.25,0]:[0,.25,.5,.75,1]))pts.push(L.cornerXZ(q,t,dE,dN));}
+  for(const mode of RING_MODES)for(const dir of ['one way','the other way']){const seq=dir==='one way'?pts:[...pts].reverse();
+   ok('ring '+name+' all the way round, '+dir+', '+mode,()=>{const legs=[...seq.slice(1),seq[0]].map(q=>({to:{x:q.x,z:q.z},h:R.h}));climb({x:seq[0].x,z:seq[0].z},R.h,legs,'ring '+name+' '+mode+' '+dir,mode);});}}}
 ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO walk-off edge anywhere up there (0 falls); with the stairs plugged nothing above the ground is reached; with the vomitories plugged the aisle is not',()=>{
  const all=flood();console.log('     reached: mid '+all.levels.mid+' cells, aisle '+all.levels.aisle+', on stairs '+all.levels.other+'; falls '+all.falls.length);
  assert.equal(all.falls.length,0,'walk-off edges: '+JSON.stringify(all.falls.slice(0,4)));assert.ok(all.levels.mid>8000&&all.levels.aisle>1500,'both levels reached');

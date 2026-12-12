@@ -26,7 +26,9 @@ export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-
  if(sd<F.ramp)extra=F.base+F.screen.top+F.clear-F.rampGrade*2*Math.max(0,sd-4);
  const md=Math.hypot(dx-F.mast.x,dz-F.mast.z)-F.mast.head-m;if(md<F.ramp)extra=Math.max(extra,F.base+F.mast.top+F.clear-F.rampGrade*2*Math.max(0,md-4));
  if(o>0)return Math.max(extra,o>F.ramp?-Infinity:top-F.rampGrade*o);// the approach ramp: already climbing before the outer wall
- if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return Math.max(extra,top-F.cone*Math.min(F.ew.upperFront-dx,F.ns.upperFront-dz));// the open bowl: a cone down to the pitch
+ // stadium-shape3 (owner Dec 11: "when inside the stadium, make sure to disable flying"): NO drop-in any more: over the open bowl the hold
+ // stays at rim + clear (was a cone down to the pitch); a flyer lands on the rim (s2LandAt) and walks down the rim stairs.
+ if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return Math.max(extra,top);
  /* stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium") */
  // stadium-shape2: over THE RIM (the outer block's top, straight or corner ring) the hold is the rim itself: a flyer comes down onto
  // the rooftop walk and lands (the canopy, layout.ts s2Decks); over the rows / the bowl it keeps the rim + clear hold and the cone
@@ -63,7 +65,20 @@ export function s2Ceiling(x:number,z:number,was:number){if(was>S2_SOFFIT+.05)ret
  if(dx>F.ew.upperFront-R&&dz<F.ew.span+R||dz>F.ns.upperFront-R&&dx<F.ns.span+R)return S2_SOFFIT;
  const q=cornerOf(x,z);if(q&&cornerRing(q,x,z).u>F.ew.upperFront-F.ew.inner-R)return S2_SOFFIT;
  return Infinity;}
+/** stadium-shape3: is (x, z, feet y) ON FOOT INSIDE the new stadium (inside the outer wall, below the rim)? Then the jetpack is off
+ *  (Town: the tunnel's no-fly rule, its greyed ride badge and note). Hysteresis 1 m either side of the wall line (the gates' lines): in at
+ *  1 m inside, out at 1 m outside. The rim (feet over rim - 0.5 m) is outside the rule: landing on it and taking off from it stay allowed. */
+let noFlyIn=false;
+export function s2NoFly(x:number,z:number,y:number){const F=S2_FLIGHT;if(y>F.base+F.outerTop-.5){noFlyIn=false;return false;}
+ noFlyIn=inS2Bowl(x,z,noFlyIn?-1:1);return noFlyIn;}
+/** stadium-shape3: a landing asked over the bowl (inside the rim's inner edge: the stands, aisles, pitch) goes to the nearest rim
+ *  point instead (the middle of the rim walk), clear of the E / W rim stair shafts and the screen on the south rim. null = not over it. */
+export function s2LandAt(x:number,z:number):{x:number;z:number}|null{const F=S2_FLIGHT,lx=x-STADIUM.x,lz=z-STADIUM.z,dx=Math.abs(lx),dz=Math.abs(lz);
+ if(!inS2Bowl(x,z,0))return null;const ex=dx>=F.ew.outerStart&&dx<=F.ew.wall&&dz<F.ew.span,ez=dz>=F.ns.outerStart&&dz<=F.ns.wall&&dx<F.ns.span;if(ex||ez)return null;
+ const q=cornerOf(x,z);if(q&&cornerRing(q,x,z).u>=F.ew.outerStart-F.ew.inner)return null;// already over a corner's rim
+ if(dx/F.ew.outerStart>=dz/F.ns.outerStart){let a=Math.max(-F.ew.span+4,Math.min(F.ew.span-4,lz));if(Math.abs(a+44)<4)a=-38;return {x:STADIUM.x+Math.sign(lx||1)*(F.ew.outerStart+F.ew.wall)/2,z:STADIUM.z+a};}
+ let a=Math.max(-F.ns.span+4,Math.min(F.ns.span-4,lx));if(lz>0&&Math.abs(a)<F.screen.hw+4)a=(a<0?-1:1)*(F.screen.hw+4);return {x:STADIUM.x+a,z:STADIUM.z+Math.sign(lz||1)*(F.ns.outerStart+F.ns.wall)/2};}
 let installed=false;
 /** world.ts calls this when the new bowl is mounted: the bumps, the ceiling and the lift envelope go live together. */
-export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling});
+export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling,noFly:s2NoFly,landAt:s2LandAt});
  const F=S2_FLIGHT,m=F.ramp+5;addFlightTall({minX:STADIUM.x-F.ew.wall-m,maxX:STADIUM.x+F.ew.wall+m,minZ:STADIUM.z-F.ns.wall-m,maxZ:STADIUM.z+F.ns.wall+m,need:s2FlightNeed});}

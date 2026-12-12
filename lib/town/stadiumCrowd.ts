@@ -18,7 +18,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {effectiveTier} from '../graphics/heatTier';
 import {comicDevFlag} from '../graphics/comicLook';
-import {STADIUM} from './westParkLayout';
+import {STADIUM,STADIUM2} from './westParkLayout';
 import {BODY_COLOURS,SKIN_TONES} from './beanLooks';
 import {stadiumMood,type StadiumMood} from './stadiumMood';
 import {stadiumComicOn,BOWL_PAINT} from './stadiumComic';
@@ -79,6 +79,7 @@ export function crowdSeats(comic=false):Fan[]{
   for(const [a0,a1] of standSpans(s).seats){const {n,start}=spanSeats(a0,a1);
    for(let k=1;k<n-1;k++){const sa=start+k*SEAT_PITCH;// k 0 and n-1: the seats by the aisle / stand end stay free
     for(let i=0;i<ROWS;i++){
+     if(STADIUM2&&s.axis==='z'&&i<6&&Math.abs(sa)>reach-(5.4-1.05*i))continue;// stadium-shape3: the corner vomitories' trench (stadium2/parts.ts inCornerTrench) cuts the N/S stands' first rows' ends
      const w=.45+.4*(1-Math.abs(sa)/reach)+.15*(1-i/ROWS),h=hash(si,i,sa),key=h/w;if(key>=CROWD_MAX_FILL)continue;
      const p=standWorld(s,s.inner+i*ROW_DEPTH+SEAT_DEPTH-.04,sa),c=hash(sa,i,si+7);
      if(comic){const fam=comicAwayEnd(s.id,sa)?COMIC_AWAY:COMIC_HOME,v=hash(i+3,sa,si+11);out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,block:si*2+(sa<0?0:1),colour:fam[Math.floor(c*fam.length)%fam.length],size:v<.16?.74+v:.9+.24*(v-.16)/.84});continue;}
