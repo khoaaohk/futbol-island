@@ -106,7 +106,7 @@ export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>bo
   if(g.on&&g.why!=='prebuilt=0'){let pb=true,phone=false;try{pb=pbWanted?pbWanted():true;}catch{pb=true;}/* stadium-fix3: the loader hands prebuiltWanted in (an import() here made prebuiltPath a namespace module in first-load JS: +0.47 KB gzip) */
    try{phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;}catch{phone=false;}
    if(!pb&&phone){g.on=false;line='s2:off device phone';G.__fiStadium2Off=true;}}
-  if(g.on){G.__fiStadium2Land=m;import('./stadium2/mapArt').then(a=>{S2RT.map=a;},()=>{/* no map art: the map draws no new bowl */});}}
+  if(g.on)G.__fiStadium2Land=m;if(g.on)import('./stadium2/mapArt').then(a=>{S2RT.map=a;},()=>{/* no map art: the map draws no new bowl */});}
  try{beacon(line.slice(0,32));}catch{/* a note only */}
 }
 /** stadium-fix13 (first-load JS, were inline ternaries in westParkLayout.ts). stadium-plaza (owner Dec 11: "shift up the plaza so it lines
