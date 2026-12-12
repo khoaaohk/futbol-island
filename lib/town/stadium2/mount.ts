@@ -35,6 +35,7 @@ import {STADIUM_NIGHT} from '../stadiumNight';
 import {parkStadium2Cast} from './cast';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
+import {installInteriorView} from './interiorView';
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
@@ -267,7 +268,7 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
   if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
  let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(v*S2_TURF_NIGHT);};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);nightStep();};
- viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
+ viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
  // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
  // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
  const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;
