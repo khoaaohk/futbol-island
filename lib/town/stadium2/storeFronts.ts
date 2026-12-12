@@ -34,11 +34,14 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {STORE_CATALOG,PARTNER_LABEL,storeById,type Store} from './storeCatalog';
 import {drawBoot,drawJersey,createBallSpinner} from './itemArt';
-import {storePanel,storeArt} from './storePanelState';
+import {storePanel,storeArt,storeDoor} from './storePanelState';
 import {s2Stores,s2Params} from './layout';
 Object.assign(storeArt,{createBallSpinner,drawBoot,drawJersey});/* the panel reads the art here (storePanelState storeArt) */
 
 export const STORE_FOCUS_KEY='s2store';
+/** stadium-shoprooms (mount.ts s2Stores): open the item panel (the room's fallback) / set the fronts' Enter (the walk-in shop room). */
+export const openStorePanel=(id:string)=>storePanel.open(id);
+export function setStoreEnter(f:((store:string)=>boolean)|null){storeDoor.enter=f;}
 /** awning reach / walk-up line / solid depth, metres out from the bay back (the recess is 1.5 m deep) */
 export const STORE_FRONT={awning:2.2,walk:2.8,solid:.95} as const;
 /** Metres from the walk-up line that count as "at the store". */
@@ -204,12 +207,13 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
    const el=goEl&&goEl.isConnected?goEl:(goEl=c.ui<HTMLButtonElement>('[data-s2store-go]')??document.querySelector<HTMLButtonElement>('[data-s2store-go]'));
    if(el){let hidden=!(near&&c.focusKey===STORE_FOCUS_KEY);
     if(!hidden&&near){anchor.set(near.wx+nt*near.wdx,near.ay,near.wz+nt*near.wdz).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
-     if(!hidden){if(el.dataset.s2storeGo!==near.m.store){el.dataset.s2storeGo=near.m.store;el.setAttribute('aria-label','Look inside the '+storeById(near.m.store)!.name);}
+     if(!hidden){const word=storeDoor.enter?'Enter':'Look inside';/* stadium-shoprooms: the walk-in shop room's door when the rooms are on */
+      if(el.dataset.s2storeGo!==near.m.store||el.textContent!==word){el.dataset.s2storeGo=near.m.store;el.textContent=word;el.setAttribute('aria-label',word+' the '+storeById(near.m.store)!.name);}
       c.place(el,T.MathUtils.clamp((anchor.x+1)*c.width/2,75,c.width-75),T.MathUtils.clamp((1-anchor.y)*c.height/2,90,c.height-160));}}
     c.hide(el,hidden);}
    return near?{key:STORE_FOCUS_KEY,distance:Math.sqrt(best)}:null;
   },
-  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
+  dispose(){gone=true;storeDoor.enter=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
  };
  return api;
 }

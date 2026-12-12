@@ -5,14 +5,14 @@
  * like the café / gashapon prompts) and the store's item panel while one is open.
  */
 import {useSyncExternalStore} from 'react';
-import {storePanel} from '@/lib/town/stadium2/storePanelState';
+import {storePanel,storeDoor} from '@/lib/town/stadium2/storePanelState';
 import StorePanel from './StorePanel';
 
 export default function StoreHud(){
  const open=useSyncExternalStore(storePanel.subscribe,storePanel.get,()=>null);
  return <>
   <button type="button" className="store-enter-prompt" data-s2store-go="" aria-label="Look inside the store" hidden
-   onClick={e=>{const id=e.currentTarget.dataset.s2storeGo;if(id)storePanel.open(id);}}>Look inside</button>
+   onClick={e=>{const id=e.currentTarget.dataset.s2storeGo;if(id&&!storeDoor.enter?.(id))storePanel.open(id);}}/* stadium-shoprooms: Enter = the shop room */>Look inside</button>
   {open&&<StorePanel key={open} storeId={open} onClose={()=>storePanel.close()}/>}
  </>;
 }

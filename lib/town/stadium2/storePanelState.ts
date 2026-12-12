@@ -13,3 +13,6 @@ export const storePanel={
  *  runtime's chunk maps. */
 export type StoreArt=Pick<typeof import('./itemArt'),'createBallSpinner'|'drawBoot'|'drawJersey'>;
 export const storeArt={} as StoreArt;
+/** stadium-shoprooms (Dec 11 2026): the fronts' "Enter" (set by mount.ts s2Stores when Town's in-page rooms are on): true = the shop
+ *  room was asked for; false / unset = the item panel opens as before. */
+export const storeDoor:{enter:((store:string)=>boolean)|null}={enter:null};
