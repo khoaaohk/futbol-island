@@ -82,8 +82,8 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  ok(LG.inBowl(-287.5,-53.5)&&LG.inBowl(-370,-53.5)&&!LG.inBowl(-60,-30),'ON: heat area at the new pitch + West Gate, not in town');
  ok(EZ&&W.inStadiumFootprint(-300,-53.5,-4)&&!W.inStadiumFootprint(-160,-53.5,-4),'ON: explore tick at the far side of the pitch, not on the forecourt');
  ok(B.STADIUM_BALL_IDS.length===13&&B.STADIUM_BALL_IDS.every(B.stadiumBallHidden),'ON: the 13 hunt balls hidden (ids kept)');
- const sx=SH.stadiumVendingSpot();ok(sx.z>-3.5&&sx.z<0&&sx.x>-165&&sx.x<-135,'ON: vending on the forecourt south edge, clear of Store 2 ('+sx.x+','+sx.z+')');
+ const sx=SH.stadiumVendingSpot();ok(sx.z>-136&&sx.z<-135&&sx.x>-281&&sx.x<-269,'ON: vending in the north ring\'s machines bay (stadium-concourse) ('+sx.x+','+sx.z+')');
  ok(CA.S2_NPC_PARKED.length>0&&CA.S2_NPC_PARKED.includes('stadium-guide-beatrix')&&CA.S2_NPC_PARKED.length<=CA.S2_NPC_PARK.length,'ON: '+CA.S2_NPC_PARKED.length+' cast parked on '+CA.S2_NPC_PARK.length+' forecourt spots');
- for(const [id,r] of Object.entries(N.STADIUM_NPC_ROUTES))for(const p of r)ok(CA.s2NpcGroundOk(p.x,p.z),'ON: route '+id+' on walkable ground');
+ for(const [id,r] of Object.entries(N.STADIUM_NPC_ROUTES))for(const p of r)ok(CA.s2NpcGroundOk(p.x,p.z)||CA.S2_NPC_RING.includes(id)/* stadium-concourse: in the ground ring (tests/stadium2-concourse.cjs checks the spots) */,'ON: route '+id+' on walkable ground');
  const rows=PB.pocketBridgesNow(),S2L=load('stadium2/layout');ok(rows===null||rows.length>0&&typeof S2L.s2Bridges==='function'&&!/layout\.s2Bridges\(B\)/.test(fs.readFileSync(path.join(base,'lib/town/world.ts'),'utf8')),'ON: the switch-on rows (pocketBridges.s2.data.ts, regenerated from the joined world: stadium-join), no old-bowl filter at the bridge step');}
 console.log('stadium2-origin: '+n+' ok ('+found.length+' importers pinned)');

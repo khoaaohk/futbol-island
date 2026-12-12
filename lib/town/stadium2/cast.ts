@@ -7,6 +7,7 @@ import {STADIUM} from '../westParkLayout';
 import {STADIUM_BASE} from '../westElevation';
 import {STADIUM_NPCS,STADIUM_NPC_ROUTES} from '../stadiumNpcs';
 import {s2DeckSpots} from './layout';
+import {parkConcourseCast} from './concourseData';
 export const S2_NPC_PARK:readonly {x:number;z:number}[]=(()=>{const out:{x:number;z:number}[]=[];for(const z of [-98,-91,-84,-77,-30,-23,-16,-9])for(const x of [-160,-152,-144])out.push({x,z});return out;})();
 export function s2NpcGroundOk(x:number,z:number){const S=STADIUM,dx=Math.abs(x-S.x),dz=Math.abs(z-S.z);
  if(dx>S.bowlW/2+3||dz>S.bowlL/2+3)return !(x>-191&&x<-164&&(z>-104.5&&z<-72.5||z>-34.5&&z<-2.5));
@@ -26,4 +27,7 @@ export function parkStadium2Cast(){if(done)return S2_NPC_PARKED;done=true;let k=
   const raised=typeof fl==='function'&&fl()>STADIUM_BASE+.3;
   if(!raised&&pts.every(p=>s2NpcGroundOk(p.x,p.z)))continue;const p=S2_NPC_PARK[k++%S2_NPC_PARK.length];
   const m=d as {x:number;z:number;floor?:unknown};m.x=p.x;m.z=p.z;m.floor=undefined;if(r)STADIUM_NPC_ROUTES[d.id]=[{x:p.x,z:p.z}];S2_NPC_PARKED.push(d.id);}
+ /* stadium-concourse: six of the parked cast stand in the ground ring instead (at four counters + two junctions; their own talks) */
+ S2_NPC_RING.push(...parkConcourseCast(STADIUM_NPCS as unknown as Parameters<typeof parkConcourseCast>[0],STADIUM_NPC_ROUTES,S2_NPC_PARKED));
  return S2_NPC_PARKED;}
+export const S2_NPC_RING:string[]=[];

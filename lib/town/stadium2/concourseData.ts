@@ -1,0 +1,159 @@
+// Stadium 2 GROUND CONCOURSE dress (stadium-concourse, Dec 11 2026; owner, riding the ring: "We also need to fix this space to be more
+// visual. have both walls be filled with things and not blank." + "yes go ahead with all those ideas"). PURE (no three.js): the plan
+// of everything on the two walls, the floor and the ceiling of the covered ring under the lower deck, as a data table by quarter and
+// distance along each wall. concourse.ts turns it into ONE paint mesh + ONE atlas mesh (drawn only while the camera is in the ring);
+// the shop windows and the lesson panels' walk-up spots ride on the shops' own fronts (storeFronts.ts kind 'kiosk' / 'lesson').
+//
+// The ring: inner wall = the back of the lower deck (d = lowerBack; corners u = 14), outer wall = the outer block's inner face
+// (d = outerStart; corners u = 24), 10 m apart, ceiling = the mid slab's underside (7.0 m). Lap order (clockwise from above, starting
+// at the north end of the east side): E (z up) -> SE -> S (x down) -> SW -> W (z down) -> NW -> N (x up) -> NE -> E.
+// Rules (tests/stadium2-concourse.cjs): nothing below 3.2 m stands more than 0.35 m proud of its wall; nothing covers a way in / out
+// (passages, stair slot, corner tunnels and vomitories); no stretch of either wall longer than 12 m without something on it; the
+// walk-up spots are >= 6 m apart; one colour per quarter (MLS GO variants: east green, north blue, west purple, south yellow).
+import {s2Params,sideById,sideDepths,s2World,s2Corners,cornerDU,cornerXZ,cornerAxis,deckFrame,type SideId,type CornerQ} from './layout';
+
+export type Quarter='east'|'north'|'west'|'south';
+/** Quarter colours: `paint` = the wall bands / stripe / banners (the brand hex, toned for the island's lighting); `logo` = the band
+ *  picture's cell (lib/stadium/dripfc.ts MLS_GO_BAND order: green, blue, yellow, purple). */
+export const CONCOURSE_Q:Readonly<Record<Quarter,{paint:string;light:string;logo:0|1|2|3;name:string}>>={
+ east:{paint:'#22b84a',light:'#8fe8a4',logo:0,name:'green'},
+ north:{paint:'#3fa9d8',light:'#a9e3f7',logo:1,name:'blue'},
+ west:{paint:'#8f6ad8',light:'#cdb8f4',logo:3,name:'purple'},
+ south:{paint:'#d9cf3a',light:'#f1ec9c',logo:2,name:'yellow'},
+};
+/** The rules the plan is built to (and the test checks). */
+export const CONCOURSE_RULES={maxBlank:12,maxProud:.35,hangMin:3.2,ceiling:7,promptGap:6,walk:2.8,openingMargin:.4,
+ /** the whole ring's cost (paint + atlas + kiosk fronts), pinned by the test */tris:9000,draws:4} as const;
+
+export type Wall='in'|'out';
+export type CSeg={wall:Wall;i:number;x0:number;z0:number;x1:number;z1:number;len:number;/** unit along (lap direction) */tx:number;tz:number;
+ /** unit normal INTO the corridor */nx:number;nz:number;q:Quarter;side:SideId|null;corner:string|null;/** lap distance at p0 (this wall) */lap:number;
+ /** openings (local along, metres) */open:[number,number][];/** the opening's name (same order as open) */openId:string[]};
+export type CKind='stand'|'kiosk'|'window'|'mural'|'lesson'|'legends'|'badge'|'bay';
+export type CItem={kind:CKind;wall:Wall;seg:number;/** centre along the segment */at:number;w:number;q:Quarter;
+ /** stand: 'food' | 'drinks'; kiosk: catalogue store id; lesson: COIN_QUEST spot id */ref?:string;npc?:string};
+
+const LB=()=>{const e=sideById('east');return sideDepths(e).lowerBack-e.inner;};
+const OS=()=>{const e=sideById('east');return sideDepths(e).outerStart-e.inner;};
+/** Lap order of the straight sides: the direction a runs and the corner that follows each. */
+const LAP:readonly {side:SideId;up:boolean;next:string;nextUp:boolean}[]=[
+ {side:'east',up:true,next:'se',nextUp:true},{side:'south',up:false,next:'sw',nextUp:false},{side:'west',up:false,next:'nw',nextUp:true},{side:'north',up:true,next:'ne',nextUp:false}];
+const cornerQ=(id:string)=>s2Corners().find(c=>c.id===id)!;
+const cornerQuarter=(q:CornerQ,t:number):Quarter=>t<.5?(q.sx>0?'east':'west'):(q.sz>0?'south':'north');
+/** Corner polyline t values: the facets' ends, the middle facet split at 0.5 (the quarter colour changes there). */
+const CT=[0,.2,.4,.5,.6,.8,1];
+
+let cache:{P:unknown;v:{segs:CSeg[];items:CItem[]}}|null=null;
+/** The plan (cached per layout parameter set). */
+export function concoursePlan(){const P=s2Params();if(cache&&cache.P===P)return cache.v;const v=build();cache={P,v};return v;}
+
+function build(){const P=s2Params(),segs:CSeg[]=[],lap={in:0,out:0};
+ const push=(wall:Wall,a:{x:number;z:number},b:{x:number;z:number},q:Quarter,side:SideId|null,corner:string|null,outX:number,outZ:number)=>{
+  const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<1e-6)return;const tx=dx/len,tz=dz/len;let nx=-tz,nz=tx;
+  // the inner wall faces OUT of the bowl (into the corridor), the outer wall faces IN
+  const want=wall==='in'?1:-1;if((nx*outX+nz*outZ)*want<0){nx=-nx;nz=-nz;}
+  segs.push({wall,i:segs.filter(s=>s.wall===wall).length,x0:a.x,z0:a.z,x1:b.x,z1:b.z,len,tx,tz,nx,nz,q,side,corner,lap:lap[wall],open:[],openId:[]});lap[wall]+=len;};
+ for(const L of LAP){const s=sideById(L.side),D=sideDepths(s),ox=s.axis==='x'?s.out:0,oz=s.axis==='z'?s.out:0;
+  for(const wall of ['in','out'] as Wall[]){const d=wall==='in'?D.lowerBack:D.outerStart,a0=L.up?-s.span:s.span,a1=-a0;
+   push(wall,s2World(s,d,a0),s2World(s,d,a1),L.side as Quarter,L.side,null,ox,oz);}
+  const q=cornerQ(L.next),ts=L.nextUp?CT:[...CT].reverse(),cxw=P.centre.x+q.sx*sideById('north').span,czw=P.centre.z+q.sz*sideById('east').span;
+  for(const wall of ['in','out'] as Wall[]){const [dE,dN]=cornerDU(q,wall==='in'?LB():OS());
+   for(let k=0;k+1<ts.length;k++){const a=cornerXZ(q,ts[k],dE,dN),b=cornerXZ(q,ts[k+1],dE,dN),m={x:(a.x+b.x)/2,z:(a.z+b.z)/2};
+    push(wall,a,b,cornerQuarter(q,(ts[k]+ts[k+1])/2),null,q.id,m.x-cxw,m.z-czw);}}}
+ // OPENINGS: straight sides by `a` (passages both walls; the deck stair's slot on the outer wall), corners by sampling the gate axis
+ for(const sg of segs){if(sg.side){const s=sideById(sg.side),L=LAP.find(l=>l.side===sg.side)!,al=(a:number)=>L.up?a+s.span:s.span-a;
+   const add=(a0:number,a1:number,id:string)=>{const p=al(a0),r=al(a1);sg.open.push([Math.min(p,r),Math.max(p,r)]);sg.openId.push(id);};
+   for(const p of s.passages)add(p.a-p.half,p.a+p.half,p.id);
+   if(sg.wall==='out'){const F=deckFrame(s);if(F.stairs)add(F.stair.a0,F.stair.a1,'stair-'+s.id);}}
+  else{const q=cornerQ(sg.corner!),A=cornerAxis(q),half=sg.wall==='in'?P.corner.vomHalf:P.corner.tunnelHalf,id=(sg.wall==='in'?'vom-':'tunnel-')+q.id;let o:number|null=null;
+   for(let u=0;u<=sg.len+1e-9;u+=.05){const x=sg.x0+sg.tx*u,z=sg.z0+sg.tz*u,inside=Math.abs((x-A.x)*A.tx+(z-A.z)*A.tz)<half;
+    if(inside&&o===null)o=u;if((!inside||u+.05>sg.len+1e-9)&&o!==null){sg.open.push([o,inside?sg.len:u]);sg.openId.push(id);o=null;}}}}
+ return {segs,items:place(segs)};}
+
+/** Straight-side item positions by side `a` (the side frame's along-coordinate), per wall. */
+type Spec={kind:CKind;a:number;w:number;ref?:string;npc?:string};
+const W={stand:6,kiosk:3.4,window:2.4,mural:9.4,lesson:3,legends:8.2,badge:2.6,bay:12.4} as const;
+/** THE TABLE (owner's eleven ideas, placed): outer = shops / food / machines / windows; inner = murals, lessons, legends, badges. */
+export const CONCOURSE_TABLE:Readonly<Record<SideId,{out:readonly Spec[];in:readonly Spec[]}>>={
+ east:{out:[{kind:'stand',a:-48,w:W.stand,ref:'food',npc:'stadium-viewer-kwabena'},{kind:'window',a:-38.5,w:W.window},{kind:'kiosk',a:-29,w:W.kiosk,ref:'club-shop'},{kind:'window',a:-21,w:W.window},{kind:'stand',a:-13,w:W.stand,ref:'drinks'},
+   {kind:'kiosk',a:26,w:W.kiosk,ref:'matchday-store'},{kind:'window',a:33.5,w:W.window},{kind:'stand',a:42,w:W.stand,ref:'food'},{kind:'window',a:51,w:W.window}],
+  in:[{kind:'badge',a:-46,w:W.badge},{kind:'mural',a:-31,w:W.mural},{kind:'lesson',a:-17,w:W.lesson,ref:'store'},{kind:'lesson',a:17,w:W.lesson,ref:'coaches'},{kind:'mural',a:31,w:W.mural},{kind:'badge',a:46,w:W.badge}]},
+ west:{out:[{kind:'stand',a:-48,w:W.stand,ref:'drinks',npc:'stadium-viewer-lumi'},{kind:'window',a:-38.5,w:W.window},{kind:'kiosk',a:-29,w:W.kiosk,ref:'matchday-store'},{kind:'window',a:-21,w:W.window},{kind:'stand',a:-12.5,w:W.stand,ref:'food'},
+   {kind:'kiosk',a:25,w:W.kiosk,ref:'club-shop'},{kind:'window',a:32.5,w:W.window},{kind:'stand',a:42,w:W.stand,ref:'drinks'},{kind:'window',a:51,w:W.window}],
+  in:[{kind:'badge',a:-46,w:W.badge},{kind:'mural',a:-31,w:W.mural},{kind:'lesson',a:-17,w:W.lesson,ref:'beach'},{kind:'lesson',a:17,w:W.lesson,ref:'wall-right'},{kind:'mural',a:31,w:W.mural},{kind:'badge',a:46,w:W.badge}]},
+ north:{out:[{kind:'stand',a:-30,w:W.stand,ref:'food',npc:'stadium-viewer-rangi'},{kind:'kiosk',a:-16,w:W.kiosk,ref:'club-shop'},{kind:'stand',a:-2,w:W.stand,ref:'drinks'},{kind:'bay',a:12.5,w:W.bay},{kind:'stand',a:30,w:W.stand,ref:'food'}],
+  in:[{kind:'mural',a:-28,w:W.mural},{kind:'badge',a:-15,w:W.badge},{kind:'lesson',a:-4.5,w:W.lesson,ref:'market-north'},{kind:'lesson',a:4.5,w:W.lesson,ref:'northwest'},{kind:'badge',a:15,w:W.badge},{kind:'mural',a:28,w:W.mural}]},
+ south:{out:[{kind:'stand',a:-30,w:W.stand,ref:'drinks',npc:'stadium-viewer-zawadi'},{kind:'kiosk',a:-16,w:W.kiosk,ref:'matchday-store'},{kind:'stand',a:0,w:W.stand,ref:'food'},{kind:'kiosk',a:16,w:W.kiosk,ref:'club-shop'},{kind:'stand',a:30,w:W.stand,ref:'drinks'}],
+  in:[{kind:'mural',a:-28,w:W.mural},{kind:'lesson',a:-10.5,w:W.lesson,ref:'parcel-north'},{kind:'legends',a:0,w:W.legends},{kind:'lesson',a:10.5,w:W.lesson,ref:'parcel-west'},{kind:'mural',a:28,w:W.mural}]},
+};
+/** Corners: one item on each wall's two end facets (lap order: the first facet = the side before, the last = the side after). */
+const CORNER_ITEMS:Readonly<Record<string,{out:[Spec,Spec];in:[Spec,Spec]}>>={
+ se:{out:[{kind:'kiosk',a:0,w:W.kiosk,ref:'club-shop'},{kind:'stand',a:0,w:W.stand,ref:'drinks'}],in:[{kind:'badge',a:0,w:W.badge},{kind:'badge',a:0,w:W.badge}]},
+ sw:{out:[{kind:'stand',a:0,w:W.stand,ref:'food'},{kind:'kiosk',a:0,w:W.kiosk,ref:'matchday-store'}],in:[{kind:'badge',a:0,w:W.badge},{kind:'badge',a:0,w:W.badge}]},
+ nw:{out:[{kind:'kiosk',a:0,w:W.kiosk,ref:'club-shop'},{kind:'stand',a:0,w:W.stand,ref:'drinks'}],in:[{kind:'badge',a:0,w:W.badge},{kind:'badge',a:0,w:W.badge}]},
+ ne:{out:[{kind:'stand',a:0,w:W.stand,ref:'food'},{kind:'kiosk',a:0,w:W.kiosk,ref:'matchday-store'}],in:[{kind:'badge',a:0,w:W.badge},{kind:'badge',a:0,w:W.badge}]},
+};
+function place(segs:CSeg[]):CItem[]{const out:CItem[]=[];
+ for(const sg of segs){if(sg.side){const s=sideById(sg.side),L=LAP.find(l=>l.side===sg.side)!,al=(a:number)=>L.up?a+s.span:s.span-a;
+   for(const sp of CONCOURSE_TABLE[sg.side][sg.wall])out.push({kind:sp.kind,wall:sg.wall,seg:sg.i,at:al(sp.a),w:sp.w,q:sg.q,ref:sp.ref,npc:sp.npc});}}
+ for(const [id,C] of Object.entries(CORNER_ITEMS))for(const wall of ['in','out'] as Wall[]){const mine=segs.filter(s=>s.wall===wall&&s.corner===id);
+  [mine[0],mine[mine.length-1]].forEach((sg,k)=>{const sp=C[wall][k];out.push({kind:sp.kind,wall,seg:sg.i,at:sg.len/2,w:Math.min(sp.w,sg.len-.4),q:sg.q,ref:sp.ref});});}
+ return out;}
+
+/** A wall segment by wall + index. */
+export const segOf=(wall:Wall,i:number)=>concoursePlan().segs.find(s=>s.wall===wall&&s.i===i)!;
+/** World point on a segment: `along` from p0, `off` out from the wall into the corridor. */
+export function segAt(sg:CSeg,along:number,off=0){return {x:sg.x0+sg.tx*along+sg.nx*off,z:sg.z0+sg.tz*along+sg.nz*off};}
+/** The yaw a store front needs to face the corridor (storeFronts.ts: the front faces (sin yaw, 0, -cos yaw)). */
+export const frontYaw=(sg:CSeg)=>Math.atan2(sg.nx,-sg.nz);
+
+/** The lessons on the gallery panels: COIN_QUEST spot ids (lib/town/coinQuest.ts) whose BALL_HUNT_LESSONS card the panel opens, with the
+ *  title (the spot's teaching up to its first full stop: BallHuntLesson.tsx's own title rule; the test checks they match). */
+export const CONCOURSE_LESSONS:Readonly<Record<string,string>>={store:'Look before it arrives',coaches:'Pick the open corner',beach:'Give and go',
+ 'wall-right':'First touch into space','market-north':'Make a triangle',northwest:'Step out of the shadow','parcel-north':'Two against one','parcel-west':'Get between them and your goal'};
+/** The Wall of Legends' plates (the old gate's wall: lib/town/comicMatchdayDress.ts MATCHDAY_WORDS.plates; the test checks they match). */
+export const CONCOURSE_LEGENDS:readonly (readonly [string,string])[]=[['THE KEEPER','Last line, first pass'],['THE DEFENDER','Wins it, plays it simple'],['THE PLAYMAKER','Head up, picks the pass'],['THE STRIKER','Finishes the move']];
+
+/** Shop windows + lesson panels as storeFronts mounts (kind 'kiosk' builds a slim flush window from the shops' own atlas; kind 'lesson'
+ *  is a walk-up spot only, its art is on the concourse atlas). y = the ring's floor. */
+export type ConcourseMount={store:string;x:number;y:number;z:number;yaw:number;kind:'kiosk'|'lesson';label?:string;
+ bay:{width:number;depth:number;door:{x:number;w:number;h:number};window:{x0:number;x1:number;h0:number;h1:number};sign:{w:number;h0:number;h1:number}}};
+export function concourseMounts():ConcourseMount[]{const P=s2Params(),{segs,items}=concoursePlan();
+ return items.filter(it=>it.kind==='kiosk'||it.kind==='lesson').map(it=>{const sg=segs.find(s=>s.wall===it.wall&&s.i===it.seg)!,p=segAt(sg,it.at),w=it.w;
+  const bay={width:w,depth:0,door:{x:0,w:0,h:0},window:{x0:-w/2+.15,x1:w/2-.15,h0:.95,h1:3.05},sign:{w:Math.min(2.4,w-.6),h0:3.25,h1:3.85}};
+  return it.kind==='kiosk'?{store:it.ref!,x:p.x,y:P.baseY,z:p.z,yaw:frontYaw(sg),kind:'kiosk' as const,bay}
+   :{store:'lesson:'+it.ref,x:p.x,y:P.baseY,z:p.z,yaw:frontYaw(sg),kind:'lesson' as const,label:'Learn: '+(CONCOURSE_LESSONS[it.ref!]??'a lesson'),bay};});}
+
+/** The vending + gashapon row's recessed bay in the north outer wall (lib/town/stadiumShops.ts: the row's back = the bay's back). */
+export const CONCOURSE_BAY={side:'north' as SideId,a:12.5,half:6.2,depth:1,h:3.2};
+/** parts.ts hook: the cuts this side's outer block takes for the bay (along a), or none. */
+export const concourseBayCuts=(side:SideId):[number,number][]=>side===CONCOURSE_BAY.side?[[CONCOURSE_BAY.a-CONCOURSE_BAY.half,CONCOURSE_BAY.a+CONCOURSE_BAY.half]]:[];
+
+/** NPCs at the counters (stand items with `npc`) and two standing at the busiest junctions: existing stadium cast, PARKED today on the
+ *  forecourt (cast.ts), moved here with their own talks; a fixed spot each (no route). yaw: the island's (0 faces +z). */
+export const CONCOURSE_STANDERS:readonly {npc:string;side:SideId;a:number;off:number}[]=[{npc:'stadium-guide-beatrix',side:'east',a:-9,off:2.2},{npc:'stadium-guide-iris',side:'west',a:9,off:2.2}];
+export function concourseNpcSpots():{npc:string;x:number;z:number;yaw:number}[]{const {segs,items}=concoursePlan(),out:{npc:string;x:number;z:number;yaw:number}[]=[];
+ for(const it of items){if(!it.npc)continue;const sg=segs.find(s=>s.wall===it.wall&&s.i===it.seg)!,p=segAt(sg,it.at+1.2,1.15);
+  out.push({npc:it.npc,x:p.x,z:p.z,yaw:Math.atan2(sg.nx*.6+sg.tx*.8,sg.nz*.6+sg.tz*.8)});}
+ for(const st of CONCOURSE_STANDERS){const s=sideById(st.side),D=sideDepths(s),p=s2World(s,D.outerStart-st.off,st.a),i=s2World(s,D.lowerBack,st.a);
+  out.push({npc:st.npc,x:p.x,z:p.z,yaw:Math.atan2(i.x-p.x,i.z-p.z)});}
+ return out;}
+/** cast.ts hook: move the listed NPCs (only those the bowl parked) to their concourse spots. Returns the ids moved. */
+export function parkConcourseCast(npcs:{id:string;x:number;z:number;yaw?:number;workYaw?:number;floor?:unknown}[],routes:Record<string,{x:number;z:number}[]>,parked:string[]){const moved:string[]=[];
+ for(const sp of concourseNpcSpots()){if(!parked.includes(sp.npc))continue;const d=npcs.find(n=>n.id===sp.npc);if(!d)continue;
+  d.x=sp.x;d.z=sp.z;d.floor=undefined;d.yaw=sp.yaw;d.workYaw=sp.yaw;if(routes[d.id])routes[d.id]=[{x:sp.x,z:sp.z}];moved.push(d.id);}
+ return moved;}
+
+/** Overhead signs: lap positions on the ring's centre line (side a or corner t). Each hangs on the side half nearer `wall`. */
+export const CONCOURSE_SIGNS:readonly ({side:SideId;a:number}|{corner:string;t:number})[]=[
+ {side:'east',a:-24},{side:'east',a:-9},{side:'east',a:24},{corner:'se',t:.3},{side:'south',a:20},{side:'south',a:-20},{corner:'sw',t:.7},
+ {side:'west',a:24},{side:'west',a:9},{side:'west',a:-24},{corner:'nw',t:.3},{side:'north',a:-20},{side:'north',a:22},{corner:'ne',t:.7}];
+/** Wayfinding targets on the ring (lap position on the inner wall's lap scale is not used: targets are world points + a kind). */
+export type CTarget={word:string;kind:'gate'|'amenity';x:number;z:number;wall:Wall};
+export function concourseTargets():CTarget[]{const P=s2Params(),out:CTarget[]=[],mid=(OS()+LB())/2;
+ for(const q of s2Corners()){const [dE,dN]=cornerDU(q,mid),p=cornerXZ(q,.5,dE,dN),g={ne:'GATE A',se:'GATE B',sw:'GATE C',nw:'GATE D'}[q.id]!;out.push({word:g,kind:'gate',x:p.x,z:p.z,wall:'out'});}
+ for(const id of ['east','west'] as SideId[]){const s=sideById(id),D=sideDepths(s),c=s2World(s,(D.lowerBack+D.outerStart)/2,0);out.push({word:id==='east'?'MAIN ENTRANCE':'WEST GATE',kind:'gate',x:c.x,z:c.z,wall:'out'});
+  const F=deckFrame(s),st=s2World(s,(D.lowerBack+D.outerStart)/2,(F.stair.a0+F.stair.a1)/2);out.push({word:'UPPER LEVEL',kind:'amenity',x:st.x,z:st.z,wall:'out'});
+  if(id==='east')out.push({word:'VIP SKYBOX',kind:'amenity',x:st.x,z:st.z,wall:'out'});}
+ {const s=sideById(CONCOURSE_BAY.side),D=sideDepths(s),b=s2World(s,(D.lowerBack+D.outerStart)/2,CONCOURSE_BAY.a);out.push({word:'SNACKS & PRIZES',kind:'amenity',x:b.x,z:b.z,wall:'out'});}
+ void P;return out;}
