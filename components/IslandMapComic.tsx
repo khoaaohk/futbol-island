@@ -13,7 +13,7 @@ import {CAFE,CAFE_DECKS,CAFE_GARDEN} from '@/lib/town/seasideCafe';
 import {CAY_SHORE,CAY_SAND,CAY_LAWN,CAUSEWAY_PATH,CAUSEWAY_BEACHES,SANDBARS,FARM,HOSTEL,ROUNDABOUT,CAY_HOMES,HOSTEL_PATHS,CAY_PLAZA,BEACH_COURT,COURT_BEACH,CAY_HUTS,CAY_HUT_RADIUS} from '@/lib/town/coralCay';
 import {EAST_PIER,JETTY_PATH,PIER_TARGET_SPOTS} from '@/lib/town/eastPier';
 import {VENUES} from '@/lib/town/venues';
-import {STADIUM2,STADIUM,STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,PARK_LAWNS,PARK_GROVES,BOWL_APRON,TRAIL_WIDTH,parkPathLines,pondEdge} from '@/lib/town/westParkLayout';
+import {STADIUM2,STADIUM,STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,PARK_LAWNS,PARK_GROVES,BOWL_APRON,TRAIL_WIDTH,parkPathLines,s2WalkOutlinePoints,pondEdge} from '@/lib/town/westParkLayout';
 import {STANDS,standBack,standRect,standSpans} from '@/lib/town/stadiumSeats';
 import {SUMMIT_SHORE,SANDBAR_PATH,sandbarHalfWidth} from '@/lib/town/summitIsle';
 import {COMIC_FACADES,FACADE_STREETS} from '@/lib/town/comicFacadesDress';
@@ -153,6 +153,7 @@ export const ComicMapTown=memo(function ComicMapTown({localMap,roads,buildings}:
    {PARK_LAWNS.map((l,i)=><ellipse key={'lawn'+i} cx={l.x} cy={l.z} rx={l.rx} ry={l.rz} fill={C.grass2}/>)}
    {PARK_GROVES.map(([gx,gz,gr],i)=><circle key={'grove'+i} cx={gx} cy={gz} r={gr*.62} fill={C.grove} stroke={C.ink} strokeWidth=".9"/>)}
    <rect aria-label="Stadium apron" data-west-stadium="apron" x={BOWL_APRON.x-BOWL_APRON.w/2} y={BOWL_APRON.z-BOWL_APRON.d/2} width={BOWL_APRON.w} height={BOWL_APRON.d} rx={BOWL_APRON.r} fill={C.paving}/>
+   {STADIUM2&&(()=>{const w=s2WalkOutlinePoints();return w?<polygon aria-label="Stadium walk" data-west-stadium="walk" points={w.map(([x,z])=>`${f(x)},${f(z)}`).join(' ')} fill={C.paving}/>:null;})()}
    {PARK_PATHS.map((pts,i)=><polyline key={'park-path'+i} data-park-path={i} points={pts} fill="none" stroke={C.paving} strokeWidth={TRAIL_WIDTH} strokeLinecap="round" strokeLinejoin="round"/>)}
    <path aria-label="Lily pond" data-park-pond="" d={POND} fill={C.pond} stroke={C.ink} strokeWidth="3.4" strokeLinejoin="round"/><path d={POND} fill={C.pond} stroke={C.foam} strokeWidth="1.6" strokeLinejoin="round"/>
    <rect aria-label="Plaza" x={STADIUM_PLAZA.minX} y={STADIUM_PLAZA.minZ} width={STADIUM_PLAZA.maxX-STADIUM_PLAZA.minX} height={STADIUM_PLAZA.maxZ-STADIUM_PLAZA.minZ} rx="4" fill={C.paving}/>

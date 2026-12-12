@@ -116,6 +116,11 @@ export const BOWL_APRON={x:STADIUM_OLD.x,z:PLAZA_AXIS_Z/* stadium-plaza: on the 
 export function onApron(x:number,z:number,margin=0){const {w,d,r}=BOWL_APRON,ax=Math.abs(x-BOWL_APRON.x)-(w/2-r),az=Math.abs(z-BOWL_APRON.z)-(d/2-r);
  return Math.hypot(Math.max(ax,0),Math.max(az,0))+Math.min(Math.max(ax,az),0)<r+margin;}
 /** Trail width (m), the same on every trail. */
+/** stadium-ground2 (lag_stadium2): the perimeter walk's outer outline for the maps (the lazy stadium chunk's stadium2/perimeterWalk.ts hands
+ *  its outline function in when it loads; null before / with the switch off: nothing drawn). */
+let s2WalkSource:(()=>readonly (readonly [number,number])[])|null=null;
+export const setS2WalkSource=(f:typeof s2WalkSource)=>{s2WalkSource=f;};
+export const s2WalkOutlinePoints=()=>s2WalkSource?s2WalkSource():null;
 export const TRAIL_WIDTH=4.5;
 /** Where a trail starts and ends: 'ring' / 'plaza' / 'pond' (on that paving), 'trail' (on another trail's centreline: a junction)
  *  or 'beach' (it runs on onto the sand, its paving blending into the beach). */
@@ -140,11 +145,11 @@ export const POND_WALK_BEARING=walkBearing;
 const POND_STAIR_WALK:Curve=(()=>{const fx=-182,fz=72.6;/* the flight ends at z 72.75 */let best=0,d=Infinity;for(let k=0;k<720;k++){const a=-Math.PI+k*Math.PI/360,e=pondEdge(a,POND_WALK_OUT),l=Math.hypot(e.x-fx,e.z-fz);if(l<d){d=l;best=a;}}
  const e=pondEdge(best,POND_WALK_OUT);return [[fx,fz],[fx+(e.x-fx)/3,fz+(e.z-fz)/3],[fx+(e.x-fx)*2/3,fz+(e.z-fz)*2/3],[e.x,e.z]];})();/* straight: the rim is ~4 m from the foot */
 export const PARK_TRAILS:readonly Trail[]=[
- {id:'north',curve:[[-205,-120],[-205,-152],[-168,-165],[-152,-200]],from:'ring',to:'beach'},
- {id:'south-west',curve:S2W?[[-200,BOWL_APRON.z+BOWL_APRON.d/2-2],[-202,80],[-242,94],[-261,119]]/* stadium-plaza: from the moved apron's south edge */:[[-205,60],[-205,88],[-242,94],[-261,119]],from:'ring',to:'beach'},
+ {id:'north',curve:S2W?S2W.S2_GATE_TRAILS.north/* stadium-ground2: from Gate A's apron (was along the NE corner's wall, over the perimeter walk) */:[[-205,-120],[-205,-152],[-168,-165],[-152,-200]],from:'ring',to:'beach'},
+ {id:'south-west',curve:S2W?S2W.S2_GATE_TRAILS.southWest/* stadium-ground2: from Gate B's apron (stadium-plaza: was the moved apron's south edge, passing Gate B over the grass) */:[[-205,60],[-205,88],[-242,94],[-261,119]],from:'ring',to:'beach'},
  // lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves West station 98 m west (stadium2Land.ts): the trail runs from the ring
  // walk over the wider terrace to the new station stair's top (S2_STAIR_Z, x -383), not to the old beach (now inland).
- {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach',...S2W&&S2W.S2_WEST_TRAIL}/* stadium-merge2: lag_stadium2's west trail = stadium2Land S2_WEST_TRAIL */,
+ ...(S2W?[]/* stadium-ground2: lag_stadium2's west trail (S2_WEST_TRAIL) ran from the old ring under the new pitch and out under the West Gate's apron to the station stair: the apron (stadium2/perimeterWalk.ts) is that link now; the map drew it across the pitch */:[{id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]] as Curve,from:'ring' as TrailEnd,to:'beach' as TrailEnd}]),
  {id:'north-east',curve:S2W?S2W.SHUTTLE_FOOT_N/* stadium-shuttle: the footpath east of the track */:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
  {id:'south-east',curve:T_SOUTH_EAST,from:'plaza',to:'beach'},
  // The pond walk: off the south-east trail to the pond's east rim (its benches and sign).

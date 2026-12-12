@@ -5,7 +5,8 @@
 // region pass hides it with the west, F1 with the island's far chunks. Its counts go to town.userData.s2Landscape (tests).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,type LTree} from './landscape';
+import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,type LTree} from './landscape';
+import {S2_WALK,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
 import {s2Gates} from './layout';
@@ -62,6 +63,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
     batch / draw) of their own (cell -6:-2, 4 triangles). It is the forecourt's paving: it joins the forecourt's batch (world.ts batchCell idiom). */
  const FC_CELL=s2LandZoneCell((S2_FORECOURT.minX+S2_FORECOURT.maxX)/2,(S2_FORECOURT.minZ+S2_FORECOURT.maxZ)/2);
  for(const f of plan.flats){const m=flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone.startsWith('shop-walk')&&m)m.userData.s2Cell=FC_CELL;if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
+ walk(plan.walk,plan.walkSkip);yield;
  const paths=parkPathLines();
  for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),cx=(ax+bx)/2,cz=(az+bz)/2;
   if(k.zone==='gate-walk-paving'){/* stadium-fix5 (REVIEW-DEC11 #10, the shard at the foot of the West Gate stair): the first segment ran 2.25 m back past
@@ -80,6 +82,30 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  function shrub(x:number,z:number,k:number){if(gatesXZ.some(g=>Math.hypot(x-g.x,z-g.z)<16)){reject('gate');return;}
   prop('bush',()=>{const b=broadleafBush(x,z,.55*k,{low:true,lobes:SHRUB_LOBES});put(b.leaves,b.paint??LAND_C.hedge,x,.42*k,z).userData.leafShade=b.shade;});st.shrubs++;}
  for(const p of plan.shrubs)shrub(p.x,p.z,.9);section('paving+kerb+shrubs');
+ /* stadium-ground2: THE PERIMETER WALK (perimeterWalk.ts, landscape.ts plan.walk): the paving (the shop walk's colour + level) from the wall
+    to the outer line, the edge band on that line (the shop walk's plaza-side edge: +-0.25 m) and the band's outer face (a kerb face from
+    the edge's level down past the lawn, so the 8 cm step to the grass reads as a kerb, never a floating sheet). Cut into ~30 m pieces (each
+    joins its own cell's batch: 0 new materials / draws per cell that already has the land's batch). Laid on the terrace (y 4.2, flat):
+    put() lifts each piece by the ground under its centre. */
+ function walk(W:WalkPair[],skip:[number,number][]){if(!W.length)return;const E=S2_WALK.edge,off=(s:number)=>skip.some(([a,b])=>s>a+1e-6&&s<b-1e-6);
+  const runs:WalkPair[][]=[];let cur:WalkPair[]=[];
+  for(let i=0;i<W.length;i++){const p=W[i];if(!i||off((W[i-1].s+p.s)/2)){if(cur.length>1)runs.push(cur);cur=[p];continue;}cur.push(p);if(p.s-cur[0].s>30){runs.push(cur);cur=[p];}}
+  if(cur.length>1)runs.push(cur);
+  const strip=(r:WalkPair[],cx:number,cz:number,a:(p:WalkPair)=>number,b:(p:WalkPair)=>number,yb:number|null)=>{const pos:number[]=[],idx:number[]=[];
+   for(const p of r){const pa=a(p),pb=b(p);pos.push(p.x+p.nx*pa-cx,0,p.z+p.nz*pa-cz);if(yb===null)pos.push(p.x+p.nx*pb-cx,0,p.z+p.nz*pb-cz);else pos.push(p.x+p.nx*pa-cx,yb,p.z+p.nz*pa-cz);}
+   for(let i=1;i<r.length;i++){const k=(i-1)*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   // wind every quad to face up (paving) / outward (the kerb face): sign from the first non-degenerate quad
+   const v=(i:number)=>new T.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]);let flip=false;for(let t=0;t<idx.length;t+=3){const A=v(idx[t]),B=v(idx[t+1]),C=v(idx[t+2]),n=B.sub(A).cross(C.sub(A));if(n.lengthSq()<1e-8)continue;
+    const p=r[Math.floor(t/6)];flip=yb===null?n.y<0:n.x*p.nx+n.z*p.nz<0;break;}
+   if(flip)for(let t=0;t<idx.length;t+=3){const q=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=q;}
+   g.setIndex(idx);g.computeVertexNormals();return g;};
+  for(const r of runs){let cx=0,cz=0;for(const p of r){cx+=p.x+p.nx*3;cz+=p.z+p.nz*3;}cx/=r.length;cz/=r.length;
+   for(const m of [put(strip(r,cx,cz,()=>S2_WALK.inner,p=>p.out,null),LAND_C.walk,cx,LAND_Y.walk,cz),put(strip(r,cx,cz,p=>p.out-E,p=>p.out+E,null),LAND_C.walkEdge,cx,LAND_Y.edge,cz),
+    put(strip(r,cx,cz,p=>p.out+E,()=>0,-.13-LAND_Y.edge),LAND_C.walkEdge,cx,LAND_Y.edge,cz)])m.castShadow=false;st.flats+=3;
+   // walking surface (footsteps / ride surface): the quads' bounds in ~6 m groups
+   for(let i=1;i<r.length;i+=4){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let k=i-1;k<=Math.min(r.length-1,i+3);k++){const p=r[k];for(const o of [S2_WALK.inner,p.out]){const x=p.x+p.nx*o,z=p.z+p.nz*o;x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}}
+    surfaceAreas.push({kind:'path',x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}}
  // ---- hedges hugging the bowl's walls (solid: each box collides, flush with the wall, so no gap a walker can enter) ----
  for(const h of plan.hedges){if(!onS2Terrace(h.x,h.z,.2)){reject('hedge-terrace');continue;}
   prop('bush',()=>{put(new T.BoxGeometry(h.w,1.15,h.d),LAND_C.hedge,h.x,.575,h.z);});
@@ -93,7 +119,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:3.4*p.s,visualD:3.4*p.s,canopyHeight:q.top-.7*p.s});}
    else{const b=broadleafTree(p.x,p.z,p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low});put(b.bark,'#9d805b',p.x,y0,p.z);put(b.leaves,b.paint??colour,p.x,y0,p.z).userData.leafShade=b.shade;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:2*b.reach,visualD:2*b.reach,canopyHeight:b.top-.7*p.s});}});
-  {const g=new T.CircleGeometry(pave?1.5:1.9*p.s,pave?8:9);g.rotateX(-Math.PI/2);put(g,pave?LAND_C.pitPave:LAND_C.pitGrass,p.x,pave?LAND_Y.pit:LAND_Y.grassPit,p.z);}
+  {const g=new T.CircleGeometry(pave?FC_PIT.r:1.9*p.s,pave?8:9);g.rotateX(-Math.PI/2);put(g,pave?LAND_C.pitPave:LAND_C.pitGrass,p.x,pave?LAND_Y.pit:LAND_Y.grassPit,p.z);}
   collide(trunkCollider(p.x,p.z,.2*p.s),'tree');st.trees++;};
  for(const p of plan.trees){tree(p);if(st.trees%6===0)yield;}
  section('trees');
