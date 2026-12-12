@@ -57,10 +57,11 @@ function tables(L){
  ok('paved links: each starts on a platform back edge and ends on the shuttle platform / the footpath / the Kit Shop street, <= 40 m',()=>{
   const W=L('lib/town/westParkLayout.ts'),links=G.S2_RAIL_LINKS,len=l=>Math.hypot(l[2]-l[0],l[3]-l[1]);
   const back=(id,x,z)=>{const st=by(id),h=tt.trackNearest(x,z,12);return h&&Math.abs(wrapD(st.s,h.s))<15&&Math.abs(h.d-5.45)<.8;};
-  assert(back('sands',links[0][0],links[0][1]),'Sands link leaves its platform');{const h=SL.shuttleNearest(links[0][2],links[0][3],6),st=SL.SHUTTLE_STOPS.find(s=>s.id==='sands');assert(h&&h.s>=st.s0-3&&h.s<=st.s1&&h.side===-1&&h.d>1.2&&h.d<4.6,'reaches the shuttle platform (west side)');}
+  assert(back('sands',links[0][0],links[0][1]),'Sands link leaves its platform');{const h=SL.shuttleNearest(links[0][2],links[0][3],6),st=SL.SHUTTLE_STOPS.find(s=>s.id==='sands');assert(h&&h.s>=st.s0-3&&h.s<=st.s1&&h.side===-1&&h.d>1.2&&h.d<5,'reaches the shuttle platform (west side)');}
   assert(back('lily',links[1][0],links[1][1]),'Lily link leaves its platform');assert(W.onWalkPath(links[1][2],links[1][3],.5),'Lily link meets the footpath');
-  assert(back('north',links[2][0],links[2][1]),'North link leaves its platform');assert(links[3][3]>=-170.5+3&&Math.abs(links[3][2]-170)<25,'North link reaches the Kit Shop door side');
-  assert(len(links[0])<=40&&len(links[1])<=40&&len(links[2])+len(links[3])<=40,'each link <= 40 m');});
+  assert(links[2][0]===links[1][2]&&links[2][1]===links[1][3]&&Math.hypot(links[2][2]+91.5,links[2][3]-105.5)<.01,'Lily link meets stadium-shuttle2\'s south link end (-91.5, 105.5)');
+  assert(back('north',links[3][0],links[3][1]),'North link leaves its platform');assert(links[4][3]>=-170.5+3&&Math.abs(links[4][2]-170)<25,'North link reaches the Kit Shop door side');
+  assert(len(links[0])<=40&&len(links[1])+len(links[2])<=40&&len(links[3])+len(links[4])<=40,'each link <= 40 m');});
  ok('board atlas: 7 name rows + the line board + 5 stamp cells fit the one 1024 canvas; no new texture / material',()=>{const w=src('lib/town/trainWorld.ts');
   assert(/export const ATLAS_ROW=NST>5\?125:176,LINE_ROW0=NST\*ATLAS_ROW\+8/.test(w));assert(7*125+8+128<=1024);assert(!/new T\.CanvasTexture/.test(w.slice(w.indexOf('function buildHalt'),w.indexOf('// rail-stops: the paved links'))),'no texture in the halt');});
  return {tt,S,G,SL,by,P};

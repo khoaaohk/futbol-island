@@ -19,9 +19,9 @@ export const S2_NORTH_STATION_ARGS=[166,-207,166,-170] as const;
 export const S2_NORTH_SUB='Kit Shop';
 /** The two halts, in lap order after `after` (x, z = the platform centre's foot on the line; toward = the platform side). */
 export const S2_HALTS=[
- {id:'sands',number:6,name:'Kick-about Sands',sub:'Stadium Shuttle',x:-99.1,z:-204.3,towardX:-99.1,towardZ:-180,shirt:'No. 6: the holding midfielder',after:'north',
+ {id:'sands',number:6,name:'Kick-about Sands',sub:'Stadium Shuttle',x:-99.1,z:-204.3,towardX:-99.1,towardZ:-180,shirt:'No. 6: the holding midfielder',after:'north',sign:true,
   fact:'a kick-about on the sand is beach soccer: five a side, barefoot, and three periods of 12 minutes.'},
- {id:'lily',number:7,name:'Lily Pond',sub:'Stadium Shuttle',x:-120.4,z:120.2,towardX:-120.4,towardZ:100,shirt:'No. 7: a winger on the right',after:'west',
+ {id:'lily',number:7,name:'Lily Pond',sub:'Stadium Shuttle',x:-120.4,z:120.2,towardX:-120.4,towardZ:100,shirt:'No. 7: a winger on the right',after:'west',sign:true,
   fact:'fans who travel to watch their team play away are the away fans. At the ground they sit together in the away end.'},
 ] as const;
 /** The switch-on lap (s): 7 stops at the normal 14 s dwell; cruise comes out 13.56 m/s (live 12.67, the 5-stop switch-on line 14.92: keeping
@@ -31,8 +31,10 @@ export const S2_LAP=432;
 export const S2_NORTH_NPC={stand:{x:172.43,z:-202.15,yaw:6.2},bench:{x:175.2,z:-201.62,yaw:3.06}} as const;/* (moved -3.91, -0.3 with the platform: 166 not 170, the curve east of it is 194 m) */
 /** The paved links (trainWorld.ts): flat strips [x0, z0, x1, z1, width] from a platform to the shuttle stop / the street. */
 export const S2_RAIL_LINKS:readonly (readonly [number,number,number,number,number])[]=[
- [-102.9,-198.7,-102.5,-186.3,2.4],// Kick-about Sands platform (u 3.5, beside the shuttle sign) -> the shuttle's Kick-about Sands platform, north ramp (12 m)
- [-109.2,111.6,-98.4,110.2,2.4],// Lily Pond platform (u 13, east end) -> the footpath (south-east-beach trail) 4.7 m north of the crossing (11 m)
+ [-103.9,-198.8,-103.9,-185,3],// Kick-about Sands platform (u 4.4) -> the shuttle's Kick-about Sands stop (14 m). = stadium-shuttle2's SHUTTLE_LINKS[0] (x -103.9, 3 m):
+ //   after merging stadium2-shuttle2 drop this row and the Sands sign (S2_HALTS sign:false): its link + sign stand on the same spot
+ [-109.2,111.6,-98.4,110.2,2.4],[-98.4,110.2,-91.5,105.5,2.4],// Lily Pond platform (u 13, east end) -> across the footpath (south-east-beach
+ //   trail, 4.7 m north of the crossing) -> the end of stadium-shuttle2's south link (-91.5,105.5) to the Lily Pond stop (11 + 8 m)
  [154.3,-200.9,148,-191.5,2.6],[148,-191.5,148,-166,2.6],// North platform (u 12, west end) -> between the Kit Shop and its west neighbour -> its door side (39 m)
 ];
 /** The switch-on station table: today's five with North moved, plus the two halts in lap order. */
@@ -41,7 +43,7 @@ export function s2RailStations<S extends {id:string}>(base:readonly S[],mk:(id:s
  for(const s of base){
   if(s.id==='north'){const n=s as unknown as {number:number;name:string;shirt:string};out.push(mk('north',n.number,n.name,S2_NORTH_SUB,...S2_NORTH_STATION_ARGS,n.shirt));}
   else out.push(by(s.id));
-  for(const h of S2_HALTS)if(h.after===s.id){const st=mk(h.id,h.number,h.name,h.sub,h.x,h.z,h.towardX,h.towardZ,h.shirt);Object.assign(st,{halt:true,fact:h.fact});out.push(st);}}
+  for(const h of S2_HALTS)if(h.after===s.id){const st=mk(h.id,h.number,h.name,h.sub,h.x,h.z,h.towardX,h.towardZ,h.shirt);Object.assign(st,{halt:true,fact:h.fact,sign:h.sign});out.push(st);}}
  return out;
 }
 /** stationNpcs.ts: North's NPC spots follow the station. */
@@ -54,12 +56,13 @@ type Kit={T:{PlaneGeometry:new(w:number,h:number)=>{getAttribute(n:string):unkno
  Geo:new()=>G3;town:{add(m:never):void};boardMat:unknown;solid(o:{x:number;z:number;w:number;d:number}):void;emit(g:G3,color:string,ox:number,oz:number):unknown;lit(m:never,k:number,f:string):void;
  lite:boolean;C:Record<string,string>;lanterns:{x:number;y:number;z:number;floor:number;wx:number;wz:number}[];feet:number[];tris:Record<string,number>;row:number;k:number;stations:readonly {id:string}[]};
 /** A HALT's furniture on its platform (trainWorld.ts buildStation made the platform pieces in `g`): a three-bay shelter (back wall,
- *  four posts, a lean-to roof falling toward the line) at u -7..-1, a bench under it, a lamp post with a lit lantern at u -9.5, the name
- *  board at u 10 (the atlas row's two faces) and a "STADIUM SHUTTLE" sign at u 6 (the row's free right part), each on two posts with one
+ *  four posts, a lean-to roof falling toward the line) at u -4.9..1.9 (clear of trainRunning's departure board at u -6.2), a bench under
+ *  it, a lamp post with a lit lantern at u -9.5, the name board at u 10 (the atlas row's two faces) and a "STADIUM SHUTTLE" sign at u 7.2
+ *  (the row's free right part), each on two posts with one
  *  solid footprint. Every part in the station paints / board material: +0 materials, textures, programs. */
 export function s2Halt(k:Kit,st:{id:string},c:{tx:number;tz:number},nrm:{x:number;z:number},sg:number,top:number,v0:number,v1:number,P:(u:number,v:number,y:number)=>number[],ox:number,oz:number,g:G3[]){
  const [plat,footing,platSide,edge,plaster,timber,roof,ridge,cap,bench,lantern]=g,C=k.C,B=(q:G3,u:number,v:number,y:number,hl:number,hw:number,hh:number)=>{const a=P(u,v,0);q.box(a[0],y,a[2],c.tx,c.tz,hl,hw,hh);};
- const SU=-4,wb=v1-.25,wf=2.7,H=2.45;B(plaster,SU,wb,top+.1+(H-.1)/2,3,.07,(H-.1)/2);
+ const SU=-1.5,wb=v1-.25,wf=2.7,H=2.45;B(plaster,SU,wb,top+.1+(H-.1)/2,3,.07,(H-.1)/2);
  for(const u of [SU-2.9,SU+2.9])for(const v of [wf,wb-.12])B(timber,u,v,top+H/2,.07,.07,H/2);
  {const a=P(SU-3.4,wf-.6,top+H-.05),b=P(SU+3.4,wf-.6,top+H-.05),cc=P(SU+3.4,wb+.3,top+H+.35),d=P(SU-3.4,wb+.3,top+H+.35);
   roof.quad(a,b,cc,d,P(SU,(wf+wb)/2,top+1));roof.quad(a,d,cc,b,P(SU,(wf+wb)/2,top+H+3));ridge.beam(P(SU-3.45,wf-.6,top+H-.08),P(SU+3.45,wf-.6,top+H-.08),.06,true);}
@@ -71,8 +74,8 @@ export function s2Halt(k:Kit,st:{id:string},c:{tx:number;tz:number},nrm:{x:numbe
   const geo=new k.T.PlaneGeometry(w,h),a=geo.getAttribute('uv') as Attr;for(let i=0;i<a.count;i++)a.setXY(i,uv[0]+a.getX(i)*(uv[2]-uv[0]),1-uv[3]+a.getY(i)*(uv[3]-uv[1]));
   const m=new k.T.Mesh(geo as never,k.boardMat as never),p=P(u,v,y);m.position.set(p[0],p[1],p[2]);m.rotation.y=Math.atan2(-nrm.x*sg*face,-nrm.z*sg*face);m.userData.train=true;m.userData.skipRoofObstacle=true;k.town.add(m as never);};
  board(10,v0+2.1,top+1.95,2.9,1,1,[0,r0,.5*K,r1]);board(10,v0+2.14,top+1.95,2.9,1,-1,[.5*K,r0,K,r1]);
- const sw=1.9,sh=sw*k.row/(1024-1024*sx0);board(6,v0+2.1,top+1.7,sw,sh,1,[sx0,r0,1,r1]);board(6,v0+2.14,top+1.7,sw,sh,-1,[sx0,r0,1,r1]);
- const posts=new k.Geo();for(const [u,hw] of [[10,1.52],[6,sw/2+.08]]){for(const s of [-1,1]){const a=P(u+s*hw,v0+2.12,0);posts.box(a[0],top+1.2,a[2],c.tx,c.tz,.06,.06,1.2);}
+ const sw=1.9,sh=sw*k.row/(1024-1024*sx0),sign=(st as {sign?:boolean}).sign;if(sign){board(7.2,v0+2.1,top+1.7,sw,sh,1,[sx0,r0,1,r1]);board(7.2,v0+2.14,top+1.7,sw,sh,-1,[sx0,r0,1,r1]);}
+ const posts=new k.Geo();for(const [u,hw] of sign?[[10,1.52],[7.2,sw/2+.08]]:[[10,1.52]]){for(const s of [-1,1]){const a=P(u+s*hw,v0+2.12,0);posts.box(a[0],top+1.2,a[2],c.tx,c.tz,.06,.06,1.2);}
   const n=Math.ceil(hw*2/.5);for(let i=0;i<=n;i++){const a=P(u-hw+hw*2*i/n,v0+2.12,0);k.solid({x:a[0],z:a[2],w:.45,d:.45});k.feet.push(a[0],a[2]);}}
  for(let u=SU-2.9;u<=SU+2.91;u+=1.16){const a=P(u,wb,0);k.solid({x:a[0],z:a[2],w:.6,d:.6});}for(const u of [SU-2.9,SU+2.9]){const a=P(u,wf,0);k.solid({x:a[0],z:a[2],w:.3,d:.3});}
  k.tris[st.id]=[...g,posts].reduce((t,q)=>t+q.p.length/9,0);
