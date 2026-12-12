@@ -111,7 +111,7 @@ ok('off the rooftop\'s outer edge (charged, lofted outward): lands outside on th
  const r=kick({x:p.x,y,z:p.z},Math.PI/2,.3);checkTrack(r,'outer');const e=r.end;console.log('    off the outer edge: '+describe(e)+' at x '+e.x.toFixed(1));
  assert.ok(!L.inS2Bowl(e.x,e.z,0),'outside the bowl');assert.ok(e.y<B+2,'down on the ground');});
 ok('the live-match rule = the old stadium\'s (its kept pitch-side boards; no other barrier): a rolled ball stops at the boards, a lofted one clears them onto the pitch',()=>{const p=at(east,east.inner-1.5,10);
- const t=kick({x:p.x,y:B,z:p.z},west,0);checkTrack(t,'pitch tap');const l=kick({x:p.x,y:B,z:p.z},west,.15);checkTrack(l,'pitch lofted');
+ const t=kick({x:p.x,y:B,z:p.z},west,0);checkTrack(t,'pitch tap');const l=kick({x:p.x+1,y:B,z:p.z},west,.3);checkTrack(l,'pitch lofted');
  console.log('    pitch side: rolled '+(p.x-t.end.x).toFixed(1)+' m (boards), lofted '+(p.x-l.end.x).toFixed(1)+' m onto the pitch');
  assert.ok(p.x-t.end.x<6,'the boards stop a rolled ball');assert.ok(l.end.x<p.x-8,'a lofted ball lands on the pitch');});
 ok('away from the bowl, or with the ball at the feet, the hook leaves Town\'s environment untouched (nothing runs)',()=>{const e=townEnv(),f0=e.floor,b0=e.blocked;LAND.S2RT.ball(e,{x:-130,y:4.4,z:-53},surface,flag);

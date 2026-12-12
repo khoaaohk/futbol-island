@@ -71,9 +71,14 @@ export function s2BallStep(x:number,z:number,y:number,px:number,pz:number,surfac
 function floorW(x:number,z:number){if(!inS2Bowl(x,z,0))return floor0(x,z);const b=ball.y-S2_BALL_R,h=Math.max(b,lastB);lastB=b;return s2BallFloorAt(x,z,h);}
 function blockedW(x:number,z:number,y:number){const k=s2BallStep(x,z,y,ball.x,ball.z);if(k===1)return true;flag.g=k===2?1:0;const v=blocked0(x,z,y);flag.g=0;return v;}
 const HIT:BoundHit={x:0,y:0,z:0,nx:0,ny:-1,nz:0,e:.35};
+/** The free ball's sweep (walkBall calls it before its own wall / floor steps): a step INTO built structure is a hit with a low
+ *  restitution (a seat row's riser, a slab's edge: they soak up the ball, as the island's walls do not): from below = the ceiling
+ *  (the soffit, a slab), sideways = back off the face it ran into. A step down into a floor is left to the floor. */
 function boundW(from:FramePoint,to:FramePoint){const h=bound0?bound0(from,to):null;if(h)return h;
- if(to.y<=from.y||!inS2Bowl(to.x,to.z,0))return null;const r=S2_BALL_R;
- if(!s2BallSolid(from.x,from.z,to.y-r)||s2BallSolid(from.x,from.z,from.y-r))return null;/* a ceiling over the ball (the soffit, a slab) */
+ if(!inS2Bowl(to.x,to.z,0))return null;const r=S2_BALL_R;
+ if(!s2BallSolid(to.x,to.z,to.y-r)||s2BallSolid(from.x,from.z,from.y-r))return null;
+ if(s2BallSolid(from.x,from.z,to.y-r)){if(to.y<=from.y)return null;HIT.nx=HIT.nz=0;HIT.ny=-1;}/* a ceiling over the ball */
+ else{const dx=to.x-from.x,dz=to.z-from.z,l=Math.hypot(dx,dz);if(l<1e-9)return null;HIT.nx=-dx/l;HIT.nz=-dz/l;HIT.ny=0;}/* a face in its way */
  HIT.x=from.x;HIT.y=from.y;HIT.z=from.z;return HIT;}
 /** Town, once per frame before the ball's update: at the bowl, stand in for the environment's floor / blocked / bound. Nothing runs
  *  away from it (one rounded-rectangle test), nor while the ball is at the feet (dribbling: walkBall's attach keeps it at the player's
