@@ -291,12 +291,15 @@ export function createInteriorView(){
      /* polish2-P4 (G2): never over the walker (the top end's clamp; a camera end turning round): sideways toward the pitch; out of the trench
         only near the top (over the rows there), inside it elsewhere */
      {const n=outward(v.mx,v.mz);let sx=-n.x,sz=-n.z;const sd=sx*v.ux+sz*v.uz;sx-=v.ux*sd;sz-=v.uz*sd;const sl=Math.hypot(sx,sz)||1;
-      SD2.on=true;SD2.ux=v.ux;SD2.uz=v.uz;SD2.sx=sx/sl;SD2.sz=sz/sl;SD2.ox=v.mx;SD2.oz=v.mz;SD2.free=AISLE_H+1.2;SD2.wfree=AISLE_H-1.5;SD2.room=P.decks.vom.width/2-.6;SD2.froom=99;SC.x=cx;SC.z=cz;sideStep(SC,px,pz,cy,h);cx=SC.x;cz=SC.z;}
+      SD2.on=true;SD2.ux=v.ux;SD2.uz=v.uz;SD2.sx=sx/sl;SD2.sz=sz/sl;SD2.ox=v.mx;SD2.oz=v.mz;SD2.free=AISLE_H+1.2;SD2.wfree=AISLE_H-1.5;SD2.room=P.decks.vom.width/2-.6;SD2.froom=SD2.room;/* never out of its trench: over the rows beside it the view was all close-up steps (build 1's G-02 frames) */SC.x=cx;SC.z=cz;sideStep(SC,px,pz,cy,h);cx=SC.x;cz=SC.z;}
      /* lifted so the line from the walker's chest to it clears the treads / the landing (descending: the camera is uphill; it sat level
         with the landing slab and hid the walker) */
      const run=P.decks.vom.treads*P.decks.vom.tread,surf=(q:number)=>q<=0?P.concourse.top:q>=run?AISLE_H:P.concourse.top+(AISLE_H-P.concourse.top)*q/run,aw=(px-v.fx)*v.ux+(pz-v.fz)*v.uz,yw=floorE+1.2;
      for(const t of LIFT_T){const need=P.baseY+surf(aw+(al-aw)*t)+(t<1?.45:2.2);if(need>yw+(cy-yw)*t)cy=yw+(need-yw)/t;}
-     if(al<0)cy=Math.min(cy,MID_CEIL);}
+     if(al<0)cy=Math.min(cy,MID_CEIL);
+     /* polish2-P4 (G2): at the top end the camera stays in the trench just behind / beside the walker, LOW (an over-the-shoulder view down the
+        stair): never higher than the walker's chest + 1.43 x its distance (the walker <= ~55 deg under it: the view looks down the stair) */
+     if(aw>v.len-STAIR_MIN-1){const cdv=Math.max(.9,Math.hypot(cx-px,cz-pz));cy=Math.min(cy,floorE+1+cdv*1.43);}}
     else if(radial){/* stadium-open: a radial aisle: on its line (the yaw); lifted so the line from the walker's chest to it clears the
        stand's surface (rows, the rim stair's steep slot, the rim parapet); never into the outer block under the rim; never past the lower
        deck's back under the upper deck (the mid slab) */
@@ -327,7 +330,8 @@ export function createInteriorView(){
       if(!ok(c.x,c.z)&&ok(ox,oz)){if(ok(c.x,oz)){c.z=oz;cv.z=0;}else if(ok(ox,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}
       if(c.z>sh.z1-.6){c.z=Math.max(sh.z1-.6,c.z-.15);if(cv.z>0)cv.z=0;}}
      /* polish2-P4: the spring cuts the corner of a camera end's half-turn: the same side step on the camera itself (it never passes over the head) */
-     if(SD2.on){SD2.min=STAIR_MIN*.85;SD2.step=8*d;sideStep(c,px,pz,c.y,h);SD2.min=STAIR_MIN;SD2.step=Infinity;}/* <= 8 m/s (no jump) *//* slides along the block's face (no jump); in line with the shaft at <= 4.5 m/s (past its end the block's face hid the walker) */
+     if(SD2.on){SD2.min=STAIR_MIN*.85;SD2.step=20*d;
+      sideStep(c,px,pz,c.y,h);SD2.min=STAIR_MIN;SD2.step=Infinity;}/* <= 20 m/s (no jump) *//* slides along the block's face (no jump); in line with the shaft at <= 4.5 m/s (past its end the block's face hid the walker) */
      // never into the outer block's solid ground floor: slide along it (x alone, z alone, else stay)
      if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}
     /* polish2-P4: the wall camera's spring never carries it into the bowl's outer wall (pushed back out along the wall's normal) */
@@ -371,7 +375,21 @@ export function createInteriorView(){
 
 /** The camera half (browser): Town passes the camera after the follow camera has placed it. Saves fov / far on the first frame the
  *  view has a weight and restores them exactly when the weight is back to 0. */
+/** polish2-P4 corridor end (owner Dec 12, east ground ring looking south at sunset: "at the end, it shouldn't show the sky"): the scene's
+ *  background Color is ALSO the horizon haze's fog colour and the sky dome's horizon (lib/graphics/horizonHaze.ts, skyDome.ts: one shared
+ *  object), so past ~60 % of a corridor camera's far plane the far end faded into the sky's colour and the cut showed it flat. While a
+ *  corridor view (ring, mid concourse, passages, tunnels) holds the camera that Color is eased to the corridor's own shade (CORR_TONE x the
+ *  sky's brightness: day / sunset / night), so the far end fades into shade, never sky; restored exactly on leaving. No draw, no material:
+ *  longer far planes cost +5 to +9 draws on the iPhone profile (ringcost-*.json). */
+export const CORR_TONE='#958b93',CORR_EASE=.5;
+const lin=(c:number)=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),TONE=[1,3,5].map(i=>lin(parseInt(CORR_TONE.slice(i,i+2),16)/255));
+type RGB={r:number;g:number;b:number};
 export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0,z:0};let fov0=0,far0=0,near0=1;
+ let scene:{background?:unknown}|null=null,ov=0;const sky={r:0,g:0,b:0},set={r:-1,g:-1,b:-1};
+ /** the corridor shade over the shared background Color (k 0..1): the sky's own value is kept whenever anything else wrote it */
+ const tone=(bg:RGB|null,k:number)=>{if(!bg)return;if(bg.r!==set.r||bg.g!==set.g||bg.b!==set.b){sky.r=bg.r;sky.g=bg.g;sky.b=bg.b;}
+  if(k<=0){if(set.r>=0&&bg.r===set.r&&bg.g===set.g&&bg.b===set.b){bg.r=sky.r;bg.g=sky.g;bg.b=sky.b;}set.r=-1;return;}
+  const L=Math.max(.06,Math.min(1,(.2126*sky.r+.7152*sky.g+.0722*sky.b)*1.6));bg.r=sky.r+(TONE[0]*L-sky.r)*k;bg.g=sky.g+(TONE[1]*L-sky.g)*k;bg.b=sky.b+(TONE[2]*L-sky.b)*k;set.r=bg.r;set.g=bg.g;set.b=bg.b;};
  const ease=(t:number)=>t*t*(3-2*t);
  const api={view:v,
   /** Town's ONE call (first-load bytes: objects, not their fields): the walker's eased spot, its floor, its rig (facing), and what keeps
@@ -379,6 +397,9 @@ export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0
   apply(camera:T.PerspectiveCamera,dt:number,at:{x:number;z:number},floor:number,root:{rotation:{y:number}},flying:boolean,sit:{seated:boolean},lesson:{current:unknown},live:{joined:boolean},emote:{active:boolean},reduced:boolean){
    const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
    const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
+   {if(!scene){let o=root as unknown as {parent?:unknown;isScene?:boolean};while(o&&!o.isScene&&o.parent)o=o.parent as typeof o;if(o&&o.isScene)scene=o as {background?:unknown};}
+    const want=s.w>.5&&!busy&&(s.kind===VIEW.RING||s.kind===VIEW.PASS)?1:0;ov=reduced?want:want>ov?Math.min(1,ov+dt/CORR_EASE):Math.max(0,ov-dt/CORR_EASE);
+    const bg=scene&&scene.background&&typeof (scene.background as RGB).r==='number'?scene.background as RGB:null;if(ov>0||set.r>=0)tone(bg,ov*ov*(3-2*ov));}
    if(s.w<=0){if(fov0){camera.fov=fov0;camera.far=far0;camera.near=near0;fov0=far0=0;camera.updateProjectionMatrix();}return;}
    if(!fov0){fov0=camera.fov;far0=camera.far;near0=camera.near;}
    const k=ease(s.w);

@@ -55,6 +55,19 @@ ok('wall walk: 60 points on the north + west walks (walk centre, 10 m out): came
   const out=IV.wallD(c.x,c.z);if(s.w>0&&s.w<1||out<.5||inWall||zf<=0||yv>tv||xh>th)bad.push([q.x.toFixed(1),q.z.toFixed(1),sg,aspect<1?'phone':'desktop',NAME[s.kind],s.w.toFixed(2),out.toFixed(2),(zf>0&&yv<=tv&&xh<=th)]);}
  console.log('     points '+pts.length+' x 2 screens x 2 ways = '+n+'; in the wall-walk zone '+zoneW+' / '+pts.length*4+', in a gate lead-in (its passage camera) '+nPass+'; bad '+bad.length);assert.ok(zoneW>=pts.length*4*.8);assert.equal(bad.length,0,JSON.stringify(bad.slice(0,6)));});
 
+/* polish2-P4 corridor end (owner: "at the end, it shouldn't show the sky"): while a corridor view holds the camera, the scene's shared
+   background Color (= the haze fog's colour = the sky dome's horizon) eases to the corridor's shade; restored exactly on leaving; a
+   lighting write meanwhile is kept as the sky's own value */
+ok('corridor end: the background / haze colour eases to the corridor shade in the ring and is restored exactly outside',()=>{
+ const api=IV.installInteriorView(),bg={r:.8,g:.45,b:.25},scene={isScene:true,background:bg},root={rotation:{y:0},parent:scene};
+ const mk=()=>({aspect:1.6,fov:40,far:300,near:1,position:{x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z;}},quaternion:{x:0,y:0,z:0,w:1},lookAt(){},updateProjectionMatrix(){}});
+ const cam=mk(),run=(x,z,n)=>{for(let i=0;i<n;i++){cam.position.set(x+18,B+23,z+30);api.apply(cam,1/30,{x,z},B,root,false,{seated:false},{current:null},{joined:false},{active:false},false);}};
+ const ring=at('east',59,-20);run(-175,-53.5,10);assert.deepEqual({...bg},{r:.8,g:.45,b:.25});
+ run(ring.x,ring.z,60);const lum=c=>.2126*c.r+.7152*c.g+.0722*c.b;console.log('     sky '+JSON.stringify({r:.8,g:.45,b:.25})+' -> in the ring '+JSON.stringify({r:+bg.r.toFixed(3),g:+bg.g.toFixed(3),b:+bg.b.toFixed(3)}));
+ assert.ok(Math.abs(bg.r-bg.b)<.1&&Math.abs(bg.r-.8)>.2,'corridor shade, not the sunset sky');
+ bg.r=.3;bg.g=.35;bg.b=.6;/* the lighting moved the sky meanwhile (night) */run(ring.x,ring.z,30);assert.ok(lum(bg)<.25,'darker shade at night');
+ run(-175,-53.5,60);assert.deepEqual({r:+bg.r.toFixed(6),g:+bg.g.toFixed(6),b:+bg.b.toFixed(6)},{r:.3,g:.35,b:.6},'restored');});
+
 // 2. WALKS: the walker, the stick, the camera ----------------------------------------------------------------------------------------
 const WORLD=process.env.S2W_LOAD?JSON.parse(fs.readFileSync(process.env.S2W_LOAD,'utf8')):JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"require(process.argv[1]).loadIslandWorld(process.argv[2],{search:'?look=comic&lag_stadium2=1'}).then(e=>{const W=e.world,inA=o=>o.x>-440&&o.x<-110&&o.z>-200&&o.z<90;process.stdout.write(JSON.stringify({obs:e.obstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,...(o.pocket?{pocket:true}:{}),...(o.stepAccess?{stepAccess:true}:{})})),roofs:[...W.buildings,...W.walkSurfaces].filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,...(o.stepAccess?{stepAccess:true}:{})})),props:W.roofObstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,floor:o.floor,top:o.top})),canopies:W.canopies.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,overhead:true}))}));})",path.join(base,'scripts/island-world-load.cjs'),base],{maxBuffer:64<<20,encoding:'utf8'}));
 if(process.env.S2W_DUMP)fs.writeFileSync(process.env.S2W_DUMP,JSON.stringify(WORLD));
@@ -144,8 +157,8 @@ function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/3
 /** polish2-P4: min pitch (all frames / held-key frames), the largest pitch and yaw change within 0.5 s, the camera's height over the walker
  *  (the inside views only, and on a stair's run only), frames with the camera in the bowl's outer wall from outside */
 function frameStats(PS){let sw=0,ysw=0;for(let i=0;i<PS.length;i++)for(let j=i+1;j<PS.length&&j-i<=15;j++){if(PS[j].leg!==PS[i].leg&&PS[i].hold!==PS[j].hold)break;sw=Math.max(sw,Math.abs(PS[j].pitch-PS[i].pitch));let dy=Math.abs(PS[j].yaw-PS[i].yaw);if(dy>180)dy=360-dy;ysw=Math.max(ysw,dy);}
- const mn=a=>a.length?Math.min(...a):0,mx=a=>a.length?Math.max(...a):0,H=PS.filter(q=>q.hold),legPitch={},legCd={};for(const q of H){legPitch[q.leg]=Math.min(legPitch[q.leg]??0,q.pitch);legCd[q.leg]=Math.min(legCd[q.leg]??99,q.cd);}
- return {legPitch,legCd,minPitch:mn(PS.filter(q=>q.w>.05).map(q=>q.pitch)),holdMinPitch:mn(H.map(q=>q.pitch)),holdMinCd:mn(H.map(q=>q.cd)),swing05:sw,yawSwing05:ysw,camHIn:mx(PS.filter(q=>q.kind!==0&&q.w>=.99).map(q=>q.ch)),camHCore:mx(PS.filter(q=>q.core&&q.kind===4&&q.w>=.99).map(q=>q.ch)),wallIn:PS.filter(q=>q.wallIn).length};}
+ const mn=a=>a.length?Math.min(...a):0,mx=a=>a.length?Math.max(...a):0,H=PS.filter(q=>q.hold),legPitch={},legCd={},legSettled={},legN={};for(const q of H){legPitch[q.leg]=Math.min(legPitch[q.leg]??0,q.pitch);legCd[q.leg]=Math.min(legCd[q.leg]??99,q.cd);legN[q.leg]=(legN[q.leg]??0)+1;if(legN[q.leg]>36)legSettled[q.leg]=Math.min(legSettled[q.leg]??0,q.pitch);}
+ return {legPitch,legCd,legSettled,minPitch:mn(PS.filter(q=>q.w>.05).map(q=>q.pitch)),holdMinPitch:mn(H.map(q=>q.pitch)),holdMinCd:mn(H.map(q=>q.cd)),swing05:sw,yawSwing05:ysw,camHIn:mx(PS.filter(q=>q.kind!==0&&q.w>=.99).map(q=>q.ch)),camHCore:mx(PS.filter(q=>q.core&&q.kind===4&&q.w>=.99).map(q=>q.ch)),wallIn:PS.filter(q=>q.wallIn).length};}
 
 const eF=L.deckFrame(E),eS=eF.stair,vm0=eF.voms[1],vA=(vm0.a0+vm0.a1)/2,ring=59;
 /* stadium-join2: shape3/4's vomitory runs ALONG the deck (treads d0..d1 from the foot af to the top at, landing at..ae at the aisle): the route climbs it */
@@ -189,7 +202,9 @@ const P4CHK={
  /* held legs at the TOP (3, 5, 6 / 3, 5, 6): pitch >= -40, the camera never within 2 m over the walker; at the hall stair's foot (8, 9: inside the shaft's 4.5 m width, its side is the ring's outer wall)
     >= -46.5; KNOWN: a vomitory turned round mid-run (leg 8) has no room beside the walker in its 3 m trench: it passes over the head (~0.2 s) */
  'turn-hall':r=>{console.log('     held legs pitch '+JSON.stringify(r.legPitch)+' nearest '+JSON.stringify(r.legCd));for(const l of [3,5,6]){assert.ok(r.legPitch[l]>=-40.5,'top, leg '+l+': pitch '+r.legPitch[l]);assert.ok(r.legCd[l]>=2,'top, leg '+l+': camera over the walker '+r.legCd[l]);}for(const l of [8,9])assert.ok(r.legPitch[l]>=-46.5,'foot, leg '+l+': pitch '+r.legPitch[l]);},
- 'turn-vom':r=>{console.log('     held legs pitch '+JSON.stringify(r.legPitch)+' nearest '+JSON.stringify(r.legCd));for(const l of [3,5,6]){assert.ok(r.legPitch[l]>=-40.5,'top, leg '+l+': pitch '+r.legPitch[l]);assert.ok(r.legCd[l]>=2,'top, leg '+l+': camera over the walker '+r.legCd[l]);}assert.ok(r.legPitch[8]>=-60,'mid-run reversal: pitch '+r.legPitch[8]);},
+ /* the vomitory's top: the camera stays in its 3 m trench, low behind the walker (build 1 stepped it out over the rows: close-up steps,
+    no player): the camera end's half-turn passes close (~0.2 s, >= -55 deg); held after 1.2 s: >= -40 */
+ 'turn-vom':r=>{console.log('     held legs pitch '+JSON.stringify(r.legPitch)+' after 1.2 s '+JSON.stringify(r.legSettled)+' nearest '+JSON.stringify(r.legCd));for(const l of [3,5,6]){assert.ok(r.legPitch[l]>=-55,'top, leg '+l+': pitch '+r.legPitch[l]);assert.ok(r.legSettled[l]>=-40.5,'top, leg '+l+' after 1.2 s: pitch '+r.legSettled[l]);}assert.ok(r.legPitch[8]>=-60,'mid-run reversal: pitch '+r.legPitch[8]);},
  wallwalk:r=>{assert.equal(r.wallIn,0,'camera in the outer wall on '+r.wallIn+' frames');assert.ok((r.kinds.wall??0)>r.frames*.3,'the wall camera: '+JSON.stringify(r.kinds));},
  'wall-grass':r=>{assert.equal(r.wallIn,0,'camera in the outer wall on '+r.wallIn+' frames');assert.ok((r.kinds.wall??0)>r.frames*.5,'the wall camera: '+JSON.stringify(r.kinds));}};
 const results={};
