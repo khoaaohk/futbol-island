@@ -44,7 +44,12 @@ function ringExact(q:CornerQ,x:number,z:number,o:StandHit){const P=s2Params(),F=
  o.u=u;o.t=(k+Math.max(0,Math.min(1,f)))/n;}
 const inSpans=(a:number,sp:readonly (readonly [number,number])[])=>{for(const [a0,a1] of sp)if(a>a0&&a<a1)return true;return false;};
 /** stadium-shape3's corner vomitory trench reaching into the straight stands' end rows (parts.ts inCornerTrench: copied, no import cycle). */
-function inTrench(x:number,z:number){const P=s2Params(),C=P.centre;for(const q of s2Corners())if(inCornerCorridor(q,x,z,P.corner.vomHalf)&&(x-C.x-q.sx*38)*q.sx>-12&&(z-C.z-q.sz*56)*q.sz>-12)return true;return false;}
+function inTrench(x:number,z:number){const P=s2Params(),C=P.centre;for(const q of s2Corners()){const {cx,cz}=cornerC(q);if(inCornerCorridor(q,x,z,P.corner.vomHalf)&&(x-C.x-q.sx*cx)*q.sx>-14&&(z-C.z-q.sz*cz)*q.sz>-14)return true;}return false;}
+/** The upper deck's cuts on a straight side at row j (along-side spans): the vomitories (stadium-shape4: the landing's span over the rows
+ *  in front of the lower deck's back line, the whole stair's span over the rows above the treads: parts.ts slots) and the rim stair's strip. */
+export function upperCuts(s:S2Side,j:number):[number,number][]{const P=s2Params(),F=deckFrame(s),D=sideDepths(s),d0=D.upperFront+j*P.upper.rowDepth,out:[number,number][]=[];
+ for(const v of F.voms){if(d0<D.lowerBack-1e-6)out.push([v.la0,v.la1]);else if(d0<v.d1-1e-6)out.push([v.a0,v.a1]);}
+ if(F.stairs){const RS=rimStair(s);out.push([RS.a0,RS.a1]);}return out;}
 
 /** The lower deck under (x, z) (local heights). */
 function lowerAt(x:number,z:number,o:StandHit){const P=s2Params(),L=P.lower,S=P.stands.lower;o.layer='lower';o.row=-1;o.h=0;o.kind='ground';
@@ -65,9 +70,7 @@ function upperAt(x:number,z:number,o:StandHit){const P=s2Params(),U=P.upper,S=P.
  o.aisle=o.side?inSpans(o.a,standAisles(o.side).upper):inCornerAisle(o.q!,x,z);
  if(u<ab){if(o.aisle){o.kind='step';o.h=upperRowTop(0)+(Math.floor((u-lead0)/S.lead.tread)+1)*S.half;}return o;}
  const j=Math.floor((u-uf)/U.rowDepth),f=(u-uf)/U.rowDepth-j,top=upperRowTop(j);o.row=j;
- if(o.side&&deckFrame(o.side).stairs){const F=deckFrame(o.side),d0=sideDepths(o.side).upperFront+j*U.rowDepth;
-  if(F.voms.some(v=>o.a>v.a0&&o.a<v.a1&&d0<v.foot-1e-6)){o.kind='hole';return o;}
-  const RS=rimStair(o.side);if(o.a>RS.a0&&o.a<RS.a1){o.kind='hole';return o;}}
+ if(o.side&&deckFrame(o.side).stairs&&inSpans(o.a,upperCuts(o.side,j))){o.kind='hole';return o;}
  if(o.aisle){o.kind='step';o.h=j<U.rows-1?top+(f>=.5?S.half:0):top+Math.floor(f*3)*(P.outer.top-top)/3;}else{o.kind='row';o.h=top;}return o;}
 
 /** The field at (x, z) for a walker whose feet are at local height `from` (Infinity: from the sky = the top surface). */

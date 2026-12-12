@@ -72,12 +72,12 @@ function ring(u){const pts=[],S=id=>L.sideById(id),cs=id=>L.s2Corners().find(q=>
 function along(pts,from,to,h){const near=p=>{let b=0,d=Infinity;for(const [i,q] of pts.entries()){const dd=Math.hypot(q.x-p.x,q.z-p.z);if(dd<d){d=dd;b=i;}}return b;};let i=near(from);const j=near(to),N=pts.length,fw=(j-i+N)%N,st=fw<=N/2?1:-1,out=[];
  while(i!==j){i=(i+st+N)%N;out.push({to:{x:pts[i].x,z:pts[i].z},h});}return out;}
 const midRing=ring(22.5),crossRing=ring(9.4);
-const voms=[];for(const s of L.deckSides()){const F=L.deckFrame(s);for(const v of F.voms)voms.push({s,a:(v.a0+v.a1)/2,F});}
+const voms=[];for(const s of L.deckSides()){const F=L.deckFrame(s);for(const v of F.voms)voms.push({s,v,a:v.af-v.dir*1.5,F});}/* stadium-shape4: the vomitory climbs ALONG the mid concourse (foot af -> top at, landing at..ae onto the aisle) */
 /** the full climb to the rooftop (legs) from a lower aisle at (s, a) to an upper aisle head (side frame or corner) */
 function fullClimb(lowS,lowA,upper){const legs=[],start=wp(lowS,-2.5,lowA);legs.push({to:wp(lowS,-1,lowA),h:0},{to:wp(lowS,13.75,lowA)},{to:wp(lowS,15,lowA),h:mid},{to:wp(lowS,22.5,lowA),h:mid});
  const here=wp(lowS,22.5,lowA);let vm=voms[0],vd=Infinity;for(const v of voms){const pa=along(midRing,here,wp(v.s,22.5,v.a),mid).length;if(pa<vd){vd=pa;vm=v;}}
- legs.push(...along(midRing,here,wp(vm.s,22.5,vm.a),mid),{to:wp(vm.s,vm.F.voms[0].foot-vm.s.inner+1,vm.a),h:mid},{to:wp(vm.s,10,vm.a),h:aisleH},{to:wp(vm.s,9.4,vm.a),h:aisleH});
- const foot=upper.side?wp(upper.side,9.4,upper.a):cp(upper.q,9.4,0);legs.push(...along(crossRing,wp(vm.s,9.4,vm.a),foot,aisleH),{to:foot,h:aisleH});
+ const V=vm.v,ud=(V.d0+V.d1)/2-vm.s.inner,am=(V.at+V.ae)/2;legs.push(...along(midRing,here,wp(vm.s,22.5,vm.a),mid),{to:wp(vm.s,ud,vm.a),h:mid},{to:wp(vm.s,ud,V.af+V.dir*.4),h:mid},{to:wp(vm.s,ud,am),h:aisleH},{to:wp(vm.s,10,am),h:aisleH},{to:wp(vm.s,9.4,am),h:aisleH});
+ const foot=upper.side?wp(upper.side,9.4,upper.a):cp(upper.q,9.4,0);legs.push(...along(crossRing,wp(vm.s,9.4,am),foot,aisleH),{to:foot,h:aisleH});
  const up=upper.side?[wp(upper.side,lead0-.65,upper.a),wp(upper.side,23.85,upper.a),wp(upper.side,25.5,upper.a)]:[cp(upper.q,lead0-.65,0),cp(upper.q,23.85,0),cp(upper.q,25.5,0)];
  legs.push({to:up[0],h:aisleH},{to:up[1]},{to:up[2],h:top});return {start,legs};}
 const climbs=[];

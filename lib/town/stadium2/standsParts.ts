@@ -8,6 +8,7 @@
 import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2World,spans,s2Corners,cornerSides,cornerDU,cornerXZ,cornerCutT,cornerDeltas,cornerAxis,
  deckFrame,rimStair,standAisles,type S2Side,type CornerQ} from './layout';
 import type {Part,Group} from './parts';
+import {upperCuts} from './standsWalk';
 
 export const SEAT_PITCH=.6,/** the sitter's root from the row's front edge (stadiumSeats.ts SEAT_ROOT, switch on) */SEAT_ROOT=.6,/** a card from the row's front */CARD_D=.45;
 /** Card shares per SEAT (the cards were one per 1.2 m slot at .42 / .37 / .39: the same density on a 0.6 m seat grid is half). */
@@ -27,8 +28,7 @@ export const upperFirstRow=()=>{const P=s2Params();return Math.round(P.decks.ais
 /** Straight side: the along-spans with seats on the lower deck (the crowd table's: aisles + passages) and on upper row j (aisles,
  *  the vomitory slots over their stairs, the rim stair's slot). */
 export function lowerRuns(s:S2Side){return spans(-s.span,s.span,[...standAisles(s).lower,...s.passages.map(p=>[p.a-p.half,p.a+p.half] as [number,number])]);}
-export function upperRuns(s:S2Side,j:number){const P=s2Params(),F=deckFrame(s),d0=sideDepths(s).upperFront+j*P.upper.rowDepth,cuts:[number,number][]=[...standAisles(s).upper];
- for(const v of F.voms)if(d0<v.foot-1e-6)cuts.push([v.a0,v.a1]);if(F.stairs){const RS=rimStair(s);cuts.push([RS.a0,RS.a1]);}return spans(-s.span,s.span,cuts);}
+export function upperRuns(s:S2Side,j:number){return spans(-s.span,s.span,[...standAisles(s).upper,...(deckFrame(s).stairs?upperCuts(s,j):[])]);}
 
 /** A corner row's seat line: the faceted ring at the seat root, as a polyline with its arc lengths, and the runs (arc spans) with seats:
  *  the lower rows up to vomCeil stop at the vomitory's trench, the upper rows at the corner aisle. Cached per parameter set. */

@@ -53,9 +53,14 @@ export const S2_PARAMS={
   *  diagonal). Gates A-D are TUNNELS through the middle facet: `tunnelHalf` (the gate's 10 m + its posts) through the outer block at
   *  ground level into the ground concourse ring, then a vomitory (`vomHalf`) through the lower deck to the pitch: its rows up to
   *  `vomCeil` m are cut (an open trench), the rows above bridge it. */
- corner:{facets:[0,18,36,54,72,90] as readonly number[],tunnelHalf:6,vomHalf:2.75,vomCeil:3.5},
+ corner:{facets:[0,18,36,54,72,90] as readonly number[],tunnelHalf:6,
+  /* stadium-shape4 (owner Dec 11: "the corner entrances... too small... the space between the two stands is way too tight"): the passage
+     from the ground ring to the pitch corner is 8 m between its side walls for its whole length (was 5.5 m, pinched to ~2.5 m at the
+     pitch where the stand ends met), and EVERY lower-deck row is cut there (vomCeil = the back row's 7.0 m): an open mouth on the lower
+     deck under the continuous mid concourse + upper deck; the portal from the ring is 8 m x 7.0 m (the slab) */
+  vomHalf:4,vomCeil:7},
  /** a gate: posts + header + turnstile islands a player walks between (lanes >= 2.3 m: no pocket) */
- gate:{post:1,postH:5.2,headerY:4.4,turnstile:{w:.7,d:1.4,off:2.35,h:1.05}},
+ gate:{post:1,postH:5.2,headerY:4.4,/* stadium-shape4: the turnstiles stand against the posts (were 2.35 m off the axis: lanes 4 m + 2 x 2.3 m): the mouth's clear lane is 8.6 m */turnstile:{w:.7,d:1.4,off:4.65,h:1.05}},
  sides:[
   // stadium-shape (REVIEW-DEC11: "four flat-roofed office blocks, each with a different trim colour"): ONE trim colour round the bowl, the
   // east facade's red
@@ -100,7 +105,10 @@ export const S2_PARAMS={
   *  and the hang-out spots (`spots`: two island benches + a parked coach, east only). Own counted budget (not the dress's): `budget`. */
  decks:{/* stadium-shape: the mid concourse and the upper cross aisle run on every side and through the corners (a full ring); the stairs,
   vomitories and hang-out spots stay on `stairs` */sides:['east','west','north','south'] as readonly SideId[],stairs:['east','west'] as readonly SideId[],stair:{width:4.5,flat:1,rise:.25,tread:.35,landing:3.5},
-  vom:{at:[-30,30] as readonly number[],width:4,treads:15,tread:.35,lead:1.25},aisle:{depth:3,parapet:1},rail:{t:.2,h:1.1,below:.6},
+  /* stadium-shape4 (owner Dec 11, on the bike: "unable to go all the way around"): the vomitory stair no longer stands across the mid
+     concourse: it runs ALONG it against the pitch parapet (`width` m from the slab's front edge, rising away from the middle of the side),
+     its top landing (`landing` m) bridges back to the upper aisle; the concourse keeps 6.8 m clear behind it */
+  vom:{at:[-30,30] as readonly number[],width:3,treads:15,tread:.35,landing:3},aisle:{depth:3,parapet:1},rail:{t:.2,h:1.1,below:.6},
   spots:[{side:'east',a:12,npc:'stadium-coach-mireille'},{side:'east',a:-12,npc:'stadium-coach-nkechi'},{side:'east',a:42,npc:'stadium-coach-gustavo'}] as readonly {side:SideId;a:number;npc:string}[],
   budget:{tris:5000,draws:0}},
  /** stadium-stands (Dec 11 2026; owner: "user should also be able to land on these stands and move around them. be able to sit and watch
@@ -280,9 +288,14 @@ export function s2Platform(){const f=s2Footprint(),fc=s2Forecourt(),m=8;return {
  *  block, its treads, the vomitories. `s2Decks()` turns them into the world's walk data. */
 export function deckFrame(s:S2Side){const K=P.decks,D=sideDepths(s),A=s.passages[0]?.half??0,St=K.stair,n=Math.round(P.concourse.top/St.rise);
  const t0=A+St.flat,t1=t0+n*St.tread,a1=t1+St.landing,mid=P.concourse.top,aisleH=upperRowTop(0),aisleBack=D.upperFront+K.aisle.depth;
- const V=K.vom,top=D.lowerBack+V.lead,foot=top+V.treads*V.tread;
+ const V=K.vom,run=V.treads*V.tread,len=run+V.landing;
+ /* a vomitory (side frame): treads over d0..d1 (the parapet's back .. width), from `af` (foot, a) towards `dir` to `at` (the top), the landing
+    at..ae over aisleBack..d1 at the aisle's height; a0..a1 its whole a range (the upper rows 6-8 are cut over it, rows 3-5 over the landing) */
+ const voms=P.decks.stairs.includes(s.id)?V.at.map(va=>{const dir=(va<0?-1:1) as 1|-1,af=va-dir*len/2,at=af+dir*run,ae=af+dir*len;
+  return {dir,af,at,ae,a0:Math.min(af,ae),a1:Math.max(af,ae),la0:Math.min(at,ae),la1:Math.max(at,ae),d0:D.lowerBack+K.rail.t,d1:D.lowerBack+V.width,
+   /** tread k (1..treads): its a range */tread:(k:number)=>{const p=af+dir*(k-1)*V.tread,q=af+dir*k*V.tread;return [Math.min(p,q),Math.max(p,q)] as [number,number];}};}):[];
  return {D,mid,aisleH,aisleBack,stair:{d0:D.outerStart,d1:D.outerStart+St.width,a0:A,t0,t1,a1,n},
-  voms:P.decks.stairs.includes(s.id)?V.at.map(va=>({a0:va-V.width/2,a1:va+V.width/2,top,foot})):[],vomRise:(aisleH-mid)/V.treads,stairs:P.decks.stairs.includes(s.id)};}
+  voms,vomRise:(aisleH-mid)/V.treads,stairs:P.decks.stairs.includes(s.id)};}
 export const deckSides=()=>P.sides.filter(s=>P.decks.sides.includes(s.id));
 /** stadium-stands: a side's radial aisles (along-side spans): `lower` (the crowd table's) and `upper` (up to the rooftop). */
 export function standAisles(s:S2Side){const L=P.stands.lower,U=P.stands.upper;
@@ -328,16 +341,20 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   canopies.push({...rect(s,D.lowerBack,D.outerStart,-s.span,s.span,id+'-mid'),height:B+mid});
   const SA=standAisles(s);for(const [a0,a1] of spans(-s.span,s.span,SA.lower))rails.push({...rect(s,D.lowerBack,D.lowerBack+R.t,a0,a1,id+'-parapet'),...midBand});/* stadium-stands: open at the lower aisles' heads */
   // vomitories: treads up from the mid concourse to a landing that joins the aisle; side walls enclose the space under them
-  for(const [j,v] of F.voms.entries()){for(let k=1;k<=K.vom.treads;k++)canopies.push({...rect(s,v.top+(K.vom.treads-k)*K.vom.tread,v.top+(K.vom.treads-k+1)*K.vom.tread,v.a0,v.a1,id+'-vom'+j+'-'+k),height:B+mid+F.vomRise*k});
-   canopies.push({...rect(s,F.aisleBack,v.top,v.a0,v.a1,id+'-vom'+j+'-landing'),height:B+aisleH});
-   /* stadium-shape: fix6's recipe: the side walls in tread segments, each topped 1.1 m over its highest tread (was one band to aisle + 1.1 over the
-      whole length: the "hidden" arrow over a visible walker at the foot); the landing part keeps aisle + 1.1 */
-   for(const [a0,a1] of [[v.a0,v.a0+R.t],[v.a1-R.t,v.a1]]){rails.push({...rect(s,F.aisleBack,v.top,a0,a1,id+'-vom'+j+'-side'),...band(mid-R.below-.2,aisleH+R.h)});
-    for(let k0=0;k0<K.vom.treads;k0+=5){const k1=Math.min(K.vom.treads,k0+5);rails.push({...rect(s,v.top+(K.vom.treads-k1)*K.vom.tread,v.top+(K.vom.treads-k0)*K.vom.tread,a0,a1,id+'-vom'+j+'-side'),...band(mid-R.below-.2,mid+F.vomRise*k1+R.h)});}}}
+  /* stadium-shape4: the vomitory stairs run along the concourse against the parapet (deckFrame voms): treads + landing are canopies; rails
+     (fix6's recipe: tread segments, each topped 1.1 m over its highest tread) on the concourse side and the pitch side, across the landing's
+     far end and along its edge over the void beside the treads; the space under them is closed by those rails + the parapet */
+  for(const [j,v] of F.voms.entries()){const T=K.vom.treads;for(let k=1;k<=T;k++){const [p,q]=v.tread(k);canopies.push({...rect(s,v.d0,v.d1,p,q,id+'-vom'+j+'-'+k),height:B+mid+F.vomRise*k});}
+   canopies.push({...rect(s,F.aisleBack,v.d1,v.la0,v.la1,id+'-vom'+j+'-landing'),height:B+aisleH});
+   for(let k0=0;k0<T;k0+=5){const k1=Math.min(T,k0+5),[p0,p1]=v.tread(k0+1),[q0,q1]=v.tread(k1),a0=Math.min(p0,q0),a1=Math.max(p1,q1),b=band(mid-R.below-.2,mid+F.vomRise*k1+R.h);
+    rails.push({...rect(s,v.d1-R.t,v.d1,a0,a1,id+'-vom'+j+'-side'),...b},{...rect(s,v.d0-R.t,v.d0,a0,a1,id+'-vom'+j+'-edge'),...b});}
+   const lb=band(mid-R.below-.2,aisleH+R.h),endA=v.dir>0?[v.ae,v.ae+R.t]:[v.ae-R.t,v.ae],nearA=v.dir>0?[v.at-R.t,v.at]:[v.at,v.at+R.t];
+   rails.push({...rect(s,v.d1-R.t,v.d1,v.la0,v.la1,id+'-vom'+j+'-side'),...lb},{...rect(s,F.aisleBack,v.d1,endA[0],endA[1],id+'-vom'+j+'-end'),...lb},
+    {...rect(s,F.aisleBack,v.d0,nearA[0],nearA[1],id+'-vom'+j+'-edge'),...band(aisleH-R.below-.2,aisleH+R.h)});}
   // the upper deck's cross aisle (its front rows made flat), the front parapet, the rows behind (no ends: the corners continue it)
   canopies.push({...rect(s,D.upperFront,F.aisleBack,-s.span,s.span,id+'-aisle'),height:B+aisleH});
   rails.push({...rect(s,D.upperFront,D.upperFront+R.t,-s.span,s.span,id+'-aisle-front'),...aisleBand});
-  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.a0,v.a1] as const),...stairCut,...SA.upper]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
+  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.la0,v.la1] as const),...stairCut,...SA.upper]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
   /* stadium-shape2: THE RIM on this side (canopy at the top; the E / W stair shaft stays an open hole with a rail round it), its two
      parapets, and the stair down to the aisle (canopy steps, a rail along both sides from the aisle to the rim) */
   {const top=P.outer.top,rimBand=band(top-R.below-.2,top+R.h),S2=F.stairs?F.stair:null;
@@ -372,11 +389,13 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
    for(const r of cornerRaster(q,line(wU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
    for(const r of cornerRaster(q,(u,_t,x,z)=>line(C.outerStart+R.t/2,.25)(u)&&!inCornerAisle(q,x,z),'any',.5,true))rails.push({...r,id:id+'-rim-inner',...rimBand});}}
  {const s=sideById('south'),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,'south-rim-screen'),floor:B+top-R.below,top:B+top+12});}
+ /* stadium-shape4: the rooftop floodlight masts' bases (the only collider they have: the rim walk goes round them) */
+ for(const m of s2RoofMasts())if(!m.onScreen)rails.push({x:m.x,z:m.z,w:1.1,d:1.1,id:m.id+'-base',floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3});
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
 const S2_SCREEN_D=83,S2_SCREEN_HW=11.4;
 /** The hang-out bench line (d of the benches' front edge) and the NPC's standing point on the mid concourse (world, with its floor). */
-export const deckBenchD=(s:S2Side)=>sideDepths(s).lowerBack+4;
+export const deckBenchD=(s:S2Side)=>sideDepths(s).outerStart-2;/* stadium-shape4: against the back wall (was lowerBack + 4: on the concourse's walking line) */
 export function s2DeckSpots(){return P.decks.spots.map(sp=>{const s=sideById(sp.side),D=sideDepths(s),p=s2World(s,D.lowerBack+2.2,sp.a+.6,P.concourse.top);
  return {...sp,x:p.x,z:p.z,floor:p.y,yaw:outYaw(s)+Math.PI};});}
 
@@ -412,8 +431,24 @@ export const s2Bridges=<R extends readonly [number,number,number,number]>(rows:r
  *  the INNER strip along the inner parapet is the walkway, kept clear >= 4 m wide; the OUTER strip up to the facade parapet is the
  *  reserved "garden zone". The walk surface, parapets and rim stairs (s2Decks) stay independent of any later decoration; a garden must
  *  keep clear of the rim stairs (a = stairA +- stairW / 2 + 1 on E / W) and the screen's footprint on the south rim. */
-export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.stands.rim.depth)/* stadium-stands: the bench strip along the parapet + 4.5 m clear */,out:{id:string;kind:'side'|'corner';walk:{d0:number;d1:number};garden:{d0:number;d1:number};a0?:number;a1?:number;keepOut?:{a0:number;a1:number}[]}[]=[];
+export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.stands.rim.depth)/* stadium-stands: the bench strip along the parapet + 4.5 m clear */,masts=s2RoofMasts().filter(m=>!m.onScreen).map(m=>({x:m.x,z:m.z,r:S2_ROOF_MAST.keep})),
+ out:{id:string;kind:'side'|'corner';walk:{d0:number;d1:number};garden:{d0:number;d1:number};a0?:number;a1?:number;keepOut?:{a0:number;a1:number}[];
+  /** stadium-shape4: the floodlight mast bases on the outer edge (world, radius): nothing planted / placed within r */mastKeepOut:{x:number;z:number;r:number}[]}[]=[];
  for(const s of P.sides){const D=sideDepths(s),d0=D.outerStart+.35,d1=s.wall-.3;
-  out.push({id:s.id,kind:'side',walk:{d0,d1:d0+WALK},garden:{d0:d0+WALK,d1},a0:-s.span,a1:s.span,keepOut:[...(s.id==='east'||s.id==='west'?[{a0:K.stairA-K.stairW/2-1,a1:K.stairA+K.stairW/2+1}]:[]),...standAisles(s).upper.map(([a0,a1])=>({a0:a0-1,a1:a1+1}))/* stadium-stands: the aisles' stair heads */]});}
- const Cd=cornerDeltas();for(const q of s2Corners()){const u0=Cd.outerStart+.35;out.push({id:q.id,kind:'corner',walk:{d0:u0,d1:u0+WALK},garden:{d0:u0+WALK,d1:cornerWallU(q)-.3},keepOut:[{a0:-P.stands.corner.width/2-1,a1:P.stands.corner.width/2+1}]/* stadium-stands: the corner stair head, metres across the gate axis */});}
+  out.push({id:s.id,kind:'side',walk:{d0,d1:d0+WALK},garden:{d0:d0+WALK,d1},a0:-s.span,a1:s.span,keepOut:[...(s.id==='east'||s.id==='west'?[{a0:K.stairA-K.stairW/2-1,a1:K.stairA+K.stairW/2+1}]:[]),...standAisles(s).upper.map(([a0,a1])=>({a0:a0-1,a1:a1+1}))/* stadium-stands: the aisles' stair heads */],mastKeepOut:masts});}
+ const Cd=cornerDeltas();for(const q of s2Corners()){const u0=Cd.outerStart+.35;out.push({id:q.id,kind:'corner',walk:{d0:u0,d1:u0+WALK},garden:{d0:u0+WALK,d1:cornerWallU(q)-.3},keepOut:[{a0:-P.stands.corner.width/2-1,a1:P.stands.corner.width/2+1}]/* stadium-stands: the corner stair head, metres across the gate axis */,mastKeepOut:masts});}
+ return out;}
+
+/** stadium-shape4 (owner Dec 11: "add stadium lights to the top of the roof to light up the stadium. the ones outside are not positioned
+ *  well"): EIGHT floodlight masts ON THE RIM, replacing the four free-standing corner masts: one on each corner's middle facet and one at
+ *  the middle of each side, standing `inset` m inside the outer wall (the rooftop's outer edge: the inner walkway, the stair heads and a
+ *  later garden stay clear), `h` m from the rim to the bank's centre, leaning `lean` m in; the bank (the island's lens grid: fieldLighting.ts,
+ *  first-load stadiumSeats.ts MASTS pins these numbers, tests/stadium2-layout.cjs) faces the centre spot, tilted `tilt` rad down. The south
+ *  middle one sits on the big screen's frame (its top + `screenLift`) instead (the screen fills that rim). `keep` = the base's keep-out radius. */
+export const S2_ROOF_MAST={inset:1.2,h:9.5,lean:1.8,tilt:.35,keep:1.6,screenLift:2,screenTop:36.7,screenD:83} as const;
+export function s2RoofMasts(){const M=S2_ROOF_MAST,c=P.centre,out:{id:string;x:number;z:number;hx:number;hz:number;y0:number;hy:number;yaw:number;onScreen:boolean}[]=[];
+ const push=(id:string,bx:number,bz:number,onScreen=false,hy=P.baseY+P.outer.top+M.h)=>{const dx=c.x-bx,dz=c.z-bz,l=Math.hypot(dx,dz);
+  out.push({id,x:bx,z:bz,hx:onScreen?bx:bx+dx/l*M.lean,hz:onScreen?bz:bz+dz/l*M.lean,y0:P.baseY+P.outer.top,hy,yaw:Math.atan2(dx,dz),onScreen});};
+ for(const s of P.sides){if(s.id==='south'){const p=s2World(s,M.screenD+.2,0,0);push('mast-south',p.x,p.z,true,P.baseY+M.screenTop+M.screenLift);continue;}const p=s2World(s,s.wall-M.inset,0,0);push('mast-'+s.id,p.x,p.z);}
+ for(const q of s2Corners()){const u=cornerWallU(q)-M.inset,[dE,dN]=cornerDU(q,u),p=cornerXZ(q,cornerAxis(q).tMid,dE,dN);push('mast-'+q.id,p.x,p.z);}
  return out;}

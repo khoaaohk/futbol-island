@@ -107,8 +107,8 @@ function climb(from,h0,legs,label,mode='walk'){// legs: [{to:{x,z},h}] -> the wa
 const routes=[];// for the camera check below
 for(const s of L.deckSides()){const F=L.deckFrame(s),S=F.stair,ground=(F.D.lowerBack+F.D.outerStart)/2;
  ok('decks '+s.id+': ground concourse -> stair -> mid concourse -> each vomitory -> upper aisle -> back down, 3 lanes, both ways (never falls, never stuck)',()=>{
-  for(const lane of [S.d0+.9,(S.d0+S.d1)/2,S.d1-.9])for(const [j,vm] of F.voms.entries())for(const va of [-1.2,0,1.2]){const a=(vm.a0+vm.a1)/2+va;
-   const up=[{to:at(s,ground,S.a0-2),h:0},{to:at(s,lane,S.a0+.5),h:0},{to:at(s,lane,S.t1+1.5),h:F.mid},{to:at(s,ground,S.t1+1.5),h:F.mid},{to:at(s,vm.foot+1.5,a),h:F.mid},{to:at(s,F.aisleBack-1,a),h:F.aisleH},{to:at(s,F.aisleBack-1,a+(a<0?6:-6)),h:F.aisleH}];
+  for(const lane of [S.d0+.9,(S.d0+S.d1)/2,S.d1-.9])for(const [j,vm] of F.voms.entries())for(const va of [-.7,0,.7]){/* stadium-shape4: the stair runs along the concourse: in at its foot, up along a, onto the landing, back to the aisle */const vd=(vm.d0+vm.d1)/2+va,la=(vm.la0+vm.la1)/2;
+   const up=[{to:at(s,ground,S.a0-2),h:0},{to:at(s,lane,S.a0+.5),h:0},{to:at(s,lane,S.t1+1.5),h:F.mid},{to:at(s,ground,S.t1+1.5),h:F.mid},{to:at(s,ground,vm.af-vm.dir*2),h:F.mid},{to:at(s,vd,vm.af-vm.dir*1),h:F.mid},{to:at(s,vd,vm.at+vm.dir*.8),h:F.aisleH},{to:at(s,F.aisleBack-1,la),h:F.aisleH},{to:at(s,F.aisleBack-1,la-vm.dir*8),h:F.aisleH}];
    const tr=climb(at(s,ground,S.a0-6),0,up,s.id+' up lane '+lane.toFixed(1)+' vom '+j+' '+va);
    const down=[...up].reverse().slice(1).map(l=>l);const t2=climb(up[up.length-1].to,F.aisleH,[...down,{to:at(s,ground,S.a0-6),h:0}],s.id+' down lane '+lane.toFixed(1)+' vom '+j+' '+va);
    if(lane===(S.d0+S.d1)/2&&va===0)routes.push({side:s.id,trace:[...tr,...t2]});}});}
@@ -129,7 +129,7 @@ function flood(extraObs=[],extraProps=[]){const og=grid([...WORLD.obs,...extraOb
 /* stadium-shape3 (owner Dec 11, on the east upper aisle on the BIKE: "unable to go all the way around"): the three rings (mid concourse,
    upper aisle, rim) driven all the way round from the east side, both directions, on foot and on every ride (the bike / moped bodies are
    the widest: stepPlayer radius .8), never stuck, never falling, always at the ring's own floor. */
-{const Cd=L.cornerDeltas(),rings={mid:{h:P.concourse.top,d:s=>{const D=L.sideDepths(s);return (D.lowerBack+D.concourseBack)/2;},u:()=>Cd.lowerBack+3},
+{const Cd=L.cornerDeltas(),rings={mid:{h:P.concourse.top,d:s=>{const D=L.sideDepths(s);return (D.lowerBack+P.decks.vom.width+D.outerStart)/2;},u:()=>Cd.lowerBack+6.5},/* stadium-shape4: the middle of the concourse's clear width behind the vomitory stairs (57 .. 64) */
   aisle:{h:L.upperRowTop(0),d:s=>L.sideDepths(s).upperFront+P.decks.aisle.depth/2,u:()=>Cd.upperFront+P.decks.aisle.depth/2},
   rim:{h:P.outer.top,d:s=>(L.sideDepths(s).outerStart+s.wall)/2,u:q=>(Cd.outerStart+L.cornerWallU(q))/2}};
  const RING_MODES=(process.env.S2_RING_MODES||'walk,bike,scooter,moped').split(',');
@@ -149,7 +149,7 @@ ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO
  const plugAt=(s,d0,d1,a0,a1)=>{const b=L.worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500};};
  const stairs=L.deckSides().map(s=>{const S=L.deckFrame(s).stair;return plugAt(s,S.d0-1,S.d1,S.a0,S.t0+1);});
  const none=flood([],stairs);assert.equal(none.levels.mid+none.levels.aisle+none.levels.other,0,'with the two ground stairs plugged nothing above is reached: '+JSON.stringify(none.levels));
- const voms=L.deckSides().flatMap(s=>{const F=L.deckFrame(s);return F.voms.map(v=>plugAt(s,v.foot-.5,v.foot+1,v.a0,v.a1));});
+ const voms=L.deckSides().flatMap(s=>{const F=L.deckFrame(s);return F.voms.map(v=>plugAt(s,v.d0-.3,v.d1+.3,Math.min(v.af,v.af+v.dir*1.2),Math.max(v.af,v.af+v.dir*1.2)));});
  const noV=flood([],voms);assert.ok(noV.levels.mid>8000&&noV.levels.aisle===0,'vomitories plugged: mid yes, aisle no '+JSON.stringify(noV.levels));});
 // stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium"): THE RIM WALK. From the Main Entrance on foot it
 // is reached only by the two rim stairs (E / W, from the upper aisle); its ring is continuous (every side + every corner, both ends of

@@ -79,9 +79,9 @@ export function crowdSeats(comic=false):Fan[]{
   for(const [a0,a1] of standSpans(s).seats){const {n,start}=spanSeats(a0,a1);
    for(let k=1;k<n-1;k++){const sa=start+k*SEAT_PITCH;// k 0 and n-1: the seats by the aisle / stand end stay free
     for(let i=0;i<ROWS;i++){
-     if(STADIUM2&&s.axis==='z'&&i<6&&Math.abs(sa)>reach-(5.4-1.05*i))continue;// stadium-shape3: the corner vomitories' trench (stadium2/parts.ts inCornerTrench) cuts the N/S stands' first rows' ends
      const w=.45+.4*(1-Math.abs(sa)/reach)+.15*(1-i/ROWS),h=hash(si,i,sa),key=h/w;if(key>=CROWD_MAX_FILL)continue;
      const p=standWorld(s,s.inner+i*ROW_DEPTH+SEAT_DEPTH-.04,sa),c=hash(sa,i,si+7);
+     if(STADIUM2&&Math.abs((Math.abs(p.x-STADIUM.x)-69.08)*.6914-(Math.abs(p.z-STADIUM.z)-88.48)*.7225)<4.4)continue;// stadium-shape4: no fan in a corner passage (stadium2/layout.ts inCornerCorridor, half 4: axis + tangent pinned by tests/stadium2-pitch.cjs)
      if(comic){const fam=comicAwayEnd(s.id,sa)?COMIC_AWAY:COMIC_HOME,v=hash(i+3,sa,si+11);out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,block:si*2+(sa<0?0:1),colour:fam[Math.floor(c*fam.length)%fam.length],size:v<.16?.74+v:.9+.24*(v-.16)/.84});continue;}
      out.push({x:p.x,y:rowHeight(i)+SEAT_TOP,z:p.z,yaw,key,block:si*2+(sa<0?0:1),colour:c<.68?s.team[0]:c<.9?s.team[1]:NEUTRAL[Math.floor(c*97)%NEUTRAL.length]});
     }

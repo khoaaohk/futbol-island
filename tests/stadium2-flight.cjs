@@ -26,10 +26,11 @@ const P=L.s2Params(),F=S2F.S2_FLIGHT;
 for(const [id,D] of [['east',F.ew],['north',F.ns]]){const s=L.sideById(id),d=L.sideDepths(s);
  ok(D.inner===s.inner&&D.lowerBack===d.lowerBack&&D.upperFront===d.upperFront&&D.wall===s.wall&&D.span===s.span,'S2_FLIGHT '+id+' = layout');}
 ok(F.base===P.baseY&&F.lowerTop===P.lower.rows*P.lower.rise&&F.soffit===P.upper.soffit&&F.outerTop===P.outer.top&&P.roof===undefined,'heights = layout (stadium-shape: no roof; the rim is the top)');
-const PTm=load(path.join(base,'lib/town/stadium2/parts.ts'));ok(F.mast.x===PTm.S2_MAST.x&&F.mast.z===PTm.S2_MAST.z&&F.screen.z===PTm.S2_SCREEN.d,'masts + screen = parts.ts');
+const PTm=load(path.join(base,'lib/town/stadium2/parts.ts'));ok(L.s2RoofMasts().length===8&&F.screen.z===PTm.S2_SCREEN.d,'stadium-shape4: 8 rim masts (layout) + the screen = parts.ts');
+const MT=Math.max(...L.s2RoofMasts().map(m=>m.hy+F.mast.half));
 // 2. flights
 const solids=FL.stadiumFlightSolids(),R=FL.FLIGHT_BODY.r,H=FL.FLIGHT_BODY.h;
-ok(solids.length===12+4*5*3+1+8&&solids.every(q=>q.y1<=F.base+Math.max(F.outerTop,F.screen.top,F.mast.top)+1e-9),'stadium-shape: 12 straight + 60 corner-facet solids + the screen + 4 masts with heads, none above the screen / mast tops');
+ok(solids.length===20+4*5*5+1+7+8&&solids.every(q=>q.y1<=Math.max(F.base+F.outerTop,F.base+F.screen.top,MT)+1e-9),'stadium-shape4: 20 straight + 100 corner-facet solids (the upper deck as its rake: the aisle open above) + the screen + 7 rim mast poles + 8 banks, none above the screen / bank tops');
 const inside=(x,y,z,r,h)=>solids.find(q=>{if(!(y<q.y1&&y+h>q.y0))return false;const dx=x-q.x,dz=z-q.z;if(q.round)return Math.hypot(dx,dz)<q.hw+r;const lx=dx*q.c+dz*q.s,lz=-dx*q.s+dz*q.c;return Math.abs(lx)<q.hw+r&&Math.abs(lz)<q.hd+r;});/* stadium-shape: oriented (corner facets) and round (masts) solids */
 const C=WP.STADIUM,CRUISE=28,DT=1/30,CAM=[18,23,30];
 const standTop=(x,z)=>{const dx=Math.abs(x-C.x),dz=Math.abs(z-C.z);if(!L.inS2Bowl(x,z,-R))return -Infinity;if(dx<F.ew.upperFront-R&&dz<F.ns.upperFront-R){const q=L.cornerOf(x,z);if(!q||L.cornerRing(q,x,z).u<F.ew.upperFront-F.ew.inner-R)return -Infinity;}return F.base+F.outerTop;};/* stadium-shape: the stands (straight + corners) up to the rim */
@@ -60,7 +61,7 @@ for(const [px,pz] of [[0,0],[F.ew.inner-5,0],[-(F.ew.inner-5),0],[0,F.ns.inner-5
  // take-off from the pitch side: Town eases to summitCruiseHeight over 1.05 s, then flies at 20 m/s out over the nearest stand
  const top=SI.summitCruiseHeight(x,z,CRUISE),g=F.base;let h=g;for(let t=0;t<=1.05;t+=DT){const u=Math.min(1,t/1.05);h=g+(top-g)*u*u*(3-2*u);const q=inside(x,h,z,R,H);if(q)assert.fail('take-off at '+px+','+pz+' meets '+q.kind);}
  const out=px||pz?[Math.sign(px),Math.sign(pz)]:[1,0];fly(x,z,x+out[0]*250,z+out[1]*250,20,h,'out from '+px+','+pz);n++;}
-ok(maxH<F.base+F.screen.top+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+' m');
+ok(maxH<Math.max(F.base+F.screen.top,MT)+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+' m');
 // stadium-decks (Dec 11 2026): a take-off from the walkable decks (mid concourse, upper aisle: inside the stands' flight mass) is pushed out
 // to the bowl side by the bump's resolve (Town's flight step), stays under the roof's ceiling, and then flies out of the bowl clear
 {const fl=FL.createStadiumFlight(solids),keep=[minClear,worst];/* these low flights under the roof are not cruise clearances */
@@ -80,8 +81,12 @@ ok(maxH<F.base+F.screen.top+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+'
 {/* stadium-shape3 (owner Dec 11: "when inside the stadium, make sure to disable flying"): the hold over the open bowl never lets a flyer
    down into it; on foot inside = no flying; the rim, the forecourt and outside every gate = flying; a landing asked over the bowl goes to the rim */
  const C={x:WP.STADIUM.x,z:WP.STADIUM.z},top=F.base+F.outerTop+F.clear,rimY=F.base+F.outerTop;let low=Infinity;
- for(let x=-F.ew.upperFront+1;x<F.ew.upperFront;x+=2)for(let z=-F.ns.upperFront+1;z<F.ns.upperFront;z+=2)low=Math.min(low,S2F.s2FlightNeed(C.x+x,C.z+z));
- ok(low>=top-1e-6,'no drop-in: the hold over the whole open bowl is rim + clear ('+low.toFixed(1)+' >= '+top+')');
+ for(let x=-F.ew.upperFront+1;x<F.ew.upperFront;x+=2)for(let z=-F.ns.upperFront+1;z<F.ns.upperFront;z+=2)if(!S2F.s2WalkSurfaceAt(C.x+x,C.z+z))low=Math.min(low,S2F.s2FlightNeed(C.x+x,C.z+z));/* stadium-shape4: but the corners' aisle (landable) */
+ ok(low>=top-1e-6,'no drop-in: the hold over the open bowl (no landable surface) is rim + clear ('+low.toFixed(1)+' >= '+top+')');
+ /* stadium-shape4 (the owner's final rule): the hold reads the ONE hook s2WalkSurfaceAt: over a surface it lets the flyer down, else >= 8 m over the pitch / pitch-side walk */
+ let lowNo=Infinity,okSurf=0;for(let x=-90;x<=90;x+=1.5)for(let z=-110;z<=110;z+=1.5){if(!L.inS2Bowl(C.x+x,C.z+z,0))continue;const sf=S2F.s2WalkSurfaceAt(C.x+x,C.z+z),need=S2F.s2FlightNeed(C.x+x,C.z+z);
+  if(sf){if(need<=sf.h-7.9)okSurf++;}else if(Math.abs(x)<F.ew.inner&&Math.abs(z)<F.ns.inner)lowNo=Math.min(lowNo,need);}
+ ok(lowNo>=F.base+8&&okSurf>2000,'over the pitch / pitch-side walk the hold is >= 8 m over them ('+lowNo.toFixed(1)+'); over every landable surface it lets the flyer down onto it ('+okSurf+' cells)');
  const P2=L.s2Params(),inside=[];for(const s of P2.sides){const D=L.sideDepths(s),Fd=L.deckFrame(s);
   for(const [d,h] of [[s.inner-3,0],[s.inner+2,1],[(D.lowerBack+D.outerStart)/2,0],[(D.lowerBack+D.concourseBack)/2,P2.concourse.top],[D.upperFront+1.5,Fd.aisleH],[D.outerStart-.5,21]])for(const a of [-20,0,20]){const p=L.s2World(s,d,a,h);inside.push([p.x,p.z,p.y]);}}
  const nf=(x,z,y)=>{S2F.s2NoFly(x,z,y);S2F.s2NoFly(x,z,y);return S2F.s2NoFly(x,z,y);};
@@ -90,9 +95,25 @@ ok(maxH<F.base+F.screen.top+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+'
  for(const g of L.s2Gates())out.push([g.x+g.outX*3,g.z+g.outZ*3,P2.baseY]);const fc=L.s2Forecourt();out.push([(fc.minX+fc.maxX)/2+10,(fc.minZ+fc.maxZ)/2,fc.y]);
  ok(rim.every(([x,z,y])=>!nf(x,z,y))&&out.every(([x,z,y])=>!nf(x,z,y)),'flying allowed on the rim (4 sides), outside every gate and on the forecourt');
  const la=[[C.x,C.z],[C.x+30,C.z-40],[C.x-50,C.z+20],[C.x+10,C.z+60],[C.x-45,C.z-80]].map(([x,z])=>S2F.s2LandAt(x,z));
- /* stadium-stands (owner Dec 11: "user should also be able to land on these stands"): a landing over a seat row lands on that row (its middle,
-    standsWalk.ts s2StandsLandAt); over the pitch / an aisle / a hole it still goes to the rim */
- const SW=load(path.join(base,'lib/town/stadium2/standsWalk.ts')),onRow=([x,z])=>!!SW.s2StandsLandAt(x,z);
- ok(la.every((r,i)=>r&&(onRow([[C.x,C.z],[C.x+30,C.z-40],[C.x-50,C.z+20],[C.x+10,C.z+60],[C.x-45,C.z-80]][i])?SW.s2SurfaceAt(r.x,r.z)?.kind==='row':S2F.s2FlightNeed(r.x,r.z)<=rimY-7)),'a landing over the bowl goes to the row under the flyer, else to a rim point (hold = the rim floor there): '+JSON.stringify(la.map(r=>r&&[+r.x.toFixed(1),+r.z.toFixed(1)])));
- ok(S2F.s2LandAt(C.x+200,C.z)===null&&S2F.s2LandAt(rim[0][0],rim[0][1])===null,'no redirect outside the bowl or on the rim');}
+ /* stadium-stands (owner Dec 11: "user should also be able to land on these stands"): a seat row is a surface now (the stands' provider): a
+    landing asked over a row lands on that row's middle; over the pitch / pitch-side walk it still goes to the nearest rim / aisle */
+ ok(la.every(r=>{const sf=r&&S2F.s2WalkSurfaceAt(r.x,r.z);return sf&&(sf.kind==='row'||S2F.s2FlightNeed(r.x,r.z)<=rimY-7);}),'a landing asked over the bowl goes to the row under the flyer, else to the nearest landable surface (rim or aisle): '+JSON.stringify(la.map(r=>r&&[+r.x.toFixed(1),+r.z.toFixed(1),S2F.s2WalkSurfaceAt(r.x,r.z).kind])));
+ ok(S2F.s2LandAt(C.x+200,C.z)===null&&rim.every(([x,z])=>{const r=S2F.s2LandAt(x,z);return r&&r.x===x&&r.z===z;}),'no redirect outside the bowl; on the rim a landing stays where it was asked');
+ /* the rim WHOLE flat width, all the way round (4 sides + 4 corners, inner edge / middle / outer edge): parachute = Town's landing (landAt -> the
+    walk data's top floor there) and jetpack (the lift, sinking at 3 m/s): the feet end at the rim's height, never inside / on the ground */
+ const DK=L.s2Decks(),floorAt=(x,z)=>{let h=P2.baseY;for(const c of DK.canopies)if(Math.abs(x-c.x)<c.w/2&&Math.abs(z-c.z)<c.d/2)h=Math.max(h,c.height);for(const w of DK.surfaces)if(Math.abs(x-w.x)<w.w/2&&Math.abs(z-w.z)<w.d/2)h=Math.max(h,w.height);return h;};
+ const lift=(x,z)=>{const li=SI.createSummitFlightLift();let b=40,h=40,lo=Infinity;for(let t=0;t<12;t+=DT){b=Math.max(rimY,b-3*DT);h=b+li.update(x,z,0,0,b,DT,b);if(t>6)lo=Math.min(lo,h);}return {h,lo};};
+ const spots=[];for(const s of P2.sides){const D=L.sideDepths(s),a=s.id==='south'?30:s.id==='north'?-20:20;for(const d of [D.outerStart+1,(D.outerStart+s.wall)/2,s.wall-1]){const p=L.s2World(s,d,a,0);spots.push([s.id+' d'+d.toFixed(1),p.x,p.z]);}}
+ for(const q of L.s2Corners()){const o=L.cornerDeltas().outerStart;for(const [u,t] of [[o+1,.3],[(o+L.cornerWallU(q))/2,.5],[L.cornerWallU(q)-1,.7]]){const [dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,t,dE,dN);spots.push([q.id+' u'+u.toFixed(1),p.x,p.z]);}}
+ const badR=[];for(const [id,x,z] of spots){const r=S2F.s2LandAt(x,z),f=r&&floorAt(r.x,r.z),j=lift(r.x,r.z);if(!r||Math.abs(f-rimY)>.01||Math.hypot(r.x-x,r.z-z)>3||Math.abs(j.h-rimY)>.15||j.lo<rimY-.05)badR.push([id,r&&+f.toFixed(2),+j.h.toFixed(2)]);}
+ ok(badR.length===0&&spots.length===24,'lands ON THE RIM everywhere (4 sides + 4 corners, inner edge, middle, outer edge; parachute + jetpack): '+JSON.stringify(badR));
+ /* the upper aisle: a landing there stays there (its floor) on every side and corner */
+ const aisle=[];for(const s of P2.sides){const D=L.sideDepths(s),p=L.s2World(s,D.upperFront+1.5,s.id==='east'?10:-10,0);aisle.push([s.id,p.x,p.z]);}
+ for(const q of L.s2Corners()){const u=L.cornerDeltas().upperFront+1.5,[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,.5,dE,dN);aisle.push([q.id,p.x,p.z]);}
+ const aisleH=P2.baseY+L.upperRowTop(0);ok(aisle.every(([,x,z])=>{const r=S2F.s2LandAt(x,z);return r&&r.x===x&&Math.abs(floorAt(x,z)-aisleH)<.01&&S2F.s2WalkSurfaceAt(x,z).kind==='aisle';}),'lands on the upper aisle (4 sides + 4 corners): the landing stays there, on its floor');
+ /* the pitch and the pitch-side walk: never a surface; a landing asked there goes up to the aisle / rim */
+ const pitchPts=[[0,0],[30,48],[-30,-48],[36,0],[0,54],[-38.5,52],[38.5,-55]];ok(pitchPts.every(([x,z])=>!S2F.s2WalkSurfaceAt(C.x+x,C.z+z)&&floorAt(S2F.s2LandAt(C.x+x,C.z+z).x,S2F.s2LandAt(C.x+x,C.z+z).z)>=aisleH-.01),'cannot land on the pitch or the pitch-side walk');
+ /* the registry: another module's surface joins the hook (and can be removed) */
+ const off=S2F.s2RegisterSurface((x,z)=>Math.abs(x-C.x-44)<1&&Math.abs(z-C.z)<1?{h:P2.baseY+2,kind:'row'}:null);const got=S2F.s2WalkSurfaceAt(C.x+44,C.z);off();
+ ok(got&&got.kind==='row'&&!S2F.s2WalkSurfaceAt(C.x+44,C.z)&&S2F.s2LandAt(C.x+44,C.z).x!==C.x+44,'s2RegisterSurface: a registered provider is read by the hook (a stand row lands), and removed again');}
 console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.outerTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');
