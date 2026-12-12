@@ -48,7 +48,8 @@ ok('each stand is continuous along its span except at its passages: front row of
    for(const g of gaps)assert.ok(allow.some(([c0,c1])=>g[0]>=c0-1e-3&&g[1]<=c1+1e-3),s.id+': a hole along the stand at '+g.map(v=>v.toFixed(1)).join('..')+' (not a passage)');};
   const dOf=b=>s.axis==='x'?Math.abs(b.x-C.x):Math.abs(b.z-C.z);
   /* stadium-shape: the rows are faces now (parts.ts sq/row): the first row's tread triangles */
-  cover(()=>false,cuts,v=>v.every(q=>Math.abs(q.y-(P.baseY+.5))<1e-6&&dOf(q)>=s.inner-1e-6&&dOf(q)<=s.inner+1+1e-6)&&v.every(q=>Math.abs((along==='z'?q.z-C.z:q.x-C.x))<=s.span+1e-6));// the first row
+  /* stadium-shape3: the corner vomitories' trench cuts the first rows' ends (<= 6 m in from each end; the trench pin below proves nothing is drawn in it) */
+  cover(()=>false,[...cuts,[-s.span,-s.span+6],[s.span-6,s.span]],v=>v.every(q=>Math.abs(q.y-(P.baseY+.5))<1e-6&&dOf(q)>=s.inner-1e-6&&dOf(q)<=s.inner+1+1e-6)&&v.every(q=>Math.abs((along==='z'?q.z-C.z:q.x-C.x))<=s.span+1e-6));// the first row
   cover(p=>p.group==='outer'&&p.box.y0<=P.baseY+1e-6&&p.box.y1>=P.baseY+P.concourse.top-1e-6&&dOf(p.box)>s.inner+P.lower.rows,[...cuts,...stores]);}});
 ok('the facade: no empty "Store partner" frames (stadium-fix1); the Drip FC sign fills the frame over the Main Entrance',()=>{
  const f=L.s2Facade();assert.equal(f.partners.length,0);assert.ok(f.sign.w>=20&&f.sign.h>=4,'sign '+f.sign.w+' x '+f.sign.h);
@@ -61,4 +62,13 @@ ok('stadium-fix5: the lower-deck cards copy the crowd\'s seat table (stadiumSeat
  const seats=Q.seatCount(),share=cards.length/seats;console.log('     lower cards '+cards.length+' / '+seats+' seats = '+(share*100).toFixed(0)+' % (+ the crowd 22-36 %); crowd-able seats '+fans.length);
  assert.ok(share>=.3&&share<=.5,'lower card share '+share);
  const near=cards.filter(c=>fans.some(f=>Math.abs(f.x-c.x)+Math.abs(f.z-c.z)<.55));assert.equal(near.length,0,'a card closer than one seat to a fan');});
+ok('stadium-shape3: nothing drawn across a corner vomitory trench (rows, corner faces, cards, crowd seats): the drawn stand matches its cut colliders (sibling camera job, Dec 11)',()=>{
+ const P=L.s2Params(),K=P.corner,C=P.centre,inTrench=(x,y,z)=>{const h=y-P.baseY;if(h<.3||h>K.vomCeil-.1)return false;
+  return L.s2Corners().some(q=>L.inCornerCorridor(q,x,z,K.vomHalf-.1)&&(x-C.x-q.sx*38)*q.sx>-12&&(z-C.z-q.sz*56)*q.sz>-12);};
+ const {parts}=PT.s2Parts({}),bad=[];const N=24;
+ for(const p of parts){if(p.kind==='card'){if(inTrench(p.x,p.y,p.z))bad.push(['card',p.x.toFixed(1),p.z.toFixed(1)]);continue;}if(p.kind!=='mesh')continue;
+  for(let i=0;i<p.pos.length;i+=9){const A=p.pos;let hit=false;for(let a=1;a<N&&!hit;a++)for(let b=1;a+b<N;b++){const w0=a/N,w1=b/N,w2=1-w0-w1;
+    if(inTrench(A[i]*w0+A[i+3]*w1+A[i+6]*w2,A[i+1]*w0+A[i+4]*w1+A[i+7]*w2,A[i+2]*w0+A[i+5]*w1+A[i+8]*w2)){hit=true;break;}}if(hit)bad.push([p.id||p.kind,(A[i]).toFixed(1),(A[i+2]).toFixed(1)]);}}
+ assert.equal(bad.length,0,'drawn pieces across a corner trench: '+JSON.stringify(bad.slice(0,6)));
+ const fans=load('stadiumCrowd').crowdSeats(true).filter(f=>inTrench(f.x,(f.y??P.baseY+1),f.z));assert.equal(fans.length,0,'crowd seats in a corner trench: '+fans.length);});
 console.log(`stadium2-pitch: ${n} ok`);

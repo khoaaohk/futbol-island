@@ -77,4 +77,19 @@ ok(maxH<F.base+F.screen.top+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+'
  const land=(x,z)=>{const lift=SI.createSummitFlightLift();let base=40,h=40,lo=Infinity;for(let t=0;t<12;t+=DT){base=Math.max(rimY,base-3*DT);h=base+lift.update(x,z,0,0,base,DT,base);if(t>6)lo=Math.min(lo,h);}return {h,lo};};
  for(const [id,x,z] of spots){const r=land(x,z);if(process.env.DBG)console.log('DBG',id,(x-C.x).toFixed(1),(z-C.z).toFixed(1),S2F.s2FlightNeed(x,z).toFixed(2));ok(Math.abs(r.h-rimY)<.15&&r.lo>rimY-.05,'rim landing '+id+': feet '+r.h.toFixed(2)+' on the rim '+rimY.toFixed(2));n++;}
  const rows=land(C.x+mid(F.ew.upperFront,F.ew.outerStart),C.z);ok(rows.h>rimY+2,'over the upper rows the hold stays above the rim ('+rows.h.toFixed(1)+')');n++;}
+{/* stadium-shape3 (owner Dec 11: "when inside the stadium, make sure to disable flying"): the hold over the open bowl never lets a flyer
+   down into it; on foot inside = no flying; the rim, the forecourt and outside every gate = flying; a landing asked over the bowl goes to the rim */
+ const C={x:WP.STADIUM.x,z:WP.STADIUM.z},top=F.base+F.outerTop+F.clear,rimY=F.base+F.outerTop;let low=Infinity;
+ for(let x=-F.ew.upperFront+1;x<F.ew.upperFront;x+=2)for(let z=-F.ns.upperFront+1;z<F.ns.upperFront;z+=2)low=Math.min(low,S2F.s2FlightNeed(C.x+x,C.z+z));
+ ok(low>=top-1e-6,'no drop-in: the hold over the whole open bowl is rim + clear ('+low.toFixed(1)+' >= '+top+')');
+ const P2=L.s2Params(),inside=[];for(const s of P2.sides){const D=L.sideDepths(s),Fd=L.deckFrame(s);
+  for(const [d,h] of [[s.inner-3,0],[s.inner+2,1],[(D.lowerBack+D.outerStart)/2,0],[(D.lowerBack+D.concourseBack)/2,P2.concourse.top],[D.upperFront+1.5,Fd.aisleH],[D.outerStart-.5,21]])for(const a of [-20,0,20]){const p=L.s2World(s,d,a,h);inside.push([p.x,p.z,p.y]);}}
+ const nf=(x,z,y)=>{S2F.s2NoFly(x,z,y);S2F.s2NoFly(x,z,y);return S2F.s2NoFly(x,z,y);};
+ ok(inside.every(([x,z,y])=>nf(x,z,y)),'no flying on foot anywhere inside (pitch, rows, ground ring, mid concourse, upper aisle, back rows): '+inside.length+' spots');
+ const rim=[],out=[];for(const s of P2.sides){const p=L.s2World(s,(L.sideDepths(s).outerStart+s.wall)/2,10,P2.outer.top);rim.push([p.x,p.z,p.y]);const o=L.s2World(s,s.wall+3,0,0);out.push([o.x,o.z,o.y]);}
+ for(const g of L.s2Gates())out.push([g.x+g.outX*3,g.z+g.outZ*3,P2.baseY]);const fc=L.s2Forecourt();out.push([(fc.minX+fc.maxX)/2+10,(fc.minZ+fc.maxZ)/2,fc.y]);
+ ok(rim.every(([x,z,y])=>!nf(x,z,y))&&out.every(([x,z,y])=>!nf(x,z,y)),'flying allowed on the rim (4 sides), outside every gate and on the forecourt');
+ const la=[[C.x,C.z],[C.x+30,C.z-40],[C.x-50,C.z+20],[C.x+10,C.z+60],[C.x-45,C.z-80]].map(([x,z])=>S2F.s2LandAt(x,z));
+ ok(la.every(r=>r&&S2F.s2FlightNeed(r.x,r.z)<=rimY-7),'a landing over the bowl goes to a rim point (hold = the rim floor there): '+JSON.stringify(la.map(r=>r&&[+r.x.toFixed(1),+r.z.toFixed(1)])));
+ ok(S2F.s2LandAt(C.x+200,C.z)===null&&S2F.s2LandAt(rim[0][0],rim[0][1])===null,'no redirect outside the bowl or on the rim');}
 console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.outerTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');

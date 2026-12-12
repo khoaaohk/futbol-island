@@ -54,12 +54,16 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
  for(const q of s2Corners()){const B=cornerBuilder(q,parts),{seg,cutWall}=B,wU=cornerWallU(q);
   const cut=(half:number,side:-1|1)=>(dE:number,dN:number)=>cornerCutT(q,dE,dN,side*half);
   const vL=cut(K.vomHalf,-1),vR=cut(K.vomHalf,1),gL=cut(K.tunnelHalf,-1),gR=cut(K.tunnelHalf,1);
-  const all=[0,...facetTs(0,1),1],left=(c:TS):TS[]=>[0,...facetTs(0,.5-.02),c],right=(c:TS):TS[]=>[c,...facetTs(.5+.02,1),1];
+  const all=[0,...facetTs(0,1),1],/* stadium-shape3 (sibling camera job, Dec 11: rows drawn across the corner vomitories): near the pitch a ring is short, so the cut line
+     can fall before a facet vertex; the facets are clamped to the cut (a facet past it collapses to zero width) so no row face crosses the trench. */
+  left=(c:TS):TS[]=>[0,...facetTs(0,.5-.02).map(f=>(dE:number,dN:number)=>Math.min(f,(c as (a:number,b:number)=>number)(dE,dN))),c],
+  right=(c:TS):TS[]=>[c,...facetTs(.5+.02,1).map(f=>(dE:number,dN:number)=>Math.max(f,(c as (a:number,b:number)=>number)(dE,dN))),1];
   // LOWER DECK: risers + treads (the rows up to vomCeil are cut by the vomitory: an open trench; the rows above bridge it)
   for(let i=0;i<L.rows;i++){const u0=i*L.rowDepth,u1=u0+L.rowDepth,h=lowerRowTop(i),hp=i?lowerRowTop(i-1):0,c=SEAT[i%2],cutRow=h<=K.vomCeil+1e-6;
    const runs:TS[][]=cutRow?[left(vL),right(vR)]:[all];
    for(const ts of runs){seg(ts,u0,hp,u0,h,-1,0,c);seg(ts,u0,h,u1,h,0,1,c);}
-   if(cutRow){cutWall(vL,u0,u1,0,h,-1,CONCRETE_D);cutWall(vR,u0,u1,0,h,1,CONCRETE_D);}}
+   /* stadium-shape3: a cut line clamped onto the corner's end (t 0 / 1: the corridor is wider than the ring there) is not a trench side: no wall across the walk */
+   if(cutRow){const B0=B.tOf(vL,u0)>1e-3&&B.tOf(vL,u1)>1e-3,B1=B.tOf(vR,u0)<1-1e-3&&B.tOf(vR,u1)<1-1e-3;if(B0)cutWall(vL,u0,u1,0,h,-1,CONCRETE_D);if(B1)cutWall(vR,u0,u1,0,h,1,CONCRETE_D);}}
   // the bridge over the vomitory: its ceiling and the passage walls under it; the lower deck's back (the ground ring's inner wall)
   const bridge0=Math.ceil(K.vomCeil/L.rise)*L.rowDepth,lb=Cd.lowerBack;
   seg([vL,vR],bridge0,K.vomCeil,lb,K.vomCeil,0,-1,CONCRETE_D);cutWall(vL,bridge0,lb,0,K.vomCeil,-1,CONCRETE_D);cutWall(vR,bridge0,lb,0,K.vomCeil,1,CONCRETE_D);

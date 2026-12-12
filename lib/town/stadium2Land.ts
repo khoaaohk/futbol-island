@@ -17,7 +17,7 @@
  *  prebuiltIsland.ts. Empty with the switch off (the object is never handed over). */
 export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl chunk's download (world.ts starts it) */wait?:Promise<unknown>|null;hub?:{view:()=>'away'|'outside'|'inside'|'air';prepAsk:(why:string)=>void;
  prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>void}|null;
- flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number}|null;
+ flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number;/** stadium-shape3: on foot inside the bowl (no flying) */noFly?:(x:number,z:number,y:number)=>boolean;/** stadium-shape3: a landing asked over the bowl goes to this rim point */landAt?:(x:number,z:number)=>{x:number;z:number}|null}|null;
  /** stadium-interior: the bowl's own camera inside (stadium2/interiorView.ts): Town's walk input + camera hooks. */
  cam?:Pick<ReturnType<typeof import('./stadium2/interiorView').installInteriorView>,'apply'|'steer'>|null;
  /** stadium-fix2: Town's store hook. The shops (mount.ts s2Stores) are made on the first HUD update after the bowl's chunk is in, so a
