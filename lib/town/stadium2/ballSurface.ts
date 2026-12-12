@@ -38,7 +38,7 @@ const STEP=.4;
  *  island (rooftopTravel roofAt). */
 const UP=.1,REACH=.8;
 /** Under open sky over the bowl's ground the plain colliders (the boards, the stands' ground masses) stop a ball up to this high. */
-const LOW=1.5;
+const LOW=1.0;/* verify Dec 12: the pitch-side boards are 0.92 m tall (stadiumSeats.ts H): a ball whose bottom is over 1.0 m clears them (was 1.5: an invisible 0.6 m over the boards turned a lofted kick from the pitch side back into the stands) */
 
 let floor0:S2BallEnv['floor']=()=>0,blocked0:S2BallEnv['blocked']=()=>false,bound0:S2BallEnv['bound']=undefined;
 let ball:S2BallState={x:0,y:0,z:0,vx:0,vz:0,mode:''},surf:Surface=()=>0,flag={g:0},lastB=-Infinity;
