@@ -156,7 +156,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   for(const [a0,a1] of spans(-s.span,s.span,stairCut))box('outer',worldBox(s,D.outerStart,s.wall,a0,a1,outerTop,P.outer.top),CONCRETE_D);
   if(FS){box('outer',worldBox(s,FS.stair.d1,s.wall,FS.stair.a0,FS.stair.a1,outerTop,P.outer.top),CONCRETE_D);
    box('outer',worldBox(s,D.outerStart,FS.stair.d1,FS.stair.a0,FS.stair.a1,P.outer.top-.45,P.outer.top),CONCRETE_D);
-   box('outer',worldBox(s,D.outerStart,D.outerStart+.3,FS.stair.a0,FS.stair.a1,P.upper.soffit,P.outer.top-.45),CONCRETE_D);}
+   sq(s,'outer',CONCRETE_D,[[D.outerStart,FS.stair.a0,P.upper.soffit],[D.outerStart,FS.stair.a1,P.upper.soffit],[D.outerStart,FS.stair.a1,P.outer.top-.45],[D.outerStart,FS.stair.a0,P.outer.top-.45]],[1,0,0]);}/* one face into the shaft (a box here held the follow camera inside it) */
   /* stadium-shape2: the rim stair (layout.ts rimStair: E / W): its step blocks (top + riser; on the rows also both sides), 'inner' like
      the aisle floor (never dropped with the tall mesh): faces on the shared paint */
   const RS=FS?rimStair(s):null;
