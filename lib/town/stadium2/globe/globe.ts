@@ -23,7 +23,7 @@ export const GLOBE_RANGE={near:150,far:520,reach:3.4,turnS:75,rimTurnS:260,/** o
 export const GLOBE_ATLAS={w:1024,h:512,card:{y:320,h:192,w:204}} as const;
 /** sphere bands: [centre v, half height, kind (0 wordmark, 1..3 ticker strip), repeats round, scroll direction] */
 const BANDS:readonly (readonly [number,number,number,number,number])[]=[[.86,.022,2,1,1],[.70,.05,0,2,-1],[.5,.022,1,3,1],[.30,.05,0,2,1],[.14,.022,3,1,-1]];
-const C={ocean:'#14304a',land:'#4fd08a',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
+const C={ocean:'#173a5a',land:'#56dc92',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
 const SEG={w:56,h:36,arc:32} as const;
 /** at most 24 arcs at once (the owner's cost limit): 20 between places + 4 high loops, all in ONE buffer */
 export const ARCS={pairs:20,loops:4} as const;
@@ -44,7 +44,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  const uni={uMap:{value:null as T.Texture|null},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uFade:{value:0},uR:{value:G.r}};
  // ---- data: the live endpoint (CDN cached), else the bundled snapshot; repaint the tickers / cards + rebuild the points when it lands
  const load=async()=>{const have=globePanel.data();if(have&&performance.now()-lastFetch<GLOBE_RANGE.refreshMs){data=have;stats.source=globePanel.source()??'';return;}lastFetch=performance.now();for(const [url,from] of [['/api/globe','live'],['/globe/fallback.json','saved']] as const){try{const r=await fetch(url,{cache:'default'});if(!r.ok)continue;
-   const s=cleanSnapshot(await r.json());if(s){data=s;stats.source=from;globePanel.setData(s,from);return;}}catch{/* next */}}};
+   const s=cleanSnapshot(await r.json());if(s&&s.totals.days>0){data=s;stats.source=from;globePanel.setData(s,from);return;}}catch{/* next */}}};
  void load();
  // ---- the atlas -----------------------------------------------------------------------------------------------------------------
  const ll=(lon:number,lat:number):[number,number]=>[(lon+180)/360*A.w,(90-lat)/180*256];
@@ -87,12 +87,12 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   const rad=Math.PI/180,max=Math.max(1,...places.map(p=>p.n));let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
   for(const p of places){const k=Math.sqrt(p.n/max),sd=rnd();for(const [cx,cy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(p.lon*rad,p.lat*rad,0,0);Q.push(cx,cy,0,sd);W.push(.32+.9*k,.45+.55*k);}
    idx.push(v,v+1,v+2,v,v+2,v+3);v+=4;}
-  const top=places.slice(0,24);if(top.length>=2){const pick=()=>top[Math.min(top.length-1,Math.floor(Math.pow(rnd(),1.6)*top.length))];
+  const top=places.slice(0,24);if(top.length>=2){const pick=()=>top[Math.min(top.length-1,Math.floor(rnd()*top.length))];/* spread over the busiest 24 places (not all from the top few) */
    const arc=(a:typeof top[number],b:typeof top[number],lift:number,kind:number)=>{const sd=rnd();for(let i=0;i<=SEG.arc;i++){const s=i/SEG.arc;for(const side of [-1,1]){P.push(a.lon*rad,a.lat*rad,b.lon*rad,b.lat*rad);Q.push(s,side,kind,sd);W.push(lift,1);}
      if(i<SEG.arc){const b0=v+i*2;idx.push(b0,b0+1,b0+3,b0,b0+3,b0+2);}}v+=(SEG.arc+1)*2;};
    for(let k=0;k<ARCS.pairs;k++){const a=pick();let b=pick(),t=0;while(b===a&&t++<6)b=top[Math.floor(rnd()*top.length)];if(a===b)continue;
     const d=Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*rad)*Math.sin(b.lat*rad)+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((a.lon-b.lon)*rad))));arc(a,b,.08+.3*d/Math.PI,1);}
-   for(let k=0;k<ARCS.loops;k++){const a=top[Math.floor(rnd()*Math.min(6,top.length))],b=top[Math.floor(rnd()*top.length)];if(a===b)continue;arc(a,b,.55+.25*rnd(),2);}}
+   for(let k=0;k<ARCS.loops;k++){const a=top[(k*5)%top.length],b=top[(k*5+Math.floor(top.length/2))%top.length];if(a===b)continue;arc(a,b,.55+.25*rnd(),2);}}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(v*3),3));geo.setAttribute('aP',new T.Float32BufferAttribute(P,4));
   geo.setAttribute('aQ',new T.Float32BufferAttribute(Q,4));geo.setAttribute('aW',new T.Float32BufferAttribute(W,2));geo.setIndex(idx);geo.boundingSphere=new T.Sphere(new T.Vector3(),G.r*1.9);return geo;}
  // ---- materials -------------------------------------------------------------------------------------------------------------------
@@ -136,7 +136,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      if(!hidden){c.place(el,Math.max(90,Math.min(c.width-90,(anchor.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-anchor.y)*c.height/2)));if(el.dataset.s2globeGo!==near.stat)el.dataset.s2globeGo=near.stat;}}
     c.hide(el,hidden);}
    if(shown){c.camera.getWorldPosition(camPos);const d=camPos.distanceTo(group!.position),on=d<GLOBE_RANGE.far&&!forceHide;
-    group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;glow!.visible=on&&d<GLOBE_RANGE.near;
+    group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;glow!.visible=on&&d<GLOBE_RANGE.near&&uni.uFade.value<.3;/* the follow camera inside / behind the ball: no sparkle quads in its face */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
      // the follow camera inside / right behind the ball: screen-door it (the island's see-through rule for what stands between camera and player)

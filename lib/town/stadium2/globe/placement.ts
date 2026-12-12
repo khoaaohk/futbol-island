@@ -69,4 +69,4 @@ export function globeFlightBands(){const g=globePlace(),out:{r:number;y0:number;
 /** The map's round landmark ("World Globe"): read by the switch-on map art through S2RT.globe (mapArt.tsx has no imports). */
 export function globeMapMark(){const g=globePlace();return {x:g.x,z:g.z,r:g.r,R:g.R,label:'World Globe'};}
 /** The globe's chunk loads within LOAD m of it (on foot / flying the plaza) and is let go beyond DROP m (memory back to baseline). */
-export const GLOBE_MOUNT={load:420,drop:640} as const;
+export const GLOBE_MOUNT={load:230,drop:260} as const;/* the town square (~277 m away) is outside: leaving for it frees the globe */

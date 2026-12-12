@@ -110,7 +110,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  function globePlinth(){const G=globePlace(),x=G.x,z=G.z,R=G.R,seg=48;
   put(new T.CylinderGeometry(R,R+.12,1.2,seg),'#e8dfcd',x,.6,z);
   {const g=new T.RingGeometry(R-1.5,R+.03,seg);g.rotateX(-Math.PI/2);put(g,'#f4efe2',x,1.205,z);}
-  {const g=new T.CircleGeometry(R-1.5,seg);g.rotateX(-Math.PI/2);put(g,'#3f9fc4',x,1.06,z);}
+  {const g=new T.CircleGeometry(R-1.5,seg);g.rotateX(-Math.PI/2);put(g,'#1f6fa8',x,1.06,z);}
   {const g=new T.TorusGeometry(R-.75,.42,5,seg);g.rotateX(Math.PI/2);g.scale(1,1,1.25);prop('bush',()=>{put(g,LAND_C.hedge,x,1.5,z);});}
   const foot=G.cy-G.r+.35,colH=foot-1.06;put(new T.CylinderGeometry(1.05,1.7,colH,16),'#c9a14a',x,1.06+colH/2,z);put(new T.CylinderGeometry(2.6,1.05,.9,16),'#d8ae4e',x,foot-.2,z);
   {const g=new T.TorusGeometry(G.arc,.3,6,64,Math.PI*1.62);g.rotateZ(-Math.PI/2);g.rotateY(Math.atan2(1,1));put(g,'#d8ae4e',x,G.cy,z);}// a desk globe's half meridian, its plane facing the plaza (south-east)
