@@ -142,7 +142,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
     sq(s,'inner',STEP_TOP,[[st.d0,a0,hi],[st.d0,a1,hi],[st.d1,a1,hi],[st.d1,a0,hi]],[0,0,1]);sq(s,'inner',STEP_RISE,[[st.d0,a0,lo],[st.d0,a1,lo],[st.d0,a1,hi],[st.d0,a0,hi]],[-1,0,0]);
     if(st.d0>=RS.slotEnd-1e-6)for(const [a,e] of [[a0,-1],[a1,1]] as const){const rt=upperRowTop(Math.floor(st.d0-D.upperFront+1e-6));sq(s,'inner',STEP_RISE,[[st.d0,a,rt],[st.d1,a,rt],[st.d1,a,hi],[st.d0,a,hi]],[0,e,0]);}}prev=st.h;}}
   /* stadium-shape: the rim's finish (no roof any more): a cream cap on the rear wall over the upper deck's back row */
-  for(const [a0,a1] of spans(-s.span,s.span,RS?[[RS.a0,RS.a1]]:[]))box(T,worldBox(s,D.outerStart-.15,D.outerStart+.35,a0,a1,P.outer.top,P.outer.top+P.outer.parapet),'#efe9dc');/* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
+  for(const [a0,a1] of spans(-s.span,s.span,RS?[[RS.a0,RS.a1]]:[]))box('outer',worldBox(s,D.outerStart-.15,D.outerStart+.35,a0,a1,P.outer.top,P.outer.top+P.outer.parapet),'#efe9dc');/* stadium-shape4: in 'outer' (never dropped with the tall mesh): the rim walk's inner parapet stays drawn, so the arrow its rail gives is right *//* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
   box(T,worldBox(s,s.wall,s.wall+.08,-s.span,s.span,outerTop+.2,outerTop+1.1),s.accent);// a team-colour band on the facade
   let soff0=Infinity;// the soffit under the rows with no vomitory slot: one quad
   // UPPER DECK (tall): one box per row from the soffit, a parapet along its front; crowd cards (near only)

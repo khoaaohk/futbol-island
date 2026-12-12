@@ -328,15 +328,17 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
      far end and along its edge over the void beside the treads; the space under them is closed by those rails + the parapet */
   for(const [j,v] of F.voms.entries()){const T=K.vom.treads;for(let k=1;k<=T;k++){const [p,q]=v.tread(k);canopies.push({...rect(s,v.d0,v.d1,p,q,id+'-vom'+j+'-'+k),height:B+mid+F.vomRise*k});}
    canopies.push({...rect(s,F.aisleBack,v.d1,v.la0,v.la1,id+'-vom'+j+'-landing'),height:B+aisleH});
-   for(let k0=0;k0<T;k0+=5){const k1=Math.min(T,k0+5),[p0,p1]=v.tread(k0+1),[q0,q1]=v.tread(k1),a0=Math.min(p0,q0),a1=Math.max(p1,q1),b=band(mid-R.below-.2,mid+F.vomRise*k1+R.h);
+   /* stadium-shape4: one segment per tread (the fix6 recipe made finer: each topped 1.1 m over its own tread, so a deck player next to
+      the stair is not "hidden" by rail box that stands up to 1 m over the drawn handrail) */
+   for(let k0=0;k0<T;k0+=1){const k1=Math.min(T,k0+1),[p0,p1]=v.tread(k0+1),[q0,q1]=v.tread(k1),a0=Math.min(p0,q0),a1=Math.max(p1,q1),b=band(mid-R.below-.2,mid+F.vomRise*k1+R.h);
     rails.push({...rect(s,v.d1-R.t,v.d1,a0,a1,id+'-vom'+j+'-side'),...b},{...rect(s,v.d0-R.t,v.d0,a0,a1,id+'-vom'+j+'-edge'),...b});}
-   const lb=band(mid-R.below-.2,aisleH+R.h),endA=v.dir>0?[v.ae,v.ae+R.t]:[v.ae-R.t,v.ae],nearA=v.dir>0?[v.at-R.t,v.at]:[v.at,v.at+R.t];
+   const lb=band(mid-R.below-.2,aisleH+R.h),endA=v.dir>0?[v.ae,v.ae+R.t]:[v.ae-R.t,v.ae],nearA=v.dir>0?[v.at-.4,v.at]:[v.at,v.at+.4];/* .4 m: it overlaps the top tread's edge rail (no gap between the two) */
    rails.push({...rect(s,v.d1-R.t,v.d1,v.la0,v.la1,id+'-vom'+j+'-side'),...lb},{...rect(s,F.aisleBack,v.d1,endA[0],endA[1],id+'-vom'+j+'-end'),...lb},
     {...rect(s,F.aisleBack,v.d0,nearA[0],nearA[1],id+'-vom'+j+'-edge'),...band(aisleH-R.below-.2,aisleH+R.h)});}
   // the upper deck's cross aisle (its front rows made flat), the front parapet, the rows behind (no ends: the corners continue it)
   canopies.push({...rect(s,D.upperFront,F.aisleBack,-s.span,s.span,id+'-aisle'),height:B+aisleH});
   rails.push({...rect(s,D.upperFront-.3,D.upperFront,-s.span-.6,s.span+.6,id+'-aisle-front'),...aisleBand});/* stadium-shape4: on the drawn parapet (as the corners': no seam gap) */
-  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span-3,s.span+3,[...F.voms.map(v=>[v.la0,v.la1] as const),...stairCut]))rails.push({...rect(s,F.aisleBack,F.aisleBack+.3,a0,a1,id+'-aisle-back'),...aisleHigh});/* stadium-shape4: 3 m into the corners (no seam gap with their raster: behind the curving line), on the first row's riser */
+  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span-3,s.span+3,[...F.voms.map(v=>[v.la0,v.la1] as const),...stairCut]))rails.push({...rect(s,F.aisleBack,F.aisleBack+.3,a0,a1,id+'-aisle-back'),...band(aisleH-R.below-.2,aisleH+R.h+.1)});/* stadium-shape4: 3 m into the corners (no seam gap with their raster: behind the curving line), on the first row's riser */
   /* stadium-shape2: THE RIM on this side (canopy at the top; the E / W stair shaft stays an open hole with a rail round it), its two
      parapets, and the stair down to the aisle (canopy steps, a rail along both sides from the aisle to the rim) */
   {const top=P.outer.top,rimBand=band(top-R.below-.2,top+R.h),S2=F.stairs?F.stair:null;
