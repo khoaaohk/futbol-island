@@ -150,7 +150,9 @@ export const PARK_TRAILS:readonly Trail[]=[
  // The pond walk: off the south-east trail to the pond's east rim (its benches and sign).
  // paths-junctions (Nov 27 2026): the pond stair (westElevation.ts WEST_STAIRS 'pond', x -182, from the ring walk at z 63.5) came down onto
  // the grass 4 m short of the pond's rim: this short straight walk carries on from its foot to the rim.
- {id:'pond-stair',curve:POND_STAIR_WALK,from:'stair',to:'pond'},
+ // stadium-ground (Dec 12 2026, lag_stadium2 only; owner at the stair's foot: "remove this path, it looks broken"): the 4 m walk lay on the
+ // pond garden's steep bank as two ragged gravel blobs; with the switch on the flight lands on the grass, which runs on to the pond's sand.
+ ...(S2W?[]:[{id:'pond-stair',curve:POND_STAIR_WALK,from:'stair' as TrailEnd,to:'pond' as TrailEnd}]),
  // stadium-plaza (lag_stadium2): the apron moved 23.5 m north with the axis, so a short walk joins its south edge to the pond stair's top.
  ...(S2W?[{id:'pond-stair-top',curve:[[-182,BOWL_APRON.z+BOWL_APRON.d/2-2],[-182,52],[-182,58],[-182,63.5]] as Curve,from:'ring' as TrailEnd,to:'stair' as TrailEnd}]:[]),
  ...(S2W?[{id:'south-east-beach',curve:S2W.SHUTTLE_FOOT_BEACH,from:'trail' as TrailEnd,to:'beach' as TrailEnd}]:[])/* stadium-shuttle: the footpath back onto the old trail's line, the Island Line crossing and the beach */,

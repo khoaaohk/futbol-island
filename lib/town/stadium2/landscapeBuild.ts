@@ -34,6 +34,11 @@ export type S2LandscapeStats={trees:number;pines:number;palms:number;hedges:numb
  *  to the west tile packs that load on the way west. A view sees 2-4 of these tiles (a few more draws than four zones). */
 export function s2LandZoneCell(x:number,z:number):string{return Math.floor(x/100)*2+':'+Math.floor(z/100)*2;}
 /** The fishing casts on the new coast (LAYOUT-CONTRACT v1.2): no palm or rock within 9 m. */
+/** stadium-ground (Dec 12 2026, owner: "trees here are not attached", "many of the trees are floating"): every tree stood with its
+ *  trunk's foot at the datum (0) over its pit disc (paved -0.044, grass -0.07), so the trunk hung 4-7 cm above its own pit and the
+ *  grass pit hung 4 cm over the lawn (-0.112, fields.ts). The trunk now starts under its pit (the disc is pierced by the trunk, as a
+ *  tree pit reads) and the grass pit lies 14 mm over the lawn (>= 12 mm: the coplanar rule; the contact shade's multiply still darkens it). */
+export const TREE_FOOT={pave:LAND_Y.pit-.05,grass:LAND_Y.grassPit-.05} as const;
 const CASTS:readonly (readonly [number,number])[]=[[-418,24],[-402.7,-199.4],[-375.6,147.7]];
 
 export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2LandscapeStats,unknown>{
@@ -82,13 +87,13 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  section('hedges');
  // ---- trees: forecourt rows (paved pits), the ring, the groves (grass pits = their baked contact shade) ----
  const tree=(p:LTree)=>{const r=.45*p.s,pave=p.zone==='forecourt-row';if(!free(p.x,p.z,Math.max(r,pave?1.4:1.2)))return;placed.push([p.x,p.z,pave?1.6:2.4*p.s]);
-  const low=true,colour=TREE_GREENS[Math.abs(Math.floor(p.x*3+p.z*7))%TREE_GREENS.length];
+  const low=true,colour=TREE_GREENS[Math.abs(Math.floor(p.x*3+p.z*7))%TREE_GREENS.length],y0=pave?TREE_FOOT.pave:TREE_FOOT.grass;
   prop('tree',()=>{
-   if(p.kind==='pine'){put(new T.CylinderGeometry(.13*p.s,.2*p.s,2.4*p.s,6),'#9d805b',p.x,1.2*p.s,p.z);const q=pineTiers(p.x,p.z,p.s,{low});put(q.leaves,q.paint??'#4a7552',p.x,0,p.z).userData.leafShade=q.shade;st.pines++;
+   if(p.kind==='pine'){put(new T.CylinderGeometry(.13*p.s,.2*p.s,2.4*p.s,6),'#9d805b',p.x,y0+1.2*p.s,p.z);const q=pineTiers(p.x,p.z,p.s,{low});put(q.leaves,q.paint??'#4a7552',p.x,y0,p.z).userData.leafShade=q.shade;st.pines++;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:3.4*p.s,visualD:3.4*p.s,canopyHeight:q.top-.7*p.s});}
-   else{const b=broadleafTree(p.x,p.z,p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low});put(b.bark,'#9d805b',p.x,0,p.z);put(b.leaves,b.paint??colour,p.x,0,p.z).userData.leafShade=b.shade;
+   else{const b=broadleafTree(p.x,p.z,p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low});put(b.bark,'#9d805b',p.x,y0,p.z);put(b.leaves,b.paint??colour,p.x,y0,p.z).userData.leafShade=b.shade;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:2*b.reach,visualD:2*b.reach,canopyHeight:b.top-.7*p.s});}});
-  {const g=new T.CircleGeometry(pave?1.3:1.9*p.s,pave?8:9);g.rotateX(-Math.PI/2);put(g,pave?LAND_C.pitPave:LAND_C.pitGrass,p.x,pave?LAND_Y.pit:LAND_Y.grassPit,p.z);}
+  {const g=new T.CircleGeometry(pave?1.5:1.9*p.s,pave?8:9);g.rotateX(-Math.PI/2);put(g,pave?LAND_C.pitPave:LAND_C.pitGrass,p.x,pave?LAND_Y.pit:LAND_Y.grassPit,p.z);}
   collide(trunkCollider(p.x,p.z,.2*p.s),'tree');st.trees++;};
  for(const p of plan.trees){tree(p);if(st.trees%6===0)yield;}
  section('trees');
