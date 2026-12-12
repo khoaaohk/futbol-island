@@ -24,7 +24,7 @@ function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undef
  if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
-import {s2Tone,s2Light,s2Face} from './palette';import {s2WallHides,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
+import {s2Tone,s2Light,s2Face} from './palette';import {s2WallHides,s2SideDrops,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
@@ -47,7 +47,7 @@ import {mountConcourse,CC} from './concourse';import {concourseMounts} from './c
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
-export * as layout from './layout';
+export * as layout from './layout';export * as shuttle from './shuttleLine';/* stadium-fix13: the proof scripts (shuttle/journeys.cjs) read the line from the bowl chunk */
 
 /* stadium-polish (Dec 11 2026): every piece is painted through the ONE palette (palette.ts: s2Tone = the piece's role colour, s2Face =
    the two faces that take their role from where they are: the rim's green crown, the lighter rooftop) and the ONE baked light
@@ -122,10 +122,8 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  const HYST=1.5,AIR_Y=P.baseY+P.outer.top+16/* stadium-shape: no roof; 38.6 m (was the trusses + 12 = 44.2) */,AWAY=P.lodFar+120,gates=s2Gates();
  const inBowl=(x:number,z:number,m:number)=>inS2Bowl(x,z,m);/* stadium-shape: the rounded outer wall */
  const nearGate=(x:number,z:number)=>gates.some(g=>Math.hypot(x-g.x,z-g.z)<g.width/2+8);
+ const dropIn=(x:number,z:number)=>inS2Bowl(x,z,0);
  const prepList:(T.Object3D)[]=[...meshes,...(labelMesh?[labelMesh]:[]),...(fascia?[fascia]:[])];let prepped=0;
- const hit=(ax:number,ay:number,az:number,bx:number,by:number,bz:number,b:{x:number;z:number;w:number;d:number;y0:number;y1:number})=>{
-  let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-b.d/2],hi=[b.x+b.w/2,b.y1,b.z+b.d/2],A=[ax,ay,az],Dv=[bx-ax,by-ay,bz-az];
-  for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],v=(hi[k]-A[k])/Dv[k];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return false;}return true;};
  return {meshes,labels:labelMesh,fascia,colliders:s2Colliders(),stats:{triangles:tri,near,draws:meshes.length+(labelMesh?1:0)},hidden:()=>hiddenNow,
   /** Each frame near the stadium (world.ts calls it with the roof fade's arguments): LOD by distance, and the camera drop-out:
    *  a side's tall mesh is not drawn while the camera-to-player line (hips or head) crosses its box, or the player is under it with
@@ -149,7 +147,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
     const camUnder=cy<P.baseY+P.upper.soffit-.02;
     /* stadium-fix12 (owner F, corners / north / south): the deck over the MID CONCOURSE never drops while the player is on it (the corridor
        camera is under its soffit there; while it eases in from the follow camera the deck stays the ceiling, never the sky) */
-    const blocks=nearBowl&&overhead&&!camUnder&&!midNow&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
+    const blocks=s2SideDrops(px,py,pz,cx,cy,cz,b,{nearBowl,camUnder,midNow,inWall:dropIn});/* stadium-fix13 (H): never for a player outside the outer wall (occlude.ts) */void under;void overhead;if(blocks)s.hideT=now;
     const off=nearBowl&&now-s.hideT<350;if(off)hiddenNow.push(s.id);
     // OUTSIDE / AWAY: the tall sides draw their shell only (their crowd cards face the pitch: not seen from outside); INSIDE / AIR: all
     if(!s.mesh)continue;const all=s.mesh.userData.s2All as number,n=off?0:(view==='inside'||view==='air')&&!far?all:s.mesh.userData.s2Near as number;

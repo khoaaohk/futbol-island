@@ -284,7 +284,7 @@ export function createInteriorView(){
 
 /** The camera half (browser): Town passes the camera after the follow camera has placed it. Saves fov / far on the first frame the
  *  view has a weight and restores them exactly when the weight is back to 0. */
-export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0,z:0};let fov0=0,far0=0;
+export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0,z:0};let fov0=0,far0=0,near0=1;
  const ease=(t:number)=>t*t*(3-2*t);
  const api={view:v,
   /** Town's ONE call (first-load bytes: objects, not their fields): the walker's eased spot, its floor, its rig (facing), and what keeps
@@ -292,8 +292,8 @@ export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0
   apply(camera:T.PerspectiveCamera,dt:number,at:{x:number;z:number},floor:number,root:{rotation:{y:number}},flying:boolean,sit:{seated:boolean},lesson:{current:unknown},live:{joined:boolean},emote:{active:boolean},reduced:boolean){
    const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
    const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
-   if(s.w<=0){if(fov0){camera.fov=fov0;camera.far=far0;fov0=far0=0;camera.updateProjectionMatrix();}return;}
-   if(!fov0){fov0=camera.fov;far0=camera.far;}
+   if(s.w<=0){if(fov0){camera.fov=fov0;camera.far=far0;camera.near=near0;fov0=far0=0;camera.updateProjectionMatrix();}return;}
+   if(!fov0){fov0=camera.fov;far0=camera.far;near0=camera.near;}
    const k=ease(s.w);
    // the follow camera's look point at the same distance as ours (its heading, from its quaternion): the blend of the two looks
    const q=camera.quaternion,dx=-2*(q.x*q.z+q.w*q.y),dy=-2*(q.y*q.z-q.w*q.x),dz=-(1-2*(q.x*q.x+q.y*q.y)),dist=Math.hypot(s.look.x-s.cam.x,s.look.y-s.cam.y,s.look.z-s.cam.z);
@@ -301,7 +301,11 @@ export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0
    p.set(p.x+(s.cam.x-p.x)*k,p.y+(s.cam.y-p.y)*k,p.z+(s.cam.z-p.z)*k);
    camera.lookAt(lx+(s.look.x-lx)*k,ly+(s.look.y-ly)*k,lz+(s.look.z-lz)*k);
    const f=busy?fov0:fov0+(s.fov-fov0)*k,fr=s.w>.5&&!busy?Math.min(far0,s.far):far0;
-   if(Math.abs(camera.fov-f)>.01||camera.far!==fr){camera.fov=f;camera.far=fr;camera.updateProjectionMatrix();}},
+   /* stadium-fix13 (owner picture 10-phone: a sky strip at the top of the mid concourse behind the HUD): the island camera's 1 m near plane
+      reached up through the 0.5 m slab over a corridor camera 0.45 m under the soffit (portrait lens: the near plane's top edge is ~0.6 m
+      over the axis), so the band above the slab (sky, palms) showed through. Inside a corridor view the near plane is 0.25 m. */
+   const nr=s.w>.5?Math.min(near0,.25):near0;
+   if(Math.abs(camera.fov-f)>.01||camera.far!==fr||camera.near!==nr){camera.fov=f;camera.far=fr;camera.near=nr;camera.updateProjectionMatrix();}},
   /** Town's walk-input call: `io` holds the island's (and the tunnel's) mapped move and gets this view's. */
   steer(sx:number,sy:number,dt:number,io:{x:number;z:number}){return v.steer(sx,sy,io.x,io.z,dt,io);}};
  if(typeof window!=='undefined')(window as unknown as {__s2cam?:unknown}).__s2cam=v.state;// headless probes (switch on only)

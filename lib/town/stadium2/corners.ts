@@ -125,9 +125,10 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
     const p=cornerXZ(q,t,dE,dN),d=B.outDir(t,u),g:Group=tallRow?(t<.5?cornerSides(q).xs.id:cornerSides(q).zs.id) as Group:'inner';
     parts.push({kind:'card',group:g,far:true,x:p.x,y:P.baseY+h+.36,z:p.z,w:.5,h:.72,yaw:Math.atan2(-d[0],-d[1]),c:CROWD[Math.floor(hash(seq*7+3)*CROWD.length)]});}};
   void cards;void CARD_LO;void CARD_UP;/* stadium-stands: the corner cards moved onto the seat grid (standsParts.ts s2StandCards) */
-  // the gate's name on the tunnel's inner mouth (the facade's portal name is the dress's, outside)
-  {const A=cornerAxis(q),[dE,dN]=cornerDU(q,os),p=cornerXZ(q,A.tMid,dE,dN),g=s2Params().gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);
-   if(g)labels.push({kind:'label',text:g.name,x:p.x-A.nx*.08,y:P.baseY+slab-.75,z:p.z-A.nz*.08,w:6,h:.75,yaw:Math.atan2(-A.nx,-A.nz)});
+  // stadium-fix13 (owner pictures 06a/b/d: two "GATE B" signs overlapped over each corner tunnel): the tunnel's inner mouth carries ONE
+  // sign, the mid concourse's hanging "GATE X >" board in the opening plane (concourse.ts); this label at the same spot is gone (the
+  // facade's portal name is the dress's, outside; the portal into the corner passage keeps its own below)
+  {const A=cornerAxis(q),g=s2Params().gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);
    /* stadium-shape4: the PORTAL from the ground ring into the corner passage (the lower deck's back line, 8 m x 7 m to the slab): the
       gate's name hangs under the slab facing the ring, an arrow either side pointing on to the pitch (clear height under them 6.0 m) */
    const [qE,qN]=cornerDU(q,lb+.3),c=cornerXZ(q,A.tMid,qE,qN),y0=P.baseY+slab-1;

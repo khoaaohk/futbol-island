@@ -119,24 +119,9 @@ export const ComicMapSea=memo(function ComicMapSea({localMap}:{localMap:boolean}
  </g>;
 });
 
-/** stadium-fix7 (lag_stadium2, the map picture still showed the old stands): the NEW bowl at its true size and place (stadium2/layout.ts
- *  numbers: outer wall E/W 82.5 / N/S 102.5 m from the centre, the stands' inner edge 40 / 57.5, the rim from 64 / 81.5): the stand ring
- *  in the four stands' colours, the rooftop rim, the pitch (drawn with the island's pitches), the Main Entrance on the plaza axis (east)
- *  and the West Gate by the West station. Plain numbers here: the map chunk never loads the bowl's layout module. */
-const S2B={ew:{wall:82.5,rim:64,inner:40},ns:{wall:102.5,rim:81.5,inner:57.5},gate:5,west:-370} as const;
-function rr(cx:number,cz:number,hw:number,hl:number,r:number){return `M${cx-hw+r} ${cz-hl}H${cx+hw-r}A${r} ${r} 0 0 1 ${cx+hw} ${cz-hl+r}V${cz+hl-r}A${r} ${r} 0 0 1 ${cx+hw-r} ${cz+hl}H${cx-hw+r}A${r} ${r} 0 0 1 ${cx-hw} ${cz+hl-r}V${cz-hl+r}A${r} ${r} 0 0 1 ${cx-hw+r} ${cz-hl}Z`;}
-function S2Bowl(){const x=P.x,z=P.z,W=S2B.ew,N=S2B.ns,out=rr(x,z,W.wall,N.wall,34),rim=rr(x,z,W.rim,N.rim,24),inner=rr(x,z,W.inner,N.inner,8);
- return <g data-west-stadium="s2-bowl">
-  <path aria-label="MLS GO Stadium rim" d={out+rim} fillRule="evenodd" fill="#e3d6c0" stroke={C.ink} strokeWidth="2"/>
-  <path aria-label="Stadium stands" d={rim+inner} fillRule="evenodd" fill="#c96b4b" stroke={C.ink} strokeWidth="1.2"/>
-  {[[0,-1],[0,1],[-1,0],[1,0]].map(([sx,sz],i)=><path key={i} d={sx?`M${x+sx*W.inner} ${z-N.inner+10}V${z+N.inner-10}`:`M${x-W.inner+10} ${z+sz*N.inner}H${x+W.inner-10}`} stroke={['#e8b730','#2f9a5a','#2f7fd0','#d04a3a'][i]/* N, S, W, E: the old map's stand colours */} strokeWidth="5"/>)}
-  <rect aria-label="Main Entrance" data-s2-map-gate="main" x={x+W.wall-3} y={z-S2B.gate} width="6" height={S2B.gate*2} rx="1.5" fill={C.yellow} stroke={C.ink} strokeWidth="1"/>
-  <rect aria-label="West Gate" data-s2-map-gate="west" x={x-W.wall-3} y={z-S2B.gate} width="6" height={S2B.gate*2} rx="1.5" fill={C.yellow} stroke={C.ink} strokeWidth="1"/>
-  {/* stadium-fix8: the four corner gates (stadium2/layout.ts gate-a..d: the middle facet of each corner, A north-east, B south-east,
-      C south-west, D north-west) as small ticks across the wall where the rounded corner turns 45 degrees */}
-  {([['A',1,-1],['B',1,1],['C',-1,1],['D',-1,-1]] as const).map(([id,sx,sz])=>{const R=34,k=Math.SQRT1_2,cx=x+sx*(W.wall-R+R*k),cz=z+sz*(N.wall-R+R*k);
-   return <path key={id} aria-label={'Gate '+id} data-s2-map-gate={'corner-'+id.toLowerCase()} d={`M${cx-sx*k*3} ${cz-sz*k*3}L${cx+sx*k*4} ${cz+sz*k*4}`} stroke={C.yellow} strokeWidth="4" strokeLinecap="round"/>;})}
- </g>;}
+/** stadium-fix13 (first-load JS): the switch-on map art (the new bowl, the shuttle line) is the lazy lib/town/stadium2/mapArt.tsx,
+ *  handed over on S2RT.map by stadium2Land.s2Enter; null with the switch off (nothing drawn, today's map). */
+export const s2Map=()=>{const L=(globalThis as {__fiStadium2Land?:import('@/lib/town/stadium2Gate').S2Land|null}).__fiStadium2Land;return L&&L.S2RT.map&&L;};
 /** Roads, Lily Pond Park, the stadium, the buildings as roofs and the striped pitches (after the rail line). */
 export const ComicMapTown=memo(function ComicMapTown({localMap,roads,buildings}:{localMap:boolean;roads:readonly Footprint[];buildings:readonly Footprint[]}){
  // one path per tone: wall rims (with the ink line), roofs inside them, an accent band along each front
@@ -156,10 +141,9 @@ export const ComicMapTown=memo(function ComicMapTown({localMap,roads,buildings}:
    {PARK_PATHS.map((pts,i)=><polyline key={'park-path'+i} data-park-path={i} points={pts} fill="none" stroke={C.paving} strokeWidth={TRAIL_WIDTH} strokeLinecap="round" strokeLinejoin="round"/>)}
    <path aria-label="Lily pond" data-park-pond="" d={POND} fill={C.pond} stroke={C.ink} strokeWidth="3.4" strokeLinejoin="round"/><path d={POND} fill={C.pond} stroke={C.foam} strokeWidth="1.6" strokeLinejoin="round"/>
    <rect aria-label="Plaza" x={STADIUM_PLAZA.minX} y={STADIUM_PLAZA.minZ} width={STADIUM_PLAZA.maxX-STADIUM_PLAZA.minX} height={STADIUM_PLAZA.maxZ-STADIUM_PLAZA.minZ} rx="4" fill={C.paving}/>
-   {PLAZA_ROAD&&<rect aria-label="Stadium Road" data-west-stadium="road" x={PLAZA_ROAD.minX-.5} y={PLAZA_ROAD.minZ} width={PLAZA_ROAD.maxX-PLAZA_ROAD.minX+.5} height={PLAZA_ROAD.maxZ-PLAZA_ROAD.minZ} fill={C.paving}/>}
   </g>
   <g aria-label="Stadium" data-west-stadium="bowl">
-   {STADIUM2?<S2Bowl/>:<>
+   {STADIUM2?s2Map()&&s2Map()!.S2RT.map!.s2MapBowl(P,C,PLAZA_ROAD):<>
    <rect x={P.x-P.bowlW/2+2} y={P.z-P.bowlL/2+2} width={P.bowlW-4} height={P.bowlL-4} rx="20" fill="#e3d6c0" stroke={C.ink} strokeWidth="2"/>
    {STANDS.flatMap(s=>standSpans(s).pieces.map(([a0,a1],i)=>{const r=standRect(s,s.inner,standBack(s),a0,a1);return <rect key={s.id+i} data-stadium-stand={s.id} x={r.x-r.w/2} y={r.z-r.d/2} width={r.w} height={r.d} rx="1.5" fill={s.team[0]} stroke={C.ink} strokeWidth="1.2"/>;}))}
    <rect aria-label="Stadium gate" x={STADIUM_GATE.x-3} y={STADIUM_GATE.z-STADIUM_GATE.halfWidth} width="6" height={STADIUM_GATE.halfWidth*2} rx="1.5" fill={C.yellow} stroke={C.ink} strokeWidth="1"/></>}

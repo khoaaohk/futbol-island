@@ -20,7 +20,7 @@ import {SHOP_DOOR} from '../shop/shopDoors';
 import {CORAL_CAY_ARRIVAL,HOSTEL,FARM,BEACH_COURT,CAY_SHORE} from './coralCay';
 import {CAFE_MAP} from './seasideCafe';
 import {SUMMIT_CENTER,SUMMIT_PITCH,SUMMIT_SHORE} from './summitIsle';
-import {STADIUM2,STADIUM,STADIUM_OLD,STADIUM_ARRIVAL,STADIUM_PLAZA,PLAZA_ROAD,PLAZA_AXIS_Z,PARK_POND,PLAZA_LABEL} from './westParkLayout';
+import {STADIUM,STADIUM_ARRIVAL,STADIUM_PLAZA,PLAZA_ROAD,PARK_POND,PLAZA_LABEL} from './westParkLayout';
 const S2M=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 import {EAST_PIER} from './eastPier';
 import {TRACK,TRAIN_STATIONS,trackAt,inTunnelS} from './trainTrack';
@@ -125,23 +125,22 @@ function specs(names:MapNames,comic:boolean):Spec[]{
  list.push({id:'market',text:'ROSA’S MARKET',short:'MARKET',style:'market',tier:1,fs:11,at:MARKET_STAND,anchor:MARKET_STAND,first:[-75,0]});
  list.push({id:'cafe',text:CAFE_MAP.label,short:'CAFÉ',style:'chip',tier:1,fs:10,at:{x:CAFE_MAP.labelX,z:CAFE_MAP.labelZ},alts:[[0,8],[14,0],[14,10],[-14,6],[0,-34],[20,-34],[30,14],[0,18],[-30,16],[-40,4],[-20,-36],[0,-46],[-36,-30],[-50,14],[-24,24],[10,26]]});
  list.push({id:'north-beach',text:names.northBeach,style:'sand',tier:1,fs:11,at:{x:names.northBeachEast?-20:80,z:-218},alts:[[0,-5],[30,0],[-30,0],[60,0],[-60,0],[30,-5],[-30,-5],[90,0],[-90,-5],[-90,0],[-120,0],[-120,-5],[-150,0],[-150,-4],[-180,0],[-180,-3],[-60,-5],[0,-8],[-45,-7],[-75,-6],[-105,-4]]});
- list.push({id:'west-beach',text:names.westBeach,style:'sand',tier:1,fs:comic?10:11,rot:true,at:{x:(S2M?-90.5/* lag_stadium2: the coast moved ~90.5 m west (stadium2Land.ts) */:0)+(comic?-322.5:-317),z:STADIUM_OLD.z},alts:[[0,60],[0,-70],[-3,0],[-3,60],[-3,-70],[0,100],[0,-110],[-3,100]]});
+ list.push({id:'west-beach',text:names.westBeach,style:'sand',tier:1,fs:comic?10:11,rot:true,at:{x:comic?-322.5:-317,z:STADIUM.z},alts:[[0,60],[0,-70],[-3,0],[-3,60],[-3,-70],[0,100],[0,-110],[-3,100]]});
  list.push({id:'park',text:names.park,style:comic?'ink':'dark',tier:1,fs:11,at:{x:PARK_POND.x,z:PARK_POND.z+PARK_POND.rz+10},alts:[[0,-PARK_POND.rz-10],[0,-2*PARK_POND.rz-20],[-40,-2*PARK_POND.rz-20],[46,-PARK_POND.rz-40],[0,-10],[60,-PARK_POND.rz-10]]});
  list.push({id:'jetty',text:names.jetty,style:'ink',tier:1,fs:11,at:{x:(P.wallX+P.cx)/2,z:P.z-P.flankHalf-7},alts:[[0,22],[20,22],[-10,0],[30,0],[40,22]]});
  list.push({id:'beach-soccer',text:'BEACH SOCCER',style:'ink',tier:1,fs:11,at:{x:BEACH_COURT.x,z:BEACH_COURT.z-BEACH_COURT.width/2-10},alts:[[0,BEACH_COURT.width+20],[0,-8],[20,0],[-20,0],[0,BEACH_COURT.width/2+10]]});
  // stations: tap targets, but a chip only when no other place already says the same name (the pin stays either way)
  const taken=new Set(list.map(l=>l.text.toUpperCase()));
- for(const s of STATION_PINS){/* stadium-fix8 (lag_stadium2): the West station moved to the stadium's West Gate and the beach beside it is labelled on its own (comic: Golden Goal Beach): its chip says WEST, as the NORTH and SOUTH stations' chips do, not a second beach name */const text=S2M&&s.id==='west'?'WEST':s.name.toUpperCase();if(taken.has(text))continue;list.push({id:'station-'+s.id,text,style:'station',tier:0,fs:10,at:s,anchor:s,first:S2M&&s.id==='west'?[-s.nx*20,-s.nz*20]/* stadium-fix8: its platform side is the new bowl (the chip sat on the stands): the beach side */:[s.nx*15,s.nz*15],glyph:comic});}
- // stadium-shuttle (lag_stadium2): the Stadium Shuttle's three stops (tier 2) and the line's own name as its key, beside the green line
- if(S2M)for(const p of [...S2M.SHUTTLE_MAP.pins,{id:'line',name:S2M.SHUTTLE_NAME,x:-82,z:-128}])if(!taken.has(p.name.toUpperCase())/* stadium-fix8: the Kick-about Sands stop sits on the beach labelled KICK-ABOUT SANDS: one label (the pin stays) */)list.push({id:'shuttle-'+p.id,text:p.id==='stadium'?'STADIUM STATION'/* stadium-fix8: the travel menu's name; plain STADIUM repeated the bowl's short label on small maps */:p.name.toUpperCase(),style:p.id==='line'?'ink':'station',tier:2,fs:p.id==='line'?9:10/* stadium-fix8: readable on every map size (map-layout's 8.9 px floor) */,at:p.id==='line'?p:{x:p.x-16,z:p.z},anchor:p.id==='line'?undefined:p,alts:[[0,-10],[0,10],[-10,0],[-20,-8],[-20,8]]});
+ for(const s of STATION_PINS){const text=s.name.toUpperCase();if(taken.has(text))continue;list.push({id:'station-'+s.id,text,style:'station',tier:0,fs:10,at:s,anchor:s,first:[s.nx*15,s.nz*15],glyph:comic});}
  // tier 2: small places, shown where there is room
- list.push({id:'plaza',text:names.plaza,style:'sand',tier:2,fs:10,at:{x:STADIUM2?STADIUM_PLAZA.maxX-12/* stadium-fix7: east of the shuttle corridor (its Stadium stop pin and label sat on the centre) */:(STADIUM_PLAZA.minX+STADIUM_PLAZA.maxX)/2,z:PLAZA_AXIS_Z/* stadium-plaza: the plaza's own centre line */},alts:[[0,-12],[0,12],[18,0],[-18,0],[18,12],[18,-12]]});
+ list.push({id:'plaza',text:names.plaza,style:'sand',tier:2,fs:10,at:{x:(STADIUM_PLAZA.minX+STADIUM_PLAZA.maxX)/2,z:STADIUM.z},alts:[[0,-12],[0,12],[18,0],[-18,0],[18,12],[18,-12]]});
  list.push({id:'hostel',text:'HOSTEL',style:'ink',tier:2,fs:11,at:{x:HOSTEL.x,z:HOSTEL.z-HOSTEL.d/2-10},alts:[[0,HOSTEL.d+20],[-30,10],[-34,0],[0,-8],[-30,22]]});
  list.push({id:'farm',text:'FARM',style:'ink',tier:2,fs:11,at:{x:(FARM.crops.x0+FARM.crops.x1)/2+12,z:-112},alts:[[0,-10],[12,0],[12,-10],[-14,0],[0,10],[-24,-10],[26,0],[26,-10],[26,8],[-30,8],[0,-16],[20,-16],[-20,14],[10,14]]});
  list.push({id:'zipline',text:'ZIPLINE',style:'ink',tier:2,fs:10,at:{x:ZIP_MAP.from.x-36,z:ZIP_MAP.from.z-15},alts:[[70,0],[0,30],[70,30],[-10,-14],[80,-14],[-20,40]]});
  if(names.northBeachEast)list.push({id:'north-beach-east',text:names.northBeachEast,style:'sand',tier:2,fs:10,at:{x:125,z:-218},alts:[[0,-5],[20,0],[-20,0],[30,-5],[45,0]]});
  if(names.cove)list.push({id:'cove',text:names.cove,style:'sand',tier:2,fs:10,at:{x:CAFE_MAP.x+4,z:CAFE_MAP.z+30},alts:[[0,8],[-20,4],[14,0],[-30,10],[20,10],[0,-52]]});
- for(const s of names.streets??[])list.push({id:'street-'+s.name.toLowerCase().replace(/[^a-z]+/g,'-'),text:s.name.toUpperCase(),style:'street',tier:2,fs:9,at:PLAZA_ROAD&&s.name==='Stadium Road'?{x:(PLAZA_ROAD.minX+PLAZA_ROAD.maxX)/2,z:PLAZA_AXIS_Z}/* stadium-plaza: named on its band, on the entrance axis */:{x:s.x,z:s.z},alts:[[0,-9],[0,9],[0,-18],[0,18],[16,0],[-16,0],[16,-9],[-16,9]]});
+ for(const s of names.streets??[])list.push({id:'street-'+s.name.toLowerCase().replace(/[^a-z]+/g,'-'),text:s.name.toUpperCase(),style:'street',tier:2,fs:9,at:{x:s.x,z:s.z},alts:[[0,-9],[0,9],[0,-18],[0,18],[16,0],[-16,0],[16,-9],[-16,9]]});
+ if(S2M)S2M.s2MapSpecs(S2M,list,STATION_PINS,STADIUM_PLAZA,PLAZA_ROAD!);/* stadium-fix13 (lag_stadium2): the switch-on label changes (stadium2Land.ts) */
  return list;
 }
 /** Label size at step k: chips and names grow with k (a little less on the smallest maps, to fit); a field name is already big. */
