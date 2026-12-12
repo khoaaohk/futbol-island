@@ -8,7 +8,7 @@
 import {s2Params,s2Corners,cornerSides,cornerXZ,cornerDU,cornerWallU,cornerAxis,cornerCutT,cornerDeltas,cornerRaster,inCornerCorridor,lowerRowTop,upperRowTop,type CornerQ} from './layout';
 import type {Part,Group,LabelPart,Collider} from './parts';
 
-const SEAT=['#d8cfbd','#cec4af'],CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',PAVING='#cfc3a8',RIB='#cdc6b5',
+const SEAT=['#d8cfbd','#cec4af'],SOFFIT_LIT='#ede6d6',LAMP='#fffbe8',/* stadium-open */CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',PAVING='#cfc3a8',RIB='#cdc6b5',
  CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
 const hash=(i:number)=>{let h=Math.imul(i^0x7f4a7c15,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 
@@ -81,11 +81,11 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   seg(all,uf,aisleH,aisleU,aisleH,0,1,PAVING);
   for(let i=aisleRows;i<U.rows;i++){const u0=uf+i*U.rowDepth,u1=u0+U.rowDepth,h=upperRowTop(i),hp=i===aisleRows?aisleH:upperRowTop(i-1),c=SEAT[i%2];
    seg(all,u0,hp,u0,h,-1,0,c,tall);seg(all,u0,h,u1,h,0,1,c,tall);}
-  const ub=Cd.upperBack;seg(all,ub,U.soffit,uf,U.soffit,0,-1,CONCRETE,tall);/* stadium-shape4: a light soffit over the corner passage's mouth (was the dark concrete) */
+  const ub=Cd.upperBack;seg(all,ub,U.soffit,uf,U.soffit,0,-1,SOFFIT_LIT,tall);/* stadium-open: lit (was CONCRETE) + a light strip round the corner along the concourse's middle */{const um=(lb+Cd.outerStart)/2;seg(all,um+.22,U.soffit-.03,um-.22,U.soffit-.03,0,-1,LAMP,tall);}/* stadium-shape4: a light soffit over the corner passage's mouth (was the dark concrete) */
   seg(all,ub,upperRowTop(U.rows-1),ub,top,-1,0,CONCRETE_D);
   // OUTER BLOCK: the ground ring's back wall (cut by the gate tunnel), the mid concourse's back wall, the top, the outer wall
   const os=Cd.outerStart;for(const ts of [left(gL),right(gR)])seg(ts,os,0,os,slab,-1,0,CONCRETE_D);
-  seg(all,os,mid,os,U.soffit,-1,0,CONCRETE_D);
+  seg(all,os,mid+1,os,U.soffit,-1,0,SOFFIT_LIT);seg(all,os,mid,os,mid+1,-1,0,'#244d49');/* stadium-open: the lit back wall + the ink dado (was CONCRETE_D to the soffit) */
   seg(all,os,top,wU,top,0,1,CONCRETE_D);/* stadium-fix9 (owner D): the rooftop slab, the outer wall and the rim's parapets are the shell ('outer'): never dropped */
   for(const ts of [left(gL),right(gR)])seg(ts,wU,0,wU,mid,1,0,CONCRETE_D);
   seg([gL,gR],wU,slab,wU,mid,1,0,CONCRETE_D);seg(all,wU,mid,wU,top,1,0,CONCRETE_D);

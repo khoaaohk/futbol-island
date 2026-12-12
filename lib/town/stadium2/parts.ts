@@ -25,7 +25,7 @@ export type Part=BoxPart|BeamPart|CardPart|MeshPart|OBoxPart;
 export const partTris=(p:Part)=>p.kind==='card'?2:p.kind==='mesh'?p.pos.length/9:12;
 export type Collider={x:number;z:number;w:number;d:number;id:string};
 
-const SEAT=['#d8cfbd','#cec4af'],CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',STEEL='#e9e4d6',FRAME='#244d49',SHUTTER='#a59c8b',SHUTTER_D='#8d8474',
+const SEAT=['#d8cfbd','#cec4af'],SOFFIT_LIT='#ede6d6',LAMP='#fffbe8',/* stadium-open: palette roles lit / lamp */CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',STEEL='#e9e4d6',FRAME='#244d49',SHUTTER='#a59c8b',SHUTTER_D='#8d8474',
  PAVING='#cfc3a8',STEP_TOP='#cfc3a8',STEP_RISE='#a89d86',PLATFORM='#b9ad8f',STORE_SIGN='#f4efe2',PARTNER='#efe7d2',CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
 /** stadium-shape: the floodlight masts stand outside the rounded corners (local +-x, +-z: = stadiumSeats.ts MASTS with the switch on,
  *  pinned by tests/stadium2-layout.cjs), and the big screen on the south rim (= stadiumSeats.ts SCREEN: z = `d`, its frame `lift` m over
@@ -124,7 +124,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    for(const [c0,c1] of vc)sq(s,'inner',PAVING,[[d0,c0,.06],[d0,c1,.06],[d1,c1,.06],[d1,c0,.06]],[0,0,1]);/* stadium-shape4: the passage floor is paved through the cut row ends (no island grass) */
    /* stadium-fix9 (owner C: "raw stepped stand ends"): every lower row closes its end at the corner seam
       (|a| = span): the corner's trench meets them there and their inside was seen from the passage (finished flat end, the seat colour) */
-   for(const e of [-1,1] as const)if(!vc.some(([c0,c1])=>e<0?c0<=-s.span+1e-6:c1>=s.span-1e-6))sq(s,'inner',SEAT[i%2],[[d0,e*s.span,.06],[d1,e*s.span,.06],[d1,e*s.span,lowerRowTop(i)],[d0,e*s.span,lowerRowTop(i)]],[0,e,0]);
+   for(const e of [-1,1] as const)if(!vc.some(([c0,c1])=>e<0?c0<=-s.span+1e-6:c1>=s.span-1e-6))sq(s,'inner',lowerRowTop(i)<=P.corner.vomCeil+1e-6?CONCRETE_D:SEAT[i%2],[[d0,e*s.span,.06],[d1,e*s.span,.06],[d1,e*s.span,lowerRowTop(i)],[d0,e*s.span,lowerRowTop(i)]],[0,e,0]);/* stadium-open (owner Dec 12, in a corner tunnel: "the walls blend in with the floor"): next to the pitch the corner passage's wall IS these row ends (the corner's cut line is clamped onto its end there): the WALL role, not the seat tan */
    for(const [a0,a1] of vc.length?spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])):run){row(s,'inner',SEAT[i%2],d0,d1,a0,a1,0,i?lowerRowTop(i-1):0,lowerRowTop(i));if(i===P.lower.rows-1)sq(s,'inner',SEAT[i%2],[[d1,a0,0],[d1,a1,0],[d1,a1,lowerRowTop(i)],[d1,a0,lowerRowTop(i)]],[1,0,0]);
     // S1b: the lower deck's crowd is the island's crowd blocks (stadiumCrowd.ts on the switched seat table); `lowerCards` keeps the cards
     if(opts.lowerCards)for(let a=a0+.6;a<a1-.3;a+=1.2){if(hash(++seq)>.3)continue;const p=s2World(s,d0+.45,a,lowerRowTop(i));
@@ -163,7 +163,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   if(RS){let prev=deckFrame(s).aisleH;for(const st of RS.steps){if(st.geo){const lo=prev,hi=st.h,{a0,a1}=RS;
     sq(s,'inner',STEP_TOP,[[st.d0,a0,hi],[st.d0,a1,hi],[st.d1,a1,hi],[st.d1,a0,hi]],[0,0,1]);sq(s,'inner',STEP_RISE,[[st.d0,a0,lo],[st.d0,a1,lo],[st.d0,a1,hi],[st.d0,a0,hi]],[-1,0,0]);
     if(st.d0>=RS.slotEnd-1e-6)for(const [a,e] of [[a0,-1],[a1,1]] as const){const rt=upperRowTop(Math.floor(st.d0-D.upperFront+1e-6));sq(s,'inner',STEP_RISE,[[st.d0,a,rt],[st.d1,a,rt],[st.d1,a,hi],[st.d0,a,hi]],[0,e,0]);}}prev=st.h;}}
-  if(RS)sq(s,T,CONCRETE_D,[[deckFrame(s).aisleBack,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a1,P.upper.soffit],[deckFrame(s).aisleBack,RS.a1,P.upper.soffit]],[0,0,-1]);/* stadium-fix9 (owner F): the soffit under the rim stair's slot (the mid concourse saw up through its open underside) */
+  if(RS)sq(s,T,SOFFIT_LIT,[[deckFrame(s).aisleBack,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a1,P.upper.soffit],[deckFrame(s).aisleBack,RS.a1,P.upper.soffit]],[0,0,-1]);/* stadium-fix9 (owner F): the soffit under the rim stair's slot (the mid concourse saw up through its open underside) */
   /* stadium-shape: the rim's finish (no roof any more): a cream cap on the rear wall over the upper deck's back row */
   for(const [a0,a1] of spans(-s.span,s.span,[...(RS?[[RS.a0,RS.a1] as [number,number]]:[]),...standAisles(s).upper]))box('outer',worldBox(s,D.outerStart-.15,D.outerStart+.35,a0,a1,P.outer.top,P.outer.top+P.outer.parapet),'#efe9dc');/* stadium-stands: + the upper aisles' stair heads *//* stadium-shape4: in 'outer' (never dropped with the tall mesh) *//* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
   box('outer',worldBox(s,s.wall,s.wall+.08,-s.span,s.span,outerTop+.2,outerTop+1.1),s.accent);// a team-colour band on the facade
@@ -173,13 +173,20 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    /* stadium-decks: on a deck side the two front rows are the cross aisle (deckParts) and the vomitories' slots are cut out of the rows over their stairs */
    const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?[...F.voms.flatMap(v=>d0<D.lowerBack-1e-6?[[v.la0,v.la1] as const]:d0<v.d1-1e-6?[[v.a0,v.a1] as const]:[]),...(RS&&d1<=RS.slotEnd+1e-6?[[RS.a0,RS.a1] as const]:[]),...(s2SkyboxRow(s,d1)?s2SkyboxCut(s):[])/* stadium-skybox: rows 3-7 over the terrace */]:[];/* stadium-shape2: + the rim stair's slot (rows 3-7) */
    const firstRow=!!F&&d0<F.aisleBack+1e-6;
-   if(!aisleRow)for(const [a0,a1] of spans(-s.span,s.span,slots)){row(s,T,SEAT[i%2],d0,d1,a0,a1,P.upper.soffit,firstRow?F!.aisleH:upperRowTop(i-1),upperRowTop(i));if(slots.length)sq(s,T,CONCRETE_D,[[d0,a0,P.upper.soffit],[d1,a0,P.upper.soffit],[d1,a1,P.upper.soffit],[d0,a1,P.upper.soffit]],[0,0,-1]);else soff0=Math.min(soff0,d0);}
+   if(!aisleRow)for(const [a0,a1] of spans(-s.span,s.span,slots)){row(s,T,SEAT[i%2],d0,d1,a0,a1,P.upper.soffit,firstRow?F!.aisleH:upperRowTop(i-1),upperRowTop(i));if(slots.length)sq(s,T,SOFFIT_LIT,[[d0,a0,P.upper.soffit],[d1,a0,P.upper.soffit],[d1,a1,P.upper.soffit],[d0,a1,P.upper.soffit]],[0,0,-1]);else soff0=Math.min(soff0,d0);}
    /* stadium-stands: the upper crowd cards moved onto the seat grid (standsParts.ts s2StandCards: never on a free seat beside an aisle) */}
   /* stadium-shape4: the vomitory slot's closing faces: the rows behind it (d1, soffit .. row 8's top) and the rows beside the treads (lowerBack, soffit .. row 5's top) */
   if(F)for(const v of F.voms){const r8=Math.round(v.d1-D.upperFront)-1,r5=Math.round(D.lowerBack-D.upperFront)-1,ta0=Math.min(v.af,v.at),ta1=Math.max(v.af,v.at);
    sq(s,T,CONCRETE_D,[[v.d1,v.a0,P.upper.soffit],[v.d1,v.a1,P.upper.soffit],[v.d1,v.a1,upperRowTop(r8)],[v.d1,v.a0,upperRowTop(r8)]],[-1,0,0]);
    sq(s,T,CONCRETE_D,[[D.lowerBack,ta0,P.upper.soffit],[D.lowerBack,ta1,P.upper.soffit],[D.lowerBack,ta1,upperRowTop(r5)],[D.lowerBack,ta0,upperRowTop(r5)]],[1,0,0]);}
-  if(soff0<D.upperBack)sq(s,T,CONCRETE_D,[[soff0,-s.span,P.upper.soffit],[D.upperBack,-s.span,P.upper.soffit],[D.upperBack,s.span,P.upper.soffit],[soff0,s.span,P.upper.soffit]],[0,0,-1]);
+  if(soff0<D.upperBack)sq(s,T,SOFFIT_LIT,[[soff0,-s.span,P.upper.soffit],[D.upperBack,-s.span,P.upper.soffit],[D.upperBack,s.span,P.upper.soffit],[soff0,s.span,P.upper.soffit]],[0,0,-1]);
+  /* stadium-open (owner Dec 12: "the ceiling is way too low. this should feel more open"): the mid concourse reads bright: a light strip
+     under the soffit across the concourse every bay (DRESS_RHYTHM 8 m; none over a vomitory's open slot), and its back wall lit with the
+     ground ring's ink dado (0-1 m). 2 triangles a strip, 4 a wall run; +0 draws (the side's tall / outer meshes) */
+  if(F){const y=P.upper.soffit-.03,mid=P.concourse.top,open=(a:number)=>F.voms.some(v=>a+.4>v.a0&&a-.4<v.a1);
+   for(let a=-s.span+4;a<=s.span-4+1e-6;a+=8)if(!open(a))sq(s,T,LAMP,[[D.lowerBack+.7,a-.22,y],[D.outerStart-.7,a-.22,y],[D.outerStart-.7,a+.22,y],[D.lowerBack+.7,a+.22,y]],[0,0,-1]);
+   for(const [a0,a1] of spans(-s.span,s.span,FS?[[FS.stair.a0,FS.stair.a1] as const]:[])){const d=D.outerStart-.03;
+    sq(s,'outer',SOFFIT_LIT,[[d,a0,mid+1],[d,a1,mid+1],[d,a1,P.upper.soffit],[d,a0,P.upper.soffit]],[-1,0,0]);sq(s,'outer',FRAME,[[d,a0,mid],[d,a1,mid],[d,a1,mid+1],[d,a0,mid+1]],[-1,0,0]);}}
   if(F)box('inner',worldBox(s,D.upperFront-.3,D.upperFront,-s.span,s.span,P.upper.soffit-.6,F.aisleH+P.decks.aisle.parapet),s.accent);// stadium-decks: the aisle's parapet (drawn with the walk: 'inner')
   else box(T,worldBox(s,D.upperFront-.3,D.upperFront,-s.span,s.span,P.upper.soffit-.6,P.upper.frontY+P.upper.parapet),s.accent);
   // stadium-shape: NO ROOF (owner Dec 11), no corner walls: the corner stands (corners.ts) close the bowl
