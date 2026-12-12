@@ -2,6 +2,7 @@
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
 import {s2CornerParts,s2CornerColliders} from './corners';
+import {S2C,S2C_WALK} from './palette';// merge-b: the walk-in floor + wall roles on the passages / hall stair foot
 import {concourseBayCuts,CONCOURSE_BAY} from './concourseData';// stadium-concourse: the machines' bay
 import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow} from './skybox';
 import {s2StandsParts,s2StandCards} from './standsParts';
@@ -101,7 +102,7 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
      two floating lines with no posts, a sliver on the floor at the foot): every stair is a finished BODY: a solid STRINGER on each open side
      (the wall role, a cream coping `lip` over the nosing line), one handrail on posts (every <= `postGap` m + an end post each end), and a
      foot that is a flat face (no 6 cm box edge). Treads and landing are unchanged (the walk / collider data are the same numbers). */
-  if(F.stairs){face(s,PAVING,[[S.d0,S.a0,.06],[S.d1,S.a0,.06],[S.d1,S.t0,.06],[S.d0,S.t0,.06]],[0,0,1]);
+  if(F.stairs){face(s,S2C_WALK.floor/* merge-b: the pale PAVING strip at the hall stair's foot is the ring's floor role */,[[S.d0,S.a0,.06],[S.d1,S.a0,.06],[S.d1,S.t0,.06],[S.d0,S.t0,.06]],[0,0,1]);
   /* the treads as faces (top + riser): their sides are behind the stringer / the outer block, their bottoms on the floor, their backs inside
      the next tread (a box per tread was 12 triangles, 8 of them never seen: they pay for the stringers and posts) */
   for(let k=1;k<=S.n;k++){const p0=S.t0+(k-1)*St.tread,p1=S.t0+k*St.tread;face(s,TREAD[k%2],[[S.d0,p0,St.rise*k],[S.d1,p0,St.rise*k],[S.d1,p1,St.rise*k],[S.d0,p1,St.rise*k]],[0,0,1],'deck');face(s,TREAD[k%2],[[S.d0,p0,St.rise*(k-1)],[S.d1,p0,St.rise*(k-1)],[S.d1,p0,St.rise*k],[S.d0,p0,St.rise*k]],[0,-1,0],'deck');}
@@ -185,7 +186,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   for(const p of s.passages){const wg=S2_TUNNEL.wing,D=sideDepths(s),n=4,top=(d:number)=>Math.min(P.concourse.top,wingTop(d-s.inner));
    for(const e of [-1,1] as const){const a=p.a+e*p.half,aw=a+e*wg;
     for(let k=0;k<n;k++){const da=s.inner+(D.lowerBack-s.inner)*k/n,db=s.inner+(D.lowerBack-s.inner)*(k+1)/n,ha=top(da),hb=top(db);
-     sq(s,'inner',CONCRETE_D,[[da,a,0],[db,a,0],[db,a,hb],[da,a,ha]],[0,-e,0]);sq(s,'inner',CONCRETE_D,[[da,aw,0],[db,aw,0],[db,aw,hb],[da,aw,ha]],[0,e,0]);
+     sq(s,'inner',S2C.wall/* merge-b: the passage face in the wall role */,[[da,a,0],[db,a,0],[db,a,hb],[da,a,ha]],[0,-e,0]);sq(s,'inner',CONCRETE_D,[[da,aw,0],[db,aw,0],[db,aw,hb],[da,aw,ha]],[0,e,0]);
      sq(s,'inner','#efe9dc',[[da,a,ha],[db,a,hb],[db,aw,hb],[da,aw,ha]],[0,0,1]);}
     const r0=lowerRowTop(0);sq(s,'inner',CONCRETE_D,[[s.inner,a,r0],[s.inner,aw,r0],[s.inner,aw,top(s.inner)],[s.inner,a,top(s.inner)]],[-1,0,0]);}}/* over row 0's riser (the same plane: not coplanar with it) */
   // MID CONCOURSE slab (base) over the ground concourse

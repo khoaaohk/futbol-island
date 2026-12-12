@@ -57,7 +57,7 @@ assert(best>R.RATTLE.ease+R.RATTLE.bogie,`a span longer than a car (${best})`);
  assert(/run\.rattleOf&&\(camView==='seat'\|\|camView==='inside'\|\|camView==='driver'\)/.test(ride),'camera shake: the views from inside the car only');
  assert.equal((run.match(/new T\.InstancedMesh\(/g)||[]).length,2,'no new instanced meshes');}
 // 3. the real trains
-(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'));
+(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'),globalThis.__fiStadium2Land?{search:'?lag_stadium2=1'}:undefined);/* merge-b: switch-on run (node -r s2pre): the world loads with the switch too, or the timetable (switch on) and the drawn trains (switch off) disagree by a lap */
  const scene=new T.Scene(),w=LW('lib/town/world.ts').buildTown(scene),run=w.trainRun;assert(run,'trains built');
  const cam=new T.PerspectiveCamera(50,1,1,500),player={x:0,y:-50,z:0};
  // find a moment train 0's car 0 is deep on the trestle at speed (timetable only)

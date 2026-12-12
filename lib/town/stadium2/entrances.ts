@@ -17,7 +17,7 @@
 // COST: ONE mesh on the bowl's own shared paint (the island's linked vertex-colour paint: 0 materials, 0 textures, 0 programs), +1 draw,
 // <= ENTRANCE_CAP triangles, no collider (everything is a skin <= 9 cm off a surface that already exists or lies on the floor), nothing
 // per frame (the night share is the shared uniform the island already writes). Pure geometry below; three.js only in buildEntrances.
-import {s2Params,s2Gates,s2Stores,sideById,sideDepths,s2Corners,cornerAxis,cornerDU,cornerXZ,type S2Gate} from './layout';
+import {s2Params,s2Gates,s2Stores,sideById,sideDepths,s2Corners,cornerAxis,cornerDU,cornerXZ,cornerTunnel,s2PassageMouths,type S2Gate} from './layout';
 import {s2RoleHex,type S2Role,type S2WalkRole} from './palette';
 import {concoursePlan} from './concourseData';
 
@@ -178,18 +178,27 @@ function ringSkin(quad:(gate:string,kind:EntranceKind,p:[number,number,number][]
  const {segs}=concoursePlan();for(const sg of segs){if(sg.wall!=='in')continue;const e0=sg.side?0:.12,e1=sg.side?0:1.8;
   const at=(a:number,o:number):[number,number,number]=>[sg.x0+sg.tx*a+sg.nx*o,Y+RING_FLOOR_Y,sg.z0+sg.tz*a+sg.nz*o];
   quad('ring','floor',[at(-e0,0),at(sg.len+e0,0),at(sg.len+e1,10.05),at(-e1,10.05)],fl,ff,up);}
- // the tunnels ring -> pitch (each corner's vomitory: half vomHalf, front row u 0 -> the lower deck's back line, the ring's inner wall)
- const uB=sideDepths(sideById('east')).lowerBack-sideById('east').inner,vh=P.corner.vomHalf,ceil=P.corner.vomCeil;
- for(const q of s2Corners()){const A=cornerAxis(q),at=(u:number)=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,A.tMid,dE,dN);return p;};
-  const a0=at(0),a1=at(uB),L=Math.hypot(a1.x-a0.x,a1.z-a0.z),ux=(a1.x-a0.x)/L,uz=(a1.z-a0.z)/L,cx=-uz,cz=ux,id='tunnel-'+q.id;
-  const V=(u:number,c:number,y:number):[number,number,number]=>[a0.x+ux*u+cx*c,Y+y,a0.z+uz*u+cz*c];
-  quad(id,'floor',[V(-.2,-vh+.02,RING_FLOOR_Y),V(-.2,vh-.02,RING_FLOOR_Y),V(L+.2,vh-.02,RING_FLOOR_Y),V(L+.2,-vh+.02,RING_FLOOR_Y)],fl,ff,up);
-  for(const sg of [-1,1]){const c=sg*(vh-.03),inw:[number,number,number]=[-cx*sg,0,-cz*sg];
+ /* merge-b: the tunnels ring -> pitch from stadium-corners' BOX (layout.ts cornerTunnel: the same W(o,s) frame corners.ts draws in). The
+    floor + walls themselves are now painted in the floor / wall roles by corners.ts (no overlay quad: no 5 mm z-fight); here the ink
+    skirting + cream line run the FULL length of both walls (the trench's wing walls from the stands' front + the tunnel to the ring) and
+    the ring-side portal's green jambs + head. */
+ const vc=P.corner.vomCeil;
+ for(const q of s2Corners()){const T=cornerTunnel(q),{A,half}=T,id='tunnel-'+q.id,fr=T.front,bk=T.back;
+  const V=(o:number,s:number,y:number):[number,number,number]=>{const p=T.W(o,s);return [p.x,Y+y,p.z];};
+  for(const e of [-1,1] as const){const o=e*(half-.03),sF=(e<0?fr[0]:fr[fr.length-1]).s,sB=(e<0?bk[0]:bk[bk.length-1]).s,inw:[number,number,number]=[-e*A.tx,0,-e*A.tz];
+   quad(id,'skirting',[V(o,sF,0),V(o,sB,0),V(o,sB,1),V(o,sF,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inw);
+   quad(id,'skirting',[V(o,sF,1),V(o,sB,1),V(o,sB,1.1),V(o,sF,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inw);
+   const oj=e*(half-.04);quad(id,'frame',[V(oj,sB+.6,0),V(oj,sB,0),V(oj,sB,vc-.03),V(oj,sB+.6,vc-.03)],['brand','brand','brand','brand'],[G,G,G,G],inw,GLOW_NIGHT,GLOW_FLAG);}
+  const sl=bk[0].s,sr=bk[bk.length-1].s;
+  quad(id,'frame',[V(-half,sl+.6,vc-.04),V(-half,sl,vc-.04),V(half,sr,vc-.04),V(half,sr+.6,vc-.04)],['brand','brand','brand','brand'],[G,G,G,G],[0,-1,0],GLOW_NIGHT,GLOW_FLAG);}
+ /* merge-b: the two straight passages (Main Entrance, West Gate) through the lower deck, pitch mouth -> the ground ring's line: the floor
+    role over the passage + the ink skirting + cream line on both wing walls (s2PassageMouths) */
+ for(const m of s2PassageMouths()){const a=m.centreLine.pitch,b=m.mouthRing,L=Math.hypot(b.x-a.x,b.z-a.z),ux=(b.x-a.x)/L,uz=(b.z-a.z)/L,cx=-uz,cz=ux,hw=m.width/2,id='passage-'+m.id;
+  const V=(u:number,c:number,y:number):[number,number,number]=>[a.x+ux*u+cx*c,Y+y,a.z+uz*u+cz*c];
+  quad(id,'floor',[V(0,-hw+.02,RING_FLOOR_Y),V(0,hw-.02,RING_FLOOR_Y),V(L,hw-.02,RING_FLOOR_Y),V(L,-hw+.02,RING_FLOOR_Y)],fl,ff,up);
+  for(const sg of [-1,1]){const c=sg*(hw-.03),inw:[number,number,number]=[-cx*sg,0,-cz*sg];
    quad(id,'skirting',[V(0,c,0),V(L,c,0),V(L,c,1),V(0,c,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inw);
-   quad(id,'skirting',[V(0,c,1),V(L,c,1),V(L,c,1.1),V(0,c,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inw);
-   // the ring-side portal: a green strip up each jamb (the tunnel wall's last 0.6 m at the ring) and one under the head
-   quad(id,'frame',[V(L-.6,sg*(vh-.04),0),V(L,sg*(vh-.04),0),V(L,sg*(vh-.04),ceil-.03),V(L-.6,sg*(vh-.04),ceil-.03)],['brand','brand','brand','brand'],[G,G,G,G],inw,GLOW_NIGHT,GLOW_FLAG);}
-  quad(id,'frame',[V(L-.6,-vh,ceil-.04),V(L,-vh,ceil-.04),V(L,vh,ceil-.04),V(L-.6,vh,ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],[0,-1,0],GLOW_NIGHT,GLOW_FLAG);}
+   quad(id,'skirting',[V(0,c,1),V(L,c,1),V(L,c,1.1),V(0,c,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inw);}}
 }
 
 /** parts.ts's corner-gate posts + floating header (mount.ts drops them; entrances.ts builds the frame to the opening's top). */

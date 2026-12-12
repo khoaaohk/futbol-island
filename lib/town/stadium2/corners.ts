@@ -7,7 +7,11 @@
 // vomitory through its lower deck (the rows up to `vomCeil` cut, the rows above bridging it). Colliders: layout.ts `cornerRaster`.
 import {s2Params,s2Corners,cornerSides,cornerXZ,cornerDU,cornerWallU,cornerAxis,cornerCutT,cornerDeltas,cornerRaster,inCornerCorridor,lowerRowTop,upperRowTop,cornerTunnel,standU,wingTop,S2_TUNNEL,type CornerQ} from './layout';
 import type {Part,Group,LabelPart,Collider} from './parts';
+import {S2C,S2C_WALK} from './palette';
 
+/* merge-b (owner Dec 12: corner tunnel "walls blend in with the floor"): the trench + tunnel floor in the walk-in floor role, the tunnel + wing walls
+   in the wall role (were RIB #cdc6b5 on CONCRETE_D #bdb39d: a lighter tan floor between near-tan walls = the "tan wedge" before each pitch tunnel) */
+const TUN_FLOOR=S2C_WALK.floor,TUN_WALL=S2C.wall;
 const TRIM='#efe9dc',SEAT=['#d8cfbd','#cec4af'],SOFFIT_LIT='#ede6d6',LAMP='#fffbe8',/* stadium-open */CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',PAVING='#cfc3a8',RIB='#cdc6b5',
  CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
 const hash=(i:number)=>{let h=Math.imul(i^0x7f4a7c15,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
@@ -165,7 +169,7 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
  const UP:V3=[0,1,0],DOWN:V3=[0,-1,0],TO_PITCH:V3=[-A.nx,0,-A.nz],TO_RING:V3=[A.nx,0,A.nz],TAN:V3=[A.tx,0,A.tz],NTAN:V3=[-A.tx,0,-A.tz];
  const sM=T.sM,dl=T.lintelD,top=T.lintelTop,ceil=K.vomCeil,fy=.06;
  // the TRENCH floor: the stands' front line (exact, through the corner ring's facet vertices) to the mouth's chord
- {const f:number[]=[];for(let k=0;k+1<T.front.length;k++){const a=T.front[k],b=T.front[k+1];face(f,[V(a.o,a.s,fy),V(b.o,b.s,fy),V(b.o,sM(b.o),fy),V(a.o,sM(a.o),fy)],UP);}piece('trench-'+q.id+'-floor',RIB,f);}
+ {const f:number[]=[];for(let k=0;k+1<T.front.length;k++){const a=T.front[k],b=T.front[k+1];face(f,[V(a.o,a.s,fy),V(b.o,b.s,fy),V(b.o,sM(b.o),fy),V(a.o,sM(a.o),fy)],UP);}piece('trench-'+q.id+'-floor',TUN_FLOOR,f);}
  // the TUNNEL box: floor + ceiling strips (the chord -> the ground ring's faceted line), the two walls, the two lintels
  {const f:number[]=[],c:number[]=[],bL=T.back[0],bR=T.back[T.back.length-1],sBc=(o:number)=>bL.s+(bR.s-bL.s)*(o+half)/(2*half);
   /* the ring end is the CHORD between the two walls' ends on the ground ring's line (the ring-side lintel is flat: the passage's fixed
@@ -173,9 +177,9 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
      pocket between the chord and the facets */
   for(let k=0;k+1<T.back.length;k++){const a=T.back[k],b=T.back[k+1];face(f,[V(a.o,sM(a.o),fy),V(b.o,sM(b.o),fy),V(b.o,b.s,fy),V(a.o,a.s,fy)],UP);}
   face(c,[V(-half,sM(-half),ceil),V(half,sM(half),ceil),V(half,bR.s,ceil),V(-half,bL.s,ceil)],DOWN);
-  piece('tunnel-'+q.id+'-floor',RIB,f);piece('tunnel-'+q.id+'-ceil',CONCRETE_D,c);
-  {const w:number[]=[];face(w,[V(-half,sM(-half),0),V(-half,bL.s,0),V(-half,bL.s,ceil),V(-half,sM(-half),ceil)],TAN);piece('tunnel-'+q.id+'-wall-l',CONCRETE_D,w);}
-  {const w:number[]=[];face(w,[V(half,sM(half),0),V(half,bR.s,0),V(half,bR.s,ceil),V(half,sM(half),ceil)],NTAN);piece('tunnel-'+q.id+'-wall-r',CONCRETE_D,w);}
+  piece('tunnel-'+q.id+'-floor',TUN_FLOOR,f);piece('tunnel-'+q.id+'-ceil',CONCRETE_D,c);
+  {const w:number[]=[];face(w,[V(-half,sM(-half),0),V(-half,bL.s,0),V(-half,bL.s,ceil),V(-half,sM(-half),ceil)],TAN);piece('tunnel-'+q.id+'-wall-l',TUN_WALL,w);}
+  {const w:number[]=[];face(w,[V(half,sM(half),0),V(half,bR.s,0),V(half,bR.s,ceil),V(half,sM(half),ceil)],NTAN);piece('tunnel-'+q.id+'-wall-r',TUN_WALL,w);}
   // the ring-side lintel (vomCeil -> the slab's underside, facing the ground ring) + the slab's underside over the chord's pocket
   {const w:number[]=[];face(w,[V(-half,bL.s,ceil),V(half,bR.s,ceil),V(half,bR.s,slab),V(-half,bL.s,slab)],TO_RING);
    const pk:number[]=[];for(let k=0;k+1<T.back.length;k++){const a=T.back[k],b=T.back[k+1];face(pk,[V(a.o,sBc(a.o),slab),V(b.o,sBc(b.o),slab),V(b.o,b.s,slab),V(a.o,a.s,slab)],DOWN);}
@@ -194,7 +198,7 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
   for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1],ha=ht(a),hb=k+2===S.length?top:ht(b);
    face(w,[V(o,a,0),V(o,b,0),V(o,b,hb),V(o,a,ha)],IN);face(w,[V(ow,a,0),V(ow,b,0),V(ow,b,hb),V(ow,a,ha)],OUT);face(cp,[V(o,a,ha),V(o,b,hb),V(ow,b,hb),V(ow,a,ha)],UP);}
   const h0=ht(S[0]);face(w,[V(o,S[0],0),V(ow,S[0],0),V(ow,S[0],h0),V(o,S[0],h0)],TO_PITCH);
-  piece('wing-'+q.id+(e<0?'-l':'-r'),CONCRETE_D,w);piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
+  piece('wing-'+q.id+(e<0?'-l':'-r'),TUN_WALL,w);piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
  // the gate's name on the lintel, facing the pitch (on the chord's own normal: the lintel is ~10 deg off square)
  {const g=P.gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);if(g){const a=W(-half,sM(-half)),b=W(half,sM(half)),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);let nx=dz/l,nz=-dx/l;
   if(nx*TO_PITCH[0]+nz*TO_PITCH[2]<0){nx=-nx;nz=-nz;}const m=W(0,sM(0));labels.push({kind:'label',text:g.name,x:m.x+nx*.04,y:B+(ceil+top)/2,z:m.z+nz*.04,w:4.4,h:.66,yaw:Math.atan2(nx,nz)});}}

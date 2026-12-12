@@ -38,7 +38,7 @@ function sideRow(s:S2Side,upper:boolean,row:number,runs:[number,number][],dRoot:
   for(let off=0;off<8;off++)for(const k of off?[k0-off,k0+off]:[k0]){if(k<0||k>=n)continue;const sa=start+k*SEAT_PITCH;
    const wx=s.axis==='x'?C.x+dRoot*s.out:C.x+sa,wz=s.axis==='x'?C.z+sa:C.z+dRoot*s.out,d=Math.hypot(wx-x,wz-z);if(d>=best.d)continue;
    const carded=upper?cardOn(seatKey(sideIx(s),true,row,Math.round(sa*10)+2048),k,n,CARD_SHARE.upper):lowerCarded(s,row,k,n,sa);if(carded)continue;
-   if(!upper&&lowerRowTop(row)<=P.corner.vomCeil+1e-6){const H=standAt(wx,wz,lowerRowTop(row));if(!H||H.kind==='hole')continue;}
+   if(!upper&&lowerRowTop(row)<=P.corner.vomCeil+1e-6){const H=standAt(wx,wz,lowerRowTop(row));if(!H||H.kind==='hole'||H.kind==='wall')continue;}
    const id=upper?`${s.id}:U${row}:${Math.round(sa*10)}`:`${s.id}:${row}:${Math.round(sa*10)}`;if(occ?.has(id))continue;
    best.d=d;best.s=seat(id,s.id,upper?100+row:row,wx,wz,P.baseY+h,yaw);}}}
 /** Seats of a corner row (its seat ring). */
@@ -65,7 +65,7 @@ export function s2NearestSeat(x:number,z:number,height:number,occ?:ReadonlySet<s
  return s2NearestSeat0(x,z,height,occ,R,best,P,lh,prompt);}
 function s2NearestSeat0(x:number,z:number,_height:number,occ:ReadonlySet<string>|undefined,_R:number,best:Best,P:ReturnType<typeof s2Params>,lh:number,prompt:boolean):Seat|null{
  if(Math.abs(lh-P.outer.top)<.3){for(const r of rimSeats()){const d=Math.hypot(r.x-x,r.z-z);if(d<best.d&&!occ?.has(r.id)){best.d=d;best.s=seat(r.id,r.stand,200,r.x,r.z,P.baseY+P.outer.top,r.yaw);}}}
- else{const H=standAt(x,z,lh);if(!H||!H.in||H.row<0||H.kind==='hole'||H.kind==='ground')return keep(null,x,z,occ,prompt);
+ else{const H=standAt(x,z,lh);if(!H||!H.in||H.row<0||H.kind==='hole'||H.kind==='wall'||H.kind==='ground')return keep(null,x,z,occ,prompt);
   const upper=H.layer==='upper',row=H.row,h=upper?upperRowTop(row):lowerRowTop(row);if(Math.abs(lh-h)>.5)return keep(null,x,z,occ,prompt);
   if(upper&&row<upperFirstRow())return keep(null,x,z,occ,prompt);
   if(H.side){const s=H.side,D=sideDepths(s),dRoot=upper?D.upperFront+row*P.upper.rowDepth+SEAT_ROOT:s.inner+row*P.lower.rowDepth+SEAT_ROOT;
@@ -115,7 +115,7 @@ function underSoffit(x:number,y:number,z:number,seatY:number){const P=s2Params()
 export function s2EachSeat(fn:(x:number,z:number,yaw:number,h:number,carded:boolean,kind:'lower'|'upper'|'corner'|'rim',row:number)=>void){const P=s2Params(),C=P.centre,f0=upperFirstRow();
  for(const s of P.sides){const D=sideDepths(s),yaw=Math.atan2(-(s.axis==='x'?s.out:0),-(s.axis==='z'?s.out:0)),W=(d:number,a:number)=>s.axis==='x'?[C.x+d*s.out,C.z+a]:[C.x+a,C.z+d*s.out];
   for(let i=0;i<P.lower.rows;i++)for(const [a0,a1] of lowerRuns(s)){const {n,start}=spanSeats(a0,a1);for(let k=0;k<n;k++){const sa=start+k*SEAT_PITCH,[x,z]=W(s.inner+i*P.lower.rowDepth+SEAT_ROOT,sa);
-   if(lowerRowTop(i)<=P.corner.vomCeil+1e-6){const H=standAt(x,z,lowerRowTop(i));if(!H||H.kind==='hole')continue;}fn(x,z,yaw,lowerRowTop(i),lowerCarded(s,i,k,n,sa),'lower',i);}}
+   if(lowerRowTop(i)<=P.corner.vomCeil+1e-6){const H=standAt(x,z,lowerRowTop(i));if(!H||H.kind==='hole'||H.kind==='wall')continue;}fn(x,z,yaw,lowerRowTop(i),lowerCarded(s,i,k,n,sa),'lower',i);}}
   for(let j=f0;j<P.upper.rows;j++)for(const [a0,a1] of upperRuns(s,j)){const {n,start}=spanSeats(a0,a1);for(let k=0;k<n;k++){const sa=start+k*SEAT_PITCH,[x,z]=W(D.upperFront+j*P.upper.rowDepth+SEAT_ROOT,sa);
    fn(x,z,yaw,upperRowTop(j),cardOn(seatKey(sideIx(s),true,j,Math.round(sa*10)+2048),k,n,CARD_SHARE.upper),'upper',j);}}}
  for(const q of s2Corners()){const ci=cornerIx(q);for(const upper of [false,true])for(let j=upper?f0:0;j<(upper?P.upper.rows:P.lower.rows);j++){const r=cornerRow(q,upper,j);

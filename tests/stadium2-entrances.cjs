@@ -49,7 +49,10 @@ ok('palette roles only (every corner colour is an S2C role, or the walk-in floor
 ok('the walk-in rule inside: the ring floor + the four ring -> pitch tunnels in the floor role, clearly darker / cooler than the wall; ink skirting on both tunnel walls; a green ring-side portal',()=>{
  const wall=lum(lin(PAL.S2C.wall))*PAL.s2Light(0,3,P.outer.top,'box'),floor=lum(lin(PAL.S2C_WALK.floor));console.log(`     floor ${(floor/wall*100).toFixed(0)} % of the lit wall (baked, mid height)`);assert.ok(floor<=wall*.7,'floor vs wall');
  assert.ok(Q.filter(q=>q.gate==='ring'&&q.kind==='floor').length>=20,'ring floor');
- for(const c of ['ne','se','sw','nw']){const k=Q.filter(q=>q.gate==='tunnel-'+c);for(const want of ['floor','skirting','frame'])assert.ok(k.some(q=>q.kind===want),c+' '+want);}});
+ for(const c of ['ne','se','sw','nw']){const k=Q.filter(q=>q.gate==='tunnel-'+c);for(const want of ['skirting','frame'])assert.ok(k.some(q=>q.kind===want),c+' '+want);}
+ /* merge-b: the tunnel + trench FLOOR is corners.ts's own piece now painted in the floor role (no overlay: no 5 mm z-fight); walls in the wall role */
+ const CS=fs.readFileSync(path.join(base,'lib/town/stadium2/corners.ts'),'utf8');assert.match(CS,/TUN_FLOOR=S2C_WALK\.floor,TUN_WALL=S2C\.wall/);for(const id of ['trench','tunnel'])assert.match(CS,new RegExp("piece\\('"+id+"-'\\+q\\.id\\+'-floor',TUN_FLOOR"));
+ for(const id of ['main','gate-w'])for(const want of ['floor','skirting'])assert.ok(Q.some(q=>q.gate==='passage-'+id&&q.kind===want),'passage '+id+' '+want);});
 ok('corner gate frames: posts floor -> header, header top == the opening top (the tunnel ceiling) +- 2 cm, no floating 4.4 m header left',()=>{
  const slab=P.concourse.top-P.concourse.thick;for(const m of mouths.filter(m=>m.rank===2)){const ys=Q.filter(q=>q.gate===m.id&&q.kind==='gateframe').flatMap(q=>q.p.map(v=>v[1]-P.baseY));
   assert.ok(Math.abs(Math.max(...ys)-slab)<=.02,m.id+' header top '+Math.max(...ys)+' vs opening '+slab);assert.ok(Math.min(...ys)<=.001,m.id+' posts reach the floor');

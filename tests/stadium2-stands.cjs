@@ -32,11 +32,11 @@ function expect(u,aisle,layer){if(layer==='lower'){if(u<0)return aisle&&u>=-ST.l
 
 // 1. the field follows the layout
 function fieldSweep(label){let k=0,rnd=1;const R=()=>(rnd=(rnd*16807)%2147483647)/2147483647;
- for(const s of L.s2Params().sides)for(let i=0;i<120;i++){const u=R()*13.9+.05,a=(R()*2-1)*(s.span-1),p=wp(s,u,a),H=W.standAt(p.x,p.z,1);if(!H||H.kind==='hole')continue;
+ for(const s of L.s2Params().sides)for(let i=0;i<120;i++){const u=R()*13.9+.05,a=(R()*2-1)*(s.span-1),p=wp(s,u,a),H=W.standAt(p.x,p.z,1);if(!H||H.kind==='hole'||H.kind==='wall')continue;/* merge-b: a wing wall's thickness is solid */
   const aisle=L.standAisles(s).lower.some(([a0,a1])=>a>a0&&a<a1);assert.ok(Math.abs(H.h-expect(u,aisle,'lower'))<1e-6,label+' lower '+s.id+' u '+u.toFixed(2)+' a '+a.toFixed(2)+': '+H.h+' vs '+expect(u,aisle,'lower'));k++;
-  const u2=ab+R()*12.9+.05,p2=wp(s,u2,a),H2=W.standAt(p2.x,p2.z,20);if(H2&&H2.kind!=='hole'){const ai=L.standAisles(s).upper.some(([a0,a1])=>a>a0&&a<a1);assert.ok(Math.abs(H2.h-expect(u2,ai,'upper'))<1e-6,label+' upper '+s.id);k++;}}
+  const u2=ab+R()*12.9+.05,p2=wp(s,u2,a),H2=W.standAt(p2.x,p2.z,20);if(H2&&H2.kind!=='hole'&&H2.kind!=='wall'){const ai=L.standAisles(s).upper.some(([a0,a1])=>a>a0&&a<a1);assert.ok(Math.abs(H2.h-expect(u2,ai,'upper'))<1e-6,label+' upper '+s.id);k++;}}
  for(const q of L.s2Corners())for(let i=0;i<120;i++){const t=R(),u=R()*13.9+.05,[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,t,dE,dN),H=W.standAt(p.x,p.z,1);
-  if(H&&H.kind!=='hole'){assert.equal(H.q.id,q.id);assert.ok(Math.abs(H.u-u)<.06,label+' corner ring u '+H.u+' vs '+u);/* layout cornerRing: ~2-5 cm near a facet joint */if(Math.abs(u-Math.round(u))>.07)assert.ok(Math.abs(H.h-expect(u,false,'lower'))<1e-6,label+' corner lower '+q.id+' u '+u.toFixed(2));k++;}
+  if(H&&H.kind!=='hole'&&H.kind!=='wall'){assert.equal(H.q.id,q.id);assert.ok(Math.abs(H.u-u)<.06,label+' corner ring u '+H.u+' vs '+u);/* layout cornerRing: ~2-5 cm near a facet joint */if(Math.abs(u-Math.round(u))>.07)assert.ok(Math.abs(H.h-expect(u,false,'lower'))<1e-6,label+' corner lower '+q.id+' u '+u.toFixed(2));k++;}
   const u2=ab+R()*12.9+.05,[e2,n2]=L.cornerDU(q,u2),p2=L.cornerXZ(q,t,e2,n2),H2=W.standAt(p2.x,p2.z,20);if(H2&&Math.abs(u2-uf-Math.round(u2-uf))>.07&&Math.abs(u2-ab)>.07&&Math.abs((u2-uf)%.5)>.07&&Math.abs((u2-uf)%.5-.5)>.07){assert.ok(Math.abs(H2.h-expect(u2,L.inCornerAisle(q,p2.x,p2.z),'upper'))<1e-6,label+' corner upper '+q.id+' u '+u2.toFixed(2));k++;}}
  return k;}
 ok('the field = the layout (rows, steps, corners; 1,900+ points) and it follows a changed corner (spans + vomitory) after s2Configure',()=>{
