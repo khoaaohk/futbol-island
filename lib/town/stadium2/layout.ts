@@ -384,3 +384,14 @@ export function s2PresenceParts(){const out:{id:string;x:number;z:number;top:num
  *  pocket (tests/stadium2-walk.cjs). world.ts applies it at the bridge step when the new bowl is mounted. */
 export const s2BridgeDropped=(x:number,z:number)=>inS2Allowed(x,z)||Math.abs(x-STADIUM_OLD.x)<STADIUM_OLD.bowlW/2+6&&Math.abs(z-STADIUM_OLD.z)<STADIUM_OLD.bowlL/2+6;
 export const s2Bridges=<R extends readonly [number,number,number,number]>(rows:readonly R[]):readonly R[]=>rows.filter(b=>!s2BridgeDropped(b[0],b[1]));
+
+/** stadium-shape3 (owner Dec 11: "the roof top will be updated later with greenery and gardens"): the rooftop's planting zones, DATA ONLY
+ *  (unused today: no plants). Per straight side (local side frame: d from the centre, a along) and per corner (ring u from the front row):
+ *  the INNER strip along the inner parapet is the walkway, kept clear >= 4 m wide; the OUTER strip up to the facade parapet is the
+ *  reserved "garden zone". The walk surface, parapets and rim stairs (s2Decks) stay independent of any later decoration; a garden must
+ *  keep clear of the rim stairs (a = stairA +- stairW / 2 + 1 on E / W) and the screen's footprint on the south rim. */
+export function s2RooftopZones(){const K=P.outer,WALK=4.5,out:{id:string;kind:'side'|'corner';walk:{d0:number;d1:number};garden:{d0:number;d1:number};a0?:number;a1?:number;keepOut?:{a0:number;a1:number}[]}[]=[];
+ for(const s of P.sides){const D=sideDepths(s),d0=D.outerStart+.35,d1=s.wall-.3;
+  out.push({id:s.id,kind:'side',walk:{d0,d1:d0+WALK},garden:{d0:d0+WALK,d1},a0:-s.span,a1:s.span,keepOut:s.id==='east'||s.id==='west'?[{a0:K.stairA-K.stairW/2-1,a1:K.stairA+K.stairW/2+1}]:[]});}
+ const Cd=cornerDeltas();for(const q of s2Corners()){const u0=Cd.outerStart+.35;out.push({id:q.id,kind:'corner',walk:{d0:u0,d1:u0+WALK},garden:{d0:u0+WALK,d1:cornerWallU(q)-.3}});}
+ return out;}
