@@ -61,8 +61,12 @@ for(const q of corners){const A=L.cornerAxis(q),at=u=>{const [e,n]=L.cornerDU(q,
 for(const s of P.sides){const D=L.sideDepths(s),w=(d,a)=>L.s2World(s,d,a,0),along=(()=>{const a=w(0,0),b=w(0,1);return [b.x-a.x,b.z-a.z];})();
  for(const p of s.passages){for(const [d,y1] of [[s.wall,p.h],[s.inner,40],[D.lowerBack+.05,P.lower.rows*P.lower.rise]]){const c=w(d,p.a);vq.push({c:[c.x,0,c.z],u:along,hw:p.half,y0:B-1,y1:B+y1,id:p.id+'@'+d});}
   hq.push({y:B+P.lower.rows*P.lower.rise,inside:(x,z)=>{const dd=(s.axis==='x'?x-C0.x:z-C0.z)*s.out,aa=s.axis==='x'?z-C0.z:x-C0.x;return dd>=s.inner-1&&dd<=D.upperFront&&Math.abs(aa-p.a)<=p.half;},id:p.id+'-trench'});}
- const F=L.deckFrame(s);if(F.stairs){const c=w(D.lowerBack-.15,0);vq.push({c:[c.x,0,c.z],u:along,hw:s.span,y0:B+P.concourse.top,y1:B+P.upper.soffit,id:s.id+'-mid-pitchside'});
+ const F=L.deckFrame(s);{const c=w(D.lowerBack-.15,0);vq.push({c:[c.x,0,c.z],u:along,hw:s.span,y0:B+P.concourse.top,y1:B+P.upper.soffit,id:s.id+'-mid-pitchside'});}/* stadium-fix12: the mid concourse's open pitch side (the balcony under the upper deck's overhang) on ALL four sides (the corridor camera now runs the whole ring; it was declared on the stair sides only) */
+ if(F.stairs){
   for(const v of F.voms){hq.push({y:B+P.upper.soffit,inside:(x,z)=>{const dd=(s.axis==='x'?x-C0.x:z-C0.z)*s.out,aa=s.axis==='x'?z-C0.z:x-C0.x;return dd>=D.lowerBack-.3&&dd<=v.d1&&aa>=v.a0&&aa<=v.a1||dd>=F.aisleBack&&dd<D.lowerBack&&aa>=v.la0&&aa<=v.la1;},id:s.id+'-vom'});}}}
+/* stadium-fix12: and round the corners (the mid ring's pitch side at the lower deck's back line, as facets every 0.05 of t) */
+{const Cd0=L.cornerDeltas();for(const q of L.s2Corners()){const [a,b]=L.cornerDU(q,Cd0.lowerBack-.15);let prev=null;for(let t=0;t<=1.0001;t+=.05){const p=L.cornerXZ(q,t,a,b);
+ if(prev){const dx=p.x-prev.x,dz=p.z-prev.z,l=Math.hypot(dx,dz);vq.push({c:[(p.x+prev.x)/2,0,(p.z+prev.z)/2],u:[dx/l,dz/l],hw:l/2+.05,y0:B+P.concourse.top,y1:B+P.upper.soffit,id:q.id+'-mid-pitchside'});}prev=p;}}}
 const gates=L.s2Gates();for(const g of gates){vq.push({c:[g.x,0,g.z],u:[g.alongX,g.alongZ],hw:g.width/2+.5,y0:B-1,y1:B+8,id:g.id+'-mouth'});}
 /** the t at which the ray first crosses a declared opening (Infinity: none) */
 function opening(o,d,tmax){let best=Infinity;for(const Q of vq){const n=[-Q.u[1],Q.u[0]],den=d[0]*n[0]+d[2]*n[1];if(Math.abs(den)<1e-9)continue;const t=((Q.c[0]-o[0])*n[0]+(Q.c[2]-o[2])*n[1])/den;if(t<0||t>tmax||t>=best)continue;
