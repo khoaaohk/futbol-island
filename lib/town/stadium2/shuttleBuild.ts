@@ -160,6 +160,10 @@ function build(t:ShuttleTools):ShuttleStats{
   for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,P2=(t2:number,v:number)=>{const x=L.from[0]+ux*t2+nx*v,zz=L.from[1]+uz*t2+nz*v;return [x,g(x,zz)+.03,zz];};o.quad(P2(a,-hw),P2(b,-hw),P2(b,hw),P2(a,hw),[L.from[0],-50,L.from[1]]);}
   /* merge-a: one rect per 4 m piece (the paved footprint: no decal / tuft on it; a diagonal link's one bounding box cleared 10 x 34 m of lawn) */
   for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,ax=L.from[0]+ux*a,az=L.from[1]+uz*a,bx=L.from[0]+ux*b,bz=L.from[1]+uz*b;t.surfaceAreas.push({kind:'path',x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+Math.abs(nx)*L.width,d:Math.abs(bz-az)+Math.abs(nz)*L.width});}
+  /* merge-a: where a link meets a raised platform's back (Kick-about Sands halt, 0.55 m), one 0.7 m step at half its height across the
+     link's width (a drawn box + a walk surface): the climb is two easy rises (the island's step rule is 0.35 m), not one 0.55 m kerb */
+  if(L.step){const a=len-1,b=len-.3,cx=L.from[0]+ux*(a+b)/2,cz=L.from[1]+uz*(a+b)/2,g0=g(cx,cz),h=L.step/2;soup(C.platform,L.to[1]).box(cx,g0+h/2,cz,ux,uz,(b-a)/2,hw,h/2);
+   surface(cx,cz,Math.abs(ux)*(b-a)+Math.abs(nx)*L.width,Math.abs(uz)*(b-a)+Math.abs(nz)*L.width,g0+h);}
   sign(L.sign[0],L.sign[1],L.face[0],L.face[1],['STADIUM','SHUTTLE'],L.to[1]);}
  /** A name board on two legs facing (fx, fz) (a unit vector from the board toward its reader): dark board, cream letters, a green band. */
  function sign(x:number,z:number,fx:number,fz:number,lines:string[],cz:number){const y0=g(x,z),bw=2.6,bh=.4+lines.length*.36,yb=y0+2.0,rx=fz,rz=-fx/* the reader's right */,o=soup(C.board,cz);
