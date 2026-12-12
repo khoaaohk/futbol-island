@@ -76,7 +76,7 @@ const rails=L.s2Decks().rails,rb=r=>({x:r.x,z:r.z,w:r.w,d:r.d,y0:r.floor-.2,y1:r
 function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/30,p={...start},vel={x:0,z:0},tun={x:0,z:0};travel.reset(p.x,p.z,B+h0);
  const ofs=aspect<1?[16,23,33]:[18,23,30];let knownHid=0,cam=null,look=null,prevD=null,maxJerk=0,stick=null,grip=0,face=0,prevOut=null,holdTurn=0,hidT=0,maxHid=0,maxJump=0,frames=0,inside=[],outFrame=0,wrongArrow=0,arrowS=0,reversals=0,maxTurn=0;
  const kinds={},trace=[],jumps=[];
- for(const [i,l] of legs.entries()){let f=0,stuck=0,last={...p};
+ let prevLeg=null;for(const [i,l] of legs.entries()){let f=0,stuck=0,last={...p};{const ux=l.x-p.x,uz=l.z-p.z,ul=Math.hypot(ux,uz)||1;if(prevLeg&&(ux*prevLeg.x+uz*prevLeg.z)/ul<.5)grip=0;prevLeg={x:ux/ul,z:uz/ul};}/* stadium-fix10: a waypoint that turns the route > 60 deg = the thumb re-aims at once (the last leg's held stick carried the walker 2 m past the tunnel mouth into the pitch boards' end: leg 32) */
   for(;f<30*120;f++){const dx=l.x-p.x,dz=l.z-p.z,dist=Math.hypot(dx,dz);if(dist<.6)break;
    const floor=travel.state.height,st=v.state;
    // the stick: the player's view frame (the inside camera's heading once it is in, else the island's)
@@ -107,6 +107,7 @@ function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/3
     const yv=Math.abs((to[0]*up[0]+to[1]*up[1]+to[2]*up[2])/zf),xh=Math.abs((to[0]*r[0]+to[2]*r[2])/zf);if(zf<=0||yv>tv||xh>th){outFrame++;if(OUTS.length<400)OUTS.push([label,i,p.x.toFixed(1),p.z.toFixed(1),(fl-B).toFixed(1),NAME[s.kind],s.w.toFixed(2),(zf<=0?'behind':yv>tv?'v':'h')]);}
     // the "you are hidden" arrow (the deck rails in world.walls, 18 m reach) over a player the drawn pieces do NOT hide
     if(!hid&&s.w>=1&&Math.hypot(c[0]-p.x,c[2]-p.z)<40){arrowS++;const hh=rails.some(q=>q.top>fl+.7&&hitBox(p.x,fl+.7,p.z,c[0],c[1],c[2],rb(q))),hd=rails.some(q=>q.top>fl+1.55&&hitBox(p.x,fl+1.55,p.z,c[0],c[1],c[2],rb(q)));if(hh&&hd){wrongArrow++;if(ARR.length<400)ARR.push([label,i,p.x.toFixed(1),p.z.toFixed(1),(fl-B).toFixed(1),NAME[s.kind],rails.filter(q=>q.top>fl+1.55&&hitBox(p.x,fl+1.55,p.z,c[0],c[1],c[2],rb(q))).map(q=>q.id).join('|')]);}}}
+   if(process.env.TRACE_LEG&&String(i)===process.env.TRACE_LEG&&f%6===0)console.log('trace',label,i,f,p.x.toFixed(2),p.z.toFixed(2),NAME[s.kind],(key=>key)(s.key),s.w.toFixed(2),'yaw',(s.yaw*180/Math.PI).toFixed(0),'stick',stick.sx.toFixed(2),stick.sy.toFixed(2),'out',ox.toFixed(2),oz.toFixed(2));
    if(f%30===29){stuck=Math.hypot(p.x-last.x,p.z-last.z)<.3?stuck+1:0;last={...p};assert.ok(stuck<3,label+' leg '+i+': stuck at '+p.x.toFixed(1)+','+p.z.toFixed(1)+' h '+(travel.state.height-B).toFixed(2));}}
   assert.ok(f<30*120,label+' leg '+i+': never arrived ('+p.x.toFixed(1)+','+p.z.toFixed(1)+')');
   if(l.h!==undefined)assert.ok(Math.abs(travel.state.height-B-l.h)<.06,label+' leg '+i+': floor '+(travel.state.height-B).toFixed(2)+', expected '+l.h);}

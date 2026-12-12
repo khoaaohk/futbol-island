@@ -184,13 +184,14 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    else if(farSaved){camera.far=farSaved;farSaved=0;camera.updateProjectionMatrix();}
    // Portrait phones (phase 3b): the FOV opens to PORTRAIT_FOV with the ease and comes back with it (restored exactly at 0).
    const portrait=camera.aspect<1;
-   if(m.blend>0&&portrait){if(!fovSaved)fovSaved=camera.fov;const k0=m.blend*m.blend*(3-2*m.blend),f=fovSaved+(PORTRAIT_FOV-fovSaved)*k0;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix();}}
+   if(m.blend>0&&m.seat)view??=seatView(m.seat,portrait);const s2v=!!(view as {s2?:boolean}|null)?.s2;/* stadium-fix10: the new bowl's seats carry their own portrait lens + look (stadium2/standsSeats.ts) */
+   if(m.blend>0&&portrait){if(!fovSaved)fovSaved=camera.fov;const k0=m.blend*m.blend*(3-2*m.blend),f=fovSaved+((s2v?((view as {fovP?:number}).fovP??PORTRAIT_FOV):PORTRAIT_FOV)-fovSaved)*k0;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix();}}
    else if(fovSaved){camera.fov=fovSaved;fovSaved=0;camera.updateProjectionMatrix();}
    if(m.blend<=0||!m.seat)return;view??=seatView(m.seat,portrait);// portrait phone: the raised view (stadiumSeats SEAT_VIEW)
    const k=m.blend*m.blend*(3-2*m.blend);
    // Watching a match: the look point eases toward the ball (smooth, two multiplies a frame); otherwise the seat's pitch point.
    // Portrait: the framed look (portraitLook keeps the centre spot and the big screen in frame).
-   if(portrait)portraitLook(view,m.seat,live?ball:null,camera.aspect,want);else{followLook(view,live?ball:null,want);want.y=view.ly;}
+   if(portrait&&!s2v)portraitLook(view,m.seat,live?ball:null,camera.aspect,want);else if(portrait){followLook(view,live?ball:null,want);want.y=view.ly;}else{followLook(view,live?ball:null,want);want.y=view.ly;}
    if(!looking){look.x=want.x;look.y=want.y;look.z=want.z;looking=true;}else{const f=1-Math.exp(-FOLLOW_RATE*Math.min(dt,.1));look.x+=(want.x-look.x)*f;look.y+=(want.y-look.y)*f;look.z+=(want.z-look.z)*f;}
    camP.set(view.x,view.y,view.z);cam.position.copy(camP);cam.lookAt(v.set(look.x,look.y,look.z));camQ.copy(cam.quaternion);
    camera.position.lerp(camP,k);camera.quaternion.slerp(camQ,k);
