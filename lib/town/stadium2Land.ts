@@ -27,6 +27,8 @@ export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl 
   *  Town that starts before the chunk lands still gets them (Town used to ask `mod?.s2Stores` once at start: null = no shops for the page). */
  /** stadium-stands: the walkable stands (stadium2/standsWalk.ts: floor, move check, sky landing) for rooftopTravel.ts, and the seat table
   *  (stadium2/standsSeats.ts: every seat of both decks, the corners and the rooftop benches) for stadiumSeats.ts nearestSeat / seatView */
+ /** stadium-ball: the player's ball at the bowl (stadium2/ballSurface.ts s2BallEnv): Town hands its ball environment over once a frame. */
+ ball?:typeof import('./stadium2/ballSurface').s2BallEnv|null;
  walk?:{f:(x:number,z:number,from?:number)=>number;c:(fx:number,fz:number,p:{x:number;z:number},v:{x:number;z:number},h:number,mode:string,surface:(x:number,z:number,from?:number)=>number)=>void;land:(x:number,z:number,from?:number)=>boolean|null;cost:()=>number}|null;
  seats?:{near:(x:number,z:number,height:number,occupied?:ReadonlySet<string>,reach?:number)=>import('./stadiumSeats').Seat|null;view:(seat:import('./stadiumSeats').Seat,raised:boolean)=>{x:number;y:number;z:number;lx:number;ly:number;lz:number}|null}|null;
  /** stadium-fix13: the switch-on map art (stadium2/mapArt.tsx), fetched by s2Enter; read by IslandMapComic / TrainMapMarks. */
