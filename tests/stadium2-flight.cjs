@@ -77,7 +77,8 @@ ok(maxH<Math.max(F.base+F.screen.top,MT)+F.clear+2,'never soars: max feet '+maxH
   ['south (36 m from the screen axis)',C.x-36,C.z+mid(F.ns.outerStart,F.ns.wall)],...[[1,1],[-1,-1]].map(([sx,sz])=>{const q=L.s2Corners().find(c=>c.sx===sx&&c.sz===sz),A=L.cornerAxis(q),u=mid(F.ew.outerStart-F.ew.inner,L.cornerWallU(q)),[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,sx>0?.3:.7,dE,dN);return ['corner '+q.id,p.x,p.z];})];
  const land=(x,z)=>{const lift=SI.createSummitFlightLift();let base=40,h=40,lo=Infinity;for(let t=0;t<12;t+=DT){base=Math.max(rimY,base-3*DT);h=base+lift.update(x,z,0,0,base,DT,base);if(t>6)lo=Math.min(lo,h);}return {h,lo};};
  for(const [id,x,z] of spots){const r=land(x,z);if(process.env.DBG)console.log('DBG',id,(x-C.x).toFixed(1),(z-C.z).toFixed(1),S2F.s2FlightNeed(x,z).toFixed(2));ok(Math.abs(r.h-rimY)<.15&&r.lo>rimY-.05,'rim landing '+id+': feet '+r.h.toFixed(2)+' on the rim '+rimY.toFixed(2));n++;}
- const rows=land(C.x+mid(F.ew.upperFront,F.ew.outerStart),C.z);ok(rows.h>rimY+2,'over the upper rows the hold stays above the rim ('+rows.h.toFixed(1)+')');n++;}
+ const rows=land(C.x+mid(F.ew.upperFront,F.ew.outerStart),C.z+20)/* off the east mast */;/* stadium-stands: the upper rows are a landing surface now (owner: "land on these stands"): the hold lets a flyer down onto the row (row - 8) */
+ {const rx=C.x+mid(F.ew.upperFront,F.ew.outerStart),need=S2F.s2FlightNeed(rx,C.z+20);void rows;ok(need<rimY-5&&need>=P.baseY+L.upperRowTop(3)-8.5,'over the upper rows the hold lets a flyer down onto the row (need '+need.toFixed(1)+')');}n++;}
 {/* stadium-shape3 (owner Dec 11: "when inside the stadium, make sure to disable flying"): the hold over the open bowl never lets a flyer
    down into it; on foot inside = no flying; the rim, the forecourt and outside every gate = flying; a landing asked over the bowl goes to the rim */
  const C={x:WP.STADIUM.x,z:WP.STADIUM.z},top=F.base+F.outerTop+F.clear,rimY=F.base+F.outerTop;let low=Infinity;
@@ -95,7 +96,9 @@ ok(maxH<Math.max(F.base+F.screen.top,MT)+F.clear+2,'never soars: max feet '+maxH
  for(const g of L.s2Gates())out.push([g.x+g.outX*3,g.z+g.outZ*3,P2.baseY]);const fc=L.s2Forecourt();out.push([(fc.minX+fc.maxX)/2+10,(fc.minZ+fc.maxZ)/2,fc.y]);
  ok(rim.every(([x,z,y])=>!nf(x,z,y))&&out.every(([x,z,y])=>!nf(x,z,y)),'flying allowed on the rim (4 sides), outside every gate and on the forecourt');
  const la=[[C.x,C.z],[C.x+30,C.z-40],[C.x-50,C.z+20],[C.x+10,C.z+60],[C.x-45,C.z-80]].map(([x,z])=>S2F.s2LandAt(x,z));
- ok(la.every(r=>r&&S2F.s2WalkSurfaceAt(r.x,r.z)&&S2F.s2FlightNeed(r.x,r.z)<=rimY-7),'cannot land on the pitch / pitch-side walk / rows: a landing asked there goes to the nearest landable surface (rim or aisle): '+JSON.stringify(la.map(r=>r&&[+r.x.toFixed(1),+r.z.toFixed(1),S2F.s2WalkSurfaceAt(r.x,r.z).kind])));
+ /* stadium-stands (owner Dec 11: "user should also be able to land on these stands"): a seat row is a surface now (the stands' provider): a
+    landing asked over a row lands on that row's middle; over the pitch / pitch-side walk it still goes to the nearest rim / aisle */
+ ok(la.every(r=>{const sf=r&&S2F.s2WalkSurfaceAt(r.x,r.z);return sf&&(sf.kind==='row'||S2F.s2FlightNeed(r.x,r.z)<=rimY-7);}),'a landing asked over the bowl goes to the row under the flyer, else to the nearest landable surface (rim or aisle): '+JSON.stringify(la.map(r=>r&&[+r.x.toFixed(1),+r.z.toFixed(1),S2F.s2WalkSurfaceAt(r.x,r.z).kind])));
  ok(S2F.s2LandAt(C.x+200,C.z)===null&&rim.every(([x,z])=>{const r=S2F.s2LandAt(x,z);return r&&r.x===x&&r.z===z;}),'no redirect outside the bowl; on the rim a landing stays where it was asked');
  /* the rim WHOLE flat width, all the way round (4 sides + 4 corners, inner edge / middle / outer edge): parachute = Town's landing (landAt -> the
     walk data's top floor there) and jetpack (the lift, sinking at 3 m/s): the feet end at the rim's height, never inside / on the ground */
@@ -110,7 +113,8 @@ ok(maxH<Math.max(F.base+F.screen.top,MT)+F.clear+2,'never soars: max feet '+maxH
  for(const q of L.s2Corners()){const u=L.cornerDeltas().upperFront+1.5,[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,.5,dE,dN);aisle.push([q.id,p.x,p.z]);}
  const aisleH=P2.baseY+L.upperRowTop(0);ok(aisle.every(([,x,z])=>{const r=S2F.s2LandAt(x,z);return r&&r.x===x&&Math.abs(floorAt(x,z)-aisleH)<.01&&S2F.s2WalkSurfaceAt(x,z).kind==='aisle';}),'lands on the upper aisle (4 sides + 4 corners): the landing stays there, on its floor');
  /* the pitch and the pitch-side walk: never a surface; a landing asked there goes up to the aisle / rim */
- const pitchPts=[[0,0],[30,48],[-30,-48],[36,0],[0,54],[-38.5,52],[38.5,-55]];ok(pitchPts.every(([x,z])=>!S2F.s2WalkSurfaceAt(C.x+x,C.z+z)&&floorAt(S2F.s2LandAt(C.x+x,C.z+z).x,S2F.s2LandAt(C.x+x,C.z+z).z)>=aisleH-.01),'cannot land on the pitch or the pitch-side walk');
+ const pitchPts=[[0,0],[30,48],[-30,-48],[36,0],[0,54],[-38.5,52],[38.5,-55]];/* stadium-stands: the nearest landable surface may now be a seat row (the owner's "land on these stands") */
+ ok(pitchPts.every(([x,z])=>{if(S2F.s2WalkSurfaceAt(C.x+x,C.z+z))return false;const r=S2F.s2LandAt(C.x+x,C.z+z),sf=r&&S2F.s2WalkSurfaceAt(r.x,r.z);return !!sf&&(sf.kind==='row'||floorAt(r.x,r.z)>=aisleH-.01);}),'cannot land on the pitch or the pitch-side walk (a landing there goes to the nearest row / aisle / rim)');
  /* the registry: another module's surface joins the hook (and can be removed) */
  const off=S2F.s2RegisterSurface((x,z)=>Math.abs(x-C.x-44)<1&&Math.abs(z-C.z)<1?{h:P2.baseY+2,kind:'row'}:null);const got=S2F.s2WalkSurfaceAt(C.x+44,C.z);off();
  ok(got&&got.kind==='row'&&!S2F.s2WalkSurfaceAt(C.x+44,C.z)&&S2F.s2LandAt(C.x+44,C.z).x!==C.x+44,'s2RegisterSurface: a registered provider is read by the hook (a stand row lands), and removed again');}

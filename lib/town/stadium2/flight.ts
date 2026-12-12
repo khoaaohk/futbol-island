@@ -8,6 +8,7 @@ const FLIGHT_BODY={r:.6,h:1.8} as const;
 import {addFlightTall} from '../summitIsle';
 import {s2Corners,cornerOf,cornerRing,cornerXZ,cornerDU,cornerWallU,inS2Bowl,s2Params,sideById,sideDepths,deckFrame,s2RoofMasts,upperRowTop,S2_ROOF_MAST} from './layout';
 import {S2_SCREEN} from './parts';
+import {s2StandsLandAt,s2SurfaceAt} from './standsWalk';
 // stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). stadium-shape (Dec 11, owner: "i don't
 // think we need the roofs"): the roofs are gone, so (1) the jetpack lift (summitIsle.ts addFlightTall) holds the feet S2_FLIGHT.clear m over
 // the RIM (the outer block's top, 0.9 m over the upper deck's back row) above the stands and eases down a cone over the whole open bowl
@@ -50,7 +51,9 @@ const aisleSurface:S2SurfaceProvider=(x,z)=>{const P=s2Params(),I=S2_FLIGHT.land
  const L=sideLocal(x,z);if(L){const D=sideDepths(L.s);return L.d>=D.upperFront+.3+I-.25&&L.d<=D.upperFront+dep-.2-I+.25?{h,kind:'aisle'}:null;}
  const q=cornerOf(x,z);if(!q)return null;const e=sideById('east'),uf=sideDepths(e).upperFront-e.inner,u=cornerRing(q,x,z).u;
  return u>=uf+.3+I-.25&&u<=uf+dep-.2-I+.25?{h,kind:'aisle'}:null;};
-providers.push(rimSurface,aisleSurface);
+/* stadium-stands: the seat rows (standsWalk.ts: the analytic field's top surface, rows only: not the aisle steps, never under the upper deck) */
+const standsSurface:S2SurfaceProvider=(x,z)=>{const r=s2SurfaceAt(x,z);return r&&r.kind==='row'?{h:r.y,kind:'row'}:null;};
+providers.push(rimSurface,aisleSurface,standsSurface);
 /** The feet height the flight holds at (x, z) over the new bowl (-Infinity off its footprint). */
 export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z),m=FLIGHT_BODY.r+2;
  const top=F.base+F.outerTop+F.clear,ox=Math.max(0,dx-F.ew.wall-m),oz=Math.max(0,dz-F.ns.wall-m),o=Math.hypot(ox,oz);
@@ -112,12 +115,14 @@ export function s2Ceiling(x:number,z:number,was:number){if(was>S2_SOFFIT+.05)ret
  *  (Town: the tunnel's no-fly rule, its greyed ride badge and note). Hysteresis 1 m either side of the wall line (the gates' lines): in at
  *  1 m inside, out at 1 m outside. The rim (feet over rim - 0.5 m) is outside the rule: landing on it and taking off from it stay allowed. */
 let noFlyIn=false;
-export function s2NoFly(x:number,z:number,y:number){const F=S2_FLIGHT;if(y>F.base+F.outerTop-.5){noFlyIn=false;return false;}
+export function s2NoFly(x:number,z:number,y:number){const F=S2_FLIGHT;if(y>F.base+F.outerTop-(noFlyIn?.5:1.05)){noFlyIn=false;return false;}/* stadium-stands: hysteresis over the stair heads' top two steps (in below rim - 1.05, out above rim - 0.5) */
  noFlyIn=inS2Bowl(x,z,noFlyIn?-1:1);return noFlyIn;}
 /** stadium-shape4: where a landing asked at (x, z) over the new bowl goes: the point itself when s2WalkSurfaceAt has a surface there (the rim
  *  anywhere on its flat width, the aisle, a registered row); otherwise (the pitch, the pitch-side walk, the rows, covered spans, the rim's
  *  stair shafts / screen / mast bases) the NEAREST point that has one (rings of 1 m, 32 directions). null = not over the bowl. */
-export function s2LandAt(x:number,z:number):{x:number;z:number}|null{if(!inS2Bowl(x,z,0))return null;if(s2WalkSurfaceAt(x,z))return {x,z};
+export function s2LandAt(x:number,z:number):{x:number;z:number}|null{if(!inS2Bowl(x,z,0))return null;
+ {const r=s2StandsLandAt(x,z);if(r)return r;}/* stadium-stands: over a seat row: that row's middle (the walker's whole footprint on one row) */
+ if(s2WalkSurfaceAt(x,z))return {x,z};
  for(let r=1;r<=100;r+=1)for(let k=0;k<32;k++){const a=k/32*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(inS2Bowl(px,pz,0)&&s2WalkSurfaceAt(px,pz))return {x:px,z:pz};}
  return null;}
 let installed=false;

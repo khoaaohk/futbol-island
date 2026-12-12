@@ -31,8 +31,14 @@ import {STADIUM2} from '../westParkLayout';
 import {S2_STADIUM,S2_ARRIVAL} from '../stadium2Land';
 import {setLastSpotGuard} from '../lastSpot';
 import {installStadium2Flight} from './flight';
+import {S2RT} from '../stadium2Land';
+import {S2_STANDS_WALK} from './standsWalk';
+import {S2_STANDS_SEATS} from './standsSeats';
+/** stadium-stands: the walkable stands + the seat table go live with the mounted bowl (first-frame readers: rooftopTravel.ts, stadiumSeats.ts). */
+export function installStands(){S2RT.walk=S2_STANDS_WALK;S2RT.seats=S2_STANDS_SEATS;}
 import {STADIUM_NIGHT} from '../stadiumNight';
 import {parkStadium2Cast} from './cast';
+import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
 import {installInteriorView} from './interiorView';
@@ -210,7 +216,7 @@ export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{con
 export const S2_PREP_RADIUS=300;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
  if(typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount()};// headless probes (switch on only)
- return {view:m.view,prepAsk:(why:string)=>{all=why;},
+ return {view:m.view,/* stadium-skybox: the VIP armchairs = the sit system's seats with the switch on (stadiumSeats.ts nearestSeat) */seat:s2SkyboxSeat,prepAsk:(why:string)=>{all=why;},
   prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>{const cx=S2_STADIUM.x,cz=S2_STADIUM.z;/* stadium-merge2: the centre is ours (Town passes none: first-frame JS) */const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
    if(!all&&Math.hypot(px-cx,pz-cz)>=S2_PREP_RADIUS)return;const why=all??'near',R=r as T.WebGLRenderer,C=c as T.Camera,S=sc as T.Scene;
    if(all==='map'){while(!m.prepareStep(R,C,S)){/* all now, behind the travel pill */}all=null;}else m.prepareStep(R,C,S);/* stadium-join: the land's train approach ('land-outside') is paced: one step a frame until done */const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}};}
@@ -272,7 +278,7 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
   if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
  let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(v*S2_TURF_NIGHT);};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();};
- viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();parkStadium2Cast();
+ viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
  // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
  const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;
