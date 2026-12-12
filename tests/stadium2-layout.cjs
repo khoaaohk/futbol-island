@@ -16,9 +16,9 @@ ok('the contract (stadium2Land.ts v1): centre (-287.5, -53.5), 165 x 205 m, pitc
 ok('one height convention: baseY is added once (s2World / worldBox), local heights come out at baseY + h',()=>{
  for(const s of P.sides){assert.ok(near(L.s2World(s,10,3,0).y,P.baseY));assert.ok(near(L.s2World(s,10,3,7.5).y,P.baseY+7.5));
   const b=L.worldBox(s,1,2,3,4,0,5);assert.ok(near(b.y0,P.baseY)&&near(b.y1,P.baseY+5));}});
-ok('the plan\'s heights (section 3): lower back row 7.0, concourse 7.5, upper front 10.5 -> back 21.7; stadium-shape: NO roof, the rim (outer block top) 22.6 = 0.9 m over the back row',()=>{
- assert.ok(near(L.lowerRowTop(P.lower.rows-1),7));assert.equal(P.concourse.top,7.5);assert.equal(P.upper.frontY,10.5);assert.ok(near(L.upperRowTop(P.upper.rows-1),21.7));
- assert.equal(P.roof,undefined,'no roof');assert.equal(P.outer.top,22.6);assert.ok(near(P.outer.top-L.upperRowTop(P.upper.rows-1),.9),'a 0.9 m rear wall over the back row');assert.equal(P.upper.overhang,6);assert.equal(P.concourse.width,6);
+ok('the plan\'s heights (section 3): lower back row 7.0, concourse 7.5, upper front 14 -> back 25.2 (stadium-open: +3.5, was 10.5 -> 21.7, soffit 13.5 = 6 m clear over the mid concourse); stadium-shape: NO roof, the rim (outer block top) 26.1 (was 22.6) = 0.9 m over the back row',()=>{
+ assert.ok(near(L.lowerRowTop(P.lower.rows-1),7));assert.equal(P.concourse.top,7.5);assert.equal(P.upper.frontY,14);assert.ok(near(L.upperRowTop(P.upper.rows-1),25.2));assert.ok(near(P.upper.soffit-P.concourse.top,6),'6 m clear over the mid concourse');
+ assert.equal(P.roof,undefined,'no roof');assert.equal(P.outer.top,26.1);assert.ok(near(P.outer.top-L.upperRowTop(P.upper.rows-1),.9),'a 0.9 m rear wall over the back row');assert.equal(P.upper.overhang,6);assert.equal(P.concourse.width,6);
  for(const s of P.sides){const D=L.sideDepths(s);assert.ok(near(D.upperFront,D.lowerBack-6),'the upper deck hangs 6 m over the lower deck ('+s.id+')');assert.ok(D.outerStart<s.wall-10,'an outer block behind the decks ('+s.id+')');}});
 ok('the six ways in (world, pinned): stadium-shape: Gates A-D in the corner stands\' middle facets (tunnel mouths, moved in from the old open-corner walls), the Main Entrance (east) and Gate W (the West station, contract); openings 10 / 12 / 10 m',()=>{
  const g=Object.fromEntries(L.s2Gates().map(q=>[q.id,q]));

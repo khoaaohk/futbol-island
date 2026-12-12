@@ -38,11 +38,14 @@ export const S2_PARAMS={
  lower:{rows:14,rowDepth:1,rise:.5},
  /** mid concourse: 6 m wide, floor 7.5 m (a slab over the ground concourse) */
  concourse:{width:6,top:7.5,thick:.5},
- /** upper deck: front row 10.5 m, 16 rows at 0.7 m (back row 21.7 m), hanging `overhang` m out over the lower deck's back rows */
- upper:{rows:16,rowDepth:1,rise:.7,frontY:10.5,soffit:10,overhang:6,parapet:1.1},
+ /** upper deck: front row 14 m, 16 rows at 0.7 m (back row 25.2 m), hanging `overhang` m out over the lower deck's back rows.
+  *  stadium-open (owner Dec 12, riding the mid concourse: "the ceiling is way too low. this should feel more open"): the whole upper deck
+  *  starts 3.5 m higher (was front 10.5 / soffit 10 / back 21.7 / rim 22.6): the mid concourse has 6.0 m clear under the soffit (was 2.5)
+  *  and the pitch-side opening between the parapet and the deck's front edge is 4.3 m tall (was 0.8); everything above follows */
+ upper:{rows:16,rowDepth:1,rise:.7,frontY:14,soffit:13.5,overhang:6,parapet:1.1},
  /** the outer block (back of the stands, the facade) = the bowl's rim: stadium-shape (owner Dec 11: "i don't think we need the roofs")
   *  took the roofs off; its top is the highest part of the bowl, 0.9 m over the upper deck's back row (the rear wall) */
- outer:{top:22.6,
+ outer:{top:26.1,
   /** stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium"): the top is a ROOFTOP WALK round the whole
    *  bowl (outerStart .. wall, straight + corners): a landable canopy at `top`, parapets on both edges `parapet` m high (the rear wall's
    *  cream cap inside, the facade's coping outside), and a stair down to the upper cross aisle on each deck side at `stairA` (rimStair) */
@@ -113,7 +116,10 @@ export const S2_PARAMS={
   /* stadium-shape4 (owner Dec 11, on the bike: "unable to go all the way around"): the vomitory stair no longer stands across the mid
      concourse: it runs ALONG it against the pitch parapet (`width` m from the slab's front edge, rising away from the middle of the side),
      its top landing (`landing` m) bridges back to the upper aisle; the concourse keeps 6.8 m clear behind it */
-  vom:{at:[-30,30] as readonly number[],width:3,treads:15,tread:.35,landing:3},aisle:{depth:3,parapet:1},rail:{t:.2,h:1.1,below:.6},
+  /* stadium-open: the aisle is 3.5 m higher (7.2 m over the concourse): 28 treads (0.257 m rise, 0.33 m going) + a 2.6 m landing = 11.84 m
+     along the parapet, placed between the lower deck's aisle heads and the upper deck's radial aisles on both sides (was 15 x 0.35 + 3 at
+     +-30): the negative one rises from a -22.5 to -34.3, the positive one from 25.75 to 37.6 */
+  vom:{at:[-28.42,31.67] as readonly number[],width:3,treads:28,tread:.33,landing:2.6},aisle:{depth:3,parapet:1},rail:{t:.2,h:1.1,below:.6},
   spots:[{side:'east',a:12,npc:'stadium-coach-mireille'},{side:'east',a:-12,npc:'stadium-coach-nkechi'},{side:'east',a:42,npc:'stadium-coach-gustavo'}] as readonly {side:SideId;a:number;npc:string}[],
   budget:{tris:5000,draws:0}},
  /** stadium-stands (Dec 11 2026; owner: "user should also be able to land on these stands and move around them. be able to sit and watch
@@ -373,7 +379,10 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
    rails.push({...rect(s,s.wall-R.t,s.wall,-s.span,s.span,id+'-rim-outer'),...rimBand});
    for(const [a0,a1] of spans(-s.span,s.span,[...stairCut,...SA.upper]))rails.push({...rect(s,D.outerStart,D.outerStart+R.t,a0,a1,id+'-rim-inner'),...rimBand});/* stadium-stands: + the upper aisles' stair heads */
    if(RS){for(const [k,st] of RS.steps.entries())canopies.push({...rect(s,st.d0,st.d1,RS.a0,RS.a1,id+'-rim-stair-'+k),height:B+st.h});
-   for(const [a0,a1] of [[RS.a0-R.t,RS.a0],[RS.a1,RS.a1+R.t]])rails.push({...rect(s,F.aisleBack,D.outerStart,a0,a1,id+'-rim-stair-side'),...band(aisleH-R.below,top+R.h)});}}
+   /* stadium-open (stair cameras): the side bands follow the steps in 4 pieces (one band up to the rim + 1.1 m showed the "hidden" arrow over
+      a visible walker while the stair camera eased in at the foot); a piece's band covers its steps' lowest .. highest + rail height */
+   const L4=(D.outerStart-F.aisleBack)/4;for(let k=0;k<4;k++){const d0=F.aisleBack+k*L4,d1=d0+L4,hs=RS.steps.filter(st=>st.d1>d0-.3&&st.d0<d1+.3).map(st=>st.h),lo=Math.min(aisleH,...hs),hi=k===3?top:Math.max(...hs);
+    for(const [a0,a1] of [[RS.a0-R.t,RS.a0],[RS.a1,RS.a1+R.t]])rails.push({...rect(s,d0,d1,a0,a1,id+'-rim-stair-side'),...band(lo-R.below,hi+R.h)});}}}
   // hang-out benches (the island bench, two side by side facing the pitch): one footprint each spot
   for(const sp of K.spots)if(sp.side===s.id)rails.push({...rect(s,deckBenchD(s),deckBenchD(s)+.7,sp.a-2,sp.a+2,id+'-bench'),...midBand});}
  // stadium-shape: THE CORNERS carry both levels on round (the raster: axis-aligned rects over the faceted rings): the mid concourse floor
@@ -457,10 +466,16 @@ export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.st
  *  later garden stay clear), `h` m from the rim to the bank's centre, leaning `lean` m in; the bank (the island's lens grid: fieldLighting.ts,
  *  first-load stadiumSeats.ts MASTS pins these numbers, tests/stadium2-layout.cjs) faces the centre spot, tilted `tilt` rad down. The south
  *  middle one sits on the big screen's frame (its top + `screenLift`) instead (the screen fills that rim). `keep` = the base's keep-out radius. */
-export const S2_ROOF_MAST={inset:.85,h:9.5,lean:1.8,tilt:.35,keep:1.6,screenLift:2,screenTop:36.7,screenD:83} as const;
+export const S2_ROOF_MAST={inset:.85,h:9.5,lean:1.8,tilt:.35,keep:1.6,screenLift:2,screenTop:40.2/* stadium-open: +3.5 with the rim (was 36.7) */,screenD:83} as const;
 export function s2RoofMasts(){const M=S2_ROOF_MAST,c=P.centre,out:{id:string;x:number;z:number;hx:number;hz:number;y0:number;hy:number;yaw:number;onScreen:boolean}[]=[];
  const push=(id:string,bx:number,bz:number,onScreen=false,hy=P.baseY+P.outer.top+M.h)=>{const dx=c.x-bx,dz=c.z-bz,l=Math.hypot(dx,dz);
   out.push({id,x:bx,z:bz,hx:onScreen?bx:bx+dx/l*M.lean,hz:onScreen?bz:bz+dz/l*M.lean,y0:P.baseY+P.outer.top,hy,yaw:Math.atan2(dx,dz),onScreen});};
  for(const s of P.sides){if(s.id==='south'){const p=s2World(s,M.screenD+.2,0,0);push('mast-south',p.x,p.z,true,P.baseY+M.screenTop+M.screenLift);continue;}const p=s2World(s,s.wall-M.inset,0,0);push('mast-'+s.id,p.x,p.z);}
  for(const q of s2Corners()){const u=cornerWallU(q)-M.inset,[dE,dN]=cornerDU(q,u),p=cornerXZ(q,cornerAxis(q).tMid,dE,dN);push('mast-'+q.id,p.x,p.z);}
  return out;}
+/** stadium-open (coordinator Dec 12: one place the sibling jobs read the bowl's levels from; local heights over baseY; world = + baseY):
+ *  ground ring floor, the mid concourse floor + its clear height, the upper deck's soffit / cross aisle / back row, the rim (rooftop)
+ *  and its parapet top (the crown), the corner tunnels' ceiling, the passages' portal height. */
+export function s2Levels(){const p=s2Params();return {base:p.baseY,ring:0,ringCeil:p.concourse.top-p.concourse.thick,mid:p.concourse.top,midClear:p.upper.soffit-p.concourse.top,
+ soffit:p.upper.soffit,aisle:upperRowTop(0),backRow:upperRowTop(p.upper.rows-1),rim:p.outer.top,crown:p.outer.top+p.outer.parapet,tunnelCeil:p.corner.vomCeil,tunnelHalf:p.corner.vomHalf,
+ portal:Math.max(...p.sides.flatMap(s=>s.passages.map(q=>q.h)))};}
