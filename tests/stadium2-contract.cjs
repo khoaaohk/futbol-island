@@ -104,7 +104,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.deepEqual({...P},{minX:-140,maxX:-74,minZ:-75.5,maxZ:-31.5});assert.deepEqual({...R},{minX:-74,maxX:-50.7,minZ:-64.5,maxZ:-42.5});
   assert.equal(S.S2_PLAZA_DZ,-23.5);
   const ne=WP.PARK_TRAILS.find(t=>t.id==='north-east').curve,se=WP.PARK_TRAILS.find(t=>t.id==='south-east').curve;
-  assert.equal(ne[0][1]+se[0][1],2*ax,'the two plaza trails leave the plaza mirrored about the axis');assert.equal(ne[0][0],-106);assert.equal(se[0][0],-106);
+  assert.equal(ne[0][1]+se[0][1],2*ax,'the two plaza trails leave the plaza mirrored about the axis');/* stadium-shuttle (Dec 11): the track took x -106; the two trails are the footpath ~6.5 m east of it */for(const c of [ne,se])assert.ok(Math.abs(c[0][0]-(-106+6.5))<.5,'trail mouth x '+c[0][0]);
   const fl=WP.PLAZA_FLAG_X;for(const x of fl)assert.ok(x<-114||x>-92,'flag x '+x+' outside the shuttle corridor');
  });
  console.log(failed?failed+' FAILED':'all passed');process.exit(failed?1:0);
