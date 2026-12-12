@@ -30,6 +30,10 @@ for(const [look,names,comic] of [['classic',CLASSIC,false],['comic',COMIC,true]]
  for(const l of shown)assert(l.fs*M.mapFrameScale(w,h,fit)>=8.9,`${look} / ${view}: ${l.id} is ${(l.fs*M.mapFrameScale(w,h,fit)).toFixed(1)} px, too small to read`);
  const gone=L.pins.filter(p=>p.hidden).length;if(k<=1.5)assert.equal(gone,0,`${look} / ${view}: every mark is drawn`);else assert(gone<=L.pins.length*.25,`${look} / ${view}: ${gone} of ${L.pins.length} marks left out, too many`);
  for(const p of L.pins)assert(p.hidden||Math.hypot(p.x-p.ox,p.z-p.oz)<70,`${look} / ${view}: ${p.kind}:${p.id} stays near its place`);
+ if(S2LAND){/* stadium-fix8: the switch-on map draws the new bowl (IslandMapComic S2Bowl, outer wall 82.5 x 102.5 m round STADIUM): no
+   place / station / shuttle label but the stadium's own sits on it */const W=load('lib/town/westParkLayout.ts').STADIUM,in2=l=>Math.abs(l.x-W.x)<82.5+l.w/2-2&&Math.abs(l.z-W.z)<102.5+l.h/2-2;
+  for(const l of shown)if(k<=1.5/* the 2.5x phone-landscape labels cover half the west end whatever their place */&&l.id!=="stadium"&&!/^venue-|^street-/.test(l.id)&&in2(l))assert.fail(`${look} / ${view}: ${l.id} "${l.text}" sits on the new bowl (label ${l.x.toFixed(0)},${l.z.toFixed(0)} ${l.w.toFixed(0)}x${l.h.toFixed(0)}; bowl ${W.x},${W.z})`);
+  assert(!shown.some(l=>l.text==='WEST BEACH'),'switch on: the West station chip is not a second beach name');}
  checked++;}
 // the owner's duplicates: one CORAL CAY, one SUMMIT ISLE, one WEST BEACH; the stations that share a place's name keep their pins
 {const L=M.layoutMap({k:1}),texts=L.labels.filter(l=>!l.hidden).map(l=>l.text);
