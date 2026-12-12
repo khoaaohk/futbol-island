@@ -26,6 +26,8 @@ import {buildBusGeometry} from './shuttleBus';
 
 /** Metres from the road (player or camera) inside which anything runs; a shuttle is drawn within HIDE m of the camera. */
 export const ACTIVE=450,HIDE=400,ARRIVE_RANGE=60,HORN_RANGE=45;
+/** The ride camera's look distance while a stadium match is live (see frame) and stadiumSeats' BALL_PULL. */
+const LIVE_REACH=3000,BALL_PULL_SEAT=.7;
 const SEAT_ID='shuttle:';
 type SitLike={seated:boolean;phase:string;seat:{id:string;x:number;z:number;y:number;yaw:number}|null;live?:boolean};
 type Hub={seat?:(x:number,z:number,h:number,occ?:ReadonlySet<string>,reach?:number)=>Seat|null};
@@ -102,7 +104,10 @@ export function installShuttle(o:{town:T.Object3D;paint:T.Material;view:()=>stri
   if(riding>=0){const k=seatBus(riding),st=states[k],p=pts[k];busSeat(st,riding,seatPos);root.position.set(seatPos.x,groundLift(seatPos.x,seatPos.z)+BUS_FLOOR,seatPos.z);root.rotation.y=seatPos.yaw;root.visible=true;
    const want=Math.atan2(p.tx*st.dir,p.tz*st.dir);if(camYaw!==camYaw)camYaw=want;else{let d=want-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));camYaw+=d*Math.min(1,dt*1.1);}
    const portrait=camera.aspect<1,back=portrait?13:10,up=portrait?7:5,hx=Math.sin(camYaw),hz=Math.cos(camYaw),gy=groundLift(p.x,p.z);
-   rideView.x=p.x-hx*back;rideView.z=p.z-hz*back;rideView.y=gy+up;rideView.lx=p.x+hx*7;rideView.lz=p.z+hz*7;rideView.ly=gy+1.2;
+   rideView.x=p.x-hx*back;rideView.z=p.z-hz*back;rideView.y=gy+up;
+   /* stadiumSit's seat camera pulls the look BALL_PULL (0.7) of the way to the stadium match's ball while one is live (browser, Dec 12:
+      the ride looked at the stadium): then aim far down the road so the pulled look still runs ahead, with the same downward pitch */
+   const K=sit&&sit.live?LIVE_REACH:7,drop=(up-1.2)/(back+7);rideView.lx=p.x+hx*K;rideView.lz=p.z+hz*K;rideView.ly=K===7?gy+1.2:gy+up-(1-BALL_PULL_SEAT)*K*drop;
    exitSpot(st,exit);exitY=groundLift(exit.x,exit.z)+(exit.platform?SHUTTLE_PLATFORM.y:0);wasRiding=riding;}
   else if(wasRiding>=0){wasRiding=-1;camYaw=NaN;exitPending=true;exitT=tn;}
   if(exitPending){root.position.set(exit.x,exitY,exit.z);root.rotation.y=exit.yaw;if(tn-exitT>4)exitPending=false;/* no walking step came (a menu): Town keeps its spot (the stop) */}
