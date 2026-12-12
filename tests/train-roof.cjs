@@ -40,7 +40,7 @@ const R=L('lib/town/trainRoof.ts'),B=L('lib/town/trainBonk.ts'),tt=L('lib/town/t
  assert(/landingPreview=chuteRoof\(dt\)\?roofPreview:jetActions\.state\.target/.test(Tn)&&/roofLanding>=0&&world\.trainRun\)\{world\.trainRun\.standAt\(roofLanding,roofLand\.x,roofLand\.u/.test(Tn),'the ring: predicted under a canopy, on the roof spot while easing down');
  assert(/pose\.roof&&!shield&&\(pose\.train\?\?-1\)>=0\)\{surfPose\(SURF_POSE/.test(read('lib/graphics/remoteAvatars.ts')),'friends on a roof wear it too');}
 console.log('train-roof pure: ok');
-(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'));
+(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'),globalThis.__fiStadium2Land?{search:'?lag_stadium2=1'}:undefined);/* merge-b: a switch-on run loads the world with the switch (timetable and drawn world agree) */
  const scene=new T.Scene(),w=LW('lib/town/world.ts').buildTown(scene),run=w.trainRun,S=LW('lib/town/trainSchedule.ts'),R2=LW('lib/town/trainRoof.ts');
  const cam=new T.PerspectiveCamera(50,1,.1,2000);let now=S.trainClockSec(),k=-1;
  // POLISH 3 (the clock flake): the live part rides 2 s; starting at the wall clock it sometimes ran into a stop's braking jolt (the

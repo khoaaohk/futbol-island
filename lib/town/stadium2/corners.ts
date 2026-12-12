@@ -97,10 +97,10 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   seg([gL,gR],wU,slab,wU,mid,1,0,CONCRETE_D,SH);seg(all,wU,mid,wU,top,1,0,CONCRETE_D,SH);
   // the gate tunnel: its walls and ceiling (the outer block's ground floor), paved floor through to the vomitory's mouth
   cutWall(gL,os,wU,0,slab,1,CONCRETE_D);cutWall(gR,os,wU,0,slab,-1,CONCRETE_D);seg([gL,gR],wU,slab,os,slab,0,-1,CONCRETE);
-  seg([gL,gR],os,.06,wU,.06,0,1,RIB);
+  seg([gL,gR],os,.06,wU,.06,0,1,TUN_FLOOR);/* merge-b: one floor role through the gate (entrances' hall floor overlays it) */
   /* stadium-fix11's split passage floor is replaced by the tunnel box's floor strips (stadium-corners: every strip edge straight, exact) */
   // the ground ring's floor (paved: it was the island's grass in the open corners)
-  seg(all,lb,.06,os,.06,0,1,RIB);
+  seg(all,lb,.06,os,.06,0,1,TUN_FLOOR);/* merge-b: the floor role too (entrances.ts lays the same role over it at .065; the tunnel floor meets it coplanar: one colour) */
   // DRESS (the facade language of the straight stands, one trim colour round the bowl): plinth, glazing bands, the accent band,
   // coping and the rear wall's cap; piers on the facet joints and mid-facets
   const D=P.sides[0];void D;
@@ -194,11 +194,11 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
    piece('tunnel-'+q.id+'-lintel-pitch',CONCRETE_D,w);piece('tunnel-'+q.id+'-lintel-cap',TRIM,cp);}}
  // the WING WALLS: vertical, on the cut lines from the stands' front to the mouth; their top a clean slope `rail` m over the rake
  for(const e of [-1,1] as const){const o=e*half,ow=e*(half+wg),S=T.wingS(o),ht=(s:number)=>{const p=W(o,s);return Math.min(top,wingTop(Math.max(0,standU(q,p.x,p.z))));};
-  const w:number[]=[],cp:number[]=[],IN:V3=e<0?TAN:NTAN,OUT:V3=e<0?NTAN:TAN;
+  const w:number[]=[],wo:number[]=[],cp:number[]=[],IN:V3=e<0?TAN:NTAN,OUT:V3=e<0?NTAN:TAN;
   for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1],ha=ht(a),hb=k+2===S.length?top:ht(b);
-   face(w,[V(o,a,0),V(o,b,0),V(o,b,hb),V(o,a,ha)],IN);face(w,[V(ow,a,0),V(ow,b,0),V(ow,b,hb),V(ow,a,ha)],OUT);face(cp,[V(o,a,ha),V(o,b,hb),V(ow,b,hb),V(ow,a,ha)],UP);}
-  const h0=ht(S[0]);face(w,[V(o,S[0],0),V(ow,S[0],0),V(ow,S[0],h0),V(o,S[0],h0)],TO_PITCH);
-  piece('wing-'+q.id+(e<0?'-l':'-r'),TUN_WALL,w);piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
+   face(w,[V(o,a,0),V(o,b,0),V(o,b,hb),V(o,a,ha)],IN);face(wo,[V(ow,a,0),V(ow,b,0),V(ow,b,hb),V(ow,a,ha)],OUT);face(cp,[V(o,a,ha),V(o,b,hb),V(ow,b,hb),V(ow,a,ha)],UP);}
+  const h0=ht(S[0]);face(wo,[V(o,S[0],0),V(ow,S[0],0),V(ow,S[0],h0),V(o,S[0],h0)],TO_PITCH);
+  piece('wing-'+q.id+(e<0?'-l':'-r'),TUN_WALL,w);if(wo.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE_D,pos:wo,id:'wing-'+q.id+(e<0?'-l':'-r')});/* merge-b: the trench face in the wall role; the face to the rows + the end keep CONCRETE_D (coplanar with the lintel's end) */piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
  // the gate's name on the lintel, facing the pitch (on the chord's own normal: the lintel is ~10 deg off square)
  {const g=P.gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);if(g){const a=W(-half,sM(-half)),b=W(half,sM(half)),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);let nx=dz/l,nz=-dx/l;
   if(nx*TO_PITCH[0]+nz*TO_PITCH[2]<0){nx=-nx;nz=-nz;}const m=W(0,sM(0));labels.push({kind:'label',text:g.name,x:m.x+nx*.04,y:B+(ceil+top)/2,z:m.z+nz*.04,w:4.4,h:.66,yaw:Math.atan2(nx,nz)});}}
