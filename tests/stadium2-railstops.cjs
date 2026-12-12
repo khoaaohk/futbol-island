@@ -54,14 +54,21 @@ function tables(L){
   const OFF={north:[15,-206],west:[-305,-30],south:[160,223],summit:[512,202],cay:[588,-72]};// the switch-off platforms (trainTrack STATIONS0)
   const drawn=Object.keys(OFF).filter(k=>ours(...OFF[k]));deq(drawn,['south','summit','cay'],'old North / old West riders are not drawn in our trains');
   for(const id of ['north','sands','lily'])assert(ours(tt.trackAt(by(id).s).x,tt.trackAt(by(id).s).z),`${id} rider drawn`);});
- ok('paved links: each starts on a platform back edge and ends on the shuttle platform / the footpath / the Kit Shop street, <= 40 m',()=>{
+ ok('paved links: ONE per end (shuttle2\'s Sands + Lily links meet the halts\' back edges, one sign each off the platform); North to the Kit Shop street; <= 40 m',()=>{
   const W=L('lib/town/westParkLayout.ts'),links=G.S2_RAIL_LINKS,len=l=>Math.hypot(l[2]-l[0],l[3]-l[1]);
   const back=(id,x,z)=>{const st=by(id),h=tt.trackNearest(x,z,12);return h&&Math.abs(wrapD(st.s,h.s))<15&&Math.abs(h.d-5.45)<.8;};
-  assert(back('sands',links[0][0],links[0][1]),'Sands link leaves its platform');{const h=SL.shuttleNearest(links[0][2],links[0][3],6),st=SL.SHUTTLE_STOPS.find(s=>s.id==='sands');assert(h&&h.s>=st.s0-3&&h.s<=st.s1&&h.side===-1&&h.d>1.2&&h.d<5,'reaches the shuttle platform (west side)');}
-  assert(back('lily',links[1][0],links[1][1]),'Lily link leaves its platform');assert(W.onWalkPath(links[1][2],links[1][3],.5),'Lily link meets the footpath');
-  assert(links[2][0]===links[1][2]&&links[2][1]===links[1][3]&&Math.hypot(links[2][2]+91.5,links[2][3]-105.5)<.01,'Lily link meets stadium-shuttle2\'s south link end (-91.5, 105.5)');
-  assert(back('north',links[3][0],links[3][1]),'North link leaves its platform');assert(links[4][3]>=-170.5+3&&Math.abs(links[4][2]-170)<25,'North link reaches the Kit Shop door side');
-  assert(len(links[0])<=40&&len(links[1])+len(links[2])<=40&&len(links[3])+len(links[4])<=40,'each link <= 40 m');});
+  /* merge-a: ONE link + ONE sign per end. Sands: stadium-shuttle2's SHUTTLE_LINKS[0] to the halt's back edge. Lily: road end -> pond walk
+     by the footpath junction (SHUTTLE_LINKS[1]) -> the footpath -> rail-stops' link off the platform's east end (links[0]) */
+  const SLk=SL.SHUTTLE_LINKS,seg=k=>[SLk[k].to[0],SLk[k].to[1],SLk[k].from[0],SLk[k].from[1]];deq(links.length,3,'Lily + the two North rows');
+  assert(back('sands',SLk[0].to[0],SLk[0].to[1]),'Sands link meets its platform back edge');{const h=SL.shuttleNearest(SLk[0].from[0],SLk[0].from[1],6),st=SL.SHUTTLE_STOPS.find(s=>s.id==='sands');assert(h&&h.s>=st.s0-3&&h.s<=st.s1,'from the shuttle\'s Sands stop');}
+  {const h=SL.shuttleNearest(SLk[1].from[0],SLk[1].from[1],4);assert(h&&h.s>=SL.SHUTTLE.length-6,'south link from the road\'s end (the Lily Pond stop)');assert(W.onWalkPath(SLk[1].to[0],SLk[1].to[1],.5),'south link meets the pond walk / footpath');}
+  assert(back('lily',links[0][0],links[0][1]),'Lily link leaves its platform');assert(W.onWalkPath(links[0][2],links[0][3],.5),'Lily link meets the footpath');
+  {const [sx,sz]=SLk[0].sign,[x0,z0,x1,z1]=seg(0),dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz),t=((sx-x0)*dx+(sz-z0)*dz)/(l*l),d=Math.abs((sx-x0)*dz-(sz-z0)*dx)/l;assert(t>-.1&&t<.25&&d>2.6&&d<4.5,`Sands sign beside its link at the platform end (t ${t.toFixed(2)}, d ${d.toFixed(2)})`);}
+  {const [sx,sz]=SLk[1].sign,[x0,z0,x1,z1]=links[0],dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz),t=((sx-x0)*dx+(sz-z0)*dz)/(l*l),d=Math.abs((sx-x0)*dz-(sz-z0)*dx)/l;assert(t>.2&&t<.6&&d>2.4&&d<4.5,`Lily sign beside the platform's link (t ${t.toFixed(2)}, d ${d.toFixed(2)})`);}
+  for(const k of [0,1]){const h=tt.trackNearest(SLk[k].sign[0],SLk[k].sign[1],12);assert(!h||h.d>5.45+.5,`sign ${k} off the platform (v ${h&&h.d.toFixed(2)})`);}
+  assert(!tt.TRAIN_STATIONS.some(s=>s.halt&&s.sign),'the halts carry no second sign');
+  assert(back('north',links[1][0],links[1][1]),'North link leaves its platform');assert(links[2][3]>=-170.5+3&&Math.abs(links[2][2]-170)<25,'North link reaches the Kit Shop door side');
+  const sl=k=>Math.hypot(SLk[k].to[0]-SLk[k].from[0],SLk[k].to[1]-SLk[k].from[1]);assert(sl(0)<=40&&sl(1)<=40&&len(links[0])<=40&&len(links[1])+len(links[2])<=40,'each link <= 40 m');});
  ok('board atlas: 7 name rows + the line board + 5 stamp cells fit the one 1024 canvas; no new texture / material',()=>{const w=src('lib/town/trainWorld.ts');
   assert(/export const ATLAS_ROW=NST>5\?125:176,LINE_ROW0=NST\*ATLAS_ROW\+8/.test(w));assert(7*125+8+128<=1024);assert(!/new T\.CanvasTexture/.test(w.slice(w.indexOf('function buildHalt'),w.indexOf('// rail-stops: the paved links'))),'no texture in the halt');});
  return {tt,S,G,SL,by,P};
@@ -71,7 +78,7 @@ if(process.env.QUICK==='1'){const {L}=require('./lib/tsLoad.cjs');globalThis.__f
 const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
 (async()=>{const env=await loadIslandWorld(ROOT,{search:'?look=comic&lag_stadium2=1'}),{L,obstacles}=env;const {G,tt,by}=tables(L);
  ok('island build: no collider in any paved link; nothing but the platform\'s own kit on the halts\' platforms',()=>{const bad=[];
-  for(const [x0,z0,x1,z1,w] of G.S2_RAIL_LINKS){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
+  for(const [x0,z0,x1,z1,w] of [...G.S2_RAIL_LINKS,...L('lib/town/stadium2/shuttleLine.ts').SHUTTLE_LINKS.map(k=>[k.from[0],k.from[1],k.to[0],k.to[1],k.width])]){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
    for(const o of obstacles){const r=Math.max(o.w,o.d)/2,t=Math.max(0,Math.min(1,((o.x-x0)*dx+(o.z-z0)*dz)/(l*l))),d=Math.hypot(o.x-(x0+dx*t),o.z-(z0+dz*t));if(d<w/2+r-.05&&t>.02&&t<.98)bad.push(`link (${x0},${z0}): (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
   for(const id of ['sands','lily']){const st=by(id);for(const o of obstacles){const h=tt.trackNearest(o.x,o.z,8);if(!h||Math.abs(((h.s-st.s)%tt.TRACK.length+tt.TRACK.length*1.5)%tt.TRACK.length-tt.TRACK.length/2)>14||h.side!==st.side)continue;
    if(h.d>1.6&&h.d<5.2&&Math.max(o.w,o.d)>1.25)bad.push(`${id} platform: (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}

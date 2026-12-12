@@ -142,7 +142,7 @@ function assemble(r,cap,look){
   for(const t of signTex){const texts=t.image.__ops.filter(o=>o[0]==='text').map(o=>o[1]),base='tex:sign:'+(texts.length?slug(texts.join(' ')):'blank'),n=(count.get(base)||0)+1;count.set(base,n);signId.set(t,n>1?base+'~'+n:base);}
   const ATLAS={buildKitShopExterior:'tex:kitshop:lettering',buildArcadeNeon:'tex:arcade-neon:halo',buildMuseumExterior:'tex:museum:lettering',buildSeasideCafe:'tex:cafe:signs',dressBeachesComic:'tex:comic-beach:atlas',
    finishComicFacades:'tex:comic-facades:atlas',dressPlazasComic:'tex:comic-plaza:atlas',dressMatchdayComic:'tex:comic-matchday:atlas',dressHarbourComic:'tex:comic-harbour:atlas',dressParksComic:'tex:comic-park:atlas',createWaterRipples:'tex:ripple:sea',
-   buildParkingGarage:t=>t.image.height===1024?'tex:parking:floor':'tex:parking:signs',boardMaterial:t=>t.image.height===1280?'tex:rail-comic:atlas':'tex:station-board:atlas'};
+   buildParkingGarage:t=>t.image.height===1024?'tex:parking:floor':'tex:parking:signs',boardMaterial:t=>t.image.height===1280?'tex:rail-comic:atlas':process.env.FI_STADIUM2==='1'?'tex:station-board:atlas:s2'/* merge-a: trainWorld.ts S2_BOARD_ID (the 7-row switch-on sheet) */:'tex:station-board:atlas'};
   // the stadium redraws its gate plate with a measured layout: the Node canvas stub measures differently, so its text list differs from
   // the browser's (tex-bake captured 'Stadium' twice): the browser's id, checked against the tex-bake manifest by tests/snap-load.cjs
   const ATLAS_FIX={'tex:sign:drip-fc-stadium-drip-fc-stadium':'tex:sign:drip-fc-stadium-drip-fc-stadium-stadium'};

@@ -44,8 +44,17 @@ export const SHUTTLE_EAST_STOP={v0:3,v1:8.6,back:7.9} as const;
  *  width, the "STADIUM SHUTTLE" sign's place and the way it faces (toward the train). North: the main loop runs at z -204.7 (heading
  *  west) 15 m north of the road's end. South: it runs at ~(-90, 112) heading ENE, ~30 m south-east of the road's end. */
 export const SHUTTLE_LINKS:readonly {from:readonly [number,number];to:readonly [number,number];width:number;sign:readonly [number,number];face:readonly [number,number]}[]=[
- {from:[-103.9,-185],to:[-103.9,-200.3],width:3,sign:[-106,-199.6],face:[0,-1]},
- {from:[-102,81],to:[-91.5,105.5],width:3,sign:[-93.4,105.6],face:[.273,.962]}];
+ {from:[-103.9,-185],to:[-103.9,-199.1],width:3,sign:[-107.2,-197.5],face:[0,-1]},
+ {from:[-101.3,80.5],to:[-97.6,88.3],width:3,sign:[-105.5,108.2],face:[-.99,.13]}];
+/* merge-a (Dec 12 2026, the "rail-stops" platforms as built: stadium2/railStops.ts S2_HALTS, back edge v 5.45 off the line): ONE link + ONE
+ * sign at each end. North: to the Kick-about Sands halt's back edge (z -198.78 at x -103.9; the strip tucks 0.3 m under it), the sign
+ * beside the link on the ground just off the platform (it stood ON the platform, legs sunk 0.55 m), facing the platform.
+ * South: the Lily Pond halt was built WEST of the trail crossing (s 1100, not east at ~915). The straight line road end -> platform is
+ * blocked by the pond's picnic set + benches (-105..-107, 91-95); the footpath (SHUTTLE_FOOT_BEACH) already runs from the pond walk's
+ * junction (-94.2, 89.7) to the crossing, so the walk is: road end -> this 8.6 m link onto the pond walk by the junction -> the footpath
+ * south -> rail-stops' 11 m link (S2_RAIL_LINKS[0]) off the platform's east end. The old link to (-91.5, 105.5) ended in the grass
+ * east of the footpath (a stub) and rail-stops' 8 m second leg to it are gone. The sign stands where that rail link leaves the
+ * platform end, beside it, facing a rider walking off the platform (east). */
 /** Clear distance from the centre line kept free of props, trees and colliders (= trainLayout TRACK_CLEAR). */
 export const SHUTTLE_CLEAR=3.4;
 export type ShuttleStopId='sands'|'stadium'|'pond';

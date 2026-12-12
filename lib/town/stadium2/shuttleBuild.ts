@@ -98,6 +98,10 @@ function build(t:ShuttleTools):ShuttleStats{
  for(const [s0,s1] of rowsS){const sm=(s0+s1)/2,z=shuttleAt(sm).z,under=[shuttleAt(sm).x,g(shuttleAt(sm).x,z)-1,z],k0=lift(s0),k1=lift(s1),y0=top(k0),y1=top(k1),plaza=inPlaza(sm);
   const paint=plaza?C.inlay:C.asphalt;for(const [a,c] of [[-R.half,0],[0,R.half]] as const)soup(paint,z).quad(off(s0,a,y0),off(s1,a,y1),off(s1,c,y1),off(s0,c,y0),under);
   for(const e of [-1,1]){const a=e*(R.half-.25),c=e*(R.half-.1);soup(C.white,z).quad(off(s0,a,y0+MARK),off(s1,a,y1+MARK),off(s1,c,y1+MARK),off(s0,c,y0+MARK),under);}
+  {const c=[off(s0,-R.half,0),off(s0,R.half,0),off(s1,-R.half,0),off(s1,R.half,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+   /* merge-a (shuttle2 defect 4: grass tufts through the road near Kick-about Sands): the road's paved footprint, one rect per row, so the
+      island's ground decals (groundDecalSites.ts: tufts, pebbles, flowers skip surfaceAreas) keep off the asphalt */
+   t.surfaceAreas.push({kind:'path',x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}
   if(!inXing(sm))for(let d=Math.ceil(s0/DASH)*DASH;d<s1;d+=DASH){const da=d,db=Math.min(s1,d+DASH/2);if(db-da<.2)continue;const ya=top(lift(da)),yb=top(lift(db));
    soup(C.white,z).quad(off(da,-.06,ya+MARK),off(db,-.06,yb+MARK),off(db,.06,yb+MARK),off(da,.06,ya+MARK),under);}}
  // the lane arrows (one per lane at each plaza edge, pointing the way that lane runs: keep right like the island's traffic)
@@ -154,7 +158,8 @@ function build(t:ShuttleTools):ShuttleStats{
  // strip from each end stop toward where its main-line platform will stand, and a "STADIUM SHUTTLE" sign there facing the train ----
  for(const L of SHUTTLE_LINKS){const dx=L.to[0]-L.from[0],dz=L.to[1]-L.from[1],len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=uz,nz=-ux,hw=L.width/2,n=Math.ceil(len/4),o=soup(C.platform,L.to[1]);
   for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,P2=(t2:number,v:number)=>{const x=L.from[0]+ux*t2+nx*v,zz=L.from[1]+uz*t2+nz*v;return [x,g(x,zz)+.03,zz];};o.quad(P2(a,-hw),P2(b,-hw),P2(b,hw),P2(a,hw),[L.from[0],-50,L.from[1]]);}
-  t.surfaceAreas.push({kind:'path',x:(L.from[0]+L.to[0])/2,z:(L.from[1]+L.to[1])/2,w:Math.abs(dx)+L.width,d:Math.abs(dz)+L.width});
+  /* merge-a: one rect per 4 m piece (the paved footprint: no decal / tuft on it; a diagonal link's one bounding box cleared 10 x 34 m of lawn) */
+  for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,ax=L.from[0]+ux*a,az=L.from[1]+uz*a,bx=L.from[0]+ux*b,bz=L.from[1]+uz*b;t.surfaceAreas.push({kind:'path',x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+Math.abs(nx)*L.width,d:Math.abs(bz-az)+Math.abs(nz)*L.width});}
   sign(L.sign[0],L.sign[1],L.face[0],L.face[1],['STADIUM','SHUTTLE'],L.to[1]);}
  /** A name board on two legs facing (fx, fz) (a unit vector from the board toward its reader): dark board, cream letters, a green band. */
  function sign(x:number,z:number,fx:number,fz:number,lines:string[],cz:number){const y0=g(x,z),bw=2.6,bh=.4+lines.length*.36,yb=y0+2.0,rx=fz,rz=-fx/* the reader's right */,o=soup(C.board,cz);

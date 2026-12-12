@@ -375,7 +375,7 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
 
  // ------------------------------------------------------------------ stations
  // snap-next liveOnly: the stations, their boards and the stamp signs are baked (chunks / leftovers; the boards' picture = the atlas)
- const boardMat=liveOnly?null as unknown as T.Material:tools.boardMaterial(stationAtlas,'tex:station-board:atlas');if(paceDue())yield;
+ const boardMat=liveOnly?null as unknown as T.Material:tools.boardMaterial(stationAtlas,S2RS?S2_BOARD_ID:'tex:station-board:atlas')/* merge-a: the switch-on atlas (7 rows) is its own picture */;if(paceDue())yield;
  const signPos:number[]=[],signNor:number[]=[],signUv:number[]=[];if(paceDue())yield;
  // rail-stops (lag_stadium2): the halts' furniture and the paved links are built by the lazy stadium chunk (stadium2/railStops.ts s2Halt /
  // s2Links) with this builder's own kit (K below): +0 first-load JS beyond these lines; nothing with the switch off.
@@ -862,7 +862,11 @@ export const RAIL_STOP_TRIS:Record<string,number>={};
 const S2RS=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 /** The stamp-stand sign cells: five cells SIGN_CELL px wide from x 512, rows LINE_ROW0…1024 (the line board's free right half). */
 export const SIGN_CELL=102;
-function stationAtlas(){
+/** merge-a (rail-stops' defect): the switch-on world's board atlas (7 name rows + the shuttle sign) is a different picture from the
+ *  default world's 5-row one: its own id, so the default bake's 'tex:station-board:atlas' picture is never laid on it. No picture under
+ *  this id in the tex-bake manifest = drawn (image mode: bakedTexture -> null; snapshot mode: world.ts draws it with stationAtlas). */
+export const S2_BOARD_ID='tex:station-board:atlas:s2';
+export function stationAtlas(){
  const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const g=cv.getContext('2d');if(!g)return cv;
  const sans='system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',LINE='#2f7d5b';
  TRAIN_STATIONS.forEach((st,r)=>{const prev=TRAIN_STATIONS[(r+NST-1)%NST],next=TRAIN_STATIONS[(r+1)%NST];

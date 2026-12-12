@@ -7,15 +7,24 @@
 //  5. wiring: Town (prompt, cluster, camera, fast travel off first, station travel), map (line, pins, dots only while open), no ride quiz
 const assert=require('node:assert/strict');
 const {L,read}=require('./lib/tsLoad.cjs');
+/* merge-a (Dec 12 2026): STADIUM2=1 runs this test on the lag_stadium2 world (the numbers handed over as gameLoader does); ON picks the
+   switch-on expectations (7 stops with the two halts + North at the Kit Shop, 432 s lap); the switch-off pins below are unchanged. */
+if(process.env.STADIUM2==='1'&&!globalThis.__fiStadium2Land)globalThis.__fiStadium2Land=L('lib/town/stadium2Land.ts');const ON=!!globalThis.__fiStadium2Land;
+
 const P=L('multiplayer/protocol/index.ts'),pres=L('lib/multiplayer/presence.ts'),tt=L('lib/town/trainTrack.ts'),S=L('lib/town/trainSchedule.ts');
 // 0. Polish (Nov 24 2026, AAA audit #8): the ride camera's clearance (lib/town/trainCamClear.ts, pure). The portrait ride spot on the
 // platform side (9.1 m out, 3.5 m back, ~2.7 m over the rider's head) is inside each station house's roof volume; the spring arm stops
 // short of it; nowhere else on the open line pulls in; the tube keeps the camera inside; a camera in a truss is lifted over its chord.
 {const near=(a,b,e,m)=>assert(Math.abs(a-b)<=e,`${m}: ${a} vs ${b}`);const C=L('lib/town/trainCamClear.ts'),TL=L('lib/town/trainLayout.ts'),V=L('lib/town/venues.ts'),lay=TL.trainLayout().profile,G=V.fieldSurfaceHeight;
  for(const st of tt.TRAIN_STATIONS){const h=TL.stationSpot(st,0,1),c=TL.stationSpot(st,-3.5,9.1),hy=h.y+1.6,cy=h.y+4.3,f=C.camClearFraction(h.x,hy,h.z,c.x,cy,c.z,G);
-  if(st.id!=='south')assert(C.camBlocked(c.x,cy,c.z,G),`${st.id}: the old portrait spot is in the roof`);
-  assert(f<1&&f>=.15,`${st.id}: pulled in (${f})`);for(let i=0;i<=40;i++){const k=f*i/40;assert(!C.camBlocked(h.x+(c.x-h.x)*k,hy+(cy-hy)*k,h.z+(c.z-h.z)*k,G),`${st.id}: clear all the way to the camera`);}}
+  if(st.halt){assert(ON&&f>=.15,`${st.id} (switch-on halt: no station house, a shelter only): the camera keeps >= 15 % of its arm (${f})`);}/* merge-a */
+  else{if(st.id!=='south')assert(C.camBlocked(c.x,cy,c.z,G),`${st.id}: the old portrait spot is in the roof`);
+  assert(f<1&&f>=.15,`${st.id}: pulled in (${f})`);}for(let i=0;i<=40;i++){const k=f*i/40;assert(!C.camBlocked(h.x+(c.x-h.x)*k,hy+(cy-hy)*k,h.z+(c.z-h.z)*k,G),`${st.id}: clear all the way to the camera`);}}
  let pulled=0;for(let s=0;s<tt.TRACK.length;s+=5){if(tt.inTunnelS(s-12)||tt.inTunnelS(s+12)||tt.TRAIN_STATIONS.some(st=>Math.abs(tt.wrapS(st.s-s+tt.TRACK.length/2)-tt.TRACK.length/2)<14))continue;
+  /* merge-a (switch on): the longer lap (2764 m) shifts this 5 m grid; s 1855 lands 16 m from the Summit tunnel's mouth, where the portal
+     pulls the arm in (f 0.65) in BOTH worlds (switch off the same spot is s 1631, between this grid's samples). ON only: that portal
+     approach (tunnel within 16 m) is the one allowance; switch off the loop is unchanged. */
+  if(ON&&(tt.inTunnelS(s-16)||tt.inTunnelS(s+16)))continue;
   const q=tt.trackAt(s),m=tt.leftNormal(q.tx,q.tz),bed=tt.bedAt(lay,s);for(const sg of [-1,1])if(C.camClearFraction(q.x,bed+2.5,q.z,q.x+m.x*9*sg,bed+5,q.z+m.z*9*sg,G)<1)pulled++;}
  assert.equal(pulled,0,'the open line keeps the full framing');
  const mid=(tt.TUNNEL.west.s+tt.TUNNEL.east.s)/2,t=tt.trackAt(mid),n=tt.leftNormal(t.tx,t.tz),f=C.camClearFraction(t.x,tt.TUNNEL_BED+2.5,t.z,t.x+n.x*9,tt.TUNNEL_BED+5,t.z+n.z*9);
@@ -27,6 +36,7 @@ const P=L('multiplayer/protocol/index.ts'),pres=L('lib/multiplayer/presence.ts')
  assert(/ground:fieldSurfaceHeight\}\)/.test(read('components/Town.tsx')),'Town passes the ground');
  // beside a house the camera first comes down under the eaves (a person on the platform at the window): pulled in less, never far off
  for(const st of tt.TRAIN_STATIONS){const h=TL.stationSpot(st,0,1.1),c=TL.stationSpot(st,-3.5,10.2),hy=h.y+1.8;let cy=hy+2.35;const k=C.camCeiling(c.x,c.z);
+  if(st.halt){assert(ON&&k.w<.01,`${st.id} (switch-on halt): no house, no eaves ceiling`);const f=C.camClearFraction(h.x,hy,h.z,c.x,cy,c.z,G);assert(f>=.35,`${st.id}: framed from the platform (${f})`);continue;}/* merge-a */
   assert(k.w>.99,`${st.id}: under the eaves`);cy+=(Math.min(cy,k.y)-cy)*k.w;const f=C.camClearFraction(h.x,hy,h.z,c.x,cy,c.z,G);assert(f>=(st.id==='south'?.2:.35),`${st.id}: framed from the platform (${f})`);}
  for(let s=0;s<tt.TRACK.length;s+=7){if(tt.TRAIN_STATIONS.some(st=>Math.abs(tt.wrapS(st.s-s+tt.TRACK.length/2)-tt.TRACK.length/2)<20))continue;const q=tt.trackAt(s),m=tt.leftNormal(q.tx,q.tz);
   for(const sg of [-1,1])assert.equal(C.camCeiling(q.x+m.x*9*sg,q.z+m.z*9*sg).w,0,`no eaves cap away from the stations (s ${s})`);}}
@@ -70,7 +80,7 @@ const P=L('multiplayer/protocol/index.ts'),pres=L('lib/multiplayer/presence.ts')
 const R=L('lib/town/trainRide.ts');
 for(let i=0;i<tt.TRAIN_STATIONS.length;i++){const st=tt.TRAIN_STATIONS[i];for(const du of [-12,0,12]){const sp=R.platformSpot(i,st.s+du,{x:0,y:0,z:0,yaw:0});assert.equal(R.platformAt(sp.x,sp.z,sp.y),i,`${st.id} step-off spot (${du}) is on its platform`);}
  const c=tt.trackAt(st.s);assert.equal(R.platformAt(c.x,c.z,0),-1,`${st.id}: the track itself is not the platform`);}
-for(const st of tt.TRAIN_STATIONS)assert(R.STOP_FACTS[st.id]&&R.nextStopLine(S.stopOf(st.id)).startsWith(`Next stop: ${st.name}. Did you know?`),`${st.id} announcement`);
+for(const st of tt.TRAIN_STATIONS)assert((ON&&st.halt?st.fact/* merge-a: a switch-on halt carries its own fact */:R.STOP_FACTS[st.id])&&R.nextStopLine(S.stopOf(st.id)).startsWith(`Next stop: ${st.name}. Did you know?`),`${st.id} announcement`);
 {// a fake run: train 1 at the North stop with its doors open
  const north=S.stopOf('north'),states=[0,1,2].map(i=>({s:0,at:-1,doors:0,dwellLeft:0,next:0}));const run={states,ridden:new Uint8Array(3),seatPose:(k,j,o)=>{const sp=R.platformSpot(0,tt.TRAIN_STATIONS[0].s+j,{x:0,y:0,z:0,yaw:0});o.x=sp.x;o.y=sp.y+1;o.z=sp.z;o.yaw=0;return o;}};
  // Nov 25 2026 (owner): Board from the scooter, bike and moped as well as on foot, never from the jetpack; boarding from a vehicle
@@ -88,7 +98,7 @@ for(const st of tt.TRAIN_STATIONS)assert(R.STOP_FACTS[st.id]&&R.nextStopLine(S.s
  assert(ride.board()&&ride.active&&ride.train===1,'boarded train 1 (from the moped, one press)');assert(dismounts===1&&mode==='walk','the moped was stowed (on foot) as the ride began');assert.equal(R.trainRideStore.get().riding,true);
  ride.frame(1/30,false);assert(ride.walking>=0,'Board walks you to the door first');for(let i=0;i<40&&ride.walking>=0;i++)ride.frame(1/30,false);assert.equal(ride.walking,-1,'the walk takes under 1 s');assert(seated>0,'the seat drives the player');assert.equal(run.ridden[1],1,'the ridden train draws its open variant');assert(ride.wire()&&ride.wire().train===1,'presence: the train seat');
  assert(ride.trick(),'the bench pose');assert(ride.holdPlayer(.4),'input locked while riding');
- Object.assign(states[1],{at:-1,doors:0,dwellLeft:0,next:0});ride.frame(1/30,false);assert(/^Next stop: West Beach\. Did you know\?/.test(R.trainRideStore.get().note),'leaving: the next-stop announcement');
+ Object.assign(states[1],{at:-1,doors:0,dwellLeft:0,next:0});ride.frame(1/30,false);assert((ON?/^Next stop: Kick-about Sands\. Did you know\?/:/^Next stop: West Beach\. Did you know\?/).test(R.trainRideStore.get().note),'leaving: the next-stop announcement');/* merge-a: stop 0 is Kick-about Sands with the switch on */
  assert.equal(ride.getOff(false),false,'no getting off between stops');assert.equal(R.trainRideStore.get().canGetOff,false);
  (async()=>{await new Promise(r=>setTimeout(r,5));for(let k=0;k<7*30;k++)ride.frame(1/30,false);assert(!('TRAIN_QUIZ' in R)&&!('quiz' in R.trainRideStore.get())&&!('answer' in R.trainRideActions),'owner Nov 25: the ride quiz is deleted (no card, no state)');
   Object.assign(states[1],{at:S.stopOf('west'),doors:1,dwellLeft:10});ride.frame(1/30,false);assert(R.trainRideStore.get().canGetOff,'Get off at the stop');
@@ -108,7 +118,7 @@ for(const st of tt.TRAIN_STATIONS)assert(R.STOP_FACTS[st.id]&&R.nextStopLine(S.s
  {const tr=read('lib/town/trainRide.ts'),hud=read('components/TrainRideHud.tsx');assert(!/quizBank|loadQuiz|quizIn|askQuiz/.test(tr)&&!/loadQuiz|earnForTrainQuiz|trainRideActions\.answer/.test(town)&&!/data-train-quiz/.test(hud),'no quiz library loaded for the train, no quiz card');}
  assert(!/train:2\b/.test(read('lib/economy.ts'))&&!/earnForTrainQuiz/.test(town+read('lib/town/cardRewardTriggers.ts')),'no quiz coins');}
 // 4. the built trains (the real world in Node, no WebGL)
-(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'));
+(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'),ON?{search:'?lag_stadium2=1'}:undefined);
  const scene=new T.Scene(),w=LW('lib/town/world.ts').buildTown(scene),run=w.trainRun,TRN=LW('lib/town/trainRunning.ts');assert(run,'trains built');
  const cam=new T.PerspectiveCamera(50,1,1,500),player={x:0,y:0,z:0};
  const north=tt.TRAIN_STATIONS[0],p=tt.trackAt(north.s);cam.position.set(p.x+30,20,p.z+40);cam.lookAt(p.x,0,p.z);cam.updateMatrixWorld(true);player.x=p.x+20;player.z=p.z+20;

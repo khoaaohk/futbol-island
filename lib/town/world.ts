@@ -40,7 +40,7 @@ import {STADIUM,PLAZA_ROAD} from './westParkLayout';
 import {buildSummitIsle,SUMMIT_TREE_SITES,buildSummitIsle__steps} from './summitIsleWorld';import {snapState,snapLoading,snapData,snapFallback,snapRelease,SNAP_TEX_WAIT_MS} from './snapLoad';import {buildSnapMaterials,applyTexSettings,type SnapMaterials} from './snapBuild';import {placeSnapLeftovers} from './snapData';import type {MaterialTable} from './materialRecipes';import {beacon} from '../loadBeacon';import {prebuiltOn,prebuiltDone,startPrebuiltManifest,prebuiltManifestWaiting,prebuiltManifestReady,freeGeometryArrays,prebuiltWorldData,prebuiltSlots,startPrebuiltStream,prebuiltStreaming,prebuiltStreamPromise,prebuiltChunkMap,PrebuiltFallback,prebuiltState,prebuiltFail} from './prebuiltIsland';import {applyWorldData,findByPath,applyWorldData__steps} from './prebuiltData';import {installBakeMath} from '../crMathProbe';import {stableMaterialKey,chunkKey,traversalMaterialOrder,chunkMaterialOrder,chunkKeyOf,materialSignature} from './prebuiltMeta';
 import {buildSummitActivityProps} from './summitActivitiesWorld';
 import {buildZiplineProps,type ZiplineRail} from './ziplineWorld';
-import {buildTrainWorld,catenaryFeet,STATION_LANTERNS,buildTrainWorld__steps} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
+import {buildTrainWorld,catenaryFeet,STATION_LANTERNS,buildTrainWorld__steps,stationAtlas,S2_BOARD_ID} from './trainWorld';import {createTrainRunning,DUSK_LIT,type TrainRunning,type TrainFrame,type TrainFrameResult} from './trainRunning';// The Island Line (train Phase 1, Nov 23 2026): track, trestles, tunnel, stations, crossings
 import {trackPushOut,lineClearSpot} from './trainLayout';// Summit Isle → Coral Cay Hostel zipline (Oct 14 2026)
 import {buildPaintEasel,buildPaintEasel__steps} from './paintEaselWorld';
 import {buildGashaponProps,buildGashaponProps__steps} from './gashaponWorld';import {vendingGlowSpots} from '../graphics/vendingComic';
@@ -2331,6 +2331,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       const texFor=(id:string,info:SnapTexInfo):T.Texture|null=>{
         // the sea's live ripple tile (the pond's water): never a picture file
         if(info.atlas==='tex:ripple:sea')return waterRipples.texture;
+        if(info.atlas===S2_BOARD_ID&&!atlasPictureSize(S2_BOARD_ID)){const t=new T.CanvasTexture(stationAtlas());t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;textures.push(t);releaseAfterUpload(t);return t;}/* merge-a: the switch-on board sheet has no baked picture: drawn */
         // the neon halo: pure stroke maths, drawn here
         if(info.from==='neon'&&!(texOn()&&info.atlas&&atlasOk(info))){const t=new T.CanvasTexture(drawArcadeNeonHalo(arcadeNeonStrokes()));t.colorSpace=T.SRGBColorSpace;textures.push(t);return t;}
         // made by a LIVE constructor below (café signs / chalkboard, the stadium's gate plate, the rail boards): bound after it runs

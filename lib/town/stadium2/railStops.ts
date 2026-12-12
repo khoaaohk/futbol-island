@@ -19,9 +19,9 @@ export const S2_NORTH_STATION_ARGS=[166,-207,166,-170] as const;
 export const S2_NORTH_SUB='Kit Shop';
 /** The two halts, in lap order after `after` (x, z = the platform centre's foot on the line; toward = the platform side). */
 export const S2_HALTS=[
- {id:'sands',number:6,name:'Kick-about Sands',sub:'Stadium Shuttle',x:-99.1,z:-204.3,towardX:-99.1,towardZ:-180,shirt:'No. 6: the holding midfielder',after:'north',sign:true,
+ {id:'sands',number:6,name:'Kick-about Sands',sub:'Stadium Shuttle',x:-99.1,z:-204.3,towardX:-99.1,towardZ:-180,shirt:'No. 6: the holding midfielder',after:'north',sign:false/* merge-a: the shuttle's sign (shuttleLine SHUTTLE_LINKS) is the one sign here */,
   fact:'a kick-about on the sand is beach soccer: five a side, barefoot, and three periods of 12 minutes.'},
- {id:'lily',number:7,name:'Lily Pond',sub:'Stadium Shuttle',x:-120.4,z:120.2,towardX:-120.4,towardZ:100,shirt:'No. 7: a winger on the right',after:'west',sign:true,
+ {id:'lily',number:7,name:'Lily Pond',sub:'Stadium Shuttle',x:-120.4,z:120.2,towardX:-120.4,towardZ:100,shirt:'No. 7: a winger on the right',after:'west',sign:false/* merge-a: the shuttle's sign is the one sign here */,
   fact:'fans who travel to watch their team play away are the away fans. At the ground they sit together in the away end.'},
 ] as const;
 /** The switch-on lap (s): 7 stops at the normal 14 s dwell; cruise comes out 13.56 m/s (live 12.67, the 5-stop switch-on line 14.92: keeping
@@ -31,10 +31,9 @@ export const S2_LAP=432;
 export const S2_NORTH_NPC={stand:{x:172.43,z:-202.15,yaw:6.2},bench:{x:175.2,z:-201.62,yaw:3.06}} as const;/* (moved -3.91, -0.3 with the platform: 166 not 170, the curve east of it is 194 m) */
 /** The paved links (trainWorld.ts): flat strips [x0, z0, x1, z1, width] from a platform to the shuttle stop / the street. */
 export const S2_RAIL_LINKS:readonly (readonly [number,number,number,number,number])[]=[
- [-103.9,-198.8,-103.9,-185,3],// Kick-about Sands platform (u 4.4) -> the shuttle's Kick-about Sands stop (14 m). = stadium-shuttle2's SHUTTLE_LINKS[0] (x -103.9, 3 m):
- //   after merging stadium2-shuttle2 drop this row and the Sands sign (S2_HALTS sign:false): its link + sign stand on the same spot
- [-109.2,111.6,-98.4,110.2,2.4],[-98.4,110.2,-91.5,105.5,2.4],// Lily Pond platform (u 13, east end) -> across the footpath (south-east-beach
- //   trail, 4.7 m north of the crossing) -> the end of stadium-shuttle2's south link (-91.5,105.5) to the Lily Pond stop (11 + 8 m)
+ /* merge-a: the Kick-about Sands link is stadium-shuttle2's SHUTTLE_LINKS[0] (re-aimed at this platform's back edge); its second leg to
+    (-91.5,105.5) is gone (shuttle2's south link now joins the pond walk by the footpath junction, shuttleLine.ts) */
+ [-109.2,111.6,-98.4,110.2,2.4],// Lily Pond platform (u 13, east end) -> the footpath (south-east-beach trail, 4.7 m north of the crossing) (11 m)
  [154.3,-200.9,148,-191.5,2.6],[148,-191.5,148,-166,2.6],// North platform (u 12, west end) -> between the Kit Shop and its west neighbour -> its door side (39 m)
 ];
 /** The switch-on station table: today's five with North moved, plus the two halts in lap order. */

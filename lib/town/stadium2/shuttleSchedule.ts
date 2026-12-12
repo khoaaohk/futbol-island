@@ -112,8 +112,13 @@ export function stopZone(x:number,z:number):{stop:number;side:-1|1}|null{
 export const platformStop=(x:number,z:number)=>{const q=stopZone(x,z);return q&&q.side<0?q.stop:-1;};
 /** Where a rider steps out: at a stop, on the bay's side by the shuttle's middle, facing WEST (at the Stadium: the Main Entrance);
  *  between stops (a stick push stands you up), onto the footpath beside the road (east). */
+/** merge-a (shuttle2 defect 3): the way a rider faces after Get off at a stop: the way on. Kick-about Sands: north, to the Island Line
+ *  halt's link; Stadium: the bowl's Main Entrance on the east facade (S2_STADIUM's axis, x -185 / z -53.5; mostly west, a little
+ *  south); Lily Pond: south, to the link onto the pond walk and the footpath to the halt. (yaw: facing = (sin yaw, cos yaw)) */
+const MAIN_ENTRANCE={x:-185,z:-53.5} as const;
+export function exitYaw(id:string,x:number,z:number):number{return id==='sands'?Math.PI:id==='pond'?0:Math.atan2(MAIN_ENTRANCE.x-x,MAIN_ENTRANCE.z-z);}
 export function exitSpot(st:ShuttleState,out:{x:number;z:number;yaw:number;platform:boolean}){
- if(st.at>=0){const east=st.lat>0,q=shuttleSide(SM[st.at],east?SHUTTLE_EAST_STOP.v0+1.6:-(SHUTTLE_PLATFORM.v0+1.1));out.x=q.x;out.z=q.z;out.yaw=-Math.PI/2;out.platform=!east;return out;}
+ if(st.at>=0){const east=st.lat>0,q=shuttleSide(SM[st.at],east?SHUTTLE_EAST_STOP.v0+1.6:-(SHUTTLE_PLATFORM.v0+1.1));out.x=q.x;out.z=q.z;out.yaw=exitYaw(SHUTTLE_STOPS[st.at].id,q.x,q.z);out.platform=!east;return out;}
  const q=shuttleSide(st.s,6.5);out.x=q.x;out.z=q.z;out.yaw=Math.PI/2;out.platform=false;return out;}
 /** Track s of a person at (x, z) standing in the lane of shuttle `st` (within its half width + 0.4 m of its lane centre), else NaN. */
 export function personInLane(x:number,z:number,st:ShuttleState):number{const h=shuttleNearest(x,z,SHUTTLE_ROAD.half+.5);if(!h)return NaN;const v=h.d*h.side;return Math.abs(v-laneAt(h.s,st.dir))<=BUS_HALF_W+.4?h.s:NaN;}

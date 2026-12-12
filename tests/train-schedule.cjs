@@ -8,11 +8,15 @@
 //  5. wiring and heat: one train draw, one crossing draw, boards on a 1 Hz clock, the audio cues, Town and world wired
 const assert=require('node:assert/strict');
 const {L,read}=require('./lib/tsLoad.cjs');
+/* merge-a (Dec 12 2026): STADIUM2=1 runs this test on the lag_stadium2 world (the numbers handed over as gameLoader does); ON picks the
+   switch-on expectations (7 stops with the two halts + North at the Kit Shop, 432 s lap); the switch-off pins below are unchanged. */
+if(process.env.STADIUM2==='1'&&!globalThis.__fiStadium2Land)globalThis.__fiStadium2Land=L('lib/town/stadium2Land.ts');const ON=!!globalThis.__fiStadium2Land;
+
 const S=L('lib/town/trainSchedule.ts'),tt=L('lib/town/trainTrack.ts'),lc=L('lib/multiplayer/liveClock.ts'),TR=tt.TRACK;
 const near=(a,b,e,m)=>assert(Math.abs(a-b)<=e,`${m}: ${a} vs ${b}`);
 // 1. timetable
-assert.equal(S.LAP,360);assert.equal(S.HEADWAY,120);assert.equal(S.TRAIN_STOPS.length,5);
-assert.deepEqual(S.TRAIN_STOPS.map(s=>s.station.id),['west','south','summit','cay','north'],'lap order from North');
+assert.equal(S.LAP,ON?432:360);assert.equal(S.HEADWAY,ON?144:120);assert.equal(S.TRAIN_STOPS.length,ON?7:5);
+assert.deepEqual(S.TRAIN_STOPS.map(s=>s.station.id),ON?['sands','west','lily','south','summit','cay','north']:['west','south','summit','cay','north'],'lap order from North');
 assert(S.TIMETABLE.dwell>=S.DWELL-1e-6,`dwell ${S.TIMETABLE.dwell} ≥ 14 s`);assert(S.TIMETABLE.dwell<S.DWELL+6,`dwell ${S.TIMETABLE.dwell} not padded much`);
 assert(S.TIMETABLE.cruise>=S.CRUISE&&S.TIMETABLE.cruise<14,`cruise ${S.TIMETABLE.cruise}`);
 {let maxA=0,maxB=0,maxJ=0,maxV=0,prevX=S.lapX(0),prevV=S.lapV(0),prevA=NaN;const step=.1;
@@ -38,7 +42,7 @@ for(const st of S.TRAIN_STOPS){const a=S.scheduleAt(st.arrive+.5),b=S.scheduleAt
  // train i is i × 120 s ahead of train 0
  const a=S.trainAt(0,now+S.HEADWAY),b=S.trainAt(1,now);near(a.s,b.s,1e-6,'train 1 runs 2:00 ahead');
  // every train passes every stop: standing somewhere for 5 × dwell per lap
- let standing=0;for(let t=0;t<S.LAP;t+=1)if(S.trainNearStop(0,t)>=0)standing++;near(standing,5*S.TIMETABLE.dwell,6,'5 dwells a lap');
+ let standing=0;for(let t=0;t<S.LAP;t+=1)if(S.trainNearStop(0,t)>=0)standing++;near(standing,(ON?7:5)*S.TIMETABLE.dwell,6,(ON?7:5)+' dwells a lap');
  assert.equal(S.waitText({wait:0,here:true}),'Boarding now');assert.equal(S.waitText({wait:12,here:false}),'Arriving');
  assert.equal(S.waitText({wait:70,here:false}),'1 min');assert.equal(S.waitText({wait:200,here:false}),'3 min');
  near(S.trainClockSec(5000,1764000000000),1764000000,1e-6,'solo: Date.now()');
@@ -90,7 +94,7 @@ if(process.env.TRAIN_PURE_ONLY){console.log("train-schedule: pure ok");process.e
  assert(/case 'train-bell'/.test(snd)&&/case 'train-horn'/.test(snd),'bell and horn cues in the island sound kit (mute respected)');
  assert(/plate:'FI01'/.test(read('lib/town/trainLiveries.ts'))&&/emblem:true/.test(read('lib/town/trainLiveries.ts')),'headmark: our own ball emblem and FI 01 plate');}
 // 6. the built trains (the real world in Node, no WebGL): one draw for every car, LOD, crossings, boards
-(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'));
+(async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const {T,L:LW}=await loadIslandWorld(require('node:path').join(__dirname,'..'),ON?{search:'?lag_stadium2=1'}:undefined);
  const scene=new T.Scene(),w=LW('lib/town/world.ts').buildTown(scene),run=w.trainRun,R=LW('lib/town/trainRunning.ts');assert(run,'trains built');
  // Nov 26 2026 (island-sky, owner: "the train wheels are missing on one side"): +~96 tris per car (an inner face on all 8 wheels
  // + 4 axles); was <=2500, measured 2589. Same pin as train-looks2.
@@ -120,10 +124,10 @@ if(process.env.TRAIN_PURE_ONLY){console.log("train-schedule: pure ok");process.e
  {const k=S.stopOf('north'),stp=S.TRAIN_STOPS[k],c=tt.trackAt(stp.station.s),nn=tt.leftNormal(c.tx,c.tz),px=c.x+nn.x*stp.station.side*4,pz=c.z+nn.z*stp.station.side*4;
   /* a train held by the step-off block above keeps its lag (catch-up) and would pull in late: one frame with the camera far off
      the island resets every runner first (was a real-clock flake: it failed whenever the held train was the one due at North) */
-  run.cluster=NaN;const t0=360*5000+stp.arrive-14,notes=[];let tArr=NaN;at(5000,30,5000,5000,4900);player.x=5000;player.z=5000;run.update({dt:1/30,camera:cam,player,nowSec:t0-1});
+  run.cluster=NaN;const t0=(ON?432:360)*5000+stp.arrive-14,notes=[];let tArr=NaN;at(5000,30,5000,5000,4900);player.x=5000;player.z=5000;run.update({dt:1/30,camera:cam,player,nowSec:t0-1});
   player.x=px;player.z=pz;player.y=1;at(px+6,4,pz+6,c.x,c.z);
   for(let q=0;q<30*32;q++){const r=run.update({dt:1/30,camera:cam,player,nowSec:t0+q/30});if(r.note){notes.push(r.note);if(/arriving/.test(r.note))tArr=q/30;}}
-  const want=`The train for ${S.TRAIN_STOPS[(k+1)%5].station.name}`;assert(notes.some(n=>n===want+' is arriving. Please stand behind the yellow line.'),`arriving caption (${notes})`);
+  const want=`The train for ${S.TRAIN_STOPS[(k+1)%S.TRAIN_STOPS.length/* merge-a: 5 off, 7 on */].station.name}`;assert(notes.some(n=>n===want+' is arriving. Please stand behind the yellow line.'),`arriving caption (${notes})`);
   assert(tArr>=14-R.ANNOUNCE_S-.2&&tArr<=14-R.ANNOUNCE_S+.2,`announced ${R.ANNOUNCE_S} s before it pulls in (${tArr})`);
   assert(notes.includes(want+' is leaving.'),`leaving caption (${notes})`);assert.equal(notes.length,2,'once each');}
  w.dispose&&w.dispose();console.log('train-schedule: ok');})().catch(e=>{console.error(e);process.exit(1);});

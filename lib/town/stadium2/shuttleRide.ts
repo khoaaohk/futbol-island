@@ -42,7 +42,7 @@ export function installShuttle(o:{town:T.Object3D;paint:T.Material;view:()=>stri
  const clock=o.clock??(()=>trainClockSec());
  const bus=buildBusGeometry(),meshes=Array.from({length:SHUTTLE_COUNT},(_,k)=>{const m=new T.Mesh(bus.geometry,o.paint);m.name='shuttle-bus-'+'ab'[k];m.matrixAutoUpdate=false;m.castShadow=true;m.receiveShadow=false;m.visible=false;m.rotation.order='YXZ';o.town.add(m);return m;});
  const runners=meshes.map(()=>createShuttleRunner()),states=meshes.map(()=>newShuttleState()),pts=meshes.map(():ShuttlePoint=>({x:0,z:0,tx:0,tz:1})),lastAt=[-2,-2];
- const seatPos={x:0,z:0,yaw:0},exit={x:0,z:0,yaw:0,platform:true},spot={x:0,z:0,yaw:0};
+ const seatPos={x:0,z:0,yaw:0},exit={x:0,z:0,yaw:0,platform:true},spot={x:0,z:0,yaw:0};let holdYaw=false;
  const rideView={x:0,y:0,z:0,lx:0,ly:0,lz:0,s2:true,fovP:72};
  const localSeats:Seat[]=[],remoteSeats:(Seat|undefined)[]=new Array(TOTAL_SEATS);
  let live=false,riding=-1,wasRiding=-1,exitPending=false,exitT=0,exitY=0,floorUntil=-1,nudgeX=0,nudgeZ=0,mapT=0,offerUntil=-1;
@@ -111,7 +111,10 @@ export function installShuttle(o:{town:T.Object3D;paint:T.Material;view:()=>stri
    exitSpot(st,exit);exitY=groundLift(exit.x,exit.z)+(exit.platform?SHUTTLE_PLATFORM.y:0);wasRiding=riding;}
   else if(wasRiding>=0){wasRiding=-1;camYaw=NaN;exitPending=true;exitT=tn;}
   if(exitPending){root.position.set(exit.x,exitY,exit.z);root.rotation.y=exit.yaw;if(tn-exitT>4)exitPending=false;/* no walking step came (a menu): Town keeps its spot (the stop) */}
-  else if(floorUntil>0)root.rotation.y=exit.yaw;
+  else if(floorUntil>0){root.rotation.y=exit.yaw;holdYaw=true;}
+  /* merge-a: Town's own facing came back after the 0.6 s floor hold (yaw +1.57, owner wanted the way on): keep the exit facing until
+     the player takes a step (Town then faces the walk) */
+  else if(holdYaw){if(Math.hypot(loc.x-exit.x,loc.z-exit.z)<.05&&riding<0)root.rotation.y=exit.yaw;else holdYaw=false;}
   prompt(sit);
   if(tn-mapT>.5){mapT=tn;mapDots();}
  }
