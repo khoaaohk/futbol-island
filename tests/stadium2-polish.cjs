@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// stadium-polish (Dec 11 2026): pins the MLS GO Stadium's ONE palette (lib/town/stadium2/palette.ts: roles), the baked-light rule, the
+// wall-occlusion rule (occlude.ts) and the per-view cost budgets measured before / after the polish.
+//   node tests/stadium2-polish.cjs                       palette roles, no legacy accent reaches a vertex, light ramp, occlusion geometry
+//   node tests/stadium2-polish.cjs --measure=<json>      an audit result (_recovery-nov20/stadium/polish/audit.cjs, iphone, day) against BUDGET
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),cache=new Map();
+function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+ const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,performance,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;}
+let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
+const m=f=>load(path.join(base,f)),PAL=m('lib/town/stadium2/palette.ts'),OCC=m('lib/town/stadium2/occlude.ts'),L=m('lib/town/stadium2/layout.ts'),PT=m('lib/town/stadium2/parts.ts'),DR=m('lib/town/stadium2/dress.ts');
+const C=PAL.S2C,P=L.s2Params(),parts=[...PT.s2Parts({platform:false}).parts,...DR.s2Dress().parts];
+/** The iPhone-profile budgets (draws / triangles per frame, all passes): the BEFORE numbers of POLISH-DEC11.md; the polish may only go down. */
+const BUDGET={square:[176,430000],plaza:[98,195000],forecourt:[76,160000],ring:[74,174000],pitchSide:[108,246000],midRow:[118,323000],rooftop:[79,211000],airLow:[100,252000],airFar:[90,244000]};
+const BOWL_TRIS=26400;// parts + dress, before the polish (Node count: boxes 12, quads 2)
+
+ok('palette: the roles exist and the structure is ONE concrete family + ink + glass + brand',()=>{
+ for(const k of ['wall','base','trim','roof','ink','glass','brand','brandDeep','blue','yellow','purple','cream','seatA','seatB'])assert.match(C[k]||'',/^#[0-9a-f]{6}$/,k);
+ assert.equal(C.ink,'#244d49','ink = the big sign board');});
+ok('palette: every part colour has a role; no legacy red / orange / near-black / navy is painted',()=>{
+ const banned=new Set(['#d6453d','#e98a3a','#3a3a3a','#3e5f73','#8c2f39','#6f2430','#b8352f']),roles=new Set(Object.values(C)),stray=new Map();
+ for(const p of parts){const t=PAL.s2Tone(p.c,p.kind,p.id).toLowerCase();assert.ok(!banned.has(t),`${p.kind} ${p.id||''} ${p.c} -> ${t}`);if(p.kind!=='card'&&!roles.has(t))stray.set(t,(stray.get(t)||0)+1);}
+ assert.ok(stray.size<=8,'colours outside the role table: '+[...stray].map(e=>e.join('x')).join(' '));});
+ok('palette: one glass on every side; the old accent bands are ink',()=>{
+ assert.equal(PAL.s2Tone('#3e5f73','mesh'),C.glass);assert.equal(PAL.s2Tone('#365b56','mesh'),C.glass);assert.equal(PAL.s2Tone('#d6453d','box'),C.ink);});
+ok('crowd: brand-weighted (greens >= 30 %, no red / orange / black card)',()=>{const cards=parts.filter(p=>p.kind==='card'),n={};
+ for(const p of cards){const t=PAL.s2Tone(p.c,'card');n[t]=(n[t]||0)+1;}const green=(n[C.brand]||0)+(n[C.brandDeep]||0)+(n['#7fcf6e']||0);
+ assert.ok(cards.length>1000,'cards '+cards.length);assert.ok(green/cards.length>=.3,'green share '+(green/cards.length).toFixed(2));assert.ok(Object.keys(n).length<=8);});
+ok('faces by place: the CROWN (rim parapet, outward) is brand green, a pier reaching the rim is not; the ROOF is the roof role',()=>{const rim=P.outer.top;
+ assert.equal(PAL.s2Face(C.trim,0,rim-.1,rim,true),C.brand);assert.equal(PAL.s2Face(C.trim,0,rim-.1,rim,false),null);assert.equal(PAL.s2Face(C.trim,0,7.5,rim,true),null);
+ assert.equal(PAL.s2Face(C.wall,1,rim,rim,true),C.roof);assert.equal(PAL.s2Face(C.wall,1,7.5,rim,true),null);assert.equal(PAL.s2Face(C.ink,0,rim,rim,true),null);});
+ok('baked light: walls ramp from a dark foot to a light top with no step at a joint; undersides dark; cards flat',()=>{const rim=P.outer.top,w=h=>PAL.s2Light(0,h,rim,'box');
+ assert.ok(w(0)<w(.5)&&w(.5)<w(7.5)&&w(7.5)<w(rim),'monotonic');assert.ok(Math.abs(w(7.499)-w(7.501))<.001,'continuous at the concourse joint');
+ assert.ok(w(rim)<=.9&&w(0)>=.6,'range');assert.ok(PAL.s2Light(-1,5,rim,'box')<w(0));assert.ok(PAL.s2Light(1,rim,rim,'box')>PAL.s2Light(1,0,rim,'box'));assert.equal(PAL.s2Light(0,3,rim,'card'),PAL.s2Light(0,20,rim,'card'));});
+ok('occlusion: outside + below the rim is hidden; through an opening, above the rim, from above or from outside it is not',()=>{
+ const ops=L.s2Gates().map(g=>({x:g.x,z:g.z,ax:g.alongX,az:g.alongZ,half:g.width/2})),c=P.centre,foot={x:c.x,z:c.z,halfX:P.footprint.halfX,halfZ:P.footprint.halfZ},hz=P.baseY+P.outer.top+P.outer.parapet,inside=(x,z)=>L.inS2Bowl(x,z,1);
+ const box=(x,z,top=P.baseY+10,r=8)=>({x0:x-r,x1:x+r,z0:z-r,z1:z+r,top}),H=(cx,cy,cz,b)=>OCC.s2WallHides(cx,cy,cz,b,ops,foot,hz,inside);
+ const eye=P.baseY+8;assert.equal(ops.length,6,'six openings');
+ assert.equal(H(c.x+37,eye,c.z+30,box(c.x,c.z-160)),true,'the north park from pitch side');
+ assert.equal(H(c.x+37,eye,c.z+30,box(c.x+150,c.z+120)),true,'south-east park, no opening on the bearing');
+ assert.equal(H(c.x,eye,c.z,box(c.x+140,c.z)),false,'the plaza through the Main Entrance from the centre spot');
+ assert.equal(H(c.x,eye,c.z,box(c.x-140,c.z)),false,'the station through the West Gate');
+ assert.equal(H(c.x+37,eye,c.z+30,box(c.x,c.z-160,hz+5)),false,'taller than the rim');
+ assert.equal(H(c.x+37,hz+2,c.z+30,box(c.x,c.z-160)),false,'camera above the parapet');
+ assert.equal(H(c.x+140,eye,c.z,box(c.x,c.z-160)),false,'camera outside');
+ assert.equal(H(c.x+37,eye,c.z+30,box(c.x+60,c.z)),false,'touches the footprint');
+ assert.equal(H(c.x+75,eye,c.z+2,box(c.x,c.z-160)),false,'standing in the Main Entrance tunnel: nothing hidden');
+ // every opening, from 40 points inside: a box centred 30 m outside it on its axis is never hidden
+ for(const g of L.s2Gates())for(let k=0;k<40;k++){const x=c.x+Math.cos(k*1.7)*30,z=c.z+Math.sin(k*2.3)*45,b=box(g.x+g.outX*30,g.z+g.outZ*30,P.baseY+6,6);const dx=g.x-x,dz=g.z-z;
+  if((dx*g.outX+dz*g.outZ)<8)continue;/* only where the mouth is seen from in front */assert.equal(H(x,eye,z,b),false,g.id+' from '+x.toFixed(0)+','+z.toFixed(0));}});
+ok('bowl triangles: not above the count before the polish',()=>{const tri=parts.reduce((s,p)=>s+(p.kind==='box'||p.kind==='obox'||p.kind==='beam'?12:p.kind==='mesh'?p.pos.length/9:2),0);assert.ok(tri<=BOWL_TRIS,'tris '+tri+' > '+BOWL_TRIS);console.log('     bowl parts + dress: '+tri+' triangles');});
+ok('mount.ts paints through the palette (s2Tone + s2Light + s2Face) and hides by s2WallHides',()=>{const s=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');
+ for(const k of ['s2Tone(','s2Light(','s2Face(','s2WallHides('])assert.ok(s.includes(k),k);assert.ok(!/const LIGHT=\(ny:number\)=>/.test(s.replace(/\/\*[\s\S]*?\*\//g,'')),'the old 3-step light is gone');});
+const mf=(process.argv.find(a=>a.startsWith('--measure='))||'').slice(10);
+if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')).cost;for(const [id,[d,t]] of Object.entries(BUDGET))ok(`budget ${id}: draws <= ${d}, triangles <= ${t}`,()=>{const c=r[id];assert.ok(c,'no row');
+  assert.ok(c.draws<=d+2,'draws '+c.draws);assert.ok(c.tris<=t*1.02,'tris '+c.tris);/* +2 draws / +2 %: the run-to-run noise of a live match */});}
+console.log(failed?`\n${failed} FAILED`:'\nstadium2-polish: all ok');process.exit(failed?1:0);

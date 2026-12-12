@@ -1,0 +1,48 @@
+// stadium-polish (Dec 11 2026): ONE palette for the MLS GO Stadium, and the ONE baked-light rule. Pure (no three.js).
+// Roles decide a colour, not the builder that happens to draw the piece. The builders (parts / corners / dress / skybox / stands /
+// decks) still name their legacy hex; `s2Tone` maps each to its role here, so the whole bowl changes in one table
+// (tests/stadium2-polish.cjs pins the roles and that no legacy red / orange / black / navy reaches a vertex).
+export const S2C={
+ /* structure: one warm concrete on every side */
+ wall:'#d9d0bc',base:'#a2977f',trim:'#f1ebdd',roof:'#e7e2d5',slab:'#d9d1bf',soffit:'#b9ae98',
+ /* seats + steps (kept: the bowl's calm field) */
+ seatA:'#d8cfbd',seatB:'#cec4af',treadA:'#d6ccb6',treadB:'#c9bea6',paving:'#cfc3a8',riser:'#a89d86',
+ /* ink: sign boards, bands, posts, rails, floodlight heads; glass: every window */
+ ink:'#244d49',inkSoft:'#4b6663',inkDeep:'#1d2b2a',glass:'#2f5d62',glassLight:'#9ccdd0',
+ /* brand: MLS GO green (small areas), its variants for wayfinding / a few crowd cards */
+ brand:'#5fbf4e',brandDeep:'#2e8048',blue:'#3f8fd0',yellow:'#f2c230',purple:'#8f6ad8',
+ /* signage + small things */
+ cream:'#f4efe2',steel:'#dcd8cc',wood:'#a67d55',woodDark:'#6b4e36',
+} as const;
+export type S2Role=keyof typeof S2C;
+const R=S2C;
+/** legacy hex -> role, for everything that is not a crowd card */
+const STRUCT:Record<string,string>={
+ '#bdb39d':R.wall,'#d9d1bf':R.slab,'#e8dfcd':R.trim,'#efe9dc':R.trim,'#ece3cf':R.trim,'#f4efe2':R.cream,'#f4f1e6':R.cream,'#f7f3e3':R.cream,'#efe7d2':R.cream,
+ '#e9e4d6':R.steel,'#d9d6cc':R.steel,'#cdc6b5':R.soffit,'#8d8474':R.base,'#a59c8b':R.base,'#7d7466':R.base,'#a89d86':R.riser,'#b9ad8f':R.paving,
+ '#244d49':R.ink,'#385a4e':R.ink,'#2d3550':R.ink,'#53605f':R.inkSoft,'#1d2b2a':R.inkDeep,'#3a3a3a':R.inkDeep,
+ '#3e5f73':R.glass,'#365b56':R.glass,'#a9d3d6':R.glassLight,'#7fb3b8':R.glassLight,
+ '#d6453d':R.ink,/* the old team accent: the facade band, the band between the decks */'#8c2f39':R.brandDeep,'#6f2430':R.ink,/* the VIP chairs: burgundy -> the brand's deep green on ink */
+ '#e3b341':R.yellow,'#e98a3a':R.yellow,'#2f9a5a':R.brandDeep,'#2f6fb5':R.blue,'#7a4fa0':R.purple,'#7a5638':R.wood,'#5a4636':R.woodDark,'#3b2b25':R.woodDark,
+};
+/** legacy crowd-card hex -> the brand-weighted crowd: greens 3/8, cream 2/8, ink 1/8, blue 1/8, yellow 1/8 (no red, orange, black) */
+const CROWD:Record<string,string>={'#d6453d':R.brand,'#2f9a5a':R.brandDeep,'#7a4fa0':'#7fcf6e','#f4f1e6':R.cream,'#e98a3a':'#e6dcc4','#3a3a3a':R.ink,'#2f6fb5':R.blue,'#f2c230':R.yellow};
+/** The colour a piece is painted: `kind` = the part's kind ('card' = a crowd card), `id` = its optional part id. */
+export function s2Tone(c:string,kind:string,id?:string):string{const k=c.toLowerCase();
+ if(kind==='card')return CROWD[k]??c;
+ return STRUCT[k]??c;}
+/** Two faces take their role from where they are, on every side and corner alike (one rule instead of an id on every builder):
+ *  the CROWN = the rim parapet's outward face (the face's LOWEST vertex h >= rim - .15, so a pier that only reaches the rim is not one; vertical, facing away from the pitch): the brand's green line round
+ *  the whole stadium; the ROOF = the rooftop's upward faces in the wall colour (h >= rim - .6): lighter and cooler than the plaza.
+ *  Returns the role colour, or null to keep the piece's own. `tone` = s2Tone's result; `h` = the lowest vertex of the vertex's triangle. */
+export function s2Face(tone:string,ny:number,h:number,rim:number,outward:boolean):string|null{
+ if(ny>.7)return h>=rim-.6&&h<=rim+.05&&(tone===R.wall||tone===R.slab)?R.roof:null;
+ if(ny<-.5)return null;return outward&&h>=rim-.15&&tone===R.trim?R.brand:null;}
+/** The baked light of one vertex (multiplies its colour; the island's lights then shade the face as they do every building).
+ *  ny = the face normal's y, h = the vertex height above the terrace (m), rim = the rim's height. Undersides are dark; tops are
+ *  light and a touch lighter higher up (light falls into the bowl); walls run from a dark foot to a light top in ONE continuous ramp
+ *  by absolute height, so stacked pieces never band at a joint; a crowd card is flat. */
+export function s2Light(ny:number,h:number,rim:number,kind:string):number{
+ if(kind==='card')return .9;const t=Math.max(0,Math.min(1,h/rim));
+ if(ny<-.5)return .6;if(ny>.7)return .97+.07*t;
+ return (h<.12?.66:.74)+.14*t;}
