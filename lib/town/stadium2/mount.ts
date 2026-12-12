@@ -41,7 +41,7 @@ import {parkStadium2Cast} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
-import {installInteriorView} from './interiorView';
+import {installInteriorView,midKeepsDeck} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
@@ -122,7 +122,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    if(next!==view){view=next;setStadiumView(view);for(const fn of viewFns)fn(view);}
    draw(outer,true);draw(inner,view==='inside'||view==='air'||nearGate(px,pz));
    const nearBowl=Math.abs(px-c.x)<P.footprint.halfX+30&&Math.abs(pz-c.z)<P.footprint.halfZ+30,now=performance.now();
-   for(const s of boxes){const b=s.b,under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;
+   const midNow=midKeepsDeck(px,pz,py-P.baseY);for(const s of boxes){const b=s.b,under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;
     /* stadium-fix9 (owner D, Dec 11: "when standing on the roof, see through. should be solid"): a side drops out ONLY while its deck is
        strictly OVERHEAD the player (feet under the deck's underside): never the floor the player stands on (the rooftop, the upper rows /
        aisle), and the outer shell is never in a droppable mesh ('outer') */
@@ -131,7 +131,9 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
        ring cameras sit ~0.5 m under the soffit, inside the box's parapet band) with the player under it too: nothing of the tall mesh (all of
        it at or over the soffit) can stand between them, so it stays drawn: its soffit is the concourse's ceiling (it dropped, and the sky showed) */
     const camUnder=cy<P.baseY+P.upper.soffit-.02;
-    const blocks=nearBowl&&overhead&&!camUnder&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
+    /* stadium-fix12 (owner F, corners / north / south): the deck over the MID CONCOURSE never drops while the player is on it (the corridor
+       camera is under its soffit there; while it eases in from the follow camera the deck stays the ceiling, never the sky) */
+    const blocks=nearBowl&&overhead&&!camUnder&&!midNow&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
     const off=nearBowl&&now-s.hideT<350;if(off)hiddenNow.push(s.id);
     // OUTSIDE / AWAY: the tall sides draw their shell only (their crowd cards face the pitch: not seen from outside); INSIDE / AIR: all
     if(!s.mesh)continue;const all=s.mesh.userData.s2All as number,n=off?0:(view==='inside'||view==='air')&&!far?all:s.mesh.userData.s2Near as number;

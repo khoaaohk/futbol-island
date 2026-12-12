@@ -49,6 +49,12 @@ const CX=N.span,CZ=E.span,LB=P.lower.rows*P.lower.rowDepth,OS_EW=sideDepths(E).o
 /** stadium-fix9: the mid concourse's zone index (RING*16+MID), its floor band's top (local) and its corridor camera's ceiling (world) */
 const MID=8,MID_TOP=P.concourse.top+2.2,MID_CEIL=P.baseY+P.upper.soffit-.45;
 const gates:S2Gate[]=s2Gates(),corners=s2Corners(),gateQ:(CornerQ|null)[]=gates.map(g=>g.corner?corners.find(q=>q.sx===g.corner![0]&&q.sz===g.corner![1])!:null);
+/** stadium-fix12 (interior "west phone": 6 frames inside the West Gate's rim): at a gate whose mouth faces AWAY from the follow camera's
+ *  fixed offset (+16, +23, +33: West Gate, Gates A + D) that camera hangs over the outer block, and a 0.6 s blend from it down into the
+ *  passage crossed the block. There the corridor view starts LEAD_FAR m out (the blend runs while the follow camera is still clear of the
+ *  wall), and a walker that spawns in that lead-in gets the corridor camera at once (step's spawn rule). */
+export const LEAD_FAR=20;
+const gateLead=gates.map(g=>g.outX*16+g.outZ*33<0?LEAD_FAR:LEAD);
 const stairs=deckSides().map(s=>({s,F:deckFrame(s)})).filter(x=>x.F.stairs).map(({s,F})=>{const S=F.stair;
  return {x0:C0.x+s.out*S.d0,x1:C0.x+s.out*S.d1,xc:C0.x+s.out*(S.d0+S.d1)/2,z0:C0.z+S.a0,z1:C0.z+S.a1,zFoot:C0.z+S.t0,id:s.id};});
 
@@ -71,9 +77,15 @@ export function outward(x:number,z:number){const lx=x-C0.x,lz=z-C0.z,vx=lx-Math.
 const voms=deckSides().flatMap(s=>deckFrame(s).voms.map(v=>{const c=[s2World(s,v.d0,v.a0),s2World(s,v.d1,v.a1)];return {x0:Math.min(c[0].x,c[1].x),x1:Math.max(c[0].x,c[1].x),z0:Math.min(c[0].z,c[1].z),z1:Math.max(c[0].z,c[1].z),u1:v.d1-s.inner};}));
 const vomAt=(x:number,z:number)=>voms.find(v=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3);
 const inVom=(x:number,z:number)=>voms.some(v=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3);
+/** stadium-fix12: the mid concourse ring (local floor height h): the corridor camera's zone, and mount.ts's "the deck over it never drops" */
+export function onMid(x:number,z:number,h:number){if(h<HIGH||h>=MID_TOP||!inS2Bowl(x,z,0)||inVom(x,z))return false;const r=ringAt(x,z);return r.d>=LB-.2&&r.d<=r.oS+.6;}
+/** stadium-fix12: mount.ts keeps the deck over the mid concourse drawn while the walker is on it, except within 3 m of a vomitory (there the
+ *  stand camera eases down from over the deck: dropping it for that ~0.5 s keeps the walker in view; the corridor camera is under the
+ *  soffit everywhere else, where the deck is the ceiling) */
+export function midKeepsDeck(x:number,z:number,h:number){return onMid(x,z,h)&&!voms.some(v=>x>v.x0-3&&x<v.x1+3&&z>v.z0-3&&z<v.z1+3);}
 export function classify(x:number,z:number,h:number):number{
  if(!inS2Bowl(x,z,0)){if(h<3)for(let i=0;i<gates.length;i++){const g=gates[i],o=(x-g.x)*g.outX+(z-g.z)*g.outZ,a=(x-g.x)*g.alongX+(z-g.z)*g.alongZ;
-   if(o>-1&&o<LEAD&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
+   if(o>-1&&o<gateLead[i]&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
   return VIEW.OUT*16;}
  const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lx)<CX-5&&Math.abs(lz)<CZ-5)return VIEW.OUT*16;// the pitch: the follow camera
  if(h>=RIM)return VIEW.OUT*16;/* the top rim ring (stadium-shape2: walkable, its 'air' view) and anything over the stands: the follow camera */
@@ -81,7 +93,7 @@ export function classify(x:number,z:number,h:number):number{
  /* stadium-fix9 (owner F, Dec 11: "shouldn't be able to see through here"): the MID CONCOURSE is a covered space (the upper deck is its
     ceiling, 2.5 m over the floor): the CORRIDOR camera inside it, along the concourse, under the soffit (key RING*16+MID). The stand
     camera sat 10 m back / 9 m up = inside the outer block, which dropped out with the side: sky, trees and lamps through the shell. */
- if(h>=HIGH&&h<MID_TOP&&!inVom(x,z)){const r=ringAt(x,z);if(!r.q&&Math.abs(x-C0.x)>CX&&r.d>=LB-.2&&r.d<=r.oS+.6)return VIEW.RING*16+MID;}/* stadium-fix10: a vomitory's ramp + landing keep the stand camera (the corridor camera along the concourse sat inside its landing block) */
+ if(onMid(x,z,h))return VIEW.RING*16+MID;/* stadium-fix12 (owner F: the corners / north / south read open-air): the WHOLE mid ring (all four sides + the corner facets; the same 2.5 m headroom everywhere), not the east / west straights only *//* stadium-fix10: a vomitory's ramp + landing keep the stand camera (the corridor camera along the concourse sat inside its landing block) */
  if(h>=HIGH)return VIEW.STAND*16;
  const r=ringAt(x,z),d=r.d,oS=r.oS,q=r.q;
  if(d>-3&&(d>=oS-.2||d<LB))for(let i=0;i<gates.length;i++){const g=gates[i],gq=gateQ[i];
@@ -137,7 +149,11 @@ export function createInteriorView(){
  return {state:st,
   /** One frame. cam0 / look0 = the follow camera's pose (for the blend); aspect (portrait lens). */
   step(px:number,floor:number,pz:number,face:number,dt:number,busy:boolean,reduced:boolean,cam0:{x:number;y:number;z:number},aspect:number){
-   const d=Math.min(.1,Math.max(0,dt));if(lastX===lastX&&d>0){const k=1-Math.exp(-d*8);vx+=((px-lastX)/d-vx)*k;vz+=((pz-lastZ)/d-vz)*k;}lastX=px;lastZ=pz;
+   /* stadium-fix12 (interior "west phone": a walker that SPAWNS in a zone (a load / respawn / teleport at a gate) started the 0.6 s blend
+      from the follow camera's fixed offset, which there sat inside the West Gate's rooftop parapet for 6 frames): a spawn (first frame, or
+      a > 8 m jump) places this view's camera at once (weight 1, no easing) when its zone is an inside one */
+   const spawn=!(lastX===lastX)||Math.hypot(px-lastX,pz-lastZ)>8;if(spawn){reduced=true;vx=vz=0;}
+   const d=Math.min(.1,Math.max(0,dt));if(lastX===lastX&&d>0&&!spawn){const k=1-Math.exp(-d*8);vx+=((px-lastX)/d-vx)*k;vz+=((pz-lastZ)/d-vz)*k;}lastX=px;lastZ=pz;
    const h=floor-P.baseY,nk=zoneAt(px,pz,h,key),kind=(nk>>4) as ViewKind;
    if(nk!==key){const was=key;key=nk;if(kind===VIEW.RING||kind===VIEW.PASS||kind===VIEW.STAIR)dir=(was>>4)===kind&&kind===VIEW.RING?dir:pickDir(nk,px,pz,face);revT=0;}
    const active=kind!==VIEW.OUT&&!busy&&!st.off;
@@ -147,7 +163,7 @@ export function createInteriorView(){
    // the corridor's camera end: walking back toward it for REVERSE_HOLD s turns it round (once; a held stick keeps its frame)
    if(active&&kind!==VIEW.STAND){axisOf(key,px,pz,ax);const al=(vx*ax.x+vz*ax.z)*dir,sp=Math.hypot(vx,vz);
     if(al< -1&&-al>.7*sp)revT+=d;else revT=Math.max(0,revT-2*d);if(revT>=REVERSE_HOLD){dir=-dir as 1|-1;revT=0;flips++;}}
-   w=active?Math.min(1,w+d/BLEND_S):Math.max(0,w-d/BLEND_S);
+   w=active?(spawn?1:Math.min(1,w+d/BLEND_S)):Math.max(0,w-d/BLEND_S);
    const k=kind===VIEW.OUT?1:kind as 1|2|3|4,R0=CAM[k];
    if(w>0||active){
     axisOf(key,px,pz,ax);const yT=kind===VIEW.OUT?yawE:Math.atan2(ax.x*(kind===VIEW.STAND?1:dir),ax.z*(kind===VIEW.STAND?1:dir));
@@ -161,7 +177,7 @@ export function createInteriorView(){
     // keep the camera in the walker's space: round the ring between the lower deck's back and the outer block; across a passage /
     // tunnel inside its walls; over a stair inside its shaft; always under a ceiling at ground level
     if(kind===VIEW.RING){const r=ringAt(cx,cz),lo=LB+.6,hi=r.oS-.6,want=Math.max(lo,Math.min(hi,r.d));if(want!==r.d){const n=outward(cx,cz);cx+=n.x*(want-r.d);cz+=n.z*(want-r.d);}
-     if((key&15)===MID){const lim=E.span-.6;cz=Math.max(C0.z-lim,Math.min(C0.z+lim,cz));cy=Math.min(cy,MID_CEIL);
+     if((key&15)===MID){cy=Math.min(cy,MID_CEIL);/* stadium-fix12: no end clamp (the ring runs on through the corners: the camera follows it round) */
       /* stadium-fix10: behind the walker along the concourse, never into a vomitory's ramp / landing: closer behind the walker (in line: it stays in frame) */
       if(vomAt(cx,cz)&&!vomAt(px,pz)){const x0=cx,z0=cz;for(let t=.1;t<=1.001&&vomAt(cx,cz);t+=.1){cx=x0+(px-x0)*t;cz=z0+(pz-z0)*t;}}}}/* stadium-fix9: the mid concourse: between its end walls, under the upper deck's soffit */
     else if(kind===VIEW.STAND){const r=ringAt(cx,cz);if(r.d>r.oS-.6&&cy<P.baseY+P.outer.top+.5){const n=outward(cx,cz),dd=r.oS-.6-r.d;cx+=n.x*dd;cz+=n.z*dd;}}/* stadium-fix9 (HARD RULE): the stand camera never goes into the outer block (the shell is never seen from inside) */

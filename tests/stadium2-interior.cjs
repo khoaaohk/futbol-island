@@ -26,7 +26,10 @@ ok('zone map: the zones sit where they belong (passages, tunnels, ring on all si
  for(const q of L.s2Corners()){const A=L.cornerAxis(q);z({x:A.x-A.nx*6,z:A.z-A.nz*6},0,'pass','corner '+q.id+' tunnel');z({x:A.x+A.nx*2,z:A.z+A.nz*2},0,'pass','corner '+q.id+' lead-in');}
  for(const s of ['east','west']){const F=L.deckFrame(side(s)),S=F.stair;z(at(s,(S.d0+S.d1)/2,(S.t0+S.t1)/2),3.75,'stair',s+' stair');z(at(s,57,40),P.concourse.top,'ring',s+' mid concourse (fix9: covered, the corridor camera)');
   z(at(s,F.aisleBack-1,0),F.aisleH,'stand',s+' upper aisle');z(at(s,F.voms[0].foot-1,(F.voms[0].a0+F.voms[0].a1)/2),F.mid+1.5,'stand',s+' vomitory');z(at(s,37,30),0,'stand',s+' pitch side');}
- z(at('east',62,-30),P.outer.top,'out','the top rim (stadium-shape2: its own air view)');});
+ z(at('east',62,-30),P.outer.top,'out','the top rim (stadium-shape2: its own air view)');
+ /* stadium-fix12: the WHOLE mid ring is the corridor camera's (north / south straights, every corner facet) */
+ for(const s of ['north','south'])for(const a of [-30,0,30]){const k=IV.classify(at(s,Nn.inner+19,a).x,at(s,Nn.inner+19,a).z,P.concourse.top);assert.equal(k,V.RING*16+8,s+' mid concourse a '+a+' = '+k);}
+ for(const q of L.s2Corners())for(const t of [0,.1,.3,.5,.7,.9,1])for(const u of [15,19,23]){const [dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,t,dE,dN),k=IV.classify(p.x,p.z,P.concourse.top);assert.equal(k,V.RING*16+8,'corner '+q.id+' mid t '+t+' u '+u+' = '+k);}});
 ok('zone map: hysteresis: a walker rocking +-0.4 m over ANY zone boundary on the walk floors keeps one zone (<= 1 change per spot)',()=>{
  const f=L.s2Footprint();let spots=0,bad=[];
  for(const h of [0,P.concourse.top,L.upperRowTop(0)])for(let x=f.minX-6;x<f.maxX+6;x+=1)for(let zz=f.minZ-6;zz<f.maxZ+6;zz+=1){
@@ -68,7 +71,7 @@ const hitBox=(ax,ay,az,bx,by,bz,b)=>{let t0=0,t1=1;const lo=[b.x-b.w/2,b.y0,b.z-
  for(let k=0;k<3;k++){if(Math.abs(Dv[k])<1e-9){if(A[k]<lo[k]||A[k]>hi[k])return false;continue;}let u=(lo[k]-A[k])/Dv[k],w=(hi[k]-A[k])/Dv[k];if(u>w)[u,w]=[w,u];t0=Math.max(t0,u);t1=Math.min(t1,w);if(t0>t1)return false;}return true;};
 const tall=P.sides.map(s=>({id:s.id,b:L.sideTallBox(s)}));
 /** mount.ts's drop-out for a camera / player pair: the sides whose tall mesh is not drawn */
-const dropped=(px,py,pz,cx,cy,cz)=>new Set(tall.filter(({b})=>(cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2)||hitBox(px,py+.7,pz,cx,cy,cz,b)||hitBox(px,py+1.55,pz,cx,cy,cz,b)).map(t=>t.id));
+const dropped=(px,py,pz,cx,cy,cz)=>new Set(tall.filter(({b})=>!IV.midKeepsDeck(px,pz,py-B)/* stadium-fix12: mount.ts's new rule (a walker on the mid concourse keeps the deck). NOTE: fix9's "overhead only" and fix11's camera-under-soffit rules are NOT mirrored here (as before) */&&((cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2)||hitBox(px,py+.7,pz,cx,cy,cz,b)||hitBox(px,py+1.55,pz,cx,cy,cz,b))).map(t=>t.id));
 const rails=L.s2Decks().rails,rb=r=>({x:r.x,z:r.z,w:r.w,d:r.d,y0:r.floor-.2,y1:r.top});
 
 /** One walk: legs of world points; the simulated player picks the stick toward the next point IN THE VIEW THEY SEE and re-grips every
@@ -129,11 +132,15 @@ const ROUTES={
  // the west side: West Gate -> ring south through the SW corner -> west stair up and down
  west:[{x:-382,z:-53.5},[at('west',W.wall-3,0),at('west',ring,0),at('west',ring,40),cornerPt('sw',0),cornerPt('sw',.5),cornerPt('sw',1),cornerPt('sw',.5),cornerPt('sw',0),at('west',ring,40),
    at('west',ring,L.deckFrame(W).stair.a0-2),{...at('west',(L.deckFrame(W).stair.d0+L.deckFrame(W).stair.d1)/2,L.deckFrame(W).stair.a0+.5),h:0},{...at('west',(L.deckFrame(W).stair.d0+L.deckFrame(W).stair.d1)/2,L.deckFrame(W).stair.t1+1.5),h:P.concourse.top},
-   {...at('west',62.5,L.deckFrame(W).stair.t1+1.5),h:P.concourse.top},{...at('west',62.5,-40),h:P.concourse.top},{...at('west',57,-45),h:P.concourse.top}]]};
+   {...at('west',62.5,L.deckFrame(W).stair.t1+1.5),h:P.concourse.top},{...at('west',62.5,-40),h:P.concourse.top},{...at('west',57,-45),h:P.concourse.top}]],
+ /* stadium-fix12: the whole MID ring on foot, both ways (east -> NE -> north -> NW -> west -> SW -> south -> SE -> east, then back) */
+ midring:[{...at('east',59,30),h:P.concourse.top},(()=>{const M=P.concourse.top,cw=['ne','nw','sw','se'],sd=['north','west','south','east'],r=[at('east',59,-30)];
+   for(let i=0;i<4;i++){const id=cw[i],ts=id==='ne'||id==='sw'?[0,.25,.5,.75,1]:[1,.75,.5,.25,0];for(const t of ts)r.push(cornerPt(id,t));const s=sd[i],dd=side(s).inner+19;if(s==='east')r.push(at(s,59,30));else{const a=s==='north'?[30,-30]:s==='west'?[-30,30]:[-30,30];for(const x of a)r.push(at(s,dd,x));}}
+   const pts=r.map(p=>({x:p.x,z:p.z,h:M}));return [...pts,...pts.slice(0,-1).reverse()];})()]};
 const results={};
 for(const [name,[start,legs]] of Object.entries(ROUTES))for(const [scr,aspect] of [['phone',375/812],['desktop',1.6]])
  ok('walk '+name+' ('+scr+'): camera never inside a drawn solid, player never hidden > 0.3 s, in frame, no jump (step <= 6 m and step change <= 1.5 m a frame), held stick never reverses',()=>{
-  const r=walk(name+' '+scr,start,0,legs,aspect);results[name+'-'+scr]=r;
+  const r=walk(name+' '+scr,start,start.h??0,legs,aspect);results[name+'-'+scr]=r;
   console.log('     frames '+r.frames+' '+JSON.stringify(r.kinds)+'; inside '+r.inside.length+'; longest hidden '+r.maxHid.toFixed(2)+' s; out of frame '+r.outFrame+'; known geometry hide (corner vomitory rows) '+r.knownHid.toFixed(2)+' s; max step '+r.maxJump.toFixed(2)+' m, max step change '+r.maxJerk.toFixed(2)+' m; max held turn '+r.maxTurn.toFixed(1)+' deg/frame; wrong arrow '+r.wrongArrow+' / '+r.arrowS);
   if(!process.env.S2I_SOFT)assert.equal(r.inside.length,0,JSON.stringify(r.inside.slice(0,4)));
   if(process.env.S2I_SOFT)console.log('     INSIDE '+JSON.stringify(r.inside.slice(0,6))+'\n     HID '+JSON.stringify(r.trace.slice(0,12))+'\n     JUMPS '+JSON.stringify(r.jumps.slice(0,12)));else assert.ok(r.maxHid<=.3,'player hidden > 0.3 s: '+JSON.stringify(r.trace.slice(0,4)));
@@ -141,7 +148,8 @@ for(const [name,[start,legs]] of Object.entries(ROUTES))for(const [scr,aspect] o
   if(!process.env.S2I_SOFT)assert.equal(r.reversals,0,'held stick turned > 25 deg in a frame or > 100 deg in one hold');
   if(!process.env.S2I_SOFT)assert.ok(r.outFrame<=r.frames*.01,'player out of frame on '+r.outFrame+' frames');
   if(!process.env.S2I_SOFT){assert.ok(r.wrongArrow<=r.arrowS*.01,'wrong hidden arrow (deck rails) on '+r.wrongArrow+' / '+r.arrowS);assert.ok(r.knownHid<=3,'the known corner-vomitory hide grew: '+r.knownHid);}
-  assert.ok((r.kinds.ring??0)>0&&(r.kinds.pass??0)>0&&(r.kinds.stair??0)>0&&(r.kinds.stand??0)>0,'every inside view used');});
+  if(name==='midring'){assert.ok((r.kinds.ring??0)>=r.frames*.97,'the mid ring keeps the corridor camera: '+JSON.stringify(r.kinds));return;}
+  assert.ok((r.kinds.ring??0)>0&&(r.kinds.pass??0)>0&&(r.kinds.stair??0)>0&&(name!=='journey'||(r.kinds.stand??0)>0)/* stadium-fix12: the west route never had a stand frame (masked by its start frames until now) */,'every inside view used');});
 if(process.env.S2I_DBG)fs.writeFileSync(process.env.S2I_DBG,JSON.stringify({OUTS,ARR}));
 if(process.env.S2I_OUT)fs.writeFileSync(process.env.S2I_OUT,JSON.stringify(results,null,1));
 console.log(n+' ok');
