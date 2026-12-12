@@ -45,8 +45,7 @@ export const STORE_FRONT={awning:2.2,walk:2.8,solid:.95} as const;
 export const STORE_REACH=3.2;
 export type StoreBay={width:number;depth:number;door:{x:number;w:number;h:number};window:{x0:number;x1:number;h0:number;h1:number};sign:{w:number;h0:number;h1:number}};
 export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;bay:StoreBay;
- /** stadium-concourse: 'kiosk' = a slim shop window flush on the ground ring's wall (this atlas's cards); 'lesson' = a walk-up spot only
-  *  (store 'lesson:<COIN_QUEST id>', `label` = the prompt's name; the panel is the island's ball-lesson card: StoreHud) */kind?:'kiosk'|'lesson';label?:string};
+ /** stadium-concourse: 'kiosk' = a slim shop window flush on the ground ring's wall (this atlas's cards, the same prompt + panel) */kind?:'kiosk'};
 
 /** Which facade bay holds which shop (each keeps the side of its old kiosk: Club Shop north, Matchday Store south). */
 export const STORE_BAY_OF:Readonly<Record<string,string>>={'store-2':'club-shop','store-1':'matchday-store'};
@@ -179,7 +178,7 @@ export type StoreFrontsUpdate={x:number;z:number;onFoot:boolean;canEnter:boolean
  ui:<E extends HTMLElement>(selector:string)=>E|null|undefined;place:(el:HTMLElement,x:number,y:number)=>void;hide:(el:HTMLElement,hidden:boolean)=>void};
 
 export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void;/** stadium-concourse: the kiosk windows draw only while this is true (the ring is in view) */extraOn?:()=>boolean}){
- const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>m.kind==='lesson'||storeById(m.store));let baseIdx=-1,extraShown=true;
+ const {scene,renderer}=opts,mounts=opts.mounts.filter(m=>storeById(m.store));let baseIdx=-1,extraShown=true;
  /* stadium-shape: the walk-up is a LINE along the bay (STORE_FRONT.walk m out, 1 m in from each end; the bays are 26 m wide): world ends
     a -> b; the button's anchor is the nearest point of the window line (1 m out, 2.4 m up) */
  const spots=mounts.map(m=>{const th=Math.PI-m.yaw,c=Math.cos(th),s=Math.sin(th),at=(lx:number,lz:number)=>[m.x+lx*c+lz*s,m.z-lx*s+lz*c] as const,h=m.bay.width/2-1;
@@ -224,7 +223,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
    const el=goEl&&goEl.isConnected?goEl:(goEl=c.ui<HTMLButtonElement>('[data-s2store-go]')??document.querySelector<HTMLButtonElement>('[data-s2store-go]'));
    if(el){let hidden=!(near&&c.focusKey===STORE_FOCUS_KEY);
     if(!hidden&&near){anchor.set(near.wx+nt*near.wdx,near.ay,near.wz+nt*near.wdz).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
-     if(!hidden){if(el.dataset.s2storeGo!==near.m.store){el.dataset.s2storeGo=near.m.store;const lesson=near.m.kind==='lesson';el.setAttribute('aria-label',lesson?near.m.label??'Learn':'Look inside the '+storeById(near.m.store)!.name);el.textContent=lesson?'Learn':'Look inside';}
+     if(!hidden){if(el.dataset.s2storeGo!==near.m.store){el.dataset.s2storeGo=near.m.store;el.setAttribute('aria-label','Look inside the '+storeById(near.m.store)!.name);}
       c.place(el,T.MathUtils.clamp((anchor.x+1)*c.width/2,75,c.width-75),T.MathUtils.clamp((1-anchor.y)*c.height/2,90,c.height-160));}}
     c.hide(el,hidden);}
    return near?{key:STORE_FOCUS_KEY,distance:Math.sqrt(best)}:null;

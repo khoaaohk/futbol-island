@@ -108,8 +108,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=conc
   else if(it.kind==='mural'){wq(sg,c-h,c+h,.95,6.0,.02,q.paint,'mural frame');wq(sg,c-h+.18,c+h-.18,1.13,5.82,.03,K.white,'mural ground');wa(sg,c,it.w-.5,1.18+.1,1.18+.1+(it.w-.5)*140/256,.05,muralRect(q.logo),'mural');}
   else if(it.kind==='badge'){wq(sg,c-h,c+h,1.25,4.8,.02,q.paint,'badge');wq(sg,c-h+.12,c+h-.12,2.4,3.9,.03,K.ink,'badge ground');wa(sg,c,it.w-.35,2.5,2.5+(it.w-.35)*140/256,.05,muralRect(q.logo),'badge');}
   else if(it.kind==='lesson'){const k=Math.max(0,LESSON_IDS.indexOf(it.ref!));wq(sg,c-h,c+h,.95,3.3,.02,K.ink,'lesson frame');wa(sg,c,it.w-.3,1.08,1.08+(it.w-.3)*172/256,.04,lessonRect(k),'lesson');
-   wq(sg,c-1.35,c+1.35,3.42,3.98,.02,q.paint,'lesson header');wa(sg,c,2.4,3.47,3.47+2.4*48/256,.04,wordRect('LEARN THE GAME'),'lesson header');
-   const f=[W(sg,c-.7,2.1,.012),W(sg,c+.7,2.1,.012),W(sg,c+.7,3.5,.012),W(sg,c-.7,3.5,.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}
+   wq(sg,c-1.35,c+1.35,3.42,3.98,.02,q.paint,'lesson header');wa(sg,c,2.4,3.47,3.47+2.4*48/256,.04,wordRect('LEARN THE GAME'),'lesson header');}
   else if(it.kind==='legends'){wb(sg,c-h,c+h,0,.5,.02,.3,K.stone,'legends plinth');wq(sg,c-h,c+h,.5,4.75,.02,K.ink,'legends wall');wq(sg,c-h-.1,c+h+.1,4.75,4.9,.03,'#c9a94a','legends cap');
    const bw=(it.w-.4)/4;for(let k=0;k<4;k++){const x=c-h+.2+bw*(k+.5)*1,R=rightward(sg),xx=R?x:2*c-x;wa(sg,xx,bw-.12,.7,.7+(bw-.12)*300/192,.04,legendRect(k),'legend');}
    wa(sg,c,3.3,4.12,4.12+3.3*48/256,.05,wordRect('WALL OF LEGENDS'),'legends header');}
@@ -201,7 +200,7 @@ function paintLesson(g:Ctx,k:number){const [x,y,w,h]=lessonRect(k),id=LESSON_IDS
  g.fillStyle='#24312f';g.textAlign='center';g.textBaseline='middle';
  const words=title.split(' '),lines:string[]=[];let line='';g.font=FONT(22);for(const wd of words){const t=line?line+' '+wd:wd;if(g.measureText(t).width>w-20&&line){lines.push(line);line=wd;}else line=t;}lines.push(line);
  lines.slice(0,2).forEach((l,i)=>fitText(g,l,x+w/2,y+ph+30+(lines.length>1?i*24-4:6),w-20,22));
- g.fillStyle='#2f6fb5';g.font=FONT(13,800);g.fillText('WALK UP TO LEARN',x+w/2,y+h-10);}
+ g.fillStyle='#2f6fb5';g.font=FONT(13,800);g.fillText('FIND ITS BALL ON THE ISLAND',x+w/2,y+h-10);}
 
 export type ConcourseMount={/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
 /** The ring state the shops' fronts read (storeFronts.ts extraOn: the kiosk windows draw only with the rest of the ring). */

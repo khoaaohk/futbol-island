@@ -114,15 +114,16 @@ export const CONCOURSE_LESSONS:Readonly<Record<string,string>>={store:'Look befo
 /** The Wall of Legends' plates (the old gate's wall: lib/town/comicMatchdayDress.ts MATCHDAY_WORDS.plates; the test checks they match). */
 export const CONCOURSE_LEGENDS:readonly (readonly [string,string])[]=[['THE KEEPER','Last line, first pass'],['THE DEFENDER','Wins it, plays it simple'],['THE PLAYMAKER','Head up, picks the pass'],['THE STRIKER','Finishes the move']];
 
-/** Shop windows + lesson panels as storeFronts mounts (kind 'kiosk' builds a slim flush window from the shops' own atlas; kind 'lesson'
- *  is a walk-up spot only, its art is on the concourse atlas). y = the ring's floor. */
-export type ConcourseMount={store:string;x:number;y:number;z:number;yaw:number;kind:'kiosk'|'lesson';label?:string;
+/** The shop windows as storeFronts mounts (kind 'kiosk': a slim flush window from the shops' own atlas, the shops' prompt + panel). The
+ *  lesson panels are pictures only this round: opening the island's ball-lesson card from here needs Town's lesson queue (a first-load
+ *  hook) or a second parent for BallHuntLesson's chunk (+1 async chunk = +24 B gzip in the first-load webpack runtime: branch
+ *  stadium2-concourse-lessons has it working). y = the ring's floor. */
+export type ConcourseMount={store:string;x:number;y:number;z:number;yaw:number;kind:'kiosk';
  bay:{width:number;depth:number;door:{x:number;w:number;h:number};window:{x0:number;x1:number;h0:number;h1:number};sign:{w:number;h0:number;h1:number}}};
 export function concourseMounts():ConcourseMount[]{const P=s2Params(),{segs,items}=concoursePlan();
- return items.filter(it=>it.kind==='kiosk'||it.kind==='lesson').map(it=>{const sg=segs.find(s=>s.wall===it.wall&&s.i===it.seg)!,p=segAt(sg,it.at),w=it.w;
+ return items.filter(it=>it.kind==='kiosk').map(it=>{const sg=segs.find(s=>s.wall===it.wall&&s.i===it.seg)!,p=segAt(sg,it.at),w=it.w;
   const bay={width:w,depth:0,door:{x:0,w:0,h:0},window:{x0:-w/2+.15,x1:w/2-.15,h0:.95,h1:3.05},sign:{w:Math.min(2.4,w-.6),h0:3.25,h1:3.85}};
-  return it.kind==='kiosk'?{store:it.ref!,x:p.x,y:P.baseY,z:p.z,yaw:frontYaw(sg),kind:'kiosk' as const,bay}
-   :{store:'lesson:'+it.ref,x:p.x,y:P.baseY,z:p.z,yaw:frontYaw(sg),kind:'lesson' as const,label:'Learn: '+(CONCOURSE_LESSONS[it.ref!]??'a lesson'),bay};});}
+  return {store:it.ref!,x:p.x,y:P.baseY,z:p.z,yaw:frontYaw(sg),kind:'kiosk' as const,bay};});}
 
 /** The vending + gashapon row's recessed bay in the north outer wall (lib/town/stadiumShops.ts: the row's back = the bay's back). */
 export const CONCOURSE_BAY={side:'north' as SideId,a:12.5,half:6.2,depth:1,h:3.2};

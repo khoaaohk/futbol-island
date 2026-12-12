@@ -41,13 +41,13 @@ ok('the whole ring\'s cost: <= '+R.tris+' triangles (paint + atlas + kiosk front
  console.log('      paint '+G.paintTris+' + atlas '+G.atlasTris+' + kiosk fronts '+kiosk+' = '+t+' triangles; draws: paint 1 + atlas 1 (+ the shops\' own mesh)');
  assert.ok(t<=R.tris,'triangles '+t);assert.ok(2+1<=R.draws);});
 
-ok('walk-up spots (shop windows, lessons) >= '+R.promptGap+' m apart and >= '+R.promptGap+' m from the machines and the counters\' NPCs',()=>{
+ok('walk-up spots (shop windows) >= '+R.promptGap+' m apart and >= '+R.promptGap+' m from the machines and the counters\' NPCs',()=>{
  const M=D.concourseMounts(),spot=m=>({x:m.x+Math.sin(m.yaw)*R.walk,z:m.z-Math.cos(m.yaw)*R.walk});
  const pts=M.map(spot),SH=load(path.join(base,'lib/town/stadiumShops.ts'));
  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++)assert.ok(Math.hypot(pts[i].x-pts[j].x,pts[i].z-pts[j].z)>=R.promptGap,'spots '+M[i].store+' / '+M[j].store);
  const b=D.CONCOURSE_BAY,s=L.sideById(b.side),c=L.s2World(s,L.sideDepths(s).outerStart,b.a);
  for(const p of pts)assert.ok(Math.hypot(p.x-c.x,p.z-c.z)>=R.promptGap+b.half-2,'a spot by the machines');
- void SH;console.log('      '+M.filter(m=>m.kind==='kiosk').length+' shop windows, '+M.filter(m=>m.kind==='lesson').length+' lesson panels');});
+ void SH;console.log('      '+M.length+' shop windows (lesson panels: pictures, '+items.filter(i=>i.kind==='lesson').length+')');});
 
 ok('one colour per quarter: east green, north blue, west purple, south yellow (the MLS GO variants); every segment has its quarter',()=>{
  assert.deepEqual(Object.fromEntries(Object.entries(D.CONCOURSE_Q).map(([k,v])=>[k,v.name])),{east:'green',north:'blue',west:'purple',south:'yellow'});
