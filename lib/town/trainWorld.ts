@@ -415,7 +415,7 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
   if(south){// The beach strip between the boardwalk rail and the line: a step down to the boardwalk along the rail's openings.
    const s=P(0,v1+.35,0);walkSurfaces.push({x:s[0],z:s[2],w:STATION_HALF*2,d:.7,height:top/2,stepUp:.6});
    deck.box(s[0],top/2-.04,s[2],c.tx,c.tz,STATION_HALF,.35,.04);platSide.box(s[0],(top/2-.08-.1)/2,s[2],c.tx,c.tz,STATION_HALF,.33,(top/2-.08+.1)/2);}
-  if(st.halt&&S2RS){S2RS.s2Halt(RK,st,c,nrm,sg,top,v0,v1,P,ox,oz,[plat,footing,platSide,edge,plaster,timber,roof,ridge,cap,bench,lantern]);return;}
+  if(st.halt&&S2RS){S2RS.s2Halt(RK!,st,c,nrm,sg,top,v0,v1,P,ox,oz,[plat,footing,platSide,edge,plaster,timber,roof,ridge,cap,bench,lantern]);return;}
   // The station house behind the platform (South: on it, back to the boardwalk): 8 m along the line, cream walls, dark timber.
   const hd=south?3.8:4.6,hv0=south?v1-hd:v1,hv1=hv0+hd,hm=(hv0+hv1)/2,H=2.9,y0=top;
   const hc=P(0,hm,0);deck.box(hc[0],y0+.05,hc[2],c.tx,c.tz,4.3,hd/2+.3,.05);

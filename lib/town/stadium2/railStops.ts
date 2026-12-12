@@ -53,7 +53,7 @@ export function s2NorthNpc(stand:Record<string,{x:number;z:number}>,bench:Record
 type G3={p:number[];box(x:number,y:number,z:number,tx:number,tz:number,hl:number,hw:number,hh:number):void;quad(a:number[],b:number[],c:number[],d:number[],inside?:number[]):void;beam(a:number[],b:number[],r:number,smooth?:boolean):void};
 type Attr={count:number;getX(k:number):number;getY(k:number):number;setXY(k:number,x:number,y:number):void};
 type Kit={T:{PlaneGeometry:new(w:number,h:number)=>{getAttribute(n:string):unknown};Mesh:new(g:never,m:never)=>{position:{set(x:number,y:number,z:number):void};rotation:{y:number};userData:Record<string,unknown>}};
- Geo:new()=>G3;town:{add(m:never):void};boardMat:unknown;solid(o:{x:number;z:number;w:number;d:number}):void;emit(g:G3,color:string,ox:number,oz:number):unknown;lit(m:never,k:number,f:string):void;
+ Geo:new()=>G3;town:{add(m:never):void};boardMat:unknown;solid(o:{x:number;z:number;w:number;d:number}):void;emit(g:G3,color:string,ox:number,oz:number):unknown;lit(m:never,k:number,f:'lantern'):unknown;
  lite:boolean;C:Record<string,string>;lanterns:{x:number;y:number;z:number;floor:number;wx:number;wz:number}[];feet:number[];tris:Record<string,number>;row:number;k:number;stations:readonly {id:string}[]};
 /** A HALT's furniture on its platform (trainWorld.ts buildStation made the platform pieces in `g`): a three-bay shelter (back wall,
  *  four posts, a lean-to roof falling toward the line) at u -4.9..1.9 (clear of trainRunning's departure board at u -6.2), a bench under

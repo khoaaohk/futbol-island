@@ -33,9 +33,9 @@ export type StationHouse={id:StampId;name:string;x:number;y:number;z:number;yaw:
 /** Where each station house stands (lib/town/trainWorld.ts buildStation: 8 m along the line, behind the platform; South on it). */
 export function stationHouses():StationHouse[]{
  const L=trainLayout();
- return TRAIN_STATIONS.map(st=>{const c=trackAt(st.s),n=leftNormal(c.tx,c.tz),south=st.id==='south',hd=south?3.8:4.6,v1=south?8.1:5.45,hv0=south?v1-hd:v1,hm=hv0+hd/2;
+ return TRAIN_STATIONS.filter(st=>!st.halt/* rail-stops: a halt has no house / stamp */).map(st=>{const c=trackAt(st.s),n=leftNormal(c.tx,c.tz),south=st.id==='south',hd=south?3.8:4.6,v1=south?8.1:5.45,hv0=south?v1-hd:v1,hm=hv0+hd/2;
   const sp=stampStandSpot(st);
-  return {id:st.id,name:st.name,x:c.x+n.x*st.side*hm,y:bedAt(L.profile,st.s)+STATION_PLATFORM_Y,z:c.z+n.z*st.side*hm,yaw:Math.atan2(-c.tz,c.tx),w:8,d:hd,h:H,stand:{x:sp.x,z:sp.z}};});
+  return {id:st.id as StampId,name:st.name,x:c.x+n.x*st.side*hm,y:bedAt(L.profile,st.s)+STATION_PLATFORM_Y,z:c.z+n.z*st.side*hm,yaw:Math.atan2(-c.tz,c.tx),w:8,d:hd,h:H,stand:{x:sp.x,z:sp.z}};});
 }
 export type StampPromptUpdate={x:number;z:number;groundY:number;onFoot:boolean;canEnter:boolean;focusKey:string|null;camera:T.Camera;width:number;height:number;
  ui:<E extends HTMLElement>(selector:string)=>E|null|undefined;place:(el:HTMLElement,x:number,y:number)=>void;hide:(el:HTMLElement,hidden:boolean)=>void;dt?:number;reduced?:boolean};

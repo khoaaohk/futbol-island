@@ -61,7 +61,9 @@ const IDENTITY:Record<string,Identity>={
   roof:['#4d8fc0','#62a6d2'],
   posters:[['REEF CUP','Hostel pitch · Sunday sunrise','Back-pass? The keeper may not pick it up'],['HALF-TIME','Fresh oranges from the Cay farm','Half-time lasts up to 15 minutes']]},
 };
-const ART_ROW=256,ART_H=ART_ROW*TRAIN_STATIONS.length,NAME={x:0,y:0,w:600,h:100},TIME={x:0,y:104,w:300,h:152},ROUTE={x:304,y:104,w:296,h:152},POSTER=[{x:604,y:0,w:200,h:256},{x:808,y:0,w:200,h:256}] as const;
+/** rail-stops (lag_stadium2): halts carry no comic station art (no house): rows only for the dressed stations (+0 texture height). */
+const ARTS=TRAIN_STATIONS.filter(st=>!st.halt);
+const ART_ROW=256,ART_H=ART_ROW*ARTS.length,NAME={x:0,y:0,w:600,h:100},TIME={x:0,y:104,w:300,h:152},ROUTE={x:304,y:104,w:296,h:152},POSTER=[{x:604,y:0,w:200,h:256},{x:808,y:0,w:200,h:256}] as const;
 
 function drawArt(ids:readonly TrainStation[]):HTMLCanvasElement{
  const cv=document.createElement('canvas');cv.width=1024;cv.height=ART_H;const g=cv.getContext('2d');if(!g)return cv;
@@ -83,7 +85,7 @@ function drawArt(ids:readonly TrainStation[]):HTMLCanvasElement{
   else{g.fillStyle=d;g.beginPath();g.moveTo(x,y+h);g.lineTo(x+w*.28,y+h*.38);g.lineTo(x+w*.5,y+h*.7);g.lineTo(x+w*.74,y+h*.3);g.lineTo(x+w,y+h*.75);g.lineTo(x+w,y+h);g.fill();g.fillStyle=cream;g.beginPath();g.moveTo(x+w*.74,y+h*.3);g.lineTo(x+w*.67,y+h*.42);g.lineTo(x+w*.75,y+h*.39);g.lineTo(x+w*.82,y+h*.43);g.fill();}
   g.restore();};
  const fit=(text:string,font:(px:number)=>string,px:number,w:number)=>{g.font=font(px);while(px>8&&g.measureText(text).width>w){px-=1;g.font=font(px);}};
- for(const st of ids){const r=TRAIN_STATIONS.indexOf(st),I=IDENTITY[st.id];if(!I||r<0)continue;const y0=r*ART_ROW,title=(st.id==='north'?'North Beach':st.name).toUpperCase();
+ for(const st of ids){const r=ARTS.indexOf(st),I=IDENTITY[st.id];if(!I||r<0)continue;const y0=r*ART_ROW,title=(st.id==='north'?'North Beach':st.name).toUpperCase();
   // the name board: a painted plank in the station's accent, its club crest, the name, the stop line
   {const {x,w,h}=NAME,y=y0+NAME.y,navy=I.board!=='enamel'&&I.board!=='mosaic';g.fillStyle=navy?I.dark:I.cream;g.fillRect(x,y,w,h);g.fillStyle=I.accent;
    if(I.board==='mosaic'){const tiles=[I.accent,'#4d9fd0',I.cream,'#f4cc4c'];for(let k=0;k*12<w;k++){g.fillStyle=tiles[k%4];g.fillRect(x+k*12,y,11,8);g.fillStyle=tiles[(k+2)%4];g.fillRect(x+k*12,y+h-8,11,8);}g.fillStyle=I.accent;}
@@ -96,14 +98,14 @@ function drawArt(ids:readonly TrainStation[]):HTMLCanvasElement{
    g.fillStyle=navy?I.cream:I.dark;g.font=`700 17px ${sans}`;g.fillText(`Island Line · stop ${st.number} · home of ${I.club}`,x+110,y+77,w-230);
    g.fillStyle=I.accent;g.beginPath();g.arc(x+w-56,y+h/2,30,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.textAlign='center';g.font=`800 38px ${sans}`;g.fillText(String(st.number),x+w-56,y+h/2+2);}
   // the timetable: the next trains, every 2 minutes
-  {const {x,w,h}=TIME,y=y0+TIME.y,next=TRAIN_STATIONS[(r+1)%TRAIN_STATIONS.length];g.fillStyle=I.cream;g.fillRect(x,y,w,h);g.fillStyle=I.dark;g.fillRect(x,y,w,34);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.font=`800 20px ${sans}`;g.fillText('DEPARTURES',x+10,y+18);
+  {const {x,w,h}=TIME,y=y0+TIME.y,next=TRAIN_STATIONS[(TRAIN_STATIONS.indexOf(st)+1)%TRAIN_STATIONS.length];g.fillStyle=I.cream;g.fillRect(x,y,w,h);g.fillStyle=I.dark;g.fillRect(x,y,w,34);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.font=`800 20px ${sans}`;g.fillText('DEPARTURES',x+10,y+18);
    g.textAlign='right';g.font=`700 14px ${sans}`;g.fillText(`to ${next.name}`,x+w-10,y+18);g.textAlign='center';
    for(let k=0;k<12;k++){const cx=x+38+(k%4)*74,cy=y+56+Math.floor(k/4)*27;if(Math.floor(k/4)%2===0){g.fillStyle='rgba(0,0,0,.06)';if(k%4===0)g.fillRect(x+4,cy-13,w-8,26);}g.fillStyle=ink;g.font=`700 19px ${sans}`;g.fillText(`${15+Math.floor(k/4)}:${String((k%4)*2+st.number*8%10).padStart(2,'0')}`,cx,cy);}
    g.fillStyle=I.accent;g.fillRect(x,y+h-24,w,24);g.fillStyle='#fff';g.font=`800 14px ${sans}`;g.fillText('Every 2 minutes · free ride',x+w/2,y+h-11);}
   // the route: five stops, this one ringed
   {const {x,w,h}=ROUTE,y=y0+ROUTE.y;g.fillStyle='#fffaf0';g.fillRect(x,y,w,h);g.fillStyle=ink;g.textAlign='left';g.textBaseline='middle';g.font=`800 18px ${sans}`;g.fillText('ISLAND LINE',x+10,y+19);
    g.strokeStyle='#2f7d5b';g.lineWidth=7;g.beginPath();g.moveTo(x+30,y+78);g.lineTo(x+w-30,y+78);g.stroke();g.textAlign='center';
-   TRAIN_STATIONS.forEach((s2,k)=>{const cx=x+30+(w-60)*k/4,here=s2===st;g.fillStyle=here?I.accent:'#fff';g.strokeStyle=here?ink:'#2f7d5b';g.lineWidth=4;g.beginPath();g.arc(cx,y+78,here?13:9,0,Math.PI*2);g.fill();g.stroke();
+   TRAIN_STATIONS.forEach((s2,k)=>{const cx=x+30+(w-60)*k/(TRAIN_STATIONS.length-1),here=s2===st;g.fillStyle=here?I.accent:'#fff';g.strokeStyle=here?ink:'#2f7d5b';g.lineWidth=4;g.beginPath();g.arc(cx,y+78,here?13:9,0,Math.PI*2);g.fill();g.stroke();
     g.fillStyle=here?'#fff':ink;g.font=`800 ${here?15:11}px ${sans}`;g.fillText(String(s2.number),cx,y+79);g.fillStyle=ink;g.font=`${here?800:600} ${here?13:11}px ${sans}`;g.fillText(s2.name.split(' ')[0],cx,y+(k%2?52:106));});
    g.fillStyle=I.dark;g.font=`italic 700 13px ${sans}`;g.fillText(`${st.number} · ${st.shirt}`,x+w/2,y+h-13,w-12);}
   // two posters: our own clubs and fixtures, each with one football line
@@ -229,7 +231,7 @@ export function buildRailComic(ctx:RailComicContext){
  const art=(c:V,fx:number,fz:number,w:number,h:number,r:{x:number;y:number;w:number;h:number},row:number)=>{const rx=fz,rz=-fx,u0=r.x/1024,u1=(r.x+r.w)/1024,vt=1-(row*ART_ROW+r.y)/ART_H,vb=1-(row*ART_ROW+r.y+r.h)/ART_H;
   const q=[[-1,-1,u0,vb],[1,-1,u1,vb],[1,1,u1,vt],[-1,1,u0,vt]];for(const k of [0,1,2,0,2,3]){const [a,b,uu,vv]=q[k];artPos.push(c[0]+rx*a*w/2,c[1]+b*h/2,c[2]+rz*a*w/2);artNor.push(fx,0,fz);artUv.push(uu,vv);}};
  let glassTris=0;
- for(const st of dressed){const glass=new Soup();const I=IDENTITY[st.id],row=TRAIN_STATIONS.indexOf(st),c=trackAt(st.s),i0=Math.round(st.s/DS)%n,bed=BED[i0],south=st.id==='south',top=bed+STATION_PLATFORM_Y,sg=st.side,nrm=leftNormal(c.tx,c.tz);
+ for(const st of dressed){const glass=new Soup();const I=IDENTITY[st.id],row=ARTS.indexOf(st),c=trackAt(st.s),i0=Math.round(st.s/DS)%n,bed=BED[i0],south=st.id==='south',top=bed+STATION_PLATFORM_Y,sg=st.side,nrm=leftNormal(c.tx,c.tz);
   const P=(u:number,v:number,y:number)=>[c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v],fx=-nrm.x*sg,fz=-nrm.z*sg,yaw=Math.atan2(fx,fz),ox=Math.round(c.x),oz=Math.round(c.z);
   RAIL_COMIC_STATS.frames.push([st.id,+c.x.toFixed(2),+c.z.toFixed(2),+c.tx.toFixed(4),+c.tz.toFixed(4),+(nrm.x*sg).toFixed(4),+(nrm.z*sg).toFixed(4),+top.toFixed(3),+st.s.toFixed(2)]);
   const v0=1.45,v1=south?8.1:5.45,hd=south?3.8:4.6,hv0=south?v1-hd:v1,hm=hv0+hd/2,H=2.9,y0=top,flat=new Soup(),kit=new Soup(),seed=seedAt(c.x,c.z);
