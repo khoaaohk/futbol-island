@@ -13,7 +13,7 @@ const man=id=>JSON.parse(fs.readFileSync(path.join(pub,id,'packs/manifest.json')
 const D=man(cur),raw=man(cur2),meta=metaOf(cur2);
 const tsLoad=(file,map,extra={})=>{const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const names=Object.keys(extra),mod={exports:{}};new Function('exports','module','require',...names,code)(mod.exports,mod,id=>map[id]??req(id),...names.map(k=>extra[k]));return mod.exports;};
-const L=tsLoad('lib/town/stadium2Land.ts',{});
+const L=tsLoad('lib/town/stadium2Land.ts',{'./stadium2/shuttleLine':tsLoad('lib/town/stadium2/shuttleLine.ts',{})});/* stadium-join2: the shuttle's line rides in stadium2Land (export *) */
 let failed=0;const ok=async(name,fn)=>{try{await fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 function run(){
  let T=0;const perf={now:()=>T},timers=[],fakeTimeout=(f,ms)=>{timers.push({at:T+(ms||0),f});return timers.length;},beacons=[];
@@ -86,7 +86,7 @@ function run(){
  await ok('wiring: prebuiltIsland installs it lazily only with the numbers; Town prepares on the map choice and pauses the shore foam inside; world pauses the trains\' visuals inside',()=>{
   const r=p=>fs.readFileSync(path.join(base,p),'utf8');
   assert.match(r('lib/town/prebuiltIsland.ts'),/R\.mod\?\.s2Area\(\{areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,beacon,areaStats\}\)/);assert.match(r('lib/town/stadium2/mount.ts'),/export const s2Area=\(d:S2AreaDeps\)=>installStadium2Area\(S2Land,d\)/);/* stadium-merge2: the deps go in through the bowl's chunk (no import() of its own in first-load) */
-  assert.match(r('components/Town.tsx'),/if\(to==='stadium'\|\|to==='station-west'\)S2G\(\)\?\.hub\?\.prepAsk\('map'\);/);/* stadium-fix1: the join kept S1's prepareStadium('map') (it reaches the land's prepare through setStadiumPrepare) */
+  assert.match(r('components/Town.tsx'),/if\(to==='stadium'\|\|to==='station-west'(\|\|to==='station-stadium')?\)S2G\(\)\?\.hub\?\.prepAsk\('map'\);/);/* stadium-fix1: the join kept S1's prepareStadium('map') (it reaches the land's prepare through setStadiumPrepare) */
   assert.match(r('components/Town.tsx'),/shoreFoam\.update\(active&&!s2In\(\)\?dt:0/);
   assert.match(r('lib/town/world.ts'),/if\(s2F1Step\(\)\)return;train\?\.update\(camera\)/);/* stadium-fix1: the join's ONE inside gate (mount.ts f1Setup) */
   /* stadium-fix6: F1 also hides the island-wide extras inside (fishing posts + their shadow, floats, the old orchard's fruit): each
