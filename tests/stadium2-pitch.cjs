@@ -49,7 +49,7 @@ ok('each stand is continuous along its span except at its passages: front row of
   const dOf=b=>s.axis==='x'?Math.abs(b.x-C.x):Math.abs(b.z-C.z);
   /* stadium-shape: the rows are faces now (parts.ts sq/row): the first row's tread triangles */
   /* stadium-shape3: the corner vomitories' trench cuts the first rows' ends (<= 6 m in from each end; the trench pin below proves nothing is drawn in it) */
-  cover(()=>false,[...cuts,[-s.span,-s.span+6],[s.span-6,s.span]],v=>v.every(q=>Math.abs(q.y-(P.baseY+.5))<1e-6&&dOf(q)>=s.inner-1e-6&&dOf(q)<=s.inner+1+1e-6)&&v.every(q=>Math.abs((along==='z'?q.z-C.z:q.x-C.x))<=s.span+1e-6));// the first row
+  cover(()=>false,[...cuts,...PT.rowCornerCut(s,s.inner,s.inner+1)],/* stadium-shape4: the corner passages' cuts (8 m), exactly */v=>v.every(q=>Math.abs(q.y-(P.baseY+.5))<1e-6&&dOf(q)>=s.inner-1e-6&&dOf(q)<=s.inner+1+1e-6)&&v.every(q=>Math.abs((along==='z'?q.z-C.z:q.x-C.x))<=s.span+1e-6));// the first row
   cover(p=>p.group==='outer'&&p.box.y0<=P.baseY+1e-6&&p.box.y1>=P.baseY+P.concourse.top-1e-6&&dOf(p.box)>s.inner+P.lower.rows,[...cuts,...stores]);}});
 ok('the facade: no empty "Store partner" frames (stadium-fix1); the Drip FC sign fills the frame over the Main Entrance',()=>{
  const f=L.s2Facade();assert.equal(f.partners.length,0);assert.ok(f.sign.w>=20&&f.sign.h>=4,'sign '+f.sign.w+' x '+f.sign.h);
@@ -66,9 +66,19 @@ ok('stadium-shape3: nothing drawn across a corner vomitory trench (rows, corner 
  const P=L.s2Params(),K=P.corner,C=P.centre,inTrench=(x,y,z)=>{const h=y-P.baseY;if(h<.3||h>K.vomCeil-.1)return false;
   return L.s2Corners().some(q=>L.inCornerCorridor(q,x,z,K.vomHalf-.1)&&(x-C.x-q.sx*38)*q.sx>-12&&(z-C.z-q.sz*56)*q.sz>-12);};
  const {parts}=PT.s2Parts({}),bad=[];const N=24;
- for(const p of parts){if(p.kind==='card'){if(inTrench(p.x,p.y,p.z))bad.push(['card',p.x.toFixed(1),p.z.toFixed(1)]);continue;}if(p.kind!=='mesh')continue;
+ for(const p of parts){if(p.kind==='card'){if(inTrench(p.x,p.y,p.z))bad.push(['card',p.x.toFixed(1),p.z.toFixed(1)]);continue;}if(p.kind!=='mesh'||p.id==='portal-arrow')continue;/* stadium-shape4: the portal's arrows hang under the slab (6.05 .. 6.85 m) */
   for(let i=0;i<p.pos.length;i+=9){const A=p.pos;let hit=false;for(let a=1;a<N&&!hit;a++)for(let b=1;a+b<N;b++){const w0=a/N,w1=b/N,w2=1-w0-w1;
     if(inTrench(A[i]*w0+A[i+3]*w1+A[i+6]*w2,A[i+1]*w0+A[i+4]*w1+A[i+7]*w2,A[i+2]*w0+A[i+5]*w1+A[i+8]*w2)){hit=true;break;}}if(hit)bad.push([p.id||p.kind,(A[i]).toFixed(1),(A[i+2]).toFixed(1)]);}}
  assert.equal(bad.length,0,'drawn pieces across a corner trench: '+JSON.stringify(bad.slice(0,6)));
  const fans=load('stadiumCrowd').crowdSeats(true).filter(f=>inTrench(f.x,(f.y??P.baseY+1),f.z));assert.equal(fans.length,0,'crowd seats in a corner trench: '+fans.length);});
+ok('stadium-shape4: the corner passages are >= 7 m wide for their whole length (ground ring -> pitch): no lower-deck collider, drawn row face or crowd seat within 3.5 m of the axis; the first-load crowd rule\'s axis = layout; the first-load floodlight banks (stadiumSeats MASTS) = layout s2RoofMasts',()=>{
+ const P=L.s2Params(),C=P.centre;for(const q of L.s2Corners()){const A=L.cornerAxis(q);assert.ok(Math.abs(Math.abs(A.x-C.x)-69.08)<.01&&Math.abs(Math.abs(A.z-C.z)-88.48)<.01&&Math.abs(Math.abs(A.tx)-.6914)<1e-3&&Math.abs(Math.abs(A.tz)-.7225)<1e-3,'stadiumCrowd.ts axis numbers');}
+ assert.ok(P.corner.vomHalf>=3.5+.3&&P.corner.vomCeil>=L.lowerRowTop(P.lower.rows-1)-1e-9,'8 m between the side walls, every lower row cut');
+ const cols=PT.s2Colliders(),near=[];for(const q of L.s2Corners()){const A=L.cornerAxis(q);for(let d=-60;d<=0;d+=.5)for(let t=-3.5;t<=3.5;t+=.5){const x=A.x+A.nx*d+A.tx*t,z=A.z+A.nz*d+A.tz*t;
+  if(Math.abs(x-C.x)<38-1&&Math.abs(z-C.z)<56-1)continue;/* on the pitch side: past the stands */if(!L.inS2Bowl(x,z,.5))continue;
+  for(const c of cols)if(Math.abs(x-c.x)<c.w/2&&Math.abs(z-c.z)<c.d/2&&!/turnstile|outer-corner/.test(c.id))near.push([q.id,c.id,+x.toFixed(1),+z.toFixed(1)]);}}
+ assert.equal(near.length,0,'colliders in a corner passage: '+JSON.stringify(near.slice(0,5)));
+ const Q2=load('stadiumSeats'),M=L.s2RoofMasts();assert.equal(Q2.MASTS.length,8);
+ for(const m of M){const f=Q2.MASTS.find(k=>Math.hypot(k.x-m.hx,k.z-m.hz)<.05);assert.ok(f&&Math.abs(f.y-(m.hy-P.baseY))<.05&&Math.cos(Math.atan2(-f.sx,-f.sz)-m.yaw)>1-1e-6&&Math.abs(f.t-L.S2_ROOF_MAST.tilt)<1e-9,'MASTS = s2RoofMasts '+m.id);}
+ assert.ok(['east','west','north','south','ne','se','sw','nw'].every(id=>L.s2RooftopZones().find(z=>z.id===id).mastKeepOut.length===7),'every rooftop zone lists the 7 rim mast bases as keep-outs');});
 console.log(`stadium2-pitch: ${n} ok`);
