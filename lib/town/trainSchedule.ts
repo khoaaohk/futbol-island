@@ -19,7 +19,8 @@ import {TRACK,TRACK_DS,TRAIN_STATIONS,TRAIN_CROSSINGS,wrapS,type TrainStation} f
 import {liveClock} from '../multiplayer/liveClock';
 
 export const TRAIN_COUNT=3,TRAIN_CARS=2,CAR_LENGTH=12,CAR_GAP=.4,TRAIN_LENGTH=TRAIN_CARS*CAR_LENGTH+(TRAIN_CARS-1)*CAR_GAP;
-export const LAP=360,HEADWAY=LAP/TRAIN_COUNT,DWELL=14,ACCEL=.8,DECEL=1,CRUISE=12,CURVE_SPEED=8,CURVE_RADIUS=30;
+/** rail-stops (lag_stadium2): the switch-on lap (7 stops) is stadium2/railStops.ts S2_LAP (read inline; switch off: 360). */
+export const LAP=(globalThis as {__fiStadium2Land?:{S2_LAP?:number}|null}).__fiStadium2Land?.S2_LAP||360,HEADWAY=LAP/TRAIN_COUNT,DWELL=14,ACCEL=.8,DECEL=1,CRUISE=12,CURVE_SPEED=8,CURVE_RADIUS=30;
 /** Catch-up: up to 15 % faster while behind; dwells run at most twice as fast (never shorter than half). */
 export const CATCH_UP=.15,DWELL_TRIM=2;
 /** Door hold (owner, Nov 24 2026): someone on the platform as the doors are about to close keeps them open up to DOOR_HOLD s (local

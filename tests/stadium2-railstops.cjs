@@ -1,0 +1,80 @@
+// rail-stops (Dec 12 2026, lag_stadium2): the Island Line's two halts by the Stadium Shuttle (Kick-about Sands, Lily Pond) and North moved
+// to the Kit Shop. Run: node tests/stadium2-railstops.cjs   (QUICK=1: tables only, no island build)
+//  1. switch on: station table (order, sides facing the shuttle / town, flat + gentle where the platforms stand), the 432 s timetable
+//     (7 stops, normal dwells, stops exact within 0.2 m for all three trains, no bunching, stopped trains clear of every crossing)
+//  2. mixed clients: the wire carries no station index (seat.ts untouched); a switch-off friend's platform that is not one of ours fails closed
+//  3. the paved links: platform -> shuttle stop / footpath / Kit Shop street; the halts' furniture budget; atlas fits one 1024 canvas
+//  4. island build (switch on): no collider in any link or on a platform; triangles per halt <= 600
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execSync}=require('node:child_process');
+const ROOT=path.join(__dirname,'..');let failed=0;
+const ok=(name,fn)=>{try{fn();console.log('ok  '+name);}catch(e){failed++;console.log('FAIL '+name+'\n     '+(e&&e.message||e));}};
+const deq=(a,b,m)=>assert.equal(JSON.stringify(a),JSON.stringify(b),m);/* (the island build's modules live in their own realm) */
+const src=rel=>fs.readFileSync(path.join(ROOT,rel),'utf8');
+
+function tables(L){
+ const tt=L('lib/town/trainTrack.ts'),S=L('lib/town/trainSchedule.ts'),G=L('lib/town/stadium2Land.ts'),SL=L('lib/town/stadium2/shuttleLine.ts'),T=tt.TRACK,Ln=T.length;
+ const by=id=>tt.TRAIN_STATIONS.find(s=>s.id===id);const P=(st,u,v)=>{const c=tt.trackAt(st.s+u),n=tt.leftNormal(c.tx,c.tz);return {x:c.x+n.x*st.side*v,z:c.z+n.z*st.side*v};};
+ const wrapD=(a,b)=>((b-a)%Ln+Ln*1.5)%Ln-Ln/2;
+ ok('switch on: 7 stations in lap order (North at the Kit Shop, Kick-about Sands, West, Lily Pond, South, Summit, Coral Cay); two halts',()=>{
+  deq(tt.TRAIN_STATIONS.map(s=>s.id),['north','sands','west','lily','south','summit','cay']);
+  deq(tt.TRAIN_STATIONS.filter(s=>s.halt).map(s=>s.id),['sands','lily']);
+  assert.equal(by('sands').name,'Kick-about Sands');assert.equal(by('lily').name,'Lily Pond');assert.equal(by('north').name,'North');assert.equal(by('north').sub,'Kit Shop');
+  const n=tt.trackAt(by('north').s);assert(Math.abs(n.x-166.5)<1.5&&Math.abs(n.z+206)<1,`North at the Kit Shop (${n.x.toFixed(1)}, ${n.z.toFixed(1)})`);});
+ ok('platform sides: Kick-about Sands + Lily Pond face the shuttle stop, North faces the Kit Shop (nobody crosses the main track)',()=>{
+  const face=(st,x,z)=>{const c=tt.trackAt(st.s),n=tt.leftNormal(c.tx,c.tz);return ((x-c.x)*n.x+(z-c.z)*n.z)*st.side;};
+  const sands=SL.SHUTTLE_STOPS.find(s=>s.id==='sands'),pond=SL.SHUTTLE_STOPS.find(s=>s.id==='pond'),a=SL.shuttleAt(sands.sMid),b=SL.shuttleAt(pond.sMid);
+  assert(face(by('sands'),a.x,a.z)>5,'Sands faces its shuttle stop');assert(face(by('lily'),b.x,b.z)>5,'Lily Pond faces the pond / shuttle stop');assert(face(by('north'),170,-170.5)>5,'North faces the Kit Shop door');});
+ ok('curvature + grade at every new / moved platform: radius >= 200 m along the 30 m, bed flat (platform flush with the train floor)',()=>{
+  const lay=L('lib/town/trainLayout.ts').trainLayout();
+  for(const id of ['north','sands','lily']){const st=by(id);let minR=Infinity,b0=Infinity,b1=-Infinity;
+   for(let u=-15;u<=15;u+=2){const i=Math.round(tt.wrapS(st.s+u)/tt.TRACK_DS)%T.n,a=(i-5+T.n)%T.n,c=(i+5)%T.n,ang=Math.acos(Math.max(-1,Math.min(1,T.tx[a]*T.tx[c]+T.tz[a]*T.tz[c])));minR=Math.min(minR,10*tt.TRACK_DS/Math.max(ang,1e-6));const b=tt.bedAt(lay.profile,st.s+u);b0=Math.min(b0,b);b1=Math.max(b1,b);}
+   assert(minR>=200,`${id}: radius ${minR.toFixed(0)} m`);assert(b1-b0<.02,`${id}: bed ${b0}..${b1}`);}});
+ ok('timetable: 432 s lap, a train every 144 s, 7 stops, dwells >= 14 s, cruise <= the 5-stop switch-on 14.92 m/s',()=>{
+  assert.equal(S.LAP,432);assert.equal(S.HEADWAY,144);assert.equal(S.TRAIN_STOPS.length,7);
+  deq(S.TRAIN_STOPS.map(s=>s.station.id),['sands','west','lily','south','summit','cay','north']);
+  assert(S.TIMETABLE.dwell>=S.DWELL-1e-6&&S.TIMETABLE.dwell<S.DWELL+3,`dwell ${S.TIMETABLE.dwell}`);assert(S.TIMETABLE.cruise<=14.93&&S.TIMETABLE.cruise>=S.CRUISE,`cruise ${S.TIMETABLE.cruise}`);});
+ ok('stops exact: every train stands with its front within 0.2 m of the stop, centred on the platform, at all 7 stops',()=>{const now=1765500000;
+  for(let i=0;i<S.TRAIN_COUNT;i++)for(const st of S.TRAIN_STOPS){const t=now+((st.arrive+2-S.trainPhase(i,now))%S.LAP+S.LAP)%S.LAP,a=S.trainAt(i,t),b=S.trainAt(i,t+S.TIMETABLE.dwell-4.5);
+   assert.equal(a.at,st.index,`train ${i} at ${st.station.id}`);assert(Math.abs(wrapD(st.s,a.s))<=.2&&Math.abs(wrapD(st.s,b.s))<=.2,`train ${i} ${st.station.id}: ${a.s} vs ${st.s}`);
+   assert(Math.abs(wrapD(st.station.s,st.s)-S.TRAIN_LENGTH/2)<=.2,`${st.station.id} centred`);}});
+ ok('no bunching: the three trains stay >= 300 m apart all lap; a stopped train never stands on a crossing deck',()=>{let min=Infinity;
+  for(let t=0;t<S.LAP;t+=.5){const s=[0,1,2].map(i=>S.trainAt(i,t).s);for(let i=0;i<3;i++){const d=((s[(i+1)%3]-s[i])%Ln+Ln)%Ln;min=Math.min(min,d,Ln-d);}}
+  assert(min>=300,`closest ${min.toFixed(0)} m`);
+  for(const st of S.TRAIN_STOPS)for(const c of tt.TRAIN_CROSSINGS){const half=c.width/2+Math.abs(c.skew||0)*3,front=wrapD(c.s,st.s),rear=front-S.TRAIN_LENGTH;
+   assert(!(front>-half&&rear<half),`${st.station.id} stop blocks ${c.id} (front ${front.toFixed(1)} m from it)`);}
+  const lily=S.TRAIN_STOPS.find(s=>s.station.id==='lily'),x=tt.TRAIN_CROSSINGS.find(c=>c.id==='park-south-east-trail');
+  assert(wrapD(lily.s,x.s)-x.width/2>=4,`Lily Pond: a stopped train's front ${wrapD(lily.s,x.s).toFixed(1)} m short of the crossing centre`);});
+ ok('spacing round the north shore: Coral Cay -> North -> Kick-about Sands -> West (m)',()=>{const d=(a,b)=>((by(b).s-by(a).s)%Ln+Ln)%Ln;
+  const g=[d('cay','north'),d('north','sands'),d('sands','west')];console.log('     gaps',g.map(v=>v.toFixed(0)).join(' / '));assert(g.every(v=>v>=250),'every gap >= 250 m');});
+ ok('mixed clients: no station index on the wire (protocol untouched); a switch-off friend at a platform we do not have fails closed (Town.tsx rsOurs)',()=>{
+  const diff=execSync('git diff --stat 946c1f553 -- multiplayer/protocol multiplayer/relay',{cwd:ROOT}).toString().trim();assert.equal(diff,'','protocol / relay unchanged');
+  assert(/return !L\|\|L\.s2RiderOurs\(p\.x,p\.z\)/.test(src('components/Town.tsx'))&&/k>=TRAIN_COUNT\|\|!rsOurs\(p\)\)return 0/.test(src('components/Town.tsx')),'fail-closed rule wired');
+  for(const st of tt.TRAIN_STATIONS){const q=tt.trackAt(st.s);assert(G.S2_STATION_XZ.some(([a,b])=>Math.hypot(a-q.x,b-q.z)<2),`S2_STATION_XZ pins ${st.id} (${q.x.toFixed(1)}, ${q.z.toFixed(1)})`);}
+  const ours=G.s2RiderOurs;
+  const OFF={north:[15,-206],west:[-305,-30],south:[160,223],summit:[512,202],cay:[588,-72]};// the switch-off platforms (trainTrack STATIONS0)
+  const drawn=Object.keys(OFF).filter(k=>ours(...OFF[k]));deq(drawn,['south','summit','cay'],'old North / old West riders are not drawn in our trains');
+  for(const id of ['north','sands','lily'])assert(ours(tt.trackAt(by(id).s).x,tt.trackAt(by(id).s).z),`${id} rider drawn`);});
+ ok('paved links: each starts on a platform back edge and ends on the shuttle platform / the footpath / the Kit Shop street, <= 40 m',()=>{
+  const W=L('lib/town/westParkLayout.ts'),links=G.S2_RAIL_LINKS,len=l=>Math.hypot(l[2]-l[0],l[3]-l[1]);
+  const back=(id,x,z)=>{const st=by(id),h=tt.trackNearest(x,z,12);return h&&Math.abs(wrapD(st.s,h.s))<15&&Math.abs(h.d-5.45)<.8;};
+  assert(back('sands',links[0][0],links[0][1]),'Sands link leaves its platform');{const h=SL.shuttleNearest(links[0][2],links[0][3],6),st=SL.SHUTTLE_STOPS.find(s=>s.id==='sands');assert(h&&h.s>=st.s0-3&&h.s<=st.s1&&h.side===-1&&h.d>1.2&&h.d<4.6,'reaches the shuttle platform (west side)');}
+  assert(back('lily',links[1][0],links[1][1]),'Lily link leaves its platform');assert(W.onWalkPath(links[1][2],links[1][3],.5),'Lily link meets the footpath');
+  assert(back('north',links[2][0],links[2][1]),'North link leaves its platform');assert(links[3][3]>=-170.5+3&&Math.abs(links[3][2]-170)<25,'North link reaches the Kit Shop door side');
+  assert(len(links[0])<=40&&len(links[1])<=40&&len(links[2])+len(links[3])<=40,'each link <= 40 m');});
+ ok('board atlas: 7 name rows + the line board + 5 stamp cells fit the one 1024 canvas; no new texture / material',()=>{const w=src('lib/town/trainWorld.ts');
+  assert(/export const ATLAS_ROW=NST>5\?125:176,LINE_ROW0=NST\*ATLAS_ROW\+8/.test(w));assert(7*125+8+128<=1024);assert(!/new T\.CanvasTexture/.test(w.slice(w.indexOf('function buildHalt'),w.indexOf('// rail-stops: the paved links'))),'no texture in the halt');});
+ return {tt,S,G,SL,by,P};
+}
+
+if(process.env.QUICK==='1'){const {L}=require('./lib/tsLoad.cjs');globalThis.__fiStadium2Land=L('lib/town/stadium2Land.ts');tables(L);console.log(failed?failed+' FAILED':'all passed (quick)');process.exit(failed?1:0);}
+const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
+(async()=>{const env=await loadIslandWorld(ROOT,{search:'?look=comic&lag_stadium2=1'}),{L,obstacles}=env;const {G,tt,by}=tables(L);
+ ok('island build: no collider in any paved link; nothing but the platform\'s own kit on the halts\' platforms',()=>{const bad=[];
+  for(const [x0,z0,x1,z1,w] of G.S2_RAIL_LINKS){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
+   for(const o of obstacles){const r=Math.max(o.w,o.d)/2,t=Math.max(0,Math.min(1,((o.x-x0)*dx+(o.z-z0)*dz)/(l*l))),d=Math.hypot(o.x-(x0+dx*t),o.z-(z0+dz*t));if(d<w/2+r-.05&&t>.02&&t<.98)bad.push(`link (${x0},${z0}): (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
+  for(const id of ['sands','lily']){const st=by(id);for(const o of obstacles){const h=tt.trackNearest(o.x,o.z,8);if(!h||Math.abs(((h.s-st.s)%tt.TRACK.length+tt.TRACK.length*1.5)%tt.TRACK.length-tt.TRACK.length/2)>14||h.side!==st.side)continue;
+   if(h.d>1.6&&h.d<5.2&&Math.max(o.w,o.d)>1.25)bad.push(`${id} platform: (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
+  assert.deepEqual(bad.slice(0,12),[]);});
+ ok('cost: each halt <= 600 triangles (platform + shelter + bench + lamp + board posts), links 2 each',()=>{const R=L('lib/town/trainWorld.ts').RAIL_STOP_TRIS;console.log('     tris',JSON.stringify(R));
+  assert(R.sands>0&&R.sands<=600&&R.lily>0&&R.lily<=600,'<= 600');assert.equal(R.links,G.S2_RAIL_LINKS.length*2);});
+ console.log(failed?failed+' FAILED':'all passed');process.exit(failed?1:0);})().catch(e=>{console.error(e);process.exit(1);});

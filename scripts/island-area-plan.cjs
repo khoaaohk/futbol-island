@@ -39,7 +39,10 @@ const ARRIVALS=[
 /* stadium-fix2: the switch-on bake (FI_STADIUM2=1) moves the stadium arrival and the West station (lib/town/stadium2Land.ts S2_ARRIVAL,
    S2_STATION_PIN): its arrival sets are made there (the old points were 66 m / 100 m off: the travel hold and the quit-inside resume
    priced the wrong packs). */
-if(process.env.FI_STADIUM2==='1')for(const a of ARRIVALS){if(a.name==='map-stadium'){a.x=-196.5;a.z=-36;}else if(a.name==='st-west'){a.x=-396.5;a.z=-53.5;}}
+if(process.env.FI_STADIUM2==='1')for(const a of ARRIVALS){if(a.name==='map-stadium'){a.x=-196.5;a.z=-36;}else if(a.name==='st-west'){a.x=-396.5;a.z=-53.5;}else if(a.name==='st-north'){a.x=167.92;a.z=-198.84;}}
+/* rail-stops (Dec 12 2026): with the switch on North stands at the Kit Shop (above) and the Island Line gains two halts by the Stadium
+   Shuttle's ends (lib/town/stadium2/railStops.ts): their travel arrivals (platform spot, STATION_ARRIVAL_DU) get their own sets. */
+if(process.env.FI_STADIUM2==='1')ARRIVALS.push({name:'st-sands',x:-97.38,z:-197.34},{name:'st-lily',x:-123.87,z:113.79});
 const fnv=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193);}return h>>>0;};
 const BYTES={f32:4,u32:4,i32:4,f16:2,u16:2,i16:2,u8:1,i8:1};
 /** Decoded array bytes of a chunk (what the GPU gets): every attribute count x itemSize x type + the index. */

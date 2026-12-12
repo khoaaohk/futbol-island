@@ -180,7 +180,9 @@ const POSTER_TOP=PLATE_TOP+PLATE_ROW*TRAIN_STATIONS.length,POSTER_ROW=48,ROUTE_T
 /** Comic look, train interior (Nov 28): the carriage's own print as one more band of the same canvas, only with ?look=comic (the
  *  shipped look's canvas keeps its size): the next-stop sign's label and one LED cell per stop, four hanging cards and four notices in
  *  our own wording (football laws, AGENTS.md: everything teaches), four small stickers. BOARD_H is set when the canvas is built. */
-const PRINT_H=400,PRINT={label:[0,0,512,32],next:(k:number)=>[(k%2)*256,32+(Math.floor(k/2)%3)*48,256,48],hang:(k:number)=>[(k%4)*128,176,128,96],note:(k:number)=>[(k%4)*128,272,128,96],stick:(k:number)=>[(k%4)*128,368,128,32]} as const;
+/** rail-stops (lag_stadium2: 7 stops): the next-stop LED cells go 3 across (9 cells) instead of 2 (6 cells). */
+const NEXT_COLS=TRAIN_STOPS.length>6?3:2;
+const PRINT_H=400,PRINT={label:[0,0,512,32],next:(k:number)=>NEXT_COLS===3?[(k%3)*170,32+(Math.floor(k/3)%3)*48,170,48]:[(k%2)*256,32+(Math.floor(k/2)%3)*48,256,48],hang:(k:number)=>[(k%4)*128,176,128,96],note:(k:number)=>[(k%4)*128,272,128,96],stick:(k:number)=>[(k%4)*128,368,128,32]} as const;
 let BOARD_H=BOARD_H0;
 const printUv=(r:readonly number[])=>{const [x,y,w,h]=r,u0=(x+1.5)/BOARD_W,u1=(x+w-1.5)/BOARD_W,vb=1-(BOARD_H0+y+h-1.5)/BOARD_H,vt=1-(BOARD_H0+y+1.5)/BOARD_H;return [u0,vb,u1,vb,u1,vt,u0,vt];};
 export const PRINT_CARDS=[['OFFSIDE?','Level with the','second-last opponent','is ONSIDE.'],['THE WHOLE BALL','must cross the','WHOLE line','to be a goal.'],['THROW-IN','Both feet down,','both hands, from','behind your head.'],['A MATCH','Two halves','of 45 minutes.','Half-time: 15 max.']] as const;
@@ -188,8 +190,8 @@ export const PRINT_NOTES=[['FARES','Every ride is free.','Football is','for ever
 export const PRINT_STICKERS=['PRESS TO OPEN','EMERGENCY · PULL','MIND THE GAP','LET THEM OFF FIRST'] as const;
 function drawComicPrint(g:CanvasRenderingContext2D){const sans='system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',W=BOARD_W;g.save();g.translate(0,BOARD_H0);g.textAlign='center';g.textBaseline='middle';
  g.fillStyle='#1f5c9c';g.fillRect(0,0,W,32);g.fillStyle='#ffffff';g.font=`800 21px ${sans}`;g.fillText('ISLAND LINE   ·   NEXT STOP',W/2,17,W-24);
- for(let k=0;k<6;k++){const [x,y]=PRINT.next(k),st=TRAIN_STOPS[k];g.fillStyle='#15181c';g.fillRect(x,y,256,48);g.fillStyle='#59c98a';g.beginPath();g.moveTo(x+14,y+13);g.lineTo(x+32,y+24);g.lineTo(x+14,y+35);g.closePath();g.fill();
-  g.fillStyle='#ffb43a';g.font=`800 29px ${sans}`;g.fillText(st?st.station.name.replace(/ station$/i,'').toUpperCase():'ISLAND LINE',x+142,y+25,196);}
+ for(let k=0;k<NEXT_COLS*3;k++){const [x,y,cw]=PRINT.next(k),st=TRAIN_STOPS[k];g.fillStyle='#15181c';g.fillRect(x,y,cw,48);g.fillStyle='#59c98a';g.beginPath();g.moveTo(x+14,y+13);g.lineTo(x+32,y+24);g.lineTo(x+14,y+35);g.closePath();g.fill();
+  g.fillStyle='#ffb43a';g.font=`800 29px ${sans}`;g.fillText(st?st.station.name.replace(/ station$/i,'').toUpperCase():'ISLAND LINE',x+cw/2+14,y+25,cw-60);}
  const card=(r:readonly number[],t:readonly string[],bg:string,band:string,head:string,body:string)=>{const [x,y,w,h]=r;g.fillStyle=bg;g.fillRect(x,y,w,h);g.fillStyle=band;g.fillRect(x,y,w,27);g.fillStyle=head;g.font=`900 15px ${sans}`;g.fillText(t[0],x+w/2,y+14,w-10);
   g.fillStyle=body;g.font=`700 13px ${sans}`;for(let k=1;k<t.length;k++)g.fillText(t[k],x+w/2,y+27+k*19-3,w-10);g.strokeStyle=band;g.lineWidth=3;g.strokeRect(x+1.5,y+1.5,w-3,h-3);};
  const HL=[['#f8f5ee','#1f5c9c','#ffffff','#1d2a3a'],['#f8f5ee','#2f7d4f','#ffffff','#1d2a3a'],['#fff3df','#d2644f','#ffffff','#3a2c20'],['#f6e9b8','#7a4b2f','#f6e9b8','#3a2c20']] as const;

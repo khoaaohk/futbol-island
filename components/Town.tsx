@@ -1362,7 +1362,11 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // eased toward each new wire spot (at most RIDER_WALK m/s), walking while it moves and facing the way it walks, else its sent facing.
     let trainNowSec=NaN;// AAA 2: this frame's train clock (trainFrameClock at the rAF timestamp), shared by the trains, riders, friends
     const RIDER_WALK=2.6,trainSeatSeen=new Float64Array(TRAIN_COUNT*TRAIN_SEATS),riderAt={u:0,x:0,yaw:0},riderSm=new Float64Array(64*5).fill(NaN);/* per member id: u, x, yaw, ms, train */
-    const trainSeat=(id:number,code:number,p:{x:number;y:number;z:number;yaw:number;speed:number})=>{const run=world.trainRun,k=riderTrain(code),j=riderSeat(code);if(!run||k<0||k>=TRAIN_COUNT)return 0;
+    /* rail-stops (lag_stadium2): FAIL CLOSED for a friend on the other version (their timetable differs: 432 s lap, North moved, two halts).
+       A rider's pose is the platform they last stood at: one that is none of OUR platforms is not drawn in our train (they show
+       standing at that spot, as an old client shows a rider). Switch off: never checked. */
+    const rsOurs=(p:{x:number;z:number})=>{const L=(globalThis as {__fiStadium2Land?:{s2RiderOurs:(x:number,z:number)=>boolean}|null}).__fiStadium2Land;return !L||L.s2RiderOurs(p.x,p.z);};
+    const trainSeat=(id:number,code:number,p:{x:number;y:number;z:number;yaw:number;speed:number})=>{const run=world.trainRun,k=riderTrain(code),j=riderSeat(code);if(!run||k<0||k>=TRAIN_COUNT||!rsOurs(p))return 0;
       if(j>=0){if(j>=TRAIN_SEATS)return 0;run.seatPose(k,j,p,trainNowSec===trainNowSec?trainNowSec:trainClockSec());trainSeatSeen[k*TRAIN_SEATS+j]=performance.now();if(id<64)riderSm[id*5+3]=NaN;if(trainRide.active&&trainRide.train===k&&trainRide.seat===j&&!trainRide.standing&&party&&id<(party.you??-1))trainRide.bump();return 1;}
       const onRoof=id>=0&&id<64&&riderRoof(code,riderAt);if(onRoof)riderAt.x=0;/* the roof lane (seat.ts): the centre line */
       if(id<0||id>=64||!onRoof&&!riderStand(code,riderAt))return 0;
