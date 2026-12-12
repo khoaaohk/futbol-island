@@ -46,9 +46,9 @@ export const RING_FLOOR_Y=.065;
 export const GATE_HEADER_D=.8;
 /** stadium-entrances2: the hall floor's fade from the mouth's dark to the walk-in floor role (m past the dark run) */
 export const FADE=5;
-/** polish2-P1 (POLISH2-SPEC design system): the mouth's darkest wall stop (ink x this, was near-black inkDeep x .45), held for MOUTH_DARK m,
+/** polish2-P1 (POLISH2-SPEC design system): the mouth's darkest wall stop (ink x this, was near-black inkDeep x .45), held to the mat's inner edge (>= 2 m),
  *  then faded to the wall field over the next metres (`fade` quads); panel joints every PANEL m (wall x JOINT_F); the cap band's depth */
-export const MOUTH_INK=.75,MOUTH_DARK=2,PANEL=4,JOINT_F=.68,CAP=.4;
+export const MOUTH_INK=.75,PANEL=4,JOINT_F=.64,JOINT_W=.05,CAP=.4;
 /** the walls' wall-field factor (the bowl's s2Light at mid height, so the fade ends on the wall's own tone) */
 const FIELD_F=.78;
 /** each passage's cap-band role: the quarter it opens from (four different colours on the four corner gates) */
@@ -100,10 +100,10 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   for(const [d0,d1,r0,f0,r1,f1] of fl)quad(id,'void',[W(F,d0,-fh,Y_FLOOR),W(F,d0,fh,Y_FLOOR),W(F,d1,fh,Y_FLOOR),W(F,d1,-fh,Y_FLOOR)],[r0,r0,r1,r1],[f0,f0,f1,f1],up);
   // the side walls (the jambs' reveal and the passage walls), facing into the passage: dark from the mouth in, a touch lighter at the foot
   /* polish2-P1 (audit B1 "near-black, then jump to a light wall"): the mouth's first walls are ink x MOUTH_INK (a dark green wall, not a
-     hole) for MOUTH_DARK m, then fade to the wall's own field by dk; past it the hall's walls take the design system: the skirting (ink
+     hole) to the mat's inner edge, then fade to the wall's own field over FADE m; past it the hall's walls take the design system: the skirting (ink
      dado + cream line), panel joints every PANEL m and the quarter's cap band under the ceiling. On the hall stair's side the stair's
      slot opens the wall: everything there ends square at the slot (B5: the dado no longer runs on in the air past the first tread) */
-  const dm=M.start-MOUTH_DARK,G0=s2Gates().find(g=>g.id===id)!,sd=G0.passage?sideById(G0.side):null,FS=sd?deckFrame(sd):null;
+  const dm=Math.min(M.start-2,-M.mat.d)/* dark to the mat's inner edge (>= 2 m), then FADE m to the field */,dF=dm-FADE,G0=s2Gates().find(g=>g.id===id)!,sd=G0.passage?sideById(G0.side):null,FS=sd?deckFrame(sd):null;
   for(const sg of [-1,1]){const a=sg*(M.inner-.03),inward=N(F,0,-sg,0);
    /* the far end of this wall's run: the stair slot's near edge when the slot opens this wall (side frame a beyond the wall is in it) */
    let dEnd=-M.depth;if(sd&&FS&&FS.stairs){const p=W(F,-M.depth+.5,sg*(M.inner+.3),0),c=s2Params().centre,sa=sd.axis==='x'?p[2]-c.z:p[0]-c.x;
@@ -112,11 +112,11 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
    quad(id,'skirting',[W(F,dk,a,1),W(F,dEnd,a,1),W(F,dEnd,a,1.1),W(F,dk,a,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward);
    {const top=M.start>-1.01&&M.rank<2?M.lintel:M.ceil,I=MOUTH_INK;
     quad(id,'void',[W(F,M.start,a,0),W(F,dm,a,0),W(F,dm,a,M.ceil-.03),W(F,M.start,a,Math.min(top,M.ceil)-.03)],['ink','ink','ink','ink'],[I,I,I,I],inward);
-    quad(id,'fade',[W(F,dm,a,0),W(F,dk,a,0),W(F,dk,a,M.ceil-.03),W(F,dm,a,M.ceil-.03)],['ink','wall','wall','ink'],[I,FIELD_F,FIELD_F,I],inward);}
+    quad(id,'fade',[W(F,dm,a,0),W(F,dF,a,0),W(F,dF,a,M.ceil-.03),W(F,dm,a,M.ceil-.03)],['ink','wall','wall','ink'],[I,FIELD_F,FIELD_F,I],inward);}
    const ac=sg*(M.inner-.04),cr=CAP_ROLE[id]??'ink';
    quad(id,'band',[W(F,dk,ac,M.ceil-.03-CAP),W(F,dEnd,ac,M.ceil-.03-CAP),W(F,dEnd,ac,M.ceil-.04),W(F,dk,ac,M.ceil-.04)],[cr,cr,cr,cr],[1,1,1,1],inward);
    const art=M.rank<2&&sg*(F.ax*F.oz-F.az*F.ox)>0;/* the halls' welcome supergraphic covers the leaver's-left wall (concourse.ts 11): no joints behind it */
-   if(!art)for(let d=dk-2;d>dEnd+.5;d-=PANEL)quad(id,'panel',[W(F,d+.03,ac,1.1),W(F,d-.03,ac,1.1),W(F,d-.03,ac,M.ceil-.03-CAP),W(F,d+.03,ac,M.ceil-.03-CAP)],['wall','wall','wall','wall'],[JOINT_F,JOINT_F,JOINT_F,JOINT_F],inward);}
+   if(!art)for(let d=dk-2;d>dEnd+.5;d-=PANEL)quad(id,'panel',[W(F,d+JOINT_W,ac,1.1),W(F,d-JOINT_W,ac,1.1),W(F,d-JOINT_W,ac,M.ceil-.03-CAP),W(F,d+JOINT_W,ac,M.ceil-.03-CAP)],['wall','wall','wall','wall'],[JOINT_F,JOINT_F,JOINT_F,JOINT_F],inward);}
   // the ceiling (the slab's underside through the passage) and, on the two passages, the lintel's underside (the facade's last metre)
   {const c0=M.rank<2?-1:M.start;quad(id,'fade',[W(F,c0,-fh,M.ceil-.03),W(F,c0,fh,M.ceil-.03),W(F,dk,fh,M.ceil-.03),W(F,dk,-fh,M.ceil-.03)],['ink','ink','slab','slab'],[.7,.7,.6,.6],down);/* polish2-P1: ink -> the slab's underside (was inkDeep x .45) */
    for(const o of [-M.inner*.5,M.inner*.5])quad(id,'soffit',[W(F,dk-1,o-.28,M.ceil-.025),W(F,dk-1,o+.28,M.ceil-.025),W(F,-M.depth+.5,o+.28,M.ceil-.025),W(F,-M.depth+.5,o-.28,M.ceil-.025)],['cream','cream','cream','cream'],[1.2,1.2,1.2,1.2],down,SOFFIT_NIGHT,GLOW_WARM_FLAG);/* the ring's light strips, carried through the hall */
@@ -235,7 +235,7 @@ function ringSkin(quad:(gate:string,kind:EntranceKind,p:[number,number,number][]
       PANEL m and the quarter's cap band under the ceiling */
    {const sM=T.sM(e*half),oc=e*(half-.04),cr=CAP_ROLE['gate-'+'abcd'['ne,se,sw,nw'.split(',').indexOf(q.id)]]??'ink';
     quad(id,'band',[V(oc,sB,vc-.03-CAP),V(oc,sM,vc-.03-CAP),V(oc,sM,vc-.04),V(oc,sB,vc-.04)],[cr,cr,cr,cr],[1,1,1,1],inw);
-    for(let s=sB+2;s<sM-.5;s+=PANEL)quad(id,'panel',[V(oc,s-.03,1.1),V(oc,s+.03,1.1),V(oc,s+.03,vc-.03-CAP),V(oc,s-.03,vc-.03-CAP)],['wall','wall','wall','wall'],[JOINT_F,JOINT_F,JOINT_F,JOINT_F],inw);}
+    for(let s=sB+2;s<sM-.5;s+=PANEL)quad(id,'panel',[V(oc,s-JOINT_W,1.1),V(oc,s+JOINT_W,1.1),V(oc,s+JOINT_W,vc-.03-CAP),V(oc,s-JOINT_W,vc-.03-CAP)],['wall','wall','wall','wall'],[JOINT_F,JOINT_F,JOINT_F,JOINT_F],inw);}
    const oj=e*(half-.04);quad(id,'frame',[V(oj,sB+.6,0),V(oj,sB,0),V(oj,sB,vc-.03),V(oj,sB+.6,vc-.03)],['brand','brand','brand','brand'],[G,G,G,G],inw,GLOW_NIGHT,GLOW_FLAG);}
   /* polish2-P1: the floor's cross joints every 3 m (ring -> the stands' front) and one light strip down the ceiling (4 m lit / 2 m dark,
      the halls' warm night mark) */

@@ -125,7 +125,7 @@ function placeMid(segs:CSeg[]):CItem[]{const out:CItem[]=[];
    for(const sp of MID_TABLE[sg.side])out.push({kind:sp.kind,wall:'out',seg:sg.i,at:al(sp.a),w:sp.w,q:sg.q,ref:sp.ref,mid:true});}}
  /* corners (lap order, six facets 8 / 8 / 4 / 4 / 8 / 8 m): a badge on the first and last long facets, the gate's letter on the second */
  for(const C of s2Corners()){const mine=segs.filter(s=>s.wall==='out'&&s.corner===C.id),L=mine.length;if(L<6)continue;
-  for(const [k,kind] of [[0,'badge'],[1,'gateletter'],[L-2,'mural'],[L-1,'badge']] as [number,CKind][]){const sg=mine[k],w=kind==='mural'?Math.min(W.mural,sg.len-1.2):kind==='gateletter'?Math.min(W.gateletter,sg.len-1.2):W.badge;
+  for(const [k,kind] of [[0,'badge'],[1,'gateletter'],[L-2,'mural'],[L-1,'badge']] as [number,CKind][]){const sg=mine[k],w=kind==='mural'?Math.min(5.4,sg.len-1.2):kind==='gateletter'?Math.min(W.gateletter,sg.len-1.2):W.badge;
    out.push({kind,wall:'out',seg:sg.i,at:sg.len/2,w,q:sg.q,ref:kind==='gateletter'?C.id:undefined,mid:true});}}
  return out;}
 
