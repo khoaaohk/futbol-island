@@ -59,7 +59,7 @@ export const TRACK_CLEAR=3.4;
 export function trackPushOut(x:number,z:number,r:number):{dx:number;dz:number}|null{
  const hit=trackNearest(x,z,14+r);if(!hit||inTunnelS(hit.s))return null;
  const st=TRAIN_STATIONS.find(t=>Math.abs(wrapS(hit.s-t.s+TRACK.length/2)-TRACK.length/2)<STATION_HALF+1.5);
- const clear=st&&hit.side===st.side?(st.id==='south'?8.2:11):TRACK_CLEAR;
+ const clear=st&&hit.side===st.side?(st.id==='south'?8.2:st.halt?6.5/* rail-stops: a halt's platform + shelter end at 5.45 m */:11):TRACK_CLEAR;
  if(hit.d>=clear+r)return null;
  const p=trackAt(hit.s);let ux=x-p.x,uz=z-p.z,l=Math.hypot(ux,uz);if(l<1e-3){ux=p.tz*hit.side;uz=-p.tx*hit.side;l=1;}
  const k=(clear+r+.05-hit.d)/l;return {dx:ux*k,dz:uz*k};

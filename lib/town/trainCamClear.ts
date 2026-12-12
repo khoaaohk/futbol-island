@@ -23,7 +23,7 @@ export const ROOF_EW=4.8,WALL_U=4,ROOF_ED=1.25,ROOF_Y0=2.9+.14,ROOF_RISE=1.9,TRU
 /** Tube: walls to SPRING over the bed, then a half round of TUNNEL_HALF_WIDTH (trainWorld.ts portalArch / the tube profile). */
 const SPRING=2.4;
 
-const HOUSES=TRAIN_STATIONS.map(st=>{const c=trackAt(st.s),n=leftNormal(c.tx,c.tz),hd=STATION_HOUSE_DEPTH(st),hv0=stationHouseFront(st);
+const HOUSES=TRAIN_STATIONS.filter(st=>!st.halt/* rail-stops: a halt has a shelter, no house */).map(st=>{const c=trackAt(st.s),n=leftNormal(c.tx,c.tz),hd=STATION_HOUSE_DEPTH(st),hv0=stationHouseFront(st);
  return {x:c.x,z:c.z,tx:c.tx,tz:c.tz,nx:n.x*st.side,nz:n.z*st.side,top:stationSpot(st,0,0).y,hm:hv0+hd/2,hd,ed:hd/2+ROOF_ED};});
 
 /** trainWorld.ts buildStation's boards in the station frame (u along, v out, y over the platform top; half sizes): the name board

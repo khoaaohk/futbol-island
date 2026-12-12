@@ -36,14 +36,14 @@ export const TRAIN_BOARD_KEY='train-board';
 export const TRAIN_BOARD_FROM=['walk','scooter','bike','moped'] as const;
 export const canBoardFrom=(mode:string)=>(TRAIN_BOARD_FROM as readonly string[]).includes(mode);
 /** One football fact per stop, read in the "Next stop" announcement (AGENTS.md: the ride teaches). */
-export const STOP_FACTS:Record<TrainStation['id'],string>={
+export const STOP_FACTS:Partial<Record<TrainStation['id'],string>>={/* rail-stops: the switch-on halts carry their own (TrainStation.fact) */
  north:'match-day trains carry fans to games together, in Japan, the UK and all over the world.',
  west:'a match is two halves of 45 minutes, and half-time lasts no more than 15 minutes.',
  south:'the first official international match was Scotland v England in 1872. It finished 0-0.',
  summit:'small-sided games like five-a-side give every player more touches of the ball than 11 v 11.',
  cay:'each team has 11 players on the pitch, and one of them is the goalkeeper.',
 };
-export const nextStopLine=(stop:number)=>{const st=TRAIN_STOPS[stop].station;return `Next stop: ${st.name}. Did you know? ${cap(STOP_FACTS[st.id])}`;};
+export const nextStopLine=(stop:number)=>{const st=TRAIN_STOPS[stop].station;return `Next stop: ${st.name}. Did you know? ${cap(STOP_FACTS[st.id]??st.fact??'')}`;};
 export const arriveLine=(stop:number)=>{const st=TRAIN_STOPS[stop].station;return `${st.name} · ${st.sub}. Tap Get off to step out, or stay on board.`;};
 const cap=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
 export const TRAIN_NOTES={board:'All aboard! Drag or use the stick to look around.',wait:'The doors open at the next stop.',closing:'Doors closing. Please stand clear.'} as const;

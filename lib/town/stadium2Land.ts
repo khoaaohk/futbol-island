@@ -12,6 +12,7 @@
 /** The stadium's ALLOWED AREA: bowl + ring walk + growth (rounded rectangle; y 4.2 terrace). */
 /** stadium-shuttle (Dec 11 2026, stage 1): the Stadium Shuttle's line (pure data, no imports) rides in this chunk: island modules read it
  *  through the handed-over global like every other switch-on number (westParkLayout's footpath trails, the map, travel). */
+export {S2_NORTH_STATION_ARGS,S2_NORTH_SUB,S2_HALTS,S2_LAP,S2_NORTH_NPC,S2_RAIL_LINKS,s2RailStations,s2NorthNpc,s2Halt,s2Links,s2HaltSign,S2_LINE_TEXT,S2_STATION_XZ,s2RiderOurs} from './stadium2/railStops';/* rail-stops (Dec 12 2026) */
 export {SHUTTLE_NAME,SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR,SHUTTLE_ARRIVAL,SHUTTLE_MAP} from './stadium2/shuttleFirst';/* stadium-fix7: only the numbers the island reads before the lazy chunk (was export * of the whole line: first-load JS) */
 /** stadium-merge2 (Dec 11 2026, first-load JS): the RUNTIME slots of the switch-on world, on this module's (handed-over) object so every
  *  reader reaches them through the one global `__fiStadium2Land` (also across the Node tools' per-module contexts, which share this
@@ -165,7 +166,7 @@ export function s2MapSpecs(L:typeof import('./stadium2/shuttleFirst'),list:MapSp
  const w=pins.find(s=>s.id==='west');let end=pi;
  if(w&&!taken.has('WEST')){const e:MapSpec={id:'station-west',text:'WEST',style:'station',tier:0,fs:10,at:w,anchor:w,first:[-w.nx*20,-w.nz*20],glyph:!!list.find(l=>l.id.startsWith('station-'))?.glyph};
   const k=list.findIndex(l=>l.id==='station-west');if(k>=0)list[k]={...e,glyph:list[k].glyph};else{const after=new Set(pins.slice(pins.indexOf(w)+1).map(s=>'station-'+s.id));let at=st0<0?pi:st0;while(at<pi&&!after.has(list[at].id))at++;list.splice(at,0,e);end++;}}
- const sh:MapSpec[]=[];for(const p of [...L.SHUTTLE_MAP.pins,{id:'line',name:L.SHUTTLE_NAME,x:-82,z:-128}])if(!taken.has(p.name.toUpperCase()))sh.push({id:'shuttle-'+p.id,text:p.id==='stadium'?'STADIUM STATION':p.name.toUpperCase(),style:p.id==='line'?'ink':'station',tier:2,fs:p.id==='line'?9:10,at:p.id==='line'?p:{x:p.x-16,z:p.z},anchor:p.id==='line'?undefined:p,alts:[[0,-10],[0,10],[-10,0],[-20,-8],[-20,8]]});
+ const sh:MapSpec[]=[];for(const p of [...L.SHUTTLE_MAP.pins,{id:'line',name:L.SHUTTLE_NAME,x:-82,z:-128}])if(!taken.has(p.name.toUpperCase())&&!list.some(l=>l.text===p.name.toUpperCase())/* rail-stops: an Island Line halt of the same name already has the place's ONE chip (train + shuttle) */)sh.push({id:'shuttle-'+p.id,text:p.id==='stadium'?'STADIUM STATION':p.name.toUpperCase(),style:p.id==='line'?'ink':'station',tier:2,fs:p.id==='line'?9:10,at:p.id==='line'?p:{x:p.x-16,z:p.z},anchor:p.id==='line'?undefined:p,alts:[[0,-10],[0,10],[-10,0],[-20,-8],[-20,8]]});
  list.splice(end,0,...sh);
  if(pl)pl.at={x:plaza.maxX-12,z:pl.at.z};
  const r=by('street-stadium-road');if(r)r.at={x:(road.minX+road.maxX)/2,z:S2_STADIUM.z};

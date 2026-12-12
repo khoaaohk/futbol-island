@@ -377,6 +377,10 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
  // snap-next liveOnly: the stations, their boards and the stamp signs are baked (chunks / leftovers; the boards' picture = the atlas)
  const boardMat=liveOnly?null as unknown as T.Material:tools.boardMaterial(stationAtlas,'tex:station-board:atlas');if(paceDue())yield;
  const signPos:number[]=[],signNor:number[]=[],signUv:number[]=[];if(paceDue())yield;
+ // rail-stops (lag_stadium2): the halts' furniture and the paved links are built by the lazy stadium chunk (stadium2/railStops.ts s2Halt /
+ // s2Links) with this builder's own kit (K below): +0 first-load JS beyond these lines; nothing with the switch off.
+ const RK=S2RS&&{T,Geo,town,boardMat,solid,emit,lit,lite,C,lanterns:STATION_LANTERNS,feet:STATION_SIGN_FEET,tris:RAIL_STOP_TRIS,row:ATLAS_ROW,k:FACE_K,stations:TRAIN_STATIONS};
+ if(!liveOnly&&RK)S2RS!.s2Links(RK);
  if(!liveOnly){for(const st of TRAIN_STATIONS)buildStation(st);
  // The five stamp-stand signs: ONE textured mesh (both faces of every sign, ~20 triangles), the line's only added draw.
  {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(signPos,3));g.setAttribute('normal',new T.Float32BufferAttribute(signNor,3));g.setAttribute('uv',new T.Float32BufferAttribute(signUv,2));g.computeBoundingSphere();
@@ -411,6 +415,7 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
   if(south){// The beach strip between the boardwalk rail and the line: a step down to the boardwalk along the rail's openings.
    const s=P(0,v1+.35,0);walkSurfaces.push({x:s[0],z:s[2],w:STATION_HALF*2,d:.7,height:top/2,stepUp:.6});
    deck.box(s[0],top/2-.04,s[2],c.tx,c.tz,STATION_HALF,.35,.04);platSide.box(s[0],(top/2-.08-.1)/2,s[2],c.tx,c.tz,STATION_HALF,.33,(top/2-.08+.1)/2);}
+  if(st.halt&&S2RS){S2RS.s2Halt(RK!,st,c,nrm,sg,top,v0,v1,P,ox,oz,[plat,footing,platSide,edge,plaster,timber,roof,ridge,cap,bench,lantern]);return;}
   // The station house behind the platform (South: on it, back to the boardwalk): 8 m along the line, cream walls, dark timber.
   const hd=south?3.8:4.6,hv0=south?v1-hd:v1,hv1=hv0+hd,hm=(hv0+hv1)/2,H=2.9,y0=top;
   const hc=P(0,hm,0);deck.box(hc[0],y0+.05,hc[2],c.tx,c.tz,4.3,hd/2+.3,.05);
@@ -475,7 +480,7 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
    {const a=P(SU-.14,SV-.05,top+.98),m=P(SU-.24,SV+.1,top+.9),b=P(SU-.29,SV+.18,top+1.05);cap.beam(a,m,.007,true);cap.beam(m,b,.007,true);}
    emit(ink,inkHex,ox,oz);
    // the sign's two faces (front toward the line, back toward the house: North and West Beach are seen from behind)
-   const atU=(TRAIN_STATIONS.indexOf(st)*SIGN_CELL)/1024,u1=atU+SIGN_CELL/1024,v0=1-1024/1024,v1=1-(LINE_ROW0)/1024;
+   const atU=(TRAIN_STATIONS.filter(t=>!t.halt).indexOf(st)*SIGN_CELL)/1024/* rail-stops: halts have no stamp stand (their cells are not drawn) */,u1=atU+SIGN_CELL/1024,v0=1-1024/1024,v1=1-(LINE_ROW0)/1024;
    for(const face of [1,-1]){const nx=-nrm.x*sg*face,nz=-nrm.z*sg*face,rx=nz,rz=-nx,ctr=P(SU,SV+.24-face*.025,0),w=.21,hh=.28,cy=top+1.52;
     const q=[[-w,-hh,atU+.5,v0],[w,-hh,u1+.5,v0],[w,hh,u1+.5,v1],[-w,hh,atU+.5,v1]],idx=[0,1,2,0,2,3];
     for(const k of idx){const [a,b,uu,vv]=q[k];signPos.push(ctr[0]+rx*a,cy+b,ctr[2]+rz*a);signNor.push(nx,0,nz);signUv.push(uu,vv);}}
@@ -496,7 +501,7 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
    const g=new T.PlaneGeometry(w,h),a=g.getAttribute('uv') as T.BufferAttribute;for(let k=0;k<a.count;k++)a.setXY(k,uv[0]+a.getX(k)*(uv[2]-uv[0]),1-uv[3]+a.getY(k)*(uv[3]-uv[1]));
    const m=new T.Mesh(g,boardMat),p=P(u,v,y),fx=-nrm.x*sg*face,fz=-nrm.z*sg*face;m.position.set(p[0],p[1],p[2]);m.rotation.y=Math.atan2(fx,fz);m.userData.train=true;m.userData.skipRoofObstacle=true;town.add(m);};
   const row=TRAIN_STATIONS.indexOf(st),rv=(r:number)=>[r*ATLAS_ROW/1024,(r+1)*ATLAS_ROW/1024] as const,[r0,r1]=rv(row);
-  board(9.5,v0+2.1,top+1.95,2.9,1,1,[0,r0,.5,r1]);board(9.5,v0+2.14,top+1.95,2.9,1,-1,[.5,r0,1,r1]);
+  board(9.5,v0+2.1,top+1.95,2.9,1,1,[0,r0,.5*FACE_K,r1]);board(9.5,v0+2.14,top+1.95,2.9,1,-1,[.5*FACE_K,r0,FACE_K,r1]);
   // Signs audit (Nov 25 2026, owner shots 78/79: the line board's one post ran up through "ISLAND LINE", the name board's posts
   // crossed its words and arrows): both boards stand on two posts just past their END edges (1 cm clear), between the faces'
   // planes, so no post crosses either face (scripts/sign-posts-scan.cjs).
@@ -848,29 +853,36 @@ export function buildTrainWorld(...a:Parameters<typeof buildTrainWorld__steps>){
 
 // ---- The board atlas: 1024 × 1024. Rows 0-4: one station each, its name board's two faces (x 0-512 front, 512-1024 back, the
 // back's arrows swapped so they point the right way from that side). LINE_ROW0 down: the line board (same on every station).
-export const ATLAS_ROW=176,LINE_ROW0=5*ATLAS_ROW+8;
+/* rail-stops (lag_stadium2: 7 stations): rows of 125 px, each face drawn at FACE_K scale (two faces = the row's left 71 %; a halt's
+ * "STADIUM SHUTTLE" sign in the rest), so the line board and the stamp cells still fit the one 1024 canvas (+0 textures). Off: 176 / 1. */
+const NST=TRAIN_STATIONS.length;
+export const ATLAS_ROW=NST>5?125:176,LINE_ROW0=NST*ATLAS_ROW+8,FACE_K=ATLAS_ROW/176;
+/** rail-stops: triangles built per halt (+ 'links'), for tests/stadium2-railstops.cjs. Empty with the switch off. */
+export const RAIL_STOP_TRIS:Record<string,number>={};
+const S2RS=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 /** The stamp-stand sign cells: five cells SIGN_CELL px wide from x 512, rows LINE_ROW0…1024 (the line board's free right half). */
 export const SIGN_CELL=102;
 function stationAtlas(){
  const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const g=cv.getContext('2d');if(!g)return cv;
  const sans='system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',LINE='#2f7d5b';
- TRAIN_STATIONS.forEach((st,r)=>{const prev=TRAIN_STATIONS[(r+4)%5],next=TRAIN_STATIONS[(r+1)%5];
-  for(const face of [0,1]){const x0=face*512,y0=r*ATLAS_ROW,W=512,H=ATLAS_ROW;
+ TRAIN_STATIONS.forEach((st,r)=>{const prev=TRAIN_STATIONS[(r+NST-1)%NST],next=TRAIN_STATIONS[(r+1)%NST];
+  for(const face of [0,1]){const sc=FACE_K!==1;if(sc){g.save();g.translate(face*512*FACE_K,r*ATLAS_ROW);g.scale(FACE_K,FACE_K);}const x0=sc?0:face*512,y0=sc?0:r*ATLAS_ROW,W=512,H=sc?176:ATLAS_ROW;
    g.fillStyle='#fbfaf4';g.fillRect(x0,y0,W,H);g.fillStyle='#2b2b2b';g.fillRect(x0,y0,W,5);g.fillRect(x0,y0+H-5,W,5);
    // Number badge and name.
    g.fillStyle=LINE;g.beginPath();g.arc(x0+62,y0+56,30,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=`800 36px ${sans}`;g.fillText(String(st.number),x0+62,y0+58);
-   g.fillStyle='#1f1f1f';g.font=`800 ${st.name.length>9?50:60}px ${sans}`;g.fillText(st.name,x0+W/2+22,y0+52);
+   g.fillStyle='#1f1f1f';g.font=`800 ${st.name.length>9?50:60}px ${sans}`;g.fillText(st.name,x0+W/2+22,y0+52,...(st.name.length>12?[W-130]:[]));
    g.fillStyle='#555';g.font=`600 21px ${sans}`;g.fillText(st.sub,x0+W/2+22,y0+94);
    // The football line: the station number read as a shirt number.
    g.fillStyle='#7a5c3e';g.font=`italic 600 17px ${sans}`;g.fillText(`${st.number} · ${st.shirt}`,x0+W/2,y0+119);
    // Line band: previous ← · → next (mirrored on the back face).
    g.fillStyle=LINE;g.fillRect(x0+5,y0+132,W-10,36);g.fillStyle='#fff';g.font=`700 20px ${sans}`;
-   const left=face===0?prev:next,right=face===0?next:prev;g.textAlign='left';g.fillText(`◀ ${left.name}`,x0+16,y0+151);g.textAlign='right';g.fillText(`${right.name} ▶`,x0+W-16,y0+151);}});
+   const left=face===0?prev:next,right=face===0?next:prev;g.textAlign='left';g.fillText(`◀ ${left.name}`,x0+16,y0+151);g.textAlign='right';g.fillText(`${right.name} ▶`,x0+W-16,y0+151);if(sc)g.restore();}
+  if(st.halt&&S2RS)S2RS.s2HaltSign(g,r*ATLAS_ROW,Math.ceil(1024*FACE_K),ATLAS_ROW,sans);});
  {const y0=LINE_ROW0,W=512,H=1024-LINE_ROW0;g.fillStyle='#244d49';g.fillRect(0,y0,W,H);g.fillStyle='#fff0cf';g.textAlign='center';g.textBaseline='middle';
-  g.font=`800 34px ${sans}`;g.fillText('ISLAND LINE',W/2,y0+30);g.font=`600 19px ${sans}`;g.fillText('North · West Beach · South · Summit Isle · Coral Cay',W/2,y0+68);
-  g.font=`700 19px ${sans}`;g.fillStyle='#f2c230';g.fillText('Trains every 2 minutes · Free ride',W/2,y0+102);}
+  g.font=`800 34px ${sans}`;g.fillText('ISLAND LINE',W/2,y0+30);g.font=`600 ${S2RS?15:19}px ${sans}`;g.fillText(S2RS?S2RS.S2_LINE_TEXT[0]:'North · West Beach · South · Summit Isle · Coral Cay',W/2,y0+68,W-16);
+  g.font=`700 19px ${sans}`;g.fillStyle='#f2c230';g.fillText(S2RS?S2RS.S2_LINE_TEXT[1]:'Trains every 2 minutes · Free ride',W/2,y0+102);}
  // Stamp-stand signs (Nov 24 2026): "STAMP" on an ink band, a little round stamp with the station number, the station's name.
- TRAIN_STATIONS.forEach((st,r)=>{const x0=512+r*SIGN_CELL,y0=LINE_ROW0,W=SIGN_CELL,H=1024-LINE_ROW0,ink=stampById(st.id)?.ink??'#2f7d5b',cx=x0+W/2;
+ TRAIN_STATIONS.filter(t=>!t.halt).forEach((st,r)=>{const x0=512+r*SIGN_CELL,y0=LINE_ROW0,W=SIGN_CELL,H=1024-LINE_ROW0,ink=stampById(st.id)?.ink??'#2f7d5b',cx=x0+W/2;
   g.fillStyle='#fbf4e2';g.fillRect(x0,y0,W,H);g.strokeStyle='#5e4630';g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5);
   g.fillStyle=ink;g.fillRect(x0+5,y0+5,W-10,26);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=`800 19px ${sans}`;g.fillText('STAMP',cx,y0+19);
   g.strokeStyle=ink;g.lineWidth=4;g.beginPath();g.arc(cx,y0+70,29,0,Math.PI*2);g.stroke();g.lineWidth=1.5;g.beginPath();g.arc(cx,y0+70,23,0,Math.PI*2);g.stroke();

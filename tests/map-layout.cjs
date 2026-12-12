@@ -38,6 +38,6 @@ for(const [look,names,comic] of [['classic',CLASSIC,false],['comic',COMIC,true]]
 // the owner's duplicates: one CORAL CAY, one SUMMIT ISLE, one WEST BEACH; the stations that share a place's name keep their pins
 {const L=M.layoutMap({k:1}),texts=L.labels.filter(l=>!l.hidden).map(l=>l.text);
  for(const t of ['CORAL CAY','SUMMIT ISLE','WEST BEACH'])assert.equal(texts.filter(x=>x===t).length,1,t+' once');
- assert.equal(M.STATION_PINS.length,5,'five station pins');assert(texts.includes('NORTH')&&texts.includes('SOUTH'),'North and South stations keep their chips');
+ assert.equal(M.STATION_PINS.length,S2LAND?7:5,'five station pins (seven with lag_stadium2: rail-stops halts)');assert(texts.includes('NORTH')&&texts.includes('SOUTH'),'North and South stations keep their chips');
  const o=read('components/IslandOverview.tsx');assert(/layoutMap\(/.test(o),'the map draws its labels from the layout');}
 console.log(`map-layout: ${checked} look x view layouts clean`);

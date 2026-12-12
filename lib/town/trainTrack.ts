@@ -278,12 +278,13 @@ export function trackProfile(onLand:(x:number,z:number)=>boolean):TrackProfile{
 export function bedAt(p:TrackProfile,s:number){const f=wrapS(s)/TRACK_DS,i=Math.floor(f)%TRACK.n,k=(i+1)%TRACK.n,t=f-Math.floor(f);return p.bed[i]+(p.bed[k]-p.bed[i])*t;}
 
 // ---- Stations (all five; platform on the `toward` side) and the level crossings (static in Phase 1; barriers come in Phase 2).
-export type TrainStation={id:'north'|'west'|'south'|'summit'|'cay';number:number;name:string;sub:string;s:number;side:number;
+export type TrainStation={id:'north'|'west'|'south'|'summit'|'cay'|'sands'|'lily';number:number;name:string;sub:string;s:number;side:number;
+ /** rail-stops (lag_stadium2): a halt (platform, shelter, boards, lamp, bench; no house, no stamp stand) and its ride fact */halt?:boolean;fact?:string;
  /** One light football line for the name board (AGENTS.md: everything teaches): the station number read as a shirt number. */
  shirt:string};
 const station=(id:TrainStation['id'],number:number,name:string,sub:string,cx:number,cz:number,towardX:number,towardZ:number,shirt:string):TrainStation=>{
  const s=sNear(cx,cz),t=trackAt(s),n=leftNormal(t.tx,t.tz),side=(towardX-t.x)*n.x+(towardZ-t.z)*n.z>0?1:-1;return {id,number,name,sub,s,side,shirt};};
-export const TRAIN_STATIONS:readonly TrainStation[]=[
+const STATIONS0:readonly TrainStation[]=[
  // Nov 24 2026 (owner: "move the train station on the north beach side more to the center of the main island and not near the kit
  // shop"): the middle of North Beach, above the 7v7 pitch, on the straight between the two beach crossings (was 170,-207 by the Kit Shop).
  station('north',1,'North','North Beach',15,-206,15,-170,"No. 1 is the goalkeeper's shirt"),
@@ -292,6 +293,8 @@ export const TRAIN_STATIONS:readonly TrainStation[]=[
  station('summit',4,'Summit Isle','Summit 5s',512,202,498,188,'No. 4: a centre-back or holding midfielder'),
  station('cay',5,'Coral Cay','Hostel · Farm',588,-72,591,-100,'No. 5 is a centre-back'),
 ];
+/** rail-stops (lag_stadium2, Dec 12 2026): North at the Kit Shop + the Kick-about Sands / Lily Pond halts (stadium2/railStops.ts, read inline). */
+export const TRAIN_STATIONS:readonly TrainStation[]=S2?S2.s2RailStations(STATIONS0,station as never):STATIONS0;
 /** `ped`: a footpath crossing (train Phase 4): the same machine, smaller (shorter posts, arms at hip height). `width`: the deck along the line. */
 export type TrainCrossing={id:string;s:number;width:number;ped?:boolean;/** a footpath meeting the line at an angle: its centre moves `skew` m along the line per m across (the machine's posts follow it) */skew?:number};
 /** Rail fixes (Nov 26 2026, owner 151): a crossing's s is the exact foot of its path point on the line (sNear snapped it to the 2 m
