@@ -20,6 +20,10 @@ export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl 
  flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number;/** stadium-shape3: on foot inside the bowl (no flying) */noFly?:(x:number,z:number,y:number)=>boolean;/** stadium-shape3: a landing asked over the bowl goes to this rim point */landAt?:(x:number,z:number)=>{x:number;z:number}|null}|null;
  /** stadium-fix2: Town's store hook. The shops (mount.ts s2Stores) are made on the first HUD update after the bowl's chunk is in, so a
   *  Town that starts before the chunk lands still gets them (Town used to ask `mod?.s2Stores` once at start: null = no shops for the page). */
+ /** stadium-stands: the walkable stands (stadium2/standsWalk.ts: floor, move check, sky landing) for rooftopTravel.ts, and the seat table
+  *  (stadium2/standsSeats.ts: every seat of both decks, the corners and the rooftop benches) for stadiumSeats.ts nearestSeat / seatView */
+ walk?:{f:(x:number,z:number,from?:number)=>number;c:(fx:number,fz:number,p:{x:number;z:number},v:{x:number;z:number},h:number,mode:string,surface:(x:number,z:number,from?:number)=>number)=>void;land:(x:number,z:number,from?:number)=>boolean|null;cost:()=>number}|null;
+ seats?:{near:(x:number,z:number,height:number,occupied?:ReadonlySet<string>,reach?:number)=>import('./stadiumSeats').Seat|null;view:(seat:import('./stadiumSeats').Seat,raised:boolean)=>{x:number;y:number;z:number;lx:number;ly:number;lz:number}|null}|null;
  st?:(o:Parameters<typeof import('./stadium2/mount').s2Stores>[0])=>{update:(a:import('./stadium2/storeFronts').StoreFrontsUpdate)=>{key:string;distance:number}|null;dispose:()=>void}};
 export const S2RT:S2Runtime={st(o){let h:ReturnType<typeof import('./stadium2/mount').s2Stores>|null=null,gone=false;
  return {update:a=>{if(!h&&!gone&&S2RT.mod&&a.x<-60)h=S2RT.mod.s2Stores(o);/* the fronts + HUD chunks (~45 KB JS + css) load on the way west, not at the square (x ~100) */return h?h.update(a):null;},dispose(){gone=true;h?.dispose();h=null;}};}};

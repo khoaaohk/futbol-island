@@ -7,6 +7,7 @@ import {setStadium2Flight} from '../stadium2Lazy';
 const FLIGHT_BODY={r:.6,h:1.8} as const;
 import {addFlightTall} from '../summitIsle';
 import {s2Corners,cornerOf,cornerRing,cornerXZ,cornerDU,cornerWallU,inS2Bowl} from './layout';
+import {s2StandsLandAt} from './standsWalk';
 import {S2_MAST,S2_SCREEN} from './parts';
 // stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). stadium-shape (Dec 11, owner: "i don't
 // think we need the roofs"): the roofs are gone, so (1) the jetpack lift (summitIsle.ts addFlightTall) holds the feet S2_FLIGHT.clear m over
@@ -69,12 +70,13 @@ export function s2Ceiling(x:number,z:number,was:number){if(was>S2_SOFFIT+.05)ret
  *  (Town: the tunnel's no-fly rule, its greyed ride badge and note). Hysteresis 1 m either side of the wall line (the gates' lines): in at
  *  1 m inside, out at 1 m outside. The rim (feet over rim - 0.5 m) is outside the rule: landing on it and taking off from it stay allowed. */
 let noFlyIn=false;
-export function s2NoFly(x:number,z:number,y:number){const F=S2_FLIGHT;if(y>F.base+F.outerTop-.5){noFlyIn=false;return false;}
+export function s2NoFly(x:number,z:number,y:number){const F=S2_FLIGHT;if(y>F.base+F.outerTop-(noFlyIn?.5:1.05)){noFlyIn=false;return false;}/* stadium-stands: hysteresis over the stair heads' top two steps (in below rim - 1.05, out above rim - 0.5) */
  noFlyIn=inS2Bowl(x,z,noFlyIn?-1:1);return noFlyIn;}
 /** stadium-shape3: a landing asked over the bowl (inside the rim's inner edge: the stands, aisles, pitch) goes to the nearest rim
  *  point instead (the middle of the rim walk), clear of the E / W rim stair shafts and the screen on the south rim. null = not over it. */
 export function s2LandAt(x:number,z:number):{x:number;z:number}|null{const F=S2_FLIGHT,lx=x-STADIUM.x,lz=z-STADIUM.z,dx=Math.abs(lx),dz=Math.abs(lz);
- if(!inS2Bowl(x,z,0))return null;const ex=dx>=F.ew.outerStart&&dx<=F.ew.wall&&dz<F.ew.span,ez=dz>=F.ns.outerStart&&dz<=F.ns.wall&&dx<F.ns.span;if(ex||ez)return null;
+ if(!inS2Bowl(x,z,0))return null;
+ {const r=s2StandsLandAt(x,z);if(r)return r;}/* stadium-stands (owner: "user should also be able to land on these stands"): over a seat row the landing is that row's middle */const ex=dx>=F.ew.outerStart&&dx<=F.ew.wall&&dz<F.ew.span,ez=dz>=F.ns.outerStart&&dz<=F.ns.wall&&dx<F.ns.span;if(ex||ez)return null;
  const q=cornerOf(x,z);if(q&&cornerRing(q,x,z).u>=F.ew.outerStart-F.ew.inner)return null;// already over a corner's rim
  if(dx/F.ew.outerStart>=dz/F.ns.outerStart){let a=Math.max(-F.ew.span+4,Math.min(F.ew.span-4,lz));if(Math.abs(a+44)<4)a=-38;return {x:STADIUM.x+Math.sign(lx||1)*(F.ew.outerStart+F.ew.wall)/2,z:STADIUM.z+a};}
  let a=Math.max(-F.ns.span+4,Math.min(F.ns.span-4,lx));if(lz>0&&Math.abs(a)<F.screen.hw+4)a=(a<0?-1:1)*(F.screen.hw+4);return {x:STADIUM.x+a,z:STADIUM.z+Math.sign(lz||1)*(F.ns.outerStart+F.ns.wall)/2};}

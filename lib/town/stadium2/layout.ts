@@ -103,6 +103,19 @@ export const S2_PARAMS={
   vom:{at:[-30,30] as readonly number[],width:4,treads:15,tread:.35,lead:1.25},aisle:{depth:3,parapet:1},rail:{t:.2,h:1.1,below:.6},
   spots:[{side:'east',a:12,npc:'stadium-coach-mireille'},{side:'east',a:-12,npc:'stadium-coach-nkechi'},{side:'east',a:42,npc:'stadium-coach-gustavo'}] as readonly {side:SideId;a:number;npc:string}[],
   budget:{tris:5000,draws:0}},
+ /** stadium-stands (Dec 11 2026; owner: "user should also be able to land on these stands and move around them. be able to sit and watch
+  *  anywhere in the stadium", "also make sure to have access to the top of the stadium. add stairs"): the seat rows are walk surfaces
+  *  (standsWalk.ts: an analytic field off these numbers, not boxes). Up / down only on RADIAL AISLES: the lower deck's are the island
+  *  crowd's own seat-table aisles (S2_CROWD_TABLE: no seats, no fans there), a half step (`half`) on each row's back half and a `foot`
+  *  step on the pitch-side walk; the upper deck's (`upper.aisles`, `upper.width` wide) start with `lead` steps in the back of the cross
+  *  aisle, a half step on each row's back half, the top row in thirds, and come out on the ROOFTOP through a gap in its inner parapet;
+  *  one more in every corner on the middle facet's axis. `colliderFrom`: the lower deck's plain colliders start at this row (rows
+  *  above a walker's 1 m are elevated: never blocked by them). `rim`: the rooftop viewing benches (groups along the inner parapet). */
+ stands:{lower:{aisles:{east:[-39,-21,21,39],west:[-39,-13,13,39],north:[-22,0,22],south:[-22,0,22]} as Readonly<Record<SideId,readonly number[]>>,width:2.2,half:.25,foot:.5},
+  upper:{aisles:{/* clear of the vomitory slots (+-30), the rim stair (-44) and the ground stair's open shaft (passage .. +21) */east:[-37,-15,24.5,40],west:[-37,-15,24.5,40],north:[-19,19],south:[-19,19]} as Readonly<Record<SideId,readonly number[]>>,width:2,half:.35,lead:{n:5,tread:.22}},
+  corner:{width:2},colliderFrom:2,step:.41,
+  rim:{groups:{east:[-50,-26,33,50],west:[-50,-26,33,50],north:[-27,27],south:[-27,27]} as Readonly<Record<SideId,readonly number[]>>,cornerT:.28,benches:3,benchW:1.9,benchGap:.35,off:.25,depth:.55,seats:3,
+   seatH:.64}},
 };
 export type S2Params=typeof S2_PARAMS;
 let P:S2Params=S2_PARAMS;
@@ -271,6 +284,11 @@ export function deckFrame(s:S2Side){const K=P.decks,D=sideDepths(s),A=s.passages
  return {D,mid,aisleH,aisleBack,stair:{d0:D.outerStart,d1:D.outerStart+St.width,a0:A,t0,t1,a1,n},
   voms:P.decks.stairs.includes(s.id)?V.at.map(va=>({a0:va-V.width/2,a1:va+V.width/2,top,foot})):[],vomRise:(aisleH-mid)/V.treads,stairs:P.decks.stairs.includes(s.id)};}
 export const deckSides=()=>P.sides.filter(s=>P.decks.sides.includes(s.id));
+/** stadium-stands: a side's radial aisles (along-side spans): `lower` (the crowd table's) and `upper` (up to the rooftop). */
+export function standAisles(s:S2Side){const L=P.stands.lower,U=P.stands.upper;
+ return {lower:L.aisles[s.id].map(a=>[a-L.width/2,a+L.width/2] as [number,number]),upper:U.aisles[s.id].map(a=>[a-U.width/2,a+U.width/2] as [number,number])};}
+/** stadium-stands: (x, z) on corner q's upper-deck aisle (the middle facet's axis, P.stands.corner.width wide; + m). */
+export function inCornerAisle(q:CornerQ,x:number,z:number,m=0){const A=cornerAxis(q);return Math.abs((x-A.x)*A.tx+(z-A.z)*A.tz)<P.stands.corner.width/2+m;}
 export type DeckRect={x:number;z:number;w:number;d:number;id:string};
 /** The walk data (world): `surfaces` = the stair's treads + landing (walk surfaces AND obstacles: nothing walkable under them, the island's
  *  stair mechanism, stepAccess); `canopies` = floors over walkable ground (mid concourse over the ground concourse, the vomitories' treads,
@@ -308,7 +326,7 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   else rails.push({...rect(s,D.outerStart-R.t,D.outerStart,-s.span,s.span,id+'-mid-back'),...highBand});
   // the mid concourse (over the ground concourse) + its pitch parapet. stadium-shape: no end walls: it runs on through the corners
   canopies.push({...rect(s,D.lowerBack,D.outerStart,-s.span,s.span,id+'-mid'),height:B+mid});
-  rails.push({...rect(s,D.lowerBack,D.lowerBack+R.t,-s.span,s.span,id+'-parapet'),...midBand});
+  const SA=standAisles(s);for(const [a0,a1] of spans(-s.span,s.span,SA.lower))rails.push({...rect(s,D.lowerBack,D.lowerBack+R.t,a0,a1,id+'-parapet'),...midBand});/* stadium-stands: open at the lower aisles' heads */
   // vomitories: treads up from the mid concourse to a landing that joins the aisle; side walls enclose the space under them
   for(const [j,v] of F.voms.entries()){for(let k=1;k<=K.vom.treads;k++)canopies.push({...rect(s,v.top+(K.vom.treads-k)*K.vom.tread,v.top+(K.vom.treads-k+1)*K.vom.tread,v.a0,v.a1,id+'-vom'+j+'-'+k),height:B+mid+F.vomRise*k});
    canopies.push({...rect(s,F.aisleBack,v.top,v.a0,v.a1,id+'-vom'+j+'-landing'),height:B+aisleH});
@@ -319,7 +337,7 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   // the upper deck's cross aisle (its front rows made flat), the front parapet, the rows behind (no ends: the corners continue it)
   canopies.push({...rect(s,D.upperFront,F.aisleBack,-s.span,s.span,id+'-aisle'),height:B+aisleH});
   rails.push({...rect(s,D.upperFront,D.upperFront+R.t,-s.span,s.span,id+'-aisle-front'),...aisleBand});
-  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.a0,v.a1] as const),...stairCut]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
+  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.a0,v.a1] as const),...stairCut,...SA.upper]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
   /* stadium-shape2: THE RIM on this side (canopy at the top; the E / W stair shaft stays an open hole with a rail round it), its two
      parapets, and the stair down to the aisle (canopy steps, a rail along both sides from the aisle to the rim) */
   {const top=P.outer.top,rimBand=band(top-R.below-.2,top+R.h),S2=F.stairs?F.stair:null;
@@ -327,7 +345,7 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
     rails.push({...rect(s,S2.d1,S2.d1+R.t,S2.a0,S2.a1,id+'-rim-shaft'),...rimBand},{...rect(s,D.outerStart,S2.d1,S2.a0-R.t,S2.a0,id+'-rim-shaft'),...rimBand},{...rect(s,D.outerStart,S2.d1,S2.a1,S2.a1+R.t,id+'-rim-shaft'),...rimBand});}
    else canopies.push({...rect(s,D.outerStart,s.wall,-s.span,s.span,id+'-rim'),height:B+top});
    rails.push({...rect(s,s.wall-R.t,s.wall,-s.span,s.span,id+'-rim-outer'),...rimBand});
-   for(const [a0,a1] of spans(-s.span,s.span,stairCut))rails.push({...rect(s,D.outerStart,D.outerStart+R.t,a0,a1,id+'-rim-inner'),...rimBand});
+   for(const [a0,a1] of spans(-s.span,s.span,[...stairCut,...SA.upper]))rails.push({...rect(s,D.outerStart,D.outerStart+R.t,a0,a1,id+'-rim-inner'),...rimBand});/* stadium-stands: + the upper aisles' stair heads */
    if(RS){for(const [k,st] of RS.steps.entries())canopies.push({...rect(s,st.d0,st.d1,RS.a0,RS.a1,id+'-rim-stair-'+k),height:B+st.h});
    for(const [a0,a1] of [[RS.a0-R.t,RS.a0],[RS.a1,RS.a1+R.t]])rails.push({...rect(s,F.aisleBack,D.outerStart,a0,a1,id+'-rim-stair-side'),...band(aisleH-R.below,top+R.h)});}}
   // hang-out benches (the island bench, two side by side facing the pitch): one footprint each spot
@@ -343,12 +361,16 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
    for(const r of cornerRaster(q,line(C.outerStart-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-mid-back',...band(mid-R.below-.2,mid+WALL_OCC)});
    for(const r of cornerRaster(q,u=>u>C.upperFront-.2&&u<aisleU+.2,'any'))canopies.push({...r,id:id+'-aisle',height:B+aisleH});
    for(const r of cornerRaster(q,line(C.upperFront+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-front',...band(aisleH-R.below-.2,aisleH+R.h)});
-   for(const r of cornerRaster(q,line(aisleU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});
+   for(const r of cornerRaster(q,(u,_t,x,z)=>line(aisleU-R.t/2,.25)(u)&&!inCornerAisle(q,x,z),'any',.5,true))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});
    /* stadium-shape2: the rim round the corner (its ring from the outer block's inner face to the wall) and its two parapets */
    const top=P.outer.top,wU=cornerWallU(q),rimBand=band(top-R.below-.2,top+R.h);
-   for(const r of cornerRaster(q,u=>u>C.outerStart-.2&&u<wU-.05,'any'))canopies.push({...r,id:id+'-rim',height:B+top});
+   /* stadium-stands: the rim's corner floor no longer overhangs the top seat row (an 'any' raster reached up to ~0.8 m over it: a walker on the
+      rim stood in the air over the corner stair heads): conservative ('in') at the inner edge, covering ('any') from 1.5 m out; the first
+      1.5 m behind the rear wall is the stands field's own rim strip (standsWalk.ts), exact on the faceted ring */
+   for(const r of cornerRaster(q,u=>u>C.outerStart&&u<wU-.05,'in'))canopies.push({...r,id:id+'-rim',height:B+top});
+   for(const r of cornerRaster(q,u=>u>C.outerStart+1.5&&u<wU-.05,'any'))canopies.push({...r,id:id+'-rim',height:B+top});
    for(const r of cornerRaster(q,line(wU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
-   for(const r of cornerRaster(q,line(C.outerStart+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-rim-inner',...rimBand});}}
+   for(const r of cornerRaster(q,(u,_t,x,z)=>line(C.outerStart+R.t/2,.25)(u)&&!inCornerAisle(q,x,z),'any',.5,true))rails.push({...r,id:id+'-rim-inner',...rimBand});}}
  {const s=sideById('south'),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,'south-rim-screen'),floor:B+top-R.below,top:B+top+12});}
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
@@ -390,8 +412,8 @@ export const s2Bridges=<R extends readonly [number,number,number,number]>(rows:r
  *  the INNER strip along the inner parapet is the walkway, kept clear >= 4 m wide; the OUTER strip up to the facade parapet is the
  *  reserved "garden zone". The walk surface, parapets and rim stairs (s2Decks) stay independent of any later decoration; a garden must
  *  keep clear of the rim stairs (a = stairA +- stairW / 2 + 1 on E / W) and the screen's footprint on the south rim. */
-export function s2RooftopZones(){const K=P.outer,WALK=4.5,out:{id:string;kind:'side'|'corner';walk:{d0:number;d1:number};garden:{d0:number;d1:number};a0?:number;a1?:number;keepOut?:{a0:number;a1:number}[]}[]=[];
+export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.stands.rim.depth)/* stadium-stands: the bench strip along the parapet + 4.5 m clear */,out:{id:string;kind:'side'|'corner';walk:{d0:number;d1:number};garden:{d0:number;d1:number};a0?:number;a1?:number;keepOut?:{a0:number;a1:number}[]}[]=[];
  for(const s of P.sides){const D=sideDepths(s),d0=D.outerStart+.35,d1=s.wall-.3;
-  out.push({id:s.id,kind:'side',walk:{d0,d1:d0+WALK},garden:{d0:d0+WALK,d1},a0:-s.span,a1:s.span,keepOut:s.id==='east'||s.id==='west'?[{a0:K.stairA-K.stairW/2-1,a1:K.stairA+K.stairW/2+1}]:[]});}
- const Cd=cornerDeltas();for(const q of s2Corners()){const u0=Cd.outerStart+.35;out.push({id:q.id,kind:'corner',walk:{d0:u0,d1:u0+WALK},garden:{d0:u0+WALK,d1:cornerWallU(q)-.3}});}
+  out.push({id:s.id,kind:'side',walk:{d0,d1:d0+WALK},garden:{d0:d0+WALK,d1},a0:-s.span,a1:s.span,keepOut:[...(s.id==='east'||s.id==='west'?[{a0:K.stairA-K.stairW/2-1,a1:K.stairA+K.stairW/2+1}]:[]),...standAisles(s).upper.map(([a0,a1])=>({a0:a0-1,a1:a1+1}))/* stadium-stands: the aisles' stair heads */]});}
+ const Cd=cornerDeltas();for(const q of s2Corners()){const u0=Cd.outerStart+.35;out.push({id:q.id,kind:'corner',walk:{d0:u0,d1:u0+WALK},garden:{d0:u0+WALK,d1:cornerWallU(q)-.3},keepOut:[{a0:-P.stands.corner.width/2-1,a1:P.stands.corner.width/2+1}]/* stadium-stands: the corner stair head, metres across the gate axis */});}
  return out;}

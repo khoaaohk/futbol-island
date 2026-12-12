@@ -103,7 +103,10 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
      its face to the walk */
   {const pt=top+P.outer.parapet,po=pt+.1;seg(all,wU+.5,top-.1,wU+.5,po,1,0,'#efe9dc',tall);seg(all,wU,po,wU+.5,po,0,1,'#efe9dc',tall);seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc',tall);
    seg(all,wU,top,wU,po,-1,0,'#efe9dc',tall);
-   seg(all,ub-.15,top,ub-.15,pt,-1,0,'#efe9dc',tall);seg(all,ub-.15,pt,ub+.35,pt,0,1,'#efe9dc',tall);seg(all,ub+.35,pt,ub+.35,top,1,0,'#efe9dc',tall);}
+   /* stadium-stands: the inner parapet opens at the corner aisle's stair head (its two ends closed) */
+   const aL=cut(P.stands.corner.width/2,-1),aR=cut(P.stands.corner.width/2,1);
+   for(const ts of [left(aL),right(aR)]){seg(ts,ub-.15,top,ub-.15,pt,-1,0,'#efe9dc',tall);seg(ts,ub-.15,pt,ub+.35,pt,0,1,'#efe9dc',tall);seg(ts,ub+.35,pt,ub+.35,top,1,0,'#efe9dc',tall);}
+   cutWall(aL,ub-.15,ub+.35,top,pt,-1,'#efe9dc',true);cutWall(aR,ub-.15,ub+.35,top,pt,1,'#efe9dc',true);}
   B.flush();
   // piers (oriented boxes, 12 triangles each): full height on the facet joints and mid-facets, clear of the gate
   for(let k=1;k<10;k++){const t=k/10;if(Math.abs(t-.5)<.15)continue;/* the gate's portal frames the middle facet */const [dE,dN]=cornerDU(q,wU),p=cornerXZ(q,t,dE,dN),d=B.outDir(t,wU-.5),yaw=Math.atan2(-d[0],-d[1])+Math.PI;
@@ -116,8 +119,7 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
    for(let l=.6;l<len-.3;l+=1.2){if(hash(++seq+q.sx*7919+q.sz*104729)>share)continue;const t=(pts.find(e=>e.l>=l)??pts[pts.length-1]).t;if(skip(t))continue;
     const p=cornerXZ(q,t,dE,dN),d=B.outDir(t,u),g:Group=tallRow?(t<.5?cornerSides(q).xs.id:cornerSides(q).zs.id) as Group:'inner';
     parts.push({kind:'card',group:g,far:true,x:p.x,y:P.baseY+h+.36,z:p.z,w:.5,h:.72,yaw:Math.atan2(-d[0],-d[1]),c:CROWD[Math.floor(hash(seq*7+3)*CROWD.length)]});}};
-  for(let i=0;i<L.rows;i++){const u=i*L.rowDepth+.45,h=lowerRowTop(i),[dE,dN]=cornerDU(q,u),a=vL(dE,dN)-.01,b=vR(dE,dN)+.01;cards(u,h,CARD_LO,false,t=>h<=K.vomCeil+1e-6&&t>a&&t<b);}
-  for(let i=aisleRows;i<U.rows;i++)cards(Cd.upperFront+i*U.rowDepth+.45,upperRowTop(i),CARD_UP,true,()=>false);
+  void cards;void CARD_LO;void CARD_UP;/* stadium-stands: the corner cards moved onto the seat grid (standsParts.ts s2StandCards) */
   // the gate's name on the tunnel's inner mouth (the facade's portal name is the dress's, outside)
   {const A=cornerAxis(q),[dE,dN]=cornerDU(q,os),p=cornerXZ(q,A.tMid,dE,dN),g=s2Params().gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);
    if(g)labels.push({kind:'label',text:g.name,x:p.x-A.nx*.08,y:P.baseY+slab-.75,z:p.z-A.nz*.08,w:6,h:.75,yaw:Math.atan2(-A.nx,-A.nz)});}
@@ -128,7 +130,7 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
  *  round the gate tunnel. */
 export function s2CornerColliders():Collider[]{const P=s2Params(),K=P.corner,Cd=cornerDeltas(),out:Collider[]=[];
  for(const q of s2Corners()){const wU=cornerWallU(q);
-  for(const r of cornerRaster(q,(u,_t,x,z)=>u>-.05&&u<Cd.lowerBack&&!inCornerCorridor(q,x,z,K.vomHalf),'in'))out.push({...r,id:'lower-corner-'+q.id});
+  for(const r of cornerRaster(q,(u,_t,x,z)=>u>P.stands.colliderFrom&&u<Cd.lowerBack&&!inCornerCorridor(q,x,z,K.vomHalf),'in'))out.push({...r,id:'lower-corner-'+q.id});
   const A=cornerAxis(q),G=P.gates.find(g=>g.corner&&g.corner[0]===q.sx&&g.corner[1]===q.sz),open=(G?.width??10)/2;
   /* the gate's posts stand in the mouth (the last P.gate.post + .3 m): there the corridor is the gate's clear opening, so posts + wall are one solid */
   for(const r of cornerRaster(q,(u,_t,x,z)=>u>Cd.outerStart&&u<wU+.6&&!inCornerCorridor(q,x,z,(x-A.x)*A.nx+(z-A.z)*A.nz>-(P.gate.post+.3)?open:K.tunnelHalf),'in'))out.push({...r,id:'outer-corner-'+q.id});}

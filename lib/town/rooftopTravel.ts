@@ -28,6 +28,8 @@ export type Roof=Obstacle&{height:number;overhead?:boolean;steep?:boolean;/** a 
 const summitHutRoofs=():Roof[]=>SUMMIT_HUTS.flatMap(h=>hutRoofSteps(h).map(s=>({...s,hut:{x:h.x,z:h.z}})));
 /** A canopy counts as the floor for a rider no more than this far below it (stepping onto one from a roof beside it). */
 export const CANOPY_STEP=.4;
+/** stadium-stands (lag_stadium2): the new bowl's walkable stands, handed over by its lazy chunk (stadium2Land.ts S2RT.walk). */
+const s2w=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}}).__fiStadium2Land?.S2RT.walk;
 export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:number;z:number},roofProps:(Obstacle&{floor:number;top:number;noLanding?:boolean})[]=[],extraSurface:(x:number,z:number,from?:number)=>number=()=>0,landingExclusions:Obstacle[]=[],canopies:Roof[]=[]){
  roofs=[...roofs,...summitHutRoofs()];
  // air / landImpact: a hop off one of Summit Isle's crests (slopeHop.ts): airborne now; the touchdown's closing speed (m/s, on that
@@ -56,13 +58,14 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
  const nearSteps=(x:number,z:number)=>{for(const r of surfaceGrid.query(x,z,.8))if(r.stepAccess&&Math.max(r.w,r.d)<=NARROW_STAIR&&insideObstacle(x,z,r,.8))return true;return false;};
  // Registered floating decks (landableDecks.ts, e.g. a moored boat) are floors too; 0 when none are registered.
  // The East Jetty lighthouse's gallery (lighthouseGallery.ts): a floor only from its own height or the sky (-Infinity elsewhere).
- const surface=(x:number,z:number,from=-Infinity,deckFrom=from)=>{const ground=fieldSurfaceHeight(x,z),built=Math.max(roofAt(x,z,from)?.height??0,extraSurface(x,z,deckFrom)/* deckFrom: the Island Line's hump is overhead from below (trainLayout trainWalkHeight) */,landableDeckHeight(x,z),lighthouseFloor(x,z,from));return built>0?Math.max(ground,built):ground;/* the ground may be BELOW the datum (townDepth.ts: the sunk carriageway); 0 = nothing built here */};
+ const surface=(x:number,z:number,from=-Infinity,deckFrom=from)=>{const ground=fieldSurfaceHeight(x,z),built=Math.max(roofAt(x,z,from)?.height??0,extraSurface(x,z,deckFrom)/* deckFrom: the Island Line's hump is overhead from below (trainLayout trainWalkHeight) */,landableDeckHeight(x,z),lighthouseFloor(x,z,from),s2w()?.f(x,z,from)??0);return built>0?Math.max(ground,built):ground;/* the ground may be BELOW the datum (townDepth.ts: the sunk carriageway); 0 = nothing built here */};
  function reset(x:number,z:number,height=surface(x,z)){collisionRadius=.32;jump.reset();hop.reset();ladder.cancel();Object.assign(state,{height,verticalSpeed:0,falling:false,hangTime:0,dropStart:height,recovery:0,impact:false,air:false,landImpact:0});}
  function canLand(x:number,z:number,from=-Infinity){
   // Glazed interiors remain walkable through doors, but are never aerial destinations.
   if(landingExclusions.some(area=>insideObstacle(x,z,area,.8)))return false;
   // The lighthouse: only its gallery ring, from above (lighthouseGallery.ts); never in the tower or on the lantern.
   const lighthouse=lighthouseLanding(x,z,from);if(lighthouse!==null)return lighthouse;
+  const stands=s2w()?.land(x,z,from);if(stands!=null)return stands;
   // A pitched roof over open ground at or below `from` (from the sky: any): the rider would slide off, so not here.
   if(from>-Infinity)for(const r of steepGrid.query(x,z,0))if(r.height<=from+CANOPY_STEP&&insideObstacle(x,z,r,.3))return false;
   const roof=roofAt(x,z,from);
@@ -138,6 +141,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   // `ground` (Nov 25 2026, rideSand.ts): a ride on sand, its eased top-speed and acceleration scales (1 and 1 off the sand).
   stepPlayer(p,v,steer,dt,barriers,mode,collisionRadius,(water?slope*water.speed:slope)*(ground&&mode!=='walk'&&mode!=='jetpack'?ground.speed:1),coast,mode==='walk'&&water?water.allow:undefined,ground&&mode!=='walk'&&mode!=='jetpack'?ground.accel:1);
   // The lighthouse gallery's railing and lantern wall (lighthouseGallery.ts; a height test anywhere else).
+  s2w()?.c(fromX,fromZ,p,v,state.height,mode,surface);
   if(mode!=='jetpack')lighthouseConstrain(fromX,fromZ,p,v,state.height,collisionRadius);
   const floor=surface(p.x,p.z,state.height);
   // Hops off Summit Isle's crests (slopeHop.ts; a few comparisons anywhere else).

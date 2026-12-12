@@ -100,6 +100,8 @@ export const stadiumGeometry=()=>STANDS.map(standGeometry);
 
 // ---- Seats --------------------------------------------------------------------------------------------------------------------
 export type Seat={id:string;stand:StandId;row:number;x:number;z:number;y:number;yaw:number};
+/** stadium-stands (lag_stadium2): the new bowl's seat table, handed over by its lazy chunk (stadium2Land.ts S2RT.seats). */
+const s2Seats=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}}).__fiStadium2Land?.S2RT.seats;
 /** Seats along a span (centres, local along): SEAT_PITCH apart, centred in the span. */
 export function spanSeats(a0:number,a1:number){const n=Math.max(0,Math.floor((a1-a0)/SEAT_PITCH)),start=(a0+a1)/2-(n-1)*SEAT_PITCH/2;return {n,start};}
 export function seatCount(){let n=0;for(const s of STANDS){const {seats}=standSpans(s);for(const [a0,a1] of seats)n+=spanSeats(a0,a1).n*ROWS;}return n;}
@@ -109,6 +111,7 @@ export function seatCount(){let n=0;for(const s of STANDS){const {seats}=standSp
 export const SIT_REACH=2.1;
 /** The nearest free seat for a player at (x, z) standing at `height` (a row or an aisle tread beside it), or null. */
 export function nearestSeat(x:number,z:number,height:number,occupied?:ReadonlySet<string>,reach=SIT_REACH):Seat|null{
+ const S2=s2Seats();if(S2)return S2.near(x,z,height,occupied,reach);// stadium-stands: the new bowl's whole seat table (stadium2/standsSeats.ts)
  let best:Seat|null=null,bestD=reach;
  for(const s of STANDS){const {d,a}=standLocal(s,x,z);if(d<s.inner-.5||d>s.inner+ROWS*ROW_DEPTH+.5||a<s.from-reach||a>s.to+reach)continue;
   const i=Math.max(0,Math.min(ROWS-1,Math.floor((d-s.inner)/ROW_DEPTH))),h=rowHeight(i);
@@ -128,6 +131,7 @@ export function nearestSeat(x:number,z:number,height:number,occupied?:ReadonlySe
  *  bottom of the narrow screen (40° vertical FOV). */
 export const SEAT_VIEW={back:2.4,up:2.5,raisedBack:3.6,raisedUp:5.5,lookY:.4,raisedLookY:-2} as const;
 export function seatView(seat:Seat,raised=false){
+ const v=s2Seats()?.view(seat,raised);if(v)return v;
  const s=STANDS.find(q=>q.id===seat.stand)!,{a}=standLocal(s,seat.x,seat.z),dIn=standLocal(s,seat.x,seat.z).d;
  const cam=standWorld(s,dIn+(raised?SEAT_VIEW.raisedBack:SEAT_VIEW.back),a),look=standWorld(s,0,a*.45);
  return {x:cam.x,y:seat.y+(raised?SEAT_VIEW.raisedUp:SEAT_VIEW.up),z:cam.z,lx:look.x,ly:raised?SEAT_VIEW.raisedLookY:SEAT_VIEW.lookY,lz:look.z};
