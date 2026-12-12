@@ -112,7 +112,7 @@ ok('Enter path 4-5: mount.ts wires plugin + Enter + door registration; the front
  const mt=read('lib/town/stadium2/mount.ts'),f=mt.slice(mt.indexOf('export function s2Stores('),mt.indexOf('export const s2Area'));
  assert.match(f,/const B=typeof window!=='undefined'\?s2RoomsBridge\(\):null,plug=B\?s2ShopPlugin\(\):null/,'bridge read when the shops mount (not at chunk load)');
  assert.match(f,/B\.plugins\.push\(plug\)/);assert.match(f,/if\(B\)m\.setStoreEnter\(id=>\{if\(!plug\|\|!plug\.doors\[id\]\)return false;lastAsk=id;B\.request\(id\);return true;\}\)/);
- assert.match(f,/const r=s\.update\(a\),id=s\.near;if\(plug&&id&&!plug\.doors\[id\]&&spots\[id\]\)plug\.doors\[id\]=spots\[id\];return r;/,'door registered in the same update that shows the prompt');
+ assert.match(f,/const r=s\.update\(a\),id=s\.near;if\(plug&&id&&!plug\.doors\[id\]&&spots\[id\]\)plug\.doors\[id\]=spots\[id\];return (r|g&&\(!r\|\|g\.distance<r\.distance\)\?g:r);/,/* verify Dec 12: the globe merge returns the nearer prompt (globe kiosk or shop front) */'door registered in the same update that shows the prompt');
  assert.match(f,/B\.plugins\.splice\(i,1\)/,'dispose removes the plugin');
  const sf=read('lib/town/stadium2/storeFronts.ts');assert.match(sf,/const word=storeDoor\.enter\?'Enter':'Look inside'/);assert.match(sf,/export function setStoreEnter/);assert.match(sf,/export const openStorePanel/);
  assert.match(sf,/dispose\(\)\{gone=true;storeDoor\.enter=null;/);
