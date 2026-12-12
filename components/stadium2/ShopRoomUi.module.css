@@ -1,0 +1,17 @@
+/* stadium-shoprooms (Dec 11 2026): the in-room UI over the island canvas (the room draws into it; this layer is transparent).
+ * The Kit Shop room's header / prompt / greeting rules (components/shop/ShopRoom.module.css), in the stadium shops' navy + gold. */
+.root{position:fixed;inset:0;overflow:hidden;background:transparent;color:#1b2a4a;font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+ --navy:#1b2a4a;--gold:#ffd23f;-webkit-tap-highlight-color:transparent;touch-action:none}
+.floor{position:absolute;inset:0;cursor:pointer}
+.top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(20px,calc(12px + env(safe-area-inset-right,0px))) 0 max(20px,calc(12px + env(safe-area-inset-left,0px)));pointer-events:none}
+.top>*{pointer-events:auto}
+.title{margin:0 auto 0 4px;display:flex;align-items:center;line-height:1;pointer-events:none;padding:9px 14px;border-radius:14px;background:rgba(250,248,243,.94);box-shadow:0 2px 0 rgba(27,42,74,.12),0 0 0 1px rgba(27,42,74,.08)}
+.title b{white-space:nowrap;font-size:18px;letter-spacing:.12em;color:var(--navy)}
+.exit{order:3}
+.prompt{position:absolute;z-index:6;visibility:hidden;transform:translate(-50%,-100%)}
+.root .prompt{border:0;background:var(--navy);background-image:none;color:#fff;font-weight:800;letter-spacing:.02em;box-shadow:0 10px 24px -10px rgba(27,42,74,.7);cursor:pointer}
+.root .prompt:hover{background:#26396a;color:#fff}
+.root .prompt:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.greeting{position:absolute;z-index:5;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;margin:0;padding:10px 16px;border-radius:16px;
+ background:var(--navy);color:#fff;font-size:15px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.18);pointer-events:none}
+.greeting b{color:var(--gold)}

@@ -35,7 +35,7 @@ import {STADIUM_NIGHT} from '../stadiumNight';
 import {parkStadium2Cast} from './cast';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
-import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';
+import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';
@@ -280,12 +280,21 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  *  their HUD / panel (components/stadium2/StoreHud, its own small chunk, rendered into its own root on the page: Town carries no
  *  `dynamic()` or import for it). dispose() removes both. */
 export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=>void}){let s:StoreFronts|null=null,gone=false,un:(()=>void)|null=null;
+ /* stadium-shoprooms (Dec 11 2026): with Town's room bridge (the in-page rooms are on), each front's "Enter" opens its walk-in shop room
+    (lib/rooms/stadium2/shopPlugin.ts); the door is registered only once the player stands at that front (spots = the walk-up point
+    in front of each shop's door), so the room is prepared there. No bridge = the item panel as before. */
+ const B=typeof window!=='undefined'?s2RoomsBridge():null,plug=B?s2ShopPlugin():null,spots:Record<string,{x:number;front:number}>={};
+ if(B&&plug&&!B.plugins.some(p=>p.id===plug.id))B.plugins.push(plug);
+ if(B)B.fallback=()=>{const id=lastAsk;if(id)storePanelOpen?.(id);};let lastAsk:string|null=null,storePanelOpen:((id:string)=>void)|null=null;
  if(typeof window!=='undefined'){/* the fronts' own small chunk (storeFronts.ts is not loadable by the Node tools that load this file) */
-  void import('./storeFronts').then(m=>{if(gone)return;s=m.mountStoreFronts({...o,mounts:m.contractMounts()});(window as unknown as {__s2?:unknown}).__s2=s;}).catch(()=>{/* no shops */});
+  void import('./storeFronts').then(m=>{if(gone)return;s=m.mountStoreFronts({...o,mounts:m.contractMounts()});(window as unknown as {__s2?:unknown}).__s2=s;
+   for(const f of m.contractMounts()){const th=Math.PI-f.yaw;spots[f.store]={x:+(f.x+f.bay.door.x*Math.cos(th)+m.STORE_FRONT.walk*Math.sin(th)).toFixed(3),front:+(f.z-f.bay.door.x*Math.sin(th)+m.STORE_FRONT.walk*Math.cos(th)).toFixed(3)};}
+   storePanelOpen=id=>m.openStorePanel(id);if(B)m.setStoreEnter(id=>{if(!plug||!plug.doors[id])return false;lastAsk=id;B.request(id);return true;});}).catch(()=>{/* no shops */});
   void Promise.all([import('../../../components/stadium2/StoreHud'),import('react'),import('react-dom/client')]).then(([H,R,D])=>{if(gone)return;
    const el=document.createElement('div');el.setAttribute('data-s2-hud','');document.body.appendChild(el);const root=D.createRoot(el);root.render(R.createElement(H.default));
    un=()=>{root.unmount();el.remove();};}).catch(()=>{/* no panel: the fronts still stand */});}
- return {update:(a:StoreFrontsUpdate)=>s?s.update(a):null,dispose(){gone=true;try{un?.();}catch{/* unmounting never stops the dispose */}un=null;s?.dispose();s=null;}};}
+ return {update:(a:StoreFrontsUpdate)=>{if(!s)return null;const r=s.update(a),id=s.near;if(plug&&id&&!plug.doors[id]&&spots[id])plug.doors[id]=spots[id];return r;},
+  dispose(){gone=true;try{un?.();}catch{/* unmounting never stops the dispose */}un=null;s?.dispose();s=null;if(B&&plug){const i=B.plugins.indexOf(plug);if(i>=0)B.plugins.splice(i,1);B.fallback=undefined;}}};}
 /** stadium-merge2: the land's residency policy (lib/town/stadium2Area.ts) rides in this chunk; prebuiltIsland.ts hands the deps in. */
 export const s2Area=(d:S2AreaDeps)=>installStadium2Area(S2Land,d);
 /** stadium-merge2 (first-load JS): world.ts's whole old-bowl cut in one handle: begin (counts), mark (pitch-level keep marks, handed
