@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// plaza-globe (Dec 12 2026): THE WORLD GLOBE on the north plaza (lib/town/stadium2/globe/*, app/api/globe, components/stadium2/GlobeHud).
+// Pins: (1) the place, computed from the plaza's data: north half, clear of the entrance axis, the shuttle road, the central / shop
+// walks, the shop setting, the bowl + its perimeter walk and the apron's edge with >= 5 m walking room; as tall as the rim (follows a
+// taller bowl); (2) the owner's cost limits that Node can check: triangles <= 9,000, points <= 300, arcs <= 24 in one buffer, ONE
+// texture 1024 x 512 RGBA8 without mips (2 MB), <= 4 draws, 2 programs; (3) lazy: no globe module reachable from first-load code, the
+// globe chunk asked only within GLOBE_MOUNT.load m of it, one stats request per session (10 min reuse); with a build dir (DIST=.next-x)
+// no first-load chunk carries globe code; (4) the endpoint's privacy rules (thresholds, rounding, whole degrees, no ids / days / names)
+// and the fallback snapshot. Run: node tests/stadium2-globe.cjs   [DIST=.next-stadium2globe]
+'use strict';
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
+const {makeLoader,base}=require('./lib/s2load.cjs');
+let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
+const load=makeLoader(),PL=load('lib/town/stadium2/globe/placement.ts'),L=load('lib/town/stadium2/layout.ts'),D=load('lib/town/stadium2/globe/globeData.ts');
+const LS=load('lib/town/stadium2/landscape.ts'),WP=load('lib/town/westParkLayout.ts'),SH=load('lib/town/stadium2/shuttleLine.ts');
+const src=f=>fs.readFileSync(path.join(base,f),'utf8'),code=s=>s.replace(/\/\/.*$/gm,'').replace(/\/\*[\s\S]*?\*\//g,'');
+const G=PL.globePlace(),P=L.s2Params();
+const rectD=(x,z,b)=>Math.hypot(Math.max(b.minX-x,0,x-b.maxX),Math.max(b.minZ-z,0,z-b.maxZ));
+
+ok(`place: (${G.x}, ${G.z}) in the north half, plinth R ${G.R} m, slack ${G.slack} m over every rule`,()=>{
+ assert.ok(G.slack>=0,'a rule is broken by '+G.slack);assert.ok(G.z<WP.PLAZA_AXIS_Z-G.R-14,'axis');
+ assert.ok(rectD(G.x,G.z,LS.FC_WALK)>=G.R+5,'central walk');assert.ok(rectD(G.x,G.z,LS.FC_SHOP_WALK)>=G.R+5,'shop walk');
+ for(const [wx,wz] of LS.S2_WALKUPS)assert.ok(Math.hypot(G.x-wx,G.z-wz)>G.R+8,'shop front');
+ const f=L.s2Footprint();assert.ok(rectD(G.x,G.z,{minX:f.minX-5.5,maxX:f.maxX+5.5,minZ:f.minZ-5.5,maxZ:f.maxZ+5.5})>=G.R+5,'perimeter walk');
+ let road=Infinity;const T=SH.SHUTTLE;for(let i=0;i<=T.n;i++)road=Math.min(road,Math.hypot(G.x-T.x[i],G.z-T.z[i]));assert.ok(road-3>=G.R+14,'shuttle road '+road);
+ for(let a=0;a<64;a++){const x=G.x+Math.cos(a/64*6.283)*(G.R+5),z=G.z+Math.sin(a/64*6.283)*(G.R+5);assert.ok(WP.onApron(x,z,0),'walk room off the apron at '+a);}});
+ok(`size: sphere r ${G.r} (diameter ${(2*G.r).toFixed(1)} m), centre ${G.cy.toFixed(2)} m up, top = the rim (${P.outer.top} m); follows a 3.5 m taller bowl`,()=>{
+ assert.ok(Math.abs(G.cy+G.r-P.outer.top)<1e-6);assert.ok(G.arc>G.r);
+ L.s2Configure({outer:{...P.outer,top:P.outer.top+3.5}});const H=PL.globePlace();L.s2Configure(null);
+ assert.ok(Math.abs(H.cy+H.r-P.outer.top-3.5)<1e-6,'top follows');assert.ok(H.r>10&&H.r<10.7,'~21 m sphere: '+H.r);assert.ok(H.slack>=0||H.R>=H.r*.75,'still fits: '+H.slack);
+ console.log('     taller bowl: r '+H.r+' R '+H.R+' slack '+H.slack+' at ('+H.x+', '+H.z+')');});
+ok('kiosks: 5 (players / countries / games / minutes / cards), on the apron, off the plinth, inside the keep ring; framing trees outside it',()=>{
+ assert.deepEqual([...G.kiosks.map(k=>k.stat)],['players','countries','games','minutes','cards']);
+ for(const k of G.kiosks){const d=Math.hypot(k.x-G.x,k.z-G.z);assert.ok(d>G.R+2&&d<G.keep,'kiosk ring');assert.ok(WP.onApron(k.x,k.z,-2));assert.equal(LS.s2KeepClear(k.x,k.z,1.2),null);}
+ for(const f of G.frame)assert.ok(!PL.inGlobeKeep(f.x,f.z,0));});
+ok('the plaza trees / lamps / benches / planters in its footprint are dropped (landscapeBuild free(): reason "globe")',()=>{
+ const plan=LS.s2LandscapePlan(),inside=[...plan.trees,...plan.lamps,...plan.benches,...plan.planters].filter(p=>PL.inGlobeKeep(p.x,p.z,.5));
+ assert.ok(inside.length>=3,'the north tree row stood here: '+inside.length);assert.ok(/inGlobeKeep\(x,z,r\)\)return reject\('globe'\)/.test(src('lib/town/stadium2/landscapeBuild.ts')));
+ console.log('     plan pieces cleared: '+inside.length+' ('+inside.map(p=>p.x+','+p.z).join(' ')+')');});
+ok('flight: lifted over the top (hold >= top + 2.5 over it), bumps off its body (round solids up to the top)',()=>{
+ const F=load('lib/town/stadium2/flight.ts');assert.ok(F.s2FlightNeed(G.x,G.z)>=G.y+G.top+2.5-1e-6);assert.ok(F.s2FlightNeed(G.x+G.r,G.z)>=G.y+G.top);
+ const s=F.s2Solids().filter(o=>o.x===G.x&&o.z===G.z);assert.ok(s.length>=6);assert.ok(Math.abs(Math.max(...s.map(o=>o.y1))-(G.y+G.top))<1e-6);assert.ok(s.some(o=>Math.abs(o.hw-G.r)<1e-6));});
+// ---- cost (the owner's hard limits) ----
+const GS=code(src('lib/town/stadium2/globe/globe.ts'));
+const num=re=>{const m=re.exec(GS);assert.ok(m,'not found: '+re);return m.slice(1).map(Number);};
+ok('cost: <= 9,000 triangles (sphere + 300 points + 24 arcs + rim band + kiosk screens), points <= 300, arcs <= 24 in one buffer',()=>{
+ const [w,h]=num(/SEG=\{w:(\d+),h:(\d+),arc:(?:\d+)\}/),[arc]=num(/arc:(\d+)\}/),[pairs,loops]=num(/ARCS=\{pairs:(\d+),loops:(\d+)\}/),[rimSeg]=num(/CylinderGeometry\([^)]*?,(\d+),1,true\)/);
+ const sphere=w*(h-1)*2,points=300*2,arcs=(pairs+loops)*arc*2,rim=rimSeg*2,screens=5*2,total=sphere+points+arcs+rim+screens;
+ assert.ok(pairs+loops<=24,'arcs '+(pairs+loops));assert.ok(/slice\(0,300\)/.test(GS),'points capped at 300');assert.ok(total<=9000,'triangles '+total);
+ assert.equal((GS.match(/new T\.Mesh\(/g)||[]).length,4,'4 meshes = 4 draws');console.log(`     triangles: sphere ${sphere} + points ${points} + arcs ${arcs} + rim ${rim} + screens ${screens} = ${total}`);});
+ok('cost: ONE texture, 1024 x 512 RGBA8, no mip chain (2 MB GPU); 2 new programs (ShaderMaterial x2), band / screens on a linked island material',()=>{
+ const [w,h]=num(/GLOBE_ATLAS=\{w:(\d+),h:(\d+)/);assert.ok(w*h*4<=2*1024*1024);assert.equal((GS.match(/new T\.CanvasTexture\(/g)||[]).length,1);assert.equal((GS.match(/new T\.\w*Texture\(/g)||[]).length,1);
+ assert.ok(/generateMipmaps=false/.test(GS)&&!/generateMipmaps=true/.test(GS));assert.equal((GS.match(/new T\.ShaderMaterial\(/g)||[]).length,2);assert.ok(/linkedTexturedMaterial\(scene,renderer\)/.test(GS));
+ assert.ok(!/new T\.\w*Light\b/.test(GS)&&!/castShadow=true/.test(GS),'no lights / shadows');assert.ok(/compileAsync/.test(GS),'compiled ahead of first sight');});
+ok('cost: per frame only uniforms + rotations, only while within range; nothing allocated per frame in update()',()=>{
+ const u=/update\(c:StoreFrontsUpdate\)[\s\S]*?\n  dispose\(\)/.exec(GS)[0],hot=u.replace(/if\(data&&built!==data\)[\s\S]*?\}\}/,'');
+ assert.ok(!/new [A-Z]|\[\.\.\.|\.map\(|\.filter\(/.test(hot.replace(/if\(data&&painted!==data\)\{[^}]*\}/,'')),'allocation in the per-frame path');assert.ok(/on=d<GLOBE_RANGE\.far/.test(u)&&/if\(on\)/.test(u));});
+// ---- lazy ----
+ok('lazy: no first-load file names the globe; the bowl chunk loads globe.ts only by distance (GLOBE_MOUNT) and lets it go beyond drop',()=>{
+ const M=src('lib/town/stadium2/mount.ts');assert.ok(/gd<GLOBE_MOUNT\.load/.test(M)&&/gd>GLOBE_MOUNT\.drop\)\{gl\.dispose\(\)/.test(M));
+ assert.equal((M.match(/import\('\.\/globe\/globe'\)/g)||[]).length,1);assert.ok(!/^import \{[^}]*\} from '\.\/globe\/globe'/m.test(M),'only a type import of globe.ts');
+ for(const f of ['components/Town.tsx','lib/town/world.ts','lib/town/stadium2Land.ts','lib/town/stadium2Gate.ts','lib/town/westParkLayout.ts','components/IslandMapComic.tsx'])assert.ok(!/globe\/|GlobeHud/.test(code(src(f))),f);
+ assert.ok(PL.GLOBE_MOUNT.load<PL.GLOBE_MOUNT.drop&&PL.GLOBE_MOUNT.load<=450);
+ // one stats request per session: a remount within refreshMs reuses the panel's snapshot
+ assert.ok(/refreshMs:600_000/.test(GS)&&/have&&performance\.now\(\)-lastFetch<GLOBE_RANGE\.refreshMs/.test(GS));});
+ok('lazy (build): no first-load chunk of / , /play or /marketing carries globe code (DIST set)',()=>{const dist=process.env.DIST;if(!dist){console.log('     (skipped: no DIST)');return;}
+ const dir=path.join(base,dist),m=JSON.parse(fs.readFileSync(path.join(dir,'app-build-manifest.json'),'utf8')).pages,seen=new Set();
+ for(const [page,files] of Object.entries(m))if(/^\/(page|play\/page|marketing\/page)$/.test(page))for(const f of files){if(seen.has(f)||!f.endsWith('.js'))continue;seen.add(f);
+  const t=fs.readFileSync(path.join(dir,f),'utf8');assert.ok(!/s2-globe-sphere|s2globe|data-s2globe-go|FUTBOL ISLAND  /.test(t),'globe code in '+f);}
+ console.log('     first-load chunks checked: '+seen.size);});
+// ---- privacy ----
+ok('privacy: thresholds (>= 5), counts rounded down to 5s, whole degrees, regions fold into their country, <= 300 places, no ids / days / names',()=>{
+ const row=(day,o)=>({day,visitors:o.v||0,areaMs:{island:600000,paths:999999},counts:{'gp:p_snake':3,'lm:7v7_join':2,'en:card_gashapon':4,'en:cardtier_gold':50,'fi:land':6,'lm:7v7_goal_for':7,'st:view':9},dims:{country:o.c,region:o.r},
+  visitorHash:'abc',playerId:'p-123',sessions:[{id:'x'}]});
+ const rows=[row('2026-11-01',{v:20,c:{US:{v:12},GB:{v:4},FR:{v:2},DE:{v:7}},r:{'US-CA':{v:6},'US-TX':{v:3},'GB-ENG':{v:4}}}),row('2026-11-02',{v:9,c:{US:{v:3},DE:{v:1}},r:{'US-CA':{v:1}}})];
+ const s=D.aggregateGlobe(rows,new Date('2026-12-12T10:00:00Z'));
+ assert.equal(s.totals.players,25);assert.equal(s.totals.countries,4);assert.equal(s.totals.gamesPlayed,10);assert.equal(s.totals.cardsCollected,5);assert.equal(s.totals.fishCaught,10);assert.equal(s.totals.goals,10);assert.equal(s.totals.minutesPlayed,20);
+ const CA=load('lib/town/stadium2/globe/centroids.ts');const at=k=>{const ll=CA.REGION_LL[k]||CA.COUNTRY_LL[k];return s.places.find(p=>p.lat===ll[0]&&p.lon===ll[1]);};
+ assert.equal(at('US-CA').n,5);assert.equal(at('US-TX'),undefined,'a region under 5 is not shown');assert.equal(at('US').n,5,'US rest = 15 - 7 -> 8 -> 5');assert.equal(at('GB'),undefined,'GB 4');assert.equal(at('FR'),undefined);assert.equal(at('DE').n,5);
+ for(const p of s.places){assert.ok(Number.isInteger(p.lat)&&Number.isInteger(p.lon)&&p.n%5===0&&p.n>=5);assert.deepEqual([...Object.keys(p)].sort(),['lat','lon','n']);}
+ const json=JSON.stringify(s);for(const bad of ['abc','p-123','"x"','2026-11-02','visitor','playerId','session','hash'])assert.ok(!json.includes(bad),'leaks '+bad);
+ assert.deepEqual([...Object.keys(s)].sort(),['places','since','totals','updatedAt','v']);
+ const many=[row('2026-11-03',{v:0,c:Object.fromEntries(Object.keys(CA.COUNTRY_LL).map(k=>[k,{v:9}])),r:Object.fromEntries(Object.keys(CA.REGION_LL).map(k=>[k,{v:9}]))})];
+ const m=D.aggregateGlobe(many);assert.ok(m.places.length<=300&&m.places.length>150);});
+ok('centroids: whole degrees, in range, ~190 countries + 50 US states / DC + 10 provinces',()=>{const CA=load('lib/town/stadium2/globe/centroids.ts');
+ const c=Object.values(CA.COUNTRY_LL),r=Object.values(CA.REGION_LL);assert.ok(c.length>=180,'countries '+c.length);assert.ok(r.length>=60,'regions '+r.length);
+ for(const [a,b] of [...c,...r])assert.ok(Number.isInteger(a)&&Number.isInteger(b)&&Math.abs(a)<=90&&Math.abs(b)<=180);
+ assert.deepEqual([...CA.COUNTRY_LL.US],[39,-98]);assert.deepEqual([...CA.REGION_LL['US-CA']],[37,-120]);});
+ok('fallback: public/globe/fallback.json is a clean snapshot under the same rules, <= 15 KB',()=>{const t=src('public/globe/fallback.json'),j=JSON.parse(t),c=D.cleanSnapshot(j);
+ assert.ok(c);assert.ok(Buffer.byteLength(t)<=15*1024,'bytes '+Buffer.byteLength(t));for(const p of j.places)assert.ok(Number.isInteger(p.lat)&&Number.isInteger(p.lon)&&p.n>=5&&p.n%5===0);
+ assert.deepEqual(c.places.length,j.places.length);assert.ok(!/visitor|player_id|hash|session/i.test(t));});
+ok('cleanSnapshot: clamps junk (strings, negatives, too many places, bad coordinates) and keeps only the known fields',()=>{
+ const c=D.cleanSnapshot({updatedAt:'x'.repeat(99),totals:{players:'12',countries:-3,gamesPlayed:1e3,extra:1},places:[...Array(400)].map((_,i)=>({lat:95.4,lon:-200,n:i%2?10:2,name:'kid'})),evil:1});
+ assert.equal(c.totals.players,12);assert.equal(c.totals.countries,0);assert.ok(c.places.length<=300&&c.places.every(p=>p.lat===89&&p.lon===-180&&p.n===10));assert.ok(!('evil' in c)&&!('name' in c.places[0]));
+ assert.equal(D.cleanSnapshot(null),null);assert.equal(D.fmtStat(1234567),'1 234 567');});
+ok('endpoint: aggregate-only, public cache (s-maxage >= 900 + stale-while-revalidate), no query / cookies / headers read, 503 + no-store on failure',()=>{
+ const R=code(src('app/api/globe/route.ts'));assert.ok(/s-maxage=900, stale-while-revalidate=86400/.test(R));assert.ok(/export async function GET\(\)/.test(R),'GET takes no request');
+ assert.ok(!/cookies|headers\(|searchParams|request\./.test(R));assert.ok(/status:503,headers:\{'Cache-Control':'no-store'/.test(R));assert.ok(/aggregateGlobe\(/.test(R));});
+ok('HUD: no links out, kid-level labels, numbers through fmtStat',()=>{const H=src('components/stadium2/GlobeHud.tsx');assert.ok(!/<a\s|href=|window\.open/.test(H));assert.ok(/fmtStat\(/.test(H));});
+console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

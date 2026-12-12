@@ -8,6 +8,7 @@ const FLIGHT_BODY={r:.6,h:1.8} as const;
 import {addFlightTall} from '../summitIsle';
 import {s2Corners,cornerOf,cornerRing,cornerXZ,cornerDU,cornerWallU,inS2Bowl,s2Params,sideById,sideDepths,deckFrame,s2RoofMasts,upperRowTop,inCornerCorridor,S2_ROOF_MAST} from './layout';
 import {S2_SCREEN} from './parts';
+import {globePlace,globeFlightBands} from './globe/placement';
 import {s2StandsLandAt,s2SurfaceAt} from './standsWalk';
 import {ringAt} from './interiorView';
 // stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). stadium-shape (Dec 11, owner: "i don't
@@ -56,7 +57,12 @@ const aisleSurface:S2SurfaceProvider=(x,z)=>{const P=s2Params(),I=S2_FLIGHT.land
 const standsSurface:S2SurfaceProvider=(x,z)=>{const r=s2SurfaceAt(x,z);return r&&r.kind==='row'?{h:r.y,kind:'row'}:null;};
 providers.push(rimSurface,aisleSurface,standsSurface);
 /** The feet height the flight holds at (x, z) over the new bowl (-Infinity off its footprint). */
-export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z),m=FLIGHT_BODY.r+2;
+/** plaza-globe (Dec 12 2026): the World Globe on the north plaza (globe/placement.ts) is as tall as the rim: a flyer is lifted over it
+ *  (its top + GLOBE_FLY_CLEAR, ramping down 1 in 5 from its edge) and bumps off its body (round solids per latitude band, s2Solids). */
+export const GLOBE_FLY_CLEAR=2.5;
+export function s2FlightNeed(x:number,z:number){const n=s2FlightNeed0(x,z),g=globePlace(),d=Math.hypot(x-g.x,z-g.z)-g.r-FLIGHT_BODY.r;
+ return d<40?Math.max(n,g.y+g.top+GLOBE_FLY_CLEAR-S2_FLIGHT.rampGrade*2*Math.max(0,d)):n;}
+function s2FlightNeed0(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z),m=FLIGHT_BODY.r+2;
  const top=F.base+F.outerTop+F.clear,ox=Math.max(0,dx-F.ew.wall-m),oz=Math.max(0,dz-F.ns.wall-m),o=Math.hypot(ox,oz);
  // the screen and the masts: their own hold near them (a flyer at the rim's hold would meet them)
  let extra=-Infinity;const sz=Math.abs(z-STADIUM.z-F.screen.z),sx=Math.abs(x-STADIUM.x)-F.screen.hw-m,sd=Math.hypot(Math.max(0,sx),Math.max(0,sz-m));// a ramp up to the screen's hold, like the bowl's own
@@ -102,6 +108,9 @@ export function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],
  out.push({kind:'stand',x:STADIUM.x,z:STADIUM.z+F.screen.z,hw:F.screen.hw,hd:.6,c:1,s:0,y0:B+F.outerTop,y1:B+F.screen.top,round:false,flag:-1,reach:F.screen.hw});// kind 'stand' (a bump)
  for(const M of masts()){if(!M.screen)out.push({kind:'mast',x:(M.x+M.hx)/2,z:(M.z+M.hz)/2,hw:.9,hd:.9,c:1,s:0,y0:B+F.outerTop,y1:M.top-2*F.mast.half,round:true,flag:-1,reach:.9});
   out.push({kind:'head',x:M.hx,z:M.hz,hw:F.mast.head,hd:F.mast.head,c:1,s:0,y0:M.top-2*F.mast.half-.3,y1:M.top,round:true,flag:-1,reach:F.mast.head});}/* stadium-shape4: the eight rim masts (pole + bank) */
+ /* plaza-globe: the globe's body (an upright drum per latitude band) and its plinth */
+ {const g=globePlace();for(const b of globeFlightBands())out.push({kind:'stand',x:g.x,z:g.z,hw:b.r,hd:b.r,c:1,s:0,y0:b.y0,y1:b.y1,round:true,flag:-1,reach:b.r});
+  out.push({kind:'stand',x:g.x,z:g.z,hw:g.R,hd:g.R,c:1,s:0,y0:g.y,y1:g.y+1.6,round:true,flag:-1,reach:g.R});}
  return out;}
 /** the upper deck's rake for the solids: the aisle (depth, floor), row 5's top (in front of the mid concourse), row 9's top (over its front) */
 const AISLE=3,AISLE_H=11.2,ROW5=14.7,ROW9=17.5;

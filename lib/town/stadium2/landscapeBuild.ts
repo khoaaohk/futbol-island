@@ -9,6 +9,7 @@ import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,type LTree} from '
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
 import {s2Gates} from './layout';
+import {globePlace,inGlobeKeep} from './globe/placement';
 import {lampPost} from '../lampPost';
 import {onIsland,distanceToShore} from '../shoreline';
 import {trackNearest} from '../trainTrack';
@@ -45,6 +46,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  const reject=(why:string)=>{st.rejected[why]=(st.rejected[why]??0)+1;return false;};
  const local=obstacles.filter(o=>o.x<-90),placed:[number,number,number][]=[];
  const free=(x:number,z:number,r:number,terrace=true):boolean=>{const k=s2KeepClear(x,z,r);if(k)return reject(k.split(':')[0]);
+  if(inGlobeKeep(x,z,r))return reject('globe');/* plaza-globe: the World Globe's plinth, kiosks and the walk round them */
   if(terrace&&(!onS2Terrace(x,z,r+1.2)||nearWestWall(x,z,r,r+1)))return reject('terrace-edge');
   if(local.some(o=>Math.abs(x-o.x)<o.w/2+r+.9&&Math.abs(z-o.z)<o.d/2+r+.9))return reject('collider');
   if(placed.some(([px,pz,pr])=>Math.hypot(px-x,pz-z)<pr+r+.6))return reject('spacing');
@@ -81,7 +83,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   collide({x:h.x,z:h.z,w:h.w,d:h.d},'hedge');st.hedges++;if(st.hedges%8===0)yield;}
  section('hedges');
  // ---- trees: forecourt rows (paved pits), the ring, the groves (grass pits = their baked contact shade) ----
- const tree=(p:LTree)=>{const r=.45*p.s,pave=p.zone==='forecourt-row';if(!free(p.x,p.z,Math.max(r,pave?1.4:1.2)))return;placed.push([p.x,p.z,pave?1.6:2.4*p.s]);
+ const tree=(p:LTree)=>{const r=.45*p.s,pave=p.zone==='forecourt-row'||p.zone==='globe-frame';if(!free(p.x,p.z,Math.max(r,pave?1.4:1.2)))return;placed.push([p.x,p.z,pave?1.6:2.4*p.s]);
   const low=true,colour=TREE_GREENS[Math.abs(Math.floor(p.x*3+p.z*7))%TREE_GREENS.length];
   prop('tree',()=>{
    if(p.kind==='pine'){put(new T.CylinderGeometry(.13*p.s,.2*p.s,2.4*p.s,6),'#9d805b',p.x,1.2*p.s,p.z);const q=pineTiers(p.x,p.z,p.s,{low});put(q.leaves,q.paint??'#4a7552',p.x,0,p.z).userData.leafShade=q.shade;st.pines++;
@@ -91,7 +93,9 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   {const g=new T.CircleGeometry(pave?1.3:1.9*p.s,pave?8:9);g.rotateX(-Math.PI/2);put(g,pave?LAND_C.pitPave:LAND_C.pitGrass,p.x,pave?LAND_Y.pit:LAND_Y.grassPit,p.z);}
   collide(trunkCollider(p.x,p.z,.2*p.s),'tree');st.trees++;};
  for(const p of plan.trees){tree(p);if(st.trees%6===0)yield;}
+ for(const f of globePlace().frame)tree({x:f.x,z:f.z,s:1.2,kind:'broad',zone:'globe-frame'});/* plaza-globe: trees framing it from behind (north) */
  section('trees');
+ yield;globePlinth();section('globe');
  // ---- the shops' setting and the entrance: planters (the island's planter: its own collider), bench pairs facing the windows ----
  for(const p of plan.planters){if(!free(p.x,p.z,1.1)){continue;}placed.push([p.x,p.z,1.1]);t.planter(p.x,p.z);local.push({x:p.x,z:p.z,w:1.6,d:1.6});st.boxes.push({x:p.x,z:p.z,w:1.6,d:1.6,kind:'planter'});st.planters++;}
  for(const b of plan.benches){if(!free(b.x,b.z,1.1)){continue;}placed.push([b.x,b.z,1.2]);t.bench(b.x,b.z,b.face);local.push({x:b.x,z:b.z,w:2,d:1});st.boxes.push({x:b.x,z:b.z,w:2,d:2,kind:'bench'});st.benches++;}
@@ -100,6 +104,20 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  for(const l of plan.lamps){if(!free(l.x,l.z,.5)){continue;}placed.push([l.x,l.z,.5]);prop('lamp',()=>{lampPost(put,l.x,l.z,0,'park');});collide({x:l.x,z:l.z,w:.42,d:.42},'lamp');st.lamps++;}
  yield;
  section('lamps');
+ // ---- plaza-globe (Dec 12 2026): the World Globe's PLINTH (globe/placement.ts; the sphere, points, arcs, rim text and kiosk screens are the
+ //      lazy globe chunk's): a cream drum with a pool, a hedge ring on its coping, the gold stand + meridian arc, five kiosk bodies; one round
+ //      collider for the drum (walkers go round it), one per kiosk. Baked like the rest (shared paint, no shadow, no new material).
+ function globePlinth(){const G=globePlace(),x=G.x,z=G.z,R=G.R,seg=48;
+  put(new T.CylinderGeometry(R,R+.12,1.2,seg),'#e8dfcd',x,.6,z);
+  {const g=new T.RingGeometry(R-1.5,R+.03,seg);g.rotateX(-Math.PI/2);put(g,'#f4efe2',x,1.205,z);}
+  {const g=new T.CircleGeometry(R-1.5,seg);g.rotateX(-Math.PI/2);put(g,'#3f9fc4',x,1.06,z);}
+  {const g=new T.TorusGeometry(R-.75,.42,5,seg);g.rotateX(Math.PI/2);g.scale(1,1,1.25);prop('bush',()=>{put(g,LAND_C.hedge,x,1.5,z);});}
+  const foot=G.cy-G.r+.35,colH=foot-1.06;put(new T.CylinderGeometry(1.05,1.7,colH,16),'#c9a14a',x,1.06+colH/2,z);put(new T.CylinderGeometry(2.6,1.05,.9,16),'#d8ae4e',x,foot-.2,z);
+  {const g=new T.TorusGeometry(G.arc,.3,6,64,Math.PI*1.62);g.rotateZ(-Math.PI/2);g.rotateY(Math.atan2(1,1));put(g,'#d8ae4e',x,G.cy,z);}// a desk globe's half meridian, its plane facing the plaza (south-east)
+  for(const k of G.kiosks){const b=new T.BoxGeometry(1.8,2.9,.5);b.rotateY(k.yaw);put(b,'#244d49',k.x,1.45,k.z);
+   const c=new T.BoxGeometry(2.05,.2,.72);c.rotateY(k.yaw);put(c,'#d8ae4e',k.x,2.98,k.z);
+   collide({x:k.x,z:k.z,w:2,d:2,cornerRadius:1},'globe-kiosk');}
+  collide({x,z,w:2*R,d:2*R,cornerRadius:R},'globe-plinth');}
  // ---- the new shore: palms (pairs, leaning their own way) on the sand line, a few rocks at the waterline ----
  const rocks=new Map<string,T.BufferGeometry[]>();/* stadium-fix2: per colour AND tile (one coast-long merge was a global chunk) */let sd=41;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
  for(const s of plan.palmSpots){let x=-440;while(x<-396&&!(onIsland(x,s.z)&&distanceToShore(x,s.z)>=6))x+=.5;if(x>=-396){reject('no-sand');continue;}
