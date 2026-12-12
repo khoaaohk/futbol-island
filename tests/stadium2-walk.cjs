@@ -150,7 +150,9 @@ ok('decks: flood from the Main Entrance: mid concourse + upper aisle reached; NO
  for(const s of L.deckSides()){const F=L.deckFrame(s);assert.ok([...all.seen.values()].some(v=>Math.abs(v.h-B-F.aisleH)<.05&&Math.hypot(v.x-at(s,F.aisleBack-1,0).x,v.z-at(s,F.aisleBack-1,0).z)<1),s.id+' aisle reached');}
  const plugAt=(s,d0,d1,a0,a1)=>{const b=L.worldBox(s,d0,d1,a0,a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500};};
  const stairs=L.deckSides().map(s=>{const S=L.deckFrame(s).stair;return plugAt(s,S.d0-1,S.d1,S.a0,S.t0+1);});
- const none=flood([],stairs);assert.equal(none.levels.mid+none.levels.aisle+none.levels.other,0,'with the two ground stairs plugged nothing above is reached: '+JSON.stringify(none.levels));
+ /* stadium-stands: the lower deck's radial aisles are a second way up (pitch side -> rows -> mid concourse): plug their feet too */
+ const feet=P.sides.flatMap(s=>L.standAisles(s).lower.map(([a0,a1])=>plugAt(s,s.inner-1.2,s.inner+.6,a0-.3,a1+.3)));
+ const none=flood([],[...stairs,...feet]);assert.equal(none.levels.mid+none.levels.aisle+none.levels.other,0,'with the two ground stairs and the lower aisles\' feet plugged nothing above is reached: '+JSON.stringify(none.levels));
  const voms=L.deckSides().flatMap(s=>{const F=L.deckFrame(s);return F.voms.map(v=>plugAt(s,v.d0-.3,v.d1+.3,Math.min(v.af,v.af+v.dir*1.2),Math.max(v.af,v.af+v.dir*1.2)));});
  const noV=flood([],voms);assert.ok(noV.levels.mid>8000&&noV.levels.aisle===0,'vomitories plugged: mid yes, aisle no '+JSON.stringify(noV.levels));});
 // stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium"): THE RIM WALK. From the Main Entrance on foot it
@@ -163,7 +165,10 @@ ok('rim: the ring is reached all the way round on foot via the E / W rim stairs 
  for(const s of P.sides){const D=L.sideDepths(s),d=(D.outerStart+s.wall)/2+3;for(const a of [-s.span+3,0,s.span-3]){if(s.id==='south'&&Math.abs(a)<13)continue;const m=at(s,d,a);assert.ok(hit(m.x,m.z),s.id+' rim reached at a '+a);}}
  for(const q of L.s2Corners()){const C=L.cornerDeltas(),u=(C.outerStart+L.cornerWallU(q))/2;for(const t of [.1,.5,.9]){const [dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,t,dE,dN);assert.ok(hit(p.x,p.z),'corner '+q.id+' rim reached at t '+t);}}
  const plugs=L.deckSides().filter(s=>L.deckFrame(s).stairs).map(s=>{const R=L.rimStair(s),F=L.deckFrame(s),b=L.worldBox(s,F.aisleBack-.5,F.aisleBack+2,R.a0,R.a1,0,1);return {x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500};});
- const none=flood([],plugs),nr=[...none.seen.values()].filter(v=>v.h-B>L.upperRowTop(0)+1).length;assert.equal(nr,0,'with the rim stairs plugged nothing over the aisle is reached on foot: '+nr);});
+ /* stadium-stands (owner: "make sure to have access to the top of the stadium. add stairs"): the 16 upper aisles are the other ways up: plug their lead steps too */
+ {const e=L.sideById('east'),ab=L.sideDepths(e).upperFront+P.decks.aisle.depth-e.inner;for(const s of P.sides)for(const [a0,a1] of L.standAisles(s).upper){const b=L.worldBox(s,s.inner+ab-1.6,s.inner+ab+.5,a0-.3,a1+.3,0,1);plugs.push({x:b.x,z:b.z,w:b.w,d:b.d,floor:-50,top:500});}
+  for(const q of L.s2Corners())for(const off of [-1,-.5,0,.5,1]){const [dE,dN]=L.cornerDU(q,ab-.5),p=L.cornerXZ(q,L.cornerCutT(q,dE,dN,off),dE,dN);plugs.push({x:p.x,z:p.z,w:1.4,d:1.4,floor:-50,top:500});}}
+ const none=flood([],plugs),nr=[...none.seen.values()].filter(v=>v.h-B>L.upperRowTop(0)+1).length;assert.equal(nr,0,'with the rim stairs and the upper aisles plugged nothing over the aisle is reached on foot: '+nr);});
 ok('decks: no walk pockets between the rails of one level or between the treads / landings and the bowl\'s colliders (0.2 .. 0.64 m)',()=>{
  const D=L.s2Decks(),bad=[];const gap=(a,b)=>Math.hypot(Math.max(0,Math.abs(a.x-b.x)-(a.w+b.w)/2),Math.max(0,Math.abs(a.z-b.z)-(a.d+b.d)/2));
  const sameBand=(a,b)=>a.floor<b.top&&b.floor<a.top;/* stadium-shape4: rails that touch (in a chain, same band) are one wall: a gap between two of them is closed by the chain */const par=D.rails.map((_,i)=>i),fd=i=>par[i]===i?i:(par[i]=fd(par[i]));for(let i=0;i<D.rails.length;i++)for(let j=i+1;j<D.rails.length;j++)if(sameBand(D.rails[i],D.rails[j])&&gap(D.rails[i],D.rails[j])<1e-6)par[fd(i)]=fd(j);
