@@ -46,6 +46,10 @@ export function setStoreEnter(f:((store:string)=>boolean)|null){storeDoor.enter=
 export const STORE_FRONT={awning:2.2,walk:2.8,solid:.95} as const;
 /** Metres from the walk-up line that count as "at the store". */
 export const STORE_REACH=3.2;
+/** stadium-entrances (owner Dec 12): the shop signs stand out of the facade. box = the bay board's reach past the facade line; the name
+ *  board (w x h, its bottom edge `out` m past the facade, leaning back `tilt` degrees: its face turned up to the follow camera); the
+ *  blades (out from the box sign, h tall, bottom at y: all above 5 m, nothing in the walk-up). */
+export const STORE_SIGN={box:.22,out:.95,tilt:16,w:9.2,h:2.5,blade:{out:3.4,h:1.05,y:5.25}} as const;/* stadium-entrances2: blades 2.6 x .85 -> 3.4 x 1.05 (phone, walking past: the name was 5-12 px) */
 export type StoreBay={width:number;depth:number;door:{x:number;w:number;h:number};window:{x0:number;x1:number;h0:number;h1:number};sign:{w:number;h0:number;h1:number}};
 export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;bay:StoreBay;
  /** stadium-concourse: 'kiosk' = a slim shop window flush on the ground ring's wall (this atlas's cards, the same prompt + panel) */kind?:'kiosk'};
@@ -136,8 +140,23 @@ export function buildFront(/* exported for tests/stadium2-dress.cjs (coplanar sw
  // 4. THE FASCIA BAND (the store's own colour) across the bay between the window head and the sign
  box(-W/2,W/2,head,B.sign.h0,0,.45,s.sign.ground);
  // 5. THE SIGN across the bay in the sign zone: a gold-wood frame, the board in the store's colour, the painted name panel centred
- {const sw=B.sign.w,sy=(B.sign.h0+B.sign.h1)/2,nh=Math.min(1.6,B.sign.h1-B.sign.h0-.2),nw=nh*4;
-  box(-sw/2-.1,sw/2+.1,B.sign.h0,B.sign.h1,.04,.24,'#c9a066');box(-sw/2,sw/2,B.sign.h0+.1,B.sign.h1-.1,.06,.34,s.sign.ground);quad(nw,nh,0,sy,.36,SIGN(i));}
+ /* stadium-entrances (owner Dec 12: "for the club shop and matchday signs, can we have them protrude out more. it's hard to see"): the
+    sign was a flat board 1.1 m BACK in the recess (seen edge-on from the high camera, hidden by the recess walls from along the forecourt).
+    Now (signTris pins the count; the same atlas cell SIGN(i), the same swatches: 0 textures / materials / programs, no collider: all >= 5 m up):
+    a) the bay's board is a BOX SIGN reaching past the facade line (STORE_SIGN.box), b) the name on a big TILTED board in front of it
+    (STORE_SIGN.tilt: its face turned up toward the follow camera; on two ink brackets), c) a double-sided BLADE at each end of the bay
+    standing out across the walk (the name on both faces), readable walking along the forecourt either way. */
+ {const sw=B.sign.w,S=STORE_SIGN,wl=B.depth-.02/* the facade line in this frame (z 0 = 2 cm proud of the recess stone) */;
+  box(-sw/2-.1,sw/2+.1,B.sign.h0,B.sign.h1,.04,wl+S.box,'#c9a066');box(-sw/2,sw/2,B.sign.h0+.1,B.sign.h1-.1,.06,wl+S.box+.06,s.sign.ground);
+  // the tilted name board: pivots on its bottom edge S.out past the facade, leaning back S.tilt (face up), a thin ink rim behind the name
+  const by=B.sign.h0-.1,bz=wl+S.out,bw=S.w,bh=S.h,tilt=-S.tilt*Math.PI/180,sn=Math.sin(-tilt);
+  box(-bw/2,bw/2,0,bh,0,.12,s.sign.ground,tilt,[by,bz]);
+  {const g=new T.PlaneGeometry(bw-.3,(bw-.3)/4);uvTo(g,SIGN(i));g.translate(0,bh/2,.135);g.rotateX(tilt);g.translate(0,by,bz);parts.push(g);}
+  for(const x of [-bw/2+.6,bw/2-.6]){box(x-.08,x+.08,by,by+.16,wl+S.box,bz+.02,INK);box(x-.08,x+.08,by+bh-.5,by+bh-.34,wl+S.box,bz-(bh-.42)*sn+.02,INK);}
+  // the blades: at each end of the bay, standing out of the box sign across the walk, the name on both faces
+  for(const sg of [-1,1]){const x=sg*(sw/2-.35),z0=wl+S.box+.02,z1=z0+S.blade.out,y0=S.blade.y,y1=y0+S.blade.h;
+   box(x-.06,x+.06,y0,y1,z0,z1,s.sign.ground);box(x-.05,x+.05,y1,y1+.12,z0-.02,z1+.08,INK);/* the hanging bar */
+   for(const f of [-1,1]){const tw=S.blade.out-.2,g=new T.PlaneGeometry(tw,tw/4);uvTo(g,SIGN(i));g.rotateY(f*Math.PI/2);g.translate(x+f*.075,(y0+y1)/2,(z0+z1)/2);parts.push(g);}}}
  // 6. THE AWNING over the window: stripes in the store's colour and cream sloping out and down from the band, each with a valance
  {const rise=.55,reach=STORE_FRONT.awning-.45,slope=Math.atan2(rise,reach),L=Math.hypot(rise,reach),na=Math.max(5,Math.round(ww/1.65)),aw=(ww-.04)/na,top=head+.2;/* 2 cm in from the frame's end posts (their side faces) */
   for(let k=0;k<na;k++){const x0=wx0+.02+k*aw,c=k%2?CREAM:s.sign.ground;box(x0,x0+aw,0,.05,0,L,c,slope,[top,.45]);box(x0,x0+aw,top-rise-.25,top-rise,STORE_FRONT.awning-.04,STORE_FRONT.awning,c);}}

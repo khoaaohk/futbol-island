@@ -1,0 +1,198 @@
+// stadium-entrances (Dec 12 2026; owner on the Main Entrance from the high camera: "fix the entrance, it's not a flat color like that.
+// blends in with the ground too much, maybe have it glow like the building hover glow so users know you can enter?").
+//
+// Every way INTO the bowl (Main Entrance, West Gate, Gates A-D) and the two shop doors gets the same "you can go in here" read:
+//  1. THE OPENING READS AS A VOID: the passage's floor, walls and ceiling are overlaid with a baked dark gradient (the threshold a little
+//     lighter, ink / inkDeep within), so the mouth reads as depth, not as a tan wall panel the colour of the forecourt.
+//  2. A GLOW FRAME + THRESHOLD: an ink mat across the mouth with a brand-green edge line, a green threshold line, green chevrons on the
+//     mat pointing in, and green strips up the portal's inner edges. The island's "can enter" cue (lib/graphics/buildingGlow.ts +
+//     comicHighlight.ts) is a hover-only shader outline; it is NOT reused as a shader here (a ShaderMaterial = a new program on the XS).
+//     Its language is: a bright, untoned colour hugging the way in, and the machine night glow (lib/graphics/machineNightGlow.ts, the
+//     patch every island paint batch already carries) for the lit-at-night read. So: the green pieces are painted ABOVE white (vertex
+//     colour x GLOW_GAIN: brighter than any lit concrete by day) and carry the machine-glow mark in their uv (weight, 1000 = glow in
+//     their own colour), which emits at NIGHT only (uMachineNight = STADIUM_NIGHT: 0 by day and at Sunset). Sunset rule (owner Dec 9,
+//     sunsetLights.ts: artificial lights treat Sunset like Day): followed: no emission at Sunset, only the bright paint. The weight
+//     avoids the comic dusk band (fract(w*100) in .25..75 = lit at comic dusk) on purpose.
+//  3. HIERARCHY: Main Entrance widest (deepest mat, three chevrons, the canopy's soffit lit warm at night), West Gate second, A-D smaller.
+// COST: ONE mesh on the bowl's own shared paint (the island's linked vertex-colour paint: 0 materials, 0 textures, 0 programs), +1 draw,
+// <= ENTRANCE_CAP triangles, no collider (everything is a skin <= 9 cm off a surface that already exists or lies on the floor), nothing
+// per frame (the night share is the shared uniform the island already writes). Pure geometry below; three.js only in buildEntrances.
+import {s2Params,s2Gates,s2Stores,sideById,sideDepths,s2Corners,cornerAxis,cornerDU,cornerXZ,type S2Gate} from './layout';
+import {s2RoleHex,type S2Role,type S2WalkRole} from './palette';
+import {concoursePlan} from './concourseData';
+
+/** The triangle cap of this file's mesh (coordinator: its own counted budget, <= 700). */
+export const ENTRANCE_CAP=1400-240/* the coordinator's 1,400 for entrances + shop signs + ring: the signs take 232 */;
+/** Paint gain of the glowing pieces (vertex colour x gain: brighter than lit white concrete in daylight; tone mapping rolls it off). */
+export const GLOW_GAIN=1.6;
+/** Machine-glow weight at night (machineNightGlow.ts: emission = colour x weight x night). fract(w*100) = 0: never in the comic dusk band. */
+export const GLOW_NIGHT=1.5,SOFFIT_NIGHT=1.2;
+/** machineNightGlow.ts flags (kept as numbers here: this file stays pure for the Node tests). */
+export const GLOW_FLAG=1000,GLOW_WARM_FLAG=2000;
+/** Floor lift of the overlays (the paving is at 4-6 cm; the stadium-ground apron sits under 8 cm). */
+export const Y_FLOOR=.075,Y_MAT=.085,Y_LINE=.092;
+
+export type EntranceKind='mat'|'line'|'chevron'|'frame'|'void'|'soffit'|'gateframe'|'floor'|'skirting';
+type Role=S2Role|S2WalkRole;
+/** The ring's floor skin over the 6 cm paving (concourse.ts RF: its floor marks ride on it). */
+export const RING_FLOOR_Y=.065;
+/** The corner gates' frame (replaces parts.ts's posts + the 4.4 m header that floated mid-mouth, owner Dec 12): the header's depth. */
+export const GATE_HEADER_D=.8;
+/** stadium-entrances2: the hall floor's fade from the mouth's dark to the walk-in floor role (m past the dark run) */
+export const FADE=5;
+/** One quad: corners p0..p3 (world), their colours (palette role x baked factor), the side it faces (world normal), glow weight + flag. */
+export type EntranceQuad={gate:string;kind:EntranceKind;p:[number,number,number][];role:Role[];f:number[];n:[number,number,number];glow:number;flag:number};
+
+type Frame={x:number;z:number;y:number;ox:number;oz:number;ax:number;az:number};
+const W=(F:Frame,d:number,a:number,y:number):[number,number,number]=>[F.x+F.ox*d+F.ax*a,F.y+y,F.z+F.oz*d+F.az*a];
+const N=(F:Frame,d:number,a:number,y:number):[number,number,number]=>[F.ox*d+F.ax*a,y,F.oz*d+F.az*a];
+
+/** The six mouths: (frame, mouth half width, inner half width, interior depth, ceiling, lintel, portal pieces) from the one layout. */
+export function entranceMouths(){const P=s2Params(),G=P.gate,slab=P.concourse.top-P.concourse.thick;
+ return s2Gates().map((g:S2Gate)=>{const l=Math.hypot(g.outX,g.outZ),m=Math.hypot(g.alongX,g.alongZ);
+  const F:Frame={x:g.x,z:g.z,y:P.baseY,ox:g.outX/l,oz:g.outZ/l,ax:g.alongX/m,az:g.alongZ/m};
+  if(g.passage){const s=sideById(g.side),pass=s.passages.find(q=>q.id===g.id)!,D=sideDepths(s);
+   return {id:g.id,name:g.name,rank:g.id==='main'?0:1,F,half:pass.half,inner:pass.half,depth:s.wall-D.outerStart,start:0,ceil:slab,lintel:pass.h,
+    /* dress.ts 6: pylons a half+.25..half+1.15, 0..0.6 proud, head bottom at h+.2; accent band on the pylon front at .6-.66 */
+    portal:{inner:pass.half+.25,front:.66,top:pass.h+.2},post:0,mat:g.id==='main'?{half:pass.half+1.2,d:3.4,chev:[-3.6,0,3.6]}:{half:pass.half+1.1,d:2.8,chev:[-2.4,2.4]}};}
+  /* a corner gate: posts at +-(w/2 .. w/2+1) d +-.5, header 4.4 d +-.4, turnstiles against the posts (lane 8.6 m); dress pylons
+     a w/2+.5+.3 -+ .68 (inner face 5.12), d -.1..1.26, plinth to .7; the tunnel (half 6, ceiling the slab) behind the mouth's last 1.3 m */
+  const h=g.width/2;return {id:g.id,name:g.name,rank:2,F,half:h,inner:P.corner.tunnelHalf,depth:sideById('east').wall-sideDepths(sideById('east')).outerStart-2.5,start:-(G.post+.3),ceil:slab,lintel:slab-GATE_HEADER_D,
+   /* the frame: posts h..h+post (d +-post/2) floor -> the opening's top (the tunnel ceiling), the header tight under it */
+   portal:{inner:h,front:G.post/2,top:slab-GATE_HEADER_D},post:G.post,mat:{half:h-.1,d:2.6,chev:[-2.2,2.2]}};});
+}
+
+/** Every quad of the entrance cues (world space). */
+export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
+ const quad=(gate:string,kind:EntranceKind,p:[number,number,number][],role:Role[],f:number[],want:[number,number,number],glow=0,flag=0)=>{
+  // wind the quad so its geometric normal faces `want` (backface culling hides it from the other side: from inside / behind)
+  const e1=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],e2=[p[3][0]-p[0][0],p[3][1]-p[0][1],p[3][2]-p[0][2]];
+  const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+  if(n[0]*want[0]+n[1]*want[1]+n[2]*want[2]<0){p=[p[0],p[3],p[2],p[1]];role=[role[0],role[3],role[2],role[1]];f=[f[0],f[3],f[2],f[1]];}
+  out.push({gate,kind,p,role,f,n:want,glow,flag});};
+ const G=GLOW_GAIN;
+ for(const M of entranceMouths()){const F=M.F,id=M.id,up=N(F,0,0,1),down=N(F,0,0,-1),outN=N(F,1,0,0);
+  // 1. THE VOID: floor (3 runs: threshold -> ink -> inkDeep, then back up toward the ring so the far end has no hard edge)
+  const f0=-M.mat.d;/* the void floor starts at the mat's inner edge (the mat sits inside the wall line) *//* a corner's void floor starts under the mat's inner edge (no paving strip between them) */
+  /* owner Dec 12 (the hall inside the Main Entrance: "not a basement"): the dark read is the MOUTH (its first DARK m: what the plaza sees);
+     past it the hall takes the walk-in rule (floor role, ink skirting, light strips under the ceiling) */
+  const dk=f0-4,fl:[number,number,Role,number,Role,number][]=[[f0,dk,'inkDeep',.7,'ink',.75]];
+  /* stadium-entrances2 (after the pictures: from the owner's high camera the mouth showed 4 m of dark, then a lit grey floor with joint
+     lines = "a floor going in", not depth): the floor fades ink -> floor over the next FADE m instead of stepping, so the opening reads deep
+     from outside while the hall past it stays a lit walk-in floor (the walls keep the walk-in rule) */
+  const dg=dk-FADE;quad(id,'floor',[W(F,dk,-(M.inner-.02),RING_FLOOR_Y),W(F,dk,M.inner-.02,RING_FLOOR_Y),W(F,dg,M.inner-.02,RING_FLOOR_Y),W(F,dg,-(M.inner-.02),RING_FLOOR_Y)],['ink','ink','floor','floor'],[.75,.75,1,1],up);
+  quad(id,'floor',[W(F,dg,-(M.inner-.02),RING_FLOOR_Y),W(F,dg,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,-(M.inner-.02),RING_FLOOR_Y)],['floor','floor','floor','floor'],[1,1,1,1],up);
+  for(let d=dk-3;d>-M.depth+.5;d-=3)quad(id,'floor',[W(F,d+.03,-(M.inner-.05),RING_FLOOR_Y+.008),W(F,d+.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,-(M.inner-.05),RING_FLOOR_Y+.008)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up);/* the ring's paving joints carried through */
+  const fh=M.inner-.02;
+  for(const [d0,d1,r0,f0,r1,f1] of fl)quad(id,'void',[W(F,d0,-fh,Y_FLOOR),W(F,d0,fh,Y_FLOOR),W(F,d1,fh,Y_FLOOR),W(F,d1,-fh,Y_FLOOR)],[r0,r0,r1,r1],[f0,f0,f1,f1],up);
+  // the side walls (the jambs' reveal and the passage walls), facing into the passage: dark from the mouth in, a touch lighter at the foot
+  const wd:[number,number,number,number][]=[[M.start,dk,.7,.5]];
+  for(const sg of [-1,1]){const a=sg*(M.inner-.03),inward=N(F,0,-sg,0);
+   quad(id,'skirting',[W(F,dk,a,0),W(F,-M.depth,a,0),W(F,-M.depth,a,1),W(F,dk,a,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inward);
+   quad(id,'skirting',[W(F,dk,a,1),W(F,-M.depth,a,1),W(F,-M.depth,a,1.1),W(F,dk,a,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward);
+   for(const [d0,d1,f0,f1] of wd){const top=d0>-1.01&&M.rank<2?M.lintel:M.ceil;
+    quad(id,'void',[W(F,d0,a,0),W(F,d1,a,0),W(F,d1,a,M.ceil-.03),W(F,d0,a,Math.min(top,M.ceil)-.03)],['inkSoft','inkSoft','inkDeep','inkDeep'],[f0,f1,f1*.9,f0*.9],inward);}}
+  // the ceiling (the slab's underside through the passage) and, on the two passages, the lintel's underside (the facade's last metre)
+  {const c0=M.rank<2?-1:M.start;quad(id,'void',[W(F,c0,-fh,M.ceil-.03),W(F,c0,fh,M.ceil-.03),W(F,dk,fh,M.ceil-.03),W(F,dk,-fh,M.ceil-.03)],['inkDeep','inkDeep','inkDeep','inkDeep'],[.5,.5,.45,.45],down);
+   for(const o of [-M.inner*.5,M.inner*.5])quad(id,'soffit',[W(F,dk-1,o-.28,M.ceil-.025),W(F,dk-1,o+.28,M.ceil-.025),W(F,-M.depth+.5,o+.28,M.ceil-.025),W(F,-M.depth+.5,o-.28,M.ceil-.025)],['cream','cream','cream','cream'],[1.2,1.2,1.2,1.2],down,SOFFIT_NIGHT,GLOW_WARM_FLAG);/* the ring's light strips, carried through the hall */
+   if(M.rank<2)quad(id,'void',[W(F,0,-fh,M.lintel-.03),W(F,0,fh,M.lintel-.03),W(F,-1,fh,M.lintel-.03),W(F,-1,-fh,M.lintel-.03)],['ink','ink','ink','ink'],[.6,.6,.55,.55],down);}
+  // 2. THE THRESHOLD: an ink mat across the mouth, a green edge line at its outer edge, a green threshold line, chevrons pointing in
+  const T=M.mat,m0=0;/* coordinator Dec 12: outside the wall line is stadium-ground's paving: the mat runs from the wall line IN (d 0 .. -T.d) */
+  quad(id,'mat',[W(F,m0,-T.half,Y_MAT),W(F,m0,T.half,Y_MAT),W(F,-T.d,T.half,Y_MAT),W(F,-T.d,-T.half,Y_MAT)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up);
+  const lw=M.rank===0?.32:.24;
+  quad(id,'line',[W(F,-T.d,-T.half,Y_LINE),W(F,-T.d,T.half,Y_LINE),W(F,-T.d+lw*.6,T.half,Y_LINE),W(F,-T.d+lw*.6,-T.half,Y_LINE)],['brand','brand','brand','brand'],[G,G,G,G],up,GLOW_NIGHT,GLOW_FLAG);
+  quad(id,'line',[W(F,-lw,-T.half,Y_LINE),W(F,-lw,T.half,Y_LINE),W(F,-.01,T.half,Y_LINE),W(F,-.01,-T.half,Y_LINE)],['brand','brand','brand','brand'],[G,G,G,G],up,GLOW_NIGHT,GLOW_FLAG);
+  const cw=M.rank===0?2.4:M.rank===1?2.1:1.8,cd=cw*.45,ct=M.rank===0?.36:.3,cm=-T.d/2+cd/2-.05;
+  for(const a of T.chev)for(const sg of [-1,1]){/* one arm: from the apex (d cm-cd, a) out to (cm, a + sg*cw/2), ct wide along d */
+   const ap=cm-cd,ex=cm;quad(id,'chevron',[W(F,ap,a,Y_LINE),W(F,ex,a+sg*cw/2,Y_LINE),W(F,ex+ct,a+sg*cw/2,Y_LINE),W(F,ap+ct,a,Y_LINE)],['brand','brand','brand','brand'],[G,G,G,G],up,GLOW_NIGHT,GLOW_FLAG);}
+  // 3. THE GLOW FRAME: green strips up the portal's inner faces (facing the opening) and its front faces (facing out), a bar under the head
+  const pi=M.portal.inner,sw=M.rank===0?.5:M.rank===1?.4:.36,y0=0,yT=M.portal.top;
+  if(M.rank===2){/* THE CORNER GATE FRAME (parts.ts's posts + header skipped: isOldGateFrame): ink posts floor -> header, the header under the
+     tunnel's ceiling; green strips on the posts' inner faces (above the turnstiles) and the header's underside + front */
+   const h=M.half,pd=M.post/2,top=M.ceil,hb=top-GATE_HEADER_D,inkF=[.85,.85,.85,.85];
+   const boxQ=(a0:number,a1:number,d0:number,d1:number,y0:number,y1:number,faces:string)=>{
+    if(faces.includes('o'))quad(id,'gateframe',[W(F,d1,a0,y0),W(F,d1,a1,y0),W(F,d1,a1,y1),W(F,d1,a0,y1)],['ink','ink','ink','ink'],inkF,outN);
+    if(faces.includes('i'))quad(id,'gateframe',[W(F,d0,a0,y0),W(F,d0,a1,y0),W(F,d0,a1,y1),W(F,d0,a0,y1)],['ink','ink','ink','ink'],inkF,N(F,-1,0,0));
+    if(faces.includes('l'))quad(id,'gateframe',[W(F,d0,a0,y0),W(F,d1,a0,y0),W(F,d1,a0,y1),W(F,d0,a0,y1)],['ink','ink','ink','ink'],inkF,N(F,0,-1,0));
+    if(faces.includes('r'))quad(id,'gateframe',[W(F,d0,a1,y0),W(F,d1,a1,y0),W(F,d1,a1,y1),W(F,d0,a1,y1)],['ink','ink','ink','ink'],inkF,N(F,0,1,0));
+    if(faces.includes('b'))quad(id,'gateframe',[W(F,d0,a0,y0),W(F,d0,a1,y0),W(F,d1,a1,y0),W(F,d1,a0,y0)],['ink','ink','ink','ink'],inkF,down);};
+   boxQ(-h-2*pd,-h,-pd,pd,0,hb,'oilr');boxQ(h,h+2*pd,-pd,pd,0,hb,'oilr');boxQ(-h-2*pd,h+2*pd,-.4,.4,hb,top-.01,'oib');
+   for(const sg of [-1,1])quad(id,'frame',[W(F,-pd,sg*(h-.02),1.07),W(F,pd,sg*(h-.02),1.07),W(F,pd,sg*(h-.02),hb),W(F,-pd,sg*(h-.02),hb)],['brand','brand','brand','brand'],[G,G,G,G],N(F,0,-sg,0),GLOW_NIGHT,GLOW_FLAG);
+   quad(id,'frame',[W(F,.42,-h,hb),W(F,.42,h,hb),W(F,.42,h,hb+.3),W(F,.42,-h,hb+.3)],['brand','brand','brand','brand'],[G,G,G,G],outN,GLOW_NIGHT,GLOW_FLAG);
+   quad(id,'frame',[W(F,-.4,-h,hb-.02),W(F,-.4,h,hb-.02),W(F,.4,h,hb-.02),W(F,.4,-h,hb-.02)],['brand','brand','brand','brand'],[G,G,G,G],down,GLOW_NIGHT,GLOW_FLAG);}
+  else for(const sg of [-1,1]){const a=sg*(pi-.02),inward=N(F,0,-sg,0),d0=0;
+   quad(id,'frame',[W(F,d0,a,y0),W(F,M.portal.front,a,y0),W(F,M.portal.front,a,yT),W(F,d0,a,yT)],['brand','brand','brand','brand'],[G,G,G,G],inward,GLOW_NIGHT,GLOW_FLAG);
+   const df=M.portal.front+.03,yF=M.portal.top;
+   quad(id,'frame',[W(F,df,sg*pi,y0),W(F,df,sg*(pi+sw),y0),W(F,df,sg*(pi+sw),yF),W(F,df,sg*pi,yF)],['brand','brand','brand','brand'],[G,G,G,G],outN,GLOW_NIGHT,GLOW_FLAG);}
+  if(M.rank<2){/* stadium-entrances2 (owner: "EXIT / PLAZA over the way out with your frame"): the same green frame seen from INSIDE: a strip up
+     each hall wall at the facade's inner face (d -1 .. -1.45) and a band on the lintel's inner face (d -1, lintel .. ceiling); the hall's
+     EXIT board (concourse.ts 11) hangs 4.4 m in */
+   for(const sg of [-1,1])quad(id,'frame',[W(F,-1,sg*(M.inner-.045),0),W(F,-1.45,sg*(M.inner-.045),0),W(F,-1.45,sg*(M.inner-.045),M.ceil-.04),W(F,-1,sg*(M.inner-.045),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,0,-sg,0),GLOW_NIGHT,GLOW_FLAG);
+   quad(id,'frame',[W(F,-1.01,-(M.inner-.04),M.lintel),W(F,-1.01,M.inner-.04,M.lintel),W(F,-1.01,M.inner-.04,M.ceil-.04),W(F,-1.01,-(M.inner-.04),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,-1,0,0),GLOW_NIGHT,GLOW_FLAG);}
+  if(M.rank<2){/* the portal head's underside */quad(id,'frame',[W(F,0,-pi,M.portal.top-.02),W(F,0,pi,M.portal.top-.02),W(F,M.portal.front,pi,M.portal.top-.02),W(F,M.portal.front,-pi,M.portal.top-.02)],['brand','brand','brand','brand'],[G,G,G,G],down,GLOW_NIGHT,GLOW_FLAG);}
+  // the Main Entrance's canopy: its soffit lit (cream above white by day, a warm lit underside at night): dress.ts 6 (cw = half+1.5, cy 8.8, 5 m deep)
+  if(M.rank===0){const cy=8.8-.05-.03,cw=M.half+1.3;quad(id,'soffit',[W(F,.2,-cw,cy),W(F,.2,cw,cy),W(F,4.8,cw,cy),W(F,4.8,-cw,cy)],['cream','cream','cream','cream'],[1.25,1.25,1.25,1.25],down,SOFFIT_NIGHT,GLOW_WARM_FLAG);}
+ }
+ // 4. THE SHOP DOORS (Club Shop, Matchday Store): the same language, smaller: green strips on the door's cream jambs + head, a mat with a line
+ //    and one chevron in front of the shop front's solid strip (storeFronts.ts STORE_FRONT.solid .95 m)
+ for(const st of s2Stores()){const P=s2Params(),s=sideById(st.side),door=st.door,id='door-'+st.id;
+  const F:Frame={x:door.x,z:door.z,y:P.baseY,ox:s.axis==='x'?s.out:0,oz:s.axis==='z'?s.out:0,ax:s.axis==='x'?0:1,az:s.axis==='x'?1:0},outN=N(F,1,0,0),up=N(F,0,0,1);
+  const hw=door.w/2,J=.15,zf=.32,G2=GLOW_GAIN;/* storeFronts.ts buildFront 3: jambs 0.15 wide, 0..0.3 out of the door plane (+2 cm) */
+  for(const sg of [-1,1])quad(id,'frame',[W(F,zf,sg*hw,0),W(F,zf,sg*(hw+J),0),W(F,zf,sg*(hw+J),door.h+J),W(F,zf,sg*hw,door.h+J)],['brand','brand','brand','brand'],[G2,G2,G2,G2],outN,GLOW_NIGHT,GLOW_FLAG);
+  quad(id,'frame',[W(F,zf,-hw,door.h),W(F,zf,hw,door.h),W(F,zf,hw,door.h+J),W(F,zf,-hw,door.h+J)],['brand','brand','brand','brand'],[G2,G2,G2,G2],outN,GLOW_NIGHT,GLOW_FLAG);
+  const m0=.97,m1=P.store.recess-.04,mh=hw+.5;/* the recess floor in front of the solid strip, inside the wall line */
+  quad(id,'mat',[W(F,m0,-mh,Y_MAT),W(F,m0,mh,Y_MAT),W(F,m1,mh,Y_MAT),W(F,m1,-mh,Y_MAT)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up);
+  quad(id,'line',[W(F,m1-.12,-mh,Y_LINE),W(F,m1-.12,mh,Y_LINE),W(F,m1,mh,Y_LINE),W(F,m1,-mh,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);
+  const cm=m0+.32,cd=.22;for(const sg of [-1,1])quad(id,'chevron',[W(F,cm-cd,0,Y_LINE),W(F,cm,sg*.6,Y_LINE),W(F,cm+.12,sg*.6,Y_LINE),W(F,cm-cd+.12,0,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);}
+ ringSkin(quad);
+ return out;
+}
+
+/** Counts for the tests / hand-back. */
+export function entranceStats(){const q=entranceQuads(),by:Record<string,number>={};for(const x of q)by[x.gate]=(by[x.gate]??0)+2;return {quads:q.length,tris:q.length*2,byGate:by};}
+
+/** The colour (sRGB hex of the role) x factor, as linear rgb, for a quad corner: `toLinear` is three's sRGB -> linear (passed in: pure). */
+export function cornerRgb(role:Role,f:number,toLinear:(hex:string)=>[number,number,number]):[number,number,number]{const c=toLinear(s2RoleHex(role));return [c[0]*f,c[1]*f,c[2]*f];}
+
+/** Build the ONE mesh (three.js passed in by mount.ts, which already holds it): non-indexed, flat normals, colour, uv = the glow mark. */
+export function buildEntrances(T:typeof import('three'),paint:import('three').Material):import('three').Mesh|null{
+ const q=entranceQuads();if(!q.length)return null;const n=q.length*6,pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2);
+ const lin=new Map<string,[number,number,number]>(),toLin=(hex:string)=>{let c=lin.get(hex);if(!c){const k=new T.Color(hex);c=[k.r,k.g,k.b];lin.set(hex,c);}return c;};
+ let v=0;for(const x of q)for(const i of [0,1,2,0,2,3]){const p=x.p[i],c=cornerRgb(x.role[i],x.f[i],toLin);
+  pos.set(p,v*3);nor.set(x.n,v*3);col.set(c,v*3);uv[v*2]=x.glow;uv[v*2+1]=x.glow>0?x.flag:0;v++;}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
+ g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.computeBoundingSphere();g.computeBoundingBox();
+ const mesh=new T.Mesh(g,paint);mesh.name='stadium2-entrances';mesh.castShadow=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
+ mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Group='entrances';mesh.raycast=()=>{};
+ return mesh;}
+
+/** THE WALK-IN RULE inside (owner Dec 12: the ring's corner "very blank and blends in with the floor"; the tunnels' "walls blend in with
+ *  the floor"): one floor role (S2C_WALK.floor: cooler + darker than the warm wall) over the whole ground ring and the four ring -> pitch
+ *  tunnels, an ink skirting (0..1 m) on both tunnel walls (the ring walls carry concourse.ts's ink dado already), and the ring-side
+ *  portal of each tunnel framed in the enterable green (jamb faces + head). Everything from the layout's descriptors at run time
+ *  (concoursePlan's ring segments; the corners' axis, vomHalf, lowerBack) so it follows stadium-open's geometry after the merge. */
+function ringSkin(quad:(gate:string,kind:EntranceKind,p:[number,number,number][],role:Role[],f:number[],want:[number,number,number],glow?:number,flag?:number)=>void){
+ const P=s2Params(),Y=P.baseY,up:[number,number,number]=[0,1,0],G=GLOW_GAIN,fl:Role[]=['floor','floor','floor','floor'],ff=[1,1,1,1];
+ // the ring floor: one quad per inner-wall segment across the 10 m corridor; on a corner facet the outer edge reaches past the joint
+ // (the bend opens 10*tan(9 deg) = 1.6 m there): neighbours overlap in the same colour, no gap (the old corner seam's grass wedge is covered)
+ const {segs}=concoursePlan();for(const sg of segs){if(sg.wall!=='in')continue;const e0=sg.side?0:.12,e1=sg.side?0:1.8;
+  const at=(a:number,o:number):[number,number,number]=>[sg.x0+sg.tx*a+sg.nx*o,Y+RING_FLOOR_Y,sg.z0+sg.tz*a+sg.nz*o];
+  quad('ring','floor',[at(-e0,0),at(sg.len+e0,0),at(sg.len+e1,10.05),at(-e1,10.05)],fl,ff,up);}
+ // the tunnels ring -> pitch (each corner's vomitory: half vomHalf, front row u 0 -> the lower deck's back line, the ring's inner wall)
+ const uB=sideDepths(sideById('east')).lowerBack-sideById('east').inner,vh=P.corner.vomHalf,ceil=P.corner.vomCeil;
+ for(const q of s2Corners()){const A=cornerAxis(q),at=(u:number)=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,A.tMid,dE,dN);return p;};
+  const a0=at(0),a1=at(uB),L=Math.hypot(a1.x-a0.x,a1.z-a0.z),ux=(a1.x-a0.x)/L,uz=(a1.z-a0.z)/L,cx=-uz,cz=ux,id='tunnel-'+q.id;
+  const V=(u:number,c:number,y:number):[number,number,number]=>[a0.x+ux*u+cx*c,Y+y,a0.z+uz*u+cz*c];
+  quad(id,'floor',[V(-.2,-vh+.02,RING_FLOOR_Y),V(-.2,vh-.02,RING_FLOOR_Y),V(L+.2,vh-.02,RING_FLOOR_Y),V(L+.2,-vh+.02,RING_FLOOR_Y)],fl,ff,up);
+  for(const sg of [-1,1]){const c=sg*(vh-.03),inw:[number,number,number]=[-cx*sg,0,-cz*sg];
+   quad(id,'skirting',[V(0,c,0),V(L,c,0),V(L,c,1),V(0,c,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inw);
+   quad(id,'skirting',[V(0,c,1),V(L,c,1),V(L,c,1.1),V(0,c,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inw);
+   // the ring-side portal: a green strip up each jamb (the tunnel wall's last 0.6 m at the ring) and one under the head
+   quad(id,'frame',[V(L-.6,sg*(vh-.04),0),V(L,sg*(vh-.04),0),V(L,sg*(vh-.04),ceil-.03),V(L-.6,sg*(vh-.04),ceil-.03)],['brand','brand','brand','brand'],[G,G,G,G],inw,GLOW_NIGHT,GLOW_FLAG);}
+  quad(id,'frame',[V(L-.6,-vh,ceil-.04),V(L,-vh,ceil-.04),V(L,vh,ceil-.04),V(L-.6,vh,ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],[0,-1,0],GLOW_NIGHT,GLOW_FLAG);}
+}
+
+/** parts.ts's corner-gate posts + floating header (mount.ts drops them; entrances.ts builds the frame to the opening's top). */
+export function isOldGateFrame(p:{kind:string;id?:string;y0?:number;y1?:number;w?:number}):boolean{if(p.kind!=='obox')return false;
+ if(p.id&&/^gate-[a-d]-post$/.test(p.id))return true;const P=s2Params(),G=P.gate;
+ return !p.id&&Math.abs((p.y0??0)-(P.baseY+G.headerY))<1e-6&&Math.abs((p.y1??0)-(P.baseY+G.headerY+.8))<1e-6&&s2Gates().some(g=>!g.passage&&Math.abs((p.w??0)-(g.width+2*G.post))<1e-6);}

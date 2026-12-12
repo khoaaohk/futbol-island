@@ -7,7 +7,7 @@ import {STADIUM} from '../westParkLayout';
 import {STADIUM_BASE} from '../westElevation';
 import {STADIUM_NPCS,STADIUM_NPC_ROUTES} from '../stadiumNpcs';
 import {s2DeckSpots} from './layout';
-import {parkConcourseCast} from './concourseData';
+import {parkConcourseCast,gateGreeterSpots} from './concourseData';
 import {s2SkyboxSpots,S2_SKYBOX} from './skybox';
 const raisedHost=(id:string)=>id===S2_SKYBOX.host.npc;
 export const S2_NPC_PARK:readonly {x:number;z:number}[]=(()=>{const out:{x:number;z:number}[]=[];for(const z of [-98,-91,-84,-77,-30,-23,-16,-9])for(const x of [-160,-152,-144])out.push({x,z});return out;})();
@@ -31,5 +31,8 @@ export function parkStadium2Cast(){if(done)return S2_NPC_PARKED;done=true;let k=
   const m=d as {x:number;z:number;floor?:unknown};m.x=p.x;m.z=p.z;m.floor=undefined;if(r)STADIUM_NPC_ROUTES[d.id]=[{x:p.x,z:p.z}];S2_NPC_PARKED.push(d.id);}
  /* stadium-concourse: six of the parked cast stand in the ground ring instead (at four counters + two junctions; their own talks) */
  S2_NPC_RING.push(...parkConcourseCast(STADIUM_NPCS as unknown as Parameters<typeof parkConcourseCast>[0],STADIUM_NPC_ROUTES,S2_NPC_PARKED));
+ /* stadium-entrances2: the Main Entrance's greeters stand beside the door frame (outside the pylons), not in the opening */
+ for(const g of gateGreeterSpots()){const d=STADIUM_NPCS.find(n=>n.id===g.npc) as {x:number;z:number}|undefined;if(!d||S2_NPC_PARKED.includes(g.npc))continue;
+  d.x=g.route[0].x;d.z=g.route[0].z;if(STADIUM_NPC_ROUTES[g.npc])STADIUM_NPC_ROUTES[g.npc]=g.route as typeof STADIUM_NPC_ROUTES[string];}
  return S2_NPC_PARKED;}
 export const S2_NPC_RING:string[]=[];

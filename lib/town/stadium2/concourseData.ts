@@ -29,7 +29,7 @@ export type Wall='in'|'out';
 export type CSeg={wall:Wall;i:number;x0:number;z0:number;x1:number;z1:number;len:number;/** unit along (lap direction) */tx:number;tz:number;
  /** unit normal INTO the corridor */nx:number;nz:number;q:Quarter;side:SideId|null;corner:string|null;/** lap distance at p0 (this wall) */lap:number;
  /** openings (local along, metres) */open:[number,number][];/** the opening's name (same order as open) */openId:string[]};
-export type CKind='stand'|'kiosk'|'window'|'mural'|'lesson'|'legends'|'badge'|'bay';
+export type CKind='stand'|'kiosk'|'window'|'mural'|'lesson'|'legends'|'badge'|'bay'|'gateletter';
 export type CItem={kind:CKind;wall:Wall;seg:number;/** centre along the segment */at:number;w:number;q:Quarter;
  /** stand: 'food' | 'drinks'; kiosk: catalogue store id; lesson: COIN_QUEST spot id */ref?:string;npc?:string};
 
@@ -72,7 +72,7 @@ function build(){const P=s2Params(),segs:CSeg[]=[],lap={in:0,out:0};
 
 /** Straight-side item positions by side `a` (the side frame's along-coordinate), per wall. */
 type Spec={kind:CKind;a:number;w:number;ref?:string;npc?:string};
-const W={stand:6,kiosk:3.4,window:2.4,mural:9.4,lesson:3,legends:8.2,badge:2.6,bay:12.4} as const;
+const W={stand:6,kiosk:3.4,window:2.4,mural:9.4,lesson:3,legends:8.2,badge:2.6,bay:12.4,gateletter:3.6} as const;
 /** THE TABLE (owner's eleven ideas, placed): outer = shops / food / machines / windows; inner = murals, lessons, legends, badges. */
 export const CONCOURSE_TABLE:Readonly<Record<SideId,{out:readonly Spec[];in:readonly Spec[]}>>={
  east:{out:[{kind:'stand',a:-48,w:W.stand,ref:'food',npc:'stadium-viewer-kwabena'},{kind:'window',a:-38.5,w:W.window},{kind:'kiosk',a:-29,w:W.kiosk,ref:'club-shop'},{kind:'window',a:-21,w:W.window},{kind:'stand',a:-13,w:W.stand,ref:'drinks'},
@@ -97,7 +97,13 @@ function place(segs:CSeg[]):CItem[]{const out:CItem[]=[];
  for(const sg of segs){if(sg.side){const s=sideById(sg.side),L=LAP.find(l=>l.side===sg.side)!,al=(a:number)=>L.up?a+s.span:s.span-a;
    for(const sp of CONCOURSE_TABLE[sg.side][sg.wall])out.push({kind:sp.kind,wall:sg.wall,seg:sg.i,at:al(sp.a),w:sp.w,q:sg.q,ref:sp.ref,npc:sp.npc});}}
  for(const [id,C] of Object.entries(CORNER_ITEMS))for(const wall of ['in','out'] as Wall[]){const mine=segs.filter(s=>s.wall===wall&&s.corner===id);
-  [mine[0],mine[mine.length-1]].forEach((sg,k)=>{const sp=C[wall][k];out.push({kind:sp.kind,wall,seg:sg.i,at:sg.len/2,w:Math.min(sp.w,sg.len-.4),q:sg.q,ref:sp.ref});});}
+  [mine[0],mine[mine.length-1]].forEach((sg,k)=>{const sp=C[wall][k];out.push({kind:sp.kind,wall,seg:sg.i,at:sg.len/2,w:Math.min(sp.w,sg.len-.4),q:sg.q,ref:sp.ref});});
+  /* stadium-entrances2 (owner Dec 12, the ring's corner bays "very blank"): the gate's big letter on the outer facet either side of the
+     gate tunnel (the facet each approach along the ring faces), in its own quarter's colour (the colour changes at the portal centre line:
+     CT's 0.5 split), on the facet's longest free run (no way in / out covered) */
+  if(wall==='out')for(const sg of [mine[1],mine[mine.length-2]]){if(!sg)continue;const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0,best:[number,number]=[0,0];
+   for(const [o0,o1] of [...cuts,[sg.len,sg.len] as [number,number]]){if(o0-at>best[1]-best[0])best=[at,o0];at=Math.max(at,o1);}
+   const run=best[1]-best[0]-2*CONCOURSE_RULES.openingMargin;if(run<2)continue;out.push({kind:'gateletter',wall,seg:sg.i,at:(best[0]+best[1])/2,w:Math.min(W.gateletter,run-.05),q:sg.q,ref:id});}}
  return out;}
 
 /** A wall segment by wall + index. */
@@ -132,13 +138,23 @@ export const concourseBayCuts=(side:SideId):[number,number][]=>side===CONCOURSE_
 
 /** NPCs at the counters (stand items with `npc`) and two standing at the busiest junctions: existing stadium cast, PARKED today on the
  *  forecourt (cast.ts), moved here with their own talks; a fixed spot each (no route). yaw: the island's (0 faces +z). */
-export const CONCOURSE_STANDERS:readonly {npc:string;side:SideId;a:number;off:number}[]=[{npc:'stadium-guide-beatrix',side:'east',a:-9,off:2.2},{npc:'stadium-guide-iris',side:'west',a:9,off:2.2}];
+/* stadium-entrances2 (owner Dec 12, inside the Main Entrance looking out: "a person-shaped shadow on the left wall at head height with nobody
+   near"): Beatrix stood in the ring 3 m behind the hall's -z wall (a -9, 2.2 m off the outer wall); the bowl casts no shadows (mount.ts F4),
+   so a low sun threw her through that wall onto the hall side. The two guides now GREET in the halls: 1.6 m in from the ring end, 1.4 m off
+   the wall (beside the inner door frame), facing the way in (off < 0 = into the passage, face 'out' = toward the facade). */
+export const CONCOURSE_STANDERS:readonly {npc:string;side:SideId;a:number;off:number;face?:'out'}[]=[{npc:'stadium-guide-beatrix',side:'east',a:-4.6,off:-1.6,face:'out'},{npc:'stadium-guide-iris',side:'west',a:3.6,off:-1.6,face:'out'}];
 export function concourseNpcSpots():{npc:string;x:number;z:number;yaw:number}[]{const {segs,items}=concoursePlan(),out:{npc:string;x:number;z:number;yaw:number}[]=[];
  for(const it of items){if(!it.npc)continue;const sg=segs.find(s=>s.wall===it.wall&&s.i===it.seg)!,p=segAt(sg,it.at+1.2,1.15);
   out.push({npc:it.npc,x:p.x,z:p.z,yaw:Math.atan2(sg.nx*.6+sg.tx*.8,sg.nz*.6+sg.tz*.8)});}
- for(const st of CONCOURSE_STANDERS){const s=sideById(st.side),D=sideDepths(s),p=s2World(s,D.outerStart-st.off,st.a),i=s2World(s,D.lowerBack,st.a);
+ for(const st of CONCOURSE_STANDERS){const s=sideById(st.side),D=sideDepths(s),p=s2World(s,D.outerStart-st.off,st.a),i=s2World(s,st.face==='out'?s.wall:D.lowerBack,st.a);
   out.push({npc:st.npc,x:p.x,z:p.z,yaw:Math.atan2(i.x-p.x,i.z-p.z)});}
  return out;}
+/** stadium-entrances2: the Main Entrance's two greeters stand BESIDE the door frame (just outside the pylons: a = +-(half + 1.9), 2.4 m out
+ *  of the wall line), not in the 12 m opening; each strolls 1.4 m along the facade and back. World points from the layout at run time. */
+export function gateGreeterSpots():{npc:string;route:{x:number;z:number;pause:number}[]}[]{const s=sideById('east'),m=s.passages.find(p=>p.id==='main');if(!m)return [];
+ const at=(d:number,a:number)=>{const p=s2World(s,s.wall+d,a);return {x:p.x,z:p.z};};
+ return [['stadium-greeter-anouk',-1],['stadium-greeter-tomasz',1]].map(([npc,sg])=>{const a=(sg as number)*(m.half+1.9);
+  return {npc:npc as string,route:[{...at(2.4,m.a+a),pause:7},{...at(3.2,m.a+a+(sg as number)*1.4),pause:4}]};});}
 /** cast.ts hook: move the listed NPCs (only those the bowl parked) to their concourse spots. Returns the ids moved. */
 export function parkConcourseCast(npcs:{id:string;x:number;z:number;yaw?:number;workYaw?:number;floor?:unknown}[],routes:Record<string,{x:number;z:number}[]>,parked:string[]){const moved:string[]=[];
  for(const sp of concourseNpcSpots()){if(!parked.includes(sp.npc))continue;const d=npcs.find(n=>n.id===sp.npc);if(!d)continue;
