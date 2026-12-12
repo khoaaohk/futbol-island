@@ -31,6 +31,8 @@ export const CAM:Record<1|2|3|4,{B:number;H:number;A:number;LH:number;fov:number
  4:{B:6,H:4.6,A:4,LH:.9,fov:54,fovP:62,far:90}};
 /** Zone hysteresis (m): a walker keeps the zone they are in while any point this far round them is still in it. */
 export const HYST=.9;
+/** stadium-fix11: a portrait phone's look-ahead share (the corridor cameras) */
+export const PORTRAIT_LEAD=.4;
 /** Blend in / out with the follow camera (s); a corridor's camera end turns round after walking back toward it for REVERSE_HOLD s. */
 export const BLEND_S=.6,REVERSE_HOLD=.6,CTL_BLEND=.3,CTL_TURN=2.5;
 /** The gate lead-in: this far outside a gate's mouth (on its axis) the corridor view already starts (the camera is behind you). */
@@ -181,7 +183,9 @@ export function createInteriorView(){
       if(c.z>sh.z1-.6){c.z=Math.max(sh.z1-.6,c.z-.15);if(cv.z>0)cv.z=0;}}/* slides along the block's face (no jump); in line with the shaft at <= 4.5 m/s (past its end the block's face hid the walker) */
      // never into the outer block's solid ground floor: slide along it (x alone, z alone, else stay)
      if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
-    st.look.x=px+fx*A*near;st.look.y=floorE+LH;st.look.z=pz+fz*A*near;
+    /* stadium-fix11 (interior: out of frame on phone corners / the concourse): a portrait lens is narrow (~18 deg each side): its look point
+       stays nearer the walker (PORTRAIT_LEAD of the look-ahead), so a camera the ring's walls push sideways in a turn keeps them in frame */
+    const lead=aspect<.85&&kind!==VIEW.PASS?PORTRAIT_LEAD:1;st.look.x=px+fx*A*near*lead;st.look.y=floorE+LH;st.look.z=pz+fz*A*near*lead;
     fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0?Infinity:R0.far;}
    st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right

@@ -79,11 +79,17 @@ function keep(s:Seat|null,x:number,z:number,occ:ReadonlySet<string>|undefined,pr
 /** The seated camera for the new bowl's seats (null: a lower straight seat keeps stadiumSeats' own view). From behind the sitter and
  *  above, looking at the pitch (towards the near half from the corners and the rooftop); the rooftop seats sit close and high so the
  *  rim's parapet stays below the picture. */
-export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|sky:|[a-z]+:[UL]\d)/.test(seat.id))return null;/* only this table's seats + the skybox's armchairs (stadium-fix7) (not the lower straight rows' stadiumSeats ids) */const P=s2Params(),C=P.centre,fx=Math.sin(seat.yaw),fz=Math.cos(seat.yaw),rim=seat.row===200;
+export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|sky:|[a-z]+:[UL]?\d)/.test(seat.id))return null;/* only this table's seats + the skybox's armchairs (stadium-fix7) (not the lower straight rows' stadiumSeats ids) */const P=s2Params(),C=P.centre,fx=Math.sin(seat.yaw),fz=Math.cos(seat.yaw),rim=seat.row===200;
  /* stadium-fix7 (owner's pictures: the skybox / high-row seated views were the player's head + the glass rail): a row / corner / skybox seat
     looks from ROW_VIEW (close behind and high over the head: the head sits more than half a field of view under the look line, so it is
     out of the picture on desktop and portrait alike) at the pitch's own level (the old bowl's look heights were world heights for a
     pitch at y 0: this pitch is at baseY). The rooftop benches keep RIM_VIEW. */
+ /* stadium-fix11 (owner B: "the player's head and an orange shape" from a lower seat): the LOWER straight rows used the old bowl's view
+    (stadiumSeats: 0.4 m behind the seat at the mid concourse's level: the sitter's head filled the picture and a concourse sign's pennant
+    hung in front of the lens). Now the sitter's own eyes (the player is not drawn while seated: stadiumSit hidesPlayer), looking at the pitch;
+    a portrait phone aims at the centre spot with the portrait lens */
+ if(/^(?!sky:|rim:)[a-z]+:\d/.test(seat.id)){const open=seat.row<LOWER_EYE.openRows,front=seat.row<2,bk=front?LOWER_EYE.frontBack:open?LOWER_EYE.openBack:LOWER_EYE.back,x=seat.x-fx*bk,z=seat.z-fz*bk,y=seat.y+(front?LOWER_EYE.frontUp:open?LOWER_EYE.openUp:LOWER_EYE.up);
+  return raised?{x,y,z,lx:C.x,ly:P.baseY,lz:C.z,s2:true,fovP:S2_PORTRAIT_FOV}:{x,y,z,lx:C.x+(seat.x-C.x)*LOWER_EYE.toward,ly:P.baseY+ROW_VIEW.lookUp,lz:C.z+(seat.z-C.z)*LOWER_EYE.toward,s2:true};}
  const back=rim?(raised?RIM_VIEW.raisedBack:RIM_VIEW.back):ROW_VIEW.back,up=rim?(raised?RIM_VIEW.raisedUp:RIM_VIEW.up):ROW_VIEW.up;
  /* stadium-fix10 (owner B): a portrait phone (raised) sits the row / corner / skybox camera PORTRAIT_ROW back and up and aims it at the
     pitch's centre spot (the lens is S2_PORTRAIT_FOV); a seat under the upper deck keeps its camera under the soffit (the camera sat inside
@@ -93,6 +99,10 @@ export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|sky:|[a-z]+:[UL
  const lx=C.x+(seat.x-C.x)*.3,lz=C.z+(seat.z-C.z)*.3,x=seat.x-fx*back,z=seat.z-fz*back,y=rim?seat.y+up:underSoffit(x,seat.y+up,z,seat.y);return {x,y,z,lx,ly:rim?(raised?-2:.4):P.baseY+ROW_VIEW.lookUp,lz,s2:true};}
 /** stadium-fix10: the portrait seat camera (m back from the seat away from the centre spot, m up) and its vertical lens (deg; the game's
  *  portrait lenses run 55-78: the train's driver view is 78) */
+/** stadium-fix11: a lower straight seat's camera (the sitter is not drawn): rows 0-1 (frontBack / frontUp) and rows 2-5 (openBack / openUp)
+ *  in front of the upper deck's overhang look from behind and above like the other rows; rows 6-13 (under the overhang: a camera behind them
+ *  sits among the mid concourse's hanging signs) from the sitter's eyes (back / up). toward: the look point's share of the seat's offset from the centre */
+export const LOWER_EYE={back:.1,up:1.3,toward:.3,openRows:6,openBack:3,openUp:6,frontBack:6,frontUp:10} as const;
 export const PORTRAIT_ROW={back:4,up:12} as const,S2_PORTRAIT_FOV=72;
 /** A camera over a seat that is under the upper deck (ring depth past the deck's front edge, the seat below the soffit) stays 0.5 m under the soffit. */
 function underSoffit(x:number,y:number,z:number,seatY:number){const P=s2Params(),cap=P.baseY+P.upper.soffit-.5;if(seatY>=cap||y<=cap)return y;
