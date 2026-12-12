@@ -5,7 +5,8 @@ import {s2CornerParts,s2CornerColliders} from './corners';
 import {S2C,S2C_WALK} from './palette';// merge-b: the walk-in floor + wall roles on the passages / hall stair foot
 import {concourseBayCuts,CONCOURSE_BAY} from './concourseData';// stadium-concourse: the machines' bay
 import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow} from './skybox';
-import {s2StandsParts,s2StandCards} from './standsParts';
+import {s2StandsParts,s2StandCards,s2RooftopParts} from './standsParts';
+import {CONCOURSE_Q} from './concourseData';// POLISH2 P2: the quarter colours (wing-wall bands)
 import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,cornerAxis,cornerXZ,cornerDU,S2_TUNNEL,wingTop,s2RoofMasts,S2_ROOF_MAST,standAisles,type S2Side,type WBox,type SideId} from './layout';
 
 /** Which mesh a piece joins (stadiumView, F1): 'outer' (the shell seen from outside: outer blocks, perimeter, gates, facade, store fronts,
@@ -32,6 +33,13 @@ const SEAT=['#d8cfbd','#cec4af'],SOFFIT_LIT='#ede6d6',LAMP='#fffbe8',/* stadium-
  *  pinned by tests/stadium2-layout.cjs), and the big screen on the south rim (= stadiumSeats.ts SCREEN: z = `d`, its frame `lift` m over
  *  the rim; legs at +-`legs`). */
 export const S2_SCREEN={d:83,lift:.8,legs:7} as const;
+/** POLISH2 P2 (audit E2: "the boards round the pitch are plain near-black strips"; the MLS GO name + mark are approved): sponsor-style
+ *  panels on the pitch-side boards' faces, east + west only, every 12 m (8 a side, all on a board: stadiumSeats.ts stadiumSponsorLayout's
+ *  side boards, local x +-35.5, z -48.5..-26.5 / -23.5..-1.5 / 1.5..23.5 / 26.5..48.5, 0.92 m tall), 3 cm proud toward the pitch. World;
+ *  mount.ts buildLabels draws each as the label atlas's band-mark cell (0 textures, +2 triangles a panel on the label mesh). */
+export function s2BoardMarks(){const P=s2Params(),C=P.centre,out:{x:number;y:number;z:number;w:number;yaw:number}[]=[];
+ for(const sx of [-1,1])for(const z of [-42,-30,-18,-6,6,18,30,42])out.push({x:C.x+sx*(35.5-.03),y:P.baseY+.46,z:C.z+z,w:1.45,yaw:-sx*Math.PI/2});
+ return out;}
 /** Deterministic 0..1 (the crowd fill, never Math.random: the build is reproducible). */
 const hash=(i:number)=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 
@@ -55,7 +63,8 @@ export function s2LowerCards(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number
   for(const [a0,a1] of seats){const n=Math.max(0,Math.floor((a1-a0)/Q.pitch)),start=(a0+a1)/2-(n-1)*Q.pitch/2;
    for(let k=1;k<n-1;k++){const sa=start+k*Q.pitch;for(let i=0;i<Q.rows;i++){
     if(!lowerCardAt(si,i,sa,reach))continue;const d=st.inner+i+Q.seatDepth-.04,wx=st.axis==='x'?P.centre.x+d*st.out:P.centre.x+sa,wz=st.axis==='x'?P.centre.z+sa:P.centre.z+d*st.out;
-    if(lowerRowTop(i)<=P.corner.vomCeil+1e-6&&inCornerTrench(wx,wz,S2_TUNNEL.wing+.3))continue;/* stadium-corners: + the wing wall *//* stadium-shape3: none in a corner vomitory's trench */
+    if(lowerRowTop(i)<=P.corner.vomCeil+1e-6&&inCornerTrench(wx,wz,S2_TUNNEL.wing+.5))continue;/* POLISH2 P2 (VERIFY #10): 0.5 m clear of the wing wall's outer face (was .3) */
+    {const s=P.sides.find(q=>q.id===st.id);if(s&&s.passages.some(m=>Math.abs(sa-m.a)<m.half+S2_TUNNEL.wing+.5))continue;}/* POLISH2 P2: none on / against a passage's wing wall (the west table's gap is +-5 = the passage itself) *//* stadium-corners: + the wing wall *//* stadium-shape3: none in a corner vomitory's trench */
     out.push({x:wx,y:P.baseY+lowerRowTop(i)+.36,z:wz,yaw:inward,pick:h3(sa,i+9,si+29),sa,row:i,stand:st.id});}}}});
  return out;}
 
@@ -187,7 +196,11 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    for(const e of [-1,1] as const){const a=p.a+e*p.half,aw=a+e*wg;
     for(let k=0;k<n;k++){const da=s.inner+(D.lowerBack-s.inner)*k/n,db=s.inner+(D.lowerBack-s.inner)*(k+1)/n,ha=top(da),hb=top(db);
      sq(s,'inner',S2C.wall/* merge-b: the passage face in the wall role */,[[da,a,0],[db,a,0],[db,a,hb],[da,a,ha]],[0,-e,0]);sq(s,'inner',CONCRETE_D,[[da,aw,0],[db,aw,0],[db,aw,hb],[da,aw,ha]],[0,e,0]);
-     sq(s,'inner','#efe9dc',[[da,a,ha],[db,a,hb],[db,aw,hb],[da,aw,ha]],[0,0,1]);}
+     sq(s,'inner','#efe9dc',[[da,a,ha],[db,a,hb],[db,aw,hb],[da,aw,ha]],[0,0,1]);
+     /* POLISH2 P2 (audit E1, VERIFY #3: the wing walls read as blank grey slopes from the rows and the pitch): a 0.5 m band in the
+        quarter's colour under the coping on both faces (3 cm proud), so the slope reads as a capped, banded parapet (the ink dado at
+        the foot is entrances.ts's skirting) */
+     const qc=CONCOURSE_Q[s.id].paint,ai=a-e*.03,ao=aw+e*.03;sq(s,'inner',qc,[[da,ai,ha-.5],[db,ai,hb-.5],[db,ai,hb],[da,ai,ha]],[0,-e,0]);sq(s,'inner',qc,[[da,ao,ha-.5],[db,ao,hb-.5],[db,ao,hb],[da,ao,ha]],[0,e,0]);}
     const r0=lowerRowTop(0);sq(s,'inner',CONCRETE_D,[[s.inner,a,r0],[s.inner,aw,r0],[s.inner,aw,top(s.inner)],[s.inner,a,top(s.inner)]],[-1,0,0]);}}/* over row 0's riser (the same plane: not coplanar with it) */
   // MID CONCOURSE slab (base) over the ground concourse
   box('inner',worldBox(s,D.lowerBack,D.outerStart,-s.span,s.span,P.concourse.top-P.concourse.thick,P.concourse.top),CONCRETE);/* stadium-fix5 (REVIEW-DEC11 #6, the grey triangle in 08): the slab stopped 4 m short of the outer wall (concourseBack 60 < outerStart 64): the upper deck's dark soffit showed through the slot; it now reaches the wall */
@@ -226,6 +239,10 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   if(RS)sq(s,T,SOFFIT_LIT,[[deckFrame(s).aisleBack,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a1,P.upper.soffit],[deckFrame(s).aisleBack,RS.a1,P.upper.soffit]],[0,0,-1]);/* stadium-fix9 (owner F): the soffit under the rim stair's slot (the mid concourse saw up through its open underside) */
   /* stadium-shape: the rim's finish (no roof any more): a cream cap on the rear wall over the upper deck's back row */
   for(const [a0,a1] of spans(-s.span,s.span,[...(RS?[[RS.a0,RS.a1] as [number,number]]:[]),...standAisles(s).upper]))box('outer',worldBox(s,D.outerStart-.15,D.outerStart+.35,a0,a1,P.outer.top,P.outer.top+P.outer.parapet),'#efe9dc');/* stadium-stands: + the upper aisles' stair heads *//* stadium-shape4: in 'outer' (never dropped with the tall mesh) *//* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
+  /* POLISH2 P2 (the roof deck kind: an ink skirting always separates floor and wall): 0.2 m of ink at the foot of the inner parapet's
+     rooftop face and of the outer parapet's inner face (2 cm proud), so the deck has an edge */
+  for(const [a0,a1] of spans(-s.span,s.span,[...(RS?[[RS.a0,RS.a1] as [number,number]]:[]),...standAisles(s).upper]))sq(s,'outer','#244d49',[[D.outerStart+.37,a0,P.outer.top],[D.outerStart+.37,a1,P.outer.top],[D.outerStart+.37,a1,P.outer.top+.2],[D.outerStart+.37,a0,P.outer.top+.2]],[1,0,0]);
+  sq(s,'outer','#244d49',[[s.wall-.02,-s.span,P.outer.top],[s.wall-.02,s.span,P.outer.top],[s.wall-.02,s.span,P.outer.top+.2],[s.wall-.02,-s.span,P.outer.top+.2]],[-1,0,0]);
   box('outer',worldBox(s,s.wall,s.wall+.08,-s.span,s.span,outerTop+.2,outerTop+1.1),s.accent);// a team-colour band on the facade
   let soff0=Infinity;// the soffit under the rows with no vomitory slot: one quad
   // UPPER DECK (tall): one box per row from the soffit, a parapet along its front; crowd cards (near only)
@@ -285,6 +302,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    labels.push({kind:'label',text:p.label,x:p.x+s.out*.16,y:p.y,z:p.z,w:p.w*.7,h:p.w*.7/8,yaw:f.yaw});}}
  parts.push(...s2DeckParts(),...s2SkyboxParts()/* stadium-skybox (own budget) */);
  parts.push(...s2StandsParts());/* stadium-stands: aisle steps, chevrons, rooftop benches */
+ parts.push(...s2RooftopParts());/* POLISH2 P2: the roof deck's joints, walking lane, planters, corner roundels */
  for(const c of s2StandCards())parts.push({kind:'card',group:c.group,far:true,x:c.x,y:c.y,z:c.z,w:.5,h:.72,yaw:c.yaw,c:CROWD[Math.floor(c.pick*CROWD.length)%CROWD.length]});
  {const c=s2CornerParts();parts.push(...c.parts);labels.push(...c.labels);}// stadium-shape: the four corner stands
  // stadium-shape: the big screen stands on the south stand's rim (stadiumSeats.ts SCREEN with the switch on): two legs + a back brace

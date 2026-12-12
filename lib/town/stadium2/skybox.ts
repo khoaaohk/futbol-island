@@ -34,8 +34,8 @@ export const S2_SKYBOX={side:'east' as const,a:13,back:56,wallT:.3,
  budget:{tris:2500,draws:0},
 } as const;
 const K=S2_SKYBOX;
-const GLASS='#a9d3d6',GLASS_D='#7fb3b8',RAILC='#53605f',CARPET='#2d3550',LEATHER='#8c2f39',LEATHER_D='#6f2430',ARM='#3b2b25',WOOD='#7a5638',
- TOP='#efe9dc',WALL='#5a4636',FASCIA='#244d49',GOLD='#e3b341',SIGN='#1d2b2a',TABLE_TOP='#f4efe2',TABLE_LEG='#385a4e';
+const GLASS_D='#7fb3b8',RAILC='#53605f',CARPET='#2d3550',LEATHER='#8c2f39',LEATHER_D='#6f2430',ARM='#3b2b25',WOOD='#7a5638',
+ TOP='#efe9dc',WALL='#e7e2d5'/* POLISH2 P2 (audit E4: "a brown slab seen from the upper rows, a colour that belongs nowhere else in the bowl"): the roof role (was wood brown #5a4636) */,FASCIA='#244d49',GOLD='#e3b341',SIGN='#1d2b2a',TABLE_TOP='#f4efe2',TABLE_LEG='#385a4e';
 
 const side=()=>sideById(K.side);
 /** The frame numbers the rest reads (the aisle's floor + back line, the upper deck's front). */
@@ -81,9 +81,11 @@ export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBa
  // the back wall (row 8's front, from the soffit to row 7's top: it closes the cut) + a fascia band with a gold line along its top
  const top=upperRowTop(7);box(bw,K.back,-A,A,soffit,top,WALL,'east');
  box(bw-.06,bw,-A+.3,A-.3,top-1.1,top-.25,FASCIA,'east');box(bw-.08,bw-.06,-A+.3,A-.3,top-.42,top-.34,GOLD,'east');
- // glass balustrade on the aisle's parapet (top 1.0 m over the floor): a glass band + a slim top rail, the length of the skybox
- box(front-.2,front-.12,-A,A,floor+1,floor+1.5,GLASS);box(front-.24,front-.08,-A,A,floor+1.5,floor+1.58,RAILC);
- box(front+.02,front+.06,-A,A,floor+.08,floor+.98,GLASS_D);
+ /* POLISH2 P2 (audit D6: sitting in a VIP seat on the desktop the bottom third of the screen was a blank blue-grey band): the glass band
+    over the parapet (1.0 .. 1.58 m) is gone; the parapet keeps a slim rail on its top (1.0 .. 1.06 m) and its inner face reads as a box
+    front: ink below, the top 0.3 m glass-light (the same two boxes' worth of triangles) */
+ box(front-.24,front-.08,-A,A,floor+1,floor+1.06,RAILC);
+ box(front+.02,front+.06,-A,A,floor+.08,floor+.68,SIGN);box(front+.02,front+.06,-A,A,floor+.68,floor+.98,GLASS_D);
  // the two doors: posts + a header across the aisle at each end, the VIP sign on the header's outer face
  for(const sg of [-1,1]){const a0=sg*K.a-Dp.post/2,a1=sg*K.a+Dp.post/2;
   box(front+.2,Dp.clear0,a0,a1,floor,floor+Dp.h,SIGN);box(Dp.clear1,aisleBack,a0,a1,floor,floor+Dp.h,SIGN);box(front+.2,aisleBack,a0,a1,floor+Dp.h,floor+Dp.h+Dp.head,SIGN);
