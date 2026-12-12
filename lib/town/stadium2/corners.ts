@@ -81,7 +81,7 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   seg(all,uf,aisleH,aisleU,aisleH,0,1,PAVING);
   for(let i=aisleRows;i<U.rows;i++){const u0=uf+i*U.rowDepth,u1=u0+U.rowDepth,h=upperRowTop(i),hp=i===aisleRows?aisleH:upperRowTop(i-1),c=SEAT[i%2];
    seg(all,u0,hp,u0,h,-1,0,c,tall);seg(all,u0,h,u1,h,0,1,c,tall);}
-  const ub=Cd.upperBack;seg(all,ub,U.soffit,uf,U.soffit,0,-1,CONCRETE_D,tall);
+  const ub=Cd.upperBack;seg(all,ub,U.soffit,uf,U.soffit,0,-1,CONCRETE,tall);/* stadium-shape4: a light soffit over the corner passage's mouth (was the dark concrete) */
   seg(all,ub,upperRowTop(U.rows-1),ub,top,-1,0,CONCRETE_D,tall);
   // OUTER BLOCK: the ground ring's back wall (cut by the gate tunnel), the mid concourse's back wall, the top, the outer wall
   const os=Cd.outerStart;for(const ts of [left(gL),right(gR)])seg(ts,os,0,os,slab,-1,0,CONCRETE_D);
@@ -120,7 +120,14 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   for(let i=aisleRows;i<U.rows;i++)cards(Cd.upperFront+i*U.rowDepth+.45,upperRowTop(i),CARD_UP,true,()=>false);
   // the gate's name on the tunnel's inner mouth (the facade's portal name is the dress's, outside)
   {const A=cornerAxis(q),[dE,dN]=cornerDU(q,os),p=cornerXZ(q,A.tMid,dE,dN),g=s2Params().gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);
-   if(g)labels.push({kind:'label',text:g.name,x:p.x-A.nx*.08,y:P.baseY+slab-.75,z:p.z-A.nz*.08,w:6,h:.75,yaw:Math.atan2(-A.nx,-A.nz)});}
+   if(g)labels.push({kind:'label',text:g.name,x:p.x-A.nx*.08,y:P.baseY+slab-.75,z:p.z-A.nz*.08,w:6,h:.75,yaw:Math.atan2(-A.nx,-A.nz)});
+   /* stadium-shape4: the PORTAL from the ground ring into the corner passage (the lower deck's back line, 8 m x 7 m to the slab): the
+      gate's name hangs under the slab facing the ring, an arrow either side pointing on to the pitch (clear height under them 6.0 m) */
+   const [qE,qN]=cornerDU(q,lb+.3),c=cornerXZ(q,A.tMid,qE,qN),y0=P.baseY+slab-1;
+   if(g){labels.push({kind:'label',text:g.name,x:c.x,y:y0+.4,z:c.z,w:4.4,h:.66,yaw:Math.atan2(A.nx,A.nz)});
+    const tri:number[]=[],pt=(t:number,y:number)=>[c.x+A.tx*t+A.nx*.02,y,c.z+A.tz*t+A.nz*.02],fw=(a:number[],b:number[],d:number[])=>{const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];tri.push(...(n[0]*A.nx+n[2]*A.nz>=0?[...a,...b,...d]:[...a,...d,...b]));};
+    for(const t0 of [-2.95,2.95]){const a=pt(t0-.1,y0+.05),b=pt(t0+.1,y0+.05),c2=pt(t0+.1,y0+.45),d=pt(t0-.1,y0+.45);fw(a,b,c2);fw(a,c2,d);fw(pt(t0-.32,y0+.45),pt(t0+.32,y0+.45),pt(t0,y0+.85));}
+    parts.push({kind:'mesh',group:'inner',far:false,pos:tri,c:'#f4f1e6',id:'portal-arrow'});}}
  }
  return {parts,labels};}
 
@@ -129,7 +136,7 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
 export function s2CornerColliders():Collider[]{const P=s2Params(),K=P.corner,Cd=cornerDeltas(),out:Collider[]=[];
  for(const q of s2Corners()){const wU=cornerWallU(q);
   for(const r of cornerRaster(q,(u,_t,x,z)=>u>-.05&&u<Cd.lowerBack&&!inCornerCorridor(q,x,z,K.vomHalf),'in'))out.push({...r,id:'lower-corner-'+q.id});
-  const A=cornerAxis(q),G=P.gates.find(g=>g.corner&&g.corner[0]===q.sx&&g.corner[1]===q.sz),open=(G?.width??10)/2;
+  const A=cornerAxis(q),G=P.gates.find(g=>g.corner&&g.corner[0]===q.sx&&g.corner[1]===q.sz),open=G?Math.min(G.width/2,P.gate.turnstile.off-P.gate.turnstile.w/2):5;/* stadium-shape4: the turnstiles stand against the posts: the mouth's wall raster takes them in (no separate boxes: no pocket between the two) */
   /* the gate's posts stand in the mouth (the last P.gate.post + .3 m): there the corridor is the gate's clear opening, so posts + wall are one solid */
   for(const r of cornerRaster(q,(u,_t,x,z)=>u>Cd.outerStart&&u<wU+.6&&!inCornerCorridor(q,x,z,(x-A.x)*A.nx+(z-A.z)*A.nz>-(P.gate.post+.3)?open:K.tunnelHalf),'in'))out.push({...r,id:'outer-corner-'+q.id});}
  return out;}

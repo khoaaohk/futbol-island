@@ -81,9 +81,10 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
  // move to the mast heads while the player is in or near the bowl (never by camera score: the bowl is huge from afar).
  const stadiumRoot=new T.Group();stadiumRoot.name='stadium-floodlights';stadiumRoot.position.y=STADIUM_BASE;/* the west terrace (?elev=1) */scene.add(stadiumRoot);
  const stadiumLenses:T.BufferGeometry[]=[],glowPoints:number[]=[];
- for(const m of MASTS){const yaw=Math.atan2(-m.sx,-m.sz),fx=Math.sin(yaw),fz=Math.cos(yaw);
-  for(let col=0;col<4;col++)for(let row=0;row<3;row++){const g=new T.BoxGeometry(1.25,.85,.08);g.translate((col-1.5)*1.42,(row-1)*1.02,MAST_HEAD.front+.04);g.rotateY(yaw);g.translate(m.x,MAST_HEAD.y,m.z);stadiumLenses.push(g);}
-  glowPoints.push(m.x+fx*1.2,MAST_HEAD.y,m.z+fz*1.2);}
+ for(const m of MASTS){const yaw=Math.atan2(-m.sx,-m.sz),fx=Math.sin(yaw),fz=Math.cos(yaw),hy=m.y??MAST_HEAD.y;
+  /* stadium-shape4 (lag_stadium2): the rim banks are tilted (m.t) and their lenses are single faces (2 triangles, not a 12-triangle box) */
+  for(let col=0;col<4;col++)for(let row=0;row<3;row++){const g=m.t?new T.PlaneGeometry(1.25,.85):new T.BoxGeometry(1.25,.85,.08);g.translate((col-1.5)*1.42,(row-1)*1.02,MAST_HEAD.front+.04);if(m.t)g.rotateX(m.t);g.rotateY(yaw);g.translate(m.x,hy,m.z);stadiumLenses.push(g);}
+  glowPoints.push(m.x+fx*1.2,hy,m.z+fz*1.2);}
  const stadiumLensGeometry=mergeGeometries(stadiumLenses)!;stadiumLenses.forEach(g=>g.dispose());stadiumLensGeometry.computeBoundingSphere();owned.push(stadiumLensGeometry);
  const stadiumLensMesh=new T.Mesh(stadiumLensGeometry,lenses);stadiumLensMesh.name='stadium-floodlight-panels';stadiumLensMesh.castShadow=stadiumLensMesh.receiveShadow=false;stadiumLensMesh.matrixAutoUpdate=false;stadiumRoot.add(stadiumLensMesh);fixtures.push(stadiumLensMesh);
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;

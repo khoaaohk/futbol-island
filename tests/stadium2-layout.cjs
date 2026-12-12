@@ -26,9 +26,9 @@ ok('the six ways in (world, pinned): stadium-shape: Gates A-D in the corner stan
  eq(Object.keys(g).sort(),Object.keys(want).sort());
  for(const [id,[x,z,w]] of Object.entries(want)){assert.ok(near(g[id].x,x,.01)&&near(g[id].z,z,.01)&&g[id].width===w,id+' at '+g[id].x+','+g[id].z+' w '+g[id].width);assert.ok(near(g[id].y,4.2));}
  for(const q of Object.values(g)){if(q.passage)continue;const c=L.cornerOf(q.x-q.outX*2,q.z-q.outZ*2);assert.ok(c&&c.sx===q.corner[0]&&c.sz===q.corner[1],q.id+' in its corner');assert.ok(Math.abs(L.cornerRing(c,q.x-q.outX*.5,q.z-q.outZ*.5).t-.5)<.02,q.id+' on the middle facet');assert.ok(!L.inS2Bowl(q.x+q.outX*.5,q.z+q.outZ*.5)&&L.inS2Bowl(q.x-q.outX*.5,q.z-q.outZ*.5),q.id+' on the rounded wall line');}});
-ok('each gate opening is clear for a walker on 3 lanes (>= 2.3 m) and the wall either side is solid',()=>{
+ok('each gate opening is clear for a walker across its lane(s) (stadium-shape4: corner gates one 8.6 m lane; passages 3 lanes) and the wall either side is solid',()=>{
  const col=PT.s2Colliders();
- for(const g of L.s2Gates()){const s=P.sides.find(v=>v.id===g.side),lanes=g.passage?[0,-(g.width/2-1.2),g.width/2-1.2]:[0,-3.85,3.85];
+ for(const g of L.s2Gates()){const s=P.sides.find(v=>v.id===g.side),lanes=g.passage?[0,-(g.width/2-1.2),g.width/2-1.2]:[0,-3.4,3.4];/* stadium-shape4: one 8.6 m lane between the turnstiles (against the posts) */
   for(const off of lanes)for(let t=-8;t<=8;t+=.25){const x=g.x+g.outX*t+g.alongX*off,z=g.z+g.outZ*t+g.alongZ*off;
    assert.ok(!col.some(o=>S.insideObstacle(x,z,o,.32)),g.id+' lane '+off+' blocked at t '+t);}
   if(!g.passage)for(const off of [g.width/2+.5,-(g.width/2+.5)]){const x=g.x+g.alongX*off-g.outX*.3,z=g.z+g.alongZ*off-g.outZ*.3;assert.ok(col.some(o=>S.insideObstacle(x,z,o,.05)),g.id+' post at '+off);}}});
@@ -55,7 +55,6 @@ ok('nothing below ground; every piece inside the footprint (+ the forecourt / pl
  const xyz=p=>{if(p.kind==='mesh'){let y=1e9,x=0,z=0;for(let i=0;i<p.pos.length;i+=3){y=Math.min(y,p.pos[i+1]);x+=p.pos[i];z+=p.pos[i+2];}const n=p.pos.length/3;return {y,x:x/n,z:z/n};}if(p.kind==='obox')return {y:p.y0,x:p.x,z:p.z};return null;};
  for(const p of parts){const m=xyz(p);if(m){assert.ok(m.y>=P.baseY-1e-6,'below ground: '+p.kind);assert.ok(m.x>=f.minX-1&&m.x<=f.maxX+1&&m.z>=f.minZ-1&&m.z<=f.maxZ+1,'outside the footprint');continue;}const y=p.kind==='box'?p.box.y0:p.kind==='beam'?Math.min(p.a[1],p.b[1]):p.y-p.h/2;assert.ok(y>=P.baseY-1e-6,'below ground: '+JSON.stringify(p).slice(0,120));
   const x=p.kind==='box'?p.box.x:p.kind==='beam'?p.a[0]:p.x,z=p.kind==='box'?p.box.z:p.kind==='beam'?p.a[2]:p.z;
-  if(Math.hypot(Math.abs(x-P.centre.x)-PT.S2_MAST.x,Math.abs(z-P.centre.z)-PT.S2_MAST.z)<5)continue;/* stadium-shape: the floodlight masts stand outside the rounded corners (inside the allowed area) */
   assert.ok(x>=f.minX-1&&x<=f.maxX+1&&z>=f.minZ-1&&z<=f.maxZ+1,'outside the footprint');}
  const plat=PT.s2Parts({platform:true}).parts.length-parts.length;assert.equal(plat,2,'the platform flag adds the platform + forecourt paving only');});
 ok('the land (contract v1): the bowl inside the allowed area (growth 15 / 14 m), clear of the new west straight (x -399.7) and station; forecourt 60 x 100 m, 15 m east of the facade',()=>{

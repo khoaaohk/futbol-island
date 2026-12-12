@@ -216,9 +216,11 @@ export function plazaFlagPoles(){const P=STADIUM_PLAZA,pcz=(P.minZ+P.maxZ)/2,out
 export function stadiumSponsorLayout(plazaFlags:readonly {x:number;z:number}[]=plazaFlagPoles()):SponsorLayout{
  const boards:SponsorQuad[]=[],H=.92,y=H/2,E=Math.PI/2;
  for(let i=0;i<4;i++)boards.push({x:-35.5,y,z:-37.5+i*25,w:22,h:H,yaw:E});
- for(let i=0;i<4;i++)boards.push({x:-22.5+i*15,y,z:54,w:14,h:H,yaw:Math.PI});
+ /* stadium-shape4 (lag_stadium2): the end boards next to the corners stop short of the 8 m corner passages (x 15.5 .. 26.8) */
+ const eb=(i:number)=>STADIUM2&&(i===0||i===3)?{x:i?21.15:-21.15,w:11.3}:{x:-22.5+i*15,w:14};
+ for(let i=0;i<4;i++)boards.push({...eb(i),y,z:54,h:H,yaw:Math.PI});
  for(let i=0;i<4;i++)boards.push({x:35.5,y,z:37.5-i*25,w:22,h:H,yaw:-E});
- for(let i=0;i<4;i++)boards.push({x:22.5-i*15,y,z:-54,w:14,h:H,yaw:0});
+ for(let i=0;i<4;i++){const e=eb(i);boards.push({x:-e.x,y,z:-54,w:e.w,h:H,yaw:0});}
  const fy=FASCIA.y-B,fx=ROOF.back+FRAME_PROUD+FASCIA_PROUD;
  return {
   boards,
@@ -233,4 +235,8 @@ export function stadiumSponsorLayout(plazaFlags:readonly {x:number;z:number}[]=p
 /** Board colliders (world): each board of the ring as a thin box; the 1–3 m gaps between boards stay open. */
 export function boardColliders(l:SponsorLayout):Rect[]{return l.boards.map(b=>{const side=Math.abs(Math.sin(b.yaw))>.5;return side?{x:STADIUM.x+b.x,z:STADIUM.z+b.z,w:.3,d:b.w}:{x:STADIUM.x+b.x,z:STADIUM.z+b.z,w:b.w,d:.3};});}
 /** Floodlight masts at the four open corners (world). */
-export const MASTS=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*(STADIUM2?86:51),z:STADIUM.z+sz*(STADIUM2?72:67),sx,sz}));/* stadium-shape: outside the new bowl's rounded corners (stadium2/parts.ts S2_MAST) */
+/** The floodlight heads (world x / z of the lamp bank; sx / sz point away from the pitch). stadium-shape4 (lag_stadium2, owner Dec 11: "add
+ *  stadium lights to the top of the roof"): EIGHT banks on the new bowl's rim (stadium2/layout.ts s2RoofMasts, pinned by
+ *  tests/stadium2-layout.cjs): four corners first (fieldLighting's pool reach reads MASTS[0]), the sides' middles, the south one on the
+ *  screen; `y` = the bank's height over the stadium ground, `t` = its tilt down (rad). */
+export const MASTS:readonly {x:number;z:number;sx:number;sz:number;y?:number;t?:number}[]=STADIUM2?([[67.42,-86.43,32.1],[67.42,86.43,32.1],[-67.42,86.43,32.1],[-67.42,-86.43,32.1],[79.85,0,32.1],[-79.85,0,32.1],[0,-99.85,32.1],[0,83.2,38.7]] as const).map(([x,z,y])=>{const l=Math.hypot(x,z);return {x:STADIUM.x+x,z:STADIUM.z+z,sx:x/l,sz:z/l,y,t:.35};}):[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*51,z:STADIUM.z+sz*67,sx,sz}));
