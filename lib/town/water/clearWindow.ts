@@ -37,6 +37,8 @@ import {DIVE_SLOTS} from './diveSpots';
  * Per frame: one field lookup, one Vector4 write; the scatter runs only on a 16 m snap or a tier change. No allocation per frame.
  */
 /** The seabed's turquoise is the sea's shallow colour times this (the water over it adds its own tint). */
+/** merge-a: with lag_stadium2, no coral / grass / creatures in the clear window west of this x (the new west coast's shallows). */
+export const S2_CLEAR_WEST=-405;
 export const CLEAR_BED_TINT=.9;
 export const CLEAR_BED={cell:4,half:116,snap:20,floor:4.2} as const;// floor = underwater.ts CLEAR_LOOK.floor (the fishing catch and schools use it when the window serves)
 /**
@@ -266,7 +268,12 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  const reducedMotion=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  let k=0,cx=NaN,cz=NaN,radius=0,formations=0,capF=0,capG=0,lx=0,lz=0,look=false,winR=0;
  const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),UP=new T.Vector3(0,1,0),COL=new T.Color();
- const placeOk=(f:IsleCpuField,x:number,z:number,lo:number,hi:number)=>{const d=f.distance(x,z);if(d<1.5||d*clearWinK(x,z)>CLEAR_WIN.band[0]+2)return -1;
+ /* merge-a (lag_stadium2 only; shore cost): stadium-ground widened the shore field 60 m west so the new west coast (x -421..-440) has
+    its swash and shallows; that also opened this window's full coral / sea grass / creature scatter along it (iPhone, west beach:
+    +18 draws / +73k triangles). West of S2_CLEAR_WEST the window keeps its seabed sheet + see-through water only (no coral, grass or
+    life): about +2 draws / +7k triangles. Switch off: x never reaches it (the live field starts at -422, the old coast is at ~-340). */
+ const s2West=!!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land;
+ const placeOk=(f:IsleCpuField,x:number,z:number,lo:number,hi:number)=>{if(s2West&&x<S2_CLEAR_WEST)return -1;const d=f.distance(x,z);if(d<1.5||d*clearWinK(x,z)>CLEAR_WIN.band[0]+2)return -1;
   const depth=uwDepthAt(d,CLEAR_BED.floor);if(depth<lo||depth>hi||f.lift(x,z)>-.45||distanceToLandableDeck(x,z)<2.5)return -1;return depth;};
  /**
   * Sea life homes on a WORLD grid per kind (cell size CLEAR_LIFE[kind].cell, one seeded candidate per cell, so the same creatures live
