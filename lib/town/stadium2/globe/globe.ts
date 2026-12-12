@@ -130,7 +130,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  return {
   stats,get ready(){return shown;},/** measurement only (the cost runs: with / without): hide every globe draw */hide(h:boolean){forceHide=h;},get near(){return near?.stat??null;},place:G,
   update(c:StoreFrontsUpdate):{key:string;distance:number}|null{if(gone)return null;cam=c.camera;
-   near=null;let best=GLOBE_RANGE.reach;if(shown&&c.onFoot&&c.canEnter&&!globePanel.get())for(const k of G.kiosks){const d=Math.hypot(c.x-(k.x+Math.sin(k.yaw)*1.4),c.z-(k.z+Math.cos(k.yaw)*1.4));if(d<best){best=d;near=k;}}
+   near=null;let best:number=GLOBE_RANGE.reach;if(shown&&c.onFoot&&c.canEnter&&!globePanel.get())for(const k of G.kiosks){const d=Math.hypot(c.x-(k.x+Math.sin(k.yaw)*1.4),c.z-(k.z+Math.cos(k.yaw)*1.4));if(d<best){best=d;near=k;}}
    const el=goEl&&goEl.isConnected?goEl:(goEl=c.ui<HTMLButtonElement>('[data-s2globe-go]')??document.querySelector<HTMLButtonElement>('[data-s2globe-go]'));
    if(el){let hidden=!(near&&c.focusKey===GLOBE_FOCUS_KEY);if(!hidden&&near){anchor.set(near.x,G.y+2.9,near.z).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
      if(!hidden){c.place(el,Math.max(90,Math.min(c.width-90,(anchor.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-anchor.y)*c.height/2)));if(el.dataset.s2globeGo!==near.stat)el.dataset.s2globeGo=near.stat;}}
@@ -155,7 +155,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
 function mergeAll(parts:T.BufferGeometry[]){let n=0,ni=0;for(const p of parts){n+=p.getAttribute('position').count;ni+=p.index!.count;}
  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),idx:number[]=[];let o=0;
  for(const p of parts){const P=p.getAttribute('position'),N=p.getAttribute('normal'),U=p.getAttribute('uv');pos.set(P.array as Float32Array,o*3);nor.set(N.array as Float32Array,o*3);uv.set(U.array as Float32Array,o*2);
-  for(const i of p.index!.array as ArrayLike<number>)idx.push(i+o);o+=P.count;p.dispose();}
+  {const ia=p.index!.array;for(let j=0;j<ia.length;j++)idx.push(ia[j]+o);}o+=P.count;p.dispose();}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(idx);
  g.computeBoundingSphere();void ni;return g;}
 
