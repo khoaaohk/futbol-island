@@ -19,9 +19,9 @@ ok('route: ~270 m from the north buffer (-99.1, -190) to the south buffer (-101.
 ok('route: on the old trails (x -106 through the plaza; the old curves elsewhere) and smooth: min radius >= 150 m (measured ~600)',()=>{
  for(let z=-51;z<=-9;z+=2)assert.ok(Math.abs(S.shuttleAt(S.shuttleSAtZ(z)).x+106)<.01,'plaza x at '+z);
  let minR=Infinity;for(let i=2;i<T.n-2;i++){const a=Math.atan2(T.tx[i+2],T.tz[i+2])-Math.atan2(T.tx[i-2],T.tz[i-2]);minR=Math.min(minR,Math.abs(4*T.ds/(a||1e-12)));}assert.ok(minR>=150,'min radius '+minR);});
-ok('stops: Kick-about Sands z -186..-170, Stadium z -78..-62, Lily Pond z 60..76, each 16 m on the line, platform WEST (pins and arrival west of it)',()=>{
+ok('stops (stadium-shuttle2 road): Kick-about Sands z -185..-171, Stadium z -77..-63, Lily Pond z 61..75, each 14 m bus pads, WEST side (pins and arrival west of it)',()=>{
  assert.deepEqual(S.SHUTTLE_STOPS.map(s=>[s.id,s.name]),[['sands','Kick-about Sands'],['stadium','Stadium'],['pond','Lily Pond']]);
- for(const s of S.SHUTTLE_STOPS){assert.ok(Math.abs(s.s1-s.s0-16)<.6,s.id+' len '+(s.s1-s.s0));const p=S.shuttleAt(s.sMid),w=S.shuttleSide(s.sMid,-3);assert.ok(w.x<p.x-2.9,s.id+' west');}
+ for(const s of S.SHUTTLE_STOPS){assert.ok(Math.abs(s.s1-s.s0-14)<.6,s.id+' len '+(s.s1-s.s0));const p=S.shuttleAt(s.sMid),w=S.shuttleSide(s.sMid,-3);assert.ok(w.x<p.x-2.9,s.id+' west');}
  const a=S.SHUTTLE_ARRIVAL,h=S.shuttleNearest(a.x,a.z,6);assert.ok(h&&h.side===-1&&h.d>S.SHUTTLE_PLATFORM.v0+.5&&h.d<S.SHUTTLE_PLATFORM.v0+S.SHUTTLE_PLATFORM.depth,'arrival on the Stadium platform');assert.ok(Math.abs(a.yaw+Math.PI/2)<1e-9,'faces west (the Main Entrance)');
  assert.ok(a.z>-78&&a.z<-62);for(const p of S.SHUTTLE_MAP.pins){const q=S.shuttleNearest(p.x,p.z,9);assert.ok(q&&q.side===-1,p.id+' pin west');}});
 ok('crossing: 16 m, centred on the plaza axis z -53.5 (the Main Entrance axis); the plaza stretch = the plaza\'s z span (-75.5..-31.5)',()=>{
@@ -41,14 +41,14 @@ ok('the line is NOT in the Island Line\'s TRACK, the shuttle module is import-fr
 // by a source check so a later change that drops the handling fails here. Stage 2 (the tram) must revisit the rows marked 'stage 2'.
 const AUDIT=[
  ['lib/town/trainTrack.ts TRACK / wrapS / trackNearest / crossings','ignores the shuttle (separate table)',()=>assert.ok(!/shuttle/i.test(fs.readFileSync(path.join(ROOT,'lib/town/trainTrack.ts'),'utf8')))],
- ['lib/town/trainLayout.ts trainWalkHeight (feet on the sleepers)','handled: the shuttle bed is walk surfaces at the sleeper top (shuttleBuild.ts)',()=>assert.ok(/surface\(p\.x,p\.z,w,Math\.max\(d,s1-s0\),g\(p\.x,p\.z\)\+foot\(/.test(src('lib/town/stadium2/shuttleBuild.ts')))],
+ ['lib/town/trainLayout.ts trainWalkHeight (feet on the sleepers)','not needed (stadium-shuttle2): the shuttle is a flush ROAD now, ordinary ground, no bed walk surfaces',()=>assert.ok(!/foot\(\(k0\+k1\)\/2\)/.test(src('lib/town/stadium2/shuttleBuild.ts')))],
  ['lib/town/trainLayout.ts trackPushOut / TRACK_CLEAR (props off the line)','handled: the plaza job keeps x -114..-92 clear (westParkLayout inShuttleCorridor) + the Node scan below',()=>assert.ok(/inShuttleCorridor/.test(src('lib/town/westParkLayout.ts')))],
  ['lib/town/lastSpot.ts (quit on the track)','handled: stadium2/mount.ts s2SpotGuard moves a spot on the bed to the footpath',()=>assert.ok(/shuttleNearest\(p\.x,p\.z,1\.9\)/.test(src('lib/town/stadium2/mount.ts')))],
  ['lib/town/stadiumNpcs.ts park walker on trail(\'south-east\')','handled: the trail keeps its id; with the switch on it IS the footpath',()=>assert.ok(/'south-east'/.test(src('lib/town/stadiumNpcs.ts')))],
  ['lib/town/stadiumLights.ts trail lamps / westPark ribbons / map paths (PARK_TRAILS)','handled: follow the trails (now the footpath)',()=>assert.ok(/SHUTTLE_FOOT_N/.test(src('lib/town/westParkLayout.ts')))],
  ['components/TrainMapMarks.tsx + mapLayout (one line on the map)','handled: the shuttle drawn as its own green line + stops + labels',()=>assert.ok(/data-shuttle-line/.test(src('components/TrainMapMarks.tsx'))&&/shuttle-/.test(src('lib/town/mapLayout.ts')))],
  ['components/Town.tsx travel (station-<id> = TRAIN_STATIONS)','handled: station-stadium resolves to SHUTTLE_ARRIVAL',()=>assert.ok(/station-stadium/.test(src('components/Town.tsx'))&&/station-stadium/.test(src('lib/town/areaPacks.ts')))],
- ['trainRunning bonk / stop-for-people / crossing machines / rattle sounds, trainRide, trainCamClear, multiplayer seat codes','stage 2 (no tram in stage 1: nothing moves on the shuttle)',()=>{}],
+ ['trainRunning bonk / stop-for-people / crossing machines / rattle sounds, trainRide, trainCamClear, multiplayer seat codes','stage 2 (stadium-shuttle2): the shuttles are their own lazy runtime (stadium2/shuttleRide.ts): own stop-for-people + horn, no bonk, no crossing machine, seats via the stadium seat hooks; the Island Line files are untouched',()=>{for(const f of ['lib/town/trainRunning.ts','lib/town/trainRide.ts','lib/multiplayer/interp.ts'])assert.ok(!/shuttle/i.test(src(f)),f);}],
  ['beachcombing nearLine / groundDecalSites / rideSand / orchard / landscape free() (main TRACK only)','safe in stage 1: nothing spawns in the cleared corridor (x -114..-92); Node scan below checks colliders',()=>{}],
 ];
 function src(rel){return fs.readFileSync(path.join(ROOT,rel),'utf8');}
@@ -62,9 +62,9 @@ const {analyse}=require('../scripts/island-connectivity-core.cjs');
  ok('switch on: the park trails north-east / south-east are the footpath (curves = SHUTTLE_FOOT_N / _S), the beach leg exists, the plaza = SHUTTLE_PLAZA',()=>{
   const t=id=>W.PARK_TRAILS.find(x=>x.id===id);assert.deepEqual(t('north-east').curve,L.SHUTTLE_FOOT_N);assert.deepEqual(t('south-east').curve,L.SHUTTLE_FOOT_S);assert.ok(t('south-east-beach'));
   assert.equal(W.STADIUM_PLAZA.minZ,S.SHUTTLE_PLAZA.minZ);assert.equal(W.STADIUM_PLAZA.maxZ,S.SHUTTLE_PLAZA.maxZ);});
- ok('nothing standing on the line: no collider within 1.9 m of the centre line (the bed) but the buffers; none within 3.4 m but the line\'s own kit',()=>{
+ ok('nothing standing on the road: no collider within the road (3 m of the centre line), end to end',()=>{
   const mine=new Set(['buffer','shelter-post','bench','lamp','board-leg','gate-post','hedge']),bad=[];
-  for(const o of a.obstacles||[]){const r=Math.max(o.w,o.d)/2,h=S.shuttleNearest(o.x,o.z,3.4+r);if(!h)continue;if(h.d<.2+r&&!(h.s<1.5||h.s>S.SHUTTLE.length-1.5))bad.push(`(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(2)}x${o.d.toFixed(2)}`);}
+  for(const o of a.obstacles||[]){const r=Math.max(o.w,o.d)/2,h=S.shuttleNearest(o.x,o.z,3.4+r);if(!h)continue;if(h.d<S.SHUTTLE_ROAD.half+r-.05)bad.push(`(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(2)}x${o.d.toFixed(2)}`);}
   assert.deepEqual(bad.slice(0,10),[]);void mine;});
  ok('on foot from the spawn: both sides of the crossing, the plaza at the Stadium platform, each platform\'s ramp feet, the footpath end to end',()=>{const miss=[];
   for(const [x,z,n] of [[-113,-53.5,'crossing west'],[-99,-53.5,'crossing east'],[-106,-53.5,'on the crossing'],[-112.5,-82,'Stadium ramp foot N'],[-108.7,-58.6,'Stadium ramp foot S']])if(!reach(x,z))miss.push(n);
