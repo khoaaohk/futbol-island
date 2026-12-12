@@ -11,7 +11,7 @@ import {STADIUM_BASE} from './westElevation';
 import * as T from 'three';
 import {npcSeatPose} from '../graphics/npcSeatPose';
 import type {TrickPose} from '../graphics/trickPose';
-import {STADIUM} from './westParkLayout';
+import {STADIUM,STADIUM2} from './westParkLayout';
 import {createStadiumCrowd,CROWD_RADIUS,STADPRE_SLICE_MS} from './stadiumCrowd';
 import {lagOn} from '../lagSwitches';
 /** stadium-merge2: the new bowl's view (set by the lazy chunk on stadium2Land S2RT.hub; undefined with the switch off). Read inline: no runtime import. */
@@ -98,7 +98,7 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    dc=Math.hypot(x-STADIUM.x,z-STADIUM.z);me.x=x;me.z=z;me.h=height;
    if(stadPre){const tn=performance.now();let closing=0;if(Number.isFinite(lastPX)){const dts=(tn-lastPT)/1000;if(dts>0&&dts<.5)closing=Math.max(0,(Math.hypot(lastPX-STADIUM.x,lastPZ-STADIUM.z)-dc)/dts);}lastPX=x;lastPZ=z;lastPT=tn;
     preWanted=dc<Math.max(CROWD_RADIUS,SPONSOR_LOAD_RADIUS)||tn-preAskedAt<STADPRE_ASK_MS||closing>0&&dc-closing*STADPRE_LEAD_S<CROWD_RADIUS;}
-   if(!sponsorAsked&&(dc<SPONSOR_LOAD_RADIUS||stadPre&&preWanted)&&sponsorRetry.ready()){sponsorAsked=true;
+   if(!STADIUM2/* stadium-stands: want() runs with the switch on (Sit in the new bowl); the old ring's sponsor boards stay out of it */&&!sponsorAsked&&(dc<SPONSOR_LOAD_RADIUS||stadPre&&preWanted)&&sponsorRetry.ready()){sponsorAsked=true;
     ensureStadiumSponsors(ports.parent,stadiumSponsorLayout()).then(s=>{if(stadPre){s.group.visible=false;ringGroup=s.group;ringMat=s.material;}s.group.position.set(STADIUM.x,STADIUM_BASE-.045,STADIUM.z);sponsors=s;screenSponsor=!live;s.setScreenSponsor(screenSponsor);ports.wake();}).catch(()=>{sponsorAsked=false;sponsorRetry.fail();});}
    const gate=inGate(x,z);if(gate&&wasOutside)countStadiumVisit();if(gate)wasOutside=false;else if(x>GATE_ARCH_X||dc>140)wasOutside=true;
    if(held())return {key:SIT_KEY,distance:0};

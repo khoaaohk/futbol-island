@@ -90,6 +90,9 @@ ok(maxH<F.base+F.screen.top+F.clear+2,'never soars: max feet '+maxH.toFixed(1)+'
  for(const g of L.s2Gates())out.push([g.x+g.outX*3,g.z+g.outZ*3,P2.baseY]);const fc=L.s2Forecourt();out.push([(fc.minX+fc.maxX)/2+10,(fc.minZ+fc.maxZ)/2,fc.y]);
  ok(rim.every(([x,z,y])=>!nf(x,z,y))&&out.every(([x,z,y])=>!nf(x,z,y)),'flying allowed on the rim (4 sides), outside every gate and on the forecourt');
  const la=[[C.x,C.z],[C.x+30,C.z-40],[C.x-50,C.z+20],[C.x+10,C.z+60],[C.x-45,C.z-80]].map(([x,z])=>S2F.s2LandAt(x,z));
- ok(la.every(r=>r&&S2F.s2FlightNeed(r.x,r.z)<=rimY-7),'a landing over the bowl goes to a rim point (hold = the rim floor there): '+JSON.stringify(la.map(r=>r&&[+r.x.toFixed(1),+r.z.toFixed(1)])));
+ /* stadium-stands (owner Dec 11: "user should also be able to land on these stands"): a landing over a seat row lands on that row (its middle,
+    standsWalk.ts s2StandsLandAt); over the pitch / an aisle / a hole it still goes to the rim */
+ const SW=load(path.join(base,'lib/town/stadium2/standsWalk.ts')),onRow=([x,z])=>!!SW.s2StandsLandAt(x,z);
+ ok(la.every((r,i)=>r&&(onRow([[C.x,C.z],[C.x+30,C.z-40],[C.x-50,C.z+20],[C.x+10,C.z+60],[C.x-45,C.z-80]][i])?SW.s2SurfaceAt(r.x,r.z)?.kind==='row':S2F.s2FlightNeed(r.x,r.z)<=rimY-7)),'a landing over the bowl goes to the row under the flyer, else to a rim point (hold = the rim floor there): '+JSON.stringify(la.map(r=>r&&[+r.x.toFixed(1),+r.z.toFixed(1)])));
  ok(S2F.s2LandAt(C.x+200,C.z)===null&&S2F.s2LandAt(rim[0][0],rim[0][1])===null,'no redirect outside the bowl or on the rim');}
 console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear.toFixed(2)+' m, hold '+(F.base+F.outerTop+F.clear)+' m, max '+maxH.toFixed(1)+' m)');
