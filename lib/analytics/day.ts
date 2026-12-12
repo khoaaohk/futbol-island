@@ -21,7 +21,11 @@ export type DayReport=RowTotals&{status:LiveStatus;day:string;generatedAt:string
 export type PlayerRow={pid:string;firstSeen:string;lastSeen:string;sessions:number;daysPlayed:number;seconds:number;areas:{key:string;seconds:number}[];
  devices:string[];countries:string[];regions:string[];sources:string[];hasCode:boolean|null;returning:boolean|null;counts:Record<LiveCountKey,number>};
 export type PlayersReport={status:LiveStatus;from:string;to:string;generatedAt:string;partial:boolean;oldestDay:string;players:number;sessions:number;
- unattributed:number;truncated:boolean;rows:PlayerRow[]};
+ unattributed:number;truncated:boolean;rows:PlayerRow[];
+ /** Dec 12 2026: bad values / rows left out instead of failing the whole list (the SQL's own count + rows dropped here). */
+ skipped:number;
+ /** Why status is 'error' (the database's code / message, e.g. 57014 statement timeout); never a secret. */
+ detail?:string};
 export type PlayerReport=RowTotals&{status:LiveStatus;pid:string|null;generatedAt:string;firstSeen:string|null;lastSeen:string|null;daysPlayed:number;
  partial:boolean;oldestDay:string;rows:LiveRow[];truncated:boolean};
 
@@ -42,17 +46,19 @@ export function shapeDay(raw:unknown,names?:Names):DayReport{
  return {...totals(r,names),status:'ok',day:str(r.day)||'',generatedAt:str(r.generated_at)||new Date().toISOString(),partial:r.partial===true,
   oldestDay:str(r.oldest_day)||'',tz:str(r.tz),visitors:num(r.visitors),rows:arr(r.rows).map(x=>shapeLiveRow(x,names)),truncated:r.truncated===true};
 }
-export const emptyPlayers=(status:LiveStatus,from='',to=''):PlayersReport=>({status,from,to,generatedAt:new Date(0).toISOString(),partial:false,oldestDay:'',players:0,sessions:0,unattributed:0,truncated:false,rows:[]});
+export const emptyPlayers=(status:LiveStatus,from='',to=''):PlayersReport=>({status,from,to,generatedAt:new Date(0).toISOString(),partial:false,oldestDay:'',players:0,sessions:0,unattributed:0,truncated:false,rows:[],skipped:0});
 export function shapePlayers(raw:unknown):PlayersReport{
- const r=obj(raw);
+ const r=obj(raw),raws=arr(r.rows);
+ const rows=raws.flatMap((x):PlayerRow[]=>{try{return x&&typeof x==='object'&&!Array.isArray(x)?[playerRow(x)]:[];}catch{return [];}}).filter(p=>p.pid);
  return {status:'ok',from:str(r.from)||'',to:str(r.to)||'',generatedAt:str(r.generated_at)||new Date().toISOString(),partial:r.partial===true,oldestDay:str(r.oldest_day)||'',
   players:num(r.players),sessions:num(r.sessions),unattributed:num(r.unattributed),truncated:r.truncated===true,
-  rows:arr(r.rows).map((x):PlayerRow=>{const o=obj(x),c=obj(o.counts);
+  rows,skipped:num(r.skipped)+raws.length-rows.length};
+}
+function playerRow(x:unknown):PlayerRow{const o=obj(x),c=obj(o.counts);
    return {pid:typeof o.pid==='string'&&PID_RE.test(o.pid)?o.pid:'',firstSeen:str(o.first_seen)||'',lastSeen:str(o.last_seen)||'',sessions:num(o.sessions),
     daysPlayed:num(o.days_played),seconds:num(o.seconds),areas:arr(o.areas).map(a=>{const q=obj(a);return {key:str(q.key)||'',seconds:num(q.seconds)};}).filter(a=>a.key),
     devices:strs(o.devices),countries:strs(o.countries),regions:strs(o.regions),sources:strs(o.sources),hasCode:bool(o.has_code),returning:bool(o.returning),
-    counts:Object.fromEntries(LIVE_COUNT_KEYS.map(k=>[k,num(c[k])])) as Record<LiveCountKey,number>};}).filter(p=>p.pid)};
-}
+    counts:Object.fromEntries(LIVE_COUNT_KEYS.map(k=>[k,num(c[k])])) as Record<LiveCountKey,number>};}
 export const emptyPlayer=(status:LiveStatus,pid:string|null=null):PlayerReport=>({...EMPTY_TOTALS,status,pid,generatedAt:new Date(0).toISOString(),firstSeen:null,lastSeen:null,daysPlayed:0,partial:false,oldestDay:'',rows:[],truncated:false});
 export function shapePlayer(raw:unknown,names?:Names):PlayerReport{
  const r=obj(raw),pid=typeof r.pid==='string'&&PID_RE.test(r.pid)?r.pid:null;

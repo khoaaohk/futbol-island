@@ -18,8 +18,8 @@ type Opts={fetchImpl?:typeof fetch;now?:number};
 async function cached<T extends {status:LiveStatus}>(key:string,{fetchImpl=fetch,now=Date.now()}:Opts,fn:string,args:unknown,shape:(j:unknown)=>T,empty:(s:LiveStatus)=>T):Promise<T>{
  const hit=cache.get(key);if(hit&&now-hit.at<DAY_CACHE_MS)return hit.value as T;
  let out:T;
- try{const r=await rpc(fn,args,fetchImpl);out=!r?empty('not-configured'):r.status===404?empty('needs-migration'):r.status>=400?empty('error'):shape(r.json);}
- catch{out=empty('error');}
+ try{const r=await rpc(fn,args,fetchImpl);out=!r?empty('not-configured'):r.status===404?empty('needs-migration'):r.status>=400?{...empty('error'),detail:r.error||'HTTP '+r.status}:shape(r.json);}
+ catch(e){out={...empty('error'),detail:e instanceof Error?e.message.slice(0,200):'request failed'};}
  if(out.status==='ok'){if(cache.size>200)cache.clear();cache.set(key,{at:now,value:out});}
  return out;
 }
