@@ -250,4 +250,4 @@ export function boardColliders(l:SponsorLayout):Rect[]{return l.boards.map(b=>{c
  *  stadium lights to the top of the roof"): EIGHT banks on the new bowl's rim (stadium2/layout.ts s2RoofMasts, pinned by
  *  tests/stadium2-layout.cjs): four corners first (fieldLighting's pool reach reads MASTS[0]), the sides' middles, the south one on the
  *  screen; `y` = the bank's height over the stadium ground, `t` = its tilt down (rad). */
-export const MASTS:readonly {x:number;z:number;sx:number;sz:number;y?:number;t?:number}[]=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*51,z:STADIUM.z+sz*67,sx,sz}));if(S2W)(MASTS as {}[]).splice(0,4,...S2W.s2Masts(STADIUM));
+export const MASTS:readonly {x:number;z:number;sx:number;sz:number;y?:number;t?:number}[]=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>({x:STADIUM.x+sx*51,z:STADIUM.z+sz*67,sx,sz}));if(S2W)(MASTS as {x:number;z:number;sx:number;sz:number;y?:number;t?:number}[]).splice(0,4,...S2W.s2Masts(STADIUM));
