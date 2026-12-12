@@ -227,7 +227,8 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
     under that top is hidden unless an opening's wedge (the six gates, as seen from the camera, padded) covers its bearing
     (occlude.ts s2WallHides; nothing is hidden within 8 m of an opening). Re-evaluated when the camera has moved 1 m. */
  const OP=s2Params(),foot={x:OP.centre.x,z:OP.centre.z,halfX:OP.footprint.halfX,halfZ:OP.footprint.halfZ},horizon=OP.baseY+OP.outer.top+OP.outer.parapet;
- const ops:S2Opening[]=s2Gates().map(g=>({x:g.x,z:g.z,ax:g.alongX,az:g.alongZ,half:g.width/2})),inWall=(x:number,z:number)=>inS2Bowl(x,z,1);
+ /* the outer wall's DECLARED openings, as tests/stadium2-solid.cjs lists them: every gate mouth (width / 2 + .5) and, at a corner, the tunnel's mouth (corner.tunnelHalf); the open bowl top is the horizon */
+ const ops:S2Opening[]=s2Gates().map(g=>({x:g.x,z:g.z,ax:g.alongX,az:g.alongZ,half:Math.max(g.width/2+.5,g.passage?0:OP.corner.tunnelHalf)})),inWall=(x:number,z:number)=>inS2Bowl(x,z,1);
  let occ:{m:T.Mesh;b:S2Box}[]|null=null,ox=1e9,oy=1e9,oz=1e9;const occHid=new Set<T.Mesh>(),bb=new T.Box3();
  const occList=()=>{const out:{m:T.Mesh;b:S2Box}[]=[],add=(m:T.Mesh)=>{if(was.has(m)||!m.geometry)return;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
    if(bb.max.y>=horizon||(bb.max.x>foot.x-foot.halfX&&bb.min.x<foot.x+foot.halfX&&bb.max.z>foot.z-foot.halfZ&&bb.min.z<foot.z+foot.halfZ))return;out.push({m,b:{x0:bb.min.x,x1:bb.max.x,z0:bb.min.z,z1:bb.max.z,top:bb.max.y}});};

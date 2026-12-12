@@ -15,6 +15,10 @@ export const S2C={
  cream:'#f4efe2',steel:'#dcd8cc',wood:'#a67d55',woodDark:'#6b4e36',
 } as const;
 export type S2Role=keyof typeof S2C;
+/** THE ONE LINE for the owner's yes / no (coordinator, Dec 11): the building's band accent (the band round the facade, the band
+ *  between the decks, the entrance and shop jambs, and the paint under the MLS GO marks on those bands). The polish sets it to ink;
+ *  the old look is S2_ACCENT='#d6453d' (red). tests/stadium2-polish.cjs then needs '#d6453d' taken off its banned list. */
+export const S2_ACCENT:string=S2C.ink;
 const R=S2C;
 /** legacy hex -> role, for everything that is not a crowd card */
 const STRUCT:Record<string,string>={
@@ -22,7 +26,7 @@ const STRUCT:Record<string,string>={
  '#e9e4d6':R.steel,'#d9d6cc':R.steel,'#cdc6b5':R.soffit,'#8d8474':R.base,'#a59c8b':R.base,'#7d7466':R.base,'#a89d86':R.riser,'#b9ad8f':R.paving,
  '#244d49':R.ink,'#385a4e':R.ink,'#2d3550':R.ink,'#53605f':R.inkSoft,'#1d2b2a':R.inkDeep,'#3a3a3a':R.inkDeep,
  '#3e5f73':R.glass,'#365b56':R.glass,'#a9d3d6':R.glassLight,'#7fb3b8':R.glassLight,
- '#d6453d':R.ink,/* the old team accent: the facade band, the band between the decks */'#8c2f39':R.brandDeep,'#6f2430':R.ink,/* the VIP chairs: burgundy -> the brand's deep green on ink */
+ '#d6453d':S2_ACCENT,/* the old team accent: see S2_ACCENT */'#8c2f39':R.brandDeep,'#6f2430':R.ink,/* the VIP chairs: burgundy -> the brand's deep green on ink */
  '#e3b341':R.yellow,'#e98a3a':R.yellow,'#2f9a5a':R.brandDeep,'#2f6fb5':R.blue,'#7a4fa0':R.purple,'#7a5638':R.wood,'#5a4636':R.woodDark,'#3b2b25':R.woodDark,
 };
 /** legacy crowd-card hex -> the brand-weighted crowd: greens 3/8, cream 2/8, ink 1/8, blue 1/8, yellow 1/8 (no red, orange, black) */
