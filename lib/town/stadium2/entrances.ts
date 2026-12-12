@@ -72,16 +72,23 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
  for(const M of entranceMouths()){const F=M.F,id=M.id,up=N(F,0,0,1),down=N(F,0,0,-1),outN=N(F,1,0,0);
   // 1. THE VOID: floor (3 runs: threshold -> ink -> inkDeep, then back up toward the ring so the far end has no hard edge)
   const f0=-M.mat.d;/* the void floor starts at the mat's inner edge (the mat sits inside the wall line) *//* a corner's void floor starts under the mat's inner edge (no paving strip between them) */
-  const fl:[number,number,Role,number,Role,number][]=[[f0,Math.min(f0-.5,M.start-2.5),'ink',.75,'ink',.5],[Math.min(f0-.5,M.start-2.5),-M.depth*.55,'ink',.5,'inkDeep',.55],[-M.depth*.55,-M.depth,'inkDeep',.55,'inkSoft',.6]];
+  /* owner Dec 12 (the hall inside the Main Entrance: "not a basement"): the dark read is the MOUTH (its first DARK m: what the plaza sees);
+     past it the hall takes the walk-in rule (floor role, ink skirting, light strips under the ceiling) */
+  const dk=f0-4,fl:[number,number,Role,number,Role,number][]=[[f0,dk,'inkDeep',.7,'ink',.75]];
+  quad(id,'floor',[W(F,dk,-(M.inner-.02),RING_FLOOR_Y),W(F,dk,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,-(M.inner-.02),RING_FLOOR_Y)],['floor','floor','floor','floor'],[1,1,1,1],up);
+  for(let d=dk-3;d>-M.depth+.5;d-=3)quad(id,'floor',[W(F,d+.03,-(M.inner-.05),RING_FLOOR_Y+.008),W(F,d+.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,-(M.inner-.05),RING_FLOOR_Y+.008)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up);/* the ring's paving joints carried through */
   const fh=M.inner-.02;
   for(const [d0,d1,r0,f0,r1,f1] of fl)quad(id,'void',[W(F,d0,-fh,Y_FLOOR),W(F,d0,fh,Y_FLOOR),W(F,d1,fh,Y_FLOOR),W(F,d1,-fh,Y_FLOOR)],[r0,r0,r1,r1],[f0,f0,f1,f1],up);
   // the side walls (the jambs' reveal and the passage walls), facing into the passage: dark from the mouth in, a touch lighter at the foot
-  const wd:[number,number,number,number][]=[[M.start,M.start-3,.7,.5],[M.start-3,-M.depth,.5,.42]];
+  const wd:[number,number,number,number][]=[[M.start,dk,.7,.5]];
   for(const sg of [-1,1]){const a=sg*(M.inner-.03),inward=N(F,0,-sg,0);
+   quad(id,'skirting',[W(F,dk,a,0),W(F,-M.depth,a,0),W(F,-M.depth,a,1),W(F,dk,a,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inward);
+   quad(id,'skirting',[W(F,dk,a,1),W(F,-M.depth,a,1),W(F,-M.depth,a,1.1),W(F,dk,a,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward);
    for(const [d0,d1,f0,f1] of wd){const top=d0>-1.01&&M.rank<2?M.lintel:M.ceil;
     quad(id,'void',[W(F,d0,a,0),W(F,d1,a,0),W(F,d1,a,M.ceil-.03),W(F,d0,a,Math.min(top,M.ceil)-.03)],['inkSoft','inkSoft','inkDeep','inkDeep'],[f0,f1,f1*.9,f0*.9],inward);}}
   // the ceiling (the slab's underside through the passage) and, on the two passages, the lintel's underside (the facade's last metre)
-  {const c0=M.rank<2?-1:M.start;quad(id,'void',[W(F,c0,-fh,M.ceil-.03),W(F,c0,fh,M.ceil-.03),W(F,-M.depth,fh,M.ceil-.03),W(F,-M.depth,-fh,M.ceil-.03)],['inkDeep','inkDeep','inkDeep','inkDeep'],[.5,.5,.45,.45],down);
+  {const c0=M.rank<2?-1:M.start;quad(id,'void',[W(F,c0,-fh,M.ceil-.03),W(F,c0,fh,M.ceil-.03),W(F,dk,fh,M.ceil-.03),W(F,dk,-fh,M.ceil-.03)],['inkDeep','inkDeep','inkDeep','inkDeep'],[.5,.5,.45,.45],down);
+   for(const o of [-M.inner*.5,M.inner*.5])quad(id,'soffit',[W(F,dk-1,o-.28,M.ceil-.025),W(F,dk-1,o+.28,M.ceil-.025),W(F,-M.depth+.5,o+.28,M.ceil-.025),W(F,-M.depth+.5,o-.28,M.ceil-.025)],['cream','cream','cream','cream'],[1.2,1.2,1.2,1.2],down,SOFFIT_NIGHT,GLOW_WARM_FLAG);/* the ring's light strips, carried through the hall */
    if(M.rank<2)quad(id,'void',[W(F,0,-fh,M.lintel-.03),W(F,0,fh,M.lintel-.03),W(F,-1,fh,M.lintel-.03),W(F,-1,-fh,M.lintel-.03)],['ink','ink','ink','ink'],[.6,.6,.55,.55],down);}
   // 2. THE THRESHOLD: an ink mat across the mouth, a green edge line at its outer edge, a green threshold line, chevrons pointing in
   const T=M.mat,m0=0;/* coordinator Dec 12: outside the wall line is stadium-ground's paving: the mat runs from the wall line IN (d 0 .. -T.d) */
