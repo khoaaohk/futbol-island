@@ -19,7 +19,7 @@ import {JOBS} from '@/lib/town/jobs/jobCatalog';
 import {EAST_PIER,JETTY_PATH,PIER_TARGET_SPOTS} from '@/lib/town/eastPier';
 import {placeJobMarkers,placeGashaponMarkers,capsuleGlyph} from '@/lib/town/mapMarkers';
 import {islandGashaponMachines} from '@/lib/gashapon/machines';
-import {STADIUM,STADIUM_ARRIVAL,STADIUM_GATE,STADIUM_PLAZA,PARK_POND,PARK_LAWNS,PARK_GROVES,BOWL_APRON,PLAZA_LABEL,TRAIL_WIDTH,parkPathLines,pondEdge} from '@/lib/town/westParkLayout';
+import {STADIUM,STADIUM_ARRIVAL,STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,PARK_POND,PARK_LAWNS,PARK_GROVES,BOWL_APRON,PLAZA_LABEL,TRAIL_WIDTH,parkPathLines,pondEdge} from '@/lib/town/westParkLayout';
 import {STANDS,standBack,standRect,standSpans} from '@/lib/town/stadiumSeats';
 import SummitIsleMap from './SummitIsleMap';
 import ZiplineMapMark from './ZiplineMapMark';
@@ -164,6 +164,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
    {PARK_PATH_POINTS.map((pts,i)=><polyline key={'park-path'+i} data-park-path={i} points={pts} fill="none" stroke="#eddfbb" strokeWidth={TRAIL_WIDTH} strokeLinecap="round" strokeLinejoin="round"/>)}
    <polygon aria-label="Lily pond" data-park-pond="" points={POND_OUTLINE} fill="#7fbcd2" stroke="#cdbb93" strokeWidth="2.2" strokeLinejoin="round"/>
    <rect aria-label="Plaza" x={STADIUM_PLAZA.minX} y={STADIUM_PLAZA.minZ} width={STADIUM_PLAZA.maxX-STADIUM_PLAZA.minX} height={STADIUM_PLAZA.maxZ-STADIUM_PLAZA.minZ} rx="4" fill="#eddfbb"/>
+   {PLAZA_ROAD&&<rect aria-label="Stadium Road" data-west-stadium="road" x={PLAZA_ROAD.minX-.5} y={PLAZA_ROAD.minZ} width={PLAZA_ROAD.maxX-PLAZA_ROAD.minX+.5} height={PLAZA_ROAD.maxZ-PLAZA_ROAD.minZ} fill="#eddfbb"/>}
   </g>
   <g aria-label="Stadium" data-west-stadium="bowl">
    {/* Phase 2 (stadiumSeats.ts): four stands with open corners (the gate splits the east one), roofs over the long sides. */}

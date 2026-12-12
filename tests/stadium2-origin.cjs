@@ -76,7 +76,7 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
 {const {Land,load}=graph(true),W=load('westParkLayout'),V=load('venues'),Q=load('stadiumSeats'),LG=load('stadiumLag'),EZ=load('exploreZones'),B=load('stadiumBalls'),SH=load('stadiumShops'),N=load('stadiumNpcs'),PB=load('pocketBridges'),CA=load('stadium2/cast');CA.parkStadium2Cast();
  ok(W.STADIUM2===true&&W.STADIUM.x===Land.S2_STADIUM.x&&W.STADIUM.z===Land.S2_STADIUM.z&&W.STADIUM.bowlW===165&&W.STADIUM.bowlL===205,'ON: STADIUM = contract centre / bowl');
  ok(W.STADIUM_GATE.x===-205&&W.STADIUM_GATE.z===-53.5&&W.STADIUM_ARRIVAL.x===Land.S2_ARRIVAL.x&&W.STADIUM_ARRIVAL.z===Land.S2_ARRIVAL.z,'ON: gate = Main Entrance, arrival = S2_ARRIVAL');
- ok(W.BOWL_RING.x===-205&&W.STADIUM_PLAZA.minZ===-52,'ON: the park frame (ring, plaza) stays');
+ ok(W.BOWL_RING.x===-205&&W.STADIUM_PLAZA.minZ===-75.5&&W.STADIUM_PLAZA.maxZ===-31.5&&W.BOWL_APRON.z===-53.5&&W.PLAZA_ROAD.minZ===-64.5,'ON: the plaza + apron sit on the entrance axis (stadium-plaza), the old ring stays');
  ok(V.STADIUM_VENUE.x===-287.5&&V.STADIUM_VENUE.z===-53.5&&V.STADIUM_VENUE.width===63&&V.STADIUM_VENUE.length===100,'ON: the live match is on the new pitch');
  ok(Q.ROWS===14&&Q.ROW_DEPTH===1&&Q.STANDS.find(s=>s.id==='west').gap[1]===5,'ON: the seat table is the new lower deck (West Gate gap)');
  ok(LG.inBowl(-287.5,-53.5)&&LG.inBowl(-370,-53.5)&&!LG.inBowl(-60,-30),'ON: heat area at the new pitch + West Gate, not in town');

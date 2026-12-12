@@ -15,7 +15,7 @@ import {elevationOn} from './elevation';
 import {comicOn} from '../graphics/comicLook';
 import {broadleafTreesOn,hedgeClump} from './broadleafTrees';
 import {WEST,WEST_BOX,WEST_TERRACE,WEST_STAIRS,westNatural,westGround,onWestTerrace,terraceOutline,stairLocal,type Stair} from './westElevation';
-import {STADIUM_PLAZA} from './westParkLayout';
+import {STADIUM_PLAZA,STADIUM2} from './westParkLayout';
 import {INTERIOR_GRASS} from './shoreline';
 import {insidePolygon} from './elevation';
 import type {Obstacle} from './simulation';
@@ -227,7 +227,7 @@ const PLAZA_WALL={out:.42,thick:.44,rise:.4,runs:[[-124,-110,2],[-102,-74,4]]} a
 function plazaWalls(t:Tools){
  let tris=0;
  for(const side of [-1,1]){const z=(side<0?STADIUM_PLAZA.minZ:STADIUM_PLAZA.maxZ)+side*PLAZA_WALL.out,h=PLAZA_WALL.thick/2;
-  for(const [x0,x1,n] of PLAZA_WALL.runs){const len=(x1-x0)/n;
+  for(const [x0,x1,n] of STADIUM2?[[-124,-115,2],[-91,-76,3]] as const/* stadium-plaza: out of the shuttle corridor, inside the shorter plaza */:PLAZA_WALL.runs){const len=(x1-x0)/n;
    for(let k=0;k<n;k++){const a=x0+k*len,b=a+len,top=westGround(a,z)+PLAZA_WALL.rise,fa=westGround(a,z),fb=westGround(b,z);
     if(puffLevel()>0)tris+=runWall(t,[{x:a-.2,z,top:top+.12,foot:Math.min(fa,fb)-.3},{x:b+.2,z,top:top+.12,foot:Math.min(fa,fb)-.3}],{half:h,lip:.07,capH:.16,dome:.03,belly:.03,ends:[false,false]});// ends inside the piers
     else{tris+=blockFace(t,[{x:a,z:z-h,top,foot:fa},{x:b,z:z-h,top,foot:fb}],WALL.stone,0,.3,k+side*5+x0);tris+=blockFace(t,[{x:b,z:z+h,top,foot:fb},{x:a,z:z+h,top,foot:fa}],WALL.stone,0,.3,k+side*7+x0+1);

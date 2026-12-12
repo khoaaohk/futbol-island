@@ -92,7 +92,7 @@ export const STADIUM_NPC_ROUTES:Record<string,RoutePoint[]>={
  'stadium-greeter-anouk':[{x:G.x+3.2,z:G.z-4.6,pause:7},{x:G.x+5.2,z:G.z-5.6,pause:3}],
  'stadium-greeter-tomasz':[{x:G.x+3.2,z:G.z+4.6,pause:6},{x:G.x+5.2,z:G.z+5.6,pause:4}],
  // The plaza guide walks a long loop of the plaza, stopping at the gate end and the east end.
- 'stadium-guide-omari':[{x:-128,z:pcz-9,pause:5},{x:-90,z:pcz-9},{x:-62,z:pcz-9,pause:4},{x:-62,z:pcz+9},{x:-90,z:pcz+9},{x:-128,z:pcz+9,pause:4}],
+ 'stadium-guide-omari':((k:number)=>[{x:-128,z:pcz-k,pause:5},{x:-90,z:pcz-k},{x:-62,z:pcz-k,pause:4},{x:-62,z:pcz+k},{x:-90,z:pcz+k},{x:-128,z:pcz+k,pause:4}])(STADIUM_PLAZA.maxX>-60?9:7/* stadium-plaza: inside the 22 m Stadium Road band */),
  // The safety guide walks the whole ring path round the bowl.
  'stadium-guide-beatrix':loop(ringPoints(),9).map((p,i)=>i%6===0?{...p,pause:3}:p),
  // The park walker goes from the plaza down the south-east trail to the pond walk and back.

@@ -13,7 +13,7 @@ import {CAFE,CAFE_DECKS,CAFE_GARDEN} from '@/lib/town/seasideCafe';
 import {CAY_SHORE,CAY_SAND,CAY_LAWN,CAUSEWAY_PATH,CAUSEWAY_BEACHES,SANDBARS,FARM,HOSTEL,ROUNDABOUT,CAY_HOMES,HOSTEL_PATHS,CAY_PLAZA,BEACH_COURT,COURT_BEACH,CAY_HUTS,CAY_HUT_RADIUS} from '@/lib/town/coralCay';
 import {EAST_PIER,JETTY_PATH,PIER_TARGET_SPOTS} from '@/lib/town/eastPier';
 import {VENUES} from '@/lib/town/venues';
-import {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PARK_LAWNS,PARK_GROVES,BOWL_APRON,TRAIL_WIDTH,parkPathLines,pondEdge} from '@/lib/town/westParkLayout';
+import {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,PARK_LAWNS,PARK_GROVES,BOWL_APRON,TRAIL_WIDTH,parkPathLines,pondEdge} from '@/lib/town/westParkLayout';
 import {STANDS,standBack,standRect,standSpans} from '@/lib/town/stadiumSeats';
 import {SUMMIT_SHORE,SANDBAR_PATH,sandbarHalfWidth} from '@/lib/town/summitIsle';
 import {COMIC_FACADES,FACADE_STREETS} from '@/lib/town/comicFacadesDress';
@@ -138,6 +138,7 @@ export const ComicMapTown=memo(function ComicMapTown({localMap,roads,buildings}:
    {PARK_PATHS.map((pts,i)=><polyline key={'park-path'+i} data-park-path={i} points={pts} fill="none" stroke={C.paving} strokeWidth={TRAIL_WIDTH} strokeLinecap="round" strokeLinejoin="round"/>)}
    <path aria-label="Lily pond" data-park-pond="" d={POND} fill={C.pond} stroke={C.ink} strokeWidth="3.4" strokeLinejoin="round"/><path d={POND} fill={C.pond} stroke={C.foam} strokeWidth="1.6" strokeLinejoin="round"/>
    <rect aria-label="Plaza" x={STADIUM_PLAZA.minX} y={STADIUM_PLAZA.minZ} width={STADIUM_PLAZA.maxX-STADIUM_PLAZA.minX} height={STADIUM_PLAZA.maxZ-STADIUM_PLAZA.minZ} rx="4" fill={C.paving}/>
+   {PLAZA_ROAD&&<rect aria-label="Stadium Road" data-west-stadium="road" x={PLAZA_ROAD.minX-.5} y={PLAZA_ROAD.minZ} width={PLAZA_ROAD.maxX-PLAZA_ROAD.minX+.5} height={PLAZA_ROAD.maxZ-PLAZA_ROAD.minZ} fill={C.paving}/>}
   </g>
   <g aria-label="Stadium" data-west-stadium="bowl">
    <rect x={P.x-P.bowlW/2+2} y={P.z-P.bowlL/2+2} width={P.bowlW-4} height={P.bowlL-4} rx="20" fill="#e3d6c0" stroke={C.ink} strokeWidth="2"/>
