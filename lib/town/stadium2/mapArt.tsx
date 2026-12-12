@@ -21,9 +21,15 @@ export function s2MapBowl(P:{x:number;z:number},C:MapColours,R:Box|null){const S
       C south-west, D north-west) as small ticks across the wall where the rounded corner turns 45 degrees */}
   {([['A',1,-1],['B',1,1],['C',-1,1],['D',-1,-1]] as const).map(([id,sx,sz])=>{const R=34,k=Math.SQRT1_2,cx=x+sx*(W.wall-R+R*k),cz=z+sz*(N.wall-R+R*k);
    return <path key={id} aria-label={'Gate '+id} data-s2-map-gate={'corner-'+id.toLowerCase()} d={`M${cx-sx*k*3} ${cz-sz*k*3}L${cx+sx*k*4} ${cz+sz*k*4}`} stroke={C.yellow} strokeWidth="4" strokeLinecap="round"/>;})}
- </g>{R&&<rect aria-label="Stadium Road" data-west-stadium="road" x={R.minX-.5} y={R.minZ} width={R.maxX-R.minX+.5} height={R.maxZ-R.minZ} fill={C.paving}/>/* the plaza's road band (was in the park group, drawn just before the bowl) */}</>;}
+ </g>{s2MapGlobe(C)}{R&&<rect aria-label="Stadium Road" data-west-stadium="road" x={R.minX-.5} y={R.minZ} width={R.maxX-R.minX+.5} height={R.maxZ-R.minZ} fill={C.paving}/>/* the plaza's road band (was in the park group, drawn just before the bowl) */}</>;}
 type Dest=(to:never,label:string)=>object;
 /** stadium-shuttle (stage 1, was TrainMapMarks.tsx): the Stadium Shuttle in the stadium green, its three stops; the Stadium stop is a travel pin. */
 export function s2ShuttleMarks(SH:{points:string;colour:string;pins:readonly {id:string;x:number;z:number}[]},localMap:boolean,destination:Dest,INK:string){
  return <g data-shuttle-line=""><polyline points={SH.points} fill="none" stroke={INK} strokeWidth={localMap?3.6:5.6} strokeLinecap="round"/><polyline points={SH.points} fill="none" stroke={SH.colour} strokeWidth={localMap?2.2:3.6} strokeLinecap="round"/><polyline points={SH.points} fill="none" stroke="#fff8e5" strokeWidth={localMap?.6:1} strokeDasharray={localMap?'2 3':'3 4'} strokeLinecap="round"/* stadium-shuttle2: a road, not a railway: the dashed centre line */ />
   {SH.pins.map(p=><g key={p.id} data-shuttle-stop={p.id} {...(p.id==='stadium'?destination('station-stadium' as never,'Stadium shuttle stop'):{})}><circle cx={p.x} cy={p.z} r={localMap?3:5} fill="#fff8e5" stroke={SH.colour} strokeWidth={localMap?1.4:2.4}/>{!localMap&&p.id==='stadium'&&<circle cx={p.x} cy={p.z} r="12" fill="transparent"/>}</g>)}</g>;}
+/** plaza-globe (Dec 12 2026): the World Globe on the north plaza as a round landmark. Its place comes from the bowl chunk (globe/placement.ts
+ *  through the handed-over runtime: S2RT.mod.globeMapMark), so this file keeps no numbers and no imports; nothing before the chunk is in. */
+function s2MapGlobe(C:MapColours){const m=(globalThis as {__fiStadium2Land?:{S2RT?:{mod?:{globeMapMark?:()=>{x:number;z:number;r:number;R:number;label:string}}|null}}|null}).__fiStadium2Land?.S2RT?.mod?.globeMapMark?.();
+ if(!m)return null;return <g data-s2-map-globe="" aria-label={m.label}><circle cx={m.x} cy={m.z} r={m.R} fill="#e3d6c0" stroke={C.ink} strokeWidth="1.2"/>
+  <circle cx={m.x} cy={m.z} r={m.r} fill="#14304a" stroke={C.ink} strokeWidth="1.2"/><path d={`M${m.x-m.r*.55} ${m.z-m.r*.2}q${m.r*.3} ${-m.r*.45} ${m.r*.6} ${-m.r*.1}t${m.r*.5} ${m.r*.35}M${m.x-m.r*.3} ${m.z+m.r*.35}q${m.r*.4} ${-m.r*.2} ${m.r*.7} ${m.r*.05}`} stroke="#4fd08a" strokeWidth={m.r*.22} fill="none" strokeLinecap="round"/>
+  <text x={m.x} y={m.z+m.R+9} textAnchor="middle" fontSize="9" fontWeight="800" fill={C.ink}>World Globe</text></g>;}

@@ -182,7 +182,7 @@ export function buildKiosk(m:StoreFrontMount,s:Store,i:number,swatch:Map<string,
  return parts;}
 
 /** An opaque textured material the island has ALREADY linked (same program cache key for a clone), or null. */
-function linkedTexturedMaterial(scene:T.Object3D,renderer:T.WebGLRenderer):T.Material|null{
+export function linkedTexturedMaterial(scene:T.Object3D,renderer:T.WebGLRenderer):T.Material|null{
  let best:T.Material|null=null;
  const props=(renderer as unknown as {properties:{get(o:object):{currentProgram?:unknown}}}).properties;
  scene.traverse(o=>{if(best)return;const mesh=o as T.Mesh;if(!mesh.isMesh||(mesh as unknown as T.InstancedMesh).isInstancedMesh||(mesh as unknown as T.SkinnedMesh).isSkinnedMesh||Array.isArray(mesh.material)||mesh.morphTargetInfluences)return;
