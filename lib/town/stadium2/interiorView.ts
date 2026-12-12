@@ -237,6 +237,10 @@ export function createInteriorView(){
        the soffit wherever it is not over the stair's open slot (behind the foot, on the concourse) */
      const v=voms[vomI],along=(cx-v.fx)*v.ux+(cz-v.fz)*v.uz,al=Math.min(v.len-.3,along);
      {const ox=v.fx+v.ux*al,oz=v.fz+v.uz*al,nx=-v.uz,nz=v.ux,off=(v.mx-v.fx)*nx+(v.mz-v.fz)*nz;cx=ox+nx*off;cz=oz+nz*off;}
+     /* lifted so the line from the walker's chest to it clears the treads / the landing (descending: the camera is uphill; it sat level
+        with the landing slab and hid the walker) */
+     const run=P.decks.vom.treads*P.decks.vom.tread,surf=(q:number)=>q<=0?P.concourse.top:q>=run?AISLE_H:P.concourse.top+(AISLE_H-P.concourse.top)*q/run,aw=(px-v.fx)*v.ux+(pz-v.fz)*v.uz,yw=floorE+1.2;
+     for(const t of LIFT_T){const need=P.baseY+surf(aw+(al-aw)*t)+(t<1?.45:2.2);if(need>yw+(cy-yw)*t)cy=yw+(need-yw)/t;}
      if(al<0)cy=Math.min(cy,MID_CEIL);}
     else if(radial){/* stadium-open: a radial aisle: on its line (the yaw); lifted so the line from the walker's chest to it clears the
        stand's surface (rows, the rim stair's steep slot, the rim parapet); never into the outer block under the rim; never past the lower
