@@ -5,6 +5,7 @@
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
+import {s2PlazaJoints,PLAZA_JOINT} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 
 /** The dress palette (vertex colours on the island's shared paint). GLAZE = the island's window glass (world.ts windowSources). */
@@ -131,6 +132,9 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
     parts.push({kind:'obox',group:'outer',far:false,x:p.x+dx*.19,z:p.z+dz*.19,yaw:Math.atan2(-dx,-dz)+Math.PI,w:1,d:.35,y0:P.baseY+y0,y1:P.baseY+y1,c:C.pier,id:'dress'});};
    for(const k of [Math.floor(F/2),Math.floor(F/2)+1]){const t=k/F,p=cornerXZ(q,t,dE,dN),off=Math.abs((p.x-A.x)*A.tx+(p.z-A.z)*A.tz);pier(t,off>cut+.2?0:9.1,top-.07);}
    pier(A.tMid,9.1,top-.07);}}
+ // 12. polish2-P3 THE PLAZA'S JOINT GRID (audit A5: "the paving lines are there but too pale to see"): one flat quad per joint run, in the
+ //     darker joint tone, 12 mm over the apron (landscape.ts PLAZA_JOINT, s2PlazaJoints: the forecourt + the globe's square, off the walks)
+ for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}
  return {parts,labels};
 }
 

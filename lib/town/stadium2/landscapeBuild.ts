@@ -45,6 +45,8 @@ export function s2LandZoneCell(x:number,z:number):string{return Math.floor(x/100
 export const TREE_FOOT={pave:LAND_Y.pit-.05,grass:LAND_Y.grassPit-.05} as const;
 /** polish2-P3: the forecourt kerb's low shrubs every 9.6 m (was 6.4: a third fewer pays for the north / west groups inside the land cap). */
 export const KERB_SHRUB_STEP=9.6;
+/** ...except in the forecourt's tile, whose land batch rides in the GLOBAL pack loaded at the town square: left exactly as it was there. */
+const GLOBAL_TILES:readonly string[]=['-4:-2'];
 /** polish2-P3: where the terrace's retaining wall changes from the hedged wall to the low kerb (the same ring and rule as westTerrain.ts
  *  buildWestWalls: the outline every <= 1.5 m, wall height over the natural ground 0.3 m outside vs WALL.low), on the wall line 0.45 m in
  *  (the hedge's middle). */
@@ -89,7 +91,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
    flatQuad(cx,cz,l+4.5,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx,z:cz,w:Math.abs(bx-ax)+4.5,d:Math.abs(bz-az)+4.5});continue;}
   if(ax<-205.5&&bx<-205.5)continue;flatQuad(cx,cz,l+.05,.45,yaw,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;
   // low shrubs on the grass side of the apron's edge (outward normal), every ~3.2 m, never on a trail or the park walk's mouth
-  const nx=(bz-az)/l,nz=-(bx-ax)/l;for(let d=1.6;d<l;d+=KERB_SHRUB_STEP){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
+  const nx=(bz-az)/l,nz=-(bx-ax)/l;const step=[0,.5,1].some(f=>GLOBAL_TILES.includes(s2LandZoneCell(ax+(bx-ax)*f,az+(bz-az)*f)))?6.4:KERB_SHRUB_STEP;for(let d=1.6;d<l;d+=step){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
    if(x>-150&&z>-58&&z<-2){reject('park-walk');continue;}if(paths.some(p=>segDistance(x,z,p)<TRAIL_WIDTH/2+1.6)){reject('trail');continue;}
    if(s2KeepClear(x,z,.5)||!onS2Terrace(x,z,1)){reject('shrub-clear');continue;}shrub(x,z,1);}}
  yield;

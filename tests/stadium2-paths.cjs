@@ -79,7 +79,7 @@ function trees(w,T,E,xMin,xMax){const A=(w.world.assets||[]).filter(a=>/(^|-)tre
      lawn): every DRAWN trail end (trailPoints: after the bowl cut) within 150 m of the wall lies on paving or its named end, and no flat
      dress paving (<= 10 cm) reaches past the walls / the walk / an apron onto the grass */
   for(const t of WP.PARK_TRAILS){const pts=WP.trailPoints(t);for(const [end,kind] of [[pts[0],t.from],[pts[pts.length-1],t.to]]){const w=PW.s2WallAt(end[0],end[1]);if(w.d>150)continue;
-   const paved=PW.onS2Walk(end[0],end[1])||WP.onApron(end[0],end[1])||['stair','beach','pond','trail','plaza'].includes(kind);if(!paved)bad.push(`${t.id} drawn ${kind} end (${end.map(v=>v.toFixed(1)).join(',')}) on grass`);}}
+   const paved=PW.onS2Walk(end[0],end[1],kind==='ring'?WP.TRAIL_WIDTH/2-.25:0)/* a gate trail's round cap reaches 0.3 m onto the kerb line (stadium2Land GATE_TRAIL_DRAW) */||WP.onApron(end[0],end[1])||['stair','beach','pond','trail','plaza'].includes(kind);if(!paved)bad.push(`${t.id} drawn ${kind} end (${end.map(v=>v.toFixed(1)).join(',')}) on grass`);}}
   const D=on.L('lib/town/stadium2/dress.ts'),BY=Y.s2Params().baseY;for(const p of D.s2Dress().parts){if(p.kind!=='box'||p.box.y1-p.box.y0>.1||p.box.y0>BY+.1)continue;const b=p.box;
    for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=b.x+sx*(b.w/2-.3),z=b.z+sz*(b.d/2-.3),w=PW.s2WallAt(x,z);if(!(w.d<.05||PW.onS2Walk(x,z)||WP.onApron(x,z,0)))bad.push(`dress paving corner (${x.toFixed(1)},${z.toFixed(1)}) on grass`);}}
   assert.deepEqual(bad,[]);});

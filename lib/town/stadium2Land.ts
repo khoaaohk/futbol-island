@@ -212,9 +212,16 @@ export const S2_WEST_STATION_ARGS=[S2_WEST_STATION.x,S2_WEST_STATION.z,S2_WEST_S
 /** westParkLayout.ts: the west trail runs from the old ring to the West station stair (not the old beach). */
 export const S2_WEST_TRAIL={curve:[[-275,-30],[-310,-30],[-350,S2_STAIR_Z],[-383,S2_STAIR_Z]] as [[number,number],[number,number],[number,number],[number,number]],to:'stair' as const};
 /** westParkLayout.ts trailPoints: no trail runs through the new bowl (the old ring walk is gone): each ends at the stadium's wall. */
+/** polish2-P3: a gate trail is drawn from this far along its curve (its start lies 1.5 m inside the apron's outer edge; trail half width 2.25:
+ *  1.5 + 2.25 - 0.3). */
+export const GATE_TRAIL_DRAW=3.45;
 export function s2TrailCut<P extends readonly number[]>(pts:P[]):P[]{const S=S2_STADIUM;/* polish2-P3 (audit A6: Gate B's trail ended in a blob ~4 m short of the walk): the two gate trails start
  inside their apron, outside the wall (S2_GATE_TRAILS, pinned by tests/stadium2-paths.cjs): never cut (the box below is the bowl's
- bounding box, which takes the faceted corners' aprons with it) */if(pts.length&&Object.values(S2_GATE_TRAILS).some(c=>Math.hypot(pts[0][0]-c[0][0],pts[0][1]-c[0][1])<.01))return pts;return pts.filter(p=>!(Math.abs(p[0]-S.x)<S.bowlW/2+2&&Math.abs(p[1]-S.z)<S.bowlL/2+2));}
+ bounding box, which takes the faceted corners' aprons with it) */if(pts.length&&Object.values(S2_GATE_TRAILS).some(c=>Math.hypot(pts[0][0]-c[0][0],pts[0][1]-c[0][1])<.01)){
+  /* ...drawn from GATE_TRAIL_DRAW m along (its round cap's edge 0.3 m inside the apron's kerb line: the gravel meets the paving's edge, it
+     does not lie on top of the paving: the trail ribbon is drawn over the walk's level) */
+  let acc=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(acc+l>=GATE_TRAIL_DRAW){const f=(GATE_TRAIL_DRAW-acc)/(l||1),p=[...a] as unknown as P;(p as unknown as number[])[0]=a[0]+(b[0]-a[0])*f;(p as unknown as number[])[1]=a[1]+(b[1]-a[1])*f;return [p,...pts.slice(i)];}acc+=l;}
+  return pts;}return pts.filter(p=>!(Math.abs(p[0]-S.x)<S.bowlW/2+2&&Math.abs(p[1]-S.z)<S.bowlL/2+2));}
 /** shoreline.ts: the west extension's headland replaces the four old west anchors (the first 19 stay). */
 export function s2Coast(a:number[][]):number[][]{return [...a.slice(0,19),...S2_COAST_WEST.map(p=>[p[0],p[1]])];}
 /** stadium-shuttle (stage 1): comicParkDress LILY_POND rows with the Stadium Shuttle: the pond walk now leaves the footpath at z 89.7 (it

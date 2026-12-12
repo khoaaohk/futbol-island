@@ -23,7 +23,11 @@ export type LandscapePlan={trees:LTree[];flats:LFlat[];hedges:LHedge[];planters:
  walk:WalkPair[];walkSkip:[number,number][]};
 
 /** Colours (vertex paint on the shared batch paint). Paving tones sit between the apron's '#eddfbb' and the trails' rim '#cdbb93'. */
-export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#b39d77'/* polish2-P3 (audit A5: the lines were lighter than the field and invisible): darker than the walk, as the design system's plaza joint (was #d3bf98) */,pitPave:'#a8977a',pitGrass:'#5f7f52',kerb:'#c4b28c',hedge:'#5d8a4f',gateWalk:'#e4d4ae'} as const;
+/** polish2-P3 (audit A5: the forecourt's joints were lighter than the field AND lay under the apron's surface: invisible): the visible
+ *  joint grid is drawn by the bowl's dress (runtime, dress.ts s2Dress 12.) in this darker tone just over the apron; the baked joints are
+ *  left as they were, so the forecourt tile that rides in the global pack (loaded at the town square) stays byte-identical */
+export const PLAZA_JOINT={c:'#b39d77',y:-.038,w:.14} as const;
+export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#d3bf98',pitPave:'#a8977a',pitGrass:'#5f7f52',kerb:'#c4b28c',hedge:'#5d8a4f',gateWalk:'#e4d4ae'} as const;
 /** Heights of the flat layers over the apron (-0.05: -0.08 + its 3 cm lift with elevation on) / the trails (-0.015) / the ground: joints < walks < edges (each a few cm above the one under it). */
 /** A forecourt-row tree's paved pit (stadium-ground: r 1.5). */
 export const FC_PIT={r:1.5} as const;
@@ -78,14 +82,6 @@ export function s2LandscapePlan():LandscapePlan{
   cuts.sort((p,q)=>p[0]-q[0]);const out:[number,number][]=[];let at=a0;for(const [u0,u1] of cuts){if(u0>at)out.push([at,Math.min(u0,a1)]);at=Math.max(at,u1);}if(at<a1)out.push([at,a1]);return out.filter(([u0,u1])=>u1-u0>.05);};
  for(let x=F.minX+5;x<F.maxX-.1;x+=5)for(const [z0,z1] of jointRuns(x,F.minZ,F.maxZ,true))flat(x-.07,x+.07,z0,z1,C.joint,Y.joint,'forecourt-joint');
  for(let z=F.minZ+5;z<F.maxZ-.1;z+=5)for(const [x0,x1] of jointRuns(z,F.minX,F.maxX,false))flat(x0,x1,z-.07,z+.07,C.joint,Y.joint,'forecourt-joint');
- /* polish2-P3 (audit A5): the same 5 m grid on over the GLOBE'S SQUARE (north of the forecourt): each line marched in 0.5 m steps and
-    laid where it is on the apron, off the plinth (R + 0.4), the kiosks (1.5 m), the walks and the perimeter walk */
- {const G=globePlace(),E=G.keep+6,ok=(x:number,z:number)=>onApron(x,z,-.3)&&z<F.minZ-.07&&Math.hypot(x-G.x,z-G.z)>G.R+.4&&G.kiosks.every(k=>Math.hypot(x-k.x,z-k.z)>1.5)&&!onS2Walk(x,z,.3)
-   &&!(x>FC_SHOP_WALK.minX-.3&&x<FC_SHOP_WALK.maxX+.3&&z>FC_SHOP_WALK.minZ-.3&&z<FC_SHOP_WALK.maxZ+.3);
-  const lay=(c:number,a0:number,a1:number,alongX:boolean)=>{let run:number|null=null;for(let a=a0;a<=a1+1e-6;a+=.5){const x=alongX?a:c,z=alongX?c:a,in_=ok(x,z);
-   if(in_&&run===null)run=a;if((!in_||a+.5>a1+1e-6)&&run!==null){const e=in_?a:a-.5;if(e-run>.9){if(alongX)flat(run,e,c-.07,c+.07,C.joint,Y.joint,'globe-joint');else flat(c-.07,c+.07,run,e,C.joint,Y.joint,'globe-joint');}run=null;}}};
-  for(let x=F.minX+5*Math.ceil((G.x-E-F.minX)/5);x<=G.x+E;x+=5)lay(x,G.z-E,F.minZ-.1,false);
-  for(let z=F.minZ-5;z>=G.z-E;z-=5)lay(z,G.x-E,G.x+E,true);}
  const Wk=FC_WALK,Sh=FC_SHOP_WALK;flat(Wk.minX,Wk.maxX,Wk.minZ,Wk.maxZ,C.walk,Y.walk,'central-walk');
  for(const z of [Wk.minZ,Wk.maxZ])flat(Wk.minX,Wk.maxX,z-.3,z+.3,C.walkEdge,Y.edge,'central-walk-edge');
  for(let x=Wk.minX+6;x<Wk.maxX-1;x+=6)flat(x-.1,x+.1,Wk.minZ+.3,Wk.maxZ-.3,C.walkEdge,Y.edge,'central-walk-band');
@@ -144,6 +140,23 @@ export function s2LandscapePlan():LandscapePlan{
    if(i+1<zs.length&&G.westHedgeGaps.includes(i))plan.hedges.push({x:G.hedgeW,z:(z+zs[i+1])/2,w:G.hedge.depth,d:G.hedge.len,zone:'west-hedge'});});
   plan.hedges=plan.hedges.filter(h=>{const lx=h.w>h.d,L=Math.max(h.w,h.d)/2,r=Math.min(h.w,h.d)/2;return [-1,0,1].every(k=>!s2KeepClear(h.x+(lx?k*L:0),h.z+(lx?0:k*L),r));});}
  return plan;}
+/** polish2-P3: the plaza's VISIBLE joint grid (dress.ts draws it): the forecourt's 5 m grid (the plan's joint runs, cut round the pits)
+ *  carried on over the globe's square north of it, less what lies under the central / shop walks (they cover it). Rects in world x / z. */
+export function s2PlazaJoints(){const F=S2_FORECOURT,out:{x0:number;x1:number;z0:number;z1:number}[]=[],h=PLAZA_JOINT.w/2;
+ for(const f of s2LandscapePlan().flats)if(f.zone==='forecourt-joint'){const c=f.w<f.d;out.push(c?{x0:f.x-h,x1:f.x+h,z0:f.z-f.d/2,z1:f.z+f.d/2}:{x0:f.x-f.w/2,x1:f.x+f.w/2,z0:f.z-h,z1:f.z+h});}
+ /* polish2-P3 (audit A5): the same 5 m grid on over the GLOBE'S SQUARE (north of the forecourt): each line marched in 0.5 m steps and
+    laid where it is on the apron, off the plinth (R + 0.4), the kiosks (1.5 m), the walks and the perimeter walk */
+const G=globePlace(),E=G.keep+6,ok=(x:number,z:number)=>onApron(x,z,-.3)&&z<F.minZ-.07&&Math.hypot(x-G.x,z-G.z)>G.R+.4&&G.kiosks.every(k=>Math.hypot(x-k.x,z-k.z)>1.5)&&!onS2Walk(x,z,.3)
+   &&!(x>FC_SHOP_WALK.minX-.3&&x<FC_SHOP_WALK.maxX+.3&&z>FC_SHOP_WALK.minZ-.3&&z<FC_SHOP_WALK.maxZ+.3);
+  const lay=(c:number,a0:number,a1:number,alongX:boolean)=>{let run:number|null=null;for(let a=a0;a<=a1+1e-6;a+=.5){const x=alongX?a:c,z=alongX?c:a,in_=ok(x,z);
+   if(in_&&run===null)run=a;if((!in_||a+.5>a1+1e-6)&&run!==null){const e=in_?a:a-.5;if(e-run>.9){if(alongX)out.push({x0:run,x1:e,z0:c-PLAZA_JOINT.w/2,z1:c+PLAZA_JOINT.w/2});else out.push({x0:c-PLAZA_JOINT.w/2,x1:c+PLAZA_JOINT.w/2,z0:run,z1:e});}run=null;}}};
+  for(let x=F.minX+5*Math.ceil((G.x-E-F.minX)/5);x<=G.x+E;x+=5)lay(x,G.z-E,F.minZ-.1,false);
+  for(let z=F.minZ-5;z>=G.z-E;z-=5)lay(z,G.x-E,G.x+E,true);
+ const covers=[{minX:FC_WALK.minX-.3,maxX:FC_WALK.maxX+.3,minZ:FC_WALK.minZ-.3,maxZ:FC_WALK.maxZ+.3},{minX:FC_SHOP_WALK.minX-.3,maxX:FC_SHOP_WALK.maxX+.3,minZ:FC_SHOP_WALK.minZ-.3,maxZ:FC_SHOP_WALK.maxZ+.3}],res:typeof out=[];
+ for(const r of out){let parts=[r];for(const b of covers){const nx:typeof out=[];for(const q of parts){if(q.x1<=b.minX||q.x0>=b.maxX||q.z1<=b.minZ||q.z0>=b.maxZ){nx.push(q);continue;}
+   const alongX=q.x1-q.x0>q.z1-q.z0;if(alongX){if(q.x0<b.minX)nx.push({...q,x1:b.minX});if(q.x1>b.maxX)nx.push({...q,x0:b.maxX});}else{if(q.z0<b.minZ)nx.push({...q,z1:b.minZ});if(q.z1>b.maxZ)nx.push({...q,z0:b.maxZ});}}parts=nx;}
+  for(const q of parts)if(Math.max(q.x1-q.x0,q.z1-q.z0)>.9)res.push(q);}
+ return res;}
 /** polish2-P3: the north + west straights' groups (see s2LandscapePlan): the pair trees' offsets and scale, the hedge blocks (4.5 x 0.9 m,
  *  their near face 1.85 m outside the walk's edge band), the gaps between the ring row's trees that carry a hedge (index from the row's
  *  first tree), the north gap that keeps the sea view and a bench pair. */
