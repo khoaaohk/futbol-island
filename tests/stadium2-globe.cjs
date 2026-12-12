@@ -62,7 +62,7 @@ ok('lazy: no first-load file names the globe; the bowl chunk loads globe.ts only
  for(const f of ['components/Town.tsx','lib/town/world.ts','lib/town/stadium2Land.ts','lib/town/stadium2Gate.ts','lib/town/westParkLayout.ts','components/IslandMapComic.tsx'])assert.ok(!/globe\/|GlobeHud/.test(code(src(f))),f);
  assert.ok(PL.GLOBE_MOUNT.load<PL.GLOBE_MOUNT.drop&&PL.GLOBE_MOUNT.load<=450);assert.ok(Math.hypot(105-G.x,-20-G.z)>PL.GLOBE_MOUNT.drop,"the town square spawn frees it");
  // one stats request per session: a remount within refreshMs reuses the panel's snapshot
- assert.ok(/refreshMs:600_000/.test(GS)&&/have&&performance\.now\(\)-lastFetch<GLOBE_RANGE\.refreshMs/.test(GS));});
+ assert.ok(/refreshMs:600_000/.test(GS)&&/if\(performance\.now\(\)-lastFetch<GLOBE_RANGE\.refreshMs\)\{if\(have\)/.test(GS));});
 ok('lazy (build): no first-load chunk of / , /play or /marketing carries globe code (DIST set)',()=>{const dist=process.env.DIST;if(!dist){console.log('     (skipped: no DIST)');return;}
  const dir=path.join(base,dist),m=JSON.parse(fs.readFileSync(path.join(dir,'app-build-manifest.json'),'utf8')).pages,seen=new Set();
  for(const [page,files] of Object.entries(m))if(/^\/(page|play\/page|marketing\/page)$/.test(page))for(const f of files){if(seen.has(f)||!f.endsWith('.js'))continue;seen.add(f);

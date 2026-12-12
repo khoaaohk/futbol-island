@@ -43,7 +43,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  const font=(px:number)=>`800 ${px}px ${getComputedStyle(document.body).getPropertyValue('--font-body').trim()||'Arial'}, Arial, sans-serif`;
  const uni={uMap:{value:null as T.Texture|null},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uFade:{value:0},uR:{value:G.r}};
  // ---- data: the live endpoint (CDN cached), else the bundled snapshot; repaint the tickers / cards + rebuild the points when it lands
- const load=async()=>{const have=globePanel.data();if(have&&performance.now()-lastFetch<GLOBE_RANGE.refreshMs){data=have;stats.source=globePanel.source()??'';return;}lastFetch=performance.now();for(const [url,from] of [['/api/globe','live'],['/globe/fallback.json','saved']] as const){try{const r=await fetch(url,{cache:'default'});if(!r.ok)continue;
+ const load=async()=>{const have=globePanel.data();if(performance.now()-lastFetch<GLOBE_RANGE.refreshMs){if(have){data=have;stats.source=globePanel.source()??'';}return;}lastFetch=performance.now();/* one ask per 10 min, answered or not */for(const [url,from] of [['/api/globe','live'],['/globe/fallback.json','saved']] as const){try{const r=await fetch(url,{cache:'default'});if(!r.ok)continue;
    const s=cleanSnapshot(await r.json());if(s&&s.totals.days>0){data=s;stats.source=from;globePanel.setData(s,from);return;}}catch{/* next */}}};
  void load();
  // ---- the atlas -----------------------------------------------------------------------------------------------------------------

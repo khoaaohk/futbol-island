@@ -108,9 +108,11 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  //      lazy globe chunk's): a cream drum with a pool, a hedge ring on its coping, the gold stand + meridian arc, five kiosk bodies; one round
  //      collider for the drum (walkers go round it), one per kiosk. Baked like the rest (shared paint, no shadow, no new material).
  function globePlinth(){const G=globePlace(),x=G.x,z=G.z,R=G.R,seg=48;
-  put(new T.CylinderGeometry(R,R+.12,1.2,seg),'#e8dfcd',x,.6,z);
-  {const g=new T.RingGeometry(R-1.5,R+.03,seg);g.rotateX(-Math.PI/2);put(g,'#f4efe2',x,1.205,z);}
-  {const g=new T.CircleGeometry(R-1.5,seg);g.rotateX(-Math.PI/2);put(g,'#1f6fa8',x,1.06,z);}
+  put(new T.CylinderGeometry(R,R+.12,1,seg),'#e8dfcd',x,.5,z);// the drum (its top 6 cm under the water)
+  {const g=new T.CircleGeometry(R-1.5,seg);g.rotateX(-Math.PI/2);put(g,'#2f86c4',x,1.06,z);}// the pool
+  put(new T.CylinderGeometry(R+.03,R+.03,.22,seg,1,true),'#f4efe2',x,1.11,z);// the coping's outer band
+  {const g=new T.RingGeometry(R-1.5,R+.03,seg);g.rotateX(-Math.PI/2);put(g,'#f4efe2',x,1.22,z);}// the coping's top
+  {const g=new T.CylinderGeometry(R-1.5,R-1.5,.17,seg,1,true);g.scale(-1,1,1);put(g,'#d9cfbb',x,1.135,z);}// its inner lip, facing the water
   {const g=new T.TorusGeometry(R-.75,.42,5,seg);g.rotateX(Math.PI/2);g.scale(1,1,1.25);prop('bush',()=>{put(g,LAND_C.hedge,x,1.5,z);});}
   const foot=G.cy-G.r+.35,colH=foot-1.06;put(new T.CylinderGeometry(1.05,1.7,colH,16),'#c9a14a',x,1.06+colH/2,z);put(new T.CylinderGeometry(2.6,1.05,.9,16),'#d8ae4e',x,foot-.2,z);
   {const g=new T.TorusGeometry(G.arc,.3,6,64,Math.PI*1.62);g.rotateZ(-Math.PI/2);g.rotateY(Math.atan2(1,1));put(g,'#d8ae4e',x,G.cy,z);}// a desk globe's half meridian, its plane facing the plaza (south-east)
