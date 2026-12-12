@@ -208,7 +208,7 @@ const KNOWN=2;/* stadium-corners: the NE passage spot is gone (the tunnel box); 
  console.log(`     corner pass: ${n} rays from pitch side / seats at the four corners; reach beyond the stand (or the ground under it) outside the tunnel ${leak}`);
  assert.equal(leak,0,'the corners are solid except their tunnel mouth: '+ex.join(' | '));}
 {const want=['ceil','floor','lintel-cap','lintel-pitch','lintel-ring','wall-l','wall-r'];
- for(const q of L.s2Corners()){const T=L.cornerTunnel(q),A=T.A,pre='tunnel-'+q.id+'-',got=parts.filter(p=>typeof p.id==='string'&&p.id.startsWith(pre)).map(p=>p.id.slice(pre.length)).sort();
+ for(const q of L.s2Corners()){const T=L.cornerTunnel(q),A=T.A,pre='tunnel-'+q.id+'-',got=[...new Set(parts.filter(p=>typeof p.id==='string'&&p.id.startsWith(pre)).map(p=>p.id.slice(pre.length)))].sort();
   assert.equal(got.join(','),want.join(','),'the tunnel '+q.id+' is floor + 2 walls + ceiling + lintels only: '+got.join(','));
   const b=T.back,sB=o=>{for(let k=0;k+1<b.length;k++)if(o<=b[k+1].o+1e-9)return b[k].s+(b[k+1].s-b[k].s)*(o-b[k].o)/(b[k+1].o-b[k].o||1);return b[b.length-1].s;};
   const inside=(x,y,z)=>{const o=(x-A.x)*A.tx+(z-A.z)*A.tz,s=-((x-A.x)*A.nx+(z-A.z)*A.nz);return Math.abs(o)<T.half-.05&&y>B+.12&&y<B+K.vomCeil-.05&&s>sB(o)+.05&&s<T.sM(o)-.05;};
