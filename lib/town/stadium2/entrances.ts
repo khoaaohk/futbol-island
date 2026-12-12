@@ -38,6 +38,8 @@ type Role=S2Role|S2WalkRole;
 export const RING_FLOOR_Y=.065;
 /** The corner gates' frame (replaces parts.ts's posts + the 4.4 m header that floated mid-mouth, owner Dec 12): the header's depth. */
 export const GATE_HEADER_D=.8;
+/** stadium-entrances2: the hall floor's fade from the mouth's dark to the walk-in floor role (m past the dark run) */
+export const FADE=5;
 /** One quad: corners p0..p3 (world), their colours (palette role x baked factor), the side it faces (world normal), glow weight + flag. */
 export type EntranceQuad={gate:string;kind:EntranceKind;p:[number,number,number][];role:Role[];f:number[];n:[number,number,number];glow:number;flag:number};
 
@@ -75,7 +77,11 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   /* owner Dec 12 (the hall inside the Main Entrance: "not a basement"): the dark read is the MOUTH (its first DARK m: what the plaza sees);
      past it the hall takes the walk-in rule (floor role, ink skirting, light strips under the ceiling) */
   const dk=f0-4,fl:[number,number,Role,number,Role,number][]=[[f0,dk,'inkDeep',.7,'ink',.75]];
-  quad(id,'floor',[W(F,dk,-(M.inner-.02),RING_FLOOR_Y),W(F,dk,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,-(M.inner-.02),RING_FLOOR_Y)],['floor','floor','floor','floor'],[1,1,1,1],up);
+  /* stadium-entrances2 (after the pictures: from the owner's high camera the mouth showed 4 m of dark, then a lit grey floor with joint
+     lines = "a floor going in", not depth): the floor fades ink -> floor over the next FADE m instead of stepping, so the opening reads deep
+     from outside while the hall past it stays a lit walk-in floor (the walls keep the walk-in rule) */
+  const dg=dk-FADE;quad(id,'floor',[W(F,dk,-(M.inner-.02),RING_FLOOR_Y),W(F,dk,M.inner-.02,RING_FLOOR_Y),W(F,dg,M.inner-.02,RING_FLOOR_Y),W(F,dg,-(M.inner-.02),RING_FLOOR_Y)],['ink','ink','floor','floor'],[.75,.75,1,1],up);
+  quad(id,'floor',[W(F,dg,-(M.inner-.02),RING_FLOOR_Y),W(F,dg,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,-(M.inner-.02),RING_FLOOR_Y)],['floor','floor','floor','floor'],[1,1,1,1],up);
   for(let d=dk-3;d>-M.depth+.5;d-=3)quad(id,'floor',[W(F,d+.03,-(M.inner-.05),RING_FLOOR_Y+.008),W(F,d+.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,-(M.inner-.05),RING_FLOOR_Y+.008)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up);/* the ring's paving joints carried through */
   const fh=M.inner-.02;
   for(const [d0,d1,r0,f0,r1,f1] of fl)quad(id,'void',[W(F,d0,-fh,Y_FLOOR),W(F,d0,fh,Y_FLOOR),W(F,d1,fh,Y_FLOOR),W(F,d1,-fh,Y_FLOOR)],[r0,r0,r1,r1],[f0,f0,f1,f1],up);

@@ -49,7 +49,7 @@ export const STORE_REACH=3.2;
 /** stadium-entrances (owner Dec 12): the shop signs stand out of the facade. box = the bay board's reach past the facade line; the name
  *  board (w x h, its bottom edge `out` m past the facade, leaning back `tilt` degrees: its face turned up to the follow camera); the
  *  blades (out from the box sign, h tall, bottom at y: all above 5 m, nothing in the walk-up). */
-export const STORE_SIGN={box:.22,out:.95,tilt:16,w:9.2,h:2.5,blade:{out:2.6,h:.85,y:5.25}} as const;
+export const STORE_SIGN={box:.22,out:.95,tilt:16,w:9.2,h:2.5,blade:{out:3.4,h:1.05,y:5.25}} as const;/* stadium-entrances2: blades 2.6 x .85 -> 3.4 x 1.05 (phone, walking past: the name was 5-12 px) */
 export type StoreBay={width:number;depth:number;door:{x:number;w:number;h:number};window:{x0:number;x1:number;h0:number;h1:number};sign:{w:number;h0:number;h1:number}};
 export type StoreFrontMount={store:string;x:number;y:number;z:number;yaw:number;bay:StoreBay;
  /** stadium-concourse: 'kiosk' = a slim shop window flush on the ground ring's wall (this atlas's cards, the same prompt + panel) */kind?:'kiosk'};
