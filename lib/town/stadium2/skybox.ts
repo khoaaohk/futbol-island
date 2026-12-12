@@ -75,7 +75,7 @@ export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBa
  const e=1e-2,A=K.a-e;
  // the floor slab under the cut rows (soffit .. aisle floor: closes the slot seen from the mid concourse) + the carpet over the whole terrace
  box(aisleBack,bw,-A,A,soffit,floor,'#cfc3a8');
- box(front+.2,bw,-A,A,floor,floor+.02,CARPET);
+ box(front+.22,bw,-A,A,floor,floor+.02,CARPET);
  // the back wall (row 8's front, from the soffit to row 7's top: it closes the cut) + a fascia band with a gold line along its top
  const top=upperRowTop(7);box(bw,K.back,-A,A,soffit,top,WALL,'east');
  box(bw-.06,bw,-A+.3,A-.3,top-1.1,top-.25,FASCIA,'east');box(bw-.08,bw-.06,-A+.3,A-.3,top-.42,top-.34,GOLD,'east');
@@ -93,7 +93,7 @@ export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBa
   for(let k=0;k<=K.perGroup;k++){const a=g.a0+k*K.pitch;box(d-C.front+.05,d+C.depth+C.backT,a-C.armW/2,a+C.armW/2,floor,floor+C.arm,ARM,'inner',true);}}
  // the bar: a wooden counter with a light top, its two returns to the back cabinet, the cabinet
  const Bc=K.bar;box(Bc.d0+.05,Bc.d1,-Bc.a,Bc.a,floor,floor+Bc.h-.06,WOOD,'inner',true);box(Bc.d0,Bc.d1+.05,-Bc.a-.05,Bc.a+.05,floor+Bc.h-.06,floor+Bc.h,TOP,'inner',true);
- for(const sg of [-1,1])box(Bc.d1,bw-.02,sg*Bc.a-.1,sg*Bc.a+.1,floor,floor+Bc.h,WOOD,'inner',true);
+ for(const sg of [-1,1])box(Bc.d1+.05,bw-.02,sg*Bc.a-.1,sg*Bc.a+.1,floor,floor+Bc.h-.03,WOOD,'inner',true);
  box(Bc.cab,bw-.02,-Bc.a+.1,Bc.a-.1,floor,floor+.9,WOOD,'inner',true);
  // two high tables (the island's table colours: cream top, green post)
  for(const [a,d] of K.tables){box(d-.4,d+.4,a-.4,a+.4,floor+1.02,floor+1.07,TABLE_TOP,'inner',true);box(d-.05,d+.05,a-.05,a+.05,floor+.04,floor+1.02,TABLE_LEG,'inner',true);box(d-.25,d+.25,a-.25,a+.25,floor,floor+.04,TABLE_LEG,'inner',true);}

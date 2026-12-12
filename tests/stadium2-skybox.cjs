@@ -108,7 +108,7 @@ ok('cameras on the terrace: the follow camera (16/23/33, 18/23/30) never inside 
 
 ok('the host: an existing stadium islander parked behind the bar on the terrace floor, facing the pitch (cast.ts), inside the bar\'s enclosure',()=>{
  const C=load(path.join(base,'lib/town/stadium2/cast.ts')),N=load(path.join(base,'lib/town/stadiumNpcs.ts'));C.parkStadium2Cast();
- const d=N.STADIUM_NPCS.find(x=>x.id===K.host.npc),sp=SK.s2SkyboxSpots()[0];assert.ok(d,'host exists');assert.ok(C.S2_NPC_DECK.includes(K.host.npc)&&!C.S2_NPC_PARKED.includes(K.host.npc));
+ const d=N.STADIUM_NPCS.find(x=>x.id===K.host.npc),sp=SK.s2SkyboxSpots()[0];console.log('     parked on the forecourt: '+C.S2_NPC_PARKED.join(' ')+'; routes: '+Object.keys(N.STADIUM_NPC_ROUTES).join(' '));assert.ok(d,'host exists');assert.ok(C.S2_NPC_DECK.includes(K.host.npc)&&!C.S2_NPC_PARKED.includes(K.host.npc));
  assert.ok(Math.abs(d.x-sp.x)<1e-9&&Math.abs(d.z-sp.z)<1e-9&&Math.abs(d.floor()-FLOOR)<1e-9);const q=loc(d.x,d.z);assert.ok(q.d>K.bar.d1&&q.d<K.bar.cab&&Math.abs(q.a)<K.bar.a);
  assert.ok(!railHit(d.x,d.z,FLOOR),'host not inside a rail');});
 
