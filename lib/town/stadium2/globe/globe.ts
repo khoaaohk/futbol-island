@@ -22,7 +22,15 @@ export const GLOBE_FOCUS_KEY='s2globe';
 export const GLOBE_RANGE={near:150,far:520,reach:3.4,turnS:75,rimTurnS:260,/** one stats request per session: refreshed at most this often (ms) */refreshMs:600_000} as const;
 export const GLOBE_ATLAS={w:1024,h:512,card:{y:320,h:192,w:204}} as const;
 /** sphere bands: [centre v, half height, kind (0 wordmark, 1..3 ticker strip), repeats round, scroll direction] */
-const BANDS:readonly (readonly [number,number,number,number,number])[]=[[.86,.022,2,1,1],[.70,.05,0,2,-1],[.5,.022,1,3,1],[.30,.05,0,2,1],[.14,.022,3,1,-1]];
+/*  polish2-P3 (owner: "a globe almost covered in huge wordmark lettering"): THREE wordmark bands 0.15 tall (were two at 0.10: letters 1.5 x)
+    with the three ticker strips between them 0.068 tall (were 0.044): far less plain ocean; the shader's band calls are generated from this */
+const BANDS:readonly (readonly [number,number,number,number,number])[]=[[.885,.034,2,1,1],[.755,.075,0,2,-1],[.615,.034,1,3,1],[.5,.075,0,2,1],[.385,.034,3,1,-1],[.245,.075,0,2,-1]];
+/** polish2-P3: a built-in spread of 40 football cities (whole degrees; DECORATION, not player data): the sparkle tops up to SPARKLE_MIN
+ *  points from it when the live list is short / empty, and the arcs fly between it and the busiest places, spread round the sphere */
+const SPREAD:readonly (readonly [number,number])[]=[[51,0],[40,-4],[41,2],[45,9],[48,2],[52,13],[53,-2],[38,-9],[52,5],[41,29],[55,37],[50,14],[60,25],[59,18],
+ [-23,-43],[-35,-58],[-34,-71],[-12,-77],[5,-74],[19,-99],[34,-118],[40,-74],[43,-79],[25,-80],[47,-122],[30,31],[6,3],[-26,28],[34,-7],[-1,37],
+ [36,140],[37,127],[31,121],[35,51],[25,55],[19,73],[13,101],[-6,107],[-34,151],[-37,175]];
+export const SPARKLE_MIN=60;
 const C={ocean:'#173a5a',land:'#56dc92',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
 const SEG={w:56,h:36,arc:32} as const;
 /** at most 24 arcs at once (the owner's cost limit): 20 between places + 4 high loops, all in ONE buffer */
@@ -83,14 +91,19 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  function rimGeo(){const h=.66,c=new T.CylinderGeometry(G.R+.02,G.R+.02,h,128,1,true),uv=c.getAttribute('uv') as T.BufferAttribute,n=Math.max(1,Math.round(2*Math.PI*G.R/(h*16)));
   for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*n,.375+uv.getY(j)*.125);return c;}
  /** points + arcs: one batch of camera-facing quads / ribbons whose shape and motion live in the shader (glow program) */
- function glowGeo(s:GlobeSnapshot|null){const places=(s?.places??[]).slice(0,300),P:number[]=[],Q:number[]=[],W:number[]=[],idx:number[]=[];let v=0;
+ function glowGeo(s:GlobeSnapshot|null){const live=(s?.places??[]).slice(0,300),P:number[]=[],Q:number[]=[],W:number[]=[],idx:number[]=[];let v=0;
+  type Pl={lat:number;lon:number;n:number};const liveMax=Math.max(1,...live.map(p=>p.n)),spread:Pl[]=SPREAD.map(([lat,lon],i)=>({lat,lon,n:liveMax*(.3+.25*((i*7)%5)/4)}));
+  /* the sparkle never drops under SPARKLE_MIN points: the spread fills the gap (a second, nudged copy when 40 are not enough) */
+  const places:Pl[]=[...live];for(let i=0;places.length<Math.min(300,SPARKLE_MIN);i++){const b=spread[i%spread.length],k=Math.floor(i/spread.length);places.push(k?{lat:b.lat+3*k,lon:b.lon+5*k,n:b.n*.6}:b);}
   const rad=Math.PI/180,max=Math.max(1,...places.map(p=>p.n));let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
-  for(const p of places){const k=Math.sqrt(p.n/max),sd=rnd();for(const [cx,cy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(p.lon*rad,p.lat*rad,0,0);Q.push(cx,cy,0,sd);W.push(.32+.9*k,.45+.55*k);}
+  for(const p of places){const k=Math.sqrt(p.n/max),sd=rnd();for(const [cx,cy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(p.lon*rad,p.lat*rad,0,0);Q.push(cx,cy,0,sd);W.push(.45+1.05*k,.6+.4*k);}/* polish2-P3: bigger, brighter points (were .32 + .9k / .45 + .55k) */
    idx.push(v,v+1,v+2,v,v+2,v+3);v+=4;}
-  const top=places.slice(0,24);if(top.length>=2){const pick=()=>top[Math.min(top.length-1,Math.floor(rnd()*top.length))];/* spread over the busiest 24 places (not all from the top few) */
+  /* polish2-P3 (owner: "arcs flying all over"; they clumped in one spot): the pool = the busiest 24 places + the spread, in longitude
+     order; arc k leaves from the k-th of 20 evenly spaced pool slots for a place a quarter to half the pool further round */
+  const top=[...live.slice(0,24),...spread].sort((a,b)=>a.lon-b.lon);if(top.length>=2){let slot=0;const pick=()=>top[Math.floor((slot++)*top.length/ARCS.pairs)%top.length];
    const arc=(a:typeof top[number],b:typeof top[number],lift:number,kind:number)=>{const sd=rnd();for(let i=0;i<=SEG.arc;i++){const s=i/SEG.arc;for(const side of [-1,1]){P.push(a.lon*rad,a.lat*rad,b.lon*rad,b.lat*rad);Q.push(s,side,kind,sd);W.push(lift,1);}
      if(i<SEG.arc){const b0=v+i*2;idx.push(b0,b0+1,b0+3,b0,b0+3,b0+2);}}v+=(SEG.arc+1)*2;};
-   for(let k=0;k<ARCS.pairs;k++){const a=pick();let b=pick(),t=0;while(b===a&&t++<6)b=top[Math.floor(rnd()*top.length)];if(a===b)continue;
+   for(let k=0;k<ARCS.pairs;k++){const a=pick(),ia=top.indexOf(a),b=top[(ia+Math.floor(top.length*(.25+.25*rnd())))%top.length];if(a===b)continue;
     const d=Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*rad)*Math.sin(b.lat*rad)+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((a.lon-b.lon)*rad))));arc(a,b,.08+.3*d/Math.PI,1);}
    for(let k=0;k<ARCS.loops;k++){const a=top[(k*5)%top.length],b=top[(k*5+Math.floor(top.length/2))%top.length];if(a===b)continue;arc(a,b,.55+.25*rnd(),2);}}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(v*3),3));geo.setAttribute('aP',new T.Float32BufferAttribute(P,4));
@@ -168,6 +181,9 @@ void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelM
 }`;
 // bands: v = latitude (0 south .. 1 north); the atlas's top half: R continents (equirectangular), G the wordmark strip (rows 0..127),
 // B three ticker strips (rows 0..63 / 64..127 / 128..191: pill 0.5, letters on a pill 1.0 in sRGB -> ~0.22 / 1.0 linear)
+const f1=(n:number)=>Number.isInteger(n)?n.toFixed(1):String(n);
+/** the shader's band calls, from BANDS (wordmark bands take a quarter-turn offset each, so the three never line up) */
+function bandCalls(){let w=0;return BANDS.map(([c,h,kind,k,dir])=>kind===0?`col=word(col,${f1(c)},${f1(h)},${f1(k)},${f1(dir)},${f1(.25*w++)});`:`col=tick(col,${f1(c)},${f1(h)},${f1(k)},${f1(dir)},${f1(kind-1)});`).join('');}
 const SPHERE_FS=`#include <common>
 #include <fog_pars_fragment>
 uniform sampler2D uMap;uniform float uTime,uNight,uDusk,uFade;uniform vec3 uOcean,uLand,uBandBg,uCream,uGold,uInk,uRim;
@@ -182,7 +198,7 @@ void main(){
  if(uFade>0.){float th=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(th<uFade)discard;}
  float land=smoothstep(.3,.7,texture2D(uMap,vec2(vUv.x,.5+.5*vUv.y)).r);
  vec3 col=mix(uOcean,uLand,land);
- col=tick(col,.86,.022,1.,1.,1.);col=word(col,.70,.05,2.,-1.,0.);col=tick(col,.5,.022,3.,1.,0.);col=word(col,.30,.05,2.,1.,.25);col=tick(col,.14,.022,1.,-1.,2.);
+ ${bandCalls()}
  vec3 N=normalize(vN),V=normalize(vV);float sun=.74+.26*max(dot(N,normalize(vec3(.35,.8,.45))),0.);
  float light=1.-.22*uDusk-.4*uNight;col*=sun*light;
  float f=pow(1.-max(dot(N,V),0.),3.);col+=uRim*f*(.35*(1.-uDusk)+.9*uNight);
@@ -192,22 +208,22 @@ void main(){
 #include <fog_fragment>
 }`;
 // points (kind 0: a sparkle quad on the surface, aQ.xy its corner) and arcs (kind 1: great circle lifted by aW.x, 2: a high loop):
-// ribbons built in view space so they stay ~1.5 px wide at any distance; a head runs along each arc with a fading trail
+// ribbons built in view space so they stay ~3 px wide at any distance (polish2-P3: was ~1.5); a head runs along each arc with a fading trail
 const GLOW_VS=`uniform float uR,uTime,uNight,uDusk;attribute vec4 aP;attribute vec4 aQ;attribute vec2 aW;
 varying vec2 vC;varying float vA;varying float vK;
 vec3 dirOf(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),-cos(lat)*sin(lon));}
 vec3 arcAt(vec3 a,vec3 b,float s,float lift){float d=acos(clamp(dot(a,b),-1.,1.));vec3 p=d<1e-3?mix(a,b,s):(sin((1.-s)*d)*a+sin(s*d)*b)/sin(d);return normalize(p)*uR*(1.+lift*sin(3.14159265*s));}
 void main(){float kind=aQ.z,seed=aQ.w;vK=kind;vec3 a=dirOf(aP.x,aP.y);
- if(kind<.5){float tw=.6+.4*sin(uTime*(2.2+seed*2.)+seed*40.);vec4 mv=modelViewMatrix*vec4(a*uR*1.012,1.);float sz=max(aW.x*(.8+.35*tw),.004*-mv.z);
+ if(kind<.5){float tw=.6+.4*sin(uTime*(2.2+seed*2.)+seed*40.);vec4 mv=modelViewMatrix*vec4(a*uR*1.012,1.);float sz=max(aW.x*(.8+.35*tw),(.006+.004*uNight)*-mv.z);
   mv.xy+=aQ.xy*sz;vC=aQ.xy;vA=aW.y*tw;gl_Position=projectionMatrix*mv;return;}
  vec3 b=dirOf(aP.z,aP.w);float s=aQ.x;vec4 m0=modelViewMatrix*vec4(arcAt(a,b,s,aW.x),1.),m1=modelViewMatrix*vec4(arcAt(a,b,min(s+.02,1.),aW.x),1.),m2=modelViewMatrix*vec4(arcAt(a,b,max(s-.02,0.),aW.x),1.);
- vec2 dir=normalize(m1.xy-m2.xy+1e-5);float w=max(kind>1.5?.11:.08,.0022*-m0.z);m0.xy+=vec2(-dir.y,dir.x)*aQ.y*w;
+ vec2 dir=normalize(m1.xy-m2.xy+1e-5);float w=max(kind>1.5?.16:.12,.0044*-m0.z);m0.xy+=vec2(-dir.y,dir.x)*aQ.y*w;
  float h=fract(uTime*(kind>1.5?.07:.11)*(.7+.6*seed)+seed)*1.45,L=kind>1.5?.45:.32;float tr=(s<=h&&s>=h-L)?pow((s-(h-L))/L,1.6):0.;
  vC=vec2(0.,aQ.y);vA=.1+.9*tr;gl_Position=projectionMatrix*m0;}`;
 const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop;uniform float uNight,uDusk;varying vec2 vC;varying float vA;varying float vK;
-void main(){float boost=1.+.9*uNight-.25*uDusk;
+void main(){float boost=1.+2.2*uNight-.25*uDusk;
  if(vK<.5){float d=dot(vC,vC);if(d>1.)discard;float core=exp(-d*7.),star=max(0.,1.-abs(vC.x)*7.)*max(0.,1.-abs(vC.y))+max(0.,1.-abs(vC.y)*7.)*max(0.,1.-abs(vC.x));
-  float a=clamp((core+.55*star)*vA,0.,1.);gl_FragColor=vec4(uPoint*a*boost,a*.35);}
- else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.);vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*boost,a*.55);}
+  float a=clamp((core+.55*star)*vA,0.,1.);gl_FragColor=vec4(uPoint*a*boost,a*(.35+.3*uNight));}
+ else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.);vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*boost,a*(.55+.25*uNight));}
 #include <colorspace_fragment>
 }`;

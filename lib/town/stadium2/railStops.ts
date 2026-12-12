@@ -72,15 +72,28 @@ export function s2Halt(k:Kit,st:{id:string},c:{tx:number;tz:number},nrm:{x:numbe
  const board=(u:number,v:number,y:number,w:number,h:number,face:number,uv:[number,number,number,number])=>{
   const geo=new k.T.PlaneGeometry(w,h),a=geo.getAttribute('uv') as Attr;for(let i=0;i<a.count;i++)a.setXY(i,uv[0]+a.getX(i)*(uv[2]-uv[0]),1-uv[3]+a.getY(i)*(uv[3]-uv[1]));
   const m=new k.T.Mesh(geo as never,k.boardMat as never),p=P(u,v,y);m.position.set(p[0],p[1],p[2]);m.rotation.y=Math.atan2(-nrm.x*sg*face,-nrm.z*sg*face);m.userData.train=true;m.userData.skipRoofObstacle=true;k.town.add(m as never);};
- board(10,v0+2.1,top+1.95,2.9,1,1,[0,r0,.5*K,r1]);board(10,v0+2.14,top+1.95,2.9,1,-1,[.5*K,r0,K,r1]);
+ /* polish2-P3 (audit A9: "Kick-about Sands' board is hard to read side-on"; the shelter's back a blank cream wall): the name board 1.4 x
+    (HALT_BOARD) and a third face of the same atlas row on the shelter's back wall, facing the path; the three faces are ONE mesh (was two
+    meshes for two faces: one draw fewer) */
+ {const B=HALT_BOARD,quads:[number,number,number,number,number,number,[number,number,number,number]][]=[[10,v0+2.1,top+B.y,B.w,B.h,1,[0,r0,.5*K,r1]],[10,v0+2.14,top+B.y,B.w,B.h,-1,[.5*K,r0,K,r1]],
+   [SU,wb+.07+B.backProud,top+B.backY,B.backW,B.backW*B.h/B.w,-1,[.5*K,r0,K,r1]]];
+  const geo=new (k.T.PlaneGeometry as unknown as new(w:number,h:number,ws:number,hs:number)=>PlaneLike)(1,1,5,1),pos:number[]=[],nor:number[]=[],uvs:number[]=[],idx:number[]=[];
+  quads.forEach(([u,v,y,w,h,face,uv],q)=>{const c0=P(u,v,y),th=Math.atan2(-nrm.x*sg*face,-nrm.z*sg*face),cs=Math.cos(th),sn=Math.sin(th);
+   for(const [lx,ly,tu,tv] of [[-.5,-.5,0,0],[.5,-.5,1,0],[.5,.5,1,1],[-.5,.5,0,1]]){pos.push(c0[0]+lx*w*cs,c0[1]+ly*h,c0[2]-lx*w*sn);nor.push(sn,0,cs);uvs.push(uv[0]+tu*(uv[2]-uv[0]),1-uv[3]+tv*(uv[3]-uv[1]));}
+   idx.push(q*4,q*4+1,q*4+2,q*4,q*4+2,q*4+3);});
+  for(const [n,a] of [['position',pos],['normal',nor],['uv',uvs]] as const){const at=geo.getAttribute(n);at.array.set(a);at.needsUpdate=true;}geo.setIndex(idx);geo.computeBoundingSphere();
+  const m=new k.T.Mesh(geo as never,k.boardMat as never);m.userData.train=true;m.userData.skipRoofObstacle=true;m.userData.s2HaltBoards=st.id;k.town.add(m as never);}
  const sw=1.9,sh=sw*k.row/(1024-1024*sx0),sign=(st as {sign?:boolean}).sign;if(sign){board(7.2,v0+2.1,top+1.7,sw,sh,1,[sx0,r0,1,r1]);board(7.2,v0+2.14,top+1.7,sw,sh,-1,[sx0,r0,1,r1]);}
- const posts=new k.Geo();for(const [u,hw] of sign?[[10,1.52],[7.2,sw/2+.08]]:[[10,1.52]]){for(const s of [-1,1]){const a=P(u+s*hw,v0+2.12,0);posts.box(a[0],top+1.2,a[2],c.tx,c.tz,.06,.06,1.2);}
+ const posts=new k.Geo();for(const [u,hw] of sign?[[10,HALT_BOARD.w/2+.07],[7.2,sw/2+.08]]:[[10,HALT_BOARD.w/2+.07]]){for(const s of [-1,1]){const a=P(u+s*hw,v0+2.12,0);posts.box(a[0],top+1.2,a[2],c.tx,c.tz,.06,.06,1.2);}
   const n=Math.ceil(hw*2/.5);for(let i=0;i<=n;i++){const a=P(u-hw+hw*2*i/n,v0+2.12,0);k.solid({x:a[0],z:a[2],w:.45,d:.45});k.feet.push(a[0],a[2]);}}
  for(let u=SU-2.9;u<=SU+2.91;u+=.58){const a=P(u,wb,0);k.solid({x:a[0],z:a[2],w:.6,d:.6});}/* overlapping tiles: no 0.2-0.64 m pocket between them (tests/obstacle-pockets) */for(const u of [SU-2.9,SU+2.9]){const a=P(u,wf,0);k.solid({x:a[0],z:a[2],w:.3,d:.3});}
  k.tris[st.id]=[...g,posts].reduce((t,q)=>t+q.p.length/9,0);
  const paint:[G3,string][]=[[plat,C.platform],[footing,C.footing],[platSide,C.platformSide],[edge,C.edge],[plaster,C.plaster],[timber,C.timber],[posts,C.timber],[roof,C.roof],[ridge,C.ridge],[cap,C.cap],[bench,k.lite?C.timber:C.bench]];
  for(const [q,col] of paint)k.emit(q,col,ox,oz);{const m=k.emit(lantern,C.lantern,ox,oz);if(m)k.lit(m as never,.42,'lantern');}
 }
+type PlaneLike={getAttribute(n:string):{array:Float32Array;needsUpdate:boolean};setIndex(i:number[]):void;computeBoundingSphere():void};
+/** polish2-P3: a halt's name board (was 2.9 x 1 m at 1.95 m: 1.4 x) and its copy on the shelter's back wall (facing the path). */
+export const HALT_BOARD={w:4.06,h:1.4,y:2.05,backW:3.6,backY:1.45,backProud:.04} as const;
 /** The paved links (S2_RAIL_LINKS): flat strips 3 cm over the ground in the platform paint (2 triangles each), each merged into its
  *  50 m cell's platform batch. */
 export function s2Links(k:Kit){k.tris.links=0;for(const [x0,z0,x1,z1,w] of S2_RAIL_LINKS){const q=new k.Geo(),dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2,y=.03;

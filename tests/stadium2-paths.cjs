@@ -37,7 +37,10 @@ function trees(w,T,E,xMin,xMax){const A=(w.world.assets||[]).filter(a=>/(^|-)tre
  await ok('the walk goes all the way round: laid sections + the shop walk cover the whole wall loop, width >= 5.5 m, on the terrace (y 4.2), clean outer curve',()=>{
   const sk=plan.walkSkip;assert.equal(sk.length,1);const sh=LS.FC_SHOP_WALK,len=sk[0][1]-sk[0][0];assert.ok(Math.abs(len-(sh.maxZ-sh.minZ))<.01,'skip = the shop walk '+len);
   assert.ok(Math.abs(strip[0].s)<1e-9&&Math.abs(strip[strip.length-1].s-loop.len)<1e-6,'closed');let worst=0,minW=1e9,bad=[];
-  for(let i=1;i<strip.length;i++){const a=strip[i-1],b=strip[i];assert.ok(b.s>=a.s-1e-9);worst=Math.max(worst,b.s-a.s);}
+  /* polish2-P3: the four straights are flat: one section per <= 30 m there (S2_WALK.straight), 3 m everywhere else (corners, fillets) */
+  let worstStraight=0;for(let i=1;i<strip.length;i++){const a=strip[i-1],b=strip[i];assert.ok(b.s>=a.s-1e-9);const ax=Math.abs(a.nx)>.9999&&Math.abs(b.nx)>.9999||Math.abs(a.nz)>.9999&&Math.abs(b.nz)>.9999;
+   if(ax&&Math.abs(a.out-b.out)<1e-9/* a flat stretch (the West Gate's apron top too) */)worstStraight=Math.max(worstStraight,b.s-a.s);else worst=Math.max(worst,b.s-a.s);}
+  assert.ok(worstStraight<=PW.S2_WALK.straight+.01,'straight gap '+worstStraight);
   for(const p of strip){minW=Math.min(minW,p.out-PW.S2_WALK.inner);for(const o of [PW.S2_WALK.inner,p.out/2,p.out+PW.S2_WALK.edge]){const x=p.x+p.nx*o,z=p.z+p.nz*o,g=E.groundLift(x,z);if(Math.abs(g-4.2)>.01)bad.push(`(${x.toFixed(1)},${z.toFixed(1)}) ground ${g.toFixed(3)}`);}}
   console.log(`     ${strip.length} sections, loop ${loop.len.toFixed(1)} m, max gap ${worst.toFixed(2)} m, min width ${minW.toFixed(2)} m, shop-walk stretch ${len.toFixed(1)} m`);
   assert.ok(worst<=3.01);assert.ok(minW>=5.5-1e-6);assert.deepEqual(bad.slice(0,10),[]);
@@ -72,11 +75,21 @@ function trees(w,T,E,xMin,xMax){const A=(w.world.assets||[]).filter(a=>/(^|-)tre
   for(const t of WP.PARK_TRAILS){let inside=0;for(let i=0;i<=400;i++){const p=bz(t.curve,i/400);if(PW.onS2Walk(p[0],p[1],TRAIL_HALF()))inside=i;}const L0=Math.hypot(t.curve[1][0]-t.curve[0][0],t.curve[1][1]-t.curve[0][1]);
    if(inside&&inside>120)bad.push(`${t.id}: on / beside the walk up to t ${inside/400} (L0 ${L0.toFixed(1)})`);}
   function TRAIL_HALF(){return WP.TRAIL_WIDTH/2;}
+  /* polish2-P3 (audit A6 / A-19: the Gate B trail as DRAWN started 4 m short of the walk; the east foot's rib strip ended square on the
+     lawn): every DRAWN trail end (trailPoints: after the bowl cut) within 150 m of the wall lies on paving or its named end, and no flat
+     dress paving (<= 10 cm) reaches past the walls / the walk / an apron onto the grass */
+  for(const t of WP.PARK_TRAILS){const pts=WP.trailPoints(t);for(const [end,kind] of [[pts[0],t.from],[pts[pts.length-1],t.to]]){const w=PW.s2WallAt(end[0],end[1]);if(w.d>150)continue;
+   const paved=PW.onS2Walk(end[0],end[1])||WP.onApron(end[0],end[1])||['stair','beach','pond','trail','plaza'].includes(kind);if(!paved)bad.push(`${t.id} drawn ${kind} end (${end.map(v=>v.toFixed(1)).join(',')}) on grass`);}}
+  const D=on.L('lib/town/stadium2/dress.ts'),BY=Y.s2Params().baseY;for(const p of D.s2Dress().parts){if(p.kind!=='box'||p.box.y1-p.box.y0>.1||p.box.y0>BY+.1)continue;const b=p.box;
+   for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=b.x+sx*(b.w/2-.3),z=b.z+sz*(b.d/2-.3),w=PW.s2WallAt(x,z);if(!(w.d<.05||PW.onS2Walk(x,z)||WP.onApron(x,z,0)))bad.push(`dress paving corner (${x.toFixed(1)},${z.toFixed(1)}) on grass`);}}
   assert.deepEqual(bad,[]);});
  await ok('planting is outside the walking width: no land tree, shrub, lamp, bench, planter on the walk / an apron / a trail; no hedge against the wall',()=>{
   const bad=[];for(const t of plan.trees)if(PW.onS2Walk(t.x,t.z,.45*t.s))bad.push('tree '+t.zone+' '+t.x+','+t.z);
   for(const [k,l,r] of [['shrub',plan.shrubs,.6],['lamp',plan.lamps.filter(l=>l.zone!=='stair-top')/* the two lamps flanking the station stair's top (its 9 m mouth's sides) */,.3],['bench',plan.benches,.8],['planter',plan.planters,.6]])for(const p of l)if(PW.onS2Walk(p.x,p.z,r))bad.push(k+' '+p.x.toFixed(1)+','+p.z.toFixed(1));
-  assert.equal(plan.hedges.length,0);const edge=plan.shrubs.filter(s=>s.zone==='walk-edge').length;console.log(`     ${edge} edge shrubs, ${plan.trees.length} land trees planned`);assert.ok(edge>=39,`${edge} walk-edge shrubs`)/* merge-a: 39 measured on stadium2-ground itself (its 40 was never met: 39 there too, same spots); the 12 m spacing skips trails, aprons, keep-clears */;assert.deepEqual(bad,[]);});
+  /* polish2-P3: hedge blocks only in the north / west groups, every one >= 1 m outside the walk's edge band (never against the wall) */
+  for(const h of plan.hedges){assert.ok(/^(north|west)-hedge$/.test(h.zone),'hedge zone '+h.zone);const lx=h.w>h.d,L=Math.max(h.w,h.d)/2,r=Math.min(h.w,h.d)/2;
+   for(const k of [-1,-.5,0,.5,1])if(PW.onS2Walk(h.x+(lx?k*L:0),h.z+(lx?0:k*L),r+1+PW.S2_WALK.edge))bad.push('hedge '+h.x.toFixed(1)+','+h.z.toFixed(1));}
+  const edge=plan.shrubs.filter(s=>s.zone==='walk-edge').length;console.log(`     ${edge} edge shrubs, ${plan.trees.length} land trees planned`);assert.ok(edge>=27,`${edge} walk-edge shrubs`)/* polish2-P3: the north / west straights' shrubs gave way to the tree groups + hedges (39 -> 29) *//* merge-a: 39 measured on stadium2-ground itself (its 40 was never met: 39 there too, same spots); the 12 m spacing skips trails, aprons, keep-clears */;assert.deepEqual(bad,[]);});
  await ok('forecourt pits lie in the paving: the joint lines stop at every pit\'s rim (none crosses a pit)',()=>{
   const pits=plan.trees.filter(t=>t.zone==='forecourt-row'),J=plan.flats.filter(f=>f.zone==='forecourt-joint'),bad=[];
   for(const p of pits)for(const j of J){const cx=Math.max(j.x-j.w/2,Math.min(p.x,j.x+j.w/2)),cz=Math.max(j.z-j.d/2,Math.min(p.z,j.z+j.d/2));if(Math.hypot(cx-p.x,cz-p.z)<LS.FC_PIT.r+.05)bad.push(`pit ${p.x},${p.z}`);}
