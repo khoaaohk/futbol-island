@@ -117,7 +117,14 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   const vomCut=(d0:number,d1:number)=>rowCornerCut(s,d0,d1);
   for(let i=0;i<P.lower.rows;i++){const d0=s.inner+i*P.lower.rowDepth,d1=d0+P.lower.rowDepth;
    const vc=lowerRowTop(i)<=P.corner.vomCeil+1e-6?vomCut(d0,d1):[];
+   /* stadium-fix9 (owner C: "finished flat end walls on the stand ends flanking the passage"): the cut row ends step 1 m a row along the
+      passage's diagonal edge; a flat wall on that edge (from the row's front to its back, floor to the row's top) faces the passage */
+   if(vc.length){const e0=rowCornerCut(s,d0,d0+1e-3),e1=rowCornerCut(s,d1-1e-3,d1);for(let k=0;k<vc.length&&k<e0.length&&k<e1.length;k++){const neg=vc[k][0]<=-s.span+1e-6,a0e=neg?e0[k][1]:e0[k][0],a1e=neg?e1[k][1]:e1[k][0];
+    sq(s,'inner',CONCRETE_D,[[d0,a0e,.06],[d1,a1e,.06],[d1,a1e,lowerRowTop(i)],[d0,a0e,lowerRowTop(i)]],[0,neg?-1:1,0]);}}
    for(const [c0,c1] of vc)sq(s,'inner',PAVING,[[d0,c0,.06],[d0,c1,.06],[d1,c1,.06],[d1,c0,.06]],[0,0,1]);/* stadium-shape4: the passage floor is paved through the cut row ends (no island grass) */
+   /* stadium-fix9 (owner C: "raw stepped stand ends"): every lower row closes its end at the corner seam
+      (|a| = span): the corner's trench meets them there and their inside was seen from the passage (finished flat end, the seat colour) */
+   for(const e of [-1,1] as const)if(!vc.some(([c0,c1])=>e<0?c0<=-s.span+1e-6:c1>=s.span-1e-6))sq(s,'inner',SEAT[i%2],[[d0,e*s.span,.06],[d1,e*s.span,.06],[d1,e*s.span,lowerRowTop(i)],[d0,e*s.span,lowerRowTop(i)]],[0,e,0]);
    for(const [a0,a1] of vc.length?spans(-s.span,s.span,[...cuts,...vc].sort((x,y)=>x[0]-y[0])):run){row(s,'inner',SEAT[i%2],d0,d1,a0,a1,0,i?lowerRowTop(i-1):0,lowerRowTop(i));if(i===P.lower.rows-1)sq(s,'inner',SEAT[i%2],[[d1,a0,0],[d1,a1,0],[d1,a1,lowerRowTop(i)],[d1,a0,lowerRowTop(i)]],[1,0,0]);
     // S1b: the lower deck's crowd is the island's crowd blocks (stadiumCrowd.ts on the switched seat table); `lowerCards` keeps the cards
     if(opts.lowerCards)for(let a=a0+.6;a<a1-.3;a+=1.2){if(hash(++seq)>.3)continue;const p=s2World(s,d0+.45,a,lowerRowTop(i));
@@ -142,17 +149,24 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    /* stadium-fix5 (REVIEW-DEC11 #2, the flickering red pillar strip): the accent strips shared the facade's front plane and the recess's side
       walls with the outer block: now 3 cm proud of both (tests/stadium2-dress.cjs coplanar sweep) */
    box('outer',worldBox(s,s.wall-P.store.recess,s.wall+.03,a0-.4,a0+.03,0,outerTop),s.accent);box('outer',worldBox(s,s.wall-P.store.recess,s.wall+.03,a1-.03,a1+.4,0,outerTop),s.accent);}
-  for(const [a0,a1] of spans(-s.span,s.span,stairCut))box(T,worldBox(s,D.outerStart,s.wall,a0,a1,outerTop,P.outer.top),CONCRETE_D);
-  if(FS)box(T,worldBox(s,FS.stair.d1,s.wall,FS.stair.a0,FS.stair.a1,outerTop,P.outer.top),CONCRETE_D);/* the stair's shaft stays open to the sky */
+  /* stadium-fix9 (owner D + F, Dec 11: "when standing on the roof, see through" / the mid concourse's outer block missing): the OUTER SHELL
+     (the outer block over the concourse, its rooftop slab, the facade band) is 'outer': it is never dropped with the tall mesh (only
+     the upper deck's rows / soffit are). The stair shaft is CLOSED: a roof slab over it (the rooftop is one solid slab all round) and a
+     wall on its bowl side from the soffit to the rim (the upper rows' backs were seen through from the stair) */
+  for(const [a0,a1] of spans(-s.span,s.span,stairCut))box('outer',worldBox(s,D.outerStart,s.wall,a0,a1,outerTop,P.outer.top),CONCRETE_D);
+  if(FS){box('outer',worldBox(s,FS.stair.d1,s.wall,FS.stair.a0,FS.stair.a1,outerTop,P.outer.top),CONCRETE_D);
+   box('outer',worldBox(s,D.outerStart,FS.stair.d1,FS.stair.a0,FS.stair.a1,P.outer.top-.45,P.outer.top),CONCRETE_D);
+   sq(s,'outer',CONCRETE_D,[[D.outerStart,FS.stair.a0,P.upper.soffit],[D.outerStart,FS.stair.a1,P.upper.soffit],[D.outerStart,FS.stair.a1,P.outer.top-.45],[D.outerStart,FS.stair.a0,P.outer.top-.45]],[1,0,0]);}/* one face into the shaft (a box here held the follow camera inside it) */
   /* stadium-shape2: the rim stair (layout.ts rimStair: E / W): its step blocks (top + riser; on the rows also both sides), 'inner' like
      the aisle floor (never dropped with the tall mesh): faces on the shared paint */
   const RS=FS?rimStair(s):null;
   if(RS){let prev=deckFrame(s).aisleH;for(const st of RS.steps){if(st.geo){const lo=prev,hi=st.h,{a0,a1}=RS;
     sq(s,'inner',STEP_TOP,[[st.d0,a0,hi],[st.d0,a1,hi],[st.d1,a1,hi],[st.d1,a0,hi]],[0,0,1]);sq(s,'inner',STEP_RISE,[[st.d0,a0,lo],[st.d0,a1,lo],[st.d0,a1,hi],[st.d0,a0,hi]],[-1,0,0]);
     if(st.d0>=RS.slotEnd-1e-6)for(const [a,e] of [[a0,-1],[a1,1]] as const){const rt=upperRowTop(Math.floor(st.d0-D.upperFront+1e-6));sq(s,'inner',STEP_RISE,[[st.d0,a,rt],[st.d1,a,rt],[st.d1,a,hi],[st.d0,a,hi]],[0,e,0]);}}prev=st.h;}}
+  if(RS)sq(s,T,CONCRETE_D,[[deckFrame(s).aisleBack,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a1,P.upper.soffit],[deckFrame(s).aisleBack,RS.a1,P.upper.soffit]],[0,0,-1]);/* stadium-fix9 (owner F): the soffit under the rim stair's slot (the mid concourse saw up through its open underside) */
   /* stadium-shape: the rim's finish (no roof any more): a cream cap on the rear wall over the upper deck's back row */
   for(const [a0,a1] of spans(-s.span,s.span,[...(RS?[[RS.a0,RS.a1] as [number,number]]:[]),...standAisles(s).upper]))box('outer',worldBox(s,D.outerStart-.15,D.outerStart+.35,a0,a1,P.outer.top,P.outer.top+P.outer.parapet),'#efe9dc');/* stadium-stands: + the upper aisles' stair heads *//* stadium-shape4: in 'outer' (never dropped with the tall mesh) *//* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
-  box(T,worldBox(s,s.wall,s.wall+.08,-s.span,s.span,outerTop+.2,outerTop+1.1),s.accent);// a team-colour band on the facade
+  box('outer',worldBox(s,s.wall,s.wall+.08,-s.span,s.span,outerTop+.2,outerTop+1.1),s.accent);// a team-colour band on the facade
   let soff0=Infinity;// the soffit under the rows with no vomitory slot: one quad
   // UPPER DECK (tall): one box per row from the soffit, a parapet along its front; crowd cards (near only)
   for(let i=0;i<P.upper.rows;i++){const d0=D.upperFront+i*P.upper.rowDepth,d1=d0+P.upper.rowDepth;

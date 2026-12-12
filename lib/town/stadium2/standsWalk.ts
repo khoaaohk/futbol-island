@@ -61,7 +61,7 @@ function lowerAt(x:number,z:number,o:StandHit){const P=s2Params(),L=P.lower,S=P.
  o.aisle=!!o.side&&inSpans(o.a,standAisles(o.side).lower);
  if(u<0){if(o.aisle){o.kind='step';o.h=S.half;}return o;}
  const i=Math.floor(u/L.rowDepth),f=u/L.rowDepth-i,top=lowerRowTop(i);o.row=i;
- if(o.side&&o.side.passages.some(p=>Math.abs(o.a-p.a)<p.half)||top<=P.corner.vomCeil+1e-6&&(o.q?inCornerCorridor(o.q,x,z,P.corner.vomHalf):inTrench(x,z))){o.kind='hole';return o;}
+ if(o.side&&o.side.passages.some(p=>Math.abs(o.a-p.a)<p.half)||(top<=P.corner.vomCeil+1e-6||lowFrom<P.corner.vomCeil-.3/* stadium-fix9: under the restored rows (the bridge over the corner passage) the floor is the passage's */)&&(o.q?inCornerCorridor(o.q,x,z,P.corner.vomHalf):inTrench(x,z))){o.kind='hole';return o;}
  if(o.aisle&&f>=.5){o.kind='step';o.h=top+S.half;}else{o.kind='row';o.h=top;}return o;}
 
 /** The rooftop strip behind a corner's rear wall the field carries itself (the layout's corner rim canopy starts conservatively). */
@@ -79,8 +79,10 @@ function upperAt(x:number,z:number,o:StandHit){const P=s2Params(),U=P.upper,S=P.
 
 /** The field at (x, z) for a walker whose feet are at local height `from` (Infinity: from the sky = the top surface). */
 export function standAt(x:number,z:number,from:number):StandHit|null{const P=s2Params();if(!locate(x,z,hit))return null;
- if(from===Infinity){const uf=sideDepths(sideById('east')).upperFront-sideById('east').inner;if(hit.u>=uf){upperAt(x,z,hit);return hit;}lowerAt(x,z,hit);return hit;}
- return from<P.concourse.top+1.5?lowerAt(x,z,hit):upperAt(x,z,hit);}
+ if(from===Infinity){lowFrom=Infinity;const uf=sideDepths(sideById('east')).upperFront-sideById('east').inner;if(hit.u>=uf){upperAt(x,z,hit);return hit;}lowerAt(x,z,hit);return hit;}
+ lowFrom=from;return from<P.concourse.top+1.5?lowerAt(x,z,hit):upperAt(x,z,hit);}
+/** stadium-fix9: the height the last lower-deck query came from (local; Infinity = the sky): under the corner passage's bridge the rows are its ceiling */
+let lowFrom=Infinity;
 /** Rooftop travel's floor hook (world heights): the field's floor, 0 where it has none. */
 function floorW(x:number,z:number,from=-Infinity){const B=s2Params().baseY,h=standAt(x,z,from===Infinity?Infinity:from===-Infinity?0:from-B);return h&&h.in&&h.h>0?B+h.h:0;}
 /** The top walk surface under (x, z) from the stands (the sibling flight's "walkable surface under a point"): world height + kind, or
@@ -92,7 +94,8 @@ type Mode=string;type Surface=(x:number,z:number,from?:number)=>number;
 /** The move check (rooftopTravel.update, after the walker's step from (fx, fz)): a step that changes the floor by more than
  *  P.stands.step, or a ride onto a row / step, is taken back (sliding along x or z when one of them is fine). */
 function okAt(x:number,z:number,h:number,lh:number,mode:Mode,surface:Surface,fromIn:boolean){const H=standAt(x,z,lh);if(!H||!H.in){if(!fromIn)return true;}
- else if(mode!=='walk'&&(H.kind==='row'||H.kind==='step'))return false;return Math.abs(surface(x,z,h)-h)<=s2Params().stands.step;}
+ else if(mode!=='walk'&&H.kind==='row')return false;/* stadium-fix9 (owner A, Dec 11: "unable to go down / up these stairs" on the bike): rides take the stepped AISLES, as the island's
+   rides take its stairs (rooftopTravel stepAccess: the station stair, the stadium's big stairs); the seat rows stay on foot */return Math.abs(surface(x,z,h)-h)<=s2Params().stands.step;}
 function check(fx:number,fz:number,p:{x:number;z:number},v:{x:number;z:number},h:number,mode:Mode,surface:Surface){
  if(mode==='jetpack'||fx===p.x&&fz===p.z)return;
  const lh=h-s2Params().baseY,F=standAt(fx,fz,lh),fromIn=!!F&&F.in;

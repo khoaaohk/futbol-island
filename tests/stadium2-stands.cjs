@@ -88,9 +88,9 @@ for(const s of P.sides)ok('full climb '+s.id+': pitch side -> lower aisle -> mid
 for(const q of L.s2Corners())ok('full climb corner '+q.id+': ... -> the corner aisle -> ROOFTOP and back down',()=>{
  const s=L.sideById(q.sx>0?'east':'west'),la=ST.lower.aisles[s.id][q.sz>0?ST.lower.aisles[s.id].length-1:0],{start,legs}=fullClimb(s,la,{q});const r=climb(start,0,legs,q.id+' up');
  climb(r.p,top,[...legs].reverse().slice(1).concat([{to:start,h:0}]),q.id+' down');climbs.push(q.id);});
-ok('rides stop at the stands: a bike at a lower aisle foot and at an upper aisle\'s lead steps stays on its floor; walking a row end-to-end along it',()=>{
- const s=e,a=ST.upper.aisles.east[1];let r=climb(wp(s,9.4,a),aisleH,[{to:wp(s,15,a),stop:true}],'bike up','bike');assert.ok(r.maxH<aisleH+.05,'bike climbed to '+r.maxH);
- r=climb(wp(s,-3,ST.lower.aisles.east[1]),0,[{to:wp(s,6,ST.lower.aisles.east[1]),stop:true}],'bike lower','bike');assert.ok(r.maxH<.05,'bike climbed to '+r.maxH);
+ok('stadium-fix9 (owner A): rides take the stepped aisles (a bike climbs an upper aisle and a lower aisle from its foot, never a silent wall); walking a row end-to-end along it',()=>{
+ const s=e,a=ST.upper.aisles.east[1];let r=climb(wp(s,9.4,a),aisleH,[{to:wp(s,15,a),stop:true}],'bike up','bike');assert.ok(r.maxH>aisleH+1,'bike climbed only to '+r.maxH);
+ r=climb(wp(s,-3,ST.lower.aisles.east[1]),0,[{to:wp(s,6,ST.lower.aisles.east[1]),stop:true}],'bike lower','bike');assert.ok(r.maxH>1,'bike climbed only to '+r.maxH);
  // a walker on row 6 walks along from aisle 21 to aisle 39 at a constant floor (no bounce)
  const h6=L.lowerRowTop(6);r=climb(wp(s,-2,21),0,[{to:wp(s,-1,21),h:0},{to:wp(s,6.25,21),h:L.lowerRowTop(5)+ST.lower.half},{to:wp(s,6.25,23),h:h6},{to:wp(s,6.25,37),h:h6}],'row walk');
  // and cannot step up a row off an aisle

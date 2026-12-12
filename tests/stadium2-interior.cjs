@@ -24,7 +24,7 @@ ok('zone map: the zones sit where they belong (passages, tunnels, ring on all si
  for(const s of ['north','south'])for(const a of [-30,0,30])z(at(s,Nn.inner+17,a),0,'ring',s+' ground ring a '+a);
  for(const q of L.s2Corners())for(const t of [.15,.85]){const [dE,dN]=L.cornerDU(q,19);z(L.cornerXZ(q,t,dE,dN),0,'ring','corner '+q.id+' ring t '+t);}
  for(const q of L.s2Corners()){const A=L.cornerAxis(q);z({x:A.x-A.nx*6,z:A.z-A.nz*6},0,'pass','corner '+q.id+' tunnel');z({x:A.x+A.nx*2,z:A.z+A.nz*2},0,'pass','corner '+q.id+' lead-in');}
- for(const s of ['east','west']){const F=L.deckFrame(side(s)),S=F.stair;z(at(s,(S.d0+S.d1)/2,(S.t0+S.t1)/2),3.75,'stair',s+' stair');z(at(s,57,40),P.concourse.top,'stand',s+' mid concourse');
+ for(const s of ['east','west']){const F=L.deckFrame(side(s)),S=F.stair;z(at(s,(S.d0+S.d1)/2,(S.t0+S.t1)/2),3.75,'stair',s+' stair');z(at(s,57,40),P.concourse.top,'ring',s+' mid concourse (fix9: covered, the corridor camera)');
   z(at(s,F.aisleBack-1,0),F.aisleH,'stand',s+' upper aisle');z(at(s,F.voms[0].foot-1,(F.voms[0].a0+F.voms[0].a1)/2),F.mid+1.5,'stand',s+' vomitory');z(at(s,37,30),0,'stand',s+' pitch side');}
  z(at('east',62,-30),P.outer.top,'out','the top rim (stadium-shape2: its own air view)');});
 ok('zone map: hysteresis: a walker rocking +-0.4 m over ANY zone boundary on the walk floors keeps one zone (<= 1 change per spot)',()=>{

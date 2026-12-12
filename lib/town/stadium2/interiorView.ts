@@ -44,6 +44,8 @@ const P=s2Params(),C0=P.centre,E=sideById('east'),N=sideById('north');
 /** The corner centres (local, unsigned) = the straight stands' ends; the ring depth `d` = the corner family's delta from the front row. */
 const CX=N.span,CZ=E.span,LB=P.lower.rows*P.lower.rowDepth,OS_EW=sideDepths(E).outerStart-E.inner,OS_NS=sideDepths(N).outerStart-N.inner,
  SLAB=P.concourse.top-P.concourse.thick,VOM_BRIDGE=Math.ceil(P.corner.vomCeil/P.lower.rise)*P.lower.rowDepth,HIGH=5,RIM=P.outer.top-2,AISLE_BACK=sideDepths(E).upperFront-E.inner+P.decks.aisle.depth;
+/** stadium-fix9: the mid concourse's zone index (RING*16+MID), its floor band's top (local) and its corridor camera's ceiling (world) */
+const MID=8,MID_TOP=P.concourse.top+2.2,MID_CEIL=P.baseY+P.upper.soffit-.45;
 const gates:S2Gate[]=s2Gates(),corners=s2Corners(),gateQ:(CornerQ|null)[]=gates.map(g=>g.corner?corners.find(q=>q.sx===g.corner![0]&&q.sz===g.corner![1])!:null);
 const stairs=deckSides().map(s=>({s,F:deckFrame(s)})).filter(x=>x.F.stairs).map(({s,F})=>{const S=F.stair;
  return {x0:C0.x+s.out*S.d0,x1:C0.x+s.out*S.d1,xc:C0.x+s.out*(S.d0+S.d1)/2,z0:C0.z+S.a0,z1:C0.z+S.a1,zFoot:C0.z+S.t0,id:s.id};});
@@ -70,6 +72,10 @@ export function classify(x:number,z:number,h:number):number{
  const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lx)<CX-5&&Math.abs(lz)<CZ-5)return VIEW.OUT*16;// the pitch: the follow camera
  if(h>=RIM)return VIEW.OUT*16;/* the top rim ring (stadium-shape2: walkable, its 'air' view) and anything over the stands: the follow camera */
  for(let j=0;j<stairs.length;j++){const s=stairs[j];if(x>Math.min(s.x0,s.x1)-.2&&x<Math.max(s.x0,s.x1)+.2&&z>s.z0+.3&&z<s.z1+.2)return VIEW.STAIR*16+j;}
+ /* stadium-fix9 (owner F, Dec 11: "shouldn't be able to see through here"): the MID CONCOURSE is a covered space (the upper deck is its
+    ceiling, 2.5 m over the floor): the CORRIDOR camera inside it, along the concourse, under the soffit (key RING*16+MID). The stand
+    camera sat 10 m back / 9 m up = inside the outer block, which dropped out with the side: sky, trees and lamps through the shell. */
+ if(h>=HIGH&&h<MID_TOP){const r=ringAt(x,z);if(!r.q&&Math.abs(x-C0.x)>CX&&r.d>=LB-.2&&r.d<=r.oS+.6)return VIEW.RING*16+MID;}
  if(h>=HIGH)return VIEW.STAND*16;
  const r=ringAt(x,z),d=r.d,oS=r.oS,q=r.q;
  if(d>-3&&(d>=oS-.2||d<LB))for(let i=0;i<gates.length;i++){const g=gates[i],gq=gateQ[i];
@@ -148,7 +154,9 @@ export function createInteriorView(){
     const fx=Math.sin(yawE),fz=Math.cos(yawE);let cx=px-fx*B,cz=pz-fz*B,cy=floorE+H;
     // keep the camera in the walker's space: round the ring between the lower deck's back and the outer block; across a passage /
     // tunnel inside its walls; over a stair inside its shaft; always under a ceiling at ground level
-    if(kind===VIEW.RING){const r=ringAt(cx,cz),lo=LB+.6,hi=r.oS-.6,want=Math.max(lo,Math.min(hi,r.d));if(want!==r.d){const n=outward(cx,cz);cx+=n.x*(want-r.d);cz+=n.z*(want-r.d);}}
+    if(kind===VIEW.RING){const r=ringAt(cx,cz),lo=LB+.6,hi=r.oS-.6,want=Math.max(lo,Math.min(hi,r.d));if(want!==r.d){const n=outward(cx,cz);cx+=n.x*(want-r.d);cz+=n.z*(want-r.d);}
+     if((key&15)===MID){const lim=E.span-.6;cz=Math.max(C0.z-lim,Math.min(C0.z+lim,cz));cy=Math.min(cy,MID_CEIL);}}/* stadium-fix9: the mid concourse: between its end walls, under the upper deck's soffit */
+    else if(kind===VIEW.STAND){const r=ringAt(cx,cz);if(r.d>r.oS-.6&&cy<P.baseY+P.outer.top+.5){const n=outward(cx,cz),dd=r.oS-.6-r.d;cx+=n.x*dd;cz+=n.z*dd;}}/* stadium-fix9 (HARD RULE): the stand camera never goes into the outer block (the shell is never seen from inside) */
     else if(kind===VIEW.PASS){const g=gates[key&15],gq=gateQ[key&15],ra=ringAt(cx,cz),half=(gq&&ra.d<LB?P.corner.vomHalf:g.width/2)-.7,
       across=(cx-g.x)*g.alongX+(cz-g.z)*g.alongZ,pa=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ,want=gq&&ra.d<LB?Math.max(-1.2,Math.min(1.2,pa))/* the corner vomitory narrows to ~2.5 m at the pitch: in line with the walker, near its axis */:Math.max(-half,Math.min(half,pa*.5+(across-pa)));
      cx+=g.alongX*(want-across);cz+=g.alongZ*(want-across);}

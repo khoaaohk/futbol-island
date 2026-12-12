@@ -12,7 +12,7 @@ import {upperCuts} from './standsWalk';
 
 export const SEAT_PITCH=.6,/** the sitter's root from the row's front edge (stadiumSeats.ts SEAT_ROOT, switch on) */SEAT_ROOT=.6,/** a card from the row's front */CARD_D=.45;
 /** Card shares per SEAT (the cards were one per 1.2 m slot at .42 / .37 / .39: the same density on a 0.6 m seat grid is half). */
-export const CARD_SHARE={upper:.21,cornerLower:.185,cornerUpper:.195};
+export const CARD_SHARE={upper:.195,cornerLower:.17,cornerUpper:.18};/* stadium-fix9: thinned (~7 %) to pay for the closing faces (passage walls, seam ends, bridge, shaft cap): the bowl stays <= 24,000 */
 const hash=(i:number)=>{let h=Math.imul(i^0x2c1b3c6d,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 /** Seats along a span (centres): SEAT_PITCH apart, centred (stadiumSeats.ts spanSeats). */
 export const spanSeats=(a0:number,a1:number)=>{const n=Math.max(0,Math.floor((a1-a0)/SEAT_PITCH+1e-9));return {n,start:(a0+a1)/2-(n-1)*SEAT_PITCH/2};};
@@ -111,10 +111,10 @@ export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{gr
  {const R=S.rim,top=P.outer.top+P.baseY,hw=R.benchW/2,hd=R.depth/2;
   for(const b of s2RimBenches()){const W=(dn:number,dt:number,y:number)=>({x:b.x+b.nx*dn+b.tx*dt,y:top+y,z:b.z+b.nz*dn+b.tz*dt});/* dn > 0: towards the pitch */
    const inw:[number,number,number]=[b.nx,0,b.nz],outw:[number,number,number]=[-b.nx,0,-b.nz];
-   quad(b.group,WOOD,[W(hd,-hw,R.seatH),W(hd,hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,-hw,R.seatH)],[0,1,0]);
-   quad(b.group,LEG,[W(hd,-hw,.2),W(hd,hw,.2),W(hd,hw,R.seatH),W(hd,-hw,R.seatH)],inw);
-   quad(b.group,WOOD,[W(-hd+.08,-hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,hw,R.seatH+.48),W(-hd+.08,-hw,R.seatH+.48)],inw);
-   quad(b.group,LEG,[W(-hd,-hw,.25),W(-hd,hw,.25),W(-hd,hw,R.seatH+.48),W(-hd,-hw,R.seatH+.48)],outw);}}
+   quad('outer' as Group,WOOD,[W(hd,-hw,R.seatH),W(hd,hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,-hw,R.seatH)],[0,1,0]);
+   quad('outer' as Group,LEG,[W(hd,-hw,.2),W(hd,hw,.2),W(hd,hw,R.seatH),W(hd,-hw,R.seatH)],inw);
+   quad('outer' as Group,WOOD,[W(-hd+.08,-hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,hw,R.seatH+.48),W(-hd+.08,-hw,R.seatH+.48)],inw);
+   quad('outer' as Group,LEG,[W(-hd,-hw,.25),W(-hd,hw,.25),W(-hd,hw,R.seatH+.48),W(-hd,-hw,R.seatH+.48)],outw);}}
  const out:Part[]=[];for(const v of acc.values())out.push({kind:'mesh',group:v.group,far:false,c:v.c,pos:v.pos,id:'stands'});return out;}
 /** Triangles of the stands' own pieces (budget pin). */
 export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p.pos.length/9:0),0);

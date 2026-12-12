@@ -123,7 +123,11 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    draw(outer,true);draw(inner,view==='inside'||view==='air'||nearGate(px,pz));
    const nearBowl=Math.abs(px-c.x)<P.footprint.halfX+30&&Math.abs(pz-c.z)<P.footprint.halfZ+30,now=performance.now();
    for(const s of boxes){const b=s.b,under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;
-    const blocks=nearBowl&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
+    /* stadium-fix9 (owner D, Dec 11: "when standing on the roof, see through. should be solid"): a side drops out ONLY while its deck is
+       strictly OVERHEAD the player (feet under the deck's underside): never the floor the player stands on (the rooftop, the upper rows /
+       aisle), and the outer shell is never in a droppable mesh ('outer') */
+    const overhead=py+.2<b.y0;
+    const blocks=nearBowl&&overhead&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
     const off=nearBowl&&now-s.hideT<350;if(off)hiddenNow.push(s.id);
     // OUTSIDE / AWAY: the tall sides draw their shell only (their crowd cards face the pitch: not seen from outside); INSIDE / AIR: all
     if(!s.mesh)continue;const all=s.mesh.userData.s2All as number,n=off?0:(view==='inside'||view==='air')&&!far?all:s.mesh.userData.s2Near as number;
