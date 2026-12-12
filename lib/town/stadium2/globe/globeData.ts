@@ -51,3 +51,24 @@ export function cleanSnapshot(x:unknown):GlobeSnapshot|null{const s=x as GlobeSn
 
 /** Numbers for signs: 12,345 with a thin space (U+202F) between groups (kid-readable, no locale surprises). */
 export const fmtStat=(n:number)=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+
+/* ---- polish2-P3 (owner: "what about the effects to show where the players are coming from?") -------------------------------------- */
+/** SAMPLE DATA (made up, NOT players): ~40 plausible places so a local build (the endpoint answers 503 there, the fallback is empty) still
+ *  shows the points, pings and arcs. Used ONLY when nothing real loaded AND the page runs on a local host (globeSampleAllowed): the live
+ *  site never shows it. The kiosk panel says "Sample data" whenever it is on. */
+const SAMPLE_PLACES:readonly (readonly [string,number])[]=[['US-CA',900],['US-TX',650],['US-NY',520],['US-FL',430],['US-IL',260],['US-WA',190],['US-GA',150],['US-OH',120],
+ ['CA-ON',240],['CA-BC',140],['MX',380],['BR',420],['AR',260],['CO',150],['CL',90],['PE',70],['GB',480],['ES',450],['FR',300],['DE',280],['IT',260],
+ ['PT',160],['NL',150],['IE',80],['SE',70],['PL',90],['TR',110],['NG',180],['GH',90],['EG',100],['MA',110],['ZA',120],['KE',60],['IN',300],
+ ['JP',220],['KR',150],['CN',100],['ID',140],['PH',160],['VN',80],['AU',230],['NZ',60],['SA',90],['AE',70]];
+export const GLOBE_SAMPLE:GlobeSnapshot=(()=>{const places:GlobePlace[]=[];for(const [k,n] of SAMPLE_PLACES){const ll=REGION_LL[k]??COUNTRY_LL[k];if(ll)places.push({lat:ll[0],lon:ll[1],n});}
+ places.sort((a,b)=>b.n-a.n);const players=places.reduce((s,p)=>s+p.n,0);
+ return {v:1,updatedAt:'2026-12-12T00:00:00.000Z',since:null,totals:{players,countries:new Set(SAMPLE_PLACES.map(([k])=>k.slice(0,2))).size,gamesPlayed:players*3,minutesPlayed:players*41,cardsCollected:players*7,fishCaught:players*2,goals:players*5,days:30},places};})();
+/** The sample set is allowed only on a local host (a local build or dev server): never on the live site. */
+export const globeSampleAllowed=(host:string)=>/^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(host);
+/** "Most players from": the places folded back into their countries (a state / province point counts for its country), the busiest
+ *  first, with the snapshot's own rounded counts (the privacy rule: >= 5, multiples of 5). Country names by the browser (Intl). */
+export function globeTopCountries(s:GlobeSnapshot,n=6):{code:string;name:string;n:number}[]{const at=new Map<string,string>();
+ for(const [k,ll] of Object.entries(COUNTRY_LL))if(!at.has(ll[0]+','+ll[1]))at.set(ll[0]+','+ll[1],k);for(const [k,ll] of Object.entries(REGION_LL))at.set(ll[0]+','+ll[1],k.slice(0,2));
+ const by=new Map<string,number>();for(const p of s.places){const c=at.get(p.lat+','+p.lon);if(c)by.set(c,(by.get(c)??0)+p.n);}
+ let names:{of(c:string):string|undefined}|null=null;try{names=new Intl.DisplayNames(['en'],{type:'region'});}catch{/* the code */}
+ return [...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n).map(([code,c])=>({code,name:names?.of(code)??code,n:c}));}

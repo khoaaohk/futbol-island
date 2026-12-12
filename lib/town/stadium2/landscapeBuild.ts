@@ -14,7 +14,9 @@ import {globePlace,inGlobeKeep} from './globe/placement';
 import {lampPost} from '../lampPost';
 import {onIsland,distanceToShore} from '../shoreline';
 import {trackNearest} from '../trainTrack';
-import {nearWestWall} from '../westElevation';
+import {nearWestWall,terraceOutline,westNatural,WEST,WEST_TERRACE} from '../westElevation';
+import {WALL} from '../westTerrain';
+import {buildLift} from '../elevation';
 import {parkPathLines,segDistance,TRAIL_WIDTH} from '../westParkLayout';
 import {trunkCollider,type Obstacle} from '../simulation';
 import type {PropTagger} from '../../graphics/propReactions';
@@ -24,7 +26,7 @@ type Put=(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
 export type S2LandscapeTools={town:T.Object3D;put:Put;palm:(x:number,z:number,height?:number,yaw?:number,ribs?:boolean)=>void;
  bench:(x:number,z:number,face:BenchFace)=>void;planter:(x:number,z:number)=>void;prop:PropTagger;obstacles:Obstacle[];
  assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;canopyHeight?:number}[];surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[]};
-export type S2LandscapeStats={trees:number;pines:number;palms:number;hedges:number;planters:number;benches:number;lamps:number;shrubs:number;rocks:number;
+export type S2LandscapeStats={piers?:number;trees:number;pines:number;palms:number;hedges:number;planters:number;benches:number;lamps:number;shrubs:number;rocks:number;
  flats:number;kerbs:number;colliders:number;meshes:number;triangles:number;rejected:Record<string,number>;zoneTris:Record<string,number>;sectionTris:Record<string,number>;
  /** every collider this build added (and the planters' / benches' footprints): tests/stadium2-dress.cjs checks them against the walk lines */boxes:{x:number;z:number;w:number;d:number;kind:string}[]};
 /** FOUR batches, not one per 50 m cell (the batch key's cell: world.ts userData.batchCell): the forecourt + its east corners, the
@@ -41,6 +43,20 @@ export function s2LandZoneCell(x:number,z:number):string{return Math.floor(x/100
  *  grass pit hung 4 cm over the lawn (-0.112, fields.ts). The trunk now starts under its pit (the disc is pierced by the trunk, as a
  *  tree pit reads) and the grass pit lies 14 mm over the lawn (>= 12 mm: the coplanar rule; the contact shade's multiply still darkens it). */
 export const TREE_FOOT={pave:LAND_Y.pit-.05,grass:LAND_Y.grassPit-.05} as const;
+/** polish2-P3: the forecourt kerb's low shrubs every 9.6 m (was 6.4: a third fewer pays for the north / west groups inside the land cap). */
+export const KERB_SHRUB_STEP=9.6;
+/** ...except in the forecourt's tile, whose land batch rides in the GLOBAL pack loaded at the town square: left exactly as it was there. */
+const GLOBAL_TILES:readonly string[]=['-4:-2'];
+/** polish2-P3: where the terrace's retaining wall changes from the hedged wall to the low kerb (the same ring and rule as westTerrain.ts
+ *  buildWestWalls: the outline every <= 1.5 m, wall height over the natural ground 0.3 m outside vs WALL.low), on the wall line 0.45 m in
+ *  (the hedge's middle). */
+export function terraceHedgeEnds(){const H=WEST.terrace,C=WEST_TERRACE,o=terraceOutline(1.5),ring:{x:number;z:number;k:number}[]=[];
+ for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],l=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(l/1.5));
+  for(let k=0;k<n;k++){const x=a.x+(b.x-a.x)*k/n,z=a.z+(b.z-a.z)*k/n,d=Math.hypot(x-C.x,z-C.z)||1,foot=Math.min(H,westNatural(x+(x-C.x)/d*.3,z+(z-C.z)/d*.3),westNatural(x,z));
+   ring.push({x,z,k:H-foot>WALL.low?2:H-foot>.012?1:0});}}
+ const out:{x:number;z:number}[]=[];for(let i=0;i<ring.length;i++){const a=ring[(i+ring.length-1)%ring.length],b=ring[i];if((a.k===2)===(b.k===2)||Math.min(a.k,b.k)!==1)continue;
+  const e=a.k===2?b:a,d=Math.hypot(e.x-C.x,e.z-C.z)||1;out.push({x:e.x-(e.x-C.x)/d*.45,z:e.z-(e.z-C.z)/d*.45});}
+ return out;}
 const CASTS:readonly (readonly [number,number])[]=[[-418,24],[-402.7,-199.4],[-375.6,147.7]];
 
 export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2LandscapeStats,unknown>{
@@ -75,7 +91,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
    flatQuad(cx,cz,l+4.5,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx,z:cz,w:Math.abs(bx-ax)+4.5,d:Math.abs(bz-az)+4.5});continue;}
   if(ax<-205.5&&bx<-205.5)continue;flatQuad(cx,cz,l+.05,.45,yaw,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;
   // low shrubs on the grass side of the apron's edge (outward normal), every ~3.2 m, never on a trail or the park walk's mouth
-  const nx=(bz-az)/l,nz=-(bx-ax)/l;for(let d=1.6;d<l;d+=6.4){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
+  const nx=(bz-az)/l,nz=-(bx-ax)/l;const step=[0,.5,1].some(f=>GLOBAL_TILES.includes(s2LandZoneCell(ax+(bx-ax)*f,az+(bz-az)*f)))?6.4:KERB_SHRUB_STEP;for(let d=1.6;d<l;d+=step){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
    if(x>-150&&z>-58&&z<-2){reject('park-walk');continue;}if(paths.some(p=>segDistance(x,z,p)<TRAIL_WIDTH/2+1.6)){reject('trail');continue;}
    if(s2KeepClear(x,z,.5)||!onS2Terrace(x,z,1)){reject('shrub-clear');continue;}shrub(x,z,1);}}
  yield;
@@ -135,8 +151,15 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  for(const l of plan.lamps){if(!free(l.x,l.z,.5)){continue;}placed.push([l.x,l.z,.5]);prop('lamp',()=>{lampPost(put,l.x,l.z,0,'park');});collide({x:l.x,z:l.z,w:.42,d:.42},'lamp');st.lamps++;}
  yield;
  section('lamps');
+ // ---- polish2-P3 (audit A7, A-16: "south-west of Gate C the hedge on the low wall stops and a bare grey strip carries on alone"): a PIER
+ //      (the terrace wall's stone + coping colours) closes every end of the retaining wall's hedged run where it steps down to the kerb
+ //      (westTerrain.ts buildWestWalls' own rule: wall taller than WALL.low = hedge + collider, lower = kerb); each with its 1 m collider
+ for(const e of terraceHedgeEnds()){if(local.some(o=>Math.max(o.w,o.d)<=1.3&&Math.hypot(o.x-e.x,o.z-e.z)<1.6)){reject('pier-tree');continue;}/* a tree / post already stands at the wall's end (the pond side's (-192.5, 62.4)) */const top=WEST.terrace+WALL.copingH+WALL.hedgeH+.12,foot=Math.min(westNatural(e.x,e.z),WEST.terrace)-.5,h=top-foot;
+  const L=buildLift(e.x,e.z);/* put() lifts by the ground at the spot: hand it heights over that */put(new T.BoxGeometry(1,h,1),WALL.stone,e.x,foot+h/2-L,e.z);put(new T.BoxGeometry(1.2,.16,1.2),WALL.coping,e.x,top+.08-L,e.z);
+  collide({x:e.x,z:e.z,w:1,d:1},'terrace-pier');st.piers=(st.piers??0)+1;}
+ section('terrace-piers');
  // ---- plaza-globe (Dec 12 2026): the World Globe's PLINTH (globe/placement.ts; the sphere, points, arcs, rim text and kiosk screens are the
- //      lazy globe chunk's): a cream drum with a pool, a hedge ring on its coping, the gold stand + meridian arc, five kiosk bodies; one round
+ //      lazy globe chunk's): a cream drum with a pool, a hedge ring on its coping (polish2-P3: no gold stand or meridian arc: the sphere floats), five kiosk bodies; one round
  //      collider for the drum (walkers go round it), one per kiosk. Baked like the rest (shared paint, no shadow, no new material).
  function globePlinth(){const G=globePlace(),x=G.x,z=G.z,R=G.R,seg=48;
   put(new T.CylinderGeometry(R,R+.12,1,seg),'#e8dfcd',x,.5,z);// the drum (its top 6 cm under the water)
@@ -145,8 +168,10 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   {const g=new T.RingGeometry(R-1.5,R+.03,seg);g.rotateX(-Math.PI/2);put(g,'#f4efe2',x,1.22,z);}// the coping's top
   {const g=new T.CylinderGeometry(R-1.5,R-1.5,.17,seg,1,true);g.scale(-1,1,1);put(g,'#d9cfbb',x,1.135,z);}// its inner lip, facing the water
   {const g=new T.TorusGeometry(R-.75,.42,5,seg);g.rotateX(Math.PI/2);g.scale(1,1,1.25);prop('bush',()=>{put(g,LAND_C.hedge,x,1.5,z);});}
-  const foot=G.cy-G.r+.35,colH=foot-1.06;put(new T.CylinderGeometry(1.05,1.7,colH,16),'#c9a14a',x,1.06+colH/2,z);put(new T.CylinderGeometry(2.6,1.05,.9,16),'#d8ae4e',x,foot-.2,z);
-  {const g=new T.TorusGeometry(G.arc,.3,6,64,Math.PI*1.62);g.rotateZ(-Math.PI/2);g.rotateY(Math.atan2(1,1));put(g,'#d8ae4e',x,G.cy,z);}// a desk globe's half meridian, its plane facing the plaza (south-east)
+  /* polish2-P3 (owner: "remove the gold ring around the globe and also the gold bottom. just have the globe float"): no stand, cup or
+     meridian arc; the sphere floats GLOBE_RULES.gap m over the water. A soft dark disc on the water right under it (15 mm over the pool:
+     the shadow that tells the eye it floats, not a missing support) */
+  {const g=new T.CircleGeometry(G.r*.82,40);g.rotateX(-Math.PI/2);put(g,'#22648f',x,1.075,z);}
   for(const k of G.kiosks){const b=new T.BoxGeometry(1.8,2.9,.5);b.rotateY(k.yaw);put(b,'#244d49',k.x,1.45,k.z);
    const c=new T.BoxGeometry(2.05,.2,.72);c.rotateY(k.yaw);put(c,'#d8ae4e',k.x,2.98,k.z);
    collide({x:k.x,z:k.z,w:2,d:2,cornerRadius:1},'globe-kiosk');}

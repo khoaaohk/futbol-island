@@ -12,7 +12,9 @@ import {setS2WalkSource} from '../westParkLayout';
  *  outer line (the shop walk's plaza-side edge); `step` / `arcDeg`: the strip's subdivision. Aprons: corner gates `depth` m out from the
  *  wall over the gate's mouth (+ `pad` each side of its posts), flaring back to the walk over `flare` m; the West Gate's runs out to the
  *  station stair's top (S2_GATE_WALK: x -383) over +-`half` m (the stair top at z -42 sits inside it). */
-export const S2_WALK={inner:.1,width:5.5,edge:.25,step:3,arcDeg:4,apron:{depth:11.5,flare:9,pad:2},west:{half:15,flare:9}} as const;
+/* polish2-P3: `straight` = the cross-section spacing on the four straight runs (longer than `straightMin` m): the walk, its edge band and
+   kerb face are flat there, so one segment per <= 30 m (the ~30 m batch pieces) instead of one per 3 m (about -700 triangles); 3 m on the arcs */
+export const S2_WALK={inner:.1,width:5.5,edge:.25,step:3,straight:30,straightMin:20,arcDeg:4,apron:{depth:11.5,flare:9,pad:2},west:{half:15,flare:9}} as const;
 export const S2_WALK_OUT=S2_WALK.inner+S2_WALK.width;
 
 type V={x:number;z:number};
@@ -53,12 +55,12 @@ export function onS2Walk(x:number,z:number,m=0){const a=s2WallAt(x,z);return a.d
 export type WalkPair={s:number;x:number;z:number;nx:number;nz:number;out:number};
 /** The strip's cross-sections round the loop (closed: the last repeats the first): the wall point, its outward normal (round joins: a fan of
  *  normals at every vertex, <= arcDeg apart) and the outer offset. `breaks`: extra cross-sections where the walk must start / stop
- *  exactly (world points, projected onto the wall). */
-export function s2WalkStrip(breaks:readonly (readonly [number,number])[]=[]):WalkPair[]{const W=s2WallLoop(),n=W.pts.length,out:WalkPair[]=[],bs=breaks.map(([x,z])=>s2WallAt(x,z).s);
+ *  exactly (world points, projected onto the wall). `dense`: 3 m on the straights too (planting / the maps' outline), else 30 m there. */
+export function s2WalkStrip(breaks:readonly (readonly [number,number])[]=[],dense=false):WalkPair[]{const W=s2WallLoop(),n=W.pts.length,out:WalkPair[]=[],bs=breaks.map(([x,z])=>s2WallAt(x,z).s);
  const push=(s:number,x:number,z:number,nx:number,nz:number)=>out.push({s,x,z,nx,nz,out:s2WalkOuter(s)});
  for(let i=0;i<n;i++){const p=W.pts[i],n0=W.nrm[(i+n-1)%n],n1=W.nrm[i],a0=Math.atan2(n0.z,n0.x);let da=Math.atan2(n1.z,n1.x)-a0;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
   const k=Math.max(1,Math.ceil(Math.abs(da)*180/Math.PI/S2_WALK.arcDeg));for(let j=0;j<=k;j++){if(i===0&&j<k)continue;/* the loop's first vertex: its fan is laid at the end */const a=a0+da*j/k;push(W.s[i],p.x,p.z,Math.cos(a),Math.sin(a));}
-  const q=W.pts[(i+1)%n],L=(i+1<n?W.s[i+1]:W.len)-W.s[i],m=Math.max(1,Math.ceil(L/S2_WALK.step)),ts=new Set<number>();for(let k2=1;k2<m;k2++)ts.add(k2/m);
+  const q=W.pts[(i+1)%n],L=(i+1<n?W.s[i+1]:W.len)-W.s[i],m=Math.max(1,Math.ceil(L/(L>S2_WALK.straightMin&&!dense?S2_WALK.straight:S2_WALK.step))),ts=new Set<number>();for(let k2=1;k2<m;k2++)ts.add(k2/m);
   /* a flaring apron's fillet: 0.5 m steps over the flare only (each step turns the outer line <= ~13 degrees) */
   for(const b of s2WalkBumps())for(const sg of [-1,1])for(let d=b.half;d<=b.half+b.flare+1e-9;d+=.5)for(const w of [-W.len,0,W.len]){const at=b.s+sg*d+w;if(at>W.s[i]+.05&&at<W.s[i]+L-.05)ts.add((at-W.s[i])/L);}
   for(const b of bs)if(b>W.s[i]+.05&&b<W.s[i]+L-.05)ts.add((b-W.s[i])/L);
@@ -67,5 +69,5 @@ export function s2WalkStrip(breaks:readonly (readonly [number,number])[]=[]):Wal
   const k=Math.max(1,Math.ceil(Math.abs(da)*180/Math.PI/S2_WALK.arcDeg));for(let j=0;j<=k;j++){const a=a0+da*j/k;push(W.len,p.x,p.z,Math.cos(a),Math.sin(a));}}
  return out;}
 /** The walk's outer outline (closed polygon, world) for the maps. */
-export const s2WalkOutline=():[number,number][]=>s2WalkStrip().map(p=>[+(p.x+p.nx*p.out).toFixed(2),+(p.z+p.nz*p.out).toFixed(2)]);
+export const s2WalkOutline=():[number,number][]=>s2WalkStrip([],true).map(p=>[+(p.x+p.nx*p.out).toFixed(2),+(p.z+p.nz*p.out).toFixed(2)]);
 setS2WalkSource(s2WalkOutline);// the maps draw the walk (westParkLayout s2WalkOutlinePoints)

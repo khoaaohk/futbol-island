@@ -4,12 +4,17 @@
 // 0 programs. Ground-floor pieces join 'outer' (drawn whenever the region is); anything above the concourse joins its side's tall mesh
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
-import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,type S2Side,type WBox} from './layout';
+import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
+import {s2PlazaJoints,PLAZA_JOINT} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 
 /** The dress palette (vertex colours on the island's shared paint). GLAZE = the island's window glass (world.ts windowSources). */
 export const DRESS_C={plinth:'#8d8474',pier:'#e8dfcd',glaze:'#3e5f73',glazeDark:'#365b56',coping:'#efe9dc',frame:'#244d49',cream:'#f4efe2',rib:'#cdc6b5',roofEdge:'#244d49'} as const;
 /** Rhythm: a pier every BAY m along each stand face; roof ribs every RIB m. */
+/** polish2-P3: the sills under the glazing bands (0.25 m ledge, 0.18 m proud), the head line over them, the panes' mullions. */
+export const DRESS_SILL={h:.25,proud:.18,headH:.12,headProud:.1,mullion:.14,mullionProud:.08} as const;
+/** polish2-P3 (audit A8: "GATE A" hard to read from the approach): the gate name over each corner gate, 1.3 x (was 9 x 1.125 m). */
+export const GATE_NAME={w:11.7,h:1.46} as const;
 export const DRESS_RHYTHM={bay:8,rib:6,pierW:1,pierProud:.35,cornerPier:6} as const;
 
 export function s2Dress():{parts:Part[];labels:LabelPart[]}{
@@ -67,7 +72,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   for(const sg of [-1,1]){const a=sg*(h+G.post/2+.3);
    ob(a-.68,a+.68,-.1,1.26,0,PY,C.pier);ob(a-.74,a+.74,-.16,1.32,PY-2.6,PY-2,P.sides[0].accent);ob(a-.78,a+.78,-.2,1.36,0,.7,C.plinth);}
   ob(-h-G.post-.68,h+G.post+.68,0,1.1,PY-1.5,PY+.03,C.frame);
-  labels.push({kind:'label',text:g.name,x:g.x+g.outX*1.12,y:P.baseY+PY-.75,z:g.z+g.outZ*1.12,w:9,h:1.125,yaw:Math.atan2(g.outX,g.outZ)});}
+  labels.push({kind:'label',text:g.name,x:g.x+g.outX*1.12,y:P.baseY+PY-.75,z:g.z+g.outZ*1.12,w:GATE_NAME.w,h:GATE_NAME.h,yaw:Math.atan2(g.outX,g.outZ)});}
  // 9. THE SIGN PANEL: a cream picture frame round the fascia's dark frame and a ledge under it (the sign's art itself is the old gate sign)
  {const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
   for(const [a0,a1,h0,h1] of [[-hw-b,hw+b,cy+hh,cy+hh+b],[-hw-b,hw+b,cy-hh-b,cy-hh],[-hw-b,-hw,cy-hh,cy+hh],[hw,hw+b,cy-hh,cy+hh]] as const)
@@ -85,9 +90,51 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
      the lower deck and the outer block were the island's grass: paved like the concourse; the east facade's foot (wall line to the forecourt's
      4 m walk, the full footprint) showed a grass strip between the paving and the wall: paved too */
   for(const p of s.passages)for(const [d0,d1] of [[s.inner,D.lowerBack],[D.outerStart,s.wall]])box('outer',worldBox(s,d0,d1,p.a-p.half,p.a+p.half,0,.06),C.rib);
-  if(s.id==='east')box('outer',worldBox(s,s.wall,s.wall+4.2,-P.footprint.halfZ,P.footprint.halfZ,0,.04),C.rib);
+  /* polish2-P3 (audit A6, A-19: "a straight pale strip ends in a square cut on the grass" at Gate B): the east foot's 4.2 m rib strip
+     ran the full footprint (z -156..49), past the corners onto the lawn, and lay over the shop walk / perimeter walk that pave this foot
+     now (stadium-ground2): not laid */
   /* stadium-shape: the stand-end walls and the open corners' paving are gone: the corner stands continue every level (corners.ts) */
  }
+ // 11. polish2-P3 FACADE DEPTH (audit A4: "every window is a plain dark rectangle with no sill or frame"; "on the rounded corners no
+ //     columns at all"): a cream SILL (a 0.25 m ledge 0.18 m proud: top + front faces only) under each of the three glazing bands and a thin
+ //     HEAD line over it, as ONE run per straight side / band (round the cuts) and one per corner facet; a MULLION (front face only) in the
+ //     middle of every straight-side pane; PIERS on the corners' gate facets (the joints either side of the gate, and above the portal's
+ //     head). Vertex colour on the dress paint, quads not boxes (the faces you can see only): ~+1.1k triangles, 0 draws.
+ {const S=DRESS_SILL;
+  const quad=(g:Group,c:string,q:number[][],out:readonly number[])=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
+   const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0,order=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];
+   parts.push({kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress'});};
+  /** a ledge along the wall from (ax, az) to (bx, bz) (world, on the wall line), outward normal (nx, nz), its top at world y */
+  const ledge=(g:Group,ax:number,az:number,bx:number,bz:number,nx:number,nz:number,y:number)=>{const p=S.proud;
+   quad(g,C.cream,[[ax,y,az],[bx,y,bz],[bx+nx*p,y,bz+nz*p],[ax+nx*p,y,az+nz*p]],[0,1,0]);
+   quad(g,C.cream,[[ax+nx*p,y,az+nz*p],[bx+nx*p,y,bz+nz*p],[bx+nx*p,y-S.h,bz+nz*p],[ax+nx*p,y-S.h,az+nz*p]],[nx,0,nz]);};
+  const strip=(g:Group,c:string,ax:number,az:number,bx:number,bz:number,nx:number,nz:number,p:number,y0:number,y1:number)=>quad(g,c,[[ax+nx*p,y0,az+nz*p],[bx+nx*p,y0,bz+nz*p],[bx+nx*p,y1,bz+nz*p],[ax+nx*p,y1,az+nz*p]],[nx,0,nz]);
+  const band=(s:S2Side,a0:number,a1:number,h0:number,h1:number)=>{const g:Group=h1<=floor+1e-6?'outer':s.id as Group,A=s2World(s,s.wall,a0,h0),B=s2World(s,s.wall,a1,h0),o=s2World(s,s.wall+1,a0,h0),nx=o.x-A.x,nz=o.z-A.z;
+   ledge(g,A.x,A.z,B.x,B.z,nx,nz,A.y);strip(g,C.cream,A.x,A.z,B.x,B.z,nx,nz,S.headProud,A.y+(h1-h0),A.y+(h1-h0)+S.headH);};
+  for(const s of P.sides){const east=s.id==='east',cuts=s.passages.map(p=>[p.a-p.half-1.2,p.a+p.half+1.2] as const),storeCuts=s.stores.map(st=>[Math.min(st.a0,st.a1)-.6,Math.max(st.a0,st.a1)+.6] as const);
+   for(const [a0,a1] of spans(-s.span+.6,s.span-.6,[...cuts,...storeCuts]))if(a1-a0>2)band(s,a0,a1,2.3,5.9);
+   if(!east)band(s,-s.span+.6,s.span-.6,11.6,13.8);
+   band(s,-s.span+.6,s.span-.6,18.4,21.4);
+   // mullions: one in the middle of every pane (the panes' own rule in 3.)
+   const piers:number[]=[];for(let a=-s.span;a<=s.span+1e-6;a+=R.bay)piers.push(a);const inCut=(a:number,list:readonly (readonly [number,number])[])=>list.some(([c0,c1])=>a>c0&&a<c1);
+   for(let k=0;k+1<piers.length;k++){const mid=(piers[k]+piers[k+1])/2;
+    for(const [h0,h1,on] of [[2.3,5.9,!inCut(mid,[...cuts,...storeCuts])],[11.6,13.8,!east],[18.4,21.4,true]] as const){if(!on)continue;const g:Group=h1<=floor+1e-6?'outer':s.id as Group,
+     A=s2World(s,s.wall,mid-S.mullion/2,h0),B=s2World(s,s.wall,mid+S.mullion/2,h0),o=s2World(s,s.wall+1,mid,h0);strip(g,C.cream,A.x,A.z,B.x,B.z,o.x-A.x,o.z-A.z,S.mullionProud,A.y,A.y+(h1-h0));}}}
+  // the corners: one ledge per facet under each band (the ground band round the gate's tunnel cut), piers on the gate facet
+  for(const q of s2Corners()){const wU=cornerWallU(q),[dE,dN]=cornerDU(q,wU),F=P.corner.facets.length-1,g=s2Gates().find(e=>!e.passage&&Math.hypot(e.x-cornerXZ(q,.5,dE,dN).x,e.z-cornerXZ(q,.5,dE,dN).z)<20);
+   const cut=g?(g.width/2+P.gate.post+1.4):0,ts=[cornerCutT(q,dE,dN,-cut),cornerCutT(q,dE,dN,cut)].sort((a,b)=>a-b);
+   const run=(t0:number,t1:number,h0:number,h1:number)=>{const tt=[t0];for(let k=1;k<F;k++)if(k/F>t0+1e-6&&k/F<t1-1e-6)tt.push(k/F);tt.push(t1);
+    for(let i=0;i+1<tt.length;i++){const a=cornerXZ(q,tt[i],dE,dN),b=cornerXZ(q,tt[i+1],dE,dN),l=Math.hypot(b.x-a.x,b.z-a.z);if(l<.3)continue;let nx=(b.z-a.z)/l,nz=-(b.x-a.x)/l;const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;if(nx*(mx-P.centre.x)+nz*(mz-P.centre.z)<0){nx=-nx;nz=-nz;}
+     ledge('outer',a.x,a.z,b.x,b.z,nx,nz,P.baseY+h0);strip('outer',C.cream,a.x,a.z,b.x,b.z,nx,nz,S.headProud,P.baseY+h1,P.baseY+h1+S.headH);}};
+   run(0,ts[0],2.3,5.9);run(ts[1],1,2.3,5.9);run(0,1,11.6,13.8);run(0,1,18.4,21.4);
+   // piers: the gate facet's two joints full height (where clear of the gate's pylons) and one over the portal's head
+   const A=cornerAxis(q),pier=(t:number,y0:number,y1:number)=>{const p=cornerXZ(q,t,dE,dN),[pE,pN]=cornerDU(q,wU-.5),pi=cornerXZ(q,t,pE,pN);let dx=p.x-pi.x,dz=p.z-pi.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+    parts.push({kind:'obox',group:'outer',far:false,x:p.x+dx*.19,z:p.z+dz*.19,yaw:Math.atan2(-dx,-dz)+Math.PI,w:1,d:.35,y0:P.baseY+y0,y1:P.baseY+y1,c:C.pier,id:'dress'});};
+   for(const k of [Math.floor(F/2),Math.floor(F/2)+1]){const t=k/F,p=cornerXZ(q,t,dE,dN),off=Math.abs((p.x-A.x)*A.tx+(p.z-A.z)*A.tz);pier(t,off>cut+.2?0:9.1,top-.07);}
+   pier(A.tMid,9.1,top-.07);}}
+ // 12. polish2-P3 THE PLAZA'S JOINT GRID (audit A5: "the paving lines are there but too pale to see"): one flat quad per joint run, in the
+ //     darker joint tone, 12 mm over the apron (landscape.ts PLAZA_JOINT, s2PlazaJoints: the forecourt + the globe's square, off the walks)
+ for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}
  return {parts,labels};
 }
 

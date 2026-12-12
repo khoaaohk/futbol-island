@@ -84,6 +84,10 @@ export const STRIP_FAR={near:45,far:65} as const;
  * frame starts 60 m further west (x -482, the same east edge: +60 texel columns, +4.6 %; the texture's size is a uniform: same program).
  * Switch off: today's frame (the default bake's shore planes are unchanged). */
 const S2_SHORE=!!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land,S2_WEST=S2_SHORE?60:0;
+/* polish2-P3 (VERIFY #6: the new west coast's foam faint at play distance): switch on only, the foam band twice as wide and bolder WEST of
+ * x -395 (the new coast; the same program: two lines spliced into its source with the switch on, NOTHING with it off, so the switch-off
+ * source and the default bake stay byte-identical) */
+const S2_FOAM=S2_SHORE?{wide:'float s2W=1.-smoothstep(-395.,-380.,vWaterXZ.x);fw*=1.+s2W;',bold:' foam=min(1.,foam*(1.+.7*s2W)+.12*s2W*edge*bandA);\n'}:{wide:'',bold:''};
 const MIN_X=-422-S2_WEST,MIN_Z=-322,SIZE_X=1302+S2_WEST,SIZE_Z=626,STEP=2,TILE=128,BAND_IN=-2.4,BAND_OUT=2.6;
 const NX=SIZE_X,NZ=SIZE_Z,TX=SIZE_X/STEP,TZ=SIZE_Z/STEP;
 /** town-bake (scripts/bake-town.cjs): the raster's frame and what counts as ground, for the build-time CPU raster. */
@@ -468,13 +472,13 @@ const STRIP_GLSL=/* glsl */`
  vec3 col=mix(wetSand*(1.-.16*mark),waterC,cover);float alpha=max(cover*waterA,(1.-cover)*wet*.7);
  // Foam: a bright soft edge with some body that breaks into lacy patches as the wave slows and slides back (big lace R and the
  // bubbles B), lacy patches with bubble holes trailing behind it, and the bubbles left along the high-water mark.
- float fw=mix(.3,.75,rush);
+ float fw=mix(.3,.75,rush);${S2_FOAM.wide}
  float edge=smoothstep(e-.1,e+.03,u)*(1.-smoothstep(e+.02,e+.02+fw*.5,u));
  float breakup=smoothstep(mix(.42,-.3,rush),mix(.64,-.08,rush),lz.r*.6+lz.b*.4);
  float trail=smoothstep(e,e+.12,u)*(1.-smoothstep(e+fw*.35,e+fw*1.4,u))*smoothstep(.42,.68,lace)*smoothstep(.3,.55,lz.b+.2*rush);
  float foam=max(edge*(.62+.33*rush)*breakup,trail*.7)*mix(smoothstep(.22,.55,lace+.15),1.,rush);
  foam=clamp(max(max(foam,markBub*.75*(1.-cover))*high,breaker*cover),0.,1.)*bandA;
- // The player and the ball (shoreFoamFx.ts): foam parts round the ankles, rings from steps and the ball. Uniform branch: off = free.
+${S2_FOAM.bold} // The player and the ball (shoreFoamFx.ts): foam parts round the ankles, rings from steps and the ball. Uniform branch: off = free.
  if(uFoamFxOn>.5){vec2 fx=foamFx(vWaterXZ,max(cover,foam));foam=max(foam*(1.-fx.x),fx.y*high*bandA);}
  // Thin foam is see-through and picks up the water's aqua; thick foam is white.
  col=mix(col,mix(vec3(.74,.95,.93),foamC,smoothstep(.15,.75,foam)),foam);alpha=max(alpha,foam*(.6+.35*foam));

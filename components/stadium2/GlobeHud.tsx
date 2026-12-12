@@ -7,7 +7,7 @@
  */
 import {useEffect,useRef,useSyncExternalStore} from 'react';
 import {globePanel} from '@/lib/town/stadium2/globe/globePanelState';
-import {fmtStat,type GlobeSnapshot} from '@/lib/town/stadium2/globe/globeData';
+import {fmtStat,globeTopCountries,type GlobeSnapshot} from '@/lib/town/stadium2/globe/globeData';
 import type {GlobeStatId} from '@/lib/town/stadium2/globe/placement';
 import styles from './GlobePanel.module.css';
 
@@ -51,8 +51,10 @@ function GlobePanel({stat,onClose}:{stat:GlobeStatId;onClose:()=>void}){
     <ul className={styles.list}>
      {ROWS.filter(r=>r.id!==main.id).map(r=><li key={r.id} className={styles.row}><span className={styles.label}>{r.label}</span><span className={styles.num}>{data?fmtStat(r.get(data)):'…'}</span></li>)}
     </ul>
+    {/* polish2-P3: where the players come from, as text too (countries only, the snapshot's rounded counts) */}
+    {data&&data.places.length?<p className={styles.say} data-s2globe-top="">Most players from: {globeTopCountries(data).map(c=>`${c.name} (${fmtStat(c.n)})`).join(', ')}</p>:null}
    </div>
-   <p className={styles.foot}>{data?<>Updated {when(data.updatedAt)}{source==='saved'?' (saved numbers)':''}. </>:'Loading the numbers. '}
+   <p className={styles.foot}>{source==='sample'?<strong>Sample data (a local test build, not real players). </strong>:null}{data?<>Updated {when(data.updatedAt)}{source==='saved'?' (saved numbers)':''}. </>:'Loading the numbers. '}
     The globe shows players by country, never who they are.</p>
   </div>
  </div>;
