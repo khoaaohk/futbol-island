@@ -12,7 +12,7 @@
 /** The stadium's ALLOWED AREA: bowl + ring walk + growth (rounded rectangle; y 4.2 terrace). */
 /** stadium-shuttle (Dec 11 2026, stage 1): the Stadium Shuttle's line (pure data, no imports) rides in this chunk: island modules read it
  *  through the handed-over global like every other switch-on number (westParkLayout's footpath trails, the map, travel). */
-export * from './stadium2/shuttleLine';
+export {SHUTTLE_NAME,SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR,SHUTTLE_ARRIVAL,SHUTTLE_MAP} from './stadium2/shuttleFirst';/* stadium-fix7: only the numbers the island reads before the lazy chunk (was export * of the whole line: first-load JS) */
 /** stadium-merge2 (Dec 11 2026, first-load JS): the RUNTIME slots of the switch-on world, on this module's (handed-over) object so every
  *  reader reaches them through the one global `__fiStadium2Land` (also across the Node tools' per-module contexts, which share this
  *  object): mod = the bowl's lazy chunk (stadium2/mount.ts), hub = the mounted bowl's bridges (view, warm steps), flight = its solids +
@@ -20,7 +20,7 @@ export * from './stadium2/shuttleLine';
  *  prebuiltIsland.ts. Empty with the switch off (the object is never handed over). */
 export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl chunk's download (world.ts starts it) */wait?:Promise<unknown>|null;hub?:{view:()=>'away'|'outside'|'inside'|'air';prepAsk:(why:string)=>void;
  prepTick:(r:unknown,c:unknown,s:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>void}|null;
- flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number;/** stadium-shape3: on foot inside the bowl (no flying) */noFly?:(x:number,z:number,y:number)=>boolean;/** stadium-shape3: a landing asked over the bowl goes to this rim point */landAt?:(x:number,z:number)=>{x:number;z:number}|null}|null;
+ flight?:{solids:()=>unknown[];ceiling:(x:number,z:number,was:number)=>number;/** stadium-shape3: on foot inside the bowl (no flying) */noFly?:(x:number,z:number,y:number)=>boolean;/** stadium-shape3: a landing asked over the bowl goes to this rim point */landAt?:(x:number,z:number,ok?:(x:number,z:number)=>boolean)=>{x:number;z:number}|null;/** stadium-fix7: a landing from the sky allowed here? null = not over the bowl */skyOk?:(x:number,z:number)=>boolean|null}|null;
  /** stadium-interior: the bowl's own camera inside (stadium2/interiorView.ts): Town's walk input + camera hooks. */
  cam?:Pick<ReturnType<typeof import('./stadium2/interiorView').installInteriorView>,'apply'|'steer'>|null;
  /** stadium-fix2: Town's store hook. The shops (mount.ts s2Stores) are made on the first HUD update after the bowl's chunk is in, so a

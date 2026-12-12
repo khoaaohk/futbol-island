@@ -30,6 +30,7 @@ const summitHutRoofs=():Roof[]=>SUMMIT_HUTS.flatMap(h=>hutRoofSteps(h).map(s=>({
 export const CANOPY_STEP=.4;
 /** stadium-stands (lag_stadium2): the new bowl's walkable stands, handed over by its lazy chunk (stadium2Land.ts S2RT.walk). */
 const s2w=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}}).__fiStadium2Land?.S2RT.walk;
+const s2f=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}}).__fiStadium2Land?.S2RT.flight;
 export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:number;z:number},roofProps:(Obstacle&{floor:number;top:number;noLanding?:boolean})[]=[],extraSurface:(x:number,z:number,from?:number)=>number=()=>0,landingExclusions:Obstacle[]=[],canopies:Roof[]=[]){
  roofs=[...roofs,...summitHutRoofs()];
  // air / landImpact: a hop off one of Summit Isle's crests (slopeHop.ts): airborne now; the touchdown's closing speed (m/s, on that
@@ -65,6 +66,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   if(landingExclusions.some(area=>insideObstacle(x,z,area,.8)))return false;
   // The lighthouse: only its gallery ring, from above (lighthouseGallery.ts); never in the tower or on the lantern.
   const lighthouse=lighthouseLanding(x,z,from);if(lighthouse!==null)return lighthouse;
+  if(from===Infinity&&s2f()?.skyOk?.(x,z)===false)return false;/* stadium-fix7: over the new bowl only its rim / aisle / rows take a landing from the sky (never the pitch) */
   const stands=s2w()?.land(x,z,from);if(stands!=null)return stands;
   // A pitched roof over open ground at or below `from` (from the sky: any): the rider would slide off, so not here.
   if(from>-Infinity)for(const r of steepGrid.query(x,z,0))if(r.height<=from+CANOPY_STEP&&insideObstacle(x,z,r,.3))return false;

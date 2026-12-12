@@ -1039,6 +1039,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // A kicked signal sways (propReactions): its lamps, drawn by the traffic's one instanced mesh, follow the head.
     {const lamps=streetTraffic.signals.lamps;if(lamps)world.signalHeads.forEach((h,i)=>propReactions.follow('signal',h.x,h.z,move=>lamps.sway(i,move)));}
     yield;seg('rooftop');const rooftop=createRooftopTravel([...world.buildings,...world.walkSurfaces],world.obstacles,location,world.roofObstacles,(x,z,from)=>Math.max(rampSurface(rideRamps,x,z),trainWalkHeight(x,z,from))/* Island Line: feet on the sleepers and crossing decks (trainLayout.ts) */,world.landingExclusions,world.canopies);
+    /* stadium-fix7: every landing from the sky (the Land button, the parachute's aim and re-aim) asks the new bowl first (lag_stadium2: its rim / aisle / row, snapped and canLand-checked; null off the bowl), then the island's findLanding */
+    const skyCanLand=(x:number,z:number)=>rooftop.canLand(x,z,Infinity),skyLanding=(x:number,z:number):{x:number;z:number}|null=>{const r=S2G()?.flight?.landAt?.(x,z,skyCanLand);return r?{x:r.x,z:r.z}:rooftop.findLanding(x,z);};
     let tunnelFadeO=0;const tunMove={x:0,z:0};const tunnelWalk=createTunnelWalk(),tunnelCam={x:0,y:0,z:0},tunnelLook={x:0,y:0,z:0},tunFollow={on:false,x:0,y:0,z:0};const tunnelFloorSample=(x:number,z:number)=>{const f=tunnelSpot(x,z);return TUNNEL_BED_Y+(f?floorAt(f.d):0);};let tunnelDizzy=0;/* the bump's dizzy-stars beat (s left) */const tunSaved={on:false,pose:false,cx:0,cy:0,hi:0,si:0,hr:0,hg:0,hb:0,sx:1,sy:1,sz:1,rz:0,py:0},tunWarm=new T.Color('#ffc27a');// Rail fixes: the Summit tunnel's walkways (lib/town/tunnelWalk.ts)
     // Landing from the sky (jetpack, parachute): canopies over open ground count (canopySurfaces.ts); the ground's view leaves them out.
     // Roof riding (lib/town/trainRoof.ts, Nov 24 2026): a moving train's roof is a floor from the sky (falls, parachute, the landing ring).
@@ -1883,14 +1885,14 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         if(!flight.landing&&!pendingRide.current&&flight.takeoffTime>=1.05){
           if(jetActions.state.phase==='parachute'){if(input.current.kick)jetActions.parachuteAction(0,player.root.rotation.y);if(input.current.juggle)jetActions.parachuteAction(1,player.root.rotation.y);}
           if(input.current.kick&&jetActions.state.phase==='idle'){jetActions.start(0,flight.height,player.root.rotation.y,null);sonicBurst.trigger(location.x,flight.height,location.z,player.root.rotation.y,false,FLIGHT_TRAIL_COLORS[customizationRef.current.jetpack],customizationRef.current.jetpack==='classic',customizationRef.current.jetpack);sound.boost();}
-          if(input.current.juggle)jetActions.start(1,flight.height,player.root.rotation.y,rooftop.findLanding(location.x,location.z));
+          if(input.current.juggle)jetActions.start(1,flight.height,player.root.rotation.y,skyLanding(location.x,location.z));
         }
         input.current.kick=input.current.juggle=false;
         if(jetActions.state.phase==='parachute'&&pendingRide.current)jetActions.cut(flight.height);
         if(jetActions.state.phase!=='idle'){
           const sx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+input.current.x,sy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+input.current.z;
           let scanHeld=keys.has(' ');if(!scanHeld&&jetActions.state.phase==='parachute')for(const hold of heldRidePointers.current.values()){if(hold.action===0){scanHeld=true;break;}}
-          let stadiumHit=false;const phase=jetActions.state.phase,oldX=location.x,oldZ=location.z,result=jetActions.update(dt,location,flight.height,{blocked:(x,z)=>flightBlocked(x,z)||summitSolid(x,z,flight.height)||lighthouseSolid(x,z,flight.height)||stadiumFlight.solid(x,z,flight.height)&&(stadiumHit=true),floor:skySurface,steer:{x:sx*.857+sy*.515,z:-sx*.515+sy*.857},scanHeld,reducedMotion:reduced,findLanding:rooftop.findLanding,splash:canSplashDown});flight.height=result.height;
+          let stadiumHit=false;const phase=jetActions.state.phase,oldX=location.x,oldZ=location.z,result=jetActions.update(dt,location,flight.height,{blocked:(x,z)=>flightBlocked(x,z)||summitSolid(x,z,flight.height)||lighthouseSolid(x,z,flight.height)||stadiumFlight.solid(x,z,flight.height)&&(stadiumHit=true),floor:skySurface,steer:{x:sx*.857+sy*.515,z:-sx*.515+sy*.857},scanHeld,reducedMotion:reduced,findLanding:skyLanding,splash:canSplashDown});flight.height=result.height;
           // A dash / glide / parachute step blocked by a stadium solid, or a fall that drifted into one: the same knock-back and spin.
           {const sb=stadiumFlight.resolve(location,oldX,oldZ,flight.height,null,reduced);if(sb.fresh)stadiumBump(flight.height);else if(stadiumHit&&stadiumFlight.knock(reduced))stadiumBump(flight.height);}
           if(phase==='charge'&&jetActions.state.phase==='blast'){sonicBurst.trigger(location.x,flight.height,location.z,0,true,FLIGHT_TRAIL_COLORS[customizationRef.current.jetpack],false,customizationRef.current.jetpack);sound.boost('up');}
@@ -1903,7 +1905,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
           if(result.landed&&world.trainRun?.roofAt(location.x,location.z,roofO,.1)&&Math.abs(result.height-roofO.y)<.9){pendingRide.current=null;rideRef.current='walk';setRideMode('walk');flight.landing=null;flight.landTime=-1;roofAttach(roofO);orb.x=location.x+.7;orb.z=location.z;return;}// onto a moving train's roof
           if(result.landed){
             // Validate every touchdown, including falls onto props, roof edges and stairs.
-            if(!rooftop.canLand(location.x,location.z,Infinity)){const safe=rooftop.findLanding(location.x,location.z);if(!safe){flight.height=result.height+2;return;}location.x=safe.x;location.z=safe.z;result.height=rooftop.surface(safe.x,safe.z,Infinity);flight.height=result.height;}
+            if(!rooftop.canLand(location.x,location.z,Infinity)){const safe=skyLanding(location.x,location.z);if(!safe){flight.height=result.height+2;return;}location.x=safe.x;location.z=safe.z;result.height=rooftop.surface(safe.x,safe.z,Infinity);flight.height=result.height;}
             landingImpact(result.height);const mode=pendingRide.current??'walk';pendingRide.current=null;rideRef.current=mode;setRideMode(mode);flight.landing=null;flight.landTime=-1;rooftop.reset(location.x,location.z,result.height);if(result.crashed){craterEffect.trigger(location.x,result.height,location.z);rooftop.state.recovery=ROOF_RECOVERY_TIME;sound.impact();if(!reduced)navigator.vibrate?.([45,30,65]);}velocity.x=velocity.z=0;}
           orb.x=location.x+.7;orb.z=location.z;return;
         }
@@ -1912,8 +1914,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
           // Also during the climb (user, Oct 15 2026: "flying from the swimming makes you automatically land near the shore and
           // guides you there. remove that"): a land / out-of-fuel during a Fly up's take-off used to skip this and glide to findLanding's beach.
           if(truckLanding===null&&canSplashDown(location.x,location.z)){pendingRide.current='walk';splashSource='dropin';jetActions.crash(flight.height);return;}
-          flight.landing=rooftop.findLanding(location.x,location.z);
-          {const r=S2G()?.flight?.landAt?.(location.x,location.z);if(r&&rooftop.canLand(r.x,r.z,Infinity))flight.landing={x:r.x,z:r.z};}/* stadium-shape3: over the new bowl a landing goes to the nearest rim (no flying down into it) */
+          flight.landing=skyLanding(location.x,location.z);/* stadium-shape3 / fix7: over the new bowl a landing goes to the rim / a row under the flyer, else the nearest one (never the pitch) */
         }
         const target=flight.landing;
         if(target){
@@ -2070,7 +2071,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(rideRef.current==='walk'&&!rooftop.state.falling&&!rooftop.jump.active&&!animalRides.riding&&!water.swimming&&rooftop.state.height>1.2&&nearFerryDeck(location.x,location.z)&&ferryUnstick(dt,location,moveLength>.3&&!holdStill))velocity.x=velocity.z=0;
       // Nov 27 2026 (owner 164: a bike landed inside the station's line board and was stuck): any landing (a fall, a jump, a jetpack
       // touchdown) that ends inside a prop collider is moved to the nearest free spot (simulation.ts landingSpot; within 3 m).
-      if(landCheck||wasFalling&&!rooftop.state.falling){landCheck=false;if(!tunnelWalk.state.active&&landingSpot(location,ballObstacleGrid.query(location.x,location.z,3.5),rideRef.current==='walk'?.34:.6)){visualLocation.x=location.x;visualLocation.z=location.z;velocity.x=velocity.z=0;}}
+      if(landCheck||wasFalling&&!rooftop.state.falling){landCheck=false;if(!tunnelWalk.state.active&&!(rooftop.state.height>fieldSurfaceHeight(location.x,location.z)+1&&S2G()?.flight?.skyOk?.(location.x,location.z)!=null)/* stadium-fix7: up on the new bowl's rim / rows the ground's ball obstacles (the shop boxes under the rim, the stands' colliders) are 20 m below: their push-out threw a rim lander 1 m onto the outer parapet and off the stadium */&&landingSpot(location,ballObstacleGrid.query(location.x,location.z,3.5),rideRef.current==='walk'?.34:.6)){visualLocation.x=location.x;visualLocation.z=location.z;velocity.x=velocity.z=0;}}
       // A fall, a rooftop jump or a ride launch that ends over splashable water (decision 4): a water landing, not a knockdown.
       if(rooftop.jump.fall)launchFall=true;
       if(wasFalling&&!rooftop.state.falling&&canSplashDown(location.x,location.z)){const src:SplashSource=launchFall?'launch':'roof';rooftop.state.impact=false;rooftop.state.recovery=0;rooftop.state.landImpact=0;splashInto(src,rooftop.state.dropStart);}

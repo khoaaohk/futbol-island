@@ -76,7 +76,7 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
 
  // ---- Shell: tiled floor, back + side walls (gradient), base boards, cap trims, the low shopfront sill with the door gap
  box(HW*2,.2,depth,S.floorB,{y:-.1,z:midZ});
- for(let ix=0;ix<7;ix++)for(let iz=0;iz<5;iz++)if((ix+iz)%2===0){const g=new T.PlaneGeometry(2,depth/5);paint(place(g,{x:-HW+1+ix*2,y:.004,z:BK+depth/10+iz*depth/5,rx:-Math.PI/2}),S.floorA);g.deleteAttribute('uv');solid.push(g);}
+ for(let ix=0;ix<7;ix++)for(let iz=0;iz<5;iz++)if((ix+iz)%2===0){/* stadium-fix7: push the PLACED geometry (place() returns a non-indexed copy and disposes its input): pushing the disposed indexed plane made mergeGeometries return null, so the whole solid draw (floor, walls, fixtures, counter) was missing */const g=paint(place(new T.PlaneGeometry(2,depth/5),{x:-HW+1+ix*2,y:.004,z:BK+depth/10+iz*depth/5,rx:-Math.PI/2}),S.floorA);g.deleteAttribute('uv');solid.push(g);}
  box(HW*2+.6,RH,.3,S.wall,{y:RH/2,z:BK-.15},S.wallLow);
  for(const sx of [-1,1]){box(.3,RH,depth,S.wall,{x:sx*(HW+.15),y:RH/2,z:midZ},S.wallLow);box(.34,.1,depth+.3,S.ink,{x:sx*(HW+.15),y:RH+.05,z:midZ});box(.04,.14,depth,S.ink,{x:sx*(HW-.02),y:.07,z:midZ});}
  box(HW*2+.6,.1,.34,S.ink,{y:RH+.05,z:BK-.15});box(HW*2,.14,.04,S.ink,{y:.07,z:BK+.02});
@@ -86,16 +86,17 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
  for(const px of [-HW-.15,dl,dr,HW+.15])box(.14,1.1,.16,S.ink,{x:px,y:.55,z:FR+.05});
  box(2.6,.012,.9,S.feature,{y:.012,z:FR-.5});// the entrance mat in the shop's colour
  // ---- The brand wall: a feature panel in the store colour, a cream board framed in gold, the MLS GO art on it, the name board under
- {const pw=5.6,ph=3.1,py=2.55;box(pw,ph,.08,S.feature,{y:py,z:BK+.05},S.featureLow,[py-ph/2,py+ph/2]);
-  const bw=L.brand==='logo'?3.6:5.2,bh=L.brand==='logo'?1.9:.9,by=L.brand==='logo'?2.95:3.3;
+ {/* stadium-fix7: the whole brand wall sits under ~3.7 m (the top of the frame on the back wall from the arrival view): the mark was cropped at the top edge */const pw=5.6,ph=2.75,py=2.3;box(pw,ph,.08,S.feature,{y:py,z:BK+.05},S.featureLow,[py-ph/2,py+ph/2]);
+  const bw=L.brand==='logo'?2.9:4.8,bh=L.brand==='logo'?1.5:.82,by=L.brand==='logo'?2.75:3.05;
   box(bw+.16,bh+.16,.06,S.trim,{y:by,z:BK+.1});box(bw,bh,.05,S.cream,{y:by,z:BK+.13});
   if(L.brand==='logo')quad(LOGO_RECT,bw-.1,(bw-.1)*LOGO_RECT.h/LOGO_RECT.w,{y:by,z:BK+.165});
   else quad(BAND_RECT,bw-.1,(bw-.1)*BAND_RECT.h/BAND_RECT.w,{y:by,z:BK+.165});
-  const nr=nameRect(L.store),nw=2.6;quad(nr,nw,nw*nr.h/nr.w,{y:L.brand==='logo'?1.55:2.35,z:BK+.11});
+  const nr=nameRect(L.store),nw=2.6;quad(nr,nw,nw*nr.h/nr.w,{y:L.brand==='logo'?1.62:2.25,z:BK+.11});
   if(L.brand==='band'){/* under the banner: a row of ball pictures on the panel (the match balls in the shop) */
-   const balls=['ocean-ball','classic-ball','sunset-ball'];balls.forEach((id,k)=>{const c=itemCell(id);if(c)quad(c,.62,.62,{x:-.9+k*.9,y:1.5,z:BK+.11});});}
+   const balls=['ocean-ball','classic-ball','sunset-ball'];balls.forEach((id,k)=>{const c=itemCell(id);if(c)quad(c,.62,.62,{x:-.9+k*.9,y:1.42,z:BK+.11});});}
   // three pendant lamps over the floor (lit lenses + ink rods)
-  for(const lx of [-3.6,0,3.6]){box(.03,1.1,.03,S.ink,{x:lx,y:RH-.55,z:-1.2});cyl(.32,.4,.26,10,S.ink,{x:lx,y:RH-1.2,z:-1.2});shine(new T.CylinderGeometry(.3,.3,.02,10),'#fff3c4',{x:lx,y:RH-1.34,z:-1.2});}}
+  /* stadium-fix7: the pendants hung in front of the shirts and the mark from the shop camera: a lit track along the top of the back wall instead */
+  box(HW*2-.4,.1,.16,S.ink,{y:RH-.28,z:BK+.2});shine(new T.BoxGeometry(HW*2-.6,.04,.1),'#fff3c4',{y:RH-.35,z:BK+.22});}
  yield;
 
  // ---- Fixtures (one per slice) ------------------------------------------------------------------------------------------------
@@ -176,7 +177,7 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
  const printMat=new T.MeshBasicMaterial({map:atlasTex,alphaTest:.5,toneMapped:false});
  const merged:T.Mesh[]=[];let tris=0;
  for(const [list,mat,name] of [[solid,solidMat,'s2shop-solid'],[glow,glowMat,'s2shop-glow'],[print,printMat,'s2shop-print']] as const){
-  const g=mergeGeometries(list as T.BufferGeometry[]);list.forEach(x=>x.dispose());if(!g)continue;g.computeBoundingSphere();tris+=(g.index?g.index.count:g.attributes.position.count)/3;
+  const g=mergeGeometries(list as T.BufferGeometry[]);list.forEach(x=>x.dispose());if(!g){console.warn('[s2shop] merge failed: '+name);continue;}g.computeBoundingSphere();tris+=(g.index?g.index.count:g.attributes.position.count)/3;
   const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;scene.add(mesh);merged.push(mesh);}
  const ringMat=new T.MeshBasicMaterial({color:'#ffffff',toneMapped:false});
  const ring=new T.Mesh(new T.RingGeometry(.62,.72,40),ringMat);ring.rotation.x=-Math.PI/2;ring.position.y=.02;ring.visible=false;ring.name='s2shop-ring';scene.add(ring);
@@ -210,7 +211,7 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
  const frameMs=()=>{const t=tierSettings();return mobile?Math.max(1000/30,t.frameMs):t.cap30Everywhere?t.frameMs:0;};
  // ---- Camera: the Kit Shop's perspective view from the front, following you, clamped to the room
  let aspect=1,camX=0,camZ=0,dist=12.5,pitch=.66,xr=0,viewportW=1,viewportH=1,viewportLeft=0,viewportTop=0;
- function frameRoom(){const portrait=aspect<.8,vfov=portrait?56:aspect<1.2?48:42;dist=portrait?12.5:12;pitch=portrait?.86:.68;camera.fov=vfov;camera.aspect=aspect;camera.updateProjectionMatrix();
+ function frameRoom(){const portrait=aspect<.8,vfov=portrait?56:aspect<1.2?48:42;dist=13.5;/* stadium-fix7: the Kit Shop's (lib/shop/shopScene.ts frameRoom) */pitch=portrait?.86:.68;camera.fov=vfov;camera.aspect=aspect;camera.updateProjectionMatrix();
   const halfVis=dist*Math.tan(T.MathUtils.degToRad(vfov/2))*aspect;xr=Math.max(0,HW+.8-halfVis);}
  const wantX=()=>T.MathUtils.clamp(x,-xr,xr),wantZ=()=>aspect<.8?T.MathUtils.clamp(z-1.9,BK+2.2,FR-3.2):T.MathUtils.clamp(z-.8,BK+2.6,FR-2.4);
  function placeCamera(){const ly=.9;camera.position.set(camX*.8,ly+Math.sin(pitch)*dist,camZ+Math.cos(pitch)*dist);camera.lookAt(camX,ly,camZ);camera.updateMatrixWorld();}

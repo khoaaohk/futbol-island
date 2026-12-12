@@ -18,6 +18,8 @@ import {cornerSides} from './layout';
 import type {Seat} from '../stadiumSeats';
 
 export const PROMPT_REACH=1.6,HYST=.35,/** a rooftop seat's camera: closer and higher than a row's (the rim's 1 m parapet stays under the view) */RIM_VIEW={back:1.1,up:3.8,raisedBack:1.8,raisedUp:6.2};
+/** stadium-fix7: every row / corner / skybox seat's camera (desktop and portrait): 1.8 m behind, 5.5 m over the seat, looking at the pitch level + lookUp. */
+export const ROW_VIEW={back:1.8,up:5.5,lookUp:.4} as const;
 type StandId=Seat['stand'];
 const yawOf=(nx:number,nz:number)=>Math.atan2(nx,nz);
 let prev:Seat|null=null;const made=new Map<string,Seat>();
@@ -77,9 +79,13 @@ function keep(s:Seat|null,x:number,z:number,occ:ReadonlySet<string>|undefined,pr
 /** The seated camera for the new bowl's seats (null: a lower straight seat keeps stadiumSeats' own view). From behind the sitter and
  *  above, looking at the pitch (towards the near half from the corners and the rooftop); the rooftop seats sit close and high so the
  *  rim's parapet stays below the picture. */
-export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|[a-z]+:[UL]\d)/.test(seat.id))return null;/* only this table's seats (not the lower straight rows' stadiumSeats ids, not the skybox's) */const P=s2Params(),C=P.centre,fx=Math.sin(seat.yaw),fz=Math.cos(seat.yaw),rim=seat.row===200;
- const back=rim?(raised?RIM_VIEW.raisedBack:RIM_VIEW.back):raised?3.6:2.4,up=rim?(raised?RIM_VIEW.raisedUp:RIM_VIEW.up):raised?5.5:2.5;
- const lx=C.x+(seat.x-C.x)*.3,lz=C.z+(seat.z-C.z)*.3;return {x:seat.x-fx*back,y:seat.y+up,z:seat.z-fz*back,lx,ly:raised?-2:.4,lz};}
+export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|sky:|[a-z]+:[UL]\d)/.test(seat.id))return null;/* only this table's seats + the skybox's armchairs (stadium-fix7) (not the lower straight rows' stadiumSeats ids) */const P=s2Params(),C=P.centre,fx=Math.sin(seat.yaw),fz=Math.cos(seat.yaw),rim=seat.row===200;
+ /* stadium-fix7 (owner's pictures: the skybox / high-row seated views were the player's head + the glass rail): a row / corner / skybox seat
+    looks from ROW_VIEW (close behind and high over the head: the head sits more than half a field of view under the look line, so it is
+    out of the picture on desktop and portrait alike) at the pitch's own level (the old bowl's look heights were world heights for a
+    pitch at y 0: this pitch is at baseY). The rooftop benches keep RIM_VIEW. */
+ const back=rim?(raised?RIM_VIEW.raisedBack:RIM_VIEW.back):ROW_VIEW.back,up=rim?(raised?RIM_VIEW.raisedUp:RIM_VIEW.up):ROW_VIEW.up;
+ const lx=C.x+(seat.x-C.x)*.3,lz=C.z+(seat.z-C.z)*.3;return {x:seat.x-fx*back,y:seat.y+up,z:seat.z-fz*back,lx,ly:rim?(raised?-2:.4):P.baseY+ROW_VIEW.lookUp,lz};}
 /** Every seat (tests / report; never at runtime): world root, facing yaw, local floor, carded, kind. */
 export function s2EachSeat(fn:(x:number,z:number,yaw:number,h:number,carded:boolean,kind:'lower'|'upper'|'corner'|'rim',row:number)=>void){const P=s2Params(),C=P.centre,f0=upperFirstRow();
  for(const s of P.sides){const D=sideDepths(s),yaw=Math.atan2(-(s.axis==='x'?s.out:0),-(s.axis==='z'?s.out:0)),W=(d:number,a:number)=>s.axis==='x'?[C.x+d*s.out,C.z+a]:[C.x+a,C.z+d*s.out];

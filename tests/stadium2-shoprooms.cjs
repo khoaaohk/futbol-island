@@ -116,7 +116,7 @@ ok('Enter path 4-5: mount.ts wires plugin + Enter + door registration; the front
  assert.match(f,/B\.plugins\.splice\(i,1\)/,'dispose removes the plugin');
  const sf=read('lib/town/stadium2/storeFronts.ts');assert.match(sf,/const word=storeDoor\.enter\?'Enter':'Look inside'/);assert.match(sf,/export function setStoreEnter/);assert.match(sf,/export const openStorePanel/);
  assert.match(sf,/dispose\(\)\{gone=true;storeDoor\.enter=null;/);
- assert.match(read('components/stadium2/StoreHud.tsx'),/if\(id&&!storeDoor\.enter\?\.\(id\)\)storePanel\.open\(id\);/);
+ assert.match(read('components/stadium2/StoreHud.tsx'),/if\(storeDoor\.enter\?\.\(id\)\)b\.hidden=true;[^;]*else storePanel\.open\(id\);//* stadium-fix7: Enter tries the room first and hides the island prompt */);
  // the switch logic itself (storePanelState in Node): no Enter hook = panel; a hook that refuses (no door yet) = panel; else the room
  const P=load('lib/town/stadium2/storePanelState.ts'),tap=id=>{if(!P.storeDoor.enter?.(id))P.storePanel.open(id);};
  tap('club-shop');assert.equal(P.storePanel.get(),'club-shop');P.storePanel.close();

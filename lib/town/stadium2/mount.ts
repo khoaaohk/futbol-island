@@ -214,10 +214,12 @@ export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{con
  const h=shuttleNearest(p.x,p.z,1.9);if(h&&(h.s<SHUTTLE_PLAZA_S.s0||h.s>SHUTTLE_PLAZA_S.s1)){const f=shuttleSide(h.s,6.5);return {...p,x:f.x,z:f.z};}return p;}
 /** F8 warm steps: the map asks for all (behind the pill); otherwise one a frame within S2_PREP_RADIUS m. Beacon `s2p:<why> <done>/<total>`. */
 export const S2_PREP_RADIUS=300;
+/** stadium-fix7: the concourse's sign atlas warm (set when the concourse mounts; null once done). */
+let ccPrep:((R:T.WebGLRenderer,C:T.Camera,S:T.Scene)=>boolean)|null=null;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
  if(typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount()};// headless probes (switch on only)
  return {view:m.view,/* stadium-skybox: the VIP armchairs = the sit system's seats with the switch on (stadiumSeats.ts nearestSeat) */seat:s2SkyboxSeat,prepAsk:(why:string)=>{all=why;},
-  prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>{const cx=S2_STADIUM.x,cz=S2_STADIUM.z;/* stadium-merge2: the centre is ours (Town passes none: first-frame JS) */const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
+  prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>{const cx=S2_STADIUM.x,cz=S2_STADIUM.z;if(ccPrep&&Math.hypot(px-cx,pz-cz)<S2_PREP_RADIUS&&ccPrep(r as T.WebGLRenderer,c as T.Camera,sc as T.Scene))ccPrep=null;/* stadium-fix7: first sight of the ring was an atlas upload + a program link on the iPhone profile *//* stadium-merge2: the centre is ours (Town passes none: first-frame JS) */const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
    if(!all&&Math.hypot(px-cx,pz-cz)>=S2_PREP_RADIUS)return;const why=all??'near',R=r as T.WebGLRenderer,C=c as T.Camera,S=sc as T.Scene;
    if(all==='map'){while(!m.prepareStep(R,C,S)){/* all now, behind the travel pill */}all=null;}else m.prepareStep(R,C,S);/* stadium-join: the land's train approach ('land-outside') is paced: one step a frame until done */const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}};}
 
@@ -271,7 +273,7 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const m=mountStadium2({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
  const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
  for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});
- const cc=mountConcourse({town,paint,labels:m.labels,withBand});/* stadium-concourse: drawn only while the camera is in the ground ring */
+ const cc=mountConcourse({town,paint,labels:m.labels,withBand});ccPrep=(R,C,S)=>cc.prep(R,C,S);/* stadium-fix7: the paced prepare uploads its atlas before the ring is first seen *//* stadium-concourse: drawn only while the camera is in the ground ring */
  /* stadium-shape2 (night pictures: the pitch read dark from the air): the turf's own material (stadiumWorld.ts, the night fill patch) also
     takes its colour x the night factor x S2_TURF_NIGHT as its emissive (a uniform: same program); set only when the factor changes */
  const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;

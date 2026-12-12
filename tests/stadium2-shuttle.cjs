@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// stadium-fix7: the line-only values (plaza, stops, search) come from shuttleLine (S): stadium2Land carries only stadium2/shuttleFirst.ts now.
 // The STADIUM SHUTTLE, stage 1 (Dec 11 2026; _recovery-nov20/stadium/RAIL-STUDY-DEC11.md, SHUTTLE1-DEC11.md): the route table, the
 // footpath beside it, the crossing on the plaza axis, the "one track" audit, and (slow part, skip with QUICK=1) the switch-on island
 // built in Node with the game's own collision: the line's pieces in the west cell column only, nothing standing on the line,
@@ -60,14 +61,14 @@ const {analyse}=require('../scripts/island-connectivity-core.cjs');
  const reach=(x,z)=>{const c=a.idx(x,z);return c>=0&&!!a.reach[c];};
  ok('switch on: the park trails north-east / south-east are the footpath (curves = SHUTTLE_FOOT_N / _S), the beach leg exists, the plaza = SHUTTLE_PLAZA',()=>{
   const t=id=>W.PARK_TRAILS.find(x=>x.id===id);assert.deepEqual(t('north-east').curve,L.SHUTTLE_FOOT_N);assert.deepEqual(t('south-east').curve,L.SHUTTLE_FOOT_S);assert.ok(t('south-east-beach'));
-  assert.equal(W.STADIUM_PLAZA.minZ,L.SHUTTLE_PLAZA.minZ);assert.equal(W.STADIUM_PLAZA.maxZ,L.SHUTTLE_PLAZA.maxZ);});
+  assert.equal(W.STADIUM_PLAZA.minZ,S.SHUTTLE_PLAZA.minZ);assert.equal(W.STADIUM_PLAZA.maxZ,S.SHUTTLE_PLAZA.maxZ);});
  ok('nothing standing on the line: no collider within 1.9 m of the centre line (the bed) but the buffers; none within 3.4 m but the line\'s own kit',()=>{
   const mine=new Set(['buffer','shelter-post','bench','lamp','board-leg','gate-post','hedge']),bad=[];
-  for(const o of a.obstacles||[]){const r=Math.max(o.w,o.d)/2,h=L.shuttleNearest(o.x,o.z,3.4+r);if(!h)continue;if(h.d<.2+r&&!(h.s<1.5||h.s>L.SHUTTLE.length-1.5))bad.push(`(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(2)}x${o.d.toFixed(2)}`);}
+  for(const o of a.obstacles||[]){const r=Math.max(o.w,o.d)/2,h=S.shuttleNearest(o.x,o.z,3.4+r);if(!h)continue;if(h.d<.2+r&&!(h.s<1.5||h.s>S.SHUTTLE.length-1.5))bad.push(`(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(2)}x${o.d.toFixed(2)}`);}
   assert.deepEqual(bad.slice(0,10),[]);void mine;});
  ok('on foot from the spawn: both sides of the crossing, the plaza at the Stadium platform, each platform\'s ramp feet, the footpath end to end',()=>{const miss=[];
   for(const [x,z,n] of [[-113,-53.5,'crossing west'],[-99,-53.5,'crossing east'],[-106,-53.5,'on the crossing'],[-112.5,-82,'Stadium ramp foot N'],[-108.7,-58.6,'Stadium ramp foot S']])if(!reach(x,z))miss.push(n);
-  for(const st of L.SHUTTLE_STOPS)for(const se of [st.s0-3.5,st.s1+3.5]){const p=L.shuttleSide(Math.max(.2,Math.min(L.SHUTTLE.length-.2,se)),-2.95);if(!reach(p.x,p.z)&&!reach(p.x+1,p.z)&&!reach(p.x-1,p.z))miss.push(st.id+' ramp '+se.toFixed(0));}
+  for(const st of S.SHUTTLE_STOPS)for(const se of [st.s0-3.5,st.s1+3.5]){const p=S.shuttleSide(Math.max(.2,Math.min(S.SHUTTLE.length-.2,se)),-2.95);if(!reach(p.x,p.z)&&!reach(p.x+1,p.z)&&!reach(p.x-1,p.z))miss.push(st.id+' ramp '+se.toFixed(0));}
   for(const c of [L.SHUTTLE_FOOT_N,L.SHUTTLE_FOOT_S,L.SHUTTLE_FOOT_BEACH])for(let i=0;i<=60;i++){const p=bz(c,i/60);if(!reach(p[0],p[1]))miss.push('footpath '+p.map(v=>v.toFixed(0)).join(','));}
   const pond=W.PARK_TRAILS.find(t=>t.id==='pond').curve;for(let i=0;i<=40;i++){const p=bz(pond,i/40);if(!reach(p[0],p[1]))miss.push('pond walk '+p.map(v=>v.toFixed(0)).join(','));}
   assert.deepEqual(miss.slice(0,12),[]);});

@@ -120,12 +120,21 @@ export function s2NoFly(x:number,z:number,y:number){const F=S2_FLIGHT;if(y>F.bas
 /** stadium-shape4: where a landing asked at (x, z) over the new bowl goes: the point itself when s2WalkSurfaceAt has a surface there (the rim
  *  anywhere on its flat width, the aisle, a registered row); otherwise (the pitch, the pitch-side walk, the rows, covered spans, the rim's
  *  stair shafts / screen / mast bases) the NEAREST point that has one (rings of 1 m, 32 directions). null = not over the bowl. */
-export function s2LandAt(x:number,z:number):{x:number;z:number}|null{if(!inS2Bowl(x,z,0))return null;
- {const r=s2StandsLandAt(x,z);if(r)return r;}/* stadium-stands: over a seat row: that row's middle (the walker's whole footprint on one row) */
- if(s2WalkSurfaceAt(x,z))return {x,z};
- for(let r=1;r<=100;r+=1)for(let k=0;k<32;k++){const a=k/32*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(inS2Bowl(px,pz,0)&&s2WalkSurfaceAt(px,pz))return {x:px,z:pz};}
+export function s2LandAt(x:number,z:number,ok?:(x:number,z:number)=>boolean):{x:number;z:number}|null{if(!inS2Bowl(x,z,0))return null;
+ /* stadium-fix7 (owner Dec 11, three times: "land on top of the stadium and not place me inside"): every answer is a spot the walker can
+    really stand on: a row point is snapped to its row's middle (s2StandsLandAt), and Town's own landing test (`ok` = rooftop.canLand from
+    the sky) must pass. The ring search used to hand back raw row-edge points; Town's canLand refused them and fell back to the island's
+    findLanding, which put the flyer on the PITCH. */
+ const at=(px:number,pz:number)=>{if(!inS2Bowl(px,pz,0))return null;const r=s2StandsLandAt(px,pz);/* stadium-stands: over a seat row: that row's middle */
+  const q=r??(s2WalkSurfaceAt(px,pz)?{x:px,z:pz}:null);return q&&(!ok||ok(q.x,q.z))?q:null;};
+ {const q=at(x,z);if(q)return q;}
+ for(let r=1;r<=100;r+=1)for(let k=0;k<32;k++){const a=k/32*Math.PI*2,q=at(x+Math.cos(a)*r,z+Math.sin(a)*r);if(q)return q;}
  return null;}
+/** stadium-fix7: may a flyer touch down at (x, z)? null = not over the bowl (the island's rules); inside it only where s2WalkSurfaceAt has a
+ *  surface (the rim, the upper aisle, a seat row): never the pitch, the pitch-side walk, a stair shaft or a covered span. rooftopTravel.canLand
+ *  reads it for every landing from the sky (the parachute, a fall, findLanding's search), so no path can put a flyer on the pitch. */
+export function s2SkyOk(x:number,z:number):boolean|null{return inS2Bowl(x,z,0)?!!s2WalkSurfaceAt(x,z):null;}
 let installed=false;
 /** world.ts calls this when the new bowl is mounted: the bumps, the ceiling and the lift envelope go live together. */
-export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling,noFly:s2NoFly,landAt:s2LandAt});
+export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling,noFly:s2NoFly,landAt:s2LandAt,skyOk:s2SkyOk});
  const F=S2_FLIGHT,m=F.ramp+5;addFlightTall({minX:STADIUM.x-F.ew.wall-m,maxX:STADIUM.x+F.ew.wall+m,minZ:STADIUM.z-F.ns.wall-m,maxZ:STADIUM.z+F.ns.wall+m,need:s2FlightNeed});}

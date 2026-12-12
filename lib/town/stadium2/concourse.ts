@@ -202,7 +202,7 @@ function paintLesson(g:Ctx,k:number){const [x,y,w,h]=lessonRect(k),id=LESSON_IDS
  lines.slice(0,2).forEach((l,i)=>fitText(g,l,x+w/2,y+ph+30+(lines.length>1?i*24-4:6),w-20,22));
  g.fillStyle='#2f6fb5';g.font=FONT(13,800);g.fillText('FIND ITS BALL ON THE ISLAND',x+w/2,y+h-10);}
 
-export type ConcourseMount={/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
+export type ConcourseMount={/** stadium-fix7: upload the sign atlas + link its program ahead of first sight (the paced stadium prepare; true = done) */prep(R:T.WebGLRenderer,C:T.Camera,S:T.Scene):boolean;/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
 /** The ring state the shops' fronts read (storeFronts.ts extraOn: the kiosk windows draw only with the rest of the ring). */
 export const CC={on:false};
 export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:HTMLImageElement|null)=>void)=>void}):ConcourseMount{
@@ -224,7 +224,10 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
    const release=()=>{const t=tex;if(!t)return;const prev=t.onUpdate;t.onUpdate=()=>{prev?.call(t);t.onUpdate=null as unknown as ()=>void;requestAnimationFrame(()=>{cv.width=cv.height=1;});};};
    if(bandDone)release();else o.withBand(()=>release());};
   raf=requestAnimationFrame(tick);};
+ let prepped=false;
  const api:ConcourseMount={off:false,meshes,
+  prep(R,C,S){if(prepped)return true;if(!tex||!atlasMesh)return false;const a=atlasMesh.visible,b=paintMesh.visible;atlasMesh.visible=paintMesh.visible=true;
+   try{R.initTexture(tex);R.compile(atlasMesh,C,S);R.compile(paintMesh,C,S);}catch{/* a missed warm only */}atlasMesh.visible=a;paintMesh.visible=b;prepped=true;return true;},
   update(cx,cy,cz){if(gone)return;if(!started&&Math.hypot(cx-P.centre.x,cz-P.centre.z)<160)startAtlas();
    const on=!api.off&&cy<P.baseY+6.9&&inS2Bowl(cx,cz,-1.5)&&ringAt(cx,cz).d>LBk-3;
    if(on!==CC.on){CC.on=on;paintMesh.visible=on;if(atlasMesh)atlasMesh.visible=on;}},
