@@ -28,7 +28,7 @@ import type {FramePoint} from '../goalCollisions';
 type Surface=(x:number,z:number,from?:number,deckFrom?:number)=>number;
 /** Town's ball environment (walkBall.ts Environment): the three slots this module stands in for while the ball is at the bowl. */
 export type S2BallEnv={floor:(x:number,z:number)=>number;blocked:(x:number,z:number,y:number)=>boolean;bound?:(from:FramePoint,to:FramePoint)=>BoundHit|null};
-export type S2BallState={x:number;y:number;z:number;mode:string};
+export type S2BallState={x:number;y:number;z:number;vx:number;vz:number;mode:string};
 /** = walkBall ISLAND_SHOT.radius (pinned by tests/stadium2-ball.cjs). */
 export const S2_BALL_R=.2;
 /** rooftopTravel CANOPY_STEP: the walker's surface counts a canopy as a floor from this far under it. */
@@ -41,7 +41,7 @@ const UP=.1,REACH=.8;
 const LOW=1.5;
 
 let floor0:S2BallEnv['floor']=()=>0,blocked0:S2BallEnv['blocked']=()=>false,bound0:S2BallEnv['bound']=undefined;
-let ball:S2BallState={x:0,y:0,z:0,mode:''},surf:Surface=()=>0,flag={g:0},lastB=-Infinity;
+let ball:S2BallState={x:0,y:0,z:0,vx:0,vz:0,mode:''},surf:Surface=()=>0,flag={g:0},lastB=-Infinity;
 /** The stands field for the ball: the highest lower / upper row (or step) at or within STEP over `from` (world), 0 = none. */
 function standsF(x:number,z:number,from=-Infinity){const P=s2Params(),B=P.baseY,lf=from-B,cut=P.concourse.top+1.5;let best=0;
  const lo=standAt(x,z,Math.min(lf,cut-.1));if(lo&&lo.in&&lo.h>0&&lo.h<=lf+STEP)best=lo.h;
@@ -69,7 +69,10 @@ export function s2BallStep(x:number,z:number,y:number,px:number,pz:number,surfac
  if(f>B+1||b-B>LOW&&!S2RT.flight?.ceilingAt?.(x,b,z))return 2;/* over a raised floor, or in the open air over the rows / pitch */
  return 0;}
 function floorW(x:number,z:number){if(!inS2Bowl(x,z,0))return floor0(x,z);const b=ball.y-S2_BALL_R,h=Math.max(b,lastB);lastB=b;return s2BallFloorAt(x,z,h);}
-function blockedW(x:number,z:number,y:number){const k=s2BallStep(x,z,y,ball.x,ball.z);if(k===1)return true;flag.g=k===2?1:0;const v=blocked0(x,z,y);flag.g=0;return v;}
+/** A wall step of a free ball into the structure is soaked up like the sweep's (walkBall then reverses that axis at its wallBounce:
+ *  0.45 x 0.78 = 0.35, the riser's restitution), never a 78 % rebound out of the stands. */
+const SOAK=.45;
+function blockedW(x:number,z:number,y:number){const k=s2BallStep(x,z,y,ball.x,ball.z);if(k===1){if(ball.mode==='shot'){if(z===ball.z)ball.vx*=SOAK;else if(x===ball.x)ball.vz*=SOAK;}return true;}flag.g=k===2?1:0;const v=blocked0(x,z,y);flag.g=0;return v;}
 const HIT:BoundHit={x:0,y:0,z:0,nx:0,ny:-1,nz:0,e:.35};
 /** The free ball's sweep (walkBall calls it before its own wall / floor steps): a step INTO built structure is a hit with a low
  *  restitution (a seat row's riser, a slab's edge: they soak up the ball, as the island's walls do not): from below = the ceiling

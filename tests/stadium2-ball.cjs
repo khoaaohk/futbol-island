@@ -117,7 +117,7 @@ ok('the live-match rule = the old stadium\'s (its kept pitch-side boards; no oth
 ok('away from the bowl, or with the ball at the feet, the hook leaves Town\'s environment untouched (nothing runs)',()=>{const e=townEnv(),f0=e.floor,b0=e.blocked;LAND.S2RT.ball(e,{x:-130,y:4.4,z:-53},surface,flag);
  assert.equal(e.floor,f0);assert.equal(e.blocked,b0);assert.equal(e.bound,undefined);
  const e2=townEnv(),g0=e2.floor;LAND.S2RT.ball(e2,{x:C.x+50,y:B+20,z:C.z,mode:'attached'},surface,flag);assert.equal(e2.floor,g0,'at the feet (dribbling) the walker\'s own height serves');
- const e3=townEnv(),h0=e3.floor;LAND.S2RT.ball(e3,{x:C.x+50,y:B+20,z:C.z,mode:'shot'},surface,flag);assert.notEqual(e3.floor,h0,'a free ball at the bowl: the hook stands in');assert.equal(typeof e3.bound,'function');});
+ const e3=townEnv(),h0=e3.floor;LAND.S2RT.ball(e3,{x:C.x+50,y:B+20,z:C.z,vx:0,vz:0,mode:'shot'},surface,flag);assert.notEqual(e3.floor,h0,'a free ball at the bowl: the hook stands in');assert.equal(typeof e3.bound,'function');});
 ok('cost: the ball floor query (us / query) on a row / the rim vs the island floor on plain ground',()=>{const t=(fn,N=20000)=>{for(let i=0;i<500;i++)fn(i);const t0=performance.now();for(let i=0;i<N;i++)fn(i);return (performance.now()-t0)*1000/N;};
  const row=at(east,east.inner+5.5,10),rim=at(east,D.upperBack+3,10),ground=at(east,east.wall+10,10);
  const uRow=t(i=>BS.s2BallFloorAt(row.x+(i%7)*.01,row.z,B+L.lowerRowTop(5),surface)),uRim=t(i=>BS.s2BallFloorAt(rim.x+(i%7)*.01,rim.z,rimY,surface)),uUp=t(i=>BS.s2BallFloorAt(row.x+12+(i%7)*.01,row.z,B+20,surface));
