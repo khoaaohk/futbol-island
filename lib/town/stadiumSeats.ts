@@ -108,7 +108,12 @@ export function seatCount(){let n=0;for(const s of STANDS){const {seats}=standSp
  *  (not this reach) keep the concourse back and the pitch ring from offering one. */
 export const SIT_REACH=2.1;
 /** The nearest free seat for a player at (x, z) standing at `height` (a row or an aisle tread beside it), or null. */
+/** stadium-merge2 / stadium-skybox: the new bowl's hub (set by its lazy chunk on stadium2Land S2RT.hub; undefined with the switch off). Read inline: no runtime import. */
+export const s2Hub=()=>{const L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land;return L&&L.S2RT.hub;};
 export function nearestSeat(x:number,z:number,height:number,occupied?:ReadonlySet<string>,reach=SIT_REACH):Seat|null{
+ /* stadium-skybox (lag_stadium2): the new bowl's only seats are the east skybox's VIP armchairs (stadium2/skybox.ts s2SkyboxSeat, via the hub):
+    the Sit prompt and a friend's seated pose both meet them; null until the bowl is mounted (fail closed) */
+ if(STADIUM2){const h=s2Hub() as {seat:typeof nearestSeat}|null|undefined;return h?h.seat(x,z,height,occupied,reach):null;}
  let best:Seat|null=null,bestD=reach;
  for(const s of STANDS){const {d,a}=standLocal(s,x,z);if(d<s.inner-.5||d>s.inner+ROWS*ROW_DEPTH+.5||a<s.from-reach||a>s.to+reach)continue;
   const i=Math.max(0,Math.min(ROWS-1,Math.floor((d-s.inner)/ROW_DEPTH))),h=rowHeight(i);
@@ -128,7 +133,7 @@ export function nearestSeat(x:number,z:number,height:number,occupied?:ReadonlySe
  *  bottom of the narrow screen (40° vertical FOV). */
 export const SEAT_VIEW={back:2.4,up:2.5,raisedBack:3.6,raisedUp:5.5,lookY:.4,raisedLookY:-2} as const;
 export function seatView(seat:Seat,raised=false){
- const s=STANDS.find(q=>q.id===seat.stand)!,{a}=standLocal(s,seat.x,seat.z),dIn=standLocal(s,seat.x,seat.z).d;
+ const s=STANDS.find(q=>q.id===seat.stand)!,{a,d:dIn}=standLocal(s,seat.x,seat.z);
  const cam=standWorld(s,dIn+(raised?SEAT_VIEW.raisedBack:SEAT_VIEW.back),a),look=standWorld(s,0,a*.45);
  return {x:cam.x,y:seat.y+(raised?SEAT_VIEW.raisedUp:SEAT_VIEW.up),z:cam.z,lx:look.x,ly:raised?SEAT_VIEW.raisedLookY:SEAT_VIEW.lookY,lz:look.z};
 }
@@ -171,15 +176,17 @@ export type SitPhase='standing'|'sitting'|'seated'|'rising';
 export const SIT_TIME=.45,STAND_PUSH=.35;
 export type SitMachine={phase:SitPhase;seat:Seat|null;blend:number};
 export const createSitMachine=():SitMachine=>({phase:'standing',seat:null,blend:0});
-export function sitDown(m:SitMachine,seat:Seat,reduced:boolean){if(m.phase==='seated'||m.phase==='sitting')return false;m.seat=seat;m.phase=reduced?'seated':'sitting';if(reduced)m.blend=1;return true;}
+/** Sitting down or seated (the machine holds the player). */
+export const sitHeld=(m:SitMachine)=>m.phase==='sitting'||m.phase==='seated';
+export function sitDown(m:SitMachine,seat:Seat,reduced:boolean){if(sitHeld(m))return false;m.seat=seat;m.phase=reduced?'seated':'sitting';if(reduced)m.blend=1;return true;}
 export function standUp(m:SitMachine,reduced:boolean){if(m.phase==='standing'||m.phase==='rising')return false;m.phase=reduced?'standing':'rising';if(reduced){m.blend=0;m.seat=null;}return true;}
 /** One tick. push: stick / keys magnitude; walk: on foot (any ride, flight or teleport gets up); away: the player is no longer at
  *  the seat (moved by something else). Returns true while the player is held in the seat. */
 export function stepSit(m:SitMachine,dt:number,o:{push:number;walk:boolean;away:boolean;reduced:boolean}){
- if((m.phase==='sitting'||m.phase==='seated')&&(o.push>STAND_PUSH||!o.walk||o.away))standUp(m,o.reduced);
+ if(sitHeld(m)&&(o.push>STAND_PUSH||!o.walk||o.away))standUp(m,o.reduced);
  if(m.phase==='sitting'){m.blend=o.reduced?1:Math.min(1,m.blend+dt/SIT_TIME);if(m.blend>=1)m.phase='seated';}
  else if(m.phase==='rising'){m.blend=o.reduced?0:Math.max(0,m.blend-dt/SIT_TIME);if(m.blend<=0){m.phase='standing';m.seat=null;}}
- return m.phase==='sitting'||m.phase==='seated';
+ return sitHeld(m);
 }
 
 // ---- Gate and sponsor layout -----------------------------------------------------------------------------------------------------
@@ -215,10 +222,8 @@ export function plazaFlagPoles(){const P=STADIUM_PLAZA,pcz=(P.minZ+P.maxZ)/2,out
  for(const side of [-1,1])for(const x of PLAZA_FLAG_X)out.push({x,z:pcz+side*(P.maxZ-P.minZ)/2+side*.8});return out;}
 export function stadiumSponsorLayout(plazaFlags:readonly {x:number;z:number}[]=plazaFlagPoles()):SponsorLayout{
  const boards:SponsorQuad[]=[],H=.92,y=H/2,E=Math.PI/2;
- for(let i=0;i<4;i++)boards.push({x:-35.5,y,z:-37.5+i*25,w:22,h:H,yaw:E});
- for(let i=0;i<4;i++)boards.push({x:-22.5+i*15,y,z:54,w:14,h:H,yaw:Math.PI});
- for(let i=0;i<4;i++)boards.push({x:35.5,y,z:37.5-i*25,w:22,h:H,yaw:-E});
- for(let i=0;i<4;i++)boards.push({x:22.5-i*15,y,z:-54,w:14,h:H,yaw:0});
+ // the four sides' rows of 4 (west, south, east, north; same boards, same order): x0, z0, step along x, step along z, width, yaw
+ for(const [x0,z0,sx,sz,w,yaw] of [[-35.5,-37.5,0,25,22,E],[-22.5,54,15,0,14,Math.PI],[35.5,37.5,0,-25,22,-E],[22.5,-54,-15,0,14,0]])for(let i=0;i<4;i++)boards.push({x:x0+i*sx,y,z:z0+i*sz,w,h:H,yaw});
  const fy=FASCIA.y-B,fx=ROOF.back+FRAME_PROUD+FASCIA_PROUD;
  return {
   boards,

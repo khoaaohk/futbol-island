@@ -2,6 +2,7 @@
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
 import {s2CornerParts,s2CornerColliders} from './corners';
+import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow} from './skybox';
 import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,type S2Side,type WBox,type SideId} from './layout';
 
 /** Which mesh a piece joins (stadiumView, F1): 'outer' (the shell seen from outside: outer blocks, perimeter, gates, facade, store fronts,
@@ -132,7 +133,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   // UPPER DECK (tall): one box per row from the soffit, a parapet along its front; crowd cards (near only)
   for(let i=0;i<P.upper.rows;i++){const d0=D.upperFront+i*P.upper.rowDepth,d1=d0+P.upper.rowDepth;
    /* stadium-decks: on a deck side the two front rows are the cross aisle (deckParts) and the vomitories' slots are cut out of the rows over their stairs */
-   const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?[...F.voms.filter(v=>d0<v.foot-1e-6).map(v=>[v.a0,v.a1] as const),...(RS&&d1<=RS.slotEnd+1e-6?[[RS.a0,RS.a1] as const]:[])]:[];/* stadium-shape2: + the rim stair's slot (rows 3-7) */
+   const aisleRow=!!F&&d1<=F.aisleBack+1e-6,slots=F?[...F.voms.filter(v=>d0<v.foot-1e-6).map(v=>[v.a0,v.a1] as const),...(RS&&d1<=RS.slotEnd+1e-6?[[RS.a0,RS.a1] as const]:[]),...(s2SkyboxRow(s,d1)?s2SkyboxCut(s):[])/* stadium-skybox: rows 3-7 over the terrace */]:[];/* stadium-shape2: + the rim stair's slot (rows 3-7) */
    const firstRow=!!F&&d0<F.aisleBack+1e-6;
    if(!aisleRow)for(const [a0,a1] of spans(-s.span,s.span,slots)){row(s,T,SEAT[i%2],d0,d1,a0,a1,P.upper.soffit,firstRow?F!.aisleH:upperRowTop(i-1),upperRowTop(i));if(slots.length)sq(s,T,CONCRETE_D,[[d0,a0,P.upper.soffit],[d1,a0,P.upper.soffit],[d1,a1,P.upper.soffit],[d0,a1,P.upper.soffit]],[0,0,-1]);else soff0=Math.min(soff0,d0);}
    for(let a=-s.span+.6;a<s.span-.3;a+=1.2){if(hash(++seq)>.42||aisleRow||slots.some(([a0,a1])=>a>a0-.4&&a<a1+.4))continue;const p=s2World(s,d0+.45,a,upperRowTop(i));
@@ -174,7 +175,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   flat(f.frame,FRAME,0);
   for(const p of f.partners){flat({...p,w:p.w+.5,h:p.h+.5},FRAME,0);flat(p,PARTNER,.06);
    labels.push({kind:'label',text:p.label,x:p.x+s.out*.16,y:p.y,z:p.z,w:p.w*.7,h:p.w*.7/8,yaw:f.yaw});}}
- parts.push(...s2DeckParts());
+ parts.push(...s2DeckParts(),...s2SkyboxParts()/* stadium-skybox (own budget) */);
  {const c=s2CornerParts();parts.push(...c.parts);labels.push(...c.labels);}// stadium-shape: the four corner stands
  // stadium-shape: the big screen stands on the south stand's rim (stadiumSeats.ts SCREEN with the switch on): two legs + a back brace
  {const s=P.sides.find(q=>q.id==='south')!,sc=S2_SCREEN,legTop=P.outer.top+sc.lift+.4;for(const a of [-sc.legs,sc.legs]){box('outer',worldBox(s,sc.d-.3,sc.d+.3,a-.3,a+.3,P.outer.top,legTop),FRAME,false,'screen-leg');}

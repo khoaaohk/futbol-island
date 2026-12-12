@@ -33,6 +33,7 @@ import {setLastSpotGuard} from '../lastSpot';
 import {installStadium2Flight} from './flight';
 import {STADIUM_NIGHT} from '../stadiumNight';
 import {parkStadium2Cast} from './cast';
+import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';
@@ -206,7 +207,7 @@ export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{con
 export const S2_PREP_RADIUS=300;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
  if(typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount()};// headless probes (switch on only)
- return {view:m.view,prepAsk:(why:string)=>{all=why;},
+ return {view:m.view,/* stadium-skybox: the VIP armchairs = the sit system's seats with the switch on (stadiumSeats.ts nearestSeat) */seat:s2SkyboxSeat,prepAsk:(why:string)=>{all=why;},
   prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>{const cx=S2_STADIUM.x,cz=S2_STADIUM.z;/* stadium-merge2: the centre is ours (Town passes none: first-frame JS) */const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
    if(!all&&Math.hypot(px-cx,pz-cz)>=S2_PREP_RADIUS)return;const why=all??'near',R=r as T.WebGLRenderer,C=c as T.Camera,S=sc as T.Scene;
    if(all==='map'){while(!m.prepareStep(R,C,S)){/* all now, behind the travel pill */}all=null;}else m.prepareStep(R,C,S);/* stadium-join: the land's train approach ('land-outside') is paced: one step a frame until done */const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}};}

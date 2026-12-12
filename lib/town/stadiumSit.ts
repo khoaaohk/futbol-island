@@ -11,13 +11,13 @@ import {STADIUM_BASE} from './westElevation';
 import * as T from 'three';
 import {npcSeatPose} from '../graphics/npcSeatPose';
 import type {TrickPose} from '../graphics/trickPose';
-import {STADIUM} from './westParkLayout';
+import {STADIUM,STADIUM2} from './westParkLayout';
 import {createStadiumCrowd,CROWD_RADIUS,STADPRE_SLICE_MS} from './stadiumCrowd';
 import {lagOn} from '../lagSwitches';
 /** stadium-merge2: the new bowl's view (set by the lazy chunk on stadium2Land S2RT.hub; undefined with the switch off). Read inline: no runtime import. */
-const stadium2View=()=>{const L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land,h=L&&L.S2RT.hub;return h&&h.view();};
+const stadium2View=()=>{const h=s2Hub();return h&&h.view();};
 import {beacon} from '../loadBeacon';
-import {createSitMachine,inGate,nearestSeat,seatView,followLook,portraitLook,PORTRAIT_FOV,sitDown,standUp,stepSit,stadiumSponsorLayout,GATE_ARCH_X,FOLLOW_RATE,type Seat} from './stadiumSeats';
+import {createSitMachine,inGate,nearestSeat,seatView,followLook,portraitLook,PORTRAIT_FOV,sitDown,standUp,stepSit,stadiumSponsorLayout,GATE_ARCH_X,FOLLOW_RATE,s2Hub,sitHeld,type Seat} from './stadiumSeats';
 import {createStadiumFeed} from './stadiumFeed';
 import {stepStadiumMood} from './stadiumMood';
 import {createStadiumScreen,screenMinute,stadiumBarText,type ScreenScore} from './stadiumScreen';
@@ -84,7 +84,7 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
  const ball={x:0,z:0},look={x:0,y:0,z:0},want={x:0,y:0,z:0},me={x:0,z:0,h:0};let fovSaved=0;
  const crowd=createStadiumCrowd(ports.parent,!!ports.phone,stadPre),feed=createStadiumFeed(ports.parent,{phone:!!ports.phone,colours:{home:BIB_COLOURS.stadium.home,away:BIB_COLOURS.stadium.away}});let goals=-1,lastMs=-1,exhibition=true,barShown='',ambience=0;
  const cam=new T.PerspectiveCamera(),/* a camera: lookAt aims its -Z (an Object3D's would aim +Z, away from the pitch) */ camQ=new T.Quaternion(),camP=new T.Vector3(),v=new T.Vector3();
- const held=()=>m.phase==='sitting'||m.phase==='seated';
+ const held=()=>sitHeld(m);
  return {
   get seated(){return held();},get phase(){return m.phase;},get seat(){return m.seat;},
   /** The seated pose (blended in and out with the camera), or undefined when standing. */
@@ -95,14 +95,16 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
   /** Each frame (next to the ladder's prompt): what the prompt offers (null = nothing), the sponsor load and the gate count. canSit: on foot, on the ground,
    *  not falling, no menu. */
   want(x:number,z:number,height:number,canSit:boolean):{key:string;distance:number}|null{
-   dc=Math.hypot(x-STADIUM.x,z-STADIUM.z);me.x=x;me.z=z;me.h=height;
+   me.x=x;me.z=z;me.h=height;
+   // stadium-skybox (lag_stadium2): only the skybox's armchairs (nearestSeat); no sponsor ring, gate count or hot HUD (dc stays far)
+   if(!STADIUM2){dc=Math.hypot(x-STADIUM.x,z-STADIUM.z);
    if(stadPre){const tn=performance.now();let closing=0;if(Number.isFinite(lastPX)){const dts=(tn-lastPT)/1000;if(dts>0&&dts<.5)closing=Math.max(0,(Math.hypot(lastPX-STADIUM.x,lastPZ-STADIUM.z)-dc)/dts);}lastPX=x;lastPZ=z;lastPT=tn;
     preWanted=dc<Math.max(CROWD_RADIUS,SPONSOR_LOAD_RADIUS)||tn-preAskedAt<STADPRE_ASK_MS||closing>0&&dc-closing*STADPRE_LEAD_S<CROWD_RADIUS;}
    if(!sponsorAsked&&(dc<SPONSOR_LOAD_RADIUS||stadPre&&preWanted)&&sponsorRetry.ready()){sponsorAsked=true;
     ensureStadiumSponsors(ports.parent,stadiumSponsorLayout()).then(s=>{if(stadPre){s.group.visible=false;ringGroup=s.group;ringMat=s.material;}s.group.position.set(STADIUM.x,STADIUM_BASE-.045,STADIUM.z);sponsors=s;screenSponsor=!live;s.setScreenSponsor(screenSponsor);ports.wake();}).catch(()=>{sponsorAsked=false;sponsorRetry.fail();});}
-   const gate=inGate(x,z);if(gate&&wasOutside)countStadiumVisit();if(gate)wasOutside=false;else if(x>GATE_ARCH_X||dc>140)wasOutside=true;
+   const gate=inGate(x,z);if(gate&&wasOutside)countStadiumVisit();if(gate)wasOutside=false;else if(x>GATE_ARCH_X||dc>140)wasOutside=true;}
    if(held())return {key:SIT_KEY,distance:0};
-   near=canSit&&dc<110&&height>.2?nearestSeat(x,z,height,remoteSeatsTaken()):null;// phase 5: never a seat another player sits in
+   near=canSit&&(STADIUM2||dc<110)&&height>.2?nearestSeat(x,z,height,remoteSeatsTaken()):null;// phase 5: never a seat another player sits in
    return near?{key:SIT_KEY,distance:Math.hypot(near.x-x,near.z-z)}:null;
   },
   /** The prompt pressed: sit on the offered seat (returns it: Town moves the player there) or stand up (returns null). */
