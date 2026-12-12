@@ -36,14 +36,15 @@ for(const p of all){const n0=tris.length;
  else if(p.kind==='mesh'){const q=p.pos;for(let i=0;i+8<q.length;i+=9)addTri([q[i],q[i+1],q[i+2]],[q[i+3],q[i+4],q[i+5]],[q[i+6],q[i+7],q[i+8]]);}
  else if(p.kind==='beam'){const dx=p.b[0]-p.a[0],dz=p.b[2]-p.a[2],len=Math.hypot(dx,p.b[1]-p.a[1],dz);boxTris((p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2,(p.a[2]+p.b[2])/2,len/2,p.t/2,p.t/2,dx/(Math.hypot(dx,dz)||1),-dz/(Math.hypot(dx,dz)||1));}
  else if(p.kind==='card'){const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),hw=p.w/2,hh=p.h/2,v=(lx,ly)=>[p.x+lx*cs,p.y+ly,p.z-lx*sn];addTri(v(-hw,-hh),v(hw,-hh),v(hw,hh));addTri(v(-hw,-hh),v(hw,hh),v(-hw,hh));}
- groupTris[p.group]=(groupTris[p.group]||0)+tris.length-n0;}
+ groupTris[p.group]=(groupTris[p.group]||0)+tris.length-n0;
+ for(let i=n0;i<tris.length;i++)tris[i].out=(p.group==='outer'&&!(process.env.S2_LEGACY_CORNER&&p.id==='corner'))||(p.group!=='inner'&&p.group!=='outer'&&!p.far);/* S2_LEGACY_CORNER=1: the corner shell as before fix14 ('inner'): this pass must fail *//* stadium-fix14: drawn from OUTSIDE (mount.ts: 'outer' always, a side's near part; 'inner' only in / air / at a gate) */}
 // a 2-D grid (2 m) over the bowl for the ray walk
 const G=2,gx0=C0.x-130,gz0=C0.z-130,GN=130,grid=new Map();
 tris.forEach((t,i)=>{for(let gx=Math.floor((t.x0-gx0)/G);gx<=Math.floor((t.x1-gx0)/G);gx++)for(let gz=Math.floor((t.z0-gz0)/G);gz<=Math.floor((t.z1-gz0)/G);gz++){const k=gx*1000+gz;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(i);}});
 const stamp=new Int32Array(tris.length);let ray=0;
 /** first front face along o + t d (t <= tmax): t, or Infinity. The ground (y = B) counts as a hit. */
-function cast(o,d,tmax){ray++;let best=d[1]<0?(B+.0-o[1])/d[1]:Infinity;if(best<0)best=Infinity;const lim=Math.min(tmax,best);
- const step=G/2;for(let t=0;t<=lim+step;t+=step){const x=o[0]+d[0]*t,z=o[2]+d[2]*t,k=Math.floor((x-gx0)/G)*1000+Math.floor((z-gz0)/G),l=grid.get(k);if(l)for(const i of l){if(stamp[i]===ray)continue;stamp[i]=ray;const T=tris[i];
+function cast(o,d,tmax,outOnly=false){ray++;let best=d[1]<0?(B+.0-o[1])/d[1]:Infinity;if(best<0)best=Infinity;const lim=Math.min(tmax,best);
+ const step=G/2;for(let t=0;t<=lim+step;t+=step){const x=o[0]+d[0]*t,z=o[2]+d[2]*t,k=Math.floor((x-gx0)/G)*1000+Math.floor((z-gz0)/G),l=grid.get(k);if(l)for(const i of l){if(stamp[i]===ray)continue;stamp[i]=ray;const T=tris[i];if(outOnly&&!T.out)continue;
    if(T.n[0]*d[0]+T.n[1]*d[1]+T.n[2]*d[2]>=0)continue;// back face: not drawn
    const p=[d[1]*T.e2[2]-d[2]*T.e2[1],d[2]*T.e2[0]-d[0]*T.e2[2],d[0]*T.e2[1]-d[1]*T.e2[0]],det=T.e1[0]*p[0]+T.e1[1]*p[1]+T.e1[2]*p[2];if(Math.abs(det)<1e-12)continue;
    const s=[o[0]-T.a[0],o[1]-T.a[1],o[2]-T.a[2]],u=(s[0]*p[0]+s[1]*p[1]+s[2]*p[2])/det;if(u<0||u>1)continue;const q=[s[1]*T.e1[2]-s[2]*T.e1[1],s[2]*T.e1[0]-s[0]*T.e1[2],s[0]*T.e1[1]-s[1]*T.e1[0]],v=(d[0]*q[0]+d[1]*q[1]+d[2]*q[2])/det;if(v<0||u+v>1)continue;
@@ -168,4 +169,20 @@ const KNOWN=3;assert.ok(fails.length<=KNOWN,`no see-through from any walkable po
     for(const {id,b} of boxes){if(OC.s2SideDrops(x,py,z,c[0],c[1],c[2],b,{...o,legacy:true})){legacy++;legacySpots.add(x+','+z);}if(OC.s2SideDrops(x,py,z,c[0],c[1],c[2],b,o)){now++;if(nowList.length<5)nowList.push(id+' @'+x+','+z+' h'+h);}}}}}
  console.log(`     outside pass: ${spots} player/camera spots; side drops now ${now}; the legacy rule dropped a side at ${legacy} (${legacySpots.size} player spots)`);
  assert.equal(now,0,'outside the outer wall no side drops: '+nowList.join(' | '));}
+// stadium-fix14 H (the drawn-shell ray pass): fix13's pass checked only the drop-out rule; the owner's see-through corner came from the
+// corner's outside being in 'inner' (drawn only inside / air / at a gate). From cameras OUTSIDE the outer wall (5 / 15 / 40 m out round the
+// whole bowl, 2 / 10 / 20 m up: under the rim) rays toward points inside (pitch, rows, ring: 1..12 m up) must hit a face DRAWN FROM OUTSIDE
+// before the target, unless they enter through a declared outer opening (a gate / entrance mouth: within its half width + 1 m, under 8 m).
+{const G2=L.s2Gates(),fx=P.footprint.halfX,fz=P.footprint.halfZ;let n=0,leak=0;const ex=[];
+ const viaGate=(o,d,t1)=>{for(let t=0;t<t1;t+=.5){const x=o[0]+d[0]*t,z=o[2]+d[2]*t;if(L.inS2Bowl(x,z,0)){const y=o[1]+d[1]*t;return y<B+8&&G2.some(g=>Math.hypot(x-g.x,z-g.z)<g.width/2+1);}}return false;};
+ const tg=[];for(let a=-1;a<=1;a+=.25)for(let b=-1;b<=1;b+=.25)if(L.inS2Bowl(C0.x+a*(fx-12),C0.z+b*(fz-12),6))for(const h of [1,6,12])tg.push([C0.x+a*(fx-12),B+h,C0.z+b*(fz-12)]);/* inside, 6 m in from the outer wall */
+ for(const off of [5,15,40])for(let k=0;k<96;k++){const ang=k/96*2*Math.PI,ca=Math.cos(ang),sa=Math.sin(ang);let r=0;while(L.inS2Bowl(C0.x+ca*r,C0.z+sa*r,-off))r+=1;
+  for(const h of [2,10,20]){const o=[C0.x+ca*r,B+h,C0.z+sa*r];for(const t of tg){const d=[t[0]-o[0],t[1]-o[1],t[2]-o[2]],l=Math.hypot(...d);d[0]/=l;d[1]/=l;d[2]/=l;n++;
+   const open=(dx,dz)=>{const e=[t[0]+dx-o[0],t[1]-o[1],t[2]+dz-o[2]],m=Math.hypot(...e);e[0]/=m;e[1]/=m;e[2]/=m;return cast(o,e,m-.3,true)===Infinity&&!viaGate(o,e,m);};
+   /* a leak = the ray AND two neighbours 7 cm either side get through (a ray exactly along a seam between two faces of one wall is a float graze, not a hole: 46 such of ~200k) */
+   if(open(0,0)&&open(.07,.05)&&open(-.06,-.07)){leak++;if(ex.length<6)ex.push(`cam ${o.map(v=>v.toFixed(0))} -> ${t.map(v=>v.toFixed(0))}`);}}}}
+ console.log(`     drawn-shell rays from outside: ${n}; reach the inside with nothing drawn and no gate ${leak}${process.env.S2_LEGACY_CORNER?' (legacy corner grouping)':''}`);
+ /* KNOWN 25 (fix14): rays through the shell's facet / side-end seams at (+-82.4,-55.8), (+-37.7,+-102.4), (+-64,+-93.4) (local): they also pass with
+    EVERY face counted (4) or hit only interior pieces: a seam in the wall itself, not grouping; the legacy corner grouping leaks 25,298 */
+ assert.ok(leak<=25,'outside rays see into the bowl through an undrawn shell ('+leak+' > known 25): '+ex.join(' | '));}
 console.log('ok   stadium2-solid');
