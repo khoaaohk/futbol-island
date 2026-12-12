@@ -38,6 +38,8 @@ ok('geometry + own budget: <= '+K.budget.tris+' triangles, +0 draws (the bowl\'s
  assert.equal(inside,0,'row faces left inside the terrace');});
 
 const seats=SK.s2SkyboxSeats();
+/* stadium-stands: the walkable stands (the field the game installs at mount) join the walker, as in the game */
+const SWF=load(path.join(base,'lib/town/stadium2/standsWalk.ts'));LAND.S2RT.walk=SWF.S2_STANDS_WALK;
 const travel=RT.createRooftopTravel(WORLD.roofs,WORLD.obs,{x:P.centre.x,z:P.centre.z},WORLD.props,()=>0,[],WORLD.canopies);
 const railHit=(x,z,h,list=WORLD.props)=>list.find(q=>h>=q.floor-.2&&h<q.top&&S.insideObstacle(x,z,q,R-.02));
 ok('seat table: '+K.rows.length*K.groups*K.perGroup+' armchairs, unique ids, inside the terrace, facing the pitch, each on the floor with a free stand-up spot',()=>{
@@ -82,7 +84,8 @@ function flood(extraProps=[]){const og=grid(WORLD.obs),pg=grid([...WORLD.props,.
  const seen=new Map(),key=(x,z,h)=>Math.round(x/st)+':'+Math.round(z/st)+':'+Math.round(h*10),falls=[],q=[];const push=(x,z,h)=>{const k=key(x,z,h);if(seen.has(k))return;seen.set(k,{x,z,h});q.push([x,z,h]);};
  const gt=L.s2Gates().find(x=>x.passage&&x.side==='east');push(Math.round((gt.x-gt.outX*12)/st)*st,Math.round(gt.z/st)*st,B);
  while(q.length){const [x,z,h]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const nx=x+dx,nz=z+dz;if(nx<P.centre.x+38||nx>f.maxX-.7||Math.abs(nz-P.centre.z)>56||!L.inS2Bowl(nx,nz,.7))continue;
-  const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;if(blocked(nx,nz,h,Math.max(h,nh)))continue;if(h-nh>1){falls.push({...loc(nx,nz),from:h-B,to:nh-B});continue;}push(nx,nz,nh);}}
+  const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;if(blocked(nx,nz,h,Math.max(h,nh)))continue;
+  {const a=SWF.standAt(x,z,h-B),ai=!!a&&a.in,b=SWF.standAt(nx,nz,h-B);if((ai||b&&b.in)&&Math.abs(nh-h)>.41)continue;}/* stadium-stands: the stands' step rule (standsWalk.ts check) */if(h-nh>1){falls.push({...loc(nx,nz),from:h-B,to:nh-B});continue;}push(nx,nz,nh);}}
  return {seen,falls};}
 const onTerrace=v=>{const q=loc(v.x,v.z);return Math.abs(v.h-FLOOR)<.05&&q.d>F.aisleBack+.3&&q.d<K.back&&Math.abs(q.a)<K.a-.3;};
 ok('flood from the Main Entrance: the terrace is reached, every armchair\'s spot is reached, 0 walk-off edges; with the two doors plugged the terrace is NOT reached (no other way in)',()=>{
