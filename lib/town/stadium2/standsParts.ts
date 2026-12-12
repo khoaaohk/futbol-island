@@ -127,7 +127,7 @@ export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p
    gardens" + "space to sit and watch the game too"). The ROOF DECK kind of the design system: paving joints every 8 m on the pier rhythm
    (base role), a painted WALKING LANE (two ink lines 3 m apart mid-deck, all the way round; they run into each corner's roundel), PLANTERS
    along the outer parapet in the garden zone (layout s2RooftopZones: clear of the masts, the stair heads, the screen and the inner walk's
-   >= 4 m), an MLS GO ROUNDEL on each corner deck (an ink disc + a cream ring here; the mark itself is the label atlas's band cell, flat:
+   >= 4 m), an MLS GO ROUNDEL on each corner deck (an ink disc + a brand-green ring here; the mark itself is the label atlas's band cell, flat:
    mount.ts buildLabels reads s2RoofRoundels) and an ink skirting at the foot of both parapets (parts.ts / corners.ts). Raw faces on the
    shared paint in 'outer' (the shell: never dropped with a tall mesh): +0 draws / programs / materials / textures; joints near only. */
 // POLISH2: move to palette.ts as hedge (the land's LAND_C.hedge: one hedge green on the ground and the roof)
@@ -156,7 +156,7 @@ export function s2RoofPlanterRails(){const P=s2Params(),K=S2_ROOF_DRESS.planter,
  for(const p of s2RoofPlanters()){if(!p.corner){const alongX=Math.abs(p.tx)>.5;out.push({x:p.x,z:p.z,w:alongX?K.len:.8,d:alongX?.8:K.len,id:'roof-planter',...band});continue;}
   for(const o of [-.85,0,.85])out.push({x:p.x+p.tx*o,z:p.z+p.tz*o,w:.6,d:.6,id:'roof-planter',...band});}
  return out;}
-export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{far:boolean;c:string;pos:number[]}>(),top=P.baseY+P.outer.top,Dz=S2_ROOF_DRESS,INK='#244d49',BASE='#a2977f',WALLC='#d9d0bc',CREAM='#f4efe2';
+export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{far:boolean;c:string;pos:number[]}>(),top=P.baseY+P.outer.top,Dz=S2_ROOF_DRESS,INK='#244d49',BASE='#a2977f',WALLC='#d9d0bc',BRAND='#5fbf4e'/* the roundel's frame: brand green (a cream ring vanished on the pale deck) */;
  type V={x:number;y:number;z:number};
  const quad=(c:string,q:V[],want:[number,number,number],far=false)=>{const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z];
   const nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];if(Math.hypot(nn[0],nn[1],nn[2])<1e-9)return;const ord=nn[0]*want[0]+nn[1]*want[1]+nn[2]*want[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
@@ -167,23 +167,23 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
  const Cd=cornerDeltas(),nF=P.corner.facets.length-1;
  // 1. JOINTS (near only: a 15 cm line shimmers from the air): straight sides every 8 m on the pier rhythm (none through the middle mast),
  //    the corners on their facet joints
- {const J=Dz.joint,y=top+J.y;for(const s of P.sides){const D=sideDepths(s),d0=D.outerStart+.37,d1=s.wall-.02,W=(d:number,a:number)=>s2World(s,d,a,top+J.y);
+ {const J=Dz.joint,y=top+J.y;for(const s of P.sides){const D=sideDepths(s),d0=D.outerStart+.37,d1=s.wall-.02,W=(d:number,a:number)=>s2World(s,d,a,P.outer.top+J.y);/* local height: s2World adds baseY */
    for(let a=-s.span+J.step;a<s.span-1;a+=J.step){if(Math.abs(a)<2)continue;quad(BASE,[W(d0,a-J.w/2),W(d0,a+J.w/2),W(d1,a+J.w/2),W(d1,a-J.w/2)],UP,true);}}
   for(const q of s2Corners()){const u0=Cd.outerStart+.37,u1=cornerWallU(q)-.02;for(let k=1;k<nF;k++){const t=k/nF,[dE,dN]=cornerDU(q,(u0+u1)/2),a=cornerXZ(q,t-.002,dE,dN),b=cornerXZ(q,t+.002,dE,dN),l=Math.hypot(b.x-a.x,b.z-a.z)||1,ox=(b.x-a.x)/l*J.w/2,oz=(b.z-a.z)/l*J.w/2;
     const p0=ring(q,u0,t,y),p1=ring(q,u1,t,y);quad(BASE,[{x:p0.x-ox,y,z:p0.z-oz},{x:p0.x+ox,y,z:p0.z+oz},{x:p1.x+ox,y,z:p1.z+oz},{x:p1.x-ox,y,z:p1.z-oz}],UP,true);}}}
  // 2. THE WALKING LANE: two ink lines `gap` m apart at ring depth u (mid-deck), straight on the sides, on the faceted ring round the
  //    corners (exact: both edges are rings), stopping at the roundel's ring
  {const Ln=Dz.lane,y=top+Ln.y;for(const uc of [Ln.u-Ln.gap/2,Ln.u+Ln.gap/2]){
-   for(const s of P.sides){const d=s.inner+uc,W=(dd:number,a:number)=>s2World(s,dd,a,y);quad(INK,[W(d-Ln.w/2,-s.span),W(d-Ln.w/2,s.span),W(d+Ln.w/2,s.span),W(d+Ln.w/2,-s.span)],UP);}
+   for(const s of P.sides){const d=s.inner+uc,W=(dd:number,a:number)=>s2World(s,dd,a,P.outer.top+Ln.y);/* local height */quad(INK,[W(d-Ln.w/2,-s.span),W(d-Ln.w/2,s.span),W(d+Ln.w/2,s.span),W(d+Ln.w/2,-s.span)],UP);}
    for(const q of s2Corners()){const ts:number[]=[];for(let k=0;k<=nF;k++)ts.push(k/nF);
     /* the roundel's cut: on the middle facet, bisect for where the line's centre meets the disc's outer edge + 0.2 m */
     const R0=rnd.find(r=>r.id===q.id)!,dd=(t:number)=>{const p=ring(q,uc,t,y);return Math.hypot(p.x-R0.x,p.z-R0.z)-(RD.r+RD.ring+.2);};
     const cut=(lo:number,hi:number)=>{for(let i=0;i<40;i++){const m=(lo+hi)/2;if(Math.sign(dd(m))===Math.sign(dd(lo)))lo=m;else hi=m;}return (lo+hi)/2;};
     const c0=cut(.3,.5),c1=cut(.5,.7);const pts=[...ts.filter(t=>t<c0),c0,c1,...ts.filter(t=>t>c1)];
     for(let k=0;k+1<pts.length;k++){if(pts[k]===c0)continue;const a=pts[k],b=pts[k+1];quad(INK,[ring(q,uc-Ln.w/2,a,y),ring(q,uc-Ln.w/2,b,y),ring(q,uc+Ln.w/2,b,y),ring(q,uc+Ln.w/2,a,y)],UP);}}}}
- // 3. ROUNDELS: an ink disc (fan) and a cream ring, flat (the MLS GO mark lies on the disc: the label mesh)
+ // 3. ROUNDELS: an ink disc (fan) and a brand-green ring, flat (the MLS GO mark lies on the disc: the label mesh)
  for(const r of rnd){const y=top+RD.y,n=RD.segs,at=(k:number,rr:number):V=>({x:r.x+Math.cos(k/n*2*Math.PI)*rr,y,z:r.z+Math.sin(k/n*2*Math.PI)*rr}),c:V={x:r.x,y,z:r.z};
-  for(let k=0;k<n;k++){tri(ROOF_ROUNDEL,c,at(k,RD.r),at(k+1,RD.r));{const r0=at(k,RD.r),r1=at(k+1,RD.r),r2=at(k+1,RD.r+RD.ring),r3=at(k,RD.r+RD.ring);for(const v of [r0,r1,r2,r3])v.y+=.015;quad(CREAM,[r0,r1,r2,r3],UP);}/* 15 mm over the disc (the coplanar sweep: they share an edge) */}}
+  for(let k=0;k<n;k++){tri(ROOF_ROUNDEL,c,at(k,RD.r),at(k+1,RD.r));{const r0=at(k,RD.r),r1=at(k+1,RD.r),r2=at(k+1,RD.r+RD.ring),r3=at(k,RD.r+RD.ring);for(const v of [r0,r1,r2,r3])v.y+=.015;quad(BRAND,[r0,r1,r2,r3],UP);}/* 15 mm over the disc (the coplanar sweep: they share an edge) */}}
  // 4. PLANTERS: a box in the wall role (4 sides) under a hedge band and a hedge top (the land's hedge green): 18 triangles each
  {const K=Dz.planter;for(const p of s2RoofPlanters()){if(inDisc(p.x,p.z,1))continue;const W=(o:number,n:number,h:number):V=>({x:p.x+p.tx*o+p.nx*n,y:top+h,z:p.z+p.tz*o+p.nz*n}),hl=K.len/2,hd=K.dep/2;
   const sides:[number,number,number,number,[number,number,number]][]=[[-hl,hd,hl,hd,[p.nx,0,p.nz]],[hl,-hd,-hl,-hd,[-p.nx,0,-p.nz]],[hl,hd,hl,-hd,[p.tx,0,p.tz]],[-hl,-hd,-hl,hd,[-p.tx,0,-p.tz]]];
