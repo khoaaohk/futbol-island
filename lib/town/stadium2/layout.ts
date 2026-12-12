@@ -356,8 +356,8 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
     {...rect(s,F.aisleBack,v.d0,nearA[0],nearA[1],id+'-vom'+j+'-edge'),...band(aisleH-R.below-.2,aisleH+R.h)});}
   // the upper deck's cross aisle (its front rows made flat), the front parapet, the rows behind (no ends: the corners continue it)
   canopies.push({...rect(s,D.upperFront,F.aisleBack,-s.span,s.span,id+'-aisle'),height:B+aisleH});
-  rails.push({...rect(s,D.upperFront,D.upperFront+R.t,-s.span,s.span,id+'-aisle-front'),...aisleBand});
-  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.la0,v.la1] as const),...stairCut,...SA.upper,...s2SkyboxCut(s)/* stadium-skybox: its doors */]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
+  rails.push({...rect(s,D.upperFront-.3,D.upperFront,-s.span-.6,s.span+.6,id+'-aisle-front'),...aisleBand});/* stadium-shape4: on the drawn parapet (as the corners': no seam gap) */
+  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span-3,s.span+3,[...F.voms.map(v=>[v.la0,v.la1] as const),...stairCut,...SA.upper,...s2SkyboxCut(s)/* stadium-stands: aisle heads; stadium-skybox: its doors */]))rails.push({...rect(s,F.aisleBack,F.aisleBack+.3,a0,a1,id+'-aisle-back'),...aisleHigh});/* stadium-shape4: 3 m into the corners (no seam gap with their raster: behind the curving line), on the first row's riser */
   /* stadium-shape2: THE RIM on this side (canopy at the top; the E / W stair shaft stays an open hole with a rail round it), its two
      parapets, and the stair down to the aisle (canopy steps, a rail along both sides from the aisle to the rim) */
   {const top=P.outer.top,rimBand=band(top-R.below-.2,top+R.h),S2=F.stairs?F.stair:null;
@@ -380,20 +380,22 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
    for(const r of cornerRaster(q,line(C.lowerBack+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-parapet',...band(mid-R.below-.2,mid+R.h)});
    for(const r of cornerRaster(q,line(C.outerStart-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-mid-back',...band(mid-R.below-.2,mid+WALL_OCC)});
    for(const r of cornerRaster(q,u=>u>C.upperFront-.2&&u<aisleU+.2,'any'))canopies.push({...r,id:id+'-aisle',height:B+aisleH});
-   for(const r of cornerRaster(q,line(C.upperFront+R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-aisle-front',...band(aisleH-R.below-.2,aisleH+R.h)});
-   for(const r of cornerRaster(q,(u,_t,x,z)=>line(aisleU-R.t/2,.25)(u)&&!inCornerAisle(q,x,z),'any',.5,true))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});
+   /* stadium-shape4 (owner on the bike: "unable to go all the way around"): the aisle's rails in the corners are drawn thin (a .3 m band
+      on the drawn parapet / the first row's riser, finer strips; was .5 inside the walk: the raster's staircase ate the 3 m aisle down to 1.6 m) */
+   for(const r of cornerRaster(q,line(C.upperFront-.15,.22),'any',.35,true))rails.push({...r,id:id+'-aisle-front',...band(aisleH-R.below-.2,aisleH+R.h)});/* on the drawn parapet (uf-.3 .. uf) */
+   for(const r of cornerRaster(q,(u,_t,x,z)=>line(aisleU+.12,.22)(u)&&!inCornerAisle(q,x,z,.35),'any',.35,true))rails.push({...r,id:id+'-aisle-back',...band(aisleH-R.below-.2,aisleH+WALL_OCC)});/* on the first row's riser */
    /* stadium-shape2: the rim round the corner (its ring from the outer block's inner face to the wall) and its two parapets */
    const top=P.outer.top,wU=cornerWallU(q),rimBand=band(top-R.below-.2,top+R.h);
-   /* stadium-stands: the rim's corner floor no longer overhangs the top seat row (an 'any' raster reached up to ~0.8 m over it: a walker on the
-      rim stood in the air over the corner stair heads): conservative ('in') at the inner edge, covering ('any') from 1.5 m out; the first
-      1.5 m behind the rear wall is the stands field's own rim strip (standsWalk.ts), exact on the faceted ring */
+   /* stadium-stands: the rim's corner floor no longer overhangs the top seat row: conservative ('in') at the inner edge, covering ('any') from
+      1.5 m out; the first 1.5 m behind the rear wall is the stands field's own rim strip (standsWalk.ts), exact on the faceted ring */
    for(const r of cornerRaster(q,u=>u>C.outerStart&&u<wU-.05,'in'))canopies.push({...r,id:id+'-rim',height:B+top});
    for(const r of cornerRaster(q,u=>u>C.outerStart+1.5&&u<wU-.05,'any'))canopies.push({...r,id:id+'-rim',height:B+top});
-   for(const r of cornerRaster(q,line(wU-R.t/2,.25),'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
+   const mb=s2RoofMasts().find(m=>m.id==='mast-'+q.id)!;/* stadium-shape4: the rim mast's base joins the outer parapet's raster (one shape: no pocket between them) */
+   for(const r of cornerRaster(q,(u,_t,x,z)=>line(wU-R.t/2,.25)(u)||Math.hypot(x-mb.x,z-mb.z)<.75,'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
    for(const r of cornerRaster(q,(u,_t,x,z)=>line(C.outerStart+R.t/2,.25)(u)&&!inCornerAisle(q,x,z),'any',.5,true))rails.push({...r,id:id+'-rim-inner',...rimBand});}}
  {const s=sideById('south'),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,'south-rim-screen'),floor:B+top-R.below,top:B+top+12});}
  /* stadium-shape4: the rooftop floodlight masts' bases (the only collider they have: the rim walk goes round them) */
- for(const m of s2RoofMasts())if(!m.onScreen)rails.push({x:m.x,z:m.z,w:1.1,d:1.1,id:m.id+'-base',floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3});
+ for(const m of s2RoofMasts())if(!m.onScreen&&!/mast-(ne|se|sw|nw)/.test(m.id))rails.push({x:m.x,z:m.z,w:1.3,d:1.3,/* the corners' bases are in their outer parapet's raster */id:m.id+'-base',floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3});
  {const k=s2SkyboxWalk();canopies.push(...k.canopies);rails.push(...k.rails);}/* stadium-skybox (skybox.ts): the VIP terrace behind the east aisle */
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
@@ -449,7 +451,7 @@ export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.st
  *  later garden stay clear), `h` m from the rim to the bank's centre, leaning `lean` m in; the bank (the island's lens grid: fieldLighting.ts,
  *  first-load stadiumSeats.ts MASTS pins these numbers, tests/stadium2-layout.cjs) faces the centre spot, tilted `tilt` rad down. The south
  *  middle one sits on the big screen's frame (its top + `screenLift`) instead (the screen fills that rim). `keep` = the base's keep-out radius. */
-export const S2_ROOF_MAST={inset:1.2,h:9.5,lean:1.8,tilt:.35,keep:1.6,screenLift:2,screenTop:36.7,screenD:83} as const;
+export const S2_ROOF_MAST={inset:.85,h:9.5,lean:1.8,tilt:.35,keep:1.6,screenLift:2,screenTop:36.7,screenD:83} as const;
 export function s2RoofMasts(){const M=S2_ROOF_MAST,c=P.centre,out:{id:string;x:number;z:number;hx:number;hz:number;y0:number;hy:number;yaw:number;onScreen:boolean}[]=[];
  const push=(id:string,bx:number,bz:number,onScreen=false,hy=P.baseY+P.outer.top+M.h)=>{const dx=c.x-bx,dz=c.z-bz,l=Math.hypot(dx,dz);
   out.push({id,x:bx,z:bz,hx:onScreen?bx:bx+dx/l*M.lean,hz:onScreen?bz:bz+dz/l*M.lean,y0:P.baseY+P.outer.top,hy,yaw:Math.atan2(dx,dz),onScreen});};
