@@ -2390,7 +2390,12 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       if(info.from==='train'){const want=info.h;return boards.find(b=>(b.image as {height:number}|null)?.height===want)??null;}
       void id;return null;};
     for(const [id,p] of S.pending){if(paceDue())yield;const info=S.data.table.textures[id];const real=p.real??fromLive(id,info);if(!real)bail('tex '+(info.atlas??id));
-      if(info.w&&real.image&&!(real as T.CompressedTexture).isCompressedTexture&&(real.image as {width:number}).width!==info.w)bail('tex size '+(info.atlas??id));p.real=real;}/* an atlas picture: its size was checked in the manifest (atlasOk) */
+      /* stadium-fix10 (memory): with the switch on, the gate sign's canvas is the fascia's (mount.ts resizes it to 1024 x 173 when the
+         bowl mounts, AFTER this check; the switch-on bake recorded it after that resize). Its 512-wide canvas here is not a stale picture,
+         so it is never a reason to drop the image mode: that bail sent every switch-on visitor to the DEVICE BUILD (pb:fallback snap: no
+         area residency, the whole island held). */
+      const s2Fascia=info.from==='stadium'&&!!S2M();
+      if(!s2Fascia&&info.w&&real.image&&!(real as T.CompressedTexture).isCompressedTexture&&(real.image as {width:number}).width!==info.w)bail('tex size '+(info.atlas??id));p.real=real;}/* an atlas picture: its size was checked in the manifest (atlasOk) */
     for(const e of M.recipes){if(paceDue())yield;if(!e.tex)continue;const m=M.byKey.get(e.mat) as unknown as Record<string,unknown>;
       for(const [slot,id] of Object.entries(e.tex)){if(paceDue())yield;const p=S.pending.get(id);if(p&&m[slot]===p.ph)m[slot]=p.real;}}
     for(const m of M.byKey.values()){if(paceDue())yield;materials.push(m);}for(const t of M.textures.values()){if(paceDue())yield;if(!textures.includes(t))textures.push(t);}
