@@ -152,4 +152,20 @@ assert.equal(tallTop.length,0,'the rooftop / shell is never in a droppable mesh'
 /* KNOWN (fix9, 3 spots, 4-10 rays each, reported): the NW ring at the west stand's seam (row 13's back corner, at the floor) and one
    corner-trench camera at the NE pitch end (the north stand's stepped row ends behind the new flat edge wall) */
 const KNOWN=3;assert.ok(fails.length<=KNOWN,`no see-through from any walkable point inside (${fails.length} > known ${KNOWN})`);
+
+// stadium-fix13 H (owner 04:55, on the bike on the grass just outside Gate B: "stadium is see through"): the OUTSIDE pass. From any player
+// spot outside the outer wall (3..120 m out, every side and corner, ground / 10 m / 30 m up) with the follow camera (23 m over the player
+// along the game's fixed view line 16,23,33) or an eye-level camera 7 m behind in 8 directions, no side's tall mesh (which carries its
+// stretch of the outer wall and corner facets) may drop out: the camera drop-out rule (occlude.ts s2SideDrops, mount.ts update) applies to
+// players inside the outer wall only. The legacy rule (before fix13) is counted too: it must have failed here.
+{const OC=load(path.join(base,'lib/town/stadium2/occlude.ts')),boxes=['east','west','north','south'].map(id=>({id,b:L.sideTallBox(L.sideById(id))}));
+ const fx=P.footprint.halfX,fz=P.footprint.halfZ,inWall=(x,z)=>L.inS2Bowl(x,z,0),fl=Math.hypot(16,23,33),cam=[16/fl*43,23/fl*43,33/fl*43];
+ let spots=0,now=0,legacy=0;const legacySpots=new Set(),nowList=[];
+ for(let x=C0.x-fx-120;x<=C0.x+fx+120;x+=3)for(let z=C0.z-fz-120;z<=C0.z+fz+120;z+=3){if(L.inS2Bowl(x,z,-3))continue;/* 3 m or more outside the wall */
+  const nearBowl=Math.abs(x-C0.x)<fx+30&&Math.abs(z-C0.z)<fz+30;
+  for(const h of [0,10,30]){const py=B+h,cams=[[x+cam[0],py+cam[1],z+cam[2]],...[0,1,2,3,4,5,6,7].map(k=>[x-Math.cos(k*Math.PI/4)*7,py+1.7,z-Math.sin(k*Math.PI/4)*7])];
+   for(const c of cams){spots++;const o={nearBowl,camUnder:c[1]<B+P.upper.soffit-.02,midNow:false,inWall};
+    for(const {id,b} of boxes){if(OC.s2SideDrops(x,py,z,c[0],c[1],c[2],b,{...o,legacy:true})){legacy++;legacySpots.add(x+','+z);}if(OC.s2SideDrops(x,py,z,c[0],c[1],c[2],b,o)){now++;if(nowList.length<5)nowList.push(id+' @'+x+','+z+' h'+h);}}}}}
+ console.log(`     outside pass: ${spots} player/camera spots; side drops now ${now}; the legacy rule dropped a side at ${legacy} (${legacySpots.size} player spots)`);
+ assert.equal(now,0,'outside the outer wall no side drops: '+nowList.join(' | '));}
 console.log('ok   stadium2-solid');

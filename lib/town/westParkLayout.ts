@@ -17,7 +17,7 @@ export const STADIUM={x:-205,z:-30,bowlW:124,bowlL:164,pitchW:63,pitchL:100};
 // (the literal above is today's, which tests read from this source; the switch re-centres it here, before any importer runs)
 if(S2W)Object.assign(STADIUM,S2W.S2_STADIUM);
 /** The gate on the bowl's east side, facing the plaza (switch on: the Main Entrance, 12 m clear). */
-export const STADIUM_GATE:{readonly x:number;readonly z:number;readonly halfWidth:number}={x:STADIUM.x+STADIUM.bowlW/2,z:STADIUM.z,halfWidth:STADIUM2?6:7};
+export const STADIUM_GATE:{readonly x:number;readonly z:number;readonly halfWidth:number}={x:STADIUM.x+STADIUM.bowlW/2,z:STADIUM.z,halfWidth:7};if(S2W)(STADIUM_GATE as {halfWidth:number}).halfWidth=6;
 /** Stadium Plaza: the fan walk from Old Town's west street (x -45) to the gate. */
 /** Map travel ("Stadium", phase 3): you land on the plaza just outside the gate, facing it. */
 export const STADIUM_ARRIVAL:{readonly x:number;readonly z:number;readonly yaw:number}=S2W?S2W.S2_ARRIVAL:{x:STADIUM_GATE.x+8,z:STADIUM_GATE.z,yaw:-Math.PI/2};
@@ -28,15 +28,14 @@ export const STADIUM_ARRIVAL:{readonly x:number;readonly z:number;readonly yaw:n
 // corridor x -114..-92 (RAIL-STUDY-DEC11.md: track on x -106) is kept free of props (SHUTTLE_CORRIDOR). Switch off: today's numbers.
 /** The park frame's centre line in z: the Main Entrance axis with lag_stadium2, the old bowl's centre without. */
 export const PLAZA_AXIS_Z:number=S2W?S2W.S2_STADIUM.z:STADIUM_OLD.z;
-export const STADIUM_PLAZA:{readonly minX:number;readonly maxX:number;readonly minZ:number;readonly maxZ:number}=S2W?{minX:-140,maxX:-74,minZ:PLAZA_AXIS_Z-22,maxZ:PLAZA_AXIS_Z+22}:{minX:-140,maxX:-52,minZ:STADIUM_OLD.z-22,maxZ:STADIUM_OLD.z+22};
+export const STADIUM_PLAZA:{readonly minX:number;readonly maxX:number;readonly minZ:number;readonly maxZ:number}={minX:-140,maxX:-52,minZ:STADIUM_OLD.z-22,maxZ:STADIUM_OLD.z+22};
 /** lag_stadium2: the Stadium Road band from the plaza's east end to the street's west sidewalk (x -50.7), centred on the axis; null off. */
-export const PLAZA_ROAD:{readonly minX:number;readonly maxX:number;readonly minZ:number;readonly maxZ:number}|null=S2W?{minX:-74,maxX:-50.7,minZ:PLAZA_AXIS_Z-11,maxZ:PLAZA_AXIS_Z+11}:null;
-/** lag_stadium2: the Stadium Shuttle's corridor (a later job lays the track on x -106): no props, trees, lamps or paving features. */
-export const SHUTTLE_CORRIDOR={minX:-114,maxX:-92,minZ:-195,maxZ:85} as const;
-export const inShuttleCorridor=(x:number,z:number,margin=0)=>!!S2W&&x>SHUTTLE_CORRIDOR.minX-margin&&x<SHUTTLE_CORRIDOR.maxX+margin&&z>SHUTTLE_CORRIDOR.minZ-margin&&z<SHUTTLE_CORRIDOR.maxZ+margin;
+export const PLAZA_ROAD:{readonly minX:number;readonly maxX:number;readonly minZ:number;readonly maxZ:number}|null=S2W&&S2W.s2Plaza(STADIUM_PLAZA);/* stadium-fix13: the switch-on plaza (x -140..-74 on the axis) + the road band, from stadium2Land */
+/** lag_stadium2: inside the Stadium Shuttle's corridor (stadium2Land S2_SHUTTLE_CORRIDOR): no props, trees, lamps or paving features. */
+export const inShuttleCorridor=(x:number,z:number,margin=0)=>!!S2W&&S2W.inShuttleCorridor(x,z,margin);
 /** The x of the 7 flag poles on each side of the plaza, west (the stadium apron) to east (owner, Nov 13 2026: no pole on a path):
  *  on the grass verge 0.8 m outside the plaza's long edges, clear of the apron (x < -132) and the trail mouths at x -106. */
-export const PLAZA_FLAG_X:readonly number[]=S2W?[-128,-120,-88,-80]/* stadium-plaza: out of the shuttle corridor, inside the shorter plaza */:[-129,-120,-111,-99,-88,-77,-66];
+export const PLAZA_FLAG_X:readonly number[]=S2W?S2W.S2_FLAG_X:[-129,-120,-111,-99,-88,-77,-66];
 /** The plaza's player-facing name (Nov 13 2026, owner: "Plaza", not "Stadium Plaza"; analytics ids keep stadium_plaza). */
 export const PLAZA_LABEL='PLAZA';
 /** The park pond. Nov 13 2026 (owner): bigger, grown south toward the coast, away from the bowl's ring; its north edge stays where
@@ -125,8 +124,8 @@ export type Trail={id:string;curve:Curve;from:TrailEnd;to:TrailEnd};
 // cubic Bézier that leaves the ring (on a straight side) or the plaza edge square to it, so the join is tangent-smooth.
 // Nov 13 2026 (owner: "extend the beach south of that to make room for the pond"): the south coast moved out ~20 m here, so the
 // south-east and south-west trails run on further to reach the new sand.
-const T_SOUTH_EAST:Curve=S2W?S2W.SHUTTLE_FOOT_S/* stadium-shuttle: the Stadium Shuttle's track took the trail's line (stadium2/shuttleLine.ts): the trail is the footpath 6.5 m east of it, from the plaza's south edge */:[[-106,-8.5],[-106,40],[-100,78],[-99,128]];
-const SPUR_T=.69,spurStart:P=S2W?S2W.SHUTTLE_POND_SPUR/* stadium-shuttle: past the south buffer */:bezier(T_SOUTH_EAST,SPUR_T);
+const T_SOUTH_EAST:Curve=[[-106,-8.5],[-106,40],[-100,78],[-99,128]];
+const SPUR_T=.69,spurStart:P=bezier(T_SOUTH_EAST,SPUR_T);
 /** Where the pond walk meets the rim, on the pond's east side at z 86. Nov 13 2026 (owner: "the pathway is overlapping into the
  *  pond"): it used to end half way across the rim, so its round end (the map's line cap, the walk mask, the surface boxes) poked
  *  ~1.2 m past the rim into the shallows. It now ends a trail half-width out from the water's edge, at the rim's outer edge (the bank curves in a little either side, hence +10 cm): the
@@ -141,21 +140,18 @@ const POND_STAIR_WALK:Curve=(()=>{const fx=-182,fz=72.6;/* the flight ends at z 
  const e=pondEdge(best,POND_WALK_OUT);return [[fx,fz],[fx+(e.x-fx)/3,fz+(e.z-fz)/3],[fx+(e.x-fx)*2/3,fz+(e.z-fz)*2/3],[e.x,e.z]];})();/* straight: the rim is ~4 m from the foot */
 export const PARK_TRAILS:readonly Trail[]=[
  {id:'north',curve:[[-205,-120],[-205,-152],[-168,-165],[-152,-200]],from:'ring',to:'beach'},
- {id:'south-west',curve:S2W?[[-200,BOWL_APRON.z+BOWL_APRON.d/2-2],[-202,80],[-242,94],[-261,119]]/* stadium-plaza: from the moved apron's south edge */:[[-205,60],[-205,88],[-242,94],[-261,119]],from:'ring',to:'beach'},
- // lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves West station 98 m west (stadium2Land.ts): the trail runs from the ring
- // walk over the wider terrace to the new station stair's top (S2_STAIR_Z, x -383), not to the old beach (now inland).
- {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach',...S2W&&S2W.S2_WEST_TRAIL}/* stadium-merge2: lag_stadium2's west trail = stadium2Land S2_WEST_TRAIL */,
- {id:'north-east',curve:S2W?S2W.SHUTTLE_FOOT_N/* stadium-shuttle: the footpath east of the track */:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
+ {id:'south-west',curve:[[-205,60],[-205,88],[-242,94],[-261,119]],from:'ring',to:'beach'},
+ {id:'west',curve:[[-275,-30],[-293,-30],[-300,12],[-320,22]],from:'ring',to:'beach'},
+ {id:'north-east',curve:[[-106,-51.5],[-106,-100],[-100,-150],[-99,-193]],from:'plaza',to:'beach'},
  {id:'south-east',curve:T_SOUTH_EAST,from:'plaza',to:'beach'},
  // The pond walk: off the south-east trail to the pond's east rim (its benches and sign).
  // paths-junctions (Nov 27 2026): the pond stair (westElevation.ts WEST_STAIRS 'pond', x -182, from the ring walk at z 63.5) came down onto
  // the grass 4 m short of the pond's rim: this short straight walk carries on from its foot to the rim.
  {id:'pond-stair',curve:POND_STAIR_WALK,from:'stair',to:'pond'},
- // stadium-plaza (lag_stadium2): the apron moved 23.5 m north with the axis, so a short walk joins its south edge to the pond stair's top.
- ...(S2W?[{id:'pond-stair-top',curve:[[-182,BOWL_APRON.z+BOWL_APRON.d/2-2],[-182,52],[-182,58],[-182,63.5]] as Curve,from:'ring' as TrailEnd,to:'stair' as TrailEnd}]:[]),
- ...(S2W?[{id:'south-east-beach',curve:S2W.SHUTTLE_FOOT_BEACH,from:'trail' as TrailEnd,to:'beach' as TrailEnd}]:[])/* stadium-shuttle: the footpath back onto the old trail's line, the Island Line crossing and the beach */,
  {id:'pond',curve:[spurStart,[spurStart[0]-5,spurStart[1]],[POND_WALK_END.x+POND_WALK_IN.x*5,POND_WALK_END.z+POND_WALK_IN.z*5],[POND_WALK_END.x,POND_WALK_END.z]],from:'trail',to:'pond'},
 ];
+/* stadium-fix13 (first-load JS): lag_stadium2's trail changes (the shuttle's footpaths, the moved apron's walks, the west trail) from stadium2Land */
+if(S2W)S2W.s2ParkTrails(PARK_TRAILS as Trail[],BOWL_APRON,S2W);
 /** The trails' curves (the older name; the map and tests read either). */
 export const PARK_PATHS:readonly Curve[]=PARK_TRAILS.map(t=>t.curve);
 /** Groves: where the park's trees cluster (centre, radius); a few more trees stand alone between them. */

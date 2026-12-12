@@ -134,14 +134,16 @@ export function plazaFlagGeometry(poles:readonly {x:number;z:number}[],order:rea
 export const waveOffset=(u:number,t:number,flag:number,kick:number)=>u<0?0:u*(FLAG_WAVE.amp+FLAG_WAVE.kickAmp*kick)*Math.sin(u*FLAG_WAVE.k-t*(FLAG_WAVE.speed+FLAG_WAVE.kickSpeed*kick)+flag*1.7);
 
 export function createPlazaFlags(poles:readonly {x:number;z:number}[],order:readonly Nation[]=plazaFlagOrder(poles.length)){
- const n=poles.length,{geometry,perFlag}=plazaFlagGeometry(poles,order);
+ /* stadium-fix13 (programs proof): the shader's arrays are sized A = max(poles, 14) (today's 14 poles), padded, so a plaza with fewer poles
+    (lag_stadium2: 8) compiles the SAME program as today's instead of a variant; with 14 poles nothing changes */
+ const n=poles.length,A=Math.max(n,14),{geometry,perFlag}=plazaFlagGeometry(poles,order);
  // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the baked flag atlas, no canvas; null = drawn as before
  const texture=bakedTexture('tex:plaza-flags:atlas')??(function drawPlazaFlagAtlas(){const canvas=typeof document!=='undefined'?document.createElement('canvas'):null;
  if(canvas){canvas.width=FLAG_CANVAS.w;canvas.height=FLAG_CANVAS.h;const c=canvas.getContext('2d');if(c)drawFlagCanvas(c);}
  return new T.CanvasTexture(canvas as HTMLCanvasElement);})();texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;releaseAfterUpload(texture);
- const kick=new Float32Array(n),uTime={value:0},uKick={value:kick};
+ const kick=new Float32Array(A),uTime={value:0},uKick={value:kick};
  // The kick (FLAG_KICK): per flag its age (−1 = none), direction, and the shader's whip level, tilt + direction, and foot.
- const kAge=new Float32Array(n).fill(-1),kDir=new Float32Array(n*2),whip=new Float32Array(n),shake=new Float32Array(n*3),foot=new Float32Array(n*3);
+ const kAge=new Float32Array(A).fill(-1),kDir=new Float32Array(A*2),whip=new Float32Array(A),shake=new Float32Array(A*3),foot=new Float32Array(A*3);
  // The foot is where the pole meets ITS ground (Nov 26 2026, ship triage: with the west terrace the poles stand up to 4.2 m above sea level,
  // and the shake still turned each flag about y = 0, swinging the pole's base sideways; the prop bounds and pivot below were at y 0 too).
  poles.forEach((p,k)=>{foot[k*3]=p.x;foot[k*3+1]=groundLift(p.x,p.z);foot[k*3+2]=p.z;});
@@ -152,7 +154,7 @@ export function createPlazaFlags(poles:readonly {x:number;z:number}[],order:read
   const W=FLAG_WAVE,K=FLAG_KICK,f=(x:number)=>x.toFixed(4);
   sh.uniforms.uWhip=uWhip;sh.uniforms.uShake=uShake;sh.uniforms.uFoot=uFoot;
   sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
-attribute float aWave;attribute float aFlag;uniform float uTime;uniform float uKick[${n}];uniform float uWhip[${n}];uniform vec3 uShake[${n}];uniform vec3 uFoot[${n}];`)
+attribute float aWave;attribute float aFlag;uniform float uTime;uniform float uKick[${A}];uniform float uWhip[${A}];uniform vec3 uShake[${A}];uniform vec3 uFoot[${A}];`)
    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
 int fI=int(aFlag+.5);float fKick=uKick[fI],fWhip=uWhip[fI],fU=max(aWave,0.),fAmp=${f(W.amp)}+${f(W.kickAmp)}*fKick+${f(K.whipAmp)}*fWhip,fArg=fU*${f(W.k)}-uTime*(${f(W.speed)}+${f(W.kickSpeed)}*fKick+${f(K.whipSpeed)}*fWhip)+aFlag*1.7;
 float fWave=fU*fAmp*sin(fArg);
@@ -162,7 +164,7 @@ if(aWave>=0.){transformed.z+=fWave;transformed.y+=fU*(.035+${f(K.flap)}*fWhip)*s
 {vec3 fSh=uShake[fI];if(fSh.x!=0.){vec3 fFt=uFoot[fI];vec3 fR=transformed-fFt;float fAl=fR.x*fSh.y+fR.z*fSh.z,fC=cos(fSh.x),fS=sin(fSh.x),fN=fAl*fC+fR.y*fS-fAl;
  transformed.x+=fN*fSh.y;transformed.z+=fN*fSh.z;transformed.y=fFt.y+fR.y*fC-fAl*fS;}}`);
  };
- material.customProgramCacheKey=()=>'plaza-flags-kick-'+n;
+ material.customProgramCacheKey=()=>'plaza-flags-kick-'+A;
  const mesh=new T.Mesh(geometry,material);mesh.name='plaza-flags';mesh.castShadow=false;mesh.receiveShadow=true;
  mesh.userData.ownDraw=true;mesh.userData.skipRoofObstacle=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();geometry.computeBoundingSphere();
  const position=geometry.getAttribute('position') as T.BufferAttribute;

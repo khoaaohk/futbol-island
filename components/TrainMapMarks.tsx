@@ -10,7 +10,7 @@ import {TRAIN_COUNT,TRAIN_LENGTH,trainAt,newTrainState,trainClockSec} from '@/li
 import {LIVERIES} from '@/lib/town/trainLiveries';
 import {onLand} from '@/lib/town/landmass';
 import {railRowInTunnel,type MapLayout} from '@/lib/town/mapLayout';
-import {ComicBadge,COMIC_MAP} from './IslandMapComic';
+import {ComicBadge,COMIC_MAP,s2Map} from './IslandMapComic';
 
 const LINE_POINTS=(()=>{const out:string[]=[];for(let i=0;i<TRACK.n;i+=4)out.push(`${Math.round(TRACK.x[i]*10)/10},${Math.round(TRACK.z[i]*10)/10}`);out.push(out[0]);return out.join(' ');})();
 /** Each station pin sits on the platform side, 7 m off the line (the label hangs further out on the full map). */
@@ -40,10 +40,7 @@ export const TrainLineMarks=memo(function TrainLineMarks({localMap,destination,l
   </g>:<>
   <polyline points={LINE_POINTS} fill="none" stroke="#6d5a49" strokeWidth={localMap?2.6:4.2} strokeLinejoin="round" opacity=".9"/>
   <polyline points={LINE_POINTS} fill="none" stroke="#f3ead6" strokeWidth={localMap?1:1.6} strokeDasharray={localMap?'3 4':'5 6'} strokeLinejoin="round"/></>}
-  {(()=>{/* stadium-shuttle (lag_stadium2, stage 1): the Stadium Shuttle in the stadium green, its three stops; the Stadium stop is a travel pin */
-   const SH=(globalThis as {__fiStadium2Land?:{SHUTTLE_MAP:{points:string;colour:string;pins:readonly {id:string;x:number;z:number}[]}}|null}).__fiStadium2Land?.SHUTTLE_MAP;
-   return SH&&<g data-shuttle-line=""><polyline points={SH.points} fill="none" stroke={INK} strokeWidth={localMap?3.6:5.6} strokeLinecap="round"/><polyline points={SH.points} fill="none" stroke={SH.colour} strokeWidth={localMap?2.2:3.6} strokeLinecap="round"/>
-    {SH.pins.map(p=><g key={p.id} data-shuttle-stop={p.id} {...(p.id==='stadium'?destination('station-stadium' as never,'Stadium shuttle stop'):{})}><circle cx={p.x} cy={p.z} r={localMap?3:5} fill="#fff8e5" stroke={SH.colour} strokeWidth={localMap?1.4:2.4}/>{!localMap&&p.id==='stadium'&&<circle cx={p.x} cy={p.z} r="12" fill="transparent"/>}</g>)}</g>;})()}
+  {(()=>{const L=s2Map();return L&&L.S2RT.map!.s2ShuttleMarks(L.SHUTTLE_MAP,localMap,destination as never,INK);})()/* stadium-shuttle: the Stadium Shuttle (lag_stadium2), drawn by the lazy stadium2/mapArt.tsx (stadium-fix13) */}
   {PINS.map(p=>{const lab=layout?.byId['station-'+p.st.id],chip=!localMap&&lab&&!lab.hidden?lab:null,r=layout?.stationR??9.5;return <g key={p.st.id} data-train-station={p.st.id} {...destination(`station-${p.st.id}`,`${p.st.name} station`)}>
    {chip&&<path d={`M${p.x} ${p.z}L${chip.x} ${chip.z}`} stroke={INK} strokeWidth="1.2"/>}
    {comic?<ComicBadge icon="train" x={p.x} z={p.z} r={localMap?6:r}/>:<>
