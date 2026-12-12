@@ -18,6 +18,7 @@
 import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,cornerOf,cornerRing,cornerC,cornerAxis,cornerDU,cornerXZ,inCornerCorridor,deckFrame,rimStair,
  standAisles,inCornerAisle,s2World,s2Corners,type S2Side,type CornerQ} from './layout';
 
+import {s2SkyboxCut,s2SkyboxRow} from './skybox';
 export type StandKind='row'|'step'|'hole'|'ground';
 /** One lookup (reused: no allocation per call). layer: which deck the height `from` stands on; u: depth from the lower deck's front row;
  *  a: along the side (straight sides); row: lower 0..13 / upper 0..15 (-1 none); h: local floor height (0 = none of the field's). */
@@ -49,7 +50,8 @@ function inTrench(x:number,z:number){const P=s2Params(),C=P.centre;for(const q o
  *  in front of the lower deck's back line, the whole stair's span over the rows above the treads: parts.ts slots) and the rim stair's strip. */
 export function upperCuts(s:S2Side,j:number):[number,number][]{const P=s2Params(),F=deckFrame(s),D=sideDepths(s),d0=D.upperFront+j*P.upper.rowDepth,out:[number,number][]=[];
  for(const v of F.voms){if(d0<D.lowerBack-1e-6)out.push([v.la0,v.la1]);else if(d0<v.d1-1e-6)out.push([v.a0,v.a1]);}
- if(F.stairs){const RS=rimStair(s);out.push([RS.a0,RS.a1]);}return out;}
+ if(F.stairs){const RS=rimStair(s);out.push([RS.a0,RS.a1]);}
+ if(s2SkyboxRow(s,d0+P.upper.rowDepth))out.push(...s2SkyboxCut(s));/* stadium-skybox: its terrace (rows 3-7 over its span: its own walk data) */return out;}
 
 /** The lower deck under (x, z) (local heights). */
 function lowerAt(x:number,z:number,o:StandHit){const P=s2Params(),L=P.lower,S=P.stands.lower;o.layer='lower';o.row=-1;o.h=0;o.kind='ground';

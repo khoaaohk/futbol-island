@@ -12,6 +12,7 @@
 
 import {S2_STADIUM,S2_FORECOURT,S2_ALLOWED,inS2Allowed} from '../stadium2Land';
 import {STADIUM_OLD} from '../westParkLayout';
+import {s2SkyboxCut,s2SkyboxWalk} from './skybox';/* stadium-skybox: called inside functions only (a cycle with skybox.ts, safe) */
 export type SideId='east'|'west'|'north'|'south';
 export type S2Side={id:SideId;axis:'x'|'z';out:1|-1;
  /** centre -> the front of the lower deck (pitch half + run-off) */inner:number;
@@ -354,7 +355,7 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
   // the upper deck's cross aisle (its front rows made flat), the front parapet, the rows behind (no ends: the corners continue it)
   canopies.push({...rect(s,D.upperFront,F.aisleBack,-s.span,s.span,id+'-aisle'),height:B+aisleH});
   rails.push({...rect(s,D.upperFront,D.upperFront+R.t,-s.span,s.span,id+'-aisle-front'),...aisleBand});
-  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.la0,v.la1] as const),...stairCut,...SA.upper]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
+  const RS=F.stairs?rimStair(s):null,stairCut=RS?[[RS.a0,RS.a1] as const]:[];for(const [a0,a1] of spans(-s.span,s.span,[...F.voms.map(v=>[v.la0,v.la1] as const),...stairCut,...SA.upper,...s2SkyboxCut(s)/* stadium-skybox: its doors */]))rails.push({...rect(s,F.aisleBack-R.t,F.aisleBack,a0,a1,id+'-aisle-back'),...aisleHigh});
   /* stadium-shape2: THE RIM on this side (canopy at the top; the E / W stair shaft stays an open hole with a rail round it), its two
      parapets, and the stair down to the aisle (canopy steps, a rail along both sides from the aisle to the rim) */
   {const top=P.outer.top,rimBand=band(top-R.below-.2,top+R.h),S2=F.stairs?F.stair:null;
@@ -391,6 +392,7 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
  {const s=sideById('south'),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,'south-rim-screen'),floor:B+top-R.below,top:B+top+12});}
  /* stadium-shape4: the rooftop floodlight masts' bases (the only collider they have: the rim walk goes round them) */
  for(const m of s2RoofMasts())if(!m.onScreen)rails.push({x:m.x,z:m.z,w:1.1,d:1.1,id:m.id+'-base',floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3});
+ {const k=s2SkyboxWalk();canopies.push(...k.canopies);rails.push(...k.rails);}/* stadium-skybox (skybox.ts): the VIP terrace behind the east aisle */
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
 const S2_SCREEN_D=83,S2_SCREEN_HW=11.4;

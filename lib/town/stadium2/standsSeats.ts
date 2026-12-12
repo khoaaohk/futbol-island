@@ -10,7 +10,7 @@
 //    each aisle) never carries a card.
 //  - the prompt: the nearest free seat in the row the player stands on (or the rooftop bench seats on the rim), within PROMPT_REACH,
 //    kept while it stays within reach and no other seat is HYST m nearer (no flicker walking a row).
-import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2Corners,type S2Side,type CornerQ} from './layout';
+import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2Corners,inS2Bowl,type S2Side,type CornerQ} from './layout';
 import {standAt} from './standsWalk';
 import {SEAT_PITCH,SEAT_ROOT,CARD_SHARE,spanSeats,cardOn,seatKey,sideIx,cornerIx,lowerRuns,upperRuns,cornerRow,ringAt,ringProject,s2RimBenches,upperFirstRow,ringT,type Ring} from './standsParts';
 import {lowerCardAt,S2_CROWD_TABLE} from './parts';
@@ -55,8 +55,13 @@ export function rimSeats(){const P=s2Params();if(rimCache&&rimCache.P===P)return
  rimCache={P,seats:out};return out;}
 
 /** THE nearest free seat for a player at (x, z) standing at world `height` (stadiumSeats.ts nearestSeat's contract: null = none). */
+const memo={x:NaN,z:NaN,h:NaN,n:-1,s:null as Seat|null};
 export function s2NearestSeat(x:number,z:number,height:number,occ?:ReadonlySet<string>,reach=2.1):Seat|null{
  const P=s2Params(),lh=height-P.baseY,prompt=reach>=2,R=prompt?PROMPT_REACH:reach,best:Best={s:null,d:R};
+ if(!inS2Bowl(x,z,-1))return keep(null,x,z,occ,prompt);/* the whole island outside the bowl: one test (stadiumSit asks every frame with the switch on) */
+ if(prompt){if(Math.abs(x-memo.x)<.04&&Math.abs(z-memo.z)<.04&&height===memo.h&&(occ?.size??0)===memo.n)return memo.s;memo.x=x;memo.z=z;memo.h=height;memo.n=occ?.size??0;memo.s=s2NearestSeat0(x,z,height,occ,R,best,P,lh,prompt);return memo.s;}
+ return s2NearestSeat0(x,z,height,occ,R,best,P,lh,prompt);}
+function s2NearestSeat0(x:number,z:number,_height:number,occ:ReadonlySet<string>|undefined,_R:number,best:Best,P:ReturnType<typeof s2Params>,lh:number,prompt:boolean):Seat|null{
  if(Math.abs(lh-P.outer.top)<.3){for(const r of rimSeats()){const d=Math.hypot(r.x-x,r.z-z);if(d<best.d&&!occ?.has(r.id)){best.d=d;best.s=seat(r.id,r.stand,200,r.x,r.z,P.baseY+P.outer.top,r.yaw);}}}
  else{const H=standAt(x,z,lh);if(!H||!H.in||H.row<0||H.kind==='hole'||H.kind==='ground')return keep(null,x,z,occ,prompt);
   const upper=H.layer==='upper',row=H.row,h=upper?upperRowTop(row):lowerRowTop(row);if(Math.abs(lh-h)>.5)return keep(null,x,z,occ,prompt);
@@ -72,7 +77,7 @@ function keep(s:Seat|null,x:number,z:number,occ:ReadonlySet<string>|undefined,pr
 /** The seated camera for the new bowl's seats (null: a lower straight seat keeps stadiumSeats' own view). From behind the sitter and
  *  above, looking at the pitch (towards the near half from the corners and the rooftop); the rooftop seats sit close and high so the
  *  rim's parapet stays below the picture. */
-export function s2SeatView(seat:Seat,raised:boolean){if(seat.row<100&&!seat.id.includes(':L'))return null;const P=s2Params(),C=P.centre,fx=Math.sin(seat.yaw),fz=Math.cos(seat.yaw),rim=seat.row===200;
+export function s2SeatView(seat:Seat,raised:boolean){if(!/^(rim:|[a-z]+:[UL]\d)/.test(seat.id))return null;/* only this table's seats (not the lower straight rows' stadiumSeats ids, not the skybox's) */const P=s2Params(),C=P.centre,fx=Math.sin(seat.yaw),fz=Math.cos(seat.yaw),rim=seat.row===200;
  const back=rim?(raised?RIM_VIEW.raisedBack:RIM_VIEW.back):raised?3.6:2.4,up=rim?(raised?RIM_VIEW.raisedUp:RIM_VIEW.up):raised?5.5:2.5;
  const lx=C.x+(seat.x-C.x)*.3,lz=C.z+(seat.z-C.z)*.3;return {x:seat.x-fx*back,y:seat.y+up,z:seat.z-fz*back,lx,ly:raised?-2:.4,lz};}
 /** Every seat (tests / report; never at runtime): world root, facing yaw, local floor, carded, kind. */

@@ -110,8 +110,12 @@ export function seatCount(){let n=0;for(const s of STANDS){const {seats}=standSp
  *  (not this reach) keep the concourse back and the pitch ring from offering one. */
 export const SIT_REACH=2.1;
 /** The nearest free seat for a player at (x, z) standing at `height` (a row or an aisle tread beside it), or null. */
+/** stadium-merge2 / stadium-skybox: the new bowl's hub (set by its lazy chunk on stadium2Land S2RT.hub; undefined with the switch off). Read inline: no runtime import. */
+export const s2Hub=()=>{const L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}|null}).__fiStadium2Land;return L&&L.S2RT.hub;};
 export function nearestSeat(x:number,z:number,height:number,occupied?:ReadonlySet<string>,reach=SIT_REACH):Seat|null{
- const S2=s2Seats();if(S2)return S2.near(x,z,height,occupied,reach);// stadium-stands: the new bowl's whole seat table (stadium2/standsSeats.ts)
+ /* stadium-skybox + stadium-stands (lag_stadium2): the new bowl's seats: the east skybox's VIP armchairs (stadium2/skybox.ts, via the hub) first,
+    then the whole seat table (stadium2/standsSeats.ts: both decks, the corners, the rooftop benches); null until the bowl is mounted (fail closed) */
+ if(STADIUM2){const h=s2Hub() as {seat:typeof nearestSeat}|null|undefined,v=h?h.seat(x,z,height,occupied,reach):null;if(v)return v;const S2=s2Seats();return S2?S2.near(x,z,height,occupied,reach):null;}
  let best:Seat|null=null,bestD=reach;
  for(const s of STANDS){const {d,a}=standLocal(s,x,z);if(d<s.inner-.5||d>s.inner+ROWS*ROW_DEPTH+.5||a<s.from-reach||a>s.to+reach)continue;
   const i=Math.max(0,Math.min(ROWS-1,Math.floor((d-s.inner)/ROW_DEPTH))),h=rowHeight(i);
@@ -132,7 +136,7 @@ export function nearestSeat(x:number,z:number,height:number,occupied?:ReadonlySe
 export const SEAT_VIEW={back:2.4,up:2.5,raisedBack:3.6,raisedUp:5.5,lookY:.4,raisedLookY:-2} as const;
 export function seatView(seat:Seat,raised=false){
  const v=s2Seats()?.view(seat,raised);if(v)return v;
- const s=STANDS.find(q=>q.id===seat.stand)!,{a}=standLocal(s,seat.x,seat.z),dIn=standLocal(s,seat.x,seat.z).d;
+ const s=STANDS.find(q=>q.id===seat.stand)!,{a,d:dIn}=standLocal(s,seat.x,seat.z);
  const cam=standWorld(s,dIn+(raised?SEAT_VIEW.raisedBack:SEAT_VIEW.back),a),look=standWorld(s,0,a*.45);
  return {x:cam.x,y:seat.y+(raised?SEAT_VIEW.raisedUp:SEAT_VIEW.up),z:cam.z,lx:look.x,ly:raised?SEAT_VIEW.raisedLookY:SEAT_VIEW.lookY,lz:look.z};
 }
@@ -175,15 +179,17 @@ export type SitPhase='standing'|'sitting'|'seated'|'rising';
 export const SIT_TIME=.45,STAND_PUSH=.35;
 export type SitMachine={phase:SitPhase;seat:Seat|null;blend:number};
 export const createSitMachine=():SitMachine=>({phase:'standing',seat:null,blend:0});
-export function sitDown(m:SitMachine,seat:Seat,reduced:boolean){if(m.phase==='seated'||m.phase==='sitting')return false;m.seat=seat;m.phase=reduced?'seated':'sitting';if(reduced)m.blend=1;return true;}
+/** Sitting down or seated (the machine holds the player). */
+export const sitHeld=(m:SitMachine)=>m.phase==='sitting'||m.phase==='seated';
+export function sitDown(m:SitMachine,seat:Seat,reduced:boolean){if(sitHeld(m))return false;m.seat=seat;m.phase=reduced?'seated':'sitting';if(reduced)m.blend=1;return true;}
 export function standUp(m:SitMachine,reduced:boolean){if(m.phase==='standing'||m.phase==='rising')return false;m.phase=reduced?'standing':'rising';if(reduced){m.blend=0;m.seat=null;}return true;}
 /** One tick. push: stick / keys magnitude; walk: on foot (any ride, flight or teleport gets up); away: the player is no longer at
  *  the seat (moved by something else). Returns true while the player is held in the seat. */
 export function stepSit(m:SitMachine,dt:number,o:{push:number;walk:boolean;away:boolean;reduced:boolean}){
- if((m.phase==='sitting'||m.phase==='seated')&&(o.push>STAND_PUSH||!o.walk||o.away))standUp(m,o.reduced);
+ if(sitHeld(m)&&(o.push>STAND_PUSH||!o.walk||o.away))standUp(m,o.reduced);
  if(m.phase==='sitting'){m.blend=o.reduced?1:Math.min(1,m.blend+dt/SIT_TIME);if(m.blend>=1)m.phase='seated';}
  else if(m.phase==='rising'){m.blend=o.reduced?0:Math.max(0,m.blend-dt/SIT_TIME);if(m.blend<=0){m.phase='standing';m.seat=null;}}
- return m.phase==='sitting'||m.phase==='seated';
+ return sitHeld(m);
 }
 
 // ---- Gate and sponsor layout -----------------------------------------------------------------------------------------------------
