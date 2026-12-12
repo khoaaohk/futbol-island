@@ -6,9 +6,10 @@ import {setStadium2Flight} from '../stadium2Lazy';
 // = stadiumFlight.ts FLIGHT_BODY (tests/stadium2-flight.cjs flies with that one: a mismatch fails its clearances).
 const FLIGHT_BODY={r:.6,h:1.8} as const;
 import {addFlightTall} from '../summitIsle';
-import {s2Corners,cornerOf,cornerRing,cornerXZ,cornerDU,cornerWallU,inS2Bowl,s2Params,sideById,sideDepths,deckFrame,s2RoofMasts,upperRowTop,S2_ROOF_MAST} from './layout';
+import {s2Corners,cornerOf,cornerRing,cornerXZ,cornerDU,cornerWallU,inS2Bowl,s2Params,sideById,sideDepths,deckFrame,s2RoofMasts,upperRowTop,inCornerCorridor,S2_ROOF_MAST} from './layout';
 import {S2_SCREEN} from './parts';
 import {s2StandsLandAt,s2SurfaceAt} from './standsWalk';
+import {ringAt} from './interiorView';
 // stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). stadium-shape (Dec 11, owner: "i don't
 // think we need the roofs"): the roofs are gone, so (1) the jetpack lift (summitIsle.ts addFlightTall) holds the feet S2_FLIGHT.clear m over
 // the RIM (the outer block's top, 0.9 m over the upper deck's back row) above the stands and eases down a cone over the whole open bowl
@@ -43,7 +44,7 @@ const rimSurface:S2SurfaceProvider=(x,z)=>{const P=s2Params(),I=S2_FLIGHT.landIn
  for(const m of masts())if(!m.screen&&Math.hypot(x-m.x,z-m.z)<S2_ROOF_MAST.keep+1)return null;/* the base + the leaning pole (its solid: r .9 at mid-lean) + the body */
  const L=sideLocal(x,z);if(L){const D=sideDepths(L.s);if(L.d<D.outerStart+I||L.d>L.s.wall-I)return null;
   if(L.s.id==='south'&&L.d<S2_SCREEN.d+1.6&&Math.abs(L.a)<S2_FLIGHT.screen.hw+.8)return null;// the screen's footprint
-  const F=deckFrame(L.s);if(F.stairs){const S=F.stair,sg=L.a;if(L.d<S.d1+.2+I&&sg>S.a0-I&&sg<S.a1+I)return null;}// the E / W stair shaft (open to the sky)
+  const F=deckFrame(L.s);if(F.stairs){const S=F.stair,sg=L.a;if(L.d<S.d1+.2+I&&sg>S.a0-I&&sg<S.a1+I)return null;}/* the E / W stair shaft: capped (fix9) but its cap is not a walk surface (its rails stay): no landing on it */
   return {h,kind:'rim'};}
  const q=cornerOf(x,z);if(!q)return null;const r=cornerRing(q,x,z),o=sideDepths(sideById('east')).outerStart-sideById('east').inner;
  return r.u>=o+I&&r.u<=cornerWallU(q)-I?{h,kind:'rim'}:null;};
@@ -69,7 +70,9 @@ export function s2FlightNeed(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-
  {const sf=s2WalkSurfaceAt(x,z);if(sf)return Math.max(sd<F.rimKeep||md<0?extra:-Infinity,sf.h-8);}/* a mast's hold over a surface only under its bank (the bank hangs 7.6 m over the rim: between the masts the rim is landable) */
  // stadium-shape3 (owner Dec 11: "when inside the stadium, make sure to disable flying"): NO drop-in any more: over the open bowl the hold
  // stays at rim + clear (was a cone down to the pitch); a flyer lands on the rim (s2LandAt) and walks down the rim stairs.
- if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return Math.max(extra,top);
+ /* stadium-fix9 (owner E, the final rule: "if it's open sky, allow flying"): over the open bowl (the pitch, the pitch side) NO hold: a
+    flyer may come down anywhere open (the stands' bumps still lift it over the rows) */
+ if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return extra;
  /* stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium") */
  // stadium-shape2: over THE RIM (the outer block's top, straight or corner ring) the hold is the rim itself: a flyer comes down onto
  // the rooftop walk and lands (the canopy, layout.ts s2Decks); over the rows / the bowl it keeps the rim + clear hold and the cone
@@ -111,12 +114,33 @@ export function s2Ceiling(x:number,z:number,was:number){if(was>S2_SOFFIT+.05)ret
  if(dx>F.ew.upperFront-R&&dz<F.ew.span+R||dz>F.ns.upperFront-R&&dx<F.ns.span+R)return S2_SOFFIT;
  const q=cornerOf(x,z);if(q&&cornerRing(q,x,z).u>F.ew.upperFront-F.ew.inner-R)return S2_SOFFIT;
  return Infinity;}
-/** stadium-shape3: is (x, z, feet y) ON FOOT INSIDE the new stadium (inside the outer wall, below the rim)? Then the jetpack is off
- *  (Town: the tunnel's no-fly rule, its greyed ride badge and note). Hysteresis 1 m either side of the wall line (the gates' lines): in at
- *  1 m inside, out at 1 m outside. The rim (feet over rim - 0.5 m) is outside the rule: landing on it and taking off from it stay allowed. */
+/** stadium-fix9 (owner E, Dec 11, the FINAL flight rule: "only place i can't fly is inside the stadium itself where there is a ceiling. if
+ *  there's not ceiling, i can still fly"): ONE real ceiling test. Is there built structure over the point (x, feet y, z)? The ground ring
+ *  (the mid slab), the passages / gate tunnels / shops / stair shafts (the outer block), the mid concourse and the lower rows under the
+ *  upper deck's overhang (its soffit), the corner passages under their restored rows. OPEN SKY (false): the rooftop, the upper deck's rows,
+ *  cross aisle and skybox terrace, the lower rows in front of the overhang, the pitch side, the pitch, the open part of the corner
+ *  passages, the vomitory slots, anything outside the outer wall. */
+export function s2CeilingAt(x:number,y:number,z:number):boolean{if(!inS2Bowl(x,z,0))return false;const P=s2Params(),h=y-P.baseY;
+ if(h>=P.outer.top-.6)return false;/* the rooftop */
+ const r=ringAt(x,z),d=r.d,uf=S2_FLIGHT.ew.upperFront-S2_FLIGHT.ew.inner;if(d<0)return false;/* the pitch, the pitch side */
+ if(d>=r.oS-.05)return true;/* the outer block: gates, passages, tunnels, shops, the (capped) stair shafts */
+ if(h>=P.upper.soffit-.3)return false;/* on the upper deck: rows, the cross aisle, the skybox terrace */
+ if(d>=uf){/* under the upper deck: the ground ring, the mid concourse, the back lower rows; the vomitory slots are open to the sky */
+  if(!r.q){const L=sideLocal(x,z);if(L){const F=deckFrame(L.s),D=sideDepths(L.s);for(const v of F.voms){if(L.d>=D.lowerBack&&L.d<=v.d1&&L.a>=v.a0&&L.a<=v.a1&&h>=P.concourse.top-.3)return false;
+   if(L.d>=F.aisleBack&&L.d<D.lowerBack&&L.a>=v.la0&&L.a<=v.la1&&h>=P.concourse.top-.3)return false;}}}
+  return true;}
+ return !!r.q&&cornerRoofed(r.q,x,z,h,d);}
+/** stadium-fix9 (owner C): the corner passages run under the restored lower-deck rows (the bridge: u >= vomCeil's row, 4.5 m clear) to the ring */
+function cornerRoofed(q:NonNullable<ReturnType<typeof cornerOf>>,x:number,z:number,h:number,u:number){const P=s2Params(),K=P.corner,b0=Math.ceil(K.vomCeil/P.lower.rise-1e-9)*P.lower.rowDepth;
+ return u>=b0-.05&&h<K.vomCeil&&inCornerCorridor(q,x,z,K.vomHalf+.05);}
+/** Town's no-fly hook (on foot and on every ride): a ceiling over the walker, with ~1 m of hysteresis at its edges (in at the edge, out
+ *  1 m past it). A live match keeps the old stadium's rule (Town does not ask while joined). */
 let noFlyIn=false;
-export function s2NoFly(x:number,z:number,y:number){const F=S2_FLIGHT;if(y>F.base+F.outerTop-(noFlyIn?.5:1.05)){noFlyIn=false;return false;}/* stadium-stands: hysteresis over the stair heads' top two steps (in below rim - 1.05, out above rim - 0.5) */
- noFlyIn=inS2Bowl(x,z,noFlyIn?-1:1);return noFlyIn;}
+export function s2NoFly(x:number,z:number,y:number){const C=(px:number,pz:number)=>s2CeilingAt(px,y+.1,pz);
+ noFlyIn=C(x,z)||noFlyIn&&(C(x+1,z)||C(x-1,z)||C(x,z+1)||C(x,z-1));return noFlyIn;}
+/** stadium-fix9: may a landing from the sky come down at (x, z)? Where the ground there is open (the pitch, the pitch side, the open rows,
+ *  a corner passage's open part) yes; where it is covered only onto a walk surface on top (the rim, the aisle, a row). */
+const skyLandOk=(x:number,z:number)=>!s2CeilingAt(x,s2Params().baseY+.5,z)||!!s2WalkSurfaceAt(x,z);
 /** stadium-shape4: where a landing asked at (x, z) over the new bowl goes: the point itself when s2WalkSurfaceAt has a surface there (the rim
  *  anywhere on its flat width, the aisle, a registered row); otherwise (the pitch, the pitch-side walk, the rows, covered spans, the rim's
  *  stair shafts / screen / mast bases) the NEAREST point that has one (rings of 1 m, 32 directions). null = not over the bowl. */
@@ -126,15 +150,15 @@ export function s2LandAt(x:number,z:number,ok?:(x:number,z:number)=>boolean):{x:
     the sky) must pass. The ring search used to hand back raw row-edge points; Town's canLand refused them and fell back to the island's
     findLanding, which put the flyer on the PITCH. */
  const at=(px:number,pz:number)=>{if(!inS2Bowl(px,pz,0))return null;const r=s2StandsLandAt(px,pz);/* stadium-stands: over a seat row: that row's middle */
-  const q=r??(s2WalkSurfaceAt(px,pz)?{x:px,z:pz}:null);return q&&(!ok||ok(q.x,q.z))?q:null;};
+  const q=r??(skyLandOk(px,pz)?{x:px,z:pz}:null);return q&&(!ok||ok(q.x,q.z))?q:null;};/* stadium-fix9: anywhere open (the pitch too) */
  {const q=at(x,z);if(q)return q;}
  for(let r=1;r<=100;r+=1)for(let k=0;k<32;k++){const a=k/32*Math.PI*2,q=at(x+Math.cos(a)*r,z+Math.sin(a)*r);if(q)return q;}
  return null;}
 /** stadium-fix7: may a flyer touch down at (x, z)? null = not over the bowl (the island's rules); inside it only where s2WalkSurfaceAt has a
  *  surface (the rim, the upper aisle, a seat row): never the pitch, the pitch-side walk, a stair shaft or a covered span. rooftopTravel.canLand
  *  reads it for every landing from the sky (the parachute, a fall, findLanding's search), so no path can put a flyer on the pitch. */
-export function s2SkyOk(x:number,z:number):boolean|null{return inS2Bowl(x,z,0)?!!s2WalkSurfaceAt(x,z):null;}
+export function s2SkyOk(x:number,z:number):boolean|null{return inS2Bowl(x,z,0)?skyLandOk(x,z):null;}
 let installed=false;
 /** world.ts calls this when the new bowl is mounted: the bumps, the ceiling and the lift envelope go live together. */
-export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling,noFly:s2NoFly,landAt:s2LandAt,skyOk:s2SkyOk});
+export function installStadium2Flight(){if(installed)return;installed=true;setStadium2Flight({solids:s2Solids,ceiling:s2Ceiling,noFly:s2NoFly,landAt:s2LandAt,skyOk:s2SkyOk,ceilingAt:s2CeilingAt});
  const F=S2_FLIGHT,m=F.ramp+5;addFlightTall({minX:STADIUM.x-F.ew.wall-m,maxX:STADIUM.x+F.ew.wall+m,minZ:STADIUM.z-F.ns.wall-m,maxZ:STADIUM.z+F.ns.wall+m,need:s2FlightNeed});}

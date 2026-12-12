@@ -59,7 +59,11 @@ export const S2_PARAMS={
      from the ground ring to the pitch corner is 8 m between its side walls for its whole length (was 5.5 m, pinched to ~2.5 m at the
      pitch where the stand ends met), and EVERY lower-deck row is cut there (vomCeil = the back row's 7.0 m): an open mouth on the lower
      deck under the continuous mid concourse + upper deck; the portal from the ring is 8 m x 7.0 m (the slab) */
-  vomHalf:4,vomCeil:7},
+  vomHalf:4,/* stadium-fix9 (owner C, Dec 11: "seeing through the corners" / "able to see through the stands"): each corner entrance is a
+   TUNNEL THROUGH A SOLID STAND: the rows whose tops are over 4.5 m are RESTORED over the passage (rows 9-13 bridge it: a flat ceiling
+   4.5 m clear from u 9 to the ring, a lintel facing the pitch and one facing the ring); only the rows that would block it (tops <= 4.5)
+   are cut: the open trench near the pitch (shape4's 7.0 cut every row: an open notch, the stand ends and the ring's wall seen raw) */
+  vomCeil:4.5},
  /** a gate: posts + header + turnstile islands a player walks between (lanes >= 2.3 m: no pocket) */
  gate:{post:1,postH:5.2,headerY:4.4,/* stadium-shape4: the turnstiles stand against the posts (were 2.35 m off the axis: lanes 4 m + 2 x 2.3 m): the mouth's clear lane is 8.6 m */turnstile:{w:.7,d:1.4,off:4.65,h:1.05}},
  sides:[

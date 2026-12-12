@@ -17,7 +17,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  const box=(group:Group,b:WBox,c:string,far=false)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)parts.push({kind:'box',group,far,box:b,c,id:'dress'});};
  // a piece on the face of side s: proud p (from the wall line out), along a0..a1, local heights h0..h1; split at the concourse line so
  // the part above it hides with the side's tall mesh
- const face=(s:S2Side,p0:number,p1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false)=>{const T=s.id as Group;
+ const face=(s:S2Side,p0:number,p1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false)=>{const T='outer' as Group;
   if(h1<=floor+1e-6)box('outer',worldBox(s,s.wall+p0,s.wall+p1,a0,a1,h0,h1),c,far);
   else if(h0>=floor-1e-6)box(T,worldBox(s,s.wall+p0,s.wall+p1,a0,a1,h0,h1),c,far);
   else{box('outer',worldBox(s,s.wall+p0,s.wall+p1,a0,a1,h0,floor),c,far);box(T,worldBox(s,s.wall+p0,s.wall+p1,a0,a1,floor,h1),c,far);}};
@@ -47,7 +47,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   face(s,0,.5,-s.span,s.span,top-.1,top+.1+P.outer.parapet,C.coping);/* stadium-shape2: the rim walk's outer parapet (was 0.5 m over the rim) *//* stadium-shape: ends at the corners (their coping continues it) */
   // 5. (stadium-shape: no roof: its edge fascia, accent stripe and ribs went with it)
   // 6. PASSAGES (Main Entrance, West Gate): a portal frame (two pylons + head), a cantilevered canopy above the name, tie rods
-  for(const p of s.passages){const T=s.id as Group,ph=p.h,cw=p.half+1.5,depth=east?5:3.5,cy=east?8.8:8.2;
+  for(const p of s.passages){const T='outer' as Group,ph=p.h,cw=p.half+1.5,depth=east?5:3.5,cy=east?8.8:8.2;
    for(const sg of [-1,1]){face(s,0,.6,sg*(p.half+.25),sg*(p.half+1.15),0,ph+1.2,C.pier);face(s,.6,.66,sg*(p.half+.35),sg*(p.half+1.05),.9,ph+.8,s.accent,true);}
    face(s,0,.6,-p.half-1.15,p.half+1.15,ph+.2,ph+1.2,C.pier);
    box(T,worldBox(s,s.wall,s.wall+depth,-cw,cw,cy,cy+.35),C.frame);
