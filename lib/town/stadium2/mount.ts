@@ -57,7 +57,7 @@ let PK:{B:number;rim:number;cx:number;cz:number}|null=null;const PAINT_ALT=new M
 function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.baseY,rim:P.outer.top,cx:P.centre.x,cz:P.centre.z};}
  const {B,rim,cx,cz}=PK,card=p.kind==='card',tone=s2Tone(p.c,p.kind,(p as {id?:string}).id),col=new T.Color(tone),n=g.getAttribute('normal'),q=g.getAttribute('position'),out=new Float32Array(n.count*3);
  for(let v=0;v<n.count;v++){const ny=n.getY(v),f=s2Light(ny,q.getY(v)-B,rim,p.kind);let c=col;
-  if(!card){const t=v-v%3,ov=s2Face(tone,ny,Math.min(q.getY(t),q.getY(t+1),q.getY(t+2))-B,rim,n.getX(v)*(q.getX(v)-cx)+n.getZ(v)*(q.getZ(v)-cz)>0);
+  if(!card){const t=v-v%3,ov=s2Face(tone,ny,Math.min(q.getY(t),q.getY(t+1),q.getY(t+2))-B,rim,n.getX(v)*(q.getX(v)-cx)+n.getZ(v)*(q.getZ(v)-cz)>0&&!inS2Bowl(q.getX(v),q.getZ(v),.2)/* the OUTER wall's outside face only (the rim walk's inner parapet also faces away from the pitch) */);
    if(ov){c=PAINT_ALT.get(ov)??new T.Color(ov);PAINT_ALT.set(ov,c);}}
   out[v*3]=c.r*f;out[v*3+1]=c.g*f;out[v*3+2]=c.b*f;}
  g.setAttribute('color',new T.BufferAttribute(out,3));if(g.getAttribute('uv'))g.deleteAttribute('uv');return g;}
