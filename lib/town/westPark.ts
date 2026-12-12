@@ -27,7 +27,7 @@ import {stadiumOrchardTrees,orchardPlanOf,ORCHARD_LEGACY,type StadiumOrchardTree
 import {createPondWaterMaterial,createPondPadMaterial,createPondBedMaterial,createTrailMaterial,pondSeaDistance} from '../graphics/pondWater';
 
 import type {BenchFace} from './benchFacing';
-import {STADIUM,STADIUM2,STADIUM_GATE,PITCH_RING,STADIUM_PLAZA,PLAZA_FLAG_X,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_TRAILS,PARK_GROVES,BOWL_RING,BOWL_APRON,POND_RIM,POND_Y,POND_SIGN,POND_BENCHES,POND_BENCH_BEARINGS,POND_DEPTH,POND_JETTY,POND_JETTY_AT,POND_STALL_BEARING,POND_SAND,POND_LOBE_MAX,POND_REED_BEARINGS,POND_WALK_BEARING,PLAZA_LABEL,PARK_SIGNS,TRAIL_WIDTH,
+import {STADIUM,STADIUM2,STADIUM_GATE,PITCH_RING,STADIUM_PLAZA,PLAZA_ROAD,inShuttleCorridor,PLAZA_FLAG_X,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_TRAILS,PARK_GROVES,BOWL_RING,BOWL_APRON,POND_RIM,POND_Y,POND_SIGN,POND_BENCHES,POND_BENCH_BEARINGS,POND_DEPTH,POND_JETTY,POND_JETTY_AT,POND_STALL_BEARING,POND_SAND,POND_LOBE_MAX,POND_REED_BEARINGS,POND_WALK_BEARING,PLAZA_LABEL,PARK_SIGNS,TRAIL_WIDTH,
  inStadiumFootprint,parkPathLines,trailPoints,ringPoints,segDistance,trailBeachRun,onApron,inPond,onGrass,grassEdgeDistance,pondEdge,pondShape,pondInset,pondDepthForInset,onPondJetty,type P} from './westParkLayout';
 export {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_GROVES,BOWL_RING,inStadiumFootprint,parkPathLines};
 type Tools={
@@ -126,15 +126,19 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // The paving runs on east under the x -45 street's west sidewalk (its outer edge x -51, 1.75 cm higher, the same cream and tint),
  // so no grass strip shows between them (Nov 13 2026, owner); STADIUM_PLAZA itself (flags, sponsors, analytics) is unchanged.
  // One even surface: the darker centre band (it stopped short of the street with a square end) is gone.
- {const east=PLAZA_PAVING_EAST,sheet=path((P_.minX+east)/2,pcz,east-P_.minX,P_.maxZ-P_.minZ) as unknown as T.Mesh|undefined;
-  if(sheet?.userData){sheet.userData.drapeCell=4;sheet.userData.drapeLean=LAWN_TILT;}/* (?elev=1) the plaza is level across and one steady grade along: 4 m cells follow it within 1.5 cm (500 triangles, not 5,000) */}if(paceDue())yield;
+ // stadium-plaza (lag_stadium2): the plaza ends at x -74 and the 22 m Stadium Road band (PLAZA_ROAD, abutting, not overlapping) carries on
+ // to the street on the same axis.
+ {const R=PLAZA_ROAD,east=R?R.minX:PLAZA_PAVING_EAST,sheet=path((P_.minX+east)/2,pcz,east-P_.minX,P_.maxZ-P_.minZ) as unknown as T.Mesh|undefined;
+  if(sheet?.userData){sheet.userData.drapeCell=4;sheet.userData.drapeLean=LAWN_TILT;}
+  if(R){const band=path((R.minX+R.maxX)/2,(R.minZ+R.maxZ)/2,R.maxX-R.minX,R.maxZ-R.minZ) as unknown as T.Mesh|undefined;if(band?.userData){band.userData.drapeCell=4;band.userData.drapeLean=LAWN_TILT;}}/* (?elev=1) the plaza is level across and one steady grade along: 4 m cells follow it within 1.5 cm (500 triangles, not 5,000) */}if(paceDue())yield;
  for(const side of [-1,1])for(const x of PLAZA_FLAG_X){if(paceDue())yield;
   const z=pcz+side*(P_.maxZ-P_.minZ)/2+side*.8;
   // Nov 13 2026 (owner): national flags. The pole, finial and waving cloth are plazaFlags.ts's one mesh (world.ts builds it from
   // plazaFlagPoles(), the same rule as here); only the collider is here.
   obstacles.push({x,z,w:.3,d:.3});stats.flags++;
  }if(paceDue())yield;
- for(const [x,z] of [[-118,-60],[-96,-60],[-74,-60],[-118,0],[-96,0],[-74,0]] as P[]){if(paceDue())yield;
+ // stadium-plaza (lag_stadium2): the beds stay 30 m either side of the (moved) axis, two a side, out of the shuttle corridor x -114..-92.
+ for(const [x,z] of (STADIUM2?[-121,-84].flatMap(bx=>[[bx,pcz-30],[bx,pcz+30]]):[[-118,-60],[-96,-60],[-74,-60],[-118,0],[-96,0],[-74,0]]) as P[]){if(paceDue())yield;
   // Flower beds (sponsor-free): a low kerb and a row of blossoms.
   // Elevation (?elev=1): on the hillside a 12 m bed would stand half a metre proud at one end, so it steps down the grade in four
   // 3 m planters (each on the ground at its own spot, its kerb carried 0.3 m into the ground).
@@ -157,9 +161,9 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // west (the stall stood 2.6 m in front, a bin at its knee), the south one 2 m east (a bin 3.8 m ahead); `from` keeps their old footprint.
  // bench-fixes (Dec 9 2026, owner OK; TESTS-TRIAGE 1): the north one 2 m further west (-136 -> -138): the stadium guide Beatrix's ring
  // route (leg 23) passed through its east end.
- for(const x of [-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x,nx=x===-130?-138:bx,sx=x===-130?-128:bx;bench(nx,P_.minZ+3.2,'S',nx!==bx?[bx,P_.minZ+3.2]:undefined);bench(sx,P_.maxZ-3.2,'N',sx!==bx?[bx,P_.maxZ-3.2]:undefined);}if(paceDue())yield;
+ for(const x of STADIUM2?[-130,-118,-86]/* stadium-plaza: the -64 pair stood past the shorter plaza */:[-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x,nx=x===-130?-138:bx,sx=x===-130?-128:bx;bench(nx,P_.minZ+3.2,'S',nx!==bx?[bx,P_.minZ+3.2]:undefined);bench(sx,P_.maxZ-3.2,'N',sx!==bx?[bx,P_.maxZ-3.2]:undefined);}if(paceDue())yield;
  for(const x of [-124,-80])for(const z of [P_.minZ+7,P_.maxZ-7])planter(x,z);if(paceDue())yield;
- districtSign(PLAZA_LABEL,-58,P_.maxZ+3.5);if(paceDue())yield;
+ districtSign(PLAZA_LABEL,-58,(PLAZA_ROAD?PLAZA_ROAD.maxZ:P_.maxZ)+3.5);/* stadium-plaza: beside the Stadium Road band */if(paceDue())yield;
 
  // --- The bowl's apron: paving from the stands out to the ring path (the gate, the back stairs and the corners land on it) ----
  {const {w,d,r}=BOWL_APRON,a=w/2-r,b=d/2-r,shape=new T.Shape();
@@ -261,6 +265,8 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  const clearOfPaving=(x:number,z:number,r:number)=>{
   if(onApron(x,z,r+2)||inStadiumFootprint(x,z,BOWL_RING.width+6))return false;
   if(x>P_.minX-8&&x<P_.maxX+6&&z>P_.minZ-8&&z<P_.maxZ+8)return false;
+  if(inShuttleCorridor(x,z,r))return false;/* stadium-plaza: the shuttle's corridor stays clear */
+  if(PLAZA_ROAD&&x>PLAZA_ROAD.minX-4&&x<PLAZA_ROAD.maxX+6&&z>PLAZA_ROAD.minZ-4-r&&z<PLAZA_ROAD.maxZ+4+r)return false;
   if(inPond(x,z,POND_RIM+4+r))return false;
   // Signs stay readable (owner, Nov 13 2026: a tree stood in front of STADIUM PARK): nothing within 6 m, nor in the camera's view of
   // them (the follow camera looks from the south-east, so a wider strip on that side).

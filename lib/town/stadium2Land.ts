@@ -10,6 +10,9 @@
  * Convention (the island's): metres, +x east, -x WEST, +z SOUTH, y up; sea y -0.43, natural ground 0, the west terrace y 4.2.
  */
 /** The stadium's ALLOWED AREA: bowl + ring walk + growth (rounded rectangle; y 4.2 terrace). */
+/** stadium-shuttle (Dec 11 2026, stage 1): the Stadium Shuttle's line (pure data, no imports) rides in this chunk: island modules read it
+ *  through the handed-over global like every other switch-on number (westParkLayout's footpath trails, the map, travel). */
+export * from './stadium2/shuttleLine';
 /** stadium-merge2 (Dec 11 2026, first-load JS): the RUNTIME slots of the switch-on world, on this module's (handed-over) object so every
  *  reader reaches them through the one global `__fiStadium2Land` (also across the Node tools' per-module contexts, which share this
  *  object): mod = the bowl's lazy chunk (stadium2/mount.ts), hub = the mounted bowl's bridges (view, warm steps), flight = its solids +
@@ -110,8 +113,24 @@ export function s2Beach(b:BeachDef):BeachDef{const dx=S2_SEA.beachScatter[0]-b.s
 /** stadium-S1b (owner ruling Dec 10): the old gate's dress and the west steps / wall rows are RETIRED: every row west of x -124 (the
  *  plaza's east arrival end, x >= -124, stays); the stair-top set moves with the stair (it then lies west of -124 too: retired). */
 export const MATCHDAY_S2_WEST_X=-124;
+/** stadium-plaza (Dec 11 2026, owner: "shift up the plaza so it lines up with the entrance"): the plaza (westParkLayout STADIUM_PLAZA) moved
+ *  from the old bowl's axis z -30 to the Main Entrance's z -53.5 (S2_PLAZA_DZ). Its ramp dress moves with it, minus every piece in the
+ *  Stadium Shuttle corridor x -114..-92 (RAIL-STUDY-DEC11: track on x -106); the street end is re-laid in the 22 m Stadium Road band
+ *  (x -74..-50.7, z -64.5..-42.5: Old Town's Makers House stands at z -79.5..-66.5 beside it). */
+export const S2_PLAZA_DZ=S2_STADIUM.z+30;
+const inCorridor=(x:number)=>x>-114.5&&x<-91.5;
+type MRow=MatchdayDef['rows'][number];
+const S2_ARRIVAL_ROWS=((z:number,P:number):readonly MRow[]=>[
+ ['arch',-71,z,P/2,16,6.4],['way',-62,z,-P/2,0,3.4],['way',-62,z-3.5,-P/2,2,3.4],['way',-62,z+3.5,-P/2,1,3.4],
+ ['flag',-75,z-9.6,0,7.6,0],['flag',-75,z+9.6,0,7.6,1],['flag',-67,z-9.6,0,7,2],['flag',-67,z+9.6,0,7,0],
+ ['booth',-60.2,z-8.5,P/2],['welcome',-59.5,z+8.7,P/2],['mast',-56,z-7.7,P/2,0],['mast',-56,z+7.7,P/2,1],['bin',-61.9,z-9.8,0,2,0],
+ ['bollard',-53.6,z-9.6],['bollard',-53.6,z-6.6],['bollard',-53.6,z+6.6],['bollard',-53.6,z+9.6],
+])(S2_STADIUM.z,Math.PI);
 export function s2Matchday(approach:MatchdayDef,steps:MatchdayDef):readonly MatchdayDef[]{const keep=(d:MatchdayDef):MatchdayDef=>({...d,rows:d.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X)});
- const dx=-98,dz=S2_STAIR_Z+18.5;return [keep(approach),keep({...steps,box:[steps.box[0]+dx,steps.box[1]+dx,steps.box[2]+dz,steps.box[3]+dz],rows:steps.rows.map(r=>shiftRow(r,dx,dz))})];}
+ const pz=S2_PLAZA_DZ,a=approach,plaza:MatchdayDef={...a,box:[a.box[0],a.box[1],a.box[2]+pz,a.box[3]+pz],
+  rows:[...a.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X&&r[1]<-76&&!inCorridor(r[1])).map(r=>shiftRow(r,0,pz)),...S2_ARRIVAL_ROWS],
+  lines:(a.lines??[]).filter(l=>Math.min(l[1],l[3])>=MATCHDAY_S2_WEST_X&&!inCorridor(l[1])&&!inCorridor(l[3])).map(l=>{const c=[...l] as number[];c[2]+=pz;c[4]+=pz;return c as unknown as typeof l;})};
+ const dx=-98,dz=S2_STAIR_Z+18.5;return [plaza,keep({...steps,box:[steps.box[0]+dx,steps.box[1]+dx,steps.box[2]+dz,steps.box[3]+dz],rows:steps.rows.map(r=>shiftRow(r,dx,dz))})];}
 /** Fishing spots on the new coast (by id). */
 const S2_IDS:Record<string,object>={'west-cove':S2_SEA.westCove,'north-point':S2_SEA.northPoint,'stadium-rocks':S2_SEA.stadiumRocks,'sunset-shoals':S2_SEA.sunsetShoals};
 export function s2Ids<T extends {id:string}>(l:T[]):T[]{return l.map(e=>{const o=S2_IDS[e.id] as {buoy?:object}|undefined;return o?{...e,...o,...(o.buoy?{buoy:{...o.buoy}}:{})}:e;});}
@@ -126,3 +145,10 @@ export const S2_WEST_TRAIL={curve:[[-275,-30],[-310,-30],[-350,S2_STAIR_Z],[-383
 export function s2TrailCut<P extends readonly number[]>(pts:P[]):P[]{const S=S2_STADIUM;return pts.filter(p=>!(Math.abs(p[0]-S.x)<S.bowlW/2+2&&Math.abs(p[1]-S.z)<S.bowlL/2+2));}
 /** shoreline.ts: the west extension's headland replaces the four old west anchors (the first 19 stay). */
 export function s2Coast(a:number[][]):number[][]{return [...a.slice(0,19),...S2_COAST_WEST.map(p=>[p[0],p[1]])];}
+/** stadium-shuttle (stage 1): comicParkDress LILY_POND rows with the Stadium Shuttle: the pond walk now leaves the footpath at z 89.7 (it
+ *  left the old trail at 84.3; west of x -107 it runs where it did), so the entrance hedge that now stood on its mouth moves 5.9 m south; the
+ *  kick-about lawn pieces that stood 0.3-1.5 m behind the Lily Pond platform (rebound board, shrub, small-sided goal) step 3 m west. */
+export function s2LilyRows<R extends readonly unknown[]>(rows:readonly R[]):R[]{return rows.map(r=>{const x=r[1] as number,z=r[2] as number;
+ const at=(l:readonly (readonly [number,number])[])=>l.some(([a,b])=>a===x&&b===z);
+ return at(LILY_ENTRANCE)?shiftRow(r,0,5.9):at(LILY_NEAR)?shiftRow(r,-3,0):r;});}
+const LILY_ENTRANCE=[[-105.1,87.6]] as const,LILY_NEAR=[[-108.4,68.8],[-107.8,61.4],[-109.2,75.6]] as const;

@@ -97,5 +97,15 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   for(const l of all)for(const p of l.points)assert.ok(!LM.onLand(p.x,p.z)&&LM.distanceToLand(p.x,p.z)>=4,l.id+' point on/near land ('+p.x.toFixed(0)+', '+p.z.toFixed(0)+')');
   const B=on('lib/town/comicBeachDress.ts').COMIC_BEACHES.find(b=>b.id==='golden-goal-beach');for(const r of B.rows)assert.ok(SH.onIsland(r[1],r[2]),'beach row on the island: '+r[0]+' '+r[1].toFixed(1)+','+r[2]);
  });
+ await ok('stadium-plaza: the plaza, its Stadium Road band, the apron and the trails off the plaza sit on the Main Entrance axis; the shuttle corridor is clear',async()=>{
+  const on=await sandbox('?look=comic&lag_stadium2=1'),WP=on('lib/town/westParkLayout.ts'),S=on('lib/town/stadium2Land.ts'),ax=S.S2_STADIUM.z,P=WP.STADIUM_PLAZA,R=WP.PLAZA_ROAD,A=WP.BOWL_APRON;
+  assert.equal(WP.PLAZA_AXIS_Z,-53.5);assert.equal(WP.STADIUM_GATE.z,ax);
+  for(const b of [P,R])assert.equal((b.minZ+b.maxZ)/2,ax,'centred on the axis');assert.equal(A.z,ax);
+  assert.deepEqual({...P},{minX:-140,maxX:-74,minZ:-75.5,maxZ:-31.5});assert.deepEqual({...R},{minX:-74,maxX:-50.7,minZ:-64.5,maxZ:-42.5});
+  assert.equal(S.S2_PLAZA_DZ,-23.5);
+  const ne=WP.PARK_TRAILS.find(t=>t.id==='north-east').curve,se=WP.PARK_TRAILS.find(t=>t.id==='south-east').curve;
+  assert.equal(ne[0][1]+se[0][1],2*ax,'the two plaza trails leave the plaza mirrored about the axis');/* stadium-shuttle (Dec 11): the track took x -106; the two trails are the footpath ~6.5 m east of it */for(const c of [ne,se])assert.ok(Math.abs(c[0][0]-(-106+6.5))<.5,'trail mouth x '+c[0][0]);
+  const fl=WP.PLAZA_FLAG_X;for(const x of fl)assert.ok(x<-114||x>-92,'flag x '+x+' outside the shuttle corridor');
+ });
  console.log(failed?failed+' FAILED':'all passed');process.exit(failed?1:0);
 })();

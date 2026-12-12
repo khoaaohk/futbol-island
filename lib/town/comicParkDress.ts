@@ -142,6 +142,7 @@ export const LILY_POND:ParkDef={id:'lily-pond',density:.8,box:[-210,-103,44,122]
   ...[15,22,46,128,165,178,190,206,216,232,242,262,312,328,343].map(d=>onBank('reeds',d,-.7,0,1.3)),
   ...[30,140,200,252,330,100].map(d=>onBank('lily',d,-4)),
  ]};
+{const S=(globalThis as {__fiStadium2Land?:{s2LilyRows:(r:ParkDef['rows'])=>ParkDef['rows']}|null}).__fiStadium2Land;if(S)(LILY_POND as {rows:ParkDef['rows']}).rows=S.s2LilyRows(LILY_POND.rows);}/* stadium-shuttle: clear of the Stadium Shuttle's Lily Pond stop; the entrance follows the moved pond walk */
 /** Summit Isle's top (the terrace round the Summit 5s pitch, 50 m up; fence x 611..653, z 104.6..131.4): its name board where the trail
  *  arrives at the gate, a toposcope by the lookout naming what you can see, benches looking north over Coral Cay, cairns, fingerposts,
  *  alpine flowers along the terrace's edge. A different mix from the park: stone, timber and small flowers, no lawns' furniture. */
