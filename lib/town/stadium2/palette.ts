@@ -13,6 +13,9 @@ export const S2C={
  brand:'#5fbf4e',brandDeep:'#2e8048',blue:'#3f8fd0',yellow:'#f2c230',purple:'#8f6ad8',
  /* signage + small things */
  cream:'#f4efe2',steel:'#dcd8cc',wood:'#a67d55',woodDark:'#6b4e36',
+ /* stadium-open (owner Dec 12: the mid concourse "should feel more open"): its ceiling (the upper deck's soffit) and back wall in a LIT
+    light concrete, and the light strips under the soffit at the bay rhythm (vertex colour only: no lights) */
+ lit:'#efe8d8',lamp:'#fff4d6',
 } as const;
 export type S2Role=keyof typeof S2C;
 /** THE ONE LINE for the owner's yes / no (coordinator, Dec 11): the building's band accent (the band round the facade, the band
@@ -34,6 +37,7 @@ const STRUCT:Record<string,string>={
  '#244d49':R.ink,'#385a4e':R.ink,'#2d3550':R.ink,'#53605f':R.inkSoft,'#1d2b2a':R.inkDeep,'#3a3a3a':R.inkDeep,
  '#3e5f73':R.glass,'#365b56':R.glass,'#a9d3d6':R.glassLight,'#7fb3b8':R.glassLight,
  '#d6453d':S2_ACCENT,/* the old team accent: see S2_ACCENT */'#8c2f39':R.brandDeep,'#6f2430':R.ink,/* the VIP chairs: burgundy -> the brand's deep green on ink */
+ '#ede6d6':R.lit,'#fffbe8':R.lamp,/* stadium-open */
  '#e3b341':R.yellow,'#e98a3a':R.yellow,'#2f9a5a':R.brandDeep,'#2f6fb5':R.blue,'#7a4fa0':R.purple,'#7a5638':R.wood,'#5a4636':R.woodDark,'#3b2b25':R.woodDark,
 };
 /** legacy crowd-card hex -> the brand-weighted crowd: greens 3/8, cream 2/8, ink 1/8, blue 1/8, yellow 1/8 (no red, orange, black) */
@@ -53,7 +57,9 @@ export function s2Face(tone:string,ny:number,h:number,rim:number,outward:boolean
  *  ny = the face normal's y, h = the vertex height above the terrace (m), rim = the rim's height. Undersides are dark; tops are
  *  light and a touch lighter higher up (light falls into the bowl); walls run from a dark foot to a light top in ONE continuous ramp
  *  by absolute height, so stacked pieces never band at a joint; a crowd card is flat. */
-export function s2Light(ny:number,h:number,rim:number,kind:string):number{
- if(kind==='card')return .9;const t=Math.max(0,Math.min(1,h/rim));
+export function s2Light(ny:number,h:number,rim:number,kind:string,tone?:string):number{
+ if(kind==='card')return .9;
+ /* stadium-open: the mid concourse's lit ceiling + back wall read bright (an underside lit from the strips, not dark); the strips glow */
+ if(tone===R.lamp)return 1.55;if(tone===R.lit)return ny<-.5?1.12:1.02;const t=Math.max(0,Math.min(1,h/rim));
  if(ny<-.5)return .6;if(ny>.7)return .97+.07*t;
  return (h<.12?.66:.74)+.14*t;}

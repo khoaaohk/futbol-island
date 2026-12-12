@@ -56,7 +56,7 @@ export * as layout from './layout';export * as shuttle from './shuttleLine';/* s
 let PK:{B:number;rim:number;cx:number;cz:number}|null=null;const CROWN_C=new T.Color();const PAINT_ALT=new Map<string,T.Color>();
 function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.baseY,rim:P.outer.top,cx:P.centre.x,cz:P.centre.z};}
  const {B,rim,cx,cz}=PK,card=p.kind==='card',tone=s2Tone(p.c,p.kind,(p as {id?:string}).id),col=new T.Color(tone),n=g.getAttribute('normal'),q=g.getAttribute('position'),out=new Float32Array(n.count*3);
- for(let v=0;v<n.count;v++){const ny=n.getY(v),f=s2Light(ny,q.getY(v)-B,rim,p.kind);let c=col;
+ for(let v=0;v<n.count;v++){const ny=n.getY(v),f=s2Light(ny,q.getY(v)-B,rim,p.kind,tone);let c=col;
   if(!card){const t=v-v%3,ov=s2Face(tone,ny,Math.min(q.getY(t),q.getY(t+1),q.getY(t+2))-B,rim,n.getX(v)*(q.getX(v)-cx)+n.getZ(v)*(q.getZ(v)-cz)>0&&!inS2Bowl(q.getX(v),q.getZ(v),.2)/* the OUTER wall's outside face only (the rim walk's inner parapet also faces away from the pitch) */);
    if(ov){c=ov===S2C.brand?CROWN_C:PAINT_ALT.get(ov)??new T.Color(ov);PAINT_ALT.set(ov,c);}}
   if(c===CROWN_C){out[v*3]=S2_CROWN_LINEAR[0];out[v*3+1]=S2_CROWN_LINEAR[1];out[v*3+2]=S2_CROWN_LINEAR[2];continue;}/* stadium-fix14 (I): the crown = the logo's rendered green (palette.ts) */
