@@ -522,10 +522,10 @@ const tallNeed=(x:number,z:number)=>TALL&&!offBox(x,z,TALL,0)?TALL.need(x,z):-In
 const envNeed=(x:number,z:number)=>!TALL?summitEnvelope(x,z)+FLIGHT_CLEARANCE:Math.max(offBox(x,z,SUMMIT_BOX,LIFT_RANGE)?-Infinity:summitEnvelope(x,z)+FLIGHT_CLEARANCE,tallNeed(x,z));
 const cruiseWant=(need:number,base:number)=>{const gap=Math.max(0,8-Math.abs(need-base))/8;return Math.max(base,need)+gap*gap*2;};// a smooth max (exact 8 m either side): the climb eases in
 export function createSummitFlightLift(){
- let y=NaN,v=0,acc=0,pre=NaN,target=NaN,prevBase=NaN,lookX=0,lookZ=0,floorHits=0;
+ let y=NaN,v=0,acc=0,pre=NaN,target=NaN,prevBase=NaN,lookX=0,lookZ=0,floorHits=0,hold=NaN;
  const settled=(base:number)=>Math.abs(y-base)<.01&&Math.abs(v)<.01&&Math.abs(target-base)<.01;
  return {get lift(){return Number.isFinite(y)&&Number.isFinite(prevBase)?y-prevBase:0;},get floorHits(){return floorHits;},get speed(){return v;},
-  reset(){y=NaN;v=0;acc=0;pre=target=NaN;prevBase=NaN;lookX=lookZ=0;},
+  reset(){y=NaN;v=0;acc=0;pre=target=NaN;prevBase=NaN;lookX=lookZ=0;hold=NaN;},
   update(x:number,z:number,vx:number,vz:number,base:number,dt:number,cruise=base){
    const B=SUMMIT_BOX,m=LIFT_RANGE,far=offBox(x,z,B,m)&&(!TALL||offBox(x,z,TALL,m)),fresh=!Number.isFinite(y);
    if(fresh||far&&settled(base)){y=base;v=0;acc=0;pre=target=base;prevBase=base;lookX=vx;lookZ=vz;if(far)return 0;}
@@ -537,6 +537,9 @@ export function createSummitFlightLift(){
    if(!far){const sp=Math.hypot(lookX,lookZ),dx=sp>.5?lookX/sp:0,dz=sp>.5?lookZ/sp:0,reach=Math.min(sp,40);let need=envNeed(x,z);
     if(sp>.5)for(const t of LOOK_TIMES){const d=reach*t;need=Math.max(need,envNeed(x+dx*d,z+dz*d)-FLIGHT_CLIMB_GRADE*d);}
     want=cruiseWant(need,cruise);}
+   // flight-hover (Dec 12 2026, owner: "floating there ... keep the same flying height"): in the tall place's box (the new bowl; TALL is
+   // null with lag_stadium2 off) a near-stopped flyer (< 4 m/s) keeps the height it had as it slowed (raised if a need asks, never lowered) until it moves on.
+   if(TALL){hold=vx*vx+vz*vz<16&&!offBox(x,z,TALL,0)?hold>=0?hold:y:NaN;if(hold>want)want=hold;}
    want=Math.max(want,base);
    // Take-off: the cruise height eases up from the ground and the flight rides on it (never below the base), keeping the
    // take-off's upward speed only as far as the mountain ahead needs it (carrying all of it sent the flight soaring).

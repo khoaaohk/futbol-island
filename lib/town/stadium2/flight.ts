@@ -68,23 +68,15 @@ function s2FlightNeed0(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIU
  // the screen and the masts: their own hold near them (a flyer at the rim's hold would meet them)
  let extra=-Infinity;const sz=Math.abs(z-STADIUM.z-F.screen.z),sx=Math.abs(x-STADIUM.x)-F.screen.hw-m,sd=Math.hypot(Math.max(0,sx),Math.max(0,sz-m));// a ramp up to the screen's hold, like the bowl's own
  if(sd<F.ramp)extra=F.base+F.screen.top+F.clear-F.rampGrade*2*Math.max(0,sd-4);
- let md=Infinity;for(const M of masts()){const d=Math.hypot(x-M.hx,z-M.hz)-F.mast.head-m;md=Math.min(md,d);if(d<F.ramp)extra=Math.max(extra,M.top+F.clear-F.rampGrade*2*Math.max(0,d-4));}/* stadium-shape4: the eight rim masts */
+ for(const M of masts()){const d=Math.hypot(x-M.hx,z-M.hz)-F.mast.head-m;if(d<F.ramp)extra=Math.max(extra,M.top+F.clear-F.rampGrade*2*Math.max(0,d-4));}/* stadium-shape4: the eight rim masts */
  if(o>0)return Math.max(extra,o>F.ramp?-Infinity:top-F.rampGrade*o);// the approach ramp: already climbing before the outer wall
- /* stadium-shape4 (the owner's final rule): over a surface a flyer may land on (s2WalkSurfaceAt: the rim, the upper aisle, a registered
-    stand row) the hold lets it down onto it (8 m under it: summitIsle cruiseWant's smooth max adds up to 2 m within 8 m of the need, so
-    the surface itself is the floor); everywhere else over the bowl (the pitch, the pitch-side walk, the rows, covered spans) it stays at
-    rim + clear (>= 8 m over the pitch and the pitch-side walk). The screen's / masts' holds stand only within rimKeep m of them. */
- {const sf=s2WalkSurfaceAt(x,z);if(sf)return Math.max(sd<F.rimKeep||md<0?extra:-Infinity,sf.h-8);}/* a mast's hold over a surface only under its bank (the bank hangs 7.6 m over the rim: between the masts the rim is landable) */
- // stadium-shape3 (owner Dec 11: "when inside the stadium, make sure to disable flying"): NO drop-in any more: over the open bowl the hold
- // stays at rim + clear (was a cone down to the pitch); a flyer lands on the rim (s2LandAt) and walks down the rim stairs.
- /* stadium-fix9 (owner E, the final rule: "if it's open sky, allow flying"): over the open bowl (the pitch, the pitch side) NO hold: a
-    flyer may come down anywhere open (the stands' bumps still lift it over the rows) */
- if(dx<F.ew.upperFront&&dz<F.ns.upperFront)return extra;
- /* stadium-shape2 (owner Dec 11: "we also need to be able to land on top of the stadium") */
- // stadium-shape2: over THE RIM (the outer block's top, straight or corner ring) the hold is the rim itself: a flyer comes down onto
- // the rooftop walk and lands (the canopy, layout.ts s2Decks); over the rows / the bowl it keeps the rim + clear hold and the cone
- const rim=F.base+F.outerTop,onRim=(dx>=F.ew.outerStart&&dx<=F.ew.wall&&dz<F.ew.span)||(dz>=F.ns.outerStart&&dz<=F.ns.wall&&dx<F.ns.span)||(()=>{const q=cornerOf(x,z);return !!q&&inS2Bowl(x,z,0)&&cornerRing(q,x,z).u>=F.ew.outerStart-F.ew.inner;})();
- if(onRim)return Math.max(sd<F.rimKeep||md<F.rimKeep?extra:-Infinity,rim-8);// the rim's edges / shaft / screen / mast surroundings (not landable: no surface) keep the rim floor too
+ /* flight-hover (Dec 12 2026, owner: "when flying above the stadium roof and floating there, it should not lower the player, it should keep
+    the same flying height"): over the WHOLE footprint (the rim, the aisle, the rows, the pitch) the hold is the rim + clear plateau (and
+    the screen / masts over it), as before stadium-shape2. Shape2..fix9 let it fall to surface - 8 m over a landable surface and to nothing
+    over the open bowl ("a flyer may come down"), but Town never lowers its base (the 28 m cruise): a flyer only comes down by the land
+    control (s2LandAt, then Town's 0.95 s ease to the floor) or the parachute, neither of which reads this hold. So the low hold only
+    pulled a hovering flyer DOWN to the 28 m cruise: 2 m inside the rim block (30.3 m). Landing on the rim / a row / the pitch is unchanged;
+    the hover itself is held by summitIsle.ts (the lift keeps the height a near-stopped flyer stopped at, inside the tall box). */
  return Math.max(extra,top);}
 export function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],B=F.base;
  const add=(kind:FlightSolidKind,x0:number,x1:number,z0:number,z1:number,y0:number,y1:number)=>{const hw=(x1-x0)/2,hd=(z1-z0)/2;
