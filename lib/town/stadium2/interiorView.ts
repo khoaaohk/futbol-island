@@ -114,7 +114,7 @@ function standTop(x:number,z:number,rim:boolean,lowDeck:boolean){const r=ringAt(
 /** stadium-open: (x, z) on an E / W rim stair's strip */
 function rimStairAt(x:number,z:number){const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lz)>CZ||Math.abs(lx)<=CX)return false;const O=P.outer;return Math.abs(lz-O.stairA)<O.stairW/2+.3;}
 export function radialAt(x:number,z:number,h:number):boolean{const lx=x-C0.x,lz=z-C0.z,ax=Math.abs(lx),az=Math.abs(lz);
- if(h>=RIM)return false;
+ if(h>=P.outer.top-.15)return false;/* stadium-open: up to the rooftop's own level (the top rows are part of the run) */
  if(ax>CX&&az>CZ){const q=cornerOf(x,z);if(!q)return false;return h>=AISLE_H-.3&&inCornerAisle(q,x,z,.15)&&cornerRing(q,x,z).u>=CORNER_AISLE_U-1.3;}
  const ew=az<=CZ&&ax>CX,ns=ax<=CX&&az>CZ;if(!ew&&!ns)return false;
  const id=ew?(lx>0?'east':'west'):(lz<0?'north':'south'),T=SD.find(t=>t.s.id===id)!,d=ew?ax:az,a=ew?lz:lx,inA=(sp:[number,number][])=>sp.some(([a0,a1])=>a>a0-.15&&a<a1+.15);
@@ -129,7 +129,7 @@ export function classify(x:number,z:number,h:number):number{
    if(o>-1&&o<gateLead[i]&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
   return VIEW.OUT*16;}
  const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lx)<CX-5&&Math.abs(lz)<CZ-5)return VIEW.OUT*16;// the pitch: the follow camera
- if(h>=RIM)return VIEW.OUT*16;/* the top rim ring (stadium-shape2: walkable, its 'air' view) and anything over the stands: the follow camera */
+ if(h>=RIM&&!radialAt(x,z,h))return VIEW.OUT*16;/* stadium-open: a radial stair keeps its camera up to the rooftop *//* the top rim ring (stadium-shape2: walkable, its 'air' view) and anything over the stands: the follow camera */
  for(let j=0;j<stairs.length;j++){const s=stairs[j];if(x>Math.min(s.x0,s.x1)-.2&&x<Math.max(s.x0,s.x1)+.2&&z>s.z0+.3&&z<s.z1+.2)return VIEW.STAIR*16+j;}
  /* stadium-fix9 (owner F, Dec 11: "shouldn't be able to see through here"): the MID CONCOURSE is a covered space (the upper deck is its
     ceiling, 2.5 m over the floor): the CORRIDOR camera inside it, along the concourse, under the soffit (key RING*16+MID). The stand
@@ -261,15 +261,18 @@ export function createInteriorView(){
      if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
     /* stadium-fix11 (interior: out of frame on phone corners / the concourse): a portrait lens is narrow (~18 deg each side): its look point
        stays nearer the walker (PORTRAIT_LEAD of the look-ahead), so a camera the ring's walls push sideways in a turn keeps them in frame */
-    const lead=aspect<.85&&kind!==VIEW.PASS?(radial?.15:PORTRAIT_LEAD):1;/* stadium-open: a radial stair on a phone (the lifted camera over a steep run): look nearly at the walker */st.look.x=px+fx*A*near*lead;st.look.y=floorE+LH;st.look.z=pz+fz*A*near*lead;
+    const lead=kind===VIEW.OUT?0:aspect<.85&&kind!==VIEW.PASS?(radial?.15:PORTRAIT_LEAD):1;/* stadium-open: a radial stair on a phone (the lifted camera over a steep run): look nearly at the walker */st.look.x=px+fx*A*near*lead;st.look.y=floorE+LH;st.look.z=pz+fz*A*near*lead;
     fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
    st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right
    *  = its right. A held stick keeps the frame it started in while the view changes kind or a corridor's camera turns round (never a
    *  reversal); round the ring / the bowl the frame follows the curve. Same length as Town's (speeds untouched). */
   steer(sx:number,sy:number,ix:number,iz:number,dt:number,out:{x:number;z:number}){
-   out.x=ix;out.z=iz;const on=w>0&&st.kind!==VIEW.OUT;ctlW=on?Math.min(1,ctlW+dt/CTL_BLEND):Math.max(0,ctlW-dt/CTL_BLEND);st.ctl=ctlW;
-   const hold=Math.hypot(sx,sy)>.12,sa=Math.atan2(sx,-sy),want=on?yawE:ISLAND_UP;
+   out.x=ix;out.z=iz;const on=w>0&&st.kind!==VIEW.OUT,hold=Math.hypot(sx,sy)>.12,keep=!on&&hold&&held&&ctlW>0&&Math.abs(ang(Math.atan2(sx,-sy)-gripA))<=.55;
+   /* stadium-open: leaving the bowl's views with the stick HELD (a stair's top onto the rooftop) keeps the frame the hold started in until
+      the stick is let go or re-aimed (the island's frame turned a held climb up to 180 deg on the rooftop) */
+   ctlW=on?Math.min(1,ctlW+dt/CTL_BLEND):keep?ctlW:Math.max(0,ctlW-dt/CTL_BLEND);st.ctl=ctlW;
+   const sa=Math.atan2(sx,-sy),want=on?yawE:keep?ctlYaw:ISLAND_UP;
    // a new grip (or a held stick / key set turned > ~30 deg: the player re-aimed from what they see) takes the view's frame at once; a held
    // one follows the view at most CTL_TURN rad/s (a zone change turns it with the camera, smoothly); a corridor camera turning ROUND
    // (a new camera end) never turns a held stick: that frame waits for the next grip (no reversal)
