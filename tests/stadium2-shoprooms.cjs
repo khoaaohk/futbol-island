@@ -82,4 +82,51 @@ ok('kid-safe + view-only: keeper words and room UI pass the store word checks; n
   assert.ok(!/<a[\s>]|href=|<form|<input|window\.open|location\.href|spendArcadeCoins|buyDesign|CoinPill/.test(src),f);for(const m of src.matchAll(/>([^<>{}]+)</g))assert.equal(C.forbiddenIn(m[1]),null,f+': '+m[1]);
   assert.ok(!/['"`](Buy|Price|Order|Shop now)/i.test(src),f);}
 });
+
+// ---- THE "ENTER" PATH, link by link (what must be true in a real build for the shopfront prompt to say Enter and open the room) ----
+// 1 the land is handed over (stadium2Land.s2Enter: the s2 bake gate on -> __fiStadium2Land; a build needs FI_BAKE_S2=1 prebuild)
+// 2 Town's store hook S2G().st -> the fronts + HUD chunks load west of x -60 (stadium2Land S2RT.st)
+// 3 Town registered __fiS2Rooms (Kit Shop in-page on = the comic default) with the SAME plugin array it hands RoomLayer
+// 4 mount.ts s2Stores reads the bridge, pushes the plugin, turns the fronts' Enter on (setStoreEnter) and registers a door at the front
+// 5 storeFronts.update says Enter when storeDoor.enter is set; StoreHud routes the tap through storeDoor.enter before the panel
+// 6 RoomLayer reads plugin doors live (proximity prepare) and finds the plugin by id for the request (key `s2shop:<store>`)
+ok('Enter path 1-2: the bake hands the land over; the fronts load only west of x -60 and every shop door spot is west of that',()=>{
+ const land=read('lib/town/stadium2Land.ts');assert.match(land,/if\(g\.on\)G\.__fiStadium2Land=m;/);assert.match(land,/S2RT\.mod&&a\.x<-60\)h=S2RT\.mod\.s2Stores\(o\)/);
+ assert.match(read('components/Town.tsx'),/const s2Stores=S2G\(\)\?\.st\?\.\(\{scene,renderer,onOpen:\(\)=>resetInputs\(\)\}\)\?\?null;/);
+ const SF=require('./stadium2-coplanar-lib.cjs').load(path.join(ROOT,'lib/town/stadium2/storeFronts.ts'));
+ const ms=SF.contractMounts();assert.equal(ms.length,2);
+ for(const f of ms){const th=Math.PI-f.yaw,x=f.x+f.bay.door.x*Math.cos(th)+SF.STORE_FRONT.walk*Math.sin(th),z=f.z-f.bay.door.x*Math.sin(th)+SF.STORE_FRONT.walk*Math.cos(th);
+  assert.ok(x< -60,f.store+' door spot west of the fronts gate');assert.ok(L.shopRoomLayout(f.store),f.store+' has a room');
+  // the door spot is ON the walk-up line (inside the Enter zone: it is registered from that zone) and within the host's prepare radius
+  const h=f.bay.width/2-1;assert.ok(Math.abs(f.bay.door.x)<=h,f.store+' door inside the walk-up segment');
+  const R=require('vm').runInNewContext('('+read('lib/rooms/rooms.ts').match(/PREPARE_M=(\d+)/)[1]+')');assert.ok(R>=SF.STORE_REACH+h,'prepare radius covers the whole Enter zone');}
+ assert.match(read('lib/town/stadium2/mount.ts'),/spots\[f\.store\]=\{x:\+\(f\.x\+f\.bay\.door\.x\*Math\.cos\(th\)\+m\.STORE_FRONT\.walk\*Math\.sin\(th\)\)/,'mount.ts uses the same door-spot formula');
+});
+ok('Enter path 3: Town registers the bridge (in-page Kit Shop rule) with the plugin array RoomLayer gets; RoomLayer mounts under the same rule',()=>{
+ const t=read('components/Town.tsx');
+ assert.match(t,/useEffect\(\(\)=>\{if\(!shopInpage\)return;const g=globalThis as \{__fiS2Rooms\?:unknown\};g\.__fiS2Rooms=\{plugins:roomPlugins,request:setS2Room\};/);
+ assert.match(t,/const roomPlugins=useRef\(\[/);assert.match(t,/\(konbiniInpage\|\|museumInpage\|\|shopInpage\|\|arcadeInpage\)&&ready&&!failed&&<RoomLayer [^>]*plugins=\{roomPlugins\}/);
+ assert.match(t,/onRequestFallback:\(\)=>\{setS2Room\(null\);\(globalThis.{0,60}\.__fiS2Rooms\?\.fallback\?\.\(\);\}\}:null/,'a failed room falls back to the item panel');
+});
+ok('Enter path 4-5: mount.ts wires plugin + Enter + door registration; the fronts say Enter; the HUD tap tries the room first',()=>{
+ const mt=read('lib/town/stadium2/mount.ts'),f=mt.slice(mt.indexOf('export function s2Stores('),mt.indexOf('export const s2Area'));
+ assert.match(f,/const B=typeof window!=='undefined'\?s2RoomsBridge\(\):null,plug=B\?s2ShopPlugin\(\):null/,'bridge read when the shops mount (not at chunk load)');
+ assert.match(f,/B\.plugins\.push\(plug\)/);assert.match(f,/if\(B\)m\.setStoreEnter\(id=>\{if\(!plug\|\|!plug\.doors\[id\]\)return false;lastAsk=id;B\.request\(id\);return true;\}\)/);
+ assert.match(f,/const r=s\.update\(a\),id=s\.near;if\(plug&&id&&!plug\.doors\[id\]&&spots\[id\]\)plug\.doors\[id\]=spots\[id\];return r;/,'door registered in the same update that shows the prompt');
+ assert.match(f,/B\.plugins\.splice\(i,1\)/,'dispose removes the plugin');
+ const sf=read('lib/town/stadium2/storeFronts.ts');assert.match(sf,/const word=storeDoor\.enter\?'Enter':'Look inside'/);assert.match(sf,/export function setStoreEnter/);assert.match(sf,/export const openStorePanel/);
+ assert.match(sf,/dispose\(\)\{gone=true;storeDoor\.enter=null;/);
+ assert.match(read('components/stadium2/StoreHud.tsx'),/if\(id&&!storeDoor\.enter\?\.\(id\)\)storePanel\.open\(id\);/);
+ // the switch logic itself (storePanelState in Node): no Enter hook = panel; a hook that refuses (no door yet) = panel; else the room
+ const P=load('lib/town/stadium2/storePanelState.ts'),tap=id=>{if(!P.storeDoor.enter?.(id))P.storePanel.open(id);};
+ tap('club-shop');assert.equal(P.storePanel.get(),'club-shop');P.storePanel.close();
+ const doors={};let asked=null;P.storeDoor.enter=id=>{if(!doors[id])return false;asked=id;return true;};tap('club-shop');assert.equal(P.storePanel.get(),'club-shop');P.storePanel.close();
+ doors['club-shop']={x:-203.68,front:-77.2};tap('club-shop');assert.equal(P.storePanel.get(),null);assert.equal(asked,'club-shop');
+});
+ok('Enter path 6: RoomLayer reads plugin doors live and resolves `s2shop:<store>` to the plugin def; ids hold no colon',()=>{
+ const rl=read('components/rooms/RoomLayer.tsx');assert.match(rl,/for\(const pl of plugins\?\?\[\]\)for\(const d of Object\.keys\(pl\.doors\)\)/);
+ assert.match(rl,/const \[id,d\]=key\.split\(':'\)/);assert.match(rl,/const pl=plugins\?\.find\(x=>x\.id===request\.room\)/);
+ const pl=read('lib/rooms/stadium2/shopPlugin.ts');assert.match(pl,/S2SHOP_ID='s2shop'/);assert.match(pl,/key:`\$\{S2SHOP_ID\}:\$\{store\}`/);
+ for(const s of cat.stores)assert.ok(!s.id.includes(':'));
+});
 if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nstadium2-shoprooms: all ok');
