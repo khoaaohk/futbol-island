@@ -28,7 +28,9 @@ ok('crowd: brand-weighted (greens >= 30 %, no red / orange / black card)',()=>{c
  for(const p of cards){const t=PAL.s2Tone(p.c,'card');n[t]=(n[t]||0)+1;}const green=(n[C.brand]||0)+(n[C.brandDeep]||0)+(n['#7fcf6e']||0);
  assert.ok(cards.length>1000,'cards '+cards.length);assert.ok(green/cards.length>=.3,'green share '+(green/cards.length).toFixed(2));assert.ok(Object.keys(n).length<=8);});
 ok('faces by place: the CROWN (rim parapet, outward) is brand green, a pier reaching the rim is not; the ROOF is the roof role',()=>{const rim=P.outer.top;
- assert.equal(PAL.s2Face(C.trim,0,rim-.1,rim,true),C.brand);assert.equal(PAL.s2Face(C.trim,0,rim-.1,rim,false),null);assert.equal(PAL.s2Face(C.trim,0,7.5,rim,true),null);
+ assert.equal(PAL.s2Face(C.trim,0,rim-.1,rim,true),C.brand);
+ /* stadium-fix14 (owner I): the crown's paint is the logo's RENDERED green by measurement (palette.ts S2_CROWN_LINEAR; fix14/crown.cjs: logo 136,203,106 / crown 138,204,106) */
+ assert.deepEqual([...PAL.S2_CROWN_LINEAR],[.2,3.3,.14]);assert.ok(fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8').includes('S2_CROWN_LINEAR[1]'),'mount paints the crown with it');assert.equal(PAL.s2Face(C.trim,0,rim-.1,rim,false),null);assert.equal(PAL.s2Face(C.trim,0,7.5,rim,true),null);
  assert.equal(PAL.s2Face(C.wall,1,rim,rim,true),C.roof);assert.equal(PAL.s2Face(C.wall,1,7.5,rim,true),null);assert.equal(PAL.s2Face(C.ink,0,rim,rim,true),null);});
 ok('baked light: walls ramp from a dark foot to a light top with no step at a joint; undersides dark; cards flat',()=>{const rim=P.outer.top,w=h=>PAL.s2Light(0,h,rim,'box');
  assert.ok(w(0)<w(.5)&&w(.5)<w(7.5)&&w(7.5)<w(rim),'monotonic');assert.ok(Math.abs(w(7.499)-w(7.501))<.001,'continuous at the concourse joint');

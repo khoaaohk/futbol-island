@@ -20,6 +20,13 @@ export type S2Role=keyof typeof S2C;
  *  the old look is S2_ACCENT='#d6453d' (red). tests/stadium2-polish.cjs then needs '#d6453d' taken off its banned list. */
 export const S2_ACCENT:string=S2C.ink;
 const R=S2C;
+/** stadium-fix14 (owner Dec 12 05:10: "the top band green on the building should match the green of the mls go branding"): the CROWN's
+ *  paint, MATCHED TO THE LOGO BY MEASUREMENT (not by hex). The MLS GO mark on the fascia renders (day, desktop, read back from the frame)
+ *  sRGB 136,203,106; the crown painted the brand hex through the baked light rendered 62,116,42 (dark olive: the island's light + the
+ *  comic tone curve darken and desaturate lit paint). The crown's vertex colour is this LINEAR value (no baked light; the colour attribute
+ *  is Float32, so > 1 is allowed: same paint, same program) and renders 138,204,106 (sunny east face and shaded north face alike).
+ *  Re-measure (stadium/fix14/crown.cjs) if the island's lights or the tone curve change. The crown stays the 'brand' role. */
+export const S2_CROWN_LINEAR:readonly [number,number,number]=[.2,3.3,.14];
 /** legacy hex -> role, for everything that is not a crowd card */
 const STRUCT:Record<string,string>={
  '#bdb39d':R.wall,'#d9d1bf':R.slab,'#e8dfcd':R.trim,'#efe9dc':R.trim,'#ece3cf':R.trim,'#f4efe2':R.cream,'#f4f1e6':R.cream,'#f7f3e3':R.cream,'#efe7d2':R.cream,

@@ -24,7 +24,7 @@ function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undef
  if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,type Part,type Group,type LabelPart} from './parts';
-import {s2Tone,s2Light,s2Face} from './palette';import {s2WallHides,s2SideDrops,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
+import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
@@ -53,12 +53,13 @@ export * as layout from './layout';export * as shuttle from './shuttleLine';/* s
    the two faces that take their role from where they are: the rim's green crown, the lighter rooftop) and the ONE baked light
    (s2Light: a continuous ramp by height on walls, dark undersides, tops a touch lighter higher up). It replaces the 3-step light
    (underside .62 / top 1.03 / side .8): a wall was one flat colour from foot to rim. 0 triangles, nothing per frame. */
-let PK:{B:number;rim:number;cx:number;cz:number}|null=null;const PAINT_ALT=new Map<string,T.Color>();
+let PK:{B:number;rim:number;cx:number;cz:number}|null=null;const CROWN_C=new T.Color();const PAINT_ALT=new Map<string,T.Color>();
 function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.baseY,rim:P.outer.top,cx:P.centre.x,cz:P.centre.z};}
  const {B,rim,cx,cz}=PK,card=p.kind==='card',tone=s2Tone(p.c,p.kind,(p as {id?:string}).id),col=new T.Color(tone),n=g.getAttribute('normal'),q=g.getAttribute('position'),out=new Float32Array(n.count*3);
  for(let v=0;v<n.count;v++){const ny=n.getY(v),f=s2Light(ny,q.getY(v)-B,rim,p.kind);let c=col;
   if(!card){const t=v-v%3,ov=s2Face(tone,ny,Math.min(q.getY(t),q.getY(t+1),q.getY(t+2))-B,rim,n.getX(v)*(q.getX(v)-cx)+n.getZ(v)*(q.getZ(v)-cz)>0&&!inS2Bowl(q.getX(v),q.getZ(v),.2)/* the OUTER wall's outside face only (the rim walk's inner parapet also faces away from the pitch) */);
-   if(ov){c=PAINT_ALT.get(ov)??new T.Color(ov);PAINT_ALT.set(ov,c);}}
+   if(ov){c=ov===S2C.brand?CROWN_C:PAINT_ALT.get(ov)??new T.Color(ov);PAINT_ALT.set(ov,c);}}
+  if(c===CROWN_C){out[v*3]=S2_CROWN_LINEAR[0];out[v*3+1]=S2_CROWN_LINEAR[1];out[v*3+2]=S2_CROWN_LINEAR[2];continue;}/* stadium-fix14 (I): the crown = the logo's rendered green (palette.ts) */
   out[v*3]=c.r*f;out[v*3+1]=c.g*f;out[v*3+2]=c.b*f;}
  g.setAttribute('color',new T.BufferAttribute(out,3));if(g.getAttribute('uv'))g.deleteAttribute('uv');return g;}
 /** stadium-polish: the camera, as the mount's update last saw it (the wall-occlusion step in f1Setup reads it). */
@@ -136,6 +137,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    if(next!==view){view=next;setStadiumView(view);for(const fn of viewFns)fn(view);}
    draw(outer,true);draw(inner,view==='inside'||view==='air'||nearGate(px,pz));
    const nearBowl=Math.abs(px-c.x)<P.footprint.halfX+30&&Math.abs(pz-c.z)<P.footprint.halfZ+30,now=performance.now();
+   {let r:T.Object3D|null=outer??null;while(r&&r.parent)r=r.parent;s2BowlHaze((r as T.Scene|null)?.fog,view==='inside',now);}/* stadium-fix14 (J): no haze across the bowl (bowlHaze.ts) */
    const midNow=midKeepsDeck(px,pz,py-P.baseY);for(const s of boxes){const b=s.b,under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;
     /* stadium-fix9 (owner D, Dec 11: "when standing on the roof, see through. should be solid"): a side drops out ONLY while its deck is
        strictly OVERHEAD the player (feet under the deck's underside): never the floor the player stands on (the rooftop, the upper rows /

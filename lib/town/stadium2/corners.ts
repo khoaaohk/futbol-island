@@ -30,9 +30,9 @@ function cornerBuilder(q:CornerQ,parts:Part[]){const P=s2Params(),{xs,zs}=corner
   const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],area=Math.hypot(n[0],n[1],n[2]);if(area<1e-6)return;
   if(n[0]*want[0]+n[1]*want[1]+n[2]*want[2]>=0)push(group,far,c,[p[0],p[1],p[2],p[0],p[2],p[3]]);else push(group,far,c,[p[0],p[2],p[1],p[0],p[3],p[2]]);};
  /** sweep one profile segment (u0,h0) -> (u1,h1) over the t samples; `nu` / `nh`: the face's normal in the profile (out / up) */
- const seg=(ts:TS[],u0:number,h0:number,u1:number,h1:number,nu:number,nh:number,c:string,o:{tall?:boolean;far?:boolean}={})=>{
+ const seg=(ts:TS[],u0:number,h0:number,u1:number,h1:number,nu:number,nh:number,c:string,o:{tall?:boolean;far?:boolean;grp?:Group}={})=>{
   for(let i=0;i+1<ts.length;i++){const ta0=tOf(ts[i],u0),ta1=tOf(ts[i],u1),tb0=tOf(ts[i+1],u0),tb1=tOf(ts[i+1],u1);if(tb0-ta0<1e-4&&tb1-ta1<1e-4)continue;
-   const tm=(ta0+tb0)/2,d=outDir(tm,(u0+u1)/2),g=groupAt(!!o.tall,tm);
+   const tm=(ta0+tb0)/2,d=outDir(tm,(u0+u1)/2),g=o.grp??groupAt(!!o.tall,tm);
    quad(g,!!o.far,c,[pt(ta0,u0,h0),pt(tb0,u0,h0),pt(tb1,u1,h1),pt(ta1,u1,h1)],[d[0]*nu,nh,d[1]*nu]);}};
  /** a wall along a cut line (t = ts(ring)) from ring u0 to u1, heights h0..h1, facing `side` (+1: towards larger t) */
  const cutWall=(ts:TS,u0:number,u1:number,h0:number,h1:number,side:1|-1,c:string,tall=false)=>{const t0=tOf(ts,u0),t1=tOf(ts,u1),A=cornerAxis(q);
@@ -83,12 +83,16 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
    seg(all,u0,hp,u0,h,-1,0,c,tall);seg(all,u0,h,u1,h,0,1,c,tall);}
   const ub=Cd.upperBack;seg(all,ub,U.soffit,uf,U.soffit,0,-1,CONCRETE,tall);/* stadium-shape4: a light soffit over the corner passage's mouth (was the dark concrete) */
   seg(all,ub,upperRowTop(U.rows-1),ub,top,-1,0,CONCRETE_D);
+  /* stadium-fix14 (owner H, Dec 12 04:55: "stadium is see through" from outside by Gate B): the corner's OUTSIDE (outer wall, its dress
+     bands, the rooftop slab, the rim parapets) was in 'inner', which draws only inside / from the air / within 13 m of a gate, so from the
+     grass by a corner only the piers ('outer') stood: the corner was open. The shell is 'outer' now (drawn whenever the region is). */
+  const SH={grp:'outer' as Group};
   // OUTER BLOCK: the ground ring's back wall (cut by the gate tunnel), the mid concourse's back wall, the top, the outer wall
   const os=Cd.outerStart;for(const ts of [left(gL),right(gR)])seg(ts,os,0,os,slab,-1,0,CONCRETE_D);
   seg(all,os,mid,os,U.soffit,-1,0,CONCRETE_D);
-  seg(all,os,top,wU,top,0,1,CONCRETE_D);/* stadium-fix9 (owner D): the rooftop slab, the outer wall and the rim's parapets are the shell ('outer'): never dropped */
-  for(const ts of [left(gL),right(gR)])seg(ts,wU,0,wU,mid,1,0,CONCRETE_D);
-  seg([gL,gR],wU,slab,wU,mid,1,0,CONCRETE_D);seg(all,wU,mid,wU,top,1,0,CONCRETE_D);
+  seg(all,os,top,wU,top,0,1,CONCRETE_D,SH);/* stadium-fix9 (owner D): the rooftop slab, the outer wall and the rim's parapets are the shell ('outer'): never dropped */
+  for(const ts of [left(gL),right(gR)])seg(ts,wU,0,wU,mid,1,0,CONCRETE_D,SH);
+  seg([gL,gR],wU,slab,wU,mid,1,0,CONCRETE_D,SH);seg(all,wU,mid,wU,top,1,0,CONCRETE_D,SH);
   // the gate tunnel: its walls and ceiling (the outer block's ground floor), paved floor through to the vomitory's mouth
   cutWall(gL,os,wU,0,slab,1,CONCRETE_D);cutWall(gR,os,wU,0,slab,-1,CONCRETE_D);seg([gL,gR],wU,slab,os,slab,0,-1,CONCRETE);
   seg([gL,gR],os,.06,wU,.06,0,1,RIB);
@@ -103,12 +107,12 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   // DRESS (the facade language of the straight stands, one trim colour round the bowl): plinth, glazing bands, the accent band,
   // coping and the rear wall's cap; piers on the facet joints and mid-facets
   const D=P.sides[0];void D;
-  for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474');seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474');seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73');}
-  seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56');seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73');
+  for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474',SH);seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474',SH);seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73',SH);}
+  seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,SH);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',SH);seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',SH);
   /* stadium-shape2: the rim walk's parapets: the facade coping and the rear wall's cap rise to P.outer.parapet over the rim, each with
      its face to the walk */
-  {const pt=top+P.outer.parapet,po=pt+.1;seg(all,wU+.5,top-.1,wU+.5,po,1,0,'#efe9dc');seg(all,wU,po,wU+.5,po,0,1,'#efe9dc');seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc');
-   seg(all,wU,top,wU,po,-1,0,'#efe9dc');
+  {const pt=top+P.outer.parapet,po=pt+.1;seg(all,wU+.5,top-.1,wU+.5,po,1,0,'#efe9dc',SH);seg(all,wU,po,wU+.5,po,0,1,'#efe9dc',SH);seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc',SH);
+   seg(all,wU,top,wU,po,-1,0,'#efe9dc',SH);
    /* stadium-stands: the inner parapet opens at the corner aisle's stair head (its two ends closed) */
    const aL=cut(P.stands.corner.width/2,-1),aR=cut(P.stands.corner.width/2,1);
    for(const ts of [left(aL),right(aR)]){seg(ts,ub-.15,top,ub-.15,pt,-1,0,'#efe9dc');seg(ts,ub-.15,pt,ub+.35,pt,0,1,'#efe9dc');seg(ts,ub+.35,pt,ub+.35,top,1,0,'#efe9dc');}
