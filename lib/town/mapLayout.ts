@@ -132,6 +132,8 @@ function specs(names:MapNames,comic:boolean):Spec[]{
  // stations: tap targets, but a chip only when no other place already says the same name (the pin stays either way)
  const taken=new Set(list.map(l=>l.text.toUpperCase()));
  for(const s of STATION_PINS){const text=s.name.toUpperCase();if(taken.has(text))continue;list.push({id:'station-'+s.id,text,style:'station',tier:0,fs:10,at:s,anchor:s,first:[s.nx*15,s.nz*15],glyph:comic});}
+ // stadium-shuttle (lag_stadium2): the Stadium Shuttle's three stops (tier 2) and the line's own name as its key, beside the green line
+ if(S2M)for(const p of [...S2M.SHUTTLE_MAP.pins,{id:'line',name:S2M.SHUTTLE_NAME,x:-82,z:-128}])list.push({id:'shuttle-'+p.id,text:p.name.toUpperCase(),style:p.id==='line'?'ink':'station',tier:2,fs:p.id==='line'?8:9,at:p.id==='line'?p:{x:p.x-16,z:p.z},anchor:p.id==='line'?undefined:p,alts:[[0,-10],[0,10],[-10,0],[-20,-8],[-20,8]]});
  // tier 2: small places, shown where there is room
  list.push({id:'plaza',text:names.plaza,style:'sand',tier:2,fs:10,at:{x:(STADIUM_PLAZA.minX+STADIUM_PLAZA.maxX)/2,z:STADIUM_OLD.z},alts:[[0,-12],[0,12],[18,0],[-18,0],[18,12],[18,-12]]});
  list.push({id:'hostel',text:'HOSTEL',style:'ink',tier:2,fs:11,at:{x:HOSTEL.x,z:HOSTEL.z-HOSTEL.d/2-10},alts:[[0,HOSTEL.d+20],[-30,10],[-34,0],[0,-8],[-30,22]]});

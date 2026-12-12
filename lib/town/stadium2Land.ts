@@ -10,6 +10,9 @@
  * Convention (the island's): metres, +x east, -x WEST, +z SOUTH, y up; sea y -0.43, natural ground 0, the west terrace y 4.2.
  */
 /** The stadium's ALLOWED AREA: bowl + ring walk + growth (rounded rectangle; y 4.2 terrace). */
+/** stadium-shuttle (Dec 11 2026, stage 1): the Stadium Shuttle's line (pure data, no imports) rides in this chunk: island modules read it
+ *  through the handed-over global like every other switch-on number (westParkLayout's footpath trails, the map, travel). */
+export * from './stadium2/shuttleLine';
 /** stadium-merge2 (Dec 11 2026, first-load JS): the RUNTIME slots of the switch-on world, on this module's (handed-over) object so every
  *  reader reaches them through the one global `__fiStadium2Land` (also across the Node tools' per-module contexts, which share this
  *  object): mod = the bowl's lazy chunk (stadium2/mount.ts), hub = the mounted bowl's bridges (view, warm steps), flight = its solids +

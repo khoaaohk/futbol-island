@@ -159,6 +159,7 @@ export function arrivalView<M extends AreaManifestLike>(m:M,ids:readonly string[
 }
 /** Travel destinations (Town.tsx go()) -> their baked arrival point. */
 export function travelArrivalPoint(to:string):string|null{
+ if(to==='station-stadium')return 'map-stadium';/* stadium-shuttle: the Stadium Shuttle's Stadium stop (lag_stadium2) lands by the forecourt's own set */
  if(to.startsWith('station-'))return 'st-'+to.slice(8);
  if(to==='store')return 'map-square';if(to==='summit')return 'st-summit';
  return ['square','coaches','cay','museum','shop','stadium'].includes(to)?'map-'+to:null;

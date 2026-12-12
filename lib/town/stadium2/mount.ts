@@ -37,7 +37,7 @@ export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
-import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
+import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';
 
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// the chunk batch's baked light (as the old roofs: undersides, tops, sides)
@@ -201,7 +201,9 @@ export const S2_STORE_BOXES:readonly {x:number;z:number;w:number;d:number}[]=[{x
 /** R12a + gate thresholds (stadium-S1b; lazy): inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza. */
 export const S2_THRESHOLD_M=2;
 export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{const S=S2_STADIUM;// the same object when it is fine (S1c: lastSpot keeps no copy logic)
- void S;return inS2Bowl(p.x,p.z,-S2_THRESHOLD_M)/* stadium-shape: the rounded wall */?{...p,x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw}:p;}
+ void S;if(inS2Bowl(p.x,p.z,-S2_THRESHOLD_M))/* stadium-shape: the rounded wall */return {...p,x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw};
+ /* stadium-shuttle: a quit on the Stadium Shuttle's bed (outside the plaza, where it is flush paving) resumes on the footpath beside it */
+ const h=shuttleNearest(p.x,p.z,1.9);if(h&&(h.s<SHUTTLE_PLAZA_S.s0||h.s>SHUTTLE_PLAZA_S.s1)){const f=shuttleSide(h.s,6.5);return {...p,x:f.x,z:f.z};}return p;}
 /** F8 warm steps: the map asks for all (behind the pill); otherwise one a frame within S2_PREP_RADIUS m. Beacon `s2p:<why> <done>/<total>`. */
 export const S2_PREP_RADIUS=300;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
@@ -291,4 +293,6 @@ export const s2Area=(d:S2AreaDeps)=>installStadium2Area(S2Land,d);
 export function s2Begin(town:T.Object3D,lists:unknown[][]){const n=()=>[town.children.length,...lists.map(l=>l.length)],at=[n()],keep:number[][]=[];
  return {mark:()=>{keep.push(n());},at:()=>{at.push(n());},
   *cut(gateSign:unknown,drop:unknown[][],lamps:T.Object3D,o:Omit<Parameters<typeof s2Landscape__steps>[0],'town'|'obstacles'|'surfaceAreas'>){
-   s2Cut(town,lists,at,keep,gateSign,drop,lamps);yield* s2Landscape__steps({...o,town,obstacles:lists[0],surfaceAreas:lists[2]} as Parameters<typeof s2Landscape__steps>[0]);}};}
+   s2Cut(town,lists,at,keep,gateSign,drop,lamps);yield* s2Landscape__steps({...o,town,obstacles:lists[0],surfaceAreas:lists[2]} as Parameters<typeof s2Landscape__steps>[0]);
+   /* stadium-shuttle (stage 1): the Stadium Shuttle's track, stops, crossing scenery and hedges (shuttleBuild.ts; baked, batched) */
+   yield;buildShuttle({town,put:o.put,prop:o.prop,obstacles:lists[0] as ShuttleTools['obstacles'],walkSurfaces:lists[1] as ShuttleTools['walkSurfaces'],surfaceAreas:lists[2] as ShuttleTools['surfaceAreas']});}};}
