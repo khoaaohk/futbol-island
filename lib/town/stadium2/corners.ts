@@ -91,7 +91,13 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   seg([gL,gR],wU,slab,wU,mid,1,0,CONCRETE_D);seg(all,wU,mid,wU,top,1,0,CONCRETE_D);
   // the gate tunnel: its walls and ceiling (the outer block's ground floor), paved floor through to the vomitory's mouth
   cutWall(gL,os,wU,0,slab,1,CONCRETE_D);cutWall(gR,os,wU,0,slab,-1,CONCRETE_D);seg([gL,gR],wU,slab,os,slab,0,-1,CONCRETE);
-  seg([gL,gR],os,.06,wU,.06,0,1,RIB);seg([vL,vR],0,.06,lb,.06,0,1,RIB);
+  seg([gL,gR],os,.06,wU,.06,0,1,RIB);
+  /* stadium-fix11 (owner C: "a green strip at Gate D's ring"): the passage floor was ONE quad between the cut lines' end points, but near the
+     pitch the cut lines are clamped onto the corner's ends (t 0 / 1), so its pitch-end edge spanned only -3.4 .. -0.9 m of the 8 m passage:
+     a skewed quad, and the island's grass showed along both walls. Now split where each cut line leaves the corner's end (its kink): the
+     floor follows both walls exactly (+4 triangles a corner) */
+  {const kink=(ts:TS,edge:number)=>{let lo=0,hi=lb;if(Math.abs(B.tOf(ts,0)-edge)>1e-4)return 0;if(Math.abs(B.tOf(ts,lb)-edge)<1e-4)return lb;for(let k=0;k<30;k++){const m=(lo+hi)/2;if(Math.abs(B.tOf(ts,m)-edge)<1e-4)lo=m;else hi=m;}return lo;};
+   const us=[...new Set([0,kink(vL,0),kink(vR,1),lb].map(u=>+u.toFixed(4)))].sort((a,b)=>a-b);for(let k=0;k+1<us.length;k++)if(us[k+1]-us[k]>1e-3)seg([vL,vR],us[k],.06,us[k+1],.06,0,1,RIB);}
   // the ground ring's floor (paved: it was the island's grass in the open corners)
   seg(all,lb,.06,os,.06,0,1,RIB);
   // DRESS (the facade language of the straight stands, one trim colour round the bowl): plinth, glazing bands, the accent band,

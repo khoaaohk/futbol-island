@@ -143,7 +143,11 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
        strictly OVERHEAD the player (feet under the deck's underside): never the floor the player stands on (the rooftop, the upper rows /
        aisle), and the outer shell is never in a droppable mesh ('outer') */
     const overhead=py+.2<b.y0;
-    const blocks=nearBowl&&overhead&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
+    /* stadium-fix11 (owner F, Dec 12: "sky at the top left" on the mid concourse): a camera UNDER the deck's underside (the mid concourse /
+       ring cameras sit ~0.5 m under the soffit, inside the box's parapet band) with the player under it too: nothing of the tall mesh (all of
+       it at or over the soffit) can stand between them, so it stays drawn: its soffit is the concourse's ceiling (it dropped, and the sky showed) */
+    const camUnder=cy<P.baseY+P.upper.soffit-.02;
+    const blocks=nearBowl&&overhead&&!camUnder&&(under||hit(px,py+.7,pz,cx,cy,cz,b)||hit(px,py+1.55,pz,cx,cy,cz,b));if(blocks)s.hideT=now;
     const off=nearBowl&&now-s.hideT<350;if(off)hiddenNow.push(s.id);
     // OUTSIDE / AWAY: the tall sides draw their shell only (their crowd cards face the pitch: not seen from outside); INSIDE / AIR: all
     if(!s.mesh)continue;const all=s.mesh.userData.s2All as number,n=off?0:(view==='inside'||view==='air')&&!far?all:s.mesh.userData.s2Near as number;

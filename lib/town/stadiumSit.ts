@@ -90,6 +90,8 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
   /** The seated pose (blended in and out with the camera), or undefined when standing. */
   trick():TrickPose|undefined{if(m.blend<=0)return undefined;pose.w=m.blend*m.blend*(3-2*m.blend);return pose;},
   get yaw(){return m.seat?.yaw??0;},
+  /** stadium-fix11 (owner B): seated in the new bowl (a stadium2 seat view) the local player is not drawn once the camera is mostly there: the view is the sitter's own (no head in frame) */
+  get hidesPlayer(){return m.blend>.6&&!!(view as {s2?:boolean}|null)?.s2;},
   /** In or beside the bowl on a raised surface: Town runs its HUD tick at HOT_HUD_MS here so the Sit prompt appears fast (one compare a frame). */
   get hot(){return dc<75&&me.h>.2;},
   /** Each frame (next to the ladder's prompt): what the prompt offers (null = nothing), the sponsor load and the gate count. canSit: on foot, on the ground,

@@ -1097,6 +1097,10 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
 /* Nov 27 2026 (owner: "only walking and riding in the tunnel"): in the Summit tunnel the ride cycle skips the jetpack
    (Town.tsx sets data-no-fly from the frame). The struck-out jetpack badge was removed (owner, Nov 27: "self explanatory"). */
 .travel-mode .travel-iconwrap{position:relative;display:inline-block;line-height:0}
+/* stadium-fix11 (owner E, Dec 12: "the fly button is marked no fly but does not look greyed out"): inside the new stadium's covered space
+   (Town.tsx data-s2-nofly; lag_stadium2 only) the ride button carries a greyed, struck-out jetpack badge and the cycle skips the jetpack */
+.travel-mode[data-s2-nofly]{position:relative}
+.travel-mode[data-s2-nofly]::after{content:'';position:absolute;right:-6px;top:-6px;width:26px;height:26px;border-radius:50%;background:#dcd7cb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2377736b'%3E%3Crect x='5' y='4' width='5.5' height='11' rx='2.7'/%3E%3Crect x='13.5' y='4' width='5.5' height='11' rx='2.7'/%3E%3Cpath d='M6 16.5h3.5l-1.75 4.5zM14.5 16.5H18l-1.75 4.5z'/%3E%3C/g%3E%3Cpath d='M3.5 20.5l17-17' stroke='%23c4473a' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E") center/19px no-repeat;border:2px solid #f6e5bd;box-shadow:0 2px 0 #173e3459;pointer-events:none}
 .tunnel-fade{position:absolute;inset:0;z-index:1;background:#14100c;opacity:0;pointer-events:none}
 /* Comic look minimap (`?look=comic`; map restyle, Nov 28 2026): the same comic map at radar size. Opaque (the comic colours are the
    point), a cream rim with the ink ring, and none of the radar's ghosting rules. The shipped look's minimap is untouched. */
