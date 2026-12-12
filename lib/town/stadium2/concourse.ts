@@ -11,7 +11,7 @@
 // Nothing per frame but one visibility test (a few compares + the ring lookup) in the bowl's existing update.
 import * as T from 'three';
 import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ} from './layout';
-import {concoursePlan,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,concourseTargets,type CSeg,type Quarter} from './concourseData';
+import {concoursePlan,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
 import {ringAt} from './interiorView';
 
 // --- atlas layout (pixels; 1024 x 1024) ----------------------------------------------------------------------------------------
@@ -69,7 +69,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items}=conc
   sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],vom=id.startsWith('vom-'),H=vom?P.corner.vomCeil:6.98;
    for(const [e,sgn] of [[o0,-1],[o1,1]] as const){if(e<.05||e>sg.len-.05||sg.open.some(([p0,p1])=>sgn<0?Math.abs(p1-e)<.1:Math.abs(p0-e)<.1))continue;const a=e+sgn*.02,b=e+sgn*.55;wq(sg,Math.min(a,b),Math.max(a,b),.02,H,.03,q.paint,'entrance frame');
     const c=e+sgn*.62,d2=e+sgn*.78;wq(sg,Math.min(c,d2),Math.max(c,d2),.02,H,.03,K.white,'entrance frame');}
-   if(vom&&o1-o0>1){wq(sg,o0-.55,o1+.55,H,H+.75,.03,q.paint,'vomitory head');const c=(o0+o1)/2,lt=('ABCD'[['ne','se','sw','nw'].indexOf(sg.corner!)]) as Small;
+   if(vom&&o1-o0>1&&H+.75<=CONCOURSE_RULES.ceiling+1e-3/* stadium-join2: shape4's 7 m corner portals reach the slab: no head band / plaques over them (the corner signs say the way) */){wq(sg,o0-.55,o1+.55,H,H+.75,.03,q.paint,'vomitory head');const c=(o0+o1)/2,lt=('ABCD'[['ne','se','sw','nw'].indexOf(sg.corner!)]) as Small;
     wa(sg,c-.75,.55,H+.1,H+.65,.05,smallRect('▲'),'plaque');wa(sg,c+.35,1.6,H+.1,H+.4,.05,wordRect('TO PITCH'),'plaque');wa(sg,c+1.45,.45,H+.12,H+.62,.05,smallRect(lt),'plaque');}});}
  // plaques hung in the opening planes of the straight-side ways (the slab is open over them: a board under the ceiling, both faces)
  const board=(x:number,z:number,ux:number,uz:number,w:number,y0:number,y1:number,front:[number,Rect,number][]|null,colour:string,back:[number,Rect,number][]|null=null)=>{

@@ -17,6 +17,7 @@
 // frame it started in until the stick is let go). Town.tsx calls `cam.steer` (walk input) and `cam.apply` (after the follow camera) through
 // the S2RT global (no import: first-load JS). No allocation per frame; FOV / far restored exactly on leaving.
 import type * as T from 'three';
+import {inS2Skybox,S2_SKYBOX} from './skybox';
 import {s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,cornerAxis as cornerAxisOf,inCornerCorridor,inS2Bowl,type S2Gate,type CornerQ} from './layout';
 
 export const VIEW={OUT:0,STAND:1,RING:2,PASS:3,STAIR:4} as const;
@@ -141,6 +142,7 @@ export function createInteriorView(){
     const ky=reduced?1:1-Math.exp(-d*5),kp=reduced?1:1-Math.exp(-d*4);
     let Bt:number=R0.B;if(kind===VIEW.STAND&&h>=HIGH){const r=ringAt(px,pz),gap=(h>P.concourse.top+2?AISLE_BACK:r.oS)-r.d;Bt=Math.max(4,R0.B-Math.max(0,3.5-gap)*2);}
     let Ht:number=R0.H;if(kind===VIEW.STAND&&Bt<R0.B)Ht+=(R0.B-Bt)*.5;/* near a deck's back wall band: closer and steeper (over the band: the 'hidden' arrow reads it) */
+    if(kind===VIEW.STAND&&inS2Skybox(px,pz,P.baseY+h)){const n=outward(px,pz),dW=(px-C0.x)*n.x+(pz-C0.z)*n.z;Bt=Math.max(1.5,Math.min(Bt,S2_SKYBOX.back-.5-dW));Ht=Math.min(Ht,4.4);}/* stadium-join2: in the skybox the camera stays in front of its back wall (d 55.5) and under its top (4.9 m) */
     if(kind===VIEW.PASS&&gateQ[key&15]&&ringAt(px,pz).d<VOM_BRIDGE)Ht=6.5;/* the corner vomitory's open trench (rows <= 3.5 m cut): look down into it over its walls */
     if(kind!==VIEW.OUT){yawE+=ang(yT-yawE)*ky;B+=(Bt-B)*kp;H+=(Ht-H)*kp;A+=(R0.A*Bt/R0.B-A)*kp;LH+=(R0.LH-LH)*kp;}
     const fx=Math.sin(yawE),fz=Math.cos(yawE);let cx=px-fx*B,cz=pz-fz*B,cy=floorE+H;

@@ -75,6 +75,6 @@ const mid={x:S.x,z:S.z},step=(n,dt,o)=>{for(let i=0;i<n;i++)M.stepStadiumMood(dt
  H.forceHeatTier(null);crowd.update(400,0,0,false,1/60,false);assert(!mesh.visible&&!flags.visible);crowd.dispose();assert(parent.children.length===0,'disposed');}
 
 // 5. stadiumSit steps the mood every frame before the crowd and hands the feed the score + the flags.
-{const sit=fs.readFileSync(path.join(base,'lib/town/stadiumSit.ts'),'utf8');assert(/stepStadiumMood\(dt,\{live,exhibition,goals:score\.gold\+score\.blue,ball:live\?ball:null\}\);[\s\S]{0,80}crowd\.update\(/.test(sit),'stadiumSit steps the mood, then the crowd');}
+{const sit=fs.readFileSync(path.join(base,'lib/town/stadiumSit.ts'),'utf8');assert(/stepStadiumMood\(dt,\{live,exhibition,goals:score\.gold\+score\.blue,ball:live\?ball:null\}\);[\s\S]{0,160}crowd\.update\(/.test(sit),'stadiumSit steps the mood, then the crowd');}
 console.log('stadium crowd life: ok');
 })().catch(e=>{console.error(e);process.exit(1);});

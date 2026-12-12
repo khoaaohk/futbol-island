@@ -138,9 +138,9 @@ export function createStadiumSit(ports:{parent:T.Object3D;wake:()=>void;phone?:b
    // The crowd (stadiumCrowd.ts): near the stadium only; the fans round me clear while I am up in the stands.
    const dt=lastMs<0?0:Math.min(.1,Math.max(0,(nowMs-lastMs)/1000));lastMs=nowMs;
    // The crowd's shared mood (stadiumMood.ts: beat clock, chant cycle, excitement, the wave), read by the crowd and later the audio.
+   // stadium-S1b F7: with lag_stadium2 the lower-deck crowd is drawn only when the bowl's inside is seen (inside / from the air)
    stepStadiumMood(dt,{live,exhibition,goals:score.gold+score.blue,ball:live?ball:null});
    if(e)score.clock=e.sim.clock;
-   // stadium-S1b F7: with lag_stadium2 the lower-deck crowd is drawn only when the bowl's inside is seen (inside / from the air)
    {const v=stadium2View(),cdc=v==='outside'||v==='away'?Infinity:dc;crowd.update(cdc,me.x,me.z,me.h>.2&&dc<110,dt,reduced,remoteSeatSpots());}
    ambience=live?ambienceLevel(me.x,me.z):0;
    if(sponsors&&screenSponsor===live){screenSponsor=!live;sponsors.setScreenSponsor(screenSponsor);}

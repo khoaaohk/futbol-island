@@ -148,7 +148,7 @@ ok('budgets: stands pieces (steps/heads/chevrons <= 2,200, benches <= 500), +0 d
  const parts=SP.s2StandsParts(),tri=p=>p.pos.length/9,benchC=new Set(['#a67d55','#385a4e']),steps=parts.filter(p=>!benchC.has(p.c)).reduce((s,p)=>s+tri(p),0),benches=parts.filter(p=>benchC.has(p.c)).reduce((s,p)=>s+tri(p),0);
  const all=PT.s2Parts(),tot=all.parts.reduce((s,p)=>s+PT.partTris(p),0),cards=all.parts.filter(p=>p.kind==='card').length,groups=new Set(all.parts.map(p=>p.group));
  console.log('     stands steps '+steps+' tris, benches '+benches+' tris; bowl parts '+tot+' tris ('+cards+' cards); mesh groups '+[...groups].join(','));
- assert.ok(steps<=2200,'steps '+steps);assert.ok(benches<=500,'benches '+benches);assert.ok(parts.every(p=>groups.has(p.group)));
+ assert.ok(steps<=2200,'steps '+steps);assert.ok(tot<=24000,'the whole bowl '+tot+' > 24,000 tris (coordinator Dec 11: every piece in its own cap, the bowl <= 24,000; trim crowd cards first)');assert.ok(benches<=500,'benches '+benches);assert.ok(parts.every(p=>groups.has(p.group)));
  const Z=L.s2RooftopZones(),R=ST.rim;for(const s of P.sides){const z=Z.find(v=>v.id===s.id);for(const [a0,a1] of L.standAisles(s).upper)assert.ok(z.keepOut.some(k=>k.a0<=a0&&k.a1>=a1),'keep-out '+s.id+' '+a0);
   for(const c of R.groups[s.id]){const g0=c-(R.benches*R.benchW+(R.benches-1)*R.benchGap)/2,g1=-g0+2*c;assert.ok(!z.keepOut.some(k=>k.a1>g0&&k.a0<g1),'bench group '+s.id+' '+c+' in a keep-out');}
   const D=L.sideDepths(s),benchBack=D.outerStart+.35+R.off+R.depth;assert.ok(benchBack-(D.outerStart+.35)<=2.5,'within 2.5 m');assert.ok(z.walk.d1-benchBack>=4,'clear walk '+(z.walk.d1-benchBack));}

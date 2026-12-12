@@ -38,6 +38,8 @@ ok('zone map: hysteresis: a walker rocking +-0.4 m over ANY zone boundary on the
 // 2. WALKS: the walker, the stick, the camera ----------------------------------------------------------------------------------------
 const WORLD=process.env.S2W_LOAD?JSON.parse(fs.readFileSync(process.env.S2W_LOAD,'utf8')):JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"require(process.argv[1]).loadIslandWorld(process.argv[2],{search:'?look=comic&lag_stadium2=1'}).then(e=>{const W=e.world,inA=o=>o.x>-440&&o.x<-110&&o.z>-200&&o.z<90;process.stdout.write(JSON.stringify({obs:e.obstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,...(o.pocket?{pocket:true}:{}),...(o.stepAccess?{stepAccess:true}:{})})),roofs:[...W.buildings,...W.walkSurfaces].filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,...(o.stepAccess?{stepAccess:true}:{})})),props:W.roofObstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,floor:o.floor,top:o.top})),canopies:W.canopies.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,overhead:true}))}));})",path.join(base,'scripts/island-world-load.cjs'),base],{maxBuffer:64<<20,encoding:'utf8'}));
 if(process.env.S2W_DUMP)fs.writeFileSync(process.env.S2W_DUMP,JSON.stringify(WORLD));
+/* stadium-join2: the game installs the stands' walk (mount.ts installStands) before anyone walks in the bowl */
+LAND.S2RT.walk=load(path.join(base,'lib/town/stadium2/standsWalk.ts')).S2_STANDS_WALK;
 const RT=load(path.join(base,'lib/town/rooftopTravel.ts'));
 const travel=RT.createRooftopTravel(WORLD.roofs,WORLD.obs,{x:P.centre.x,z:P.centre.z},WORLD.props,()=>0,[],WORLD.canopies);
 
@@ -111,6 +113,8 @@ function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/3
  return {knownHid,maxJerk,frames,kinds,inside,maxHid,maxJump,jumps,outFrame,wrongArrow,arrowS,reversals,maxTurn,trace};}
 
 const eF=L.deckFrame(E),eS=eF.stair,vm0=eF.voms[1],vA=(vm0.a0+vm0.a1)/2,ring=59;
+/* stadium-join2: shape3/4's vomitory runs ALONG the deck (treads d0..d1 from the foot af to the top at, landing at..ae at the aisle): the route climbs it */
+const vDm=(Math.max(vm0.d0,eF.aisleBack)+vm0.d1)/2,vDt=(vm0.d0+vm0.d1)/2,vL=(vm0.at+vm0.ae)/2,FOOT={...at('east',vDt,vm0.af-vm0.dir*1.5),h:eF.mid},TOP={...at('east',vDm,vL),h:eF.aisleH};
 const cornerPt=(id,t,u=19)=>{const q=L.s2Corners().find(c=>c.id===id),[dE,dN]=L.cornerDU(q,u);return L.cornerXZ(q,t,dE,dN);};
 const gB=L.s2Gates().find(g=>g.id==='gate-b'),onAxis=(g,k)=>({x:g.x-g.outX*k,z:g.z-g.outZ*k});
 const ROUTES={
@@ -118,8 +122,8 @@ const ROUTES={
  // hang-out spot) -> vomitory -> upper aisle -> back down -> pitch side -> out through the corner tunnel B
  journey:[{x:-178,z:-53.5},[at('east',E.wall-3,0),at('east',ring,0),at('east',ring,-40),cornerPt('ne',0),cornerPt('ne',.25),cornerPt('ne',.5),cornerPt('ne',.75),cornerPt('ne',1),at('north',Nn.inner+17,10),
    cornerPt('ne',1),cornerPt('ne',.5),cornerPt('ne',0),at('east',ring,-40),at('east',ring,eS.a0-2),{...at('east',(eS.d0+eS.d1)/2,eS.a0+.5),h:0},{...at('east',(eS.d0+eS.d1)/2,eS.t1+1.5),h:eF.mid},
-   {...at('east',57,eS.t1+1.5),h:eF.mid},{...at('east',57,12),h:eF.mid},{...at('east',vm0.foot+1.5,vA),h:eF.mid},{...at('east',eF.aisleBack-1,vA),h:eF.aisleH},{...at('east',eF.aisleBack-1,vA-6),h:eF.aisleH},
-   {...at('east',eF.aisleBack-1,vA),h:eF.aisleH},{...at('east',vm0.foot+1.5,vA),h:eF.mid},{...at('east',57,eS.t1+1.5),h:eF.mid},{...at('east',(eS.d0+eS.d1)/2,eS.t1+1.5),h:eF.mid},at('east',(eS.d0+eS.d1)/2,eS.a0+.5),
+   {...at('east',57,eS.t1+1.5),h:eF.mid},{...at('east',57,12),h:eF.mid},FOOT,TOP,{...at('east',eF.aisleBack-1,vL),h:eF.aisleH},{...at('east',eF.aisleBack-1,vL+vm0.dir*6),h:eF.aisleH},
+   {...at('east',eF.aisleBack-1,vL),h:eF.aisleH},TOP,FOOT,{...at('east',57,eS.t1+1.5),h:eF.mid},{...at('east',(eS.d0+eS.d1)/2,eS.t1+1.5),h:eF.mid},at('east',(eS.d0+eS.d1)/2,eS.a0+.5),
    {...at('east',ring,eS.a0-2),h:0},at('east',ring,0),at('east',47,0),{...at('east',37,0),h:0},at('east',37,45),onAxis(gB,(()=>{let k=20;for(;k<90;k+=.5){const q=onAxis(gB,k),r=IV.ringAt(q.x,q.z);if(r.d<-1)break;}return k;})()),onAxis(gB,40),onAxis(gB,20),onAxis(gB,-5)]],
  // the west side: West Gate -> ring south through the SW corner -> west stair up and down
  west:[{x:-382,z:-53.5},[at('west',W.wall-3,0),at('west',ring,0),at('west',ring,40),cornerPt('sw',0),cornerPt('sw',.5),cornerPt('sw',1),cornerPt('sw',.5),cornerPt('sw',0),at('west',ring,40),
