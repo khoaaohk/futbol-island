@@ -110,7 +110,7 @@ const routes=[];// for the camera check below
 for(const s of L.deckSides()){const F=L.deckFrame(s),S=F.stair,ground=(F.D.lowerBack+F.D.outerStart)/2;
  ok('decks '+s.id+': ground concourse -> stair -> mid concourse -> each vomitory -> upper aisle -> back down, 3 lanes, both ways (never falls, never stuck)',()=>{
   for(const lane of [S.d0+.9,(S.d0+S.d1)/2,S.d1-.9])for(const [j,vm] of F.voms.entries())for(const va of [-.7,0,.7]){/* stadium-shape4: the stair runs along the concourse: in at its foot, up along a, onto the landing, back to the aisle */const vd=(vm.d0+vm.d1)/2+va,la=(vm.la0+vm.la1)/2;
-   const up=[{to:at(s,ground,S.a0-2),h:0},{to:at(s,lane,S.a0+.5),h:0},{to:at(s,lane,S.t1+1.5),h:F.mid},{to:at(s,ground,S.t1+1.5),h:F.mid},{to:at(s,ground,vm.af-vm.dir*2),h:F.mid},{to:at(s,vd,vm.af-vm.dir*1),h:F.mid},{to:at(s,vd,vm.at+vm.dir*.8),h:F.aisleH},{to:at(s,F.aisleBack-1,la),h:F.aisleH},{to:at(s,F.aisleBack-1,la-vm.dir*8),h:F.aisleH}];
+   const up=[{to:at(s,ground,S.a0-2),h:0},{to:at(s,lane,S.a0+.5),h:0},{to:at(s,lane,S.t1+1.5),h:F.mid},{to:at(s,ground,S.t1+1.5),h:F.mid},{to:at(s,ground,vm.af-vm.dir*2),h:F.mid},{to:at(s,vd,vm.af-vm.dir*1),h:F.mid},{to:at(s,vd,vm.at+vm.dir*.8),h:F.aisleH},{to:at(s,F.aisleBack-1,la),h:F.aisleH},{to:at(s,F.aisleBack-1,la-vm.dir*5),h:F.aisleH}/* stadium-stands: 5 m (8 m ended on the +-24.5 upper aisle's lead steps) */];
    const tr=climb(at(s,ground,S.a0-6),0,up,s.id+' up lane '+lane.toFixed(1)+' vom '+j+' '+va);
    const down=[...up].reverse().slice(1).map(l=>l);const t2=climb(up[up.length-1].to,F.aisleH,[...down,{to:at(s,ground,S.a0-6),h:0}],s.id+' down lane '+lane.toFixed(1)+' vom '+j+' '+va);
    if(lane===(S.d0+S.d1)/2&&va===0)routes.push({side:s.id,trace:[...tr,...t2]});}});}

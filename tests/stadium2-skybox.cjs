@@ -69,7 +69,7 @@ function climb(from,legs,label){const p={...from},v={x:0,z:0};travel.reset(p.x,p
    if(f%30===29){stuck=Math.hypot(p.x-last.x,p.z-last.z)<.3?stuck+1:0;last={...p};assert.ok(stuck<2,label+' leg '+i+': stuck at '+JSON.stringify(loc(p.x,p.z)));}}
   assert.ok(f<30*60,label+' leg '+i+' never arrived');assert.ok(Math.abs(travel.state.height-FLOOR)<.06,label+' leg '+i+' floor '+(travel.state.height-B).toFixed(2));}
  return trace;}
-const g=SK.skyGroups(),end=K.a-1.1,frontStrip=48.85,between=50.6,behind=52.9;
+const g=SK.skyGroups(),end=K.a-.75,frontStrip=51.1,between=52.46,behind=53.45;/* stadium-stands: both rows on the terrace (51.55 / 52.6): in front of row 1, between, behind row 2 */
 const route=[at(49.6,16),at(49.6,K.a),at(49.6,end),at(between,end),at(between,-end),at(behind,-end),at(behind,end),at(frontStrip,end),at(frontStrip,(g[1].a1+g[2].a0)/2),at(frontStrip,-end),at(49.6,-end),at(49.6,-K.a),at(49.6,-16),at(49.6,-25)];
 let trace=[];
 ok('walk: upper aisle -> south door -> terrace -> between the rows -> behind them -> the front strip -> out the north door -> aisle (never falls, never stuck, floor 11.2 throughout); and back',()=>{

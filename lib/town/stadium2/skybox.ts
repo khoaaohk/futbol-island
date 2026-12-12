@@ -24,7 +24,7 @@ import type {Seat} from '../stadiumSeats';
 export const S2_SKYBOX={side:'east' as const,a:13,back:56,wallT:.3,
  /* stadium-stands (the upper ring clash): both armchair rows stand on the terrace behind the aisle's back line (51), so the cross aisle in front
     of the skybox stays a clear 2.55 m ring walk between the door posts (front row was on the aisle at 49.1) */
- rows:[51.55,52.6] as readonly number[],/* the second row clear of the bar + tables by >= .64 m (no pocket) */perGroup:6,groups:3,pitch:1.05,gap:1.5,
+ rows:[51.45,52.45] as readonly number[],/* the second row clear of the bar + tables by >= .64 m (no pocket) */perGroup:6,groups:3,pitch:1.05,gap:1.5,
  chair:{seat:.45,back:1.05,arm:.68,armW:.14,cushion:.8,front:.35,depth:.4,backT:.22},
  door:{post:.3,clear0:48.25,clear1:50.8,h:2.5,head:.7},/* stadium-stands: the aisle runs 48.25 .. 50.8 under the door heads (>= 2.5 m clear) */
  bar:{d0:53.9,d1:54.55,a:4,h:1.08,cab:55.35},tables:[[-8,54.3],[8,54.3]] as readonly (readonly [number,number])[],
