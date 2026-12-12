@@ -147,7 +147,7 @@ export function s2LandscapePlan():LandscapePlan{
 /** polish2-P3: the north + west straights' groups (see s2LandscapePlan): the pair trees' offsets and scale, the hedge blocks (4.5 x 0.9 m,
  *  their near face 1.85 m outside the walk's edge band), the gaps between the ring row's trees that carry a hedge (index from the row's
  *  first tree), the north gap that keeps the sea view and a bench pair. */
-export const NW_GROUPS={pair:{dx:4.5,zN:-170,xW:-381,dz:6,s:.85},hedge:{len:4.5,depth:.9},hedgeN:-163.65,hedgeW:-377.95,northHedgeGaps:[0,1,2,4,5,6],benchGap:3,westHedgeGaps:[0,1,2,4,6,7],
+export const NW_GROUPS={pair:{dx:4.5,zN:-170,xW:-381,dz:6,s:.85},hedge:{len:4.5,depth:.9},hedgeN:-163.65,hedgeW:-377.95,northHedgeGaps:[0,1,2,4,5,6] as readonly number[],benchGap:3,westHedgeGaps:[0,1,2,4,6,7] as readonly number[],
  /** a walk-edge shrub on the north / west straight (not round a corner): the groups replace it */
  skipShrub:(p:{nx:number;nz:number})=>p.nz<-.999||p.nx<-.999} as const;
 
