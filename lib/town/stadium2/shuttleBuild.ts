@@ -28,14 +28,14 @@ export type ShuttleStats={triangles:number;meshes:number;colliders:number;surfac
 const C={rail:'#5d6166',railTop:'#a7abae',sleeper:'#6f5843',ballast:'#9a948a',platform:'#d3cbbb',platformSide:'#a8a091',edge:'#f2c230',timber:'#5e4630',
  roof:'#566270',asphalt:'#737c75'/* the island's carriageway (coralCayWorld / the main island's streets) */,inlay:'#666e68',pane:'#a9c9d2',bench:'#b48a5e',crossDeck:'#55524d',bed:'#b8ab93',groove:'#3a3835',board:'#244d49',ink:'#fff0cf',white:'#f4f1e6',red:'#d6453d',cap:'#2c2a28',hedge:'#5d8a4f',green:'#2f9a5a'} as const;
 /** stadium-shuttle2: the road off the plaza (over the ground), the paint's lift over the surface, the centre line's dash rhythm (m). */
-const ROAD_Y=.04,MARK=.028/* ROUND4-Q3 (spec R2 / Q3-8: road paint >= 15 mm over the asphalt everywhere: the 5 m asphalt rows are non-planar over the ground's cross-fall by up to 10 mm (T2 measure); was 6 mm) */,DASH=6;
+const ROAD_Y=.04,MARK=.024/* ROUND4-Q3 (spec R2 / Q3-8: road paint >= 15 mm over the asphalt; was 6 mm): every mark lies on the asphalt's own plane (offA); the off-plaza rows still bend up to 8 mm between their cross-sections over the pond's slope (T2), so 24 mm */,DASH=6;
 /** stadium-fix8 (owner Dec 11: "tracks are incomplete": across the whole plaza he saw only paving). The plaza's paving is NOT at the
  *  designed -0.0375: elevationDrape.ts lays every flat sheet DRAPE_UP (2 cm) higher, so its top is ground -0.0175; the old inlay at
  *  -0.03 and the rail heads at -0.018 lay UNDER / in it and never drew. Now the trackbed inlay is 1.2 cm over the draped paving and
  *  the rail heads 1.2 cm over the inlay (2.4 cm over the paving: flush to the eye, no collider, no walk surface, so no bump for walkers,
  *  bikes or scooters). The drape's 4 m cells follow the ground within 1.5 cm (westPark.ts): the margin covers that. Pinned by
  *  tests/stadium2-shuttle-rails.cjs (ray-cast over the paving every 2 m). */
-const PAVE_TOP=-.0175,INLAY=PAVE_TOP+.018/* ROUND4-Q3 (T2: the inlay drew 12 mm over the plaza's paving: >= 15 mm) */;
+const PAVE_TOP=-.0175,INLAY=PAVE_TOP+.016/* ROUND4-Q3 (T2: the inlay drew 12 mm over the plaza's paving: >= 15 mm; inlay + paint 32 mm over the paving) */;
 /** Rows: at most this long outside the plaza (6 m: a 7.5 mm chord on the ~600 m curve; was 4 m: the saving pays for the street
  *  running's rails, grooves and edge lines under the 4,000-triangle cap). The rails ramp from flush to their full height over RAMP m
  *  outside each plaza edge, so they run on unbroken (no 0.33 m step). */
@@ -127,11 +127,11 @@ function build(t:ShuttleTools):ShuttleStats{
  {const sa=SHUTTLE_XING.s0,sb=SHUTTLE_XING.s1;for(let d=sa+.25;d+.5<=sb;d+=1){const p=shuttleAt(d),o=soup(C.white,p.z);o.quad(off(d,-R.half+.3,INLAY+MARK),off(d+.5,-R.half+.3,INLAY+MARK),off(d+.5,R.half-.3,INLAY+MARK),off(d,R.half-.3,INLAY+MARK),[p.x,g(p.x,p.z)-1,p.z]);}
   t.surfaceAreas.push({kind:PAVING,x:shuttleAt((sa+sb)/2).x,z:shuttleAt((sa+sb)/2).z,w:2*R.half,d:SHUTTLE_XING.width});}
  // the stop boxes on the road (yellow, the lane's bay): every stop's west (southbound) lane; the Stadium's east (northbound) lane too
- for(const stp of SHUTTLE_STOPS)for(const v of stp.id==='stadium'?[-R.lane,R.lane]:[-R.lane]){const a=stp.sMid-SHUTTLE_PLATFORM.len/2,b=stp.sMid+SHUTTLE_PLATFORM.len/2,y=top(lift(stp.sMid))+MARK+.012/* ROUND4-Q3: one height over a 4 m ramp row (the Stadium stop's ends lie on the plaza's ramps) */,p=shuttleAt(stp.sMid),o=soup(C.edge,p.z),u=[p.x,g(p.x,p.z)-1,p.z];
+ for(const stp of SHUTTLE_STOPS)for(const v of stp.id==='stadium'?[-R.lane,R.lane]:[-R.lane]){const a=stp.sMid-SHUTTLE_PLATFORM.len/2,b=stp.sMid+SHUTTLE_PLATFORM.len/2,y=top(lift(stp.sMid))+MARK,p=shuttleAt(stp.sMid),o=soup(C.edge,p.z),u=[p.x,g(p.x,p.z)-1,p.z];
   /* ROUND4-Q3 (audit: "the yellow box's outer line lies exactly on the white road edge line"): the long lines inside the lane (v +-1.06..1.18,
      7 cm clear of the edge line), the end bars between them */
   /* ROUND4-Q3 (T2: a 12 m bay line hung up to 5 cm under the road between its ends): cut at the road's own row breaks, each piece on the asphalt's plane */
-  const yb=(q:number)=>top(lift(q))+MARK+.012,cuts=[a,...rowsS.map(r=>r[0]).filter(q=>q>a&&q<b),b];
+  const yb=(q:number)=>top(lift(q))+MARK+.008/* the bays' 12 m boxes on the pond stop's slope */,cuts=[a,...rowsS.map(r=>r[0]).filter(q=>q>a&&q<b),b];
   for(let i=0;i+1<cuts.length;i++){const c0=cuts[i],c1=cuts[i+1];for(const e of [-1,1])o.quad(offA(c0,v+e*BAY.i,yb(c0)),offA(c1,v+e*BAY.i,yb(c1)),offA(c1,v+e*BAY.o,yb(c1)),offA(c0,v+e*BAY.o,yb(c0)),u);}
   for(const d of [a,b-.12])o.quad(offA(d,v-BAY.o,yb(d)),offA(d+.12,v-BAY.o,yb(d+.12)),offA(d+.12,v+BAY.o,yb(d+.12)),offA(d,v+BAY.o,yb(d)),u);void y;}
  // ---- the three stops ----

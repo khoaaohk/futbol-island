@@ -33,8 +33,8 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
  for(let s=.5;s<L0-.5;s+=1){const p=S.shuttleAt(s),plaza=s>S.SHUTTLE_PLAZA_S.s0+.5&&s<S.SHUTTLE_PLAZA_S.s1-.5;
   for(const v of [-2.7,-1.5,0,1.5,2.7]){const x=p.x+p.tz*v,z=p.z-p.tx*v,h=topHit(x,z);if(!h){bad.push('nothing at s '+s.toFixed(1)+' v '+v);continue;}
    const c=colOf(h),d=h.point.y-E.groundLift(x,z);if(!isRoad(c)){bad.push('not road at s '+s.toFixed(1)+' v '+v+' colour '+(c&&c.map(q=>q.toFixed(2))));continue;}
-   if(plaza){const dd=d+.0175;mm.plaza.push(Math.round(dd*1000));if(dd<.004||dd>.03)bad.push('plaza '+(dd*1000).toFixed(1)+' mm at s '+s.toFixed(1));}
-   else{mm.off.push(Math.round(d*1000));if(d<-.012||d>.09)bad.push('off plaza '+(d*1000).toFixed(1)+' mm at s '+s.toFixed(1)+' v '+v);}}}
+   if(plaza){const dd=d+.0175;mm.plaza.push(Math.round(dd*1000));if(dd<.004||dd>.042/* ROUND4-Q3: inlay 16 mm + paint 24 mm (spec R2: >= 15 mm each, + the slope's margin) */)bad.push('plaza '+(dd*1000).toFixed(1)+' mm at s '+s.toFixed(1));}
+   else{mm.off.push(Math.round(d*1000));if(d<-.012||d>.11/* ROUND4-Q3: + the paint's 24 mm (was 6) */)bad.push('off plaza '+(d*1000).toFixed(1)+' mm at s '+s.toFixed(1)+' v '+v);}}}
  const rng=a=>a.length?Math.min(...a)+'..'+Math.max(...a)+' mm':'-';
  ok('road continuous + flush, '+L0.toFixed(1)+' m x 5 lines a metre (off the plaza '+rng(mm.off)+' over the ground, on it '+rng(mm.plaza)+' over the paving)',()=>assert.deepEqual(bad.slice(0,8),[]));
  ok('nothing to bump into: no collider on the road; no raised walk surface on it',()=>{const hit=[];
