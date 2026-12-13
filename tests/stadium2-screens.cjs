@@ -93,7 +93,7 @@ ok('switch-off sources unchanged where it matters: the back face (BACK_FACE) and
  const f=src('lib/town/stadiumFeed.ts');assert.ok(/FEED_FACES:readonly \{z:number;nz:1\|-1\}\[\]=STADIUM2\?/.test(f)&&/:\[\{z:BACK_FACE\.z,nz:1\}\];/.test(f),'switch off: the one back face');
  assert.ok(/if\(STADIUM2\)\{mesh\.rotation\.y=Math\.PI;twin=/.test(f));assert.ok(/mesh\.visible=STADIUM2\?what==='feed'[\s\S]{0,120}?\*\/:what!=='none';/.test(f));
  assert.ok(/if\(STADIUM2\)\{const twin=new T\.Mesh\(mesh\.geometry,m\)/.test(src('lib/town/stadiumScreen.ts')));
- assert.ok(/if\(STADIUM2\)\{const zn=S\.z-SCREEN\.z;box\(/.test(src('lib/town/stadiumWorld.ts')));});
+ assert.ok(/if\(STADIUM2\)\{const zn=S\.z-SCREEN\.z;(own\()?box\(/.test(src('lib/town/stadiumWorld.ts')));});
 ok('each bank\'s two struts rise from their own feet to their own side of the grid (no crossed legs: picture V4 Dec 12)',()=>{
  const beams=PT.s2Parts().parts.filter(q=>q.kind==='beam'&&q.group==='outer'&&q.c==='#53605f'&&Math.abs(q.a[1]-(B+P.outer.top))<1e-6);assert.equal(beams.length,16);
  for(const m of L.s2RoofMasts()){const mine=beams.filter(q=>m.feet.some(f=>Math.hypot(q.a[0]-f.x,q.a[2]-f.z)<1e-6));assert.equal(mine.length,2,m.id);
