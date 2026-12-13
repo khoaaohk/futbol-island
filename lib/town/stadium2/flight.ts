@@ -71,15 +71,15 @@ export function s2FlightNeed(x:number,z:number){const n=s2FlightNeed0(x,z),g=glo
 export function s2HoverFloor(x:number,z:number){const n=s2FlightNeed0(x,z)-S2_FLIGHT.clear+2,g=globePlace(),d=Math.hypot(x-g.x,z-g.z)-g.r-FLIGHT_BODY.r;
  return d<40?Math.max(n,g.y+g.top+GLOBE_FLY_CLEAR-S2_FLIGHT.rampGrade*2*Math.max(0,d)):n;}
 /** round3-finish (owner: "it should keep the same flying height"): the hover rule summitIsle.ts's lift asks inside the tall box (first-load
- *  JS: the rule lives here, in the lazy chunk). A flyer that WAS moving and then brakes straight (the stick let go) or slows under 4 m/s is
- *  LATCHED at the height it had at that instant (+ 0.08 s of any climb it carried): returned > 0, no easing down at all; raised only where
+ *  JS: the rule lives here, in the lazy chunk). A flyer that WAS moving and then brakes (round4-q0: any braking, a turning stop too) or slows under 4 m/s is
+ *  LATCHED at the height it had at that instant: returned > 0, no easing down at all; raised only where
  *  a solid needs it (s2HoverFloor). Otherwise a near-stopped flyer keeps the height it slowed at as a hold (flight-hover: returned as its
  *  negative; the take-off from a standstill), NaN when moving. */
 let hvHold=NaN,hvMv=0,hvPx=0,hvPz=0,hvY=NaN;/* hvY: the height last latched (a lift that does not continue from it is another flight: start afresh) */
 export function s2Hover(x:number,z:number,vx:number,vz:number,y:number,v:number,dt:number,rising:boolean,base:number){const F=S2_FLIGHT,m=F.ramp+5,s2=vx*vx+vz*vz,p2=hvPx*hvPx+hvPz*hvPz;
- const inBox=Math.abs(x-STADIUM.x)<=F.ew.wall+m&&Math.abs(z-STADIUM.z)<=F.ns.wall+m,slow=(s2<16||s2<p2*.95&&Math.abs(vx*hvPz-vz*hvPx)<.05*p2)&&inBox;hvPx=vx;hvPz=vz;if(!slow)hvMv=1;
+ const inBox=Math.abs(x-STADIUM.x)<=F.ew.wall+m&&Math.abs(z-STADIUM.z)<=F.ns.wall+m,slow=(s2<16||s2<p2*.97)&&inBox;/* round4-q0: ANY braking (straight or a turning stop: the stick let go mid-turn) latches at once */hvPx=vx;hvPz=vz;if(!slow)hvMv=1;
  if(hvHold>=0&&!(Math.abs(y-hvY)<.5))hvHold=NaN;
- if(slow&&hvMv&&!rising){if(!(hvHold>=0))hvHold=Math.max(base,y+Math.max(0,v)*.08);hvHold=Math.max(hvHold,s2HoverFloor(x,z));return hvY=y+(hvHold-y)*(1-Math.exp(-dt*12));}
+ if(slow&&hvMv&&!rising){if(!(hvHold>=0))hvHold=Math.max(base,y);/* round4-q0: the height AT the release (no carried climb); up only for a solid (s2HoverFloor) */hvHold=Math.max(hvHold,s2HoverFloor(x,z));return hvY=y+(hvHold-y)*(1-Math.exp(-dt*12));}
  hvHold=slow?hvHold>=0?hvHold:y:NaN;hvY=y;return -hvHold;}
 function s2FlightNeed0(x:number,z:number){const F=S2_FLIGHT,dx=Math.abs(x-STADIUM.x),dz=Math.abs(z-STADIUM.z),m=FLIGHT_BODY.r+2;
  const top=F.base+F.outerTop+F.clear,ox=Math.max(0,dx-F.ew.wall-m),oz=Math.max(0,dz-F.ns.wall-m),o=Math.hypot(ox,oz);

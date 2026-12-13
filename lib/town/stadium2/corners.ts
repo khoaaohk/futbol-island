@@ -181,6 +181,19 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
  const sM=T.sM,dl=T.lintelD,top=T.lintelTop,ceil=K.vomCeil,fy=.06;
  // the TRENCH floor: the stands' front line (exact, through the corner ring's facet vertices) to the mouth's chord
  {const f:number[]=[];for(let k=0;k+1<T.front.length;k++){const a=T.front[k],b=T.front[k+1];face(f,[V(a.o,a.s,fy),V(b.o,b.s,fy),V(b.o,sM(b.o),fy),V(a.o,sM(a.o),fy)],UP);}piece('trench-'+q.id+'-floor',TUN_FLOOR,f);}
+ /* round4-q0 (owner picture: grey trench floor -> a tan apron with a CURVED edge -> grass): the SILL. The trench floor's tone carried on
+    across the tunnel's width (its walls' lines) from under the trench floor's curved front to the turf's own straight edges, so the walk
+    out reads grey -> grass. Height B - .045 (the feet on the pitch ring, STADIUM_PITCH_Y): 4 cm over the shared pitch ring's top (B - .085,
+    stadiumWorld.ts PITCH_RING, untouched) and never over the turf (B - .06: clipped to its outside); its back edge runs 0.3 m under the
+    trench floor (10.5 cm above it): no coplanar pair. Switch-on only (this file is the new bowl's); +0 materials (the floor paint). */
+ {const C=P.centre,TX=(P.pitch.w+8)/2,TZ=(P.pitch.l+8)/2,sx=Math.sign(q.sx),sz=Math.sign(q.sz),nx=A.nx,nz=A.nz,tx=A.tx,tz=A.tz,y=B-.045;
+  let back=-Infinity,ox=0,oz=0;for(const p of T.front){const w=W(p.o,p.s),d=(w.x-C.x)*nx+(w.z-C.z)*nz;if(d>back){back=d;}}
+  {const m=W(0,T.front[Math.floor(T.front.length/2)].s);const d=(m.x-C.x)*nx+(m.z-C.z)*nz;ox=m.x+nx*(back-d+.3);oz=m.z+nz*(back-d+.3);}
+  const L=14;let quad:[number,number][]=[[ox+tx*half,oz+tz*half],[ox-tx*half,oz-tz*half],[ox-tx*half-nx*L,oz-tz*half-nz*L],[ox+tx*half-nx*L,oz+tz*half-nz*L]];
+  const clip=(pg:[number,number][],f:(x:number,z:number)=>number)=>{const o:[number,number][]=[];for(let i=0;i<pg.length;i++){const a=pg[i],b=pg[(i+1)%pg.length],fa=f(a[0],a[1]),fb=f(b[0],b[1]);if(fa>=0)o.push(a);if(fa>=0!==fb>=0){const t=fa/(fa-fb);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}return o;};
+  const ex=(x:number)=>sx*(x-C.x)-TX,ez=(_x:number,z:number)=>sz*(z-C.z)-TZ;
+  const f:number[]=[];for(const pg of [clip(quad,ex),clip(clip(quad,x=>-ex(x)),ez)])for(let i=1;i+1<pg.length;i++)face(f,[[pg[0][0],y,pg[0][1]],[pg[i][0],y,pg[i][1]],[pg[i+1][0],y,pg[i+1][1]]],UP);
+  piece('trench-'+q.id+'-sill',TUN_FLOOR,f);}
  // the TUNNEL box: floor + ceiling strips (the chord -> the ground ring's faceted line), the two walls, the two lintels
  {const f:number[]=[],c:number[]=[],bL=T.back[0],bR=T.back[T.back.length-1],sBc=(o:number)=>bL.s+(bR.s-bL.s)*(o+half)/(2*half);
   /* the ring end is the CHORD between the two walls' ends on the ground ring's line (the ring-side lintel is flat: the passage's fixed
