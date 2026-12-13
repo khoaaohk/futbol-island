@@ -28,7 +28,7 @@ export type ViewKind=typeof VIEW[keyof typeof VIEW];
 export const CAM:Record<1|2|3|4|5,{B:number;H:number;A:number;LH:number;fov:number;fovP:number;far:number}>={
  1:{B:10,H:9,A:7,LH:.6,fov:44,fovP:50,far:300},
  /* polish2-P4 (audit C3: the ring's straights ended in a sky-blue rectangle: the far plane at 90 m cut the 112 m east / west straights) */
- 2:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:130},
+ 2:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:110/* polish2-merge: 130 cost +5..+11 draws on the iPhone profile (limit +4): 110 = +0..+3; the corridor colour (P4) keeps the end free of sky */},
  3:{B:7,H:3.9,A:7,LH:1.1,fov:54,fovP:62,far:140},
  4:{B:6,H:4.6,A:4,LH:.9,fov:54,fovP:62,far:90},
  /* polish2-P4 (audit A1 / A2 / G1: on the north + west perimeter walk the follow camera's fixed offset (+16, +23, +33) sat INSIDE the
@@ -350,7 +350,7 @@ export function createInteriorView(){
        lim=Math.max(pc,Math.atan2(c.y-floorE-1,wh)*57.29578-hv),tl=Math.tan(lim/57.29578);if(hd>.05&&c.y-st.look.y>hd*tl)st.look.y=c.y-hd*tl;
       /* the VIP terrace: its camera is close (the box's back wall): steeper when it must be, so the walker stays in frame */
       else if(sky&&hd>.05&&c.y-st.look.y<hd*tl)st.look.y=c.y-hd*tl;}}
-    fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
+    fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:kind===VIEW.RING&&h>P.concourse.top-1?90/* polish2-merge: the mid concourse at the old 90 (its P1 dressing draws upstairs: +4 at 90) */:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
    st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right
    *  = its right. A held stick keeps the frame it started in while the view changes kind or a corridor's camera turns round (never a
