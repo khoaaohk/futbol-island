@@ -67,8 +67,9 @@ const IN_W=S2N.indoor.wall,IN_F=S2N.indoor.floor,IN_C=S2N.indoor.ceiling;
 export const MOUTH_NIGHT={wall:.2,floor:.16,ceil:.22,mat:.2,end:.08} as const;void IN_C;
 /** spill: Main Entrance / West Gate / corner gates onto the forecourt walk (weight at the door, m out, half width at the door / at mid);
  *  corner tunnel mouths into the trench (weight at the mouth, m toward the pitch); the passages' floor (ring end, pitch end) */
-export const SPILL={main:{w:.6,len:15,h0:4.6,h1:5.4},west:{w:.5,len:11,h0:4.2,h1:5.6},gate:{w:.45,len:10,h0:3.6,h1:5},mouth:{w:.45,len:6},passage:{ring:.3,pitch:.34},
- /** 6 mm over the walk paving (LAND_Y.walk), 8 mm under its edge band (LAND_Y.edge): the walk's own colour, so by day it is the walk */y:LAND_Y.walk+.006} as const;
+export const SPILL={main:{w:.7,len:15,h0:4.6,h1:5.4},west:{w:.5,len:11,h0:4.2,h1:5.6},gate:{w:.45,len:10,h0:3.6,h1:5},mouth:{w:.45,len:6},passage:{ring:.3,pitch:.34},
+ /** 6 mm over the walk paving (LAND_Y.walk), 8 mm under its edge band (LAND_Y.edge): the walk's own colour, so by day it is the walk */y:LAND_Y.walk+.006,
+ /** the forecourt's central walk lies 3 cm higher (the land's lift there: build 1 drew the Main Entrance's spill under it): 6 mm over it */yMain:LAND_Y.walk+.036} as const;
 
 type Frame={x:number;z:number;y:number;ox:number;oz:number;ax:number;az:number};
 const W=(F:Frame,d:number,a:number,y:number):[number,number,number]=>[F.x+F.ox*d+F.ax*a,F.y+y,F.z+F.oz*d+F.az*a];
@@ -203,7 +204,7 @@ type QuadFn=(gate:string,kind:EntranceKind,p:[number,number,number][],role:Role[
  *  half width h0, weights [edge, w, edge], a row at 45 % of the length half width h1 (0 at its edges), the apex at `len` (0): 4 quads,
  *  8 triangles, on the walk in the walk's colour (LAND_C.walk: role 'landWalk'), 6 mm over it. */
 function spill(quad:QuadFn,id:string,F:Frame,S:{w:number;len:number;h0:number;h1:number},h0=S.h0){
- const y=SPILL.y,d0=.15,dm=S.len*.45,e=r2(S.w*.35),wm=r2(S.w*.5),up:[number,number,number]=[0,1,0],R:Role[]=['landWalk','landWalk','landWalk','landWalk'],f=[1,1,1,1];
+ const y=S===SPILL.main?SPILL.yMain:SPILL.y,d0=.15,dm=S.len*.45,e=r2(S.w*.35),wm=r2(S.w*.5),up:[number,number,number]=[0,1,0],R:Role[]=['landWalk','landWalk','landWalk','landWalk'],f=[1,1,1,1];
  const L0=W(F,d0,-h0,y),C0=W(F,d0,0,y),R0=W(F,d0,h0,y),L1=W(F,dm,-S.h1,y),C1=W(F,dm,0,y),R1=W(F,dm,S.h1,y),X=W(F,S.len,0,y);
  quad(id,'spill',[L0,C0,C1,L1],R,f,up,0,S2N_WARM,[e,S.w,wm,0]);quad(id,'spill',[C0,R0,R1,C1],R,f,up,0,S2N_WARM,[S.w,e,0,wm]);
  quad(id,'spill',[C1,R1,X,X],R,f,up,0,S2N_WARM,[wm,0,0,0]);quad(id,'spill',[L1,C1,X,X],R,f,up,0,S2N_WARM,[0,wm,0,0]);}

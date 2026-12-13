@@ -29,9 +29,12 @@ export const S2N={
  /** Indoor signs + colour bands (= wall, so they stop floating). */
  sign:.30,
  /** Pitch: the turf's total emissive share at the centre / at the touchline + corner (falloff smoothstep(.45,1,e), e = |(x/36, z/55)|). */
- turfMid:.62,turfEdge:.40,turfFall:[.45,1] as readonly [number,number],turfHalf:[36,55] as readonly [number,number],
+ turfMid:.62,turfEdge:.34,/* N1 tuned (.40 -> .34): the first build measured centre / corner 1.17 (< 1.25) */
+ /** N1 (added): the mown stripes (the paint pieces on the grass) take this share of the turf's level, so the stripes still read */
+ turfStripe:.75,
+turfFall:[.45,1] as readonly [number,number],turfHalf:[36,55] as readonly [number,number],
  /** Stands (pitch-facing faces): s2StandW(h) = front x (1 - smoothstep(0, top, h))^pow; crowd cards x card. */
- stand:{front:.34,top:26,pow:1.5,card:1.15},
+ stand:{front:.4,top:26,pow:1.5,card:1.15},/* N1 tuned (.34 -> .40): front rows ~ their daytime shade (first build: 145 vs day 155) */
  /** Rooftop, outer rim, facade above 6 m: unlit. */
  roof:0,facadeUnlitAbove:6,
  /** Facade foot wash: warm, .12 at the foot -> 0 at 5 m. */
