@@ -29,17 +29,28 @@ export type Collider={x:number;z:number;w:number;d:number;id:string};
 
 const SEAT=['#d8cfbd','#cec4af'],SOFFIT_LIT='#ede6d6',LAMP='#fffbe8',/* stadium-open: palette roles lit / lamp */CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',STEEL='#e9e4d6',FRAME='#244d49',SHUTTER='#a59c8b',SHUTTER_D='#8d8474',
  PAVING='#cfc3a8',STEP_TOP='#cfc3a8',STEP_RISE='#a89d86',PLATFORM='#b9ad8f',STORE_SIGN='#f4efe2',PARTNER='#efe7d2',CROWD=['#d6453d','#2f6fb5','#f2c230','#2f9a5a','#f4f1e6','#7a4fa0','#e98a3a','#3a3a3a'];
-/** stadium-shape: the floodlight masts stand outside the rounded corners (local +-x, +-z: = stadiumSeats.ts MASTS with the switch on,
- *  pinned by tests/stadium2-layout.cjs), and the big screen on the south rim (= stadiumSeats.ts SCREEN: z = `d`, its frame `lift` m over
- *  the rim; legs at +-`legs`). */
-export const S2_SCREEN={d:83,lift:.8,legs:7} as const;
+/** stadium-shape: the big screen on the south rim (= stadiumSeats.ts SCREEN: z = `d`, its frame `lift` m over the rim; legs at +-`legs`).
+ *  night-n4: and its twin on the north rim (z = -`d`), both facing the pitch; lift 1.3 (was .8: the frame's foot sat 2.7 m BELOW the rim
+ *  since stadium-open raised it, so the parapet hid the score's bottom from the stands; now the frame clears the 1 m parapet). */
+export const S2_SCREEN={d:83,lift:1.33,legs:7} as const;
 /** POLISH2 P2 (audit E2: "the boards round the pitch are plain near-black strips"; the MLS GO name + mark are approved): sponsor-style
  *  panels on the pitch-side boards' faces, east + west only, every 12 m (8 a side, all on a board: stadiumSeats.ts stadiumSponsorLayout's
  *  side boards, local x +-35.5, z -48.5..-26.5 / -23.5..-1.5 / 1.5..23.5 / 26.5..48.5, 0.92 m tall), 3 cm proud toward the pitch. World;
  *  mount.ts buildLabels draws each as the label atlas's band-mark cell (0 textures, +2 triangles a panel on the label mesh). */
 export function s2BoardMarks(){const P=s2Params(),C=P.centre,out:{x:number;y:number;z:number;w:number;yaw:number}[]=[];
  for(const sx of [-1,1])for(const z of [-42,-30,-18,-6,6,18,30,42])out.push({x:C.x+sx*(35.5-.03),y:P.baseY+.46,z:C.z+z,w:1.45,yaw:-sx*Math.PI/2});
+ // night-n4 (owner Dec 12: "on the back / outside have the MLS GO logo"): the two big screens' OUTWARD backs carry the mark, S2_SCREEN_LOGO
+ // m wide, centred on the frame's dark back (stadiumWorld.ts, ink #1d2b33), 3 cm proud, facing away from the pitch (rotations: never
+ // mirrored). Same label mesh (+4 triangles, 0 draws / textures; glows with the labels at night, night.ts S2N.label). mount.ts deals the
+ // cells green, blue, green, yellow ... in list order: the backs go in at 0 and 2 so both are the green (lead) mark.
+ const backs=s2ScreenBacks();out.splice(0,0,backs[0]);out.splice(2,0,backs[1]);
  return out;}
+/** night-n4: the logo on each screen's back (world): south first (faces +z), then north (faces -z). */
+export const S2_SCREEN_LOGO=12;
+export function s2ScreenBacks(){const P=s2Params(),C=P.centre,sc=S2_SCREEN,y=P.baseY+P.outer.top+sc.lift+S2_SCREEN_FRAME_H/2;
+ return [1,-1].map(sg=>({x:C.x,y,z:C.z+sg*(sc.d+.25+.03),w:S2_SCREEN_LOGO,yaw:sg>0?0:Math.PI}));}
+/** the screen frame's height (stadiumWorld.ts: SCREEN.h + 1 = 13.15; its foot stands `lift` m over the rim on the legs) */
+const S2_SCREEN_FRAME_H=13.15;
 /** Deterministic 0..1 (the crowd fill, never Math.random: the build is reproducible). */
 const hash=(i:number)=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 
@@ -308,23 +319,22 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  for(const c of s2StandCards())parts.push({kind:'card',group:c.group,far:true,x:c.x,y:c.y,z:c.z,w:.5,h:.72,yaw:c.yaw,c:CROWD[Math.floor(c.pick*CROWD.length)%CROWD.length]});
  {const c=s2CornerParts();parts.push(...c.parts);labels.push(...c.labels);}// stadium-shape: the four corner stands
  // stadium-shape: the big screen stands on the south stand's rim (stadiumSeats.ts SCREEN with the switch on): two legs + a back brace
- {const s=P.sides.find(q=>q.id==='south')!,sc=S2_SCREEN,legTop=P.outer.top+sc.lift+.4;for(const a of [-sc.legs,sc.legs]){box('outer',worldBox(s,sc.d-.3,sc.d+.3,a-.3,a+.3,P.outer.top,legTop),FRAME,false,'screen-leg');}
+ // night-n4 (owner Dec 12: "two screens. one on the north and south end ... facing inwards"): the same legs + brace on the north rim
+ for(const id of ['south','north'] as const){const s=P.sides.find(q=>q.id===id)!,sc=S2_SCREEN,legTop=P.outer.top+sc.lift+.4;for(const a of [-sc.legs,sc.legs]){box('outer',worldBox(s,sc.d-.3,sc.d+.3,a-.3,a+.3,P.outer.top,legTop),FRAME,false,'screen-leg');}
   box('outer',worldBox(s,sc.d+.25,sc.d+.55,-sc.legs-.3,sc.legs+.3,P.outer.top+.3,P.outer.top+sc.lift),FRAME,false,'screen-brace');}
- // stadium-shape4 (owner Dec 11: "add stadium lights to the top of the roof ... the ones outside are not positioned well"): the four
- // free-standing corner masts are gone; EIGHT masts stand on the rim's outer edge (layout.ts s2RoofMasts; the south one on the screen):
- // a plinth, a leaning pole and a lamp bank tilted down at the pitch (a frame behind a cream panel; the lit lenses are fieldLighting.ts's,
- // stadiumSeats.ts MASTS: night glow on the shared lens material, no light). Raw faces on the shared paint in 'outer': 0 draws.
+ // night-n4 (owner Dec 12: bigger lamp BANKS tilted at the pitch, evenly placed, no more masts): EIGHT floodlight banks on the east /
+ // west rims (layout.ts s2RoofMasts): a wide cream lamp grid in a dark frame on two raked struts, tilted down at the pitch (the lit lenses
+ // + their halo are fieldLighting.ts's, stadiumSeats.ts MASTS: night glow on the shared lens material, no light). Raw faces on the shared
+ // paint in 'outer': 0 draws.
  {const M=S2_ROOF_MAST,acc=new Map<string,number[]>();type V=[number,number,number];
-  const slab=(c:string,o:V,ax:V[],h:number[])=>{const e=acc.get(c)??[];acc.set(c,e);const pt=(i:number,j:number,k:number):V=>[o[0]+ax[0][0]*h[0]*i+ax[1][0]*h[1]*j+ax[2][0]*h[2]*k,o[1]+ax[0][1]*h[0]*i+ax[1][1]*h[1]*j+ax[2][1]*h[2]*k,o[2]+ax[0][2]*h[0]*i+ax[1][2]*h[1]*j+ax[2][2]*h[2]*k];
-   for(let a=0;a<3;a++)for(const sg of [-1,1]){const b=(a+1)%3,c2=(a+2)%3,q:V[]=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const w=[0,0,0];w[a]=sg;w[b]=u;w[c2]=v;return pt(w[0],w[1],w[2]);});
+  const slab=(c:string,o:V,ax:V[],h:number[],hide=0)=>{/* night-n4: hide = the one face (along ax[2]) buried against the other slab: +1 front, -1 back */const e=acc.get(c)??[];acc.set(c,e);const pt=(i:number,j:number,k:number):V=>[o[0]+ax[0][0]*h[0]*i+ax[1][0]*h[1]*j+ax[2][0]*h[2]*k,o[1]+ax[0][1]*h[0]*i+ax[1][1]*h[1]*j+ax[2][1]*h[2]*k,o[2]+ax[0][2]*h[0]*i+ax[1][2]*h[1]*j+ax[2][2]*h[2]*k];
+   for(let a=0;a<3;a++)for(const sg of [-1,1]){if(a===2&&sg===hide)continue;const b=(a+1)%3,c2=(a+2)%3,q:V[]=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const w=[0,0,0];w[a]=sg;w[b]=u;w[c2]=v;return pt(w[0],w[1],w[2]);});
     const n=ax[a].map(x=>x*sg),e1=q[1].map((x,i)=>x-q[0][i]),e2=q[2].map((x,i)=>x-q[0][i]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
     for(const i of ord)e.push(...q[i]);}};
-  for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=M.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
+  for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=m.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
    const H:V=[m.hx,m.hy,m.hz],at=(p:V,k:V,d:number):V=>[p[0]+k[0]*d,p[1]+k[1]*d,p[2]+k[2]*d];
-   slab('#f7f3e3',H,[r,up,nn],[3,1.7,.25]);slab('#53605f',at(H,nn,-.42),[r,up,nn],[3.2,1.9,.17]);
-   const foot=at(at(H,up,-1.5),nn,-.55);
-   if(m.onScreen)parts.push({kind:'beam',group:'outer',far:false,a:[foot[0],M.screenTop+P.baseY-.3,foot[2]],b:foot,t:.5,c:'#53605f'});
-   else{parts.push({kind:'obox',group:'outer',far:false,x:m.x,z:m.z,yaw:m.yaw,w:1.1,d:1.1,y0:m.y0,y1:m.y0+.7,c:'#8d8474',id:'mast'});parts.push({kind:'beam',group:'outer',far:false,a:[m.x,m.y0+.6,m.z],b:foot,t:.55,c:'#d9d6cc'});}}
+   slab('#f7f3e3',H,[r,up,nn],[M.w/2,M.hh,.25],-1);slab('#53605f',at(H,nn,-.42),[r,up,nn],[M.w/2+.2,M.hh+.2,.17],1);/* the lamp grid's cream face + its dark frame (the lenses are fieldLighting.ts's) */
+   for(const ft of m.feet){const top=at(at(at(H,r,(ft.x-m.x)*r[0]+(ft.z-m.z)*r[2]/* the foot's own side (west banks face the other way: their r runs north) */),up,-1.2),nn,-.55);parts.push({kind:'beam',group:'outer',far:false,a:[ft.x,m.y0,ft.z],b:top,t:.3,c:'#53605f'});}}
   for(const [c,pos] of acc)parts.push({kind:'mesh',group:'outer',far:false,pos,c,id:'mast'});}
  // stadium-fix5 (REVIEW-DEC11 #8: "lower deck nearly empty, upper full"): the lower deck's own cards, on the seats the island's crowd
  // (stadiumCrowd.ts crowdSeats on the switched seat table) NEVER fills (its key >= CROWD_MAX_FILL .5): a card never stands in a fan. About

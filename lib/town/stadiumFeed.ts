@@ -18,7 +18,7 @@
 // hitch); until then the card shows.
 import {noBlockSoft} from '../graphics/noBlockPrograms';import {STADIUM_BASE} from './westElevation';
 import * as T from 'three';import '../graphics/safeCompileAsync';
-import {STADIUM} from './westParkLayout';
+import {STADIUM,STADIUM2} from './westParkLayout';
 import {SCREEN} from './stadiumSeats';
 import {LOWEST_TIER} from '../graphics/heatTier';
 import {MLS_GO_ART,MLS_GO_ASPECT,MLS_GO_BAND,drawGateSign} from '../stadium/dripfc';
@@ -64,6 +64,12 @@ export const BROADCAST={frameH:18,smoothPos:1.6,smoothLook:.85,smoothFov:2.2,min
  *  The back face looks south (+z), away from the pitch; the picture sits 2 cm proud of it. */
 export const SCREEN_FRAME={w:SCREEN.w+1,h:SCREEN.h+1,depth:.5} as const;
 export const BACK_FACE={x:STADIUM.x,y:SCREEN.y,z:STADIUM.z+SCREEN.z+SCREEN_FRAME.depth/2+.02,w:SCREEN.w,h:SCREEN.h} as const;
+/** night-n4 (lag_stadium2, owner Dec 12: "two screens. one on the north and south end. but the screens should be facing inwards not
+ *  outwards ... on the back / outside have the MLS GO logo"): the picture moves to the INWARD faces of the south screen and of its north
+ *  twin, .4 m in front of each frame's centre (4 cm in front of the score plane, stadiumScreen.ts, which shows whenever the picture does not);
+ *  `nz` = the face's normal (z): the south face looks north (-1), the north face south (+1). Both are one plane + its child (one material,
+ *  one render target, one pass). Switch off: the old back face only (as before). */
+export const FEED_FACES:readonly {z:number;nz:1|-1}[]=STADIUM2?[{z:STADIUM.z+SCREEN.z-.4,nz:-1},{z:STADIUM.z-SCREEN.z+.4,nz:1}]:[{z:BACK_FACE.z,nz:1}];
 
 export type FeedMode='off'|'card'|'feed';
 /** What the back face shows: nothing far away, the card unless a match is live near the stadium (and never at the lowest tier). */
@@ -203,15 +209,14 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
   }catch{warmAt=warmList.length;}finally{renderer.setRenderTarget(prev);chunkItems=[];}
   if(warmAt>=warmList.length&&!texQueue.length){warm2='done';warmRT?.dispose();warmRT=null;warmList=[];warmProxy=null;texSeen.clear();}
  }
- const frustum=new T.Frustum(),feedFrustum=new T.Frustum(),pv=new T.Matrix4(),box=new T.Box3(new T.Vector3(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z-.05),new T.Vector3(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y+BACK_FACE.h/2,BACK_FACE.z+.05));
+ const frustum=new T.Frustum(),feedFrustum=new T.Frustum(),pv=new T.Matrix4(),boxes=FEED_FACES.map(f=>new T.Box3(new T.Vector3(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,f.z-.05),new T.Vector3(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y+BACK_FACE.h/2,f.z+.05)));
  const shot={x:0,y:0,z:0},aim={x:0,y:0,z:0},hidden:T.Object3D[]=[];
  // The damped camera state (per axis: value + velocity).
  const P={x:{x:0,v:0},y:{x:0,v:0},z:{x:0,v:0}},A={x:{x:0,v:0},y:{x:0,v:0},z:{x:0,v:0}},Fv={x:20,v:0};
  const stats={renders:0,skippedHidden:0,overlayDraws:0,snaps:0,held:0,waited:0,lite:0,cover:0,watch:'none' as FeedWatch,lag,size:'full' as FeedTargetSize,px:0,freed:0,resized:0,warmList:0,warmed:0,warmTex:0};
  // Watching state: the camera's speed (m/s) and how long it has been still; the lite hide list and when it was scanned.
- const lastCam=new T.Vector3(NaN,NaN,NaN),corners=[0,1,2,3].map(()=>new T.Vector3());let stillFor=0,lastMs2=NaN,liteAt=-Infinity,liteKids=-1;const lite:T.Object3D[]=[];
- corners[0].set(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z);corners[1].set(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y-BACK_FACE.h/2,BACK_FACE.z);
- corners[2].set(BACK_FACE.x+BACK_FACE.w/2,BACK_FACE.y+BACK_FACE.h/2,BACK_FACE.z);corners[3].set(BACK_FACE.x-BACK_FACE.w/2,BACK_FACE.y+BACK_FACE.h/2,BACK_FACE.z);
+ const lastCam=new T.Vector3(NaN,NaN,NaN),faceCorners=FEED_FACES.map(f=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>new T.Vector3(BACK_FACE.x+u*BACK_FACE.w/2,BACK_FACE.y+v*BACK_FACE.h/2,f.z)));let stillFor=0,lastMs2=NaN,liteAt=-Infinity,liteKids=-1;const lite:T.Object3D[]=[];
+ const faceOn=FEED_FACES.map(()=>false);let twin:T.Mesh|null=null,scoreHide:T.Object3D|null=null;/* night-n4: which faces are in view this frame; the north face (a child of the plane) */
  function scanLite(scene:T.Scene,nowMs:number){
   if(nowMs-liteAt<LITE_SCAN_MS&&scene.children.length===liteKids)return;liteAt=nowMs;liteKids=scene.children.length;lite.length=0;
   scene.traverseVisible(o=>{if(feedLiteHides(o))lite.push(o);});
@@ -230,12 +235,16 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    const band=new Image();band.decoding='async';band.onload=()=>{if(cardTex)paint(band);};band.src=MLS_GO_BAND.url;}
   cardMat=new T.MeshBasicMaterial({map:cardTex,toneMapped:false});
   mesh=new T.Mesh(new T.PlaneGeometry(BACK_FACE.w,BACK_FACE.h),cardMat);mesh.name='stadium-screen-back';
-  mesh.position.set(BACK_FACE.x,BACK_FACE.y,BACK_FACE.z);mesh.visible=false;mesh.castShadow=mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
+  mesh.position.set(BACK_FACE.x,BACK_FACE.y,FEED_FACES[0].z);mesh.visible=false;mesh.castShadow=mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;
+  // night-n4: the south face turned to look north at the pitch, its north twin a child turned back (shared geometry + material swap in
+  // show(): one picture on both, rotations only: the text reads left to right on both)
+  if(STADIUM2){mesh.rotation.y=Math.PI;twin=new T.Mesh(mesh.geometry,cardMat);twin.name='stadium-screen-north';twin.position.set(0,0,FEED_FACES[0].z-FEED_FACES[1].z);twin.rotation.y=Math.PI;twin.castShadow=twin.receiveShadow=false;twin.matrixAutoUpdate=false;twin.updateMatrix();mesh.add(twin);}
+  mesh.updateMatrix();
   parent.add(mesh);
  }
  function show(what:'card'|'feed'|'none'){
   if(what===showing)return;showing=what;if(!mesh)return;
-  mesh.visible=what!=='none';if(what==='feed'&&feedMat)mesh.material=feedMat;else if(cardMat)mesh.material=cardMat;
+  mesh.visible=STADIUM2?what==='feed'/* night-n4: no still card on the inward faces: the score / sponsor shows */:what!=='none';if(what==='feed'&&feedMat)mesh.material=feedMat;else if(cardMat)mesh.material=cardMat;if(twin)twin.material=mesh.material;
  }
  function ensureTarget(renderer:T.WebGLRenderer,scene:T.Scene){
   if(target)return;
@@ -278,20 +287,13 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
  function fit(want:FeedTargetSize){if(want===size||!target)return;size=want;stats.size=size;stats.resized++;const t=feedTargets(o.phone)[size];target.setSize(t.w,t.h);}
  /** lag_feed (e): the player left the card radius: free the target (and with it the picture), the feed material and the overlay. */
  function release(){
-  if(mesh&&mesh.material===feedMat&&cardMat)mesh.material=cardMat;
+  if(mesh&&mesh.material===feedMat&&cardMat){mesh.material=cardMat;if(twin)twin.material=cardMat;}
   feedMat?.dispose();overlayTex?.dispose();target?.dispose();feedMat=null;overlayTex=null;overlay=null;target=null;cam=null;warm='cold';
   warmRT?.dispose();warmRT=null;warm2='cold';warmList=[];preWalk=null;listDone=false;warmProxy=null;texSeen.clear();texQueue.length=0;uOverlay.value=null;
   if(showing==='feed')showing='card';last=-Infinity;rendered=-Infinity;overlayShown='';lite.length=0;liteAt=-Infinity;stats.freed++;
  }
- return {
-  stats,debug,
-  get mode(){return mode;},get showing(){return showing;},get mesh(){return mesh;},get target(){return target;},get camera(){return cam;},get overlay(){return overlay;},
-  /** Each frame from stadiumSit, right before the main render. dc = the player's distance from the stadium centre; ball = the
-   *  live match's ball (null = no match); hide = what must not appear in the feed (the crowd, the flags, the front score screen);
-   *  score = the front screen's score (stadiumScreen.ts) for the overlay. */
-  /** stadpre (DARK): one slice of the prewarm list walk ahead of need (true = complete). */
-  preList(scene:T.Scene){return warm2!=='cold'||listStep(scene,FEED_LIST_SLICE_MS);},
-  update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null=null,seated=false,busy?:()=>boolean,grounded=true){
+ /** One frame of the feed (the body of update(); night-n4 wraps it to keep the score plane under the picture hidden). */
+ function step(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null,seated:boolean,busy:(()=>boolean)|undefined,grounded:boolean){
    // the camera's speed (watching = standing still or seated), measured every frame the feed is near
    camera.updateMatrixWorld();const cx=camera.matrixWorld.elements[12],cy=camera.matrixWorld.elements[13],cz=camera.matrixWorld.elements[14];
    const dts=Number.isFinite(lastMs2)?Math.min(.5,Math.max(0,(nowMs-lastMs2)/1000)):0;lastMs2=nowMs;
@@ -299,17 +301,19 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    mode=debug.forceCard&&ball?(dc<CARD_RADIUS?'card':'off'):feedMode({dc,live:!!ball,tier});
    broadcastView.frustum=null;// set again below only while the feed renders (fieldRuntime then draws what the feed camera sees)
    if(mode==='off'){show('none');if(lag&&target)release();return false;}
+   if(STADIUM2)scoreHide=hide.find(h=>h?.name==='stadium-score-screen')??null;
    if(!mesh)build();
    const still=stillFor>=FEED_STILL.seconds,footing=feedFooting(grounded,still);// lag_feed: hovering still = on foot
    if(lag&&ball&&footing&&camSpeed<=FEED_RUN_SPEED&&dc<FEED_RADIUS+FEED_WARM_AHEAD&&tier<LOWEST_TIER)prewarm(renderer,scene,camera);/* on foot only: zero cost in flight */// lag_feed: programs + textures a few per frame before the first picture
    if(mode==='card'){show('card');return false;}
    // Feed mode: the back face must face the camera (the camera south of it) and be inside the frustum.
    camera.updateMatrixWorld();
-   const inView=camera.position.z>BACK_FACE.z&&(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),frustum.setFromProjectionMatrix(pv).intersectsBox(box));
+   pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pv);let inView=false;
+   for(let i=0;i<FEED_FACES.length;i++){const f=FEED_FACES[i];faceOn[i]=(camera.position.z-f.z)*f.nz>0&&frustum.intersectsBox(boxes[i]);inView||=faceOn[i];}/* night-n4: either face, in front of it */
    if(!inView){stats.skippedHidden++;stats.watch='none';return false;}
    // Watching (feedwatch): the screen's share of the view, standing still, or seated; otherwise hold the last picture, then the card.
    const watching=liveMatchTrim('feedwatch');
-   stats.cover=Math.round(screenCover(corners,pv)*1000)/1000;
+   let cv=0;for(let i=0;i<FEED_FACES.length;i++)if(faceOn[i])cv=Math.max(cv,screenCover(faceCorners[i],pv));stats.cover=Math.round(cv*1000)/1000;
    stats.watch=watching?(lag?feedLagWatch:feedWatch)({cover:stats.cover,still:stillFor>=FEED_STILL.seconds,seated}):'still';
    // lag_feed: no picture while airborne / on a ride / faster than walking (hold, then the card); the FIRST picture also needs the
    // player standing still (or seated) on foot with the prewarm done, so flying or running past never starts the feed (SMOOTH-15-FLIGHT).
@@ -335,7 +339,19 @@ export function createStadiumFeed(parent:T.Object3D,o:{phone:boolean;colours?:{h
    finally{broadcastView.draw?.(false);renderer.setRenderTarget(prev);renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=needs;for(const h of hidden)h.visible=true;hidden.length=0;}
    showing='none';show('feed');
    return true;
-  },
+ }
+ return {
+  stats,debug,
+  get mode(){return mode;},get showing(){return showing;},get mesh(){return mesh;},get target(){return target;},get camera(){return cam;},get overlay(){return overlay;},
+  /** Each frame from stadiumSit, right before the main render. dc = the player's distance from the stadium centre; ball = the
+   *  live match's ball (null = no match); hide = what must not appear in the feed (the crowd, the flags, the front score screen);
+   *  score = the front screen's score (stadiumScreen.ts) for the overlay. */
+  /** stadpre (DARK): one slice of the prewarm list walk ahead of need (true = complete). */
+  preList(scene:T.Scene){return warm2!=='cold'||listStep(scene,FEED_LIST_SLICE_MS);},
+  update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,nowMs:number,dc:number,ball:{x:number;z:number}|null,tier:number,hide:readonly (T.Object3D|null|undefined)[],score:ScreenScore|null=null,seated=false,busy?:()=>boolean,grounded=true){
+   const r=step(renderer,scene,camera,nowMs,dc,ball,tier,hide,score,seated,busy,grounded);
+   if(STADIUM2&&scoreHide&&showing==='feed'&&mesh?.visible)scoreHide.visible=false;/* night-n4: the score plane sits under the picture on the same faces: never both */
+   return r;},
   dispose(){
    broadcastView.frustum=null;
    if(mesh){mesh.removeFromParent();mesh.geometry.dispose();}

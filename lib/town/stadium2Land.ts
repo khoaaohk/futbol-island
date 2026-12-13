@@ -146,14 +146,18 @@ export function s2ParkTrails(t:ParkTrail[],A:{z:number;d:number},L:typeof import
 export const S2_SEAT_ROWS:[number,number,number,number]=[14,1,.8,.6];
 /** S1b: the new lower deck's runs (stadium2/layout.ts spans 56 / 38) and the West Gate's gap (passage half 5). */
 export const s2Stands=<S extends {axis:'x'|'z';id:string}>(old:readonly S[]):S[]=>old.map(s=>{const h=s.axis==='x'?56:38;return {...s,from:-h,to:h,...(s.id==='west'?{gap:[-5,5] as const}:{})};});
-/** stadium-S1b / shape: the screen on the south rim (x1.35 for the same size on screen from the pitch; stadium2/parts.ts S2_SCREEN). */
-export const s2Screen=(B:number)=>({z:83,y:B+30,w:21.6,h:12.15});
+/** stadium-S1b / shape: the screen on the south rim (x1.35 for the same size on screen from the pitch; stadium2/parts.ts S2_SCREEN).
+ *  night-n4: y 34 (was 30: its foot sat under the rim since stadium-open); the north rim carries its mirror twin (z = -z: stadiumFeed.ts /
+ *  stadiumScreen.ts / stadiumWorld.ts build it when STADIUM2). */
+export const s2Screen=(B:number)=>({z:83,y:B+34,w:21.6,h:12.15});
 /** stadium-shape4: the end boards next to the corners stop short of the 8 m corner passages (x 15.5 .. 26.8): boards 4..7 (z 54) and 12..15 (z -54). */
 export function s2EndBoards(b:{x:number;w:number}[]){for(const [k,x] of [[4,-21.15],[7,21.15],[12,21.15],[15,-21.15]] as const){b[k].x=x;b[k].w=11.3;}}
-/** stadium-shape4 (owner Dec 11: "add stadium lights to the top of the roof"): EIGHT banks on the new bowl's rim (stadium2/layout.ts
- *  s2RoofMasts, pinned by tests/stadium2-pitch.cjs): four corners first (fieldLighting's pool reach reads MASTS[0]), the sides' middles,
- *  the south one on the screen; y = height over the stadium ground, t = tilt down (rad). */
-export const s2Masts=(C:{x:number;z:number})=>([[67.42,-86.43,35.6],[67.42,86.43,35.6],[-67.42,86.43,35.6],[-67.42,-86.43,35.6],[79.85,0,35.6],[-79.85,0,35.6],[0,-99.85,35.6],[0,83.2,42.2]] as const).map(([x,z,y])=>{const l=Math.hypot(x,z);return {x:C.x+x,z:C.z+z,sx:x/l,sz:z/l,y,t:.35};});
+/** night-n4 (owner Dec 12: bigger lamp banks tilted at the pitch, evenly placed): the EIGHT rim banks (stadium2/layout.ts s2RoofMasts,
+ *  pinned by tests/stadium2-pitch.cjs): 4 on the east rim, 4 on the west at z = +-13 / +-39 (night.ts S2N.bank.a), each an 8 x 3 lens grid
+ *  = TWO entries here (fieldLighting.ts draws a 4 x 3 grid + one halo point per entry: the bank's lamps double and its halo spreads, no new
+ *  material), 2.84 m either side of the bank's centre (x +-69.2), facing straight across the pitch; y = height over the stadium ground
+ *  (the rim 26.1 + 5.2), t = tilt down (38 deg). MASTS[0] (fieldLighting's pool reach) = the east bank at z -39. */
+export const s2Masts=(C:{x:number;z:number})=>[1,-1].flatMap(sx=>[-39,-13,13,39].flatMap(a=>[-1,1].map(k=>({x:C.x+sx*69.2,z:C.z+a+k*2.84,sx,sz:0,y:31.3,t:.6632}))));
 /** stadium-fix13 (first-load JS, was inline in mapLayout.ts specs()): the switch-on travel-map label changes, applied to the default list
  *  in place (same entries, same order as the inline version): West Beach follows the coast ~90.5 m west (on the old bowl's z), the West
  *  station's chip says WEST on the beach side (stadium-fix8), the Stadium Shuttle's stops + the line's name right after the stations

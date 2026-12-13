@@ -79,7 +79,7 @@ ok('every walkable surface: the ball\'s floor at the walker\'s height = the walk
   const s=b.state;if(Math.abs(s.y-(w+R))>.02&&s.mode==='shot')bad.push(label+': dropped ball at '+s.y.toFixed(3)+' (walk '+w.toFixed(3)+')');
   console.log('    '+label.padEnd(30)+' walk '+w.toFixed(2)+'  ball floor '+fl.toFixed(2));}
  assert.deepEqual(bad,[]);});
-const rimInner=at(east,D.upperBack+8,-10),rimY=walkH(rimInner.x,rimInner.z,B+P.outer.top),west=-Math.PI/2,toPitch=Math.atan2(C.x-rimInner.x,C.z-rimInner.z);
+const rimInner=at(east,D.upperBack+8,0)/* night-n4: a = -10 is under the floodlight bank at a = -13 now (its box solid, struts + grid: the ball bounces off it) */,rimY=walkH(rimInner.x,rimInner.z,B+P.outer.top),west=-Math.PI/2,toPitch=Math.atan2(C.x-rimInner.x,C.z-rimInner.z);
 const inside=(x,y,z)=>L.inS2Bowl(x,z,0)&&BS.s2BallSolid(x,z,y-R-.02,surface);
 const checkTrack=(r,label)=>{for(const [x,y,z] of r.track){assert.ok(y>=B+R-.05||!L.inS2Bowl(x,z,0),label+': under the terrace at '+[x,y,z].map(v=>v.toFixed(1)));assert.ok(!inside(x,y,z),label+': inside structure at '+[x,y,z].map(v=>v.toFixed(2)));}};
 const describe=(e)=>{const w=surface(e.x,e.z,e.y-R);const st=SW.standAt(e.x,e.z,Infinity);return (L.inS2Bowl(e.x,e.z,0)?(st&&st.in?st.layer+' '+st.kind+' '+st.row:'bowl floor'):'outside')+' y '+e.y.toFixed(2)+' (floor '+w.toFixed(2)+')';};
