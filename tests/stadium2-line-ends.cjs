@@ -16,6 +16,7 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
 (async()=>{const {loadIslandWorld}=require(path.join(base,'scripts/island-world-load.cjs'));const on=await loadIslandWorld(base,{search:'?look=comic&lag_stadium2=1'}),L=on.L;
  const LS=L('lib/town/stadium2/landscape.ts'),DR=L('lib/town/stadium2/dress.ts'),WP=L('lib/town/westParkLayout.ts'),PW=L('lib/town/stadium2/perimeterWalk.ts'),GP=L('lib/town/stadium2/globe/placement.ts'),SB=L('lib/town/stadium2/shuttleBuild.ts'),SL=L('lib/town/stadium2/shuttleLine.ts');
  const plan=LS.s2LandscapePlan(),joints=LS.s2PlazaJoints(),G=GP.globePlace(),K=LS.S2_COURT,I=LS.S2_INLAY,FW=LS.FC_WALK,SW=LS.FC_SHOP_WALK,B=LS.PLAZA_BORDER,trails=WP.parkPathLines();
+ const KL_X=()=>LS.kerbLine().map(p=>p[0]);
  const segD=(x,z,P)=>{let b=1e9;for(let i=0;i+1<P.length;i++){const [ax,az]=P[i],[bx,bz]=P[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));b=Math.min(b,Math.hypot(x-ax-t*dx,z-az-t*dz));}return b;};
  const runs=[];{const m=new Map();for(const b of plan.border){let r=m.get(b.zone);if(!r)m.set(b.zone,r=[b.a]);r.push(b.b);}runs.push(...m.values());}
  const pave=[...plan.trees.filter(t=>t.zone==='forecourt-row'||t.zone==='court'),...G.frame],H=LS.FC_PIT.half,O=LS.PIT_OUT,X0=K.x-K.w/2,X1=K.x+K.w/2,Z0=K.z-K.d/2,Z1=K.z+K.d/2,b=K.border,S=K.seats,SLd=LS.S2_SOUTH_LANDING;
@@ -47,5 +48,22 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
  await ok('4. the bus bays: long lines inside the lane, >= 5 cm clear of the road\'s white edge line (it ran on it), end bars between them',()=>{
   const R=SL.SHUTTLE_ROAD,edge0=R.half-.25;for(const v of [-R.lane,R.lane])for(const e of [-1,1]){const lo=Math.abs(v+e*SB.BAY.i),hi=Math.abs(v+e*SB.BAY.o),out=Math.max(lo,hi);assert.ok(out<=edge0-.05,`bay line at ${out.toFixed(2)} vs the edge line from ${edge0}`);}
   assert.ok(SB.BAY.o-SB.BAY.i>=.1);});
+ /* ROUND4-Q5 (owner Dec 13: "end it where the grass is"; the east square made even) */
+ await ok('5. the plaza border course lies only where paving meets GRASS (its outer side, 0.6 m past the kerb line, is grass for its whole length) and ends at the square\'s two grass corners within 5 cm',()=>{
+  const KL=LS.kerbLine(),P=WP.STADIUM_PLAZA,R=WP.PLAZA_ROAD,inRect=(x,z,r)=>r&&x>r.minX&&x<r.maxX&&z>r.minZ&&z<r.maxZ,bad=[];let n=0;
+  const outward=(x,z)=>{let best=null;for(let i=0;i+1<KL.length;i++){const [ax,az]=KL[i],[bx,bz]=KL[i+1],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)||1,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(l*l))),px=ax+t*dx,pz=az+t*dz,d=Math.hypot(x-px,z-pz);if(!best||d<best.d)best={d,px,pz,nx:(bz-az)/l,nz:-(bx-ax)/l};}return [best.px+best.nx*.6,best.pz+best.nz*.6];};
+  const paved=(x,z)=>inRect(x,z,P)?'square':inRect(x,z,R)?'road band':trails.some(t=>WP.segDistance(x,z,t)<WP.TRAIL_WIDTH/2)?'trail':PW.onS2Walk(x,z,0)?'walk':LS.onS2SouthLanding(x,z,0)?'landing':(x>FW.minX&&x<FW.maxX&&z>FW.minZ&&z<FW.maxZ)?'central walk':null;
+  for(const r of runs)for(let i=0;i+1<r.length;i++){const [ax,az]=r[i],[bx,bz]=r[i+1],m=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/.5));for(let k=0;k<=m;k++){const x=ax+(bx-ax)*k/m,z=az+(bz-az)*k/m,[ox,oz]=outward(x,z),w=paved(ox,oz);n++;if(w)bad.push(`(${x.toFixed(2)}, ${z.toFixed(2)}) has ${w} outside`);}}
+  const ends=runs.flatMap(r=>[r[0],r[r.length-1]]).filter(([x,z])=>x>-137&&z>I.minZ-2&&z<I.maxZ+2);
+  console.log(`     ${n} samples on ${runs.length} runs; ends by the square: ${JSON.stringify(ends.map(([x,z])=>[+x.toFixed(3),+z.toFixed(3)]))}`);
+  assert.equal(ends.length,2,'one border end at each grass corner');for(const [,z] of ends)assert.ok(Math.min(Math.abs(z-I.minZ),Math.abs(z-I.maxZ))<=.05,'end z '+z);
+  none(bad.slice(0,12));assert.equal(bad.length,0);});
+ await ok('6. the east square is even: its brick starts on the large panels\' edge (x -132.5 = the kerb line), its north / south edges mirror about the entrance axis, the walk ends on that line, and every fixed piece on / round it (out of the shuttle corridor) has its mirror within 5 cm',()=>{
+  const P=WP.STADIUM_PLAZA,ax=WP.PLAZA_AXIS_Z;assert.equal(P.minX,-132.5);assert.equal(I.minX,P.minX);assert.equal(I.walkEnd,P.minX);assert.ok(Math.abs((P.minZ+P.maxZ)/2-ax)<=.05,'square centre '+(P.minZ+P.maxZ)/2);
+  assert.equal(Math.max(...KL_X()),P.minX,'kerb line east edge');
+  const obs=[...on.obstacles,...(on.extraObstacles||[])].filter(b=>b.x>P.minX-.5&&b.x<P.maxX+.5&&b.z>P.minZ-12&&b.z<P.maxZ+12&&!(b.x>-114&&b.x<-92));
+  const lone=obs.filter(b=>!obs.some(c=>Math.abs(c.x-b.x)<=.05&&Math.abs(c.z-(2*ax-b.z))<=.05&&Math.abs(c.w-b.w)<=.05&&Math.abs(c.d-b.d)<=.05));
+  const straddle=obs.filter(b=>b.x-b.w/2<P.minX&&b.x+b.w/2>P.minX&&b.z>P.minZ&&b.z<P.maxZ);
+  console.log(`     ${obs.length} pieces, ${lone.length} without a mirror`);none(lone.map(b=>`(${b.x.toFixed(2)}, ${b.z.toFixed(2)}) ${b.w}x${b.d}`),'unmirrored');none(straddle,'pieces straddling the join line');});
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-line-ends: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

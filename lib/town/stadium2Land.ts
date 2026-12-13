@@ -124,7 +124,10 @@ export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>bo
 /** stadium-fix13 (first-load JS, were inline ternaries in westParkLayout.ts). stadium-plaza (owner Dec 11: "shift up the plaza so it lines
  *  up with the entrance"): the plaza on the Main Entrance axis, x -140..-74; returns the Stadium Road band (plaza east end -> the street's
  *  west sidewalk x -50.7, 22 m wide, on the axis). */
-export function s2Plaza(p:{minX:number;maxX:number;minZ:number;maxZ:number}){const z=S2_STADIUM.z;Object.assign(p,{minX:-140,maxX:-74,minZ:z-22,maxZ:z+22});return {minX:-74,maxX:-50.7,minZ:z-11,maxZ:z+11};}
+/** ROUND4-Q5 (owner Dec 13): the square's brick starts on the stadium plaza's large panels' straight east edge, the kerb line x -205 + 145/2
+ *  (stadium2/landscape.ts kerbLine / S2_INLAY): was -140, 7.5 m inside the panels' edge (the stepped notch). */
+export const S2_SQUARE_WEST=-132.5;
+export function s2Plaza(p:{minX:number;maxX:number;minZ:number;maxZ:number}){const z=S2_STADIUM.z;Object.assign(p,{minX:S2_SQUARE_WEST,maxX:-74,minZ:z-22,maxZ:z+22});return {minX:-74,maxX:-50.7,minZ:z-11,maxZ:z+11};}
 /** The Stadium Shuttle's corridor (track on x -106, RAIL-STUDY-DEC11.md): no props, trees, lamps or paving features. */
 export const S2_SHUTTLE_CORRIDOR={minX:-114,maxX:-92,minZ:-195,maxZ:85} as const;
 export const inShuttleCorridor=(x:number,z:number,m=0)=>{const C=S2_SHUTTLE_CORRIDOR;return x>C.minX-m&&x<C.maxX+m&&z>C.minZ-m&&z<C.maxZ+m;};
@@ -205,9 +208,12 @@ const S2_ARRIVAL_ROWS=((z:number,P:number):readonly MRow[]=>[
  ['booth',-60.2,z-8.5,P/2],['welcome',-59.5,z+8.7,P/2],['mast',-56,z-7.7,P/2,0],['mast',-56,z+7.7,P/2,1],['bin',-61.9,z-9.8,0,2,0],
  ['bollard',-53.6,z-9.6],['bollard',-53.6,z-6.6],['bollard',-53.6,z+6.6],['bollard',-53.6,z+9.6],
 ])(S2_STADIUM.z,Math.PI);
+/** ROUND4-Q5 (owner: the square's furniture mirrored about the entrance axis): the ramp rows left on the square after the move had no
+ *  partner (trees (-88,-64.5) / (-120.6,-42.9), one flag (-88,-45.1)): dropped; the bollards, masts and lamps kept are mirrored pairs. */
+const S2_SQUARE_ODD:readonly string[]=['tree','flag'];
 export function s2Matchday(approach:MatchdayDef,steps:MatchdayDef):readonly MatchdayDef[]{const keep=(d:MatchdayDef):MatchdayDef=>({...d,rows:d.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X)});
  const pz=S2_PLAZA_DZ,a=approach,plaza:MatchdayDef={...a,box:[a.box[0],a.box[1],a.box[2]+pz,a.box[3]+pz],
-  rows:[...a.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X&&r[1]<-76&&!inCorridor(r[1])).map(r=>shiftRow(r,0,pz)),...S2_ARRIVAL_ROWS],
+  rows:[...a.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X&&r[1]<-76&&!inCorridor(r[1])&&!S2_SQUARE_ODD.includes(r[0])).map(r=>shiftRow(r,0,pz)),...S2_ARRIVAL_ROWS],
   lines:(a.lines??[]).filter(l=>Math.min(l[1],l[3])>=MATCHDAY_S2_WEST_X&&!inCorridor(l[1])&&!inCorridor(l[3])).map(l=>{const c=[...l] as number[];c[2]+=pz;c[4]+=pz;return c as unknown as typeof l;})};
  const dx=-98,dz=S2_STAIR_Z+18.5;return [plaza,keep({...steps,box:[steps.box[0]+dx,steps.box[1]+dx,steps.box[2]+dz,steps.box[3]+dz],rows:steps.rows.map(r=>shiftRow(r,dx,dz))})];}
 /** Fishing spots on the new coast (by id). */

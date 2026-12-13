@@ -161,7 +161,7 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // west (the stall stood 2.6 m in front, a bin at its knee), the south one 2 m east (a bin 3.8 m ahead); `from` keeps their old footprint.
  // bench-fixes (Dec 9 2026, owner OK; TESTS-TRIAGE 1): the north one 2 m further west (-136 -> -138): the stadium guide Beatrix's ring
  // route (leg 23) passed through its east end.
- for(const x of STADIUM2?[-130,-118,-86]/* stadium-plaza: the -64 pair stood past the shorter plaza */:[-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x,nx=x===-130?-138:bx,sx=x===-130?-128:bx;bench(nx,P_.minZ+3.2,'S',nx!==bx?[bx,P_.minZ+3.2]:undefined);bench(sx,P_.maxZ-3.2,'N',sx!==bx?[bx,P_.maxZ-3.2]:undefined);}if(paceDue())yield;
+ for(const x of STADIUM2?[-130,-118,-86]/* stadium-plaza: the -64 pair stood past the shorter plaza */:[-130,-118,-86,-64]){if(paceDue())yield;const bx=x===-118?-115.5:x,sx=x===-130?-128:bx,nx=x===-130&&!STADIUM2?-138:sx/* ROUND4-Q5: switch on, the pair mirrored about the axis (the stall and Beatrix's ring are gone there) */;bench(nx,P_.minZ+3.2,'S',nx!==bx?[bx,P_.minZ+3.2]:undefined);bench(sx,P_.maxZ-3.2,'N',sx!==bx?[bx,P_.maxZ-3.2]:undefined);}if(paceDue())yield;
  for(const x of [-124,-80])for(const z of [P_.minZ+7,P_.maxZ-7])planter(x,z);if(paceDue())yield;
  districtSign(PLAZA_LABEL,-58,(PLAZA_ROAD?PLAZA_ROAD.maxZ:P_.maxZ)+3.5);/* stadium-plaza: beside the Stadium Road band */if(paceDue())yield;
 

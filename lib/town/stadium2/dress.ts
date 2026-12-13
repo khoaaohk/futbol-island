@@ -5,7 +5,7 @@
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
-import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY,KERB_STRIP} from './landscape';
+import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 import {S2N,S2N_WARM,type S2Mark} from './night';
 /** = mount.ts S2_GROUND_EPS (a box this close to the datum is built without its bottom; mount.ts imports this file). */
@@ -194,11 +194,8 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
      every cross joint runs from one border course's inner edge to the other's (touching both) */
   const xe=S2_INLAY.walkEnd;for(const dz of J.lines)q(W.minX,xe,cz+dz-h,cz+dz+h);q(W.minX,xe,W.minZ+.3,W.minZ+.3+J.border);q(W.minX,xe,W.maxZ-.3-J.border,W.maxZ-.3);
   for(let x=W.minX+3;x<xe-1;x+=6)q(x-h,x+h,W.minZ+.3+J.border,W.maxZ-.3-J.border);}
- // 14b. ROUND4-Q3 (audit EL-05): the STADIUM PLAZA's band (S2_INLAY): along its west edge (the central walk ends on it) and its two ends
- //      on the forecourt side, out to the kerb strip's outer line; 5 mm over the datum (>= 15 mm over the plaza's paving, 35 mm over the joints)
- {const I=S2_INLAY,b=I.band,y=P.baseY+.005,xk=-205+72.5-KERB_STRIP.o0/* the kerb line (landscape.ts kerbLine: x -132.5) + the strip's outer edge */,
-   q=(x0:number,x1:number,z0:number,z1:number)=>parts.push({kind:'mesh',group:'outer',far:false,c:LAND_C.walkEdge,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
-  q(I.minX-b,I.minX,I.minZ-b,I.maxZ+b);q(I.minX,xk,I.minZ-b,I.minZ);q(I.minX,xk,I.maxZ,I.maxZ+b);}
+ // 14b. ROUND4-Q5 (owner Dec 13: border strips only where paving meets grass): the Q3 band on the square's west edge + its two ends is gone:
+ //      the large panels and the brick meet on the one straight line x -132.5 (landscape.ts S2_INLAY), the walk ends square on it.
  // 15. ROUND3-R3 THE WEST NAME BOARD (WEST_BOARD; the sign quad itself is the fascia's: mount.ts, see ROUND3-R3.md)
  {const s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD;face(s,0,B.proud,-B.a,B.a,B.h0,B.h1,C.cream);
   const Q=B.panel,q=[[-Q.a,Q.h0],[Q.a,Q.h0],[Q.a,Q.h1],[-Q.a,Q.h1]].map(([a,hh])=>s2World(s,s.wall+Q.proud,a,hh)),o=s2World(s,s.wall+Q.proud+1,0,Q.h0),m=s2World(s,s.wall+Q.proud,0,Q.h0);

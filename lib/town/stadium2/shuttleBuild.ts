@@ -28,6 +28,8 @@ export type ShuttleStats={triangles:number;meshes:number;colliders:number;surfac
 const C={rail:'#5d6166',railTop:'#a7abae',sleeper:'#6f5843',ballast:'#9a948a',platform:'#d3cbbb',platformSide:'#a8a091',edge:'#f2c230',timber:'#5e4630',
  roof:'#566270',asphalt:'#737c75'/* the island's carriageway (coralCayWorld / the main island's streets) */,inlay:'#666e68',pane:'#a9c9d2',bench:'#b48a5e',crossDeck:'#55524d',bed:'#b8ab93',groove:'#3a3835',board:'#244d49',ink:'#fff0cf',white:'#f4f1e6',red:'#d6453d',cap:'#2c2a28',hedge:'#5d8a4f',green:'#2f9a5a'} as const;
 /** stadium-shuttle2: the road off the plaza (over the ground), the paint's lift over the surface, the centre line's dash rhythm (m). */
+/** ROUND4-Q5: the zebra's bars across the central walk's width (S2 axis z -53.5 +- 6). */
+const ZEBRA_Z=[-59.5,-47.5] as const;
 const ROAD_Y=.04,MARK=.024/* ROUND4-Q3 (spec R2 / Q3-8: road paint >= 15 mm over the asphalt; was 6 mm): every mark lies on the asphalt's own plane (offA); the off-plaza rows still bend up to 8 mm between their cross-sections over the pond's slope (T2), so 24 mm */,DASH=6;
 /** stadium-fix8 (owner Dec 11: "tracks are incomplete": across the whole plaza he saw only paving). The plaza's paving is NOT at the
  *  designed -0.0375: elevationDrape.ts lays every flat sheet DRAPE_UP (2 cm) higher, so its top is ground -0.0175; the old inlay at
@@ -124,8 +126,9 @@ function build(t:ShuttleTools):ShuttleStats{
  for(const [sa,dir,v] of [[P0+6,1,-R.lane],[P1-6,-1,R.lane],[P1-14,1,-R.lane],[P0+14,-1,R.lane]] as const){const p=shuttleAt(sa),z=p.z,y=INLAY+MARK,o=soup(C.white,z),u=[p.x,g(p.x,z)-1,z];
   o.quad(off(sa-dir*1.6,v-.12,y),off(sa+dir*.4,v-.12,y),off(sa+dir*.4,v+.12,y),off(sa-dir*1.6,v+.12,y),u);o.quad(off(sa+dir*.4,v-.55,y),off(sa+dir*1.3,v,y),off(sa+dir*1.3,v,y),off(sa+dir*.4,v+.55,y),u);}
  // the ZEBRA crossing on the plaza's entrance axis (z -61.5..-45.5): white bars across the road, one a metre
- {const sa=SHUTTLE_XING.s0,sb=SHUTTLE_XING.s1;for(let d=sa+.25;d+.5<=sb;d+=1){const p=shuttleAt(d),o=soup(C.white,p.z);o.quad(off(d,-R.half+.3,INLAY+MARK),off(d+.5,-R.half+.3,INLAY+MARK),off(d+.5,R.half-.3,INLAY+MARK),off(d,R.half-.3,INLAY+MARK),[p.x,g(p.x,p.z)-1,p.z]);}
-  t.surfaceAreas.push({kind:PAVING,x:shuttleAt((sa+sb)/2).x,z:shuttleAt((sa+sb)/2).z,w:2*R.half,d:SHUTTLE_XING.width});}
+ {/* ROUND4-Q5 (owner: the walk's width matching the zebra's): the bars span the central walk's 12 m (z S2z-6..S2z+6, landscape.ts FC_WALK),
+    on the axis; the flush deck stays the 16 m crossing */const sa=shuttleSAtZ(ZEBRA_Z[0]),sb=shuttleSAtZ(ZEBRA_Z[1]);for(let d=sa+.25;d+.5<=sb;d+=1){const p=shuttleAt(d),o=soup(C.white,p.z);o.quad(off(d,-R.half+.3,INLAY+MARK),off(d+.5,-R.half+.3,INLAY+MARK),off(d+.5,R.half-.3,INLAY+MARK),off(d,R.half-.3,INLAY+MARK),[p.x,g(p.x,p.z)-1,p.z]);}
+  {const xa=SHUTTLE_XING.s0,xb=SHUTTLE_XING.s1;t.surfaceAreas.push({kind:PAVING,x:shuttleAt((xa+xb)/2).x,z:shuttleAt((xa+xb)/2).z,w:2*R.half,d:SHUTTLE_XING.width});}}
  // the stop boxes on the road (yellow, the lane's bay): every stop's west (southbound) lane; the Stadium's east (northbound) lane too
  for(const stp of SHUTTLE_STOPS)for(const v of stp.id==='stadium'?[-R.lane,R.lane]:[-R.lane]){const a=stp.sMid-SHUTTLE_PLATFORM.len/2,b=stp.sMid+SHUTTLE_PLATFORM.len/2,y=top(lift(stp.sMid))+MARK,p=shuttleAt(stp.sMid),o=soup(C.edge,p.z),u=[p.x,g(p.x,p.z)-1,p.z];
   /* ROUND4-Q3 (audit: "the yellow box's outer line lies exactly on the white road edge line"): the long lines inside the lane (v +-1.06..1.18,

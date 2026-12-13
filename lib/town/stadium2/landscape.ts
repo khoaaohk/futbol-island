@@ -81,7 +81,16 @@ export const FC_WALK={minX:-205,maxX:-131,minZ:S2_STADIUM.z-6,maxZ:S2_STADIUM.z+
  *  switch on: x -140..-74, z S2z-22..S2z+22) on a `band` m course in the walk edge's stone along its west edge and its two ends (the
  *  forecourt side), at the edge band's level; the central walk's paving, edges and joints stop on it (drawn walk x minX..`walkEnd`) and the
  *  joints, kerb strip and border course stay off the plaza's paving. */
-export const S2_INLAY={minX:-140,maxX:-74,minZ:S2_STADIUM.z-22,maxZ:S2_STADIUM.z+22,band:.3,walkEnd:-140.3} as const;
+/*  ROUND4-Q5 (owner Dec 13: "the bricks on the left need to be reduced more to line up with the large panel edge"; "the two lines on the
+ *  edge of the large panel go into the bricks ... end it where the grass is"): the square's brick starts on the large panels' straight east
+ *  edge, the kerb line x -132.5 (-205 + 145/2), for its full height: slabs (+ their 5 m joints, which run right up to it) west of the line,
+ *  brick east; no band on the join (band 0); the central walk ends square ON the line; the kerb strip + border course end at the two grass
+ *  corners (z S2z-22 / S2z+22) with square ends (onSquareRows). westParkLayout STADIUM_PLAZA follows (stadium2Land s2Plaza). */
+export const S2_INLAY={minX:-132.5,maxX:-74,minZ:S2_STADIUM.z-22,maxZ:S2_STADIUM.z+22,band:0,walkEnd:-132.5} as const;
+/** ROUND4-Q5: the rows of the brick square's full height next to its west edge (where the kerb strip / border course must not run). */
+export const onSquareRows=(x:number,z:number)=>x>S2_INLAY.minX-3&&x<S2_INLAY.maxX&&z>S2_INLAY.minZ&&z<S2_INLAY.maxZ;
+/** ROUND4-Q5: the large panels' strip x -134.6..-132.5 in the square's rows (inside the kerb line's border zone elsewhere): joints run on to the brick's edge. */
+const inSquareSlab=(x:number,z:number)=>z>=S2_INLAY.minZ&&z<=S2_INLAY.maxZ&&x<=S2_INLAY.minX&&x>S2_INLAY.minX-8;
 /** On the stadium plaza's paving (+ m round it). */
 export const onS2Inlay=(x:number,z:number,m=0)=>x>S2_INLAY.minX-m&&x<S2_INLAY.maxX+m&&z>S2_INLAY.minZ-m&&z<S2_INLAY.maxZ+m;
 /** ROUND4-Q3 (audit EL-03 / TD-plaza-5: the pond-stair trail ran its ragged end onto the plaza's clean paving; the kerb and border
@@ -137,7 +146,7 @@ let borderTrails:ReturnType<typeof parkPathLines>|null=null;
  *  stadium plaza's paving (ROUND4-Q3: next to the south landing only the landing decides, so the border ends square on its sides). */
 export function s2BorderKeep(x:number,z:number){const nearL=nearSouthLanding(x,z);
  if(x>FC_WALK.minX-.3&&x<FC_WALK.maxX+.3&&z>FC_WALK.minZ-.3&&z<FC_WALK.maxZ+.3)return false;if(onS2Walk(x,z,.5))return false;
- if(onS2Inlay(x,z,S2_INLAY.band))return false;if(nearL)return !onS2SouthLanding(x,z);
+ if(onSquareRows(x,z))return false;/* ROUND4-Q5: ends at the grass corner */if(nearL)return !onS2SouthLanding(x,z);
  if((borderTrails??=parkPathLines()).some(p=>segDistance(x,z,p)<TRAIL_WIDTH/2+.6))return false;return segDist(x,z,S2_GATE_WALK.path)>S2_GATE_WALK.half+.6;}
 /** A polyline offset `d` m to its inside (the kerb line's inward side), MITRED at every vertex (no gap / overlap at a bend). */
 export function s2Offset(pts:readonly (readonly [number,number])[],d:number):[number,number][]{const n=pts.length,nr=(i:number)=>{const [ax,az]=pts[i],[bx,bz]=pts[i+1],l=Math.hypot(bx-ax,bz-az)||1;return [-(bz-az)/l,(bx-ax)/l];};
@@ -253,9 +262,9 @@ export function s2PlazaJoints(){if(jointMemo)return jointMemo;const F=S2_FORECOU
  /* ROUND4-Q3 (T3: every line ends on an edge): the walks' edge bands are 0.3 / 0.25 m wide: the joints end 0.1 m UNDER them (was 0.3 m
     out: on the band's outer line, or 5 cm short of it) */
  const KB=S2_COURT,bo=KB.border-.1,CB={x0:KB.x-KB.w/2-bo,x1:KB.x+KB.w/2+bo,z0:KB.z-KB.d/2-bo,z1:KB.z+KB.d/2+bo},SE={x0:KB.seats.x0,x1:KB.seats.x1,z0:KB.seats.z0,z1:KB.seats.z1};
- const ok=(x:number,z:number)=>plazaInner(x,z)&&!(x>W.minX-.2&&x<W.maxX+.2&&z>W.minZ-.2&&z<W.maxZ+.2)&&!(x>S.minX-.15&&x<S.maxX+.15&&z>S.minZ-.15&&z<S.maxZ+.15)
+ const ok=(x:number,z:number)=>(plazaInner(x,z)||inSquareSlab(x,z))&&!(x>W.minX-.2&&x<W.maxX+.2&&z>W.minZ-.2&&z<W.maxZ+.2)&&!(x>S.minX-.15&&x<S.maxX+.15&&z>S.minZ-.15&&z<S.maxZ+.15)
   &&!(x>CB.x0&&x<CB.x1&&z>CB.z0&&z<CB.z1)&&!(x>SE.x0&&x<SE.x1&&z>SE.z0&&z<SE.z1)/* ROUND4-Q3: they end ON the court's border course (10 cm under its outer line) and on the step seats' faces */
-  &&!onS2Inlay(x,z,S2_INLAY.band-.1)/* ROUND4-Q3: on the stadium plaza's band */&&!onS2SouthLanding(x,z,-.1)&&pits.every(t=>Math.max(Math.abs(x-t.x),Math.abs(z-t.z))>=O-h-.005)/* a line's edges: it ends ON the frame (and a line grazing the frame is not cut) */&&Math.hypot(x-G.x,z-G.z)>G.R+.4&&G.kiosks.every(k=>Math.hypot(x-k.x,z-k.z)>1.1)/* the kiosk body (1.8 x 0.5) + 10 cm */
+  &&!onS2Inlay(x,z)/* ROUND4-Q5: they end ON the brick's edge (the brick lies under the joints' level: no run-under) */&&!onS2SouthLanding(x,z,-.1)&&pits.every(t=>Math.max(Math.abs(x-t.x),Math.abs(z-t.z))>=O-h-.005)/* a line's edges: it ends ON the frame (and a line grazing the frame is not cut) */&&Math.hypot(x-G.x,z-G.z)>G.R+.4&&G.kiosks.every(k=>Math.hypot(x-k.x,z-k.z)>1.1)/* the kiosk body (1.8 x 0.5) + 10 cm */
   &&!onS2Walk(x,z,S2_WALK.edge-.1)&&(nearSouthLanding(x,z)/* ROUND4-Q3: there the landing decides */||!trails.some(t=>segDistance(x,z,t)<TRAIL_WIDTH/2+.3));
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}x0=Math.max(x0,-205);
  const out:{x0:number;x1:number;z0:number;z1:number}[]=[];

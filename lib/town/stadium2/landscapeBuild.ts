@@ -5,7 +5,7 @@
 // region pass hides it with the west, F1 with the island's far chunks. Its counts go to town.userData.s2Landscape (tests).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,onS2Inlay,S2_INLAY,S2_SOUTH_LANDING,onS2SouthLanding,type LTree} from './landscape';
+import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,onSquareRows,S2_SOUTH_LANDING,onS2SouthLanding,type LTree} from './landscape';
 import {S2_WALK,onS2Walk,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT,S2_GATE_TRAILS} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
@@ -146,7 +146,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   const flush=()=>{if(ra.length>1){ribbon(ra,rb,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;}ra=[];rb=[];};
   /* ROUND4-Q3 (audit EL-03: "the kerb stops early"): also broken at the south trail's landing and the stadium plaza's paving (it lay over
      it), each run ending EXACTLY on the break (found to 1 cm between two 6 m samples, as the border course does) */
-  const off=(a:[number,number],b:[number,number])=>{const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;return inW(mx,mz)||inW(a[0],a[1])||inW(b[0],b[1])||onS2Walk(mx,mz,.5)||onS2SouthLanding(a[0],a[1])||onS2SouthLanding(b[0],b[1])||onS2Inlay(a[0],a[1],S2_INLAY.band)||onS2Inlay(b[0],b[1],S2_INLAY.band);};
+  const off=(a:[number,number],b:[number,number])=>{const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;return inW(mx,mz)||inW(a[0],a[1])||inW(b[0],b[1])||onS2Walk(mx,mz,.5)||onS2SouthLanding(a[0],a[1])||onS2SouthLanding(b[0],b[1])||onSquareRows(a[0],a[1])||onSquareRows(b[0],b[1]);/* ROUND4-Q5: it ends at the grass corner */};
   for(let i=0;i+1<L.length;i++){const n=Math.max(1,Math.ceil(Math.hypot(L[i+1][0]-L[i][0],L[i+1][1]-L[i][1])/6/* 6 m samples: the land cap */)),at=(t:number):[[number,number],[number,number]]=>[[A[i][0]+(A[i+1][0]-A[i][0])*t,A[i][1]+(A[i+1][1]-A[i][1])*t],[B[i][0]+(B[i+1][0]-B[i][0])*t,B[i][1]+(B[i+1][1]-B[i][1])*t]];
    let pt:number|null=null;for(let k=0;k<=n;k++){if(k===n&&i+2<L.length)continue;const t=k/n,[a,b]=at(t),o=off(a,b);
     if(pt!==null&&o!==off(...at(pt))){let lo=pt,hi=t;const po=off(...at(pt));for(let r=0;r<12;r++){const m=(lo+hi)/2;if(off(...at(m))===po)lo=m;else hi=m;}const [ea,eb]=at(po?hi:lo);if(o){ra.push(ea);rb.push(eb);flush();}else{flush();ra.push(ea);rb.push(eb);}}
