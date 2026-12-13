@@ -13,6 +13,7 @@
 import {S2_STADIUM,S2_FORECOURT,S2_ALLOWED,inS2Allowed} from '../stadium2Land';
 import {STADIUM_OLD} from '../westParkLayout';
 import {s2SkyboxCut,s2SkyboxWalk} from './skybox';/* stadium-skybox: called inside functions only (a cycle with skybox.ts, safe) */
+import {s2RoofPlanterRails} from './standsParts';/* polish2-merge: the rooftop planters' walk rails (called inside s2Decks only: a cycle with standsParts.ts, safe) */
 export type SideId='east'|'west'|'north'|'south';
 export type S2Side={id:SideId;axis:'x'|'z';out:1|-1;
  /** centre -> the front of the lower deck (pitch half + run-off) */inner:number;
@@ -412,6 +413,7 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
  /* stadium-shape4: the rooftop floodlight masts' bases (the only collider they have: the rim walk goes round them) */
  for(const m of s2RoofMasts())if(!m.onScreen&&!/mast-(ne|se|sw|nw)/.test(m.id))rails.push({x:m.x,z:m.z,...(Math.abs(Math.sin(m.yaw))>.7?{w:1.3,d:.85}:{w:.85,d:1.3}),/* stadium-join2: 1.3 radial (it still meets the outer parapet: no pocket) x .85 along (< rooftopTravel's .9 landing-prop size): a 1.3 m base was a FLOOR at its top for anyone under it (the east / west masts stand over the gate mouths: the walker at the Main Entrance was lifted 25.6 m onto it) *//* the corners' bases are in their outer parapet's raster */id:m.id+'-base',floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3});
  {const k=s2SkyboxWalk();canopies.push(...k.canopies);rails.push(...k.rails);}/* stadium-skybox (skybox.ts): the VIP terrace behind the east aisle */
+ rails.push(...s2RoofPlanterRails());/* polish2-merge (P2 open 1): the rooftop planters are solid, like the rim benches */
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
 const S2_SCREEN_D=83,S2_SCREEN_HW=11.4;

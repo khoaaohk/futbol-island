@@ -41,6 +41,8 @@ const side=()=>sideById(K.side);
 /** The frame numbers the rest reads (the aisle's floor + back line, the upper deck's front). */
 export function skyFrame(){const s=side(),F=deckFrame(s),D=sideDepths(s);return {s,F,D,floor:F.aisleH,front:D.upperFront,aisleBack:F.aisleBack};}
 /** layout.ts / parts.ts hook: the along-side span the skybox takes out of a side's aisle back wall and upper rows (east only). */
+/** polish2-merge (P4 D-11): the VIP terrace's front parapet height over the aisle floor (the aisle's own is 1 m) */
+export const S2_VIP_PARAPET=.7;
 export function s2SkyboxCut(s:S2Side):(readonly [number,number])[]{return s.id===K.side?[[-K.a,K.a]]:[];}
 /** parts.ts hook: is upper row [d0, d1] cut over the skybox (rows 3-7: behind the aisle, in front of the back wall)? */
 export const s2SkyboxRow=(s:S2Side,d1:number)=>s.id===K.side&&d1<=K.back+1e-6;
@@ -84,8 +86,9 @@ export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBa
  /* POLISH2 P2 (audit D6: sitting in a VIP seat on the desktop the bottom third of the screen was a blank blue-grey band): the glass band
     over the parapet (1.0 .. 1.58 m) is gone; the parapet keeps a slim rail on its top (1.0 .. 1.06 m) and its inner face reads as a box
     front: ink below, the top 0.3 m glass-light (the same two boxes' worth of triangles) */
- box(front-.24,front-.08,-A,A,floor+1,floor+1.06,RAILC);
- box(front+.02,front+.06,-A,A,floor+.08,floor+.68,SIGN);box(front+.02,front+.06,-A,A,floor+.68,floor+.98,GLASS_D);
+ /* polish2-merge (P4 D-11): the whole front is lower (S2_VIP_PARAPET .7): rail on it, the ink + glass-light faces scaled to it */
+ box(front-.24,front-.08,-A,A,floor+S2_VIP_PARAPET,floor+S2_VIP_PARAPET+.06,RAILC);
+ box(front+.02,front+.06,-A,A,floor+.08,floor+.44,SIGN);box(front+.02,front+.06,-A,A,floor+.44,floor+S2_VIP_PARAPET-.02,GLASS_D);
  // the two doors: posts + a header across the aisle at each end, the VIP sign on the header's outer face
  for(const sg of [-1,1]){const a0=sg*K.a-Dp.post/2,a1=sg*K.a+Dp.post/2;
   box(front+.2,Dp.clear0,a0,a1,floor,floor+Dp.h,SIGN);box(Dp.clear1,aisleBack,a0,a1,floor,floor+Dp.h,SIGN);box(front+.2,aisleBack,a0,a1,floor+Dp.h,floor+Dp.h+Dp.head,SIGN);

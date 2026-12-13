@@ -38,7 +38,7 @@ import {S2_STANDS_SEATS} from './standsSeats';
 /** stadium-stands: the walkable stands + the seat table go live with the mounted bowl (first-frame readers: rooftopTravel.ts, stadiumSeats.ts). */
 export function installStands(){S2RT.walk=S2_STANDS_WALK;S2RT.seats=S2_STANDS_SEATS;}
 import {STADIUM_NIGHT} from '../stadiumNight';
-import {parkStadium2Cast} from './cast';
+import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';import {buildEntrances,isOldGateFrame} from './entrances';
@@ -331,7 +331,7 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;
   if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
  let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(v*S2_TURF_NIGHT);};
- const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();};
+ const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */
  if(typeof window!=='undefined')void import('./shuttleRide').then(r=>{r.installShuttle({town,paint,view:m.view});},()=>{/* no tram */});

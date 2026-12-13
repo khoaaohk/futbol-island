@@ -4,7 +4,7 @@
 import {s2CornerParts,s2CornerColliders} from './corners';
 import {S2C,S2C_WALK} from './palette';// merge-b: the walk-in floor + wall roles on the passages / hall stair foot
 import {concourseBayCuts,CONCOURSE_BAY} from './concourseData';// stadium-concourse: the machines' bay
-import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow} from './skybox';
+import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow,S2_VIP_PARAPET} from './skybox';
 import {s2StandsParts,s2StandCards,s2RooftopParts} from './standsParts';
 import {CONCOURSE_Q} from './concourseData';// POLISH2 P2: the quarter colours (wing-wall bands)
 import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,cornerAxis,cornerXZ,cornerDU,S2_TUNNEL,wingTop,s2RoofMasts,S2_ROOF_MAST,standAisles,type S2Side,type WBox,type SideId} from './layout';
@@ -264,7 +264,9 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    for(let a=-s.span+4;a<=s.span-4+1e-6;a+=8)if(!open(a))sq(s,T,LAMP,[[D.lowerBack+.7,a-.22,y],[D.outerStart-.7,a-.22,y],[D.outerStart-.7,a+.22,y],[D.lowerBack+.7,a+.22,y]],[0,0,-1]);
    for(const [a0,a1] of spans(-s.span,s.span,FS?[[FS.stair.a0,FS.stair.a1] as const]:[])){const d=D.outerStart-.03;
     sq(s,'outer',SOFFIT_LIT,[[d,a0,mid+1],[d,a1,mid+1],[d,a1,P.upper.soffit],[d,a0,P.upper.soffit]],[-1,0,0]);sq(s,'outer',FRAME,[[d,a0,mid],[d,a1,mid],[d,a1,mid+1],[d,a0,mid+1]],[-1,0,0]);}}
-  if(F)box('inner',worldBox(s,D.upperFront-.3,D.upperFront,-s.span,s.span,P.upper.soffit-.6,F.aisleH+P.decks.aisle.parapet),s.accent);// stadium-decks: the aisle's parapet (drawn with the walk: 'inner')
+  if(F){const vip=s2SkyboxCut(s);for(const [a0,a1] of spans(-s.span,s.span,vip))box('inner',worldBox(s,D.upperFront-.3,D.upperFront,a0,a1,P.upper.soffit-.6,F.aisleH+P.decks.aisle.parapet),s.accent);
+   /* polish2-merge (P4 D-11): over the VIP terrace the parapet is LOWER (S2_VIP_PARAPET): its 1 m band hid the near pitch from the terrace camera + seats (the walk rail stays 1.1 m) */
+   for(const [a0,a1] of vip)box('inner',worldBox(s,D.upperFront-.3,D.upperFront,a0,a1,P.upper.soffit-.6,F.aisleH+S2_VIP_PARAPET),s.accent);}// stadium-decks: the aisle's parapet (drawn with the walk: 'inner')
   else box(T,worldBox(s,D.upperFront-.3,D.upperFront,-s.span,s.span,P.upper.soffit-.6,P.upper.frontY+P.upper.parapet),s.accent);
   // stadium-shape: NO ROOF (owner Dec 11), no corner walls: the corner stands (corners.ts) close the bowl
  }

@@ -10,6 +10,7 @@ import {s2Gates,s2Footprint} from './layout';
 import {onS2Walk,s2WalkStrip,S2_WALK,type WalkPair} from './perimeterWalk';
 import {parkPathLines,segDistance,TRAIL_WIDTH,STADIUM2,onApron} from '../westParkLayout';
 import {globePlace} from './globe/placement';
+import {S2C_DRESS} from './palette';/* polish2-merge: the dress roles */
 
 export type LTree={x:number;z:number;s:number;kind:'broad'|'pine';zone:string};
 export type LFlat={x:number;z:number;w:number;d:number;c:string;y:number;zone:string};
@@ -26,7 +27,7 @@ export type LandscapePlan={trees:LTree[];flats:LFlat[];hedges:LHedge[];planters:
 /** polish2-P3 (audit A5: the forecourt's joints were lighter than the field AND lay under the apron's surface: invisible): the visible
  *  joint grid is drawn by the bowl's dress (runtime, dress.ts s2Dress 12.) in this darker tone just over the apron; the baked joints are
  *  left as they were, so the forecourt tile that rides in the global pack (loaded at the town square) stays byte-identical */
-export const PLAZA_JOINT={c:'#b39d77',y:-.038,w:.14} as const;
+export const PLAZA_JOINT={c:S2C_DRESS.plazaJoint,y:-.038,w:.14} as const;
 export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#d3bf98',pitPave:'#a8977a',pitGrass:'#5f7f52',kerb:'#c4b28c',hedge:'#5d8a4f',gateWalk:'#e4d4ae'} as const;
 /** Heights of the flat layers over the apron (-0.05: -0.08 + its 3 cm lift with elevation on) / the trails (-0.015) / the ground: joints < walks < edges (each a few cm above the one under it). */
 /** A forecourt-row tree's paved pit (stadium-ground: r 1.5). */
@@ -160,7 +161,7 @@ const G=globePlace(),E=G.keep+6,ok=(x:number,z:number)=>onApron(x,z,-.3)&&z<F.mi
 /** polish2-P3: the north + west straights' groups (see s2LandscapePlan): the pair trees' offsets and scale, the hedge blocks (4.5 x 0.9 m,
  *  their near face 1.85 m outside the walk's edge band), the gaps between the ring row's trees that carry a hedge (index from the row's
  *  first tree), the north gap that keeps the sea view and a bench pair. */
-export const NW_GROUPS={pair:{dx:4.5,zN:-170,xW:-381,dz:6,s:.85},hedge:{len:4.5,depth:.9},hedgeN:-163.65,hedgeW:-377.95,northHedgeGaps:[0,1,2,4,5,6] as readonly number[],benchGap:3,westHedgeGaps:[0,1,2,4,6,7] as readonly number[],
+export const NW_GROUPS={pair:{dx:4.5,zN:-170,xW:-381,dz:6,s:.85},hedge:{len:4.5,depth:.9},hedgeN:-164.55,hedgeW:-378.85/* polish2-merge: 0.9 m further out: clear of the wall-walk camera's track (2 m outside the walk's outer edge + the block's half depth + 0.5) */,northHedgeGaps:[0,1,2,4,5,6] as readonly number[],benchGap:3,westHedgeGaps:[0,1,2,4,6,7] as readonly number[],
  /** a walk-edge shrub on the north / west straight (not round a corner): the groups replace it */
  skipShrub:(p:{nx:number;nz:number})=>p.nz<-.999||p.nx<-.999} as const;
 

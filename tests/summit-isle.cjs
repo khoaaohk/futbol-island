@@ -104,7 +104,8 @@ assert(GRID.x0+GRID.cols*GRID.size>=FLIGHT_BOUNDS.maxX&&GRID.z0+GRID.rows*GRID.s
  assert(/castShadow=false;m\.receiveShadow=true;town\.add\(m\)/.test(src)&&/m\.castShadow=true;m\.receiveShadow=true;town\.add\(m\)/.test(src),'ground receives shadows only; props cast them');
  assert(!/requestAnimationFrame|setInterval|update\(/.test(src),'no per-frame work');
  assert(/buildSummitIsle(?:__steps)?\(/.test(world)/* title-smooth: the generator form */&&world.includes('isleRegion')&&world.includes('summitIsle.lampSites')&&world.includes('...summitIsle.materials'),'built in buildTown, gated by its own region box, lamps join the night pools');
- const m=shore.match(/MIN_X=(-?\d+),MIN_Z=(-?\d+),SIZE_X=(\d+),SIZE_Z=(\d+)/);const [,x0,z0,sx,sz]=m.map(Number);
+ /* stadium-ground (1ccec0d06) widened the field west with the switch on (MIN_X=-422-S2_WEST, SIZE_X=1302+S2_WEST; S2_WEST 0 off / 60 on): the text check reads both forms (polish2-merge: it was red since then) */
+ const m=shore.match(/MIN_X=(-?\d+)(-S2_WEST)?,MIN_Z=(-?\d+),SIZE_X=(\d+)(\+S2_WEST)?,SIZE_Z=(\d+)/);assert(m&&!!m[2]===!!m[5],'the shore field: MIN_X and SIZE_X move west together');const [x0,z0,sx,sz]=[m[1],m[3],m[4],m[6]].map(Number);
  assert(x0+sx>=S.SUMMIT_BOX.maxX+20&&z0+sz>=S.SUMMIT_BOX.maxZ+20&&sx%2===0&&sz%2===0,'the shore bake covers the island and its shallows');
  const map=fs.readFileSync('components/IslandOverview.tsx','utf8');assert(map.includes('<SummitIsleMap'),'drawn on both maps');
  // The Summit 5s is a travel destination on the map (Oct 13 2026, user: "make the 5v5 field clickable to be transported there"):

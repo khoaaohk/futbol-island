@@ -21,6 +21,7 @@ import {parkPathLines,segDistance,TRAIL_WIDTH} from '../westParkLayout';
 import {trunkCollider,type Obstacle} from '../simulation';
 import type {PropTagger} from '../../graphics/propReactions';
 import type {BenchFace} from '../benchFacing';
+import {S2C_DRESS} from './palette';/* polish2-merge: the dress roles */
 
 type Put=(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
 export type S2LandscapeTools={town:T.Object3D;put:Put;palm:(x:number,z:number,height?:number,yaw?:number,ribs?:boolean)=>void;
@@ -171,7 +172,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   /* polish2-P3 (owner: "remove the gold ring around the globe and also the gold bottom. just have the globe float"): no stand, cup or
      meridian arc; the sphere floats GLOBE_RULES.gap m over the water. A soft dark disc on the water right under it (15 mm over the pool:
      the shadow that tells the eye it floats, not a missing support) */
-  {const g=new T.CircleGeometry(G.r*.82,40);g.rotateX(-Math.PI/2);put(g,'#22648f',x,1.075,z);}
+  {const g=new T.CircleGeometry(G.r*.82,40);g.rotateX(-Math.PI/2);put(g,S2C_DRESS.globeShade,x,1.075,z);}
   for(const k of G.kiosks){const b=new T.BoxGeometry(1.8,2.9,.5);b.rotateY(k.yaw);put(b,'#244d49',k.x,1.45,k.z);
    const c=new T.BoxGeometry(2.05,.2,.72);c.rotateY(k.yaw);put(c,'#d8ae4e',k.x,2.98,k.z);
    collide({x:k.x,z:k.z,w:2,d:2,cornerRadius:1},'globe-kiosk');}

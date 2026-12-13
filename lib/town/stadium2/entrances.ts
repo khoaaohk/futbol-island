@@ -106,7 +106,8 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   const dm=Math.min(M.start-2,-M.mat.d)/* dark to the mat's inner edge (>= 2 m), then FADE m to the field */,dF=dm-FADE,G0=s2Gates().find(g=>g.id===id)!,sd=G0.passage?sideById(G0.side):null,FS=sd?deckFrame(sd):null;
   for(const sg of [-1,1]){const a=sg*(M.inner-.03),inward=N(F,0,-sg,0);
    /* the far end of this wall's run: the stair slot's near edge when the slot opens this wall (side frame a beyond the wall is in it) */
-   let dEnd=-M.depth;if(sd&&FS&&FS.stairs){const p=W(F,-M.depth+.5,sg*(M.inner+.3),0),c=s2Params().centre,sa=sd.axis==='x'?p[2]-c.z:p[0]-c.x;
+   /* polish2-merge (P1 C-05/C-08/C-12/C-15): a corner gate passage's walls run on 3.3 m past its nominal end to the ring line (the shorter wall's 3.4 m) */
+   let dEnd=-M.depth-(M.rank===2?3.3:0);if(sd&&FS&&FS.stairs){const p=W(F,-M.depth+.5,sg*(M.inner+.3),0),c=s2Params().centre,sa=sd.axis==='x'?p[2]-c.z:p[0]-c.x;
     if(sa>=FS.stair.a0-.05&&sa<=FS.stair.a1)dEnd=-(sd.wall-FS.stair.d1);}
    quad(id,'skirting',[W(F,dk,a,0),W(F,dEnd,a,0),W(F,dEnd,a,1),W(F,dk,a,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inward);
    quad(id,'skirting',[W(F,dk,a,1),W(F,dEnd,a,1),W(F,dEnd,a,1.1),W(F,dk,a,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward);

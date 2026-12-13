@@ -289,7 +289,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  // 13. THE CORNER GATE PASSAGES (polish2-P1; audit B6 / C4: blank from floor to ceiling, "a wide blank wall" from the ring): the gate's letter
  //     panel on both walls 4 m in from the ring end (seen from the ring and walking in), in the gate's quarter colour (entrances.ts CAP_ROLE)
  for(const Mo of entranceMouths()){if(Mo.rank!==2)continue;const F=Mo.F,lt=Mo.id.slice(-1).toUpperCase() as Small,q=Qc(({a:'north',b:'east',c:'south',d:'west'} as Record<string,Quarter>)[Mo.id.slice(-1)]);
-  for(const sg of [-1,1]){const n:V3=[-F.ax*sg,0,-F.az*sg],a=sg*(Mo.inner-.03),dc=-Mo.depth+4.2,o2:V3=[F.x+F.ox*dc+F.ax*a,Y,F.z+F.oz*dc+F.az*a],rt:V3=[n[2],0,-n[0]],k=F.ox*rt[0]+F.oz*rt[2]>0?1:-1,ur:V3=[F.ox*k,0,F.oz*k];
+  for(const sg of [-1,1]){const n:V3=[-F.ax*sg,0,-F.az*sg],a=sg*(Mo.inner-.03),dc=-Mo.depth-1.7/* polish2-merge (P1 C-05/C-08/C-12/C-15): centred in the 3.4-4.9 m stretch between the passage's nominal end and the ring line, in view from the ring */,o2:V3=[F.x+F.ox*dc+F.ax*a,Y,F.z+F.oz*dc+F.az*a],rt:V3=[n[2],0,-n[0]],k=F.ox*rt[0]+F.oz*rt[2]>0?1:-1,ur:V3=[F.ox*k,0,F.oz*k];
    const at=(x:number,y:number,p:number):V3=>[o2[0]+ur[0]*x+n[0]*p,o2[1]+y,o2[2]+ur[2]*x+n[2]*p],w=3.2,lw=2.6;
    quad([at(-w/2,1.15,.02),at(w/2,1.15,.02),at(w/2,5.85,.02),at(-w/2,5.85,.02)],n,q.paint);
    aquad([at(-lw/2,1.5,.04),at(lw/2,1.5,.04),at(lw/2,1.5+lw,.04),at(-lw/2,1.5+lw,.04)],smallRect(lt));const ww=2.8,wh=ww*48/256;aquad([at(-ww/2,4.85,.04),at(ww/2,4.85,.04),at(ww/2,4.85+wh,.04),at(-ww/2,4.85+wh,.04)],wordRect(('GATE '+lt) as Word));}}

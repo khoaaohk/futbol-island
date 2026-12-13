@@ -36,3 +36,11 @@ export function parkStadium2Cast(){if(done)return S2_NPC_PARKED;done=true;let k=
   d.x=g.route[0].x;d.z=g.route[0].z;if(STADIUM_NPC_ROUTES[g.npc])STADIUM_NPC_ROUTES[g.npc]=g.route as typeof STADIUM_NPC_ROUTES[string];}
  return S2_NPC_PARKED;}
 export const S2_NPC_RING:string[]=[];
+/** polish2-merge (P1 C-03 / C6): an NPC standing on a stadium level above another walkable level (the mid concourse's deck spots, the VIP
+ *  host) casts no shadow: the slab under it casts none, so its shadow fell through onto the ring floor (Coach Gustavo over the Hot Food
+ *  stand). Stadium only (S2_NPC_DECK is empty with the switch off); called with the roof-fade update, it looks every 90th frame (the rigs
+ *  are made / re-dressed by the townsfolk at their own time) and costs a walk over the townsfolk root's direct children. */
+let npcRoot:{children:{userData:Record<string,unknown>;traverse:(f:(o:{castShadow:boolean})=>void)=>void}[]}|null=null,npcTick=0;
+export function s2DeckNpcNoShadow(scene:{getObjectByName:(n:string)=>unknown}|null){if(!S2_NPC_DECK.length||!scene||(npcTick++%90))return;
+ npcRoot??=(scene.getObjectByName('island-townsfolk') as typeof npcRoot)??null;if(!npcRoot)return;
+ for(const c of npcRoot.children)if(S2_NPC_DECK.includes(c.userData.npcId as string))c.traverse(o=>{o.castShadow=false;});}

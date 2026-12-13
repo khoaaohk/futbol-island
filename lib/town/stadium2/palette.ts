@@ -77,3 +77,8 @@ export const S2C_WALK={floor:'#868c82',
 export type S2WalkRole=keyof typeof S2C_WALK;
 /** A role's hex: S2C or the walk-in floor. */
 export const s2RoleHex=(r:S2Role|S2WalkRole):string=>(S2C as Record<string,string>)[r]??S2C_WALK[r as S2WalkRole];
+/** polish2-merge (POLISH2-SPEC design system): the outdoor dress roles the polish2 packages used as local constants, moved here.
+ *  hedge = the one hedge green (rooftop planters + the land's hedges); inkRoundel = the ink pre-darkened for the rooftop roundel disc
+ *  (matches the band cell's ink plate under the up-face light); plazaJoint = the visible 5 m plaza joint grid; globeShade = the disc
+ *  on the water under the floating globe. */
+export const S2C_DRESS={hedge:'#5d8a4f',inkRoundel:'#1f4441',plazaJoint:'#b39d77',globeShade:'#22648f'} as const;

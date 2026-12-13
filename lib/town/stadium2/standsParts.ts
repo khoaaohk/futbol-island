@@ -9,6 +9,7 @@ import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2World,spans,s2Cor
  deckFrame,rimStair,standAisles,S2_TUNNEL,type S2Side,type CornerQ} from './layout';
 import type {Part,Group} from './parts';
 import {upperCuts} from './standsWalk';
+import {S2C_DRESS} from './palette';/* polish2-merge: the dress roles */
 
 export const SEAT_PITCH=.6,/** the sitter's root from the row's front edge (stadiumSeats.ts SEAT_ROOT, switch on) */SEAT_ROOT=.6,/** a card from the row's front */CARD_D=.45;
 /** Card shares per SEAT (the cards were one per 1.2 m slot at .42 / .37 / .39: the same density on a 0.6 m seat grid is half). */
@@ -130,10 +131,10 @@ export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p
    >= 4 m), an MLS GO ROUNDEL on each corner deck (an ink disc + a brand-green ring here; the mark itself is the label atlas's band cell, flat:
    mount.ts buildLabels reads s2RoofRoundels) and an ink skirting at the foot of both parapets (parts.ts / corners.ts). Raw faces on the
    shared paint in 'outer' (the shell: never dropped with a tall mesh): +0 draws / programs / materials / textures; joints near only. */
-// POLISH2: move to palette.ts as hedge (the land's LAND_C.hedge: one hedge green on the ground and the roof)
-const ROOF_HEDGE='#5d8a4f';
-// POLISH2: move to palette.ts as inkRoundel (ink pre-darkened so the disc matches the band cell's ink plate under the up-face light)
-const ROOF_ROUNDEL='#1f4441';
+// polish2-merge: palette.ts S2C_DRESS.hedge
+const ROOF_HEDGE=S2C_DRESS.hedge;
+// polish2-merge: palette.ts S2C_DRESS.inkRoundel
+const ROOF_ROUNDEL=S2C_DRESS.inkRoundel;
 export const S2_ROOF_DRESS={joint:{step:8,w:.15,y:.015},lane:{u:33,gap:3,w:.25,y:.03},
  planter:{len:2.4,dep:.9,box:.45,top:.8,ew:[-52,-30,-8,8,30,50],ns:[-12,12],cornerT:[.2,.8]},
  roundel:{u:33,r:4,ring:.35,y:.045,mark:5.6,markY:.09,segs:12}} as const;
