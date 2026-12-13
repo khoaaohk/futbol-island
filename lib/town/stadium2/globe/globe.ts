@@ -44,7 +44,7 @@ export const BANDS:readonly (readonly [number,number,number,number,number])[]=[[
  *  short and stay on the visible face together); it pulses as arcs land */
 export const GLOBE_ISLAND={lat:22,lon:-38} as const;
 /* round4-Q6 hologram: ocean = a light-blue shell (was #10304d dark), land = neon lime (the MLS GO green, brighter; was #5ee39a), rim cyan */
-const C={ocean:'#8fdcff',land:'#93ff4f',grid:'#c9f6ff',beam:'#a8ffd8',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
+const C={ocean:'#8fdcff',land:'#5cff3b',grid:'#c9f6ff',beam:'#a8ffd8',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
 const SEG={w:56,h:36,arc:32} as const;
 /** round4-Q6: the pool's moving water (the Lily Pond's material) sits this far over the baked pool floor (GLOBE_RULES.waterY) */
 const WATER_UP=.05;
@@ -121,9 +121,14 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  function waterGeo(){const r0=GLOBE_PROJECTOR.r-.05,r1=G.R-1.5+.02,g=new T.RingGeometry(r0,r1,40,2);g.rotateX(-Math.PI/2);const pos=g.getAttribute('position'),n=pos.count,e=new Float32Array(n),sea=new Float32Array(n);
   for(let i=0;i<n;i++){const t=(Math.hypot(pos.getX(i),pos.getZ(i))-r0)/(r1-r0);e[i]=1-.3*Math.max(0,(t-.8)/.2);sea[i]=2+28*Math.min(1,Math.max(0,(t-.25)/.75))**1.3;}
   g.setAttribute('aEdge',new T.BufferAttribute(e,1));g.setAttribute('aSea',new T.BufferAttribute(sea,1));g.computeBoundingSphere();return g;}
- /** the Lily Pond's water material, as the island built it (shared: +0 programs / textures / materials) */
- function findPond(){let hit:{m:T.Material;rs:boolean}|null=null;scene.traverse(o=>{if(hit)return;const m=(o as T.Mesh).material as T.Material|T.Material[]|undefined;
-  if(m&&!Array.isArray(m)&&m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey&&m.customProgramCacheKey()===POND_KEY)hit={m,rs:o.receiveShadow};});return hit;}
+ /** the Lily Pond's water material, as the island built it (shared: +0 programs / textures / materials). The scene is searched in slices
+  *  of <= `ms` per frame (a walk of the whole island in one frame would be a hitch); true = the walk is over (found or not) */
+ let pondStack:T.Object3D[]|null=null;
+ function seekPond(ms:number){if(!pondStack)pondStack=[scene];const t0=performance.now();let k=0;
+  while(pondStack.length){const o=pondStack.pop()!,m=(o as T.Mesh).material as T.Material|T.Material[]|undefined;
+   if(m&&!Array.isArray(m)&&m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey&&m.customProgramCacheKey()===POND_KEY){pond={m,rs:o.receiveShadow};pondStack.length=0;return true;}
+   for(const c of o.children)pondStack.push(c);if(++k%64===0&&performance.now()-t0>ms)return false;}
+  return true;}
  /** points + arcs: one batch of camera-facing quads / ribbons whose shape and motion live in the shader (glow program) */
  function glowGeo(s:GlobeSnapshot|null){const places=(s?.places??[]).slice(0,300),P:number[]=[],Q:number[]=[],W:number[]=[],idx:number[]=[];let v=0;
   places.length=Math.min(places.length,299);/* + the island's marker: <= 300 points */
@@ -154,7 +159,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   geo.setAttribute('aQ',new T.Float32BufferAttribute(Q,4));geo.setAttribute('aW',new T.Float32BufferAttribute(W,2));geo.setIndex(idx);geo.boundingSphere=new T.Sphere(new T.Vector3(),G.r*1.9);return geo;}
  // ---- materials -------------------------------------------------------------------------------------------------------------------
  const col=(h:string)=>new T.Color(h);
- function makeSphereMat(){return new T.ShaderMaterial({name:'s2-globe-sphere',fog:true,transparent:true,depthWrite:true/* round4-Q6: the hologram: alpha-over, one front pass (writes depth: nothing behind piles up) */,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{uOcean:{value:col(C.ocean)},uLand:{value:col(C.land)},uBandBg:{value:col(C.bandBg)},
+ function makeSphereMat(){return new T.ShaderMaterial({name:'s2-globe-sphere',fog:true,transparent:true,depthWrite:true,toneMapped:false/* round4-Q6: the hologram: alpha-over, one front pass (writes depth: nothing behind piles up); its own light, not tone-mapped (the neon stays neon) */,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{uOcean:{value:col(C.ocean)},uLand:{value:col(C.land)},uBandBg:{value:col(C.bandBg)},
    uCream:{value:col(C.cream)},uGold:{value:col(C.gold)},uInk:{value:col(C.ink)},uRim:{value:col(C.rim)},uGrid:{value:col(C.grid)}}]),vertexShader:SPHERE_VS,fragmentShader:SPHERE_FS});}
  function makeGlowMat(){return new T.ShaderMaterial({name:'s2-globe-glow',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
    uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)},uBeam:{value:col(C.beam)},uLandC:{value:col(C.land)},uSea:{value:col(C.ocean)}},vertexShader:GLOW_VS,fragmentShader:GLOW_FS});}
@@ -163,9 +168,9 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   if(step===0)paintBase();
   else if(step===1){painted=data;paintTickers();paintRim();paintCards();map=new T.CanvasTexture(canvas);map.name='s2-globe-atlas';map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;
    map.anisotropy=1;map.generateMipmaps=false;map.minFilter=T.LinearFilter;/* 1024 x 512 RGBA8 = 2 MB on the GPU, no mip chain (the owner's memory limit) */uni.uMap.value=map;}
-  else if(step===2){const src=linkedTexturedMaterial(scene,renderer);
-   if(!pond)pond=findPond();
-   if(!src&&tries<60||src&&!pond&&pondTries<10){tries++;if(src)pondTries++;timer=setTimeout(()=>{timer=0;if(!gone)raf=requestAnimationFrame(tick);},1000);return;}
+  else if(step===2){if(!pond&&pondTries<10&&!seekPond(2)){raf=requestAnimationFrame(tick);return;}/* round4-Q6: the pond's material, a slice a frame */
+   const src=linkedTexturedMaterial(scene,renderer);
+   if(!src&&tries<60||src&&!pond&&pondTries<10){tries++;if(src){pondTries++;pondStack=null;}timer=setTimeout(()=>{timer=0;if(!gone)raf=requestAnimationFrame(tick);},1000);return;}
    if(src){const c=src.clone() as T.MeshStandardMaterial;c.map=map;map!.colorSpace=(src as T.MeshStandardMaterial).map!.colorSpace;c.color.set('#ffffff');if('emissive' in c)c.emissive.set('#000000');bandMat=c;}
    else{map!.colorSpace=T.SRGBColorSpace;bandMat=new T.MeshLambertMaterial({map});stats.programs=3;}
    bandMat.name='s2-globe-band';renderer.initTexture(map!);}
@@ -304,9 +309,9 @@ void main(){float boost=1.+2.2*uNight-.25*uDusk;
  /* round4-Q6: the cone (brightest at the lens, fading to the globe, a hollow cone: brighter edges, a slow upward scan, faint rays) and the
     light on the water (a soft blue / lime pool round the projector, rippling, gone by the coping: no hard edge). Night x1.5 at most. */
  if(vK>3.5){float nk=1.+.5*uNight;
-  if(vK<4.5){float x=abs(vC.x),s=vC.y,edge=.3+.7*pow(x,5.),fall=.12+.88*pow(1.-s,1.5),scan=.72+.28*smoothstep(.8,1.,fract(s*7.-uTime*.35)),rays=.78+.22*sin(vC.x*13.+uTime*.3);
-   float I=edge*fall*scan*rays*(1.-smoothstep(.88,1.,x))*smoothstep(0.,.06,s)*mix(.3,.55,uNight);gl_FragColor=vec4(mix(uBeam,uSea,s*.6)*I*nk,I*.3);}
-  else{float k=vC.x,I=pow(1.-k,1.7)*(.72+.28*sin(k*16.-uTime*1.2+sin(vC.y*5.)*.9))*mix(.22,.6,uNight);
+  if(vK<4.5){float x=abs(vC.x),s=vC.y,edge=.45+.55*pow(x,3.),fall=.12+.88*pow(1.-s,1.5),scan=.72+.28*smoothstep(.8,1.,fract(s*7.-uTime*.35)),rays=.78+.22*sin(vC.x*13.+uTime*.3);
+   float I=edge*fall*scan*rays*(1.-smoothstep(.88,1.,x))*smoothstep(0.,.06,s)*mix(.42,.6,uNight);gl_FragColor=vec4(mix(uBeam,uSea,s*.6)*I*nk,I*.4);}
+  else{float k=vC.x,I=pow(1.-k,1.7)*(.72+.28*sin(k*16.-uTime*1.2+sin(vC.y*5.)*.9))*mix(.12,.6,uNight);
    gl_FragColor=vec4(mix(uLandC,uSea,.5+.5*sin(vC.y*2.+.7))*I*nk,I*.25);}
   #include <colorspace_fragment>
   return;}
