@@ -73,6 +73,8 @@ const CASTS:readonly (readonly [number,number])[]=[[-418,24],[-402.7,-199.4],[-3
 /** ROUND3-R3 (A-09: "the Gate A trail ends as a round blob on the grass"): a square TRAIL LANDING at each gate trail's start: one quad the
  *  trail's width in its gravel tone (westPark.ts PATH_C) from just past the drawn round cap's widest point (GATE_TRAIL_DRAW + `past` m
  *  along) to the walk's edge band, `y` 12 mm over the trail ribbon (-0.045): the gravel meets the paving square, the cap is under it. */
+/** ROUND3-R3: the plaza's paving tone + level (westPark's apron) for the corner notch fills. */
+export const PLAZA_FILL={c:'#eddfbb',y:-.05} as const;
 export const TRAIL_LANDING={c:'#eddfbb',y:-.025/* 20 mm over the ribbon */,past:.35} as const;
 /** ROUND3-R3: the court's step seats: one collider over both rows (solid in the walk data; nothing steps up 0.45 m). */
 export function courtSeatBox(){const S=S2_COURT.seats;return {x:(S.x0+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-S.x0,d:S.z1-S.z0};}
@@ -125,11 +127,15 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
    for(let k=0;k<i1-i0;k++){const q=k*2;idx.push(q,q+1,q+2,q+1,q+3,q+2);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
    {const A=new T.Vector3(pos[0],0,pos[2]),B=new T.Vector3(pos[3],0,pos[5]),C=new T.Vector3(pos[6],0,pos[8]);if(B.clone().sub(A).cross(C.clone().sub(A)).y<0)for(let t=0;t<idx.length;t+=3){const s2=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=s2;}}
    g.setIndex(idx);g.computeVertexNormals();put(g,c,cx,y,cz).castShadow=false;st.flats++;}};
+ /* ROUND3-R3 (owner: "the corner is missing"): the two GRASS NOTCHES where the plaza's paving (it ends on the facade line x -205) meets
+    the perimeter walk's corner aprons (gates A / B) at its north / south ends: filled in the apron's own paving at its level (the walk lies
+    25 mm over it), x from the walk's outer edge to -205, from the plaza's end line in to the facade's straight */
+ for(const [za,zb] of [[-146,-109.5],[2.5,39]] as const){const x0=-206.8,g=new T.PlaneGeometry(-205-x0+.02,zb-za);g.rotateX(-Math.PI/2);put(g,PLAZA_FILL.c,(x0-205)/2,PLAZA_FILL.y,(za+zb)/2).castShadow=false;st.flats++;}
  {/* the kerb strip, 1 m samples, broken where the central walk runs out across the kerb line onto the park plaza (no kerb across a walk) */
   const L=kerbLine(),A=s2Offset(L,KERB_STRIP.o0),B=s2Offset(L,KERB_STRIP.o1),W=FC_WALK,inW=(x:number,z:number)=>x>W.minX-.3&&x<W.maxX+.3&&z>W.minZ-.3&&z<W.maxZ+.3;let ra:[number,number][]=[],rb:[number,number][]=[];
   const flush=()=>{if(ra.length>1){ribbon(ra,rb,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;}ra=[];rb=[];};
   for(let i=0;i+1<L.length;i++){const n=Math.max(1,Math.ceil(Math.hypot(L[i+1][0]-L[i][0],L[i+1][1]-L[i][1])));for(let k=0;k<=n;k++){if(k===n&&i+2<L.length)continue;const t=k/n,a:[number,number]=[A[i][0]+(A[i+1][0]-A[i][0])*t,A[i][1]+(A[i+1][1]-A[i][1])*t],b:[number,number]=[B[i][0]+(B[i+1][0]-B[i][0])*t,B[i][1]+(B[i+1][1]-B[i][1])*t];
-   if(inW((a[0]+b[0])/2,(a[1]+b[1])/2)||inW(a[0],a[1])||inW(b[0],b[1])){flush();continue;}ra.push(a);rb.push(b);}}flush();}
+   if(inW((a[0]+b[0])/2,(a[1]+b[1])/2)||inW(a[0],a[1])||inW(b[0],b[1])||onS2Walk((a[0]+b[0])/2,(a[1]+b[1])/2,0)){flush();continue;}ra.push(a);rb.push(b);}}flush();}
  {const runs=new Map<string,[number,number][]>();for(const k of plan.border){let r=runs.get(k.zone);if(!r){runs.set(k.zone,r=[k.a]);}r.push(k.b);st.border!++;}
   for(const r of runs.values())if(r.length>1)ribbon(s2Offset(r,-PLAZA_BORDER.w/2),s2Offset(r,PLAZA_BORDER.w/2),LAND_C.walkEdge,LAND_Y.edge);}
  yield;

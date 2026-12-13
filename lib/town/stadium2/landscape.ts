@@ -107,9 +107,9 @@ export function s2KeepClear(x:number,z:number,r:number):string|null{
  return null;}
 let trailLines:ReturnType<typeof parkPathLines>|null=null;
 /** ROUND3-R3: the plaza's kerb line (the apron's east half: the drawn paving's outline, west end on the facade line x -205), north end first. */
-export function kerbLine():[number,number][]{const A={x:-205,z:S2_STADIUM.z,w:145,d:185,r:42.5},a=A.w/2-A.r,b=A.d/2-A.r,pts:[number,number][]=[[A.x,A.z-A.d/2],[A.x+a,A.z-A.d/2]];
+export function kerbLine():[number,number][]{const A={x:-205,z:S2_STADIUM.z,w:145,d:185,r:42.5},a=A.w/2-A.r,b=A.d/2-A.r,pts:[number,number][]=[[A.x-1.8/* ROUND3-R3: on to the corner apron's edge (the notch fill) */,A.z-A.d/2],[A.x+a,A.z-A.d/2]];
  for(let k=1;k<=8;k++){const t=-Math.PI/2+k/8*Math.PI/2;pts.push([A.x+a+Math.cos(t)*A.r,A.z-b+Math.sin(t)*A.r]);}
- pts.push([A.x+A.w/2,A.z+b]);for(let k=1;k<=8;k++){const t=k/8*Math.PI/2;pts.push([A.x+a+Math.cos(t)*A.r,A.z+b+Math.sin(t)*A.r]);}pts.push([A.x,A.z+A.d/2]);return pts;}
+ pts.push([A.x+A.w/2,A.z+b]);for(let k=1;k<=8;k++){const t=k/8*Math.PI/2;pts.push([A.x+a+Math.cos(t)*A.r,A.z+b+Math.sin(t)*A.r]);}pts.push([A.x-1.8,A.z+A.d/2]);return pts;}
 /** A polyline offset `d` m to its inside (the kerb line's inward side), MITRED at every vertex (no gap / overlap at a bend). */
 export function s2Offset(pts:readonly (readonly [number,number])[],d:number):[number,number][]{const n=pts.length,nr=(i:number)=>{const [ax,az]=pts[i],[bx,bz]=pts[i+1],l=Math.hypot(bx-ax,bz-az)||1;return [-(bz-az)/l,(bx-ax)/l];};
  return pts.map((p,i)=>{let mx:number,mz:number;if(i===0)[mx,mz]=nr(0);else if(i===n-1)[mx,mz]=nr(n-2);else{const [ux,uz]=nr(i-1),[vx,vz]=nr(i),sx=ux+vx,sz=uz+vz,l=Math.hypot(sx,sz)||1,c=(sx*ux+sz*uz)/l;mx=sx/l/(c||1);mz=sz/l/(c||1);}return [p[0]+mx*d,p[1]+mz*d];});}
