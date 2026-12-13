@@ -9,6 +9,12 @@ import {s2Params,s2Corners,cornerSides,cornerXZ,cornerDU,cornerWallU,cornerAxis,
 import type {Part,Group,LabelPart,Collider} from './parts';
 import {S2C,S2C_WALK} from './palette';
 import {CONCOURSE_Q} from './concourseData';// POLISH2 P2: the quarter colours (wing-wall bands)
+import {S2N,S2N_OWN,S2N_WARM,type S2Mark} from './night';
+/* night-N2 (NIGHT-SPEC N2; owner Dec 12: "the tunnel opposite + the corner tunnels were black rectangles"): pieces that carry their own
+   night mark `night` = [weight, flag] (the bowl's paint() writes it into uv, ahead of N1's rule): the gate tunnels through the outer block
+   and the ring -> pitch tunnels at the INDOOR level (a lit opening seen from the pitch / the forecourt), the glazing bands dim warm
+   (S2N.window.dim: never a black hole; the lit panes are entrances.ts's), the sills under the upper bands a warm line. */
+const N_FLOOR:S2Mark=[S2N.indoor.floor,S2N_OWN],N_WALL:S2Mark=[S2N.indoor.wall,S2N_OWN],N_CEIL:S2Mark=[S2N.indoor.ceiling,S2N_OWN],N_DIM:S2Mark=[S2N.window.dim,S2N_WARM];
 
 /* merge-b (owner Dec 12: corner tunnel "walls blend in with the floor"): the trench + tunnel floor in the walk-in floor role, the tunnel + wing walls
    in the wall role (were RIB #cdc6b5 on CONCRETE_D #bdb39d: a lighter tan floor between near-tan walls = the "tan wedge" before each pitch tunnel) */
@@ -30,21 +36,21 @@ function cornerBuilder(q:CornerQ,parts:Part[]){const P=s2Params(),{xs,zs}=corner
  /** the plan direction OUT (increasing u) at (t, u) */
  const outDir=(t:number,u:number)=>{const a=pt(t,u,0),b=pt(t,u+.5,0),l=Math.hypot(b[0]-a[0],b[2]-a[2])||1;return [(b[0]-a[0])/l,(b[2]-a[2])/l];};
  const groupAt=(tall:boolean,t:number):Group=>!tall?'inner':(t<.5?xs.id:zs.id) as Group;
- const acc=new Map<string,{group:Group;far:boolean;c:string;pos:number[]}>();
- const push=(group:Group,far:boolean,c:string,tri:V3[])=>{const k=group+'|'+far+'|'+c;let e=acc.get(k);if(!e){e={group,far,c,pos:[]};acc.set(k,e);}for(const v of tri)e.pos.push(v[0],v[1],v[2]);};
+ const acc=new Map<string,{group:Group;far:boolean;c:string;pos:number[];night?:S2Mark}>();
+ const push=(group:Group,far:boolean,c:string,tri:V3[],night?:S2Mark)=>{const k=group+'|'+far+'|'+c+'|'+(night?night.join(','):'');let e=acc.get(k);if(!e){e={group,far,c,pos:[],night};acc.set(k,e);}for(const v of tri)e.pos.push(v[0],v[1],v[2]);};
  /** a quad (p0 p1 p2 p3 in order round it) wound so its normal points along `want` */
- const quad=(group:Group,far:boolean,c:string,p:[V3,V3,V3,V3],want:V3)=>{const e1=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],e2=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
+ const quad=(group:Group,far:boolean,c:string,p:[V3,V3,V3,V3],want:V3,night?:S2Mark)=>{const e1=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],e2=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
   const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],area=Math.hypot(n[0],n[1],n[2]);if(area<1e-6)return;
-  if(n[0]*want[0]+n[1]*want[1]+n[2]*want[2]>=0)push(group,far,c,[p[0],p[1],p[2],p[0],p[2],p[3]]);else push(group,far,c,[p[0],p[2],p[1],p[0],p[3],p[2]]);};
+  if(n[0]*want[0]+n[1]*want[1]+n[2]*want[2]>=0)push(group,far,c,[p[0],p[1],p[2],p[0],p[2],p[3]],night);else push(group,far,c,[p[0],p[2],p[1],p[0],p[3],p[2]],night);};
  /** sweep one profile segment (u0,h0) -> (u1,h1) over the t samples; `nu` / `nh`: the face's normal in the profile (out / up) */
- const seg=(ts:TS[],u0:number,h0:number,u1:number,h1:number,nu:number,nh:number,c:string,o:{tall?:boolean;far?:boolean;grp?:Group}={})=>{
+ const seg=(ts:TS[],u0:number,h0:number,u1:number,h1:number,nu:number,nh:number,c:string,o:{tall?:boolean;far?:boolean;grp?:Group;night?:S2Mark}={})=>{
   for(let i=0;i+1<ts.length;i++){const ta0=tOf(ts[i],u0),ta1=tOf(ts[i],u1),tb0=tOf(ts[i+1],u0),tb1=tOf(ts[i+1],u1);if(tb0-ta0<1e-4&&tb1-ta1<1e-4)continue;
    const tm=(ta0+tb0)/2,d=outDir(tm,(u0+u1)/2),g=o.grp??groupAt(!!o.tall,tm);
-   quad(g,!!o.far,c,[pt(ta0,u0,h0),pt(tb0,u0,h0),pt(tb1,u1,h1),pt(ta1,u1,h1)],[d[0]*nu,nh,d[1]*nu]);}};
+   quad(g,!!o.far,c,[pt(ta0,u0,h0),pt(tb0,u0,h0),pt(tb1,u1,h1),pt(ta1,u1,h1)],[d[0]*nu,nh,d[1]*nu],o.night);}};
  /** a wall along a cut line (t = ts(ring)) from ring u0 to u1, heights h0..h1, facing `side` (+1: towards larger t) */
- const cutWall=(ts:TS,u0:number,u1:number,h0:number,h1:number,side:1|-1,c:string,tall=false)=>{const t0=tOf(ts,u0),t1=tOf(ts,u1),A=cornerAxis(q);
-  quad(groupAt(tall,(t0+t1)/2),false,c,[pt(t0,u0,h0),pt(t1,u1,h0),pt(t1,u1,h1),pt(t0,u0,h1)],[A.tx*side,0,A.tz*side]);};
- const flush=()=>{for(const e of acc.values())parts.push({kind:'mesh',group:e.group,far:e.far,c:e.c,pos:e.pos,id:'corner'});acc.clear();};
+ const cutWall=(ts:TS,u0:number,u1:number,h0:number,h1:number,side:1|-1,c:string,tall=false,night?:S2Mark)=>{const t0=tOf(ts,u0),t1=tOf(ts,u1),A=cornerAxis(q);
+  quad(groupAt(tall,(t0+t1)/2),false,c,[pt(t0,u0,h0),pt(t1,u1,h0),pt(t1,u1,h1),pt(t0,u0,h1)],[A.tx*side,0,A.tz*side],night);};
+ const flush=()=>{for(const e of acc.values())parts.push((e.night?{kind:'mesh',group:e.group,far:e.far,c:e.c,pos:e.pos,id:'corner',night:e.night}:{kind:'mesh',group:e.group,far:e.far,c:e.c,pos:e.pos,id:'corner'}) as Part);acc.clear();};
  return {tOf,pt,outDir,seg,cutWall,quad,flush};}
 
 /** The facet vertices between t0 and t1 (exclusive), sorted. */
@@ -99,16 +105,16 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   for(const ts of [left(gL),right(gR)])seg(ts,wU,0,wU,mid,1,0,CONCRETE_D,SH);
   seg([gL,gR],wU,slab,wU,mid,1,0,CONCRETE_D,SH);seg(all,wU,mid,wU,top,1,0,CONCRETE_D,SH);
   // the gate tunnel: its walls and ceiling (the outer block's ground floor), paved floor through to the vomitory's mouth
-  cutWall(gL,os,wU,0,slab,1,CONCRETE_D);cutWall(gR,os,wU,0,slab,-1,CONCRETE_D);seg([gL,gR],wU,slab,os,slab,0,-1,CONCRETE);
-  seg([gL,gR],os,.06,wU,.06,0,1,TUN_FLOOR);/* merge-b: one floor role through the gate (entrances' hall floor overlays it) */
+  cutWall(gL,os,wU,0,slab,1,CONCRETE_D,false,N_WALL);cutWall(gR,os,wU,0,slab,-1,CONCRETE_D,false,N_WALL);seg([gL,gR],wU,slab,os,slab,0,-1,CONCRETE,{night:N_CEIL});
+  seg([gL,gR],os,.06,wU,.06,0,1,TUN_FLOOR,{night:N_FLOOR});/* merge-b: one floor role through the gate (entrances' hall floor overlays it) */
   /* stadium-fix11's split passage floor is replaced by the tunnel box's floor strips (stadium-corners: every strip edge straight, exact) */
   // the ground ring's floor (paved: it was the island's grass in the open corners)
   seg(all,lb,.06,os,.06,0,1,TUN_FLOOR);/* merge-b: the floor role too (entrances.ts lays the same role over it at .065; the tunnel floor meets it coplanar: one colour) */
   // DRESS (the facade language of the straight stands, one trim colour round the bowl): plinth, glazing bands, the accent band,
   // coping and the rear wall's cap; piers on the facet joints and mid-facets
   const D=P.sides[0];void D;
-  for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474',SH);seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474',SH);seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73',SH);}
-  seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,SH);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',SH);seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',SH);
+  for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474',SH);seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474',SH);seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73',{...SH,night:N_DIM});}
+  seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,SH);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',{...SH,night:N_DIM});seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',{...SH,night:N_DIM});
   /* stadium-shape2: the rim walk's parapets: the facade coping and the rear wall's cap rise to P.outer.parapet over the rim, each with
      its face to the walk */
   {const pt=top+P.outer.parapet,po=pt+.1;seg(all,wU+.5,top-.1,wU+.5,po,1,0,'#efe9dc',SH);seg(all,wU,po,wU+.5,po,0,1,'#efe9dc',SH);seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc',SH);
@@ -170,7 +176,7 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
  const face=(out:number[],p:V3[],want:V3)=>{const e1=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],e2=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
   const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];if(Math.hypot(n[0],n[1],n[2])<1e-7)return;const f=n[0]*want[0]+n[1]*want[1]+n[2]*want[2]>=0;
   const o=p.length===3?(f?[0,1,2]:[0,2,1]):(f?[0,1,2,0,2,3]:[0,2,1,0,3,2]);for(const i of o)out.push(...p[i]);};
- const piece=(id:string,c:string,pos:number[])=>{if(pos.length)parts.push({kind:'mesh',group:'inner',far:false,c,pos,id});};
+ const piece=(id:string,c:string,pos:number[],night?:S2Mark)=>{if(pos.length)parts.push((night?{kind:'mesh',group:'inner',far:false,c,pos,id,night}:{kind:'mesh',group:'inner',far:false,c,pos,id}) as Part);};
  const UP:V3=[0,1,0],DOWN:V3=[0,-1,0],TO_PITCH:V3=[-A.nx,0,-A.nz],TO_RING:V3=[A.nx,0,A.nz],TAN:V3=[A.tx,0,A.tz],NTAN:V3=[-A.tx,0,-A.tz];
  const sM=T.sM,dl=T.lintelD,top=T.lintelTop,ceil=K.vomCeil,fy=.06;
  // the TRENCH floor: the stands' front line (exact, through the corner ring's facet vertices) to the mouth's chord
@@ -182,13 +188,13 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
      pocket between the chord and the facets */
   for(let k=0;k+1<T.back.length;k++){const a=T.back[k],b=T.back[k+1];face(f,[V(a.o,sM(a.o),fy),V(b.o,sM(b.o),fy),V(b.o,b.s,fy),V(a.o,a.s,fy)],UP);}
   face(c,[V(-half,sM(-half),ceil),V(half,sM(half),ceil),V(half,bR.s,ceil),V(-half,bL.s,ceil)],DOWN);
-  piece('tunnel-'+q.id+'-floor',TUN_FLOOR,f);piece('tunnel-'+q.id+'-ceil',CONCRETE_D,c);
-  {const w:number[]=[];face(w,[V(-half,sM(-half),0),V(-half,bL.s,0),V(-half,bL.s,ceil),V(-half,sM(-half),ceil)],TAN);piece('tunnel-'+q.id+'-wall-l',TUN_WALL,w);}
-  {const w:number[]=[];face(w,[V(half,sM(half),0),V(half,bR.s,0),V(half,bR.s,ceil),V(half,sM(half),ceil)],NTAN);piece('tunnel-'+q.id+'-wall-r',TUN_WALL,w);}
+  piece('tunnel-'+q.id+'-floor',TUN_FLOOR,f,N_FLOOR);piece('tunnel-'+q.id+'-ceil',CONCRETE_D,c,N_CEIL);
+  {const w:number[]=[];face(w,[V(-half,sM(-half),0),V(-half,bL.s,0),V(-half,bL.s,ceil),V(-half,sM(-half),ceil)],TAN);piece('tunnel-'+q.id+'-wall-l',TUN_WALL,w,N_WALL);}
+  {const w:number[]=[];face(w,[V(half,sM(half),0),V(half,bR.s,0),V(half,bR.s,ceil),V(half,sM(half),ceil)],NTAN);piece('tunnel-'+q.id+'-wall-r',TUN_WALL,w,N_WALL);}
   // the ring-side lintel (vomCeil -> the slab's underside, facing the ground ring) + the slab's underside over the chord's pocket
   {const w:number[]=[];face(w,[V(-half,bL.s,ceil),V(half,bR.s,ceil),V(half,bR.s,slab),V(-half,bL.s,slab)],TO_RING);
    const pk:number[]=[];for(let k=0;k+1<T.back.length;k++){const a=T.back[k],b=T.back[k+1];face(pk,[V(a.o,sBc(a.o),slab),V(b.o,sBc(b.o),slab),V(b.o,b.s,slab),V(a.o,a.s,slab)],DOWN);}
-   piece('tunnel-'+q.id+'-lintel-ring',CONCRETE_D,w);if(pk.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE,pos:pk,id:'tunnel-'+q.id+'-lintel-ring'});}/* the pocket: the slab's own paint */
+   piece('tunnel-'+q.id+'-lintel-ring',CONCRETE_D,w,N_WALL);if(pk.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE,pos:pk,id:'tunnel-'+q.id+'-lintel-ring'});}/* the pocket: the slab's own paint */
   // the pitch-side lintel: a solid block over the mouth (the chord, extended over both wing walls), lintelD deep (it takes in the first
   // bridged row's curved riser), its top level with the wing walls' coping; a cream coping on top = the rail over the opening
   {const w:number[]=[],cp:number[]=[],o0=-half-wg,o1=half+wg,r9=lowerRowTop(Math.round(T.mouthU/P.lower.rowDepth));
