@@ -26,7 +26,7 @@ if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards} from './standsParts';
 /** N1: the second person on a two-seat card (the brand-weighted crowd, palette.ts CROWD's tones) */
 const CROWD2=['#5fbf4e','#3f8fd0','#f2c230','#2e8048','#f4efe2','#7fcf6e','#e6dcc4','#244d49'];// POLISH2 P2: the boards' panels + the rim roundels' marks
-import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenBlocks,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
+import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenHides,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
@@ -258,6 +258,8 @@ export const F1_CORRIDOR_MID_KEEP:readonly string[]=['decals-main-island-tufts']
 /** round3-R4 (audit #8, F-02): the north screen's pieces hidden while it stands between the follow camera and a player up on the north
  *  rooftop: the island chunk(s) holding its frame (found by the frame's centre), its picture + score planes (children of the south ones) */
 export const S2_SCREEN_N_NAMES:readonly string[]=['stadium-screen-north','stadium-score-screen-north'];
+/** round3-finish2: the two back logos' mesh (pitchLogo.ts): quad 0 = the south back, quad 1 = the north back */
+export const S2_BACK_LOGOS='stadium2-screen-back-logos';
 function beyondKeep(m:T.Mesh,c:{x:number;z:number},v:T.Vector3):boolean{if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;
  v.copy(b.center).applyMatrix4(m.matrixWorld);return Math.hypot(v.x-c.x,v.z-c.z)-b.radius>F1_KEEP;}
 export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:()=>void):()=>boolean{
@@ -300,13 +302,18 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
   s2F1.cor=corHid.size;};
  /* round3-R4 (F-02): the north screen out of the way of a player on the north rooftop (re-checked when the camera or player moved 0.5 m) */
  const SC=S2Land.s2Screen(OP.baseY),NB:S2TallBox={x:OP.centre.x,z:OP.centre.z-SC.z,w:SC.w+2,d:1.2,y0:OP.baseY+OP.outer.top,y1:SC.y+SC.h/2+.6},rimY=OP.baseY+OP.outer.top-1.5;
- let scrList:T.Mesh[]|null=null,scrOn=false,sx=1e9,sy=1e9,sz=1e9,spx=1e9,spz=1e9;const scrHid=new Map<T.Mesh,boolean>();
- const scrMeshes=()=>{if(scrList)return scrList;const out:T.Mesh[]=[],at=new T.Vector3(NB.x,(NB.y0+NB.y1)/2,NB.z);
-  for(const m of meshes){if(!m.geometry)continue;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);if(bb.containsPoint(at)&&bb.max.x-bb.min.x<120)out.push(m);}
-  let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&S2_SCREEN_N_NAMES.includes(m.name))out.push(m);});return scrList=out;};
- const scrStep=()=>{const c=S2_CAM;if(Math.abs(c.x-sx)+Math.abs(c.y-sy)+Math.abs(c.z-sz)+Math.abs(c.px-spx)+Math.abs(c.pz-spz)<.5)return;sx=c.x;sy=c.y;sz=c.z;spx=c.px;spz=c.pz;
-  const on=Math.abs(c.pz-NB.z)<40&&s2ScreenBlocks(c.px,c.py,c.pz,c.x,c.y,c.z,NB,rimY);if(on===scrOn)return;scrOn=on;
-  if(on){for(const m of scrMeshes()){scrHid.set(m,m.visible);m.visible=false;}}else{for(const [m,v] of scrHid)m.visible=v;scrHid.clear();}s2F1.screen=on?1:0;};
+ let scrList:T.Mesh[]|null=null,scrOn=false,sx=1e9,sy=1e9,sz=1e9,spx=1e9,spy=1e9,spz=1e9;const scrHid=new Map<T.Mesh,boolean>();let scrLogo:T.BufferGeometry|null=null;
+ /* round3-finish2: the frame's island chunk is cached (merged meshes never change); the picture + score twins and the back-logo mesh are
+    looked up on EVERY switch (they are built later: a cached list missed them, so the picture stayed and the back logo floated) */
+ const scrMeshes=()=>{if(!scrList){const out:T.Mesh[]=[],at=new T.Vector3(NB.x,(NB.y0+NB.y1)/2,NB.z);
+   for(const m of meshes){if(!m.geometry||m.name===S2_BACK_LOGOS)continue;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);if(bb.containsPoint(at)&&bb.max.x-bb.min.x<120)out.push(m);}scrList=out;}
+  const out=scrList.slice();let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;scrLogo=null;
+  root?.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;if(S2_SCREEN_N_NAMES.includes(m.name))out.push(m);else if(m.name===S2_BACK_LOGOS)scrLogo=m.geometry;});return out;};
+ const scrStep=()=>{const c=S2_CAM;if(Math.abs(c.x-sx)+Math.abs(c.y-sy)+Math.abs(c.z-sz)+Math.abs(c.px-spx)+Math.abs(c.py-spy)+Math.abs(c.pz-spz)<.5)return;sx=c.x;sy=c.y;sz=c.z;spx=c.px;spy=c.py;spz=c.pz;
+  const on=s2ScreenHides(c.px,c.py,c.pz,c.x,c.y,c.z,NB,rimY);if(on===scrOn)return;scrOn=on;
+  /* frame + picture + score + the NORTH back logo (the second quad: its first 6 vertices are the south back's) go and come back together */
+  if(on){for(const m of scrMeshes()){scrHid.set(m,m.visible);m.visible=false;}(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,6);}
+  else{for(const [m,v] of scrHid)m.visible=v;scrHid.clear();(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,Infinity);scrLogo=null;}s2F1.screen=on?1:0;};
  const occStep=()=>{const c=S2_CAM;if(Math.abs(c.x-ox)+Math.abs(c.y-oy)+Math.abs(c.z-oz)<1)return;ox=c.x;oy=c.y;oz=c.z;if(!occ)occ=occList();
   for(const o of occ){if(corHid.has(o.m))continue;const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
    if(hide){if(!occHid.has(o.m)&&o.m.visible){o.m.visible=false;occHid.add(o.m);}}else if(occHid.delete(o.m))o.m.visible=true;}

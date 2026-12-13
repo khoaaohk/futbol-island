@@ -38,3 +38,14 @@ export function s2SideDrops(px:number,py:number,pz:number,cx:number,cy:number,cz
  *  The player must be up at the rim (feet over `rimY`): from the pitch side / the stands the screen is the picture, never in the way. */
 export function s2ScreenBlocks(px:number,py:number,pz:number,cx:number,cy:number,cz:number,b:S2TallBox,rimY:number){
  if(py<rimY)return false;return s2SegHitsBox(px,py+.7,pz,cx,cy,cz,b)||s2SegHitsBox(px,py+1.55,pz,cx,cy,cz,b);}
+/** round3-finish2: where the screen rule may act. `behind` = the player's greatest distance from the screen's plane, `side` = past the
+ *  frame's ends, `stand` = feet over `rimY` (standing on the rooftop / rim, never flying), `inBox` = the camera this close to the frame box. */
+export const S2_SCREEN_RULE={behind:14,side:6,stand:4.5,inBox:.6} as const;
+/** round3-finish2 (the floating back logo): the WHOLE decision for one big screen. True = hide the frame, the back logo, the picture and
+ *  the score plane TOGETHER (mount.ts). Only (a) the camera inside the frame's box (the picture would be black from inside), or (b) a
+ *  player STANDING on the rooftop / rim within `behind` m of the screen's plane and the camera on the screen's other side with the frame
+ *  between them (F-02). Never for a flying player, never from the air, the plaza, the town, the perimeter, the globe or the train. */
+export function s2ScreenHides(px:number,py:number,pz:number,cx:number,cy:number,cz:number,b:S2TallBox,rimY:number){const R=S2_SCREEN_RULE;
+ if(Math.abs(cx-b.x)<b.w/2+R.inBox&&Math.abs(cz-b.z)<b.d/2+R.inBox&&cy>b.y0-R.inBox&&cy<b.y1+R.inBox)return true;
+ if(py<rimY||py>rimY+R.stand||Math.abs(pz-b.z)>R.behind||Math.abs(px-b.x)>b.w/2+R.side)return false;
+ if(Math.sign(cz-b.z)===Math.sign(pz-b.z))return false;return s2ScreenBlocks(px,py,pz,cx,cy,cz,b,rimY);}
