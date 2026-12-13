@@ -230,7 +230,7 @@ ok('privacy policy: says we collect, names sponsors and totals, never claims to 
  assert(/counts from Play with friends, from fixed lists/.test(text)&&/preset emotes/.test(text),'§7 Play with friends bullet');
  assert(/collect[^.]*anonymous usage data/i.test(text),'says it collects anonymous usage data');
  assert(/sponsors?/i.test(text)&&/combined[^.]*totals/i.test(text),'sponsors get combined totals');
- assert(/two purposes only/i.test(text));
+ assert(/three purposes only/i.test(text)&&!/two purposes only/i.test(text)&&/to run and improve the game/.test(text)&&/combined totals to sponsors/.test(text)&&/combined totals inside the game/.test(text),'the three purposes, named');// Dec 13 2026: the World Globe
  // Nov 10 2026 (owner ruling Nov 8: sponsors get EXACT totals): the small-groups promise is gone; still never anything about one child.
  assert(!/small groups|too small to stay anonymous/i.test(text)&&/exact combined/i.test(text)&&/never anything about one child/i.test(text),'exact combined totals, never one child');
  assert(/do not sell/i.test(text)&&!/\bwe (may |might |will |can )?(sell|rent)\b/i.test(text),'never claims to sell');

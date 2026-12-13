@@ -47,9 +47,18 @@ import {SPONSOR_BOARDS_LINE} from '@/lib/site/safety';
  * without knowing who the child is (the old "does not identify anyone" / "never the order of a visitor's actions" lines are
  * replaced). (3) New: one anonymous daily count per landing page and search engine/AI assistant (lib/analytics/searchIds.ts).
  * The operator's postal address and the privacy contact are still missing (owner must supply them before launch).
+ * [LAWYER] Dec 13 2026 DRAFT (owner: "update privacy page"), for the World Globe by the new stadium (app/api/globe/route.ts,
+ * lib/town/stadium2/globe/globeData.ts; behind the stadium's dark switch, NOT live). The globe shows players, inside the game, combined
+ * totals made from the daily totals already described in section 7 (visits, countries, games, minutes, cards, fish, goals; each rounded
+ * down to a multiple of 5) and points for coarse places (a country, US state or Canadian province, at its rough middle in whole degrees;
+ * only places with at least 5 visits, counting a player once a day; at most 300; plus the names of the countries with the most players).
+ * Nothing new is collected or kept. That is a THIRD use of the same data, so "two purposes only" becomes three in the lede and sections
+ * 1 and 7, with matching lines in 10 (how we use it), 13 (sharing: anyone who plays can see these totals) and 14 (the Daily totals row).
+ * The globe must not go live before this text is live. Note for review: the 5-visit bar counts visits, not different children (the
+ * analytics cannot tell players apart across days by design), so one child who plays on five days could light a state's point alone.
  * Keep this file in step with the code: if a feature starts collecting something new, it must be listed here first.
  */
-export const POLICY_UPDATED='November 30, 2026';
+export const POLICY_UPDATED='December 13, 2026';
 /** Operator's legal name and postal address for the notice (COPPA §312.4(d)(1)). Set before launch. */
 export const OPERATOR:{name:string;address:string|null}={name:'Futbol Island',address:null};
 /** The address for privacy questions and requests. Set before launch (docs/save-codes.md). */
@@ -66,7 +75,7 @@ export const POLICY_UPDATED_PUBLIC='November 13, 2026';
 export default function PrivacyPolicy(){
  const PUB=publicWorldEnabled();
  return <article className={styles.policy}>
-  <p className={styles.lede}>Futbol Island is a free game that teaches children how football is played. Because it is made for children, it is built to collect as little as possible. It does collect anonymous usage data (counts and totals, never a name), for two reasons only: to run and improve the game, and to show sponsors who help pay for it combined totals such as how many players visited and how long they played. This policy explains, in plain words, what the game keeps, why, where, for how long, and what you can do about it.</p>
+  <p className={styles.lede}>Futbol Island is a free game that teaches children how football is played. Because it is made for children, it is built to collect as little as possible. It does collect anonymous usage data (counts and totals, never a name), for three reasons only: to run and improve the game, to show sponsors who help pay for it combined totals such as how many players visited and how long they played, and to show players inside the game combined totals of everyone together, such as how many countries players have come from. This policy explains, in plain words, what the game keeps, why, where, for how long, and what you can do about it.</p>
   <p className={styles.updated}>Last updated {PUB?POLICY_UPDATED_PUBLIC:POLICY_UPDATED}.</p>
 
   <nav className={styles.toc} aria-label="On this page"><ol>
@@ -98,7 +107,7 @@ export default function PrivacyPolicy(){
    <li><b>No pop-up or tracking ads, no free-text chat with other players, no tracking cookies, and no third-party analytics or advertising tools.</b> Friends in a party can only use preset emotes.</li>}
    {PUB&&<li><b>Other players can be seen, unless you change it.</b> Other children playing at the same time can see each other on the island, with a name the game makes up, their outfit’s colours and shirt number, and preset waves and cheers. This is on by default once a new player has finished the welcome tutorial. One tap on the people button (<i>Just me</i>) hides everyone, any player can hide or report another, and a grown-up can choose <i>Friends only</i> or <i>Off</i> in Settings (section 7a).</li>}
    <li><b>A save code instead of an account.</b> Three easy words and a number (for example <i>striker · volley · corner · 4271</i>) keep a copy of game progress so it can be opened on another device. The code is not linked to anyone’s identity.</li>
-   <li><b>We do collect anonymous usage data.</b> Things like how many visits there are, how long the game is played, which lessons and parts of the game are used, party sizes and how often emotes are used, and the kind of device. It is counted without names, and it is used for two things only: to run and improve the game, and to give sponsors <b>combined totals</b> (for example “players spent 18,000 minutes on the island this week”) so the game can stay free (section 7).</li>
+   <li><b>We do collect anonymous usage data.</b> Things like how many visits there are, how long the game is played, which lessons and parts of the game are used, party sizes and how often emotes are used, and the kind of device. It is counted without names, and it is used for three things only: to run and improve the game, to give sponsors <b>combined totals</b> (for example “players spent 18,000 minutes on the island this week”) so the game can stay free, and to show players combined totals of everyone together inside the game, such as on the World Globe (section 7).</li>
    {/* [LAWYER] Nov 10 2026: exact combined totals; the small-groups promise is removed (owner ruling Nov 8 2026). */}
    <li><b>Stadium sponsor boards.</b> {SPONSOR_BOARDS_LINE}</li>
    <li><b>Sponsors never get anything about one child.</b> No names or first names, no save codes or party codes, no internet addresses and no player numbers: only exact combined totals of everyone together.</li>
@@ -142,9 +151,11 @@ export default function PrivacyPolicy(){
 
   <section id="pp-visits"><h2 tabIndex={-1}>7. Anonymous usage data (visit counts and statistics)</h2>
    {/* [LAWYER] Nov 10 2026: reworded to match the code (see the file header). */}
-   <p>Yes, the game collects usage data. We run our own counter (no third-party analytics). It does not use cookies, and it never learns a child’s name or who they are. We use what it collects for <b>two purposes only</b>:</p><ul>
+   <p>Yes, the game collects usage data. We run our own counter (no third-party analytics). It does not use cookies, and it never learns a child’s name or who they are. We use what it collects for <b>three purposes only</b>:</p><ul>
     <li><b>to run and improve the game:</b> to see whether it works, fix problems, and learn which parts help children learn football;</li>
     <li><b>to report combined totals to sponsors</b> who help fund the game: for example how many players visited in a week, how many minutes were played, how many lessons were watched, or how many parties were played. Sponsors only ever receive combined totals (exact counts of everyone together), never anything about one child (section 13).</li>{/* [LAWYER] Nov 10 2026: exact totals, small-groups wording removed. */}
+    {/* [LAWYER] Dec 13 2026 DRAFT: the third purpose (the World Globe: app/api/globe/route.ts, lib/town/stadium2/globe/globeData.ts). */}
+    <li><b>to show combined totals inside the game:</b> for example, on the World Globe by the stadium, how many visits there have been, how many countries players have come from, and how many games, minutes, cards, fish and goals have been played or collected. These are totals of everyone together, rounded down to the nearest 5, and they are the same for every player. The globe also shows points of light for the places players come from and names the countries with the most players. A place is a whole country, a US state or a Canadian province, shown at its rough middle: never a city or an exact spot. A place appears only once at least five visits have come from it (each player is counted once a day). The globe never shows a name, a code, a player number, an internet address or anything about one visit, and nothing new is collected for it (section 13).</li>
    </ul>
    <p><b>For each visit we record:</b></p><ul>
     <li>a visitor code: a scrambled value made from the network address, browser type and a random key that is replaced every day, so the same visitor can’t be recognised on another day. The network address itself is not stored;</li>
@@ -208,6 +219,8 @@ export default function PrivacyPolicy(){
    <li>To send a code to a grown-up who asks for it, once.</li>
    <li>To understand, in totals, how the game is used, so we can fix problems and make lessons clearer.</li>
    <li>To show sponsors who help fund the game combined, anonymous totals of how it is used (section 13).</li>
+   {/* [LAWYER] Dec 13 2026 DRAFT: the World Globe. */}
+   <li>To show players, inside the game, combined totals of everyone together, such as the number of visits and the countries players come from on the World Globe (section 7).</li>
    <li>To keep the site secure and prevent abuse (for example, limiting code guessing).</li>
   </ul>
   <p>We do not show pop-up, video or tracking ads. The stadium&rsquo;s sponsor boards are pictures only, the same for every player. We do not use information for targeted advertising, for profiling children, or to send marketing.</p></section>
@@ -233,6 +246,8 @@ export default function PrivacyPolicy(){
   <section id="pp-sharing"><h2 tabIndex={-1}>13. Sharing and selling</h2>
    <p><b>We do not sell or rent personal information, and we never share anything that identifies a child.</b> We share information only with the services above to run the game, or if the law requires it (for example, a valid legal order).</p>
    <p><b>Sponsors:</b> we do share combined, anonymous totals with sponsors and supporters who help fund the game (for example, “players spent 18,000 minutes on the island this week” or “400 parties were played”). These totals never describe any one player: they contain no names or first names, save codes, party codes, internet addresses, player numbers or anything about an individual child. They are exact combined counts of everyone together.{/* [LAWYER] Nov 10 2026: small-groups wording removed (exact totals, owner ruling Nov 8 2026). */} Sponsors do not get access to our systems and cannot use these totals to reach or advertise to any child.</p>
+   {/* [LAWYER] Dec 13 2026 DRAFT: the World Globe. */}
+   <p><b>Inside the game:</b> the combined totals and places on the World Globe (section 7) can be seen by anyone who plays. They are the same for everyone and describe no one: no names or first names, save codes, party codes, internet addresses or player numbers.</p>
    <p> If Futbol Island ever changed hands, this policy would continue to apply to information already collected, and we would tell you about any change in advance.</p>
   </section>
 
@@ -244,7 +259,7 @@ export default function PrivacyPolicy(){
      <tr><td>Code-guessing limits (scrambled network fingerprint)</td><td>Security</td><td>At most 1 day</td></tr>
      <tr><td>The one-time email address</td><td>To send the code once</td><td>Not kept: discarded after sending</td></tr>
      <tr><td>Visit-count details</td><td>Understanding use, fixing problems</td><td>14 days, then only daily totals are kept</td></tr>
-     <tr><td>Daily totals (no visitor codes)</td><td>Long-term trends, and the combined totals shown to sponsors</td><td>Kept long-term, as they contain no information about any one visitor</td></tr>
+     <tr><td>Daily totals (no visitor codes)</td><td>Long-term trends, the combined totals shown to sponsors, and the combined totals shown in the game (such as the World Globe)</td><td>Kept long-term, as they contain no information about any one visitor</td></tr>
      <tr><td>Totals reported to sponsors</td><td>Funding the game</td><td>Kept in reports; they are combined totals and describe no one</td></tr>{/* [LAWYER] Nov 10 2026 */}
      <tr><td>The scrambled player number on our server</td><td>Counting return visits, the order of a visit’s screens</td><td>A new number every 90 days; visit details holding it are deleted after 14 days</td></tr>
      <tr><td>The daily random key for visitor codes</td><td>Making visitor codes unlinkable between days</td><td>Deleted the next day</td></tr>

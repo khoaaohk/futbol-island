@@ -49,12 +49,20 @@ ok('player ids rotate every 90 days and are stable inside a period',()=>{
 });
 ok('the privacy policy matches the code',()=>{
  const src=read('components/privacy/PrivacyPolicy.tsx'),text=src.replace(/^[\s\S]*?export default function/,'').replace(/\{\/\*[\s\S]*?\*\/\}/g,'').replace(/<[^>]+>/g,' ');
- assert.match(src,/POLICY_UPDATED='November 30, 2026'/);
+ assert.match(src,/POLICY_UPDATED='December 13, 2026'/);
  assert(!/small groups|too small to stay anonymous|identify anyone|order of a visitor’s actions/i.test(text),'old wording gone');
  assert(/exact combined/i.test(text)&&/never anything about one child/i.test(text),'sponsors: exact combined totals');
  assert(/every 90 days/.test(text)&&/right on the device/.test(text)&&/order of the screens/.test(text),'player number: on the device, 90 days, screen order');
  assert(/search engine or an AI assistant/.test(text)&&/Never the search words/.test(text),'search arrivals');
  assert(/contact details are being added/.test(text),'contact placeholder');
+ // Dec 13 2026 (World Globe, app/api/globe/route.ts + lib/town/stadium2/globe/globeData.ts GLOBE_PRIVACY {min:5,round:5}): the third
+ // purpose is named in the lede and sections 1, 7, 10, 13 and 14, with the globe's limits, and the old "two" wording is gone.
+ assert(!/two purposes only|two reasons only|two things only/i.test(text)&&/three purposes only/.test(text)&&/three reasons only/.test(text)&&/three things only/.test(text),'three purposes everywhere');
+ assert(/to run and improve the game:/.test(text)&&/to report combined totals to sponsors/.test(text)&&/to show combined totals inside the game:/.test(text),'section 7 names all three');
+ assert(/World Globe/.test(text)&&/at least five visits/.test(text)&&/counted once a day/.test(text)&&/rounded down to the nearest 5/.test(text),'globe: named, five-visit bar, once a day, rounded');
+ assert(/never a city or an exact spot/.test(text)&&/a US state or a Canadian province/.test(text)&&/nothing new is collected for it/.test(text),'globe: coarse places, nothing new collected');
+ assert(/can be seen by anyone who plays/.test(text)&&/combined totals shown in the game/.test(text),'globe: sharing (13) and retention (14)');
+ assert(/\[LAWYER\] Dec 13 2026 DRAFT/.test(src)&&/must not go live before this text is live/.test(src),'[LAWYER] note for the globe');
  assert((src.match(/\[LAWYER\] Nov 10 2026/g)||[]).length>=8,'[LAWYER] on each changed paragraph');
  assert(/export const OPERATOR:\{name:string;address:string\|null\}=\{name:'Futbol Island',address:null\}/.test(src)&&/PRIVACY_CONTACT:string\|null=null/.test(src));
 });
