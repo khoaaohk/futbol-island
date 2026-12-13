@@ -141,14 +141,14 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
      the next tread (a box per tread was 12 triangles, 8 of them never seen: they pay for the stringers and posts) */
   for(let k=1;k<=S.n;k++){const p0=S.t0+(k-1)*St.tread,p1=S.t0+k*St.tread;face(s,TREAD[k%2],[[S.d0,p0,St.rise*k],[S.d1,p0,St.rise*k],[S.d1,p1,St.rise*k],[S.d0,p1,St.rise*k]],[0,0,1],'deck');face(s,TREAD[k%2],[[S.d0,p0,St.rise*(k-1)],[S.d1,p0,St.rise*(k-1)],[S.d1,p0,St.rise*k],[S.d0,p0,St.rise*k]],[0,-1,0],'deck');}
   box(worldBox(s,S.d0,S.d1,S.t1,S.a1,0,mid),PAVING);
-  stringer(s,S.d0-R.t,S.d0,S.t0,S.t1,St.rise,mid,St.tread,0,1,true,'hall');}
+  stringer(s,S.d0-R.t,S.d0+.02/* ROUND4-Q2 (R1): its stair-side face lay in the mid slab's end plane (d 64): 2 cm proud */,S.t0,S.t1,St.rise,mid,St.tread,0,1,true,'hall');}
   // mid concourse: a parapet on the pitch side (the slab itself is the floor)
   const pa=s.span-.05;for(const [p0,p1] of spans(-pa,pa,standAisles(s).lower)){box(worldBox(s,D.lowerBack-.1,D.lowerBack+R.t,p0,p1,mid-.55,mid+R.h-.1),CONCRETE_D);box(worldBox(s,D.lowerBack-.14,D.lowerBack+R.t+.04,p0,p1,mid+R.h-.1,mid+R.h),s.accent);}/* stadium-stands: open at the lower aisles' heads */
   // upper cross aisle (replaces rows 0-1)
   box(worldBox(s,D.upperFront,F.aisleBack,-s.span,s.span,P.upper.soffit,aisleH),PAVING);
   // vomitories (stadium-shape4: along the concourse against the parapet): solid treads, the landing slab bridging to the aisle (filled
   // down to the concourse over the stair's own strip), handrails on both sides and across the landing's end
-  for(const v of F.voms){for(let k=1;k<=K.vom.treads;k++){const [p,q]=v.tread(k),h=mid+F.vomRise*k,fa=v.dir>0?p:q;face(s,TREAD[k%2],[[v.d0,p,h],[v.d1,p,h],[v.d1,q,h],[v.d0,q,h]],[0,0,1],'deck');face(s,TREAD[k%2],[[v.d0,fa,h-F.vomRise],[v.d1,fa,h-F.vomRise],[v.d1,fa,h],[v.d0,fa,h]],[0,-v.dir,0],'deck');}/* stadium-corners: faces (the stringers close the sides) */
+  for(const v of F.voms){for(let k=1;k<=K.vom.treads;k++){const [p,q]=v.tread(k),h=mid+F.vomRise*k,fa=v.dir>0?p:q;face(s,TREAD[0],[[v.d0,p,h],[v.d1,p,h],[v.d1,q,h],[v.d0,q,h]],[0,0,1],'deck');face(s,TREAD[1],[[v.d0,fa,h-F.vomRise],[v.d1,fa,h-F.vomRise],[v.d1,fa,h],[v.d0,fa,h]],[0,-v.dir,0],'deck');}/* ROUND4-Q2 (sweep stair-40 / 111: alternating tread tones flickered as thin stripes from afar): one tread tone, the riser the darker one *//* stadium-corners: faces (the stringers close the sides) */
    box(worldBox(s,F.aisleBack,v.d1,v.la0,v.la1,aisleH-.5,aisleH),PAVING);box(worldBox(s,v.d0,v.d1,v.la0,v.la1,mid,aisleH-.5),CONCRETE_D);
    /* stadium-corners: both sides are open: a stringer each side (3 cm proud of the treads' ends), the rail on posts on both; the landing keeps
       its end rails */
@@ -246,7 +246,8 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    box('outer',worldBox(s,s.wall-P.store.recess,s.wall,a0+.03,a1-.03,.02,.05),PAVING);/* stadium-decks (FIX5 #7 open item): the shutter bay's floor was the island's grass */
    /* stadium-fix5 (REVIEW-DEC11 #2, the flickering red pillar strip): the accent strips shared the facade's front plane and the recess's side
       walls with the outer block: now 3 cm proud of both (tests/stadium2-dress.cjs coplanar sweep) */
-   box('outer',worldBox(s,s.wall-P.store.recess,s.wall+.03,a0-.4,a0+.03,0,outerTop),s.accent);box('outer',worldBox(s,s.wall-P.store.recess,s.wall+.03,a1-.03,a1+.4,0,outerTop),s.accent);}
+   /* ROUND4-Q2 (R1): their top lay in the ledge box's top plane and their foot in the block's bottom plane (0 mm): 2 cm under / into each; back face 2 cm into the block */
+   box('outer',worldBox(s,s.wall-P.store.recess-.02,s.wall+.03,a0-.4,a0+.03,-.02,outerTop-.02),s.accent);box('outer',worldBox(s,s.wall-P.store.recess-.02,s.wall+.03,a1-.03,a1+.4,-.02,outerTop-.02),s.accent);}
   /* stadium-fix9 (owner D + F, Dec 11: "when standing on the roof, see through" / the mid concourse's outer block missing): the OUTER SHELL
      (the outer block over the concourse, its rooftop slab, the facade band) is 'outer': it is never dropped with the tall mesh (only
      the upper deck's rows / soffit are). The stair shaft is CLOSED: a roof slab over it (the rooftop is one solid slab all round) and a

@@ -68,9 +68,14 @@ function dressGateSign(mesh:T.Mesh):T.Material{
 // Dec 11 2026 (owner): the MLS GO mark replaces the drop, its own colours, 13.1 x 6.9 m (corners 7.4 m from the spot, inside r 8.66).
 //  Drawn down to a 512-wide canvas once (0.7 MB GPU instead of 2.3 MB for the 902 x 476 file).
 export const PITCH_LOGO={url:MLS_GO_ART,height:6.9,aspect:MLS_GO_ASPECT,opacity:.92,px:512} as const;
+/** ROUND4-Q2 (audit TD-pitch-whole: the logo looked cut in two by the halfway line): switch on, mount.ts s2PitchLine widens the kept
+ *  lines to 0.3 m and lifts them 8 mm (tops -0.014), so the logo at -0.019 lay 5 mm UNDER the line paint and its polygon offset pulled it
+ *  through the line at some angles. Now an explicit stack, every step >= 15 mm (R2): turf -0.06, mown stripes -0.045 (were -0.036), the
+ *  logo -0.030, the lines -0.014: the white halfway line reads OVER the logo, unbroken (Law 1), and the logo has no polygon offset. */
+export const S2_PITCH_STACK={stripeTop:-.045,logo:-.03,line:.3/* = mount.ts S2_LINE (not imported: first-load) */} as const;
 function pitchLogo(y:number,materials?:T.Material[]){
  const g=new T.PlaneGeometry(PITCH_LOGO.height*PITCH_LOGO.aspect,PITCH_LOGO.height);g.rotateX(-Math.PI/2);
- const m=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:PITCH_LOGO.opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const m=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:PITCH_LOGO.opacity,depthWrite:false,polygonOffset:!STADIUM2,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
  materials?.push(m);
  const mesh=new T.Mesh(g,m);mesh.name='stadium-pitch-logo';mesh.position.set(STADIUM.x,y,STADIUM.z);mesh.visible=false;
  mesh.castShadow=false;mesh.receiveShadow=false;mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
@@ -222,14 +227,14 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  tintGroundMesh(box(20,.02,STADIUM_GATE.halfWidth*2,'#c9b892',S.x+50,-.065,S.z),'path').castShadow=false;if(paceDue())yield;// the gate's walk in
  // The turf keeps the island grass tint (its mottle) on a material of its own with the night fill (stadiumNight.ts): one batch.
  {const turf=box(W+8,.05,L+8,'#7ba476',S.x,-.085,S.z);turf.material=patchStadiumNight(applyGroundTint(new T.MeshStandardMaterial({color:'#7ba476',roughness:.85}),'grass'),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}if(paceDue())yield;
- for(let i=0;i<10;i+=2)box(W,.008,L/10,'#83b07e',S.x,-.04,S.z-L/2+(i+.5)*L/10).castShadow=false;if(paceDue())yield;
+ for(let i=0;i<10;i+=2)box(W,.008,L/10,'#83b07e',S.x,STADIUM2?S2_PITCH_STACK.stripeTop-.004:-.04,S.z-L/2+(i+.5)*L/10).castShadow=false;if(paceDue())yield;
  const white='#f4f1e6',ln=.12,ly=-.026,netPts:number[]=[],netRuns:{start:number;count:number;x:number;z:number}[]=[];if(paceDue())yield;
  const lineBox=(w:number,d:number,x:number,z:number)=>{box(w,.008,d,white,x,ly,z).castShadow=false;};if(paceDue())yield;
- for(const sx of [-1,1])lineBox(ln,L,S.x+sx*W/2,S.z);if(paceDue())yield;
+ for(const sx of [-1,1])lineBox(ln,STADIUM2?L+S2_PITCH_STACK.line:L,S.x+sx*W/2,S.z);if(paceDue())yield;/* ROUND4-Q2 (R4): switch on, the touchlines run to the WIDENED goal lines' outer edge (a 9 cm notch was open at each corner) */
  for(const sz of [-1,1])lineBox(W,ln,S.x,S.z+sz*L/2);if(paceDue())yield;
  lineBox(W,ln,S.x,S.z);if(paceDue())yield;
  {const g=new T.RingGeometry(8.6,8.72,48);g.rotateX(-Math.PI/2);skip(put(g,white,S.x,ly+.004,S.z)).castShadow=false;}if(paceDue())yield;// ly+.004 = the line boxes' top
- if(t.add)t.add(pitchLogo(ly+.007,t.materials));if(paceDue())yield;// Drip FC's drop painted in the centre circle (own mesh, 1 draw)
+ if(t.add)t.add(pitchLogo(STADIUM2?S2_PITCH_STACK.logo:ly+.007,t.materials));if(paceDue())yield;// Drip FC's drop painted in the centre circle (own mesh, 1 draw)
  for(const sz of [-1,1]){if(paceDue())yield;
   const goalZ=S.z+sz*L/2,box16=15.4,width16=38;
   lineBox(width16,ln,S.x,goalZ-sz*box16);for(const sx of [-1,1])lineBox(ln,box16,S.x+sx*width16/2,goalZ-sz*box16/2);
@@ -265,7 +270,9 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  // --- Pitchside boards: dark backs (the sponsor art lands on their faces later) and their colliders (the gaps stay open) ---------
  const layout=stadiumSponsorLayout();if(paceDue())yield;
  for(const b of layout.boards){if(paceDue())yield;const side=Math.abs(Math.sin(b.yaw))>.5,fx=Math.sin(b.yaw),fz=Math.cos(b.yaw);
-  box(side?.12:b.w,b.h,side?b.w:.12,'#20343a',S.x+b.x-fx*.07,b.h/2,S.z+b.z-fz*.07);}if(paceDue())yield;// no kick reaction: the sponsor art is its own mesh and would part from a moving back
+  /* ROUND4-Q2 (EL-32 saw-tooth shadows; R6 base): switch on, the backs cast no live shadow (the cache's ~0.5 m texel on the apron) and stand
+     from the pitch ring's top (-0.085: they hung 8.5 cm over it) */
+  const y0=STADIUM2?-.085:0,bk=box(side?.12:b.w,b.h-y0,side?b.w:.12,'#20343a',S.x+b.x-fx*.07,(b.h+y0)/2,S.z+b.z-fz*.07);if(STADIUM2)bk.castShadow=false;}if(paceDue())yield;// no kick reaction: the sponsor art is its own mesh and would part from a moving back
  obstacles.push(...boardColliders(layout));if(paceDue())yield;
 
  // --- The big screen behind the south stand --------------------------------------------------------------------------------------

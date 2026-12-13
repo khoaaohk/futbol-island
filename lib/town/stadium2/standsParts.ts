@@ -113,7 +113,7 @@ export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{gr
     if(j<U.rows-1)sideStep(s,T,d0+U.rowDepth/2,d0+U.rowDepth,a0,a1,top,top+S.upper.half);
     else{const r=(P.outer.top-top)/3;sideStep(s,T,d0+U.rowDepth/3,d0+2*U.rowDepth/3,a0,a1,top,top+r);sideStep(s,T,d0+2*U.rowDepth/3,d0+U.rowDepth,a0,a1,top+r,top+2*r);}}
    /* the chevron on the cross aisle in front of the lead steps, pointing up the aisle */
-   const am=(a0+a1)/2,y=aisleH+.012,dA=I+lead0-1.25,dB=I+lead0-.55,W=(d:number,a:number)=>s2World(s,d,a,y);
+   const am=(a0+a1)/2,y=aisleH+.015/* ROUND4-Q2: R2 (open sky: 15 mm over the aisle floor; was 12) */,dA=I+lead0-1.25,dB=I+lead0-.55,W=(d:number,a:number)=>s2World(s,d,a,y);
    for(const sg of [-1,1])quad('inner',CHEV,[W(dA,am+sg*.75),W(dA,am+sg*.55),W(dB,am),W(dB,am+sg*.2)],[0,1,0]);}}
  // the corners' upper aisles: the same steps across the aisle (between the cut lines at offsets +-width/2 from the gate axis)
  for(const q of s2Corners()){const {xs}=cornerSides(q),w=S.corner.width/2,T=xs.id as Group;
@@ -124,16 +124,19 @@ export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{gr
   for(const sd of [-1,1] as const)quad('inner',RISE,[pt(lead0,sd,aisleH),pt(ab,sd,aisleH),pt(ab,sd,prev),pt(lead0,sd,aisleH+S.upper.half)],[A.tx*sd,0,A.tz*sd]);
   for(let j=f0;j<U.rows;j++){const u0=uf+j*U.rowDepth,top=upperRowTop(j);if(j<U.rows-1)step(T,u0+U.rowDepth/2,u0+U.rowDepth,top,top+S.upper.half);
    else{const r=(P.outer.top-top)/3;step(T,u0+U.rowDepth/3,u0+2*U.rowDepth/3,top,top+r);step(T,u0+2*U.rowDepth/3,u0+U.rowDepth,top+r,top+2*r);}}
-  {const y=aisleH+.012,c=(u:number,off:number)=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,cornerCutT(q,dE,dN,off),dE,dN);return {x:p.x,y,z:p.z};};
+  {const y=aisleH+.015,c=(u:number,off:number)=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,cornerCutT(q,dE,dN,off),dE,dN);return {x:p.x,y,z:p.z};};
    for(const sg of [-1,1])quad('inner',CHEV,[c(lead0-1.25,sg*.75),c(lead0-1.25,sg*.55),c(lead0-.55,0),c(lead0-.55,sg*.2)],[0,1,0]);}}
  // the rooftop benches: seat top, front skirt, backrest front + back (the island bench's wood / green)
  {const R=S.rim,top=P.outer.top+P.baseY,hw=R.benchW/2,hd=R.depth/2;
   for(const b of s2RimBenches()){const W=(dn:number,dt:number,y:number)=>({x:b.x+b.nx*dn+b.tx*dt,y:top+y,z:b.z+b.nz*dn+b.tz*dt});/* dn > 0: towards the pitch */
    const inw:[number,number,number]=[b.nx,0,b.nz],outw:[number,number,number]=[-b.nx,0,-b.nz];
    quad('outer' as Group,WOOD,[W(hd,-hw,R.seatH),W(hd,hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,-hw,R.seatH)],[0,1,0]);
-   quad('outer' as Group,LEG,[W(hd,-hw,.2),W(hd,hw,.2),W(hd,hw,R.seatH),W(hd,-hw,R.seatH)],inw);
+   /* ROUND4-Q2 (R6: base within 3 cm of the surface under it): the front skirt and the back panel come down to the timber deck's top
+      (they stopped 0.2 / 0.25 m over the roof, 12-17 cm over the deck: an open slot under a bench) */
+   const foot=S2_ROOF_DRESS.garden.deck.y;
+   quad('outer' as Group,LEG,[W(hd,-hw,foot),W(hd,hw,foot),W(hd,hw,R.seatH),W(hd,-hw,R.seatH)],inw);
    quad('outer' as Group,WOOD,[W(-hd+.08,-hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,hw,R.seatH+.48),W(-hd+.08,-hw,R.seatH+.48)],inw);
-   quad('outer' as Group,LEG,[W(-hd,-hw,.25),W(-hd,hw,.25),W(-hd,hw,R.seatH+.48),W(-hd,-hw,R.seatH+.48)],outw);}}
+   quad('outer' as Group,LEG,[W(-hd,-hw,foot),W(-hd,hw,foot),W(-hd,hw,R.seatH+.48),W(-hd,-hw,R.seatH+.48)],outw);}}
  const out:Part[]=[];for(const v of acc.values())out.push({kind:'mesh',group:v.group,far:false,c:v.c,pos:v.pos,id:'stands'});return out;}
 /** Triangles of the stands' own pieces (budget pin). */
 export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p.pos.length/9:0),0);
@@ -163,7 +166,7 @@ export const S2_ROOF_DRESS={/** ROUND3 R1: one bay rule all round (rim path), ~1
   tree:{in:2.4,trunk:1.1,trunkR:.2,c1:{r:1.5,h:1.4},c2:{r:1.1,h:1.2},top:3.4,rail:.6,ew:[0,-22,22,-44,44],ns:[-30,30],corners:['ne','sw'],near:7},
   deck:{w:9,cw:7,dep:3.2,y:.075/* 15 mm over the roundel's ring (the coplanar sweep's 12 mm) */},
   parasol:{r:1.6,y0:2.5,y1:2.9,back:1.5,pole:.06,rail:.4},
-  board:{a:33,w:1.6,v0:.6,v1:1.5,dt:4.1,dn:-.55,rail:.3}}} as const;
+  board:{a:33,w:1.6,v0:.6,v1:1.5,dt:5.5/* ROUND4-Q2 (R6): off the 9 m deck by 0.3 m (at 4.1 one leg stood on the deck, one on the roof) */,dn:-.55,rail:.3}}} as const;
 /** The corner roundels' centres (world, on the rim) and the yaw that turns a flat mark's top toward the pitch centre (mount.ts labels). */
 export function s2RoofRoundels(){const P=s2Params(),R=S2_ROOF_DRESS.roundel,C=P.centre;
  return s2Corners().map(q=>{const [dE,dN]=cornerDU(q,R.u),p=cornerXZ(q,.5,dE,dN),ux=C.x-p.x,uz=C.z-p.z,l=Math.hypot(ux,uz)||1;
