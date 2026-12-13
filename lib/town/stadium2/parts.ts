@@ -246,8 +246,8 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    box('outer',worldBox(s,s.wall-P.store.recess,s.wall,a0+.03,a1-.03,.02,.05),PAVING);/* stadium-decks (FIX5 #7 open item): the shutter bay's floor was the island's grass */
    /* stadium-fix5 (REVIEW-DEC11 #2, the flickering red pillar strip): the accent strips shared the facade's front plane and the recess's side
       walls with the outer block: now 3 cm proud of both (tests/stadium2-dress.cjs coplanar sweep) */
-   /* ROUND4-Q2 (R1): their top lay in the ledge box's top plane and their foot in the block's bottom plane (0 mm): 2 cm under / into each; back face 2 cm into the block */
-   box('outer',worldBox(s,s.wall-P.store.recess-.02,s.wall+.03,a0-.4,a0+.03,-.02,outerTop-.02),s.accent);box('outer',worldBox(s,s.wall-P.store.recess-.02,s.wall+.03,a1-.03,a1+.4,-.02,outerTop-.02),s.accent);}
+   /* ROUND4-Q2 (R1): their top lay in the ledge box's top plane and their foot in the block's bottom plane (0 mm): the top 2 cm under it, the back face 2 cm into the block (the foot stays on the ground: stadium2-layout) */
+   box('outer',worldBox(s,s.wall-P.store.recess-.02,s.wall+.03,a0-.4,a0+.03,0,outerTop-.02),s.accent);box('outer',worldBox(s,s.wall-P.store.recess-.02,s.wall+.03,a1-.03,a1+.4,0,outerTop-.02),s.accent);}
   /* stadium-fix9 (owner D + F, Dec 11: "when standing on the roof, see through" / the mid concourse's outer block missing): the OUTER SHELL
      (the outer block over the concourse, its rooftop slab, the facade band) is 'outer': it is never dropped with the tall mesh (only
      the upper deck's rows / soffit are). The stair shaft is CLOSED: a roof slab over it (the rooftop is one solid slab all round) and a

@@ -101,7 +101,7 @@ export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBa
  box(front+.02,front+.06,-A,A,floor+.08,floor+.44,SIGN);box(front+.02,front+.06,-A,A,floor+.44,floor+S2_VIP_PARAPET-.02,GLASS_D);
  // the two doors: posts + a header across the aisle at each end, the VIP sign on the header's outer face
  for(const sg of [-1,1]){const a0=sg*K.a-Dp.post/2,a1=sg*K.a+Dp.post/2;
-  box(front+.2,Dp.clear0,a0,a1,floor,floor+Dp.h,SIGN);box(Dp.clear1,aisleBack,a0,a1,floor,floor+Dp.h,SIGN);box(front+.2,aisleBack,a0,a1,floor+Dp.h,floor+Dp.h+Dp.head,SIGN);
+  box(front+.2,Dp.clear0,a0,a1,floor,floor+Dp.h,SIGN);box(Dp.clear1,aisleBack+.02/* ROUND4-Q2: its end face off the aisle slab's (the post starts 1 cm into the floor) */,a0,a1,floor,floor+Dp.h,SIGN);box(front+.2,aisleBack,a0,a1,floor+Dp.h,floor+Dp.h+Dp.head,SIGN);
   vip(sg);}
  // the armchairs: a cushion, a back and an arm each side (arms shared between neighbours)
  for(const [r,d] of K.rows.entries())for(const g of skyGroups()){

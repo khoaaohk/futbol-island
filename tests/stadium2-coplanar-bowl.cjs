@@ -4,7 +4,7 @@
 // (no three.js: boxes, oriented boxes and raw meshes exactly as mount.ts builds them; beams and crowd cards are thin / animated: left out).
 // R1: no two faces of different colour, facing the same way, closer than 3 mm, overlapping > 40 cm2, where at least one is a BOWL piece.
 // R2: up-facing faces with open sky above (no piece over them): >= 15 mm between different colours; under cover >= 5 mm.
-// Skip by RULE only: none (the switch-on bowl must be clean). The interior (entrances / concourse) and the land / dress have their own scopes.
+// Skip by RULE only: down-facing faces on the ground datum (they face the earth). The interior (entrances / concourse) and the land / dress have their own scopes.
 // Also pins the bowl's triangle budget (<= 24,000).   usage: node tests/stadium2-coplanar-bowl.cjs [--list]
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
 const base=path.resolve(__dirname,'..');
@@ -16,7 +16,7 @@ function graph(){const cache=new Map();let LAND=null;
   return m.exports;}
  LAND=load(path.join(base,'lib/town/stadium2Land'));return f=>load(path.join(base,'lib/town',f));}
 const load=graph(),PT=load('stadium2/parts');
-const {parts}=PT.s2Parts({});
+const {parts}=PT.s2Parts({}),PT_BASE=load('stadium2/layout').s2Params().baseY;
 const tris=PT?parts.reduce((n,p)=>n+PT.partTris(p),0):0;
 // Which pieces are the bowl's (this test's scope) vs a neighbour's (corners.ts: Q1's; read only as the other face of a pair)
 const NEIGHBOUR=/^(corner|trench-|tunnel-|wing-|portal-)/;
@@ -49,6 +49,7 @@ for(const off of [0,.5]){const B=new Map();T.forEach((t,i)=>{const k=t.n.map(v=>
     const cb=[(tb.p[0]+tb.p[3]+tb.p[6])/3,(tb.p[1]+tb.p[4]+tb.p[7])/3,(tb.p[2]+tb.p[5]+tb.p[8])/3],gap=Math.abs(ta.n[0]*cb[0]+ta.n[1]*cb[1]+ta.n[2]*cb[2]-ta.d);if(gap>TOL)continue;
     const pk=ea.i<eb.i?ea.i+':'+eb.i:eb.i+':'+ea.i;if(seen.has(pk))continue;const poly=clip(ea.q,eb.q);if(poly.length<3)continue;const ar=Math.abs(area2(poly))/(Math.abs(n0[ax])||1);if(ar<MINA)continue;seen.add(pk);
     let px=0,py=0;for(const q of poly){px+=q[0];py+=q[1];}px/=poly.length;py/=poly.length;const o=[0,0,0],ai=[0,1,2].filter(j=>j!==ax);o[ai[0]]=px;o[ai[1]]=py;o[ax]=(ta.d-ta.n[ai[0]]*px-ta.n[ai[1]]*py)/ta.n[ax];
+    if(ta.n[1]<-.9&&o[1]<=PT_BASE+.005)continue;/* rule: bottoms on the ground datum face the earth (never seen) */
     let lim=.003;if(ta.n[1]>.9)lim=covered(o[0],o[1],o[2])?.005:.015;if(gap>=lim-1e-6)continue;
     fails.push({gapMm:+(gap*1000).toFixed(1),lim:lim*1000,a:ta.id+' '+ta.c,b:tb.id+' '+tb.c,n:ta.n.map(v=>+v.toFixed(2)).join(','),at:o.map(v=>+v.toFixed(2)),area:ar});}}}}
 const G=new Map();for(const f of fails){const k=[f.a,f.b,f.gapMm,f.n].join('|');const g=G.get(k);if(g){g.area+=f.area;g.n2++;}else G.set(k,{...f,n2:1});}
