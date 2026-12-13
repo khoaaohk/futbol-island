@@ -134,8 +134,8 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  {/* the kerb strip, 1 m samples, broken where the central walk runs out across the kerb line onto the park plaza (no kerb across a walk) */
   const L=kerbLine(),A=s2Offset(L,KERB_STRIP.o0),B=s2Offset(L,KERB_STRIP.o1),W=FC_WALK,inW=(x:number,z:number)=>x>W.minX-.3&&x<W.maxX+.3&&z>W.minZ-.3&&z<W.maxZ+.3;let ra:[number,number][]=[],rb:[number,number][]=[];
   const flush=()=>{if(ra.length>1){ribbon(ra,rb,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;}ra=[];rb=[];};
-  for(let i=0;i+1<L.length;i++){const n=Math.max(1,Math.ceil(Math.hypot(L[i+1][0]-L[i][0],L[i+1][1]-L[i][1])));for(let k=0;k<=n;k++){if(k===n&&i+2<L.length)continue;const t=k/n,a:[number,number]=[A[i][0]+(A[i+1][0]-A[i][0])*t,A[i][1]+(A[i+1][1]-A[i][1])*t],b:[number,number]=[B[i][0]+(B[i+1][0]-B[i][0])*t,B[i][1]+(B[i+1][1]-B[i][1])*t];
-   if(inW((a[0]+b[0])/2,(a[1]+b[1])/2)||inW(a[0],a[1])||inW(b[0],b[1])||onS2Walk((a[0]+b[0])/2,(a[1]+b[1])/2,0)){flush();continue;}ra.push(a);rb.push(b);}}flush();}
+  for(let i=0;i+1<L.length;i++){const n=Math.max(1,Math.ceil(Math.hypot(L[i+1][0]-L[i][0],L[i+1][1]-L[i][1])/6/* 6 m samples: the land cap */));for(let k=0;k<=n;k++){if(k===n&&i+2<L.length)continue;const t=k/n,a:[number,number]=[A[i][0]+(A[i+1][0]-A[i][0])*t,A[i][1]+(A[i+1][1]-A[i][1])*t],b:[number,number]=[B[i][0]+(B[i+1][0]-B[i][0])*t,B[i][1]+(B[i+1][1]-B[i][1])*t];
+   if(inW((a[0]+b[0])/2,(a[1]+b[1])/2)||inW(a[0],a[1])||inW(b[0],b[1])||onS2Walk((a[0]+b[0])/2,(a[1]+b[1])/2,.5)){flush();continue;}ra.push(a);rb.push(b);}}flush();}
  {const runs=new Map<string,[number,number][]>();for(const k of plan.border){let r=runs.get(k.zone);if(!r){runs.set(k.zone,r=[k.a]);}r.push(k.b);st.border!++;}
   for(const r of runs.values())if(r.length>1)ribbon(s2Offset(r,-PLAZA_BORDER.w/2),s2Offset(r,PLAZA_BORDER.w/2),LAND_C.walkEdge,LAND_Y.edge);}
  yield;
