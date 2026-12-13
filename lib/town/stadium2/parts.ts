@@ -334,7 +334,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=m.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
    const H:V=[m.hx,m.hy,m.hz],at=(p:V,k:V,d:number):V=>[p[0]+k[0]*d,p[1]+k[1]*d,p[2]+k[2]*d];
    slab('#f7f3e3',H,[r,up,nn],[M.w/2,M.hh,.25],-1);slab('#53605f',at(H,nn,-.42),[r,up,nn],[M.w/2+.2,M.hh+.2,.17],1);/* the lamp grid's cream face + its dark frame (the lenses are fieldLighting.ts's) */
-   for(const [k,ft] of m.feet.entries()){const top=at(at(at(H,r,(k?1:-1)*M.strutHalf),up,-1.2),nn,-.55);parts.push({kind:'beam',group:'outer',far:false,a:[ft.x,m.y0,ft.z],b:top,t:.3,c:'#53605f'});}}
+   for(const ft of m.feet){const top=at(at(at(H,r,(ft.x-m.x)*r[0]+(ft.z-m.z)*r[2]/* the foot's own side (west banks face the other way: their r runs north) */),up,-1.2),nn,-.55);parts.push({kind:'beam',group:'outer',far:false,a:[ft.x,m.y0,ft.z],b:top,t:.3,c:'#53605f'});}}
   for(const [c,pos] of acc)parts.push({kind:'mesh',group:'outer',far:false,pos,c,id:'mast'});}
  // stadium-fix5 (REVIEW-DEC11 #8: "lower deck nearly empty, upper full"): the lower deck's own cards, on the seats the island's crowd
  // (stadiumCrowd.ts crowdSeats on the switched seat table) NEVER fills (its key >= CROWD_MAX_FILL .5): a card never stands in a fan. About
