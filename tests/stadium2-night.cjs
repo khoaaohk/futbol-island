@@ -32,7 +32,7 @@ ok('pitch: centre '+N.s2TurfShare(0,0)+' / touchline '+N.s2TurfShare(31.5,0).toF
  assert.ok(N.s2TurfShare(0,0)>=1.25*N.s2TurfShare(31.5,50));assert.ok(N.s2TurfShare(0,0)<1,'not washed out (the old flat 1.0)');
  const SN=on(path.join(base,'lib/town/stadiumNight.ts'));assert.equal(JSON.stringify([SN.S2_PITCH.mid,SN.S2_PITCH.edge,SN.S2_PITCH.stripe,...SN.S2_PITCH.fall,...SN.S2_PITCH.half]),JSON.stringify([S2N.turfMid,S2N.turfEdge,S2N.turfStripe,...S2N.turfFall,...S2N.turfHalf]),'stadiumNight.ts mirrors S2N');
  /* round3-R2: the corner guard relaxed (NIGHT-MERGE next step: stripes .52): a corner stripe keeps >= .15 of its colour, and a stripe always reads darker than the turf beside it */
- assert.ok(S2N.turfEdge*S2N.turfStripe>=.15,'a stripe at the corner keeps >= .15');assert.ok(S2N.turfStripe<=.6,'the stripes read against the turf');});
+ assert.ok(S2N.turfEdge*S2N.turfStripe>=.15,'a stripe at the corner keeps >= .15');assert.ok(S2N.turfStripe>=.8&&S2N.turfStripe<=1,'the stripes keep the day\'s sign (lighter than the turf: measured .64 flat, .52 inverted)');});
 
 // build every bowl piece the way mount.ts pieceGeometry() does (non-indexed, world placed) and mark it
 function geo(p){let g;

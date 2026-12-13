@@ -212,10 +212,14 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
   /* POLISH2 P2 (audit E1, VERIFY #3: "big blank grey slopes" from the rows): a 0.5 m band in the quarter's colour under the coping on
      both faces (3 cm proud; the ink dado at the trench foot is entrances.ts's skirting), the quarter = the stand the wall's rows belong to */
   {const pm=W(o,S[Math.floor(S.length/2)]),C=P.centre,ew=P.sides.find(x=>x.id==='east')!,ns=P.sides.find(x=>x.id==='north')!,dx=Math.abs(pm.x-C.x)-ew.inner,dz=Math.abs(pm.z-C.z)-ns.inner;
-   const qc=CONCOURSE_Q[dx>dz?(pm.x>C.x?'east':'west'):(pm.z>C.z?'south':'north')].paint,oi=o-e*.03,oo=ow+e*.03,bi:number[]=[],bo:number[]=[];
+   /* round3-R2 (owner's night picture 2a: the two wing walls of one tunnel did not match: two quarters' bands meeting at the corner): ONE band
+      colour a tunnel = its GATE's colour (the gate letter's quarter, as the ring's gate panels: concourse.ts 13), both walls the wall role,
+      and both walls the same night level (the indoor wall level: before, one wall took the stand rule and the other the indoor one) */
+   const gq=P.gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz),gl=gq?gq.id.slice(-1):'',
+    qc=gl&&(({a:'north',b:'east',c:'south',d:'west'} as Record<string,keyof typeof CONCOURSE_Q>)[gl])?CONCOURSE_Q[({a:'north',b:'east',c:'south',d:'west'} as Record<string,keyof typeof CONCOURSE_Q>)[gl]].paint:CONCOURSE_Q[dx>dz?(pm.x>C.x?'east':'west'):(pm.z>C.z?'south':'north')].paint,oi=o-e*.03,oo=ow+e*.03,bi:number[]=[],bo:number[]=[];
    for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1],ha=ht(a),hb=k+2===S.length?top:ht(b);face(bi,[V(oi,a,ha-.5),V(oi,b,hb-.5),V(oi,b,hb),V(oi,a,ha)],IN);face(bo,[V(oo,a,ha-.5),V(oo,b,hb-.5),V(oo,b,hb),V(oo,a,ha)],OUT);}
-   piece('wing-'+q.id+(e<0?'-l':'-r')+'-band',qc,[...bi,...bo]);}
-  piece('wing-'+q.id+(e<0?'-l':'-r'),TUN_WALL,w);if(wo.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE_D,pos:wo,id:'wing-'+q.id+(e<0?'-l':'-r')});/* merge-b: the trench face in the wall role; the face to the rows + the end keep CONCRETE_D (coplanar with the lintel's end) */piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
+   piece('wing-'+q.id+(e<0?'-l':'-r')+'-band',qc,[...bi,...bo],N_WALL);}
+  piece('wing-'+q.id+(e<0?'-l':'-r'),TUN_WALL,w,N_WALL);if(wo.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE_D,pos:wo,id:'wing-'+q.id+(e<0?'-l':'-r')});/* merge-b: the trench face in the wall role; the face to the rows + the end keep CONCRETE_D (coplanar with the lintel's end) */piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
  // the gate's name on the lintel, facing the pitch (on the chord's own normal: the lintel is ~10 deg off square)
  {const g=P.gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);if(g){const a=W(-half,sM(-half)),b=W(half,sM(half)),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);let nx=dz/l,nz=-dx/l;
   if(nx*TO_PITCH[0]+nz*TO_PITCH[2]<0){nx=-nx;nz=-nz;}const m=W(0,sM(0));labels.push({kind:'label',text:g.name,x:m.x+nx*.04,y:B+(ceil+top)/2,z:m.z+nz*.04,w:GATE_LABEL.w,h:GATE_LABEL.h,yaw:Math.atan2(nx,nz)});}}

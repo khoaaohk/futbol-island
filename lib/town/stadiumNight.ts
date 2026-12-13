@@ -52,7 +52,7 @@ function nightLightsGlsl(){
  *  (roofs that no longer exist). Mirrors lib/town/stadium2/night.ts S2N.turf* (that file is in the lazy chunk; this one is not).
  *  Switch OFF: not compiled (the shader source and cache key are byte-identical: tests/stadium2-night.cjs). The key is the same ON
  *  and OFF (the two never share a page; the switch-on bake matches materials by key). */
-export const S2_PITCH={mid:.72,edge:.34,stripe:.52,fall:[.45,1],half:[36,55]} as const;
+export const S2_PITCH={mid:.72,edge:.34,stripe:.90,fall:[.45,1],half:[36,55]} as const;
 /** N1: true when the turf's fill patch carries the graded pitch (mount.ts then gives the turf no flat emissive). */
 export const S2_PITCH_ON=STADIUM2;
 function s2PitchGlsl(fill:string,stripe:boolean){const [a,b]=S2_PITCH.half,[e0,e1]=S2_PITCH.fall;

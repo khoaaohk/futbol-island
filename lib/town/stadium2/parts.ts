@@ -43,9 +43,13 @@ export function s2BoardMarks(){const P=s2Params(),C=P.centre,out:{x:number;y:num
  // m wide, centred on the frame's dark back (stadiumWorld.ts, ink #1d2b33), 3 cm proud, facing away from the pitch (rotations: never
  // mirrored). Same label mesh (+4 triangles, 0 draws / textures; glows with the labels at night, night.ts S2N.label). mount.ts deals the
  // cells green, blue, green, yellow ... in list order: the backs go in at 0 and 2 so both are the green (lead) mark.
- const backs=s2ScreenBacks();out.splice(0,0,backs[0]);out.splice(2,0,backs[1]);
+ if(S2_SCREEN_BACK_ATLAS){const backs=s2ScreenBacks();out.splice(0,0,backs[0]);out.splice(2,0,backs[1]);}/* round3-R2: the backs' mark moved to pitchLogo.ts (the MLS GO art, no green box, 2.3 cm a texel) */
  return out;}
 /** night-n4: the logo on each screen's back (world): south first (faces +z), then north (faces -z). */
+/** round3-R2 (owner: "remove the green background behind the logo. also the logo is blurry"): false = the screen backs carry the MLS GO
+ *  art from pitchLogo.ts s2PitchLogoAndBacks (mount.ts calls it once: ROUND3-R2.md) instead of the 113 px atlas cell on its band ground.
+ *  Land together with that call (true = the old atlas mark). */
+export const S2_SCREEN_BACK_ATLAS:boolean=false;
 export const S2_SCREEN_LOGO=15;/* night-merge: x1.25 with the screen */
 /** round3-R2 (ROUND3-SPEC R2.6; R-03: half the mark hidden behind the rim parapet from the ground): the mark's LOWER edge stands at least
  *  this many m over the rim (its centre is raised until it does; same atlas cell, +0 triangles). The mark's aspect = its label cell
