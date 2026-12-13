@@ -221,7 +221,8 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
    piece('wing-'+q.id+(e<0?'-l':'-r')+'-band',qc,[...bi,...bo],N_WALL);
    /* round3-merge (owner picture 2 (a): "huge blank slabs"): on the trench face a cream dado line (1.0-1.1 m, the ring's rule) and the gate's
       name large where the wall is tallest (the label atlas' existing word: +2 triangles a wall, no new cell) */
-   const dd:number[]=[];for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1];if(Math.min(ht(a),k+2===S.length?top:ht(b))-.5<1.2)continue;/* under the band only */face(dd,[V(oi,a,1),V(oi,b,1),V(oi,b,1.1),V(oi,a,1.1)],IN);}piece('wing-'+q.id+(e<0?'-l':'-r')+'-dado',TRIM,dd,N_WALL);
+   /* ROUND4-Q1 item 3: the cream dado line here is entrances.ts's tunnel skirting (1.0-1.1 m, the full wall: sF..sB); this file's own copy
+      lay in its exact plane (both walls, all four trenches): deleted */
    if(gq){let sb=S[0],hb=0;for(let k=0;k+1<S.length;k++){const sm=(S[k]+S[k+1])/2,hm=Math.min(ht(S[k]),ht(S[k+1]));if(hm>hb){hb=hm;sb=sm;}}
     {const lw=Math.min(3.6,Math.abs(S[S.length-1]-S[0])-1),lh=lw*GATE_LABEL.h/GATE_LABEL.w,p0=W(o-e*.09,sb)/* 9 cm proud: clear of the band's plane (3 cm) */,sg=Math.sign(S[S.length-1]-S[0]);let hm=1e9;for(const f of [-.5,-.25,0,.25,.5])hm=Math.min(hm,ht(sb+sg*f*lw));/* the band's bottom over the label's whole width */
      const yc=Math.min(hm-.5-.08-lh/2,3.2);if(lw>1.5&&yc-lh/2>1.25)labels.push({kind:'label',text:gq.name,x:p0.x,y:B+yc,z:p0.z,w:lw,h:lh,yaw:Math.atan2(IN[0],IN[2])});}}}

@@ -44,7 +44,7 @@ ok('windows: the panes between are dim warm (never a black hole), the sills unde
  const C=PT.s2Parts({platform:true}).parts.filter(p=>p.id==='corner'&&p.night&&p.night[0]===S2N.window.dim);assert.ok(C.length>=4*2,'corner glazing dim '+C.length);});
 
 ok('spill: on a way in\'s axis (centre line within 1 m), warm, brightest at the door, 0 at the far end; on the walk or the trench floor',()=>{
- const sp=Q.filter(q=>q.kind==='spill');assert.equal(sp.length,6*4+4,'spill quads');
+ const sp=Q.filter(q=>q.kind==='spill');assert.equal(sp.length,6*3+4,'spill quads')/* ROUND4-Q1: a gate's apex is one quad (was two with a zero-area triangle each) */;
  const mouths=E.entranceMouths();
  for(const q of sp){assert.equal(q.flag,E.GLOW_WARM_FLAG);assert.ok(q.g&&Math.max(...q.g)>0&&Math.min(...q.g)===0,q.gate+' not a gradient');
   const cx=q.p.reduce((s,p)=>s+p[0],0)/4,cz=q.p.reduce((s,p)=>s+p[2],0)/4;
