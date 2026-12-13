@@ -74,6 +74,9 @@ ok('lazy (build): no first-load chunk of / , /play or /marketing carries globe c
   const t=fs.readFileSync(path.join(dir,f),'utf8');assert.ok(!/s2-globe-sphere|s2globe|data-s2globe-go|FUTBOL ISLAND  /.test(t),'globe code in '+f);}
  console.log('     first-load chunks checked: '+seen.size);});
 // ---- privacy ----
+ok('polish2-merge (owner: thinner player effects): arcs 4 cm held to ~1.5-2.6 px, <= 2 loops, small points, thin rare pings, capped night glow',()=>{
+ assert.ok(/w=clamp\(\.02,\.0009\*zv,\.0016\*zv\)/.test(GS),'arc width clamp');assert.ok(/loops:2\}/.test(GS),'two loops');assert.ok(/\.22\+\.5\*k/.test(GS),'point core half size');
+ assert.ok(/\.002\+\.008\*aW\.y/.test(GS)&&/\*16\.,2\./.test(GS),'pings rare + thin');assert.ok(/min\(boost,1\.5\)/.test(GS),'night additive capped on arcs');});
 ok('polish2-P3 where players come from: every arc flies to the island marker, pings in the points program, sample data only on a local host and marked',()=>{
  assert.ok(/I\.lon\*rad,I\.lat\*rad\);Q\.push\(s,side,kind,sd\)/.test(GS),'arcs end at GLOBE_ISLAND');assert.ok(/places\.length=Math\.min\(places\.length,299\)/.test(GS),'<= 299 places + the marker');
  assert.ok(/fract\(sin\(floor\(cyc\)/.test(GS),'pings by the time uniform');assert.ok(/if\(globeSampleAllowed\(location\.hostname\)\)/.test(GS),'sample gated');

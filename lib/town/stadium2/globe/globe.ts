@@ -34,7 +34,7 @@ export const GLOBE_ISLAND={lat:22,lon:-38} as const;
 const C={ocean:'#173a5a',land:'#56dc92',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
 const SEG={w:56,h:36,arc:32} as const;
 /** at most 24 arcs at once (the owner's cost limit): 20 between places + 4 high loops, all in ONE buffer */
-export const ARCS={pairs:20,loops:4} as const;
+export const ARCS={pairs:20,loops:2} as const;/* polish2-merge (owner: "effects for players way thinner"): 2 high loops (were 4) */
 
 export type GlobeMount=ReturnType<typeof mountGlobe>;
 /** when the stats were last asked for (this page): a remount within GLOBE_RANGE.refreshMs reuses them (one request per session) */
@@ -102,8 +102,8 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   const quad=(lon:number,lat:number,kind:number,sd:number,size:number,gain:number)=>{for(const [cx,cy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(lon*rad,lat*rad,0,0);Q.push(cx,cy,kind,sd);W.push(size,gain);}idx.push(v,v+1,v+2,v,v+2,v+3);v+=4;};
   /* the places: size + brightness by player count (aW), a twinkle and now and then a PING ripple (the shader picks which, by time and the
      count: GLOW_VS); polish2-P3: bigger, brighter (were .32 + .9k / .45 + .55k) */
-  for(const p of places){const k=Math.sqrt(p.n/max);quad(p.lon,p.lat,0,rnd(),.45+1.05*k,.6+.4*k);}
-  if(places.length)quad(GLOBE_ISLAND.lon,GLOBE_ISLAND.lat,3,.5,1.5,1);
+  for(const p of places){const k=Math.sqrt(p.n/max);quad(p.lon,p.lat,0,rnd(),.22+.5*k,.6+.4*k);/* polish2-merge: core half the size (was .45 + 1.05k) */}
+  if(places.length)quad(GLOBE_ISLAND.lon,GLOBE_ISLAND.lat,3,.5,.7,1);/* polish2-merge: a small marker (was 1.5) */
   /* the arcs: players coming TO the island. Origins spread round the sphere and weighted by count: the busiest place in each of 20
      longitude buckets of 18 degrees first, then the next busiest places anywhere; 4 high loops from the very busiest */
   if(places.length){const from:typeof places=[],used=new Set<number>();
@@ -216,7 +216,7 @@ void main(){
 #include <fog_fragment>
 }`;
 // points (kind 0: a sparkle quad on the surface, aQ.xy its corner) and arcs (kind 1: great circle lifted by aW.x, 2: a high loop):
-// ribbons built in view space so they stay ~3 px wide at any distance (polish2-P3: was ~1.5); a head runs along each arc with a fading trail
+// ribbons built in view space: 4 cm, held to ~1.5-2.6 px on screen (polish2-merge, owner: thinner; P3 had ~7 px); a head runs along each arc with a fading trail
 const GLOW_VS=`uniform float uR,uTime,uNight,uDusk;attribute vec4 aP;attribute vec4 aQ;attribute vec2 aW;
 varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
 vec3 dirOf(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),-cos(lat)*sin(lon));}
@@ -225,18 +225,18 @@ void main(){float kind=aQ.z,seed=aQ.w;vK=kind;vec3 a=dirOf(aP.x,aP.y);
  if(kind<.5||kind>2.5){float mk=step(2.5,kind),tw=.6+.4*sin(uTime*(2.2+seed*2.)+seed*40.);
   /* polish2-P3: a PING now and then (a ring that grows and fades): each place rolls once per ~4.5 s cycle, more often the more players
      (aW.y); the island's marker (kind 3) pulses all the time */
-  float cyc=uTime*.22+seed*17.,on=(1.-mk)*step(fract(sin(floor(cyc)*12.9898+seed*78.233)*43758.5453),.08+.3*aW.y),grow=1.+2.6*max(on,mk);
-  vec4 mv=modelViewMatrix*vec4(a*uR*1.012,1.);float sz=max(aW.x*(.8+.35*tw),(.006+.004*uNight)*-mv.z)*grow;
+  float cyc=uTime*.15+seed*17.,on=(1.-mk)*step(fract(sin(floor(cyc)*12.9898+seed*78.233)*43758.5453),.002+.008*aW.y),grow=1.+mix(2.,1.2,mk)*max(on,mk);
+  vec4 mv=modelViewMatrix*vec4(a*uR*1.012,1.);float sz=max(aW.x*(.8+.35*tw),(.003+.002*uNight)*-mv.z)*grow;
   mv.xy+=aQ.xy*sz;vC=aQ.xy*grow;vG=grow;vP=mk>.5?fract(uTime*.6):on>.5?fract(cyc):-1.;vA=aW.y*mix(tw,1.,mk);gl_Position=projectionMatrix*mv;return;}
  vec3 b=dirOf(aP.z,aP.w);float s=aQ.x;vec4 m0=modelViewMatrix*vec4(arcAt(a,b,s,aW.x),1.),m1=modelViewMatrix*vec4(arcAt(a,b,min(s+.02,1.),aW.x),1.),m2=modelViewMatrix*vec4(arcAt(a,b,max(s-.02,0.),aW.x),1.);
- vec2 dir=normalize(m1.xy-m2.xy+1e-5);float w=max(kind>1.5?.16:.12,.0044*-m0.z);m0.xy+=vec2(-dir.y,dir.x)*aQ.y*w;
- float h=fract(uTime*(kind>1.5?.07:.11)*(.7+.6*seed)+seed)*(kind>1.5?1.8:2.8)/* polish2-P3: staggered: ~8 of the 20 in the air at once */,L=kind>1.5?.45:.32;float tr=(s<=h&&s>=h-L)?pow((s-(h-L))/L,1.6):0.;
- vC=vec2(0.,aQ.y);vA=.1+.9*tr;vP=-1.;vG=1.;gl_Position=projectionMatrix*m0;}`;
+ vec2 dir=normalize(m1.xy-m2.xy+1e-5);float zv=-m0.z,w=clamp(.02,.0009*zv,.0016*zv);/* polish2-merge: hair-thin: 4 cm full width, held to ~1.5-2.6 px on screen (was max(.12 / .16 loop, .0044 z) half-width: 24-32 cm, ~7 px) */m0.xy+=vec2(-dir.y,dir.x)*aQ.y*w;
+ float h=fract(uTime*(kind>1.5?.07:.11)*(.7+.6*seed)+seed)*(kind>1.5?1.8:2.8)/* polish2-P3: staggered: ~8 of the 20 in the air at once */,L=kind>1.5?.45:.32;float tr=(s<=h&&s>=h-L)?pow((s-(h-L))/L,2.4):0.;
+ vC=vec2(0.,aQ.y);vA=.03+.97*tr;vP=-1.;vG=1.;gl_Position=projectionMatrix*m0;}`;
 const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop;uniform float uNight,uDusk;varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
 void main(){float boost=1.+2.2*uNight-.25*uDusk;
- if(vK<.5||vK>2.5){float r=length(vC);if(r>vG)discard;float d=r*r,core=exp(-d*7.)+.35*exp(-d*1.6)/* bright core + soft halo */,star=max(0.,1.-abs(vC.x)*7.)*max(0.,1.-abs(vC.y))+max(0.,1.-abs(vC.y)*7.)*max(0.,1.-abs(vC.x));
-  float ring=vP<0.?0.:exp(-pow((r-.9-vP*(vG-1.2))*5.,2.))*(1.-vP);
-  float a=clamp((core+.55*star)*vA+.9*ring,0.,1.);gl_FragColor=vec4((vK>2.5?uLoop:uPoint)*a*boost,a*(.35+.3*uNight));}
- else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.);vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*boost,a*(.55+.25*uNight));}
+ if(vK<.5||vK>2.5){float r=length(vC);if(r>vG)discard;float d=r*r,core=exp(-d*9.)+.1*exp(-d*4.)/* polish2-merge: bright core + a faint small halo (was .35 exp(-1.6 d)) */,star=max(0.,1.-abs(vC.x)*7.)*max(0.,1.-abs(vC.y))+max(0.,1.-abs(vC.y)*7.)*max(0.,1.-abs(vC.x));
+  float ring=vP<0.?0.:exp(-pow((r-.9-vP*(vG-1.2))*16.,2.))*(1.-vP)*.7;/* polish2-merge: a thin outline (was *5.) */
+  float a=clamp((core+.3*star)*vA+ring,0.,1.);gl_FragColor=vec4((vK>2.5?uLoop:uPoint)*a*boost,a*(.35+.3*uNight));}
+ else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.)*.75;vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*min(boost,1.5),a*.45);}/* polish2-merge: lower opacity (was .55 + .25 night), night additive capped (boost <= 1.5, was up to 3.2) */
 #include <colorspace_fragment>
 }`;

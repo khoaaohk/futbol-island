@@ -103,7 +103,7 @@ export function s2LandscapePlan():LandscapePlan{
  // the walk's outer edge is planted instead (low shrubs, below), so the planting is outside the walk all the way round
  // the ring of trees between the bowl and the terrace's edge (west strip x -387..-370, north z -175..-156, south z 49..63)
  const f=s2Footprint();
- for(let z=f.minZ+6;z<=f.maxZ-4;z+=19)tree(-378.5,z,1,'ring-west',Math.abs(z+100)<20?'pine':'broad');
+ for(let z=f.minZ+6;z<=f.maxZ-4;z+=19)if(!s2KeepClear(-378.5,z,.6))/* the old spot's keep-clear: no new tree by the West Gate */tree(-380.5/* polish2-merge: 2 m further out (was -378.5): the wall-walk camera passed through their crowns */,z,1,'ring-west',Math.abs(z+100)<20?'pine':'broad');
  for(let x=f.minX+12;x<=f.maxX-6;x+=19)tree(x,-165.8,1.05,'ring-north',(Math.round(x/15)%3===0)?'pine':'broad');
  for(let x=f.minX+14;x<=f.maxX-6;x+=24)tree(x,57.6/* stadium-ground2: 3 m off the perimeter walk's edge (z 54.6; was 55.6) */,.85,'ring-south');
  // groves at the open corners east of the bowl (few, larger trees; the builder drops any that miss the terrace or touch a collider)
@@ -161,7 +161,7 @@ const G=globePlace(),E=G.keep+6,ok=(x:number,z:number)=>onApron(x,z,-.3)&&z<F.mi
 /** polish2-P3: the north + west straights' groups (see s2LandscapePlan): the pair trees' offsets and scale, the hedge blocks (4.5 x 0.9 m,
  *  their near face 1.85 m outside the walk's edge band), the gaps between the ring row's trees that carry a hedge (index from the row's
  *  first tree), the north gap that keeps the sea view and a bench pair. */
-export const NW_GROUPS={pair:{dx:4.5,zN:-170,xW:-381,dz:6,s:.85},hedge:{len:4.5,depth:.9},hedgeN:-164.55,hedgeW:-378.85/* polish2-merge: 0.9 m further out: clear of the wall-walk camera's track (2 m outside the walk's outer edge + the block's half depth + 0.5) */,northHedgeGaps:[0,1,2,4,5,6] as readonly number[],benchGap:3,westHedgeGaps:[0,1,2,4,6,7] as readonly number[],
+export const NW_GROUPS={pair:{dx:4.5,zN:-170,xW:-383.5/* polish2-merge: with the ring row (was -381) */,dz:6,s:.85},hedge:{len:4.5,depth:.9},hedgeN:-164.55,hedgeW:-378.85/* polish2-merge: 0.9 m further out: clear of the wall-walk camera's track (2 m outside the walk's outer edge + the block's half depth + 0.5) */,northHedgeGaps:[0,1,2,4,5,6] as readonly number[],benchGap:3,westHedgeGaps:[0,1,2,4,6,7] as readonly number[],
  /** a walk-edge shrub on the north / west straight (not round a corner): the groups replace it */
  skipShrub:(p:{nx:number;nz:number})=>p.nz<-.999||p.nx<-.999} as const;
 
