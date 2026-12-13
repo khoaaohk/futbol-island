@@ -154,8 +154,8 @@ export function s2RoofPlanters(){const P=s2Params(),K=S2_ROOF_DRESS.planter,out:
  *  rooftop's rails live in layout.ts s2Decks (not this package's file); like the rim benches the planters are walk-through until that one
  *  line (`rails.push(...s2RoofPlanterRails())`) lands with the merge. */
 export function s2RoofPlanterRails(){const P=s2Params(),K=S2_ROOF_DRESS.planter,B=P.baseY,top=P.outer.top,R=P.decks.rail,band={floor:B+top-R.below,top:B+top+K.top},out:{x:number;z:number;w:number;d:number;id:string;floor:number;top:number}[]=[];
- for(const p of s2RoofPlanters()){if(!p.corner){const alongX=Math.abs(p.tx)>.5;out.push({x:p.x,z:p.z,w:alongX?K.len:.8,d:alongX?.8:K.len,id:'roof-planter',...band});continue;}
-  for(const o of [-.85,0,.85])out.push({x:p.x+p.tx*o,z:p.z+p.tz*o,w:.6,d:.6,id:'roof-planter',...band});}
+ for(const p of s2RoofPlanters()){if(!p.corner){const alongX=Math.abs(p.tx)>.5,G=.35;/* polish2-merge: the rail runs on 0.35 m to the outer parapet's rail (a 0.3 m walk pocket was left between them: stadium2-walk) */out.push({x:p.x-p.nx*G/2,z:p.z-p.nz*G/2,w:alongX?K.len:.8+G,d:alongX?.8+G:K.len,id:'roof-planter',...band});continue;}
+  for(const o of [-.85,0,.85])for(const g of [0,.55])out.push({x:p.x+p.tx*o-p.nx*g,z:p.z+p.tz*o-p.nz*g,w:.6,d:.6,id:'roof-planter',...band});/* polish2-merge: + a second row 0.55 m out (to the outer rim rail: no 0.2-0.6 m pocket) */}
  return out;}
 export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{far:boolean;c:string;pos:number[]}>(),top=P.baseY+P.outer.top,Dz=S2_ROOF_DRESS,INK='#244d49',BASE='#a2977f',WALLC='#d9d0bc',BRAND='#5fbf4e'/* the roundel's frame: brand green (a cream ring vanished on the pale deck) */;
  type V={x:number;y:number;z:number};
