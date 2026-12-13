@@ -5,9 +5,11 @@
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
-import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,FC_WALK,WALK_JOINT,LAND_C} from './landscape';
+import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY,KERB_STRIP} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 import {S2N,S2N_WARM,type S2Mark} from './night';
+/** = mount.ts S2_GROUND_EPS (a box this close to the datum is built without its bottom; mount.ts imports this file). */
+const S2_GROUND_EPS=.07;
 /** night-N2 (NIGHT-SPEC N2): the glazing's own night mark (the panes between the lit ones: dim warm, never a black hole; entrances.ts lays
  *  the lit clusters over them) and the sills under the two upper bands: a warm line (the light falling on the ledge under each lit row).
  *  The bowl's paint() writes `night` into uv (0 by day and at Sunset). */
@@ -20,6 +22,10 @@ export const DRESS_C={plinth:'#8d8474',pier:'#e8dfcd',glaze:'#3e5f73',glazeDark:
 export const DRESS_SILL={h:.25,proud:.18,headH:.12,headProud:.1,mullion:.14,mullionProud:.08} as const;
 /** polish2-P3 (audit A8: "GATE A" hard to read from the approach): the gate name over each corner gate, 1.3 x (was 9 x 1.125 m). */
 export const GATE_NAME={w:11.7,h:1.46} as const;
+/** ROUND4-Q3: the 5-a-side court's lines (the dress cream: white on the green, as a pitch's lines) and the foot of a piece standing on the
+ *  plaza (the paving lies 5 cm under the datum there: the court's goals and step seats start IN it). */
+export const COURT_LINE='#f4efe2';// ROUND4: move to palette.ts as courtLine
+const FOOT=-.06;
 export const DRESS_RHYTHM={bay:8,rib:6,pierW:1,pierProud:.35,cornerPier:6} as const;
 /** ROUND3-R3 (audit #6, R-17 / A-14: the train arrives at the WEST side and sees no stadium name): the WEST NAME BOARD over the West Gate,
  *  a cream box (`proud` m off the wall: in front of the piers) round a dark panel, between the upper glazing band (13.8) and the top band
@@ -34,10 +40,23 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  const box=(group:Group,b:WBox,c:string,far=false)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)parts.push({kind:'box',group,far,box:b,c,id:'dress'});};
  // a piece on the face of side s: proud p (from the wall line out), along a0..a1, local heights h0..h1; split at the concourse line so
  // the part above it hides with the side's tall mesh
+ /* ROUND4-Q3 (spec R3 / Q3-12: "a box that stands against a wall does not emit its hidden back face"): a piece on a wall is built as a
+    FIVE-sided box (its front, top, two ends and, off the ground, its underside): the face on the wall line was never seen and lay in the
+    wall's own plane (the offline scan's 14 + 9 + 8 + 9 coplanar pairs a side). -2 triangles a box; the bottom is left out at the ground
+    as mount.ts noBottom does for a box (S2_GROUND_EPS). Same vertex paint and flat normals as the box (mount.ts pieceGeometry). */
+ const wallBox=(group:Group,s:S2Side,d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false)=>{if(d1-d0<=1e-3||a1-a0<=1e-3||h1-h0<=1e-3)return;
+  const W=(d:number,a:number,h:number)=>{const p=s2World(s,d,a,h);return [p.x,P.baseY+h,p.z];},o0=s2World(s,d0,a0,h0),o1=s2World(s,d0+1,a0,h0),o2=s2World(s,d0,a0+1,h0);
+  const out=[o1.x-o0.x,0,o1.z-o0.z],al=[o2.x-o0.x,0,o2.z-o0.z],pos:number[]=[];
+  const q=(v:number[][],n:readonly number[])=>{const e1=[v[1][0]-v[0][0],v[1][1]-v[0][1],v[1][2]-v[0][2]],e2=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]],nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+   for(const i of (nn[0]*n[0]+nn[1]*n[1]+nn[2]*n[2]<0?[0,2,1,0,3,2]:[0,1,2,0,2,3]))pos.push(...v[i]);};
+  q([W(d1,a0,h0),W(d1,a1,h0),W(d1,a1,h1),W(d1,a0,h1)],out);// front
+  q([W(d0,a0,h1),W(d1,a0,h1),W(d1,a1,h1),W(d0,a1,h1)],[0,1,0]);// top
+  if(h0>S2_GROUND_EPS)q([W(d0,a0,h0),W(d0,a1,h0),W(d1,a1,h0),W(d1,a0,h0)],[0,-1,0]);// underside (off the ground only)
+  q([W(d0,a0,h0),W(d1,a0,h0),W(d1,a0,h1),W(d0,a0,h1)],[-al[0],0,-al[2]]);q([W(d0,a1,h0),W(d0,a1,h1),W(d1,a1,h1),W(d1,a1,h0)],al);// the two ends
+  parts.push({kind:'mesh',group,far,c,pos,id:'dress'} as Part);};
  const face=(s:S2Side,p0:number,p1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false)=>{const T='outer' as Group;
-  if(h1<=floor+1e-6)box('outer',worldBox(s,s.wall+p0,s.wall+p1,a0,a1,h0,h1),c,far);
-  else if(h0>=floor-1e-6)box(T,worldBox(s,s.wall+p0,s.wall+p1,a0,a1,h0,h1),c,far);
-  else{box('outer',worldBox(s,s.wall+p0,s.wall+p1,a0,a1,h0,floor),c,far);box(T,worldBox(s,s.wall+p0,s.wall+p1,a0,a1,floor,h1),c,far);}};
+  if(h1<=floor+1e-6||h0>=floor-1e-6)wallBox(h1<=floor+1e-6?'outer':T,s,s.wall+p0,s.wall+p1,a0,a1,h0,h1,c,far);
+  else{wallBox('outer',s,s.wall+p0,s.wall+p1,a0,a1,h0,floor,c,far);wallBox(T,s,s.wall+p0,s.wall+p1,a0,a1,floor,h1,c,far);}};
  /* stadium-shape (the roofs' and stand ends' triangles pay for the corners): a glazing band 5 cm proud shows only its face: ONE quad
     (2 triangles) at the proud line instead of a 12-triangle box */
  const pane=(s:S2Side,p:number,a0:number,a1:number,h0:number,h1:number,c:string)=>{const g:Group=h1<=floor+1e-6?'outer':s.id as Group,q=[[a0,h0],[a1,h0],[a1,h1],[a0,h1]].map(([a,h])=>s2World(s,s.wall+p,a,h));
@@ -67,8 +86,8 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   for(const p of s.passages){const T='outer' as Group,ph=p.h,cw=p.half+1.5,depth=east?5:3.5,cy=east?8.8:8.2;
    for(const sg of [-1,1]){face(s,0,.6,sg*(p.half+.25),sg*(p.half+1.15),0,ph+1.2,C.pier);face(s,.6,.66,sg*(p.half+.35),sg*(p.half+1.05),.9,ph+.8,s.accent,true);}
    face(s,0,.6,-p.half-1.15,p.half+1.15,ph+.2,ph+1.2,C.pier);
-   box(T,worldBox(s,s.wall,s.wall+depth,-cw,cw,cy,cy+.35),C.frame);
-   box(T,worldBox(s,s.wall,s.wall+depth,-cw+.1,cw-.1,cy-.05,cy),C.cream,true);// the canopy's light soffit (near only)
+   wallBox(T,s,s.wall,s.wall+depth,-cw,cw,cy,cy+.35,C.frame);
+   wallBox(T,s,s.wall,s.wall+depth,-cw+.1,cw-.1,cy-.05,cy,C.cream,true);// the canopy's light soffit (near only)
    box(T,worldBox(s,s.wall+depth-.12,s.wall+depth+.05,-cw-.03,cw+.03,cy-.25,cy+.45),C.cream);/* fix5: 3 cm past the canopy's ends (coplanar) */
    for(const sg of [-1,1]){const a=s2World(s,s.wall,sg*(cw-.6),cy+3),b=s2World(s,s.wall+depth-.2,sg*(cw-.6),cy+.35);
     parts.push({kind:'beam',group:T,far:true,a:[a.x,a.y,a.z],b:[b.x,b.y,b.z],t:.14,c:C.frame});}}
@@ -88,10 +107,10 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  // 9. THE SIGN PANEL: a cream picture frame round the fascia's dark frame and a ledge under it (the sign's art itself is the old gate sign)
  {const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
   for(const [a0,a1,h0,h1] of [[-hw-b,hw+b,cy+hh,cy+hh+b],[-hw-b,hw+b,cy-hh-b,cy-hh],[-hw-b,-hw,cy-hh,cy+hh],[hw,hw+b,cy-hh,cy+hh]] as const)
-   box(T,worldBox(s,s.wall,s.wall+.22,a0,a1,h0,h1),C.cream);
-  box(T,worldBox(s,s.wall,s.wall+.7,-hw-b-.3,hw+b+.3,signLo+.1,signLo+.42),C.frame);
+   wallBox(T,s,s.wall,s.wall+.22,a0,a1,h0,h1,C.cream);
+  wallBox(T,s,s.wall,s.wall+.7,-hw-b-.3,hw+b+.3,signLo+.1,signLo+.42,C.frame);
   // stadium-fix2 (VERIFY-DEC11 #7): the ledge read as floating: three corbels (wall to the ledge's outer edge) carry it
-  for(const a of [-hw+1.5,0,hw-1.5])box(T,worldBox(s,s.wall,s.wall+.62,a-.18,a+.18,signLo-1.1,signLo+.1),C.frame);}
+  for(const a of [-hw+1.5,0,hw-1.5])wallBox(T,s,s.wall,s.wall+.62,a-.18,a+.18,signLo-1.1,signLo+.1,C.frame);}
  // 10. stadium-fix2 (VERIFY-DEC11 #5 / #2): every side's GROUND CONCOURSE (behind the lower tier, under the slab) gets a paved floor (it
  //     was the island's grass), and each STAND END a clean end wall in the facade's stone with the coping: four steps along the rake instead
  //     of the 30 raw row teeth, open 3.6 m high over the concourse (the walkers' way round); the OPEN CORNERS between the stands are paved
@@ -150,25 +169,36 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  // 13. ROUND3-R3 THE 5-A-SIDE COURT (landscape.ts S2_COURT; audit #5 "the south half is an empty slab"): flat paint on the paving (the joint
  //     level, its lines 12 mm over it), two goals (3 bars each), two rows of step seats behind the west goal (their collider: landscapeBuild)
  {const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
-  const yF=P.baseY+PLAZA_JOINT.y,yL=yF+.02/* ROUND3-R3 stack: 20 mm over the court's paint */,h=K.line/2,X0=K.x-K.w/2,X1=K.x+K.w/2,Z0=K.z-K.d/2,Z1=K.z+K.d/2,LC=LAND_C.gateWalk;
+  /* ROUND4-Q3 (audit #12, EL-01 / TD-plaza-4: "no visible outline: the lines lie half on the paving in a paving colour"): every line
+     wholly INSIDE the green (its outer edge on the green's edge) in the line cream (COURT_LINE), and a BORDER course (K.border m, the walk
+     edge's stone, the edge band's level) round the green: the plaza's joints end on its outer line (landscape.ts s2PlazaJoints) */
+  const yF=P.baseY+PLAZA_JOINT.y,yL=yF+.02/* ROUND3-R3 stack: 20 mm over the court's paint */,L=K.line,h=L/2,X0=K.x-K.w/2,X1=K.x+K.w/2,Z0=K.z-K.d/2,Z1=K.z+K.d/2,LC=COURT_LINE,b=K.border,yB=P.baseY+LAND_Y.edge;
   flat(X0,X1,Z0,Z1,yF,LAND_C.pitGrass);
-  flat(X0-h,X1+h,Z0-h,Z0+h,yL,LC);flat(X0-h,X1+h,Z1-h,Z1+h,yL,LC);flat(X0-h,X0+h,Z0+h,Z1-h,yL,LC);flat(X1-h,X1+h,Z0+h,Z1-h,yL,LC);// touch + goal lines
-  flat(K.x-h,K.x+h,Z0+h,Z1-h,yL,LC);// halfway line
-  for(const sg of [-1,1]){const g=sg<0?X0:X1,f=g-sg*K.box.d,bz=K.box.w/2;// the penalty box: its front line and two sides
+  flat(X0-b,X1+b,Z0-b,Z0,yB,LAND_C.walkEdge);flat(X0-b,X1+b,Z1,Z1+b,yB,LAND_C.walkEdge);flat(X0-b,X0,Z0,Z1,yB,LAND_C.walkEdge);flat(X1,X1+b,Z0,Z1,yB,LAND_C.walkEdge);// the border course
+  flat(X0,X1,Z0,Z0+L,yL,LC);flat(X0,X1,Z1-L,Z1,yL,LC);flat(X0,X0+L,Z0+L,Z1-L,yL,LC);flat(X1-L,X1,Z0+L,Z1-L,yL,LC);// touch + goal lines
+  flat(K.x-h,K.x+h,Z0+L,Z1-L,yL,LC);// halfway line (its ends on the touchlines)
+  for(const sg of [-1,1]){const g=sg<0?X0+L:X1-L,f=(sg<0?X0:X1)-sg*K.box.d,bz=K.box.w/2;// the penalty box: its front line and two sides (from the goal line's inner edge)
    flat(f-h,f+h,K.z-bz-h,K.z+bz+h,yL,LC);for(const zz of [K.z-bz,K.z+bz])flat(Math.min(g,f),Math.max(g,f),zz-h,zz+h,yL,LC);
    // the goal: two posts and the bar (white), on the goal line
-   const G=K.goal,t=.12;for(const zz of [K.z-G.w/2,K.z+G.w/2])parts.push({kind:'obox',group:'outer',far:false,x:g+sg*t/2,z:zz,yaw:0,w:t,d:t,y0:P.baseY,y1:P.baseY+G.h,c:C.cream,id:'dress'});
-   parts.push({kind:'obox',group:'outer',far:false,x:g+sg*t/2,z:K.z,yaw:0,w:t,d:G.w+t,y0:P.baseY+G.h-t,y1:P.baseY+G.h,c:C.cream,id:'dress'});}
-  {const n=12,r0=K.circleR-h,r1=K.circleR+h,pos:number[]=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2,p=(r:number,t:number)=>[K.x+Math.cos(t)*r,yL,K.z+Math.sin(t)*r];
-    const A=p(r0,a),B=p(r1,a),C2=p(r1,b),D=p(r0,b);pos.push(...A,...C2,...B,...A,...D,...C2);}parts.push({kind:'mesh',group:'outer',far:false,c:LC,id:'dress',pos});}// centre circle (12 segments)
+   const G=K.goal,t=.12,gl=sg<0?X0:X1;for(const zz of [K.z-G.w/2,K.z+G.w/2])parts.push({kind:'obox',group:'outer',far:false,x:gl+sg*t/2,z:zz,yaw:0,w:t,d:t,y0:P.baseY+FOOT,y1:P.baseY+G.h,c:C.cream,id:'dress'});/* ROUND4-Q3 (T5): the posts stand IN the paving (it lies 5 cm under the datum) */
+   parts.push({kind:'obox',group:'outer',far:false,x:gl+sg*t/2,z:K.z,yaw:0,w:t,d:G.w+t,y0:P.baseY+G.h-t,y1:P.baseY+G.h,c:C.cream,id:'dress'});}
+  {const n=K.circleSides,r0=K.circleR-h,r1=K.circleR+h,pos:number[]=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2,p=(r:number,t:number)=>[K.x+Math.cos(t)*r,yL,K.z+Math.sin(t)*r];
+    const A=p(r0,a),B=p(r1,a),C2=p(r1,b),D=p(r0,b);pos.push(...A,...C2,...B,...A,...D,...C2);}parts.push({kind:'mesh',group:'outer',far:false,c:LC,id:'dress',pos});}// centre circle (ROUND4-Q3: 24 segments, was 12)
   const S=K.seats,xm=S.x1-S.row;// two rows: the front (court side) one step, the back one two
-  box('outer',{x:(xm+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-xm,d:S.z1-S.z0,y0:P.baseY,y1:P.baseY+S.rise},LAND_C.kerb);
-  box('outer',{x:(S.x0+xm)/2,z:(S.z0+S.z1)/2,w:xm-S.x0,d:S.z1-S.z0,y0:P.baseY,y1:P.baseY+2*S.rise},LAND_C.kerb);}
+  box('outer',{x:(xm+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-xm,d:S.z1-S.z0,y0:P.baseY+FOOT,y1:P.baseY+S.rise},LAND_C.kerb);
+  box('outer',{x:(S.x0+xm)/2,z:(S.z0+S.z1)/2,w:xm-S.x0,d:S.z1-S.z0,y0:P.baseY+FOOT,y1:P.baseY+2*S.rise},LAND_C.kerb);}
  // 14. ROUND3-R3 THE CENTRAL WALK'S JOINTS (A-02-phone: "a blank tan slab"): two long joints 5 m apart on its axis, a cross joint half way
  //     between each pair of the baked 6 m bands (a 3 m rhythm), a 0.7 m border course inside each edge strip (the edge tone)
  {const W=FC_WALK,J=WALK_JOINT,y=P.baseY+J.y,h=J.w/2,cz=(W.minZ+W.maxZ)/2,c=LAND_C.walkEdge,q=(x0:number,x1:number,z0:number,z1:number)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
-  for(const dz of J.lines)q(W.minX,W.maxX,cz+dz-h,cz+dz+h);q(W.minX,W.maxX,W.minZ+.3,W.minZ+.3+J.border);q(W.minX,W.maxX,W.maxZ-.3-J.border,W.maxZ-.3);
-  for(let x=W.minX+3;x<W.maxX-1;x+=6)q(x-h,x+h,W.minZ+.3+J.border,W.maxZ-.3-J.border);}
+  /* ROUND4-Q3 (audit #9: the cross joints read as dashes): the long joints and border courses end on the stadium plaza's band (x walkEnd);
+     every cross joint runs from one border course's inner edge to the other's (touching both) */
+  const xe=S2_INLAY.walkEnd;for(const dz of J.lines)q(W.minX,xe,cz+dz-h,cz+dz+h);q(W.minX,xe,W.minZ+.3,W.minZ+.3+J.border);q(W.minX,xe,W.maxZ-.3-J.border,W.maxZ-.3);
+  for(let x=W.minX+3;x<xe-1;x+=6)q(x-h,x+h,W.minZ+.3+J.border,W.maxZ-.3-J.border);}
+ // 14b. ROUND4-Q3 (audit EL-05): the STADIUM PLAZA's band (S2_INLAY): along its west edge (the central walk ends on it) and its two ends
+ //      on the forecourt side, out to the kerb strip's outer line; 5 mm over the datum (>= 15 mm over the plaza's paving, 35 mm over the joints)
+ {const I=S2_INLAY,b=I.band,y=P.baseY+.005,xk=-205+72.5-KERB_STRIP.o0/* the kerb line (landscape.ts kerbLine: x -132.5) + the strip's outer edge */,
+   q=(x0:number,x1:number,z0:number,z1:number)=>parts.push({kind:'mesh',group:'outer',far:false,c:LAND_C.walkEdge,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
+  q(I.minX-b,I.minX,I.minZ-b,I.maxZ+b);q(I.minX,xk,I.minZ-b,I.minZ);q(I.minX,xk,I.maxZ,I.maxZ+b);}
  // 15. ROUND3-R3 THE WEST NAME BOARD (WEST_BOARD; the sign quad itself is the fascia's: mount.ts, see ROUND3-R3.md)
  {const s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD;face(s,0,B.proud,-B.a,B.a,B.h0,B.h1,C.cream);
   const Q=B.panel,q=[[-Q.a,Q.h0],[Q.a,Q.h0],[Q.a,Q.h1],[-Q.a,Q.h1]].map(([a,hh])=>s2World(s,s.wall+Q.proud,a,hh)),o=s2World(s,s.wall+Q.proud+1,0,Q.h0),m=s2World(s,s.wall+Q.proud,0,Q.h0);

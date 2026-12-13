@@ -134,7 +134,7 @@ type ParkTrail={id:string;curve:readonly (readonly [number,number])[];from:strin
 /** The park trails with the switch on (applied in place, same order as the inline version): the south-west trail from the moved apron's
  *  south edge, the west trail to the new station stair (S2_WEST_TRAIL), the shuttle's footpaths (north-east, south-east, the pond spur;
  *  stadium2/shuttleLine.ts), the apron -> pond-stair walk and the footpath back to the beach (after the pond stair). */
-export function s2ParkTrails(t:ParkTrail[],A:{z:number;d:number},L:typeof import('./stadium2/shuttleFirst')){const {SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR}=L;const by=(id:string)=>t.find(q=>q.id===id)!,e=A.z+A.d/2-2;
+export function s2ParkTrails(t:ParkTrail[],A:{z:number;d:number},L:typeof import('./stadium2/shuttleFirst')){const {SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR}=L;const by=(id:string)=>t.find(q=>q.id===id)!,e=A.z+A.d/2-.8/* ROUND4-Q3: under the south landing (landscape.ts S2_SOUTH_LANDING), clear of the plaza joint at z 36.5 (was -2: its ribbon ran under that joint, 14 mm) */;
  /* merge-a (stadium-ground2): 'north' + 'south-west' leave from Gate A's / Gate B's apron (S2_GATE_TRAILS); the west trail is dropped (the
   * West Gate apron, stadium2/perimeterWalk.ts, is that link now; S2_WEST_TRAIL ran under the pitch); the 'pond-stair' walk is not laid
   * (stadium-ground, owner: "remove this path, it looks broken"): its slot takes the apron -> stair walk + the footpath to the beach. */

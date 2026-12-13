@@ -52,6 +52,23 @@ const f3=n=>n.toFixed(3);
    if(Math.hypot(bark.fx-t.x,bark.fz-t.z)>.08)bad.push(`${t.zone} (${t.x},${t.z}) trunk foot off its pit's centre by ${Math.hypot(bark.fx-t.x,bark.fz-t.z).toFixed(2)}`);/* the foot, not the box: a forked crown leans */
    if(LS.s2KeepClear(t.x,t.z,.2*t.s))bad.push('tree in a walk line '+t.x+','+t.z);}
   console.log('     '+n+' trees '+JSON.stringify(zones));assert.ok(n>=30,'trees '+n);assert.deepEqual(bad,[]);assert.ok(LB.TREE_FOOT.pave<LS.LAND_Y.pit&&LB.TREE_FOOT.grass<LS.LAND_Y.grassPit);});
+ /* ROUND4-Q3 T5 (spec R6: "every ground object: base within 3 cm of the surface under it, whole footprint on ONE surface kind, >= 0.3 m clear
+    of an edge, none in a walk route"): the land's lamps, benches, planters and hedges (landscape.ts plan), the court's goals + step seats
+    (dress.ts 13.), read against the surface they stand on (the plaza's apron paving 5 cm under the datum, the perimeter walk, the lawn). */
+ await ok('T5: the land\'s lamps, benches, planters, hedges and the court\'s goals + step seats stand on their surface (<= 3 cm over it), on one surface kind, clear of edges and walk lines',()=>{
+  const plan=LS.s2LandscapePlan(),WP=on.L('lib/town/westParkLayout.ts'),PW=on.L('lib/town/stadium2/perimeterWalk.ts'),DR=on.L('lib/town/stadium2/dress.ts');
+  const kind=(x,z)=>PW.onS2Walk(x,z)?'walk':LS.onS2Inlay(x,z)?'inlay':(WP.onApron(x,z,0)&&x>-205)?'apron':'lawn',surf={walk:-.005,inlay:-.018,apron:-.05,lawn:-.112};
+  const items=[...plan.lamps.map(p=>({...p,k:'lamp',r:.5})),...plan.benches.map(p=>({...p,k:'bench',r:1.1})),...plan.planters.map(p=>({...p,k:'planter',r:.9})),...plan.hedges.map(h=>({...h,k:'hedge',r:Math.max(h.w,h.d)/2}))];
+  const bad=[];let n=0;
+  for(const it of items){const fs=feetOn.filter(f=>!f.flat&&f.h>.25&&Math.hypot(f.fx-it.x,f.fz-it.z)<it.r+.3&&f.minY<E.groundLift(it.x,it.z)+.5);if(!fs.length)continue;n++;
+   const k=kind(it.x,it.z),ks=new Set([[1,1],[1,-1],[-1,1],[-1,-1]].map(([a,b])=>kind(it.x+a*(it.r+.3),it.z+b*(it.r+.3))));
+   const foot=Math.min(...fs.map(f=>f.dmin)),s=surf[k];
+   if(foot>s+.03)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) on ${k}: its foot ${(foot-s).toFixed(3)} over the surface`);
+   if(foot<s-.2)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) on ${k}: sunk ${(s-foot).toFixed(3)}`);
+   if(ks.size>1)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) straddles ${[...ks].join('/')}`);}
+  const K=LS.S2_COURT,parts=DR.s2Dress().parts.filter(p=>(p.kind==='obox'||p.kind==='box')&&LS.inS2Court(p.kind==='box'?p.box.x:p.x,p.kind==='box'?p.box.z:p.z,.5));
+  for(const p of parts){const y0=p.kind==='box'?p.box.y0:p.y0,x=p.kind==='box'?p.box.x:p.x,z=p.kind==='box'?p.box.z:p.z;if(y0>4.2+.5)continue;n++;const s=E.groundLift(x,z)+surf.apron;if(y0>s+.03)bad.push(`court piece (${x.toFixed(1)},${z.toFixed(1)}) foot ${(y0-s).toFixed(3)} over the paving`);}
+  console.log(`     ${n} ground objects checked`);assert.ok(n>=20,'objects '+n);assert.ok(bad.length===0,bad.length+': '+JSON.stringify(bad.slice(0,20)));});
  await ok('west shore: the switch-on shore field\'s swash strip follows the new coast within 4 m along its whole length; none inland',()=>{
   const {shoreRaster}=require(path.join(base,'scripts/bake-town.cjs')),IS=on.L('lib/graphics/islandShore.ts'),SH=on.L('lib/town/shoreline.ts');
   const r=shoreRaster({load:on.L,scene:on.scene});let field=null;IS.runShoreSync(IS.shoreStepsFromPlanes(r.planes,(f)=>{field=f;}));assert.ok(field&&field.tiles.length,'no field');

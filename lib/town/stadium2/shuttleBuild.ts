@@ -28,18 +28,27 @@ export type ShuttleStats={triangles:number;meshes:number;colliders:number;surfac
 const C={rail:'#5d6166',railTop:'#a7abae',sleeper:'#6f5843',ballast:'#9a948a',platform:'#d3cbbb',platformSide:'#a8a091',edge:'#f2c230',timber:'#5e4630',
  roof:'#566270',asphalt:'#737c75'/* the island's carriageway (coralCayWorld / the main island's streets) */,inlay:'#666e68',pane:'#a9c9d2',bench:'#b48a5e',crossDeck:'#55524d',bed:'#b8ab93',groove:'#3a3835',board:'#244d49',ink:'#fff0cf',white:'#f4f1e6',red:'#d6453d',cap:'#2c2a28',hedge:'#5d8a4f',green:'#2f9a5a'} as const;
 /** stadium-shuttle2: the road off the plaza (over the ground), the paint's lift over the surface, the centre line's dash rhythm (m). */
-const ROAD_Y=.04,MARK=.006,DASH=6;
+const ROAD_Y=.04,MARK=.028/* ROUND4-Q3 (spec R2 / Q3-8: road paint >= 15 mm over the asphalt everywhere: the 5 m asphalt rows are non-planar over the ground's cross-fall by up to 10 mm (T2 measure); was 6 mm) */,DASH=6;
 /** stadium-fix8 (owner Dec 11: "tracks are incomplete": across the whole plaza he saw only paving). The plaza's paving is NOT at the
  *  designed -0.0375: elevationDrape.ts lays every flat sheet DRAPE_UP (2 cm) higher, so its top is ground -0.0175; the old inlay at
  *  -0.03 and the rail heads at -0.018 lay UNDER / in it and never drew. Now the trackbed inlay is 1.2 cm over the draped paving and
  *  the rail heads 1.2 cm over the inlay (2.4 cm over the paving: flush to the eye, no collider, no walk surface, so no bump for walkers,
  *  bikes or scooters). The drape's 4 m cells follow the ground within 1.5 cm (westPark.ts): the margin covers that. Pinned by
  *  tests/stadium2-shuttle-rails.cjs (ray-cast over the paving every 2 m). */
-const PAVE_TOP=-.0175,INLAY=PAVE_TOP+.012;
+const PAVE_TOP=-.0175,INLAY=PAVE_TOP+.018/* ROUND4-Q3 (T2: the inlay drew 12 mm over the plaza's paving: >= 15 mm) */;
 /** Rows: at most this long outside the plaza (6 m: a 7.5 mm chord on the ~600 m curve; was 4 m: the saving pays for the street
  *  running's rails, grooves and edge lines under the 4,000-triangle cap). The rails ramp from flush to their full height over RAMP m
  *  outside each plaza edge, so they run on unbroken (no 0.33 m step). */
 const ROW_OUT=5,ROW_IN=4,RAMP=4;
+/** ROUND4-Q3: the bus bays' long lines (m off the lane's centre). */
+export const BAY={i:1.06,o:1.18} as const;
+/** ROUND4-Q3 (spec R5): mesh paving registers as a hard 'paving' area, not a 'path' (the lawn's path wear + lips: landscapeBuild S2_PAVING_KIND). */
+const PAVING='paving';
+/** ROUND4-Q3 (audit #10, EL-09: "the West station stair ends on grass, 2 m from a 0.6 m platform wall"; owner decision: a RAMP, rides must
+ *  pass): a paved ramp in the platform's paving from the stair's foot apron (westTerrain.ts: x0, 6 cm over the ground) up to the platform's
+ *  back edge (x1, the platform top `top`), `w` m wide on the stair's axis z; walked as `steps` flat strips (each rise <= 0.1 m: a ride's 0.35
+ *  m step rule passes every one), collider-free. */
+export const WEST_RAMP={x0:-393.85,x1:-397.65,z:-42,w:4.5,top:.55,lift:.076/* 16 mm over the stair's foot apron (6 cm over the ground) where they meet */,steps:6} as const;
 /** One 50 m batch cell column for the whole line (x -150..-100): see the header. */
 export const shuttleCell=(z:number)=>'-3:'+Math.floor(z/50);
 
@@ -86,6 +95,9 @@ function build(t:ShuttleTools):ShuttleStats{
  const collideO=(x:number,z:number,tx:number,tz:number,hu:number,hv:number,kind:string)=>collide({x,z,w:2*(Math.abs(tx)*hu+Math.abs(tz)*hv),d:2*(Math.abs(tz)*hu+Math.abs(tx)*hv)},kind);
  const surface=(x:number,z:number,w:number,d:number,height:number)=>{walkSurfaces.push({x,z,w,d,height});st.surfaces++;};
  const off=(s:number,v:number,y:number)=>{const p=shuttleAt(s);const x=p.x+p.tz*v,z=p.z-p.tx*v;return [x,g(x,z)+y,z];};
+ /** ROUND4-Q3 (T2): a road marking's point ON the asphalt's own plane (the road's quads run from its centre line to each edge, so a mark
+  *  follows that straight cross-section, not the ground under its own vertex: up to 5 cm apart on the off-plaza cross-fall) */
+ const offA=(s:number,v:number,y:number)=>{const a=off(s,0,y),b=off(s,(v<0?-1:1)*SHUTTLE_ROAD.half,y),k=Math.abs(v)/SHUTTLE_ROAD.half;return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];};
  const inPlaza=(s:number)=>s>SHUTTLE_PLAZA_S.s0&&s<SHUTTLE_PLAZA_S.s1,inXing=(s:number)=>s>=SHUTTLE_XING.s0&&s<=SHUTTLE_XING.s1;
  // stadium-fix8: row breaks at the plaza's edges, the crossing's edges and the ramps' ends, so no row straddles a change of section
  const P0=SHUTTLE_PLAZA_S.s0,P1=SHUTTLE_PLAZA_S.s1,breaks=[0,P0-RAMP,P0,SHUTTLE_XING.s0,SHUTTLE_XING.s1,P1,P1+RAMP,S.length].sort((a,b)=>a-b),rowsS:[number,number][]=[];
@@ -99,29 +111,36 @@ function build(t:ShuttleTools):ShuttleStats{
  const R=SHUTTLE_ROAD,top=(k:number)=>mix(INLAY,ROAD_Y,k);
  for(const [s0,s1] of rowsS){const sm=(s0+s1)/2,z=shuttleAt(sm).z,under=[shuttleAt(sm).x,g(shuttleAt(sm).x,z)-1,z],k0=lift(s0),k1=lift(s1),y0=top(k0),y1=top(k1),plaza=inPlaza(sm);
   const paint=plaza?C.inlay:C.asphalt;for(const [a,c] of [[-R.half,0],[0,R.half]] as const)soup(paint,z).quad(off(s0,a,y0),off(s1,a,y1),off(s1,c,y1),off(s0,c,y0),under);
-  for(const e of [-1,1]){const a=e*(R.half-.25),c=e*(R.half-.1);soup(C.white,z).quad(off(s0,a,y0+MARK),off(s1,a,y1+MARK),off(s1,c,y1+MARK),off(s0,c,y0+MARK),under);}
+  for(const e of [-1,1]){const a=e*(R.half-.25),c=e*(R.half-.1);soup(C.white,z).quad(offA(s0,a,y0+MARK),offA(s1,a,y1+MARK),offA(s1,c,y1+MARK),offA(s0,c,y0+MARK),under);}
   {const c=[off(s0,-R.half,0),off(s0,R.half,0),off(s1,-R.half,0),off(s1,R.half,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
    /* merge-a (shuttle2 defect 4: grass tufts through the road near Kick-about Sands): the road's paved footprint, one rect per row, so the
       island's ground decals (groundDecalSites.ts: tufts, pebbles, flowers skip surfaceAreas) keep off the asphalt */
-   t.surfaceAreas.push({kind:'path',x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}
+   t.surfaceAreas.push({kind:PAVING,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}
   if(!inXing(sm))for(let d=Math.ceil(s0/DASH)*DASH;d<s1;d+=DASH){const da=d,db=Math.min(s1,d+DASH/2);if(db-da<.2)continue;const ya=top(lift(da)),yb=top(lift(db));
-   soup(C.white,z).quad(off(da,-.06,ya+MARK),off(db,-.06,yb+MARK),off(db,.06,yb+MARK),off(da,.06,ya+MARK),under);}}
+   /* ROUND4-Q3 (T2): a dash's corners on the row's own asphalt (interpolated between the row's two cross-sections), not the ground at the dash */
+   const on=(d:number,v:number)=>{const t2=(d-s0)/(s1-s0||1),p=offA(s0,v,y0+MARK),q=offA(s1,v,y1+MARK);return [p[0]+(q[0]-p[0])*t2,p[1]+(q[1]-p[1])*t2,p[2]+(q[2]-p[2])*t2];};void ya;void yb;
+   soup(C.white,z).quad(on(da,-.06),on(db,-.06),on(db,.06),on(da,.06),under);}}
  // the lane arrows (one per lane at each plaza edge, pointing the way that lane runs: keep right like the island's traffic)
  for(const [sa,dir,v] of [[P0+6,1,-R.lane],[P1-6,-1,R.lane],[P1-14,1,-R.lane],[P0+14,-1,R.lane]] as const){const p=shuttleAt(sa),z=p.z,y=INLAY+MARK,o=soup(C.white,z),u=[p.x,g(p.x,z)-1,z];
   o.quad(off(sa-dir*1.6,v-.12,y),off(sa+dir*.4,v-.12,y),off(sa+dir*.4,v+.12,y),off(sa-dir*1.6,v+.12,y),u);o.quad(off(sa+dir*.4,v-.55,y),off(sa+dir*1.3,v,y),off(sa+dir*1.3,v,y),off(sa+dir*.4,v+.55,y),u);}
  // the ZEBRA crossing on the plaza's entrance axis (z -61.5..-45.5): white bars across the road, one a metre
  {const sa=SHUTTLE_XING.s0,sb=SHUTTLE_XING.s1;for(let d=sa+.25;d+.5<=sb;d+=1){const p=shuttleAt(d),o=soup(C.white,p.z);o.quad(off(d,-R.half+.3,INLAY+MARK),off(d+.5,-R.half+.3,INLAY+MARK),off(d+.5,R.half-.3,INLAY+MARK),off(d,R.half-.3,INLAY+MARK),[p.x,g(p.x,p.z)-1,p.z]);}
-  t.surfaceAreas.push({kind:'path',x:shuttleAt((sa+sb)/2).x,z:shuttleAt((sa+sb)/2).z,w:2*R.half,d:SHUTTLE_XING.width});}
+  t.surfaceAreas.push({kind:PAVING,x:shuttleAt((sa+sb)/2).x,z:shuttleAt((sa+sb)/2).z,w:2*R.half,d:SHUTTLE_XING.width});}
  // the stop boxes on the road (yellow, the lane's bay): every stop's west (southbound) lane; the Stadium's east (northbound) lane too
- for(const stp of SHUTTLE_STOPS)for(const v of stp.id==='stadium'?[-R.lane,R.lane]:[-R.lane]){const a=stp.sMid-SHUTTLE_PLATFORM.len/2,b=stp.sMid+SHUTTLE_PLATFORM.len/2,y=top(lift(stp.sMid))+MARK,p=shuttleAt(stp.sMid),o=soup(C.edge,p.z),u=[p.x,g(p.x,p.z)-1,p.z];
-  for(const e of [-1,1])o.quad(off(a,v+e*1.2,y),off(b,v+e*1.2,y),off(b,v+e*1.32,y),off(a,v+e*1.32,y),u);for(const d of [a,b-.12])o.quad(off(d,v-1.2,y),off(d+.12,v-1.2,y),off(d+.12,v+1.2,y),off(d,v+1.2,y),u);}
+ for(const stp of SHUTTLE_STOPS)for(const v of stp.id==='stadium'?[-R.lane,R.lane]:[-R.lane]){const a=stp.sMid-SHUTTLE_PLATFORM.len/2,b=stp.sMid+SHUTTLE_PLATFORM.len/2,y=top(lift(stp.sMid))+MARK+.012/* ROUND4-Q3: one height over a 4 m ramp row (the Stadium stop's ends lie on the plaza's ramps) */,p=shuttleAt(stp.sMid),o=soup(C.edge,p.z),u=[p.x,g(p.x,p.z)-1,p.z];
+  /* ROUND4-Q3 (audit: "the yellow box's outer line lies exactly on the white road edge line"): the long lines inside the lane (v +-1.06..1.18,
+     7 cm clear of the edge line), the end bars between them */
+  /* ROUND4-Q3 (T2: a 12 m bay line hung up to 5 cm under the road between its ends): cut at the road's own row breaks, each piece on the asphalt's plane */
+  const yb=(q:number)=>top(lift(q))+MARK+.012,cuts=[a,...rowsS.map(r=>r[0]).filter(q=>q>a&&q<b),b];
+  for(let i=0;i+1<cuts.length;i++){const c0=cuts[i],c1=cuts[i+1];for(const e of [-1,1])o.quad(offA(c0,v+e*BAY.i,yb(c0)),offA(c1,v+e*BAY.i,yb(c1)),offA(c1,v+e*BAY.o,yb(c1)),offA(c0,v+e*BAY.o,yb(c0)),u);}
+  for(const d of [a,b-.12])o.quad(offA(d,v-BAY.o,yb(d)),offA(d+.12,v-BAY.o,yb(d+.12)),offA(d+.12,v+BAY.o,yb(d+.12)),offA(d,v+BAY.o,yb(d)),u);void y;}
  // ---- the three stops ----
  const P=SHUTTLE_PLATFORM;
  for(const stp of SHUTTLE_STOPS){const sm=stp.sMid,p=shuttleAt(sm),vC=-(P.v0+P.depth/2),c=off(sm,vC,0),y0=g(c[0],c[2]),top=y0+P.y,tx=p.tx,tz=p.tz,z=p.z;
   // the platform: a box (top + sides), the yellow edge strip on the track side, a ramp at each end (step-free)
   soup(C.platformSide,z).box(c[0],y0+P.y/2-.04,c[2],tx,tz,P.len/2,P.depth/2,P.y/2+.04);
-  {const a=off(stp.s0,-P.v0-.02,P.y+.004),b=off(stp.s1,-P.v0-.02,P.y+.004),cc=off(stp.s1,-P.v0-.42,P.y+.004),d=off(stp.s0,-P.v0-.42,P.y+.004);soup(C.edge,z).quad(a,b,cc,d,[c[0],y0-1,c[2]]);
-   const e=off(stp.s0,-P.v0-.42,P.y+.002),f=off(stp.s1,-P.v0-.42,P.y+.002),h=off(stp.s1,-P.v0-P.depth,P.y+.002),i=off(stp.s0,-P.v0-P.depth,P.y+.002);soup(C.platform,z).quad(e,f,h,i,[c[0],y0-1,c[2]]);}
+  {/* ROUND4-Q3 (T2): the deck's paint 16 mm over the box's top (was 2 / 4 mm: coplanar) */const a=off(stp.s0,-P.v0-.02,P.y+.016),b=off(stp.s1,-P.v0-.02,P.y+.016),cc=off(stp.s1,-P.v0-.42,P.y+.016),d=off(stp.s0,-P.v0-.42,P.y+.016);soup(C.edge,z).quad(a,b,cc,d,[c[0],y0-1,c[2]]);
+   const e=off(stp.s0,-P.v0-.42,P.y+.016),f=off(stp.s1,-P.v0-.42,P.y+.016),h=off(stp.s1,-P.v0-P.depth,P.y+.016),i=off(stp.s0,-P.v0-P.depth,P.y+.016);soup(C.platform,z).quad(e,f,h,i,[c[0],y0-1,c[2]]);}
   /* round3-finish (RIDES-QA T2a: the Sands pad's end read as a kerb): the deck's top is the CENTRE's ground + P.y, but the ramp was drawn
      to the END's ground + P.y (on a slope a step of up to 0.25 m) and walked as two steps up to it (then 0.33 m onto the deck): now the
      ramp runs from the deck's own top, flush, to the ground, and walks as three even steps (each <= a third of the rise) */
@@ -168,7 +187,7 @@ function build(t:ShuttleTools):ShuttleStats{
  for(const L of SHUTTLE_LINKS){const dx=L.to[0]-L.from[0],dz=L.to[1]-L.from[1],len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=uz,nz=-ux,hw=L.width/2,n=Math.ceil(len/4),o=soup(C.platform,L.to[1]);
   for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,P2=(t2:number,v:number)=>{const x=L.from[0]+ux*t2+nx*v,zz=L.from[1]+uz*t2+nz*v;return [x,g(x,zz)+.03,zz];};o.quad(P2(a,-hw),P2(b,-hw),P2(b,hw),P2(a,hw),[L.from[0],-50,L.from[1]]);}
   /* merge-a: one rect per 4 m piece (the paved footprint: no decal / tuft on it; a diagonal link's one bounding box cleared 10 x 34 m of lawn) */
-  for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,ax=L.from[0]+ux*a,az=L.from[1]+uz*a,bx=L.from[0]+ux*b,bz=L.from[1]+uz*b;t.surfaceAreas.push({kind:'path',x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+Math.abs(nx)*L.width,d:Math.abs(bz-az)+Math.abs(nz)*L.width});}
+  for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,ax=L.from[0]+ux*a,az=L.from[1]+uz*a,bx=L.from[0]+ux*b,bz=L.from[1]+uz*b;t.surfaceAreas.push({kind:PAVING,x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+Math.abs(nx)*L.width,d:Math.abs(bz-az)+Math.abs(nz)*L.width});}
   /* merge-a: where a link meets a raised platform's back (Kick-about Sands halt, 0.55 m), one 0.7 m step at half its height across the
      link's width (a drawn box + a walk surface): the climb is two easy rises (the island's step rule is 0.35 m), not one 0.55 m kerb */
   if(L.step){const a=len-1,b=len-.3,cx=L.from[0]+ux*(a+b)/2,cz=L.from[1]+uz*(a+b)/2,g0=g(cx,cz),h=L.step/2;soup(C.platform,L.to[1]).box(cx,g0+h/2,cz,ux,uz,(b-a)/2,hw,h/2);
@@ -189,6 +208,14 @@ function build(t:ShuttleTools):ShuttleStats{
   const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;void m;});
  for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;/* put()'s own shadow flag, as the Island Line's pieces: they join the park cells' existing batches (+0 draws; a no-shadow piece made a batch of its own in 5 cells: Node A/B +6) */m.userData.batchCell=shuttleCell(top.position.z);st.meshes++;
   const gm=m.geometry,tr=(gm.index?gm.index.count:gm.getAttribute('position').count)/3;st.triangles+=tr;const key=m.userData.shuttle?'line':'lamps';st.tris[key]=(st.tris[key]??0)+tr;});}
+ {const R=WEST_RAMP,y0=g(R.x0,R.z)+R.lift,hw=R.w/2,pos:number[]=[],quad=(a:number[],b:number[],c:number[],d:number[],n:readonly number[])=>{const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];const v=[a,b,c,d];for(const i of (nn[0]*n[0]+nn[1]*n[1]+nn[2]*n[2]<0?[0,2,1,0,3,2]:[0,1,2,0,2,3]))pos.push(...v[i]);};
+  const cx=(R.x0+R.x1)/2,P=(x:number,y:number,z:number)=>[x-cx,y,z-R.z];
+  quad(P(R.x0,y0,R.z-hw),P(R.x1,R.top,R.z-hw),P(R.x1,R.top,R.z+hw),P(R.x0,y0,R.z+hw),[0,1,0]);// the ramp's top
+  for(const sg of [-1,1]){const z=R.z+sg*hw;quad(P(R.x0,y0,z),P(R.x1,R.top,z),P(R.x1,g(R.x1,z)-.1,z),P(R.x0,g(R.x0,z)-.1,z),[0,0,sg]);}// its two sides
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.computeVertexNormals();
+  const m=put(geo,C.platform,cx,0,R.z);m.castShadow=false;m.userData.paintNoShadow=true;m.userData.batchCell=Math.floor(cx/100)*2+':'+Math.floor(R.z/100)*2/* the land's west tile batch (landscapeBuild s2LandZoneCell) */;st.meshes++;st.triangles+=pos.length/9;st.tris.ramp=pos.length/9;
+  for(let k=0;k<R.steps;k++){const xa=R.x0+(R.x1-R.x0)*k/R.steps,xb=R.x0+(R.x1-R.x0)*(k+1)/R.steps;surface((xa+xb)/2,R.z,Math.abs(xb-xa),R.w,y0+(R.top-y0)*(k+.5)/R.steps);}
+  t.surfaceAreas.push({kind:PAVING,x:cx,z:R.z,w:Math.abs(R.x1-R.x0),d:R.w});}
  (town.userData as {shuttle?:ShuttleStats}).shuttle=st;
  return st;
 }
