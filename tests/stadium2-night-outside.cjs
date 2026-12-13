@@ -26,7 +26,7 @@ const find=(scene,key)=>{let v=null;scene.traverse(o=>{if(v===null&&o.userData&&
   assert.equal(onSites.length,offSites.length-oldLamps.length,'on = off less the stadium chunk (nothing else moved)');});
 
  await ok(`every stadium-land lamp has its pool + halo (${lamps.length} lamps: ${land.lamps} land, ${lamps.length-land.lamps} shuttle halts)`,()=>{
-  assert.ok(land.lamps>=10&&lamps.length>=land.lamps+3,'lamps '+land.lamps+' / '+lamps.length);const P=N.S2N.lampPool;
+  assert.ok(land.lamps>=10&&lamps.length>=land.lamps+3,'lamps '+land.lamps+' / '+lamps.length);const P=L('lib/town/stadium2/nightOutside.ts').LAMP_POOL;
   for(const l of lamps){const s=spots.find(g=>Math.hypot(g.x-l.x,g.z-l.z)<.05);assert.ok(s,`lamp (${l.x.toFixed(1)}, ${l.z.toFixed(1)}) has no pool`);
    assert.equal(s.r,P.r);assert.equal(s.halo,P.halo);assert.ok(s.y-s.floor>2.5&&s.y-s.floor<4.5,'halo at the head: '+(s.y-s.floor).toFixed(2));}});
 
@@ -40,14 +40,14 @@ const find=(scene,key)=>{let v=null;scene.traverse(o=>{if(v===null&&o.userData&&
    const bowl=s.x>f.minX-1&&s.x<f.maxX+1&&s.z>f.minZ-1&&s.z<f.maxZ+1;
    if(!(lamp||globe||shop||gate||bowl))bad.push(`spot (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) r ${s.r}`);
    if(!lamp&&oldLamps.some(o=>Math.hypot(s.x-o.x,s.z-o.z)<3))bad.push(`spot on an old lamp (${s.x.toFixed(1)}, ${s.z.toFixed(1)})`);}
-  assert.ok(n>=lamps.length+6+1,'spots on the land '+n);assert.deepEqual(bad,[]);
-  const kinds={};for(const s of land.spots)kinds[s.kind]=(kinds[s.kind]||0)+1;assert.deepEqual(kinds,{globe:1,lamp:land.lamps,shop:6});});
+  assert.ok(n>=lamps.length+10+1,'spots on the land '+n);assert.deepEqual(bad,[]);
+  const kinds={};for(const s of land.spots)kinds[s.kind]=(kinds[s.kind]||0)+1;assert.deepEqual(kinds,{globe:1,lamp:land.lamps,shop:2*LB.SHOP_SPILL.along.length});});
 
  await ok('shop fronts at night: white by Day / Sunset (night 0), the S2N.shop lift x the R6 cap at night, monotone, one material colour',()=>{
   const SF=L('lib/town/stadium2/nightOutside.ts');assert.equal(JSON.stringify(SF.shopNightColor(0)),'[1,1,1]');const top=SF.shopNightColor(1);
   top.forEach((c,i)=>assert.ok(Math.abs(c-(N.S2N.shop[i]*SF.SHOP_NIGHT.k))<1e-3,'channel '+i));assert.ok(top[0]>=top[1]&&top[1]>=top[2],'warm');
   for(let n=0;n<1;n+=.1){const a=SF.shopNightColor(n),b=SF.shopNightColor(n+.1);a.forEach((c,i)=>assert.ok(b[i]>=c));}
-  assert.ok(SF.SHOP_NIGHT.k>0&&SF.SHOP_NIGHT.k<=1,'the R6 cap is a share of the spec lift');});
+  assert.ok(SF.SHOP_NIGHT.k>0&&SF.SHOP_NIGHT.k<=2.5,'k at or under the measured R6-safe value (2.5: cream stripe 223 < 245)');});
 
  await ok('plaza joints over the WHOLE plaza (south half incl.): every open paving point within 3.6 m of a joint line; none in the global tile',()=>{
   const rest=LS.s2PlazaJointsRest(),dress=LS.s2PlazaJoints(),all=[...rest,...dress],G=GP.globePlace(),trails=WP.parkPathLines(),F=L('lib/town/stadium2Land.ts').S2_FORECOURT;
