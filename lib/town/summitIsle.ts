@@ -513,7 +513,7 @@ export function summitCruiseHeight(x:number,z:number,cruise:number){
 /** stadium-S1b (owner Dec 10: "fly higher near the stadium or else we run into it"): other tall places the same lift climbs over.
  *  `need(x, z)` = the feet height to hold there (its top + its own clearance), -Infinity where it does not matter. Empty by default
  *  (switch off: the lift is byte-identical); stadiumFlight.ts adds the new bowl with lag_stadium2. */
-export type FlightTall={minX:number;maxX:number;minZ:number;maxZ:number;need:(x:number,z:number)=>number;/** round3-finish: the lowest a latched hover may sit (a solid's top + 2 m) */hover:(x:number,z:number)=>number};
+export type FlightTall={minX:number;maxX:number;minZ:number;maxZ:number;need:(x:number,z:number)=>number;/** round3-finish: the hover rule (stadium2/flight.ts s2Hover): > 0 = the latched height, < 0 = -(a hold), NaN = none */hover:(x:number,z:number,vx:number,vz:number,y:number,v:number,dt:number,rising:boolean,base:number)=>number};
 let TALL:FlightTall|null=null;
 /** One tall place today (the new bowl; stadium2/flight.ts installs it once). S1c: a single slot, not a list (first-frame JS). */
 export function addFlightTall(t:FlightTall){TALL=t;}
@@ -522,10 +522,10 @@ const tallNeed=(x:number,z:number)=>TALL&&!offBox(x,z,TALL,0)?TALL.need(x,z):-In
 const envNeed=(x:number,z:number)=>!TALL?summitEnvelope(x,z)+FLIGHT_CLEARANCE:Math.max(offBox(x,z,SUMMIT_BOX,LIFT_RANGE)?-Infinity:summitEnvelope(x,z)+FLIGHT_CLEARANCE,tallNeed(x,z));
 const cruiseWant=(need:number,base:number)=>{const gap=Math.max(0,8-Math.abs(need-base))/8;return Math.max(base,need)+gap*gap*2;};// a smooth max (exact 8 m either side): the climb eases in
 export function createSummitFlightLift(){
- let y=NaN,v=0,acc=0,pre=NaN,target=NaN,prevBase=NaN,lookX=0,lookZ=0,floorHits=0,hold=NaN,mv=0,px=0,pz=0;
+ let y=NaN,v=0,acc=0,pre=NaN,target=NaN,prevBase=NaN,lookX=0,lookZ=0,floorHits=0;
  const settled=(base:number)=>Math.abs(y-base)<.01&&Math.abs(v)<.01&&Math.abs(target-base)<.01;
  return {get lift(){return Number.isFinite(y)&&Number.isFinite(prevBase)?y-prevBase:0;},get floorHits(){return floorHits;},get speed(){return v;},
-  reset(){y=NaN;v=0;acc=0;pre=target=NaN;prevBase=NaN;lookX=lookZ=0;hold=NaN;mv=px=pz=0;},
+  reset(){y=NaN;v=0;acc=0;pre=target=NaN;prevBase=NaN;lookX=lookZ=0;},
   update(x:number,z:number,vx:number,vz:number,base:number,dt:number,cruise=base){
    const B=SUMMIT_BOX,m=LIFT_RANGE,far=offBox(x,z,B,m)&&(!TALL||offBox(x,z,TALL,m)),fresh=!Number.isFinite(y);
    if(fresh||far&&settled(base)){y=base;v=0;acc=0;pre=target=base;prevBase=base;lookX=vx;lookZ=vz;if(far)return 0;}
@@ -537,13 +537,10 @@ export function createSummitFlightLift(){
    if(!far){const sp=Math.hypot(lookX,lookZ),dx=sp>.5?lookX/sp:0,dz=sp>.5?lookZ/sp:0,reach=Math.min(sp,40);let need=envNeed(x,z);
     if(sp>.5)for(const t of LOOK_TIMES){const d=reach*t;need=Math.max(need,envNeed(x+dx*d,z+dz*d)-FLIGHT_CLIMB_GRADE*d);}
     want=cruiseWant(need,cruise);}
-   // flight-hover (Dec 12 2026, owner: "floating there ... keep the same flying height"): in the tall place's box (the new bowl; TALL is
-   // null with lag_stadium2 off) a near-stopped flyer (< 4 m/s) keeps the height it had as it slowed (raised if a need asks, never lowered) until it moves on.
-   // round3-finish (owner: "it should keep the same flying height"): a flyer that WAS moving and brakes (straight, the stick released) or slows under 4 m/s in the box is LATCHED at
-   // the height it had at that instant (+ 0.08 s of its climb): no easing down at all; raised only where a solid needs it (TALL.hover).
-   if(TALL){const s2=vx*vx+vz*vz,p2=px*px+pz*pz,slow=(s2<16||s2<p2*.95&&Math.abs(vx*pz-vz*px)<.05*p2/* braking straight: the stick let go */)&&!offBox(x,z,TALL,0);px=vx;pz=vz;if(!slow)mv=1;
-    if(slow&&mv&&!rising){if(!(hold>=0))hold=Math.max(base,y+Math.max(0,v)*.08);hold=Math.max(hold,TALL.hover(x,z));y+=(hold-y)*(1-Math.exp(-dt*12));v=acc=0;pre=target=y;return y-base;}
-    hold=slow?hold>=0?hold:y:NaN;if(hold>want)want=hold;}
+   // flight-hover (Dec 12 2026) + round3-finish (owner: "it should keep the same flying height"): in the tall place's box (TALL is null
+   // with lag_stadium2 off) its lazy hover rule (stadium2/flight.ts s2Hover) either LATCHES the height (> 0: set as is, no easing) or
+   // gives a hold the flight may not sink under (< 0: its negative).
+   if(TALL){const h=TALL.hover(x,z,vx,vz,y,v,dt,rising,base);if(h>0){y=h;v=acc=0;pre=target=y;return y-base;}if(-h>want)want=-h;}
    want=Math.max(want,base);
    // Take-off: the cruise height eases up from the ground and the flight rides on it (never below the base), keeping the
    // take-off's upward speed only as far as the mountain ahead needs it (carrying all of it sent the flight soaring).
