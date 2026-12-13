@@ -136,7 +136,7 @@ function build(t:ShuttleTools):ShuttleStats{
    {const q=off(sm+u0,back+.4,0);soup(C.cap,z).box(q[0],top+.21,q[2],tx,tz,.6,.04,.21);}/* one iron frame under the seat */collideO(bs[0],bs[2],tx,tz,.85,.3,'bench');}
   // park lamp at the north end of the platform's back edge
   {const q=off(stp.s0+1.2,-P.v0-P.depth+.35,0);let head=top;prop('lamp',()=>{head=lampPost(put,q[0],q[2],top,'park');});collide({x:q[0],z:q[2],w:.42,d:.42},'lamp');
-   /* night-n3: its pool + head halo (NIGHT-SPEC N3.2: a pool under every stadium-land lamp; the island's one glow-spot draw, Night only) */glowSpot(q[0],head,q[2],top+.03,LAMP_POOL.r,LAMP_POOL.halo);}
+   /* night-n3: its pool + head halo (NIGHT-SPEC N3.2: a pool under every stadium-land lamp; the island's one glow-spot draw, Night only) */glowSpot(q[0],head,q[2],top+.03,LAMP_POOL.r,LAMP_POOL.halo);glowSpot(q[0],head,q[2],top+.03,LAMP_POOL.core,0)/* night-merge: stacked core */;}
   // name board on two legs at the platform's south part, facing EAST (the track, the footpath, the tram's windows)
   {const u=4.3,bw=3.5,bh=.82,yb=top+2.05,q=off(sm+u,-P.v0-P.depth+.3,0),o=soup(C.board,z);o.box(q[0],yb,q[2],tx,tz,bw/2,.04,bh/2);
    for(const du of [-1.45,1.45]){const l=off(sm+u+du,-P.v0-P.depth+.3,0);soup(C.cap,z).box(l[0],top+(yb-bh/2-top)/2,l[2],tx,tz,.04,.04,(yb-bh/2-top)/2);collideO(l[0],l[2],tx,tz,.08,.08,'board-leg');}

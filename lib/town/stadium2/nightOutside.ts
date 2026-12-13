@@ -10,8 +10,9 @@ import {S2N} from './night';
 export const SHOP_NIGHT={k:2.5} as const;
 /** The lamp pools (NIGHT-SPEC S2N.lampPool start value r 5.2 read as a small dot at the post's foot on the open plaza, build 1): r 7.6 (the
  *  park's classic pools' reach), the head halo as specified. */
-export const LAMP_POOL={r:10.6,halo:.85} as const;/* night-merge: x1.4 (r 7.6 still read as a modest disc at the post's foot: the comic
- *  pool's soft profile shows ~.3 r): the plaza reads as a lit square with dark between; same instance count */
+export const LAMP_POOL={r:12,halo:.85,core:6} as const;/* night-merge: x1.4 (r 7.6 still read as a modest disc at the post's foot: the comic
+ *  pool's soft profile shows ~.3 r) -> r 12 + a second, stacked pool r 6 (`core`) on the same spot (build 1: r 10.6 alone still read small):
+ *  a lit circle round each post with dark between; +1 instance a lamp in the island's ONE glow draw (+0 draws), baked with the region */
 /** The shops' spill (spec: 3 spots r 3.2 read as three separate dots, build 1): 5 overlapping spots along the window (fractions of its
  *  width), r 4.2, 1.6 m out from the glazing. */
 export const SHOP_SPILL_SPOTS={along:[-.36,-.18,0,.18,.36],r:8.4,out:1} as const;/* night-merge: the 5 r 4.2 spots read as a row of dots

@@ -229,16 +229,16 @@ export function windowPlan(){const P=s2Params(),R=DRESS_RHYTHM,WP=S2N.windowPatt
 /** the corners' lit panes (top row): t ranges on the facade ring (bays of 0.1 in t between the piers; joined within one facet) */
 export const CORNER_WINDOWS:readonly (readonly [number,number,number])[]=[[.4,.6,2],[.3,.4,1],[.6,.7,1]];
 function nightWindows(quad:QuadFn){
- const P=s2Params(),rim=P.outer.top,[lo,hi]=[S2N.window.rows[0],S2N.window.rows[1]],lit=S2N.window.lit;
+ const P=s2Params(),rim=P.outer.top,[lo,hi]=[S2N.window.rows[0],S2N.window.rows[1]],lit=S2N.window.lit,G=[S2N.window.litLow,S2N.window.litLow,lit,lit];
  for(const w of windowPlan()){const s=sideById(w.side as never),[h0,h1]=w.row?hi:lo,n:[number,number,number]=s.axis==='x'?[s.out,0,0]:[0,0,s.out];
   const at=(a:number,h:number):[number,number,number]=>{const v=s2World(s,s.wall+.07,a,h);return [v.x,v.y,v.z];},f0=s2Light(0,h0,rim,'mesh'),f1=s2Light(0,h1,rim,'mesh');
-  quad('windows','window',[at(w.a0,h0),at(w.a1,h0),at(w.a1,h1),at(w.a0,h1)],['glass','glass','glass','glass'],[f0,f0,f1,f1],n,lit,GLOW_WARM_FLAG);}
+  quad('windows','window',[at(w.a0,h0),at(w.a1,h0),at(w.a1,h1),at(w.a0,h1)],['glass','glass','glass','glass'],[f0,f0,f1,f1],n,lit,GLOW_WARM_FLAG,G);}
  /* the corners: on the outer wall's facet ring 7 cm out (the glazing band is 5 cm), inset 0.85 m from the piers (pier half + 0.35) */
  for(const q of s2Corners()){const u=cornerWallU(q)+.07,[dE,dN]=cornerDU(q,u),[h0,h1]=hi,f0=s2Light(0,h0,rim,'mesh'),f1=s2Light(0,h1,rim,'mesh'),C=P.centre;
   for(const [t0,t1] of CORNER_WINDOWS){const A=cornerXZ(q,t0,dE,dN),B=cornerXZ(q,t1,dE,dN),l=Math.hypot(B.x-A.x,B.z-A.z),k=.85/l;
    const a=cornerXZ(q,t0+(t1-t0)*k,dE,dN),b=cornerXZ(q,t1-(t1-t0)*k,dE,dN),Y=P.baseY;let nx=b.z-a.z,nz=-(b.x-a.x);const m=Math.hypot(nx,nz)||1;nx/=m;nz/=m;
    if(nx*((a.x+b.x)/2-C.x)+nz*((a.z+b.z)/2-C.z)<0){nx=-nx;nz=-nz;}
-   quad('windows','window',[[a.x,Y+h0,a.z],[b.x,Y+h0,b.z],[b.x,Y+h1,b.z],[a.x,Y+h1,a.z]],['glass','glass','glass','glass'],[f0,f0,f1,f1],[nx,0,nz],lit,GLOW_WARM_FLAG);}}}
+   quad('windows','window',[[a.x,Y+h0,a.z],[b.x,Y+h0,b.z],[b.x,Y+h1,b.z],[a.x,Y+h1,a.z]],['glass','glass','glass','glass'],[f0,f0,f1,f1],[nx,0,nz],lit,GLOW_WARM_FLAG,G);}}}
 /** the lit windows' night weight (= S2N.window.lit; fract(w*100) = 0: never in the comic dusk band) */
 export const WINDOW_NIGHT=S2N.window.lit;
 
