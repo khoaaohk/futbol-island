@@ -56,7 +56,7 @@ export const KERB_SHRUB_STEP=9.6;
  *  the globe's water. Kinds + centres go to stats.spots (tests/stadium2-night-outside.cjs pairs each with its source). */
 export type S2Spot={kind:'lamp'|'shop'|'globe';x:number;z:number;r:number};
 /** the shops' spill: metres out from the bay back (the glazing line is 0.9 m out: + S2N.shopSpill.out) and the along-bay offsets (x the window width) */
-export const SHOP_SPILL={out:.9+S2N.shopSpill.out,along:SHOP_SPILL_SPOTS.along,r:SHOP_SPILL_SPOTS.r} as const;
+export const SHOP_SPILL={out:.9+SHOP_SPILL_SPOTS.out,along:SHOP_SPILL_SPOTS.along,r:SHOP_SPILL_SPOTS.r} as const;
 /** ...except in the forecourt's tile, whose land batch rides in the GLOBAL pack loaded at the town square: left exactly as it was there. */
 const GLOBAL_TILES:readonly string[]=['-4:-2'];
 /** polish2-P3: where the terrace's retaining wall changes from the hedged wall to the low kerb (the same ring and rule as westTerrain.ts

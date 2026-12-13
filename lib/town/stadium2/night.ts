@@ -65,7 +65,7 @@ turfFall:[.45,1] as readonly [number,number],turfHalf:[36,55] as readonly [numbe
  globe:{water:.35,kiosk:.45,spot:1.2},
  /** Floodlight banks (N4): 4 on the east rim + 4 on the west at a = +-13 / +-39 m; size; struts; lower edge over the rim floor; tilt;
   *  the lens halo = the mast halo x halo. */
- bank:{a:[-39,-13,13,39],w:8,h:2.4,d:.35,strut:.25,clear:2.6,tilt:38,halo:1.6},
+ bank:{a:[-33,-11,11,33]/* night-merge: was +-13 / +-39: the outer banks stood over the rim stairs (a 40 east deck stair, -44 rim stair) and hid the climber from the stair camera (stadium2-interior stair-upper 0.5 s); evenly 22 m apart, the outer edges at +-39 */,w:8,h:2.4,d:.35,strut:.25,clear:2.6,tilt:38,halo:1.6},
  /** Rim band (crown): 0 = unlit (D1 default; option B .15 = a lit LED line). */
  crown:0,
 } as const;

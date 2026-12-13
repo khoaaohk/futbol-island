@@ -46,11 +46,11 @@ export function s2BoardMarks(){const P=s2Params(),C=P.centre,out:{x:number;y:num
  const backs=s2ScreenBacks();out.splice(0,0,backs[0]);out.splice(2,0,backs[1]);
  return out;}
 /** night-n4: the logo on each screen's back (world): south first (faces +z), then north (faces -z). */
-export const S2_SCREEN_LOGO=12;
+export const S2_SCREEN_LOGO=15;/* night-merge: x1.25 with the screen */
 export function s2ScreenBacks(){const P=s2Params(),C=P.centre,sc=S2_SCREEN,y=P.baseY+P.outer.top+sc.lift+S2_SCREEN_FRAME_H/2;
  return [1,-1].map(sg=>({x:C.x,y,z:C.z+sg*(sc.d+.25+.03),w:S2_SCREEN_LOGO,yaw:sg>0?0:Math.PI}));}
 /** the screen frame's height (stadiumWorld.ts: SCREEN.h + 1 = 13.15; its foot stands `lift` m over the rim on the legs) */
-const S2_SCREEN_FRAME_H=13.15;
+const S2_SCREEN_FRAME_H=16.19;/* night-merge: +25 % (stadium2Land.ts s2Screen) */
 /** Deterministic 0..1 (the crowd fill, never Math.random: the build is reproducible). */
 const hash=(i:number)=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 

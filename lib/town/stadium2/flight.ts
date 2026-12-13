@@ -22,7 +22,7 @@ export const S2_FLIGHT={base:4.2,
  lowerTop:7,soffit:S2_PARAMS.upper.soffit/* stadium-open: 13.5 (was 10) */,outerTop:S2_PARAMS.outer.top/* stadium-open: 26.1 (was 22.6) */,clear:6,cone:.25,ramp:110,rampGrade:.1,rimKeep:5,
  /** the screen on the south rim (local z, half width, top over the ground); stadium-shape4: the rim floodlight masts' bank half width
   *  and the bank's half height over its centre (layout.ts s2RoofMasts gives where) */
- screen:{z:S2_SCREEN.d,hw:11.4,top:S2_ROOF_MAST.screenTop},mast:{head:S2_ROOF_MAST.w/2+.3,half:1.6,deep:2.3},/* night-n4: the screens on BOTH end rims (z +-screen.z); the banks: half length, half height over the grid's centre, half depth (grid + struts) */
+ screen:{z:S2_SCREEN.d,hw:14,/* night-merge: frame 28 m wide */top:S2_ROOF_MAST.screenTop},mast:{head:S2_ROOF_MAST.w/2+.3,half:1.6,deep:2.3},/* night-n4: the screens on BOTH end rims (z +-screen.z); the banks: half length, half height over the grid's centre, half depth (grid + struts) */
  /** stadium-shape4: the aisle (aisle) and the rim (rim) a flyer may land on: inset this far from their edges (the body's radius + 0.25) */
  landInset:.85} as const;
 /** stadium-shape4: the rim masts (world: base, bank centre, bank top) once per parameter set */

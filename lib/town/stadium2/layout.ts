@@ -411,14 +411,14 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
    for(const r of cornerRaster(q,u=>line(wU-R.t/2,.25)(u),'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
    for(const r of cornerRaster(q,(u,_t,x,z)=>line(C.outerStart+R.t/2,.25)(u)&&!inCornerAisle(q,x,z),'any',.5,true))rails.push({...r,id:id+'-rim-inner',...rimBand});}}
  /* night-n4 (owner Dec 12: "two screens. one on the north and south end"): the same footprint on both end rims */
- for(const id of ['south','north'] as const){const s=sideById(id),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,id+'-rim-screen'),floor:B+top-R.below,top:B+top+14.5});}
+ for(const id of ['south','north'] as const){const s=sideById(id),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,id+'-rim-screen'),floor:B+top-R.below,top:B+top+17.6});}
  /* night-n4: the floodlight banks' strut feet (the only collider they have below the lamp grid, which hangs >= 3 m over the rim floor) */
  for(const m of s2RoofMasts())m.feet.forEach((f,k)=>rails.push({x:f.x,z:f.z,w:.85,d:.85,id:m.id+'-foot'+k,floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3}));
  {const k=s2SkyboxWalk();canopies.push(...k.canopies);rails.push(...k.rails);}/* stadium-skybox (skybox.ts): the VIP terrace behind the east aisle */
  rails.push(...s2RoofPlanterRails());/* polish2-merge (P2 open 1): the rooftop planters are solid, like the rim benches */
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
-const S2_SCREEN_D=83,S2_SCREEN_HW=11.4;
+const S2_SCREEN_D=83,S2_SCREEN_HW=14;/* night-merge: the frame +25 % (28 m) */
 /** The hang-out bench line (d of the benches' front edge) and the NPC's standing point on the mid concourse (world, with its floor). */
 export const deckBenchD=(s:S2Side)=>sideDepths(s).outerStart-2;/* stadium-shape4: against the back wall (was lowerBack + 4: on the concourse's walking line) */
 export function s2DeckSpots(){return P.decks.spots.map(sp=>{const s=sideById(sp.side),D=sideDepths(s),p=s2World(s,D.lowerBack+2.2,sp.a+.6,P.concourse.top);
@@ -474,7 +474,7 @@ export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.st
  *  the rim floor and its face clear of the inner parapet seen from the centre spot). `keep` = a foot's keep-out radius. `screenTop` /
  *  `screenD` = the two big screens' frame top (local) and their d on the end rims (parts.ts S2_SCREEN). Returned per bank (world):
  *  base = between the feet, head = the grid's centre, `lenses` = the two lens-grid centres, `feet`. `onScreen` stays false (old field). */
-export const S2_ROOF_MAST={strutD:71.6,strutHalf:2.5,lean:2.4,h:5.2,hh:1.75,w:12,lens:2.84,tilt:.6632/* 38 deg */,keep:1.2,screenTop:40.6/* night-n4: the frame lifted clear of the parapet (was 40.2) */,screenD:83} as const;
+export const S2_ROOF_MAST={strutD:71.6,strutHalf:2.5,lean:2.4,h:5.2,hh:1.75,w:12,lens:2.84,tilt:.6632/* 38 deg */,keep:1.2,screenTop:43.62/* night-n4: the frame lifted clear of the parapet (was 40.2) */,screenD:83} as const;
 export function s2RoofMasts(){const M=S2_ROOF_MAST,out:{id:string;x:number;z:number;hx:number;hz:number;y0:number;hy:number;yaw:number;onScreen:boolean;tilt:number;feet:{x:number;z:number}[];lenses:{x:number;z:number}[]}[]=[];
  for(const id of ['east','west'] as const){const s=sideById(id);for(const a of S2N.bank.a){const b=s2World(s,M.strutD,a),h=s2World(s,M.strutD-M.lean,a);
   out.push({id:'bank-'+id+(a<0?'-n':'-s')+Math.abs(a),x:b.x,z:b.z,hx:h.x,hz:h.z,y0:P.baseY+P.outer.top,hy:P.baseY+P.outer.top+M.h,yaw:Math.atan2(-s.out,0),onScreen:false,tilt:M.tilt,

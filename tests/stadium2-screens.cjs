@@ -71,7 +71,7 @@ ok('8 floodlight banks: 4 east + 4 west, mirror-symmetric, facing straight acros
  for(const m of M){for(const [mx,mz] of [[2*C.x-m.x,m.z],[m.x,2*C.z-m.z]])assert.ok(M.some(q=>Math.hypot(q.x-mx,q.z-mz)<1e-6),m.id+' has its mirror');
   const f=V(Math.sin(m.yaw),0,Math.cos(m.yaw));assert.ok(f.dot(V(C.x-m.hx,0,C.z-m.hz))>0&&Math.abs(f.z)<1e-9,m.id+' faces straight across the pitch');
   assert.ok(m.tilt>=30*Math.PI/180&&m.tilt<=45*Math.PI/180,m.id+' tilt');assert.ok(Math.abs(Math.abs(m.hx-C.x)-(L.S2_ROOF_MAST.strutD-L.S2_ROOF_MAST.lean))<1e-6);}
- const zs=[...new Set(M.map(m=>+(m.z-C.z).toFixed(3)))].sort((a,b)=>a-b);assert.deepEqual(zs,[-39,-13,13,39],'evenly placed: the pitch\'s quarter centres');
+ const zs=[...new Set(M.map(m=>+(m.z-C.z).toFixed(3)))].sort((a,b)=>a-b);assert.deepEqual(zs,[-33,-11,11,33],'evenly placed, 22 m apart (night-merge: off the rim stairs at a 40 / -44)');
  assert.equal(Q.MASTS.length,16,'the lit lens grids: two per bank (8 x 3 lamps a bank)');});
 
 ok('the banks: lower edge >= 2.6 m over the rim floor, feet clear of the 4.5 m rooftop walk, behind every top row, seen from the centre spot',()=>{
