@@ -324,8 +324,15 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
     /* ROUND4-Q2 (owner: the lawn "needs texture"): no grass texture can join this vertex-colour paint batch (+0 textures / materials / programs),
        so the honest fake: a mown band in the fresher hedge green on the walk side and a darker olive edge band (65 / 35 %) along the hedge,
        both existing roof greens (stadium2-polish's colour cap), one split per piece (+2 triangles) */
-    const m0={x:a0.x+(b0.x-a0.x)*.65,y,z:a0.z+(b0.z-a0.z)*.65},m1={x:a1.x+(b1.x-a1.x)*.65,y,z:a1.z+(b1.z-a1.z)*.65};
-    if(Ln.R.edges[p.e].side){const up=(v:V):V=>({...v,y:v.y+.015});/* 15 mm over the edge band and the corner lawns it meets (R2) */quad(ROOF_HEDGE,[up(a0),up(a1),up(m1),up(m0)],UP);quad(ROOF_LAWN,[m0,m1,b1,b0],UP);}else quad(ROOF_LAWN,[a0,a1,b1,b0],UP);/* the corner facets' A / B quads overlap their neighbours a little (two base outlines): one tone there */const T=top+H.h,inw:N3=[(a0.x+a1.x-b0.x-b1.x)/2,0,(a0.z+a1.z-b0.z-b1.z)/2];
+    /* round4-merge (owner Dec 13, merge-build look): MOW STRIPES on the six straight pieces: a light worn edge by the walking route, six
+       stripes along the band alternating light / dark (the order flips piece to piece: slight variation round the ring), and the darker olive
+       edge by the hedge (ROOF_LAWN, flush: the same tone as the corner lawns it overlaps); 8 bands a piece = +12 tris x 6 pieces (rooftop
+       cap 884). Palette roles S2C_DRESS.lawnWorn / lawnMowA / lawnMowB: vertex colour, +0 materials / textures / programs. */
+    const lp=(t:number):[V,V]=>[{x:a0.x+(b0.x-a0.x)*t,y,z:a0.z+(b0.z-a0.z)*t},{x:a1.x+(b1.x-a1.x)*t,y,z:a1.z+(b1.z-a1.z)*t}];
+    if(Ln.R.edges[p.e].side){const up=(v:V):V=>({...v,y:v.y+.015});/* 15 mm over the edge band and the corner lawns it meets (R2) */
+     const cuts=[0,.07,.21,.35,.49,.63,.77,.84],flip=(p.e+(p.s0==='v0'?0:1))%2===1,tone=(k:number)=>k===0?S2C_DRESS.lawnWorn:((k%2===1)!==flip?S2C_DRESS.lawnMowA:S2C_DRESS.lawnMowB);
+     for(let k=0;k+1<cuts.length;k++){const [p0,p1]=lp(cuts[k]),[q0,q1]=lp(cuts[k+1]);quad(tone(k),[up(p0),up(p1),up(q1),up(q0)],UP);}
+     const [m0,m1]=lp(cuts[cuts.length-1]);quad(ROOF_LAWN,[m0,m1,b1,b0],UP);}else quad(ROOF_LAWN,[a0,a1,b1,b0],UP);/* the corner facets' A / B quads overlap their neighbours a little (two base outlines): one tone there */const T=top+H.h,inw:N3=[(a0.x+a1.x-b0.x-b1.x)/2,0,(a0.z+a1.z-b0.z-b1.z)/2];
     quad(ROOF_HEDGE,[at(Ln.B,p.e,p.s0,T),at(Ln.B,p.e,p.s1,T),at(Ln.C,p.e,p.s1,T),at(Ln.C,p.e,p.s0,T)],UP);
     quad(ROOF_HEDGE,[at(Ln.B,p.e,p.s0,top),at(Ln.B,p.e,p.s1,top),at(Ln.B,p.e,p.s1,T),at(Ln.B,p.e,p.s0,T)],inw);}
    const f=l.pieces[0],k=l.pieces[l.pieces.length-1];
