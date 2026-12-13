@@ -5,7 +5,7 @@
 // redrawn and re-uploaded only when the text changes: a goal, or the clock's minute ticking over (so at most once a minute in
 // play, never more than 1 Hz). Built lazily on the first match; nothing runs per frame beyond a few comparisons.
 import * as T from 'three';
-import {STADIUM} from './westParkLayout';
+import {STADIUM,STADIUM2} from './westParkLayout';
 import {SCREEN} from './stadiumSeats';
 import {STADIUM_NAME_CAPS} from '../stadium/dripfc';
 
@@ -29,6 +29,10 @@ export function createStadiumScreen(parent:T.Object3D,colours:{home:string;away:
   mesh=new T.Mesh(new T.PlaneGeometry(SCREEN.w,SCREEN.h),m);mesh.name='stadium-score-screen';
   // The screen's face (stadiumSeats sponsor layout: z SCREEN.z-.32, facing north to the pitch), a hair in front of the sponsor quad.
   mesh.position.set(STADIUM.x,SCREEN.y-.045,STADIUM.z+SCREEN.z-.36);mesh.rotation.y=Math.PI;mesh.visible=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
+  // night-n4 (lag_stadium2, owner Dec 12: "two screens ... facing inwards"): the north screen's face, a CHILD sharing the geometry and the
+  // material (one canvas, +0 textures / programs; hidden with its parent, so the feed's hide list covers both). Local = the parent's frame
+  // turned half round: (0, 0, 2 SCREEN.z - .72) lands it .36 m in front of the north frame, facing south; a rotation, never mirrored.
+  if(STADIUM2){const twin=new T.Mesh(mesh.geometry,m);twin.name='stadium-score-screen-north';twin.position.set(0,0,2*SCREEN.z-.72);twin.rotation.y=Math.PI;twin.matrixAutoUpdate=false;twin.updateMatrix();twin.castShadow=twin.receiveShadow=false;mesh.add(twin);}
   parent.add(mesh);
  }
  function draw(s:ScreenScore){

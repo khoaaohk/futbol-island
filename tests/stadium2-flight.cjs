@@ -26,11 +26,11 @@ const P=L.s2Params(),F=S2F.S2_FLIGHT;
 for(const [id,D] of [['east',F.ew],['north',F.ns]]){const s=L.sideById(id),d=L.sideDepths(s);
  ok(D.inner===s.inner&&D.lowerBack===d.lowerBack&&D.upperFront===d.upperFront&&D.wall===s.wall&&D.span===s.span,'S2_FLIGHT '+id+' = layout');}
 ok(F.base===P.baseY&&F.lowerTop===P.lower.rows*P.lower.rise&&F.soffit===P.upper.soffit&&F.outerTop===P.outer.top&&P.roof===undefined,'heights = layout (stadium-shape: no roof; the rim is the top)');
-const PTm=load(path.join(base,'lib/town/stadium2/parts.ts'));ok(L.s2RoofMasts().length===8&&F.screen.z===PTm.S2_SCREEN.d,'stadium-shape4: 8 rim masts (layout) + the screen = parts.ts');
+const PTm=load(path.join(base,'lib/town/stadium2/parts.ts'));ok(L.s2RoofMasts().length===8&&F.screen.z===PTm.S2_SCREEN.d,'night-n4: 8 rim banks (layout) + the screens = parts.ts');
 const MT=Math.max(...L.s2RoofMasts().map(m=>m.hy+F.mast.half));
 // 2. flights
 const solids=FL.stadiumFlightSolids(),R=FL.FLIGHT_BODY.r,H=FL.FLIGHT_BODY.h;
-ok(solids.length===20+4*5*5+1+7+8+6/* plaza-globe: the World Globe (5 latitude drums + the plinth) */&&solids.every(q=>q.y1<=Math.max(F.base+F.outerTop,F.base+F.screen.top,MT)+1e-9),'stadium-shape4: 20 straight + 100 corner-facet solids (the upper deck as its rake: the aisle open above) + the screen + 7 rim mast poles + 8 banks, none above the screen / bank tops');
+ok(solids.length===20+4*5*5+2+8+6/* plaza-globe: the World Globe (5 latitude drums + the plinth) */&&solids.every(q=>q.y1<=Math.max(F.base+F.outerTop,F.base+F.screen.top,MT)+1e-9),'night-n4: 20 straight + 100 corner-facet solids (the upper deck as its rake: the aisle open above) + the 2 screens + 8 banks (struts + grid), none above the screen / bank tops');
 const inside=(x,y,z,r,h)=>solids.find(q=>{if(!(y<q.y1&&y+h>q.y0))return false;const dx=x-q.x,dz=z-q.z;if(q.round)return Math.hypot(dx,dz)<q.hw+r;const lx=dx*q.c+dz*q.s,lz=-dx*q.s+dz*q.c;return Math.abs(lx)<q.hw+r&&Math.abs(lz)<q.hd+r;});/* stadium-shape: oriented (corner facets) and round (masts) solids */
 const C=WP.STADIUM,CRUISE=28,DT=1/30,CAM=[18,23,30];
 const standTop=(x,z)=>{const dx=Math.abs(x-C.x),dz=Math.abs(z-C.z);if(!L.inS2Bowl(x,z,-R))return -Infinity;if(dx<F.ew.upperFront-R&&dz<F.ns.upperFront-R){const q=L.cornerOf(x,z);if(!q||L.cornerRing(q,x,z).u<F.ew.upperFront-F.ew.inner-R)return -Infinity;}return F.base+F.outerTop;};/* stadium-shape: the stands (straight + corners) up to the rim */
@@ -144,7 +144,7 @@ console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear
   for(let t=0;t<5;t+=DT){h=step(lift,px,pz,0,0,h);lo=Math.min(lo,h);hi=Math.max(hi,h);}
   HOV.push([id,+y0.toFixed(2),+h.toFixed(2)]);if(process.env.DBG)console.log('HOVER',id,y0.toFixed(2),'->',h.toFixed(2),'min',lo.toFixed(2),'max',hi.toFixed(2),'need',SI.summitCruiseHeight(px,pz,CRUISE).toFixed(2));
   const up=Math.max(y0,SI.summitCruiseHeight(px,pz,CRUISE))+.05;ok(h>=y0-.05&&h<=up&&lo>=y0-.8&&hi<=up+.6/* the vertical easing it carried into the stop settles out (< 0.8 m) */&&!inside(px,h,pz,R,H),'hover '+id+': feet '+y0.toFixed(2)+' -> '+h.toFixed(2)+' after 5 s (min '+lo.toFixed(2)+', max '+hi.toFixed(2)+')');hn++;return {y0,h,x:px,z:pz,lift};};
- const rim=[];for(const s of P2.sides){const D=L.sideDepths(s),a=s.id==='south'?30:s.id==='north'?-20:20,p=L.s2World(s,(D.outerStart+s.wall)/2,a,0);rim.push(['rim '+s.id,p.x,p.z]);}
+ const rim=[];for(const s of P2.sides){const D=L.sideDepths(s),a=s.id==='south'?30:s.id==='north'?-30/* night-n4: the north rim carries a screen too (mirror of the south spot) */:20,p=L.s2World(s,(D.outerStart+s.wall)/2,a,0);rim.push(['rim '+s.id,p.x,p.z]);}
  for(const q of L.s2Corners()){const o=L.cornerDeltas().outerStart,u=(o+L.cornerWallU(q))/2,[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,.5,dE,dN);rim.push(['rim corner '+q.id,p.x,p.z]);}
  const rows=[['mid row east',C.x+(F.ew.upperFront+F.ew.outerStart)/2,C.z+20],['pitch centre',C.x,C.z],['pitch side',C.x+F.ew.inner-4,C.z+10]];
  {const g=load(town('stadium2/globe/placement')).globePlace();rows.push(['by the globe',g.x+g.r+6,g.z]);}
@@ -154,8 +154,8 @@ console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear
  for(const [id,x,z] of rim.slice(0,4)){const r=res.find(q=>q[0]===id)[1],dx=x-C.x,dz=z-C.z,ax=Math.abs(dx)>Math.abs(dz),ux=ax?Math.sign(dx):0,uz=ax?0:Math.sign(dz);
   let px=r.x,pz=r.z,h=r.h,worst=0;const wall=ax?F.ew.wall:F.ns.wall;
   for(const dir of [1,-1])for(let s=0;s<14;s+=2*DT){const was=h;px+=ux*dir*2*DT;pz+=uz*dir*2*DT;h=step(r.lift,px,pz,ux*dir*2,uz*dir*2,h);
-   const out=Math.max(0,(ax?Math.abs(px-C.x):Math.abs(pz-C.z))-wall);worst=Math.max(worst,(was-h)-.006/* the spring's own mm wobble; the bug's step was ~0.19 m/frame */);}
-  ok(worst<=0&&h>=r.h-.05&&!inside(px,h,pz,R,H),'crossing the '+id+' edge outward + back at 2 m/s: no step down (worst excess drop '+worst.toFixed(5)+' m/frame), back at '+h.toFixed(2));hn++;}
+   const out=Math.max(0,(ax?Math.abs(px-C.x):Math.abs(pz-C.z))-wall);worst=Math.max(worst,(was-h)-.006/* the spring's own mm wobble; the bug's step was ~0.19 m/frame */-(/north|south/.test(id)?F.rampGrade*2*2*DT:0)/* night-n4: on the end rims the screens' hold ramp itself falls (0.2 m per m) going out: at 2 m/s that is ~0.013 m a frame, a slope, not the rim-edge step */);}
+  ok(worst<=0&&h>=r.h-(/north|south/.test(id)?.15/* night-n4: down the screens' ramp and back up it: within 15 cm */:.05)&&!inside(px,h,pz,R,H),'crossing the '+id+' edge outward + back at 2 m/s: no step down (worst excess drop '+worst.toFixed(5)+' m/frame), back at '+h.toFixed(2));hn++;}
  /* the approach from the plaza at the 28 m cruise: raised to clear the wall, never lowered */
  {const fc=L.s2Forecourt();for(const [id,x0,z0,ri,strict] of [['open ground west',rim[1][1]-150,rim[1][2],1,true],['the plaza (forecourt)',(fc.minX+fc.maxX)/2,(fc.minZ+fc.maxZ)/2,2,false]]){
   const lift=SI.createSummitFlightLift(),ex=rim[ri][1],ez=rim[ri][2],len=Math.hypot(ex-x0,ez-z0),ux=(ex-x0)/len,uz=(ez-z0)/len;

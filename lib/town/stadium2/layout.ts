@@ -14,6 +14,7 @@ import {S2_STADIUM,S2_FORECOURT,S2_ALLOWED,inS2Allowed} from '../stadium2Land';
 import {STADIUM_OLD} from '../westParkLayout';
 import {s2SkyboxCut,s2SkyboxWalk} from './skybox';/* stadium-skybox: called inside functions only (a cycle with skybox.ts, safe) */
 import {s2RoofPlanterRails} from './standsParts';/* polish2-merge: the rooftop planters' walk rails (called inside s2Decks only: a cycle with standsParts.ts, safe) */
+import {S2N} from './night';/* night-n4: the floodlight banks' places (pure, import-free) */
 export type SideId='east'|'west'|'north'|'south';
 export type S2Side={id:SideId;axis:'x'|'z';out:1|-1;
  /** centre -> the front of the lower deck (pitch half + run-off) */inner:number;
@@ -406,12 +407,13 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
       1.5 m out; the first 1.5 m behind the rear wall is the stands field's own rim strip (standsWalk.ts), exact on the faceted ring */
    for(const r of cornerRaster(q,u=>u>C.outerStart&&u<wU-.05,'in'))canopies.push({...r,id:id+'-rim',height:B+top});
    for(const r of cornerRaster(q,u=>u>C.outerStart+1.5&&u<wU-.05,'any'))canopies.push({...r,id:id+'-rim',height:B+top});
-   const mb=s2RoofMasts().find(m=>m.id==='mast-'+q.id)!;/* stadium-shape4: the rim mast's base joins the outer parapet's raster (one shape: no pocket between them) */
-   for(const r of cornerRaster(q,(u,_t,x,z)=>line(wU-R.t/2,.25)(u)||Math.hypot(x-mb.x,z-mb.z)<.75,'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
+   /* night-n4: no floodlight on the corners any more (the banks stand on the east / west rims): the outer parapet alone */
+   for(const r of cornerRaster(q,u=>line(wU-R.t/2,.25)(u),'any',.5,true))rails.push({...r,id:id+'-rim-outer',...rimBand});
    for(const r of cornerRaster(q,(u,_t,x,z)=>line(C.outerStart+R.t/2,.25)(u)&&!inCornerAisle(q,x,z),'any',.5,true))rails.push({...r,id:id+'-rim-inner',...rimBand});}}
- {const s=sideById('south'),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,'south-rim-screen'),floor:B+top-R.below,top:B+top+12});}
- /* stadium-shape4: the rooftop floodlight masts' bases (the only collider they have: the rim walk goes round them) */
- for(const m of s2RoofMasts())if(!m.onScreen&&!/mast-(ne|se|sw|nw)/.test(m.id))rails.push({x:m.x,z:m.z,...(Math.abs(Math.sin(m.yaw))>.7?{w:1.3,d:.85}:{w:.85,d:1.3}),/* stadium-join2: 1.3 radial (it still meets the outer parapet: no pocket) x .85 along (< rooftopTravel's .9 landing-prop size): a 1.3 m base was a FLOOR at its top for anyone under it (the east / west masts stand over the gate mouths: the walker at the Main Entrance was lifted 25.6 m onto it) *//* the corners' bases are in their outer parapet's raster */id:m.id+'-base',floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3});
+ /* night-n4 (owner Dec 12: "two screens. one on the north and south end"): the same footprint on both end rims */
+ for(const id of ['south','north'] as const){const s=sideById(id),R=K.rail,top=P.outer.top;rails.push({...rect(s,sideDepths(s).outerStart,S2_SCREEN_D+1,-S2_SCREEN_HW,S2_SCREEN_HW,id+'-rim-screen'),floor:B+top-R.below,top:B+top+14.5});}
+ /* night-n4: the floodlight banks' strut feet (the only collider they have below the lamp grid, which hangs >= 3 m over the rim floor) */
+ for(const m of s2RoofMasts())m.feet.forEach((f,k)=>rails.push({x:f.x,z:f.z,w:.85,d:.85,id:m.id+'-foot'+k,floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3}));
  {const k=s2SkyboxWalk();canopies.push(...k.canopies);rails.push(...k.rails);}/* stadium-skybox (skybox.ts): the VIP terrace behind the east aisle */
  rails.push(...s2RoofPlanterRails());/* polish2-merge (P2 open 1): the rooftop planters are solid, like the rim benches */
  return {surfaces,canopies,rails};}
@@ -454,7 +456,7 @@ export const s2Bridges=<R extends readonly [number,number,number,number]>(rows:r
  *  the INNER strip along the inner parapet is the walkway, kept clear >= 4 m wide; the OUTER strip up to the facade parapet is the
  *  reserved "garden zone". The walk surface, parapets and rim stairs (s2Decks) stay independent of any later decoration; a garden must
  *  keep clear of the rim stairs (a = stairA +- stairW / 2 + 1 on E / W) and the screen's footprint on the south rim. */
-export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.stands.rim.depth)/* stadium-stands: the bench strip along the parapet + 4.5 m clear */,masts=s2RoofMasts().filter(m=>!m.onScreen).map(m=>({x:m.x,z:m.z,r:S2_ROOF_MAST.keep})),
+export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.stands.rim.depth)/* stadium-stands: the bench strip along the parapet + 4.5 m clear */,masts=s2RoofMasts().flatMap(m=>m.feet.map(f=>({x:f.x,z:f.z,r:S2_ROOF_MAST.keep})))/* night-n4: the banks' strut feet */,
  out:{id:string;kind:'side'|'corner';walk:{d0:number;d1:number};garden:{d0:number;d1:number};a0?:number;a1?:number;keepOut?:{a0:number;a1:number}[];
   /** stadium-shape4: the floodlight mast bases on the outer edge (world, radius): nothing planted / placed within r */mastKeepOut:{x:number;z:number;r:number}[]}[]=[];
  for(const s of P.sides){const D=sideDepths(s),d0=D.outerStart+.35,d1=s.wall-.3;
@@ -462,18 +464,21 @@ export function s2RooftopZones(){const K=P.outer,WALK=4.5+(P.stands.rim.off+P.st
  const Cd=cornerDeltas();for(const q of s2Corners()){const u0=Cd.outerStart+.35;out.push({id:q.id,kind:'corner',walk:{d0:u0,d1:u0+WALK},garden:{d0:u0+WALK,d1:cornerWallU(q)-.3},keepOut:[{a0:-P.stands.corner.width/2-1,a1:P.stands.corner.width/2+1}]/* stadium-stands: the corner stair head, metres across the gate axis */,mastKeepOut:masts});}
  return out;}
 
-/** stadium-shape4 (owner Dec 11: "add stadium lights to the top of the roof to light up the stadium. the ones outside are not positioned
- *  well"): EIGHT floodlight masts ON THE RIM, replacing the four free-standing corner masts: one on each corner's middle facet and one at
- *  the middle of each side, standing `inset` m inside the outer wall (the rooftop's outer edge: the inner walkway, the stair heads and a
- *  later garden stay clear), `h` m from the rim to the bank's centre, leaning `lean` m in; the bank (the island's lens grid: fieldLighting.ts,
- *  first-load stadiumSeats.ts MASTS pins these numbers, tests/stadium2-layout.cjs) faces the centre spot, tilted `tilt` rad down. The south
- *  middle one sits on the big screen's frame (its top + `screenLift`) instead (the screen fills that rim). `keep` = the base's keep-out radius. */
-export const S2_ROOF_MAST={inset:.85,h:9.5,lean:1.8,tilt:.35,keep:1.6,screenLift:2,screenTop:40.2/* stadium-open: +3.5 with the rim (was 36.7) */,screenD:83} as const;
-export function s2RoofMasts(){const M=S2_ROOF_MAST,c=P.centre,out:{id:string;x:number;z:number;hx:number;hz:number;y0:number;hy:number;yaw:number;onScreen:boolean}[]=[];
- const push=(id:string,bx:number,bz:number,onScreen=false,hy=P.baseY+P.outer.top+M.h)=>{const dx=c.x-bx,dz=c.z-bz,l=Math.hypot(dx,dz);
-  out.push({id,x:bx,z:bz,hx:onScreen?bx:bx+dx/l*M.lean,hz:onScreen?bz:bz+dz/l*M.lean,y0:P.baseY+P.outer.top,hy,yaw:Math.atan2(dx,dz),onScreen});};
- for(const s of P.sides){if(s.id==='south'){const p=s2World(s,M.screenD+.2,0,0);push('mast-south',p.x,p.z,true,P.baseY+M.screenTop+M.screenLift);continue;}const p=s2World(s,s.wall-M.inset,0,0);push('mast-'+s.id,p.x,p.z);}
- for(const q of s2Corners()){const u=cornerWallU(q)-M.inset,[dE,dN]=cornerDU(q,u),p=cornerXZ(q,cornerAxis(q).tMid,dE,dN);push('mast-'+q.id,p.x,p.z);}
+/** night-n4 (owner Dec 12: "are the lights on top of the building enough and positioned correctly to light up the field?"; agreed: no
+ *  more masts, bigger lamp BANKS tilted at the pitch, evenly placed; NIGHT-SPEC.md section 3 / night.ts S2N.bank): EIGHT floodlight banks,
+ *  four on the EAST rim and four on the WEST rim at a = S2N.bank.a (the pitch's quarter centres), none on the ends (the two big screens)
+ *  or the corners. Each: a wide lamp grid (`w` x 2`hh`, 8 x 3 lenses = two of fieldLighting.ts's 4 x 3 grids side by side `lens` m off
+ *  the centre: stadiumSeats.ts MASTS lists both halves, stadium2Land.ts s2Masts) on two raked struts whose feet stand on the rim `strutD`
+ *  m out (just past the 4.5 m rooftop walk: the lane stays clear) `strutHalf` m either side; the grid's centre `h` m over the rim, `lean`
+ *  m in from the feet, facing straight across the pitch, tilted `tilt` rad down (38 deg: at the near touchline; its lower edge >= 3 m over
+ *  the rim floor and its face clear of the inner parapet seen from the centre spot). `keep` = a foot's keep-out radius. `screenTop` /
+ *  `screenD` = the two big screens' frame top (local) and their d on the end rims (parts.ts S2_SCREEN). Returned per bank (world):
+ *  base = between the feet, head = the grid's centre, `lenses` = the two lens-grid centres, `feet`. `onScreen` stays false (old field). */
+export const S2_ROOF_MAST={strutD:71.6,strutHalf:2.5,lean:2.4,h:5.2,hh:1.75,w:12,lens:2.84,tilt:.6632/* 38 deg */,keep:1.2,screenTop:40.6/* night-n4: the frame lifted clear of the parapet (was 40.2) */,screenD:83} as const;
+export function s2RoofMasts(){const M=S2_ROOF_MAST,out:{id:string;x:number;z:number;hx:number;hz:number;y0:number;hy:number;yaw:number;onScreen:boolean;tilt:number;feet:{x:number;z:number}[];lenses:{x:number;z:number}[]}[]=[];
+ for(const id of ['east','west'] as const){const s=sideById(id);for(const a of S2N.bank.a){const b=s2World(s,M.strutD,a),h=s2World(s,M.strutD-M.lean,a);
+  out.push({id:'bank-'+id+(a<0?'-n':'-s')+Math.abs(a),x:b.x,z:b.z,hx:h.x,hz:h.z,y0:P.baseY+P.outer.top,hy:P.baseY+P.outer.top+M.h,yaw:Math.atan2(-s.out,0),onScreen:false,tilt:M.tilt,
+   feet:[-1,1].map(k=>{const p=s2World(s,M.strutD,a+k*M.strutHalf);return {x:p.x,z:p.z};}),lenses:[-1,1].map(k=>{const p=s2World(s,M.strutD-M.lean,a+k*M.lens);return {x:p.x,z:p.z};})});}}
  return out;}
 /** stadium-open (coordinator Dec 12: one place the sibling jobs read the bowl's levels from; local heights over baseY; world = + baseY):
  *  ground ring floor, the mid concourse floor + its clear height, the upper deck's soffit / cross aisle / back row, the rim (rooftop)

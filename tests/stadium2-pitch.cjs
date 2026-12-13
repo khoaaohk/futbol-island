@@ -78,7 +78,8 @@ ok('stadium-shape4: the corner passages are >= 7 m wide for their whole length (
   if(Math.abs(x-C.x)<38-1&&Math.abs(z-C.z)<56-1)continue;/* on the pitch side: past the stands */if(!L.inS2Bowl(x,z,.5))continue;
   for(const c of cols)if(Math.abs(x-c.x)<c.w/2&&Math.abs(z-c.z)<c.d/2&&!/turnstile|outer-corner/.test(c.id))near.push([q.id,c.id,+x.toFixed(1),+z.toFixed(1)]);}}
  assert.equal(near.length,0,'colliders in a corner passage: '+JSON.stringify(near.slice(0,5)));
- const Q2=load('stadiumSeats'),M=L.s2RoofMasts();assert.equal(Q2.MASTS.length,8);
- for(const m of M){const f=Q2.MASTS.find(k=>Math.hypot(k.x-m.hx,k.z-m.hz)<.05);assert.ok(f&&Math.abs(f.y-(m.hy-P.baseY))<.05&&Math.cos(Math.atan2(-f.sx,-f.sz)-m.yaw)>1-1e-6&&Math.abs(f.t-L.S2_ROOF_MAST.tilt)<1e-9,'MASTS = s2RoofMasts '+m.id);}
- assert.ok(['east','west','north','south','ne','se','sw','nw'].every(id=>L.s2RooftopZones().find(z=>z.id===id).mastKeepOut.length===7),'every rooftop zone lists the 7 rim mast bases as keep-outs');});
+ /* night-n4: 8 banks, each two lens grids (MASTS lists 16 = both halves of every bank) */
+ const Q2=load('stadiumSeats'),M=L.s2RoofMasts();assert.equal(M.length,8);assert.equal(Q2.MASTS.length,16);
+ for(const m of M)for(const h of m.lenses){const f=Q2.MASTS.find(k=>Math.hypot(k.x-h.x,k.z-h.z)<.05);assert.ok(f&&Math.abs(f.y-(m.hy-P.baseY))<.05&&Math.cos(Math.atan2(-f.sx,-f.sz)-m.yaw)>1-1e-6&&Math.abs(f.t-L.S2_ROOF_MAST.tilt)<1e-9,'MASTS = s2RoofMasts '+m.id);}
+ assert.ok(['east','west','north','south','ne','se','sw','nw'].every(id=>L.s2RooftopZones().find(z=>z.id===id).mastKeepOut.length===16),'every rooftop zone lists the 16 bank strut feet as keep-outs');});
 console.log(`stadium2-pitch: ${n} ok`);
