@@ -82,7 +82,9 @@ export function s2Halt(k:Kit,st:{id:string},c:{tx:number;tz:number},nrm:{x:numbe
    for(const [lx,ly,tu,tv] of [[-.5,-.5,0,0],[.5,-.5,1,0],[.5,.5,1,1],[-.5,.5,0,1]]){pos.push(c0[0]+lx*w*cs,c0[1]+ly*h,c0[2]-lx*w*sn);nor.push(sn,0,cs);uvs.push(uv[0]+tu*(uv[2]-uv[0]),1-uv[3]+tv*(uv[3]-uv[1]));}
    idx.push(q*4,q*4+1,q*4+2,q*4,q*4+2,q*4+3);});
   for(const [n,a] of [['position',pos],['normal',nor],['uv',uvs]] as const){const at=geo.getAttribute(n);at.array.set(a);at.needsUpdate=true;}geo.setIndex(idx);geo.computeBoundingSphere();
-  const m=new k.T.Mesh(geo as never,k.boardMat as never);m.userData.train=true;m.userData.skipRoofObstacle=true;m.userData.s2HaltBoards=st.id;k.town.add(m as never);}
+  const m=new k.T.Mesh(geo as never,k.boardMat as never);m.userData.train=true;m.userData.skipRoofObstacle=true;m.userData.s2HaltBoards=st.id;
+  /* polish2-merge (P3 RED: the global pack +224 B): the merged mesh sits at the origin, so the batcher put it in cell 0:0 = the island-wide station-sign batch (a GLOBAL chunk); its own station's cell, as the two placed meshes were */
+  {const c=P(10,v0+2.1,top+B.y);m.userData.batchCell=`${Math.floor(c[0]/50)}:${Math.floor(c[2]/50)}`;}k.town.add(m as never);}
  const sw=1.9,sh=sw*k.row/(1024-1024*sx0),sign=(st as {sign?:boolean}).sign;if(sign){board(7.2,v0+2.1,top+1.7,sw,sh,1,[sx0,r0,1,r1]);board(7.2,v0+2.14,top+1.7,sw,sh,-1,[sx0,r0,1,r1]);}
  const posts=new k.Geo();for(const [u,hw] of sign?[[10,HALT_BOARD.w/2+.07],[7.2,sw/2+.08]]:[[10,HALT_BOARD.w/2+.07]]){for(const s of [-1,1]){const a=P(u+s*hw,v0+2.12,0);posts.box(a[0],top+1.2,a[2],c.tx,c.tz,.06,.06,1.2);}
   const n=Math.ceil(hw*2/.5);for(let i=0;i<=n;i++){const a=P(u-hw+hw*2*i/n,v0+2.12,0);k.solid({x:a[0],z:a[2],w:.45,d:.45});k.feet.push(a[0],a[2]);}}

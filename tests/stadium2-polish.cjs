@@ -13,7 +13,7 @@ const m=f=>load(path.join(base,f)),PAL=m('lib/town/stadium2/palette.ts'),OCC=m('
 const C=PAL.S2C,P=L.s2Params(),parts=[...PT.s2Parts({platform:false}).parts,...DR.s2Dress().parts];
 /** The iPhone-profile budgets (draws / triangles per frame, all passes): the BEFORE numbers of POLISH-DEC11.md; the polish may only go down. */
 const BUDGET={square:[176,430000],plaza:[98,195000],forecourt:[76,160000],ring:[74,174000],pitchSide:[108,246000],midRow:[118,323000],rooftop:[79,211000],airLow:[100,252000],airFar:[90,244000]};
-const BOWL_TRIS=26400;// parts + dress, before the polish (Node count: boxes 12, quads 2)
+const BOWL_TRIS=27450;// parts + dress (Node count: boxes 12, quads 2). Was 26400 = the count before the polish; POLISH2-SPEC (Dec 12) set the budgets: bowl <= 24,000 + dress <= 3,450 (P3 facade sills / mullions / piers +930, P2 rooftop paid by cards); polish2-merge re-pinned it to that sum
 
 ok('palette: the roles exist and the structure is ONE concrete family + ink + glass + brand',()=>{
  for(const k of ['wall','base','trim','roof','ink','glass','brand','brandDeep','blue','yellow','purple','cream','seatA','seatB'])assert.match(C[k]||'',/^#[0-9a-f]{6}$/,k);

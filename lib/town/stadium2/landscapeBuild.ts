@@ -154,7 +154,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  section('lamps');
  // ---- polish2-P3 (audit A7, A-16: "south-west of Gate C the hedge on the low wall stops and a bare grey strip carries on alone"): a PIER
  //      (the terrace wall's stone + coping colours) closes every end of the retaining wall's hedged run where it steps down to the kerb
- //      (westTerrain.ts buildWestWalls' own rule: wall taller than WALL.low = hedge + collider, lower = kerb); each with its 1 m collider
+ //      (westTerrain.ts buildWestWalls' own rule: a wall taller than the low-wall line is a hedge + collider, a lower one a kerb); each with its 1 m collider
  for(const e of terraceHedgeEnds()){if(local.some(o=>Math.max(o.w,o.d)<=1.3&&Math.hypot(o.x-e.x,o.z-e.z)<1.6)){reject('pier-tree');continue;}/* a tree / post already stands at the wall's end (the pond side's (-192.5, 62.4)) */const top=WEST.terrace+WALL.copingH+WALL.hedgeH+.12,foot=Math.min(westNatural(e.x,e.z),WEST.terrace)-.5,h=top-foot;
   const L=buildLift(e.x,e.z);/* put() lifts by the ground at the spot: hand it heights over that */put(new T.BoxGeometry(1,h,1),WALL.stone,e.x,foot+h/2-L,e.z);put(new T.BoxGeometry(1.2,.16,1.2),WALL.coping,e.x,top+.08-L,e.z);
   collide({x:e.x,z:e.z,w:1,d:1},'terrace-pier');st.piers=(st.piers??0)+1;}
