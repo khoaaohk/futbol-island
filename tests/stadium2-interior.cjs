@@ -67,6 +67,15 @@ ok('corridor end: the background / haze colour eases to the corridor shade in th
  assert.ok(Math.abs(bg.r-bg.b)<.1&&Math.abs(bg.r-.8)>.2,'corridor shade, not the sunset sky');
  bg.r=.3;bg.g=.35;bg.b=.6;/* the lighting moved the sky meanwhile (night) */run(ring.x,ring.z,30);assert.ok(lum(bg)<.25,'darker shade at night');
  run(-175,-53.5,60);assert.deepEqual({r:+bg.r.toFixed(6),g:+bg.g.toFixed(6),b:+bg.b.toFixed(6)},{r:.3,g:.35,b:.6},'restored');});
+/* round3-R4 (owner, mid concourse at night: a black void with white halos over the far stand): the corridor shade only in the ENCLOSED ground
+   ring; on the mid concourse (open to the bowl) the sky / haze colour stays and the far plane takes in the whole bowl (BOWL_FAR) */
+ok('mid concourse: the real sky colour (no corridor shade) and the bowl in the far plane; passages looking in see the bowl too',()=>{
+ const api=IV.installInteriorView(),bg={r:.05,g:.07,b:.16},scene={isScene:true,background:bg},root={rotation:{y:0},parent:scene};
+ const cam={aspect:1.6,fov:40,far:5000,near:1,position:{x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z;}},quaternion:{x:0,y:0,z:0,w:1},lookAt(){},updateProjectionMatrix(){}};
+ const run=(x,z,fl,n)=>{for(let i=0;i<n;i++){cam.position.set(x+18,fl+23,z+30);api.apply(cam,1/30,{x,z},fl,root,false,{seated:false},{current:null},{joined:false},{active:false},false);}};
+ for(const a of [-40,-20,20,40]){const m=at('east',59,a);run(-175,-53.5,B,10);run(m.x,m.z,B+P.concourse.top,60);const st=api.view.state;
+  assert.equal(st.kind,V.RING);assert.ok(IV.corridorOpen(st.key),'mid key');assert.deepEqual({...bg},{r:.05,g:.07,b:.16},'night sky kept on the mid concourse');assert.equal(cam.far,IV.BOWL_FAR,'far plane');}
+ run(-175,-53.5,B,10);const g=at('east',47,0);run(g.x,g.z,B,60);const st=api.view.state;if(st.kind===V.PASS&&st.dir===1)assert.equal(cam.far,IV.BOWL_FAR,'passage looking in');});
 
 // 2. WALKS: the walker, the stick, the camera ----------------------------------------------------------------------------------------
 const WORLD=process.env.S2W_LOAD?JSON.parse(fs.readFileSync(process.env.S2W_LOAD,'utf8')):JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"require(process.argv[1]).loadIslandWorld(process.argv[2],{search:'?look=comic&lag_stadium2=1'}).then(e=>{const W=e.world,inA=o=>o.x>-440&&o.x<-110&&o.z>-200&&o.z<90;process.stdout.write(JSON.stringify({obs:e.obstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,...(o.pocket?{pocket:true}:{}),...(o.stepAccess?{stepAccess:true}:{})})),roofs:[...W.buildings,...W.walkSurfaces].filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,...(o.stepAccess?{stepAccess:true}:{})})),props:W.roofObstacles.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,floor:o.floor,top:o.top})),canopies:W.canopies.filter(inA).map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,height:o.height,overhead:true}))}));})",path.join(base,'scripts/island-world-load.cjs'),base],{maxBuffer:64<<20,encoding:'utf8'}));

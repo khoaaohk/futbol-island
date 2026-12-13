@@ -382,7 +382,7 @@ export function createInteriorView(){
         if(ok)break;}
        const cq=Math.cos(vp);st.look.x=c.x+Math.sin(vy)*cq*dist;st.look.z=c.z+Math.cos(vy)*cq*dist;st.look.y=c.y+Math.sin(vp)*dist;}
       lvY=vy;lvP=vp;lvOK=true;}}
-    fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:kind===VIEW.RING&&h>P.concourse.top-1?90/* polish2-merge: the mid concourse at the old 90 (its P1 dressing draws upstairs: +4 at 90) */:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
+    fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:kind===VIEW.PASS||isMid?BOWL_FAR/* round3-R4 (owner, mid concourse at night: a black void over the far stand): a view open to the bowl (the mid concourse, a passage / tunnel looking in at the pitch) sees the whole bowl: far = the seat view's limit, never the corridor's */:kind===VIEW.RING&&h>P.concourse.top-1?90/* polish2-merge: the mid concourse at the old 90 (its P1 dressing draws upstairs: +4 at 90) */:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
    else lvOK=false;
    st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right
@@ -415,9 +415,13 @@ export function createInteriorView(){
  *  sky's brightness: day / sunset / night), so the far end fades into shade, never sky; restored exactly on leaving. No draw, no material:
  *  longer far planes cost +5 to +9 draws on the iPhone profile (ringcost-*.json). */
 export const CORR_TONE='#958b93',CORR_EASE=.5;
+/** round3-R4: the far plane of a view open to the bowl (= stadiumSit.ts S2_SEAT_FAR: not imported, first-load) and the open ring key (mid concourse) */
+export const BOWL_FAR=260;export const corridorOpen=(key:number)=>(key>>4)===VIEW.RING&&(key&15)===MID;
 const lin=(c:number)=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),TONE=[1,3,5].map(i=>lin(parseInt(CORR_TONE.slice(i,i+2),16)/255));
 type RGB={r:number;g:number;b:number};
-export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0,z:0};let fov0=0,far0=0,near0=1;
+/** round3-R4: the installed view's state (mount.ts's corridor hide list reads it: kind, key, dir, weight); null before the install */
+let LIVE:InteriorState|null=null;export const s2ViewState=()=>LIVE;
+export function installInteriorView(){const v=createInteriorView();LIVE=v.state;const cam0={x:0,y:0,z:0};let fov0=0,far0=0,near0=1;
  let scene:{background?:unknown}|null=null,ov=0;const sky={r:0,g:0,b:0},set={r:-1,g:-1,b:-1};
  /** the corridor shade over the shared background Color (k 0..1): the sky's own value is kept whenever anything else wrote it */
  const tone=(bg:RGB|null,k:number)=>{if(!bg)return;if(bg.r!==set.r||bg.g!==set.g||bg.b!==set.b){sky.r=bg.r;sky.g=bg.g;sky.b=bg.b;}
@@ -431,7 +435,7 @@ export function installInteriorView(){const v=createInteriorView(),cam0={x:0,y:0
    const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
    const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
    {if(!scene){let o=root as unknown as {parent?:unknown;isScene?:boolean};while(o&&!o.isScene&&o.parent)o=o.parent as typeof o;if(o&&o.isScene)scene=o as {background?:unknown};}
-    const want=s.w>.5&&!busy&&(s.kind===VIEW.RING||s.kind===VIEW.PASS)?1:0;ov=reduced?want:want>ov?Math.min(1,ov+dt/CORR_EASE):Math.max(0,ov-dt/CORR_EASE);
+    const want=s.w>.5&&!busy&&s.kind===VIEW.RING&&!corridorOpen(s.key)?1:0;/* round3-R4 (owner, mid concourse night: black void + white halos over the far stand): the corridor shade ONLY in the enclosed ground ring; the mid concourse and the passages / tunnels see the bowl or the plaza: real sky / haze */ov=reduced?want:want>ov?Math.min(1,ov+dt/CORR_EASE):Math.max(0,ov-dt/CORR_EASE);
     const bg=scene&&scene.background&&typeof (scene.background as RGB).r==='number'?scene.background as RGB:null;if(ov>0||set.r>=0)tone(bg,ov*ov*(3-2*ov));}
    if(s.w<=0){if(fov0){camera.fov=fov0;camera.far=far0;camera.near=near0;fov0=far0=0;camera.updateProjectionMatrix();}return;}
    if(!fov0){fov0=camera.fov;far0=camera.far;near0=camera.near;}

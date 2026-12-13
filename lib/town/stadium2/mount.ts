@@ -26,7 +26,7 @@ if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards} from './standsParts';
 /** N1: the second person on a two-seat card (the brand-weighted crowd, palette.ts CROWD's tones) */
 const CROWD2=['#5fbf4e','#3f8fd0','#f2c230','#2e8048','#f4efe2','#7fcf6e','#e6dcc4','#244d49'];// POLISH2 P2: the boards' panels + the rim roundels' marks
-import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
+import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenBlocks,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
@@ -45,7 +45,7 @@ import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';import {buildEntrances,isOldGateFrame} from './entrances';
-import {installInteriorView,midKeepsDeck} from './interiorView';
+import {installInteriorView,midKeepsDeck,s2ViewState,VIEW} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
@@ -77,7 +77,7 @@ function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.bas
  else uv=s2NightUV(q.array as Float32Array,n.array as Float32Array,p.kind,tone);
  g.setAttribute('uv',new T.BufferAttribute(uv,2));return g;}
 /** stadium-polish: the camera, as the mount's update last saw it (the wall-occlusion step in f1Setup reads it). */
-const S2_CAM={x:0,y:1e9,z:0};
+const S2_CAM={x:0,y:1e9,z:0,/** round3-R4: the player, same frame */px:0,py:-1e9,pz:0};
 /** stadium-polish: a box standing on the terrace never shows its underside (no camera goes under the ground): its bottom face (the
  *  4th of BoxGeometry's six: +x, -x, +y, -y, +z, -z; 6 vertices each once non-indexed) is not built. -2 triangles a box. */
 function noBottom(g:T.BufferGeometry):T.BufferGeometry{for(const k of ['position','normal','uv'] as const){const at=g.getAttribute(k);if(!at)continue;const n=at.itemSize,src=at.array as Float32Array,out=new Float32Array(src.length-6*n);
@@ -150,7 +150,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
   /** Each frame near the stadium (world.ts calls it with the roof fade's arguments): LOD by distance, and the camera drop-out:
    *  a side's tall mesh is not drawn while the camera-to-player line (hips or head) crosses its box, or the player is under it with
    *  the camera above; it comes back 0.35 s after the line is clear (no flicker at the edge). */
-  update(px,py,pz,cx,cy,cz){S2_CAM.x=cx;S2_CAM.y=cy;S2_CAM.z=cz;const c=P.centre,dist=Math.hypot(cx-c.x,cz-c.z),far=dist>P.lodFar;hiddenNow=[];
+  update(px,py,pz,cx,cy,cz){S2_CAM.x=cx;S2_CAM.y=cy;S2_CAM.z=cz;S2_CAM.px=px;S2_CAM.py=py;S2_CAM.pz=pz;const c=P.centre,dist=Math.hypot(cx-c.x,cz-c.z),far=dist>P.lodFar;hiddenNow=[];
    const draw=(m:T.Mesh|undefined,on:boolean)=>{if(!m)return;const all=m.userData.s2All as number,n=!on?0:far?m.userData.s2Near as number:all;
     if(m.geometry.drawRange.count!==n)m.geometry.setDrawRange(0,n===all?Infinity:n);};
    const camFar=Math.hypot(cx-P.centre.x,cz-P.centre.z)>AWAY+P.footprint.halfZ;
@@ -230,7 +230,7 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  *  Leaving restores every mesh's own visibility at once (compiled and drawn before: no new program). Returns the per-frame step. */
 export const F1_KEEP=190;
 /** F1 counters (headless probes: window.__s2probe.f1): frames inside, chunk meshes hidden now, restores, per-updater skips while inside. */
-export const s2F1={inside:0,hidden:0,extra:0,restored:0,/** stadium-polish: chunk meshes the walls hide now */occ:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
+export const s2F1={inside:0,hidden:0,extra:0,restored:0,/** stadium-polish: chunk meshes the walls hide now */occ:0,/** round3-R4: corridor-hidden meshes now; the north screen hidden (1) */cor:0,screen:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
 let viewNow:()=>StadiumView=()=>'away';
 /** F1: true while the player is INSIDE the new bowl (the mounted one's view; s2World sets it). */
 const stadium2Inside=()=>viewNow()==='inside';
@@ -243,6 +243,16 @@ export const F1_EXTRA_NAMES:readonly string[]=['fishing-posts','fishing-floats',
 export const F1_FAR_NAMES:readonly string[]=['island-shore-water','train-catenary'];
 /** stadium-polish: static per-tile meshes that are not batched chunks; hidden by the walls with the chunks (f1Setup's occlusion step). */
 export const F1_OCC_NAMES:readonly string[]=['interior-island-grass','island-grounding','island-shore-water','train-catenary'];
+/** round3-R4 (audit: the ring by the Main hall drew 85.6 against 68.5 on the north ring): island-wide meshes the chunk / wall rule cannot cut
+ *  (their bounds span the island) that no corridor camera sees: hidden while the ground ring / mid concourse camera, or a passage / tunnel
+ *  camera looking IN, has held the view F1_CORRIDOR_HOLD ms; restored at once on any change. Each one A/B'd by pixels at the ring (n, s,
+ *  by the hall, west, both directions), the mid concourse, both halls and the four tunnels (round3/r4/ab-*.json): `decals-main-island-stones`
+ *  shows in the ring (stones inside the bowl) and stays; looking OUT of a passage / tunnel most of these show, so those views keep them. */
+export const F1_CORRIDOR_NAMES:readonly string[]=['train-catenary','island-shore-water','beach-finds-main','manhole-rims','manhole-cover-instances','decals-main-island-tufts','decals-main-island-flowers','decals-main-island-strips','continuous-sandy-shore','curved-island-foundation'];
+export const F1_CORRIDOR_HOLD=600;
+/** round3-R4 (audit #8, F-02): the north screen's pieces hidden while it stands between the follow camera and a player up on the north
+ *  rooftop: the island chunk(s) holding its frame (found by the frame's centre), its picture + score planes (children of the south ones) */
+export const S2_SCREEN_N_NAMES:readonly string[]=['stadium-screen-north','stadium-score-screen-north'];
 function beyondKeep(m:T.Mesh,c:{x:number;z:number},v:T.Vector3):boolean{if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();const b=m.geometry.boundingSphere!;
  v.copy(b.center).applyMatrix4(m.matrixWorld);return Math.hypot(v.x-c.x,v.z-c.z)-b.radius>F1_KEEP;}
 export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:()=>void):()=>boolean{
@@ -265,14 +275,31 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
   for(const m of meshes)add(m);let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
   root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&!(m as unknown as T.InstancedMesh).isInstancedMesh&&F1_OCC_NAMES.includes(m.name))add(m);});return out;};
  const occOff=()=>{for(const m of occHid)m.visible=true;occHid.clear();occ=null;ox=1e9;s2F1.occ=0;};
+ /* round3-R4: the corridor hide list (F1_CORRIDOR_NAMES): looked up once (made after the world), toggled on a view change only */
+ const corHid=new Map<T.Mesh,boolean>();let corList:T.Mesh[]|null=null,corSig=-1,corT=0;
+ const corMeshes=()=>{if(corList)return corList;const out:T.Mesh[]=[];let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
+  root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&F1_CORRIDOR_NAMES.includes(m.name))out.push(m);});return corList=out;};
+ const corOff=()=>{if(!corHid.size)return;for(const [m,on] of corHid)m.visible=on;corHid.clear();ox=1e9;/* the wall rule re-reads what it owns */s2F1.cor=0;};
+ const corStep=()=>{const v=s2ViewState(),want=!!v&&!v.off&&v.w>=1&&(v.kind===VIEW.RING||v.kind===VIEW.PASS&&v.dir===1),sig=want?v!.key*2+(v!.dir>0?1:0):-1,now=performance.now();
+  if(sig!==corSig){corSig=sig;corT=now;corOff();return;}if(!want||corHid.size||now-corT<F1_CORRIDOR_HOLD)return;
+  for(const m of corMeshes()){if(was.has(m))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}s2F1.cor=corHid.size;};
+ /* round3-R4 (F-02): the north screen out of the way of a player on the north rooftop (re-checked when the camera or player moved 0.5 m) */
+ const SC=S2Land.s2Screen(OP.baseY),NB:S2TallBox={x:OP.centre.x,z:OP.centre.z-SC.z,w:SC.w+2,d:1.2,y0:OP.baseY+OP.outer.top,y1:SC.y+SC.h/2+.6},rimY=OP.baseY+OP.outer.top-1.5;
+ let scrList:T.Mesh[]|null=null,scrOn=false,sx=1e9,sy=1e9,sz=1e9,spx=1e9,spz=1e9;const scrHid=new Map<T.Mesh,boolean>();
+ const scrMeshes=()=>{if(scrList)return scrList;const out:T.Mesh[]=[],at=new T.Vector3(NB.x,(NB.y0+NB.y1)/2,NB.z);
+  for(const m of meshes){if(!m.geometry)continue;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);if(bb.containsPoint(at)&&bb.max.x-bb.min.x<120)out.push(m);}
+  let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&S2_SCREEN_N_NAMES.includes(m.name))out.push(m);});return scrList=out;};
+ const scrStep=()=>{const c=S2_CAM;if(Math.abs(c.x-sx)+Math.abs(c.y-sy)+Math.abs(c.z-sz)+Math.abs(c.px-spx)+Math.abs(c.pz-spz)<.5)return;sx=c.x;sy=c.y;sz=c.z;spx=c.px;spz=c.pz;
+  const on=Math.abs(c.pz-NB.z)<40&&s2ScreenBlocks(c.px,c.py,c.pz,c.x,c.y,c.z,NB,rimY);if(on===scrOn)return;scrOn=on;
+  if(on){for(const m of scrMeshes()){scrHid.set(m,m.visible);m.visible=false;}}else{for(const [m,v] of scrHid)m.visible=v;scrHid.clear();}s2F1.screen=on?1:0;};
  const occStep=()=>{const c=S2_CAM;if(Math.abs(c.x-ox)+Math.abs(c.y-oy)+Math.abs(c.z-oz)<1)return;ox=c.x;oy=c.y;oz=c.z;if(!occ)occ=occList();
-  for(const o of occ){const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
+  for(const o of occ){if(corHid.has(o.m))continue;const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
    if(hide){if(!occHid.has(o.m)&&o.m.visible){o.m.visible=false;occHid.add(o.m);}}else if(occHid.delete(o.m))o.m.visible=true;}
   s2F1.occ=occHid.size;};
- return ()=>{const inside=stadium2Inside();if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;
+ return ()=>{scrStep();const inside=stadium2Inside();if(!inside){corOff();corSig=-1;}if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;
    if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;for(const m of extras())if(!was.has(m)){was.set(m,m.visible);m.visible=false;s2F1.extra++;}}
    else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.extra=0;s2F1.restored++;restore();}}
-  if(inside){occStep();s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
+  if(inside){corStep();occStep();s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
 
 /** stadium-shape (owner Dec 11: "the stores / virtual shops should be here and not in the plaza"): the two shop fronts' bodies in the
  *  east facade's bays (storeFronts.ts storeFrontBoxes(): ~0.95 m out from the bay back; tests/stadium2-stores.cjs pins them): solid. */
