@@ -150,7 +150,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  // 13. ROUND3-R3 THE 5-A-SIDE COURT (landscape.ts S2_COURT; audit #5 "the south half is an empty slab"): flat paint on the paving (the joint
  //     level, its lines 12 mm over it), two goals (3 bars each), two rows of step seats behind the west goal (their collider: landscapeBuild)
  {const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
-  const yF=P.baseY+PLAZA_JOINT.y,yL=yF+.014/* > 12 mm: the coplanar rule */,h=K.line/2,X0=K.x-K.w/2,X1=K.x+K.w/2,Z0=K.z-K.d/2,Z1=K.z+K.d/2,LC=LAND_C.gateWalk;
+  const yF=P.baseY+PLAZA_JOINT.y,yL=yF+.02/* ROUND3-R3 stack: 20 mm over the court's paint */,h=K.line/2,X0=K.x-K.w/2,X1=K.x+K.w/2,Z0=K.z-K.d/2,Z1=K.z+K.d/2,LC=LAND_C.gateWalk;
   flat(X0,X1,Z0,Z1,yF,LAND_C.pitGrass);
   flat(X0-h,X1+h,Z0-h,Z0+h,yL,LC);flat(X0-h,X1+h,Z1-h,Z1+h,yL,LC);flat(X0-h,X0+h,Z0+h,Z1-h,yL,LC);flat(X1-h,X1+h,Z0+h,Z1-h,yL,LC);// touch + goal lines
   flat(K.x-h,K.x+h,Z0+h,Z1-h,yL,LC);// halfway line

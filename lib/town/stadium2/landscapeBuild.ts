@@ -5,7 +5,7 @@
 // region pass hides it with the west, F1 with the island's far chunks. Its counts go to town.userData.s2Landscape (tests).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,type LTree} from './landscape';
+import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,type LTree} from './landscape';
 import {S2_WALK,onS2Walk,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT,S2_GATE_TRAILS} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
@@ -73,7 +73,7 @@ const CASTS:readonly (readonly [number,number])[]=[[-418,24],[-402.7,-199.4],[-3
 /** ROUND3-R3 (A-09: "the Gate A trail ends as a round blob on the grass"): a square TRAIL LANDING at each gate trail's start: one quad the
  *  trail's width in its gravel tone (westPark.ts PATH_C) from just past the drawn round cap's widest point (GATE_TRAIL_DRAW + `past` m
  *  along) to the walk's edge band, `y` 12 mm over the trail ribbon (-0.045): the gravel meets the paving square, the cap is under it. */
-export const TRAIL_LANDING={c:'#eddfbb',y:-.033,past:.35} as const;
+export const TRAIL_LANDING={c:'#eddfbb',y:-.025/* 20 mm over the ribbon */,past:.35} as const;
 /** ROUND3-R3: the court's step seats: one collider over both rows (solid in the walk data; nothing steps up 0.45 m). */
 export function courtSeatBox(){const S=S2_COURT.seats;return {x:(S.x0+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-S.x0,d:S.z1-S.z0};}
 
@@ -99,7 +99,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  /* stadium-shape2: the shop walk runs along the facade (x -204.9..-199.4), across the x -200 zone line: its two quads would be a zone (and a
     batch / draw) of their own (cell -6:-2, 4 triangles). It is the forecourt's paving: it joins the forecourt's batch (world.ts batchCell idiom). */
  const FC_CELL=s2LandZoneCell((S2_FORECOURT.minX+S2_FORECOURT.maxX)/2,(S2_FORECOURT.minZ+S2_FORECOURT.maxZ)/2);
- for(const f of plan.flats){const m=flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone.startsWith('shop-walk')&&m)m.userData.s2Cell=FC_CELL;if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
+ for(const f of plan.flats){if(f.zone==='forecourt-joint')continue;/* ROUND3-R3: the baked forecourt joints lay 12 mm UNDER the apron (the dress draws the visible grid): not laid (a shimmer source, and triangles) */const m=flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone.startsWith('shop-walk')&&m)m.userData.s2Cell=FC_CELL;if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
  walk(plan.walk,plan.walkSkip);yield;
  const paths=parkPathLines();
  for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),cx=(ax+bx)/2,cz=(az+bz)/2;
@@ -108,7 +108,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
    const first=k.a[0]===S2_GATE_WALK.path[2][0]&&k.a[1]===S2_GATE_WALK.path[2][1],ux=(bx-ax)/l,uz=(bz-az)/l;
    if(first){flatQuad(cx+ux*1.125,cz+uz*1.125,l+2.25,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx+ux*1.125,z:cz+uz*1.125,w:Math.abs(bx-ax)+2.25,d:Math.abs(bz-az)+4.5});continue;}
    flatQuad(cx,cz,l+4.5,4.5,yaw,LAND_C.gateWalk,LAND_Y.gateWalk);surfaceAreas.push({kind:'path',x:cx,z:cz,w:Math.abs(bx-ax)+4.5,d:Math.abs(bz-az)+4.5});continue;}
-  if(ax<-205.5&&bx<-205.5)continue;flatQuad(cx,cz,l+.05,.45,yaw,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;
+  if(ax<-205.5&&bx<-205.5)continue;/* ROUND3-R3: the kerb strip is laid below as ONE mitred strip (kerbStrips) */
   // low shrubs on the grass side of the apron's edge (outward normal), every ~3.2 m, never on a trail or the park walk's mouth
   const nx=(bz-az)/l,nz=-(bx-ax)/l;const step=[0,.5,1].some(f=>GLOBAL_TILES.includes(s2LandZoneCell(ax+(bx-ax)*f,az+(bz-az)*f)))?6.4:KERB_SHRUB_STEP;for(let d=1.6;d<l;d+=step){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
    if(x>-150&&z>-58&&z<-2){reject('park-walk');continue;}
@@ -118,7 +118,20 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  for(const c of Object.values(S2_GATE_TRAILS)){const [x0,z0]=c[0],l0=Math.hypot(c[1][0]-x0,c[1][1]-z0)||1,ux=(c[1][0]-x0)/l0,uz=(c[1][1]-z0)/l0;let a=0;while(a<12&&onS2Walk(x0+ux*a,z0+uz*a,S2_WALK.edge))a+=.05;
   const b=Math.max(a+1.5,3.45+TRAIL_LANDING.past),m=(a+b)/2;flatQuad(x0+ux*m,z0+uz*m,TRAIL_WIDTH,b-a,-Math.atan2(uz,ux)+Math.PI/2,TRAIL_LANDING.c,TRAIL_LANDING.y);}
  /* night-n3: the plaza's border course (landscape.ts PLAZA_BORDER: the walk edge's stone and level, inside the kerb) */
- for(const k of plan.border){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.3)continue;flatQuad((ax+bx)/2,(az+bz)/2,l+.02,PLAZA_BORDER.w,-Math.atan2(bz-az,bx-ax),LAND_C.walkEdge,LAND_Y.edge);st.border!++;}
+ /* ROUND3-R3 (owner: stripes, stub, notches): the KERB and the BORDER as mitred strips (no gap / overlap at a bend), in <= 8-vertex pieces
+    (each joins its own tile's batch); the kerb -0.05..0.42 m and the border 0.47..1.17 m inside the kerb line: they never overlap */
+ const ribbon=(a:[number,number][],b:[number,number][],c:string,y:number)=>{for(let i0=0;i0+1<a.length;i0+=7){const i1=Math.min(a.length-1,i0+7);let cx=0,cz=0;for(let i=i0;i<=i1;i++){cx+=a[i][0]+b[i][0];cz+=a[i][1]+b[i][1];}const n=2*(i1-i0+1);cx/=n;cz/=n;
+   const pos:number[]=[],idx:number[]=[];for(let i=i0;i<=i1;i++)pos.push(a[i][0]-cx,0,a[i][1]-cz,b[i][0]-cx,0,b[i][1]-cz);
+   for(let k=0;k<i1-i0;k++){const q=k*2;idx.push(q,q+1,q+2,q+1,q+3,q+2);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   {const A=new T.Vector3(pos[0],0,pos[2]),B=new T.Vector3(pos[3],0,pos[5]),C=new T.Vector3(pos[6],0,pos[8]);if(B.clone().sub(A).cross(C.clone().sub(A)).y<0)for(let t=0;t<idx.length;t+=3){const s2=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=s2;}}
+   g.setIndex(idx);g.computeVertexNormals();put(g,c,cx,y,cz).castShadow=false;st.flats++;}};
+ {/* the kerb strip, 1 m samples, broken where the central walk runs out across the kerb line onto the park plaza (no kerb across a walk) */
+  const L=kerbLine(),A=s2Offset(L,KERB_STRIP.o0),B=s2Offset(L,KERB_STRIP.o1),W=FC_WALK,inW=(x:number,z:number)=>x>W.minX-.3&&x<W.maxX+.3&&z>W.minZ-.3&&z<W.maxZ+.3;let ra:[number,number][]=[],rb:[number,number][]=[];
+  const flush=()=>{if(ra.length>1){ribbon(ra,rb,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;}ra=[];rb=[];};
+  for(let i=0;i+1<L.length;i++){const n=Math.max(1,Math.ceil(Math.hypot(L[i+1][0]-L[i][0],L[i+1][1]-L[i][1])));for(let k=0;k<=n;k++){if(k===n&&i+2<L.length)continue;const t=k/n,a:[number,number]=[A[i][0]+(A[i+1][0]-A[i][0])*t,A[i][1]+(A[i+1][1]-A[i][1])*t],b:[number,number]=[B[i][0]+(B[i+1][0]-B[i][0])*t,B[i][1]+(B[i+1][1]-B[i][1])*t];
+   if(inW((a[0]+b[0])/2,(a[1]+b[1])/2)||inW(a[0],a[1])||inW(b[0],b[1])){flush();continue;}ra.push(a);rb.push(b);}}flush();}
+ {const runs=new Map<string,[number,number][]>();for(const k of plan.border){let r=runs.get(k.zone);if(!r){runs.set(k.zone,r=[k.a]);}r.push(k.b);st.border!++;}
+  for(const r of runs.values())if(r.length>1)ribbon(s2Offset(r,-PLAZA_BORDER.w/2),s2Offset(r,PLAZA_BORDER.w/2),LAND_C.walkEdge,LAND_Y.edge);}
  yield;
  /* stadium-fix2 (VERIFY-DEC11 #6): the hedgeClump read as little green pyramids on the grass; the island's own round 3-clump bush
     (broadleafBush, the shared foliage paint: 0 new materials) at half the old rhythm, and none within 16 m of a gate opening */
@@ -162,7 +175,15 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:3.4*p.s,visualD:3.4*p.s,canopyHeight:q.top-.7*p.s});}
    else{const b=broadleafTree(p.x,p.z,p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low});put(b.bark,'#9d805b',p.x,y0,p.z);put(b.leaves,b.paint??colour,p.x,y0,p.z).userData.leafShade=b.shade;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:2*b.reach,visualD:2*b.reach,canopyHeight:b.top-.7*p.s});}});
-  {const g=new T.CircleGeometry(pave?FC_PIT.r:1.9*p.s,pave?8:9);g.rotateX(-Math.PI/2);put(g,pave?LAND_C.pitPave:LAND_C.pitGrass,p.x,pave?LAND_Y.pit:LAND_Y.grassPit,p.z);}
+  if(pave){/* ROUND3-R3 (owner: "the trees are not connected"): a square pit in the paving: the soil (20 mm over the apron) and a stone frame
+    round it (12 mm higher, no overlap); the joints stop on the frame's outer edge (landscape.ts PIT_OUT) */const H=FC_PIT.half,O=H+FC_PIT.frame;
+   {const g=new T.PlaneGeometry(2*H,2*H);g.rotateX(-Math.PI/2);put(g,LAND_C.pitPave,p.x,LAND_Y.pit,p.z);}
+   {const pos:number[]=[],idx:number[]=[];const ring=[[-O,-O],[O,-O],[O,O],[-O,O]],inn=[[-H,-H],[H,-H],[H,H],[-H,H]];
+    for(let i=0;i<4;i++)pos.push(ring[i][0],0,ring[i][1],inn[i][0],0,inn[i][1]);for(let i=0;i<4;i++){const a=i*2,b=((i+1)%4)*2;idx.push(a,b+1,b,a,a+1,b+1);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    {const v=(k:number)=>new T.Vector3(pos[k*3],0,pos[k*3+2]);if(v(idx[1]).sub(v(idx[0])).cross(v(idx[2]).sub(v(idx[0]))).y<0)for(let t=0;t<idx.length;t+=3){const q=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=q;}}
+    g.setIndex(idx);g.computeVertexNormals();put(g,LAND_C.kerb,p.x,PIT_FRAME_Y,p.z);}}
+  else{const g=new T.CircleGeometry(1.9*p.s,9);g.rotateX(-Math.PI/2);put(g,LAND_C.pitGrass,p.x,LAND_Y.grassPit,p.z);}
   collide(trunkCollider(p.x,p.z,.2*p.s),'tree');st.trees++;};
  for(const p of plan.trees){tree(p);if(st.trees%6===0)yield;}
  for(const f of globePlace().frame)tree({x:f.x,z:f.z,s:1.2,kind:'broad',zone:'globe-frame'});/* plaza-globe: trees framing it from behind (north) */
