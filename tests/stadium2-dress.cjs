@@ -15,13 +15,16 @@ const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/to
 (async()=>{
  const D=load(path.join(base,'lib/town/stadium2/dress.ts')),PT=load(path.join(base,'lib/town/stadium2/parts.ts')),L=load(path.join(base,'lib/town/stadium2/layout.ts')),LS=load(path.join(base,'lib/town/stadium2/landscape.ts'));
  const P=L.s2Params(),dress=D.s2Dress(),dst=D.s2DressStats();
+ /* ROUND4-Q3: the pieces on a wall are five-sided meshes now (no back face): checked as their boxes (bounding box of the faces) with the boxes */
+ const wallBoxes=[...dress.parts.filter(p=>p.kind==='box'),...dress.parts.filter(p=>p.kind==='mesh'&&(p.pos.length===24||p.pos.length===30)).map(p=>{const xs=[],ys=[],zs=[];for(let i=0;i<p.pos.length;i+=3){xs.push(p.pos[i]);ys.push(p.pos[i+1]);zs.push(p.pos[i+2]);}
+  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);return {kind:'box',box:{x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,y0:Math.min(...ys),y1:Math.max(...ys)}};}).filter(p=>p.box.y1-p.box.y0>.02)];
  await ok(`dress (facade / gates / roofs / perimeter): ${dst.pieces} pieces, ${dst.tris} triangles <= ${CAPS.dressTris}, only the bowl's own groups (0 draws)`,()=>{
   assert.ok(dst.tris<=CAPS.dressTris,'dress triangles '+dst.tris);const groups=new Set(['outer','inner','east','west','north','south']);
   for(const p of dress.parts)assert.ok(groups.has(p.group),'group '+p.group);
   const known=new Set([...PT.s2Parts({}).labels.map(l=>l.text),...L.s2Gates().filter(g=>!g.passage).map(g=>g.name)]);/* stadium-fix2: the gate names live only on the dress's arch (one per face); same atlas texts */for(const l of dress.labels)assert.ok(known.has(l.text),'label text not on the atlas: '+l.text);});
  await ok('dress: nothing below the terrace, nothing inside the pitch / stands, every gate opening and passage left open',()=>{
-  for(const p of dress.parts){if(p.kind!=='box')continue;assert.ok(p.box.y0>=P.baseY-.01,'below ground');}
-  for(const g of L.s2Gates()){const half=g.width/2-.05;for(const p of dress.parts){if(p.kind!=='box'||p.box.y0>P.baseY+(g.passage?6.3:4.3)||p.box.y1<=P.baseY+.1)continue;/* stadium-fix2: floor paving (<= 10 cm) never blocks an opening */const b=p.box;
+  for(const p of wallBoxes){if(p.kind!=='box')continue;assert.ok(p.box.y0>=P.baseY-.07,'below ground');/* ROUND4-Q3: the court's step seats stand IN the plaza paving (5 cm under the datum) */}
+  for(const g of L.s2Gates()){const half=g.width/2-.05;for(const p of wallBoxes){if(p.kind!=='box'||p.box.y0>P.baseY+(g.passage?6.3:4.3)||p.box.y1<=P.baseY+.1)continue;/* stadium-fix2: floor paving (<= 10 cm) never blocks an opening */const b=p.box;
    const dx=Math.abs(b.x-g.x),dz=Math.abs(b.z-g.z),along=Math.abs(g.alongX)>.5?dx-b.w/2:dz-b.d/2,out=Math.abs(g.alongX)>.5?dz-b.d/2:dx-b.w/2;
    assert.ok(!(along<half&&out<1.5),'a dress piece in the opening of '+g.id);}}});
  await ok('0 new materials / textures / programs / lights / per-frame work / see-through in the dress and land sources',()=>{
@@ -51,7 +54,8 @@ const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/to
   assert.deepEqual(bad.slice(0,5),[]);const sb=st.boxes.filter(b=>b.kind==='court-seats');assert.equal(sb.length,1,'seat collider');const S=LS.S2_COURT.seats;assert.ok(sb[0].w>=S.x1-S.x0-.01&&sb[0].d>=S.z1-S.z0-.01);
   assert.ok(on.obstacles.some(o=>Math.abs(o.x-sb[0].x)<.01&&Math.abs(o.z-sb[0].z)<.01),'seat collider in the walk data');
   const ct=plan.trees.filter(t=>t.zone==='court');assert.ok(ct.length>=2&&ct.length<=6,'court trees '+ct.length);for(const t of ct)assert.ok(!LS.inS2Court(t.x,t.z,1.2),'court tree on the court');
-  for(const r of LS.s2PlazaJoints())assert.ok(!(r.x1>K.minX&&r.x0<K.maxX&&r.z1>K.minZ&&r.z0<K.maxZ),'a plaza joint on the court');});
+  {const b=LS.S2_COURT.border-.1,C2={x0:LS.S2_COURT.x-LS.S2_COURT.w/2-b,x1:LS.S2_COURT.x+LS.S2_COURT.w/2+b,z0:LS.S2_COURT.z-LS.S2_COURT.d/2-b,z1:LS.S2_COURT.z+LS.S2_COURT.d/2+b},S=LS.S2_COURT.seats;/* ROUND4-Q3: the joints end ON the court's border course (under it, 10 cm) and on the seats' faces */
+   for(const r of LS.s2PlazaJoints()){assert.ok(!(r.x1>C2.x0+.001&&r.x0<C2.x1-.001&&r.z1>C2.z0+.001&&r.z0<C2.z1-.001),'a plaza joint on the court');assert.ok(!(r.x1>S.x0+.001&&r.x0<S.x1-.001&&r.z1>S.z0+.001&&r.z0<S.z1-.001),'a plaza joint under the seats');}}});
  await ok('switch ON: every added mesh is out of the shadow pass and painted (joins a paint batch: no new material)',()=>{let bad=0;
   assert.ok(st.meshes>0);const B=SRC[2][1];assert.ok(/m\.castShadow=false;m\.userData\.paintNoShadow=true/.test(B),'the builder marks every piece it made');
   assert.equal(bad,0);});
