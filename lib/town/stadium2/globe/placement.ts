@@ -19,6 +19,11 @@ export const GLOBE_RULES={walk:5,axis:14,road:14,roadHalf:3,perim:5.5,sphereK:.4
   *  the sphere FLOATS over the pool (its water at `waterY` over the ground), `gap` m of air under it, its top still level with the rim;
   *  the plinth keeps the size `sphereK` gives (so the plaza's layout does not move) */
  waterY:1.06,gap:3} as const;
+/** round4-Q6 (owner Dec 13: "add a base to the bottom that looks like it's projecting up the globe"): the hologram PROJECTOR in the
+ *  pool's middle (heights over the ground; the plinth build bakes its body, globe.ts draws its light cone + the light on the water in the
+ *  points / arcs batch): a dark machined dish `r` m round (8 m across), its top `top` m up (0.94 m over the water), a glowing lens `lens` m
+ *  round in a raised collar; the cone of light rises from the lens to the sphere's underside. */
+export const GLOBE_PROJECTOR={r:4,rTop:3.6,top:2,lens:2.4,collar:.18} as const;
 export type GlobePlace={x:number;z:number;/** ground (world y) */y:number;/** sphere radius / centre height over the ground / top */r:number;cy:number;top:number;
  /** plinth radius, the hedge ring on its step, the pool */R:number;rim:number;/** the air between the pool's water and the sphere's underside (m) */gap:number;
  /** kiosks (world x / z, yaw: the face looks out from the globe) */kiosks:{x:number;z:number;yaw:number;stat:GlobeStatId}[];

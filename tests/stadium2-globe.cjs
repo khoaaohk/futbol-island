@@ -30,7 +30,7 @@ ok(`size: sphere r ${G.r} (diameter ${(2*G.r).toFixed(1)} m), centre ${G.cy.toFi
     water and the sphere, the sphere inside the pool's rim (nothing under it to walk into: the plinth's collider is the whole drum), and no
     stand / cup / meridian ring in the plinth build (a dark disc on the water under it instead) */
  const W=PL.GLOBE_RULES.waterY;assert.ok(G.cy-G.r-W>=2.5-1e-6&&G.cy-G.r-W<=3.5+1e-6,'air gap '+(G.cy-G.r-W));assert.ok(Math.abs(G.gap-(G.cy-G.r-W))<.01);assert.ok(G.r<G.R-1.5,'over the pool');
- {const B=src('lib/town/stadium2/landscapeBuild.ts'),pl=B.slice(B.indexOf('function globePlinth'),B.indexOf('collide({x,z,w:2*R'));assert.ok(!/TorusGeometry\(G\.arc|#c9a14a|colH/.test(pl),'no stand / meridian');assert.ok(/CircleGeometry\(G\.r\*\.82/.test(pl),'the shadow disc');}
+ {const B=src('lib/town/stadium2/landscapeBuild.ts'),pl=B.slice(B.indexOf('function globePlinth'),B.indexOf('collide({x,z,w:2*R'));assert.ok(!/TorusGeometry\(G\.arc|#c9a14a|colH/.test(pl),'no stand / meridian');assert.ok(!/CircleGeometry\(G\.r\*\.82|globeShade/.test(pl),'round4-Q6: no shadow disc (it read as a stain)');assert.ok(/GLOBE_PROJECTOR/.test(pl)&&/machineGlow=\[PROJ_GLOW\.lens/.test(pl),'round4-Q6: the projector base');}
  L.s2Configure({outer:{...P.outer,top:P.outer.top+3.5}});const H=PL.globePlace();L.s2Configure(null);
  assert.ok(Math.abs(H.cy+H.r-P.outer.top-3.5)<1e-6,'top follows');assert.ok(G.r>10.5&&G.r<11.5,'~22 m floating sphere (polish2-P3: top at the rim, 3 m over the water): '+G.r);assert.ok(H.r>G.r,'grows with a taller bowl: '+H.r);assert.ok(H.slack>=0||H.R>=H.r*.75,'still fits: '+H.slack);
  console.log('     taller bowl: r '+H.r+' R '+H.R+' slack '+H.slack+' at ('+H.x+', '+H.z+')');});
@@ -50,9 +50,19 @@ const GS=code(src('lib/town/stadium2/globe/globe.ts'));
 const num=re=>{const m=re.exec(GS);assert.ok(m,'not found: '+re);return m.slice(1).map(Number);};
 ok('cost: <= 9,000 triangles (sphere + 300 points + 24 arcs + rim band + kiosk screens), points <= 300, arcs <= 24 in one buffer',()=>{
  const [w,h]=num(/SEG=\{w:(\d+),h:(\d+),arc:(?:\d+)\}/),[arc]=num(/arc:(\d+)\}/),[pairs,loops]=num(/ARCS=\{pairs:(\d+),loops:(\d+)\}/),[rimSeg]=num(/CylinderGeometry\([^)]*?,(\d+),1,true\)/);
- const sphere=w*(h-1)*2,points=300*2,arcs=(pairs+loops)*arc*2,rim=rimSeg*2,screens=5*2,total=sphere+points+arcs+rim+screens;
+ const [ringSeg,ringRows]=num(/RingGeometry\(r0,r1,(\d+),(\d+)\)/),cone=8*2,light=32*2*2,water=ringSeg*ringRows*2;
+ const sphere=w*(h-1)*2,points=300*2,arcs=(pairs+loops)*arc*2,rim=rimSeg*2,screens=5*2,total=sphere+points+arcs+rim+screens+cone+light+water;
  assert.ok(pairs+loops<=24,'arcs '+(pairs+loops));assert.ok(/slice\(0,300\)/.test(GS),'points capped at 300');assert.ok(total<=9000,'triangles '+total);
- assert.equal((GS.match(/new T\.Mesh\(/g)||[]).length,4,'4 meshes = 4 draws');console.log(`     triangles: sphere ${sphere} + points ${points} + arcs ${arcs} + rim ${rim} + screens ${screens} = ${total}`);});
+ assert.equal((GS.match(/new T\.Mesh\(/g)||[]).length,5,'5 meshes = 5 draws (round4-Q6: + the pool water; the cone / water light ride in the points batch) <= 6');
+ assert.ok(/for\(let i=0;i<=8;i\+\+\)/.test(GS)&&/n=32;/.test(GS),'cone 8 rows, water light 32 segments');assert.ok(216+cone<=400,'projector base + cone <= 400');
+ console.log(`     triangles: sphere ${sphere} + points ${points} + arcs ${arcs} + rim ${rim} + screens ${screens} + cone ${cone} + water light ${light} + water ${water} = ${total} (+ 216 baked projector)`);});
+ok('round4-Q6 hologram: ONE front pass (no BackSide / DoubleSide sphere, no second sphere mesh), alpha-over, the far side traced, flicker <= 3 % under 3 Hz, night <= x1.5; pool water = the Lily Pond material instance',()=>{
+ const mk=/function makeSphereMat\(\)\{[\s\S]*?\n/.exec(GS)[0];assert.ok(/transparent:true/.test(mk)&&!/side:/.test(mk)&&!/blending:/.test(mk),'front side, normal (alpha-over) blending');
+ assert.equal((GS.match(/makeSphereMat\(\)/g)||[]).length,2,'one sphere material');assert.ok(/landAt\(\(vO-2\.\*dot\(vO,rd\)\*rd\)\/uR\)/.test(GS),'far side by the exit point');
+ const fl=/\(1\.\+\.(\d+)\*sin\(uTime\*([\d.]+)\)\+\.(\d+)\*sin\(uTime\*([\d.]+)\+[\d.]+\)\)/.exec(GS);assert.ok(fl,'flicker');const amp=Number('.'+fl[1])+Number('.'+fl[3]);assert.ok(amp<=.03,'flicker '+amp);
+ assert.ok(Number(fl[2])/(2*Math.PI)<3&&Number(fl[4])/(2*Math.PI)<3,'flicker under 3 Hz');assert.ok(/col\*=\(1\.\+\.5\*uNight\)/.test(GS),'night x1.5');
+ assert.ok(/customProgramCacheKey\(\)===POND_KEY/.test(GS)&&/POND_KEY='park-pond-water-v4-clear'/.test(GS),'the pond material, found not copied');
+ assert.ok(/'park-pond-water-v4-clear'/.test(src('lib/graphics/pondWater.ts')),'the key still matches pondWater.ts');assert.ok(!/createPondWaterMaterial|onBeforeCompile/.test(GS),'no water material of our own');});
 ok('ROUND3-R3 (owner: one band): ONE FUTBOL ISLAND wordmark band round the equator, one thin pill row hugging it above + one below, nothing near the poles',()=>{
  const m=/const BANDS[^=]*=(\[\[[^;]*\]\]);/.exec(GS);assert.ok(m,'BANDS');const B=JSON.parse(m[1].replace(/\.(\d)/g,'0.$1').replace(/-0\./g,'-0.'));
  const word=B.filter(b=>b[2]===0),tick=B.filter(b=>b[2]>0);assert.equal(word.length,1,'wordmark bands');assert.ok(Math.abs(word[0][0]-.5)<.01&&word[0][1]<=.075+1e-9,'the band is the equator one, no taller');
@@ -92,7 +102,7 @@ ok('privacy: thresholds (>= 5), counts rounded down to 5s, whole degrees, region
   visitorHash:'abc',playerId:'p-123',sessions:[{id:'x'}]});
  const rows=[row('2026-11-01',{v:20,c:{US:{v:12},GB:{v:4},FR:{v:2},DE:{v:7}},r:{'US-CA':{v:6},'US-TX':{v:3},'GB-ENG':{v:4}}}),row('2026-11-02',{v:9,c:{US:{v:3},DE:{v:1}},r:{'US-CA':{v:1}}})];
  const s=D.aggregateGlobe(rows,new Date('2026-12-12T10:00:00Z'));
- assert.equal(s.totals.players,25);assert.equal(s.totals.countries,4);assert.equal(s.totals.gamesPlayed,10);assert.equal(s.totals.cardsCollected,5);assert.equal(s.totals.fishCaught,10);assert.equal(s.totals.goals,10);assert.equal(s.totals.minutesPlayed,20);
+ assert.equal(s.totals.players,25);assert.equal(s.totals.countries,2,'round4-Q6: qualifying countries only (US 12, DE 7 on one day; GB 4 / FR 2 never 5 on a day)');assert.equal(s.totals.gamesPlayed,10);assert.equal(s.totals.cardsCollected,5);assert.equal(s.totals.fishCaught,10);assert.equal(s.totals.goals,10);assert.equal(s.totals.minutesPlayed,20);
  const CA=load('lib/town/stadium2/globe/centroids.ts');const at=k=>{const ll=CA.REGION_LL[k]||CA.COUNTRY_LL[k];return s.places.find(p=>p.lat===ll[0]&&p.lon===ll[1]);};
  assert.equal(at('US-CA').n,5);assert.equal(at('US-TX'),undefined,'a region under 5 is not shown');assert.equal(at('US').n,5,'US rest = 15 - 7 -> 8 -> 5');assert.equal(at('GB'),undefined,'GB 4');assert.equal(at('FR'),undefined);assert.equal(at('DE').n,5);
  for(const p of s.places){assert.ok(Number.isInteger(p.lat)&&Number.isInteger(p.lon)&&p.n%5===0&&p.n>=5);assert.deepEqual([...Object.keys(p)].sort(),['lat','lon','n']);}
@@ -100,6 +110,24 @@ ok('privacy: thresholds (>= 5), counts rounded down to 5s, whole degrees, region
  assert.deepEqual([...Object.keys(s)].sort(),['places','since','totals','updatedAt','v']);
  const many=[row('2026-11-03',{v:0,c:Object.fromEntries(Object.keys(CA.COUNTRY_LL).map(k=>[k,{v:9}])),r:Object.fromEntries(Object.keys(CA.REGION_LL).map(k=>[k,{v:9}]))})];
  const m=D.aggregateGlobe(many);assert.ok(m.places.length<=300&&m.places.length>150);});
+ok('round4-Q6 place rule: a place only once >= 5 DIFFERENT players came from it on the SAME day (one child on 5 days lights nothing)',()=>{
+ const CA=load('lib/town/stadium2/globe/centroids.ts'),day=(d,c,r)=>({day:'2026-11-'+String(d).padStart(2,'0'),visitors:c.FR?c.FR.v:1,dims:{country:c,region:r||{}}});
+ const at=(s,k)=>{const ll=CA.REGION_LL[k]||CA.COUNTRY_LL[k];return s.places.find(p=>p.lat===ll[0]&&p.lon===ll[1]);};
+ // one visitor from France on five days: 5 visits summed, never 5 on a day -> no place, no country
+ const one=D.aggregateGlobe([1,2,3,4,5].map(d=>day(d,{FR:{v:1}})));assert.equal(at(one,'FR'),undefined,'one child on 5 days');assert.equal(one.places.length,0);assert.equal(one.totals.countries,0,'one child adds no country');
+ assert.equal(D.globeTopCountries(one).length,0,'nobody in Most players from');
+ // even 4 a day for 30 days (120 visits): still nothing
+ const four=D.aggregateGlobe([...Array(30)].map((_,i)=>day(i+1,{FR:{v:4}})));assert.equal(four.places.length,0);assert.equal(four.totals.countries,0);
+ // five visitors on one day: the place appears (size from the total, rounded down to 5)
+ const five=D.aggregateGlobe([day(1,{FR:{v:5}}),day(2,{FR:{v:3}})]);assert.equal(at(five,'FR').n,5);assert.equal(five.totals.countries,1);assert.equal(D.globeTopCountries(five)[0].code,'FR');
+ // a state: one child from Texas on 6 days does not stand alone and does not lift the US rest either
+ const tx=D.aggregateGlobe([1,2,3,4,5,6].map(d=>day(d,{US:{v:1}},{'US-TX':{v:1}})));assert.equal(tx.places.length,0);assert.equal(tx.totals.countries,0);
+ // a standing state is taken out of its country's rest day by day: CA 5 + 2 others on day 1, CA 6 on day 2 -> CA stands, the US rest (2, 0) does not
+ const ca=D.aggregateGlobe([day(1,{US:{v:7}},{'US-CA':{v:5},'US-NV':{v:2}}),day(2,{US:{v:6}},{'US-CA':{v:6}})]);assert.equal(at(ca,'US-CA').n,10);assert.equal(at(ca,'US'),undefined,'US rest never 5 on a day');
+ assert.equal(ca.totals.countries,1);
+ const S=src('lib/town/stadium2/globe/globeData.ts');assert.ok(/o\.best<P\.min/.test(S),'qualification by the best single day');});
+ok('round4-Q6 kiosk panel: the totals notice + the place rule in kid words',()=>{const H=src('components/stadium2/GlobeHud.tsx');
+ assert.ok(H.includes('These are totals of everyone together. A place shows only when at least five players came from it on the same day.'));});
 ok('centroids: whole degrees, in range, ~190 countries + 50 US states / DC + 10 provinces',()=>{const CA=load('lib/town/stadium2/globe/centroids.ts');
  const c=Object.values(CA.COUNTRY_LL),r=Object.values(CA.REGION_LL);assert.ok(c.length>=180,'countries '+c.length);assert.ok(r.length>=60,'regions '+r.length);
  for(const [a,b] of [...c,...r])assert.ok(Number.isInteger(a)&&Number.isInteger(b)&&Math.abs(a)<=90&&Math.abs(b)<=180);
