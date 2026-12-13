@@ -15,7 +15,7 @@ import {S2C,S2C_WALK} from './palette';
 import {concoursePlan,midOpen,RING_BORDER,RING_LANE,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
 import {ringAt} from './interiorView';
 import {s2NightWeight,S2N} from './night';// N1 night core: the ring is INDOORS (lit at night)
-import {entranceMouths} from './entrances';
+import {entranceMouths,ringMitre,RING_W} from './entrances';
 
 // --- atlas layout (pixels; 1024 x 1024) ----------------------------------------------------------------------------------------
 /** round3-merge (owner rule): one texel of wall art <= 2.5 cm (the 256 px mural cell <= 6.4 m across) */
@@ -35,6 +35,11 @@ const LESSON_IDS=Object.keys(CONCOURSE_LESSONS);
 // --- colours ---------------------------------------------------------------------------------------------------------------------
 /** stadium-entrances: the ring's floor skin (entrances.ts RING_FLOOR_Y) sits over the paving (6 cm); every floor mark here rides on it */
 const RF=.065;
+/** ROUND4-Q1 (R2 indoor floors >= 5 mm between different colours; T1 found the joints 4 mm under the stripe, the border 2-3 mm under the
+ *  joints / mats): the ring + mid floor marks' stack over their floor (m): border course, joints, the quarter stripe, mats / bay floor */
+export const FLOOR_STACK={border:.005,joint:.010,stripe:.015,mat:.020} as const;
+/** ROUND4-Q1 item 6: a plate / sign on a vomitory wing wall: its strip this far off the wall (the wing band, parts.ts, is 3 cm proud: 15 mm over it; its words 5 mm behind the landing cap band at .075) */
+const WING_PLATE=.045;
 const K={ink:'#24312f',cream:'#f4efe2',white:'#fbf8f0',stone:'#cfc6b2',steel:'#5d6766',joint:'#a89f8b',glass:'#a8dcf0',glassD:'#2f5566',light:'#fff8e2',wood:'#b98d5a',
  awn:'#f4efe2',crate:['#e0703a','#f2c14e','#7fb85a'] as const};
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// mount.ts paint(): the bowl's baked light
@@ -71,6 +76,14 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  let lift=0,liftOff=0;const probe=(e:{what:string;y0:number;y1:number;proud:number})=>{if(!lift)probe0.push(e);};
  const W=(sg:CSeg,along:number,off:number,y:number):V3=>{const p=segAt(sg,along,off+(sg.wall==='out'?liftOff:0));return [p.x,Y+lift+y,p.z];};
  const N=(sg:CSeg):V3=>[sg.nx,0,sg.nz];
+ /** ROUND4-Q1 (R4): from (px, pz) along (dx, dz) (in its own units) to the first outer-wall segment's line `inset` m into the corridor
+  *  (its border course's inner edge); `open` = the hit lies in that segment's opening (mid: only the hall stairs' openings break the border) */
+ const outW=segs.filter(s=>s.wall==='out'),outHit=(px:number,pz:number,dx:number,dz:number,inset:number,mid:boolean)=>{let best={o:1e9,open:false};
+  for(const os of outW){const dn=dx*os.nx+dz*os.nz;if(dn>-1e-6)continue;const qx=os.x0+os.nx*inset,qz=os.z0+os.nz*inset,o=((qx-px)*os.nx+(qz-pz)*os.nz)/dn;if(!(o>0)||o>=best.o)continue;
+   const hx=px+dx*o,hz=pz+dz*o,u=(hx-os.x0)*os.tx+(hz-os.z0)*os.tz;if(u<-.05||u>os.len+.05)continue;const op=mid?midOpen(os):os.open;best={o,open:op.some(([o0,o1])=>u>o0-.05&&u<o1+.05)};}
+  return best.o<1e8?best:{o:mid?10-MID_OFF-RING_BORDER:10-RING_BORDER,open:false};};
+ /** ROUND4-Q1: a point on the INNER wall's mitred chain (ends on the bisector with the neighbour: entrances.ts ringMitre) */
+ const MT=new Map(ringMitre().map(m=>[m.sg.i,m.at])),WM=(sg:CSeg,along:number,off:number,y:number):V3=>{const p=MT.get(sg.i)!(along,off);return [p[0],Y+lift+y,p[1]];};
  /** is "along" increasing = to the right for someone facing this wall? (texts read left to right) */
  const rightward=(sg:CSeg)=>sg.tx*sg.nz-sg.tz*sg.nx>0;
  /** a flat panel on the wall */
@@ -84,6 +97,14 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  const segFind=(wall:'in'|'out',i:number)=>segs.find(s=>s.wall===wall&&s.i===i)!;
  const Qc=(q:Quarter)=>CONCOURSE_Q[q];
 
+ /* ROUND4-Q1: each vomitory's plaque home: the longest run of its opening over collinear facet parts (lap order), the plaque set's centre
+    (the set spans c - 1.03 .. c + 1.68) as (segment, along) */
+ const VOM_HOME=new Map<string,{i:number;c:number}>();{const parts:{sg:CSeg;o0:number;o1:number;id:string}[]=[];
+  for(const sg of segs.filter(x=>x.wall==='in').sort((a,b)=>a.i-b.i))sg.open.forEach(([o0,o1],k)=>{if(sg.openId[k].startsWith('vom-'))parts.push({sg,o0,o1,id:sg.openId[k]});});
+  for(const id of new Set(parts.map(p=>p.id))){const ps=parts.filter(p=>p.id===id),runs:{ps:typeof ps;len:number}[]=[];
+   for(const p of ps){const r=runs[runs.length-1],q=r&&r.ps[r.ps.length-1];if(r&&q.o1>q.sg.len-.05&&p.o0<.05&&q.sg.nx*p.sg.nx+q.sg.nz*p.sg.nz>.9999){r.ps.push(p);r.len+=p.o1-p.o0;}else runs.push({ps:[p],len:p.o1-p.o0});}
+   const best=runs.sort((a,b)=>b.len-a.len)[0];if(!best||best.len<2.8)continue;const f=best.ps[0],mid=best.len/2-.33/* the set's own centre */;
+   VOM_HOME.set(id,{i:f.sg.i,c:f.o0+mid});}}
  // 1. WALL BANDS (both walls, every segment, round the openings): the quarter's colour as a dado (0-1 m) with a cream line, and a high band
  for(const sg of segs){const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0;const runs:[number,number][]=[];for(const [o0,o1] of cuts){if(o0>at+.05)runs.push([at,o0]);at=Math.max(at,o1);}if(sg.len>at+.05)runs.push([at,sg.len]);
   const q=Qc(sg.q);for(const [a0,a1] of runs){wq(sg,a0,a1,.02,1,.015,S2C.ink,'dado');/* stadium-polish: the dado is the building's ink on every quarter (the quarter's colour stays on the high band, the floor stripe, the frames, the banners and the signs: wayfinding, not wall paint) */wq(sg,a0,a1,1,1.1,.016,K.cream,'dado line');wq(sg,a0,a1,6.15,6.7,.015,q.paint,'high band');}
@@ -91,23 +112,28 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],vom=id.startsWith('vom-'),H=vom?P.corner.vomCeil:6.98;
    for(const [e,sgn] of [[o0,-1],[o1,1]] as const){if(e<.05||e>sg.len-.05||sg.open.some(([p0,p1])=>sgn<0?Math.abs(p1-e)<.1:Math.abs(p0-e)<.1))continue;const a=e+sgn*.02,b=e+sgn*.55;wq(sg,Math.min(a,b),Math.max(a,b),.02,H,.03,q.paint,'entrance frame');
     const c=e+sgn*.62,d2=e+sgn*.78;wq(sg,Math.min(c,d2),Math.max(c,d2),.02,H,.03,K.white,'entrance frame');}
-   if(vom&&o1-o0>1&&H+.75<=CONCOURSE_RULES.ceiling+1e-3/* stadium-join2: shape4's 7 m corner portals reach the slab: no head band / plaques over them (the corner signs say the way) */){wq(sg,o0-.55,o1+.55,H,H+.75,.03,q.paint,'vomitory head');const c=(o0+o1)/2,lt=('ABCD'[['ne','se','sw','nw'].indexOf(sg.corner!)]) as Small;
-    wa(sg,c-.75,.55,H+.1,H+.65,.05,smallRect('▲'),'plaque');wa(sg,c+.35,1.6,H+.1,H+.4,.05,wordRect('TO PITCH'),'plaque');wa(sg,c+1.45,.45,H+.12,H+.62,.05,smallRect(lt),'plaque');}});}
+   if(vom&&o1-o0>1&&H+.75<=CONCOURSE_RULES.ceiling+1e-3/* stadium-join2: shape4's 7 m corner portals reach the slab: no head band / plaques over them (the corner signs say the way) */){wq(sg,o0>.05?o0-.55:0,o1<sg.len-.05?o1+.55:sg.len,H,H+.75,.03,q.paint,'vomitory head');/* ROUND4-Q1 item 5: clipped at the segment's end where the opening runs on into the next facet (two quarters' heads overlapped in one plane) */const hm=VOM_HOME.get(id),lt=('ABCD'[['ne','se','sw','nw'].indexOf(sg.corner!)]) as Small;
+    /* ROUND4-Q1 (T6): the plaques ONCE per vomitory (each facet part drew its own set, off its band's end), centred on the opening's longest
+       flat run (collinear facet parts, one plane); the letter plaque square (it was .45 x .5 of a square cell) */
+    if(hm&&hm.i===sg.i){const c=hm.c;wa(sg,c-.75,.55,H+.1,H+.65,.05,smallRect('▲'),'plaque');wa(sg,c+.35,1.6,H+.1,H+.4,.05,wordRect('TO PITCH'),'plaque');wa(sg,c+1.45,.45,H+.145,H+.595,.05,smallRect(lt),'plaque');}}});}
  // stadium-fix13 (owner pictures: the hanging boards cut across the top of a phone's corridor view when walking under them): the boards
  // hang 6.2..6.85 m (were 5.75..6.55), 0.65 m deep, tight under the 7 m ceiling: the corridor camera (3.9 m over the floor) sees them later and smaller
  const HB0=6.2,HB1=6.85;
  // plaques hung in the opening planes of the straight-side ways (the slab is open over them: a board under the ceiling, both faces)
  const board=(x:number,z:number,ux:number,uz:number,w:number,y0:number,y1:number,front:[number,Rect,number][]|null,colour:string,back:[number,Rect,number][]|null=null)=>{
   const nx=-uz,nz=ux,c=(s:number,y:number,o=0):V3=>[x+ux*s+nx*o,Y+y,z+uz*s+nz*o];
-  quad([c(-w/2,y0,.03),c(w/2,y0,.03),c(w/2,y1,.03),c(-w/2,y1,.03)],[nx,0,nz],colour);quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],colour);
+  quad([c(-w/2,y0,.03),c(w/2,y0,.03),c(w/2,y1,.03),c(-w/2,y1,.03)],[nx,0,nz],colour);/* ROUND4-Q1 (T1: the plain back was drawn twice in one plane, ink under the cream border: 20 m2 of fights) */if(back)quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],colour);
   for(const s of [-w/2+.3,w/2-.3])for(const o of [.02,-.02])quad([c(s-.03,y1,o),c(s+.03,y1,o),c(s+.03,6.99,o),c(s-.03,6.99,o)],[o>0?nx:-nx,0,o>0?nz:-nz],K.steel);/* rods */
   probe({what:'hanging board',y0:Y+y0,y1:Y+6.99,proud:9});
-  const put=(list:[number,Rect,number][],o:number)=>{const yy=(y0+y1)/2;for(const [s,r,ww] of list){const hh=ww*r[3]/r[2],L=o>0?s-ww/2:s+ww/2,Rr=o>0?s+ww/2:s-ww/2;
+  const put=(list0:[number,Rect,number][],o:number)=>{const yy=(y0+y1)/2;
+   /* ROUND4-Q1 (T6): the set scaled to lie inside the board, 5 cm clear of its ends (a corner tunnel's GATE + arrow ran past a 3.4 m board) */
+   const ext=Math.max(...list0.map(([s0,r,w0])=>Math.abs(s0)+Math.min(w0,(y1-y0-.1)*r[2]/r[3])/2)),fs=Math.min(1,(w/2-.05)/ext),list=list0.map(([s0,r,w0])=>[s0*fs,r,w0*fs] as [number,Rect,number]);
+   for(const [s,r,w0] of list){const ww=Math.min(w0,(y1-y0-.1)*r[2]/r[3])/* ROUND4-Q1 (T6): inside the board, 5 cm clear top + bottom (MAIN ENTRANCE / WEST GATE overran the 0.65 m boards) */,hh=ww*r[3]/r[2],L=o>0?s-ww/2:s+ww/2,Rr=o>0?s+ww/2:s-ww/2;
    aquad([c(L,yy-hh/2,o),c(Rr,yy-hh/2,o),c(Rr,yy+hh/2,o),c(L,yy+hh/2,o)],r);}};
   if(front)put(front,.05);else put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],.05);/* round3-merge: a face with no words of its own carries the name */if(back)put(back,-.05);
   /* polish2-P1 (audit B4: "the backs of the hanging signs are plain black rectangles"): a back with nothing on it is ink inside a 0.08 m
      cream border (the design system's sign rule), not a bare board */
-  else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.038),c(w/2-e,y0+e,-.038),c(w/2-e,y1-e,-.038),c(-w/2+e,y1-e,-.038)],[-nx,0,-nz],colour);put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.05);}};;
+  else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.038),c(w/2-e,y0+e,-.038),c(w/2-e,y1-e,-.038),c(-w/2+e,y1-e,-.038)]/* ROUND4-Q1: 8 mm over the cream border (4 mm fought at 120 m: hallE-09) */,[-nx,0,-nz],colour);put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.055/* ROUND4-Q1 (T6): 17 mm over the ink inset */);}};;
  for(const sg of segs){if(!sg.side)continue;sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],p=segAt(sg,(o0+o1)/2,0),w=Math.min(5.2,o1-o0-1);
   // the board faces the corridor: its +normal = the wall's normal (u = the wall's rightward direction for a reader facing it)
   const R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz;
@@ -148,11 +174,11 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    wa(sg,c,3.3,4.12,4.12+3.3*48/256,.05,wordRect('WALL OF LEGENDS'),'legends header');}
   else if(it.kind==='bay'){// the machines' bay (its recess is the bowl's: parts.ts): a bright frame, a back panel, the header
    const b=CONCOURSE_BAY,d=b.depth;wq(sg,c-h-.5,c-h,.02,b.h+.6,.03,q.paint,'bay frame');wq(sg,c+h,c+h+.5,.02,b.h+.6,.03,q.paint,'bay frame');wq(sg,c-h,c+h,b.h,b.h+.6,.03,q.paint,'bay frame');
-   wq(sg,c-h+.05,c+h-.05,.02,b.h-.05,-d+.02,q.light,'bay back');wa(sg,c,3.6,b.h+.66,b.h+.66+3.6*48/256,.05,wordRect('SNACKS & PRIZES'),'bay header');
-   const f=[W(sg,c-h,-d+.03,RF+.012),W(sg,c+h,-d+.03,RF+.012),W(sg,c+h,1.6,RF+.012),W(sg,c-h,1.6,RF+.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.light);}
+   wq(sg,c-h+.05,c+h-.05,.02,b.h-.05,-d+.02,q.light,'bay back');wq(sg,c-2,c+2,b.h+.62,b.h+1.4,.03,K.ink,'bay header');/* ROUND4-Q1 (T6): the words' own board (they hung on the bare wall) */wa(sg,c,3.6,b.h+.66,b.h+.66+3.6*48/256,.05,wordRect('SNACKS & PRIZES'),'bay header');
+   const f=[W(sg,c-h,-d+.03,RF+FLOOR_STACK.mat),W(sg,c+h,-d+.03,RF+FLOOR_STACK.mat),W(sg,c+h,1.6,RF+FLOOR_STACK.mat),W(sg,c-h,1.6,RF+FLOOR_STACK.mat)];quad(f as [V3,V3,V3,V3],[0,1,0],q.light);}
   else if(it.kind==='kiosk'){// the window itself is the shops' (storeFronts.ts); here: a quarter-colour surround and a floor mat
    wq(sg,c-h-.35,c-h,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c+h,c+h+.35,.02,4.1,.02,q.paint,'kiosk surround');wq(sg,c-h,c+h,3.95,4.25,.02,q.paint,'kiosk surround');
-   const f=[W(sg,c-1,1.9,RF+.012),W(sg,c+1,1.9,RF+.012),W(sg,c+1,3.4,RF+.012),W(sg,c-1,3.4,RF+.012)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}
+   const f=[W(sg,c-1,1.9,RF+FLOOR_STACK.mat),W(sg,c+1,1.9,RF+FLOOR_STACK.mat),W(sg,c+1,3.4,RF+FLOOR_STACK.mat),W(sg,c-1,3.4,RF+FLOOR_STACK.mat)];quad(f as [V3,V3,V3,V3],[0,1,0],q.paint);}
   else if(it.kind==='gateletter'){// stadium-entrances2: the gate's big letter on the facet either side of its tunnel (quarter colour, ink letter cell)
    const lt=({ne:'A',se:'B',sw:'C',nw:'D'} as Record<string,'A'|'B'|'C'|'D'>)[it.ref!]??'A',lw=Math.min(3,it.w-.6);
    wq(sg,c-h,c+h,1.15,5.85,.02,q.paint,'gate letter');wa(sg,c,lw,1.5,1.5+lw,.04,smallRect(lt),'gate letter');wa(sg,c,lw,4.85,4.85+lw*48/256,.04,wordRect(('GATE '+lt) as Word),'gate letter');}}
@@ -193,16 +219,26 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  const ins=segs.filter(s=>s.wall==='in');let dash=0;
  for(const sg of ins){const q=Qc(sg.q),ext=sg.side?0:.25;
   // the stripe (0.5 m, the quarter's colour) 3.5 m out from the inner wall; corner pieces overlap their ends a little (no gaps at the facet joints)
-  for(const [o0,o1] of [[3.25,3.75]] as const)quad([W(sg,-ext,o0,RF+.015),W(sg,sg.len+ext,o0,RF+.015),W(sg,sg.len+ext,o1,RF+.015),W(sg,-ext,o1,RF+.015)],[0,1,0],q.paint);
+  /* ROUND4-Q1 item 8 (gs-d2-ring-20: gaps + kinks + a loose square at every bend; neighbours of two quarters overlapping in one plane):
+     MITRED at the facet joints (entrances.ts ringMitre: the shared bisector), one edge shared with the neighbour */
+  for(const [o0,o1] of [[3.25,3.75]] as const)quad([WM(sg,0,o0,RF+FLOOR_STACK.stripe),WM(sg,sg.len,o0,RF+FLOOR_STACK.stripe),WM(sg,sg.len,o1,RF+FLOOR_STACK.stripe),WM(sg,0,o1,RF+FLOOR_STACK.stripe)],[0,1,0],q.paint);void ext;
   /* polish2-P1 (audit C1 / C2): the ring's paving reads as SLABS: entrances.ts ringSkin lays two-tone 6 x 5 m slabs in running bond (the
      inner lane's ends at 6 k, the outer lane's at 3 + 6 k); the joints here sit on the slabs' edges in the joint role (they were tan
      full-width lines every 3 m) plus the long joint between the lanes; the corners keep one joint per facet */
-  if(sg.side){for(let a=0;a<sg.len-.5;a+=3){if(a<.5)continue;const inner=a%6<1e-6;const o0=inner?RING_BORDER:RING_LANE,o1=inner?RING_LANE:10-RING_BORDER;
-    quad([W(sg,a-.03,o0,RF+.011),W(sg,a+.03,o0,RF+.011),W(sg,a+.03,o1,RF+.011),W(sg,a-.03,o1,RF+.011)],[0,1,0],S2C_WALK.joint);}
-   quad([W(sg,0,RING_LANE-.03,RF+.011),W(sg,sg.len,RING_LANE-.03,RF+.011),W(sg,sg.len,RING_LANE+.03,RF+.011),W(sg,0,RING_LANE+.03,RF+.011)],[0,1,0],S2C_WALK.joint);}
-  else quad([W(sg,-.03,RING_BORDER,RF+.011),W(sg,.03,RING_BORDER,RF+.011),W(sg,.03,10-RING_BORDER,RF+.011),W(sg,-.03,10-RING_BORDER,RF+.011)],[0,1,0],S2C_WALK.joint);
+  /* ROUND4-Q1 (R4 / T3: every line ends on an edge, a border or another line): a joint across an OPENING of either wall (no border
+     course there) runs to the floor's own edge (the inner wall line / RING_W); every facet's start (straight sides too) has its joint ON
+     the mitre line, so the long lane joint and the cross joints of the last slab end on it */
+  const yj=RF+FLOOR_STACK.joint,jq=(a:number,o0:number,o1:number)=>quad([W(sg,a-.03,o0,yj),W(sg,a+.03,o0,yj),W(sg,a+.03,o1,yj),W(sg,a-.03,o1,yj)],[0,1,0],S2C_WALK.joint);
+  const os=segs.find(s=>s.wall==='out'&&s.i===sg.i)!/* the outer wall's facing segment (same index) */,inOpen=(a:number)=>sg.open.some(([o0,o1])=>a>o0-.05&&a<o1+.05),
+   outOpen=(a:number)=>{const p=segAt(sg,a,10),u=(p.x-os.x0)*os.tx+(p.z-os.z0)*os.tz;return os.open.some(([o0,o1])=>u>o0-.05&&u<o1+.05);};
+  {const t=(o:number,k:number):V3=>{const p=WM(sg,0,o,yj);return [p[0]+sg.tx*k,p[1],p[2]+sg.tz*k];},i0=inOpen(0)?0:RING_BORDER,p0=WM(sg,0,0,0),p1=WM(sg,0,1,0),
+    h=outHit(p0[0],p0[2],p1[0]-p0[0],p1[2]-p0[2],RING_BORDER,false),i1=outOpen(0)||h.open?RING_W:h.o;/* the outer border's real inner edge (the outer facets do not line up with the inner ones) */
+   quad([t(i0,-.03),t(i0,.03),t(i1,.03),t(i1,-.03)],[0,1,0],S2C_WALK.joint);}
+  if(sg.side){
+   for(let a=3;a<sg.len-.5;a+=3){const inner=a%6<1e-6,pa=segAt(sg,a,0),h=outHit(pa.x,pa.z,sg.nx,sg.nz,RING_BORDER,false);jq(a,inner?(inOpen(a)?0:RING_BORDER):RING_LANE,inner?RING_LANE:(outOpen(a)||h.open?RING_W:h.o));}
+   quad([W(sg,0,RING_LANE-.03,yj),W(sg,sg.len,RING_LANE-.03,yj),W(sg,sg.len,RING_LANE+.03,yj),W(sg,0,RING_LANE+.03,yj)],[0,1,0],S2C_WALK.joint);}
   /* the 0.6 m BORDER COURSE (floorDark) at the inner wall's foot, between its openings (was a 0.25 m tan strip that read as a gap) */
-  for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+.009),W(sg,a1,0,RF+.009),W(sg,a1,RING_BORDER,RF+.009),W(sg,a0,RING_BORDER,RF+.009)],[0,1,0],S2C_WALK.floorDark);
+  for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+FLOOR_STACK.border),W(sg,a1,0,RF+FLOOR_STACK.border),W(sg,a1,RING_BORDER,RF+FLOOR_STACK.border),W(sg,a0,RING_BORDER,RF+FLOOR_STACK.border)],[0,1,0],S2C_WALK.floorDark);
   // light strips: two lines, 4 m lit / 2 m dark, bright (unlit colour: no light, no emissive)
   for(const off of [2.4,7.6]){const yC=6.975;for(let a=(dash%6);a<sg.len;a+=6){const a1=Math.min(sg.len,a+4);if(a1-a<.5)continue;
     NR='strip';quad([W(sg,a,off-.28,yC),W(sg,a1,off-.28,yC),W(sg,a1,off+.28,yC),W(sg,a,off+.28,yC)],[0,-1,0],K.light,false);NR=undefined;}}
@@ -215,7 +251,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   if(sg.side)for(let a=6,k=0;a<sg.len-2;a+=12,k++){if(sg.open.some(([o0,o1])=>a>o0-1&&a<o1+1))continue;ban(a,k%2===0);}else if(sg.len>3&&sg.open.length===0)ban(sg.len/2,true);}
 
  // the border course at the OUTER wall's foot too (between its openings)
- for(const sg of segs.filter(s=>s.wall==='out'))for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+.009),W(sg,a1,0,RF+.009),W(sg,a1,RING_BORDER,RF+.009),W(sg,a0,RING_BORDER,RF+.009)],[0,1,0],S2C_WALK.floorDark);
+ for(const sg of segs.filter(s=>s.wall==='out'))for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+FLOOR_STACK.border),W(sg,a1,0,RF+FLOOR_STACK.border),W(sg,a1,RING_BORDER,RF+FLOOR_STACK.border),W(sg,a0,RING_BORDER,RF+FLOOR_STACK.border)],[0,1,0],S2C_WALK.floorDark);
 
  // 9. OVERHEAD SIGNS: boards across the side halves of the corridor, both faces: the next way in / out ahead and the next amenity ahead
  const T2=concourseTargets(),inner=ins,lapLen=inner.reduce((a,s)=>a+s.len,0);
@@ -253,13 +289,17 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  const midT0=pp.length+ap.length;{const M=P.concourse.top,SO=P.upper.soffit-M,FIELD=1.02/* palette s2Light: the lit back wall (tone lit) */,PAR=P.decks.rail.t+.05;
   lift=M;
   for(const sg of ins){const q=Qc(sg.q),ext=sg.side?0:.25,s0=PAR+1.5,s1=s0+.5;
-   quad([W(sg,-ext,s0,.016),W(sg,sg.len+ext,s0,.016),W(sg,sg.len+ext,s1,.016),W(sg,-ext,s1,.016)],[0,1,0],q.paint);
-   const j=(a:number)=>quad([W(sg,a-.03,PAR,.012),W(sg,a+.03,PAR,.012),W(sg,a+.03,10-RING_BORDER,.012),W(sg,a-.03,10-RING_BORDER,.012)],[0,1,0],S2C_WALK.joint);
-   if(sg.side){for(let a=3;a<sg.len-.5;a+=3)j(a);}else j(0);}
+   quad([WM(sg,0,s0,FLOOR_STACK.stripe),WM(sg,sg.len,s0,FLOOR_STACK.stripe),WM(sg,sg.len,s1,FLOOR_STACK.stripe),WM(sg,0,s1,FLOOR_STACK.stripe)],[0,1,0],q.paint);void ext;/* ROUND4-Q1: mitred, the ring's stack */
+   /* ROUND4-Q1 (R4 / T3): each joint ends ON the back wall's border course (it ran 3.5 cm onto it; 12-14 cm at the corners), or at the wall
+      itself across the hall stair's opening (no border there: it stopped 0.6 m short); a corner facet's joint lies on the mitre line */
+   const yj=FLOOR_STACK.joint,mj=(px:number,pz:number,dx:number,dz:number,k0:[number,number])=>{const h=outHit(px,pz,dx,dz,MID_OFF+RING_BORDER,true),e=h.open?outHit(px,pz,dx,dz,MID_OFF,true).o:h.o,
+     at=(o:number,k:number):V3=>[px+dx*o+k0[0]*k,Y+lift+yj,pz+dz*o+k0[1]*k];quad([at(PAR,-.03),at(PAR,.03),at(e,.03),at(e,-.03)],[0,1,0],S2C_WALK.joint);};
+   if(sg.side){for(let a=3;a<sg.len-.5;a+=3){const pa=segAt(sg,a,0);mj(pa.x,pa.z,sg.nx,sg.nz,[sg.tx,sg.tz]);}}
+   else{const p0=WM(sg,0,0,0),p1=WM(sg,0,1,0);mj(p0[0],p0[2],p1[0]-p0[0],p1[2]-p0[2],[sg.tx,sg.tz]);}}
   liftOff=MID_OFF;
   for(const sg of segs.filter(s=>s.wall==='out')){const q=Qc(sg.q),busy=midItems.filter(it=>it.seg===sg.i).map(it=>[it.at-it.w/2-.65,it.at+it.w/2+.65]);
    for(const [a0,a1] of runsOf(sg.len,midOpen(sg))){
-    quad([W(sg,a0,0,.009),W(sg,a1,0,.009),W(sg,a1,RING_BORDER,.009),W(sg,a0,RING_BORDER,.009)],[0,1,0],S2C_WALK.floorDark);
+    quad([W(sg,a0,0,FLOOR_STACK.border),W(sg,a1,0,FLOOR_STACK.border),W(sg,a1,RING_BORDER,FLOOR_STACK.border),W(sg,a0,RING_BORDER,FLOOR_STACK.border)],[0,1,0],S2C_WALK.floorDark);
     wq(sg,a0,a1,1,1.1,.016,K.cream,'mid dado line');wq(sg,a0,a1,SO-.4,SO-.03,.015,q.paint,'mid cap band');
     for(let a=Math.ceil((sg.lap+a0+.4)/4)*4-sg.lap;a<a1-.4;a+=4){if(busy.some(([b0,b1])=>a>b0&&a<b1))continue;wq(sg,a-JW,a+JW,1.1,SO-.4,.012,S2C.lit,'mid joint',JOINT_SHADE*FIELD);}}}
   liftOff=0;lift=0;
@@ -282,7 +322,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
     const a1d=aOf(M+1.45),a1c=aOf(M+2.1);
     SQ(s,[[dF,a1d,M+.02],[dF,v.ae,M+.02],[dF,v.ae,M+1],[dF,a1d,M+1]],dH,K.ink);SQ(s,[[dF,a1d,M+1],[dF,v.ae,M+1],[dF,v.ae,M+1.1],[dF,a1d,M+1.1]],dH,K.cream);
     SQ(s,[[dF,a1c,top(a1c)-.6],[dF,aL,h1-.6],[dF,aL,h1-.2],[dF,a1c,top(a1c)-.2]],dH,pq);SQ(s,[[dF,aL,aisleH-.42],[dF,v.ae,aisleH-.42],[dF,v.ae,aisleH-.02],[dF,aL,aisleH-.02]],dH,pq);
-    const aS=aOf(M+3.5);sign(s,[dF-.07,aS,M+1.75],aH,dH,3.3,'UPPER LEVEL',dir>0?neg(aH):aH);
+    const aS=aOf(M+3.5);sign(s,[dF-.075+WING_PLATE-.025,aS,M+1.75],aH,dH,3.3,'UPPER LEVEL',dir>0?neg(aH):aH);/* ROUND4-Q1 item 6: its strip WING_PLATE off the wall (it lay in the 3 cm wing band's plane) */
     const eF=v.ae+dir*.03,nE:V3=dir>0?aH:neg(aH);
     SQ(s,[[v.d0,eF,M+.02],[v.d1,eF,M+.02],[v.d1,eF,M+1],[v.d0,eF,M+1]],nE,K.ink);SQ(s,[[v.d0,eF,M+1],[v.d1,eF,M+1],[v.d1,eF,M+1.1],[v.d0,eF,M+1.1]],nE,K.cream);
     SQ(s,[[v.d0,eF,aisleH-.42],[v.d1,eF,aisleH-.42],[v.d1,eF,aisleH-.02],[v.d0,eF,aisleH-.02]],nE,pq);
@@ -373,7 +413,7 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
   let band:HTMLImageElement|null=null,bandDone=false;o.withBand(img=>{band=img;bandDone=true;if(tex&&img){paintMurals(ctx,img);tex.needsUpdate=true;}});
   const jobs:(()=>void)[]=[()=>{ctx.fillStyle='#1d3b3a';ctx.fillRect(0,0,AW,AH);paintWords(ctx);},()=>paintMurals(ctx,band),()=>paintMenus(ctx),()=>paintLegends(ctx),...LESSON_IDS.map((_,k)=>()=>paintLesson(ctx,k))];
   const tick=()=>{raf=0;if(gone)return;const j=jobs.shift();if(j){j();steps++;raf=requestAnimationFrame(tick);return;}
-   tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;tex.anisotropy=1;tex.name='s2-concourse-atlas';
+   tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;/* ROUND4-Q1 item 7 (sign text shimmer 148-299 at 15-35 m): mipmapped (+1/3 of this atlas: 4 -> 5.3 MB) */tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=1;tex.name='s2-concourse-atlas';
    const m=(o.labels!.material as T.MeshStandardMaterial).clone();m.map=tex;m.emissiveMap=tex;m.name='s2-concourse-signs';m.emissiveIntensity=S2N.ringSign*nightV;mat=m;
    const ag=new T.BufferGeometry();ag.setAttribute('position',new T.Float32BufferAttribute(A.atlas.pos,3));ag.setAttribute('uv',new T.Float32BufferAttribute(A.atlas.uv,2));ag.computeVertexNormals();ag.computeBoundingSphere();
    atlasMesh=new T.Mesh(ag,m);atlasMesh.name='stadium2-concourse-signs';atlasMesh.castShadow=false;atlasMesh.receiveShadow=false;/* = the labels mesh */atlasMesh.matrixAutoUpdate=false;atlasMesh.updateMatrix();

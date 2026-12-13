@@ -22,7 +22,7 @@ import {s2RoleHex,s2Light,type S2Role,type S2WalkRole} from './palette';
 import {DRESS_RHYTHM} from './dress';
 import {concoursePlan,RING_LANE} from './concourseData';
 import {S2N,S2N_OWN,S2N_WARM,r2} from './night';
-import {LAND_Y,LAND_C} from './landscape';
+import {LAND_Y,LAND_C,WALK_JOINT} from './landscape';
 
 /** polish2-P1 (POLISH2-SPEC P1.8, owner decision 4 "warm lit windows at night": PENDING): every third pane of the facade's two upper
  *  glazing bands (dress.ts 3) gets a warm-lit pane over it: by day the glass's own colour at the bowl's baked light (looks unchanged), at
@@ -51,6 +51,11 @@ export const FADE=5;
 /** polish2-P1 (POLISH2-SPEC design system): the mouth's darkest wall stop (ink x this, was near-black inkDeep x .45), held to the mat's inner edge (>= 2 m),
  *  then faded to the wall field over the next metres (`fade` quads); panel joints every PANEL m (wall x JOINT_F); the cap band's depth */
 export const MOUTH_INK=.75,PANEL=4,JOINT_F=.64,JOINT_W=.05,CAP=.4;
+/** ROUND4-Q1 (R1: a piece on a wall stands >= 15 mm proud of the paint under it; audit: the skirting lay IN the plane of the mouth's dark
+ *  wall run, the worst glitch in the stadium): the wall layers' offsets from the wall face (m). WALL_PAINT = the void / fade run and the
+ *  cap band; SKIRT = the ink dado + cream line (15 mm over the paint); FRAME = the tunnels' green ring-side jambs (15 mm over the skirting);
+ *  RETURN = the skirting's 0.3 m return round the hall's corner onto the ring wall; END_CAP = the ink end cap where a stair slot opens the wall */
+export const WALL_PAINT=.03,SKIRT=.045,FRAME_OFF=.06,RETURN=.3,END_CAP=.06;
 /** the walls' wall-field factor (the bowl's s2Light at mid height, so the fade ends on the wall's own tone) */
 const FIELD_F=.78;
 /** each passage's cap-band role: the quarter it opens from (four different colours on the four corner gates) */
@@ -69,7 +74,7 @@ export const MOUTH_NIGHT={wall:.2,floor:.16,ceil:.22,mat:.2,end:.08} as const;vo
  *  corner tunnel mouths into the trench (weight at the mouth, m toward the pitch); the passages' floor (ring end, pitch end) */
 export const SPILL={main:{w:.7,len:15,h0:4.6,h1:5.4},west:{w:.5,len:11,h0:4.2,h1:5.6},gate:{w:.45,len:10,h0:3.6,h1:5},mouth:{w:.45,len:6},passage:{ring:.3,pitch:.34},
  /** 6 mm over the walk paving (LAND_Y.walk), 8 mm under its edge band (LAND_Y.edge): the walk's own colour, so by day it is the walk */y:LAND_Y.walk+.006,
- /** the forecourt's central walk lies 3 cm higher (the land's lift there: build 1 drew the Main Entrance's spill under it): 6 mm over it */yMain:LAND_Y.walk+.036} as const;
+ /** the forecourt's central walk lies 3 cm higher (the land's lift there: build 1 drew the Main Entrance's spill under it): 6 mm over it */yMain:WALK_JOINT.y-.015/* ROUND4-Q1 (T1): 15 mm UNDER the central walk's joints + border courses (dress.ts 14: WALK_JOINT.y; it lay 4 mm under them), 5 mm over the walk (its own colour) */} as const;
 
 type Frame={x:number;z:number;y:number;ox:number;oz:number;ax:number;az:number};
 const W=(F:Frame,d:number,a:number,y:number):[number,number,number]=>[F.x+F.ox*d+F.ax*a,F.y+y,F.z+F.oz*d+F.az*a];
@@ -110,7 +115,9 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
      lines = "a floor going in", not depth): the floor fades ink -> floor over the next FADE m instead of stepping, so the opening reads deep
      from outside while the hall past it stays a lit walk-in floor (the walls keep the walk-in rule) */
   const dg=dk-FADE;quad(id,'floor',[W(F,dk,-(M.inner-.02),RING_FLOOR_Y),W(F,dk,M.inner-.02,RING_FLOOR_Y),W(F,dg,M.inner-.02,RING_FLOOR_Y),W(F,dg,-(M.inner-.02),RING_FLOOR_Y)],['ink','ink','floor','floor'],[.75,.75,1,1],up,0,S2N_WARM,[MOUTH_NIGHT.floor,MOUTH_NIGHT.floor,MOUTH_NIGHT.end,MOUTH_NIGHT.end]);
-  quad(id,'floor',[W(F,dg,-(M.inner-.02),RING_FLOOR_Y),W(F,dg,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,M.inner-.02,RING_FLOOR_Y),W(F,-M.depth,-(M.inner-.02),RING_FLOOR_Y)],['floor','floor','floor','floor'],[1,1,1,1],up,IN_F,S2N_OWN);
+  /* ROUND4-Q1 item 10: a hall's floor ends ON the ring floor's outer edge (ringOuterD: it ran 5 cm on under the ring's slab, two shades in one plane) */
+  const dEndF=M.rank<2?Math.max(-M.depth,ringOuterD(F)):-M.depth;
+  quad(id,'floor',[W(F,dg,-(M.inner-.02),RING_FLOOR_Y),W(F,dg,M.inner-.02,RING_FLOOR_Y),W(F,dEndF,M.inner-.02,RING_FLOOR_Y),W(F,dEndF,-(M.inner-.02),RING_FLOOR_Y)],['floor','floor','floor','floor'],[1,1,1,1],up,IN_F,S2N_OWN);
   for(let d=dk-3;d>-M.depth+.5;d-=3)quad(id,'floor',[W(F,d+.03,-(M.inner-.05),RING_FLOOR_Y+.008),W(F,d+.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,M.inner-.05,RING_FLOOR_Y+.008),W(F,d-.03,-(M.inner-.05),RING_FLOOR_Y+.008)],['joint','joint','joint','joint'],[1,1,1,1],up,IN_F,S2N_OWN);/* the ring's paving joints carried through; round3-finish (owner picture 1 (iii): "two stray dark-teal lines on the floor at the hall junction"): in the ring's own joint role (grey), not ink */
   const fh=M.inner-.02;
   for(const [d0,d1,r0,f0,r1,f1] of fl)quad(id,'void',[W(F,d0,-fh,Y_FLOOR),W(F,d0,fh,Y_FLOOR),W(F,d1,fh,Y_FLOOR),W(F,d1,-fh,Y_FLOOR)],[r0,r0,r1,r1],[f0,f0,f1,f1],up,MOUTH_NIGHT.floor,S2N_WARM);
@@ -125,8 +132,16 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
    /* polish2-merge (P1 C-05/C-08/C-12/C-15): a corner gate passage's walls run on 3.3 m past its nominal end to the ring line (the shorter wall's 3.4 m) */
    let dEnd=-M.depth-(M.rank===2?3.3:0);if(sd&&FS&&FS.stairs){const p=W(F,-M.depth+.5,sg*(M.inner+.3),0),c=s2Params().centre,sa=sd.axis==='x'?p[2]-c.z:p[0]-c.x;
     if(sa>=FS.stair.a0-.05&&sa<=FS.stair.a1)dEnd=-(sd.wall-FS.stair.d1);}
-   quad(id,'skirting',[W(F,dk,a,0),W(F,dEnd,a,0),W(F,dEnd,a,1),W(F,dk,a,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inward,IN_W,S2N_OWN);
-   quad(id,'skirting',[W(F,dk,a,1),W(F,dEnd,a,1),W(F,dEnd,a,1.1),W(F,dk,a,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward,IN_W,S2N_OWN);
+   /* ROUND4-Q1 item 1: the skirting SKIRT m off the wall (15 mm over the void / fade paint at WALL_PAINT: they were one plane, 12 walls) */
+   {const as=sg*(M.inner-SKIRT),slot=dEnd>-M.depth-(M.rank===2?3.3:0)+1e-6,de=!slot&&M.rank<2?dEnd-SKIRT:dEnd/* to the return's plane */;
+    quad(id,'skirting',[W(F,dk,as,0),W(F,de,as,0),W(F,de,as,1),W(F,dk,as,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inward,IN_W,S2N_OWN);
+    quad(id,'skirting',[W(F,dk,as,1),W(F,de,as,1),W(F,de,as,1.1),W(F,dk,as,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inward,IN_W,S2N_OWN);
+    /* item 9 (EL-31): where the hall stair's slot opens the wall the skirting ends on an ink end cap (END_CAP over the wall face, facing
+       the slot); on the halls' other wall it turns the corner onto the ring's outer wall for RETURN m (both bands, SKIRT proud of it) */
+    if(slot)quad(id,'skirting',[W(F,dEnd,sg*M.inner,0),W(F,dEnd,sg*(M.inner-END_CAP),0),W(F,dEnd,sg*(M.inner-END_CAP),1.1),W(F,dEnd,sg*M.inner,1.1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],N(F,-1,0,0),IN_W,S2N_OWN);
+    else if(M.rank<2){const dr=dEnd-SKIRT,toRing=N(F,-1,0,0);
+     quad(id,'skirting',[W(F,dr,sg*(M.inner-SKIRT),0),W(F,dr,sg*(M.inner+RETURN),0),W(F,dr,sg*(M.inner+RETURN),1),W(F,dr,sg*(M.inner-SKIRT),1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],toRing,IN_W,S2N_OWN);
+     quad(id,'skirting',[W(F,dr,sg*(M.inner-SKIRT),1),W(F,dr,sg*(M.inner+RETURN),1),W(F,dr,sg*(M.inner+RETURN),1.1),W(F,dr,sg*(M.inner-SKIRT),1.1)],['cream','cream','cream','cream'],[1,1,1,1],toRing,IN_W,S2N_OWN);}}
    {const top=M.start>-1.01&&M.rank<2?M.lintel:M.ceil,I=MOUTH_INK;
     quad(id,'void',[W(F,M.start,a,0),W(F,dm,a,0),W(F,dm,a,M.ceil-.03),W(F,M.start,a,Math.min(top,M.ceil)-.03)],['ink','ink','ink','ink'],[I,I,I,I],inward,MOUTH_NIGHT.wall,S2N_WARM);
     quad(id,'fade',[W(F,dm,a,0),W(F,dF,a,0),W(F,dF,a,M.ceil-.03),W(F,dm,a,M.ceil-.03)],['ink','wall','wall','ink'],[I,FIELD_F,FIELD_F,I],inward,0,S2N_WARM,[MOUTH_NIGHT.wall,MOUTH_NIGHT.end,MOUTH_NIGHT.end,MOUTH_NIGHT.wall]);}
@@ -173,7 +188,8 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
      each hall wall at the facade's inner face (d -1 .. -1.45) and a band on the lintel's inner face (d -1, lintel .. ceiling); the hall's
      EXIT board (concourse.ts 11) hangs 4.4 m in */
    for(const sg of [-1,1])quad(id,'frame',[W(F,-1,sg*(M.inner-.045),0),W(F,-1.45,sg*(M.inner-.045),0),W(F,-1.45,sg*(M.inner-.045),M.ceil-.04),W(F,-1,sg*(M.inner-.045),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,0,-sg,0),GLOW_NIGHT,GLOW_FLAG);
-   quad(id,'frame',[W(F,-1.01,-(M.inner-.04),M.lintel),W(F,-1.01,M.inner-.04,M.lintel),W(F,-1.01,M.inner-.04,M.ceil-.04),W(F,-1.01,-(M.inner-.04),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,-1,0,0),GLOW_NIGHT,GLOW_FLAG);}
+   /* ROUND4-Q1 (hallW-08 night: 1 cm off the lintel's inner face fought from across the bowl): 15 mm proud */
+   quad(id,'frame',[W(F,-1.015,-(M.inner-.04),M.lintel),W(F,-1.015,M.inner-.04,M.lintel),W(F,-1.015,M.inner-.04,M.ceil-.04),W(F,-1.015,-(M.inner-.04),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,-1,0,0),GLOW_NIGHT,GLOW_FLAG);}
   if(M.rank<2){/* the portal head's underside */quad(id,'frame',[W(F,0,-pi,M.portal.top-.02),W(F,0,pi,M.portal.top-.02),W(F,M.portal.front,pi,M.portal.top-.02),W(F,M.portal.front,-pi,M.portal.top-.02)],['brand','brand','brand','brand'],[G,G,G,G],down,GLOW_NIGHT,GLOW_FLAG);}
   // the Main Entrance's canopy: its soffit lit (cream above white by day, a warm lit underside at night): dress.ts 6 (cw = half+1.5, cy 8.8, 5 m deep)
   /* night-N2: the West Gate's canopy (dress.ts 6: 3.5 m deep, cy 8.2) gets the same lit soffit; both canopies' front fascia a warm edge
@@ -202,13 +218,14 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
 
 type QuadFn=(gate:string,kind:EntranceKind,p:[number,number,number][],role:Role[],f:number[],want:[number,number,number],glow?:number,flag?:number,g?:number[])=>void;
 /** night-N2: the spill fan in front of a way in (frame F: d out from the wall line): a row at the door (d .15: the walk starts 0.1 m out)
- *  half width h0, weights [edge, w, edge], a row at 45 % of the length half width h1 (0 at its edges), the apex at `len` (0): 4 quads,
- *  8 triangles, on the walk in the walk's colour (LAND_C.walk: role 'landWalk'), 6 mm over it. */
+ *  half width h0, weights [edge, w, edge], a row at 45 % of the length half width h1 (0 at its edges), the apex at `len` (0): 3 quads,
+ *  6 triangles (ROUND4-Q1: was 4 quads with 2 zero-area triangles), on the walk in the walk's colour (LAND_C.walk: role 'landWalk'), 6 mm over it. */
 function spill(quad:QuadFn,id:string,F:Frame,S:{w:number;len:number;h0:number;h1:number},h0=S.h0){
  const y=S===SPILL.main?SPILL.yMain:SPILL.y,d0=.15,dm=S.len*.45,e=r2(S.w*.35),wm=r2(S.w*.5),up:[number,number,number]=[0,1,0],R:Role[]=['landWalk','landWalk','landWalk','landWalk'],f=[1,1,1,1];
  const L0=W(F,d0,-h0,y),C0=W(F,d0,0,y),R0=W(F,d0,h0,y),L1=W(F,dm,-S.h1,y),C1=W(F,dm,0,y),R1=W(F,dm,S.h1,y),X=W(F,S.len,0,y);
  quad(id,'spill',[L0,C0,C1,L1],R,f,up,0,S2N_WARM,[e,S.w,wm,0]);quad(id,'spill',[C0,R0,R1,C1],R,f,up,0,S2N_WARM,[S.w,e,0,wm]);
- quad(id,'spill',[C1,R1,X,X],R,f,up,0,S2N_WARM,[wm,0,0,0]);quad(id,'spill',[L1,C1,X,X],R,f,up,0,S2N_WARM,[0,wm,0,0]);}
+ /* ROUND4-Q1: the apex as ONE quad C1 R1 X L1 (its triangles C1 R1 X + C1 X L1: the two apex quads drew a zero-area triangle each) */
+ quad(id,'spill',[C1,R1,X,L1],R,f,up,0,S2N_WARM,[wm,0,0,0]);}
 
 /** night-N2 (NIGHT-SPEC section 3 "Window pattern"; owner Dec 12: "flat cream rectangles scattered at random"): the lit panes of the
  *  facade's two upper glazing bands (dress.ts 3: 11.6-13.8 m, not on the entrance face; 18.4-21.4 m) in CLUSTERS, counted bay by bay
@@ -250,7 +267,7 @@ function nightWindows(quad:QuadFn){
 export const S2_WEST_SCREEN=true;
 export const WEST_SCREEN={d:-1,panel:2,door:4.6,clear:2.8,band:[1,1.25] as readonly [number,number],head:.15,mullion:.12,proud:.02} as const;
 function westScreen(quad:QuadFn){const M=entranceMouths().find(m=>m.id==='gate-w');if(!M)return;const F=M.F,S=WEST_SCREEN,G=GLOW_GAIN,
- top=M.ceil-.02,edge=M.inner-.02,outN=N(F,1,0,0),inN=N(F,-1,0,0),lit=S2N.window.lit,lo=S2N.window.litLow;
+ top=Math.min(M.ceil,M.lintel)-.03/* ROUND4-Q1 item 4: the transom stops under the lintel (it ran on up the lintel's inner face, coplanar, 4.3 + 1.5 m2) */,edge=M.inner-.02,outN=N(F,1,0,0),inN=N(F,-1,0,0),lit=S2N.window.lit,lo=S2N.window.litLow;
  /* one flat piece, both faces: each face `proud` m toward its own side (so the band / jambs / mullions sit on the panel and the glass) */
  const both=(a0:number,a1:number,y0:number,y1:number,role:Role,f0:number,f1:number,proud:number,glow=0,flag=0,g?:number[])=>{
   for(const [sg,n] of [[1,outN],[-1,inN]] as const){const d=S.d+sg*proud;
@@ -290,17 +307,30 @@ export function buildEntrances(T:typeof import('three'),paint:import('three').Ma
  *  tunnels, an ink skirting (0..1 m) on both tunnel walls (the ring walls carry concourse.ts's ink dado already), and the ring-side
  *  portal of each tunnel framed in the enterable green (jamb faces + head). Everything from the layout's descriptors at run time
  *  (concoursePlan's ring segments; the corners' axis, vomHalf, lowerBack) so it follows stadium-open's geometry after the merge. */
+/** ROUND4-Q1: the ring floor's outer edge (RING_W from the inner wall) in a hall's frame d (the inner-wall segment the hall looks along) */
+export const RING_W=10.05;
+function ringOuterD(F:Frame):number{const {segs}=concoursePlan();let best=-1e9;
+ for(const sg of segs){if(sg.wall!=='in')continue;const k=F.ox*sg.nx+F.oz*sg.nz;if(k<.9)continue;/* the hall runs along this segment's normal */
+  const u=(F.x-sg.x0)*sg.tx+(F.z-sg.z0)*sg.tz;if(u<0||u>sg.len)continue;const d=(RING_W-((F.x-sg.x0)*sg.nx+(F.z-sg.z0)*sg.nz))/k;if(d>best)best=d;}return best;}
+/** ROUND4-Q1 items 8 + 10: the ring's inner-wall segments as a closed chain with MITRED joints: the offset point `o` m into the corridor
+ *  at a segment's end lies on the bisector shared with its neighbour (n + n') / (1 + n.n'): neighbours meet on one edge, no overlap, no gap */
+export function ringMitre(){const {segs}=concoursePlan(),ins=segs.filter(s=>s.wall==='in').sort((a,b)=>a.i-b.i),n=ins.length;
+ const mit=(a:typeof ins[number],b:typeof ins[number])=>{const k=1+a.nx*b.nx+a.nz*b.nz;return [(a.nx+b.nx)/k,(a.nz+b.nz)/k] as const;};
+ return ins.map((sg,i)=>{const pv=ins[(i+n-1)%n],nx=ins[(i+1)%n],m0=mit(pv,sg),m1=mit(sg,nx);
+  /** the point `a` along, `o` into the corridor (ends mitred; between them the segment's own normal) */
+  const at=(a:number,o:number):[number,number]=>a<=1e-6?[sg.x0+m0[0]*o,sg.z0+m0[1]*o]:a>=sg.len-1e-6?[sg.x0+sg.tx*sg.len+m1[0]*o,sg.z0+sg.tz*sg.len+m1[1]*o]:[sg.x0+sg.tx*a+sg.nx*o,sg.z0+sg.tz*a+sg.nz*o];
+  return {sg,at};});}
 function ringSkin(quad:QuadFn){
  const P=s2Params(),Y=P.baseY,up:[number,number,number]=[0,1,0],G=GLOW_GAIN,fl:Role[]=['floor','floor','floor','floor'],ff=[1,1,1,1];
- // the ring floor: one quad per inner-wall segment across the 10 m corridor; on a corner facet the outer edge reaches past the joint
- // (the bend opens 10*tan(9 deg) = 1.6 m there): neighbours overlap in the same colour, no gap (the old corner seam's grass wedge is covered)
- const {segs}=concoursePlan();for(const sg of segs){if(sg.wall!=='in')continue;const e0=sg.side?0:.12,e1=sg.side?0:1.8;
-  const at=(a:number,o:number):[number,number,number]=>[sg.x0+sg.tx*a+sg.nx*o,Y+RING_FLOOR_Y,sg.z0+sg.tz*a+sg.nz*o];
+ // the ring floor: one quad per inner-wall segment across the 10 m corridor; ROUND4-Q1 item 10: the facets' ends MITRED with their
+ // neighbours (ringMitre: they reached 0.12 / 1.8 m past the joint over the next slab, two shades in one plane, 12 places)
+ for(const {sg,at:mt} of ringMitre()){
+  const at=(a:number,o:number):[number,number,number]=>{const p=mt(a,o);return [p[0],Y+RING_FLOOR_Y,p[1]];};
   /* polish2-P1 (audit C1 "one flat grey"): the straight runs are two-tone SLABS, 6 m long in two lanes (split RING_LANE m from the inner
      wall), running bond (the outer lane's ends 3 m off the inner lane's), slab factor 1.0 / 0.93 in the floor role; concourse.ts draws the
      joints on their edges + the border courses; a corner keeps one quad per facet */
-  if(!sg.side){quad('ring','floor',[at(-e0,0),at(sg.len+e0,0),at(sg.len+e1,10.05),at(-e1,10.05)],fl,ff,up,IN_F,S2N_OWN);continue;}
-  for(const [o0,o1,sh] of [[0,RING_LANE,0],[RING_LANE,10.05,3]] as const){let k=0;for(let a=-sh;a<sg.len-1e-6;a+=6,k++){const a0=Math.max(0,a),a1=Math.min(sg.len,a+6);if(a1-a0<.05)continue;
+  if(!sg.side){quad('ring','floor',[at(0,0),at(sg.len,0),at(sg.len,RING_W),at(0,RING_W)],fl,ff,up,IN_F,S2N_OWN);continue;}
+  for(const [o0,o1,sh] of [[0,RING_LANE,0],[RING_LANE,RING_W,3]] as const){let k=0;for(let a=-sh;a<sg.len-1e-6;a+=6,k++){const a0=Math.max(0,a),a1=Math.min(sg.len,a+6);if(a1-a0<.05)continue;
    const f=(k+(sh?1:0))%2?.93:1;quad('ring','floor',[at(a0,o0),at(a1,o0),at(a1,o1),at(a0,o1)],fl,[f,f,f,f],up,IN_F,S2N_OWN);}}}
  /* merge-b: the tunnels ring -> pitch from stadium-corners' BOX (layout.ts cornerTunnel: the same W(o,s) frame corners.ts draws in). The
     floor + walls themselves are now painted in the floor / wall roles by corners.ts (no overlay quad: no 5 mm z-fight); here the ink
@@ -309,15 +339,16 @@ function ringSkin(quad:QuadFn){
  const vc=P.corner.vomCeil;
  for(const q of s2Corners()){const T=cornerTunnel(q),{A,half}=T,id='tunnel-'+q.id,fr=T.front,bk=T.back;
   const V=(o:number,s:number,y:number):[number,number,number]=>{const p=T.W(o,s);return [p.x,Y+y,p.z];};
-  for(const e of [-1,1] as const){const o=e*(half-.03),sF=(e<0?fr[0]:fr[fr.length-1]).s,sB=(e<0?bk[0]:bk[bk.length-1]).s,inw:[number,number,number]=[-e*A.tx,0,-e*A.tz];
+  for(const e of [-1,1] as const){const o=e*(half-SKIRT)/* ROUND4-Q1 items 1 + 3: 15 mm over the trench's wing band (3 cm) */,sF=(e<0?fr[0]:fr[fr.length-1]).s,sB=(e<0?bk[0]:bk[bk.length-1]).s,inw:[number,number,number]=[-e*A.tx,0,-e*A.tz];
    quad(id,'skirting',[V(o,sF,0),V(o,sB,0),V(o,sB,1),V(o,sF,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inw,IN_W,S2N_OWN);
    quad(id,'skirting',[V(o,sF,1),V(o,sB,1),V(o,sB,1.1),V(o,sF,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inw,IN_W,S2N_OWN);
    /* polish2-P1 (audit C5 "the flattest room on the ground floor"): the covered tunnel's walls (mouth sM .. the ring sB): panel joints every
       PANEL m and the quarter's cap band under the ceiling */
    {const sM=T.sM(e*half),oc=e*(half-.04),cr=CAP_ROLE['gate-'+'abcd'['ne,se,sw,nw'.split(',').indexOf(q.id)]]??'ink';
-    quad(id,'band',[V(oc,sB,vc-.03-CAP),V(oc,sM,vc-.03-CAP),V(oc,sM,vc-.04),V(oc,sB,vc-.04)],[cr,cr,cr,cr],[1,1,1,1],inw,IN_W,S2N_OWN);
+    /* ROUND4-Q1 item 2: the band starts where the ring-side green jamb ends (sB + .6: they overlapped in one plane over the band's height) */
+    quad(id,'band',[V(oc,sB+.6,vc-.03-CAP),V(oc,sM,vc-.03-CAP),V(oc,sM,vc-.04),V(oc,sB+.6,vc-.04)],[cr,cr,cr,cr],[1,1,1,1],inw,IN_W,S2N_OWN);
     for(let s=sB+2;s<sM-.5;s+=PANEL)quad(id,'panel',[V(oc,s-JOINT_W,1.1),V(oc,s+JOINT_W,1.1),V(oc,s+JOINT_W,vc-.03-CAP),V(oc,s-JOINT_W,vc-.03-CAP)],['wall','wall','wall','wall'],[JOINT_F,JOINT_F,JOINT_F,JOINT_F],inw,IN_W,S2N_OWN);}
-   const oj=e*(half-.04);quad(id,'frame',[V(oj,sB+.6,0),V(oj,sB,0),V(oj,sB,vc-.03),V(oj,sB+.6,vc-.03)],['brand','brand','brand','brand'],[G,G,G,G],inw,GLOW_NIGHT,GLOW_FLAG);}
+   const oj=e*(half-FRAME_OFF)/* ROUND4-Q1 item 1: 15 mm over the skirting */;quad(id,'frame',[V(oj,sB+.6,0),V(oj,sB,0),V(oj,sB,vc-.03),V(oj,sB+.6,vc-.03)],['brand','brand','brand','brand'],[G,G,G,G],inw,GLOW_NIGHT,GLOW_FLAG);}
   /* polish2-P1: the floor's cross joints every 3 m (ring -> the stands' front) and one light strip down the ceiling (4 m lit / 2 m dark,
      the halls' warm night mark) */
   {const s0=Math.max(...bk.map(b=>b.s)),s1=Math.min(...fr.map(f=>f.s)),sMc=T.sM(0);
@@ -328,14 +359,15 @@ function ringSkin(quad:QuadFn){
   /* night-N2: THE TUNNEL MOUTH'S SPILL into the trench (toward the pitch): a warm gradient from the mouth's chord (SPILL.mouth.w) to 0
      SPILL.mouth.len m on (never past the stands' front), 1.5 cm over the trench floor in its own floor role (= the floor by day) */
   {const sF=Math.min(...fr.map(f=>f.s)),hw=half-.05,L=Math.min(SPILL.mouth.len,sF-Math.max(T.sM(-hw),T.sM(hw))-.1),w=SPILL.mouth.w;
-   if(L>1)quad(id,'spill',[V(-hw,T.sM(-hw)+.02,Y_FLOOR),V(hw,T.sM(hw)+.02,Y_FLOOR),V(hw,T.sM(hw)+L,Y_FLOOR),V(-hw,T.sM(-hw)+L,Y_FLOOR)],fl,ff,up,0,S2N_WARM,[w,w,0,0]);}}
+   /* ROUND4-Q1 (T1): 5 mm UNDER the floor's cross joints (RING_FLOOR_Y + .008; it lay 2 mm over them and hid them in the floor's colour), 8 mm over the trench floor */
+   const ys=RING_FLOOR_Y+.003;if(L>1)quad(id,'spill',[V(-hw,T.sM(-hw)+.02,ys),V(hw,T.sM(hw)+.02,ys),V(hw,T.sM(hw)+L,ys),V(-hw,T.sM(-hw)+L,ys)],fl,ff,up,0,S2N_WARM,[w,w,0,0]);}}
  /* merge-b: the two straight passages (Main Entrance, West Gate) through the lower deck, pitch mouth -> the ground ring's line: the floor
     role over the passage + the ink skirting + cream line on both wing walls (s2PassageMouths) */
  for(const m of s2PassageMouths()){const a=m.centreLine.pitch,b=m.mouthRing,L=Math.hypot(b.x-a.x,b.z-a.z),ux=(b.x-a.x)/L,uz=(b.z-a.z)/L,cx=-uz,cz=ux,hw=m.width/2,id='passage-'+m.id;
   const V=(u:number,c:number,y:number):[number,number,number]=>[a.x+ux*u+cx*c,Y+y,a.z+uz*u+cz*c];
   /* night-N2: the passage floor lit like the ring it leads from, a touch more toward the pitch mouth (the light spilling out) */
   quad(id,'floor',[V(0,-hw+.02,RING_FLOOR_Y),V(0,hw-.02,RING_FLOOR_Y),V(L,hw-.02,RING_FLOOR_Y),V(L,-hw+.02,RING_FLOOR_Y)],fl,ff,up,0,S2N_OWN,[SPILL.passage.pitch,SPILL.passage.pitch,SPILL.passage.ring,SPILL.passage.ring]);
-  for(const sg of [-1,1]){const c=sg*(hw-.03),inw:[number,number,number]=[-cx*sg,0,-cz*sg];
+  for(const sg of [-1,1]){const c=sg*(hw-SKIRT)/* ROUND4-Q1: 15 mm over the wing walls' band (3 cm) */,inw:[number,number,number]=[-cx*sg,0,-cz*sg];
    quad(id,'skirting',[V(0,c,0),V(L,c,0),V(L,c,1),V(0,c,1)],['ink','ink','ink','ink'],[.9,.9,.9,.9],inw,IN_W,S2N_OWN);
    quad(id,'skirting',[V(0,c,1),V(L,c,1),V(L,c,1.1),V(0,c,1.1)],['cream','cream','cream','cream'],[1,1,1,1],inw,IN_W,S2N_OWN);}}
 }

@@ -22,6 +22,8 @@ export const CONCOURSE_Q:Readonly<Record<Quarter,{paint:string;light:string;logo
  south:{paint:'#d9cf3a',light:'#f1ec9c',logo:2,name:'yellow'},
 };
 /** The rules the plan is built to (and the test checks). */
+/** ROUND4-Q1: a gate letter panel's clearance from an opening's edge (the entrance frames reach 0.78 m) */
+export const GATE_LETTER_CLEAR=.9;
 export const CONCOURSE_RULES={maxBlank:12,maxProud:.35,hangMin:3.2,ceiling:7,promptGap:6,walk:2.8,openingMargin:.4,
  /** the whole ring's cost (paint + atlas + kiosk fronts), pinned by the test */tris:9000,draws:4} as const;
 
@@ -103,7 +105,8 @@ function place(segs:CSeg[]):CItem[]{const out:CItem[]=[];
      CT's 0.5 split), on the facet's longest free run (no way in / out covered) */
   if(wall==='out')for(const sg of [mine[1],mine[mine.length-2]]){if(!sg)continue;const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0,best:[number,number]=[0,0];
    for(const [o0,o1] of [...cuts,[sg.len,sg.len] as [number,number]]){if(o0-at>best[1]-best[0])best=[at,o0];at=Math.max(at,o1);}
-   const run=best[1]-best[0]-2*CONCOURSE_RULES.openingMargin;if(run<2)continue;out.push({kind:'gateletter',wall,seg:sg.i,at:(best[0]+best[1])/2,w:Math.min(W.gateletter,run-.05),q:sg.q,ref:id});}}
+   /* ROUND4-Q1 (T6): clear of the openings' frames too (concourse.ts 8: 0.78 m each side; the letter lay 1 cm over them) */const mg=(e:number)=>sg.open.some(([o0,o1])=>Math.abs(o0-e)<.06||Math.abs(o1-e)<.06)?GATE_LETTER_CLEAR:CONCOURSE_RULES.openingMargin,m0=mg(best[0]),m1=mg(best[1]);
+   const run=best[1]-best[0]-m0-m1;if(run<2)continue;out.push({kind:'gateletter',wall,seg:sg.i,at:(best[0]+m0+best[1]-m1)/2,w:Math.min(W.gateletter,run-.05),q:sg.q,ref:id});}}
  return out;}
 
 /** polish2-P1 (POLISH2-SPEC P1.2, audit D1 / D2: the mid concourse "the flattest part of the whole stadium"): the MID concourse's back wall
