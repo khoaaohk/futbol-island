@@ -81,7 +81,10 @@ export function s2SkyboxWalk(){const P=s2Params(),{s,floor}=skyFrame(),B=P.baseY
 export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBack}=skyFrame(),out:Part[]=[],C=K.chair,Dp=K.door,bw=K.back-K.wallT,soffit=P.upper.soffit;
  /* night-N2: every piece of the box is lit at night (the room level), the glass / gold / carpet by their own rule */
  const nightOf=(c:string,h0:number):S2Mark=>c===GLASS_D?SKY_NIGHT.glass:c===GOLD?SKY_NIGHT.gold:c===CARPET||h0<floor-.01?SKY_NIGHT.floor:SKY_NIGHT.room;
- const box=(d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,group:'inner'|'east'='inner',far=false)=>out.push({kind:'box',group,far,box:worldBox(s,d0,d1,a0,a1,h0,h1),c,id:'skybox',night:nightOf(c,h0)} as Part);
+ /* ROUND4-Q2 (R1: the furniture's bottoms lay in the carpet's bottom plane, 0 mm, never seen but a coplanar pair): pieces standing on the
+    terrace start on the carpet's top (+2 cm); the door posts start 1 cm into the floor (they stand on the aisle as well as the carpet) */
+ const box=(d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,group:'inner'|'east'='inner',far=false)=>{const n=nightOf(c,h0);
+  if(Math.abs(h0-floor)<1e-6&&c!==CARPET)h0=c===SIGN?floor-.01:floor+.02;out.push({kind:'box',group,far,box:worldBox(s,d0,d1,a0,a1,h0,h1),c,id:'skybox',night:n} as Part);};
  const beam=(d0:number,a0:number,h0:number,d1:number,a1:number,h1:number,t:number,c:string)=>{const p=s2World(s,d0,a0,h0),q=s2World(s,d1,a1,h1);out.push({kind:'beam',group:'inner',far:true,a:[p.x,p.y,p.z],b:[q.x,q.y,q.z],t,c,night:nightOf(c,h0)} as Part);};
  const e=1e-2,A=K.a-e;
  // the floor slab under the cut rows (soffit .. aisle floor: closes the slot seen from the mid concourse) + the carpet over the whole terrace
@@ -98,7 +101,7 @@ export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBa
  box(front+.02,front+.06,-A,A,floor+.08,floor+.44,SIGN);box(front+.02,front+.06,-A,A,floor+.44,floor+S2_VIP_PARAPET-.02,GLASS_D);
  // the two doors: posts + a header across the aisle at each end, the VIP sign on the header's outer face
  for(const sg of [-1,1]){const a0=sg*K.a-Dp.post/2,a1=sg*K.a+Dp.post/2;
-  box(front+.2,Dp.clear0,a0,a1,floor,floor+Dp.h,SIGN);box(Dp.clear1,aisleBack,a0,a1,floor,floor+Dp.h,SIGN);box(front+.2,aisleBack,a0,a1,floor+Dp.h,floor+Dp.h+Dp.head,SIGN);
+  box(front+.2,Dp.clear0,a0,a1,floor,floor+Dp.h,SIGN);box(Dp.clear1,aisleBack+.02/* ROUND4-Q2: its end face off the aisle slab's (the post starts 1 cm into the floor) */,a0,a1,floor,floor+Dp.h,SIGN);box(front+.2,aisleBack,a0,a1,floor+Dp.h,floor+Dp.h+Dp.head,SIGN);
   vip(sg);}
  // the armchairs: a cushion, a back and an arm each side (arms shared between neighbours)
  for(const [r,d] of K.rows.entries())for(const g of skyGroups()){
