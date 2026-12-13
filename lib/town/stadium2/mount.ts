@@ -26,7 +26,7 @@ if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards} from './standsParts';
 /** N1: the second person on a two-seat card (the brand-weighted crowd, palette.ts CROWD's tones) */
 const CROWD2=['#5fbf4e','#3f8fd0','#f2c230','#2e8048','#f4efe2','#7fcf6e','#e6dcc4','#244d49'];// POLISH2 P2: the boards' panels + the rim roundels' marks
-import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenHides,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
+import {s2Tone,s2Light,s2Face,S2C,S2C_DRESS,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenHides,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
@@ -68,7 +68,7 @@ export function s2NameBoardParts():Part[]{const B=WEST_BOARD,out:Part[]=[];
    quad([w(p,-A,h0),w(p,A,h0),w(p,A,h1),w(p,-A,h1)],N),/* front */quad([w(0,-A,h1),w(0,A,h1),w(p,A,h1),w(p,-A,h1)],[0,1,0]),/* top */
    quad([w(0,-A,h0),w(0,A,h0),w(p,A,h0),w(p,-A,h0)],[0,-1,0]),/* underside */quad([w(0,-A,h0),w(p,-A,h0),w(p,-A,h1),w(0,-A,h1)],Tg.map(v=>-v)),quad([w(0,A,h0),w(p,A,h0),w(p,A,h1),w(0,A,h1)],Tg)].flat();
   out.push({kind:'mesh',group:'outer',far:false,c:DRESS_C.cream,id:'dress',pos:box} as Part);
-  const Q=B.panel;out.push({kind:'mesh',group:'outer',far:false,c:DRESS_C.frame,id:'dress',pos:quad([w(Q.proud,-Q.a,Q.h0),w(Q.proud,Q.a,Q.h0),w(Q.proud,Q.a,Q.h1),w(Q.proud,-Q.a,Q.h1)],N)} as Part);}
+  const Q=B.panel;out.push({kind:'mesh',group:'outer',far:false,c:S2C_DRESS.signBlack/* round4-merge */,id:'dress',pos:quad([w(Q.proud,-Q.a,Q.h0),w(Q.proud,Q.a,Q.h0),w(Q.proud,Q.a,Q.h1),w(Q.proud,-Q.a,Q.h1)],N)} as Part);}
  return out;}import {buildEntrances,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
@@ -166,7 +166,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
      object: +0.6 MB GPU (1024 x 173 + mips vs 512 x 140). The GL texture is re-made once for the new size (dispose). */
   const sm=o.gateSign as T.MeshStandardMaterial,tex=sm.map,cv=tex?.image as HTMLCanvasElement|undefined,ctx=cv&&typeof cv.getContext==='function'?cv.getContext('2d'):null;
   if(tex&&cv&&ctx&&typeof ctx.fillRect==='function'){const W=S2_FASCIA_PX,H=Math.round(W*f.h/f.w);/* round4-Q4: 1040 px (was 1024: 26 m / 1024 = 2.54 cm a texel, over the R7 2.5 cm cap) */
-   const paint=(img:HTMLImageElement|null)=>{if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;tex.dispose();}drawGateSign(ctx,W,H,img);tex.needsUpdate=true;};
+   const paint=(img:HTMLImageElement|null)=>{if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;tex.dispose();}drawGateSign(ctx,W,H,img,S2C_DRESS.signBlack);tex.needsUpdate=true;};/* round4-merge (owner Dec 13): black background, logo + lettering unchanged */
    paint(null);withBand(img=>{if(img)paint(img);});}
   fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;}
  const boxes=(['east','west','north','south'] as SideId[]).map(id=>{const b=sideTallBox(sideById(id));return {id,b,mesh:meshes.find(m=>m.userData.s2Group===id)!,hideT:0};});

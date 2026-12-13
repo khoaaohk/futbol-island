@@ -2,7 +2,7 @@
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
 import {s2CornerParts,s2CornerColliders} from './corners';
-import {S2C,S2C_WALK} from './palette';// merge-b: the walk-in floor + wall roles on the passages / hall stair foot
+import {S2C,S2C_WALK,S2C_DRESS} from './palette';// merge-b: the walk-in floor + wall roles on the passages / hall stair foot
 import {concourseBayCuts,CONCOURSE_BAY} from './concourseData';// stadium-concourse: the machines' bay
 import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow,S2_VIP_PARAPET} from './skybox';
 import {s2StandsParts,s2StandCards,s2RooftopParts} from './standsParts';
@@ -325,7 +325,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  // FASCIA frame + the empty partner frames under it (labelled "Store partner"; licensed art later via data, never in code)
  {const f=s2Facade(),s=P.sides.find(q=>q.id==='east')!,flat=(r:{x:number;z:number;y:number;w:number;h:number},c:string,proud:number)=>
    box('outer',{x:r.x+s.out*proud,z:r.z,w:.08,d:r.w,y0:r.y-r.h/2,y1:r.y+r.h/2},c);
-  flat(f.frame,FRAME,0);
+  flat(f.frame,S2C_DRESS.signBlack,0);/* round4-merge (owner Dec 13): the fascia's frame black with the sign */
   for(const p of f.partners){flat({...p,w:p.w+.5,h:p.h+.5},FRAME,0);flat(p,PARTNER,.06);
    labels.push({kind:'label',text:p.label,x:p.x+s.out*.16,y:p.y,z:p.z,w:p.w*.7,h:p.w*.7/8,yaw:f.yaw});}}
  parts.push(...s2DeckParts(),...s2SkyboxParts()/* stadium-skybox (own budget) */);

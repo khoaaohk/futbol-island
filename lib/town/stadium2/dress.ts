@@ -7,7 +7,7 @@
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
 import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,S2_COURT_ON,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
-import {S2N,S2N_WARM,type S2Mark} from './night';
+import {S2N,S2N_WARM,type S2Mark} from './night';import {S2C_DRESS} from './palette';
 /** = mount.ts S2_GROUND_EPS (a box this close to the datum is built without its bottom; mount.ts imports this file). */
 const S2_GROUND_EPS=.07;
 /** night-N2 (NIGHT-SPEC N2): the glazing's own night mark (the panes between the lit ones: dim warm, never a black hole; entrances.ts lays
@@ -86,11 +86,11 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   for(const p of s.passages){const T='outer' as Group,ph=p.h,cw=p.half+1.5,depth=east?5:3.5,cy=east?8.8:8.2;
    for(const sg of [-1,1]){face(s,0,.6,sg*(p.half+.25),sg*(p.half+1.15),0,ph+1.2,C.pier);face(s,.6,.66,sg*(p.half+.35),sg*(p.half+1.05),.9,ph+.8,s.accent,true);}
    face(s,0,.6,-p.half-1.15,p.half+1.15,ph+.2,ph+1.2,C.pier);
-   wallBox(T,s,s.wall,s.wall+depth,-cw,cw,cy,cy+.35,C.frame);
+   wallBox(T,s,s.wall,s.wall+depth,-cw,cw,cy,cy+.35,S2C_DRESS.signBlack);/* round4-merge (owner Dec 13): the canopy black (its lit soffit + cream front edge stay) */
    wallBox(T,s,s.wall,s.wall+depth,-cw+.1,cw-.1,cy-.05,cy,C.cream,true);// the canopy's light soffit (near only)
    box(T,worldBox(s,s.wall+depth-.12,s.wall+depth+.05,-cw-.03,cw+.03,cy-.25,cy+.45),C.cream);/* fix5: 3 cm past the canopy's ends (coplanar) */
    for(const sg of [-1,1]){const a=s2World(s,s.wall,sg*(cw-.6),cy+3),b=s2World(s,s.wall+depth-.2,sg*(cw-.6),cy+.35);
-    parts.push({kind:'beam',group:T,far:true,a:[a.x,a.y,a.z],b:[b.x,b.y,b.z],t:.14,c:C.frame});}}
+    parts.push({kind:'beam',group:T,far:true,a:[a.x,a.y,a.z],b:[b.x,b.y,b.z],t:.14,c:S2C_DRESS.signBlack});}}
   // 7. (stadium-shape: no perimeter walls between the stands: the corner stands close the bowl, their dress is corners.ts)
  }
  // 8. CORNER GATES A-D: each a portal readable from a distance: two tall pylons over the posts, a head beam, the side's accent band, and the
@@ -108,9 +108,9 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  {const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
   for(const [a0,a1,h0,h1] of [[-hw-b,hw+b,cy+hh,cy+hh+b],[-hw-b,hw+b,cy-hh-b,cy-hh],[-hw-b,-hw,cy-hh,cy+hh],[hw,hw+b,cy-hh,cy+hh]] as const)
    wallBox(T,s,s.wall,s.wall+.22,a0,a1,h0,h1,C.cream);
-  wallBox(T,s,s.wall,s.wall+.7,-hw-b-.3,hw+b+.3,signLo+.1,signLo+.42,C.frame);
+  wallBox(T,s,s.wall,s.wall+.7,-hw-b-.3,hw+b+.3,signLo+.1,signLo+.42,S2C_DRESS.signBlack);/* round4-merge: the ledge under the sign black (owner) */
   // stadium-fix2 (VERIFY-DEC11 #7): the ledge read as floating: three corbels (wall to the ledge's outer edge) carry it
-  for(const a of [-hw+1.5,0,hw-1.5])wallBox(T,s,s.wall,s.wall+.62,a-.18,a+.18,signLo-1.1,signLo+.1,C.frame);}
+  for(const a of [-hw+1.5,0,hw-1.5])wallBox(T,s,s.wall,s.wall+.62,a-.18,a+.18,signLo-1.1,signLo+.1,S2C_DRESS.signBlack);}
  // 10. stadium-fix2 (VERIFY-DEC11 #5 / #2): every side's GROUND CONCOURSE (behind the lower tier, under the slab) gets a paved floor (it
  //     was the island's grass), and each STAND END a clean end wall in the facade's stone with the coping: four steps along the rake instead
  //     of the 30 raw row teeth, open 3.6 m high over the concourse (the walkers' way round); the OPEN CORNERS between the stands are paved
@@ -200,7 +200,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  {const s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD;face(s,0,B.proud,-B.a,B.a,B.h0,B.h1,C.cream);
   const Q=B.panel,q=[[-Q.a,Q.h0],[Q.a,Q.h0],[Q.a,Q.h1],[-Q.a,Q.h1]].map(([a,hh])=>s2World(s,s.wall+Q.proud,a,hh)),o=s2World(s,s.wall+Q.proud+1,0,Q.h0),m=s2World(s,s.wall+Q.proud,0,Q.h0);
   const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z],n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*(o.x-m.x)+n[2]*(o.z-m.z)<0;
-  parts.push({kind:'mesh',group:'outer',far:false,c:C.frame,id:'dress',pos:(flip?[0,2,1,0,3,2]:[0,1,2,0,2,3]).flatMap(i=>[q[i].x,q[i].y,q[i].z])});}
+  parts.push({kind:'mesh',group:'outer',far:false,c:S2C_DRESS.signBlack/* round4-merge: the panel behind the sign black */,id:'dress',pos:(flip?[0,2,1,0,3,2]:[0,1,2,0,2,3]).flatMap(i=>[q[i].x,q[i].y,q[i].z])});}
  return {parts,labels};
 }
 
