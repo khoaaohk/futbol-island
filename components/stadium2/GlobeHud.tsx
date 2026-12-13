@@ -7,7 +7,7 @@
  */
 import {useEffect,useRef,useSyncExternalStore} from 'react';
 import {globePanel} from '@/lib/town/stadium2/globe/globePanelState';
-import {fmtStat,globeTopCountries,type GlobeSnapshot} from '@/lib/town/stadium2/globe/globeData';
+import {fmtStat,statParts,globeTopCountries,type GlobeSnapshot} from '@/lib/town/stadium2/globe/globeData';
 import type {GlobeStatId} from '@/lib/town/stadium2/globe/placement';
 import styles from './GlobePanel.module.css';
 
@@ -44,12 +44,12 @@ function GlobePanel({stat,onClose}:{stat:GlobeStatId;onClose:()=>void}){
     <button ref={close} type="button" className={styles.close} onClick={onClose}>Close</button></div>
    <div className={styles.body}>
     <section className={styles.hero} aria-label={main.label}>
-     <p className={styles.kicker}>{main.label}</p>
+     <p className={styles.kicker}>{statParts(main.label,null).label/* ROUND3-R3: "Label:" then the big number */}</p>
      <p className={styles.big}>{data?fmtStat(main.get(data)):'…'}</p>
      <p className={styles.say}>{main.say}</p>
     </section>
     <ul className={styles.list}>
-     {ROWS.filter(r=>r.id!==main.id).map(r=><li key={r.id} className={styles.row}><span className={styles.label}>{r.label}</span><span className={styles.num}>{data?fmtStat(r.get(data)):'…'}</span></li>)}
+     {ROWS.filter(r=>r.id!==main.id).map(r=><li key={r.id} className={styles.row}><span className={styles.label}>{statParts(r.label,null).label}</span><span className={styles.num}>{statParts(r.label,data?r.get(data):null).num}</span></li>)}
     </ul>
     {/* polish2-P3: where the players come from, as text too (countries only, the snapshot's rounded counts) */}
     {data&&data.places.length?<p className={styles.say} data-s2globe-top="">Most players from: {globeTopCountries(data).map(c=>`${c.name} (${fmtStat(c.n)})`).join(', ')}</p>:null}

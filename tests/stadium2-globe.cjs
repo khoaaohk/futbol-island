@@ -53,6 +53,10 @@ ok('cost: <= 9,000 triangles (sphere + 300 points + 24 arcs + rim band + kiosk s
  const sphere=w*(h-1)*2,points=300*2,arcs=(pairs+loops)*arc*2,rim=rimSeg*2,screens=5*2,total=sphere+points+arcs+rim+screens;
  assert.ok(pairs+loops<=24,'arcs '+(pairs+loops));assert.ok(/slice\(0,300\)/.test(GS),'points capped at 300');assert.ok(total<=9000,'triangles '+total);
  assert.equal((GS.match(/new T\.Mesh\(/g)||[]).length,4,'4 meshes = 4 draws');console.log(`     triangles: sphere ${sphere} + points ${points} + arcs ${arcs} + rim ${rim} + screens ${screens} = ${total}`);});
+ok('ROUND3-R3 (owner: one band): ONE FUTBOL ISLAND wordmark band round the equator, one thin pill row hugging it above + one below, nothing near the poles',()=>{
+ const m=/const BANDS[^=]*=(\[\[[^;]*\]\]);/.exec(GS);assert.ok(m,'BANDS');const B=JSON.parse(m[1].replace(/\.(\d)/g,'0.$1').replace(/-0\./g,'-0.'));
+ const word=B.filter(b=>b[2]===0),tick=B.filter(b=>b[2]>0);assert.equal(word.length,1,'wordmark bands');assert.ok(Math.abs(word[0][0]-.5)<.01&&word[0][1]<=.075+1e-9,'the band is the equator one, no taller');
+ assert.equal(tick.length,2,'pill rows');for(const t of tick)assert.ok(Math.abs(Math.abs(t[0]-.5)-(word[0][1]+t[1]))<.006,'a pill row hugs the band: '+t);});
 ok('cost: ONE texture, 1024 x 512 RGBA8, no mip chain (2 MB GPU); 2 new programs (ShaderMaterial x2), band / screens on a linked island material',()=>{
  const [w,h]=num(/GLOBE_ATLAS=\{w:(\d+),h:(\d+)/);assert.ok(w*h*4<=2*1024*1024);assert.equal((GS.match(/new T\.CanvasTexture\(/g)||[]).length,1);assert.equal((GS.match(/new T\.\w*Texture\(/g)||[]).length,1);
  assert.ok(/generateMipmaps=false/.test(GS)&&!/generateMipmaps=true/.test(GS));assert.equal((GS.match(/new T\.ShaderMaterial\(/g)||[]).length,2);assert.ok(/linkedTexturedMaterial\(scene,renderer\)/.test(GS));
@@ -110,5 +114,8 @@ ok('cleanSnapshot: clamps junk (strings, negatives, too many places, bad coordin
 ok('endpoint: aggregate-only, public cache (s-maxage >= 900 + stale-while-revalidate), no query / cookies / headers read, 503 + no-store on failure',()=>{
  const R=code(src('app/api/globe/route.ts'));assert.ok(/s-maxage=900, stale-while-revalidate=86400/.test(R));assert.ok(/export async function GET\(\)/.test(R),'GET takes no request');
  assert.ok(!/cookies|headers\(|searchParams|request\./.test(R));assert.ok(/status:503,headers:\{'Cache-Control':'no-store'/.test(R));assert.ok(/aggregateGlobe\(/.test(R));});
+ok('ROUND3-R3 (owner): every stat reads "LABEL: NUMBER" (colon + thin space) from ONE helper (pills, kiosks, the panel)',()=>{const D=load('lib/town/stadium2/globe/globeData.ts');
+ assert.equal(D.statParts('COUNTRIES',36).text,'COUNTRIES:\u200936');assert.equal(D.statParts('PLAYER VISITS',9660).text,'PLAYER VISITS:\u2009'+D.fmtStat(9660));assert.equal(D.statParts('X',null).num,'…');
+ const H=src('components/stadium2/GlobeHud.tsx');assert.ok((GS.match(/statParts\(/g)||[]).length>=2&&/statParts\(/.test(H),'one helper everywhere');assert.ok(!/`[A-Z ]+ \$\{t\?fmtStat/.test(GS),'no pill without the colon');});
 ok('HUD: no links out, kid-level labels, numbers through fmtStat',()=>{const H=src('components/stadium2/GlobeHud.tsx');assert.ok(!/<a\s|href=|window\.open/.test(H));assert.ok(/fmtStat\(/.test(H));});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

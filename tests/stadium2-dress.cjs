@@ -44,8 +44,14 @@ const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/to
   assert.equal(st.planters,CAPS.planters,'planters');assert.equal(st.benches,CAPS.benches,'benches');assert.ok(inR(st.lamps,CAPS.lamps),'lamps '+st.lamps);assert.ok(inR(st.shrubs,CAPS.shrubs),'shrubs '+st.shrubs);
   assert.ok(st.triangles<=CAPS.landTris,'land triangles '+st.triangles);assert.ok(Object.keys(st.zoneTris).length<=CAPS.zones,'zones (batches) '+Object.keys(st.zoneTris).join(' '));assert.ok(st.triangles+dst.tris<=CAPS.totalTris,'dress + land triangles '+(st.triangles+dst.tris));});
  await ok('switch ON: no added collider on a walk line or in a doorway; the old island\'s colliders untouched',()=>{
-  for(const b of st.boxes){if(b.kind==='hedge')continue;const r=Math.max(b.w,b.d)/2-.15;const k=LS.s2KeepClear(b.x,b.z,Math.max(0,r));assert.equal(k,null,b.kind+' at '+b.x.toFixed(1)+','+b.z.toFixed(1)+': '+k);}
+  for(const b of st.boxes){if(b.kind==='hedge'||b.kind==='court-seats')continue;/* ROUND3-R3: the court's seats stand in the court's own keep-clear (checked below) */const r=Math.max(b.w,b.d)/2-.15;const k=LS.s2KeepClear(b.x,b.z,Math.max(0,r));assert.equal(k,null,b.kind+' at '+b.x.toFixed(1)+','+b.z.toFixed(1)+': '+k);}
   for(const b of st.boxes){const W=on.L('lib/town/stadium2Land.ts').S2_GATE_WALK;for(const [x,z] of W.path)assert.ok(Math.abs(b.x-x)>b.w/2+W.half||Math.abs(b.z-z)>b.d/2+W.half,'on the station walk');}});
+ await ok('ROUND3-R3: the 5-a-side court + its seats clear of every walk (central / shop / perimeter walk, gate walk, arrival, trails, crossings) and the shuttle road; the seats solid; its trees in paved pits',()=>{
+  const K=LS.S2_COURT.keep,bad=[];for(let x=K.minX+.1;x<K.maxX;x+=.5)for(let z=K.minZ+.1;z<K.maxZ;z+=.5){const k=LS.s2KeepClear(x,z,0);if(k!=='court')bad.push(x+','+z+' '+k);}
+  assert.deepEqual(bad.slice(0,5),[]);const sb=st.boxes.filter(b=>b.kind==='court-seats');assert.equal(sb.length,1,'seat collider');const S=LS.S2_COURT.seats;assert.ok(sb[0].w>=S.x1-S.x0-.01&&sb[0].d>=S.z1-S.z0-.01);
+  assert.ok(on.obstacles.some(o=>Math.abs(o.x-sb[0].x)<.01&&Math.abs(o.z-sb[0].z)<.01),'seat collider in the walk data');
+  const ct=plan.trees.filter(t=>t.zone==='court');assert.ok(ct.length>=2&&ct.length<=6,'court trees '+ct.length);for(const t of ct)assert.ok(!LS.inS2Court(t.x,t.z,1.2),'court tree on the court');
+  for(const r of LS.s2PlazaJoints())assert.ok(!(r.x1>K.minX&&r.x0<K.maxX&&r.z1>K.minZ&&r.z0<K.maxZ),'a plaza joint on the court');});
  await ok('switch ON: every added mesh is out of the shadow pass and painted (joins a paint batch: no new material)',()=>{let bad=0;
   assert.ok(st.meshes>0);const B=SRC[2][1];assert.ok(/m\.castShadow=false;m\.userData\.paintNoShadow=true/.test(B),'the builder marks every piece it made');
   assert.equal(bad,0);});

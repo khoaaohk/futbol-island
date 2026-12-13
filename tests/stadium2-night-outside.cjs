@@ -55,7 +55,7 @@ const find=(scene,key)=>{let v=null;scene.traverse(o=>{if(v===null&&o.userData&&
   const d=(x,z,r)=>Math.hypot(Math.max(r.x0-x,0,x-r.x1),Math.max(r.z0-z,0,z-r.z1));const bad=[];let n=0,south=0;
   for(let x=-204;x<=-133;x+=1.5)for(let z=-145;z<=38;z+=1.5){if(!WP.onApron(x,z,-3)||PW.onS2Walk(x,z,1)||Math.hypot(x-G.x,z-G.z)<G.R+2||trails.some(p=>WP.segDistance(x,z,p)<WP.TRAIL_WIDTH/2+2))continue;
    if(x<F.minX&&z>F.minZ&&z<F.maxZ)continue;const CW=LS.FC_WALK;if(x>CW.minX-1&&x<CW.maxX+1&&z>CW.minZ-1&&z<CW.maxZ+1)continue;/* the central walk (its own bands) *//* the shop walk + its setting along the facade (benches, planters, lamps): no grid there today */
-   if(G.kiosks.some(k=>Math.hypot(x-k.x,z-k.z)<3))continue;n++;if(z>0)south++;if(!all.some(r=>d(x,z,r)<3.6))bad.push(x+','+z);}
+   if(G.kiosks.some(k=>Math.hypot(x-k.x,z-k.z)<3))continue;if(LS.inS2Court&&LS.inS2Court(x,z,1))continue;/* ROUND3-R3: the 5-a-side court is its own paint (lines), not jointed paving */n++;if(z>0)south++;if(!all.some(r=>d(x,z,r)<3.6))bad.push(x+','+z);}
   assert.ok(n>2000&&south>500,'samples '+n+' south '+south);assert.ok(bad.length<=n*.01,bad.length+' of '+n+' points far from a joint: '+bad.slice(0,8).join(' '));});
 
  await ok('the border course follows the plaza edge (inside the kerb) outside the global tile, off walks and trails',()=>{

@@ -251,6 +251,10 @@ export function buildWestWalls(t:Tools):WestWallStats{
  const kind=(p:WallPt)=>inStair(p)?0:H-p.foot>WALL.low?2:H-p.foot>.012?1:0,n=ring.length;
  let start=0;while(start<n&&kind(ring[start])===kind(ring[(start+n-1)%n]))start++;
  for(let i=0;i<n;){const k=kind(ring[(start+i)%n]);let j=i;while(j<n&&kind(ring[(start+j)%n])===k)j++;
+  /* ROUND3-R3 (lag_stadium2 only; audit A-16: "at Gate C the low wall runs on as a thin strip past its last post"): a kerb run that only
+     carries a hedged wall's end out onto the level ground (tall on one side, level on the other) is not laid: the wall stops at its pier
+     (stadium2/landscapeBuild.ts terraceHedgeEnds), which stands on the wall run's last point. Switch off: unchanged. */
+  if(STADIUM2&&k===1){const a=kind(ring[(start+i-1+n)%n]),b=kind(ring[(start+j)%n]);if((a===2&&b===0)||(a===0&&b===2)){i=j;continue;}}
   if(k){const pts:WallPt[]=[],K=(q:number)=>kind(ring[(start+q+n)%n]);// one point on into a neighbouring run (a kerb tapering out of a wall), never into a stair's mouth
    for(let q=i-(K(i-1)?1:0);q<=j-(K(j)?0:1);q++)pts.push(ring[(start+q+n)%n]);
    stats.triangles+=k===2?wall(t,pts,{hedge:true,buttress:true},i):sweep(t,pts,WALL.stone,[[0,'foot',-.3],[0,'top',0]])+sweep(t,pts,WALL.coping,puffLevel()>0?[[.06,'top',-.03],[.08,'top',.025],[.02,'top',.075],[-.48,'top',.075],[-.53,'top',.025],[-.5,'top',-.03]]:[[.06,'top',-.03],[.06,'top',.06],[-.5,'top',.06],[-.5,'top',-.03]],true);// inflate pass 2: a rolled kerb coping

@@ -10,7 +10,7 @@
 // per frame only while within range (a few uniforms + two rotations); beyond FAR nothing is drawn or updated.
 import * as T from 'three';
 import {globePlace,type GlobeStatId} from './placement';
-import {cleanSnapshot,fmtStat,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
+import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
 import {LAND,WATER} from './landMask';
 import {globePanel} from './globePanelState';
 import {linkedTexturedMaterial,type StoreFrontsUpdate} from '../storeFronts';
@@ -27,12 +27,15 @@ export const GLOBE_ATLAS={w:1024,h:512,card:{y:320,h:192,w:204}} as const;
 /** sphere bands: [centre v, half height, kind (0 wordmark, 1..3 ticker strip), repeats round, scroll direction] */
 /*  polish2-P3 (owner: "a globe almost covered in huge wordmark lettering"): THREE wordmark bands 0.15 tall (were two at 0.10: letters 1.5 x)
     with the three ticker strips between them 0.068 tall (were 0.044): far less plain ocean; the shader's band calls are generated from this */
-const BANDS:readonly (readonly [number,number,number,number,number])[]=[[.885,.034,2,1,1],[.755,.075,0,2,-1],[.615,.034,1,3,1],[.5,.075,0,2,1],[.385,.034,3,1,-1],[.245,.075,0,2,-1]];
+/*  ROUND3-R3 (owner Dec 12, close view: "remove the futbol island text on top and bottom. only keep the middle one so we can see more of
+    the land for the countries"): ONE wordmark band round the equator (as tall as before), one thin pill row hugging it above and one
+    below; the upper / lower wordmark bands and the pole-side pill row are gone, so the continents carry the picture */
+export const BANDS:readonly (readonly [number,number,number,number,number])[]=[[.611,.034,1,2,1],[.5,.075,0,2,1],[.389,.034,2,2,-1]];
 /** polish2-P3 (owner: "the effects to show where the players are coming from"): every arc flies FROM a players' place TO the island's
  *  marker, a small bright island with a star in open ocean (mid-Atlantic, between the Americas and Europe / Africa, where most arcs are
  *  short and stay on the visible face together); it pulses as arcs land */
 export const GLOBE_ISLAND={lat:22,lon:-38} as const;
-const C={ocean:'#173a5a',land:'#56dc92',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
+const C={ocean:'#10304d'/* ROUND3-R3: a shade darker (was #173a5a): the land reads clearer */,land:'#5ee39a'/* ROUND3-R3: a touch brighter (was #56dc92) */,bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
 const SEG={w:56,h:36,arc:32} as const;
 /** at most 24 arcs at once (the owner's cost limit): 20 between places + 4 high loops, all in ONE buffer */
 export const ARCS={pairs:20,loops:2} as const;/* polish2-merge (owner: "effects for players way thinner"): 2 high loops (were 4) */
@@ -75,10 +78,11 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  function paintTickers(){const t=data?.totals;g.save();g.beginPath();g.rect(0,0,A.w,192);g.clip();
   // clear the blue channel of rows 0..191 only (keep red / green): draw with 'darken' against #ffff00
   g.globalCompositeOperation='darken';g.fillStyle='#ffff00';g.fillRect(0,0,A.w,192);g.globalCompositeOperation='lighter';
-  const strips:[string,string][]=[[`PLAYER VISITS ${t?fmtStat(t.players):'…'}`,`COUNTRIES ${t?fmtStat(t.countries):'…'}`],
-   [`GAMES PLAYED ${t?fmtStat(t.gamesPlayed):'…'}`,`CARDS COLLECTED ${t?fmtStat(t.cardsCollected):'…'}`],
-   [`MINUTES PLAYED ${t?fmtStat(t.minutesPlayed):'…'}`,`FISH CAUGHT ${t?fmtStat(t.fishCaught):'…'}`]];
-  strips.forEach((pair,si)=>{const y0=si*64;pair.forEach((s,i)=>{g.font=font(30);const w=Math.min(500,g.measureText(s).width+44),cx=256+i*512;
+  /* ROUND3-R3: two strips (the rows above / below the one wordmark band): the five totals the owner named, spread round the sphere */
+  const st=(l:string,n:number|undefined)=>statParts(l,n).text;
+  const strips:string[][]=[[st('COUNTRIES',t?.countries),st('PLAYER VISITS',t?.players),st('GAMES PLAYED',t?.gamesPlayed)],
+   [st('MINUTES PLAYED',t?.minutesPlayed),st('CARDS COLLECTED',t?.cardsCollected)]];
+  strips.forEach((pair,si)=>{const y0=si*64,slot=A.w/pair.length;pair.forEach((s,i)=>{g.font=font(30);const w=Math.min(slot-24,g.measureText(s).width+44),cx=slot/2+i*slot;
    g.fillStyle='#000080';g.beginPath();g.roundRect(cx-w/2,y0+8,w,48,24);g.fill();g.fillStyle='#00007f';g.textAlign='center';g.textBaseline='middle';g.fillText(s,cx,y0+33,w-30);});});
   g.restore();g.globalCompositeOperation='source-over';}
  function paintRim(){const y=256;g.fillStyle=C.kiosk;g.fillRect(0,y,A.w,64);g.fillStyle=C.gold;g.fillRect(0,y,A.w,4);g.fillRect(0,y+60,A.w,4);
@@ -87,8 +91,10 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   games:['GAMES PLAYED',s=>s.totals.gamesPlayed],minutes:['MINUTES PLAYED',s=>s.totals.minutesPlayed],cards:['CARDS COLLECTED',s=>s.totals.cardsCollected]};
  function paintCards(){const K=A.card;G.kiosks.forEach((k,i)=>{const x=i*K.w,y=K.y,[label,get]=CARD[k.stat];
   g.fillStyle=C.kiosk;g.fillRect(x,y,K.w,K.h);g.fillStyle=C.gold;g.fillRect(x+10,y+12,K.w-20,6);
-  g.fillStyle=C.cream;g.textAlign='center';g.textBaseline='middle';const v=data?fmtStat(get(data)):'…';let px=64;g.font=font(px);while(g.measureText(v).width>K.w-22&&px>26){px-=2;g.font=font(px);}
-  g.fillText(v,x+K.w/2,y+84);g.fillStyle=C.gold;g.font=font(22);g.fillText(label,x+K.w/2,y+140,K.w-16);g.fillStyle='#9fc9b8';g.font=font(16);g.fillText('Tap to see more',x+K.w/2,y+170,K.w-16);});}
+  /* ROUND3-R3: LABEL: on top, the number under it (reads "LABEL: NUMBER"; statParts, the pills' own helper) */
+  const sp=statParts(label,data?get(data):null);g.textAlign='center';g.textBaseline='middle';g.fillStyle=C.gold;g.font=font(22);g.fillText(sp.label,x+K.w/2,y+46,K.w-16);
+  g.fillStyle=C.cream;const v=sp.num;let px=64;g.font=font(px);while(g.measureText(v).width>K.w-22&&px>26){px-=2;g.font=font(px);}
+  g.fillText(v,x+K.w/2,y+104);g.fillStyle='#9fc9b8';g.font=font(16);g.fillText('Tap to see more',x+K.w/2,y+170,K.w-16);});}
  // ---- geometry ----------------------------------------------------------------------------------------------------------------------
  function screensGeo(){const K=A.card,parts:T.BufferGeometry[]=[];G.kiosks.forEach((k,i)=>{const q=new T.PlaneGeometry(1.62,1.52),uv=q.getAttribute('uv') as T.BufferAttribute;
    const u0=(i*K.w+3)/A.w,u1=((i+1)*K.w-3)/A.w,v1=1-(K.y+2)/A.h,v0=1-(K.y+K.h-2)/A.h;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)?u1:u0,uv.getY(j)?v1:v0);

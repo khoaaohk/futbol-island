@@ -5,7 +5,7 @@
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
-import {s2PlazaJoints,PLAZA_JOINT} from './landscape';
+import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,FC_WALK,WALK_JOINT,LAND_C} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 import {S2N,S2N_WARM,type S2Mark} from './night';
 /** night-N2 (NIGHT-SPEC N2): the glazing's own night mark (the panes between the lit ones: dim warm, never a black hole; entrances.ts lays
@@ -21,6 +21,13 @@ export const DRESS_SILL={h:.25,proud:.18,headH:.12,headProud:.1,mullion:.14,mull
 /** polish2-P3 (audit A8: "GATE A" hard to read from the approach): the gate name over each corner gate, 1.3 x (was 9 x 1.125 m). */
 export const GATE_NAME={w:11.7,h:1.46} as const;
 export const DRESS_RHYTHM={bay:8,rib:6,pierW:1,pierProud:.35,cornerPier:6} as const;
+/** ROUND3-R3 (audit #6, R-17 / A-14: the train arrives at the WEST side and sees no stadium name): the WEST NAME BOARD over the West Gate,
+ *  a cream box (`proud` m off the wall: in front of the piers) round a dark panel, between the upper glazing band (13.8) and the top band
+ *  (18.4), local heights h0..h1. `sign` = where the MLS GO lock-up goes: the Main Entrance fascia's own material and canvas (mount.ts
+ *  fascia, 26 x 4.4) on a second quad at the same aspect, 12 m wide (ROUND3-R3.md: the merge line in mount.ts; 0 draws: one merged geometry). */
+export const WEST_BOARD={a:6.55,h0:14.6,h1:17.6,proud:.5,panel:{a:6.2,h0:14.95,h1:17.25,proud:.53},sign:{w:12,h:12*4.4/26,hc:16.1,proud:.56}} as const;
+/** The west board's sign quad in world terms (mount.ts: PlaneGeometry(w, h).rotateY(yaw).translate(x, y, z), merged with the fascia's). */
+export function s2WestBoardSign(){const P=s2Params(),s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD.sign,c=s2World(s,s.wall+B.proud,0,B.hc);return {x:c.x,y:c.y,z:c.z,w:B.w,h:B.h,yaw:outYaw(s)};}
 
 export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],C=DRESS_C,R=DRESS_RHYTHM,top=P.outer.top,floor=P.concourse.top;
@@ -140,6 +147,33 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  // 12. polish2-P3 THE PLAZA'S JOINT GRID (audit A5: "the paving lines are there but too pale to see"): one flat quad per joint run, in the
  //     darker joint tone, 12 mm over the apron (landscape.ts PLAZA_JOINT, s2PlazaJoints: the forecourt + the globe's square, off the walks)
  for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}
+ // 13. ROUND3-R3 THE 5-A-SIDE COURT (landscape.ts S2_COURT; audit #5 "the south half is an empty slab"): flat paint on the paving (the joint
+ //     level, its lines 12 mm over it), two goals (3 bars each), two rows of step seats behind the west goal (their collider: landscapeBuild)
+ {const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
+  const yF=P.baseY+PLAZA_JOINT.y,yL=yF+.014/* > 12 mm: the coplanar rule */,h=K.line/2,X0=K.x-K.w/2,X1=K.x+K.w/2,Z0=K.z-K.d/2,Z1=K.z+K.d/2,LC=LAND_C.gateWalk;
+  flat(X0,X1,Z0,Z1,yF,LAND_C.pitGrass);
+  flat(X0-h,X1+h,Z0-h,Z0+h,yL,LC);flat(X0-h,X1+h,Z1-h,Z1+h,yL,LC);flat(X0-h,X0+h,Z0+h,Z1-h,yL,LC);flat(X1-h,X1+h,Z0+h,Z1-h,yL,LC);// touch + goal lines
+  flat(K.x-h,K.x+h,Z0+h,Z1-h,yL,LC);// halfway line
+  for(const sg of [-1,1]){const g=sg<0?X0:X1,f=g-sg*K.box.d,bz=K.box.w/2;// the penalty box: its front line and two sides
+   flat(f-h,f+h,K.z-bz-h,K.z+bz+h,yL,LC);for(const zz of [K.z-bz,K.z+bz])flat(Math.min(g,f),Math.max(g,f),zz-h,zz+h,yL,LC);
+   // the goal: two posts and the bar (white), on the goal line
+   const G=K.goal,t=.12;for(const zz of [K.z-G.w/2,K.z+G.w/2])parts.push({kind:'obox',group:'outer',far:false,x:g+sg*t/2,z:zz,yaw:0,w:t,d:t,y0:P.baseY,y1:P.baseY+G.h,c:C.cream,id:'dress'});
+   parts.push({kind:'obox',group:'outer',far:false,x:g+sg*t/2,z:K.z,yaw:0,w:t,d:G.w+t,y0:P.baseY+G.h-t,y1:P.baseY+G.h,c:C.cream,id:'dress'});}
+  {const n=12,r0=K.circleR-h,r1=K.circleR+h,pos:number[]=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2,p=(r:number,t:number)=>[K.x+Math.cos(t)*r,yL,K.z+Math.sin(t)*r];
+    const A=p(r0,a),B=p(r1,a),C2=p(r1,b),D=p(r0,b);pos.push(...A,...C2,...B,...A,...D,...C2);}parts.push({kind:'mesh',group:'outer',far:false,c:LC,id:'dress',pos});}// centre circle (12 segments)
+  const S=K.seats,xm=S.x1-S.row;// two rows: the front (court side) one step, the back one two
+  box('outer',{x:(xm+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-xm,d:S.z1-S.z0,y0:P.baseY,y1:P.baseY+S.rise},LAND_C.kerb);
+  box('outer',{x:(S.x0+xm)/2,z:(S.z0+S.z1)/2,w:xm-S.x0,d:S.z1-S.z0,y0:P.baseY,y1:P.baseY+2*S.rise},LAND_C.kerb);}
+ // 14. ROUND3-R3 THE CENTRAL WALK'S JOINTS (A-02-phone: "a blank tan slab"): two long joints 5 m apart on its axis, a cross joint half way
+ //     between each pair of the baked 6 m bands (a 3 m rhythm), a 0.7 m border course inside each edge strip (the edge tone)
+ {const W=FC_WALK,J=WALK_JOINT,y=P.baseY+J.y,h=J.w/2,cz=(W.minZ+W.maxZ)/2,c=LAND_C.walkEdge,q=(x0:number,x1:number,z0:number,z1:number)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
+  for(const dz of J.lines)q(W.minX,W.maxX,cz+dz-h,cz+dz+h);q(W.minX,W.maxX,W.minZ+.3,W.minZ+.3+J.border);q(W.minX,W.maxX,W.maxZ-.3-J.border,W.maxZ-.3);
+  for(let x=W.minX+3;x<W.maxX-1;x+=6)q(x-h,x+h,W.minZ+.3+J.border,W.maxZ-.3-J.border);}
+ // 15. ROUND3-R3 THE WEST NAME BOARD (WEST_BOARD; the sign quad itself is the fascia's: mount.ts, see ROUND3-R3.md)
+ {const s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD;face(s,0,B.proud,-B.a,B.a,B.h0,B.h1,C.cream);
+  const Q=B.panel,q=[[-Q.a,Q.h0],[Q.a,Q.h0],[Q.a,Q.h1],[-Q.a,Q.h1]].map(([a,hh])=>s2World(s,s.wall+Q.proud,a,hh)),o=s2World(s,s.wall+Q.proud+1,0,Q.h0),m=s2World(s,s.wall+Q.proud,0,Q.h0);
+  const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z],n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*(o.x-m.x)+n[2]*(o.z-m.z)<0;
+  parts.push({kind:'mesh',group:'outer',far:false,c:C.frame,id:'dress',pos:(flip?[0,2,1,0,3,2]:[0,1,2,0,2,3]).flatMap(i=>[q[i].x,q[i].y,q[i].z])});}
  return {parts,labels};
 }
 

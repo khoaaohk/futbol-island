@@ -47,6 +47,18 @@ export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#d3bf98',pitPave:'
 /** A forecourt-row tree's paved pit (stadium-ground: r 1.5). */
 export const FC_PIT={r:1.5} as const;
 export const LAND_Y={joint:-.062,/* fix5: 12 mm under the kerb (-.05; was 6 mm: the coplanar sweep) */walk:-.032,edge:-.018,pit:-.068/* stadium-ground2: in the paving: 12 mm over the apron (-.08), under the joints (-.062), which stop at its rim (was -.044, 3.6 cm proud) */,kerb:-.05,grassPit:-.098/* stadium-ground: 14 mm over the lawn (-.112; was -.07: a disc hanging 4 cm up) */,gateWalk:-.008} as const;/* stadium-fix2 (VERIFY-DEC11 #9): the overlapping flats were 3-6 mm apart and striped (z-fighting) at the game camera's 45 m: now >= 12 mm */
+/** ROUND3-R3 (audit #5, A-02 / R-02: "the south half is an empty slab"): a 5-A-SIDE COURT painted on the south plaza (football purpose:
+ *  a small-sided pitch kids can read and play on: flat paint, walkable, the ball rolls on it), two rows of low step seats behind its west
+ *  goal (solid: landscapeBuild adds their colliders), six trees in paved pits round it. The paint and seats are the bowl's DRESS (dress.ts
+ *  13., runtime, 0 draws, nothing baked in the forecourt tile); the trees are land (baked). `x`/`z` centre, `w` along x, `d` along z;
+ *  `seats`: the step seats' footprint (2 rows, `rise` m each, `row` m deep). `keep`: the court's walk-clear rect (nothing stands there). */
+export const S2_COURT={x:-158,z:-23,w:30,d:18,line:.12,circleR:3,box:{d:6,w:9},goal:{w:5,h:2,depth:1.1},seats:{x0:-177.6,x1:-175.8,z0:-33,z1:-13,rise:.45,row:.9},
+ keep:{minX:-178.2,maxX:-142,minZ:-33.6,maxZ:-12.4},trees:[[-170,-37],[-158,-37],[-146,-37],[-138.5,-29],[-138.5,-17],[-181.5,-23]] as readonly (readonly [number,number])[]} as const;
+/** Inside the court's keep-clear rect (+ m). */
+export const inS2Court=(x:number,z:number,m=0)=>{const K=S2_COURT.keep;return x>K.minX-m&&x<K.maxX+m&&z>K.minZ-m&&z<K.maxZ+m;};
+/** ROUND3-R3 (A-02-phone: "a blank tan slab"): the central walk's joints (dress.ts 13.): two long joints 5 m apart on the walk's axis and a
+ *  0.7 m border course inside each edge strip, in the edge tone, 12 mm over the baked edge strips (y over the apron datum). */
+export const WALK_JOINT={y:-.006,w:.14,border:.7,lines:[-2.5,2.5]} as const;
 /** The forecourt's central walk (Main Entrance -> the park walk) and the shop walk along the east facade (the Main Entrance -> both shops). */
 export const FC_WALK={minX:-205,maxX:-131,minZ:S2_STADIUM.z-6,maxZ:S2_STADIUM.z+6} as const;/* stadium-fix2: on the entrance axis (the arrival moved off it) */
 /* stadium-shape (Dec 11 2026, owner: the shops live in the east facade's store bays, not on the plaza): the cross walk between the two
@@ -80,6 +92,7 @@ export function s2KeepClear(x:number,z:number,r:number):string|null{
  const f=s2Footprint();if(x>f.minX-.5-r&&x<f.maxX+.5+r&&z>f.minZ-.5-r&&z<f.maxZ+.5+r)return 'bowl';
  /* stadium-ground2: nothing stands on the perimeter walk / a gate apron (the walking width) or on a park trail */
  if(onS2Walk(x,z,r+.4))return 'perimeter-walk';
+ if(inS2Court(x,z,r))return 'court';/* ROUND3-R3: the 5-a-side court + its step seats */
  if(STADIUM2)for(const l of (trailLines??=parkPathLines()))if(segDistance(x,z,l)<TRAIL_WIDTH/2+.4+r)return 'trail';
  return null;}
 let trailLines:ReturnType<typeof parkPathLines>|null=null;
@@ -93,6 +106,7 @@ export function s2LandscapePlan():LandscapePlan{
  /* stadium-ground2 (owner: the paved pits read raised): the pits lie in the paving (LAND_Y.pit 12 mm over the apron, under the joint
     level), so every joint line stops at the pit's rim (cut round each forecourt-row pit, + 0.12 m) */
  const rowPits:[number,number][]=[];for(const z of [F.minZ+4,F.maxZ-4])for(let x=F.minX+4;x<=F.maxX-3;x+=8)if(!s2KeepClear(x,z,.6*1.55))rowPits.push([x,z]);
+ for(const [x,z] of S2_COURT.trees)if(!s2KeepClear(x,z,.6*1.55))rowPits.push([x,z]);/* ROUND3-R3: the court trees' pits cut the joints too */
  const jointRuns=(c:number,a0:number,a1:number,acrossX:boolean)=>{const cuts:[number,number][]=[];for(const [px,pz] of rowPits){const d=Math.abs((acrossX?px:pz)-c),R=FC_PIT.r+.12;if(d<R+.07){const h=Math.sqrt(Math.max(0,R*R-Math.max(0,d-.07)**2)),m=acrossX?pz:px;cuts.push([m-h,m+h]);}}
   cuts.sort((p,q)=>p[0]-q[0]);const out:[number,number][]=[];let at=a0;for(const [u0,u1] of cuts){if(u0>at)out.push([at,Math.min(u0,a1)]);at=Math.max(at,u1);}if(at<a1)out.push([at,a1]);return out.filter(([u0,u1])=>u1-u0>.05);};
  for(let x=F.minX+5;x<F.maxX-.1;x+=5)for(const [z0,z1] of jointRuns(x,F.minZ,F.maxZ,true))flat(x-.07,x+.07,z0,z1,C.joint,Y.joint,'forecourt-joint');
@@ -104,6 +118,7 @@ export function s2LandscapePlan():LandscapePlan{
  for(const [z0,z1] of [[Sh.minZ,Wk.minZ],[Wk.maxZ,Sh.maxZ]])flat(Sh.maxX-.25,Sh.maxX+.25,z0,z1,C.walkEdge,Y.edge,'shop-walk-edge');// the plaza-side edge (the facade is the other)
  // tree rows along both long edges (x: 8 m rhythm), each in a paved pit
  for(const z of [F.minZ+4,F.maxZ-4])for(let x=F.minX+4;x<=F.maxX-3;x+=8)tree(x,z,1.55/* stadium-ground (owner: the row read tiny on the 60 m forecourt): 1.15 -> 1.55, same kind and triangles */,'forecourt-row');
+ for(const [x,z] of S2_COURT.trees)tree(x,z,1.55,'court');/* ROUND3-R3: round the 5-a-side court, the forecourt row's tree + paved pit */
  // the shops' setting (stadium-shape): per bay a bench pair facing the shop window (west) just off the shop walk, a planter between
  // them and one at the bay's far end: all east of the 6 m strip in front of the bay (S2_SHOP_STRIPS) and the walk's edge
  for(const [,wz] of S2_WALKUPS){const far=wz<S2_STADIUM.z?-1:1;
@@ -152,7 +167,7 @@ export function s2LandscapePlan():LandscapePlan{
  {const Sh=FC_SHOP_WALK,br:[number,number][]=[[-205,Sh.minZ],[-205,Sh.maxZ]];plan.walk=s2WalkStrip(br);const at=(z:number)=>plan.walk.find(p=>Math.abs(p.x+205)<.2&&Math.abs(p.z-z)<.05&&Math.abs(p.nx-1)<1e-6)!.s;
   const s0=at(Sh.maxZ),s1=at(Sh.minZ);plan.walkSkip.push([Math.min(s0,s1),Math.max(s0,s1)]);
   let last=-1e9;for(const p of s2WalkStrip(br,true)/* polish2-P3: the drawn strip is coarse on the straights; planting keeps the 3 m sampling */){if(p.s-last<12)continue;const o=p.out+S2_WALK.edge+1.35,x=p.x+p.nx*o,z=p.z+p.nz*o;if(plan.walkSkip.some(([a,b])=>p.s>a-1&&p.s<b+1))continue;
-   if(s2KeepClear(x,z,.6))continue;if(NW_GROUPS.skipShrub(p))continue;last=p.s;plan.shrubs.push({x,z,zone:'walk-edge'});}}
+   if(s2KeepClear(x,z,.6))continue;if(NW_GROUPS.skipShrub(p))continue;if(onApron(x,z,.3))continue;/* ROUND3-R3 (A-02 / A-20: loose shrubs on the plaza's open paving read as litter): none on the apron */last=p.s;plan.shrubs.push({x,z,zone:'walk-edge'});}}
  // polish2-P3 (audit A3, "the back of the stadium looks like the back of a model"): the NORTH and WEST straights' planting in GROUPS: the
  // ring row's trees in pairs (a second, smaller tree behind every other one), clipped hedge blocks in the gaps, a bench pair facing the
  // sea in the north's middle gap (its view kept open); the walk-edge shrubs on those two straights give way to them (they paid for it)
@@ -168,7 +183,8 @@ export function s2LandscapePlan():LandscapePlan{
 /** polish2-P3: the plaza's VISIBLE joint grid (dress.ts draws it): the forecourt's 5 m grid (the plan's joint runs, cut round the pits)
  *  carried on over the globe's square north of it, less what lies under the central / shop walks (they cover it). Rects in world x / z. */
 export function s2PlazaJoints(){const F=S2_FORECOURT,out:{x0:number;x1:number;z0:number;z1:number}[]=[],h=PLAZA_JOINT.w/2;
- for(const f of s2LandscapePlan().flats)if(f.zone==='forecourt-joint'){const c=f.w<f.d;out.push(c?{x0:f.x-h,x1:f.x+h,z0:f.z-f.d/2,z1:f.z+f.d/2}:{x0:f.x-f.w/2,x1:f.x+f.w/2,z0:f.z-h,z1:f.z+h});}
+ const plan=s2LandscapePlan();
+ for(const f of plan.flats)if(f.zone==='forecourt-joint'){const c=f.w<f.d;out.push(c?{x0:f.x-h,x1:f.x+h,z0:f.z-f.d/2,z1:f.z+f.d/2}:{x0:f.x-f.w/2,x1:f.x+f.w/2,z0:f.z-h,z1:f.z+h});}
  /* polish2-P3 (audit A5): the same 5 m grid on over the GLOBE'S SQUARE (north of the forecourt): each line marched in 0.5 m steps and
     laid where it is on the apron, off the plinth (R + 0.4), the kiosks (1.5 m), the walks and the perimeter walk */
 const G=globePlace(),E=G.keep+6,ok=(x:number,z:number)=>onApron(x,z,-.3)&&z<F.minZ-.07&&Math.hypot(x-G.x,z-G.z)>G.R+.4&&G.kiosks.every(k=>Math.hypot(x-k.x,z-k.z)>1.5)&&!onS2Walk(x,z,.3)
@@ -181,7 +197,15 @@ const G=globePlace(),E=G.keep+6,ok=(x:number,z:number)=>onApron(x,z,-.3)&&z<F.mi
  for(const r of out){let parts=[r];for(const b of covers){const nx:typeof out=[];for(const q of parts){if(q.x1<=b.minX||q.x0>=b.maxX||q.z1<=b.minZ||q.z0>=b.maxZ){nx.push(q);continue;}
    const alongX=q.x1-q.x0>q.z1-q.z0;if(alongX){if(q.x0<b.minX)nx.push({...q,x1:b.minX});if(q.x1>b.maxX)nx.push({...q,x0:b.maxX});}else{if(q.z0<b.minZ)nx.push({...q,z1:b.minZ});if(q.z1>b.maxZ)nx.push({...q,z0:b.maxZ});}}parts=nx;}
   for(const q of parts)if(Math.max(q.x1-q.x0,q.z1-q.z0)>.9)res.push(q);}
- return res;}
+ /* ROUND3-R3: the joints stop at the 5-a-side court's edge (its seats included) and at the rim of every court tree's paved pit */
+ const K=S2_COURT.keep,pits=plan.trees.filter(t=>t.zone==='court'),R=FC_PIT.r+.12,out2:typeof out=[];
+ for(const q of res){const alongX=q.x1-q.x0>q.z1-q.z0,c=alongX?(q.z0+q.z1)/2:(q.x0+q.x1)/2,cuts:[number,number][]=[];
+  if(alongX?(c>K.minZ-.07&&c<K.maxZ+.07):(c>K.minX-.07&&c<K.maxX+.07))cuts.push(alongX?[K.minX,K.maxX]:[K.minZ,K.maxZ]);
+  for(const p of pits){const d=Math.abs((alongX?p.z:p.x)-c);if(d<R+.07){const h=Math.sqrt(Math.max(0,R*R-Math.max(0,d-.07)**2)),m=alongX?p.x:p.z;cuts.push([m-h,m+h]);}}
+  if(!cuts.length){out2.push(q);continue;}cuts.sort((u,v)=>u[0]-v[0]);let at=alongX?q.x0:q.z0;const end=alongX?q.x1:q.z1;
+  const piece=(a0:number,a1:number)=>{if(a1-a0>.9)out2.push(alongX?{...q,x0:a0,x1:a1}:{...q,z0:a0,z1:a1});};
+  for(const [u0,u1] of cuts){if(u0>at)piece(at,Math.min(u0,end));at=Math.max(at,u1);}if(at<end)piece(at,end);}
+ return out2;}
 /** night-n3: the same 5 m joint grid (the forecourt's lines) over the REST of the plaza: the apron outside the forecourt and the globe's
  *  square (s2PlazaJoints, drawn by the dress), inside the border course, off the plinth / kiosks / walks / trails, never in GLOBAL_TILE.
  *  Each line is marched in 0.5 m steps and cut where it leaves the paving or crosses a 100 m tile line (each piece joins one tile's batch). */

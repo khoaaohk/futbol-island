@@ -5,9 +5,9 @@
 // region pass hides it with the west, F1 with the island's far chunks. Its counts go to town.userData.s2Landscape (tests).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,type LTree} from './landscape';
-import {S2_WALK,type WalkPair} from './perimeterWalk';
-import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT} from '../stadium2Land';
+import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,type LTree} from './landscape';
+import {S2_WALK,onS2Walk,type WalkPair} from './perimeterWalk';
+import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT,S2_GATE_TRAILS} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
 import {s2Gates,s2Stores} from './layout';
 import {globePlace,inGlobeKeep} from './globe/placement';
@@ -20,7 +20,7 @@ import {buildLift,groundLift} from '../elevation';
 import {glowSpot} from '../comicProps';
 import {S2N} from './night';
 import {LAMP_POOL,SHOP_SPILL_SPOTS} from './nightOutside';
-import {parkPathLines,segDistance,TRAIL_WIDTH} from '../westParkLayout';
+import {parkPathLines,segDistance,TRAIL_WIDTH,STADIUM_PLAZA} from '../westParkLayout';
 import {trunkCollider,type Obstacle} from '../simulation';
 import type {PropTagger} from '../../graphics/propReactions';
 import type {BenchFace} from '../benchFacing';
@@ -70,6 +70,12 @@ export function terraceHedgeEnds(){const H=WEST.terrace,C=WEST_TERRACE,o=terrace
   const e=a.k===2?b:a,d=Math.hypot(e.x-C.x,e.z-C.z)||1;out.push({x:e.x-(e.x-C.x)/d*.45,z:e.z-(e.z-C.z)/d*.45});}
  return out;}
 const CASTS:readonly (readonly [number,number])[]=[[-418,24],[-402.7,-199.4],[-375.6,147.7]];
+/** ROUND3-R3 (A-09: "the Gate A trail ends as a round blob on the grass"): a square TRAIL LANDING at each gate trail's start: one quad the
+ *  trail's width in its gravel tone (westPark.ts PATH_C) from just past the drawn round cap's widest point (GATE_TRAIL_DRAW + `past` m
+ *  along) to the walk's edge band, `y` 12 mm over the trail ribbon (-0.045): the gravel meets the paving square, the cap is under it. */
+export const TRAIL_LANDING={c:'#eddfbb',y:-.033,past:.35} as const;
+/** ROUND3-R3: the court's step seats: one collider over both rows (solid in the walk data; nothing steps up 0.45 m). */
+export function courtSeatBox(){const S=S2_COURT.seats;return {x:(S.x0+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-S.x0,d:S.z1-S.z0};}
 
 export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2LandscapeStats,unknown>{
  const {town,put,prop,obstacles,assets,surfaceAreas}=t,plan=s2LandscapePlan(),n0=town.children.length;
@@ -105,8 +111,12 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   if(ax<-205.5&&bx<-205.5)continue;flatQuad(cx,cz,l+.05,.45,yaw,LAND_C.kerb,LAND_Y.kerb);st.kerbs++;
   // low shrubs on the grass side of the apron's edge (outward normal), every ~3.2 m, never on a trail or the park walk's mouth
   const nx=(bz-az)/l,nz=-(bx-ax)/l;const step=[0,.5,1].some(f=>GLOBAL_TILES.includes(s2LandZoneCell(ax+(bx-ax)*f,az+(bz-az)*f)))?6.4:KERB_SHRUB_STEP;for(let d=1.6;d<l;d+=step){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
-   if(x>-150&&z>-58&&z<-2){reject('park-walk');continue;}if(paths.some(p=>segDistance(x,z,p)<TRAIL_WIDTH/2+1.6)){reject('trail');continue;}
+   if(x>-150&&z>-58&&z<-2){reject('park-walk');continue;}
+   {const Q=STADIUM_PLAZA;if(x>Q.minX-.8&&x<Q.maxX+.8&&z>Q.minZ-.8&&z<Q.maxZ+.8){reject('plaza-paving');continue;}}/* ROUND3-R3 (A-02: loose shrubs on the switch-on plaza's paving) */if(paths.some(p=>segDistance(x,z,p)<TRAIL_WIDTH/2+1.6)){reject('trail');continue;}
    if(s2KeepClear(x,z,.5)||!onS2Terrace(x,z,1)){reject('shrub-clear');continue;}shrub(x,z,1);}}
+ /* ROUND3-R3: the gate trails' square landings (TRAIL_LANDING) */
+ for(const c of Object.values(S2_GATE_TRAILS)){const [x0,z0]=c[0],l0=Math.hypot(c[1][0]-x0,c[1][1]-z0)||1,ux=(c[1][0]-x0)/l0,uz=(c[1][1]-z0)/l0;let a=0;while(a<12&&onS2Walk(x0+ux*a,z0+uz*a,S2_WALK.edge))a+=.05;
+  const b=Math.max(a+1.5,3.45+TRAIL_LANDING.past),m=(a+b)/2;flatQuad(x0+ux*m,z0+uz*m,TRAIL_WIDTH,b-a,-Math.atan2(uz,ux)+Math.PI/2,TRAIL_LANDING.c,TRAIL_LANDING.y);}
  /* night-n3: the plaza's border course (landscape.ts PLAZA_BORDER: the walk edge's stone and level, inside the kerb) */
  for(const k of plan.border){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.3)continue;flatQuad((ax+bx)/2,(az+bz)/2,l+.02,PLAZA_BORDER.w,-Math.atan2(bz-az,bx-ax),LAND_C.walkEdge,LAND_Y.edge);st.border!++;}
  yield;
@@ -145,7 +155,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   collide({x:h.x,z:h.z,w:h.w,d:h.d},'hedge');st.hedges++;if(st.hedges%8===0)yield;}
  section('hedges');
  // ---- trees: forecourt rows (paved pits), the ring, the groves (grass pits = their baked contact shade) ----
- const tree=(p:LTree)=>{const r=.45*p.s,pave=p.zone==='forecourt-row'||p.zone==='globe-frame';if(!free(p.x,p.z,Math.max(r,pave?1.4:1.2)))return;placed.push([p.x,p.z,pave?1.6:2.4*p.s]);
+ const tree=(p:LTree)=>{const r=.45*p.s,pave=p.zone==='forecourt-row'||p.zone==='globe-frame'||p.zone==='court';if(!free(p.x,p.z,Math.max(r,pave?1.4:1.2)))return;placed.push([p.x,p.z,pave?1.6:2.4*p.s]);
   const low=true,colour=TREE_GREENS[Math.abs(Math.floor(p.x*3+p.z*7))%TREE_GREENS.length],y0=pave?TREE_FOOT.pave:TREE_FOOT.grass;
   prop('tree',()=>{
    if(p.kind==='pine'){put(new T.CylinderGeometry(.13*p.s,.2*p.s,2.4*p.s,6),'#9d805b',p.x,y0+1.2*p.s,p.z);const q=pineTiers(p.x,p.z,p.s,{low});put(q.leaves,q.paint??'#4a7552',p.x,y0,p.z).userData.leafShade=q.shade;st.pines++;
@@ -161,6 +171,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  // ---- the shops' setting and the entrance: planters (the island's planter: its own collider), bench pairs facing the windows ----
  for(const p of plan.planters){if(!free(p.x,p.z,1.1)){continue;}placed.push([p.x,p.z,1.1]);t.planter(p.x,p.z);local.push({x:p.x,z:p.z,w:1.6,d:1.6});st.boxes.push({x:p.x,z:p.z,w:1.6,d:1.6,kind:'planter'});st.planters++;}
  for(const b of plan.benches){if(!free(b.x,b.z,1.1)){continue;}placed.push([b.x,b.z,1.2]);t.bench(b.x,b.z,b.face);local.push({x:b.x,z:b.z,w:2,d:1});st.boxes.push({x:b.x,z:b.z,w:2,d:2,kind:'bench'});st.benches++;}
+ /* ROUND3-R3: the 5-a-side court's step seats (dress.ts draws them): solid */collide(courtSeatBox(),'court-seats');
  section('planters+benches');
  // ---- lamp posts (the island's park lamp: no real light; its lens glows by the night factor like every other lamp) ----
  for(const l of plan.lamps){if(!free(l.x,l.z,.5)){continue;}placed.push([l.x,l.z,.5]);let head=0;prop('lamp',()=>{head=lampPost(put,l.x,l.z,0,'park');});collide({x:l.x,z:l.z,w:.42,d:.42},'lamp');st.lamps++;
