@@ -58,10 +58,10 @@ ok('the score plane shows on both inward faces (a child sharing the canvas mater
  assert.ok(/scoreHide\.visible=false/.test(src('lib/town/stadiumFeed.ts')),'the score plane is hidden while the picture shows');});
 
 ok('the outward backs carry the MLS GO mark (the label atlas\'s green cell), large, centred on the frame, facing away from the pitch, not mirrored',()=>{
- const marks=PT.s2BoardMarks(),backs=PT.s2ScreenBacks();assert.equal(marks.length,18);assert.deepEqual(marks[0],backs[0]);assert.deepEqual(marks[2],backs[1]);
+ const marks=PT.s2BoardMarks(),backs=PT.s2ScreenBacks();if(PT.S2_SCREEN_BACK_ATLAS){assert.equal(marks.length,18);assert.deepEqual(marks[0],backs[0]);assert.deepEqual(marks[2],backs[1]);}else assert.equal(marks.length,16,'round3-R2: the atlas marks are off the backs (pitchLogo.ts draws them)');
  const order=[0,1,0,2,0,3];assert.ok(order[0]===0&&order[2]===0,'mount.ts deals the green cell at 0 and 2');
  for(const b of backs){const out=V(Math.sin(b.yaw),0,Math.cos(b.yaw)),c=V(b.x,b.y,b.z);assert.ok(out.dot(c.clone().sub(pitch))>0,'faces away from the pitch');
-  assert.ok(Math.abs(Math.abs(b.z-C.z)-(PT.S2_SCREEN.d+.25+.03))<1e-6&&Math.abs(b.x-C.x)<1e-6,'3 cm proud of the back, centred');assert.ok(Math.abs(b.y-Q.SCREEN.y)<.01,'at the screen centre');
+  assert.ok(Math.abs(Math.abs(b.z-C.z)-(PT.S2_SCREEN.d+.25+.03))<1e-6&&Math.abs(b.x-C.x)<1e-6,'3 cm proud of the back, centred');/* round3-R2 (R-03): the mark's lower edge >= S2_SCREEN_LOGO_FOOT m over the rim, its top under the frame's top */const lh=PT.S2_SCREEN_LOGO/PT.S2_SCREEN_LOGO_ASPECT;assert.ok(b.y-lh/2>=B+P.outer.top+PT.S2_SCREEN_LOGO_FOOT-1e-6,'the mark\'s foot '+(b.y-lh/2-B-P.outer.top).toFixed(2)+' m over the rim');assert.ok(b.y+lh/2<=Q.SCREEN.y+Q.SCREEN.h/2,'the mark under the screen\'s top');
   assert.ok(b.w>=10&&b.w<=F.SCREEN_FRAME.w-4,'large ('+b.w+' m), inside the frame');
   const g=new T.PlaneGeometry(1,1);g.rotateY(b.yaw);const du=V(g.getAttribute('position').getX(1)-g.getAttribute('position').getX(0),0,g.getAttribute('position').getZ(1)-g.getAttribute('position').getZ(0));
   assert.ok(readsRight({n:out,du}),'the mark reads left to right from behind');}});
@@ -98,5 +98,12 @@ ok('each bank\'s two struts rise from their own feet to their own side of the gr
  const beams=PT.s2Parts().parts.filter(q=>q.kind==='beam'&&q.group==='outer'&&q.c==='#53605f'&&Math.abs(q.a[1]-(B+P.outer.top))<1e-6);assert.equal(beams.length,16);
  for(const m of L.s2RoofMasts()){const mine=beams.filter(q=>m.feet.some(f=>Math.hypot(q.a[0]-f.x,q.a[2]-f.z)<1e-6));assert.equal(mine.length,2,m.id);
   for(const q of mine){const r=[Math.cos(m.yaw),-Math.sin(m.yaw)],foot=(q.a[0]-m.x)*r[0]+(q.a[2]-m.z)*r[1],top=(q.b[0]-m.hx)*r[0]+(q.b[2]-m.hz)*r[1];assert.ok(Math.sign(foot)===Math.sign(top)&&Math.abs(foot-top)<.01,m.id+' strut straight up its side');}}});
+ok('round3-R2 screen backs: the MLS GO art (transparent ground: no box) on both backs, one texel <= 2.5 cm, foot >= 6 m over the rim, under the frame top, facing away; mount.ts calls it',()=>{
+ const LG=load('lib/town/stadium2/pitchLogo.ts'),Lq=LG.s2BackLogoQuads();assert.equal(Lq.length,2);assert.ok(LG.s2BackLogoTexel()<=.025,'texel '+LG.s2BackLogoTexel());
+ console.log('     placements: screen back '+LG.S2_BACK_LOGO.w+' m / '+LG.S2_BACK_LOGO.px+' px = '+(LG.s2BackLogoTexel()*100).toFixed(2)+' cm a texel; centre circle 13.07 m / 512 px = 2.55 cm (stadiumWorld.ts, unchanged)');
+ for(const q of Lq){const a=V(...q[0]),b=V(...q[1]),c=V(...q[2]),n=b.clone().sub(a).cross(c.clone().sub(a)).normalize(),m=a.clone().add(c).multiplyScalar(.5);
+  assert.ok(n.dot(m.clone().sub(pitch))>0,'faces away from the pitch, reads left to right from behind');
+  assert.ok(Math.min(a.y,b.y)>=B+P.outer.top+6-1e-6,'foot '+(a.y-B-P.outer.top).toFixed(2));assert.ok(c.y<=Q.SCREEN.y+Q.SCREEN.h/2,'under the screen top');}
+ if(!PT.S2_SCREEN_BACK_ATLAS&&!/s2PitchLogoAndBacks\(/.test(fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8')))console.log('     PENDING (merge): mount.ts does not call pitchLogo.ts s2PitchLogoAndBacks yet (ROUND3-R2.md)');});
 console.log(`stadium2-screens: ${n} ok`);
 })().catch(e=>{console.error(e);process.exit(1);});

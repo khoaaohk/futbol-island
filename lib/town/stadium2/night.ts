@@ -29,9 +29,9 @@ export const S2N={
  /** Indoor signs + colour bands (= wall, so they stop floating). */
  sign:.30,
  /** Pitch: the turf's total emissive share at the centre / at the touchline + corner (falloff smoothstep(.45,1,e), e = |(x/36, z/55)|). */
- turfMid:.66,turfEdge:.32,/* night-merge (with N4's banks: the pitch spot +36 %): centre / corner 1.20 at .62 / .34 -> .66 / .32 *//* N1 tuned (.40 -> .34): the first build measured centre / corner 1.17 (< 1.25) */
+ turfMid:.72,turfEdge:.34,/* round3-R2 (audit #9: from the air the pitch was the darkest surface in the bowl): .66 / .32 -> .72 / .34 *//* night-merge (with N4's banks: the pitch spot +36 %): centre / corner 1.20 at .62 / .34 -> .66 / .32 *//* N1 tuned (.40 -> .34): the first build measured centre / corner 1.17 (< 1.25) */
  /** N1 (added): the mown stripes (the paint pieces on the grass) take this share of the turf's level, so the stripes still read */
- turfStripe:.64,/* night-merge: .75 left the stripes almost gone next to the banks' spot; .64 (corner stripe .32 x .64 = .20 >= the plain fill) */
+ turfStripe:.9,/* round3-R2: measured (N1 air, 10 bands): .64 = stripes flat at night (-0.9 lum vs the turf), the spec's .52 = INVERTED (-5.5: darker than the turf, by day they are +9 lighter); .90 keeps the day's sign (light stripes) *//* night-merge: .75 left the stripes almost gone next to the banks' spot; .64 (corner stripe .32 x .64 = .20 >= the plain fill) */
 turfFall:[.45,1] as readonly [number,number],turfHalf:[36,55] as readonly [number,number],
  /** Stands (pitch-facing faces): s2StandW(h) = front x (1 - smoothstep(0, top, h))^pow; crowd cards x card. */
  stand:{front:.4,top:26,pow:1.5,card:1.15},/* N1 tuned (.34 -> .40): front rows ~ their daytime shade (first build: 145 vs day 155) */
@@ -40,7 +40,7 @@ turfFall:[.45,1] as readonly [number,number],turfHalf:[36,55] as readonly [numbe
  /** Facade foot wash: warm, .12 at the foot -> 0 at 5 m. */
  wash:{w:.12,top:5},
  /** Windows: lit panes warm .90; every other pane .12 warm (never a black hole); rows (m above the base). */
- window:{lit:.9,litLow:.7/* night-merge: lit panes grade .70 at the sill -> .90 at the head (a room lit from its ceiling, not a flat square; +0 triangles) */,dim:.12,rows:[[11.6,13.8],[18.4,21.4]] as readonly (readonly [number,number])[]},
+ window:{lit:.95,litLow:.55/* round3-R2 (A-07 night: lit panes flat cream): .70 / .90 -> .55 at the sill / .95 at the head *//* night-merge: lit panes grade .70 at the sill -> .90 at the head (a room lit from its ceiling, not a flat square; +0 triangles) */,dim:.05/* round3-R2 (A-07 night: dim panes read tan, the facade lit everywhere): .12 -> .05 (dark with bright rows) */,rows:[[11.6,13.8],[18.4,21.4]] as readonly (readonly [number,number])[]},
  /** Window clusters per side, counted outward from each gate / the side's centre (1 = lit), repeating; corners' 2 bays dark. */
  windowPattern:{top:[1,1,0,1,0,0],low:[0,1,1,0,0,0],cornerDark:2,eastSignLit:3},
  /** Labels (stadium sign, gate names, fascia marks, pitch boards, screen backs): emissiveIntensity = label x night, emissive #ffe1aa. */
@@ -67,7 +67,7 @@ turfFall:[.45,1] as readonly [number,number],turfHalf:[36,55] as readonly [numbe
   *  the lens halo = the mast halo x halo. */
  bank:{a:[-33,-11,11,33]/* night-merge: was +-13 / +-39: the outer banks stood over the rim stairs (a 40 east deck stair, -44 rim stair) and hid the climber from the stair camera (stadium2-interior stair-upper 0.5 s); evenly 22 m apart, the outer edges at +-39 */,w:8,h:2.4,d:.35,strut:.25,clear:2.6,tilt:38,halo:1.6},
  /** Rim band (crown): 0 = unlit (D1 default; option B .15 = a lit LED line). */
- crown:0,
+ crown:.15,/* round3-R2 (owner decision D1 = the art director's recommendation: a thin lit LED line). THE ONE LINE to turn it off: crown:0 */
 } as const;
 
 /** Stand weight by height above the bowl floor (m): front row .34, 7.5 m ~.24, 11 m ~.17, 18 m ~.07, top row ~.01 (2 decimals). */

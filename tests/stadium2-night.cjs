@@ -31,7 +31,8 @@ ok('stands: front row '+N.s2StandW(.5)+' / top of lower tier '+N.s2StandW(7.5)+'
 ok('pitch: centre '+N.s2TurfShare(0,0)+' / touchline '+N.s2TurfShare(31.5,0).toFixed(2)+' / corner '+N.s2TurfShare(31.5,50).toFixed(2)+': centre >= 1.25 x corner',()=>{
  assert.ok(N.s2TurfShare(0,0)>=1.25*N.s2TurfShare(31.5,50));assert.ok(N.s2TurfShare(0,0)<1,'not washed out (the old flat 1.0)');
  const SN=on(path.join(base,'lib/town/stadiumNight.ts'));assert.equal(JSON.stringify([SN.S2_PITCH.mid,SN.S2_PITCH.edge,SN.S2_PITCH.stripe,...SN.S2_PITCH.fall,...SN.S2_PITCH.half]),JSON.stringify([S2N.turfMid,S2N.turfEdge,S2N.turfStripe,...S2N.turfFall,...S2N.turfHalf]),'stadiumNight.ts mirrors S2N');
- assert.ok(S2N.turfEdge*S2N.turfStripe>.2,'a stripe at the corner still above the plain .2 fill');});
+ /* round3-R2: the corner guard relaxed (NIGHT-MERGE next step: stripes .52): a corner stripe keeps >= .15 of its colour, and a stripe always reads darker than the turf beside it */
+ assert.ok(S2N.turfEdge*S2N.turfStripe>=.15,'a stripe at the corner keeps >= .15');assert.ok(S2N.turfStripe>=.8&&S2N.turfStripe<=1,'the stripes keep the day\'s sign (lighter than the turf: measured .64 flat, .52 inverted)');});
 
 // build every bowl piece the way mount.ts pieceGeometry() does (non-indexed, world placed) and mark it
 function geo(p){let g;
@@ -48,7 +49,7 @@ let markMs=0;for(const p of parts){const g=geo(p),pos=g.getAttribute("position")
   if(!two(w))notTwo++;if(w>0)lit++;
   const outward=nx*(cx-C.x)+nz*(cz-C.z)>0&&!L.inS2Bowl(cx,cz,.2);
   if(!outward&&NP.s2Indoor(cx,cy,cz)&&w<S2N.indoor.floor-1e-4)lowIndoor.push(p.kind+' '+tone+' @'+cx.toFixed(1)+','+(cy-B).toFixed(1)+','+cz.toFixed(1)+' w '+w);
-  if(outward&&Math.min(pos[t*9+1],pos[t*9+4],pos[t*9+7])-B>6&&w>0)outHigh.push(p.kind+' @'+cx.toFixed(1)+','+(cy-B).toFixed(1)+','+cz.toFixed(1));}}
+  if(outward&&Math.min(pos[t*9+1],pos[t*9+4],pos[t*9+7])-B>6&&w>0&&!(S2N.crown>0&&Math.abs(w-S2N.crown)<1e-4&&Math.min(pos[t*9+1],pos[t*9+4],pos[t*9+7])-B>=P.outer.top-.15)/* round3-R2: the crown's lit line (D1) */)outHigh.push(p.kind+' @'+cx.toFixed(1)+','+(cy-B).toFixed(1)+','+cz.toFixed(1));}}
 const ms=Date.now()-t0;
 ok('every bowl triangle ('+tris+', '+lit+' lit) indoors has w >= '+S2N.indoor.floor+'; no outward face above 6 m glows; all weights two-decimal ('+markMs.toFixed(0)+' ms to mark of '+ms+' ms)',()=>{
  assert.equal(lowIndoor.length,0,lowIndoor.slice(0,5).join(' | '));assert.equal(outHigh.length,0,outHigh.slice(0,5).join(' | '));assert.equal(notTwo,0);});
@@ -97,3 +98,38 @@ ok('stadiumNight.ts switch OFF: shader + key hash identical to before (paint '+O
 console.log(n+' passed');
 ok('s2InBowlFast = inS2Bowl (20,000 points round the bowl, margins 0 / .2)',()=>{let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
  for(let i=0;i<20000;i++){const x=C.x+(r()-.5)*140,z=C.z+(r()-.5)*180;for(const m of [0,.2])assert.equal(NP.s2InBowlFast(x,z,m),L.inS2Bowl(x,z,m),x+','+z+' m '+m);}});
+
+// ---- round3-R2 (ROUND3-SPEC R2: bowl paint + night finish) ----
+ok('R2 upper-tier seats: the green roles on the upper rows\' tops only (sides + corners), never a riser, an aisle / step or a lower row; one switch',()=>{
+ const {S2C,S2C_SEAT_UP:U,S2_UPPER_TIER_FROM:FROM}=PAL,rim=P.outer.top;assert.equal(typeof PAL.S2_UPPER_SEATS_GREEN,'boolean');
+ assert.ok(FROM>L.lowerRowTop(P.lower.rows-1)+1&&FROM<=P.upper.soffit+1e-9&&FROM<L.upperRowTop(0),'the threshold sits between the tiers');
+ if(!PAL.S2_UPPER_SEATS_GREEN)return;let up=0,low=0;
+ for(const p of PA.s2Parts({platform:true}).parts){if(p.kind!=='mesh'||!['#d8cfbd','#cec4af'].includes(p.c))continue;const pos=p.pos;
+  for(let t=0;t+8<pos.length;t+=9){const a=[pos[t],pos[t+1],pos[t+2]],b=[pos[t+3],pos[t+4],pos[t+5]],c=[pos[t+6],pos[t+7],pos[t+8]],e1=b.map((v,i)=>v-a[i]),e2=c.map((v,i)=>v-a[i]),n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],l=Math.hypot(...n)||1,ny=Math.abs(n[1]/l),h=Math.min(a[1],b[1],c[1])-B;
+   const r=PAL.s2Face(PAL.s2Tone(p.c,'mesh'),ny,h,rim,false);
+   if(ny>.7&&h>=FROM){assert.ok(r===U.seatUpA||r===U.seatUpB,'an upper row top not green at h '+h.toFixed(2));up++;}
+   else{assert.ok(r!==U.seatUpA&&r!==U.seatUpB,'green off the upper row tops (ny '+ny.toFixed(2)+' h '+h.toFixed(2)+')');if(ny>.7)low++;}}}
+ for(const t of [S2C.treadA,S2C.treadB,S2C.paving,S2C.riser])assert.ok(![U.seatUpA,U.seatUpB].includes(PAL.s2Face(t,1,20,rim,false)),'aisles / steps stay');
+ console.log('     upper row-top triangles green '+up+', lower / other seat tops kept '+low);assert.ok(up>500&&low>200);});
+ok('R2 night: crown '+S2N.crown+' (D1: a lit line; 0 = off), windows lit '+S2N.window.lit+' / sill '+S2N.window.litLow+' / dim '+S2N.window.dim+', pitch '+S2N.turfMid+' / '+S2N.turfEdge,()=>{
+ assert.ok(S2N.window.dim<=.06&&S2N.window.litLow<S2N.window.lit&&S2N.window.lit>=.9,'graded lit panes, near-dark dim panes');
+ const rim=P.outer.top,s=L.sideById('east'),y0=B+rim-.1,y1=B+rim+.6,w=s.wall+.01,v=(a,y)=>{const q=L.s2World(s,w,a,y-B);return [q.x,y,q.z];};
+ const pos=new Float32Array([...v(-2,y0),...v(2,y0),...v(2,y1)]),nx=s.axis==='x'?s.out:0,nz=s.axis==='z'?s.out:0,nor=new Float32Array([nx,0,nz,nx,0,nz,nx,0,nz]);
+ const uv=NP.s2NightUV(pos,nor,'box',PAL.S2C.trim);assert.equal(+uv[0].toFixed(2),S2N.crown,'the crown face carries S2N.crown');if(S2N.crown>0)assert.equal(uv[1],N.S2N_OWN);
+ const low=new Float32Array([...v(-2,B+12),...v(2,B+12),...v(2,B+13)]),u2=NP.s2NightUV(low,nor,'box',PAL.S2C.trim);assert.equal(u2[0],0,'trim lower on the facade stays unlit');});
+ok('R2 West Gate glazed screen: <= 44 triangles, the mesh <= ENTRANCE_CAP, two doorways >= 2.3 m clear to >= 2.3 m, both faces, warm lit graded glass',()=>{
+ const E=on(path.join(base,'lib/town/stadium2/entrances.ts')),Q=E.entranceQuads().filter(q=>q.gate==='screen-w'),st=E.entranceStats();if(!E.S2_WEST_SCREEN)return;
+ assert.ok(Q.length*2<=44,'screen triangles '+Q.length*2);assert.ok(st.tris<=E.ENTRANCE_CAP&&E.ENTRANCE_CAP<=1160,'entrance mesh '+st.tris);
+ const M=E.entranceMouths().find(m=>m.id==='gate-w'),F=M.F,S=E.WEST_SCREEN,loc=p=>({d:(p[0]-F.x)*F.ox+(p[2]-F.z)*F.oz,a:(p[0]-F.x)*F.ax+(p[2]-F.z)*F.az,y:p[1]-P.baseY});
+ /* the two lanes: nothing of the screen in a -4.6..-2 / 2..4.6 below the clear height */
+ for(const q of Q)for(let i=0;i<4;i++){const c=loc(q.p[i]);assert.ok(Math.abs(c.d-S.d)<=S.proud+1e-6,'on the screen plane');}
+ for(const sg of [-1,1]){const lo=sg>0?S.panel:-S.door,hi=sg>0?S.door:-S.panel;assert.ok(hi-lo>=2.3&&S.clear>=2.3,'lane '+(hi-lo));
+  for(const q of Q){const cs=q.p.map(loc),a0=Math.min(...cs.map(c=>c.a)),a1=Math.max(...cs.map(c=>c.a)),y0=Math.min(...cs.map(c=>c.y));
+   assert.ok(!(a0<hi-1e-6&&a1>lo+1e-6&&y0<S.clear-1e-6),'a '+q.kind+' piece in the doorway '+a0.toFixed(2)+'..'+a1.toFixed(2)+' from y '+y0.toFixed(2));}}
+ const out=Q.filter(q=>q.n[0]*F.ox+q.n[2]*F.oz>0).length,inn=Q.filter(q=>q.n[0]*F.ox+q.n[2]*F.oz<0).length;assert.equal(out,inn,'both faces');
+ const glass=Q.filter(q=>q.role.every(r=>r==='glass'));assert.equal(glass.length,2);for(const q of glass){assert.equal(q.flag,E.GLOW_WARM_FLAG);assert.ok(Math.max(...q.g)===S2N.window.lit&&Math.min(...q.g)===S2N.window.litLow,'graded');}
+ assert.ok(Q.some(q=>q.role.every(r=>r==='brand')&&q.glow===E.GLOW_NIGHT),'a lit frame');});
+ok('R2 bank backs: the 8 banks\' frame slabs show the wall colour on their back faces (+0 triangles), the lens side + struts stay dark',()=>{
+ const m=PA.s2Parts({platform:true}).parts.filter(p=>p.id==='mast'&&p.kind==='mesh'),by=Object.fromEntries(m.map(p=>[p.c,p.pos.length/9]));
+ assert.equal(by[PAL.S2C.wall],8*2,'one back face (2 triangles) a bank');assert.ok(by['#53605f']>=8*8,'the dark frame keeps its other faces');});
+console.log('R2 extra checks passed');

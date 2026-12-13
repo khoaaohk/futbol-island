@@ -71,5 +71,5 @@ ok('Sunset rule: every night weight (entrances per corner, dress / corners / sky
  for(const q of Q)for(const w of weights(q))assert.ok(!dusk(w),q.gate+' '+q.kind+' '+w);
  const all=[...D.s2Dress().parts,...PT.s2Parts({platform:true}).parts,...SK.s2SkyboxParts()];for(const p of all)if(p.night)assert.ok(!dusk(p.night[0]),(p.id||p.kind)+' '+p.night[0]);});
 
-ok('budget: the entrance mesh <= 1,056 + 60 triangles (one mesh, +0 draws)',()=>{assert.ok(st.tris<=1056+60,'entrance triangles '+st.tris);console.log('     entrance mesh '+st.tris+' triangles (+'+(st.tris-1056)+')');});
+ok('budget: the entrance mesh <= 1,056 + 60 triangles + round3-R2\'s West screen (<= 44), under ENTRANCE_CAP (one mesh, +0 draws)',()=>{assert.ok(st.tris<=1056+60+44&&st.tris<=E.ENTRANCE_CAP,'entrance triangles '+st.tris);console.log('     entrance mesh '+st.tris+' triangles (+'+(st.tris-1056)+')');});
 console.log(failed?`\n${failed} FAILED`:'\nall passed');process.exit(failed?1:0);
