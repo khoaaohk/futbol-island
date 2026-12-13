@@ -156,8 +156,6 @@ const ROOF_HEDGE=S2C_DRESS.hedge;
 const ROOF_ROUNDEL=S2C_DRESS.inkRoundel;
 // ROUND3: move to palette.ts as lawn (= landscape.ts LAND_C.pitGrass, a literal here: landscape.ts is not imported by the bowl)
 const ROOF_LAWN='#5f7f52';
-// ROUND3: move to palette.ts as hedgeLight (a tree's upper cone: one tone lighter than the hedge, the sunlit crown)
-const ROOF_LEAF='#729d5e';
 export const S2_ROOF_DRESS={/** ROUND3 R1: one bay rule all round (rim path), ~10 m */joint:{step:10,w:.15,y:.015},
  roundel:{u:33,r:4,ring:.35,y:.045,mark:5.6,markY:.09,segs:12},
  /** in0 / out: the lawn's depth inside the garden zone; keep: the margin round a keep-out / strut disc; min: shorter runs dropped */
@@ -313,11 +311,11 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
    const f=l.pieces[0],k=l.pieces[l.pieces.length-1];
    for(const [e,s,sg] of [[f.e,f.s0,-1],[k.e,k.s1,1]] as [number,Prm,number][]){const b=at(Ln.B,e,s,top),c=at(Ln.C,e,s,top),A0=rimAt(Ln.B,e,'v0'),A1=rimAt(Ln.B,e,'v1');
     quad(ROOF_HEDGE,[b,c,{...c,y:top+H.h},{...b,y:top+H.h}],[(A1.x-A0.x)*sg,0,(A1.z-A0.z)*sg]);}}}
- // 4. TREES: a tapered 4-sided trunk (wood dark) under two stacked 4-sided cones (hedge green, the upper one lighter): 12 triangles
+ // 4. TREES: a tapered 4-sided trunk (wood dark) under two stacked 4-sided cones (the lawn's green below, the lighter hedge green above: no new colour, stadium2-polish's 8-stray cap): 12 triangles
  {const T=G.tree,cone=(c:string,x:number,z:number,y0:number,y1:number,r:number,rot:number)=>{for(let k=0;k<4;k++){const a0=rot+k*Math.PI/2,a1=a0+Math.PI/2,m=(a0+a1)/2;
    face(c,[{x:x+Math.cos(a0)*r,y:y0,z:z+Math.sin(a0)*r},{x:x+Math.cos(a1)*r,y:y0,z:z+Math.sin(a1)*r},{x,y:y1,z}],[Math.cos(m),.5,Math.sin(m)]);}};
   for(const t of gd.trees){cone(S2C.woodDark,t.x,t.z,top,top+T.trunk+.5,T.trunkR,Math.PI/4);/* the trunk's tip hides in the lower cone */
-   const c2y=top+T.top-T.c2.h;cone(ROOF_HEDGE,t.x,t.z,top+T.trunk,top+T.trunk+T.c1.h,T.c1.r,0);cone(ROOF_LEAF,t.x,t.z,c2y,top+T.top,T.c2.r,Math.PI/4);}}
+   const c2y=top+T.top-T.c2.h;cone(ROOF_LAWN,t.x,t.z,top+T.trunk,top+T.trunk+T.c1.h,T.c1.r,0);cone(ROOF_HEDGE,t.x,t.z,c2y,top+T.top,T.c2.r,Math.PI/4);}}
  // 5. WATCH TERRACES: timber decks under the bench groups, parasols behind the side groups (canopy + a thin 3-sided pole)
  {const D=G.deck,y=top+D.y;for(const k of gd.decks){const W=(dn:number,dt:number):V=>({x:k.x+k.nx*dn+k.tx*dt,y,z:k.z+k.nz*dn+k.tz*dt});
    quad(S2C.wood,[W(deckIn,-k.w/2),W(deckIn,k.w/2),W(deckIn-D.dep,k.w/2),W(deckIn-D.dep,-k.w/2)],UP);}
