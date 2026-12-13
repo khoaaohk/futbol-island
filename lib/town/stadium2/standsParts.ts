@@ -157,19 +157,28 @@ export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p
 const ROOF_HEDGE=S2C_DRESS.hedge;
 // polish2-merge: palette.ts S2C_DRESS.inkRoundel
 const ROOF_ROUNDEL=S2C_DRESS.inkRoundel;
-const ROOF_LAWN=S2C_DRESS.lawn;/* round3-merge: palette.ts S2C_DRESS.lawn (= landscape.ts LAND_C.pitGrass) */
+const ROOF_LAWN=S2C_DRESS.lawn;
+/** ROUND4-Q2: = layout.ts S2_SCREEN_HW (the north / south screen frame's half width, not exported there) */
+const ROOF_SCREEN_HW=14;/* round3-merge: palette.ts S2C_DRESS.lawn (= landscape.ts LAND_C.pitGrass) */
 export const S2_ROOF_DRESS={/** ROUND3 R1: one bay rule all round (rim path), ~10 m */joint:{step:10,w:.15,y:.015},
- roundel:{u:33,r:4,ring:.35,y:.045,mark:5.6,markY:.09,segs:12},
+ /* ROUND4-Q2 (owner Dec 13: "the grass on top of building needs to go all the way around"): the roundel moves onto the walking route's middle
+    (u = the route's inner edge + route / 2, was 33 = mid-rim) and shrinks to fit inside the 6.9 m route (r 4 -> 2.8, mark 5.6 -> 4.2), so the lawn
+    ring runs on past it at every corner */
+ roundel:{u:0,r:2.8,ring:.35,y:.045,mark:4.2,markY:.09,segs:12},
  /** in0 / out: the lawn's depth inside the garden zone; keep: the margin round a keep-out / strut disc; min: shorter runs dropped */
  garden:{/** the walking route's width from the inner parapet's back face (= the zone's walk strip + in0): constant all round */route:6.9,in0:1.6,out:1,y:.03,keep:.6,min:4,hedge:{dep:.85,h:.9},
   /** trees: targets along a (E / W, N / S), canopy fully inside a lawn run; two opposite corners take one each */
-  tree:{in:2.4,trunk:1.1,trunkR:.2,c1:{r:1.5,h:1.4},c2:{r:1.1,h:1.2},top:3.4,rail:.6,ew:[0,-22,22,-44,44],ns:[-30,30],corners:['ne','sw'],near:7},
+  tree:{in:2.4,trunk:1.1,trunkR:.2,c1:{r:1.5,h:1.4},c2:{r:1.1,h:1.2},top:3.4,rail:.6,
+   /** ROUND4-Q2 (owner: group the trees): E / W a group of 3 at a 0 and a pair at a -24 (clear of the a 27..39 bank grid; the ball's rooftop kick lane at a -20 stays open: stadium2-ball) (clear of the lamp banks' a 8.5..13.5 / 30.5..35.5 and the
+      stair heads); N / S one pair each (north at +30, south at -30: half-turn symmetric). [a, scale] per tree; same 16 trees in all */
+   ew:[[-2.7,.8],[0,1],[2.6,.72],[-25.3,.9],[-22.7,.7]] as readonly (readonly [number,number])[],ns:{north:[[28.7,.95],[31.4,.72]],south:[[-31.4,.72],[-28.7,.95]]} as Record<string,readonly (readonly [number,number])[]>,corners:['ne','sw'],near:2},
   deck:{w:9,cw:7,dep:3.2,y:.075/* 15 mm over the roundel's ring (the coplanar sweep's 12 mm) */},
   parasol:{r:1.6,y0:2.5,y1:2.9,back:1.5,pole:.06,rail:.4},
   board:{a:33,w:1.6,v0:.6,v1:1.5,dt:5.5/* ROUND4-Q2 (R6): off the 9 m deck by 0.3 m (at 4.1 one leg stood on the deck, one on the roof) */,dn:-.55,rail:.3}}} as const;
 /** The corner roundels' centres (world, on the rim) and the yaw that turns a flat mark's top toward the pitch centre (mount.ts labels). */
 export function s2RoofRoundels(){const P=s2Params(),R=S2_ROOF_DRESS.roundel,C=P.centre;
- return s2Corners().map(q=>{const [dE,dN]=cornerDU(q,R.u),p=cornerXZ(q,.5,dE,dN),ux=C.x-p.x,uz=C.z-p.z,l=Math.hypot(ux,uz)||1;
+ const u=cornerDeltas().outerStart+.35+S2_ROOF_DRESS.garden.route/2;/* the route's middle (s2RooftopZones: the corner walk starts at outerStart + .35) */
+ return s2Corners().map(q=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,.5,dE,dN),ux=C.x-p.x,uz=C.z-p.z,l=Math.hypot(ux,uz)||1;
   return {id:q.id,x:p.x,z:p.z,y:P.baseY+P.outer.top+R.markY,w:R.mark,yaw:Math.atan2(-ux/l,-uz/l)};});}
 type PV={x:number;z:number};
 /** ROUND3 R1 (owner Dec 12: "fix the lines of the roof. they don't line up": the lane lines stopped short and jumped ~1 m sideways where a
@@ -215,7 +224,7 @@ export function s2RoofJoints(){const R=s2RimPath(),step=S2_ROOF_DRESS.joint.step
  return out;}
 export type LawnPiece={e:number;s0:Prm;s1:Prm};
 export type RoofLawn={id:string;pieces:LawnPiece[]};
-export type RoofGarden={lawns:RoofLawn[];trees:{id:string;x:number;z:number}[];
+export type RoofGarden={lawns:RoofLawn[];trees:{id:string;x:number;z:number;/** ROUND4-Q2: size (1 = the old tree) */s?:number}[];
  decks:{id:string;x:number;z:number;nx:number;nz:number;tx:number;tz:number;w:number;side:boolean;group:number}[];
  parasols:{id:string;x:number;z:number;c:string}[];boards:{id:string;x:number;z:number;nx:number;nz:number;tx:number;tz:number;shape:'back4'|'triangle'}[]};
 const gardenMemo={P:null as unknown,g:null as RoofGarden|null};
@@ -230,13 +239,18 @@ export function s2RoofGarden():RoofGarden{const P=s2Params();if(gardenMemo.P===P
  for(let e=0;e<n;e++){const E=RP.edges[e],out:LawnPiece[]=[];per.push(out);
   if(E.side){const s=E.side,z=Z.find(v=>v.id===s.id)!,o=s2World(s,0,0),ta=s2World(s,0,1),td=s2World(s,1,0),av0=sideA(s,RP.inner[e]),av1=sideA(s,RP.inner[(e+1)%n]);
    const dOf=(L:PV[])=>{const m=rimAt(L,e,(av0+av1)/2);return (m.x-o.x)*(td.x-o.x)+(m.z-o.z)*(td.z-o.z);},d0=dOf(Ln.A),d1=dOf(Ln.B);
-   const cuts:[number,number][]=(z.keepOut??[]).map(k=>[k.a0-G.keep,k.a1+G.keep]);
-   for(const f of z.mastKeepOut){const fd=(f.x-o.x)*(td.x-o.x)+(f.z-o.z)*(td.z-o.z),fa=(f.x-o.x)*(ta.x-o.x)+(f.z-o.z)*(ta.z-o.z);if(fd>d0-f.r-G.keep&&fd<d1+G.hedge.dep+f.r+G.keep)cuts.push([fa-f.r-G.keep,fa+f.r+G.keep]);}
+   /* ROUND4-Q2 (owner: "the grass on top of building needs to go all the way around"): every stair head (aisle, rim, corner) opens at the
+      inner parapet, 6.9 m inside the lawn band, so the lawn no longer stops at them; it stops only under the north / south screen (its frame
+      stands across the whole rim, layout.ts S2_SCREEN_HW 14 m) and at the strut pads */
+   const cuts:[number,number][]=s.id==='north'||s.id==='south'?[[-ROOF_SCREEN_HW-.3,ROOF_SCREEN_HW+.3]]:[];void z.keepOut;
+   /* ROUND4-Q2 (owner Dec 13: "too many gaps for the green grass on the roof"): the lamp-bank strut feet (0.85 m, centred on the route's
+      outer edge, strutD 71.6) stand on the lawn's inner edge: no cut (it split every bank into a 6.85 m gap) */
+   void z.mastKeepOut;
    const lo=Math.min(av0,av1),hi=Math.max(av0,av1),at=(a:number):Prm=>Math.abs(a-av0)<1e-6?'v0':Math.abs(a-av1)<1e-6?'v1':a;
    for(const [r0,r1] of spans(lo,hi,cuts))if(r1-r0>1e-6)out.push(av0<av1?{e,s0:at(r0),s1:at(r1)}:{e,s0:at(r1),s1:at(r0)});
    if(av0>av1)out.reverse();continue;}
-  const q=E.q!,r0=rnd.find(r=>r.id===q.id)!,ax=cornerAxis(q),z=Z.find(v=>v.id===q.id)!,half=Math.max(...(z.keepOut??[]).map(k=>Math.max(-k.a0,k.a1)))+G.keep,clear=RD.r+RD.ring+G.keep;
-  const ok=(f:number)=>{const a=rimAt(Ln.A,e,f),c=rimAt(Ln.C,e,f);for(let i=0;i<=4;i++){const x=a.x+(c.x-a.x)*i/4,zz=a.z+(c.z-a.z)*i/4;if(Math.hypot(x-r0.x,zz-r0.z)<clear||Math.abs((x-ax.x)*ax.tx+(zz-ax.z)*ax.tz)<half)return false;}return true;};
+  const q=E.q!,r0=rnd.find(r=>r.id===q.id)!,ax=cornerAxis(q),z=Z.find(v=>v.id===q.id)!,half=Math.max(...(z.keepOut??[]).map(k=>Math.max(-k.a0,k.a1)))+G.keep,clear=RD.r+RD.ring+.15;/* ROUND4-Q2: the roundel sits on the route: the lawn keeps only 15 cm off its ring */
+  const ok=(f:number)=>{const a=rimAt(Ln.A,e,f),c=rimAt(Ln.C,e,f);for(let i=0;i<=4;i++){const x=a.x+(c.x-a.x)*i/4,zz=a.z+(c.z-a.z)*i/4;if(Math.hypot(x-r0.x,zz-r0.z)<clear)return false;}void ax;void half;return true;};/* ROUND4-Q2: the corner stair head opens at the inner parapet: no cut */
   const N=200,edge=(fa:number,fb:number)=>{let lo=fa,hi=fb;const s=ok(lo);for(let i=0;i<24;i++){const m=(lo+hi)/2;if(ok(m)===s)lo=m;else hi=m;}return (lo+hi)/2;};
   let open:number|null=null;for(let i=0;i<=N;i++){const f=i/N,v=ok(f);if(v&&open===null)open=i===0?0:edge((i-1)/N,f);if((!v||i===N)&&open!==null){const f1=v?1:edge((i-1)/N,f);out.push({e,s0:open===0?'v0':open,s1:f1===1?'v1':f1});open=null;}}}
  // chains: a piece ending on its edge's end vertex carries on with the next edge's piece starting on that vertex
@@ -250,9 +264,9 @@ export function s2RoofGarden():RoofGarden{const P=s2Params();if(gardenMemo.P===P
  // 2. trees: on the straights at the targets (the canopy inside one straight piece; the nearest allowed a), two corners at a facet vertex
  const inward=(e:number,s:Prm,d:number)=>{const b=rimAt(Ln.B,e,s),a=rimAt(Ln.A,e,s),l=Math.hypot(a.x-b.x,a.z-b.z)||1;return {x:b.x+(a.x-b.x)/l*d,z:b.z+(a.z-b.z)/l*d};};
  for(let e=0;e<n;e++){const s=RP.edges[e].side;if(!s)continue;const pcs=g.lawns.flatMap(l=>l.pieces).filter(p=>p.e===e),av=(v:Prm)=>v==='v0'?sideA(s,RP.inner[e]):v==='v1'?sideA(s,RP.inner[(e+1)%n]):v;
-  for(const want of s.axis==='x'?T.ew:T.ns){let best:number|null=null;
-   for(const p of pcs){const x0=Math.min(av(p.s0),av(p.s1))+T.c1.r,x1=Math.max(av(p.s0),av(p.s1))-T.c1.r;if(x1<x0)continue;const c=Math.max(x0,Math.min(x1,want));if(best===null||Math.abs(c-want)<Math.abs(best-want))best=c;}
-   if(best===null||Math.abs(best-want)>T.near)continue;const p=inward(e,best,T.in);g.trees.push({id:s.id+':'+best.toFixed(1),x:p.x,z:p.z});}}
+  for(const [want,sc] of s.axis==='x'?T.ew:(T.ns[s.id]??[])){let best:number|null=null;const r1=T.c1.r*sc;
+   for(const p of pcs){const x0=Math.min(av(p.s0),av(p.s1))+r1,x1=Math.max(av(p.s0),av(p.s1))-r1;if(x1<x0)continue;const c=Math.max(x0,Math.min(x1,want));if(best===null||Math.abs(c-want)<Math.abs(best-want))best=c;}
+   if(best===null||Math.abs(best-want)>T.near)continue;const p=inward(e,best,T.in);g.trees.push({id:s.id+':'+best.toFixed(1),x:p.x,z:p.z,s:sc});}}
  for(const id of T.corners){const e=RP.edges.findIndex((E,i)=>E.q?.id===id&&RP.edges[(i+1)%n].q?.id===id&&Math.min(E.t0,E.t1)<.3);/* the facet vertex t = .2 */
   if(e<0||!g.lawns.some(l=>l.pieces.some(p=>p.e===e&&p.s1==='v1')))continue;const p=inward(e,'v1',T.in);g.trees.push({id,x:p.x,z:p.z});}
  // 3. watch terraces: a deck under every bench group (its middle bench), a parasol behind each side group, the two tactics boards
@@ -307,7 +321,11 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
  //    one lawn runs on round a corner from its straight over the shared mitre vertices (no gap, no step)
  {const H=G.hedge,y=top+G.y,Ln=s2RoofLines(),at=(L:{x:number;z:number}[],e:number,s:Prm,h:number):V=>{const p=rimAt(L,e,s);return {x:p.x,y:h,z:p.z};};
   for(const l of gd.lawns){for(const p of l.pieces){const a0=at(Ln.A,p.e,p.s0,y),a1=at(Ln.A,p.e,p.s1,y),b0=at(Ln.B,p.e,p.s0,y),b1=at(Ln.B,p.e,p.s1,y);
-    quad(ROOF_LAWN,[a0,a1,b1,b0],UP);const T=top+H.h,inw:N3=[(a0.x+a1.x-b0.x-b1.x)/2,0,(a0.z+a1.z-b0.z-b1.z)/2];
+    /* ROUND4-Q2 (owner: the lawn "needs texture"): no grass texture can join this vertex-colour paint batch (+0 textures / materials / programs),
+       so the honest fake: a mown band in the fresher hedge green on the walk side and a darker olive edge band (65 / 35 %) along the hedge,
+       both existing roof greens (stadium2-polish's colour cap), one split per piece (+2 triangles) */
+    const m0={x:a0.x+(b0.x-a0.x)*.65,y,z:a0.z+(b0.z-a0.z)*.65},m1={x:a1.x+(b1.x-a1.x)*.65,y,z:a1.z+(b1.z-a1.z)*.65};
+    if(Ln.R.edges[p.e].side){const up=(v:V):V=>({...v,y:v.y+.015});/* 15 mm over the edge band and the corner lawns it meets (R2) */quad(ROOF_HEDGE,[up(a0),up(a1),up(m1),up(m0)],UP);quad(ROOF_LAWN,[m0,m1,b1,b0],UP);}else quad(ROOF_LAWN,[a0,a1,b1,b0],UP);/* the corner facets' A / B quads overlap their neighbours a little (two base outlines): one tone there */const T=top+H.h,inw:N3=[(a0.x+a1.x-b0.x-b1.x)/2,0,(a0.z+a1.z-b0.z-b1.z)/2];
     quad(ROOF_HEDGE,[at(Ln.B,p.e,p.s0,T),at(Ln.B,p.e,p.s1,T),at(Ln.C,p.e,p.s1,T),at(Ln.C,p.e,p.s0,T)],UP);
     quad(ROOF_HEDGE,[at(Ln.B,p.e,p.s0,top),at(Ln.B,p.e,p.s1,top),at(Ln.B,p.e,p.s1,T),at(Ln.B,p.e,p.s0,T)],inw);}
    const f=l.pieces[0],k=l.pieces[l.pieces.length-1];
@@ -316,8 +334,8 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
  // 4. TREES: a tapered 4-sided trunk (wood dark) under two stacked 4-sided cones (the lawn's green below, the lighter hedge green above: no new colour, stadium2-polish's 8-stray cap): 12 triangles
  {const T=G.tree,cone=(c:string,x:number,z:number,y0:number,y1:number,r:number,rot:number)=>{for(let k=0;k<4;k++){const a0=rot+k*Math.PI/2,a1=a0+Math.PI/2,m=(a0+a1)/2;
    face(c,[{x:x+Math.cos(a0)*r,y:y0,z:z+Math.sin(a0)*r},{x:x+Math.cos(a1)*r,y:y0,z:z+Math.sin(a1)*r},{x,y:y1,z}],[Math.cos(m),.5,Math.sin(m)]);}};
-  for(const t of gd.trees){cone(S2C.woodDark,t.x,t.z,top,top+T.trunk+.5,T.trunkR,Math.PI/4);/* the trunk's tip hides in the lower cone */
-   const c2y=top+T.top-T.c2.h;cone(ROOF_LAWN,t.x,t.z,top+T.trunk,top+T.trunk+T.c1.h,T.c1.r,0);cone(ROOF_HEDGE,t.x,t.z,c2y,top+T.top,T.c2.r,Math.PI/4);}}
+  for(const t of gd.trees){const k=t.s??1;cone(S2C.woodDark,t.x,t.z,top,top+(T.trunk+.5)*k,T.trunkR*k,Math.PI/4);/* the trunk's tip hides in the lower cone */
+   const c2y=top+(T.top-T.c2.h)*k;cone(ROOF_LAWN,t.x,t.z,top+T.trunk*k,top+(T.trunk+T.c1.h)*k,T.c1.r*k,0);cone(ROOF_HEDGE,t.x,t.z,c2y,top+T.top*k,T.c2.r*k,Math.PI/4);}}
  // 5. WATCH TERRACES: timber decks under the bench groups, parasols behind the side groups (canopy + a thin 3-sided pole)
  {const D=G.deck,y=top+D.y;for(const k of gd.decks){const W=(dn:number,dt:number):V=>({x:k.x+k.nx*dn+k.tx*dt,y,z:k.z+k.nz*dn+k.tz*dt});
    quad(S2C.wood,[W(deckIn,-k.w/2),W(deckIn,k.w/2),W(deckIn-D.dep,k.w/2),W(deckIn-D.dep,-k.w/2)],UP);}

@@ -173,7 +173,7 @@ ok('round3-R1: rooftop dress <= 884 tris and the bowl <= 24,000; no lane lines /
  assert.ok(tris<=884,'rooftop dress '+tris);assert.ok(tot<=24000,'bowl '+tot);
  assert.equal(SP.S2_ROOF_DRESS.lane,undefined,'the walking lane is gone');assert.equal(SP.S2_ROOF_DRESS.planter,undefined,'the planters are gone');assert.equal(SP.s2RoofPlanters,undefined);
  assert.ok(!SP.s2RooftopParts().some(p=>p.c==='#d9d0bc'),'no planter boxes (wall role) on the roof');
- assert.ok(g.lawns.length>=16&&g.lawns.length<=22,'lawns '+g.lawns.length);{const Rp=SP.s2RimPath();for(const s of P.sides)assert.ok(g.lawns.some(l=>l.pieces.some(p=>Rp.edges[p.e].side?.id===s.id)),'green on '+s.id);for(const q of L.s2Corners())assert.ok(g.lawns.some(l=>l.pieces.some(p=>Rp.edges[p.e].q?.id===q.id)),'green round corner '+q.id);}
+ assert.ok(g.lawns.length>=1&&g.lawns.length<=3,'lawns '+g.lawns.length);/* ROUND4-Q2 (owner Dec 13: "the grass on top of building needs to go all the way around"): one ring, broken only under the two screens */{const Rp=SP.s2RimPath();for(const s of P.sides)assert.ok(g.lawns.some(l=>l.pieces.some(p=>Rp.edges[p.e].side?.id===s.id)),'green on '+s.id);for(const q of L.s2Corners())assert.ok(g.lawns.some(l=>l.pieces.some(p=>Rp.edges[p.e].q?.id===q.id)),'green round corner '+q.id);}
  assert.equal(g.trees.length,16);assert.equal(g.decks.length,16);assert.equal(g.parasols.length,12);assert.equal(g.boards.map(b=>b.shape).sort().join(),'back4,triangle');});
 ok('round3-R1: every lawn / hedge / tree clear of the keep-outs (+0.6), the strut discs and the roundels; trees off the lamp banks, behind the benches, under 3.5 m',()=>{
  const Z=L.s2RooftopZones(),g=SP.s2RoofGarden(),G=SP.S2_ROOF_DRESS.garden,RD=SP.S2_ROOF_DRESS.roundel,rnd=SP.s2RoofRoundels(),masts=L.s2RoofMasts(),Ln=SP.s2RoofLines();
@@ -185,7 +185,7 @@ ok('round3-R1: every lawn / hedge / tree clear of the keep-outs (+0.6), the stru
     const x=A.x+(C.x-A.x)*k/4,z=A.z+(C.z-A.z)*k/4;pts++;
     for(const r of rnd)assert.ok(Math.hypot(x-r.x,z-r.z)>=RD.r+RD.ring,'lawn '+l.id+' on roundel '+r.id);
     for(const f2 of feet)assert.ok(Math.hypot(x-f2.x,z-f2.z)>=L.S2_ROOF_MAST.keep,'lawn '+l.id+' over a strut foot');
-    if(E.side){const zz=Z.find(v=>v.id===E.side.id),pp=loc(E.side,x,z);for(const kk of zz.keepOut)assert.ok(pp.a<=kk.a0-G.keep+1e-6||pp.a>=kk.a1+G.keep-1e-6,'lawn '+l.id+' in keep-out '+kk.a0+' at a '+pp.a.toFixed(2));assert.ok(pp.d>=zz.walk.d1-1e-6,'lawn in the walk strip');}}}}
+    if(E.side){const zz=Z.find(v=>v.id===E.side.id),pp=loc(E.side,x,z);/* ROUND4-Q2: the stair heads open at the inner parapet (6.9 m inside): the lawn runs past their keep-outs */assert.ok(pp.d>=zz.walk.d1-1e-6,'lawn in the walk strip');}}}}
  console.log('     lawn sample points '+pts);
  for(const t of g.trees){const q=L.cornerOf(t.x,t.z);if(q)continue;const s=P.sides.find(v=>t.id.startsWith(v.id)),p=loc(s,t.x,t.z),z=Z.find(v=>v.id===s.id),D=L.sideDepths(s);
   for(const kk of z.keepOut)assert.ok(p.a+G.tree.c1.r<=kk.a0-G.keep+1e-6||p.a-G.tree.c1.r>=kk.a1+G.keep-1e-6,'tree '+t.id+' canopy in a keep-out');
@@ -225,7 +225,7 @@ ok('round3-R1 rooftop lines: one rim path; every band line closes with 0 breaks 
   for(const p of l.pieces)for(const s of [p.s0,p.s1])for(const Lp of [Ln.A,Ln.B])assert.ok(onPath(SP.rimAt(Lp,p.e,s),Lp)<=.02,'lawn '+l.id+' off its line');}
  assert.ok(g.lawns.some(l=>new Set(l.pieces.map(p=>R.edges[p.e].side?'s':'c')).size===2),'a lawn carries on from a straight round a corner');
  // the drawn lawns: every lawn triangle vertex lies on A or B (within 2 cm)
- const lawnTris=SP.s2RooftopParts().filter(p=>p.c==='#5f7f52'&&!p.far);let off=0;/* round3-merge: the trees' lower cones + the tactics boards share the lawn green (R1): only the flush lawn plane (the mode height) counts */const yc=new Map();for(const p of lawnTris)for(let i=1;i<p.pos.length;i+=3){const k=p.pos[i].toFixed(3);yc.set(k,(yc.get(k)||0)+1);}const yL=+[...yc].sort((a,b)=>b[1]-a[1])[0][0];for(const p of lawnTris)for(let i=0;i<p.pos.length;i+=3){if(Math.abs(p.pos[i+1]-yL)>.005)continue;const v={x:p.pos[i],z:p.pos[i+2]};if(Math.min(onPath(v,Ln.A),onPath(v,Ln.B))>.02)off++;}
+ const lawnTris=SP.s2RooftopParts().filter(p=>p.c==='#5f7f52'&&!p.far);let off=0;/* round3-merge: the trees' lower cones + the tactics boards share the lawn green (R1): only the flush lawn plane (the mode height) counts */const yc=new Map();for(const p of lawnTris)for(let i=1;i<p.pos.length;i+=3){const k=p.pos[i].toFixed(3);yc.set(k,(yc.get(k)||0)+1);}const yL=+[...yc].sort((a,b)=>b[1]-a[1])[0][0];for(const p of lawnTris)for(let i=0;i<p.pos.length;i+=3){if(Math.abs(p.pos[i+1]-yL)>.005)continue;const v={x:p.pos[i],z:p.pos[i+2]};const dA=onPath(v,Ln.A),dB=onPath(v,Ln.B);if(Math.min(dA,dB)>.02&&Math.abs(dA/(dA+dB)-.65)>.01)off++;}/* ROUND4-Q2: + the mown band's split line at 65 % from A to B */
  assert.equal(off,0,'drawn lawn vertices off the A / B lines');
  // joints: every straight <-> corner join has one; each joint runs from I0 to A; equal bays per run (straight / corner) of 7.5 .. 12.5 m
  const J=SP.s2RoofJoints();for(let e=0;e<n;e++)if(R.edges[e].side)for(const v of ['v0','v1'])assert.ok(J.some(j=>j.e===e&&j.s===v),'joint at the join of edge '+e+' '+v);

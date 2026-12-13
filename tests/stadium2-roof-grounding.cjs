@@ -42,6 +42,16 @@ t('parasols: pole foot on its deck, >= 0.3 m from its edges',()=>{assert.ok(gd.p
 t('tactics boards: legs on ONE surface (not on a lawn, not across a deck edge)',()=>{assert.equal(gd.boards.length,2);const K=G.board;
  for(const b of gd.boards)for(const u of [-K.w/2+.12,K.w/2-.12]){const x=b.x+b.tx*u,z=b.z+b.tz*u;assert.equal(onLawn(x,z,-.3),-1,'board leg on a lawn: '+b.id);
   assert.ok(!decks.some(q=>inQuad(q,x,z,-.3)&&!inQuad(q,x,z,.3)),'board leg on a deck edge: '+b.id);}});
-t('layers: lawn, deck, roundel disc / ring, joints >= 15 mm apart (R2)',()=>{const ys=[['roof',0],['joint',Dz.joint.y],['lawn',G.y],['roundel',Dz.roundel.y],['ring',Dz.roundel.y+.015],['deck',G.deck.y]];
+t('layers: lawn, deck, roundel disc / ring, joints >= 15 mm apart (R2)',()=>{const ys=[['roof',0],['joint',Dz.joint.y],['lawn',G.y],['roundel',Dz.roundel.y],['ring',Dz.roundel.y+.015],['deck',G.deck.y]];/* the mown band (lawn + 15 mm) shares the roundel's height but not its plan: the roundel lies on the route (checked below) */
+ for(const r of SP.s2RoofRoundels())assert.equal(onLawn(r.x,r.z,-(Dz.roundel.r+Dz.roundel.ring)),-1,'roundel '+r.id+' on the lawn');
  for(let i=0;i<ys.length;i++)for(let j=i+1;j<ys.length;j++){const d=Math.abs(ys[i][1]-ys[j][1]);assert.ok(d>=.015-1e-9,ys[i][0]+' vs '+ys[j][0]+' '+(d*1000).toFixed(1)+' mm');}});
+t('owner: the lawn ring goes all the way round (2 m samples: >= 92 % on lawn, no gap > 6 m except under the two screens)',()=>{
+ const R=Ln.R,n=R.edges.length,samples=[];for(let e=0;e<n;e++){const a=Ln.A[e],b=Ln.A[(e+1)%n],l=Math.hypot(b.x-a.x,b.z-a.z),k=Math.max(1,Math.round(l/2));
+  for(let i=0;i<k;i++){const f=(i+.5)/k,L2=(L)=>{const u=SP.rimAt(L,e,'v0'),w=SP.rimAt(L,e,'v1');return {x:u.x+(w.x-u.x)*f,z:u.z+(w.z-u.z)*f};},pa=L2(Ln.A),pb=L2(Ln.B),x=pa.x+(pb.x-pa.x)*.5,z=pa.z+(pb.z-pa.z)*.5;samples.push({x,z,len:l/k,on:lawnQuads.some(qs=>qs.some(q=>inQuad(q,x,z,-.01)))});}}
+ const C=P.centre,screen=s=>Math.abs(s.x-C.x)<14.6&&Math.abs(s.z-C.z)>60;
+ const ns=samples.filter(s=>!screen(s)),on=ns.filter(s=>s.on).length/ns.length;/* the screens' 29 m frames stand across the whole rim: left out of the share */let gaps=[],run=0,start=null;const N=samples.length,first=samples.findIndex(s=>s.on);
+ for(let k=0;k<=N;k++){const s=samples[(first+k)%N];if(!s.on){run+=s.len;start=start||s;}else if(run){gaps.push({m:+run.toFixed(1),x:+start.x.toFixed(1),z:+start.z.toFixed(1),screen:screen(start)});run=0;start=null;}}
+ console.log('     lawn ring',(on*100).toFixed(1)+'% of',ns.length,'samples off the screens (all:',(samples.filter(s=>s.on).length/N*100).toFixed(1)+'%); gaps',JSON.stringify(gaps));
+ assert.ok(on>=.92,'lawn share '+on);for(const g of gaps)assert.ok(g.screen||g.m<=6,'gap '+JSON.stringify(g));
+ assert.ok(gaps.filter(g=>g.screen).length<=2);});
 console.log(ok,'checks passed',{trees:gd.trees.length,benches:SP.s2RimBenches().length,decks:gd.decks.length,parasols:gd.parasols.length,top:+top.toFixed(2)});
