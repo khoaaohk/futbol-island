@@ -60,11 +60,11 @@ const f3=n=>n.toFixed(3);
   const kind=(x,z)=>PW.onS2Walk(x,z)?'walk':LS.onS2Inlay(x,z)?'inlay':(WP.onApron(x,z,0)&&x>-205)?'apron':'lawn',surf={walk:-.005,inlay:-.018,apron:-.05,lawn:-.112};
   const items=[...plan.lamps.map(p=>({...p,k:'lamp',r:.5})),...plan.benches.map(p=>({...p,k:'bench',r:1.1})),...plan.planters.map(p=>({...p,k:'planter',r:.9})),...plan.hedges.map(h=>({...h,k:'hedge',r:Math.max(h.w,h.d)/2}))];
   const bad=[];let n=0;
-  for(const it of items){const fs=feetOn.filter(f=>!f.flat&&f.h>.25&&Math.hypot(f.fx-it.x,f.fz-it.z)<it.r+.3&&f.minY<E.groundLift(it.x,it.z)+.5);if(!fs.length)continue;n++;
+  for(const it of items){const fs=feetOn.filter(f=>Math.hypot(f.fx-it.x,f.fz-it.z)<it.r+.3&&f.minY<E.groundLift(it.x,it.z)+.5&&(f.tag||!f.flat||f.fw<it.r*2.6));if(!fs.length||!fs.some(f=>!f.flat))continue;n++;
    const k=kind(it.x,it.z),ks=new Set([[1,1],[1,-1],[-1,1],[-1,-1]].map(([a,b])=>kind(it.x+a*(it.r+.3),it.z+b*(it.r+.3))));
    const foot=Math.min(...fs.map(f=>f.dmin)),s=surf[k];
    if(foot>s+.03)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) on ${k}: its foot ${(foot-s).toFixed(3)} over the surface`);
-   if(foot<s-.2)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) on ${k}: sunk ${(s-foot).toFixed(3)}`);
+   if(foot<s-(it.k==='bench'?.3/* the island's bench sets its legs 25 cm into the ground (benchFacing / its builder) */:.2))bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) on ${k}: sunk ${(s-foot).toFixed(3)}`);
    if(ks.size>1)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) straddles ${[...ks].join('/')}`);}
   const K=LS.S2_COURT,parts=DR.s2Dress().parts.filter(p=>(p.kind==='obox'||p.kind==='box')&&LS.inS2Court(p.kind==='box'?p.box.x:p.x,p.kind==='box'?p.box.z:p.z,.5));
   for(const p of parts){const y0=p.kind==='box'?p.box.y0:p.y0,x=p.kind==='box'?p.box.x:p.x,z=p.kind==='box'?p.box.z:p.z;if(y0>4.2+.5)continue;n++;const s=E.groundLift(x,z)+surf.apron;if(y0>s+.03)bad.push(`court piece (${x.toFixed(1)},${z.toFixed(1)}) foot ${(y0-s).toFixed(3)} over the paving`);}

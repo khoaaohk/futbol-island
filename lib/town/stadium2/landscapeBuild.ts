@@ -75,6 +75,8 @@ const CASTS:readonly (readonly [number,number])[]=[[-418,24],[-402.7,-199.4],[-3
  *  along) to the walk's edge band, `y` 12 mm over the trail ribbon (-0.045): the gravel meets the paving square, the cap is under it. */
 /** ROUND3-R3: the plaza's paving tone + level (westPark's apron) for the corner notch fills. */
 export const PLAZA_FILL={c:'#eddfbb',y:-.05} as const;
+/** ROUND4-Q3 (T5): the hedge blocks' foot under the lawn (m; the lawn draws 0.112 under the datum) and the planters' drop onto the apron paving. */
+export const HEDGE_SINK=.15,PLANTER_DROP=-.07;
 export const TRAIL_LANDING={c:'#eddfbb',y:-.01/* ROUND4-Q3 (T2): drawn >= 15 mm over the trail ribbon and the plaza joints (was -.025: the drape lifts both; it lay 6 mm over the ribbon) */,past:.35} as const;
 /** ROUND4-Q3 (spec R5 / audit TD-walk-north-east, TD-walk-west-gate-station, TD-road-pond-stop: pale ragged paint, stair-step notches and
  *  blocks past the kerb): the island's path WEAR + lawn LIPS (surfaceEdges.ts) are laid over every 'path' rect; the perimeter walk's and
@@ -183,7 +185,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
     surfaceAreas.push({kind:S2_PAVING_KIND,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}}
  // ---- hedges hugging the bowl's walls (solid: each box collides, flush with the wall, so no gap a walker can enter) ----
  for(const h of plan.hedges){if(!onS2Terrace(h.x,h.z,.2)){reject('hedge-terrace');continue;}
-  prop('bush',()=>{put(new T.BoxGeometry(h.w,1.15,h.d),LAND_C.hedge,h.x,.575,h.z);});
+  prop('bush',()=>{put(new T.BoxGeometry(h.w,1.15+HEDGE_SINK,h.d),LAND_C.hedge,h.x,(1.15-HEDGE_SINK)/2,h.z);});/* ROUND4-Q3 (T5): its foot 4 cm into the lawn (it stood on the datum, 11 cm over the drawn lawn); the top stays 1.15 */
   collide({x:h.x,z:h.z,w:h.w,d:h.d},'hedge');st.hedges++;if(st.hedges%8===0)yield;}
  section('hedges');
  // ---- trees: forecourt rows (paved pits), the ring, the groves (grass pits = their baked contact shade) ----
@@ -209,7 +211,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  section('trees');
  yield;globePlinth();section('globe');
  // ---- the shops' setting and the entrance: planters (the island's planter: its own collider), bench pairs facing the windows ----
- for(const p of plan.planters){if(!free(p.x,p.z,1.1)){continue;}placed.push([p.x,p.z,1.1]);t.planter(p.x,p.z);local.push({x:p.x,z:p.z,w:1.6,d:1.6});st.boxes.push({x:p.x,z:p.z,w:1.6,d:1.6,kind:'planter'});st.planters++;}
+ for(const p of plan.planters){if(!free(p.x,p.z,1.1)){continue;}placed.push([p.x,p.z,1.1]);{const c0=town.children.length;t.planter(p.x,p.z);/* ROUND4-Q3 (T5): the island's planter stands on the datum; the plaza's paving lies 5 cm under it (the pot's foot hung 7.5 cm over the paving) */for(let i=c0;i<town.children.length;i++)town.children[i].position.y+=PLANTER_DROP;}local.push({x:p.x,z:p.z,w:1.6,d:1.6});st.boxes.push({x:p.x,z:p.z,w:1.6,d:1.6,kind:'planter'});st.planters++;}
  for(const b of plan.benches){if(!free(b.x,b.z,1.1)){continue;}placed.push([b.x,b.z,1.2]);t.bench(b.x,b.z,b.face);local.push({x:b.x,z:b.z,w:2,d:1});st.boxes.push({x:b.x,z:b.z,w:2,d:2,kind:'bench'});st.benches++;}
  /* ROUND3-R3: the 5-a-side court's step seats (dress.ts draws them): solid */collide(courtSeatBox(),'court-seats');
  section('planters+benches');
