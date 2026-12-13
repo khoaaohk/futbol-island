@@ -14,6 +14,7 @@ import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ,s2Worl
 import {S2C,S2C_WALK} from './palette';
 import {concoursePlan,midOpen,RING_BORDER,RING_LANE,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
 import {ringAt} from './interiorView';
+import {s2NightWeight,S2N} from './night';// N1 night core: the ring is INDOORS (lit at night)
 import {entranceMouths} from './entrances';
 
 // --- atlas layout (pixels; 1024 x 1024) ----------------------------------------------------------------------------------------
@@ -51,12 +52,14 @@ export const KIOSK_TRIS=28;
 type V3=[number,number,number];
 /** The arrays (pure: Node tests count them). paint: positions + colours; atlas: positions + uvs; probe: every piece's height range and
  *  how far it stands from its wall (the clear-width rule). */
-export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:midItems}=concoursePlan(),pp:number[]=[],pc:number[]=[],ap:number[]=[],au:number[]=[],probe0:{what:string;y0:number;y1:number;proud:number}[]=[];
+export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:midItems}=concoursePlan(),pp:number[]=[],pc:number[]=[],pu:number[]=[],ap:number[]=[],au:number[]=[],probe0:{what:string;y0:number;y1:number;proud:number}[]=[];
  /* polish2-P1: `lit` may be an explicit factor (a role's own baked factor x a design-system shade, e.g. the panel joints = field x .86) */
  const col=(c:string,ny:number,lit:boolean|number)=>{const h=parseInt(c.slice(1),16),f=typeof lit==='number'?lit:lit?LIGHT(ny):1,s=(v:number)=>Math.pow(v/255,2.2)*f;return [s(h>>16&255),s(h>>8&255),s(h&255)] as V3;};
  // one triangle wound to face `n` (world), colour by its normal
  const tri=(a:V3,b:V3,c:V3,n:V3,colour:string,lit:boolean|number=true)=>{const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],x=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
-  const flip=x[0]*n[0]+x[1]*n[1]+x[2]*n[2]<0,o=flip?[a,c,b]:[a,b,c],k=col(colour,n[1],lit);for(const v of o){pp.push(...v);pc.push(...k);}};
+  const flip=x[0]*n[0]+x[1]*n[1]+x[2]*n[2]<0,o=flip?[a,c,b]:[a,b,c],k=col(colour,n[1],lit),m=s2NightWeight({ny:n[1],h:0,kind:'mesh',tone:0,outward:false,indoor:true,facesPitch:false,role:NR});for(const v of o){pp.push(...v);pc.push(...k);pu.push(m[0],m[1]);}};
+ /* N1 night: every face here is indoors; NR = the night role of what is being drawn ('strip' = a ceiling light, 'counter' = a stall) */
+ let NR:string|undefined;
  const quad=(q:[V3,V3,V3,V3],n:V3,colour:string,lit:boolean|number=true)=>{tri(q[0],q[1],q[2],n,colour,lit);tri(q[0],q[2],q[3],n,colour,lit);};
  /** atlas quad: corners in order bottom-left, bottom-right, top-right, top-left (as seen from the front) */
  const aquad=(q:[V3,V3,V3,V3],r:Rect)=>{const e=.5,u0=(r[0]+e)/AW,u1=(r[0]+r[2]-e)/AW,v1=1-(r[1]+e)/AH,v0=1-(r[1]+r[3]-e)/AH,uv=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
@@ -116,6 +119,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  // 2-7. THE ITEMS
   let midStart=-1,midTris=0;const tally=(from:number)=>{midTris+=(pp.length+ap.length-from)/9;};
   for(const it of [...items,...midItems]){const sg=segFind(it.wall,it.seg),c=it.at,h=it.w/2,q=Qc(it.q);lift=it.mid?P.concourse.top:0;liftOff=it.mid?MID_OFF:0;if(it.mid&&midStart<0)midStart=pp.length+ap.length;
+  NR=it.kind==='stand'||it.kind==='kiosk'?'counter':undefined;
   if(it.kind==='stand'){const food=it.ref==='food';
    wq(sg,c-h,c+h,.02,3.1,.02,q.light,'stand back');
    wb(sg,c-h+.2,c+h-.2,0,1.02,.02,.33,K.wood,'counter');wb(sg,c-h+.1,c+h-.1,1.02,1.1,.02,.35,K.cream,'counter top');
@@ -148,6 +152,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    wq(sg,c-h,c+h,1.15,5.85,.02,q.paint,'gate letter');wa(sg,c,lw,1.5,1.5+lw,.04,smallRect(lt),'gate letter');wa(sg,c,lw,4.85,4.85+lw*48/256,.04,wordRect(('GATE '+lt) as Word),'gate letter');}}
  lift=0;liftOff=0;if(midStart>=0)tally(midStart);
 
+ NR=undefined;/* N1 night: the items' roles end here */
  // 11. THE HALLS (stadium-entrances2; owner Dec 12, inside the Main Entrance looking out): the Main Entrance and the West Gate passages
  //     (outer block, ring end d = outerStart .. the facade d = wall; walls at a = +-half) get a welcome supergraphic on the wall on your left
  //     going out (the MLS GO mark in the quarter's colour + MLS GO STADIUM), two quarter-colour banners on the other wall, a board at the
@@ -194,7 +199,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+.009),W(sg,a1,0,RF+.009),W(sg,a1,RING_BORDER,RF+.009),W(sg,a0,RING_BORDER,RF+.009)],[0,1,0],S2C_WALK.floorDark);
   // light strips: two lines, 4 m lit / 2 m dark, bright (unlit colour: no light, no emissive)
   for(const off of [2.4,7.6]){const yC=6.975;for(let a=(dash%6);a<sg.len;a+=6){const a1=Math.min(sg.len,a+4);if(a1-a<.5)continue;
-    quad([W(sg,a,off-.28,yC),W(sg,a1,off-.28,yC),W(sg,a1,off+.28,yC),W(sg,a,off+.28,yC)],[0,-1,0],K.light,false);}}
+    NR='strip';quad([W(sg,a,off-.28,yC),W(sg,a1,off-.28,yC),W(sg,a1,off+.28,yC),W(sg,a,off+.28,yC)],[0,-1,0],K.light,false);NR=undefined;}}
   dash=(dash+Math.ceil(sg.len))%6;probe({what:'ceiling',y0:Y+6.97,y1:Y+6.98,proud:9});
   // banners (the quarter's colours) hanging across from the walls, alternating sides, every 12 m on straight runs; one per corner
   const ban=(a:number,fromInner:boolean)=>{const o0=fromInner?.35:8.25,o1=fromInner?1.75:9.65,n1:V3=[sg.tx,0,sg.tz],n2:V3=[-sg.tx,0,-sg.tz];
@@ -295,7 +300,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    aquad([at(-lw/2,1.5,.04),at(lw/2,1.5,.04),at(lw/2,1.5+lw,.04),at(-lw/2,1.5+lw,.04)],smallRect(lt));const ww=2.8,wh=ww*48/256;aquad([at(-ww/2,4.85,.04),at(ww/2,4.85,.04),at(ww/2,4.85+wh,.04),at(-ww/2,4.85+wh,.04)],wordRect(('GATE '+lt) as Word));}}
  function sideQ(s:S2Side):Quarter{return s.id as Quarter;}
  function q2(q:Quarter){return CONCOURSE_Q[q].paint;}
- return {paint:{pos:pp,col:pc},atlas:{pos:ap,uv:au},paintTris:pp.length/9,atlasTris:ap.length/9,midTris,probe:probe0};}
+ NR=undefined;return {paint:{pos:pp,col:pc,uv:pu},atlas:{pos:ap,uv:au},paintTris:pp.length/9,atlasTris:ap.length/9,midTris,probe:probe0};}
 
 // --- the atlas painter (browser) ---------------------------------------------------------------------------------------------------
 type Ctx=CanvasRenderingContext2D;
@@ -338,12 +343,12 @@ function paintLesson(g:Ctx,k:number){const [x,y,w,h]=lessonRect(k),id=LESSON_IDS
  lines.slice(0,2).forEach((l,i)=>fitText(g,l,x+w/2,y+ph+30+(lines.length>1?i*24-4:6),w-20,22));
  g.fillStyle='#2f6fb5';g.font=FONT(13,800);g.fillText('FIND ITS BALL ON THE ISLAND',x+w/2,y+h-10);}
 
-export type ConcourseMount={/** stadium-fix7: upload the sign atlas + link its program ahead of first sight (the paced stadium prepare; true = done) */prep(R:T.WebGLRenderer,C:T.Camera,S:T.Scene):boolean;/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
+export type ConcourseMount={/** stadium-fix7: upload the sign atlas + link its program ahead of first sight (the paced stadium prepare; true = done) */prep(R:T.WebGLRenderer,C:T.Camera,S:T.Scene):boolean;/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;/** N1 night: the signs' glow (S2N.ringSign x the night factor) */night:(v:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
 /** The ring state the shops' fronts read (storeFronts.ts extraOn: the kiosk windows draw only with the rest of the ring). */
 export const CC={on:false};
 export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:HTMLImageElement|null)=>void)=>void}):ConcourseMount{
  const P=s2Params(),A=concourseArrays(),LBk=sideDepths(sideById('east')).lowerBack-sideById('east').inner;
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.paint.pos,3));g.setAttribute('color',new T.Float32BufferAttribute(A.paint.col,3));g.computeVertexNormals();g.computeBoundingSphere();
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.paint.pos,3));g.setAttribute('color',new T.Float32BufferAttribute(A.paint.col,3));g.setAttribute('uv',new T.Float32BufferAttribute(A.paint.uv,2));/* N1 night: the glow marks */g.computeVertexNormals();g.computeBoundingSphere();
  const paintMesh=new T.Mesh(g,o.paint);paintMesh.name='stadium2-concourse';paintMesh.castShadow=false;paintMesh.receiveShadow=true;/* = the bowl's meshes (same program variant) */
  paintMesh.matrixAutoUpdate=false;paintMesh.updateMatrix();paintMesh.visible=false;paintMesh.userData.ownDraw=true;paintMesh.userData.skipRoofObstacle=true;o.town.add(paintMesh);
  const meshes:T.Mesh[]=[paintMesh];let atlasMesh:T.Mesh|null=null,tex:T.CanvasTexture|null=null,mat:T.Material|null=null,started=false,gone=false,raf=0,steps=0;
@@ -352,7 +357,7 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
   const jobs:(()=>void)[]=[()=>{ctx.fillStyle='#1d3b3a';ctx.fillRect(0,0,AW,AH);paintWords(ctx);},()=>paintMurals(ctx,band),()=>paintMenus(ctx),()=>paintLegends(ctx),...LESSON_IDS.map((_,k)=>()=>paintLesson(ctx,k))];
   const tick=()=>{raf=0;if(gone)return;const j=jobs.shift();if(j){j();steps++;raf=requestAnimationFrame(tick);return;}
    tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;tex.anisotropy=1;tex.name='s2-concourse-atlas';
-   const m=(o.labels!.material as T.MeshStandardMaterial).clone();m.map=tex;m.emissiveMap=tex;m.name='s2-concourse-signs';mat=m;
+   const m=(o.labels!.material as T.MeshStandardMaterial).clone();m.map=tex;m.emissiveMap=tex;m.name='s2-concourse-signs';m.emissiveIntensity=S2N.ringSign*nightV;mat=m;
    const ag=new T.BufferGeometry();ag.setAttribute('position',new T.Float32BufferAttribute(A.atlas.pos,3));ag.setAttribute('uv',new T.Float32BufferAttribute(A.atlas.uv,2));ag.computeVertexNormals();ag.computeBoundingSphere();
    atlasMesh=new T.Mesh(ag,m);atlasMesh.name='stadium2-concourse-signs';atlasMesh.castShadow=false;atlasMesh.receiveShadow=false;/* = the labels mesh */atlasMesh.matrixAutoUpdate=false;atlasMesh.updateMatrix();
    atlasMesh.visible=paintMesh.visible;atlasMesh.userData.ownDraw=true;atlasMesh.userData.skipRoofObstacle=true;o.town.add(atlasMesh);meshes.push(atlasMesh);
@@ -360,7 +365,7 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
    const release=()=>{const t=tex;if(!t)return;const prev=t.onUpdate;t.onUpdate=()=>{prev?.call(t);t.onUpdate=null as unknown as ()=>void;requestAnimationFrame(()=>{cv.width=cv.height=1;});};};
    if(bandDone)release();else o.withBand(()=>release());};
   raf=requestAnimationFrame(tick);};
- let prepped=false;
+ let prepped=false,nightV=0;
  const api:ConcourseMount={off:false,meshes,
   prep(R,C,S){if(prepped)return true;if(!tex||!atlasMesh)return false;const a=atlasMesh.visible,b=paintMesh.visible;atlasMesh.visible=paintMesh.visible=true;
    try{R.initTexture(tex);R.compile(atlasMesh,C,S);R.compile(paintMesh,C,S);}catch{/* a missed warm only */}atlasMesh.visible=a;paintMesh.visible=b;prepped=true;return true;},
@@ -370,6 +375,7 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
       ring's shop windows, storeFronts.ts) stays the ring only */
    const inB=!api.off&&inS2Bowl(cx,cz,-1.5),d=inB?ringAt(cx,cz).d:-1e9,on=inB&&cy<P.baseY+6.9&&d>LBk-3,show=on||inB&&cy<P.baseY+P.upper.soffit&&d>LBk-4;
    if(on!==CC.on)CC.on=on;if(show!==paintMesh.visible){paintMesh.visible=show;if(atlasMesh)atlasMesh.visible=show;}},
+  night(v){nightV=v;if(mat)(mat as T.MeshStandardMaterial).emissiveIntensity=S2N.ringSign*v;},
   dispose(){gone=true;if(raf)cancelAnimationFrame(raf);for(const m of meshes){m.removeFromParent();m.geometry.dispose();}tex?.dispose();mat?.dispose();CC.on=false;},
   stats:()=>({paintTris:A.paintTris,atlasTris:A.atlasTris,on:CC.on,atlas:tex?AW+'x'+AH:null,steps})};
  if(typeof window!=='undefined')(window as unknown as {__s2cc?:unknown}).__s2cc=api;// headless probes (switch on only)

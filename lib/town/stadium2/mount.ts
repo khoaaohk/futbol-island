@@ -23,7 +23,9 @@ function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undef
   im.onload=()=>done(true);im.onerror=()=>done(false);im.src=MLS_GO_BAND.url;}
  if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
-import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels} from './standsParts';// POLISH2 P2: the boards' panels + the rim roundels' marks
+import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards} from './standsParts';
+/** N1: the second person on a two-seat card (the brand-weighted crowd, palette.ts CROWD's tones) */
+const CROWD2=['#5fbf4e','#3f8fd0','#f2c230','#2e8048','#f4efe2','#7fcf6e','#e6dcc4','#244d49'];// POLISH2 P2: the boards' panels + the rim roundels' marks
 import {s2Tone,s2Light,s2Face,S2C,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,type S2Opening,type S2Box} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
 import {setStadium2Mounted} from '../stadium2Lazy';
@@ -37,7 +39,8 @@ import {S2_STANDS_WALK} from './standsWalk';
 import {S2_STANDS_SEATS} from './standsSeats';
 /** stadium-stands: the walkable stands + the seat table go live with the mounted bowl (first-frame readers: rooftopTravel.ts, stadiumSeats.ts). */
 export function installStands(){S2RT.walk=S2_STANDS_WALK;S2RT.seats=S2_STANDS_SEATS;}
-import {STADIUM_NIGHT} from '../stadiumNight';
+import {STADIUM_NIGHT,S2_PITCH_ON} from '../stadiumNight';
+import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPaint';// N1 night core
 import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
@@ -61,7 +64,14 @@ function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.bas
    if(ov){c=ov===S2C.brand?CROWN_C:PAINT_ALT.get(ov)??new T.Color(ov);PAINT_ALT.set(ov,c);}}
   if(c===CROWN_C){out[v*3]=S2_CROWN_LINEAR[0];out[v*3+1]=S2_CROWN_LINEAR[1];out[v*3+2]=S2_CROWN_LINEAR[2];continue;}/* stadium-fix14 (I): the crown = the logo's rendered green (palette.ts) */
   out[v*3]=c.r*f;out[v*3+1]=c.g*f;out[v*3+2]=c.b*f;}
- g.setAttribute('color',new T.BufferAttribute(out,3));if(g.getAttribute('uv'))g.deleteAttribute('uv');return g;}
+ /* N1 night (Dec 12 2026): the two-seat upper crowd cards (standsParts.ts s2StandCards w > .6) take a second person's colour on their
+    second triangle (non-indexed plane: tri 0 = top-left half, tri 1 = bottom-right half): two people, the same 2 triangles */
+ const c2=(p as {c2?:string}).c2;if(card&&c2&&n.count>=6){const k=new T.Color(s2Tone(c2,'card')),f=s2Light(0,0,rim,'card');for(let v=3;v<6;v++){out[v*3]=k.r*f;out[v*3+1]=k.g*f;out[v*3+2]=k.b*f;}}
+ /* N1 night: the uv is KEPT and carries the island's glow mark (machineNightGlow.ts: uv = weight, flag) from night.ts's ONE rule
+    (nightPaint.ts s2NightUV): indoors lit, stands graded, the outside unlit. The shared paint's patch adds it x the night factor
+    (0 by day and at Sunset): +0 programs, +0 draws, ~0.58 MB of GPU uv. */
+ g.setAttribute('color',new T.BufferAttribute(out,3));
+ g.setAttribute('uv',new T.BufferAttribute(s2NightUV(q.array as Float32Array,n.array as Float32Array,p.kind,tone),2));return g;}
 /** stadium-polish: the camera, as the mount's update last saw it (the wall-occlusion step in f1Setup reads it). */
 const S2_CAM={x:0,y:1e9,z:0};
 /** stadium-polish: a box standing on the terrace never shows its underside (no camera goes under the ground): its bottom face (the
@@ -92,6 +102,11 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the MLS GO Sta
 export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null}):Stadium2Mount{
  const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['outer','inner','east','west','north','south'];
  {const d=s2Dress();parts.push(...d.parts);labels.push(...d.labels);}
+ {/* N1 night: the upper straight-side cards are two seats wide (standsParts.ts upperPairs): width + the second person's colour, matched
+    by position (parts.ts places each card at s2StandCards' x, z); +0 triangles */
+  const key=(x:number,z:number)=>x.toFixed(2)+':'+z.toFixed(2),pairs=new Map<string,{w:number;pick2:number}>();
+  for(const c of s2StandCards())if(c.w&&c.pick2!==undefined)pairs.set(key(c.x,c.z),{w:c.w,pick2:c.pick2});
+  if(pairs.size)for(const p of parts)if(p.kind==='card'){const q=pairs.get(key(p.x,p.z));if(q){p.w=q.w;(p as {c2?:string}).c2=CROWD2[Math.floor(q.pick2*CROWD2.length)%CROWD2.length];}}}
  {for(let k=parts.length-1;k>=0;k--)if(isOldGateFrame(parts[k] as Parameters<typeof isOldGateFrame>[0]))parts.splice(k,1);}// stadium-entrances: the corner gates' frame is entrances.ts's (posts to the opening's top, no floating header)// stadium-dress: the facade / gates / roofs dress joins the same meshes (0 draws)
  const meshes:T.Mesh[]=[],tri:Record<string,number>={},near:Record<string,number>={};
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
@@ -100,7 +115,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
   const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();/* F4: no live shadows from the stadium (its shading is baked in the vertex colours). stadium-decks: this statement and the s2Group tag below sat inside `//` comments, so the camera drop-out, the inner set's outside cull and the LOD never found their meshes */
   mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;mesh.userData.s2Group=gid;/* M1: counts cached (the arrays are freed after upload: geometryCopies.ts) */
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);}
- {const e=buildEntrances(T,o.paintMaterial);if(e){meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
+ {const e=buildEntrances(T,o.paintMaterial);if(e){{const eg=e.geometry,ua=eg.getAttribute('uv');if(ua)s2FillIndoorUV(eg.getAttribute('position').array as Float32Array,eg.getAttribute('normal').array as Float32Array,ua.array as Float32Array);}/* N1: its unmarked indoor faces (ring slabs, passage walls) lit with the ring */meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
  const labelMesh=buildLabels(labels,o.textures,o.materials);
  // "MLS GO Stadium" (stadium-fix1; shape3): the old gate sign's MATERIAL (its canvas = the MLS GO lock-up; on the pre-built path the
  // bake's role material, its map handed in from the live builder) on ONE quad that fills the facade frame (26 x 4.4 m). The old sign
@@ -313,7 +328,7 @@ type RoofFadeLike={roofs:unknown;update:(dt:number,px:number,py:number,pz:number
  *  program), shown and hidden with the west region through the old roofs' list (emptied by s2Cut), its camera drop-out run with the
  *  roof fade's call (Town.tsx), its colliders joined before Town builds its grids; then the bridges (stadium2Lazy), the R12a spot guard,
  *  the flight rules, the cast parking and the R11 / M8 beacons. Only on the device build (prebuiltPath.ts: the switch takes it). */
-export const S2_TURF_NIGHT=.8;/* POLISH2 P2 (audit A10 / H3: the pitch was the darkest thing from the air at night): the brightest surface in the bowl at night (was .55); the same uniform, no light */
+export const S2_TURF_NIGHT=r2(S2N.turfMid-.2);/* N1 night: the fallback flat emissive (+ the .2 fill = turfMid; the S2 shader branch grades it instead; was .8) *//* POLISH2 P2 (audit A10 / H3: the pitch was the darkest thing from the air at night): the brightest surface in the bowl at night (was .55); the same uniform, no light */
 export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Texture[],materials:T.Material[],gateSign:unknown,
  roofs:RoofFadeLike,obstacles:{x:number;z:number;w:number;d:number}[],beacon:(s:string)=>void){
  if(!paint)return;
@@ -330,7 +345,14 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
     takes its colour x the night factor x S2_TURF_NIGHT as its emissive (a uniform: same program); set only when the factor changes */
  const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;
   if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
- let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(v*S2_TURF_NIGHT);};
+ /* N1 night: the pitch's light is the S2 branch of stadiumNight.ts (turfMid in the middle -> turfEdge at the touchline, in the turf's
+    own fill patch, S2_PITCH_ON): a turf whose program carries it takes no flat emissive (it would wash the falloff out); one that
+    does not (no branch) keeps the flat share at turfMid. The labels (gate names, fascia marks, pitch boards) and the concourse signs
+    glow by S2N.label / S2N.ringSign x night (uniforms; set only when the factor changes). */
+ const labelMat=(m.labels?.material as T.MeshStandardMaterial|undefined)??null;
+ let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;
+  for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(S2_PITCH_ON?0:v*S2_TURF_NIGHT);
+  if(labelMat)labelMat.emissiveIntensity=S2N.label*v;cc.night(v);};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */

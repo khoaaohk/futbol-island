@@ -19,6 +19,19 @@ const hash=(i:number)=>{let h=Math.imul(i^0x2c1b3c6d,0x85ebca6b);h^=h>>>13;h=Mat
 export const spanSeats=(a0:number,a1:number)=>{const n=Math.max(0,Math.floor((a1-a0)/SEAT_PITCH+1e-9));return {n,start:(a0+a1)/2-(n-1)*SEAT_PITCH/2};};
 /** A card on seat k of n (never the first / last of a run: the seats beside an aisle stay free). */
 export const cardOn=(key:number,k:number,n:number,share:number)=>k>0&&k<n-1&&hash(key)<share;
+/** N1 night (Dec 12 2026, the upper tier "looks abandoned"): an upper straight-side card is TWO seats wide (one colour per triangle: two
+ *  people), +0 triangles. The pairs of a run of n seats, left to right: a drawn card on seat k also covers its partner (k + 1, or k - 1
+ *  beside the run's last seat); a card whose seats are already covered is not drawn. `on(k)` = cardOn of seat k. Returns the drawn
+ *  cards [k, partner] and every covered seat (the seat table's "carded"). */
+export function upperPairs(n:number,on:(k:number)=>boolean){const cards:[number,number][]=[],covered=new Set<number>();
+ for(let k=1;k<n-1;k++){if(!on(k)||covered.has(k))continue;const p=k+1<n-1?k+1:k-1;if(covered.has(p)||p<1)continue;cards.push([k,p]);covered.add(k);covered.add(p);}
+ return {cards,covered};}
+/** The width of a two-seat card (two .5 m people on .6 m seats). */
+export const PAIR_W=1.1;
+const pairMemo=new Map<string,ReturnType<typeof upperPairs>>();
+/** Is upper straight seat k (of n, run start `start`) carded: the seat table's rule, = what s2StandCards draws. */
+export function upperCarded(s:S2Side,row:number,k:number,n:number,start:number){const id=s.id+':'+row+':'+n+':'+start.toFixed(3);let r=pairMemo.get(id);
+ if(!r){r=upperPairs(n,j=>cardOn(seatKey(sideIx(s),true,row,Math.round((start+j*SEAT_PITCH)*10)+2048),j,n,CARD_SHARE.upper));pairMemo.set(id,r);}return r.covered.has(k);}
 const SIDE_IX={east:0,west:1,north:2,south:3} as const;
 export const seatKey=(place:number,upper:boolean,row:number,k:number)=>((place*2+(upper?1:0))*32+row)*4096+k;
 export const sideIx=(s:S2Side)=>SIDE_IX[s.id];
@@ -56,10 +69,11 @@ export function ringProject(r:Ring,x:number,z:number){let best=Infinity,bs=0;for
 
 /** Every crowd card the stands carry outside the lower straight rows (those keep parts.ts s2LowerCards: the island crowd's table):
  *  upper straight rows and both decks' corner rows, on the seat grid (world, facing the pitch, the group each row is drawn in). */
-export function s2StandCards(){const P=s2Params(),out:{x:number;y:number;z:number;yaw:number;group:Group;pick:number}[]=[],U=P.upper,f0=upperFirstRow();
+export function s2StandCards(){const P=s2Params(),out:{x:number;y:number;z:number;yaw:number;group:Group;pick:number;/** N1: two-seat card width + its second person's pick */w?:number;pick2?:number}[]=[],U=P.upper,f0=upperFirstRow();
  for(const s of P.sides){const D=sideDepths(s),yaw=Math.atan2(-(s.axis==='x'?s.out:0),-(s.axis==='z'?s.out:0));
-  for(let j=f0;j<U.rows;j++)for(const [a0,a1] of upperRuns(s,j)){const {n,start}=spanSeats(a0,a1);for(let k=0;k<n;k++){const key=seatKey(sideIx(s),true,j,Math.round((start+k*SEAT_PITCH)*10)+2048);
-   if(!cardOn(key,k,n,CARD_SHARE.upper))continue;const p=s2World(s,D.upperFront+j*U.rowDepth+CARD_D,start+k*SEAT_PITCH,upperRowTop(j));out.push({x:p.x,y:p.y+.36,z:p.z,yaw,group:s.id,pick:hash(key*7+3)});}}}
+  for(let j=f0;j<U.rows;j++)for(const [a0,a1] of upperRuns(s,j)){const {n,start}=spanSeats(a0,a1),key=(k:number)=>seatKey(sideIx(s),true,j,Math.round((start+k*SEAT_PITCH)*10)+2048);
+   for(const [k,q] of upperPairs(n,k=>cardOn(key(k),k,n,CARD_SHARE.upper)).cards){const p=s2World(s,D.upperFront+j*U.rowDepth+CARD_D,start+(k+q)/2*SEAT_PITCH,upperRowTop(j));
+    out.push({x:p.x,y:p.y+.36,z:p.z,yaw,group:s.id,pick:hash(key(k)*7+3),w:PAIR_W,pick2:hash(key(q)*7+3)});}}}
  for(const q of s2Corners()){const {xs,zs}=cornerSides(q),ci=cornerIx(q);
   for(const upper of [false,true])for(let j=upper?f0:0;j<(upper?U.rows:P.lower.rows);j++){const r=cornerRow(q,upper,j),h=upper?upperRowTop(j):lowerRowTop(j),dc=SEAT_ROOT-CARD_D;/* the seat ring (the same runs + k as the seat table); the card stands dc in front */
    for(const [s0,s1] of r.runs){const {n,start}=spanSeats(s0,s1);for(let k=0;k<n;k++){const key=seatKey(ci,upper,j,k+Math.round(s0*10));if(!cardOn(key,k,n,upper?CARD_SHARE.cornerUpper:CARD_SHARE.cornerLower))continue;
