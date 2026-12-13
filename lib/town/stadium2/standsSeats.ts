@@ -12,7 +12,7 @@
 //    kept while it stays within reach and no other seat is HYST m nearer (no flicker walking a row).
 import {s2Params,sideById,sideDepths,lowerRowTop,upperRowTop,s2Corners,inS2Bowl,type S2Side,type CornerQ} from './layout';
 import {standAt} from './standsWalk';
-import {SEAT_PITCH,SEAT_ROOT,CARD_SHARE,spanSeats,cardOn,seatKey,sideIx,cornerIx,lowerRuns,upperRuns,cornerRow,ringAt,ringProject,s2RimBenches,upperFirstRow,ringT,type Ring} from './standsParts';
+import {SEAT_PITCH,SEAT_ROOT,CARD_SHARE,spanSeats,cardOn,upperCarded,seatKey,sideIx,cornerIx,lowerRuns,upperRuns,cornerRow,ringAt,ringProject,s2RimBenches,upperFirstRow,ringT,type Ring} from './standsParts';
 import {lowerCardAt,S2_CROWD_TABLE} from './parts';
 import {cornerSides} from './layout';
 import type {Seat} from '../stadiumSeats';
@@ -37,7 +37,7 @@ function sideRow(s:S2Side,upper:boolean,row:number,runs:[number,number][],dRoot:
  for(const [a0,a1] of runs){if(a<a0-3||a>a1+3)continue;const {n,start}=spanSeats(a0,a1);if(!n)continue;const k0=Math.max(0,Math.min(n-1,Math.round((a-start)/SEAT_PITCH)));
   for(let off=0;off<8;off++)for(const k of off?[k0-off,k0+off]:[k0]){if(k<0||k>=n)continue;const sa=start+k*SEAT_PITCH;
    const wx=s.axis==='x'?C.x+dRoot*s.out:C.x+sa,wz=s.axis==='x'?C.z+sa:C.z+dRoot*s.out,d=Math.hypot(wx-x,wz-z);if(d>=best.d)continue;
-   const carded=upper?cardOn(seatKey(sideIx(s),true,row,Math.round(sa*10)+2048),k,n,CARD_SHARE.upper):lowerCarded(s,row,k,n,sa);if(carded)continue;
+   const carded=upper?upperCarded(s,row,k,n,start)/* N1: two-seat cards */:lowerCarded(s,row,k,n,sa);if(carded)continue;
    if(!upper&&lowerRowTop(row)<=P.corner.vomCeil+1e-6){const H=standAt(wx,wz,lowerRowTop(row));if(!H||H.kind==='hole'||H.kind==='wall')continue;}
    const id=upper?`${s.id}:U${row}:${Math.round(sa*10)}`:`${s.id}:${row}:${Math.round(sa*10)}`;if(occ?.has(id))continue;
    best.d=d;best.s=seat(id,s.id,upper?100+row:row,wx,wz,P.baseY+h,yaw);}}}
@@ -117,7 +117,7 @@ export function s2EachSeat(fn:(x:number,z:number,yaw:number,h:number,carded:bool
   for(let i=0;i<P.lower.rows;i++)for(const [a0,a1] of lowerRuns(s)){const {n,start}=spanSeats(a0,a1);for(let k=0;k<n;k++){const sa=start+k*SEAT_PITCH,[x,z]=W(s.inner+i*P.lower.rowDepth+SEAT_ROOT,sa);
    if(lowerRowTop(i)<=P.corner.vomCeil+1e-6){const H=standAt(x,z,lowerRowTop(i));if(!H||H.kind==='hole'||H.kind==='wall')continue;}fn(x,z,yaw,lowerRowTop(i),lowerCarded(s,i,k,n,sa),'lower',i);}}
   for(let j=f0;j<P.upper.rows;j++)for(const [a0,a1] of upperRuns(s,j)){const {n,start}=spanSeats(a0,a1);for(let k=0;k<n;k++){const sa=start+k*SEAT_PITCH,[x,z]=W(D.upperFront+j*P.upper.rowDepth+SEAT_ROOT,sa);
-   fn(x,z,yaw,upperRowTop(j),cardOn(seatKey(sideIx(s),true,j,Math.round(sa*10)+2048),k,n,CARD_SHARE.upper),'upper',j);}}}
+   fn(x,z,yaw,upperRowTop(j),upperCarded(s,j,k,n,start),'upper',j);}}}
  for(const q of s2Corners()){const ci=cornerIx(q);for(const upper of [false,true])for(let j=upper?f0:0;j<(upper?P.upper.rows:P.lower.rows);j++){const r=cornerRow(q,upper,j);
   for(const [s0,s1] of r.runs){const {n,start}=spanSeats(s0,s1);for(let k=0;k<n;k++){const p=ringAt(r,start+k*SEAT_PITCH);
    fn(p.x,p.z,yawOf(p.nx,p.nz),upper?upperRowTop(j):lowerRowTop(j),cardOn(seatKey(ci,upper,j,k+Math.round(s0*10)),k,n,upper?CARD_SHARE.cornerUpper:CARD_SHARE.cornerLower),'corner',(upper?100:0)+j);}}}}
