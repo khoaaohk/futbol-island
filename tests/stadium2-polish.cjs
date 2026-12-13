@@ -19,7 +19,7 @@ ok('palette: the roles exist and the structure is ONE concrete family + ink + gl
  for(const k of ['wall','base','trim','roof','ink','glass','brand','brandDeep','blue','yellow','purple','cream','seatA','seatB'])assert.match(C[k]||'',/^#[0-9a-f]{6}$/,k);
  assert.equal(C.ink,'#244d49','ink = the big sign board');});
 ok('palette: every part colour has a role; no legacy red / orange / near-black / navy is painted',()=>{
- const banned=new Set(['#d6453d','#e98a3a','#3a3a3a','#3e5f73','#8c2f39','#6f2430','#b8352f']),roles=new Set(Object.values(C)),stray=new Map();
+ const banned=new Set(['#d6453d','#e98a3a','#3a3a3a','#3e5f73','#8c2f39','#6f2430','#b8352f']),roles=new Set([...Object.values(C),...Object.values(PAL.S2C_DRESS||{}),...Object.values(PAL.S2C_WALK||{})]/* round3-merge: the dress + walk roles are roles too */),stray=new Map();
  for(const p of parts){const t=PAL.s2Tone(p.c,p.kind,p.id).toLowerCase();assert.ok(!banned.has(t),`${p.kind} ${p.id||''} ${p.c} -> ${t}`);if(p.kind!=='card'&&!roles.has(t))stray.set(t,(stray.get(t)||0)+1);}
  assert.ok(stray.size<=8,'colours outside the role table: '+[...stray].map(e=>e.join('x')).join(' '));});
 ok('palette: one glass on every side; the old accent bands are ink',()=>{

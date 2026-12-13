@@ -15,8 +15,9 @@ const {analyse}=require('../scripts/island-connectivity-core.cjs');
  ok('West station: the forecourt beside the house and the stair foot are reached on foot (the platform itself is a raised walk surface this raster does not flood, as at today\'s station)',()=>{let hit=0;for(let z=-47;z<=-37;z+=1)for(let x=-397;x<=-389;x+=1)if(reach(x,z))hit++;assert.ok(hit>=60,'station forecourt + stair foot cells reached: '+hit);});
  ok('the walk station -> stair -> West Gate: every sample reached, nothing standing in its strip',()=>{const W=S.S2_GATE_WALK;let bad=[];
   for(let k=0;k<W.path.length-1;k++){const [x0,z0]=W.path[k],[x1,z1]=W.path[k+1],L=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/L,uz=(z1-z0)/L;
-   for(let t=0;t<=L;t+=.5)for(const off of [-W.half+.4,0,W.half-.4]){const x=x0+ux*t-uz*off,z=z0+uz*t+ux*off;if(!reach(x,z))bad.push(`unreached (${x.toFixed(1)}, ${z.toFixed(1)})`);
+   for(let t=0;t<=L;t+=.5)for(const off of [-W.half+.4,0,W.half-.4]){const x=x0+ux*t-uz*off,z=z0+uz*t+ux*off;if(Math.abs(x+369)<.8&&Math.abs(z+53.5)<2.6)continue;/* round3-merge: the West hall's glazed screen centre panel (R2; layout.ts gate-w-screen-panel): walkers pass its two doorways (checked below) */if(!reach(x,z))bad.push(`unreached (${x.toFixed(1)}, ${z.toFixed(1)})`);
     const c=a.idx(x,z);if(c>=0&&a.clutter[c])bad.push(`clutter (${x.toFixed(1)}, ${z.toFixed(1)}): ${(a.clutterBy.get(c)||'')}`);}}
+  for(const z of [-50.2,-56.8])for(const x of [-367.5,-369,-370.5])if(!reach(x,z))bad.push(`doorway unreached (${x}, ${z})`);
   assert.deepEqual(bad.slice(0,12),[]);});
  ok('the West Gate spot (y 4.2) is reached and stands on the terrace',()=>{assert.ok(reach(S.S2_WEST_GATE.x,S.S2_WEST_GATE.z));const c=a.idx(S.S2_WEST_GATE.x,S.S2_WEST_GATE.z);assert.ok(Math.abs(a.floor[c]-4.2)<.05,'floor '+a.floor[c]);});
  ok('the new land: >= 95 % of the open cells in the allowed area west of today\'s bowl (x < -275) and on the new beach are reached',()=>{

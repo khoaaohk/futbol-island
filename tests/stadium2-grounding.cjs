@@ -42,7 +42,7 @@ const f3=n=>n.toFixed(3);
   const at=(x,z,r)=>feetOn.filter(f=>Math.hypot(f.x-x,f.z-z)<r&&f.h>2.5&&f.tint);
   assert.equal(at(-137.4,54.6,2).filter(f=>f.fw>5).length,0,'bandstand');assert.equal(on.meshes.filter(o=>o.userData.cloth&&Math.hypot(o.position.x+200.4,o.position.z-67.4)<1).length,0,'kite');});
  await ok('the land\'s trees: trunk foot pierces its pit (0-12 cm under it), grass pits 5-30 mm over the lawn, paved pits <= 4 cm over the apron, centred',()=>{
-  const plan=LS.s2LandscapePlan(),pits=on.meshes.filter(o=>{const c=o.material&&o.material.color&&o.material.color.getHexString();return c==='5f7f52'||c==='a8977a';});
+  const plan=LS.s2LandscapePlan(),pits=on.meshes.filter(o=>{const c=o.material&&o.material.color&&o.material.color.getHexString();return c==='5f7f52'||c==='a8977a'||c==='7a6650'/* round3-merge: the darker pit soil */;});
   const barks=feetOn.filter(f=>f.tag==='tree'&&f.c==='9d805b');let n=0;const bad=[],zones={};
   for(const t of plan.trees){const pit=pits.find(p=>Math.hypot(p.position.x-t.x,p.position.z-t.z)<.05);if(!pit)continue;n++;const z=zones[t.zone]=zones[t.zone]||{n:0,worst:0};z.n++;
    const g=E.groundLift(t.x,t.z),py=pit.position.y,bark=barks.find(b=>Math.hypot(b.x-t.x,b.z-t.z)<.3);if(!bark){bad.push('no trunk at '+t.x+','+t.z);continue;}

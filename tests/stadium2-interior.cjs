@@ -74,7 +74,7 @@ ok('mid concourse: the real sky colour (no corridor shade) and the bowl in the f
  const cam={aspect:1.6,fov:40,far:5000,near:1,position:{x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z;}},quaternion:{x:0,y:0,z:0,w:1},lookAt(){},updateProjectionMatrix(){}};
  const run=(x,z,fl,n)=>{for(let i=0;i<n;i++){cam.position.set(x+18,fl+23,z+30);api.apply(cam,1/30,{x,z},fl,root,false,{seated:false},{current:null},{joined:false},{active:false},false);}};
  for(const a of [-40,-20,20,40]){const m=at('east',59,a);run(-175,-53.5,B,10);run(m.x,m.z,B+P.concourse.top,60);const st=api.view.state;
-  assert.equal(st.kind,V.RING);assert.ok(IV.corridorOpen(st.key),'mid key');assert.deepEqual({...bg},{r:.05,g:.07,b:.16},'night sky kept on the mid concourse');assert.equal(cam.far,IV.BOWL_FAR,'far plane');}
+  assert.equal(st.kind,V.RING);assert.ok(IV.corridorOpen(st.key),'mid key');assert.deepEqual({...bg},{r:.05,g:.07,b:.16},'night sky kept on the mid concourse');assert.equal(cam.far,IV.bowlFarFrom(st.cam.x,st.cam.z),'far plane');assert.ok(cam.far>=IV.BOWL_FAR&&st.islandFar===90,'island keeps 90 on the mid concourse')/* round3-merge: the bowl's far corner */;}
  run(-175,-53.5,B,10);const g=at('east',47,0);run(g.x,g.z,B,60);const st=api.view.state;if(st.kind===V.PASS&&st.dir===1)assert.equal(cam.far,IV.BOWL_FAR,'passage looking in');});
 
 // 2. WALKS: the walker, the stick, the camera ----------------------------------------------------------------------------------------
