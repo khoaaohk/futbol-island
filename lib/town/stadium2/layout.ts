@@ -13,7 +13,7 @@
 import {S2_STADIUM,S2_FORECOURT,S2_ALLOWED,inS2Allowed} from '../stadium2Land';
 import {STADIUM_OLD} from '../westParkLayout';
 import {s2SkyboxCut,s2SkyboxWalk} from './skybox';/* stadium-skybox: called inside functions only (a cycle with skybox.ts, safe) */
-import {s2RoofPlanterRails} from './standsParts';/* polish2-merge: the rooftop planters' walk rails (called inside s2Decks only: a cycle with standsParts.ts, safe) */
+import {s2RoofGardenRails} from './standsParts';/* ROUND3 R1: the rooftop garden's walk rails (called inside s2Decks only: a cycle with standsParts.ts, safe) */
 import {S2N} from './night';/* night-n4: the floodlight banks' places (pure, import-free) */
 export type SideId='east'|'west'|'north'|'south';
 export type S2Side={id:SideId;axis:'x'|'z';out:1|-1;
@@ -415,7 +415,7 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
  /* night-n4: the floodlight banks' strut feet (the only collider they have below the lamp grid, which hangs >= 3 m over the rim floor) */
  for(const m of s2RoofMasts())m.feet.forEach((f,k)=>rails.push({x:f.x,z:f.z,w:.85,d:.85,id:m.id+'-foot'+k,floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3}));
  {const k=s2SkyboxWalk();canopies.push(...k.canopies);rails.push(...k.rails);}/* stadium-skybox (skybox.ts): the VIP terrace behind the east aisle */
- rails.push(...s2RoofPlanterRails());/* polish2-merge (P2 open 1): the rooftop planters are solid, like the rim benches */
+ rails.push(...s2RoofGardenRails());/* ROUND3 R1: the rooftop garden is solid (hedge rows, tree trunks, parasol poles, the two tactics boards) */
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
 const S2_SCREEN_D=83,S2_SCREEN_HW=14;/* night-merge: the frame +25 % (28 m) */

@@ -165,6 +165,74 @@ ok('budgets: stands pieces (steps/heads/chevrons <= 2,200, benches <= 500), +0 d
   const D=L.sideDepths(s),benchBack=D.outerStart+.35+R.off+R.depth;assert.ok(benchBack-(D.outerStart+.35)<=2.5,'within 2.5 m');assert.ok(z.walk.d1-benchBack>=4,'clear walk '+(z.walk.d1-benchBack));}
  for(const q of L.s2Corners())assert.ok(Z.find(v=>v.id===q.id).keepOut?.length,'corner keep-out');});
 
+// ROUND3 R1 (Dec 12 2026; audit #1: the rooftop "is still a wide pale deck"; owner: "greenery and gardens", "space to sit and watch the
+// game too"): the rooftop garden + watch terraces. Budget, keep-outs, the walk strip, the counts, no lane / planter left.
+ok('round3-R1: rooftop dress <= 884 tris and the bowl <= 24,000; no lane lines / planters; lawns, hedges, 16 trees, 16 decks, 12 parasols, 2 boards',()=>{
+ const tris=SP.s2RooftopTris(),all=PT.s2Parts(),tot=all.parts.reduce((s,p)=>s+PT.partTris(p),0),g=SP.s2RoofGarden();
+ console.log('     rooftop dress '+tris+' tris; bowl '+tot+'; lawns '+g.lawns.length+', trees '+g.trees.length+', decks '+g.decks.length+', parasols '+g.parasols.length+', boards '+g.boards.length);
+ assert.ok(tris<=884,'rooftop dress '+tris);assert.ok(tot<=24000,'bowl '+tot);
+ assert.equal(SP.S2_ROOF_DRESS.lane,undefined,'the walking lane is gone');assert.equal(SP.S2_ROOF_DRESS.planter,undefined,'the planters are gone');assert.equal(SP.s2RoofPlanters,undefined);
+ assert.ok(!SP.s2RooftopParts().some(p=>p.c==='#d9d0bc'),'no planter boxes (wall role) on the roof');
+ assert.ok(g.lawns.length>=16&&g.lawns.length<=22,'lawns '+g.lawns.length);{const Rp=SP.s2RimPath();for(const s of P.sides)assert.ok(g.lawns.some(l=>l.pieces.some(p=>Rp.edges[p.e].side?.id===s.id)),'green on '+s.id);for(const q of L.s2Corners())assert.ok(g.lawns.some(l=>l.pieces.some(p=>Rp.edges[p.e].q?.id===q.id)),'green round corner '+q.id);}
+ assert.equal(g.trees.length,16);assert.equal(g.decks.length,16);assert.equal(g.parasols.length,12);assert.equal(g.boards.map(b=>b.shape).sort().join(),'back4,triangle');});
+ok('round3-R1: every lawn / hedge / tree clear of the keep-outs (+0.6), the strut discs and the roundels; trees off the lamp banks, behind the benches, under 3.5 m',()=>{
+ const Z=L.s2RooftopZones(),g=SP.s2RoofGarden(),G=SP.S2_ROOF_DRESS.garden,RD=SP.S2_ROOF_DRESS.roundel,rnd=SP.s2RoofRoundels(),masts=L.s2RoofMasts(),Ln=SP.s2RoofLines();
+ const loc=(s,x,z)=>{const o=L.s2World(s,0,0),ta=L.s2World(s,0,1),td=L.s2World(s,1,0);return {d:(x-o.x)*(td.x-o.x)+(z-o.z)*(td.z-o.z),a:(x-o.x)*(ta.x-o.x)+(z-o.z)*(ta.z-o.z)};};
+ const feet=masts.flatMap(m=>m.feet);let pts=0;
+ for(const l of g.lawns)for(const p of l.pieces){const E=Ln.R.edges[p.e];for(let i=0;i<=20;i++){const s=typeof p.s0==='number'&&typeof p.s1==='number'?p.s0+(p.s1-p.s0)*i/20:null;
+   for(const [P0,P1] of [[Ln.A,Ln.C]])for(let k=0;k<=4;k++){const a=s===null?null:SP.rimAt(P0,p.e,s),c=s===null?null:SP.rimAt(P1,p.e,s);
+    const a0=SP.rimAt(P0,p.e,p.s0),a1=SP.rimAt(P0,p.e,p.s1),c0=SP.rimAt(P1,p.e,p.s0),c1=SP.rimAt(P1,p.e,p.s1),f=i/20,A=a??{x:a0.x+(a1.x-a0.x)*f,z:a0.z+(a1.z-a0.z)*f},C=c??{x:c0.x+(c1.x-c0.x)*f,z:c0.z+(c1.z-c0.z)*f};
+    const x=A.x+(C.x-A.x)*k/4,z=A.z+(C.z-A.z)*k/4;pts++;
+    for(const r of rnd)assert.ok(Math.hypot(x-r.x,z-r.z)>=RD.r+RD.ring,'lawn '+l.id+' on roundel '+r.id);
+    for(const f2 of feet)assert.ok(Math.hypot(x-f2.x,z-f2.z)>=L.S2_ROOF_MAST.keep,'lawn '+l.id+' over a strut foot');
+    if(E.side){const zz=Z.find(v=>v.id===E.side.id),pp=loc(E.side,x,z);for(const kk of zz.keepOut)assert.ok(pp.a<=kk.a0-G.keep+1e-6||pp.a>=kk.a1+G.keep-1e-6,'lawn '+l.id+' in keep-out '+kk.a0+' at a '+pp.a.toFixed(2));assert.ok(pp.d>=zz.walk.d1-1e-6,'lawn in the walk strip');}}}}
+ console.log('     lawn sample points '+pts);
+ for(const t of g.trees){const q=L.cornerOf(t.x,t.z);if(q)continue;const s=P.sides.find(v=>t.id.startsWith(v.id)),p=loc(s,t.x,t.z),z=Z.find(v=>v.id===s.id),D=L.sideDepths(s);
+  for(const kk of z.keepOut)assert.ok(p.a+G.tree.c1.r<=kk.a0-G.keep+1e-6||p.a-G.tree.c1.r>=kk.a1+G.keep-1e-6,'tree '+t.id+' canopy in a keep-out');
+  assert.ok(p.d>D.outerStart+8,'tree '+t.id+' behind the benches');
+  for(const m of masts){const c=m.feet.reduce((a,f)=>({x:a.x+f.x/m.feet.length,z:a.z+f.z/m.feet.length}),{x:0,z:0}),pc=loc(s,c.x,c.z);if(Math.abs(pc.d-p.d)>20)continue;
+   assert.ok(Math.abs(pc.a-p.a)>=L.S2_ROOF_MAST.w/2+G.tree.c1.r-1e-6,'tree '+t.id+' under bank '+m.id);}}
+ assert.ok(G.tree.top<3.5,'trees under 3.5 m (the flight holds stand)');
+ const roof=SP.s2RooftopParts(),ymax=Math.max(...roof.flatMap(p=>p.pos.filter((_,i)=>i%3===1)));assert.ok(ymax<=B+top+3.5,'nothing on the roof over 3.5 m: '+(ymax-B-top).toFixed(2));});
+ok('round3-R1: the inner walk stays clear (hedges / trees outside the route; parasol poles + boards on their decks); garden rails never a landing floor',()=>{
+ const rails=SP.s2RoofGardenRails(),Z=L.s2RooftopZones();for(const r of rails)assert.ok(Math.min(r.w,r.d)<.9,'rail '+r.id+' '+r.w.toFixed(2)+'x'+r.d.toFixed(2)+' would be a landing floor');
+ const loc=(s,x,z)=>{const o=L.s2World(s,0,0),ta=L.s2World(s,0,1),td=L.s2World(s,1,0);return {d:(x-o.x)*(td.x-o.x)+(z-o.z)*(td.z-o.z),a:(x-o.x)*(ta.x-o.x)+(z-o.z)*(ta.z-o.z)};};let n=0;
+ for(const r of rails){if(L.cornerOf(r.x,r.z))continue;const s=P.sides.find(v=>{const p=loc(v,r.x,r.z);return Math.abs(p.a)<=v.span+1&&p.d>L.sideDepths(v).outerStart-1&&p.d<v.wall+1;});assert.ok(s,r.id+' off the rim');
+  const z=Z.find(v=>v.id===s.id),D=L.sideDepths(s),p=loc(s,r.x,r.z),pd=(s.axis==='x'?r.w:r.d)/2;n++;
+  if(r.id==='roof-parasol'||r.id==='roof-board')assert.ok(p.d+pd<=D.outerStart+.35+SP.S2_ROOF_DRESS.garden.deck.dep,r.id+' off its deck');
+  else assert.ok(p.d-pd>=z.walk.d1-1e-6,r.id+' in the walk strip on '+s.id+' at d '+p.d.toFixed(2));}
+ assert.ok(n>30,'side rails '+n);});
+// ROUND3 R1, owner Dec 12 ("fix the lines of the roof. they don't line up"): every line round the rim comes from ONE rim path (mitred offsets)
+ok('round3-R1 rooftop lines: one rim path; every band line closes with 0 breaks (shared ends <= 2 cm at every join + facet), the route width constant +-5 cm, lawn pieces chain end to end, joints on one bay rule ending on the route edges',()=>{
+ const Ln=SP.s2RoofLines(),R=Ln.R,n=R.edges.length,G=SP.S2_ROOF_DRESS.garden,d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ const segDist=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz,f=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/l2));return Math.hypot(p.x-a.x-dx*f,p.z-a.z-dz*f);};
+ const lineDist=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z;return Math.abs((p.x-a.x)*dz-(p.z-a.z)*dx)/Math.hypot(dx,dz);};
+ const onPath=(p,L)=>Math.min(...L.map((a,i)=>segDist(p,a,L[(i+1)%n])));
+ assert.equal(n,24,'24 edges: 4 corners x 5 facets + 4 straights');
+ // the straights' path edges sit at their side's exact depths (the outline is the layout's)
+ for(let e=0;e<n;e++){const s=R.edges[e].side;if(!s)continue;const D=L.sideDepths(s),o=L.s2World(s,0,0),td=L.s2World(s,1,0),dd=p=>(p.x-o.x)*(td.x-o.x)+(p.z-o.z)*(td.z-o.z);
+  for(const [Lp,want] of [[R.inner,D.outerStart+.35],[R.wall,s.wall],[Ln.A,D.outerStart+.35+G.route],[Ln.B,s.wall-.3-G.out]])for(const v of [Lp[e],Lp[(e+1)%n]])assert.ok(Math.abs(dd(v)-want)<1e-6,s.id+' path depth '+dd(v)+' != '+want);}
+ // each band line: every edge's end = the next edge's start (a closed polyline: 0 breaks), and each edge parallel to its base edge at the band's distance
+ let breaks=0,wmin=Infinity,wmax=-Infinity;
+ for(const [name,Lp,base,h] of [['I0',Ln.I0,R.inner,.02],['A route edge',Ln.A,R.inner,G.route],['B lawn edge',Ln.B,R.wall,.3+G.out],['C hedge back',Ln.C,R.wall,.45]]){
+  for(let e=0;e<n;e++){const a=Lp[e],b=Lp[(e+1)%n],a0=base[e],b0=base[(e+1)%n];
+   if(d(SP.rimAt(Lp,e,'v1'),SP.rimAt(Lp,(e+1)%n,'v0'))>.02)breaks++;
+   for(const p of [a,b,{x:(a.x+b.x)/2,z:(a.z+b.z)/2}]){const w=lineDist(p,a0,b0);assert.ok(Math.abs(w-h)<=.05,name+' edge '+e+' is '+w.toFixed(3)+' m from its base (want '+h+')');if(name==='A route edge'){wmin=Math.min(wmin,w);wmax=Math.max(wmax,w);}}}}
+ console.log('     route width '+wmin.toFixed(3)+' .. '+wmax.toFixed(3)+' m; breaks '+breaks);assert.equal(breaks,0);assert.ok(wmax-wmin<=.1&&Math.abs(wmin-G.route)<=.05,'route width');
+ // lawns: consecutive pieces share their ends on A and B (<= 2 cm); a piece's ends lie on the A / B lines
+ const g=SP.s2RoofGarden();let joins=0;
+ for(const l of g.lawns){for(let k=0;k+1<l.pieces.length;k++){const p=l.pieces[k],q=l.pieces[k+1];for(const Lp of [Ln.A,Ln.B,Ln.C]){assert.ok(d(SP.rimAt(Lp,p.e,p.s1),SP.rimAt(Lp,q.e,q.s0))<=.02,'lawn '+l.id+' break at edge '+p.e);}joins++;}
+  for(const p of l.pieces)for(const s of [p.s0,p.s1])for(const Lp of [Ln.A,Ln.B])assert.ok(onPath(SP.rimAt(Lp,p.e,s),Lp)<=.02,'lawn '+l.id+' off its line');}
+ assert.ok(g.lawns.some(l=>new Set(l.pieces.map(p=>R.edges[p.e].side?'s':'c')).size===2),'a lawn carries on from a straight round a corner');
+ // the drawn lawns: every lawn triangle vertex lies on A or B (within 2 cm)
+ const lawnTris=SP.s2RooftopParts().filter(p=>p.c==='#5f7f52'&&!p.far);let off=0;for(const p of lawnTris)for(let i=0;i<p.pos.length;i+=3){const v={x:p.pos[i],z:p.pos[i+2]};if(Math.min(onPath(v,Ln.A),onPath(v,Ln.B))>.02)off++;}
+ assert.equal(off,0,'drawn lawn vertices off the A / B lines');
+ // joints: every straight <-> corner join has one; each joint runs from I0 to A; equal bays per run (straight / corner) of 7.5 .. 12.5 m
+ const J=SP.s2RoofJoints();for(let e=0;e<n;e++)if(R.edges[e].side)for(const v of ['v0','v1'])assert.ok(J.some(j=>j.e===e&&j.s===v),'joint at the join of edge '+e+' '+v);
+ const runs=new Map();for(const j of J){const p=SP.rimAt(R.inner,j.e,j.s),key=R.edges[j.e].side?'s'+j.e:'c'+R.edges[j.e].q.id;if(!runs.has(key))runs.set(key,[]);runs.get(key).push(p);
+  assert.ok(onPath(SP.rimAt(Ln.I0,j.e,j.s),Ln.I0)<=.02&&onPath(SP.rimAt(Ln.A,j.e,j.s),Ln.A)<=.02,'joint ends off the route lines');}
+ for(const [k,ps] of runs){if(k[0]!=='s')continue;ps.sort((a,b)=>a.x-b.x||a.z-b.z);const gaps=ps.slice(1).map((p,i)=>d(p,ps[i]));const lo=Math.min(...gaps),hi=Math.max(...gaps);assert.ok(hi-lo<.02&&lo>=7.5&&hi<=12.5,'bays on '+k+': '+lo.toFixed(2)+'..'+hi.toFixed(2));}
+ console.log('     joints '+J.length+'; lawn chains with joins '+joins);});
 // 7. walk step cost on a row
 ok('walk-step cost on a row, with / without the stands (us per step, 3000 steps)',()=>{
  const s=e,p0=wp(s,6.5,30),run=()=>{const p={...p0},v={x:0,z:0};travel.reset(p.x,p.z,B+L.lowerRowTop(6));const t=process.hrtime.bigint();for(let i=0;i<3000;i++){const dir=(i/300|0)%2?1:-1;travel.update(1/60,p,v,{x:0,z:dir,sprint:false},'walk');}return Number(process.hrtime.bigint()-t)/3000/1000;};
