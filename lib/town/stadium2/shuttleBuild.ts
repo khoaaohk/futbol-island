@@ -122,10 +122,14 @@ function build(t:ShuttleTools):ShuttleStats{
   soup(C.platformSide,z).box(c[0],y0+P.y/2-.04,c[2],tx,tz,P.len/2,P.depth/2,P.y/2+.04);
   {const a=off(stp.s0,-P.v0-.02,P.y+.004),b=off(stp.s1,-P.v0-.02,P.y+.004),cc=off(stp.s1,-P.v0-.42,P.y+.004),d=off(stp.s0,-P.v0-.42,P.y+.004);soup(C.edge,z).quad(a,b,cc,d,[c[0],y0-1,c[2]]);
    const e=off(stp.s0,-P.v0-.42,P.y+.002),f=off(stp.s1,-P.v0-.42,P.y+.002),h=off(stp.s1,-P.v0-P.depth,P.y+.002),i=off(stp.s0,-P.v0-P.depth,P.y+.002);soup(C.platform,z).quad(e,f,h,i,[c[0],y0-1,c[2]]);}
-  for(const [se,dir] of [[stp.s0,-1],[stp.s1,1]] as const){const RL=3.2,a=off(se,-P.v0,P.y),b=off(se,-P.v0-P.depth,P.y),cc=off(se+dir*RL,-P.v0-P.depth,0),d=off(se+dir*RL,-P.v0,0);
-   soup(C.platform,z).quad(a,b,cc,d,[c[0],y0-2,c[2]]);soup(C.platformSide,z).quad(off(se,-P.v0-P.depth,P.y),off(se,-P.v0-P.depth,0),cc,cc,[c[0],y0,c[2]]);
-   // the ramp as two half-height walk steps (walk surfaces are flat boxes)
-   for(const [k,h] of [[.25,P.y*.66],[.6,P.y*.33]] as const){const q=off(se+dir*RL*k,vC,0);surface(q[0],q[2],P.depth+Math.abs(tx)*RL*.35,Math.abs(tz)*RL*.35+.6,g(q[0],q[2])+h);}}
+  /* round3-finish (RIDES-QA T2a: the Sands pad's end read as a kerb): the deck's top is the CENTRE's ground + P.y, but the ramp was drawn
+     to the END's ground + P.y (on a slope a step of up to 0.25 m) and walked as two steps up to it (then 0.33 m onto the deck): now the
+     ramp runs from the deck's own top, flush, to the ground, and walks as three even steps (each <= a third of the rise) */
+  const flush=(s:number,v:number)=>{const r=off(s,v,0);r[1]=top;return r;};
+  for(const [se,dir] of [[stp.s0,-1],[stp.s1,1]] as const){const RL=3.2,a=flush(se,-P.v0),b=flush(se,-P.v0-P.depth),cc=off(se+dir*RL,-P.v0-P.depth,0),d=off(se+dir*RL,-P.v0,0);
+   soup(C.platform,z).quad(a,b,cc,d,[c[0],y0-2,c[2]]);soup(C.platformSide,z).quad(b,off(se,-P.v0-P.depth,0),cc,cc,[c[0],y0,c[2]]);
+   // the ramp as three walk steps (walk surfaces are flat boxes), each a third of the ramp's length
+   for(const k of [1/6,.5,5/6]){const q=off(se+dir*RL*k,vC,0),gq=q[1];surface(q[0],q[2],P.depth+Math.abs(tx)*RL/3,Math.abs(tz)*RL/3+Math.abs(tx)*P.depth,gq+(top-gq)*(1-k));}}
   // walk surface: the whole deck (axis-aligned: the line is within 3 deg of north along every platform)
   surface(c[0],c[2],P.depth+Math.abs(tx)*P.len,P.len*Math.abs(tz)+P.depth*Math.abs(tx),top);
   // shelter at the back (west) edge, 4.4 m long, middle of the platform: 2 posts, a back pane, a roof
@@ -135,7 +139,9 @@ function build(t:ShuttleTools):ShuttleStats{
    const bs=off(sm+u0,back+.45,0),bk=off(sm+u0,back+.2,0),bb=soup(C.bench,z);bb.box(bs[0],top+.45,bs[2],tx,tz,.8,.2,.035);bb.box(bk[0],top+.72,bk[2],tx,tz,.8,.03,.16);
    {const q=off(sm+u0,back+.4,0);soup(C.cap,z).box(q[0],top+.21,q[2],tx,tz,.6,.04,.21);}/* one iron frame under the seat */collideO(bs[0],bs[2],tx,tz,.85,.3,'bench');}
   // park lamp at the north end of the platform's back edge
-  {const q=off(stp.s0+1.2,-P.v0-P.depth+.35,0);let head=top;prop('lamp',()=>{head=lampPost(put,q[0],q[2],top,'park');});collide({x:q[0],z:q[2],w:.42,d:.42},'lamp');
+  /* round3-finish (RIDES-QA T2a: the walk from the Kick-about Sands halt stalled at (-104.1,-184.5)): at Sands the link from the halt lands
+     on THIS end of the pad, straight into the lamp; that stop's lamp stands at the pad's south end (past the board's legs) instead */
+  {const q=off(stp.id==='sands'?stp.s1-.35:stp.s0+1.2,-P.v0-P.depth+.35,0);let head=top;prop('lamp',()=>{head=lampPost(put,q[0],q[2],top,'park');});collide({x:q[0],z:q[2],w:.42,d:.42},'lamp');
    /* night-n3: its pool + head halo (NIGHT-SPEC N3.2: a pool under every stadium-land lamp; the island's one glow-spot draw, Night only) */glowSpot(q[0],head,q[2],top+.03,LAMP_POOL.r,LAMP_POOL.halo);glowSpot(q[0],head,q[2],top+.03,LAMP_POOL.core,0)/* night-merge: stacked core */;}
   // name board on two legs at the platform's south part, facing EAST (the track, the footpath, the tram's windows)
   {const u=4.3,bw=3.5,bh=.82,yb=top+2.05,q=off(sm+u,-P.v0-P.depth+.3,0),o=soup(C.board,z);o.box(q[0],yb,q[2],tx,tz,bw/2,.04,bh/2);

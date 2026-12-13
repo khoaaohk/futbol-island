@@ -26,7 +26,7 @@ for(const [look,names,comic] of [['classic',CLASSIC,false],['comic',COMIC,true]]
  assert.equal(issues.length,0,`${look} / ${view} (k ${k}): ${issues.join("; ")}`);if(process.env.MAP_DEBUG)console.log(look,view,"k",k,"hidden:",L.labels.filter(l=>l.hidden).map(l=>l.id).join(" ")||"none","moved pins:",L.pins.filter(p=>Math.hypot(p.x-p.ox,p.z-p.oz)>1).length+"/"+L.pins.length,"left out:",L.pins.filter(p=>p.hidden).length);
  const shown=L.labels.filter(l=>!l.hidden);
  for(const id of ['square','coaches','cay','museum','shop','stadium','venue-7v7','venue-9v9','venue-11v11','venue-futsal','summit-pitch'])assert(shown.some(l=>l.id===id),`${look} / ${view}: ${id} keeps its label`);
- if(k<=1.2)for(const id of ['summit','market','cafe','north-beach','west-beach','park','jetty','beach-soccer'])assert(shown.some(l=>l.id===id),`${look} / ${view}: major place ${id} is labelled`);
+ if(k<=1.2)for(const id of ['summit','market','cafe','north-beach','west-beach','park','jetty','beach-soccer'])assert(shown.some(l=>l.id===id||S2LAND&&id==='north-beach'&&l.id==='station-sands'/* round3-finish: with the switch on the beach's name IS the Kick-about Sands halt's chip (a tap target) */),`${look} / ${view}: major place ${id} is labelled`);
  for(const l of shown)assert(l.fs*M.mapFrameScale(w,h,fit)>=8.9,`${look} / ${view}: ${l.id} is ${(l.fs*M.mapFrameScale(w,h,fit)).toFixed(1)} px, too small to read`);
  const gone=L.pins.filter(p=>p.hidden).length;if(k<=1.5)assert.equal(gone,0,`${look} / ${view}: every mark is drawn`);else assert(gone<=L.pins.length*.25,`${look} / ${view}: ${gone} of ${L.pins.length} marks left out, too many`);
  for(const p of L.pins)assert(p.hidden||Math.hypot(p.x-p.ox,p.z-p.oz)<70,`${look} / ${view}: ${p.kind}:${p.id} stays near its place`);

@@ -105,5 +105,14 @@ ok('round3-R2 screen backs: the MLS GO art (transparent ground: no box) on both 
   assert.ok(n.dot(m.clone().sub(pitch))>0,'faces away from the pitch, reads left to right from behind');
   assert.ok(Math.min(a.y,b.y)>=B+P.outer.top+6-1e-6,'foot '+(a.y-B-P.outer.top).toFixed(2));assert.ok(c.y<=Q.SCREEN.y+Q.SCREEN.h/2,'under the screen top');}
  if(!PT.S2_SCREEN_BACK_ATLAS&&!/s2PitchLogoAndBacks\(/.test(fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8')))console.log('     PENDING (merge): mount.ts does not call pitchLogo.ts s2PitchLogoAndBacks yet (ROUND3-R2.md)');});
+ok('round3-finish: on the PRE-BUILT path (baked centre mesh carries the old userData s2Backs:true) both backs get their logo mesh, 8 cm outside the frame back, once',()=>{
+ const LG=load('lib/town/stadium2/pitchLogo.ts'),root=new T.Group(),mat=new T.MeshLambertMaterial(),logo=new T.Mesh(new T.PlaneGeometry(1,1),mat);
+ logo.name='stadium-pitch-logo';logo.userData.s2Backs=true;logo.userData.s2BackMesh=true;root.add(logo);mat.map=new T.Texture();
+ const r=LG.s2PitchLogoAndBacks(T,root);assert.notEqual(r,'done before',r);
+ const bm=root.children.filter(o=>o.name==='stadium2-screen-back-logos');assert.equal(bm.length,1,'one backs mesh');const pa=bm[0].geometry.getAttribute('position');assert.equal(pa.count,12,'2 backs x 2 tris');
+ const zs=new Set();for(let i=0;i<pa.count;i++){const d=Math.abs(pa.getZ(i)-C.z);assert.ok(d>=83.25+.05-1e-6,'outside the back face by '+(d-83.25).toFixed(3));zs.add(Math.sign(pa.getZ(i)-C.z));}
+ assert.equal(zs.size,2,'north AND south back');assert.equal(bm[0].visible,true);assert.equal(LG.s2PitchLogoAndBacks(T,root),'done before');assert.equal(root.children.filter(o=>o.name==='stadium2-screen-back-logos').length,1);
+ const root2=new T.Group(),m2=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshLambertMaterial());m2.name='stadium-pitch-logo';root2.add(m2);LG.s2PitchLogoAndBacks(T,root2);
+ assert.equal(root2.children.filter(o=>o.name==='stadium2-screen-back-logos').length,1,'fallback path (no picture yet): the mesh is there, shown when the picture lands');});
 console.log(`stadium2-screens: ${n} ok`);
 })().catch(e=>{console.error(e);process.exit(1);});

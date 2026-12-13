@@ -290,7 +290,10 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    // the HALL STAIR (B2 / B3 / B5): the far wall (d = d1, facing the pitch) and the landing's end wall (a = a1, facing the climber)
    if(!F.stairs)continue;const S=F.stair,dW=S.d1-.03,nW=neg(dH),line=(a:number)=>M*Math.max(0,Math.min(1,(a-S.t0)/(S.t1-S.t0)));
    for(const [b,c,col] of [[0,1,K.ink],[1,1.1,K.cream]] as [number,number,string][]){
-    SQ(s,[[dW,S.a0,b],[dW,S.t0,b],[dW,S.t0,c],[dW,S.a0,c]],nW,col);SQ(s,[[dW,S.t0,b],[dW,S.t1,M+b],[dW,S.t1,M+c],[dW,S.t0,c]],nW,col);SQ(s,[[dW,S.t1,M+b],[dW,S.a1,M+b],[dW,S.a1,M+c],[dW,S.t1,M+c]],nW,col);}
+    /* round3-finish (owner picture 1 (iv): "the diagonal band + the jumping skirting" on the flat wall beside the stair): bands stay
+       HORIZONTAL on a flat wall at one height: the skirting runs level along the hall floor and ends square where the flight's line
+       meets its top (1.1 m), and runs level again along the landing; nothing climbs the wall with the flight */
+    const aT=S.t0+(S.t1-S.t0)*Math.min(1,1.1/M);SQ(s,[[dW,S.a0,b],[dW,aT,b],[dW,aT,c],[dW,S.a0,c]],nW,col);SQ(s,[[dW,S.t1,M+b],[dW,S.a1,M+b],[dW,S.a1,M+c],[dW,S.t1,M+c]],nW,col);}
    SQ(s,[[dW,S.a0,P.upper.soffit-.4],[dW,S.a1,P.upper.soffit-.4],[dW,S.a1,P.upper.soffit-.03],[dW,S.a0,P.upper.soffit-.03]],nW,pq);
    for(let a=S.t0+2;a<S.a1-.5;a+=4){const y0=line(a)+1.1,y1=P.outer.top-.9;SQ(s,[[dW+.005,a-JW,y0],[dW+.005,a+JW,y0],[dW+.005,a+JW,y1],[dW+.005,a-JW,y1]],nW,S2C.wall,.64);}
    /* a mural over the upper half of the flight (B5: "one blank cream slab, about 10 m by 8 m"): quarter frame, white ground, the MLS GO mark */

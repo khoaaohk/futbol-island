@@ -166,6 +166,11 @@ type MapSpec={id:string;text:string;style:string;tier:number;fs:number;at:{x:num
 export function s2MapSpecs(L:typeof import('./stadium2/shuttleFirst'),list:MapSpec[],pins:readonly {id:string;name:string;x:number;z:number;nx:number;nz:number}[],plaza:{maxX:number},road:{minX:number;maxX:number}){
  const by=(id:string)=>list.find(l=>l.id===id),wb=by('west-beach'),pl=by('plaza'),st0=list.findIndex(l=>l.id.startsWith('station-')),pi=list.indexOf(pl!);
  if(wb)wb.at={x:wb.at.x-90.5,z:-30};
+ /* round3-finish (RIDES-QA T2e: tapping KICK-ABOUT SANDS on the map travelled nowhere): the North Beach's sand label says the same name as
+    the Island Line's Kick-about Sands halt, so the halt got no chip (mapLayout: one label a place) and the name was plain text. With the
+    switch on that ONE label is the halt's station chip (a tap target, like LILY POND / NORTH): the beach keeps its name, now as a pill. */
+ {const sp=pins.find(s=>s.id==='sands'),k=sp?list.findIndex(l=>l.style==='sand'&&l.text.toUpperCase()===sp.name.toUpperCase()):-1;
+  if(sp&&k>=0&&!list.some(l=>l.id==='station-sands'))list[k]={id:'station-sands',text:sp.name.toUpperCase(),style:'station',tier:0,fs:10,at:sp,anchor:sp,first:[sp.nx*15,sp.nz*15],glyph:!!list.find(l=>l.id.startsWith('station-'))?.glyph};}
  const taken=new Set(list.slice(0,st0<0?pi:st0).map(l=>l.text.toUpperCase()));
  const w=pins.find(s=>s.id==='west');let end=pi;
  if(w&&!taken.has('WEST')){const e:MapSpec={id:'station-west',text:'WEST',style:'station',tier:0,fs:10,at:w,anchor:w,first:[-w.nx*20,-w.nz*20],glyph:!!list.find(l=>l.id.startsWith('station-'))?.glyph};

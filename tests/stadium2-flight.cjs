@@ -143,13 +143,24 @@ console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear
   let y0=NaN,lo=Infinity,hi=-Infinity;for(let t=0;t<1;t+=DT){v*=Math.exp(-DT*6);px-=ux*v*DT;pz-=uz*v*DT;const hp=h;h=step(lift,px,pz,-ux*v,-uz*v,h);if(v<4){if(!(y0===y0))y0=hp;lo=Math.min(lo,h);hi=Math.max(hi,h);}}/* the stick released: the flight eases to a stop; y0 = the feet as it comes to a hover (< 4 m/s) */
   for(let t=0;t<5;t+=DT){h=step(lift,px,pz,0,0,h);lo=Math.min(lo,h);hi=Math.max(hi,h);}
   HOV.push([id,+y0.toFixed(2),+h.toFixed(2)]);if(process.env.DBG)console.log('HOVER',id,y0.toFixed(2),'->',h.toFixed(2),'min',lo.toFixed(2),'max',hi.toFixed(2),'need',SI.summitCruiseHeight(px,pz,CRUISE).toFixed(2));
-  const up=Math.max(y0,SI.summitCruiseHeight(px,pz,CRUISE))+.05;ok(h>=y0-.05&&h<=up&&lo>=y0-.8&&hi<=up+.6/* the vertical easing it carried into the stop settles out (< 0.8 m) */&&!inside(px,h,pz,R,H),'hover '+id+': feet '+y0.toFixed(2)+' -> '+h.toFixed(2)+' after 5 s (min '+lo.toFixed(2)+', max '+hi.toFixed(2)+')');hn++;return {y0,h,x:px,z:pz,lift};};
+  const up=Math.max(y0,SI.summitCruiseHeight(px,pz,CRUISE))+.05;ok(h>=y0-.05&&h<=up+.25/* round3-finish: the latch keeps 0.08 s of the climb it carried (<= 0.3 m, the owner's rule) */&&lo>=y0-.8&&hi<=up+.6/* the vertical easing it carried into the stop settles out (< 0.8 m) */&&!inside(px,h,pz,R,H),'hover '+id+': feet '+y0.toFixed(2)+' -> '+h.toFixed(2)+' after 5 s (min '+lo.toFixed(2)+', max '+hi.toFixed(2)+')');hn++;return {y0,h,x:px,z:pz,lift};};
  const rim=[];for(const s of P2.sides){const D=L.sideDepths(s),a=s.id==='south'?30:s.id==='north'?-30/* night-n4: the north rim carries a screen too (mirror of the south spot) */:20,p=L.s2World(s,(D.outerStart+s.wall)/2,a,0);rim.push(['rim '+s.id,p.x,p.z]);}
  for(const q of L.s2Corners()){const o=L.cornerDeltas().outerStart,u=(o+L.cornerWallU(q))/2,[dE,dN]=L.cornerDU(q,u),p=L.cornerXZ(q,.5,dE,dN);rim.push(['rim corner '+q.id,p.x,p.z]);}
  const rows=[['mid row east',C.x+(F.ew.upperFront+F.ew.outerStart)/2,C.z+20],['pitch centre',C.x,C.z],['pitch side',C.x+F.ew.inner-4,C.z+10]];
  {const g=load(town('stadium2/globe/placement')).globePlace();rows.push(['by the globe',g.x+g.r+6,g.z]);}
  const res=[...rim,...rows].map(([id,x,z])=>[id,hover(id,x,z)]);
  ok(res.slice(0,8).every(([,r])=>r.h>=rimY+3),'hovering over the rim the feet stay >= 3 m over it');
+ /* round3-finish (owner: "it should keep the same flying height"; RIDES-QA TEST 3b): the height from the INSTANT the stick is released,
+    every 0.5 s for 5 s: |dh| <= 0.3 m at 8 spots unless a solid's floor (s2HoverFloor) forces a raise */
+ {const banks=L.s2RoofMasts(),bk=id=>{const m=banks.find(q=>q.id===id)||banks[0];return [(m.x+m.hx)/2,(m.z+m.hz)/2];},TBL=[];
+  const spots8=[['rim E',...rim.find(r=>r[0]==='rim east').slice(1)],['corner NE',...rim.find(r=>/corner ne/i.test(r[0])).slice(1)],['bank E-n11',...bk('bank-east-n11')],['bank E-s11',...bk('bank-east-s11')],['bank W-n11',...bk('bank-west-n11')],['screen N',C.x,C.z-F.screen.z],['screen S',C.x,C.z+F.screen.z],['pitch centre',C.x,C.z]];
+  for(const [id,x,z] of spots8){const dx=x-C.x+(x===C.x&&z===C.z?1:0)+(id==='screen N'||id==='screen S'?1e-3:0),dz=z-C.z,dl=Math.hypot(dx,dz),ux=dx/dl,uz=dz/dl,lift=SI.createSummitFlightLift();let px=x+ux*150,pz=z+uz*150,h=CRUISE,v=20;
+   while(Math.hypot(px-x,pz-z)>v*DT*1.01+.17){px-=ux*v*DT;pz-=uz*v*DT;h=step(lift,px,pz,-ux*v,-uz*v,h);}
+   const y0=h,row=[];let t=0,next=.5,worst=0,floor=-Infinity;while(t<5+1e-9){v*=Math.exp(-DT*6);if(v<.01)v=0;px-=ux*v*DT;pz-=uz*v*DT;h=step(lift,px,pz,-ux*v,-uz*v,h);t+=DT;floor=Math.max(floor,S2F.s2HoverFloor(px,pz));
+    if(t>=next-1e-9){row.push(+h.toFixed(2));worst=Math.max(worst,Math.abs(h-y0));next+=.5;}}
+   const forced=floor>y0;TBL.push([id,+y0.toFixed(2),row,+worst.toFixed(2),forced?'raised by a solid':'']);
+   ok(forced?h>=floor-.05&&Math.min(...row)>=y0-.3:worst<=.3,'latch '+id+': from the release '+y0.toFixed(2)+' every 0.5 s '+JSON.stringify(row)+' (worst '+worst.toFixed(2)+' m)');hn++;}
+  console.log('HOVER-TABLE '+JSON.stringify(TBL));}
  /* the rim edge at walking pace (2 m/s), outward over the wall and back in, from a hover at the rim's middle: no step down */
  for(const [id,x,z] of rim.slice(0,4)){const r=res.find(q=>q[0]===id)[1],dx=x-C.x,dz=z-C.z,ax=Math.abs(dx)>Math.abs(dz),ux=ax?Math.sign(dx):0,uz=ax?0:Math.sign(dz);
   let px=r.x,pz=r.z,h=r.h,worst=0;const wall=ax?F.ew.wall:F.ns.wall;
