@@ -153,7 +153,7 @@ function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/3
   assert.ok(HOLD||f<30*120,label+' leg '+i+': never arrived ('+p.x.toFixed(1)+','+p.z.toFixed(1)+')');
   if(l.h!==undefined&&!HOLD)assert.ok(Math.abs(travel.state.height-B-l.h)<.06,label+' leg '+i+': floor '+(travel.state.height-B).toFixed(2)+', expected '+l.h);}
  if(process.env.S2I_PSDUMP)fs.appendFileSync(process.env.S2I_PSDUMP,PS.map(q=>JSON.stringify({label,...q,pitch:+q.pitch.toFixed(1),yaw:+q.yaw.toFixed(0),ch:+q.ch.toFixed(2),cd:+q.cd.toFixed(2),x:+q.x.toFixed(2),z:+q.z.toFixed(2),h:+q.h.toFixed(2),c:q.c.map(v=>+v.toFixed(2))})).join('\n')+'\n');
- return {knownHid,maxJerk,frames,kinds,inside,maxHid,maxJump,jumps,outFrame,wrongArrow,arrowS,reversals,maxTurn,trace,keyChanges,keySeq,stairDev,stairN,...frameStats(PS)};}
+ return {PS,knownHid,maxJerk,frames,kinds,inside,maxHid,maxJump,jumps,outFrame,wrongArrow,arrowS,reversals,maxTurn,trace,keyChanges,keySeq,stairDev,stairN,...frameStats(PS)};}
 /** polish2-P4: min pitch (all frames / held-key frames), the largest pitch and yaw change within 0.5 s, the camera's height over the walker
  *  (the inside views only, and on a stair's run only), frames with the camera in the bowl's outer wall from outside */
 function frameStats(PS){let sw=0,ysw=0;for(let i=0;i<PS.length;i++)for(let j=i+1;j<PS.length&&j-i<=15;j++){if(PS[j].leg!==PS[i].leg&&PS[i].hold!==PS[j].hold)break;sw=Math.max(sw,Math.abs(PS[j].pitch-PS[i].pitch));let dy=Math.abs(PS[j].yaw-PS[i].yaw);if(dy>180)dy=360-dy;ysw=Math.max(ysw,dy);}
@@ -198,6 +198,12 @@ var LANDINGS;LANDINGS={'stair-vom':4,'stair-lower':4,'stair-upper':4,'stair-rim'
  const W=load(path.join(base,'lib/town/stadium2/perimeterWalk.ts')).s2WallLoop(),n=W.pts.length,wp=[];for(let i=0;i<n;i++){const a=W.pts[i],b=W.pts[(i+1)%n],l=Math.hypot(b.x-a.x,b.z-a.z),m=Math.max(1,Math.round(l/15));for(let k=0;k<m;k++){const t=(k+.5)/m;wp.push({x:a.x+(b.x-a.x)*t+W.nrm[i].x*2.85,z:a.z+(b.z-a.z)*t+W.nrm[i].z*2.85});}}
  ROUTES.wallwalk=[wp[0],[...wp.slice(1),wp[0]]];
  const f=L.s2Footprint();ROUTES['wall-grass']=[{x:f.minX+60,z:f.minZ-2.85},[{x:f.minX+80,z:f.minZ-2.85},{x:f.minX+90,z:f.minZ-16},{x:f.minX+70,z:f.minZ-16},{x:f.minX+60,z:f.minZ-2.85},{x:f.minX+40,z:f.minZ-2.85},{x:f.minX-2.85,z:f.minZ+30},{x:f.minX-12,z:f.minZ+40},{x:f.minX-2.85,z:f.minZ+60}]];}
+/* round3-R4 (audit #7, D-10): the audit's browser stair walks (round3/stairs.cjs) on the joined world: the vomitory and the ground (hall)
+   stair, up and down, starting where that script starts (the down walks from a standing start at the top) */
+{const v1=L.deckFrame(E).voms[1],vx=at('east',(v1.d0+v1.d1)/2,0).x,za=a=>at('east',55,a).z,hs=L.deckFrame(E).stair,hx=at('east',(hs.d0+hs.d1)/2,0).x,ha=a=>at('east',(hs.d0+hs.d1)/2,a).z;
+ const vFoot={x:vx,z:za(v1.af-v1.dir*.2)},vTop={x:vx,z:za(v1.at-v1.dir*.06)},vLand={...at('east',(v1.d0+v1.d1)/2-1.6,(v1.at+v1.ae)/2),h:eF.aisleH},vStart={x:vx,z:za(v1.af-v1.dir*2.5),h:eF.mid};
+ ROUTES['r4-vom-up']=[vStart,[vFoot,vTop,vLand]];ROUTES['r4-vom-down']=[vLand,[vTop,vFoot,{...vStart}]];
+ const hFoot={x:hx,z:ha(hs.a0+.5)},hTop={x:hx,z:ha(hs.t1+1.5),h:eF.mid};ROUTES['r4-hall-up']=[{x:hx,z:ha(hs.a0-2.7),h:0},[hFoot,hTop]];ROUTES['r4-hall-down']=[hTop,[hFoot]];}
 const P4CHK={
  /* held legs at the TOP (3, 5, 6 / 3, 5, 6): pitch >= -40, the camera never within 2 m over the walker; at the hall stair's foot (8, 9: inside the shaft's 4.5 m width, its side is the ring's outer wall)
     >= -46.5; KNOWN: a vomitory turned round mid-run (leg 8) has no room beside the walker in its 3 m trench: it passes over the head (~0.2 s) */
@@ -205,6 +211,13 @@ const P4CHK={
  /* the vomitory's top: the camera stays in its 3 m trench, low behind the walker (build 1 stepped it out over the rows: close-up steps,
     no player): the camera end's half-turn passes close (~0.2 s, >= -55 deg); held after 1.2 s: >= -40 */
  'turn-vom':r=>{console.log('     held legs pitch '+JSON.stringify(r.legPitch)+' after 1.2 s '+JSON.stringify(r.legSettled)+' nearest '+JSON.stringify(r.legCd));for(const l of [3,5,6]){assert.ok(r.legPitch[l]>=-55,'top, leg '+l+': pitch '+r.legPitch[l]);assert.ok(r.legSettled[l]>=-40.5,'top, leg '+l+' after 1.2 s: pitch '+r.legSettled[l]);}assert.ok(r.legPitch[8]>=-60,'mid-run reversal: pitch '+r.legPitch[8]);},
+/* round3-R4: on the stair (the stair camera fully in): the camera >= 2.4 m over the walker (0.1 m spring slack), its view turning <= 16 deg
+    per 65 ms (2 frames), and looking down 12..40 deg on the run */
+ ...Object.fromEntries(['r4-vom-up','r4-vom-down','r4-hall-up','r4-hall-down'].map(k=>[k,r=>{const Q=r.PS.filter(q=>q.kind===4&&q.w>=.99);let ys=0,yh=0,pl=0,ph=-90,hm=99,in0=-99;
+  for(let i=0;i<r.PS.length;i++){const q=r.PS[i];if(q.kind===4&&(i===0||r.PS[i-1].kind!==4))in0=i;if(q.kind!==4||q.w<.99)continue;hm=Math.min(hm,q.ch);if(i>=2&&r.PS[i-2].kind===4){let d=Math.abs(q.yaw-r.PS[i-2].yaw);if(d>180)d=360-d;if(i-in0<12&&in0>0)yh=Math.max(yh,d);else ys=Math.max(ys,d);}
+   if(q.core){pl=Math.min(pl,q.pitch);ph=Math.max(ph,q.pitch);}}
+  console.log('     R4 stair frames '+Q.length+': camera over the walker min '+hm.toFixed(2)+' m, view yaw step max '+ys.toFixed(1)+' deg / 65 ms (the first 0.4 s after a walk-in hand-over '+yh.toFixed(1)+'), pitch on the run '+pl.toFixed(1)+'..'+ph.toFixed(1));
+  assert.ok(Q.length>20,'stair frames '+Q.length);assert.ok(hm>=2.3,'camera '+hm.toFixed(2)+' m over the walker');assert.ok(yh<=24,'hand-over yaw step '+yh.toFixed(1));assert.ok(ys<=16.5,'view yaw step '+ys.toFixed(1)+' deg / 65 ms');assert.ok(pl===0&&ph===-90||pl>=-40.5&&ph<=-11.5,'pitch on the run '+pl.toFixed(1)+'..'+ph.toFixed(1));}])),
  wallwalk:r=>{assert.equal(r.wallIn,0,'camera in the outer wall on '+r.wallIn+' frames');assert.ok((r.kinds.wall??0)>r.frames*.3,'the wall camera: '+JSON.stringify(r.kinds));},
  'wall-grass':r=>{assert.equal(r.wallIn,0,'camera in the outer wall on '+r.wallIn+' frames');assert.ok((r.kinds.wall??0)>r.frames*.5,'the wall camera: '+JSON.stringify(r.kinds));}};
 const results={};
