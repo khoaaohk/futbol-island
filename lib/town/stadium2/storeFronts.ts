@@ -36,6 +36,8 @@ import {STORE_CATALOG,PARTNER_LABEL,storeById,type Store} from './storeCatalog';
 import {drawBoot,drawJersey,createBallSpinner} from './itemArt';
 import {storePanel,storeArt,storeDoor} from './storePanelState';
 import {s2Stores,s2Params} from './layout';
+import {STADIUM_NIGHT} from '../stadiumNight';
+import {shopNightColor} from './nightOutside';
 Object.assign(storeArt,{createBallSpinner,drawBoot,drawJersey});/* the panel reads the art here (storePanelState storeArt) */
 
 export const STORE_FOCUS_KEY='s2store';
@@ -207,7 +209,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   const [ax,az]=at(-h,STORE_FRONT.walk),[bx,bz]=at(h,STORE_FRONT.walk),[wx,wz]=at(-h,1),[vx,vz]=at(h,1);return {m,ax,az,dx:bx-ax,dz:bz-az,wx,wz,wdx:vx-wx,wdz:vz-wz,ay:m.y+2.4,t:0};});
  const lineD2=(sp:typeof spots[number],x:number,z:number)=>{const l2=sp.dx*sp.dx+sp.dz*sp.dz,t=Math.max(0,Math.min(1,((x-sp.ax)*sp.dx+(z-sp.az)*sp.dz)/(l2||1)));sp.t=t;return (x-sp.ax-t*sp.dx)**2+(z-sp.az-t*sp.dz)**2;};
  let jobs:(()=>void)[]|null=null,atlas:HTMLCanvasElement|null=null,tries=0,timer:ReturnType<typeof setTimeout>|0=0,sourceName='',mesh:T.Mesh|null=null,map:T.CanvasTexture|null=null,material:T.Material|null=null,gone=false,raf=0,step=0,fallback=false;
- let stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null,goEl:HTMLButtonElement|null=null;
+ let nightAt=-1,stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null,goEl:HTMLButtonElement|null=null;
  const timings:Record<string,number>={};
  const anchor=new T.Vector3(),R2=STORE_REACH*STORE_REACH;
  const unsub=storePanel.subscribe(()=>{if(storePanel.get())opts.onOpen?.();});
@@ -237,6 +239,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
   counts(){const tris=geo?(geo.index?geo.index.count:geo.attributes.position.count)/3:0;return {fronts:mounts.length,triangles:tris,draws:mesh?1:0,atlas:map?A+'x'+A:null,fallback,tries,material:material?.type??null,source:sourceName,timings:{...timings}};},
   update(c:StoreFrontsUpdate):{key:string;distance:number}|null{
    if(!mesh){return null;}
+   if(STADIUM_NIGHT.value!==nightAt){nightAt=STADIUM_NIGHT.value;const col=(material as T.MeshStandardMaterial|null)?.color;if(col){const [r,g,b]=shopNightColor(nightAt);col.setRGB(r,g,b);}}
    if(opts.extraOn){const on=opts.extraOn();if(on!==extraShown&&geo&&baseIdx>=0){extraShown=on;geo.setDrawRange(0,on?Infinity:baseIdx);}}
    near=null;let best=R2;
    let nt=0;if(c.onFoot&&c.canEnter&&!storePanel.get())for(const s of spots){const d2=lineD2(s,c.x,c.z);if(d2<best){best=d2;near=s;nt=s.t;}}
