@@ -154,8 +154,12 @@ console.log('stadium2-flight: '+n+' ok (clearance over the stands min '+minClear
     every 0.5 s for 5 s: |dh| <= 0.3 m at 8 spots unless a solid's floor (s2HoverFloor) forces a raise */
  {const banks=L.s2RoofMasts(),bk=id=>{const m=banks.find(q=>q.id===id)||banks[0];return [(m.x+m.hx)/2,(m.z+m.hz)/2];},TBL=[];
   const spots8=[['rim E',...rim.find(r=>r[0]==='rim east').slice(1)],['corner NE',...rim.find(r=>/corner ne/i.test(r[0])).slice(1)],['bank E-n11',...bk('bank-east-n11')],['bank E-s11',...bk('bank-east-s11')],['bank W-n11',...bk('bank-west-n11')],['screen N',C.x,C.z-F.screen.z],['screen S',C.x,C.z+F.screen.z],['pitch centre',C.x,C.z]];
-  for(const [id,x,z] of spots8){const dx=x-C.x+(x===C.x&&z===C.z?1:0)+(id==='screen N'||id==='screen S'?1e-3:0),dz=z-C.z,dl=Math.hypot(dx,dz),ux=dx/dl,uz=dz/dl,lift=SI.createSummitFlightLift();let px=x+ux*150,pz=z+uz*150,h=CRUISE,v=20;
+  for(const turning of [false,true])for(const [id0,x,z] of spots8){const id=(turning?'TURNING stop ':'')+id0,dx=x-C.x+(x===C.x&&z===C.z?1:0)+(id0==='screen N'||id0==='screen S'?1e-3:0),dz=z-C.z,dl=Math.hypot(dx,dz);let ux=dx/dl,uz=dz/dl;const lift=SI.createSummitFlightLift();let px=x+ux*150,pz=z+uz*150,h=CRUISE,v=20;
    while(Math.hypot(px-x,pz-z)>v*DT*1.01+.17){px-=ux*v*DT;pz-=uz*v*DT;h=step(lift,px,pz,-ux*v,-uz*v,h);}
+   /* round4-q0 (real input: the drive script let go while still yawing): the last 1.2 s TURNING at 1.6 rad/s with the stick held (the velocity
+      swings round, its size dips as it blends to the new heading), then the release: the velocity brakes along its last direction */
+   if(turning){let hx=-ux,hz=-uz,vx=hx*v,vz=hz*v;for(let t=0;t<1.2;t+=DT){const a=1.6*DT,c=Math.cos(a),s=Math.sin(a),nx=hx*c-hz*s,nz=hx*s+hz*c;hx=nx;hz=nz;const b=1-Math.exp(-DT*6);vx+=(hx*20-vx)*b;vz+=(hz*20-vz)*b;px+=vx*DT;pz+=vz*DT;h=step(lift,px,pz,vx,vz,h);}
+    v=Math.hypot(vx,vz);ux=-vx/v;uz=-vz/v;}
    const y0=h,row=[];let t=0,next=.5,worst=0,floor=-Infinity;while(t<5+1e-9){v*=Math.exp(-DT*6);if(v<.01)v=0;px-=ux*v*DT;pz-=uz*v*DT;h=step(lift,px,pz,-ux*v,-uz*v,h);t+=DT;floor=Math.max(floor,S2F.s2HoverFloor(px,pz));
     if(t>=next-1e-9){row.push(+h.toFixed(2));worst=Math.max(worst,Math.abs(h-y0));next+=.5;}}
    const forced=floor>y0;TBL.push([id,+y0.toFixed(2),row,+worst.toFixed(2),forced?'raised by a solid':'']);
