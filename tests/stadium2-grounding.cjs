@@ -46,9 +46,9 @@ const f3=n=>n.toFixed(3);
   const barks=feetOn.filter(f=>f.tag==='tree'&&f.c==='9d805b');let n=0;const bad=[],zones={};
   for(const t of plan.trees){const pit=pits.find(p=>Math.hypot(p.position.x-t.x,p.position.z-t.z)<.05);if(!pit)continue;n++;const z=zones[t.zone]=zones[t.zone]||{n:0,worst:0};z.n++;
    const g=E.groundLift(t.x,t.z),py=pit.position.y,bark=barks.find(b=>Math.hypot(b.x-t.x,b.z-t.z)<.3);if(!bark){bad.push('no trunk at '+t.x+','+t.z);continue;}
-   const under=py-bark.minY,over=py-g-(t.zone==='forecourt-row'?-.08:-.112);z.worst=Math.max(z.worst,Math.abs(under-.05));
+   const under=py-bark.minY,over=py-g-((t.zone==='forecourt-row'||t.zone==='court'/* ROUND3-R3: paved pits round the court */)?-.05/* ROUND3-R3: the apron with elevation on (pits now 20 mm over it) */:-.112);z.worst=Math.max(z.worst,Math.abs(under-.05));
    if(under<0||under>.12)bad.push(`${t.zone} (${t.x},${t.z}) trunk foot ${f3(-under)} from its pit`);
-   if(t.zone==='forecourt-row'?(over<0||over>.04):(over<.005||over>.03))bad.push(`${t.zone} (${t.x},${t.z}) pit ${f3(over)} over its surface`);
+   if((t.zone==='forecourt-row'||t.zone==='court'/* ROUND3-R3: paved pits round the court */)?(over<.012||over>.03):(over<.005||over>.03))bad.push(`${t.zone} (${t.x},${t.z}) pit ${f3(over)} over its surface`);
    if(Math.hypot(bark.fx-t.x,bark.fz-t.z)>.08)bad.push(`${t.zone} (${t.x},${t.z}) trunk foot off its pit's centre by ${Math.hypot(bark.fx-t.x,bark.fz-t.z).toFixed(2)}`);/* the foot, not the box: a forked crown leans */
    if(LS.s2KeepClear(t.x,t.z,.2*t.s))bad.push('tree in a walk line '+t.x+','+t.z);}
   console.log('     '+n+' trees '+JSON.stringify(zones));assert.ok(n>=30,'trees '+n);assert.deepEqual(bad,[]);assert.ok(LB.TREE_FOOT.pave<LS.LAND_Y.pit&&LB.TREE_FOOT.grass<LS.LAND_Y.grassPit);});

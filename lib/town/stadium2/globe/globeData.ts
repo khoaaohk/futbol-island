@@ -51,6 +51,11 @@ export function cleanSnapshot(x:unknown):GlobeSnapshot|null{const s=x as GlobeSn
 
 /** Numbers for signs: 12,345 with a thin space (U+202F) between groups (kid-readable, no locale surprises). */
 export const fmtStat=(n:number)=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+/** ROUND3-R3 (owner Dec 12: "add a ':' before the numbers ... 'COUNTRIES:36'"): every globe stat reads LABEL, a colon, a THIN space
+ *  (U+2009, about a third of a space: the digits never touch the colon at the pills' small size), then the number (fmtStat's separators).
+ *  The ONE helper for the sphere's pills, the kiosk panels and the info panel: `label` = "LABEL:", `num` = the number or '…', `text` both. */
+export const STAT_GAP='\u2009';
+export const statParts=(label:string,n:number|null|undefined)=>{const num=n==null?'…':fmtStat(n);return {label:label+':',num,text:label+':'+STAT_GAP+num};};
 
 /* ---- polish2-P3 (owner: "what about the effects to show where the players are coming from?") -------------------------------------- */
 /** SAMPLE DATA (made up, NOT players): ~40 plausible places so a local build (the endpoint answers 503 there, the fallback is empty) still

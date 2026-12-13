@@ -51,16 +51,16 @@ const find=(scene,key)=>{let v=null;scene.traverse(o=>{if(v===null&&o.userData&&
 
  await ok('plaza joints over the WHOLE plaza (south half incl.): every open paving point within 3.6 m of a joint line; none in the global tile',()=>{
   const rest=LS.s2PlazaJointsRest(),dress=LS.s2PlazaJoints(),all=[...rest,...dress],G=GP.globePlace(),trails=WP.parkPathLines(),F=L('lib/town/stadium2Land.ts').S2_FORECOURT;
-  assert.ok(rest.length>=20,'rest joints '+rest.length);for(const r of rest)assert.notEqual(LS.landTile((r.x0+r.x1)/2,(r.z0+r.z1)/2),LS.GLOBAL_TILE);
+  assert.equal(rest.length,0,'ROUND3-R3: one grid (the dress), no baked rest joints');
   const d=(x,z,r)=>Math.hypot(Math.max(r.x0-x,0,x-r.x1),Math.max(r.z0-z,0,z-r.z1));const bad=[];let n=0,south=0;
   for(let x=-204;x<=-133;x+=1.5)for(let z=-145;z<=38;z+=1.5){if(!WP.onApron(x,z,-3)||PW.onS2Walk(x,z,1)||Math.hypot(x-G.x,z-G.z)<G.R+2||trails.some(p=>WP.segDistance(x,z,p)<WP.TRAIL_WIDTH/2+2))continue;
    if(x<F.minX&&z>F.minZ&&z<F.maxZ)continue;const CW=LS.FC_WALK;if(x>CW.minX-1&&x<CW.maxX+1&&z>CW.minZ-1&&z<CW.maxZ+1)continue;/* the central walk (its own bands) *//* the shop walk + its setting along the facade (benches, planters, lamps): no grid there today */
-   if(G.kiosks.some(k=>Math.hypot(x-k.x,z-k.z)<3))continue;n++;if(z>0)south++;if(!all.some(r=>d(x,z,r)<3.6))bad.push(x+','+z);}
+   if(G.kiosks.some(k=>Math.hypot(x-k.x,z-k.z)<3))continue;if(LS.inS2Court&&LS.inS2Court(x,z,1))continue;/* ROUND3-R3: the 5-a-side court is its own paint (lines), not jointed paving */n++;if(z>0)south++;if(!all.some(r=>d(x,z,r)<3.6))bad.push(x+','+z);}
   assert.ok(n>2000&&south>500,'samples '+n+' south '+south);assert.ok(bad.length<=n*.01,bad.length+' of '+n+' points far from a joint: '+bad.slice(0,8).join(' '));});
 
  await ok('the border course follows the plaza edge (inside the kerb) outside the global tile, off walks and trails',()=>{
   const plan=LS.s2LandscapePlan();assert.ok(plan.border.length>=8&&land.border===plan.border.length,'border pieces '+plan.border.length+' built '+land.border);let len=0;
-  for(const b of plan.border){const [ax,az]=b.a,[bx,bz]=b.b,cx=(ax+bx)/2,cz=(az+bz)/2;len+=Math.hypot(bx-ax,bz-az);assert.notEqual(LS.landTile(cx,cz),LS.GLOBAL_TILE);assert.ok(WP.onApron(cx,cz,0)&&!WP.onApron(cx,cz,-1.2),'on the edge band '+cx.toFixed(1)+','+cz.toFixed(1));}
+  for(const b of plan.border){const [ax,az]=b.a,[bx,bz]=b.b,cx=(ax+bx)/2,cz=(az+bz)/2;len+=Math.hypot(bx-ax,bz-az);assert.ok(WP.onApron(cx,cz,0)&&!WP.onApron(cx,cz,-1.4)/* ROUND3-R3: continuous along the whole edge (the forecourt tile too: a west pack); 0.82 m in */,'on the edge band '+cx.toFixed(1)+','+cz.toFixed(1));}
   assert.ok(len>150,'border length '+len.toFixed(0));});
 
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-night-outside: all ok');process.exit(failed?1:0);
