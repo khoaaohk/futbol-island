@@ -67,6 +67,10 @@ export const PIT_FRAME_Y=-.01;
 /* ROUND4-Q3 (audit EL-01 / TD-plaza-4: "the court has no visible outline", "plaza lines end in mid-air beside it"): a `border` m course
    round the green (the walk edge's stone, at the edge band's level; the plaza joints end ON its outer line), and the court moved
    (-158,-23 -> -157.5,-25) so no 5 m plaza joint runs within 1.6 m alongside the border (each border edge sits 2.15 m off the grid) */
+/** ROUND4-Q5 (owner Dec 13: "for now remove the field and keep the square how it was"): the 5-a-side court (paint, border, goals, step seats
+ *  + their collider, its six trees in pits, the joints' cuts round it) is OFF: the south plaza is the plain slab + 5 m joint grid it was
+ *  before round 3 (497ab6658). S2_COURT stays defined for when the owner decides; true brings it all back. */
+export const S2_COURT_ON=false;
 export const S2_COURT={x:-157.5,z:-25,w:30,d:18,line:.12,border:.35,circleR:3,circleSides:24,box:{d:6,w:9},goal:{w:5,h:2,depth:1.1},seats:{x0:-177.6,x1:-175.8,z0:-35,z1:-15,rise:.45,row:.9},
  keep:{minX:-178.2,maxX:-141.5,minZ:-35.6,maxZ:-14.4},trees:[[-170,-37],[-158,-37],[-146,-37],[-138.5,-29],[-138.5,-17],[-181.5,-23]] as readonly (readonly [number,number])[]} as const;
 /** Inside the court's keep-clear rect (+ m). */
@@ -133,7 +137,7 @@ export function s2KeepClear(x:number,z:number,r:number):string|null{
  const f=s2Footprint();if(x>f.minX-.5-r&&x<f.maxX+.5+r&&z>f.minZ-.5-r&&z<f.maxZ+.5+r)return 'bowl';
  /* stadium-ground2: nothing stands on the perimeter walk / a gate apron (the walking width) or on a park trail */
  if(onS2Walk(x,z,r+.4))return 'perimeter-walk';
- if(inS2Court(x,z,r))return 'court';/* ROUND3-R3: the 5-a-side court + its step seats */
+ if(S2_COURT_ON&&inS2Court(x,z,r))return 'court';/* ROUND3-R3: the 5-a-side court + its step seats */
  if(STADIUM2)for(const l of (trailLines??=parkPathLines()))if(segDistance(x,z,l)<TRAIL_WIDTH/2+.4+r)return 'trail';
  return null;}
 let trailLines:ReturnType<typeof parkPathLines>|null=null;
@@ -173,7 +177,7 @@ export function s2LandscapePlan():LandscapePlan{
  /* stadium-ground2 (owner: the paved pits read raised): the pits lie in the paving (LAND_Y.pit 12 mm over the apron, under the joint
     level), so every joint line stops at the pit's rim (cut round each forecourt-row pit, + 0.12 m) */
  const rowPits:[number,number][]=[];for(const z of [F.minZ+4,F.maxZ-4])for(let x=F.minX+4;x<=F.maxX-3;x+=8)if(!s2KeepClear(x,z,.6*1.55))rowPits.push([x,z]);
- for(const [x,z] of S2_COURT.trees)if(!s2KeepClear(x,z,.6*1.55))rowPits.push([x,z]);/* ROUND3-R3: the court trees' pits cut the joints too */
+ if(S2_COURT_ON)for(const [x,z] of S2_COURT.trees)if(!s2KeepClear(x,z,.6*1.55))rowPits.push([x,z]);/* ROUND3-R3: the court trees' pits cut the joints too */
  const jointRuns=(c:number,a0:number,a1:number,acrossX:boolean)=>{const cuts:[number,number][]=[];for(const [px,pz] of rowPits){const d=Math.abs((acrossX?px:pz)-c);if(d<PIT_OUT+.07){const m=acrossX?pz:px;cuts.push([m-PIT_OUT,m+PIT_OUT]);}/* ROUND3-R3: square pits */}
   cuts.sort((p,q)=>p[0]-q[0]);const out:[number,number][]=[];let at=a0;for(const [u0,u1] of cuts){if(u0>at)out.push([at,Math.min(u0,a1)]);at=Math.max(at,u1);}if(at<a1)out.push([at,a1]);return out.filter(([u0,u1])=>u1-u0>.05);};
  for(let x=F.minX+5;x<F.maxX-.1;x+=5)for(const [z0,z1] of jointRuns(x,F.minZ,F.maxZ,true))flat(x-.07,x+.07,z0,z1,C.joint,Y.joint,'forecourt-joint');
@@ -187,7 +191,7 @@ export function s2LandscapePlan():LandscapePlan{
  for(const [z0,z1] of [[Sh.minZ,Wk.minZ],[Wk.maxZ,Sh.maxZ]])flat(Sh.maxX-.25,Sh.maxX+.25,z0,z1,C.walkEdge,Y.edge,'shop-walk-edge');// the plaza-side edge (the facade is the other)
  // tree rows along both long edges (x: 8 m rhythm), each in a paved pit
  for(const z of [F.minZ+4,F.maxZ-4])for(let x=F.minX+4;x<=F.maxX-3;x+=8)tree(x,z,1.55/* stadium-ground (owner: the row read tiny on the 60 m forecourt): 1.15 -> 1.55, same kind and triangles */,'forecourt-row');
- for(const [x,z] of S2_COURT.trees)tree(x,z,1.55,'court');/* ROUND3-R3: round the 5-a-side court, the forecourt row's tree + paved pit */
+ if(S2_COURT_ON)for(const [x,z] of S2_COURT.trees)tree(x,z,1.55,'court');/* ROUND3-R3: round the 5-a-side court, the forecourt row's tree + paved pit */
  // the shops' setting (stadium-shape): per bay a bench pair facing the shop window (west) just off the shop walk, a planter between
  // them and one at the bay's far end: all east of the 6 m strip in front of the bay (S2_SHOP_STRIPS) and the walk's edge
  for(const [,wz] of S2_WALKUPS){const far=wz<S2_STADIUM.z?-1:1;
@@ -261,7 +265,7 @@ export function s2PlazaJoints(){if(jointMemo)return jointMemo;const F=S2_FORECOU
  const pits=[...plan.trees.filter(t=>t.zone==='forecourt-row'||t.zone==='court'),...G.frame],O=PIT_OUT,W={...FC_WALK,maxX:S2_INLAY.walkEnd},S=FC_SHOP_WALK;
  /* ROUND4-Q3 (T3: every line ends on an edge): the walks' edge bands are 0.3 / 0.25 m wide: the joints end 0.1 m UNDER them (was 0.3 m
     out: on the band's outer line, or 5 cm short of it) */
- const KB=S2_COURT,bo=KB.border-.1,CB={x0:KB.x-KB.w/2-bo,x1:KB.x+KB.w/2+bo,z0:KB.z-KB.d/2-bo,z1:KB.z+KB.d/2+bo},SE={x0:KB.seats.x0,x1:KB.seats.x1,z0:KB.seats.z0,z1:KB.seats.z1};
+ const KB=S2_COURT,bo=KB.border-.1,NO={x0:0,x1:0,z0:0,z1:0},CB=!S2_COURT_ON?NO:{x0:KB.x-KB.w/2-bo,x1:KB.x+KB.w/2+bo,z0:KB.z-KB.d/2-bo,z1:KB.z+KB.d/2+bo},SE=!S2_COURT_ON?NO:{x0:KB.seats.x0,x1:KB.seats.x1,z0:KB.seats.z0,z1:KB.seats.z1};
  const ok=(x:number,z:number)=>(plazaInner(x,z)||inSquareSlab(x,z))&&!(x>W.minX-.2&&x<W.maxX+.2&&z>W.minZ-.2&&z<W.maxZ+.2)&&!(x>S.minX-.15&&x<S.maxX+.15&&z>S.minZ-.15&&z<S.maxZ+.15)
   &&!(x>CB.x0&&x<CB.x1&&z>CB.z0&&z<CB.z1)&&!(x>SE.x0&&x<SE.x1&&z>SE.z0&&z<SE.z1)/* ROUND4-Q3: they end ON the court's border course (10 cm under its outer line) and on the step seats' faces */
   &&!onS2Inlay(x,z)/* ROUND4-Q5: they end ON the brick's edge (the brick lies under the joints' level: no run-under) */&&!onS2SouthLanding(x,z,-.1)&&pits.every(t=>Math.max(Math.abs(x-t.x),Math.abs(z-t.z))>=O-h-.005)/* a line's edges: it ends ON the frame (and a line grazing the frame is not cut) */&&Math.hypot(x-G.x,z-G.z)>G.R+.4&&G.kiosks.every(k=>Math.hypot(x-k.x,z-k.z)>1.1)/* the kiosk body (1.8 x 0.5) + 10 cm */

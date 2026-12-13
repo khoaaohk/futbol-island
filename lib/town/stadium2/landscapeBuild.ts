@@ -5,7 +5,7 @@
 // region pass hides it with the west, F1 with the island's far chunks. Its counts go to town.userData.s2Landscape (tests).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,onSquareRows,S2_SOUTH_LANDING,onS2SouthLanding,type LTree} from './landscape';
+import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,S2_COURT_ON,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,onSquareRows,S2_SOUTH_LANDING,onS2SouthLanding,type LTree} from './landscape';
 import {S2_WALK,onS2Walk,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT,S2_GATE_TRAILS} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
@@ -213,7 +213,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  // ---- the shops' setting and the entrance: planters (the island's planter: its own collider), bench pairs facing the windows ----
  for(const p of plan.planters){if(!free(p.x,p.z,1.1)){continue;}placed.push([p.x,p.z,1.1]);{const c0=town.children.length;t.planter(p.x,p.z);/* ROUND4-Q3 (T5): the island's planter stands on the datum; the plaza's paving lies 5 cm under it (the pot's foot hung 7.5 cm over the paving) */for(let i=c0;i<town.children.length;i++)town.children[i].position.y+=PLANTER_DROP;}local.push({x:p.x,z:p.z,w:1.6,d:1.6});st.boxes.push({x:p.x,z:p.z,w:1.6,d:1.6,kind:'planter'});st.planters++;}
  for(const b of plan.benches){if(!free(b.x,b.z,1.1)){continue;}placed.push([b.x,b.z,1.2]);t.bench(b.x,b.z,b.face);local.push({x:b.x,z:b.z,w:2,d:1});st.boxes.push({x:b.x,z:b.z,w:2,d:2,kind:'bench'});st.benches++;}
- /* ROUND3-R3: the 5-a-side court's step seats (dress.ts draws them): solid */collide(courtSeatBox(),'court-seats');
+ /* ROUND3-R3: the 5-a-side court's step seats (dress.ts draws them): solid */if(S2_COURT_ON)collide(courtSeatBox(),'court-seats');
  section('planters+benches');
  // ---- lamp posts (the island's park lamp: no real light; its lens glows by the night factor like every other lamp) ----
  for(const l of plan.lamps){if(!free(l.x,l.z,.5)){continue;}placed.push([l.x,l.z,.5]);let head=0;prop('lamp',()=>{head=lampPost(put,l.x,l.z,0,'park');});collide({x:l.x,z:l.z,w:.42,d:.42},'lamp');st.lamps++;

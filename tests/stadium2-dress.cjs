@@ -49,13 +49,16 @@ const SRC=['lib/town/stadium2/dress.ts','lib/town/stadium2/landscape.ts','lib/to
  await ok('switch ON: no added collider on a walk line or in a doorway; the old island\'s colliders untouched',()=>{
   for(const b of st.boxes){if(b.kind==='hedge'||b.kind==='court-seats')continue;/* ROUND3-R3: the court's seats stand in the court's own keep-clear (checked below) */const r=Math.max(b.w,b.d)/2-.15;const k=LS.s2KeepClear(b.x,b.z,Math.max(0,r));assert.equal(k,null,b.kind+' at '+b.x.toFixed(1)+','+b.z.toFixed(1)+': '+k);}
   for(const b of st.boxes){const W=on.L('lib/town/stadium2Land.ts').S2_GATE_WALK;for(const [x,z] of W.path)assert.ok(Math.abs(b.x-x)>b.w/2+W.half||Math.abs(b.z-z)>b.d/2+W.half,'on the station walk');}});
- await ok('ROUND3-R3: the 5-a-side court + its seats clear of every walk (central / shop / perimeter walk, gate walk, arrival, trails, crossings) and the shuttle road; the seats solid; its trees in paved pits',()=>{
-  const K=LS.S2_COURT.keep,bad=[];for(let x=K.minX+.1;x<K.maxX;x+=.5)for(let z=K.minZ+.1;z<K.maxZ;z+=.5){const k=LS.s2KeepClear(x,z,0);if(k!=='court')bad.push(x+','+z+' '+k);}
-  assert.deepEqual(bad.slice(0,5),[]);const sb=st.boxes.filter(b=>b.kind==='court-seats');assert.equal(sb.length,1,'seat collider');const S=LS.S2_COURT.seats;assert.ok(sb[0].w>=S.x1-S.x0-.01&&sb[0].d>=S.z1-S.z0-.01);
-  assert.ok(on.obstacles.some(o=>Math.abs(o.x-sb[0].x)<.01&&Math.abs(o.z-sb[0].z)<.01),'seat collider in the walk data');
-  const ct=plan.trees.filter(t=>t.zone==='court');assert.ok(ct.length>=2&&ct.length<=6,'court trees '+ct.length);for(const t of ct)assert.ok(!LS.inS2Court(t.x,t.z,1.2),'court tree on the court');
-  {const b=LS.S2_COURT.border-.1,C2={x0:LS.S2_COURT.x-LS.S2_COURT.w/2-b,x1:LS.S2_COURT.x+LS.S2_COURT.w/2+b,z0:LS.S2_COURT.z-LS.S2_COURT.d/2-b,z1:LS.S2_COURT.z+LS.S2_COURT.d/2+b},S=LS.S2_COURT.seats;/* ROUND4-Q3: the joints end ON the court's border course (under it, 10 cm) and on the seats' faces */
-   for(const r of LS.s2PlazaJoints()){assert.ok(!(r.x1>C2.x0+.001&&r.x0<C2.x1-.001&&r.z1>C2.z0+.001&&r.z0<C2.z1-.001),'a plaza joint on the court');assert.ok(!(r.x1>S.x0+.001&&r.x0<S.x1-.001&&r.z1>S.z0+.001&&r.z0<S.z1-.001),'a plaza joint under the seats');}}});
+ /* ROUND4-Q5 (owner Dec 13: "for now remove the field"): the court is OFF (LS.S2_COURT_ON false): the old court test (keep-clear, seat
+    collider, court trees, joints cut round it) is REPLACED by this one: nothing of the court is left and the joint grid runs across it */
+ await ok('ROUND4-Q5: the 5-a-side court is gone (no keep-clear, no seat collider, no court trees, no court dress); the plaza joints run continuous across its old rect',()=>{
+  assert.equal(LS.S2_COURT_ON,false);const K=LS.S2_COURT;assert.equal(LS.s2KeepClear(K.x,K.z,0),null,'keep-clear at the old court centre');
+  assert.equal(st.boxes.filter(b=>b.kind==='court-seats').length,0,'seat collider');assert.equal(plan.trees.filter(t=>t.zone==='court').length,0,'court trees');
+  const DR=D,dp=DR.s2Dress().parts.filter(p=>{const x=p.kind==='box'?p.box.x:p.kind==='obox'?p.x:p.pos?p.pos[0]:NaN,z=p.kind==='box'?p.box.z:p.kind==='obox'?p.z:p.pos?p.pos[2]:NaN;return LS.inS2Court(x,z,-.5)&&(p.c===DR.COURT_LINE||p.kind==='box'||p.kind==='obox');});
+  assert.equal(dp.length,0,'court dress pieces '+dp.length);
+  const J=LS.s2PlazaJoints(),x0=K.x-K.w/2,x1=K.x+K.w/2,z0=K.z-K.d/2,z1=K.z+K.d/2;
+  for(let z=-103.5;z<z1;z+=5)if(z>z0&&z<z1)assert.ok(J.some(r=>r.z0<z&&r.z1>z&&r.x0<x0-1&&r.x1>x1+1),'a joint along z '+z+' crosses the old court');
+  for(let x=-190;x<x1;x+=5)if(x>x0&&x<x1)assert.ok(J.some(r=>r.x0<x&&r.x1>x&&r.z0<z0-1&&r.z1>z1+1),'a joint along x '+x+' crosses the old court');});
  await ok('switch ON: every added mesh is out of the shadow pass and painted (joins a paint batch: no new material)',()=>{let bad=0;
   assert.ok(st.meshes>0);const B=SRC[2][1];assert.ok(/m\.castShadow=false;m\.userData\.paintNoShadow=true/.test(B),'the builder marks every piece it made');
   assert.equal(bad,0);});

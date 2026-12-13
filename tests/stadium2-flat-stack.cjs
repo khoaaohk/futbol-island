@@ -46,7 +46,7 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
   for(const r of borderRuns)if(segD(x,z,r)<B.w/2-.01){out.push({y:Y.edge,c:'walkEdge'/* the border is the walk edge's stone */});break;}
   for(const it of grid.get(key(x,z))||[]){const r=it.r;if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1)out.push({y:it.y,c:it.c});}
   for(const t of pave){const ax=Math.abs(x-t.x),az=Math.abs(z-t.z);if(Math.max(ax,az)<O&&Math.max(ax,az)>H){out.push({y:LS.PIT_FRAME_Y,c:'frame'});break;}}
-  if(x>K.x-K.w/2&&x<K.x+K.w/2&&z>K.z-K.d/2&&z<K.z+K.d/2)out.push({y:PJ.y,c:'court'});
+  if(LS.S2_COURT_ON&&x>K.x-K.w/2&&x<K.x+K.w/2&&z>K.z-K.d/2&&z<K.z+K.d/2)out.push({y:PJ.y,c:'court'});
   const inWalk=(x>FW.minX&&x<FW.maxX&&z>FW.minZ&&z<FW.maxZ)||(x>SW.minX&&x<SW.maxX&&z>SW.minZ&&z<SW.maxZ);if(inWalk)out.push({y:Y.walk,c:'walk'});
   if(x>FW.minX&&x<FW.maxX&&(Math.abs(z-FW.minZ)<.3||Math.abs(z-FW.maxZ)<.3))out.push({y:Y.edge,c:'walkEdge'});
   if(x>FW.minX&&x<FW.maxX&&z>FW.minZ+.3&&z<FW.maxZ-.3&&(WJ.lines.some(dz=>Math.abs(z-(FW.minZ+FW.maxZ)/2-dz)<WJ.w/2)))out.push({y:WJ.y,c:'walkEdge'});

@@ -68,7 +68,7 @@ const f3=n=>n.toFixed(3);
    if(ks.size>1)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) straddles ${[...ks].join('/')}`);}
   const K=LS.S2_COURT,parts=DR.s2Dress().parts.filter(p=>(p.kind==='obox'||p.kind==='box')&&LS.inS2Court(p.kind==='box'?p.box.x:p.x,p.kind==='box'?p.box.z:p.z,.5));
   for(const p of parts){const y0=p.kind==='box'?p.box.y0:p.y0,x=p.kind==='box'?p.box.x:p.x,z=p.kind==='box'?p.box.z:p.z;if(y0>4.2+.5)continue;n++;const s=E.groundLift(x,z)+surf.apron;if(y0>s+.03)bad.push(`court piece (${x.toFixed(1)},${z.toFixed(1)}) foot ${(y0-s).toFixed(3)} over the paving`);}
-  console.log(`     ${n} ground objects checked`);assert.ok(n>=20,'objects '+n);assert.ok(bad.length===0,bad.length+': '+JSON.stringify(bad.slice(0,20)));});
+  console.log(`     ${n} ground objects checked`);assert.ok(n>=(LS.S2_COURT_ON?20:12)/* ROUND4-Q5: the court's goals + seats are gone (court off) */,'objects '+n);assert.ok(bad.length===0,bad.length+': '+JSON.stringify(bad.slice(0,20)));});
  await ok('west shore: the switch-on shore field\'s swash strip follows the new coast within 4 m along its whole length; none inland',()=>{
   const {shoreRaster}=require(path.join(base,'scripts/bake-town.cjs')),IS=on.L('lib/graphics/islandShore.ts'),SH=on.L('lib/town/shoreline.ts');
   const r=shoreRaster({load:on.L,scene:on.scene});let field=null;IS.runShoreSync(IS.shoreStepsFromPlanes(r.planes,(f)=>{field=f;}));assert.ok(field&&field.tiles.length,'no field');

@@ -5,7 +5,7 @@
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
-import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY} from './landscape';
+import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,S2_COURT_ON,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 import {S2N,S2N_WARM,type S2Mark} from './night';
 /** = mount.ts S2_GROUND_EPS (a box this close to the datum is built without its bottom; mount.ts imports this file). */
@@ -168,7 +168,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}
  // 13. ROUND3-R3 THE 5-A-SIDE COURT (landscape.ts S2_COURT; audit #5 "the south half is an empty slab"): flat paint on the paving (the joint
  //     level, its lines 12 mm over it), two goals (3 bars each), two rows of step seats behind the west goal (their collider: landscapeBuild)
- {const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
+ if(S2_COURT_ON){const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
   /* ROUND4-Q3 (audit #12, EL-01 / TD-plaza-4: "no visible outline: the lines lie half on the paving in a paving colour"): every line
      wholly INSIDE the green (its outer edge on the green's edge) in the line cream (COURT_LINE), and a BORDER course (K.border m, the walk
      edge's stone, the edge band's level) round the green: the plaza's joints end on its outer line (landscape.ts s2PlazaJoints) */
