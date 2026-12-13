@@ -416,6 +416,10 @@ export function s2Decks(){const K=P.decks,R=K.rail,surfaces:(DeckRect&{height:nu
  for(const m of s2RoofMasts())m.feet.forEach((f,k)=>rails.push({x:f.x,z:f.z,w:.85,d:.85,id:m.id+'-foot'+k,floor:B+P.outer.top-K.rail.below,top:B+P.outer.top+3}));
  {const k=s2SkyboxWalk();canopies.push(...k.canopies);rails.push(...k.rails);}/* stadium-skybox (skybox.ts): the VIP terrace behind the east aisle */
  rails.push(...s2RoofGardenRails());/* ROUND3 R1: the rooftop garden is solid (hedge rows, tree trunks, parasol poles, the two tactics boards) */
+ /* round3-merge (R2 3): the West hall's glazed screen centre panel (entrances.ts WEST_SCREEN: d -1, a -2..2, 2.8 m clear) is solid; its two
+    glass doorways (a +-2..+-4.6) stay open. Same frame as entranceMouths() (gate centre, out / along unit vectors). */
+ {const g=s2Gates().find(q=>q.id==='gate-w');if(g){const l=Math.hypot(g.outX,g.outZ),m=Math.hypot(g.alongX,g.alongZ),ox=g.outX/l,oz=g.outZ/l,ax=g.alongX/m,az=g.alongZ/m,d=-1;
+  rails.push({x:g.x+ox*d,z:g.z+oz*d,w:Math.abs(ox)*.2+Math.abs(ax)*4,d:Math.abs(oz)*.2+Math.abs(az)*4,id:'gate-w-screen-panel',floor:B-.5,top:B+2.8});}}
  return {surfaces,canopies,rails};}
 /** the big screen on the south rim (parts.ts S2_SCREEN: d 83, legs +-7, frame 21.6 m wide): the rim walk goes round it */
 const S2_SCREEN_D=83,S2_SCREEN_HW=14;/* night-merge: the frame +25 % (28 m) */

@@ -272,9 +272,9 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  // Nov 13 2026 (owner: the two posts crossed the back face): the posts stop at the frame's underside and stand inside its 0.5 m
  // depth (radius SCREEN_POST.r < half the depth), so they meet it from below and never pass in front of either face. The back
  // face's picture (card / live feed) is stadiumFeed.ts.
- {const z=S.z+SCREEN.z;box(SCREEN_FRAME.w,SCREEN_FRAME.h,SCREEN_FRAME.depth,'#1d2b33',S.x,SCREEN.y,z);box(SCREEN.w,SCREEN.h,.02,'#2b3f48',S.x,SCREEN.y,z-.26);
+ {const z=S.z+SCREEN.z,own=(o:T.Object3D|undefined,oz:number)=>{if(STADIUM2&&o)o.userData.batchCell=`${Math.floor(S.x/50)}:${Math.floor(oz/50)}`;};/* round3-merge (R3's 3-byte pack): switch on, each screen frame batches in its own 50 m cell, not the bowl's centre cell (its sphere pushed the centre batch past the global pack radius) */own(box(SCREEN_FRAME.w,SCREEN_FRAME.h,SCREEN_FRAME.depth,'#1d2b33',S.x,SCREEN.y,z),z);own(box(SCREEN.w,SCREEN.h,.02,'#2b3f48',S.x,SCREEN.y,z-.26),z);
   for(const sx of [-1,1]){if(paceDue())yield;if(STADIUM2)break;/* S1b: hung from the new roof, no posts */const p=screenPosts()[sx<0?0:1];skip(cylinder(SCREEN_POST.r,p.top-B,STEEL,p.x,(p.top-B)/2,p.z));obstacles.push({x:p.x,z:p.z,w:.6,d:.6});}
-  if(STADIUM2){const zn=S.z-SCREEN.z;box(SCREEN_FRAME.w,SCREEN_FRAME.h,SCREEN_FRAME.depth,'#1d2b33',S.x,SCREEN.y,zn);box(SCREEN.w,SCREEN.h,.02,'#2b3f48',S.x,SCREEN.y,zn+.26);}/* night-n4: the north rim's twin (its inward face looks south at the pitch) */}if(paceDue())yield;
+  if(STADIUM2){const zn=S.z-SCREEN.z;own(box(SCREEN_FRAME.w,SCREEN_FRAME.h,SCREEN_FRAME.depth,'#1d2b33',S.x,SCREEN.y,zn),zn);own(box(SCREEN.w,SCREEN.h,.02,'#2b3f48',S.x,SCREEN.y,zn+.26),zn);}/* night-n4: the north rim's twin (its inward face looks south at the pitch) */}if(paceDue())yield;
 
  mark('keep1');
  // --- Main gate: arch over the east stand's gap, turnstiles either side of an open middle ------------------------------------------

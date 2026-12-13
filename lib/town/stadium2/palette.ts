@@ -82,7 +82,7 @@ export const s2RoleHex=(r:S2Role|S2WalkRole):string=>(S2C as Record<string,strin
  *  hedge = the one hedge green (rooftop planters + the land's hedges); inkRoundel = the ink pre-darkened for the rooftop roundel disc
  *  (matches the band cell's ink plate under the up-face light); plazaJoint = the visible 5 m plaza joint grid; globeShade = the disc
  *  on the water under the floating globe. */
-export const S2C_DRESS={hedge:'#5d8a4f',inkRoundel:'#1f4441',plazaJoint:'#b39d77',globeShade:'#22648f'} as const;
+export const S2C_DRESS={hedge:'#5d8a4f',lawn:'#5f7f52'/* round3 R1: the rooftop lawns (= landscape.ts LAND_C.pitGrass) */,inkRoundel:'#1f4441',plazaJoint:'#b39d77',globeShade:'#22648f'} as const;
 /** round3-R2 (ROUND3-SPEC R2.1, owner decision "bowl contrast"; audit #2: the upper tier read as empty pale concrete): the UPPER TIER's
  *  row tops (the upward faces in the seat colours from S2_UPPER_TIER_FROM m over the terrace to under the roof: the upper deck's rows on
  *  the four sides AND the corners, never the cross aisle, the steps (tread / paving roles) or a riser) are a calm deep green, alternating

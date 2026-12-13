@@ -18,6 +18,8 @@ import {s2NightWeight,S2N} from './night';// N1 night core: the ring is INDOORS 
 import {entranceMouths} from './entrances';
 
 // --- atlas layout (pixels; 1024 x 1024) ----------------------------------------------------------------------------------------
+/** round3-merge (owner rule): one texel of wall art <= 2.5 cm (the 256 px mural cell <= 6.4 m across) */
+export const S2_ART_TEXEL=.025;
 const AW=1024,AH=1024;type Rect=readonly [number,number,number,number];
 export const WORDS=['GATE A','GATE B','GATE C','GATE D','MAIN ENTRANCE','WEST GATE','TO PITCH','UPPER LEVEL','VIP SKYBOX','FOOD & DRINKS','SHOPS','SNACKS & PRIZES','LEARN THE GAME','WALL OF LEGENDS','HOT FOOD','COLD DRINKS','MLS GO STADIUM','EXIT'] as const;
 export type Word=typeof WORDS[number];
@@ -102,7 +104,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   probe({what:'hanging board',y0:Y+y0,y1:Y+6.99,proud:9});
   const put=(list:[number,Rect,number][],o:number)=>{const yy=(y0+y1)/2;for(const [s,r,ww] of list){const hh=ww*r[3]/r[2],L=o>0?s-ww/2:s+ww/2,Rr=o>0?s+ww/2:s-ww/2;
    aquad([c(L,yy-hh/2,o),c(Rr,yy-hh/2,o),c(Rr,yy+hh/2,o),c(L,yy+hh/2,o)],r);}};
-  if(front)put(front,.05);if(back)put(back,-.05);
+  if(front)put(front,.05);else put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],.05);/* round3-merge: a face with no words of its own carries the name */if(back)put(back,-.05);
   /* polish2-P1 (audit B4: "the backs of the hanging signs are plain black rectangles"): a back with nothing on it is ink inside a 0.08 m
      cream border (the design system's sign rule), not a bare board */
   else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.038),c(w/2-e,y0+e,-.038),c(w/2-e,y1-e,-.038),c(-w/2+e,y1-e,-.038)],[-nx,0,-nz],colour);put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.05);}};;
@@ -118,7 +120,11 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
 
  // 2-7. THE ITEMS
   let midStart=-1,midTris=0;const tally=(from:number)=>{midTris+=(pp.length+ap.length-from)/9;};
-  for(const it of [...items,...midItems]){const sg=segFind(it.wall,it.seg),c=it.at,h=it.w/2,q=Qc(it.q);lift=it.mid?P.concourse.top:0;liftOff=it.mid?MID_OFF:0;if(it.mid&&midStart<0)midStart=pp.length+ap.length;
+  /* round3-merge (owner picture 1 (a)): wall art (murals, badges, lessons, legends) lies wholly on its wall face: never across an opening
+     (the hall stair's mouth, a gate, a passage) with .4 m clear; moved along its wall to the nearest free stretch. Kept in S2_ART_FIT. */
+  const ART=['mural','badge','lesson','legends'],fitAt=(sg:CSeg,at:number,h:number)=>{const M2=.4,bad=(c:number)=>c-h<M2||c+h>sg.len-M2||sg.open.some(([o0,o1])=>c+h>o0-M2&&c-h<o1+M2);
+   if(!bad(at))return at;for(let k=1;k<=400;k++)for(const sgn of [1,-1]){const c=at+sgn*k*.25;if(!bad(c))return c;}return at;};
+  for(const it of [...items,...midItems]){const sg=segFind(it.wall,it.seg),c=ART.includes(it.kind)?fitAt(sg,it.at,it.w/2):it.at,h=it.w/2,q=Qc(it.q);lift=it.mid?P.concourse.top:0;liftOff=it.mid?MID_OFF:0;if(it.mid&&midStart<0)midStart=pp.length+ap.length;
   NR=it.kind==='stand'||it.kind==='kiosk'?'counter':undefined;
   if(it.kind==='stand'){const food=it.ref==='food';
    wq(sg,c-h,c+h,.02,3.1,.02,q.light,'stand back');
@@ -133,7 +139,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    wq(sg,c-1.45,c+1.45,3.72,4.32,.03,K.ink,'header');wa(sg,c,2.6,3.78,3.78+2.6*48/256,.05,wordRect(food?'HOT FOOD':'COLD DRINKS'),'header');}
   else if(it.kind==='window'){wq(sg,c-h-.15,c+h+.15,1.75,4.65,.02,K.glassD,'window frame');wq(sg,c-h,c+h,1.9,4.5,.04,K.glass,'glazing',false);
    wq(sg,c-.04,c+.04,1.9,4.5,.05,K.cream,'mullion');wq(sg,c-h,c+h,3.17,3.25,.05,K.cream,'transom');wb(sg,c-h-.2,c+h+.2,1.66,1.76,.02,.2,K.cream,'sill');}
-  else if(it.kind==='mural'){wq(sg,c-h,c+h,.95,6.0,.02,q.paint,'mural frame');wq(sg,c-h+.18,c+h-.18,1.13,5.82,.03,K.white,'mural ground');wa(sg,c,it.w-.5,1.18+.1,1.18+.1+(it.w-.5)*140/256,.05,muralRect(q.logo),'mural');}
+  else if(it.kind==='mural'){wq(sg,c-h,c+h,.95,6.0,.02,q.paint,'mural frame');wq(sg,c-h+.18,c+h-.18,1.13,5.82,.03,K.white,'mural ground');const lw=Math.min(it.w-.5,S2_ART_TEXEL*256),lh=lw*140/256,ly=(1.13+5.82)/2-lh/2;/* round3-merge (picture 1 (b)): <= 2.5 cm a texel (was 8.9 m over 256 px = 3.5 cm, and over the frame's top) */wa(sg,c,lw,ly,ly+lh,.05,muralRect(q.logo),'mural');}
   else if(it.kind==='badge'){wq(sg,c-h,c+h,1.25,4.8,.02,q.paint,'badge');wq(sg,c-h+.12,c+h-.12,2.4,3.9,.03,K.ink,'badge ground');wa(sg,c,it.w-.35,2.5,2.5+(it.w-.35)*140/256,.05,muralRect(q.logo),'badge');}
   else if(it.kind==='lesson'){const k=Math.max(0,LESSON_IDS.indexOf(it.ref!));wq(sg,c-h,c+h,.95,3.3,.02,K.ink,'lesson frame');wa(sg,c,it.w-.3,1.08,1.08+(it.w-.3)*172/256,.04,lessonRect(k),'lesson');
    wq(sg,c-1.35,c+1.35,3.42,3.98,.02,q.paint,'lesson header');wa(sg,c,2.4,3.47,3.47+2.4*48/256,.04,wordRect('LEARN THE GAME'),'lesson header');}
@@ -169,7 +175,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    const dirR=(rt[0]*outV[0]+rt[1]*outV[1])>0?1:-1;/* +d (toward the facade) is the viewer's right? */
    const span=(c:number,w:number,y0:number,y1:number,p:number):[V3,V3,V3,V3]=>{const l=c-dirR*w/2,r=c+dirR*w/2;return [P2(l,y0,p),P2(r,y0,p),P2(r,y1,p),P2(l,y1,p)];};
    const c=(e0+e1)/2,w=e1-e0;quad(span(c,w,1.25,6.55,.02),n,q.paint);quad(span(c,w-.4,1.45,6.35,.03),n,K.white);probe({what:'hall supergraphic',y0:Y+1.25,y1:Y+6.55,proud:.03});
-   const mw=Math.min(w-1.2,7.4);aquad(span(c,mw,2.55,2.55+mw*140/256,.045),muralRect(q.logo));const ww=Math.min(w-1.6,5.6);aquad(span(c,ww,1.6,1.6+ww*48/256,.045),wordRect('MLS GO STADIUM'));}
+   const mw=Math.min(w-1.2,7.4,S2_ART_TEXEL*256);/* round3-merge: the 2.5 cm texel cap */aquad(span(c,mw,2.55,2.55+mw*140/256,.045),muralRect(q.logo));const ww=Math.min(w-1.6,5.6);aquad(span(c,ww,1.6,1.6+ww*48/256,.045),wordRect('MLS GO STADIUM'));}
   // two banners off the other wall (across the hall, both faces + a point), under the light strips' line
   for(const dd of [d0+4.5,d0+9]){const a0=-left*(hw-.35),a1=-left*(hw-1.75),t:V3=[outV[0],0,outV[1]];
    for(const sg2 of [1,-1]){const o=sg2*.012,n:V3=[t[0]*sg2,0,t[2]*sg2];quad([H(dd+o,a0,5.45),H(dd+o,a1,5.45),H(dd+o,a1,6.95),H(dd+o,a0,6.95)],n,q.paint);tri(H(dd+o,a0,5.45),H(dd+o,a1,5.45),H(dd+o,(a0+a1)/2,4.95),n,q.light);}
@@ -215,9 +221,16 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  const T2=concourseTargets(),inner=ins,lapLen=inner.reduce((a,s)=>a+s.len,0);
  const lapAt=(x:number,z:number)=>{let best=1e9,lap=0;for(const s of inner){const u=Math.max(0,Math.min(s.len,(x-s.x0)*s.tx+(z-s.z0)*s.tz)),d=Math.hypot(x-s.x0-s.tx*u,z-s.z0-s.tz*u);if(d<best){best=d;lap=s.lap+u;}}return lap;};
  const tl=T2.map(t=>({...t,lap:lapAt(t.x,t.z)}));
- CONCOURSE_SIGNS.forEach((spec,k)=>{let sg:CSeg,along:number;
+ const sAt=CONCOURSE_SIGNS.map(spec=>{let sg:CSeg,along:number;
   if('side' in spec){sg=inner.find(s=>s.side===spec.side)!;const s=sideById(spec.side),up=spec.side==='east'||spec.side==='north';along=up?spec.a+s.span:s.span-spec.a;}
   else{const q=s2Corners().find(c=>c.id===spec.corner)!,[dE,dN]=cornerDU(q,19),p=cornerXZ(q,spec.t,dE,dN),lap=lapAt(p.x,p.z);sg=inner.find(s=>lap>=s.lap&&lap<=s.lap+s.len)!;along=lap-sg.lap;}
+  return {sg,along,lap:sg.lap+along};});
+ /* round3-merge (owner picture 1 (f): "GATE C / UPPER LEVEL" twice in a row): a face that says exactly what the previous board along the
+    walker's way said (same gate + same amenity ahead, within SIGN_DUP m) is not drawn: one board per junction. Its back keeps its own words. */
+ const SIGN_DUP=40,aheadAt=(lap:number,dir:1|-1,kind:'gate'|'amenity')=>{let best:typeof tl[number]|null=null,bd=1e9;for(const t of tl){if(t.kind!==kind)continue;let d=(t.lap-lap)*dir;if(d<0)d+=lapLen;if(d<3)continue;if(d<bd){bd=d;best=t;}}return best?best.word:'';};
+ const dupFace=(k:number,dir:1|-1)=>{const me=sAt[k],key=aheadAt(me.lap,dir,'gate')+'|'+aheadAt(me.lap,dir,'amenity');
+  for(let j=0;j<sAt.length;j++){if(j===k)continue;let d=(me.lap-sAt[j].lap)*dir;if(d<0)d+=lapLen;/* j is behind the walker going dir */if(d>0&&d<SIGN_DUP&&aheadAt(sAt[j].lap,dir,'gate')+'|'+aheadAt(sAt[j].lap,dir,'amenity')===key)return true;}return false;};
+ CONCOURSE_SIGNS.forEach((_spec,k)=>{const {sg,along}=sAt[k];
   const lap=sg.lap+along,fromInner=k%2===0,o0=fromInner?.7:5.8,o1=fromInner?4.2:9.3,y0=5.55,y1=6.65,mid=W(sg,along,(o0+o1)/2,0);
   const ahead=(dir:1|-1,kind:'gate'|'amenity')=>{let best:typeof tl[number]|null=null,bd=1e9;for(const t of tl){if(t.kind!==kind)continue;let d=(t.lap-lap)*dir;if(d<0)d+=lapLen;if(d<3)continue;if(d<bd){bd=d;best=t;}}return best!.word as Word;};
   // board across the corridor (u = the corridor's cross direction), its +normal = the lap direction
@@ -227,8 +240,9 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   const lines2=(dir:1|-1):[number,Rect,number][]=>[[-1.3,smallRect('▲'),.4],[.25,wordRect(ahead(dir,'amenity')),2.45]];
   // the front face (normal = +lap) is read by walkers going -lap; build two boards stacked (gate over amenity) sharing the rods
   const bx=-uz,bz=ux;/* board normal */const fwdIsLap=bx*sg.tx+bz*sg.tz>0;
-  board(cx,cz,ux,uz,w,y0+.56,y1,fwdIsLap?lines(-1):lines(1),K.ink,fwdIsLap?lines(1):lines(-1));
-  board(cx,cz,ux,uz,w,y0,y0+.5,fwdIsLap?lines2(-1):lines2(1),q2(sg.q),fwdIsLap?lines2(1):lines2(-1));});
+  const dF=fwdIsLap?-1:1,dB=fwdIsLap?1:-1,offF=dupFace(k,dF),offB=dupFace(k,dB);if(offF&&offB)return;/* both faces repeat the last board: none here */
+  board(cx,cz,ux,uz,w,y0+.56,y1,offF?null:lines(dF),K.ink,offB?null:lines(dB));
+  board(cx,cz,ux,uz,w,y0,y0+.5,offF?null:lines2(dF),q2(sg.q),offB?null:lines2(dB));});
  // 12. THE MID CONCOURSE + THE HALL STAIRS (polish2-P1; audit D1-D3: "floor, back wall and ceiling nearly one colour with nothing on them",
  //     B2 / B3: the hall stair's blank walls). The floor is the DECK role (palette.ts s2Face: the slab's top); here, on the ring's plan
  //     lifted to the mid floor: 3 m cross joints, the quarter's stripe 1.5 m in from the parapet, a 0.6 m border course at the back wall;

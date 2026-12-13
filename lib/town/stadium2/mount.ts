@@ -44,7 +44,7 @@ import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPa
 import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
-import {s2Dress} from './dress';import {buildEntrances,isOldGateFrame} from './entrances';
+import {s2Dress,s2WestBoardSign} from './dress';import {s2PitchLogoAndBacks} from './pitchLogo';import {buildEntrances,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
@@ -126,7 +126,10 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  // itself is not moved any more: on the pre-built path it sits baked in its own chunk at the old arch, inside the new east stand
  // (s2World stops that chunk drawing), so the moved-mesh version left the frame empty. Replaces the old sign's draw: no new program.
  let fascia:T.Mesh|null=null;
- if(o.gateSign){const F=s2Facade(),f=F.sign,g=new T.PlaneGeometry(f.w,f.h);g.rotateY(F.yaw);g.translate(f.x+.04,f.y,f.z);/* fix5: 30 mm proud of the dark frame (was 10: the sign flickered) */g.computeBoundingSphere();
+ if(o.gateSign){const F=s2Facade(),f=F.sign,g0=new T.PlaneGeometry(f.w,f.h);g0.rotateY(F.yaw);g0.translate(f.x+.04,f.y,f.z);/* fix5: 30 mm proud of the dark frame (was 10: the sign flickered) */
+  /* round3-merge (R3 15): the WEST name board's sign = a second quad of the same canvas in this one mesh (same material, +0 draws, +2 tris;
+     12 m over 1024 px = 1.2 cm a texel, under the 2.5 cm cap) */
+  const W=s2WestBoardSign(),g1=new T.PlaneGeometry(W.w,W.h);g1.rotateY(W.yaw);g1.translate(W.x,W.y,W.z);const g=mergeGeometries([g0,g1])??g0;if(g!==g0){g0.dispose();g1.dispose();}g.computeBoundingSphere();
   /* stadium-shape3 (MLS GO): the gate sign's canvas is the old arch's 11 x 3 m board (512 x 140): stretched onto this 26 x 4.4 m frame the
      mark read 1.6x too wide. Switch on, the canvas takes the fascia's own shape at 1024 x 173 (the mark ~156 px tall, its source cell is
      176: crisp) and is repainted with drawGateSign (the live gate's lock-up: green keyline mark, no plate, full colour, "Stadium"). The old
@@ -284,7 +287,17 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
  const corOff=()=>{if(!corHid.size)return;for(const [m,on] of corHid)m.visible=on;corHid.clear();ox=1e9;/* the wall rule re-reads what it owns */s2F1.cor=0;};
  const corStep=()=>{const v=s2ViewState(),want=!!v&&!v.off&&v.w>=1&&(v.kind===VIEW.RING||v.kind===VIEW.PASS&&v.dir===1),sig=want?v!.key*2+(v!.dir>0?1:0):-1,now=performance.now();
   if(sig!==corSig){corSig=sig;corT=now;corOff();return;}if(!want||corHid.size||now-corT<F1_CORRIDOR_HOLD)return;
-  const mid=v!.kind===VIEW.RING&&corridorOpen(v!.key);for(const m of corMeshes()){if(was.has(m)||mid&&F1_CORRIDOR_MID_KEEP.includes(m.name))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}s2F1.cor=corHid.size;};
+  const mid=v!.kind===VIEW.RING&&corridorOpen(v!.key);for(const m of corMeshes()){if(was.has(m)||mid&&F1_CORRIDOR_MID_KEEP.includes(m.name))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}
+  /* round3-merge (f + owner picture 2 (c)): a view open to the bowl reaches the bowl's far corner (interiorView bowlFarFrom); the ISLAND
+     keeps the view's old limit (v.islandFar): every static island mesh wholly outside the bowl's footprint whose nearest point is past it
+     is hidden with this list (restored exactly with it by corOff on any view change / leaving the bowl) */
+  const lim=v!.islandFar??Infinity;if(lim<1e5){const c=S2_CAM;let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
+   root?.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh||!m.visible||corHid.has(m)||was.has(m)||(m as unknown as T.InstancedMesh).isInstancedMesh||(m as unknown as T.SkinnedMesh).isSkinnedMesh||!m.frustumCulled||!m.geometry)return;
+    if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);if(!Number.isFinite(bb.min.x))return;
+    if(bb.max.x>foot.x-foot.halfX-2&&bb.min.x<foot.x+foot.halfX+2&&bb.max.z>foot.z-foot.halfZ-2&&bb.min.z<foot.z+foot.halfZ+2)return;/* touches the bowl: kept */
+    const dx=Math.max(bb.min.x-c.x,0,c.x-bb.max.x),dz=Math.max(bb.min.z-c.z,0,c.z-bb.max.z);if(Math.hypot(dx,dz)<=lim)return;
+    corHid.set(m,occHid.delete(m)||m.visible);m.visible=false;});}
+  s2F1.cor=corHid.size;};
  /* round3-R4 (F-02): the north screen out of the way of a player on the north rooftop (re-checked when the camera or player moved 0.5 m) */
  const SC=S2Land.s2Screen(OP.baseY),NB:S2TallBox={x:OP.centre.x,z:OP.centre.z-SC.z,w:SC.w+2,d:1.2,y0:OP.baseY+OP.outer.top,y1:SC.y+SC.h/2+.6},rimY=OP.baseY+OP.outer.top-1.5;
  let scrList:T.Mesh[]|null=null,scrOn=false,sx=1e9,sy=1e9,sz=1e9,spx=1e9,spz=1e9;const scrHid=new Map<T.Mesh,boolean>();
@@ -373,7 +386,13 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const m=mountStadium2({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
  const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
  for(const c of m.colliders)obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});
- const cc=mountConcourse({town,paint,labels:m.labels,withBand});ccPrep=(R,C,S)=>cc.prep(R,C,S);/* stadium-fix7: the paced prepare uploads its atlas before the ring is first seen *//* stadium-concourse: drawn only while the camera is in the ground ring */
+ const cc=mountConcourse({town,paint,labels:m.labels,withBand});
+ /* round3-merge (a, R2): the centre logo's picture on the pre-built path + both screen backs' MLS GO art (pitchLogo.ts: one mesh, +0 draws).
+    Its program (Lambert + map + emissive map, blended) is the image path's own; the pre-built path had none: compiled here in the paced
+    prepare (before the bowl is first seen), not on first sight. */
+ let logo:T.Mesh|null=null;for(const r of [town,...(town.parent?[town.parent]:[])])if(!logo)r.traverse(o=>{if(!logo&&o.name==='stadium-pitch-logo'&&(o as T.Mesh).isMesh)logo=o as T.Mesh;});
+ beacon('s2:logo '+(logo?s2PitchLogoAndBacks(T,(logo as T.Mesh).parent??town):'none'));let logoWarm=false,ccDone=false,logoWait=0;
+ ccPrep=(R,C,S)=>{const lm=logo as T.Mesh|null,mt=lm?.material as T.MeshLambertMaterial|undefined;if(!logoWarm&&lm&&mt?.map&&lm.visible){logoWarm=true;try{R.initTexture(mt.map);R.compile(lm,C,S);}catch{/* only a missed warm */}}if(!ccDone)ccDone=cc.prep(R,C,S);return ccDone&&(logoWarm||!lm||++logoWait>600/* no picture: stop asking */);};/* stadium-fix7: the paced prepare uploads its atlas before the ring is first seen *//* stadium-concourse: drawn only while the camera is in the ground ring */
  /* stadium-shape2 (night pictures: the pitch read dark from the air): the turf's own material (stadiumWorld.ts, the night fill patch) also
     takes its colour x the night factor x S2_TURF_NIGHT as its emissive (a uniform: same program); set only when the factor changes */
  const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;

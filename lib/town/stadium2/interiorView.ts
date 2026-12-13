@@ -217,7 +217,7 @@ const SD2={on:false,ux:0,uz:1,sx:1,sz:0,ox:0,oz:0,free:0,wfree:0,room:1,froom:99
 function sideStep(X:{x:number;z:number},px:number,pz:number,y:number,h:number){const a=(X.x-px)*SD2.ux+(X.z-pz)*SD2.uz,q=SD2.min*SD2.min-a*a;if(q<=0)return;
  const lw=(px-SD2.ox)*SD2.sx+(pz-SD2.oz)*SD2.sz,lc=(X.x-SD2.ox)*SD2.sx+(X.z-SD2.oz)*SD2.sz,want=Math.min(y-P.baseY>SD2.free&&h>=SD2.wfree?SD2.froom:SD2.room,Math.max(lc,lw+Math.sqrt(q)));
  if(want>lc){const m=Math.min(want-lc,SD2.step);X.x+=SD2.sx*m;X.z+=SD2.sz*m;}}
-export type InteriorState={/** probes: true = the follow camera keeps it (A/B cost at one spot) */off:boolean;key:number;kind:ViewKind;w:number;dir:1|-1;yaw:number;flips:number;cam:{x:number;y:number;z:number};look:{x:number;y:number;z:number};fov:number;far:number;ctl:number};
+export type InteriorState={/** probes: true = the follow camera keeps it (A/B cost at one spot) */off:boolean;key:number;kind:ViewKind;w:number;dir:1|-1;yaw:number;flips:number;cam:{x:number;y:number;z:number};look:{x:number;y:number;z:number};fov:number;far:number;ctl:number;/** round3-merge: the far limit for the ISLAND in this view (mount.ts hides island meshes past it; the bowl keeps `far`) */islandFar?:number};
 /** The view's whole state machine (pure: Node tests run it on scripted walks). step(): the walker at (px, floor y, pz), facing `yaw`
  *  (the game's: +z at 0); busy = flying / seated / a lesson / a live match / an emote's camera: the follow camera keeps it. */
 export function createInteriorView(){
@@ -382,9 +382,9 @@ export function createInteriorView(){
         if(ok)break;}
        const cq=Math.cos(vp);st.look.x=c.x+Math.sin(vy)*cq*dist;st.look.z=c.z+Math.cos(vy)*cq*dist;st.look.y=c.y+Math.sin(vp)*dist;}
       lvY=vy;lvP=vp;lvOK=true;}}
-    fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:kind===VIEW.PASS||isMid?BOWL_FAR/* round3-R4 (owner, mid concourse at night: a black void over the far stand): a view open to the bowl (the mid concourse, a passage / tunnel looking in at the pitch) sees the whole bowl: far = the seat view's limit, never the corridor's */:kind===VIEW.RING&&h>P.concourse.top-1?90/* polish2-merge: the mid concourse at the old 90 (its P1 dressing draws upstairs: +4 at 90) */:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
+    fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:kind===VIEW.PASS||isMid?bowlFarFrom(st.cam.x,st.cam.z)/* round3-R4 (owner, mid concourse at night: a black void over the far stand): a view open to the bowl (the mid concourse, a passage / tunnel looking in at the pitch) sees the whole bowl: far = the seat view's limit, never the corridor's */:kind===VIEW.RING&&h>P.concourse.top-1?90/* polish2-merge: the mid concourse at the old 90 (its P1 dressing draws upstairs: +4 at 90) */:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
    else lvOK=false;
-   st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;void synced;return st;},
+   st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;st.islandFar=farK!==Infinity&&(kind===VIEW.PASS||kind===VIEW.RING)&&farK>BOWL_FAR-1?(kind===VIEW.PASS?R0.far:90):Infinity;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right
    *  = its right. A held stick keeps the frame it started in while the view changes kind or a corridor's camera turns round (never a
    *  reversal); round the ring / the bowl the frame follows the curve. Same length as Town's (speeds untouched). */
@@ -416,6 +416,10 @@ export function createInteriorView(){
  *  longer far planes cost +5 to +9 draws on the iPhone profile (ringcost-*.json). */
 export const CORR_TONE='#958b93',CORR_EASE=.5;
 /** round3-R4: the far plane of a view open to the bowl (the far stand across the bowl; the seat view's 260 cost +33 draws on the mid concourse) and the open ring key (mid concourse) */
+/** round3-merge (owner picture 2 (c): "the dark void at the far corners" = the far plane cutting the far corner / end's upper tier at 170 m
+ *  from a corner tunnel; 231 m across): a view open to the bowl reaches its farthest footprint corner (+8 m), at least BOWL_FAR. The island
+ *  past the view's old limit (InteriorState.islandFar) is hidden by mount.ts's corridor rule, so only the bowl gains draws. */
+export const bowlFarFrom=(x:number,z:number)=>{const P=s2Params(),c=P.centre,hx=P.footprint.halfX,hz=P.footprint.halfZ;return Math.max(BOWL_FAR,Math.hypot(Math.abs(x-c.x)+hx,Math.abs(z-c.z)+hz)+8);};
 export const BOWL_FAR=170;/* across the bowl from any mid-concourse / tunnel spot (153 m straight over, the far stand's fascia in); 260 cost +33 draws at the south mid concourse on the iPhone profile */export const corridorOpen=(key:number)=>(key>>4)===VIEW.RING&&(key&15)===MID;
 const lin=(c:number)=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),TONE=[1,3,5].map(i=>lin(parseInt(CORR_TONE.slice(i,i+2),16)/255));
 type RGB={r:number;g:number;b:number};

@@ -13,7 +13,7 @@ import {S2C,S2C_DRESS} from './palette';/* polish2-merge: the dress roles */
 
 export const SEAT_PITCH=.6,/** the sitter's root from the row's front edge (stadiumSeats.ts SEAT_ROOT, switch on) */SEAT_ROOT=.6,/** a card from the row's front */CARD_D=.45;
 /** Card shares per SEAT (the cards were one per 1.2 m slot at .42 / .37 / .39: the same density on a 0.6 m seat grid is half). */
-export const CARD_SHARE={upper:.08,cornerLower:.14,cornerUpper:.0715};/* POLISH2 P2: the UPPER tier thinned evenly (.145 / .13 x .55: -554 cards, -1,108 triangles) to pay for the rooftop's dress, the wing-wall bands and the parapet skirtings; the lower tier (closest to the players) keeps its share *//* stadium-corners: .15 / .14 / .14 -> .145 / .14 / .13 (the stair bodies + corner tunnels) *//* stadium-open: thinned again (was .195 / .17 / .18) to pay for the longer vomitory stairs, the concourse light strips + lit back wall and the tunnel skirting *//* stadium-fix9: thinned (~7 %) to pay for the closing faces (passage walls, seam ends, bridge, shaft cap): the bowl stays <= 24,000 */
+export const CARD_SHARE={upper:.074,cornerLower:.14,cornerUpper:.066};/* round3-merge: the green upper seats read as seats: fewer upper cards (.08 / .0715) pay the corner wing dado + gate names *//* POLISH2 P2: the UPPER tier thinned evenly (.145 / .13 x .55: -554 cards, -1,108 triangles) to pay for the rooftop's dress, the wing-wall bands and the parapet skirtings; the lower tier (closest to the players) keeps its share *//* stadium-corners: .15 / .14 / .14 -> .145 / .14 / .13 (the stair bodies + corner tunnels) *//* stadium-open: thinned again (was .195 / .17 / .18) to pay for the longer vomitory stairs, the concourse light strips + lit back wall and the tunnel skirting *//* stadium-fix9: thinned (~7 %) to pay for the closing faces (passage walls, seam ends, bridge, shaft cap): the bowl stays <= 24,000 */
 const hash=(i:number)=>{let h=Math.imul(i^0x2c1b3c6d,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;};
 /** Seats along a span (centres): SEAT_PITCH apart, centred (stadiumSeats.ts spanSeats). */
 export const spanSeats=(a0:number,a1:number)=>{const n=Math.max(0,Math.floor((a1-a0)/SEAT_PITCH+1e-9));return {n,start:(a0+a1)/2-(n-1)*SEAT_PITCH/2};};
@@ -154,8 +154,7 @@ export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p
 const ROOF_HEDGE=S2C_DRESS.hedge;
 // polish2-merge: palette.ts S2C_DRESS.inkRoundel
 const ROOF_ROUNDEL=S2C_DRESS.inkRoundel;
-// ROUND3: move to palette.ts as lawn (= landscape.ts LAND_C.pitGrass, a literal here: landscape.ts is not imported by the bowl)
-const ROOF_LAWN='#5f7f52';
+const ROOF_LAWN=S2C_DRESS.lawn;/* round3-merge: palette.ts S2C_DRESS.lawn (= landscape.ts LAND_C.pitGrass) */
 export const S2_ROOF_DRESS={/** ROUND3 R1: one bay rule all round (rim path), ~10 m */joint:{step:10,w:.15,y:.015},
  roundel:{u:33,r:4,ring:.35,y:.045,mark:5.6,markY:.09,segs:12},
  /** in0 / out: the lawn's depth inside the garden zone; keep: the margin round a keep-out / strut disc; min: shorter runs dropped */

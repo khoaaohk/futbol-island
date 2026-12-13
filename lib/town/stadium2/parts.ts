@@ -39,6 +39,9 @@ export const S2_SCREEN={d:83,lift:1.33,legs:7} as const;
  *  mount.ts buildLabels draws each as the label atlas's band-mark cell (0 textures, +2 triangles a panel on the label mesh). */
 export function s2BoardMarks(){const P=s2Params(),C=P.centre,out:{x:number;y:number;z:number;w:number;yaw:number}[]=[];
  for(const sx of [-1,1])for(const z of [-42,-30,-18,-6,6,18,30,42])out.push({x:C.x+sx*(35.5-.03),y:P.baseY+.46,z:C.z+z,w:1.45,yaw:-sx*Math.PI/2});
+ /* round3-merge (owner picture 2 (d): the near-side boards at the ends were bare): the north + south end boards (stadiumSponsorLayout: local z
+    +-54, four 14 m boards centred x -22.5 / -7.5 / 7.5 / 22.5) take the same marks, one per board, 3 cm proud toward the pitch */
+ for(const sz of [-1,1])for(const x of [-22.5,-7.5,7.5,22.5])out.push({x:C.x+x,y:P.baseY+.46,z:C.z+sz*(54-.03),w:1.45,yaw:sz>0?Math.PI:0});
  // night-n4 (owner Dec 12: "on the back / outside have the MLS GO logo"): the two big screens' OUTWARD backs carry the mark, S2_SCREEN_LOGO
  // m wide, centred on the frame's dark back (stadiumWorld.ts, ink #1d2b33), 3 cm proud, facing away from the pitch (rotations: never
  // mirrored). Same label mesh (+4 triangles, 0 draws / textures; glows with the labels at night, night.ts S2N.label). mount.ts deals the

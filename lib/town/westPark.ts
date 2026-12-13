@@ -187,7 +187,7 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  // bends back onto its own curve on the forecourt; the layout's curve (map, lamps, the level crossing) is unchanged.
  // One route per trail (westParkLayout trailPoints: with elevation on the west trail comes down the station stair); the map and
  // onWalkPath read the same points.
- for(const tr of PARK_TRAILS){if(paceDue())yield;const pts=trailPoints(tr);ribbon(tr.to==='pond'?onToRim(pts):pts,TRAIL_WIDTH,-.045,{beach:tr.to==='beach'});}if(paceDue())yield;
+ for(const tr of PARK_TRAILS){if(paceDue())yield;const pts=trailPoints(tr);ribbon(tr.to==='pond'?onToRim(pts):pts,TRAIL_WIDTH,STADIUM2?-.035:-.045/* round3-merge (R3 flat stack: 5 mm over the s2 apron): 15 mm with the switch on */,{beach:tr.to==='beach'});}if(paceDue())yield;
  if(!STADIUM2)ribbon(ringPoints(),BOWL_RING.width,-.045,{verge:false});/* stadium-join: the old bowl's ring walk is gone with lag_stadium2 */if(paceDue())yield;
  /* stadium-ground (Dec 12 2026, lag_stadium2 only; owner: "this grass area looks broken"): the three lighter mown-lawn ellipses lie on the
     new terrace (x -387..-128) where the bowl, forecourt and paving now cover parts of them: what showed were notched fragments. Not drawn

@@ -21,13 +21,13 @@ export const S2N={
  /** Brand green frames at night (existing entrances.ts GLOW_NIGHT; unchanged). */
  brandGreen:1.5,
  /** Indoors (ring, halls, passages, tunnels, mid concourse, shop rooms, VIP box): own colour. */
- indoor:{wall:.30,floor:.26,ceiling:.34},
+ indoor:{wall:.40,floor:.32,ceiling:.40},/* round3-merge (owner picture 1 (e): the ring's walls read cold grey at night): the walls' own colour carries more (was .30 / .26 / .34) */
  /** Ceiling light strips (the 'lamp' role): warm. */
  strip:1.2,
  /** Stall / counter fronts, shop-room walls, VIP box interior: own colour. */
  counter:.45,
  /** Indoor signs + colour bands (= wall, so they stop floating). */
- sign:.30,
+ sign:.40,/* = indoor.wall (round3-merge) */
  /** Pitch: the turf's total emissive share at the centre / at the touchline + corner (falloff smoothstep(.45,1,e), e = |(x/36, z/55)|). */
  turfMid:.72,turfEdge:.34,/* round3-R2 (audit #9: from the air the pitch was the darkest surface in the bowl): .66 / .32 -> .72 / .34 *//* night-merge (with N4's banks: the pitch spot +36 %): centre / corner 1.20 at .62 / .34 -> .66 / .32 *//* N1 tuned (.40 -> .34): the first build measured centre / corner 1.17 (< 1.25) */
  /** N1 (added): the mown stripes (the paint pieces on the grass) take this share of the turf's level, so the stripes still read */

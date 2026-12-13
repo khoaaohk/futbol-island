@@ -18,7 +18,7 @@ const N_FLOOR:S2Mark=[S2N.indoor.floor,S2N_OWN],N_WALL:S2Mark=[S2N.indoor.wall,S
 
 /* merge-b (owner Dec 12: corner tunnel "walls blend in with the floor"): the trench + tunnel floor in the walk-in floor role, the tunnel + wing walls
    in the wall role (were RIB #cdc6b5 on CONCRETE_D #bdb39d: a lighter tan floor between near-tan walls = the "tan wedge" before each pitch tunnel) */
-const TUN_FLOOR=S2C_WALK.floor,TUN_WALL=S2C.wall;
+const TUN_FLOOR=S2C_WALK.floor,TUN_WALL=S2C.wall,TRENCH_FLOOR='#c9b892'/* = stadiumWorld.ts PITCH_RING's apron paint (switch on only: this file is the new bowl) */;
 /** POLISH2 P2 (audit E1): the gate's name on the pitch-side lintel at 1.6 x (was 4.4 x 0.66: unreadable from the far rows) */
 export const GATE_LABEL={w:4.4*1.6,h:.66*1.6} as const;
 const TRIM='#efe9dc',SEAT=['#d8cfbd','#cec4af'],SOFFIT_LIT='#ede6d6',LAMP='#fffbe8',/* stadium-open */CONCRETE='#d9d1bf',CONCRETE_D='#bdb39d',PAVING='#cfc3a8',RIB='#cdc6b5',
@@ -180,7 +180,7 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
  const UP:V3=[0,1,0],DOWN:V3=[0,-1,0],TO_PITCH:V3=[-A.nx,0,-A.nz],TO_RING:V3=[A.nx,0,A.nz],TAN:V3=[A.tx,0,A.tz],NTAN:V3=[-A.tx,0,-A.tz];
  const sM=T.sM,dl=T.lintelD,top=T.lintelTop,ceil=K.vomCeil,fy=.06;
  // the TRENCH floor: the stands' front line (exact, through the corner ring's facet vertices) to the mouth's chord
- {const f:number[]=[];for(let k=0;k+1<T.front.length;k++){const a=T.front[k],b=T.front[k+1];face(f,[V(a.o,a.s,fy),V(b.o,b.s,fy),V(b.o,sM(b.o),fy),V(a.o,sM(a.o),fy)],UP);}piece('trench-'+q.id+'-floor',TUN_FLOOR,f);}
+ {const f:number[]=[];for(let k=0;k+1<T.front.length;k++){const a=T.front[k],b=T.front[k+1];face(f,[V(a.o,a.s,fy),V(b.o,b.s,fy),V(b.o,sM(b.o),fy),V(a.o,sM(a.o),fy)],UP);}piece('trench-'+q.id+'-floor',TRENCH_FLOOR,f);}/* round3-merge (owner picture 2 (b): grey trench -> tan apron -> grass): the trench floor takes the pitch ring's apron tone */
  // the TUNNEL box: floor + ceiling strips (the chord -> the ground ring's faceted line), the two walls, the two lintels
  {const f:number[]=[],c:number[]=[],bL=T.back[0],bR=T.back[T.back.length-1],sBc=(o:number)=>bL.s+(bR.s-bL.s)*(o+half)/(2*half);
   /* the ring end is the CHORD between the two walls' ends on the ground ring's line (the ring-side lintel is flat: the passage's fixed
@@ -218,7 +218,12 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
    const gq=P.gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz),gl=gq?gq.id.slice(-1):'',
     qc=gl&&(({a:'north',b:'east',c:'south',d:'west'} as Record<string,keyof typeof CONCOURSE_Q>)[gl])?CONCOURSE_Q[({a:'north',b:'east',c:'south',d:'west'} as Record<string,keyof typeof CONCOURSE_Q>)[gl]].paint:CONCOURSE_Q[dx>dz?(pm.x>C.x?'east':'west'):(pm.z>C.z?'south':'north')].paint,oi=o-e*.03,oo=ow+e*.03,bi:number[]=[],bo:number[]=[];
    for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1],ha=ht(a),hb=k+2===S.length?top:ht(b);face(bi,[V(oi,a,ha-.5),V(oi,b,hb-.5),V(oi,b,hb),V(oi,a,ha)],IN);face(bo,[V(oo,a,ha-.5),V(oo,b,hb-.5),V(oo,b,hb),V(oo,a,ha)],OUT);}
-   piece('wing-'+q.id+(e<0?'-l':'-r')+'-band',qc,[...bi,...bo],N_WALL);}
+   piece('wing-'+q.id+(e<0?'-l':'-r')+'-band',qc,[...bi,...bo],N_WALL);
+   /* round3-merge (owner picture 2 (a): "huge blank slabs"): on the trench face a cream dado line (1.0-1.1 m, the ring's rule) and the gate's
+      name large where the wall is tallest (the label atlas' existing word: +2 triangles a wall, no new cell) */
+   const dd:number[]=[];for(let k=0;k+1<S.length;k++){const a=S[k],b=S[k+1];if(Math.min(ht(a),k+2===S.length?top:ht(b))<1.3)continue;face(dd,[V(oi,a,1),V(oi,b,1),V(oi,b,1.1),V(oi,a,1.1)],IN);}piece('wing-'+q.id+(e<0?'-l':'-r')+'-dado',TRIM,dd,N_WALL);
+   if(gq){let sb=S[0],hb=0;for(let k=0;k+1<S.length;k++){const sm=(S[k]+S[k+1])/2,hm=Math.min(ht(S[k]),ht(S[k+1]));if(hm>hb){hb=hm;sb=sm;}}
+    if(hb>=3.2){const lw=Math.min(3.6,Math.abs(S[S.length-1]-S[0])-1),p0=W(oi,sb);if(lw>1.5)labels.push({kind:'label',text:gq.name,x:p0.x,y:B+Math.min(hb-1.1,3.2),z:p0.z,w:lw,h:lw*GATE_LABEL.h/GATE_LABEL.w,yaw:Math.atan2(IN[0],IN[2])});}}}
   piece('wing-'+q.id+(e<0?'-l':'-r'),TUN_WALL,w,N_WALL);if(wo.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE_D,pos:wo,id:'wing-'+q.id+(e<0?'-l':'-r')});/* merge-b: the trench face in the wall role; the face to the rows + the end keep CONCRETE_D (coplanar with the lintel's end) */piece('wing-'+q.id+(e<0?'-l':'-r')+'-cap',TRIM,cp);}
  // the gate's name on the lintel, facing the pitch (on the chord's own normal: the lintel is ~10 deg off square)
  {const g=P.gates.find(x=>x.corner&&x.corner[0]===q.sx&&x.corner[1]===q.sz);if(g){const a=W(-half,sM(-half)),b=W(half,sM(half)),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);let nx=dz/l,nz=-dx/l;

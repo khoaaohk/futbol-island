@@ -47,7 +47,7 @@ export const landTile=(x:number,z:number)=>Math.floor(x/100)*2+':'+Math.floor(z/
 /** night-n3 (NIGHT-SPEC N3.2: "<= 6 new posts where the plaza is blank"): park lamps on the south plaza's open paving (along its curved
  *  edge), at the pond stair's top and on the Gate B walk. Each is ~512 triangles with its far twin (LAND batches, not the bowl). */
 export const N3_LAMPS:readonly (readonly [number,number,string])[]=[[-196,28,'south-plaza'],[-176,31,'south-plaza'],[-157,24,'south-plaza'],[-143,10,'south-plaza'],[-178.5,58,'pond-stair'],[-197,55,'gate-b-walk']];
-export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#d3bf98',pitPave:'#a8977a',pitGrass:'#5f7f52',kerb:'#c4b28c',hedge:'#5d8a4f',gateWalk:'#e4d4ae'} as const;
+export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#d3bf98',pitPave:'#7a6650'/* round3-merge (R3: the pit soil reads as paving): darker soil (was #a8977a) */,pitGrass:'#5f7f52',kerb:'#c4b28c',hedge:'#5d8a4f',gateWalk:'#e4d4ae'} as const;
 /** Heights of the flat layers over the apron (-0.05: -0.08 + its 3 cm lift with elevation on) / the trails (-0.015) / the ground: joints < walks < edges (each a few cm above the one under it). */
 /** A forecourt-row tree's paved pit (stadium-ground: r 1.5). */
 export const FC_PIT={r:1.5,/* ROUND3-R3 (owner: "the trees are not connected"): a SQUARE pit set in the paving: soil `half` m each side of the trunk, a stone frame
