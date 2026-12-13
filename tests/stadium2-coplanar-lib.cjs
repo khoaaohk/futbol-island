@@ -38,7 +38,9 @@ function pieces(){
    for(const g of gs){const c=g.type==='BoxGeometry'?seq[k++]:'quad';let box=null;if(g.type==='BoxGeometry'&&Math.abs(Math.sin(m.yaw))<1e-6){g.computeBoundingBox();const bb=g.boundingBox;box={x:(bb.min.x+bb.max.x)/2,z:(bb.min.z+bb.max.z)/2,w:bb.max.x-bb.min.x,d:bb.max.z-bb.min.z,y0:bb.min.y,y1:bb.max.y};}list.push({g,src:'store:'+m.store,c,id:id++,box});}});}catch(e){list.push({error:'store fronts: '+(e&&e.message)});}
  {const plan=LS.s2LandscapePlan(),Y=P.baseY;for(const f of plan.flats){const g=new T.PlaneGeometry(f.w,f.d);g.rotateX(-Math.PI/2);g.translate(f.x,Y+f.y,f.z);list.push({g,src:'flat:'+f.zone,c:f.c,id:id++});}
   for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),gw=k.zone==='gate-walk-paving';if(!gw&&ax<-205.5&&bx<-205.5)continue;
-   const g=new T.PlaneGeometry(gw?l+4.5:l+.05,gw?4.5:.45);g.rotateX(-Math.PI/2);g.rotateY(yaw);g.translate((ax+bx)/2,Y+(gw?LS.LAND_Y.gateWalk:LS.LAND_Y.kerb),(az+bz)/2);list.push({g,src:'kerb:'+k.zone,c:gw?LS.LAND_C.gateWalk:LS.LAND_C.kerb,id:id++});}}
+   const g=new T.PlaneGeometry(gw?l+4.5:l+.05,gw?4.5:.45);g.rotateX(-Math.PI/2);g.rotateY(yaw);g.translate((ax+bx)/2,Y+(gw?LS.LAND_Y.gateWalk:LS.LAND_Y.kerb),(az+bz)/2);list.push({g,src:'kerb:'+k.zone,c:gw?LS.LAND_C.gateWalk:LS.LAND_C.kerb,id:id++});}
+  /* night-n3: the plaza's border course (landscapeBuild: the walk edge's stone and level) */
+  for(const k of plan.border||[]){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.3)continue;const g=new T.PlaneGeometry(l+.02,LS.PLAZA_BORDER.w);g.rotateX(-Math.PI/2);g.rotateY(-Math.atan2(bz-az,bx-ax));g.translate((ax+bx)/2,Y+LS.LAND_Y.edge,(az+bz)/2);list.push({g,src:'border:'+k.zone,c:LS.LAND_C.walkEdge,id:id++});}}
  return list;}
 /** The sweep: every same-facing face pair within TOL of one plane that overlaps > MIN_AREA (different pieces). sameColour pairs are listed
  *  only with `all` (identical colour + normal shade the same: no visible flicker). Adjacent kerb segments of one polyline are skipped. */

@@ -5,18 +5,21 @@
 // region pass hides it with the west, F1 with the island's far chunks. Its counts go to town.userData.s2Landscape (tests).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,type LTree} from './landscape';
+import {s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,type LTree} from './landscape';
 import {S2_WALK,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
-import {s2Gates} from './layout';
+import {s2Gates,s2Stores} from './layout';
 import {globePlace,inGlobeKeep} from './globe/placement';
 import {lampPost} from '../lampPost';
 import {onIsland,distanceToShore} from '../shoreline';
 import {trackNearest} from '../trainTrack';
 import {nearWestWall,terraceOutline,westNatural,WEST,WEST_TERRACE} from '../westElevation';
 import {WALL} from '../westTerrain';
-import {buildLift} from '../elevation';
+import {buildLift,groundLift} from '../elevation';
+import {glowSpot} from '../comicProps';
+import {S2N} from './night';
+import {LAMP_POOL,SHOP_SPILL_SPOTS} from './nightOutside';
 import {parkPathLines,segDistance,TRAIL_WIDTH} from '../westParkLayout';
 import {trunkCollider,type Obstacle} from '../simulation';
 import type {PropTagger} from '../../graphics/propReactions';
@@ -29,6 +32,7 @@ export type S2LandscapeTools={town:T.Object3D;put:Put;palm:(x:number,z:number,he
  assets:{kind:string;x:number;z:number;w:number;d:number;visualW?:number;visualD?:number;canopyHeight?:number}[];surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[]};
 export type S2LandscapeStats={piers?:number;trees:number;pines:number;palms:number;hedges:number;planters:number;benches:number;lamps:number;shrubs:number;rocks:number;
  flats:number;kerbs:number;colliders:number;meshes:number;triangles:number;rejected:Record<string,number>;zoneTris:Record<string,number>;sectionTris:Record<string,number>;
+ /** night-n3: the comic glow spots this build added */spots?:S2Spot[];border?:number;
  /** every collider this build added (and the planters' / benches' footprints): tests/stadium2-dress.cjs checks them against the walk lines */boxes:{x:number;z:number;w:number;d:number;kind:string}[]};
 /** FOUR batches, not one per 50 m cell (the batch key's cell: world.ts userData.batchCell): the forecourt + its east corners, the
  *  north side (ring + NE grove), the south side, the west (strip, station walk, shore). A zone's key is a real cell inside it, so a piece
@@ -46,6 +50,13 @@ export function s2LandZoneCell(x:number,z:number):string{return Math.floor(x/100
 export const TREE_FOOT={pave:LAND_Y.pit-.05,grass:LAND_Y.grassPit-.05} as const;
 /** polish2-P3: the forecourt kerb's low shrubs every 9.6 m (was 6.4: a third fewer pays for the north / west groups inside the land cap). */
 export const KERB_SHRUB_STEP=9.6;
+/** night-n3 (Dec 12 2026, NIGHT-SPEC N3; owner's pictures N2 / N3 / N6: "nothing gives off light"): every comic glow spot this build adds
+ *  (comicProps glowSpot: the island's ONE instanced pool draw, drawn at Night only (sunsetLights.ts), baked into the switch-on bake's
+ *  handles.glowSpots): a pool + head halo under each real lamp post, three spill pools in front of each shop's window, one soft pool on
+ *  the globe's water. Kinds + centres go to stats.spots (tests/stadium2-night-outside.cjs pairs each with its source). */
+export type S2Spot={kind:'lamp'|'shop'|'globe';x:number;z:number;r:number};
+/** the shops' spill: metres out from the bay back (the glazing line is 0.9 m out: + S2N.shopSpill.out) and the along-bay offsets (x the window width) */
+export const SHOP_SPILL={out:.9+S2N.shopSpill.out,along:SHOP_SPILL_SPOTS.along,r:SHOP_SPILL_SPOTS.r} as const;
 /** ...except in the forecourt's tile, whose land batch rides in the GLOBAL pack loaded at the town square: left exactly as it was there. */
 const GLOBAL_TILES:readonly string[]=['-4:-2'];
 /** polish2-P3: where the terrace's retaining wall changes from the hedged wall to the low kerb (the same ring and rule as westTerrain.ts
@@ -64,7 +75,8 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  const {town,put,prop,obstacles,assets,surfaceAreas}=t,plan=s2LandscapePlan(),n0=town.children.length;
  const SHRUB_LOBES:[number,number,number,number,number][]=[[-.38,0,0,.72,.8],[.42,-.02,.12,.6,.8]];/* two clumps (~50 triangles): inside the land's triangle cap */
  const gatesXZ=s2Gates();/* stadium-fix2: shrub() keeps 16 m off every gate opening */
- const st:S2LandscapeStats={trees:0,pines:0,palms:0,hedges:0,planters:0,benches:0,lamps:0,shrubs:0,rocks:0,flats:0,kerbs:0,colliders:0,meshes:0,triangles:0,rejected:{},boxes:[],zoneTris:{},sectionTris:{}};
+ const st:S2LandscapeStats={trees:0,pines:0,palms:0,hedges:0,planters:0,benches:0,lamps:0,shrubs:0,rocks:0,flats:0,kerbs:0,colliders:0,meshes:0,triangles:0,rejected:{},boxes:[],zoneTris:{},sectionTris:{},spots:[],border:0};
+ const spot=(kind:S2Spot['kind'],x:number,y:number,z:number,floor:number,r:number,halo=0)=>{glowSpot(x,y,z,floor,r,halo);st.spots!.push({kind,x,z,r});};
  let mark=n0;const section=(name:string)=>{let tr=0;for(let i=mark;i<town.children.length;i++)town.children[i].traverse(o=>{const m=o as T.Mesh;if(m.isMesh){const g=m.geometry;tr+=(g.index?g.index.count:g.getAttribute('position').count)/3;}});st.sectionTris[name]=tr;mark=town.children.length;};
  const reject=(why:string)=>{st.rejected[why]=(st.rejected[why]??0)+1;return false;};
  const local=obstacles.filter(o=>o.x<-90),placed:[number,number,number][]=[];
@@ -95,6 +107,8 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   const nx=(bz-az)/l,nz=-(bx-ax)/l;const step=[0,.5,1].some(f=>GLOBAL_TILES.includes(s2LandZoneCell(ax+(bx-ax)*f,az+(bz-az)*f)))?6.4:KERB_SHRUB_STEP;for(let d=1.6;d<l;d+=step){const x=ax+(bx-ax)*d/l+nx*1.7,z=az+(bz-az)*d/l+nz*1.7;
    if(x>-150&&z>-58&&z<-2){reject('park-walk');continue;}if(paths.some(p=>segDistance(x,z,p)<TRAIL_WIDTH/2+1.6)){reject('trail');continue;}
    if(s2KeepClear(x,z,.5)||!onS2Terrace(x,z,1)){reject('shrub-clear');continue;}shrub(x,z,1);}}
+ /* night-n3: the plaza's border course (landscape.ts PLAZA_BORDER: the walk edge's stone and level, inside the kerb) */
+ for(const k of plan.border){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.3)continue;flatQuad((ax+bx)/2,(az+bz)/2,l+.02,PLAZA_BORDER.w,-Math.atan2(bz-az,bx-ax),LAND_C.walkEdge,LAND_Y.edge);st.border!++;}
  yield;
  /* stadium-fix2 (VERIFY-DEC11 #6): the hedgeClump read as little green pyramids on the grass; the island's own round 3-clump bush
     (broadleafBush, the shared foliage paint: 0 new materials) at half the old rhythm, and none within 16 m of a gate opening */
@@ -149,7 +163,11 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  for(const b of plan.benches){if(!free(b.x,b.z,1.1)){continue;}placed.push([b.x,b.z,1.2]);t.bench(b.x,b.z,b.face);local.push({x:b.x,z:b.z,w:2,d:1});st.boxes.push({x:b.x,z:b.z,w:2,d:2,kind:'bench'});st.benches++;}
  section('planters+benches');
  // ---- lamp posts (the island's park lamp: no real light; its lens glows by the night factor like every other lamp) ----
- for(const l of plan.lamps){if(!free(l.x,l.z,.5)){continue;}placed.push([l.x,l.z,.5]);prop('lamp',()=>{lampPost(put,l.x,l.z,0,'park');});collide({x:l.x,z:l.z,w:.42,d:.42},'lamp');st.lamps++;}
+ for(const l of plan.lamps){if(!free(l.x,l.z,.5)){continue;}placed.push([l.x,l.z,.5]);let head=0;prop('lamp',()=>{head=lampPost(put,l.x,l.z,0,'park');});collide({x:l.x,z:l.z,w:.42,d:.42},'lamp');st.lamps++;
+  /* night-n3: its pool on the ground + the head's halo (the town's park lamp, comicPlaza.ts:224) */const g=groundLift(l.x,l.z),P=LAMP_POOL;spot('lamp',l.x,g+head,l.z,g+.03,P.r,P.halo);}
+ /* night-n3: the shops' spill (NIGHT-SPEC section 3 "Shop front spill": 3 spots a shop, 1.6 m out from the windows), on the shop walk */
+ for(const b of s2Stores()){const ox=Math.sin(b.yaw),oz=-Math.cos(b.yaw),ax=Math.cos(b.yaw),az=Math.sin(b.yaw);
+  for(const f of SHOP_SPILL.along){const x=b.window.x+ox*SHOP_SPILL.out+ax*f*b.window.w,z=b.window.z+oz*SHOP_SPILL.out+az*f*b.window.w;spot('shop',x,b.front.y+1,z,b.front.y+.03,SHOP_SPILL.r);}}
  yield;
  section('lamps');
  // ---- polish2-P3 (audit A7, A-16: "south-west of Gate C the hedge on the low wall stops and a bare grey strip carries on alone"): a PIER
@@ -164,7 +182,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  //      collider for the drum (walkers go round it), one per kiosk. Baked like the rest (shared paint, no shadow, no new material).
  function globePlinth(){const G=globePlace(),x=G.x,z=G.z,R=G.R,seg=48;
   put(new T.CylinderGeometry(R,R+.12,1,seg),'#e8dfcd',x,.5,z);// the drum (its top 6 cm under the water)
-  {const g=new T.CircleGeometry(R-1.5,seg);g.rotateX(-Math.PI/2);put(g,'#2f86c4',x,1.06,z);}// the pool
+  {const g=new T.CircleGeometry(R-1.5,seg);g.rotateX(-Math.PI/2);put(g,'#2f86c4',x,1.06,z).userData.machineGlow=[S2N.globe.water,false];}// the pool (night-n3: its water glows in its own blue at night)
   put(new T.CylinderGeometry(R+.03,R+.03,.22,seg,1,true),'#f4efe2',x,1.11,z);// the coping's outer band
   {const g=new T.RingGeometry(R-1.5,R+.03,seg);g.rotateX(-Math.PI/2);put(g,'#f4efe2',x,1.22,z);}// the coping's top
   {const g=new T.CylinderGeometry(R-1.5,R-1.5,.17,seg,1,true);g.scale(-1,1,1);put(g,'#d9cfbb',x,1.135,z);}// its inner lip, facing the water
@@ -173,7 +191,9 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
      meridian arc; the sphere floats GLOBE_RULES.gap m over the water. A soft dark disc on the water right under it (15 mm over the pool:
      the shadow that tells the eye it floats, not a missing support) */
   {const g=new T.CircleGeometry(G.r*.82,40);g.rotateX(-Math.PI/2);put(g,S2C_DRESS.globeShade,x,1.075,z);}
-  for(const k of G.kiosks){const b=new T.BoxGeometry(1.8,2.9,.5);b.rotateY(k.yaw);put(b,'#244d49',k.x,1.45,k.z);
+  /* night-n3: one soft pool on the water under the floating sphere (NIGHT-SPEC: r = 1.2 x the plinth's R; the plinth's coping hides its rim) */
+  {const g0=groundLift(x,z);spot('globe',x,g0+G.cy,z,g0+1.09,S2N.globe.spot*R);}
+  for(const k of G.kiosks){const b=new T.BoxGeometry(1.8,2.9,.5);b.rotateY(k.yaw);put(b,'#244d49',k.x,1.45,k.z).userData.machineGlow=[S2N.globe.kiosk,false];/* night-n3: the kiosk bodies lit (their number panels: globe.ts) */
    const c=new T.BoxGeometry(2.05,.2,.72);c.rotateY(k.yaw);put(c,'#d8ae4e',k.x,2.98,k.z);
    collide({x:k.x,z:k.z,w:2,d:2,cornerRadius:1},'globe-kiosk');}
   collide({x,z,w:2*R,d:2*R,cornerRadius:R},'globe-plinth');}

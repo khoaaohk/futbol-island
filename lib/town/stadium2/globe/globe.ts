@@ -14,6 +14,7 @@ import {cleanSnapshot,fmtStat,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot
 import {LAND,WATER} from './landMask';
 import {globePanel} from './globePanelState';
 import {linkedTexturedMaterial,type StoreFrontsUpdate} from '../storeFronts';
+import {shopNightColor} from '../nightOutside';
 import {STADIUM_NIGHT} from '../../stadiumNight';
 import {COMIC_DUSK} from '../../../graphics/machineNightGlow';
 
@@ -47,7 +48,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  let group:T.Group|null=null,sphere:T.Mesh|null=null,glow:T.Mesh|null=null,rim:T.Mesh|null=null,screens:T.Mesh|null=null;
  let step=0,raf=0,gone=false,tries=0,timer:ReturnType<typeof setTimeout>|0=0,cam:T.Camera|null=null,shown=false,compiling=false;
  let data:GlobeSnapshot|null=null,painted:GlobeSnapshot|null=null,built:GlobeSnapshot|null=null,goEl:HTMLButtonElement|null=null,near:typeof G.kiosks[number]|null=null;
- let forceHide=false;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'|'sample'};
+ let forceHide=false,bandNight=-1;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'|'sample'};
  const font=(px:number)=>`800 ${px}px ${getComputedStyle(document.body).getPropertyValue('--font-body').trim()||'Arial'}, Arial, sans-serif`;
  const uni={uMap:{value:null as T.Texture|null},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uFade:{value:0},uR:{value:G.r}};
  // ---- data: the live endpoint (CDN cached), else the bundled snapshot; repaint the tickers / cards + rebuild the points when it lands
@@ -159,6 +160,8 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
     group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;glow!.visible=on&&d<GLOBE_RANGE.near&&uni.uFade.value<.3;/* the follow camera inside / behind the ball: no sparkle quads in its face */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
+     /* night-n3: the kiosk screens + the rim band (one cloned island material) lit at night like the shop fronts (one uniform, set on change) */
+     if(bandNight!==STADIUM_NIGHT.value){bandNight=STADIUM_NIGHT.value;const col=(bandMat as T.MeshStandardMaterial|null)?.color;if(col){const [r,gg,b]=shopNightColor(bandNight);col.setRGB(r,gg,b);}}
      // the follow camera inside / right behind the ball: screen-door it (the island's see-through rule for what stands between camera and player)
      toC.copy(camPos).sub(group!.position);const inside=toC.length()<G.r+1.5;let between=false;
      if(!inside){const px=c.x-camPos.x,py=G.y+1-camPos.y,pz=c.z-camPos.z,l2=px*px+py*py+pz*pz,tt=Math.max(0,Math.min(1,-(toC.x*px+toC.y*py+toC.z*pz)/(l2||1)));

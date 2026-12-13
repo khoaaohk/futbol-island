@@ -2173,11 +2173,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }});if(paceDue())yield;
   lampSites.push(...coralCay.lampSites,...eastPier.lampSites);
   lampSites.push(...summitIsle.lampSites);
-  lampSites.push(...stadiumLights.lampSites);// one pool batch for the whole stadium area (chunk 'stadium'), not one per 50 m cell
+  if(!s2c)/* night-n3: with lag_stadium2 the old bowl's lamps are cut (s2Cut): so are their pools */lampSites.push(...stadiumLights.lampSites);// one pool batch for the whole stadium area (chunk 'stadium'), not one per 50 m cell
   // Nov 13 2026: warm pools on the pavement in front of the two lit Konbinis and the stadium's machine row (instances in the existing
   // pool batches: the stadium's joins chunk 'stadium').
   lampSites.push({x:ISLAND_SQUARE_KONBINI.x-.3,z:ISLAND_SQUARE_KONBINI.front+2.6,ground:.05,poolWidth:10,poolDepth:4.5},{x:CAY_KONBINI.x-.3,z:CAY_KONBINI.front+2.6,ground:.05,poolWidth:10,poolDepth:4.5},
-   {x:STADIUM_SHOP_X,z:STADIUM_SHOP_WALL_Z+STADIUM_SHOP_POOL.dz,ground:.02+STADIUM_BASE,poolWidth:STADIUM_SHOP_POOL.width,poolDepth:STADIUM_SHOP_POOL.depth,chunk:'stadium'});if(paceDue())yield;
+   {x:STADIUM_SHOP_X,z:STADIUM_SHOP_WALL_Z+STADIUM_SHOP_POOL.dz,ground:.02+STADIUM_BASE,poolWidth:STADIUM_SHOP_POOL.width,poolDepth:STADIUM_SHOP_POOL.depth,chunk:'stadium'});if(s2c)lampSites.pop();/* night-n3: and the old shop row's pool */if(paceDue())yield;
   const signStates=nightSigns.map(material=>({material,intensity:material.emissiveIntensity}));
 
   // Spatial/material batches preserve culling: a distant city's meshes never share
