@@ -141,7 +141,7 @@ function build(t:ShuttleTools):ShuttleStats{
   // park lamp at the north end of the platform's back edge
   /* round3-finish (RIDES-QA T2a: the walk from the Kick-about Sands halt stalled at (-104.1,-184.5)): at Sands the link from the halt lands
      on THIS end of the pad, straight into the lamp; that stop's lamp stands at the pad's south end (past the board's legs) instead */
-  {const q=off(stp.id==='sands'?stp.s1-.35:stp.s0+1.2,-P.v0-P.depth+.35,0);let head=top;prop('lamp',()=>{head=lampPost(put,q[0],q[2],top,'park');});collide({x:q[0],z:q[2],w:.42,d:.42},'lamp');
+  {const q=off(stp.id==='sands'?stp.s1-.97/* round3-finish: against the board's south leg (0.61 m between them made a walker pocket) */:stp.s0+1.2,-P.v0-P.depth+.35,0);let head=top;prop('lamp',()=>{head=lampPost(put,q[0],q[2],top,'park');});collide({x:q[0],z:q[2],w:.42,d:.42},'lamp');
    /* night-n3: its pool + head halo (NIGHT-SPEC N3.2: a pool under every stadium-land lamp; the island's one glow-spot draw, Night only) */glowSpot(q[0],head,q[2],top+.03,LAMP_POOL.r,LAMP_POOL.halo);glowSpot(q[0],head,q[2],top+.03,LAMP_POOL.core,0)/* night-merge: stacked core */;}
   // name board on two legs at the platform's south part, facing EAST (the track, the footpath, the tram's windows)
   {const u=4.3,bw=3.5,bh=.82,yb=top+2.05,q=off(sm+u,-P.v0-P.depth+.3,0),o=soup(C.board,z);o.box(q[0],yb,q[2],tx,tz,bw/2,.04,bh/2);
