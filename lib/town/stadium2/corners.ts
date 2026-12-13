@@ -150,6 +150,10 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
       gate's name hangs under the slab facing the ring, an arrow either side pointing on to the pitch (clear height under them 6.0 m) */
    const [qE,qN]=cornerDU(q,lb+.3),c=cornerXZ(q,A.tMid,qE,qN),y0=P.baseY+slab-1;
    if(g){labels.push({kind:'label',text:g.name,x:c.x,y:y0+.4,z:c.z,w:4.4,h:.66,yaw:Math.atan2(A.nx,A.nz)});
+    /* round4-merge (Q4 line, T6): the name hung in the air under the slab: an ink backing board behind it, hung from the slab's underside
+       (4.7 m x the label's foot -.1 .. the slab), 15 mm behind the label: +2 tris */
+    {const bw=2.35,yb=y0+.4-.43,yt=y0+1,bp=(t:number,y:number)=>[c.x+A.tx*t-A.nx*.015,y,c.z+A.tz*t-A.nz*.015],q=[bp(-bw,yb),bp(bw,yb),bp(bw,yt),bp(-bw,yt)],e1=[q[1][0]-q[0][0],0,q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]],nx=e1[1]*e2[2]-e1[2]*e2[1],nz=e1[0]*e2[1]-e1[1]*e2[0],fl=nx*A.nx+nz*A.nz<0;
+     parts.push({kind:'mesh',group:'inner',far:false,pos:(fl?[0,2,1,0,3,2]:[0,1,2,0,2,3]).flatMap(i=>q[i]),c:'#244d49',id:'portal-board'});}
     const tri:number[]=[],pt=(t:number,y:number)=>[c.x+A.tx*t+A.nx*.02,y,c.z+A.tz*t+A.nz*.02],fw=(a:number[],b:number[],d:number[])=>{const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];tri.push(...(n[0]*A.nx+n[2]*A.nz>=0?[...a,...b,...d]:[...a,...d,...b]));};
     for(const t0 of [-2.95,2.95]){const a=pt(t0-.1,y0+.05),b=pt(t0+.1,y0+.05),c2=pt(t0+.1,y0+.45),d=pt(t0-.1,y0+.45);fw(a,b,c2);fw(a,c2,d);fw(pt(t0-.32,y0+.45),pt(t0+.32,y0+.45),pt(t0,y0+.85));}
     parts.push({kind:'mesh',group:'inner',far:false,pos:tri,c:'#f4f1e6',id:'portal-arrow'});}}
@@ -210,7 +214,7 @@ export function s2CornerTunnelParts(q:CornerQ,parts:Part[],labels:LabelPart[]){c
    piece('tunnel-'+q.id+'-lintel-ring',CONCRETE_D,w,N_WALL);if(pk.length)parts.push({kind:'mesh',group:'inner',far:false,c:CONCRETE,pos:pk,id:'tunnel-'+q.id+'-lintel-ring'});}/* the pocket: the slab's own paint */
   // the pitch-side lintel: a solid block over the mouth (the chord, extended over both wing walls), lintelD deep (it takes in the first
   // bridged row's curved riser), its top level with the wing walls' coping; a cream coping on top = the rail over the opening
-  {const w:number[]=[],cp:number[]=[],o0=-half-wg,o1=half+wg,r9=lowerRowTop(Math.round(T.mouthU/P.lower.rowDepth));
+  {const w:number[]=[],cp:number[]=[],o0=-half-wg-.015,o1=half+wg+.015/* round4-merge (Q2's finding): 15 mm past the row ends (they met coplanar at the 4 mouths) */,r9=lowerRowTop(Math.round(T.mouthU/P.lower.rowDepth));
    face(w,[V(o0,sM(o0),ceil),V(o1,sM(o1),ceil),V(o1,sM(o1),top),V(o0,sM(o0),top)],TO_PITCH);
    face(w,[V(o0,sM(o0)-dl,r9-.02),V(o1,sM(o1)-dl,r9-.02),V(o1,sM(o1)-dl,top),V(o0,sM(o0)-dl,top)],TO_RING);
    for(const [o,n] of [[o0,NTAN],[o1,TAN]] as const)face(w,[V(o,sM(o),ceil),V(o,sM(o)-dl,ceil),V(o,sM(o)-dl,top),V(o,sM(o),top)],n);

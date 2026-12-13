@@ -55,7 +55,7 @@ export const MOUTH_INK=.75,PANEL=4,JOINT_F=.64,JOINT_W=.05,CAP=.4;
  *  wall run, the worst glitch in the stadium): the wall layers' offsets from the wall face (m). WALL_PAINT = the void / fade run and the
  *  cap band; SKIRT = the ink dado + cream line (15 mm over the paint); FRAME = the tunnels' green ring-side jambs (15 mm over the skirting);
  *  RETURN = the skirting's 0.3 m return round the hall's corner onto the ring wall; END_CAP = the ink end cap where a stair slot opens the wall */
-export const WALL_PAINT=.03,SKIRT=.045,FRAME_OFF=.06,RETURN=.3,END_CAP=.06;
+export const WALL_PAINT=.03,SKIRT=.06,FRAME_OFF=.075,RETURN=.3,END_CAP=.06;/* round4-merge (Q5's finding: the Main Entrance mouth flickered at night from the south plaza, 96 m off): the skirting 3 cm over the paint (was 1.5 cm), the frame 1.5 cm over it */
 /** the walls' wall-field factor (the bowl's s2Light at mid height, so the fade ends on the wall's own tone) */
 const FIELD_F=.78;
 /** each passage's cap-band role: the quarter it opens from (four different colours on the four corner gates) */

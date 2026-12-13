@@ -94,5 +94,5 @@ ok('name boards on all four facades (east fascia, west, north, south), one canva
 ok('the label atlas has mips (R7: read from > 12 m) and the shop atlas keeps its chain',()=>{
  assert.equal(M.S2_LABEL_ATLAS.mips,true);assert.ok(M.S2_LABEL_ATLAS.aniso>=1&&M.S2_LABEL_ATLAS.aniso<=4);
  assert.match(fs.readFileSync(path.join(base,'lib/town/stadium2/storeFronts.ts'),'utf8'),/generateMipmaps=true;map\.minFilter=T\.LinearMipmapLinearFilter/);});
-ok('the centre logo height the merge needs (pitchLogo.ts S2_PITCH_LOGO): >= 15 mm over the line tops (R2)',()=>{const P=LG.S2_PITCH_LOGO;assert.ok(P.y-P.lineTop>=.015-1e-9,'logo '+P.y+' line top '+P.lineTop);});
+ok('the centre logo height (pitchLogo.ts S2_PITCH_LOGO = Q2\'s stack, round4-merge): >= 15 mm UNDER the line tops, the lines read over it (R2)',()=>{const P=LG.S2_PITCH_LOGO;assert.ok(P.lineTop-P.y>=.015-1e-9,'logo '+P.y+' line top '+P.lineTop);const W=require('fs').readFileSync(require('path').join(__dirname,'../lib/town/stadiumWorld.ts'),'utf8');assert.ok(W.includes('pitchLogo(STADIUM2?'+String(P.y).replace('0.','.')),'stadiumWorld.ts lays the logo at S2_PITCH_LOGO.y');});
 process.exit(failed?1:0);

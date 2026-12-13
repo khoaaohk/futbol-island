@@ -16,7 +16,9 @@ export const S2_BACK_LOGO={w:11.5,proud:.11,/* round3-finish: 8 cm outside the f
  *  this lazy file): the centre logo's height over the island root with the switch on. Lines: lineBox at ly = -.026, 8 mm thick (top -.022);
  *  the logo at ly + .019 = -.007, 15 mm over the line tops. Q2 sets `pitchLogo(ly+.019)` in its STADIUM2 branch and stops the halfway
  *  line at the logo's box; nothing here moves the baked mesh. tests/stadium2-decals.cjs pins the gap. */
-export const S2_PITCH_LOGO={lineY:-.026,lineTop:-.022,y:-.026+.019} as const;
+/* round4-merge: Q2's stack wins (stadiumWorld.ts STADIUM2 branch pitchLogo(-.03); mount.ts lines 8 mm thick, tops -.014): the logo lies
+   16 mm UNDER the line tops (the white lines read over it), 15 mm over the stripes (-.045); tests/stadium2-pitch-lines.cjs measures it. */
+export const S2_PITCH_LOGO={lineY:-.022,lineTop:-.014,y:-.03} as const;
 /** texel size at the wall (m): the owner's "one texel <= 2.5 cm" rule (tests/stadium2-screens.cjs) */
 export const s2BackLogoTexel=()=>S2_BACK_LOGO.w/S2_BACK_LOGO.px;
 type Three=typeof import('three');

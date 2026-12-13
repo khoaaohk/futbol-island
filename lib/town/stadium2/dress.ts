@@ -103,7 +103,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   for(const sg of [-1,1]){const a=sg*(h+G.post/2+.3);
    ob(a-.68,a+.68,-.1,1.26,0,PY,C.pier);ob(a-.74,a+.74,-.16,1.32,PY-2.6,PY-2,P.sides[0].accent);ob(a-.78,a+.78,-.2,1.36,0,.7,C.plinth);}
   ob(-h-G.post-.68,h+G.post+.68,0,1.1,PY-1.5,PY+.03,C.frame);
-  labels.push({kind:'label',text:g.name,x:g.x+g.outX*1.12,y:P.baseY+PY-.75,z:g.z+g.outZ*1.12,w:GATE_NAME.w,h:GATE_NAME.h,yaw:Math.atan2(g.outX,g.outZ)});}
+  labels.push({kind:'label',text:g.name,x:g.x+g.outX*1.12,y:P.baseY+PY-.75,z:g.z+g.outZ*1.12,w:Math.min(GATE_NAME.w,2*(h+G.post/2+.3-.68-.03))/* round4-merge (Q4 line): clear of the pylons (was 0.73 m into each) */,h:GATE_NAME.h,yaw:Math.atan2(g.outX,g.outZ)});}
  // 9. THE SIGN PANEL: a cream picture frame round the fascia's dark frame and a ledge under it (the sign's art itself is the old gate sign)
  {const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
   for(const [a0,a1,h0,h1] of [[-hw-b,hw+b,cy+hh,cy+hh+b],[-hw-b,hw+b,cy-hh-b,cy-hh],[-hw-b,-hw,cy-hh,cy+hh],[hw,hw+b,cy-hh,cy+hh]] as const)
