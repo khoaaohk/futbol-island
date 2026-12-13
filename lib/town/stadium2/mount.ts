@@ -61,7 +61,8 @@ function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.bas
    if(ov){c=ov===S2C.brand?CROWN_C:PAINT_ALT.get(ov)??new T.Color(ov);PAINT_ALT.set(ov,c);}}
   if(c===CROWN_C){out[v*3]=S2_CROWN_LINEAR[0];out[v*3+1]=S2_CROWN_LINEAR[1];out[v*3+2]=S2_CROWN_LINEAR[2];continue;}/* stadium-fix14 (I): the crown = the logo's rendered green (palette.ts) */
   out[v*3]=c.r*f;out[v*3+1]=c.g*f;out[v*3+2]=c.b*f;}
- g.setAttribute('color',new T.BufferAttribute(out,3));if(g.getAttribute('uv'))g.deleteAttribute('uv');return g;}
+ g.setAttribute('color',new T.BufferAttribute(out,3));/* TEMP N1 paint uv (drop at merge): N2's own marks (part.night) only; N1's rule writes the rest */const nm=(p as {night?:readonly [number,number]}).night,uv=new Float32Array(n.count*2);if(nm&&nm[0]>0)for(let v=0;v<n.count;v++){uv[v*2]=nm[0];uv[v*2+1]=nm[1];}
+ g.setAttribute('uv',new T.BufferAttribute(uv,2));return g;}
 /** stadium-polish: the camera, as the mount's update last saw it (the wall-occlusion step in f1Setup reads it). */
 const S2_CAM={x:0,y:1e9,z:0};
 /** stadium-polish: a box standing on the terrace never shows its underside (no camera goes under the ground): its bottom face (the
