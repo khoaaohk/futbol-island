@@ -48,6 +48,8 @@ export function setStoreEnter(f:((store:string)=>boolean)|null){storeDoor.enter=
 export const STORE_FRONT={awning:2.2,walk:2.8,solid:.95} as const;
 /** Metres from the walk-up line that count as "at the store". */
 export const STORE_REACH=3.2;
+/** round4-Q4: the shop atlas's anisotropy (the tilted name boards and the blades are read at a slant from the forecourt; was 1). */
+export const STORE_ATLAS_ANISO=4;
 /** stadium-entrances (owner Dec 12): the shop signs stand out of the facade. box = the bay board's reach past the facade line; the name
  *  board (w x h, its bottom edge `out` m past the facade, leaning back `tilt` degrees: its face turned up to the follow camera); the
  *  blades (out from the box sign, h tall, bottom at y: all above 5 m, nothing in the walk-up). */
@@ -138,7 +140,7 @@ export function buildFront(/* exported for tests/stadium2-dress.cjs (coplanar sw
   for(const sg of [-1,1])box(sg<0?d.x-d.w/2-.15:d.x+d.w/2,sg<0?d.x-d.w/2:d.x+d.w/2+.15,0,h,0,.3,CREAM);
   box(d.x-d.w/2-.15,d.x+d.w/2+.15,h,h+.15,0,.3,CREAM);const hx=d.x+Math.sign(wm-d.x)*(d.w/2-.25);box(hx-.04,hx+.04,1,1.3,.1,.16,CREAM);
   // the empty "Store partner" placard over the door, on the fascia band
-  box(d.x-.8,d.x+.8,4.45,5.15,.45,.51,'#33474c');quad(1.4,.6,d.x,4.8,.53,PARTNER(i));}
+  box(d.x-.8,d.x+.8,4.45,5.15,.45,.51,'#33474c');quad(1.3,.65,d.x,4.8,.53,PARTNER(i));}/* round4-Q4 (T6): the placard cell's own 2:1 (was 1.4 x .6: 17 % wide) */
  // 4. THE FASCIA BAND (the store's own colour) across the bay between the window head and the sign
  box(-W/2,W/2,head,B.sign.h0,0,.45,s.sign.ground);
  // 5. THE SIGN across the bay in the sign zone: a gold-wood frame, the board in the store's colour, the painted name panel centred
@@ -179,7 +181,7 @@ export function buildKiosk(m:StoreFrontMount,s:Store,i:number,swatch:Map<string,
  const cw=Math.min(.9,w/len-.15),ch=cw*232/168;for(let k=0;k<len;k++)quad(cw,ch,x0+(k+.5)*w/len,h0+.12+ch/2,.07,CARD(i,k));
  box(x0-.1,x1+.1,h0-.08,h0,0,.12,CREAM);// the sill
  quad(B.width,.15,0,h0/2,.02,null,s.sign.ground);// a kick plate in the store's colour
- const sw=B.sign.w,sh=B.sign.h1-B.sign.h0;quad(sw+.2,sh+.2,0,(B.sign.h0+B.sign.h1)/2,.02,null,s.sign.ground);quad(sw,sw/4>sh?sh:sw/4,0,(B.sign.h0+B.sign.h1)/2,.04,SIGN(i));
+ const sw=B.sign.w,sh=B.sign.h1-B.sign.h0;quad(sw+.2,sh+.2,0,(B.sign.h0+B.sign.h1)/2,.02,null,s.sign.ground);{const kw=Math.min(sw,sh*4);quad(kw,kw/4,0,(B.sign.h0+B.sign.h1)/2,.04,SIGN(i));}/* round4-Q4 (T6): the cell's 4:1 kept (a short zone narrows the name, never squashes it) */
  const mat=new T.Matrix4().makeRotationY(Math.PI-m.yaw).setPosition(m.x,m.y,m.z);for(const p of parts)p.applyMatrix4(mat);
  return parts;}
 
@@ -217,7 +219,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
  const tick=()=>{raf=0;if(gone)return;const t0=performance.now();
   if(step===0){if(!jobs){stores=STORE_CATALOG.stores.filter(s=>mounts.some(m=>m.store===s.id));const a=paintAtlas(stores);swatch=a.swatch;jobs=a.jobs;atlas=a.canvas;}
    const job=jobs.shift();if(job){job();timings['paint'+jobs.length]=+(performance.now()-t0).toFixed(1);raf=requestAnimationFrame(tick);return;}/* one sign / card per frame */
-   map=new T.CanvasTexture(atlas!);map.colorSpace=T.SRGBColorSpace;map.anisotropy=1;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.name='s2-store-atlas';}
+   map=new T.CanvasTexture(atlas!);map.colorSpace=T.SRGBColorSpace;map.anisotropy=STORE_ATLAS_ANISO;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.name='s2-store-atlas';}
   else if(step===1){const parts:T.BufferGeometry[]=[];for(const m of mounts){if(m.kind)continue;const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildFront(m,stores[i],i,swatch));}
    baseIdx=parts.reduce((a,g)=>a+(g.index?g.index.count:g.attributes.position.count),0);/* stadium-concourse: the kiosk windows come after the fronts (drawRange) */
    for(const m of mounts){if(m.kind!=='kiosk')continue;const i=stores.findIndex(s=>s.id===m.store);parts.push(...buildKiosk(m,stores[i],i,swatch));}

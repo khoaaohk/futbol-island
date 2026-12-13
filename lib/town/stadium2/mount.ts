@@ -44,7 +44,32 @@ import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPa
 import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
-import {s2Dress,s2WestBoardSign} from './dress';import {s2PitchLogoAndBacks} from './pitchLogo';import {buildEntrances,isOldGateFrame} from './entrances';
+import {s2Dress,s2WestBoardSign,WEST_BOARD,DRESS_C} from './dress';import {s2PitchLogoAndBacks} from './pitchLogo';
+/** round4-Q4 (R7 / T6, audit: small labels shimmer from the rows, pitch-39 / lower-28): the label atlas (512 x 512) carries a mip chain
+ *  (+1/3 of 1 MB = +0.33 MB GPU; the same texture object), a small anisotropy for the oblique boards, and each text cell's v range is inset
+ *  `inset` px so a coarse mip level does not pull the neighbour row's paint onto a label's edge. Look choice: one constant. */
+export const S2_LABEL_ATLAS={mips:true,aniso:4,inset:1.5,px:512,rows:8} as const;
+/** round4-Q4 (coordinator ruling Dec 13 2026: the NORTH facade had no stadium name, the south neither): "MLS GO Stadium" name boards on
+ *  these facades in the WEST board's style (dress.ts WEST_BOARD: a cream box .5 m proud, in front of the piers, round a dark panel; the
+ *  fascia's own canvas on the panel), centred on the side (a 0: under the screen). The cream box emits no back face (R3): 10 + 2 triangles a
+ *  board on the outer mesh; the sign = +2 triangles in the fascia's one geometry (0 draws, 0 materials, 0 textures, 0 programs). */
+export const S2_NAME_BOARD_SIDES:readonly SideId[]=['north','south'];
+/** The MLS GO name canvas's width (the east fascia 26 m across: 26 / 1040 = 2.5 cm a texel; the 12 m boards 1.15 cm). */
+export const S2_FASCIA_PX=1040;
+/** The name boards: per side, the cream box (local a / h / proud from WEST_BOARD), the panel and the sign quad in world terms. */
+export function s2NameBoards(){const P=s2Params(),B=WEST_BOARD;return S2_NAME_BOARD_SIDES.map(id=>{const s=P.sides.find(q=>q.id===id)!,c=s2At(s,s.wall+B.sign.proud,0,B.sign.hc);
+ return {side:id,s,sign:{x:c.x,y:c.y,z:c.z,w:B.sign.w,h:B.sign.h,yaw:outYaw(s)}};});}
+/** The boards' paint pieces (mount.ts adds them to the parts list; 'outer' group, like the west board's). */
+export function s2NameBoardParts():Part[]{const B=WEST_BOARD,out:Part[]=[];
+ for(const {s} of s2NameBoards()){const w=(d:number,a:number,h:number)=>s2At(s,s.wall+d,a,h),o0=w(0,0,B.h0),o1=w(1,0,B.h0),t1=w(0,1,B.h0),N:[number,number,number]=[o1.x-o0.x,0,o1.z-o0.z],Tg:[number,number,number]=[t1.x-o0.x,0,t1.z-o0.z];
+  const quad=(q:{x:number;y:number;z:number}[],n:readonly number[]):number[]=>{const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z],
+   c=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=c[0]*n[0]+c[1]*n[1]+c[2]*n[2]<0;return (flip?[0,2,1,0,3,2]:[0,1,2,0,2,3]).flatMap(i=>[q[i].x,q[i].y,q[i].z]);};
+  const A=B.a,p=B.proud,h0=B.h0,h1=B.h1,box=[
+   quad([w(p,-A,h0),w(p,A,h0),w(p,A,h1),w(p,-A,h1)],N),/* front */quad([w(0,-A,h1),w(0,A,h1),w(p,A,h1),w(p,-A,h1)],[0,1,0]),/* top */
+   quad([w(0,-A,h0),w(0,A,h0),w(p,A,h0),w(p,-A,h0)],[0,-1,0]),/* underside */quad([w(0,-A,h0),w(p,-A,h0),w(p,-A,h1),w(0,-A,h1)],Tg.map(v=>-v)),quad([w(0,A,h0),w(p,A,h0),w(p,A,h1),w(0,A,h1)],Tg)].flat();
+  out.push({kind:'mesh',group:'outer',far:false,c:DRESS_C.cream,id:'dress',pos:box} as Part);
+  const Q=B.panel;out.push({kind:'mesh',group:'outer',far:false,c:DRESS_C.frame,id:'dress',pos:quad([w(Q.proud,-Q.a,Q.h0),w(Q.proud,Q.a,Q.h0),w(Q.proud,Q.a,Q.h1),w(Q.proud,-Q.a,Q.h1)],N)} as Part);}
+ return out;}import {buildEntrances,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
@@ -106,6 +131,7 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the MLS GO Sta
 export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null}):Stadium2Mount{
  const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['outer','inner','east','west','north','south'];
  {const d=s2Dress();parts.push(...d.parts);labels.push(...d.labels);}
+ parts.push(...s2NameBoardParts());/* round4-Q4: the north + south name boards (S2_NAME_BOARD_SIDES) */
  {/* N1 night: the upper straight-side cards are two seats wide (standsParts.ts upperPairs): width + the second person's colour, matched
     by position (parts.ts places each card at s2StandCards' x, z); +0 triangles */
   const key=(x:number,z:number)=>x.toFixed(2)+':'+z.toFixed(2),pairs=new Map<string,{w:number;pick2:number}>();
@@ -129,14 +155,17 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  if(o.gateSign){const F=s2Facade(),f=F.sign,g0=new T.PlaneGeometry(f.w,f.h);g0.rotateY(F.yaw);g0.translate(f.x+.04,f.y,f.z);/* fix5: 30 mm proud of the dark frame (was 10: the sign flickered) */
   /* round3-merge (R3 15): the WEST name board's sign = a second quad of the same canvas in this one mesh (same material, +0 draws, +2 tris;
      12 m over 1024 px = 1.2 cm a texel, under the 2.5 cm cap) */
-  const W=s2WestBoardSign(),g1=new T.PlaneGeometry(W.w,W.h);g1.rotateY(W.yaw);g1.translate(W.x,W.y,W.z);const g=mergeGeometries([g0,g1])??g0;if(g!==g0){g0.dispose();g1.dispose();}g.computeBoundingSphere();
+  const W=s2WestBoardSign(),g1=new T.PlaneGeometry(W.w,W.h);g1.rotateY(W.yaw);g1.translate(W.x,W.y,W.z);
+  /* round4-Q4: the north + south boards' signs, the same canvas (12 m over 1040 px = 1.15 cm a texel) */
+  const gs=[g0,g1,...s2NameBoards().map(b=>{const q=new T.PlaneGeometry(b.sign.w,b.sign.h);q.rotateY(b.sign.yaw);q.translate(b.sign.x,b.sign.y,b.sign.z);return q;})];
+  const g=mergeGeometries(gs)??g0;if(g!==g0)for(const q of gs)q.dispose();g.computeBoundingSphere();
   /* stadium-shape3 (MLS GO): the gate sign's canvas is the old arch's 11 x 3 m board (512 x 140): stretched onto this 26 x 4.4 m frame the
      mark read 1.6x too wide. Switch on, the canvas takes the fascia's own shape at 1024 x 173 (the mark ~156 px tall, its source cell is
      176: crisp) and is repainted with drawGateSign (the live gate's lock-up: green keyline mark, no plate, full colour, "Stadium"). The old
      sign that shares this material is not drawn with the switch on (inside the new east stand). Same material, program and texture
      object: +0.6 MB GPU (1024 x 173 + mips vs 512 x 140). The GL texture is re-made once for the new size (dispose). */
   const sm=o.gateSign as T.MeshStandardMaterial,tex=sm.map,cv=tex?.image as HTMLCanvasElement|undefined,ctx=cv&&typeof cv.getContext==='function'?cv.getContext('2d'):null;
-  if(tex&&cv&&ctx&&typeof ctx.fillRect==='function'){const W=1024,H=Math.round(W*f.h/f.w);
+  if(tex&&cv&&ctx&&typeof ctx.fillRect==='function'){const W=S2_FASCIA_PX,H=Math.round(W*f.h/f.w);/* round4-Q4: 1040 px (was 1024: 26 m / 1024 = 2.54 cm a texel, over the R7 2.5 cm cap) */
    const paint=(img:HTMLImageElement|null)=>{if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;tex.dispose();}drawGateSign(ctx,W,H,img);tex.needsUpdate=true;};
    paint(null);withBand(img=>{if(img)paint(img);});}
   fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;}
@@ -187,6 +216,27 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    return prepped>=prepList.length;}};
 }
 
+/** round4-Q4 (T6): every quad of the label mesh, PURE (Node tests read it): world centre, size, yaw (PlaneGeometry(w, h)[.rotateX(-PI/2) when
+ *  flat].rotateY(yaw).translate), the atlas rect (u0..u1, v0..v1) and its source size in px. Text labels: their own row (texts in first-seen
+ *  order); the MLS GO marks: rows R0 (the facade band) and R0+1 (the inner fascia, the pitch boards, the rim roundels), 113 x 62 px cells. */
+export type S2LabelQuad={kind:'text'|'band'|'fascia'|'board'|'roundel';text?:string;x:number;y:number;z:number;w:number;h:number;yaw:number;flat:boolean;u0:number;u1:number;v0:number;v1:number;srcW:number;srcH:number};
+export function s2LabelQuads(labels:readonly LabelPart[]):S2LabelQuad[]{const texts=[...new Set(labels.map(l=>l.text))],A=S2_LABEL_ATLAS,cellH=A.px/A.rows,R0=texts.length,out:S2LabelQuad[]=[];
+ /* T6 (R7: the cell's aspect kept): a quad that is not the cell's 8 : 1 (the corner gates' names, corners.ts: 6.67 : 1) samples the CENTRE of
+    its row at its own aspect (the name is drawn centred and short: nothing cut) instead of squeezing the whole row into it */
+ for(const l of labels){const i=texts.indexOf(l.text),a=l.w/l.h,h0=cellH-2*A.inset,wpx=Math.min(A.px,a*h0),hpx=wpx/a,cv=1-(i+.5)/A.rows;
+  out.push({kind:'text',text:l.text,x:l.x,y:l.y,z:l.z,w:l.w,h:l.h,yaw:l.yaw,flat:false,u0:.5-wpx/2/A.px,u1:.5+wpx/2/A.px,v0:cv-hpx/2/A.px,v1:cv+hpx/2/A.px,srcW:wpx,srcH:hpx});}
+ const MX=(128-113)/2,MY=1,MW=113,MH=62,P=s2Params(),order=[0,1,0,2,0,3];let n=0;
+ const mark=(kind:S2LabelQuad['kind'],row:number,w:number,x:number,y:number,z:number,yaw:number,cell=order[n++%order.length],flat=false)=>{if(row>=A.rows)return;
+  out.push({kind,x,y,z,w,h:w*MH/MW,yaw,flat,u0:(cell*128+MX)/A.px,u1:(cell*128+MX+MW)/A.px,v0:1-(row*cellH+MY+MH)/A.px,v1:1-(row*cellH+MY)/A.px,srcW:MW,srcH:MH});};
+ for(const s of P.sides)for(let a=-s.span+6;a<=s.span-6+1e-6;a+=12){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
+  const p=s2At(s,s.wall+.1,a,P.concourse.top+.65);mark('band',R0,1.46,p.x,p.y,p.z,outYaw(s));}
+ n=0;for(const s of P.sides){const D=sideDepths(s),F=deckFrame(s),h=(P.upper.soffit-.6+F.aisleH+P.decks.aisle.parapet)/2;
+  for(let a=-s.span+8;a<=s.span-8+1e-6;a+=12){const p=s2At(s,D.upperFront-.3-.03,a,h);mark('fascia',R0+1,2.6,p.x,p.y,p.z,outYaw(s)+Math.PI);}}
+ /* POLISH2 P2 (owner: the MLS GO name + mark approved): the pitch boards' panels (parts.ts s2BoardMarks, the fascia row's cells in turn) and
+    the four corner roundels' marks lying flat on the rim (standsParts.ts s2RoofRoundels, green) */
+ n=0;for(const b of s2BoardMarks())mark('board',R0+1,b.w,b.x,b.y,b.z,b.yaw);for(const r of s2RoofRoundels())mark('roundel',R0+1,r.w,r.x,r.y,r.z,r.yaw,0,true);
+ return out;}
+
 /** The label atlas: 8 rows of 512 x 64 cells; one quad per label, one mesh. Browser only (Node tests: no canvas, no labels). */
 function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Material[]):T.Mesh|null{
  if(typeof document==='undefined'||!labels.length)return null;const texts=[...new Set(labels.map(l=>l.text))];
@@ -208,22 +258,15 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  paint(null);
  const tex=new T.CanvasTexture(canvas);
  // MEMORY-RULES R6: the 512² canvas is not held after upload (a shipped KTX2 replaces it before default): released once the band is in.
- // M3: no mip generation on the device (seam: the shipped compressed atlas replaces this canvas, F9). S1b: these settings sat inside the comment.
- tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;textures?.push(tex);
+ // M3 (was: no mip generation on the device; no compressed atlas ever replaced this canvas): round4-Q4 turns the chain on (+0.33 MB, measured below the +2 MB spot rule).
+ tex.colorSpace=T.SRGBColorSpace;textures?.push(tex);
+ /* round4-Q4 (R7): mips + a small anisotropy (S2_LABEL_ATLAS): the gate names and the board / fascia marks are read from 12-90 m (the rows,
+    the pitch, the plaza); without a chain they sparkled as the camera moved. Magnification (near) is unchanged: no blur up close. */
+ if(S2_LABEL_ATLAS.mips){tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=S2_LABEL_ATLAS.aniso;}else{tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;}
  withBand(img=>{if(img){paint(img);tex.needsUpdate=true;}releaseAfterUpload(tex);});
  const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials?.push(mat);// = world.ts sign(): same program
- const geos=labels.map(l=>{const g=new T.PlaneGeometry(l.w,l.h),uv=g.getAttribute('uv'),i=texts.indexOf(l.text),v0=1-(i+1)/8,v1=1-i/8;
-  for(let k=0;k<uv.count;k++)uv.setY(k,uv.getY(k)>.5?v1:v0);g.rotateY(l.yaw);g.translate(l.x,l.y,l.z);return g;});
- const P=s2Params(),order=[0,1,0,2,0,3];let n=0;
- const mark=(row:number,w:number,x:number,y:number,z:number,yaw:number,cell=order[n++%order.length],flat=false)=>{const g=new T.PlaneGeometry(w,w*MH/MW),uv=g.getAttribute('uv');
-  for(let k=0;k<uv.count;k++){uv.setY(k,1-(row*cellH+(uv.getY(k)>.5?MY:MY+MH))/512);uv.setX(k,(cell*128+MX+(uv.getX(k)>.5?MW:0))/512);}if(flat)g.rotateX(-Math.PI/2);g.rotateY(yaw);g.translate(x,y,z);geos.push(g);};
- if(bandRows[0])for(const s of P.sides)for(let a=-s.span+6;a<=s.span-6+1e-6;a+=12){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
-  const p=s2At(s,s.wall+.1,a,P.concourse.top+.65);mark(bandRows[0].row,1.46,p.x,p.y,p.z,outYaw(s));}
- n=0;if(bandRows[1])for(const s of P.sides){const D=sideDepths(s),F=deckFrame(s),h=(P.upper.soffit-.6+F.aisleH+P.decks.aisle.parapet)/2;
-  for(let a=-s.span+8;a<=s.span-8+1e-6;a+=12){const p=s2At(s,D.upperFront-.3-.03,a,h);mark(bandRows[1].row,2.6,p.x,p.y,p.z,outYaw(s)+Math.PI);}}
- /* POLISH2 P2 (owner: the MLS GO name + mark approved): the pitch boards' panels (parts.ts s2BoardMarks, the fascia row's cells in turn) and
-    the four corner roundels' marks lying flat on the rim (standsParts.ts s2RoofRoundels, green) */
- n=0;if(bandRows[1]){for(const b of s2BoardMarks())mark(bandRows[1].row,b.w,b.x,b.y,b.z,b.yaw);for(const r of s2RoofRoundels())mark(bandRows[1].row,r.w,r.x,r.y,r.z,r.yaw,0,true);}
+ const geos=s2LabelQuads(labels).map(q=>{const g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv');
+  for(let k=0;k<uv.count;k++){uv.setX(k,uv.getX(k)>.5?q.u1:q.u0);uv.setY(k,uv.getY(k)>.5?q.v1:q.v0);}if(q.flat)g.rotateX(-Math.PI/2);g.rotateY(q.yaw);g.translate(q.x,q.y,q.z);return g;});
  const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();
  const mesh=new T.Mesh(merged,mat);mesh.name='stadium2-labels';mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.ownDraw=true;mesh.userData.skipRoofObstacle=true;return mesh;}
 
