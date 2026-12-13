@@ -12,6 +12,11 @@
 import {s2ScreenBacks} from './parts';
 /** the backs' mark: width (m), lift off the back (m); the picture is drawn at `px` across (= stadiumWorld.ts PITCH_LOGO.px) */
 export const S2_BACK_LOGO={w:11.5,proud:.11,/* round3-finish: 8 cm outside the frame's back face (d 83.25 -> 83.33; no z-fight) */px:512,url:'/stadium/mlsgo/logo.webp',aspect:902/476} as const;
+/** round4-Q4 (ROUND4-SPEC Q2-2 / R2; the height ORDER is Q2's: stadiumWorld.ts:232 lays the logo, first-load code that may not import
+ *  this lazy file): the centre logo's height over the island root with the switch on. Lines: lineBox at ly = -.026, 8 mm thick (top -.022);
+ *  the logo at ly + .019 = -.007, 15 mm over the line tops. Q2 sets `pitchLogo(ly+.019)` in its STADIUM2 branch and stops the halfway
+ *  line at the logo's box; nothing here moves the baked mesh. tests/stadium2-decals.cjs pins the gap. */
+export const S2_PITCH_LOGO={lineY:-.026,lineTop:-.022,y:-.026+.019} as const;
 /** texel size at the wall (m): the owner's "one texel <= 2.5 cm" rule (tests/stadium2-screens.cjs) */
 export const s2BackLogoTexel=()=>S2_BACK_LOGO.w/S2_BACK_LOGO.px;
 type Three=typeof import('three');
