@@ -45,7 +45,7 @@ import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
 import {s2Dress} from './dress';import {buildEntrances,isOldGateFrame} from './entrances';
-import {installInteriorView,midKeepsDeck,s2ViewState,VIEW} from './interiorView';
+import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
@@ -250,6 +250,8 @@ export const F1_OCC_NAMES:readonly string[]=['interior-island-grass','island-gro
  *  shows in the ring (stones inside the bowl) and stays; looking OUT of a passage / tunnel most of these show, so those views keep them. */
 export const F1_CORRIDOR_NAMES:readonly string[]=['train-catenary','island-shore-water','beach-finds-main','manhole-rims','manhole-cover-instances','decals-main-island-tufts','decals-main-island-flowers','decals-main-island-strips','continuous-sandy-shore','curved-island-foundation'];
 export const F1_CORRIDOR_HOLD=600;
+/** round3-R4: on the mid concourse (open to the bowl) the grass tufts show at the SW corner (17 px, ab-corners.json): kept there */
+export const F1_CORRIDOR_MID_KEEP:readonly string[]=['decals-main-island-tufts'];
 /** round3-R4 (audit #8, F-02): the north screen's pieces hidden while it stands between the follow camera and a player up on the north
  *  rooftop: the island chunk(s) holding its frame (found by the frame's centre), its picture + score planes (children of the south ones) */
 export const S2_SCREEN_N_NAMES:readonly string[]=['stadium-screen-north','stadium-score-screen-north'];
@@ -282,7 +284,7 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
  const corOff=()=>{if(!corHid.size)return;for(const [m,on] of corHid)m.visible=on;corHid.clear();ox=1e9;/* the wall rule re-reads what it owns */s2F1.cor=0;};
  const corStep=()=>{const v=s2ViewState(),want=!!v&&!v.off&&v.w>=1&&(v.kind===VIEW.RING||v.kind===VIEW.PASS&&v.dir===1),sig=want?v!.key*2+(v!.dir>0?1:0):-1,now=performance.now();
   if(sig!==corSig){corSig=sig;corT=now;corOff();return;}if(!want||corHid.size||now-corT<F1_CORRIDOR_HOLD)return;
-  for(const m of corMeshes()){if(was.has(m))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}s2F1.cor=corHid.size;};
+  const mid=v!.kind===VIEW.RING&&corridorOpen(v!.key);for(const m of corMeshes()){if(was.has(m)||mid&&F1_CORRIDOR_MID_KEEP.includes(m.name))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}s2F1.cor=corHid.size;};
  /* round3-R4 (F-02): the north screen out of the way of a player on the north rooftop (re-checked when the camera or player moved 0.5 m) */
  const SC=S2Land.s2Screen(OP.baseY),NB:S2TallBox={x:OP.centre.x,z:OP.centre.z-SC.z,w:SC.w+2,d:1.2,y0:OP.baseY+OP.outer.top,y1:SC.y+SC.h/2+.6},rimY=OP.baseY+OP.outer.top-1.5;
  let scrList:T.Mesh[]|null=null,scrOn=false,sx=1e9,sy=1e9,sz=1e9,spx=1e9,spz=1e9;const scrHid=new Map<T.Mesh,boolean>();

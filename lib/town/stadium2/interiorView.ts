@@ -415,8 +415,8 @@ export function createInteriorView(){
  *  sky's brightness: day / sunset / night), so the far end fades into shade, never sky; restored exactly on leaving. No draw, no material:
  *  longer far planes cost +5 to +9 draws on the iPhone profile (ringcost-*.json). */
 export const CORR_TONE='#958b93',CORR_EASE=.5;
-/** round3-R4: the far plane of a view open to the bowl (= stadiumSit.ts S2_SEAT_FAR: not imported, first-load) and the open ring key (mid concourse) */
-export const BOWL_FAR=260;export const corridorOpen=(key:number)=>(key>>4)===VIEW.RING&&(key&15)===MID;
+/** round3-R4: the far plane of a view open to the bowl (the far stand across the bowl; the seat view's 260 cost +33 draws on the mid concourse) and the open ring key (mid concourse) */
+export const BOWL_FAR=170;/* across the bowl from any mid-concourse / tunnel spot (153 m straight over, the far stand's fascia in); 260 cost +33 draws at the south mid concourse on the iPhone profile */export const corridorOpen=(key:number)=>(key>>4)===VIEW.RING&&(key&15)===MID;
 const lin=(c:number)=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),TONE=[1,3,5].map(i=>lin(parseInt(CORR_TONE.slice(i,i+2),16)/255));
 type RGB={r:number;g:number;b:number};
 /** round3-R4: the installed view's state (mount.ts's corridor hide list reads it: kind, key, dir, weight); null before the install */
