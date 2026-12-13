@@ -24,17 +24,18 @@ export function s2PitchLogoAndBacks(T:Three,root:import('three').Object3D,backs=
  let mesh:import('three').Mesh|null=null;root.traverse(o=>{if(!mesh&&o.name==='stadium-pitch-logo'&&(o as import('three').Mesh).isMesh)mesh=o as import('three').Mesh;});
  const m=mesh as import('three').Mesh|null;if(!m)return 'no logo mesh';if(m.userData.s2Backs)return 'done before';m.userData.s2Backs=true;
  const mat=m.material as import('three').MeshLambertMaterial;
- if(backs){const g0=m.geometry,p0=g0.getAttribute('position'),u0=g0.getAttribute('uv'),ix=g0.getIndex(),pos:number[]=[],uv:number[]=[],o=m.position;
-  const tri=(i:number)=>{pos.push(p0.getX(i),p0.getY(i),p0.getZ(i));uv.push(u0.getX(i),u0.getY(i));};
-  if(ix)for(let k=0;k<ix.count;k++)tri(ix.getX(k));else for(let k=0;k<p0.count;k++)tri(k);
-  const UV=[[0,0],[1,0],[1,1],[0,1]];
-  for(const q of s2BackLogoQuads())for(const i of [0,1,2,0,2,3]){pos.push(q[i][0]-o.x,q[i][1]-o.y,q[i][2]-o.z);uv.push(UV[i][0],UV[i][1]);}
+ /* round3-merge: the backs are their OWN mesh on the same material (same program; +1 draw where a back is in view): inside the centre
+    logo's mesh they vanished whenever the island's region pass put the baked centre mesh back to its baked `vis:false` (the rim, the
+    rooftop: exactly where the backs are seen) */
+ if(backs){const pos:number[]=[],uv:number[]=[],UV=[[0,0],[1,0],[1,1],[0,1]];
+  for(const q of s2BackLogoQuads())for(const i of [0,1,2,0,2,3]){pos.push(q[i][0],q[i][1],q[i][2]);uv.push(UV[i][0],UV[i][1]);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  g.computeVertexNormals();g.computeBoundingSphere();m.geometry=g;g0.dispose();}
+  g.computeVertexNormals();g.computeBoundingSphere();const bm=new T.Mesh(g,mat);bm.name='stadium2-screen-back-logos';bm.castShadow=bm.receiveShadow=false;
+  bm.matrixAutoUpdate=false;bm.updateMatrix();bm.userData.skipRoofObstacle=true;bm.userData.ownDraw=true;bm.visible=!!mat.map;root.add(bm);m.userData.s2BackMesh=bm;}
  if(mat.map){m.visible=true;return 'backs added; picture already in';}
  if(typeof Image==='undefined'||typeof document==='undefined')return 'no picture (no DOM)';
  const img=new Image();img.decoding='async';
  img.onload=()=>{let src:HTMLImageElement|HTMLCanvasElement=img;try{const cv=document.createElement('canvas');cv.width=S2_BACK_LOGO.px;cv.height=Math.round(S2_BACK_LOGO.px/S2_BACK_LOGO.aspect);const c=cv.getContext('2d');if(c){c.imageSmoothingQuality='high';c.drawImage(img,0,0,cv.width,cv.height);src=cv;}}catch{/* the file as is */}
   const tex=new T.Texture(src);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;/* = stadiumWorld.ts pitchLogo(): the picture as emissive (brand colours, not dulled by the turf light) */
-  mat.map=tex;mat.color.set('#000000');mat.emissive.set('#ffffff');mat.emissiveMap=tex;mat.needsUpdate=true;m.visible=true;mat.addEventListener('dispose',()=>tex.dispose());};
+  mat.map=tex;mat.color.set('#000000');mat.emissive.set('#ffffff');mat.emissiveMap=tex;mat.needsUpdate=true;m.visible=true;const bk=m.userData.s2BackMesh as import('three').Mesh|undefined;if(bk)bk.visible=true;mat.addEventListener('dispose',()=>tex.dispose());};
  img.src=S2_BACK_LOGO.url;return 'backs added; picture loading';}

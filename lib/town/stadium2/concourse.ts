@@ -294,7 +294,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    SQ(s,[[dW,S.a0,P.upper.soffit-.4],[dW,S.a1,P.upper.soffit-.4],[dW,S.a1,P.upper.soffit-.03],[dW,S.a0,P.upper.soffit-.03]],nW,pq);
    for(let a=S.t0+2;a<S.a1-.5;a+=4){const y0=line(a)+1.1,y1=P.outer.top-.9;SQ(s,[[dW+.005,a-JW,y0],[dW+.005,a+JW,y0],[dW+.005,a+JW,y1],[dW+.005,a-JW,y1]],nW,S2C.wall,.64);}
    /* a mural over the upper half of the flight (B5: "one blank cream slab, about 10 m by 8 m"): quarter frame, white ground, the MLS GO mark */
-   {const am=S.t0+.55*(S.t1-S.t0),mw=6,y0=line(am+mw/2)+1.5,y1=y0+3.7,o2=sv(s,dW,am,0),rt:V3=[nW[2],0,-nW[0]],k=aH[0]*rt[0]+aH[2]*rt[2]>0?1:-1,ur:V3=[aH[0]*k,0,aH[2]*k],
+   {const mw=6,cap=P.upper.soffit-.55/* round3-merge (owner picture 1 (a)): wholly under the soffit band, wholly over the flight's line */;let am=S.t0+.55*(S.t1-S.t0);for(let k=0;k<40&&line(am+mw/2)+1.5+3.2>cap;k++)am-=.25;const y0=line(am+mw/2)+1.5,y1=Math.min(y0+3.7,cap),o2=sv(s,dW,am,0),rt:V3=[nW[2],0,-nW[0]],k=aH[0]*rt[0]+aH[2]*rt[2]>0?1:-1,ur:V3=[aH[0]*k,0,aH[2]*k],
      at=(x:number,y:number,p:number):V3=>[o2[0]+ur[0]*x+nW[0]*p,o2[1]+y,o2[2]+ur[2]*x+nW[2]*p];
     quad([at(-mw/2,y0,.02),at(mw/2,y0,.02),at(mw/2,y1,.02),at(-mw/2,y1,.02)],nW,pq);quad([at(-mw/2+.18,y0+.18,.03),at(mw/2-.18,y0+.18,.03),at(mw/2-.18,y1-.18,.03),at(-mw/2+.18,y1-.18,.03)],nW,K.white);
     const lw=mw-.6,lh=Math.min(y1-y0-.5,lw*140/256),lw2=lh*256/140,ly=y0+(y1-y0-lh)/2;aquad([at(-lw2/2,ly,.05),at(lw2/2,ly,.05),at(lw2/2,ly+lh,.05),at(-lw2/2,ly+lh,.05)],muralRect(Qc(sideQ(s)).logo));}

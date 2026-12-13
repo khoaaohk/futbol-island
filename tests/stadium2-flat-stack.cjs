@@ -30,7 +30,7 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
   if(x>FW.minX&&x<FW.maxX&&(Math.abs(z-FW.minZ)<.3||Math.abs(z-FW.maxZ)<.3))out.push({y:Y.edge,c:'walkEdge'});
   if(x>FW.minX&&x<FW.maxX&&z>FW.minZ+.3&&z<FW.maxZ-.3&&(WJ.lines.some(dz=>Math.abs(z-(FW.minZ+FW.maxZ)/2-dz)<WJ.w/2)))out.push({y:WJ.y,c:'walkEdge'});
   {const w=PW.s2WallAt(x,z),o=PW.s2WalkOuter(w.s);if(w.d>.1&&w.d<o&&!inWalk)out.push({y:Y.walk,c:'walk'});if(Math.abs(w.d-o)<PW.S2_WALK.edge)out.push({y:Y.edge,c:'walkEdge'});}
-  for(const p of trails)if(WP.segDistance(x,z,p)<WP.TRAIL_WIDTH/2-.05){out.push({y:-.035/* round3-merge: westPark.ts lifts the trail ribbon to -0.035 with the switch on */,c:'ribbon'});break;}
+  for(const p of trails)if(WP.segDistance(x,z,p)<WP.TRAIL_WIDTH/2-.05){out.push({y:-.045,c:'ribbon'});break;}
   return out;};
  const bad=[];let n=0;const probe=(x0,x1,z0,z1)=>{for(let x=x0;x<=x1;x+=.2)for(let z=z0;z<=z1;z+=.2){const l=layers(x,z);n++;
    for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++)if(l[i].c!==l[j].c&&Math.abs(l[i].y-l[j].y)<.015-1e-9&&bad.length<4000)bad.push(`${l[i].c}/${l[j].c} ${(Math.abs(l[i].y-l[j].y)*1000).toFixed(0)}mm at ${x.toFixed(1)},${z.toFixed(1)}`);}};
