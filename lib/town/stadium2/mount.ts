@@ -39,7 +39,7 @@ import {S2_STANDS_WALK} from './standsWalk';
 import {S2_STANDS_SEATS} from './standsSeats';
 /** stadium-stands: the walkable stands + the seat table go live with the mounted bowl (first-frame readers: rooftopTravel.ts, stadiumSeats.ts). */
 export function installStands(){S2RT.walk=S2_STANDS_WALK;S2RT.seats=S2_STANDS_SEATS;}
-import {STADIUM_NIGHT} from '../stadiumNight';
+import {STADIUM_NIGHT,S2_PITCH_ON} from '../stadiumNight';
 import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPaint';// N1 night core
 import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
@@ -346,12 +346,12 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;
   if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
  /* N1 night: the pitch's light is the S2 branch of stadiumNight.ts (turfMid in the middle -> turfEdge at the touchline, in the turf's
-    own fill patch, '-s2' cache key): a turf whose program carries it takes no flat emissive (it would wash the falloff out); one that
+    own fill patch, S2_PITCH_ON): a turf whose program carries it takes no flat emissive (it would wash the falloff out); one that
     does not (no branch) keeps the flat share at turfMid. The labels (gate names, fascia marks, pitch boards) and the concourse signs
     glow by S2N.label / S2N.ringSign x night (uniforms; set only when the factor changes). */
  const labelMat=(m.labels?.material as T.MeshStandardMaterial|undefined)??null;
  let night=-1;const nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;
-  for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(/-lights-s2/.test(t.customProgramCacheKey())?0:v*S2_TURF_NIGHT);
+  for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(S2_PITCH_ON?0:v*S2_TURF_NIGHT);
   if(labelMat)labelMat.emissiveIntensity=S2N.label*v;cc.night(v);};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();

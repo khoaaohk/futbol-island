@@ -50,11 +50,14 @@ function nightLightsGlsl(){
  *  pitch FROM the long sides: brightest mid, softer at the touchline and corners): on grass the fill becomes S2_PITCH.mid -> .edge of the
  *  surface colour, falloff smoothstep(fall) of e = |(x / half[0], z / half[1])| from the bowl centre. Replaces the old roofs' lamp pools
  *  (roofs that no longer exist). Mirrors lib/town/stadium2/night.ts S2N.turf* (that file is in the lazy chunk; this one is not).
- *  Switch OFF: not compiled (the shader source and cache key are byte-identical: tests/stadium2-night.cjs). */
-export const S2_PITCH={mid:.62,edge:.4,fall:[.45,1],half:[36,55]} as const;
-function s2PitchGlsl(fill:string){const [a,b]=S2_PITCH.half,[e0,e1]=S2_PITCH.fall;
+ *  Switch OFF: not compiled (the shader source and cache key are byte-identical: tests/stadium2-night.cjs). The key is the same ON
+ *  and OFF (the two never share a page; the switch-on bake matches materials by key). */
+export const S2_PITCH={mid:.62,edge:.34,stripe:.75,fall:[.45,1],half:[36,55]} as const;
+/** N1: true when the turf's fill patch carries the graded pitch (mount.ts then gives the turf no flat emissive). */
+export const S2_PITCH_ON=STADIUM2;
+function s2PitchGlsl(fill:string,stripe:boolean){const [a,b]=S2_PITCH.half,[e0,e1]=S2_PITCH.fall;
  return `{vec2 rel=(vStadiumW.xz-vec2(${f(STADIUM.x)},${f(STADIUM.z)}))/vec2(${f(a)},${f(b)});float e=length(rel);
- totalEmissiveRadiance+=sc*uStadiumNight*grass*(1.-white)*(mix(${f(S2_PITCH.mid)},${f(S2_PITCH.edge)},smoothstep(${f(e0)},${f(e1)},e))-${fill});}`;}
+ totalEmissiveRadiance+=sc*uStadiumNight*grass*(1.-white)*(mix(${f(S2_PITCH.mid)},${f(S2_PITCH.edge)},smoothstep(${f(e0)},${f(e1)},e))${stripe?'*'+f(S2_PITCH.stripe):''}-${fill});}`;}
 
 /** onGrass: the gain for non-white paint at grass level (the mown stripes match the turf's fill; the white lines are lifted).
  *  Adds the stadium's night fill to a MeshStandardMaterial (vertex-colour paint or the tinted turf), chaining any existing patch.
@@ -69,9 +72,9 @@ export function patchStadiumNight<M extends T.Material>(material:M,gain:number,o
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 if(uStadiumNight>0.){vec3 sc=diffuseColor.rgb;float grass=step(vStadiumY,.2),white=step(.72,min(sc.r,min(sc.g,sc.b)))*grass;
  totalEmissiveRadiance+=sc*uStadiumNight*${g}*mix(1.,.3,smoothstep(7.,22.,vStadiumY))*mix(1.-grass*${ground},1.+${lines},white);
- ${STADIUM2?s2PitchGlsl(onGrass.toFixed(3)):nightLightsGlsl()}}`);
+ ${STADIUM2?s2PitchGlsl(onGrass.toFixed(3),gain!==onGrass):nightLightsGlsl()}}`);
  };
- material.customProgramCacheKey=()=>previousKey()+'|stadium-night-'+g+'-'+ground+'-lights'+(STADIUM2?'-s2':'');
+ material.customProgramCacheKey=()=>previousKey()+'|stadium-night-'+g+'-'+ground+'-lights';/* N1: no '-s2' suffix: ON and OFF never share a page, and the switch-on bake matches its materials by this key (a new key = 'pb:keys' fallback) */
  return material;
 }
 

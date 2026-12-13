@@ -21,7 +21,7 @@ const P=L.s2Params(),B=P.baseY,C=P.centre,S2N=N.S2N;
 const two=w=>Math.abs(w*100-Math.round(w*100))<1e-4;/* Float32 uv */
 
 ok('S2N: every glow weight is two-decimal (fract(w x 100) never in the comic-dusk band .25-.75)',()=>{
- const ws=[S2N.indoor.wall,S2N.indoor.floor,S2N.indoor.ceiling,S2N.strip,S2N.counter,S2N.sign,S2N.turfMid,S2N.turfEdge,S2N.stand.front,S2N.wash.w,S2N.window.lit,S2N.window.dim,S2N.label,S2N.ringSign,S2N.vip,S2N.crown,S2N.globe.water,S2N.globe.kiosk,S2N.mainSpill.soffit,S2N.mainSpill.edge];
+ const ws=[S2N.indoor.wall,S2N.indoor.floor,S2N.indoor.ceiling,S2N.strip,S2N.counter,S2N.sign,S2N.turfMid,S2N.turfEdge,S2N.stand.front,S2N.wash.w,S2N.window.lit,S2N.window.dim,S2N.label,S2N.ringSign,S2N.vip,S2N.crown,S2N.globe.water,S2N.globe.kiosk,S2N.mainSpill.soffit,S2N.mainSpill.edge,S2N.turfStripe];
  for(const w of ws)assert.ok(two(w),'weight '+w);for(let h=-1;h<=27;h+=.1)assert.ok(two(N.s2StandW(h)),'stand '+h);});
 
 ok('stands: front row '+N.s2StandW(.5)+' / top of lower tier '+N.s2StandW(7.5)+' / upper front '+N.s2StandW(14)+' / top row '+N.s2StandW(25.2)+': front >= 2 x top, monotonic',()=>{
@@ -30,7 +30,8 @@ ok('stands: front row '+N.s2StandW(.5)+' / top of lower tier '+N.s2StandW(7.5)+'
 
 ok('pitch: centre '+N.s2TurfShare(0,0)+' / touchline '+N.s2TurfShare(31.5,0).toFixed(2)+' / corner '+N.s2TurfShare(31.5,50).toFixed(2)+': centre >= 1.25 x corner',()=>{
  assert.ok(N.s2TurfShare(0,0)>=1.25*N.s2TurfShare(31.5,50));assert.ok(N.s2TurfShare(0,0)<1,'not washed out (the old flat 1.0)');
- const SN=on(path.join(base,'lib/town/stadiumNight.ts'));assert.deepEqual([SN.S2_PITCH.mid,SN.S2_PITCH.edge,...SN.S2_PITCH.fall,...SN.S2_PITCH.half],[S2N.turfMid,S2N.turfEdge,...S2N.turfFall,...S2N.turfHalf],'stadiumNight.ts mirrors S2N');});
+ const SN=on(path.join(base,'lib/town/stadiumNight.ts'));assert.equal(JSON.stringify([SN.S2_PITCH.mid,SN.S2_PITCH.edge,SN.S2_PITCH.stripe,...SN.S2_PITCH.fall,...SN.S2_PITCH.half]),JSON.stringify([S2N.turfMid,S2N.turfEdge,S2N.turfStripe,...S2N.turfFall,...S2N.turfHalf]),'stadiumNight.ts mirrors S2N');
+ assert.ok(S2N.turfEdge*S2N.turfStripe>.2,'a stripe at the corner still above the plain .2 fill');});
 
 // build every bowl piece the way mount.ts pieceGeometry() does (non-indexed, world placed) and mark it
 function geo(p){let g;
@@ -88,10 +89,10 @@ function shaderOf(SN,gain,onGrass){const m={onBeforeCompile(){},customProgramCac
  const s={uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <emissivemap_fragment>'};m.onBeforeCompile(s,null);
  return crypto.createHash('sha256').update(s.vertexShader+'\n----\n'+s.fragmentShader+'\n----\n'+m.customProgramCacheKey()).digest('hex').slice(0,16);}
 const OFF_HASH={paint:'1b9caea37a2b619d',turf:'d5c98ba2ecadddd7'};// = the source before N1 (git 6f295ed1b), switch off
-ok('stadiumNight.ts switch OFF: shader + key hash identical to before (paint '+OFF_HASH.paint+', turf '+OFF_HASH.turf+'); ON: the -s2 branch',()=>{
+ok('stadiumNight.ts switch OFF: shader + key hash identical to before (paint '+OFF_HASH.paint+', turf '+OFF_HASH.turf+'); ON: the graded-pitch source, same key',()=>{
  const SO=off(path.join(base,'lib/town/stadiumNight.ts')),SN=on(path.join(base,'lib/town/stadiumNight.ts'));
  assert.equal(shaderOf(SO,.3,.2),OFF_HASH.paint);assert.equal(shaderOf(SO,.2,.2),OFF_HASH.turf);
- const m={onBeforeCompile(){},customProgramCacheKey(){return 'base';}};SN.patchStadiumNight(m,.2,.2);assert.ok(/-lights-s2$/.test(m.customProgramCacheKey()));
+ const m={onBeforeCompile(){},customProgramCacheKey(){return 'base';}};SN.patchStadiumNight(m,.2,.2);assert.ok(/-lights$/.test(m.customProgramCacheKey()),'ON keeps the key (the switch-on bake matches materials by it)');assert.equal(SN.S2_PITCH_ON,true);assert.equal(SO.S2_PITCH_ON,false);
  assert.notEqual(shaderOf(SN,.2,.2),OFF_HASH.turf);});
 console.log(n+' passed');
 ok('s2InBowlFast = inS2Bowl (20,000 points round the bowl, margins 0 / .2)',()=>{let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
