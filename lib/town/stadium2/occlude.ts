@@ -33,3 +33,8 @@ export function s2SideDrops(px:number,py:number,pz:number,cx:number,cy:number,cz
  if(!o.nearBowl||!(py+.2<b.y0)||o.camUnder||o.midNow)return false;if(!o.legacy&&!o.inWall(px,pz))return false;
  const under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;
  return under||s2SegHitsBox(px,py+.7,pz,cx,cy,cz,b)||s2SegHitsBox(px,py+1.55,pz,cx,cy,cz,b);}
+/** round3-R4 (audit #8, F-02: on the north rooftop the 27 m screen stood between the follow camera and the player: "you cannot see
+ *  yourself"): does a big screen (its frame + legs as one box) stand between camera c and player p (the line to the hips or the head)?
+ *  The player must be up at the rim (feet over `rimY`): from the pitch side / the stands the screen is the picture, never in the way. */
+export function s2ScreenBlocks(px:number,py:number,pz:number,cx:number,cy:number,cz:number,b:S2TallBox,rimY:number){
+ if(py<rimY)return false;return s2SegHitsBox(px,py+.7,pz,cx,cy,cz,b)||s2SegHitsBox(px,py+1.55,pz,cx,cy,cz,b);}
