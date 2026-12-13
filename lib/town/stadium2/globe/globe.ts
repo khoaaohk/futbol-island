@@ -8,8 +8,16 @@
 // material), ONE 1024 x 512 canvas texture (continents / wordmark / tickers in the R / G / B channels of its top half, the rim band
 // and the kiosk cards in its bottom half), ~7.3k triangles; programs compiled off the first frame (compileAsync) before it is shown;
 // per frame only while within range (a few uniforms + two rotations); beyond FAR nothing is drawn or updated.
+// round4-Q6 (owner Dec 13: "more like a hologram. see through. add a base ... projecting up the globe"; "a lighter blue and more neon
+// green for the land so it feels like it's glowing"; "the water below the globe needs to feel like it's water and slightly moving"): the
+// sphere is a HOLOGRAM in its own program: one front-face pass, alpha-over (readable on a day sky), a faint light-blue ocean shell, neon
+// lime land, the FAR side's continents traced through it analytically (the view ray's exit point: one more texture read, no second pass,
+// no back faces: <= 1 layer over the sphere), a faint 15-degree grid, slow upward scan lines, a fresnel rim, a <= 2 % flicker under 1 Hz;
+// the band + pills on a darker translucent backing. The projector's light cone and the light on the water are two more parts of the
+// points / arcs batch (same draw, same program); the pool's water is the Lily Pond's own material instance (pondWater.ts: +0 programs,
+// textures, materials) on a ring round the baked projector (+1 draw: 5 near).
 import * as T from 'three';
-import {globePlace,type GlobeStatId} from './placement';
+import {globePlace,GLOBE_PROJECTOR,GLOBE_RULES,type GlobeStatId} from './placement';
 import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
 import {LAND,WATER} from './landMask';
 import {globePanel} from './globePanelState';
@@ -35,8 +43,13 @@ export const BANDS:readonly (readonly [number,number,number,number,number])[]=[[
  *  marker, a small bright island with a star in open ocean (mid-Atlantic, between the Americas and Europe / Africa, where most arcs are
  *  short and stay on the visible face together); it pulses as arcs land */
 export const GLOBE_ISLAND={lat:22,lon:-38} as const;
-const C={ocean:'#10304d'/* ROUND3-R3: a shade darker (was #173a5a): the land reads clearer */,land:'#5ee39a'/* ROUND3-R3: a touch brighter (was #56dc92) */,bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
+/* round4-Q6 hologram: ocean = a light-blue shell (was #10304d dark), land = neon lime (the MLS GO green, brighter; was #5ee39a), rim cyan */
+const C={ocean:'#8fdcff',land:'#93ff4f',grid:'#c9f6ff',beam:'#a8ffd8',bandBg:'#0c1c2c',cream:'#fff6df',gold:'#ffd451',ink:'#16302a',rim:'#7fe0ff',point:'#ffe9a0',arc:'#9dffc8',loop:'#ffd451',kiosk:'#244d49'} as const;
 const SEG={w:56,h:36,arc:32} as const;
+/** round4-Q6: the pool's moving water (the Lily Pond's material) sits this far over the baked pool floor (GLOBE_RULES.waterY) */
+const WATER_UP=.05;
+/** the Lily Pond's water material's cache key (pondWater.ts createPondWaterMaterial): the instance is shared, never copied */
+const POND_KEY='park-pond-water-v4-clear';
 /** at most 24 arcs at once (the owner's cost limit): 20 between places + 4 high loops, all in ONE buffer */
 export const ARCS={pairs:20,loops:2} as const;/* polish2-merge (owner: "effects for players way thinner"): 2 high loops (were 4) */
 
@@ -48,10 +61,10 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  const {scene,renderer}=opts,G=globePlace(),A=GLOBE_ATLAS;
  const canvas=document.createElement('canvas');canvas.width=A.w;canvas.height=A.h;const g=canvas.getContext('2d')!;
  let map:T.CanvasTexture|null=null,sphereMat:T.ShaderMaterial|null=null,glowMat:T.ShaderMaterial|null=null,bandMat:T.Material|null=null;
- let group:T.Group|null=null,sphere:T.Mesh|null=null,glow:T.Mesh|null=null,rim:T.Mesh|null=null,screens:T.Mesh|null=null;
+ let group:T.Group|null=null,sphere:T.Mesh|null=null,glow:T.Mesh|null=null,rim:T.Mesh|null=null,screens:T.Mesh|null=null,water:T.Mesh|null=null,pond:{m:T.Material;rs:boolean}|null=null,pondTries=0;
  let step=0,raf=0,gone=false,tries=0,timer:ReturnType<typeof setTimeout>|0=0,cam:T.Camera|null=null,shown=false,compiling=false;
  let data:GlobeSnapshot|null=null,painted:GlobeSnapshot|null=null,built:GlobeSnapshot|null=null,goEl:HTMLButtonElement|null=null,near:typeof G.kiosks[number]|null=null;
- let forceHide=false,bandNight=-1;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'|'sample'};
+ let forceHide=false,bandNight=-1;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'|'sample',water:false};
  const font=(px:number)=>`800 ${px}px ${getComputedStyle(document.body).getPropertyValue('--font-body').trim()||'Arial'}, Arial, sans-serif`;
  const uni={uMap:{value:null as T.Texture|null},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uFade:{value:0},uR:{value:G.r}};
  // ---- data: the live endpoint (CDN cached), else the bundled snapshot; repaint the tickers / cards + rebuild the points when it lands
@@ -102,6 +115,15 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   const m=mergeAll(parts);return m;}
  function rimGeo(){const h=.66,c=new T.CylinderGeometry(G.R+.02,G.R+.02,h,128,1,true),uv=c.getAttribute('uv') as T.BufferAttribute,n=Math.max(1,Math.round(2*Math.PI*G.R/(h*16)));
   for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*n,.375+uv.getY(j)*.125);return c;}
+ /** round4-Q6: the pool's water: a ring from the projector's foot to the coping's lip (40 x 2 segments, 160 triangles) with the Lily Pond
+  *  material's attributes: aEdge 1 (open water: no foam ring) easing to .7 at the lip; aSea (the sea's colour ramp by shore distance)
+  *  pale lagoon by the projector, deep teal at the rim (darker at the rim, lighter in the middle); uv unused (the ripples are world xz) */
+ function waterGeo(){const r0=GLOBE_PROJECTOR.r-.05,r1=G.R-1.5+.02,g=new T.RingGeometry(r0,r1,40,2);g.rotateX(-Math.PI/2);const pos=g.getAttribute('position'),n=pos.count,e=new Float32Array(n),sea=new Float32Array(n);
+  for(let i=0;i<n;i++){const t=(Math.hypot(pos.getX(i),pos.getZ(i))-r0)/(r1-r0);e[i]=1-.3*Math.max(0,(t-.8)/.2);sea[i]=2+28*Math.min(1,Math.max(0,(t-.25)/.75))**1.3;}
+  g.setAttribute('aEdge',new T.BufferAttribute(e,1));g.setAttribute('aSea',new T.BufferAttribute(sea,1));g.computeBoundingSphere();return g;}
+ /** the Lily Pond's water material, as the island built it (shared: +0 programs / textures / materials) */
+ function findPond(){let hit:{m:T.Material;rs:boolean}|null=null;scene.traverse(o=>{if(hit)return;const m=(o as T.Mesh).material as T.Material|T.Material[]|undefined;
+  if(m&&!Array.isArray(m)&&m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey&&m.customProgramCacheKey()===POND_KEY)hit={m,rs:o.receiveShadow};});return hit;}
  /** points + arcs: one batch of camera-facing quads / ribbons whose shape and motion live in the shader (glow program) */
  function glowGeo(s:GlobeSnapshot|null){const places=(s?.places??[]).slice(0,300),P:number[]=[],Q:number[]=[],W:number[]=[],idx:number[]=[];let v=0;
   places.length=Math.min(places.length,299);/* + the island's marker: <= 300 points */
@@ -120,21 +142,30 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      if(i<SEG.arc){const b0=v+i*2;idx.push(b0,b0+1,b0+3,b0,b0+3,b0+2);}}v+=(SEG.arc+1)*2;};
    for(const a of from){const d=Math.acos(Math.max(-1,Math.min(1,Math.sin(a.lat*rad)*Math.sin(I.lat*rad)+Math.cos(a.lat*rad)*Math.cos(I.lat*rad)*Math.cos((a.lon-I.lon)*rad))));if(d<.02)continue;arc(a,.08+.3*d/Math.PI,1);}
    for(let k=0;k<ARCS.loops&&k<places.length;k++)arc(places[k],.55+.25*rnd(),2);}
+  /* round4-Q6: the projector's light, drawn with the points (same draw, same program), with or without data. Kind 4: the cone, 8 rows
+     (16 triangles) from the lens (GLOBE_PROJECTOR) to 0.84 r under the centre (inside the sphere's silhouette: the sphere's depth trims
+     it where it meets the globe); kind 5: the light on the water, from the projector's foot to the coping, 2 x 32 segments (128) */
+  {const J=GLOBE_PROJECTOR,yb=J.top+J.collar-G.cy,yt=-G.r*.84,rb=J.lens*.92,rt=G.r*Math.sqrt(1-.84*.84);
+   for(let i=0;i<=8;i++){for(const side of [-1,1]){P.push(yb,yt,rb,rt);Q.push(i/8,side,4,0);W.push(0,1);}if(i<8){const b0=v+i*2;idx.push(b0,b0+1,b0+3,b0,b0+3,b0+2);}}v+=18;
+   const yw=GLOBE_RULES.waterY+WATER_UP+.035-G.cy,r0=J.r+.02,r1=G.R-1.5,n=32;
+   for(let i=0;i<=n;i++){const a=i/n*Math.PI*2;for(const k of [0,.4,1]){P.push(a,r0+(r1-r0)*k,yw,0);Q.push(k,0,5,0);W.push(0,1);}
+    if(i<n){const b0=v+i*3;idx.push(b0,b0+3,b0+1,b0+1,b0+3,b0+4,b0+1,b0+4,b0+2,b0+2,b0+4,b0+5);}}v+=(n+1)*3;}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(v*3),3));geo.setAttribute('aP',new T.Float32BufferAttribute(P,4));
   geo.setAttribute('aQ',new T.Float32BufferAttribute(Q,4));geo.setAttribute('aW',new T.Float32BufferAttribute(W,2));geo.setIndex(idx);geo.boundingSphere=new T.Sphere(new T.Vector3(),G.r*1.9);return geo;}
  // ---- materials -------------------------------------------------------------------------------------------------------------------
  const col=(h:string)=>new T.Color(h);
- function makeSphereMat(){return new T.ShaderMaterial({name:'s2-globe-sphere',fog:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{uOcean:{value:col(C.ocean)},uLand:{value:col(C.land)},uBandBg:{value:col(C.bandBg)},
-   uCream:{value:col(C.cream)},uGold:{value:col(C.gold)},uInk:{value:col(C.ink)},uRim:{value:col(C.rim)}}]),vertexShader:SPHERE_VS,fragmentShader:SPHERE_FS});}
+ function makeSphereMat(){return new T.ShaderMaterial({name:'s2-globe-sphere',fog:true,transparent:true,depthWrite:true/* round4-Q6: the hologram: alpha-over, one front pass (writes depth: nothing behind piles up) */,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{uOcean:{value:col(C.ocean)},uLand:{value:col(C.land)},uBandBg:{value:col(C.bandBg)},
+   uCream:{value:col(C.cream)},uGold:{value:col(C.gold)},uInk:{value:col(C.ink)},uRim:{value:col(C.rim)},uGrid:{value:col(C.grid)}}]),vertexShader:SPHERE_VS,fragmentShader:SPHERE_FS});}
  function makeGlowMat(){return new T.ShaderMaterial({name:'s2-globe-glow',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
-   uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)}},vertexShader:GLOW_VS,fragmentShader:GLOW_FS});}
+   uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)},uBeam:{value:col(C.beam)},uLandC:{value:col(C.land)},uSea:{value:col(C.ocean)}},vertexShader:GLOW_VS,fragmentShader:GLOW_FS});}
  // ---- paced preparation: one step per animation frame (uploads, builds and links spread over calm frames, never at first sight) ----
  const tick=()=>{raf=0;if(gone)return;const t0=performance.now();let wait=false;
   if(step===0)paintBase();
   else if(step===1){painted=data;paintTickers();paintRim();paintCards();map=new T.CanvasTexture(canvas);map.name='s2-globe-atlas';map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;
    map.anisotropy=1;map.generateMipmaps=false;map.minFilter=T.LinearFilter;/* 1024 x 512 RGBA8 = 2 MB on the GPU, no mip chain (the owner's memory limit) */uni.uMap.value=map;}
   else if(step===2){const src=linkedTexturedMaterial(scene,renderer);
-   if(!src&&tries<60){tries++;timer=setTimeout(()=>{timer=0;if(!gone)raf=requestAnimationFrame(tick);},1000);return;}
+   if(!pond)pond=findPond();
+   if(!src&&tries<60||src&&!pond&&pondTries<10){tries++;if(src)pondTries++;timer=setTimeout(()=>{timer=0;if(!gone)raf=requestAnimationFrame(tick);},1000);return;}
    if(src){const c=src.clone() as T.MeshStandardMaterial;c.map=map;map!.colorSpace=(src as T.MeshStandardMaterial).map!.colorSpace;c.color.set('#ffffff');if('emissive' in c)c.emissive.set('#000000');bandMat=c;}
    else{map!.colorSpace=T.SRGBColorSpace;bandMat=new T.MeshLambertMaterial({map});stats.programs=3;}
    bandMat.name='s2-globe-band';renderer.initTexture(map!);}
@@ -142,12 +173,14 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    sphereMat=makeSphereMat();Object.assign(sphereMat.uniforms,uni);sphere=new T.Mesh(new T.SphereGeometry(G.r,SEG.w,SEG.h),sphereMat);sphere.name='s2-globe-sphere';
    glowMat=makeGlowMat();Object.assign(glowMat.uniforms,uni);built=data;glow=new T.Mesh(glowGeo(data),glowMat);glow.name='s2-globe-glow';glow.frustumCulled=true;glow.renderOrder=2;
    sphere.add(glow);group.add(sphere);
+   sphere.renderOrder=1;/* round4-Q6: a see-through sphere draws after the pool's water, before its points / cone */
+   if(pond){water=new T.Mesh(waterGeo(),pond.m);water.name='s2-globe-water';water.position.set(G.x,G.y+GLOBE_RULES.waterY+WATER_UP,G.z);water.receiveShadow=pond.rs;water.matrixAutoUpdate=false;water.updateMatrix();stats.water=true;}
    rim=new T.Mesh(rimGeo(),bandMat!);rim.name='s2-globe-rim';rim.position.set(G.x,G.y+.67,G.z);
    screens=new T.Mesh(screensGeo(),bandMat!);screens.name='s2-globe-screens';screens.matrixAutoUpdate=false;
-   for(const m of [sphere,glow,rim,screens]){m.castShadow=false;m.receiveShadow=false;}}
-  else if(step===4){if(!cam){wait=true;}else if(!compiling){compiling=true;const c0=performance.now(),tmp=new T.Group();tmp.add(group!,rim!,screens!);
-    const done=()=>{stats.compileMs=+(performance.now()-c0).toFixed(1);if(gone)return;scene.add(group!,rim!,screens!);rim!.updateMatrix();shown=true;stats.shownAt=performance.now();
-     stats.tris=[sphere!,glow!,rim!,screens!].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);};
+   for(const m of [sphere,glow,rim,screens]){m.castShadow=false;m.receiveShadow=false;}if(water)water.castShadow=false;}
+  else if(step===4){if(!cam){wait=true;}else if(!compiling){compiling=true;const c0=performance.now(),tmp=new T.Group();tmp.add(group!,rim!,screens!);if(water)tmp.add(water);
+    const done=()=>{stats.compileMs=+(performance.now()-c0).toFixed(1);if(gone)return;scene.add(group!,rim!,screens!);if(water){scene.add(water);water.updateMatrixWorld(true);}rim!.updateMatrix();shown=true;stats.shownAt=performance.now();
+     stats.tris=[sphere!,glow!,rim!,screens!,...(water?[water]:[])].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);};
     const r=renderer as T.WebGLRenderer&{compileAsync?:(o:T.Object3D,c:T.Camera,s?:T.Object3D|null)=>Promise<unknown>};
     (r.compileAsync?r.compileAsync(tmp,cam,scene as T.Scene):Promise.resolve(r.compile(tmp,cam,scene as T.Scene))).then(done,done);return;}}
   if(wait){raf=requestAnimationFrame(tick);return;}
@@ -163,7 +196,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      if(!hidden){c.place(el,Math.max(90,Math.min(c.width-90,(anchor.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-anchor.y)*c.height/2)));if(el.dataset.s2globeGo!==near.stat)el.dataset.s2globeGo=near.stat;}}
     c.hide(el,hidden);}
    if(shown){c.camera.getWorldPosition(camPos);const d=camPos.distanceTo(group!.position),on=d<GLOBE_RANGE.far&&!forceHide;
-    group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;glow!.visible=on&&d<GLOBE_RANGE.near&&uni.uFade.value<.3;/* the follow camera inside / behind the ball: no sparkle quads in its face */
+    group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;if(water)water.visible=rim!.visible;glow!.visible=on&&d<GLOBE_RANGE.near&&uni.uFade.value<.3;/* the follow camera inside / behind the ball: no sparkle quads in its face */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
      /* night-n3: the kiosk screens + the rim band (one cloned island material) lit at night like the shop fronts (one uniform, set on change) */
@@ -174,11 +207,11 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
       between=Math.hypot(toC.x+px*tt,toC.y+py*tt,toC.z+pz*tt)<G.r*.92&&tt<.97;}
      uni.uFade.value+=((inside?.9:between?.65:0)-uni.uFade.value)*.2;if(uni.uFade.value<.01)uni.uFade.value=0;
      if(data&&painted!==data){painted=data;paintTickers();paintCards();map!.needsUpdate=true;}if(data&&built!==data){built=data;const old=glow!.geometry;glow!.geometry=glowGeo(data);old.dispose();
-      stats.tris=[sphere!,glow!,rim!,screens!].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);}}
-    stats.draws=on?1+(glow!.visible?1:0)+(rim!.visible?2:0):0;}
+      stats.tris=[sphere!,glow!,rim!,screens!,...(water?[water]:[])].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);}}
+    stats.draws=on?1+(glow!.visible?1:0)+(rim!.visible?(water?3:2):0):0;}
    return near?{key:GLOBE_FOCUS_KEY,distance:best}:null;},
-  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens])o?.removeFromParent();
-   for(const m of [sphere,glow,rim,screens])m?.geometry.dispose();sphereMat?.dispose();glowMat?.dispose();bandMat?.dispose();map?.dispose();
+  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
+   for(const m of [sphere,glow,rim,screens,water])m?.geometry.dispose();/* the pond's material is the island's: never disposed here */sphereMat?.dispose();glowMat?.dispose();bandMat?.dispose();map?.dispose();
    if(goEl)goEl.hidden=true;globePanel.close();}};}
 
 function mergeAll(parts:T.BufferGeometry[]){let n=0,ni=0;for(const p of parts){n+=p.getAttribute('position').count;ni+=p.index!.count;}
@@ -191,8 +224,10 @@ function mergeAll(parts:T.BufferGeometry[]){let n=0,ni=0;for(const p of parts){n
 // ---- shaders (ours; a toy-globe look in the island's palette) ---------------------------------------------------------------------
 const SPHERE_VS=`#include <common>
 #include <fog_pars_vertex>
-varying vec2 vUv;varying vec3 vN;varying vec3 vV;
-void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=cameraPosition-w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;
+varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying vec3 vO;varying vec3 vCo;
+void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=cameraPosition-w.xyz;
+ vO=position;vCo=transpose(mat3(modelMatrix))*(cameraPosition-modelMatrix[3].xyz);/* round4-Q6: the camera in the sphere's own frame (a turn + a move: no scale) */
+ vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`;
 // bands: v = latitude (0 south .. 1 north); the atlas's top half: R continents (equirectangular), G the wordmark strip (rows 0..127),
@@ -202,24 +237,39 @@ const f1=(n:number)=>Number.isInteger(n)?n.toFixed(1):String(n);
 function bandCalls(){let w=0;return BANDS.map(([c,h,kind,k,dir])=>kind===0?`col=word(col,${f1(c)},${f1(h)},${f1(k)},${f1(dir)},${f1(.25*w++)});`:`col=tick(col,${f1(c)},${f1(h)},${f1(k)},${f1(dir)},${f1(kind-1)});`).join('');}
 const SPHERE_FS=`#include <common>
 #include <fog_pars_fragment>
-uniform sampler2D uMap;uniform float uTime,uNight,uDusk,uFade;uniform vec3 uOcean,uLand,uBandBg,uCream,uGold,uInk,uRim;
-varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+uniform sampler2D uMap;uniform float uTime,uNight,uDusk,uFade,uR;uniform vec3 uOcean,uLand,uBandBg,uCream,uGold,uInk,uRim,uGrid;
+varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying vec3 vO;varying vec3 vCo;
 float bandT(float c,float h){return (vUv.y-(c-h))/(2.*h);}
 float LAND;/* polish2-P3: the continents stay legible under the bands (the band's ground thins over land) */
+float AL;/* round4-Q6: the hologram's alpha (alpha-over: readable on a bright day sky) */
+/* a line of width w (in x's units) every 1.0 of x, faded out (not aliased) once it is thinner than a pixel */
+float aaLine(float x,float w){float d=abs(fract(x+.5)-.5),fw=max(fwidth(x),1e-5),ww=max(w,fw);return (1.-smoothstep(.5*ww-.5*fw,.5*ww+.5*fw,d))*min(1.,w/fw);}
+/* round4-Q6: the band = light letters on a DARKER translucent backing (day readability), thin cyan edges */
 vec3 word(vec3 base,float c,float h,float k,float dir,float off){float t=bandT(c,h);if(t<0.||t>1.)return base;
- float g=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.006+off,1.-(1.-t)*.25)).g;vec3 bg=mix(base,uBandBg,mix(.62,.28,LAND));vec3 col=mix(bg,uCream*(1.+.6*uNight),smoothstep(.25,.6,g));
- return (t<.04||t>.96)?uGold:col;}
+ float g=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.006+off,1.-(1.-t)*.25)).g;vec3 bg=mix(base,uBandBg,mix(.84,.62,LAND));AL=max(AL,mix(.74,.6,uNight));
+ float tx=smoothstep(.25,.6,g);AL=mix(AL,1.,tx);if(t<.04||t>.96){AL=.9;return uRim;}return mix(bg,uCream,tx);}
+/* the pill rows: mint pills (translucent ground between them), ink letters */
 vec3 tick(vec3 base,float c,float h,float k,float dir,float row){float t=bandT(c,h);if(t<0.||t>1.)return base;
- float b=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.004,1.-(row+(1.-t))*.125)).b;vec3 col=mix(base,uBandBg,mix(.5,.22,LAND));col=mix(col,uGold,smoothstep(.06,.16,b));return mix(col,uInk,smoothstep(.45,.85,b));}
+ float b=texture2D(uMap,vec2(vUv.x*k+dir*uTime*.004,1.-(row+(1.-t))*.125)).b,pill=smoothstep(.06,.16,b),ink=smoothstep(.45,.85,b);
+ vec3 col=mix(base,uBandBg,mix(.5,.3,LAND));AL=max(AL,.4);col=mix(col,mix(uCream,uLand,.3),pill);AL=mix(AL,.92,pill);col=mix(col,uInk,ink);AL=mix(AL,1.,ink);return col;}
+/* the atlas's continents at a direction from the centre (SphereGeometry's own u / v) */
+float landAt(vec3 n){return smoothstep(.3,.7,texture2D(uMap,vec2(fract(atan(n.z,-n.x)/6.2831853),.5+.5*(1.-acos(clamp(n.y,-1.,1.))/3.14159265))).r);}
 void main(){
  if(uFade>0.){float th=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(th<uFade)discard;}
- float land=smoothstep(.3,.7,texture2D(uMap,vec2(vUv.x,.5+.5*vUv.y)).r);
- LAND=land;vec3 col=mix(uOcean,uLand,land);
+ float land=smoothstep(.3,.7,texture2D(uMap,vec2(vUv.x,.5+.5*vUv.y)).r);LAND=land;
+ vec3 N=normalize(vN),V=normalize(vV);float fr=pow(1.-abs(dot(N,V)),2.5);
+ /* the FAR side's continents through the near side: the view ray's exit point (one front pass, no back faces) */
+ vec3 rd=normalize(vO-vCo);float far=landAt((vO-2.*dot(vO,rd)*rd)/uR)*(1.-land);
+ vec3 col=mix(uOcean,uLand,land);AL=mix(.14,.8,land);
+ col=mix(col,uLand*.85,far*.65);AL=max(AL,far*.34);
+ /* a faint 15-degree grid, thin scan lines drifting slowly up (object height: ~1.1 m apart, 0.24 m/s) */
+ float grid=max(aaLine(vUv.x*24.,.03),aaLine(vUv.y*12.,.03));col=mix(col,uGrid,grid*.45*(1.-.6*land));AL=max(AL,grid*.3);
+ float scan=aaLine(vO.y*.9-uTime*.22,.07);col+=uGrid*scan*.2;AL=min(1.,AL+scan*.07);
  ${bandCalls()}
- vec3 N=normalize(vN),V=normalize(vV);float sun=.74+.26*max(dot(N,normalize(vec3(.35,.8,.45))),0.);
- float light=1.-.22*uDusk-.4*uNight;col*=sun*light;
- float f=pow(1.-max(dot(N,V),0.),3.);col+=uRim*f*(.35*(1.-uDusk)+.9*uNight);
- gl_FragColor=vec4(col,1.);
+ col+=uRim*fr*(.5+.4*uNight);AL=min(1.,AL+fr*.5);
+ /* night: its own glow, capped x1.5 (Sunset = Day: the island's lights rule); a flicker <= 2 %, slower than 1 Hz */
+ col*=(1.+.5*uNight)*(1.+.012*sin(uTime*5.3)+.008*sin(uTime*2.1+1.3));
+ gl_FragColor=vec4(col,AL);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 #include <fog_fragment>
@@ -230,7 +280,15 @@ const GLOW_VS=`uniform float uR,uTime,uNight,uDusk;attribute vec4 aP;attribute v
 varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
 vec3 dirOf(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),-cos(lat)*sin(lon));}
 vec3 arcAt(vec3 a,vec3 b,float s,float lift){float d=acos(clamp(dot(a,b),-1.,1.));vec3 p=d<1e-3?mix(a,b,s):(sin((1.-s)*d)*a+sin(s*d)*b)/sin(d);return normalize(p)*uR*(1.+lift*sin(3.14159265*s));}
-void main(){float kind=aQ.z,seed=aQ.w;vK=kind;vec3 a=dirOf(aP.x,aP.y);
+void main(){float kind=aQ.z,seed=aQ.w;vK=kind;
+ /* round4-Q6: the projector's light. Heights are over the sphere's centre at bob 0: the parts on the water take the bob back off (the
+    same sine as the JS bob, from the same clock). 4: the cone, a camera-facing ribbon round the turning axis (width = the cone's radius
+    there: one layer, never its back), from the lens (s 0) to the sphere's underside (s 1); 5: the light on the water (aP: angle, radius, y) */
+ if(kind>3.5){float bob=${f1(GLOBE_BOB.m)}*sin(uTime*${(2*Math.PI/GLOBE_BOB.s).toFixed(6)});vP=-1.;vG=1.;vA=1.;
+  if(kind<4.5){float s=aQ.x,y=mix(aP.x-bob,aP.y,s),r=mix(aP.z,aP.w,s);vec4 m0=modelViewMatrix*vec4(0.,y,0.,1.),m1=modelViewMatrix*vec4(0.,y+1.,0.,1.);
+   vec2 dir=normalize(m1.xy-m0.xy+1e-5);m0.xy+=vec2(-dir.y,dir.x)*aQ.y*r;vC=vec2(aQ.y,s);gl_Position=projectionMatrix*m0;return;}
+  vC=vec2(aQ.x,aP.x);gl_Position=projectionMatrix*modelViewMatrix*vec4(cos(aP.x)*aP.y,aP.z-bob,-sin(aP.x)*aP.y,1.);return;}
+ vec3 a=dirOf(aP.x,aP.y);
  if(kind<.5||kind>2.5){float mk=step(2.5,kind),tw=.6+.4*sin(uTime*(2.2+seed*2.)+seed*40.);
   /* polish2-P3: a PING now and then (a ring that grows and fades): each place rolls once per ~4.5 s cycle, more often the more players
      (aW.y); the island's marker (kind 3) pulses all the time */
@@ -241,11 +299,21 @@ void main(){float kind=aQ.z,seed=aQ.w;vK=kind;vec3 a=dirOf(aP.x,aP.y);
  vec2 dir=normalize(m1.xy-m2.xy+1e-5);float zv=-m0.z,w=clamp(.02,.0009*zv,.0016*zv);/* polish2-merge: hair-thin: 4 cm full width, held to ~1.5-2.6 px on screen (was max(.12 / .16 loop, .0044 z) half-width: 24-32 cm, ~7 px) */m0.xy+=vec2(-dir.y,dir.x)*aQ.y*w;
  float h=fract(uTime*(kind>1.5?.07:.11)*(.7+.6*seed)+seed)*(kind>1.5?1.8:2.8)/* polish2-P3: staggered: ~8 of the 20 in the air at once */,L=kind>1.5?.45:.32;float tr=(s<=h&&s>=h-L)?pow((s-(h-L))/L,2.4):0.;
  vC=vec2(0.,aQ.y);vA=.03+.97*tr;vP=-1.;vG=1.;gl_Position=projectionMatrix*m0;}`;
-const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop;uniform float uNight,uDusk;varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
+const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop,uBeam,uLandC,uSea;uniform float uNight,uDusk,uTime;varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
 void main(){float boost=1.+2.2*uNight-.25*uDusk;
+ /* round4-Q6: the cone (brightest at the lens, fading to the globe, a hollow cone: brighter edges, a slow upward scan, faint rays) and the
+    light on the water (a soft blue / lime pool round the projector, rippling, gone by the coping: no hard edge). Night x1.5 at most. */
+ if(vK>3.5){float nk=1.+.5*uNight;
+  if(vK<4.5){float x=abs(vC.x),s=vC.y,edge=.3+.7*pow(x,5.),fall=.12+.88*pow(1.-s,1.5),scan=.72+.28*smoothstep(.8,1.,fract(s*7.-uTime*.35)),rays=.78+.22*sin(vC.x*13.+uTime*.3);
+   float I=edge*fall*scan*rays*(1.-smoothstep(.88,1.,x))*smoothstep(0.,.06,s)*mix(.3,.55,uNight);gl_FragColor=vec4(mix(uBeam,uSea,s*.6)*I*nk,I*.3);}
+  else{float k=vC.x,I=pow(1.-k,1.7)*(.72+.28*sin(k*16.-uTime*1.2+sin(vC.y*5.)*.9))*mix(.22,.6,uNight);
+   gl_FragColor=vec4(mix(uLandC,uSea,.5+.5*sin(vC.y*2.+.7))*I*nk,I*.25);}
+  #include <colorspace_fragment>
+  return;}
  if(vK<.5||vK>2.5){float r=length(vC);if(r>vG)discard;float d=r*r,core=exp(-d*9.)+.1*exp(-d*4.)/* polish2-merge: bright core + a faint small halo (was .35 exp(-1.6 d)) */,star=max(0.,1.-abs(vC.x)*7.)*max(0.,1.-abs(vC.y))+max(0.,1.-abs(vC.y)*7.)*max(0.,1.-abs(vC.x));
   float ring=vP<0.?0.:exp(-pow((r-.9-vP*(vG-1.2))*16.,2.))*(1.-vP)*.7;/* polish2-merge: a thin outline (was *5.) */
-  float a=clamp((core+.3*star)*vA+ring,0.,1.);gl_FragColor=vec4((vK>2.5?uLoop:uPoint)*a*boost,a*(.35+.3*uNight));}
+  float a=clamp((core+.3*star)*vA+ring,0.,1.);/* round4-Q6: a white-hot core (reads on the neon land) */vec3 pc=mix(vK>2.5?uLoop:uPoint,vec3(1.),smoothstep(.45,.95,exp(-d*9.)));
+  gl_FragColor=vec4(pc*a*min(boost,1.5),a*(.55+.25*uNight));}
  else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.)*.75;vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*min(boost,1.5),a*.45);}/* polish2-merge: lower opacity (was .55 + .25 night), night additive capped (boost <= 1.5, was up to 3.2) */
 #include <colorspace_fragment>
 }`;

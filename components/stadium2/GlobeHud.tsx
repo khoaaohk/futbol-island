@@ -13,7 +13,7 @@ import styles from './GlobePanel.module.css';
 
 const ROWS:readonly {id:GlobeStatId|'fish'|'goals';label:string;get:(s:GlobeSnapshot)=>number;say:string}[]=[
  {id:'players',label:'Player visits',get:s=>s.totals.players,say:'Each player counts once a day.'},
- {id:'countries',label:'Countries',get:s=>s.totals.countries,say:'Places in the world where kids played.'},
+ {id:'countries',label:'Countries',get:s=>s.totals.countries,say:'Places where at least five kids played on the same day.'},
  {id:'games',label:'Games played',get:s=>s.totals.gamesPlayed,say:'Arcade games and live matches.'},
  {id:'minutes',label:'Minutes played',get:s=>s.totals.minutesPlayed,say:'All the time spent playing, added up.'},
  {id:'cards',label:'Cards collected',get:s=>s.totals.cardsCollected,say:'Football cards added to binders.'},
@@ -56,6 +56,8 @@ function GlobePanel({stat,onClose}:{stat:GlobeStatId;onClose:()=>void}){
    </div>
    <p className={styles.foot}>{source==='sample'?<strong>Sample data (a local test build, not real players). </strong>:null}{data?<>Updated {when(data.updatedAt)}{source==='saved'?' (saved numbers)':''}. </>:'Loading the numbers. '}
     The globe shows players by country, never who they are.</p>
+   {/* round4-Q6 (privacy policy s.18: a new use is "clearly shown in the game"): the football purpose + the place rule, kid words */}
+   <p className={styles.foot} data-s2globe-rule="">Football is played all over the world. These are totals of everyone together. A place shows only when at least five players came from it on the same day.</p>
   </div>
  </div>;
 }

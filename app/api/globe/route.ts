@@ -4,7 +4,8 @@ import {aggregateGlobe,type GlobeRollup,type GlobeSnapshot} from '@/lib/town/sta
 
 /**
  * GET /api/globe (plaza-globe, Dec 12 2026): the World Globe's numbers (lib/town/stadium2/globe/globeData.ts): game-wide TOTALS and
- * coarse PLACES (country / US state middles, >= 5 players each, counts rounded down to 5s), made from the analytics' frozen daily
+ * coarse PLACES (country / US state / Canadian province middles; round4-Q6: a place only once >= 5 different players came from it on
+ * the SAME day; counts rounded down to 5s), made from the analytics' frozen daily
  * rollups. Public and aggregate-only: no ids, no days of any one visit, no query parameters, nothing about the caller is read or kept.
  * Cached hard: the CDN keeps an answer 15 minutes and serves it stale for a day while it refreshes (one rollup read per region per
  * 15 minutes on the busiest day), and this instance keeps its last answer as long. No store / any error: 503 + no-store, and the

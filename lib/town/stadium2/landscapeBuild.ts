@@ -10,7 +10,9 @@ import {S2_WALK,onS2Walk,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT,S2_GATE_TRAILS} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
 import {s2Gates,s2Stores} from './layout';
-import {globePlace,inGlobeKeep} from './globe/placement';
+import {globePlace,inGlobeKeep,GLOBE_PROJECTOR} from './globe/placement';
+/** round4-Q6: the projector's night glow weights (two decimals). ROUND4: move to night.ts S2N.globe as projector */
+const PROJ_GLOW={lens:.6,collar:.5,band:.45} as const;
 import {lampPost} from '../lampPost';
 import {onIsland,distanceToShore} from '../shoreline';
 import {trackNearest} from '../trainTrack';
@@ -228,7 +230,15 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   /* polish2-P3 (owner: "remove the gold ring around the globe and also the gold bottom. just have the globe float"): no stand, cup or
      meridian arc; the sphere floats GLOBE_RULES.gap m over the water. A soft dark disc on the water right under it (15 mm over the pool:
      the shadow that tells the eye it floats, not a missing support) */
-  {const g=new T.CircleGeometry(G.r*.82,40);g.rotateX(-Math.PI/2);put(g,S2C_DRESS.globeShade,x,1.075,z);}
+  /* round4-Q6 (owner Dec 13: "add a base to the bottom that looks like it's projecting up the globe"; the dark disc "reads as a stain"):
+     the shadow disc is gone; the hologram PROJECTOR stands in the pool's middle (GLOBE_PROJECTOR): a dark machined dish (a sloped drum
+     from the water up to `top`), a raised collar round the lens, the lens (mint) and a thin neon band round the dish (both glow at night);
+     its light cone and the light on the water are globe.ts's (the points / arcs batch). 216 triangles; the drum's collider covers it. */
+  {const P=GLOBE_PROJECTOR,sg=24,h=P.top-1;put(new T.CylinderGeometry(P.rTop,P.r,h,sg,1,true),'#27343b',x,1+h/2,z);
+   {const g=new T.RingGeometry(P.lens+.08,P.rTop,sg);g.rotateX(-Math.PI/2);put(g,'#34444d',x,P.top,z);}
+   put(new T.CylinderGeometry(P.lens+.08,P.lens+.14,P.collar,sg,1,true),'#5fe3ff',x,P.top+P.collar/2,z).userData.machineGlow=[PROJ_GLOW.collar,false];
+   {const g=new T.CircleGeometry(P.lens+.08,sg);g.rotateX(-Math.PI/2);put(g,'#b6ffd9',x,P.top+.05,z).userData.machineGlow=[PROJ_GLOW.lens,false];}
+   {const y1=P.top-.1,y0=y1-.08,rAt=(y:number)=>P.r-(P.r-P.rTop)*(y-1)/h+.02;put(new T.CylinderGeometry(rAt(y1),rAt(y0),y1-y0,sg,1,true),'#57f08c',x,(y0+y1)/2,z).userData.machineGlow=[PROJ_GLOW.band,false];}}
   /* night-n3: one soft pool on the water under the floating sphere (NIGHT-SPEC: r = 1.2 x the plinth's R; the plinth's coping hides its rim) */
   {const g0=groundLift(x,z);spot('globe',x,g0+G.cy,z,g0+1.09,S2N.globe.spot*R);}
   for(const k of G.kiosks){const b=new T.BoxGeometry(1.8,2.9,.5);b.rotateY(k.yaw);put(b,'#244d49',k.x,1.45,k.z).userData.machineGlow=[S2N.globe.kiosk,false];/* night-n3: the kiosk bodies lit (their number panels: globe.ts) */
