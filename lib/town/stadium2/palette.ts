@@ -52,6 +52,7 @@ export function s2Tone(c:string,kind:string,id?:string):string{const k=c.toLower
  *  Returns the role colour, or null to keep the piece's own. `tone` = s2Tone's result; `h` = the lowest vertex of the vertex's triangle. */
 export function s2Face(tone:string,ny:number,h:number,rim:number,outward:boolean):string|null{
  if(ny>.7){if(h>=rim-.6&&h<=rim+.05&&(tone===R.wall||tone===R.slab))return R.roof;
+  if(S2_UPPER_SEATS_GREEN&&h>=S2_UPPER_TIER_FROM&&h<rim-.6&&(tone===R.seatA||tone===R.seatB))return tone===R.seatA?S2C_SEAT_UP.seatUpA:S2C_SEAT_UP.seatUpB;/* round3-R2: the upper tier's row tops (end of file) */
   /* polish2-P1 (owner Dec 12: "should the interior have some type of texture for the flooring so it's different from the wall?"): every
      raised walking floor (the mid concourse slab + its corners, the hall stair's landing, the upper cross aisle + landings, the rim stair's
      steps: the upward paving / slab faces from 5 m to under the roof) is the DECK paving, darker + cooler than the lit wall beside it */
@@ -82,3 +83,14 @@ export const s2RoleHex=(r:S2Role|S2WalkRole):string=>(S2C as Record<string,strin
  *  (matches the band cell's ink plate under the up-face light); plazaJoint = the visible 5 m plaza joint grid; globeShade = the disc
  *  on the water under the floating globe. */
 export const S2C_DRESS={hedge:'#5d8a4f',inkRoundel:'#1f4441',plazaJoint:'#b39d77',globeShade:'#22648f'} as const;
+/** round3-R2 (ROUND3-SPEC R2.1, owner decision "bowl contrast"; audit #2: the upper tier read as empty pale concrete): the UPPER TIER's
+ *  row tops (the upward faces in the seat colours from S2_UPPER_TIER_FROM m over the terrace to under the roof: the upper deck's rows on
+ *  the four sides AND the corners, never the cross aisle, the steps (tread / paving roles) or a riser) are a calm deep green, alternating
+ *  row by row as the seats do (+0 triangles: s2Face repaints existing faces). Darker paint up there also gives the bowl its night grade
+ *  (front rows pale + lit, top rows dark green: paint cannot go darker than the island's moonlight, so the top rows' paint does it).
+ *  THE ONE LINE for the owner: S2_UPPER_SEATS_GREEN=false = the pale seats as before. */
+export const S2_UPPER_SEATS_GREEN:boolean=true;
+export const S2C_SEAT_UP={seatUpA:'#3f8a56',seatUpB:'#357a4b'} as const;
+/** the upper tier starts here (m over the terrace): its soffit is 13.5, its first row top 14.7; the lower deck's last row top is 7
+ *  (tests/stadium2-night.cjs pins it against s2Params) */
+export const S2_UPPER_TIER_FROM=13.5;

@@ -61,7 +61,7 @@ ok('the outward backs carry the MLS GO mark (the label atlas\'s green cell), lar
  const marks=PT.s2BoardMarks(),backs=PT.s2ScreenBacks();assert.equal(marks.length,18);assert.deepEqual(marks[0],backs[0]);assert.deepEqual(marks[2],backs[1]);
  const order=[0,1,0,2,0,3];assert.ok(order[0]===0&&order[2]===0,'mount.ts deals the green cell at 0 and 2');
  for(const b of backs){const out=V(Math.sin(b.yaw),0,Math.cos(b.yaw)),c=V(b.x,b.y,b.z);assert.ok(out.dot(c.clone().sub(pitch))>0,'faces away from the pitch');
-  assert.ok(Math.abs(Math.abs(b.z-C.z)-(PT.S2_SCREEN.d+.25+.03))<1e-6&&Math.abs(b.x-C.x)<1e-6,'3 cm proud of the back, centred');assert.ok(Math.abs(b.y-Q.SCREEN.y)<.01,'at the screen centre');
+  assert.ok(Math.abs(Math.abs(b.z-C.z)-(PT.S2_SCREEN.d+.25+.03))<1e-6&&Math.abs(b.x-C.x)<1e-6,'3 cm proud of the back, centred');/* round3-R2 (R-03): the mark's lower edge >= S2_SCREEN_LOGO_FOOT m over the rim, its top under the frame's top */const lh=PT.S2_SCREEN_LOGO/PT.S2_SCREEN_LOGO_ASPECT;assert.ok(b.y-lh/2>=B+P.outer.top+PT.S2_SCREEN_LOGO_FOOT-1e-6,'the mark\'s foot '+(b.y-lh/2-B-P.outer.top).toFixed(2)+' m over the rim');assert.ok(b.y+lh/2<=Q.SCREEN.y+Q.SCREEN.h/2,'the mark under the screen\'s top');
   assert.ok(b.w>=10&&b.w<=F.SCREEN_FRAME.w-4,'large ('+b.w+' m), inside the frame');
   const g=new T.PlaneGeometry(1,1);g.rotateY(b.yaw);const du=V(g.getAttribute('position').getX(1)-g.getAttribute('position').getX(0),0,g.getAttribute('position').getZ(1)-g.getAttribute('position').getZ(0));
   assert.ok(readsRight({n:out,du}),'the mark reads left to right from behind');}});

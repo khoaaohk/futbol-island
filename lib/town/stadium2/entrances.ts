@@ -40,7 +40,7 @@ export const GLOW_FLAG=1000,GLOW_WARM_FLAG=2000;
 /** Floor lift of the overlays (the paving is at 4-6 cm; the stadium-ground apron sits under 8 cm). */
 export const Y_FLOOR=.075,Y_MAT=.085,Y_LINE=.092;
 
-export type EntranceKind='mat'|'line'|'chevron'|'frame'|'void'|'soffit'|'gateframe'|'floor'|'skirting'|/* polish2-P1 */'fade'|'panel'|'band'|'joint'|'window'|/* night-N2 */'spill'|'edge';
+export type EntranceKind=/* round3-R2 */'screen'|'mat'|'line'|'chevron'|'frame'|'void'|'soffit'|'gateframe'|'floor'|'skirting'|/* polish2-P1 */'fade'|'panel'|'band'|'joint'|'window'|/* night-N2 */'spill'|'edge';
 type Role=S2Role|S2WalkRole|/* night-N2: the land's walk paving (landscape.ts LAND_C.walk): the spill lies on it in its colour */'landWalk';
 /** The ring's floor skin over the 6 cm paving (concourse.ts RF: its floor marks ride on it). */
 export const RING_FLOOR_Y=.065;
@@ -195,6 +195,7 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   quad(id,'line',[W(F,m1-.12,-mh,Y_LINE),W(F,m1-.12,mh,Y_LINE),W(F,m1,mh,Y_LINE),W(F,m1,-mh,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);
   const cm=m0+.32,cd=.22;for(const sg of [-1,1])quad(id,'chevron',[W(F,cm-cd,0,Y_LINE),W(F,cm,sg*.6,Y_LINE),W(F,cm+.12,sg*.6,Y_LINE),W(F,cm-cd+.12,0,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);}
  if(S2_NIGHT_WINDOWS)nightWindows(quad);
+ if(S2_WEST_SCREEN)westScreen(quad);
  ringSkin(quad);
  return out;
 }
@@ -239,6 +240,29 @@ function nightWindows(quad:QuadFn){
    const a=cornerXZ(q,t0+(t1-t0)*k,dE,dN),b=cornerXZ(q,t1-(t1-t0)*k,dE,dN),Y=P.baseY;let nx=b.z-a.z,nz=-(b.x-a.x);const m=Math.hypot(nx,nz)||1;nx/=m;nz/=m;
    if(nx*((a.x+b.x)/2-C.x)+nz*((a.z+b.z)/2-C.z)<0){nx=-nx;nz=-nz;}
    quad('windows','window',[[a.x,Y+h0,a.z],[b.x,Y+h0,b.z],[b.x,Y+h1,b.z],[a.x,Y+h1,a.z]],['glass','glass','glass','glass'],[f0,f0,f1,f1],[nx,0,nz],lit,GLOW_WARM_FLAG,G);}}}
+/** round3-R2 (ROUND3-SPEC R2.3, owner decision D5; R-11 / R-08: from the pitch the West passage ended on a bright sky rectangle by day and
+ *  a black hole at night): a GLAZED SCREEN across the West Gate, on the facade line 1 m inside. A centre panel a -2..2 from the floor to
+ *  2.8 m (ink, a brand-deep band at 1 m), two doorways a -4.6..-2 and 2..4.6 clear to 2.8 m (2.6 m lanes >= the 2.3 m rule) between
+ *  lit green jambs, a green door head at 2.8 m, and over it a transom of GLASS across the full width to the ceiling with 3 mullions.
+ *  The glass is the facade's glass role with the lit window mark (warm, graded litLow at its foot -> lit at its head, like the facade's
+ *  panes): dark teal by day, a warm lit glass wall at night. Every face is drawn for both sides. 36 triangles. The centre panel's walk
+ *  rail lives in layout.ts (R1's file: see ROUND3-R2.md). The owner's "no" = this one line false. */
+export const S2_WEST_SCREEN=true;
+export const WEST_SCREEN={d:-1,panel:2,door:4.6,clear:2.8,band:[1,1.25] as readonly [number,number],head:.15,mullion:.12,proud:.02} as const;
+function westScreen(quad:QuadFn){const M=entranceMouths().find(m=>m.id==='gate-w');if(!M)return;const F=M.F,S=WEST_SCREEN,G=GLOW_GAIN,
+ top=M.ceil-.02,edge=M.inner-.02,outN=N(F,1,0,0),inN=N(F,-1,0,0),lit=S2N.window.lit,lo=S2N.window.litLow;
+ /* one flat piece, both faces: each face `proud` m toward its own side (so the band / jambs / mullions sit on the panel and the glass) */
+ const both=(a0:number,a1:number,y0:number,y1:number,role:Role,f0:number,f1:number,proud:number,glow=0,flag=0,g?:number[])=>{
+  for(const [sg,n] of [[1,outN],[-1,inN]] as const){const d=S.d+sg*proud;
+   quad('screen-w','screen',[W(F,d,a0,y0),W(F,d,a1,y0),W(F,d,a1,y1),W(F,d,a0,y1)],[role,role,role,role],[f0,f0,f1,f1],n,glow,flag,g);}};
+ const fp=s2Light(0,1.4,s2Params().outer.top,'mesh');
+ both(-S.panel,S.panel,0,S.clear,'ink',fp,fp,0);// the centre panel
+ both(-S.panel,S.panel,S.band[0],S.band[1],'brandDeep',fp,fp,S.proud);// its band
+ both(-edge,edge,S.clear+S.head,top,'glass',s2Light(0,S.clear,s2Params().outer.top,'mesh'),s2Light(0,top,s2Params().outer.top,'mesh'),0,lit,GLOW_WARM_FLAG,[lo,lo,lit,lit]);// the transom glass
+ both(-edge,edge,S.clear,S.clear+S.head,'brand',G,G,S.proud,GLOW_NIGHT,GLOW_FLAG);// the lit door head
+ for(const sg of [-1,1])both(sg>0?S.door:-edge,sg>0?edge:-S.door,0,S.clear,'brand',G,G,S.proud,GLOW_NIGHT,GLOW_FLAG);// the lit outer jambs
+ for(const a of [-S.panel,0,S.panel])both(a-S.mullion/2,a+S.mullion/2,S.clear+S.head,top,'ink',fp,fp,S.proud);// 3 mullions
+}
 /** the lit windows' night weight (= S2N.window.lit; fract(w*100) = 0: never in the comic dusk band) */
 export const WINDOW_NIGHT=S2N.window.lit;
 

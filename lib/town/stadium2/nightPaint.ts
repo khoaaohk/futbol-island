@@ -44,10 +44,13 @@ function sky(x:number,y:number,z:number){const Q=k(),h=y-Q.B;if(h<=8)return fals
  *  `indoor` is decided by the triangle's centroid (a face is in or out as a whole); the stand rule reads the vertex height (rows grade
  *  smoothly). `kind` = the part's kind, `tone` = its palette colour (s2Tone). */
 export function s2NightUV(pos:ArrayLike<number>,nor:ArrayLike<number>,kind:string,tone:string,out:Float32Array=new Float32Array(pos.length/3*2)):Float32Array{
- const Q=k(),n=pos.length/3,role=tone===S2C.lamp?'strip':undefined;
+ const Q=k(),n=pos.length/3,role0=tone===S2C.lamp?'strip':undefined,trim=tone===S2C.trim;
  for(let t=0;t+2<n;t+=3){const cx=(pos[t*3]+pos[t*3+3]+pos[t*3+6])/3,cy=(pos[t*3+1]+pos[t*3+4]+pos[t*3+7])/3,cz=(pos[t*3+2]+pos[t*3+5]+pos[t*3+8])/3;
   const nx=nor[t*3],ny=nor[t*3+1],nz=nor[t*3+2],radial=nx*(cx-Q.cx)+nz*(cz-Q.cz),outward=radial>0&&!s2InBowlFast(cx,cz,.2);
   const inBowl=!outward&&s2InBowlFast(cx,cz,0),band=inBowl&&QUARTER.has(tone.toLowerCase())&&ringAt(cx,cz).d<Q.LB-.05,indoor=inBowl&&!band&&indoorIn(cx,cy,cz,true),facesPitch=band||inBowl&&!indoor&&ny>-.5&&(ny>.5||radial<0);
+  /* round3-R2 (owner D1): the CROWN (palette.ts s2Face: the rim parapet's outward trim face, its lowest vertex >= rim - .15) takes the
+     'crown' role: S2N.crown, a thin lit line round the bowl at night (0 = unlit) */
+  const role=role0??(trim&&outward&&ny>-.5&&ny<.7&&Math.min(pos[t*3+1],pos[t*3+4],pos[t*3+7])-Q.B>=Q.rim-.15?'crown':undefined);
   const graded=!indoor&&role===undefined&&(facesPitch||outward),one:S2Mark=graded?S2N_NONE:s2NightWeight({ny,h:cy-Q.B,kind,tone:0,outward,indoor,facesPitch,role});
   if(graded&&facesPitch){const cm=kind==='card'?S2N.stand.card:1;for(let v=t;v<t+3;v++){const w=r2(s2StandW(pos[v*3+1]-Q.B)*cm);out[v*2]=w;out[v*2+1]=w>0?S2N_OWN:0;}continue;}/* = the rule's stand branch, no allocation */
   for(let v=t;v<t+3;v++){const m:S2Mark=graded?s2NightWeight({ny,h:pos[v*3+1]-Q.B,kind,tone:0,outward,indoor,facesPitch,role}):one;out[v*2]=m[0];out[v*2+1]=m[0]>0?m[1]:0;}}
