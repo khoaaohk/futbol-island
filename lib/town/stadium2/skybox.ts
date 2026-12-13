@@ -18,6 +18,11 @@
 import {s2Params,sideById,sideDepths,deckFrame,worldBox,s2World,upperRowTop,type S2Side} from './layout';
 import type {Part} from './parts';
 import type {Seat} from '../stadiumSeats';
+import {S2N,S2N_OWN,S2N_WARM,type S2Mark} from './night';
+/** night-N2 (NIGHT-SPEC N2.4; owner Dec 12: "VIP boxes read as warm lit boxes with a lit VIP sign"): the box's night marks (the bowl's
+ *  paint() writes `night` into uv; 0 by day and at Sunset): the glass-light line S2N.vip warm, the interior (back wall, fascia, bar,
+ *  armchairs, carpet) S2N.counter own colour, the gold VIP letters + the fascia's gold line lit in their own gold. */
+export const SKY_NIGHT={glass:[S2N.vip,S2N_WARM] as S2Mark,room:[S2N.counter,S2N_OWN] as S2Mark,floor:[S2N.indoor.floor,S2N_OWN] as S2Mark,gold:[1,S2N_OWN] as S2Mark} as const;
 
 /** The skybox's numbers (side frame). `a` = half its length; `back` = its back wall's front face, d; rows: the armchairs' seat points (d,
  *  the player's spot when seated: 0.4 m in front of the chair's back); groups of `perGroup` chairs `pitch` m apart, `gap` m between. */
@@ -74,8 +79,10 @@ export function s2SkyboxWalk(){const P=s2Params(),{s,floor}=skyFrame(),B=P.baseY
 
 /** Every visible piece (parts.ts s2Parts appends them). Boxes (12 triangles) and beams (the V's strokes, 12). */
 export function s2SkyboxParts():Part[]{const P=s2Params(),{s,floor,front,aisleBack}=skyFrame(),out:Part[]=[],C=K.chair,Dp=K.door,bw=K.back-K.wallT,soffit=P.upper.soffit;
- const box=(d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,group:'inner'|'east'='inner',far=false)=>out.push({kind:'box',group,far,box:worldBox(s,d0,d1,a0,a1,h0,h1),c,id:'skybox'});
- const beam=(d0:number,a0:number,h0:number,d1:number,a1:number,h1:number,t:number,c:string)=>{const p=s2World(s,d0,a0,h0),q=s2World(s,d1,a1,h1);out.push({kind:'beam',group:'inner',far:true,a:[p.x,p.y,p.z],b:[q.x,q.y,q.z],t,c});};
+ /* night-N2: every piece of the box is lit at night (the room level), the glass / gold / carpet by their own rule */
+ const nightOf=(c:string,h0:number):S2Mark=>c===GLASS_D?SKY_NIGHT.glass:c===GOLD?SKY_NIGHT.gold:c===CARPET||h0<floor-.01?SKY_NIGHT.floor:SKY_NIGHT.room;
+ const box=(d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,group:'inner'|'east'='inner',far=false)=>out.push({kind:'box',group,far,box:worldBox(s,d0,d1,a0,a1,h0,h1),c,id:'skybox',night:nightOf(c,h0)} as Part);
+ const beam=(d0:number,a0:number,h0:number,d1:number,a1:number,h1:number,t:number,c:string)=>{const p=s2World(s,d0,a0,h0),q=s2World(s,d1,a1,h1);out.push({kind:'beam',group:'inner',far:true,a:[p.x,p.y,p.z],b:[q.x,q.y,q.z],t,c,night:nightOf(c,h0)} as Part);};
  const e=1e-2,A=K.a-e;
  // the floor slab under the cut rows (soffit .. aisle floor: closes the slot seen from the mid concourse) + the carpet over the whole terrace
  box(aisleBack,bw,-A,A,soffit,floor,'#cfc3a8');

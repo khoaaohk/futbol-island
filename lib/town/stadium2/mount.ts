@@ -71,7 +71,11 @@ function paint(g:T.BufferGeometry,p:Part){if(!PK){const P=s2Params();PK={B:P.bas
     (nightPaint.ts s2NightUV): indoors lit, stands graded, the outside unlit. The shared paint's patch adds it x the night factor
     (0 by day and at Sunset): +0 programs, +0 draws, ~0.58 MB of GPU uv. */
  g.setAttribute('color',new T.BufferAttribute(out,3));
- g.setAttribute('uv',new T.BufferAttribute(s2NightUV(q.array as Float32Array,n.array as Float32Array,p.kind,tone),2));return g;}
+ /* night-merge: a piece that carries its own mark (N2's dress panes, corner tunnels, skybox: part.night) keeps it on every vertex; N1's rule only for the rest */
+ const nm=(p as {night?:readonly [number,number]}).night;let uv:Float32Array;
+ if(nm){uv=new Float32Array(n.count*2);if(nm[0]>0)for(let v=0;v<n.count;v++){uv[v*2]=nm[0];uv[v*2+1]=nm[1];}}
+ else uv=s2NightUV(q.array as Float32Array,n.array as Float32Array,p.kind,tone);
+ g.setAttribute('uv',new T.BufferAttribute(uv,2));return g;}
 /** stadium-polish: the camera, as the mount's update last saw it (the wall-occlusion step in f1Setup reads it). */
 const S2_CAM={x:0,y:1e9,z:0};
 /** stadium-polish: a box standing on the terrace never shows its underside (no camera goes under the ground): its bottom face (the

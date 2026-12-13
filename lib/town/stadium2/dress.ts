@@ -7,6 +7,11 @@
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
 import {s2PlazaJoints,PLAZA_JOINT} from './landscape';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
+import {S2N,S2N_WARM,type S2Mark} from './night';
+/** night-N2 (NIGHT-SPEC N2): the glazing's own night mark (the panes between the lit ones: dim warm, never a black hole; entrances.ts lays
+ *  the lit clusters over them) and the sills under the two upper bands: a warm line (the light falling on the ledge under each lit row).
+ *  The bowl's paint() writes `night` into uv (0 by day and at Sunset). */
+export const DRESS_NIGHT={pane:[S2N.window.dim,S2N_WARM] as S2Mark,sill:[.15,S2N_WARM] as S2Mark} as const;
 
 /** The dress palette (vertex colours on the island's shared paint). GLAZE = the island's window glass (world.ts windowSources). */
 export const DRESS_C={plinth:'#8d8474',pier:'#e8dfcd',glaze:'#3e5f73',glazeDark:'#365b56',coping:'#efe9dc',frame:'#244d49',cream:'#f4efe2',rib:'#cdc6b5',roofEdge:'#244d49'} as const;
@@ -31,7 +36,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  const pane=(s:S2Side,p:number,a0:number,a1:number,h0:number,h1:number,c:string)=>{const g:Group=h1<=floor+1e-6?'outer':s.id as Group,q=[[a0,h0],[a1,h0],[a1,h1],[a0,h1]].map(([a,h])=>s2World(s,s.wall+p,a,h));
   const o=s2World(s,s.wall+p+1,(a0+a1)/2,h0),m=s2World(s,s.wall+p,(a0+a1)/2,h0),e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z];
   const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*(o.x-m.x)+n[2]*(o.z-m.z)<0,v=(i:number)=>[q[i].x,q[i].y,q[i].z],order=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];
-  parts.push({kind:'mesh',group:g,far:false,c,pos:order.flatMap(v),id:'dress'});};
+  parts.push({kind:'mesh',group:g,far:false,c,pos:order.flatMap(v),id:'dress',night:DRESS_NIGHT.pane} as Part);};
  const fac=s2Facade(),signHalf=fac.frame.w/2+.6,signLo=fac.frame.y-fac.frame.h/2-P.baseY-.6;
  for(const s of P.sides){const D=sideDepths(s),east=s.id==='east',cuts=s.passages.map(p=>[p.a-p.half,p.a+p.half] as const),
    storeCuts=s.stores.map(st=>[Math.min(st.a0,st.a1),Math.max(st.a0,st.a1)] as const),inCut=(a:number,list:readonly (readonly [number,number])[],pad=0)=>list.some(([c0,c1])=>a>c0-pad&&a<c1+pad);
@@ -101,13 +106,13 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  //     middle of every straight-side pane; PIERS on the corners' gate facets (the joints either side of the gate, and above the portal's
  //     head). Vertex colour on the dress paint, quads not boxes (the faces you can see only): ~+1.1k triangles, 0 draws.
  {const S=DRESS_SILL;
-  const quad=(g:Group,c:string,q:number[][],out:readonly number[])=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
+  const quad=(g:Group,c:string,q:number[][],out:readonly number[],night?:S2Mark)=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
    const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0,order=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];
-   parts.push({kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress'});};
+   parts.push((night?{kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress',night}:{kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress'}) as Part);};
   /** a ledge along the wall from (ax, az) to (bx, bz) (world, on the wall line), outward normal (nx, nz), its top at world y */
-  const ledge=(g:Group,ax:number,az:number,bx:number,bz:number,nx:number,nz:number,y:number)=>{const p=S.proud;
-   quad(g,C.cream,[[ax,y,az],[bx,y,bz],[bx+nx*p,y,bz+nz*p],[ax+nx*p,y,az+nz*p]],[0,1,0]);
-   quad(g,C.cream,[[ax+nx*p,y,az+nz*p],[bx+nx*p,y,bz+nz*p],[bx+nx*p,y-S.h,bz+nz*p],[ax+nx*p,y-S.h,az+nz*p]],[nx,0,nz]);};
+  const ledge=(g:Group,ax:number,az:number,bx:number,bz:number,nx:number,nz:number,y:number)=>{const p=S.proud,nm=y-P.baseY>11?DRESS_NIGHT.sill:undefined;
+   quad(g,C.cream,[[ax,y,az],[bx,y,bz],[bx+nx*p,y,bz+nz*p],[ax+nx*p,y,az+nz*p]],[0,1,0],nm);
+   quad(g,C.cream,[[ax+nx*p,y,az+nz*p],[bx+nx*p,y,bz+nz*p],[bx+nx*p,y-S.h,bz+nz*p],[ax+nx*p,y-S.h,az+nz*p]],[nx,0,nz],nm);};
   const strip=(g:Group,c:string,ax:number,az:number,bx:number,bz:number,nx:number,nz:number,p:number,y0:number,y1:number)=>quad(g,c,[[ax+nx*p,y0,az+nz*p],[bx+nx*p,y0,bz+nz*p],[bx+nx*p,y1,bz+nz*p],[ax+nx*p,y1,az+nz*p]],[nx,0,nz]);
   const band=(s:S2Side,a0:number,a1:number,h0:number,h1:number)=>{const g:Group=h1<=floor+1e-6?'outer':s.id as Group,A=s2World(s,s.wall,a0,h0),B=s2World(s,s.wall,a1,h0),o=s2World(s,s.wall+1,a0,h0),nx=o.x-A.x,nz=o.z-A.z;
    ledge(g,A.x,A.z,B.x,B.z,nx,nz,A.y);strip(g,C.cream,A.x,A.z,B.x,B.z,nx,nz,S.headProud,A.y+(h1-h0),A.y+(h1-h0)+S.headH);};

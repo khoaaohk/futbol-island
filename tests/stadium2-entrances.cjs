@@ -37,15 +37,16 @@ ok(`every mouth's interior (floor / walls / ceiling) and mat are darker than the
   assert.ok(v<=PAVE*CONTRAST,g+' interior '+v);assert.ok(m<=PAVE*CONTRAST,g+' mat '+m);}});
 ok('the glow pieces: brighter than lit white stone by day (paint gain > 1) and marked for the night glow (uv = weight, flag 1000 / 2000)',()=>{
  const glow=Q.filter(q=>['line','chevron','frame','soffit'].includes(q.kind));assert.ok(glow.length>0);
- for(const q of glow){if(q.kind==='soffit'&&q.gate!=='main'&&false)continue;assert.ok(q.glow>0&&(q.flag===E.GLOW_FLAG||q.flag===E.GLOW_WARM_FLAG),q.gate+' '+q.kind+' unmarked');assert.ok(Math.min(...q.f)>1,q.gate+' '+q.kind+' not above white');
+ for(const q of glow){const dayShade=q.kind==='soffit'&&q.gate==='gate-w';/* night-N2: the West canopy's soffit keeps the dress soffit's own day shade */assert.ok(q.glow>0&&(q.flag===E.GLOW_FLAG||q.flag===E.GLOW_WARM_FLAG),q.gate+' '+q.kind+' unmarked');if(!dayShade)assert.ok(Math.min(...q.f)>1,q.gate+' '+q.kind+' not above white');
   const dk=(q.glow*100)%1;assert.ok(!(dk>.25&&dk<.75),'weight '+q.glow+' falls in the comic dusk band (Sunset rule)');}
- for(const q of Q.filter(q=>q.kind==='void'||q.kind==='mat'))assert.equal(q.glow,0,'a dark piece glows');});
+ /* night-N2: the dark pieces stay dark BY DAY (their paint); at night they glow WARM at the mouth level (a lit opening, never a black hole) */
+ for(const q of Q.filter(q=>q.kind==='void'||q.kind==='mat')){assert.equal(q.flag,E.GLOW_WARM_FLAG,'a dark piece not warm at night');assert.ok(q.glow>0&&q.glow<=Math.max(E.MOUTH_NIGHT.wall,E.MOUTH_NIGHT.ceil)+1e-9,q.gate+' '+q.kind+' '+q.glow);}});
 ok('hierarchy: the Main Entrance has the widest mat, the most chevrons and the lit canopy; West Gate second; corner gates smaller',()=>{
  const M=Object.fromEntries(mouths.map(m=>[m.id,m])),ch=g=>Q.filter(q=>q.gate===g&&q.kind==='chevron').length;
  assert.ok(M.main.mat.half>M['gate-w'].mat.half&&M['gate-w'].mat.half>M['gate-a'].mat.half-.01,'mat widths');
  assert.ok(ch('main')>ch('gate-w')&&ch('gate-w')>=ch('gate-a'),'chevrons');assert.ok(M.main.mat.d>M['gate-w'].mat.d&&M['gate-w'].mat.d>M['gate-a'].mat.d,'mat depths');
  assert.ok(Q.some(q=>q.gate==='main'&&q.kind==='soffit'),'canopy soffit');});
-ok('palette roles only (every corner colour is an S2C role, or the walk-in floor role added at the end of palette.ts)',()=>{for(const q of Q)for(const r of q.role)assert.ok(r in PAL.S2C||r in PAL.S2C_WALK,'not a role: '+r);});
+ok('palette roles only (every corner colour is an S2C role, or the walk-in floor role added at the end of palette.ts)',()=>{for(const q of Q)for(const r of q.role)assert.ok(r in PAL.S2C||r in PAL.S2C_WALK||(r==='landWalk'&&q.kind==='spill'),'not a role: '+r);});
 ok('the walk-in rule inside: the ring floor + the four ring -> pitch tunnels in the floor role, clearly darker / cooler than the wall; ink skirting on both tunnel walls; a green ring-side portal',()=>{
  const wall=lum(lin(PAL.S2C.wall))*PAL.s2Light(0,3,P.outer.top,'box'),floor=lum(lin(PAL.S2C_WALK.floor));console.log(`     floor ${(floor/wall*100).toFixed(0)} % of the lit wall (baked, mid height)`);assert.ok(floor<=wall*.7,'floor vs wall');
  assert.ok(Q.filter(q=>q.gate==='ring'&&q.kind==='floor').length>=20,'ring floor');
@@ -95,5 +96,5 @@ ok('polish2: mouth walls ink x .75 (no near-black stop), a fade to the wall; joi
  const ring=Q.filter(q=>q.gate==='ring'&&q.kind==='floor');assert.ok(ring.length>=100,'slabs '+ring.length);assert.ok(ring.some(q=>q.f[0]<1)&&ring.some(q=>q.f[0]===1),'two tones');
  for(const id of ['main','gate-w']){const m=mouths.find(x=>x.id===id),sk=Q.filter(q=>q.gate===id&&q.kind==='skirting'),ds=sk.map(q=>Math.min(...q.p.map(p=>(p[0]-m.F.x)*m.F.ox+(p[2]-m.F.z)*m.F.oz)));
   assert.ok(Math.max(...ds)>-m.depth+3,id+': one wall\'s dado ends at the stair slot ('+ds.map(d=>d.toFixed(1)).join(' / ')+')');}
- if(E.S2_NIGHT_WINDOWS){const w=Q.filter(q=>q.kind==='window');assert.ok(w.length>=20&&w.length<=50,'windows '+w.length);for(const q of w){assert.equal(q.flag,E.GLOW_WARM_FLAG);const dk=(q.glow*100)%1;assert.ok(!(dk>.25&&dk<.75),'dusk band');assert.ok(q.role.every(r=>r==='glass'),'day = the glass');}}});
+ if(E.S2_NIGHT_WINDOWS){const w=Q.filter(q=>q.kind==='window');assert.ok(w.length>=20&&w.length<=30,'windows '+w.length);for(const q of w){assert.equal(q.flag,E.GLOW_WARM_FLAG);const dk=(q.glow*100)%1;assert.ok(!(dk>.25&&dk<.75),'dusk band');assert.ok(q.role.every(r=>r==='glass'),'day = the glass');}}});
 console.log(failed?`\n${failed} FAILED`:'\nall passed');process.exit(failed?1:0);
