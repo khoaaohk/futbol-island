@@ -327,13 +327,13 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  // + their halo are fieldLighting.ts's, stadiumSeats.ts MASTS: night glow on the shared lens material, no light). Raw faces on the shared
  // paint in 'outer': 0 draws.
  {const M=S2_ROOF_MAST,acc=new Map<string,number[]>();type V=[number,number,number];
-  const slab=(c:string,o:V,ax:V[],h:number[])=>{const e=acc.get(c)??[];acc.set(c,e);const pt=(i:number,j:number,k:number):V=>[o[0]+ax[0][0]*h[0]*i+ax[1][0]*h[1]*j+ax[2][0]*h[2]*k,o[1]+ax[0][1]*h[0]*i+ax[1][1]*h[1]*j+ax[2][1]*h[2]*k,o[2]+ax[0][2]*h[0]*i+ax[1][2]*h[1]*j+ax[2][2]*h[2]*k];
-   for(let a=0;a<3;a++)for(const sg of [-1,1]){const b=(a+1)%3,c2=(a+2)%3,q:V[]=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const w=[0,0,0];w[a]=sg;w[b]=u;w[c2]=v;return pt(w[0],w[1],w[2]);});
+  const slab=(c:string,o:V,ax:V[],h:number[],hide=0)=>{/* night-n4: hide = the one face (along ax[2]) buried against the other slab: +1 front, -1 back */const e=acc.get(c)??[];acc.set(c,e);const pt=(i:number,j:number,k:number):V=>[o[0]+ax[0][0]*h[0]*i+ax[1][0]*h[1]*j+ax[2][0]*h[2]*k,o[1]+ax[0][1]*h[0]*i+ax[1][1]*h[1]*j+ax[2][1]*h[2]*k,o[2]+ax[0][2]*h[0]*i+ax[1][2]*h[1]*j+ax[2][2]*h[2]*k];
+   for(let a=0;a<3;a++)for(const sg of [-1,1]){if(a===2&&sg===hide)continue;const b=(a+1)%3,c2=(a+2)%3,q:V[]=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const w=[0,0,0];w[a]=sg;w[b]=u;w[c2]=v;return pt(w[0],w[1],w[2]);});
     const n=ax[a].map(x=>x*sg),e1=q[1].map((x,i)=>x-q[0][i]),e2=q[2].map((x,i)=>x-q[0][i]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
     for(const i of ord)e.push(...q[i]);}};
   for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=m.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
    const H:V=[m.hx,m.hy,m.hz],at=(p:V,k:V,d:number):V=>[p[0]+k[0]*d,p[1]+k[1]*d,p[2]+k[2]*d];
-   slab('#f7f3e3',H,[r,up,nn],[M.w/2,M.hh,.25]);slab('#53605f',at(H,nn,-.42),[r,up,nn],[M.w/2+.2,M.hh+.2,.17]);/* the lamp grid's cream face + its dark frame (the lenses are fieldLighting.ts's) */
+   slab('#f7f3e3',H,[r,up,nn],[M.w/2,M.hh,.25],-1);slab('#53605f',at(H,nn,-.42),[r,up,nn],[M.w/2+.2,M.hh+.2,.17],1);/* the lamp grid's cream face + its dark frame (the lenses are fieldLighting.ts's) */
    for(const [k,ft] of m.feet.entries()){const top=at(at(at(H,r,(k?1:-1)*M.strutHalf),up,-1.2),nn,-.55);parts.push({kind:'beam',group:'outer',far:false,a:[ft.x,m.y0,ft.z],b:top,t:.3,c:'#53605f'});}}
   for(const [c,pos] of acc)parts.push({kind:'mesh',group:'outer',far:false,pos,c,id:'mast'});}
  // stadium-fix5 (REVIEW-DEC11 #8: "lower deck nearly empty, upper full"): the lower deck's own cards, on the seats the island's crowd
