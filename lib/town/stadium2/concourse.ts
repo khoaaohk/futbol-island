@@ -133,7 +133,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   if(front)put(front,.05);else put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],.05);/* round3-merge: a face with no words of its own carries the name */if(back)put(back,-.05);
   /* polish2-P1 (audit B4: "the backs of the hanging signs are plain black rectangles"): a back with nothing on it is ink inside a 0.08 m
      cream border (the design system's sign rule), not a bare board */
-  else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.034),c(w/2-e,y0+e,-.034),c(w/2-e,y1-e,-.034),c(-w/2+e,y1-e,-.034)]/* ROUND4-Q1 (T6): 16 mm under the words (was 12) */,[-nx,0,-nz],colour);put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.05);}};;
+  else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.038),c(w/2-e,y0+e,-.038),c(w/2-e,y1-e,-.038),c(-w/2+e,y1-e,-.038)]/* ROUND4-Q1: 8 mm over the cream border (4 mm fought at 120 m: hallE-09) */,[-nx,0,-nz],colour);put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.055/* ROUND4-Q1 (T6): 17 mm over the ink inset */);}};;
  for(const sg of segs){if(!sg.side)continue;sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],p=segAt(sg,(o0+o1)/2,0),w=Math.min(5.2,o1-o0-1);
   // the board faces the corridor: its +normal = the wall's normal (u = the wall's rightward direction for a reader facing it)
   const R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz;

@@ -188,7 +188,8 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
      each hall wall at the facade's inner face (d -1 .. -1.45) and a band on the lintel's inner face (d -1, lintel .. ceiling); the hall's
      EXIT board (concourse.ts 11) hangs 4.4 m in */
    for(const sg of [-1,1])quad(id,'frame',[W(F,-1,sg*(M.inner-.045),0),W(F,-1.45,sg*(M.inner-.045),0),W(F,-1.45,sg*(M.inner-.045),M.ceil-.04),W(F,-1,sg*(M.inner-.045),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,0,-sg,0),GLOW_NIGHT,GLOW_FLAG);
-   quad(id,'frame',[W(F,-1.01,-(M.inner-.04),M.lintel),W(F,-1.01,M.inner-.04,M.lintel),W(F,-1.01,M.inner-.04,M.ceil-.04),W(F,-1.01,-(M.inner-.04),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,-1,0,0),GLOW_NIGHT,GLOW_FLAG);}
+   /* ROUND4-Q1 (hallW-08 night: 1 cm off the lintel's inner face fought from across the bowl): 15 mm proud */
+   quad(id,'frame',[W(F,-1.015,-(M.inner-.04),M.lintel),W(F,-1.015,M.inner-.04,M.lintel),W(F,-1.015,M.inner-.04,M.ceil-.04),W(F,-1.015,-(M.inner-.04),M.ceil-.04)],['brand','brand','brand','brand'],[G,G,G,G],N(F,-1,0,0),GLOW_NIGHT,GLOW_FLAG);}
   if(M.rank<2){/* the portal head's underside */quad(id,'frame',[W(F,0,-pi,M.portal.top-.02),W(F,0,pi,M.portal.top-.02),W(F,M.portal.front,pi,M.portal.top-.02),W(F,M.portal.front,-pi,M.portal.top-.02)],['brand','brand','brand','brand'],[G,G,G,G],down,GLOW_NIGHT,GLOW_FLAG);}
   // the Main Entrance's canopy: its soffit lit (cream above white by day, a warm lit underside at night): dress.ts 6 (cw = half+1.5, cy 8.8, 5 m deep)
   /* night-N2: the West Gate's canopy (dress.ts 6: 3.5 m deep, cy 8.2) gets the same lit soffit; both canopies' front fascia a warm edge
