@@ -1,7 +1,7 @@
 // rail-stops (Dec 12 2026, lag_stadium2): the Island Line's two halts by the Stadium Shuttle (Kick-about Sands, Lily Pond) and North moved
 // to the Kit Shop. Run: node tests/stadium2-railstops.cjs   (QUICK=1: tables only, no island build)
 //  1. switch on: station table (order, sides facing the shuttle / town, flat + gentle where the platforms stand), the 432 s timetable
-//     (7 stops, normal dwells, stops exact within 0.2 m for all three trains, no bunching, stopped trains clear of every crossing)
+//     (7 stops, normal dwells, stops exact within 0.2 m for all four trains (round4-Q9), no bunching, stopped trains clear of every crossing)
 //  2. mixed clients: the wire carries no station index (seat.ts untouched); a switch-off friend's platform that is not one of ours fails closed
 //  3. the paved links: platform -> shuttle stop / footpath / Kit Shop street; the halts' furniture budget; atlas fits one 1024 canvas
 //  4. island build (switch on): no collider in any link or on a platform; triangles per halt <= 600
@@ -29,16 +29,16 @@ function tables(L){
   for(const id of ['north','sands','lily']){const st=by(id);let minR=Infinity,b0=Infinity,b1=-Infinity;
    for(let u=-15;u<=15;u+=2){const i=Math.round(tt.wrapS(st.s+u)/tt.TRACK_DS)%T.n,a=(i-5+T.n)%T.n,c=(i+5)%T.n,ang=Math.acos(Math.max(-1,Math.min(1,T.tx[a]*T.tx[c]+T.tz[a]*T.tz[c])));minR=Math.min(minR,10*tt.TRACK_DS/Math.max(ang,1e-6));const b=tt.bedAt(lay.profile,st.s+u);b0=Math.min(b0,b);b1=Math.max(b1,b);}
    assert(minR>=200,`${id}: radius ${minR.toFixed(0)} m`);assert(b1-b0<.02,`${id}: bed ${b0}..${b1}`);}});
- ok('timetable: 432 s lap, a train every 144 s, 7 stops, dwells >= 14 s, cruise <= the 5-stop switch-on 14.92 m/s',()=>{
-  assert.equal(S.LAP,432);assert.equal(S.HEADWAY,144);assert.equal(S.TRAIN_STOPS.length,7);
+ ok('timetable: 432 s lap, a train every 108 s (round4-Q9: 4 trains), 7 stops, dwells >= 14 s, cruise <= the 5-stop switch-on 14.92 m/s',()=>{
+  assert.equal(S.LAP,432);assert.equal(S.HEADWAY,108);assert.equal(S.TRAIN_COUNT,4);assert.equal(S.TRAIN_STOPS.length,7);
   deq(S.TRAIN_STOPS.map(s=>s.station.id),['sands','west','lily','south','summit','cay','north']);
   assert(S.TIMETABLE.dwell>=S.DWELL-1e-6&&S.TIMETABLE.dwell<S.DWELL+3,`dwell ${S.TIMETABLE.dwell}`);assert(S.TIMETABLE.cruise<=14.93&&S.TIMETABLE.cruise>=S.CRUISE,`cruise ${S.TIMETABLE.cruise}`);});
  ok('stops exact: every train stands with its front within 0.2 m of the stop, centred on the platform, at all 7 stops',()=>{const now=1765500000;
   for(let i=0;i<S.TRAIN_COUNT;i++)for(const st of S.TRAIN_STOPS){const t=now+((st.arrive+2-S.trainPhase(i,now))%S.LAP+S.LAP)%S.LAP,a=S.trainAt(i,t),b=S.trainAt(i,t+S.TIMETABLE.dwell-4.5);
    assert.equal(a.at,st.index,`train ${i} at ${st.station.id}`);assert(Math.abs(wrapD(st.s,a.s))<=.2&&Math.abs(wrapD(st.s,b.s))<=.2,`train ${i} ${st.station.id}: ${a.s} vs ${st.s}`);
    assert(Math.abs(wrapD(st.station.s,st.s)-S.TRAIN_LENGTH/2)<=.2,`${st.station.id} centred`);}});
- ok('no bunching: the three trains stay >= 300 m apart all lap; a stopped train never stands on a crossing deck',()=>{let min=Infinity;
-  for(let t=0;t<S.LAP;t+=.5){const s=[0,1,2].map(i=>S.trainAt(i,t).s);for(let i=0;i<3;i++){const d=((s[(i+1)%3]-s[i])%Ln+Ln)%Ln;min=Math.min(min,d,Ln-d);}}
+ ok('no bunching: the four trains stay >= 300 m apart all lap; a stopped train never stands on a crossing deck',()=>{let min=Infinity;
+  for(let t=0;t<S.LAP;t+=.5){const N=S.TRAIN_COUNT,s=Array.from({length:N},(_,i)=>S.trainAt(i,t).s);for(let i=0;i<N;i++){const d=((s[(i+1)%N]-s[i])%Ln+Ln)%Ln;min=Math.min(min,d,Ln-d);}}
   assert(min>=300,`closest ${min.toFixed(0)} m`);
   for(const st of S.TRAIN_STOPS)for(const c of tt.TRAIN_CROSSINGS){const half=c.width/2+Math.abs(c.skew||0)*3,front=wrapD(c.s,st.s),rear=front-S.TRAIN_LENGTH;
    assert(!(front>-half&&rear<half),`${st.station.id} stop blocks ${c.id} (front ${front.toFixed(1)} m from it)`);}

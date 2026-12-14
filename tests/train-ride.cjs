@@ -82,7 +82,7 @@ for(let i=0;i<tt.TRAIN_STATIONS.length;i++){const st=tt.TRAIN_STATIONS[i];for(co
  const c=tt.trackAt(st.s);assert.equal(R.platformAt(c.x,c.z,0),-1,`${st.id}: the track itself is not the platform`);}
 for(const st of tt.TRAIN_STATIONS)assert((ON&&st.halt?st.fact/* merge-a: a switch-on halt carries its own fact */:R.STOP_FACTS[st.id])&&R.nextStopLine(S.stopOf(st.id)).startsWith(`Next stop: ${st.name}. Did you know?`),`${st.id} announcement`);
 {// a fake run: train 1 at the North stop with its doors open
- const north=S.stopOf('north'),states=[0,1,2].map(i=>({s:0,at:-1,doors:0,dwellLeft:0,next:0}));const run={states,ridden:new Uint8Array(3),seatPose:(k,j,o)=>{const sp=R.platformSpot(0,tt.TRAIN_STATIONS[0].s+j,{x:0,y:0,z:0,yaw:0});o.x=sp.x;o.y=sp.y+1;o.z=sp.z;o.yaw=0;return o;}};
+ const north=S.stopOf('north'),states=Array.from({length:S.TRAIN_COUNT},()=>({s:0,at:-1,doors:0,dwellLeft:0,next:0}));const run={states,ridden:new Uint8Array(S.TRAIN_COUNT),seatPose:(k,j,o)=>{const sp=R.platformSpot(0,tt.TRAIN_STATIONS[0].s+j,{x:0,y:0,z:0,yaw:0});o.x=sp.x;o.y=sp.y+1;o.z=sp.z;o.yaw=0;return o;}};
  // Nov 25 2026 (owner): Board from the scooter, bike and moped as well as on foot, never from the jetpack; boarding from a vehicle
  // switches to walking (the dismount port) in the same press; Get off leaves you on foot.
  for(const m of ['walk','scooter','bike','moped'])assert(R.canBoardFrom(m),`Board offered from ${m}`);assert(!R.canBoardFrom('jetpack'),'no Board from the jetpack');
@@ -183,7 +183,7 @@ for(const st of tt.TRAIN_STATIONS)assert((ON&&st.halt?st.fact/* merge-a: a switc
  assert.equal(R2.boardIn({at:stop,next:stop+1,t:T0.arrive+3,doors:1,dwellLeft:8},stop),0,'open: now');
  assert.equal(R2.boardIn({at:stop,next:stop+1,t:T0.depart-1,doors:0,dwellLeft:1},stop),Infinity,'closing: no');
  // queued press: the doors open → on board at the next want()
- const states=[0,1,2].map(()=>({s:0,at:-1,doors:0,dwellLeft:0,next:0,t:0}));const run={states,ridden:new Uint8Array(3),seatPose:(k,j,o)=>{o.x=c0.x;o.y=top+1;o.z=c0.z;o.yaw=0;return o;},
+ const states=Array.from({length:S.TRAIN_COUNT},()=>({s:0,at:-1,doors:0,dwellLeft:0,next:0,t:0}));const run={states,ridden:new Uint8Array(S.TRAIN_COUNT),seatPose:(k,j,o)=>{o.x=c0.x;o.y=top+1;o.z=c0.z;o.yaw=0;return o;},
   doorSpot:(k,x,z,o)=>{const p=at(0,1.95);o.x=p.x;o.z=p.z;o.y=top;o.yaw=0;o.car=0;o.door=1;return o;}};
  const ride=R2.createTrainRide({run:()=>run,place:()=>{},seat:()=>{},taken:()=>false,cue:()=>{}});const me=at(-8,3);
  Object.assign(states[2],{at:-1,next:stop,t:T0.arrive-1.5});assert(ride.want(me.x,me.z,top,true),'braking in: Board shows');
@@ -206,7 +206,7 @@ console.log('train-ride gameplay2: ok');
 // Gameplay 2 (owner, Nov 24 2026): the green hover outline on a Board-eligible train (lib/graphics/trainHover.ts, buildingGlow 'train').
 {const TH=L('lib/graphics/trainHover.ts'),THREE=require('three'),S3=L('lib/town/trainSchedule.ts'),stop=0,T0=S3.TRAIN_STOPS[stop];
  const scene=new THREE.Scene(),h=TH.createTrainHover(scene);const p0=tt.trackAt(0);
- const states=[{s:12.2,at:stop,next:1,t:T0.arrive+4,doors:1,dwellLeft:9},{s:0,at:-1,next:stop,t:T0.arrive+100,doors:0,dwellLeft:0},{s:0,at:-1,next:stop,t:T0.arrive-1,doors:0,dwellLeft:0}];
+ const states=[{s:12.2,at:stop,next:1,t:T0.arrive+4,doors:1,dwellLeft:9},{s:0,at:-1,next:stop,t:T0.arrive+100,doors:0,dwellLeft:0},{s:0,at:-1,next:stop,t:T0.arrive-1,doors:0,dwellLeft:0}];while(states.length<S3.TRAIN_COUNT)states.push({s:0,at:-1,next:stop,t:T0.arrive+200,doors:0,dwellLeft:0});/* round4-Q9: the switch-on 4th train, running */
  const run={states,carMatrixOf:(k,c,o)=>o.makeTranslation(1000*k,0,-c*12.4+(k===2?500:0))};
  const ray=k=>{const r=new THREE.Raycaster();r.set(new THREE.Vector3(1000*k-10,2.5,0),new THREE.Vector3(1,0,0));return r;};
  const far=TH.TRAIN_HOVER_RANGE+50;
@@ -231,7 +231,7 @@ console.log('train-ride hover: ok');
 {const THREE=require('three'),R6=L('lib/town/trainRide.ts'),O=R6.ORBIT,st0=tt.TRAIN_STATIONS[2],s0=st0.s+40;
  const ev={};globalThis.window={innerWidth:1000,innerHeight:700,addEventListener:(t,f)=>{ev[t]=f;},removeEventListener:()=>{}};
  const states=[{s:s0,at:-1,doors:0,dwellLeft:0,next:0,t:0},{s:0,at:-1,doors:0,dwellLeft:0,next:0,t:0},{s:0,at:-1,doors:0,dwellLeft:0,next:0,t:0}];
- const pose0=tt.trackAt(s0-6);const run={states,ridden:new Uint8Array(3),seatPose:(k,j,o)=>{o.x=pose0.x;o.y=2;o.z=pose0.z;o.yaw=0;o.lean=1;return o;}};
+ const pose0=tt.trackAt(s0-6);const run={states,ridden:new Uint8Array(S.TRAIN_COUNT),seatPose:(k,j,o)=>{o.x=pose0.x;o.y=2;o.z=pose0.z;o.yaw=0;o.lean=1;return o;}};
  const ride=R6.createTrainRide({run:()=>run,place:()=>{},seat:()=>{},taken:()=>false,cue:()=>{}});
  // board without a platform: drive the internals through a fake platform-free path (riding state via board on a fake stop)
  Object.assign(states[0],{at:S.stopOf(tt.TRAIN_STATIONS[0].id),doors:1,dwellLeft:10});const sp=R6.platformSpot(0,tt.TRAIN_STATIONS[0].s,{x:0,y:0,z:0,yaw:0});
