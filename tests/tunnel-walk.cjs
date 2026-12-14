@@ -156,7 +156,7 @@ const ROOT=path.join(__dirname,'..');
   assert(/const ringTun=tunnelWalk\.state\.active\?tunnelSpot\(visualLocation\.x,visualLocation\.z\):null;if\(ringTun\)\{ring\.rotation\.set\(-Math\.PI\/2,0,0\)/.test(town),'Town: the ring flat in the bore');
   assert(/walkBall\.syncDribble\(dribblePlayer,airBallFrom,tunnelWalk\.state\.active\?tunnelFloorSample:rooftop\.surface\)/.test(town)&&/const ballFloor=\(x:number,z:number\)=>nearSummit\(x,z\)&&\(inBore\(x,walkBall\.state\.y,z\)\|\|tunnelWalk\.state\.active&&tunnelSpot\(x,z\)\)\?tunnelFloorSample\(x,z\)/.test(town),'Town: the ball reads the bore floor, not the hill (owner 169: still ball when standing)');
   assert(/airborne:tunnelWalk\.state\.active/.test(town),'Town: the water step never wades the walker in the bore (the ball parked / recalled every 0.5 s)');
-  assert(/tunnelWalk\.steer\(sx,sy,ix,iz,location\.x,location\.z,velocity\.x,velocity\.z,dt,tunMove\);ix=tunMove\.x;iz=tunMove\.z;/.test(town),'Town: the tunnel controls steer the step');
+  assert(/tunnelWalk\.steer\(sx,sy,ix,iz,location\.x,location\.z,velocity\.x,velocity\.z,dt,tunMove\);(?:S2G\(\)\?\.cam\?\.steer\(sx,sy,dt,tunMove\)(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?;)?ix=tunMove\.x;iz=tunMove\.z;/.test(town),'Town: the tunnel controls steer the step (release-gate Dec 14: the new bowl\'s inside camera may re-map the stick after it; outside the bowl it passes the input through)');
   assert(/stepPlayer\(location,velocity,\{x:holdStill\?0:mx,z:holdStill\?0:mz,sprint\},dt,\[\],mode\)/.test(town),'Town: the tunnel step is the island step (no speed scale)');
  }
  console.log('tunnel-walk: ok');
