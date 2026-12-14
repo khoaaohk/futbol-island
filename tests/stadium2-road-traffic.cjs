@@ -16,9 +16,11 @@ let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;
 const src=fs.readFileSync(path.join(__dirname,'traffic-junctions.cjs'),'utf8'),island=vm.runInNewContext(src.match(/const island=(\[[^\n]*?\}\]);/)[1]);
 const plain=new Map();function load(f){f=path.resolve(ROOT,f);if(plain.has(f))return plain.get(f);const m={exports:{}};plain.set(f,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:1,target:7}}).outputText,{module:m,exports:m.exports,Math,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(f),id+'.ts')):require(id)});return m.exports;}
 const LAND=load('lib/town/stadium2Land.ts'),RLT=load('lib/town/stadium2/roadLinkTraffic.ts'),R=load('lib/town/stadium2/roadLink.ts'),S=load('lib/town/stadium2/shuttleLine.ts'),D=load('lib/town/stadium2/roadLinkLanes.data.ts');
-function fixture(on,file='lib/graphics/streetTraffic.ts'){const modules=new Map(),ctx=new Proxy({measureText:t=>({width:t.length*20}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+function fixture(on,file='lib/graphics/streetTraffic.ts',lifted=false){const modules=new Map(),ctx=new Proxy({measureText:t=>({width:t.length*20}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
  const G={Math};if(on)G.__fiStadium2Land=LAND;
  function ld(file){file=path.resolve(ROOT,file);if(modules.has(file))return modules.get(file);const m={exports:{}};modules.set(file,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{...G,module:m,exports:m.exports,document:{createElement:()=>({getContext:()=>ctx})},require:id=>id.startsWith('.')?ld(path.resolve(path.dirname(file),id+'.ts')):require(id)});return m.exports;}
+ /* release-rc (Dec 14): `lifted` registers the west terrace region (westElevation.ts, as the game does) so cars stand at the plaza's real height (~4.2 m) */
+ if(lifted)fixture.lift=ld('lib/town/elevation.ts').groundLift,ld('lib/town/westElevation.ts');
  return ld(file).createStreetTraffic(new T.Scene(),[],island);}
 const far={x:900,y:40,z:900},inter={vx:0,vz:0,reduced:true,onCrash(){}};
 const trace=(a,sec)=>{const h=crypto.createHash('sha256');h.update(JSON.stringify(a.nodes));for(let t=0;t<sec*60;t++){a.update(1/60,far,inter);if(t%60===0)for(const c of a.cars)h.update(c.from+':'+c.to+':'+c.group.position.x.toFixed(4)+','+c.group.position.z.toFixed(4)+';');}return h.digest('hex');};
@@ -62,8 +64,10 @@ const sim=(a,minutes,hook)=>{const n=a.cars.length,idle=Array(n).fill(0),longest
   st.maxNear=Math.max(st.maxNear,near);if(t%600===0)st.near.push(near);}
  return {...st,longest,travel};};
 // zebra: the player walks onto the plaza zebra (z -59.5..-47.5, on the road) in front of a southbound car
-ok('a car stops for the player on the plaza zebra and moves on after',()=>{const b=fixture(true);let phase=0,car=-1,stopAt=null,passed=false,tStop=0;const zx=S.shuttleSide(S.shuttleSAtZ(-53.5),-1.5);
- const zebra={x:zx.x,y:0,z:zx.z};
+// release-rc (Dec 14): the browser's cars ignored a player on the plaza (ground y ~4.2) because the person check read player.y < 2.4;
+// it now compares with the car's own height. The test stands the player at the real ground height under the zebra (lifted fixture).
+ok('a car stops for the player on the plaza zebra (at the plaza ground height) and moves on after',()=>{const b=fixture(true,undefined,true);let phase=0,car=-1,stopAt=null,passed=false,tStop=0;const zx=S.shuttleSide(S.shuttleSAtZ(-53.5),-1.5);
+ const zebra={x:zx.x,y:fixture.lift(zx.x,zx.z),z:zx.z};assert(zebra.y>2.4,'the plaza zebra stands above the old 2.4 m cut: y '+zebra.y.toFixed(2));
  sim(b,20,(t,a)=>{if(phase===0){const i=a.cars.findIndex(c=>c.from===cN.id&&c.to===cS.id&&c.group.position.z>-90&&c.group.position.z<-75);if(i>=0){car=i;phase=1;}return null;}
   const c=a.cars[car];if(phase===1){if(c.v<.05&&c.group.position.z<zebra.z){tStop+=1/60;if(tStop>3){phase=2;stopAt=c.group.position.z;}}if(c.group.position.z>zebra.z)throw new Error('the car drove through the player on the zebra');return zebra;}
   if(phase===2&&c.group.position.z>zebra.z+3){passed=true;phase=3;}return null;});
