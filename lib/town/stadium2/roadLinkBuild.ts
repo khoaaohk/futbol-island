@@ -25,9 +25,13 @@ const smooth=(t:number)=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u);}
 /** The surface height of the new pieces: ROAD_Y over the ground (as the shuttle road), easing to the town level RL.TL over the last
  *  6 m before the town's pavement (RL.ease); `town` pieces lie at RL.TL. */
 /** The town's raised grass verge beside its pavements (townDepth.ts vergeProfile, depth weight taken as 1: the highest it can be). */
-export function rlVerge(x:number,z:number){let o=Infinity;for(const [x0,x1,z0,z1] of RL_TOWN_FOOT){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1);o=Math.min(o,Math.hypot(dx,dz));}
- if(o<=0||o>=VERGE.reach)return 0;return o<.12?.08+(.118-.08)*o/.12:o<.32?.118+(.092+VERGE.lip-.118)*(o-.12)/.2:(.092+VERGE.lip)*(1-smooth((o-VERGE.flat)/(VERGE.reach-VERGE.flat)));}
-export function rlY(g:(x:number,z:number)=>number,roadY:number,x:number,z:number,town=false){if(town)return RL.TL;const w=smooth((x-RL.ease.x0)/(RL.ease.x1-RL.ease.x0)),v=rlVerge(x,z);
+export function rlVerge(x:number,z:number){let o=Infinity,edge=false;for(const [x0,x1,z0,z1] of RL_TOWN_FOOT){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);
+  if(d<=0&&Math.min(x-x0,x1-x,z-z0,z1-z)<1e-6)edge=true;o=Math.min(o,d);}
+ /* round5-finish: the town's verge is no longer cut (the town packs stay the base's), so the overlay rides over its CREST (0.142 from 0.32 to
+    1.3 m out) from the footprint's very edge: the rising first 0.32 m is taken at the crest too (a vertex on the edge with 0 there let the
+    linear fill dip to 3 mm over the crest 1-1.5 m out: the lawn z-fought through the asphalt at both mouths, round5 R-td pictures). */
+ if(o<=0&&!edge)return 0;if(o>=VERGE.reach)return 0;return o<=VERGE.flat?.092+VERGE.lip:(.092+VERGE.lip)*(1-smooth((o-VERGE.flat)/(VERGE.reach-VERGE.flat)));}
+export function rlY(g:(x:number,z:number)=>number,roadY:number,x:number,z:number,town=false){if(town){const v=rlVerge(x,z);return v>0?Math.max(RL.TL,DRAWN.lawn+v+.024):RL.TL;}/* round5-finish: town-level pieces outside the footprint (the stub, the mouth fillets, the pavements by the café) cross the verge too */const w=smooth((x-RL.ease.x0)/(RL.ease.x1-RL.ease.x0)),v=rlVerge(x,z);
  const y=(g(x,z)+roadY)*(1-w)+RL.TL*w;return v>0?Math.max(y,DRAWN.lawn+v+.024/* over the verge (drawn under the new piece) and the dead arm's blown sand on it */):y;}
 const area=(p:readonly Pt[])=>{let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1];}return a/2;};
 /** Triangulate a simple polygon and split every triangle until its edges are <= max (2D). */
