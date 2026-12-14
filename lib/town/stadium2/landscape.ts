@@ -12,7 +12,7 @@ import {parkPathLines,segDistance,TRAIL_WIDTH,STADIUM2,onApron,BOWL_APRON} from 
 import {globePlace} from './globe/placement';
 import {S2C_DRESS} from './palette';/* polish2-merge: the dress roles */
 
-export type LTree={x:number;z:number;s:number;kind:'broad'|'pine';zone:string};
+export type LTree={x:number;z:number;s:number;kind:'broad'|'pine';zone:string;/** ROUND4-Q7: a fixed species + a size that ignores the spot's height hash (the plaza grove) */sp?:'shade'|'blossom';even?:boolean};
 export type LFlat={x:number;z:number;w:number;d:number;c:string;y:number;zone:string};
 export type LHedge={x:number;z:number;w:number;d:number;zone:string};
 export type LSeat={x:number;z:number;face:'N'|'S'|'E'|'W'};
@@ -48,7 +48,18 @@ export const GLOBAL_TILE='-4:-2';
 export const landTile=(x:number,z:number)=>Math.floor(x/100)*2+':'+Math.floor(z/100)*2;
 /** night-n3 (NIGHT-SPEC N3.2: "<= 6 new posts where the plaza is blank"): park lamps on the south plaza's open paving (along its curved
  *  edge), at the pond stair's top and on the Gate B walk. Each is ~512 triangles with its far twin (LAND batches, not the bowl). */
-export const N3_LAMPS:readonly (readonly [number,number,string])[]=[[-196,28,'south-plaza'],[-176,31,'south-plaza'],[-157,24,'south-plaza'],[-143,10,'south-plaza'],[-178.5,58,'pond-stair'],[-197,55,'gate-b-walk']];
+/** ROUND4-Q7 (owner Dec 13, the south plaza: "do you see what's wrong with these trees?": one ragged diagonal-looking row of mixed kinds
+ *  across the middle of the square, pits at random spots in the slabs): THE PLAZA GROVE, one rule for the whole plaza. Every tree pit is
+ *  centred on a PANEL CENTRE of the 5 m joint grid (x -190 + 5k + 2.5, z -103.5 + 5k + 2.5: no joint within 2.5 m, so no pit cuts a line),
+ *  in four straight rows parallel to the grid at ONE spacing (10 m = 2 panels), the same four columns in every row (x -182.5 .. -152.5,
+ *  centred on the plaza between the shop walk and the east kerb), the rows MIRRORED about the central walk's axis (z -53.5): -71 / -36
+ *  (17.5 m off it: the inner avenue either side of the walk, green 'shade' trees) and -131 / 24 (77.5 m off it: behind the globe /
+ *  along the south edge, pink 'blossom' trees); one size (`s`, the spot's height hash removed), trunks upright. The north row replaces
+ *  the forecourt rows (z -99.5 / -7.5, 8 m rhythm, off the grid) and the globe's arc of frame trees (globe/placement.ts frame: kept as
+ *  data, not planted). The centre of each half stays open. Pinned by tests/stadium2-plaza-grid.cjs. */
+export const PLAZA_GROVE={xs:[-182.5,-172.5,-162.5,-152.5] as readonly number[],rows:[{z:-131,sp:'blossom'},{z:-71,sp:'shade'},{z:-36,sp:'shade'},{z:24,sp:'blossom'}] as readonly {z:number;sp:'shade'|'blossom'}[],s:1.45,
+ /** the south rows' gaps: tree, LAMP, tree, BENCH (facing the open centre), tree, LAMP, tree */lampXs:[-177.5,-157.5] as readonly number[],benchX:-167.5,grid:{x0:-190,z0:-103.5,step:5}} as const;
+export const N3_LAMPS:readonly (readonly [number,number,string])[]=[[-177.5,24,'south-plaza'],[-157.5,24,'south-plaza'],[-177.5,-36,'south-plaza'],[-157.5,-36,'south-plaza']/* ROUND4-Q7: on the grove's rows, between the trees (were -196,28 / -176,31 / -157,24 / -143,10 along the curved edge) */,[-178.5,58,'pond-stair'],[-197,55,'gate-b-walk']];
 export const LAND_C={walk:'#cdb68d',walkEdge:'#a38d68',joint:'#d3bf98',pitPave:'#7a6650'/* round3-merge (R3: the pit soil reads as paving): darker soil (was #a8977a) */,pitGrass:'#5f7f52',kerb:'#c4b28c',hedge:'#5d8a4f',gateWalk:'#e4d4ae'} as const;
 /** Heights of the flat layers over the apron (-0.05: -0.08 + its 3 cm lift with elevation on) / the trails (-0.015) / the ground: joints < walks < edges (each a few cm above the one under it). */
 /** A forecourt-row tree's paved pit (stadium-ground: r 1.5). */
@@ -176,7 +187,7 @@ export function s2LandscapePlan():LandscapePlan{
  // joints every 5 m (a paving grid on the apron), the central walk with darker edges, the shop walk along the facade
  /* stadium-ground2 (owner: the paved pits read raised): the pits lie in the paving (LAND_Y.pit 12 mm over the apron, under the joint
     level), so every joint line stops at the pit's rim (cut round each forecourt-row pit, + 0.12 m) */
- const rowPits:[number,number][]=[];for(const z of [F.minZ+4,F.maxZ-4])for(let x=F.minX+4;x<=F.maxX-3;x+=8)if(!s2KeepClear(x,z,.6*1.55))rowPits.push([x,z]);
+ const rowPits:[number,number][]=[];for(const r of PLAZA_GROVE.rows)for(const x of PLAZA_GROVE.xs)if(!s2KeepClear(x,r.z,.6*PLAZA_GROVE.s))rowPits.push([x,r.z]);/* ROUND4-Q7: the grove */
  if(S2_COURT_ON)for(const [x,z] of S2_COURT.trees)if(!s2KeepClear(x,z,.6*1.55))rowPits.push([x,z]);/* ROUND3-R3: the court trees' pits cut the joints too */
  const jointRuns=(c:number,a0:number,a1:number,acrossX:boolean)=>{const cuts:[number,number][]=[];for(const [px,pz] of rowPits){const d=Math.abs((acrossX?px:pz)-c);if(d<PIT_OUT+.07){const m=acrossX?pz:px;cuts.push([m-PIT_OUT,m+PIT_OUT]);}/* ROUND3-R3: square pits */}
   cuts.sort((p,q)=>p[0]-q[0]);const out:[number,number][]=[];let at=a0;for(const [u0,u1] of cuts){if(u0>at)out.push([at,Math.min(u0,a1)]);at=Math.max(at,u1);}if(at<a1)out.push([at,a1]);return out.filter(([u0,u1])=>u1-u0>.05);};
@@ -190,7 +201,9 @@ export function s2LandscapePlan():LandscapePlan{
  flat(Sh.minX,Sh.maxX,Sh.minZ,Wk.minZ,C.walk,Y.walk,'shop-walk');flat(Sh.minX,Sh.maxX,Wk.maxZ,Sh.maxZ,C.walk,Y.walk,'shop-walk');
  for(const [z0,z1] of [[Sh.minZ,Wk.minZ],[Wk.maxZ,Sh.maxZ]])flat(Sh.maxX-.25,Sh.maxX+.25,z0,z1,C.walkEdge,Y.edge,'shop-walk-edge');// the plaza-side edge (the facade is the other)
  // tree rows along both long edges (x: 8 m rhythm), each in a paved pit
- for(const z of [F.minZ+4,F.maxZ-4])for(let x=F.minX+4;x<=F.maxX-3;x+=8)tree(x,z,1.55/* stadium-ground (owner: the row read tiny on the 60 m forecourt): 1.15 -> 1.55, same kind and triangles */,'forecourt-row');
+ /* ROUND4-Q7: THE PLAZA GROVE (PLAZA_GROVE; zone kept 'forecourt-row' = a paved pit), a bench pair's place on each south row's middle gap */
+ for(const r of PLAZA_GROVE.rows)for(const x of PLAZA_GROVE.xs)if(!s2KeepClear(x,r.z,.6*PLAZA_GROVE.s))plan.trees.push({x,z:r.z,s:PLAZA_GROVE.s,kind:'broad',zone:'forecourt-row',sp:r.sp,even:true});
+ plan.benches.push({x:PLAZA_GROVE.benchX,z:24,face:'N'},{x:PLAZA_GROVE.benchX,z:-36,face:'S'});
  if(S2_COURT_ON)for(const [x,z] of S2_COURT.trees)tree(x,z,1.55,'court');/* ROUND3-R3: round the 5-a-side court, the forecourt row's tree + paved pit */
  // the shops' setting (stadium-shape): per bay a bench pair facing the shop window (west) just off the shop walk, a planter between
  // them and one at the bay's far end: all east of the 6 m strip in front of the bay (S2_SHOP_STRIPS) and the walk's edge
@@ -262,7 +275,7 @@ export function s2LandscapePlan():LandscapePlan{
  *  Ends are refined to 1 cm (clipJoint). Rects in world x / z. */
 let jointMemo:{x0:number;x1:number;z0:number;z1:number}[]|null=null;
 export function s2PlazaJoints(){if(jointMemo)return jointMemo;const F=S2_FORECOURT,h=PLAZA_JOINT.w/2,G=globePlace(),trails=parkPathLines(),K=S2_COURT.keep,P=kerbLine(),plan=s2LandscapePlan();
- const pits=[...plan.trees.filter(t=>t.zone==='forecourt-row'||t.zone==='court'),...G.frame],O=PIT_OUT,W={...FC_WALK,maxX:S2_INLAY.walkEnd},S=FC_SHOP_WALK;
+ const pits=[...plan.trees.filter(t=>t.zone==='forecourt-row'||t.zone==='court')/* ROUND4-Q7: the globe's frame arc is not planted (the grove's north row) */],O=PIT_OUT,W={...FC_WALK,maxX:S2_INLAY.walkEnd},S=FC_SHOP_WALK;
  /* ROUND4-Q3 (T3: every line ends on an edge): the walks' edge bands are 0.3 / 0.25 m wide: the joints end 0.1 m UNDER them (was 0.3 m
     out: on the band's outer line, or 5 cm short of it) */
  const KB=S2_COURT,bo=KB.border-.1,NO={x0:0,x1:0,z0:0,z1:0},CB=!S2_COURT_ON?NO:{x0:KB.x-KB.w/2-bo,x1:KB.x+KB.w/2+bo,z0:KB.z-KB.d/2-bo,z1:KB.z+KB.d/2+bo},SE=!S2_COURT_ON?NO:{x0:KB.seats.x0,x1:KB.seats.x1,z0:KB.seats.z0,z1:KB.seats.z1};

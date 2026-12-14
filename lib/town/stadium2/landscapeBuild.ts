@@ -8,7 +8,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,S2_COURT_ON,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,onSquareRows,S2_SOUTH_LANDING,onS2SouthLanding,type LTree} from './landscape';
 import {S2_WALK,onS2Walk,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT,S2_GATE_TRAILS} from '../stadium2Land';
-import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS} from '../broadleafTrees';
+import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS,treeSize} from '../broadleafTrees';
 import {s2Gates,s2Stores} from './layout';
 import {globePlace,inGlobeKeep,GLOBE_PROJECTOR} from './globe/placement';
 /** round4-Q6: the projector's night glow weights (two decimals). ROUND4: move to night.ts S2N.globe as projector */
@@ -196,7 +196,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   prop('tree',()=>{
    if(p.kind==='pine'){put(new T.CylinderGeometry(.13*p.s,.2*p.s,2.4*p.s,6),'#9d805b',p.x,y0+1.2*p.s,p.z);const q=pineTiers(p.x,p.z,p.s,{low});put(q.leaves,q.paint??'#4a7552',p.x,y0,p.z).userData.leafShade=q.shade;st.pines++;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:3.4*p.s,visualD:3.4*p.s,canopyHeight:q.top-.7*p.s});}
-   else{const b=broadleafTree(p.x,p.z,p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low});put(b.bark,'#9d805b',p.x,y0,p.z);put(b.leaves,b.paint??colour,p.x,y0,p.z).userData.leafShade=b.shade;
+   else{const b=broadleafTree(p.x,p.z,p.even?p.s/treeSize(p.x,p.z).height:p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low,...(p.sp?{species:p.sp}:{})} as Parameters<typeof broadleafTree>[3]/* ROUND4-Q7: the grove's row species + one size (the comic kit reads `species`) */);put(b.bark,'#9d805b',p.x,y0,p.z);put(b.leaves,b.paint??colour,p.x,y0,p.z).userData.leafShade=b.shade;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:2*b.reach,visualD:2*b.reach,canopyHeight:b.top-.7*p.s});}});
   if(pave){/* ROUND3-R3 (owner: "the trees are not connected"): a square pit in the paving: the soil (20 mm over the apron) and a stone frame
     round it (12 mm higher, no overlap); the joints stop on the frame's outer edge (landscape.ts PIT_OUT) */const H=FC_PIT.half,O=H+FC_PIT.frame;
@@ -209,7 +209,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   else{const g=new T.CircleGeometry(1.9*p.s,9);g.rotateX(-Math.PI/2);put(g,LAND_C.pitGrass,p.x,LAND_Y.grassPit,p.z);}
   collide(trunkCollider(p.x,p.z,.2*p.s),'tree');st.trees++;};
  for(const p of plan.trees){tree(p);if(st.trees%6===0)yield;}
- for(const f of globePlace().frame)tree({x:f.x,z:f.z,s:1.2,kind:'broad',zone:'globe-frame'});/* plaza-globe: trees framing it from behind (north) */
+ /* ROUND4-Q7: the globe's arc of frame trees (globePlace().frame) is not planted: the plaza grove's north row (landscape.ts PLAZA_GROVE) frames it on the grid */
  section('trees');
  yield;globePlinth();section('globe');
  // ---- the shops' setting and the entrance: planters (the island's planter: its own collider), bench pairs facing the windows ----
