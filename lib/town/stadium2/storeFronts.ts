@@ -38,6 +38,7 @@ import {storePanel,storeArt,storeDoor} from './storePanelState';
 import {s2Stores,s2Params} from './layout';
 import {STADIUM_NIGHT} from '../stadiumNight';
 import {shopNightColor} from './nightOutside';
+import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from './outline';
 Object.assign(storeArt,{createBallSpinner,drawBoot,drawJersey});/* the panel reads the art here (storePanelState storeArt) */
 
 export const STORE_FOCUS_KEY='s2store';
@@ -71,6 +72,19 @@ export function contractMounts():StoreFrontMount[]{const P=s2Params();
 /** The fronts' solid bodies for the walker (axis-aligned world boxes; mount.ts S2_STORE_BOXES pins these numbers). */
 export function storeFrontBoxes(){return contractMounts().map(m=>{const ox=Math.sin(m.yaw),oz=-Math.cos(m.yaw),d=STORE_FRONT.solid,w=m.bay.width-.1;
  const x=m.x+ox*d/2,z=m.z+oz*d/2;return Math.abs(ox)>.5?{x:+x.toFixed(3),z:+z.toFixed(3),w:d,d:w}:{x:+x.toFixed(3),z:+z.toFixed(3),w,d};});}
+
+/** round4-Q8: each front's outline target (outline.ts, the island's "you can go in" outline): the SHOP FRONT only (the bay: window,
+ *  door, fascia + box sign, awning, the tilted name board, the two blades), never the stadium wall round it. Frame = buildFront's (origin
+ *  the bay back's middle at its floor, turned PI - yaw: local x along the bay, z out). A ring kiosk: its flush window + sign. */
+export function storeOutlineTarget(m:StoreFrontMount,i:number):OutlineTarget{
+ const B=m.bay,rotY=Math.PI-m.yaw,id=m.store+'#'+i;
+ if(m.kind==='kiosk'){const w=B.width/2;return {id,x:m.x,y:m.y,z:m.z,rotY,parts:[boxSpan(-w,w,0,B.sign.h1+.1,0,.14)]};}
+ const W=B.width-.1,S=STORE_SIGN,wl=B.depth-.02,sw=B.sign.w,{x0:wx0,x1:wx1,h1:head}=B.window,t=S.tilt*Math.PI/180,by=B.sign.h0-.1,bz=wl+S.out,zb=wl+S.box;
+ const parts=[boxSpan(-W/2,W/2,0,B.sign.h1,0,Math.max(zb+.06,.92)),/* the bay: riser, window, door, fascia, the box sign */
+  boxSpan(wx0,wx1,head-.6,head+.25,0,STORE_FRONT.awning),/* the awning */
+  boxSpan(-S.w/2,S.w/2,by,by+S.h*Math.cos(t)+.12*Math.sin(t),Math.min(zb,bz-S.h*Math.sin(t)),bz+.13)];/* the tilted name board on its brackets */
+ for(const sg of [-1,1]){const x=sg*(sw/2-.35);parts.push(boxSpan(x-.07,x+.07,S.blade.y,S.blade.y+S.blade.h+.12,zb,zb+.02+S.blade.out+.08));}/* the blades */
+ return {id,x:m.x,y:m.y,z:m.z,rotY,parts};}
 
 // --- the atlas -----------------------------------------------------------------------------------------------------------
 const A=1024,SW=32;/* swatch cells across the top row */
@@ -214,6 +228,8 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
  let nightAt=-1,stores:Store[]=[],swatch=new Map<string,number>(),geo:T.BufferGeometry|null=null,near:typeof spots[number]|null=null,goEl:HTMLButtonElement|null=null;
  const timings:Record<string,number>={};
  const anchor=new T.Vector3(),R2=STORE_REACH*STORE_REACH;
+ /* round4-Q8: the shop fronts' outline (outline.ts): one target per front, nothing built until one is first shown */
+ const targets=mounts.map(storeOutlineTarget);let outlines:PlaceOutlines|null=null;
  const unsub=storePanel.subscribe(()=>{if(storePanel.get())opts.onOpen?.();});
  // paced preparation: one step per animation frame (research 0.9 rule 2: uploads and first-use draws spread over calm frames)
  const tick=()=>{raf=0;if(gone)return;const t0=performance.now();
@@ -254,9 +270,13 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
       if(el.dataset.s2storeGo!==near.m.store||el.textContent!==word){el.dataset.s2storeGo=near.m.store;el.textContent=word;el.setAttribute('aria-label',word+' the '+storeById(near.m.store)!.name);}
       c.place(el,T.MathUtils.clamp((anchor.x+1)*c.width/2,75,c.width-75),T.MathUtils.clamp((1-anchor.y)*c.height/2,90,c.height-160));}}
     c.hide(el,hidden);}
+   /* round4-Q8: the outline: the front in reach (its prompt) in gold, the one pointed at (desktop) in warm white (Town's building rule) */
+   {const live=c.onFoot&&c.canEnter&&!storePanel.get()&&!storeDoor.inside;if(!outlines&&(live||near))outlines=createPlaceOutlines(scene,renderer.domElement,targets);
+    outlines?.update({near:near?targets[spots.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live,allow:t=>extraShown||mounts[targets.indexOf(t)].kind!=='kiosk'});}
    return near?{key:STORE_FOCUS_KEY,distance:Math.sqrt(best)}:null;
   },
-  dispose(){gone=true;storeDoor.enter=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
+  /** round4-Q8: the outline handle (probes: hover / built) */get outlines(){return outlines;},
+  dispose(){gone=true;outlines?.dispose();outlines=null;storeDoor.enter=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
  };
  return api;
 }
