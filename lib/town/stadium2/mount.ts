@@ -23,7 +23,9 @@ function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undef
   im.onload=()=>done(true);im.onerror=()=>done(false);im.src=MLS_GO_BAND.url;}
  if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
-import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards} from './standsParts';
+import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards,s2RoofLawnPositions} from './standsParts';
+/** ROUND4-Q7: the rooftop lawn mesh's name (on the island's grass material). */
+export const S2_ROOF_LAWN='stadium2-roof-lawn';
 /** N1: the second person on a two-seat card (the brand-weighted crowd, palette.ts CROWD's tones) */
 const CROWD2=['#5fbf4e','#3f8fd0','#f2c230','#2e8048','#f4efe2','#7fcf6e','#e6dcc4','#244d49'];// POLISH2 P2: the boards' panels + the rim roundels' marks
 import {s2Tone,s2Light,s2Face,S2C,S2C_DRESS,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenHides,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
@@ -177,6 +179,22 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
  const inBowl=(x:number,z:number,m:number)=>inS2Bowl(x,z,m);/* stadium-shape: the rounded outer wall */
  const nearGate=(x:number,z:number)=>gates.some(g=>Math.hypot(x-g.x,z-g.z)<g.width/2+8);
  const dropIn=(x:number,z:number)=>inS2Bowl(x,z,0);
+ /* ROUND4-Q7 (owner Dec 13: "the grass texture on top of the stadium should match the grass on the island"): the rooftop lawn ring
+    (standsParts.ts ROOF_LAWN_KEY, out of the bowl batch) is ONE mesh drawn with the island's own ground-grass material INSTANCE (fields.ts
+    lawnMat: groundTint 'grass', world-space mottle + comic tone, the island's day / sunset / night grade, no glow): +0 materials /
+    programs / textures, +1 draw while the roof is in view (a child of the outer shell: hidden with it, frustum-culled on its own sphere).
+    It stays invisible until that material is found: a scan of the island's top two levels (at most once every 30 frames of the shell's
+    own draw; the first hit ends it): never drawn on the paint. aEdge (the lawn's soft-edge attribute) = 0, uv = 0 (unused: the grass reads
+    world x / z). */
+ let roofLawn:T.Mesh|null=null;
+ {const pos=s2RoofLawnPositions();if(pos.length&&outer){const g=new T.BufferGeometry(),n=pos.length/3,nr=new Float32Array(n*3);for(let i=0;i<n;i++)nr[i*3+1]=1;
+   g.setAttribute('position',new T.Float32BufferAttribute(pos.slice(),3));g.setAttribute('normal',new T.BufferAttribute(nr,3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(n*2),2));g.setAttribute('aEdge',new T.BufferAttribute(new Float32Array(n*2),2));g.computeBoundingSphere();
+   const lawn=new T.Mesh(g,o.paintMaterial);lawn.name=S2_ROOF_LAWN;lawn.visible=false;lawn.receiveShadow=true;lawn.castShadow=false;lawn.matrixAutoUpdate=false;lawn.userData.skipRoofObstacle=true;lawn.userData.ownDraw=true;
+   outer.add(lawn);roofLawn=lawn;tri.roofLawn=n/3;
+   const grassKey=(m:unknown):m is T.Material=>{const k=m as T.Material|undefined;return !!k&&!Array.isArray(k)&&typeof k.customProgramCacheKey==='function'&&k.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey&&k.customProgramCacheKey().startsWith('ground-tint-grass');};
+   const find=(root:T.Object3D):T.Material|null=>{for(const c of root.children){const m=(c as T.Mesh).material;if(grassKey(m))return m;for(const d of c.children){const q=(d as T.Mesh).material;if(grassKey(q))return q;}}return null;};
+   let tries=0;const prev=outer.onBeforeRender;outer.onBeforeRender=function(r,sc,cam,geo,mat,grp){prev.call(this,r,sc,cam,geo,mat,grp);if(lawn.visible||tries++%30)return;
+    const m=find(sc);if(m){lawn.material=m;lawn.userData.s2GrassUuid=m.uuid;lawn.visible=true;outer.onBeforeRender=prev;}};}}
  const prepList:(T.Object3D)[]=[...meshes,...(labelMesh?[labelMesh]:[]),...(fascia?[fascia]:[])];let prepped=0;
  return {meshes,labels:labelMesh,fascia,colliders:s2Colliders(),stats:{triangles:tri,near,draws:meshes.length+(labelMesh?1:0)},hidden:()=>hiddenNow,
   /** Each frame near the stadium (world.ts calls it with the roof fade's arguments): LOD by distance, and the camera drop-out:
@@ -210,7 +228,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
   },
   view:()=>view,onView:fn=>{viewFns.add(fn);return ()=>{viewFns.delete(fn);};},
   prepareCount:()=>({done:prepped,total:prepList.length}),
-  dispose(){for(const o of prepList){o.removeFromParent();const m=o as T.Mesh;m.geometry.dispose();if(m===labelMesh){const mt=m.material as T.MeshStandardMaterial;mt.map?.dispose();mt.dispose();}}},
+  dispose(){if(roofLawn){roofLawn.removeFromParent();roofLawn.geometry.dispose();}for(const o of prepList){o.removeFromParent();const m=o as T.Mesh;m.geometry.dispose();if(m===labelMesh){const mt=m.material as T.MeshStandardMaterial;mt.map?.dispose();mt.dispose();}}},
   prepareStep(renderer,camera,scene){if(prepped>=prepList.length)return true;const o=prepList[prepped++];
    try{const m=(o as T.Mesh).material as T.MeshStandardMaterial;if(m.map)renderer.initTexture(m.map);renderer.compile(o,camera,scene);}catch{/* a failed warm is only a missed warm */}
    return prepped>=prepList.length;}};
