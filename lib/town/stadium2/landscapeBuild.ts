@@ -50,6 +50,44 @@ export function s2LandZoneCell(x:number,z:number):string{return Math.floor(x/100
  *  grass pit hung 4 cm over the lawn (-0.112, fields.ts). The trunk now starts under its pit (the disc is pierced by the trunk, as a
  *  tree pit reads) and the grass pit lies 14 mm over the lawn (>= 12 mm: the coplanar rule; the contact shade's multiply still darkens it). */
 export const TREE_FOOT={pave:LAND_Y.pit-.05,grass:LAND_Y.grassPit-.05} as const;
+/** ROUND5-trees (owner Dec 14, picture of the plaza grove: "the trees is disconnected still"). CAUSE: the stadium builds every tree on
+ *  the LOW tier (`low` in tree() below: the land's triangle cap), and the low comic tree (comicTrees.ts buildTree) is one straight limb from
+ *  the foot to the fork (bx, fork, bz) (a ~8 deg lean, no boughs) under clusters that start ~1 m above the fork: air between trunk and
+ *  leaves, and the trunk leans. The island draws the same tree with boughs (full tier) that fill that gap. FIX (stadium only, 0 triangles):
+ *  the canopy is centred over the pit (its box centre), the trunk is sheared upright onto the pit centre (rings stay level), thickened
+ *  `thick` x and stretched until its top is `overlap` m inside the leaves at its axis AND round its top ring (the lowest leaf surface
+ *  above each of those points, + overlap); the pine's trunk is stretched the same way into its lowest tier. Same paint / meshes. */
+export const TREE_JOIN={overlap:.4,thick:1.25,ring:6} as const;
+/** The lowest leaf surface straight above (x, z) in tree space (y > `above`), or null (no leaves over it). */
+export function s2LeafUnder(g:T.BufferGeometry,x:number,z:number,above:number):number|null{
+ const P=g.getAttribute('position'),I=g.index,n=I?I.count:P.count;let best:number|null=null;
+ for(let t=0;t+2<n;t+=3){const a=I?I.getX(t):t,b=I?I.getX(t+1):t+1,c=I?I.getX(t+2):t+2,ax=P.getX(a),az=P.getZ(a),bx=P.getX(b),bz=P.getZ(b),cx=P.getX(c),cz=P.getZ(c);
+  const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-9)continue;const l1=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,l2=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d,l3=1-l1-l2;
+  if(l1<-1e-6||l2<-1e-6||l3<-1e-6)continue;const y=l1*P.getY(a)+l2*P.getY(b)+l3*P.getY(c);if(y>above&&(best===null||y<best))best=y;}
+ return best;}
+/** The trunk's top height (tree space) for a trunk of top radius r on the axis: `overlap` above the highest of the lowest leaf surfaces
+ *  over the axis and its top ring, kept `overlap` under the crown's top. */
+function joinTop(leaves:T.BufferGeometry,r:number,floor:number):number{let hit=-1e9;const pts:[number,number][]=[[0,0]];
+ for(let i=0;i<TREE_JOIN.ring;i++){const a=i/TREE_JOIN.ring*Math.PI*2;pts.push([Math.cos(a)*r,Math.sin(a)*r]);}
+ for(const [x,z] of pts){const y=s2LeafUnder(leaves,x,z,floor);if(y!==null)hit=Math.max(hit,y);}
+ leaves.computeBoundingBox();const bb=leaves.boundingBox!;if(hit<-1e8)hit=bb.min.y+.35*(bb.max.y-bb.min.y);
+ return Math.min(hit+TREE_JOIN.overlap,bb.max.y-TREE_JOIN.overlap);}
+/** One stadium tree in tree space (trunk foot at the origin = the pit centre): `bark` upright into `leaves` (ROUND5-trees). */
+export function s2TreeParts(p:Pick<LTree,'x'|'z'|'s'|'kind'|'sp'|'even'>,low=true):{bark:T.BufferGeometry;leaves:T.BufferGeometry;shade:Float32Array;paint?:string;top:number;reach:number;pine:boolean}{
+ if(p.kind==='pine'){const q=pineTiers(p.x,p.z,p.s,{low}),H=joinTop(q.leaves,.13*p.s,.5*p.s);const g=new T.CylinderGeometry(.13*p.s,.2*p.s,H,6);g.translate(0,H/2,0);
+  return {bark:g,leaves:q.leaves,shade:q.shade,paint:q.paint,top:q.top,reach:1.7*p.s,pine:true};}
+ const b=broadleafTree(p.x,p.z,p.even?p.s/treeSize(p.x,p.z).height:p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low,...(p.sp?{species:p.sp}:{})} as Parameters<typeof broadleafTree>[3]/* ROUND4-Q7: the grove's row species + one size (the comic kit reads `species`) */);
+ // the canopy: its box centre over the pit
+ b.leaves.computeBoundingBox();{const bb=b.leaves.boundingBox!;b.leaves.translate(-(bb.min.x+bb.max.x)/2,0,-(bb.min.z+bb.max.z)/2);}
+ // the trunk: its axis (foot ring centre -> top ring centre), sheared upright onto the origin, thickened, stretched into the leaves
+ const P=b.bark.getAttribute('position') as T.BufferAttribute,n=P.count;let y0=1e9,y1=-1e9;for(let i=0;i<n;i++){y0=Math.min(y0,P.getY(i));y1=Math.max(y1,P.getY(i));}
+ let fx=0,fz=0,nf=0,tx=0,tz=0,nt=0;for(let i=0;i<n;i++){const y=P.getY(i);if(y<y0+.15){fx+=P.getX(i);fz+=P.getZ(i);nf++;}else if(y>y1-.15){tx+=P.getX(i);tz+=P.getZ(i);nt++;}}
+ fx/=nf||1;fz/=nf||1;tx=nt?tx/nt:fx;tz=nt?tz/nt:fz;const L=Math.max(.01,y1-y0),ax=(y:number)=>fx+(tx-fx)*(y-y0)/L,az=(y:number)=>fz+(tz-fz)*(y-y0)/L;
+ let rt=0;for(let i=0;i<n;i++){const y=P.getY(i);if(y>y1-.15)rt=Math.max(rt,Math.hypot(P.getX(i)-tx,P.getZ(i)-tz));}
+ const top=joinTop(b.leaves,rt*TREE_JOIN.thick,y0+.5),k=Math.max(1,(top-y0)/L);
+ for(let i=0;i<n;i++){const y=P.getY(i);P.setXYZ(i,(P.getX(i)-ax(y))*TREE_JOIN.thick,y0+(y-y0)*k,(P.getZ(i)-az(y))*TREE_JOIN.thick);}
+ P.needsUpdate=true;b.bark.computeVertexNormals();b.bark.computeBoundingBox();
+ return {bark:b.bark,leaves:b.leaves,shade:b.shade,paint:b.paint,top:b.top,reach:b.reach,pine:false};}
 /** polish2-P3: the forecourt kerb's low shrubs every 9.6 m (was 6.4: a third fewer pays for the north / west groups inside the land cap). */
 export const KERB_SHRUB_STEP=9.6;
 /** night-n3 (Dec 12 2026, NIGHT-SPEC N3; owner's pictures N2 / N3 / N6: "nothing gives off light"): every comic glow spot this build adds
@@ -194,9 +232,10 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  const tree=(p:LTree)=>{const r=.45*p.s,pave=p.zone==='forecourt-row'||p.zone==='globe-frame'||p.zone==='court';if(!free(p.x,p.z,Math.max(r,pave?1.4:1.2)))return;placed.push([p.x,p.z,pave?1.6:2.4*p.s]);
   const low=true,colour=TREE_GREENS[Math.abs(Math.floor(p.x*3+p.z*7))%TREE_GREENS.length],y0=pave?TREE_FOOT.pave:TREE_FOOT.grass;
   prop('tree',()=>{
-   if(p.kind==='pine'){put(new T.CylinderGeometry(.13*p.s,.2*p.s,2.4*p.s,6),'#9d805b',p.x,y0+1.2*p.s,p.z);const q=pineTiers(p.x,p.z,p.s,{low});put(q.leaves,q.paint??'#4a7552',p.x,y0,p.z).userData.leafShade=q.shade;st.pines++;
+   /* ROUND5-trees: s2TreeParts = trunk upright on the pit centre, its top inside the canopy (one tree) */
+   if(p.kind==='pine'){const q=s2TreeParts(p,low);put(q.bark,'#9d805b',p.x,y0,p.z);put(q.leaves,q.paint??'#4a7552',p.x,y0,p.z).userData.leafShade=q.shade;st.pines++;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:3.4*p.s,visualD:3.4*p.s,canopyHeight:q.top-.7*p.s});}
-   else{const b=broadleafTree(p.x,p.z,p.even?p.s/treeSize(p.x,p.z).height:p.s,{trunkFoot:.2,trunkTop:.13,sides:6,low,...(p.sp?{species:p.sp}:{})} as Parameters<typeof broadleafTree>[3]/* ROUND4-Q7: the grove's row species + one size (the comic kit reads `species`) */);put(b.bark,'#9d805b',p.x,y0,p.z);put(b.leaves,b.paint??colour,p.x,y0,p.z).userData.leafShade=b.shade;
+   else{const b=s2TreeParts(p,low);put(b.bark,'#9d805b',p.x,y0,p.z);put(b.leaves,b.paint??colour,p.x,y0,p.z).userData.leafShade=b.shade;
     assets.push({kind:'tree',x:p.x,z:p.z,w:.45*p.s,d:.45*p.s,visualW:2*b.reach,visualD:2*b.reach,canopyHeight:b.top-.7*p.s});}});
   if(pave){/* ROUND3-R3 (owner: "the trees are not connected"): a square pit in the paving: the soil (20 mm over the apron) and a stone frame
     round it (12 mm higher, no overlap); the joints stop on the frame's outer edge (landscape.ts PIT_OUT) */const H=FC_PIT.half,O=H+FC_PIT.frame;
