@@ -122,6 +122,20 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
   assert.equal(st.link.lamps.length,lamps.length,'one built lamp each');for(const b of st.link.lamps){let top=-Infinity;for(const [dx,dz] of [[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]])top=Math.max(top,E.groundLift(b.x+dx,b.z+dz));assert.ok(b.floor>=top+.04+.024,'pool under the paint at '+b.x);assert.ok(b.head>b.base+3,'a head');}
   const lampBoxes=(st.boxes||[]).filter(b=>b.kind==='lamp');assert.equal(lampBoxes.length,lamps.length,'one collider each (the stops\' lamps are gone)');});
  // ---- 6. buses off ----
+ // round5-traffic "Paths and pavements" (owner Dec 14): one width a side, unbroken, corners wrapped, zebras landing on the pavement.
+ ok('PAVEMENTS: 2 m (+-2 cm) both sides everywhere; unbroken along both links both sides; the inner corners wrapped (band r 3 -> 1 about the kerb centre)',()=>{
+  assert.equal(RL.roadPave,2);for(const id of ['n-pave-n','n-pave-s','s-pave-n','s-pave-s-w']){const b=bb(piece(id));assert.ok(Math.abs(Math.min(b.x1-b.x0,b.z1-b.z0)-2)<=.02,id+' width');}
+  for(const [id,f] of [['n-pave-corner-in',R.RL_FILLETS.north],['s-pave-corner-in',R.RL_FILLETS.south]]){const rs=piece(id).poly.map(q=>Math.hypot(q[0]-f.C[0],q[1]-f.C[1]));assert.ok(rs.every(r=>Math.abs(r-3)<.02||Math.abs(r-1)<.02),id+' concentric');}
+  const onPave=(x,z)=>pave.some(p=>inPoly(p.poly,x,z)),F=R.RL_FILLETS,gaps=[];
+  for(const [z,x0,x1,n] of [[RL.north.z-5,F.north.B[0]-1,-51.2,'north link, north side'],[RL.north.z+5,F.north.B[0]+.2,-52.2,'north link, south side'],[73.95-3.95-1,F.south.B[0]+.2,-52.2,'south link, north side'],[78,F.south.B[0]-1,-76.2,'south link, south side']])for(let x=x0;x<=x1;x+=.25)if(!onPave(x,z)){gaps.push(n+' '+x.toFixed(2));break;}
+  assert.deepEqual(gaps,[]);});
+ ok('ZEBRAS: both link zebras land on pavement both sides over their full width (flush: the pavements lie at the carriageway level)',()=>{const bad=[],onPave=(x,z)=>pave.some(p=>inPoly(p.poly,x,z));
+  for(const [x,z0,z1] of [[R.RL_FOOT_X.north,RL.north.z-4,RL.north.z+4],[R.RL_FOOT_X.south,71,77]])for(const z of [z0-1,z1+1])for(let k=-2.1;k<=2.1+1e-9;k+=.35)if(!onPave(x+k,z))bad.push(x.toFixed(1)+','+z);assert.deepEqual(bad,[]);});
+ ok('TRAILS vs PAVEMENT (report): the park footpaths that cross the links are first-load westPark ribbons in SQUARE-ARRIVAL packs (cells -2:-3 / -2:0): not re-routed (pack rule)',()=>{
+  const WPL=L('lib/town/westParkLayout.ts');for(const id of ['north-east','south-east']){const t=WPL.PARK_TRAILS.find(q=>q.id===id);if(!t){console.log('     no trail '+id);continue;}const pts=WPL.trailPoints(t);let par=0,run=0;
+   for(let i=1;i<pts.length;i++){const [x,z]=pts[i],h=S.shuttleNearest(x,z,9);const near=!!h&&h.d<RL.half+RL.roadPave+3&&h.s>R.RL_S.n&&h.s<R.RL_S.s;run=near?run+Math.hypot(x-pts[i-1][0],z-pts[i-1][1]):0;par=Math.max(par,run);}
+   const zc=id==='north-east'?RL.north.z:74;let k=1;while(k<pts.length&&(pts[k][1]-zc)*(pts[k-1][1]-zc)>0)k++;const a=k<pts.length?Math.abs(Math.atan2(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]))*180/Math.PI:NaN;
+   console.log(`     ${id}: runs beside the road pavement (within 3 m) for ${par.toFixed(0)} m; crosses its link ${Math.min(a,180-a).toFixed(1)} deg off square`);}});
  ok('BUSES OFF (S2_SHUTTLE_ON false): no stop / shelter / bench / board / hedge pieces or colliders, the ride chunk never imported, no map stop / line chip',()=>{assert.equal(S.S2_SHUTTLE_ON,false);
   const kinds=new Set((st.boxes||[]).map(b=>b.kind));for(const k of ['shelter-post','bench','board-leg','hedge'])assert.ok(!kinds.has(k),k);
   assert.ok(/if\(S2_SHUTTLE_ON[^)]*&&typeof window!=='undefined'\)void import\('\.\/shuttleRide'\)/.test(fs.readFileSync(path.join(ROOT,'lib/town/stadium2/mount.ts'),'utf8')),'mount.ts gates the ride chunk');

@@ -165,7 +165,7 @@ for(const z of [-62.5,-44.5]){const p=shuttleSide(shuttleSAtZ(z),-(H+1.5));L.pus
 for(const [i,x] of [-53,-70.5,-88].entries())L.push({x,z:i%2?NZ1+RL_LAMP_KERB:NZ0-RL_LAMP_KERB/* round5-traffic: on the pavement line, RL_LAMP_KERB in from the kerb like the road's (were 1 m behind the pavements, on the grass) */,stretch:'link-north'});
 /** South link: the south side only (the café terrace is the north side), along the buildings' gaps: Surf & Repair's corner, between the
  *  Kitchen and Surf & Repair, west of the Kitchen (21.5 m apart). */
-for(const [x,z] of [[-38,79],[-59.5,78.6],[-81,SZ1+RL_LAMP_KERB]/* round5-traffic: on the pavement line (was 80, on the lawn) */] as const)L.push({x,z,stretch:'link-south'});
+for(const [x,z] of [[-41+RL_LAMP_KERB,73]/* round5-traffic: on the stub's east pavement (was (-38,79) off the paving at Surf & Repair's corner) */,[-59.5,SZ1+RL_LAMP_KERB],[-79.5,SZ1+RL_LAMP_KERB]/* round5-traffic: on the pavement line (was 80, on the lawn) */] as const)L.push({x,z,stretch:'link-south'});
 export const RL_LAMPS:readonly RLLamp[]=L;
 
 // ---- the drivable lane graph (tests): the centre lines of the new streets in order, town north T -> north link -> road -> south link ->
