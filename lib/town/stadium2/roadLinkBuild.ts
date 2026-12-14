@@ -18,6 +18,9 @@ export type RLTools={soup:(c:string,z:number,ns?:boolean)=>{tri(a:number[],b:num
 /** Draping: a triangle edge is split while the ground under its middle is more than RL_DRAPE.err off the straight edge (a long flat
  *  triangle would cut through a hump or hang over a dip) or it is longer than `max`; never below `min`. Flat town ground stays coarse. */
 export const RL_DRAPE={err:.004,max:12,min:.7} as const;
+/** round5-polish: every link asphalt / pavement triangle edge <= 2 m: the pieces carry the town ground's tone field per vertex (shuttleBuild
+ *  rlGroundTint: the comic road's dry / damp field turns over ~1.7 m), so the field runs on across the seam into the town's asphalt. */
+export const RL_TINT_EDGE=2;
 export const RL_MAX_EDGE=1.5;/* skirts: one quad a 1.5 m */
 /** How far a skirt hangs under an exposed edge (the lawn is drawn 0.112 under the ground line). */
 const SKIRT=.16;
@@ -35,10 +38,10 @@ export function rlY(g:(x:number,z:number)=>number,roadY:number,x:number,z:number
  const y=(g(x,z)+roadY)*(1-w)+RL.TL*w;return v>0?Math.max(y,DRAWN.lawn+v+.024/* over the verge (drawn under the new piece) and the dead arm's blown sand on it */):y;}
 const area=(p:readonly Pt[])=>{let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1];}return a/2;};
 /** Triangulate a simple polygon and split every triangle until its edges are <= max (2D). */
-export function rlTriangles(poly:readonly Pt[],h?:(x:number,z:number)=>number):[Pt,Pt,Pt][]{
+export function rlTriangles(poly:readonly Pt[],h?:(x:number,z:number)=>number,max:number=RL_DRAPE.max):[Pt,Pt,Pt][]{
  const idx=T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(p[0],p[1])),[]),out:[Pt,Pt,Pt][]=[];
  const split=(a:Pt,b:Pt,c:Pt,d=0)=>{const ab=Math.hypot(b[0]-a[0],b[1]-a[1]),bc=Math.hypot(c[0]-b[0],c[1]-b[1]),ca=Math.hypot(a[0]-c[0],a[1]-c[1]),m=Math.max(ab,bc,ca);
-  const mid=(p:Pt,q:Pt):Pt=>[(p[0]+q[0])/2,(p[1]+q[1])/2],bad=(p:Pt,q:Pt,l:number)=>l>RL_DRAPE.max||(!!h&&l>RL_DRAPE.min&&Math.abs(h(...mid(p,q))-(h(p[0],p[1])+h(q[0],q[1]))/2)>RL_DRAPE.err);
+  const mid=(p:Pt,q:Pt):Pt=>[(p[0]+q[0])/2,(p[1]+q[1])/2],bad=(p:Pt,q:Pt,l:number)=>l>max||(!!h&&l>RL_DRAPE.min&&Math.abs(h(...mid(p,q))-(h(p[0],p[1])+h(q[0],q[1]))/2)>RL_DRAPE.err);
   if(d>14||!(bad(a,b,ab)||bad(b,c,bc)||bad(c,a,ca))){out.push([a,b,c]);return;}
   if(m===ab){const k=mid(a,b);split(a,k,c,d+1);split(k,b,c,d+1);}else if(m===bc){const k=mid(b,c);split(a,b,k,d+1);split(a,k,c,d+1);}else{const k=mid(c,a);split(a,b,k,d+1);split(k,b,c,d+1);}};
  for(const [i,j,k] of idx)split(poly[i],poly[j],poly[k]);return out;}
@@ -64,7 +67,7 @@ export function buildRoadLink(t:RLTools):RLStats{
   if(pc.y){/* a ramp quad: its own corner heights, two triangles (bilinear enough over 2.5 x 2 m) */const v=pc.poly.map((p,i)=>[p[0],pc.y![i],p[1]]);up(o,v[0],v[1],v[2]);up(o,v[0],v[2],v[3]);n+=2;
    /* its two sides over the town's carriageway, closed down to the foot's level (no see-through wedge from the side): edges 1 and 3 run
       from the mouth (TL) to the foot */for(let k=0;k<4;k++){let a=v[k],b=v[(k+1)%4];if((Math.abs(a[1]-RL.TL)<1e-6)===(Math.abs(b[1]-RL.TL)<1e-6))continue;if(Math.abs(b[1]-RL.TL)<1e-6)[a,b]=[b,a];const d=[a[0],b[1],a[2]];o.tri(a,b,d);o.tri(a,d,b);n+=2;}
-  }else for(const [a,b,c] of rlTriangles(pc.poly,pc.town?undefined/* round5-finish: town-level pieces are not draped (their verge lift is per vertex): a drape over the lift's edges cost +1,600 triangles over RL_CAP */:(x,z)=>Y(x,z,pc.town))){up(o,[a[0],Y(a[0],a[1],pc.town),a[1]],[b[0],Y(b[0],b[1],pc.town),b[1]],[c[0],Y(c[0],c[1],pc.town),c[1]]);n++;}
+  }else for(const [a,b,c] of rlTriangles(pc.poly,(x,z)=>Y(x,z,pc.town)/* round5-polish: town-level pieces are draped too (the verge's crest + fall under the stub showed as a green strip at z 72-73.5 between the corner vertices) */,RL_TINT_EDGE)){up(o,[a[0],Y(a[0],a[1],pc.town),a[1]],[b[0],Y(b[0],b[1],pc.town),b[1]],[c[0],Y(c[0],c[1],pc.town),c[1]]);n++;}
   if(pc.skirt){const ccw=area(pc.poly)>0,sk=t.soup(t.C.skirt,cz,ns);for(let i=0;i<pc.poly.length;i++){if(!pc.skirt[i])continue;const a=pc.poly[i],b=pc.poly[(i+1)%pc.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/RL_MAX_EDGE));
    /* inward normal (2D): left of a->b on a CCW polygon in (x, z) */const nx=(ccw?-1:1)*(b[1]-a[1])/(L||1),nz=(ccw?1:-1)*(b[0]-a[0])/(L||1);
    for(let k=0;k<m;k++){const p=[a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m],q=[a[0]+(b[0]-a[0])*(k+1)/m,a[1]+(b[1]-a[1])*(k+1)/m],yp=Y(p[0],p[1],pc.town),yq=Y(q[0],q[1],pc.town);
@@ -76,7 +79,7 @@ export function buildRoadLink(t:RLTools):RLStats{
   {/* the paved footprint (no ground decal / tuft through it: merge-a's rule for the shuttle road) */const xs=pc.poly.map(p=>p[0]),zs=pc.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
    t.surfaceAreas.push({kind:rlAreaKind(x0,x1,z0,z1),x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}
  // ---- paint: every mark on its piece's surface + the paint lift (draped the same way) ----
- for(const mk of RL_MARKS){const cz=(mk.quad[0][1]+mk.quad[2][1])/2,o=t.soup(t.C.white,cz)/* round5: the paint keeps its own white batch (r 37 m, never global): no extra batch */,town=mk.quad.every(p=>p[0]>=RL.ease.x1-1e-6);let n=0;
+ for(const mk of RL_MARKS){const cz=(mk.quad[0][1]+mk.quad[2][1])/2,o=t.soup(t.C.white,cz,RL_NS((mk.quad[0][0]+mk.quad[2][0])/2,cz))/* round5-polish: in the no-shadow area the marks join the link's no-shadow batch (in -3:1's shadow batch they stretched it to x -42: in view at the south join, +1 draw) */,town=mk.quad.every(p=>p[0]>=RL.ease.x1-1e-6);let n=0;
   for(const [a,b,c] of rlTriangles(mk.quad,(x,z)=>Y(x,z,town))){up(o,[a[0],Y(a[0],a[1],town)+t.mark,a[1]],[b[0],Y(b[0],b[1],town)+t.mark,b[1]],[c[0],Y(c[0],c[1],town)+t.mark,c[1]]);n++;}count('linkPaint',n);}
  // ---- the street lamps: the town's lamp, a collider like the town's (0.38), a comic glow spot + core (the stadium land's LAMP_POOL) ----
  for(const L of RL_LAMPS){const base=t.g(L.x,L.z)-.115/* the town's: on the lawn (DRAWN.lawn) sunk 3 mm */;let head=base+3.55;

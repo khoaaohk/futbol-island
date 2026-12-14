@@ -26,6 +26,8 @@ if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards,s2RoofLawnPositions} from './standsParts';
 /** ROUND4-Q7: the rooftop lawn mesh's name (on the island's grass material). */
 export const S2_ROOF_LAWN='stadium2-roof-lawn';
+/** round5-polish: beyond this camera distance from the bowl's centre the roof lawn is not drawn. */
+export const ROOF_LAWN_FAR=250;
 /** N1: the second person on a two-seat card (the brand-weighted crowd, palette.ts CROWD's tones) */
 const CROWD2=['#5fbf4e','#3f8fd0','#f2c230','#2e8048','#f4efe2','#7fcf6e','#e6dcc4','#244d49'];// POLISH2 P2: the boards' panels + the rim roundels' marks
 import {s2Tone,s2Light,s2Face,S2C,S2C_DRESS,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenHides,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
@@ -207,6 +209,9 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    const next:StadiumView=camFar?'away':cy>AIR_Y||py>P.baseY+P.outer.top-1.5/* stadium-shape2: on the rim walk the island is in view: 'air' (nothing hidden) */?'air':view==='inside'?(inBowl(px,pz,-HYST)?'inside':'outside'):(inBowl(px,pz,HYST)?'inside':'outside');
    if(next!==view){view=next;setStadiumView(view);for(const fn of viewFns)fn(view);}
    draw(outer,true);draw(inner,view==='inside'||view==='air'||nearGate(px,pz));
+   /* round5-polish: the roof lawn (its own 52-triangle draw on the island's grass material) is not drawn with the camera more than
+      ROOF_LAWN_FAR m from the bowl's centre (a green fleck on a far roof; -1 draw at the south join, ~300 m off); one flag flip on change */
+   if(roofLawn&&roofLawn.userData.s2GrassUuid){const on=dist<ROOF_LAWN_FAR;if(roofLawn.visible!==on)roofLawn.visible=on;}
    const nearBowl=Math.abs(px-c.x)<P.footprint.halfX+30&&Math.abs(pz-c.z)<P.footprint.halfZ+30,now=performance.now();
    {let r:T.Object3D|null=outer??null;while(r&&r.parent)r=r.parent;s2BowlHaze((r as T.Scene|null)?.fog,view==='inside',now);}/* stadium-fix14 (J): no haze across the bowl (bowlHaze.ts) */
    const midNow=midKeepsDeck(px,pz,py-P.baseY);for(const s of boxes){const b=s.b,under=cy>b.y1&&py<b.y0&&Math.abs(px-b.x)<b.w/2&&Math.abs(pz-b.z)<b.d/2;

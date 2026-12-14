@@ -60,6 +60,19 @@ export const shuttleCell=(z:number)=>'-3:'+Math.floor(z/50);
  *  joins' extra draws). '#eddfbc' (1/255 off: the same paint to the eye) is a plain FrontSide palette paint: it joins each cell's
  *  existing shadow paint batch (+0 draws). */
 export const RL_PAVE='#eddfbc';
+/** round5-polish (owner: "the roads are connected cleanly"): the town's asphalt / pavement is the ground-tint material (groundTint.ts,
+ *  comic: comicGround.ts comicFlatGlsl: the road's dry / damp field 1 +- roadField, the paving's mottle 1 + 0.09 n, then the tile grain);
+ *  the link's are plain paint batches (a tinted batch per road cell would add 1-2 draws at every road spot: over the +4 limit). So the
+ *  link's paint carries the SAME world-space field per vertex (userData.vertexTint, world.ts: on top of the baked light; edges <= 2 m,
+ *  RL_TINT_EDGE) times a calibration measured in build 6's top-downs at the same light (town / link in linear: asphalt 0.955 where the
+ *  field is -0.93 -> 1.027; pavement 0.968 / 0.947 / 0.930 where the mottle is -0.36 -> 1.0 / 0.978 / 0.961). The field runs on across
+ *  every seam; only the tile's fine grain stays the town's own. */
+export const RL_TINT={road:[1.027,1.027,1.027],pave:[1,.978,.961],roadField:.075,paveAmp:.09} as const;
+const rlField=(x:number,z:number)=>Math.max(-1,Math.min(1,Math.sin(x*.19+z*.07+Math.sin(z*.13)*2.2)*6));/* comicGround.ts comicFlatGlsl 'road' */
+const rlMottle=(x:number,z:number)=>Math.sin(x*.31+Math.sin(z*.23)*1.3)*.4+Math.sin(z*.47-x*.29+1.7)*.3+Math.sin(x*.83+z*.71+.9)*.3;/* groundTint.ts groundMottle */
+export function rlGroundTintAt(road:boolean,x:number,z:number,out:number[]=[]){const k=road?RL_TINT.road:RL_TINT.pave,f=road?1+RL_TINT.roadField*rlField(x,z):1+RL_TINT.paveAmp*rlMottle(x,z);out.push(k[0]*f,k[1]*f,k[2]*f);return out;}
+function rlGroundTint(geo:T.BufferGeometry,road:boolean,cx:number,cz:number){const p=geo.getAttribute('position'),a=new Float32Array(p.count*3),o:number[]=[];
+ for(let i=0;i<p.count;i++){o.length=0;rlGroundTintAt(road,p.getX(i)+cx,p.getZ(i)+cz,o);a[i*3]=o[0];a[i*3+1]=o[1];a[i*3+2]=o[2];}return a;}
 /** round5-tune: the road lamps' lenses (the shared LAMP_LENS paint, no shadow) join the lens batch a neighbouring cell already has
  *  (spheres <= 61 m): cells -3:-3, -3:-1 and -3:0 had no lens batch (3 new draws). -3:0's go to -3:-2 (tile t-2_-1, already in the square
  *  arrival set), never -3:1: a -3:1 lens sphere stretched to z 5 enters the square-arrival frustum and adds the t-2_0 pack to it (22 > 21). */
@@ -123,7 +136,11 @@ function build(t:ShuttleTools):ShuttleStats{
  // white edge lines, a dashed centre line; flush on the plaza (a darker inlay over the paving) with an arrow per lane at each plaza
  // edge; off the plaza ROAD_Y over the ground (3 vertices across: it follows the ground's cross-fall), ramping to the inlay over RAMP m.
  const R=SHUTTLE_ROAD,top=(k:number)=>mix(INLAY,ROAD_Y,k);
+ const soupNS=soup;
  for(const [s0,s1] of rowsS){const sm=(s0+s1)/2,z=shuttleAt(sm).z,under=[shuttleAt(sm).x,g(shuttleAt(sm).x,z)-1,z],k0=lift(s0),k1=lift(s1),y0=top(k0),y1=top(k1),plaza=inPlaza(sm);
+  /* round5-polish: off, a row in the link's no-shadow area (RL_NS: the south corner's turn east) files ALL its paint (asphalt, marks, pavement,
+     skirts) with the link's no-shadow batch: its marks in -3:1's SHADOW batch stretched it to x -42 (sphere 74 m), in view at the south join */
+  const soup=(c:string,zz:number)=>soupNS(c,zz,!ON&&RL_NS(shuttleAt(sm).x,zz));
   const paint=plaza?C.inlay:C.asphalt;for(const [a,c] of [[-R.half,0],[0,R.half]] as const)soup(paint,z).quad(off(s0,a,y0),off(s1,a,y1),off(s1,c,y1),off(s0,c,y0),under);
   /* ROUND4-Q10 (T2 on the pond slope: 6-12 mm): off, every mark lies on the asphalt's OWN triangle (each side quad is split on its a-c
      diagonal by Soup.quad), cut where it crosses that diagonal: paint exactly MARK over the surface it is drawn on */
@@ -238,7 +255,7 @@ function build(t:ShuttleTools):ShuttleStats{
  const link=ON?null:buildRoadLink({soup,g,put,prop,collide,surfaceAreas:t.surfaceAreas,C:{asphalt:C.asphalt,white:C.white,pave:RL_PAVE/* the town's pavement (world.ts roadSurface) as a FrontSide paint (round5-tune) */,skirt:'#a8a091'},roadY:ROAD_Y,mark:MARK});
  // ---- the soups -> meshes (painted, keyed to the line's cell column) ----
  soups.forEach((sp,k)=>{const [paint,cell,ns]=k.split('|');const cz=(+cell.split(':')[1]+.5)*50,cx=-103,geo=sp.geometry(cx,cz);if(!geo)return;
-  const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;if(ns){m.castShadow=false;m.userData.paintNoShadow=true;/* the cell's no-shadow PAINT batch (world.ts paintNoShadow) */}});
+  const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;if(!ON&&(paint===C.asphalt||paint===RL_PAVE))m.userData.vertexTint=rlGroundTint(geo,paint===C.asphalt,cx,cz);if(ns){m.castShadow=false;m.userData.paintNoShadow=true;/* the cell's no-shadow PAINT batch (world.ts paintNoShadow) */}});
  for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;/* put()'s own shadow flag, as the Island Line's pieces: they join the park cells' existing batches (+0 draws; a no-shadow piece made a batch of its own in 5 cells: Node A/B +6) */m.userData.batchCell=shuttleCell(top.position.z);if(!ON){const mm=m.material as T.MeshStandardMaterial,to=LENS_CELL[m.userData.batchCell as string];if(to&&mm&&mm.color&&'#'+mm.color.getHexString()===LAMP_LENS)m.userData.batchCell=to;}st.meshes++;
   /* round5: the south link's lamps (RL_NS: east of the road's corner in cell -3:1): the painted lamp body casts no shadow, as the link's
      pieces, so it joins the cell's no-shadow paint batch (the shadow batch stretched to x -38 = a GLOBAL chunk): 3 lamps, flat comic shadows only */
