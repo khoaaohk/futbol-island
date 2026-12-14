@@ -71,7 +71,7 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  ok(W.STADIUM2===false&&JSON.stringify(W.STADIUM)==='{"x":-205,"z":-30,"bowlW":124,"bowlL":164,"pitchW":63,"pitchL":100}','OFF: STADIUM today');
  ok(JSON.stringify(W.STADIUM_GATE)==='{"x":-143,"z":-30,"halfWidth":7}'&&W.STADIUM_ARRIVAL.x===-135&&W.STADIUM_ARRIVAL.z===-30,'OFF: gate + arrival today');
  ok(V.STADIUM_VENUE.x===-205&&V.STADIUM_VENUE.z===-30&&Q.ROWS===10&&Q.ROW_DEPTH===1.3&&Q.SCREEN.y>16&&Q.SCREEN.y<17,'OFF: venue, rows, screen today');
- ok(LG.inBowl(-205,-30)&&!B.stadiumBallHidden('stadium-gate')&&SH.STADIUM_SHOP_X===-205,'OFF: heat area, balls, shops today');
+ ok(LG.inBowl(-205,-30)&&B.STADIUM_BALL_SPOTS[0].wall&&SH.STADIUM_SHOP_X===-205,'OFF: heat area, balls, shops today');
  ok(PB.pocketBridgesNow()===null||PB.pocketBridgesNow().length===383,'OFF: every pocket bridge');}
 {const {Land,load}=graph(true),W=load('westParkLayout'),V=load('venues'),Q=load('stadiumSeats'),LG=load('stadiumLag'),EZ=load('exploreZones'),B=load('stadiumBalls'),SH=load('stadiumShops'),N=load('stadiumNpcs'),PB=load('pocketBridges'),CA=load('stadium2/cast');CA.parkStadium2Cast();
  ok(W.STADIUM2===true&&W.STADIUM.x===Land.S2_STADIUM.x&&W.STADIUM.z===Land.S2_STADIUM.z&&W.STADIUM.bowlW===165&&W.STADIUM.bowlL===205,'ON: STADIUM = contract centre / bowl');
@@ -81,7 +81,7 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  ok(Q.ROWS===14&&Q.ROW_DEPTH===1&&Q.STANDS.find(s=>s.id==='west').gap[1]===5,'ON: the seat table is the new lower deck (West Gate gap)');
  ok(LG.inBowl(-287.5,-53.5)&&LG.inBowl(-370,-53.5)&&!LG.inBowl(-60,-30),'ON: heat area at the new pitch + West Gate, not in town');
  ok(EZ&&W.inStadiumFootprint(-300,-53.5,-4)&&!W.inStadiumFootprint(-160,-53.5,-4),'ON: explore tick at the far side of the pitch, not on the forecourt');
- ok(B.STADIUM_BALL_IDS.length===13&&B.STADIUM_BALL_IDS.every(B.stadiumBallHidden),'ON: the 13 hunt balls hidden (ids kept)');
+ ok(B.STADIUM_BALL_IDS.length===13&&B.STADIUM_BALL_SPOTS.every(s=>s.loose&&!s.wall&&s.x<-140),'ON: the 13 hunt balls moved to the new stadium world (ids kept; release-ballhunt, tests/stadium2-hunt.cjs)');
  const sx=SH.stadiumVendingSpot();ok(sx.z>-136&&sx.z<-135&&sx.x>-281&&sx.x<-269,'ON: vending in the north ring\'s machines bay (stadium-concourse) ('+sx.x+','+sx.z+')');
  ok(CA.S2_NPC_PARKED.length>0&&CA.S2_NPC_PARKED.includes('stadium-guide-beatrix')&&CA.S2_NPC_PARKED.length<=CA.S2_NPC_PARK.length,'ON: '+CA.S2_NPC_PARKED.length+' cast parked on '+CA.S2_NPC_PARK.length+' forecourt spots');
  for(const [id,r] of Object.entries(N.STADIUM_NPC_ROUTES))for(const p of r)ok(CA.s2NpcGroundOk(p.x,p.z)||/^stadium-greeter-/.test(id)&&(fc=>p.x>-205+1&&p.x<fc.minX&&p.z>-53.5-12&&p.z<-53.5+12)(load('stadium2/layout').s2Forecourt())/* merge-b: stadium-entrances2's greeters stand beside the Main frame on its apron (between the east wall x -205 and the forecourt), +-12 m of the Main axis */||CA.S2_NPC_RING.includes(id)/* stadium-concourse: in the ground ring (tests/stadium2-concourse.cjs checks the spots) */,'ON: route '+id+' on walkable ground');

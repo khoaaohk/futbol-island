@@ -23,7 +23,7 @@
  */
 import {onGround} from './elevation';
 import type {CoinSpot,WallFacing} from './coinQuest';
-import {STADIUM,STADIUM2,STADIUM_GATE} from './westParkLayout';
+import {STADIUM,STADIUM_GATE} from './westParkLayout';
 import {STANDS,ROOF,ROW_DEPTH,SEAT_DEPTH,SEAT_TOP,SEAT_PITCH,AISLE_WIDTH,SCREEN,GATE_ARCH_X,rowHeight,standBack,standWorld,standSpans,spanSeats,type StandDef} from './stadiumSeats';
 
 const r2=(n:number)=>Math.round(n*100)/100;
@@ -69,7 +69,7 @@ function roof(id:'west'|'east',along:number){const s=stand(id),p=standWorld(s,(R
 
 const kick='A football target! Back away and hold Kick for a high shot.',seat='A ball is resting on a seat among the fans. Step into the row to pick it up!';
 const T={kind:'kick' as const,stadium:true},C={kind:'hidden' as const,loose:true,stadium:true};
-export const STADIUM_BALL_SPOTS:CoinSpot[]=([
+const SPOTS:CoinSpot[]=([
  {id:'stadium-gate',name:'MLS GO Stadium · north gate pillar',...pillar(-1),...T,concept:'world-stewards',near:kick,
   clue:'Look up at the gold gate pillars of MLS GO Stadium. The people who look after fans wait here on matchday.',
   detail:'Stand on the plaza, east of the gate, and face the north gold pillar. Find the round target on its east face, hold Kick for a high shot, then collect the ball below it.',
@@ -124,10 +124,8 @@ export const STADIUM_BALL_SPOTS:CoinSpot[]=([
   detail:'Walk round the outside of the stadium to the south end, behind the south stand. Find the round target on the big screen’s west post, on the left as you face the screen, back away to the south and hold Kick for a high shot.',
   teaching:'The scoreboard tells everyone the story. It shows both teams, the score and the match clock, which counts up from 0 to 45 minutes in the first half and from 45 to 90 in the second.',lesson:'support'},
 ] as CoinSpot[]).map(s=>s.y===0?onGround(s):s);// ground-level spots (and their wall targets) stand on the west terrace (?elev=1, elevation.ts)
+/** release-ballhunt (Dec 14 2026; was stadium-S1b's hide, Dec 10): with lag_stadium2 the old bowl these hang on is not built, so the
+ *  lazy land chunk (stadium2/huntBalls.ts s2Balls, handed over on `__fiStadium2Land` before this module evaluates) moves every one to a
+ *  spot in the new stadium world: same ids, order, concepts and lessons (saves untouched), new places + clues. Switch off: unchanged. */
+export const STADIUM_BALL_SPOTS:CoinSpot[]=(L=>L?L.s2Balls(SPOTS):SPOTS)((globalThis as {__fiStadium2Land?:{s2Balls:(s:CoinSpot[])=>CoinSpot[]}|null}).__fiStadium2Land);
 export const STADIUM_BALL_IDS=STADIUM_BALL_SPOTS.map(s=>s.id);
-/** stadium-S1b (lag_stadium2; owner ruling Dec 10, INTEGRATION F12): the 13 balls hang on the OLD bowl (gate pillars, back walls,
- *  roofs, seats, screen posts), which is not built with the switch on. Moving them (new reachable spots + true clue texts) is not a
- *  small job this weekend, so they are HIDDEN in the world: not drawn, no collider, no prompt. Their ids, order and every saved
- *  found / revealed state are untouched (COIN_QUEST still lists them; never reset). Switch off: unchanged. */
-const S2_HIDE=new Set(STADIUM2?STADIUM_BALL_IDS:[]);
-export const stadiumBallHidden=(id:string)=>S2_HIDE.has(id);
