@@ -110,6 +110,17 @@ const WOFF=[16,33,18,30];
 /** (x, z) outside on the ground where the line toward the follow camera (extended WALL_EXT x) meets the wall: the wall-walk zone */
 export function wallZone(x:number,z:number){for(let k=0;k<4;k+=2)for(let t=.2;t<=WALL_EXT+1e-6;t+=.1)if(wallD(x+WOFF[k]*t,z+WOFF[k+1]*t)<WALL_M)return true;return false;}
 
+/** deck-occl (owner Dec 14, release build, pitch level by the south-west corner during an exhibition: "the top is blocking the player"):
+ *  the island's follow camera never turns: it hangs FOLLOW_OFS (+16..18, +23, +30..33) from the walker, i.e. always over the SOUTH
+ *  (+z) stand. On the pitch's south end the line from it to the walker crossed the lower bowl's back, the mid concourse slab + its fascia
+ *  band and the corner stands ('inner' / 'outer': shared meshes, never dropped; mount.ts drops only the side's upper tier) from 7.5 m
+ *  inside the pitch zone's south edge (desktop 6 m) to the goal line, across its whole width. So the follow camera keeps the pitch only
+ *  up to FOLLOW_BAND m short of that edge (5.5 m of margin: the 0.6 s blend at a sprint); the south band is the STAND camera's (as the
+ *  apron round it already is: behind the walker on the outer side, 9 m up, looking in at the pitch, inside the bowl under the decks).
+ *  North + west: the camera hangs over the pitch there: unchanged. tests/stadium2-deck-occlusion.cjs pins it. */
+export const FOLLOW_BAND=13,/** the east (+x) end: steady views are clear, but the 0.6 s hand-over from the follow camera (then over the east lower stand) into the
+ apron's stand camera passed through the upper tier for 8 frames: the hand-over starts this much sooner (on the pitch) */FOLLOW_BAND_E=7;
+const PITCH_S=CZ-5-FOLLOW_BAND,PITCH_E=CX-5-FOLLOW_BAND_E;
 /** The zone (VIEW kind * 16 + index: the gate / stair) at a walker's spot; h = the floor's height over the stadium ground (local). */
 /** stadium-fix10: the vomitory slots (ramp + landing, d0..d1 x a0..a1 of each deck side), world rects. */
 const voms=deckSides().flatMap(s=>deckFrame(s).voms.map(v=>{const c=[s2World(s,v.d0,v.a0),s2World(s,v.d1,v.a1)],m=s2World(s,(v.d0+v.d1)/2,0),al=s2World(s,0,1),o=s2World(s,0,0);
@@ -159,7 +170,7 @@ export function classify(x:number,z:number,h:number):number{
    if(o>-1&&o<gateLead[i]&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
   if(h>-3&&h<3&&wallZone(x,z))return VIEW.WALL*16;/* polish2-P4: the wall walk */
   return VIEW.OUT*16;}
- const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lx)<CX-5&&Math.abs(lz)<CZ-5)return VIEW.OUT*16;// the pitch: the follow camera
+ const lx=x-C0.x,lz=z-C0.z;if(lx>5-CX&&lx<PITCH_E&&lz>5-CZ&&lz<PITCH_S)return VIEW.OUT*16;// the pitch: the follow camera (deck-occl: not its south band)
  if(h>=RIM&&!radialAt(x,z,h))return VIEW.OUT*16;/* stadium-open: a radial stair keeps its camera up to the rooftop *//* the top rim ring (stadium-shape2: walkable, its 'air' view) and anything over the stands: the follow camera */
  for(let j=0;j<stairs.length;j++){const s=stairs[j];if(x>Math.min(s.x0,s.x1)-.2&&x<Math.max(s.x0,s.x1)+.2&&z>s.z0+.3&&z<s.z1+.2)return VIEW.STAIR*16+j;}
  /* stadium-fix9 (owner F, Dec 11: "shouldn't be able to see through here"): the MID CONCOURSE is a covered space (the upper deck is its
@@ -244,6 +255,13 @@ export function createInteriorView(){
    /* polish2-P4: walking PAST a gate's apron along the wall keeps the wall (or follow) camera: only heading in (or standing on its lead-in
       after a spawn) turns to the gate's corridor view */
    if(((key>>4)===VIEW.WALL||(key>>4)===VIEW.OUT&&key>=0)&&(nk>>4)===VIEW.PASS&&!inS2Bowl(px,pz,0)){const g=gates[nk&15],sp=Math.hypot(vx,vz);if(sp<.3||-(vx*g.outX+vz*g.outZ)<.6*sp)nk=key;}
+   /* deck-occl: the same inside: walking ALONG the pitch-side apron past a gate's mouth (the Main Entrance / West Gate trench through the
+      lower rows) keeps the stand camera; only heading in (or standing on it after a spawn) turns to the passage camera (it sat in the
+      trench, low, and saw the walker who had stepped past its mouth through the rows' end faces for ~0.6 s) */
+   if(h<.3&&ringAt(px,pz).d<0){const sp=Math.hypot(vx,vz);
+    if((key>>4)===VIEW.STAND&&(nk>>4)===VIEW.PASS){const g=gates[nk&15];if(sp<.3||vx*g.outX+vz*g.outZ<.6*sp)nk=key;}
+    /* and stepping off a mouth sideways (along the apron) hands back at once (the zone's 0.9 m hysteresis kept the trench camera) */
+    else if((key>>4)===VIEW.PASS&&nk===key&&sp>=.3){const g=gates[key&15],raw=classify(px,pz,h);if((raw>>4)===VIEW.STAND&&Math.abs(vx*g.outX+vz*g.outZ)<.6*sp)nk=raw;}}
    const kind=(nk>>4) as ViewKind;
    if(nk!==key){const was=key;key=nk;if(kind===VIEW.RING||kind===VIEW.PASS||kind===VIEW.STAIR||kind===VIEW.WALL)dir=(was>>4)===kind&&kind===VIEW.RING?dir:pickDir(nk,px,pz,face,h);revT=0;leftWall=(was>>4)===VIEW.WALL&&kind===VIEW.OUT;leftOrbit=leftWall||was===VIEW.STAIR*16+RADIAL&&kind===VIEW.OUT;outT=0;}
    const active=kind!==VIEW.OUT&&!busy&&!st.off;
