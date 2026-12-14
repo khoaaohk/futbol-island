@@ -14,6 +14,7 @@
  *  through the handed-over global like every other switch-on number (westParkLayout's footpath trails, the map, travel). */
 export {S2_NORTH_STATION_ARGS,S2_NORTH_SUB,S2_HALTS,S2_LAP,S2_TRAINS,S2_NORTH_NPC,S2_RAIL_LINKS,s2RailStations,s2NorthNpc,s2Halt,s2Links,s2HaltSign,S2_LINE_TEXT,S2_STATION_XZ,s2RiderOurs} from './stadium2/railStops';/* rail-stops (Dec 12 2026) */
 export {SHUTTLE_NAME,SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR,SHUTTLE_ARRIVAL,SHUTTLE_MAP} from './stadium2/shuttleFirst';/* stadium-fix7: only the numbers the island reads before the lazy chunk (was export * of the whole line: first-load JS) */
+export {s2Balls} from './stadium2/huntBalls';/* release-ballhunt: the 13 stadium hunt balls' new spots (stadiumBalls.ts maps through it) */
 export {s2RoadExt} from './stadium2/roadLinkTraffic';/* round5-traffic: the AI cars' lanes over the stadium road (lib/graphics/streetTraffic.ts reads it through __fiStadium2Land) */
 /** stadium-merge2 (Dec 11 2026, first-load JS): the RUNTIME slots of the switch-on world, on this module's (handed-over) object so every
  *  reader reaches them through the one global `__fiStadium2Land` (also across the Node tools' per-module contexts, which share this
