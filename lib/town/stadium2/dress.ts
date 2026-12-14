@@ -27,6 +27,15 @@ export const GATE_NAME={w:11.7,h:1.46} as const;
 export const COURT_LINE='#f4efe2';// ROUND4: move to palette.ts as courtLine
 const FOOT=-.06;
 export const DRESS_RHYTHM={bay:8,rib:6,pierW:1,pierProud:.35,cornerPier:6} as const;
+/** sign-centre (owner Dec 14: "this mls sign needs to be more centered"): the pier rhythm is CENTRED on each side (a pier on a = 0, then
+ *  every BAY m; the side's two ends close the first / last bay). The east + west sides (span 56 = 7 bays) are unchanged; the north + south
+ *  (span 38) had their piers at -38 + 8k: the side's centre (its name board, its screen) fell 2 m off the nearest pier, the board's one end on a
+ *  pier, the other mid-bay, and a 4 m blank strip at one end. false = that old rhythm (one switch). */
+export const S2_PIERS_CENTRED=true;
+/** The pier line along a side: both ends (-span, span) + the rhythm's piers between (dress.ts piers / panes / mullions, entrances.ts windows). */
+export function s2PierLine(span:number):number[]{const B=DRESS_RHYTHM.bay,out:number[]=[];
+ if(!S2_PIERS_CENTRED){for(let a=-span;a<=span+1e-6;a+=B)out.push(a);return out;}
+ out.push(-span);for(let k=Math.ceil((-span+1e-6)/B);k*B<span-1e-6;k++)out.push(k*B);out.push(span);return out;}
 /** ROUND3-R3 (audit #6, R-17 / A-14: the train arrives at the WEST side and sees no stadium name): the WEST NAME BOARD over the West Gate,
  *  a cream box (`proud` m off the wall: in front of the piers) round a dark panel, between the upper glazing band (13.8) and the top band
  *  (18.4), local heights h0..h1. `sign` = where the MLS GO lock-up goes: the Main Entrance fascia's own material and canvas (mount.ts
@@ -69,7 +78,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   // 1. BASE COURSE: a darker plinth along the ground floor (round the passages and the store recesses)
   for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts]))face(s,0,.22,a0,a1,0,.85,C.plinth);
   // 2. PIERS on a regular rhythm, full height; on the entrance face they stop at the concourse where the sign / partner frames hang
-  const piers:number[]=[];for(let a=-s.span;a<=s.span+1e-6;a+=R.bay)piers.push(a);
+  const piers=s2PierLine(s.span);/* sign-centre */
   for(const a of piers){if(inCut(a,cuts,1)||Math.abs(Math.abs(a)-s.span)<1e-6)continue;/* stadium-shape: none on the stand's ends (the corner's facade carries on) */const h0=inCut(a,storeCuts,.6)?P.store.sign.h1+.3:0,h1=east&&Math.abs(a)<signHalf+4.5?floor:top;
    face(s,0,R.pierProud,a-R.pierW/2,a+R.pierW/2,h0,h1,C.pier);}
   // 3. GLAZING BANDS between the piers (the island's window colour): ground floor (not on the store recesses / passages), the upper
@@ -147,7 +156,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
    if(!east)band(s,-s.span+.6,s.span-.6,11.6,13.8);
    band(s,-s.span+.6,s.span-.6,18.4,21.4);
    // mullions: one in the middle of every pane (the panes' own rule in 3.)
-   const piers:number[]=[];for(let a=-s.span;a<=s.span+1e-6;a+=R.bay)piers.push(a);const inCut=(a:number,list:readonly (readonly [number,number])[])=>list.some(([c0,c1])=>a>c0&&a<c1);
+   const piers=s2PierLine(s.span);/* sign-centre */const inCut=(a:number,list:readonly (readonly [number,number])[])=>list.some(([c0,c1])=>a>c0&&a<c1);
    for(let k=0;k+1<piers.length;k++){const mid=(piers[k]+piers[k+1])/2;
     for(const [h0,h1,on] of [[2.3,5.9,!inCut(mid,[...cuts,...storeCuts])],[11.6,13.8,!east],[18.4,21.4,true]] as const){if(!on)continue;const g:Group=h1<=floor+1e-6?'outer':s.id as Group,
      A=s2World(s,s.wall,mid-S.mullion/2,h0),B=s2World(s,s.wall,mid+S.mullion/2,h0),o=s2World(s,s.wall+1,mid,h0);strip(g,C.cream,A.x,A.z,B.x,B.z,o.x-A.x,o.z-A.z,S.mullionProud,A.y,A.y+(h1-h0));}}}
