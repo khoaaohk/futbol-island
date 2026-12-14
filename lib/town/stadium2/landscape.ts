@@ -303,14 +303,14 @@ export const S2_LAND_CENTRE={x:S2_STADIUM.x,z:S2_STADIUM.z} as const;
 // ---- WEEK-W4 (audit fix 5 / C-01, Dec 14 2026: "nothing at child height says where to go: the name board is 20 m up and off screen in the
 // game camera; 60 x 45 m panels of blank paving"): WAYFINDING PAINT on the paving. Words + arrows inlaid in a dark stone of the paving's
 // own family (S2_WAYFIND.c), one level over the joints, drawn by the bowl's DRESS (runtime: 0 draws, 0 materials, nothing baked in a pack):
-// dress.ts pushes s2WayfindParts() as 'outer' meshes (one line there). The letters are a 5 x 7 block font; each pixel 0.15 m across x 0.3 m
-// along the view (the fixed follow camera looks down ~32 deg: the 2.1 m letter reads ~1.1 m tall on screen, ~25 px on the phone profile);
+// dress.ts pushes s2WayfindParts() as 'outer' meshes (one line there). The letters are a 5 x 7 block font; each pixel 0.15 m across x 0.32 m
+// along the view (the fixed follow camera looks down ~32 deg: the 2.24 m letter reads ~1.2 m tall on screen, 16-30 px on the phone profile);
 // they read upright from the fixed camera (baseline along +x, up = -z: the camera's view runs 26 deg off -z). Cells are 1 m (0.75 m letter
 // + 0.25 m gap) and every line starts 0.125 m past a 5 m joint, so every joint falls in a gap between two letters (never through one);
-// each line's 2.1 m band lies 0.3 m inside its panel row. Arrows point at their target in the world (a rotated arrow inside its 2-cell box).
+// each line's 2.24 m band lies 0.2 / 0.16 m inside its panel row. Arrows point at their target in the world (a rotated arrow inside its 2-cell box).
 // Football (AGENTS.md): the south plaza's open centre carries a pitch's CENTRE CIRCLE at its true size (r 9.15 m) and centre spot, inlaid
 // in the same stone, with "9.15 M" on its radius: the benches of the south rows already face it. Pinned by tests/stadium2-wayfinding.cjs.
-export const S2_WAYFIND={c:'#7a6648',px:.15,pz:.3,cell:1,glyph:.75,band:2.1,lift:.02} as const;
+export const S2_WAYFIND={c:'#7a6648',px:.15,pz:.32,cell:1,glyph:.75,band:2.24,lift:.02,rows:[.2,2.6] as readonly number[]} as const;
 /** 5 x 7, row 0 = the top (north). */
 const WF_FONT:Readonly<Record<string,string>>={
  A:'.###.#...##...#######...##...##...#',B:'####.#...##...#####.#...##...#####.',C:'.#####....#....#....#....#.....####',D:'####.#...##...##...##...##...#####.',
@@ -352,7 +352,7 @@ export function s2Wayfinding(){const W=S2_WAYFIND,tris:{t:[number,number][];on:'
  const text=(s:string,x0:number,zTop:number,on:'plaza'|'square',id:string)=>{let k=0;for(const ch of s){if(ch!==' '){const g=WF_FONT[ch];if(!g)throw new Error('wayfinding: no glyph '+ch);
    const X=x0+k*W.cell+(W.cell-W.glyph)/2;for(const [c,r,w,h] of wfRects(g)){const a=X+c*W.px,b=X+(c+w)*W.px,z0=zTop+r*W.pz,z1=zTop+(r+h)*W.pz;quad([a,z0],[a,z1],[b,z1],[b,z0],on);}
    boxes.push({id,x0:X,x1:X+W.glyph,z0:zTop,z1:zTop+W.band,on,kind:'glyph'});}k++;}return k;};
- for(const s of S2_WAYFIND_SIGNS){const zTop=s.zj+(s.half?2.6:.3);let n=text(s.text,s.x0,zTop,s.on,s.id);
+ for(const s of S2_WAYFIND_SIGNS){const zTop=s.zj+W.rows[s.half];let n=text(s.text,s.x0,zTop,s.on,s.id);
   if(s.to){let a=n+1;if((a+1)%5===0)a++;const bx0=s.x0+a*W.cell+(W.cell-W.glyph)/2,bx1=s.x0+(a+1)*W.cell+(W.cell+W.glyph)/2,cx=(bx0+bx1)/2,cz=zTop+W.band/2;
    const dx=s.to[0]-cx,dz=s.to[1]-cz,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,P=(u:number,v:number):[number,number]=>[cx+ux*u-uz*v,cz+uz*u+ux*v];
    quad(P(-.8,-.15),P(.12,-.15),P(.12,.15),P(-.8,.15),s.on);tri(P(.12,-.52),P(.82,0),P(.12,.52),s.on);boxes.push({id:s.id,x0:bx0,x1:bx1,z0:zTop,z1:zTop+W.band,on:s.on,kind:'arrow'});}}
