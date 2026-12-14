@@ -62,9 +62,9 @@ if(MODE==='off'){
 }
 // Both modes: the wire. seat.ts carries 3 trains (untouched: the deployed relay + every live client decode it); a 4th train's rider
 // code would decode as a DIFFERENT train's standing rider, so presence.ts sends that rider as a plain Idle pose at the last platform.
-ok('wire: seat.ts unchanged (3 trains); a train-3 seat code would mis-decode, and presence.ts never sends one',()=>{const P=L('multiplayer/protocol/index.ts'),I=P.Mode.Idle;
+ok('wire: seat.ts unchanged (3 trains); a train-3 seat code would mis-decode; presence.ts sends code -1 = a plain Idle at the platform',()=>{const P=L('multiplayer/protocol/index.ts'),I=P.Mode.Idle;
  assert.equal(P.TRAIN_WIRE_TRAINS,3);const o=P.riderBytes(P.riderSeatCode(3,0),{q:0,yaw:0}),back=P.trainWire(I,o.q,o.yaw);
  assert.notEqual(Math.floor(back/P.TRAIN_RIDER_SPAN),3,'a 4th train cannot be carried on the v1 wire');
- const src=fs.readFileSync(path.join(__dirname,'../lib/multiplayer/presence.ts'),'utf8');assert(/if \(tr\.train >= TRAIN_WIRE_TRAINS\) speedQ = 0; else \{ riderBytes\(/.test(src),'presence.ts guard');
+ const src=fs.readFileSync(path.join(__dirname,'../lib/multiplayer/presence.ts'),'utf8');assert(/riderBytes\(tr\.train > 2 \? -1 : tr\.roof/.test(src),'presence.ts guard');{const o=P.riderBytes(-1,{q:0,yaw:0});assert.equal(o.q,1,'code -1 = speed byte 1 (a plain Idle)');assert.equal(P.trainWire(I,o.q,o.yaw&255),-1,'decodes as not riding');}
  for(let k=0;k<3;k++){const q=P.riderBytes(P.riderSeatCode(k,5),{q:0,yaw:0});assert(q.q<=31,'speed byte <= 31');assert.equal(P.trainWire(I,q.q,q.yaw),P.riderSeatCode(k,5));}});
 console.log(failed?failed+' FAILED ['+MODE+']':'all passed ['+MODE+']');process.exit(failed?1:0);

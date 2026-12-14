@@ -1,7 +1,7 @@
 // Presence for the island (docs/multiplayer-design.md 4.4.1): what the local player is doing (Town flags -> Activity) and the
 // kid-facing words / icon friends see over the force field and in the party list. Pure: no three.js, no React.
 import { MARKET_STAND } from '../town/fishing/fishSpots';
-import { Activity, MAX_SPEED_MS, Mode, ROOM_ACTIVITIES, RoomCode, SEAT_SPEED_Q, WORLD_BOUNDS, riderBytes, riderRoofCode, riderSeatCode, riderStandCode, TRAIN_WIRE_TRAINS, Zone, reefArea, roomBody, roomOf, type Presence, type PoseBody } from '../../multiplayer/protocol';
+import { Activity, MAX_SPEED_MS, Mode, ROOM_ACTIVITIES, RoomCode, SEAT_SPEED_Q, WORLD_BOUNDS, riderBytes, riderRoofCode, riderSeatCode, riderStandCode, Zone, reefArea, roomBody, roomOf, type Presence, type PoseBody } from '../../multiplayer/protocol';
 
 /** The Town state that makes a player "busy". One object, reused: Town writes the fields, townActivity reads them (no allocation). */
 export interface TownFlags {
@@ -122,7 +122,7 @@ export function fillLocalBody(st: LocalPoseState, l: LocalPose, body: PoseBody):
     if (st.busy) { st.busy = false; if (Math.hypot(l.x - st.ax, l.z - st.az) > BACK_WARP_M) warp = true; }
     st.px = l.x; st.py = l.y; st.pz = l.z; st.pfacing = l.facing; st.pzone = l.zone; st.has = true;
     const seat = l.seat, tr = l.train;
-    if (tr) { x = tr.x; y = tr.y; z = tr.z; mode = Mode.Idle; if (tr.train >= TRAIN_WIRE_TRAINS) speedQ = 0; else { riderBytes(tr.roof ? riderRoofCode(tr.train, tr.u ?? 0, tr.face ?? 0) : tr.standing ? riderStandCode(tr.train, tr.u ?? 0, tr.sx ?? 0, tr.face ?? 0) : riderSeatCode(tr.train, tr.seat), riderOut); speedQ = riderOut.q; facing = riderOut.yaw * TAU / 256; } } // round4-Q9: the wire carries trains 0 … 2 (seat.ts); a rider of the switch-on 4th train is a plain Idle pose at its last platform (as an old client draws any rider). On the Island Line: the seat or the standing spot (seat.ts), at the last stop's pose
+    if (tr) { x = tr.x; y = tr.y; z = tr.z; mode = Mode.Idle; riderBytes(tr.train > 2 ? -1 : tr.roof ? riderRoofCode(tr.train, tr.u ?? 0, tr.face ?? 0) : tr.standing ? riderStandCode(tr.train, tr.u ?? 0, tr.sx ?? 0, tr.face ?? 0) : riderSeatCode(tr.train, tr.seat), riderOut); speedQ = riderOut.q; facing = riderOut.yaw * TAU / 256; } // round4-Q9: the wire carries trains 0 … 2 (seat.ts TRAIN_WIRE_TRAINS = 3, untouched; the literal keeps first-load JS flat, pinned by tests/stadium2-trains4.cjs); code -1 = speed byte 1 = a plain Idle pose at the last platform (as an old client draws any rider) for a rider of the switch-on 4th train. On the Island Line: the seat or the standing spot (seat.ts), at the last stop's pose
     else if (seat && l.zone === Zone.Main) { x = seat.x; y = seat.y; z = seat.z; facing = seat.yaw; mode = Mode.Idle; speedQ = SEAT_SPEED_Q; } // seated: the seat, still
     else if (mode === Mode.Idle && speedQ === SEAT_SPEED_Q) speedQ = 0; // a plain Idle never looks seated
   }
