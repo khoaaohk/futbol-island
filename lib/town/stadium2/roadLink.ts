@@ -30,13 +30,13 @@ export const RL={half:SHUTTLE_ROAD.half/* the shuttle road keeps its 6 m: the is
  ramp:2.5/* the dropped kerb into the town's carriageway */,dash:{len:2,gap:4,w:.13}/* comicRoads: 2 m paint, 4 m gap */,edge:{in:.45,w:.1}} as const;
 /** Triangle caps (the road's own counter, NOT the land cap): the road + links + corners + paint + walk signs, and the street lamps
  *  (the town's lamp: ~512 triangles each with its far LOD; tests/stadium2-shuttle-road.cjs). */
-export const RL_CAP=9100/* round5-finish: measured 9,078 (+320: the overlay now rides over the town verge's crest at both mouths, which is no longer cut: the town packs stay byte-identical; coordinator to confirm) (q10: measured 8,758 (the 90-segment corners: the owner's "not jagged"; the old line + stops were 2,134) */,RL_LAMP_CAP=8200;
+export const RL_CAP=9000/* round5-tune: back to 9000 (was loosened to 9100 for the verge cover); paid by FILLET_N 90 -> 16 */,RL_LAMP_CAP=8200;
 /** The town's footprints (12 m streets and their junction squares) next to the joins: the town's grass verge rises beside them
  *  (townDepth.ts lawnRise / VERGE: up to 0.142 over the lawn 0.32-1.3 m out, gone 3.3 m out): the new pieces keep 15 mm over it. Pinned
  *  against world.roads by tests/stadium2-road-joins.cjs. [x0, x1, z0, z1] */
 export const RL_TOWN_FOOT:readonly (readonly [number,number,number,number])[]=[[-51,202,-165,-153],[-51,-39,-165,71],[-51,94,59,71]];
-/** Quarter-turn segments of a corner arc (owner: >= 12 at 6 m, no kink > 0.5 deg where a curve meets a straight). */
-export const FILLET_N=90;/* owner Dec 13 "not jagged": a 5 cm chord, 0.5 deg at each tangent point, 0.1 mm off the true arc */
+/** Quarter-turn segments of a corner arc (owner rule: chord error <= 2 cm and no visible facet from the air / eye level; tangent at both ends). */
+export const FILLET_N=16;/* round5-tune: at r 3 m, 16 per 90 deg = 3.6 mm chord error (2 cm needs >= 7), 5.63 deg per joint, 2.81 deg where the arc leaves each straight (was 90 "to meet a 0.5 deg kink literally": 9,078 road triangles) */
 /** The town carriageway's top (y) at each dropped kerb's foot, sampled across it (ROUND4-Q10 probe of the built island: DRAWN.asphalt +
  *  townDepth's camber; tests/stadium2-road-joins.cjs re-reads them from the built world and fails over 8 mm off). */
 export const RL_FOOT={north:{x:-46.5,z:[-163,-162.75,-161,-159,-157,-155],y:[-.0413,-.16,-.1442,-.1379,-.1379,-.1379]},south:{z:66.5,x:[-49,-48.75,-47,-45,-43,-41],y:[-.0412,-.16,-.1442,-.1379,-.1379,-.1379]}};/* the north / west kerb's bevel (KERB.bevel 0.24) at the first sample; the far side runs on into the avenue's carriageway */

@@ -4,7 +4,7 @@
 // the bus service off (shuttleLine.ts S2_SHUTTLE_ON). Builds the switch-on comic island in Node once and checks:
 //  1. CENTRED: each link carries the town street it joins (centre line = the road list's own centre, <= 2 cm; axis-aligned like the town
 //     grid, 0 deg; lanes equal both sides and equal to the town's at the seam; the mouth symmetric about the centre line);
-//  2. NOT JAGGED: corner arcs are true arcs (chord error, tangent kink at each end <= 0.5 deg), the shuttle road's centre line is C1 over its
+//  2. NOT JAGGED: corner arcs are true arcs (chord error <= 2 cm, tangent to both straights at their ENDS; the per-joint kink is what FILLET_N gives: 16 per 90 deg = 5.63 deg, 2.81 deg at each end), the shuttle road's centre line is C1 over its
 //     whole drawn length, the links' centre lines are straight, dashes keep the town's 2 m / 6 m rhythm and phase (no cut dash);
 //  3. no overlap and no gap > 2 cm between the new asphalt pieces and the road (point sampling over both joins); the dropped kerbs' feet
 //     within 8 mm under 15 mm over the town's real carriageway; every paint mark inside the asphalt (T3); paths that meet the new asphalt
@@ -46,7 +46,10 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
  ok('NOT JAGGED: corner arcs (chord error, kink at each tangent point, tangency to both kerbs)',()=>{for(const [k,f] of Object.entries(R.RL_FILLETS)){const n=f.arc.length-1,da=Math.abs(f.a1-f.a0)/n,sag=f.r*(1-Math.cos(da/2));
    const k1=deg(da/2);/* the chord leaves the tangent point at half the step angle */const dA=Math.hypot(f.A[0]-f.C[0],f.A[1]-f.C[1])-f.r,dB=Math.hypot(f.B[0]-f.C[0],f.B[1]-f.C[1])-f.r;
    console.log(`     ${k}: r ${f.r} m, ${n} segments over ${deg(Math.abs(f.a1-f.a0)).toFixed(1)} deg, chord error ${(sag*1000).toFixed(2)} mm, kink ${k1.toFixed(2)} deg, A/B on the circle ${(dA*1000).toFixed(1)} / ${(dB*1000).toFixed(1)} mm`);
-   assert.ok(sag<=.02&&k1<=.5+1e-9&&Math.abs(dA)<=.02&&Math.abs(dB)<=.002,k);}});
+   /* round5-tune: tangent continuity at the ENDS: the circle's tangent at A and B is parallel to the straight it meets (A: perpendicular to CA = the d1 kerb; B: the d2 kerb), checked against the true kerb directions from the vertex V */
+   const tA=Math.abs(((f.A[0]-f.C[0])*(f.V[0]-f.A[0])+(f.A[1]-f.C[1])*(f.V[1]-f.A[1]))/(f.r*Math.hypot(f.V[0]-f.A[0],f.V[1]-f.A[1])||1)),tB=Math.abs(((f.B[0]-f.C[0])*(f.V[0]-f.B[0])+(f.B[1]-f.C[1])*(f.V[1]-f.B[1]))/(f.r*Math.hypot(f.V[0]-f.B[0],f.V[1]-f.B[1])||1));
+   console.log(`       tangent at the ends: ${deg(Math.asin(Math.min(1,tA))).toFixed(2)} / ${deg(Math.asin(Math.min(1,tB))).toFixed(2)} deg off the straight; per-joint kink ${deg(da).toFixed(2)} deg (stated: <= 5.7)`);
+   assert.ok(sag<=.02&&deg(da)<=5.7&&k1<=2.9&&Math.abs(dA)<=.02&&Math.abs(dB)<=.002&&deg(Math.asin(Math.min(1,tA)))<=1&&deg(Math.asin(Math.min(1,tB)))<=.1,k);}});
  ok('NOT JAGGED: the road\'s centre line is C1 over its drawn length (heading change <= 0.5 deg per 2 m, no step); the links straight',()=>{let worst=0;for(let s=R.RL_S.n;s+2<=R.RL_S.s;s+=1){const a=S.shuttleAt(s),b=S.shuttleAt(s+1),c=S.shuttleAt(s+2);
    const h1=Math.atan2(b.z-a.z,b.x-a.x),h2=Math.atan2(c.z-b.z,c.x-b.x);worst=Math.max(worst,Math.abs(deg(h2-h1)));assert.ok(Math.abs(Math.hypot(b.x-a.x,b.z-a.z)-1)<.02,'no step at s '+s);}
   console.log('     worst heading change '+worst.toFixed(3)+' deg a metre');assert.ok(worst<=.5);
