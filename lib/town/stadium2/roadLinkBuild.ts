@@ -42,6 +42,13 @@ export function rlTriangles(poly:readonly Pt[],h?:(x:number,z:number)=>number):[
  *  in its shadow batch they stretched the chunk to x -38 (bounding sphere 76.5 m > the area plan's GLOBAL_R 75), which moved it into the
  *  GLOBAL pack (the arrival bytes of every spawn). Flat asphalt / paint / a 16 cm skirt: no visible shadow lost; they still receive. */
 export const RL_NS=(x:number,z:number)=>z>=50&&x>-100;
+/** round5-finish (owner rule: the town's packs never change; the mouths are PAINTED OVER, never cut): a piece within RL_NEAR m of a town
+ *  footprint files its decal-free area as kind 'grass', which the town's own builders skip (world.ts: townDepth's `hard` list = the verge
+ *  and the dead arm's ground / blown sand, comicRoads' keepClear, grounding's `clear`); as 'paving' it cut the town's verge at both mouths,
+ *  turned the dead arms' lawn into "sand" (a new drift under the overlay) and changed packs t-1_-2 / t-1_0. Ground decals (groundDecalSites:
+ *  every kind) and beach finds still keep off it. Pieces further out stay 'paving'. */
+export const RL_NEAR=10;
+export function rlAreaKind(x0:number,x1:number,z0:number,z1:number){for(const [a,b,c,d] of RL_TOWN_FOOT){const dx=Math.max(a-x1,0,x0-b),dz=Math.max(c-z1,0,z0-d);if(Math.hypot(dx,dz)<RL_NEAR)return 'grass';}return 'paving';}
 export type RLStats={triangles:number;tris:Record<string,number>;lamps:{x:number;z:number;base:number;head:number;floor:number}[]};
 export function buildRoadLink(t:RLTools):RLStats{
  const st:RLStats={triangles:0,tris:{},lamps:[]},count=(k:string,n:number)=>{st.triangles+=n;st.tris[k]=(st.tris[k]??0)+n;};
@@ -63,7 +70,7 @@ export function buildRoadLink(t:RLTools):RLStats{
     if(dot>=0){sk.tri(A,B,Cc);sk.tri(A,Cc,D);}else{sk.tri(A,Cc,B);sk.tri(A,D,Cc);}n+=2;}}}
   count(pc.layer==='asphalt'?'linkAsphalt':'linkPave',n);
   {/* the paved footprint (no ground decal / tuft through it: merge-a's rule for the shuttle road) */const xs=pc.poly.map(p=>p[0]),zs=pc.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
-   t.surfaceAreas.push({kind:'paving',x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}
+   t.surfaceAreas.push({kind:rlAreaKind(x0,x1,z0,z1),x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}
  // ---- paint: every mark on its piece's surface + the paint lift (draped the same way) ----
  for(const mk of RL_MARKS){const cz=(mk.quad[0][1]+mk.quad[2][1])/2,o=t.soup(t.C.white,cz)/* round5: the paint keeps its own white batch (r 37 m, never global): no extra batch */,town=mk.quad.every(p=>p[0]>=RL.ease.x1-1e-6);let n=0;
   for(const [a,b,c] of rlTriangles(mk.quad,(x,z)=>Y(x,z,town))){up(o,[a[0],Y(a[0],a[1],town)+t.mark,a[1]],[b[0],Y(b[0],b[1],town)+t.mark,b[1]],[c[0],Y(c[0],c[1],town)+t.mark,c[1]]);n++;}count('linkPaint',n);}
