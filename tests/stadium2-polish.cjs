@@ -71,6 +71,30 @@ ok('polish2: interior roles pinned (floorDark / joint / deck), floor darker + co
    if(l>0&&ny/l>.7)chk(tone,Math.min(q[i+1],q[i+4],q[i+7])-B,'mesh '+(p.id||p.group));}}}
  console.log('     deck faces: '+n);assert.ok(n>=20,'the mid slab + aisle are deck');
  assert.equal(PAL.s2Face(C.slab,1,P.concourse.top,rim,false),W.deck);assert.equal(PAL.s2Face(C.paving,1,1,rim,false),null,'ground paving unchanged');assert.equal(PAL.s2Face(C.slab,1,rim,rim,false),C.roof,'the roof rule first');});
+// sign-centre (owner Dec 14 2026: "this mls sign needs to be more centered"): every name board sits on its side's centre line AND on the
+// pier rhythm symmetrically (the nearest piers outside its two ends mirror each other, both ends the same distance off them); the lock-up
+// (mark + "Stadium") has equal ink margins in the canvas.
+ok('sign-centre: the four name boards are centred on their side and symmetric on the piers',()=>{const M=m('lib/town/stadium2/mount.ts'),fac=L.s2Facade();
+ const along=(s,p)=>{const o=L.s2World(s,s.wall,0,0),t=L.s2World(s,s.wall,1,0);return (p.x-o.x)*(t.x-o.x)+(p.z-o.z)*(t.z-o.z);};
+ const boards=[{id:'east',c:fac.frame,half:fac.frame.w/2+.45},{id:'west',c:DR.s2WestBoardSign(),half:DR.WEST_BOARD.a},...M.s2NameBoards().map(b=>({id:b.side,c:b.sign,half:DR.WEST_BOARD.a}))];
+ assert.deepEqual(boards.map(b=>b.id).sort(),['east','north','south','west']);
+ for(const b of boards){const s=P.sides.find(q=>q.id===b.id),a=along(s,b.c),cuts=s.passages.map(p=>[p.a-p.half-1,p.a+p.half+1]);
+  assert.ok(Math.abs(a)<=.02,b.id+' board centre '+a.toFixed(3)+' m off the side centre');
+  const piers=DR.s2PierLine(s.span).filter(x=>Math.abs(Math.abs(x)-s.span)>1e-6&&!cuts.some(([c0,c1])=>x>c0&&x<c1)),lo=a-b.half,hi=a+b.half;
+  const pL=Math.max(...piers.filter(x=>x<=lo+DR.DRESS_RHYTHM.pierW/2)),pR=Math.min(...piers.filter(x=>x>=hi-DR.DRESS_RHYTHM.pierW/2));
+  assert.ok(Math.abs((lo-pL)-(pR-hi))<=.02,`${b.id}: ends ${(lo-pL).toFixed(2)} / ${(pR-hi).toFixed(2)} m off their piers`);
+  assert.ok(Math.abs(pL+pR-2*a)<=.02,`${b.id}: the piers round the board (${pL}, ${pR}) are not mirrored on its centre`);
+  const inner=piers.filter(x=>x>lo&&x<hi);assert.ok(inner.every(x=>inner.some(y=>Math.abs(x+y-2*a)<=.02)),b.id+': the piers behind the board are not mirrored');}});
+ok('sign-centre: the MLS GO lock-up has equal ink margins left / right and top / bottom (drawGateSign, 1040 px canvas)',()=>{
+ // Chrome's metrics for 'italic 900 73.3px system-ui' (sign-centre measure.cjs, Dec 14): advance 300.73, ink 1.34 .. 299.22, ascent 56.39, descent 0.96
+ const F=m('lib/stadium/dripfc.ts'),W=1040,H=176,band={width:1284,height:176},calls=[];let font='';
+ const ctx={set font(v){font=v;},get font(){return font;},fillStyle:'',textAlign:'',textBaseline:'',fillRect(){},drawImage(...a){calls.push(['img',...a]);},fillText(t,x,y){calls.push(['text',t,x,y]);},
+  measureText(t){const fs=+/(\d+(\.\d+)?)px/.exec(font)[1],k=fs/73.3333;return t==='Stadium'?{width:300.73*k,inkL:1.34*k,inkR:299.22*k,asc:56.39*k,desc:.96*k}:{width:fs*3};}};
+ F.drawGateSign(ctx,W,H,band,'#000');const img=calls.find(c=>c[0]==='img'),txt=calls.find(c=>c[0]==='text'&&c[1]==='Stadium'),tm=ctx.measureText('Stadium');
+ const PAD=1/* the band cell's alpha: ink 1 .. 319 of 321 x 1 .. 174 of 176 (sign-centre alpha.cjs) */,[,,,,,,ix,iy,iw,ih]=img,sx=iw/F.MLS_GO_BAND.cellW,sy=ih/F.MLS_GO_BAND.cellH;
+ const left=ix+PAD*sx,right=W-(txt[2]+tm.inkR),top=Math.min(iy+PAD*sy,txt[3]-tm.asc),bottom=H-Math.max(iy+ih-PAD*sy,txt[3]+tm.desc);
+ console.log(`     lock-up margins L ${left.toFixed(2)} R ${right.toFixed(2)} T ${top.toFixed(2)} B ${bottom.toFixed(2)} px`);
+ assert.ok(Math.abs(left-right)<=1,'left / right '+left+' / '+right);assert.ok(Math.abs(top-bottom)<=1.5,'top / bottom '+top+' / '+bottom);});
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')).cost;for(const [id,[d,t]] of Object.entries(BUDGET))ok(`budget ${id}: draws <= ${d}, triangles <= ${t}`,()=>{const c=r[id];assert.ok(c,'no row');
   assert.ok(c.draws<=d+2,'draws '+c.draws);assert.ok(c.tris<=t*1.02,'tris '+c.tris);/* +2 draws / +2 %: the run-to-run noise of a live match */});}
 console.log(failed?`\n${failed} FAILED`:'\nstadium2-polish: all ok');process.exit(failed?1:0);

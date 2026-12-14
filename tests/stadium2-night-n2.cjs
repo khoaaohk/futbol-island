@@ -31,9 +31,9 @@ ok('windows: warm clusters on all four sides + the four corners, quad count with
  for(const q of w){assert.equal(q.flag,E.GLOW_WARM_FLAG);assert.equal(q.glow,S2N.window.lit);}
  for(const id of ['east','west','north','south'])assert.ok(plan.some(r=>r.side===id),'no lit windows on the '+id+' side');
  assert.equal(w.length-plan.length,4*E.CORNER_WINDOWS.length,'corner windows');
- const inset=R.pierW/2+.35;for(const r of plan){const s=P.sides.find(x=>x.id===r.side),k0=(r.a0-inset+s.span)/R.bay,k1=(r.a1+inset+s.span)/R.bay;
-  assert.ok(Math.abs(k0-Math.round(k0))<1e-6&&Math.abs(k1-Math.round(k1))<1e-6,'off the pier rhythm '+JSON.stringify(r));assert.equal(Math.round(k1-k0),r.bays);}
- const share={};for(const s of P.sides){const n=Math.floor(2*s.span/R.bay+1e-6);for(const row of (s.id==='east'?[1]:[0,1])){const lit=plan.filter(r=>r.side===s.id&&r.row===row).reduce((a,r)=>a+r.bays,0);share[s.id+(row?'-top':'-low')]=lit/n;}}
+ const inset=R.pierW/2+.35;for(const r of plan){const s=P.sides.find(x=>x.id===r.side),line=D.s2PierLine(s.span)/* sign-centre: the centred pier line */,k0=line.findIndex(a=>Math.abs(a-(r.a0-inset))<1e-6),k1=line.findIndex(a=>Math.abs(a-(r.a1+inset))<1e-6);
+  assert.ok(k0>=0&&k1>=0,'off the pier rhythm '+JSON.stringify(r));assert.equal(k1-k0,r.bays);}
+ const share={};for(const s of P.sides){const n=D.s2PierLine(s.span).length-1;for(const row of (s.id==='east'?[1]:[0,1])){const lit=plan.filter(r=>r.side===s.id&&r.row===row).reduce((a,r)=>a+r.bays,0);share[s.id+(row?'-top':'-low')]=lit/n;}}
  console.log('     lit share per row: '+Object.entries(share).map(([k,v])=>k+' '+Math.round(v*100)+' %').join(', '));
  for(const [k,v] of Object.entries(share))if(k.endsWith('top'))assert.ok(v>=.4&&v<=.6,k+' '+v);else assert.ok(v>=.25&&v<=.45,k+' '+v);});
 

@@ -19,7 +19,7 @@
 // per frame (the night share is the shared uniform the island already writes). Pure geometry below; three.js only in buildEntrances.
 import {s2Params,s2Gates,s2Stores,sideById,sideDepths,s2Corners,cornerAxis,cornerDU,cornerXZ,cornerTunnel,s2PassageMouths,deckFrame,s2World,cornerWallU,s2Facade,type S2Gate} from './layout';
 import {s2RoleHex,s2Light,type S2Role,type S2WalkRole} from './palette';
-import {DRESS_RHYTHM} from './dress';
+import {DRESS_RHYTHM,s2PierLine} from './dress';
 import {concoursePlan,RING_LANE} from './concourseData';
 import {S2N,S2N_OWN,S2N_WARM,r2} from './night';
 import {LAND_Y,LAND_C,WALK_JOINT} from './landscape';
@@ -236,7 +236,7 @@ function spill(quad:QuadFn,id:string,F:Frame,S:{w:number;len:number;h0:number;h1
  *  the panes between = S2N.window.dim warm via the glass's own mark (dress.ts / corners.ts). Neighbouring lit panes are ONE quad (the pier
  *  between them stands 0.35 m proud over it and hides the join): fewer triangles than one per pane. */
 export function windowPlan(){const P=s2Params(),R=DRESS_RHYTHM,WP=S2N.windowPattern,rows=S2N.window.rows,out:{side:string;row:number;a0:number;a1:number;bays:number}[]=[];
- for(const s of P.sides){const piers:number[]=[];for(let a=-s.span;a<=s.span+1e-6;a+=R.bay)piers.push(a);const n=piers.length-1;
+ for(const s of P.sides){const piers=s2PierLine(s.span)/* sign-centre */;const n=piers.length-1;
   const mids=Array.from({length:n},(_,i)=>(piers[i]+piers[i+1])/2),pos=mids.map((m,i)=>[m,i] as const).filter(([m])=>m>=0).map(([,i])=>i),neg=mids.map((m,i)=>[m,i] as const).filter(([m])=>m<0).map(([,i])=>i).reverse();
   const idx=new Array<number>(n);pos.forEach((i,k)=>idx[i]=k);neg.forEach((i,k)=>idx[i]=k);
   for(let r=0;r<rows.length;r++){if(s.id==='east'&&r===0)continue;const pat=r?WP.top:WP.low;let run:number[]=[];
