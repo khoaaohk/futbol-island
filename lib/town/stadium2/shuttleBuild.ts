@@ -171,9 +171,10 @@ function build(t:ShuttleTools):ShuttleStats{
     skirts down the exposed edges (the lawn is drawn 0.11 under the ground line); the town's dash rhythm (2 m paint every 6 m, whole dashes,
     none within 6 m of a corner) */
    const PV=R.half+RL.roadPave,inside=off((s0+s1)/2,0,(y0+y1)/2);
-   if(!plaza){soup(RL_PAVE,z).quad(off(s0,R.half,y0),off(s1,R.half,y1),off(s1,PV,y1),off(s0,PV,y0),under);
-    {const c=[off(s0,R.half,0),off(s0,PV,0),off(s1,R.half,0),off(s1,PV,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]);t.surfaceAreas.push({kind:PAVING,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}
-    for(const v of [-R.half,PV]){const a=off(s0,v,y0),b=off(s1,v,y1),c=off(s1,v,-.16),d=off(s0,v,-.16);soup('#a8a091',z).quad(a,b,c,d,inside);}}
+   if(!plaza){/* round5-traffic "Paths and pavements": the town's 2 m on BOTH sides (RL.roadPave), the west one new (the lamps stand on it) */
+    for(const [va,vb] of [[R.half,PV],[-PV,-R.half]] as const){soup(RL_PAVE,z).quad(off(s0,va,y0),off(s1,va,y1),off(s1,vb,y1),off(s0,vb,y0),under);
+    {const c=[off(s0,va,0),off(s0,vb,0),off(s1,va,0),off(s1,vb,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]);t.surfaceAreas.push({kind:PAVING,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}}
+    for(const v of [-PV,PV]){const a=off(s0,v,y0),b=off(s1,v,y1),c=off(s1,v,-.16),d=off(s0,v,-.16);soup('#a8a091',z).quad(a,b,c,d,inside);}}
    for(let c=Math.ceil((s0-1)/6)*6;c-1<s1;c+=6){if(c<RL_S.n+6||c>RL_S.s-6||(c+1>SHUTTLE_XING.s0&&c-1<SHUTTLE_XING.s1))continue;const da=Math.max(s0,c-1),db=Math.min(s1,c+1);if(db-da<.05)continue;
     paintRow(-RL.dash.w/2,RL.dash.w/2,(da-s0)/(s1-s0||1),(db-s0)/(s1-s0||1));}}
   else if(!inXing(sm))for(let d=Math.ceil(s0/DASH)*DASH;d<s1;d+=DASH){const da=d,db=Math.min(s1,d+DASH/2);if(db-da<.2)continue;const ya=top(lift(da)),yb=top(lift(db));
@@ -245,7 +246,7 @@ function build(t:ShuttleTools):ShuttleStats{
   const q=off(sm-4.3,E.back,0);sign(q[0],q[2],-tz,tx,[st.name.toUpperCase()],z);}
  // ---- the interchange links to the Island Line (stadium-shuttle2; the main-line stops themselves are the "rail-stops" job): a paved
  // strip from each end stop toward where its main-line platform will stand, and a "STADIUM SHUTTLE" sign there facing the train ----
- for(const [li,L0] of SHUTTLE_LINKS.entries()){/* ROUND4-Q10 off: each link starts on the new pavement at the road's corner (north z -165, south z 79) */const L=ON?L0:{...L0,from:[L0.from[0],li?79:-165] as const},dx=L.to[0]-L.from[0],dz=L.to[1]-L.from[1],len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=uz,nz=-ux,hw=L.width/2,n=Math.ceil(len/4),o=soup(C.platform,L.to[1]);
+ for(const [li,L0] of SHUTTLE_LINKS.entries()){if(!ON){/* round5-traffic (owner: "two parallel routes to the rail halt", "a leftover of the removed bus stop"): no paved halt link with the bus service off: the park footpath from each link's zebra is the one route; the WALK sign stays */sign(L0.sign[0],L0.sign[1],L0.face[0],L0.face[1],['STADIUM',li?'< WALK':'WALK ^'],L0.to[1]);continue;}/* ROUND4-Q10 off: each link starts on the new pavement at the road's corner (north z -165, south z 79) */const L=ON?L0:{...L0,from:[L0.from[0],li?79:-165] as const},dx=L.to[0]-L.from[0],dz=L.to[1]-L.from[1],len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=uz,nz=-ux,hw=L.width/2,n=Math.ceil(len/4),o=soup(C.platform,L.to[1]);
   for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,P2=(t2:number,v:number)=>{/* ROUND4-Q10 off: the slanted south link's start edge slides along the link onto the pavement's edge z 79 */if(!ON&&li&&t2===0){const bx=L.from[0]+nx*v,bzz=L.from[1]+nz*v,k=(79-bzz)/uz;return [bx+ux*k,g(bx+ux*k,79)+.03,79];}const x=L.from[0]+ux*t2+nx*v,zz=L.from[1]+uz*t2+nz*v;return [x,g(x,zz)+.03,zz];};o.quad(P2(a,-hw),P2(b,-hw),P2(b,hw),P2(a,hw),[L.from[0],-50,L.from[1]]);}
   /* merge-a: one rect per 4 m piece (the paved footprint: no decal / tuft on it; a diagonal link's one bounding box cleared 10 x 34 m of lawn) */
   for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,ax=L.from[0]+ux*a,az=L.from[1]+uz*a,bx=L.from[0]+ux*b,bz=L.from[1]+uz*b;t.surfaceAreas.push({kind:PAVING,x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+Math.abs(nx)*L.width,d:Math.abs(bz-az)+Math.abs(nz)*L.width});}

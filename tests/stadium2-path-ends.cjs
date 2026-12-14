@@ -25,7 +25,7 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
  await ok('2. trail / link ends on paving: gate trails on the walk, the pond-stair trail on the south landing, shuttle + rail links, the stair top on the West Gate apron',()=>{
   const bad=[];for(const [id,c] of Object.entries(S2.S2_GATE_TRAILS))if(!PW.onS2Walk(c[0][0],c[0][1]))bad.push('gate trail '+id);
   const pond=WP.PARK_TRAILS.find(t=>t.id==='pond-stair-top');if(!pond)bad.push('no pond-stair-top trail');else{const [x,z]=pond.curve[0];if(!LS.onS2SouthLanding(x,z))bad.push('pond-stair trail start '+x+','+z);}
-  for(const l of SL.SHUTTLE_LINKS)for(const p of [l.from,l.to])if(!paved(p[0],p[1]))bad.push('shuttle link end '+p);
+  if(SL.S2_SHUTTLE_ON/* round5-traffic: no paved halt links with the bus service off */)for(const l of SL.SHUTTLE_LINKS)for(const p of [l.from,l.to])if(!paved(p[0],p[1]))bad.push('shuttle link end '+p);
   {const RL=L('lib/town/stadium2/railStops.ts').S2_RAIL_LINKS.filter(l=>l[0]<-74);/* the new land's rail links: each one's far end (the platform end is on its platform) */for(const [,,x,z] of RL)if(!paved(x,z))bad.push('rail link end '+x+','+z);}
   const top=S2.S2_GATE_WALK.path[2];if(!PW.onS2Walk(top[0]+.5,top[1]))bad.push('stair top off the apron');none(bad);});
  await ok('3. no path WEAR rect over mesh paving: the walk, its aprons, the gate walk, the shuttle road + links and the ramp register as paving',()=>{

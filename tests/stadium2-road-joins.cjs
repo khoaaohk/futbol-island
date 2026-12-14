@@ -35,7 +35,7 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
  ok('CENTRED north: the link carries the town street z '+(N&&N.z)+' (centre offset, half widths, pavements; axis-aligned)',()=>{assert.ok(N,'town street on z -159');const b=bb(piece('n-link'));
   const c=(b.z0+b.z1)/2;console.log(`     centre z ${c} vs town ${N.z} (offset ${(Math.abs(c-N.z)*100).toFixed(1)} cm); lanes ${(N.z-b.z0).toFixed(3)} / ${(b.z1-N.z).toFixed(3)} m vs town ${N.carriageway/2}; angle 0 deg (axis-aligned)`);
   assert.ok(Math.abs(c-N.z)<=.02);assert.ok(Math.abs((N.z-b.z0)-N.carriageway/2)<=.02&&Math.abs((b.z1-N.z)-N.carriageway/2)<=.02);
-  const pn=bb(piece('n-pave-n2')),ps=bb(piece('n-pave-s'));assert.ok(Math.abs(pn.z1-pn.z0-(N.d-N.carriageway)/2)<.01&&Math.abs(ps.z1-ps.z0-(N.d-N.carriageway)/2)<.01,'pavements = the town\'s');
+  const pn=bb(piece('n-pave-n')),ps=bb(piece('n-pave-s'));assert.ok(Math.abs(pn.z1-pn.z0-(N.d-N.carriageway)/2)<.01&&Math.abs(ps.z1-ps.z0-(N.d-N.carriageway)/2)<.01,'pavements = the town\'s');
   const j=world.roadJunctions.find(j=>Math.abs(j.x-A.x)<.5&&Math.abs(j.z-N.z)<.5);assert.ok(j,'the town junction');assert.ok(Math.abs(b.z0-(j.z-4))<.01&&Math.abs(b.z1-(j.z+4))<.01,'the mouth = the junction\'s kerb lines (symmetric)');});
  ok('CENTRED south: the stub carries the avenue x '+(A&&A.x)+' (centre, lanes, pavement; the T at (-45,65))',()=>{assert.ok(A);const b=bb(piece('s-stub')),c=(b.x0+b.x1)/2;
   console.log(`     stub centre x ${c} vs avenue ${A.x} (offset ${(Math.abs(c-A.x)*100).toFixed(1)} cm); lanes ${(A.x-b.x0).toFixed(3)} / ${(b.x1-A.x).toFixed(3)} vs ${A.carriageway/2}; avenue end z ${A.z+A.d/2}`);
@@ -89,7 +89,11 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
   assert.deepEqual(bad.slice(0,6),[]);});
  ok('T5: nothing standing in either mouth or on the new asphalt / pavement (colliders, all kinds but the buildings\' walls the south link runs along)',()=>{const bad=[];
   const mine=new Set((st&&st.boxes||[]).filter(b=>b.kind==='lamp').map(b=>b.x.toFixed(2)+','+b.z.toFixed(2)));
-  for(const o of obstacles){if(o.w>8&&o.d>8)continue;/* a building: its wall faces the kerb (checked below) */for(const [dx,dz] of [[0,0],[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]]){const x=o.x+dx*o.w,z=o.z+dz*o.d;
+  /* round5-traffic "Paths and pavements": the street lamps stand ON the pavement line (owner: lamps "in line along a pavement", not on the
+     grass), RL_LAMP_KERB in from the kerb; the pond walk's notice board (westPark, first-load: not moved) stands in the south outer corner's
+     square, 1.15 m clear on its east side for the walk round the corner */
+  const allowed=o=>mine.has(o.x.toFixed(2)+','+o.z.toFixed(2))||(Math.abs(o.x+106.6)<.01&&Math.abs(o.z-78)<.01);
+  for(const o of obstacles){if(o.w>8&&o.d>8)continue;if(allowed(o))continue;/* a building: its wall faces the kerb (checked below) */for(const [dx,dz] of [[0,0],[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]]){const x=o.x+dx*o.w,z=o.z+dz*o.d;
     if(newAsphalt(x,z)||pave.some(p=>inPoly(p.poly,x,z))||P.filter(p=>p.y).some(p=>inPoly(p.poly,x,z))){bad.push(`(${o.x.toFixed(2)},${o.z.toFixed(2)}) ${o.w.toFixed(2)}x${o.d.toFixed(2)}${mine.has(o.x.toFixed(2)+','+o.z.toFixed(2))?' lamp':''}`);break;}}}
   for(const o of obstacles.filter(o=>o.w>8&&o.d>8))for(let x=o.x-o.w/2+.05;x<o.x+o.w/2;x+=.5)for(let z=o.z-o.d/2+.05;z<o.z+o.d/2;z+=.5)if(newAsphalt(x,z)){bad.push('building ('+o.x+','+o.z+') over the asphalt at '+x.toFixed(1)+','+z.toFixed(1));break;}
   assert.deepEqual(bad.slice(0,8),[]);});
@@ -112,7 +116,7 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
    if(d.length>1&&k!=='link-north')assert.ok(Math.max(...d)-Math.min(...d)<.8,k+' spacing '+d);
    if(k==='link-north')assert.ok(Math.max(...ls.map(l=>l.x))-Math.min(...ls.map(l=>l.x))>0&&new Set(ls.slice(1).map((l,i)=>Math.abs(l.x-ls[i].x).toFixed(2))).size===1,'link-north even along x');}
   console.log('     '+rows.join('; ')+' ('+lamps.length+' lamps)');
-  for(const l of lamps){assert.ok(!newAsphalt(l.x,l.z)&&!pave.some(p=>inPoly(p.poly,l.x,l.z))&&!townAsphalt(l.x,l.z),'lamp on the road '+l.x+','+l.z);
+  for(const l of lamps){assert.ok(!newAsphalt(l.x,l.z)&&!townAsphalt(l.x,l.z)&&(pave.some(p=>inPoly(p.poly,l.x,l.z))||(h=>!!h&&h.d>RL.half+.3&&h.d<RL.half+RL.roadPave)(S.shuttleNearest(l.x,l.z,RL.half+RL.roadPave+1))/* the road's own pavements (shuttleBuild) */)||l.stretch==='zebra','lamp not on the pavement line (or on the road) '+l.x+','+l.z);/* round5-traffic: on the pavement, not the grass */
    assert.ok(!R.RL_MARKS.some(m=>m.kind==='zebra'&&inPoly(m.quad,l.x,l.z)),'on a zebra');for(const [jx,jz] of [[-45,-159],[-45,65]])assert.ok(Math.hypot(l.x-jx,l.z-jz)>8,'in a junction mouth '+l.x+','+l.z);
    assert.ok(Math.abs(l.z+53.5)>6.2||l.x>-108?true:Math.abs(l.z+53.5)>6.2,'in the entrance walk');}
   assert.equal(st.link.lamps.length,lamps.length,'one built lamp each');for(const b of st.link.lamps){let top=-Infinity;for(const [dx,dz] of [[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]])top=Math.max(top,E.groundLift(b.x+dx,b.z+dz));assert.ok(b.floor>=top+.04+.024,'pool under the paint at '+b.x);assert.ok(b.head>b.base+3,'a head');}
