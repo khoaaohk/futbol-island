@@ -230,12 +230,25 @@ export const S2_WEST_TRAIL={curve:[[-275,-30],[-310,-30],[-350,S2_STAIR_Z],[-383
 /** polish2-P3: a gate trail is drawn from this far along its curve (its start lies 1.5 m inside the apron's outer edge; trail half width 2.25:
  *  1.5 + 2.25 - 0.3). */
 export const GATE_TRAIL_DRAW=3.45;
+/** ROUND4-Q7 (owner Dec 13: "fix this path so it goes to the train brown part and to the beach. make it feel seamless"): the Gate B trail
+ *  (S2_GATE_TRAILS.southWest) ended in the lawn at (-261,119), 43 m short of the Island Line's 'park-south-west-trail' crossing deck
+ *  (S2_CROSSINGS, track s 919.3 at -299.87,138.33), whose beach side was grass. Its route now CONTINUES (the same ribbon: one trail, one
+ *  wear / verge / beach fade, no join): `curve` leaves the old end on its own tangent (C1) and turns gently (max 4.7 deg per 1.2 m) onto
+ *  the crossing's own path line (`dir`: the line's left normal + skew 0.4 x its tangent, so the deck's posts stand beside it and the
+ *  deck's 5.4 m spans its 4.85 m footprint), then runs STRAIGHT over the deck and `beach` m past the track's centre (sand from 6 m),
+ *  where the trail's beach end fades into the sand (westPark.ts TRAIL_BEACH). Pinned by tests/stadium2-path-ends.cjs (T4). */
+export const S2_SW_TAIL={curve:[[-261,119],[-272.51,126.97],[-288.42,114.98],[-297.23,132.94]] as const,deck:[-299.87,138.325] as const,dir:[.44043,-.89779] as const,beach:16} as const;
+function s2SwTail<P extends readonly number[]>(pts:P[]):P[]{const T=S2_SW_TAIL,[A,B,C,D]=T.curve,e=pts[pts.length-1];if(!e||Math.hypot(e[0]-A[0],e[1]-A[1])>.01)return pts;
+ const mk=(x:number,z:number)=>{const p=[...e] as unknown as number[];p[0]=x;p[1]=z;return p as unknown as P;},out=[...pts],n=35;
+ for(let i=1;i<=n;i++){const t=i/n,u=1-t;out.push(mk(u*u*u*A[0]+3*u*u*t*B[0]+3*u*t*t*C[0]+t*t*t*D[0],u*u*u*A[1]+3*u*u*t*B[1]+3*u*t*t*C[1]+t*t*t*D[1]));}
+ const L0=Math.hypot(D[0]-T.deck[0],D[1]-T.deck[1]),m=Math.ceil((L0+T.beach)/1.2);for(let i=1;i<=m;i++){const v=L0-(L0+T.beach)*i/m;out.push(mk(T.deck[0]+T.dir[0]*v,T.deck[1]+T.dir[1]*v));}
+ return out;}
 export function s2TrailCut<P extends readonly number[]>(pts:P[]):P[]{const S=S2_STADIUM;/* polish2-P3 (audit A6: Gate B's trail ended in a blob ~4 m short of the walk): the two gate trails start
  inside their apron, outside the wall (S2_GATE_TRAILS, pinned by tests/stadium2-paths.cjs): never cut (the box below is the bowl's
  bounding box, which takes the faceted corners' aprons with it) */if(pts.length&&Object.values(S2_GATE_TRAILS).some(c=>Math.hypot(pts[0][0]-c[0][0],pts[0][1]-c[0][1])<.01)){
   /* ...drawn from GATE_TRAIL_DRAW m along (its round cap's edge 0.3 m inside the apron's kerb line: the gravel meets the paving's edge, it
      does not lie on top of the paving: the trail ribbon is drawn over the walk's level) */
-  let acc=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(acc+l>=GATE_TRAIL_DRAW){const f=(GATE_TRAIL_DRAW-acc)/(l||1),p=[...a] as unknown as P;(p as unknown as number[])[0]=a[0]+(b[0]-a[0])*f;(p as unknown as number[])[1]=a[1]+(b[1]-a[1])*f;return [p,...pts.slice(i)];}acc+=l;}
+  pts=s2SwTail(pts);let acc=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(acc+l>=GATE_TRAIL_DRAW){const f=(GATE_TRAIL_DRAW-acc)/(l||1),p=[...a] as unknown as P;(p as unknown as number[])[0]=a[0]+(b[0]-a[0])*f;(p as unknown as number[])[1]=a[1]+(b[1]-a[1])*f;return [p,...pts.slice(i)];}acc+=l;}
   return pts;}return pts.filter(p=>!(Math.abs(p[0]-S.x)<S.bowlW/2+2&&Math.abs(p[1]-S.z)<S.bowlL/2+2));}
 /** shoreline.ts: the west extension's headland replaces the four old west anchors (the first 19 stay). */
 export function s2Coast(a:number[][]):number[][]{return [...a.slice(0,19),...S2_COAST_WEST.map(p=>[p[0],p[1]])];}
