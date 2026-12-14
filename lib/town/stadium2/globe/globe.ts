@@ -23,10 +23,13 @@ import {LAND,WATER} from './landMask';
 import {globePanel} from './globePanelState';
 import {linkedTexturedMaterial,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
+import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from '../outline';
 import {STADIUM_NIGHT} from '../../stadiumNight';
 import {COMIC_DUSK} from '../../../graphics/machineNightGlow';
 
 export const GLOBE_FOCUS_KEY='s2globe';
+/** round4-Q8: a kiosk's outline target (outline.ts): its body (landscapeBuild.ts: 1.8 x 2.9 x 0.5 on the ground, turned yaw) + the screen proud of it */
+export const globeKioskTarget=(k:{x:number;z:number;yaw:number},i:number,y:number):OutlineTarget=>({id:'globe-kiosk#'+i,x:k.x,y,z:k.z,rotY:k.yaw,parts:[boxSpan(-.9,.9,0,2.9,-.25,.3)]});
 /** draw ranges (m from the camera): everything / the sphere alone (a far stand-in) / nothing */
 export const GLOBE_RANGE={near:150,far:520,reach:3.4,turnS:75,rimTurnS:260,/** one stats request per session: refreshed at most this often (ms) */refreshMs:600_000} as const;
 /** polish2-P3: the floating sphere's gentle bob (m up / down, period s) */
@@ -193,6 +196,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   step++;if(step<=4)raf=requestAnimationFrame(tick);void t0;};
  raf=requestAnimationFrame(tick);
  const camPos=new T.Vector3(),anchor=new T.Vector3(),toC=new T.Vector3();
+ const kioskTargets=G.kiosks.map((k,i)=>globeKioskTarget(k,i,G.y));let outlines:PlaceOutlines|null=null;/* round4-Q8: nothing built until a kiosk is first shown */
  return {
   stats,get ready(){return shown;},/** measurement only (the cost runs: with / without): hide every globe draw */hide(h:boolean){forceHide=h;},get near(){return near?.stat??null;},place:G,
   update(c:StoreFrontsUpdate):{key:string;distance:number}|null{if(gone)return null;cam=c.camera;
@@ -215,8 +219,11 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      if(data&&painted!==data){painted=data;paintTickers();paintCards();map!.needsUpdate=true;}if(data&&built!==data){built=data;const old=glow!.geometry;glow!.geometry=glowGeo(data);old.dispose();
       stats.tris=[sphere!,glow!,rim!,screens!,...(water?[water]:[])].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);}}
     stats.draws=on?1+(glow!.visible?1:0)+(rim!.visible?(water?3:2):0):0;}
+   /* round4-Q8: the island's outline on the kiosk in reach (gold) / pointed at on desktop (white) */
+   {const live=shown&&c.onFoot&&c.canEnter&&!globePanel.get();if(!outlines&&live)outlines=createPlaceOutlines(scene,renderer.domElement,kioskTargets);
+    outlines?.update({near:near?kioskTargets[G.kiosks.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live});}
    return near?{key:GLOBE_FOCUS_KEY,distance:best}:null;},
-  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
+  dispose(){gone=true;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
    for(const m of [sphere,glow,rim,screens,water])m?.geometry.dispose();/* the pond's material is the island's: never disposed here */sphereMat?.dispose();glowMat?.dispose();bandMat?.dispose();map?.dispose();
    if(goEl)goEl.hidden=true;globePanel.close();}};}
 

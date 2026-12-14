@@ -129,4 +129,16 @@ ok('Enter path 6: RoomLayer reads plugin doors live and resolves `s2shop:<store>
  const pl=read('lib/rooms/stadium2/shopPlugin.ts');assert.match(pl,/S2SHOP_ID='s2shop'/);assert.match(pl,/key:`\$\{S2SHOP_ID\}:\$\{store\}`/);
  for(const s of cat.stores)assert.ok(!s.id.includes(':'));
 });
+ok('round4-Q8 store sounds: every stadium shop room carries the Kit Shop room\'s audio (the same bed, click cues, lifecycle), only while active',()=>{
+ const pl=read('lib/rooms/stadium2/shopPlugin.ts'),ui=read('components/stadium2/ShopRoomUi.tsx'),kit=read('components/shop/ShopRoom.tsx');
+ assert.match(pl,/loadUi:\(\)=>import\('\.\.\/\.\.\/\.\.\/components\/stadium2\/ShopRoomUi'\)/,'one UI (lazy) for every stadium shop room');
+ assert.equal(rooms.length,2);for(const r of rooms)assert.ok(['club-shop','matchday-store'].includes(r.store),r.store);
+ // the audio fields the island's Kit Shop room has: the store bed, entry / wake input, duck under panels, hidden-tab rule, fade on leave, dispose, UI click cue
+ const FIELDS=[['bed',/createShopAmbience\(\)/],['wake',/unlockShopAudio\(\);ambience\.current\?\.input\(\)/],['duck',/ambience\.current\?\.duck\(covered\)/],['hidden tab',/a\.visibility\(\)/],
+  ['fade on leave',/ambience\.current\?\.fadeOut\(\.\d+\)/],['dispose',/a\.dispose\(\)/],['click cue',/onClickCapture=\{e=>\{[^}]*shopClickCue\(e\.target\)/],['tap wakes',/onPointerDownCapture=\{wake\} onKeyDownCapture=\{wake\}/]];
+ for(const [name,re] of FIELDS){assert.match(kit,re,'Kit Shop room: '+name);assert.match(ui,re,'stadium shop room: '+name);}
+ assert.match(ui,/useEffect\(\(\)=>\{if\(!active\)return;const a=createShopAmbience\(\);ambience\.current=a;[^\n]*a\.input\(\);/,'starts on entry (active), never at the hidden pre-mount');
+ assert.match(ui,/\},\[active\]\);/);assert.doesNotMatch(ui,/new (Audio|AudioContext)\(|\.mp3|\.ogg|\.m4a|fetch\(/,'no new audio file / context of its own');
+ assert.equal((ui.match(/createShopAmbience\(/g)||[]).length,1,'one loop at most');
+});
 if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nstadium2-shoprooms: all ok');
