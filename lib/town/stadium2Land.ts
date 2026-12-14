@@ -139,7 +139,11 @@ export const S2_SQUARE_WEST=-132.5;
 export function s2Plaza(p:{minX:number;maxX:number;minZ:number;maxZ:number}){const z=S2_STADIUM.z;Object.assign(p,{minX:S2_SQUARE_WEST,maxX:-74,minZ:z-22,maxZ:z+22});return {minX:-74,maxX:-50.7,minZ:z-11,maxZ:z+11};}
 /** The Stadium Shuttle's corridor (track on x -106, RAIL-STUDY-DEC11.md): no props, trees, lamps or paving features. */
 export const S2_SHUTTLE_CORRIDOR={minX:-114,maxX:-92,minZ:-195,maxZ:85} as const;
-export const inShuttleCorridor=(x:number,z:number,m=0)=>{const C=S2_SHUTTLE_CORRIDOR;return x>C.minX-m&&x<C.maxX+m&&z>C.minZ-m&&z<C.maxZ+m;};
+/** round5 (Q7's open item: the south-west crossing at night was +5 draws, cap +4): the trail tail's level-crossing mouth (S2_TRAIL_TAILS
+ *  'south-west' deck, 4.2 m round its centre) is kept clear like the corridor, so stadiumLights.ts (first-load, unchanged) drops the trail
+ *  lamp that stood beside the barrier posts; the tail's other new lamp (-282.7, 118.7, by the curve) stays. */
+const S2_XING_CLEAR=4;
+export const inShuttleCorridor=(x:number,z:number,m=0)=>{const C=S2_SHUTTLE_CORRIDOR;return x>C.minX-m&&x<C.maxX+m&&z>C.minZ-m&&z<C.maxZ+m||Math.hypot(x-S2_TRAIL_TAILS[0].deck[0],z-S2_TRAIL_TAILS[0].deck[1])<S2_XING_CLEAR+m;};
 /** stadium-plaza: the flag poles' x, out of the shuttle corridor, inside the shorter plaza. */
 export const S2_FLAG_X:readonly number[]=[-128,-120,-88,-80];
 type ParkTrail={id:string;curve:readonly (readonly [number,number])[];from:string;to:string};

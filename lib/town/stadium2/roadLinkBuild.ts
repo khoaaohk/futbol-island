@@ -13,7 +13,7 @@ import type {Obstacle} from '../simulation';
 import type {PropTagger} from '../../graphics/propReactions';
 
 type Put=(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
-export type RLTools={soup:(c:string,z:number)=>{tri(a:number[],b:number[],c:number[]):void};g:(x:number,z:number)=>number;put:Put;prop:PropTagger;
+export type RLTools={soup:(c:string,z:number,ns?:boolean)=>{tri(a:number[],b:number[],c:number[]):void};g:(x:number,z:number)=>number;put:Put;prop:PropTagger;
  collide:(o:Obstacle,kind:string)=>void;surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[];C:{asphalt:string;white:string;pave:string;skirt:string};roadY:number;mark:number};
 /** Draping: a triangle edge is split while the ground under its middle is more than RL_DRAPE.err off the straight edge (a long flat
  *  triangle would cut through a hump or hang over a dip) or it is longer than `max`; never below `min`. Flat town ground stays coarse. */
@@ -38,6 +38,10 @@ export function rlTriangles(poly:readonly Pt[],h?:(x:number,z:number)=>number):[
   if(d>14||!(bad(a,b,ab)||bad(b,c,bc)||bad(c,a,ca))){out.push([a,b,c]);return;}
   if(m===ab){const k=mid(a,b);split(a,k,c,d+1);split(k,b,c,d+1);}else if(m===bc){const k=mid(b,c);split(a,b,k,d+1);split(a,k,c,d+1);}else{const k=mid(c,a);split(a,b,k,d+1);split(k,b,c,d+1);}};
  for(const [i,j,k] of idx)split(poly[i],poly[j],poly[k]);return out;}
+/** round5: the south link + stub (the line's cell -3:1, east of the road's corner) cast no shadow, so they join that cell's NO-shadow batch:
+ *  in its shadow batch they stretched the chunk to x -38 (bounding sphere 76.5 m > the area plan's GLOBAL_R 75), which moved it into the
+ *  GLOBAL pack (the arrival bytes of every spawn). Flat asphalt / paint / a 16 cm skirt: no visible shadow lost; they still receive. */
+export const RL_NS=(x:number,z:number)=>z>=50&&x>-100;
 export type RLStats={triangles:number;tris:Record<string,number>;lamps:{x:number;z:number;base:number;head:number;floor:number}[]};
 export function buildRoadLink(t:RLTools):RLStats{
  const st:RLStats={triangles:0,tris:{},lamps:[]},count=(k:string,n:number)=>{st.triangles+=n;st.tris[k]=(st.tris[k]??0)+n;};
@@ -45,12 +49,12 @@ export function buildRoadLink(t:RLTools):RLStats{
  /** an up-facing triangle (x, y, z) */
  const up=(o:{tri(a:number[],b:number[],c:number[]):void},a:number[],b:number[],c:number[])=>{const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);if(ny>=0)o.tri(a,b,c);else o.tri(a,c,b);};
  // ---- the pieces (asphalt / pavement), draped; ramps with their own heights; skirts down the exposed edges ----
- for(const pc of RL_PIECES){const col=pc.layer==='asphalt'?t.C.asphalt:t.C.pave,cz=pc.poly.reduce((s,p)=>s+p[1],0)/pc.poly.length,o=t.soup(col,cz);let n=0;
+ for(const pc of RL_PIECES){const col=pc.layer==='asphalt'?t.C.asphalt:t.C.pave,cz=pc.poly.reduce((s,p)=>s+p[1],0)/pc.poly.length,ns=RL_NS(pc.poly.reduce((s,p)=>s+p[0],0)/pc.poly.length,cz),o=t.soup(col,cz,ns&&pc.layer==='asphalt'/* the pavement keeps its own batch (r 37 m) */);let n=0;
   if(pc.y){/* a ramp quad: its own corner heights, two triangles (bilinear enough over 2.5 x 2 m) */const v=pc.poly.map((p,i)=>[p[0],pc.y![i],p[1]]);up(o,v[0],v[1],v[2]);up(o,v[0],v[2],v[3]);n+=2;
    /* its two sides over the town's carriageway, closed down to the foot's level (no see-through wedge from the side): edges 1 and 3 run
       from the mouth (TL) to the foot */for(let k=0;k<4;k++){let a=v[k],b=v[(k+1)%4];if((Math.abs(a[1]-RL.TL)<1e-6)===(Math.abs(b[1]-RL.TL)<1e-6))continue;if(Math.abs(b[1]-RL.TL)<1e-6)[a,b]=[b,a];const d=[a[0],b[1],a[2]];o.tri(a,b,d);o.tri(a,d,b);n+=2;}
   }else for(const [a,b,c] of rlTriangles(pc.poly,(x,z)=>Y(x,z,pc.town))){up(o,[a[0],Y(a[0],a[1],pc.town),a[1]],[b[0],Y(b[0],b[1],pc.town),b[1]],[c[0],Y(c[0],c[1],pc.town),c[1]]);n++;}
-  if(pc.skirt){const ccw=area(pc.poly)>0,sk=t.soup(t.C.skirt,cz);for(let i=0;i<pc.poly.length;i++){if(!pc.skirt[i])continue;const a=pc.poly[i],b=pc.poly[(i+1)%pc.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/RL_MAX_EDGE));
+  if(pc.skirt){const ccw=area(pc.poly)>0,sk=t.soup(t.C.skirt,cz,ns);for(let i=0;i<pc.poly.length;i++){if(!pc.skirt[i])continue;const a=pc.poly[i],b=pc.poly[(i+1)%pc.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/RL_MAX_EDGE));
    /* inward normal (2D): left of a->b on a CCW polygon in (x, z) */const nx=(ccw?-1:1)*(b[1]-a[1])/(L||1),nz=(ccw?1:-1)*(b[0]-a[0])/(L||1);
    for(let k=0;k<m;k++){const p=[a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m],q=[a[0]+(b[0]-a[0])*(k+1)/m,a[1]+(b[1]-a[1])*(k+1)/m],yp=Y(p[0],p[1],pc.town),yq=Y(q[0],q[1],pc.town);
     const inside=[(p[0]+q[0])/2+nx*.5,(yp+yq)/2,(p[1]+q[1])/2+nz*.5];/* the face turns away from the piece: outward */
@@ -61,7 +65,7 @@ export function buildRoadLink(t:RLTools):RLStats{
   {/* the paved footprint (no ground decal / tuft through it: merge-a's rule for the shuttle road) */const xs=pc.poly.map(p=>p[0]),zs=pc.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
    t.surfaceAreas.push({kind:'paving',x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}
  // ---- paint: every mark on its piece's surface + the paint lift (draped the same way) ----
- for(const mk of RL_MARKS){const cz=(mk.quad[0][1]+mk.quad[2][1])/2,o=t.soup(t.C.white,cz),town=mk.quad.every(p=>p[0]>=RL.ease.x1-1e-6);let n=0;
+ for(const mk of RL_MARKS){const cz=(mk.quad[0][1]+mk.quad[2][1])/2,o=t.soup(t.C.white,cz)/* round5: the paint keeps its own white batch (r 37 m, never global): no extra batch */,town=mk.quad.every(p=>p[0]>=RL.ease.x1-1e-6);let n=0;
   for(const [a,b,c] of rlTriangles(mk.quad,(x,z)=>Y(x,z,town))){up(o,[a[0],Y(a[0],a[1],town)+t.mark,a[1]],[b[0],Y(b[0],b[1],town)+t.mark,b[1]],[c[0],Y(c[0],c[1],town)+t.mark,c[1]]);n++;}count('linkPaint',n);}
  // ---- the street lamps: the town's lamp, a collider like the town's (0.38), a comic glow spot + core (the stadium land's LAMP_POOL) ----
  for(const L of RL_LAMPS){const base=t.g(L.x,L.z)-.115/* the town's: on the lawn (DRAWN.lawn) sunk 3 mm */;let head=base+3.55;

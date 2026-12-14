@@ -20,10 +20,11 @@ import {liveClock} from '../multiplayer/liveClock';
 
 /** round4-Q9 (lag_stadium2): the switch-on land hands over S2_TRAINS (stadium2/railStops.ts: 4, "the tracks have increased: add another
  *  train", owner Dec 13); switch off: 3, as live. Same global as LAP below (read once). */
-const S2=(globalThis as {__fiStadium2Land?:{S2_LAP?:number;S2_TRAINS?:number}|null}).__fiStadium2Land;
-export const TRAIN_COUNT=S2?.S2_TRAINS||3,TRAIN_CARS=2,CAR_LENGTH=12,CAR_GAP=.4,TRAIN_LENGTH=TRAIN_CARS*CAR_LENGTH+(TRAIN_CARS-1)*CAR_GAP;
-/** rail-stops (lag_stadium2): the switch-on lap (7 stops) is stadium2/railStops.ts S2_LAP (read inline; switch off: 360). */
-export const LAP=S2?.S2_LAP||360,HEADWAY=LAP/TRAIN_COUNT,DWELL=14,ACCEL=.8,DECEL=1,CRUISE=12,CURVE_SPEED=8,CURVE_RADIUS=30;
+const S2=(globalThis as {__fiStadium2Land?:{S2_TRAINS:number}|null}).__fiStadium2Land;
+export const TRAIN_COUNT=S2?S2.S2_TRAINS:3/* round5: no optional chain (first-load bytes) */,TRAIN_CARS=2,CAR_LENGTH=12,CAR_GAP=.4,TRAIN_LENGTH=TRAIN_CARS*CAR_LENGTH+(TRAIN_CARS-1)*CAR_GAP;
+/** rail-stops (lag_stadium2): the switch-on lap (7 stops) = stadium2/railStops.ts S2_LAP 432 (round5: written here, not read: first-load
+ *  bytes, q9's fallback; tests/stadium2-trains4 pins LAP === S2_LAP); switch off: 360. */
+export const LAP=S2?432:360,HEADWAY=LAP/TRAIN_COUNT,DWELL=14,ACCEL=.8,DECEL=1,CRUISE=12,CURVE_SPEED=8,CURVE_RADIUS=30;
 /** Catch-up: up to 15 % faster while behind; dwells run at most twice as fast (never shorter than half). */
 export const CATCH_UP=.15,DWELL_TRIM=2;
 /** Door hold (owner, Nov 24 2026): someone on the platform as the doors are about to close keeps them open up to DOOR_HOLD s (local

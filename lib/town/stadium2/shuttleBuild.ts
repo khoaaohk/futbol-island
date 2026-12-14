@@ -14,7 +14,7 @@
 import * as T from 'three';
 import {SHUTTLE,shuttleSAtZ,SHUTTLE_STOPS,SHUTTLE_XING,SHUTTLE_PLAZA_S,SHUTTLE_PLATFORM,SHUTTLE_NAME,SHUTTLE_ROAD,SHUTTLE_LINKS,SHUTTLE_EAST_STOP,shuttleAt,S2_SHUTTLE_ON} from './shuttleLine';
 import {RL,RL_S} from './roadLink';
-import {buildRoadLink} from './roadLinkBuild';
+import {buildRoadLink,RL_NS} from './roadLinkBuild';
 import {groundLift,unlifted} from '../elevation';
 import {lampPost} from '../lampPost';
 import {glowSpot} from '../comicProps';
@@ -93,7 +93,7 @@ class Soup{p:number[]=[];
 export function buildShuttle(t:ShuttleTools):ShuttleStats{return unlifted(()=>build(t));}
 function build(t:ShuttleTools):ShuttleStats{
  const ON=S2_SHUTTLE_ON/* ROUND4-Q10: off = the bus service gone, the road an island street joined to the town (roadLink.ts) */,{town,put,prop,obstacles,walkSurfaces}=t,n0=town.children.length,S=SHUTTLE,st:ShuttleStats={triangles:0,meshes:0,colliders:0,surfaces:0,boxes:[],tris:{}};
- const soups=new Map<string,Soup>();/* key = paint|cell */const soup=(c:string,z:number)=>{const k=c+'|'+shuttleCell(z);let s=soups.get(k);if(!s)soups.set(k,s=new Soup());return s;};
+ const soups=new Map<string,Soup>();/* key = paint|cell */const soup=(c:string,z:number,ns=false/* round5: a no-shadow piece (roadLinkBuild RL_NS) */)=>{const k=c+'|'+shuttleCell(z)+(ns?'|ns':'');let s=soups.get(k);if(!s)soups.set(k,s=new Soup());return s;};
  const g=(x:number,z:number)=>groundLift(x,z);
  const collide=(o:Obstacle,kind:string)=>{obstacles.push(o);st.colliders++;st.boxes.push({x:o.x,z:o.z,w:o.w,d:o.d,kind});};
  /** an axis-aligned collider round an oriented footprint (half sizes along the tangent / normal) */
@@ -228,9 +228,12 @@ function build(t:ShuttleTools):ShuttleStats{
  // ---- ROUND4-Q10: the links to the town, the corners, their paint and the street lamps (roadLink.ts / roadLinkBuild.ts) ----
  const link=ON?null:buildRoadLink({soup,g,put,prop,collide,surfaceAreas:t.surfaceAreas,C:{asphalt:C.asphalt,white:C.white,pave:'#eddfbb'/* the town's pavement (world.ts roadSurface) */,skirt:'#a8a091'},roadY:ROAD_Y,mark:MARK});
  // ---- the soups -> meshes (painted, keyed to the line's cell column) ----
- soups.forEach((sp,k)=>{const [paint,cell]=[k.slice(0,k.indexOf('|')),k.slice(k.indexOf('|')+1)];const cz=(+cell.split(':')[1]+.5)*50,cx=-103,geo=sp.geometry(cx,cz);if(!geo)return;
-  const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;void m;});
+ soups.forEach((sp,k)=>{const [paint,cell,ns]=k.split('|');const cz=(+cell.split(':')[1]+.5)*50,cx=-103,geo=sp.geometry(cx,cz);if(!geo)return;
+  const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;if(ns){m.castShadow=false;m.userData.paintNoShadow=true;/* the cell's no-shadow PAINT batch (world.ts paintNoShadow) */}});
  for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;/* put()'s own shadow flag, as the Island Line's pieces: they join the park cells' existing batches (+0 draws; a no-shadow piece made a batch of its own in 5 cells: Node A/B +6) */m.userData.batchCell=shuttleCell(top.position.z);st.meshes++;
+  /* round5: the south link's lamps (RL_NS: east of the road's corner in cell -3:1): the painted lamp body casts no shadow, as the link's
+     pieces, so it joins the cell's no-shadow paint batch (the shadow batch stretched to x -38 = a GLOBAL chunk): 3 lamps, flat comic shadows only */
+  if(!ON&&!m.userData.shuttle&&RL_NS(top.position.x,top.position.z)&&m.castShadow){m.castShadow=false;m.userData.paintNoShadow=true;}
   const gm=m.geometry,tr=(gm.index?gm.index.count:gm.getAttribute('position').count)/3;st.triangles+=tr;const key=m.userData.shuttle?'line':'lamps';st.tris[key]=(st.tris[key]??0)+tr;});}
  {const R=WEST_RAMP,y0=g(R.x0,R.z)+R.lift,hw=R.w/2,pos:number[]=[],quad=(a:number[],b:number[],c:number[],d:number[],n:readonly number[])=>{const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];const v=[a,b,c,d];for(const i of (nn[0]*n[0]+nn[1]*n[1]+nn[2]*n[2]<0?[0,2,1,0,3,2]:[0,1,2,0,2,3]))pos.push(...v[i]);};
   const cx=(R.x0+R.x1)/2,P=(x:number,y:number,z:number)=>[x-cx,y,z-R.z];

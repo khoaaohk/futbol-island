@@ -27,7 +27,7 @@ if(MODE==='off'){
 }else{
  const N=S.TRAIN_COUNT,H=S.LAP/N,G=globalThis.__fiStadium2Land;
  ok('switch on: TRAINS = 4 (one constant: railStops S2_TRAINS), lap 432 s, HEADWAY = lap / 4 = 108 s, 7 stops',()=>{
-  assert.equal(G.S2_TRAINS,4);assert.equal(N,4);assert.equal(S.LAP,432);assert.equal(S.HEADWAY,108);assert.equal(S.TRAIN_STOPS.length,7);});
+  assert.equal(G.S2_TRAINS,4);assert.equal(N,4);assert.equal(S.LAP,432);assert.equal(S.LAP,G.S2_LAP)/* round5: trainSchedule writes 432 (first-load bytes) */;assert.equal(S.HEADWAY,108);assert.equal(S.TRAIN_STOPS.length,7);});
  ok('phase: train i runs exactly i x lap / 4 ahead of train 0 on the shared clock (+-1 s)',()=>{
   for(let i=1;i<N;i++)for(let t=0;t<S.LAP;t+=7){const a=S.trainAt(i,NOW+t),b=S.trainAt(0,NOW+t+i*H);assert(Math.abs(a.s-b.s)<1e-6&&a.at===b.at,`train ${i} at +${t}`);}
   for(let i=0;i<N;i++){const d=((S.trainPhase(i,NOW)-S.trainPhase(0,NOW))%S.LAP+S.LAP)%S.LAP;assert(Math.abs(d-i*S.LAP/N)<=1,`train ${i} phase ${d}`);}});
