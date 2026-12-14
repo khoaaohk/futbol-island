@@ -58,7 +58,7 @@ import {SPONSOR_BOARDS_LINE} from '@/lib/site/safety';
  * analytics cannot tell players apart across days by design), so one child who plays on five days could light a state's point alone.
  * Keep this file in step with the code: if a feature starts collecting something new, it must be listed here first.
  */
-export const POLICY_UPDATED='December 13, 2026';
+export const POLICY_UPDATED='December 14, 2026';
 /** Operator's legal name and postal address for the notice (COPPA §312.4(d)(1)). Set before launch. */
 export const OPERATOR:{name:string;address:string|null}={name:'Futbol Island',address:null};
 /** The address for privacy questions and requests. Set before launch (docs/save-codes.md). */
@@ -155,7 +155,7 @@ export default function PrivacyPolicy(){
     <li><b>to run and improve the game:</b> to see whether it works, fix problems, and learn which parts help children learn football;</li>
     <li><b>to report combined totals to sponsors</b> who help fund the game: for example how many players visited in a week, how many minutes were played, how many lessons were watched, or how many parties were played. Sponsors only ever receive combined totals (exact counts of everyone together), never anything about one child (section 13).</li>{/* [LAWYER] Nov 10 2026: exact totals, small-groups wording removed. */}
     {/* [LAWYER] Dec 13 2026 DRAFT: the third purpose (the World Globe: app/api/globe/route.ts, lib/town/stadium2/globe/globeData.ts). */}
-    <li><b>to show combined totals inside the game:</b> for example, on the World Globe by the stadium, how many visits there have been, how many countries players have come from, and how many games, minutes, cards, fish and goals have been played or collected. These are totals of everyone together, rounded down to the nearest 5, and they are the same for every player. The globe also shows points of light for the places players come from and names the countries with the most players. A place is a whole country, a US state or a Canadian province, shown at its rough middle: never a city or an exact spot. A place appears only once at least five visits have come from it (each player is counted once a day). The globe never shows a name, a code, a player number, an internet address or anything about one visit, and nothing new is collected for it (section 13).</li>
+    <li><b>to show combined totals inside the game:</b> for example, on the World Globe by the stadium, how many visits there have been, how many countries players have come from, and how many games, minutes, cards, fish and goals have been played or collected. These are totals of everyone together, rounded down to the nearest 5, and they are the same for every player. The globe also shows points of light for the places players come from and names the countries with the most players. A place is a whole country, a US state or a Canadian province, shown at its rough middle: never a city or an exact spot. A place appears only once at least five different players have come from it on the same day, and the number of countries counts only such places. The globe never shows a name, a code, a player number, an internet address or anything about one visit, and nothing new is collected for it (section 13).</li>
    </ul>
    <p><b>For each visit we record:</b></p><ul>
     <li>a visitor code: a scrambled value made from the network address, browser type and a random key that is replaced every day, so the same visitor can’t be recognised on another day. The network address itself is not stored;</li>
