@@ -311,7 +311,7 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  *  Leaving restores every mesh's own visibility at once (compiled and drawn before: no new program). Returns the per-frame step. */
 export const F1_KEEP=190;
 /** F1 counters (headless probes: window.__s2probe.f1): frames inside, chunk meshes hidden now, restores, per-updater skips while inside. */
-export const s2F1={inside:0,hidden:0,extra:0,restored:0,/** stadium-polish: chunk meshes the walls hide now */occ:0,/** round3-R4: corridor-hidden meshes now; the north screen hidden (1) */cor:0,screen:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
+export const s2F1={inside:0,hidden:0,extra:0,restored:0,/** stadium-polish: chunk meshes the walls hide now */occ:0,/** round3-R4: corridor-hidden meshes now; the north screen hidden (1) */cor:0,screen:0,/** week-W2 O3: meshes the inside trim hides now */trim:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
 let viewNow:()=>StadiumView=()=>'away';
 /** week-W2 O1: world.ts's region show / hide (f1Setup's `restore`): run once when deferred meshes join the town */
 let f1Restore:(()=>void)|null=null;
@@ -333,6 +333,25 @@ export const F1_OCC_NAMES:readonly string[]=['interior-island-grass','island-gro
  *  shows in the ring (stones inside the bowl) and stays; looking OUT of a passage / tunnel most of these show, so those views keep them. */
 export const F1_CORRIDOR_NAMES:readonly string[]=['train-catenary','island-shore-water','beach-finds-main','manhole-rims','manhole-cover-instances','decals-main-island-tufts','decals-main-island-flowers','decals-main-island-strips','continuous-sandy-shore','curved-island-foundation'];
 export const F1_CORRIDOR_HOLD=600;
+/** week-W2 O3 (WEEK-AUDIT-DEC14 O2: island-wide meshes drawn inside the bowl for nothing): while the view is 'inside' and the CAMERA is
+ *  under the rim parapet's top (the horizon of the wall rule), these are not drawn (by name, by parent name, and the island chunks of
+ *  cell x <= S2_INSIDE_WEST_CELL: wholly west of x -400, behind the west stand); restored the frame the camera rises over the rim or the
+ *  view leaves 'inside'. Picked by a same-frame pixel A/B on the published build (week-w2/ab.cjs: 12 inside views incl. both pitch sides,
+ *  four lower seats, the upper east rows, the pitch centre looking at all four gates, the west pitch by the West Gate and the NE corner,
+ *  desktop 1440 x 900 + the WebKit iPhone profile): 0 changed pixels for every family below, except the west chunks: 1 px of 1.3 M on
+ *  desktop at the east seat (a tip through the West Gate), 0 on the phone. Kept drawn (they changed pixels): the island grass (corners,
+ *  the gates, over the north rim), island-grounding (the NE corner), the catenary + the cell -8 chunks (through the West Gate), the tufts
+ *  / flowers / strips decals (north seats). Their shadow copies go with them (a hidden mesh is not in the shadow pass). */
+export const S2_INSIDE_TRIM=true;
+export const S2_INSIDE_NAMES:readonly string[]=['island-shore-water','continuous-sandy-shore','curved-island-foundation'];
+export const S2_INSIDE_PARENTS:readonly string[]=['island-line-trains'];
+/** the west chunks (cells -9, -10, -11): their own switch (the 1 px above) */
+export const S2_INSIDE_WEST9=true;
+export const S2_INSIDE_WEST_CELL=-9;
+/** O3: does this mesh join the inside trim? (PURE: tests/stadium2-w2.cjs) */
+export function s2InsideTrimmed(name:string,parent:string|null|undefined):boolean{if(!S2_INSIDE_TRIM)return false;
+ if(S2_INSIDE_NAMES.includes(name)||(!!parent&&S2_INSIDE_PARENTS.includes(parent)))return true;
+ if(!S2_INSIDE_WEST9||!name.startsWith('island-chunk-'))return false;const cx=Number(name.slice('island-chunk-'.length).split(':')[0]);return Number.isFinite(cx)&&cx<=S2_INSIDE_WEST_CELL;}
 /** round3-R4: on the mid concourse (open to the bowl) the grass tufts show at the SW corner (17 px, ab-corners.json): kept there */
 export const F1_CORRIDOR_MID_KEEP:readonly string[]=['decals-main-island-tufts'];
 /** round3-R4 (audit #8, F-02): the north screen's pieces hidden while it stands between the follow camera and a player up on the north
@@ -366,15 +385,21 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
  const corHid=new Map<T.Mesh,boolean>();let corList:T.Mesh[]|null=null,corSig=-1,corT=0;
  const corMeshes=()=>{if(corList)return corList;const out:T.Mesh[]=[];let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
   root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&F1_CORRIDOR_NAMES.includes(m.name))out.push(m);});return corList=out;};
+ /* week-W2 O3: the inside trim (S2_INSIDE_*): looked up once (made after the world), toggled when the camera crosses the horizon */
+ const inHid=new Map<T.Mesh,boolean>();let inList:T.Mesh[]|null=null;
+ const inOff=()=>{if(!inHid.size)return;for(const [m,on] of inHid)m.visible=on;inHid.clear();ox=1e9;s2F1.trim=0;};
+ const inStep=()=>{if(S2_CAM.y>=horizon){inOff();return;}if(inHid.size)return;
+  if(!inList){const out:T.Mesh[]=[];let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&s2InsideTrimmed(m.name,m.parent?.name))out.push(m);});inList=out;}
+  for(const m of inList){if(was.has(m)||corHid.has(m))continue;inHid.set(m,occHid.delete(m)||m.visible);m.visible=false;}s2F1.trim=inHid.size;};
  const corOff=()=>{if(!corHid.size)return;for(const [m,on] of corHid)m.visible=on;corHid.clear();ox=1e9;/* the wall rule re-reads what it owns */s2F1.cor=0;};
  const corStep=()=>{const v=s2ViewState(),want=!!v&&!v.off&&v.w>=1&&(v.kind===VIEW.RING||v.kind===VIEW.PASS&&v.dir===1),sig=want?v!.key*2+(v!.dir>0?1:0):-1,now=performance.now();
   if(sig!==corSig){corSig=sig;corT=now;corOff();return;}if(!want||corHid.size||now-corT<F1_CORRIDOR_HOLD)return;
-  const mid=v!.kind===VIEW.RING&&corridorOpen(v!.key);for(const m of corMeshes()){if(was.has(m)||mid&&F1_CORRIDOR_MID_KEEP.includes(m.name))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}
+  const mid=v!.kind===VIEW.RING&&corridorOpen(v!.key);for(const m of corMeshes()){if(was.has(m)||inHid.has(m)||mid&&F1_CORRIDOR_MID_KEEP.includes(m.name))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}
   /* round3-merge (f + owner picture 2 (c)): a view open to the bowl reaches the bowl's far corner (interiorView bowlFarFrom); the ISLAND
      keeps the view's old limit (v.islandFar): every static island mesh wholly outside the bowl's footprint whose nearest point is past it
      is hidden with this list (restored exactly with it by corOff on any view change / leaving the bowl) */
   const lim=v!.islandFar??Infinity;if(lim<1e5){const c=S2_CAM;let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
-   root?.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh||!m.visible||corHid.has(m)||was.has(m)||(m as unknown as T.InstancedMesh).isInstancedMesh||(m as unknown as T.SkinnedMesh).isSkinnedMesh||!m.frustumCulled||!m.geometry)return;
+   root?.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh||!m.visible||corHid.has(m)||inHid.has(m)||was.has(m)||(m as unknown as T.InstancedMesh).isInstancedMesh||(m as unknown as T.SkinnedMesh).isSkinnedMesh||!m.frustumCulled||!m.geometry)return;
     if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);if(!Number.isFinite(bb.min.x))return;
     if(bb.max.x>foot.x-foot.halfX-2&&bb.min.x<foot.x+foot.halfX+2&&bb.max.z>foot.z-foot.halfZ-2&&bb.min.z<foot.z+foot.halfZ+2)return;/* touches the bowl: kept */
     const dx=Math.max(bb.min.x-c.x,0,c.x-bb.max.x),dz=Math.max(bb.min.z-c.z,0,c.z-bb.max.z);if(Math.hypot(dx,dz)<=lim)return;
@@ -395,13 +420,13 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
   if(on){for(const m of scrMeshes()){scrHid.set(m,m.visible);m.visible=false;}(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,6);}
   else{for(const [m,v] of scrHid)m.visible=v;scrHid.clear();(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,Infinity);scrLogo=null;}s2F1.screen=on?1:0;};
  const occStep=()=>{const c=S2_CAM;if(Math.abs(c.x-ox)+Math.abs(c.y-oy)+Math.abs(c.z-oz)<1)return;ox=c.x;oy=c.y;oz=c.z;if(!occ)occ=occList();
-  for(const o of occ){if(corHid.has(o.m))continue;const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
+  for(const o of occ){if(corHid.has(o.m)||inHid.has(o.m))continue;const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
    if(hide){if(!occHid.has(o.m)&&o.m.visible){o.m.visible=false;occHid.add(o.m);}}else if(occHid.delete(o.m))o.m.visible=true;}
   s2F1.occ=occHid.size;};
- return ()=>{scrStep();const inside=stadium2Inside();if(!inside){corOff();corSig=-1;}if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;
+ return ()=>{scrStep();const inside=stadium2Inside();if(!inside){inOff();corOff();corSig=-1;}if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;
    if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;for(const m of extras())if(!was.has(m)){was.set(m,m.visible);m.visible=false;s2F1.extra++;}}
    else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.extra=0;s2F1.restored++;restore();}}
-  if(inside){corStep();occStep();s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
+  if(inside){inStep();corStep();occStep();s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
 
 /** stadium-shape (owner Dec 11: "the stores / virtual shops should be here and not in the plaza"): the two shop fronts' bodies in the
  *  east facade's bays (storeFronts.ts storeFrontBoxes(): ~0.95 m out from the bay back; tests/stadium2-stores.cjs pins them): solid. */
@@ -480,6 +505,17 @@ export const S2_SLICE_MS=8;
  *  and the switch-on bake pushed the bowl's 419 colliders + the two store boxes: checked against comics2-d4d21eebce gameplay.json, 0
  *  missing): computing them again (~150 ms in Node) only to be overwritten is skipped. The device build / the bake: pushed as before. */
 export const S2_BAKED_COLLIDERS=true;
+/** week-W2 O5 (WEEK-AUDIT-DEC14 O3: 52 textures at the square before a visit, 78-86 after; measured on the published build, week-w2/tex.cjs:
+ *  of the scene's textures a visit adds the store fronts' 1024 x 1024 atlas, the concourse sign atlas and the two screen-back feeds;
+ *  ~22 more are GPU textures no object holds any more (region packs / the globe: not this chunk's). The store fronts and the concourse
+ *  (drawn only in the ground ring / at the facade bays) are let go when the PLAYER is farther than S2_RELEASE_M m from the outer wall
+ *  (the globe's own drop distance, GLOBE_MOUNT.drop) and built again (a task after the frame) within S2_RELEASE_M - S2_RELEASE_HYST m;
+ *  the bowl, its labels and everything visible from afar stay. `S2_RELEASE=false` = kept for the page, as before. */
+export const S2_RELEASE=true;
+export const S2_RELEASE_M=260;
+export const S2_RELEASE_HYST=30;
+/** O5 counters (headless probes): concourse / store fronts let go and made again */
+export const s2Rel={cc:0,ccBack:0,stores:0,storesBack:0};
 /** Plan distance (m) from (x, z) to the bowl's outer footprint box (0 inside it). */
 export function s2WallDist(x:number,z:number):number{const c=S2_STADIUM;return Math.hypot(Math.max(Math.abs(x-c.x)-c.bowlW/2,0),Math.max(Math.abs(z-c.z)-c.bowlL/2,0));}
 /** O1: defer the meshes? (start = the decided start point, lastSpot.ts startPointNow; a `from=` return starts where it says: not deferred) */
@@ -499,7 +535,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  if(sign)for(const root of [town,...(town.parent?[town.parent]:[])])for(const c of [...root.children]){const k=c as T.Mesh;if(!k.isMesh||k.material!==sign)continue;
   if(root===town){town.remove(k);k.geometry.dispose();}else{k.geometry.setDrawRange(0,0);k.scale.setScalar(0);k.updateMatrix();k.updateMatrixWorld(true);/* region / LOD passes set visible, never scale */}}
  if(!(S2_BAKED_COLLIDERS&&baked)){for(const c of s2Colliders())obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});}
- let real:Stadium2Mount|null=null,cc:ReturnType<typeof mountConcourse>|null=null,nightStep=()=>{},why='';const fns=new Set<(v:StadiumView)=>void>();
+ let real:Stadium2Mount|null=null,cc:ReturnType<typeof mountConcourse>|null=null,nightStep=()=>{},nightReset=()=>{},why='';const fns=new Set<(v:StadiumView)=>void>();
  /* the meshes: the old s2World's body, in order, with yields between the pieces */
  const heavy=function*():Generator<void,void,unknown>{
   const m=yield* mountStadium2__steps({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
@@ -521,14 +557,17 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
     does not (no branch) keeps the flat share at turfMid. The labels (gate names, fascia marks, pitch boards) and the concourse signs
     glow by S2N.label / S2N.ringSign x night (uniforms; set only when the factor changes). */
  const labelMat=(m.labels?.material as T.MeshStandardMaterial|undefined)??null;
- let night=-1;nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;
+ let night=-1;nightReset=()=>{night=-1;};nightStep=()=>{const v=STADIUM_NIGHT.value;if(v===night)return;night=v;
   for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(S2_PITCH_ON?0:v*S2_TURF_NIGHT);
-  if(labelMat)labelMat.emissiveIntensity=S2N.label*v;cc!.night(v);};
+  if(labelMat)labelMat.emissiveIntensity=S2N.label*v;cc?.night(v);};
   real=m;m.onView(v=>{for(const f of fns)f(v);});f1Restore?.();/* the west region's show / hide state applied to the new meshes at once */
   beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices:''));};
  const deferred=s2DeferWanted(startPointNow(),typeof location!=='undefined'?location.search:'',typeof window!=='undefined'&&typeof setTimeout==='function');
  const run=s2Slicer(heavy()),st=run.stats;let first=-1,queued=false;
  const finish=(w:string)=>{if(run.done)return;why=w;run.finish();};
+ /* O5: the concourse (its sign atlas + meshes) let go far away and made again on the way back (a task after the frame); its warm re-armed */
+ let ccAsk=false;const ccKeep=(d:number)=>{if(cc&&d>S2_RELEASE_M){const c=cc;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}
+  else if(!cc&&!ccAsk&&d<S2_RELEASE_M-S2_RELEASE_HYST&&real){ccAsk=true;setTimeout(()=>{ccAsk=false;if(cc||!real)return;cc=mountConcourse({town,paint,labels:real.labels,withBand});let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;},0);}};
  if(!deferred)run.finish();else beacon('s2:defer '+Math.round(s2WallDist(startPointNow().x,startPointNow().z)));
  /* the handle the rest of the game holds (town.userData.stadium2, the hub, f1Setup's view): the real mount once it exists */
  const h:Stadium2Mount={get meshes(){return real?real.meshes:[];},get labels(){return real?real.labels:null;},get fascia(){return real?real.fascia:null;},get colliders(){return real?real.colliders:s2Colliders();},
@@ -539,7 +578,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);
   if(!real){if(Math.min(s2WallDist(px,pz),s2WallDist(cx,cz))<S2_MOUNT_NOW_M)finish('near');/* in this frame, before it is drawn */
    else{const t=performance.now();if(first<0)first=t;if(!queued&&t-first>=S2_DEFER_WAIT_MS){queued=true;setTimeout(()=>{queued=false;run.slice();},0);}}}
-  if(real){real.update(px,py,pz,cx,cy,cz);cc!.update(cx,cy,cz);nightStep();}s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
+  if(real){real.update(px,py,pz,cx,cy,cz);if(S2_RELEASE)ccKeep(s2WallDist(px,pz));cc?.update(cx,cy,cz);nightStep();}s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=h.view;town.userData.stadium2=h;{const k=s2Hooks(h);setStadium2Mounted(k);setStadiumPrepare(v=>k.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */
  if(S2_SHUTTLE_ON/* ROUND4-Q10: off = no bus service: its chunk is never fetched, nothing ticks */&&typeof window!=='undefined')void import('./shuttleRide').then(r=>{r.installShuttle({town,paint,view:h.view});},()=>{/* no tram */});
@@ -558,11 +597,13 @@ export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=
     in front of each shop's door), so the room is prepared there. No bridge = the item panel as before. */
  const B=typeof window!=='undefined'?s2RoomsBridge():null,plug=B?s2ShopPlugin():null,spots:Record<string,{x:number;front:number}>={};
  if(B&&plug&&!B.plugins.some(p=>p.id===plug.id))B.plugins.push(plug);
- if(B)B.fallback=()=>{const id=lastAsk;if(id)storePanelOpen?.(id);};let lastAsk:string|null=null,storePanelOpen:((id:string)=>void)|null=null;
+ if(B)B.fallback=()=>{const id=lastAsk;if(id)storePanelOpen?.(id);};let lastAsk:string|null=null,storePanelOpen:((id:string)=>void)|null=null,sfAsk=false,sfMount:((m:typeof import('./storeFronts'))=>void)|null=null;
  if(typeof window!=='undefined'){/* the fronts' own small chunk (storeFronts.ts is not loadable by the Node tools that load this file) */
-  void import('./storeFronts').then(m=>{if(gone)return;s=m.mountStoreFronts({...o,mounts:[...m.contractMounts(),...concourseMounts()],extraOn:()=>CC.on});/* stadium-concourse: + the ring's shop windows and lesson spots */(window as unknown as {__s2?:unknown}).__s2=s;
+  /* week-W2 O5: with S2_RELEASE the fronts (their 1024 x 1024 atlas) are made on approach and let go far away (update below) */
+  sfMount=m=>{if(gone||s)return;s=m.mountStoreFronts({...o,mounts:[...m.contractMounts(),...concourseMounts()],extraOn:()=>CC.on});/* stadium-concourse: + the ring's shop windows and lesson spots */(window as unknown as {__s2?:unknown}).__s2=s;
    for(const f of m.contractMounts()){const th=Math.PI-f.yaw;spots[f.store]={x:+(f.x+f.bay.door.x*Math.cos(th)+m.STORE_FRONT.walk*Math.sin(th)).toFixed(3),front:+(f.z-f.bay.door.x*Math.sin(th)+m.STORE_FRONT.walk*Math.cos(th)).toFixed(3)};}
-   storePanelOpen=id=>m.openStorePanel(id);if(B)m.setStoreEnter(id=>{if(!plug||!plug.doors[id])return false;lastAsk=id;B.request(id);return true;});}).catch(()=>{/* no shops */});
+   storePanelOpen=id=>m.openStorePanel(id);if(B)m.setStoreEnter(id=>{if(!plug||!plug.doors[id])return false;lastAsk=id;B.request(id);return true;});};
+  if(!S2_RELEASE)void import('./storeFronts').then(sfMount).catch(()=>{/* no shops */});
   void Promise.all([import('../../../components/stadium2/StoreHud'),import('react'),import('react-dom/client')]).then(([H,R,D])=>{if(gone)return;
    const el=document.createElement('div');el.setAttribute('data-s2-hud','');document.body.appendChild(el);const root=D.createRoot(el);root.render(R.createElement(H.default));
    un=()=>{root.unmount();el.remove();};}).catch(()=>{/* no panel: the fronts still stand */});
@@ -573,6 +614,8 @@ export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=
    const el=document.createElement('div');el.setAttribute('data-s2-globe-hud','');document.body.appendChild(el);const root=D.createRoot(el);root.render(R.createElement(H.default));
    unG=()=>{root.unmount();el.remove();};}).catch(()=>{/* no panel: the globe still turns */});}
  return {update:(a:StoreFrontsUpdate)=>{const gd=Math.hypot(a.x-GM.x,a.z-GM.z);
+  if(S2_RELEASE&&sfMount){const d=s2WallDist(a.x,a.z),mk=sfMount;if(!s&&!sfAsk&&d<S2_RELEASE_M-S2_RELEASE_HYST){sfAsk=true;void import('./storeFronts').then(m=>{sfAsk=false;if(!s&&s2Rel.stores)s2Rel.storesBack++;mk(m);}).catch(()=>{sfAsk=false;});}
+   else if(s&&d>S2_RELEASE_M){s.dispose();s=null;(window as unknown as {__s2?:unknown}).__s2=null;s2Rel.stores++;}}
   if(!gl&&!glAsk&&gd<GLOBE_MOUNT.load&&typeof window!=='undefined'){glAsk=true;void import('./globe/globe').then(m=>{glAsk=false;if(gone)return;gl=m.mountGlobe(o);(window as unknown as {__s2globe?:unknown}).__s2globe=gl;}).catch(()=>{glAsk=false;});}
   else if(gl&&gd>GLOBE_MOUNT.drop){gl.dispose();gl=null;(window as unknown as {__s2globe?:unknown}).__s2globe=null;}
   const g=gl?gl.update(a):null;if(!s)return g;const r=s.update(a),id=s.near;if(plug&&id&&!plug.doors[id]&&spots[id])plug.doors[id]=spots[id];return g&&(!r||g.distance<r.distance)?g:r;},
