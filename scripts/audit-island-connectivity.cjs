@@ -11,6 +11,10 @@ const EXPECTED=[
  [l=>l.group==='boat-crew','stands on a moored boat (reached by boat)'],
  [l=>l.group==='ball-hunt'&&/roof|terrace/i.test(l.name)&&/raised/.test(l.why),'rooftop ball (jump / jetpack / roof ramp)'],
  [l=>l.group==='ball-hunt'&&/buoy/i.test(l.name),'buoy ball out at sea (swim or kick)'],
+ // release-rc (Dec 14 2026, lag_stadium2 on): the new bowl's deck / rooftop balls (stadium2/huntBalls.ts, y > 8) sit on stacked
+ // floors this 2-D ground grid cannot see (it reads the deck above as 'raised' or its rails as a collider). Their walk route is
+ // proven by the 3-D flood in tests/stadium2-hunt.cjs (each reached on foot from the arrival, on its floor, not in a collider).
+ [l=>l.group==='ball-hunt'&&/\[stadium-/.test(l.name)&&l.y>8&&/raised|inside a collider/.test(l.why),'stadium deck ball (3-D walk proof: stadium2-hunt)'],
  [l=>l.group==='ferry'&&/deck/i.test(l.name)&&l.nearest&&l.nearest.d<6,'ferry deck centre is the cabin roof; the deck itself is reached up the ramp'],
 ];
 const classify=l=>{for(const [f,why] of EXPECTED)if(f(l))return why;return null;};
