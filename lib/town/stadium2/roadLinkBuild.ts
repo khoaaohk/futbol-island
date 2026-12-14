@@ -60,7 +60,7 @@ export function buildRoadLink(t:RLTools):RLStats{
  /** an up-facing triangle (x, y, z) */
  const up=(o:{tri(a:number[],b:number[],c:number[]):void},a:number[],b:number[],c:number[])=>{const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);if(ny>=0)o.tri(a,b,c);else o.tri(a,c,b);};
  // ---- the pieces (asphalt / pavement), draped; ramps with their own heights; skirts down the exposed edges ----
- for(const pc of RL_PIECES){const col=pc.layer==='asphalt'?t.C.asphalt:t.C.pave,cz=pc.poly.reduce((s,p)=>s+p[1],0)/pc.poly.length,ns=RL_NS(pc.poly.reduce((s,p)=>s+p[0],0)/pc.poly.length,cz),o=t.soup(col,cz,ns&&pc.layer==='asphalt'/* the pavement keeps its own batch (r 37 m) */);let n=0;
+ for(const pc of RL_PIECES){const col=pc.layer==='asphalt'?t.C.asphalt:t.C.pave,cz=pc.poly.reduce((s,p)=>s+p[1],0)/pc.poly.length,ns=RL_NS(pc.poly.reduce((s,p)=>s+p[0],0)/pc.poly.length,cz),o=t.soup(col,cz,ns/* round5-tune: the pavement is a FrontSide paint now (shuttleBuild RL_PAVE): in the no-shadow area it joins the cell's no-shadow batch with the asphalt (the -3:1 shadow batch stays r <= 75 m) */);let n=0;
   if(pc.y){/* a ramp quad: its own corner heights, two triangles (bilinear enough over 2.5 x 2 m) */const v=pc.poly.map((p,i)=>[p[0],pc.y![i],p[1]]);up(o,v[0],v[1],v[2]);up(o,v[0],v[2],v[3]);n+=2;
    /* its two sides over the town's carriageway, closed down to the foot's level (no see-through wedge from the side): edges 1 and 3 run
       from the mouth (TL) to the foot */for(let k=0;k<4;k++){let a=v[k],b=v[(k+1)%4];if((Math.abs(a[1]-RL.TL)<1e-6)===(Math.abs(b[1]-RL.TL)<1e-6))continue;if(Math.abs(b[1]-RL.TL)<1e-6)[a,b]=[b,a];const d=[a[0],b[1],a[2]];o.tri(a,b,d);o.tri(a,d,b);n+=2;}

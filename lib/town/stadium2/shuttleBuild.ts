@@ -16,7 +16,7 @@ import {SHUTTLE,shuttleSAtZ,SHUTTLE_STOPS,SHUTTLE_XING,SHUTTLE_PLAZA_S,SHUTTLE_P
 import {RL,RL_S} from './roadLink';
 import {buildRoadLink,RL_NS} from './roadLinkBuild';
 import {groundLift,unlifted} from '../elevation';
-import {lampPost} from '../lampPost';
+import {lampPost,LAMP_LENS} from '../lampPost';
 import {glowSpot} from '../comicProps';
 import {LAMP_POOL} from './nightOutside';
 import type {Obstacle} from '../simulation';
@@ -55,6 +55,14 @@ const PAVING='paving';
 export const WEST_RAMP={x0:-393.85,x1:-397.65,z:-42,w:4.5,top:.55,lift:.076/* 16 mm over the stair's foot apron (6 cm over the ground) where they meet */,steps:6} as const;
 /** One 50 m batch cell column for the whole line (x -150..-100): see the header. */
 export const shuttleCell=(z:number)=>'-3:'+Math.floor(z/50);
+/** round5-tune: the road's pavement paint. The town's '#eddfbb' is its DoubleSide roadSurface material (bake palette c6e11761, side 2): a
+ *  family with no batch in this cell column, so the road's east pavement + the link pavements opened one new batch in each of 6 cells (the
+ *  joins' extra draws). '#eddfbc' (1/255 off: the same paint to the eye) is a plain FrontSide palette paint: it joins each cell's
+ *  existing shadow paint batch (+0 draws). */
+export const RL_PAVE='#eddfbc';
+/** round5-tune: the road lamps' lenses (the shared LAMP_LENS paint, no shadow) join the lens batch a neighbouring cell already has
+ *  (sphere <= 52 m): cells -3:-3, -3:-1 and -3:0 had no lens batch (3 new draws). */
+const LENS_CELL:Record<string,string>={'-3:-3':'-3:-4','-3:-1':'-3:-2','-3:0':'-3:1'};
 
 // A 5 x 7 pixel font for the boards (only the letters the names use); each glyph is drawn as merged rectangles (~6 quads a letter).
 export const GLYPHS:Record<string,string>={A:'.###.#...##...#######...##...##...#',B:'####.#...##...#####.#...##...#####.',C:'.#####....#....#....#....#.....####',D:'####.#...##...##...##...##...#####.',
@@ -132,7 +140,7 @@ function build(t:ShuttleTools):ShuttleStats{
     skirts down the exposed edges (the lawn is drawn 0.11 under the ground line); the town's dash rhythm (2 m paint every 6 m, whole dashes,
     none within 6 m of a corner) */
    const PV=R.half+RL.roadPave,inside=off((s0+s1)/2,0,(y0+y1)/2);
-   if(!plaza){soup('#eddfbb',z).quad(off(s0,R.half,y0),off(s1,R.half,y1),off(s1,PV,y1),off(s0,PV,y0),under);
+   if(!plaza){soup(RL_PAVE,z).quad(off(s0,R.half,y0),off(s1,R.half,y1),off(s1,PV,y1),off(s0,PV,y0),under);
     {const c=[off(s0,R.half,0),off(s0,PV,0),off(s1,R.half,0),off(s1,PV,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]);t.surfaceAreas.push({kind:PAVING,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}
     for(const v of [-R.half,PV]){const a=off(s0,v,y0),b=off(s1,v,y1),c=off(s1,v,-.16),d=off(s0,v,-.16);soup('#a8a091',z).quad(a,b,c,d,inside);}}
    for(let c=Math.ceil((s0-1)/6)*6;c-1<s1;c+=6){if(c<RL_S.n+6||c>RL_S.s-6||(c+1>SHUTTLE_XING.s0&&c-1<SHUTTLE_XING.s1))continue;const da=Math.max(s0,c-1),db=Math.min(s1,c+1);if(db-da<.05)continue;
@@ -226,11 +234,11 @@ function build(t:ShuttleTools):ShuttleStats{
  const HEDGE=[[-165,-130],[-120,-82],[-26,18]] as const;/* none by the pond (the walk round the buffer stays open) */
  if(ON)for(const [za,zb] of HEDGE)for(let zz=za;zz+6<=zb+1e-6;zz+=6.5){const s=(shuttleSAtZ(zz)+shuttleSAtZ(zz+6))/2,p=shuttleAt(s),q=off(s,3.5,0);soup(C.hedge,p.z).sides(q[0],q[1]+.38,q[2],p.tx,p.tz,3,.28,.4);collideO(q[0],q[2],p.tx,p.tz,3,.3,'hedge');}
  // ---- ROUND4-Q10: the links to the town, the corners, their paint and the street lamps (roadLink.ts / roadLinkBuild.ts) ----
- const link=ON?null:buildRoadLink({soup,g,put,prop,collide,surfaceAreas:t.surfaceAreas,C:{asphalt:C.asphalt,white:C.white,pave:'#eddfbb'/* the town's pavement (world.ts roadSurface) */,skirt:'#a8a091'},roadY:ROAD_Y,mark:MARK});
+ const link=ON?null:buildRoadLink({soup,g,put,prop,collide,surfaceAreas:t.surfaceAreas,C:{asphalt:C.asphalt,white:C.white,pave:RL_PAVE/* the town's pavement (world.ts roadSurface) as a FrontSide paint (round5-tune) */,skirt:'#a8a091'},roadY:ROAD_Y,mark:MARK});
  // ---- the soups -> meshes (painted, keyed to the line's cell column) ----
  soups.forEach((sp,k)=>{const [paint,cell,ns]=k.split('|');const cz=(+cell.split(':')[1]+.5)*50,cx=-103,geo=sp.geometry(cx,cz);if(!geo)return;
   const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;if(ns){m.castShadow=false;m.userData.paintNoShadow=true;/* the cell's no-shadow PAINT batch (world.ts paintNoShadow) */}});
- for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;/* put()'s own shadow flag, as the Island Line's pieces: they join the park cells' existing batches (+0 draws; a no-shadow piece made a batch of its own in 5 cells: Node A/B +6) */m.userData.batchCell=shuttleCell(top.position.z);st.meshes++;
+ for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;/* put()'s own shadow flag, as the Island Line's pieces: they join the park cells' existing batches (+0 draws; a no-shadow piece made a batch of its own in 5 cells: Node A/B +6) */m.userData.batchCell=shuttleCell(top.position.z);if(!ON){const mm=m.material as T.MeshStandardMaterial,to=LENS_CELL[m.userData.batchCell as string];if(to&&mm&&mm.color&&'#'+mm.color.getHexString()===LAMP_LENS)m.userData.batchCell=to;}st.meshes++;
   /* round5: the south link's lamps (RL_NS: east of the road's corner in cell -3:1): the painted lamp body casts no shadow, as the link's
      pieces, so it joins the cell's no-shadow paint batch (the shadow batch stretched to x -38 = a GLOBAL chunk): 3 lamps, flat comic shadows only */
   if(!ON&&!m.userData.shuttle&&RL_NS(top.position.x,top.position.z)&&m.castShadow){m.castShadow=false;m.userData.paintNoShadow=true;}
