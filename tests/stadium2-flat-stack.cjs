@@ -35,7 +35,7 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
  const joints=[...LS.s2PlazaJoints(),...LS.s2PlazaJointsRest()];const grid=new Map(),key=(x,z)=>Math.floor(x/4)+':'+Math.floor(z/4);
  const addR=(r,item)=>{for(let gx=Math.floor((r.x0-.1)/4);gx<=Math.floor((r.x1+.1)/4);gx++)for(let gz=Math.floor((r.z0-.1)/4);gz<=Math.floor((r.z1+.1)/4);gz++){const k=gx+':'+gz;(grid.get(k)||grid.set(k,[]).get(k)).push(item);}};
  for(const r of joints)addR(r,{r,y:PJ.y,c:'joint'});
- const pave=[...plan.trees.filter(t=>t.zone==='forecourt-row'||t.zone==='court'),...G.frame.map(f=>({...f,zone:'globe-frame'}))];
+ const pave=[...plan.trees.filter(t=>t.zone==='forecourt-row'||t.zone==='court')]/* ROUND4-Q7: the globe's frame arc is not planted (the plaza grove's north row) */;
  const H=LS.FC_PIT.half,O=LS.PIT_OUT;for(const t of pave){addR({x0:t.x-H,x1:t.x+H,z0:t.z-H,z1:t.z+H},{r:{x0:t.x-H,x1:t.x+H,z0:t.z-H,z1:t.z+H},y:Y.pit,c:'pit'});}
  const kl=LS.kerbLine(),segD=(x,z,P)=>{let b=1e9;for(let i=0;i+1<P.length;i++){const [ax,az]=P[i],[bx,bz]=P[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));b=Math.min(b,Math.hypot(x-ax-t*dx,z-az-t*dz));}return b;};
  const inPoly=(x,z)=>{let o=false;for(let i=0,j=kl.length-1;i<kl.length;j=i++){const [xi,zi]=kl[i],[xj,zj]=kl[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)o=!o;}return o;};
