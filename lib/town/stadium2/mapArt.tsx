@@ -24,7 +24,11 @@ export function s2MapBowl(P:{x:number;z:number},C:MapColours,R:Box|null){const S
  </g>{s2MapGlobe(C)}{R&&<rect aria-label="Stadium Road" data-west-stadium="road" x={R.minX-.5} y={R.minZ} width={R.maxX-R.minX+.5} height={R.maxZ-R.minZ} fill={C.paving}/>/* the plaza's road band (was in the park group, drawn just before the bowl) */}</>;}
 type Dest=(to:never,label:string)=>object;
 /** stadium-shuttle (stage 1, was TrainMapMarks.tsx): the Stadium Shuttle in the stadium green, its three stops; the Stadium stop is a travel pin. */
-export function s2ShuttleMarks(SH:{points:string;colour:string;pins:readonly {id:string;x:number;z:number}[]},localMap:boolean,destination:Dest,INK:string){
+export function s2ShuttleMarks(SH:{points:string;colour:string;pins:readonly {id:string;x:number;z:number}[];on?:boolean;links?:readonly string[]},localMap:boolean,destination:Dest,INK:string){
+ /* ROUND4-Q10 (bus service off: shuttleLine S2_SHUTTLE_ON): the road and its two links to the town drawn as an island street (the map's
+    street ink + its pale centre line), no stops, no travel pin */
+ if(SH.on===false)return <g data-s2-road-link="">{[SH.points,...(SH.links??[])].map((pts,i)=><polyline key={i} points={pts} fill="none" stroke={INK} strokeWidth={localMap?3.6:5.6} strokeLinecap="round" strokeLinejoin="round"/>)}
+  {[SH.points,...(SH.links??[])].map((pts,i)=><polyline key={'c'+i} points={pts} fill="none" stroke="#9aa39c" strokeWidth={localMap?2.2:3.6} strokeLinecap="round" strokeLinejoin="round"/>)}</g>;
  return <g data-shuttle-line=""><polyline points={SH.points} fill="none" stroke={INK} strokeWidth={localMap?3.6:5.6} strokeLinecap="round"/><polyline points={SH.points} fill="none" stroke={SH.colour} strokeWidth={localMap?2.2:3.6} strokeLinecap="round"/><polyline points={SH.points} fill="none" stroke="#fff8e5" strokeWidth={localMap?.6:1} strokeDasharray={localMap?'2 3':'3 4'} strokeLinecap="round"/* stadium-shuttle2: a road, not a railway: the dashed centre line */ />
   {SH.pins.map(p=><g key={p.id} data-shuttle-stop={p.id} {...(p.id==='stadium'?destination('station-stadium' as never,'Stadium shuttle stop'):{})}><circle cx={p.x} cy={p.z} r={localMap?3:5} fill="#fff8e5" stroke={SH.colour} strokeWidth={localMap?1.4:2.4}/>{!localMap&&p.id==='stadium'&&<circle cx={p.x} cy={p.z} r="12" fill="transparent"/>}</g>)}</g>;}
 /** plaza-globe (Dec 12 2026): the World Globe on the north plaza as a round landmark. Its place comes from the bowl chunk (globe/placement.ts
