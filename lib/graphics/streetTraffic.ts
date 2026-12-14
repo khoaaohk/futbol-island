@@ -45,13 +45,15 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
  // Coral Cay (Sep 29 2026): the winding causeway and a one-way roundabout join the graph; `forbidden` keeps cars from
  // going the wrong way round the ring (lib/town/cayTraffic.ts).
  const cayTraffic=extendRoadNetworkWithCay(nodes),forbidden=cayTraffic?.forbidden??new Set<string>();
+ // round5-traffic (lag_stadium2): the stadium road + links join the graph; lanes from the lazy land chunk (stadium2/roadLinkTraffic.ts).
+ const s2Lane=(globalThis as {__fiStadium2Land?:{s2RoadExt:(n:RoadNode[])=>((a:number,b:number)=>{x:number;z:number}[]|null)|null}}).__fiStadium2Land?.s2RoadExt(nodes);
  // Routes (Nov 18 2026): a lane 2 m right of the centre line, joined to the previous route by a cubic that leaves along the old
  // heading and arrives along the new one. Straight on is a straight line, a right turn a 3 m arc round the kerb, a left turn a wide
  // arc across the junction, a dead end a U-turn: the heading never snaps (it used to kink ~34 degrees at both ends of every join).
  const joinFrom=new T.Vector3();
  const segment=(from:RoadNode,to:RoadNode,start?:T.Vector3,heading?:{x:number;z:number})=>{
   const curve=new T.CurvePath<T.Vector3>();let entry:T.Vector3,ex:number,ez:number,rest:T.Curve<T.Vector3>;
-  const lane=cayTraffic?.laneCurve(from.id,to.id);
+  const lane=cayTraffic?.laneCurve(from.id,to.id)??s2Lane?.(from.id,to.id);
   if(lane){const points=lane.map(p=>new T.Vector3(p.x,0,p.z));entry=points[0];ex=points[1].x-entry.x;ez=points[1].z-entry.z;rest=new T.CatmullRomCurve3(points,false,'centripetal');}
   else{const dx=to.x-from.x,dz=to.z-from.z,length=Math.hypot(dx,dz),x=dx/length,z=dz/length,margin=Math.min(TURN_MARGIN,length*.25);entry=new T.Vector3(from.x+x*margin-z*LANE,0,from.z+z*margin+x*LANE);ex=x;ez=z;
    // A sharp turn with little room (a right turn, a U-turn, the roundabout's entries) finishes a little further down the new lane.
