@@ -31,5 +31,25 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
  await ok('3. no path WEAR rect over mesh paving: the walk, its aprons, the gate walk, the shuttle road + links and the ramp register as paving',()=>{
   const bad=W.surfaceAreas.filter(a=>a.kind==='path'&&a.x<-74&&Math.min(a.w,a.d)<=7/* wider: a square, no wear */&&!(WP.onApron(a.x,a.z,0)&&a.x>-206)/* the forecourt's walks lie in the apron's square (no wear: surfaceEdges square) */&&(PW.onS2Walk(a.x,a.z,-.3)||(()=>{const n=SL.shuttleNearest(a.x,a.z,SL.SHUTTLE_ROAD.half);return !!n;})()||inRect(a.x,a.z,{x:(R.x0+R.x1)/2,z:R.z,w:Math.abs(R.x1-R.x0),d:R.w}))).map(a=>[+a.x.toFixed(1),+a.z.toFixed(1),+a.w.toFixed(1),+a.d.toFixed(1)]);
   const n=W.surfaceAreas.filter(a=>a.kind==='paving').length;console.log(`     ${n} paving areas`);assert.ok(n>50,'paving areas '+n);none(bad,'path rects on mesh paving');});
+ /* ROUND4-Q7 (owner Dec 13: "fix this path so it goes to the train brown part and to the beach. make it feel seamless"): the test used to
+    count a trail whose `to` is 'beach' as ended, wherever it stopped (the Gate B trail ended in the lawn, 43 m short of its crossing). */
+ const TT=L('lib/town/trainTrack.ts');
+ await ok('4. every trail meant for the beach ENDS ON SAND (not in the lawn)',()=>{const bad=[];for(const t of WP.PARK_TRAILS){if(t.to!=='beach')continue;const p=WP.trailPoints(t),e=p[p.length-1];
+  /* a trail whose end another trail continues (the shuttle's south footpath -> 'south-east-beach') is a join, not an end */const joined=WP.PARK_TRAILS.some(q=>q!==t&&Math.hypot(q.curve[0][0]-e[0],q.curve[0][1]-e[1])<.05);
+  if(!joined&&WP.onGrass(e[0],e[1]))bad.push(t.id+' ends in the lawn at '+e.map(v=>v.toFixed(1)));}none(bad);});
+ await ok('5. a trail crosses the Island Line ONLY on a crossing deck, square to it (its footprint inside the deck, the posts clear)',()=>{const bad=[];
+  for(const t of WP.PARK_TRAILS){const p=WP.trailPoints(t);for(let i=1;i<p.length;i++){const a=TT.trackNearest(p[i-1][0],p[i-1][1],30),b=TT.trackNearest(p[i][0],p[i][1],30);if(!a||!b)continue;
+   const sa=a.side*a.d,sb=b.side*b.d;if(Math.abs(a.s-b.s)>5)continue;if(Math.sign(sa)===Math.sign(sb))continue;/* this segment crosses the centre line */
+   const c=TT.TRAIN_CROSSINGS.find(c=>Math.abs(c.s-a.s)<c.width/2+1);if(!c){bad.push(t.id+' crosses the line off any deck at s '+a.s.toFixed(1));continue;}
+   const dx=p[i][0]-p[i-1][0],dz=p[i][1]-p[i-1][1],l=Math.hypot(dx,dz),k=TT.trackAt(c.s),n={x:k.tz,z:-k.tx},ac=Math.abs((dx*k.tx+dz*k.tz)/l),cr=Math.abs((dx*n.x+dz*n.z)/l),slope=ac/cr;
+   const foot=WP.TRAIL_WIDTH/2/cr;/* half the trail's footprint along the line */const off=Math.abs(a.s+(b.s-a.s)*(sa/(sa-sb))-c.s);
+   if(off+foot>c.width/2+.05)bad.push(`${t.id} at ${c.id}: footprint ${(off+foot).toFixed(2)} > deck half ${c.width/2}`);
+   if(c.skew!=null&&Math.abs(slope-Math.abs(c.skew))>.05)bad.push(`${t.id} at ${c.id}: crosses at ${slope.toFixed(2)} m along per m, the posts expect ${c.skew}`);
+   console.log(`     ${t.id} over ${c.id}: centre ${off.toFixed(2)} m off the deck centre, footprint half ${foot.toFixed(2)} of ${c.width/2}, slope ${slope.toFixed(2)}`);}}
+  none(bad);});
+ await ok('6. the stadium world\'s footpath crossings: each deck has a trail over it (KNOWN OPEN listed, not hidden)',()=>{const KNOWN_OPEN={'west-beach':'3 m deck on the west coast below the terrace wall: no trail reaches it (a 4.5 m trail would not fit the deck; see ROUND4-Q7.md)','park-west-trail':'its trail was dropped (stadium-join: the West Gate apron replaced it): the deck below the terrace wall is reached over the lawn (see ROUND4-Q7.md)'};
+  const lines=WP.PARK_TRAILS.map(t=>WP.trailPoints(t)),bad=[];for(const c of TT.TRAIN_CROSSINGS.filter(c=>c.ped)){const k=TT.trackAt(c.s);if(k.x>-90)continue;/* the stadium world (x < -90) */
+   const has=lines.some(ln=>ln.some(q=>Math.hypot(q[0]-k.x,q[1]-k.z)<1.5));if(has)continue;if(KNOWN_OPEN[c.id])console.log('     KNOWN OPEN '+c.id+': '+KNOWN_OPEN[c.id]);else bad.push(c.id+' ('+k.x.toFixed(1)+','+k.z.toFixed(1)+') has no trail over it');}
+  none(bad);});
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-path-ends: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

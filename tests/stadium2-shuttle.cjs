@@ -30,7 +30,7 @@ ok('crossing: 16 m, centred on the plaza axis z -53.5 (the Main Entrance axis); 
  const st=S.SHUTTLE_STOPS[1];assert.ok(st.s1<S.SHUTTLE_XING.s0,'the Stadium platform ends before the crossing');});
 ok('footpath: the trails\' new curves stay 6.0-7.5 m EAST of the line to the south buffer, never cross it; the beach leg meets the Island Line crossing (-99.36, 114.87)',()=>{
  for(const [k,c] of [['N',S.SHUTTLE_FOOT_N],['S',S.SHUTTLE_FOOT_S]])for(let i=0;i<=300;i++){const p=bz(c,i/300);if(p[1]>79)continue;const h=S.shuttleNearest(p[0],p[1],12);assert.ok(h,k+' near');assert.equal(h.side,1,k+' east at '+p);assert.ok(h.d>6&&h.d<7.5,k+' gap '+h.d.toFixed(2)+' at '+p.map(v=>v.toFixed(1)));}
- let b=Infinity;for(let i=0;i<=400;i++){const p=bz(S.SHUTTLE_FOOT_BEACH,i/400);b=Math.min(b,Math.hypot(p[0]+99.36,p[1]-114.87));const h=S.shuttleNearest(p[0],p[1],4.5);assert.ok(!h,'beach leg clear of the buffer: '+p);}assert.ok(b<1,'crossing miss '+b);
+ let b=Infinity;for(let i=0;i<=400;i++){const p=bz(S.SHUTTLE_FOOT_BEACH,i/400);b=Math.min(b,Math.hypot(p[0]+99.36,p[1]-114.87));const h=S.shuttleNearest(p[0],p[1],4.5);assert.ok(!h,'beach leg clear of the buffer: '+p);}assert.ok(b<6.5,'the curve ends 6 m short of the crossing, ON its line (ROUND4-Q7: S2_TRAIL_TAILS carries it over; the drawn route is checked below) '+b);
  assert.deepEqual(S.SHUTTLE_POND_SPUR,S.SHUTTLE_FOOT_S[3]);assert.ok(S.SHUTTLE_POND_SPUR[1]>S.SHUTTLE_BUFFER_Z.south+8,'the pond walk turns west 8 m+ south of the buffer');});
 ok('the line is NOT in the Island Line\'s TRACK, the shuttle module is import-free, and shuttleNearest agrees with a brute-force scan',()=>{
  const tt=fs.readFileSync(path.join(ROOT,'lib/town/trainTrack.ts'),'utf8');assert.ok(!/shuttle/i.test(tt),'trainTrack.ts never mentions the shuttle');
@@ -61,6 +61,7 @@ const {analyse}=require('../scripts/island-connectivity-core.cjs');
  const reach=(x,z)=>{const c=a.idx(x,z);return c>=0&&!!a.reach[c];};
  ok('switch on: the park trails north-east / south-east are the footpath (curves = SHUTTLE_FOOT_N / _S), the beach leg exists, the plaza = SHUTTLE_PLAZA',()=>{
   const t=id=>W.PARK_TRAILS.find(x=>x.id===id);assert.deepEqual(t('north-east').curve,L.SHUTTLE_FOOT_N);assert.deepEqual(t('south-east').curve,L.SHUTTLE_FOOT_S);assert.ok(t('south-east-beach'));
+  {/* ROUND4-Q7: the DRAWN beach leg (curve + S2_TRAIL_TAILS) runs over the crossing's centre and stays clear of the buffer */const d=W.trailPoints(t('south-east-beach'));let b=Infinity;for(const p of d){b=Math.min(b,Math.hypot(p[0]+99.379,p[1]-114.802));assert.ok(!S.shuttleNearest(p[0],p[1],4.5),'drawn beach leg clear of the buffer: '+p);}assert.ok(b<.7,'drawn crossing miss (points every 1.2 m; stadium2-path-ends 5 measures the crossing itself: 0.00 m) '+b);}
   assert.equal(W.STADIUM_PLAZA.minZ,S.SHUTTLE_PLAZA.minZ);assert.equal(W.STADIUM_PLAZA.maxZ,S.SHUTTLE_PLAZA.maxZ);});
  ok('nothing standing on the road: no collider within the road (3 m of the centre line), end to end',()=>{
   const mine=new Set(['buffer','shelter-post','bench','lamp','board-leg','gate-post','hedge']),bad=[];
