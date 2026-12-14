@@ -27,6 +27,12 @@ export const S2_HALTS=[
 /** The switch-on lap (s): 7 stops at the normal 14 s dwell; cruise comes out 13.56 m/s (live 12.67, the 5-stop switch-on line 14.92: keeping
  *  360 s would need > 16 m/s). HEADWAY = S2_LAP / 3 = 144 s (a train every 2:24 at every stop). */
 export const S2_LAP=432;
+/** round4-Q9 (owner Dec 13: "the tracks have increased. we should add another train"): FOUR trains with the switch on (live: 3), the
+ *  same design (train 3 takes livery 0 again: trainRunning lv = i % LIVERIES.length), evenly spaced on the shared clock: HEADWAY =
+ *  S2_LAP / 4 = 108 s (a train every 1:48 at every stop, live 2:00), the same dwells. Read inline by trainSchedule.ts TRAIN_COUNT.
+ *  The wire carries 3 trains (multiplayer/protocol/seat.ts TRAIN_WIRE_TRAINS, untouched): a rider of train 3 is sent as a plain Idle
+ *  pose at the platform they last stood at (presence.ts), as an old client draws any rider. */
+export const S2_TRAINS=4;
 /** stationNpcs.ts: North's attendant + bench spots at the Kit Shop platform (their pre-Nov-24 spots, git 7993fbfd2, moved with the platform). */
 export const S2_NORTH_NPC={stand:{x:172.43,z:-202.15,yaw:6.2},bench:{x:175.2,z:-201.62,yaw:3.06}} as const;/* (moved -3.91, -0.3 with the platform: 166 not 170, the curve east of it is 194 m) */
 /** The paved links (trainWorld.ts): flat strips [x0, z0, x1, z1, width] from a platform to the shuttle stop / the street. */
@@ -104,8 +110,8 @@ export function s2Links(k:Kit){k.tris.links=0;for(const [x0,z0,x1,z1,w] of S2_RA
 export function s2HaltSign(g:CanvasRenderingContext2D,y0:number,x0:number,H:number,sans:string){const W=1024-x0,cx=x0+W/2;
  g.fillStyle='#fbfaf4';g.fillRect(x0,y0,W,H);g.fillStyle='#2e8b57';g.fillRect(x0+4,y0+4,W-8,H-8);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
  g.font=`800 30px ${sans}`;g.fillText('STADIUM',cx,y0+34,W-24);g.fillText('SHUTTLE ▶',cx,y0+68,W-24);g.font=`600 17px ${sans}`;g.fillText('Trams to the stadium',cx,y0+100,W-20);}
-/** The line board's two lines with the switch on (all seven stops; S2_LAP / 3 = 144 s). */
-export const S2_LINE_TEXT=['North · Kick-about Sands · West Beach · Lily Pond · South · Summit Isle · Coral Cay','A train every 2 min 24 s · Free ride'] as const;
+/** The line board's two lines with the switch on (all seven stops; S2_LAP / S2_TRAINS = 108 s). */
+export const S2_LINE_TEXT=['North · Kick-about Sands · West Beach · Lily Pond · South · Summit Isle · Coral Cay','A train every 1 min 48 s · Free ride'] as const;
 /** The seven switch-on platforms' centres on the line (pinned against trainTrack by tests/stadium2-railstops.cjs). */
 export const S2_STATION_XZ:readonly (readonly [number,number])[]=[[166.5,-206],[-99.5,-204.3],[-403.2,-52.8],[-120.4,120.2],[160.5,223.2],[508.5,198.4],[587.8,-74.1]];
 /** Town.tsx (fail closed): a friend riding is drawn in our train only when the platform they last stood at is one of ours. */
