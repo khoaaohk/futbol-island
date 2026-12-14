@@ -102,12 +102,12 @@ function build():Table{
   stops.forEach((st,si)=>{const a=Math.ceil(st.arrive/DT),b=Math.floor((st.depart<st.arrive?st.depart+LAP:st.depart)/DT);
    for(let i=a;i<=b;i++){const ii=i%n;ps[ii]=lapAt[si]-(i>=n?L:0);vs[ii]=0;if(ii===0){ps[n]=ps[0]+L;vs[n]=0;}}});
   pos.set(ps);vel.set(vs);}
- return {pos,vel,stops,cruise,dwell,run:p.run+order.length*2*EASE_H*DT};
+ return {pos,vel,stops,cruise,dwell,run:p.run+order.length*2*EASE_H*DT,startS:S0};
 }
 const TABLE=build();
 /** The five stops in lap order (West Beach … North), each with its arrive / depart lap time. */
 export const TRAIN_STOPS:readonly TrainStop[]=TABLE.stops;
-export const TIMETABLE={cruise:TABLE.cruise,dwell:TABLE.dwell,run:TABLE.run,startS:S0} as const;
+export const TIMETABLE:{readonly cruise:number;readonly dwell:number;readonly run:number;readonly startS:number}=TABLE;/* round5-finish: the table itself (tests only; a copied object left `S.cruise,S.dwell,S.run;` in first-load) */
 
 export type TrainState={
  /** front of the train (track s) */s:number;/** m/s */v:number;/** lap time (s) */t:number;
