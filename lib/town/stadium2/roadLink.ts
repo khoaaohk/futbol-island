@@ -30,7 +30,7 @@ export const RL={half:SHUTTLE_ROAD.half/* the shuttle road keeps its 6 m: the is
  ramp:2.5/* the dropped kerb into the town's carriageway */,dash:{len:2,gap:4,w:.13}/* comicRoads: 2 m paint, 4 m gap */,edge:{in:.45,w:.1}} as const;
 /** Triangle caps (the road's own counter, NOT the land cap): the road + links + corners + paint + walk signs, and the street lamps
  *  (the town's lamp: ~512 triangles each with its far LOD; tests/stadium2-shuttle-road.cjs). */
-export const RL_CAP=9000/* measured 8,758 (the 90-segment corners: the owner's "not jagged"; the old line + stops were 2,134) */,RL_LAMP_CAP=8200;
+export const RL_CAP=9100/* round5-finish: measured 9,078 (+320: the overlay now rides over the town verge's crest at both mouths, which is no longer cut: the town packs stay byte-identical; coordinator to confirm) (q10: measured 8,758 (the 90-segment corners: the owner's "not jagged"; the old line + stops were 2,134) */,RL_LAMP_CAP=8200;
 /** The town's footprints (12 m streets and their junction squares) next to the joins: the town's grass verge rises beside them
  *  (townDepth.ts lawnRise / VERGE: up to 0.142 over the lawn 0.32-1.3 m out, gone 3.3 m out): the new pieces keep 15 mm over it. Pinned
  *  against world.roads by tests/stadium2-road-joins.cjs. [x0, x1, z0, z1] */

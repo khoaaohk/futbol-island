@@ -27,9 +27,9 @@ const smooth=(t:number)=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u);}
 /** The town's raised grass verge beside its pavements (townDepth.ts vergeProfile, depth weight taken as 1: the highest it can be). */
 export function rlVerge(x:number,z:number){let o=Infinity,edge=false;for(const [x0,x1,z0,z1] of RL_TOWN_FOOT){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);
   if(d<=0&&Math.min(x-x0,x1-x,z-z0,z1-z)<1e-6)edge=true;o=Math.min(o,d);}
- /* round5-finish: the town's verge is no longer cut (the town packs stay the base's), so the overlay rides over its CREST (0.142 from 0.32 to
-    1.3 m out) from the footprint's very edge: the rising first 0.32 m is taken at the crest too (a vertex on the edge with 0 there let the
-    linear fill dip to 3 mm over the crest 1-1.5 m out: the lawn z-fought through the asphalt at both mouths, round5 R-td pictures). */
+ /* round5-finish: the town's verge is no longer cut (the town packs stay the base's): the overlay takes the verge's CREST (0.142) from the
+    footprint's very edge to 1.3 m out (the profile's own rise in its first 0.32 m is taken at the crest): with 0 on the edge the linear fill between it and the next vertex 1-1.5 m out dipped to ~3 mm over the crest and the
+    lawn z-fought through the asphalt at both mouths (round5 R-td pictures). Elsewhere the verge's own profile (as before). */
  if(o<=0&&!edge)return 0;if(o>=VERGE.reach)return 0;return o<=VERGE.flat?.092+VERGE.lip:(.092+VERGE.lip)*(1-smooth((o-VERGE.flat)/(VERGE.reach-VERGE.flat)));}
 export function rlY(g:(x:number,z:number)=>number,roadY:number,x:number,z:number,town=false){if(town){const v=rlVerge(x,z);return v>0?Math.max(RL.TL,DRAWN.lawn+v+.024):RL.TL;}/* round5-finish: town-level pieces outside the footprint (the stub, the mouth fillets, the pavements by the café) cross the verge too */const w=smooth((x-RL.ease.x0)/(RL.ease.x1-RL.ease.x0)),v=rlVerge(x,z);
  const y=(g(x,z)+roadY)*(1-w)+RL.TL*w;return v>0?Math.max(y,DRAWN.lawn+v+.024/* over the verge (drawn under the new piece) and the dead arm's blown sand on it */):y;}
@@ -64,7 +64,7 @@ export function buildRoadLink(t:RLTools):RLStats{
   if(pc.y){/* a ramp quad: its own corner heights, two triangles (bilinear enough over 2.5 x 2 m) */const v=pc.poly.map((p,i)=>[p[0],pc.y![i],p[1]]);up(o,v[0],v[1],v[2]);up(o,v[0],v[2],v[3]);n+=2;
    /* its two sides over the town's carriageway, closed down to the foot's level (no see-through wedge from the side): edges 1 and 3 run
       from the mouth (TL) to the foot */for(let k=0;k<4;k++){let a=v[k],b=v[(k+1)%4];if((Math.abs(a[1]-RL.TL)<1e-6)===(Math.abs(b[1]-RL.TL)<1e-6))continue;if(Math.abs(b[1]-RL.TL)<1e-6)[a,b]=[b,a];const d=[a[0],b[1],a[2]];o.tri(a,b,d);o.tri(a,d,b);n+=2;}
-  }else for(const [a,b,c] of rlTriangles(pc.poly,(x,z)=>Y(x,z,pc.town))){up(o,[a[0],Y(a[0],a[1],pc.town),a[1]],[b[0],Y(b[0],b[1],pc.town),b[1]],[c[0],Y(c[0],c[1],pc.town),c[1]]);n++;}
+  }else for(const [a,b,c] of rlTriangles(pc.poly,pc.town?undefined/* round5-finish: town-level pieces are not draped (their verge lift is per vertex): a drape over the lift's edges cost +1,600 triangles over RL_CAP */:(x,z)=>Y(x,z,pc.town))){up(o,[a[0],Y(a[0],a[1],pc.town),a[1]],[b[0],Y(b[0],b[1],pc.town),b[1]],[c[0],Y(c[0],c[1],pc.town),c[1]]);n++;}
   if(pc.skirt){const ccw=area(pc.poly)>0,sk=t.soup(t.C.skirt,cz,ns);for(let i=0;i<pc.poly.length;i++){if(!pc.skirt[i])continue;const a=pc.poly[i],b=pc.poly[(i+1)%pc.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/RL_MAX_EDGE));
    /* inward normal (2D): left of a->b on a CCW polygon in (x, z) */const nx=(ccw?-1:1)*(b[1]-a[1])/(L||1),nz=(ccw?1:-1)*(b[0]-a[0])/(L||1);
    for(let k=0;k<m;k++){const p=[a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m],q=[a[0]+(b[0]-a[0])*(k+1)/m,a[1]+(b[1]-a[1])*(k+1)/m],yp=Y(p[0],p[1],pc.town),yq=Y(q[0],q[1],pc.town);
