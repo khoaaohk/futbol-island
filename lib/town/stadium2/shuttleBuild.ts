@@ -61,8 +61,9 @@ export const shuttleCell=(z:number)=>'-3:'+Math.floor(z/50);
  *  existing shadow paint batch (+0 draws). */
 export const RL_PAVE='#eddfbc';
 /** round5-tune: the road lamps' lenses (the shared LAMP_LENS paint, no shadow) join the lens batch a neighbouring cell already has
- *  (sphere <= 52 m): cells -3:-3, -3:-1 and -3:0 had no lens batch (3 new draws). */
-const LENS_CELL:Record<string,string>={'-3:-3':'-3:-4','-3:-1':'-3:-2','-3:0':'-3:1'};
+ *  (spheres <= 61 m): cells -3:-3, -3:-1 and -3:0 had no lens batch (3 new draws). -3:0's go to -3:-2 (tile t-2_-1, already in the square
+ *  arrival set), never -3:1: a -3:1 lens sphere stretched to z 5 enters the square-arrival frustum and adds the t-2_0 pack to it (22 > 21). */
+const LENS_CELL:Record<string,string>={'-3:-3':'-3:-4','-3:-1':'-3:-2','-3:0':'-3:-2'};
 
 // A 5 x 7 pixel font for the boards (only the letters the names use); each glyph is drawn as merged rectangles (~6 quads a letter).
 export const GLYPHS:Record<string,string>={A:'.###.#...##...#######...##...##...#',B:'####.#...##...#####.#...##...#####.',C:'.#####....#....#....#....#.....####',D:'####.#...##...##...##...##...#####.',
