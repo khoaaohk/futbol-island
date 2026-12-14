@@ -99,7 +99,13 @@ P.push({id:'n-mouth-fillet',layer:'asphalt',poly:filletAsphalt(nmF),town:true});
 // south: corner, the link (z 71..77) to the stub, the stub (x -49..-41, z 69..77: z 69..71 is the avenue's pavement strip, painted over), the dropped kerb
 P.push({id:'s-corner',layer:'asphalt',poly:[[sW.x,sW.z],...sF.arc,[sF.B[0],SZ1],sWo],skirt:[false,...sF.arc.slice(1).map(()=>true),false,false,true]});
 P.push({id:'s-link',layer:'asphalt',poly:rect(sF.B[0],-49,SZ0,SZ1),skirt:[true,false,true,false]});
-P.push({id:'s-stub',layer:'asphalt',poly:rect(-49,-41,RL.south.mouthZ,SZ1),town:true});
+/** round5-last: the stub's outer corner (-41,77) (the L's outside: the stub turns west into the link) is rounded like the town's kerbs
+ *  (RL.r about (-44,74)), and the pavement wraps it: its back edge blends from the avenue's 2 m (x -39) to the 1 m along Surf & Repair's
+ *  wall (z 78) (radius 5 -> 4, smoothstep in the angle: tangent at both ends): no square asphalt corner, no step between the two strips. */
+const SO={C:[-41-RL.r,SZ1-RL.r] as Pt,n:FILLET_N},soArc=(R:(u:number)=>number):Pt[]=>{const o:Pt[]=[];for(let i=0;i<=SO.n;i++){const u=i/SO.n,a=u*Math.PI/2,r=R(u);o.push([SO.C[0]+Math.cos(a)*r,SO.C[1]+Math.sin(a)*r]);}return o;};
+const soKerb=soArc(()=>RL.r),soBack=soArc(u=>RL.r+2-u*u*(3-2*u));soKerb[0]=[-41,SZ1-RL.r];soKerb[SO.n]=[-41-RL.r,SZ1];soBack[0]=[-39,SZ1-RL.r];soBack[SO.n]=[-41-RL.r,SZ1+1];
+export const RL_STUB_OUTER={C:SO.C,kerb:soKerb,back:soBack};
+P.push({id:'s-stub',layer:'asphalt',poly:[[-49,RL.south.mouthZ],[-41,RL.south.mouthZ],...soKerb,[-49,SZ1]],town:true});
 P.push({id:'s-mouth-fillet-e',layer:'asphalt',poly:filletAsphalt(seF),town:true},{id:'s-mouth-fillet-w',layer:'asphalt',poly:filletAsphalt(swF),town:true});
 {const F=RL_FOOT.south;for(let i=0;i+1<F.x.length;i++)P.push({id:'s-ramp',layer:'asphalt',poly:[[F.x[i],RL.south.mouthZ],[F.x[i],F.z],[F.x[i+1],F.z],[F.x[i+1],RL.south.mouthZ]],y:[RL.TL,F.y[i]+(i===0?.025:.015),F.y[i+1]+.015,RL.TL]/* the kerb-side sample: 25 mm (over the kerb stones) */});}
 // pavements (2 m on the links like the town's; cut where the park footpath crosses; skirts on their lawn side)
@@ -107,7 +113,7 @@ const fn=RL_FOOT_X.north,fs=RL_FOOT_X.south,fh=RL_FOOT_X.half;
 P.push({id:'n-pave-n',layer:'pave',poly:rect(nWo[0]-2.2,fn-fh,NZ0-2,NZ0),skirt:[true,true,false,true]},{id:'n-pave-n2',layer:'pave',poly:rect(fn+fh,RL.north.stripX,NZ0-2,NZ0),skirt:[true,false,false,true]});
 P.push({id:'n-pave-s',layer:'pave',poly:rect(fn+fh,nmF.B[0],NZ1,NZ1+2),skirt:[false,false,true,true]},{id:'n-mouth-pave',layer:'pave',poly:filletPave(nmF,2),town:true});
 P.push({id:'s-pave-n',layer:'pave',poly:rect(fs+fh,swF.B[0],SZ0-2,SZ0),skirt:[true,false,false,true]},{id:'s-mouth-pave-w',layer:'pave',poly:filletPave(swF,2),town:true},{id:'s-mouth-pave-e',layer:'pave',poly:filletPave(seF,2),town:true});
-P.push({id:'s-pave-e',layer:'pave',poly:rect(-41,-39,seF.A[1],SZ1+1),town:true},{id:'s-pave-s-e',layer:'pave',poly:rect(-64,-41,SZ1,SZ1+1),town:true}/* along Surf & Repair's back wall (z 78) and the lawn west of it to the Beach Kitchen */);
+P.push({id:'s-pave-e',layer:'pave',poly:rect(-41,-39,seF.A[1],SZ1-RL.r),town:true},{id:'s-pave-corner',layer:'pave',poly:[...soKerb,...[...soBack].reverse()],town:true},{id:'s-pave-s-e',layer:'pave',poly:rect(-64,-41-RL.r,SZ1,SZ1+1),town:true}/* along Surf & Repair's back wall (z 78) and the lawn west of it to the Beach Kitchen */);
 P.push({id:'s-pave-s-w',layer:'pave',poly:rect(sWo[0]-1.6/* clear of the pond walk's sign (-106.6,78) */,fs-fh,SZ1,SZ1+2),skirt:[false,true,true,true]},{id:'s-pave-s-w2',layer:'pave',poly:rect(fs+fh,-76,SZ1,SZ1+2),skirt:[false,false,true,true]}/* to the Beach Kitchen's west wall */);
 export const RL_PIECES:readonly RLPiece[]=P;
 
