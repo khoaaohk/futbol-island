@@ -59,7 +59,7 @@ const rowLimit=(()=>{const n=TRACK.n,out=new Float32Array(n);
 /** The limit for the FRONT at track s: the lowest over the train's length behind it. */
 function limitAt(s:number){let v=Infinity;for(let d=0;d<=TRAIN_LENGTH;d+=TRACK_DS){const i=Math.floor(wrapS(s-d)/TRACK_DS)%TRACK.n;if(rowLimit[i]<v)v=rowLimit[i];}return v;}
 
-type Table={pos:Float32Array;vel:Float32Array;stops:TrainStop[];cruise:number;dwell:number;run:number};
+type Table={pos:Float32Array;vel:Float32Array;stops:TrainStop[];cruise:number;dwell:number;run:number;startS:number};
 function build():Table{
  const M=Math.ceil(L/DX),dx=L/M;
  const order=TRAIN_STATIONS.map(st=>({st,x:ahead(S0,wrapS(st.s+TRAIN_LENGTH/2))})).map(o=>({...o,x:o.x<1?L:o.x})).sort((a,b)=>a.x-b.x);
