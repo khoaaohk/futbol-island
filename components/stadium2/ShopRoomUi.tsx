@@ -8,6 +8,7 @@ import {storeDoor} from '@/lib/town/stadium2/storePanelState';
 import {paintJoystick} from '@/lib/town/joystickFeedback';
 import {stickInput,stickTravel} from '@/lib/town/floatingStick';
 import {useJoystickBounds} from '@/lib/town/useJoystickBounds';
+import {createShopAmbience,shopClickCue,shopSfx,unlockShopAudio,type ShopAmbience} from '@/lib/shop/shopSound';
 import type {RoomUiProps} from '../rooms/roomPlugins';
 import type {S2ShopRoomInstance} from '@/lib/rooms/stadium2/shopRoomModule';
 import type {ShopRoomNear,ShopRoomScene} from '@/lib/rooms/stadium2/shopRoomScene';
@@ -19,6 +20,12 @@ const NpcConversation=dynamic(()=>retryImport(()=>import('../NpcConversation')),
  * floating stick, keys, tap-to-walk; the prompt pill over the display / the keeper you stand at: "Look" opens the EXISTING view-only
  * item panel (components/stadium2/StorePanel.tsx) on that item, "Talk to <name>" the island's conversation sheet. Nothing to pay,
  * no links. Walking out through the door or Exit returns you to the shopfront on the forecourt.
+ * round4-Q8 (owner: "the stores don't have any sounds"): the Kit Shop room's sound, reused as is (lib/shop/shopSound.ts, no new file or
+ * download): its procedural sports-store bed (rendered once per visit into a looping buffer: the ONE loop) starts on entry (the
+ * Museum's rule: input() when the room becomes active; the first tap / key in the room unlocks it where the browser held it), ducks
+ * under the item panel / keeper chat, fades + suspends on idle (30 s) or a hidden tab, fades out on Exit and is stopped + its context
+ * closed when the room stops being the view; the island's sound mute + the music toggle / volume apply (shopMusicLevel). Buttons
+ * click with the walk-in rooms' UI click (shopClickCue / shopSfx), as in the Kit Shop. No footsteps / door cue: no island room has them.
  */
 export function S2ShopRoomUi(p:RoomUiProps){const inst=p.instance as S2ShopRoomInstance,scene=inst.scene;return scene?<Interior scene={scene} store={inst.store} active={p.active} onLeave={p.onLeave}/>:null;}
 export default S2ShopRoomUi;
@@ -29,7 +36,14 @@ function Interior({scene,store,active,onLeave}:{scene:ShopRoomScene;store:string
  const promptRef=useRef<HTMLButtonElement>(null),joy=useRef<HTMLDivElement>(null),pointer=useRef<number|null>(null),tap=useRef<{x:number;y:number}|null>(null),leaveRef=useRef(onLeave);leaveRef.current=onLeave;
  const covered=!!look||talk;
  const joyRect=useJoystickBounds(joy,active&&!covered);
- const leave=()=>{if(leaving)return;setLeaving(true);scene.clearInput();leaveRef.current();};
+ const ambience=useRef<ShopAmbience|null>(null);
+ const leave=()=>{if(leaving)return;setLeaving(true);ambience.current?.fadeOut(.24);scene.clearInput();leaveRef.current();};
+ // the store bed: only while this room is the view (never at the hidden pre-mount), released on the way out
+ useEffect(()=>{if(!active)return;const a=createShopAmbience();ambience.current=a;(window as unknown as {__s2ShopAmbience?:unknown}).__s2ShopAmbience=a;a.input();
+  const vis=()=>a.visibility();document.addEventListener('visibilitychange',vis);
+  return()=>{document.removeEventListener('visibilitychange',vis);a.dispose();if(ambience.current===a)ambience.current=null;delete (window as unknown as {__s2ShopAmbience?:unknown}).__s2ShopAmbience;};},[active]);
+ useEffect(()=>{ambience.current?.duck(covered);},[covered]);
+ const wake=()=>{if(!active)return;unlockShopAudio();ambience.current?.input();};
  // this visit's callbacks (the scene is built before the UI mounts and kept between visits)
  useEffect(()=>{if(!active)return;
   scene.setCallbacks({onNear:setNear,onExit:()=>leave(),onFirstFrame:()=>setGreet(true),
@@ -50,7 +64,8 @@ function Interior({scene,store,active,onLeave}:{scene:ShopRoomScene;store:string
  const stop=(e?:{pointerId:number})=>{if(e&&e.pointerId!==pointer.current)return;const id=pointer.current;pointer.current=null;joyRect.current=null;if(id!==null&&joy.current?.hasPointerCapture(id))joy.current.releasePointerCapture(id);scene.setStick(0,0);paintJoystick(joy.current,0,0);};
  const move=(e:ReactPointerEvent<HTMLDivElement>)=>{if(pointer.current!==e.pointerId)return;e.preventDefault();const r=joyRect.current??(joyRect.current=e.currentTarget.getBoundingClientRect()),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,T=stickTravel(r.width),{px,py}=stickInput(dx,dy,T);scene.setStick(px/T,py/T);paintJoystick(joy.current,px,py,T);};
  const label=near?(near.kind==='talk'?`Talk to ${keeper.name}`:'Look'):'';
- return <main className={styles.root} aria-label={L.title} data-s2-shoproom={store} data-near={near?(near.kind==='talk'?'talk':near.item):''}>
+ return <main className={styles.root} aria-label={L.title} data-s2-shoproom={store} data-near={near?(near.kind==='talk'?'talk':near.item):''}
+  onPointerDownCapture={wake} onKeyDownCapture={wake} onClickCapture={e=>{if(!active)return;const cue=shopClickCue(e.target);if(cue)shopSfx[cue]();}}>
   <div className={styles.floor} aria-hidden="true" onPointerDown={e=>{tap.current={x:e.clientX,y:e.clientY};}} onPointerCancel={()=>{tap.current=null;}}
    onPointerUp={e=>{const q=tap.current;tap.current=null;if(q&&!covered&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<12)scene.pick(e.clientX,e.clientY);}}/>
   {!look&&<header className={styles.top}>

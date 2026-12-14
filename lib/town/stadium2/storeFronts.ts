@@ -276,7 +276,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
    return near?{key:STORE_FOCUS_KEY,distance:Math.sqrt(best)}:null;
   },
   /** round4-Q8: the outline handle (probes: hover / built) */get outlines(){return outlines;},
-  dispose(){gone=true;outlines?.dispose();outlines=null;storeDoor.enter=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
+  dispose(){gone=true;storeDoor.enter=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
  };
  return api;
 }
