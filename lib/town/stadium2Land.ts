@@ -43,8 +43,17 @@ export const S2_STADIUM={x:-287.5,z:-53.5,bowlW:165,bowlL:205} as const;
 /** The forecourt / fan plaza on the bowl's east side (y 4.2). stadium-shape (Dec 11 2026): the shops moved into the east facade's store
  *  bays (stadium2/layout.ts s2Stores: z -100.5..-74.5 Club Shop, z -32.5..-6.5 Matchday Store); the old store bands are free forecourt. */
 export const S2_FORECOURT={minX:-190,maxX:-130,minZ:-103.5,maxZ:-3.5} as const;
-/** The map / travel arrival: on the forecourt, facing the main gate (west). */
-export const S2_ARRIVAL={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)} as const;/* stadium-fix2: the follow camera never turns (it looks along -16,-23,-33: walkControl.ts), so the
+/** The map / travel arrival (every route: Town go('stadium') via westParkLayout STADIUM_ARRIVAL, the resume spot, the bowl eject). */
+export const S2_ARRIVAL={x:-184,z:-95,yaw:Math.atan2(-1,-1)} as const;/* round4-Q8 (owner Dec 13: "when transporting to the stadium, place the player between
+   the stadium and globe"): on the plaza's north half, on the line from the Club Shop's facade middle (-205, -87.5: layout.ts s2Stores) to
+   the World Globe's centre (globe/placement.ts globePlace: -164, -106), 51 % of the way; 9.3 m off the pool rim, 7.7 m from the nearest
+   kiosk, 4.9 m from the nearest tree's trunk; z > -100 keeps it in the old arrival's land tile (-4:-2); out of both walk-up prompts; facing north-west (the facade + the black MLS GO sign ahead-left, the globe to the right).
+   tests/stadium2-arrival.cjs proves the band, the clearances and the tile. The walk-up planting keeps clear of S2_ARRIVAL_KEEP (the
+   old spot) so the baked plaza is unchanged. Portrait phones: the fixed follow camera (+-9.5 deg across) cannot hold both from any
+   point between them: the facade + sign read up-frame, the globe sits just right of the frame (one step east shows it). */
+/** The old arrival (stadium-fix2 / stadium-merge2): the landscape's 6 m keep-clear ring stays here (landscape.ts s2KeepClear), so moving
+ *  the arrival changes no baked tree / lamp / bench (the plaza packs stay byte-identical). */
+export const S2_ARRIVAL_KEEP={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)} as const;/* stadium-fix2: the follow camera never turns (it looks along -16,-23,-33: walkControl.ts), so the
    arrival stands 19.5 m back from the Main Entrance ON that view line (clear of the entrance planters) (facing it): the gate is the first frame's centre-top on a portrait phone
    and desktop. (-134,-53.5) looked north over the plaza and flags (VERIFY-DEC11 #1). The 17-22 m high Drip FC sign cannot be in a portrait
    frame from any walkable spot (frame top 12 deg under the horizon from 23 m up = the sign must be < 26 m from the camera). *//* stadium-merge2 (Dec 11): -160 -> -134 (back along the entrance axis, still on the forecourt paving, x <= -130): the shop fronts sit ~23 deg off the axis instead of ~49 */
