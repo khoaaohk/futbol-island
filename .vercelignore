@@ -23,6 +23,7 @@ scripts/*
 # rc-area Dec 2: the area pack plan (bake-island-stable.cjs requires island-area-plan.cjs, which loads area-node.cjs for the arrival sets)
 !scripts/island-area-plan.cjs
 !scripts/area-node.cjs
+!scripts/bake-s2-jail.cjs
 PROJECT.md
 
 # Offline film authoring dependencies and source references are not server runtime.
