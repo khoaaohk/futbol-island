@@ -51,7 +51,7 @@ function run(){
   // Dec 10 measurement: 18 of the 49 square packs and 45 of 100 packs differ (13 with new chunk sets in the west / south coast, 32 whose
   // merged island-wide chunks hold re-laid rail or west pieces). Pinned so it cannot silently grow; going to 0 needs the bake to merge the
   // west (and the rail) per tile: LAND-B-DEC10.md, open item for the integration / going-default job.
-  assert.ok(diffSq.length<=21/* round5 release prep (owner Dec 14: "okay to accept 21") */,`square arrival packs that differ from the default: ${diffSq.length} > 21`);assert.ok(diffAll.length<=45,`packs that differ: ${diffAll.length} > 45`);
+  assert.ok(diffSq.length<=21/* round5 release prep (owner Dec 14: "okay to accept 21") */,`square arrival packs that differ from the default: ${diffSq.length} > 21`);assert.ok(diffAll.length<=59/* release-gate (owner Dec 14: "yes on the two limits"): the release s2 bake comics2-d4d21eebce measures 59 */,`packs that differ: ${diffAll.length} > 59`);
   console.log(`     first-load (arrival+global) ${(bytes(raw)/1024).toFixed(0)} KB on vs ${(bytes(D)/1024).toFixed(0)} KB off; west view tiles added ${added.join(' ')||'none'}; differing packs: square ${diffSq.length}/${set(raw).length}, all ${diffAll.length}/${raw.packs.length} (${(diffAll.reduce((s,p)=>s+p.bytes,0)/1048576).toFixed(1)} MB gz)`);});
  await ok('R4 inside: after 10 s only the bowl + gate rings + keep ring + global stay; nothing else fetched; leaving refills paced',async()=>{
   const s=run();s.S2A.installStadium2Area(L);s.move(-160,-53.5);await s.step(40000);

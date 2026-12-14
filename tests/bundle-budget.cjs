@@ -59,7 +59,7 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    pass-lesson engine (lib/passPuzzle + learningPass.ts' engine half, ~48 raw) loads when a coach lesson starts (learningPassLazy.ts), the
    train talk pools (~20 raw) on the first train ride, arcadeToday reads expertIds.ts instead of the expert scenarios. Budget LOWERED to
    measured + 8 raw / + 3 gzip (2661 -> 2637, 7620 -> 7559) so the freed room stays a guard: a raise still needs a trim attempt first. */
-const JS_GZIP_BUDGET_KB=2642.5/* round5 release prep (owner Dec 14: "okay to raise limit"): the ceiling held all week */,JS_RAW_BUDGET_KB=7559;
+const JS_GZIP_BUDGET_KB=2642.5/* round5 release prep (owner Dec 14: "okay to raise limit"): the ceiling held all week */,JS_RAW_BUDGET_KB=7570/* release-gate (owner Dec 14: "yes on the two limits"): release build .next-rcrel measures 7568 KB raw */;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 

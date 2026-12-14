@@ -78,7 +78,7 @@ const SPOTS = [
   ['summit-pitch', 646, 133, 45, 50], ['beach-court', 680, -161, 40], ['stadium-out', -141, -38, 50, 4], S2OFF ? ['stadium-in', -205, -30, 70, 4, [0, 120, 30]] : ['stadium-in', -287.5, -53.5, 70, 4, [0, 120, 30]],
   ['lighthouse', 343, 68, 25, 0, [0, 40, 60]], ['station-north', 15, -204, 40], S2OFF ? ['station-west', -303, -30, 40] : ['station-west', -401.5, -53.5, 40], ['station-south', 160, 221, 40],
   ['station-summit', 507, 196, 40], ['station-cay', 588, -77, 40], ['line-causeway', 492, -142, 40], ['cove-beach', -63, 94, 50], ['summit', 616, 102, 50, 50],
-  ['coral-cay', 612, -160, 60], ['west-park', -264, 14, 50, 4], ['harbour', 108, 196, 50],
+  ['coral-cay', 612, -160, 60], S2OFF ? ['west-park', -264, 14, 50, 4] : ['west-park', -264, 60, 50, 4]/* release-gate (Dec 14 2026): (-264,14) is INSIDE the new bowl (its north stands): a visit there stands in the concourse, where the bowl's occluder hides the island's chunks by design (B/C 'hidden 4' while the observe pass drew all 4); the west park north of the bowl */, ['harbour', 108, 196, 50],
 ].map(([id, x, z, r, y, cam]) => ({ id, x, z, r, y: y || 0, cam }));
 const LOOP = [[103, -20], [170, -177], [15, -204], ...(S2OFF ? [[-205, -30], [-303, -30]] : [[-287.5, -53.5], [-401.5, -53.5]]), [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
 // --only=train-return (area-ride, Dec 5 2026): the short repro (no inventories, no flight unless --fly): train leg + the tour's return + timeline

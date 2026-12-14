@@ -1,5 +1,5 @@
 {
- "written": "2026-12-14T18:07:13.496Z",
+ "written": "2026-12-14T18:58:30.392Z",
  "base": "http://127.0.0.1:10100",
  "note": "visit-pass counts per spot; device = ?prebuilt=0, prebuilt = ?prebuilt=1",
  "profiles": {
@@ -9,140 +9,140 @@
      "filled": 59,
      "drawn": 59,
      "tris": 406348,
-     "cover": 0.6435,
-     "liveDrawn": 293
+     "cover": 0.6439,
+     "liveDrawn": 285
     },
     "arcade-door": {
      "filled": 40,
      "drawn": 40,
      "tris": 333345,
-     "cover": 0.5897,
-     "liveDrawn": 249
+     "cover": 0.5899,
+     "liveDrawn": 247
     },
     "konbini-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 369066,
-     "cover": 0.599,
-     "liveDrawn": 278
+     "cover": 0.6019,
+     "liveDrawn": 272
     },
     "museum-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 520956,
-     "cover": 0.4913,
+     "cover": 0.4921,
      "liveDrawn": 272
     },
     "kit-shop-door": {
      "filled": 18,
      "drawn": 18,
      "tris": 89228,
-     "cover": 0.3163,
-     "liveDrawn": 101
+     "cover": 0.3169,
+     "liveDrawn": 105
     },
     "pitch-11-18": {
      "filled": 19,
      "drawn": 19,
      "tris": 457819,
-     "cover": 0.6962,
-     "liveDrawn": 246
+     "cover": 0.6968,
+     "liveDrawn": 245
     },
     "pitch-11-m80": {
      "filled": 13,
      "drawn": 13,
      "tris": 287232,
-     "cover": 0.5958,
-     "liveDrawn": 187
+     "cover": 0.5995,
+     "liveDrawn": 178
     },
     "pitch-160-m110": {
      "filled": 14,
      "drawn": 14,
      "tris": 165219,
-     "cover": 0.4419,
-     "liveDrawn": 156
+     "cover": 0.4428,
+     "liveDrawn": 150
     },
     "pitch-135-100": {
      "filled": 3,
      "drawn": 3,
      "tris": 480494,
-     "cover": 0.4565,
+     "cover": 0.4573,
      "liveDrawn": 176
     },
     "summit-pitch": {
      "filled": 21,
      "drawn": 21,
      "tris": 381635,
-     "cover": 0.7053,
-     "liveDrawn": 137
+     "cover": 0.7062,
+     "liveDrawn": 133
     },
     "beach-court": {
      "filled": 19,
      "drawn": 19,
      "tris": 167009,
-     "cover": 0.5884,
+     "cover": 0.5885,
      "liveDrawn": 110
     },
     "stadium-out": {
      "filled": 11,
      "drawn": 11,
      "tris": 215049,
-     "cover": 0.5631,
-     "liveDrawn": 128
+     "cover": 0.5636,
+     "liveDrawn": 130
     },
     "stadium-in": {
      "filled": 11,
      "drawn": 11,
      "tris": 63723,
-     "cover": 0.4005,
-     "liveDrawn": 142
+     "cover": 0.4006,
+     "liveDrawn": 147
     },
     "lighthouse": {
      "filled": 15,
      "drawn": 15,
      "tris": 206077,
-     "cover": 0.3261,
-     "liveDrawn": 96
+     "cover": 0.326,
+     "liveDrawn": 98
     },
     "station-north": {
      "filled": 11,
      "drawn": 11,
      "tris": 105075,
-     "cover": 0.1921,
-     "liveDrawn": 83
+     "cover": 0.1925,
+     "liveDrawn": 81
     },
     "station-west": {
      "filled": 16,
      "drawn": 16,
      "tris": 92466,
-     "cover": 0.1093,
-     "liveDrawn": 91
+     "cover": 0.1088,
+     "liveDrawn": 96
     },
     "station-south": {
      "filled": 22,
      "drawn": 22,
      "tris": 511454,
-     "cover": 0.2938,
-     "liveDrawn": 298
+     "cover": 0.2941,
+     "liveDrawn": 302
     },
     "station-summit": {
      "filled": 3,
      "drawn": 3,
      "tris": 260848,
-     "cover": 0.4941,
-     "liveDrawn": 105
+     "cover": 0.4902,
+     "liveDrawn": 110
     },
     "station-cay": {
      "filled": 25,
      "drawn": 25,
      "tris": 230706,
-     "cover": 0.4936,
-     "liveDrawn": 184
+     "cover": 0.4985,
+     "liveDrawn": 179
     },
     "line-causeway": {
      "filled": 23,
      "drawn": 23,
      "tris": 130218,
-     "cover": 0.5331,
+     "cover": 0.5332,
      "liveDrawn": 94
     },
     "cove-beach": {
@@ -150,35 +150,35 @@
      "drawn": 20,
      "tris": 445185,
      "cover": 0.3728,
-     "liveDrawn": 211
+     "liveDrawn": 213
     },
     "summit": {
      "filled": 41,
      "drawn": 41,
      "tris": 381461,
-     "cover": 0.6429,
-     "liveDrawn": 133
+     "cover": 0.6436,
+     "liveDrawn": 128
     },
     "coral-cay": {
      "filled": 39,
      "drawn": 38,
      "tris": 191853,
-     "cover": 0.7849,
+     "cover": 0.785,
      "liveDrawn": 152
     },
     "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140265,
-     "cover": 0.2386,
-     "liveDrawn": 121
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222926,
+     "cover": 0.2541,
+     "liveDrawn": 115
     },
     "harbour": {
      "filled": 37,
      "drawn": 37,
      "tris": 534874,
-     "cover": 0.3853,
-     "liveDrawn": 280
+     "cover": 0.3837,
+     "liveDrawn": 284
     }
    },
    "prebuilt": {
@@ -186,71 +186,71 @@
      "filled": 59,
      "drawn": 59,
      "tris": 406348,
-     "cover": 0.6594,
-     "liveDrawn": 273
+     "cover": 0.6596,
+     "liveDrawn": 287
     },
     "arcade-door": {
      "filled": 40,
      "drawn": 40,
      "tris": 333345,
-     "cover": 0.6115,
-     "liveDrawn": 243
+     "cover": 0.6113,
+     "liveDrawn": 248
     },
     "konbini-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 369066,
-     "cover": 0.615,
-     "liveDrawn": 268
+     "cover": 0.6168,
+     "liveDrawn": 276
     },
     "museum-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 522666,
-     "cover": 0.5166,
-     "liveDrawn": 272
+     "cover": 0.5174,
+     "liveDrawn": 273
     },
     "kit-shop-door": {
      "filled": 18,
      "drawn": 18,
      "tris": 89228,
-     "cover": 0.3183,
-     "liveDrawn": 100
+     "cover": 0.3185,
+     "liveDrawn": 108
     },
     "pitch-11-18": {
      "filled": 19,
      "drawn": 19,
      "tris": 457819,
-     "cover": 0.7157,
-     "liveDrawn": 240
+     "cover": 0.7156,
+     "liveDrawn": 248
     },
     "pitch-11-m80": {
      "filled": 13,
      "drawn": 13,
      "tris": 287232,
-     "cover": 0.6068,
-     "liveDrawn": 181
+     "cover": 0.6096,
+     "liveDrawn": 187
     },
     "pitch-160-m110": {
      "filled": 14,
      "drawn": 14,
      "tris": 173515,
-     "cover": 0.4455,
-     "liveDrawn": 147
+     "cover": 0.4458,
+     "liveDrawn": 155
     },
     "pitch-135-100": {
      "filled": 3,
      "drawn": 3,
      "tris": 491786,
-     "cover": 0.4669,
-     "liveDrawn": 173
+     "cover": 0.4674,
+     "liveDrawn": 174
     },
     "summit-pitch": {
      "filled": 21,
      "drawn": 21,
      "tris": 381635,
-     "cover": 0.7062,
-     "liveDrawn": 134
+     "cover": 0.7057,
+     "liveDrawn": 139
     },
     "beach-court": {
      "filled": 19,
@@ -263,63 +263,63 @@
      "filled": 11,
      "drawn": 11,
      "tris": 215049,
-     "cover": 0.5758,
-     "liveDrawn": 132
+     "cover": 0.5759,
+     "liveDrawn": 129
     },
     "stadium-in": {
      "filled": 11,
      "drawn": 11,
      "tris": 63723,
-     "cover": 0.4004,
-     "liveDrawn": 146
+     "cover": 0.4005,
+     "liveDrawn": 142
     },
     "lighthouse": {
      "filled": 15,
      "drawn": 15,
      "tris": 206077,
-     "cover": 0.3263,
-     "liveDrawn": 100
+     "cover": 0.3264,
+     "liveDrawn": 95
     },
     "station-north": {
      "filled": 11,
      "drawn": 11,
      "tris": 105075,
-     "cover": 0.1982,
-     "liveDrawn": 79
+     "cover": 0.1949,
+     "liveDrawn": 86
     },
     "station-west": {
      "filled": 16,
      "drawn": 16,
      "tris": 92466,
-     "cover": 0.109,
-     "liveDrawn": 96
+     "cover": 0.1092,
+     "liveDrawn": 91
     },
     "station-south": {
      "filled": 22,
      "drawn": 22,
      "tris": 511454,
-     "cover": 0.3143,
-     "liveDrawn": 301
+     "cover": 0.309,
+     "liveDrawn": 302
     },
     "station-summit": {
      "filled": 3,
      "drawn": 3,
      "tris": 260848,
-     "cover": 0.4893,
-     "liveDrawn": 108
+     "cover": 0.4941,
+     "liveDrawn": 104
     },
     "station-cay": {
      "filled": 25,
      "drawn": 25,
      "tris": 230706,
-     "cover": 0.4985,
-     "liveDrawn": 177
+     "cover": 0.4937,
+     "liveDrawn": 184
     },
     "line-causeway": {
      "filled": 23,
      "drawn": 23,
      "tris": 130218,
-     "cover": 0.5331,
+     "cover": 0.5334,
      "liveDrawn": 93
     },
     "cove-beach": {
@@ -327,14 +327,14 @@
      "drawn": 20,
      "tris": 445185,
      "cover": 0.401,
-     "liveDrawn": 209
+     "liveDrawn": 210
     },
     "summit": {
      "filled": 41,
      "drawn": 41,
      "tris": 381461,
-     "cover": 0.6434,
-     "liveDrawn": 127
+     "cover": 0.6426,
+     "liveDrawn": 132
     },
     "coral-cay": {
      "filled": 39,
@@ -344,18 +344,18 @@
      "liveDrawn": 152
     },
     "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140265,
-     "cover": 0.239,
-     "liveDrawn": 126
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222926,
+     "cover": 0.2532,
+     "liveDrawn": 111
     },
     "harbour": {
      "filled": 37,
      "drawn": 37,
      "tris": 534874,
-     "cover": 0.4183,
-     "liveDrawn": 285
+     "cover": 0.4188,
+     "liveDrawn": 280
     }
    }
   },
@@ -365,21 +365,21 @@
      "filled": 59,
      "drawn": 59,
      "tris": 406348,
-     "cover": 0.6434,
-     "liveDrawn": 290
+     "cover": 0.6438,
+     "liveDrawn": 294
     },
     "arcade-door": {
      "filled": 40,
      "drawn": 40,
      "tris": 333345,
-     "cover": 0.5902,
-     "liveDrawn": 247
+     "cover": 0.5901,
+     "liveDrawn": 245
     },
     "konbini-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 369066,
-     "cover": 0.5998,
+     "cover": 0.5993,
      "liveDrawn": 276
     },
     "museum-door": {
@@ -393,576 +393,43 @@
      "filled": 18,
      "drawn": 18,
      "tris": 89228,
-     "cover": 0.3158,
-     "liveDrawn": 109
+     "cover": 0.3161,
+     "liveDrawn": 101
     },
     "pitch-11-18": {
      "filled": 19,
      "drawn": 19,
      "tris": 457819,
-     "cover": 0.6966,
-     "liveDrawn": 253
+     "cover": 0.6965,
+     "liveDrawn": 266
     },
     "pitch-11-m80": {
      "filled": 13,
      "drawn": 13,
      "tris": 287232,
-     "cover": 0.5962,
-     "liveDrawn": 181
+     "cover": 0.5961,
+     "liveDrawn": 187
     },
     "pitch-160-m110": {
      "filled": 14,
      "drawn": 14,
      "tris": 165219,
-     "cover": 0.4416,
-     "liveDrawn": 161
+     "cover": 0.4417,
+     "liveDrawn": 156
     },
     "pitch-135-100": {
      "filled": 3,
      "drawn": 3,
      "tris": 480494,
-     "cover": 0.457,
+     "cover": 0.4567,
      "liveDrawn": 183
     },
     "summit-pitch": {
      "filled": 21,
      "drawn": 21,
      "tris": 381635,
-     "cover": 0.7059,
-     "liveDrawn": 139
-    },
-    "beach-court": {
-     "filled": 19,
-     "drawn": 19,
-     "tris": 167009,
-     "cover": 0.5884,
-     "liveDrawn": 110
-    },
-    "stadium-out": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 215049,
-     "cover": 0.5634,
-     "liveDrawn": 128
-    },
-    "stadium-in": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 63723,
-     "cover": 0.4004,
-     "liveDrawn": 142
-    },
-    "lighthouse": {
-     "filled": 15,
-     "drawn": 15,
-     "tris": 206077,
-     "cover": 0.3258,
-     "liveDrawn": 98
-    },
-    "station-north": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 105075,
-     "cover": 0.1924,
-     "liveDrawn": 82
-    },
-    "station-west": {
-     "filled": 16,
-     "drawn": 16,
-     "tris": 92466,
-     "cover": 0.1064,
-     "liveDrawn": 96
-    },
-    "station-south": {
-     "filled": 22,
-     "drawn": 22,
-     "tris": 513312,
-     "cover": 0.2884,
-     "liveDrawn": 308
-    },
-    "station-summit": {
-     "filled": 3,
-     "drawn": 3,
-     "tris": 260848,
-     "cover": 0.4942,
-     "liveDrawn": 105
-    },
-    "station-cay": {
-     "filled": 25,
-     "drawn": 25,
-     "tris": 230706,
-     "cover": 0.4983,
-     "liveDrawn": 179
-    },
-    "line-causeway": {
-     "filled": 23,
-     "drawn": 23,
-     "tris": 130218,
-     "cover": 0.5329,
-     "liveDrawn": 94
-    },
-    "cove-beach": {
-     "filled": 20,
-     "drawn": 20,
-     "tris": 445185,
-     "cover": 0.3728,
-     "liveDrawn": 215
-    },
-    "summit": {
-     "filled": 41,
-     "drawn": 41,
-     "tris": 381461,
-     "cover": 0.6428,
-     "liveDrawn": 132
-    },
-    "coral-cay": {
-     "filled": 39,
-     "drawn": 38,
-     "tris": 191853,
-     "cover": 0.785,
-     "liveDrawn": 152
-    },
-    "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140265,
-     "cover": 0.2404,
-     "liveDrawn": 121
-    },
-    "harbour": {
-     "filled": 37,
-     "drawn": 37,
-     "tris": 534874,
-     "cover": 0.3853,
-     "liveDrawn": 279
-    }
-   },
-   "prebuilt": {
-    "town-centre": {
-     "filled": 59,
-     "drawn": 59,
-     "tris": 406348,
-     "cover": 0.6594,
-     "liveDrawn": 287
-    },
-    "arcade-door": {
-     "filled": 40,
-     "drawn": 40,
-     "tris": 333345,
-     "cover": 0.6116,
-     "liveDrawn": 247
-    },
-    "konbini-door": {
-     "filled": 38,
-     "drawn": 38,
-     "tris": 369066,
-     "cover": 0.6149,
-     "liveDrawn": 277
-    },
-    "museum-door": {
-     "filled": 38,
-     "drawn": 38,
-     "tris": 523114,
-     "cover": 0.5169,
-     "liveDrawn": 282
-    },
-    "kit-shop-door": {
-     "filled": 18,
-     "drawn": 18,
-     "tris": 89228,
-     "cover": 0.3185,
-     "liveDrawn": 102
-    },
-    "pitch-11-18": {
-     "filled": 19,
-     "drawn": 19,
-     "tris": 457819,
-     "cover": 0.7159,
-     "liveDrawn": 261
-    },
-    "pitch-11-m80": {
-     "filled": 13,
-     "drawn": 13,
-     "tris": 287232,
-     "cover": 0.6067,
-     "liveDrawn": 188
-    },
-    "pitch-160-m110": {
-     "filled": 14,
-     "drawn": 14,
-     "tris": 165219,
-     "cover": 0.4453,
-     "liveDrawn": 154
-    },
-    "pitch-135-100": {
-     "filled": 3,
-     "drawn": 3,
-     "tris": 480494,
-     "cover": 0.4668,
-     "liveDrawn": 180
-    },
-    "summit-pitch": {
-     "filled": 21,
-     "drawn": 21,
-     "tris": 381635,
      "cover": 0.7058,
-     "liveDrawn": 137
-    },
-    "beach-court": {
-     "filled": 19,
-     "drawn": 19,
-     "tris": 167009,
-     "cover": 0.5884,
-     "liveDrawn": 110
-    },
-    "stadium-out": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 215049,
-     "cover": 0.5759,
-     "liveDrawn": 134
-    },
-    "stadium-in": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 63723,
-     "cover": 0.4004,
-     "liveDrawn": 141
-    },
-    "lighthouse": {
-     "filled": 15,
-     "drawn": 15,
-     "tris": 206077,
-     "cover": 0.3263,
-     "liveDrawn": 95
-    },
-    "station-north": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 105075,
-     "cover": 0.1987,
-     "liveDrawn": 87
-    },
-    "station-west": {
-     "filled": 16,
-     "drawn": 16,
-     "tris": 92466,
-     "cover": 0.1093,
-     "liveDrawn": 90
-    },
-    "station-south": {
-     "filled": 22,
-     "drawn": 22,
-     "tris": 513312,
-     "cover": 0.3142,
-     "liveDrawn": 302
-    },
-    "station-summit": {
-     "filled": 3,
-     "drawn": 3,
-     "tris": 260848,
-     "cover": 0.4888,
-     "liveDrawn": 109
-    },
-    "station-cay": {
-     "filled": 25,
-     "drawn": 25,
-     "tris": 230706,
-     "cover": 0.4981,
-     "liveDrawn": 182
-    },
-    "line-causeway": {
-     "filled": 23,
-     "drawn": 23,
-     "tris": 130218,
-     "cover": 0.5321,
-     "liveDrawn": 97
-    },
-    "cove-beach": {
-     "filled": 20,
-     "drawn": 20,
-     "tris": 445185,
-     "cover": 0.4011,
-     "liveDrawn": 216
-    },
-    "summit": {
-     "filled": 41,
-     "drawn": 41,
-     "tris": 381461,
-     "cover": 0.6431,
-     "liveDrawn": 128
-    },
-    "coral-cay": {
-     "filled": 39,
-     "drawn": 38,
-     "tris": 191853,
-     "cover": 0.7849,
-     "liveDrawn": 152
-    },
-    "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140265,
-     "cover": 0.2403,
-     "liveDrawn": 125
-    },
-    "harbour": {
-     "filled": 37,
-     "drawn": 37,
-     "tris": 534874,
-     "cover": 0.419,
-     "liveDrawn": 281
-    }
-   }
-  },
-  "deskwk": {
-   "device": {
-    "town-centre": {
-     "filled": 59,
-     "drawn": 59,
-     "tris": 406348,
-     "cover": 0.6442,
-     "liveDrawn": 280
-    },
-    "arcade-door": {
-     "filled": 40,
-     "drawn": 40,
-     "tris": 333345,
-     "cover": 0.59,
-     "liveDrawn": 246
-    },
-    "konbini-door": {
-     "filled": 38,
-     "drawn": 38,
-     "tris": 369066,
-     "cover": 0.6019,
-     "liveDrawn": 269
-    },
-    "museum-door": {
-     "filled": 38,
-     "drawn": 38,
-     "tris": 520842,
-     "cover": 0.4919,
-     "liveDrawn": 276
-    },
-    "kit-shop-door": {
-     "filled": 18,
-     "drawn": 18,
-     "tris": 89228,
-     "cover": 0.3158,
-     "liveDrawn": 106
-    },
-    "pitch-11-18": {
-     "filled": 19,
-     "drawn": 19,
-     "tris": 457819,
-     "cover": 0.6969,
-     "liveDrawn": 240
-    },
-    "pitch-11-m80": {
-     "filled": 13,
-     "drawn": 13,
-     "tris": 287250,
-     "cover": 0.5966,
-     "liveDrawn": 181
-    },
-    "pitch-160-m110": {
-     "filled": 14,
-     "drawn": 14,
-     "tris": 165219,
-     "cover": 0.4418,
-     "liveDrawn": 151
-    },
-    "pitch-135-100": {
-     "filled": 3,
-     "drawn": 3,
-     "tris": 480380,
-     "cover": 0.457,
-     "liveDrawn": 179
-    },
-    "summit-pitch": {
-     "filled": 21,
-     "drawn": 21,
-     "tris": 381635,
-     "cover": 0.706,
-     "liveDrawn": 134
-    },
-    "beach-court": {
-     "filled": 19,
-     "drawn": 19,
-     "tris": 167009,
-     "cover": 0.5884,
-     "liveDrawn": 110
-    },
-    "stadium-out": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 215049,
-     "cover": 0.5646,
-     "liveDrawn": 128
-    },
-    "stadium-in": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 63721,
-     "cover": 0.4004,
-     "liveDrawn": 141
-    },
-    "lighthouse": {
-     "filled": 15,
-     "drawn": 15,
-     "tris": 205963,
-     "cover": 0.3261,
-     "liveDrawn": 98
-    },
-    "station-north": {
-     "filled": 11,
-     "drawn": 11,
-     "tris": 105075,
-     "cover": 0.1866,
-     "liveDrawn": 80
-    },
-    "station-west": {
-     "filled": 16,
-     "drawn": 16,
-     "tris": 92458,
-     "cover": 0.1078,
-     "liveDrawn": 95
-    },
-    "station-south": {
-     "filled": 22,
-     "drawn": 22,
-     "tris": 511340,
-     "cover": 0.294,
-     "liveDrawn": 297
-    },
-    "station-summit": {
-     "filled": 3,
-     "drawn": 3,
-     "tris": 260848,
-     "cover": 0.4941,
-     "liveDrawn": 104
-    },
-    "station-cay": {
-     "filled": 25,
-     "drawn": 25,
-     "tris": 230706,
-     "cover": 0.4986,
-     "liveDrawn": 178
-    },
-    "line-causeway": {
-     "filled": 23,
-     "drawn": 23,
-     "tris": 130218,
-     "cover": 0.5327,
-     "liveDrawn": 93
-    },
-    "cove-beach": {
-     "filled": 20,
-     "drawn": 20,
-     "tris": 445314,
-     "cover": 0.3725,
-     "liveDrawn": 210
-    },
-    "summit": {
-     "filled": 41,
-     "drawn": 41,
-     "tris": 381461,
-     "cover": 0.6436,
-     "liveDrawn": 126
-    },
-    "coral-cay": {
-     "filled": 39,
-     "drawn": 38,
-     "tris": 191853,
-     "cover": 0.785,
-     "liveDrawn": 152
-    },
-    "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140263,
-     "cover": 0.2387,
-     "liveDrawn": 126
-    },
-    "harbour": {
-     "filled": 37,
-     "drawn": 37,
-     "tris": 534760,
-     "cover": 0.3856,
-     "liveDrawn": 280
-    }
-   },
-   "prebuilt": {
-    "town-centre": {
-     "filled": 59,
-     "drawn": 59,
-     "tris": 406348,
-     "cover": 0.6599,
-     "liveDrawn": 277
-    },
-    "arcade-door": {
-     "filled": 40,
-     "drawn": 40,
-     "tris": 333345,
-     "cover": 0.6115,
-     "liveDrawn": 225
-    },
-    "konbini-door": {
-     "filled": 38,
-     "drawn": 38,
-     "tris": 369066,
-     "cover": 0.6164,
-     "liveDrawn": 263
-    },
-    "museum-door": {
-     "filled": 38,
-     "drawn": 38,
-     "tris": 522666,
-     "cover": 0.517,
-     "liveDrawn": 272
-    },
-    "kit-shop-door": {
-     "filled": 18,
-     "drawn": 18,
-     "tris": 89228,
-     "cover": 0.3186,
-     "liveDrawn": 102
-    },
-    "pitch-11-18": {
-     "filled": 19,
-     "drawn": 19,
-     "tris": 457819,
-     "cover": 0.7158,
-     "liveDrawn": 246
-    },
-    "pitch-11-m80": {
-     "filled": 13,
-     "drawn": 13,
-     "tris": 287232,
-     "cover": 0.6066,
-     "liveDrawn": 177
-    },
-    "pitch-160-m110": {
-     "filled": 14,
-     "drawn": 14,
-     "tris": 173515,
-     "cover": 0.4457,
-     "liveDrawn": 146
-    },
-    "pitch-135-100": {
-     "filled": 3,
-     "drawn": 3,
-     "tris": 491786,
-     "cover": 0.4672,
-     "liveDrawn": 173
-    },
-    "summit-pitch": {
-     "filled": 21,
-     "drawn": 21,
-     "tris": 381635,
-     "cover": 0.7056,
-     "liveDrawn": 137
+     "liveDrawn": 135
     },
     "beach-court": {
      "filled": 19,
@@ -975,43 +442,220 @@
      "filled": 11,
      "drawn": 11,
      "tris": 215049,
-     "cover": 0.5757,
-     "liveDrawn": 134
+     "cover": 0.5634,
+     "liveDrawn": 133
     },
     "stadium-in": {
      "filled": 11,
      "drawn": 11,
      "tris": 63723,
-     "cover": 0.4004,
-     "liveDrawn": 141
+     "cover": 0.4005,
+     "liveDrawn": 142
     },
     "lighthouse": {
      "filled": 15,
      "drawn": 15,
      "tris": 206077,
-     "cover": 0.3264,
+     "cover": 0.326,
      "liveDrawn": 95
     },
     "station-north": {
      "filled": 11,
      "drawn": 11,
      "tris": 105075,
-     "cover": 0.1982,
-     "liveDrawn": 82
+     "cover": 0.1923,
+     "liveDrawn": 81
     },
     "station-west": {
      "filled": 16,
      "drawn": 16,
      "tris": 92466,
      "cover": 0.1095,
-     "liveDrawn": 89
+     "liveDrawn": 92
     },
     "station-south": {
      "filled": 22,
      "drawn": 22,
-     "tris": 511454,
-     "cover": 0.3147,
-     "liveDrawn": 296
+     "tris": 513312,
+     "cover": 0.294,
+     "liveDrawn": 303
+    },
+    "station-summit": {
+     "filled": 3,
+     "drawn": 3,
+     "tris": 260848,
+     "cover": 0.4895,
+     "liveDrawn": 110
+    },
+    "station-cay": {
+     "filled": 25,
+     "drawn": 25,
+     "tris": 230706,
+     "cover": 0.4985,
+     "liveDrawn": 185
+    },
+    "line-causeway": {
+     "filled": 23,
+     "drawn": 23,
+     "tris": 130218,
+     "cover": 0.5323,
+     "liveDrawn": 99
+    },
+    "cove-beach": {
+     "filled": 20,
+     "drawn": 20,
+     "tris": 445185,
+     "cover": 0.3725,
+     "liveDrawn": 218
+    },
+    "summit": {
+     "filled": 41,
+     "drawn": 41,
+     "tris": 381461,
+     "cover": 0.6435,
+     "liveDrawn": 127
+    },
+    "coral-cay": {
+     "filled": 39,
+     "drawn": 38,
+     "tris": 191853,
+     "cover": 0.785,
+     "liveDrawn": 152
+    },
+    "west-park": {
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222926,
+     "cover": 0.2555,
+     "liveDrawn": 112
+    },
+    "harbour": {
+     "filled": 37,
+     "drawn": 37,
+     "tris": 534874,
+     "cover": 0.3855,
+     "liveDrawn": 283
+    }
+   },
+   "prebuilt": {
+    "town-centre": {
+     "filled": 59,
+     "drawn": 59,
+     "tris": 406348,
+     "cover": 0.6598,
+     "liveDrawn": 274
+    },
+    "arcade-door": {
+     "filled": 40,
+     "drawn": 40,
+     "tris": 333345,
+     "cover": 0.6117,
+     "liveDrawn": 256
+    },
+    "konbini-door": {
+     "filled": 38,
+     "drawn": 38,
+     "tris": 369066,
+     "cover": 0.6151,
+     "liveDrawn": 276
+    },
+    "museum-door": {
+     "filled": 38,
+     "drawn": 38,
+     "tris": 523114,
+     "cover": 0.5169,
+     "liveDrawn": 282
+    },
+    "kit-shop-door": {
+     "filled": 18,
+     "drawn": 18,
+     "tris": 89228,
+     "cover": 0.318,
+     "liveDrawn": 116
+    },
+    "pitch-11-18": {
+     "filled": 19,
+     "drawn": 19,
+     "tris": 457819,
+     "cover": 0.7159,
+     "liveDrawn": 250
+    },
+    "pitch-11-m80": {
+     "filled": 13,
+     "drawn": 13,
+     "tris": 287232,
+     "cover": 0.6067,
+     "liveDrawn": 180
+    },
+    "pitch-160-m110": {
+     "filled": 14,
+     "drawn": 14,
+     "tris": 165219,
+     "cover": 0.445,
+     "liveDrawn": 155
+    },
+    "pitch-135-100": {
+     "filled": 3,
+     "drawn": 3,
+     "tris": 480494,
+     "cover": 0.4668,
+     "liveDrawn": 180
+    },
+    "summit-pitch": {
+     "filled": 21,
+     "drawn": 21,
+     "tris": 381635,
+     "cover": 0.706,
+     "liveDrawn": 138
+    },
+    "beach-court": {
+     "filled": 19,
+     "drawn": 19,
+     "tris": 167009,
+     "cover": 0.5884,
+     "liveDrawn": 110
+    },
+    "stadium-out": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 215049,
+     "cover": 0.576,
+     "liveDrawn": 130
+    },
+    "stadium-in": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 63723,
+     "cover": 0.4003,
+     "liveDrawn": 141
+    },
+    "lighthouse": {
+     "filled": 15,
+     "drawn": 15,
+     "tris": 206077,
+     "cover": 0.3262,
+     "liveDrawn": 97
+    },
+    "station-north": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 105075,
+     "cover": 0.1986,
+     "liveDrawn": 83
+    },
+    "station-west": {
+     "filled": 16,
+     "drawn": 16,
+     "tris": 92466,
+     "cover": 0.1068,
+     "liveDrawn": 96
+    },
+    "station-south": {
+     "filled": 22,
+     "drawn": 22,
+     "tris": 513312,
+     "cover": 0.3088,
+     "liveDrawn": 307
     },
     "station-summit": {
      "filled": 3,
@@ -1024,22 +668,22 @@
      "filled": 25,
      "drawn": 25,
      "tris": 230706,
-     "cover": 0.4939,
-     "liveDrawn": 184
+     "cover": 0.4985,
+     "liveDrawn": 178
     },
     "line-causeway": {
      "filled": 23,
      "drawn": 23,
      "tris": 130218,
-     "cover": 0.5332,
-     "liveDrawn": 93
+     "cover": 0.533,
+     "liveDrawn": 92
     },
     "cove-beach": {
      "filled": 20,
      "drawn": 20,
      "tris": 445185,
-     "cover": 0.401,
-     "liveDrawn": 209
+     "cover": 0.4006,
+     "liveDrawn": 213
     },
     "summit": {
      "filled": 41,
@@ -1052,22 +696,378 @@
      "filled": 39,
      "drawn": 38,
      "tris": 191853,
-     "cover": 0.7848,
-     "liveDrawn": 153
+     "cover": 0.7849,
+     "liveDrawn": 152
     },
     "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140265,
-     "cover": 0.2379,
-     "liveDrawn": 121
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222926,
+     "cover": 0.2541,
+     "liveDrawn": 115
     },
     "harbour": {
      "filled": 37,
      "drawn": 37,
      "tris": 534874,
-     "cover": 0.4189,
-     "liveDrawn": 277
+     "cover": 0.4191,
+     "liveDrawn": 280
+    }
+   }
+  },
+  "deskwk": {
+   "device": {
+    "town-centre": {
+     "filled": 59,
+     "drawn": 59,
+     "tris": 406348,
+     "cover": 0.6438,
+     "liveDrawn": 285
+    },
+    "arcade-door": {
+     "filled": 40,
+     "drawn": 40,
+     "tris": 333345,
+     "cover": 0.59,
+     "liveDrawn": 251
+    },
+    "konbini-door": {
+     "filled": 38,
+     "drawn": 38,
+     "tris": 369066,
+     "cover": 0.5995,
+     "liveDrawn": 273
+    },
+    "museum-door": {
+     "filled": 38,
+     "drawn": 38,
+     "tris": 520842,
+     "cover": 0.4916,
+     "liveDrawn": 272
+    },
+    "kit-shop-door": {
+     "filled": 18,
+     "drawn": 18,
+     "tris": 89228,
+     "cover": 0.3164,
+     "liveDrawn": 103
+    },
+    "pitch-11-18": {
+     "filled": 19,
+     "drawn": 19,
+     "tris": 457819,
+     "cover": 0.6966,
+     "liveDrawn": 244
+    },
+    "pitch-11-m80": {
+     "filled": 13,
+     "drawn": 13,
+     "tris": 287250,
+     "cover": 0.5962,
+     "liveDrawn": 183
+    },
+    "pitch-160-m110": {
+     "filled": 14,
+     "drawn": 14,
+     "tris": 165219,
+     "cover": 0.4418,
+     "liveDrawn": 150
+    },
+    "pitch-135-100": {
+     "filled": 3,
+     "drawn": 3,
+     "tris": 480380,
+     "cover": 0.4567,
+     "liveDrawn": 176
+    },
+    "summit-pitch": {
+     "filled": 21,
+     "drawn": 21,
+     "tris": 381635,
+     "cover": 0.7056,
+     "liveDrawn": 139
+    },
+    "beach-court": {
+     "filled": 19,
+     "drawn": 19,
+     "tris": 167009,
+     "cover": 0.5883,
+     "liveDrawn": 110
+    },
+    "stadium-out": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 215049,
+     "cover": 0.5631,
+     "liveDrawn": 133
+    },
+    "stadium-in": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 63721,
+     "cover": 0.4005,
+     "liveDrawn": 142
+    },
+    "lighthouse": {
+     "filled": 15,
+     "drawn": 15,
+     "tris": 205963,
+     "cover": 0.3261,
+     "liveDrawn": 96
+    },
+    "station-north": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 105075,
+     "cover": 0.1923,
+     "liveDrawn": 81
+    },
+    "station-west": {
+     "filled": 16,
+     "drawn": 16,
+     "tris": 92458,
+     "cover": 0.1094,
+     "liveDrawn": 91
+    },
+    "station-south": {
+     "filled": 22,
+     "drawn": 22,
+     "tris": 511340,
+     "cover": 0.2938,
+     "liveDrawn": 302
+    },
+    "station-summit": {
+     "filled": 3,
+     "drawn": 3,
+     "tris": 260848,
+     "cover": 0.4941,
+     "liveDrawn": 105
+    },
+    "station-cay": {
+     "filled": 25,
+     "drawn": 25,
+     "tris": 230706,
+     "cover": 0.4943,
+     "liveDrawn": 185
+    },
+    "line-causeway": {
+     "filled": 23,
+     "drawn": 23,
+     "tris": 130218,
+     "cover": 0.5328,
+     "liveDrawn": 95
+    },
+    "cove-beach": {
+     "filled": 20,
+     "drawn": 20,
+     "tris": 445314,
+     "cover": 0.372,
+     "liveDrawn": 210
+    },
+    "summit": {
+     "filled": 41,
+     "drawn": 41,
+     "tris": 381461,
+     "cover": 0.6432,
+     "liveDrawn": 132
+    },
+    "coral-cay": {
+     "filled": 39,
+     "drawn": 38,
+     "tris": 191853,
+     "cover": 0.785,
+     "liveDrawn": 153
+    },
+    "west-park": {
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222902,
+     "cover": 0.254,
+     "liveDrawn": 110
+    },
+    "harbour": {
+     "filled": 37,
+     "drawn": 37,
+     "tris": 534760,
+     "cover": 0.3858,
+     "liveDrawn": 283
+    }
+   },
+   "prebuilt": {
+    "town-centre": {
+     "filled": 59,
+     "drawn": 59,
+     "tris": 406348,
+     "cover": 0.66,
+     "liveDrawn": 276
+    },
+    "arcade-door": {
+     "filled": 40,
+     "drawn": 40,
+     "tris": 333345,
+     "cover": 0.6118,
+     "liveDrawn": 229
+    },
+    "konbini-door": {
+     "filled": 38,
+     "drawn": 38,
+     "tris": 369066,
+     "cover": 0.616,
+     "liveDrawn": 260
+    },
+    "museum-door": {
+     "filled": 38,
+     "drawn": 38,
+     "tris": 522666,
+     "cover": 0.5172,
+     "liveDrawn": 273
+    },
+    "kit-shop-door": {
+     "filled": 18,
+     "drawn": 18,
+     "tris": 89228,
+     "cover": 0.3172,
+     "liveDrawn": 112
+    },
+    "pitch-11-18": {
+     "filled": 19,
+     "drawn": 19,
+     "tris": 457819,
+     "cover": 0.7162,
+     "liveDrawn": 243
+    },
+    "pitch-11-m80": {
+     "filled": 13,
+     "drawn": 13,
+     "tris": 287232,
+     "cover": 0.6068,
+     "liveDrawn": 173
+    },
+    "pitch-160-m110": {
+     "filled": 14,
+     "drawn": 14,
+     "tris": 173515,
+     "cover": 0.4452,
+     "liveDrawn": 156
+    },
+    "pitch-135-100": {
+     "filled": 3,
+     "drawn": 3,
+     "tris": 491786,
+     "cover": 0.4672,
+     "liveDrawn": 176
+    },
+    "summit-pitch": {
+     "filled": 21,
+     "drawn": 21,
+     "tris": 381635,
+     "cover": 0.7061,
+     "liveDrawn": 136
+    },
+    "beach-court": {
+     "filled": 19,
+     "drawn": 19,
+     "tris": 167009,
+     "cover": 0.5884,
+     "liveDrawn": 110
+    },
+    "stadium-out": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 215049,
+     "cover": 0.5757,
+     "liveDrawn": 129
+    },
+    "stadium-in": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 63723,
+     "cover": 0.4004,
+     "liveDrawn": 142
+    },
+    "lighthouse": {
+     "filled": 15,
+     "drawn": 15,
+     "tris": 206077,
+     "cover": 0.3266,
+     "liveDrawn": 97
+    },
+    "station-north": {
+     "filled": 11,
+     "drawn": 11,
+     "tris": 105075,
+     "cover": 0.1981,
+     "liveDrawn": 83
+    },
+    "station-west": {
+     "filled": 16,
+     "drawn": 16,
+     "tris": 92466,
+     "cover": 0.1069,
+     "liveDrawn": 95
+    },
+    "station-south": {
+     "filled": 22,
+     "drawn": 22,
+     "tris": 511454,
+     "cover": 0.3143,
+     "liveDrawn": 303
+    },
+    "station-summit": {
+     "filled": 3,
+     "drawn": 3,
+     "tris": 260848,
+     "cover": 0.4942,
+     "liveDrawn": 104
+    },
+    "station-cay": {
+     "filled": 25,
+     "drawn": 25,
+     "tris": 230706,
+     "cover": 0.4988,
+     "liveDrawn": 178
+    },
+    "line-causeway": {
+     "filled": 23,
+     "drawn": 23,
+     "tris": 130218,
+     "cover": 0.5332,
+     "liveDrawn": 93
+    },
+    "cove-beach": {
+     "filled": 20,
+     "drawn": 20,
+     "tris": 445185,
+     "cover": 0.4013,
+     "liveDrawn": 210
+    },
+    "summit": {
+     "filled": 41,
+     "drawn": 41,
+     "tris": 381461,
+     "cover": 0.6433,
+     "liveDrawn": 132
+    },
+    "coral-cay": {
+     "filled": 39,
+     "drawn": 38,
+     "tris": 191853,
+     "cover": 0.7848,
+     "liveDrawn": 152
+    },
+    "west-park": {
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222926,
+     "cover": 0.2535,
+     "liveDrawn": 115
+    },
+    "harbour": {
+     "filled": 37,
+     "drawn": 37,
+     "tris": 534874,
+     "cover": 0.419,
+     "liveDrawn": 283
     }
    }
   },
@@ -1077,71 +1077,71 @@
      "filled": 59,
      "drawn": 59,
      "tris": 406348,
-     "cover": 0.615,
-     "liveDrawn": 263
+     "cover": 0.6157,
+     "liveDrawn": 268
     },
     "arcade-door": {
      "filled": 40,
      "drawn": 40,
      "tris": 333345,
-     "cover": 0.5814,
-     "liveDrawn": 207
+     "cover": 0.5812,
+     "liveDrawn": 211
     },
     "konbini-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 369066,
      "cover": 0.5793,
-     "liveDrawn": 243
+     "liveDrawn": 233
     },
     "museum-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 520842,
-     "cover": 0.4839,
-     "liveDrawn": 240
+     "cover": 0.4837,
+     "liveDrawn": 241
     },
     "kit-shop-door": {
      "filled": 18,
      "drawn": 18,
      "tris": 89720,
-     "cover": 0.3063,
-     "liveDrawn": 86
+     "cover": 0.3064,
+     "liveDrawn": 87
     },
     "pitch-11-18": {
      "filled": 19,
      "drawn": 19,
      "tris": 457819,
      "cover": 0.6748,
-     "liveDrawn": 189
+     "liveDrawn": 185
     },
     "pitch-11-m80": {
      "filled": 13,
      "drawn": 13,
      "tris": 287250,
-     "cover": 0.5789,
-     "liveDrawn": 165
+     "cover": 0.5785,
+     "liveDrawn": 169
     },
     "pitch-160-m110": {
      "filled": 14,
      "drawn": 14,
      "tris": 165219,
      "cover": 0.427,
-     "liveDrawn": 100
+     "liveDrawn": 101
     },
     "pitch-135-100": {
      "filled": 3,
      "drawn": 3,
      "tris": 480380,
      "cover": 0.4382,
-     "liveDrawn": 172
+     "liveDrawn": 173
     },
     "summit-pitch": {
      "filled": 21,
      "drawn": 21,
      "tris": 381635,
-     "cover": 0.706,
-     "liveDrawn": 132
+     "cover": 0.7055,
+     "liveDrawn": 138
     },
     "beach-court": {
      "filled": 19,
@@ -1154,7 +1154,7 @@
      "filled": 11,
      "drawn": 11,
      "tris": 215049,
-     "cover": 0.5628,
+     "cover": 0.5629,
      "liveDrawn": 78
     },
     "stadium-in": {
@@ -1162,90 +1162,90 @@
      "drawn": 11,
      "tris": 63721,
      "cover": 0.4008,
-     "liveDrawn": 107
+     "liveDrawn": 103
     },
     "lighthouse": {
      "filled": 15,
      "drawn": 15,
      "tris": 205963,
      "cover": 0.3259,
-     "liveDrawn": 96
+     "liveDrawn": 91
     },
     "station-north": {
      "filled": 11,
      "drawn": 11,
      "tris": 105075,
-     "cover": 0.1941,
-     "liveDrawn": 63
+     "cover": 0.193,
+     "liveDrawn": 64
     },
     "station-west": {
      "filled": 16,
      "drawn": 16,
      "tris": 92458,
-     "cover": 0.1099,
-     "liveDrawn": 81
+     "cover": 0.1097,
+     "liveDrawn": 79
     },
     "station-south": {
      "filled": 22,
      "drawn": 22,
      "tris": 511340,
-     "cover": 0.292,
-     "liveDrawn": 214
+     "cover": 0.2918,
+     "liveDrawn": 219
     },
     "station-summit": {
      "filled": 3,
      "drawn": 3,
      "tris": 260848,
-     "cover": 0.4896,
-     "liveDrawn": 109
+     "cover": 0.4942,
+     "liveDrawn": 105
     },
     "station-cay": {
      "filled": 25,
      "drawn": 25,
      "tris": 230706,
-     "cover": 0.4985,
-     "liveDrawn": 153
+     "cover": 0.494,
+     "liveDrawn": 159
     },
     "line-causeway": {
      "filled": 23,
      "drawn": 23,
      "tris": 130218,
-     "cover": 0.5328,
+     "cover": 0.5332,
      "liveDrawn": 69
     },
     "cove-beach": {
      "filled": 20,
      "drawn": 20,
      "tris": 445314,
-     "cover": 0.3681,
+     "cover": 0.3683,
      "liveDrawn": 200
     },
     "summit": {
      "filled": 41,
      "drawn": 41,
      "tris": 381461,
-     "cover": 0.6435,
+     "cover": 0.6436,
      "liveDrawn": 123
     },
     "coral-cay": {
      "filled": 39,
      "drawn": 38,
      "tris": 191853,
-     "cover": 0.7854,
-     "liveDrawn": 88
+     "cover": 0.7852,
+     "liveDrawn": 91
     },
     "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140263,
-     "cover": 0.2372,
-     "liveDrawn": 106
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222902,
+     "cover": 0.2382,
+     "liveDrawn": 99
     },
     "harbour": {
      "filled": 37,
      "drawn": 37,
      "tris": 534760,
-     "cover": 0.3833,
+     "cover": 0.3834,
      "liveDrawn": 231
     }
    },
@@ -1262,55 +1262,55 @@
      "drawn": 40,
      "tris": 333345,
      "cover": 0.6032,
-     "liveDrawn": 203
+     "liveDrawn": 207
     },
     "konbini-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 369066,
-     "cover": 0.5951,
-     "liveDrawn": 229
+     "cover": 0.5952,
+     "liveDrawn": 230
     },
     "museum-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 520956,
-     "cover": 0.509,
+     "cover": 0.5091,
      "liveDrawn": 241
     },
     "kit-shop-door": {
      "filled": 18,
      "drawn": 18,
      "tris": 89720,
-     "cover": 0.308,
-     "liveDrawn": 92
+     "cover": 0.3086,
+     "liveDrawn": 87
     },
     "pitch-11-18": {
      "filled": 19,
      "drawn": 19,
      "tris": 457819,
-     "cover": 0.6953,
-     "liveDrawn": 188
+     "cover": 0.6955,
+     "liveDrawn": 184
     },
     "pitch-11-m80": {
      "filled": 13,
      "drawn": 13,
      "tris": 287232,
-     "cover": 0.589,
-     "liveDrawn": 162
+     "cover": 0.5895,
+     "liveDrawn": 166
     },
     "pitch-160-m110": {
      "filled": 14,
      "drawn": 14,
      "tris": 165219,
-     "cover": 0.4303,
-     "liveDrawn": 104
+     "cover": 0.4306,
+     "liveDrawn": 100
     },
     "pitch-135-100": {
      "filled": 3,
      "drawn": 3,
      "tris": 480494,
-     "cover": 0.4487,
+     "cover": 0.4486,
      "liveDrawn": 171
     },
     "summit-pitch": {
@@ -1318,63 +1318,63 @@
      "drawn": 21,
      "tris": 297642,
      "cover": 0.7004,
-     "liveDrawn": 135
+     "liveDrawn": 129
     },
     "beach-court": {
      "filled": 19,
      "drawn": 19,
      "tris": 167009,
-     "cover": 0.5883,
-     "liveDrawn": 73
+     "cover": 0.5886,
+     "liveDrawn": 65
     },
     "stadium-out": {
      "filled": 11,
      "drawn": 11,
      "tris": 214843,
-     "cover": 0.5723,
-     "liveDrawn": 79
+     "cover": 0.5758,
+     "liveDrawn": 85
     },
     "stadium-in": {
      "filled": 11,
      "drawn": 11,
      "tris": 63723,
-     "cover": 0.4008,
-     "liveDrawn": 103
+     "cover": 0.4009,
+     "liveDrawn": 100
     },
     "lighthouse": {
      "filled": 15,
      "drawn": 15,
      "tris": 206077,
-     "cover": 0.326,
+     "cover": 0.3263,
      "liveDrawn": 90
     },
     "station-north": {
      "filled": 11,
      "drawn": 11,
      "tris": 105075,
-     "cover": 0.2,
-     "liveDrawn": 66
+     "cover": 0.1931,
+     "liveDrawn": 65
     },
     "station-west": {
      "filled": 16,
      "drawn": 16,
      "tris": 92466,
-     "cover": 0.1091,
-     "liveDrawn": 82
+     "cover": 0.1089,
+     "liveDrawn": 79
     },
     "station-south": {
      "filled": 22,
      "drawn": 22,
-     "tris": 510404,
-     "cover": 0.3067,
-     "liveDrawn": 224
+     "tris": 483205,
+     "cover": 0.3132,
+     "liveDrawn": 210
     },
     "station-summit": {
      "filled": 3,
      "drawn": 3,
      "tris": 260848,
-     "cover": 0.4941,
-     "liveDrawn": 105
+     "cover": 0.4895,
+     "liveDrawn": 110
     },
     "station-cay": {
      "filled": 25,
@@ -1387,15 +1387,15 @@
      "filled": 23,
      "drawn": 23,
      "tris": 130218,
-     "cover": 0.5338,
-     "liveDrawn": 68
+     "cover": 0.5335,
+     "liveDrawn": 69
     },
     "cove-beach": {
      "filled": 20,
      "drawn": 20,
      "tris": 445185,
-     "cover": 0.3975,
-     "liveDrawn": 200
+     "cover": 0.3972,
+     "liveDrawn": 201
     },
     "summit": {
      "filled": 41,
@@ -1408,22 +1408,22 @@
      "filled": 39,
      "drawn": 38,
      "tris": 191853,
-     "cover": 0.785,
-     "liveDrawn": 91
+     "cover": 0.7851,
+     "liveDrawn": 88
     },
     "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 134502,
-     "cover": 0.2375,
-     "liveDrawn": 107
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222926,
+     "cover": 0.2385,
+     "liveDrawn": 103
     },
     "harbour": {
      "filled": 37,
      "drawn": 37,
      "tris": 534874,
-     "cover": 0.4175,
-     "liveDrawn": 227
+     "cover": 0.4177,
+     "liveDrawn": 229
     }
    }
   },
@@ -1434,70 +1434,70 @@
      "drawn": 59,
      "tris": 406348,
      "cover": 0.6133,
-     "liveDrawn": 262
+     "liveDrawn": 263
     },
     "arcade-door": {
      "filled": 40,
      "drawn": 40,
      "tris": 333345,
      "cover": 0.5813,
-     "liveDrawn": 206
+     "liveDrawn": 199
     },
     "konbini-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 369066,
-     "cover": 0.5752,
-     "liveDrawn": 224
+     "cover": 0.576,
+     "liveDrawn": 232
     },
     "museum-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 520956,
      "cover": 0.4816,
-     "liveDrawn": 241
+     "liveDrawn": 240
     },
     "kit-shop-door": {
      "filled": 18,
      "drawn": 18,
      "tris": 89720,
-     "cover": 0.3056,
-     "liveDrawn": 88
+     "cover": 0.3052,
+     "liveDrawn": 92
     },
     "pitch-11-18": {
      "filled": 19,
      "drawn": 19,
      "tris": 457819,
      "cover": 0.6727,
-     "liveDrawn": 188
+     "liveDrawn": 183
     },
     "pitch-11-m80": {
      "filled": 13,
      "drawn": 13,
      "tris": 287232,
-     "cover": 0.5757,
-     "liveDrawn": 169
+     "cover": 0.5761,
+     "liveDrawn": 156
     },
     "pitch-160-m110": {
      "filled": 14,
      "drawn": 14,
      "tris": 165219,
-     "cover": 0.423,
-     "liveDrawn": 101
+     "cover": 0.4231,
+     "liveDrawn": 100
     },
     "pitch-135-100": {
      "filled": 3,
      "drawn": 3,
      "tris": 480494,
-     "cover": 0.436,
-     "liveDrawn": 173
+     "cover": 0.4361,
+     "liveDrawn": 172
     },
     "summit-pitch": {
      "filled": 21,
      "drawn": 21,
      "tris": 381635,
-     "cover": 0.7056,
-     "liveDrawn": 138
+     "cover": 0.7059,
+     "liveDrawn": 133
     },
     "beach-court": {
      "filled": 19,
@@ -1510,7 +1510,7 @@
      "filled": 11,
      "drawn": 11,
      "tris": 215049,
-     "cover": 0.5632,
+     "cover": 0.5629,
      "liveDrawn": 78
     },
     "stadium-in": {
@@ -1518,70 +1518,70 @@
      "drawn": 11,
      "tris": 63723,
      "cover": 0.4009,
-     "liveDrawn": 102
+     "liveDrawn": 101
     },
     "lighthouse": {
      "filled": 15,
      "drawn": 15,
      "tris": 206077,
-     "cover": 0.3259,
-     "liveDrawn": 91
+     "cover": 0.3261,
+     "liveDrawn": 93
     },
     "station-north": {
      "filled": 11,
      "drawn": 11,
      "tris": 105075,
      "cover": 0.192,
-     "liveDrawn": 64
+     "liveDrawn": 63
     },
     "station-west": {
      "filled": 16,
      "drawn": 16,
      "tris": 92466,
-     "cover": 0.1101,
-     "liveDrawn": 79
+     "cover": 0.1074,
+     "liveDrawn": 83
     },
     "station-south": {
      "filled": 22,
      "drawn": 22,
      "tris": 511454,
-     "cover": 0.2929,
-     "liveDrawn": 210
+     "cover": 0.2875,
+     "liveDrawn": 217
     },
     "station-summit": {
      "filled": 3,
      "drawn": 3,
      "tris": 260848,
-     "cover": 0.4885,
-     "liveDrawn": 110
+     "cover": 0.4941,
+     "liveDrawn": 104
     },
     "station-cay": {
      "filled": 25,
      "drawn": 25,
      "tris": 230706,
-     "cover": 0.4976,
-     "liveDrawn": 160
+     "cover": 0.4985,
+     "liveDrawn": 153
     },
     "line-causeway": {
      "filled": 23,
      "drawn": 23,
      "tris": 130218,
-     "cover": 0.5314,
-     "liveDrawn": 75
+     "cover": 0.533,
+     "liveDrawn": 68
     },
     "cove-beach": {
      "filled": 20,
      "drawn": 20,
      "tris": 445185,
-     "cover": 0.367,
-     "liveDrawn": 200
+     "cover": 0.3671,
+     "liveDrawn": 199
     },
     "summit": {
      "filled": 41,
      "drawn": 41,
      "tris": 381461,
-     "cover": 0.6438,
-     "liveDrawn": 125
+     "cover": 0.6437,
+     "liveDrawn": 122
     },
     "coral-cay": {
      "filled": 39,
@@ -1591,17 +1591,17 @@
      "liveDrawn": 91
     },
     "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140265,
-     "cover": 0.2372,
-     "liveDrawn": 106
+     "filled": 5,
+     "drawn": 5,
+     "tris": 222926,
+     "cover": 0.2348,
+     "liveDrawn": 99
     },
     "harbour": {
      "filled": 37,
      "drawn": 37,
      "tris": 534874,
-     "cover": 0.3827,
+     "cover": 0.3828,
      "liveDrawn": 213
     }
    },
@@ -1610,29 +1610,29 @@
      "filled": 59,
      "drawn": 59,
      "tris": 406348,
-     "cover": 0.6279,
-     "liveDrawn": 263
+     "cover": 0.6281,
+     "liveDrawn": 261
     },
     "arcade-door": {
      "filled": 40,
      "drawn": 40,
      "tris": 333345,
-     "cover": 0.6028,
-     "liveDrawn": 205
+     "cover": 0.6029,
+     "liveDrawn": 202
     },
     "konbini-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 369066,
-     "cover": 0.5916,
-     "liveDrawn": 228
+     "cover": 0.5911,
+     "liveDrawn": 223
     },
     "museum-door": {
      "filled": 38,
      "drawn": 38,
      "tris": 520956,
-     "cover": 0.5068,
-     "liveDrawn": 240
+     "cover": 0.5067,
+     "liveDrawn": 241
     },
     "kit-shop-door": {
      "filled": 18,
@@ -1646,20 +1646,20 @@
      "drawn": 19,
      "tris": 457819,
      "cover": 0.6934,
-     "liveDrawn": 185
+     "liveDrawn": 187
     },
     "pitch-11-m80": {
      "filled": 13,
      "drawn": 13,
      "tris": 287232,
-     "cover": 0.5861,
-     "liveDrawn": 159
+     "cover": 0.5859,
+     "liveDrawn": 169
     },
     "pitch-160-m110": {
      "filled": 14,
      "drawn": 14,
      "tris": 165219,
-     "cover": 0.4265,
+     "cover": 0.4266,
      "liveDrawn": 99
     },
     "pitch-135-100": {
@@ -1673,14 +1673,14 @@
      "filled": 21,
      "drawn": 21,
      "tris": 264595,
-     "cover": 0.7003,
-     "liveDrawn": 134
+     "cover": 0.6998,
+     "liveDrawn": 138
     },
     "beach-court": {
      "filled": 19,
      "drawn": 19,
      "tris": 167009,
-     "cover": 0.5885,
+     "cover": 0.5884,
      "liveDrawn": 73
     },
     "stadium-out": {
@@ -1701,84 +1701,84 @@
      "filled": 15,
      "drawn": 15,
      "tris": 206077,
-     "cover": 0.3261,
-     "liveDrawn": 93
+     "cover": 0.326,
+     "liveDrawn": 91
     },
     "station-north": {
      "filled": 11,
      "drawn": 11,
      "tris": 105075,
-     "cover": 0.1998,
+     "cover": 0.1985,
      "liveDrawn": 64
     },
     "station-west": {
      "filled": 16,
      "drawn": 16,
      "tris": 92466,
-     "cover": 0.1064,
-     "liveDrawn": 84
+     "cover": 0.1089,
+     "liveDrawn": 78
     },
     "station-south": {
      "filled": 22,
      "drawn": 22,
-     "tris": 499537,
-     "cover": 0.3109,
-     "liveDrawn": 217
+     "tris": 510404,
+     "cover": 0.3137,
+     "liveDrawn": 212
     },
     "station-summit": {
      "filled": 3,
      "drawn": 3,
      "tris": 260848,
      "cover": 0.494,
-     "liveDrawn": 104
+     "liveDrawn": 103
     },
     "station-cay": {
      "filled": 25,
      "drawn": 25,
      "tris": 230706,
-     "cover": 0.4984,
-     "liveDrawn": 153
+     "cover": 0.4938,
+     "liveDrawn": 158
     },
     "line-causeway": {
      "filled": 23,
      "drawn": 23,
      "tris": 130218,
-     "cover": 0.5333,
-     "liveDrawn": 68
+     "cover": 0.5334,
+     "liveDrawn": 69
     },
     "cove-beach": {
      "filled": 20,
      "drawn": 20,
      "tris": 445185,
-     "cover": 0.3948,
+     "cover": 0.3963,
      "liveDrawn": 200
     },
     "summit": {
      "filled": 41,
      "drawn": 41,
      "tris": 381461,
-     "cover": 0.6433,
-     "liveDrawn": 123
+     "cover": 0.6426,
+     "liveDrawn": 128
     },
     "coral-cay": {
      "filled": 39,
      "drawn": 38,
      "tris": 191853,
-     "cover": 0.7852,
-     "liveDrawn": 91
+     "cover": 0.7851,
+     "liveDrawn": 92
     },
     "west-park": {
-     "filled": 4,
-     "drawn": 4,
-     "tris": 140265,
-     "cover": 0.2372,
-     "liveDrawn": 106
+     "filled": 5,
+     "drawn": 5,
+     "tris": 213214,
+     "cover": 0.2348,
+     "liveDrawn": 99
     },
     "harbour": {
      "filled": 37,
      "drawn": 37,
      "tris": 534874,
-     "cover": 0.4171,
+     "cover": 0.4172,
      "liveDrawn": 213
     }
    }
