@@ -70,7 +70,7 @@ export const PRIVACY_CONTACT:string|null=null;
  * off every `PUB` branch below renders exactly today's text (tests/mp-public-copy.cjs pins it); with it on, the policy describes
  * public play. The "last updated" date moves only with the flag: POLICY_UPDATED_PUBLIC (set it to the day the flag is switched on).
  */
-export const POLICY_UPDATED_PUBLIC='November 13, 2026';
+export const POLICY_UPDATED_PUBLIC='December 14, 2026';/* release-rc (Dec 14 2026): the live site runs with the public-world flag ON, so THIS is the date /privacy shows; it moves with the World Globe text (owner: the page shows December 14) */
 
 export default function PrivacyPolicy(){
  const PUB=publicWorldEnabled();
