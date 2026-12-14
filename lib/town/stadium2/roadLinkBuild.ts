@@ -4,7 +4,8 @@
 // programs); the lamps are the town's 'town' lampPost (lens = the shared LAMP_LENS paint: its night glow) with a comic glow spot each
 // (the island's ONE glow-spot instanced draw: +0 draws), as the stadium plaza's lamps. Static: nothing per frame.
 import * as T from 'three';
-import {RL,RL_PIECES,RL_MARKS,RL_LAMPS,type Pt} from './roadLink';
+import {RL,RL_PIECES,RL_MARKS,RL_LAMPS,RL_TOWN_FOOT,type Pt} from './roadLink';
+import {VERGE,DRAWN} from '../townDepth';
 import {lampPost} from '../lampPost';
 import {glowSpot} from '../comicProps';
 import {LAMP_POOL} from './nightOutside';
@@ -23,7 +24,11 @@ const SKIRT=.16;
 const smooth=(t:number)=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u);};
 /** The surface height of the new pieces: ROAD_Y over the ground (as the shuttle road), easing to the town level RL.TL over the last
  *  6 m before the town's pavement (RL.ease); `town` pieces lie at RL.TL. */
-export function rlY(g:(x:number,z:number)=>number,roadY:number,x:number,z:number,town=false){if(town)return RL.TL;const w=smooth((x-RL.ease.x0)/(RL.ease.x1-RL.ease.x0));return (g(x,z)+roadY)*(1-w)+RL.TL*w;}
+/** The town's raised grass verge beside its pavements (townDepth.ts vergeProfile, depth weight taken as 1: the highest it can be). */
+export function rlVerge(x:number,z:number){let o=Infinity;for(const [x0,x1,z0,z1] of RL_TOWN_FOOT){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1);o=Math.min(o,Math.hypot(dx,dz));}
+ if(o<=0||o>=VERGE.reach)return 0;return o<.12?.08+(.118-.08)*o/.12:o<.32?.118+(.092+VERGE.lip-.118)*(o-.12)/.2:(.092+VERGE.lip)*(1-smooth((o-VERGE.flat)/(VERGE.reach-VERGE.flat)));}
+export function rlY(g:(x:number,z:number)=>number,roadY:number,x:number,z:number,town=false){if(town)return RL.TL;const w=smooth((x-RL.ease.x0)/(RL.ease.x1-RL.ease.x0)),v=rlVerge(x,z);
+ const y=(g(x,z)+roadY)*(1-w)+RL.TL*w;return v>0?Math.max(y,DRAWN.lawn+v+.024/* over the verge (drawn under the new piece) and the dead arm's blown sand on it */):y;}
 const area=(p:readonly Pt[])=>{let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1];}return a/2;};
 /** Triangulate a simple polygon and split every triangle until its edges are <= max (2D). */
 export function rlTriangles(poly:readonly Pt[],h?:(x:number,z:number)=>number):[Pt,Pt,Pt][]{

@@ -116,7 +116,14 @@ function build(t:ShuttleTools):ShuttleStats{
  const R=SHUTTLE_ROAD,top=(k:number)=>mix(INLAY,ROAD_Y,k);
  for(const [s0,s1] of rowsS){const sm=(s0+s1)/2,z=shuttleAt(sm).z,under=[shuttleAt(sm).x,g(shuttleAt(sm).x,z)-1,z],k0=lift(s0),k1=lift(s1),y0=top(k0),y1=top(k1),plaza=inPlaza(sm);
   const paint=plaza?C.inlay:C.asphalt;for(const [a,c] of [[-R.half,0],[0,R.half]] as const)soup(paint,z).quad(off(s0,a,y0),off(s1,a,y1),off(s1,c,y1),off(s0,c,y0),under);
-  for(const e of [-1,1]){const a=e*(ON?R.half-.25:R.half-RL.edge.in-RL.edge.w/2),c=e*(ON?R.half-.1:R.half-RL.edge.in+RL.edge.w/2)/* ROUND4-Q10 off: the town's edge line (comicRoads: h - 0.45, 0.1 wide) */;soup(C.white,z).quad(offA(s0,a,y0+MARK),offA(s1,a,y1+MARK),offA(s1,c,y1+MARK),offA(s0,c,y0+MARK),under);}
+  /* ROUND4-Q10 (T2 on the pond slope: 6-12 mm): off, every mark lies on the asphalt's OWN triangle (each side quad is split on its a-c
+     diagonal by Soup.quad), cut where it crosses that diagonal: paint exactly MARK over the surface it is drawn on */
+  const onRow=(u:number,v:number)=>{const [qa,qc]=v<0||(v===0&&false)?[-R.half,0]:[0,R.half],w=(v-qa)/(qc-qa),A=off(s0,qa,y0),B=off(s1,qa,y1),Cc=off(s1,qc,y1),D=off(s0,qc,y0);
+   const P=u>=w?[0,1,2].map(i=>A[i]+u*(B[i]-A[i])+w*(Cc[i]-B[i])):[0,1,2].map(i=>A[i]+u*(Cc[i]-D[i])+w*(D[i]-A[i]));P[1]+=MARK;return P;};
+  const paintRow=(v1:number,v2:number,u0:number,u1:number)=>{if(v1<0&&v2>0){paintRow(v1,-1e-9,u0,u1);paintRow(1e-9,v2,u0,u1);return;}const side=v1<0?[-R.half,0]:[0,R.half],w1=(v1-side[0])/(side[1]-side[0]),w2=(v2-side[0])/(side[1]-side[0]);
+   const cuts=[u0,...[w1,w2].filter(w=>w>u0+1e-4&&w<u1-1e-4).sort((p,q)=>p-q),u1];for(let i=0;i+1<cuts.length;i++){const ua=cuts[i],ub=cuts[i+1];soup(C.white,z).quad(onRow(ua,v1),onRow(ub,v1),onRow(ub,v2),onRow(ua,v2),under);}};
+  for(const e of [-1,1]){const a=e*(ON?R.half-.25:R.half-RL.edge.in-RL.edge.w/2),c=e*(ON?R.half-.1:R.half-RL.edge.in+RL.edge.w/2)/* ROUND4-Q10 off: the town's edge line (comicRoads: h - 0.45, 0.1 wide) */;
+   if(ON)soup(C.white,z).quad(offA(s0,a,y0+MARK),offA(s1,a,y1+MARK),offA(s1,c,y1+MARK),offA(s0,c,y0+MARK),under);else paintRow(Math.min(a,c),Math.max(a,c),0,1);}
   {const c=[off(s0,-R.half,0),off(s0,R.half,0),off(s1,-R.half,0),off(s1,R.half,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
    /* merge-a (shuttle2 defect 4: grass tufts through the road near Kick-about Sands): the road's paved footprint, one rect per row, so the
       island's ground decals (groundDecalSites.ts: tufts, pebbles, flowers skip surfaceAreas) keep off the asphalt */
@@ -129,8 +136,7 @@ function build(t:ShuttleTools):ShuttleStats{
     {const c=[off(s0,R.half,0),off(s0,PV,0),off(s1,R.half,0),off(s1,PV,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]);t.surfaceAreas.push({kind:PAVING,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}
     for(const v of [-R.half,PV]){const a=off(s0,v,y0),b=off(s1,v,y1),c=off(s1,v,-.16),d=off(s0,v,-.16);soup('#a8a091',z).quad(a,b,c,d,inside);}}
    for(let c=Math.ceil((s0-1)/6)*6;c-1<s1;c+=6){if(c<RL_S.n+6||c>RL_S.s-6||(c+1>SHUTTLE_XING.s0&&c-1<SHUTTLE_XING.s1))continue;const da=Math.max(s0,c-1),db=Math.min(s1,c+1);if(db-da<.05)continue;
-    const on=(d:number,v:number)=>{const t2=(d-s0)/(s1-s0||1),p=offA(s0,v,y0+MARK),q=offA(s1,v,y1+MARK);return [p[0]+(q[0]-p[0])*t2,p[1]+(q[1]-p[1])*t2,p[2]+(q[2]-p[2])*t2];};
-    soup(C.white,z).quad(on(da,-RL.dash.w/2),on(db,-RL.dash.w/2),on(db,RL.dash.w/2),on(da,RL.dash.w/2),under);}}
+    paintRow(-RL.dash.w/2,RL.dash.w/2,(da-s0)/(s1-s0||1),(db-s0)/(s1-s0||1));}}
   else if(!inXing(sm))for(let d=Math.ceil(s0/DASH)*DASH;d<s1;d+=DASH){const da=d,db=Math.min(s1,d+DASH/2);if(db-da<.2)continue;const ya=top(lift(da)),yb=top(lift(db));
    /* ROUND4-Q3 (T2): a dash's corners on the row's own asphalt (interpolated between the row's two cross-sections), not the ground at the dash */
    const on=(d:number,v:number)=>{const t2=(d-s0)/(s1-s0||1),p=offA(s0,v,y0+MARK),q=offA(s1,v,y1+MARK);return [p[0]+(q[0]-p[0])*t2,p[1]+(q[1]-p[1])*t2,p[2]+(q[2]-p[2])*t2];};void ya;void yb;
@@ -201,7 +207,7 @@ function build(t:ShuttleTools):ShuttleStats{
  // ---- the interchange links to the Island Line (stadium-shuttle2; the main-line stops themselves are the "rail-stops" job): a paved
  // strip from each end stop toward where its main-line platform will stand, and a "STADIUM SHUTTLE" sign there facing the train ----
  for(const [li,L0] of SHUTTLE_LINKS.entries()){/* ROUND4-Q10 off: each link starts on the new pavement at the road's corner (north z -165, south z 79) */const L=ON?L0:{...L0,from:[L0.from[0],li?79:-165] as const},dx=L.to[0]-L.from[0],dz=L.to[1]-L.from[1],len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,nx=uz,nz=-ux,hw=L.width/2,n=Math.ceil(len/4),o=soup(C.platform,L.to[1]);
-  for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,P2=(t2:number,v:number)=>{const x=L.from[0]+ux*t2+nx*v,zz=L.from[1]+uz*t2+nz*v;return [x,g(x,zz)+.03,zz];};o.quad(P2(a,-hw),P2(b,-hw),P2(b,hw),P2(a,hw),[L.from[0],-50,L.from[1]]);}
+  for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,P2=(t2:number,v:number)=>{/* ROUND4-Q10 off: the slanted south link's start edge slides along the link onto the pavement's edge z 79 */if(!ON&&li&&t2===0){const bx=L.from[0]+nx*v,bzz=L.from[1]+nz*v,k=(79-bzz)/uz;return [bx+ux*k,g(bx+ux*k,79)+.03,79];}const x=L.from[0]+ux*t2+nx*v,zz=L.from[1]+uz*t2+nz*v;return [x,g(x,zz)+.03,zz];};o.quad(P2(a,-hw),P2(b,-hw),P2(b,hw),P2(a,hw),[L.from[0],-50,L.from[1]]);}
   /* merge-a: one rect per 4 m piece (the paved footprint: no decal / tuft on it; a diagonal link's one bounding box cleared 10 x 34 m of lawn) */
   for(let i=0;i<n;i++){const a=i/n*len,b=(i+1)/n*len,ax=L.from[0]+ux*a,az=L.from[1]+uz*a,bx=L.from[0]+ux*b,bz=L.from[1]+uz*b;t.surfaceAreas.push({kind:PAVING,x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+Math.abs(nx)*L.width,d:Math.abs(bz-az)+Math.abs(nz)*L.width});}
   /* merge-a: where a link meets a raised platform's back (Kick-about Sands halt, 0.55 m), one 0.7 m step at half its height across the

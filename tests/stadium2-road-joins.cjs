@@ -65,6 +65,15 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
   const F=R.RL_FOOT;F.north.z.forEach((z,i)=>{const real=E.groundLift(F.north.x,z+(i===0?.05:i===F.north.z.length-1?-.05:0))+D.DRAWN.asphalt;/* 5 cm inside the carriageway's edge */out.push([`n z ${z}`,+(real*1000).toFixed(1),+(F.north.y[i]*1000).toFixed(1)]);});
   F.south.x.forEach((x,i)=>{const real=E.groundLift(x+(i===0?.05:i===F.south.x.length-1?-.05:0),F.south.z)+D.DRAWN.asphalt;out.push([`s x ${x}`,+(real*1000).toFixed(1),+(F.south.y[i]*1000).toFixed(1)]);});
   console.log('     [where, real mm, table mm] '+JSON.stringify(out));for(const [w,r,t] of out)assert.ok(Math.abs(r-t)<=8,w+' real '+r+' table '+t);});
+ ok('T2 at the mouths (built world, ray-cast every 0.25 m over the overlays on the town: strip, fillets, stubs, dropped kerbs): the top face and the next face under it of another colour >= 10 mm apart',()=>{
+  const T=env.T,ms=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&!o.isInstancedMesh&&!/ocean/.test(o.name))ms.push(o);});const ray=new T.Raycaster(),dn=new T.Vector3(0,-1,0),fr=new T.Vector3(),bad=[];let n=0,minGap=Infinity;
+  const col=h=>{const c=h.object.geometry.getAttribute('color');return c?[c.getX(h.face.a),c.getY(h.face.a),c.getZ(h.face.a)].map(v=>v.toFixed(2)).join(','):'-';};
+  const areas=P.filter(p=>p.town||p.y||p.id==='n-link'||p.id==='s-link').map(bb);
+  for(const a of areas)for(let x=a.x0+.05;x<a.x1;x+=.25)for(let z=a.z0+.05;z<a.z1;z+=.25){if(!P.some(p=>(p.town||p.y||p.id==='n-link'||p.id==='s-link')&&inPoly(p.poly,x,z))||x<-60)continue;ray.set(fr.set(x,30,z),dn);
+   const hs=ray.intersectObjects(ms,false).filter(h=>h.face&&h.face.normal.clone().transformDirection(h.object.matrixWorld).y>.8);if(hs.length<2)continue;n++;const c0=col(hs[0]);const nx=hs.slice(1).find(h=>col(h)!==c0);if(!nx)continue;
+   const gap=hs[0].point.y-nx.point.y;minGap=Math.min(minGap,gap);if(gap<.01)bad.push(`${(gap*1000).toFixed(1)} mm ${c0} over ${col(nx)} at (${x.toFixed(2)},${z.toFixed(2)})`);}
+  {const g={};for(const b of bad){const m=b.match(/([\d.]+) mm (\S+) over (\S+) at \(([-\d.]+),([-\d.]+)\)/);const k=m[2]+'/'+m[3];const e=g[k]||(g[k]={n:0,x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,mm:1e9});e.n++;e.x0=Math.min(e.x0,+m[4]);e.x1=Math.max(e.x1,+m[4]);e.z0=Math.min(e.z0,+m[5]);e.z1=Math.max(e.z1,+m[5]);e.mm=Math.min(e.mm,+m[1]);}for(const [k,e] of Object.entries(g))console.log('     '+k+' '+JSON.stringify(e));}
+  console.log(`     ${n} stacks, the closest ${(minGap*1000).toFixed(1)} mm`);assert.deepEqual(bad.slice(0,6),[]);});
  ok('T3: every new mark lies inside the new asphalt (corners 1 cm in), on the town level only over the town\'s own pieces',()=>{const bad=[];for(const m of R.RL_MARKS){const cx=m.quad.reduce((s,q)=>s+q[0],0)/4,cz=m.quad.reduce((s,q)=>s+q[1],0)/4;
    for(const q of m.quad){const x=q[0]+(cx-q[0])*.02,z=q[1]+(cz-q[1])*.02;if(!newAsphalt(x,z))bad.push(m.id+' ('+x.toFixed(2)+','+z.toFixed(2)+')');}}assert.deepEqual(bad.slice(0,6),[]);});
  ok('T4: town paths that meet the new pieces end on a pavement, not in the asphalt; the park footpaths cross the links on a zebra',()=>{const bad=[];
