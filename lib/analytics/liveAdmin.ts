@@ -9,19 +9,22 @@ import {createHash} from 'crypto';
 import {regionName} from './regions';
 import {playModeOf} from './countIds';
 import {pageKeyIn} from './pageKeys';
-import {LIVE_WINDOWS,emptyLive,emptySources,shapeLive,shapeSources,type LiveReport,type SourcesSummary} from './live';
+import {LIVE_WINDOWS,emptyLive,emptySources,obj,shapeLive,shapeSources,str,type LiveReport,type SourcesSummary} from './live';
 
 /** One answer per window for this long, so the panel's 10 s polls from several open tabs cost at most one RPC per 5 s. */
 export const LIVE_CACHE_MS=5_000;
 const cache=new Map<number,{at:number;report:LiveReport}>();
 export const liveMinutes=(raw:string|null|undefined)=>{const n=Number(raw);return (LIVE_WINDOWS as readonly number[]).includes(n)?n:5;};
 
-export async function rpc(fn:string,args:unknown,fetchImpl:typeof fetch):Promise<{status:number;json:unknown}|null>{
+export async function rpc(fn:string,args:unknown,fetchImpl:typeof fetch):Promise<{status:number;json:unknown;error?:string}|null>{
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key)return null;
  const res=await fetchImpl(url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',cache:'no-store',
   headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(args)});
- return {status:res.status,json:res.ok?JSON.parse(await res.text()||'null'):null};
+ if(res.ok)return {status:res.status,json:JSON.parse(await res.text()||'null')};
+ // Dec 12 2026: keep PostgREST's own error (code + message, e.g. 57014 statement timeout) so /admin can say why; never the key.
+ let error='';try{const e=obj(JSON.parse(await res.text()||'null'));error=[str(e.code),str(e.message)].filter(Boolean).join(' ').slice(0,200);}catch{}
+ return {status:res.status,json:null,error:error||'HTTP '+res.status};
 }
 
 export async function loadLive(minutes:number,{fetchImpl=fetch,now=Date.now()}:{fetchImpl?:typeof fetch;now?:number}={}):Promise<LiveReport>{
