@@ -1,0 +1,121 @@
+// week-W1 (Dec 14 2026; the week audit's camera faults F1-F3 + the gate thresholds). The game's camera chain in Node (the island's follow
+// camera eased to its fixed offset, then lib/town/stadium2/interiorView.ts over it with its weight; mount.ts's side drop-out by
+// occlude.ts s2SideDrops), checked against the bowl's DRAWN triangles (parts.ts + dress.ts) and the World Globe's see-through rule
+// (globe/globeView.ts, as globe.ts runs it a frame):
+//  1. THE GLOBE (F1): the player on a 2 m grid over the plaza within 60 m of the globe + the five kiosk spots, desktop + phone, after a
+//     short walk in and 3 s standing: whenever the segment camera -> the walker's hips / chest / head crosses the sphere, its opacity
+//     (1 - uFade) <= the see-through value (1 - GLOBE_VIEW.see); 0 whenever the camera is in the sphere; walks across the plaza at 4 and
+//     8 m/s: the frames where the sphere is in the way and not yet see-through are counted (the 0.3 s ease) and capped;
+//  2. THE STANDS (F2 / F3): the walker every 2 m along the upper cross aisle all round (+ the VIP terrace) and the lower stand's rows 1,
+//     mid and top all round: the camera's line to the walker's chest crosses no drawn solid (so the camera is in none), the camera is
+//     >= CAM_MIN m from the chest, the chest projects into the lower-middle of the screen (x 0.2-0.8, y 0.4-0.9 from the top), and the
+//     view looks toward the pitch (positive component toward the centre spot), desktop + phone;
+//  3. THE GATES: walking in through every gate (Main Entrance, West Gate, tunnels A-D) from 25 m out to the apron and back out (4 m/s):
+//     the camera's step per frame (the walker's own move taken out) and the frames whose line to the walker crosses a drawn solid.
+// usage: node tests/stadium2-camera-clear.cjs
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),cache=new Map();let LAND=null;
+function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+ const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ vm.runInNewContext(out,{__fiStadium2Land:LAND,module:m,exports:m.exports,console,Math,performance,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;}
+LAND=load(path.join(base,'lib/town/stadium2Land.ts'));
+const L=load(path.join(base,'lib/town/stadium2/layout.ts')),PT=load(path.join(base,'lib/town/stadium2/parts.ts')),IV=load(path.join(base,'lib/town/stadium2/interiorView.ts')),OC=load(path.join(base,'lib/town/stadium2/occlude.ts'));
+const GP=load(path.join(base,'lib/town/stadium2/globe/placement.ts')),GV=load(path.join(base,'lib/town/stadium2/globe/globeView.ts')),SK=load(path.join(base,'lib/town/stadium2/skybox.ts'));
+const P=L.s2Params(),B=P.baseY,C=P.centre,V=IV.VIEW,NAME=['out','stand','ring','pass','stair','wall'];
+let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok  ',name);};
+/** the minimum camera distance from the walker's chest in the stands (m): the stand camera's own floor (interiorView Bt >= 4) */
+const CAM_MIN=4;
+
+// drawn triangles (boxes, oriented boxes, meshes), by group, on a 4 m grid (as stadium2-deck-occlusion.cjs)
+const {parts}=PT.s2Parts(),Dr=load(path.join(base,'lib/town/stadium2/dress.ts')).s2Dress(),tris=[];
+const boxTris=(c,g,id)=>{for(const f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])tris.push({g,id,a:c[f[0]],b:c[f[1]],c:c[f[2]]},{g,id,a:c[f[0]],b:c[f[2]],c:c[f[3]]});};
+for(const p of [...parts,...Dr.parts]){if(p.kind==='box'){const b=p.box,c=[];for(const x of [b.x-b.w/2,b.x+b.w/2])for(const y of [b.y0,b.y1])for(const z of [b.z-b.d/2,b.z+b.d/2])c.push([x,y,z]);boxTris(c,p.group,p.id);}
+ else if(p.kind==='obox'){const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),c=[];for(const lx of [-p.w/2,p.w/2])for(const y of [p.y0,p.y1])for(const lz of [-p.d/2,p.d/2])c.push([p.x+lx*cs+lz*sn,y,p.z-lx*sn+lz*cs]);boxTris(c,p.group,p.id);}
+ else if(p.kind==='mesh'){const q=p.pos;for(let i=0;i+8<q.length;i+=9)tris.push({g:p.group,id:p.id,a:[q[i],q[i+1],q[i+2]],b:[q[i+3],q[i+4],q[i+5]],c:[q[i+6],q[i+7],q[i+8]]});}}
+const CELL=4,grid=new Map();for(const t of tris){const xs=[t.a[0],t.b[0],t.c[0]],zs=[t.a[2],t.b[2],t.c[2]];
+ for(let i=Math.floor(Math.min(...xs)/CELL);i<=Math.floor(Math.max(...xs)/CELL);i++)for(let k=Math.floor(Math.min(...zs)/CELL);k<=Math.floor(Math.max(...zs)/CELL);k++){const key=i+':'+k;let l=grid.get(key);if(!l)grid.set(key,l=[]);l.push(t);}}
+function segTri(o,d,t){const e1=[t.b[0]-t.a[0],t.b[1]-t.a[1],t.b[2]-t.a[2]],e2=[t.c[0]-t.a[0],t.c[1]-t.a[1],t.c[2]-t.a[2]],p=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],det=e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2];
+ if(Math.abs(det)<1e-12)return false;const inv=1/det,s=[o[0]-t.a[0],o[1]-t.a[1],o[2]-t.a[2]],u=(s[0]*p[0]+s[1]*p[1]+s[2]*p[2])*inv;if(u<0||u>1)return false;
+ const q=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],v=(d[0]*q[0]+d[1]*q[1]+d[2]*q[2])*inv;if(v<0||u+v>1)return false;const tt=(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])*inv;return tt>.02&&tt<.98;}
+function blocked(a,b,off){const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],seen=new Set(),steps=Math.ceil(Math.hypot(d[0],d[2])/2)+1;
+ for(let s=0;s<=steps;s++){const key=Math.floor((a[0]+d[0]*s/steps)/CELL)+':'+Math.floor((a[2]+d[2]*s/steps)/CELL);for(const t of grid.get(key)??[]){if(seen.has(t))continue;seen.add(t);if(off.has(t.g))continue;if(segTri(a,d,t))return t.g+'/'+(t.id||'');}}return null;}
+const tall=P.sides.map(s=>({id:s.id,b:L.sideTallBox(s)}));
+const dropped=(px,py,pz,cx,cy,cz)=>new Set(tall.filter(({b})=>OC.s2SideDrops(px,py,pz,cx,cy,cz,b,{nearBowl:true,camUnder:cy<B+P.upper.soffit-.02,midNow:IV.midKeepsDeck(px,pz,py-B),inWall:(x,z)=>L.inS2Bowl(x,z,0)})).map(t=>t.id));
+const SCREENS=[['phone',375/812,[16,23,33]],['desktop',1.6,[18,23,30]]];
+/** the game's camera chain for one walk (pts = {x, z, fl} per frame at 30 fps) */
+function chain(pts,aspect,ofs,each){const v=IV.createInteriorView(),dt=1/30;let cam=null,prev=null,face=0;
+ for(let i=0;i<pts.length;i++){const p=pts[i],fl=p.fl;if(i>0&&Math.hypot(p.x-pts[i-1].x,p.z-pts[i-1].z)>1e-4)face=Math.atan2(p.x-pts[i-1].x,p.z-pts[i-1].z);
+  const tgt=[p.x+ofs[0],fl+ofs[1],p.z+ofs[2]];if(!cam)cam=[...tgt];const kf=1-Math.exp(-dt*4);cam=cam.map((c,k)=>c+(tgt[k]-c)*kf);
+  const s=v.step(p.x,fl,p.z,face,dt,false,false,{x:cam[0],y:cam[1],z:cam[2]},aspect),k=s.w*s.w*(3-2*s.w),c=[cam[0]+(s.cam.x-cam[0])*k,cam[1]+(s.cam.y-cam[1])*k,cam[2]+(s.cam.z-cam[2])*k];
+  /* the look point: the follow camera's (its fixed heading: at the walker) blended with the view's (installInteriorView.apply) */
+  const dist=Math.hypot(s.look.x-s.cam.x,s.look.y-s.cam.y,s.look.z-s.cam.z)||1,fx=p.x-cam[0],fy=fl+1-cam[1],fz=p.z-cam[2],fl0=Math.hypot(fx,fy,fz)||1,lf=[cam[0]+fx/fl0*dist,cam[1]+fy/fl0*dist,cam[2]+fz/fl0*dist];
+  const look=w=>[lf[0]+(s.look.x-lf[0])*w,lf[1]+(s.look.y-lf[1])*w,lf[2]+(s.look.z-lf[2])*w];
+  const step=prev?Math.hypot(c[0]-prev[0]-(p.x-prev[3]),c[1]-prev[1],c[2]-prev[2]-(p.z-prev[4])):0;prev=[...c,p.x,p.z];
+  each(i,p,fl,c,s,step,look(k),s.w>0?s.fov:(aspect<.85?50:42));}}
+/** where a world point lands on the screen (0..1 from the left / top), or null behind the lens */
+function project(c,look,fovDeg,aspect,q){let f=[look[0]-c[0],look[1]-c[1],look[2]-c[2]];const fl=Math.hypot(...f);f=f.map(v=>v/fl);
+ let r=[-f[2],0,f[0]];const rl=Math.hypot(...r)||1;r=r.map(v=>v/rl);const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+ const d=[q[0]-c[0],q[1]-c[1],q[2]-c[2]],zf=d[0]*f[0]+d[1]*f[1]+d[2]*f[2];if(zf<=.05)return null;const t=Math.tan(fovDeg/2*Math.PI/180);
+ const x=(d[0]*r[0]+d[1]*r[1]+d[2]*r[2])/zf/(t*aspect),y=(d[0]*u[0]+d[1]*u[1]+d[2]*u[2])/zf/t;return {x:.5+x/2,y:.5-y/2};}
+const loc=(p,fl)=>[+(p.x-C.x).toFixed(1),+(p.z-C.z).toFixed(1),+(fl-B).toFixed(1)];
+const hit=(p,fl,c)=>blocked([p.x,fl+1.2,p.z],c,dropped(p.x,fl,p.z,c[0],c[1],c[2]));
+const stand=(x,z,fl)=>{const w=[];for(let f=0;f<90;f++)w.push({x,z,fl});return w;};
+
+// ---- 1. the globe ----------------------------------------------------------------------------------------------------------------------
+const G=GP.globePlace(),SC={x:G.x,y:G.y+G.cy,z:G.z},BOB=.25;
+/** the fade as globe.ts runs it over a chain's frames (dt 1/30) */
+function fadeRun(pts,aspect,ofs,each){let st=0,f=0;chain(pts,aspect,ofs,(i,p,fl,c,s,step)=>{st=GV.globeViewState(c[0],c[1],c[2],SC.x,SC.y,SC.z,G.r,p.x,G.y,p.z,st);f=GV.globeFadeStep(f,GV.globeFadeTarget(st),1/30);each(i,p,c,f,st);});}
+/** geometric truth: the camera in the sphere (+ its bob); the segment camera -> hips / chest / head crosses it */
+const camIn=c=>Math.hypot(c[0]-SC.x,c[1]-SC.y,c[2]-SC.z)<G.r+BOB;
+const crosses=(c,p)=>GV.GLOBE_VIEW.body.some(h=>{const d=[p.x-c[0],G.y+h-c[1],p.z-c[2]],l2=d[0]**2+d[1]**2+d[2]**2,t=Math.max(0,Math.min(1,((SC.x-c[0])*d[0]+(SC.y-c[1])*d[1]+(SC.z-c[2])*d[2])/l2));return Math.hypot(c[0]+d[0]*t-SC.x,c[1]+d[1]*t-SC.y,c[2]+d[2]*t-SC.z)<G.r+BOB;});
+const plazaOK=(x,z)=>Math.hypot(x-G.x,z-G.z)>G.R+.5&&!L.inS2Bowl(x,z,0);
+const SEE=1-GV.GLOBE_VIEW.see;
+ok(`globe (F1): every 2 m within 60 m of the globe + the kiosks, desktop + phone: opacity <= ${SEE.toFixed(2)} when the sphere is in the way, 0 with the camera in it`,()=>{
+ const spots=[];for(let x=-60;x<=60;x+=2)for(let z=-60;z<=60;z+=2){const px=G.x+x,pz=G.z+z;if(Math.hypot(x,z)<=60&&plazaOK(px,pz))spots.push({x:px,z:pz,k:false});}
+ for(const k of G.kiosks)spots.push({x:k.x+Math.sin(k.yaw)*1.4,z:k.z+Math.cos(k.yaw)*1.4,k:true});
+ let inN=0,crossN=0,bad=[],kiosk=0;
+ for(const [scr,aspect,ofs] of SCREENS)for(const sp of spots){const w=[];for(let f=0;f<12;f++)w.push({x:sp.x-1.5*(1-f/11),z:sp.z,fl:G.y});for(let f=0;f<90;f++)w.push({x:sp.x,z:sp.z,fl:G.y});
+  let last=null;fadeRun(w,aspect,ofs,(i,p,c,f)=>{if(i===w.length-1)last={c,f};});const op=1-last.f,ci=camIn(last.c),cr=crosses(last.c,sp);
+  if(ci)inN++;else if(cr)crossN++;if(sp.k&&(ci||cr))kiosk++;
+  if(ci&&op>1e-6||cr&&op>SEE+1e-6)bad.push([scr,+(sp.x-G.x).toFixed(0),+(sp.z-G.z).toFixed(0),ci?'in':'between',+op.toFixed(2)]);}
+ console.log(`     spots ${spots.length} x 2 screens; camera in the sphere ${inN}, sphere in the way ${crossN} (kiosk spots affected ${kiosk}); wrong ${bad.length} ${JSON.stringify(bad.slice(0,6))}`);
+ assert.ok(spots.length>2000,'spots '+spots.length);assert.ok(inN>0,'the grid reaches the spots the audit saw (camera in the sphere)');assert.equal(bad.length,0);});
+ok('globe (F1): walks across the plaza past / under the globe (4 + 8 m/s, desktop + phone): sphere-in-the-way frames not yet see-through <= 9 per walk (the 0.3 s ease)',()=>{
+ const res=[];const line=(a,b,spd)=>{const out=[];for(let i=0;i<30;i++)out.push({x:G.x+a[0],z:G.z+a[1],fl:G.y});const l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.ceil(l/(spd/30));for(let i=0;i<=k;i++)out.push({x:G.x+a[0]+(b[0]-a[0])*i/k,z:G.z+a[1]+(b[1]-a[1])*i/k,fl:G.y});for(let i=0;i<30;i++)out.push({x:G.x+b[0],z:G.z+b[1],fl:G.y});return out;};
+ const W=[[[-40,-30],[40,-30]],[[-40,-20],[40,-20]],[[-8,-40],[-8,40]],[[8,-50],[8,50]],[[-40,-45],[30,40]],[[-30,30],[30,-35]],[[0,-50],[0,-18]],[[-50,0],[-18,0]],[[18,0],[50,0]],[[0,18],[0,50]]];
+ for(const spd of [4,8])for(const [a,b] of W){const pts=line(a,b,spd);if(pts.some(p=>!plazaOK(p.x,p.z)))continue;for(const [scr,aspect,ofs] of SCREENS){let late=0,inLate=0;
+   fadeRun(pts,aspect,ofs,(i,p,c,f)=>{if(i<30)return;const op=1-f;if(camIn(c)&&op>.5)inLate++;else if(crosses(c,p)&&op>SEE+1e-6)late++;});res.push({w:JSON.stringify([a,b])+' '+spd,scr,late,inLate});}}
+ for(const r of res)if(r.late||r.inLate)console.log('     '+r.w+' '+r.scr+': late frames '+r.late+', camera-in frames over half opacity '+r.inLate);
+ console.log('     walks '+res.length+'; worst late '+Math.max(...res.map(r=>r.late))+' frames');assert.ok(res.length>=16,'walks '+res.length);
+ for(const r of res){assert.ok(r.late<=9,r.w+' '+r.scr+' late '+r.late);assert.ok(r.inLate<=4,r.w+' '+r.scr+' camera in, opacity > .5 for '+r.inLate);}});
+
+// ---- 2. the stands ---------------------------------------------------------------------------------------------------------------------
+function ringLoop(d,step){const raw=[];for(let i=0;i<2880;i++){const a=i/2880*2*Math.PI,ux=Math.cos(a),uz=Math.sin(a);let lo=10,hi=120;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(IV.ringAt(C.x+ux*m,C.z+uz*m).d<d)lo=m;else hi=m;}raw.push({x:C.x+ux*lo,z:C.z+uz*lo});}
+ const out=[raw[0]];let acc=0;for(let i=1;i<raw.length;i++){acc+=Math.hypot(raw[i].x-raw[i-1].x,raw[i].z-raw[i-1].z);if(acc>=step){out.push(raw[i]);acc=0;}}return out;}
+const E=P.sides.find(s=>s.id==='east'),Dd=L.sideDepths(E),AISLE=L.upperRowTop(0),SKY=SK.S2_SKYBOX;
+const rowH=k=>P.lower.rise*k;/* row k's top (local), k = 1..14 */
+const STANDS=[['upper aisle',ringLoop(Dd.upperFront-E.inner+1.5,2),AISLE],['row 1',ringLoop(.5,2),rowH(1)],['row 7',ringLoop(6.5,2),rowH(7)],['row 14',ringLoop(13.5,2),rowH(14)]];
+{const t=[];for(const d of [49.5,51.9,53,55])for(let a=-12;a<=12;a+=2)t.push({x:C.x+d,z:C.z+a});STANDS.push(['VIP terrace',t,AISLE]);}
+function standCheck(nm,pts,h,bad,tot){for(const [scr,aspect,ofs] of SCREENS)for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length],fl=B+h;let ux=q.x-p.x,uz=q.z-p.z;const ul=Math.hypot(ux,uz);if(ul>3||ul<1e-6){ux=0;uz=1;}else{ux/=ul;uz/=ul;}
+  /* steady: a 1.5 m walk ALONG the row / aisle toward the spot, then 3 s standing */const w=[];for(let f=0;f<12;f++)w.push({x:p.x-ux*1.5*(1-f/11),z:p.z-uz*1.5*(1-f/11),fl});for(let f=0;f<90;f++)w.push({x:p.x,z:p.z,fl});
+  let last=null;chain(w,aspect,ofs,(i,pp,f2,c,s,step,look,fov)=>{if(i===w.length-1)last={c,s,look,fov};});const k=last.s.kind;if(k===V.PASS||k===V.RING||k===V.OUT)continue;tot.n++;
+  const chest=[p.x,fl+1.2,p.z],c=last.c,dist=Math.hypot(c[0]-chest[0],c[1]-chest[1],c[2]-chest[2]),pr=project(c,last.look,last.fov,aspect,chest);
+  const vx=last.look[0]-c[0],vz=last.look[2]-c[2],tw=(vx*(C.x-p.x)+vz*(C.z-p.z))/(Math.hypot(vx,vz)*Math.hypot(C.x-p.x,C.z-p.z)||1);const g=hit(p,fl,c);
+  const why=[g?'blocked '+g:'',dist<CAM_MIN-1e-6?'close '+dist.toFixed(1):'',!pr||pr.x<.2||pr.x>.8||pr.y<.4||pr.y>.9?'screen '+(pr?pr.x.toFixed(2)+','+pr.y.toFixed(2):'behind'):'',tw<=0?'faces away '+tw.toFixed(2):''].filter(Boolean);
+  tot.d=Math.min(tot.d,dist);if(pr){tot.y0=Math.min(tot.y0,pr.y);tot.y1=Math.max(tot.y1,pr.y);}if(why.length)bad.push([nm,scr,...loc(p,fl),NAME[k],...why]);}}
+ok(`stands (F2 / F3): every 2 m round the upper aisle (+ the VIP terrace) and lower rows 1 / 7 / 14, desktop + phone: clear line, >= ${CAM_MIN} m, chest in x .2-.8 / y .4-.9, looking toward the pitch`,()=>{
+ const bad=[],tot={n:0,d:Infinity,y0:1,y1:0};for(const [nm,pts,h] of STANDS)standCheck(nm,pts,h,bad,tot);
+ const by={};for(const b of bad)for(const r of b.slice(6)){const k=b[0]+' '+b[1]+' '+b[5]+' '+r.split(' ')[0];by[k]=(by[k]||0)+1;}
+ console.log(`     samples ${tot.n}; nearest camera ${tot.d.toFixed(2)} m; chest y on screen ${tot.y0.toFixed(2)}..${tot.y1.toFixed(2)}; failing ${bad.length} ${JSON.stringify(by)}`);for(const b of (process.env.SHOW?bad.filter(b=>(b[0]+b[1]).includes(process.env.SHOW)):bad).slice(0,+(process.env.NSHOW||12)))console.log('       '+JSON.stringify(b));
+ assert.ok(tot.n>1500,'samples '+tot.n);assert.equal(bad.length,0);});
+
+// ---- 3. the gates ----------------------------------------------------------------------------------------------------------------------
+ok('gates: walking in through every gate from 25 m out to the apron and back out (4 m/s, desktop + phone): steps + blocked frames',()=>{
+ const res=[];for(const g of IV.__gates?IV.__gates():L.s2Gates()){const pts=[],ix=-g.outX,iz=-g.outZ;let x=g.x+g.outX*25,z=g.z+g.outZ*25;for(let i=0;i<45;i++)pts.push({x,z,fl:B});
+  for(let k=0;k<2000;k++){x+=ix*4/30;z+=iz*4/30;pts.push({x,z,fl:B});if(L.inS2Bowl(x,z,0)&&IV.ringAt(x,z).d<-3)break;}for(let i=0;i<45;i++)pts.push({x,z,fl:B});
+  const back=[...pts].reverse();for(const [dirn,w] of [['in',pts],['out',back]])for(const [scr,aspect,ofs] of SCREENS){let mx=0,mxAt=null,blk=0,run=0,worst=0,first=null;
+   chain(w,aspect,ofs,(i,p,fl,c,s,step)=>{if(i<45)return;if(step>mx){mx=step;mxAt=[...loc(p,fl),NAME[s.kind],+s.w.toFixed(2)];}const b=hit(p,fl,c);if(b){blk++;run++;worst=Math.max(worst,run);first=first||[...loc(p,fl),NAME[s.kind],b];}else run=0;});
+   res.push({g:g.name||g.id,dirn,scr,mx:+mx.toFixed(2),mxAt,blk,worst,first});}}
+ for(const r of res)console.log('     '+r.g+' '+r.dirn+' '+r.scr+': max step '+r.mx+' m '+JSON.stringify(r.mxAt)+'; blocked frames '+r.blk+' (longest run '+r.worst+')'+(r.first?' '+JSON.stringify(r.first):''));
+ assert.ok(res.length>=24);});
+console.log(n+' checks passed');

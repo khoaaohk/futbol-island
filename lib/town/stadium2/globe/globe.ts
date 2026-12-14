@@ -21,6 +21,7 @@ import {globePlace,GLOBE_PROJECTOR,GLOBE_RULES,type GlobeStatId} from './placeme
 import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
 import {LAND,WATER} from './landMask';
 import {globePanel} from './globePanelState';
+import {globeViewState,globeFadeTarget,globeFadeStep,type GlobeViewState} from './globeView';
 import {linkedTexturedMaterial,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
 import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from '../outline';
@@ -195,7 +196,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   if(wait){raf=requestAnimationFrame(tick);return;}
   step++;if(step<=4)raf=requestAnimationFrame(tick);void t0;};
  raf=requestAnimationFrame(tick);
- const camPos=new T.Vector3(),anchor=new T.Vector3(),toC=new T.Vector3();
+ const camPos=new T.Vector3(),anchor=new T.Vector3();let vS:GlobeViewState=0,vT=0,vX=0,vY=0,vZ=0;/* week-W1: the see-through rule's state, clock, last camera */
  const kioskTargets=G.kiosks.map((k,i)=>globeKioskTarget(k,i,G.y));let outlines:PlaceOutlines|null=null;/* round4-Q8: nothing built until a kiosk is first shown */
  return {
   stats,get ready(){return shown;},/** measurement only (the cost runs: with / without): hide every globe draw */hide(h:boolean){forceHide=h;},get near(){return near?.stat??null;},place:G,
@@ -206,19 +207,21 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      if(!hidden){c.place(el,Math.max(90,Math.min(c.width-90,(anchor.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-anchor.y)*c.height/2)));if(el.dataset.s2globeGo!==near.stat)el.dataset.s2globeGo=near.stat;}}
     c.hide(el,hidden);}
    if(shown){c.camera.getWorldPosition(camPos);const d=camPos.distanceTo(group!.position),on=d<GLOBE_RANGE.far&&!forceHide;
-    group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;if(water)water.visible=rim!.visible;glow!.visible=on&&d<GLOBE_RANGE.near&&uni.uFade.value<.3;/* the follow camera inside / behind the ball: no sparkle quads in its face */
+    /* week-W1 (audit F1: the follow camera inside the sphere = a screen of green dots): the see-through rule (globeView.ts), one analytic
+       sphere test a frame: the camera in / within 2 m of the sphere = the sphere + its points / arcs gone; the sphere between the camera and
+       the walker = see-through; eased over ~0.3 s by the clock (a camera jump > 8 m, e.g. a teleport, sets it at once) */
+    {const now=performance.now(),dt=vT?(now-vT)/1000:0,jump=Math.hypot(camPos.x-vX,camPos.y-vY,camPos.z-vZ)>8;vT=now;vX=camPos.x;vY=camPos.y;vZ=camPos.z;
+     vS=on?globeViewState(camPos.x,camPos.y,camPos.z,group!.position.x,group!.position.y,group!.position.z,G.r,c.x,G.y,c.z,vS):0;const tg=globeFadeTarget(vS);
+     uni.uFade.value=jump?tg:globeFadeStep(uni.uFade.value,tg,dt);}
+    const faded=uni.uFade.value>=.999;sphere!.visible=!faded;/* fully faded: neither the sphere nor its points / arcs are drawn (-2 draws) */
+    group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;if(water)water.visible=rim!.visible;glow!.visible=on&&d<GLOBE_RANGE.near;/* week-W1: the points / arcs / projector light fade with the sphere (GLOW_FS x (1 - uFade)) */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
      /* night-n3: the kiosk screens + the rim band (one cloned island material) lit at night like the shop fronts (one uniform, set on change) */
      if(bandNight!==STADIUM_NIGHT.value){bandNight=STADIUM_NIGHT.value;const col=(bandMat as T.MeshStandardMaterial|null)?.color;if(col){const [r,gg,b]=shopNightColor(bandNight);col.setRGB(r,gg,b);}}
-     // the follow camera inside / right behind the ball: screen-door it (the island's see-through rule for what stands between camera and player)
-     toC.copy(camPos).sub(group!.position);const inside=toC.length()<G.r+1.5;let between=false;
-     if(!inside){const px=c.x-camPos.x,py=G.y+1-camPos.y,pz=c.z-camPos.z,l2=px*px+py*py+pz*pz,tt=Math.max(0,Math.min(1,-(toC.x*px+toC.y*py+toC.z*pz)/(l2||1)));
-      between=Math.hypot(toC.x+px*tt,toC.y+py*tt,toC.z+pz*tt)<G.r*.92&&tt<.97;}
-     uni.uFade.value+=((inside?.9:between?.65:0)-uni.uFade.value)*.2;if(uni.uFade.value<.01)uni.uFade.value=0;
      if(data&&painted!==data){painted=data;paintTickers();paintCards();map!.needsUpdate=true;}if(data&&built!==data){built=data;const old=glow!.geometry;glow!.geometry=glowGeo(data);old.dispose();
       stats.tris=[sphere!,glow!,rim!,screens!,...(water?[water]:[])].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);}}
-    stats.draws=on?1+(glow!.visible?1:0)+(rim!.visible?(water?3:2):0):0;}
+    stats.draws=on?(sphere!.visible?1+(glow!.visible?1:0):0)+(rim!.visible?(water?3:2):0):0;}
    /* round4-Q8: the island's outline on the kiosk in reach (gold) / pointed at on desktop (white) */
    {const live=shown&&c.onFoot&&c.canEnter&&!globePanel.get();if(!outlines&&live)outlines=createPlaceOutlines(scene,renderer.domElement,kioskTargets);
     outlines?.update({near:near?kioskTargets[G.kiosks.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live});}
@@ -312,21 +315,21 @@ void main(){float kind=aQ.z,seed=aQ.w;vK=kind;
  vec2 dir=normalize(m1.xy-m2.xy+1e-5);float zv=-m0.z,w=clamp(.02,.0009*zv,.0016*zv);/* polish2-merge: hair-thin: 4 cm full width, held to ~1.5-2.6 px on screen (was max(.12 / .16 loop, .0044 z) half-width: 24-32 cm, ~7 px) */m0.xy+=vec2(-dir.y,dir.x)*aQ.y*w;
  float h=fract(uTime*(kind>1.5?.07:.11)*(.7+.6*seed)+seed)*(kind>1.5?1.8:2.8)/* polish2-P3: staggered: ~8 of the 20 in the air at once */,L=kind>1.5?.45:.32;float tr=(s<=h&&s>=h-L)?pow((s-(h-L))/L,2.4):0.;
  vC=vec2(0.,aQ.y);vA=.03+.97*tr;vP=-1.;vG=1.;gl_Position=projectionMatrix*m0;}`;
-const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop,uBeam,uLandC,uSea;uniform float uNight,uDusk,uTime;varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
-void main(){float boost=1.+2.2*uNight-.25*uDusk;
+const GLOW_FS=`uniform vec3 uPoint,uArc,uLoop,uBeam,uLandC,uSea;uniform float uNight,uDusk,uTime,uFade;varying vec2 vC;varying float vA;varying float vK;varying float vP;varying float vG;
+void main(){float boost=1.+2.2*uNight-.25*uDusk;float keep=1.-uFade;/* week-W1: fades with the sphere (premultiplied: rgb and alpha x keep) */
  /* round4-Q6: the cone (brightest at the lens, fading to the globe, a hollow cone: brighter edges, a slow upward scan, faint rays) and the
     light on the water (a soft blue / lime pool round the projector, rippling, gone by the coping: no hard edge). Night x1.5 at most. */
  if(vK>3.5){float nk=1.+.5*uNight;
   if(vK<4.5){float x=abs(vC.x),s=vC.y,edge=.45+.55*pow(x,3.),fall=.12+.88*pow(1.-s,1.5),scan=.72+.28*smoothstep(.8,1.,fract(s*7.-uTime*.35)),rays=.78+.22*sin(vC.x*13.+uTime*.3);
-   float I=edge*fall*scan*rays*(1.-smoothstep(.88,1.,x))*smoothstep(0.,.06,s)*mix(.42,.6,uNight);gl_FragColor=vec4(mix(uBeam,uSea,s*.6)*I*nk,I*.4);}
+   float I=edge*fall*scan*rays*(1.-smoothstep(.88,1.,x))*smoothstep(0.,.06,s)*mix(.42,.6,uNight);gl_FragColor=vec4(mix(uBeam,uSea,s*.6)*I*nk,I*.4)*keep;}
   else{float k=vC.x,I=pow(1.-k,1.7)*(.72+.28*sin(k*16.-uTime*1.2+sin(vC.y*5.)*.9))*mix(.12,.6,uNight);
-   gl_FragColor=vec4(mix(uLandC,uSea,.5+.5*sin(vC.y*2.+.7))*I*nk,I*.25);}
+   gl_FragColor=vec4(mix(uLandC,uSea,.5+.5*sin(vC.y*2.+.7))*I*nk,I*.25)*keep;}
   #include <colorspace_fragment>
   return;}
  if(vK<.5||vK>2.5){float r=length(vC);if(r>vG)discard;float d=r*r,core=exp(-d*9.)+.1*exp(-d*4.)/* polish2-merge: bright core + a faint small halo (was .35 exp(-1.6 d)) */,star=max(0.,1.-abs(vC.x)*7.)*max(0.,1.-abs(vC.y))+max(0.,1.-abs(vC.y)*7.)*max(0.,1.-abs(vC.x));
   float ring=vP<0.?0.:exp(-pow((r-.9-vP*(vG-1.2))*16.,2.))*(1.-vP)*.7;/* polish2-merge: a thin outline (was *5.) */
   float a=clamp((core+.3*star)*vA+ring,0.,1.);/* round4-Q6: a white-hot core (reads on the neon land) */vec3 pc=mix(vK>2.5?uLoop:uPoint,vec3(1.),smoothstep(.45,.95,exp(-d*9.)));
-  gl_FragColor=vec4(pc*a*min(boost,1.5),a*(.55+.25*uNight));}
- else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.)*.75;vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*min(boost,1.5),a*.45);}/* polish2-merge: lower opacity (was .55 + .25 night), night additive capped (boost <= 1.5, was up to 3.2) */
+  gl_FragColor=vec4(pc*a*min(boost,1.5),a*(.55+.25*uNight))*keep;}
+ else{float e=1.-abs(vC.y);float a=clamp(vA*(.35+.65*e),0.,1.)*.75;vec3 c=vK>1.5?uLoop:uArc;gl_FragColor=vec4(c*a*min(boost,1.5),a*.45)*keep;}/* polish2-merge: lower opacity (was .55 + .25 night), night additive capped (boost <= 1.5, was up to 3.2) */
 #include <colorspace_fragment>
 }`;
