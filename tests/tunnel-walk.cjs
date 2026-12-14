@@ -76,8 +76,8 @@ const ROOT=path.join(__dirname,'..');
  assert(/Train coming: step aside!/.test(town),'the hint');
  // Follow-ups (Nov 27 2026): the ride button shows flying is off in the bore and the cycle skips the jetpack there; bubbles stay in the
  // low chase view; reduced motion gets a short dim instead of the squash.
- assert(/toggleAttribute\('data-no-fly',inTunnelRef\.current\)/.test(town),'the ride button is marked data-no-fly in the tunnel (no badge: owner Nov 27)');
- assert(/\.filter\(m=>!inTunnelRef\.current\|\|tunnelMode\(m\)\)/.test(town),'the ride cycle skips the jetpack in the tunnel (moped -> walk)');
+ assert(/const nf=inTunnelRef\.current(?:\|\|s2NoFlyRef\.current)?,[^\n]{0,200}?toggleAttribute\('data-no-fly',nf\)|toggleAttribute\('data-no-fly',inTunnelRef\.current\)/.test(town),'the ride button is marked data-no-fly in the tunnel (no badge: owner Nov 27)');
+ assert(/\.filter\(m=>!(?:inTunnelRef\.current|\(inTunnelRef\.current\|\|s2NoFlyRef\.current\))\|\|tunnelMode\(m\)\)/.test(town),'the ride cycle skips the jetpack in the tunnel (moped -> walk)');
  const css=fs.readFileSync(path.join(ROOT,'app/globals.css'),'utf8');assert(/\.tunnel-fade\{/.test(css)&&!/travel-nofly/.test(css),'fade layer styles; no no-fly badge');
  for(const k of ['bonkBubble.follow(0,pr.x,bubbleY(','emoteBubbles.follow(0,me.x,bubbleY(','kenjiBubble.follow(0,tr.cabX,bubbleY('])assert(town.includes(k),'bubble kept in view: '+k);
  assert.equal(tw.bumpFade(-1),0);assert.equal(tw.bumpFade(tw.BUMP.doneR),0);assert(Math.abs(tw.bumpFade(.2)-tw.BUMP_FADE)<1e-9,'held through the slide');

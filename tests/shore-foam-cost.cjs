@@ -30,7 +30,7 @@ ok('cost caps: a 4-slot ring buffer, uniforms only (no mesh, no texture, no draw
  assert.equal((shore.match(/new T\.DataTexture\(/g)||[]).length,2,'two baked textures (field + lace), unchanged');
  const town=src('components/Town.tsx');
  assert.equal((town.match(/shoreFoam\.update\(/g)||[]).length,1,'one update per frame');
- assert(/shoreFoam\.update\(active\?dt:0,shoreFoamMode\(heat\.tier,heat\.saver,reduced\)/.test(town),'heat tier, Battery saver and reduced motion gate it');
+ assert(/shoreFoam\.update\(active(?:&&!s2In\(\))?\?dt:0(?:\/\*[^*]*\*\/)?,shoreFoamMode\(heat\.tier,heat\.saver,reduced\)/.test(town),'heat tier, Battery saver and reduced motion gate it');
  assert(/disposers\.add\(\(\)=>shoreFoam\.reset\(\)\)/.test(town)&&/return(?: registerIslandTeardown\()?\(\)=>\{disposers\.runAll\(\);/.test(town),'reset on unmount');});
 
 ok('strip shader: same texture reads (field + ONE lace fetch), none of the lace past STRIP_FAR, interaction on a uniform branch',()=>{

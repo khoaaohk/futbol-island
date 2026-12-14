@@ -22,7 +22,7 @@ ok('switch: every part off by default / lag=0 / lag_primeorder=0; on with lag_pr
   }
   assert.equal(P.poOn('tex', '?lag_primeorder=1&po_off=lwq,ord'), true); assert.equal(P.poOn('ord', '?lag_primeorder=1&po_off=lwq,ord'), false);
   const L = read('lib/lagSwitches.ts');
-  assert.match(L, /'primeorder',\]/, 'primeorder last in LAG_DEFAULT_OFF'); assert.match(L, /\|'primeorder';/, 'primeorder in LagSwitch');
+  assert.match(L, /'primeorder',(?:\/\*[^*]*\*\/'stadium2',)?\]/, 'primeorder last in LAG_DEFAULT_OFF'); assert.match(L, /\|'primeorder'(?:\|'stadium2')?;/, 'primeorder in LagSwitch');
   assert.doesNotMatch(L.slice(L.indexOf('LAG_DEFAULT_ON_CLASS_XS')), /primeorder:/, 'not on for the XS class');
 });
 ok('off: the load warm gates read false (no page switch in node: window undefined)', () => {
