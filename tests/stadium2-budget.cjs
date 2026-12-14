@@ -28,7 +28,7 @@ ok('R10: lag_stadium2 is default OFF while any cap is TBM / XS',()=>{const pendi
 ok('+0 programs: the stadium chunk creates no material / shader besides the label atlas and the store-front clone',()=>{
  const dir=path.join(ROOT,'lib/town/stadium2'),files=[...fs.readdirSync(dir).filter(f=>f.endsWith('.ts')).map(f=>path.join(dir,f)),...fs.readdirSync(path.join(ROOT,'lib/town')).filter(f=>/^stadium2\w*\.ts$/.test(f)).map(f=>path.join(ROOT,'lib/town',f))];
  const seen=[];for(const f of files){const code=fs.readFileSync(f,'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
-  for(const m of code.matchAll(/new T\.(\w*Material)\b|\b(ShaderMaterial|RawShaderMaterial|onBeforeCompile\s*=|customProgramCacheKey\s*=)/g))seen.push(path.basename(f)+':'+(m[1]||m[2]).replace(/\s*=$/,''));}
+  for(const m of code.matchAll(/new T\.(\w*Material)\b|\b(ShaderMaterial|RawShaderMaterial|onBeforeCompile\s*=|customProgramCacheKey\s*=(?!=))/g))/* ROUND4-Q7: an assignment, not a comparison (mount.ts READS the island grass material's key to find it) */seen.push(path.basename(f)+':'+(m[1]||m[2]).replace(/\s*=$/,''));}
  assert.deepEqual(seen.sort(),['mount.ts:MeshStandardMaterial','storeFronts.ts:MeshLambertMaterial'].sort(),'material sites: '+seen.join(', '));});
 const pf=(process.argv.find(a=>a.startsWith('--programs='))||'').slice(11);
 /* stadium-shape2 (SHAPE2-DEC11 item 1): the program IDENTITY key, order-independent and stricter than fix4's. three.js r169's cacheKey
