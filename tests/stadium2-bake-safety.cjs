@@ -86,10 +86,13 @@ if(arg('check')){
   {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(true,{classic:'x'}));assert.equal(g.on,false);assert.equal(g.why,'no comic bake');assert.equal(G.__fiStadium2Off,true);}
   {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q}}});const g=await M.stadium2BakeGate(()=>res(true,{comic:'comics2-df2ae1cf7e'}));assert.equal(g.on,true);assert.equal(G.__fiStadium2Off,undefined);}
   {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:q+'&prebuilt=0'}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(false,null);});assert.equal(g.on,true);assert.equal(n,0);assert.equal(G.__fiStadium2Off,undefined);}
-  {const {M}=plain('lib/town/stadium2Land.ts',{window:{location:{search:''}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{});});assert.equal(g.on,false);assert.equal(n,0,'switch off: no fetch at all');}});
+  /* release-rc (Dec 14 2026, DEFAULT FLIP): no query = ON (asks for the pointer); off only with lag_stadium2=0 or lag=0 (no fetch at all) */
+  {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:''}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{comic:'comics2-df2ae1cf7e'});});assert.equal(g.on,true,'default (no query) = on');assert.equal(n,1);assert.equal(G.__fiStadium2Off,undefined);}
+  for(const off of ['?lag_stadium2=0','?lag=0','?look=comic&lag_stadium2=0','?lag_stadium2=1&lag=0']){const {M}=plain('lib/town/stadium2Land.ts',{window:{location:{search:off}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{comic:'comics2-df2ae1cf7e'});});assert.equal(g.on,false,off+' = off');assert.equal(n,0,off+': no fetch at all');}
+  for(const [q2,on] of [['',true],['?look=comic',true],['?lag_stadium2=1',true],['?lag_stadium2=0',false],['?lag=0',false],['?x=1&lag=0&y=2',false],['?lag_stadium2=01',true]])assert.equal(!/[?&](lag_stadium2|lag)=0(&|$)/.test(q2),on,'page regex '+q2);});
  await ok('loader: the numbers are fetched only after the gate says on; a beacon line names the decision',()=>{
   const s=read('components/root/gameLoader.ts');
-  assert.match(s,/location\.search\.includes\('lag_stadium2=1'\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon,prebuiltWanted\)\)/);
+  assert.match(s,/!\/\[\?&\]\(lag_stadium2\|lag\)=0\(&\|\$\)\/\.test\(location\.search\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon,prebuiltWanted\)\)/);
   /* stadium-trim (Dec 11 2026): the decision moved from the loader into the lazy land chunk (stadium2Land.s2Enter, stadium-merge2). Same
    * property: the island's modules see the switch-on numbers (the handed-over global) ONLY when the bake gate says on; a page whose
    * switch-on bake is missing (__fiStadium2Off) never asks the gate and beacons 's2:off no bake'; the beacon names on / off + why (<= 32). */

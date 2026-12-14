@@ -267,7 +267,7 @@ export async function resolveIslandBase(look:string,o:LoadOptions&{root?:string}
  /* stadium2-land (Dec 10 2026): with lag_stadium2 the switch-on island's own bake (scripts/bake-island.cjs FI_STADIUM2=1: pointer current-s2.json, packs shared in /island/p/); none there = PrebuiltUnavailable = the device build, as for any missing bake */
  /* s2t: lag_stadium2 asked for and the west numbers NOT handed over yet (title prefetch; = stadium2Gate stadium2On()). A missing switch-on
   * pointer / bake then gets the same answer as the loader's stadium2BakeGate: the switch is ignored, the default bake is the right one. */
- const G=globalThis as {__fiStadium2Land?:unknown;__fiStadium2Off?:boolean};let s2t=false;try{const q=location.search;s2t=!G.__fiStadium2Land&&!G.__fiStadium2Off&&/[?&]lag_stadium2=1(&|$)/.test(q)&&!/[?&]lag=0(&|$)/.test(q);}catch{/* no page */}
+ const G=globalThis as {__fiStadium2Land?:unknown;__fiStadium2Off?:boolean};let s2t=false;try{const q=location.search;s2t=!G.__fiStadium2Land&&!G.__fiStadium2Off&&!/[?&](lag_stadium2|lag)=0(&|$)/.test(q);}catch{/* no page */}
  const ptr=G.__fiStadium2Land||s2t?'current-s2.json':'current.json',off=()=>{G.__fiStadium2Off=true;return resolveIslandBase(look,o);};
  try{cur=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(root,ptr),{...o,retries:o.retries??1},{cache:'no-cache'})));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;if(s2t)return off();throw new PrebuiltUnavailable('no-manifest','current.json');}

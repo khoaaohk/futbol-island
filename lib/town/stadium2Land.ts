@@ -103,7 +103,7 @@ export function inS2Allowed(x:number,z:number,margin=0){const A=S2_ALLOWED,qx=Ma
 
 /** stadium-land-b (bake safety): lives in this LAZY chunk (first-frame JS): gameLoader imports it with the switch on, asks this gate and
  *  hands the numbers over only when it says on. Same answer as stadium2Gate stadium2On(q) (import-free copy). */
-const stadium2OnQ=(s:string)=>{try{const p=new URLSearchParams(s);return p.get('lag')!=='0'&&p.get('lag_stadium2')==='1';}catch{return false;}};
+const stadium2OnQ=(s:string)=>{try{const p=new URLSearchParams(s);return p.get('lag')!=='0'&&p.get('lag_stadium2')!=='0';}catch{return false;}};
 /** Decides once per page, BEFORE the island's modules evaluate: true = hand the west numbers over; false = ignore the switch (sets
  *  S2_OFF_KEY and returns the reason for one beacon line). `prebuilt=0` (explicit device build: dev / headless tests) skips the check. */
 export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;json:()=>Promise<unknown>}>,look='comic',q?:string):Promise<{on:boolean;why:string}>{
