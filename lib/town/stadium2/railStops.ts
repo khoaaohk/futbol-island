@@ -14,14 +14,17 @@
  *    Every switch-on client computes the same table from the shared clock; a switch-off friend runs today's table (as with the moved
  *    West station): see Town.tsx trainSeat (fail closed).
  */
+import {S2_SHUTTLE_ON} from './shuttleFirst';
 /** trainTrack.ts station('north', ...) with the switch on: x, z, towardX, towardZ (4 m west of the pre-Nov-24 Kit Shop spot 170,-207: the curve at its east end tightens to 194 m) and its subtitle. */
 export const S2_NORTH_STATION_ARGS=[166,-207,166,-170] as const;
 export const S2_NORTH_SUB='Kit Shop';
 /** The two halts, in lap order after `after` (x, z = the platform centre's foot on the line; toward = the platform side). */
+/** ROUND4-Q10: the halts' sub-line: the shuttle's name while it runs, else where to walk (shuttleFirst S2_SHUTTLE_ON; the names stay). */
+const HALT_SUB=S2_SHUTTLE_ON?'Stadium Shuttle':'Walk to the Stadium';
 export const S2_HALTS=[
- {id:'sands',number:6,name:'Kick-about Sands',sub:'Stadium Shuttle',x:-99.1,z:-204.3,towardX:-99.1,towardZ:-180,shirt:'No. 6: the holding midfielder',after:'north',sign:false/* merge-a: the shuttle's sign (shuttleLine SHUTTLE_LINKS) is the one sign here */,
+ {id:'sands',number:6,name:'Kick-about Sands',sub:HALT_SUB,x:-99.1,z:-204.3,towardX:-99.1,towardZ:-180,shirt:'No. 6: the holding midfielder',after:'north',sign:false/* merge-a: the shuttle's sign (shuttleLine SHUTTLE_LINKS) is the one sign here */,
   fact:'a kick-about on the sand is beach soccer: five a side, barefoot, and three periods of 12 minutes.'},
- {id:'lily',number:7,name:'Lily Pond',sub:'Stadium Shuttle',x:-120.4,z:120.2,towardX:-120.4,towardZ:100,shirt:'No. 7: a winger on the right',after:'west',sign:false/* merge-a: the shuttle's sign is the one sign here */,
+ {id:'lily',number:7,name:'Lily Pond',sub:HALT_SUB,x:-120.4,z:120.2,towardX:-120.4,towardZ:100,shirt:'No. 7: a winger on the right',after:'west',sign:false/* merge-a: the shuttle's sign is the one sign here */,
   fact:'fans who travel to watch their team play away are the away fans. At the ground they sit together in the away end.'},
 ] as const;
 /** The switch-on lap (s): 7 stops at the normal 14 s dwell; cruise comes out 13.56 m/s (live 12.67, the 5-stop switch-on line 14.92: keeping

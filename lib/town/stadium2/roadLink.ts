@@ -1,0 +1,157 @@
+/**
+ * ROUND4-Q10 (Dec 13 2026, owner: "let's fix the bus and road. connect it to the rest of the island roads" + "connect these roads
+ * together"; then "would it be easier to remove the buses and just connect the roads? no additional lanes added" -> "use existing and
+ * tweak it"; "make sure the roads are connected cleanly and not jagged and off centered"; "make sure to add street lights that work").
+ * With S2_SHUTTLE_ON false (shuttleLine.ts) the shuttle's 6 m carriageway is an ordinary island street: it ends in two L corners and two
+ * LINKS run east to the town's x -45 avenue:
+ *  - NORTH: the link is the town street z -159 carried on west (its centre line, its 8 m carriageway, its two 2 m pavements: collinear,
+ *    the same lanes), from the shuttle road's corner to the town's L corner (-45,-159), which becomes a T;
+ *  - SOUTH: the avenue x -45 is carried on south past its L corner (-45,65) as an 8 m STUB (its own kerbs x -49 / -41), which turns west
+ *    at z 71..77 (between the café terrace and the Beach Kitchen / Surf & Repair: nothing on the terrace, no building moves) to the shuttle
+ *    road's south corner. z 71 is the town footprint's own line (the avenue's pavement strip z 69..71 carries on west as the north pavement).
+ * Every corner where two kerbs meet is rounded like the town's (townDepth.ts CORNER.radius 3 m) with FILLET_N segments a quarter turn
+ * (chord error 6 mm); outer corners stay square (the town's L corners are). The town's own streets are NOT edited (world.roads, packs):
+ * these are overlay pieces in the west column's batch cells, laid 15 mm over the town's pavement where they reach it, and they ramp down
+ * into the town's sunken carriageway (townDepth kerbs) over RAMP m: a dropped kerb.
+ * PURE DATA (imports only the line's data): tests/stadium2-road-joins.cjs reads it without a world; shuttleBuild.ts builds it.
+ * Convention: metres, +x east, +z SOUTH.
+ */
+import {SHUTTLE,shuttleAt,shuttleSide,shuttleSAtZ,SHUTTLE_ROAD,SHUTTLE_PLAZA_S,SHUTTLE_FOOT_N,SHUTTLE_FOOT_S} from './shuttleLine';
+export type Pt=[number,number];
+/** A flat piece: `layer` asphalt / pave; `town` = laid at the town level (RL.TL); `y` = explicit heights (ramps) per vertex. */
+export type RLPiece={id:string;layer:'asphalt'|'pave';poly:Pt[];town?:boolean;y?:number[];skirt?:boolean[]};
+/** A painted mark: a quad (4 points) on the asphalt. */
+export type RLMark={id:string;kind:'dash'|'edge'|'zebra'|'giveway';quad:[Pt,Pt,Pt,Pt]};
+/** The cross-sections (the town's: world.ts street() 8 m carriageway in a 12 m footprint; comicRoads.ts paint). */
+export const RL={half:SHUTTLE_ROAD.half/* the shuttle road keeps its 6 m: the island's lane rule (2 m off the centre, 2 m wide cars) fits 2 x 3 m */,
+ roadPave:1.2/* east pavement of the shuttle road: v 3..4.2 (the park footpath's gravel starts at v ~4.25) */,
+ town:{half:4,pave:2},north:{z:-159,mouthX:-49,stripX:-51},south:{z0:71,z1:77,stubX:-45,mouthZ:69},
+ r:3/* townDepth CORNER.radius */,TL:.028/* over the town's pavement: its top (DRAWN.pave + the kerb depth's rise) reads up to +14 mm, the dead arm's blown sand +17 mm (tests/stadium2-road-joins.cjs T2 at the mouths: >= 10 mm) */,ease:{x0:-57,x1:-51}/* from g + ROAD_Y to TL */,
+ ramp:2.5/* the dropped kerb into the town's carriageway */,dash:{len:2,gap:4,w:.13}/* comicRoads: 2 m paint, 4 m gap */,edge:{in:.45,w:.1}} as const;
+/** Triangle caps (the road's own counter, NOT the land cap): the road + links + corners + paint + walk signs, and the street lamps
+ *  (the town's lamp: ~512 triangles each with its far LOD; tests/stadium2-shuttle-road.cjs). */
+export const RL_CAP=9000/* measured 8,758 (the 90-segment corners: the owner's "not jagged"; the old line + stops were 2,134) */,RL_LAMP_CAP=8200;
+/** The town's footprints (12 m streets and their junction squares) next to the joins: the town's grass verge rises beside them
+ *  (townDepth.ts lawnRise / VERGE: up to 0.142 over the lawn 0.32-1.3 m out, gone 3.3 m out): the new pieces keep 15 mm over it. Pinned
+ *  against world.roads by tests/stadium2-road-joins.cjs. [x0, x1, z0, z1] */
+export const RL_TOWN_FOOT:readonly (readonly [number,number,number,number])[]=[[-51,202,-165,-153],[-51,-39,-165,71],[-51,94,59,71]];
+/** Quarter-turn segments of a corner arc (owner: >= 12 at 6 m, no kink > 0.5 deg where a curve meets a straight). */
+export const FILLET_N=90;/* owner Dec 13 "not jagged": a 5 cm chord, 0.5 deg at each tangent point, 0.1 mm off the true arc */
+/** The town carriageway's top (y) at each dropped kerb's foot, sampled across it (ROUND4-Q10 probe of the built island: DRAWN.asphalt +
+ *  townDepth's camber; tests/stadium2-road-joins.cjs re-reads them from the built world and fails over 8 mm off). */
+export const RL_FOOT={north:{x:-46.5,z:[-163,-162.75,-161,-159,-157,-155],y:[-.0413,-.16,-.1442,-.1379,-.1379,-.1379]},south:{z:66.5,x:[-49,-48.75,-47,-45,-43,-41],y:[-.0412,-.16,-.1442,-.1379,-.1379,-.1379]}};/* the north / west kerb's bevel (KERB.bevel 0.24) at the first sample; the far side runs on into the avenue's carriageway */
+
+const sub=(a:Pt,b:Pt):Pt=>[a[0]-b[0],a[1]-b[1]],add=(a:Pt,b:Pt):Pt=>[a[0]+b[0],a[1]+b[1]],mul=(a:Pt,k:number):Pt=>[a[0]*k,a[1]*k],len=(a:Pt)=>Math.hypot(a[0],a[1]),unit=(a:Pt):Pt=>mul(a,1/(len(a)||1));
+/** A rounded corner: V = where the two kerb lines meet, d1 / d2 = unit directions from V ALONG each kerb, away from V (the block lies between
+ *  them). Returns the tangent points A (on d1) and B (on d2), the centre, and the kerb arc A -> B (n+1 points, the short way round). */
+export function fillet(V:Pt,d1:Pt,d2:Pt,r:number,n=FILLET_N){const cos=d1[0]*d2[0]+d1[1]*d2[1],th=Math.acos(Math.max(-1,Math.min(1,cos))),t=r/Math.tan(th/2);
+ const bis=unit(add(d1,d2)),C=add(V,mul(bis,r/Math.sin(th/2))),A=add(V,mul(d1,t)),B=add(V,mul(d2,t));
+ const a0=Math.atan2(A[1]-C[1],A[0]-C[0]);let a1=Math.atan2(B[1]-C[1],B[0]-C[0]);while(a1-a0>Math.PI)a1-=2*Math.PI;while(a1-a0<-Math.PI)a1+=2*Math.PI;
+ const steps=Math.max(2,Math.ceil(n*Math.abs(a1-a0)/(Math.PI/2))),arc:Pt[]=[];for(let i=0;i<=steps;i++){const a=a0+(a1-a0)*i/steps;arc.push([C[0]+Math.cos(a)*r,C[1]+Math.sin(a)*r]);}
+ arc[0]=A;arc[steps]=B;return {V,A,B,C,r,arc,a0,a1};}
+type Fil=ReturnType<typeof fillet>;
+/** The asphalt a corner adds (V, A, arc, B) and the pavement band behind it (between r and r - band, about the same centre). */
+const filletAsphalt=(f:Fil):Pt[]=>[f.V,...f.arc];
+const filletPave=(f:Fil,band:number):Pt[]=>{const k=(f.r-band)/f.r,back=f.arc.map(p=>add(f.C,mul(sub(p,f.C),k))).reverse();return [...f.arc,...back];};
+/** s where the line's edge at offset v crosses world z (bisection: the edges run monotonically in z here). */
+export function sAtEdgeZ(v:number,z:number){let lo=0,hi=SHUTTLE.length;const up=shuttleSide(hi,v).z>shuttleSide(lo,v).z;for(let k=0;k<60;k++){const m=(lo+hi)/2;if((shuttleSide(m,v).z<z)===up)lo=m;else hi=m;}return (lo+hi)/2;}
+const tan=(s:number):Pt=>{const p=shuttleAt(s);return [p.tx,p.tz];};
+const rect=(x0:number,x1:number,z0:number,z1:number):Pt[]=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+
+// ---- the two corners of the shuttle road (L corners: the inner corner rounded, the outer square) ----
+const H=RL.half,NZ0=RL.north.z-RL.town.half/* -163 */,NZ1=RL.north.z+RL.town.half/* -155 */,SZ0=RL.south.z0,SZ1=RL.south.z1;
+/** North: the road's east kerb meets the link's south kerb z -155. */
+const nV:Pt=(()=>{const s=sAtEdgeZ(H,NZ1),p=shuttleSide(s,H);return [p.x,NZ1];})();
+const nF=fillet(nV,tan(sAtEdgeZ(H,NZ1)),[1,0],RL.r);
+/** South: the road's east kerb meets the link's north kerb z 71 (the road runs south: d1 points north, back up the road). */
+const sV:Pt=(()=>{const s=sAtEdgeZ(H,SZ0),p=shuttleSide(s,H);return [p.x,SZ0];})();
+const sF=fillet(sV,mul(tan(sAtEdgeZ(H,SZ0)),-1),[1,0],RL.r);
+/** The road's drawn range (s): from the north corner's tangent point to the south one's (the old stubs past the corners are gone). */
+export const RL_S=(()=>{const sn=sAtEdgeZ(H,nF.A[1]),ss=sAtEdgeZ(H,sF.A[1]);return {n:sn,s:ss};})();
+/** The road's west edge carried on straight (its own tangent) to the outer kerb line z. */
+const westTo=(s:number,z:number):Pt=>{const w=shuttleSide(s,-H),t=tan(s),k=(z-w.z)/t[1];return [w.x+t[0]*k,z];};
+const nW=shuttleSide(RL_S.n,-H),nWo=westTo(RL_S.n,NZ0),sW=shuttleSide(RL_S.s,-H),sWo=westTo(RL_S.s,SZ1);
+// the fillet's tangent point A is put ON the drawn ribbon's edge (the ribbon ends at RL_S; <= 15 mm from the exact tangent)
+{const a=shuttleSide(RL_S.n,H);nF.A=[a.x,a.z];nF.arc[0]=nF.A;const b=shuttleSide(RL_S.s,H);sF.A=[b.x,b.z];sF.arc[0]=sF.A;}
+
+// ---- the town mouths: the link's kerbs carry the town's kerb lines straight on; the one new inner corner each side is rounded ----
+/** North T (-45,-159): the link's south kerb z -155 meets the avenue's west kerb x -49 (block to the south-west). */
+const nmF=fillet([RL.north.mouthX,NZ1],[0,1],[-1,0],RL.r);
+/** South (-45,65) -> T: the stub's east kerb x -41 meets the z 65 street's south kerb z 69 (block south-east); the stub turns west at
+ *  z 71: its west kerb x -49 meets the link's north kerb z 71 (block north-west). */
+const seF=fillet([-41,RL.south.mouthZ],[0,1],[1,0],RL.r),swF=fillet([-49,SZ0],[0,-1],[-1,0],RL.r);
+export const RL_FILLETS={north:nF,south:sF,northMouth:nmF,southMouthE:seF,southMouthW:swF};
+
+// ---- the park footpaths that cross the links (SHUTTLE_FOOT_N / _S: the gravel ribbons, 4.5 m) ----
+const bz=(c:readonly (readonly number[])[],t:number):Pt=>{const u=1-t,a=u*u*u,b=3*u*u*t,d=3*u*t*t,e=t*t*t;return [a*c[0][0]+b*c[1][0]+d*c[2][0]+e*c[3][0],a*c[0][1]+b*c[1][1]+d*c[2][1]+e*c[3][1]];};
+const footX=(c:readonly (readonly number[])[],z:number)=>{let best=Infinity,x=0;for(let i=0;i<=600;i++){const p=bz(c,i/600);if(Math.abs(p[1]-z)<best){best=Math.abs(p[1]-z);x=p[0];}}return x;};
+/** Where each footpath crosses its link (centre x on the link's centre line) and its half width + 0.15 (the zebra and the pavement cuts). */
+export const RL_FOOT_X={north:footX(SHUTTLE_FOOT_N,RL.north.z),south:footX(SHUTTLE_FOOT_S,(SZ0+SZ1)/2),half:2.4};
+
+// ---- the pieces ----
+const P:RLPiece[]=[];
+// north: corner (W at the cut, A, kerb arc, B, B on the outer kerb, the west edge carried to it), the link to the strip, the strip, the dropped kerb
+P.push({id:'n-corner',layer:'asphalt',poly:[[nW.x,nW.z],...nF.arc,[nF.B[0],NZ0],nWo],skirt:[false,...nF.arc.slice(1).map(()=>true),false,false,true]});
+P.push({id:'n-link',layer:'asphalt',poly:rect(nF.B[0],RL.north.stripX,NZ0,NZ1),skirt:[true,false,true,false]});
+P.push({id:'n-strip',layer:'asphalt',poly:rect(RL.north.stripX,RL.north.mouthX,NZ0,NZ1),town:true});
+P.push({id:'n-mouth-fillet',layer:'asphalt',poly:filletAsphalt(nmF),town:true});
+{const F=RL_FOOT.north;for(let i=0;i+1<F.z.length;i++)P.push({id:'n-ramp',layer:'asphalt',poly:[[RL.north.mouthX,F.z[i]],[RL.north.mouthX,F.z[i+1]],[F.x,F.z[i+1]],[F.x,F.z[i]]],y:[RL.TL,RL.TL,F.y[i+1]+(i+1===0?.025:.015),F.y[i]+(i===0?.025:.015)]});}
+// south: corner, the link (z 71..77) to the stub, the stub (x -49..-41, z 69..77: z 69..71 is the avenue's pavement strip, painted over), the dropped kerb
+P.push({id:'s-corner',layer:'asphalt',poly:[[sW.x,sW.z],...sF.arc,[sF.B[0],SZ1],sWo],skirt:[false,...sF.arc.slice(1).map(()=>true),false,false,true]});
+P.push({id:'s-link',layer:'asphalt',poly:rect(sF.B[0],-49,SZ0,SZ1),skirt:[true,false,true,false]});
+P.push({id:'s-stub',layer:'asphalt',poly:rect(-49,-41,RL.south.mouthZ,SZ1),town:true});
+P.push({id:'s-mouth-fillet-e',layer:'asphalt',poly:filletAsphalt(seF),town:true},{id:'s-mouth-fillet-w',layer:'asphalt',poly:filletAsphalt(swF),town:true});
+{const F=RL_FOOT.south;for(let i=0;i+1<F.x.length;i++)P.push({id:'s-ramp',layer:'asphalt',poly:[[F.x[i],RL.south.mouthZ],[F.x[i],F.z],[F.x[i+1],F.z],[F.x[i+1],RL.south.mouthZ]],y:[RL.TL,F.y[i]+(i===0?.025:.015),F.y[i+1]+.015,RL.TL]/* the kerb-side sample: 25 mm (over the kerb stones) */});}
+// pavements (2 m on the links like the town's; cut where the park footpath crosses; skirts on their lawn side)
+const fn=RL_FOOT_X.north,fs=RL_FOOT_X.south,fh=RL_FOOT_X.half;
+P.push({id:'n-pave-n',layer:'pave',poly:rect(nWo[0]-2.2,fn-fh,NZ0-2,NZ0),skirt:[true,true,false,true]},{id:'n-pave-n2',layer:'pave',poly:rect(fn+fh,RL.north.stripX,NZ0-2,NZ0),skirt:[true,false,false,true]});
+P.push({id:'n-pave-s',layer:'pave',poly:rect(fn+fh,nmF.B[0],NZ1,NZ1+2),skirt:[false,false,true,true]},{id:'n-mouth-pave',layer:'pave',poly:filletPave(nmF,2),town:true});
+P.push({id:'s-pave-n',layer:'pave',poly:rect(fs+fh,swF.B[0],SZ0-2,SZ0),skirt:[true,false,false,true]},{id:'s-mouth-pave-w',layer:'pave',poly:filletPave(swF,2),town:true},{id:'s-mouth-pave-e',layer:'pave',poly:filletPave(seF,2),town:true});
+P.push({id:'s-pave-e',layer:'pave',poly:rect(-41,-39,seF.A[1],SZ1+1),town:true},{id:'s-pave-s-e',layer:'pave',poly:rect(-64,-41,SZ1,SZ1+1),town:true}/* along Surf & Repair's back wall (z 78) and the lawn west of it to the Beach Kitchen */);
+P.push({id:'s-pave-s-w',layer:'pave',poly:rect(sWo[0]-1.6/* clear of the pond walk's sign (-106.6,78) */,fs-fh,SZ1,SZ1+2),skirt:[false,true,true,true]},{id:'s-pave-s-w2',layer:'pave',poly:rect(fs+fh,-76,SZ1,SZ1+2),skirt:[false,false,true,true]}/* to the Beach Kitchen's west wall */);
+export const RL_PIECES:readonly RLPiece[]=P;
+
+// ---- paint (the town's: comicRoads.ts dashes 2 m / gap 4 m, phase on the world grid (multiples of 6 m); edge lines h - 0.45, 0.1 wide) ----
+const M:RLMark[]=[];const along=(x0:number,x1:number,z:number,w:number,id:string,kind:RLMark['kind'])=>{M.push({id,kind,quad:[[x0,z-w/2],[x1,z-w/2],[x1,z+w/2],[x0,z+w/2]]});};
+const acrossZ=(z0:number,z1:number,x:number,w:number,id:string,kind:RLMark['kind'])=>{M.push({id,kind,quad:[[x-w/2,z0],[x+w/2,z0],[x+w/2,z1],[x-w/2,z1]]});};
+/** Centre dashes on an east-west link: a whole dash at every multiple of 6 m between x0 and x1 (none cut), skipping `skip` spans. */
+const dashes=(x0:number,x1:number,z:number,skip:readonly (readonly [number,number])[],id:string)=>{for(let c=Math.ceil((x0+1)/6)*6;c+1<=x1;c+=6){if(skip.some(([a,b])=>c+1>a&&c-1<b))continue;along(c-1,c+1,z,RL.dash.w,id,'dash');}};
+dashes(nF.B[0]+3,-54/* the town's rule: no dash within 9 m of a junction's centre */,RL.north.z,[[fn-fh-1,fn+fh+1]],'n-dash');
+dashes(sF.B[0]+3,-49-3,(SZ0+SZ1)/2,[[fs-fh-1,fs+fh+1]],'s-dash');
+// edge lines: the links' (to the town strip / the stub), broken at the footpath crossings
+for(const [z,o] of [[NZ0,1],[NZ1,-1]] as const){const zz=z+o*(RL.edge.in);for(const [a,b] of [[z===NZ0?nWo[0]+RL.edge.in:nF.B[0],fn-fh-.5],[fn+fh+.5,RL.north.stripX]] as const)if(b-a>1)along(a,b,zz,RL.edge.w,'n-edge','edge');}
+for(const [z,o] of [[SZ0,1],[SZ1,-1]] as const){const zz=z+o*(RL.edge.in);for(const [a,b] of [[z===SZ1?sWo[0]+RL.edge.in:sF.B[0],fs-fh-.5],[fs+fh+.5,z===SZ0?swF.B[0]:-49]] as const)if(b-a>1)along(a,b,zz,RL.edge.w,'s-edge','edge');}
+// zebras where the footpaths cross (comicRoads' crossing zebra: bars 0.6 wide every 1.2 m, 0.3 m in from each kerb)
+for(const [x,z0,z1,id] of [[fn,NZ0,NZ1,'n-zebra'],[fs,SZ0,SZ1,'s-zebra']] as const)for(let k=-1.8;k<=1.8+1e-6;k+=1.2)acrossZ(z0+.3,z1-.3,x+k,.6,id,'zebra');
+// give-way lines at the two T junctions (the approaching lane only, keep right: the town's stop line place, 7.7 m from the centre;
+// dashed 0.6 m / gap 0.4 m, 0.32 wide)
+for(let u=0;u+.6<=RL.town.half-RL.edge.in-.25+1e-6;u+=1)/* clear of the edge line */M.push({id:'n-giveway',kind:'giveway',quad:[[-45-7.7-.16,RL.north.z+.1+u],[-45-7.7+.16,RL.north.z+.1+u],[-45-7.7+.16,RL.north.z+.7+u],[-45-7.7-.16,RL.north.z+.7+u]]});
+for(let u=0;u+.6<=RL.town.half-RL.edge.in-.25+1e-6;u+=1)/* clear of the edge line */M.push({id:'s-giveway',kind:'giveway',quad:[[-45+.1+u,65+7.7-.16],[-45+.7+u,65+7.7-.16],[-45+.7+u,65+7.7+.16],[-45+.1+u,65+7.7+.16]]});
+export const RL_MARKS:readonly RLMark[]=M;
+
+// ---- street lamps (the town's 'town' lampPost, 1 m behind the pavement / 1 m off an asphalt edge with none; even spacing a stretch) ----
+export type RLLamp={x:number;z:number;stretch:string};
+const L:RLLamp[]=[];
+/** The shuttle road: its WEST side (the east side is the pavement + the park footpath), 1 m off the asphalt edge (v -4), evenly spaced
+ *  per stretch from the outer corner to the plaza; the plaza: one each end of the zebra (outside the entrance walk's 12 m). */
+const roadRow=(sa:number,sb:number,stretch:string,target=36/* the town's x -45 avenue: 37.3 m */)=>{const n=Math.max(1,Math.round(Math.abs(sb-sa)/target));for(let i=0;i<=n;i++){const p=shuttleSide(sa+(sb-sa)*i/n,-(H+1));L.push({x:p.x,z:p.z,stretch});}};
+roadRow(sAtEdgeZ(-(H+1),NZ0+1),SHUTTLE_PLAZA_S.s0-2,'road-north');
+roadRow(SHUTTLE_PLAZA_S.s1+2,sAtEdgeZ(-(H+1),SZ1-1),'road-south');
+for(const z of [-62.5,-44.5]){const p=shuttleSide(shuttleSAtZ(z),-(H+1.5));L.push({x:p.x,z:p.z,stretch:'zebra'});}
+/** North link: alternate sides 1 m behind the pavements, even spacing, the first by the town mouth (> 8 m from the junction's centre). */
+for(const [i,x] of [-53,-70.5,-88].entries())L.push({x,z:i%2?NZ1+3:NZ0-3,stretch:'link-north'});
+/** South link: the south side only (the café terrace is the north side), along the buildings' gaps: Surf & Repair's corner, between the
+ *  Kitchen and Surf & Repair, west of the Kitchen (21.5 m apart). */
+for(const [x,z] of [[-38,79],[-59.5,78.6],[-81,80]] as const)L.push({x,z,stretch:'link-south'});
+export const RL_LAMPS:readonly RLLamp[]=L;
+
+// ---- the drivable lane graph (tests): the centre lines of the new streets in order, town north T -> north link -> road -> south link ->
+// stub -> town south T; cars keep right 1.5 m (shuttle road / south link) or 2 m (north link / stub: the town's lanes) off them ----
+const roadPts:Pt[]=[];for(let s=RL_S.n;s<=RL_S.s;s+=2){const p=shuttleAt(s);roadPts.push([p.x,p.z]);}
+export const RL_ROUTE:{pts:Pt[];lane:number}[]=[
+ {pts:[[-45,RL.north.z],[(nF.B[0]+nWo[0])/2,RL.north.z]],lane:2},
+ {pts:roadPts,lane:1.5},
+ {pts:[[(sF.B[0]+sWo[0])/2,(SZ0+SZ1)/2],[-45,(SZ0+SZ1)/2]],lane:1.5},
+ {pts:[[-45,(SZ0+SZ1)/2],[-45,65]],lane:2}];
+/** The map: the links as polylines (the road itself: SHUTTLE_MAP.points). */
+export const RL_MAP=[[[nWo[0],RL.north.z],[-45,RL.north.z]],[[sWo[0],(SZ0+SZ1)/2],[-45,(SZ0+SZ1)/2],[-45,65]]].map(l=>l.map(p=>p.map(v=>Math.round(v*10)/10).join(',')).join(' '));

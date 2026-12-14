@@ -76,7 +76,7 @@ import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
-import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
+import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S,S2_SHUTTLE_ON} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';export * as shuttle from './shuttleLine';/* stadium-fix13: the proof scripts (shuttle/journeys.cjs) read the line from the bowl chunk */
 
 /* stadium-polish (Dec 11 2026): every piece is painted through the ONE palette (palette.ts: s2Tone = the piece's role colour, s2Face =
@@ -476,7 +476,7 @@ export function s2World(town:T.Object3D,paint:T.Material|undefined,textures:T.Te
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);m.update(px,py,pz,cx,cy,cz);cc.update(cx,cy,cz);nightStep();s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=m.view;town.userData.stadium2=m;beacon('s2:mounted '+m.stats.draws+' draws');{const h=s2Hooks(m);setStadium2Mounted(h);setStadiumPrepare(v=>h.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */
- if(typeof window!=='undefined')void import('./shuttleRide').then(r=>{r.installShuttle({town,paint,view:m.view});},()=>{/* no tram */});
+ if(S2_SHUTTLE_ON/* ROUND4-Q10: off = no bus service: its chunk is never fetched, nothing ticks */&&typeof window!=='undefined')void import('./shuttleRide').then(r=>{r.installShuttle({town,paint,view:m.view});},()=>{/* no tram */});
  // M8: each view change says what the phone holds (<= 32 chars: view + JS heap MB where the browser tells it)
  // MEMORY-RULES R11: `s2v:<view> r<MB> p<packs>` + `s2m:g<geo> t<tex> x<ctx>` at each change and 10 s later (counts only, <= 20 chars)
  const s2Lines=(v:string)=>{const mem=(performance as unknown as {memory?:{usedJSHeapSize:number}}).memory,info=((globalThis as unknown as {__fi2?:{renderer?:T.WebGLRenderer}}).__fi2?.renderer)?.info;

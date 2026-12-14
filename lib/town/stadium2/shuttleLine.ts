@@ -62,6 +62,15 @@ type StopDef={id:ShuttleStopId;name:string;z0:number;z1:number};
 const STOP_DEFS:readonly StopDef[]=[{id:'sands',name:'Kick-about Sands',z0:-185,z1:-171},{id:'stadium',name:'Stadium',z0:-77,z1:-63},{id:'pond',name:'Lily Pond',z0:61,z1:75}];
 /** The line's player-facing name. */
 export const SHUTTLE_NAME='Stadium Shuttle';
+/** ROUND4-Q10 (owner Dec 13 2026: "would it be easier to remove the buses and just connect the roads? no additional lanes added" ->
+ *  "use existing and tweak it"): ONE switch for the whole bus service: the two shuttles and their riding / boarding / timetable
+ *  (shuttleRide.ts is never imported), the stops (pads, shelters, benches, lamps, boards, the bay boxes, the east waiting place), the hedges,
+ *  the map's stop pins / travel pin / line name and the halts' "Stadium Shuttle" boards. The DATA stays (the line is the road's centre
+ *  line) so the service can come back: true = the Dec 12 shuttle exactly. Off: the road is an island street joined to the town
+ *  (roadLink.ts). Mirrored in shuttleFirst.ts (pinned equal by tests/stadium2-shuttle-first.cjs). */
+export const S2_SHUTTLE_ON=false;
+/** The two links to the town on the map (roadLink.ts RL_MAP, pinned equal by tests/stadium2-road-joins.cjs). */
+export const SHUTTLE_LINK_MAP=['-103.3,-159 -45,-159','-104.6,74 -45,74 -45,65'] as const;
 
 // ---- the centre line: north buffer -> trail N (reversed) -> straight x -106 through the plaza -> trail S -> south buffer ----
 const tAtZ=(c:C4,z:number)=>{let lo=0,hi=1;const up=c[3][1]>c[0][1];for(let k=0;k<50;k++){const m=(lo+hi)/2;if((bz(c,m)[1]<z)===up)lo=m;else hi=m;}return (lo+hi)/2;};
@@ -124,4 +133,4 @@ export const SHUTTLE_POND_SPUR:[number,number]=[SHUTTLE_FOOT_S[3][0],SHUTTLE_FOO
 
 /** The map: the line as a points string (every 2nd row) and the stops' pins (west of the line, where the platforms are). */
 export const SHUTTLE_MAP={points:(()=>{const T=SHUTTLE,o:string[]=[];for(let i=0;i<=T.n;i+=2)o.push(`${Math.round(T.x[i]*10)/10},${Math.round(T.z[i]*10)/10}`);if(T.n%2)o.push(`${Math.round(T.x[T.n]*10)/10},${Math.round(T.z[T.n]*10)/10}`);return o.join(' ');})(),
- pins:SHUTTLE_STOPS.map(st=>{const p=shuttleSide(st.sMid,-7),l=shuttleSide(st.sMid,-24);return {id:st.id,name:st.name,x:p.x,z:p.z,lx:l.x,lz:l.z};}),colour:'#2f9a5a'/* the stadium green */} as const;
+ pins:SHUTTLE_STOPS.map(st=>{const p=shuttleSide(st.sMid,-7),l=shuttleSide(st.sMid,-24);return {id:st.id,name:st.name,x:p.x,z:p.z,lx:l.x,lz:l.z};}),colour:'#2f9a5a'/* the stadium green */,on:S2_SHUTTLE_ON,links:SHUTTLE_LINK_MAP} as const;
