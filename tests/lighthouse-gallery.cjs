@@ -64,7 +64,7 @@ for(const mode of ['walk','scooter','bike','moped'])for(const dir of [1,-1]){con
  for(const [x,z] of [[L.cx,L.cz],[L.cx+.5,L.cz-.3],[L.cx+1.2,L.cz+1],[L.cx-3,L.cz-1]]){const s=t.findLanding(x,z);ok(s,'a landing is found near '+x+','+z);const {r}=polar(s),h=t.surface(s.x,s.z,Infinity);
   ok(r>=L.lanternR+.5-1e-6&&r<=L.galleryR-.5+1e-6&&h===L.top||r>L.galleryR&&h===0,`lands on the gallery or the plaza, never in the tower (r ${r.toFixed(2)}, h ${h})`);}
  ok(t.canLand(L.cx-6,L.cz,Infinity)&&t.surface(L.cx-6,L.cz,Infinity)===0,'the plaza is still a landing');
- const src0=src('components/Town.tsx');ok(/findLanding:rooftop\.findLanding/.test(src0),'the jetpack lands through rooftop.findLanding (the gallery ring rule)');}
+ const src0=src('components/Town.tsx');ok(/findLanding:rooftop\.findLanding/.test(src0)||/findLanding:skyLanding/.test(src0)&&/skyLanding=\(x:number,z:number\)(?::\{x:number;z:number\}\|null)?=>\{const r=S2G\(\)\?\.flight\?\.landAt\?\.\(x,z,skyCanLand\);return r\?\{x:r\.x,z:r\.z\}:rooftop\.findLanding\(x,z\);\}/.test(src0),'the jetpack lands through rooftop.findLanding (the gallery ring rule; release-gate Dec 14: via skyLanding, which asks the new bowl first and falls back to rooftop.findLanding off the bowl)');}
 
 // ---- Up there: walking and riding round the gallery stay on it: the railing (gate included) and the lantern hold; the ladder
 //      takes you down (pushing out at the gate is tested in tests/lighthouse-ladder-climb.cjs).
