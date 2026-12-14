@@ -13,7 +13,7 @@ import type {Obstacle} from '../simulation';
 import type {PropTagger} from '../../graphics/propReactions';
 
 type Put=(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
-export type RLTools={soup:(c:string,z:number,ns?:boolean)=>{tri(a:number[],b:number[],c:number[]):void};g:(x:number,z:number)=>number;put:Put;prop:PropTagger;
+export type RLTools={soup:(c:string,z:number,ns?:boolean)=>{tri(a:number[],b:number[],c:number[],n?:readonly number[]):void};g:(x:number,z:number)=>number;put:Put;prop:PropTagger;
  collide:(o:Obstacle,kind:string)=>void;surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[];C:{asphalt:string;white:string;pave:string;skirt:string};roadY:number;mark:number};
 /** Draping: a triangle edge is split while the ground under its middle is more than RL_DRAPE.err off the straight edge (a long flat
  *  triangle would cut through a hump or hang over a dip) or it is longer than `max`; never below `min`. Flat town ground stays coarse. */
@@ -48,7 +48,11 @@ export function rlTriangles(poly:readonly Pt[],h?:(x:number,z:number)=>number,ma
 /** round5: the south link + stub (the line's cell -3:1, east of the road's corner) cast no shadow, so they join that cell's NO-shadow batch:
  *  in its shadow batch they stretched the chunk to x -38 (bounding sphere 76.5 m > the area plan's GLOBAL_R 75), which moved it into the
  *  GLOBAL pack (the arrival bytes of every spawn). Flat asphalt / paint / a 16 cm skirt: no visible shadow lost; they still receive. */
-export const RL_NS=(x:number,z:number)=>z>=50&&x>-100;
+/** round5-seam: the ramp tops shade as the town's carriageway they run into (townDepth: camber <= 0.03 m over KERB.camber 3.4 m, a normal
+ *  within 0.8 deg of up; depthNormal itself is not available here: the shuttle is built in the s2 cut, before world.ts registers the
+ *  depth streets). Their own 6.6 % fall read 2.6 % darker than the strip in build 7's top-downs. */
+export const RL_UP=[0,1,0] as const;
+export const RL_NS=(x:number,z:number)=>z>=50&&x>-100||z<-150&&z>-170&&x>-97/* round5-seam: the north link (east of its corner) too: in -3:-4's SHADOW paint batch it stretched that batch to x -46 (@-99,-175 r 57), drawn from the south join 250 m off (+1); in the cell's no-shadow batch (r ~30 m) it is culled there */;
 /** round5-finish (owner rule: the town's packs never change; the mouths are PAINTED OVER, never cut): a piece within RL_NEAR m of a town
  *  footprint files its decal-free area as kind 'grass', which the town's own builders skip (world.ts: townDepth's `hard` list = the verge
  *  and the dead arm's ground / blown sand, comicRoads' keepClear, grounding's `clear`); as 'paving' it cut the town's verge at both mouths,
@@ -61,10 +65,10 @@ export function buildRoadLink(t:RLTools):RLStats{
  const st:RLStats={triangles:0,tris:{},lamps:[]},count=(k:string,n:number)=>{st.triangles+=n;st.tris[k]=(st.tris[k]??0)+n;};
  const Y=(x:number,z:number,town?:boolean)=>rlY(t.g,t.roadY,x,z,town);
  /** an up-facing triangle (x, y, z) */
- const up=(o:{tri(a:number[],b:number[],c:number[]):void},a:number[],b:number[],c:number[])=>{const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);if(ny>=0)o.tri(a,b,c);else o.tri(a,c,b);};
+ const up=(o:{tri(a:number[],b:number[],c:number[],n?:readonly number[]):void},a:number[],b:number[],c:number[],n?:readonly number[])=>{const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);if(ny>=0)o.tri(a,b,c,n);else o.tri(a,c,b,n);};
  // ---- the pieces (asphalt / pavement), draped; ramps with their own heights; skirts down the exposed edges ----
  for(const pc of RL_PIECES){const col=pc.layer==='asphalt'?t.C.asphalt:t.C.pave,cz=pc.poly.reduce((s,p)=>s+p[1],0)/pc.poly.length,ns=RL_NS(pc.poly.reduce((s,p)=>s+p[0],0)/pc.poly.length,cz),o=t.soup(col,cz,ns/* round5-tune: the pavement is a FrontSide paint now (shuttleBuild RL_PAVE): in the no-shadow area it joins the cell's no-shadow batch with the asphalt (the -3:1 shadow batch stays r <= 75 m) */);let n=0;
-  if(pc.y){/* a ramp quad: its own corner heights, two triangles (bilinear enough over 2.5 x 2 m) */const v=pc.poly.map((p,i)=>[p[0],pc.y![i],p[1]]);up(o,v[0],v[1],v[2]);up(o,v[0],v[2],v[3]);n+=2;
+  if(pc.y){/* a ramp quad: its own corner heights, two triangles (bilinear enough over 2.5 x 2 m) */const v=pc.poly.map((p,i)=>[p[0],pc.y![i],p[1]]);up(o,v[0],v[1],v[2],RL_UP);up(o,v[0],v[2],v[3],RL_UP);n+=2;
    /* its two sides over the town's carriageway, closed down to the foot's level (no see-through wedge from the side): edges 1 and 3 run
       from the mouth (TL) to the foot */for(let k=0;k<4;k++){let a=v[k],b=v[(k+1)%4];if((Math.abs(a[1]-RL.TL)<1e-6)===(Math.abs(b[1]-RL.TL)<1e-6))continue;if(Math.abs(b[1]-RL.TL)<1e-6)[a,b]=[b,a];const d=[a[0],b[1],a[2]];o.tri(a,b,d);o.tri(a,d,b);n+=2;}
   }else for(const [a,b,c] of rlTriangles(pc.poly,(x,z)=>Y(x,z,pc.town)/* round5-polish: town-level pieces are draped too (the verge's crest + fall under the stub showed as a green strip at z 72-73.5 between the corner vertices) */,RL_TINT_EDGE)){up(o,[a[0],Y(a[0],a[1],pc.town),a[1]],[b[0],Y(b[0],b[1],pc.town),b[1]],[c[0],Y(c[0],c[1],pc.town),c[1]]);n++;}

@@ -68,9 +68,20 @@ export const RL_PAVE='#eddfbc';
  *  field is -0.93 -> 1.027; pavement 0.968 / 0.947 / 0.930 where the mottle is -0.36 -> 1.0 / 0.978 / 0.961). The field runs on across
  *  every seam; only the tile's fine grain stays the town's own. */
 export const RL_TINT={road:[1.027,1.027,1.027],pave:[1,.978,.961],roadField:.075,paveAmp:.09} as const;
-const rlField=(x:number,z:number)=>Math.max(-1,Math.min(1,Math.sin(x*.19+z*.07+Math.sin(z*.13)*2.2)*6));/* comicGround.ts comicFlatGlsl 'road' */
+/** round5-seam: the asphalt's tint is NOT the town's dry / damp field any more. Measured (round5/seam/seam.cjs: top-down, linear lum, median
+ *  across the lane): the town does carry that field (its edge sits exactly where the formula puts it, e.g. x -46 at the north mouth), but
+ *  its +-7.5 % flat patches made the link vary 11 % along its length, and the town's own level differs by mouth (the comic tile's 4 m
+ *  tone: north -1 patch 0.257, south 0.240). So: one constant tone along the road + links (renders 0.258 = the town's -1 level, the
+ *  level most of both avenues sit at by the mouths), fading over the last RL_SEAM.fade m to each mouth's measured town level (north: the
+ *  0.5 m light strip the field leaves at the kerb, 0.280; south 0.240). Tints from the paint's measured response (out ~ t^0.715 around
+ *  0.266 at t 0.95: tone mapping): K 0.9103, north 1.0206, south 0.8227. Pavement keeps the paving's mottle (measured within 0.5 %). */
+export const RL_SEAM={k:.9103,north:{x:-46.5,t:1.0206},south:{z:66.5,t:.8227},fade:4} as const;
+const rlSmooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
+export function rlAsphaltTint(x:number,z:number){const S=RL_SEAM;let t=S.k;
+ if(z>-166&&z<-150&&x>-62)t+=(S.north.t-S.k)*(1-rlSmooth(Math.max(0,S.north.x-x)/S.fade));
+ if(x>-56&&x<-34&&z>60&&z<84)t+=(S.south.t-S.k)*(1-rlSmooth(Math.max(0,z-S.south.z)/S.fade));return t;}
 const rlMottle=(x:number,z:number)=>Math.sin(x*.31+Math.sin(z*.23)*1.3)*.4+Math.sin(z*.47-x*.29+1.7)*.3+Math.sin(x*.83+z*.71+.9)*.3;/* groundTint.ts groundMottle */
-export function rlGroundTintAt(road:boolean,x:number,z:number,out:number[]=[]){const k=road?RL_TINT.road:RL_TINT.pave,f=road?1+RL_TINT.roadField*rlField(x,z):1+RL_TINT.paveAmp*rlMottle(x,z);out.push(k[0]*f,k[1]*f,k[2]*f);return out;}
+export function rlGroundTintAt(road:boolean,x:number,z:number,out:number[]=[]){if(road){const t=rlAsphaltTint(x,z);out.push(t,t,t);return out;}const k=RL_TINT.pave,f=1+RL_TINT.paveAmp*rlMottle(x,z);out.push(k[0]*f,k[1]*f,k[2]*f);return out;}
 function rlGroundTint(geo:T.BufferGeometry,road:boolean,cx:number,cz:number){const p=geo.getAttribute('position'),a=new Float32Array(p.count*3),o:number[]=[];
  for(let i=0;i<p.count;i++){o.length=0;rlGroundTintAt(road,p.getX(i)+cx,p.getZ(i)+cz,o);a[i*3]=o[0];a[i*3+1]=o[1];a[i*3+2]=o[2];}return a;}
 /** round5-tune: the road lamps' lenses (the shared LAMP_LENS paint, no shadow) join the lens batch a neighbouring cell already has
@@ -95,7 +106,8 @@ export function glyphRects(g:string):[number,number,number,number][]{const out:[
 
 /** Triangle soup in world coordinates, made into a geometry centred on (cx, cz). */
 class Soup{p:number[]=[];
- tri(a:number[],b:number[],c:number[]){this.p.push(...a,...b,...c);}
+ /** round5-seam: an optional normal per triangle (the ramps take the town carriageway's: up); NaN = computed */nn:number[]=[];
+ tri(a:number[],b:number[],c:number[],n?:readonly number[]){this.p.push(...a,...b,...c);const q=n??[NaN,NaN,NaN];this.nn.push(...q,...q,...q);}
  /** a quad a b c d (any winding); `out` = a point the face must turn AWAY from (its normal points from `out` toward the quad) */
  quad(a:number[],b:number[],c:number[],d:number[],out?:number[]){
   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
@@ -109,7 +121,8 @@ class Soup{p:number[]=[];
  sides(x:number,y:number,z:number,tx:number,tz:number,hu:number,hv:number,hh:number){const nx=tz,nz=-tx,P=(a:number,b:number,c:number)=>[x+tx*a+nx*b,y+c,z+tz*a+nz*b],o=[x,y,z];
   this.quad(P(-hu,-hv,hh),P(hu,-hv,hh),P(hu,hv,hh),P(-hu,hv,hh),o);this.quad(P(-hu,-hv,-hh),P(hu,-hv,-hh),P(hu,-hv,hh),P(-hu,-hv,hh),o);this.quad(P(-hu,hv,-hh),P(hu,hv,-hh),P(hu,hv,hh),P(-hu,hv,hh),o);}
  geometry(cx:number,cz:number):T.BufferGeometry|null{if(!this.p.length)return null;const a=new Float32Array(this.p);for(let i=0;i<a.length;i+=3){a[i]-=cx;a[i+2]-=cz;}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));g.computeVertexNormals();return g;}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));g.computeVertexNormals();
+  if(this.nn.some(v=>!Number.isNaN(v))){const N=g.getAttribute('normal') as T.BufferAttribute;for(let i=0;i<this.nn.length;i+=3)if(!Number.isNaN(this.nn[i]))N.setXYZ(i/3,this.nn[i],this.nn[i+1],this.nn[i+2]);}return g;}}
 
 /** Builds the line. Runs inside the world build (before the batch pass), synchronously, with its own heights (unlifted). */
 export function buildShuttle(t:ShuttleTools):ShuttleStats{return unlifted(()=>build(t));}
