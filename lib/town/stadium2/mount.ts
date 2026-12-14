@@ -344,7 +344,9 @@ export const F1_CORRIDOR_HOLD=600;
  *  / flowers / strips decals (north seats). Their shadow copies go with them (a hidden mesh is not in the shadow pass). */
 export const S2_INSIDE_TRIM=true;
 export const S2_INSIDE_NAMES:readonly string[]=['island-shore-water','continuous-sandy-shore','curved-island-foundation'];
-export const S2_INSIDE_PARENTS:readonly string[]=['island-line-trains'];
+/** by parent name: none. The Island Line's train meshes were tried and dropped: 0 px alone but 2,123 px in a combined run at the west
+ *  lower seat on desktop (a moving train: not provably unseen); their visual pass already stops inside (s2Skip 'trains'). */
+export const S2_INSIDE_PARENTS:readonly string[]=[];
 /** the west chunks (cells -9, -10, -11): their own switch (the 1 px above) */
 export const S2_INSIDE_WEST9=true;
 export const S2_INSIDE_WEST_CELL=-9;
@@ -516,6 +518,12 @@ export const S2_RELEASE_M=260;
 export const S2_RELEASE_HYST=30;
 /** O5 counters (headless probes): concourse / store fronts let go and made again */
 export const s2Rel={cc:0,ccBack:0,stores:0,storesBack:0};
+/** O5: one held thing by the player's distance to the wall: let go past `far`, made again (in `later`: a task after the frame) under
+ *  `near`; never two makes in flight, never a drop of nothing. PURE (tests/stadium2-w2.cjs drives it over simulated visits). */
+export function s2Keeper(has:()=>boolean,make:()=>void,drop:()=>void,far=S2_RELEASE_M,near=S2_RELEASE_M-S2_RELEASE_HYST){let ask=false;
+ return (d:number,later:(f:()=>void)=>void)=>{if(has()){if(d>far)drop();}else if(!ask&&d<near){ask=true;later(()=>{ask=false;if(!has())make();});}};}
+/** test seams (Node only): the view the trim reads, the camera it reads */
+export const _s2Test={setView:(f:()=>StadiumView)=>{viewNow=f;},cam:S2_CAM};
 /** Plan distance (m) from (x, z) to the bowl's outer footprint box (0 inside it). */
 export function s2WallDist(x:number,z:number):number{const c=S2_STADIUM;return Math.hypot(Math.max(Math.abs(x-c.x)-c.bowlW/2,0),Math.max(Math.abs(z-c.z)-c.bowlL/2,0));}
 /** O1: defer the meshes? (start = the decided start point, lastSpot.ts startPointNow; a `from=` return starts where it says: not deferred) */
@@ -566,8 +574,8 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  const run=s2Slicer(heavy()),st=run.stats;let first=-1,queued=false;
  const finish=(w:string)=>{if(run.done)return;why=w;run.finish();};
  /* O5: the concourse (its sign atlas + meshes) let go far away and made again on the way back (a task after the frame); its warm re-armed */
- let ccAsk=false;const ccKeep=(d:number)=>{if(cc&&d>S2_RELEASE_M){const c=cc;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}
-  else if(!cc&&!ccAsk&&d<S2_RELEASE_M-S2_RELEASE_HYST&&real){ccAsk=true;setTimeout(()=>{ccAsk=false;if(cc||!real)return;cc=mountConcourse({town,paint,labels:real.labels,withBand});let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;},0);}};
+ const ccK=s2Keeper(()=>!!cc,()=>{if(!real)return;cc=mountConcourse({town,paint,labels:real.labels,withBand});let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;},
+  ()=>{const c=cc!;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}),ccKeep=(d:number)=>ccK(d,f=>{setTimeout(f,0);});
  if(!deferred)run.finish();else beacon('s2:defer '+Math.round(s2WallDist(startPointNow().x,startPointNow().z)));
  /* the handle the rest of the game holds (town.userData.stadium2, the hub, f1Setup's view): the real mount once it exists */
  const h:Stadium2Mount={get meshes(){return real?real.meshes:[];},get labels(){return real?real.labels:null;},get fascia(){return real?real.fascia:null;},get colliders(){return real?real.colliders:s2Colliders();},
