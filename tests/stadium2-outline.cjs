@@ -15,7 +15,7 @@ function load(file){for(const c of [file,file+'.ts',file+'.tsx'])if(fs.existsSyn
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const SF=load(path.join(base,'lib/town/stadium2/storeFronts.ts')),O=load(path.join(base,'lib/town/stadium2/outline.ts')),CD=load(path.join(base,'lib/town/stadium2/concourseData.ts'));
 const fronts=SF.contractMounts(),kiosks=CD.concourseMounts(),mounts=[...fronts,...kiosks],targets=mounts.map(SF.storeOutlineTarget);
-let GL=null;try{GL=load(path.join(base,'lib/town/stadium2/globe/globe.ts'));}catch{/* below: source check instead */}
+const GL=load(path.join(base,"lib/town/stadium2/globe/globe.ts"));
 const P=load(path.join(base,'lib/town/stadium2/globe/placement.ts')).globePlace();
 
 ok('every stadium walk-up place has an outline target: >= 1 part, non-empty bounds, a unique id',()=>{
