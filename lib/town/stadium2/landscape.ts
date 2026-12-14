@@ -368,3 +368,25 @@ export function s2WayfindParts(ground:(x:number,z:number)=>number):{c:string;pos
  for(const {t,on} of tris){const cx=(t[0][0]+t[1][0]+t[2][0])/3,cz=(t[0][1]+t[1][1]+t[2][1])/3,inC=Math.hypot(cx-S2_CENTRE_CIRCLE.x,cz-S2_CENTRE_CIRCLE.z)<S2_CENTRE_CIRCLE.r+1;
   const y=ground(cx,cz)+WF_LEVEL[on]+S2_WAYFIND.lift*(inC?2:1);for(const p of t)pos.push(p[0],y,p[1]);}
  return [{c:S2_WAYFIND.c,pos}];}
+
+// ---- WEEK-W4 (known open since ROUND4-Q7: "two west rail crossings with no path"; audit C5-west-1 park-north / park-south): the Island Line's
+// two footpath decks below the terrace wall ('west-beach' 3 m, 'park-west-trail' 9.6 m skewed: trainTrack.ts S2_CROSSINGS) had a deck and
+// no path. A path leaves each END of West station's platform (the station is the walk hub below the wall: the ramp / stair to the West
+// Gate), runs along the lower lawn clear of the line and turns onto the deck's own path line (the line the deck's posts are set for:
+// 'west-beach' square across, 'park-west-trail' at its skew), straight over the deck to its far foot and on to the sand (`sand` m past the
+// track's centre). `w` 2.6 m: inside the 3 m deck with its posts clear (a 4.5 m trail does not fit: ROUND4-Q7). Laid as LAND (baked, the west
+// tiles' batches: t-4 / t-5 packs, none in the square or global set), in the trails' gravel at the trails' level (westPark.ts PATH_C, -0.045,
+// + 3 cm on raised ground), draped per vertex, off the deck's sloped top (the path stops at each deck foot, 2 m off the track's centre,
+// and carries on past it). Pinned by tests/stadium2-path-ends.cjs 6-8.
+export const S2_WEST_PATHS={w:2.6,c:'#eddfbb',foot:2/* trainLayout XING_FOOT */,sand:6.5,step:2.5,
+ routes:[{id:'west-beach',start:[-399.3,-57.85],dir0:[0,-1],deck:[-403.51,-95.01],line:[1,0],lead:6,b:16,c:7},
+  {id:'park-west-trail',start:[-399.3,-37.79],dir0:[0,1],deck:[-402.02,5],line:[.5429,-.8398],lead:8.8,b:12,c:8}] as readonly {id:string;start:readonly [number,number];dir0:readonly [number,number];deck:readonly [number,number];
+  /** the deck's path line, unit, pointing away from the beach (inland) */line:readonly [number,number];/** m along the line from the deck's centre to the curve's end (the straight's start) */lead:number;b:number;c:number}[]} as const;
+/** Each west path as a centreline (x, z) from the platform's end to the sand, and the s-ranges (m along) where it is ON the deck (not drawn). */
+export function s2WestPaths(){const P=S2_WEST_PATHS;return P.routes.map(r=>{const [lx,lz]=r.line,end:[number,number]=[r.deck[0]+lx*r.lead,r.deck[1]+lz*r.lead];
+  const A=r.start,B:[number,number]=[A[0]+r.dir0[0]*r.b,A[1]+r.dir0[1]*r.b],C:[number,number]=[end[0]+lx*r.c,end[1]+lz*r.c],pts:[number,number][]=[];
+  let len=0;{let q=A as readonly number[];for(let i=1;i<=60;i++){const t=i/60,u=1-t,p=[u*u*u*A[0]+3*u*u*t*B[0]+3*u*t*t*C[0]+t*t*t*end[0],u*u*u*A[1]+3*u*u*t*B[1]+3*u*t*t*C[1]+t*t*t*end[1]];len+=Math.hypot(p[0]-q[0],p[1]-q[1]);q=p;}}
+  const n=Math.max(2,Math.ceil(len/P.step));for(let i=0;i<=n;i++){const t=i/n,u=1-t;pts.push([u*u*u*A[0]+3*u*u*t*B[0]+3*u*t*t*C[0]+t*t*t*end[0],u*u*u*A[1]+3*u*u*t*B[1]+3*u*t*t*C[1]+t*t*t*end[1]]);}
+  /* the straight: deck near foot, (deck), far foot, the sand */const across=Math.abs(lx*1+lz*0)>.99?1:Math.abs(lx);/* the line's share across the track (the track runs ~north-south here) */const f=P.foot/across;
+  const near:[number,number]=[r.deck[0]+lx*f,r.deck[1]+lz*f],far:[number,number]=[r.deck[0]-lx*f,r.deck[1]-lz*f],sea:[number,number]=[r.deck[0]-lx*P.sand/across,r.deck[1]-lz*P.sand/across];
+  pts.push(near);return {id:r.id,inland:pts,beach:[far,sea] as [number,number][],deck:r.deck,line:r.line};});}

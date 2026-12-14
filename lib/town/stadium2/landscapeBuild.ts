@@ -5,7 +5,7 @@
 // region pass hides it with the west, F1 with the island's far chunks. Its counts go to town.userData.s2Landscape (tests).
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,S2_COURT_ON,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,onSquareRows,S2_SOUTH_LANDING,onS2SouthLanding,type LTree} from './landscape';
+import {FC_WALK,s2LandscapePlan,s2KeepClear,onS2Terrace,LAND_C,LAND_Y,FC_PIT,PLAZA_BORDER,S2_COURT,S2_COURT_ON,KERB_STRIP,PIT_FRAME_Y,kerbLine,s2Offset,onSquareRows,S2_SOUTH_LANDING,onS2SouthLanding,S2_WEST_PATHS,s2WestPaths,type LTree} from './landscape';
 import {S2_WALK,onS2Walk,type WalkPair} from './perimeterWalk';
 import {S2_CROSSINGS,S2_GATE_WALK,S2_FORECOURT,S2_GATE_TRAILS} from '../stadium2Land';
 import {broadleafTree,pineTiers,broadleafBush,TREE_GREENS,treeSize} from '../broadleafTrees';
@@ -124,6 +124,8 @@ export const TRAIL_LANDING={c:'#eddfbb',y:-.01/* ROUND4-Q3 (T2): drawn >= 15 mm 
  *  and stuck out past its kerb. The mesh paving registers as 'paving' (a hard surface: no wear, no lip; footsteps, rides and decals read
  *  it as before). */
 export const S2_PAVING_KIND='paving';
+/** WEEK-W4: the west crossing paths' level over the datum (= the park trails' ribbon, westPark.ts: -0.045; + 3 cm on raised ground). */
+export const WEST_PATH_Y=-.045;
 /** ROUND3-R3: the court's step seats: one collider over both rows (solid in the walk data; nothing steps up 0.45 m). */
 export function courtSeatBox(){const S=S2_COURT.seats;return {x:(S.x0+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-S.x0,d:S.z1-S.z0};}
 
@@ -151,6 +153,15 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  const FC_CELL=s2LandZoneCell((S2_FORECOURT.minX+S2_FORECOURT.maxX)/2,(S2_FORECOURT.minZ+S2_FORECOURT.maxZ)/2);
  for(const f of plan.flats){if(f.zone==='forecourt-joint')continue;/* ROUND3-R3: the baked forecourt joints lay 12 mm UNDER the apron (the dress draws the visible grid): not laid (a shimmer source, and triangles) */const m=flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone.startsWith('shop-walk')&&m)m.userData.s2Cell=FC_CELL;if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
  walk(plan.walk,plan.walkSkip);yield;
+ /* WEEK-W4: the two west crossing paths (landscape.ts S2_WEST_PATHS): the platform's ends -> the decks -> the sand, draped per vertex */
+ {const W=S2_WEST_PATHS,lv=(x:number,z:number)=>{const h=groundLift(x,z);return WEST_PATH_Y+(h>0?h+.03:0);};
+  for(const p of s2WestPaths())for(const pts of [p.inland,p.beach]){const n=pts.length,pos:number[]=[],idx:number[]=[];let cx=0,cz=0;for(const q of pts){cx+=q[0];cz+=q[1];}cx/=n;cz/=n;const L0=buildLift(cx,cz);
+   pts.forEach(([x,z],i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,ox=-dz/l*W.w/2,oz=dx/l*W.w/2;
+    for(const sg of [1,-1]){const vx=x+ox*sg,vz=z+oz*sg;pos.push(vx-cx,lv(vx,vz)-L0,vz-cz);}if(i)idx.push((i-1)*2,i*2,(i-1)*2+1,(i-1)*2+1,i*2,i*2+1);});
+   {const v=(k:number)=>new T.Vector3(pos[k*3],0,pos[k*3+2]);if(v(idx[1]).sub(v(idx[0])).cross(v(idx[2]).sub(v(idx[0]))).y<0)for(let t=0;t<idx.length;t+=3){const q=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=q;}}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();put(g,W.c,cx,0,cz).castShadow=false;st.flats++;
+   for(let i=1;i<n;i++){const [ax,az]=pts[i-1],[bx,bz]=pts[i];surfaceAreas.push({kind:S2_PAVING_KIND,x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+W.w*.7,d:Math.abs(bz-az)+W.w*.7});}}}
+ yield;
  const paths=parkPathLines();
  for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),cx=(ax+bx)/2,cz=(az+bz)/2;
   if(k.zone==='gate-walk-paving'){/* stadium-fix5 (REVIEW-DEC11 #10, the shard at the foot of the West Gate stair): the first segment ran 2.25 m back past
