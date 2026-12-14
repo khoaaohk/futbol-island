@@ -116,7 +116,7 @@ export const SHUTTLE_FOOT_N:Curve=(()=>{const c=sub(east(SHUTTLE_TRAIL_N),tAtZ(S
 export const SHUTTLE_FOOT_S:Curve=[[-99.5,SHUTTLE_PLAZA.maxZ-.5],[-99.5,38],[-97.994,29.796],[-94.174,89.674]];
 /** From the south footpath's end back onto the old trail's line: through the Island Line's existing 'park-south-east-trail' crossing
  *  (-99.36, 114.87: its deck stays where it is) and on to the beach (the old trail's end). */
-export const SHUTTLE_FOOT_BEACH:Curve=[[-94.174,89.674],[-93.66,97.66],[-99.89,100.81],[-99.6,108.81]]/* ROUND4-Q7: ends ON the crossing's line 6 m inland of its deck (was [-94.3,99],[-99.6,100],[-99,128]: it crossed 0.63 m off centre at the wrong angle); stadium2Land.ts S2_TRAIL_TAILS carries it straight over the deck onto the sand */;
+export const SHUTTLE_FOOT_BEACH:Curve=[[-94.174,89.674],[-94.3,99],[-99.6,100],[-99,128]];
 
 /** The pond walk's start with the switch on (westParkLayout's spur leaves the south footpath here, past the south buffer, and turns west
  *  4 m+ south of it: it never meets the track). */

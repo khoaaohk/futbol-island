@@ -152,7 +152,7 @@ export function s2ParkTrails(t:ParkTrail[],A:{z:number;d:number},L:typeof import
   * (stadium-ground, owner: "remove this path, it looks broken"): its slot takes the apron -> stair walk + the footpath to the beach. */
  by('north').curve=S2_GATE_TRAILS.north;by('south-west').curve=S2_GATE_TRAILS.southWest;by('north-east').curve=SHUTTLE_FOOT_N;by('south-east').curve=SHUTTLE_FOOT_S;
  const p=by('pond'),c=[...p.curve];c[0]=SHUTTLE_POND_SPUR;c[1]=[SHUTTLE_POND_SPUR[0]-5,SHUTTLE_POND_SPUR[1]];p.curve=c;
- t.splice(t.indexOf(by('pond-stair')),1,{id:'pond-stair-top',curve:[[-182,e],[-182,52],[-182,58],[-182,63.5]],from:'ring',to:'stair'},{id:'south-east-beach',curve:SHUTTLE_FOOT_BEACH,from:'trail',to:'beach'});t.splice(t.indexOf(by('west')),1);}
+ t.splice(t.indexOf(by('pond-stair')),1,{id:'pond-stair-top',curve:[[-182,e],[-182,52],[-182,58],[-182,63.5]],from:'ring',to:'stair'},{id:'south-east-beach',curve:S2_SE_BEACH/* ROUND4-Q7 (was SHUTTLE_FOOT_BEACH, kept in the first-load shuttleFirst.ts unchanged: first-load JS at its ceiling) */,from:'trail',to:'beach'});t.splice(t.indexOf(by('west')),1);}
 /** stadium-fix13 (first-load JS, were inline ternaries in stadiumSeats.ts): the new LOWER DECK's seat-row numbers (14 rows, 1 m deep;
  *  seat centre .8 from the row front, sitter root .6: stadium-S1b), set by stadiumSeats.ts at load. */
 export const S2_SEAT_ROWS:[number,number,number,number]=[14,1,.8,.6];
@@ -250,6 +250,9 @@ export const GATE_TRAIL_DRAW=3.45;
  *  off its centre at 0.35 m along per m (posts set for 0.24): its footprint hung 0.5 m past the deck's end. Its curve now ends on that
  *  crossing's line (no curve here: `curve` null) and the same straight run carries it over the deck. Pinned by tests/stadium2-path-ends.cjs
  *  4-6 (T4). `from`: the trail's drawn end the tail continues. */
+/** ROUND4-Q7: the shuttle's beach leg as drawn: SHUTTLE_FOOT_BEACH's start + tangent, ending ON park-south-east-trail's line 6 m inland of its
+ *  deck (S2_TRAIL_TAILS carries it over); the old curve crossed 0.63 m off centre at the wrong angle. */
+export const S2_SE_BEACH:[[number,number],[number,number],[number,number],[number,number]]=[[-94.174,89.674],[-93.66,97.66],[-99.89,100.81],[-99.6,108.81]];
 export const S2_TRAIL_TAILS=[
  {id:'south-west',from:[-261,119],curve:[[-261,119],[-272.51,126.97],[-288.42,114.98],[-297.23,132.94]],deck:[-299.86991,138.32537],dir:[.44043,-.89779],beach:16},
  {id:'south-east-beach',from:[-99.6,108.81],curve:null,deck:[-99.37892,114.80191],dir:[-.03622,-.99934],beach:16},
