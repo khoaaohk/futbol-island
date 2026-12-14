@@ -60,8 +60,9 @@ export function cleanSnapshot(x:unknown):GlobeSnapshot|null{const s=x as GlobeSn
   totals:{players:n(t.players),countries:Math.min(n(t.countries),250),gamesPlayed:n(t.gamesPlayed),minutesPlayed:n(t.minutesPlayed),cardsCollected:n(t.cardsCollected),fishCaught:n(t.fishCaught),goals:n(t.goals),days:n(t.days)},
   places:s.places.slice(0,GLOBE_PRIVACY.maxPlaces).map(p=>({lat:Math.max(-89,Math.min(89,Math.round(Number(p?.lat)||0))),lon:Math.max(-180,Math.min(180,Math.round(Number(p?.lon)||0))),n:n(p?.n)})).filter(p=>p.n>=GLOBE_PRIVACY.min)};}
 
-/** Numbers for signs: 12,345 with a thin space (U+202F) between groups (kid-readable, no locale surprises). */
-export const fmtStat=(n:number)=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+/** Numbers for signs: 28,980 / 1,234,567: a COMMA between thousands groups (ROUND4-Q7, owner Dec 13: "add , for the numbers to separate
+ *  thousands"), written by hand (en-US grouping, never locale-dependent). */
+export const fmtStat=(n:number)=>{const r=Math.round(n),s=Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');return r<0?'-'+s:s;};
 /** ROUND3-R3 (owner Dec 12: "add a ':' before the numbers ... 'COUNTRIES:36'"): every globe stat reads LABEL, a colon, a THIN space
  *  (U+2009, about a third of a space: the digits never touch the colon at the pills' small size), then the number (fmtStat's separators).
  *  The ONE helper for the sphere's pills, the kiosk panels and the info panel: `label` = "LABEL:", `num` = the number or '…', `text` both. */

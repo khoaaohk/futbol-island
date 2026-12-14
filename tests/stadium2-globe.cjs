@@ -138,7 +138,7 @@ ok('fallback: public/globe/fallback.json is a clean snapshot under the same rule
 ok('cleanSnapshot: clamps junk (strings, negatives, too many places, bad coordinates) and keeps only the known fields',()=>{
  const c=D.cleanSnapshot({updatedAt:'x'.repeat(99),totals:{players:'12',countries:-3,gamesPlayed:1e3,extra:1},places:[...Array(400)].map((_,i)=>({lat:95.4,lon:-200,n:i%2?10:2,name:'kid'})),evil:1});
  assert.equal(c.totals.players,12);assert.equal(c.totals.countries,0);assert.ok(c.places.length<=300&&c.places.every(p=>p.lat===89&&p.lon===-180&&p.n===10));assert.ok(!('evil' in c)&&!('name' in c.places[0]));
- assert.equal(D.cleanSnapshot(null),null);assert.equal(D.fmtStat(1234567),'1 234 567');});
+ assert.equal(D.cleanSnapshot(null),null);assert.equal(D.fmtStat(1234567),'1,234,567');assert.equal(D.fmtStat(28980),'28,980');assert.equal(D.fmtStat(999),'999');assert.equal(D.fmtStat(1188180),'1,188,180');});
 ok('endpoint: aggregate-only, public cache (s-maxage >= 900 + stale-while-revalidate), no query / cookies / headers read, 503 + no-store on failure',()=>{
  const R=code(src('app/api/globe/route.ts'));assert.ok(/s-maxage=900, stale-while-revalidate=86400/.test(R));assert.ok(/export async function GET\(\)/.test(R),'GET takes no request');
  assert.ok(!/cookies|headers\(|searchParams|request\./.test(R));assert.ok(/status:503,headers:\{'Cache-Control':'no-store'/.test(R));assert.ok(/aggregateGlobe\(/.test(R));});

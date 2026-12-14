@@ -83,9 +83,10 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   for(const r of WATER){g.save();ring(r);g.clip();g.fillStyle='#000';g.fillRect(0,0,A.w,256);g.restore();}
   // polish2-P3: the island's marker as land (a small island + a star round it) at GLOBE_ISLAND
   {const [ix,iy]=ll(GLOBE_ISLAND.lon,GLOBE_ISLAND.lat);g.fillStyle='#ff0000';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?5:12;g.lineTo(ix+Math.cos(a)*rr*1.3,iy+Math.sin(a)*rr);}g.closePath();g.fill();}
-  // the wordmark (green, rows 0..127): FUTBOL ISLAND + a star, repeated to fill the strip exactly (the shader repeats it round the band)
+  // the wordmark (green, rows 0..127): FUTBOL ISLAND + a plain gap (ROUND4-Q7, owner Dec 13: "remove the star between futbol and island": the
+  // gap is 4 spaces, about two letters, so repeats never jam into 'ISLAND FUTBOL'), repeated to fill the strip exactly (the shader repeats it round the band)
   g.globalCompositeOperation='lighter';g.fillStyle='#00ff00';g.textBaseline='middle';g.textAlign='left';
-  const word='FUTBOL ISLAND',sep='  ★  ';let px=104;g.font=font(px);const unit=()=>g.measureText(word+sep).width;let n=Math.max(1,Math.floor(A.w/unit()));
+  const word='FUTBOL ISLAND',sep='    ';let px=104;g.font=font(px);const unit=()=>g.measureText(word+sep).width;let n=Math.max(1,Math.floor(A.w/unit()));
   while(unit()*n>A.w&&px>40){px-=2;g.font=font(px);}const sx=A.w/n/unit();g.save();g.scale(sx,1);for(let k=0;k<n;k++)g.fillText(word+sep,k*unit(),66);g.restore();
   g.globalCompositeOperation='source-over';}
  function paintTickers(){const t=data?.totals;g.save();g.beginPath();g.rect(0,0,A.w,192);g.clip();
