@@ -69,15 +69,18 @@ const PAGE = fs.readFileSync(path.join(__dirname, 'island-presence-page.js'), 'u
 // [id, x, z, r (m, chunk bounding-sphere centres counted), y (look-at height), cam offset]. Sources: probe of the scene (Dec 3: *-selection
 // door groups, pitch-surface meshes, trainRide.stationSpot, east-pier-lighthouse-beam, coin spots), westParkLayout STADIUM, coralCay CAY_CENTER /
 // BEACH_COURT, views-diff VIEWS. Edit here when the island changes; re-write the baseline after.
+// release-rc (Dec 14 2026, the new stadium ON by default): stadium-in = the new bowl's pitch centre, station-west = the moved West station;
+// a run with --query containing lag_stadium2=0 / lag=0 (the kill state: the old world) keeps the old spots.
+const S2OFF = /(^|[?&])(lag_stadium2|lag)=0(&|$)/.test(c.str('query', ''));
 const SPOTS = [
   ['town-centre', 60, -20, 60], ['arcade-door', 103, -59, 40], ['konbini-door', 71, -58, 35], ['museum-door', 168, 181, 45], ['kit-shop-door', 170, -177, 40],
   ['pitch-11-18', 11, 18, 45, 6], ['pitch-11-m80', 11, -80, 45], ['pitch-160-m110', 160, -110, 45], ['pitch-135-100', 135, 100, 45],
-  ['summit-pitch', 646, 133, 45, 50], ['beach-court', 680, -161, 40], ['stadium-out', -141, -38, 50, 4], ['stadium-in', -205, -30, 70, 4, [0, 120, 30]],
-  ['lighthouse', 343, 68, 25, 0, [0, 40, 60]], ['station-north', 15, -204, 40], ['station-west', -303, -30, 40], ['station-south', 160, 221, 40],
+  ['summit-pitch', 646, 133, 45, 50], ['beach-court', 680, -161, 40], ['stadium-out', -141, -38, 50, 4], S2OFF ? ['stadium-in', -205, -30, 70, 4, [0, 120, 30]] : ['stadium-in', -287.5, -53.5, 70, 4, [0, 120, 30]],
+  ['lighthouse', 343, 68, 25, 0, [0, 40, 60]], ['station-north', 15, -204, 40], S2OFF ? ['station-west', -303, -30, 40] : ['station-west', -401.5, -53.5, 40], ['station-south', 160, 221, 40],
   ['station-summit', 507, 196, 40], ['station-cay', 588, -77, 40], ['line-causeway', 492, -142, 40], ['cove-beach', -63, 94, 50], ['summit', 616, 102, 50, 50],
   ['coral-cay', 612, -160, 60], ['west-park', -264, 14, 50, 4], ['harbour', 108, 196, 50],
 ].map(([id, x, z, r, y, cam]) => ({ id, x, z, r, y: y || 0, cam }));
-const LOOP = [[103, -20], [170, -177], [15, -204], [-205, -30], [-303, -30], [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
+const LOOP = [[103, -20], [170, -177], [15, -204], ...(S2OFF ? [[-205, -30], [-303, -30]] : [[-287.5, -53.5], [-401.5, -53.5]]), [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
 // --only=train-return (area-ride, Dec 5 2026): the short repro (no inventories, no flight unless --fly): train leg + the tour's return + timeline
 const ONLY = c.str('only', '') || null; if (ONLY && ONLY !== 'train-return') { console.error('--only must be train-return'); process.exit(2); }
 const SPAWN = [103, -20], LANDING = [100, -52.8], EMPTY_B = c.num('empty-b', 0); // rc-lag19: 0 (was 4: the debug-teleport return's refill rate)
