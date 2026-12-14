@@ -318,7 +318,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
  // The open (ridden) variant per livery, built the first time someone rides that livery (CPU only; same program, no compile).
  const openGeo:(T.BufferGeometry|null)[]=LIVERIES.map(()=>null),openOf=(lv:number)=>openGeo[lv]??(openGeo[lv]=buildCarGeometry(LIVERIES[lv],true).geometry);
  const trains=Array.from({length:TRAIN_COUNT},(_,i)=>{const look=createVehicleMaterial(),lv=i%LIVERIES.length,mesh=new T.InstancedMesh(detail[lv].geometry,look.material,TRAIN_CARS);
-  mesh.name='train-'+'abc'[i];mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=true/* the shadow pass draws shadowShell, never the car (shadowPass below) */;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.visible=false;
+  mesh.name='train-'+'abcd'[i];mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=true/* the shadow pass draws shadowShell, never the car (shadowPass below) */;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.visible=false;
   look.lamp.set(1,.9,0,0);root.add(mesh);return {mesh,look,lv,far:false,spin:0,tun:0,tw:0,flick:-9,shade:1,dPrev:0,openAt:-9,shutAt:-9};});
  const doorLook=createVehicleMaterial(),DOOR_LEAVES=TRAIN_CARS*DOORS.length*4,doors=new T.InstancedMesh(leaf,doorLook.material,TRAIN_COUNT*DOOR_LEAVES);
  doors.name='train-doors';doors.instanceMatrix.setUsage(T.DynamicDrawUsage);doors.castShadow=false;doors.receiveShadow=false;doors.frustumCulled=false;doors.visible=false;doors.count=0;root.add(doors);

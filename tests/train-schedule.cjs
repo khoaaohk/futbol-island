@@ -15,7 +15,7 @@ if(process.env.STADIUM2==='1'&&!globalThis.__fiStadium2Land)globalThis.__fiStadi
 const S=L('lib/town/trainSchedule.ts'),tt=L('lib/town/trainTrack.ts'),lc=L('lib/multiplayer/liveClock.ts'),TR=tt.TRACK;
 const near=(a,b,e,m)=>assert(Math.abs(a-b)<=e,`${m}: ${a} vs ${b}`);
 // 1. timetable
-assert.equal(S.LAP,ON?432:360);assert.equal(S.HEADWAY,ON?144:120);assert.equal(S.TRAIN_STOPS.length,ON?7:5);
+assert.equal(S.LAP,ON?432:360);assert.equal(S.HEADWAY,ON?108:120);assert.equal(S.TRAIN_COUNT,ON?4:3);/* round4-Q9: 4 trains with the switch on */assert.equal(S.TRAIN_STOPS.length,ON?7:5);
 assert.deepEqual(S.TRAIN_STOPS.map(s=>s.station.id),ON?['sands','west','lily','south','summit','cay','north']:['west','south','summit','cay','north'],'lap order from North');
 assert(S.TIMETABLE.dwell>=S.DWELL-1e-6,`dwell ${S.TIMETABLE.dwell} ≥ 14 s`);assert(S.TIMETABLE.dwell<S.DWELL+6,`dwell ${S.TIMETABLE.dwell} not padded much`);
 assert(S.TIMETABLE.cruise>=S.CRUISE&&S.TIMETABLE.cruise<14,`cruise ${S.TIMETABLE.cruise}`);
@@ -37,7 +37,7 @@ for(const st of S.TRAIN_STOPS){const a=S.scheduleAt(st.arrive+.5),b=S.scheduleAt
  assert(b.doors>.99,'doors open mid-dwell');assert(a.doors<.01,'doors shut on arrival');
  const c=S.scheduleAt(st.depart-.3);assert(c.doors<.01,'doors shut before leaving');}
 // 2. trainAt, headway, boards, clock
-{const now=1764000000;for(const st of S.TRAIN_STOPS){const ts=[0,1,2].map(i=>S.trainPhase(i,now)),n=S.nextTrains(st.index,ts,3);
+{const now=1764000000;for(const st of S.TRAIN_STOPS){const ts=Array.from({length:S.TRAIN_COUNT},(_,i)=>S.trainPhase(i,now)),n=S.nextTrains(st.index,ts,3);
   assert(n[1].wait-n[0].wait<=S.HEADWAY+.01&&n[2].wait-n[1].wait<=S.HEADWAY+.01,'a train every 2:00');}
  // train i is i × 120 s ahead of train 0
  const a=S.trainAt(0,now+S.HEADWAY),b=S.trainAt(1,now);near(a.s,b.s,1e-6,'train 1 runs 2:00 ahead');
@@ -99,7 +99,7 @@ if(process.env.TRAIN_PURE_ONLY){console.log("train-schedule: pure ok");process.e
  // Nov 26 2026 (island-sky, owner: "the train wheels are missing on one side"): +~96 tris per car (an inner face on all 8 wheels
  // + 4 axles); was <=2500, measured 2589. Same pin as train-looks2.
  assert(run.triangles<=2800,`one car is ${run.triangles} triangles (≤ 2.8k: Nov 24 visuals, real openings + the interior, Nov 26 wheel inner faces, Nov 27 a soft cushion per bench)`);
- let im=0;scene.traverse(o=>{if(o.isInstancedMesh&&/^train-/.test(o.name)){im++;assert.equal(o.castShadow,/^train-[abc]$/.test(o.name),'only the three car meshes cast (as the shadow shell, lighting 2): '+o.name);}});assert.equal(im,6,'3 trains + doors + one glass/shadow mesh (Nov 24 visuals) + the night glow (POLISH 3 trainNightGlow)');
+ let im=0;scene.traverse(o=>{if(o.isInstancedMesh&&/^train-/.test(o.name)){im++;assert.equal(o.castShadow,/^train-[abcd]$/.test(o.name),'only the three car meshes cast (as the shadow shell, lighting 2): '+o.name);}});assert.equal(im,S.TRAIN_COUNT+3,S.TRAIN_COUNT+' trains + doors + one glass/shadow mesh (Nov 24 visuals) + the night glow (POLISH 3 trainNightGlow)');
  const cam=new T.PerspectiveCamera(50,1,1,500),player={x:0,y:0,z:0};const at=(x,y,z,lx,lz)=>{cam.position.set(x,y,z);cam.lookAt(lx,0,lz);cam.updateMatrixWorld(true);};
  // all three trains pinned at the North station (the gfx view): 6 cars in one draw
  const north=tt.TRAIN_STATIONS[0],p=tt.trackAt(north.s);run.cluster=north.s+20;at(p.x+40,25,p.z+60,p.x,p.z);player.x=p.x;player.z=p.z+30;
