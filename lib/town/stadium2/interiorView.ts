@@ -69,6 +69,12 @@ const MID=8,MID_TOP=P.concourse.top+2.2,MID_CEIL=P.baseY+P.upper.soffit-.45,AISL
  *  ahead and turned MID_IN rad toward the pitch (the balcony side in view while moving along it); the ceiling <= ~25 % of the frame */
 export const MID_H=4.8,MID_LH=1.2,MID_IN=.3;
 /** week-W1: the stand camera's nearest (horizontal, m) when it comes in to clear the concourse rail; the clearance over the rail's top */
+/** week-W1 (F2): the VIP terrace's camera: height over the floor, nearest horizontal distance, farthest straight back, clearance from the
+ *  box's side walls, look-ahead, the walker's height on the screen (0 top .. 1 bottom); the terrace's outward normal / along vectors */
+export const SKY_H=6,SKY_D=4.5,SKY_BMAX=6.5,SKY_SIDE=.8,SKY_A=10,SKY_Y=.66;
+const SKY_S=sideById(S2_SKYBOX.side),SKY_N=SKY_S.axis==='x'?{x:SKY_S.out,z:0}:{x:0,z:SKY_S.out},SKY_T=SKY_S.axis==='x'?{x:0,z:1}:{x:1,z:0};
+/** week-W1 (gates): where the camera's line to the walker is checked against the ceilings, the lintel's depth, the clearance kept */
+const LINE_T=[.15,.3,.45,.6,.75,.9,1];export const LINTEL_M=1.5,LINE_GAP=.35;
 export const STAND_MIN=2.5,RAIL_M=.15,/** the rail's pitch-side face: this far in front of the lower deck's back (parts.ts) */RAIL_F=.14;
 /** stadium-open: the stair zones' indices (VIEW.STAIR*16 + i): 0..1 the ground -> mid stairs, VOM0.. the vomitories, RADIAL every radial aisle */
 const VOM0=2,RADIAL=15;
@@ -156,13 +162,16 @@ function standTop(x:number,z:number,rim:boolean,lowDeck:boolean){const r=ringAt(
  if(off<K)return AISLE_H;if(rim&&off<K+5)return AISLE_H+(SLOT_TOP-AISLE_H)*(off-K)/5;return upperRowTop(Math.min(P.upper.rows-1,Math.floor(off/P.upper.rowDepth)));}
 /** stadium-open: (x, z) on an E / W rim stair's strip */
 function rimStairAt(x:number,z:number){const lx=x-C0.x,lz=z-C0.z;if(Math.abs(lz)>CZ||Math.abs(lx)<=CX)return false;const O=P.outer;return Math.abs(lz-O.stairA)<O.stairW/2+.3;}
-export function radialAt(x:number,z:number,h:number,tol=.15):boolean{const lx=x-C0.x,lz=z-C0.z,ax=Math.abs(lx),az=Math.abs(lz);
+export function radialAt(x:number,z:number,h:number):boolean{const lx=x-C0.x,lz=z-C0.z,ax=Math.abs(lx),az=Math.abs(lz);
  if(h>=P.outer.top-.15)return false;/* stadium-open: up to the rooftop's own level (the top rows are part of the run) */
  if(ax>CX&&az>CZ){const q=cornerOf(x,z);if(!q)return false;return h>=AISLE_H-.3&&inCornerAisle(q,x,z,.15)&&cornerRing(q,x,z).u>=CORNER_AISLE_U-1.3;}
  const ew=az<=CZ&&ax>CX,ns=ax<=CX&&az>CZ;if(!ew&&!ns)return false;
- const id=ew?(lx>0?'east':'west'):(lz<0?'north':'south'),T=SD.find(t=>t.s.id===id)!,d=ew?ax:az,a=ew?lz:lx,inA=(sp:[number,number][])=>sp.some(([a0,a1])=>a>a0-tol&&a<a1+tol);
+ const id=ew?(lx>0?'east':'west'):(lz<0?'north':'south'),T=SD.find(t=>t.s.id===id)!,d=ew?ax:az,a=ew?lz:lx,inA=(sp:[number,number][])=>sp.some(([a0,a1])=>a>a0-.15&&a<a1+.15);
  if(h<P.concourse.top+.1&&d>T.s.inner+.4&&d<T.D.lowerBack-.2&&inA(T.lower))return true;
  return h>=AISLE_H-.3&&d>T.F.aisleBack-1.3&&d<T.D.outerStart&&inA(T.upper);}
+/** week-W1: (x, z) within a straight stand's LOWER aisle's width (+ tol m; along the side only, any depth) */
+function inLowAisle(x:number,z:number,tol:number){const lx=x-C0.x,lz=z-C0.z,ax=Math.abs(lx),az=Math.abs(lz),ew=az<=CZ&&ax>CX,ns=ax<=CX&&az>CZ;if(!ew&&!ns)return false;
+ const id=ew?(lx>0?'east':'west'):(lz<0?'north':'south'),a=ew?lz:lx;return SD.find(t=>t.s.id===id)!.lower.some(([a0,a1])=>a>a0-tol&&a<a1+tol);}
 /** stadium-open (tests): the stair axis of a zone key at (x, z) (unit, world), and whether (x, z, h) is ON a stair's run (the treads, not
  *  its lead-in or landings): the vomitories' treads, every radial aisle */
 export function stairAxis(key:number,x:number,z:number){const o={x:0,z:0};return axisOf(key,x,z,o);}
@@ -235,7 +244,7 @@ export type InteriorState={/** probes: true = the follow camera keeps it (A/B co
  *  (the game's: +z at 0); busy = flying / seated / a lesson / a live match / an emote's camera: the follow camera keeps it. */
 export function createInteriorView(){
  let key=-1,dir:1|-1=1,flips=0,revT=0,w=0,yawE=Math.atan2(-16,-33),B=0,H=0,A=0,LH=0,floorE=NaN,lastX=NaN,lastZ=NaN,vx=0,vz=0,fovK=40,farK=500,synced=false;
- let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false,gripA=0,outT=0,leftWall=false,leftOrbit=false,lvY=0,lvP=0,lvOK=false;/* round3-R4: the view's last yaw / pitch (rad) */
+ let skyS:0|1|-1=0;/* week-W1: the terrace camera's side (0 = not chosen yet) */let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false,gripA=0,outT=0,leftWall=false,leftOrbit=false,lvY=0,lvP=0,lvOK=false;/* round3-R4: the view's last yaw / pitch (rad) */
  const st:InteriorState={off:false,key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
  const ax={x:0,z:0},cv={x:0,y:0,z:0};
  const ang=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -247,6 +256,10 @@ export function createInteriorView(){
      (no swing to the seats and back crossing an aisle); only walking up its line turns the camera to look up it (the velocity rule above) */
   if(k===VIEW.STAIR*16+RADIAL)return -1;
   if(k>>4===VIEW.STAIR&&(k&15)>=VOM0){const lo=(k&15)===RADIAL?(h<P.concourse.top?0:AISLE_H):P.concourse.top,hi=(k&15)===RADIAL?(h<P.concourse.top?P.concourse.top:P.outer.top):AISLE_H;return h>(lo+hi)/2?-1:1;}
+  /* week-W1 (audit A-09: after a teleport / spawn at Gate A / C's threshold the camera stood inside the tunnel looking OUT at the walker,
+     who then walked toward the screen): a walker standing in a gate's zone (a spawn, a teleport, a stop) gets the camera behind them
+     looking IN, toward the pitch; walking (the velocity rule above) still picks the way they go */
+  if(k>>4===VIEW.PASS&&sp<.3)return 1;
   const cf=Math.sin(yawE)*ax.x+Math.cos(yawE)*ax.z;if(Math.abs(cf)>.35)return cf>=0?1:-1;// keep the way the camera already looks
   return Math.sin(face)*ax.x+Math.cos(face)*ax.z>=0?1:-1;}
  return {state:st,
@@ -271,7 +284,7 @@ export function createInteriorView(){
    /* week-W1 (F3): at a lower aisle's head (rows 13-14) the concourse rail stands either side of the aisle's gap: a walker kept on the aisle's
       camera by the zone's 0.9 m hysteresis but standing beside the gap was hidden by the rail from that camera (it looks through the gap):
       there the stand camera (which clears the rail) takes over at once */
-   if(nk===VIEW.STAIR*16+RADIAL&&h<P.concourse.top&&ringAt(px,pz).d>LB-2&&!radialAt(px,pz,h,-.1))nk=VIEW.STAND*16;
+   if(nk===VIEW.STAIR*16+RADIAL&&h<P.concourse.top&&ringAt(px,pz).d>LB-2&&!inLowAisle(px,pz,-.1))nk=VIEW.STAND*16;
    const kind=(nk>>4) as ViewKind;
    if(nk!==key){const was=key;key=nk;if(kind===VIEW.RING||kind===VIEW.PASS||kind===VIEW.STAIR||kind===VIEW.WALL)dir=(was>>4)===kind&&kind===VIEW.RING?dir:pickDir(nk,px,pz,face,h);revT=0;leftWall=(was>>4)===VIEW.WALL&&kind===VIEW.OUT;leftOrbit=leftWall||was===VIEW.STAIR*16+RADIAL&&kind===VIEW.OUT;outT=0;}
    const active=kind!==VIEW.OUT&&!busy&&!st.off;
@@ -294,18 +307,29 @@ export function createInteriorView(){
     SD2.on=false;axisOf(key,px,pz,ax);const isMid=kind===VIEW.RING&&(key&15)===MID,si=key&15,vomI=kind===VIEW.STAIR&&si>=VOM0&&si<RADIAL?si-VOM0:-1,radial=kind===VIEW.STAIR&&si===RADIAL;
     let hx=ax.x*(kind===VIEW.STAND?1:dir),hz=ax.z*(kind===VIEW.STAND?1:dir);
     if(isMid){const n=outward(px,pz);hx-=n.x*MID_IN;hz-=n.z*MID_IN;}/* stadium-open: the corridor camera turned toward the pitch (the balcony side in view) */
-    const yT=orbitOut?fyT:kind===VIEW.OUT?yawE:Math.atan2(hx,hz);
+    let yT=orbitOut?fyT:kind===VIEW.OUT?yawE:Math.atan2(hx,hz);
     const ky=reduced?1:1-Math.exp(-d*5),kp=reduced?1:1-Math.exp(-d*4);
     let Bt:number=R0.B;if(kind===VIEW.STAND&&h>=HIGH){const r=ringAt(px,pz),gap=(h>P.concourse.top+2?AISLE_BACK:r.oS)-r.d;Bt=Math.max(4,R0.B-Math.max(0,3.5-gap)*2);}
-    let Ht:number=isMid?MID_H:R0.H;if(kind===VIEW.STAND&&Bt<R0.B)Ht+=(R0.B-Bt)*.5;
+    let Ht:number=isMid?MID_H:R0.H;if(kind===VIEW.STAND&&Bt<R0.B)Ht+=(R0.B-Bt)*.5;/* near a deck's back wall band: closer and steeper (over the band: the 'hidden' arrow reads it) */
     /* week-W1 (audit F3: the lower stand's top rows): in front of the mid concourse's front rail the camera behind is under the upper deck's
        soffit (below), so its line to the walker's chest crossed the rail (1.1 m over the concourse, i.e. over a top-row walker's chest):
        the camera comes in until that line clears the rail's top (row 14: ~3.2 m back + 4.9 m up; row 13 ~6.5 m; rows <= 12 unchanged) */
     if(kind===VIEW.STAND&&h<P.concourse.top){const dw=ringAt(px,pz).d,ch=h+1.2,rt=P.concourse.top+P.decks.rail.h+RAIL_M;
-     if(dw<LB-RAIL_F&&rt>ch){const cyl=Math.min(h+Ht,MID_CEIL-P.baseY),m=(cyl-ch)*(LB-RAIL_F-dw)/(rt-ch);if(m<Bt)Bt=Math.max(STAND_MIN,m);}}/* near a deck's back wall band: closer and steeper (over the band: the 'hidden' arrow reads it) */
+     if(dw<LB-RAIL_F&&rt>ch){const cyl=Math.min(h+Ht,MID_CEIL-P.baseY),m=(cyl-ch)*(LB-RAIL_F-dw)/(rt-ch);if(m<Bt)Bt=Math.max(STAND_MIN,m);}}
     if(kind===VIEW.STAND&&h>=AISLE_H-.3)Ht=Math.min(Ht,AISLE_HMAX);/* polish2-P4 (G3: the upper aisle's camera sat 10-12 m over the walker, looking down on steps): <= 7 m */
     let At=R0.A*Bt/R0.B,LHt=isMid?MID_LH:R0.LH;const sky=kind===VIEW.STAND&&inS2Skybox(px,pz,P.baseY+h);
-    if(sky){const n=outward(px,pz),dW=(px-C0.x)*n.x+(pz-C0.z)*n.z;Bt=Math.max(1.5,Math.min(Bt,S2_SKYBOX.back-.5-dW));Ht=3;At=12;LHt=Ht-(Bt+At)*.49;}/* stadium-join2: in the skybox the camera stays in front of its back wall (d 55.5) and under its top (4.9 m); polish2-P4 (D5: it looked at the floor, -44 deg): 3 m up, looking 12 m ahead at ~26 deg down: the pitch */
+    /* week-W1 (audit F2, the "upper aisle, east stand" = the VIP terrace + the cross aisle in front of it: the camera 1-2 m behind the walker
+       at 3 m, the head filling a third to half of the screen; the north / south / west aisles are not in a skybox and were right): the
+       terrace is open to the sky (no roof), so the camera goes UP (SKY_H over the floor, over the back wall's top: the wall is behind it),
+       stays in front of the back wall, and is at least SKY_D m from the walker (horizontal): when the room behind is shorter it moves along
+       the terrace toward the box's nearer end (so it always looks in toward the pitch's middle; kept within 1 m of the centre line),
+       inside the box's side walls (in a back corner it is closer and steeper: >= 4.8 m from the chest); it looks past the walker so the
+       walker sits at ~SKY_Y of the screen height (the pitch over them) */
+    if(sky){const dW=(px-C0.x)*SKY_N.x+(pz-C0.z)*SKY_N.z,aW=(px-C0.x)*SKY_T.x+(pz-C0.z)*SKY_T.z,rb=Math.max(.5,S2_SKYBOX.back-.5-dW),fit=S2_SKYBOX.a-SKY_SIDE;
+     if(aW>1)skyS=1;else if(aW< -1)skyS=-1;else if(!skyS)skyS=aW>=0?1:-1;let sd=0;if(rb<SKY_D){const want=Math.sqrt(SKY_D*SKY_D-rb*rb);sd=skyS*Math.max(0,Math.min(want,fit-skyS*aW));}
+     const bx=Math.min(rb,SKY_BMAX),D=Math.hypot(bx,sd);yT=Math.atan2(-(SKY_N.x*bx+SKY_T.x*sd),-(SKY_N.z*bx+SKY_T.z*sd));Bt=D;Ht=SKY_H;At=SKY_A;
+     const hv=((aspect<.85?R0.fovP:R0.fov)/2)/57.29578,pw=Math.atan2(Ht-1.2,D),pl=pw-Math.atan(2*(SKY_Y-.5)*Math.tan(hv));LHt=Ht-(D+At)*Math.tan(pl);}
+    else skyS=0;/* (was stadium-join2 / polish2-P4: 3 m up, in front of the back wall, 12 m ahead at 26 deg down) */
     if(kind===VIEW.PASS&&gateQ[key&15]&&ringAt(px,pz).d<VOM_BRIDGE)Ht=6.5;/* the corner vomitory's open trench (rows <= 3.5 m cut): look down into it over its walls */
     if(orbitOut){Bt=fB;Ht=fH;At=2;LHt=.8;}
     if(kind!==VIEW.OUT||orbitOut){let dy=ang(yT-yawE);
@@ -373,7 +397,13 @@ export function createInteriorView(){
       cy=Math.min(cy,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0),MID_CEIL);
       cy=Math.max(cy,Math.min(floorE+STAIR_HMIN,P.baseY+SLAB-.7+2*Math.max(0,cz-s.z0),MID_CEIL));/* round3-R4: >= STAIR_HMIN over the walker where the ceilings allow */}
      SD2.on=true;SD2.ux=0;SD2.uz=1;SD2.sx=-Math.sign(s.xc-C0.x);SD2.sz=0;SD2.ox=s.xc;SD2.oz=pz;SD2.free=P.concourse.top+1.4;SD2.wfree=P.concourse.top-2;SD2.room=P.decks.stair.width/2-.6;SD2.froom=P.decks.stair.width/2+1.25;/* just over the concourse's edge (further in, the shaft's undrawn back faces showed: stadium2-solid) */SC.x=cx;SC.z=cz;sideStep(SC,px,pz,cy,h);cx=SC.x;cz=SC.z;}
-    if(h<HIGH&&(kind===VIEW.RING||kind===VIEW.PASS)){const c=Math.min(ceilingAt(cx,cz),ceilingAt(px,pz));if(cy>c-.7)cy=c-.7;}/* under a low bridge the camera comes down to see under it */
+    if(h<HIGH&&(kind===VIEW.RING||kind===VIEW.PASS)){const c=Math.min(ceilingAt(cx,cz),ceilingAt(px,pz));if(cy>c-.7)cy=c-.7;
+     /* week-W1 (gates: walking in through tunnels A-D, the walker stepping out of the bridged part into the open trench: its camera, still
+        under the 4.5 m bridge / the 7 m slab behind, rose toward the trench's 6.5 m and its line to the walker crossed the bridge's ceiling
+        and then the pitch-side lintel for 9 + 7 frames): the LINE to the walker's chest stays under every ceiling it passes (+ the
+        lintel's depth on the camera's side of each point) */
+     const ch=floorE+1.2,ll=Math.hypot(cx-px,cz-pz)||1,ux=(cx-px)/ll,uz=(cz-pz)/ll;
+     for(const t of LINE_T){const x=px+(cx-px)*t,z=pz+(cz-pz)*t,cc=Math.min(ceilingAt(x,z),ceilingAt(x+ux*LINTEL_M,z+uz*LINTEL_M));if(cc<Infinity){const lim=ch+(cc-LINE_GAP-ch)/t;if(cy>lim)cy=lim;}}}/* under a low bridge the camera comes down to see under it */
     // the clamps above move the target with the zone (a ring's outer face changes depth at a corner, a stair's shaft): the camera eases
     // to it (no jump), and starts there when the view comes in from the follow camera (the blend weight does that ease)
     // a critically damped spring (smooth start and stop: no step in the camera's speed at a zone change or a clamp)
@@ -402,7 +432,7 @@ export function createInteriorView(){
     if(wk){const ex=px-st.cam.x,ez=pz-st.cam.z,el=Math.hypot(ex,ez);if(el>.5){st.look.x=px+ex/el*A;st.look.z=pz+ez/el*A;}}
     /* polish2-P4 (G2 / G3): pitch caps: a stair camera looks down <= PITCH_STAIR deg (radial stairs and the upper levels PITCH_RADIAL),
        steeper only as far as it takes to keep the walker's chest 7 deg inside the lens */
-    {const pc=kind===VIEW.STAIR?(radial?PITCH_RADIAL:PITCH_STAIR):sky?26:kind===VIEW.STAND&&h>=AISLE_H-.3?PITCH_AISLE:0;
+    {const pc=kind===VIEW.STAIR?(radial?PITCH_RADIAL:PITCH_STAIR):sky?0/* week-W1: the terrace sets its own look (SKY_Y) */:kind===VIEW.STAND&&h>=AISLE_H-.3?PITCH_AISLE:0;
      if(pc){const c=st.cam,hd=Math.hypot(st.look.x-c.x,st.look.z-c.z),wh=Math.max(.05,Math.hypot(px-c.x,pz-c.z)),hv=(aspect<.85?R0.fovP:R0.fov)/2-7,
        lim=Math.max(pc,Math.atan2(c.y-floorE-1,wh)*57.29578-hv),tl=Math.tan(lim/57.29578);if(hd>.05&&c.y-st.look.y>hd*tl)st.look.y=c.y-hd*tl;
       /* the VIP terrace: its camera is close (the box's back wall): steeper when it must be, so the walker stays in frame */

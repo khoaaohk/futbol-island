@@ -117,5 +117,12 @@ ok('gates: walking in through every gate from 25 m out to the apron and back out
    chain(w,aspect,ofs,(i,p,fl,c,s,step)=>{if(i<45)return;if(step>mx){mx=step;mxAt=[...loc(p,fl),NAME[s.kind],+s.w.toFixed(2)];}const b=hit(p,fl,c);if(b){blk++;run++;worst=Math.max(worst,run);first=first||[...loc(p,fl),NAME[s.kind],b];}else run=0;});
    res.push({g:g.name||g.id,dirn,scr,mx:+mx.toFixed(2),mxAt,blk,worst,first});}}
  for(const r of res)console.log('     '+r.g+' '+r.dirn+' '+r.scr+': max step '+r.mx+' m '+JSON.stringify(r.mxAt)+'; blocked frames '+r.blk+' (longest run '+r.worst+')'+(r.first?' '+JSON.stringify(r.first):''));
- assert.ok(res.length>=24);});
+ assert.ok(res.length>=24);
+ /* walking in: never more than 2 frames in a row with the line blocked; tunnels A-D walking in: none (week-W1's line-under-ceiling rule) */
+ for(const r of res){assert.ok(r.worst<=2,r.g+' '+r.dirn+' '+r.scr+' run '+r.worst);if(r.dirn==='in')assert.equal(r.blk,0,r.g+' in '+r.scr+' '+JSON.stringify(r.first));}});
+ok('gates (A-09): a walker spawned / teleported standing at each gate\'s outer threshold, facing out: the camera is behind them looking IN (toward the pitch), clear',()=>{
+ for(const g of L.s2Gates())for(const [scr,aspect,ofs] of SCREENS)for(const o of [1,-1,-4]){const x=g.x+g.outX*o,z=g.z+g.outZ*o,v=IV.createInteriorView();let s;
+  for(let i=0;i<60;i++)s=v.step(x,B,z,Math.atan2(g.outX,g.outZ),1/30,false,false,{x:x+ofs[0],y:B+ofs[1],z:z+ofs[2]},aspect);
+  if(s.kind!==V.PASS)continue;const lx=s.look.x-s.cam.x,lz=s.look.z-s.cam.z,inw=-(lx*g.outX+lz*g.outZ)/Math.hypot(lx,lz);
+  assert.ok(inw>.5,(g.name||g.id)+' o '+o+' '+scr+' looks '+inw.toFixed(2));assert.equal(hit({x,z},B,[s.cam.x,s.cam.y,s.cam.z]),null,(g.name||g.id)+' o '+o+' '+scr+' blocked');}});
 console.log(n+' checks passed');
