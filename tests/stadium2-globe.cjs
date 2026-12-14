@@ -40,7 +40,7 @@ ok('kiosks: 5 (players / countries / games / minutes / cards), on the apron, off
  for(const f of G.frame)assert.ok(!PL.inGlobeKeep(f.x,f.z,0));});
 ok('the plaza trees / lamps / benches / planters in its footprint are dropped (landscapeBuild free(): reason "globe")',()=>{
  const plan=LS.s2LandscapePlan(),inside=[...plan.trees,...plan.lamps,...plan.benches,...plan.planters].filter(p=>PL.inGlobeKeep(p.x,p.z,.5));
- assert.ok(inside.length>=3,'the north tree row stood here: '+inside.length);assert.ok(/inGlobeKeep\(x,z,r\)\)return reject\('globe'\)/.test(src('lib/town/stadium2/landscapeBuild.ts')));
+ /* ROUND4-Q7: the plaza grove is laid on the grid clear of the globe (no row through its footprint any more): nothing in the plan stands in the keep; the builder's reject rule stays */assert.ok(!plan.trees.some(p=>PL.inGlobeKeep(p.x,p.z,.5)),'a grove tree in the globe keep');assert.ok(/inGlobeKeep\(x,z,r\)\)return reject\('globe'\)/.test(src('lib/town/stadium2/landscapeBuild.ts')));
  console.log('     plan pieces cleared: '+inside.length+' ('+inside.map(p=>p.x+','+p.z).join(' ')+')');});
 ok('flight: lifted over the top (hold >= top + 2.5 over it), bumps off its body (round solids up to the top)',()=>{
  const F=load('lib/town/stadium2/flight.ts');assert.ok(F.s2FlightNeed(G.x,G.z)>=G.y+G.top+2.5-1e-6);assert.ok(F.s2FlightNeed(G.x+G.r,G.z)>=G.y+G.top);

@@ -196,7 +196,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
    let tries=0;const prev=outer.onBeforeRender;outer.onBeforeRender=function(r,sc,cam,geo,mat,grp){prev.call(this,r,sc,cam,geo,mat,grp);if(lawn.visible||tries++%30)return;
     const m=find(sc);if(m){lawn.material=m;lawn.userData.s2GrassUuid=m.uuid;lawn.visible=true;outer.onBeforeRender=prev;}};}}
  const prepList:(T.Object3D)[]=[...meshes,...(labelMesh?[labelMesh]:[]),...(fascia?[fascia]:[])];let prepped=0;
- return {meshes,labels:labelMesh,fascia,colliders:s2Colliders(),stats:{triangles:tri,near,draws:meshes.length+(labelMesh?1:0)},hidden:()=>hiddenNow,
+ return {meshes,labels:labelMesh,fascia,colliders:s2Colliders(),stats:{triangles:tri,near,draws:meshes.length+(labelMesh?1:0)+(roofLawn?1:0)/* ROUND4-Q7: the roof lawn */},hidden:()=>hiddenNow,
   /** Each frame near the stadium (world.ts calls it with the roof fade's arguments): LOD by distance, and the camera drop-out:
    *  a side's tall mesh is not drawn while the camera-to-player line (hips or head) crosses its box, or the player is under it with
    *  the camera above; it comes back 0.35 s after the line is clear (no flicker at the edge). */
