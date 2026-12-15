@@ -314,6 +314,10 @@ export const S2_LAND_CENTRE={x:S2_STADIUM.x,z:S2_STADIUM.z} as const;
 // each line's 2.24 m band lies 0.2 / 0.16 m inside its panel row. Arrows point at their target in the world (a rotated arrow inside its 2-cell box).
 // Football (AGENTS.md): the south plaza's open centre carries a pitch's CENTRE CIRCLE at its true size (r 9.15 m) and centre spot, inlaid
 // in the same stone, with "9.15 M" on its radius: the benches of the south rows already face it. Pinned by tests/stadium2-wayfinding.cjs.
+/** y2-arrival (owner Dec 15 2026: "let's remove the text that's on the ground outside of the stadium"): false = no painted ground words
+ *  (GLOBE / TRAINS / BEACH / CLUB SHOP / ENTRANCE / STORE / STADIUM, their arrows, the circle's "9.15 M"); the centre circle, its spot and
+ *  radius stay. true brings them back as week-W4 built them. */
+export const S2_GROUND_WORDS:boolean=false;
 export const S2_WAYFIND={c:'#7a6648',px:.15,pz:.32,cell:1,glyph:.75,band:2.24,lift:.02,rows:[.2,2.6] as readonly number[]} as const;
 /** 5 x 7, row 0 = the top (north). */
 const WF_FONT:Readonly<Record<string,string>>={
@@ -357,7 +361,7 @@ export function s2Wayfinding(){const W=S2_WAYFIND,tris:{t:[number,number][];on:'
  const text=(s:string,x0:number,zTop:number,on:'plaza'|'square',id:string)=>{let k=0;for(const ch of s){if(ch!==' '){const g=WF_FONT[ch];if(!g)throw new Error('wayfinding: no glyph '+ch);
    const X=x0+k*W.cell+(W.cell-W.glyph)/2;for(const [c,r,w,h] of wfRects(g)){const a=X+c*W.px,b=X+(c+w)*W.px,z0=zTop+r*W.pz,z1=zTop+(r+h)*W.pz;quad([a,z0],[a,z1],[b,z1],[b,z0],on);}
    boxes.push({id,x0:X,x1:X+W.glyph,z0:zTop,z1:zTop+W.band,on,kind:'glyph'});}k++;}return k;};
- for(const s of S2_WAYFIND_SIGNS){const zTop=s.zj+W.rows[s.half];let n=text(s.text,s.x0,zTop,s.on,s.id);
+ if(S2_GROUND_WORDS)for(const s of S2_WAYFIND_SIGNS){const zTop=s.zj+W.rows[s.half];let n=text(s.text,s.x0,zTop,s.on,s.id);
   if(s.to){let a=n+1;if((a+1)%5===0)a++;const bx0=s.x0+a*W.cell+(W.cell-W.glyph)/2,bx1=s.x0+(a+1)*W.cell+(W.cell+W.glyph)/2,cx=(bx0+bx1)/2,cz=zTop+W.band/2;
    const dx=s.to[0]-cx,dz=s.to[1]-cz,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,P=(u:number,v:number):[number,number]=>[cx+ux*u-uz*v,cz+uz*u+ux*v];
    quad(P(-.8,-.15),P(.12,-.15),P(.12,.15),P(-.8,.15),s.on);tri(P(.12,-.52),P(.82,0),P(.12,.52),s.on);boxes.push({id:s.id,x0:bx0,x1:bx1,z0:zTop,z1:zTop+W.band,on:s.on,kind:'arrow'});}}
@@ -365,7 +369,7 @@ export function s2Wayfinding(){const W=S2_WAYFIND,tris:{t:[number,number][];on:'
   for(let i=0;i<8;i++){const a=i/8*Math.PI*2,b=(i+1)/8*Math.PI*2;tri([C.x,C.z],[C.x+Math.cos(a)*C.spot,C.z+Math.sin(a)*C.spot],[C.x+Math.cos(b)*C.spot,C.z+Math.sin(b)*C.spot],'plaza');}
   /* the radius west from the spot to the ring, "9.15 M" under it in the next panel row (its cells from the joint x -175: the joint x -170
      in a gap), inside the ring */quad([C.x-C.r+h,C.z-h],[C.x-C.spot-.3,C.z-h],[C.x-C.spot-.3,C.z+h],[C.x-C.r+h,C.z+h],'plaza');
-  text(C.label,C.labelX0,C.labelZ,'plaza','circle-label');
+  if(S2_GROUND_WORDS)text(C.label,C.labelX0,C.labelZ,'plaza','circle-label');
   boxes.push({id:'circle',x0:C.x-C.r-h,x1:C.x+C.r+h,z0:C.z-C.r-h,z1:C.z+C.r+h,on:'plaza',kind:'circle'});}
  return {tris,boxes};}
 /** The dress's parts: absolute world triangles (x, y, z) per paint, y = the ground + the paving's level + lift (circle: + 2 lifts: over the joints it crosses). */

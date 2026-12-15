@@ -40,14 +40,14 @@ const none=(a,msg)=>assert.ok(a.length===0,`${msg||''} ${a.length}: ${JSON.strin
  const cam=(px,pz)=>{const g=E.groundLift(px,pz),C=[px+16,g+23,pz+33],f=[-16,-23,-33],fl=Math.hypot(...f),F=f.map(v=>v/fl),Rr=[-F[2],0,F[0]].map((v,_,a)=>v/Math.hypot(a[0],a[2])),U=[Rr[1]*F[2]-Rr[2]*F[1],Rr[2]*F[0]-Rr[0]*F[2],Rr[0]*F[1]-Rr[1]*F[0]];
   const H=844,Wd=390,k=H/2/Math.tan(20*Math.PI/180);return (x,y,z)=>{const d=[x-C[0],y-C[1],z-C[2]],zc=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];return {sx:Wd/2+k*(d[0]*Rr[0]+d[1]*Rr[1]+d[2]*Rr[2])/zc,sy:H/2-k*(d[0]*U[0]+d[1]*U[1]+d[2]*U[2])/zc,in:zc>0};};};
  const yAt=(x,z)=>E.groundLift(x,z);
- await ok('2. upright from the fixed camera (top above foot, left of right), arrows on their targets',()=>{const bad=[];
+ await ok('2. upright from the fixed camera (top above foot, left of right), arrows on their targets',()=>{if(!LS.S2_GROUND_WORDS){assert.equal(boxes.filter(b=>b.kind!=='circle').length,0,'y2: no ground words / arrows (owner Dec 15)');assert.ok(R.boxes.some(b=>b.kind==='circle'),'the centre circle stays');return;}const bad=[];
   for(const b of boxes){const P=cam((b.x0+b.x1)/2,b.z1+3),y=yAt(b.x0,b.z0),tl=P(b.x0,y,b.z0),bl=P(b.x0,y,b.z1),tr=P(b.x1,y,b.z0);if(!(tl.sy<bl.sy-5))bad.push(b.id+' not upright');if(!(tr.sx>tl.sx+5))bad.push(b.id+' mirrored');}
   for(const s of LS.S2_WAYFIND_SIGNS.filter(s=>s.to)){const a=boxes.find(b=>b.id===s.id&&b.kind==='arrow'),cx=(a.x0+a.x1)/2,cz=(a.z0+a.z1)/2;
    const tri=R.tris.filter(t=>t.t.every(p=>p[0]>=a.x0-.01&&p[0]<=a.x1+.01&&p[1]>=a.z0-.01&&p[1]<=a.z1+.01));const tipT=tri.find(t=>t.t.length===3&&tri.indexOf(t)===tri.length-1).t;
    const tip=tipT.reduce((m,p)=>Math.hypot(p[0]-cx,p[1]-cz)>Math.hypot(m[0]-cx,m[1]-cz)?p:m),want=Math.atan2(s.to[1]-cz,s.to[0]-cx),got=Math.atan2(tip[1]-cz,tip[0]-cx);
    if(Math.abs(Math.atan2(Math.sin(want-got),Math.cos(want-got)))>Math.PI/180)bad.push(s.id+' arrow off its target');}
   none(bad);});
- await ok('3. readable on the phone (390 x 844, 40 deg): every letter in frame >= 16 px tall, from the arrival and beside each sign',()=>{const bad=[];let min=1e9,seen=0;
+ await ok('3. readable on the phone (390 x 844, 40 deg): every letter in frame >= 16 px tall, from the arrival and beside each sign',()=>{if(!LS.S2_GROUND_WORDS){assert.equal(boxes.filter(b=>b.kind!=='circle').length,0,'y2: no ground words / arrows (owner Dec 15)');assert.ok(R.boxes.some(b=>b.kind==='circle'),'the centre circle stays');return;}const bad=[];let min=1e9,seen=0;
   const BLOCK=[-184,-95]/* the arrival block's spot (round4-Q8's arrival; y2-arrival moved the arrival to the Main Entrance's view line: the block stays, a normal place) */,ARR=[-197.6,-38.2]/* lib/town/stadium2Land.ts S2_ARRIVAL (y2) */;
   const views=[BLOCK,ARR,...LS.S2_WAYFIND_SIGNS.map(s=>[s.x0+4,s.zj+LS.S2_WAYFIND.rows[s.half]+5])];
   for(const [px,pz] of views){const P=cam(px,pz);for(const b of boxes.filter(b=>b.kind==='glyph')){const y=yAt(b.x0,b.z0),t=P((b.x0+b.x1)/2,y,b.z0),f=P((b.x0+b.x1)/2,y,b.z1);
