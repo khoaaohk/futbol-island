@@ -56,10 +56,13 @@ export function rimSeats(){const P=s2Params();if(rimCache&&rimCache.P===P)return
   out.push({id:'rim:'+b.id+':'+k,stand:b.side.id,x:b.x+b.tx*t+b.nx*fwd,z:b.z+b.tz*t+b.nz*fwd,yaw:yawOf(b.nx,b.nz)});}
  rimCache={P,seats:out};return out;}
 
+/** x1 (B3): a held Sit prompt needs the walker's feet within this of the seat's row top (a row is .5 m; the next deck is metres off). */
+export const SEAT_LEVEL=.75;
+let askH=NaN;
 /** THE nearest free seat for a player at (x, z) standing at world `height` (stadiumSeats.ts nearestSeat's contract: null = none). */
 const memo={x:NaN,z:NaN,h:NaN,n:-1,s:null as Seat|null};
 export function s2NearestSeat(x:number,z:number,height:number,occ?:ReadonlySet<string>,reach=2.1):Seat|null{
- const P=s2Params(),lh=height-P.baseY,prompt=reach>=2,R=prompt?PROMPT_REACH:reach,best:Best={s:null,d:R};
+ askH=height;const P=s2Params(),lh=height-P.baseY,prompt=reach>=2,R=prompt?PROMPT_REACH:reach,best:Best={s:null,d:R};
  if(!inS2Bowl(x,z,-1))return keep(null,x,z,occ,prompt);/* the whole island outside the bowl: one test (stadiumSit asks every frame with the switch on) */
  if(prompt){if(Math.abs(x-memo.x)<.04&&Math.abs(z-memo.z)<.04&&height===memo.h&&(occ?.size??0)===memo.n)return memo.s;memo.x=x;memo.z=z;memo.h=height;memo.n=occ?.size??0;memo.s=s2NearestSeat0(x,z,height,occ,R,best,P,lh,prompt);return memo.s;}
  return s2NearestSeat0(x,z,height,occ,R,best,P,lh,prompt);}
@@ -74,7 +77,9 @@ function s2NearestSeat0(x:number,z:number,_height:number,occ:ReadonlySet<string>
  return keep(best.s,x,z,occ,prompt,best.d);}
 /** The prompt's hysteresis: the seat offered last frame stays while it is in reach and not HYST m farther than the new best. */
 function keep(s:Seat|null,x:number,z:number,occ:ReadonlySet<string>|undefined,prompt:boolean,d=Infinity){if(!prompt)return s;
- if(prev&&prev!==s&&!occ?.has(prev.id)&&Math.abs(prev.y-(s?.y??prev.y))<.01){const dp=Math.hypot(prev.x-x,prev.z-z);if(dp<PROMPT_REACH+.2&&dp<d+HYST)return prev;}
+ /* x1 (B3): the held seat only while the walker is still on its level (askH = this ask's feet y): walking down a stair or off the row
+    used to keep last frame's "Sit and watch" for up to PROMPT_REACH + .2 m, from the floor below */
+ if(prev&&prev!==s&&!occ?.has(prev.id)&&Math.abs(prev.y-(s?.y??prev.y))<.01&&Math.abs(askH-prev.y)<=SEAT_LEVEL){const dp=Math.hypot(prev.x-x,prev.z-z);if(dp<PROMPT_REACH+.2&&dp<d+HYST)return prev;}
  prev=s;return s;}
 /** The seated camera for the new bowl's seats (null: a lower straight seat keeps stadiumSeats' own view). From behind the sitter and
  *  above, looking at the pitch (towards the near half from the corners and the rooftop); the rooftop seats sit close and high so the
