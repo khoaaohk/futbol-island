@@ -67,7 +67,7 @@ export const LAWS_OF_THE_GAME=[
  {n:6,name:'The Other Match Officials',words:'THE OTHER MATCH OFFICIALS',pic:'flag'},
  {n:7,name:'The Duration of the Match',words:'HOW LONG A MATCH LASTS',pic:'clock'},
  {n:8,name:'The Start and Restart of Play',words:'START AND RESTART OF PLAY',pic:'kickoff'},
- {n:9,name:'The Ball In and Out of Play',words:'BALL IN AND OUT OF PLAY',pic:'inout'},
+ {n:9,name:'The Ball In and Out of Play',words:'IS THE BALL IN PLAY?',pic:'inout'},
  {n:10,name:'Determining the Outcome of a Match',words:'HOW A MATCH IS WON',pic:'goal'},
  {n:11,name:'Offside',words:'OFFSIDE',pic:'offside'},
  {n:12,name:'Fouls and Misconduct',words:'FOULS AND MISCONDUCT',pic:'cards'},
@@ -113,28 +113,30 @@ function lawPic(pic:string,W:number,H:number):Shape[]{const out:Shape[]=[],C=LAW
  const T3=(a:[number,number],b:[number,number],c2:[number,number],c:string,layer:0|1=0)=>out.push({c,layer,tri:[a,b,c2]});
  const ngon=(u:number,v:number,r:number,n:number,c:string,layer:0|1=0,rot=0)=>{const p=Array.from({length:n},(_,k)=>[u+r*Math.cos(rot+k/n*Math.PI*2),v+r*Math.sin(rot+k/n*Math.PI*2)] as [number,number]);const tri:[number,number][]=[];for(let k=1;k+1<n;k++)tri.push(p[0],p[k],p[k+1]);out.push({c,layer,tri});};
  const ring=(u:number,v:number,r:number,t:number,n:number,c:string,layer:0|1=0,k0=0,k1=n,rot=0)=>{const tri:[number,number][]=[];for(let k=k0;k<k1;k++){const a=rot+k/n*Math.PI*2,b=rot+(k+1)/n*Math.PI*2,P=(rr:number,x:number):[number,number]=>[u+rr*Math.cos(x),v+rr*Math.sin(x)];tri.push(P(r-t,a),P(r,a),P(r,b),P(r-t,a),P(r,b),P(r-t,b));}out.push({c,layer,tri});};
+ /* every shape adds an EVEN number of triangles (the coplanar sweep reads a mesh piece two triangles at a time: a pair must stay in one shape) */
+ const diamond=(u:number,v:number,ru:number,rv:number,c:string,layer:0|1=0)=>out.push({c,layer,tri:[[u,v-rv],[u+ru,v],[u,v+rv],[u,v-rv],[u,v+rv],[u-ru,v]]});void T3;
  const fig=(u:number,v:number,s:number,c:string,layer:0|1=0)=>{R(u-.045*s,u+.045*s,v-.2*s,v+.07*s,c,layer);R(u-.035*s,u+.035*s,v+.1*s,v+.17*s,c,layer);};// body (+ legs) and head
  const ball=(u:number,v:number,r:number,layer:0|1=0)=>{ngon(u,v,r,6,C.cream,layer,Math.PI/6);};
  const goal=(u:number,v:number,w:number,h:number,c:string=C.cream)=>{const t=.035;R(u-w/2,u-w/2+t,v,v+h,c);R(u+w/2-t,u+w/2,v,v+h,c);R(u-w/2,u+w/2,v+h-t,v+h,c);};
  const h=H/2,w=W/2;
  switch(pic){
   case 'field':R(-w+.02,w-.02,-h+.02,h-.02,C.field);R(-.012,.012,-h+.02,h-.02,C.cream,1);ring(0,0,.11,.024,6,C.cream,1,0,6,Math.PI/6);R(-w+.02,-w+.1,-.09,.09,C.cream,1);R(w-.1,w-.02,-.09,.09,C.cream,1);break;
-  case 'ball':ngon(0,0,h-.02,8,C.cream,0,Math.PI/8);ngon(0,0,.08,5,C.ink,1,Math.PI/2);break;
+  case 'ball':ngon(0,0,h-.02,8,C.cream,0,Math.PI/8);ngon(0,0,.08,6,C.ink,1,Math.PI/2);break;
   case 'players':for(const [u,c] of [[-.36,C.green],[-.12,C.green],[.12,C.blue],[.36,C.blue]] as const)fig(u,-.02,1.05,c);break;
   case 'kit':R(-.38,-.06,-h+.02,.1,C.green);R(-.48,.04,.02,.14,C.green);R(.1,.3,-h+.02,-.1,C.cream);R(.3,.44,-h+.02,-.14,C.cream);R(.16,.26,-.06,.2,C.yellow);break;
   case 'referee':fig(-.12,-.02,1.1,C.yellow);R(-.07,.13,.04,.1,C.yellow);R(.13,.21,.02,.09,C.cream);R(.22,.34,-.2,-.04,C.red);break;
-  case 'flag':R(-.3,-.27,-h+.02,h-.02,C.cream);T3([-.27,h-.02],[-.27,.04],[.02,h-.02],C.yellow);T3([-.27,.04],[.02,.04],[.02,h-.02],C.red);fig(.26,-.02,1.05,C.yellow);break;
+  case 'flag':R(-.3,-.27,-h+.02,h-.02,C.cream);R(-.27,.03,.03,h-.02,C.yellow);R(-.12,.03,.03,.12,C.red,1);fig(.26,-.02,1.05,C.yellow);break;
   case 'clock':ngon(0,0,h-.02,8,C.cream,0,Math.PI/8);R(-.012,.012,0,.16,C.ink,1);R(-.012,.12,-.012,.012,C.ink,1);break;
   case 'kickoff':R(-.012,.012,-h+.02,h-.02,C.cream);ring(0,0,h-.02,.03,8,C.cream,0,0,8,Math.PI/8);ball(0,0,.06);break;
-  case 'inout':R(-w+.04,-.04,-h+.02,h-.02,C.field);R(-.04,0,-h+.02,h-.02,C.cream);ball(.2,0,.12);T3([.36,.06],[.36,-.06],[.44,0],C.yellow);break;
+  case 'inout':R(-w+.04,-.04,-h+.02,h-.02,C.field);R(-.04,0,-h+.02,h-.02,C.cream);ball(.2,0,.12);diamond(.42,0,.05,.06,C.yellow);break;
   case 'goal':goal(0,-h+.02,.62,.4);ball(.1,-.08,.1);break;
   case 'offside':fig(-.36,-.02,1,C.green);fig(-.02,-.02,1,C.blue);for(const v of [-.2,-.04,.12])R(.07,.095,v,v+.1,C.yellow);fig(.28,-.02,1,C.green);break;
   case 'cards':out.push({c:C.yellow,layer:0,tri:[[-.3,-.2],[-.06,-.16],[-.12,.2],[-.3,-.2],[-.12,.2],[-.36,.16]]});out.push({c:C.red,layer:0,tri:[[.06,-.16],[.3,-.2],[.36,.16],[.06,-.16],[.36,.16],[.12,.2]]});break;
   case 'wall':for(const u of [-.3,-.18,-.06])fig(u,-.02,1.05,C.blue);ball(.3,-.16,.06);break;
   case 'penalty':goal(0,-.08,.64,.3);fig(0,-.04,.75,C.yellow);R(-.03,.03,-h+.02,-h+.06,C.cream);ball(.24,-.17,.05);break;
   case 'throw':R(-w+.04,-.3,-h+.02,h-.02,C.field);R(-.3,-.27,-h+.02,h-.02,C.cream);fig(.02,-.06,1,C.green);R(-.04,-.01,.06,.17,C.green);R(.05,.08,.06,.17,C.green);ball(.02,.19,.05);break;
-  case 'goalkick':goal(-.2,-.08,.36,.26);R(-.44,.2,-.12,-.09,C.cream);R(.17,.2,-.12,.22,C.cream);ball(.02,-.2,.05);T3([.1,-.2],[.2,-.14],[.1,-.08],C.yellow);break;
-  case 'corner':R(-.36,w-.06,-h+.02,-h+.05,C.cream);R(-.36,-.33,-h+.02,h-.02,C.cream);R(-.34,-.32,.02,h-.02,C.cream);T3([-.32,h-.02],[-.32,.08],[-.14,.15],C.yellow);ring(-.36,-h+.02,.16,.03,12,C.cream,0,0,3);ball(-.16,-.1,.05);break;
+  case 'goalkick':goal(-.2,-.08,.36,.26);R(-.44,.2,-.12,-.09,C.cream);R(.17,.2,-.12,.22,C.cream);ball(.02,-.2,.05);diamond(.15,-.14,.05,.06,C.yellow);break;
+  case 'corner':R(-.36,w-.06,-h+.02,-h+.05,C.cream);R(-.36,-.33,-h+.02,h-.02,C.cream);R(-.34,-.32,.02,h-.02,C.cream);R(-.32,-.15,.1,h-.02,C.yellow);ring(-.36,-h+.02,.16,.03,12,C.cream,0,0,3);ball(-.16,-.1,.05);break;
   case 'book':T3([-.4,-.16],[-.02,-.2],[-.02,.2],C.cream);T3([-.4,-.16],[-.02,.2],[-.4,.24],C.cream);T3([.02,-.2],[.4,-.16],[.4,.24],C.cream);T3([.02,-.2],[.4,.24],[.02,.2],C.cream);
    for(const v of [.1,0,-.1]){R(-.34,-.08,v,v+.025,C.ink,1);R(.08,.34,v,v+.025,C.ink,1);}break;}
  return out;}

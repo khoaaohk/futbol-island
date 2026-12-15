@@ -266,6 +266,12 @@ function nightWindows(quad:QuadFn){
  *  rail lives in layout.ts (R1's file: see ROUND3-R2.md). The owner's "no" = this one line false. */
 export const S2_WEST_SCREEN=true;
 export const WEST_SCREEN={d:-1,panel:2,door:4.6,clear:2.8,band:[1,1.25] as readonly [number,number],head:.15,mullion:.12,proud:.02} as const;
+/** week-W3 (WEEK-AUDIT-DEC14 fix 4, A-02: "by day the gate reads SHUT: dark teal panels fill the top 60 % and the doorway shows a solid
+ *  green block"): the screen's glass is the LIGHT glass role by day (a glazed screen you see into, as the Main Entrance's open hall reads),
+ *  the centre panel glazed too (its brand-deep push bar kept), so the two lanes between the lit jambs read as the dark ways in; at night
+ *  the glass keeps its warm lit mark (the flag's own warm colour: unchanged). `glass` = the role, `f` = its day factor x the baked light;
+ *  CHEV = two chevrons on the apron outside (one per lane, pointing in), the gates' own mat chevrons' language, 15 mm over the spill. */
+export const WEST_OPEN={glass:'glassLight' as Role,f:1,panelF:.82,chev:{d:2.2,w:1.9,len:.85,t:.32}} as const;
 function westScreen(quad:QuadFn){const M=entranceMouths().find(m=>m.id==='gate-w');if(!M)return;const F=M.F,S=WEST_SCREEN,G=GLOW_GAIN,
  top=Math.min(M.ceil,M.lintel)-.03/* ROUND4-Q1 item 4: the transom stops under the lintel (it ran on up the lintel's inner face, coplanar, 4.3 + 1.5 m2) */,edge=M.inner-.02,outN=N(F,1,0,0),inN=N(F,-1,0,0),lit=S2N.window.lit,lo=S2N.window.litLow;
  /* one flat piece, both faces: each face `proud` m toward its own side (so the band / jambs / mullions sit on the panel and the glass) */
@@ -273,12 +279,16 @@ function westScreen(quad:QuadFn){const M=entranceMouths().find(m=>m.id==='gate-w
   for(const [sg,n] of [[1,outN],[-1,inN]] as const){const d=S.d+sg*proud;
    quad('screen-w','screen',[W(F,d,a0,y0),W(F,d,a1,y0),W(F,d,a1,y1),W(F,d,a0,y1)],[role,role,role,role],[f0,f0,f1,f1],n,glow,flag,g);}};
  const fp=s2Light(0,1.4,s2Params().outer.top,'mesh');
- both(-S.panel,S.panel,0,S.clear,'ink',fp,fp,0);// the centre panel
+ const O=WEST_OPEN;both(-S.panel,S.panel,0,S.clear,O.glass,fp*O.panelF,fp*O.panelF,0);// the centre panel (week-W3: glazed, was ink)
  both(-S.panel,S.panel,S.band[0],S.band[1],'brandDeep',fp,fp,S.proud);// its band
- both(-edge,edge,S.clear+S.head,top,'glass',s2Light(0,S.clear,s2Params().outer.top,'mesh'),s2Light(0,top,s2Params().outer.top,'mesh'),0,lit,GLOW_WARM_FLAG,[lo,lo,lit,lit]);// the transom glass
+ both(-edge,edge,S.clear+S.head,top,O.glass,s2Light(0,S.clear,s2Params().outer.top,'mesh')*O.f,s2Light(0,top,s2Params().outer.top,'mesh')*O.f,0,lit,GLOW_WARM_FLAG,[lo,lo,lit,lit]);// the transom glass (week-W3: the light glass by day)
  both(-edge,edge,S.clear,S.clear+S.head,'brand',G,G,S.proud,GLOW_NIGHT,GLOW_FLAG);// the lit door head
  for(const sg of [-1,1])both(sg>0?S.door:-edge,sg>0?edge:-S.door,0,S.clear,'brand',G,G,S.proud,GLOW_NIGHT,GLOW_FLAG);// the lit outer jambs
  for(const a of [-S.panel,0,S.panel])both(a-S.mullion/2,a+S.mullion/2,S.clear+S.head,top,'ink',fp,fp,S.proud);// 3 mullions
+ /* week-W3: the apron chevrons (outside the wall line, on the West Gate's walk apron), one per lane centre, apex toward the door */
+ const C=O.chev,y=SPILL.y+.016,up:[number,number,number]=[0,1,0];
+ for(const lane of [-(S.panel+S.door)/2,(S.panel+S.door)/2])for(const sg of [-1,1]){const ap=C.d,ex=C.d+C.len;
+  quad('screen-w','chevron',[W(F,ap,lane,y),W(F,ex,lane+sg*C.w/2,y),W(F,ex+C.t,lane+sg*C.w/2,y),W(F,ap+C.t,lane,y)],['brand','brand','brand','brand'],[G,G,G,G],up,GLOW_NIGHT,GLOW_FLAG);}
 }
 /** the lit windows' night weight (= S2N.window.lit; fract(w*100) = 0: never in the comic dusk band) */
 export const WINDOW_NIGHT=S2N.window.lit;

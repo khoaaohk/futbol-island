@@ -95,6 +95,44 @@ ok('sign-centre: the MLS GO lock-up has equal ink margins left / right and top /
  const left=ix+PAD*sx,right=W-(txt[2]+tm.inkR),top=Math.min(iy+PAD*sy,txt[3]-tm.asc),bottom=H-Math.max(iy+ih-PAD*sy,txt[3]+tm.desc);
  console.log(`     lock-up margins L ${left.toFixed(2)} R ${right.toFixed(2)} T ${top.toFixed(2)} B ${bottom.toFixed(2)} px`);
  assert.ok(Math.abs(left-right)<=1,'left / right '+left+' / '+right);assert.ok(Math.abs(top-bottom)<=1.5,'top / bottom '+top+' / '+bottom);});
+
+// week-W3 (Dec 14 2026, WEEK-AUDIT-DEC14 fixes 4 / 6 / 7 / 8 / 12): the outside dress. Counts before week-W3 in THIS loader: bowl parts 23,767,
+// dress 2,832, rooftop 741, entrances 1,150 of 1,160.
+{const eqJ=(a,b,msg)=>assert.equal(JSON.stringify(a),JSON.stringify(b),msg);const EN=m('lib/town/stadium2/entrances.ts'),NO=m('lib/town/stadium2/nightOutside.ts'),PW=m('lib/town/stadium2/perimeterWalk.ts'),SP=m('lib/town/stadium2/standsParts.ts'),NI=m('lib/town/stadium2/night.ts');
+ const IFAB=['The Field of Play','The Ball','The Players',"The Players' Equipment",'The Referee','The Other Match Officials','The Duration of the Match','The Start and Restart of Play','The Ball In and Out of Play','Determining the Outcome of a Match','Offside','Fouls and Misconduct','Free Kicks','The Penalty Kick','The Throw-in','The Goal Kick','The Corner Kick'];
+ const B=DR.s2LawBoards(),side=id=>P.sides.find(s=>s.id===id);
+ ok('week-W3 T1: the Laws of the Game walk = a title + the 17 Laws IN ORDER (IFAB numbers + names), north E->W, west N->S, south W->E',()=>{
+  assert.equal(B.length,18);assert.equal(B[0].n,0);eqJ(B.slice(1).map(b=>b.n),IFAB.map((_,i)=>i+1));eqJ(B.slice(1).map(b=>b.name),IFAB);
+  for(const L2 of DR.LAWS_OF_THE_GAME){const w=L2.words.split(/\s+/).length;assert.ok(w>=1&&w<=5,'words '+L2.words);}
+  const by=id=>B.filter(b=>b.side===id);eqJ(by('north').map(b=>b.n),[0,1,2,3,4,5]);eqJ(by('west').map(b=>b.n),[6,7,8,9,10,11]);eqJ(by('south').map(b=>b.n),[12,13,14,15,16,17]);
+  const mono=(v,dir)=>v.every((x,i)=>!i||(x-v[i-1])*dir>0);assert.ok(mono(by('north').map(b=>b.x),-1),'north: east -> west');assert.ok(mono(by('west').map(b=>b.z),1),'west: north -> south');assert.ok(mono(by('south').map(b=>b.x),1),'south: west -> east');
+  const lab=DR.s2LawLabels();assert.equal(lab.length,18);lab.forEach((l,i)=>{assert.equal(l.text,B[i].n?'LAW '+B[i].n+'  '+DR.LAWS_OF_THE_GAME[B[i].n-1].words:DR.LAW_TITLE.words);assert.ok(Math.abs(l.w/l.h-8)<1e-6,'8 : 1 = the atlas cell');});});
+ ok('week-W3 T1: every board on a BAY CENTRE (+-2 cm) between two piers, clear of the passages, one height, mirrored about its side centre line; nothing off a board',()=>{
+  const y0=B[0].y;for(const b of B){const s=side(b.side),pl=DR.s2PierLine(s.span),mids=pl.slice(1).map((x,i)=>(x+pl[i])/2);
+   assert.ok(mids.some(c=>Math.abs(c-b.a)<=.02),b.side+' '+b.a+' not a bay centre');assert.ok(!s.passages.some(q=>Math.abs(b.a-q.a)<q.half+1.2+DR.LAW_BOARD.w/2),'in a passage '+b.a);
+   const k=pl.findIndex(x=>x>b.a);assert.ok(b.a-DR.LAW_BOARD.w/2>pl[k-1]+DR.DRESS_RHYTHM.pierW/2&&b.a+DR.LAW_BOARD.w/2<pl[k]-DR.DRESS_RHYTHM.pierW/2,'between the piers '+b.a);assert.ok(Math.abs(b.y-y0)<1e-6,'one height');}
+  for(const id of ['north','west','south']){const a=B.filter(b=>b.side===id).map(b=>b.a).sort((x,y)=>x-y);eqJ(a.map(v=>+v.toFixed(3)),a.map(v=>-v).reverse().map(v=>+v.toFixed(3)),'mirrored '+id);}
+  const BW=DR.LAW_BOARD;for(const p of DR.s2LawParts())for(let i=0;i<p.pos.length;i+=3){const x=p.pos[i],y=p.pos[i+1]-P.baseY,z=p.pos[i+2];
+   assert.ok(B.some(b=>{const s=side(b.side),along=s.axis==='x'?z-(P.centre.z+b.a):x-(P.centre.x+b.a);return Math.abs(along)<=BW.w/2+1e-6&&Math.abs(Math.hypot(x-b.x,z-b.z)-Math.abs(along))<.2&&y>=BW.h0-1e-6&&y<=BW.light.h1+1e-6;}),'a vertex off every board '+x+','+y+','+z);}});
+ ok('week-W3 fix 4: every gate has a void + a day frame (paint above white) + its name; the West Gate screen is glazed (light glass, no ink panel) with 4 apron chevrons outside',()=>{
+  const Q=EN.entranceQuads(),texts=new Set([...PT.s2Parts({platform:false}).labels,...DR.s2Dress().labels].map(l=>l.text));
+  for(const M of EN.entranceMouths()){const q=Q.filter(x=>x.gate===M.id);assert.ok(q.some(x=>x.kind==='void'),'void '+M.id);assert.ok(q.some(x=>x.kind==='frame'&&x.f.every(f=>f>=EN.GLOW_GAIN-1e-9)&&x.glow>0),'day frame '+M.id);assert.ok(texts.has(M.name),'name '+M.name);}
+  const W=Q.filter(x=>x.gate==='screen-w');assert.ok(!W.some(x=>x.kind==='screen'&&x.role[0]==='glass'),'no dark glass');
+  const wide=W.filter(x=>x.kind==='screen'&&x.role[0]==='ink'&&Math.hypot(x.p[1][0]-x.p[0][0],x.p[1][2]-x.p[0][2])>.5);assert.equal(wide.length,0,'an ink panel wider than a mullion');
+  const M=EN.entranceMouths().find(x=>x.id==='gate-w'),ch=W.filter(x=>x.kind==='chevron');assert.equal(ch.length,4);
+  for(const c of ch)for(const p of c.p){const d=(p[0]-M.F.x)*M.F.ox+(p[2]-M.F.z)*M.F.oz;assert.ok(d>1,'outside the wall line '+d);assert.ok(p[1]-P.baseY>=EN.SPILL.y+.015-1e-9,'15 mm over the spill');}
+  assert.ok(EN.entranceStats().tris<=EN.ENTRANCE_CAP,'entrances '+EN.entranceStats().tris);});
+ ok('week-W3 fix 7: a perimeter pool under every board washer (its source), on the walk (clear of its edge band), mirrored per side, the east lamps\' size',()=>{
+  const pools=NO.s2PerimPools();assert.equal(pools.length,18);const LP=NO.LAMP_POOL;
+  for(const q of pools){assert.ok(PW.onS2Walk(q.x,q.z),'on the walk '+q.x+','+q.z);const w=PW.s2WallAt(q.x,q.z);assert.ok(w.d>.5&&w.d<PW.S2_WALK_OUT-PW.S2_WALK.edge-.5,'inside the walk '+w.d);
+   assert.ok(B.some(b=>b.n===q.law&&b.side===q.side&&Math.abs(b.a-q.a)<1e-9),'its board');assert.ok(Math.abs(q.head-P.baseY-DR.LAW_BOARD.light.h0)<1e-6,'its source = the washer');assert.equal(q.r,LP.r);assert.equal(q.core,LP.core);}
+  assert.ok(DR.LAW_NIGHT.washer[0]>0&&DR.LAW_NIGHT.washer[1]===NI.S2N_WARM,'the washer glows warm at night');
+  for(const id of ['north','west','south']){const a=pools.filter(q=>q.side===id).map(q=>q.a).sort((x,y)=>x-y),st=a.slice(1).map((v,i)=>+(v-a[i]).toFixed(3));eqJ(st,[...st].reverse(),'steps mirrored '+id);assert.ok(Math.max(...st)<=24,'gap '+st);}});
+ ok('week-W3 budgets: bowl <= 24,000 and <= the count before (23,767: paid); dress <= before (2,832 in this loader); rooftop <= 884; lamp-bank backs framed (5 quads), struts without end caps',()=>{
+  const bowl=PT.s2Parts({}).parts.reduce((n,p)=>n+PT.partTris(p),0),dress=DR.s2DressStats().tris;console.log('     week-W3: bowl '+bowl+', dress '+dress+', rooftop '+SP.s2RooftopTris()+', entrances '+EN.entranceStats().tris);
+  assert.ok(bowl<=23767,'bowl '+bowl);assert.ok(dress<=2832,'dress '+dress);assert.ok(SP.s2RooftopTris()<=884);
+  const all=PT.s2Parts({}).parts,panel=all.filter(p=>p.kind==='mesh'&&p.id==='mast'&&p.c===PT.S2_BANK_PANEL).reduce((n,p)=>n+p.pos.length/9,0);assert.equal(panel,L.s2RoofMasts().length*2,'one dark panel a bank');
+  const feet=L.s2RoofMasts().flatMap(q=>q.feet);assert.equal(all.filter(p=>p.kind==='beam'&&feet.some(f=>Math.hypot(p.a[0]-f.x,p.a[2]-f.z)<1e-6)).length,0,'struts as capless tubes');});}
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')).cost;for(const [id,[d,t]] of Object.entries(BUDGET))ok(`budget ${id}: draws <= ${d}, triangles <= ${t}`,()=>{const c=r[id];assert.ok(c,'no row');
   assert.ok(c.draws<=d+2,'draws '+c.draws);assert.ok(c.tris<=t*1.02,'tris '+c.tris);/* +2 draws / +2 %: the run-to-run noise of a live match */});}
 console.log(failed?`\n${failed} FAILED`:'\nstadium2-polish: all ok');process.exit(failed?1:0);
