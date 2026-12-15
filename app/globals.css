@@ -670,6 +670,8 @@ button:is([aria-label^="Close" i],[aria-label^="Dismiss" i],[aria-label="Collaps
 .town-app .npc-talk-prompt{border:var(--btn-rim-width) solid var(--btn-rim);border-radius:var(--btn-radius);background:var(--btn-gold) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink);box-shadow:var(--btn-shadow-gold)}
 .town-app .npc-talk-prompt:hover{background:var(--btn-gold) var(--btn-grain) center/128px 128px}
 .town-app .npc-talk-prompt:active{box-shadow:var(--btn-shadow-gold-pressed)}
+/* night-E: Talk tapped before the conversation chunk is in (slow link): the pill stays pressed with a '…' (Town.tsx talkWait) */
+.town-app .npc-talk-prompt[aria-busy=true]{box-shadow:var(--btn-shadow-gold-pressed);transform:translateY(2px)}.npc-talk-prompt[aria-busy=true]::after{content:' \2026'}
 .field-learn-card>.field-go:hover{background:var(--island-control-face)}
 
 @media(hover:hover){.town-app .store-enter-prompt:hover{background-color:#f39c82;background-image:none;color:#244d40;box-shadow:0 5px 0 #b96e55,0 0 0 4px #fff2cd40}}

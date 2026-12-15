@@ -360,9 +360,9 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   /* walk-start (owner Dec 7 2026, lib/town/walkStart.ts): a device's first-ever session starts on the ground at the square spawn, walking (jetpack free as always); `&walkstart=0` = the old jetpack arrival */
   const walkStartRef=useRef<boolean|null>(null);if(walkStartRef.current===null)walkStartRef.current=typeof window!=='undefined'&&shouldWalkStart({search:window.location.search,returning:returningFromArcade,firstEver:()=>isFirstEverSession(k=>localStorage.getItem(k),()=>hasProgress(new Proxy({},{get:(_,k)=>typeof k==='string'?localStorage.getItem(k):null})))});const walkStart=walkStartRef.current||!!lastSpot;
   const [videoPlaying,setVideoPlaying]=useState(false);
-  const [talkingNpc,setTalkingNpc]=useState<NpcDefinition|null>(null),[conversationOpen,setConversationOpen]=useState(false);
+  const [talkingNpc,setTalkingNpc]=useState<NpcDefinition|null>(null),[conversationOpen,setConversationOpen]=useState(false),[talkWait,setTalkWait]=useState(false);
   const [nearbyNpc,setNearbyNpc]=useState<NpcDefinition|null>(null),nearbyNpcRef=useRef<NpcDefinition|null>(null);
-  const openConversation=(npc:NpcDefinition)=>{recordExploreActivity('character',npc.id);setTalkingNpc(npc);setConversationOpen(true);};
+  const openConversation=(npc:NpcDefinition)=>{recordExploreActivity('character',npc.id);setTalkingNpc(npc);setTalkWait(true);/* night-E: the pill shows pressed + '…' until the sheet's chunk is in (slow link) */prefetchPart(loadConversation).then(()=>{setTalkWait(false);setConversationOpen(true);});};
   const quizProgress=useQuizProgress();
   const onboardingNpcStep=useRef(false),onboardingNpcTarget=useRef<OnboardingNpcTarget|null>(null);
   const [onboardingOpen,setOnboardingOpen]=useState(false),onboardingRef=useRef(false);onboardingRef.current=onboardingOpen;const welcomeBusy=useRef<()=>string>(()=>'');/* welcome2 (lag_welcomeprep=3): mid-air / in a lesson or match; set at frame 0 */
@@ -3312,7 +3312,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     {keepUps&&rideMode==='walk'&&!lesson&&<KeepUpCounter key={'keepups-'+keepUps.key} placement="island" data-hud-slot="task" data-island-keepups={keepUps.n} n={keepUps.n} live={keepUps.live} best={keepBest} newBest={keepUps.newBest}/>}
     <button type="button" className="store-enter-prompt" data-hud-slot="task" data-truck-exit hidden onPointerDown={e=>travelControlDown(e,()=>{truckExitRequested.current=true;})} onClick={e=>travelControlClick(e,()=>{truckExitRequested.current=true;})}>Hop off</button>
     <button type="button" className="store-enter-prompt" data-hud-slot="task" data-truck-land hidden onPointerDown={e=>travelControlDown(e,landOnTruck)} onClick={e=>travelControlClick(e,landOnTruck)}>Land on truck</button>
-    {ready&&!failed&&nearbyNpc&&hudFocus==='talk'&&!trainRiding/* owner shot 81: on the train the name tag is the Talk control (tap it; E still works) */&&<button className="npc-talk-prompt" data-hud-slot="focus" data-tour="npcs" aria-keyshortcuts="E" onClick={()=>openConversation(nearbyNpc)}>Talk to {nearbyNpc.name}</button>}
+    {ready&&!failed&&nearbyNpc&&hudFocus==='talk'&&!trainRiding/* owner shot 81: on the train the name tag is the Talk control (tap it; E still works) */&&<button className="npc-talk-prompt" data-hud-slot="focus" data-tour="npcs" aria-keyshortcuts="E" aria-busy={talkWait} onClick={()=>openConversation(nearbyNpc)}>Talk to {nearbyNpc.name}</button>}
     {/* Clear path (Oct 4 2026): the pitch card starts or continues this pitch's Paths lesson (components/FieldPathCard.tsx). */}
     {VENUES.map(v=><FieldPathCard key={v.id} venue={v} onPlays={()=>setFieldCatalog(v.id)} onLaunch={()=>{liveJoinRef.current?.ground();}} onPlay={()=>liveJoinRef.current?.press('play',true)}/>)}
     {/* The Sharks Beach court (Nov 4 2026): a Play-only bar (no beach lesson), shown when its live match is joinable. */}
