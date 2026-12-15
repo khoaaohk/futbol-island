@@ -69,7 +69,7 @@ ok(`budget: <= ${E.ENTRANCE_CAP} triangles, ONE mesh on the bowl's paint with th
  assert.equal(mesh.castShadow,false);
  const src=fs.readFileSync(path.join(base,'lib/town/stadium2/entrances.ts'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
  for(const bad of [/new T\.\w*Material\b/,/Texture\s*\(/,/ShaderMaterial/,/onBeforeCompile/,/transparent/,/opacity/,/new T\.\w*Light\b/,/requestAnimationFrame/,/setInterval/,/setTimeout/,/onBeforeRender/])assert.ok(!bad.test(src),'entrances.ts: '+bad);
- const mount=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');assert.ok(/buildEntrances\(T,o\.paintMaterial\)/.test(mount),'mount.ts hook');});
+ const mount=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');assert.ok(/buildEntrances(__steps)?\(T,o\.paintMaterial\)/.test(mount),'mount.ts hook (w2b: the sliced generator)');});
 ok('nothing stands in a way in: every non-floor piece inside a mouth\'s lane is on a wall plane or above the opening\'s clear height',()=>{
  for(const m of mouths){const F=m.F;for(const q of Q.filter(q=>q.gate===m.id))for(const p of q.p){const dx=p[0]-F.x,dz=p[2]-F.z,d=dx*F.ox+dz*F.oz,a=dx*F.ax+dz*F.az,y=p[1]-P.baseY;
    if(y<=.1)continue;/* floor skins */const inLane=Math.abs(a)<m.half-.1&&d>-m.depth&&d<m.mat.d;if(!inLane)continue;
