@@ -46,7 +46,7 @@ export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedCo
   let pauseTimer:ReturnType<typeof setTimeout>|undefined;
   let resumePending:Promise<void>|null=null,suspendPending:Promise<void>|null=null,playPending:Promise<void>|null=null,gainTarget=0,retryPlay=false;
   const allowed=()=>enabled&&!bottleOpen&&!mediaPaused&&!ducked&&!idle&&sceneActive&&pageActive&&!(typeof window!=='undefined'&&/^\/arcade(?:\/|$)/.test(window.location?.pathname??''))&&stadiumFade<1&&!document.hidden&&!disposed;
-  const clear=()=>{if(pauseTimer!==undefined)clearTimeout(pauseTimer);pauseTimer=undefined;};
+  const clear=()=>{clearTimeout(pauseTimer);pauseTimer=undefined;};
   // Anything that starts the element while music is not allowed (iOS resuming it after an interruption, a lock-screen play) stops at once.
   if(typeof audio.addEventListener==='function')audio.addEventListener('play',()=>{if(!allowed())audio.pause();});
   function fade(target:number,seconds:number){
@@ -152,8 +152,9 @@ export function createIslandMusic(initialEnabled=true,initialVolume=.04,sharedCo
     setStadiumFade(value:number){const v=Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;if(v===stadiumFade)return;const was=stadiumFade;stadiumFade=v;
       if(v>=1){if(!audio.paused||playPending)pause(false,STADIUM_MUSIC_TC);return;}if(was>=1){play();return;}if(allowed())fade(level(),STADIUM_MUSIC_TC);},
     setDucked(value:boolean){if(ducked===value)return;ducked=value;if(value)pause();else play();},
-    visibility(){if(document.hidden)pause(true);else play();},
+    visibility(){if(document.hidden)pause(true);else{lastInput=clock();play();}},/* x1-phone-flow (audit S6: back from a lock / app switch, a seated child's crowd went
+     quiet 3.5 s later): the hidden time is not idle time: the island's 30 s idle clock restarts when the page shows again */
     getState(){return {sceneActive,pageActive,idle,enabled,ducked,unlocked,paused:audio.paused,time:audio.currentTime,track:'01-welcome',level:volume,stadiumFade,volume:gain?.gain.value??0,contextState:context?.state??'locked',disposed,sharedContext:!!sharedContext,error:audio.error?.code??null};},
-    dispose(){if(disposed)return;if(timers){window.removeEventListener('pagehide',pageHide);window.removeEventListener('pageshow',pageShow);}document.removeEventListener('fi2-bottle-ocean',bottle);if(timers){for(const type of INPUTS)window.removeEventListener(type,input,{capture:true});if(idleTimer!==undefined)clearTimeout(idleTimer);}disposed=true;clear();audible(false);audio.pause();audio.removeAttribute('src');audio.load();source?.disconnect();gain?.disconnect();if(context&&!sharedContext)void context.close().catch(()=>{});},
+    dispose(){if(disposed)return;if(timers){window.removeEventListener('pagehide',pageHide);window.removeEventListener('pageshow',pageShow);}document.removeEventListener('fi2-bottle-ocean',bottle);if(timers){for(const type of INPUTS)window.removeEventListener(type,input,{capture:true});clearTimeout(idleTimer);}disposed=true;clear();audible(false);audio.pause();audio.removeAttribute('src');audio.load();source?.disconnect();gain?.disconnect();if(context&&!sharedContext)void context.close().catch(()=>{});},
   };
 }
