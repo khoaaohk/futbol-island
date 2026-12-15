@@ -72,7 +72,8 @@ export const MID_H=4.8,MID_LH=1.2,MID_IN=.3;
 /** week-W1: the stand camera's nearest (horizontal, m) when it comes in to clear the concourse rail; the clearance over the rail's top */
 /** week-W1 (F2): the VIP terrace's camera: height over the floor, nearest horizontal distance, farthest straight back, clearance from the
  *  box's side walls, look-ahead, the walker's height on the screen (0 top .. 1 bottom); the terrace's outward normal / along vectors */
-export const SKY_H=6,SKY_D=4.5,SKY_BMAX=6.5,SKY_SIDE=.8,SKY_A=10,SKY_Y=.66;
+/* x2 (f, TWEAK-2 "the terrace view is steep"): SKY_H 6 -> 5.3 (4.5 / 5.0 put the camera 3.3 / 3.8 m from the chest in the terrace's back corners: under the 4 m head-fill floor of stadium2-camera-clear) */
+export const SKY_H=5.3,SKY_D=4.5,SKY_BMAX=6.5,SKY_SIDE=.8,SKY_A=10,SKY_Y=.66;
 const SKY_S=sideById(S2_SKYBOX.side),SKY_N=SKY_S.axis==='x'?{x:SKY_S.out,z:0}:{x:0,z:SKY_S.out},SKY_T=SKY_S.axis==='x'?{x:0,z:1}:{x:1,z:0};
 /** week-W1 (gates): where the camera's line to the walker is checked against the ceilings, the lintel's depth, the clearance kept */
 const LINE_T=[.15,.3,.45,.6,.75,.9,1];export const LINTEL_M=1.5,LINE_GAP=.35;
