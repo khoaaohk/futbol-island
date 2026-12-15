@@ -107,7 +107,8 @@ export const SCREEN_GAP=.4,SCREEN_HEAD=1.9,SCREEN_SIDE=.55;
 export const SCREEN_B=2.2,SCREEN_APP=4,SCREEN_FACE=.6,SCREEN_LOW=2.4,SCREEN_LOW_K=.25;
 /** the walker's signed distance (m) from gate gi's screen (+ = outside), or NaN when the gate has none or (x, z) is not in a doorway's lane */
 function screenS(gi:number,x:number,z:number){const q=screenOf(gi);if(!q)return NaN;const g=gates[gi],a=Math.abs((x-g.x)*g.alongX+(z-g.z)*g.alongZ);if(a<q.a0-.2||a>q.a1+.2)return NaN;return (x-g.x)*g.outX+(z-g.z)*g.outZ-q.o;}
-const screens=S2_WEST_SCREEN?gates.map((g,i)=>g.id==='gate-w'?{i,o:WEST_SCREEN.d,a0:WEST_SCREEN.panel,a1:WEST_SCREEN.door,clear:WEST_SCREEN.clear}:null).filter((q):q is {i:number;o:number;a0:number;a1:number;clear:number}=>!!q):[];
+type ScreenQ={i:number;o:number;a0:number;a1:number;clear:number};
+const screens:ScreenQ[]=S2_WEST_SCREEN?gates.map((g,i):ScreenQ|null=>g.id==='gate-w'?{i,o:WEST_SCREEN.d,a0:WEST_SCREEN.panel,a1:WEST_SCREEN.door,clear:WEST_SCREEN.clear}:null).filter((q):q is ScreenQ=>!!q):[];
 const screenOf=(gi:number)=>screens.find(q=>q.i===gi)??null;
 /** the highest camera (world y) at (cx, cz) whose line to the walker (px, floor, pz) passes the gate's screen under its door head (Infinity:
  *  the screen is not between them) */
