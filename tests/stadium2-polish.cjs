@@ -119,7 +119,7 @@ ok('sign-centre: the MLS GO lock-up has equal ink margins left / right and top /
   for(const M of EN.entranceMouths()){const q=Q.filter(x=>x.gate===M.id);assert.ok(q.some(x=>x.kind==='void'),'void '+M.id);assert.ok(q.some(x=>x.kind==='frame'&&x.f.every(f=>f>=EN.GLOW_GAIN-1e-9)&&x.glow>0),'day frame '+M.id);assert.ok(texts.has(M.name),'name '+M.name);}
   const W=Q.filter(x=>x.gate==='screen-w');assert.ok(!W.some(x=>x.kind==='screen'&&x.role[0]==='glass'),'no dark glass');
   const wide=W.filter(x=>x.kind==='screen'&&x.role[0]==='ink'&&Math.hypot(x.p[1][0]-x.p[0][0],x.p[1][2]-x.p[0][2])>.5);assert.equal(wide.length,0,'an ink panel wider than a mullion');
-  const M=EN.entranceMouths().find(x=>x.id==='gate-w'),ch=W.filter(x=>x.kind==='chevron');assert.equal(ch.length,4);
+  const M=EN.entranceMouths().find(x=>x.id==='gate-w'),ch=Q.filter(x=>x.gate==='apron-w'&&x.kind==='chevron');assert.equal(ch.length,4);
   for(const c of ch)for(const p of c.p){const d=(p[0]-M.F.x)*M.F.ox+(p[2]-M.F.z)*M.F.oz;assert.ok(d>1,'outside the wall line '+d);assert.ok(p[1]-P.baseY>=EN.SPILL.y+.015-1e-9,'15 mm over the spill');}
   assert.ok(EN.entranceStats().tris<=EN.ENTRANCE_CAP,'entrances '+EN.entranceStats().tris);});
  ok('week-W3 fix 7: a perimeter pool under every board washer (its source), on the walk (clear of its edge band), mirrored per side, the east lamps\' size',()=>{
@@ -132,6 +132,9 @@ ok('sign-centre: the MLS GO lock-up has equal ink margins left / right and top /
   const bowl=PT.s2Parts({}).parts.reduce((n,p)=>n+PT.partTris(p),0),dress=DR.s2DressStats().tris;console.log('     week-W3: bowl '+bowl+', dress '+dress+', rooftop '+SP.s2RooftopTris()+', entrances '+EN.entranceStats().tris);
   assert.ok(bowl<=23767,'bowl '+bowl);assert.ok(dress<=2832,'dress '+dress);assert.ok(SP.s2RooftopTris()<=884);
   const all=PT.s2Parts({}).parts,panel=all.filter(p=>p.kind==='mesh'&&p.id==='mast'&&p.c===PT.S2_BANK_PANEL).reduce((n,p)=>n+p.pos.length/9,0);assert.equal(panel,L.s2RoofMasts().length*2,'one dark panel a bank');
+  {const SF=fs.readFileSync(path.join(base,'lib/town/stadium2/storeFronts.ts'),'utf8');assert.ok(/storeDisplay\(s\)\.forEach/.test(SF)&&/CARD\(i,k\)\);\}/.test(SF),'A-07: the shop window paints + shows each display item once');
+   const cat=JSON.parse(fs.readFileSync(path.join(base,'lib/town/stadium2/storeCatalog.json'),'utf8')),st=Array.isArray(cat)?cat:(cat.stores||Object.values(cat));
+   for(const s0 of st){const ids=[...s0.window,...s0.items.map(x=>x.id).filter(id=>!s0.window.includes(id))].slice(0,5);assert.equal(new Set(ids).size,ids.length,'a repeat');}}
   const feet=L.s2RoofMasts().flatMap(q=>q.feet);assert.equal(all.filter(p=>p.kind==='beam'&&feet.some(f=>Math.hypot(p.a[0]-f.x,p.a[2]-f.z)<1e-6)).length,0,'struts as capless tubes');});}
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')).cost;for(const [id,[d,t]] of Object.entries(BUDGET))ok(`budget ${id}: draws <= ${d}, triangles <= ${t}`,()=>{const c=r[id];assert.ok(c,'no row');
   assert.ok(c.draws<=d+2,'draws '+c.draws);assert.ok(c.tris<=t*1.02,'tris '+c.tris);/* +2 draws / +2 %: the run-to-run noise of a live match */});}

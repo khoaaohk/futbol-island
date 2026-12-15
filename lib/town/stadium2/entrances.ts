@@ -288,7 +288,7 @@ function westScreen(quad:QuadFn){const M=entranceMouths().find(m=>m.id==='gate-w
  /* week-W3: the apron chevrons (outside the wall line, on the West Gate's walk apron), one per lane centre, apex toward the door */
  const C=O.chev,y=SPILL.y+.016,up:[number,number,number]=[0,1,0];
  for(const lane of [-(S.panel+S.door)/2,(S.panel+S.door)/2])for(const sg of [-1,1]){const ap=C.d,ex=C.d+C.len;
-  quad('screen-w','chevron',[W(F,ap,lane,y),W(F,ex,lane+sg*C.w/2,y),W(F,ex+C.t,lane+sg*C.w/2,y),W(F,ap+C.t,lane,y)],['brand','brand','brand','brand'],[G,G,G,G],up,GLOW_NIGHT,GLOW_FLAG);}
+  quad('apron-w','chevron',[W(F,ap,lane,y),W(F,ex,lane+sg*C.w/2,y),W(F,ex+C.t,lane+sg*C.w/2,y),W(F,ap+C.t,lane,y)],['brand','brand','brand','brand'],[G,G,G,G],up,GLOW_NIGHT,GLOW_FLAG);}
 }
 /** the lit windows' night weight (= S2N.window.lit; fract(w*100) = 0: never in the comic dusk band) */
 export const WINDOW_NIGHT=S2N.window.lit;

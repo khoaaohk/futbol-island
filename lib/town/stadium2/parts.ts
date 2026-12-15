@@ -63,6 +63,9 @@ export const S2_SCREEN_LOGO_FOOT=6,S2_SCREEN_LOGO_ASPECT=113/62;
 const S2_BANK_BACK:string=S2C.wall;
 /** week-W3: the bank back's light border (m) and its inset panel's colour (the ink's soft tone: a dark panel framed in the wall colour) */
 export const S2_BANK_FRAME=.42,S2_BANK_PANEL:string=S2C.inkSoft;
+/** week-W3: the lamp banks' struts (foot on the rim -> head under the grid) as the last s2Parts() laid them (tests/stadium2-screens.cjs) */
+let BANK_STRUTS:{a:[number,number,number];b:[number,number,number]}[]=[];
+export function s2BankStruts(){return BANK_STRUTS;}
 export function s2ScreenBacks(){const P=s2Params(),C=P.centre,sc=S2_SCREEN,y=P.baseY+P.outer.top+Math.max(sc.lift+S2_SCREEN_FRAME_H/2,S2_SCREEN_LOGO_FOOT+S2_SCREEN_LOGO/S2_SCREEN_LOGO_ASPECT/2);
  return [1,-1].map(sg=>({x:C.x,y,z:C.z+sg*(sc.d+.25+.03),w:S2_SCREEN_LOGO,yaw:sg>0?0:Math.PI}));}
 /** the screen frame's height (stadiumWorld.ts: SCREEN.h + 1 = 13.15; its foot stands `lift` m over the rim on the legs) */
@@ -366,10 +369,10 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    for(const [i0,j0,i1,j1,nx,ny] of [[1,-1,1,1,1,0],[-1,1,-1,-1,-1,0],[1,1,-1,1,0,1],[-1,-1,1,-1,0,-1]] as const){const q:V[]=[P(a,i0,j0),P(a,i1,j1),P(b,i1,j1),P(b,i0,j0)],n=[x[0]*nx+y[0]*ny,x[1]*nx+y[1]*ny,x[2]*nx+y[2]*ny];
     const e1=q[1].map((v,k)=>v-q[0][k]),e2=q[2].map((v,k)=>v-q[0][k]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
     for(const k of (cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2]))e.push(...q[k]);}};
-  for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=m.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
+  BANK_STRUTS=[];for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=m.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
    const H:V=[m.hx,m.hy,m.hz],at=(p:V,k:V,d:number):V=>[p[0]+k[0]*d,p[1]+k[1]*d,p[2]+k[2]*d];
    slab('#f7f3e3',H,[r,up,nn],[M.w/2,M.hh,.25],-1);slab('#53605f',at(H,nn,-.42),[r,up,nn],[M.w/2+.2,M.hh+.2,.17],1,S2_BANK_BACK);/* the lamp grid's cream face + its dark frame (the lenses are fieldLighting.ts's) */
-   for(const ft of m.feet){const top=at(at(at(H,r,(ft.x-m.x)*r[0]+(ft.z-m.z)*r[2]/* the foot's own side (west banks face the other way: their r runs north) */),up,-1.2),nn,-.55);strut([ft.x,m.y0,ft.z],top,.3,acc.get('#53605f')??(acc.set('#53605f',[]),acc.get('#53605f')!));}}
+   for(const ft of m.feet){const top=at(at(at(H,r,(ft.x-m.x)*r[0]+(ft.z-m.z)*r[2]/* the foot's own side (west banks face the other way: their r runs north) */),up,-1.2),nn,-.55);BANK_STRUTS.push({a:[ft.x,m.y0,ft.z],b:top});strut([ft.x,m.y0,ft.z],top,.3,acc.get('#53605f')??(acc.set('#53605f',[]),acc.get('#53605f')!));}}
   for(const [c,pos] of acc)parts.push({kind:'mesh',group:'outer',far:false,pos,c,id:'mast'});}
  // stadium-fix5 (REVIEW-DEC11 #8: "lower deck nearly empty, upper full"): the lower deck's own cards, on the seats the island's crowd
  // (stadiumCrowd.ts crowdSeats on the switched seat table) NEVER fills (its key >= CROWD_MAX_FILL .5): a card never stands in a fan. About

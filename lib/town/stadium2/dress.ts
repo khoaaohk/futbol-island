@@ -135,7 +135,7 @@ function lawPic(pic:string,W:number,H:number):Shape[]{const out:Shape[]=[],C=LAW
   case 'wall':for(const u of [-.3,-.18,-.06])fig(u,-.02,1.05,C.blue);ball(.3,-.16,.06);break;
   case 'penalty':goal(0,-.08,.64,.3);fig(0,-.04,.75,C.yellow);R(-.03,.03,-h+.02,-h+.06,C.cream);ball(.24,-.17,.05);break;
   case 'throw':R(-w+.04,-.3,-h+.02,h-.02,C.field);R(-.3,-.27,-h+.02,h-.02,C.cream);fig(.02,-.06,1,C.green);R(-.04,-.01,.06,.17,C.green);R(.05,.08,.06,.17,C.green);ball(.02,.19,.05);break;
-  case 'goalkick':goal(-.2,-.08,.36,.26);R(-.44,.2,-.12,-.09,C.cream);R(.17,.2,-.12,.22,C.cream);ball(.02,-.2,.05);diamond(.15,-.14,.05,.06,C.yellow);break;
+  case 'goalkick':goal(-.2,-.08,.36,.26);R(-.44,.2,-.12,-.09,C.cream);R(.17,.2,-.12,.22,C.cream);ball(-.02,-.2,.05);diamond(.09,-.2,.05,.06,C.yellow);break;
   case 'corner':R(-.36,w-.06,-h+.02,-h+.05,C.cream);R(-.36,-.33,-h+.02,h-.02,C.cream);R(-.34,-.32,.02,h-.02,C.cream);R(-.32,-.15,.1,h-.02,C.yellow);ring(-.36,-h+.02,.16,.03,12,C.cream,0,0,3);ball(-.16,-.1,.05);break;
   case 'book':T3([-.4,-.16],[-.02,-.2],[-.02,.2],C.cream);T3([-.4,-.16],[-.02,.2],[-.4,.24],C.cream);T3([.02,-.2],[.4,-.16],[.4,.24],C.cream);T3([.02,-.2],[.4,.24],[.02,.2],C.cream);
    for(const v of [.1,0,-.1]){R(-.34,-.08,v,v+.025,C.ink,1);R(.08,.34,v,v+.025,C.ink,1);}break;}
