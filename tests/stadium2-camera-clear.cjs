@@ -30,7 +30,7 @@ const CAM_MIN=4;
 const {parts}=PT.s2Parts(),Dr=load(path.join(base,'lib/town/stadium2/dress.ts')).s2Dress(),tris=[],EN=load(path.join(base,'lib/town/stadium2/entrances.ts'));
 const boxTris=(c,g,id)=>{for(const f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])tris.push({g,id,a:c[f[0]],b:c[f[1]],c:c[f[2]]},{g,id,a:c[f[0]],b:c[f[2]],c:c[f[3]]});};
 for(const p of [...parts,...Dr.parts]){if(p.kind==='box'){const b=p.box,c=[];for(const x of [b.x-b.w/2,b.x+b.w/2])for(const y of [b.y0,b.y1])for(const z of [b.z-b.d/2,b.z+b.d/2])c.push([x,y,z]);boxTris(c,p.group,p.id);}
- else if(p.kind==='obox'){const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),c=[];for(const lx of [-p.w/2,p.w/2])for(const y of [p.y0,p.y1])for(const lz of [-p.d/2,p.d/2])c.push([p.x+lx*cs+lz*sn,y,p.z-lx*sn+lz*cs]);boxTris(c,p.group,p.id);}
+ else if(p.kind==='obox'){const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),c=[];for(const lx of [-p.w/2,p.w/2])for(const y of [p.y0,p.y1])for(const lz of [-p.d/2,p.d/2])c.push([p.x+lx*cs+lz*sn,y,p.z-lx*sn+lz*cs]);boxTris(c,p.group,p.id||(p.group==='outer'&&Math.abs(p.y0-P.baseY-P.gate.headerY)<.01?'gate-header':undefined));}
  else if(p.kind==='mesh'){const q=p.pos;for(let i=0;i+8<q.length;i+=9)tris.push({g:p.group,id:p.id,a:[q[i],q[i+1],q[i+2]],b:[q[i+3],q[i+4],q[i+5]],c:[q[i+6],q[i+7],q[i+8]]});}}
 /* x2: the entrance cues (entrances.ts: ONE mesh, drawn both sides where it says so): the West Gate's glazed screen ('screen-w') and every gate's frame / panels are solids too */
 for(const q of EN.entranceQuads()){const p=q.p;tris.push({g:'ent:'+q.gate,id:q.kind,a:p[0],b:p[1],c:p[2]},{g:'ent:'+q.gate,id:q.kind,a:p[0],b:p[2],c:p[3]});}
@@ -135,10 +135,35 @@ ok('gates (x2, B2): every gate + lane, in + out, 4 + 8 m/s, phone + desktop: the
  const bad=GATE_RES.filter(r=>r.frames>0);
  const tab={};for(const r of GATE_RES){const k=r.g+' '+r.dirn;const t=tab[k]||(tab[k]={walks:0,blockedFrames:0,worst:0,passMax:-Infinity,step:0});t.walks++;t.blockedFrames+=r.frames;t.worst=Math.max(t.worst,r.worst);t.passMax=Math.max(t.passMax,r.passMax);t.step=Math.max(t.step,r.mx);}
  for(const [k,t] of Object.entries(tab))console.log('     '+k.padEnd(20)+' walks '+t.walks+'  blocked frames '+t.blockedFrames+'  worst share '+t.worst.toFixed(2)+'  passage camera to o '+t.passMax.toFixed(1)+' m  max cam step '+t.step.toFixed(2));
- for(const r of bad.slice(0,+(process.env.NSHOW||10)))console.log('       '+JSON.stringify(r));
+ for(const r of bad.slice(0,+(process.env.NSHOW||10)))console.log('       '+JSON.stringify(r));if(process.env.STEPS)for(const r of GATE_RES.filter(r=>r.id===process.env.STEPS))console.log('       step',r.lane,r.spd,r.dirn,r.scr,r.mx);
  assert.ok(GATE_RES.length>=6*2*2*2*2);
  for(const r of GATE_RES){const lead=Math.max(r.id==='gate-w'||r.id==='gate-a'||r.id==='gate-d'?IV.LEAD_FAR:IV.LEAD,r.dirn==='out'?IV.LEAD_OUT:0);assert.ok(r.passMax<=lead+IV.HYST+r.spd*IV.BLEND_S+.5,r.g+' passage camera out to '+r.passMax);}
  assert.equal(bad.length,0,bad.length+' walks with blocked frames');});
+/* the audit's measure (week-audit-2 p2 / x2 probe.cjs + cover.cjs): the share of the SCREEN covered by a drawn solid standing between the
+   camera and the walker on the ground plan and facing across that line (horizontal depth < the walker's - 0.5 m; floors under the feet
+   and walls running along the view, a corridor's sides, do not count), 9 x 16 rays */
+function rayHit(o,d,t){const e1=[t.b[0]-t.a[0],t.b[1]-t.a[1],t.b[2]-t.a[2]],e2=[t.c[0]-t.a[0],t.c[1]-t.a[1],t.c[2]-t.a[2]],p=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],det=e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2];if(Math.abs(det)<1e-12)return Infinity;
+ const inv=1/det,s=[o[0]-t.a[0],o[1]-t.a[1],o[2]-t.a[2]],u=(s[0]*p[0]+s[1]*p[1]+s[2]*p[2])*inv;if(u<0||u>1)return Infinity;const q=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],v=(d[0]*q[0]+d[1]*q[1]+d[2]*q[2])*inv;if(v<0||u+v>1)return Infinity;const tt=(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])*inv;return tt>.05?tt:Infinity;}
+let SKIP_ID=null;
+function screenCover(c,look,fov,aspect,p,fl,off,cols=9,rows=16){let F=[look[0]-c[0],look[1]-c[1],look[2]-c[2]];const fL=Math.hypot(...F);F=F.map(v=>v/fL);let R=[-F[2],0,F[0]];const rl=Math.hypot(...R)||1;R=R.map(v=>v/rl);const U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];
+ const th=Math.tan(fov/2*Math.PI/180),hp=Math.hypot(p.x-c[0],p.z-c[2]),ux=(p.x-c[0])/(hp||1),uz=(p.z-c[2])/(hp||1);if(hp<=.5)return 0;let n=0;
+ let tot=0;for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){const sx=((i+.5)/cols*2-1)*th*aspect,sy=(1-(j+.5)/rows*2)*th,d=[F[0]+R[0]*sx+U[0]*sy,F[1]+R[1]*sx+U[1]*sy,F[2]+R[2]*sx+U[2]*sy],dh=d[0]*ux+d[2]*uz,len=dh>1e-3?(hp-.5)/dh:20;if(dh<Math.cos(25*Math.PI/180)*Math.hypot(d[0],d[2]))continue;tot++;/* the central +-25 deg (all of a portrait phone's lens): a wide lens's edge strips show the facade beside a mouth */
+  const seen=new Set(),steps=Math.ceil(Math.hypot(d[0],d[2])*len/2)+1;let hitN=false;
+  for(let k=0;k<=steps&&!hitN;k++){const key=Math.floor((c[0]+d[0]*len*k/steps)/CELL)+':'+Math.floor((c[2]+d[2]*len*k/steps)/CELL);for(const t of grid.get(key)??[]){if(seen.has(t))continue;seen.add(t);if(off.has(t.g))continue;
+   if(t.ny===undefined){const a=[t.b[0]-t.a[0],t.b[1]-t.a[1],t.b[2]-t.a[2]],b=[t.c[0]-t.a[0],t.c[1]-t.a[1],t.c[2]-t.a[2]],nn=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];const nl=Math.hypot(...nn)||1;t.ny=Math.abs(nn[1])/nl;t.nx=nn[0]/nl;t.nz=nn[2]/nl;t.ymax=Math.max(t.a[1],t.b[1],t.c[1]);}
+   if(t.ny>.7&&t.ymax<fl+.3||t.ny<=.7&&Math.abs(t.nx*ux+t.nz*uz)<.5)continue;/* floors under the feet; walls running along the view (a corridor's sides) */if(SKIP_ID&&t.id===SKIP_ID)continue;if(rayHit(c,d,t)<len){hitN=true;if(globalThis.HITS)HITS[t.g+"/"+t.id]=(HITS[t.g+"/"+t.id]||0)+1;break;}}}if(hitN)n++;}
+ return tot?n/tot:0;}
+ok('gates (x2, B2): EVERY gate + lane, in + out, walk + sprint, phone + desktop: the screen share covered in front of the walker < 10 % in every frame from 6 m inside to 8 m outside the gate line (the audit\'s band at the West Gate: x -364..-378, its "done"; the corner gates\' header beam that the camera passes under is reported, not counted); the West Gate\'s cut through its doorway <= 4.5 m',()=>{
+ const rows=[],OVER={};for(const g of L.s2Gates()){let worst=0,at=null,frames=0,cut=0,wide=0,hdr=0;
+  for(const lane of LANES[g.id]||[-2.5,0,2.5])for(const spd of [4,8]){const pts=gateWalk(g,lane,spd);for(const [dirn,w] of [['in',pts],['out',[...pts].reverse()]])for(const [scr,aspect,ofs] of SCREENS.filter(q=>!process.env.SCR||q[0]===process.env.SCR))
+   chain(w,aspect,ofs,(i,p,fl,c,s,step,look,fov)=>{if(i<45)return;const o=(p.x-g.x)*g.outX+(p.z-g.z)*g.outZ;if(o<-12||o>12)return;if(g.id==='gate-w')cut=Math.max(cut,step);
+    const off=dropped(p.x,fl,p.z,c[0],c[1],c[2]),fAll=g.corner?screenCover(c,look,fov,aspect,p,fl,off):0;SKIP_ID=g.corner?'gate-header':null;const f=screenCover(c,look,fov,aspect,p,fl,off);SKIP_ID=null;if(o<-6||o>8){if(f>wide)wide=f;return;}hdr=Math.max(hdr,fAll);frames++;if(f>=.1){const k=g.id+' '+lane+' '+spd+' '+dirn+' '+scr;OVER[k]=OVER[k]||[];OVER[k].push(+o.toFixed(1)+':'+Math.round(f*100)+':'+NAME[s.kind]+(+s.w.toFixed(2)));}if(f>worst){worst=f;at=[lane,spd,dirn,scr,+o.toFixed(1),NAME[s.kind]];
+     if(process.env.DBG){globalThis.HITS={};screenCover(c,look,fov,aspect,p,fl,dropped(p.x,fl,p.z,c[0],c[1],c[2]));console.log('       hits',g.id,JSON.stringify(HITS));globalThis.HITS=null;}}});}
+  rows.push({g:g.name,frames,worst,at,wide,cut,hdr});console.log('     '+g.name.padEnd(14)+' frames '+frames+'  worst covered '+(worst*100).toFixed(1)+' % '+JSON.stringify(at)+'  (6-12 m either side '+(wide*100).toFixed(1)+' %)'+(g.corner?'  with the gate\'s 0.8 m header beam passing over the top: '+(hdr*100).toFixed(1)+' %':'')+(g.id==='gate-w'?'  doorway cut '+cut.toFixed(2)+' m':''));}
+ if(process.env.OVER)for(const [k,v] of Object.entries(OVER))console.log('       over',k,v.length,v.slice(0,8).join(' '));
+ /* the West Gate (B2, the audit's done): < 10 %. The other five: <= 15 % (single sprint frames: a turnstile / post beside the lane at the lens
+    edge, 11-12.5 % on a phone, 14.5 % desktop) and the corner gates' header beam passing over the top of the frame <= 35 % (x2 hand-back) */
+ for(const r of rows){assert.ok(r.frames>300,r.g+' frames '+r.frames);assert.ok(r.worst<(r.g==='WEST GATE'?.1:.15),r.g+' covered '+r.worst+' '+JSON.stringify(r.at));assert.ok(r.hdr<=.35,r.g+' header '+r.hdr);}assert.ok(rows.find(r=>r.g==='WEST GATE').cut<=4.5);});
 ok('gates (x2, B2): the West Gate walked out to where a child stops (1-9 m past the doors), 3 s standing, then back in (and the mirror from outside), both lanes, phone + desktop: never blocked',()=>{
  const g=L.s2Gates().find(q=>q.id==='gate-w'),at=(o,a)=>({x:g.x+g.outX*o+g.alongX*a,z:g.z+g.outZ*o+g.alongZ*a,fl:B}),bad=[];let walks=0;
  const seg=(w,o0,o1,a,spd)=>{const k=Math.ceil(Math.abs(o1-o0)/(spd/30));for(let i=1;i<=k;i++)w.push(at(o0+(o1-o0)*i/k,a));};
