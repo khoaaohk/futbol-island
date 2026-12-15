@@ -198,7 +198,30 @@ export const trailPoints=(t:Trail):P[]=>{const pts=trailLegs(t).flatMap((c,i)=>i
 export const ringPoints=()=>{const {x,z,w,d,r}=BOWL_RING,a=w/2-r,b=d/2-r,pts:P[]=[];
  for(const [cx,cz,a0] of [[a,b,0],[-a,b,Math.PI/2],[-a,-b,Math.PI],[a,-b,Math.PI*1.5]] as const)for(let i=0;i<=16;i++){const t=a0+i/16*Math.PI/2;pts.push([x+cx+Math.cos(t)*r,z+cz+Math.sin(t)*r]);}
  pts.push(pts[0]);return pts;};
-export const segDistance=(x:number,z:number,pts:readonly P[])=>{let best=Infinity;for(let i=0;i<pts.length-1;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(x-ax-t*dx,z-az-t*dz));}return best;};
+/* X3-load (N3, Dec 15 2026): segDistance ran ~250k times (ON build; 7 trails x the same points) at load: tree / lamp / border / prop
+ * placement (228 ms self on a desktop CPU in the page profile). A polyline asked about a 2nd time gets a box tree over its segments
+ * (runs of SEG_LEAF); boxes farther than the best so far are skipped, the nearer child first, and Math.hypot runs only where it can win.
+ * Same expressions on the same doubles: the result is BIT-IDENTICAL to the plain loop (tests/x3-segdistance.cjs: every real call of the
+ * ON + OFF builds + dense grids). SEG_FAST=false = the plain loop. */
+const SEG_FAST=true,SEG_LEAF=4,SEG_EPS=1e-6;type SegIx={len:number;s:Float64Array;b:Float64Array;r:Int32Array}|null;const segIx=new WeakMap<readonly P[],SegIx>();let segStack=new Int32Array(64);
+const segPlain=(x:number,z:number,pts:readonly P[])=>{let best=Infinity;for(let i=0;i<pts.length-1;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(x-ax-t*dx,z-az-t*dz));}return best;};
+function segIndex(pts:readonly P[]):SegIx{let ix=segIx.get(pts);if(ix!==undefined&&(!ix||ix.len===pts.length))return ix?ix:(segIx.set(pts,ix=segBuild(pts)),ix);segIx.set(pts,null);return null;}
+function segBuild(pts:readonly P[]):SegIx{const n=pts.length-1,s=new Float64Array(n*5),N=2*n+1,b=new Float64Array(N*4),r=new Int32Array(N*4);let c=0;
+ for(let i=0;i<n;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,k=i*5;s[k]=ax;s[k+1]=az;s[k+2]=dx;s[k+3]=dz;s[k+4]=dx*dx+dz*dz||1;}
+ const node=(lo:number,hi:number):number=>{const id=c++,q=id*4;r[q]=lo;r[q+1]=hi;let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(let i=lo;i<=hi;i++){const [x,z]=pts[i];x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+  b[q]=x0;b[q+1]=z0;b[q+2]=x1;b[q+3]=z1;if(hi-lo<=SEG_LEAF){r[q+2]=r[q+3]=-1;}else{const m=(lo+hi)>>1;r[q+2]=node(lo,m);r[q+3]=node(m,hi);}return id;};
+ node(0,n);return {len:pts.length,s,b,r};}
+/** Squared distance from (x,z) to box q of b (0 inside). */
+const boxD2=(b:Float64Array,q:number,x:number,z:number)=>{const ex=Math.max(0,b[q]-x,x-b[q+2]),ez=Math.max(0,b[q+1]-z,z-b[q+3]);return ex*ex+ez*ez;};
+export const segDistance=(x:number,z:number,pts:readonly P[])=>{const ix=SEG_FAST&&pts.length>SEG_LEAF+1?segIndex(pts):null;if(!ix)return segPlain(x,z,pts);
+ const {s,b,r}=ix;let best=Infinity,sp=0;if(segStack.length<r.length)segStack=new Int32Array(r.length);const st=segStack;st[sp++]=0;
+ while(sp){const q=st[--sp]*4;let lim=best+SEG_EPS;if(boxD2(b,q,x,z)>lim*lim)continue;const L=r[q+2];
+  if(L<0){for(let i=r[q],i1=r[q+1];i<i1;i++){const k=i*5,ax=s[k],az=s[k+1],dx=s[k+2],dz=s[k+3],t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/s[k+4])),ex=x-ax-t*dx,ez=z-az-t*dz;lim=best+SEG_EPS;
+   if(ex*ex+ez*ez<=lim*lim)best=Math.min(best,Math.hypot(ex,ez));}continue;}
+  const R=r[q+3];if(boxD2(b,L*4,x,z)<=boxD2(b,R*4,x,z)){st[sp++]=R;st[sp++]=L;}else{st[sp++]=L;st[sp++]=R;}}
+ return best;};
+/** segDistance(x,z,pts)<lim, with a whole-line box early-out (exact: the box is never farther than the line). */
+const segNear=(x:number,z:number,pts:readonly P[],lim:number)=>{const ix=SEG_FAST&&pts.length>SEG_LEAF+1?segIx.get(pts):null;if(ix&&ix.len===pts.length){const m=lim+SEG_EPS;if(boxD2(ix.b,0,x,z)>m*m)return false;}return segDistance(x,z,pts)<lim;};
 /** Every park path as a polyline (the trails, then the bowl's ring): the world's ribbons and the map draw these same points. */
 export const parkPathLines=()=>[...PARK_TRAILS.map(trailPoints),...(S2W?[]:[ringPoints()])/* stadium-join: no old ring walk with lag_stadium2 */];
 /** Inside the bowl's footprint (+ margin)? */
@@ -217,7 +240,7 @@ let lines:P[][]|null=null,linesElev=false;
 export function onWalkPath(x:number,z:number,margin=0){
  if(onApron(x,z,margin))return true;
  const q=pondQ(x,z,POND_RIM+margin);if(q<1&&!inPond(x,z,-margin))return true;
- if(!lines||linesElev!==elevationOn()){lines=parkPathLines();linesElev=elevationOn();}for(const l of lines)if(segDistance(x,z,l)<TRAIL_WIDTH/2+margin)return true;return false;
+ if(!lines||linesElev!==elevationOn()){lines=parkPathLines();linesElev=elevationOn();}for(const l of lines)if(segNear(x,z,l,TRAIL_WIDTH/2+margin))return true;return false;
 }
 /** On any park paving (the plaza or a walk path)? */
 export function onParkPaving(x:number,z:number,margin=0){
