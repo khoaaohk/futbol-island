@@ -30,7 +30,7 @@ import PlayerMapDots from './PlayerMapDots';
 import type {FriendDot} from '@/lib/town/friendMarks';
 import {layoutMap,CLASSIC_MAP_NAMES,type MapLayout} from '@/lib/town/mapLayout';
 import {comicOn} from '@/lib/graphics/comicLook';
-import {STADIUM_NAME,STADIUM_NAME_CAPS} from '@/lib/stadium/brand';
+import {STADIUM_NAME,STADIUM_NAME_CAPS} from '@/lib/stadium/dripfc';
 import {ComicMapSea,ComicMapTown,ComicBadge,PLACE_ICONS,MapIcon,comicMapNames,COMIC_MAP} from './IslandMapComic';
 /** lag_stadium2 (stadium-land): the west coast moved ~90.5 m west. */
 const WEST_BEACH_LABEL_X=((globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land?-90.5:0)-312;
