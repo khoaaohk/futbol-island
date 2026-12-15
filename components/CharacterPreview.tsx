@@ -128,32 +128,32 @@ function buildStage(light=false):Stage|null{
   let renderer:T.WebGLRenderer;
   // y3 (Dec 15 2026, DARK `&lag_welcomeprep=7`): the welcome6 path (built + linked after frame 0, before the card opens) with the FULL
   // look (shadow pass + catcher, ink pass, blob mips, separate bean programs): the card is the default card, pixel for pixel.
-  const lv=light?lagLevel('welcomeprep'):null,full=lv==='7',look=!light||full;
+  const lv=light?lagLevel('welcomeprep'):null,full=lv==='7',fullLook=!light||full;
   try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch{return null;}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled=look;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=fullLook;renderer.shadowMap.type=T.PCFSoftShadowMap;
   const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');canvas.dataset.characterPreview='true';canvas.style.touchAction='pan-y';canvas.style.opacity='0';canvas.style.transition=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'opacity .24s ease-out';canvas.addEventListener('webglcontextlost',()=>{lost=true;if(kept===self)releaseKept();});
   let revealed=false,warmedKey='';
   const scene=new T.Scene();scene.background=new T.Color('#e8b98b');
   const camera=new T.PerspectiveCamera(32,1,.1,20);camera.position.set(2.2,1.85,4.7);camera.lookAt(0,.9,0);
-  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=look;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
+  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=fullLook;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
   createIslandLighting(scene,hemi,sun,renderer).update('sunset',0,true);
   const turntable=new T.Group();
   // `?look=comic` (lib/graphics/comicPreviewLook.ts): the island's banded shading, studio lights, the ink pass (this is the one hero
   // canvas) and a display stand; the backdrop becomes a CSS halftone stage behind a transparent scene. Null without the switch.
-  const comic=installComicPreviewLook(renderer,scene,{ink:look?'pass':'none',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
+  const comic=installComicPreviewLook(renderer,scene,{ink:fullLook?'pass':'none',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
   if(comic)scene.background=null;
   let rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
   // No coloured ground (user, Sep 26 2026): the bean stands on the plain background. An invisible shadow catcher keeps
   // the sun's soft shadows (feet and ball), and a small radial blob under the player gives a contact shadow.
   const groundGeometry=new T.CircleGeometry(2.1,48),groundMaterial=new T.ShadowMaterial({color:comic?PREVIEW_STAGE.shade:'#1d3b33',opacity:comic?.3:.22});// comic: the look's lavender shade
-  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;if(look)turntable.add(ground);if(comic)ground.scale.setScalar(STAND_R/2.1);// the shadow catcher ends with the stand's top
+  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;if(fullLook)turntable.add(ground);if(comic)ground.scale.setScalar(STAND_R/2.1);// the shadow catcher ends with the stand's top
   const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);const c=comic?'74,58,128':'29,59,51';r.addColorStop(0,`rgba(${c},.34)`);r.addColorStop(.55,`rgba(${c},.16)`);r.addColorStop(1,`rgba(${c},0)`);g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const blobMap=new T.CanvasTexture(blobCanvas),blobGeometry=new T.PlaneGeometry(1,1),blobMaterial=new T.MeshBasicMaterial({map:blobMap,transparent:true,depthWrite:false});
   const blob=new T.Mesh(blobGeometry,blobMaterial);blob.rotation.x=-Math.PI/2;blob.position.y=-.005;blob.scale.set(.95,.7,1);blob.renderOrder=-1;turntable.add(blob);
   // light: no mip chain for the soft blob; the stand's lit sides get a white map so they use the ball's program (same defines)
   let white:T.DataTexture|null=null;
-  if(!look){blobMap.generateMipmaps=false;blobMap.minFilter=T.LinearFilter;
+  if(!fullLook){blobMap.generateMipmaps=false;blobMap.minFilter=T.LinearFilter;
    if(comic?.plinth){white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.colorSpace=T.SRGBColorSpace;white.needsUpdate=true;const w=white;
     comic.plinth.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m&&(m as T.MeshStandardMaterial).isMeshStandardMaterial&&!m.map){m.map=w;m.needsUpdate=true;}});}}
   const ballMap=createMatchBallTexture(),ballGeometry=new T.SphereGeometry(.19,20,14),ballMaterial=new T.MeshStandardMaterial({map:ballMap,roughness:.8});
