@@ -10,6 +10,7 @@ import {globePanel} from '@/lib/town/stadium2/globe/globePanelState';
 import {fmtStat,statParts,globeTopCountries,type GlobeSnapshot} from '@/lib/town/stadium2/globe/globeData';
 import type {GlobeStatId} from '@/lib/town/stadium2/globe/placement';
 import styles from './GlobePanel.module.css';
+import hud from './StadiumHud.module.css';// week-W6: the stadium's phone HUD layout rules (lazy, with this chunk)
 
 const ROWS:readonly {id:GlobeStatId|'fish'|'goals';label:string;get:(s:GlobeSnapshot)=>number;say:string}[]=[
  {id:'players',label:'Player visits',get:s=>s.totals.players,say:'Each player counts once a day.'},
@@ -26,7 +27,7 @@ function when(iso:string){const t=Date.parse(iso);if(!Number.isFinite(t))return 
 export default function GlobeHud(){
  const open=useSyncExternalStore(globePanel.subscribe,globePanel.get,()=>null);
  return <>
-  <button type="button" className="store-enter-prompt" data-s2globe-go="" aria-label="See the World Globe numbers" hidden
+  <button type="button" className={`store-enter-prompt ${hud.go}`} data-s2globe-go="" aria-label="See the World Globe numbers" hidden
    onClick={e=>{const id=e.currentTarget.dataset.s2globeGo as GlobeStatId|undefined;if(id)globePanel.open(id);}}>See the numbers</button>
   {open&&<GlobePanel stat={open} onClose={()=>globePanel.close()}/>}
  </>;
