@@ -61,6 +61,11 @@ export const S2_SCREEN_LOGO_FOOT=6,S2_SCREEN_LOGO_ASPECT=113/62;
 /** round3-R2 (ROUND3-SPEC R2.2; E-05 / A-08 / R-15: the 8 bank backs read as black slabs on the roof line): the frame slab's BACK face in
  *  the wall colour (the lens side keeps its dark frame, the struts stay dark). One line back to '#53605f' = the old look. */
 const S2_BANK_BACK:string=S2C.wall;
+/** week-W3: the bank back's light border (m) and its inset panel's colour (the ink's soft tone: a dark panel framed in the wall colour) */
+export const S2_BANK_FRAME=.42,S2_BANK_PANEL:string=S2C.inkSoft;
+/** week-W3: the lamp banks' struts (foot on the rim -> head under the grid) as the last s2Parts() laid them (tests/stadium2-screens.cjs) */
+let BANK_STRUTS:{a:[number,number,number];b:[number,number,number]}[]=[];
+export function s2BankStruts(){return BANK_STRUTS;}
 export function s2ScreenBacks(){const P=s2Params(),C=P.centre,sc=S2_SCREEN,y=P.baseY+P.outer.top+Math.max(sc.lift+S2_SCREEN_FRAME_H/2,S2_SCREEN_LOGO_FOOT+S2_SCREEN_LOGO/S2_SCREEN_LOGO_ASPECT/2);
  return [1,-1].map(sg=>({x:C.x,y,z:C.z+sg*(sc.d+.25+.03),w:S2_SCREEN_LOGO,yaw:sg>0?0:Math.PI}));}
 /** the screen frame's height (stadiumWorld.ts: SCREEN.h + 1 = 13.15; its foot stands `lift` m over the rim on the legs) */
@@ -264,7 +269,12 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
     if(st.d0>=RS.slotEnd-1e-6)for(const [a,e] of [[a0,-1],[a1,1]] as const){const rt=upperRowTop(Math.floor(st.d0-D.upperFront+1e-6));sq(s,'inner',STEP_RISE,[[st.d0,a,rt],[st.d1,a,rt],[st.d1,a,hi],[st.d0,a,hi]],[0,e,0]);}}prev=st.h;}}
   if(RS)sq(s,T,SOFFIT_LIT,[[deckFrame(s).aisleBack,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a0,P.upper.soffit],[RS.slotEnd,RS.a1,P.upper.soffit],[deckFrame(s).aisleBack,RS.a1,P.upper.soffit]],[0,0,-1]);/* stadium-fix9 (owner F): the soffit under the rim stair's slot (the mid concourse saw up through its open underside) */
   /* stadium-shape: the rim's finish (no roof any more): a cream cap on the rear wall over the upper deck's back row */
-  for(const [a0,a1] of spans(-s.span,s.span,[...(RS?[[RS.a0,RS.a1] as [number,number]]:[]),...standAisles(s).upper]))box('outer',worldBox(s,D.outerStart-.15,D.outerStart+.35,a0,a1,P.outer.top,P.outer.top+P.outer.parapet),'#efe9dc');/* stadium-stands: + the upper aisles' stair heads *//* stadium-shape4: in 'outer' (never dropped with the tall mesh) *//* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
+  /* week-W3 (pays for the rooftop's planted strip): the inner parapet as its SEEN faces (sq quads, side-local): no bottom (it stands on
+     the rim deck) and no end where it meets the corner's parapet at the stand's end (+-span); the ends at the aisles / rim stair stay.
+     Same faces, colour and light as the box (-2 to -6 triangles a run) */
+  for(const [a0,a1] of spans(-s.span,s.span,[...(RS?[[RS.a0,RS.a1] as [number,number]]:[]),...standAisles(s).upper])){const d0=D.outerStart-.15,d1=D.outerStart+.35,h0=P.outer.top,h1=h0+P.outer.parapet,C='#efe9dc';
+   sq(s,'outer',C,[[d0,a0,h1],[d1,a0,h1],[d1,a1,h1],[d0,a1,h1]],[0,0,1]);sq(s,'outer',C,[[d0,a0,h0],[d0,a1,h0],[d0,a1,h1],[d0,a0,h1]],[-1,0,0]);sq(s,'outer',C,[[d1,a0,h0],[d1,a1,h0],[d1,a1,h1],[d1,a0,h1]],[1,0,0]);
+   if(a0>-s.span+1e-6)sq(s,'outer',C,[[d0,a0,h0],[d1,a0,h0],[d1,a0,h1],[d0,a0,h1]],[0,-1,0]);if(a1<s.span-1e-6)sq(s,'outer',C,[[d0,a1,h0],[d1,a1,h0],[d1,a1,h1],[d0,a1,h1]],[0,1,0]);}/* stadium-stands: + the upper aisles' stair heads *//* stadium-shape4: in 'outer' (never dropped with the tall mesh) *//* stadium-shape2: the rim walk's inner parapet (was a 0.3 m cap), open at the rim stair */
   /* POLISH2 P2 (the roof deck kind: an ink skirting always separates floor and wall): 0.2 m of ink at the foot of the inner parapet's
      rooftop face and of the outer parapet's inner face (2 cm proud), so the deck has an edge */
   for(const [a0,a1] of spans(-s.span,s.span,[...(RS?[[RS.a0,RS.a1] as [number,number]]:[]),...standAisles(s).upper]))sq(s,'outer','#244d49',[[D.outerStart+.37,a0,P.outer.top],[D.outerStart+.37,a1,P.outer.top],[D.outerStart+.37,a1,P.outer.top+.2],[D.outerStart+.37,a0,P.outer.top+.2]],[1,0,0]);
@@ -343,13 +353,26 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  // paint in 'outer': 0 draws.
  {const M=S2_ROOF_MAST,acc=new Map<string,number[]>();type V=[number,number,number];
   const slab=(c:string,o:V,ax:V[],h:number[],hide=0,back?:string)=>{/* night-n4: hide = the one face (along ax[2]) buried against the other slab: +1 front, -1 back; round3-R2: back = the colour of the face along -ax[2] (the bank's BACK, seen from the roof / plaza / town) */const get=(k:string)=>{const l=acc.get(k)??[];acc.set(k,l);return l;};const pt=(i:number,j:number,k:number):V=>[o[0]+ax[0][0]*h[0]*i+ax[1][0]*h[1]*j+ax[2][0]*h[2]*k,o[1]+ax[0][1]*h[0]*i+ax[1][1]*h[1]*j+ax[2][1]*h[2]*k,o[2]+ax[0][2]*h[0]*i+ax[1][2]*h[1]*j+ax[2][2]*h[2]*k];
-   for(let a=0;a<3;a++)for(const sg of [-1,1]){if(a===2&&sg===hide)continue;const e=get(back&&a===2&&sg===-1?back:c),b=(a+1)%3,c2=(a+2)%3,q:V[]=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const w=[0,0,0];w[a]=sg;w[b]=u;w[c2]=v;return pt(w[0],w[1],w[2]);});
+   for(let a=0;a<3;a++)for(const sg of [-1,1]){if(a===2&&sg===hide)continue;const isBack=!!back&&a===2&&sg===-1,b=(a+1)%3,c2=(a+2)%3;
+    /* week-W3 (WEEK-AUDIT-DEC14 fix 12, A-06: "their backs are blank grey slabs, the biggest objects seen from the roof walk and the
+       plaza"): the BACK is a framed panel: a light border S2_BANK_FRAME m wide round a dark inset panel (5 flat quads instead of 1:
+       +8 triangles a bank, paid by the struts' buried end caps below); vertex colour only */
+    const rects:[number,number,number,number,string][]=isBack?(()=>{const bu=S2_BANK_FRAME/h[b],bv=S2_BANK_FRAME/h[c2];
+     return [[-1,1,1-bv,1,back!],[-1,1,-1,-1+bv,back!],[-1,-1+bu,-1+bv,1-bv,back!],[1-bu,1,-1+bv,1-bv,back!],[-1+bu,1-bu,-1+bv,1-bv,S2_BANK_PANEL]] as [number,number,number,number,string][];})():[[-1,1,-1,1,c]];
+    for(const [u0,u1,v0,v1,col] of rects){const e=get(col),q:V[]=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>{const w=[0,0,0];w[a]=sg;w[b]=u;w[c2]=v;return pt(w[0],w[1],w[2]);});
     const n=ax[a].map(x=>x*sg),e1=q[1].map((x,i)=>x-q[0][i]),e2=q[2].map((x,i)=>x-q[0][i]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
-    for(const i of ord)e.push(...q[i]);}};
-  for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=m.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
+    for(const i of ord)e.push(...q[i]);}}};
+  /* week-W3 (pays for the framed backs): a strut = the beam mount.ts built (BoxGeometry(t, t, len) on lookAt(a, b, up y)) WITHOUT its two
+     end caps: the foot's stands on the rim deck, the head's is buried in the frame slab (-4 triangles a strut, 16 struts); same sides */
+  const strut=(a:V,b:V,t:number,e:number[])=>{const d=[a[0]-b[0],a[1]-b[1],a[2]-b[2]],l=Math.hypot(d[0],d[1],d[2])||1,z=d.map(v=>v/l);let x=[z[2],0,-z[0]];const xl=Math.hypot(x[0],x[2])||1;x=x.map(v=>v/xl);
+   const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],h=t/2,P=(o:V,i:number,j:number):V=>[o[0]+x[0]*h*i+y[0]*h*j,o[1]+x[1]*h*i+y[1]*h*j,o[2]+x[2]*h*i+y[2]*h*j];
+   for(const [i0,j0,i1,j1,nx,ny] of [[1,-1,1,1,1,0],[-1,1,-1,-1,-1,0],[1,1,-1,1,0,1],[-1,-1,1,-1,0,-1]] as const){const q:V[]=[P(a,i0,j0),P(a,i1,j1),P(b,i1,j1),P(b,i0,j0)],n=[x[0]*nx+y[0]*ny,x[1]*nx+y[1]*ny,x[2]*nx+y[2]*ny];
+    const e1=q[1].map((v,k)=>v-q[0][k]),e2=q[2].map((v,k)=>v-q[0][k]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+    for(const k of (cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2]))e.push(...q[k]);}};
+  BANK_STRUTS=[];for(const m of s2RoofMasts()){const f:V=[Math.sin(m.yaw),0,Math.cos(m.yaw)],r:V=[Math.cos(m.yaw),0,-Math.sin(m.yaw)],th=m.tilt,up:V=[f[0]*Math.sin(th),Math.cos(th),f[2]*Math.sin(th)],nn:V=[f[0]*Math.cos(th),-Math.sin(th),f[2]*Math.cos(th)];
    const H:V=[m.hx,m.hy,m.hz],at=(p:V,k:V,d:number):V=>[p[0]+k[0]*d,p[1]+k[1]*d,p[2]+k[2]*d];
    slab('#f7f3e3',H,[r,up,nn],[M.w/2,M.hh,.25],-1);slab('#53605f',at(H,nn,-.42),[r,up,nn],[M.w/2+.2,M.hh+.2,.17],1,S2_BANK_BACK);/* the lamp grid's cream face + its dark frame (the lenses are fieldLighting.ts's) */
-   for(const ft of m.feet){const top=at(at(at(H,r,(ft.x-m.x)*r[0]+(ft.z-m.z)*r[2]/* the foot's own side (west banks face the other way: their r runs north) */),up,-1.2),nn,-.55);parts.push({kind:'beam',group:'outer',far:false,a:[ft.x,m.y0,ft.z],b:top,t:.3,c:'#53605f'});}}
+   for(const ft of m.feet){const top=at(at(at(H,r,(ft.x-m.x)*r[0]+(ft.z-m.z)*r[2]/* the foot's own side (west banks face the other way: their r runs north) */),up,-1.2),nn,-.55);BANK_STRUTS.push({a:[ft.x,m.y0,ft.z],b:top});strut([ft.x,m.y0,ft.z],top,.3,acc.get('#53605f')??(acc.set('#53605f',[]),acc.get('#53605f')!));}}
   for(const [c,pos] of acc)parts.push({kind:'mesh',group:'outer',far:false,pos,c,id:'mast'});}
  // stadium-fix5 (REVIEW-DEC11 #8: "lower deck nearly empty, upper full"): the lower deck's own cards, on the seats the island's crowd
  // (stadiumCrowd.ts crowdSeats on the switched seat table) NEVER fills (its key >= CROWD_MAX_FILL .5): a card never stands in a fan. About

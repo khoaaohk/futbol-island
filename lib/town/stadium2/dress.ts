@@ -44,6 +44,128 @@ export const WEST_BOARD={a:6.55,h0:14.6,h1:17.6,proud:.5,panel:{a:6.2,h0:14.95,h
 /** The west board's sign quad in world terms (mount.ts: PlaneGeometry(w, h).rotateY(yaw).translate(x, y, z), merged with the fascia's). */
 export function s2WestBoardSign(){const P=s2Params(),s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD.sign,c=s2World(s,s.wall+B.proud,0,B.hc);return {x:c.x,y:c.y,z:c.z,w:B.w,h:B.h,yaw:outYaw(s)};}
 
+
+/* ---- week-W3 (WEEK-AUDIT-DEC14 fix 6 / T1, owner principle: everything teaches football): THE LAWS OF THE GAME WALK -------------------
+   The north, west and south facades (about 600 m of the same bay with nothing at eye level) carry one board per Law of the Game (IFAB's
+   17 Laws, in order) plus a title board where the walk starts (the north side's east end, coming round from the Main Entrance by Gate A):
+   north (east -> west) title + Laws 1-5, west (north -> south) Laws 6-11, south (west -> east) Laws 12-17. Each board sits on a BAY CENTRE
+   between two piers at a child's eye height (0.92-1.98 m), on the bays that carry the facade's MLS GO band marks above (north / south: every
+   other bay from the centre, +-4 / +-20 / +-35, mount.ts bandMarkAs) and every other bay on the west (+-12 / +-28 / +-44, the West Gate
+   in the middle): symmetric about each side's centre line. A board = a cream frame round a black face, the Law's NUMBER (yellow block
+   digits) and a PICTOGRAM, all flat vertex-coloured quads on the dress paint (+0 draws / materials / textures / programs); no atlas cell
+   was free (the label atlas's 8 rows are full: 6 names + 2 mark rows): the Law's NAME is ready as label quads (s2LawLabels) behind
+   S2_LAW_WORDS for when the atlas owner adds the rows (WEEK-W3.md). Over each board, under the ground glazing's sill, a slim WASHER
+   fitting whose underside glows warm at night (the night patch: no light); its pool on the walk is the land's glow-spot batch
+   (nightOutside.ts S2_PERIM_POOLS). Paid for by the facade's buried faces (piers: one box, not two; their tops in the coping). */
+/** The 17 Laws (IFAB Laws of the Game: number, official name) + the board's words (<= 5 words a 9-year-old can read) + its pictogram. */
+export const LAWS_OF_THE_GAME=[
+ {n:1,name:'The Field of Play',words:'THE FIELD OF PLAY',pic:'field'},
+ {n:2,name:'The Ball',words:'THE BALL',pic:'ball'},
+ {n:3,name:'The Players',words:'THE PLAYERS',pic:'players'},
+ {n:4,name:"The Players' Equipment",words:"THE PLAYERS' EQUIPMENT",pic:'kit'},
+ {n:5,name:'The Referee',words:'THE REFEREE',pic:'referee'},
+ {n:6,name:'The Other Match Officials',words:'THE OTHER MATCH OFFICIALS',pic:'flag'},
+ {n:7,name:'The Duration of the Match',words:'HOW LONG A MATCH LASTS',pic:'clock'},
+ {n:8,name:'The Start and Restart of Play',words:'START AND RESTART OF PLAY',pic:'kickoff'},
+ {n:9,name:'The Ball In and Out of Play',words:'IS THE BALL IN PLAY?',pic:'inout'},
+ {n:10,name:'Determining the Outcome of a Match',words:'HOW A MATCH IS WON',pic:'goal'},
+ {n:11,name:'Offside',words:'OFFSIDE',pic:'offside'},
+ {n:12,name:'Fouls and Misconduct',words:'FOULS AND MISCONDUCT',pic:'cards'},
+ {n:13,name:'Free Kicks',words:'FREE KICKS',pic:'wall'},
+ {n:14,name:'The Penalty Kick',words:'THE PENALTY KICK',pic:'penalty'},
+ {n:15,name:'The Throw-in',words:'THE THROW-IN',pic:'throw'},
+ {n:16,name:'The Goal Kick',words:'THE GOAL KICK',pic:'goalkick'},
+ {n:17,name:'The Corner Kick',words:'THE CORNER KICK',pic:'corner'},
+] as const;
+/** The title board (n 0): where the walk starts. */
+export const LAW_TITLE={n:0,name:'The Laws of the Game',words:'THE 17 LAWS OF THE GAME',pic:'book'} as const;
+/** The bays (side-local a, the walk's order on each side) and the board's shape (m; side-local a / h / proud from the wall line). */
+export const LAW_WALK={north:[35,20,4,-4,-20,-35],west:[-44,-28,-12,12,28,44],south:[-35,-20,-4,4,20,35]} as const;
+export const LAW_BOARD={w:2.6,h0:.92,h1:1.98,frame:.04,face:.06,inset:.07,ink:.08,over:.095,
+ /** the content band (number + pictogram): the whole face while the words are off; the upper part when they are on */
+ band:{full:[1.08,1.82] as const,words:[1.36,1.86] as const},digit:{w:.27,t:.07,gap:.07,u0:-1.08},pic:{u:.5,w:1.04},
+ /** the words strip (8 : 1 = the label atlas's cell) */words:{hc:1.18,w:2.08,h:.26},
+ /** the washer fitting under the sill (the sill's front face bottom is 2.05) */light:{w:1.7,h0:1.99,h1:2.05,proud:.14}} as const;
+/** The Law's name on the board as label quads: OFF until the label atlas has rows for them (WEEK-W3.md: the atlas owner's edit). */
+export const S2_LAW_WORDS=false;
+export const LAW_C={frame:'#f4efe2',face:'#161a19',digit:'#f2c230',cream:'#f4efe2',field:'#2e8048',green:'#5fbf4e',blue:'#3f8fd0',yellow:'#f2c230',red:'#d9483b',ink:'#161a19',light:'#fffbe8'} as const;// week-W3: move to palette.ts as law* roles
+/** night: the boards lit (own colour, the indoor wall level) and the washers' undersides (warm lit) */
+export const LAW_NIGHT={board:[S2N.indoor.wall,1000] as S2Mark,washer:[S2N.window.lit,S2N_WARM] as S2Mark} as const;
+export type LawBoard={n:number;name:string;words:string;pic:string;side:'north'|'west'|'south';a:number;x:number;y:number;z:number;yaw:number;nx:number;nz:number};
+/** Every board in walk order (title first), world centre of its face (at the board's mid height) and outward normal. */
+export function s2LawBoards():LawBoard[]{const P=s2Params(),out:LawBoard[]=[],list=[LAW_TITLE,...LAWS_OF_THE_GAME];let i=0;
+ for(const id of ['north','west','south'] as const){const s=P.sides.find(q=>q.id===id)!;for(const a of LAW_WALK[id]){const L=list[i++],c=s2World(s,s.wall+LAW_BOARD.face,a,(LAW_BOARD.h0+LAW_BOARD.h1)/2),o=s2World(s,s.wall+LAW_BOARD.face+1,a,0),m=s2World(s,s.wall+LAW_BOARD.face,a,0);
+  out.push({n:L.n,name:L.name,words:L.words,pic:L.pic,side:id,a,x:c.x,y:c.y,z:c.z,yaw:outYaw(s),nx:o.x-m.x,nz:o.z-m.z});}}
+ return out;}
+/** The Law's words as label quads (mount.ts buildLabels: the text = the atlas cell) */
+export function s2LawLabels():LabelPart[]{const B=LAW_BOARD.words;return s2LawBoards().map(b=>{const c=[b.x+b.nx*(LAW_BOARD.ink-LAW_BOARD.face),b.z+b.nz*(LAW_BOARD.ink-LAW_BOARD.face)];
+ return {kind:'label',text:b.n?'LAW '+b.n+'  '+b.words:b.words,x:c[0],y:s2Params().baseY+B.hc,z:c[1],w:B.w,h:B.h,yaw:b.yaw};});}
+/** Block digits (7 segments, the two upright pairs merged into one bar when both are lit): rects in the digit's box (0..1 x 0..1). */
+const SEG:Record<string,string>={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+function digitRects(ch:string,t:number,w:number,h:number):[number,number,number,number][]{const S=SEG[ch],r:[number,number,number,number][]=[],has=(k:string)=>S.includes(k),m=h/2;
+ if(has('a'))r.push([0,w,h-t,h]);if(has('g'))r.push([0,w,m-t/2,m+t/2]);if(has('d'))r.push([0,w,0,t]);
+ for(const [up,lo,u0] of [['f','e',0],['b','c',w-t]] as const){if(has(up)&&has(lo))r.push([u0,u0+t,0,h]);else if(has(up))r.push([u0,u0+t,m,h]);else if(has(lo))r.push([u0,u0+t,0,m]);}
+ return r;}
+/** A pictogram: flat shapes in metres round the picture's centre (u right as the viewer sees it, v up), each on a layer (0 = on the face, 1 = over a layer-0 shape). */
+type Shape={c:string;layer:0|1;tri:[number,number][]};
+function lawPic(pic:string,W:number,H:number):Shape[]{const out:Shape[]=[],C=LAW_C;
+ const R=(u0:number,u1:number,v0:number,v1:number,c:string,layer:0|1=0)=>out.push({c,layer,tri:[[u0,v0],[u1,v0],[u1,v1],[u0,v0],[u1,v1],[u0,v1]]});
+ const T3=(a:[number,number],b:[number,number],c2:[number,number],c:string,layer:0|1=0)=>out.push({c,layer,tri:[a,b,c2]});
+ const ngon=(u:number,v:number,r:number,n:number,c:string,layer:0|1=0,rot=0)=>{const p=Array.from({length:n},(_,k)=>[u+r*Math.cos(rot+k/n*Math.PI*2),v+r*Math.sin(rot+k/n*Math.PI*2)] as [number,number]);const tri:[number,number][]=[];for(let k=1;k+1<n;k++)tri.push(p[0],p[k],p[k+1]);out.push({c,layer,tri});};
+ const ring=(u:number,v:number,r:number,t:number,n:number,c:string,layer:0|1=0,k0=0,k1=n,rot=0)=>{const tri:[number,number][]=[];for(let k=k0;k<k1;k++){const a=rot+k/n*Math.PI*2,b=rot+(k+1)/n*Math.PI*2,P=(rr:number,x:number):[number,number]=>[u+rr*Math.cos(x),v+rr*Math.sin(x)];tri.push(P(r-t,a),P(r,a),P(r,b),P(r-t,a),P(r,b),P(r-t,b));}out.push({c,layer,tri});};
+ /* every shape adds an EVEN number of triangles (the coplanar sweep reads a mesh piece two triangles at a time: a pair must stay in one shape) */
+ const diamond=(u:number,v:number,ru:number,rv:number,c:string,layer:0|1=0)=>out.push({c,layer,tri:[[u,v-rv],[u+ru,v],[u,v+rv],[u,v-rv],[u,v+rv],[u-ru,v]]});void T3;
+ const fig=(u:number,v:number,s:number,c:string,layer:0|1=0)=>{R(u-.045*s,u+.045*s,v-.2*s,v+.07*s,c,layer);R(u-.035*s,u+.035*s,v+.1*s,v+.17*s,c,layer);};// body (+ legs) and head
+ const ball=(u:number,v:number,r:number,layer:0|1=0)=>{ngon(u,v,r,6,C.cream,layer,Math.PI/6);};
+ const goal=(u:number,v:number,w:number,h:number,c:string=C.cream)=>{const t=.035;R(u-w/2,u-w/2+t,v,v+h,c);R(u+w/2-t,u+w/2,v,v+h,c);R(u-w/2,u+w/2,v+h-t,v+h,c);};
+ const h=H/2,w=W/2;
+ switch(pic){
+  case 'field':R(-w+.02,w-.02,-h+.02,h-.02,C.field);R(-.012,.012,-h+.02,h-.02,C.cream,1);ring(0,0,.11,.024,6,C.cream,1,0,6,Math.PI/6);R(-w+.02,-w+.1,-.09,.09,C.cream,1);R(w-.1,w-.02,-.09,.09,C.cream,1);break;
+  case 'ball':ngon(0,0,h-.02,8,C.cream,0,Math.PI/8);ngon(0,0,.08,6,C.ink,1,Math.PI/2);break;
+  case 'players':for(const [u,c] of [[-.36,C.green],[-.12,C.green],[.12,C.blue],[.36,C.blue]] as const)fig(u,-.02,1.05,c);break;
+  case 'kit':R(-.38,-.06,-h+.02,.1,C.green);R(-.48,.04,.02,.14,C.green);R(.1,.3,-h+.02,-.1,C.cream);R(.3,.44,-h+.02,-.14,C.cream);R(.16,.26,-.06,.2,C.yellow);break;
+  case 'referee':fig(-.12,-.02,1.1,C.yellow);R(-.07,.13,.04,.1,C.yellow);R(.13,.21,.02,.09,C.cream);R(.22,.34,-.2,-.04,C.red);break;
+  case 'flag':R(-.3,-.27,-h+.02,h-.02,C.cream);R(-.27,.03,.03,h-.02,C.yellow);R(-.12,.03,.03,.12,C.red,1);fig(.26,-.02,1.05,C.yellow);break;
+  case 'clock':ngon(0,0,h-.02,8,C.cream,0,Math.PI/8);R(-.012,.012,0,.16,C.ink,1);R(-.012,.12,-.012,.012,C.ink,1);break;
+  case 'kickoff':R(-.012,.012,-h+.02,h-.02,C.cream);ring(0,0,h-.02,.03,8,C.cream,0,0,8,Math.PI/8);ball(0,0,.06);break;
+  case 'inout':R(-w+.04,-.04,-h+.02,h-.02,C.field);R(-.04,0,-h+.02,h-.02,C.cream);ball(.2,0,.12);diamond(.42,0,.05,.06,C.yellow);break;
+  case 'goal':goal(0,-h+.02,.62,.4);ball(.1,-.08,.1);break;
+  case 'offside':fig(-.36,-.02,1,C.green);fig(-.02,-.02,1,C.blue);for(const v of [-.2,-.04,.12])R(.07,.095,v,v+.1,C.yellow);fig(.28,-.02,1,C.green);break;
+  case 'cards':out.push({c:C.yellow,layer:0,tri:[[-.3,-.2],[-.06,-.16],[-.12,.2],[-.3,-.2],[-.12,.2],[-.36,.16]]});out.push({c:C.red,layer:0,tri:[[.06,-.16],[.3,-.2],[.36,.16],[.06,-.16],[.36,.16],[.12,.2]]});break;
+  case 'wall':for(const u of [-.3,-.18,-.06])fig(u,-.02,1.05,C.blue);ball(.3,-.16,.06);break;
+  case 'penalty':goal(0,-.08,.64,.3);fig(0,-.04,.75,C.yellow);R(-.03,.03,-h+.02,-h+.06,C.cream);ball(.24,-.17,.05);break;
+  case 'throw':R(-w+.04,-.3,-h+.02,h-.02,C.field);R(-.3,-.27,-h+.02,h-.02,C.cream);fig(.02,-.06,1,C.green);R(-.04,-.01,.06,.17,C.green);R(.05,.08,.06,.17,C.green);ball(.02,.19,.05);break;
+  case 'goalkick':goal(-.2,-.08,.36,.26);R(-.44,.2,-.12,-.09,C.cream);R(.17,.2,-.12,.22,C.cream);ball(-.02,-.2,.05);diamond(.09,-.2,.05,.06,C.yellow);break;
+  case 'corner':R(-.36,w-.06,-h+.02,-h+.05,C.cream);R(-.36,-.33,-h+.02,h-.02,C.cream);R(-.34,-.32,.02,h-.02,C.cream);R(-.32,-.15,.1,h-.02,C.yellow);ring(-.36,-h+.02,.16,.03,12,C.cream,0,0,3);ball(-.16,-.1,.05);break;
+  case 'book':T3([-.4,-.16],[-.02,-.2],[-.02,.2],C.cream);T3([-.4,-.16],[-.02,.2],[-.4,.24],C.cream);T3([.02,-.2],[.4,-.16],[.4,.24],C.cream);T3([.02,-.2],[.4,.24],[.02,.2],C.cream);
+   for(const v of [.1,0,-.1]){R(-.34,-.08,v,v+.025,C.ink,1);R(.08,.34,v,v+.025,C.ink,1);}break;}
+ return out;}
+/** The boards + washers as paint pieces (one mesh piece per colour and layer: few parts, 'outer' group). */
+export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<string,{c:string;night:S2Mark;pos:number[]}>();
+ const put=(key:string,c:string,night:S2Mark,tri:number[][])=>{let e=acc.get(key);if(!e){e={c,night,pos:[]};acc.set(key,e);}for(const v of tri)e.pos.push(...v);};
+ for(const b of s2LawBoards()){const s=P.sides.find(q=>q.id===b.side)!,o0=s2World(s,s.wall,b.a,0),o1=s2World(s,s.wall,b.a+1,0),out=[b.nx,b.nz];
+  /* the viewer's right (facing the wall from the walk) = out x up: (-nz, nx) in xz; as side-local a: its sign along the side's a axis */
+  const rs=Math.sign((-out[1])*(o1.x-o0.x)+out[0]*(o1.z-o0.z))||1;
+  const V=(u:number,hh:number,d:number)=>{const p=s2World(s,s.wall+d,b.a+rs*u,hh);return [p.x,P.baseY+hh,p.z];};
+  /* a face toward the walk: wound so its normal points out (front-facing from the walk) */
+  const quad=(u0:number,u1:number,h0:number,h1:number,d:number)=>{const q=[V(u0,h0,d),V(u1,h0,d),V(u1,h1,d),V(u0,h1,d)],e1=[q[1][0]-q[0][0],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
+   const nx=e1[1]*e2[1]-0,nz=-(e1[0]*e2[1]);/* (e1 x e2) for e1 horizontal: x = e1z*e2y, z = -e1x*e2y */const flip=nx*out[0]+nz*out[1]<0;return (flip?[0,2,1,0,3,2]:[0,1,2,0,2,3]).map(i=>q[i]);};
+  const flat=(tri:[number,number][],d:number)=>{/* triangles in (u, h): wound to face out */const outT:number[][]=[];for(let i=0;i+2<tri.length;i+=3){let t=[tri[i],tri[i+1],tri[i+2]];
+    const cr=(t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[1][1]-t[0][1])*(t[2][0]-t[0][0]);/* counter-clockwise in (u right, h up) = facing the viewer */if(cr<0)t=[t[0],t[2],t[1]];for(const [u,hh] of t)outT.push(V(u,hh,d));}return outT;};
+  const W2=B.w/2,BN=LAW_NIGHT.board;
+  put('frame',LAW_C.frame,BN,quad(-W2,W2,B.h0,B.h1,B.frame));put('face',LAW_C.face,BN,quad(-W2+B.inset,W2-B.inset,B.h0+B.inset,B.h1-B.inset,B.face));
+  const [v0,v1]=S2_LAW_WORDS?B.band.words:B.band.full,Hc=v1-v0,D=B.digit,str=b.n?String(b.n):'17';
+  /* the number: block digits, its box at the face's left, the digits right-aligned to a fixed column (1 and 17 line up from board to board) */
+  const dw=D.w*Hc/.6,dt=D.t*Hc/.6,dg=D.gap*Hc/.6,nw=str.length*dw+(str.length-1)*dg,u1=D.u0+2*dw+dg;
+  [...str].forEach((ch,k)=>{const ux=u1-nw+k*(dw+dg);for(const [a0,a1,y0,y1] of digitRects(ch,dt,dw,Hc))put('digit',LAW_C.digit,BN,flat([[ux+a0,v0+y0],[ux+a1,v0+y0],[ux+a1,v0+y1],[ux+a0,v0+y0],[ux+a1,v0+y1],[ux+a0,v0+y1]],B.ink));});
+  const pc=B.pic.u,pv=(v0+v1)/2;for(const sh of lawPic(b.pic,B.pic.w,Hc))put('pic'+sh.c+sh.layer,sh.c,BN,flat(sh.tri.map(([u,v])=>[pc+u,pv+v] as [number,number]),sh.layer?B.over:B.ink));
+  /* the washer: a slim fitting under the sill, its front (cream) and its lit underside */
+  const L=B.light;put('washer-front',LAW_C.cream,[0,0],quad(-L.w/2,L.w/2,L.h0,L.h1,L.proud));
+  {const q=[V(-L.w/2,L.h0,0),V(L.w/2,L.h0,0),V(L.w/2,L.h0,L.proud),V(-L.w/2,L.h0,L.proud)],e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]],ny=e1[2]*e2[0]-e1[0]*e2[2];
+   put('washer',LAW_C.light,LAW_NIGHT.washer,(ny>0?[0,2,1,0,3,2]:[0,1,2,0,2,3]).map(i=>q[i]));}}
+ const parts:Part[]=[];for(const e of acc.values())parts.push((e.night[0]>0?{kind:'mesh',group:'outer',far:false,c:e.c,pos:e.pos,id:'dress',night:e.night}:{kind:'mesh',group:'outer',far:false,c:e.c,pos:e.pos,id:'dress'}) as Part);
+ return parts;}
+
 export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],C=DRESS_C,R=DRESS_RHYTHM,top=P.outer.top,floor=P.concourse.top;
  const box=(group:Group,b:WBox,c:string,far=false)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)parts.push({kind:'box',group,far,box:b,c,id:'dress'});};
@@ -53,19 +175,20 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
     FIVE-sided box (its front, top, two ends and, off the ground, its underside): the face on the wall line was never seen and lay in the
     wall's own plane (the offline scan's 14 + 9 + 8 + 9 coplanar pairs a side). -2 triangles a box; the bottom is left out at the ground
     as mount.ts noBottom does for a box (S2_GROUND_EPS). Same vertex paint and flat normals as the box (mount.ts pieceGeometry). */
- const wallBox=(group:Group,s:S2Side,d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false)=>{if(d1-d0<=1e-3||a1-a0<=1e-3||h1-h0<=1e-3)return;
+ const wallBox=(group:Group,s:S2Side,d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false,noTop=false)=>{if(d1-d0<=1e-3||a1-a0<=1e-3||h1-h0<=1e-3)return;
   const W=(d:number,a:number,h:number)=>{const p=s2World(s,d,a,h);return [p.x,P.baseY+h,p.z];},o0=s2World(s,d0,a0,h0),o1=s2World(s,d0+1,a0,h0),o2=s2World(s,d0,a0+1,h0);
   const out=[o1.x-o0.x,0,o1.z-o0.z],al=[o2.x-o0.x,0,o2.z-o0.z],pos:number[]=[];
   const q=(v:number[][],n:readonly number[])=>{const e1=[v[1][0]-v[0][0],v[1][1]-v[0][1],v[1][2]-v[0][2]],e2=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]],nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
    for(const i of (nn[0]*n[0]+nn[1]*n[1]+nn[2]*n[2]<0?[0,2,1,0,3,2]:[0,1,2,0,2,3]))pos.push(...v[i]);};
   q([W(d1,a0,h0),W(d1,a1,h0),W(d1,a1,h1),W(d1,a0,h1)],out);// front
-  q([W(d0,a0,h1),W(d1,a0,h1),W(d1,a1,h1),W(d0,a1,h1)],[0,1,0]);// top
+  if(!noTop)q([W(d0,a0,h1),W(d1,a0,h1),W(d1,a1,h1),W(d0,a1,h1)],[0,1,0]);// top (week-W3: not where it is buried in the coping)
   if(h0>S2_GROUND_EPS)q([W(d0,a0,h0),W(d0,a1,h0),W(d1,a1,h0),W(d1,a0,h0)],[0,-1,0]);// underside (off the ground only)
   q([W(d0,a0,h0),W(d1,a0,h0),W(d1,a0,h1),W(d0,a0,h1)],[-al[0],0,-al[2]]);q([W(d0,a1,h0),W(d0,a1,h1),W(d1,a1,h1),W(d1,a1,h0)],al);// the two ends
   parts.push({kind:'mesh',group,far,c,pos,id:'dress'} as Part);};
- const face=(s:S2Side,p0:number,p1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false)=>{const T='outer' as Group;
-  if(h1<=floor+1e-6||h0>=floor-1e-6)wallBox(h1<=floor+1e-6?'outer':T,s,s.wall+p0,s.wall+p1,a0,a1,h0,h1,c,far);
-  else{wallBox('outer',s,s.wall+p0,s.wall+p1,a0,a1,h0,floor,c,far);wallBox(T,s,s.wall+p0,s.wall+p1,a0,a1,floor,h1,c,far);}};
+ /* week-W3 (pays for the Laws of the Game boards): the split at the concourse line made TWO boxes in the SAME group ('outer' both sides
+    since stadium-shape), with a buried top + underside between them and the front / ends drawn twice: one box now (-10 triangles a piece
+    that crosses the line; the same faces seen) */
+ const face=(s:S2Side,p0:number,p1:number,a0:number,a1:number,h0:number,h1:number,c:string,far=false,noTop=false)=>wallBox('outer',s,s.wall+p0,s.wall+p1,a0,a1,h0,h1,c,far,noTop);
  /* stadium-shape (the roofs' and stand ends' triangles pay for the corners): a glazing band 5 cm proud shows only its face: ONE quad
     (2 triangles) at the proud line instead of a 12-triangle box */
  const pane=(s:S2Side,p:number,a0:number,a1:number,h0:number,h1:number,c:string)=>{const g:Group=h1<=floor+1e-6?'outer':s.id as Group,q=[[a0,h0],[a1,h0],[a1,h1],[a0,h1]].map(([a,h])=>s2World(s,s.wall+p,a,h));
@@ -80,7 +203,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   // 2. PIERS on a regular rhythm, full height; on the entrance face they stop at the concourse where the sign / partner frames hang
   const piers=s2PierLine(s.span);/* sign-centre */
   for(const a of piers){if(inCut(a,cuts,1)||Math.abs(Math.abs(a)-s.span)<1e-6)continue;/* stadium-shape: none on the stand's ends (the corner's facade carries on) */const h0=inCut(a,storeCuts,.6)?P.store.sign.h1+.3:0,h1=east&&Math.abs(a)<signHalf+4.5?floor:top;
-   face(s,0,R.pierProud,a-R.pierW/2,a+R.pierW/2,h0,h1,C.pier);}
+   face(s,0,R.pierProud,a-R.pierW/2,a+R.pierW/2,h0,h1,C.pier,false,h1>=top-1e-6/* week-W3: a full-height pier's top is buried in the coping (.5 proud, from top - .1) */);}
   // 3. GLAZING BANDS between the piers (the island's window colour): ground floor (not on the store recesses / passages), the upper
   //    concourse (not on the entrance face: the partner frames), and the light gap under the roof on every face
   for(let k=0;k+1<piers.length;k++){const a0=piers[k]+R.pierW/2+.35,a1=piers[k+1]-R.pierW/2-.35,mid=(a0+a1)/2;
@@ -107,8 +230,19 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  //    stadium-shape: on the corner facet over the tunnel mouth (oriented boxes in the gate's frame); the name faces out only (the tunnel's
  //    inner mouth carries it too: corners.ts)
  for(const g of s2Gates()){if(g.passage)continue;const G=P.gate,h=g.width/2,PY=9,yaw=Math.atan2(-g.alongZ,g.alongX);
-  const ob=(a0:number,a1:number,d0:number,d1:number,y0:number,y1:number,c:string)=>{const am=(a0+a1)/2,dm=(d0+d1)/2;
-   parts.push({kind:'obox',group:'outer',far:false,x:g.x+g.alongX*am+g.outX*dm,z:g.z+g.alongZ*am+g.outZ*dm,yaw,w:a1-a0,d:d1-d0,y0:P.baseY+y0,y1:P.baseY+y1,c,id:'dress'});};
+  /* week-W3 (pays for the Laws boards): the pylons, their bands and plinths and the head beam as raw faces WITHOUT the two that are
+     never seen: the back (d0 <= 0: in the corner's wall) and, standing on the ground, the bottom (-4 triangles a piece, 24 + 4 pieces).
+     Same faces, positions and flat normals as the oriented box they were (mount.ts paints a mesh exactly as a box). */
+  const gl=Math.hypot(g.outX,g.outZ)||1,ml=Math.hypot(g.alongX,g.alongZ)||1,OX=g.outX/gl,OZ=g.outZ/gl,AX=g.alongX/ml,AZ=g.alongZ/ml;
+  const ob=(a0:number,a1:number,d0:number,d1:number,y0:number,y1:number,c:string)=>{const at=(a:number,d:number,y:number)=>[g.x+g.alongX*a+g.outX*d,P.baseY+y,g.z+g.alongZ*a+g.outZ*d];void yaw;
+   const pos:number[]=[],q=(v:number[][],n:readonly number[])=>{const e1=[v[1][0]-v[0][0],v[1][1]-v[0][1],v[1][2]-v[0][2]],e2=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]],nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+    for(const i of (nn[0]*n[0]+nn[1]*n[1]+nn[2]*n[2]<0?[0,2,1,0,3,2]:[0,1,2,0,2,3]))pos.push(...v[i]);};
+   q([at(a0,d1,y0),at(a1,d1,y0),at(a1,d1,y1),at(a0,d1,y1)],[OX,0,OZ]);// front
+   if(d0>1e-6)q([at(a0,d0,y0),at(a1,d0,y0),at(a1,d0,y1),at(a0,d0,y1)],[-OX,0,-OZ]);// back (only off the wall)
+   q([at(a0,d0,y1),at(a1,d0,y1),at(a1,d1,y1),at(a0,d1,y1)],[0,1,0]);// top
+   if(y0>S2_GROUND_EPS)q([at(a0,d0,y0),at(a1,d0,y0),at(a1,d1,y0),at(a0,d1,y0)],[0,-1,0]);// underside (off the ground only)
+   q([at(a0,d0,y0),at(a0,d1,y0),at(a0,d1,y1),at(a0,d0,y1)],[-AX,0,-AZ]);q([at(a1,d0,y0),at(a1,d1,y0),at(a1,d1,y1),at(a1,d0,y1)],[AX,0,AZ]);// the two ends
+   parts.push({kind:'mesh',group:'outer',far:false,c,pos,id:'dress'} as Part);};
   for(const sg of [-1,1]){const a=sg*(h+G.post/2+.3);
    ob(a-.68,a+.68,-.1,1.26,0,PY,C.pier);ob(a-.74,a+.74,-.16,1.32,PY-2.6,PY-2,P.sides[0].accent);ob(a-.78,a+.78,-.2,1.36,0,.7,C.plinth);}
   ob(-h-G.post-.68,h+G.post+.68,0,1.1,PY-1.5,PY+.03,C.frame);
@@ -175,6 +309,9 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  // 12. polish2-P3 THE PLAZA'S JOINT GRID (audit A5: "the paving lines are there but too pale to see"): one flat quad per joint run, in the
  //     darker joint tone, 12 mm over the apron (landscape.ts PLAZA_JOINT, s2PlazaJoints: the forecourt + the globe's square, off the walks)
  for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}
+ // 12b. week-W4 PLAZA WAYFINDING (W4's data, landscape.ts s2WayfindParts on branch week-w4): UNCOMMENT AFTER MERGING week-w4, and add
+ //     `s2WayfindParts` to the './landscape' import (line 8) + `import {groundLift} from '../elevation';` (565 tris of the shared land + dress cap)
+ // for(const w of s2WayfindParts(groundLift))parts.push({kind:'mesh',group:'outer',far:false,c:w.c,id:'dress',pos:w.pos});
  // 13. ROUND3-R3 THE 5-A-SIDE COURT (landscape.ts S2_COURT; audit #5 "the south half is an empty slab"): flat paint on the paving (the joint
  //     level, its lines 12 mm over it), two goals (3 bars each), two rows of step seats behind the west goal (their collider: landscapeBuild)
  if(S2_COURT_ON){const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
@@ -210,6 +347,8 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   const Q=B.panel,q=[[-Q.a,Q.h0],[Q.a,Q.h0],[Q.a,Q.h1],[-Q.a,Q.h1]].map(([a,hh])=>s2World(s,s.wall+Q.proud,a,hh)),o=s2World(s,s.wall+Q.proud+1,0,Q.h0),m=s2World(s,s.wall+Q.proud,0,Q.h0);
   const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z],n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*(o.x-m.x)+n[2]*(o.z-m.z)<0;
   parts.push({kind:'mesh',group:'outer',far:false,c:S2C_DRESS.signBlack/* round4-merge: the panel behind the sign black */,id:'dress',pos:(flip?[0,2,1,0,3,2]:[0,1,2,0,2,3]).flatMap(i=>[q[i].x,q[i].y,q[i].z])});}
+ // 16. week-W3 THE LAWS OF THE GAME WALK (s2LawParts) + the boards' words when the atlas has their rows (S2_LAW_WORDS)
+ parts.push(...s2LawParts());if(S2_LAW_WORDS)labels.push(...s2LawLabels());
  return {parts,labels};
 }
 

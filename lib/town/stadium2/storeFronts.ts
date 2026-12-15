@@ -94,7 +94,11 @@ type Rect={x:number;y:number;w:number;h:number};
 const storeCol=(i:number)=>i*512;
 const SIGN=(i:number):Rect=>({x:storeCol(i),y:40,w:512,h:128});
 const PARTNER=(i:number):Rect=>({x:storeCol(i),y:176,w:256,h:128});
-const CARD=(i:number,k:number):Rect=>({x:storeCol(i)+k*170,y:312,w:168,h:232});
+/* week-W3: a second card row (k 3, 4: the store's other items) at y 552 (free atlas rows: 552..784) */
+const CARD=(i:number,k:number):Rect=>({x:storeCol(i)+(k%3)*170,y:k<3?312:552,w:168,h:232});
+/** week-W3 (WEEK-AUDIT-DEC14 A-07: "the same item twice within five panes"): the shop window shows each of the store's items ONCE: its
+ *  window picks first, then the rest of its catalogue (5 items: one card each, no repeat; the ring's kiosks keep the window picks) */
+export function storeDisplay(s:{window:readonly string[];items:readonly {id:string}[]}):string[]{return [...s.window,...s.items.map(x=>x.id).filter(id=>!s.window.includes(id))].slice(0,5);}
 
 function paintAtlas(stores:readonly Store[]):{canvas:HTMLCanvasElement;swatch:Map<string,number>;jobs:(()=>void)[]}{
  const canvas=document.createElement('canvas');canvas.width=A;canvas.height=A;const g=canvas.getContext('2d')!;
@@ -112,7 +116,7 @@ function paintAtlas(stores:readonly Store[]):{canvas:HTMLCanvasElement;swatch:Ma
   g.fillStyle='#33474c';g.font=font(30);g.fillText(PARTNER_LABEL,p.x+p.w/2,p.y+p.h/2+2);
   // the window cards: each item on a cream card with its name
   }));
- stores.forEach((s,i)=>s.window.forEach((id,k)=>jobs.push(()=>{const it=s.items.find(x=>x.id===id)!,c=CARD(i,k);g.fillStyle='#fbf7ee';g.fillRect(c.x,c.y,c.w,c.h);
+ stores.forEach((s,i)=>storeDisplay(s).forEach((id,k)=>jobs.push(()=>{const it=s.items.find(x=>x.id===id)!,c=CARD(i,k);g.fillStyle='#fbf7ee';g.fillRect(c.x,c.y,c.w,c.h);
    const art=document.createElement('canvas');art.width=c.w-16;art.height=c.h-64;const ag=art.getContext('2d')!;
    if(it.kind==='jersey')drawJersey(ag,it.asset,art.width,art.height);
    else if(it.kind==='ball'){const sp=createBallSpinner(it.asset,Math.min(art.width,art.height)-12),b=document.createElement('canvas');b.width=b.height=sp.size;sp.draw(b.getContext('2d')!,.7);ag.drawImage(b,(art.width-sp.size)/2,(art.height-sp.size)/2);b.width=b.height=1;}
@@ -142,13 +146,13 @@ export function buildFront(/* exported for tests/stadium2-dress.cjs (coplanar sw
  box(wx0,wx1,0,sill,0,.8,INK);// the riser under the window
  box(wx0-.06,wx1+.06,sill,sill+.08,0,FRONT+.02,CREAM);// the sill (the display shelf)
  box(wx0+.02,wx1-.02,sill+.06,head,.025,.065,'#2b4a52');// the window field
- const len=s.window.length,n=Math.max(len,Math.round(ww/3.3/len)*len)/* the window's items, repeated to fill the width */,pitch=ww/n;
+ const show=storeDisplay(s),len=s.window.length,n=Math.min(show.length,Math.max(len,Math.round(ww/3.3)))/* week-W3: each item once (was the window's 3 repeated to fill the width) */,pitch=ww/n;
  for(const x of [wx0+.06,wx1-.06])box(x-.06,x+.06,sill+.08,head,FRONT-.12,FRONT,INK);// the frame's end posts
  box(wx0,wx1,head-.1,head,FRONT-.12,FRONT,INK);// the head
  for(let k=1;k<n;k++){const x=wx0+k*pitch;box(x-.05,x+.05,sill+.08,head-.1,FRONT-.1,FRONT,INK);}// the mullions, one between each pair of cards
  // 2. THE DISPLAY: a plinth per card on the sill, the item card standing on it behind the glazing line
  const cw=Math.min(1.5,pitch*.5),ch=cw*232/168;
- for(let k=0;k<n;k++){const x=wx0+(k+.5)*pitch;box(x-cw/2-.15,x+cw/2+.15,sill+.08,sill+.48,.1,.6,'#e8dfcc');quad(cw,ch,x,sill+.53+ch/2,.35,CARD(i,k%len));}
+ for(let k=0;k<n;k++){const x=wx0+(k+.5)*pitch;box(x-cw/2-.15,x+cw/2+.15,sill+.08,sill+.48,.1,.6,'#e8dfcc');quad(cw,ch,x,sill+.53+ch/2,.35,CARD(i,k));}
  // 3. THE DOOR (closed; the panel is the way in): an ink leaf with a glass light, cream jambs + head, a handle
  {const d=B.door,h=d.h;box(d.x-d.w/2,d.x+d.w/2,0,h,.02,.1,'#33474c');box(d.x-d.w/2+.3,d.x+d.w/2-.3,h*.45,h-.3,.1,.13,'#2b4a52');
   for(const sg of [-1,1])box(sg<0?d.x-d.w/2-.15:d.x+d.w/2,sg<0?d.x-d.w/2:d.x+d.w/2+.15,0,h,0,.3,CREAM);

@@ -339,7 +339,12 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
        those triangles to s2RoofLawnPositions() and mount.ts draws them as ONE mesh on the island's own ground-grass material INSTANCE
        (world-space mottle: the same scale, tone and day / sunset / night grade as the lawns below). The corner facets' A / B quads overlap
        their neighbours a little: one material, world-space shading = identical pixels there (nothing to fight). */
-    void lp;quad(ROOF_LAWN_KEY,[a0,a1,b1,b0],UP);/* the corner facets' A / B quads overlap their neighbours a little (two base outlines): one tone there */const T=top+H.h,inw:N3=[(a0.x+a1.x-b0.x-b1.x)/2,0,(a0.z+a1.z-b0.z-b1.z)/2];
+    quad(ROOF_LAWN_KEY,[a0,a1,b1,b0],UP);
+    /* week-W3 (WEEK-AUDIT-DEC14 fix 8, A-05: "one flat green"): a PLANTED STRIP along the hedge's foot, ROOF_BED.w m deep, 20 mm over the
+       lawn (W2's grass mesh), lavender in the garden's purple (one colour: the corner facets overlap their neighbours; +2 triangles a piece; paid in parts.ts: the
+       inner parapet's buried faces) */
+    {const wAB=Math.hypot(b0.x-a0.x,b0.z-a0.z)||1,t0=Math.max(0,1-ROOF_BED.w/wAB),[p0,p1]=lp(t0),[q0,q1]=lp(1),yb=y+ROOF_BED.y;
+     quad(ROOF_BED.c,[{...p0,y:yb},{...p1,y:yb},{...q1,y:yb},{...q0,y:yb}],UP);}/* the corner facets' A / B quads overlap their neighbours a little (two base outlines): one tone there */const T=top+H.h,inw:N3=[(a0.x+a1.x-b0.x-b1.x)/2,0,(a0.z+a1.z-b0.z-b1.z)/2];
     quad(ROOF_HEDGE,[at(Ln.B,p.e,p.s0,T),at(Ln.B,p.e,p.s1,T),at(Ln.C,p.e,p.s1,T),at(Ln.C,p.e,p.s0,T)],UP);
     quad(ROOF_HEDGE,[at(Ln.B,p.e,p.s0,top),at(Ln.B,p.e,p.s1,top),at(Ln.B,p.e,p.s1,T),at(Ln.B,p.e,p.s0,T)],inw);}
    const f=l.pieces[0],k=l.pieces[l.pieces.length-1];
@@ -375,5 +380,7 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
    const [au0,au1,av]=b.shape==='back4'?[-.4,-.05,0]:[.2,.55,0];rect(S2C.cream,L(au0),L(au1),Vv(av)-.012,Vv(av)+.012,.105);
    face(S2C.cream,[P0(L(au1),Vv(av)-.05,.105),P0(L(au1)+.08,Vv(av),.105),P0(L(au1),Vv(av)+.05,.105)],FW,true);}}
  const out:Part[]=[];for(const v of acc.values()){if(v.c===ROOF_LAWN_KEY){roofLawnPos=v.pos;continue;}/* ROUND4-Q7: the lawn is its own mesh */out.push({kind:'mesh',group:'outer',far:v.far,c:v.c,pos:v.pos,id:'rooftop'});}return out;}
+/** week-W3: the rooftop's planted strip along the hedges (m deep, lift over the lawn, the two flower colours: existing palette roles) */
+export const ROOF_BED={w:.55,y:.02,c:S2C.purple} as const;
 /** ROUND3 R1: the rooftop dress's triangles (budget pin: <= 884, the bowl <= 24,000). */
 export const s2RooftopTris=()=>s2RooftopParts().reduce((n,p)=>n+(p.kind==='mesh'?p.pos.length/9:0),0);

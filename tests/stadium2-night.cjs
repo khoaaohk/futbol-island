@@ -127,9 +127,9 @@ ok('R2 West Gate glazed screen: <= 44 triangles, the mesh <= ENTRANCE_CAP, two d
   for(const q of Q){const cs=q.p.map(loc),a0=Math.min(...cs.map(c=>c.a)),a1=Math.max(...cs.map(c=>c.a)),y0=Math.min(...cs.map(c=>c.y));
    assert.ok(!(a0<hi-1e-6&&a1>lo+1e-6&&y0<S.clear-1e-6),'a '+q.kind+' piece in the doorway '+a0.toFixed(2)+'..'+a1.toFixed(2)+' from y '+y0.toFixed(2));}}
  const out=Q.filter(q=>q.n[0]*F.ox+q.n[2]*F.oz>0).length,inn=Q.filter(q=>q.n[0]*F.ox+q.n[2]*F.oz<0).length;assert.equal(out,inn,'both faces');
- const glass=Q.filter(q=>q.role.every(r=>r==='glass'));assert.equal(glass.length,2);for(const q of glass){assert.equal(q.flag,E.GLOW_WARM_FLAG);assert.ok(Math.max(...q.g)===S2N.window.lit&&Math.min(...q.g)===S2N.window.litLow,'graded');}
+ const G0=E.WEST_OPEN?E.WEST_OPEN.glass:'glass'/* week-W3: the light glass role by day (fix 4); the centre panel is glazed too, unlit */,glass=Q.filter(q=>q.role.every(r=>r===G0)&&q.flag===E.GLOW_WARM_FLAG);assert.equal(glass.length,2);for(const q of glass){assert.equal(q.flag,E.GLOW_WARM_FLAG);assert.ok(Math.max(...q.g)===S2N.window.lit&&Math.min(...q.g)===S2N.window.litLow,'graded');}
  assert.ok(Q.some(q=>q.role.every(r=>r==='brand')&&q.glow===E.GLOW_NIGHT),'a lit frame');});
 ok('R2 bank backs: the 8 banks\' frame slabs show the wall colour on their back faces (+0 triangles), the lens side + struts stay dark',()=>{
  const m=PA.s2Parts({platform:true}).parts.filter(p=>p.id==='mast'&&p.kind==='mesh'),by=Object.fromEntries(m.map(p=>[p.c,p.pos.length/9]));
- assert.equal(by[PAL.S2C.wall],8*2,'one back face (2 triangles) a bank');assert.ok(by['#53605f']>=8*8,'the dark frame keeps its other faces');});
+ assert.equal(by[PAL.S2C.wall],8*8,'week-W3: the back framed: 4 border quads (wall colour) a bank');assert.equal(by[PA.S2_BANK_PANEL],8*2,'week-W3: one dark inset panel a bank');assert.ok(by['#53605f']>=8*8,'the dark frame keeps its other faces');});
 console.log('R2 extra checks passed');

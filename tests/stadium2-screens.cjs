@@ -95,7 +95,7 @@ ok('switch-off sources unchanged where it matters: the back face (BACK_FACE) and
  assert.ok(/if\(STADIUM2\)\{const twin=new T\.Mesh\(mesh\.geometry,m\)/.test(src('lib/town/stadiumScreen.ts')));
  assert.ok(/if\(STADIUM2\)\{const zn=S\.z-SCREEN\.z;(own\()?box\(/.test(src('lib/town/stadiumWorld.ts')));});
 ok('each bank\'s two struts rise from their own feet to their own side of the grid (no crossed legs: picture V4 Dec 12)',()=>{
- const beams=PT.s2Parts().parts.filter(q=>q.kind==='beam'&&q.group==='outer'&&q.c==='#53605f'&&Math.abs(q.a[1]-(B+P.outer.top))<1e-6);assert.equal(beams.length,16);
+ PT.s2Parts();const beams=PT.s2BankStruts().filter(q=>Math.abs(q.a[1]-(B+P.outer.top))<1e-6);/* week-W3: the struts are capless tubes in the mast mesh (parts.ts strut), their axes listed by s2BankStruts */assert.equal(beams.length,16);
  for(const m of L.s2RoofMasts()){const mine=beams.filter(q=>m.feet.some(f=>Math.hypot(q.a[0]-f.x,q.a[2]-f.z)<1e-6));assert.equal(mine.length,2,m.id);
   for(const q of mine){const r=[Math.cos(m.yaw),-Math.sin(m.yaw)],foot=(q.a[0]-m.x)*r[0]+(q.a[2]-m.z)*r[1],top=(q.b[0]-m.hx)*r[0]+(q.b[2]-m.hz)*r[1];assert.ok(Math.sign(foot)===Math.sign(top)&&Math.abs(foot-top)<.01,m.id+' strut straight up its side');}}});
 ok('round3-R2 screen backs: the MLS GO art (transparent ground: no box) on both backs, one texel <= 2.5 cm, foot >= 6 m over the rim, under the frame top, facing away; mount.ts calls it',()=>{
