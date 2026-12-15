@@ -22,7 +22,7 @@ const SQUARE={x:103,z:-20},ARRIVAL=Land.S2_ARRIVAL;
 // ---------------- O1 ----------------
 ok('O1 defer rule: far start (the square) deferred; near start, plaza arrival, inside, `from=`, Node / bake: today\'s path',()=>{
  assert.ok(M.s2WallDist(SQUARE.x,SQUARE.z)>M.S2_DEFER_FAR_M,'square '+M.s2WallDist(SQUARE.x,SQUARE.z).toFixed(0));
- assert.equal(M.s2DeferWanted(SQUARE,'',true),true);
+ assert.equal(M.s2DeferWanted(SQUARE,'',true),M.S2_DEFER,'night-B: S2_DEFER off = the load mounts the bowl (live path)');
  assert.equal(M.s2DeferWanted(SQUARE,'',false),false,'no browser (bake / Node) = sync');
  assert.equal(M.s2DeferWanted(SQUARE,'?from=stadium',true),false,'a from= return starts where it says');
  assert.equal(M.s2DeferWanted(ARRIVAL,'',true),false,'resume on the plaza (s2SpotGuard moves an inside spot here)');
