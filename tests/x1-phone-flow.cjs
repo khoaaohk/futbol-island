@@ -52,8 +52,8 @@ await ok('4 lastspot: the title hands its own set + cache test over (hook.rs); d
 const AREA=(()=>{const ts=require('typescript'),code=ts.transpileModule(read('lib/town/stadium2Area.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,m={exports:{}};
  const LS=(()=>{const c=ts.transpileModule(read('lib/town/lastSpot.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,n={exports:{}};new Function('exports','module','require',c)(n.exports,n,()=>{throw new Error('lastSpot keeps no imports');});return n.exports;})();
  new Function('exports','module','require',code)(m.exports,m,id=>{if(id==='./stadium2Gate')return {onStadiumView:()=>()=>{},stadiumPrepare:()=>{}};if(id==='./lastSpot')return LS;throw new Error('unmocked '+id);});m.exports.__LS=LS;return m.exports;})();/* this realm: its globalThis hook + timers */
-const ARR={x:-184,z:-95,yaw:-2.356};
-const setHook=(cached)=>{const urls=p=>[`/island/p/${Math.round(p.x/30)}_${Math.round(p.z/30)}.bin`,'/island/p/global.bin'];
+const ARR={x:-197.6,z:-38.2,yaw:Math.atan2(-7.4,-15.3)};/* y2-arrival: lib/town/stadium2Land.ts S2_ARRIVAL */
+const setHook=(cached)=>{const urls=p=>[`/island/p/${Math.round(p.x/10)}_${Math.round(p.z/10)}.bin`/* y2: 10 m fake tiles (the arrival is 9.6 m from the shop door) */,'/island/p/global.bin'];
  globalThis.__fiStartHook={rs:()=>[urls,async u=>cached(u)]};return urls;};
 const vmGlobal=()=>{};void vmGlobal;
 const wait=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setTimeout(r,60));};
@@ -68,7 +68,7 @@ await ok('4b resume guard: a verified spot is saved as is; an unverified one fal
   if(s.inBowl){assert.deepEqual(r,ARR,name+': inside the bowl -> the stadium arrival (mount.ts R12a), unchanged by the guard');continue;}assert.equal(r.x,g.x,name+': unknown + no arrival = the spot');await wait();
   r=G.s2ResumeGuard({...g,x:g.x+2},ARR,1100);assert.equal(r.x,g.x,name+': within 6 m of a verified spot = that spot (its set is cached)');
   // (b) nothing cached for the spot, arrival known good: the arrival
-  G._resetResume(true);setHook(u=>u.includes('global')||u===`/island/p/${Math.round(ARR.x/30)}_${Math.round(ARR.z/30)}.bin`);
+  G._resetResume(true);setHook(u=>u.includes('global')||u===`/island/p/${Math.round(ARR.x/10)}_${Math.round(ARR.z/10)}.bin`);
   await G.resumeSetCached(ARR).then(v=>assert.equal(v,true,'the arrival set is complete'));
   r=G.s2ResumeGuard(g,ARR,5000);await wait();r=G.s2ResumeGuard(g,ARR,9000);
   if(!s.inBowl)assert.deepEqual([r.x,r.z],[ARR.x,ARR.z],name+': its own set missing -> the stadium arrival (its set cached), not the square');

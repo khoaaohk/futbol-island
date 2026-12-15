@@ -33,7 +33,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   assert.deepEqual({...S.S2_ALLOWED},{x:-287.5,z:-53.5,w:195,d:233,r:40});
   assert.deepEqual({...S.S2_STADIUM},{x:-287.5,z:-53.5,bowlW:165,bowlL:205});
   assert.deepEqual({...S.S2_FORECOURT},{minX:-190,maxX:-130,minZ:-103.5,maxZ:-3.5});
-  assert.deepEqual({...S.S2_ARRIVAL},{x:-184,z:-95,yaw:Math.atan2(-1,-1)});/* round4-Q8: between the Club Shop and the globe (tests/stadium2-arrival.cjs) */assert.deepEqual({...S.S2_ARRIVAL_KEEP},{x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)});/* stadium-fix2: on the camera's view line to the Main Entrance *//* stadium-merge2: moved back along the axis (LAYOUT-CONTRACT changes list) */
+  assert.deepEqual({...S.S2_ARRIVAL},{x:-197.6,z:-38.2,yaw:Math.atan2(-7.4,-15.3)});/* y2-arrival (owner Dec 15: "move the arrival to the main entrance"; round4-Q8's (-184, -95) before): tests/stadium2-arrival.cjs */assert.deepEqual({...S.S2_ARRIVAL_KEEP},{x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)});/* stadium-fix2: on the camera's view line to the Main Entrance *//* stadium-merge2: moved back along the axis (LAYOUT-CONTRACT changes list) */
   assert.deepEqual({...S.S2_TERRACE},{x:-257.5,z:-56,w:259,d:238.5,r:45});
   assert.deepEqual(J(S.S2_COAST_WEST),[[-265,158],[-345,160],[-402,135],[-420,60],[-420,-110],[-412,-188],[-370,-225],[-290,-228]]);
   assert.deepEqual(J(S.S2_RAIL_WEST),[[-270,-206],[-335,-205],[-378,-192],[-400,-160],[-404,-110],[-403,-50],[-402,20],[-396,75],[-372,115],[-325,138],[-265,140]]);
