@@ -4,7 +4,7 @@ import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
 import {roomLookSig} from './roomStale';
 import {lagOn} from '@/lib/lagSwitches';import {fv3On} from '@/lib/graphics/firstVisit3';
 import {beacon} from '@/lib/loadBeacon';import {firstUse6Line} from './roomFirstUse6';import {lagLevel} from '@/lib/lagSwitches';
-const welcome6=()=>lagOn('welcomeprep')&&lagLevel('welcomeprep')==='6';
+const welcome6=()=>lagOn('welcomeprep')&&lagLevel('welcomeprep')!>'5';/* =6, y3 =7 */
 import {roomSliceStep,roomSliceBeacon,roomSliceWorst,roomSliceProgs} from './roomSlice';import {roomSliceFineOn,roomSliceFineLines,type RfResult} from './roomSliceFine';import {roomSliceBusy} from './roomSliceBusy';
 /**
  * Rooms R5: the Arcade ROOM as an in-page room module (lib/rooms/roomHost.ts). The SAME scene code as the /arcade page

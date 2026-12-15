@@ -126,31 +126,34 @@ function buildStage(light=false):Stage|null{
   const dropOldRig=()=>{if(!oldRig)return;oldRig.pack?.dispose();oldRig.rig.dispose();oldRig=null;};
   let self:Stage|null=null;
   let renderer:T.WebGLRenderer;
+  // y3 (Dec 15 2026, DARK `&lag_welcomeprep=7`): the welcome6 path (built + linked after frame 0, before the card opens) with the FULL
+  // look (shadow pass + catcher, ink pass, blob mips, separate bean programs): the card is the default card, pixel for pixel.
+  const lv=light?lagLevel('welcomeprep'):null,full=lv==='7',look=!light||full;
   try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch{return null;}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled=!light;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=look;renderer.shadowMap.type=T.PCFSoftShadowMap;
   const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');canvas.dataset.characterPreview='true';canvas.style.touchAction='pan-y';canvas.style.opacity='0';canvas.style.transition=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'opacity .24s ease-out';canvas.addEventListener('webglcontextlost',()=>{lost=true;if(kept===self)releaseKept();});
   let revealed=false,warmedKey='';
   const scene=new T.Scene();scene.background=new T.Color('#e8b98b');
   const camera=new T.PerspectiveCamera(32,1,.1,20);camera.position.set(2.2,1.85,4.7);camera.lookAt(0,.9,0);
-  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=!light;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
+  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=look;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
   createIslandLighting(scene,hemi,sun,renderer).update('sunset',0,true);
   const turntable=new T.Group();
   // `?look=comic` (lib/graphics/comicPreviewLook.ts): the island's banded shading, studio lights, the ink pass (this is the one hero
   // canvas) and a display stand; the backdrop becomes a CSS halftone stage behind a transparent scene. Null without the switch.
-  const comic=installComicPreviewLook(renderer,scene,{ink:light?'none':'pass',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
+  const comic=installComicPreviewLook(renderer,scene,{ink:look?'pass':'none',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
   if(comic)scene.background=null;
   let rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
   // No coloured ground (user, Sep 26 2026): the bean stands on the plain background. An invisible shadow catcher keeps
   // the sun's soft shadows (feet and ball), and a small radial blob under the player gives a contact shadow.
   const groundGeometry=new T.CircleGeometry(2.1,48),groundMaterial=new T.ShadowMaterial({color:comic?PREVIEW_STAGE.shade:'#1d3b33',opacity:comic?.3:.22});// comic: the look's lavender shade
-  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;if(!light)turntable.add(ground);if(comic)ground.scale.setScalar(STAND_R/2.1);// the shadow catcher ends with the stand's top
+  const ground=new T.Mesh(groundGeometry,groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;if(look)turntable.add(ground);if(comic)ground.scale.setScalar(STAND_R/2.1);// the shadow catcher ends with the stand's top
   const blobCanvas=document.createElement('canvas');blobCanvas.width=blobCanvas.height=64;{const g=blobCanvas.getContext('2d');if(g){const r=g.createRadialGradient(32,32,0,32,32,32);const c=comic?'74,58,128':'29,59,51';r.addColorStop(0,`rgba(${c},.34)`);r.addColorStop(.55,`rgba(${c},.16)`);r.addColorStop(1,`rgba(${c},0)`);g.fillStyle=r;g.fillRect(0,0,64,64);}}
   const blobMap=new T.CanvasTexture(blobCanvas),blobGeometry=new T.PlaneGeometry(1,1),blobMaterial=new T.MeshBasicMaterial({map:blobMap,transparent:true,depthWrite:false});
   const blob=new T.Mesh(blobGeometry,blobMaterial);blob.rotation.x=-Math.PI/2;blob.position.y=-.005;blob.scale.set(.95,.7,1);blob.renderOrder=-1;turntable.add(blob);
   // light: no mip chain for the soft blob; the stand's lit sides get a white map so they use the ball's program (same defines)
   let white:T.DataTexture|null=null;
-  if(light){blobMap.generateMipmaps=false;blobMap.minFilter=T.LinearFilter;
+  if(!look){blobMap.generateMipmaps=false;blobMap.minFilter=T.LinearFilter;
    if(comic?.plinth){white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.colorSpace=T.SRGBColorSpace;white.needsUpdate=true;const w=white;
     comic.plinth.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m&&(m as T.MeshStandardMaterial).isMeshStandardMaterial&&!m.map){m.map=w;m.needsUpdate=true;}});}}
   const ballMap=createMatchBallTexture(),ballGeometry=new T.SphereGeometry(.19,20,14),ballMaterial=new T.MeshStandardMaterial({map:ballMap,roughness:.8});
@@ -170,7 +173,7 @@ function buildStage(light=false):Stage|null{
   let needsFit=true,needsAppearance=true,needsMeasure=true,cameraSnap=true,framedStep=-9;
   let lightState:'idle'|'compiling'|'upload'|'ready'=light?'idle':'ready',lightAt=0,lightOpen=0,lightGen=0;
   // phone-prep (DARK `&lag_welcomeprep=5`, lib/graphics/beanMerged.ts by dynamic import): one bean program, one unlit program, visible parts only
-  const lv=light?lagLevel('welcomeprep'):null,w6=lv==='6',merged=light&&(lv==='5'||w6);let pre=false;/* welcome6: built + linked before the card opened (prelight6) */let mm:typeof import('@/lib/graphics/beanMerged')|null=null,mmFail=false,mmStand=false;
+  const w6=lv==='6'||full,merged=lv==='5'||lv==='6';let pre=false;/* welcome6: built + linked before the card opened (prelight6) */let mm:typeof import('@/lib/graphics/beanMerged')|null=null,mmFail=false,mmStand=false;
   if(merged)void import('@/lib/graphics/beanMerged').then(m=>{mm=m;},()=>{mmFail=true;});
   const bounds=new T.Box3(),center=new T.Vector3(),offset=new T.Vector3(2.2,.95,4.7).normalize(),corner=new T.Vector3(),size=new T.Vector3(),rigBox=new T.Box3();
   const right=new T.Vector3().crossVectors(camera.up,offset).normalize(),up=new T.Vector3().crossVectors(offset,right).normalize();
@@ -231,7 +234,14 @@ function buildStage(light=false):Stage|null{
   // while it polls (an appearance change mid-compile swaps the rig's materials; a stage disposed) has no program and the timer threw
   // `s.get(e).currentProgram.isReady` (a page error; the promise never settled, so the character waited for LIGHT_CAP_MS). The same
   // poll (renderer.compile, then COMPLETION_STATUS_KHR every 10 ms), where a material without a program is done and a disposed stage stops.
-  const lightCompile=()=>new Promise<void>(done=>{const mats=mm?mm.visibleCompile(renderer,scene,camera):renderer.compile(scene,camera) as Set<T.Material>,props=(renderer as unknown as {properties:{get:(m:T.Material)=>{currentProgram?:{isReady:()=>boolean}}}}).properties;
+  const fullCompile=()=>new Promise<void>(done=>{const progs=()=>(renderer.info as unknown as {programs?:{isReady:()=>boolean}[]}).programs??[],p0=progs().length;
+    const bv=ball.visible;ball.visible=true;try{if(comic)comic.warmCompile(scene,camera);else renderer.compile(scene,camera);
+     const {twins}=depthTwins(turntable);if(twins.length){const holder=new T.Scene(),rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),prev=renderer.getRenderTarget();
+      try{for(const t of twins){applyDepthState(t);holder.children=[t];renderer.setRenderTarget(rt);renderer.compile(holder,camera,scene);}}finally{holder.children=[];renderer.setRenderTarget(prev);rt.dispose();}}}
+    finally{ball.visible=bv;}
+    const left=progs().slice(p0);const check=()=>{if(disposed){done();return;}for(let i=left.length-1;i>=0;i--){let ok=true;try{ok=left[i].isReady();}catch{/* lost context: done */}if(ok)left.splice(i,1);}
+     if(!left.length)done();else setTimeout(check,10);};check();});
+  const lightCompile=()=>full?fullCompile():new Promise<void>(done=>{const mats=mm?mm.visibleCompile(renderer,scene,camera):renderer.compile(scene,camera) as Set<T.Material>,props=(renderer as unknown as {properties:{get:(m:T.Material)=>{currentProgram?:{isReady:()=>boolean}}}}).properties;
     const check=()=>{if(disposed){done();return;}
     for(const m of mats){let ok=true;try{const p=props.get(m).currentProgram;ok=!p||p.isReady();}catch{/* lost context: done */}if(ok)mats.delete(m);}
     if(!mats.size)done();else setTimeout(check,10);};check();});
@@ -250,7 +260,7 @@ function buildStage(light=false):Stage|null{
     const made=lightProgs()-p0,ms=Math.round(performance.now()-t0);
     if(!fresh){if(made)lightMark(`look p${made} ${ms}`);lightState=lightGen!==g?'idle':'ready';run(SETTLE_MS);return;}/* a newer look came in meanwhile: compile again */
     // first showing: upload the visible textures one per frame, then draw (the canvas fades in on its first real frame)
-    const ups=lightTextures();let n=0;lightState='upload';
+    const bv=ball.visible;if(full)ball.visible=true;const ups=lightTextures();ball.visible=bv;let n=0;lightState='upload';
     const up=()=>{if(disposed){lightState='ready';return;}const x=ups.shift();if(x){try{renderer.initTexture(x);n++;}catch{/* uploads at the draw */}requestAnimationFrame(up);return;}
      lightOpen=-1;lightState=lightGen!==g?'idle':'ready';lightMark(`ready ${Math.round(performance.now()-lightAt)} p${made} t${n} c${ms} m${(renderer.info.memory.textures)}${mm?' v5':''}${pre&&!element?' pre6':''}`);cameraSnap=true;if(pre&&!element){draw(0);return;}/* welcome6: one off-screen first draw, no loop until attached */resume();};
     requestAnimationFrame(up);

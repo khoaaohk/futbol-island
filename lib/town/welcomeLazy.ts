@@ -11,12 +11,12 @@ let load:Promise<WW|null>|null=null;
 /** True when any welcome warm switch is on (default: false; the welcomeWarm chunk is never fetched). */
 export function welcomeDark():boolean{return lagOn('welcomeprep')||lagOn('welcomewarm');}
 /* welcome6 (DARK =6): nothing of the welcome before frame 0: the chunk is fetched only once welcomeAfterFrame0 ran */
-const w6=():boolean=>lagOn('welcomeprep')&&lagLevel('welcomeprep')==='6';let f0Go:(()=>void)|null=null,v6:CharacterCustomization|null=null;const f0Seen=new Promise<void>(r=>{f0Go=r;});
+const w6=():boolean=>lagOn('welcomeprep')&&lagLevel('welcomeprep')!>'5';/* =6, y3 =7 */let f0Go:(()=>void)|null=null,v6:CharacterCustomization|null=null;const f0Seen=new Promise<void>(r=>{f0Go=r;});
 const ww=():Promise<WW|null>=>{if(!load)load=!welcomeDark()?Promise.resolve(null):w6()?f0Seen.then(()=>import('./welcomeWarm')).then(m=>m,()=>null):import('./welcomeWarm').then(m=>m,()=>null);return load;};
 if(typeof window!=='undefined'&&welcomeDark()&&!w6())void ww();
 /** Same as welcomeWarm.welcomePaced / welcomeLight (kept here so Town reads them without the chunk). */
 export function welcomePaced():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='3';}
-export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return v==='4'||v==='5'||v==='6';/* phone-prep: =5 = =4 + the merged preview; welcome6: =6 */}
+export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return !!v&&v>'3';/* phone-prep: =5 = =4 + the merged preview; welcome6: =6; y3: =7 (=6 with the full look) */}
 export function startWelcomeWarm(value:CharacterCustomization):void{if(w6()){v6=value;return;}if(welcomeDark())void ww().then(m=>m?.startWelcomeWarm(value));}
 export function welcomeAfterFrame0(islandBusy:()=>boolean):void{if(w6()){f0Go?.();const v=v6;void ww().then(m=>{m?.welcomeAfterFrame0(islandBusy);if(v)m?.arm6(v);});return;}if(welcomeDark())void ww().then(m=>m?.welcomeAfterFrame0(islandBusy));}
 function bridge(open:()=>void,run:(m:WW)=>()=>void):()=>void{
