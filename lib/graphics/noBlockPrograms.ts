@@ -70,7 +70,11 @@ export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void
   *  programs within `budgetMs`; returns how many are not first-used yet. */
  settle:(progs:readonly object[],polls:number,touches:number,budgetMs:number)=>number};
 
-const PENDING={nbPending:true};
+/* X3-load N7 (Dec 15 2026): the skip sentinel is ONE pre-made Error (identity checks only, as before). Chrome with an inspector attached
+   (every automated profile: the audits' "1.1-1.3 s program gate") captures a detailed stack trace for each throw of a NON-Error value
+   (~100-200 us at the game's stack depth: 2.3-6.7k skips over load + 10 s = 0.5-1.3 s); an Error carries its own stack, so the throw is
+   plain again: gate self time 0.9-1.1 s -> 0 in m2e (x3/m2*.json). WebKit / JSC: 1.7 us a throw either way (m5). NB_ERROR_SENTINEL=false = the old object. */
+const NB_ERROR_SENTINEL=true,PENDING:object=NB_ERROR_SENTINEL?Error('nb'):{nbPending:true};
 /** coldfreeze `&lag_essready=1|2` (2 = round 2, COLD-FREEZE-DEC4.md "ROUND 2"): 0 off, 1 = round 1, 2 = v2 (named list, early start,
  *  decor demoted to the non-blocking path). Parsed here (the lowest module) so noblock, the load warm and the room warm share it. */
 export function essMode(q?:string):0|1|2{
