@@ -76,7 +76,7 @@ export function s2NameBoardParts():Part[]{const B=WEST_BOARD,out:Part[]=[];
   const Q=B.panel;out.push({kind:'mesh',group:'outer',far:false,c:S2C_DRESS.signBlack/* round4-merge */,id:'dress',pos:quad([w(Q.proud,-Q.a,Q.h0),w(Q.proud,Q.a,Q.h0),w(Q.proud,Q.a,Q.h1),w(Q.proud,-Q.a,Q.h1)],N)} as Part);}
  return out;}import {buildEntrances__steps,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
-import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
+import {mountConcourse,mountConcourse__steps,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,s2ResumeGuard,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S,S2_SHUTTLE_ON} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
@@ -608,18 +608,18 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  const heavy=function*():Generator<void,void,unknown>{
   const m=yield* mountStadium2__steps({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
   const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);yield;
-  cc=mountConcourse({town,paint,labels:m.labels,withBand});yield;
+  cc=yield* mountConcourse__steps({town,paint,labels:m.labels,withBand});yield;/* w2b: sliced (concourse.ts) */
  /* round3-merge (a, R2): the centre logo's picture on the pre-built path + both screen backs' MLS GO art (pitchLogo.ts: one mesh, +0 draws).
     Its program (Lambert + map + emissive map, blended) is the image path's own; the pre-built path had none: compiled here in the paced
     prepare (before the bowl is first seen), not on first sight. */
  let logo:T.Mesh|null=null;for(const r of [town,...(town.parent?[town.parent]:[])])if(!logo)r.traverse(o=>{if(!logo&&o.name==='stadium-pitch-logo'&&(o as T.Mesh).isMesh)logo=o as T.Mesh;});
- beacon('s2:logo '+(logo?s2PitchLogoAndBacks(T,(logo as T.Mesh).parent??town):'none'));let logoWarm=false,ccDone=false,logoWait=0;
+ yield;/* w2b: the scene walk and the logo's art in two slices */beacon('s2:logo '+(logo?s2PitchLogoAndBacks(T,(logo as T.Mesh).parent??town):'none'));let logoWarm=false,ccDone=false,logoWait=0;
  ccPrep=(R,C,S)=>{const lm=logo as T.Mesh|null,mt=lm?.material as T.MeshLambertMaterial|undefined;if(!logoWarm&&lm&&mt?.map&&lm.visible){logoWarm=true;try{R.initTexture(mt.map);R.compile(lm,C,S);}catch{/* only a missed warm */}}if(!ccDone)ccDone=cc!.prep(R,C,S);return ccDone&&(logoWarm||!lm||++logoWait>600/* no picture: stop asking */);};/* stadium-fix7: the paced prepare uploads its atlas before the ring is first seen *//* stadium-concourse: drawn only while the camera is in the ground ring */
   yield;
  /* stadium-shape2 (night pictures: the pitch read dark from the air): the turf's own material (stadiumWorld.ts, the night fill patch) also
     takes its colour x the night factor x S2_TURF_NIGHT as its emissive (a uniform: same program); set only when the factor changes */
  const turfs:T.MeshStandardMaterial[]=[];for(const root of [town,...(town.parent?[town.parent]:[])])root.traverse(o=>{const k=o as T.Mesh,mt=k.material as T.MeshStandardMaterial;
-  if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});
+  if(k.isMesh&&mt&&!Array.isArray(mt)&&mt.isMeshStandardMaterial&&!turfs.includes(mt)&&/\|stadium-night-0\.200-/.test(mt.customProgramCacheKey()))turfs.push(mt);});yield;/* w2b */
  /* N1 night: the pitch's light is the S2 branch of stadiumNight.ts (turfMid in the middle -> turfEdge at the touchline, in the turf's
     own fill patch, S2_PITCH_ON): a turf whose program carries it takes no flat emissive (it would wash the falloff out); one that
     does not (no branch) keeps the flat share at turfMid. The labels (gate names, fascia marks, pitch boards) and the concourse signs
@@ -629,13 +629,18 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(S2_PITCH_ON?0:v*S2_TURF_NIGHT);
   if(labelMat)labelMat.emissiveIntensity=S2N.label*v;cc?.night(v);};
   real=m;m.onView(v=>{for(const f of fns)f(v);});f1Restore?.();/* the west region's show / hide state applied to the new meshes at once */
-  if(deferredNow&&!why)why=drv.why();beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices+' '+Math.round(st().longest)+'ms':''));/* w2b: why = idle | cover | map | ask | approach | near | dispose */};
+  if(deferredNow&&!why)why=drv.why();const mb=()=>beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices+' '+Math.round(st().longest)+'ms':''));
+  if(deferredNow)setTimeout(mb,0);else mb();/* w2b: deferred = after this (last) slice ends, so its count and longest slice include it *//* w2b: why = idle | cover | map | ask | approach | near | dispose */};
  const deferred=s2DeferWanted(startPointNow(),typeof location!=='undefined'?location.search:'',typeof window!=='undefined'&&typeof setTimeout==='function');
  const run=s2Slicer(heavy()),st=run.stats,drv=s2SliceDriver(run,S2_BROWSER_CLOCK);/* w2b: the slice driver (frame + timer; S2_COVER_SLICE_MS doc) */
  const finish=(w:string)=>{if(run.done)return;why=w;run.finish();};
  /* O5: the concourse (its sign atlas + meshes) let go far away and made again on the way back (a task after the frame); its warm re-armed */
- const ccK=s2Keeper(()=>!!cc,()=>{if(!real)return;cc=mountConcourse({town,paint,labels:real.labels,withBand});let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;},
-  ()=>{const c=cc!;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}),ccKeep=(d:number)=>ccK(d,f=>{setTimeout(f,0);});
+ /* w2b: the make on the way back is sliced too (it was one ~20 ms Node / ~50 ms phone task at 230 m): mountConcourse__steps, S2_SLICE_MS a
+    frame in a task after it; its meshes join the town in its last step; a drop while it runs abandons it (nothing was added) */
+ let ccMake:ReturnType<typeof s2Slicer>|null=null;
+ const ccK=s2Keeper(()=>!!cc||!!ccMake,()=>{if(!real)return;const lab=real.labels;const mk:ReturnType<typeof s2Slicer>=s2Slicer((function*(){const c=yield* mountConcourse__steps({town,paint,labels:lab,withBand});
+   if(ccMake!==mk){c.dispose();return;}ccMake=null;cc=c;let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;})());ccMake=mk;},
+  ()=>{if(ccMake){ccMake=null;return;}const c=cc!;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}),ccKeep=(d:number)=>ccK(d,f=>{setTimeout(f,0);});
  deferredNow=deferred;if(!deferred)run.finish();else beacon('s2:defer '+Math.round(s2WallDist(startPointNow().x,startPointNow().z)));
  /* the handle the rest of the game holds (town.userData.stadium2, the hub, f1Setup's view): the real mount once it exists */
  const h:Stadium2Mount={get meshes(){return real?real.meshes:[];},get labels(){return real?real.labels:null;},get fascia(){return real?real.fascia:null;},get colliders(){return real?real.colliders:s2Colliders();},
@@ -646,7 +651,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   dispose(){finish('dispose');real?.dispose();}};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);
   if(!real&&!run.done&&drv.frame(Math.min(s2WallDist(px,pz),s2WallDist(cx,cz))))finish('near');/* in this frame, before it is drawn (w2b: normally nothing is left) */
-  if(real){real.update(px,py,pz,cx,cy,cz);if(S2_RELEASE)ccKeep(s2WallDist(px,pz));cc?.update(cx,cy,cz);nightStep();}s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
+  if(real){real.update(px,py,pz,cx,cy,cz);if(S2_RELEASE)ccKeep(s2WallDist(px,pz));if(ccMake)setTimeout(()=>{ccMake?.slice();},0);/* w2b */cc?.update(cx,cy,cz);nightStep();}s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=h.view;town.userData.stadium2=h;{const k=s2Hooks(h);setStadium2Mounted(k);setStadiumPrepare(v=>k.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */
  if(S2_SHUTTLE_ON/* ROUND4-Q10: off = no bus service: its chunk is never fetched, nothing ticks */&&typeof window!=='undefined')void import('./shuttleRide').then(r=>{r.installShuttle({town,paint,view:h.view});},()=>{/* no tram */});

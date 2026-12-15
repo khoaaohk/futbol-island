@@ -70,9 +70,13 @@ ok('T1 every builder\'s __steps generator = its synchronous function (JSON of th
  const pairs=[['s2Parts',()=>P.s2Parts({platform:false}),()=>drain(P.s2Parts__steps({platform:false}))],['s2Parts platform',()=>P.s2Parts({platform:true}),()=>drain(P.s2Parts__steps({platform:true}))],
   ['s2LowerCards',P.s2LowerCards,()=>drain(P.s2LowerCards__steps())],['s2CornerParts',C.s2CornerParts,()=>drain(C.s2CornerParts__steps())],['s2StandsParts',St.s2StandsParts,()=>drain(St.s2StandsParts__steps())],
   ['s2RooftopParts',St.s2RooftopParts,()=>drain(St.s2RooftopParts__steps())],['s2StandCards',St.s2StandCards,()=>drain(St.s2StandCards__steps())],['s2RoofGarden',St.s2RoofGarden,()=>drain(St.s2RoofGarden__steps())],
-  ['s2Dress',D.s2Dress,()=>drain(D.s2Dress__steps())],['entranceQuads',E.entranceQuads,()=>drain(E.entranceQuads__steps())]];
+  ['s2Dress',D.s2Dress,()=>drain(D.s2Dress__steps())],['entranceQuads',E.entranceQuads,()=>drain(E.entranceQuads__steps())],
+  ['concourseArrays',L(path.join(base,S+'concourse.ts')).concourseArrays,()=>drain(L(path.join(base,S+'concourse.ts')).concourseArrays__steps())]];
  for(const [n,a,b] of pairs)assert.equal(j(b()),j(a()),n);
- const e1=E.buildEntrances(T,new T.MeshStandardMaterial()),e2=drain(E.buildEntrances__steps(T,new T.MeshStandardMaterial()));assert.deepEqual(meshSig(e2),meshSig(e1),'buildEntrances');});
+ const e1=E.buildEntrances(T,new T.MeshStandardMaterial()),e2=drain(E.buildEntrances__steps(T,new T.MeshStandardMaterial()));assert.deepEqual(meshSig(e2),meshSig(e1),'buildEntrances');
+ const CC=L(path.join(base,S+'concourse.ts')),mc=g=>{const town=new T.Group();const c=g(town);return town.children.map(meshSig).concat([JSON.stringify(c.meshes.map(x=>x.name))]);};
+ assert.deepEqual(mc(town=>drain(CC.mountConcourse__steps({town,paint:new T.MeshStandardMaterial(),labels:null,withBand:f=>f(null)}))),mc(town=>CC.mountConcourse({town,paint:new T.MeshStandardMaterial(),labels:null,withBand:f=>f(null)})),'mountConcourse');
+ {const town=new T.Group(),g=CC.mountConcourse__steps({town,paint:new T.MeshStandardMaterial(),labels:null,withBand:f=>f(null)});let n=0;for(;;){const r=g.next();if(r.done)break;assert.equal(town.children.length,0,'nothing joins the town before the last step');n++;}assert.ok(n>5,'concourse steps '+n);}});
 
 ok('T2 per-step costs: the largest indivisible step (Node x '+PHONE+' = the iPhone profile estimate) <= 20 ms; total; step count',()=>{
  const sorted=PH.map((c,i)=>[c,i]).sort((a,b)=>b[0]-a[0]);
@@ -133,6 +137,31 @@ ok('T3 approach: a jetpack flight from the square (0 -> 34 m/s at 5 m/s2, from r
  // "by 150 m at flight speed there are several seconds": the square is 308 m from the wall; the jetpack needs (34/5)/2*... to cover 158 m
  let x=0,v=0,t=0;while(x<308-M0.S2_MOUNT_NOW_M){v=Math.min(34,v+5*.01);x+=v*.01;t+=.01;}console.log('     the jetpack needs '+t.toFixed(1)+' s from the square to 150 m');assert.ok(t>5);});
 
+// ---------- T5 end to end: s2World deferred (S2_DEFER patched on in THIS test's copy only), fake clock / timers / page ----------
+/** a module set where mount.ts sees fake browser globals and S2_DEFER=true, lastSpot's start point = the square */
+function worldRun(defer,clock,timers,vis){const cache=new Map();const fakeWin={};const doc={visibilityState:'visible',_ls:[],addEventListener(t,f){this._ls.push(f);},removeEventListener(t,f){this._ls=this._ls.filter(x=>x!==f);},createElement(){return {getContext(){return null;}};}};
+ vis.doc=doc;let id=0;
+ const glob={window:fakeWin,location:{search:''},document:doc,performance:{now:()=>{const r=performance.now();if(clock.r!==undefined)clock.t+=(r-clock.r)*PHONE;clock.r=r;return clock.t;}},/* the fake clock runs at the phone estimate while code runs */setTimeout:(fn,ms)=>{const h={id:++id,at:clock.t+(ms||0),fn};timers.push(h);return h;},clearTimeout:h=>{const i=timers.indexOf(h);if(i>=0)timers.splice(i,1);}};
+ const load=file=>{for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+  if(/lib\/town\/lastSpot\.ts$/.test(file)){m.exports={setLastSpotGuard(){},startPointNow:()=>({x:103,z:-20})};return m.exports;}
+  let src=fs.readFileSync(file,'utf8');const isMount=/stadium2\/mount\.ts$/.test(file);if(isMount&&defer)src=src.replace('export const S2_DEFER=false;','export const S2_DEFER=true;');
+  const out=ts.transpileModule(src,{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  vm.runInNewContext(out,{...box,...(isMount?glob:{}),module:m,exports:m.exports,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;};
+ const M=load(path.join(base,S+'mount.ts'));{const r=clock.r;clock.r=undefined;load(path.join(base,S+'dress.ts')).s2Dress();clock.t=0;clock.r=r;}/* the land's memos (Node-only cost: the browser's land built them) */const scene=new T.Scene(),town=new T.Group();town.name='town';scene.add(town);const paint=new T.MeshStandardMaterial(),beacons=[],roofs={roofs:[],update(){}},obstacles=[];
+ M.s2World(town,new Map([['p',paint]]),[],[],null,roofs,obstacles,b=>beacons.push(b),{baked:true});return {M,town,roofs,beacons,obstacles};}
+ok('T5 end to end: the deferred s2World (square start) builds the whole bowl from the frame + timer driver; the town then equals the synchronous s2World\'s, child for child; beacons',()=>{
+ const sync=(()=>{const c={t:0},tm=[];return worldRun(false,c,tm,{});})();
+ const clock={t:0},timers=[],vis={},w=worldRun(true,clock,timers,vis);assert.ok(w.beacons.includes('s2:defer 308'),'deferred at build: '+w.beacons.join(' | '));
+ const before=w.town.children.length;assert.ok(sync.town.children.length>before,'sync built at once: '+sync.town.children.length+' vs '+before);
+ // 30 fps frames standing at the square; timers run between frames in time order
+ let frames=0;const px=103,pz=-20;while(clock.t<20000&&!w.beacons.some(b=>b.startsWith('s2:mounted'))){const next=clock.t+33;
+  for(;;){const due=timers.filter(h=>h.at<=next).sort((a,b)=>a.at-b.at)[0];if(!due)break;timers.splice(timers.indexOf(due),1);clock.t=Math.max(clock.t,due.at);clock.r=undefined;due.fn();}
+  clock.t=Math.max(clock.t,next);clock.r=undefined;frames++;w.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);}
+ for(const h of timers.filter(h=>h.at<=clock.t+1).sort((a,b)=>a.at-b.at)){timers.splice(timers.indexOf(h),1);h.fn();}/* the beacon (a task after the last slice) */
+ const mounted=w.beacons.find(b=>b.startsWith('s2:mounted'));assert.ok(mounted,'mounted');assert.match(mounted,/^s2:mounted \d+ draws late idle \d+ \d+ms$/);
+ for(let k=0;k<3;k++){sync.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);w.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);}/* the same frames after the mount on both (LOD draw ranges, the O5 keeper drops the concourse at the square) */
+ const sig=t=>t.children.map(c=>c.isMesh?JSON.stringify(meshSig(c)):c.type+':'+c.name);assert.deepEqual(sig(w.town),sig(sync.town),'the same town, child for child');
+ assert.equal(timers.filter(h=>h.fn.name==='tick').length,0,'no driver timer left once mounted (others: '+timers.map(h=>(h.fn.name||'anon')+'@'+Math.round(h.at-clock.t)+'ms').join(',')+')');console.log('     '+mounted+' at frame '+frames+' (fake clock: frames every 33 ms + the code\'s own Node time x'+PHONE+')');});
 // ---------- T4 source pins ----------
 ok('T4 bake / Node path synchronous; S2_DEFER off in this branch; no rAF chain; hidden check; sync wrappers drain',()=>{
  const m=read(S+'mount.ts');assert.equal(M0.S2_DEFER,false,'the build job turns it on to measure');

@@ -18,6 +18,7 @@ import type {BrandArt} from '../../stadium/dripfc';
 import {STADIUM_NAME_CAPS,BRAND_WORD} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name + mark words (the switch) */
 import {s2NightWeight,S2N} from './night';// N1 night core: the ring is INDOORS (lit at night)
 import {entranceMouths,ringMitre,RING_W} from './entrances';
+import {s2Drain} from './standsParts';
 
 // --- atlas layout (pixels; 1024 x 1024) ----------------------------------------------------------------------------------------
 /** round3-merge (owner rule): one texel of wall art <= 2.5 cm (the 256 px mural cell <= 6.4 m across) */
@@ -69,7 +70,9 @@ export const KIOSK_TRIS=28;
 type V3=[number,number,number];
 /** The arrays (pure: Node tests count them). paint: positions + colours; atlas: positions + uvs; probe: every piece's height range and
  *  how far it stands from its wall (the clear-width rule). */
-export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:midItems}=concoursePlan(),pp:number[]=[],pc:number[]=[],pu:number[]=[],ap:number[]=[],au:number[]=[],probe0:{what:string;y0:number;y1:number;proud:number}[]=[];
+export function concourseArrays(){return s2Drain(concourseArrays__steps());}
+/** w2b: the same arrays as a generator (yields between its passes: walls, openings, halls, ring skin, signs, the mid level, the halls' marks): identical output. */
+export function* concourseArrays__steps(){const P=s2Params(),Y=P.baseY,{segs,items,mid:midItems}=concoursePlan(),pp:number[]=[],pc:number[]=[],pu:number[]=[],ap:number[]=[],au:number[]=[],probe0:{what:string;y0:number;y1:number;proud:number}[]=[];
  /* polish2-P1: `lit` may be an explicit factor (a role's own baked factor x a design-system shade, e.g. the panel joints = field x .86) */
  const col=(c:string,ny:number,lit:boolean|number)=>{const h=parseInt(c.slice(1),16),f=typeof lit==='number'?lit:lit?LIGHT(ny):1,s=(v:number)=>Math.pow(v/255,2.2)*f;return [s(h>>16&255),s(h>>8&255),s(h&255)] as V3;};
  // one triangle wound to face `n` (world), colour by its normal
@@ -138,7 +141,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   if(S2_TACTIC_WORDS){const k=CONCOURSE_TACTICS.indexOf(t),r=tacticRect(k),ww=2*pc.hw-.08,hh=Math.min(B.band.y1-B.band.y0-.02,ww*r[3]/r[2]),w2=hh*r[2]/r[3],yc=(B.band.y0+B.band.y1)/2;
    aquad([at(-w2/2,yc-hh/2,.026),at(w2/2,yc-hh/2,.026),at(w2/2,yc+hh/2,.026),at(-w2/2,yc+hh/2,.026)],r);}};/* (mid level: the ring's probes do not apply; 0.054 m proud) */
  // 1. WALL BANDS (both walls, every segment, round the openings): the quarter's colour as a dado (0-1 m) with a cream line, and a high band
- for(const sg of segs){const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0;const runs:[number,number][]=[];for(const [o0,o1] of cuts){if(o0>at+.05)runs.push([at,o0]);at=Math.max(at,o1);}if(sg.len>at+.05)runs.push([at,sg.len]);
+ yield;for(const sg of segs){const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0;const runs:[number,number][]=[];for(const [o0,o1] of cuts){if(o0>at+.05)runs.push([at,o0]);at=Math.max(at,o1);}if(sg.len>at+.05)runs.push([at,sg.len]);
   const q=Qc(sg.q);for(const [a0,a1] of runs){wq(sg,a0,a1,.02,1,.015,S2C.ink,'dado');/* stadium-polish: the dado is the building's ink on every quarter (the quarter's colour stays on the high band, the floor stripe, the frames, the banners and the signs: wayfinding, not wall paint) */wq(sg,a0,a1,1,1.1,.016,K.cream,'dado line');wq(sg,a0,a1,6.15,6.7,.015,q.paint,'high band');}
   // 8. SEAT ENTRANCES / ways out: a bright frame (white + the quarter colour) either side of every opening
   sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],vom=id.startsWith('vom-'),H=vom?P.corner.vomCeil:6.98;
@@ -166,14 +169,14 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   /* polish2-P1 (audit B4: "the backs of the hanging signs are plain black rectangles"): a back with nothing on it is ink inside a 0.08 m
      cream border (the design system's sign rule), not a bare board */
   else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.038),c(w/2-e,y0+e,-.038),c(w/2-e,y1-e,-.038),c(-w/2+e,y1-e,-.038)]/* ROUND4-Q1: 8 mm over the cream border (4 mm fought at 120 m: hallE-09) */,[-nx,0,-nz],colour);put([[0,wordRect('STADIUM NAME'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.055/* ROUND4-Q1 (T6): 17 mm over the ink inset */);}};;
- for(const sg of segs){if(!sg.side)continue;sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],p=segAt(sg,(o0+o1)/2,0),w=Math.min(5.2,o1-o0-1);
+ yield;for(const sg of segs){if(!sg.side)continue;sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],p=segAt(sg,(o0+o1)/2,0),w=Math.min(5.2,o1-o0-1);
   // the board faces the corridor: its +normal = the wall's normal (u = the wall's rightward direction for a reader facing it)
   const R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz;
   const word:Word=id==='main'?'MAIN ENTRANCE':id==='gate-w'?'WEST GATE':id.startsWith('stair-')?'UPPER LEVEL':'TO PITCH';
   const items:[number,Rect,number][]=sg.wall==='in'?[[-1.5,smallRect('▲'),.6],[.4,wordRect('TO PITCH'),2.8]]:id.startsWith('stair-')?(sg.side==='east'?[[-1.3,wordRect('UPPER LEVEL'),2.3],[1.3,wordRect('VIP SKYBOX'),2.3]]:[[-1.5,smallRect('↑'),.6],[.4,wordRect('UPPER LEVEL'),2.8]]):[[0,wordRect(word),3.6]];
   board(p.x,p.z,ux,uz,w,HB0,HB1,items,K.ink);});}
  // corner tunnels (outer wall): the gate's name on a board in the opening plane
- for(const sg of segs){if(sg.side||sg.wall!=='out')continue;sg.open.forEach(([o0,o1])=>{if(o1-o0<3)return;const p=segAt(sg,(o0+o1)/2,0),R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz,
+ yield;for(const sg of segs){if(sg.side||sg.wall!=='out')continue;sg.open.forEach(([o0,o1])=>{if(o1-o0<3)return;const p=segAt(sg,(o0+o1)/2,0),R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz,
   g=({ne:'GATE A',se:'GATE B',sw:'GATE C',nw:'GATE D'} as Record<string,Word>)[sg.corner!];board(p.x,p.z,ux,uz,Math.min(4.2,o1-o0-.6),HB0,HB1,[[-.3,wordRect(g),2.8],[1.7,smallRect('▶'),.5]],K.ink);});}
 
  // 2-7. THE ITEMS
@@ -222,7 +225,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  //     going out (the MLS GO mark in the quarter's colour + MLS GO STADIUM), two quarter-colour banners on the other wall, a board at the
  //     ring end for arrivals (TO PITCH ahead, SHOPS / UPPER LEVEL to their sides) and an EXIT board inside the mouth for leavers (its back:
  //     MLS GO STADIUM for arrivals). All past the mouth's dark first metres (entrances.ts: the mat + 4 m), above the 1.1 m skirting.
- for(const sd of ['east','west'] as const){const s=sideById(sd),m=s.passages[0];if(!m)continue;const D=sideDepths(s),q=Qc(sd as Quarter);
+ yield;for(const sd of ['east','west'] as const){const s=sideById(sd),m=s.passages[0];if(!m)continue;const D=sideDepths(s),q=Qc(sd as Quarter);
   const H=(d:number,a:number,y:number):V3=>{const p=s2World(s,d,m.a+a);return [p.x,Y+y,p.z];};
   const outV:[number,number]=s.axis==='x'?[s.out,0]:[0,s.out],aV:[number,number]=s.axis==='x'?[0,1]:[1,0];
   const left=-(outV[0]*aV[1]-outV[1]*aV[0])>0?1:-1;/* the a side on a leaver's left (facing out: right = (-fz, fx)) */
@@ -249,7 +252,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
 
  // 10. CEILING + FLOOR, 9. the floor stripe: along the INNER wall's segments (offsets into the corridor; the corridor is 10 m everywhere)
  const ins=segs.filter(s=>s.wall==='in');let dash=0;
- for(const sg of ins){const q=Qc(sg.q),ext=sg.side?0:.25;
+ yield;for(const sg of ins){const q=Qc(sg.q),ext=sg.side?0:.25;
   // the stripe (0.5 m, the quarter's colour) 3.5 m out from the inner wall; corner pieces overlap their ends a little (no gaps at the facet joints)
   /* ROUND4-Q1 item 8 (gs-d2-ring-20: gaps + kinks + a loose square at every bend; neighbours of two quarters overlapping in one plane):
      MITRED at the facet joints (entrances.ts ringMitre: the shared bisector), one edge shared with the neighbour */
@@ -283,13 +286,13 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   if(sg.side)for(let a=6,k=0;a<sg.len-2;a+=12,k++){if(sg.open.some(([o0,o1])=>a>o0-1&&a<o1+1))continue;ban(a,k%2===0);}else if(sg.len>3&&sg.open.length===0)ban(sg.len/2,true);}
 
  // the border course at the OUTER wall's foot too (between its openings)
- for(const sg of segs.filter(s=>s.wall==='out'))for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+FLOOR_STACK.border),W(sg,a1,0,RF+FLOOR_STACK.border),W(sg,a1,RING_BORDER,RF+FLOOR_STACK.border),W(sg,a0,RING_BORDER,RF+FLOOR_STACK.border)],[0,1,0],S2C_WALK.floorDark);
+ yield;for(const sg of segs.filter(s=>s.wall==='out'))for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+FLOOR_STACK.border),W(sg,a1,0,RF+FLOOR_STACK.border),W(sg,a1,RING_BORDER,RF+FLOOR_STACK.border),W(sg,a0,RING_BORDER,RF+FLOOR_STACK.border)],[0,1,0],S2C_WALK.floorDark);
 
  /* week-W5 (audit wayfinding at child height): a FLOOR CHEVRON in front of every way in / out of the ring (to the pitch: the passages +
     the corner vomitories; out: the halls + the corner gate tunnels; up: the hall stairs' slots), centred on the opening's longest flat run,
     0.8-1.75 m into the corridor, apex to the mouth: one white road-marking V (2 quads), 5 mm over the kiosk mats (FLOOR_STACK.way) */
  const chev=(P0:(u:number,off:number)=>V3)=>{const arm=(sg:number)=>quad([P0(0,.8),P0(sg*.18,.8),P0(sg*.78,1.75),P0(sg*.6,1.75)],[0,1,0],K.white);arm(-1);arm(1);};
- {const best=new Map<string,{sg:CSeg;c:number;len:number}>();for(const sg of segs)sg.open.forEach(([o0,o1],k)=>{const id=sg.wall+':'+sg.openId[k],b=best.get(id);if(!b||o1-o0>b.len)best.set(id,{sg,c:(o0+o1)/2,len:o1-o0});});
+ yield;{const best=new Map<string,{sg:CSeg;c:number;len:number}>();for(const sg of segs)sg.open.forEach(([o0,o1],k)=>{const id=sg.wall+':'+sg.openId[k],b=best.get(id);if(!b||o1-o0>b.len)best.set(id,{sg,c:(o0+o1)/2,len:o1-o0});});
   for(const {sg,c} of best.values()){const y=RF+FLOOR_STACK.way;chev((u,off)=>W(sg,c+u,off,y));chevrons.push({x:segAt(sg,c,0).x,z:segAt(sg,c,0).z,level:'ring'});}}
  // 9. OVERHEAD SIGNS: boards across the side halves of the corridor, both faces: the next way in / out ahead and the next amenity ahead
  const T2=concourseTargets(),inner=ins,lapLen=inner.reduce((a,s)=>a+s.len,0);
@@ -304,7 +307,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  const SIGN_DUP=40,aheadAt=(lap:number,dir:1|-1,kind:'gate'|'amenity')=>{let best:typeof tl[number]|null=null,bd=1e9;for(const t of tl){if(t.kind!==kind)continue;let d=(t.lap-lap)*dir;if(d<0)d+=lapLen;if(d<3)continue;if(d<bd){bd=d;best=t;}}return best?best.word:'';};
  const dupFace=(k:number,dir:1|-1)=>{const me=sAt[k],key=aheadAt(me.lap,dir,'gate')+'|'+aheadAt(me.lap,dir,'amenity');
   for(let j=0;j<sAt.length;j++){if(j===k)continue;let d=(me.lap-sAt[j].lap)*dir;if(d<0)d+=lapLen;/* j is behind the walker going dir */if(d>0&&d<SIGN_DUP&&aheadAt(sAt[j].lap,dir,'gate')+'|'+aheadAt(sAt[j].lap,dir,'amenity')===key)return true;}return false;};
- CONCOURSE_SIGNS.forEach((_spec,k)=>{const {sg,along}=sAt[k];
+ yield;CONCOURSE_SIGNS.forEach((_spec,k)=>{const {sg,along}=sAt[k];
   const lap=sg.lap+along,fromInner=k%2===0,o0=fromInner?.7:5.8,o1=fromInner?4.2:9.3,y0=5.55,y1=6.65,mid=W(sg,along,(o0+o1)/2,0);
   const ahead=(dir:1|-1,kind:'gate'|'amenity')=>{let best:typeof tl[number]|null=null,bd=1e9;for(const t of tl){if(t.kind!==kind)continue;let d=(t.lap-lap)*dir;if(d<0)d+=lapLen;if(d<3)continue;if(d<bd){bd=d;best=t;}}return best!.word as Word;};
   // board across the corridor (u = the corridor's cross direction), its +normal = the lap direction
@@ -324,7 +327,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  //     soffit; the vomitory blades: dado, cap band, an UPPER LEVEL sign; the hall stair: a string band along the flight, panel joints, the
  //     cap band in line with the concourse's, the MLS GO mark on the landing's end wall. Drawn with the ring's two meshes (visible from the
  //     ring up to the soffit: update()); no collider, nothing more than 0.35 m proud.
- const midT0=pp.length+ap.length;{const M=P.concourse.top,SO=P.upper.soffit-M,FIELD=1.02/* palette s2Light: the lit back wall (tone lit) */,PAR=P.decks.rail.t+.05;
+ yield;const midT0=pp.length+ap.length;{const M=P.concourse.top,SO=P.upper.soffit-M,FIELD=1.02/* palette s2Light: the lit back wall (tone lit) */,PAR=P.decks.rail.t+.05;
   lift=M;
   for(const sg of ins){const q=Qc(sg.q),ext=sg.side?0:.25,s0=PAR+1.5,s1=s0+.5;
    quad([WM(sg,0,s0,FLOOR_STACK.stripe),WM(sg,sg.len,s0,FLOOR_STACK.stripe),WM(sg,sg.len,s1,FLOOR_STACK.stripe),WM(sg,0,s1,FLOOR_STACK.stripe)],[0,1,0],q.paint);void ext;/* ROUND4-Q1: mitred, the ring's stack */
@@ -397,7 +400,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  midTris+=(pp.length+ap.length-midT0)/9;
  // 13. THE CORNER GATE PASSAGES (polish2-P1; audit B6 / C4: blank from floor to ceiling, "a wide blank wall" from the ring): the gate's letter
  //     panel on both walls 4 m in from the ring end (seen from the ring and walking in), in the gate's quarter colour (entrances.ts CAP_ROLE)
- for(const Mo of entranceMouths()){if(Mo.rank!==2)continue;const F=Mo.F,lt=Mo.id.slice(-1).toUpperCase() as Small,q=Qc(({a:'north',b:'east',c:'south',d:'west'} as Record<string,Quarter>)[Mo.id.slice(-1)]);
+ yield;for(const Mo of entranceMouths()){if(Mo.rank!==2)continue;const F=Mo.F,lt=Mo.id.slice(-1).toUpperCase() as Small,q=Qc(({a:'north',b:'east',c:'south',d:'west'} as Record<string,Quarter>)[Mo.id.slice(-1)]);
   for(const sg of [-1,1]){const n:V3=[-F.ax*sg,0,-F.az*sg],a=sg*(Mo.inner-.03),dc=-Mo.depth-1.7/* polish2-merge (P1 C-05/C-08/C-12/C-15): centred in the 3.4-4.9 m stretch between the passage's nominal end and the ring line, in view from the ring */,o2:V3=[F.x+F.ox*dc+F.ax*a,Y,F.z+F.oz*dc+F.az*a],rt:V3=[n[2],0,-n[0]],k=F.ox*rt[0]+F.oz*rt[2]>0?1:-1,ur:V3=[F.ox*k,0,F.oz*k];
    const at=(x:number,y:number,p:number):V3=>[o2[0]+ur[0]*x+n[0]*p,o2[1]+y,o2[2]+ur[2]*x+n[2]*p],w=3.2,lw=2.6;
    quad([at(-w/2,1.15,.02),at(w/2,1.15,.02),at(w/2,5.85,.02),at(-w/2,5.85,.02)],n,q.paint);
@@ -455,9 +458,11 @@ export type ConcourseMount={/** stadium-fix7: upload the sign atlas + link its p
 export const S2_RING_RECEIVERS:readonly string[]=['stadium2-concourse','stadium2-entrances','stadium2-outer','stadium2-inner','stadium2-east','stadium2-west','stadium2-north','stadium2-south'];
 /** The ring state the shops' fronts read (storeFronts.ts extraOn: the kiosk windows draw only with the rest of the ring). */
 export const CC={on:false};
-export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:BrandArt|null)=>void)=>void}):ConcourseMount{
- const P=s2Params(),A=concourseArrays(),LBk=sideDepths(sideById('east')).lowerBack-sideById('east').inner;
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.paint.pos,3));g.setAttribute('color',new T.Float32BufferAttribute(A.paint.col,3));g.setAttribute('uv',new T.Float32BufferAttribute(A.paint.uv,2));/* N1 night: the glow marks */g.computeVertexNormals();g.computeBoundingSphere();
+export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:BrandArt|null)=>void)=>void}):ConcourseMount{return s2Drain(mountConcourse__steps(o));}
+/** w2b: the same mount as a generator: the arrays sliced (concourseArrays__steps); the meshes join the town in the LAST step (a build dropped half way added nothing). */
+export function* mountConcourse__steps(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:BrandArt|null)=>void)=>void}):Generator<void,ConcourseMount,unknown>{
+ const P=s2Params(),A=yield* concourseArrays__steps(),LBk=sideDepths(sideById('east')).lowerBack-sideById('east').inner;
+ yield;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.paint.pos,3));g.setAttribute('color',new T.Float32BufferAttribute(A.paint.col,3));g.setAttribute('uv',new T.Float32BufferAttribute(A.paint.uv,2));/* N1 night: the glow marks */g.computeVertexNormals();g.computeBoundingSphere();
  const paintMesh=new T.Mesh(g,o.paint);paintMesh.name='stadium2-concourse';paintMesh.castShadow=false;paintMesh.receiveShadow=true;/* = the bowl's meshes (same program variant) */
  paintMesh.matrixAutoUpdate=false;paintMesh.updateMatrix();paintMesh.visible=false;paintMesh.userData.ownDraw=true;paintMesh.userData.skipRoofObstacle=true;o.town.add(paintMesh);
  const meshes:T.Mesh[]=[paintMesh];let atlasMesh:T.Mesh|null=null,tex:T.CanvasTexture|null=null,mat:T.Material|null=null,started=false,gone=false,raf=0,steps=0;
