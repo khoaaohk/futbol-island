@@ -53,16 +53,44 @@ let installed:(()=>void)|null=null;
  *  bowl R4 lets only the bowl's packs be fetched, so a phone never held that set. Once a page, at the stadium, the missing packs of that
  *  set go INTO the cache only (one at a time, nothing decoded or kept in memory; the clean-up keeps them: they are in the manifest). */
 let resumeDone=false;
+/** x1-phone-flow (audit B4, Dec 15: 5 of 5 phone reloads in the stadium world started at the town square, `lastspot:square miss`). Causes:
+ *  (1) the live s2 bake's stadium arrival point is the OLD one (map-stadium -196.5, -36): S2_ARRIVAL (-184, -95) is 60.3 m from it, past
+ *  ARRIVAL_SNAP_M (60), so this cache step found no set and cached NOTHING, and the title judged the spot by the rule (FILL_R ring + view),
+ *  never cached as a whole; (2) a spot outside the bowl (shop fronts, the road) was saved whatever its set held. Now: the SAME url list and
+ *  Cache Storage test the next title uses (lastSpot.ts hook.rs, captured at this page's title) decide; the arrival's set is made complete once
+ *  a page (as before: one pack at a time, into the cache only); every other safe spot is only CHECKED (no download: the loader already put
+ *  every pack it fetched into Cache Storage), throttled (RESUME_CHECK), and the guard saves the nearest VERIFIED spot within RESUME_NEAR_M,
+ *  else the arrival when its set is complete, else the spot itself (the title's own rule then decides: the square is the last resort). */
+export const RESUME_CHECK={ms:1500,m:3} as const,RESUME_NEAR_M=6;
+type RsHook=()=>[(p:{x:number;z:number})=>string[]|null,((u:string)=>Promise<boolean>)|null]|null;
+const rsHook=():ReturnType<RsHook>=>{try{return (globalThis as unknown as {__fiStartHook?:{rs?:RsHook}}).__fiStartHook?.rs?.()??null;}catch{return null;}};
+/** Every url of the title's set at p in Cache Storage (null = cannot tell: no hook / no cache). */
+export async function resumeSetCached(p:{x:number;z:number},rs=rsHook()):Promise<boolean|null>{const u=rs?.[0](p),h=rs?.[1];if(!u||!u.length||!h)return null;
+ for(const x of u)if(!await h(x).catch(()=>false))return false;return true;}
+let arrivalOk=false,checking=false,lastCheck={x:NaN,z:NaN,t:-1e9};const verified:{x:number;z:number}[]=[];
+/** Tests only. */export function _resetResume(){arrivalOk=false;checking=false;lastCheck={x:NaN,z:NaN,t:-1e9};verified.length=0;resumeDone=false;}
+const idle=(f:()=>void)=>{const w=globalThis as unknown as {requestIdleCallback?:(f:()=>void,o:{timeout:number})=>void};if(w.requestIdleCallback)w.requestIdleCallback(f,{timeout:2000});else setTimeout(f,50);};
+/** The saver's guard step (mount.ts s2SpotGuard), synchronous: `g` = the guarded safe spot, `arr` = S2_ARRIVAL. */
+export function s2ResumeGuard<P extends {x:number;z:number;yaw:number}>(g:P,arr:{x:number;z:number;yaw:number},now=Date.now()):P{
+ if(g.x===arr.x&&g.z===arr.z)return g;
+ let best:{x:number;z:number}|null=null,bd=RESUME_NEAR_M;for(const v of verified){const d=Math.hypot(v.x-g.x,v.z-g.z);if(d<=bd){bd=d;best=v;}}
+ if(!checking&&(now-lastCheck.t>=RESUME_CHECK.ms||!(Math.hypot(g.x-lastCheck.x,g.z-lastCheck.z)<RESUME_CHECK.m))&&!(best&&bd<1)){checking=true;lastCheck={x:g.x,z:g.z,t:now};const at={x:g.x,z:g.z};
+  idle(()=>{void resumeSetCached(at).then(ok=>{if(ok){verified.push(at);if(verified.length>12)verified.shift();}}).finally(()=>{checking=false;});});}
+ if(best)return best.x===g.x&&best.z===g.z?g:{...g,x:best.x,z:best.z};
+ return arrivalOk?{...g,x:arr.x,z:arr.z,yaw:arr.yaw}:g;}
+/** Tests: the guard's view of the arrival set. */export const s2ArrivalOk=()=>arrivalOk;
 async function cacheResumeSet(a:{x:number;z:number}){if(resumeDone)return;resumeDone=true;
- try{if(typeof caches==='undefined')return;const ptr=await (await fetch('/island/current-s2.json',{cache:'no-cache'})).json() as {comic?:string}|null,id=ptr&&ptr.comic;if(!id)return;
+ try{if(typeof caches==='undefined')return;if(await resumeSetCached(a)){arrivalOk=true;return;}
+  const ptr=await (await fetch('/island/current-s2.json',{cache:'no-cache'})).json() as {comic?:string}|null,id=ptr&&ptr.comic;if(!id)return;
   type M={content?:string;bakeId:string;packs:{id:string;file:string;bytes:number;area?:string}[];arrival?:Record<string,{x:number;z:number;packs:string[]}>};
-  const m=await (await fetch('/island/'+id+'/packs/manifest.json')).json() as M;let best:{packs:string[]}|null=null,bd=1e9;
-  for(const v of Object.values(m.arrival??{})){const d=Math.hypot(v.x-a.x,v.z-a.z);if(d<bd){bd=d;best=v;}}if(!best||bd>60)return;/* areaPacks ARRIVAL_SNAP_M */
-  const want=new Set(best.packs);for(const p of m.packs)if(p.area==='global')want.add(p.id);
+  const m=await (await fetch('/island/'+id+'/packs/manifest.json')).json() as M,rs=rsHook(),urls=rs?.[0](a);let want:Set<string>;
+  if(urls&&urls.length)want=new Set(urls.map(u=>u.replace(/^https?:\/\/[^/]+/,'')));/* x1: the title's own list (absolute or root paths) */
+  else{let best:{packs:string[]}|null=null,bd=1e9;for(const v of Object.values(m.arrival??{})){const d=Math.hypot(v.x-a.x,v.z-a.z);if(d<bd){bd=d;best=v;}}if(!best||bd>60)return;/* areaPacks ARRIVAL_SNAP_M */
+   want=new Set();for(const p of m.packs)if(best.packs.includes(p.id)||p.area==='global')want.add(p.file);}
   const c=await caches.open('fi-island-'+(m.content?'p':m.bakeId));let n=0;/* islandPacks cacheKey / SHARED_CACHE; keys = the pack file, as the loader's */
-  for(const p of m.packs){if(!want.has(p.id)||!p.file.startsWith('/')||await c.match(p.file))continue;const r=await fetch(p.file);if(!r.ok)continue;const b=await r.arrayBuffer();
+  for(const p of m.packs){if(!want.has(p.file)||!p.file.startsWith('/')||await c.match(p.file))continue;const r=await fetch(p.file);if(!r.ok)continue;const b=await r.arrayBuffer();
    if(b.byteLength!==p.bytes)continue;await c.put(p.file,new Response(b,{headers:{'content-type':'application/octet-stream'}}));n++;}
-  D.beacon(('s2:resume +'+n).slice(0,32));}catch{/* best effort: a miss only means the square, as before */}}
+  arrivalOk=(await resumeSetCached(a))!==false;D.beacon(('s2:resume +'+n+(arrivalOk?' ok':' miss')).slice(0,32));}catch{/* best effort: a miss only means the square, as before */}}
 /** Map travel (Town.tsx go): the stadium / West station chosen = prepare now (once per trip). */
 export function stadium2TravelPrepare(to:string){if(!installed)return;if(to==='stadium'||to==='station-west'){stadiumPrepare('outside');}}
 export function installStadium2Area(L:S2Land,deps?:S2AreaDeps):()=>void{if(deps)D=deps;

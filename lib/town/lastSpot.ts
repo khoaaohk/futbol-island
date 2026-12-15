@@ -56,7 +56,7 @@ export function wantLastSpot(o:{search:string;welcomeSeen:()=>boolean}):LastSpot
 export function lastSpotVerdict(raw:string|null|undefined,now:number,bake:string|null):{spot:LastSpot|null;why:LastSpotWhy}{
  if(!raw)return {spot:null,why:'none'};
  let v:LastSpot;try{v=JSON.parse(raw) as LastSpot;}catch{return {spot:null,why:'bad'};}
- if(!v||typeof v!=='object'||v.v!==1||!finite(v.x)||!finite(v.z)||!finite(v.yaw)||!finite(v.at)||typeof v.bake!=='string'||!v.bake||Math.abs(v.x)>1500||Math.abs(v.z)>1500)return {spot:null,why:'bad'};
+ if(!v||v.v!==1||!finite(v.x)||!finite(v.z)||!finite(v.yaw)||!finite(v.at)||typeof v.bake!=='string'||!v.bake||Math.abs(v.x)>1500||Math.abs(v.z)>1500)return {spot:null,why:'bad'};
  if(v.at>now+LAST_SPOT_SKEW_MS)return {spot:null,why:'future'};
  if(now-v.at>LAST_SPOT_MAX_AGE_MS)return {spot:null,why:'old'};
  if(bake!==null&&v.bake!==bake)return {spot:null,why:'bake'};
@@ -83,9 +83,12 @@ export function resolveStartSpot(p:{x:number;z:number},bad:(x:number,z:number)=>
 
 // ---- page state (one decision per page) -------------------------------------------------------------------------------------------
 type Store=Pick<Storage,'getItem'|'setItem'>;
-const local=():Store|null=>{try{return typeof localStorage!=='undefined'?localStorage:null;}catch{return null;}};
+const local=():Store|null=>{try{return localStorage;}catch{return null;}};/* x1: no global = a ReferenceError = null (the typeof test was dead) */
 const search=()=>{try{return (globalThis as unknown as {location?:{search?:string}}).location?.search??'';}catch{return '';}};
 const G=globalThis as unknown as {__fiLastSpotArmed?:boolean};
+/** x1-phone-flow (B4): the title's own set + cache test, kept for the stadium's lazy chunk (stadium2Area.ts s2ResumeGuard) so it checks
+ *  EXACTLY what the next title will check (hook.rs). */
+let rs:[(p:{x:number;z:number})=>string[]|null,((url:string)=>Promise<boolean>)|null]|null=null;
 let decideMs=-1,decided:LastSpotStart|null|undefined,why:LastSpotWhy='off',pending:Promise<LastSpotStart|null>|null=null,bakeNow:string|null=null;
 /** The title screen: this page may resume (the decision itself runs with the first manifest). */
 export function armLastSpot(){try{G.__fiLastSpotArmed=true;}catch{/* frozen */}}
@@ -100,14 +103,14 @@ export const lastSpotBake=()=>bakeNow;
 /** islandPacks.loadManifest (once per page, memoized): decide on the WHOLE manifest. `urlsAt(spot)` = the phase-1 view's pack urls
  *  there (null = no area view); `has(url)` = a Cache Storage hit (null = no Cache Storage). */
 export function lastSpotDecision(bake:string,urlsAt:(p:{x:number;z:number})=>string[]|null,has:((url:string)=>Promise<boolean>)|null,o:{store?:Store|null;now?:number;search?:string}={}):Promise<LastSpotStart|null>{
- if(decided!==undefined)return Promise.resolve(decided);
+ rs=[urlsAt,has];if(decided!==undefined)return Promise.resolve(decided);
  if(pending)return pending;
  pending=(async()=>{
   const fin=(s:LastSpotStart|null,w:LastSpotWhy)=>{if(decided===undefined){decided=s;why=w;}return decided;};
   if(!lastSpotArmed())return fin(null,'off');
   const st=o.store===undefined?local():o.store;
   const want=wantLastSpot({search:o.search??search(),welcomeSeen:()=>st?.getItem(LAST_SPOT_WELCOME_KEY)!=null});if(want!==true)return fin(null,want);
-  let raw:string|null=null;try{raw=st?.getItem(LAST_SPOT_KEY)??null;}catch{raw=null;}
+  let raw:string|null=null;try{raw=st?.getItem(LAST_SPOT_KEY)??null;}catch{/* stays null */}
   const v=lastSpotVerdict(raw,o.now??Date.now(),bake);if(!v.spot)return fin(null,v.why);
   let urls:string[]|null=null;try{urls=urlsAt(v.spot);}catch{urls=null;}
   const t0=Date.now();const r=await decideLastSpot({saved:v.spot,urls,has});decideMs=Date.now()-t0;return fin(r.start,r.why);
@@ -121,9 +124,9 @@ export function startPointNow():{x:number;z:number}{return decided?{x:decided.x,
 /** The outcome for the load beacon: why + the cache check's ms (-1 = no check ran). */
 export const lastSpotWhy=()=>why+(decideMs>=0?' '+decideMs+'ms':'');
 // islandPacks.ts (import-free) reaches this module through one global hook.
-try{(globalThis as unknown as {__fiStartHook?:unknown}).__fiStartHook={armed:lastSpotArmed,point:()=>startPointNow(),note:noteLastSpotBake,decide:(b:string,u:(p:{x:number;z:number})=>string[]|null,h:((u:string)=>Promise<boolean>)|null)=>lastSpotDecision(b,u,h)};}catch{/* frozen global: no resume */}
+try{(globalThis as unknown as {__fiStartHook?:unknown}).__fiStartHook={armed:lastSpotArmed,point:()=>startPointNow(),note:noteLastSpotBake,decide:(b:string,u:(p:{x:number;z:number})=>string[]|null,h:((u:string)=>Promise<boolean>)|null)=>lastSpotDecision(b,u,h),rs:()=>rs};}catch{/* frozen global: no resume */}
 /** Tests only. */
-export function _resetLastSpot(){decideMs=-1;try{G.__fiLastSpotArmed=false;}catch{}decided=undefined;why='off';pending=null;bakeNow=null;}
+export function _resetLastSpot(){decideMs=-1;try{G.__fiLastSpotArmed=false;}catch{}decided=undefined;why='off';pending=null;bakeNow=null;rs=null;}
 
 // ---- saving (Town) ----------------------------------------------------------------------------------------------------------------
 /** Town's saver: `offer` the current SAFE ground point (or null when the player is not on safe ground: the last one stays), each HUD
