@@ -95,7 +95,7 @@ function drawArt(ids:readonly TrainStation[]):HTMLCanvasElement{
    else if(I.board==='carved'){g.fillStyle='rgba(0,0,0,.16)';for(let k=1;k<3;k++)g.fillRect(x,y+k*h/3,w,2);g.fillStyle='rgba(255,255,255,.08)';for(let k=0;k<9;k++)g.fillRect(x+40+k*61,y+10+((k*37)%60),34,2);g.fillStyle=I.cream;for(const [nx,ny] of [[10,14],[w-10,14],[10,h-14],[w-10,h-14]])g.fillRect(x+nx-3,y+ny-3,6,6);}
    g.fillStyle=I.accent;g.fillStyle=navy?I.accent:I.dark;g.fillRect(x,y+h-13,w,3);
    crest(I.crest,x+58,y+h/2-2,30,I.accent,navy?ink:I.dark);g.textAlign='left';g.textBaseline='middle';g.fillStyle=navy?'#fff':ink;fit(title,px=>`800 ${px}px ${brush}`,54,w-240);g.fillText(title,x+108,y+42);
-   g.fillStyle=navy?I.cream:I.dark;g.font=`700 17px ${sans}`;g.fillText(`Island Line · stop ${st.number} · home of ${I.club}`,x+110,y+77,w-230);
+   g.fillStyle=navy?I.cream:I.dark;g.font=`700 17px ${sans}`;g.fillText(`Island Line · stop ${st.number} · home of ${st.id==='west'?'the Stadium':I.club}`/* Dec 14 2026 (owner): the stadium stop names no club / sponsor */,x+110,y+77,w-230);
    g.fillStyle=I.accent;g.beginPath();g.arc(x+w-56,y+h/2,30,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.textAlign='center';g.font=`800 38px ${sans}`;g.fillText(String(st.number),x+w-56,y+h/2+2);}
   // the timetable: the next trains, every 2 minutes
   {const {x,w,h}=TIME,y=y0+TIME.y,next=TRAIN_STATIONS[(TRAIN_STATIONS.indexOf(st)+1)%TRAIN_STATIONS.length];g.fillStyle=I.cream;g.fillRect(x,y,w,h);g.fillStyle=I.dark;g.fillRect(x,y,w,34);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.font=`800 20px ${sans}`;g.fillText('DEPARTURES',x+10,y+18);

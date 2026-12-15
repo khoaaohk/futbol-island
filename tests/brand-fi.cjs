@@ -63,8 +63,8 @@ ok('fi: HUD bar, venue, map label, hunt balls, greeters, arch',()=>{const M=FI.m
  assert.equal(M['lib/town/venues.ts'].STADIUM_VENUE.name,'Futbol Island Stadium');
  assert.match(fs.readFileSync(path.join(base,'lib/town/mapLayout.ts'),'utf8'),/\{id:'stadium',label:STADIUM_NAME_CAPS,short:'STADIUM'/,'map label (mapLayout.ts needs the browser: read as source)');
  const hb=strings(M['lib/town/stadium2/huntBalls.ts']).filter(s=>s.includes('Stadium · '));assert.ok(hb.length>=1&&hb.every(s=>s.startsWith('Futbol Island Stadium · ')),'hunt ball names');
- assert.ok(strings(M['lib/town/stadiumNpcs.ts']).some(s=>/^Welcome to Futbol Island Stadium!/.test(s)),'greeter');
- assert.ok(strings(M['lib/town/comicMatchdayDress.ts']).includes('WELCOME TO FUTBOL ISLAND STADIUM'),'arch');});
+ assert.ok(strings(M['lib/town/stadiumNpcs.ts']).some(s=>/^Welcome to the Stadium!/.test(s)),'greeter (generic, Dec 14 round 2)');
+ assert.equal(M['lib/town/comicMatchdayDress.ts'].MATCHDAY_WORDS.arch,'WELCOME TO THE STADIUM','arch (generic)');});
 ok('fi: the gate sign: the wordmark lock-up (fiMark.ts) or plain lettering until it is in; centred; no picture',()=>{const D=FI.mods['lib/stadium/dripfc.ts'];
  const FM=FI.L('lib/stadium/fiMark.ts');
  for(const band of [null,{width:1284,height:176},{width:1284,height:176,fi:FM.fiGateSign}]){const c=signCalls(D,band);assert.ok(!c.some(k=>k[0]==='img'));
@@ -77,8 +77,8 @@ ok('mlsgo: tables load',()=>assert.deepEqual(MG.failed,[]));
 ok('mlsgo: the names and lines are the MLS GO build\'s',()=>{const M=MG.mods;
  assert.equal(M['lib/stadium/dripfc.ts'].STADIUM_NAME,'MLS GO Stadium');assert.equal(M['lib/stadium/dripfc.ts'].BRAND_WORD,'MLS GO');assert.equal(M['lib/town/stadiumScreen.ts'].stadiumBarText(true).tag,'MLS GO STADIUM · EXHIBITION');
  assert.equal(crypto.createHash('sha256').update(JSON.stringify(M['lib/town/coinQuest.ts'].COIN_QUEST)).digest('hex').slice(0,16),'3cabfe204705eb32','COIN_QUEST = round5 golden');
- const npc=strings(M['lib/town/stadiumNpcs.ts']);for(const s of ['Welcome to MLS GO Stadium! Come on in, cheer loud and enjoy the match.','Hello, and welcome to MLS GO Stadium! First time here?','Welcome to MLS GO Stadium! Enjoy the match.'])assert.ok(npc.includes(s),s);
- assert.ok(strings(M['lib/town/comicMatchdayDress.ts']).includes('WELCOME TO MLS GO STADIUM'));
+ const npc=strings(M['lib/town/stadiumNpcs.ts']);for(const s of ['Welcome to the Stadium! Come on in, cheer loud and enjoy the match.','Hello, and welcome to the Stadium! First time here?','Welcome to the Stadium! Enjoy the match.'])assert.ok(npc.includes(s),s);
+ assert.equal(M['lib/town/comicMatchdayDress.ts'].MATCHDAY_WORDS.arch,'WELCOME TO THE STADIUM','welcomes are generic in every mode (round 2)');
  assert.ok(strings(M['lib/town/stadium2/huntBalls.ts']).some(s=>s.startsWith('MLS GO Stadium · ')));
  assert.ok(strings(M['lib/town/fishing/fishSpots.ts']).some(s=>s.includes('a short walk from the MLS GO Stadium.')));});
 ok('mlsgo: the sign lock-up is the MLS GO one (band cell 0 + "Stadium", centred, ~90% tall; plain "MLS GO Stadium" until the strip is in)',()=>{const D=MG.mods['lib/stadium/dripfc.ts'],FM=MG.L('lib/stadium/fiMark.ts');
@@ -87,6 +87,24 @@ ok('mlsgo: the sign lock-up is the MLS GO one (band cell 0 + "Stadium", centred,
  assert.ok(Math.abs(img[8]/img[9]-img[4]/img[5])<1e-9&&img[7]>=0&&img[7]+img[9]<=118);assert.ok(Math.abs((img[7]+img[9]/2)-59)<.5&&img[9]>=118*.85);
  assert.ok(Math.abs(img[6]-(512-(txt[2]+'Stadium'.length*10)))<1);
  assert.deepEqual(signCalls(D,null).map(k=>[k[1],k[2]]),[['MLS GO Stadium',256]]);});
+
+// ---- 3b. welcomes are generic in EVERY mode (Dec 14 2026 round 2, owner: "change the welcome ... to be more generic for any future changes")
+const WELCOME_ALLOW=new Set(['WELCOME TO THE STADIUM','Enjoy the match and cheer loud!','Welcome to the Stadium! Come on in, cheer loud and enjoy the match.',
+ 'Hello, and welcome to the Stadium! First time here?','Welcome to the Stadium! You are just in time for the build-up.','Welcome to the Stadium! Enjoy the match.',
+ 'Welcome! Head through the gate, the stands are open.','Big smiles at the gate today. Welcome in!','Welcome, welcome! The pitch looks perfect today.']);
+const BRANDISH=/MLS ?GO|DRIP|\bDFC\b|FUTBOL ISLAND STADIUM/i;
+for(const [mode,R] of [['fi',FI],['mlsgo',MG]])ok(mode+': every stadium welcome / home-of line names no club, sponsor or stadium brand',()=>{const bad=[];
+ for(const [f,m] of Object.entries(R.mods))for(const t of strings(m))if(/welcome|home of|welcomes you/i.test(t)&&BRANDISH.test(t))bad.push(f+': '+t.slice(0,90));
+ assert.deepEqual(bad,[]);const W=R.mods['lib/town/comicMatchdayDress.ts'].MATCHDAY_WORDS;assert.equal(W.arch,'WELCOME TO THE STADIUM');assert.equal(W.crest,undefined,'no club monogram');
+ for(const t of strings(R.mods['lib/town/stadiumNpcs.ts']).filter(t=>/^(Hello, and )?welcome/i.test(t)&&t.length<90))assert.ok(WELCOME_ALLOW.has(t)||!/stadium/i.test(t),'greeter not allow-listed: '+t);
+ assert.deepEqual([...R.L('lib/stadium/sponsors/placeholders.ts').WELCOME_LINES].filter(t=>!WELCOME_ALLOW.has(t)),[]);});
+ok('source: no canvas / text source builds "Welcome to <name>" or "home of <club>" for the stadium; the arch crest paints a ball',()=>{const bad=[];
+ for(const dir of ['lib','components','app'].map(d=>path.join(base,d)))for(const f of walk(dir)){if(!/\.tsx?$/.test(f))continue;const rel=path.relative(base,f);
+  const s=fs.readFileSync(f,'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:'"`\\])\/\/.*$/gm,'$1');
+  for(const m of s.matchAll(/(welcome to|home of|welcomes you)[^'"`\n]{0,4}\$\{(STADIUM_NAME|STADIUM_NAME_CAPS|BRAND_WORD)\b/gi))bad.push(rel+': '+m[0]);
+  for(const m of s.matchAll(/['"`][^'"`\n]*(welcome to|home of)\s+(the )?(MLS|DRIP|FUTBOL ISLAND STADIUM)[^'"`\n]*['"`]/gi))bad.push(rel+': '+m[0].slice(0,80));}
+ assert.deepEqual(bad,[]);const d=fs.readFileSync(path.join(base,'lib/town/comicMatchdayDress.ts'),'utf8');assert.ok(!/W\.crest/.test(d)&&/A\.crest;drop\([^;]*\);ball\(/.test(d),'crest = drop + ball');
+ assert.ok(fs.readFileSync(path.join(base,'lib/town/railComic.ts'),'utf8').includes("home of ${st.id==='west'?'the Stadium':I.club}"),'West Beach board: home of the Stadium');});
 
 // ---- 4. built output
 const DIST=process.argv[2]||process.env.BRAND_DIST;
