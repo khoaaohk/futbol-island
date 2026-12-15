@@ -16,7 +16,7 @@ import {DEFAULT_CUSTOMIZATION} from '../town/customization';
 import {npcDress} from '../town/beanLooks';
 import {NPC_DIALOGUES,type NpcDefinition} from '../town/npcDialogues';
 import {comicPlates,drawTag,npcKind,solidPlate} from './comicPlates';
-import {pickTagFocus} from './npcTagFocus';
+import {pickTagFocus,tagFit} from './npcTagFocus';
 import {npcSeatPose,loungeIdle} from './npcSeatPose';
 import {copyTrickPose,createTrickPose} from './trickPose';
 import type {SwimRigPose} from './swimPose';
@@ -284,7 +284,7 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
   if(show&&camera&&tagOcclusion){tagCam.setFromMatrixPosition(camera.matrixWorld);if(tagOcclusion.update(dt,show,show.position.x,show.position.y+2.5*show.rig.profileScale,show.position.z,tagCam.x,tagCam.y,tagCam.z))show=null;}
   if(show!==shownTag){if(shownTag){shownTag.label.visible=false;shownTag.label.material.opacity=1;}shownTag=show;if(show)show.label.visible=true;}
   if(shownTag&&shownTag!==labelOwner){labelOwner=shownTag;shownTag.labelStatus='';}// the shared tag canvas now names this townsperson
-  if(shownTag){const m=shownTag.label.material,want=camera&&tagOverPlayer(shownTag,player,camera)?TAG_FADE:1;if(m.opacity!==want)m.opacity=reduced?want:Math.abs(want-m.opacity)<.02?want:m.opacity+(want-m.opacity)*Math.min(1,dt*10);}
+  if(shownTag){const L=shownTag.label,m=L.material,ps=shownTag.rig.profileScale;let a=1;/* X5: on-screen clamp + near fade (npcTagFocus.ts tagFit) */if(camera){const d=camera.position.distanceTo(shownTag.position as T.Vector3)/* from the feet: within 2.5 m of the tag's */,k=tagFit(d,camera as T.PerspectiveCamera,3.5)/ps;a=Math.max(0,Math.min(1,d/1.5-1));L.scale.set(3.5*k,1.094*k,1);L.updateMatrix();}const want=(camera&&tagOverPlayer(shownTag,player,camera)?TAG_FADE:1)*a;if(m.opacity!==want)m.opacity=reduced?want:Math.abs(want-m.opacity)<.02?want:m.opacity+(want-m.opacity)*Math.min(1,dt*10);}
   if(shownTag){const entry=shownTag,r=entry.routine;
    const status=entry.near?'LET’S TALK':r.mode==='social'?'CATCHING UP':r.mode==='approach'?'SAYING HELLO':entry.freestyle?.tag??entry.definition.pursuit??'TAKING A BREAK';
    if(status!==entry.labelStatus){entry.labelStatus=status;const ctx=entry.labelCanvas.getContext('2d')!;ctx.clearRect(0,0,512,160);if(comicPlates()){drawTag(ctx,{name:entry.definition.name,status,kind:npcKind(entry.definition.role),namePx:44,statusPx:26,fit:true,box:{x:10,y:10,w:492,h:132}});entry.labelTexture.needsUpdate=true;}else{ctx.fillStyle='#294f43';ctx.beginPath();ctx.roundRect(3,3,506,154,44);ctx.fill();ctx.textAlign='center';ctx.fillStyle='#fff0cc';ctx.font='700 43px sans-serif';ctx.fillText(entry.definition.name,256,66);ctx.fillStyle='#e6cb8b';ctx.font='700 25px sans-serif';ctx.fillText(status,256,115,470);entry.labelTexture.needsUpdate=true;}}}

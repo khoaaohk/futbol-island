@@ -6,9 +6,13 @@
 //  - the CAMERA inside the sphere or within GLOBE_VIEW.inM m of its surface: the shell, land, wordmark band, pills, points and arcs fade
 //    to 0 (uFade 1: the sphere is not drawn at all); it comes back once the camera is outM m out (hysteresis: no flicker at the edge);
 //  - the sphere BETWEEN the camera and the walker (the segment camera -> hips / chest / head passes within segIn m of the surface):
-//    see-through (uFade GLOBE_VIEW.see: ~15 % of the shell's fragments left); back once that is past segOut m;
+//    see-through (uFade GLOBE_VIEW.see); back once that is past segOut m. X5 (Dec 15 2026, WEEK-AUDIT-2 #11 + TWEAK-2): at .85 the ONE
+//    dither threshold (globe.ts: shell, band lettering and pills alike) left 15 % of every fragment, so 4 m dotted letters ("FUT", "ND",
+//    "MINUTES") crossed ~40 % of a phone screen at the pool rim, a dot pattern at night. The shader has no per-part fade (a constant-only
+//    job), so `see` is 1: in the way, the globe steps aside like the camera-inside case (sphere + points / arcs not drawn, -2 draws) and
+//    comes back in ~0.3 s once the walker is clear. Seen from outside (state 0) nothing changes;
 //  - the fade moves at most 1 / rampS a second (0 -> 1 in ~0.3 s: no pop, and no frame-rate dependence).
-export const GLOBE_VIEW={inM:2,outM:3,segIn:1.5,segOut:2.5,see:.85,rampS:.3,/** the walker's hips / chest / head over their feet (m) */body:[.7,1.05,1.55] as readonly number[]} as const;
+export const GLOBE_VIEW={inM:2,outM:3,segIn:1.5,segOut:2.5,see:1/* X5 (Dec 15 2026, WEEK-AUDIT-2 #11): was .85; see below */,rampS:.3,/** the walker's hips / chest / head over their feet (m) */body:[.7,1.05,1.55] as readonly number[]} as const;
 /** 0 clear, 1 between (see-through), 2 camera inside (gone) */
 export type GlobeViewState=0|1|2;
 /** Which state the camera / walker pair is in (sphere centre c, radius r; feet at (px, py, pz)), with hysteresis from `prev`. */

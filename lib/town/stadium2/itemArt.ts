@@ -46,25 +46,31 @@ export function drawBoot(ctx:Ctx2,asset:string,x:number,y:number,w:number,h:numb
 }
 
 /** The ball's equirect skin (panels, pattern, seams), the same bake the island ball uses. */
-function ballSkin(d:BallDesign):Uint8ClampedArray{
- let mask:Uint8ClampedArray|null=null;
- if(d.pattern.kind!=='none'){const m=document.createElement('canvas');m.width=BALL_SKIN_W;m.height=BALL_SKIN_H;drawPatternMask(m,d.pattern.kind,d.pattern.seed);mask=m.getContext('2d')!.getImageData(0,0,BALL_SKIN_W,BALL_SKIN_H).data;m.width=m.height=1;}
- return bakeBallPixels(d,mask);
+/** `k`: the skin's scale (X5: 2 = 512 x 256 for the item panel's one ball on view, see sharpen()). */
+function ballSkin(d:BallDesign,k=1):Uint8ClampedArray{
+ const W=BALL_SKIN_W*k,H=BALL_SKIN_H*k;let mask:Uint8ClampedArray|null=null;
+ if(d.pattern.kind!=='none'){const m=document.createElement('canvas');m.width=W;m.height=H;drawPatternMask(m,d.pattern.kind,d.pattern.seed);mask=m.getContext('2d')!.getImageData(0,0,W,H).data;m.width=m.height=1;}
+ return bakeBallPixels(d,mask,W,H);
 }
 
-/** A ball turntable on a 2D canvas of `size` px: draw(angle) shades the skin onto a disc, turned `angle` radians about the vertical. */
+/** A ball turntable on a 2D canvas of `size` px: draw(angle) shades the skin onto a disc, turned `angle` radians about the vertical.
+ *  X5 (Dec 15 2026, WEEK-AUDIT-2 #12: the panel's ball looked blocky on a phone: at the 1x skin one texel spans ~3 css px of a 250 px
+ *  ball): the disc's skin lookups are kept at 2x (the same texels at 1x: row >> 1, col / 2), and sharpen() swaps in a 2x skin. Only the
+ *  item panel calls it, once, for the one ball on view (+384 KB skin, gone with the spinner on close); shelves / walls / thumbs stay 1x. */
 export function createBallSpinner(asset:string,size:number){
- const W=BALL_SKIN_W,H=BALL_SKIN_H,skin=ballSkin(ballOf(asset)),r=size/2-2,n=size*size;
+ const W2=BALL_SKIN_W*2,H2=BALL_SKIN_H*2,d=ballOf(asset),r=size/2-2,n=size*size;let W=BALL_SKIN_W,skin=ballSkin(d);
  const row=new Int32Array(n).fill(-1),col=new Float32Array(n),shade=new Float32Array(n),spec=new Float32Array(n);
  const L=[-.45,.6,.66],Ll=Math.hypot(L[0],L[1],L[2]);L[0]/=Ll;L[1]/=Ll;L[2]/=Ll;const HV=[L[0],L[1],L[2]+1],Hl=Math.hypot(HV[0],HV[1],HV[2]);HV[0]/=Hl;HV[1]/=Hl;HV[2]/=Hl;/* half vector, viewer on +z */
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const nx=(x+.5-size/2)/r,ny=-(y+.5-size/2)/r,q=nx*nx+ny*ny;if(q>1)continue;const nz=Math.sqrt(1-q),i=y*size+x;
   // the bake's direction convention (islandGear dirOf): dir = (-cos(ph) sin(th), cos(th), sin(ph) sin(th)), u = ph/2pi, v = th/pi
-  let u=Math.atan2(nz,-nx)/(Math.PI*2);if(u<0)u+=1;row[i]=Math.min(H-1,Math.floor(Math.acos(Math.max(-1,Math.min(1,ny)))/Math.PI*H));col[i]=u*W;
+  let u=Math.atan2(nz,-nx)/(Math.PI*2);if(u<0)u+=1;row[i]=Math.min(H2-1,Math.floor(Math.acos(Math.max(-1,Math.min(1,ny)))/Math.PI*H2));col[i]=u*W2;
   const lam=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);shade[i]=.5+.58*lam;spec[i]=Math.pow(Math.max(0,nx*HV[0]+ny*HV[1]+nz*HV[2]),48)*.32;}
  let img:ImageData|null=null;
  return {size,
-  draw(ctx:Ctx2,angle:number){if(!img)img=ctx.createImageData(size,size);const o=img.data,sh=((angle/(Math.PI*2))%1+1)%1*W;
-   for(let i=0;i<n;i++){const j=i*4,rr=row[i];if(rr<0){o[j+3]=0;continue;}let c=Math.floor(col[i]+sh);if(c>=W)c-=W;const k=(rr*W+c)*4,s=shade[i],p=spec[i]*255;
+  /** the 2x skin (one bake, ~0.1 s on a Mac: the panel calls it after the first frame) */
+  sharpen(){if(W<W2){skin=ballSkin(d,2);W=W2;}},
+  draw(ctx:Ctx2,angle:number){if(!img)img=ctx.createImageData(size,size);const o=img.data,sh=((angle/(Math.PI*2))%1+1)%1*W,one=W<W2,f=one?.5:1;
+   for(let i=0;i<n;i++){const j=i*4,rr=one?row[i]>>1:row[i];if(rr<0){o[j+3]=0;continue;}let c=Math.floor(col[i]*f+sh);if(c>=W)c-=W;const k=(rr*W+c)*4,s=shade[i],p=spec[i]*255;
     o[j]=Math.min(255,skin[k]*s+p);o[j+1]=Math.min(255,skin[k+1]*s+p);o[j+2]=Math.min(255,skin[k+2]*s+p);o[j+3]=255;}
    ctx.putImageData(img,0,0);ctx.beginPath();ctx.arc(size/2,size/2,r,0,Math.PI*2);ctx.lineWidth=Math.max(2,size/70);ctx.strokeStyle='#203a33';ctx.stroke();},
  };

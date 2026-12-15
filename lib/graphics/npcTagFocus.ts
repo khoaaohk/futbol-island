@@ -18,3 +18,10 @@ export function pickTagFocus<T extends TagCandidate>(current:T|null,items:readon
  if(current!==null&&best!==null&&current!==best&&current.distance<range&&eligible(current)&&best.distance>current.distance-margin)return current;
  return best;
 }
+/**
+ * X5 (Dec 15 2026, WEEK-AUDIT-2 #9): a townsperson standing between the camera and the player drew their name tag + speech bubble
+ * giant and cut by the screen edges. Island-wide clamp for both: a plate `w` metres wide is shrunk so it never covers more than
+ * TAG_SCREEN of the screen's width (a 3.5 m tag: from about 17 m on a portrait phone, so the island's 43 m camera never changes it),
+ * and the tag fades out between 3 m and 1.5 m from the camera (islandNpcs.ts: `Math.max(0,Math.min(1,d/1.5-1))`). Pure, per shown plate (one tag + a few bubbles).
+ */
+export const tagFit=(d:number,c:{fov:number;aspect:number},w:number)=>Math.min(1,1.2/* 2 x TAG_SCREEN .6 */*d*Math.tan(c.fov*.00873)*c.aspect/w)||1;

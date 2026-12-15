@@ -93,6 +93,7 @@ async function cacheResumeSet(a:{x:number;z:number}){if(resumeDone)return;resume
   arrivalOk=(await resumeSetCached(a))!==false;D.beacon(('s2:resume +'+n+(arrivalOk?' ok':' miss')).slice(0,32));}catch{/* best effort: a miss only means the square, as before */}}
 /** Map travel (Town.tsx go): the stadium / West station chosen = prepare now (once per trip). */
 export function stadium2TravelPrepare(to:string){if(!installed)return;if(to==='stadium'||to==='station-west'){stadiumPrepare('outside');}}
+let seenDone=false;
 export function installStadium2Area(L:S2Land,deps?:S2AreaDeps):()=>void{if(deps)D=deps;
  installed?.();
  const west=westRect(L),st={x:L.S2_WEST_STATION.x,z:L.S2_WEST_STATION.z},now=()=>{try{return performance.now();}catch{return Date.now();}};
@@ -108,6 +109,9 @@ const P:S2Policy={
   skip:(s,id)=>s.low&&!inside&&isWest(id)&&rectPointDistance(bowlShape(L).rect,s.x,s.z)>AWAY_R,
   moved:(sign,ids,mb,res)=>{const n=ids.filter(isWest).length;if(!n)return;let w=0;for(const id of res)if(isWest(id))w++;D.beacon(`s2w:${sign}${n} r${mb.toFixed(0)} p${w}`.slice(0,32));},
   tick:s=>{const d=Math.hypot(st.x-s.x,st.z-s.z);if(!resumeDone&&Math.hypot(s.x-L.S2_STADIUM.x,s.z-L.S2_STADIUM.z)<170)void cacheResumeSet(L.S2_ARRIVAL);/* at the stadium only */
+   /* X5 (Dec 15 2026): the first time the player is at the stadium (within 120 m of the centre: the arrival spot is 111 m, the facade 82.5 m;
+      by map, train or on foot) the travel map's "NEW" on its pin goes (IslandTravelMap.tsx STADIUM_SEEN_KEY: the same string). Once a page. */
+   if(!seenDone&&Math.hypot(s.x-L.S2_STADIUM.x,s.z-L.S2_STADIUM.z)<120){seenDone=true;try{localStorage.setItem('fi2-stadium-seen-v1','1');}catch{/* private mode: NEW stays */}}
    if(!prepping&&approachDue(s,st)){prepping=true;D.areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
    else if(prepping&&(d<=S2_PREP_DONE_M||d>S2_PREP_FAR_M)){prepping=false;D.areaViewer('s2-west',null);}},
  };

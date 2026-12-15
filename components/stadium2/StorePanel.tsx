@@ -27,7 +27,7 @@ function ItemStage({item,reduced}:{item:StoreItem;reduced:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null),wrap=useRef<HTMLDivElement>(null);
  const drawn=item.kind==='jersey'||item.kind==='ball'||item.kind==='boots';
  useEffect(()=>{const c=canvas.current,w=wrap.current;if(!drawn||!c||!w)return;
-  const css=Math.round(Math.min(w.clientWidth,w.clientHeight,420))||280,dpr=Math.min(2,window.devicePixelRatio||1),px=Math.round(Math.min(css*dpr,item.kind==='ball'?360:840));/* the ball is shaded per pixel every turn frame: <= 360 px (130k pixels), the CSS scales it */
+  const css=Math.round(Math.min(w.clientWidth,w.clientHeight,420))||280,dpr=Math.min(item.kind==='ball'?2:3,window.devicePixelRatio||1),px=Math.round(Math.min(css*dpr,item.kind==='ball'?360:840));/* X5: flat items (drawn once a face, no per-frame work) up to 3x: crisp on a 3x phone, <= 840 px *//* the ball is shaded per pixel every turn frame: <= 360 px (130k pixels), the CSS scales it */
   c.width=px;c.height=px;c.style.width=css+'px';c.style.height=css+'px';const g=c.getContext('2d');if(!g)return;
   const ball=item.kind==='ball'?A.createBallSpinner(item.asset,px):null;
   let angle=item.kind==='ball'?.7:0,face=-1,raf=0,last=0,start=0,drag:{x:number;a:number}|null=null,alive=true;
@@ -43,11 +43,13 @@ function ItemStage({item,reduced}:{item:StoreItem;reduced:boolean}){
    if(t-start<AUTO_MS)raf=requestAnimationFrame(loop);};
   // the first draw waits one frame, so the frame that opens the panel holds only the DOM
   raf=requestAnimationFrame(()=>{raf=0;if(!alive)return;render();if(!reduced)raf=requestAnimationFrame(loop);});
+  // X5 (WEEK-AUDIT-2 #12): 0.3 s after the first frame the one ball on view gets its 2x skin (itemArt sharpen), then redraws once
+  const sharp=ball?setTimeout(()=>{if(!alive)return;ball.sharpen();render();},300):0;
   const down=(e:PointerEvent)=>{drag={x:e.clientX,a:angle};c.setPointerCapture?.(e.pointerId);};
   const move=(e:PointerEvent)=>{if(!drag)return;angle=drag.a+(e.clientX-drag.x)/css*Math.PI;render();};
   const up=()=>{if(drag&&!ball){const t=performance.now();start=Math.cos(angle)>=0?t:t-2800;angle=Math.cos(angle)>=0?0:Math.PI;render();}drag=null;};
   c.addEventListener('pointerdown',down);c.addEventListener('pointermove',move);c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
-  return()=>{alive=false;if(raf)cancelAnimationFrame(raf);c.removeEventListener('pointerdown',down);c.removeEventListener('pointermove',move);c.removeEventListener('pointerup',up);c.removeEventListener('pointercancel',up);c.style.transform='';shrink(c);};
+  return()=>{alive=false;clearTimeout(sharp);if(raf)cancelAnimationFrame(raf);c.removeEventListener('pointerdown',down);c.removeEventListener('pointermove',move);c.removeEventListener('pointerup',up);c.removeEventListener('pointercancel',up);c.style.transform='';shrink(c);};
  },[item,drawn,reduced]);
  const markup=drawn?null:toyIconMarkup(toyId(item.asset));
  return <div ref={wrap} className={styles.stage} data-s2-stage={item.kind}>

@@ -278,5 +278,6 @@ console.log('train-ride kneel: ok');
  console.log('train-ride travel off the train ok');}
 {const map=require('fs').readFileSync(require('path').join(__dirname,'..','components/IslandTravelMap.tsx'),'utf8'),A=require('assert');
  // owner Nov 25 2026 (phone, from the train): an off-screen station's edge chip lying over a place's pin on screen passes the tap to that pin
- A(/data-station-chip=[^\n]*onClick=\{e=>\{const pin=e\.detail>0\?pinUnder\(e\.clientX,e\.clientY\):null;if\(pin\)\{pin\.dispatchEvent/.test(map)&&/const pinUnder=[^\n]*elementsFromPoint[^\n]*\.map-destination/.test(map),'a station chip over a visible pin travels to that place');
- console.log('train-ride map chip over a pin ok');}
+ // X5 (Dec 15 2026): the chips were switched off on Nov 27 (owner: "keep the map simpler") and their dead builder was removed (first-load bytes)
+ A(!/data-station-chip|SHOW_STATION_CHIPS|pinUnder/.test(map),'no off-screen station chips (owner Nov 27 2026)');
+ console.log('train-ride map: no station chips ok');}
