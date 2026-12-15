@@ -565,7 +565,7 @@ export const S2_TURF_NIGHT=r2(S2N.turfMid-.2);/* N1 night: the fallback flat emi
  *  `S2_DEFER=false` turns it off alone. Beacons: `s2:defer <m>` (deferred at build), `s2:mounted <n> draws[ late <why> <slices>]`. */
 /** night-B (Dec 15): OFF: the deferred mount left one indivisible ~0.31 s s2Parts task ~0.5 s after control (NIGHT-A.md); the bowl mounts
  *  in the load as on live until s2Parts is sliced (<= 50 ms pieces). O1b / O2 / O3 / O5 stay on. */
-export const S2_DEFER=false;
+export const S2_DEFER=true;
 export const S2_DEFER_FAR_M=200;
 export const S2_MOUNT_NOW_M=150;
 export const S2_DEFER_WAIT_MS=1200;
