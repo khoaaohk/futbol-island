@@ -19,7 +19,7 @@
 import * as T from 'three';
 import {globePlace,GLOBE_PROJECTOR,GLOBE_RULES,type GlobeStatId} from './placement';
 import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
-import {LAND,WATER} from './landMask';
+import {paintGlobeAtlas,atlasCheck,ATLAS_CHECK} from './atlasPaint';
 import {globePanel} from './globePanelState';
 import {globeViewState,globeFadeTarget,globeFadeStep,type GlobeViewState} from './globeView';
 import {linkedTexturedMaterial,type StoreFrontsUpdate} from '../storeFronts';
@@ -66,9 +66,9 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  const canvas=document.createElement('canvas');canvas.width=A.w;canvas.height=A.h;const g=canvas.getContext('2d')!;
  let map:T.CanvasTexture|null=null,sphereMat:T.ShaderMaterial|null=null,glowMat:T.ShaderMaterial|null=null,bandMat:T.Material|null=null;
  let group:T.Group|null=null,sphere:T.Mesh|null=null,glow:T.Mesh|null=null,rim:T.Mesh|null=null,screens:T.Mesh|null=null,water:T.Mesh|null=null,pond:{m:T.Material;rs:boolean}|null=null,pondTries=0;
- let step=0,raf=0,gone=false,tries=0,timer:ReturnType<typeof setTimeout>|0=0,cam:T.Camera|null=null,shown=false,compiling=false;
+ let step=0,fontWait=0,raf=0,gone=false,tries=0,timer:ReturnType<typeof setTimeout>|0=0,cam:T.Camera|null=null,shown=false,compiling=false;
  let data:GlobeSnapshot|null=null,painted:GlobeSnapshot|null=null,built:GlobeSnapshot|null=null,goEl:HTMLButtonElement|null=null,near:typeof G.kiosks[number]|null=null;
- let forceHide=false,bandNight=-1;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'|'sample',water:false};
+ let forceHide=false,bandNight=-1;const stats={draws:0,programs:2,tris:0,shownAt:0,compileMs:0,source:'' as ''|'live'|'saved'|'sample',water:false,uploads:0,mountedAt:performance.now(),firstUpload:0,dataUpload:0,shownMs:0,atlas:null as null|{land:number;word:number;rim:number;ok:boolean;retries?:number}};
  const font=(px:number)=>`800 ${px}px ${getComputedStyle(document.body).getPropertyValue('--font-body').trim()||'Arial'}, Arial, sans-serif`;
  const uni={uMap:{value:null as T.Texture|null},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uFade:{value:0},uR:{value:G.r}};
  // ---- data: the live endpoint (CDN cached), else the bundled snapshot; repaint the tickers / cards + rebuild the points when it lands
@@ -79,40 +79,27 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    if(globeSampleAllowed(location.hostname)){data=GLOBE_SAMPLE;stats.source='sample';globePanel.setData(GLOBE_SAMPLE,'sample');}};
  void load();
  // ---- the atlas -----------------------------------------------------------------------------------------------------------------
- const ll=(lon:number,lat:number):[number,number]=>[(lon+180)/360*A.w,(90-lat)/180*256];
- const ring=(r:readonly number[])=>{g.beginPath();for(let i=0;i<r.length;i+=2){const [x,y]=ll(r[i],r[i+1]);if(i)g.lineTo(x,y);else g.moveTo(x,y);}g.closePath();};
- function paintBase(){g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,A.w,256);
-  g.globalCompositeOperation='lighter';g.fillStyle='#ff0000';for(const r of LAND){ring(r);g.fill();}
-  g.globalCompositeOperation='source-over';/* water back over the land: clear only the red */
-  for(const r of WATER){g.save();ring(r);g.clip();g.fillStyle='#000';g.fillRect(0,0,A.w,256);g.restore();}
-  // polish2-P3: the island's marker as land (a small island + a star round it) at GLOBE_ISLAND
-  {const [ix,iy]=ll(GLOBE_ISLAND.lon,GLOBE_ISLAND.lat);g.fillStyle='#ff0000';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?5:12;g.lineTo(ix+Math.cos(a)*rr*1.3,iy+Math.sin(a)*rr);}g.closePath();g.fill();}
-  // the wordmark (green, rows 0..127): FUTBOL ISLAND + a plain gap (ROUND4-Q7, owner Dec 13: "remove the star between futbol and island": the
-  // gap is 4 spaces, about two letters, so repeats never jam into 'ISLAND FUTBOL'), repeated to fill the strip exactly (the shader repeats it round the band)
-  g.globalCompositeOperation='lighter';g.fillStyle='#00ff00';g.textBaseline='middle';g.textAlign='left';
-  const word='FUTBOL ISLAND',sep='    ';let px=104;g.font=font(px);const unit=()=>g.measureText(word+sep).width;let n=Math.max(1,Math.floor(A.w/unit()));
-  while(unit()*n>A.w&&px>40){px-=2;g.font=font(px);}const sx=A.w/n/unit();g.save();g.scale(sx,1);for(let k=0;k<n;k++)g.fillText(word+sep,k*unit(),66);g.restore();
-  g.globalCompositeOperation='source-over';}
- function paintTickers(){const t=data?.totals;g.save();g.beginPath();g.rect(0,0,A.w,192);g.clip();
-  // clear the blue channel of rows 0..191 only (keep red / green): draw with 'darken' against #ffff00
-  g.globalCompositeOperation='darken';g.fillStyle='#ffff00';g.fillRect(0,0,A.w,192);g.globalCompositeOperation='lighter';
-  /* ROUND3-R3: two strips (the rows above / below the one wordmark band): the five totals the owner named, spread round the sphere */
-  const st=(l:string,n:number|undefined)=>statParts(l,n).text;
-  const strips:string[][]=[[st('COUNTRIES',t?.countries),st('PLAYER VISITS',t?.players),st('GAMES PLAYED',t?.gamesPlayed)],
-   [st('MINUTES PLAYED',t?.minutesPlayed),st('CARDS COLLECTED',t?.cardsCollected)]];
-  strips.forEach((pair,si)=>{const y0=si*64,slot=A.w/pair.length;pair.forEach((s,i)=>{g.font=font(30);const w=Math.min(slot-24,g.measureText(s).width+44),cx=slot/2+i*slot;
-   g.fillStyle='#000080';g.beginPath();g.roundRect(cx-w/2,y0+8,w,48,24);g.fill();g.fillStyle='#00007f';g.textAlign='center';g.textBaseline='middle';g.fillText(s,cx,y0+33,w-30);});});
-  g.restore();g.globalCompositeOperation='source-over';}
- function paintRim(){const y=256;g.fillStyle=C.kiosk;g.fillRect(0,y,A.w,64);g.fillStyle=C.gold;g.fillRect(0,y,A.w,4);g.fillRect(0,y+60,A.w,4);
-  g.fillStyle=C.cream;g.font=font(34);g.textAlign='center';g.textBaseline='middle';g.fillText('PLAYERS FROM ALL OVER THE WORLD  ★  FUTBOL ISLAND  ★',A.w/2,y+33,A.w-24);}
+ /* globe-ios (Dec 14, the owner's iPhone: a solid green ball + a blank band on first sight): WebKit drops this detached canvas's pixels
+    seconds after a paint, so the atlas is ALWAYS painted whole (atlasPaint.ts) right before an upload (renderer.initTexture: the upload
+    happens in the same task), checked first (atlasCheck on a 128 x 64 copy: one retry + one console line 'globe:atlas retry'), and
+    re-painted + re-uploaded after a lost / restored WebGL context and when the page comes back from the background */
  const CARD:Record<GlobeStatId,[string,(s:GlobeSnapshot)=>number]>={players:['PLAYER VISITS',s=>s.totals.players],countries:['COUNTRIES',s=>s.totals.countries],
   games:['GAMES PLAYED',s=>s.totals.gamesPlayed],minutes:['MINUTES PLAYED',s=>s.totals.minutesPlayed],cards:['CARDS COLLECTED',s=>s.totals.cardsCollected]};
- function paintCards(){const K=A.card;G.kiosks.forEach((k,i)=>{const x=i*K.w,y=K.y,[label,get]=CARD[k.stat];
-  g.fillStyle=C.kiosk;g.fillRect(x,y,K.w,K.h);g.fillStyle=C.gold;g.fillRect(x+10,y+12,K.w-20,6);
-  /* ROUND3-R3: LABEL: on top, the number under it (reads "LABEL: NUMBER"; statParts, the pills' own helper) */
-  const sp=statParts(label,data?get(data):null);g.textAlign='center';g.textBaseline='middle';g.fillStyle=C.gold;g.font=font(22);g.fillText(sp.label,x+K.w/2,y+46,K.w-16);
-  g.fillStyle=C.cream;const v=sp.num;let px=64;g.font=font(px);while(g.measureText(v).width>K.w-22&&px>26){px-=2;g.font=font(px);}
-  g.fillText(v,x+K.w/2,y+104);g.fillStyle='#9fc9b8';g.font=font(16);g.fillText('Tap to see more',x+K.w/2,y+170,K.w-16);});}
+ function paintAll(){const t=data?.totals,st=(l:string,n:number|undefined)=>statParts(l,n).text;
+  paintGlobeAtlas(g,{...A,font,island:GLOBE_ISLAND,colors:C,
+   /* ROUND3-R3: two strips (the rows above / below the one wordmark band): the five totals the owner named, spread round the sphere */
+   strips:[[st('COUNTRIES',t?.countries),st('PLAYER VISITS',t?.players),st('GAMES PLAYED',t?.gamesPlayed)],[st('MINUTES PLAYED',t?.minutesPlayed),st('CARDS COLLECTED',t?.cardsCollected)]],
+   cards:G.kiosks.map(k=>{const [label,get]=CARD[k.stat],sp=statParts(label,data?get(data):null);return {label:sp.label,num:sp.num};})});}
+ let probe:CanvasRenderingContext2D|null=null,retried=0;
+ function checkAtlas(){if(!probe){const c=document.createElement('canvas');c.width=ATLAS_CHECK.sw;c.height=ATLAS_CHECK.sh;probe=c.getContext('2d',{willReadFrequently:true});}
+  if(!probe)return {land:-1,word:-1,rim:-1,ok:true};probe.clearRect(0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh);probe.drawImage(canvas,0,0,A.w,A.h,0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh);
+  return atlasCheck(probe.getImageData(0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh).data);}
+ /** paint the whole atlas, check it (one retry), then (once the texture's colour space is set: step 2) upload it in this same task */
+ function repaint(){painted=data;paintAll();let r=checkAtlas();
+  if(!r.ok){retried++;paintAll();const r2=checkAtlas();console.info('globe:atlas retry',JSON.stringify({first:r,then:r2}));r=r2;}
+  stats.atlas=r;stats.atlas.retries=retried;stats.uploads++;if(!stats.firstUpload)stats.firstUpload=+(performance.now()-stats.mountedAt).toFixed(0);if(data&&!stats.dataUpload)stats.dataUpload=+(performance.now()-stats.mountedAt).toFixed(0);if(map){map.needsUpdate=true;if(bandMat)renderer.initTexture(map);}}
+ let dirty=false,fontRedraws=0;const onRestore=()=>{dirty=true;},onFont=()=>{if(fontRedraws<2){fontRedraws++;dirty=true;}}/* a late web font: at most 2 redraws */,onVisible=()=>{if(document.visibilityState==='visible')dirty=true;};
+ renderer.domElement.addEventListener('webglcontextrestored',onRestore);document.addEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.addEventListener?.('loadingdone',onFont);
  // ---- geometry ----------------------------------------------------------------------------------------------------------------------
  function screensGeo(){const K=A.card,parts:T.BufferGeometry[]=[];G.kiosks.forEach((k,i)=>{const q=new T.PlaneGeometry(1.62,1.52),uv=q.getAttribute('uv') as T.BufferAttribute;
    const u0=(i*K.w+3)/A.w,u1=((i+1)*K.w-3)/A.w,v1=1-(K.y+2)/A.h,v0=1-(K.y+K.h-2)/A.h;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)?u1:u0,uv.getY(j)?v1:v0);
@@ -170,15 +157,17 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)},uBeam:{value:col(C.beam)},uLandC:{value:col(C.land)},uSea:{value:col(C.ocean)}},vertexShader:GLOW_VS,fragmentShader:GLOW_FS});}
  // ---- paced preparation: one step per animation frame (uploads, builds and links spread over calm frames, never at first sight) ----
  const tick=()=>{raf=0;if(gone)return;const t0=performance.now();let wait=false;
-  if(step===0)paintBase();
-  else if(step===1){painted=data;paintTickers();paintRim();paintCards();map=new T.CanvasTexture(canvas);map.name='s2-globe-atlas';map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;
+  if(step===0){/* globe-ios: the atlas's font ready first (fillText with a font still loading draws a fallback / nothing on iOS); <= 300 ms, then the UI sans; a font that lands later redraws (fonts 'loadingdone') */
+   if(fontWait===0){fontWait=1;const fs=(document as Document&{fonts?:FontFaceSet}).fonts;const go=()=>{fontWait=2;};if(!fs)go();else{Promise.race([fs.load(font(104),'FUTBOL ISLAND').then(()=>fs.ready),new Promise(r=>setTimeout(r,300))]).then(go,go);}}
+   if(fontWait<2){raf=requestAnimationFrame(tick);return;}}
+  else if(step===1){map=new T.CanvasTexture(canvas);map.name='s2-globe-atlas';map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;
    map.anisotropy=1;map.generateMipmaps=false;map.minFilter=T.LinearFilter;/* 1024 x 512 RGBA8 = 2 MB on the GPU, no mip chain (the owner's memory limit) */uni.uMap.value=map;}
   else if(step===2){if(!pond&&pondTries<10&&!seekPond(2)){raf=requestAnimationFrame(tick);return;}/* round4-Q6: the pond's material, a slice a frame */
    const src=linkedTexturedMaterial(scene,renderer);
    if(!src&&tries<60||src&&!pond&&pondTries<10){tries++;if(src){pondTries++;pondStack=null;}timer=setTimeout(()=>{timer=0;if(!gone)raf=requestAnimationFrame(tick);},1000);return;}
    if(src){const c=src.clone() as T.MeshStandardMaterial;c.map=map;map!.colorSpace=(src as T.MeshStandardMaterial).map!.colorSpace;c.color.set('#ffffff');if('emissive' in c)c.emissive.set('#000000');bandMat=c;}
    else{map!.colorSpace=T.SRGBColorSpace;bandMat=new T.MeshLambertMaterial({map});stats.programs=3;}
-   bandMat.name='s2-globe-band';renderer.initTexture(map!);}
+   bandMat.name='s2-globe-band';repaint();/* globe-ios: painted whole + checked + uploaded in this task (was: painted frames / seconds earlier) */}
   else if(step===3){group=new T.Group();group.name='s2-globe';group.position.set(G.x,G.y+G.cy,G.z);
    sphereMat=makeSphereMat();Object.assign(sphereMat.uniforms,uni);sphere=new T.Mesh(new T.SphereGeometry(G.r,SEG.w,SEG.h),sphereMat);sphere.name='s2-globe-sphere';
    glowMat=makeGlowMat();Object.assign(glowMat.uniforms,uni);built=data;glow=new T.Mesh(glowGeo(data),glowMat);glow.name='s2-globe-glow';glow.frustumCulled=true;glow.renderOrder=2;
@@ -189,7 +178,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    screens=new T.Mesh(screensGeo(),bandMat!);screens.name='s2-globe-screens';screens.matrixAutoUpdate=false;
    for(const m of [sphere,glow,rim,screens]){m.castShadow=false;m.receiveShadow=false;}if(water)water.castShadow=false;}
   else if(step===4){if(!cam){wait=true;}else if(!compiling){compiling=true;const c0=performance.now(),tmp=new T.Group();tmp.add(group!,rim!,screens!);if(water)tmp.add(water);
-    const done=()=>{stats.compileMs=+(performance.now()-c0).toFixed(1);if(gone)return;scene.add(group!,rim!,screens!);if(water){scene.add(water);water.updateMatrixWorld(true);}rim!.updateMatrix();shown=true;stats.shownAt=performance.now();
+    const done=()=>{stats.compileMs=+(performance.now()-c0).toFixed(1);if(gone)return;scene.add(group!,rim!,screens!);if(water){scene.add(water);water.updateMatrixWorld(true);}rim!.updateMatrix();shown=true;stats.shownAt=performance.now();stats.shownMs=+(stats.shownAt-stats.mountedAt).toFixed(0);
      stats.tris=[sphere!,glow!,rim!,screens!,...(water?[water]:[])].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);};
     const r=renderer as T.WebGLRenderer&{compileAsync?:(o:T.Object3D,c:T.Camera,s?:T.Object3D|null)=>Promise<unknown>};
     (r.compileAsync?r.compileAsync(tmp,cam,scene as T.Scene):Promise.resolve(r.compile(tmp,cam,scene as T.Scene))).then(done,done);return;}}
@@ -219,14 +208,14 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
      /* night-n3: the kiosk screens + the rim band (one cloned island material) lit at night like the shop fronts (one uniform, set on change) */
      if(bandNight!==STADIUM_NIGHT.value){bandNight=STADIUM_NIGHT.value;const col=(bandMat as T.MeshStandardMaterial|null)?.color;if(col){const [r,gg,b]=shopNightColor(bandNight);col.setRGB(r,gg,b);}}
-     if(data&&painted!==data){painted=data;paintTickers();paintCards();map!.needsUpdate=true;}if(data&&built!==data){built=data;const old=glow!.geometry;glow!.geometry=glowGeo(data);old.dispose();
+     if(data&&painted!==data||dirty){dirty=false;repaint();}/* globe-ios: new stats, a restored context or back from the background: the WHOLE atlas again */if(data&&built!==data){built=data;const old=glow!.geometry;glow!.geometry=glowGeo(data);old.dispose();
       stats.tris=[sphere!,glow!,rim!,screens!,...(water?[water]:[])].reduce((a,m)=>a+(m.geometry.index?m.geometry.index.count:m.geometry.getAttribute('position').count)/3,0);}}
     stats.draws=on?(sphere!.visible?1+(glow!.visible?1:0):0)+(rim!.visible?(water?3:2):0):0;}
    /* round4-Q8: the island's outline on the kiosk in reach (gold) / pointed at on desktop (white) */
    {const live=shown&&c.onFoot&&c.canEnter&&!globePanel.get();if(!outlines&&live)outlines=createPlaceOutlines(scene,renderer.domElement,kioskTargets);
     outlines?.update({near:near?kioskTargets[G.kiosks.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live});}
    return near?{key:GLOBE_FOCUS_KEY,distance:best}:null;},
-  dispose(){gone=true;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
+  dispose(){gone=true;renderer.domElement.removeEventListener('webglcontextrestored',onRestore);document.removeEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.removeEventListener?.('loadingdone',onFont);probe=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
    for(const m of [sphere,glow,rim,screens,water])m?.geometry.dispose();/* the pond's material is the island's: never disposed here */sphereMat?.dispose();glowMat?.dispose();bandMat?.dispose();map?.dispose();
    if(goEl)goEl.hidden=true;globePanel.close();}};}
 
