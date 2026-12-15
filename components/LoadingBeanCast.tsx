@@ -35,6 +35,10 @@ const EXIT_DELAY=[.12,.04,.18,0,0];
  *  - <img loading="lazy">: the visible ones are in the first viewport and take the preloaded bytes at once, the hidden
  *    group's (display:none) never download, and React adds no automatic head preload for them (it did for eager imgs);
  *  - the inline placeholder (background) paints with the first frame; the entrance is one short unstaggered fade.
+ *  - X3-load N5 (Dec 15 2026): `src` is the LAST prop. React sets attributes in prop order on an <img> that is not yet in its <picture>
+ *    or the page; WebKit starts the fetch the moment `src` is set, so with src first a phone fetched all 10 WebP (5 large + 5 small,
+ *    hidden groups too) beside the 3 AVIF it shows: 13 requests / ~140 KB after the Play tap. With loading / sizes / srcset set first
+ *    the lazy rule holds: only the preloaded AVIF of the shown group (tests/x3-loading-cast.cjs).
  */
 /** `lite` (the server-rendered placeholder at `/`, components/IslandLoadingStatic.tsx, hidden for title-screen visitors): no head
  *  preloads and no inline data-URI placeholders, so a visitor who never enters the game downloads none of it; the stills come
@@ -54,7 +58,7 @@ export default function LoadingBeanCast({variant='island',variation=0,lite=false
       {groups.map(([g,G])=>{return <div key={g} className={`${styles.group} ${styles[g]}`} style={{aspectRatio:`${G.w}/${G.h}`}}>
         {G.items.map((c,i)=>{const {width,height}=dimensions[c.id];
           const style={left:`${c.x/G.w*100}%`,bottom:`${c.b/G.h*100}%`,height:`${height*c.s/G.h*100}%`,'--d':`${i*.03}s`,'--x':`${EXIT_DELAY[i]}s`,...(variant==='arcade'?{'--arcade-exit-delay':`${.95+(g==='row'?([...G.items].sort((a,b)=>a.x-b.x).findIndex(item=>item.id===c.id)):(g==='right'?2:0)+i)*.12}s`}:{}),backgroundImage:`var(--inline-${c.id})`} as CSSProperties;
-          const img=<img className={styles.castMember} data-cast={c.id} style={style} src={src(c.id).large} srcSet={srcSet(c.id)} sizes={sizes(g,c.id,c.s)} width={width} height={height} alt="" loading="lazy" decoding="async" fetchPriority="high" draggable={false}/>;
+          const img=<img className={styles.castMember} data-cast={c.id} style={style} loading="lazy" decoding="async" fetchPriority="high" sizes={sizes(g,c.id,c.s)} srcSet={srcSet(c.id)} width={width} height={height} alt="" draggable={false} src={src(c.id).large}/>;
           return <picture key={c.id}>{avif&&<source type="image/avif" srcSet={srcSet(c.id,'avif')} sizes={sizes(g,c.id,c.s)}/>}{img}</picture>;})}
       </div>;})}
     </div></>);

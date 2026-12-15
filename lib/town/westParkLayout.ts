@@ -198,7 +198,9 @@ export const trailPoints=(t:Trail):P[]=>{const pts=trailLegs(t).flatMap((c,i)=>i
 export const ringPoints=()=>{const {x,z,w,d,r}=BOWL_RING,a=w/2-r,b=d/2-r,pts:P[]=[];
  for(const [cx,cz,a0] of [[a,b,0],[-a,b,Math.PI/2],[-a,-b,Math.PI],[a,-b,Math.PI*1.5]] as const)for(let i=0;i<=16;i++){const t=a0+i/16*Math.PI/2;pts.push([x+cx+Math.cos(t)*r,z+cz+Math.sin(t)*r]);}
  pts.push(pts[0]);return pts;};
-export const segDistance=(x:number,z:number,pts:readonly P[])=>{let best=Infinity;for(let i=0;i<pts.length-1;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(x-ax-t*dx,z-az-t*dz));}return best;};
+/* X3-load N3 (Dec 15 2026): with the switch on (~250k calls at load, 228 ms self on a desktop CPU) the land chunk's bit-identical box-tree
+ * version answers (lib/town/segDistanceTree.ts, ~30x; tests/x3-segdistance.cjs); off: this plain loop (7k calls). */
+export const segDistance:(x:number,z:number,pts:readonly P[])=>number=S2W?S2W.s2SegDist:(x,z,pts)=>{let best=Infinity;for(let i=0;i<pts.length-1;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(x-ax-t*dx,z-az-t*dz));}return best;};
 /** Every park path as a polyline (the trails, then the bowl's ring): the world's ribbons and the map draw these same points. */
 export const parkPathLines=()=>[...PARK_TRAILS.map(trailPoints),...(S2W?[]:[ringPoints()])/* stadium-join: no old ring walk with lag_stadium2 */];
 /** Inside the bowl's footprint (+ margin)? */
@@ -208,7 +210,7 @@ const inPoly=(poly:readonly {x:number;z:number}[],x:number,z:number)=>{let c=fal
 export const onGrass=(x:number,z:number)=>inPoly(INTERIOR_GRASS,x,z);
 let grassRing:P[]|null=null;
 /** Distance (m) to the lawn's edge (the grass / sand line), either side of it. */
-export const grassEdgeDistance=(x:number,z:number)=>{grassRing??=[...INTERIOR_GRASS.map(p=>[p.x,p.z] as P),[INTERIOR_GRASS[0].x,INTERIOR_GRASS[0].z]];return segDistance(x,z,grassRing);};
+export const grassEdgeDistance=(x:number,z:number)=>{grassRing??=[...INTERIOR_GRASS,INTERIOR_GRASS[0]].map(p=>[p.x,p.z] as P);/* X3: same ring, fewer bytes (pays for N3's hand-over) */return segDistance(x,z,grassRing);};
 /** On the beach: land, off the lawn (the dry sand between the grass edge and the waterline). */
 export const onBeach=(x:number,z:number)=>onIsland(x,z)&&!onGrass(x,z)&&distanceToShore(x,z)>=2;
 let lines:P[][]|null=null,linesElev=false;
@@ -217,7 +219,7 @@ let lines:P[][]|null=null,linesElev=false;
 export function onWalkPath(x:number,z:number,margin=0){
  if(onApron(x,z,margin))return true;
  const q=pondQ(x,z,POND_RIM+margin);if(q<1&&!inPond(x,z,-margin))return true;
- if(!lines||linesElev!==elevationOn()){lines=parkPathLines();linesElev=elevationOn();}for(const l of lines)if(segDistance(x,z,l)<TRAIL_WIDTH/2+margin)return true;return false;
+ const e=elevationOn();if(!lines||linesElev!==e){lines=parkPathLines();linesElev=e;}for(const l of lines)if(segDistance(x,z,l)<TRAIL_WIDTH/2+margin)return true;return false;
 }
 /** On any park paving (the plaza or a walk path)? */
 export function onParkPaving(x:number,z:number,margin=0){

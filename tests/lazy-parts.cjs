@@ -20,7 +20,13 @@ const staticImports=src=>[...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s*'([^
  // The customizer used to grant the starter kit when it mounted at boot: Town still does, at the same moment.
  assert.match(town,/if\(!ready\|\|failed\)return;ensureStarterKit\(\);let stop=\(\)=>\{\};const cancel=calmQ\(\)\.admit\('prefetch',20000[^,]*,\(\)=>\{stop=prefetchOnIdle\(\[/,'starter kit still granted when the island is ready (release-2: the idle prefetch is admitted by the calm queue; calm off = its own 8 s timer, as before)');
  // Prefetch triggers: one idle warm-up, the HUD focus, Paths opening, a new player's welcome.
- assert.match(town,/admit\('prefetch',20000[^,]*,\(\)=>\{stop=prefetchOnIdle\(\[loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadConversation,loadCoachLesson\],0\)/);
+ assert.match(town,/admit\('prefetch',20000[^,]*,\(\)=>\{stop=prefetchOnIdle\(\[loadPathsPanel,loadBottleLogo,loadCustomizer,loadFieldLearning,loadCoachLesson\],0\)/);
+ // X3-load N4 (Dec 15 2026): the NPC conversation chunk (295 KB gzip, ~900 KB to parse) left the idle warm-up (it landed ~9.6 s after
+ // control on a phone, beside the packs still streaming): it warms when the Talk prompt shows (the HUD focus, <= 1 s idle) or on open.
+ // The NPCs themselves are world objects (not in this chunk): the square's cast draws from frame 0 either way.
+ assert.ok(!/prefetchOnIdle\(\[[^\]]*loadConversation/.test(town),'the conversation chunk is not in any idle warm-up list');
+ assert.match(town,/const part=hudFocus==='talk'\?loadConversation:/,'the Talk prompt (HUD focus) warms the conversation chunk');
+ assert.match(town,/if\(part\)prefetchWhenIdle\(part\)/,'... in the next idle moment');
  assert.match(town,/useEffect\(\(\)=>\{if\(!ready\)return;return lateRun\(\(\)=>\{[^\n]*hudFocus==='vending'\?loadVending[^\n]*if\(part\)prefetchWhenIdle\(part\);\}\);\},\[hudFocus,ready\]\);/,'HUD-focus warming starts once the island is interactive, in an idle moment (lateRun: at once unless ?late=1)');assert.match(town,/hudFocus==='enter'\?loadCoaches/);
  assert.match(town,/calmQ\(\)\.admit\('thoughts',3000,\(\)=>\{stop=prefetchOnIdle\(\[loadNpcThoughts\],0\)/,'first-visit diet: the NPC thought book warms 3 s after the island is interactive');
  assert.match(town,/if\(settingsOpen\)\{void import\('\.\/CardCollection'\);prefetchPart\(loadFieldLearning\);\}/);
