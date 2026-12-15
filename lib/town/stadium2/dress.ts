@@ -145,8 +145,9 @@ function lawPic(pic:string,W:number,H:number):Shape[]{const out:Shape[]=[],C=LAW
 export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<string,{c:string;night:S2Mark;pos:number[]}>();
  const put=(key:string,c:string,night:S2Mark,tri:number[][])=>{let e=acc.get(key);if(!e){e={c,night,pos:[]};acc.set(key,e);}for(const v of tri)e.pos.push(...v);};
  for(const b of s2LawBoards()){const s=P.sides.find(q=>q.id===b.side)!,o0=s2World(s,s.wall,b.a,0),o1=s2World(s,s.wall,b.a+1,0),out=[b.nx,b.nz];
-  /* the viewer's right (facing the wall from the walk) = out x up: (-nz, nx) in xz; as side-local a: its sign along the side's a axis */
-  const rs=Math.sign((-out[1])*(o1.x-o0.x)+out[0]*(o1.z-o0.z))||1;
+  /* the viewer's right (facing the wall from the walk, looking along -out) = (-out) x up = (nz, -nx) in xz; as side-local a: its sign along
+     the side's a axis. night-C: was out x up = the viewer's LEFT: every number + pictogram came out mirrored (number right, picture left). */
+  const rs=Math.sign(out[1]*(o1.x-o0.x)-out[0]*(o1.z-o0.z))||1;
   const V=(u:number,hh:number,d:number)=>{const p=s2World(s,s.wall+d,b.a+rs*u,hh);return [p.x,P.baseY+hh,p.z];};
   /* a face toward the walk: wound so its normal points out (front-facing from the walk) */
   const quad=(u0:number,u1:number,h0:number,h1:number,d:number)=>{const q=[V(u0,h0,d),V(u1,h0,d),V(u1,h1,d),V(u0,h1,d)],e1=[q[1][0]-q[0][0],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
