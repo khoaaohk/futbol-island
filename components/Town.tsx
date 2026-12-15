@@ -123,7 +123,7 @@ import {createTagOcclusion,tagOccluderSolids} from '@/lib/town/tagOcclusion';
 import type {NpcDefinition} from '@/lib/town/npcDialogues';
 import {useQuizProgress,getQuizProgress} from '@/lib/town/quizProgress';
 import {equippedActions} from '@/lib/town/equipmentActions';
-import {CLASSIC_BALL,addBallPatches,createBallAppearance} from '@/lib/graphics/ballAppearance';
+import {createBallAppearance} from '@/lib/graphics/ballAppearance';
 import {createShopBallSkin} from '@/lib/graphics/shopBallSkin';
 import {kitFromGear} from '@/lib/multiplayer/kit';import {noteLocalMotion} from '@/lib/multiplayer/localAnim';
 import {NO_GEAR,SHOP_GEAR_EVENT,gearOutfit,isGearStorageKey,readIslandGear,teamOutfitWithBoots,type IslandGear} from '@/lib/shop/islandGear';
@@ -954,9 +954,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>{vehicle.dispose();backpack.dispose();});
     const npcs=Array.from({length:2},(_,i)=>{const rig=createPlayer('local'+i,i%2?'away':'home');rig.setShirtNumber(i?4:8);const dress=sideGameDress('local'+i,i%2?'away':'home',i?4:8);rig.setBeanLook(dress.look,dress.outfit);scene.add(rig.root);return rig;});
     disposers.add(()=>{npcs.forEach(r=>r.dispose());});
-    const ballMaterial=new T.MeshStandardMaterial({color:CLASSIC_BALL.color,roughness:CLASSIC_BALL.roughness});const ballAppearance=createBallAppearance(ballMaterial),shopBallSkin=createShopBallSkin(ballMaterial);let shopBallOn=false;const ball=new T.Mesh(new T.SphereGeometry(CLASSIC_BALL.radius,CLASSIC_BALL.widthSegments,CLASSIC_BALL.heightSegments),ballMaterial);ball.castShadow=true;ball.name='player-ball';scene.add(ball);
+    const ballMaterial=new T.MeshStandardMaterial();/* white; colour, finish and skin from ballAppearance.setStyle */const ballAppearance=createBallAppearance(ballMaterial),shopBallSkin=createShopBallSkin(ballMaterial);let shopBallOn=false;const ball=new T.Mesh(ballAppearance.geometry,ballMaterial);ball.castShadow=true;ball.name='player-ball';scene.add(ball);
     disposers.add(()=>{ballAppearance.dispose();shopBallSkin.dispose();});
-    addBallPatches(ball,.19);const ballPatches=ball.children.slice();// six dark pentagons (hidden under a Kit Shop ball, whose skin has its own panels); the shop snapshots (StorePreviews) add the same ones
+    // X4 (Dec 15 2026): ONE draw: the six dark pentagons are in the ball's own geometry (ballAppearance; was 7 meshes); bare() under a Kit Shop ball, whose skin has its own panels
     const ring=new T.Mesh(new T.RingGeometry(.48,.54,48),new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide}));ring.name='player-foot-ring';ring.rotation.x=-Math.PI/2;scene.add(ring);const RING_LINE=.026;let ringLineAt=0;const ringNormal=new T.Vector3(0,1,0),ringFace=new T.Vector3(0,0,1);const hiddenMarker=createHiddenPlayerMarker(ring);scene.add(hiddenMarker.root);
     disposers.add(()=>hiddenMarker.dispose());
     const rideChange=createRideChange();scene.add(rideChange.root);
@@ -1469,8 +1469,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       stowRide:()=>{if(rideRef.current!=='walk'&&rideRef.current!=='jetpack'){rideRef.current='walk';setRideMode('walk');}},
       // A picked-up practice ball on the walking ball: plain white with the classic dark panels (owner Nov 25 2026; the Kit Shop
       // skin steps aside); null = the player's own ball again.
-      setBallStyle:style=>{if(style){if(shopBallOn){shopBallSkin.setDesign(null);shopBallOn=false;for(const patch of ballPatches)patch.visible=true;}ballAppearance.invalidate();ballAppearance.setStyle('classic');ballMaterial.color.set('#ffffff');ballAppearance.invalidate();}
-        else{const shopBall=shopBallSkin.setDesign(gearRef.current.ball);ballAppearance.invalidate();if(!shopBall)ballAppearance.setStyle(customizationRef.current.ball);shopBallOn=shopBall;for(const patch of ballPatches)patch.visible=!shopBall;}},
+      setBallStyle:style=>{if(style){if(shopBallOn){shopBallSkin.setDesign(null);shopBallOn=false;}ballAppearance.invalidate();ballAppearance.setStyle('classic','#ffffff');ballAppearance.invalidate();}
+        else{const shopBall=shopBallSkin.setDesign(gearRef.current.ball);ballAppearance.invalidate();if(!shopBall)ballAppearance.setStyle(customizationRef.current.ball);else ballAppearance.bare();shopBallOn=shopBall;}},
       impact:(x,y,z)=>ballEffects.impact(x,y,z),goal:()=>{setGoals(n=>n+1);setScored(true);goalTimer=2.5;},wake:()=>wakeLoopRef.current?.()});
     disposers.add(()=>practice.dispose());
     yield;seg('cannon');const cannon=createBallCannon(scene,{teleport:(x,z,yaw)=>{location.x=x;location.z=z;velocity.x=velocity.z=0;rooftop.reset(x,z);player.root.rotation.y=yaw;arrivalFacing=yaw;},kick:()=>sound.ball('kick'),impact:(x,y,z)=>ballEffects.impact(x,y,z),splash:(x,y,z)=>ballEffects.splash(x,y,z)});// Summit Isle Ball Cannon (idle: flag checks)
@@ -2525,7 +2525,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const customizationChanged=appliedCustomization!==customizationRef.current||appliedGear!==gearRef.current;
       if(customizationChanged){appliedCustomization=customizationRef.current;appliedGear=gearRef.current;const ownOutfit=gearOutfit(playerOutfit(appliedCustomization),appliedGear);player.setAppearance(appliedCustomization);player.setBeanLook(beanLookFor(appliedCustomization),ownOutfit);beanSkinOf(player)?.setBackName(backNameTexture(appliedGear.jersey?.name,appliedGear.jersey?.font));/* the worn jersey's back name, painted once per name/font change (backNameTexture.ts), own player only */vehicle.setCustomization(appliedCustomization);backpack.setKit(ownOutfit);
        // Kit Shop ball first (lib/graphics/shopBallSkin.ts); none worn = the backpack/vending ball style as before.
-       const shopBall=shopBallSkin.setDesign(appliedGear.ball);if(!shopBall&&shopBallOn)ballAppearance.invalidate();if(!shopBall)ballAppearance.setStyle(appliedCustomization.ball);if(shopBall!==shopBallOn){shopBallOn=shopBall;for(const patch of ballPatches)patch.visible=!shopBall;}}
+       const shopBall=shopBallSkin.setDesign(appliedGear.ball);if(!shopBall&&shopBallOn)ballAppearance.invalidate();if(!shopBall)ballAppearance.setStyle(appliedCustomization.ball);if(shopBall!==shopBallOn){shopBallOn=shopBall;if(shopBall)ballAppearance.bare();}}
       // Team colours for the player's own character while the draw-the-pass lesson or rooftop knockout is on (lib/town/beanLooks mainPlayerDress); own look restored after.
       {const inTeam=Boolean(lessonRef.current)||liveKnockout.joined;if(inTeam!==appliedTeamLook||inTeam&&customizationChanged){appliedTeamLook=inTeam;const c=customizationRef.current,g=gearRef.current,d=mainPlayerDress(beanLookFor(c),gearOutfit(playerOutfit(c),g),inTeam,DEFAULT_PLAYER_NUMBER);player.setBeanLook(d.look,inTeam?teamOutfitWithBoots(d.outfit,g):d.outfit);}}
       const isParachuting=jetActions.state.phase==='parachute',airJuggling=isParachuting&&jetActions.state.juggleAge>=0,airJuggleCycle=jetActions.state.juggleAge/.8,airJugglePhase=airJuggleCycle-Math.floor(airJuggleCycle),airJuggleSide=(Math.floor(airJuggleCycle)%2===0?1:-1) as -1|1;if(skyJugglingRef.current!==airJuggling){skyJugglingRef.current=airJuggling;setSkyJuggling(airJuggling);}if(parachutingRef.current!==isParachuting){parachutingRef.current=isParachuting;setParachuting(isParachuting);}

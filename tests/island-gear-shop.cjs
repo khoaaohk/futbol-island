@@ -58,7 +58,7 @@ const base={...DEFAULT_HOME_KIT,kind:'kit',number:10};
  //    the shop offers Wear / Take off and signals the same tab; the island still reads the owned key only through lib/shop.
  {const town=read('components/Town.tsx'),skin=read('lib/graphics/shopBallSkin.ts'),room=read('components/shop/ShopRoom.tsx'),buy=read('lib/shop/shopPurchases.ts');
   assert(/const customizationChanged=appliedCustomization!==customizationRef\.current\|\|appliedGear!==gearRef\.current;\s*if\(customizationChanged\)\{[^\n]*gearOutfit\(playerOutfit\(appliedCustomization\),appliedGear\)/.test(town),'player dressed from the gear when it changes');
-  assert(/shopBallSkin\.setDesign\(appliedGear\.ball\)/.test(town)&&/ballAppearance\.invalidate\(\)/.test(town)&&/patch\.visible=!shopBall/.test(town),'shop ball replaces the vending skin and hides the classic patches');
+  assert(/shopBallSkin\.setDesign\(appliedGear\.ball\)/.test(town)&&/ballAppearance\.invalidate\(\)/.test(town)&&/if\(shopBall\)ballAppearance\.bare\(\)/.test(town),'shop ball replaces the vending skin and hides the classic patches');
   assert(/shopBallSkin\.dispose\(\)/.test(town),'ball skin disposed with the island');
   assert(/addEventListener\('storage',onStorage\)/.test(town)&&/addEventListener\(SHOP_GEAR_EVENT,read\)/.test(town)&&/removeEventListener\(SHOP_GEAR_EVENT,read\)/.test(town),'live updates, listeners removed');
   assert(/teamOutfitWithBoots\(d\.outfit,g\)/.test(town),'team kit keeps your boots');

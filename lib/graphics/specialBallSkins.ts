@@ -23,8 +23,8 @@ export function drawSpecialBallSkin(c:CanvasRenderingContext2D,style:string):str
  * their shape on the ball instead of stretching into blobs near the poles. Painted once and cached by ballAppearance. */
 function telstar(c:CanvasRenderingContext2D){
  // Twice the usual skin size so panel edges stay crisp in close-up previews.
- c.canvas.width=256;c.canvas.height=128;
- const W=c.canvas.width,H=c.canvas.height,g=(1+Math.sqrt(5))/2,faces:{n:number[];r:number;pent:boolean}[]=[];
+ c.canvas.width=256;c.canvas.height=144;/* X4: + ballAppearance's patch block under the 128 skin rows */
+ const W=256,H=128,g=(1+Math.sqrt(5))/2,faces:{n:number[];r:number;pent:boolean}[]=[];
  const add=(v:number[],pent:boolean)=>{const l=Math.hypot(v[0],v[1],v[2]);faces.push({n:v.map(x=>x/l),r:pent?2.3276:2.2672,pent});};
  for(const a of [-1,1])for(const b of [-1,1]){add([0,a,b*g],true);add([a,b*g,0],true);add([b*g,0,a],true);}
  for(const a of [-1,1])for(const b of [-1,1])for(const d of [-1,1])add([a,b,d],false);

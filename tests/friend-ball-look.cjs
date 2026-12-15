@@ -30,8 +30,8 @@ t('classic constants match the equipped classic skin and the island ball mesh',(
  assert.equal(mat.map,null);assert.equal(fm.map,null,'no texture: the pattern is geometry, like the island ball');
  assert.equal(mat.roughness,fm.roughness);assert.equal(mat.emissive.getHex(),fm.emissive.getHex());assert.ok(fm.vertexColors);assert.equal(fm.color.getHex(),0xffffff,'white base: vertex colours give the tones');
  const town=read('components/Town.tsx');
- assert.match(town,/new T\.SphereGeometry\(CLASSIC_BALL\.radius,CLASSIC_BALL\.widthSegments,CLASSIC_BALL\.heightSegments\),ballMaterial\)/,'island ball built from the same constants');
- assert.match(town,/addBallPatches\(ball,\.19\)/);assert.equal(CLASSIC_BALL.radius,.19);
+ // X4 (Dec 15 2026): the island ball IS this geometry now (ballAppearance owns it): one draw, as friends'.
+ assert.match(town,/const ball=new T\.Mesh\(ballAppearance\.geometry,ballMaterial\)/,'island ball = createBallAppearance\'s classic geometry');assert.equal(CLASSIC_BALL.radius,.19);
 });
 t('friend geometry = island sphere (same radius + segments) + the six addBallPatches pentagons in the patch colour',()=>{
  const g=B.createClassicBallGeometry(.19),pos=g.attributes.position,col=g.attributes.color;
@@ -41,8 +41,8 @@ t('friend geometry = island sphere (same radius + segments) + the six addBallPat
  for(let i=0;i<sn;i++){assert.ok(close(pos.getX(i),sphere.attributes.position.getX(i))&&close(pos.getY(i),sphere.attributes.position.getY(i))&&close(pos.getZ(i),sphere.attributes.position.getZ(i)));}
  const base=new T.Color(CLASSIC_BALL.color),dark=new T.Color(CLASSIC_BALL.patch);
  assert.ok(close(col.getX(0),base.r)&&close(col.getY(0),base.g)&&close(col.getZ(0),base.b),'sphere is the classic cream');
- // the island ball's actual patches
- const island=new T.Group();const patches=B.addBallPatches(island,.19);assert.equal(island.children.length,6);
+ // the pre-X4 island ball's patches (addBallPatches, restated): CLASSIC_BALL.patchOffset along each axis, facing out
+ const island=new T.Group();for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const p=new T.Mesh(circle,new T.MeshStandardMaterial({color:CLASSIC_BALL.patch})),u=new T.Vector3(...d);p.position.copy(u).multiplyScalar(CLASSIC_BALL.patchOffset);p.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),u);island.add(p);}const patches={dispose(){}};
  const v=new T.Vector3();let o=sn;
  for(const p of island.children){
   assert.equal(p.material.color.getHex(),dark.getHex(),'island patch colour = CLASSIC_BALL.patch');p.updateMatrix();

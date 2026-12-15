@@ -312,7 +312,7 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
  *  Leaving restores every mesh's own visibility at once (compiled and drawn before: no new program). Returns the per-frame step. */
 export const F1_KEEP=190;
 /** F1 counters (headless probes: window.__s2probe.f1): frames inside, chunk meshes hidden now, restores, per-updater skips while inside. */
-export const s2F1={inside:0,hidden:0,extra:0,restored:0,/** stadium-polish: chunk meshes the walls hide now */occ:0,/** round3-R4: corridor-hidden meshes now; the north screen hidden (1) */cor:0,screen:0,/** week-W2 O3: meshes the inside trim hides now */trim:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
+export const s2F1={inside:0,hidden:0,extra:0,restored:0,/** stadium-polish: chunk meshes the walls hide now */occ:0,/** round3-R4: corridor-hidden meshes now; the north screen hidden (1) */cor:0,screen:0,/** week-W2 O3: meshes the inside trim hides now */trim:0,/** X4 N2: chunk meshes the sight trim hides now */sight:0,skips:{trains:0,sharks:0,mantas:0,whaleShark:0,traffic:0,openSea:0,pondLife:0,orchard:0} as Record<string,number>};
 let viewNow:()=>StadiumView=()=>'away';
 /** week-W2 O1: world.ts's region show / hide (f1Setup's `restore`): run once when deferred meshes join the town */
 let f1Restore:(()=>void)|null=null;
@@ -355,6 +355,64 @@ export const S2_INSIDE_WEST_CELL=-9;
 export function s2InsideTrimmed(name:string,parent:string|null|undefined):boolean{if(!S2_INSIDE_TRIM)return false;
  if(S2_INSIDE_NAMES.includes(name)||(!!parent&&S2_INSIDE_PARENTS.includes(parent)))return true;
  if(!S2_INSIDE_WEST9||!name.startsWith('island-chunk-'))return false;const cx=Number(name.slice('island-chunk-'.length).split(':')[0]);return Number.isFinite(cx)&&cx<=S2_INSIDE_WEST_CELL;}
+/** X4 N2 (WEEK-AUDIT-2 N2 / N8: at pitch side 43 of 91 draws were not stadium): the SIGHT trim. The wall rule (f1Setup occStep,
+ *  occlude.ts) can only take a mesh whose BOX lies wholly outside the footprint and under the rim; the island's merged chunk meshes are
+ *  ~100 m cells, so the ones round the bowl straddle the footprint by their box although none of their vertices is in the bowl, and the
+ *  tall ones (trees, roofs) stand over the rim by a few metres although from a camera down in the bowl the sight line over the far
+ *  rim passes metres above them. Here each such chunk is cut once into columns (its vertices binned in S2_SIGHT.cell m squares, each
+ *  column = the true bounds of its vertices) and a column is hidden when the wall hides it from the camera with its top LIFTED to the
+ *  height where the sight line to that top crosses the outer wall's line (the farthest possible crossing: the footprint rectangle's
+ *  edge in the column's bearing wedge); the lifted box goes through the same s2WallHides (gate / tunnel mouths, padding, 8 m rule).
+ *  A chunk is hidden only when ALL its columns are. Candidates: island chunks of the near ring (not F1's far set, not the W2 west
+ *  cells) with no vertex within the outer wall (+S2_SIGHT.wallPad m); a shadow-casting chunk only when every column is under the rim
+ *  (a taller one could throw a shadow over it into the bowl). The hide set depends on the camera's ZONE (S2_SIGHT.zone m squares,
+ *  S2_SIGHT.band m height bands): it is worked out for the zone's four corners at the band's top (any camera in the zone), kept in a
+ *  small table (S2_SIGHT.cache zones) and applied only when the camera enters another zone; everything comes back the frame the
+ *  camera rises over the rim or the view leaves 'inside'. Proof (Node, the real island): tests/x4-sight-trim.cjs. */
+/** OFF (X4, Dec 15): proven safe (tests/x4-sight-trim.cjs) but at the measured cameras (night-a :10106 pitch side west, the east seat,
+ *  pitch side east) it takes ~0 of the chunks actually drawn (those have vertices inside the wall, or lie in a gate / corner-tunnel
+ *  bearing wedge, which the wall rule keeps), while its first inside frame cuts ~0.53 M vertices into columns (167 ms in Node on a
+ *  Mac: a phone hitch). Turn on only with the column build sliced into idle time AND a passage-aware opening rule (see X4-DRAW-TRIM.md). */
+export let S2_SIGHT_TRIM=false;
+/** tests / a build A/B only (`window.__fi2`-free: called from Node or a probe holding the module) */
+export function _x4SightOn(on:boolean){S2_SIGHT_TRIM=on;}
+export const S2_SIGHT={cell:8,zone:2,band:1,wallPad:1,/** m of margin on the lifted top */lift:.5,cache:256} as const;
+export type S2Column={x0:number;x1:number;z0:number;z1:number;top:number};
+/** PURE: a mesh's vertices (local positions + its world matrix elements) as columns; null when any vertex lies within the wall (+pad). */
+export function s2Columns(pos:ArrayLike<number>,e:ArrayLike<number>,inWall:(x:number,z:number)=>boolean,cell:number=S2_SIGHT.cell):S2Column[]|null{
+ const cols=new Map<number,S2Column>();
+ for(let i=0;i+2<pos.length;i+=3){const a=pos[i],b=pos[i+1],c=pos[i+2],x=e[0]*a+e[4]*b+e[8]*c+e[12],y=e[1]*a+e[5]*b+e[9]*c+e[13],z=e[2]*a+e[6]*b+e[10]*c+e[14];
+  if(!Number.isFinite(x+y+z))continue;if(inWall(x,z))return null;const k=Math.floor(x/cell)*4096+Math.floor(z/cell),o=cols.get(k);
+  if(!o)cols.set(k,{x0:x,x1:x,z0:z,z1:z,top:y});else{if(x<o.x0)o.x0=x;if(x>o.x1)o.x1=x;if(z<o.z0)o.z0=z;if(z>o.z1)o.z1=z;if(y>o.top)o.top=y;}}
+ return [...cols.values()];}
+/** PURE: the height (world y) at which the sight line from the camera to the column's top can cross the outer wall at the farthest
+ *  (the footprint rectangle's edge over the column's bearing wedge; a crossing is never past the column itself). */
+export function s2SightTop(cx:number,cy:number,cz:number,c:S2Column,foot:{x:number;z:number;halfX:number;halfZ:number}):number{
+ if(c.top<=cy)return c.top;const X0=foot.x-foot.halfX,X1=foot.x+foot.halfX,Z0=foot.z-foot.halfZ,Z1=foot.z+foot.halfZ;
+ const exit=(a:number)=>{const dx=Math.cos(a),dz=Math.sin(a);let t=Infinity;if(dx>1e-9)t=Math.min(t,(X1-cx)/dx);if(dx<-1e-9)t=Math.min(t,(X0-cx)/dx);if(dz>1e-9)t=Math.min(t,(Z1-cz)/dz);if(dz<-1e-9)t=Math.min(t,(Z0-cz)/dz);return Math.max(0,t);};
+ const W=(a:number)=>{while(a>Math.PI)a-=2*Math.PI;while(a<=-Math.PI)a+=2*Math.PI;return a;},mid=Math.atan2((c.z0+c.z1)/2-cz,(c.x0+c.x1)/2-cx);let lo=0,hi=0;
+ for(const [x,z] of [[c.x0,c.z0],[c.x0,c.z1],[c.x1,c.z0],[c.x1,c.z1]]){const d=W(Math.atan2(z-cz,x-cx)-mid);if(d<lo)lo=d;if(d>hi)hi=d;}
+ let far=Math.max(exit(mid+lo),exit(mid+hi));for(const [x,z] of [[X0,Z0],[X0,Z1],[X1,Z0],[X1,Z1]]){const d=W(Math.atan2(z-cz,x-cx)-mid);if(d>=lo&&d<=hi)far=Math.max(far,Math.hypot(x-cx,z-cz));}
+ const near=Math.hypot(Math.max(c.x0-cx,0,cx-c.x1),Math.max(c.z0-cz,0,cz-c.z1));if(near<=0)return Infinity;
+ return cy+(c.top-cy)*Math.min(1,far/near);}
+/** PURE: does the wall hide this column from (cx, cy, cz)? (its top lifted by s2SightTop, then the wall rule as for any box) */
+export function s2SightHides(cx:number,cy:number,cz:number,c:S2Column,ops:readonly S2Opening[],foot:{x:number;z:number;halfX:number;halfZ:number},horizon:number,inWall:(x:number,z:number)=>boolean):boolean{
+ const top=s2SightTop(cx,cy,cz,c,foot)+S2_SIGHT.lift;return top<horizon&&s2WallHides(cx,cy,cz,{x0:c.x0,x1:c.x1,z0:c.z0,z1:c.z1,top},ops,foot,horizon,inWall);}
+/** The sight trim's controller (f1Setup: `step()` every inside frame after the other rules, `off()` when the view leaves inside).
+ *  `busy(m)` = another rule holds this mesh (it is never taken or given back here). */
+export function s2SightTrim(meshes:readonly T.Mesh[],o:{ops:readonly S2Opening[];foot:{x:number;z:number;halfX:number;halfZ:number};horizon:number;inWall:(x:number,z:number)=>boolean;busy:(m:T.Mesh)=>boolean}){
+ let cand:{m:T.Mesh;cols:S2Column[]}[]|null=null,key=NaN;const hid=new Map<T.Mesh,boolean>(),table=new Map<number,T.Mesh[]>(),Z=S2_SIGHT.zone,Y=S2_SIGHT.band;
+ const inPad=(x:number,z:number)=>inS2Bowl(x,z,-S2_SIGHT.wallPad),v=new T.Vector3();
+ const list=()=>{if(cand)return cand;cand=[];for(const m of meshes){const p=m.geometry?.attributes?.position;if(!p||!m.name.startsWith('island-chunk-')||s2InsideTrimmed(m.name,null)||beyondKeep(m,o.foot,v))continue;/* F1's far set: hidden whole already */
+   m.updateMatrixWorld();const cols=s2Columns(p.array,m.matrixWorld.elements,inPad);if(!cols||!cols.length||m.castShadow&&cols.some(c=>c.top>=o.horizon))continue;cand.push({m,cols});}return cand;};
+ const zoneSet=(zx:number,zz:number,zy:number):T.Mesh[]=>{const y=(zy+1)*Y,out:T.Mesh[]=[];
+  for(const c of list())if(c.cols.every(col=>[0,Z].every(dx=>[0,Z].every(dz=>s2SightHides(zx*Z+dx,y,zz*Z+dz,col,o.ops,o.foot,o.horizon,o.inWall)))))out.push(c.m);return out;};
+ const off=()=>{for(const [m,v] of hid)m.visible=v;hid.clear();key=NaN;s2F1.sight=0;};
+ return {off,step(){if(!S2_SIGHT_TRIM)return;const c=S2_CAM;if(c.y>=o.horizon){if(hid.size||key===key)off();return;}
+  const zx=Math.floor(c.x/Z),zz=Math.floor(c.z/Z),zy=Math.floor(c.y/Y),k=(zx*8192+zz)*256+zy;if(k===key)return;key=k;
+  let set=table.get(k);if(!set){set=zoneSet(zx,zz,zy);if(table.size>=S2_SIGHT.cache)table.delete(table.keys().next().value!);table.set(k,set);}
+  for(const [m,v] of hid)if(!set.includes(m)){m.visible=v;hid.delete(m);}
+  for(const m of set)if(!hid.has(m)&&m.visible&&!o.busy(m)){hid.set(m,true);m.visible=false;}s2F1.sight=hid.size;}};}
 /** round3-R4: on the mid concourse (open to the bowl) the grass tufts show at the SW corner (17 px, ab-corners.json): kept there */
 export const F1_CORRIDOR_MID_KEEP:readonly string[]=['decals-main-island-tufts'];
 /** round3-R4 (audit #8, F-02): the north screen's pieces hidden while it stands between the follow camera and a player up on the north
@@ -426,10 +484,11 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
   for(const o of occ){if(corHid.has(o.m)||inHid.has(o.m))continue;const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
    if(hide){if(!occHid.has(o.m)&&o.m.visible){o.m.visible=false;occHid.add(o.m);}}else if(occHid.delete(o.m))o.m.visible=true;}
   s2F1.occ=occHid.size;};
- return ()=>{scrStep();const inside=stadium2Inside();if(!inside){inOff();corOff();corSig=-1;}if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;
+ const sight=s2SightTrim(meshes,{ops,foot,horizon,inWall,busy:m=>was.has(m)||occHid.has(m)||corHid.has(m)||inHid.has(m)||scrHid.has(m)});/* X4 N2 (hook) */
+ return ()=>{scrStep();const inside=stadium2Inside();if(!inside){inOff();corOff();corSig=-1;sight.off();}if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;
    if(inside){was.clear();for(const m of far){was.set(m,m.visible);m.visible=false;}s2F1.hidden=far.length;for(const m of extras())if(!was.has(m)){was.set(m,m.visible);m.visible=false;s2F1.extra++;}}
    else{for(const [m,on] of was)m.visible=on;was.clear();s2F1.hidden=0;s2F1.extra=0;s2F1.restored++;restore();}}
-  if(inside){inStep();corStep();occStep();s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
+  if(inside){inStep();corStep();occStep();sight.step();s2F1.inside++;for(const k of ['trains','sharks','mantas','whaleShark','traffic','openSea','pondLife','orchard'])s2Skip(k);/* stadium-join: Town skips the last four on the same view (stadium2Gate stadiumView) */}return inside;};}
 
 /** stadium-shape (owner Dec 11: "the stores / virtual shops should be here and not in the plaza"): the two shop fronts' bodies in the
  *  east facade's bays (storeFronts.ts storeFrontBoxes(): ~0.95 m out from the bay back; tests/stadium2-stores.cjs pins them): solid. */
