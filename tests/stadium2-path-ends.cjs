@@ -47,9 +47,33 @@ let failed=0;const ok=async(n,f)=>{try{await f();console.log('ok   '+n);}catch(e
    if(c.skew!=null&&Math.abs(slope-Math.abs(c.skew))>.05)bad.push(`${t.id} at ${c.id}: crosses at ${slope.toFixed(2)} m along per m, the posts expect ${c.skew}`);
    console.log(`     ${t.id} over ${c.id}: centre ${off.toFixed(2)} m off the deck centre, footprint half ${foot.toFixed(2)} of ${c.width/2}, slope ${slope.toFixed(2)}`);}}
   none(bad);});
- await ok('6. the stadium world\'s footpath crossings: each deck has a trail over it (KNOWN OPEN listed, not hidden)',()=>{const KNOWN_OPEN={'west-beach':'3 m deck on the west coast below the terrace wall: no trail reaches it (a 4.5 m trail would not fit the deck; see ROUND4-Q7.md)','park-west-trail':'its trail was dropped (stadium-join: the West Gate apron replaced it): the deck below the terrace wall is reached over the lawn (see ROUND4-Q7.md)'};
+ await ok('6. the stadium world\'s footpath crossings: each deck has a trail or a WEEK-W4 west path over it (0 known open)',()=>{const WPs=LS.s2WestPaths();
   const lines=WP.PARK_TRAILS.map(t=>WP.trailPoints(t)),bad=[];for(const c of TT.TRAIN_CROSSINGS.filter(c=>c.ped)){const k=TT.trackAt(c.s);if(k.x>-90)continue;/* the stadium world (x < -90) */
-   const has=lines.some(ln=>ln.some(q=>Math.hypot(q[0]-k.x,q[1]-k.z)<1.5));if(has)continue;if(KNOWN_OPEN[c.id])console.log('     KNOWN OPEN '+c.id+': '+KNOWN_OPEN[c.id]);else bad.push(c.id+' ('+k.x.toFixed(1)+','+k.z.toFixed(1)+') has no trail over it');}
+   const has=lines.some(ln=>ln.some(q=>Math.hypot(q[0]-k.x,q[1]-k.z)<1.5))||WPs.some(p=>{const a=p.inland[p.inland.length-1],b=p.beach[0];const t=((k.x-a[0])*(b[0]-a[0])+(k.z-a[1])*(b[1]-a[1]))/((b[0]-a[0])**2+(b[1]-a[1])**2);return t>0&&t<1&&Math.hypot(a[0]+(b[0]-a[0])*t-k.x,a[1]+(b[1]-a[1])*t-k.z)<.3;});
+   if(!has)bad.push(c.id+' ('+k.x.toFixed(1)+','+k.z.toFixed(1)+') has no path over it');}
   none(bad);});
+ /* WEEK-W4: the two west crossings' paths (landscape.ts S2_WEST_PATHS): from the platform's ends, square onto each deck's path line, the
+    footprint inside the deck (posts clear), over to the sand; no collider on them; clear of the line except on the deck */
+ await ok('7. the west crossing paths: platform end -> deck (centred, on its path line, footprint inside, stops at the deck feet) -> sand; no collider; off the line',()=>{const P=LS.S2_WEST_PATHS,bad=[];
+  for(const p of LS.s2WestPaths()){const c=TT.TRAIN_CROSSINGS.find(q=>q.id===p.id),k=TT.trackAt(c.s),n={x:k.tz,z:-k.tx};
+   const s0=p.inland[0],plat=W.walkSurfaces.filter(s=>s.height>.5&&inRect(s0[0]+(p.inland[1][0]-s0[0])*-.1,s0[1]+(p.inland[1][1]-s0[1])*-.1,s,.35));if(!plat.length)bad.push(p.id+' does not start at the platform end');
+   const a=p.inland[p.inland.length-1],b=p.beach[0],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),cr=Math.abs((dx*n.x+dz*n.z)/l),al=Math.abs((dx*k.tx+dz*k.tz)/l);
+   const sk=c.skew??0;if(Math.abs(al/cr-Math.abs(sk))>.06)bad.push(`${p.id}: crosses at ${(al/cr).toFixed(2)} m along per m, the posts expect ${sk}`);
+   const foot=P.w/2/cr;if(foot>c.width/2-.15)bad.push(`${p.id}: footprint half ${foot.toFixed(2)} > deck half ${c.width/2} - 0.15`);
+   for(const q of [a,b]){const h=TT.trackNearest(q[0],q[1],30);if(!h||Math.abs(h.d-P.foot)>.25)bad.push(p.id+' stops '+(h?h.d.toFixed(2):'?')+' m off the line (deck foot '+P.foot+')');}
+   const e=p.beach[p.beach.length-1];if(WP.onGrass(e[0],e[1]))bad.push(p.id+' beach end in the lawn');
+   const all=[...p.inland,...p.beach];for(let i=0;i<p.inland.length-1;i++){const q=p.inland[i],h=TT.trackNearest(q[0],q[1],30);if(h&&h.d<P.w/2+1.6)bad.push(p.id+' inland run '+h.d.toFixed(2)+' m from the line at '+q.map(v=>v.toFixed(1)));}
+   for(const o of on.obstacles){if(o.train)continue;for(const q of all)if(Math.abs(o.x-q[0])<o.w/2+P.w/2&&Math.abs(o.z-q[1])<o.d/2+P.w/2){bad.push(p.id+' collider at '+o.x.toFixed(1)+','+o.z.toFixed(1));break;}}
+   console.log(`     ${p.id}: ${all.length} points, deck crossing ${(al/cr).toFixed(2)} along per m (posts ${sk}), footprint half ${foot.toFixed(2)} of ${c.width/2}`);}
+  none(bad);});
+ /* WEEK-W4: the Kick-about Sands halt path (roadLink.ts RL_HALT_PATH): the north zebra's landing -> the platform, one continuous strip */
+ await ok('8. the north zebra\'s landing connects to the Kick-about Sands platform: one strip from the pavement\'s edge to under the platform\'s back edge, over the whole ribbon, clear of the shelter + lamp',()=>{
+  const RL=L('lib/town/stadium2/roadLink.ts'),H=RL.RL_HALT_PATH,P=RL.RL_HALT_LINE,bad=[];if(Math.abs(P[0][1]-H.z0)>1e-6||Math.abs(P[0][0]-RL.RL_FOOT_X.north)>1)bad.push('start '+P[0]+' not on the zebra landing (x '+RL.RL_FOOT_X.north.toFixed(2)+')');
+  let L0=0;for(let i=1;i<P.length;i++){const d=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(d>6.5)bad.push('gap '+d.toFixed(2)+' at '+i);L0+=d;}
+  const e=P[P.length-1],plat=W.walkSurfaces.filter(s=>s.height>.5&&inRect(e[0],e[1]-.5,s));if(!plat.length)bad.push('the end '+e.map(v=>v.toFixed(2))+' is not at the platform');
+  const ne=WP.PARK_TRAILS.find(t=>t.id==='north-east'),rib=WP.trailPoints(ne).filter(q=>q[1]<H.z0-.5);let s=0;for(const q of rib){let best=1e9,at=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dz)/(dx*dx+dz*dz))),d=Math.hypot(a[0]+dx*t-q[0],a[1]+dz*t-q[1]);if(d<best){best=d;at=i;}}
+   let sAt=0;for(let i=1;i<at;i++)sAt+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(best+WP.TRAIL_WIDTH/2*(q[1]<-186?.85:1)>RL.rlHaltHalf(sAt,L0)+.05)bad.push('ribbon edge out at '+q.map(v=>v.toFixed(1)));s++;}
+  const hw=H.wEnd/2;for(const o of on.obstacles)if(Math.abs(o.x-e[0])<o.w/2+hw&&o.z>e[1]-.2&&o.z<e[1]+6)bad.push('collider at the end '+o.x.toFixed(2)+','+o.z.toFixed(2));
+  console.log(`     ${P.length} points, ${L0.toFixed(1)} m, covers ${s} ribbon points, ends at ${e.map(v=>v.toFixed(2))}`);none(bad);});
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-path-ends: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

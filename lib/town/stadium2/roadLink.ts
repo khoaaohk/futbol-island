@@ -125,6 +125,20 @@ P.push({id:'s-pave-e',layer:'pave',poly:rect(-41,-39,seF.A[1],SZ1-RL.r),town:tru
 {const w=shuttleSide(RL_S.s,-H-PW);P.push({id:'s-pave-corner-out',layer:'pave',poly:[[w.x,w.z],backOut(RL_S.s,SZ1+PW),[sWo[0],SZ1+PW],sWo,[sW.x,sW.z]],skirt:[true,true,false,false,false]});}
 P.push({id:'s-pave-s-w',layer:'pave',poly:rect(sWo[0],-76,SZ1,SZ1+PW),skirt:[false,true,true,false]}/* unbroken from the corner to the Beach Kitchen's west wall */);
 export const RL_PIECES:readonly RLPiece[]=P;
+/** WEEK-W4 (known open: "no path north zebra -> Kick-about Sands halt"; the bus stop's paved link went with the service, round5-traffic): the
+ *  park footpath's gravel (SHUTTLE_FOOT_N: westPark's first-load ribbon, left as it is) ran on from the zebra's north landing and FADED into
+ *  the beach sand 6 m short of the halt's platform. ONE path from the landing to the platform: a gravel strip in the trail's own tone over
+ *  the ribbon (15 mm over it, its edges dropped to the ground by a rim face: no floating sheet) from the north pavement's outer edge
+ *  (z -165) along the footpath's own curve to its end, then straight on, square to the platform's back edge (a halt has no ramp: the
+ *  island's platforms are stepped onto, 0.55 m) in the 4.6 m gap between the shelter's back wall and the platform lamp (the shelter stands
+ *  on the platform's centre line, so the path meets the platform beside it, where the footpath already arrives); `w` covers the 4.5 m ribbon
+ *  and narrows to `wEnd` over the last `taper` m (the ribbon's own beach narrowing), the end tucked `tuck` m under the platform's edge. */
+export const RL_HALT_PATH={c:'#eddfbb',rim:'#cdbb93',lift:-.03,w:4.8,wEnd:3.6,taper:6,z0:RL.north.z-RL.town.half-RL.pave/* -165: the north pavement's outer edge */,platZ:-198.78,tuck:.3,x:-92.4,step:2} as const;
+export const RL_HALT_LINE:Pt[]=(()=>{const H=RL_HALT_PATH,c=SHUTTLE_FOOT_N,out:Pt[]=[];let t0=0;for(let i=0;i<=2000;i++){if(bz(c,i/2000)[1]<=H.z0){t0=i/2000;break;}}
+ const e=bz(c,1),n=Math.ceil((e[1]-H.z0)/-H.step);for(let i=0;i<=n;i++)out.push(bz(c,t0+(1-t0)*i/n));out[0]=[out[0][0],H.z0];
+ /* straight on to the platform: from the ribbon's end onto the gap's centre x (a gentle 0.1 m shift over 5.8 m) */out.push([H.x,H.platZ-H.tuck]);return out;})();
+/** The halt path's half width at a point s m from its start (total length `L`). */
+export const rlHaltHalf=(s:number,L:number)=>{const H=RL_HALT_PATH,k=Math.max(0,Math.min(1,(s-(L-H.taper))/H.taper));return (H.w+(H.wEnd-H.w)*k*k*(3-2*k))/2;};
 
 // ---- paint (the town's: comicRoads.ts dashes 2 m / gap 4 m, phase on the world grid (multiples of 6 m); edge lines h - 0.45, 0.1 wide) ----
 const M:RLMark[]=[];const along=(x0:number,x1:number,z:number,w:number,id:string,kind:RLMark['kind'])=>{M.push({id,kind,quad:[[x0,z-w/2],[x1,z-w/2],[x1,z+w/2],[x0,z+w/2]]});};

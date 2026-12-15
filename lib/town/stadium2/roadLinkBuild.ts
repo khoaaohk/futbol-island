@@ -4,7 +4,7 @@
 // programs); the lamps are the town's 'town' lampPost (lens = the shared LAMP_LENS paint: its night glow) with a comic glow spot each
 // (the island's ONE glow-spot instanced draw: +0 draws), as the stadium plaza's lamps. Static: nothing per frame.
 import * as T from 'three';
-import {RL,RL_PIECES,RL_MARKS,RL_LAMPS,RL_TOWN_FOOT,type Pt} from './roadLink';
+import {RL,RL_PIECES,RL_MARKS,RL_LAMPS,RL_TOWN_FOOT,RL_HALT_PATH,RL_HALT_LINE,rlHaltHalf,type Pt} from './roadLink';
 import {VERGE,DRAWN} from '../townDepth';
 import {lampPost} from '../lampPost';
 import {glowSpot} from '../comicProps';
@@ -86,6 +86,16 @@ export function buildRoadLink(t:RLTools):RLStats{
   count(pc.layer==='asphalt'?'linkAsphalt':'linkPave',n);
   {/* the paved footprint (no ground decal / tuft through it: merge-a's rule for the shuttle road) */const xs=pc.poly.map(p=>p[0]),zs=pc.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
    t.surfaceAreas.push({kind:rlAreaKind(x0,x1,z0,z1),x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}
+ // ---- WEEK-W4: the Kick-about Sands halt path (roadLink.ts RL_HALT_PATH): gravel over the footpath's ribbon, the zebra's landing -> the platform ----
+ {const H=RL_HALT_PATH,P=RL_HALT_LINE,n=P.length,yy=(x:number,z:number)=>t.g(x,z)+H.lift;let L=0;const S=[0];for(let i=1;i<n;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);S.push(L);}
+  const side=P.map((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,h=rlHaltHalf(S[i],L);return [[p[0]-dz/l*h,p[1]+dx/l*h],[p[0]+dz/l*h,p[1]-dx/l*h]] as [Pt,Pt];});
+  let k=0;for(let i=1;i<n;i++){const cz=(P[i][1]+P[i-1][1])/2,o=t.soup(H.c,cz,true),rim=t.soup(H.rim,cz,true),[a0,a1]=side[i-1],[b0,b1]=side[i];
+   const V=(q:Pt)=>[q[0],yy(q[0],q[1]),q[1]];up(o,V(a0),V(b0),V(b1),RL_UP);up(o,V(a0),V(b1),V(a1),RL_UP);k+=2;
+   /* the rim faces down both long edges (outward), from the strip's edge to 0.16 under the ground */for(const [p,q,sg] of [[a0,b0,1],[a1,b1,-1]] as const){const A=V(p),B=V(q),C=[q[0],t.g(q[0],q[1])-SKIRT,q[1]],D=[p[0],t.g(p[0],p[1])-SKIRT,p[1]];
+    const ex=q[0]-p[0],ez=q[1]-p[1],nx=-ez*sg,nz=ex*sg/* outward (left of the walking direction for side 0) */,fx=(B[1]-A[1])*(D[2]-A[2])-(B[2]-A[2])*(D[1]-A[1]),fz=(B[0]-A[0])*(D[1]-A[1])-(B[1]-A[1])*(D[0]-A[0]);
+    if(fx*nx+fz*nz>=0){rim.tri(A,B,C);rim.tri(A,C,D);}else{rim.tri(A,C,B);rim.tri(A,D,C);}k+=2;}
+   const xs=[a0[0],a1[0],b0[0],b1[0]],zs=[a0[1],a1[1],b0[1],b1[1]];t.surfaceAreas.push({kind:'paving',x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}
+  count('haltPath',k);}
  // ---- paint: every mark on its piece's surface + the paint lift (draped the same way) ----
  for(const mk of RL_MARKS){const cz=(mk.quad[0][1]+mk.quad[2][1])/2,o=t.soup(t.C.white,cz,RL_NS((mk.quad[0][0]+mk.quad[2][0])/2,cz))/* round5-polish: in the no-shadow area the marks join the link's no-shadow batch (in -3:1's shadow batch they stretched it to x -42: in view at the south join, +1 draw) */,town=mk.quad.every(p=>p[0]>=RL.ease.x1-1e-6);let n=0;
   for(const [a,b,c] of rlTriangles(mk.quad,(x,z)=>Y(x,z,town))){up(o,[a[0],Y(a[0],a[1],town)+t.mark,a[1]],[b[0],Y(b[0],b[1],town)+t.mark,b[1]],[c[0],Y(c[0],c[1],town)+t.mark,c[1]]);n++;}count('linkPaint',n);}

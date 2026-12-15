@@ -299,3 +299,94 @@ export const NW_GROUPS={pair:{dx:4.5,zN:-170,xW:-383.5/* polish2-merge: with the
 
 /** The bowl's centre (tests: the ring is measured from it). */
 export const S2_LAND_CENTRE={x:S2_STADIUM.x,z:S2_STADIUM.z} as const;
+
+// ---- WEEK-W4 (audit fix 5 / C-01, Dec 14 2026: "nothing at child height says where to go: the name board is 20 m up and off screen in the
+// game camera; 60 x 45 m panels of blank paving"): WAYFINDING PAINT on the paving. Words + arrows inlaid in a dark stone of the paving's
+// own family (S2_WAYFIND.c), one level over the joints, drawn by the bowl's DRESS (runtime: 0 draws, 0 materials, nothing baked in a pack):
+// dress.ts pushes s2WayfindParts() as 'outer' meshes (one line there). The letters are a 5 x 7 block font; each pixel 0.15 m across x 0.32 m
+// along the view (the fixed follow camera looks down ~32 deg: the 2.24 m letter reads ~1.2 m tall on screen, 16-30 px on the phone profile);
+// they read upright from the fixed camera (baseline along +x, up = -z: the camera's view runs 26 deg off -z). Cells are 1 m (0.75 m letter
+// + 0.25 m gap) and every line starts 0.125 m past a 5 m joint, so every joint falls in a gap between two letters (never through one);
+// each line's 2.24 m band lies 0.2 / 0.16 m inside its panel row. Arrows point at their target in the world (a rotated arrow inside its 2-cell box).
+// Football (AGENTS.md): the south plaza's open centre carries a pitch's CENTRE CIRCLE at its true size (r 9.15 m) and centre spot, inlaid
+// in the same stone, with "9.15 M" on its radius: the benches of the south rows already face it. Pinned by tests/stadium2-wayfinding.cjs.
+export const S2_WAYFIND={c:'#7a6648',px:.15,pz:.32,cell:1,glyph:.75,band:2.24,lift:.02,rows:[.2,2.6] as readonly number[]} as const;
+/** 5 x 7, row 0 = the top (north). */
+const WF_FONT:Readonly<Record<string,string>>={
+ A:'.###.#...##...#######...##...##...#',B:'####.#...##...#####.#...##...#####.',C:'.#####....#....#....#....#.....####',D:'####.#...##...##...##...##...#####.',
+ E:'######....#....####.#....#....#####',G:'.#####....#....#..###...##...#.####',H:'#...##...##...#######...##...##...#',I:'#####..#....#....#....#....#..#####',
+ L:'#....#....#....#....#....#....#####',M:'#...###.###.#.##...##...##...##...#',N:'#...###..##.#.##..###...##...##...#',O:'.###.#...##...##...##...##...#.###.',
+ P:'####.#...##...#####.#....#....#....',R:'####.#...##...#####.#.#..#..#.#...#',S:'.#####....#.....###.....#....#####.',T:'#####..#....#....#....#....#....#..',
+ U:'#...##...##...##...##...##...#.###.',Y:'#...##...#.#.#...#....#....#....#..',
+ '1':'..#...##....#....#....#....#...###.','5':'######....####.....#....##...#.###.','9':'.###.#...##...#.####....#....#.###.','.':'..............................##...'};
+/** A glyph's rectangles (col, row, w, h in pixels): runs per row, merged down while the run repeats (shuttleBuild.ts glyphRects' rule). */
+export function wfRects(g:string):[number,number,number,number][]{const out:[number,number,number,number][]=[],used=new Set<number>(),on=(c:number,r:number)=>g[r*5+c]==='#';
+ for(let r=0;r<7;r++)for(let c=0;c<5;c++){if(!on(c,r)||used.has(r*5+c))continue;let w=1;while(c+w<5&&on(c+w,r)&&!used.has(r*5+c+w))w++;
+  let h=1;grow:while(r+h<7){for(let k=0;k<w;k++)if(!on(c+k,r+h)||used.has((r+h)*5+c+k))break grow;if(c+w<5&&on(c+w,r+h)&&!on(c+w,r))break;if(c>0&&on(c-1,r+h)&&!on(c-1,r))break;h++;}
+  for(let i=0;i<w;i++)for(let j=0;j<h;j++)used.add((r+j)*5+c+i);out.push([c,r,w,h]);}
+ return out;}
+/** The signs: `x0` a 5 m joint's x (the line's cells start 0.125 m past it), `zj` the joint z of its panel row, `half` 0 / 1 = the row's north
+ *  / south line, `to` the arrow's target (x, z) (its 2-cell box after one blank cell, kept inside one panel), `on` the paving it lies on. */
+export type WFSign={id:string;text:string;x0:number;zj:number;half:0|1;to?:readonly [number,number];on:'plaza'|'square'};
+/** Where they point: the Main Entrance's mouth, the Club Shop / Matchday Store walk-ups, the World Globe, the Kick-about Sands halt (the
+ *  north footpath's end), the north beach (the Gate A trail's sand end), the bowl (from the square). */
+export const WF_TO={entrance:[-205,-53.5],clubShop:[-203.7,-87.5],matchday:[-203.7,-19.5],globe:[-164,-106],trains:[-99.5,-199],beach:[-152,-200],stadium:[-205,-53.5]} as const;
+export const S2_WAYFIND_SIGNS:readonly WFSign[]=[
+ // the arrival block (the player lands at (-184, -95) facing the facade): two lines a panel row, north first, from the joint x -195
+ {id:'globe',text:'GLOBE',x0:-195,zj:-108.5,half:0,to:WF_TO.globe,on:'plaza'},{id:'trains',text:'TRAINS',x0:-195,zj:-108.5,half:1,to:WF_TO.trains,on:'plaza'},
+ {id:'beach',text:'BEACH',x0:-195,zj:-103.5,half:0,to:WF_TO.beach,on:'plaza'},{id:'club-shop',text:'CLUB SHOP',x0:-195,zj:-103.5,half:1,to:WF_TO.clubShop,on:'plaza'},
+ {id:'entrance',text:'ENTRANCE',x0:-190,zj:-98.5,half:0,to:WF_TO.entrance,on:'plaza'},
+ // south of the central walk, out of the Main Entrance: the Matchday Store's bay (z -32.5 .. -6.5)
+ {id:'store',text:'STORE',x0:-195,zj:-43.5,half:0,to:WF_TO.matchday,on:'plaza'},
+ // the east square, where the town street's walkers step onto the brick (x -100 .. -90, south of the axis)
+ {id:'stadium',text:'STADIUM',x0:-100,zj:-53.5,half:0,to:WF_TO.stadium,on:'square'}];
+/** The centre circle (football: a pitch's centre circle is 9.15 m round the spot: no opponent inside it at kick-off). */
+export const S2_CENTRE_CIRCLE={x:-167.5,z:-6,r:9.15,line:.14,segs:32,spot:.28,label:'9.15 M',labelX0:-175,labelZ:-3.2} as const;
+/** The brick square's top over the datum (shuttleBuild.ts PAVE_TOP), the plaza joints' level (PLAZA_JOINT.y). */
+const WF_LEVEL={plaza:PLAZA_JOINT.y,square:-.0175} as const;
+export type WFBox={id:string;x0:number;x1:number;z0:number;z1:number;on:'plaza'|'square';kind:'glyph'|'arrow'|'circle'};
+/** Plan-view triangles (x, z), CCW from above, and the boxes they lie in (tests). */
+export function s2Wayfinding(){const W=S2_WAYFIND,tris:{t:[number,number][];on:'plaza'|'square'}[]=[],boxes:WFBox[]=[];
+ const quad=(a:[number,number],b:[number,number],c:[number,number],d:[number,number],on:'plaza'|'square')=>{tri(a,b,c,on);tri(a,c,d,on);};
+ function tri(a:[number,number],b:[number,number],c:[number,number],on:'plaza'|'square'){const cy=(b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]);tris.push({t:cy>=0?[a,b,c]:[a,c,b],on});}
+ const text=(s:string,x0:number,zTop:number,on:'plaza'|'square',id:string)=>{let k=0;for(const ch of s){if(ch!==' '){const g=WF_FONT[ch];if(!g)throw new Error('wayfinding: no glyph '+ch);
+   const X=x0+k*W.cell+(W.cell-W.glyph)/2;for(const [c,r,w,h] of wfRects(g)){const a=X+c*W.px,b=X+(c+w)*W.px,z0=zTop+r*W.pz,z1=zTop+(r+h)*W.pz;quad([a,z0],[a,z1],[b,z1],[b,z0],on);}
+   boxes.push({id,x0:X,x1:X+W.glyph,z0:zTop,z1:zTop+W.band,on,kind:'glyph'});}k++;}return k;};
+ for(const s of S2_WAYFIND_SIGNS){const zTop=s.zj+W.rows[s.half];let n=text(s.text,s.x0,zTop,s.on,s.id);
+  if(s.to){let a=n+1;if((a+1)%5===0)a++;const bx0=s.x0+a*W.cell+(W.cell-W.glyph)/2,bx1=s.x0+(a+1)*W.cell+(W.cell+W.glyph)/2,cx=(bx0+bx1)/2,cz=zTop+W.band/2;
+   const dx=s.to[0]-cx,dz=s.to[1]-cz,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,P=(u:number,v:number):[number,number]=>[cx+ux*u-uz*v,cz+uz*u+ux*v];
+   quad(P(-.8,-.15),P(.12,-.15),P(.12,.15),P(-.8,.15),s.on);tri(P(.12,-.52),P(.82,0),P(.12,.52),s.on);boxes.push({id:s.id,x0:bx0,x1:bx1,z0:zTop,z1:zTop+W.band,on:s.on,kind:'arrow'});}}
+ {const C=S2_CENTRE_CIRCLE,h=C.line/2;for(let i=0;i<C.segs;i++){const a=i/C.segs*Math.PI*2,b=(i+1)/C.segs*Math.PI*2,p=(r:number,t:number):[number,number]=>[C.x+Math.cos(t)*r,C.z+Math.sin(t)*r];quad(p(C.r-h,a),p(C.r+h,a),p(C.r+h,b),p(C.r-h,b),'plaza');}
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2,b=(i+1)/8*Math.PI*2;tri([C.x,C.z],[C.x+Math.cos(a)*C.spot,C.z+Math.sin(a)*C.spot],[C.x+Math.cos(b)*C.spot,C.z+Math.sin(b)*C.spot],'plaza');}
+  /* the radius west from the spot to the ring, "9.15 M" under it in the next panel row (its cells from the joint x -175: the joint x -170
+     in a gap), inside the ring */quad([C.x-C.r+h,C.z-h],[C.x-C.spot-.3,C.z-h],[C.x-C.spot-.3,C.z+h],[C.x-C.r+h,C.z+h],'plaza');
+  text(C.label,C.labelX0,C.labelZ,'plaza','circle-label');
+  boxes.push({id:'circle',x0:C.x-C.r-h,x1:C.x+C.r+h,z0:C.z-C.r-h,z1:C.z+C.r+h,on:'plaza',kind:'circle'});}
+ return {tris,boxes};}
+/** The dress's parts: absolute world triangles (x, y, z) per paint, y = the ground + the paving's level + lift (circle: + 2 lifts: over the joints it crosses). */
+export function s2WayfindParts(ground:(x:number,z:number)=>number):{c:string;pos:number[]}[]{const {tris}=s2Wayfinding(),pos:number[]=[];
+ for(const {t,on} of tris){const cx=(t[0][0]+t[1][0]+t[2][0])/3,cz=(t[0][1]+t[1][1]+t[2][1])/3,inC=Math.hypot(cx-S2_CENTRE_CIRCLE.x,cz-S2_CENTRE_CIRCLE.z)<S2_CENTRE_CIRCLE.r+1;
+  const y=ground(cx,cz)+WF_LEVEL[on]+S2_WAYFIND.lift*(inC?2:1);for(const p of t)pos.push(p[0],y,p[1]);}
+ return [{c:S2_WAYFIND.c,pos}];}
+
+// ---- WEEK-W4 (known open since ROUND4-Q7: "two west rail crossings with no path"; audit C5-west-1 park-north / park-south): the Island Line's
+// two footpath decks below the terrace wall ('west-beach' 3 m, 'park-west-trail' 9.6 m skewed: trainTrack.ts S2_CROSSINGS) had a deck and
+// no path. A path leaves each END of West station's platform (the station is the walk hub below the wall: the ramp / stair to the West
+// Gate), runs along the lower lawn clear of the line and turns onto the deck's own path line (the line the deck's posts are set for:
+// 'west-beach' square across, 'park-west-trail' at its skew), straight over the deck to its far foot and on to the sand (`sand` m past the
+// track's centre). `w` 2.6 m: inside the 3 m deck with its posts clear (a 4.5 m trail does not fit: ROUND4-Q7). Laid as LAND (baked, the west
+// tiles' batches: t-4 / t-5 packs, none in the square or global set), in the trails' gravel at the trails' level (westPark.ts PATH_C, -0.045,
+// + 3 cm on raised ground), draped per vertex, off the deck's sloped top (the path stops at each deck foot, 2 m off the track's centre,
+// and carries on past it). Pinned by tests/stadium2-path-ends.cjs 6-8.
+export const S2_WEST_PATHS={w:2.6,c:'#eddfbb',foot:2/* trainLayout XING_FOOT */,sand:6.5,step:2.5,
+ routes:[{id:'west-beach',start:[-399.3,-57.85],dir0:[0,-1],deck:[-403.51,-95.01],line:[1,0],lead:6,b:16,c:7},
+  {id:'park-west-trail',start:[-399.3,-37.79],dir0:[0,1],deck:[-402.02,5],line:[.5429,-.8398],lead:8.8,b:12,c:8}] as readonly {id:string;start:readonly [number,number];dir0:readonly [number,number];deck:readonly [number,number];
+  /** the deck's path line, unit, pointing away from the beach (inland) */line:readonly [number,number];/** m along the line from the deck's centre to the curve's end (the straight's start) */lead:number;b:number;c:number}[]} as const;
+/** Each west path as a centreline (x, z) from the platform's end to the sand, and the s-ranges (m along) where it is ON the deck (not drawn). */
+export function s2WestPaths(){const P=S2_WEST_PATHS;return P.routes.map(r=>{const [lx,lz]=r.line,end:[number,number]=[r.deck[0]+lx*r.lead,r.deck[1]+lz*r.lead];
+  const A=r.start,B:[number,number]=[A[0]+r.dir0[0]*r.b,A[1]+r.dir0[1]*r.b],C:[number,number]=[end[0]+lx*r.c,end[1]+lz*r.c],pts:[number,number][]=[];
+  let len=0;{let q=A as readonly number[];for(let i=1;i<=60;i++){const t=i/60,u=1-t,p=[u*u*u*A[0]+3*u*u*t*B[0]+3*u*t*t*C[0]+t*t*t*end[0],u*u*u*A[1]+3*u*u*t*B[1]+3*u*t*t*C[1]+t*t*t*end[1]];len+=Math.hypot(p[0]-q[0],p[1]-q[1]);q=p;}}
+  const n=Math.max(2,Math.ceil(len/P.step));for(let i=0;i<=n;i++){const t=i/n,u=1-t;pts.push([u*u*u*A[0]+3*u*u*t*B[0]+3*u*t*t*C[0]+t*t*t*end[0],u*u*u*A[1]+3*u*u*t*B[1]+3*u*t*t*C[1]+t*t*t*end[1]]);}
+  /* the straight: deck near foot, (deck), far foot, the sand */const across=Math.abs(lx*1+lz*0)>.99?1:Math.abs(lx);/* the line's share across the track (the track runs ~north-south here) */const f=P.foot/across;
+  const near:[number,number]=[r.deck[0]+lx*f,r.deck[1]+lz*f],far:[number,number]=[r.deck[0]-lx*f,r.deck[1]-lz*f],sea:[number,number]=[r.deck[0]-lx*P.sand/across,r.deck[1]-lz*P.sand/across];
+  pts.push(near);return {id:r.id,inland:pts,beach:[far,sea] as [number,number][],deck:r.deck,line:r.line};});}
