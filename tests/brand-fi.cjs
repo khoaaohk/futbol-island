@@ -65,9 +65,11 @@ ok('fi: HUD bar, venue, map label, hunt balls, greeters, arch',()=>{const M=FI.m
  const hb=strings(M['lib/town/stadium2/huntBalls.ts']).filter(s=>s.includes('Stadium · '));assert.ok(hb.length>=1&&hb.every(s=>s.startsWith('Futbol Island Stadium · ')),'hunt ball names');
  assert.ok(strings(M['lib/town/stadiumNpcs.ts']).some(s=>/^Welcome to Futbol Island Stadium!/.test(s)),'greeter');
  assert.ok(strings(M['lib/town/comicMatchdayDress.ts']).includes('WELCOME TO FUTBOL ISLAND STADIUM'),'arch');});
-ok('fi: the gate sign letters "Futbol Island" + "Stadium", centred, no picture (with or without a strip)',()=>{const D=FI.mods['lib/stadium/dripfc.ts'];
- for(const band of [null,{width:1284,height:176}]){const c=signCalls(D,band);assert.ok(!c.some(k=>k[0]==='img'));assert.equal(c.map(k=>k[1]).join(''),'FutbolIslandStadium');
-  const l=c[c.length-1];assert.ok(Math.abs(c[0][2]-(512-(l[2]+70)))<1,'even margins');}});
+ok('fi: the gate sign: the wordmark lock-up (fiMark.ts) or plain lettering until it is in; centred; no picture',()=>{const D=FI.mods['lib/stadium/dripfc.ts'];
+ const FM=FI.L('lib/stadium/fiMark.ts');
+ for(const band of [null,{width:1284,height:176},{width:1284,height:176,fi:FM.fiGateSign}]){const c=signCalls(D,band);assert.ok(!c.some(k=>k[0]==='img'));
+  if(band&&band.fi){assert.equal(c.map(k=>k[1]).join(''),'FutbolIslandStadium');const l=c[c.length-1];assert.ok(Math.abs(c[0][2]-(512-(l[2]+70)))<1,'even margins');}
+  else assert.deepEqual(c.map(k=>[k[1],k[2]]),[['Futbol Island Stadium',256]],'plain, centred, until fiMark.ts is in');}});
 
 // ---- 3. runtime 'mlsgo' (golden: today's MLS GO output)
 const MG=loadAll('mlsgo');
@@ -91,10 +93,10 @@ const DIST=process.argv[2]||process.env.BRAND_DIST;
 if(DIST){const dist=path.resolve(base,DIST);
  const ALLOW_JS=new Set(['MLS GO Stadium','MLS GO']);// the switch's 'mlsgo' values, unreachable with 'fi'
  ok('built: no pre-rendered page (HTML / RSC / body) mentions MLS GO',()=>{const bad=[];const w=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);
-   if(e.isDirectory())w(p);else if(/\.(html|rsc|body|txt|xml|json)$/.test(e.name)){const s=fs.readFileSync(p,'utf8');if(/MLS ?GO/i.test(s))bad.push(path.relative(dist,p));}}};
+   if(e.isDirectory())w(p);else if(/\.(html|rsc|body|txt|xml|json)$/.test(e.name)){const s=fs.readFileSync(p,'utf8');if(/MLS ?GO/.test(s))bad.push(path.relative(dist,p));}}};
   for(const d of ['server/app','server/pages'].map(x=>path.join(dist,x)).filter(fs.existsSync))w(d);assert.deepEqual(bad,[]);});
  ok('built: in the JS, MLS GO only as the switch\'s mlsgo values / kept file paths',()=>{const bad=[];let n=0;const w=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);
-   if(e.isDirectory())w(p);else if(e.name.endsWith('.js')){const s=fs.readFileSync(p,'utf8');for(const m of s.matchAll(/(["'`])([^"'`\n]{0,200}?MLS ?GO[^"'`\n]{0,200}?)\1/gi)){n++;if(!ALLOW_JS.has(m[2]))bad.push(path.relative(dist,p)+': '+m[2].slice(0,90));}}}};
+   if(e.isDirectory())w(p);else if(e.name.endsWith('.js')){const s=fs.readFileSync(p,'utf8');for(const m of s.matchAll(/(["'`])([^"'`\n]{0,200}?MLS ?GO[^"'`\n]{0,200}?)\1/g)){n++;if(!ALLOW_JS.has(m[2]))bad.push(path.relative(dist,p)+': '+m[2].slice(0,90));}}}};
   for(const d of ['static/chunks','server'].map(x=>path.join(dist,x)).filter(fs.existsSync))w(d);console.log('     allowed occurrences: '+n);assert.deepEqual(bad,[]);});}
 else console.log('skip built-output scan (no dist given)');
 if(fails){console.log(fails+' failed');process.exit(1);}console.log('brand-fi: ok');

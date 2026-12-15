@@ -430,9 +430,11 @@ console.log('west stadium phase 2: ok');
  // Gate sign ('fi', Dec 14 2026): ONE line, the "Futbol Island" wordmark (IslandBrush, letter by letter, keylined) then "Stadium", centred
  // with even margins; no picture drawn. The 'mlsgo' lock-up (band cell 0 + Stadium) is pinned by tests/brand-fi.cjs.
  const calls=[],c={measureText:t=>({width:t.length*10}),fillRect(){},strokeText(){},drawImage:(...a)=>calls.push(['img',...a]),fillText:(t,x,y)=>calls.push(['text',t,x,y])};
- for(const band of [{width:1284,height:176},null]){calls.length=0;D.drawGateSign(c,512,118,band);
-  assert(!calls.some(k=>k[0]==='img'),'no MLS GO picture');const t=calls.map(k=>k[1]).join('');assert.equal(t,'FutbolIslandStadium','reads Futbol Island Stadium');
-  const first=calls[0],last=calls[calls.length-1];assert(Math.abs(first[2]-(512-(last[2]+'Stadium'.length*10)))<1,'even margins either side');}
+ const FM=load('lib/stadium/fiMark.ts');
+ for(const band of [{width:1284,height:176,fi:FM.fiGateSign},{width:1284,height:176},null]){calls.length=0;D.drawGateSign(c,512,118,band);
+  assert(!calls.some(k=>k[0]==='img'),'no MLS GO picture');const t=calls.map(k=>k[1]).join('');
+  if(band&&band.fi){assert.equal(t,'FutbolIslandStadium','the wordmark lock-up reads Futbol Island Stadium');const first=calls[0],last=calls[calls.length-1];assert(Math.abs(first[2]-(512-(last[2]+'Stadium'.length*10)))<1,'even margins either side');}
+  else{assert.equal(t,'Futbol Island Stadium','plain lettering until fiMark.ts is in');assert.equal(calls[0][2],256,'centred');}}
  assert(/dressGateSign\(skip\(sign\(STADIUM_NAME,/.test(src('lib/town/stadiumWorld.ts')),'the gate sign is the stadium name');
  // The painted drop: one flat quad in the centre circle, ~70% of its diameter, white semi-transparent lit paint, no depth fight.
  const logo=scene.getObjectByName('stadium-pitch-logo');assert(logo&&logo.isMesh,'the centre drop mesh');
