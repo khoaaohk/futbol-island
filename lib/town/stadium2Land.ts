@@ -115,6 +115,19 @@ export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;j
  try{const r=await fetchFn('/island/current-s2.json');if(r.ok){const j=await r.json() as Record<string,unknown>|null;if(j&&typeof j[look]==='string')return {on:true,why:'bake '+String(j[look]).slice(0,16)};why='no '+look+' bake';}else why='no pointer';}catch{why='fetch failed';}
  (globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;return {on:false,why};
 }
+/** week-W2 O2 (WEEK-AUDIT-DEC14 O7: `/island/current-s2.json` was fetched 3 times a load, no-cache): the switch-on pointer is fetched
+ *  ONCE a page and shared: `globalThis.__fiS2Ptr` holds the promise of {ok, j} (j = the parsed JSON, null when unreadable); the bake gate
+ *  reads it through `s2PointerFetch` (a fetch-shaped reader: the gate's failure answers are unchanged: !ok = 'no pointer', a throw =
+ *  'fetch failed', no look = 'no <look> bake' -> s2:off + the old world), and any other reader (islandPacks resolveIslandBase, the land's
+ *  cache tidy) may take it instead of its own fetch. A failed fetch is shared too (the page has decided: s2:off). `false` = own fetches. */
+export const S2_PTR_SHARE=true;
+type S2Ptr={ok:boolean;j:unknown;bad?:boolean};
+/** The shared pointer read (fetches on the first call only; `fetchFn` for tests). */
+export function s2Pointer(fetchFn:(u:string,i?:RequestInit)=>Promise<{ok:boolean;json:()=>Promise<unknown>}>=(u,i)=>fetch(u,i)):Promise<S2Ptr>{
+ const G=globalThis as {__fiS2Ptr?:Promise<S2Ptr>};
+ return G.__fiS2Ptr??=fetchFn('/island/current-s2.json',{cache:'no-cache'}).then(async r=>{if(!r.ok)return {ok:false,j:null};try{return {ok:true,j:await r.json()};}catch{return {ok:true,j:null,bad:true};}});}
+/** `fetch`-shaped view of the shared read for stadium2BakeGate (a rejected fetch stays a rejection: 'fetch failed'). */
+export const s2PointerFetch=(u:string)=>u==='/island/current-s2.json'?s2Pointer().then(p=>({ok:p.ok,json:async()=>{if(p.bad)throw new Error('pointer');return p.j;}})):fetch(u,{cache:'no-cache'});
 /** stadium-merge2 (Dec 11 2026, first-load JS): the page's ONE stadium entry (components/root/gameLoader.ts, before the game chunk).
  *  The title prefetch already found no switch-on bake (S2_OFF_KEY) = ignored; else the bake gate decides; on = the numbers are handed
  *  over (`m` = this module). The bowl's chunk is fetched by world.ts when the game's modules evaluate (from INSIDE the game's chunk graph:
@@ -122,7 +135,7 @@ export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;j
 export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>boolean):Promise<void>{
  const G=globalThis as {__fiStadium2Off?:boolean;__fiStadium2Land?:unknown};
  let line='s2:off no bake';
- if(!G.__fiStadium2Off){const g=await stadium2BakeGate(u=>fetch(u,{cache:'no-cache'}));line='s2:'+(g.on?'on ':'off ')+g.why;
+ if(!G.__fiStadium2Off){const g=await stadium2BakeGate(S2_PTR_SHARE?s2PointerFetch:u=>fetch(u,{cache:'no-cache'}));line='s2:'+(g.on?'on ':'off ')+g.why;
   /* stadium-fix2: the page's pre-built decision is made before this (gameLoader, lib/prebuiltPath.ts resolvePrebuilt). When it took the
      device build (the early speed rule 'slow' on a busy desktop, a died / failed record), a PHONE ignores the switch: the device build of
      the stadium is never run on a phone (iPhone / iPad and <= 4 GB devices never get 'slow'; this covers the rest). `prebuilt=0` = asked. */

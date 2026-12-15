@@ -2916,7 +2916,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // stadium-S1 (DARK, `&lag_stadium2=1`): the new two-deck stadium's meshes on the island's own shared paint (no new program), shown and
   // hidden with the west region through the old roofs' list (emptied above), its camera drop-out run with the roof fade's call
   // (Town.tsx), its colliders joined before Town builds its grids. Device build AND the pre-built path (stadium-join).
-  {const s2m=S2M();/* stadium-join: the pre-built (image) path mounts the bowl too: the switch-on bake (FI_BAKE_S2) holds the island with the old bowl cut, and the bowl's colliders come back with its baked gameplay data */if(s2m)s2m.s2World(town,[...paintMaterials.values()][0],textures,materials,stadiumGateSign,stadiumRoofs,obstacles,beacon);}
+  {const s2m=S2M();/* stadium-join: the pre-built (image) path mounts the bowl too: the switch-on bake (FI_BAKE_S2) holds the island with the old bowl cut, and the bowl's colliders come back with its baked gameplay data */if(s2m)s2m.s2World(town,paintMaterials,textures,materials,stadiumGateSign,stadiumRoofs,obstacles,beacon,bakedData);/* week-W2 O1: the paint map (first value) + the baked data (the bowl's colliders are in it) */}
   // Nov 23 2026 (owner: "certain angles, it doesn't show the tracks"): a chunk joins a region only when ALL its geometry lies inside
   // that region's box. Chunks are keyed by their source mesh's ORIGIN cell, and the Island Line's 100 m track chunks reach far
   // outside it (island-chunk-5:4, the South beach line, hid with the Coral Cay box). Anything outside keeps per-object culling.
