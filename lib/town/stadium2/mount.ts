@@ -49,7 +49,7 @@ import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPa
 import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
-import {s2Dress,s2WestBoardSign,WEST_BOARD,DRESS_C} from './dress';import {s2PitchLogoAndBacks} from './pitchLogo';
+import {s2Dress,s2WestBoardSign,WEST_BOARD,DRESS_C,DRESS_RHYTHM,S2_PIERS_CENTRED,s2PierLine} from './dress';import {s2PitchLogoAndBacks} from './pitchLogo';
 /** round4-Q4 (R7 / T6, audit: small labels shimmer from the rows, pitch-39 / lower-28): the label atlas (512 x 512) carries a mip chain
  *  (+1/3 of 1 MB = +0.33 MB GPU; the same texture object), a small anisotropy for the oblique boards, and each text cell's v range is inset
  *  `inset` px so a coarse mip level does not pull the neighbour row's paint onto a label's edge. Look choice: one constant. */
@@ -243,6 +243,12 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
 /** round4-Q4 (T6): every quad of the label mesh, PURE (Node tests read it): world centre, size, yaw (PlaneGeometry(w, h)[.rotateX(-PI/2) when
  *  flat].rotateY(yaw).translate), the atlas rect (u0..u1, v0..v1) and its source size in px. Text labels: their own row (texts in first-seen
  *  order); the MLS GO marks: rows R0 (the facade band) and R0+1 (the inner fascia, the pitch boards, the rim roundels), 113 x 62 px cells. */
+/** The facade band's MLS GO marks along a side: every 12 m from the side's end + 6 (east / west: between the piers). sign-centre: on a side
+ *  whose pier rhythm is centred off its ends (north / south, dress.ts S2_PIERS_CENTRED) that step put every other mark behind a pier: there
+ *  the marks sit on every other BAY centre, mirrored on the side's centre (north / south: +-4, +-20, +-35: the same 6 marks). */
+export function bandMarkAs(span:number):number[]{const B=DRESS_RHYTHM.bay,out:number[]=[];
+ if(!S2_PIERS_CENTRED||Math.abs(span/B-Math.round(span/B))<1e-6){for(let a=-span+6;a<=span-6+1e-6;a+=12)out.push(a);return out;}
+ const line=s2PierLine(span),mids=line.slice(1).map((x,i)=>(x+line[i])/2).filter(m=>m>0);mids.forEach((m,i)=>{if(i%2===0)out.push(-m,m);});return out.sort((x,y)=>x-y);}
 export type S2LabelQuad={kind:'text'|'band'|'fascia'|'board'|'roundel';text?:string;x:number;y:number;z:number;w:number;h:number;yaw:number;flat:boolean;u0:number;u1:number;v0:number;v1:number;srcW:number;srcH:number};
 export function s2LabelQuads(labels:readonly LabelPart[]):S2LabelQuad[]{const texts=[...new Set(labels.map(l=>l.text))],A=S2_LABEL_ATLAS,cellH=A.px/A.rows,R0=texts.length,out:S2LabelQuad[]=[];
  /* T6 (R7: the cell's aspect kept): a quad that is not the cell's 8 : 1 (the corner gates' names, corners.ts: 6.67 : 1) samples the CENTRE of
@@ -252,7 +258,7 @@ export function s2LabelQuads(labels:readonly LabelPart[]):S2LabelQuad[]{const te
  const MX=(128-113)/2,MY=1,MW=113,MH=62,P=s2Params(),order=[0,1,0,2,0,3];let n=0;
  const mark=(kind:S2LabelQuad['kind'],row:number,w:number,x:number,y:number,z:number,yaw:number,cell=order[n++%order.length],flat=false)=>{if(row>=A.rows)return;
   out.push({kind,x,y,z,w,h:w*MH/MW,yaw,flat,u0:(cell*128+MX)/A.px,u1:(cell*128+MX+MW)/A.px,v0:1-(row*cellH+MY+MH)/A.px,v1:1-(row*cellH+MY)/A.px,srcW:MW,srcH:MH});};
- for(const s of P.sides)for(let a=-s.span+6;a<=s.span-6+1e-6;a+=12){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
+ for(const s of P.sides)for(const a of bandMarkAs(s.span)){if(s.passages.some(m=>Math.abs(a-m.a)<m.half+3))continue;
   const p=s2At(s,s.wall+.1,a,P.concourse.top+.65);mark('band',R0,1.46,p.x,p.y,p.z,outYaw(s));}
  n=0;for(const s of P.sides){const D=sideDepths(s),F=deckFrame(s),h=(P.upper.soffit-.6+F.aisleH+P.decks.aisle.parapet)/2;
   for(let a=-s.span+8;a<=s.span-8+1e-6;a+=12){const p=s2At(s,D.upperFront-.3-.03,a,h);mark('fascia',R0+1,2.6,p.x,p.y,p.z,outYaw(s)+Math.PI);}}
