@@ -174,14 +174,14 @@ export const CONCOURSE_TACTICS:readonly Tactic[]=[
   dots:[[-.15,-.62,'b'],[.12,-.36,'b'],[-.05,.74,'b'],[.05,-.8,'r'],[.2,-.6,'r'],[.26,-.22,'r']],
   arrows:[[-.15,-.62,-.05,.74,'pass'],[-.05,.74,.45,.74,'run']]},
  {id:'overlap',title:'OVERLAP',tip:'Run round the outside of the ball',
-  dots:[[.08,-.62,'b'],[-.4,-.66,'b'],[-.12,.2,'b'],[.36,-.58,'r'],[.34,.1,'r']],
-  arrows:[[-.4,-.66,.58,-.88,'run'],[.08,-.62,.58,-.88,'pass']]},
+  dots:[[.05,-.5,'b'],[-.45,-.86,'b'],[-.15,.25,'b'],[.32,-.46,'r'],[.34,.15,'r']],
+  arrows:[[-.45,-.86,.62,-.86,'run'],[.05,-.5,.62,-.86,'pass']]},
  {id:'thirdman',title:'THIRD-MAN RUN',tip:'Pass, lay it off, a third player runs',
   dots:[[-.5,0,'b'],[.08,.3,'b'],[-.22,-.42,'b'],[.2,-.06,'r'],[-.02,.62,'r']],
   arrows:[[-.5,0,.08,.3,'pass'],[.08,.3,.55,-.5,'pass'],[-.22,-.42,.55,-.5,'run']]},
  {id:'press',title:'PRESS TOGETHER',tip:'Hunt the ball as a team, not alone',
-  dots:[[.42,0,'r'],[.68,-.5,'r'],[.68,.5,'r'],[.02,0,'b'],[.0,-.5,'b'],[.0,.5,'b']],
-  arrows:[[.02,0,.3,0,'run'],[0,-.5,.38,-.3,'run'],[0,.5,.38,.3,'run']]},
+  dots:[[.45,0,'r'],[.7,-.52,'r'],[.7,.52,'r'],[-.12,0,'b'],[-.15,-.5,'b'],[-.15,.5,'b']],
+  arrows:[[-.12,0,.3,0,'run'],[-.15,-.5,.42,-.3,'run'],[-.15,.5,.42,.3,'run']]},
 ];
 /** the board (local to its face: x across the face, y up from the mid floor; metres): one size, one height on all eight */
 export const TACTIC_BOARD={w:2.2,y0:2.7,y1:5.0,/** the pitch (white lines + green) */pitch:{hw:1.02,y0:2.78,y1:4.34},/** the title band */band:{y0:4.42,y1:4.92},

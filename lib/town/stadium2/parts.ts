@@ -151,7 +151,7 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
   /* the treads as faces (top + riser): their sides are behind the stringer / the outer block, their bottoms on the floor, their backs inside
      the next tread (a box per tread was 12 triangles, 8 of them never seen: they pay for the stringers and posts) */
   for(let k=1;k<=S.n;k++){const p0=S.t0+(k-1)*St.tread,p1=S.t0+k*St.tread;face(s,TREAD[k%2],[[S.d0,p0,St.rise*k],[S.d1,p0,St.rise*k],[S.d1,p1,St.rise*k],[S.d0,p1,St.rise*k]],[0,0,1],'deck');face(s,TREAD[k%2],[[S.d0,p0,St.rise*(k-1)],[S.d1,p0,St.rise*(k-1)],[S.d1,p0,St.rise*k],[S.d0,p0,St.rise*k]],[0,-1,0],'deck');}
-  box(worldBox(s,S.d0,S.d1,S.t1,S.a1,0,mid),PAVING);
+  sides(s,S.d0,S.d1,S.t1,S.a1,0,mid,PAVING,['top','d0']);/* week-W5: the hall stair's landing block: its foot on the ring floor, its far side + end in the stair well's walls, its flight end inside the closed void under the treads: only the landing top + the face seen through the ring's slot */
   stringer(s,S.d0-R.t,S.d0+.02/* ROUND4-Q2 (R1): its stair-side face lay in the mid slab's end plane (d 64): 2 cm proud */,S.t0,S.t1,St.rise,mid,St.tread,0,1,true,'hall');}
   // mid concourse: a parapet on the pitch side (the slab itself is the floor)
   const pa=s.span-.05;for(const [p0,p1] of spans(-pa,pa,standAisles(s).lower)){sides(s,D.lowerBack-.1,D.lowerBack+R.t,p0,p1,mid-.55,mid+R.h-.1,CONCRETE_D,['d0','d1','a0','a1']);/* week-W5: its foot is under the mid floor, its top under the accent cap (wider, on it) */box(worldBox(s,D.lowerBack-.14,D.lowerBack+R.t+.04,p0,p1,mid+R.h-.1,mid+R.h),s.accent);}/* stadium-stands: open at the lower aisles' heads */

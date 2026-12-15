@@ -45,7 +45,7 @@ const LESSON_IDS=Object.keys(CONCOURSE_LESSONS);
 const RF=.065;
 /** ROUND4-Q1 (R2 indoor floors >= 5 mm between different colours; T1 found the joints 4 mm under the stripe, the border 2-3 mm under the
  *  joints / mats): the ring + mid floor marks' stack over their floor (m): border course, joints, the quarter stripe, mats / bay floor */
-export const FLOOR_STACK={border:.005,joint:.010,stripe:.015,mat:.020} as const;
+export const FLOOR_STACK={border:.005,joint:.010,stripe:.015,mat:.020,/** week-W5: the wayfinding chevrons */way:.025} as const;
 /** ROUND4-Q1 item 6: a plate / sign on a vomitory wing wall: its strip this far off the wall (the wing band, parts.ts, is 3 cm proud: 15 mm over it; its words 5 mm behind the landing cap band at .075) */
 const WING_PLATE=.045;
 const K={ink:'#24312f',cream:'#f4efe2',white:'#fbf8f0',stone:'#cfc6b2',steel:'#5d6766',joint:'#a89f8b',glass:'#a8dcf0',glassD:'#2f5566',light:'#fff8e2',wood:'#b98d5a',
@@ -118,7 +118,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  /* week-W5 fix 9 (T3): a TACTICS BOARD (concourseData TACTIC_BOARD / CONCOURSE_TACTICS) on a core face: o = the face's foot point (world, on
     the face's plane), n = its normal, ur = the reader's right (unit, horizontal). Layers stand 6 mm apart (R2: >= 5 mm between colours),
     0.054 m proud at most; flat vertex colour (no light, no texture) + one atlas strip (title + tip). */
- const TBS:{o:V3;n:V3;ur:V3;core:string;face:'end'|'side'}[]=[],tactics:{id:string;core:string;face:string;x:number;y:number;z:number;nx:number;nz:number;lap:number}[]=[];
+ const chevrons:{x:number;z:number;level:'ring'|'mid'}[]=[],TBS:{o:V3;n:V3;ur:V3;core:string;face:'end'|'side'}[]=[],tactics:{id:string;core:string;face:string;x:number;y:number;z:number;nx:number;nz:number;lap:number}[]=[];
  const tacticBoard=(b:{o:V3;n:V3;ur:V3},t:Tactic)=>{const B=TACTIC_BOARD,{o,n,ur}=b,at=(x:number,y:number,p:number):V3=>[o[0]+ur[0]*x+n[0]*p,o[1]+y,o[2]+ur[2]*x+n[2]*p];
   const R=(x0:number,x1:number,y0:number,y1:number,p:number,c:string)=>quad([at(x0,y0,p),at(x1,y0,p),at(x1,y1,p),at(x0,y1,p)],n,c);
   const hw=B.w/2,pc=B.pitch,py=(pc.y0+pc.y1)/2,X=(u:number)=>u*B.ux,Yv=(v:number)=>py+v*B.vy;
@@ -285,6 +285,12 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  // the border course at the OUTER wall's foot too (between its openings)
  for(const sg of segs.filter(s=>s.wall==='out'))for(const [a0,a1] of runsOf(sg.len,sg.open))quad([W(sg,a0,0,RF+FLOOR_STACK.border),W(sg,a1,0,RF+FLOOR_STACK.border),W(sg,a1,RING_BORDER,RF+FLOOR_STACK.border),W(sg,a0,RING_BORDER,RF+FLOOR_STACK.border)],[0,1,0],S2C_WALK.floorDark);
 
+ /* week-W5 (audit wayfinding at child height): a FLOOR CHEVRON in front of every way in / out of the ring (to the pitch: the passages +
+    the corner vomitories; out: the halls + the corner gate tunnels; up: the hall stairs' slots), centred on the opening's longest flat run,
+    0.8-1.75 m into the corridor, apex to the mouth: one white road-marking V (2 quads), 5 mm over the kiosk mats (FLOOR_STACK.way) */
+ const chev=(P0:(u:number,off:number)=>V3)=>{const arm=(sg:number)=>quad([P0(0,.8),P0(sg*.18,.8),P0(sg*.78,1.75),P0(sg*.6,1.75)],[0,1,0],K.white);arm(-1);arm(1);};
+ {const best=new Map<string,{sg:CSeg;c:number;len:number}>();for(const sg of segs)sg.open.forEach(([o0,o1],k)=>{const id=sg.wall+':'+sg.openId[k],b=best.get(id);if(!b||o1-o0>b.len)best.set(id,{sg,c:(o0+o1)/2,len:o1-o0});});
+  for(const {sg,c} of best.values()){const y=RF+FLOOR_STACK.way;chev((u,off)=>W(sg,c+u,off,y));chevrons.push({x:segAt(sg,c,0).x,z:segAt(sg,c,0).z,level:'ring'});}}
  // 9. OVERHEAD SIGNS: boards across the side halves of the corridor, both faces: the next way in / out ahead and the next amenity ahead
  const T2=concourseTargets(),inner=ins,lapLen=inner.reduce((a,s)=>a+s.len,0);
  const lapAt=(x:number,z:number)=>{let best=1e9,lap=0;for(const s of inner){const u=Math.max(0,Math.min(s.len,(x-s.x0)*s.tx+(z-s.z0)*s.tz)),d=Math.hypot(x-s.x0-s.tx*u,z-s.z0-s.tz*u);if(d<best){best=d;lap=s.lap+u;}}return lap;};
@@ -363,7 +369,9 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
        d0..d1) and the SIDE face over the walkway (centred on the landing's full-height span at..ae) */
     {const rS=(n:V3,u:V3):V3=>{const rt:V3=[n[2],0,-n[0]],k=u[0]*rt[0]+u[2]*rt[2]>0?1:-1;return [u[0]*k,0,u[2]*k];};
      TBS.push({o:sv(s,(v.d0+v.d1)/2,eF,M),n:nE,ur:rS(nE,dH),core:s.id+(dir>0?'+':'-'),face:'end'});
-     TBS.push({o:sv(s,dF,(v.at+v.ae)/2,M),n:dH,ur:rS(dH,aH),core:s.id+(dir>0?'+':'-'),face:'side'});}}
+     TBS.push({o:sv(s,dF,(v.at+v.ae)/2,M),n:dH,ur:rS(dH,aH),core:s.id+(dir>0?'+':'-'),face:'side'});}
+    /* week-W5: the floor chevron at the flight's foot, pointing up it (centred across the treads, 0.8-1.75 m before the first riser) */
+    {const dm=(v.d0+v.d1)/2;chev((u,off)=>sv(s,dm+u,v.af-dir*off,M+FLOOR_STACK.way));chevrons.push({x:sv(s,dm,v.af,M)[0],z:sv(s,dm,v.af,M)[2],level:'mid'});}}
    // the HALL STAIR (B2 / B3 / B5): the far wall (d = d1, facing the pitch) and the landing's end wall (a = a1, facing the climber)
    if(!F.stairs)continue;const S=F.stair,dW=S.d1-.03,nW=neg(dH),line=(a:number)=>M*Math.max(0,Math.min(1,(a-S.t0)/(S.t1-S.t0)));
    for(const [b,c,col] of [[0,1,K.ink],[1,1.1,K.cream]] as [number,number,string][]){
@@ -396,7 +404,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    aquad([at(-lw/2,1.5,.04),at(lw/2,1.5,.04),at(lw/2,1.5+lw,.04),at(-lw/2,1.5+lw,.04)],smallRect(lt));const ww=2.8,wh=ww*48/256;aquad([at(-ww/2,4.85,.04),at(ww/2,4.85,.04),at(ww/2,4.85+wh,.04),at(-ww/2,4.85+wh,.04)],wordRect(('GATE '+lt) as Word));}}
  function sideQ(s:S2Side):Quarter{return s.id as Quarter;}
  function q2(q:Quarter){return CONCOURSE_Q[q].paint;}
- NR=undefined;return {paint:{pos:pp,col:pc,uv:pu},atlas:{pos:ap,uv:au},paintTris:pp.length/9,atlasTris:ap.length/9,midTris,probe:probe0,tactics};}
+ NR=undefined;return {paint:{pos:pp,col:pc,uv:pu},atlas:{pos:ap,uv:au},paintTris:pp.length/9,atlasTris:ap.length/9,midTris,probe:probe0,tactics,chevrons};}
 
 // --- the atlas painter (browser) ---------------------------------------------------------------------------------------------------
 type Ctx=CanvasRenderingContext2D;
@@ -443,6 +451,8 @@ function paintLesson(g:Ctx,k:number){const [x,y,w,h]=lessonRect(k),id=LESSON_IDS
  g.fillStyle='#2f6fb5';g.font=FONT(13,800);g.fillText('FIND ITS BALL ON THE ISLAND',x+w/2,y+h-10);}
 
 export type ConcourseMount={/** stadium-fix7: upload the sign atlas + link its program ahead of first sight (the paced stadium prepare; true = done) */prep(R:T.WebGLRenderer,C:T.Camera,S:T.Scene):boolean;/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;/** N1 night: the signs' glow (S2N.ringSign x the night factor) */night:(v:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
+/** week-W5 fix 11: the meshes that make the ring's enclosed floors and walls (receive no sun shadow while the camera is in the ring) */
+export const S2_RING_RECEIVERS:readonly string[]=['stadium2-concourse','stadium2-entrances','stadium2-outer','stadium2-inner','stadium2-east','stadium2-west','stadium2-north','stadium2-south'];
 /** The ring state the shops' fronts read (storeFronts.ts extraOn: the kiosk windows draw only with the rest of the ring). */
 export const CC={on:false};
 export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:BrandArt|null)=>void)=>void}):ConcourseMount{
@@ -465,6 +475,15 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
    if(bandDone)release();else o.withBand(()=>release());};
   raf=requestAnimationFrame(tick);};
  let prepped=false,nightV=0;
+ /* week-W5 fix 11 (audit B-05: long sun shadows + a 12 m wedge on the floor INSIDE the roofed ring): the bowl casts no shadow (mount.ts
+    F4), so the sun's shadow map has nothing between it and the ring floor: a player / NPC / tree outside throws its shadow THROUGH the lower
+    deck onto the ring. While the camera is in the ring (CC.on: the ring, its halls, passages and corner tunnels; not the mid concourse,
+    the stands or the pitch side) the enclosed RECEIVERS take no sun shadow: this mesh, the ring's floor skin + halls (stadium2-entrances)
+    and the bowl's merged walls (stadium2-<group>); they keep their baked / painted shading. `receiveShadow` is a uniform in three r169
+    (WebGLRenderer setProgram): +0 programs; flipped only when the state changes (never per frame). Leaving the ring restores every flag. */
+ let rcv:T.Mesh[]|null=null;
+ const ringShadow=(inRing:boolean)=>{if(!rcv){rcv=[paintMesh];for(const c of o.town.children){const k=c as T.Mesh;if(k.isMesh&&S2_RING_RECEIVERS.includes(k.name)&&k.receiveShadow)rcv.push(k);}}
+  for(const m of rcv)m.receiveShadow=!inRing;};
  const api:ConcourseMount={off:false,meshes,
   prep(R,C,S){if(prepped)return true;if(!tex||!atlasMesh)return false;const a=atlasMesh.visible,b=paintMesh.visible;atlasMesh.visible=paintMesh.visible=true;
    try{R.initTexture(tex);R.compile(atlasMesh,C,S);R.compile(paintMesh,C,S);}catch{/* a missed warm only */}atlasMesh.visible=a;paintMesh.visible=b;prepped=true;return true;},
@@ -473,9 +492,9 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
       soffit (the mid level and the hall stairs; the camera over the lower deck's back rows within 4 m of the mid's parapet line); CC (the
       ring's shop windows, storeFronts.ts) stays the ring only */
    const inB=!api.off&&inS2Bowl(cx,cz,-1.5),d=inB?ringAt(cx,cz).d:-1e9,on=inB&&cy<P.baseY+6.9&&d>LBk-3,show=on||inB&&cy<P.baseY+P.upper.soffit&&d>LBk-4;
-   if(on!==CC.on)CC.on=on;if(show!==paintMesh.visible){paintMesh.visible=show;if(atlasMesh)atlasMesh.visible=show;}},
+   if(on!==CC.on){CC.on=on;ringShadow(on);}if(show!==paintMesh.visible){paintMesh.visible=show;if(atlasMesh)atlasMesh.visible=show;}},
   night(v){nightV=v;if(mat)(mat as T.MeshStandardMaterial).emissiveIntensity=S2N.ringSign*v;},
-  dispose(){gone=true;if(raf)cancelAnimationFrame(raf);for(const m of meshes){m.removeFromParent();m.geometry.dispose();}tex?.dispose();mat?.dispose();CC.on=false;},
+  dispose(){gone=true;if(rcv&&CC.on)ringShadow(false);if(raf)cancelAnimationFrame(raf);for(const m of meshes){m.removeFromParent();m.geometry.dispose();}tex?.dispose();mat?.dispose();CC.on=false;},
   stats:()=>({paintTris:A.paintTris,atlasTris:A.atlasTris,on:CC.on,atlas:tex?AW+'x'+AH:null,steps})};
  if(typeof window!=='undefined')(window as unknown as {__s2cc?:unknown}).__s2cc=api;// headless probes (switch on only)
  return api;}
