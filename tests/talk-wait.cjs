@@ -6,5 +6,6 @@ const T=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),C=fs.readF
 assert.match(T,/const openConversation=\(npc:NpcDefinition\)=>\{[^}]*setTalkWait\(true\);[^]*?prefetchPart\(loadConversation\)\.then\(\(\)=>\{setTalkWait\(false\);setConversationOpen\(true\);\}\);\};/,'open waits for the chunk');
 assert.match(T,/className="npc-talk-prompt"[^>]*aria-busy=\{talkWait\}/,'the pill carries the wait');
 assert.match(T,/hudFocus==='talk'\?loadConversation/,'the prompt still warms the chunk');
+assert.match(T,/mountWhen\('conversation',conversationOpen\|\|talkWait/,'mounted (closed) during the wait: its CSS loads in parallel');
 assert.match(C,/\.npc-talk-prompt\[aria-busy=true\]::after\{content:' \\2026'\}/,'the pressed pill shows …');
 console.log('talk-wait: ok');

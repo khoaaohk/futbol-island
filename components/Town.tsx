@@ -3270,7 +3270,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         (Paths, Settings, then the coin pocket) and the bottom controls (map, ride, actions) come after. The scene is absolute with no
         z-index, so the HUD after it in the DOM still paints over it. */}
     <div className="town-scene" ref={host}/><div className="tunnel-fade" data-tunnel-fade="" aria-hidden="true"/>
-    {ready&&!failed&&mountWhen('conversation',conversationOpen)&&<NpcConversation npc={talkingNpc} open={conversationOpen} onOpenChange={setConversationOpen} actions={captainSellActions(talkingNpc,()=>setConversationOpen(false))}/>}
+    {ready&&!failed&&mountWhen('conversation',conversationOpen||talkWait/* night-E: mounted closed while the chunk comes, so its CSS loads alongside */)&&<NpcConversation npc={talkingNpc} open={conversationOpen} onOpenChange={setConversationOpen} actions={captainSellActions(talkingNpc,()=>setConversationOpen(false))}/>}
     {ready&&!failed&&mountWhen('onboarding',onboardingOpen)&&<IslandOnboarding npcTarget={onboardingNpcTarget} onNpcStepChange={active=>{onboardingNpcStep.current=active;if(active)wakeLoopRef.current();}} open={onboardingOpen} onClose={()=>setOnboardingOpen(false)} value={customization} onChange={changeCustomization}/>}
     {ready&&!failed&&!settingsRef.current&&!map&&!fieldCatalog&&!lesson&&<CoinHuntHud near={hudFocus==='hint'?coinNear||seaNote:''}/>}
     {balancesOpen&&<IslandBalanceDrawer onClose={()=>setBalancesOpen(false)}/>}
