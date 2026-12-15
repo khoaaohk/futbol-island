@@ -160,7 +160,7 @@ export type Tactic={id:string;title:string;tip:string;dots:readonly TacticDot[];
 export const CONCOURSE_TACTICS:readonly Tactic[]=[
  {id:'shape',title:'SHAPE: 2-3-1',tip:'Spread out in your 7-a-side shape',
   dots:[[-.92,0,'k'],[-.55,-.42,'b'],[-.55,.42,'b'],[-.12,-.7,'b'],[-.18,0,'b'],[-.12,.7,'b'],[.42,0,'b']],
-  arrows:[[-.92,0,-.55,.42,'pass'],[-.12,-.7,.22,-.82,'run']]},
+  arrows:[[-.92,0,-.55,.42,'pass'],[-.12,-.7,.36,-.86,'run']]},
  {id:'triangles',title:'TRIANGLES',tip:'Always give two passing options',
   dots:[[-.1,0,'b'],[.32,-.42,'b'],[.32,.42,'b'],[.16,0,'r'],[.62,.05,'r']],
   arrows:[[-.1,0,.32,-.42,'pass'],[-.1,0,.32,.42,'pass'],[.32,-.42,.32,.42,'link']]},
@@ -171,7 +171,7 @@ export const CONCOURSE_TACTICS:readonly Tactic[]=[
   dots:[[0,0,'b'],[.52,.12,'b'],[-.48,-.06,'b'],[.24,-.34,'r'],[.26,.36,'r']],
   arrows:[[0,0,.52,.12,'pass'],[0,0,-.48,-.06,'pass']]},
  {id:'switch',title:'SWITCH PLAY',tip:'Crowded side? Pass to the other side',
-  dots:[[-.15,-.62,'b'],[.12,-.36,'b'],[-.05,.74,'b'],[.05,-.8,'r'],[.2,-.6,'r'],[.26,-.22,'r']],
+  dots:[[-.15,-.62,'b'],[.1,-.28,'b'],[-.05,.74,'b'],[.02,-.84,'r'],[.24,-.6,'r'],[.36,-.26,'r']],
   arrows:[[-.15,-.62,-.05,.74,'pass'],[-.05,.74,.45,.74,'run']]},
  {id:'overlap',title:'OVERLAP',tip:'Run round the outside of the ball',
   dots:[[.05,-.5,'b'],[-.45,-.86,'b'],[-.15,.25,'b'],[.32,-.46,'r'],[.34,.15,'r']],
