@@ -61,7 +61,7 @@ let resumeDone=false;
  *  a page (as before: one pack at a time, into the cache only); every other safe spot is only CHECKED (no download: the loader already put
  *  every pack it fetched into Cache Storage), throttled (RESUME_CHECK), and the guard saves the nearest VERIFIED spot within RESUME_NEAR_M,
  *  else the arrival when its set is complete, else the spot itself (the title's own rule then decides: the square is the last resort). */
-export const RESUME_CHECK={ms:1500,m:3} as const,RESUME_NEAR_M=6;
+export const RESUME_CHECK={ms:1000,m:2} as const,RESUME_NEAR_M=6;/* the gate row resumes within 6 m: the last check is <= 2 m / 1 s of walking behind the stop */
 type RsHook=()=>[(p:{x:number;z:number})=>string[]|null,((u:string)=>Promise<boolean>)|null]|null;
 const rsHook=():ReturnType<RsHook>=>{try{return (globalThis as unknown as {__fiStartHook?:{rs?:RsHook}}).__fiStartHook?.rs?.()??null;}catch{return null;}};
 /** Every url of the title's set at p in Cache Storage (null = cannot tell: no hook / no cache). */
