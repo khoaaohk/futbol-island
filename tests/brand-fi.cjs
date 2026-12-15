@@ -81,12 +81,12 @@ ok('mlsgo: the names and lines are the MLS GO build\'s',()=>{const M=MG.mods;
  assert.ok(strings(M['lib/town/comicMatchdayDress.ts']).includes('WELCOME TO MLS GO STADIUM'));
  assert.ok(strings(M['lib/town/stadium2/huntBalls.ts']).some(s=>s.startsWith('MLS GO Stadium · ')));
  assert.ok(strings(M['lib/town/fishing/fishSpots.ts']).some(s=>s.includes('a short walk from the MLS GO Stadium.')));});
-ok('mlsgo: the sign lock-up is the MLS GO one (band cell 0 + "Stadium", centred, ~90% tall; lettered MLS GO without the strip)',()=>{const D=MG.mods['lib/stadium/dripfc.ts'];
- const calls=signCalls(D,{width:1284,height:176}),img=calls.find(k=>k[0]==='img'),txt=calls.find(k=>k[0]==='text');
+ok('mlsgo: the sign lock-up is the MLS GO one (band cell 0 + "Stadium", centred, ~90% tall; plain "MLS GO Stadium" until the strip is in)',()=>{const D=MG.mods['lib/stadium/dripfc.ts'],FM=MG.L('lib/stadium/fiMark.ts');
+ const calls=signCalls({drawGateSign:(c,w,h,band)=>FM.mgGateSign(c,w,h,band,'#ffffff')},{width:1284,height:176}),img=calls.find(k=>k[0]==='img'),txt=calls.find(k=>k[0]==='text');
  assert.ok(img&&img[2]===0&&img[4]===D.MLS_GO_BAND.cellW&&img[5]===D.MLS_GO_BAND.cellH);assert.ok(txt&&txt[1]==='Stadium'&&txt[2]>img[6]+img[8]-1);
  assert.ok(Math.abs(img[8]/img[9]-img[4]/img[5])<1e-9&&img[7]>=0&&img[7]+img[9]<=118);assert.ok(Math.abs((img[7]+img[9]/2)-59)<.5&&img[9]>=118*.85);
  assert.ok(Math.abs(img[6]-(512-(txt[2]+'Stadium'.length*10)))<1);
- assert.deepEqual(signCalls(D,null).map(k=>k[1]),['MLS GO','Stadium']);});
+ assert.deepEqual(signCalls(D,null).map(k=>[k[1],k[2]]),[['MLS GO Stadium',256]]);});
 
 // ---- 4. built output
 const DIST=process.argv[2]||process.env.BRAND_DIST;

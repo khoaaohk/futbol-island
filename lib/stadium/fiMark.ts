@@ -1,5 +1,28 @@
-import {MLS_GO_BAND,type BrandArt} from './dripfc';
-const SIGN_FONT='italic 900 {}px system-ui,-apple-system,"Segoe UI",sans-serif';/* = dripfc.ts SIGN_FONT */
+// brand-fi (Dec 14 2026): the stadium's sign lock-ups and marks, LAZY (dripfc.ts brandArt imports it): no first-load bytes.
+import {MLS_GO_BAND,MLS_GO_ART,SIGN_FONT,type BrandArt} from './dripfc';
+import {MLSGO} from './brand';
+/** The mark's height as a share of the board's height (Dec 11 2026 review: "MLS GO" reads first, ~1.6x the first try). */
+export const SIGN_MARK_H=.9;
+/** "Stadium"'s cap height as a share of the board's height. */
+export const SIGN_CAP_H=.3;
+type SignCtx=Pick<CanvasRenderingContext2D,'fillStyle'|'drawImage'|'font'|'textAlign'|'textBaseline'|'fillText'|'measureText'>;
+/** 'mlsgo' (Dec 11 2026, unchanged; was dripfc.ts drawGateSign): the green MLS GO mark with its white keyline (MLS_GO_BAND cell 0: the
+ *  owner's file, untouched), straight on the dark board, then "Stadium" in heavy italic letters, the lock-up centred with even margins. */
+export function mgGateSign(c:SignCtx,w:number,h:number,band:CanvasImageSource,ink:string){
+ c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=ink;
+ const B=MLS_GO_BAND,aspect=B.cellW/B.cellH;
+ // Sizes for a mark height `mh`; then shrink everything to fit 92% of the width.
+ const lay=(mh:number)=>{const cap=mh*SIGN_CAP_H/SIGN_MARK_H,fs=cap/.72;c.font=SIGN_FONT.replace('{}',String(fs));const tw=c.measureText('Stadium').width;
+  const lead=mh*aspect;return {cap,mh,lead,gap:cap*.5,total:lead+cap*.5+tw};};
+ let L=lay(h*SIGN_MARK_H);if(L.total>w*.92)L=lay(L.mh*w*.92/L.total);
+ const x0=(w-L.total)/2,base=h*.5+L.cap/2;
+ c.drawImage(band,0,0,B.cellW,B.cellH,x0,(h-L.mh)/2,L.lead,L.mh);
+ c.fillText('Stadium',x0+L.lead+L.gap,base);
+}
+/** brandArt's maker: 'mlsgo' = the file (the band strip carries the MLS GO lock-up painter); 'fi' = fiArt. */
+export function brandArtNow(kind:'band'|'logo',cb:(a:BrandArt|null)=>void){
+ if(MLSGO){const im=new Image() as HTMLImageElement&{fi?:BrandArt['fi']};im.decoding='async';im.onload=()=>{if(kind==='band')im.fi=(c,w,h,ink)=>mgGateSign(c,w,h,im,ink);cb(im);};im.onerror=()=>cb(null);im.src=kind==='band'?MLS_GO_BAND.url:MLS_GO_ART;return;}
+ fiArt(kind,cb);}
 /* Futbol Island Stadium (brand.ts 'fi', Dec 14 2026; LAZY: loaded by dripfc.ts brandArt, so it costs no first-load bytes): the game's own wordmark, lettered on the same canvases (no download, no new
    texture): "Futbol Island" in IslandBrush, the site wordmark's letter colours (lib/site/marketing.ts LOGO_COLOURS, cycled per letter as
    components/site/SiteNav.tsx does), each letter keylined white so it reads on the dark boards; "Stadium" in white beside it. */
