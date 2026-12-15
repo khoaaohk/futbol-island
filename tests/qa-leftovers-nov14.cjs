@@ -48,7 +48,7 @@ ok('island: a chat bubble starts above a shown name tag; viewers clear of the sc
  const spots=[...read('lib/town/stadiumNpcs.ts').matchAll(/\['stadium-viewer-[a-z]+',(-?[\d.]+),(-?[\d.]+)\]/g)].map(m=>+m[1]);assert.equal(spots.length,6);
  for(const dx of spots)assert.ok(Math.abs(dx)<=3.6,'viewer within 3.6 m of the middle (posts at ±6.5): '+dx);});
 ok('island: the shown NPC name tag fades while it covers the player',()=>{const s=read('lib/graphics/islandNpcs.ts');
- assert.match(s,/const TAG_FADE=\.22/);assert.match(s,/want=camera&&tagOverPlayer\(shownTag,player,camera\)\?TAG_FADE:1/);assert.match(s,/shownTag\.label\.visible=false;shownTag\.label\.material\.opacity=1;/,'a hidden tag comes back opaque');});
+ assert.match(s,/const TAG_FADE=\.22/);assert.match(s,/want=\(camera&&tagOverPlayer\(shownTag,player,camera\)\?TAG_FADE:1\)\*a;/)/* night-C: X5's near fade multiplies the same rule */;assert.match(s,/shownTag\.label\.visible=false;shownTag\.label\.material\.opacity=1;/,'a hidden tag comes back opaque');});
 ok('public viewing on a phone: the camera frames the big screen in and near the viewing area only',()=>{
  const load=require('./summit-harness.cjs').createLoader(),F=load('lib/town/stadiumScreenFrame.ts'),N=load('lib/town/stadiumNpcs.ts');
  assert.deepEqual({...F.SCREEN_VIEWING},{...N.VIEWING},'same viewing box as the cast');const V=N.VIEWING;
