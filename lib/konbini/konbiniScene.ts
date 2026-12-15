@@ -7,7 +7,7 @@ import {loadCustomization,beanLookFor,playerOutfit} from '../town/customization'
 import {gearOutfit,readIslandGear} from '../shop/islandGear';
 import {getQuizProgress} from '../town/quizProgress';
 import {npcDress} from '../town/beanLooks';
-import {addBallPatches,createBallAppearance} from '../graphics/ballAppearance';
+import {createBallAppearance} from '../graphics/ballAppearance';
 import {frameCapSlot} from '../town/frameCap';
 import {tierSettings} from '../graphics/heatTier';
 import {KONBINI_VARIANTS,type Fixture,type KonbiniVariant} from './konbiniVariants';
@@ -328,10 +328,9 @@ opts:{renderer?:T.WebGLRenderer}={}){
  const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),hosted?gearOutfit(playerOutfit(custom),readIslandGear()):playerOutfit(custom));/* rooms-all: the Kit Shop gear worn, as on the island, ONLY in the in-page room (hosted = room_inpage on); the standalone page = live (rc-rooms dark rule) */const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='konbini-player';scene.add(player.root);const playerShadow=disc(.42);
  // The player's own ball (same mesh, patches and customised skin as outside, lib/graphics/ballAppearance.ts). Indoors it dribbles
  // gently, and the two ball actions (a soft capped shot, keep-ups) run through lib/konbini/konbiniBall.ts.
- const ballMaterial=new T.MeshStandardMaterial({color:'#f4edd3',roughness:.7}),ballLook=createBallAppearance(ballMaterial);ballLook.setStyle(custom.ball);
- const ball=new T.Mesh(new T.SphereGeometry(.19,20,16),ballMaterial);ball.name='konbini-ball';const ballPatches=addBallPatches(ball,.19);scene.add(ball);
- {// Heat: the six patches become one mesh (one draw instead of six).
-  const parts=ball.children.filter((o):o is T.Mesh=>o instanceof T.Mesh);if(parts.length){const merged=new T.Mesh(mergeGeometries(parts.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix);}),false)!,parts[0].material);parts.forEach(o=>ball.remove(o));ball.add(merged);}}const ballShadow=disc(.2);
+ // X4 (Dec 15 2026): ONE draw (was sphere + one merged patch mesh): the pentagons are in ballLook's geometry, as on the island.
+ const ballMaterial=new T.MeshStandardMaterial({roughness:.7}),ballLook=createBallAppearance(ballMaterial);ballLook.setStyle(custom.ball);
+ const ball=new T.Mesh(ballLook.geometry,ballMaterial);ball.name='konbini-ball';scene.add(ball);const ballShadow=disc(.2);
  const ballAim=new T.Vector3(),rollAxis=new T.Vector3();let ballReady=false,ballMoving=false,shotHeldAt:number|null=null,wobbles=0;
  // The ball actions, stepped only while the ball is off the feet (heat: an idle store still renders 0 frames).
  const kb=createKonbiniBall(obstacles,e=>{
@@ -640,7 +639,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
   /** Object counts (tests: the same scene in both modes). */
   counts(){let meshes=0;const materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){meshes++;geometries.add(m.geometry);(Array.isArray(m.material)?m.material:[m.material]).forEach(mm=>materials.add(mm));}});return {meshes,materials:materials.size,geometries:geometries.size};},
  dispose(){disposed=true;cancelAnimationFrame(frame);frame=0;friends=null;bubbles?.dispose();bubbles=null;listen(false);restoreIslandState();
-   roomLook?.dispose();shopPrint?.dispose();sound.dispose();pack?.dispose();player.dispose();cashier.dispose();ballLook.dispose();ballPatches.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());products.dispose();atlas.dispose();if(!hosted){renderer.dispose();renderer.forceContextLoss();}},
+   roomLook?.dispose();shopPrint?.dispose();sound.dispose();pack?.dispose();player.dispose();cashier.dispose();ballLook.dispose();const geos=new Set<T.BufferGeometry>(),mats=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh){geos.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mats.add(mm));}});geos.forEach(g=>g.dispose());mats.forEach(mm=>mm.dispose());products.dispose();atlas.dispose();if(!hosted){renderer.dispose();renderer.forceContextLoss();}},
  };
 }
 export type KonbiniScene=ReturnType<typeof createKonbiniScene>;

@@ -337,7 +337,7 @@ const {CUSTOMIZATION_OPTIONS,BALL_COLORS}=load(path.join(root,'lib/town/customiz
   assert.equal(C.vendingMachine('rooftop').y,6);w.focus('rooftop',()=>{});assert(w.hasCloseUp('rooftop'));w.cancel();w.dispose();}
  assert.match(vm,/paintCoin\(c,w,h,atlas\.coins\)/,'the close-up coin panel shows the same coins as the atlas');
  const previews=read('components/StorePreviews.tsx'),town=read('components/Town.tsx');
- assert.match(previews,/addBallPatches\(/,'shop snapshots show the walking ball\'s patches');assert.match(town,/addBallPatches\(ball,/,'the walking ball uses the same patches');
+ assert.match(previews,/new T\.Mesh\(ballAppearance\.geometry,material\)/,'shop snapshots show the walking ball\'s patches (X4: in its one geometry)');assert.match(town,/new T\.Mesh\(ballAppearance\.geometry,ballMaterial\)/,'the walking ball uses the same geometry');
  console.log('PASS vending ball pictures: '+balls.length+' balls, one baked picture each, same on every machine');
 }
 // 4. Ledger: starters free, one-time "already yours" snapshot, buying with coins, locked items, no re-locking, packs.

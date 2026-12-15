@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import * as T from 'three';
-import {addBallPatches,createBallAppearance} from '@/lib/graphics/ballAppearance';
+import {createBallAppearance} from '@/lib/graphics/ballAppearance';
 import {createVehicle} from '@/lib/graphics/vehicle';
 import {ISLAND_LIGHT_PRESETS,ISLAND_SUN_POSITION} from '@/lib/graphics/islandLighting';
 import {DEFAULT_CUSTOMIZATION} from '@/lib/town/customization';
@@ -42,13 +42,13 @@ export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=fals
   if(!items.length)return;
   const w=window as Window&{requestIdleCallback?:(cb:(deadline:{timeRemaining:()=>number;didTimeout:boolean})=>void,o?:{timeout:number})=>number;cancelIdleCallback?:(id:number)=>void};
   let cancelled=false,idleId:number|undefined,timer:ReturnType<typeof setTimeout>|undefined,disposed=false;
-  let renderer:T.WebGLRenderer|undefined,vehicle:ReturnType<typeof createVehicle>|undefined,patches:ReturnType<typeof addBallPatches>|undefined,shadowMap:T.CanvasTexture|undefined;
+  let renderer:T.WebGLRenderer|undefined,vehicle:ReturnType<typeof createVehicle>|undefined,shadowMap:T.CanvasTexture|undefined;
   const shadowGeometry=new T.CircleGeometry(.66,32),shadowMaterial=new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false});
-  const geometry=new T.SphereGeometry(.58,20,16),material=new T.MeshStandardMaterial({roughness:.7});
-  const ballAppearance=createBallAppearance(material);
+  const material=new T.MeshStandardMaterial({roughness:.7});
+  const ballAppearance=createBallAppearance(material,.58);/* X4: sphere + its six pentagons in one geometry */
   let source:HTMLCanvasElement|null=null,target:HTMLCanvasElement|null=null;
   const dispose=()=>{if(disposed)return;disposed=true;if(source&&target){source.width=source.height=target.width=target.height=1;}
-   vehicle?.dispose();patches?.dispose();shadowMap?.dispose();shadowGeometry.dispose();shadowMaterial.dispose();ballAppearance.dispose();geometry.dispose();material.dispose();renderer?.dispose();renderer?.forceContextLoss();};
+   vehicle?.dispose();shadowMap?.dispose();shadowGeometry.dispose();shadowMaterial.dispose();ballAppearance.dispose();material.dispose();renderer?.dispose();renderer?.forceContextLoss();};
   let snap:((item:StoreItem)=>void)|null=null;
   const result:Record<string,string>={};let next=0;
   const setup=()=>{
@@ -69,7 +69,7 @@ export function useStorePreviews(open:boolean,onlyItem?:string,shelfFraming=fals
     const angle=Math.atan2(new T.Vector3().crossVectors(up,want).dot(toCamera),up.dot(want))+o.roll;return new T.Quaternion().setFromAxisAngle(toCamera,angle).multiply(q);};
    const v=vehicle=createVehicle();scene.add(v.root);
    // The same ball as the walking one (components/Town.tsx): skin from ballAppearance plus its six dark patches.
-   const ballMesh=new T.Mesh(geometry,material);patches=addBallPatches(ballMesh,.58);const ball=new T.Group();ball.add(ballMesh);ball.position.y=.6;scene.add(ball);
+   const ballMesh=new T.Mesh(ballAppearance.geometry,material);const ball=new T.Group();ball.add(ballMesh);ball.position.y=.6;scene.add(ball);
    // Reuse two tiny canvases for this finite snapshot batch. Shelf framing trims
    // transparent camera margins and anchors wheels/feet at the image baseline.
    source=shelfFraming?document.createElement('canvas'):null;target=shelfFraming?document.createElement('canvas'):null;
