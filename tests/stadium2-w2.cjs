@@ -41,16 +41,17 @@ ok('O1 slicer: mocked clock -> every slice stops at the budget; finish() drains;
  const s2=M.s2Slicer(gen(),()=>t,8);s2.slice();assert.equal(s2.finish(),true);assert.equal(s2.done,true);});
 ok('O1 slicer on the real build (Node clock): many slices; report the longest indivisible step',()=>{
  const g=M.mountStadium2__steps({paintMaterial:new T.MeshStandardMaterial(),platform:false}),s=M.s2Slicer(g);let k=1;while(!s.slice())k++;const st=s.stats();
- console.log('     real build: '+st.slices+' slices of <= '+M.S2_SLICE_MS+' ms + the longest step; longest slice '+st.longest.toFixed(1)+' ms (s2Parts is one step: parts.ts)');
+ console.log('     real build: '+st.slices+' slices of <= '+M.S2_SLICE_MS+' ms + the longest step; longest slice '+st.longest.toFixed(1)+' ms (w2b: s2Parts and its builders are sliced: tests/stadium2-w2b.cjs)');
  assert.ok(st.slices>=8,'slices '+st.slices);});
 ok('O1 source pins: world.ts hands the paint map + baked data (no new bytes there); s2World paths',()=>{
  const w=read('lib/town/world.ts'),m=read('lib/town/stadium2/mount.ts');
  assert.match(w,/s2m\.s2World\(town,paintMaterials,textures,materials,stadiumGateSign,stadiumRoofs,obstacles,beacon,bakedData\)/);
  assert.doesNotMatch(w,/\[\.\.\.paintMaterials\.values\(\)\]\[0\],textures,materials,stadiumGateSign/);
  assert.match(m,/if\(!deferred\)run\.finish\(\);/,'near start: built in the world build as before');
- assert.match(m,/if\(!real\)\{if\(Math\.min\(s2WallDist\(px,pz\),s2WallDist\(cx,cz\)\)<S2_MOUNT_NOW_M\)finish\('near'\)/,'approach: in the frame (roof update runs before render)');
- assert.match(m,/prepareStep:\(r,c,sc\)=>\{finish\('ask'\);/,'map / train ask: built at once');
- assert.match(m,/\{if\(!all&&m\.pending\?\.\(\)\)return;/,'near warm without an ask does not force it');
+ assert.match(m,/if\(!real&&!run\.done&&drv\.frame\(Math\.min\(s2WallDist\(px,pz\),s2WallDist\(cx,cz\)\)\)\)finish\('near'\);/,'approach: in the frame (roof update runs before render)');
+ /* w2b: a map / train ask hurries the slices (tests/stadium2-w2b.cjs), it no longer builds the whole bowl in one frame */
+ assert.match(m,/prepareStep:\(r,c,sc\)=>\{if\(!real\)\{h\.hurry!\('ask'\);return false;\}/,'map / train ask: hurried, never one long task');
+ assert.match(m,/\{if\(m\.pending\?\.\(\)\)\{if\(all\)m\.hurry\?\.\(all\);return;\}/,'near warm without an ask does not force it; an ask hurries');
  assert.match(m,/if\(!\(S2_BAKED_COLLIDERS&&baked\)\)\{for\(const c of s2Colliders\(\)\)obstacles\.push/,'colliders before the grids (device build / bake)');
  const town=read('components/Town.tsx'),iR=town.indexOf('world.stadiumRoofs.update('),iP=town.indexOf('h.prepTick(renderer,camera,scene'),iD=town.indexOf('try{renderer.render(scene,camera);}');
  assert.ok(iR>0&&iP>iR&&iD>iP,'roof update and prepTick run before the frame\'s render');});

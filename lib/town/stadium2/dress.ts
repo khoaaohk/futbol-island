@@ -9,6 +9,7 @@ import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,S2_COURT_ON,FC_WALK,WALK_JOINT,LAND_C
 import {groundLift} from '../elevation';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 import {S2N,S2N_WARM,type S2Mark} from './night';import {S2C_DRESS} from './palette';
+import {s2Drain} from './standsParts';
 /** = mount.ts S2_GROUND_EPS (a box this close to the datum is built without its bottom; mount.ts imports this file). */
 const S2_GROUND_EPS=.07;
 /** night-N2 (NIGHT-SPEC N2): the glazing's own night mark (the panes between the lit ones: dim warm, never a black hole; entrances.ts lays
@@ -185,7 +186,9 @@ export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<s
   if((nx*b.nx+nz*b.nz)/l<-.5)for(let e=0;e<3;e++){const t=q[k+3+e];q[k+3+e]=q[k+6+e];q[k+6+e]=t;}}}}
  return parts;}
 
-export function s2Dress():{parts:Part[];labels:LabelPart[]}{
+export function s2Dress():{parts:Part[];labels:LabelPart[]}{return s2Drain(s2Dress__steps());}
+/** w2b: the same build as a generator (yields per side and between its numbered blocks): identical output. */
+export function* s2Dress__steps():Generator<void,{parts:Part[];labels:LabelPart[]},unknown>{
  const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],C=DRESS_C,R=DRESS_RHYTHM,top=P.outer.top,floor=P.concourse.top;
  const box=(group:Group,b:WBox,c:string,far=false)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)parts.push({kind:'box',group,far,box:b,c,id:'dress'});};
  // a piece on the face of side s: proud p (from the wall line out), along a0..a1, local heights h0..h1; split at the concourse line so
@@ -215,7 +218,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*(o.x-m.x)+n[2]*(o.z-m.z)<0,v=(i:number)=>[q[i].x,q[i].y,q[i].z],order=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];
   parts.push({kind:'mesh',group:g,far:false,c,pos:order.flatMap(v),id:'dress',night:DRESS_NIGHT.pane} as Part);};
  const fac=s2Facade(),signHalf=fac.frame.w/2+.6,signLo=fac.frame.y-fac.frame.h/2-P.baseY-.6;
- for(const s of P.sides){const D=sideDepths(s),east=s.id==='east',cuts=s.passages.map(p=>[p.a-p.half,p.a+p.half] as const),
+ for(const s of P.sides){yield;const D=sideDepths(s),east=s.id==='east',cuts=s.passages.map(p=>[p.a-p.half,p.a+p.half] as const),
    storeCuts=s.stores.map(st=>[Math.min(st.a0,st.a1),Math.max(st.a0,st.a1)] as const),inCut=(a:number,list:readonly (readonly [number,number])[],pad=0)=>list.some(([c0,c1])=>a>c0-pad&&a<c1+pad);
   // 1. BASE COURSE: a darker plinth along the ground floor (round the passages and the store recesses)
   for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts]))face(s,0,.22,a0,a1,0,.85,C.plinth);
@@ -248,7 +251,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  //    gate's name large on both faces (the atlas's own "GATE A".. cells, scaled: no new text)
  //    stadium-shape: on the corner facet over the tunnel mouth (oriented boxes in the gate's frame); the name faces out only (the tunnel's
  //    inner mouth carries it too: corners.ts)
- for(const g of s2Gates()){if(g.passage)continue;const G=P.gate,h=g.width/2,PY=9,yaw=Math.atan2(-g.alongZ,g.alongX);
+ yield;for(const g of s2Gates()){if(g.passage)continue;const G=P.gate,h=g.width/2,PY=9,yaw=Math.atan2(-g.alongZ,g.alongX);
   /* week-W3 (pays for the Laws boards): the pylons, their bands and plinths and the head beam as raw faces WITHOUT the two that are
      never seen: the back (d0 <= 0: in the corner's wall) and, standing on the ground, the bottom (-4 triangles a piece, 24 + 4 pieces).
      Same faces, positions and flat normals as the oriented box they were (mount.ts paints a mesh exactly as a box). */
@@ -267,7 +270,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
   ob(-h-G.post-.68,h+G.post+.68,0,1.1,PY-1.5,PY+.03,C.frame);
   labels.push({kind:'label',text:g.name,x:g.x+g.outX*1.12,y:P.baseY+PY-.75,z:g.z+g.outZ*1.12,w:Math.min(GATE_NAME.w,2*(h+G.post/2+.3-.68-.03))/* round4-merge (Q4 line): clear of the pylons (was 0.73 m into each) */,h:GATE_NAME.h,yaw:Math.atan2(g.outX,g.outZ)});}
  // 9. THE SIGN PANEL: a cream picture frame round the fascia's dark frame and a ledge under it (the sign's art itself is the old gate sign)
- {const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
+ yield;{const s=P.sides.find(q=>q.id==='east')!,f=fac.frame,cy=f.y-P.baseY,hw=f.w/2,hh=f.h/2,b=.45,T='east' as Group;
   for(const [a0,a1,h0,h1] of [[-hw-b,hw+b,cy+hh,cy+hh+b],[-hw-b,hw+b,cy-hh-b,cy-hh],[-hw-b,-hw,cy-hh,cy+hh],[hw,hw+b,cy-hh,cy+hh]] as const)
    wallBox(T,s,s.wall,s.wall+.22,a0,a1,h0,h1,C.cream);
   wallBox(T,s,s.wall,s.wall+.7,-hw-b-.3,hw+b+.3,signLo+.1,signLo+.42,S2C_DRESS.signBlack);/* round4-merge: the ledge under the sign black (owner) */
@@ -277,7 +280,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  //     was the island's grass), and each STAND END a clean end wall in the facade's stone with the coping: four steps along the rake instead
  //     of the 30 raw row teeth, open 3.6 m high over the concourse (the walkers' way round); the OPEN CORNERS between the stands are paved
  //     (the aprons to gates A-D: they were bare grass). Vertex colours on the dress's paint: 0 new materials. No seats.
- for(const s of P.sides){const D=sideDepths(s),T=s.id as Group,U=P.upper,top=P.outer.top;
+ for(const s of P.sides){yield;const D=sideDepths(s),T=s.id as Group,U=P.upper,top=P.outer.top;
   box('outer',worldBox(s,D.lowerBack,D.outerStart,-s.span,s.span,0,.06),C.rib);
   /* stadium-fix5 (REVIEW-DEC11 #6 "green floor at the base of the wall"; sweep: both passages): the Main Entrance / West Gate passages through
      the lower deck and the outer block were the island's grass: paved like the concourse; the east facade's foot (wall line to the forecourt's
@@ -293,7 +296,7 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  //     HEAD line over it, as ONE run per straight side / band (round the cuts) and one per corner facet; a MULLION (front face only) in the
  //     middle of every straight-side pane; PIERS on the corners' gate facets (the joints either side of the gate, and above the portal's
  //     head). Vertex colour on the dress paint, quads not boxes (the faces you can see only): ~+1.1k triangles, 0 draws.
- {const S=DRESS_SILL;
+ yield;{const S=DRESS_SILL;
   const quad=(g:Group,c:string,q:number[][],out:readonly number[],night?:S2Mark)=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
    const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0,order=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];
    parts.push((night?{kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress',night}:{kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress'}) as Part);};
@@ -327,13 +330,13 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
    pier(A.tMid,9.1,top-.07);}}
  // 12. polish2-P3 THE PLAZA'S JOINT GRID (audit A5: "the paving lines are there but too pale to see"): one flat quad per joint run, in the
  //     darker joint tone, 12 mm over the apron (landscape.ts PLAZA_JOINT, s2PlazaJoints: the forecourt + the globe's square, off the walks)
- for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}
+ yield;for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}yield;/* w2b: before the wayfinding (kept at the line start: tests/stadium2-polish.cjs reads it) */
  // 12b. week-W4 PLAZA WAYFINDING (W4's data, landscape.ts s2WayfindParts): connected by night-B (Dec 15); was a commented hook needing
  //     `s2WayfindParts` to the './landscape' import (line 8) + `import {groundLift} from '../elevation';` (565 tris of the shared land + dress cap)
  for(const w of s2WayfindParts(groundLift))parts.push({kind:'mesh',group:'outer',far:false,c:w.c,id:'dress',pos:w.pos});
  // 13. ROUND3-R3 THE 5-A-SIDE COURT (landscape.ts S2_COURT; audit #5 "the south half is an empty slab"): flat paint on the paving (the joint
  //     level, its lines 12 mm over it), two goals (3 bars each), two rows of step seats behind the west goal (their collider: landscapeBuild)
- if(S2_COURT_ON){const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
+ yield;if(S2_COURT_ON){const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});
   /* ROUND4-Q3 (audit #12, EL-01 / TD-plaza-4: "no visible outline: the lines lie half on the paving in a paving colour"): every line
      wholly INSIDE the green (its outer edge on the green's edge) in the line cream (COURT_LINE), and a BORDER course (K.border m, the walk
      edge's stone, the edge band's level) round the green: the plaza's joints end on its outer line (landscape.ts s2PlazaJoints) */
@@ -362,12 +365,12 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  // 14b. ROUND4-Q5 (owner Dec 13: border strips only where paving meets grass): the Q3 band on the square's west edge + its two ends is gone:
  //      the large panels and the brick meet on the one straight line x -132.5 (landscape.ts S2_INLAY), the walk ends square on it.
  // 15. ROUND3-R3 THE WEST NAME BOARD (WEST_BOARD; the sign quad itself is the fascia's: mount.ts, see ROUND3-R3.md)
- {const s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD;face(s,0,B.proud,-B.a,B.a,B.h0,B.h1,C.cream);
+ yield;{const s=P.sides.find(q=>q.id==='west')!,B=WEST_BOARD;face(s,0,B.proud,-B.a,B.a,B.h0,B.h1,C.cream);
   const Q=B.panel,q=[[-Q.a,Q.h0],[Q.a,Q.h0],[Q.a,Q.h1],[-Q.a,Q.h1]].map(([a,hh])=>s2World(s,s.wall+Q.proud,a,hh)),o=s2World(s,s.wall+Q.proud+1,0,Q.h0),m=s2World(s,s.wall+Q.proud,0,Q.h0);
   const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z],n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*(o.x-m.x)+n[2]*(o.z-m.z)<0;
   parts.push({kind:'mesh',group:'outer',far:false,c:S2C_DRESS.signBlack/* round4-merge: the panel behind the sign black */,id:'dress',pos:(flip?[0,2,1,0,3,2]:[0,1,2,0,2,3]).flatMap(i=>[q[i].x,q[i].y,q[i].z])});}
  // 16. week-W3 THE LAWS OF THE GAME WALK (s2LawParts) + the boards' words when the atlas has their rows (S2_LAW_WORDS)
- parts.push(...s2LawParts());if(S2_LAW_WORDS)labels.push(...s2LawLabels());
+ yield;parts.push(...s2LawParts());if(S2_LAW_WORDS)labels.push(...s2LawLabels());
  return {parts,labels};
 }
 
