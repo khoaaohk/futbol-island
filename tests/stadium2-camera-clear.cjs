@@ -180,6 +180,20 @@ ok('gates (A-09): a walker spawned / teleported standing at each gate\'s outer t
   for(let i=0;i<60;i++)s=v.step(x,B,z,Math.atan2(g.outX,g.outZ),1/30,false,false,{x:x+ofs[0],y:B+ofs[1],z:z+ofs[2]},aspect);
   if(s.kind!==V.PASS)continue;const lx=s.look.x-s.cam.x,lz=s.look.z-s.cam.z,inw=-(lx*g.outX+lz*g.outZ)/Math.hypot(lx,lz);
   assert.ok(inw>.5,(g.name||g.id)+' o '+o+' '+scr+' looks '+inw.toFixed(2));assert.equal(hit({x,z},B,[s.cam.x,s.cam.y,s.cam.z]),null,(g.name||g.id)+' o '+o+' '+scr+' blocked');}});
+/* night-H (NIGHT-G strips: out of Main / B / C the screen was the passage's dark side wall for ~1/3 s, the walker off it): a walker standing
+   in a passage (spawn / teleport: the camera on the outer side looking IN) who walks out, or who walks in, stops and walks back out: the
+   passage camera's end turns round as a CUT (interiorView step(): PASS_HOLD), never an orbit inside the passage: the walker's chest on
+   the screen and the neighbourhood never blocked, every gate + lane, 4 + 8 m/s, phone + desktop (this chain eases an unwritten follow
+   pose, so only frames with the passage camera at full weight count; tests/stadium2-gate-framing.cjs runs the same walks through the real
+   apply() and judges every frame) */
+ok('gates (night-H): standing in a passage then walking out, and in-stop-out: the camera end turns round by a cut; the walker always on the screen and never blocked',()=>{
+ const bad=[];let walks=0;
+ for(const g of L.s2Gates())for(const lane of LANES[g.id]||[-2.5,0,2.5])for(const spd of [4,8])for(const mode of ['spawn','turn']){
+  const tap=o=>g.corner?Math.max(0,Math.min(1,(o+17)/4)):1,at=o=>{const ln=lane*tap(o);return {x:g.x+g.outX*o+g.alongX*ln,z:g.z+g.outZ*o+g.alongZ*ln,fl:B,o};},w=[],leg=(a,b)=>{const k=Math.ceil(Math.abs(b-a)/(spd/30));for(let i=1;i<=k;i++)w.push(at(a+(b-a)*i/k));},hold=(o,k)=>{for(let i=0;i<k;i++)w.push(at(o));};
+  if(mode==='spawn'){hold(-6,90);leg(-6,15);}else{hold(15,45);leg(15,-6);hold(-6,30);leg(-6,15);}hold(15,30);
+  for(const [scr,aspect,ofs] of SCREENS){walks++;chain(w,aspect,ofs,(i,p,fl,c,s,step,look,fov)=>{if(i<45||p.o>12||s.w<1)return;/* the passage camera in full charge (this chain's blend to the follow pose is the old, unwritten one: X6 / gate-framing judge the hand-over) */const pr=project(c,look,fov,aspect,[p.x,fl+1.2,p.z]),r=nbBlocked(p,fl,c,dropped(p.x,fl,p.z,c[0],c[1],c[2]));
+   if(!pr||pr.x<0||pr.x>1||pr.y<0||pr.y>1||r.f>0)bad.push([g.id,lane,spd,mode,scr,+p.o.toFixed(1),NAME[s.kind],pr?+pr.x.toFixed(2):'behind',+r.f.toFixed(2),r.first]);});}}
+ console.log('     walks '+walks+'; bad frames '+bad.length+' '+JSON.stringify(bad.slice(0,4)));assert.ok(walks>=6*2*2*2*2);assert.equal(bad.length,0);});
 // ---- 4. x2 (audit B6): the mid concourse past the four upper-deck stairs (the vomitories) -----------------------------------------------
 /* walking along the mid concourse past each vomitory (east / west, north / south), both ways, beside its side rail and across the concourse,
    4 + 8 m/s, phone + desktop: the camera is never inside a stair (the vomitory's rect under its treads' surface + 0.3 m: layout.ts deckFrame

@@ -120,6 +120,10 @@ function screenCap(gi:number,px:number,pz:number,floor:number,cx:number,cz:numbe
  *  up to the follow camera passed through the wall over the mouth. Walking OUT, the passage camera now keeps the view until the walker is
  *  LEAD_OUT m out (the camera is then clear of the mouth's frame), so the blend runs outside. */
 export const LEAD_OUT=10.5;
+/** night-H: a gate passage's camera end turns round as a CUT (step()); it waits PASS_HOLD x REVERSE_HOLD s of walking back toward it (a
+ *  walker heading at the camera end of a 7 m-trail passage camera, e.g. after a spawn facing in, walked out of the side of a phone's
+ *  narrow portrait frame before the 0.6 s hold ran out: West Gate lanes, 2-9 frames) */
+export const PASS_HOLD=.5;
 /** x2 (walking IN through the Main Entrance / Gates B / C at a sprint: the 0.6 s blend from the follow camera (12 m to the side of the
  *  gate's axis, 23 m up) ran while the walker crossed the mouth: the facade beside the mouth covered 30-50 % of a phone's view): heading
  *  in along a gate's axis the passage view starts LEAD_IN m out (+ LEAD_IN_V x the speed), so the blend is done before the mouth. */
@@ -350,8 +354,14 @@ export function createInteriorView(){
    // the corridor's camera end: walking back toward it for REVERSE_HOLD s turns it round (once; a held stick keeps its frame)
    if(active&&kind!==VIEW.STAND){axisOf(key,px,pz,ax);const al=(vx*ax.x+vz*ax.z)*dir,sp=Math.hypot(vx,vz);
     /* polish2-P4 (G2): on a stair's top landing the camera end turns round sooner (the walker is still on the landing: room beside them) */
-    const si0=key&15,rh=kind===VIEW.STAIR&&si0<RADIAL&&h>=(si0<VOM0?P.concourse.top:AISLE_H)-.3?REVERSE_HOLD*.4:REVERSE_HOLD;
-    if(al< -1&&-al>.7*sp)revT+=d;else revT=Math.max(0,revT-2*d);if(revT>=rh){dir=-dir as 1|-1;revT=0;flips++;}}
+    const si0=key&15,rh=kind===VIEW.STAIR&&si0<RADIAL&&h>=(si0<VOM0?P.concourse.top:AISLE_H)-.3?REVERSE_HOLD*.4:kind===VIEW.PASS?REVERSE_HOLD*PASS_HOLD:REVERSE_HOLD;
+    if(al< -1&&-al>.7*sp)revT+=d;else revT=Math.max(0,revT-2*d);if(revT>=rh){dir=-dir as 1|-1;revT=0;flips++;
+     /* night-H (NIGHT-G strips: walking OUT of Main / Gate B / C after standing in the passage (a spawn / teleport puts the camera on the
+        outer side looking IN, week-W1 A-09) or after walking in and turning round: this camera end turned round by easing its yaw ~180 deg
+        about the walker, so for ~1/3 s it stood beside the walker looking at the passage's side wall: the wall filled the phone screen and
+        the walker was off it (7-10 frames per turn, every gate, phone): in a gate passage / tunnel (no room to orbit) the new end is a CUT
+        (as the West Gate's doorway cut): yaw, distance and camera placed at the new end's clamped target this frame */
+     if(kind===VIEW.PASS)reduced=true;}}
    w=active?(spawn?1:Math.min(1,w+d/BLEND_S)):orbitOut&&!aligned?w:Math.max(0,w-d/BLEND_S);
    const k=kind===VIEW.OUT?(orbitOut?5:1):kind as 1|2|3|4|5,R0=CAM[k],wk=kind===VIEW.WALL||orbitOut&&leftWall;
    if(w>0||active){
