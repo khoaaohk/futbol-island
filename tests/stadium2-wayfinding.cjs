@@ -57,7 +57,7 @@ const none=(a,msg)=>assert.ok(a.length===0,`${msg||''} ${a.length}: ${JSON.strin
  await ok('4. the layer stack + the triangle cap: letters at the joints\' level, the circle 2 lifts over; land + dress + wayfinding <= 23,200',()=>{
   const parts=LS.s2WayfindParts(yAt),pos=parts[0].pos;assert.equal(pos.length,R.tris.length*9);const C=LS.S2_CENTRE_CIRCLE,bad=[];
   for(let i=0;i<pos.length;i+=9){const x=(pos[i]+pos[i+3]+pos[i+6])/3,z=(pos[i+2]+pos[i+5]+pos[i+8])/3,y=pos[i+1]-yAt(x,z),inC=Math.hypot(x-C.x,z-C.z)<C.r+1,sq=LS.onS2Inlay(x,z);
-   const want=(sq?-.0175:LS.PLAZA_JOINT.y)+LS.S2_WAYFIND.lift*(inC?2:1);if(Math.abs(y-want)>1e-6)bad.push([x.toFixed(1),z.toFixed(1),y.toFixed(3)]);}
+   const want=(sq?-.0175+.035/* night-B: the square paint lifted over the town chunk's pale strip */:LS.PLAZA_JOINT.y)+LS.S2_WAYFIND.lift*(inC?2:1);if(Math.abs(y-want)>1e-6)bad.push([x.toFixed(1),z.toFixed(1),y.toFixed(3)]);}
   none(bad,'paint off its level');
   const dst=L('lib/town/stadium2/dress.ts').s2DressStats(),land=(()=>{let st=null;on.scene.traverse(o=>{if(o.userData&&o.userData.s2Landscape)st=o.userData.s2Landscape;});return st;})();
   const hooked=/^ for\(const w of s2WayfindParts\(groundLift\)\)parts\.push/m.test(require('fs').readFileSync(path.join(base,'lib/town/stadium2/dress.ts'),'utf8'))/* night-B: dress.ts 12b connected = the dress count already holds the paint */;

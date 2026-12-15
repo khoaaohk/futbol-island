@@ -343,7 +343,8 @@ export const S2_WAYFIND_SIGNS:readonly WFSign[]=[
 /** The centre circle (football: a pitch's centre circle is 9.15 m round the spot: no opponent inside it at kick-off). */
 export const S2_CENTRE_CIRCLE={x:-167.5,z:-6,r:9.15,line:.14,segs:32,spot:.28,label:'9.15 M',labelX0:-175,labelZ:-3.2} as const;
 /** The brick square's top over the datum (shuttleBuild.ts PAVE_TOP), the plaza joints' level (PLAZA_JOINT.y). */
-const WF_LEVEL={plaza:PLAZA_JOINT.y,square:-.0175} as const;
+/* night-B: the square's paint lies over the town chunk's pale strip at x -100..-97 (up to ~20 mm over the brick): +35 mm so it clears it by >= 15 mm (flat-stack T2) */
+const WF_LEVEL={plaza:PLAZA_JOINT.y,square:-.0175+.035} as const;
 export type WFBox={id:string;x0:number;x1:number;z0:number;z1:number;on:'plaza'|'square';kind:'glyph'|'arrow'|'circle'};
 /** Plan-view triangles (x, z), CCW from above, and the boxes they lie in (tests). */
 export function s2Wayfinding(){const W=S2_WAYFIND,tris:{t:[number,number][];on:'plaza'|'square'}[]=[],boxes:WFBox[]=[];
