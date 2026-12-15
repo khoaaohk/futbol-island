@@ -50,7 +50,7 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
  // mounts (closed, during the Talk wait); the frame opens at once and the first line + replies show when the pool is in (or failed).
  const [got,setGot]=useState<{id:string;fresh:NpcFresh|null}|null>(null),cached=npc?freshNow(npc):undefined;
  useEffect(()=>{if(!npc||freshNow(npc)!==undefined)return;let live=true;void loadFresh(npc).then(fresh=>{if(live)setGot({id:npc.id,fresh});});return()=>{live=false;};},[npc]);
- const ready=!npc||cached!==undefined||got?.id===npc.id,fresh=cached!==undefined?cached:got?.id===npc?.id?got.fresh:null;
+ const ready=!npc||cached!==undefined||got?.id===npc.id,fresh=cached!==undefined?cached:got&&got.id===npc?.id?got.fresh:null;
  const visit=useRef<{id:string;plan:VisitPlan;done:boolean}|null>(null);
  if(open&&npc&&ready&&(!visit.current||visit.current.id!==npc.id||visit.current.done))visit.current={id:npc.id,plan:planNpcVisit(npc,{book:{byNpc:fresh?{[npc.id]:fresh}:{},byArea:{}}}),done:false};
  useEffect(()=>{if(!open&&visit.current)visit.current.done=true;},[open]);
