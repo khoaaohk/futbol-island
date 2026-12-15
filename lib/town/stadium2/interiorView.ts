@@ -20,6 +20,7 @@ import type * as T from 'three';
 import {inS2Skybox,S2_SKYBOX} from './skybox';
 import {s2World,s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,cornerAxis as cornerAxisOf,inCornerCorridor,inS2Bowl,standAisles,inCornerAisle,cornerDeltas,upperRowTop,type S2Gate,type CornerQ} from './layout';
 import {s2WallLoop} from './perimeterWalk';
+import {WEST_SCREEN,S2_WEST_SCREEN} from './entrances';
 
 export const VIEW={OUT:0,STAND:1,RING:2,PASS:3,STAIR:4,WALL:5} as const;
 export type ViewKind=typeof VIEW[keyof typeof VIEW];
@@ -88,6 +89,27 @@ export const LEAD_FAR=20;
  *  this far before a vomitory's first tread (on its strip along the parapet) */
 export const LEAD_STAIR=2.5;
 const gateLead=gates.map(g=>g.outX*16+g.outZ*33<0?LEAD_FAR:LEAD);
+/** x2-gate-cameras (Dec 15 audit B2: walking out of / in through the West Gate the phone screen was 60-100 % the gate's own glazed screen
+ *  for ~12 m, both lanes: the passage camera 7 m behind the walker, 3.9 m up, sat on the OTHER side of the screen (entrances.ts WEST_SCREEN:
+ *  a full-width plane 1 m inside the facade, doorways a 2..4.6 either side of a solid centre panel, clear to 2.8 m, glass transom over them)
+ *  until the walker was ~7 m past it. The Main Entrance and the corner gates have no such screen: their camera crosses an open mouth. There
+ *  the follow camera cannot take over at the gate line (its fixed offset +16 / +33 hangs it over the west stand: that is why the West Gate's
+ *  lead-in is LEAD_FAR), so the passage camera itself goes THROUGH the doorway the walker uses: in the walker's lane (never behind the centre
+ *  panel or a jamb) and, while the screen is between them, low enough that its line to the walker's head passes under the door head
+ *  (SCREEN_GAP under it): a short dip through the door, then up again on the walker's side. Analytic (one plane), no scene raycast. */
+export const SCREEN_GAP=.4,SCREEN_HEAD=1.9,SCREEN_SIDE=.55;
+const screens=S2_WEST_SCREEN?gates.map((g,i)=>g.id==='gate-w'?{i,o:WEST_SCREEN.d,a0:WEST_SCREEN.panel,a1:WEST_SCREEN.door,clear:WEST_SCREEN.clear}:null).filter((q):q is {i:number;o:number;a0:number;a1:number;clear:number}=>!!q):[];
+const screenOf=(gi:number)=>screens.find(q=>q.i===gi)??null;
+/** the highest camera (world y) at (cx, cz) whose line to the walker (px, floor, pz) passes the gate's screen under its door head (Infinity:
+ *  the screen is not between them) */
+function screenCap(gi:number,px:number,pz:number,floor:number,cx:number,cz:number){const q=screenOf(gi);if(!q)return Infinity;const g=gates[gi],op=(px-g.x)*g.outX+(pz-g.z)*g.outZ,oc=(cx-g.x)*g.outX+(cz-g.z)*g.outZ;
+ if((op-q.o)*(oc-q.o)>=0)return Infinity;const t=(q.o-op)/(oc-op),top=P.baseY+q.clear-SCREEN_GAP;let lim=Infinity;
+ for(const hh of [1.2,SCREEN_HEAD]){const yw=floor+hh;lim=Math.min(lim,yw+(top-yw)/Math.max(t,.05));}return Math.max(floor+.9,lim);}
+/** x2 (Gates B / C / Main walking out: 1-3 frames, up to the whole neighbourhood, blocked by the facade over the mouth): the hand-over to the
+ *  follow camera began when the walker was LEAD + 0.9 m out, with the passage camera still 7 m behind, under the lintel: the 0.6 s blend
+ *  up to the follow camera passed through the wall over the mouth. Walking OUT, the passage camera now keeps the view until the walker is
+ *  LEAD_OUT m out (the camera is then clear of the mouth's frame), so the blend runs outside. */
+export const LEAD_OUT=10.5;
 const stairs=deckSides().map(s=>({s,F:deckFrame(s)})).filter(x=>x.F.stairs).map(({s,F})=>{const S=F.stair;
  return {x0:C0.x+s.out*S.d0,x1:C0.x+s.out*S.d1,xc:C0.x+s.out*(S.d0+S.d1)/2,z0:C0.z+S.a0,z1:C0.z+S.a1,zFoot:C0.z+S.t0,zTop:C0.z+S.t1,id:s.id};});
 
@@ -281,6 +303,8 @@ export function createInteriorView(){
     if((key>>4)===VIEW.STAND&&(nk>>4)===VIEW.PASS){const g=gates[nk&15];if(sp<.3||vx*g.outX+vz*g.outZ<.6*sp)nk=key;}
     /* and stepping off a mouth sideways (along the apron) hands back at once (the zone's 0.9 m hysteresis kept the trench camera) */
     else if((key>>4)===VIEW.PASS&&nk===key&&sp>=.3){const g=gates[key&15],raw=classify(px,pz,h);if((raw>>4)===VIEW.STAND&&Math.abs(vx*g.outX+vz*g.outZ)<.6*sp)nk=raw;}}
+   /* x2: walking OUT through a gate the passage camera (behind, inside the mouth) keeps the view until it is out of the mouth too */
+   if((key>>4)===VIEW.PASS&&(nk>>4)!==VIEW.PASS&&dir<0&&w>0&&!inS2Bowl(px,pz,0)){const g=gates[key&15],o=(px-g.x)*g.outX+(pz-g.z)*g.outZ,a=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ;if(o<Math.max(LEAD_OUT,gateLead[key&15])&&Math.abs(a)<g.width/2+1)nk=key;}
    /* week-W1 (F3): at a lower aisle's head (rows 13-14) the concourse rail stands either side of the aisle's gap: a walker kept on the aisle's
       camera by the zone's 0.9 m hysteresis but standing beside the gap was hidden by the rail from that camera (it looks through the gap):
       there the stand camera (which clears the rail) takes over at once */
@@ -354,7 +378,13 @@ export function createInteriorView(){
      if(h<P.concourse.top&&vomAt(cx,cz)){const x0=cx,z0=cz;for(let t=.05;t<=1.001&&vomAt(cx,cz);t+=.05){cx=x0+(px-x0)*t;cz=z0+(pz-z0)*t;}}}/* stadium-fix9 (HARD RULE): the stand camera never goes into the outer block (the shell is never seen from inside) */
     else if(kind===VIEW.PASS){const g=gates[key&15],gq=gateQ[key&15],ra=ringAt(cx,cz),half=(gq&&ra.d<LB?P.corner.vomHalf:g.width/2)-.7,
       across=(cx-g.x)*g.alongX+(cz-g.z)*g.alongZ,pa=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ,want=gq&&ra.d<LB?Math.max(-1.2,Math.min(1.2,pa))/* the corner vomitory narrows to ~2.5 m at the pitch: in line with the walker, near its axis */:Math.max(-half,Math.min(half,pa*.5+(across-pa)));
-     cx+=g.alongX*(want-across);cz+=g.alongZ*(want-across);}
+     /* x2 (B2): a gate with a glazed screen: the camera in the walker's doorway (its line never behind the centre panel or a jamb) */
+     const sq=screenOf(key&15);const wantS=sq?(pa>=0?1:-1)*Math.max(sq.a0+SCREEN_SIDE,Math.min(sq.a1-SCREEN_SIDE,Math.abs(pa))):want;
+     cx+=g.alongX*(wantS-across);cz+=g.alongZ*(wantS-across);
+     /* a walker standing in front of the centre panel / a jamb (a spawn, a stop off the lanes): no doorway between them: the camera stays on
+        the walker's side of the screen (closer behind them) */
+     if(sq){const op=(px-g.x)*g.outX+(pz-g.z)*g.outZ,oc=(cx-g.x)*g.outX+(cz-g.z)*g.outZ;if((op-sq.o)*(oc-sq.o)<0&&Math.abs(op-sq.o)>.3){const t=(sq.o-op)/(oc-op),ac=Math.abs(pa+(wantS-pa)*t);
+      if(ac<sq.a0+.3||ac>sq.a1-.3){const to=sq.o+Math.sign(op-sq.o)*.6-oc;cx+=g.outX*to;cz+=g.outZ*to;}}}}
     else if(vomI>=0){/* stadium-open: a vomitory: the camera on the stair's centre line, never past its top end (the rows there), and under
        the soffit wherever it is not over the stair's open slot (behind the foot, on the concourse) */
      const v=voms[vomI],along=(cx-v.fx)*v.ux+(cz-v.fz)*v.uz;let al=Math.min(v.len-.3,along);
@@ -404,6 +434,7 @@ export function createInteriorView(){
         lintel's depth on the camera's side of each point) */
      const ch=floorE+1.2,ll=Math.hypot(cx-px,cz-pz)||1,ux=(cx-px)/ll,uz=(cz-pz)/ll;
      for(const t of LINE_T){const x=px+(cx-px)*t,z=pz+(cz-pz)*t,cc=Math.min(ceilingAt(x,z),ceilingAt(x+ux*LINTEL_M,z+uz*LINTEL_M));if(cc<Infinity){const lim=ch+(cc-LINE_GAP-ch)/t;if(cy>lim)cy=lim;}}}/* under a low bridge the camera comes down to see under it */
+    if(kind===VIEW.PASS){const cap=screenCap(key&15,px,pz,floorE,cx,cz);if(cy>cap)cy=cap;}/* x2 (B2): through the screen's doorway, under its head */
     // the clamps above move the target with the zone (a ring's outer face changes depth at a corner, a stair's shaft): the camera eases
     // to it (no jump), and starts there when the view comes in from the follow camera (the blend weight does that ease)
     // a critically damped spring (smooth start and stop: no step in the camera's speed at a zone change or a clamp)
@@ -418,6 +449,8 @@ export function createInteriorView(){
      /* polish2-P4: the spring cuts the corner of a camera end's half-turn: the same side step on the camera itself (it never passes over the head) */
      if(SD2.on){SD2.min=STAIR_MIN*.85;SD2.step=20*d;
       sideStep(c,px,pz,c.y,h);SD2.min=STAIR_MIN;SD2.step=Infinity;}/* <= 20 m/s (no jump) *//* slides along the block's face (no jump); in line with the shaft at <= 4.5 m/s (past its end the block's face hid the walker) */
+     /* x2 (B2): the spring's lag never carries the camera over the screen's door head while the screen is between it and the walker */
+     if(kind===VIEW.PASS){const cap=screenCap(key&15,px,pz,floorE,c.x,c.z);if(c.y>cap){c.y=cap;if(cv.y>0)cv.y=0;}}
      // never into the outer block's solid ground floor: slide along it (x alone, z alone, else stay)
      if(solidAt(c.x,c.y,c.z)&&!solidAt(ox,c.y,oz)){if(!solidAt(c.x,c.y,oz)){c.z=oz;cv.z=0;}else if(!solidAt(ox,c.y,c.z)){c.x=ox;cv.x=0;}else{c.x=ox;c.z=oz;cv.x=cv.z=0;}}}
     if(vomI>=0){const v=voms[vomI],ca=(st.cam.x-v.fx)*v.ux+(st.cam.z-v.fz)*v.uz,lo=floor+STAIR_HMIN;if(st.cam.y<lo&&(ca>=SLOT0-.05||lo<=MID_CEIL)){st.cam.y=lo;if(cv.y<0)cv.y=0;}}/* round3-R4: the spring's lag on a climb never takes the camera under STAIR_HMIN over the walker (open slot / room under the soffit only) */

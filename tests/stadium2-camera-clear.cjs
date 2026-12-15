@@ -22,16 +22,18 @@ LAND=load(path.join(base,'lib/town/stadium2Land.ts'));
 const L=load(path.join(base,'lib/town/stadium2/layout.ts')),PT=load(path.join(base,'lib/town/stadium2/parts.ts')),IV=load(path.join(base,'lib/town/stadium2/interiorView.ts')),OC=load(path.join(base,'lib/town/stadium2/occlude.ts'));
 const GP=load(path.join(base,'lib/town/stadium2/globe/placement.ts')),GV=load(path.join(base,'lib/town/stadium2/globe/globeView.ts')),SK=load(path.join(base,'lib/town/stadium2/skybox.ts'));
 const P=L.s2Params(),B=P.baseY,C=P.centre,V=IV.VIEW,NAME=['out','stand','ring','pass','stair','wall'];
-let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok  ',name);};
+let n=0;const ok=(name,fn)=>{if(process.env.ONLY&&!name.includes(process.env.ONLY))return;fn();n++;console.log('ok  ',name);};
 /** the minimum camera distance from the walker's chest in the stands (m): the stand camera's own floor (interiorView Bt >= 4) */
 const CAM_MIN=4;
 
 // drawn triangles (boxes, oriented boxes, meshes), by group, on a 4 m grid (as stadium2-deck-occlusion.cjs)
-const {parts}=PT.s2Parts(),Dr=load(path.join(base,'lib/town/stadium2/dress.ts')).s2Dress(),tris=[];
+const {parts}=PT.s2Parts(),Dr=load(path.join(base,'lib/town/stadium2/dress.ts')).s2Dress(),tris=[],EN=load(path.join(base,'lib/town/stadium2/entrances.ts'));
 const boxTris=(c,g,id)=>{for(const f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])tris.push({g,id,a:c[f[0]],b:c[f[1]],c:c[f[2]]},{g,id,a:c[f[0]],b:c[f[2]],c:c[f[3]]});};
 for(const p of [...parts,...Dr.parts]){if(p.kind==='box'){const b=p.box,c=[];for(const x of [b.x-b.w/2,b.x+b.w/2])for(const y of [b.y0,b.y1])for(const z of [b.z-b.d/2,b.z+b.d/2])c.push([x,y,z]);boxTris(c,p.group,p.id);}
  else if(p.kind==='obox'){const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),c=[];for(const lx of [-p.w/2,p.w/2])for(const y of [p.y0,p.y1])for(const lz of [-p.d/2,p.d/2])c.push([p.x+lx*cs+lz*sn,y,p.z-lx*sn+lz*cs]);boxTris(c,p.group,p.id);}
  else if(p.kind==='mesh'){const q=p.pos;for(let i=0;i+8<q.length;i+=9)tris.push({g:p.group,id:p.id,a:[q[i],q[i+1],q[i+2]],b:[q[i+3],q[i+4],q[i+5]],c:[q[i+6],q[i+7],q[i+8]]});}}
+/* x2: the entrance cues (entrances.ts: ONE mesh, drawn both sides where it says so): the West Gate's glazed screen ('screen-w') and every gate's frame / panels are solids too */
+for(const q of EN.entranceQuads()){const p=q.p;tris.push({g:'ent:'+q.gate,id:q.kind,a:p[0],b:p[1],c:p[2]},{g:'ent:'+q.gate,id:q.kind,a:p[0],b:p[2],c:p[3]});}
 const CELL=4,grid=new Map();for(const t of tris){const xs=[t.a[0],t.b[0],t.c[0]],zs=[t.a[2],t.b[2],t.c[2]];
  for(let i=Math.floor(Math.min(...xs)/CELL);i<=Math.floor(Math.max(...xs)/CELL);i++)for(let k=Math.floor(Math.min(...zs)/CELL);k<=Math.floor(Math.max(...zs)/CELL);k++){const key=i+':'+k;let l=grid.get(key);if(!l)grid.set(key,l=[]);l.push(t);}}
 function segTri(o,d,t){const e1=[t.b[0]-t.a[0],t.b[1]-t.a[1],t.b[2]-t.a[2]],e2=[t.c[0]-t.a[0],t.c[1]-t.a[1],t.c[2]-t.a[2]],p=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],det=e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2];
@@ -110,16 +112,40 @@ ok(`stands (F2 / F3): every 2 m round the upper aisle (+ the VIP terrace) and lo
  assert.ok(tot.n>1500,'samples '+tot.n);assert.equal(bad.length,0);});
 
 // ---- 3. the gates ----------------------------------------------------------------------------------------------------------------------
-ok('gates: walking in through every gate from 25 m out to the apron and back out (4 m/s, desktop + phone): steps + blocked frames',()=>{
- const res=[];for(const g of IV.__gates?IV.__gates():L.s2Gates()){const pts=[],ix=-g.outX,iz=-g.outZ;let x=g.x+g.outX*25,z=g.z+g.outZ*25;for(let i=0;i<45;i++)pts.push({x,z,fl:B});
-  for(let k=0;k<2000;k++){x+=ix*4/30;z+=iz*4/30;pts.push({x,z,fl:B});if(L.inS2Bowl(x,z,0)&&IV.ringAt(x,z).d<-3)break;}for(let i=0;i<45;i++)pts.push({x,z,fl:B});
-  const back=[...pts].reverse();for(const [dirn,w] of [['in',pts],['out',back]])for(const [scr,aspect,ofs] of SCREENS){let mx=0,mxAt=null,blk=0,run=0,worst=0,first=null;
-   chain(w,aspect,ofs,(i,p,fl,c,s,step)=>{if(i<45)return;if(step>mx){mx=step;mxAt=[...loc(p,fl),NAME[s.kind],+s.w.toFixed(2)];}const b=hit(p,fl,c);if(b){blk++;run++;worst=Math.max(worst,run);first=first||[...loc(p,fl),NAME[s.kind],b];}else run=0;});
-   res.push({g:g.name||g.id,dirn,scr,mx:+mx.toFixed(2),mxAt,blk,worst,first});}}
- for(const r of res)console.log('     '+r.g+' '+r.dirn+' '+r.scr+': max step '+r.mx+' m '+JSON.stringify(r.mxAt)+'; blocked frames '+r.blk+' (longest run '+r.worst+')'+(r.first?' '+JSON.stringify(r.first):''));
- assert.ok(res.length>=24);
- /* walking in: never more than 2 frames in a row with the line blocked; tunnels A-D walking in: none (week-W1's line-under-ceiling rule) */
- for(const r of res){assert.ok(r.worst<=2,r.g+' '+r.dirn+' '+r.scr+' run '+r.worst);if(r.dirn==='in')assert.equal(r.blk,0,r.g+' in '+r.scr+' '+JSON.stringify(r.first));}});
+/* x2-gate-cameras (Dec 15 audit B2: walking out / in through the West Gate the phone screen was 60-100 % its own glazed screen for ~12 m:
+   the passage camera 7 m behind the walker stayed on the OTHER side of the screen's transom; Gates B / C: a few blocked frames in the
+   0.6 s hand-over). Every gate, every lane (the West Gate's two doorways a = +-3.3: its centre panel is solid), in and out, walk 4 + sprint
+   8 m/s, phone + desktop: per frame the share of the walker's NEIGHBOURHOOD (20 points: 5 across x 4 heights, 0.3-2.0 m) whose line from
+   the camera crosses a drawn solid that is not in the hidden set (the side drop-out) must be 0 (one frame of a single point is tolerated
+   only at the 0.6 s blend: none so far); the view leaves the passage camera within the gate's lead-in (+ the zone hysteresis + one blend). */
+const LANES={'gate-w':[-3.3,3.3],main:[-3,0,3]},NB_A=[-1,-.5,0,.5,1],NB_H=[.3,.9,1.5,2];
+function nbBlocked(p,fl,c,off){let k=0,first=null;const hx=p.x-c[0],hz=p.z-c[2],hl=Math.hypot(hx,hz)||1,rx=-hz/hl,rz=hx/hl;
+ for(const a of NB_A)for(const h of NB_H){const b=blocked(c,[p.x+rx*a,fl+h,p.z+rz*a],off);if(b){k++;first=first||b;}}return {f:k/(NB_A.length*NB_H.length),first};}
+/* a corner gate's lane runs into its tunnel (half 6) and narrows to the vomitory (~2.5 m) toward the pitch: the lane offset tapers to 0 over
+   o -13..-17 there (a walker cannot pass the vomitory's walls); the passages keep their lanes */
+function gateWalk(g,lane,spd){const pts=[],ix=-g.outX,iz=-g.outZ,ax=g.alongX,az=g.alongZ,tap=o=>g.corner?Math.max(0,Math.min(1,(o+17)/4)):1;let o=25,x=g.x+g.outX*o+ax*lane,z=g.z+g.outZ*o+az*lane;for(let i=0;i<45;i++)pts.push({x,z,fl:B});
+ for(let k=0;k<4000;k++){o-=spd/30;const ln=lane*tap(o);x=g.x+g.outX*o+ax*ln;z=g.z+g.outZ*o+az*ln;pts.push({x,z,fl:B});if(L.inS2Bowl(x,z,0)&&IV.ringAt(x,z).d<-3)break;}for(let i=0;i<45;i++)pts.push({x,z,fl:B});return pts;}
+const GATE_RES=[];
+ok('gates (x2, B2): every gate + lane, in + out, 4 + 8 m/s, phone + desktop: the walker\'s neighbourhood never blocked; the passage camera hands over within its lead-in',()=>{
+ for(const g of L.s2Gates())for(const lane of LANES[g.id]||[-2.5,0,2.5])for(const spd of [4,8]){const pts=gateWalk(g,lane,spd);
+  for(const [dirn,w] of [['in',pts],['out',[...pts].reverse()]])for(const [scr,aspect,ofs] of SCREENS){let worst=0,frames=0,first=null,passMax=-Infinity,mx=0;
+   chain(w,aspect,ofs,(i,p,fl,c,s,step)=>{if(i<45)return;const o=(p.x-g.x)*g.outX+(p.z-g.z)*g.outZ;if(s.kind===V.PASS&&s.w>0&&o>passMax)passMax=o;if(o>-25&&o<26)mx=Math.max(mx,step);
+    const r=nbBlocked(p,fl,c,dropped(p.x,fl,p.z,c[0],c[1],c[2]));if(r.f>0){frames++;if(r.f>worst){worst=r.f;first=[+o.toFixed(1),NAME[s.kind],+s.w.toFixed(2),r.first];}}});
+   GATE_RES.push({g:g.name||g.id,id:g.id,lane,spd,dirn,scr,worst:+worst.toFixed(2),frames,first,passMax:+passMax.toFixed(1),mx:+mx.toFixed(2)});}}
+ const bad=GATE_RES.filter(r=>r.frames>0);
+ const tab={};for(const r of GATE_RES){const k=r.g+' '+r.dirn;const t=tab[k]||(tab[k]={walks:0,blockedFrames:0,worst:0,passMax:-Infinity,step:0});t.walks++;t.blockedFrames+=r.frames;t.worst=Math.max(t.worst,r.worst);t.passMax=Math.max(t.passMax,r.passMax);t.step=Math.max(t.step,r.mx);}
+ for(const [k,t] of Object.entries(tab))console.log('     '+k.padEnd(20)+' walks '+t.walks+'  blocked frames '+t.blockedFrames+'  worst share '+t.worst.toFixed(2)+'  passage camera to o '+t.passMax.toFixed(1)+' m  max cam step '+t.step.toFixed(2));
+ for(const r of bad.slice(0,+(process.env.NSHOW||10)))console.log('       '+JSON.stringify(r));
+ assert.ok(GATE_RES.length>=6*2*2*2*2);
+ for(const r of GATE_RES){const lead=Math.max(r.id==='gate-w'||r.id==='gate-a'||r.id==='gate-d'?IV.LEAD_FAR:IV.LEAD,r.dirn==='out'?IV.LEAD_OUT:0);assert.ok(r.passMax<=lead+IV.HYST+r.spd*IV.BLEND_S+.5,r.g+' passage camera out to '+r.passMax);}
+ assert.equal(bad.length,0,bad.length+' walks with blocked frames');});
+ok('gates (x2, B2): the West Gate walked out to where a child stops (1-9 m past the doors), 3 s standing, then back in (and the mirror from outside), both lanes, phone + desktop: never blocked',()=>{
+ const g=L.s2Gates().find(q=>q.id==='gate-w'),at=(o,a)=>({x:g.x+g.outX*o+g.alongX*a,z:g.z+g.outZ*o+g.alongZ*a,fl:B}),bad=[];let walks=0;
+ const seg=(w,o0,o1,a,spd)=>{const k=Math.ceil(Math.abs(o1-o0)/(spd/30));for(let i=1;i<=k;i++)w.push(at(o0+(o1-o0)*i/k,a));};
+ for(const a of [-3.3,3.3])for(const stop of [1,3,5,6,7,9])for(const [from,spd] of [[-15,4],[25,4],[-15,8]]){const w=[];for(let i=0;i<45;i++)w.push(at(from,a));
+   const s0=from<0?stop:-stop+2/* from outside: stop inside, 1-7 m past the screen */;seg(w,from,s0,a,spd);for(let i=0;i<90;i++)w.push(at(s0,a));seg(w,s0,from,a,spd);for(let i=0;i<45;i++)w.push(at(from,a));
+   for(const [scr,aspect,ofs] of SCREENS){walks++;chain(w,aspect,ofs,(i,p,fl,c,s)=>{if(i<45)return;const r=nbBlocked(p,fl,c,dropped(p.x,fl,p.z,c[0],c[1],c[2]));if(r.f>0)bad.push([a,stop,from,spd,scr,i,+((p.x-g.x)*g.outX).toFixed(1),NAME[s.kind],r.f,r.first]);});}}
+ console.log('     walks '+walks+'; blocked frames '+bad.length+' '+JSON.stringify(bad.slice(0,4)));assert.equal(bad.length,0);});
 ok('gates (A-09): a walker spawned / teleported standing at each gate\'s outer threshold, facing out: the camera is behind them looking IN (toward the pitch), clear',()=>{
  for(const g of L.s2Gates())for(const [scr,aspect,ofs] of SCREENS)for(const o of [1,-1,-4]){const x=g.x+g.outX*o,z=g.z+g.outZ*o,v=IV.createInteriorView();let s;
   for(let i=0;i<60;i++)s=v.step(x,B,z,Math.atan2(g.outX,g.outZ),1/30,false,false,{x:x+ofs[0],y:B+ofs[1],z:z+ofs[2]},aspect);
