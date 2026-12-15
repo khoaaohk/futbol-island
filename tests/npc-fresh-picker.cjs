@@ -69,6 +69,6 @@ assert(!/^import (?!type)[^;]*from '(?!\.\/(npcFresh|npcOpeners)')/m.test(src),'
 {const {NPC_DIALOGUES}=load('lib/town/npcDialogues.ts');P.resetFreshCache();const store=mem();
  for(const n of NPC_DIALOGUES){const p=P.planNpcVisit(n,{store});assert(typeof p.opener==='string'&&p.opener.length,`${n.id} opener`);for(const t of p.topics)assert(t.question&&t.answer,`${n.id} topic`);}}
 const ui=fs.readFileSync('components/NpcConversation.tsx','utf8');
-assert.match(ui,/planNpcVisit\(npc\)/);assert.match(ui,/claimChallengeReward\(npc\.id\)\)won\.current=npc\.id/,'challenge reward via earnForNpc only');
+assert.match(ui,/planNpcVisit\(npc,\{book:/);/* Y1: the loaded pool is the book (tests/npc-fresh-split.cjs) */assert.match(ui,/claimChallengeReward\(npc\.id\)\)won\.current=npc\.id/,'challenge reward via earnForNpc only');
 assert(!/earnCardOffer|creditOnce/.test(ui),'no new economy path in the chat');
 console.log('PASS npc fresh picker: no repeats until exhausted, reset, openers, returning, challenges, daily cap, fallbacks, storage failures');

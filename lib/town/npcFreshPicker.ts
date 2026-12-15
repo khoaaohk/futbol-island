@@ -1,10 +1,10 @@
 import type {NpcDefinition} from './npcDialogues';
 import type {FreshTopic,NpcChallenge,NpcFresh,NpcFreshBook} from './npcFreshTypes';
-import {FRESH} from './npcFresh';
 import {npcOpeners} from './npcOpeners';
 /**
  * Fresh NPC chats (Nov 1 2026, owner: "more fun, never the same content twice"). ALL the logic for picking what an islander says
- * on this visit lives here; components/NpcConversation.tsx only renders the plan. Content comes from lib/town/npcFresh.ts (FRESH).
+ * on this visit lives here; components/NpcConversation.tsx only renders the plan. Content comes from lib/town/npcFresh.ts (FRESH); the dialog passes ONE
+ * islander's pool as the book (Y1, Dec 15 2026: lib/town/npcFreshLoad.ts fetches it; the picker no longer imports the ~950 KB book).
  *
  * Freshness memory: per NPC, the topic ids asked, challenge ids answered and opener / returning lines shown, saved on this device
  * (localStorage, versioned key, every access in try/catch; an in-memory copy keeps the session fresh when storage fails). A seen
@@ -37,7 +37,7 @@ export function resetFreshCache(){memo=null;}
 export const lineId=(text:string)=>{let h=5381;for(let i=0;i<text.length;i++)h=(h*33+text.charCodeAt(i))|0;return (h>>>0).toString(36);};
 const EMPTY:NpcFresh={topics:[],challenges:[],openers:[],returning:[]};
 /** This NPC's fresh pool: its own, else its area's, else nothing (base content only). */
-export function freshPool(npc:Pick<NpcDefinition,'id'|'area'|'fresh'>,book:NpcFreshBook=FRESH):NpcFresh{
+export function freshPool(npc:Pick<NpcDefinition,'id'|'area'|'fresh'>,book?:NpcFreshBook):NpcFresh{
  return npc.fresh??book?.byNpc?.[npc.id]??(npc.area?book?.byArea?.[npc.area]:undefined)??EMPTY;
 }
 function slot(mem:Memory,npcId:string,kind:Kind){const n=mem.n[npcId]??(mem.n[npcId]={});return n[kind]??(n[kind]={s:[],r:[]});}

@@ -86,5 +86,5 @@ assert.match(npcs,/radius<=12&&!authoredRoute&&!definition\.pose(&&!definition\.
 assert.match(src('lib/graphics/npcSeatPose.ts'),/stancePose\('lie',ctx,o\)[\s\S]*stancePose\('sit',ctx,o\)/,'existing freestyle stances');
 assert.match(src('components/Town.tsx')+src('lib/town/frame/focusFrame.ts'),/islandNpcs\.setFocus\(\{x:s\.x,z:s\.z,r:focusNearLive\?FOCUS_LIVE_M:-1\}\)/,'fishing focus freezes all townsfolk');
 assert.match(src('lib/town/npcDialogues.ts'),/if\(townsfolkCastEnabled\(\)\)\{/,'?npcmore=0 A/B switch');
-assert.match(src('components/NpcConversation.tsx'),/planNpcVisit\(npc\)/,'conversations open with the rotating line (fresh picker)');
+assert.match(src('components/NpcConversation.tsx'),/planNpcVisit\(npc,\{book:/,'conversations open with the rotating line (fresh picker)');
 console.log('PASS runtime: focus mode, 10 Hz far poses, still poses, age profiles and rotating openers cover the cast');

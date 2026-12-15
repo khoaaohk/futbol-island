@@ -16,6 +16,8 @@ import {npcCardsToday} from '@/lib/town/cardRewardStore';
 import cardStyles from './CardOffer.module.css';
 import NpcMatchStory from './NpcMatchStory';
 import {answerChallenge,claimChallengeReward,markFreshSeen,planNpcVisit,type VisitPlan} from '@/lib/town/npcFreshPicker';
+import {freshNow,loadFresh} from '@/lib/town/npcFreshLoad';
+import type {NpcFresh} from '@/lib/town/npcFreshTypes';
 const NpcRanking=dynamic(()=>retryImport(()=>import('./NpcRanking')),{ssr:false});
 const CourtFreestyleClips=dynamic(()=>retryImport(()=>import('./CourtFreestyleClips')),{ssr:false});
 const NpcClips=dynamic(()=>retryImport(()=>import('./NpcClips')),{ssr:false});
@@ -44,8 +46,13 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
  if(open&&npc&&(exchanges.some(exchange=>exchange.id.endsWith(':follow-up'))||won.current===npc.id))learned.current={npc,topics:exchanges.map(exchange=>`${exchange.question} ${exchange.answer??''}`).join(' ')};
  useEffect(()=>{if(open)return;const done=learned.current;learned.current=null;if(done)earnForNpc(done.npc,done.topics);},[open]);
  // Fresh chats (lib/town/npcFreshPicker.ts): one plan per visit (opener or returning line, unseen topics, a challenge), remembered on device.
+ // Y1 (Dec 15 2026): this islander's pool comes as its own small file (lib/town/npcFreshLoad.ts), fetched from the moment the sheet
+ // mounts (closed, during the Talk wait); the frame opens at once and the first line + replies show when the pool is in (or failed).
+ const [got,setGot]=useState<{id:string;fresh:NpcFresh|null}|null>(null),cached=npc?freshNow(npc):undefined;
+ useEffect(()=>{if(!npc||freshNow(npc)!==undefined)return;let live=true;void loadFresh(npc).then(fresh=>{if(live)setGot({id:npc.id,fresh});});return()=>{live=false;};},[npc]);
+ const ready=!npc||cached!==undefined||got?.id===npc.id,fresh=cached!==undefined?cached:got?.id===npc?.id?got.fresh:null;
  const visit=useRef<{id:string;plan:VisitPlan;done:boolean}|null>(null);
- if(open&&npc&&(!visit.current||visit.current.id!==npc.id||visit.current.done))visit.current={id:npc.id,plan:planNpcVisit(npc),done:false};
+ if(open&&npc&&ready&&(!visit.current||visit.current.id!==npc.id||visit.current.done))visit.current={id:npc.id,plan:planNpcVisit(npc,{book:{byNpc:fresh?{[npc.id]:fresh}:{},byArea:{}}}),done:false};
  useEffect(()=>{if(!open&&visit.current)visit.current.done=true;},[open]);
  const plan=visit.current?.id===npc?.id?visit.current?.plan:null,challenge=plan?.challenge;
  const cardsToday=open&&npc?npcCardsToday(npc.id):'off';
@@ -60,7 +67,7 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
    <div ref={body} className={`${shell.body} ${styles.body}`}>
     <p className={shell.context}>{npc?.role}</p>
     <div className={styles.transcript} role="log" aria-label={`Conversation with ${npc?.name??'an island neighbour'}`} aria-live="polite" aria-relevant="additions">
-     <div className={styles.message}><span className={styles.speaker}>{npc?.name}</span><p>{plan?.opener??npc?.greeting}</p></div>
+     {ready&&<div className={styles.message}><span className={styles.speaker}>{npc?.name}</span><p>{plan?.opener??npc?.greeting}</p></div>}
      {open&&npc?.matchStory&&<NpcMatchStory key={npc.id} id={npc.id} name={npc.name} league={npc.newsLeague} slot={npc.newsSlot} focus={npc.newsFocus}/>}
      {open&&npc?.freestyle!==undefined&&<CourtFreestyleClips key={npc.id} clipId={npc.freestyleClip} variant={npc.freestyle}/>}
      {open&&showRanking&&npc?.ranking&&<NpcRanking/>}
@@ -70,7 +77,7 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
       <div key={thinkingId===exchange.id?'thinking':'answer'} className={`${styles.message} ${exchange.news?styles.newsMessage:''}`}><span className={styles.speaker}>{npc?.name}</span>{thinkingId===exchange.id?<div className={styles.thinking} role="status" aria-label={`${npc?.name} is thinking`}><span className={styles.typingDots} aria-hidden="true"><i/><i/><i/></span><span>Thinking…</span></div>:<>{exchange.answer&&<p>{exchange.answer}</p>}{exchange.news&&open&&<NpcNews kind={exchange.news} league={npc?.newsLeague}/>}</>}</div>
      </div>)}
     </div>
-    {!thinkingId&&<div key={`${npc?.id}:${exchanges.length}`} ref={suggestions} className={styles.suggestions} role="group" aria-label="Choose your next reply" tabIndex={-1}>
+    {ready&&!thinkingId&&<div key={`${npc?.id}:${exchanges.length}`} ref={suggestions} className={styles.suggestions} role="group" aria-label="Choose your next reply" tabIndex={-1}>
      {cardsToday==='day-cap'&&<p className={cardStyles.npcNote}>You’ve met lots of players today. Chat cards take a rest until tomorrow, and every tip still counts.</p>}
      <p className={styles.replyLabel}>Your reply</p>
      {npc?.ranking&&!showRanking&&<button type="button" onClick={()=>setShowRanking(true)}>Let’s rank players and teams <Icon name="arrow"/></button>}

@@ -49,6 +49,8 @@ const cacheAssets = [
   { source: '/island/p/:file([0-9a-f]{16}\\.json)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   { source: '/basis/:ver(r[0-9]+)/:file(basis_transcoder\\.(?:js|wasm))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // First-visit diet (Dec 1 2026): the vending ball atlas is named by sha256(bytes)[:12] (scripts/pack-vending-atlas.py), never rewritten.
+  // Y1 (Dec 15 2026): one islander's fresh chat pool per file, in a folder named by the sha1 of the whole book (scripts/gen-npc-fresh.cjs)
+  { source: '/npc-fresh/:ver([0-9a-f]{12})/:file([a-z0-9_-]+\\.json)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   { source: '/vending/products/:file(balls-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // Fetched on every first visit and revalidated on every return (max-age=0): plain names, so the same day + SWR as the asset folders
   // (a replaced file still refreshes within a day), not immutable. (app/favicon.ico is left alone: Next's metadata route sends its own
