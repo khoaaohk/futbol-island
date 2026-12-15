@@ -1,4 +1,4 @@
-import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME} from '../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 import type {NpcBanter,NpcThoughtBook,NpcThoughts} from './npcChatterTypes';
 /**
  * Ambient NPC thoughts and banter (Nov 1 2026): authored content only, consumed by lib/town/npcChatter.ts.

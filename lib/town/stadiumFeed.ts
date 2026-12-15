@@ -22,7 +22,7 @@ import {STADIUM,STADIUM2} from './westParkLayout';
 import {SCREEN} from './stadiumSeats';
 import {LOWEST_TIER} from '../graphics/heatTier';
 import {MLS_GO_ASPECT,drawGateSign,brandArt,type BrandArt} from '../stadium/dripfc';
-import {BRAND_WORD} from '../stadium/brand';
+import {BRAND_WORD} from '../stadium/dripfc';
 import type {ScreenScore} from './stadiumScreen';
 import {broadcastView} from './broadcastView';
 import {liveMatchTrim,feedWatch,feedPhoneFps,screenCover,FEED_STILL,FEED_HOLD_S,type FeedWatch} from './liveMatchCost';

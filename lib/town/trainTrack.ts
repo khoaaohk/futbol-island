@@ -18,7 +18,7 @@
  *  - Summit Isle: a ramp from the beach up to the station's flat, then on up to the straight tunnel at TUNNEL_BED; the ground is
  *    carved to the bed in a cutting (trainCut, called by summitGround) so the walked height, the drawn terrain and the track agree.
  */
-import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME} from '../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 export const TRACK_STEP=2;
 /** Route waypoints (world x, z), loop order (phase0/route.cjs with the causeway samples resolved). */
 /* lag_stadium2 (Dec 10 2026, stadium-land; LAYOUT-CONTRACT.md): the west side re-laid ~98 m west round the new stadium (stadium2Land.ts

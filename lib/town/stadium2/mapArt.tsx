@@ -4,7 +4,7 @@
  * the game chunk), onto S2RT.map; the map components call it through the handed-over global and draw nothing extra with the switch off.
  * No imports beyond React's JSX runtime: the map hands its colours / pins / destination helper in.
  */
-import {STADIUM_NAME} from '../../stadium/brand';/* Dec 14 2026: the stadium's name (the switch; a tiny pure module) */
+import {STADIUM_NAME} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch; a tiny pure module) */
 type MapColours={ink:string;yellow:string;paving:string};type Box={minX:number;maxX:number;minZ:number;maxZ:number};
 /** The NEW bowl at its true size and place (stadium2/layout.ts numbers: outer wall E/W 82.5 / N/S 102.5 m from the centre, the stands'
  *  inner edge 40 / 57.5, the rim from 64 / 81.5): the stand ring in the four stands' colours, the rooftop rim, the Main Entrance on the

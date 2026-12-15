@@ -1,5 +1,5 @@
 // brand-fi (Dec 14 2026, owner: "swap out all the MLS GO Stadium Branding to be called 'Futbol Island Stadium'. Save the MLS GO Stadium
-// changes until we get final clearance"). ONE switch: lib/stadium/brand.ts STADIUM_BRAND ('fi' default | 'mlsgo').
+// changes until we get final clearance"). ONE switch: lib/stadium/dripfc.ts STADIUM_BRAND ('fi' default | 'mlsgo').
 //  1. SOURCE: outside comments, no string the player or a site visitor can see says "MLS GO" except the switch's own 'mlsgo' record and
 //     the 'mlsgo' branch of the sign lock-up (dripfc.ts); bare "MLS" only as the football league in football facts (ALLOW_LEAGUE).
 //  2. RUNTIME 'fi': every string table the game shows about the stadium (names, hunt balls, NPC lines, map label, HUD bar, murals,
@@ -18,13 +18,13 @@ const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){fails++;consol
 function loader(brand){const cache=new Map();
  const ld=file=>{if(!/\.(ts|tsx)$/.test(file)){for(const e of ['.ts','.tsx','/index.ts'])if(fs.existsSync(file+e)){file+=e;break;}}
   if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
-  let src=fs.readFileSync(file,'utf8');if(file.endsWith(path.join('lib','stadium','brand.ts'))){assert.ok(src.includes("STADIUM_BRAND=('fi')"),'the switch line moved: update tests/brand-fi.cjs');src=src.replace("STADIUM_BRAND=('fi')",`STADIUM_BRAND=('${brand}')`);}
+  let src=fs.readFileSync(file,'utf8');if(file.endsWith(path.join('lib','stadium','dripfc.ts'))){assert.ok(src.includes("STADIUM_BRAND=('fi')"),'the switch line moved: update tests/brand-fi.cjs');src=src.replace("STADIUM_BRAND=('fi')",`STADIUM_BRAND=('${brand}')`);}
   const out=ts.transpileModule(src,{...(file.endsWith('.tsx')?{fileName:file}:{}),compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,Date,performance,URL,setTimeout,clearTimeout,process:{env:{}},
    require:id=>id.startsWith('.')||id.startsWith('@/')?ld(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});
   return m.exports;};
  return rel=>ld(path.join(base,rel));}
-const TABLES=['lib/stadium/brand.ts','lib/stadium/dripfc.ts','lib/town/stadiumScreen.ts','lib/town/coinQuest.ts','lib/town/stadiumBalls.ts','lib/town/stadium2/huntBalls.ts',
+const TABLES=['lib/stadium/dripfc.ts','lib/town/stadiumScreen.ts','lib/town/coinQuest.ts','lib/town/stadiumBalls.ts','lib/town/stadium2/huntBalls.ts',
  'lib/town/stadiumNpcs.ts','lib/town/npcThoughts.ts','lib/town/comicMatchdayDress.ts','lib/town/venues.ts','lib/town/fishing/fishSpots.ts',
  'lib/town/fishing/fishingHooks.ts','lib/town/drinkMachines.ts',/* vendingCatalog.ts: a load-order cycle in Node (pre-existing): covered by the source scan */'lib/town/islandStamps.ts','lib/gashapon/machines.ts',
  'lib/town/trainPassengerTalkPools.ts','lib/town/trainTrack.ts','lib/town/stampArt.ts'];
@@ -37,7 +37,7 @@ const signCalls=(D,band)=>{const calls=[],c={measureText:t=>({width:t.length*10}
 
 // ---- 1. source
 const ALLOW_SRC={// file -> the only "MLS GO" string literals it may hold (the 'mlsgo' side of the switch)
- 'lib/stadium/brand.ts':['MLS GO Stadium','MLS GO'],'lib/stadium/dripfc.ts':['MLS GO']};
+ 'lib/stadium/dripfc.ts':['MLS GO Stadium']};
 const ALLOW_LEAGUE=new Set(['lib/books/spreads/davies.ts','lib/site/cardNotes.json','lib/town/curatedClips.ts','lib/town/islandClipsServer.ts','lib/town/newsLeagues.ts',
  'lib/town/playerPhotos.json','lib/town/playerProfiles.json','lib/town/fishing/northWestFish.ts','lib/town/fishing/shoreSignatures.ts']);// football facts: MLS = the league
 function walk(d,out=[]){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='node_modules'||e.name.startsWith('.'))continue;const p=path.join(d,e.name);
@@ -50,14 +50,14 @@ ok('source: no visible "MLS GO" outside the switch; bare MLS only as the league 
   if(go.length)bad.push(rel+': '+go.join(' | '));
   if(!ALLOW_LEAGUE.has(rel)&&!ALLOW_SRC[rel]&&/\bMLS\b/.test(s.replace(/MLS_GO\w*|MLS_GREEN/g,'')))bad.push(rel+': bare MLS');}
  assert.deepEqual(bad,[]);});
-ok('source: the switch is one line and defaults to fi',()=>{const s=fs.readFileSync(path.join(base,'lib/stadium/brand.ts'),'utf8');assert.match(s,/^export const STADIUM_BRAND=\('fi'\) as 'fi'\|'mlsgo';$/m);});
+ok('source: the switch is one line and defaults to fi',()=>{const s=fs.readFileSync(path.join(base,'lib/stadium/dripfc.ts'),'utf8');assert.match(s,/^export const STADIUM_BRAND=\('fi'\) as 'fi'\|'mlsgo';$/m);});
 
 // ---- 2. runtime 'fi'
 const FI=loadAll('fi');
 ok('fi: every stadium string table loads in Node',()=>assert.deepEqual(FI.failed,[]));
 ok('fi: no string the tables export says MLS GO; the stadium is named Futbol Island Stadium',()=>{const hits=[];
- for(const [f,m] of Object.entries(FI.mods))for(const s of strings(m))if(/MLS ?GO/i.test(s)&&!(f==='lib/stadium/dripfc.ts'||f==='lib/stadium/brand.ts'))hits.push(f+': '+s);
- assert.deepEqual(hits,[]);const B=FI.mods['lib/stadium/brand.ts'];assert.equal(B.STADIUM_NAME,'Futbol Island Stadium');assert.equal(B.STADIUM_NAME_CAPS,'FUTBOL ISLAND STADIUM');assert.equal(B.MLSGO,false);});
+ for(const [f,m] of Object.entries(FI.mods))for(const s of strings(m))if(/MLS ?GO/i.test(s)&&f!=='lib/stadium/dripfc.ts')hits.push(f+': '+s);
+ assert.deepEqual(hits,[]);const B=FI.mods['lib/stadium/dripfc.ts'];assert.equal(B.STADIUM_NAME,'Futbol Island Stadium');assert.equal(B.STADIUM_NAME_CAPS,'FUTBOL ISLAND STADIUM');assert.equal(B.MLSGO,false);assert.equal(B.BRAND_WORD,'FUTBOL ISLAND');});
 ok('fi: HUD bar, venue, map label, hunt balls, greeters, arch',()=>{const M=FI.mods;
  assert.equal(M['lib/town/stadiumScreen.ts'].stadiumBarText(true).tag,'FUTBOL ISLAND STADIUM · EXHIBITION');
  assert.equal(M['lib/town/venues.ts'].STADIUM_VENUE.name,'Futbol Island Stadium');
@@ -75,7 +75,7 @@ ok('fi: the gate sign: the wordmark lock-up (fiMark.ts) or plain lettering until
 const MG=loadAll('mlsgo');
 ok('mlsgo: tables load',()=>assert.deepEqual(MG.failed,[]));
 ok('mlsgo: the names and lines are the MLS GO build\'s',()=>{const M=MG.mods;
- assert.equal(M['lib/stadium/brand.ts'].STADIUM_NAME,'MLS GO Stadium');assert.equal(M['lib/town/stadiumScreen.ts'].stadiumBarText(true).tag,'MLS GO STADIUM · EXHIBITION');
+ assert.equal(M['lib/stadium/dripfc.ts'].STADIUM_NAME,'MLS GO Stadium');assert.equal(M['lib/stadium/dripfc.ts'].BRAND_WORD,'MLS GO');assert.equal(M['lib/town/stadiumScreen.ts'].stadiumBarText(true).tag,'MLS GO STADIUM · EXHIBITION');
  assert.equal(crypto.createHash('sha256').update(JSON.stringify(M['lib/town/coinQuest.ts'].COIN_QUEST)).digest('hex').slice(0,16),'3cabfe204705eb32','COIN_QUEST = round5 golden');
  const npc=strings(M['lib/town/stadiumNpcs.ts']);for(const s of ['Welcome to MLS GO Stadium! Come on in, cheer loud and enjoy the match.','Hello, and welcome to MLS GO Stadium! First time here?','Welcome to MLS GO Stadium! Enjoy the match.'])assert.ok(npc.includes(s),s);
  assert.ok(strings(M['lib/town/comicMatchdayDress.ts']).includes('WELCOME TO MLS GO STADIUM'));

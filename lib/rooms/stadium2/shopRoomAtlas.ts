@@ -1,4 +1,4 @@
-import {MLSGO,BRAND_WORD} from '../../stadium/brand';
+import {MLSGO,BRAND_WORD} from '../../stadium/dripfc';
 import {brandArt,type BrandArt} from '../../stadium/dripfc';
 import {STORE_CATALOG} from '@/lib/town/stadium2/storeCatalog';
 import {storeArt} from '@/lib/town/stadium2/storePanelState';

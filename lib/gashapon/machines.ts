@@ -15,7 +15,7 @@
  * Facing: outdoor machines face the island camera (VENDING_YAW, like most vending machines); the Konbini pairs face out of the
  * shop (yaw 0, +z); the arcade pair faces into the room (yaw 0).
  */
-import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME} from '../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 import {konbiniMachineSpot,summitSnackSpot,ISLAND_SQUARE_KONBINI,KONBINI_FACADE_PROUD,KONBINI_BACK_GAP} from '../town/vendingPlaces';
 import {CAY_KONBINI,CAY_KONBINI_DOOR} from '../town/coralCay';
 import {summitGround} from '../town/summitIsle';

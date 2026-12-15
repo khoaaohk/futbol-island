@@ -1,6 +1,6 @@
 // brand-fi (Dec 14 2026): the stadium's sign lock-ups and marks, LAZY (dripfc.ts brandArt imports it): no first-load bytes.
 import {MLS_GO_BAND,MLS_GO_ART,SIGN_FONT,type BrandArt} from './dripfc';
-import {MLSGO} from './brand';
+import {MLSGO} from './dripfc';
 /** The mark's height as a share of the board's height (Dec 11 2026 review: "MLS GO" reads first, ~1.6x the first try). */
 export const SIGN_MARK_H=.9;
 /** "Stadium"'s cap height as a share of the board's height. */

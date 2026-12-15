@@ -1,4 +1,4 @@
-import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME} from '../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 import {seatOnGround} from './elevation';
 import './westElevation';
 import './coralCayElevation';

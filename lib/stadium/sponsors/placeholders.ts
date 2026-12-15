@@ -17,7 +17,7 @@
 import {INK,PAPER,drawSponsorLabel,type AtlasRect,type CellSource,type Ctx2D} from './atlas';
 import type {SponsorSlot} from './slots';
 import {MLS_GO_ASPECT,MLS_GO_BAND} from '../dripfc';
-import {BRAND_WORD} from '../brand';
+import {BRAND_WORD} from '../dripfc';
 
 /** The stadium's own decoded picture (Dec 11 2026: the MLS GO mark; may be missing: lettering instead). */
 export type HouseArt={mlsgo?:CellSource;band?:CellSource};

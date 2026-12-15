@@ -11,7 +11,7 @@
  *
  * Learning (AGENTS.md): every stamp carries one football fact tied to its scene, shown in the stamping moment and on its page.
  */
-import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME} from '../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 export const ISLAND_STAMPS_KEY='fi2-island-stamps-v1';
 /** window event: open the book. detail {page?:StampId; stamp?:StampId} — `stamp` collects it first (the stamping moment). */
 export const OPEN_STAMP_BOOK='fi2-open-stamp-book';

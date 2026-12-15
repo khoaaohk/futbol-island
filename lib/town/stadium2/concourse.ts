@@ -15,7 +15,7 @@ import {S2C,S2C_WALK} from './palette';
 import {concoursePlan,midOpen,RING_BORDER,RING_LANE,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
 import {ringAt} from './interiorView';
 import type {BrandArt} from '../../stadium/dripfc';
-import {STADIUM_NAME_CAPS,BRAND_WORD} from '../../stadium/brand';/* Dec 14 2026: the stadium's name + mark words (the switch) */
+import {STADIUM_NAME_CAPS,BRAND_WORD} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name + mark words (the switch) */
 import {s2NightWeight,S2N} from './night';// N1 night core: the ring is INDOORS (lit at night)
 import {entranceMouths,ringMitre,RING_W} from './entrances';
 

@@ -14,7 +14,7 @@ import {atlasItems,composeAtlas,packAtlas,pickKey,uvOf,BLANK_KEY,DESKTOP_ATLAS_M
 import {defaultStadiumLayout,layoutProblems,repeatsFor,type SponsorLayout,type SponsorQuad} from './layout';
 import {drawPlaceholder,PLACEHOLDER_COUNT,type HouseArt} from './placeholders';
 import {MLS_GO_ART,MLS_GO_BAND,brandArt} from '../dripfc';
-import {MLSGO} from '../brand';
+import {MLSGO} from '../dripfc';
 import {boardPick,parseFeed,pickSlots,rotationStep,SLOT_SPECS,type SlotPick,type SponsorFeed,type SponsorSlot} from './slots';
 import {countStadiumSeen} from '@/lib/analytics/sponsorEvents';
 

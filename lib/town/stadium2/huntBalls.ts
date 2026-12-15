@@ -11,7 +11,7 @@
  * tests/stadium2-hunt.cjs checks each against the joined switch-on world: on the walk surface, not inside a collider, reached on
  * foot from the arrival square, >= 15 m from every other ball.
  */
-import {STADIUM_NAME} from '../../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 export type S2HuntSpot={x:number;y:number;z:number;name:string;clue:string;detail:string;near:string};
 const near='A ball is resting here. Walk over to pick it up!';
 const N=`${STADIUM_NAME} · `;

@@ -6,10 +6,18 @@
  *
  * Pure: no three.js, no DOM at import time (the sign helper takes a context and an already decoded picture).
  */
-// Dec 11 2026 (owner): the west stadium was "MLS GO Stadium"; Dec 14 2026: "Futbol Island Stadium" until clearance (the switch: brand.ts).
-// The team Drip FC still plays there: kits, wraps, crest unchanged.
-import {STADIUM_NAME} from './brand';
-export {STADIUM_NAME,STADIUM_NAME_CAPS} from './brand';
+// ---- THE STADIUM BRAND SWITCH (owner Dec 14 2026: "swap out all the MLS GO Stadium Branding to be called 'Futbol Island Stadium'. Save
+// the MLS GO Stadium changes until we get final clearance"). Every player-visible stadium name, line and mark in BOTH worlds (the new
+// stadium and the old one) reads from here. 'fi' = "Futbol Island Stadium" with the game's own wordmark lettered where the MLS GO mark sat
+// (fiMark.ts; no MLS GO file is downloaded); 'mlsgo' = the Dec 11-14 MLS GO Stadium name + marks exactly as they were.
+// TO BRING MLS GO BACK: change 'fi' to 'mlsgo' on the next line (tests/brand-fi.cjs pins both). (The team Drip FC still plays there.)
+export const STADIUM_BRAND=('fi') as 'fi'|'mlsgo';
+export const MLSGO=STADIUM_BRAND==='mlsgo';
+export const STADIUM_NAME=MLSGO?'MLS GO Stadium':'Futbol Island Stadium';
+/** Upper-case form for screen headers, bars, murals and the map label. */
+export const STADIUM_NAME_CAPS=STADIUM_NAME.toUpperCase();
+/** The mark's words, lettered where a mark is drawn as text (fallbacks, murals): "MLS GO" | "FUTBOL ISLAND". */
+export const BRAND_WORD=STADIUM_NAME.slice(0,-8).toUpperCase();
 /** The stadium's mark (Dec 11 2026, owner-supplied art, used as is: never recoloured or redrawn): the MLS shield + "GO", 902 x 476,
  *  transparent ground, black outline. Shown on a white plate on dark boards so the outline keeps its contrast. */
 export const MLS_GO_ART='/stadium/mlsgo/logo.webp';

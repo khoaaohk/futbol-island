@@ -13,7 +13,7 @@
  * Pure (no storage, no React): fishingHooksStore.ts is the browser binding. The save is one small synced key, FISHING_HOOKS_KEY
  * (lib/saves/snapshot.ts SYNC_KEYS); every map is keyed by a catalogue id, so it can never grow past the catalogue (a few KB).
  */
-import {STADIUM_NAME} from '../../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 import {FISH,isDeepSeaSpecial,isExclusive,spotById,type FishSpecies,type SpotId} from './fishCatalog';
 import {LEGEND_FISH,LEGEND_INFO,isLegendId} from './legendary';
 import {hash01} from './timeOfDay';

@@ -1,6 +1,6 @@
 import {BOOT_PROFILES} from '../shop/bootProfiles';
 import {STAMPS,stampById,type StampId} from './islandStamps';
-import {BRAND_WORD} from '../stadium/brand';/* Dec 14 2026: the stadium's mark words (the switch) */
+import {BRAND_WORD} from '../stadium/dripfc';/* Dec 14 2026: the stadium's mark words (the switch) */
 
 /**
  * The eight Island stamp book stamps as SVG strings. ORIGINAL line art in the style of Japanese eki stamps; nothing is traced

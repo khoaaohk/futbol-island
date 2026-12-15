@@ -1,4 +1,4 @@
-import {STADIUM_NAME_CAPS} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {STADIUM_NAME_CAPS} from '../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Matchday dressing for the comic look (Nov 28 2026): the DRIP FC Stadium approach, dressed BY DATA with the matchday kit

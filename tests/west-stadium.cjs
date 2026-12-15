@@ -416,7 +416,7 @@ assert(/data-stadium-stand=/.test(map),'the map draws the stands');
 console.log('west stadium phase 2: ok');
 // ---- DRIP FC Stadium (Nov 13 2026, owner): the name, the gate sign, the painted centre drop, the roof frames ------------------------
 {const D=load('lib/stadium/dripfc.ts'),V=load('lib/town/venues.ts'),SS=load('lib/town/stadiumScreen.ts'),W=load('lib/town/stadiumWorld.ts'),Q=load('lib/town/stadiumSeats.ts');
- // Dec 11 2026 (owner): renamed MLS GO Stadium; Dec 14 2026: "Futbol Island Stadium" until clearance (lib/stadium/brand.ts; the MLS GO
+ // Dec 11 2026 (owner): renamed MLS GO Stadium; Dec 14 2026: "Futbol Island Stadium" until clearance (lib/stadium/dripfc.ts; the MLS GO
  // version's golden is tests/brand-fi.cjs). The team Drip FC still plays there.
  assert.equal(D.STADIUM_NAME,'Futbol Island Stadium');assert.equal(V.liveVenueById('stadium').name,'Futbol Island Stadium','the venue name the player sees');
  assert(SS.stadiumBarText(false).tag.startsWith('FUTBOL ISLAND STADIUM')&&SS.stadiumBarText(true).tag==='FUTBOL ISLAND STADIUM · EXHIBITION','pitch bar');
