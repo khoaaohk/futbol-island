@@ -16,8 +16,8 @@
  * Wording rule: only what the sources say, in kid words. No medical claims, no weight talk, no "energy drink" anything, generic
  * names only (no real brands).
  */
-import {registerConsumables,registerCollectionGroup,type Consumable,type Source} from '../konbini/food';
 import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
+import {registerConsumables,registerCollectionGroup,type Consumable,type Source} from '../konbini/food';
 // Reveal/tile art for the Backpack pouch and the Konbini Collection (code review finding 6) is registered by lib/konbini/foodArt.ts
 // itself when it loads (lazy-load pass, Oct 7 2026): this data module stays free of the canvas painters, so the island's boot bundle
 // (which needs isDrinkMachine and the machine info) does not carry the Konbini food art.

@@ -14,6 +14,7 @@
  * and the minor ones drop out): see mapLabelScale. The "You" dot moves, so it is not part of this pass (the name layer is drawn
  * above it, as before).
  */
+import {STADIUM_NAME_CAPS} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 import {VENUES,ARCADE_DOOR,COACHES_DOOR} from './venues';
 import {MUSEUM_DOOR} from '../museum/museumDoors';
 import {SHOP_DOOR} from '../shop/shopDoors';
@@ -32,7 +33,6 @@ import {VENDING_MACHINES} from './vendingCatalog';
 import {islandGashaponMachines} from '../gashapon/machines';
 import {placeJobMarkers,placeGashaponMarkers} from './mapMarkers';
 import {FLIGHT_BOUNDS} from './simulation';
-import {STADIUM_NAME_CAPS} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 
 type Pt={x:number;z:number};
 export type MapPinKind='v'|'g'|'f'|'e'|'j';

@@ -33,7 +33,7 @@ const OFF=(()=>{const c=new Map();const ld=file=>{for(const x of [file,file+'.ts
 const Q=load(path.join(base,'lib/town/coinQuest.ts')),SB=load(path.join(base,'lib/town/stadiumBalls.ts')),HB=load(path.join(base,'lib/town/stadium2/huntBalls.ts'));
 const ids=SB.STADIUM_BALL_IDS,on=Q.COIN_QUEST.filter(s=>ids.includes(s.id));
 ok('OFF: COIN_QUEST byte-identical to the base (round5 a3fff9a46: 129 balls, golden hash), the old bowl\'s 13 as today',()=>{
- assert.equal(OFF.Q.COIN_QUEST.length,129);assert.equal(crypto.createHash('sha256').update(JSON.stringify(OFF.Q.COIN_QUEST)).digest('hex').slice(0,16),'3cabfe204705eb32');
+ assert.equal(OFF.Q.COIN_QUEST.length,129);assert.equal(crypto.createHash('sha256').update(JSON.stringify(OFF.Q.COIN_QUEST)).digest('hex').slice(0,16),'415489a06b7c2ee1');/* brand-fi Dec 14 2026: the names read Futbol Island Stadium; the MLS GO golden 3cabfe204705eb32 is pinned by tests/brand-fi.cjs */
  assert.equal(OFF.SB.STADIUM_BALL_SPOTS.filter(s=>s.wall).length,8,'eight wall targets, three seat + two roof balls as today');});
 ok('ON: the same ids in the same order (saves read without migration), every ball placed, the 13 moved with their lessons',()=>{
  same(Q.COIN_QUEST.map(s=>s.id),OFF.Q.COIN_QUEST.map(s=>s.id));assert.equal(Q.coinSpotPlaced,undefined,'no hidden-ball rule any more');
@@ -44,7 +44,7 @@ ok('ON: the same ids in the same order (saves read without migration), every bal
   assert.ok(s.kind==='hidden'&&s.loose&&s.stadium&&!s.wall,s.id+': a loose ball (walk to it)');same([s.x,s.y,s.z],[h.x,h.y,h.z]);}});
 ok('ON: clue count = ball count; every new clue / name / directions names the new stadium, none the old bowl',()=>{
  assert.equal(Q.COIN_QUEST.filter(s=>s.clue&&s.detail&&s.name).length,Q.COIN_QUEST.length);
- for(const s of on){assert.ok(s.name.startsWith('MLS GO Stadium · '),s.id);assert.ok(s.clue.length<=150&&s.detail.length<=170,s.id+' clue / detail short');
+ for(const s of on){assert.ok(s.name.startsWith('Futbol Island Stadium · '),s.id);assert.ok(s.clue.length<=150&&s.detail.length<=170,s.id+' clue / detail short');
   assert.ok(!/pillar|back wall|DRIP FC|screen.s (east|west) post|Kick for a high shot/i.test(s.clue+s.detail+s.near),s.id+': no old-bowl words');}
  assert.equal(new Set(on.map(s=>s.clue)).size,13);});
 ok('ON: saves: all 129 found = complete (fox + every costume); 5 of the 13 found stay found; the fox needs exactly the balls placed',()=>{

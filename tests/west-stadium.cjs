@@ -345,7 +345,7 @@ for(const mode of ['scooter','bike']){const z=S.z-39,back=S.x-Q.standBack(W);con
  assert(f0.angleTo(f2)>.2,'it follows the ball');assert(f0.angleTo(f1)<f0.angleTo(f2)*.1,'one frame: a small part of the turn (smooth)');
  const pc=new T.PerspectiveCamera(40,.5,1,500);sit.applyCamera(pc,1/60);assert(pc.position.y>c.position.y-1e-6,'portrait: from the raised view');}
 // The map and travel: a Stadium destination like the other places.
-assert(/id:'stadium',label:'MLS GO STADIUM',point:STADIUM_ARRIVAL/.test(map)&&!/STADIUM GATE/.test(map)&&/id==='stadium'\?'MLS GO Stadium'/.test(map)&&/\|'summit'\|'stadium'(;|\|`station-)/.test(map),'the map has a Stadium destination');
+assert(/id:'stadium',label:STADIUM_NAME_CAPS,point:STADIUM_ARRIVAL/.test(map)&&!/STADIUM GATE/.test(map)&&/id==='stadium'\?STADIUM_NAME:/.test(map)&&/\|'summit'\|'stadium'(;|\|`station-)/.test(map),'the map has a Stadium destination');
 {const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert(/travel\.current==='stadium'\?STADIUM_ARRIVAL/.test(town)&&/destination==='stadium'\)go\(destination\)/.test(town),'travel lands at the stadium gate');
  assert(L.STADIUM_ARRIVAL.x>L.STADIUM_GATE.x&&onIsland(L.STADIUM_ARRIVAL.x,L.STADIUM_ARRIVAL.z)&&!blocked(L.STADIUM_ARRIVAL.x,L.STADIUM_ARRIVAL.z),'the arrival is open plaza outside the gate');}
 console.log('west stadium phase 3a: ok');
@@ -416,9 +416,10 @@ assert(/data-stadium-stand=/.test(map),'the map draws the stands');
 console.log('west stadium phase 2: ok');
 // ---- DRIP FC Stadium (Nov 13 2026, owner): the name, the gate sign, the painted centre drop, the roof frames ------------------------
 {const D=load('lib/stadium/dripfc.ts'),V=load('lib/town/venues.ts'),SS=load('lib/town/stadiumScreen.ts'),W=load('lib/town/stadiumWorld.ts'),Q=load('lib/town/stadiumSeats.ts');
- // Dec 11 2026 (owner): renamed MLS GO Stadium (the game only; the team Drip FC still plays there).
- assert.equal(D.STADIUM_NAME,'MLS GO Stadium');assert.equal(V.liveVenueById('stadium').name,'MLS GO Stadium','the venue name the player sees');
- assert(SS.stadiumBarText(false).tag.startsWith('MLS GO STADIUM')&&SS.stadiumBarText(true).tag.startsWith('MLS GO STADIUM'),'pitch bar');
+ // Dec 11 2026 (owner): renamed MLS GO Stadium; Dec 14 2026: "Futbol Island Stadium" until clearance (lib/stadium/brand.ts; the MLS GO
+ // version's golden is tests/brand-fi.cjs). The team Drip FC still plays there.
+ assert.equal(D.STADIUM_NAME,'Futbol Island Stadium');assert.equal(V.liveVenueById('stadium').name,'Futbol Island Stadium','the venue name the player sees');
+ assert(SS.stadiumBarText(false).tag.startsWith('FUTBOL ISLAND STADIUM')&&SS.stadiumBarText(true).tag==='FUTBOL ISLAND STADIUM · EXHIBITION','pitch bar');
  const src=f=>fs.readFileSync(path.join(base,f),'utf8');
  assert(/\['stadium','DRIP FC Stadium \(bowl & pitch\)'\]/.test(src('lib/analytics/islandIds.ts')),'admin place label renamed, id kept');
  for(const f of ['lib/town/venues.ts','lib/town/stadiumSit.ts','lib/town/stadiumScreen.ts','components/IslandOverview.tsx','lib/analytics/islandIds.ts'])assert(!/West Coast Stadium|WEST COAST STADIUM/.test(src(f)),f+': old name gone');
@@ -426,16 +427,12 @@ console.log('west stadium phase 2: ok');
  let bytes=0;for(const u of [...Object.values(D.DRIP_FC_ART),D.PITCH_DROP,D.MLS_GO_ART]){assert(/^\/stadium\/(dripfc|mlsgo)\/[a-z-]+\.webp$/.test(u));bytes+=fs.statSync(path.join(base,'public',u)).size;}
  assert(bytes<150e3,'stadium + club art '+bytes+' B');
  for(const f of ['lib/stadium/dripfc.ts','lib/stadium/sponsors/placeholders.ts','lib/town/stadiumWorld.ts'])assert(!/https?:|dripfcofficial|adidas\.com/.test(src(f)),f+': pictures only, no links');
- // Gate sign: ONE line, the wordmark then "Stadium" on the same baseline (lettered "DRIP FC" until the picture loads).
- const calls=[],c={measureText:t=>({width:t.length*10}),fillRect(){},drawImage:(...a)=>calls.push(['img',...a]),fillText:(t,x,y)=>calls.push(['text',t,x,y])};
- D.drawGateSign(c,512,118,{width:1284,height:176});const img=calls.find(k=>k[0]==='img'),txt=calls.find(k=>k[0]==='text');
- // [img, band, sx, sy, sw, sh, dx, dy, dw, dh]: the green keyline cell of the band strip, straight on the board (no plate)
- assert(img&&img[2]===0&&img[4]===D.MLS_GO_BAND.cellW&&img[5]===D.MLS_GO_BAND.cellH,'the green keyline mark (band cell 0)');
- assert(txt&&txt[1]==='Stadium'&&txt[2]>img[6]+img[8]-1,'the MLS GO mark, then Stadium to its right');
- assert(Math.abs(img[8]/img[9]-img[4]/img[5])<1e-9&&img[7]>=0&&img[7]+img[9]<=118,'the mark at its own proportions, inside the board');
- assert(Math.abs((img[7]+img[9]/2)-118/2)<.5&&img[9]>=118*.85,'mark centred, ~90% of the board height');
- assert(Math.abs(img[6]-(512-(txt[2]+'Stadium'.length*10)))<1,'even margins either side of the lock-up');
- calls.length=0;D.drawGateSign(c,512,118,null);assert.deepEqual(calls.map(k=>k[1]),['MLS GO','Stadium'],'lettered fallback reads MLS GO Stadium');
+ // Gate sign ('fi', Dec 14 2026): ONE line, the "Futbol Island" wordmark (IslandBrush, letter by letter, keylined) then "Stadium", centred
+ // with even margins; no picture drawn. The 'mlsgo' lock-up (band cell 0 + Stadium) is pinned by tests/brand-fi.cjs.
+ const calls=[],c={measureText:t=>({width:t.length*10}),fillRect(){},strokeText(){},drawImage:(...a)=>calls.push(['img',...a]),fillText:(t,x,y)=>calls.push(['text',t,x,y])};
+ for(const band of [{width:1284,height:176},null]){calls.length=0;D.drawGateSign(c,512,118,band);
+  assert(!calls.some(k=>k[0]==='img'),'no MLS GO picture');const t=calls.map(k=>k[1]).join('');assert.equal(t,'FutbolIslandStadium','reads Futbol Island Stadium');
+  const first=calls[0],last=calls[calls.length-1];assert(Math.abs(first[2]-(512-(last[2]+'Stadium'.length*10)))<1,'even margins either side');}
  assert(/dressGateSign\(skip\(sign\(STADIUM_NAME,/.test(src('lib/town/stadiumWorld.ts')),'the gate sign is the stadium name');
  // The painted drop: one flat quad in the centre circle, ~70% of its diameter, white semi-transparent lit paint, no depth fight.
  const logo=scene.getObjectByName('stadium-pitch-logo');assert(logo&&logo.isMesh,'the centre drop mesh');

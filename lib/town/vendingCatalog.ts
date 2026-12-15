@@ -1,3 +1,4 @@
+import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 import {seatOnGround} from './elevation';
 import './westElevation';
 import './coralCayElevation';
@@ -136,7 +137,6 @@ export const VENDING_ROWS:{id:Exclude<VendingRowId,'special'>;label:string}[]=[
  *  Packs keep the arcade wallet's own prices; books keep BOOK_PRICE (100, user decision). */
 export {VENDING_PRICES} from '../economy';// unchanged 14 Oct 2026; the one table is lib/economy.ts
 import {VENDING_PRICES} from '../economy';
-import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 
 /** `extra`: other missing cards that may fill slots the pack's own pool cannot (set by vendingLedger.packFreshness). */
 export type PackSpec={size:3|5;legends:readonly string[];regular:readonly string[];theme?:string;extra?:readonly string[]};

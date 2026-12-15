@@ -1,3 +1,4 @@
+import {STADIUM_NAME_CAPS} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 /**
  * Matchday dressing for the comic look (Nov 28 2026): the DRIP FC Stadium approach, dressed BY DATA with the matchday kit
@@ -28,7 +29,6 @@ import {DUSK_LIT} from '../graphics/machineNightGlow';
 import {elevBuild,regionLift} from './elevation';
 import type {BeachTools} from './comicBeachDress';
 import {dressReact,quadTagger,type DressKind} from './dressReact';
-import {STADIUM_NAME_CAPS} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 
 const P=Math.PI,C=M.CLUB;
 type Prop=M.MatchProp&{/** no parachute / jetpack landing on it: narrow strips [dx, dz, w, d, floor, top] in the prop's frame (world.ts roof props) */noLand?:readonly (readonly [number,number,number,number,number,number])[]};

@@ -182,7 +182,7 @@ await ok('built-in art: Drip FC naming sponsor, adidas fascia, Futbol Island pan
   assert.deepEqual([...new Set(P.FASCIA_ORDER.flat())].sort(),[0,1,2,3],'all four colours on the band');
   {
    const {log:lettered}=(()=>{const {ctx,log}=rec();const [w,h]=S.SLOT_SPECS.fascia.cell;P.drawPlaceholder(ctx,'fascia',0,{x:0,y:0,w,h},{});return {log};})();
-   assert(lettered.some(k=>k[0]==='fillText'&&k[1]==='MLS GO'),'lettered while the picture loads');}
+   assert(lettered.some(k=>k[0]==='fillText'&&k[1]==='FUTBOL ISLAND'),'lettered while the picture loads (brand.ts BRAND_WORD)');}
   // adidas (kept for later, drawAdidas):
   const adi=()=>{const {ctx,log}=rec();const [w,h]=S.SLOT_SPECS.fascia.cell;P.drawAdidas(ctx,{x:0,y:0,w,h});return {log,tag:log.some(k=>k[0]==='fillText'&&k[1]==='Sponsor')};};
   const {log,tag}=adi();

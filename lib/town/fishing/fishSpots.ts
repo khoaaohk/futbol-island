@@ -4,12 +4,12 @@
  * life) can place the spots without the ~190 KB species catalogue. Each spot's `weights` stay empty until fishCatalog.ts loads
  * (it fills them); only the catch code reads them, and it imports fishCatalog.ts. fishCatalog.ts re-exports everything here.
  */
+import {STADIUM_NAME} from '../../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 import {DEEP_SEA_BOATS} from './deepSeaBoatData';
 /** lag_stadium2 (Dec 10 2026, stadium-land): West Cove and North Point stand on the new west coast (stadium2Land.ts S2_SEA). */
 import {EAST_PIER_FISHING} from '../eastPier';
 import {beachPoint} from '../summitIsle';
 import {POND_Y,PARK_POND,POND_STALL_BEARING,POND_STALL_OUT,pondEdge} from '../westParkLayout';
-import {STADIUM_NAME} from '../../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 /** The park pond's post (Nov 13 2026, the bigger pond with its own outline): at POND_STALL_BEARING, POND_STALL_OUT m out from the
  *  water's edge; the buoy (where a cast settles) half way in toward the middle on the same bearing. */
 const POND_STALL=pondEdge(POND_STALL_BEARING,POND_STALL_OUT),POND_BUOY=(()=>{const e=pondEdge(POND_STALL_BEARING);return {x:PARK_POND.x+(e.x-PARK_POND.x)*.52,z:PARK_POND.z+(e.z-PARK_POND.z)*.52};})();

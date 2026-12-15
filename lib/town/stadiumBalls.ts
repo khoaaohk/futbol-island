@@ -21,11 +21,11 @@
  * Lessons: thirteen stadium ideas no other ball (island or reef) teaches (tests/stadium-balls.cjs); sources in ballHuntSources.ts,
  * never in kid UI. Pure data (no three.js): the island imports it through coinQuest.ts, like every other ball.
  */
+import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 import {onGround} from './elevation';
 import type {CoinSpot,WallFacing} from './coinQuest';
 import {STADIUM,STADIUM_GATE} from './westParkLayout';
 import {STANDS,ROOF,ROW_DEPTH,SEAT_DEPTH,SEAT_TOP,SEAT_PITCH,AISLE_WIDTH,SCREEN,GATE_ARCH_X,rowHeight,standBack,standWorld,standSpans,spanSeats,type StandDef} from './stadiumSeats';
-import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 
 const r2=(n:number)=>Math.round(n*100)/100;
 const stand=(id:StandDef['id'])=>STANDS.find(s=>s.id===id)!;
