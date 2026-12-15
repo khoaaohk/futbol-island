@@ -165,6 +165,12 @@ export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<s
   {const q=[V(-L.w/2,L.h0,0),V(L.w/2,L.h0,0),V(L.w/2,L.h0,L.proud),V(-L.w/2,L.h0,L.proud)],e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]],ny=e1[2]*e2[0]-e1[0]*e2[2];
    put('washer',LAW_C.light,LAW_NIGHT.washer,(ny>0?[0,2,1,0,3,2]:[0,1,2,0,2,3]).map(i=>q[i]));}}
  const parts:Part[]=[];for(const e of acc.values())parts.push((e.night[0]>0?{kind:'mesh',group:'outer',far:false,c:e.c,pos:e.pos,id:'dress',night:e.night}:{kind:'mesh',group:'outer',far:false,c:e.c,pos:e.pos,id:'dress'}) as Part);
+ /* night-B (build pictures: no board seen on any side): the face winding came out INTO the wall (the quad helper's cross product has both
+    signs swapped; the pictogram rule likewise), so the single-sided paint culled every front from outside. Any triangle whose normal points
+    into the wall (dot with its board's outward normal < -0.5) is turned to face out; tops / undersides / sides are left as built. */
+ {const BS=s2LawBoards();for(const p of parts){const q=(p as {pos?:number[]}).pos;if(!q)continue;for(let k=0;k+8<q.length;k+=9){const ux=q[k+3]-q[k],uy=q[k+4]-q[k+1],uz=q[k+5]-q[k+2],vx=q[k+6]-q[k],vy=q[k+7]-q[k+1],vz=q[k+8]-q[k+2];
+  const nx=uy*vz-uz*vy,nz=ux*vy-uy*vx,l=Math.hypot(nx,uz*vx-ux*vz,nz)||1,cx=(q[k]+q[k+3]+q[k+6])/3,cz=(q[k+2]+q[k+5]+q[k+8])/3;let b=BS[0],bd=1e9;for(const c of BS){const d=Math.hypot(c.x-cx,c.z-cz);if(d<bd){bd=d;b=c;}}
+  if((nx*b.nx+nz*b.nz)/l<-.5)for(let e=0;e<3;e++){const t=q[k+3+e];q[k+3+e]=q[k+6+e];q[k+6+e]=t;}}}}
  return parts;}
 
 export function s2Dress():{parts:Part[];labels:LabelPart[]}{
