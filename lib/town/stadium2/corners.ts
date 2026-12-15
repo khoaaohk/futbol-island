@@ -10,6 +10,7 @@ import type {Part,Group,LabelPart,Collider} from './parts';
 import {S2C,S2C_WALK} from './palette';
 import {CONCOURSE_Q} from './concourseData';// POLISH2 P2: the quarter colours (wing-wall bands)
 import {S2N,S2N_OWN,S2N_WARM,type S2Mark} from './night';
+import {s2Drain} from './standsParts';
 /* night-N2 (NIGHT-SPEC N2; owner Dec 12: "the tunnel opposite + the corner tunnels were black rectangles"): pieces that carry their own
    night mark `night` = [weight, flag] (the bowl's paint() writes it into uv, ahead of N1's rule): the gate tunnels through the outer block
    and the ring -> pitch tunnels at the INDOOR level (a lit opening seen from the pitch / the forecourt), the glazing bands dim warm
@@ -61,10 +62,12 @@ const facetTs=(t0:number,t1:number)=>{const n=s2Params().corner.facets.length-1,
  *  parapets' walk faces + the two rim stairs) so the bowl stays inside its pre-reshape 22,728 triangles. */
 const CARD_LO=.37,CARD_UP=.39;
 /** Every visible piece of the four corners (stands, outer block + its dress, crowd cards, gate tunnels) and their labels. */
-export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],K=P.corner,Cd=cornerDeltas();
+export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{return s2Drain(s2CornerParts__steps());}
+/** w2b: the same build as a generator (yields at each corner and between its rows / walls / tunnel): identical output. */
+export function* s2CornerParts__steps():Generator<void,{parts:Part[];labels:LabelPart[]},unknown>{const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],K=P.corner,Cd=cornerDeltas();
  const L=P.lower,U=P.upper,mid=P.concourse.top,slab=mid-P.concourse.thick,top=P.outer.top,aisleU=Cd.upperFront+P.decks.aisle.depth,aisleH=upperRowTop(0);
  const aisleRows=Math.round(P.decks.aisle.depth/U.rowDepth),accent=P.sides[0].accent;let seq=0;
- for(const q of s2Corners()){const B=cornerBuilder(q,parts),{seg,cutWall}=B,wU=cornerWallU(q);
+ for(const q of s2Corners()){yield;const B=cornerBuilder(q,parts),{seg,cutWall}=B,wU=cornerWallU(q);
   const cut=(half:number,side:-1|1)=>(dE:number,dN:number)=>cornerCutT(q,dE,dN,side*half);
   const vL=cut(K.vomHalf,-1),vR=cut(K.vomHalf,1),gL=cut(K.tunnelHalf,-1),gR=cut(K.tunnelHalf,1);
   const all=[0,...facetTs(0,1),1],/* stadium-shape3 (sibling camera job, Dec 11: rows drawn across the corner vomitories): near the pitch a ring is short, so the cut line
@@ -72,61 +75,61 @@ export function s2CornerParts():{parts:Part[];labels:LabelPart[]}{const P=s2Para
   left=(c:TS):TS[]=>[0,...facetTs(0,.5-.02).map(f=>(dE:number,dN:number)=>Math.min(f,(c as (a:number,b:number)=>number)(dE,dN))),c],
   right=(c:TS):TS[]=>[c,...facetTs(.5+.02,1).map(f=>(dE:number,dN:number)=>Math.max(f,(c as (a:number,b:number)=>number)(dE,dN))),1];
   // LOWER DECK: risers + treads (the rows up to vomCeil are cut by the vomitory: an open trench; the rows above bridge it)
-  for(let i=0;i<L.rows;i++){const u0=i*L.rowDepth,u1=u0+L.rowDepth,h=lowerRowTop(i),hp=i?lowerRowTop(i-1):0,c=SEAT[i%2],cutRow=h<=K.vomCeil+1e-6;
+  for(let i=0;i<L.rows;i++){yield;const u0=i*L.rowDepth,u1=u0+L.rowDepth,h=lowerRowTop(i),hp=i?lowerRowTop(i-1):0,c=SEAT[i%2],cutRow=h<=K.vomCeil+1e-6;
    const runs:TS[][]=cutRow?[left(vL),right(vR)]:[all];
    for(const ts of runs){seg(ts,u0,hp,u0,h,-1,0,c);seg(ts,u0,h,u1,h,0,1,c);}
    /* stadium-corners: the trench's per-row side walls (a stepped, ragged edge: owner report 1) are gone: the WING WALLS (s2CornerTunnelParts) close the cut rows */}
   // the bridge over the vomitory: its ceiling and the passage walls under it; the lower deck's back (the ground ring's inner wall)
   /* stadium-corners: the bridge's ceiling, its walls and the floor are the tunnel BOX (s2CornerTunnelParts); the ring-side lintel stays here */
-  const lb=Cd.lowerBack;
+  yield;const lb=Cd.lowerBack;
   for(const ts of [left(vL),right(vR)])seg(ts,lb,slab,lb,0,1,0,CONCRETE_D);
   // MID CONCOURSE: the slab (front edge, floor, ceiling of the ground ring) and its parapet on the pitch side
-  seg(all,lb,slab,lb,mid,-1,0,CONCRETE);seg(all,lb,mid,Cd.outerStart,mid,0,1,CONCRETE);seg(all,Cd.outerStart,slab,lb,slab,0,-1,CONCRETE);
+  yield;seg(all,lb,slab,lb,mid,-1,0,CONCRETE);seg(all,lb,mid,Cd.outerStart,mid,0,1,CONCRETE);seg(all,Cd.outerStart,slab,lb,slab,0,-1,CONCRETE);
   const pr=P.decks.rail;seg(all,lb-.1,mid,lb-.1,mid+pr.h-.1,-1,0,CONCRETE_D);seg(all,lb-.14,mid+pr.h-.1,lb-.14,mid+pr.h,-1,0,accent);
   seg(all,lb-.14,mid+pr.h,lb+pr.t+.04,mid+pr.h,0,1,accent);seg(all,lb+pr.t,mid+pr.h-.1,lb+pr.t,mid,1,0,CONCRETE_D);
   // UPPER DECK (tall): the front parapet, the cross aisle, the rows, the soffit, the rear wall over the back row
   const uf=Cd.upperFront,tall={tall:true},pp=aisleH+P.decks.aisle.parapet;
   // (the aisle's floor and parapet are 'inner', as on the straight sides: the floor a player stands on never drops out with the tall mesh)
-  seg(all,uf-.3,U.soffit-.6,uf-.3,pp,-1,0,accent);seg(all,uf-.3,pp,uf,pp,0,1,accent);seg(all,uf,pp,uf,aisleH,1,0,accent);
+  yield;seg(all,uf-.3,U.soffit-.6,uf-.3,pp,-1,0,accent);seg(all,uf-.3,pp,uf,pp,0,1,accent);seg(all,uf,pp,uf,aisleH,1,0,accent);
   seg(all,uf,U.soffit-.6,uf-.3,U.soffit-.6,0,-1,accent);seg(all,uf,U.soffit,uf,U.soffit-.6,1,0,accent);
   seg(all,uf,aisleH,aisleU,aisleH,0,1,PAVING);
-  for(let i=aisleRows;i<U.rows;i++){const u0=uf+i*U.rowDepth,u1=u0+U.rowDepth,h=upperRowTop(i),hp=i===aisleRows?aisleH:upperRowTop(i-1),c=SEAT[i%2];
+  for(let i=aisleRows;i<U.rows;i++){yield;const u0=uf+i*U.rowDepth,u1=u0+U.rowDepth,h=upperRowTop(i),hp=i===aisleRows?aisleH:upperRowTop(i-1),c=SEAT[i%2];
    seg(all,u0,hp,u0,h,-1,0,c,tall);seg(all,u0,h,u1,h,0,1,c,tall);}
-  const ub=Cd.upperBack;seg(all,ub,U.soffit,uf,U.soffit,0,-1,SOFFIT_LIT,tall);/* stadium-open: lit (was CONCRETE) + a light strip round the corner along the concourse's middle */{const um=(lb+Cd.outerStart)/2;seg(all,um+.22,U.soffit-.03,um-.22,U.soffit-.03,0,-1,LAMP,tall);}/* stadium-shape4: a light soffit over the corner passage's mouth (was the dark concrete) */
+  yield;const ub=Cd.upperBack;seg(all,ub,U.soffit,uf,U.soffit,0,-1,SOFFIT_LIT,tall);/* stadium-open: lit (was CONCRETE) + a light strip round the corner along the concourse's middle */{const um=(lb+Cd.outerStart)/2;seg(all,um+.22,U.soffit-.03,um-.22,U.soffit-.03,0,-1,LAMP,tall);}/* stadium-shape4: a light soffit over the corner passage's mouth (was the dark concrete) */
   seg(all,ub,upperRowTop(U.rows-1),ub,top,-1,0,CONCRETE_D);
   /* stadium-fix14 (owner H, Dec 12 04:55: "stadium is see through" from outside by Gate B): the corner's OUTSIDE (outer wall, its dress
      bands, the rooftop slab, the rim parapets) was in 'inner', which draws only inside / from the air / within 13 m of a gate, so from the
      grass by a corner only the piers ('outer') stood: the corner was open. The shell is 'outer' now (drawn whenever the region is). */
   const SH={grp:'outer' as Group};
   // OUTER BLOCK: the ground ring's back wall (cut by the gate tunnel), the mid concourse's back wall, the top, the outer wall
-  const os=Cd.outerStart;for(const ts of [left(gL),right(gR)])seg(ts,os,0,os,slab,-1,0,CONCRETE_D);
+  yield;const os=Cd.outerStart;for(const ts of [left(gL),right(gR)])seg(ts,os,0,os,slab,-1,0,CONCRETE_D);
   seg(all,os,mid+1,os,U.soffit,-1,0,SOFFIT_LIT);seg(all,os,mid,os,mid+1,-1,0,'#244d49');/* stadium-open: the lit back wall + the ink dado (was CONCRETE_D to the soffit) */
   seg(all,os,top,wU,top,0,1,CONCRETE_D,SH);/* stadium-fix9 (owner D): the rooftop slab, the outer wall and the rim's parapets are the shell ('outer'): never dropped */
-  for(const ts of [left(gL),right(gR)])seg(ts,wU,0,wU,mid,1,0,CONCRETE_D,SH);
+  yield;for(const ts of [left(gL),right(gR)])seg(ts,wU,0,wU,mid,1,0,CONCRETE_D,SH);
   seg([gL,gR],wU,slab,wU,mid,1,0,CONCRETE_D,SH);seg(all,wU,mid,wU,top,1,0,CONCRETE_D,SH);
   // the gate tunnel: its walls and ceiling (the outer block's ground floor), paved floor through to the vomitory's mouth
-  cutWall(gL,os,wU,0,slab,1,CONCRETE_D,false,N_WALL);cutWall(gR,os,wU,0,slab,-1,CONCRETE_D,false,N_WALL);seg([gL,gR],wU,slab,os,slab,0,-1,CONCRETE,{night:N_CEIL});
+  yield;cutWall(gL,os,wU,0,slab,1,CONCRETE_D,false,N_WALL);cutWall(gR,os,wU,0,slab,-1,CONCRETE_D,false,N_WALL);seg([gL,gR],wU,slab,os,slab,0,-1,CONCRETE,{night:N_CEIL});
   seg([gL,gR],os,.06,wU,.06,0,1,TUN_FLOOR,{night:N_FLOOR});/* merge-b: one floor role through the gate (entrances' hall floor overlays it) */
   /* stadium-fix11's split passage floor is replaced by the tunnel box's floor strips (stadium-corners: every strip edge straight, exact) */
   // the ground ring's floor (paved: it was the island's grass in the open corners)
-  seg(all,lb,.06,os,.06,0,1,TUN_FLOOR);/* merge-b: the floor role too (entrances.ts lays the same role over it at .065; the tunnel floor meets it coplanar: one colour) */
+  yield;seg(all,lb,.06,os,.06,0,1,TUN_FLOOR);/* merge-b: the floor role too (entrances.ts lays the same role over it at .065; the tunnel floor meets it coplanar: one colour) */
   // DRESS (the facade language of the straight stands, one trim colour round the bowl): plinth, glazing bands, the accent band,
   // coping and the rear wall's cap; piers on the facet joints and mid-facets
   const D=P.sides[0];void D;
-  for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474',SH);seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474',SH);seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73',{...SH,night:N_DIM});}
-  seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,SH);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',{...SH,night:N_DIM});seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',{...SH,night:N_DIM});
+  yield;for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474',SH);seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474',SH);seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73',{...SH,night:N_DIM});}
+  yield;seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,SH);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',{...SH,night:N_DIM});seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',{...SH,night:N_DIM});
   /* stadium-shape2: the rim walk's parapets: the facade coping and the rear wall's cap rise to P.outer.parapet over the rim, each with
      its face to the walk */
   {const pt=top+P.outer.parapet,po=pt+.1;seg(all,wU+.5,top-.1,wU+.5,po,1,0,'#efe9dc',SH);seg(all,wU,po,wU+.5,po,0,1,'#efe9dc',SH);seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc',SH);
-   seg(all,wU,top,wU,po,-1,0,'#efe9dc',SH);
+   yield;seg(all,wU,top,wU,po,-1,0,'#efe9dc',SH);
    /* stadium-stands: the inner parapet opens at the corner aisle's stair head (its two ends closed) */
    const aL=cut(P.stands.corner.width/2,-1),aR=cut(P.stands.corner.width/2,1);
-   for(const ts of [left(aL),right(aR)]){seg(ts,ub-.15,top,ub-.15,pt,-1,0,'#efe9dc');seg(ts,ub-.15,pt,ub+.35,pt,0,1,'#efe9dc');seg(ts,ub+.35,pt,ub+.35,top,1,0,'#efe9dc');}
+   yield;for(const ts of [left(aL),right(aR)]){seg(ts,ub-.15,top,ub-.15,pt,-1,0,'#efe9dc');seg(ts,ub-.15,pt,ub+.35,pt,0,1,'#efe9dc');seg(ts,ub+.35,pt,ub+.35,top,1,0,'#efe9dc');}
    cutWall(aL,ub-.15,ub+.35,top,pt,-1,'#efe9dc');cutWall(aR,ub-.15,ub+.35,top,pt,1,'#efe9dc');
    /* POLISH2 P2 (the roof deck kind): an ink skirting 0.2 m at the foot of both parapets' rooftop faces (7 cm proud: the faceted sweep's normal gap is under the u offset) */
    for(const ts of [left(aL),right(aR)])seg(ts,ub+.42,top,ub+.42,top+.2,1,0,'#244d49',SH);seg(all,wU-.04,top+.2,wU-.04,top,-1,0,'#244d49',SH);}
-  B.flush();
-  s2CornerTunnelParts(q,parts,labels);
+  B.flush();yield;
+  s2CornerTunnelParts(q,parts,labels);yield;
   // piers (oriented boxes, 12 triangles each): full height on the facet joints and mid-facets, clear of the gate
   for(let k=1;k<10;k++){const t=k/10;if(Math.abs(t-.5)<.15)continue;/* the gate's portal frames the middle facet */const [dE,dN]=cornerDU(q,wU),p=cornerXZ(q,t,dE,dN),d=B.outDir(t,wU-.5),yaw=Math.atan2(-d[0],-d[1])+Math.PI;
    parts.push({kind:'obox',group:'outer',far:false,x:p.x+d[0]*.175,z:p.z+d[1]*.175,yaw,w:1,d:.35,y0:P.baseY,y1:P.baseY+mid,c:'#e8dfcd',id:'dress'});

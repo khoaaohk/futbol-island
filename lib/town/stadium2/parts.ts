@@ -1,11 +1,11 @@
 // Stadium 2 (stadium-S1): every visible piece and every collider, generated from layout.ts (one source: build rule 8, "collision ...
 // generated from the same data as the visuals"). Pure (no three.js): mount.ts turns the pieces into a few merged meshes, the tests read
 // the colliders and the boxes. World coordinates throughout (layout.ts adds the ground height, once).
-import {s2CornerParts,s2CornerColliders} from './corners';
+import {s2CornerParts__steps,s2CornerColliders} from './corners';
 import {S2C,S2C_WALK,S2C_DRESS} from './palette';// merge-b: the walk-in floor + wall roles on the passages / hall stair foot
 import {concourseBayCuts,CONCOURSE_BAY} from './concourseData';// stadium-concourse: the machines' bay
 import {s2SkyboxParts,s2SkyboxCut,s2SkyboxRow,S2_VIP_PARAPET} from './skybox';
-import {s2StandsParts,s2StandCards,s2RooftopParts} from './standsParts';
+import {s2StandsParts__steps,s2StandCards__steps,s2RooftopParts__steps,s2Drain} from './standsParts';
 import {CONCOURSE_Q} from './concourseData';// POLISH2 P2: the quarter colours (wing-wall bands)
 import {s2Params,sideDepths,lowerRowTop,upperRowTop,worldBox,s2World,spans,s2Gates,s2Stores,s2Facade,s2Forecourt,s2Platform,outYaw,deckFrame,deckBenchD,rimStair,s2Corners,inCornerCorridor,cornerAxis,cornerXZ,cornerDU,S2_TUNNEL,wingTop,s2RoofMasts,S2_ROOF_MAST,standAisles,type S2Side,type WBox,type SideId} from './layout';
 
@@ -85,9 +85,11 @@ export function inCornerTrench(x:number,z:number,m=0){const P=s2Params(),C=P.cen
  *  si = S2_CROWD_TABLE.stands index, i = row, sa = seat centre along, reach = the stand's half length. stadium-stands: shared with the seat table. */
 export function lowerCardAt(si:number,i:number,sa:number,reach:number){const Q=S2_CROWD_TABLE,h3=(a:number,b:number,c:number)=>{const v=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return v-Math.floor(v);};
  const w=.45+.4*(1-Math.abs(sa)/reach)+.15*(1-i/Q.rows);return !(h3(si,i,sa)/w<Q.maxFill||h3(sa+3.1,i+5,si+17)>=Q.cardShare);}
-export function s2LowerCards(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number;y:number;z:number;yaw:number;pick:number;sa:number;row:number;stand:string}[]=[];
+export function s2LowerCards(){return s2Drain(s2LowerCards__steps());}
+/** w2b: the same list as a generator (yields per stand; the forEach became a for-of over entries(): same order, same values). */
+export function* s2LowerCards__steps(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number;y:number;z:number;yaw:number;pick:number;sa:number;row:number;stand:string}[]=[];
  const h3=(a:number,b:number,c:number)=>{const v=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return v-Math.floor(v);};
- Q.stands.forEach((st,si)=>{const reach=Math.max(Math.abs(st.from),Math.abs(st.to)),cuts:[number,number][]=st.aisles.map(a=>[a-Q.aisle/2,a+Q.aisle/2]);if(st.gap)cuts.push([st.gap[0],st.gap[1]]);cuts.sort((p,q)=>p[0]-q[0]);
+ for(const [si,st] of Q.stands.entries()){yield;const reach=Math.max(Math.abs(st.from),Math.abs(st.to)),cuts:[number,number][]=st.aisles.map(a=>[a-Q.aisle/2,a+Q.aisle/2]);if(st.gap)cuts.push([st.gap[0],st.gap[1]]);cuts.sort((p,q)=>p[0]-q[0]);
   const seats:[number,number][]=[];let at:number=st.from;for(const [a,b] of cuts){if(a>at)seats.push([at,a]);at=Math.max(at,b);}if(st.to>at)seats.push([at,st.to]);
   const inward=st.axis==='x'?(st.out>0?-Math.PI/2:Math.PI/2):(st.out>0?Math.PI:0);
   for(const [a0,a1] of seats){const n=Math.max(0,Math.floor((a1-a0)/Q.pitch)),start=(a0+a1)/2-(n-1)*Q.pitch/2;
@@ -95,7 +97,7 @@ export function s2LowerCards(){const P=s2Params(),Q=S2_CROWD_TABLE,out:{x:number
     if(!lowerCardAt(si,i,sa,reach))continue;const d=st.inner+i+Q.seatDepth-.04,wx=st.axis==='x'?P.centre.x+d*st.out:P.centre.x+sa,wz=st.axis==='x'?P.centre.z+sa:P.centre.z+d*st.out;
     if(lowerRowTop(i)<=P.corner.vomCeil+1e-6&&inCornerTrench(wx,wz,S2_TUNNEL.wing+.5))continue;/* POLISH2 P2 (VERIFY #10): 0.5 m clear of the wing wall's outer face (was .3) */
     {const s=P.sides.find(q=>q.id===st.id);if(s&&s.passages.some(m=>Math.abs(sa-m.a)<m.half+S2_TUNNEL.wing+.5))continue;}/* POLISH2 P2: none on / against a passage's wing wall (the west table's gap is +-5 = the passage itself) *//* stadium-corners: + the wing wall *//* stadium-shape3: none in a corner vomitory's trench */
-    out.push({x:wx,y:P.baseY+lowerRowTop(i)+.36,z:wz,yaw:inward,pick:h3(sa,i+9,si+29),sa,row:i,stand:st.id});}}}});
+    out.push({x:wx,y:P.baseY+lowerRowTop(i)+.36,z:wz,yaw:inward,pick:h3(sa,i+9,si+29),sa,row:i,stand:st.id});}}}}
  return out;}
 
 /** stadium-shape3 / shape4: the a ranges of a straight stand's lower row (d0..d1) cut by a corner passage (sampled every 5 cm from the end:
@@ -194,7 +196,10 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
 
 function sideCuts(s:S2Side){return s.passages.map(p=>[p.a-p.half,p.a+p.half] as const);}
 
-export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:Part[];labels:LabelPart[]}{
+export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:Part[];labels:LabelPart[]}{return s2Drain(s2Parts__steps(opts));}
+/** w2b (Dec 15): the same build as a generator: yields between sub-steps (per side, per corner and inside it, per stands block) so the deferred
+ *  mount (mount.ts s2World) can run it in time-boxed slices; s2Parts drains it in one go (the bake, Node, a near start): identical output. */
+export function* s2Parts__steps(opts:{platform?:boolean;lowerCards?:boolean}={}):Generator<void,{parts:Part[];labels:LabelPart[]},unknown>{
  const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[];let seq=0;
  const box=(group:Group,b:WBox,c:string,far=false,id?:string)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)parts.push({kind:'box',group,far,box:b,c,id});};
  /* stadium-shape (the corners' triangles are paid by the roofs and by drawing only what can be seen): the stands' rows are faces, not
@@ -316,7 +321,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
    for(const [a0,a1] of vip)box('inner',worldBox(s,D.upperFront-.3,D.upperFront,a0,a1,P.upper.soffit-.6,F.aisleH+S2_VIP_PARAPET),s.accent);}// stadium-decks: the aisle's parapet (drawn with the walk: 'inner')
   else box(T,worldBox(s,D.upperFront-.3,D.upperFront,-s.span,s.span,P.upper.soffit-.6,P.upper.frontY+P.upper.parapet),s.accent);
   // stadium-shape: NO ROOF (owner Dec 11), no corner walls: the corner stands (corners.ts) close the bowl
- }
+ yield;}/* w2b: a slice boundary per side */
  for(const e of acc.values())parts.push({kind:'mesh',group:e.group,far:false,c:e.c,pos:e.pos,id:'rows'});
  // GATES: posts, header beam, turnstile islands, a sign on the header (both faces)
  /* stadium-shape: the corner gates stand in the tunnel mouths on the corners' middle facets: the same pieces as oriented boxes in the
@@ -349,11 +354,11 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
   flat(f.frame,S2C_DRESS.signBlack,0);/* round4-merge (owner Dec 13): the fascia's frame black with the sign */
   for(const p of f.partners){flat({...p,w:p.w+.5,h:p.h+.5},FRAME,0);flat(p,PARTNER,.06);
    labels.push({kind:'label',text:p.label,x:p.x+s.out*.16,y:p.y,z:p.z,w:p.w*.7,h:p.w*.7/8,yaw:f.yaw});}}
- parts.push(...s2DeckParts(),...s2SkyboxParts()/* stadium-skybox (own budget) */);
- parts.push(...s2StandsParts());/* stadium-stands: aisle steps, chevrons, rooftop benches */
- parts.push(...s2RooftopParts());/* POLISH2 P2: the roof deck's joints, walking lane, planters, corner roundels */
- for(const c of s2StandCards())parts.push({kind:'card',group:c.group,far:true,x:c.x,y:c.y,z:c.z,w:.5,h:.72,yaw:c.yaw,c:CROWD[Math.floor(c.pick*CROWD.length)%CROWD.length]});
- {const c=s2CornerParts();parts.push(...c.parts);labels.push(...c.labels);}// stadium-shape: the four corner stands
+ {const dk=s2DeckParts();yield;parts.push(...dk,...s2SkyboxParts()/* stadium-skybox (own budget) */);}yield;/* w2b: the decks and the skybox in two slices (same order) */
+ parts.push(...yield* s2StandsParts__steps());yield;/* stadium-stands: aisle steps, chevrons, rooftop benches */
+ parts.push(...yield* s2RooftopParts__steps());yield;/* POLISH2 P2: the roof deck's joints, walking lane, planters, corner roundels */
+ for(const c of yield* s2StandCards__steps())parts.push({kind:'card',group:c.group,far:true,x:c.x,y:c.y,z:c.z,w:.5,h:.72,yaw:c.yaw,c:CROWD[Math.floor(c.pick*CROWD.length)%CROWD.length]});yield;
+ {const c=yield* s2CornerParts__steps();parts.push(...c.parts);labels.push(...c.labels);}yield;// stadium-shape: the four corner stands
  // stadium-shape: the big screen stands on the south stand's rim (stadiumSeats.ts SCREEN with the switch on): two legs + a back brace
  // night-n4 (owner Dec 12: "two screens. one on the north and south end ... facing inwards"): the same legs + brace on the north rim
  for(const id of ['south','north'] as const){const s=P.sides.find(q=>q.id===id)!,sc=S2_SCREEN,legTop=P.outer.top+sc.lift+.4;for(const a of [-sc.legs,sc.legs]){box('outer',worldBox(s,sc.d-.3,sc.d+.3,a-.3,a+.3,P.outer.top,legTop),FRAME,false,'screen-leg');}
@@ -389,7 +394,7 @@ export function s2Parts(opts:{platform?:boolean;lowerCards?:boolean}={}):{parts:
  // (stadiumCrowd.ts crowdSeats on the switched seat table) NEVER fills (its key >= CROWD_MAX_FILL .5): a card never stands in a fan. About
  // 40 % of the lower seats get one, so with the crowd's own 22-36 % the lower deck reads fuller than the upper (42 % cards). Near / inside only
  // (far: drawRange), 2 triangles each, in the 'inner' mesh: 0 draws, no per-frame work. tests/stadium2-pitch.cjs pins the seat table.
- for(const c of s2LowerCards())parts.push({kind:'card',group:'inner',far:true,x:c.x,y:c.y,z:c.z,w:.5,h:.72,yaw:c.yaw,c:CROWD[Math.floor(c.pick*CROWD.length)%CROWD.length]});
+ yield; for(const c of yield* s2LowerCards__steps())parts.push({kind:'card',group:'inner',far:true,x:c.x,y:c.y,z:c.z,w:.5,h:.72,yaw:c.yaw,c:CROWD[Math.floor(c.pick*CROWD.length)%CROWD.length]});
  // FORECOURT paving + the stand-in platform (test flag only)
  if(opts.platform){const pl=s2Platform(),fc=s2Forecourt();
   box('outer',{x:(pl.minX+pl.maxX)/2,z:(pl.minZ+pl.maxZ)/2,w:pl.maxX-pl.minX,d:pl.maxZ-pl.minZ,y0:0,y1:pl.y-.02},PLATFORM);

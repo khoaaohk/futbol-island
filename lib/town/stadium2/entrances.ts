@@ -23,6 +23,7 @@ import {DRESS_RHYTHM,s2PierLine} from './dress';
 import {concoursePlan,RING_LANE} from './concourseData';
 import {S2N,S2N_OWN,S2N_WARM,r2} from './night';
 import {LAND_Y,LAND_C,WALK_JOINT} from './landscape';
+import {s2Drain} from './standsParts';
 
 /** polish2-P1 (POLISH2-SPEC P1.8, owner decision 4 "warm lit windows at night": PENDING): every third pane of the facade's two upper
  *  glazing bands (dress.ts 3) gets a warm-lit pane over it: by day the glass's own colour at the bowl's baked light (looks unchanged), at
@@ -96,7 +97,9 @@ export function entranceMouths(){const P=s2Params(),G=P.gate,slab=P.concourse.to
 }
 
 /** Every quad of the entrance cues (world space). */
-export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
+export function entranceQuads():EntranceQuad[]{return s2Drain(entranceQuads__steps());}
+/** w2b: the same list as a generator (yields per mouth and between the stores / night windows / west screen / ring skin): identical output. */
+export function* entranceQuads__steps():Generator<void,EntranceQuad[],unknown>{const out:EntranceQuad[]=[];
  const quad=(gate:string,kind:EntranceKind,p:[number,number,number][],role:Role[],f:number[],want:[number,number,number],glow=0,flag=0,g?:number[])=>{
   // wind the quad so its geometric normal faces `want` (backface culling hides it from the other side: from inside / behind)
   const e1=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]];let e2=[p[3][0]-p[0][0],p[3][1]-p[0][1],p[3][2]-p[0][2]];
@@ -105,7 +108,7 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   if(n[0]*want[0]+n[1]*want[1]+n[2]*want[2]<0){p=[p[0],p[3],p[2],p[1]];role=[role[0],role[3],role[2],role[1]];f=[f[0],f[3],f[2],f[1]];if(g)g=[g[0],g[3],g[2],g[1]];}
   const q:EntranceQuad={gate,kind,p,role,f,n:want,glow,flag};if(g)q.g=g.map(r2);out.push(q);};
  const G=GLOW_GAIN;
- for(const M of entranceMouths()){const F=M.F,id=M.id,up=N(F,0,0,1),down=N(F,0,0,-1),outN=N(F,1,0,0);
+ for(const M of entranceMouths()){yield;const F=M.F,id=M.id,up=N(F,0,0,1),down=N(F,0,0,-1),outN=N(F,1,0,0);
   // 1. THE VOID: floor (3 runs: threshold -> ink -> inkDeep, then back up toward the ring so the far end has no hard edge)
   const f0=-M.mat.d;/* the void floor starts at the mat's inner edge (the mat sits inside the wall line) *//* a corner's void floor starts under the mat's inner edge (no paving strip between them) */
   /* owner Dec 12 (the hall inside the Main Entrance: "not a basement"): the dark read is the MOUTH (its first DARK m: what the plaza sees);
@@ -201,7 +204,7 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
  }
  // 4. THE SHOP DOORS (Club Shop, Matchday Store): the same language, smaller: green strips on the door's cream jambs + head, a mat with a line
  //    and one chevron in front of the shop front's solid strip (storeFronts.ts STORE_FRONT.solid .95 m)
- for(const st of s2Stores()){const P=s2Params(),s=sideById(st.side),door=st.door,id='door-'+st.id;
+ yield;for(const st of s2Stores()){const P=s2Params(),s=sideById(st.side),door=st.door,id='door-'+st.id;
   const F:Frame={x:door.x,z:door.z,y:P.baseY,ox:s.axis==='x'?s.out:0,oz:s.axis==='z'?s.out:0,ax:s.axis==='x'?0:1,az:s.axis==='x'?1:0},outN=N(F,1,0,0),up=N(F,0,0,1);
   const hw=door.w/2,J=.15,zf=.32,G2=GLOW_GAIN;/* storeFronts.ts buildFront 3: jambs 0.15 wide, 0..0.3 out of the door plane (+2 cm) */
   for(const sg of [-1,1])quad(id,'frame',[W(F,zf,sg*hw,0),W(F,zf,sg*(hw+J),0),W(F,zf,sg*(hw+J),door.h+J),W(F,zf,sg*hw,door.h+J)],['brand','brand','brand','brand'],[G2,G2,G2,G2],outN,GLOW_NIGHT,GLOW_FLAG);
@@ -210,9 +213,9 @@ export function entranceQuads():EntranceQuad[]{const out:EntranceQuad[]=[];
   quad(id,'mat',[W(F,m0,-mh,Y_MAT),W(F,m0,mh,Y_MAT),W(F,m1,mh,Y_MAT),W(F,m1,-mh,Y_MAT)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up,MOUTH_NIGHT.mat,S2N_WARM);/* night-N2: the shop's lit doorway on its mat */
   quad(id,'line',[W(F,m1-.12,-mh,Y_LINE),W(F,m1-.12,mh,Y_LINE),W(F,m1,mh,Y_LINE),W(F,m1,-mh,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);
   const cm=m0+.32,cd=.22;for(const sg of [-1,1])quad(id,'chevron',[W(F,cm-cd,0,Y_LINE),W(F,cm,sg*.6,Y_LINE),W(F,cm+.12,sg*.6,Y_LINE),W(F,cm-cd+.12,0,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);}
- if(S2_NIGHT_WINDOWS)nightWindows(quad);
- if(S2_WEST_SCREEN)westScreen(quad);
- ringSkin(quad);
+ yield;if(S2_NIGHT_WINDOWS)nightWindows(quad);
+ yield;if(S2_WEST_SCREEN)westScreen(quad);
+ yield;ringSkin(quad);
  return out;
 }
 
@@ -300,12 +303,14 @@ export function entranceStats(){const q=entranceQuads(),by:Record<string,number>
 export function cornerRgb(role:Role,f:number,toLinear:(hex:string)=>[number,number,number]):[number,number,number]{const c=toLinear(role==='landWalk'?LAND_C.walk:s2RoleHex(role));return [c[0]*f,c[1]*f,c[2]*f];}
 
 /** Build the ONE mesh (three.js passed in by mount.ts, which already holds it): non-indexed, flat normals, colour, uv = the glow mark. */
-export function buildEntrances(T:typeof import('three'),paint:import('three').Material):import('three').Mesh|null{
- const q=entranceQuads();if(!q.length)return null;const n=q.length*6,pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2);
+export function buildEntrances(T:typeof import('three'),paint:import('three').Material):import('three').Mesh|null{return s2Drain(buildEntrances__steps(T,paint));}
+/** w2b: the same mesh as a generator (the quads sliced; the fill one step): identical output. */
+export function* buildEntrances__steps(T:typeof import('three'),paint:import('three').Material):Generator<void,import('three').Mesh|null,unknown>{
+ const q=yield* entranceQuads__steps();yield;if(!q.length)return null;const n=q.length*6,pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2);
  const lin=new Map<string,[number,number,number]>(),toLin=(hex:string)=>{let c=lin.get(hex);if(!c){const k=new T.Color(hex);c=[k.r,k.g,k.b];lin.set(hex,c);}return c;};
- let v=0;for(const x of q)for(const i of [0,1,2,0,2,3]){const p=x.p[i],c=cornerRgb(x.role[i],x.f[i],toLin);
+ let v=0,k=0;for(const x of q){if(!(++k&127))yield;/* w2b */for(const i of [0,1,2,0,2,3]){const p=x.p[i],c=cornerRgb(x.role[i],x.f[i],toLin);
   const w=x.g?x.g[i]:x.glow,lit=x.g?Math.max(...x.g)>0:x.glow>0;
-  pos.set(p,v*3);nor.set(x.n,v*3);col.set(c,v*3);uv[v*2]=lit?w:0;uv[v*2+1]=lit?x.flag:0;v++;}
+  pos.set(p,v*3);nor.set(x.n,v*3);col.set(c,v*3);uv[v*2]=lit?w:0;uv[v*2+1]=lit?x.flag:0;v++;}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
  g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.computeBoundingSphere();g.computeBoundingBox();
  const mesh=new T.Mesh(g,paint);mesh.name='stadium2-entrances';mesh.castShadow=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();

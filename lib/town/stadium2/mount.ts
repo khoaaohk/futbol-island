@@ -24,7 +24,7 @@ function withBand(fn:(img:BrandArt|null)=>void){if(typeof Image==='undefined'){f
  if(!bandState){bandState=3;brandArt('band',a=>{bandImg=a;bandState=a?1:2;for(const f of bandWaiting.splice(0))f(a);});}
  if(bandState!==3)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
-import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards,s2RoofLawnPositions} from './standsParts';
+import {s2Parts__steps,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards__steps,s2RoofLawnPositions} from './standsParts';
 /** ROUND4-Q7: the rooftop lawn mesh's name (on the island's grass material). */
 export const S2_ROOF_LAWN='stadium2-roof-lawn';
 /** round5-polish: beyond this camera distance from the bowl's centre the roof lawn is not drawn. */
@@ -49,7 +49,7 @@ import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPa
 import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
-import {s2Dress,s2WestBoardSign,WEST_BOARD,DRESS_C,DRESS_RHYTHM,S2_PIERS_CENTRED,s2PierLine} from './dress';import {s2PitchLogoAndBacks} from './pitchLogo';
+import {s2Dress__steps,s2WestBoardSign,WEST_BOARD,DRESS_C,DRESS_RHYTHM,S2_PIERS_CENTRED,s2PierLine} from './dress';import {s2PitchLogoAndBacks} from './pitchLogo';
 /** round4-Q4 (R7 / T6, audit: small labels shimmer from the rows, pitch-39 / lower-28): the label atlas (512 x 512) carries a mip chain
  *  (+1/3 of 1 MB = +0.33 MB GPU; the same texture object), a small anisotropy for the oblique boards, and each text cell's v range is inset
  *  `inset` px so a coarse mip level does not pull the neighbour row's paint onto a label's edge. Look choice: one constant. */
@@ -74,7 +74,7 @@ export function s2NameBoardParts():Part[]{const B=WEST_BOARD,out:Part[]=[];
    quad([w(0,-A,h0),w(0,A,h0),w(p,A,h0),w(p,-A,h0)],[0,-1,0]),/* underside */quad([w(0,-A,h0),w(p,-A,h0),w(p,-A,h1),w(0,-A,h1)],Tg.map(v=>-v)),quad([w(0,A,h0),w(p,A,h0),w(p,A,h1),w(0,A,h1)],Tg)].flat();
   out.push({kind:'mesh',group:'outer',far:false,c:DRESS_C.cream,id:'dress',pos:box} as Part);
   const Q=B.panel;out.push({kind:'mesh',group:'outer',far:false,c:S2C_DRESS.signBlack/* round4-merge */,id:'dress',pos:quad([w(Q.proud,-Q.a,Q.h0),w(Q.proud,Q.a,Q.h0),w(Q.proud,Q.a,Q.h1),w(Q.proud,-Q.a,Q.h1)],N)} as Part);}
- return out;}import {buildEntrances,isOldGateFrame} from './entrances';
+ return out;}import {buildEntrances__steps,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
@@ -131,7 +131,8 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the MLS GO Sta
   *  Callable by the travel map, the train approaching the West station and an on-foot distance trigger; one step per calm frame. */
  prepareStep:(renderer:T.WebGLRenderer,camera:T.Camera,scene:T.Scene)=>boolean;prepareCount:()=>{done:number;total:number};
  /** M5: everything this chunk made (geometries, the label texture + material; the shared paint is the island's, not ours) */dispose:()=>void;
- /** week-W2 O1: true while s2World's deferred meshes are not built yet (the handle only) */pending?:()=>boolean};
+ /** week-W2 O1: true while s2World's deferred meshes are not built yet (the handle only) */pending?:()=>boolean;
+ /** w2b: a map / train ask while the deferred build runs: finish it in larger slices (the handle only; never one long task) */hurry?:(why:string)=>void};
 
 /** Build the meshes. `paintMaterial`: one of the island's shared vertex-colour paints (world.ts passes it). */
 type MountOpts={paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null};
@@ -139,23 +140,23 @@ export function mountStadium2(o:MountOpts):Stadium2Mount{const g=mountStadium2__
 /** week-W2 O1: the same build as a generator (yields between pieces): s2World drains it in idle slices after the first frame (S2_DEFER);
  *  mountStadium2 drains it in one go (Node tests, the bake, a near start). The output is identical: only the yields were added. */
 export function* mountStadium2__steps(o:MountOpts):Generator<void,Stadium2Mount,unknown>{
- const P=s2Params(),{parts,labels}=s2Parts({platform:o.platform}),groups:Group[]=['outer','inner','east','west','north','south'];yield;
- {const d=s2Dress();parts.push(...d.parts);labels.push(...d.labels);}yield;
+ const P=s2Params(),{parts,labels}=yield* s2Parts__steps({platform:o.platform})/* w2b: sliced (parts.ts) */,groups:Group[]=['outer','inner','east','west','north','south'];yield;
+ {const d=yield* s2Dress__steps();parts.push(...d.parts);labels.push(...d.labels);}yield;
  parts.push(...s2NameBoardParts());/* round4-Q4: the north + south name boards (S2_NAME_BOARD_SIDES) */
  {/* N1 night: the upper straight-side cards are two seats wide (standsParts.ts upperPairs): width + the second person's colour, matched
     by position (parts.ts places each card at s2StandCards' x, z); +0 triangles */
   const key=(x:number,z:number)=>x.toFixed(2)+':'+z.toFixed(2),pairs=new Map<string,{w:number;pick2:number}>();
-  for(const c of s2StandCards())if(c.w&&c.pick2!==undefined)pairs.set(key(c.x,c.z),{w:c.w,pick2:c.pick2});
-  if(pairs.size)for(const p of parts)if(p.kind==='card'){const q=pairs.get(key(p.x,p.z));if(q){p.w=q.w;(p as {c2?:string}).c2=CROWD2[Math.floor(q.pick2*CROWD2.length)%CROWD2.length];}}}
+  for(const c of yield* s2StandCards__steps())if(c.w&&c.pick2!==undefined)pairs.set(key(c.x,c.z),{w:c.w,pick2:c.pick2});
+  if(pairs.size){let k=0;for(const p of parts){if(!(++k&1023))yield;/* w2b */if(p.kind==='card'){const q=pairs.get(key(p.x,p.z));if(q){p.w=q.w;(p as {c2?:string}).c2=CROWD2[Math.floor(q.pick2*CROWD2.length)%CROWD2.length];}}}}}
  {for(let k=parts.length-1;k>=0;k--)if(isOldGateFrame(parts[k] as Parameters<typeof isOldGateFrame>[0]))parts.splice(k,1);}// stadium-entrances: the corner gates' frame is entrances.ts's (posts to the opening's top, no floating header)// stadium-dress: the facade / gates / roofs dress joins the same meshes (0 draws)
  const meshes:T.Mesh[]=[],tri:Record<string,number>={},near:Record<string,number>={};
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
-  const geos:T.BufferGeometry[]=[];for(const p of order){geos.push(pieceGeometry(p));if(!(geos.length&31))yield;}const nearVerts=geos.slice(0,mine.filter(p=>!p.far).length).reduce((s,g)=>s+g.getAttribute('position').count,0);
+  const geos:T.BufferGeometry[]=[];for(const p of order){geos.push(pieceGeometry(p));yield;/* w2b: a boundary every piece (the slicer packs pieces up to its budget) */}const nearVerts=geos.slice(0,mine.filter(p=>!p.far).length).reduce((s,g)=>s+g.getAttribute('position').count,0);
   const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();merged.computeBoundingBox();
   const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();/* F4: no live shadows from the stadium (its shading is baked in the vertex colours). stadium-decks: this statement and the s2Group tag below sat inside `//` comments, so the camera drop-out, the inner set's outside cull and the LOD never found their meshes */
   mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;mesh.userData.s2Group=gid;/* M1: counts cached (the arrays are freed after upload: geometryCopies.ts) */
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);yield;}
- {const e=buildEntrances(T,o.paintMaterial);if(e){{const eg=e.geometry,ua=eg.getAttribute('uv');if(ua)s2FillIndoorUV(eg.getAttribute('position').array as Float32Array,eg.getAttribute('normal').array as Float32Array,ua.array as Float32Array);}/* N1: its unmarked indoor faces (ring slabs, passage walls) lit with the ring */meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
+ {const e=yield* buildEntrances__steps(T,o.paintMaterial);if(e){{const eg=e.geometry,ua=eg.getAttribute('uv');if(ua)s2FillIndoorUV(eg.getAttribute('position').array as Float32Array,eg.getAttribute('normal').array as Float32Array,ua.array as Float32Array);}/* N1: its unmarked indoor faces (ring slabs, passage walls) lit with the ring */meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
  yield;const labelMesh=buildLabels(labels,o.textures,o.materials);yield;
  // "MLS GO Stadium" (stadium-fix1; shape3): the old gate sign's MATERIAL (its canvas = the MLS GO lock-up; on the pre-built path the
  // bake's role material, its map handed in from the live builder) on ONE quad that fills the facade frame (26 x 4.4 m). The old sign
@@ -451,7 +452,7 @@ let ccPrep:((R:T.WebGLRenderer,C:T.Camera,S:T.Scene)=>boolean)|null=null;
 export function s2Hooks(m:Stadium2Mount){let all:string|null=null;
  if(typeof window!=='undefined')(window as unknown as {__s2probe?:unknown}).__s2probe={view:()=>m.view(),f1:s2F1,prep:()=>m.prepareCount()};// headless probes (switch on only)
  return {view:m.view,/* stadium-skybox: the VIP armchairs = the sit system's seats with the switch on (stadiumSeats.ts nearestSeat) */seat:s2SkyboxSeat,prepAsk:(why:string)=>{all=why;},
-  prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>{if(!all&&m.pending?.())return;/* week-W2 O1: not built yet: the idle slices / the approach build it; an ask (map, train) builds it now */const cx=S2_STADIUM.x,cz=S2_STADIUM.z;if(ccPrep&&Math.hypot(px-cx,pz-cz)<S2_PREP_RADIUS&&ccPrep(r as T.WebGLRenderer,c as T.Camera,sc as T.Scene))ccPrep=null;/* stadium-fix7: first sight of the ring was an atlas upload + a program link on the iPhone profile *//* stadium-merge2: the centre is ours (Town passes none: first-frame JS) */const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
+  prepTick:(r:unknown,c:unknown,sc:unknown,px:number,pz:number,beacon?:(s:string)=>void)=>{if(m.pending?.()){if(all)m.hurry?.(all);return;}/* week-W2 O1: not built yet: the idle slices / the approach build it. w2b: an ask (map, train) hurries the slices (larger budgets), it no longer builds it all in one frame; `all` stays set: the warm steps follow once it is built */const cx=S2_STADIUM.x,cz=S2_STADIUM.z;if(ccPrep&&Math.hypot(px-cx,pz-cz)<S2_PREP_RADIUS&&ccPrep(r as T.WebGLRenderer,c as T.Camera,sc as T.Scene))ccPrep=null;/* stadium-fix7: first sight of the ring was an atlas upload + a program link on the iPhone profile *//* stadium-merge2: the centre is ours (Town passes none: first-frame JS) */const n=m.prepareCount();if(n.done>=n.total){all=null;return;}
    if(!all&&Math.hypot(px-cx,pz-cz)>=S2_PREP_RADIUS)return;const why=all??'near',R=r as T.WebGLRenderer,C=c as T.Camera,S=sc as T.Scene;
    if(all==='map'){while(!m.prepareStep(R,C,S)){/* all now, behind the travel pill */}all=null;}else m.prepareStep(R,C,S);/* stadium-join: the land's train approach ('land-outside') is paced: one step a frame until done */const d=m.prepareCount();if(d.done>=d.total)beacon?.('s2p:'+why+' '+d.done+'/'+d.total);}};}
 
@@ -510,6 +511,21 @@ export const S2_DEFER_FAR_M=200;
 export const S2_MOUNT_NOW_M=150;
 export const S2_DEFER_WAIT_MS=1200;
 export const S2_SLICE_MS=8;
+/** w2b (Dec 15): the deferred build is sliced all through (parts.ts / corners.ts / standsParts.ts / dress.ts / entrances.ts generators:
+ *  NIGHT-A's indivisible 307-319 ms s2Parts task is gone; the longest step left is ~6 ms in Node, ~15 ms on the iPhone profile) and driven
+ *  by a timer as well as the frame: (a) after each frame, from S2_DEFER_WAIT_MS, one slice of S2_SLICE_MS (it stops BEFORE a step that would
+ *  pass the budget: the next step is predicted by the last one); (b) under a cover (no frame for S2_COVER_GAP_MS: the map / settings / a quiz
+ *  sleep Town's loop: Town.tsx `paused` -> cancelAnimationFrame) the build goes on at once in back-to-back 2 x S2_SLICE_MS slices (the
+ *  player is not moving; the map stays responsive between them); never while the tab is hidden (it waits for visibilitychange);
+ *  (c) a map ask for the stadium (Town go() -> prepAsk('map')) takes S2_COVER_SLICE_MS slices (the travel's pill / hold; whatever is left at
+ *  arrival is the 'near' finish, normally nothing); a train ask 3 x S2_SLICE_MS; (d) an approach (any mode) sizes each frame's slice to the
+ *  time left before S2_MOUNT_NOW_M (s2ApproachBudget) and starts before the wait when the idle pace would not make it. */
+export const S2_COVER_SLICE_MS=30;
+/** w2b: no frame for this long = Town's loop sleeps behind a cover (map, settings): the timer drives the slices */
+export const S2_COVER_GAP_MS=250;
+/** w2b: the whole deferred build's cost on the iPhone profile (NIGHT-A: the 315 ms s2Parts task + ~250 ms of slices; + margin): the approach
+ *  sizing spreads (this - the work done so far) over the frames left */
+export const S2_BUILD_EST_MS=700;
 /** week-W2 O1b: on the pre-built path the island's obstacles are the bake's (prebuiltData applyWorldData 'final' rewrites the WHOLE list,
  *  and the switch-on bake pushed the bowl's 419 colliders + the two store boxes: checked against comics2-d4d21eebce gameplay.json, 0
  *  missing): computing them again (~150 ms in Node) only to be overwritten is skipped. The device build / the bake: pushed as before. */
@@ -535,10 +551,47 @@ export const _s2Test={setView:(f:()=>StadiumView)=>{viewNow=f;},cam:S2_CAM};
 export function s2WallDist(x:number,z:number):number{const c=S2_STADIUM;return Math.hypot(Math.max(Math.abs(x-c.x)-c.bowlW/2,0),Math.max(Math.abs(z-c.z)-c.bowlL/2,0));}
 /** O1: defer the meshes? (start = the decided start point, lastSpot.ts startPointNow; a `from=` return starts where it says: not deferred) */
 export function s2DeferWanted(start:{x:number;z:number}|null,search:string,browser:boolean):boolean{return S2_DEFER&&browser&&!!start&&!/[?&]from=/.test(search)&&s2WallDist(start.x,start.z)>S2_DEFER_FAR_M;}
-/** O1: runs a generator in time-boxed slices (`slice`: until S2_SLICE_MS has passed; `finish`: to the end). PURE: Node tests drive it. */
-export function s2Slicer(steps:Generator<unknown,unknown,unknown>,now:()=>number=()=>performance.now(),budget=S2_SLICE_MS){let done=false,slices=0,longest=0;
- const run=(b:number)=>{if(done)return true;const t0=now();for(;;){const r=steps.next();if(r.done){done=true;break;}if(now()-t0>=b)break;}slices++;longest=Math.max(longest,now()-t0);return done;};
- return {slice:()=>run(budget),finish:()=>run(Infinity),get done(){return done;},stats:()=>({slices,longest})};}
+/** O1: runs a generator in time-boxed slices (`slice`: until S2_SLICE_MS has passed; `finish`: to the end). PURE: Node tests drive it.
+ *  w2b: `slice(b)` takes a budget and stops BEFORE a step the last step's cost says would pass it (so a slice passes b only by one step longer
+ *  than the one before it); one clock read a step; `work` = ms spent in slices so far (the approach sizing reads it). */
+export function s2Slicer(steps:Generator<unknown,unknown,unknown>,now:()=>number=()=>performance.now(),budget=S2_SLICE_MS){let done=false,slices=0,longest=0,work=0,last=0;
+ const run=(b:number)=>{if(done)return true;const t0=now();let t=t0;for(;;){const r=steps.next(),t1=now();last=t1-t;t=t1;if(r.done){done=true;break;}if(t1-t0+last>b)break;}
+  const d=t-t0;slices++;work+=d;longest=Math.max(longest,d);return done;};
+ return {slice:(b=budget)=>run(b),finish:()=>run(Infinity),get done(){return done;},stats:()=>({slices,longest,work})};}
+/** w2b (3) THE APPROACH: the slice budget a frame for a player / camera closing on the wall at v m/s from d m, frames of f ms, `done` ms of
+ *  work already spent and `since` ms since the first frame: the work left (S2_BUILD_EST_MS - done) spread over the frames left before
+ *  S2_MOUNT_NOW_M with a x1.5 margin, never under S2_SLICE_MS nor over 3 x S2_SLICE_MS; `urgent` = the plain idle pace (S2_SLICE_MS a frame
+ *  from S2_DEFER_WAIT_MS) would not finish in time: start now. PURE (tests/stadium2-w2b.cjs). */
+export function s2ApproachBudget(d:number,v:number,f:number,done:number,since:number):{budget:number;urgent:boolean}{
+ const left=Math.max(0,S2_BUILD_EST_MS-done);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
+ const tLeft=Math.max(0,(d-S2_MOUNT_NOW_M)/v*1000),frames=Math.max(1,tLeft/Math.max(f,1)),idle=Math.max(0,S2_DEFER_WAIT_MS-since)+left/S2_SLICE_MS*f;
+ return {budget:Math.min(3*S2_SLICE_MS,Math.max(S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
+/** w2b: the clock / timers / page visibility the slice driver uses (the browser's; fakes in tests/stadium2-w2b.cjs) */
+export type S2Clock={now:()=>number;setTimeout:(f:()=>void,ms:number)=>unknown;clearTimeout:(h:unknown)=>void;hidden:()=>boolean;onShow:(f:()=>void)=>void};
+export const S2_BROWSER_CLOCK:S2Clock={now:()=>performance.now(),setTimeout:(f,ms)=>setTimeout(f,ms),clearTimeout:h=>clearTimeout(h as ReturnType<typeof setTimeout>),
+ hidden:()=>typeof document!=='undefined'&&document.visibilityState==='hidden',
+ onShow:f=>{const w=()=>{if(document.visibilityState==='hidden')return;document.removeEventListener('visibilitychange',w);f();};document.addEventListener('visibilitychange',w);}};
+/** w2b: drives a deferred build's slicer (S2_COVER_SLICE_MS doc). `frame(d)` = Town's frame (the roof update) with the player's / camera's
+ *  nearest wall distance: true = within S2_MOUNT_NOW_M: the caller finishes it in this frame. `hurry(why)` = a map / train ask. One timer at a
+ *  time (`kick`: 0 = a task after this frame, > 0 = the cover watchdog). `why()` = the mode that ran the last slice (the mounted beacon).
+ *  PURE apart from the clock it is given (Node tests drive it with a fake one). */
+export function s2SliceDriver(run:ReturnType<typeof s2Slicer>,C:S2Clock){
+ let first=-1,lastFrame=-1,tmr:unknown=null,soon=false,ask='',budget=S2_SLICE_MS,urgent=false,dPrev=-1,vEma=0,fEma=33,onVis=false,why='idle';
+ const kick=(ms:number)=>{if(run.done)return;if(tmr!==null){if(soon||ms>0)return;C.clearTimeout(tmr);}soon=ms===0;tmr=C.setTimeout(tick,ms);};
+ const tick=()=>{tmr=null;soon=false;if(run.done)return;
+  if(C.hidden()){/* heat: nothing while the tab is hidden; on again when shown */if(!onVis){onVis=true;C.onShow(()=>{onVis=false;kick(0);});}return;}
+  const t=C.now(),cover=lastFrame>=0&&t-lastFrame>S2_COVER_GAP_MS;
+  if(ask==='map'){why='map';run.slice(S2_COVER_SLICE_MS);}else if(cover){why='cover';run.slice(2*S2_SLICE_MS);}
+  else if(ask){why='ask';run.slice(3*S2_SLICE_MS);}else if(urgent||t-first>=S2_DEFER_WAIT_MS){if(urgent)why='approach';run.slice(budget);}
+  if(!run.done)kick(cover?0:S2_COVER_GAP_MS);};
+ return {why:()=>why,
+  frame(d:number):boolean{if(run.done)return false;if(d<S2_MOUNT_NOW_M){why='near';return true;}
+   const t=C.now();if(first<0){first=t;kick(S2_COVER_GAP_MS);/* the watchdog: a cover in the first second still builds */}
+   if(lastFrame>=0){const dt=t-lastFrame;if(dt>0&&dt<S2_COVER_GAP_MS){fEma+=(dt-fEma)*.2;if(dPrev>=0){const dd=dPrev-d;vEma=Math.abs(dd)>40?0/* a teleport */:vEma+(dd/(dt/1000)-vEma)*.3;}}}lastFrame=t;dPrev=d;
+   const a=s2ApproachBudget(d,vEma,fEma,run.stats().work,t-first);budget=a.budget;urgent=a.urgent;
+   if(urgent||ask||t-first>=S2_DEFER_WAIT_MS)kick(0);return false;},
+  hurry(w:string){if(run.done)return;if(ask!=='map')ask=w==='map'?'map':'ask';kick(0);},
+  /** test seam: the driver's state */state:()=>({first,lastFrame,ask,budget,urgent,v:vEma,f:fEma,pending:tmr!==null,soon})};}
 export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>IterableIterator<T.Material>},textures:T.Texture[],materials:T.Material[],gateSign:unknown,
  roofs:RoofFadeLike,obstacles:{x:number;z:number;w:number;d:number}[],beacon:(s:string)=>void,baked?:unknown){
  /* week-W2: world.ts hands its paint map (the first value = the shared paint) and the baked data (bytes moved out of first-load JS) */
@@ -550,7 +603,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  if(sign)for(const root of [town,...(town.parent?[town.parent]:[])])for(const c of [...root.children]){const k=c as T.Mesh;if(!k.isMesh||k.material!==sign)continue;
   if(root===town){town.remove(k);k.geometry.dispose();}else{k.geometry.setDrawRange(0,0);k.scale.setScalar(0);k.updateMatrix();k.updateMatrixWorld(true);/* region / LOD passes set visible, never scale */}}
  if(!(S2_BAKED_COLLIDERS&&baked)){for(const c of s2Colliders())obstacles.push({x:c.x,z:c.z,w:c.w,d:c.d});for(const b of S2_STORE_BOXES)obstacles.push({...b});}
- let real:Stadium2Mount|null=null,cc:ReturnType<typeof mountConcourse>|null=null,nightStep=()=>{},nightReset=()=>{},why='';const fns=new Set<(v:StadiumView)=>void>();
+ let real:Stadium2Mount|null=null,cc:ReturnType<typeof mountConcourse>|null=null,nightStep=()=>{},nightReset=()=>{},why='',deferredNow=false;const fns=new Set<(v:StadiumView)=>void>();
  /* the meshes: the old s2World's body, in order, with yields between the pieces */
  const heavy=function*():Generator<void,void,unknown>{
   const m=yield* mountStadium2__steps({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
@@ -576,23 +629,23 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   for(const t of turfs)t.emissive.copy(t.color).multiplyScalar(S2_PITCH_ON?0:v*S2_TURF_NIGHT);
   if(labelMat)labelMat.emissiveIntensity=S2N.label*v;cc?.night(v);};
   real=m;m.onView(v=>{for(const f of fns)f(v);});f1Restore?.();/* the west region's show / hide state applied to the new meshes at once */
-  beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices:''));};
+  if(deferredNow&&!why)why=drv.why();beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices+' '+Math.round(st().longest)+'ms':''));/* w2b: why = idle | cover | map | ask | approach | near | dispose */};
  const deferred=s2DeferWanted(startPointNow(),typeof location!=='undefined'?location.search:'',typeof window!=='undefined'&&typeof setTimeout==='function');
- const run=s2Slicer(heavy()),st=run.stats;let first=-1,queued=false;
+ const run=s2Slicer(heavy()),st=run.stats,drv=s2SliceDriver(run,S2_BROWSER_CLOCK);/* w2b: the slice driver (frame + timer; S2_COVER_SLICE_MS doc) */
  const finish=(w:string)=>{if(run.done)return;why=w;run.finish();};
  /* O5: the concourse (its sign atlas + meshes) let go far away and made again on the way back (a task after the frame); its warm re-armed */
  const ccK=s2Keeper(()=>!!cc,()=>{if(!real)return;cc=mountConcourse({town,paint,labels:real.labels,withBand});let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;},
   ()=>{const c=cc!;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}),ccKeep=(d:number)=>ccK(d,f=>{setTimeout(f,0);});
- if(!deferred)run.finish();else beacon('s2:defer '+Math.round(s2WallDist(startPointNow().x,startPointNow().z)));
+ deferredNow=deferred;if(!deferred)run.finish();else beacon('s2:defer '+Math.round(s2WallDist(startPointNow().x,startPointNow().z)));
  /* the handle the rest of the game holds (town.userData.stadium2, the hub, f1Setup's view): the real mount once it exists */
  const h:Stadium2Mount={get meshes(){return real?real.meshes:[];},get labels(){return real?real.labels:null;},get fascia(){return real?real.fascia:null;},get colliders(){return real?real.colliders:s2Colliders();},
   get stats(){return real?real.stats:{triangles:{},near:{},draws:0};},update:(px,py,pz,cx,cy,cz)=>{real?.update(px,py,pz,cx,cy,cz);},hidden:()=>real?real.hidden():[],
   view:()=>real?real.view():'away',onView:fn=>{fns.add(fn);return ()=>{fns.delete(fn);};},pending:()=>!real,
-  prepareStep:(r,c,sc)=>{finish('ask');return real!.prepareStep(r,c,sc);},prepareCount:()=>real?real.prepareCount():{done:0,total:1},
+  prepareStep:(r,c,sc)=>{if(!real){h.hurry!('ask');return false;}return real.prepareStep(r,c,sc);},prepareCount:()=>real?real.prepareCount():{done:0,total:1},
+  hurry:w=>{drv.hurry(w);},
   dispose(){finish('dispose');real?.dispose();}};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);
-  if(!real){if(Math.min(s2WallDist(px,pz),s2WallDist(cx,cz))<S2_MOUNT_NOW_M)finish('near');/* in this frame, before it is drawn */
-   else{const t=performance.now();if(first<0)first=t;if(!queued&&t-first>=S2_DEFER_WAIT_MS){queued=true;setTimeout(()=>{queued=false;run.slice();},0);}}}
+  if(!real&&!run.done&&drv.frame(Math.min(s2WallDist(px,pz),s2WallDist(cx,cz))))finish('near');/* in this frame, before it is drawn (w2b: normally nothing is left) */
   if(real){real.update(px,py,pz,cx,cy,cz);if(S2_RELEASE)ccKeep(s2WallDist(px,pz));cc?.update(cx,cy,cz);nightStep();}s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=h.view;town.userData.stadium2=h;{const k=s2Hooks(h);setStadium2Mounted(k);setStadiumPrepare(v=>k.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */

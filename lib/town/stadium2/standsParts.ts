@@ -69,12 +69,16 @@ export function ringProject(r:Ring,x:number,z:number){let best=Infinity,bs=0;for
 
 /** Every crowd card the stands carry outside the lower straight rows (those keep parts.ts s2LowerCards: the island crowd's table):
  *  upper straight rows and both decks' corner rows, on the seat grid (world, facing the pitch, the group each row is drawn in). */
-export function s2StandCards(){const P=s2Params(),out:{x:number;y:number;z:number;yaw:number;group:Group;pick:number;/** N1: two-seat card width + its second person's pick */w?:number;pick2?:number}[]=[],U=P.upper,f0=upperFirstRow();
- for(const s of P.sides){const D=sideDepths(s),yaw=Math.atan2(-(s.axis==='x'?s.out:0),-(s.axis==='z'?s.out:0));
+/** w2b: drain a step generator in one go (the bake / Node / a near start). */
+export function s2Drain<R>(g:Generator<unknown,R,unknown>):R{for(;;){const r=g.next();if(r.done)return r.value;}}
+export function s2StandCards(){return s2Drain(s2StandCards__steps());}
+/** w2b: the same list as a generator (yields per side / corner): identical output. */
+export function* s2StandCards__steps(){const P=s2Params(),out:{x:number;y:number;z:number;yaw:number;group:Group;pick:number;/** N1: two-seat card width + its second person's pick */w?:number;pick2?:number}[]=[],U=P.upper,f0=upperFirstRow();
+ for(const s of P.sides){yield;const D=sideDepths(s),yaw=Math.atan2(-(s.axis==='x'?s.out:0),-(s.axis==='z'?s.out:0));
   for(let j=f0;j<U.rows;j++)for(const [a0,a1] of upperRuns(s,j)){const {n,start}=spanSeats(a0,a1),key=(k:number)=>seatKey(sideIx(s),true,j,Math.round((start+k*SEAT_PITCH)*10)+2048);
    for(const [k,q] of upperPairs(n,k=>cardOn(key(k),k,n,CARD_SHARE.upper)).cards){const p=s2World(s,D.upperFront+j*U.rowDepth+CARD_D,start+(k+q)/2*SEAT_PITCH,upperRowTop(j));
     out.push({x:p.x,y:p.y+.36,z:p.z,yaw,group:s.id,pick:hash(key(k)*7+3),w:PAIR_W,pick2:hash(key(q)*7+3)});}}}
- for(const q of s2Corners()){const {xs,zs}=cornerSides(q),ci=cornerIx(q);
+ for(const q of s2Corners()){yield;const {xs,zs}=cornerSides(q),ci=cornerIx(q);
   for(const upper of [false,true])for(let j=upper?f0:0;j<(upper?U.rows:P.lower.rows);j++){const r=cornerRow(q,upper,j),h=upper?upperRowTop(j):lowerRowTop(j),dc=SEAT_ROOT-CARD_D;/* the seat ring (the same runs + k as the seat table); the card stands dc in front */
    for(const [s0,s1] of r.runs){const {n,start}=spanSeats(s0,s1);for(let k=0;k<n;k++){const key=seatKey(ci,upper,j,k+Math.round(s0*10));if(!cardOn(key,k,n,upper?CARD_SHARE.cornerUpper:CARD_SHARE.cornerLower))continue;
     const p=ringAt(r,start+k*SEAT_PITCH),g:Group=upper?(ringT(q,p.x,p.z)<.5?xs.id:zs.id):'inner';out.push({x:p.x+p.nx*dc,y:P.baseY+h+.36,z:p.z+p.nz*dc,yaw:Math.atan2(p.nx,p.nz),group:g,pick:hash(key*7+3)});}}}}
@@ -94,7 +98,9 @@ export function s2RimBenches():Bench[]{const P=s2Params(),R=P.stands.rim,out:Ben
  return out;}
 
 /** The pieces: aisle steps, the chevrons, the rim benches (raw faces: 'mesh' parts merged per group + colour). */
-export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{group:Group;c:string;pos:number[]}>(),TREAD='#ece3cf',RISE='#7d7466',CHEV='#f2c230',WOOD='#a67d55',LEG='#385a4e';
+export function s2StandsParts():Part[]{return s2Drain(s2StandsParts__steps());}
+/** w2b: the same build as a generator (yields per side / corner / the benches): identical output. */
+export function* s2StandsParts__steps():Generator<void,Part[],unknown>{const P=s2Params(),acc=new Map<string,{group:Group;c:string;pos:number[]}>(),TREAD='#ece3cf',RISE='#7d7466',CHEV='#f2c230',WOOD='#a67d55',LEG='#385a4e';
  type V={x:number;y:number;z:number};
  const quad=(group:Group,c:string,q:V[],want:[number,number,number])=>{const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z];
   const nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];if(Math.hypot(nn[0],nn[1],nn[2])<1e-9)return;const ord=nn[0]*want[0]+nn[1]*want[1]+nn[2]*want[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
@@ -103,9 +109,9 @@ export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{gr
  const sideStep=(s:S2Side,g:Group,d0:number,d1:number,a0:number,a1:number,h0:number,h:number)=>{const W=(d:number,a:number,y:number)=>s2World(s,d,a,y),o=W(0,0,0),i=W(-1,0,0),inw:[number,number,number]=[i.x-o.x,0,i.z-o.z];
   quad(g,TREAD,[W(d0,a0,h),W(d0,a1,h),W(d1,a1,h),W(d1,a0,h)],[0,1,0]);quad(g,RISE,[W(d0,a0,h0),W(d0,a1,h0),W(d0,a1,h),W(d0,a0,h)],inw);};
  const S=P.stands,e=sideById('east'),uf=sideDepths(e).upperFront-e.inner,ab=uf+P.decks.aisle.depth,lead0=ab-S.upper.lead.n*S.upper.lead.tread,aisleH=upperRowTop(0),f0=upperFirstRow(),U=P.upper,L=P.lower;
- for(const s of P.sides){const A=standAisles(s),T=s.id as Group,I=s.inner;
-  for(const [a0,a1] of A.lower){sideStep(s,'inner',I-S.lower.foot,I,a0,a1,0,S.lower.half);for(let i=0;i<L.rows;i++){const d0=I+i*L.rowDepth+L.rowDepth/2;sideStep(s,'inner',d0,d0+L.rowDepth/2,a0,a1,lowerRowTop(i),lowerRowTop(i)+S.lower.half);}}
-  for(const [a0,a1] of A.upper){let prev=aisleH;
+ for(const s of P.sides){yield;const A=standAisles(s),T=s.id as Group,I=s.inner;
+  for(const [a0,a1] of A.lower){yield;sideStep(s,'inner',I-S.lower.foot,I,a0,a1,0,S.lower.half);for(let i=0;i<L.rows;i++){const d0=I+i*L.rowDepth+L.rowDepth/2;sideStep(s,'inner',d0,d0+L.rowDepth/2,a0,a1,lowerRowTop(i),lowerRowTop(i)+S.lower.half);}}
+  for(const [a0,a1] of A.upper){yield;let prev=aisleH;
    for(let k=1;k<=S.upper.lead.n;k++){const h=aisleH+k*S.upper.half,d0=I+lead0+(k-1)*S.upper.lead.tread;sideStep(s,'inner',d0,I+ab,a0,a1,prev,h);prev=h;}
    for(const a of [a0,a1]){const W=(d:number,y:number)=>s2World(s,d,a,y),o=s2World(s,0,a0,0),t=s2World(s,0,a1,0),out:[number,number,number]=a===a0?[o.x-t.x,0,o.z-t.z]:[t.x-o.x,0,t.z-o.z];
     quad('inner',RISE,[W(I+lead0,aisleH),W(I+ab,aisleH),W(I+ab,prev),W(I+lead0,aisleH+S.upper.half)],out);}/* the lead's side (one face) */
@@ -116,18 +122,18 @@ export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{gr
    const am=(a0+a1)/2,y=aisleH+.015/* ROUND4-Q2: R2 (open sky: 15 mm over the aisle floor; was 12) */,dA=I+lead0-1.25,dB=I+lead0-.55,W=(d:number,a:number)=>s2World(s,d,a,y);
    for(const sg of [-1,1])quad('inner',CHEV,[W(dA,am+sg*.75),W(dA,am+sg*.55),W(dB,am),W(dB,am+sg*.2)],[0,1,0]);}}
  // the corners' upper aisles: the same steps across the aisle (between the cut lines at offsets +-width/2 from the gate axis)
- for(const q of s2Corners()){const {xs}=cornerSides(q),w=S.corner.width/2,T=xs.id as Group;
+ for(const q of s2Corners()){yield;const {xs}=cornerSides(q),w=S.corner.width/2,T=xs.id as Group;
   const pt=(u:number,side:-1|1,h:number)=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,cornerCutT(q,dE,dN,side*w),dE,dN);return {x:p.x,y:P.baseY+h,z:p.z};};
   const A=cornerAxis(q),inw:[number,number,number]=[-A.nx,0,-A.nz];
   const step=(g:Group,u0:number,u1:number,h0:number,h:number)=>{quad(g,TREAD,[pt(u0,-1,h),pt(u0,1,h),pt(u1,1,h),pt(u1,-1,h)],[0,1,0]);quad(g,RISE,[pt(u0,-1,h0),pt(u0,1,h0),pt(u0,1,h),pt(u0,-1,h)],inw);};
-  let prev=aisleH;for(let k=1;k<=S.upper.lead.n;k++){const h=aisleH+k*S.upper.half;step('inner',lead0+(k-1)*S.upper.lead.tread,ab,prev,h);prev=h;}
+  let prev=aisleH;for(let k=1;k<=S.upper.lead.n;k++){yield;const h=aisleH+k*S.upper.half;step('inner',lead0+(k-1)*S.upper.lead.tread,ab,prev,h);prev=h;}
   for(const sd of [-1,1] as const)quad('inner',RISE,[pt(lead0,sd,aisleH),pt(ab,sd,aisleH),pt(ab,sd,prev),pt(lead0,sd,aisleH+S.upper.half)],[A.tx*sd,0,A.tz*sd]);
-  for(let j=f0;j<U.rows;j++){const u0=uf+j*U.rowDepth,top=upperRowTop(j);if(j<U.rows-1)step(T,u0+U.rowDepth/2,u0+U.rowDepth,top,top+S.upper.half);
+  for(let j=f0;j<U.rows;j++){yield;const u0=uf+j*U.rowDepth,top=upperRowTop(j);if(j<U.rows-1)step(T,u0+U.rowDepth/2,u0+U.rowDepth,top,top+S.upper.half);
    else{const r=(P.outer.top-top)/3;step(T,u0+U.rowDepth/3,u0+2*U.rowDepth/3,top,top+r);step(T,u0+2*U.rowDepth/3,u0+U.rowDepth,top+r,top+2*r);}}
   {const y=aisleH+.015,c=(u:number,off:number)=>{const [dE,dN]=cornerDU(q,u),p=cornerXZ(q,cornerCutT(q,dE,dN,off),dE,dN);return {x:p.x,y,z:p.z};};
    for(const sg of [-1,1])quad('inner',CHEV,[c(lead0-1.25,sg*.75),c(lead0-1.25,sg*.55),c(lead0-.55,0),c(lead0-.55,sg*.2)],[0,1,0]);}}
  // the rooftop benches: seat top, front skirt, backrest front + back (the island bench's wood / green)
- {const R=S.rim,top=P.outer.top+P.baseY,hw=R.benchW/2,hd=R.depth/2;
+ yield;{const R=S.rim,top=P.outer.top+P.baseY,hw=R.benchW/2,hd=R.depth/2;
   for(const b of s2RimBenches()){const W=(dn:number,dt:number,y:number)=>({x:b.x+b.nx*dn+b.tx*dt,y:top+y,z:b.z+b.nz*dn+b.tz*dt});/* dn > 0: towards the pitch */
    const inw:[number,number,number]=[b.nx,0,b.nz],outw:[number,number,number]=[-b.nx,0,-b.nz];
    quad('outer' as Group,WOOD,[W(hd,-hw,R.seatH),W(hd,hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,-hw,R.seatH)],[0,1,0]);
@@ -137,7 +143,7 @@ export function s2StandsParts():Part[]{const P=s2Params(),acc=new Map<string,{gr
    quad('outer' as Group,LEG,[W(hd,-hw,foot),W(hd,hw,foot),W(hd,hw,R.seatH),W(hd,-hw,R.seatH)],inw);
    quad('outer' as Group,WOOD,[W(-hd+.08,-hw,R.seatH),W(-hd+.08,hw,R.seatH),W(-hd+.08,hw,R.seatH+.48),W(-hd+.08,-hw,R.seatH+.48)],inw);
    quad('outer' as Group,LEG,[W(-hd,-hw,foot),W(-hd,hw,foot),W(-hd,hw,R.seatH+.48),W(-hd,-hw,R.seatH+.48)],outw);}}
- const out:Part[]=[];for(const v of acc.values())out.push({kind:'mesh',group:v.group,far:false,c:v.c,pos:v.pos,id:'stands'});return out;}
+ yield;const out:Part[]=[];for(const v of acc.values())out.push({kind:'mesh',group:v.group,far:false,c:v.c,pos:v.pos,id:'stands'});return out;}
 /** Triangles of the stands' own pieces (budget pin). */
 export const s2StandsTris=()=>s2StandsParts().reduce((n,p)=>n+(p.kind==='mesh'?p.pos.length/9:0),0);
 
@@ -236,12 +242,14 @@ const gardenMemo={P:null as unknown,g:null as RoofGarden|null};
 /** ROUND3 R1: the rooftop garden's plan (pure; world positions), cached per parameter set. Lawns are runs of the band A .. B along the rim
  *  path, cut by the stair-head keep-outs (+ .6 m), the bank struts' discs and the corner roundels (+ .6 m): one lawn carries on round a
  *  corner from its straight (shared mitre vertices). */
-export function s2RoofGarden():RoofGarden{const P=s2Params();if(gardenMemo.P===P&&gardenMemo.g)return gardenMemo.g;
+export function s2RoofGarden():RoofGarden{const P=s2Params();if(gardenMemo.P===P&&gardenMemo.g)return gardenMemo.g;return s2Drain(s2RoofGarden__steps());}
+/** w2b: the same memo build as a generator (yields per rim edge and between its passes): identical result. */
+export function* s2RoofGarden__steps():Generator<void,RoofGarden,unknown>{const P=s2Params();if(gardenMemo.P===P&&gardenMemo.g)return gardenMemo.g;
  const G=S2_ROOF_DRESS.garden,T=G.tree,Z=s2RooftopZones(),RD=S2_ROOF_DRESS.roundel,rnd=s2RoofRoundels(),R=P.stands.rim,Ln=s2RoofLines(),RP=Ln.R,n=RP.edges.length;
  const g:RoofGarden={lawns:[],trees:[],decks:[],parasols:[],boards:[]};
  // 1. lawn pieces per edge (in the edge's direction), then chained into lawns over the shared vertices
  const per:LawnPiece[][]=[];
- for(let e=0;e<n;e++){const E=RP.edges[e],out:LawnPiece[]=[];per.push(out);
+ for(let e=0;e<n;e++){yield;const E=RP.edges[e],out:LawnPiece[]=[];per.push(out);
   if(E.side){const s=E.side,z=Z.find(v=>v.id===s.id)!,o=s2World(s,0,0),ta=s2World(s,0,1),td=s2World(s,1,0),av0=sideA(s,RP.inner[e]),av1=sideA(s,RP.inner[(e+1)%n]);
    const dOf=(L:PV[])=>{const m=rimAt(L,e,(av0+av1)/2);return (m.x-o.x)*(td.x-o.x)+(m.z-o.z)*(td.z-o.z);},d0=dOf(Ln.A),d1=dOf(Ln.B);
    /* ROUND4-Q2 (owner: "the grass on top of building needs to go all the way around"): every stair head (aisle, rim, corner) opens at the
@@ -260,22 +268,22 @@ export function s2RoofGarden():RoofGarden{const P=s2Params();if(gardenMemo.P===P
   let open:number|null=null;for(let i=0;i<=N;i++){const f=i/N,v=ok(f);if(v&&open===null)open=i===0?0:edge((i-1)/N,f);if((!v||i===N)&&open!==null){const f1=v?1:edge((i-1)/N,f);out.push({e,s0:open===0?'v0':open,s1:f1===1?'v1':f1});open=null;}}}
  // chains: a piece ending on its edge's end vertex carries on with the next edge's piece starting on that vertex
  const aLen=(p:LawnPiece)=>{const a=rimAt(Ln.A,p.e,p.s0),b=rimAt(Ln.A,p.e,p.s1);return Math.hypot(b.x-a.x,b.z-a.z);};
- for(let e=0;e<n;e++)per[e]=per[e].filter(p=>aLen(p)>=1);/* slivers (< 1 m) are not worth 6 triangles */
+ yield;for(let e=0;e<n;e++)per[e]=per[e].filter(p=>aLen(p)>=1);/* slivers (< 1 m) are not worth 6 triangles */
  const startE=Math.max(0,per.findIndex((ps,e)=>!ps.length||ps[0].s0!=='v0'||!(per[(e-1+n)%n].at(-1)?.s1==='v1')));let cur:LawnPiece[]|null=null;
  const close=()=>{if(!cur)return;
   if(cur.length&&cur.reduce((s,p)=>s+aLen(p),0)>=G.min){const E=RP.edges[cur[0].e];g.lawns.push({id:(E.side?E.side.id:E.q!.id)+':'+g.lawns.length,pieces:cur});}cur=null;};
- for(let k=0;k<n;k++){const e=(startE+k)%n;for(const p of per[e]){if(cur&&p.s0==='v0'&&cur[cur.length-1].e===(e-1+n)%n&&cur[cur.length-1].s1==='v1')cur.push(p);else{close();cur=[p];}if(p.s1!=='v1')close();}}
+ yield;for(let k=0;k<n;k++){const e=(startE+k)%n;for(const p of per[e]){if(cur&&p.s0==='v0'&&cur[cur.length-1].e===(e-1+n)%n&&cur[cur.length-1].s1==='v1')cur.push(p);else{close();cur=[p];}if(p.s1!=='v1')close();}}
  close();
  // 2. trees: on the straights at the targets (the canopy inside one straight piece; the nearest allowed a), two corners at a facet vertex
  const inward=(e:number,s:Prm,d:number)=>{const b=rimAt(Ln.B,e,s),a=rimAt(Ln.A,e,s),l=Math.hypot(a.x-b.x,a.z-b.z)||1;return {x:b.x+(a.x-b.x)/l*d,z:b.z+(a.z-b.z)/l*d};};
- for(let e=0;e<n;e++){const s=RP.edges[e].side;if(!s)continue;const pcs=g.lawns.flatMap(l=>l.pieces).filter(p=>p.e===e),av=(v:Prm)=>v==='v0'?sideA(s,RP.inner[e]):v==='v1'?sideA(s,RP.inner[(e+1)%n]):v;
+ yield;for(let e=0;e<n;e++){const s=RP.edges[e].side;if(!s)continue;const pcs=g.lawns.flatMap(l=>l.pieces).filter(p=>p.e===e),av=(v:Prm)=>v==='v0'?sideA(s,RP.inner[e]):v==='v1'?sideA(s,RP.inner[(e+1)%n]):v;
   for(const [want,sc] of s.axis==='x'?T.ew:(T.ns[s.id]??[])){let best:number|null=null;const r1=T.c1.r*sc;
    for(const p of pcs){const x0=Math.min(av(p.s0),av(p.s1))+r1,x1=Math.max(av(p.s0),av(p.s1))-r1;if(x1<x0)continue;const c=Math.max(x0,Math.min(x1,want));if(best===null||Math.abs(c-want)<Math.abs(best-want))best=c;}
    if(best===null||Math.abs(best-want)>T.near)continue;const p=inward(e,best,T.in);g.trees.push({id:s.id+':'+best.toFixed(1),x:p.x,z:p.z,s:sc});}}
- for(const id of T.corners){const e=RP.edges.findIndex((E,i)=>E.q?.id===id&&RP.edges[(i+1)%n].q?.id===id&&Math.min(E.t0,E.t1)<.3);/* the facet vertex t = .2 */
+ yield;for(const id of T.corners){const e=RP.edges.findIndex((E,i)=>E.q?.id===id&&RP.edges[(i+1)%n].q?.id===id&&Math.min(E.t0,E.t1)<.3);/* the facet vertex t = .2 */
   if(e<0||!g.lawns.some(l=>l.pieces.some(p=>p.e===e&&p.s1==='v1')))continue;const p=inward(e,'v1',T.in);g.trees.push({id,x:p.x,z:p.z});}
  // 3. watch terraces: a deck under every bench group (its middle bench), a parasol behind each side group, the two tactics boards
- const mids=s2RimBenches().filter(b=>b.id.endsWith('-'+((R.benches-1)>>1)));let gi=0;
+ yield;const mids=s2RimBenches().filter(b=>b.id.endsWith('-'+((R.benches-1)>>1)));let gi=0;
  for(const b of mids){const side=!s2Corners().some(q=>b.id.startsWith(q.id+'-')),D=G.deck;
   g.decks.push({id:b.id,x:b.x,z:b.z,nx:b.nx,nz:b.nz,tx:b.tx,tz:b.tz,w:side?D.w:D.cw,side,group:gi});
   if(side){const K=G.parasol;g.parasols.push({id:b.id,x:b.x-b.nx*K.back,z:b.z-b.nz*K.back,c:gi%2?S2C.brandDeep:S2C.cream});gi++;
@@ -304,7 +312,9 @@ export function s2RoofGardenRails(){const P=s2Params(),G=S2_ROOF_DRESS.garden,B=
  for(const b of gd.boards){const K=G.board,alongX=Math.abs(b.tx)>.5;/* the plank only (0.3 m: not a landing floor), 1.1 m clear of the inner parapet's rail (no pocket) */
   out.push({x:b.x,z:b.z,w:alongX?K.w:K.rail,d:alongX?K.rail:K.w,id:'roof-board',floor,top:B+top+K.v1});}
  return out;}
-export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{far:boolean;c:string;pos:number[]}>(),top=P.baseY+P.outer.top,Dz=S2_ROOF_DRESS,G=Dz.garden,INK='#244d49',BASE='#a2977f',BRAND='#5fbf4e'/* the roundel's frame: brand green (a cream ring vanished on the pale deck) */;
+export function s2RooftopParts():Part[]{return s2Drain(s2RooftopParts__steps());}
+/** w2b: the same build as a generator (yields between its numbered blocks): identical output. */
+export function* s2RooftopParts__steps():Generator<void,Part[],unknown>{const P=s2Params(),acc=new Map<string,{far:boolean;c:string;pos:number[]}>(),top=P.baseY+P.outer.top,Dz=S2_ROOF_DRESS,G=Dz.garden,INK='#244d49',BASE='#a2977f',BRAND='#5fbf4e'/* the roundel's frame: brand green (a cream ring vanished on the pale deck) */;
  type V={x:number;y:number;z:number};type N3=[number,number,number];
  const face=(c:string,q:V[],want:N3,far=false)=>{const e1=[q[1].x-q[0].x,q[1].y-q[0].y,q[1].z-q[0].z],e2=[q[2].x-q[0].x,q[2].y-q[0].y,q[2].z-q[0].z];
   const nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];if(Math.hypot(nn[0],nn[1],nn[2])<1e-9)return;const fl=nn[0]*want[0]+nn[1]*want[1]+nn[2]*want[2]<0;
@@ -312,19 +322,19 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
   const k=c+(far?'|f':'');let e=acc.get(k);if(!e){e={far,c,pos:[]};acc.set(k,e);}for(const i of ord)e.pos.push(q[i].x,q[i].y,q[i].z);};
  const quad=face;
  const tri=(c:string,a:V,b:V,d:V)=>{const e1=[b.x-a.x,b.z-a.z],e2=[d.x-a.x,d.z-a.z],up=e1[1]*e2[0]-e1[0]*e2[1]>=0;let e=acc.get(c);if(!e){e={far:false,c,pos:[]};acc.set(c,e);}for(const v of up?[a,b,d]:[a,d,b])e.pos.push(v.x,v.y,v.z);};
- const UP:N3=[0,1,0],rnd=s2RoofRoundels(),RD=Dz.roundel,gd=s2RoofGarden();
+ const UP:N3=[0,1,0],rnd=s2RoofRoundels(),RD=Dz.roundel;yield;const gd=yield* s2RoofGarden__steps();yield;
  const R=P.stands.rim,deckIn=R.off+R.depth/2;/* a bench's centre -> the inner parapet's back face */
  // 1. JOINTS (near only: a 15 cm line shimmers from the air). ROUND3 R1 (owner: "the lines of the roof don't line up"): one bay rule all
  //    round the rim path (s2RoofJoints: a joint on every straight <-> corner mitre, equal ~10 m bays on each straight and each corner);
  //    every joint runs from the inner parapet to the route's outer edge (the lawns' edge), square to its edge (the mitre line at a join)
- {const J=Dz.joint,y=top+J.y,Ln=s2RoofLines();for(const j of s2RoofJoints()){const p=rimAt(Ln.I0,j.e,j.s),q=rimAt(Ln.A,j.e,j.s),l=Math.hypot(q.x-p.x,q.z-p.z)||1,ox=-(q.z-p.z)/l*J.w/2,oz=(q.x-p.x)/l*J.w/2;
+ yield;{const J=Dz.joint,y=top+J.y,Ln=s2RoofLines();for(const j of s2RoofJoints()){const p=rimAt(Ln.I0,j.e,j.s),q=rimAt(Ln.A,j.e,j.s),l=Math.hypot(q.x-p.x,q.z-p.z)||1,ox=-(q.z-p.z)/l*J.w/2,oz=(q.x-p.x)/l*J.w/2;
    quad(BASE,[{x:p.x-ox,y,z:p.z-oz},{x:p.x+ox,y,z:p.z+oz},{x:q.x+ox,y,z:q.z+oz},{x:q.x-ox,y,z:q.z-oz}],UP,true);}}
  // 2. ROUNDELS: an ink disc (fan) and a brand-green ring, flat (the MLS GO mark lies on the disc: the label mesh)
- for(const r of rnd){const y=top+RD.y,n=RD.segs,at=(k:number,rr:number):V=>({x:r.x+Math.cos(k/n*2*Math.PI)*rr,y,z:r.z+Math.sin(k/n*2*Math.PI)*rr}),c:V={x:r.x,y,z:r.z};
+ yield;for(const r of rnd){const y=top+RD.y,n=RD.segs,at=(k:number,rr:number):V=>({x:r.x+Math.cos(k/n*2*Math.PI)*rr,y,z:r.z+Math.sin(k/n*2*Math.PI)*rr}),c:V={x:r.x,y,z:r.z};
   for(let k=0;k<n;k++){tri(ROOF_ROUNDEL,c,at(k,RD.r),at(k+1,RD.r));{const r0=at(k,RD.r),r1=at(k+1,RD.r),r2=at(k+1,RD.r+RD.ring),r3=at(k,RD.r+RD.ring);for(const v of [r0,r1,r2,r3])v.y+=.015;quad(BRAND,[r0,r1,r2,r3],UP);}/* 15 mm over the disc (the coplanar sweep: they share an edge) */}}
  // 3. LAWNS (flush, 2 triangles a piece: A .. B on the rim path) + HEDGE ROWS behind them (B .. C: top, the pitch-side face, two ends):
  //    one lawn runs on round a corner from its straight over the shared mitre vertices (no gap, no step)
- {const H=G.hedge,y=top+G.y,Ln=s2RoofLines(),at=(L:{x:number;z:number}[],e:number,s:Prm,h:number):V=>{const p=rimAt(L,e,s);return {x:p.x,y:h,z:p.z};};
+ yield;{const H=G.hedge,y=top+G.y,Ln=s2RoofLines(),at=(L:{x:number;z:number}[],e:number,s:Prm,h:number):V=>{const p=rimAt(L,e,s);return {x:p.x,y:h,z:p.z};};
   for(const l of gd.lawns){for(const p of l.pieces){const a0=at(Ln.A,p.e,p.s0,y),a1=at(Ln.A,p.e,p.s1,y),b0=at(Ln.B,p.e,p.s0,y),b1=at(Ln.B,p.e,p.s1,y);
     /* ROUND4-Q2 (owner: the lawn "needs texture"): no grass texture can join this vertex-colour paint batch (+0 textures / materials / programs),
        so the honest fake: a mown band in the fresher hedge green on the walk side and a darker olive edge band (65 / 35 %) along the hedge,
@@ -351,12 +361,12 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
    for(const [e,s,sg] of [[f.e,f.s0,-1],[k.e,k.s1,1]] as [number,Prm,number][]){const b=at(Ln.B,e,s,top),c=at(Ln.C,e,s,top),A0=rimAt(Ln.B,e,'v0'),A1=rimAt(Ln.B,e,'v1');
     quad(ROOF_HEDGE,[b,c,{...c,y:top+H.h},{...b,y:top+H.h}],[(A1.x-A0.x)*sg,0,(A1.z-A0.z)*sg]);}}}
  // 4. TREES: a tapered 4-sided trunk (wood dark) under two stacked 4-sided cones (the lawn's green below, the lighter hedge green above: no new colour, stadium2-polish's 8-stray cap): 12 triangles
- {const T=G.tree,cone=(c:string,x:number,z:number,y0:number,y1:number,r:number,rot:number)=>{for(let k=0;k<4;k++){const a0=rot+k*Math.PI/2,a1=a0+Math.PI/2,m=(a0+a1)/2;
+ yield;{const T=G.tree,cone=(c:string,x:number,z:number,y0:number,y1:number,r:number,rot:number)=>{for(let k=0;k<4;k++){const a0=rot+k*Math.PI/2,a1=a0+Math.PI/2,m=(a0+a1)/2;
    face(c,[{x:x+Math.cos(a0)*r,y:y0,z:z+Math.sin(a0)*r},{x:x+Math.cos(a1)*r,y:y0,z:z+Math.sin(a1)*r},{x,y:y1,z}],[Math.cos(m),.5,Math.sin(m)]);}};
   for(const t of gd.trees){const k=t.s??1;cone(S2C.woodDark,t.x,t.z,top,top+(T.trunk+.5)*k,T.trunkR*k,Math.PI/4);/* the trunk's tip hides in the lower cone */
    const c2y=top+(T.top-T.c2.h)*k;cone(ROOF_LAWN,t.x,t.z,top+T.trunk*k,top+(T.trunk+T.c1.h)*k,T.c1.r*k,0);cone(ROOF_HEDGE,t.x,t.z,c2y,top+T.top*k,T.c2.r*k,Math.PI/4);}}
  // 5. WATCH TERRACES: timber decks under the bench groups, parasols behind the side groups (canopy + a thin 3-sided pole)
- {const D=G.deck,y=top+D.y;for(const k of gd.decks){const W=(dn:number,dt:number):V=>({x:k.x+k.nx*dn+k.tx*dt,y,z:k.z+k.nz*dn+k.tz*dt});
+ yield;{const D=G.deck,y=top+D.y;for(const k of gd.decks){const W=(dn:number,dt:number):V=>({x:k.x+k.nx*dn+k.tx*dt,y,z:k.z+k.nz*dn+k.tz*dt});
    quad(S2C.wood,[W(deckIn,-k.w/2),W(deckIn,k.w/2),W(deckIn-D.dep,k.w/2),W(deckIn-D.dep,-k.w/2)],UP);}
   const K=G.parasol;for(const p of gd.parasols){const k=gd.decks.find(d=>d.id===p.id)!,rot=Math.atan2(k.nz,k.nx);
    for(let i=0;i<4;i++){const a0=rot+i*Math.PI/2,a1=a0+Math.PI/2,m=(a0+a1)/2;face(p.c,[{x:p.x+Math.cos(a0)*K.r,y:top+K.y0,z:p.z+Math.sin(a0)*K.r},{x:p.x+Math.cos(a1)*K.r,y:top+K.y0,z:p.z+Math.sin(a1)*K.r},{x:p.x,y:top+K.y1,z:p.z}],[Math.cos(m),.6,Math.sin(m)]);}
@@ -364,7 +374,7 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
  // 6. TACTICS BOARDS (football purpose: "watch the shape of the team" from above): a little pitch on an ink board facing the walk (away
  //    from the pitch: a walker reads it with the real pitch behind it), stripes, a white border, the halfway line, one penalty box, one team's
  //    shape in yellow (a back four / a midfield triangle), two opponents in blue, a cream arrow (the move). Vertex colour only, no text.
- {const K=G.board;for(const b of gd.boards){const nx=-b.nx,nz=-b.nz,hw=K.w/2,P0=(u:number,v:number,o:number):V=>({x:b.x+b.tx*u+nx*o,y:top+v,z:b.z+b.tz*u+nz*o}),FW:N3=[nx,0,nz],BK:N3=[-nx,0,-nz];
+ yield;{const K=G.board;for(const b of gd.boards){const nx=-b.nx,nz=-b.nz,hw=K.w/2,P0=(u:number,v:number,o:number):V=>({x:b.x+b.tx*u+nx*o,y:top+v,z:b.z+b.tz*u+nz*o}),FW:N3=[nx,0,nz],BK:N3=[-nx,0,-nz];
    const rect=(c:string,u0:number,u1:number,v0:number,v1:number,o:number,w:N3=FW,far=true)=>face(c,[P0(u0,v0,o),P0(u1,v0,o),P0(u1,v1,o),P0(u0,v1,o)],w,far);
    const v0=K.v0,v1=K.v1,vm=(v0+v1)/2,L=(u:number)=>-hw+.07+(u+1)/2*(K.w-.14),Vv=(v:number)=>vm+v*((v1-v0)/2-.07);/* pitch coords: u, v in [-1, 1] */
    rect(S2C.ink,-hw,hw,v0,v1,0,FW,false);rect(S2C.ink,-hw,hw,v0,v1,0,BK,false);/* the board, both faces */
@@ -379,7 +389,7 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
    /* the arrow: the move the shape makes (the line steps up / the triangle's tip goes forward) */
    const [au0,au1,av]=b.shape==='back4'?[-.4,-.05,0]:[.2,.55,0];rect(S2C.cream,L(au0),L(au1),Vv(av)-.012,Vv(av)+.012,.105);
    face(S2C.cream,[P0(L(au1),Vv(av)-.05,.105),P0(L(au1)+.08,Vv(av),.105),P0(L(au1),Vv(av)+.05,.105)],FW,true);}}
- const out:Part[]=[];for(const v of acc.values()){if(v.c===ROOF_LAWN_KEY){roofLawnPos=v.pos;continue;}/* ROUND4-Q7: the lawn is its own mesh */out.push({kind:'mesh',group:'outer',far:v.far,c:v.c,pos:v.pos,id:'rooftop'});}return out;}
+ yield;const out:Part[]=[];for(const v of acc.values()){if(v.c===ROOF_LAWN_KEY){roofLawnPos=v.pos;continue;}/* ROUND4-Q7: the lawn is its own mesh */out.push({kind:'mesh',group:'outer',far:v.far,c:v.c,pos:v.pos,id:'rooftop'});}return out;}
 /** week-W3: the rooftop's planted strip along the hedges (m deep, lift over the lawn, the two flower colours: existing palette roles) */
 export const ROOF_BED={w:.55,y:.02,c:S2C.purple} as const;
 /** ROUND3 R1: the rooftop dress's triangles (budget pin: <= 884, the bowl <= 24,000). */
