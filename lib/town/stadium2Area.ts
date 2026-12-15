@@ -68,7 +68,7 @@ const rsHook=():ReturnType<RsHook>=>{try{return (globalThis as unknown as {__fiS
 export async function resumeSetCached(p:{x:number;z:number},rs=rsHook()):Promise<boolean|null>{const u=rs?.[0](p),h=rs?.[1];if(!u||!u.length||!h)return null;
  for(const x of u)if(!await h(x).catch(()=>false))return false;return true;}
 let arrivalOk=false,checking=false,lastCheck={x:NaN,z:NaN,t:-1e9};const verified:{x:number;z:number}[]=[];
-/** Tests only. */export function _resetResume(){arrivalOk=false;checking=false;lastCheck={x:NaN,z:NaN,t:-1e9};verified.length=0;resumeDone=false;}
+/** Tests only. */export function _resetResume(arrival=false){arrivalOk=arrival;checking=false;lastCheck={x:NaN,z:NaN,t:-1e9};verified.length=0;resumeDone=false;}
 const idle=(f:()=>void)=>{const w=globalThis as unknown as {requestIdleCallback?:(f:()=>void,o:{timeout:number})=>void};if(w.requestIdleCallback)w.requestIdleCallback(f,{timeout:2000});else setTimeout(f,50);};
 /** The saver's guard step (mount.ts s2SpotGuard), synchronous: `g` = the guarded safe spot, `arr` = S2_ARRIVAL. */
 export function s2ResumeGuard<P extends {x:number;z:number;yaw:number}>(g:P,arr:{x:number;z:number;yaw:number},now=Date.now()):P{
