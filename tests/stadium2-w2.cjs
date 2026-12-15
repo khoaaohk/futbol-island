@@ -109,10 +109,6 @@ ok('O5 keeper: 3 simulated visits square -> seat -> square: makes / drops balanc
 ok('O5 source pins: concourse + store fronts go through the keeper / the distance rule; the bowl itself is never let go',()=>{
  const m=read('lib/town/stadium2/mount.ts');assert.match(m,/if\(S2_RELEASE\)ccKeep\(s2WallDist\(px,pz\)\)/);assert.match(m,/else if\(s&&d>S2_RELEASE_M\)\{s\.dispose\(\);s=null;/);
  assert.match(m,/if\(!S2_RELEASE\)void import\('\.\/storeFronts'\)\.then\(sfMount\)/);assert.doesNotMatch(m,/real\.dispose\(\);real=null/);});
-ok('night-A: the first idle slice waits for the player to stand still (or 240 m from the wall); later slices never wait; near = at once',()=>{
- const m=read('lib/town/stadium2/mount.ts');assert.match(m,/export const S2_DEFER_STILL=true;/);assert.match(m,/export const S2_DEFER_STILL_MS=500;/);assert.match(m,/export const S2_DEFER_FORCE_M=240;/);
- assert.match(m,/const go=!S2_DEFER_STILL\|\|st\(\)\.slices>0\|\|t-stillT>=S2_DEFER_STILL_MS\|\|Math\.min\(s2WallDist\(px,pz\),s2WallDist\(cx,cz\)\)<S2_DEFER_FORCE_M;/);
- assert.match(m,/<S2_MOUNT_NOW_M\)finish\('near'\)/);assert.ok(240>150+60,'force distance leaves >= 60 m for the ~0.6 s of slices before the near mount');});
 
 (async()=>{for(const [n,f] of tests){try{await f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e).toString().split('\n').slice(0,3).join('\n  '));}}
  console.log(failed?failed+' failed':'all ok');process.exit(failed?1:0);})();

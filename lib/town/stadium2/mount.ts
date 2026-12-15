@@ -503,11 +503,6 @@ export const S2_DEFER=true;
 export const S2_DEFER_FAR_M=200;
 export const S2_MOUNT_NOW_M=150;
 export const S2_DEFER_WAIT_MS=1200;
-/** night-A: the idle build starts only when the player has stood still this long (ms) or is within S2_DEFER_FORCE_M m of the wall
- *  (a walk / flight towards the bowl: the ~0.6 s of slices end long before S2_MOUNT_NOW_M). `S2_DEFER_STILL=false` = W2's timer only. */
-export const S2_DEFER_STILL=true;
-export const S2_DEFER_STILL_MS=500;
-export const S2_DEFER_FORCE_M=240;
 export const S2_SLICE_MS=8;
 /** week-W2 O1b: on the pre-built path the island's obstacles are the bake's (prebuiltData applyWorldData 'final' rewrites the WHOLE list,
  *  and the switch-on bake pushed the bowl's 419 colliders + the two store boxes: checked against comics2-d4d21eebce gameplay.json, 0
@@ -577,7 +572,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   real=m;m.onView(v=>{for(const f of fns)f(v);});f1Restore?.();/* the west region's show / hide state applied to the new meshes at once */
   beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices:''));};
  const deferred=s2DeferWanted(startPointNow(),typeof location!=='undefined'?location.search:'',typeof window!=='undefined'&&typeof setTimeout==='function');
- const run=s2Slicer(heavy()),st=run.stats;let first=-1,queued=false,stillT=-1,lpx=0,lpz=0;
+ const run=s2Slicer(heavy()),st=run.stats;let first=-1,queued=false;
  const finish=(w:string)=>{if(run.done)return;why=w;run.finish();};
  /* O5: the concourse (its sign atlas + meshes) let go far away and made again on the way back (a task after the frame); its warm re-armed */
  const ccK=s2Keeper(()=>!!cc,()=>{if(!real)return;cc=mountConcourse({town,paint,labels:real.labels,withBand});let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;},
@@ -591,12 +586,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   dispose(){finish('dispose');real?.dispose();}};
  const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);
   if(!real){if(Math.min(s2WallDist(px,pz),s2WallDist(cx,cz))<S2_MOUNT_NOW_M)finish('near');/* in this frame, before it is drawn */
-   else{const t=performance.now();if(first<0)first=t;
-    /* night-A: the first idle slice (s2Parts) is one indivisible ~315 ms task on the iPhone profile: start it only while the player stands
-       still (S2_DEFER_STILL_MS), or once within S2_DEFER_FORCE_M of the wall; the later slices (<= 8 ms) go on whatever the player does */
-    if(Math.abs(px-lpx)+Math.abs(pz-lpz)>.01||stillT<0)stillT=t;lpx=px;lpz=pz;
-    const go=!S2_DEFER_STILL||st().slices>0||t-stillT>=S2_DEFER_STILL_MS||Math.min(s2WallDist(px,pz),s2WallDist(cx,cz))<S2_DEFER_FORCE_M;
-    if(!queued&&go&&t-first>=S2_DEFER_WAIT_MS){queued=true;setTimeout(()=>{queued=false;run.slice();},0);}}}
+   else{const t=performance.now();if(first<0)first=t;if(!queued&&t-first>=S2_DEFER_WAIT_MS){queued=true;setTimeout(()=>{queued=false;run.slice();},0);}}}
   if(real){real.update(px,py,pz,cx,cy,cz);if(S2_RELEASE)ccKeep(s2WallDist(px,pz));cc?.update(cx,cy,cz);nightStep();}s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=h.view;town.userData.stadium2=h;{const k=s2Hooks(h);setStadium2Mounted(k);setStadiumPrepare(v=>k.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
  /* stadium-shuttle2 (Dec 12 2026): the Stadium Shuttle's tram, crossing and riding: its own lazy chunk, hooked onto the S2RT slots just installed */
