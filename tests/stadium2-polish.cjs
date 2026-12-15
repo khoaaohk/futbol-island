@@ -85,16 +85,23 @@ ok('sign-centre: the four name boards are centred on their side and symmetric on
   assert.ok(Math.abs((lo-pL)-(pR-hi))<=.02,`${b.id}: ends ${(lo-pL).toFixed(2)} / ${(pR-hi).toFixed(2)} m off their piers`);
   assert.ok(Math.abs(pL+pR-2*a)<=.02,`${b.id}: the piers round the board (${pL}, ${pR}) are not mirrored on its centre`);
   const inner=piers.filter(x=>x>lo&&x<hi);assert.ok(inner.every(x=>inner.some(y=>Math.abs(x+y-2*a)<=.02)),b.id+': the piers behind the board are not mirrored');}});
-ok('sign-centre: the MLS GO lock-up has equal ink margins left / right and top / bottom (drawGateSign, 1040 px canvas)',()=>{
+// fix-3 (brand-fi merged): the lock-up painters moved to the lazy fiMark.ts (dripfc.ts drawGateSign hands the board to brandArt's painter):
+// 'mlsgo' = mgGateSign (the Dec 11 lock-up, pinned below as before), 'fi' = fiGateSign (pinned after it).
+ok('sign-centre: the MLS GO lock-up has equal ink margins left / right and top / bottom (fiMark mgGateSign, the \'mlsgo\' side of the brand switch, 1040 px canvas)',()=>{
  // Chrome's metrics for 'italic 900 73.3px system-ui' (sign-centre measure.cjs, Dec 14): advance 300.73, ink 1.34 .. 299.22, ascent 56.39, descent 0.96
  const F=m('lib/stadium/dripfc.ts'),W=1040,H=176,band={width:1284,height:176},calls=[];let font='';
  const ctx={set font(v){font=v;},get font(){return font;},fillStyle:'',textAlign:'',textBaseline:'',fillRect(){},drawImage(...a){calls.push(['img',...a]);},fillText(t,x,y){calls.push(['text',t,x,y]);},
   measureText(t){const fs=+/(\d+(\.\d+)?)px/.exec(font)[1],k=fs/73.3333;return t==='Stadium'?{width:300.73*k,inkL:1.34*k,inkR:299.22*k,asc:56.39*k,desc:.96*k}:{width:fs*3};}};
- F.drawGateSign(ctx,W,H,band,'#000');const img=calls.find(c=>c[0]==='img'),txt=calls.find(c=>c[0]==='text'&&c[1]==='Stadium'),tm=ctx.measureText('Stadium');
+ const FM=m('lib/stadium/fiMark.ts');ctx.fillRect(0,0,W,H);FM.mgGateSign(ctx,W,H,band,'#000');const img=calls.find(c=>c[0]==='img'),txt=calls.find(c=>c[0]==='text'&&c[1]==='Stadium'),tm=ctx.measureText('Stadium');
  const PAD=1/* the band cell's alpha: ink 1 .. 319 of 321 x 1 .. 174 of 176 (sign-centre alpha.cjs) */,[,,,,,,ix,iy,iw,ih]=img,sx=iw/F.MLS_GO_BAND.cellW,sy=ih/F.MLS_GO_BAND.cellH;
  const left=ix+PAD*sx,right=W-(txt[2]+tm.inkR),top=Math.min(iy+PAD*sy,txt[3]-tm.asc),bottom=H-Math.max(iy+ih-PAD*sy,txt[3]+tm.desc);
  console.log(`     lock-up margins L ${left.toFixed(2)} R ${right.toFixed(2)} T ${top.toFixed(2)} B ${bottom.toFixed(2)} px`);
  assert.ok(Math.abs(left-right)<=1,'left / right '+left+' / '+right);assert.ok(Math.abs(top-bottom)<=1.5,'top / bottom '+top+' / '+bottom);});
+ok('sign-centre: the Futbol Island lock-up (fi, the default) is centred left / right (fiMark fiGateSign, 1040 px canvas)',()=>{
+ const FM=m('lib/stadium/fiMark.ts'),W=1040,H=176;let font='',x1=-1,x0=1e9;const adv=t=>{const fs=+/(\d+(\.\d+)?)px/.exec(font)[1];return t.length*fs*.55;};
+ const ctx={set font(v){font=v;},get font(){return font;},fillStyle:'',strokeStyle:'',lineWidth:0,lineJoin:'',textAlign:'',textBaseline:'',strokeText(){},
+  fillText(t,x){x0=Math.min(x0,x);x1=Math.max(x1,x+adv(t));},measureText:t=>({width:adv(t)})};
+ FM.fiGateSign(ctx,W,H,'#fff');console.log(`     fi lock-up margins L ${x0.toFixed(2)} R ${(W-x1).toFixed(2)} px`);assert.ok(Math.abs(x0-(W-x1))<=1,'left / right '+x0+' / '+(W-x1));});
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')).cost;for(const [id,[d,t]] of Object.entries(BUDGET))ok(`budget ${id}: draws <= ${d}, triangles <= ${t}`,()=>{const c=r[id];assert.ok(c,'no row');
   assert.ok(c.draws<=d+2,'draws '+c.draws);assert.ok(c.tris<=t*1.02,'tris '+c.tris);/* +2 draws / +2 %: the run-to-run noise of a live match */});}
 console.log(failed?`\n${failed} FAILED`:'\nstadium2-polish: all ok');process.exit(failed?1:0);
