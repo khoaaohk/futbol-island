@@ -570,7 +570,32 @@ const lin=(c:number)=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),TONE=[1,3,5
 type RGB={r:number;g:number;b:number};
 /** round3-R4: the installed view's state (mount.ts's corridor hide list reads it: kind, key, dir, weight); null before the install */
 let LIVE:InteriorState|null=null;export const s2ViewState=()=>LIVE;
-export function installInteriorView(){const v=createInteriorView();LIVE=v.state;const cam0={x:0,y:0,z:0};let fov0=0,far0=0,near0=1;
+/** x6-majors (NIGHT-F M2, Dec 15 2026: 12 m out of Gate B the walker sat under the dash button, out of Gate C only his shadow showed, at the
+ *  Main Entrance he was top-left, for ~1 s after the stop): Town's follow camera EASES its position from camera.position (rate FOLLOW_RATE,
+ *  Town.tsx `camera.position.lerp(camTarget, 1 - exp(-dt * 4))` on foot) with a FIXED heading. While this view held the camera it wrote that
+ *  position every frame, so Town's follow pose was dragged to the passage camera (low, 7 m behind the walker): the blend's follow end was a
+ *  polluted pose and, at weight 0, the follow camera still had ~1 s of easing up from it with its fixed heading = the walker off-centre.
+ *  Now this view keeps Town's OWN follow pose (`fp`: Town's step undone from what this view wrote last frame: fp' = cam0 + (fp - wrote) x
+ *  exp(-dt x FOLLOW_RATE), exact for the walk ease), blends against it, and on the hand-back frame puts the camera there: from then on the
+ *  follow camera continues exactly as if this view had never written (the walker centred, its usual small ease). Rides ease faster on phones
+ *  (rate 20 + a 1.2 m bound): there fp errs short and is re-synced the frame the view lets go. No allocation; three numbers a frame. */
+export const FOLLOW_RATE=4;
+/** x6 M2 (the stop 12 m out of Gate B / C lands in the 0.6 s hand-over: the camera half-way between the passage camera (low, behind) and
+ *  the follow camera (23 m up, the other side) looked at the blend of two look POINTS 20-40 m apart: the walker left the frame for up to
+ *  ~0.5 s, model: off-screen at the stop). During any blend the look point is pulled toward the walker's chest just enough to keep it in
+ *  this NDC box (x left..right, y bottom..top): clear of the phone's thumb stick, four buttons and mini-map (W6: the map's left edge is
+ *  ndc x +0.25, its top y -0.29 on 390 x 844; the passage views hold the walker at ndc y -0.33, so the floor sits just under it: no jump
+ *  when a blend starts). Pure; a few multiplies, only while 0 < weight < 1. */
+export const BLEND_FRAME={x0:-.4,x1:.24,y0:-.34,y1:.4} as const;
+export function keepInFrame(c:{x:number;y:number;z:number},look:{x:number;y:number;z:number},wx:number,wy:number,wz:number,vfovDeg:number,aspect:number,B=BLEND_FRAME){
+ const ldx=look.x-c.x,ldy=look.y-c.y,ldz=look.z-c.z,dl=Math.hypot(ldx,ldy,ldz),dx=wx-c.x,dy=wy-c.y,dz=wz-c.z,dw=Math.hypot(dx,dy,dz);if(dl<1e-6||dw<1e-6)return look;
+ const tv=Math.tan(vfovDeg/2/57.29578),th=tv*aspect,Wx=c.x+dx/dw*dl,Wy=c.y+dy/dw*dl,Wz=c.z+dz/dw*dl;
+ const ok=(s:number)=>{let fx=ldx+(Wx-c.x-ldx)*s,fy=ldy+(Wy-c.y-ldy)*s,fz=ldz+(Wz-c.z-ldz)*s;const fl=Math.hypot(fx,fy,fz);fx/=fl;fy/=fl;fz/=fl;
+  let rx=-fz,rz=fx;const rl=Math.hypot(rx,rz);if(rl<1e-6)return false;rx/=rl;rz/=rl;const ux=-rz*fy,uy=rz*fx-rx*fz,uz=rx*fy,zf=dx*fx+dy*fy+dz*fz;if(zf<=.05)return false;
+  const x=(dx*rx+dz*rz)/zf/th,y=(dx*ux+dy*uy+dz*uz)/zf/tv;return x>=B.x0&&x<=B.x1&&y>=B.y0&&y<=B.y1;};
+ if(ok(0))return look;let lo=0,hi=1;for(let i=0;i<10;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m;}
+ look.x+=(Wx-look.x)*hi;look.y+=(Wy-look.y)*hi;look.z+=(Wz-look.z)*hi;return look;}
+export function installInteriorView(){const v=createInteriorView();LIVE=v.state;const cam0={x:0,y:0,z:0},fp={x:0,y:0,z:0},wrote={x:0,y:0,z:0},bl={x:0,y:0,z:0};let fpOn=false,fov0=0,far0=0,near0=1;
  let scene:{background?:unknown}|null=null,ov=0,lensWas=false;const sky={r:0,g:0,b:0},set={r:-1,g:-1,b:-1};
  /** the corridor shade over the shared background Color (k 0..1): the sky's own value is kept whenever anything else wrote it */
  const tone=(bg:RGB|null,k:number)=>{if(!bg)return;if(bg.r!==set.r||bg.g!==set.g||bg.b!==set.b){sky.r=bg.r;sky.g=bg.g;sky.b=bg.b;}
@@ -581,7 +606,10 @@ export function installInteriorView(){const v=createInteriorView();LIVE=v.state;
   /** Town's ONE call (first-load bytes: objects, not their fields): the walker's eased spot, its floor, its rig (facing), and what keeps
    *  the follow camera in charge: flying, a stadium seat, a coach lesson, a live match, an emote's camera. */
   apply(camera:T.PerspectiveCamera,dt:number,at:{x:number;z:number},floor:number,root:{rotation:{y:number}},flying:boolean,sit:{seated:boolean;phase?:string},lesson:{current:unknown},live:{joined:boolean},emote:{active:boolean},reduced:boolean){
-   const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
+   const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;
+   if(fpOn&&Math.hypot(p.x-wrote.x,p.y-wrote.y,p.z-wrote.z)>8)fpOn=false;/* Town placed the camera itself (a teleport / respawn): in sync again */
+   if(fpOn){const r=reduced?0:Math.exp(-Math.max(0,dt)*FOLLOW_RATE);fp.x=p.x+(fp.x-wrote.x)*r;fp.y=p.y+(fp.y-wrote.y)*r;fp.z=p.z+(fp.z-wrote.z)*r;}else{fp.x=p.x;fp.y=p.y;fp.z=p.z;}
+   cam0.x=fp.x;cam0.y=fp.y;cam0.z=fp.z;/* x6 M2: Town's own follow pose (above) */
    const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
    {if(!scene){let o=root as unknown as {parent?:unknown;isScene?:boolean};while(o&&!o.isScene&&o.parent)o=o.parent as typeof o;if(o&&o.isScene)scene=o as {background?:unknown};}
     const want=s.w>.5&&!busy&&s.kind===VIEW.RING&&!corridorOpen(s.key)?1:0;/* round3-R4 (owner, mid concourse night: black void + white halos over the far stand): the corridor shade ONLY in the enclosed ground ring; the mid concourse and the passages / tunnels see the bowl or the plaza: real sky / haze */ov=reduced?want:want>ov?Math.min(1,ov+dt/CORR_EASE):Math.max(0,ov-dt/CORR_EASE);
@@ -594,16 +622,18 @@ export function installInteriorView(){const v=createInteriorView();LIVE=v.state;
       THAT back when the view let go (take-off): the island camera stayed at fov 72 for good (40 is the island's). */
    const lensNow=busy||!!sit.phase&&sit.phase!=='standing',lens=lensNow||lensWas;lensWas=lensNow;
    if(fov0&&(s.w<=0||lens)){camera.fov=fov0;camera.far=far0;camera.near=near0;fov0=far0=0;camera.updateProjectionMatrix();}
-   if(s.w<=0)return;
+   if(s.w<=0){if(fpOn){p.set(fp.x,fp.y,fp.z);fpOn=false;}/* x6 M2: hand back at the follow camera's own pose */return;}
    if(!fov0&&!lens){fov0=camera.fov;far0=camera.far;near0=camera.near;}
    const k=ease(s.w);
    // the follow camera's look point at the same distance as ours (its heading, from its quaternion): the blend of the two looks
    const q=camera.quaternion,dx=-2*(q.x*q.z+q.w*q.y),dy=-2*(q.y*q.z-q.w*q.x),dz=-(1-2*(q.x*q.x+q.y*q.y)),dist=Math.hypot(s.look.x-s.cam.x,s.look.y-s.cam.y,s.look.z-s.cam.z);
-   const lx=p.x+dx*dist,ly=p.y+dy*dist,lz=p.z+dz*dist;
-   p.set(p.x+(s.cam.x-p.x)*k,p.y+(s.cam.y-p.y)*k,p.z+(s.cam.z-p.z)*k);
-   camera.lookAt(lx+(s.look.x-lx)*k,ly+(s.look.y-ly)*k,lz+(s.look.z-lz)*k);
+   const lx=fp.x+dx*dist,ly=fp.y+dy*dist,lz=fp.z+dz*dist;
+   p.set(fp.x+(s.cam.x-fp.x)*k,fp.y+(s.cam.y-fp.y)*k,fp.z+(s.cam.z-fp.z)*k);wrote.x=p.x;wrote.y=p.y;wrote.z=p.z;fpOn=true;
+   bl.x=lx+(s.look.x-lx)*k;bl.y=ly+(s.look.y-ly)*k;bl.z=lz+(s.look.z-lz)*k;
+   const f=lens?camera.fov:fov0+(s.fov-fov0)*k;if(k<1)keepInFrame(p,bl,px,floor+1,pz,f,camera.aspect);/* x6 M2: the walker stays in frame through a blend */
+   camera.lookAt(bl.x,bl.y,bl.z);
    if(lens)return;
-   const f=fov0+(s.fov-fov0)*k,fr=s.w>.5?Math.min(far0,s.far):far0;
+   const fr=s.w>.5?Math.min(far0,s.far):far0;
    /* stadium-fix13 (owner picture 10-phone: a sky strip at the top of the mid concourse behind the HUD): the island camera's 1 m near plane
       reached up through the 0.5 m slab over a corridor camera 0.45 m under the soffit (portrait lens: the near plane's top edge is ~0.6 m
       over the axis), so the band above the slab (sky, palms) showed through. Inside a corridor view the near plane is 0.25 m. */

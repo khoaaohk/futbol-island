@@ -20,6 +20,9 @@
   translate:var(--entry-x,0px) min(max(var(--entry-y,0px),var(--entry-floor,0px)),calc(100dvh - 28px - env(safe-area-inset-bottom,0px) - clamp(110px,calc(100vw - 242px),160px) - 12px))!important}
  /* the mini-map yields (the round radar sits at 63-95 % x, 44-80 % y: over the shelf, the plaza / pitch right of the player, and the
     Sit pill) while a stadium prompt, the Sit / Stand up pill or the stadium's match bar is showing; it fades back when they go */
+ /* x6-majors (NIGHT-F minor: the match bar's tag read "FUTBOL ISLAND STADIUM · EXHIBITI" at 375 px, 8 px monospace at 1 px tracking): the
+    stadium's tag tracks tighter on narrow phones (34 characters fit 375 px) and may wrap rather than be cut when it still does not fit */
+ :global(body):has(.go) :global(.town-app [data-field="stadium"][data-live-bar]>[data-bar-tag]){letter-spacing:.4px;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
  :global(body):has(.go):has(:is(:global([data-s2globe-go]),:global([data-s2store-go]),:global([data-stadium-sit]),:global([data-field="stadium"][data-live-bar])):not([hidden])) :global(.town-app:not(.in-lesson) .town-minimap){
   opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .2s ease-out,visibility 0s .2s}
 }
