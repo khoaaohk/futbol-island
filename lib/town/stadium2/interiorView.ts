@@ -170,11 +170,21 @@ const voms=deckSides().flatMap(s=>deckFrame(s).voms.map(v=>{const c=[s2World(s,v
     lead-in strip before its foot (LEAD_STAIR m along the parapet strip: the stair camera is in place before the first tread) */
  const ux=(al.x-o.x)*v.dir,uz=(al.z-o.z)*v.dir,f=s2World(s,v.d0,v.af),t=s2World(s,v.d0,v.ae),lf=s2World(s,v.d0,v.af-v.dir*LEAD_STAIR),lc=[lf,s2World(s,v.d1,v.af)];
  return {x0:Math.min(c[0].x,c[1].x),x1:Math.max(c[0].x,c[1].x),z0:Math.min(c[0].z,c[1].z),z1:Math.max(c[0].z,c[1].z),u1:v.d1-s.inner,ux,uz,mx:m.x,mz:m.z,fx:f.x,fz:f.z,len:Math.hypot(t.x-f.x,t.z-f.z),lr:(v.d0+v.d1)/2-deckFrame(s).aisleBack-.6/* round3-R4: the landing's room toward the pitch (m from the centre line) */,
-  lx0:Math.min(lc[0].x,lc[1].x),lx1:Math.max(lc[0].x,lc[1].x),lz0:Math.min(lc[0].z,lc[1].z),lz1:Math.max(lc[0].z,lc[1].z)};}));
+  lx0:Math.min(lc[0].x,lc[1].x),lx1:Math.max(lc[0].x,lc[1].x),lz0:Math.min(lc[0].z,lc[1].z),lz1:Math.max(lc[0].z,lc[1].z),hw:(v.d1-v.d0)/2/* x2: half its width */};}));
 const vomAt=(x:number,z:number)=>voms.find(v=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3);
-const inVom=(x:number,z:number)=>voms.some(v=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3);
+/** x2 (audit B6: walking along the east mid concourse beside the upper-deck stair's high end, (-230.5, -87.5): the walker stood inside
+ *  the vomitory's zone by its 0.2-0.3 m tolerance, so the STAIR camera took over and sat over the treads 6 m above them: the screen was
+ *  treads and a slab, only the foot ring showed): a vomitory's zone (and the 'not the mid concourse' cut-out) holds only where the walker's
+ *  floor (local h) is within VOM_LEVEL m of the stair's own surface there (the foot + lead-in at the concourse, the treads, the landing at
+ *  the aisle): beside its high part on the concourse floor the walker is on the mid concourse. */
+export const VOM_LEVEL=1.2;
+const vomSurf=(i:number,x:number,z:number)=>{const v=voms[i],al=(x-v.fx)*v.ux+(z-v.fz)*v.uz,run=P.decks.vom.treads*P.decks.vom.tread;return P.concourse.top+(AISLE_H-P.concourse.top)*Math.max(0,Math.min(1,al/run));};
+const inVom=(x:number,z:number,h=NaN)=>voms.some((v,i)=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3&&!(Math.abs(h-vomSurf(i,x,z))>VOM_LEVEL));
+/** ... and, on the concourse floor, only BETWEEN its side rails' lines (its lead-in strip included: walking along the concourse beside its foot, outside them, the
+ *  stair camera on its centre line saw the walker through the side cap / the upper rows) */
+const vomOn=(i:number,x:number,z:number,h:number)=>{if(Math.abs(h-vomSurf(i,x,z))>VOM_LEVEL)return false;const v=voms[i],lat=Math.abs((x-v.mx)*-v.uz+(z-v.mz)*v.ux);return h>P.concourse.top+VOM_LEVEL||lat<=v.hw-.1;};
 /** stadium-fix12: the mid concourse ring (local floor height h): the corridor camera's zone, and mount.ts's "the deck over it never drops" */
-export function onMid(x:number,z:number,h:number){if(h<HIGH||h>=MID_TOP||!inS2Bowl(x,z,0)||inVom(x,z))return false;const r=ringAt(x,z);return r.d>=LB-.2&&r.d<=r.oS+.6;}
+export function onMid(x:number,z:number,h:number){if(h<HIGH||h>=MID_TOP||!inS2Bowl(x,z,0)||inVom(x,z,h))return false;const r=ringAt(x,z);return r.d>=LB-.2&&r.d<=r.oS+.6;}
 /** stadium-fix12: mount.ts keeps the deck over the mid concourse drawn while the walker is on it, except within 3 m of a vomitory (there the
  *  stand camera eases down from over the deck: dropping it for that ~0.5 s keeps the walker in view; the corridor camera is under the
  *  soffit everywhere else, where the deck is the ceiling) */
@@ -221,7 +231,7 @@ export function classify(x:number,z:number,h:number):number{
  /* stadium-fix9 (owner F, Dec 11: "shouldn't be able to see through here"): the MID CONCOURSE is a covered space (the upper deck is its
     ceiling, 2.5 m over the floor): the CORRIDOR camera inside it, along the concourse, under the soffit (key RING*16+MID). The stand
     camera sat 10 m back / 9 m up = inside the outer block, which dropped out with the side: sky, trees and lamps through the shell. */
- {const vi=h>=HIGH&&h<AISLE_H+.3?vomZone(x,z):-1;if(vi>=0)return VIEW.STAIR*16+VOM0+vi;}/* stadium-open: a vomitory (+ its lead-in) = ONE stair camera */
+ {const vi=h>=HIGH&&h<AISLE_H+.3?vomZone(x,z):-1;if(vi>=0&&vomOn(vi,x,z,h))return VIEW.STAIR*16+VOM0+vi;}/* x2 (B6): on the stair's own level only *//* stadium-open: a vomitory (+ its lead-in) = ONE stair camera */
  if(onMid(x,z,h))return VIEW.RING*16+MID;
  if(radialAt(x,z,h))return VIEW.STAIR*16+RADIAL;/* stadium-open: a radial aisle / the rim stairs: ONE stair camera along the aisle *//* stadium-fix12 (owner F: the corners / north / south read open-air): the WHOLE mid ring (all four sides + the corner facets; the same 2.5 m headroom everywhere), not the east / west straights only *//* stadium-fix10: a vomitory's ramp + landing keep the stand camera (the corridor camera along the concourse sat inside its landing block) */
  if(h>=HIGH)return VIEW.STAND*16;
@@ -382,7 +392,9 @@ export function createInteriorView(){
     if(kind===VIEW.RING){const r=ringAt(cx,cz),lo=LB+.6,hi=r.oS-.6,want=Math.max(lo,Math.min(hi,r.d));if(want!==r.d){const n=outward(cx,cz);cx+=n.x*(want-r.d);cz+=n.z*(want-r.d);}
      if((key&15)===MID){cy=Math.min(cy,MID_CEIL);/* stadium-fix12: no end clamp (the ring runs on through the corners: the camera follows it round) */
       /* stadium-fix10: behind the walker along the concourse, never into a vomitory's ramp / landing: closer behind the walker (in line: it stays in frame) */
-      if(vomAt(cx,cz)&&!vomAt(px,pz)){const x0=cx,z0=cz;for(let t=.1;t<=1.001&&vomAt(cx,cz);t+=.1){cx=x0+(px-x0)*t;cz=z0+(pz-z0)*t;}}}}/* stadium-fix9: the mid concourse: between its end walls, under the upper deck's soffit */
+      /* x2 (B6): 'in a vomitory' for the walker = on its level (beside its high part on the concourse floor is not); the camera: its strict rect */
+      const vc=(x:number,z:number)=>voms.some(v=>x>v.x0-.05&&x<v.x1+.05&&z>v.z0-.05&&z<v.z1+.05);
+      if(vc(cx,cz)&&!inVom(px,pz,h)){const x0=cx,z0=cz;for(let t=.1;t<=1.001&&vc(cx,cz);t+=.1){cx=x0+(px-x0)*t;cz=z0+(pz-z0)*t;}}}}/* stadium-fix9: the mid concourse: between its end walls, under the upper deck's soffit */
     else if(kind===VIEW.STAND){const r=ringAt(cx,cz);if(r.d>r.oS-.6&&cy<P.baseY+P.outer.top+.5){const n=outward(cx,cz),dd=r.oS-.6-r.d;cx+=n.x*dd;cz+=n.z*dd;}
      /* week-W1 (audit F3, "a blank back wall from the top row"): a walker on the LOWER rows whose camera is back under the upper deck's
         overhang: the camera stays under its soffit (over the rows / the mid concourse floor, looking out at the pitch under the deck's

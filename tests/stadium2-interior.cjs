@@ -117,7 +117,7 @@ const rails=L.s2Decks().rails,rb=r=>({x:r.x,z:r.z,w:r.w,d:r.d,y0:r.floor-.2,y1:r
  *  0.5 s (between, the stick is HELD); the walker moves by the mapped input (Town's steer chain). Two screens: portrait phone, desktop. */
 function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/30,p={...start},vel={x:0,z:0},tun={x:0,z:0};travel.reset(p.x,p.z,B+h0);
  const ofs=aspect<1?[16,23,33]:[18,23,30];let knownHid=0,cam=null,look=null,prevD=null,maxJerk=0,stick=null,grip=0,face=0,prevOut=null,holdTurn=0,hidT=0,maxHid=0,maxJump=0,frames=0,inside=[],outFrame=0,wrongArrow=0,arrowS=0,reversals=0,maxTurn=0;
- const kinds={},trace=[],jumps=[],PS=[];let prevKey=-1,prevFlips=0,keyChanges=0,stableT=0,stairDev=0,stairN=0;const keySeq=[];
+ const kinds={},trace=[],jumps=[],PS=[];let doorCuts=0,prevKey=-1,prevFlips=0,keyChanges=0,stableT=0,stairDev=0,stairN=0;const keySeq=[];
  let prevLeg=null;for(const [i,l] of legs.entries()){let f=0,stuck=0,last={...p};{const ux=l.x-p.x,uz=l.z-p.z,ul=Math.hypot(ux,uz)||1;if(prevLeg&&(ux*prevLeg.x+uz*prevLeg.z)/ul<.5)grip=0;prevLeg={x:ux/ul,z:uz/ul};}/* stadium-fix10: a waypoint that turns the route > 60 deg = the thumb re-aims at once (the last leg's held stick carried the walker 2 m past the tunnel mouth into the pitch boards' end: leg 32) */
   const HOLD=l.hold||l.holdW?Math.round(l.secs*30):0;/* polish2-P4: a HELD key leg (the stick fixed for `secs`; no arrival) */
   for(;f<30*120;f++){const dx=HOLD?0:l.x-p.x,dz=HOLD?0:l.z-p.z,dist=HOLD?1:Math.hypot(dx,dz);if(HOLD?f>=HOLD:dist<.6)break;
@@ -139,7 +139,7 @@ function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/3
    const fLook=[follow[0]-16,follow[1]-23,follow[2]-33],fd=Math.hypot(s.look.x-s.cam.x,s.look.y-s.cam.y,s.look.z-s.cam.z)||40,fl0=Math.hypot(16,23,33);
    const lf=[follow[0]+(fLook[0]-follow[0])*fd/fl0,follow[1]+(fLook[1]-follow[1])*fd/fl0,follow[2]+(fLook[2]-follow[2])*fd/fl0];
    const c=[follow[0]+(s.cam.x-follow[0])*k,follow[1]+(s.cam.y-follow[1])*k,follow[2]+(s.cam.z-follow[2])*k],lk=[lf[0]+(s.look.x-lf[0])*k,lf[1]+(s.look.y-lf[1])*k,lf[2]+(s.look.z-lf[2])*k];
-   if(look){const dv=[c[0]-cam[0],c[1]-cam[1],c[2]-cam[2]],j=Math.hypot(...dv),jk=prevD?Math.hypot(dv[0]-prevD[0],dv[1]-prevD[1],dv[2]-prevD[2]):0;prevD=dv;if(j>maxJump)maxJump=j;if(jk>maxJerk)maxJerk=jk;if(j>6||jk>1.5)jumps.push([i,p.x.toFixed(1),p.z.toFixed(1),j.toFixed(2),NAME[s.kind],s.w.toFixed(2)]);}cam=c;look=lk;frames++;
+   if(look){const dv=[c[0]-cam[0],c[1]-cam[1],c[2]-cam[2]],j=Math.hypot(...dv),jk=prevD?Math.hypot(dv[0]-prevD[0],dv[1]-prevD[1],dv[2]-prevD[2]):0;prevD=dv;if(j>maxJump)maxJump=j;if(jk>maxJerk)maxJerk=jk;if(j>6||jk>1.5){/* x2 (B2): the West Gate's ONE cut through its doorway (interiorView SCREEN_*: the walker crossing its glazed screen in a lane) is by design (<= 4.5 m) */const gw=L.s2Gates().find(g=>g.id==="gate-w"),so=gw?(p.x-gw.x)*gw.outX+(p.z-gw.z)*gw.outZ+1:9,sa=gw?Math.abs((p.x-gw.x)*gw.alongX+(p.z-gw.z)*gw.alongZ):0;if(s.kind===3&&Math.abs(so)<.7&&sa>1.8&&sa<4.8&&j<=4.5)doorCuts++;else jumps.push([i,p.x.toFixed(1),p.z.toFixed(1),j.toFixed(2),NAME[s.kind],s.w.toFixed(2)]);}}cam=c;look=lk;frames++;
    kinds[NAME[s.kind]]=(kinds[NAME[s.kind]]??0)+1;
    /* polish2-P4: the picture's numbers per frame: pitch / yaw of the look, camera height over the floor, the camera vs the bowl's outer wall */
    {const fw=[lk[0]-c[0],lk[1]-c[1],lk[2]-c[2]];PS.push({leg:i,hold:!!HOLD,kind:s.kind,w:s.w,pitch:Math.atan2(fw[1],Math.hypot(fw[0],fw[2]))*57.3,yaw:Math.atan2(fw[0],fw[2])*57.3,ch:c[1]-fl,cd:Math.hypot(c[0]-p.x,c[2]-p.z),wallIn:c[1]<B+P.outer.top+P.outer.parapet&&IV.wallD(c[0],c[2])<.3&&!L.inS2Bowl(p.x,p.z,0),core:IV.stairCore(p.x,p.z,fl-B),x:p.x,z:p.z,h:fl-B,key:s.key,c});}
@@ -162,7 +162,7 @@ function walk(label,start,h0,legs,aspect){const v=IV.createInteriorView(),dt=1/3
   assert.ok(HOLD||f<30*120,label+' leg '+i+': never arrived ('+p.x.toFixed(1)+','+p.z.toFixed(1)+')');
   if(l.h!==undefined&&!HOLD)assert.ok(Math.abs(travel.state.height-B-l.h)<.06,label+' leg '+i+': floor '+(travel.state.height-B).toFixed(2)+', expected '+l.h);}
  if(process.env.S2I_PSDUMP)fs.appendFileSync(process.env.S2I_PSDUMP,PS.map(q=>JSON.stringify({label,...q,pitch:+q.pitch.toFixed(1),yaw:+q.yaw.toFixed(0),ch:+q.ch.toFixed(2),cd:+q.cd.toFixed(2),x:+q.x.toFixed(2),z:+q.z.toFixed(2),h:+q.h.toFixed(2),c:q.c.map(v=>+v.toFixed(2))})).join('\n')+'\n');
- return {PS,knownHid,maxJerk,frames,kinds,inside,maxHid,maxJump,jumps,outFrame,wrongArrow,arrowS,reversals,maxTurn,trace,keyChanges,keySeq,stairDev,stairN,...frameStats(PS)};}
+ return {PS,knownHid,maxJerk,frames,kinds,inside,maxHid,maxJump,jumps,doorCuts,outFrame,wrongArrow,arrowS,reversals,maxTurn,trace,keyChanges,keySeq,stairDev,stairN,...frameStats(PS)};}
 /** polish2-P4: min pitch (all frames / held-key frames), the largest pitch and yaw change within 0.5 s, the camera's height over the walker
  *  (the inside views only, and on a stair's run only), frames with the camera in the bowl's outer wall from outside */
 function frameStats(PS){let sw=0,ysw=0;for(let i=0;i<PS.length;i++)for(let j=i+1;j<PS.length&&j-i<=15;j++){if(PS[j].leg!==PS[i].leg&&PS[i].hold!==PS[j].hold)break;sw=Math.max(sw,Math.abs(PS[j].pitch-PS[i].pitch));let dy=Math.abs(PS[j].yaw-PS[i].yaw);if(dy>180)dy=360-dy;ysw=Math.max(ysw,dy);}

@@ -32,6 +32,10 @@ const boxTris=(c,g,id)=>{for(const f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6]
 for(const p of [...parts,...Dr.parts]){if(p.kind==='box'){const b=p.box,c=[];for(const x of [b.x-b.w/2,b.x+b.w/2])for(const y of [b.y0,b.y1])for(const z of [b.z-b.d/2,b.z+b.d/2])c.push([x,y,z]);boxTris(c,p.group,p.id);}
  else if(p.kind==='obox'){const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),c=[];for(const lx of [-p.w/2,p.w/2])for(const y of [p.y0,p.y1])for(const lz of [-p.d/2,p.d/2])c.push([p.x+lx*cs+lz*sn,y,p.z-lx*sn+lz*cs]);boxTris(c,p.group,p.id||(p.group==='outer'&&Math.abs(p.y0-P.baseY-P.gate.headerY)<.01?'gate-header':undefined));}
  else if(p.kind==='mesh'){const q=p.pos;for(let i=0;i+8<q.length;i+=9)tris.push({g:p.group,id:p.id,a:[q[i],q[i+1],q[i+2]],b:[q[i+3],q[i+4],q[i+5]],c:[q[i+6],q[i+7],q[i+8]]});}}
+/* x2 (B6): the vomitories' treads + top landing are canopies (parts.ts: not in s2Parts' boxes): 0.25 m slabs here */
+{for(const sd of P.sides){if(!P.decks.stairs.includes(sd.id))continue;const F=L.deckFrame(sd);for(const [j,v] of F.voms.entries()){const slab=(a0,a1,y,id)=>{const c=[];for(const d of [v.d0,v.d1])for(const yy of [y-.25,y])for(const a of [a0,a1]){const q=L.s2World(sd,d,a,0);c.push([q.x,yy,q.z]);}
+  /* corner order as boxTris expects: x-major, then y, then z: rebuild as an axis box in world */const xs=c.map(q=>q[0]),zs=c.map(q=>q[2]),b=[];for(const x of [Math.min(...xs),Math.max(...xs)])for(const yy of [y-.25,y])for(const z of [Math.min(...zs),Math.max(...zs)])b.push([x,yy,z]);boxTris(b,'vom-tread',id);};
+  for(let k=1;k<=P.decks.vom.treads;k++){const [p0,q0]=v.tread(k);slab(p0,q0,B+F.mid+F.vomRise*k,sd.id+'-vom'+j+'-'+k);}slab(v.la0,v.la1,B+F.aisleH,sd.id+'-vom'+j+'-landing');}}}
 /* x2: the entrance cues (entrances.ts: ONE mesh, drawn both sides where it says so): the West Gate's glazed screen ('screen-w') and every gate's frame / panels are solids too */
 for(const q of EN.entranceQuads()){const p=q.p;tris.push({g:'ent:'+q.gate,id:q.kind,a:p[0],b:p[1],c:p[2]},{g:'ent:'+q.gate,id:q.kind,a:p[0],b:p[2],c:p[3]});}
 const CELL=4,grid=new Map();for(const t of tris){const xs=[t.a[0],t.b[0],t.c[0]],zs=[t.a[2],t.b[2],t.c[2]];
@@ -119,8 +123,8 @@ ok(`stands (F2 / F3): every 2 m round the upper aisle (+ the VIP terrace) and lo
    the camera crosses a drawn solid that is not in the hidden set (the side drop-out) must be 0 (one frame of a single point is tolerated
    only at the 0.6 s blend: none so far); the view leaves the passage camera within the gate's lead-in (+ the zone hysteresis + one blend). */
 const LANES={'gate-w':[-3.3,3.3],main:[-3,0,3]},NB_A=[-1,-.5,0,.5,1],NB_H=[.3,.9,1.5,2];
-function nbBlocked(p,fl,c,off){let k=0,first=null;const hx=p.x-c[0],hz=p.z-c[2],hl=Math.hypot(hx,hz)||1,rx=-hz/hl,rz=hx/hl;
- for(const a of NB_A)for(const h of NB_H){const b=blocked(c,[p.x+rx*a,fl+h,p.z+rz*a],off);if(b){k++;first=first||b;}}return {f:k/(NB_A.length*NB_H.length),first};}
+function nbBlocked(p,fl,c,off,AS=NB_A,HS=NB_H){let k=0,first=null;const hx=p.x-c[0],hz=p.z-c[2],hl=Math.hypot(hx,hz)||1,rx=-hz/hl,rz=hx/hl;
+ for(const a of AS)for(const h of HS){const b=blocked(c,[p.x+rx*a,fl+h,p.z+rz*a],off);if(b){k++;first=first||b;}}return {f:k/(AS.length*HS.length),first};}
 /* a corner gate's lane runs into its tunnel (half 6) and narrows to the vomitory (~2.5 m) toward the pitch: the lane offset tapers to 0 over
    o -13..-17 there (a walker cannot pass the vomitory's walls); the passages keep their lanes */
 function gateWalk(g,lane,spd){const pts=[],ix=-g.outX,iz=-g.outZ,ax=g.alongX,az=g.alongZ,tap=o=>g.corner?Math.max(0,Math.min(1,(o+17)/4)):1;let o=25,x=g.x+g.outX*o+ax*lane,z=g.z+g.outZ*o+az*lane;for(let i=0;i<45;i++)pts.push({x,z,fl:B});
@@ -137,7 +141,7 @@ ok('gates (x2, B2): every gate + lane, in + out, 4 + 8 m/s, phone + desktop: the
  for(const [k,t] of Object.entries(tab))console.log('     '+k.padEnd(20)+' walks '+t.walks+'  blocked frames '+t.blockedFrames+'  worst share '+t.worst.toFixed(2)+'  passage camera to o '+t.passMax.toFixed(1)+' m  max cam step '+t.step.toFixed(2));
  for(const r of bad.slice(0,+(process.env.NSHOW||10)))console.log('       '+JSON.stringify(r));if(process.env.STEPS)for(const r of GATE_RES.filter(r=>r.id===process.env.STEPS))console.log('       step',r.lane,r.spd,r.dirn,r.scr,r.mx);
  assert.ok(GATE_RES.length>=6*2*2*2*2);
- for(const r of GATE_RES){const lead=Math.max(r.id==='gate-w'||r.id==='gate-a'||r.id==='gate-d'?IV.LEAD_FAR:IV.LEAD,r.dirn==='out'?IV.LEAD_OUT:0);assert.ok(r.passMax<=lead+IV.HYST+r.spd*IV.BLEND_S+.5,r.g+' passage camera out to '+r.passMax);}
+ for(const r of GATE_RES){const lead=Math.max(r.id==='gate-w'||r.id==='gate-a'||r.id==='gate-d'?IV.LEAD_FAR:IV.LEAD,r.dirn==='out'?IV.LEAD_OUT:IV.LEAD_IN+IV.LEAD_IN_V*r.spd);assert.ok(r.passMax<=lead+IV.HYST+r.spd*IV.BLEND_S+.5,r.g+' passage camera out to '+r.passMax);}
  assert.equal(bad.length,0,bad.length+' walks with blocked frames');});
 /* the audit's measure (week-audit-2 p2 / x2 probe.cjs + cover.cjs): the share of the SCREEN covered by a drawn solid standing between the
    camera and the walker on the ground plan and facing across that line (horizontal depth < the walker's - 0.5 m; floors under the feet
@@ -176,4 +180,26 @@ ok('gates (A-09): a walker spawned / teleported standing at each gate\'s outer t
   for(let i=0;i<60;i++)s=v.step(x,B,z,Math.atan2(g.outX,g.outZ),1/30,false,false,{x:x+ofs[0],y:B+ofs[1],z:z+ofs[2]},aspect);
   if(s.kind!==V.PASS)continue;const lx=s.look.x-s.cam.x,lz=s.look.z-s.cam.z,inw=-(lx*g.outX+lz*g.outZ)/Math.hypot(lx,lz);
   assert.ok(inw>.5,(g.name||g.id)+' o '+o+' '+scr+' looks '+inw.toFixed(2));assert.equal(hit({x,z},B,[s.cam.x,s.cam.y,s.cam.z]),null,(g.name||g.id)+' o '+o+' '+scr+' blocked');}});
+// ---- 4. x2 (audit B6): the mid concourse past the four upper-deck stairs (the vomitories) -----------------------------------------------
+/* walking along the mid concourse past each vomitory (east / west, north / south), both ways, beside its side rail and across the concourse,
+   4 + 8 m/s, phone + desktop: the camera is never inside a stair (the vomitory's rect under its treads' surface + 0.3 m: layout.ts deckFrame
+   voms = s2StairBodies 'vom') and the walker's neighbourhood is never blocked */
+const VOMS=[];for(const sd of P.sides){if(!P.decks.stairs.includes(sd.id))continue;const F=L.deckFrame(sd),D=L.sideDepths(sd);for(const v of F.voms)VOMS.push({s:sd,F,D,v});}
+function inVomBody(x,y,z){for(const {s:sd,F,v} of VOMS){const lx=x-C.x,lz=z-C.z,d=sd.axis==='x'?lx*sd.out:lz*sd.out,a=sd.axis==='x'?lz:lx;
+ if(d<v.d0-.05||d>v.d1+.05||a<v.a0||a>v.a1)continue;const al=(a-v.af)*v.dir,run=P.decks.vom.treads*P.decks.vom.tread,top=B+F.mid+Math.max(0,Math.min(1,al/run))*(F.aisleH-F.mid);if(y<top+.3&&y>B+F.mid-.5)return sd.id+(v.dir>0?'+':'-');}return null;}
+ok('mid concourse (x2, B6): walking past each upper-deck stair (vomitory) both ways, beside it and across the concourse, 4 + 8 m/s, phone + desktop: the camera never inside a stair, the walker never hidden',()=>{
+ const bad=[];let walks=0;
+ for(const {s:sd,F,D,v} of VOMS){const oS=D.outerStart-0;for(const d of [v.d1+.05,v.d1+.15,v.d1+.45,v.d1+1.5,(v.d1+oS)/2,oS-.6])for(const spd of [4,8])for(const back of [false,true]){
+   const fl=B+F.mid,pts=[],A0=v.a0-12,A1=v.a1+12,k=Math.ceil((A1-A0)/(spd/30)),at=a=>{const q=L.s2World(sd,d,a,0);return {x:q.x,z:q.z,fl};};
+   for(let i=0;i<30;i++)pts.push(at(back?A1:A0));for(let i=0;i<=k;i++)pts.push(at(back?A1-(A1-A0)*i/k:A0+(A1-A0)*i/k));for(let i=0;i<30;i++)pts.push(at(back?A0:A1));
+   for(const [scr,aspect,ofs] of SCREENS){walks++;chain(pts,aspect,ofs,(i,p,f2,c,st)=>{if(i<30)return;const inb=inVomBody(c[0],c[1],c[2]),r=nbBlocked(p,f2,c,dropped(p.x,f2,p.z,c[0],c[1],c[2]),d<v.d1+.4?[0]:[-.3,0,.3],[.7,1.2,1.7]);
+     if(inb||r.f>0)bad.push([sd.id+(v.dir>0?'+':'-'),+d.toFixed(1),spd,back?'back':'fwd',scr,...loc(p,f2),NAME[st.kind],inb?'IN '+inb:'',+r.f.toFixed(2),r.first]);});}}}
+ /* the audit's case: a spawn / teleport / stop beside the stair (the zone's key already the stair's), then a walk either way (1.5 s) */
+ for(const {s:sd,F,v} of VOMS)for(const d of [v.d1+.05,v.d1+.15])for(const a of [v.a0+.5,(v.a0+v.a1)/2,v.a1-.5,v.a1+.5])for(const dirA of [1,-1])for(const spd of [4,8]){const fl=B+F.mid,at=a2=>{const q=L.s2World(sd,d,a2,0);return {x:q.x,z:q.z,fl};},pts=[];
+  for(let i=0;i<30;i++)pts.push(at(a));for(let i=1;i<=45;i++)pts.push(at(a+dirA*spd/30*i));
+  for(const [scr,aspect,ofs] of SCREENS){walks++;chain(pts,aspect,ofs,(i,p,f2,c,st)=>{if(i<2)return;const inb=inVomBody(c[0],c[1],c[2]),r=nbBlocked(p,f2,c,dropped(p.x,f2,p.z,c[0],c[1],c[2]),[0],[.7,1.2,1.7]);
+    if(inb||r.f>0)bad.push([sd.id+(v.dir>0?'+':'-'),+d.toFixed(2),spd,'spawn a '+a.toFixed(1)+' '+dirA,scr,...loc(p,f2),NAME[st.kind],inb?'IN '+inb:'',+r.f.toFixed(2),r.first]);});}}
+ const by={};for(const b of bad){const k=b.slice(0,5).join(' ');by[k]=(by[k]||0)+1;}
+ console.log('     walks '+walks+'; bad frames '+bad.length+' (camera in a stair '+bad.filter(b=>b[9]).length+', walker hidden '+bad.filter(b=>b[10]>0).length+') '+JSON.stringify(by).slice(0,+(process.env.NBY||600)));for(const b of bad.slice(0,+(process.env.NSHOW||8)))console.log('       '+JSON.stringify(b));
+ assert.ok(walks>=4*5*2*2*2);assert.equal(bad.length,0);});
 console.log(n+' checks passed');
