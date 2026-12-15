@@ -11,6 +11,7 @@
  *
  * Learning (AGENTS.md): every stamp carries one football fact tied to its scene, shown in the stamping moment and on its page.
  */
+import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 export const ISLAND_STAMPS_KEY='fi2-island-stamps-v1';
 /** window event: open the book. detail {page?:StampId; stamp?:StampId} — `stamp` collects it first (the stamping moment). */
 export const OPEN_STAMP_BOOK='fi2-open-stamp-book';
@@ -38,7 +39,7 @@ export const STAMPS:readonly StampDef[]=[
   fact:'Old football shirts had no numbers. Numbers 1 to 11 came in so fans could tell players apart by position: 1 for the goalkeeper, 9 for the centre-forward.',
   source:'"Squad number (association football)" (Wikipedia): first worn in England in 1928, compulsory in the Football League from 1939',how:'Hover or tap the North station house on the beach, then Collect stamp.'},
  // IFAB Laws of the Game 2025/26, Law 7 (The Duration of the Match): two equal halves of 45 minutes, half-time ≤ 15 minutes, time added for lost time.
- {id:'west',where:'station',name:'West Beach',place:'West Beach Station · MLS GO Stadium',ink:'#2f8a57',
+ {id:'west',where:'station',name:'West Beach',place:`West Beach Station · ${STADIUM_NAME}`,ink:'#2f8a57',
   fact:'A match lasts 90 minutes: two halves of 45, with a half-time break of up to 15 minutes. The referee adds stoppage time for time lost to injuries and substitutions.',
   source:'IFAB Laws of the Game, Law 7 (The Duration of the Match)',how:'Hover or tap the West Beach station house, then Collect stamp.'},
  // Scottish FA / FIFA history; Wikipedia "1872 Scotland v England football match": 30 Nov 1872, Hamilton Crescent, Partick (Glasgow), 0–0.

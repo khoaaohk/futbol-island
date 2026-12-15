@@ -17,6 +17,7 @@
  * names only (no real brands).
  */
 import {registerConsumables,registerCollectionGroup,type Consumable,type Source} from '../konbini/food';
+import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 // Reveal/tile art for the Backpack pouch and the Konbini Collection (code review finding 6) is registered by lib/konbini/foodArt.ts
 // itself when it loads (lazy-load pass, Oct 7 2026): this data module stays free of the canvas painters, so the island's boot bundle
 // (which needs isDrinkMachine and the machine info) does not carry the Konbini food art.
@@ -148,7 +149,7 @@ export const DRINK_MACHINE_INFO:Record<DrinkMachineId,{/** the store machine it 
  drinksummit:{beside:'summit',name:'Drinks · Summit Isle',shop:'Summit Isle Konbini',place:'beside the Summit Isle Konbini’s vending machine, on the summit terrace by the pitch gate',
   color:'#4f8f5a',light:'#eaf6e4',ink:'#17331c',lesson:'Climbing is thirsty work: drink before you start up the trail, and keep sipping on the way.'},
  // Nov 13 2026: beside the stadium's vending machine, under the big screen (lib/town/stadiumShops.ts); Island Square's drinks.
- drinkstadium:{beside:'stadium',name:'Drinks · MLS GO Stadium',shop:'MLS GO Stadium',place:'beside the stadium’s vending machine, against the south stand under the big screen',
+ drinkstadium:{beside:'stadium',name:`Drinks · ${STADIUM_NAME}`,shop:STADIUM_NAME,place:'beside the stadium’s vending machine, against the south stand under the big screen',
   color:'#2a8f86',light:'#e3f7f4',ink:'#08332f',lesson:'Matchday tip: sip water before kick-off and again at half-time, even if you are only cheering.'},
  // Phase 4 (Nov 23 2026): the five Island Line stations. Lessons stay inside the sources above (drink before, during and after
  // playing; more in the heat; water is the everyday drink), with a travel angle.

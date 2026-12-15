@@ -6,10 +6,10 @@
  *
  * Pure: no three.js, no DOM at import time (the sign helper takes a context and an already decoded picture).
  */
-// Dec 11 2026 (owner): the west stadium is now "MLS GO Stadium" (the team Drip FC still plays there: kits, wraps, crest unchanged).
-export const STADIUM_NAME='MLS GO Stadium';
-/** Upper-case form for screen headers and bars. */
-export const STADIUM_NAME_CAPS='MLS GO STADIUM';
+// Dec 11 2026 (owner): the west stadium was "MLS GO Stadium"; Dec 14 2026: "Futbol Island Stadium" until clearance (the switch: brand.ts).
+// The team Drip FC still plays there: kits, wraps, crest unchanged.
+import {MLSGO} from './brand';
+export {STADIUM_NAME,STADIUM_NAME_CAPS} from './brand';
 /** The stadium's mark (Dec 11 2026, owner-supplied art, used as is: never recoloured or redrawn): the MLS shield + "GO", 902 x 476,
  *  transparent ground, black outline. Shown on a white plate on dark boards so the outline keeps its contrast. */
 export const MLS_GO_ART='/stadium/mlsgo/logo.webp';
@@ -46,6 +46,7 @@ export const SIGN_CAP_H=.3;
 export function drawGateSign(c:SignCtx,w:number,h:number,band:(CanvasImageSource&{width:number;height:number})|null,bg='#244d49',ink='#ffffff'){
  c.fillStyle=bg;c.fillRect(0,0,w,h);
  c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=ink;
+ if(!MLSGO){fiGateSign(c as CanvasRenderingContext2D,w,h,ink);return;}
  const B=MLS_GO_BAND,aspect=B.cellW/B.cellH;
  // Sizes for a mark height `mh`; then shrink everything to fit 92% of the width.
  const lay=(mh:number)=>{const cap=mh*SIGN_CAP_H/SIGN_MARK_H,fs=cap/.72;c.font=SIGN_FONT.replace('{}',String(fs));const tw=c.measureText('Stadium').width;
@@ -56,3 +57,36 @@ export function drawGateSign(c:SignCtx,w:number,h:number,band:(CanvasImageSource
  else c.fillText('MLS GO',x0,base);
  c.fillText('Stadium',x0+L.lead+L.gap,base);
 }
+
+/* ---- Futbol Island Stadium (brand.ts 'fi', Dec 14 2026): the game's own wordmark, lettered on the same canvases (no download, no new
+   texture): "Futbol Island" in IslandBrush, the site wordmark's letter colours (lib/site/marketing.ts LOGO_COLOURS, cycled per letter as
+   components/site/SiteNav.tsx does), each letter keylined white so it reads on the dark boards; "Stadium" in white beside it. */
+const FI_INK=['#e8479b','#2f6bff','#ff7a1a','#2fb36a','#8a5cf0'],FI_FONT=(px:number)=>`${px}px IslandBrush,system-ui,sans-serif`;
+/** Letters `word` (its first letter's colour index `k0`) with its left end at x, baseline y; returns the width. */
+function fiWord(c:CanvasRenderingContext2D,word:string,x:number,y:number,px:number,k0:number){
+ c.font=FI_FONT(px);c.textAlign='left';c.textBaseline='alphabetic';c.lineJoin='round';c.lineWidth=px*.16;c.strokeStyle='#ffffff';
+ const x0=x;[...word].forEach((ch,i)=>{if(ch!==' '){c.strokeText(ch,x,y);c.fillStyle=FI_INK[(k0+i)%5];c.fillText(ch,x,y);}x+=c.measureText(ch).width;});return x-x0;}
+const wordW=(c:CanvasRenderingContext2D,word:string,px:number)=>{c.font=FI_FONT(px);return c.measureText(word).width;};
+/** The name signs: "Futbol Island" + "Stadium" on one line, centred with even margins, as large as fits 92% x 70%. */
+function fiGateSign(c:CanvasRenderingContext2D,w:number,h:number,ink:string){
+ let px=h*.62;const st=(p:number)=>SIGN_FONT.replace('{}',String(p*.82));
+ const total=(p:number)=>{const a=wordW(c,'Futbol Island',p);c.font=st(p);return a+p*.3+c.measureText('Stadium').width;};
+ const t=total(px);if(t>w*.92)px*=w*.92/t;
+ const x0=(w-total(px))/2,base=h*.5+px*.3,a=fiWord(c,'Futbol Island',x0,base,px,0);
+ c.font=st(px);c.fillStyle=ink;c.fillText('Stadium',x0+a+px*.3,base);}
+/** The mark in a w x h box at (x, y): "Futbol" over "Island", centred, as large as fits (colour cycle shifted by k for the variants). */
+function fiMark(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,k:number){
+ let px=h*.46;const m=Math.max(wordW(c,'Futbol',px),wordW(c,'Island',px));if(m>w*.88)px*=w*.88/m;
+ fiWord(c,'Futbol',x+(w-wordW(c,'Futbol',px))/2,y+h*.47,px,k);fiWord(c,'Island',x+(w-wordW(c,'Island',px))/2,y+h*.47+px*.86,px,k+7);}
+export type BrandArt=CanvasImageSource&{width:number;height:number};
+/**
+ * The stadium's mark as a picture, for every consumer of the MLS GO files: 'band' = the 4-cell strip (MLS_GO_BAND's layout and cell
+ * size), 'logo' = the single mark (MLS_GO_ART's 902 x 476). 'mlsgo': the file itself (an Image, as before; null if it fails). 'fi': a
+ * canvas of the same layout with the wordmark lettered in it (after the IslandBrush face is ready), so nothing is downloaded.
+ */
+export function brandArt(kind:'band'|'logo',cb:(a:BrandArt|null)=>void){
+ if(MLSGO){const im=new Image();im.decoding='async';im.onload=()=>cb(im);im.onerror=()=>cb(null);im.src=kind==='band'?MLS_GO_BAND.url:MLS_GO_ART;return;}
+ if(typeof document==='undefined'){cb(null);return;}
+ const go=()=>{const band=kind==='band',B=MLS_GO_BAND,W=band?B.cellW:902,H=band?B.cellH:476,cv=document.createElement('canvas');cv.width=band?W*4:W;cv.height=H;
+  const c=cv.getContext('2d');if(!c){cb(null);return;}for(let k=0;k<(band?4:1);k++)fiMark(c,k*W,0,W,H,k);cb(cv);};
+ const f=document.fonts;if(f)f.load(FI_FONT(64)).then(go,go);else go();}

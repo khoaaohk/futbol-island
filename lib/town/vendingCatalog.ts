@@ -70,7 +70,7 @@ export const VENDING_MACHINES:VendingMachine[]=([
  // Nov 13 2026 (owner): the DRIP FC Stadium's machine, against the south stand under the big screen with its drink machine
  // (lib/town/stadiumShops.ts). Regular rows plus the Coral Cay Konbini's four island-favourite books (no specials of its own), so
  // its glass is that machine's glass (lib/graphics/vendingMachines.ts GLASS_TWIN) and the atlas does not grow.
- {id:'stadium',name:'MLS GO Stadium',place:'against the south stand, under the big screen where the fans watch',...stadiumVendingSpot(),y:0,color:'#c2185b',light:'#ffd9e8',ink:'#4a0722',specials:[],lesson:'Matchday fuel: a banana or a rice ball an hour or two before you play gives your legs energy.'},
+ {id:'stadium',name:STADIUM_NAME,place:'against the south stand, under the big screen where the fans watch',...stadiumVendingSpot(),y:0,color:'#c2185b',light:'#ffd9e8',ink:'#4a0722',specials:[],lesson:'Matchday fuel: a banana or a rice ball an hour or two before you play gives your legs energy.'},
 ] as VendingMachine[]).map(m=>seatOnGround(m,VENDING_SIZE.w/2,VENDING_SIZE.d/2));// (elevation.ts: machines on raised ground stand on it; on a grade level, at the footprint's high side, the foot carried down: propSeat)
 // Sep 29 2026: exactly two drink machines, each side by side with its Konbini's machine (placed from that machine's spot).
 // Nov 23 2026 (Island Line Phase 4): plus one on each station platform, placed from the station (trainLayout.ts stationVendingSpot).
@@ -136,6 +136,7 @@ export const VENDING_ROWS:{id:Exclude<VendingRowId,'special'>;label:string}[]=[
  *  Packs keep the arcade wallet's own prices; books keep BOOK_PRICE (100, user decision). */
 export {VENDING_PRICES} from '../economy';// unchanged 14 Oct 2026; the one table is lib/economy.ts
 import {VENDING_PRICES} from '../economy';
+import {STADIUM_NAME} from '../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 
 /** `extra`: other missing cards that may fill slots the pack's own pool cannot (set by vendingLedger.packFreshness). */
 export type PackSpec={size:3|5;legends:readonly string[];regular:readonly string[];theme?:string;extra?:readonly string[]};

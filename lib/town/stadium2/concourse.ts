@@ -14,6 +14,8 @@ import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ,s2Worl
 import {S2C,S2C_WALK} from './palette';
 import {concoursePlan,midOpen,RING_BORDER,RING_LANE,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
 import {ringAt} from './interiorView';
+import type {BrandArt} from '../../stadium/dripfc';
+import {STADIUM_NAME_CAPS,BRAND_WORD} from '../../stadium/brand';/* Dec 14 2026: the stadium's name + mark words (the switch) */
 import {s2NightWeight,S2N} from './night';// N1 night core: the ring is INDOORS (lit at night)
 import {entranceMouths,ringMitre,RING_W} from './entrances';
 
@@ -21,7 +23,7 @@ import {entranceMouths,ringMitre,RING_W} from './entrances';
 /** round3-merge (owner rule): one texel of wall art <= 2.5 cm (the 256 px mural cell <= 6.4 m across) */
 export const S2_ART_TEXEL=.025;
 const AW=1024,AH=1024;type Rect=readonly [number,number,number,number];
-export const WORDS=['GATE A','GATE B','GATE C','GATE D','MAIN ENTRANCE','WEST GATE','TO PITCH','UPPER LEVEL','VIP SKYBOX','FOOD & DRINKS','SHOPS','SNACKS & PRIZES','LEARN THE GAME','WALL OF LEGENDS','HOT FOOD','COLD DRINKS','MLS GO STADIUM','EXIT'] as const;
+export const WORDS=['GATE A','GATE B','GATE C','GATE D','MAIN ENTRANCE','WEST GATE','TO PITCH','UPPER LEVEL','VIP SKYBOX','FOOD & DRINKS','SHOPS','SNACKS & PRIZES','LEARN THE GAME','WALL OF LEGENDS','HOT FOOD','COLD DRINKS','STADIUM NAME','EXIT'] as const;
 export type Word=typeof WORDS[number];
 const wordRect=(w:Word):Rect=>{const i=WORDS.indexOf(w);return i<16?[(i%4)*256,Math.floor(i/4)*48,256,48]:[384+(i-16)*256,192,256,48];};
 const SMALL=['▲','◀','▶','↑','A','B','C','D'] as const;type Small=typeof SMALL[number];
@@ -130,10 +132,10 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    const ext=Math.max(...list0.map(([s0,r,w0])=>Math.abs(s0)+Math.min(w0,(y1-y0-.1)*r[2]/r[3])/2)),fs=Math.min(1,(w/2-.05)/ext),list=list0.map(([s0,r,w0])=>[s0*fs,r,w0*fs] as [number,Rect,number]);
    for(const [s,r,w0] of list){const ww=Math.min(w0,(y1-y0-.1)*r[2]/r[3])/* ROUND4-Q1 (T6): inside the board, 5 cm clear top + bottom (MAIN ENTRANCE / WEST GATE overran the 0.65 m boards) */,hh=ww*r[3]/r[2],L=o>0?s-ww/2:s+ww/2,Rr=o>0?s+ww/2:s-ww/2;
    aquad([c(L,yy-hh/2,o),c(Rr,yy-hh/2,o),c(Rr,yy+hh/2,o),c(L,yy+hh/2,o)],r);}};
-  if(front)put(front,.05);else put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],.05);/* round3-merge: a face with no words of its own carries the name */if(back)put(back,-.05);
+  if(front)put(front,.05);else put([[0,wordRect('STADIUM NAME'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],.05);/* round3-merge: a face with no words of its own carries the name */if(back)put(back,-.05);
   /* polish2-P1 (audit B4: "the backs of the hanging signs are plain black rectangles"): a back with nothing on it is ink inside a 0.08 m
      cream border (the design system's sign rule), not a bare board */
-  else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.038),c(w/2-e,y0+e,-.038),c(w/2-e,y1-e,-.038),c(-w/2+e,y1-e,-.038)]/* ROUND4-Q1: 8 mm over the cream border (4 mm fought at 120 m: hallE-09) */,[-nx,0,-nz],colour);put([[0,wordRect('MLS GO STADIUM'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.055/* ROUND4-Q1 (T6): 17 mm over the ink inset */);}};;
+  else{quad([c(-w/2,y0,-.03),c(w/2,y0,-.03),c(w/2,y1,-.03),c(-w/2,y1,-.03)],[-nx,0,-nz],K.cream);const e=.08;quad([c(-w/2+e,y0+e,-.038),c(w/2-e,y0+e,-.038),c(w/2-e,y1-e,-.038),c(-w/2+e,y1-e,-.038)]/* ROUND4-Q1: 8 mm over the cream border (4 mm fought at 120 m: hallE-09) */,[-nx,0,-nz],colour);put([[0,wordRect('STADIUM NAME'),Math.min(2.4,(y1-y0-.2)*256/48,w-.7)]],-.055/* ROUND4-Q1 (T6): 17 mm over the ink inset */);}};;
  for(const sg of segs){if(!sg.side)continue;sg.open.forEach(([o0,o1],k)=>{const id=sg.openId[k],p=segAt(sg,(o0+o1)/2,0),w=Math.min(5.2,o1-o0-1);
   // the board faces the corridor: its +normal = the wall's normal (u = the wall's rightward direction for a reader facing it)
   const R=rightward(sg),ux=R?sg.tx:-sg.tx,uz=R?sg.tz:-sg.tz;
@@ -201,7 +203,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    const dirR=(rt[0]*outV[0]+rt[1]*outV[1])>0?1:-1;/* +d (toward the facade) is the viewer's right? */
    const span=(c:number,w:number,y0:number,y1:number,p:number):[V3,V3,V3,V3]=>{const l=c-dirR*w/2,r=c+dirR*w/2;return [P2(l,y0,p),P2(r,y0,p),P2(r,y1,p),P2(l,y1,p)];};
    const c=(e0+e1)/2,w=e1-e0;quad(span(c,w,1.25,6.55,.02),n,q.paint);quad(span(c,w-.4,1.45,6.35,.03),n,K.white);probe({what:'hall supergraphic',y0:Y+1.25,y1:Y+6.55,proud:.03});
-   const mw=Math.min(w-1.2,7.4,S2_ART_TEXEL*256);/* round3-merge: the 2.5 cm texel cap */aquad(span(c,mw,2.55,2.55+mw*140/256,.045),muralRect(q.logo));const ww=Math.min(w-1.6,5.6);aquad(span(c,ww,1.6,1.6+ww*48/256,.045),wordRect('MLS GO STADIUM'));}
+   const mw=Math.min(w-1.2,7.4,S2_ART_TEXEL*256);/* round3-merge: the 2.5 cm texel cap */aquad(span(c,mw,2.55,2.55+mw*140/256,.045),muralRect(q.logo));const ww=Math.min(w-1.6,5.6);aquad(span(c,ww,1.6,1.6+ww*48/256,.045),wordRect('STADIUM NAME'));}
   // two banners off the other wall (across the hall, both faces + a point), under the light strips' line
   for(const dd of [d0+4.5,d0+9]){const a0=-left*(hw-.35),a1=-left*(hw-1.75),t:V3=[outV[0],0,outV[1]];
    for(const sg2 of [1,-1]){const o=sg2*.012,n:V3=[t[0]*sg2,0,t[2]*sg2];quad([H(dd+o,a0,5.45),H(dd+o,a1,5.45),H(dd+o,a1,6.95),H(dd+o,a0,6.95)],n,q.paint);tri(H(dd+o,a0,5.45),H(dd+o,a1,5.45),H(dd+o,(a0+a1)/2,4.95),n,q.light);}
@@ -213,7 +215,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
     [k*(e-1.4),wordRect('UPPER LEVEL'),2.0],[k*(e-.2),smallRect(k>0?'▶':'◀'),.4],[-k*(e-1.25),wordRect('SHOPS'),1.6],[-k*(e-.2),smallRect(k>0?'◀':'▶'),.4]] as [number,Rect,number][]).map(([x,r,w])=>[x*f,r,w*f]);
    board(b[0],b[2],ux,uz,bw,5.75,6.55,it,K.ink);}
   // the EXIT board inside the mouth (front faces the ring: read by leavers), its back: MLS GO STADIUM (read by arrivals)
-  {const b=H(s.wall-4.4,0,0),u:[number,number]=[-outV[1],outV[0]];board(b[0],b[2],u[0],u[1],Math.min(6,2*hw-2),5.75,6.55,[[-1.05,smallRect('▲'),.45],[.55,wordRect('EXIT'),2.3]],K.ink,[[0,wordRect('MLS GO STADIUM'),3.6]]);}}
+  {const b=H(s.wall-4.4,0,0),u:[number,number]=[-outV[1],outV[0]];board(b[0],b[2],u[0],u[1],Math.min(6,2*hw-2),5.75,6.55,[[-1.05,smallRect('▲'),.45],[.55,wordRect('EXIT'),2.3]],K.ink,[[0,wordRect('STADIUM NAME'),3.6]]);}}
 
  // 10. CEILING + FLOOR, 9. the floor stripe: along the INNER wall's segments (offsets into the corridor; the corridor is 10 m everywhere)
  const ins=segs.filter(s=>s.wall==='in');let dash=0;
@@ -364,14 +366,14 @@ type Ctx=CanvasRenderingContext2D;
 const FONT=(px:number,w=900)=>`${w} ${px}px system-ui, -apple-system, 'Segoe UI', Arial, sans-serif`;
 function fitText(g:Ctx,text:string,x:number,y:number,maxW:number,px:number,w=900){let s=px;g.font=FONT(s,w);while(g.measureText(text).width>maxW&&s>10){s-=2;g.font=FONT(s,w);}g.fillText(text,x,y);}
 function paintWords(g:Ctx){g.textAlign='center';g.textBaseline='middle';
- for(const w of WORDS){const [x,y,cw,ch]=wordRect(w);g.fillStyle='#1d3b3a';g.fillRect(x,y,cw,ch);g.fillStyle='#ffe9a8';g.fillRect(x,y+ch-4,cw,4);g.fillStyle='#fff6e0';fitText(g,w,x+cw/2,y+ch/2,cw-16,30);}
+ for(const w of WORDS){const [x,y,cw,ch]=wordRect(w);g.fillStyle='#1d3b3a';g.fillRect(x,y,cw,ch);g.fillStyle='#ffe9a8';g.fillRect(x,y+ch-4,cw,4);g.fillStyle='#fff6e0';fitText(g,w==='STADIUM NAME'?STADIUM_NAME_CAPS:w,x+cw/2,y+ch/2,cw-16,30);}
  for(const s of SMALL){const [x,y,cw,ch]=smallRect(s);g.fillStyle='#1d3b3a';g.fillRect(x,y,cw,ch);
   if('ABCD'.includes(s)){g.fillStyle='#fff6e0';g.beginPath();g.arc(x+24,y+24,21,0,Math.PI*2);g.fill();g.fillStyle='#1d3b3a';g.font=FONT(30);g.fillText(s,x+24,y+26);}
   else{g.fillStyle='#ffd23f';g.save();g.translate(x+24,y+24);g.rotate(s==='◀'?-Math.PI/2:s==='▶'?Math.PI/2:0);g.beginPath();
    if(s==='↑'){g.moveTo(0,-18);g.lineTo(14,-2);g.lineTo(5,-2);g.lineTo(5,18);g.lineTo(-5,18);g.lineTo(-5,-2);g.lineTo(-14,-2);}else{g.moveTo(0,-17);g.lineTo(17,13);g.lineTo(-17,13);}g.closePath();g.fill();g.restore();}}}
-function paintMurals(g:Ctx,img:HTMLImageElement|null){for(let k=0;k<4;k++){const [x,y,w,h]=muralRect(k);g.fillStyle='#1d2b2b';g.fillRect(x,y,w,h);
+function paintMurals(g:Ctx,img:BrandArt|null){for(let k=0;k<4;k++){const [x,y,w,h]=muralRect(k);g.fillStyle='#1d2b2b';g.fillRect(x,y,w,h);
  if(img){const cw=321,ch=176,s=Math.min((w-16)/cw,(h-12)/ch);g.drawImage(img,k*cw,0,cw,ch,x+(w-cw*s)/2,y+(h-ch*s)/2,cw*s,ch*s);}
- else{g.fillStyle='#fff6e0';g.textAlign='center';g.textBaseline='middle';fitText(g,'MLS GO',x+w/2,y+h/2,w-30,56);}}}
+ else{g.fillStyle='#fff6e0';g.textAlign='center';g.textBaseline='middle';fitText(g,BRAND_WORD,x+w/2,y+h/2,w-30,56);}}}
 function paintMenus(g:Ctx){const M:[boolean,string,string[]][]=[[true,'HOT FOOD',['Fresh fruit cups','Veggie wraps','Warm pretzels','Popcorn']],[false,'COLD DRINKS',['Water','Orange juice','Lemonade','Milk']]];
  for(const [food,head,lines] of M){const [x,y,w,h]=menuRect(food);g.fillStyle='#2b3534';g.fillRect(x,y,w,h);g.fillStyle='#f4efe2';g.fillRect(x+6,y+6,w-12,h-12);
   g.fillStyle=food?'#d6453d':'#2f6fb5';g.fillRect(x+6,y+6,w-12,32);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';fitText(g,head,x+w/2,y+23,w-30,24);
@@ -403,14 +405,14 @@ function paintLesson(g:Ctx,k:number){const [x,y,w,h]=lessonRect(k),id=LESSON_IDS
 export type ConcourseMount={/** stadium-fix7: upload the sign atlas + link its program ahead of first sight (the paced stadium prepare; true = done) */prep(R:T.WebGLRenderer,C:T.Camera,S:T.Scene):boolean;/** probes: true = not drawn (A/B cost at one spot) */off:boolean;meshes:T.Mesh[];update:(cx:number,cy:number,cz:number)=>void;/** N1 night: the signs' glow (S2N.ringSign x the night factor) */night:(v:number)=>void;dispose:()=>void;stats:()=>{paintTris:number;atlasTris:number;on:boolean;atlas:string|null;steps:number}};
 /** The ring state the shops' fronts read (storeFronts.ts extraOn: the kiosk windows draw only with the rest of the ring). */
 export const CC={on:false};
-export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:HTMLImageElement|null)=>void)=>void}):ConcourseMount{
+export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh|null;withBand:(fn:(img:BrandArt|null)=>void)=>void}):ConcourseMount{
  const P=s2Params(),A=concourseArrays(),LBk=sideDepths(sideById('east')).lowerBack-sideById('east').inner;
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(A.paint.pos,3));g.setAttribute('color',new T.Float32BufferAttribute(A.paint.col,3));g.setAttribute('uv',new T.Float32BufferAttribute(A.paint.uv,2));/* N1 night: the glow marks */g.computeVertexNormals();g.computeBoundingSphere();
  const paintMesh=new T.Mesh(g,o.paint);paintMesh.name='stadium2-concourse';paintMesh.castShadow=false;paintMesh.receiveShadow=true;/* = the bowl's meshes (same program variant) */
  paintMesh.matrixAutoUpdate=false;paintMesh.updateMatrix();paintMesh.visible=false;paintMesh.userData.ownDraw=true;paintMesh.userData.skipRoofObstacle=true;o.town.add(paintMesh);
  const meshes:T.Mesh[]=[paintMesh];let atlasMesh:T.Mesh|null=null,tex:T.CanvasTexture|null=null,mat:T.Material|null=null,started=false,gone=false,raf=0,steps=0;
  const startAtlas=()=>{started=true;if(typeof document==='undefined'||!o.labels)return;const cv=document.createElement('canvas');cv.width=AW;cv.height=AH;const ctx=cv.getContext('2d');if(!ctx||typeof ctx.fillRect!=='function')return;
-  let band:HTMLImageElement|null=null,bandDone=false;o.withBand(img=>{band=img;bandDone=true;if(tex&&img){paintMurals(ctx,img);tex.needsUpdate=true;}});
+  let band:BrandArt|null=null,bandDone=false;o.withBand(img=>{band=img;bandDone=true;if(tex&&img){paintMurals(ctx,img);tex.needsUpdate=true;}});
   const jobs:(()=>void)[]=[()=>{ctx.fillStyle='#1d3b3a';ctx.fillRect(0,0,AW,AH);paintWords(ctx);},()=>paintMurals(ctx,band),()=>paintMenus(ctx),()=>paintLegends(ctx),...LESSON_IDS.map((_,k)=>()=>paintLesson(ctx,k))];
   const tick=()=>{raf=0;if(gone)return;const j=jobs.shift();if(j){j();steps++;raf=requestAnimationFrame(tick);return;}
    tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;/* ROUND4-Q1 item 7 (sign text shimmer 148-299 at 15-35 m): mipmapped (+1/3 of this atlas: 4 -> 5.3 MB) */tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=1;tex.name='s2-concourse-atlas';

@@ -13,7 +13,8 @@ import * as T from 'three';
 import {atlasItems,composeAtlas,packAtlas,pickKey,uvOf,BLANK_KEY,DESKTOP_ATLAS_MAX,PHONE_ATLAS_MAX,type CellSource,type UvRect,type AtlasPlan} from './atlas';
 import {defaultStadiumLayout,layoutProblems,repeatsFor,type SponsorLayout,type SponsorQuad} from './layout';
 import {drawPlaceholder,PLACEHOLDER_COUNT,type HouseArt} from './placeholders';
-import {MLS_GO_ART,MLS_GO_BAND} from '../dripfc';
+import {MLS_GO_ART,MLS_GO_BAND,brandArt} from '../dripfc';
+import {MLSGO} from '../brand';
 import {boardPick,parseFeed,pickSlots,rotationStep,SLOT_SPECS,type SlotPick,type SponsorFeed,type SponsorSlot} from './slots';
 import {countStadiumSeen} from '@/lib/analytics/sponsorEvents';
 
@@ -194,6 +195,7 @@ export async function loadSponsorArt(feed:SponsorFeed,fetchImpl:typeof fetch=fet
  // The stadium's MLS GO mark (same origin, 13 KB; Dec 11 2026, was Drip FC's three pictures), only while some slot still shows the built-in panels.
  const house:HouseArt={};
  if(Object.values(picks).some(l=>l.some(p=>!p.sponsor)))await Promise.all(([['mlsgo',MLS_GO_ART],['band',MLS_GO_BAND.url]] as const).map(async ([k,url])=>{
+  if(!MLSGO){await new Promise<void>(ok=>{brandArt(k==='band'?'band':'logo',a=>{if(a)house[k]=a as HTMLCanvasElement;ok();});});return;}/* brand.ts 'fi': the wordmark lettered, nothing fetched */
   try{const r=await fetchImpl(url,{credentials:'omit',signal:AbortSignal.timeout(8000)});if(r.ok)house[k]=await createImageBitmap(await r.blob());}catch{/* lettering instead */}
  }));
  try{await Promise.race([document.fonts.load('400 48px IslandBrush'),new Promise(r=>setTimeout(r,1500))]);}catch{/* fallback font */}

@@ -13,15 +13,16 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
 import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,inS2Bowl,s2World as s2At,outYaw,sideDepths,deckFrame,type SideId} from './layout';
-import {MLS_GO_BAND,drawGateSign} from '../../stadium/dripfc';
+import {MLS_GO_BAND,drawGateSign,brandArt,type BrandArt} from '../../stadium/dripfc';
 /* stadium-shape3 (MLS GO Stadium, owner Dec 11 2026): the band strip (54.9 KB, the live rebrand's 4 keylined marks) is fetched ONCE, as
    soon as this lazy chunk runs, and every painter here waits on it (`withBand`): the label atlas's two band rows and the fascia's
    green mark. Fixes shape2's race (the atlas uploaded + released before the picture arrived = a plain red band). */
-let bandImg:HTMLImageElement|null=null,bandState:0|1|2=0;const bandWaiting:((img:HTMLImageElement|null)=>void)[]=[];
-function withBand(fn:(img:HTMLImageElement|null)=>void){if(typeof Image==='undefined'){fn(null);return;}
- if(!bandImg){const im=new Image();bandImg=im;im.decoding='async';const done=(ok:boolean)=>{bandState=ok?1:2;for(const f of bandWaiting.splice(0))f(ok?im:null);};
-  im.onload=()=>done(true);im.onerror=()=>done(false);im.src=MLS_GO_BAND.url;}
- if(bandState)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
+/* Dec 14 2026 (brand.ts): the strip comes from brandArt: 'mlsgo' = the file (as before), 'fi' = the wordmark lettered on a canvas of the
+   same 4-cell layout (no download). */
+let bandImg:BrandArt|null=null,bandState:0|1|2|3=0;const bandWaiting:((img:BrandArt|null)=>void)[]=[];
+function withBand(fn:(img:BrandArt|null)=>void){if(typeof Image==='undefined'){fn(null);return;}
+ if(!bandState){bandState=3;brandArt('band',a=>{bandImg=a;bandState=a?1:2;for(const f of bandWaiting.splice(0))f(a);});}
+ if(bandState!==3)fn(bandState===1?bandImg:null);else bandWaiting.push(fn);}
 if(typeof window!=='undefined')withBand(()=>{});
 import {s2Parts,s2Colliders,s2BoardMarks,type Part,type Group,type LabelPart} from './parts';import {s2RoofRoundels,s2StandCards,s2RoofLawnPositions} from './standsParts';
 /** ROUND4-Q7: the rooftop lawn mesh's name (on the island's grass material). */
@@ -170,7 +171,7 @@ export function mountStadium2(o:{paintMaterial:T.Material;platform:boolean;textu
      object: +0.6 MB GPU (1024 x 173 + mips vs 512 x 140). The GL texture is re-made once for the new size (dispose). */
   const sm=o.gateSign as T.MeshStandardMaterial,tex=sm.map,cv=tex?.image as HTMLCanvasElement|undefined,ctx=cv&&typeof cv.getContext==='function'?cv.getContext('2d'):null;
   if(tex&&cv&&ctx&&typeof ctx.fillRect==='function'){const W=S2_FASCIA_PX,H=Math.round(W*f.h/f.w);/* round4-Q4: 1040 px (was 1024: 26 m / 1024 = 2.54 cm a texel, over the R7 2.5 cm cap) */
-   const paint=(img:HTMLImageElement|null)=>{if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;tex.dispose();}drawGateSign(ctx,W,H,img,S2C_DRESS.signBlack);tex.needsUpdate=true;};/* round4-merge (owner Dec 13): black background, logo + lettering unchanged */
+   const paint=(img:BrandArt|null)=>{if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;tex.dispose();}drawGateSign(ctx,W,H,img,S2C_DRESS.signBlack);tex.needsUpdate=true;};/* round4-merge (owner Dec 13): black background, logo + lettering unchanged */
    paint(null);withBand(img=>{if(img)paint(img);});}
   fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;}
  const boxes=(['east','west','north','south'] as SideId[]).map(id=>{const b=sideTallBox(sideById(id));return {id,b,mesh:meshes.find(m=>m.userData.s2Group===id)!,hideT:0};});
@@ -273,7 +274,7 @@ function buildLabels(labels:LabelPart[],textures?:T.Texture[],materials?:T.Mater
     when the picture arrives and only released after that (shape2's race left the band plain red when the upload came first). */
  const PB=s2Params(),bandBg=(h:number)=>'#'+new T.Color(s2Tone('#d6453d','box')).multiplyScalar(s2Light(0,h,PB.outer.top,'box')).getHexString();/* stadium-polish: the marks sit on the bands' own paint (ink, as painted at that height), not on the old red */
  const bandRows=[{row:R0,bg:bandBg(PB.concourse.top+.65)},{row:R0+1,bg:bandBg(PB.upper.frontY)}].filter(r=>r.row<8),MX=(128-113)/2,MY=1,MW=113,MH=62;
- const paint=(img:HTMLImageElement|null)=>{
+ const paint=(img:BrandArt|null)=>{
   texts.forEach((t,i)=>{const partner=t==='Store partner',y=i*cellH;ctx.fillStyle=partner?'#2d6a6a':t.startsWith('STORE')?'#f4efe2':'#244d49';ctx.fillRect(0,y,512,cellH);
    ctx.fillStyle=partner?'#ffffff':t.startsWith('STORE')?'#244d49':'#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.round(cellH*.56)}px system-ui, sans-serif`;ctx.fillText(t,256,y+cellH/2,488);});
   for(const r of bandRows){const y=r.row*cellH;ctx.fillStyle=r.bg;ctx.fillRect(0,y,512,cellH);

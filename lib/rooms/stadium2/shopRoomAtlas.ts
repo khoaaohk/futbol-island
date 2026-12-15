@@ -1,3 +1,5 @@
+import {MLSGO,BRAND_WORD} from '../../stadium/brand';
+import {brandArt,type BrandArt} from '../../stadium/dripfc';
 import {STORE_CATALOG} from '@/lib/town/stadium2/storeCatalog';
 import {storeArt} from '@/lib/town/stadium2/storePanelState';
 /**
@@ -19,7 +21,7 @@ export const nameRect=(store:string):Rect=>({x:256,y:206+Math.max(0,STORE_CATALO
 export const SR_LOGO_URL='/stadium/mlsgo/logo.webp',SR_BAND_URL='/stadium/mlsgo/band.webp';
 
 let shared:{canvas:HTMLCanvasElement;g:CanvasRenderingContext2D;painted:Set<string>}|null=null;
-const imgs:{logo?:ImageBitmap|HTMLImageElement|null;band?:ImageBitmap|HTMLImageElement|null}={};
+const imgs:{logo?:ImageBitmap|HTMLImageElement|BrandArt|null;band?:ImageBitmap|HTMLImageElement|BrandArt|null}={};
 /** Fetch + decode one picture (createImageBitmap: decoded off the main thread); null on failure or after 5 s. */
 async function picture(url:string):Promise<ImageBitmap|HTMLImageElement|null>{
  const timeout=new Promise<null>(r=>setTimeout(()=>r(null),5000));
@@ -28,7 +30,7 @@ async function picture(url:string):Promise<ImageBitmap|HTMLImageElement|null>{
  return Promise.race([load,timeout]);
 }
 /** The pictures this store's walls need (kept for the page: two small decoded pictures). */
-export async function loadShopPictures(brand:'logo'|'band'){if(imgs[brand]===undefined)imgs[brand]=await picture(brand==='logo'?SR_LOGO_URL:SR_BAND_URL);}
+export async function loadShopPictures(brand:'logo'|'band'){if(imgs[brand]===undefined)imgs[brand]=MLSGO?await picture(brand==='logo'?SR_LOGO_URL:SR_BAND_URL):await new Promise<BrandArt|null>(ok=>brandArt(brand,ok));}/* brand.ts 'fi': the wordmark lettered, nothing fetched */
 const font=(px:number)=>{let f='';try{f=getComputedStyle(document.body).getPropertyValue('--font-body').trim();}catch{/* no body */}return `800 ${px}px ${f||'Arial'}, Arial, sans-serif`;};
 /** The paint jobs this store still needs (each one small: one item / the mark / the band / a name board), in order. */
 export function atlasJobs(store:string,brand:'logo'|'band',board:{ground:string;ink:string}):(()=>void)[]{
@@ -46,7 +48,7 @@ export function atlasJobs(store:string,brand:'logo'|'band',board:{ground:string;
   const label=(s?.name??'').toUpperCase();let px=34;g.font=font(px);while(g.measureText(label).width>r.w-24&&px>14){px-=2;g.font=font(px);}g.fillText(label,r.x+r.w/2,r.y+r.h/2+2);});
  once(brand,()=>{const g=S.g,im=imgs[brand],r=brand==='logo'?LOGO_RECT:BAND_RECT;g.clearRect(r.x,r.y,r.w,r.h);
   if(im){const iw=(im as {width:number}).width,ih=(im as {height:number}).height,k=Math.min(r.w/iw,r.h/ih),w=iw*k,h=ih*k;g.drawImage(im,r.x+(r.w-w)/2,r.y+(r.h-h)/2,w,h);}
-  else{g.fillStyle='#1b2a4a';g.textAlign='center';g.textBaseline='middle';g.font=font(brand==='logo'?64:44);g.fillText('MLS GO',r.x+r.w/2,r.y+r.h/2);}});
+  else{g.fillStyle='#1b2a4a';g.textAlign='center';g.textBaseline='middle';g.font=font(brand==='logo'?64:44);g.fillText(BRAND_WORD,r.x+r.w/2,r.y+r.h/2);}});
  return jobs;
 }
 export const atlasCanvas=()=>shared?.canvas??null;

@@ -16,7 +16,7 @@ import {goalGeometry} from './fields';
 import {GOAL_DEPTH} from './goalCollisions';
 import {STADIUM_VENUE,STADIUM_PITCH_Y} from './venues';
 import {STADIUM,STADIUM2,STADIUM_GATE,PITCH_RING} from './westParkLayout';
-import {STADIUM_NAME,MLS_GO_ART,MLS_GO_ASPECT,MLS_GO_BAND,drawGateSign} from '../stadium/dripfc';
+import {STADIUM_NAME,MLS_GO_ART,MLS_GO_ASPECT,drawGateSign,brandArt,type BrandArt} from '../stadium/dripfc';
 import {segmentHitsBox} from './walkControl';
 import {SCREEN_FRAME} from './stadiumFeed';
 import {DUGOUTS,GANTRY,GANTRY_CAMERAS as GANTRY_CAMERAS_W,GANTRY_FLOOR as GANTRY_FLOOR_W,PHOTO_SPOTS,TECH_AREAS,photoLens as photoLensW} from './stadiumNpcs';
@@ -55,10 +55,10 @@ function dressGateSign(mesh:T.Mesh):T.Material{
  // night: no diffuse, the picture as emissive at 1 (world.ts night signs keep max(base, night glow) = 1). Same material, same program.
  if(tex&&m?.color&&m.emissive){m.color.set('#000000');m.emissive.set('#ffffff');m.emissiveMap=tex;m.emissiveIntensity=1;m.needsUpdate=true;}
  const ctx=canvas&&typeof canvas.getContext==='function'?canvas.getContext('2d'):null;if(!tex||!ctx)return m;
- const paint=(img:HTMLImageElement|null)=>{drawGateSign(ctx,canvas!.width,canvas!.height,img);tex.needsUpdate=true;};
+ const paint=(img:BrandArt|null)=>{drawGateSign(ctx,canvas!.width,canvas!.height,img);tex.needsUpdate=true;};
  paint(null);
  if(typeof Image==='undefined')return m;
- const img=new Image();img.decoding='async';img.onload=()=>paint(img);img.src=MLS_GO_BAND.url;
+ brandArt('band',a=>{if(a)paint(a);});/* brand.ts: 'fi' letters the wordmark (no download) */
  return m;
 }
 /** Drip FC's drop (Nov 13 2026, owner): white paint, semi-transparent, flat in the centre circle (r 8.66 m), ~70% of its diameter,
@@ -82,10 +82,8 @@ function pitchLogo(y:number,materials?:T.Material[]){
  const mesh=new T.Mesh(g,m);mesh.name='stadium-pitch-logo';mesh.position.set(STADIUM.x,y,STADIUM.z);mesh.visible=false;
  mesh.castShadow=false;mesh.receiveShadow=false;mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
  if(typeof Image==='undefined')return mesh;// tests: no picture, the mesh stays hidden
- const img=new Image();img.decoding='async';
- img.onload=()=>{let src:HTMLImageElement|HTMLCanvasElement=img;try{const cv=document.createElement('canvas');cv.width=PITCH_LOGO.px;cv.height=Math.round(PITCH_LOGO.px/PITCH_LOGO.aspect);const g=cv.getContext('2d');if(g){g.imageSmoothingQuality='high';g.drawImage(img,0,0,cv.width,cv.height);src=cv;}}catch{/* the file as is */}
-  const tex=new T.Texture(src);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;m.map=tex;/* Dec 11 2026 review: brand colours, not dulled by the turf light: the picture as emissive, no diffuse */m.color.set('#000000');m.emissive.set('#ffffff');m.emissiveMap=tex;m.needsUpdate=true;mesh.visible=true;m.addEventListener('dispose',()=>tex.dispose());};
- img.src=PITCH_LOGO.url;
+ brandArt('logo',img=>{if(!img)return;let src=img;try{const cv=document.createElement('canvas');cv.width=PITCH_LOGO.px;cv.height=Math.round(PITCH_LOGO.px/PITCH_LOGO.aspect);const g=cv.getContext('2d');if(g){g.imageSmoothingQuality='high';g.drawImage(img,0,0,cv.width,cv.height);src=cv;}}catch{/* the file as is */}
+  const tex=new T.Texture(src as HTMLCanvasElement);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;m.map=tex;/* Dec 11 2026 review: brand colours, not dulled by the turf light: the picture as emissive, no diffuse */m.color.set('#000000');m.emissive.set('#ffffff');m.emissiveMap=tex;m.needsUpdate=true;mesh.visible=true;m.addEventListener('dispose',()=>tex.dispose());});
  return mesh;
 }
 /** The big screen's two posts (world): radius, and each post's foot (x, z) and top (the frame's underside). */

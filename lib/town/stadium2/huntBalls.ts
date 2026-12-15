@@ -11,13 +11,14 @@
  * tests/stadium2-hunt.cjs checks each against the joined switch-on world: on the walk surface, not inside a collider, reached on
  * foot from the arrival square, >= 15 m from every other ball.
  */
+import {STADIUM_NAME} from '../../stadium/brand';/* Dec 14 2026: the stadium's name (the switch) */
 export type S2HuntSpot={x:number;y:number;z:number;name:string;clue:string;detail:string;near:string};
 const near='A ball is resting here. Walk over to pick it up!';
-const N='MLS GO Stadium · ';
+const N=`${STADIUM_NAME} · `;
 export const S2_HUNT_BALLS:Readonly<Record<string,S2HuntSpot>>={
  'stadium-gate':{x:-214.1,y:4.2,z:-146.1,name:N+'Gate A',near,
   clue:'Stewards in bright jackets meet the fans at the stadium’s corner gates. Look just outside Gate A, the north-east corner.',
-  detail:'Walk round the outside of MLS GO Stadium to its north-east corner. The ball rests on the ground just outside Gate A.'},
+  detail:`Walk round the outside of ${STADIUM_NAME} to its north-east corner. The ball rests on the ground just outside Gate A.`},
  'stadium-plaza-flags':{x:-328.3,y:4.2,z:7.9,name:N+'Gate C tunnel',near,
   clue:'Teams walk out to the pitch through a tunnel. The corner tunnel from Gate C, at the south-west corner, is hiding a ball.',
   detail:'Go in through Gate C at the stadium’s south-west corner and walk down its tunnel towards the pitch. The ball rests half-way along.'},

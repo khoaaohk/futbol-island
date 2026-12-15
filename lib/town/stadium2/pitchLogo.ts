@@ -10,6 +10,7 @@
 //     on the device: 2.3 cm a texel at 12 m) as two more quads IN THE SAME MESH: +0 draws, +0 textures, +0 programs, +4 triangles.
 //     parts.ts S2_SCREEN_BACK_ATLAS=false takes the old atlas marks off the backs (land the two together).
 import {s2ScreenBacks} from './parts';
+import {brandArt} from '../../stadium/dripfc';/* brand.ts: 'fi' = the wordmark lettered, no download */
 /** the backs' mark: width (m), lift off the back (m); the picture is drawn at `px` across (= stadiumWorld.ts PITCH_LOGO.px) */
 export const S2_BACK_LOGO={w:11.5,proud:.11,/* round3-finish: 8 cm outside the frame's back face (d 83.25 -> 83.33; no z-fight) */px:512,url:'/stadium/mlsgo/logo.webp',aspect:902/476} as const;
 /** round4-Q4 (ROUND4-SPEC Q2-2 / R2; the height ORDER is Q2's: stadiumWorld.ts:232 lays the logo, first-load code that may not import
@@ -45,8 +46,7 @@ export function s2PitchLogoAndBacks(T:Three,root:import('three').Object3D,backs=
   bm.matrixAutoUpdate=false;bm.updateMatrix();bm.userData.skipRoofObstacle=true;bm.userData.ownDraw=true;bm.visible=!!mat.map;root.add(bm);BACK.set(m,bm);}
  if(mat.map){m.visible=true;return 'backs added; picture already in';}
  if(typeof Image==='undefined'||typeof document==='undefined')return 'no picture (no DOM)';
- const img=new Image();img.decoding='async';
- img.onload=()=>{let src:HTMLImageElement|HTMLCanvasElement=img;try{const cv=document.createElement('canvas');cv.width=S2_BACK_LOGO.px;cv.height=Math.round(S2_BACK_LOGO.px/S2_BACK_LOGO.aspect);const c=cv.getContext('2d');if(c){c.imageSmoothingQuality='high';c.drawImage(img,0,0,cv.width,cv.height);src=cv;}}catch{/* the file as is */}
-  const tex=new T.Texture(src);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;/* = stadiumWorld.ts pitchLogo(): the picture as emissive (brand colours, not dulled by the turf light) */
-  mat.map=tex;mat.color.set('#000000');mat.emissive.set('#ffffff');mat.emissiveMap=tex;mat.needsUpdate=true;m.visible=true;const bk=BACK.get(m);if(bk)bk.visible=true;mat.addEventListener('dispose',()=>tex.dispose());};
- img.src=S2_BACK_LOGO.url;return 'backs added; picture loading';}
+ brandArt('logo',img=>{if(!img)return;let src=img;try{const cv=document.createElement('canvas');cv.width=S2_BACK_LOGO.px;cv.height=Math.round(S2_BACK_LOGO.px/S2_BACK_LOGO.aspect);const c=cv.getContext('2d');if(c){c.imageSmoothingQuality='high';c.drawImage(img,0,0,cv.width,cv.height);src=cv;}}catch{/* the file as is */}
+  const tex=new T.Texture(src as HTMLCanvasElement);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.needsUpdate=true;/* = stadiumWorld.ts pitchLogo(): the picture as emissive (brand colours, not dulled by the turf light) */
+  mat.map=tex;mat.color.set('#000000');mat.emissive.set('#ffffff');mat.emissiveMap=tex;mat.needsUpdate=true;m.visible=true;const bk=BACK.get(m);if(bk)bk.visible=true;mat.addEventListener('dispose',()=>tex.dispose());});
+ return 'backs added; picture loading';}

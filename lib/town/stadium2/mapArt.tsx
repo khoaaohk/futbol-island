@@ -4,6 +4,7 @@
  * the game chunk), onto S2RT.map; the map components call it through the handed-over global and draw nothing extra with the switch off.
  * No imports beyond React's JSX runtime: the map hands its colours / pins / destination helper in.
  */
+import {STADIUM_NAME} from '../../stadium/brand';/* Dec 14 2026: the stadium's name (the switch; a tiny pure module) */
 type MapColours={ink:string;yellow:string;paving:string};type Box={minX:number;maxX:number;minZ:number;maxZ:number};
 /** The NEW bowl at its true size and place (stadium2/layout.ts numbers: outer wall E/W 82.5 / N/S 102.5 m from the centre, the stands'
  *  inner edge 40 / 57.5, the rim from 64 / 81.5): the stand ring in the four stands' colours, the rooftop rim, the Main Entrance on the
@@ -12,7 +13,7 @@ export const S2_MAP_BOWL={ew:{wall:82.5,rim:64,inner:40},ns:{wall:102.5,rim:81.5
 function rr(cx:number,cz:number,hw:number,hl:number,r:number){return `M${cx-hw+r} ${cz-hl}H${cx+hw-r}A${r} ${r} 0 0 1 ${cx+hw} ${cz-hl+r}V${cz+hl-r}A${r} ${r} 0 0 1 ${cx+hw-r} ${cz+hl}H${cx-hw+r}A${r} ${r} 0 0 1 ${cx-hw} ${cz+hl-r}V${cz-hl+r}A${r} ${r} 0 0 1 ${cx-hw+r} ${cz-hl}Z`;}
 export function s2MapBowl(P:{x:number;z:number},C:MapColours,R:Box|null){const S2B=S2_MAP_BOWL,x=P.x,z=P.z,W=S2B.ew,N=S2B.ns,out=rr(x,z,W.wall,N.wall,34),rim=rr(x,z,W.rim,N.rim,24),inner=rr(x,z,W.inner,N.inner,8);
  return <><g data-west-stadium="s2-bowl">
-  <path aria-label="MLS GO Stadium rim" d={out+rim} fillRule="evenodd" fill="#e3d6c0" stroke={C.ink} strokeWidth="2"/>
+  <path aria-label={`${STADIUM_NAME} rim`} d={out+rim} fillRule="evenodd" fill="#e3d6c0" stroke={C.ink} strokeWidth="2"/>
   <path aria-label="Stadium stands" d={rim+inner} fillRule="evenodd" fill="#c96b4b" stroke={C.ink} strokeWidth="1.2"/>
   {[[0,-1],[0,1],[-1,0],[1,0]].map(([sx,sz],i)=><path key={i} d={sx?`M${x+sx*W.inner} ${z-N.inner+10}V${z+N.inner-10}`:`M${x-W.inner+10} ${z+sz*N.inner}H${x+W.inner-10}`} stroke={['#e8b730','#2f9a5a','#2f7fd0','#d04a3a'][i]/* N, S, W, E: the old map's stand colours */} strokeWidth="5"/>)}
   <rect aria-label="Main Entrance" data-s2-map-gate="main" x={x+W.wall-3} y={z-S2B.gate} width="6" height={S2B.gate*2} rx="1.5" fill={C.yellow} stroke={C.ink} strokeWidth="1"/>

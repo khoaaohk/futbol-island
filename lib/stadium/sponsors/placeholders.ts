@@ -17,6 +17,7 @@
 import {INK,PAPER,drawSponsorLabel,type AtlasRect,type CellSource,type Ctx2D} from './atlas';
 import type {SponsorSlot} from './slots';
 import {MLS_GO_ASPECT,MLS_GO_BAND} from '../dripfc';
+import {BRAND_WORD} from '../brand';
 
 /** The stadium's own decoded picture (Dec 11 2026: the MLS GO mark; may be missing: lettering instead). */
 export type HouseArt={mlsgo?:CellSource;band?:CellSource};
@@ -84,7 +85,7 @@ function fit(c:Ctx2D,img:CellSource,aspect:number,cx:number,cy:number,maxW:numbe
 function mark(c:Ctx2D,house:HouseArt|undefined,cx:number,cy:number,maxW:number,maxH:number,plate:boolean){
  const pad=plate?Math.min(maxW,maxH)*.08:0,h=Math.min(maxH-pad*2,(maxW-pad*2)/MLS_GO_ASPECT),w=h*MLS_GO_ASPECT;
  if(plate){c.fillStyle=PAPER_WHITE;c.fillRect(cx-w/2-pad,cy-h/2-pad,w+pad*2,h+pad*2);}
- if(house?.mlsgo)c.drawImage(house.mlsgo,cx-w/2,cy-h/2,w,h);else words(c,'MLS GO',cx,cy,h*.7,w,MLS_GREEN,'system-ui,-apple-system,sans-serif','900');
+ if(house?.mlsgo)c.drawImage(house.mlsgo,cx-w/2,cy-h/2,w,h);else words(c,BRAND_WORD,cx,cy,h*.7,w,MLS_GREEN,'system-ui,-apple-system,sans-serif','900');
 }
 const MLS_GREEN='#00ff17';// the mark's own green (sampled from the supplied PNG)
 
@@ -170,7 +171,7 @@ function drawStadiumFascia(c:Ctx2D,r:AtlasRect,house:HouseArt|undefined,index:nu
  const B=MLS_GO_BAND,row=FASCIA_ORDER[index%FASCIA_ORDER.length],mh=h*.8,mw=mh*B.cellW/B.cellH;
  row.forEach((v,i)=>{const cx=x+w*(i+.5)/row.length;
   if(house?.band)c.drawImage(house.band,v*B.cellW,0,B.cellW,B.cellH,cx-mw/2,y+(h-mh)/2,mw,mh);
-  else words(c,'MLS GO',cx,y+h/2,h*.5,w/row.length*.8,PAPER_WHITE,'system-ui,-apple-system,sans-serif','900');});
+  else words(c,BRAND_WORD,cx,y+h/2,h*.5,w/row.length*.8,PAPER_WHITE,'system-ui,-apple-system,sans-serif','900');});
  drawSponsorLabel(c,r);
 }
 /** adidas's fascia banner (kept for when the deal is final): black panel, mark + wordmark side by side, two lock-ups spaced along the cell, uniform scale (never squashed). */
