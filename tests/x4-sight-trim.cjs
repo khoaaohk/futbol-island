@@ -8,7 +8,7 @@
 //      where the sight line is under the parapet top and W is not within (half + 1 m) of a gate / tunnel mouth;
 //  (3) the controller: the zone set is applied on a zone change only (none per frame inside a zone), restored over the rim and on
 //      off(); it never takes a mesh another rule holds and gives back each mesh's own visibility.
-// usage: node tests/x4-sight-trim.cjs [--report]   (loads the island: ~1 min)
+// usage: node tests/x4-sight-trim.cjs [--report] [--spots]   (loads the island ~30 s; the envelope grid ~15 min; --spots = the 3 measured cameras only, ~40 s)
 const assert=require('node:assert/strict'),path=require('path');
 const base=path.resolve(__dirname,'..');const REPORT=process.argv.includes('--report');
 let n=0;const t=(name,fn)=>{try{fn();n++;}catch(e){console.error('FAIL',name);throw e;}};
