@@ -52,9 +52,11 @@ ok('fix 11: in the ring the enclosed receivers take NO sun shadow; in the stands
  cam(mid,-40,3.9);assert.ok(all.every(m=>m.receiveShadow===false),'ring: receivers off');assert.equal(other.receiveShadow,true,'not a ring mesh: untouched');
  cam(mid,-40,P.concourse.top+3.9);assert.ok(all.every(m=>m.receiveShadow===true),'mid concourse: on');
  cam(mid,40,3.9);assert.ok(all.every(m=>m.receiveShadow===false),'ring again');
- cam(e.inner+8,0,6);assert.ok(all.every(m=>m.receiveShadow===true),'lower stand: on');
+ cam(e.inner+8,20,6);assert.ok(all.every(m=>m.receiveShadow===true),'lower stand: on');
+ cam(e.inner+6,0,2.5);assert.ok(all.every(m=>m.receiveShadow===false),'the Main Entrance passage under the lower stand: off');
+ cam(e.inner+6,0,9);assert.ok(all.every(m=>m.receiveShadow===true),'over the passage (the stand): on');
  cam(mid,-20,3.9);cam(e.inner-3,0,2);assert.ok(all.every(m=>m.receiveShadow===true),'pitch side: on');
- const src=fs.readFileSync(path.join(base,'lib/town/stadium2/concourse.ts'),'utf8');assert.match(src,/if\(on!==CC\.on\)\{CC\.on=on;ringShadow\(on\);\}/,'flipped only on a change (never per frame)');cc.dispose();});
+ const src=fs.readFileSync(path.join(base,'lib/town/stadium2/concourse.ts'),'utf8');assert.match(src,/if\(sh!==shaded\)\{shaded=sh;ringShadow\(sh\);\}/,'flipped only on a change (never per frame)');cc.dispose();});
 
 ok('wayfinding: a floor chevron at every way in / out of the ring (14) and at the foot of every mid vomitory flight (4)',()=>{
  const ring=A.chevrons.filter(c=>c.level==='ring'),mid=A.chevrons.filter(c=>c.level==='mid');assert.equal(ring.length,14);assert.equal(mid.length,4);

@@ -477,11 +477,14 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
  let prepped=false,nightV=0;
  /* week-W5 fix 11 (audit B-05: long sun shadows + a 12 m wedge on the floor INSIDE the roofed ring): the bowl casts no shadow (mount.ts
     F4), so the sun's shadow map has nothing between it and the ring floor: a player / NPC / tree outside throws its shadow THROUGH the lower
-    deck onto the ring. While the camera is in the ring (CC.on: the ring, its halls, passages and corner tunnels; not the mid concourse,
-    the stands or the pitch side) the enclosed RECEIVERS take no sun shadow: this mesh, the ring's floor skin + halls (stadium2-entrances)
+    deck onto the ring. While the camera is in the ring (CC.on: the ring, its halls and corner gate tunnels) or in a passage under the lower
+    stand (Main Entrance / West Gate, ring -> pitch; not the mid concourse, the stands or the pitch side) the enclosed RECEIVERS take no sun shadow: this mesh, the ring's floor skin + halls (stadium2-entrances)
     and the bowl's merged walls (stadium2-<group>); they keep their baked / painted shading. `receiveShadow` is a uniform in three r169
     (WebGLRenderer setProgram): +0 programs; flipped only when the state changes (never per frame). Leaving the ring restores every flag. */
- let rcv:T.Mesh[]|null=null;
+ let rcv:T.Mesh[]|null=null,shaded=false;
+ /** the straight sides' passages under the lower stand (ring -> pitch: Main Entrance + West Gate), under their 6.4 m head: roofed too */
+ const PASS=P.sides.flatMap(sd=>sd.passages.map(pg=>{const o0=s2World(sd,0,0),d1=s2World(sd,1,0),a1=s2World(sd,0,1);return {ox:o0.x,oz:o0.z,dx:d1.x-o0.x,dz:d1.z-o0.z,ax:a1.x-o0.x,az:a1.z-o0.z,a:pg.a,half:pg.half,h:pg.h,d0:sd.inner,d1:sideDepths(sd).lowerBack};}));
+ const inPass=(x:number,y:number,z:number)=>y<P.baseY+6.4&&PASS.some(q=>{const d=(x-q.ox)*q.dx+(z-q.oz)*q.dz,a=(x-q.ox)*q.ax+(z-q.oz)*q.az;return d>q.d0+.5&&d<q.d1&&Math.abs(a-q.a)<q.half;});
  const ringShadow=(inRing:boolean)=>{if(!rcv){rcv=[paintMesh];for(const c of o.town.children){const k=c as T.Mesh;if(k.isMesh&&S2_RING_RECEIVERS.includes(k.name)&&k.receiveShadow)rcv.push(k);}}
   for(const m of rcv)m.receiveShadow=!inRing;};
  const api:ConcourseMount={off:false,meshes,
@@ -492,9 +495,9 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
       soffit (the mid level and the hall stairs; the camera over the lower deck's back rows within 4 m of the mid's parapet line); CC (the
       ring's shop windows, storeFronts.ts) stays the ring only */
    const inB=!api.off&&inS2Bowl(cx,cz,-1.5),d=inB?ringAt(cx,cz).d:-1e9,on=inB&&cy<P.baseY+6.9&&d>LBk-3,show=on||inB&&cy<P.baseY+P.upper.soffit&&d>LBk-4;
-   if(on!==CC.on){CC.on=on;ringShadow(on);}if(show!==paintMesh.visible){paintMesh.visible=show;if(atlasMesh)atlasMesh.visible=show;}},
+   if(on!==CC.on)CC.on=on;{const sh=on||inB&&inPass(cx,cy,cz);if(sh!==shaded){shaded=sh;ringShadow(sh);}}if(show!==paintMesh.visible){paintMesh.visible=show;if(atlasMesh)atlasMesh.visible=show;}},
   night(v){nightV=v;if(mat)(mat as T.MeshStandardMaterial).emissiveIntensity=S2N.ringSign*v;},
-  dispose(){gone=true;if(rcv&&CC.on)ringShadow(false);if(raf)cancelAnimationFrame(raf);for(const m of meshes){m.removeFromParent();m.geometry.dispose();}tex?.dispose();mat?.dispose();CC.on=false;},
+  dispose(){gone=true;if(rcv&&shaded)ringShadow(false);if(raf)cancelAnimationFrame(raf);for(const m of meshes){m.removeFromParent();m.geometry.dispose();}tex?.dispose();mat?.dispose();CC.on=false;},
   stats:()=>({paintTris:A.paintTris,atlasTris:A.atlasTris,on:CC.on,atlas:tex?AW+'x'+AH:null,steps})};
  if(typeof window!=='undefined')(window as unknown as {__s2cc?:unknown}).__s2cc=api;// headless probes (switch on only)
  return api;}
