@@ -274,7 +274,11 @@ export function s2LandscapePlan():LandscapePlan{
  *  line (plazaInner) and off the walks, the plinth + kiosks, the trails, the court; at a paved tree it stops ON the pit's frame (square).
  *  Ends are refined to 1 cm (clipJoint). Rects in world x / z. */
 let jointMemo:{x0:number;x1:number;z0:number;z1:number}[]|null=null;
-export function s2PlazaJoints(){if(jointMemo)return jointMemo;const F=S2_FORECOURT,h=PLAZA_JOINT.w/2,G=globePlace(),trails=parkPathLines(),K=S2_COURT.keep,P=kerbLine(),plan=s2LandscapePlan();
+export function s2PlazaJoints(){if(jointMemo)return jointMemo;const g=s2PlazaJoints__steps();let r=g.next();while(!r.done)r=g.next();return r.value;}
+/** night-E (BUILD 2 measured: this first, memoised call was ONE ~100 ms step of the deferred bowl build on WebKit, the only task > 50 ms
+ *  after control): the same grid as a generator, a yield between the joint lines (W2b's rule: the steps only gain yields; the output is
+ *  the same, s2PlazaJoints drains it; dress.ts yield*s it inside s2Dress__steps). */
+export function* s2PlazaJoints__steps():Generator<void,{x0:number;x1:number;z0:number;z1:number}[],unknown>{if(jointMemo)return jointMemo;const F=S2_FORECOURT,h=PLAZA_JOINT.w/2,G=globePlace(),trails=parkPathLines(),K=S2_COURT.keep,P=kerbLine(),plan=s2LandscapePlan();
  const pits=[...plan.trees.filter(t=>t.zone==='forecourt-row'||t.zone==='court')/* ROUND4-Q7: the globe's frame arc is not planted (the grove's north row) */],O=PIT_OUT,W={...FC_WALK,maxX:S2_INLAY.walkEnd},S=FC_SHOP_WALK;
  /* ROUND4-Q3 (T3: every line ends on an edge): the walks' edge bands are 0.3 / 0.25 m wide: the joints end 0.1 m UNDER them (was 0.3 m
     out: on the band's outer line, or 5 cm short of it) */
@@ -285,8 +289,8 @@ export function s2PlazaJoints(){if(jointMemo)return jointMemo;const F=S2_FORECOU
   &&!onS2Walk(x,z,S2_WALK.edge-.1)&&(nearSouthLanding(x,z)/* ROUND4-Q3: there the landing decides */||!trails.some(t=>segDistance(x,z,t)<TRAIL_WIDTH/2+.3));
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}x0=Math.max(x0,-205);
  const out:{x0:number;x1:number;z0:number;z1:number}[]=[];
- for(let x=F.minX+5*Math.ceil((x0-F.minX)/5);x<x1;x+=5)out.push(...clipJoint({x0:x-h,x1:x+h,z0,z1},ok));
- for(let z=F.minZ+5*Math.ceil((z0-F.minZ)/5);z<z1;z+=5)out.push(...clipJoint({x0,x1,z0:z-h,z1:z+h},ok));
+ yield;for(let x=F.minX+5*Math.ceil((x0-F.minX)/5);x<x1;x+=5){out.push(...clipJoint({x0:x-h,x1:x+h,z0,z1},ok));yield;}
+ for(let z=F.minZ+5*Math.ceil((z0-F.minZ)/5);z<z1;z+=5){out.push(...clipJoint({x0,x1,z0:z-h,z1:z+h},ok));yield;}
  return jointMemo=out.filter(r=>Math.max(r.x1-r.x0,r.z1-r.z0)>=1.5/* ROUND4-Q3 (audit: a < 1.5 m stub by the globe ring): no piece shorter than 1.5 m */);}
 /** night-n3's baked "rest" joints: ROUND3-R3: none (s2PlazaJoints draws the whole plaza's grid in one piece). */
 export function s2PlazaJointsRest():{x0:number;x1:number;z0:number;z1:number}[]{return [];}
