@@ -22,6 +22,7 @@ function makeBundle(root,entries){
   if(file.startsWith('stub:')){mods.set(file,{code:STUB[file.slice(5)],deps:{}});order.push(file);return;}
   const src=fs.readFileSync(file,'utf8');let code,deps={};
   if(file.endsWith('.json'))code='module.exports='+src+';';
+  else if(/\.(css|scss)$/.test(file))code='module.exports={};';/* Dec 14 2026 (brand-fi): CSS modules reached through the lazy stadium HUDs broke the whole bundle in new Function (the extras then found no module) */
   else if(file.endsWith('three/build/three.cjs'))code=src;
   else{const tr=ts.transpileModule(src,{fileName:file,compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,allowJs:true,sourceMap:true,jsx:ts.JsxEmit.ReactJSX}});
    code=tr.outputText.replace(/\n\/\/# sourceMappingURL=.*$/,'');code=code.replace(/\bimport\.meta\b/g,'({url:location.href})');/* Dec 11 2026: a module using import.meta (islandPackDecode.ts worker URL) broke the whole bundle in new Function */if(tr.sourceMapText)maps.set(rel(file),tr.sourceMapText);}

@@ -28,6 +28,7 @@ const RULES=[
  {at:/^lib\/town\/world\.ts:\d+ Object\.boardMaterial/,caller:/^lib\/town\/trainWorld\.ts/,family:'station-board',inst:()=>'atlas',outcome:'bake',area:'rail',signsRow:9},
  {at:/^lib\/town\/world\.ts:\d+ Object\.boardMaterial/,caller:/^lib\/town\/railComic\.ts/,family:'rail-comic',inst:()=>'atlas',outcome:'bake',area:'rail',signsRow:10},
  {at:/^lib\/town\/stadiumWorld\.ts:\d+ img\.onload/,family:'stadium-logo',outcome:'file',area:'stadium',why:'an image file the game already downloads (PITCH_LOGO.url)'},
+ {at:/^lib\/town\/stadiumWorld\.ts:\d+ eval/,kind:'canvas',w:512,family:'stadium-logo',outcome:'file',area:'stadium',why:'brand-fi (Dec 14 2026): the centre mark drawn at run time by dripfc.ts brandArt (the wordmark; nothing baked, as the MLS GO picture was not)'},
  {at:/^lib\/town\/trainRunning\.ts:\d+ buildBoards/,family:'departure-boards',outcome:'live',area:'rail',signsRow:30,why:'next-train rows redrawn at 1 Hz'},
  {at:/^lib\/town\/trainWraps\.ts:\d+ /,family:'train-wraps',inst:()=>'atlas',outcome:'bake',area:'rail',signsRow:11,why:'baked AFTER the club art arrives (the final picture)'},
  {at:/^lib\/town\/fishing\/fishSilhouette\.ts:\d+ /,family:'fish-silhouette',outcome:'data',area:'misc',why:'computed DataTexture'},
