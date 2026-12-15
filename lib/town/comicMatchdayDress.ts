@@ -200,8 +200,8 @@ export function drawMatchdaySigns(ctx:CanvasRenderingContext2D){const A=M.MATCH_
  const ball=(cx:number,cy:number,r:number,a:string,b:string)=>{ctx.fillStyle=a;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();ctx.fillStyle=b;for(let i=0;i<5;i++){const q=i*1.2566-1.5708;ctx.beginPath();ctx.arc(cx+Math.cos(q)*r*.62,cy+Math.sin(q)*r*.62,r*.2,0,7);ctx.fill();}ctx.beginPath();ctx.arc(cx,cy,r*.24,0,7);ctx.fill();};
  const drop=(cx:number,cy:number,r:number,col:string)=>{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(cx,cy-r*2.05);ctx.lineTo(cx+r*.85,cy-r*.53);ctx.arc(cx,cy,r,-.56,Math.PI+.56);ctx.lineTo(cx,cy-r*2.05);ctx.fill();};
  ctx.clearRect(0,0,A.w,A.h);ctx.textAlign='center';ctx.textBaseline='middle';
- {const [x,y,w,h]=A.arch;ground(A.arch,TEAL);text(W.arch,x+w/2,y+h/2+2,w-150,50,CREAM,ital);drop(x+40,y+h/2+12,18,GOLD);drop(x+w-40,y+h/2+12,18,GOLD);}
- {const [x,y,w,h]=A.crest;drop(x+w/2,y+h*.62,w*.4,CREAM);ball(x+w/2,y+h*.63,w*.25,TEAL,CREAM);}
+ {const [x,y,w,h]=A.arch;ground(A.arch,TEAL);text(W.arch,x+w/2,y+h/2+2,w-150,50,CREAM,ital);ball(x+40,y+h/2+2,17,GOLD,TEAL);ball(x+w-40,y+h/2+2,17,GOLD,TEAL);}/* Dec 14 r2: gold balls, not the club's drops */
+ {const [x,y,w,h]=A.crest;ctx.fillStyle=CREAM;ctx.beginPath();ctx.arc(x+w/2,y+h/2,Math.min(w,h)*.46,0,7);ctx.fill();ball(x+w/2,y+h/2,Math.min(w,h)*.34,TEAL,CREAM);}/* Dec 14 r2: a round badge with a plain ball (no club drop / monogram) */
  {const [x,y,w,h]=A.record;ground(A.record,INK,GOLD);text(W.record.head,x+w/2,y+26,w-26,19,GOLD);text(W.record.value,x+w/2,y+84,w-30,78,CREAM);text(W.record.foot,x+w/2,y+h-18,w-24,12,'#a9d8e8');}
  {const [x,y,w,h]=A.welcome,B=W.welcome;ground(A.welcome,CREAM);ctx.fillStyle=TEAL;ctx.fillRect(x,y,w,56);text(B.head,x+w/2,y+29,w-120,38,CREAM,ital);drop(x+30,y+34,12,GOLD);drop(x+w-30,y+34,12,GOLD);
   text(B.sub,x+w/2,y+78,w-40,17,RED);text(B.home,x+w/2,y+112,w-40,38,TEAL,ital);text('v',x+w/2,y+142,40,18,INK);text(B.away,x+w/2,y+172,w-40,34,RED,ital);ctx.fillStyle=GOLD;ctx.fillRect(x+24,y+196,w-48,4);text(B.when,x+w/2,y+216,w-36,17,INK);text(B.foot,x+w/2,y+240,w-36,12,TEAL);void h;}

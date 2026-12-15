@@ -103,7 +103,7 @@ ok('source: no canvas / text source builds "Welcome to <name>" or "home of <club
   const s=fs.readFileSync(f,'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:'"`\\])\/\/.*$/gm,'$1');
   for(const m of s.matchAll(/(welcome to|home of|welcomes you)[^'"`\n]{0,4}\$\{(STADIUM_NAME|STADIUM_NAME_CAPS|BRAND_WORD)\b/gi))bad.push(rel+': '+m[0]);
   for(const m of s.matchAll(/['"`][^'"`\n]*(welcome to|home of)\s+(the )?(MLS|DRIP|FUTBOL ISLAND STADIUM)[^'"`\n]*['"`]/gi))bad.push(rel+': '+m[0].slice(0,80));}
- assert.deepEqual(bad,[]);const d=fs.readFileSync(path.join(base,'lib/town/comicMatchdayDress.ts'),'utf8');assert.ok(!/W\.crest/.test(d)&&/A\.crest;drop\([^;]*\);ball\(/.test(d),'crest = drop + ball');
+ assert.deepEqual(bad,[]);const d=fs.readFileSync(path.join(base,'lib/town/comicMatchdayDress.ts'),'utf8');assert.ok(!/W\.crest/.test(d)&&/\{const \[x,y,w,h\]=A\.crest;[^}]*ball\(/.test(d)&&!/\{const \[x,y,w,h\]=A\.(crest|arch);[^}]*drop\(/.test(d),'arch + crest: plain balls, no club drop');
  assert.ok(fs.readFileSync(path.join(base,'lib/town/railComic.ts'),'utf8').includes("home of ${st.id==='west'?'the Stadium':I.club}"),'West Beach board: home of the Stadium');});
 
 // ---- 4. built output
