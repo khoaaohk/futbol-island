@@ -14,8 +14,8 @@ const staticImports=src=>[...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s*'([^
   assert.match(town,new RegExp(`\\b${part}=(?:stableMemo\\()?dynamic\\(\\(\\)=>(?:retryImport\\(\\(\\)=>)?import\\('\\./${part}'\\)(?:\\))?,\\{ssr:false\\}\\)`),`${part} loads with next/dynamic`);
  // Dialogs that stay mounted once opened (close animation, focus restore) mount the first time they are wanted.
  for(const [part,flag] of [['conversation','conversationOpen'],['onboarding','onboardingOpen'],['coaches','coachesOpen'],['customizer','customizerOpen']])
-  /* night-H: night-E's Talk wait (talk-wait test) mounts the conversation CLOSED while its chunk comes (its CSS loads alongside): `conversationOpen||talkWait` */
-  assert(town.includes(`mountWhen('${part}',${flag})&&`)||part==='conversation'&&/mountWhen\('conversation',conversationOpen\|\|talkWait(\/\*[^*]*\*\/)?\)&&/.test(town),`${part} mounts on first open`);
+  /* night-H: night-E's Talk wait (talk-wait test) mounts the conversation CLOSED while its chunk comes (its CSS loads alongside): `conversationOpen||talkWait`; Y1 adds `||hudFocus==='talk'` (mounted closed at the Talk prompt) */
+  assert(town.includes(`mountWhen('${part}',${flag})&&`)||part==='conversation'&&/mountWhen\('conversation',conversationOpen\|\|talkWait\|\|hudFocus==='talk'(\/\*[^*]*\*\/)?\)&&/.test(town),`${part} mounts on first open`);
  assert(town.includes("mountWhen('vending',storeOpen&&!isDrinkMachine(vendingId))&&<VendingMachine"),'the vending machine mounts on first open');
  assert.match(town,/\{fieldCatalog&&<FieldLearning /,'lessons mount only while a pitch menu is open (as before)');
  // The customizer used to grant the starter kit when it mounted at boot: Town still does, at the same moment.
