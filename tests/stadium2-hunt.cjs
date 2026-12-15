@@ -65,16 +65,30 @@ const fp=o=>[o.x,o.z,o.w,o.d].join(':'),roofBy=new Map(S2W.roofs.map(r=>[fp(r),r
 const blocked=(x,z,h,hb=h)=>{for(const q of pg(x,z))if((h>=q.floor-.2&&h<q.top||hb>=q.floor-.2&&hb<q.top)&&S.insideObstacle(x,z,q,R2))return true;const elev=h>B+1;
  for(const o of og(x,z)){if(!S.insideObstacle(x,z,o,R2))continue;const b=roofBy.get(fp(o));if(b?b.height>hb+.35:!elev)return true;}return false;};
 const pf=L.s2Platform(),box={minX:pf.minX-14,maxX:pf.maxX,minZ:pf.minZ,maxZ:pf.maxZ},onPitch=(x,z)=>Math.abs(x-P.centre.x)<P.pitch.w/2+1&&Math.abs(z-P.centre.z)<P.pitch.l/2+1;
+/* x6-majors (NIGHT-F M1, Dec 15 2026: stadium-lawn behind the west boards was never picked up on the candidate): REAL reachability. A hunt
+   walk may not cross a zone that takes the player over or changes his mode: the live venue's pitch + JOIN_PITCH_MARGIN (liveJoinRuntime
+   venueAt: the exhibition's Learn / Play bar, the join picker, the pitch lessons, the match the bots play on it). The boards' gaps open
+   onto that zone, so a ball behind the boards counts only if the apron behind them is reached from a corner without it. */
+const VEN=load(path.join(base,'lib/town/venues.ts')).STADIUM_VENUE,JM=+/JOIN_PITCH_MARGIN=([\d.]+)/.exec(fs.readFileSync(path.join(base,'lib/town/liveJoin.ts'),'utf8'))[1];
+const inJoin=(x,z)=>Math.abs(x-VEN.x)<VEN.width/2+JM&&Math.abs(z-VEN.z)<VEN.length/2+JM;
 const st=.25,seen=new Map(),key=(x,z,h)=>Math.round(x/st)+':'+Math.round(z/st)+':'+Math.round(h*10),q=[];
 const push=(x,z,h)=>{const k=key(x,z,h);if(seen.has(k))return;seen.set(k,{x,z,h});q.push([x,z,h]);};
 {const a=LAND.S2_ARRIVAL;push(Math.round(a.x/st)*st,Math.round(a.z/st)*st,B);}/* the arrival square: where the train / map put a player down */
-while(q.length){const [x,z,h]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const nx=x+dx,nz=z+dz;if(nx<box.minX||nx>box.maxX||nz<box.minZ||nz>box.maxZ||onPitch(nx,nz)||!onLand(nx,nz))continue;
+while(q.length){const [x,z,h]=q.pop();for(const [dx,dz] of [[st,0],[-st,0],[0,st],[0,-st]]){const nx=x+dx,nz=z+dz;if(nx<box.minX||nx>box.maxX||nz<box.minZ||nz>box.maxZ||inJoin(nx,nz)||!onLand(nx,nz))continue;
  const nh=travel.surface(nx,nz,h);if(nh>h+.41)continue;if(blocked(nx,nz,h,Math.max(h,nh)))continue;{const a=SWF.standAt(x,z,h-B),ai=!!a&&a.in,b=SWF.standAt(nx,nz,h-B);if((ai||b&&b.in)&&Math.abs(nh-h)>.41)continue;}if(h-nh>1)continue;push(nx,nz,nh);}}
 const cells=[...seen.values()];
+/* x6: the game's loose-ball pickup (lib/graphics/coinHunt.ts): the player's feet within 1.1 m (here 1.0) and |dy| < 0.75 (here 0.5) */
+const reach=b=>cells.some(c=>Math.hypot(c.x-b.x,c.z-b.z)<1&&Math.abs(c.h-b.y)<.5);
 ok('ON: every stadium ball on a walk floor, not inside a collider, reached on foot from the arrival square (3-D flood, '+cells.length+' cells), off the pitch',()=>{
  for(const s of on){const f=travel.surface(s.x,s.z,s.y+.05);assert.ok(Math.abs(f-s.y)<.1,s.id+': floor '+f.toFixed(2)+' under the ball at y '+s.y);
   assert.ok(!blocked(s.x,s.z,s.y),s.id+': inside a collider');assert.ok(!onPitch(s.x,s.z),s.id+': on the pitch');
-  assert.ok(cells.some(c=>Math.hypot(c.x-s.x,c.z-s.z)<.5&&Math.abs(c.h-s.y)<.3),s.id+': not reached on foot from the arrival square');}});
+  assert.ok(reach(s),s.id+': not reached on foot from the arrival square');assert.ok(!inJoin(s.x,s.z),s.id+': in the pitch / join zone');}});
+ok('ON (x6): real reachability has teeth: spots a player cannot pick up WITHOUT the pitch zone, a jump or a fly fail',()=>{
+ /* NIGHT-F M1 re-checked with real stick input on the candidate (stadium/x6/all13.cjs, lawn.cjs): all 13 picked up, the join bar never up;
+    stadium-lawn (-325.5, -83.5) is reached along the west apron from the north-west corner. These are the shapes that must NOT pass: */
+ for(const [why,b] of [['the pitch-side strip between the touchline and the west boards (the exhibition\'s join zone)',{x:-321,y:B,z:-83.5}],
+  ['on the pitch',{x:-300,y:B,z:-60}],['in the air over the west apron (a flyer\'s spot)',{x:-325.5,y:B+3,z:-83.5}],['on a lower-deck row\'s riser, 0.2 m off its floor',{x:-331,y:B+.7,z:-83.5}]])
+  assert.ok(!(reach(b)&&!inJoin(b.x,b.z)),why+' passed');});
 ok('ON: every stadium ball >= 15 m from every other ball in the hunt',()=>{
  for(const s of on)for(const o of Q.COIN_QUEST)if(o!==s){const d=Math.hypot(o.x-s.x,o.z-s.z);assert.ok(d>=15,s.id+' is '+d.toFixed(1)+' m from '+o.id);}});
 console.log('stadium2-hunt: '+n+' ok');
