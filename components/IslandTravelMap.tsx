@@ -13,9 +13,15 @@ const GASHA_KEY=capsuleGlyph(12,12,5.8);// the Gashapon entry's capsule (Nov 9 2
 import {usePartyHasFriends} from './FriendMapDots';
 import {usePlayersOnMap} from './PlayerMapDots';
 import type {FriendDot} from '@/lib/town/friendMarks';
-import {TRAIN_PINS} from './TrainMapMarks';
 import styles from './IslandTravelMap.module.css';
-import {mapLabelScale} from '@/lib/town/mapLayout';
+import {mapLabelScale,MAP_PLACES} from '@/lib/town/mapLayout';
+/** X5 (Dec 15 2026, WEEK-AUDIT-2 #4): the stadium's pin. A first-timer's map opened with it off the left edge on a phone; the map now opens
+ *  with it in view whenever the player can stay in view too (stadiumPan), and it wears "NEW" until the player has been there
+ *  (STADIUM_SEEN_KEY, written once by stadium2Area.ts on the first arrival near the bowl). */
+const STAD=MAP_PLACES[5].point;export const STADIUM_SEEN_KEY='fi2-stadium-seen-v1';const seen=()=>{try{return !!localStorage.getItem(STADIUM_SEEN_KEY);}catch{return true;}};
+/** The opening pan's x: centred on the player, moved west just enough that the stadium pin + its short label (`m` px) are in view, if the
+ *  player then stays `m` px inside the right edge; else centred as before. Pure (tests/x5-first-visit.cjs). */
+export const stadiumPan=(px:number,sx:number,w:number,m=56)=>sx-m>=px+m-w?Math.min(px-w/2,sx-m):px-w/2;
 import {comicOn} from '@/lib/graphics/comicLook';
 type Props={position:{x:number;z:number};open:boolean;onOpenChange:(open:boolean)=>void;onSelect:(destination:MapDestination)=>void;roads:MapFootprint[];buildings:MapFootprint[]};
 type Direction='up'|'right'|'down'|'left';
@@ -71,7 +77,7 @@ export default function IslandTravelMap({position,open,onOpenChange,onSelect,roa
  const clamp=(x:number,y:number)=>({x:Math.round(Math.min(maxX,Math.max(0,x))),y:Math.round(Math.min(maxY,Math.max(0,y)))});
  useEffect(()=>{if(!open){needsCenter.current=true;return;}const el=view.current;if(!el)return;const measure=()=>{const w=el.clientWidth,h=el.clientHeight,fit=matchMedia(MAP_FIT_QUERY).matches;setSize(s=>s.w===w&&s.h===h&&s.fit===fit?s:{w,h,fit});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[open]);
  // Open centred on the player; after a resize just keep the view inside the map.
- useLayoutEffect(()=>{if(!open||!scale)return;if(needsCenter.current){needsCenter.current=false;setEased(false);setPan(clamp((position.x-MAP_X)*scale-size.w/2,(position.z-MAP_Z)*scale-size.h/2));}else setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});},[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps
+ useLayoutEffect(()=>{if(!open||!scale)return;if(needsCenter.current){needsCenter.current=false;setEased(false);setPan(clamp(stadiumPan((position.x-MAP_X)*scale,(STAD.x-MAP_X)*scale,size.w),(position.z-MAP_Z)*scale-size.h/2));}else setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});},[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps
  const move=(dir:Direction)=>{const p=panRef.current,dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;const next=clamp(p.x+dx*size.w*STEP,p.y+dy*size.h*STEP);if(next.x===p.x&&next.y===p.y)return;setEased(true);setPan(next);
   // An arrow that is about to disable itself would drop focus to the page: hand it to the map so arrow keys keep working.
   const atEdge=dir==='up'?next.y<=0:dir==='left'?next.x<=0:dir==='down'?next.y>=maxY:next.x>=maxX,active=document.activeElement;
@@ -110,34 +116,15 @@ export default function IslandTravelMap({position,open,onOpenChange,onSelect,roa
  useEffect(()=>{if(!tip)return;const down=(e:globalThis.PointerEvent)=>{const t=e.target;if(t instanceof Element&&t.closest('[data-legend-tip]'))return;setTip(null);};
   window.addEventListener('pointerdown',down,true);return()=>window.removeEventListener('pointerdown',down,true);},[tip]);
  const onTipBlur=(e:React.FocusEvent)=>{const next=e.relatedTarget;if(next instanceof Element&&next.closest('[data-legend-tip]'))return;setTip(null);};
- // Off-screen station chips (AAA 3, Nov 25 2026; live audit #4: a phone's map opened with 3 of the 5 station pins off screen, and a
- // finger never drags the map). Every station pin outside the frame gets a small chip on that edge ("‹ West Beach"); a tap eases the
- // map over to it. Fitting the whole line instead would draw the island at a third of its size on a phone (24 px pins, unreadable
- // labels). Worked out per render from the pan (no loop, nothing while closed); none on desktop, where every pin is on screen.
- // Owner Nov 25 2026 ("unable to transport" from the train, phone): an edge chip can sit over a place's pin that is on screen (the map
- // can pan no further, e.g. the Arcade under "‹ West Beach"); a tap there travels to that place, as tapping the pin would.
- const pinUnder=(x:number,y:number)=>{for(const el of document.elementsFromPoint(x,y)){const d=el.closest('.map-destination');if(d&&!d.closest('button'))return d;}return null;};
- // Nov 27 2026 (owner: "remove the north west beach, summit isle, and coral indicator with the arrows. keep the map simpler"): the
- // off-screen station chips are off; the pan arrows already move the map. (The builder is kept, unused, behind SHOW_STATION_CHIPS.)
- const SHOW_STATION_CHIPS=false;
- const chips=!SHOW_STATION_CHIPS||!scale||size.fit?[]:(()=>{const out:{id:string;name:string;side:'left'|'right'|'top'|'bottom';at:number;px:number;py:number}[]=[],M=14;
-  for(const p of TRAIN_PINS){const px=(p.x-MAP_X)*scale+offX,py=(p.z-MAP_Z)*scale+offY,sx=px-pan.x,sy=py-pan.y;
-   if(sx>M&&sx<size.w-M&&sy>M&&sy<size.h-M)continue;
-   const side=sx<=M?'left':sx>=size.w-M?'right':sy<=M?'top':'bottom';out.push({id:p.st.id,name:p.st.name,side,at:side==='left'||side==='right'?sy:sx,px,py});}
-  // along each edge: keep clear of the corner arrows and of each other (44 px apart)
-  for(const side of ['left','right','top','bottom'] as const){const row=out.filter(c=>c.side===side).sort((a,b)=>a.at-b.at),lo=side==='left'||side==='right'?64:96,hi=(side==='left'||side==='right'?size.h-84:size.w-96);
-   let prev=-1e9;for(const c of row){c.at=Math.max(lo,Math.min(hi,c.at),prev+44);prev=c.at;}for(let i=row.length-1,next=1e9;i>=0;i--){row[i].at=Math.min(row[i].at,next-44);next=row[i].at;}}
-  return out;})();
- const showPin=(c:{px:number;py:number})=>{setEased(true);setPan(clamp(c.px-size.w/2,c.py-size.h/2));};
+ // X5 (Dec 15 2026): the off-screen station chips (off since the owner's Nov 27 ruling) and their unused builder are gone (first-load bytes).
  const stageStyle:CSSProperties=scale?{left:offX,top:offY,width:stageW,height:stageH,transform:`translate3d(${-pan.x}px,${-pan.y}px,0)`}:{visibility:'hidden'};
  return <dialog ref={dialog} data-look={comicOn()?'comic':undefined} className={`${styles.dialog} ${open?styles.entering:styles.leaving}`} aria-labelledby="town-dialog-title" onCancel={e=>{e.preventDefault();if(tip){setTip(null);return;}onOpenChange(false);}} onClose={()=>{if(open)onOpenChange(false);/* rc-lag6: native close (Escape without activation skips `cancel`) syncs the state */}} onClick={e=>{if(e.target===e.currentTarget)onOpenChange(false);}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'&&tip){e.preventDefault();setTip(null);}}} onKeyUp={e=>e.stopPropagation()}>
  <section className={`${styles.panel} ${shell.shell} ${shell.white}`}><header className={shell.header}><div><h2 id="town-dialog-title">Pick your patch</h2></div><DoneButton ref={close} onDone={()=>onOpenChange(false)}/></header>
  <div className={`${shell.body} ${styles.body}`}><ul className={styles.legend} aria-label="Map key" data-map-legend data-legend-count={legend.length}>{legend.map(({tip:kind,...item})=><li key={item.label}>{kind?<button type="button" className={styles.legendTip} data-legend-tip={kind} aria-label={legendTipText(kind)} onClick={e=>showTip(kind,e.currentTarget)} onFocus={e=>showTip(kind,e.currentTarget)} onBlur={onTipBlur}><LegendMark {...item}/><span>{item.label}</span></button>:<><LegendMark {...item}/><span>{item.label}</span></>}</li>)}</ul>
     <div className={styles.frame} onKeyDown={onKeyDown}>
 <div ref={view} className={styles.map} data-map-fit={size.fit?'true':undefined} tabIndex={0} role="region" aria-label="Island map. Tap a place to travel there; use the arrow keys to move the map." onFocus={onFocus} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag} onClickCapture={e=>{if(swallowClick.current&&e.detail!==0){swallowClick.current=false;e.preventDefault();e.stopPropagation();}}}>
-   <div ref={stage} className={styles.stage} data-eased={eased?'true':undefined} style={stageStyle}><IslandOverview markerPosition={position} roads={roads} buildings={buildings} onSelect={onSelect} friends={open} onFriendTip={friendTip} labelScale={scale?mapLabelScale(scale):1}/></div>
+   <div ref={stage} className={styles.stage} data-eased={eased?'true':undefined} style={stageStyle}><IslandOverview markerPosition={position} roads={roads} buildings={buildings} onSelect={onSelect} friends={open} onFriendTip={friendTip} labelScale={scale?mapLabelScale(scale):1}/>{open&&!seen()&&<b className={styles.newPin} style={{left:(STAD.x-MAP_X)*scale,top:(STAD.z-MAP_Z)*scale}} aria-hidden="true">NEW</b>}</div>
   </div>
-  {chips.map(c=><button key={c.id} type="button" className={styles.stationChip} data-station-chip={c.id} data-side={c.side} style={c.side==='left'||c.side==='right'?{top:Math.round(c.at)}:{left:Math.round(c.at)}} aria-label={`Show ${c.name} station on the map`} onClick={e=>{const pin=e.detail>0?pinUnder(e.clientX,e.clientY):null;if(pin){pin.dispatchEvent(new MouseEvent('click',{bubbles:true}));return;}showPin(c);}}>{c.side==='left'?<Icon name="up" size={14} style={{transform:'rotate(270deg)'}}/>:c.side==='top'?<Icon name="up" size={14}/>:null}<span>{c.name}</span>{c.side==='right'?<Icon name="up" size={14} style={{transform:'rotate(90deg)'}}/>:c.side==='bottom'?<Icon name="up" size={14} style={{transform:'rotate(180deg)'}}/>:null}</button>)}
   {ARROWS.map(({dir,label,rotate})=><button key={dir} type="button" className={styles.arrow} data-dir={dir} hidden={!scale||hidden(dir)} disabled={!can[dir]} aria-label={label} data-tip={label} onClick={()=>move(dir)}><Icon name="up" size={22} style={rotate?{transform:`rotate(${rotate}deg)`}:undefined}/></button>)}
  </div></div></section>
  {tip&&<div key={tip.friend?`friend-${tip.friend.id}`:tip.kind} ref={tipEl} id="map-tip" role="tooltip" className={styles.tip} data-tip-kind={tip.kind} style={{left:tip.x,'--tip-top':`${tip.top}px`,'--tip-bottom':`${tip.bottom}px`} as CSSProperties}>{tip.friend?<><strong>{tip.friend.name}</strong> <span>{tip.friend.text}</span></>:<><strong>{LEGEND_TIPS[tip.kind].title}</strong> <span>{LEGEND_TIPS[tip.kind].text}</span></>}</div>}
