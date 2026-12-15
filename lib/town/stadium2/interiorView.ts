@@ -499,7 +499,7 @@ type RGB={r:number;g:number;b:number};
 /** round3-R4: the installed view's state (mount.ts's corridor hide list reads it: kind, key, dir, weight); null before the install */
 let LIVE:InteriorState|null=null;export const s2ViewState=()=>LIVE;
 export function installInteriorView(){const v=createInteriorView();LIVE=v.state;const cam0={x:0,y:0,z:0};let fov0=0,far0=0,near0=1;
- let scene:{background?:unknown}|null=null,ov=0;const sky={r:0,g:0,b:0},set={r:-1,g:-1,b:-1};
+ let scene:{background?:unknown}|null=null,ov=0,lensWas=false;const sky={r:0,g:0,b:0},set={r:-1,g:-1,b:-1};
  /** the corridor shade over the shared background Color (k 0..1): the sky's own value is kept whenever anything else wrote it */
  const tone=(bg:RGB|null,k:number)=>{if(!bg)return;if(bg.r!==set.r||bg.g!==set.g||bg.b!==set.b){sky.r=bg.r;sky.g=bg.g;sky.b=bg.b;}
   if(k<=0){if(set.r>=0&&bg.r===set.r&&bg.g===set.g&&bg.b===set.b){bg.r=sky.r;bg.g=sky.g;bg.b=sky.b;}set.r=-1;return;}
@@ -508,21 +508,30 @@ export function installInteriorView(){const v=createInteriorView();LIVE=v.state;
  const api={view:v,
   /** Town's ONE call (first-load bytes: objects, not their fields): the walker's eased spot, its floor, its rig (facing), and what keeps
    *  the follow camera in charge: flying, a stadium seat, a coach lesson, a live match, an emote's camera. */
-  apply(camera:T.PerspectiveCamera,dt:number,at:{x:number;z:number},floor:number,root:{rotation:{y:number}},flying:boolean,sit:{seated:boolean},lesson:{current:unknown},live:{joined:boolean},emote:{active:boolean},reduced:boolean){
+  apply(camera:T.PerspectiveCamera,dt:number,at:{x:number;z:number},floor:number,root:{rotation:{y:number}},flying:boolean,sit:{seated:boolean;phase?:string},lesson:{current:unknown},live:{joined:boolean},emote:{active:boolean},reduced:boolean){
    const px=at.x,pz=at.z,face=root.rotation.y,busy=flying||sit.seated||!!lesson.current||live.joined||emote.active,p=camera.position;cam0.x=p.x;cam0.y=p.y;cam0.z=p.z;
    const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
    {if(!scene){let o=root as unknown as {parent?:unknown;isScene?:boolean};while(o&&!o.isScene&&o.parent)o=o.parent as typeof o;if(o&&o.isScene)scene=o as {background?:unknown};}
     const want=s.w>.5&&!busy&&s.kind===VIEW.RING&&!corridorOpen(s.key)?1:0;/* round3-R4 (owner, mid concourse night: black void + white halos over the far stand): the corridor shade ONLY in the enclosed ground ring; the mid concourse and the passages / tunnels see the bowl or the plaza: real sky / haze */ov=reduced?want:want>ov?Math.min(1,ov+dt/CORR_EASE):Math.max(0,ov-dt/CORR_EASE);
     const bg=scene&&scene.background&&typeof (scene.background as RGB).r==='number'?scene.background as RGB:null;if(ov>0||set.r>=0)tone(bg,ov*ov*(3-2*ov));}
-   if(s.w<=0){if(fov0){camera.fov=fov0;camera.far=far0;camera.near=near0;fov0=far0=0;camera.updateProjectionMatrix();}return;}
-   if(!fov0){fov0=camera.fov;far0=camera.far;near0=camera.near;}
+   /* sit-restore (Dec 14, owner's iPhone: "after sitting and watching the stadium game and flying again it's zoomed out, the globe is
+      stretched"): the lens (fov / far / near) has ONE owner at a time. While anything else holds the camera (busy) or the stadium seat's
+      own lens is still easing out (stadiumSit 'rising': sit.seated is already false) or put its saved lens back only this frame (lensWas:
+      it restores AFTER this call), this view hands its saved lens back once and leaves fov / far / near alone. It used to keep writing
+      them while busy (the seat's far plane undone) and, on the rise, saved the seat's 72-degree portrait lens as its "base" and later put
+      THAT back when the view let go (take-off): the island camera stayed at fov 72 for good (40 is the island's). */
+   const lensNow=busy||!!sit.phase&&sit.phase!=='standing',lens=lensNow||lensWas;lensWas=lensNow;
+   if(fov0&&(s.w<=0||lens)){camera.fov=fov0;camera.far=far0;camera.near=near0;fov0=far0=0;camera.updateProjectionMatrix();}
+   if(s.w<=0)return;
+   if(!fov0&&!lens){fov0=camera.fov;far0=camera.far;near0=camera.near;}
    const k=ease(s.w);
    // the follow camera's look point at the same distance as ours (its heading, from its quaternion): the blend of the two looks
    const q=camera.quaternion,dx=-2*(q.x*q.z+q.w*q.y),dy=-2*(q.y*q.z-q.w*q.x),dz=-(1-2*(q.x*q.x+q.y*q.y)),dist=Math.hypot(s.look.x-s.cam.x,s.look.y-s.cam.y,s.look.z-s.cam.z);
    const lx=p.x+dx*dist,ly=p.y+dy*dist,lz=p.z+dz*dist;
    p.set(p.x+(s.cam.x-p.x)*k,p.y+(s.cam.y-p.y)*k,p.z+(s.cam.z-p.z)*k);
    camera.lookAt(lx+(s.look.x-lx)*k,ly+(s.look.y-ly)*k,lz+(s.look.z-lz)*k);
-   const f=busy?fov0:fov0+(s.fov-fov0)*k,fr=s.w>.5&&!busy?Math.min(far0,s.far):far0;
+   if(lens)return;
+   const f=fov0+(s.fov-fov0)*k,fr=s.w>.5?Math.min(far0,s.far):far0;
    /* stadium-fix13 (owner picture 10-phone: a sky strip at the top of the mid concourse behind the HUD): the island camera's 1 m near plane
       reached up through the 0.5 m slab over a corridor camera 0.45 m under the soffit (portrait lens: the near plane's top edge is ~0.6 m
       over the axis), so the band above the slab (sky, palms) showed through. Inside a corridor view the near plane is 0.25 m. */
