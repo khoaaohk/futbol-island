@@ -83,8 +83,8 @@ ok('the MID back wall: no stretch longer than '+R.maxBlank+' m without an item o
  iv.sort((a,b)=>a[0]-b[0]);let worst=0,where=0;for(let i=0;i<iv.length;i++){const end=Math.max(...iv.slice(0,i+1).map(v=>v[1])),next=i+1<iv.length?iv[i+1][0]:iv[0][0]+T;if(next-end>worst){worst=next-end;where=end;}}
  console.log('      mid: '+mid.length+' items ('+[...new Set(mid.map(i=>i.kind))].join(', ')+'), longest blank '+worst.toFixed(1)+' m (at lap '+where.toFixed(0)+')');
  assert.ok(worst<=R.maxBlank,'mid back wall blank '+worst.toFixed(2)+' m at lap '+where.toFixed(1));});
-ok('polish2 budget: the ring + mid + hall stair dress <= 6,600 triangles (spec: concourse +1,900 over 4,646); the mid part counted',()=>{
+ok('polish2 budget: the ring + mid + hall stair dress <= 6,700 triangles (spec: concourse +1,900 over 4,646; week-W5 +331 for the 8 tactics boards, paid by the bowl: stadium2-week-w5); the mid part counted',()=>{
  const kiosk=D.concourseMounts().length*C.KIOSK_TRIS,t=G.paintTris+G.atlasTris+kiosk;console.log('      total '+t+' (mid + hall stairs '+G.midTris+')');
- assert.ok(t<=6600,'triangles '+t);assert.ok(G.midTris>=600,'mid dress '+G.midTris);
+ assert.ok(t<=6700,'triangles '+t);assert.ok(G.midTris>=600,'mid dress '+G.midTris);
  const src=fs.readFileSync(path.join(base,'lib/town/stadium2/concourse.ts'),'utf8');assert.match(src,/show=on\|\|inB&&cy<P\.baseY\+P\.upper\.soffit/,'drawn up to the soffit');assert.match(src,/if\(on!==CC\.on\)CC\.on=on/,'the ring shop windows stay the ring');});
 console.log(n+' ok');

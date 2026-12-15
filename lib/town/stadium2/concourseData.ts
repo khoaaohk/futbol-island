@@ -147,6 +147,46 @@ export const frontYaw=(sg:CSeg)=>Math.atan2(sg.nx,-sg.nz);
  *  title (the spot's teaching up to its first full stop: BallHuntLesson.tsx's own title rule; the test checks they match). */
 export const CONCOURSE_LESSONS:Readonly<Record<string,string>>={store:'Look before it arrives',coaches:'Pick the open corner',beach:'Give and go',
  'wall-right':'First touch into space','market-north':'Make a triangle',northwest:'Step out of the shadow','parcel-north':'Two against one','parcel-west':'Get between them and your goal'};
+/** week-W5 (audit Dec 14 fix 9 / T3: "a 6 m blank slab in the walkway" x 8 on the mid concourse): a TACTICS BOARD on each of the eight
+ *  blank faces of the four vomitory stair cores (per core: the landing's END face, seen head-on walking the loop, and its SIDE face over
+ *  the walkway), one idea each, in this TEACHING ORDER round the lap (E -> S -> W -> N, the ring's lap): shape first, then keeping the
+ *  ball (triangles, width, depth), moving it (switch, overlap, third man), then winning it back. A diagram = pitch coordinates u (-1 own
+ *  goal .. +1 the goal we attack, drawn to the reader's right) x v (-1 .. +1 across); dots: 'b' our team (blue), 'r' the other team
+ *  (red), 'k' our keeper (gold: keepers wear their own colour); arrows: 'pass' (white: the ball) / 'run' (yellow: a player); 'link' =
+ *  a thin white line (the triangle's third side). Painted flat (vertex colour); the title + tip are the concourse atlas's TACTIC cells. */
+export type TacticDot=readonly [number,number,'b'|'r'|'k'];
+export type TacticArrow=readonly [number,number,number,number,'pass'|'run'|'link'];
+export type Tactic={id:string;title:string;tip:string;dots:readonly TacticDot[];arrows:readonly TacticArrow[]};
+export const CONCOURSE_TACTICS:readonly Tactic[]=[
+ {id:'shape',title:'SHAPE: 2-3-1',tip:'Spread out in your 7-a-side shape',
+  dots:[[-.92,0,'k'],[-.55,-.42,'b'],[-.55,.42,'b'],[-.12,-.7,'b'],[-.18,0,'b'],[-.12,.7,'b'],[.42,0,'b']],
+  arrows:[[-.92,0,-.55,.42,'pass'],[-.12,-.7,.22,-.82,'run']]},
+ {id:'triangles',title:'TRIANGLES',tip:'Always give two passing options',
+  dots:[[-.1,0,'b'],[.32,-.42,'b'],[.32,.42,'b'],[.16,0,'r'],[.62,.05,'r']],
+  arrows:[[-.1,0,.32,-.42,'pass'],[-.1,0,.32,.42,'pass'],[.32,-.42,.32,.42,'link']]},
+ {id:'width',title:'WIDTH',tip:'Stretch the pitch: use the whole width',
+  dots:[[-.25,0,'b'],[.05,-.86,'b'],[.05,.86,'b'],[.3,-.18,'r'],[.3,.18,'r']],
+  arrows:[[-.25,0,.05,.86,'pass'],[.05,-.86,.55,-.86,'run'],[.05,.86,.55,.86,'run']]},
+ {id:'depth',title:'DEPTH',tip:'One ahead and one behind the ball',
+  dots:[[0,0,'b'],[.52,.12,'b'],[-.48,-.06,'b'],[.24,-.34,'r'],[.26,.36,'r']],
+  arrows:[[0,0,.52,.12,'pass'],[0,0,-.48,-.06,'pass']]},
+ {id:'switch',title:'SWITCH PLAY',tip:'Crowded side? Pass to the other side',
+  dots:[[-.15,-.62,'b'],[.12,-.36,'b'],[-.05,.74,'b'],[.05,-.8,'r'],[.2,-.6,'r'],[.26,-.22,'r']],
+  arrows:[[-.15,-.62,-.05,.74,'pass'],[-.05,.74,.45,.74,'run']]},
+ {id:'overlap',title:'OVERLAP',tip:'Run round the outside of the ball',
+  dots:[[.08,-.62,'b'],[-.4,-.66,'b'],[-.12,.2,'b'],[.36,-.58,'r'],[.34,.1,'r']],
+  arrows:[[-.4,-.66,.58,-.88,'run'],[.08,-.62,.58,-.88,'pass']]},
+ {id:'thirdman',title:'THIRD-MAN RUN',tip:'Pass, lay it off, a third player runs',
+  dots:[[-.5,0,'b'],[.08,.3,'b'],[-.22,-.42,'b'],[.2,-.06,'r'],[-.02,.62,'r']],
+  arrows:[[-.5,0,.08,.3,'pass'],[.08,.3,.55,-.5,'pass'],[-.22,-.42,.55,-.5,'run']]},
+ {id:'press',title:'PRESS TOGETHER',tip:'Hunt the ball as a team, not alone',
+  dots:[[.42,0,'r'],[.68,-.5,'r'],[.68,.5,'r'],[.02,0,'b'],[.0,-.5,'b'],[.0,.5,'b']],
+  arrows:[[.02,0,.3,0,'run'],[0,-.5,.38,-.3,'run'],[0,.5,.38,.3,'run']]},
+];
+/** the board (local to its face: x across the face, y up from the mid floor; metres): one size, one height on all eight */
+export const TACTIC_BOARD={w:2.2,y0:2.7,y1:5.0,/** the pitch (white lines + green) */pitch:{hw:1.02,y0:2.78,y1:4.34},/** the title band */band:{y0:4.42,y1:4.92},
+ /** pitch u, v -> board x, y */ux:.92,vy:.66,dot:.095} as const;
+
 /** The Wall of Legends' plates (the old gate's wall: lib/town/comicMatchdayDress.ts MATCHDAY_WORDS.plates; the test checks they match). */
 export const CONCOURSE_LEGENDS:readonly (readonly [string,string])[]=[['THE KEEPER','Last line, first pass'],['THE DEFENDER','Wins it, plays it simple'],['THE PLAYMAKER','Head up, picks the pass'],['THE STRIKER','Finishes the move']];
 

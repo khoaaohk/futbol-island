@@ -119,6 +119,17 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
   const want=[(o.x-z.x)*n[0]+(al.x-z.x)*n[1],n[2],(o.z-z.z)*n[0]+(al.z-z.z)*n[1]],e1=[w[1].x-w[0].x,w[1].y-w[0].y,w[1].z-w[0].z],e2=[w[2].x-w[0].x,w[2].y-w[0].y,w[2].z-w[0].z];
   const nn=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ord=nn[0]*want[0]+nn[1]*want[1]+nn[2]*want[2]>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2],pos:number[]=[];
   for(const i of ord)pos.push(w[i].x,w[i].y,w[i].z);out.push({kind:'mesh',group:'inner',far:false,c,pos,id});};
+ /** week-W5 (pays the mid concourse's tactics boards): a handrail POST as a capless 4-sided tube in the side frame (8 triangles; the
+  *  12-triangle box's foot cap stands on the coping / landing and its head cap is inside the rail beam: never seen) */
+ /** week-W5: a box in the side frame drawn as only the faces that can be seen (`keep`: d0 / d1 / a0 / a1 / top / bottom); a 'box' part is
+  *  12 triangles whatever is buried */
+ const sides=(s:S2Side,d0:number,d1:number,a0:number,a1:number,h0:number,h1:number,c:string,keep:readonly ('d0'|'d1'|'a0'|'a1'|'top'|'bottom')[])=>{
+  if(keep.includes('d0'))face(s,c,[[d0,a0,h0],[d0,a1,h0],[d0,a1,h1],[d0,a0,h1]],[-1,0,0],'deck');if(keep.includes('d1'))face(s,c,[[d1,a0,h0],[d1,a1,h0],[d1,a1,h1],[d1,a0,h1]],[1,0,0],'deck');
+  if(keep.includes('a0'))face(s,c,[[d0,a0,h0],[d1,a0,h0],[d1,a0,h1],[d0,a0,h1]],[0,-1,0],'deck');if(keep.includes('a1'))face(s,c,[[d0,a1,h0],[d1,a1,h0],[d1,a1,h1],[d0,a1,h1]],[0,1,0],'deck');
+  if(keep.includes('top'))face(s,c,[[d0,a0,h1],[d1,a0,h1],[d1,a1,h1],[d0,a1,h1]],[0,0,1],'deck');if(keep.includes('bottom'))face(s,c,[[d0,a0,h0],[d1,a0,h0],[d1,a1,h0],[d0,a1,h0]],[0,0,-1],'deck');};
+ const post=(s:S2Side,d:number,a:number,h0:number,h1:number,t=.06)=>{const r=t/2;
+  face(s,RAIL,[[d-r,a-r,h0],[d-r,a+r,h0],[d-r,a+r,h1],[d-r,a-r,h1]],[-1,0,0],'stair-post');face(s,RAIL,[[d+r,a-r,h0],[d+r,a+r,h0],[d+r,a+r,h1],[d+r,a-r,h1]],[1,0,0],'stair-post');
+  face(s,RAIL,[[d-r,a-r,h0],[d+r,a-r,h0],[d+r,a-r,h1],[d-r,a-r,h1]],[0,-1,0],'stair-post');face(s,RAIL,[[d-r,a+r,h0],[d+r,a+r,h0],[d+r,a+r,h1],[d-r,a+r,h1]],[0,1,0],'stair-post');};
  /** a stair's STRINGER along a (d from dIn..dOut: the side wall), from the first tread's nosing at `af` to the top `at`: its top = the nosing
   *  line + lip; bottom `base`; `tread` signed (the run's direction); `outSide` = which d face is the visible outside (+1: dOut... both drawn) */
  const stringer=(s:S2Side,dA:number,dB:number,af:number,at:number,rise:number,topH:number,tread:number,base:number,dir:number,toFloor:boolean,kind:string)=>{
@@ -128,7 +139,7 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
   face(s,CONCRETE_D,[[dA,af,base],[dB,af,base],[dB,af,h0],[dA,af,h0]],[0,-dir,0],id);
   // the handrail on posts: posts every <= 3 m from the foot to the top (end posts at both), the rail .9 m over the coping
   const len=Math.abs(at-af),n=Math.max(2,Math.ceil(len/3)+1),rail=.9,hAt=(a:number)=>a*dir<=aL*dir?h0+(h1-h0)*(a-af)/(aL-af):h1;
-  for(let k=0;k<n;k++){const a=af+(at-af)*(k===0?.04:k===n-1?.98:k/(n-1));beam(s,dm,a,hAt(a),dm,a,hAt(a)+rail,.06);}
+  for(let k=0;k<n;k++){const a=af+(at-af)*(k===0?.04:k===n-1?.98:k/(n-1));post(s,dm,a,hAt(a),hAt(a)+rail);}
   beam(s,dm,af+(at-af)*.04,h0+rail,dm,aL,h1+rail);if(Math.abs(at-aL)>.5)beam(s,dm,aL,h1+rail,dm,at-(at-af)*.02,h1+rail);};
  for(const s of P.sides){if(!isDeck(s))continue;const F=deckFrame(s),{D,mid,aisleH}=F,S=F.stair,St=K.stair,R=K.rail;
   // ground -> mid stair: paved flat, solid treads (no void under them), the landing, a handrail along the open side
@@ -143,18 +154,18 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
   box(worldBox(s,S.d0,S.d1,S.t1,S.a1,0,mid),PAVING);
   stringer(s,S.d0-R.t,S.d0+.02/* ROUND4-Q2 (R1): its stair-side face lay in the mid slab's end plane (d 64): 2 cm proud */,S.t0,S.t1,St.rise,mid,St.tread,0,1,true,'hall');}
   // mid concourse: a parapet on the pitch side (the slab itself is the floor)
-  const pa=s.span-.05;for(const [p0,p1] of spans(-pa,pa,standAisles(s).lower)){box(worldBox(s,D.lowerBack-.1,D.lowerBack+R.t,p0,p1,mid-.55,mid+R.h-.1),CONCRETE_D);box(worldBox(s,D.lowerBack-.14,D.lowerBack+R.t+.04,p0,p1,mid+R.h-.1,mid+R.h),s.accent);}/* stadium-stands: open at the lower aisles' heads */
+  const pa=s.span-.05;for(const [p0,p1] of spans(-pa,pa,standAisles(s).lower)){sides(s,D.lowerBack-.1,D.lowerBack+R.t,p0,p1,mid-.55,mid+R.h-.1,CONCRETE_D,['d0','d1','a0','a1']);/* week-W5: its foot is under the mid floor, its top under the accent cap (wider, on it) */box(worldBox(s,D.lowerBack-.14,D.lowerBack+R.t+.04,p0,p1,mid+R.h-.1,mid+R.h),s.accent);}/* stadium-stands: open at the lower aisles' heads */
   // upper cross aisle (replaces rows 0-1)
   box(worldBox(s,D.upperFront,F.aisleBack,-s.span,s.span,P.upper.soffit,aisleH),PAVING);
   // vomitories (stadium-shape4: along the concourse against the parapet): solid treads, the landing slab bridging to the aisle (filled
   // down to the concourse over the stair's own strip), handrails on both sides and across the landing's end
   for(const v of F.voms){for(let k=1;k<=K.vom.treads;k++){const [p,q]=v.tread(k),h=mid+F.vomRise*k,fa=v.dir>0?p:q;face(s,TREAD[0],[[v.d0,p,h],[v.d1,p,h],[v.d1,q,h],[v.d0,q,h]],[0,0,1],'deck');face(s,TREAD[1],[[v.d0,fa,h-F.vomRise],[v.d1,fa,h-F.vomRise],[v.d1,fa,h],[v.d0,fa,h]],[0,-v.dir,0],'deck');}/* ROUND4-Q2 (sweep stair-40 / 111: alternating tread tones flickered as thin stripes from afar): one tread tone, the riser the darker one *//* stadium-corners: faces (the stringers close the sides) */
-   box(worldBox(s,F.aisleBack,v.d1,v.la0,v.la1,aisleH-.5,aisleH),PAVING);box(worldBox(s,v.d0,v.d1,v.la0,v.la1,mid,aisleH-.5),CONCRETE_D);
+   box(worldBox(s,F.aisleBack,v.d1,v.la0,v.la1,aisleH-.5,aisleH),PAVING);sides(s,v.d0,v.d1,v.la0,v.la1,mid,aisleH-.5,CONCRETE_D,['d0','d1',v.dir>0?'a1':'a0']);/* week-W5: the core under the landing: its foot on the mid floor, its top under the landing slab, its end at the top tread inside the closed void under the flight (stringers + treads + first riser): never seen */
    /* stadium-corners: both sides are open: a stringer each side (3 cm proud of the treads' ends), the rail on posts on both; the landing keeps
       its end rails */
    stringer(s,v.d0-.03,v.d0+.12,v.af,v.at,F.vomRise,aisleH,K.vom.tread*v.dir,mid,v.dir,false,'vom');stringer(s,v.d1-.12,v.d1+.03,v.af,v.at,F.vomRise,aisleH,K.vom.tread*v.dir,mid,v.dir,false,'vom');
    beam(s,v.d1-.06,v.at,aisleH+1,v.d1-.06,v.ae,aisleH+1);beam(s,F.aisleBack+.1,v.ae-v.dir*.06,aisleH+1,v.d1,v.ae-v.dir*.06,aisleH+1);beam(s,F.aisleBack+.1,v.at+v.dir*.06,aisleH+1,v.d0,v.at+v.dir*.06,aisleH+1);
-   for(const a of [v.ae-v.dir*.06])for(const d of [F.aisleBack+.1,v.d1-.06])beam(s,d,a,aisleH,d,a,aisleH+1,.06);}
+   for(const a of [v.ae-v.dir*.06])for(const d of [F.aisleBack+.1,v.d1-.06])post(s,d,a,aisleH,aisleH+1);}
   /* stadium-corners: the RIM STAIR's body (its steps stay in s2Parts): a stringer each side (outside the steps, where its side rails'
      colliders are: R.t), from the soffit under its slot to the nosing line + lip, a cream coping, a handrail on posts both sides */
   if(F.stairs){const RS=rimStair(s),lip=.15,rail=.9,geo=RS.steps,last=geo[geo.length-1],line:[number,number][]=[];
@@ -169,7 +180,7 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
      beam(s,da+(k===0?.08:0),am,ha+lip+rail,db-(k+2===kept.length?.08:0),am,hb+lip+rail);}
     /* (no end face at the foot: row 3's riser and the aisle's slab stand in front of it there) */
     const len=kept[kept.length-1][0]-kept[0][0],n=Math.ceil(len/3)+1,hAt=(d:number)=>{for(let k=0;k+1<kept.length;k++)if(d<=kept[k+1][0]+1e-6)return kept[k][1]+(kept[k+1][1]-kept[k][1])*(d-kept[k][0])/(kept[k+1][0]-kept[k][0]);return kept[kept.length-1][1];};
-    for(let k=0;k<n;k++){const d=kept[0][0]+.08+(len-.16)*k/(n-1),h=hAt(d)+lip;beam(s,d,am,h,d,am,h+rail,.06);}}}
+    for(let k=0;k<n;k++){const d=kept[0][0]+.08+(len-.16)*k/(n-1),h=hAt(d)+lip;post(s,d,am,h,h+rail);}}}
   // hang-out spots: two island benches (world.ts benchParts' pieces and colours) side by side, facing the pitch
   for(const sp of K.spots){if(sp.side!==s.id)continue;const d0=deckBenchD(s);
    for(const ac of [sp.a-1,sp.a+1]){box(worldBox(s,d0+.03,d0+.68,ac-1,ac+1,mid+.52,mid+.64),'#a67d55',true);box(worldBox(s,d0+.56,d0+.65,ac-1,ac+1,mid+.685,mid+1.135),'#a67d55',true);

@@ -12,7 +12,7 @@
 import * as T from 'three';
 import {s2Params,inS2Bowl,sideById,sideDepths,s2Corners,cornerDU,cornerXZ,s2World,deckFrame,type S2Side} from './layout';
 import {S2C,S2C_WALK} from './palette';
-import {concoursePlan,midOpen,RING_BORDER,RING_LANE,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,type CSeg,type Quarter} from './concourseData';
+import {concoursePlan,midOpen,RING_BORDER,RING_LANE,segAt,CONCOURSE_Q,CONCOURSE_LESSONS,CONCOURSE_LEGENDS,CONCOURSE_SIGNS,CONCOURSE_BAY,CONCOURSE_RULES,concourseTargets,CONCOURSE_TACTICS,TACTIC_BOARD,type CSeg,type Quarter,type Tactic} from './concourseData';
 import {ringAt} from './interiorView';
 import type {BrandArt} from '../../stadium/dripfc';
 import {STADIUM_NAME_CAPS,BRAND_WORD} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name + mark words (the switch) */
@@ -22,7 +22,11 @@ import {entranceMouths,ringMitre,RING_W} from './entrances';
 // --- atlas layout (pixels; 1024 x 1024) ----------------------------------------------------------------------------------------
 /** round3-merge (owner rule): one texel of wall art <= 2.5 cm (the 256 px mural cell <= 6.4 m across) */
 export const S2_ART_TEXEL=.025;
-const AW=1024,AH=1024;type Rect=readonly [number,number,number,number];
+/** week-W5 (fix 9): the tactics boards' words: 8 cells of 256 x 64 in two rows UNDER the old 1024 x 1024 layout (+128 rows: +0.5 MB
+ *  + 1/3 mips = ~+0.67 MB GPU while the ring atlas is resident; no new texture / material / program). false = the old 1024 x 1024 canvas and
+ *  the boards' title bands stay plain ink. */
+export const S2_TACTIC_WORDS=true;
+const AW=1024,AH=S2_TACTIC_WORDS?1152:1024;type Rect=readonly [number,number,number,number];
 export const WORDS=['GATE A','GATE B','GATE C','GATE D','MAIN ENTRANCE','WEST GATE','TO PITCH','UPPER LEVEL','VIP SKYBOX','FOOD & DRINKS','SHOPS','SNACKS & PRIZES','LEARN THE GAME','WALL OF LEGENDS','HOT FOOD','COLD DRINKS','STADIUM NAME','EXIT'] as const;
 export type Word=typeof WORDS[number];
 const wordRect=(w:Word):Rect=>{const i=WORDS.indexOf(w);return i<16?[(i%4)*256,Math.floor(i/4)*48,256,48]:[384+(i-16)*256,192,256,48];};
@@ -32,6 +36,8 @@ const muralRect=(k:number):Rect=>[k*256,240,256,140];
 const legendRect=(k:number):Rect=>[k*192,380,192,300];
 const menuRect=(food:boolean):Rect=>[768,food?380:530,256,150];
 const lessonRect=(k:number):Rect=>[(k%4)*256,680+Math.floor(k/4)*172,256,172];
+/** week-W5: a tactics board's title + tip cell (k = CONCOURSE_TACTICS order) */
+export const tacticRect=(k:number):Rect=>[(k%4)*256,1024+Math.floor(k/4)*64,256,64];
 const LESSON_IDS=Object.keys(CONCOURSE_LESSONS);
 
 // --- colours ---------------------------------------------------------------------------------------------------------------------
@@ -44,6 +50,8 @@ export const FLOOR_STACK={border:.005,joint:.010,stripe:.015,mat:.020} as const;
 const WING_PLATE=.045;
 const K={ink:'#24312f',cream:'#f4efe2',white:'#fbf8f0',stone:'#cfc6b2',steel:'#5d6766',joint:'#a89f8b',glass:'#a8dcf0',glassD:'#2f5566',light:'#fff8e2',wood:'#b98d5a',
  awn:'#f4efe2',crate:['#e0703a','#f2c14e','#7fb85a'] as const};
+/** week-W5: the tactics boards' paint (the lesson panels' pitch greens + kit colours: one look for every pitch drawing in the ring) */
+const TB_C={grassA:'#4f9a55',grassB:'#5aa860',blue:'#2f6fb5',red:'#d6453d',keeper:'#f2c14e',run:'#ffd23f'} as const;
 const LIGHT=(ny:number)=>ny<-.5?.62:ny>.7?1.03:.8;// mount.ts paint(): the bowl's baked light
 
 /** polish2-P1: panel joints (design system: 0.06 m x field .86; drawn 0.1 m x .82 after the first pictures: the spec's value read as a
@@ -92,8 +100,8 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
  const wq=(sg:CSeg,a0:number,a1:number,y0:number,y1:number,p:number,colour:string,what='panel',lit:boolean|number=true)=>{quad([W(sg,a0,p,y0),W(sg,a1,p,y0),W(sg,a1,p,y1),W(sg,a0,p,y1)],N(sg),colour,lit);probe({what,y0:Y+y0,y1:Y+y1,proud:p});};
  const wa=(sg:CSeg,c:number,w:number,y0:number,y1:number,p:number,r:Rect,what='label')=>{const R=rightward(sg),l=R?c-w/2:c+w/2,rr=R?c+w/2:c-w/2;aquad([W(sg,l,p,y0),W(sg,rr,p,y0),W(sg,rr,p,y1),W(sg,l,p,y1)],r);probe({what,y0:Y+y0,y1:Y+y1,proud:p});};
  /** a block on the wall: front + top + both ends (its back is the wall) */
- const wb=(sg:CSeg,a0:number,a1:number,y0:number,y1:number,p0:number,p1:number,colour:string,what='block')=>{const n=N(sg),t:V3=[sg.tx,0,sg.tz];
-  quad([W(sg,a0,p1,y0),W(sg,a1,p1,y0),W(sg,a1,p1,y1),W(sg,a0,p1,y1)],n,colour);quad([W(sg,a0,p0,y1),W(sg,a1,p0,y1),W(sg,a1,p1,y1),W(sg,a0,p1,y1)],[0,1,0],colour);
+ const wb=(sg:CSeg,a0:number,a1:number,y0:number,y1:number,p0:number,p1:number,colour:string,what='block',top=true)=>{const n=N(sg),t:V3=[sg.tx,0,sg.tz];
+  quad([W(sg,a0,p1,y0),W(sg,a1,p1,y0),W(sg,a1,p1,y1),W(sg,a0,p1,y1)],n,colour);if(top)quad([W(sg,a0,p0,y1),W(sg,a1,p0,y1),W(sg,a1,p1,y1),W(sg,a0,p1,y1)],[0,1,0],colour);
   quad([W(sg,a0,p0,y0),W(sg,a0,p1,y0),W(sg,a0,p1,y1),W(sg,a0,p0,y1)],[-t[0],0,-t[2]],colour);quad([W(sg,a1,p0,y0),W(sg,a1,p1,y0),W(sg,a1,p1,y1),W(sg,a1,p0,y1)],t,colour);
   probe({what,y0:Y+y0,y1:Y+y1,proud:p1});};
  const segFind=(wall:'in'|'out',i:number)=>segs.find(s=>s.wall===wall&&s.i===i)!;
@@ -107,6 +115,28 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    for(const p of ps){const r=runs[runs.length-1],q=r&&r.ps[r.ps.length-1];if(r&&q.o1>q.sg.len-.05&&p.o0<.05&&q.sg.nx*p.sg.nx+q.sg.nz*p.sg.nz>.9999){r.ps.push(p);r.len+=p.o1-p.o0;}else runs.push({ps:[p],len:p.o1-p.o0});}
    const best=runs.sort((a,b)=>b.len-a.len)[0];if(!best||best.len<2.8)continue;const f=best.ps[0],mid=best.len/2-.33/* the set's own centre */;
    VOM_HOME.set(id,{i:f.sg.i,c:f.o0+mid});}}
+ /* week-W5 fix 9 (T3): a TACTICS BOARD (concourseData TACTIC_BOARD / CONCOURSE_TACTICS) on a core face: o = the face's foot point (world, on
+    the face's plane), n = its normal, ur = the reader's right (unit, horizontal). Layers stand 6 mm apart (R2: >= 5 mm between colours),
+    0.054 m proud at most; flat vertex colour (no light, no texture) + one atlas strip (title + tip). */
+ const TBS:{o:V3;n:V3;ur:V3;core:string;face:'end'|'side'}[]=[],tactics:{id:string;core:string;face:string;x:number;y:number;z:number;nx:number;nz:number;lap:number}[]=[];
+ const tacticBoard=(b:{o:V3;n:V3;ur:V3},t:Tactic)=>{const B=TACTIC_BOARD,{o,n,ur}=b,at=(x:number,y:number,p:number):V3=>[o[0]+ur[0]*x+n[0]*p,o[1]+y,o[2]+ur[2]*x+n[2]*p];
+  const R=(x0:number,x1:number,y0:number,y1:number,p:number,c:string)=>quad([at(x0,y0,p),at(x1,y0,p),at(x1,y1,p),at(x0,y1,p)],n,c);
+  const hw=B.w/2,pc=B.pitch,py=(pc.y0+pc.y1)/2,X=(u:number)=>u*B.ux,Yv=(v:number)=>py+v*B.vy;
+  NR='sign';/* N1 night: glows as the ring's other signs (own colour) */R(-hw,hw,B.y0,B.y1,.01,K.ink);/* the frame = the title band's ink (the ring's sign boards' colour) */
+  R(-pc.hw,pc.hw,pc.y0,pc.y1,.018,K.white);/* the lines' white */const gi=.02,g0=pc.y0+gi,g1=pc.y1-gi,ge=pc.hw-gi;
+  R(-ge,-.012,g0,g1,.024,TB_C.grassA);R(.012,ge,g0,g1,.024,TB_C.grassB);/* two halves = the halfway line between them */
+  for(const sg of [-1,1]){const bx=ge-.28,bh=.38;R(sg>0?bx:-ge,sg>0?ge:-bx,py-bh,py+bh,.03,K.white);R(sg>0?bx+gi:-ge,sg>0?ge:-bx-gi,py-bh+gi,py+bh-gi,.036,sg>0?TB_C.grassB:TB_C.grassA);}/* the penalty areas */
+  for(const [u0,v0,u1,v1,kind] of t.arrows){const x0=X(u0),y0=Yv(v0),x1=X(u1),y1=Yv(v1),L=Math.hypot(x1-x0,y1-y0),dx=(x1-x0)/L,dy=(y1-y0)/L,ex=-dy,ey=dx;
+   const c=kind==='run'?TB_C.run:K.white,w=kind==='link'?.012:.022,r0=B.dot+.02,r1=kind==='link'?B.dot+.02:B.dot+.03,hl=kind==='link'?0:.12,hw2=.075,p=kind==='link'?.042:kind==='run'?.06:.054;/* runs over passes (two may meet at one spot) */
+   const sx=x0+dx*r0,sy=y0+dy*r0,tx=x1-dx*r1,ty=y1-dy*r1,bx=tx-dx*hl,by=ty-dy*hl;
+   quad([at(sx-ex*w,sy-ey*w,p),at(bx-ex*w,by-ey*w,p),at(bx+ex*w,by+ey*w,p),at(sx+ex*w,sy+ey*w,p)],n,c);
+   if(hl)tri(at(bx-ex*hw2,by-ey*hw2,p),at(tx,ty,p),at(bx+ex*hw2,by+ey*hw2,p),n,c);}
+  for(const [u,v,team] of t.dots){const cx=X(u),cy=Yv(v),r=B.dot,h=[0,1,2,3,4,5].map(i=>at(cx+r*Math.cos(i*Math.PI/3),cy+r*Math.sin(i*Math.PI/3),.048)),c=team==='r'?TB_C.red:team==='k'?TB_C.keeper:TB_C.blue;
+   for(let i=1;i<5;i++)tri(h[0],h[i],h[i+1],n,c);}
+  NR=undefined;
+  /* the title + tip (one atlas strip, S2_TACTIC_WORDS); off = the band stays plain ink */
+  if(S2_TACTIC_WORDS){const k=CONCOURSE_TACTICS.indexOf(t),r=tacticRect(k),ww=2*pc.hw-.08,hh=Math.min(B.band.y1-B.band.y0-.02,ww*r[3]/r[2]),w2=hh*r[2]/r[3],yc=(B.band.y0+B.band.y1)/2;
+   aquad([at(-w2/2,yc-hh/2,.026),at(w2/2,yc-hh/2,.026),at(w2/2,yc+hh/2,.026),at(-w2/2,yc+hh/2,.026)],r);}};/* (mid level: the ring's probes do not apply; 0.054 m proud) */
  // 1. WALL BANDS (both walls, every segment, round the openings): the quarter's colour as a dado (0-1 m) with a cream line, and a high band
  for(const sg of segs){const cuts=[...sg.open].sort((a,b)=>a[0]-b[0]);let at=0;const runs:[number,number][]=[];for(const [o0,o1] of cuts){if(o0>at+.05)runs.push([at,o0]);at=Math.max(at,o1);}if(sg.len>at+.05)runs.push([at,sg.len]);
   const q=Qc(sg.q);for(const [a0,a1] of runs){wq(sg,a0,a1,.02,1,.015,S2C.ink,'dado');/* stadium-polish: the dado is the building's ink on every quarter (the quarter's colour stays on the high band, the floor stripe, the frames, the banners and the signs: wayfinding, not wall paint) */wq(sg,a0,a1,1,1.1,.016,K.cream,'dado line');wq(sg,a0,a1,6.15,6.7,.015,q.paint,'high band');}
@@ -156,7 +186,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
   NR=it.kind==='stand'||it.kind==='kiosk'?'counter':undefined;
   if(it.kind==='stand'){const food=it.ref==='food';
    wq(sg,c-h,c+h,.02,3.1,.02,q.light,'stand back');
-   wb(sg,c-h+.2,c+h-.2,0,1.02,.02,.33,K.wood,'counter');wb(sg,c-h+.1,c+h-.1,1.02,1.1,.02,.35,K.cream,'counter top');
+   wb(sg,c-h+.2,c+h-.2,0,1.02,.02,.33,K.wood,'counter',false/* week-W5: its top is under the counter top slab (wider + deeper, sitting on it): never seen */);wb(sg,c-h+.1,c+h-.1,1.02,1.1,.02,.35,K.cream,'counter top');
    if(!it.mid)for(let k=0;k<3;k++){const x=c-h+1+k*(it.w-2)/2;wb(sg,x-.25,x+.25,1.1,1.36,.06,.3,K.crate[k],'counter goods');}
    for(const s of [-1,1])wb(sg,c+s*h-(s>0?.16:0),c+s*h+(s<0?.16:0),0,3.62,.02,.22,K.ink,'stand post');
    // the awning: stripes sloping out and down (3.62 -> 3.3 m at 0.34 m out) + a valance
@@ -328,7 +358,12 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
     const eF=v.ae+dir*.03,nE:V3=dir>0?aH:neg(aH);
     SQ(s,[[v.d0,eF,M+.02],[v.d1,eF,M+.02],[v.d1,eF,M+1],[v.d0,eF,M+1]],nE,K.ink);SQ(s,[[v.d0,eF,M+1],[v.d1,eF,M+1],[v.d1,eF,M+1.1],[v.d0,eF,M+1.1]],nE,K.cream);
     SQ(s,[[v.d0,eF,aisleH-.42],[v.d1,eF,aisleH-.42],[v.d1,eF,aisleH-.02],[v.d0,eF,aisleH-.02]],nE,pq);
-    sign(s,[(v.d0+v.d1)/2,v.ae+dir*.0,M+1.75],dH,nE,2.6,'UPPER LEVEL',dH);}
+    sign(s,[(v.d0+v.d1)/2,v.ae+dir*.0,M+1.75],dH,nE,2.6,'UPPER LEVEL',dH);
+    /* week-W5 fix 9: the core's two blank faces each take a tactics board (drawn below, in lap order): the END face (centred across
+       d0..d1) and the SIDE face over the walkway (centred on the landing's full-height span at..ae) */
+    {const rS=(n:V3,u:V3):V3=>{const rt:V3=[n[2],0,-n[0]],k=u[0]*rt[0]+u[2]*rt[2]>0?1:-1;return [u[0]*k,0,u[2]*k];};
+     TBS.push({o:sv(s,(v.d0+v.d1)/2,eF,M),n:nE,ur:rS(nE,dH),core:s.id+(dir>0?'+':'-'),face:'end'});
+     TBS.push({o:sv(s,dF,(v.at+v.ae)/2,M),n:dH,ur:rS(dH,aH),core:s.id+(dir>0?'+':'-'),face:'side'});}}
    // the HALL STAIR (B2 / B3 / B5): the far wall (d = d1, facing the pitch) and the landing's end wall (a = a1, facing the climber)
    if(!F.stairs)continue;const S=F.stair,dW=S.d1-.03,nW=neg(dH),line=(a:number)=>M*Math.max(0,Math.min(1,(a-S.t0)/(S.t1-S.t0)));
    for(const [b,c,col] of [[0,1,K.ink],[1,1.1,K.cream]] as [number,number,string][]){
@@ -348,7 +383,9 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    {const o2=sv(s,dm,aE,0),rt:V3=[nE[2],0,-nE[0]],k=dH[0]*rt[0]+dH[2]*rt[2]>0?1:-1,ur:V3=[dH[0]*k,0,dH[2]*k],at=(x:number,y:number,p:number):V3=>[o2[0]+ur[0]*x+nE[0]*p,o2[1]+y,o2[2]+ur[2]*x+nE[2]*p];
     const bw=Math.min(2.6,wE-1),y0=M+1.7,y1=M+5.2;quad([at(-bw/2,y0,.02),at(bw/2,y0,.02),at(bw/2,y1,.02),at(-bw/2,y1,.02)],nE,pq);quad([at(-bw/2+.12,y0+1.15,.03),at(bw/2-.12,y0+1.15,.03),at(bw/2-.12,y0+2.65,.03),at(-bw/2+.12,y0+2.65,.03)],nE,K.ink);
     const lw=bw-.35,lh=lw*140/256,ly=y0+1.25;aquad([at(-lw/2,ly,.05),at(lw/2,ly,.05),at(lw/2,ly+lh,.05),at(-lw/2,ly+lh,.05)],muralRect(Qc(sideQ(s)).logo));}
-   void ups;void wE;}}
+   void ups;void wE;}
+  /* week-W5 fix 9 (T3): the TACTICS BOARDS, one idea each in CONCOURSE_TACTICS order round the lap */
+  TBS.sort((a,b)=>lapAt(a.o[0],a.o[2])-lapAt(b.o[0],b.o[2]));TBS.forEach((b,k)=>{const t=CONCOURSE_TACTICS[k%CONCOURSE_TACTICS.length];tacticBoard(b,t);tactics.push({id:t.id,core:b.core,face:b.face,x:b.o[0],y:b.o[1],z:b.o[2],nx:b.n[0],nz:b.n[2],lap:lapAt(b.o[0],b.o[2])});});}
  midTris+=(pp.length+ap.length-midT0)/9;
  // 13. THE CORNER GATE PASSAGES (polish2-P1; audit B6 / C4: blank from floor to ceiling, "a wide blank wall" from the ring): the gate's letter
  //     panel on both walls 4 m in from the ring end (seen from the ring and walking in), in the gate's quarter colour (entrances.ts CAP_ROLE)
@@ -359,7 +396,7 @@ export function concourseArrays(){const P=s2Params(),Y=P.baseY,{segs,items,mid:m
    aquad([at(-lw/2,1.5,.04),at(lw/2,1.5,.04),at(lw/2,1.5+lw,.04),at(-lw/2,1.5+lw,.04)],smallRect(lt));const ww=2.8,wh=ww*48/256;aquad([at(-ww/2,4.85,.04),at(ww/2,4.85,.04),at(ww/2,4.85+wh,.04),at(-ww/2,4.85+wh,.04)],wordRect(('GATE '+lt) as Word));}}
  function sideQ(s:S2Side):Quarter{return s.id as Quarter;}
  function q2(q:Quarter){return CONCOURSE_Q[q].paint;}
- NR=undefined;return {paint:{pos:pp,col:pc,uv:pu},atlas:{pos:ap,uv:au},paintTris:pp.length/9,atlasTris:ap.length/9,midTris,probe:probe0};}
+ NR=undefined;return {paint:{pos:pp,col:pc,uv:pu},atlas:{pos:ap,uv:au},paintTris:pp.length/9,atlasTris:ap.length/9,midTris,probe:probe0,tactics};}
 
 // --- the atlas painter (browser) ---------------------------------------------------------------------------------------------------
 type Ctx=CanvasRenderingContext2D;
@@ -389,6 +426,9 @@ function paintLegends(g:Ctx){for(let k=0;k<4;k++){const [x,y,w,h]=legendRect(k),
  g.fillStyle='#fdfaf0';g.beginPath();g.arc(cx+(k===0?40:44),cy+(k===0?-70:80),11,0,Math.PI*2);g.fill();
  g.fillStyle='#24312f';g.fillRect(x+8,y+h-84,w-16,76);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#e2c766';fitText(g,CONCOURSE_LEGENDS[k][0],x+w/2,y+h-60,w-28,24);
  g.fillStyle='#f4efe2';fitText(g,CONCOURSE_LEGENDS[k][1],x+w/2,y+h-28,w-24,16,700);}}
+/** week-W5: a tactics board's words cell: the title (gold, 900) over the tip (cream, 800), on the band's ink */
+function paintTactic(g:Ctx,k:number){const [x,y,w,h]=tacticRect(k),t=CONCOURSE_TACTICS[k];g.fillStyle='#24312f';g.fillRect(x,y,w,h);g.textAlign='center';g.textBaseline='middle';
+ g.fillStyle='#ffd23f';fitText(g,t.title,x+w/2,y+22,w-14,30);g.fillStyle='#f4efe2';fitText(g,t.tip,x+w/2,y+50,w-10,17,800);}
 function paintLesson(g:Ctx,k:number){const [x,y,w,h]=lessonRect(k),id=LESSON_IDS[k],title=CONCOURSE_LESSONS[id];g.fillStyle='#f4efe2';g.fillRect(x,y,w,h);
  // a little pitch: stripes, lines, two teams' dots and the move's arrow (seeded by the panel)
  const px=x+10,py=y+10,pw=w-20,ph=92;for(let i=0;i<6;i++){g.fillStyle=i%2?'#4f9a55':'#5aa860';g.fillRect(px+i*pw/6,py,pw/6+1,ph);}
@@ -413,7 +453,7 @@ export function mountConcourse(o:{town:T.Object3D;paint:T.Material;labels:T.Mesh
  const meshes:T.Mesh[]=[paintMesh];let atlasMesh:T.Mesh|null=null,tex:T.CanvasTexture|null=null,mat:T.Material|null=null,started=false,gone=false,raf=0,steps=0;
  const startAtlas=()=>{started=true;if(typeof document==='undefined'||!o.labels)return;const cv=document.createElement('canvas');cv.width=AW;cv.height=AH;const ctx=cv.getContext('2d');if(!ctx||typeof ctx.fillRect!=='function')return;
   let band:BrandArt|null=null,bandDone=false;o.withBand(img=>{band=img;bandDone=true;if(tex&&img){paintMurals(ctx,img);tex.needsUpdate=true;}});
-  const jobs:(()=>void)[]=[()=>{ctx.fillStyle='#1d3b3a';ctx.fillRect(0,0,AW,AH);paintWords(ctx);},()=>paintMurals(ctx,band),()=>paintMenus(ctx),()=>paintLegends(ctx),...LESSON_IDS.map((_,k)=>()=>paintLesson(ctx,k))];
+  const jobs:(()=>void)[]=[()=>{ctx.fillStyle='#1d3b3a';ctx.fillRect(0,0,AW,AH);paintWords(ctx);},()=>paintMurals(ctx,band),()=>paintMenus(ctx),()=>paintLegends(ctx),...LESSON_IDS.map((_,k)=>()=>paintLesson(ctx,k)),...(S2_TACTIC_WORDS?[()=>CONCOURSE_TACTICS.forEach((_,k)=>paintTactic(ctx,k))]:[])];
   const tick=()=>{raf=0;if(gone)return;const j=jobs.shift();if(j){j();steps++;raf=requestAnimationFrame(tick);return;}
    tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;/* ROUND4-Q1 item 7 (sign text shimmer 148-299 at 15-35 m): mipmapped (+1/3 of this atlas: 4 -> 5.3 MB) */tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=1;tex.name='s2-concourse-atlas';
    const m=(o.labels!.material as T.MeshStandardMaterial).clone();m.map=tex;m.emissiveMap=tex;m.name='s2-concourse-signs';m.emissiveIntensity=S2N.ringSign*nightV;mat=m;
