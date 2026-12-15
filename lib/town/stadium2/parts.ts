@@ -145,7 +145,9 @@ export function s2DeckParts():Part[]{const P=s2Params(),K=P.decks,out:Part[]=[],
   // the handrail on posts: posts every <= 3 m from the foot to the top (end posts at both), the rail .9 m over the coping
   const len=Math.abs(at-af),n=Math.max(2,Math.ceil(len/3)+1),rail=.9,hAt=(a:number)=>a*dir<=aL*dir?h0+(h1-h0)*(a-af)/(aL-af):h1;
   for(let k=0;k<n;k++){const a=af+(at-af)*(k===0?.04:k===n-1?.98:k/(n-1));post(s,dm,a,hAt(a),hAt(a)+rail);}
-  beam(s,dm,af+(at-af)*.04,h0+rail,dm,aL,h1+rail);if(Math.abs(at-aL)>.5)beam(s,dm,aL,h1+rail,dm,at-(at-af)*.02,h1+rail);};
+  /* night-C: the rail starts ON the posts' line (was h0+rail at 4 % up the flight: up to ~15 cm under the first post heads, so every capless
+     post head stood above the rail and showed its open top: hall stairs + vom flights) */
+  beam(s,dm,af+(at-af)*.04,hAt(af+(at-af)*.04)+rail,dm,aL,h1+rail);if(Math.abs(at-aL)>.5)beam(s,dm,aL,h1+rail,dm,at-(at-af)*.02,h1+rail);};
  for(const s of P.sides){if(!isDeck(s))continue;const F=deckFrame(s),{D,mid,aisleH}=F,S=F.stair,St=K.stair,R=K.rail;
   // ground -> mid stair: paved flat, solid treads (no void under them), the landing, a handrail along the open side
   /* stadium-corners (owner Dec 12, report 3: the hall stair "unfinished": no side walls, vertical stripes under the flight, a handrail of
