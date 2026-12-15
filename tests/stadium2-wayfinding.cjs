@@ -7,7 +7,7 @@
 //     no collider (+0.3 m), no tree within 2.5 m;
 //  2. upright to the reader: from the fixed follow camera (offset 16, 23, 33; 40 deg vertical fov) at the sign, a letter's top projects above
 //     its foot and its left edge left of its right edge; every arrow points at its target (within 1 deg);
-//  3. readable on the phone: with the player at the arrival block's spot (-184, -95), at the arrival (y2: -196.5, -36) (and at each other sign, 3 m south of it) every letter in the
+//  3. readable on the phone: with the player at the arrival block's spot (-184, -95), at the arrival (y2: -197.6, -38.2) (and at each other sign, 3 m south of it) every letter in the
 //     390 x 844 portrait frame is >= 16 px tall;
 //  4. the layer stack: letters at the joints' level (no overlap with them), the circle 2 lifts over them (it crosses them); the count of
 //     triangles fits the land + dress cap with the land as built (23,200).
@@ -48,7 +48,7 @@ const none=(a,msg)=>assert.ok(a.length===0,`${msg||''} ${a.length}: ${JSON.strin
    if(Math.abs(Math.atan2(Math.sin(want-got),Math.cos(want-got)))>Math.PI/180)bad.push(s.id+' arrow off its target');}
   none(bad);});
  await ok('3. readable on the phone (390 x 844, 40 deg): every letter in frame >= 16 px tall, from the arrival and beside each sign',()=>{const bad=[];let min=1e9,seen=0;
-  const BLOCK=[-184,-95]/* the arrival block's spot (round4-Q8's arrival; y2-arrival moved the arrival to the Main Entrance's view line: the block stays, a normal place) */,ARR=[-196.5,-36]/* lib/town/stadium2Land.ts S2_ARRIVAL (y2) */;
+  const BLOCK=[-184,-95]/* the arrival block's spot (round4-Q8's arrival; y2-arrival moved the arrival to the Main Entrance's view line: the block stays, a normal place) */,ARR=[-197.6,-38.2]/* lib/town/stadium2Land.ts S2_ARRIVAL (y2) */;
   const views=[BLOCK,ARR,...LS.S2_WAYFIND_SIGNS.map(s=>[s.x0+4,s.zj+LS.S2_WAYFIND.rows[s.half]+5])];
   for(const [px,pz] of views){const P=cam(px,pz);for(const b of boxes.filter(b=>b.kind==='glyph')){const y=yAt(b.x0,b.z0),t=P((b.x0+b.x1)/2,y,b.z0),f=P((b.x0+b.x1)/2,y,b.z1);
    if(!t.in||t.sx<0||t.sx>390||f.sy<0||t.sy>844)continue;seen++;const h=f.sy-t.sy;min=Math.min(min,h);if(h<16)bad.push(b.id+' '+h.toFixed(1)+' px from '+px+','+pz);}}

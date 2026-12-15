@@ -56,7 +56,7 @@ const STATES=[
  ['globe-panel',async p=>{const t=await tap(p,'[data-s2globe-go]','.',4);await p.waitForTimeout(2500);return t;}],
  ['globe-scrolled',async p=>{const r=await ev(p,()=>{const sh=document.querySelector('[data-s2-globe-panel]>div');if(!sh)return null;sh.scrollTop=sh.scrollHeight;const c=[...sh.querySelectorAll('button')].find(b=>/close/i.test(b.textContent));const q=c&&c.getBoundingClientRect();return {scroll:sh.scrollHeight-sh.clientHeight,close:q?[Math.round(q.x),Math.round(q.y),Math.round(q.width),Math.round(q.height)]:null,closeOnScreen:!!q&&q.top>=0&&q.bottom<=innerHeight};});await p.waitForTimeout(400);return JSON.stringify(r);}],
  ['globe-closed',async p=>{const t=await tap(p,'[data-s2-globe-panel] button','close',3);await p.waitForTimeout(1200);return t;}],
- ['plaza-arrival',async p=>{await tpH(p,-196.5,-36,4.2,0);await p.waitForTimeout(4000);}],
+ ['plaza-arrival',async p=>{await tpH(p,-197.6,-38.2,4.2,0);await p.waitForTimeout(4000);}],
  ['ring',async p=>{await tpH(p,-228.5,-73.5,4.2,Math.PI/2);await p.waitForTimeout(4000);}],
  ['stands-standing',async p=>{await tpH(p,-330.1,-87.3,5.7,0);await p.waitForTimeout(4000);}],
  ['seated',async p=>{const t=await tap(p,'[data-stadium-sit]','.',6);await p.waitForTimeout(3500);return t;}],

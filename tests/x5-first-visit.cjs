@@ -1,7 +1,7 @@
 // x5-first-visit (Dec 15 2026, WEEK-AUDIT-2 section 5 + fixes 4 / 9 / 11 / 12): node tests/x5-first-visit.cjs
 // 1 welcome cards: 5 cards, each field's words <= before, the map + the stadium's name (brand switch) on them, no "MLS GO"; the toast
 // 2 travel map: the opening pan (stadiumPan) on 390 x 844 / 375 x 667 frames holds the stadium pin + its short label AND the square's pin;
-//   far east (Coral Cay) it still centres on the player; the pin is MAP_PLACES[5] at the arrival (y2: -196.5, -36)
+//   far east (Coral Cay) it still centres on the player; the pin is MAP_PLACES[5] at the arrival (y2: -197.6, -38.2)
 // 3 NEW on the pin: one key, read by the map, written once by stadium2Area within 120 m (the arrival spot is inside that ring)
 // 4 arrival frame: the follow camera's model (walkControl offset, Town lookAt): yaw-independent; what the first frame holds
 // 5 tag / bubble clamp maths (npcTagFocus tagFit) + the near fade in islandNpcs; 6 globe see 1; 7 the ball spinner at 1x is unchanged
@@ -38,7 +38,7 @@ const MAP_X=S.FLIGHT_BOUNDS.minX-8,MAP_W=S.FLIGHT_BOUNDS.maxX-S.FLIGHT_BOUNDS.mi
 // frames: 390 x 844 measured on the live build (WebKit iPhone 13: the map region 346 x 480); 375 x 667 = the same chrome, 177 px shorter
 const FRAMES={'390x844':{w:346,h:480},'375x667':{w:331,h:303}};
 ok('2 travel map: the opening pan holds the stadium pin + short label and the square on both phones; far east unchanged; pin data',()=>{
- assert.equal(ML.MAP_PLACES[5].id,'stadium');assert.deepEqual([ML.MAP_PLACES[5].point.x,ML.MAP_PLACES[5].point.z],[LAND.S2_ARRIVAL.x,LAND.S2_ARRIVAL.z],'travel lands at the arrival (y2: the Main Entrance spot -196.5, -36)');const SX=LAND.S2_ARRIVAL.x;
+ assert.equal(ML.MAP_PLACES[5].id,'stadium');assert.deepEqual([ML.MAP_PLACES[5].point.x,ML.MAP_PLACES[5].point.z],[LAND.S2_ARRIVAL.x,LAND.S2_ARRIVAL.z],'travel lands at the arrival (y2: the Main Entrance spot -197.6, -38.2)');const SX=LAND.S2_ARRIVAL.x;
  assert.match(TM,/const STAD=MAP_PLACES\[5\]\.point;/);assert.match(TM,/setPan\(clamp\(stadiumPan\(\(position\.x-MAP_X\)\*scale,\(STAD\.x-MAP_X\)\*scale,size\.w\)/);
  const sq=ML.MAP_PLACES[0].point,start={x:103,z:-20};
  for(const [name,f] of Object.entries(FRAMES)){const scale=Math.max(f.w/MAP_W,f.h/MAP_H),CE=Math.min(S.FLIGHT_BOUNDS.maxX+8,1e9),maxX=Math.floor(MAP_W*scale-f.w);

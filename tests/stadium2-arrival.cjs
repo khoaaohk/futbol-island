@@ -36,7 +36,7 @@ ok('switch ON (y2-arrival, owner Dec 15: "move the arrival to the main entrance"
  assert.ok(Math.abs(Math.atan2(E.x-A.x,E.z-A.z)-A.yaw)<1e-9,'faces the entrance');
  assert.ok(Math.abs(A.z-E.z)>W.STADIUM_GATE.halfWidth+3,'out of the passage lead-in band (+3 m)');
  const F=Land.S2_FORECOURT;assert.ok(A.x>FACADE_X&&A.x<F.maxX&&A.z>F.minZ&&A.z<F.maxZ,'on the forecourt / plaza box');
- assert.deepEqual({...A},{...Land.S2_ARRIVAL_KEEP},'= the s2 bake\'s map-stadium arrival point (its arrival pack set, the keep-clear ring)');});
+ const K=Land.S2_ARRIVAL_KEEP;assert.ok(Math.hypot(A.x-K.x,A.z-K.z)<3,'within 3 m of the s2 bake\'s map-stadium arrival point (its arrival pack set), inside its 6 m keep-clear ring');});
 ok('switch ON: >= 3 m clear of every plaza collider: pool rim, globe kiosks, trees, lamps, benches, planters, shrubs, hedges, the facade + shop fronts',()=>{
  const rim=Math.hypot(A.x-G.x,A.z-G.z)-G.R;assert.ok(rim>=3,'pool rim '+rim.toFixed(2));
  for(const k of G.kiosks)assert.ok(Math.hypot(A.x-k.x,A.z-k.z)-1>=3,'kiosk '+k.stat);

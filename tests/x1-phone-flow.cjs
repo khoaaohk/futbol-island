@@ -52,7 +52,7 @@ await ok('4 lastspot: the title hands its own set + cache test over (hook.rs); d
 const AREA=(()=>{const ts=require('typescript'),code=ts.transpileModule(read('lib/town/stadium2Area.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,m={exports:{}};
  const LS=(()=>{const c=ts.transpileModule(read('lib/town/lastSpot.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,n={exports:{}};new Function('exports','module','require',c)(n.exports,n,()=>{throw new Error('lastSpot keeps no imports');});return n.exports;})();
  new Function('exports','module','require',code)(m.exports,m,id=>{if(id==='./stadium2Gate')return {onStadiumView:()=>()=>{},stadiumPrepare:()=>{}};if(id==='./lastSpot')return LS;throw new Error('unmocked '+id);});m.exports.__LS=LS;return m.exports;})();/* this realm: its globalThis hook + timers */
-const ARR={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)};/* y2-arrival: lib/town/stadium2Land.ts S2_ARRIVAL */
+const ARR={x:-197.6,z:-38.2,yaw:Math.atan2(-7.4,-15.3)};/* y2-arrival: lib/town/stadium2Land.ts S2_ARRIVAL */
 const setHook=(cached)=>{const urls=p=>[`/island/p/${Math.round(p.x/10)}_${Math.round(p.z/10)}.bin`/* y2: 10 m fake tiles (the arrival is 9.6 m from the shop door) */,'/island/p/global.bin'];
  globalThis.__fiStartHook={rs:()=>[urls,async u=>cached(u)]};return urls;};
 const vmGlobal=()=>{};void vmGlobal;
