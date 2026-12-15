@@ -44,7 +44,7 @@ export const SHUTTLE_EAST_STOP={v0:3,v1:8.6,back:7.9} as const;
  *  width, the "STADIUM SHUTTLE" sign's place and the way it faces (toward the train). North: the main loop runs at z -204.7 (heading
  *  west) 15 m north of the road's end. South: it runs at ~(-90, 112) heading ENE, ~30 m south-east of the road's end. */
 export const SHUTTLE_LINKS:readonly {from:readonly [number,number];to:readonly [number,number];width:number;sign:readonly [number,number];face:readonly [number,number];step?:number}[]=[
- {from:[-103.9,-185],to:[-103.9,-199.1],width:3,sign:[-88.6,-196.6]/* WEEK-W4: beside the halt path (roadLink.ts RL_HALT_PATH), where a rider stepping off the platform meets it (was -107.2,-197.5: 15 m west of any path) */,face:[0,-1],step:.55/* merge-a: the halt's platform top over the ground: a half-height step at the link's end */},
+ {from:[-103.9,-185],to:[-103.9,-199.1],width:3,sign:[-88.6,-196.6]/* WEEK-W4 (service on: the link at x -103.9 had it at (-107.2,-197.5)): with the service off the sign stands beside the halt path (roadLink.ts RL_HALT_PATH: the footpath arrives in the gap between the shelter and the lamp), where a rider stepping off the platform meets it (it stood 15 m west of any path) */,face:[0,-1],step:.55/* merge-a: the halt's platform top over the ground: a half-height step at the link's end */},
  {from:[-101.3,80.5],to:[-97.6,88.3],width:3,sign:[-105.5,108.2],face:[-.99,.13]}];
 /* merge-a (Dec 12 2026, the "rail-stops" platforms as built: stadium2/railStops.ts S2_HALTS, back edge v 5.45 off the line): ONE link + ONE
  * sign at each end. North: to the Kick-about Sands halt's back edge (z -198.78 at x -103.9; the strip tucks 0.3 m under it), the sign
