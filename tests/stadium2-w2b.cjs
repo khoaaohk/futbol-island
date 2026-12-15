@@ -161,7 +161,12 @@ ok('T5 end to end: the deferred s2World (square start) builds the whole bowl fro
  const mounted=w.beacons.find(b=>b.startsWith('s2:mounted'));assert.ok(mounted,'mounted');assert.match(mounted,/^s2:mounted \d+ draws late idle \d+ \d+ms$/);
  for(let k=0;k<3;k++){sync.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);w.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);}/* the same frames after the mount on both (LOD draw ranges, the O5 keeper drops the concourse at the square) */
  const sig=t=>t.children.map(c=>c.isMesh?JSON.stringify(meshSig(c)):c.type+':'+c.name);assert.deepEqual(sig(w.town),sig(sync.town),'the same town, child for child');
- assert.equal(timers.filter(h=>h.fn.name==='tick').length,0,'no driver timer left once mounted (others: '+timers.map(h=>(h.fn.name||'anon')+'@'+Math.round(h.at-clock.t)+'ms').join(',')+')');console.log('     '+mounted+' at frame '+frames+' (fake clock: frames every 33 ms + the code\'s own Node time x'+PHONE+')');});
+ assert.equal(timers.filter(h=>h.fn.name==='tick').length,0,'no driver timer left once mounted (others: '+timers.map(h=>(h.fn.name||'anon')+'@'+Math.round(h.at-clock.t)+'ms').join(',')+')');// O5 on the way back: the concourse (dropped at the square) is made again under 230 m in slices (w2b), joins the town in its last step
+ const cc=()=>w.town.children.filter(c=>c.name==='stadium2-concourse').length;assert.equal(cc(),0,'dropped at the square');const back0=w.M.s2Rel.ccBack;
+ const qx=-205+82.5+200,qz=-53.5;let k=0;for(;k<200&&cc()===0;k++){const next=clock.t+33;for(;;){const due=timers.filter(h=>h.at<=next).sort((a,b)=>a.at-b.at)[0];if(!due)break;timers.splice(timers.indexOf(due),1);clock.t=Math.max(clock.t,due.at);clock.r=undefined;due.fn();}
+  clock.t=Math.max(clock.t,next);clock.r=undefined;w.roofs.update(.033,qx-120,0,qz,qx-120+16,23,qz+33,false);}
+ assert.equal(cc(),1,'made again on approach');assert.equal(w.M.s2Rel.ccBack,back0+1);console.log('     concourse made again at '+w.M.s2WallDist(qx-120,qz).toFixed(0)+' m from the wall in '+k+' frames (sliced)');
+ console.log('     '+mounted+' at frame '+frames+' (fake clock: frames every 33 ms + the code\'s own Node time x'+PHONE+')');});
 // ---------- T4 source pins ----------
 ok('T4 bake / Node path synchronous; S2_DEFER off in this branch; no rAF chain; hidden check; sync wrappers drain',()=>{
  const m=read(S+'mount.ts');assert.equal(M0.S2_DEFER,false,'the build job turns it on to measure');

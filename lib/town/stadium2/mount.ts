@@ -638,7 +638,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  /* w2b: the make on the way back is sliced too (it was one ~20 ms Node / ~50 ms phone task at 230 m): mountConcourse__steps, S2_SLICE_MS a
     frame in a task after it; its meshes join the town in its last step; a drop while it runs abandons it (nothing was added) */
  let ccMake:ReturnType<typeof s2Slicer>|null=null;
- const ccK=s2Keeper(()=>!!cc||!!ccMake,()=>{if(!real)return;const lab=real.labels;const mk:ReturnType<typeof s2Slicer>=s2Slicer((function*(){const c=yield* mountConcourse__steps({town,paint,labels:lab,withBand});
+ const ccK=s2Keeper(()=>!!cc||!!ccMake,()=>{if(!real)return;const lab=real.labels;let mk:ReturnType<typeof s2Slicer>|null=null;mk=s2Slicer((function*(){const c=yield* mountConcourse__steps({town,paint,labels:lab,withBand});
    if(ccMake!==mk){c.dispose();return;}ccMake=null;cc=c;let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;})());ccMake=mk;},
   ()=>{if(ccMake){ccMake=null;return;}const c=cc!;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}),ccKeep=(d:number)=>ccK(d,f=>{setTimeout(f,0);});
  deferredNow=deferred;if(!deferred)run.finish();else beacon('s2:defer '+Math.round(s2WallDist(startPointNow().x,startPointNow().z)));
