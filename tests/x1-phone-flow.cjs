@@ -50,7 +50,8 @@ await ok('4 lastspot: the title hands its own set + cache test over (hook.rs); d
  const src=read('lib/town/lastSpot.ts');assert.match(src,/rs=\[urlsAt,has\];/);assert.match(src,/rs:\(\)=>rs\}/);
  assert.match(src,/try\{return localStorage;\}catch\{return null;\}/);assert.match(read('lib/town/stadium2/mount.ts'),/s2ResumeGuard\(g,S2_ARRIVAL\)/);});
 const AREA=(()=>{const ts=require('typescript'),code=ts.transpileModule(read('lib/town/stadium2Area.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,m={exports:{}};
- new Function('exports','module','require',code)(m.exports,m,id=>{if(id==='./stadium2Gate')return {onStadiumView:()=>()=>{},stadiumPrepare:()=>{}};throw new Error('unmocked '+id);});return m.exports;})();/* this realm: its globalThis hook + timers */
+ const LS=(()=>{const c=ts.transpileModule(read('lib/town/lastSpot.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,n={exports:{}};new Function('exports','module','require',c)(n.exports,n,()=>{throw new Error('lastSpot keeps no imports');});return n.exports;})();
+ new Function('exports','module','require',code)(m.exports,m,id=>{if(id==='./stadium2Gate')return {onStadiumView:()=>()=>{},stadiumPrepare:()=>{}};if(id==='./lastSpot')return LS;throw new Error('unmocked '+id);});m.exports.__LS=LS;return m.exports;})();/* this realm: its globalThis hook + timers */
 const ARR={x:-184,z:-95,yaw:-2.356};
 const setHook=(cached)=>{const urls=p=>[`/island/p/${Math.round(p.x/30)}_${Math.round(p.z/30)}.bin`,'/island/p/global.bin'];
  globalThis.__fiStartHook={rs:()=>[urls,async u=>cached(u)]};return urls;};
@@ -74,6 +75,25 @@ await ok('4b resume guard: a verified spot is saved as is; an unverified one fal
   // (c) neither: the spot itself (the title's rule decides; the square stays the last resort)
   G._resetResume(false);setHook(()=>false);r=G.s2ResumeGuard(g,ARR,20000);await wait();r=G.s2ResumeGuard(g,ARR,30000);assert.deepEqual([r.x,r.z],[g.x,g.z],name+': nothing known -> the spot');
   assert.ok(Math.hypot(r.x-g.x,r.z-g.z)<1||(r.x===ARR.x&&r.z===ARR.z),name+': never the town square');void all;}});
+await ok('4d x6 M3: flown to the rooftop / flown to a seat / map travel then sat: the stored spot becomes the stadium arrival (never the square); a stadium-world spot stays; nothing without the arrival set',async()=>{
+ const G=AREA,LS=G.__LS,ST={x:-287.5,z:-53.5},BAKE='comics2-test';LS.noteLastSpotBake(BAKE);
+ const mem=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),m};};
+ const sq={v:1,x:LS.SQUARE_START.x,z:LS.SQUARE_START.z,yaw:0,bake:BAKE,at:1};
+ const CASES={'flown to the rooftop (east rim walk, y 30.3)':{p:{x:-220.2,z:-78},stored:sq},'flown to a seat (east lower deck)':{p:{x:-239.9,z:-34.1},stored:sq},
+  'map travel then sat: a teleport put him on a west seat, no ground offered':{p:{x:-334.5,z:-60},stored:sq},'a brand-new player: no save yet, straight to the VIP deck':{p:{x:-234.5,z:-65.5},stored:null},
+  'an old bake\'s spot':{p:{x:-220.2,z:-78},stored:{...sq,bake:'comics2-old'}}};
+ for(const [name,c] of Object.entries(CASES)){G._resetResume(true);const st=mem();if(c.stored)st.setItem(LS.LAST_SPOT_KEY,JSON.stringify(c.stored));
+  assert.equal(G.s2WorldResume(c.p,ST,ARR,1e6,st),true,name+': written');const r=JSON.parse(st.getItem(LS.LAST_SPOT_KEY));
+  assert.deepEqual([r.x,r.z,r.bake,r.v],[ARR.x,ARR.z,BAKE,1],name+': the stadium arrival, this bake');
+  const v=LS.lastSpotVerdict(JSON.stringify(r),1e6+5,BAKE);assert.equal(v.why,'ok',name+': the title reads it');assert.ok(Math.hypot(v.spot.x-LS.SQUARE_START.x,v.spot.z-LS.SQUARE_START.z)>200,name+': not the square');
+  assert.equal(G.s2WorldResume(c.p,ST,ARR,1e6+100,st),false,name+': throttled');assert.equal(G.s2WorldResume(c.p,ST,ARR,1e6+2000,st),false,name+': a stadium-world spot stays (no rewrite)');}
+ {G._resetResume(true);const st=mem(),plaza={v:1,x:-190.5,z:-103.2,yaw:1,bake:BAKE,at:1};st.setItem(LS.LAST_SPOT_KEY,JSON.stringify(plaza));
+  assert.equal(G.s2WorldResume({x:-220.2,z:-78},ST,ARR,1e6,st),false);assert.equal(st.getItem(LS.LAST_SPOT_KEY),JSON.stringify(plaza),'walked on the plaza first: the saver\'s nearer spot stays');}
+ {G._resetResume(false);const st=mem();st.setItem(LS.LAST_SPOT_KEY,JSON.stringify(sq));assert.equal(G.s2WorldResume({x:-220.2,z:-78},ST,ARR,1e6,st),false,'arrival set not cached: the title\'s rule (square last)');}
+ {G._resetResume(true);const st=mem();st.setItem(LS.LAST_SPOT_KEY,JSON.stringify(sq));assert.equal(G.s2WorldResume({x:50,z:-20},ST,ARR,1e6,st),false,'far from the stadium: untouched');
+  assert.equal(G.s2WorldResume({x:ST.x+G.S2_WORLD_R+1,z:ST.z},ST,ARR,1e7,st),false,'just outside the world radius: untouched');}
+ assert.match(read('lib/town/stadium2Area.ts'),/if\(s2WorldResume\(s,L\.S2_STADIUM,L\.S2_ARRIVAL\)\)/,'hooked on the area plan tick');
+ assert.match(read('lib/town/stadium2/mount.ts'),/S2_RESUME_WORLD_R=S2_WORLD_R/);});
 await ok('4c resumeSetCached = every url of the title set (null without the hook)',async()=>{delete globalThis.__fiStartHook;assert.equal(await AREA.resumeSetCached({x:0,z:0}),null);
  setHook(u=>!u.includes('global'));assert.equal(await AREA.resumeSetCached({x:0,z:0}),false);setHook(()=>true);assert.equal(await AREA.resumeSetCached({x:0,z:0}),true);});
 await ok('5 first-load pins: Town hands the feet y to the stadium prompts; the dead window test and the doubled map term are gone',()=>{

@@ -18,6 +18,7 @@ export type S2AreaDeps={areaStats?:()=>{residentMB:number};areaPolicy:typeof imp
 let D:S2AreaDeps=null as unknown as S2AreaDeps;
 export function setS2AreaDeps(d:S2AreaDeps){D=d;}
 import {onStadiumView,stadiumPrepare,type S2Land} from './stadium2Gate';
+import {lastSpotBake,LAST_SPOT_KEY} from './lastSpot';
 
 export const S2_PREP_LEAD_S=12,S2_PREP_R=120,S2_PREP_DONE_M=60,S2_PREP_FAR_M=520;
 export type FocusRect={x0:number;z0:number;x1:number;z1:number};
@@ -68,7 +69,7 @@ const rsHook=():ReturnType<RsHook>=>{try{return (globalThis as unknown as {__fiS
 export async function resumeSetCached(p:{x:number;z:number},rs=rsHook()):Promise<boolean|null>{const u=rs?.[0](p),h=rs?.[1];if(!u||!u.length||!h)return null;
  for(const x of u)if(!await h(x).catch(()=>false))return false;return true;}
 let arrivalOk=false,checking=false,lastCheck={x:NaN,z:NaN,t:-1e9};const verified:{x:number;z:number}[]=[];
-/** Tests only. */export function _resetResume(arrival=false){arrivalOk=arrival;checking=false;lastCheck={x:NaN,z:NaN,t:-1e9};verified.length=0;resumeDone=false;}
+/** Tests only. */export function _resetResume(arrival=false){arrivalOk=arrival;worldT=-1e9;checking=false;lastCheck={x:NaN,z:NaN,t:-1e9};verified.length=0;resumeDone=false;}
 const idle=(f:()=>void)=>{const w=globalThis as unknown as {requestIdleCallback?:(f:()=>void,o:{timeout:number})=>void};if(w.requestIdleCallback)w.requestIdleCallback(f,{timeout:2000});else setTimeout(f,50);};
 /** The saver's guard step (mount.ts s2SpotGuard), synchronous: `g` = the guarded safe spot, `arr` = S2_ARRIVAL. */
 export function s2ResumeGuard<P extends {x:number;z:number;yaw:number}>(g:P,arr:{x:number;z:number;yaw:number},now=Date.now()):P{
@@ -79,6 +80,22 @@ export function s2ResumeGuard<P extends {x:number;z:number;yaw:number}>(g:P,arr:
  if(best)return best.x===g.x&&best.z===g.z?g:{...g,x:best.x,z:best.z};
  return arrivalOk?{...g,x:arr.x,z:arr.z,yaw:arr.yaw}:g;}
 /** Tests: the guard's view of the arrival set. */export const s2ArrivalOk=()=>arrivalOk;
+/** x6-majors (NIGHT-F M3, Dec 15 2026): a player who reached a seat / the rooftop / the VIP deck WITHOUT walking in the stadium world (flew
+ *  straight from the square, map travel / teleport then sat) offers Town's saver no safe ground (it keeps the last one: the square), so the
+ *  reload started at the town square. Now, every plan tick (throttled to RESUME_CHECK.ms) while the player is within S2_WORLD_R of the bowl
+ *  (inside it, any tier, the rooftop, over the plaza, flying or riding), a stored spot that is NOT in the stadium world (or none) is replaced
+ *  by the stadium arrival, once its set is cached (arrivalOk; else the title's own rule, the square last). A stadium-world spot the saver
+ *  wrote (guarded: nearest verified within 6 m, else the arrival) is left as is. Lazy only: the saver (first-load lastSpot.ts) is untouched;
+ *  its next ground offer writes over this as before. */
+export const S2_WORLD_R=230;
+let worldT=-1e9;
+export function s2WorldResume(p:{x:number;z:number},stadium:{x:number;z:number},arr:{x:number;z:number;yaw:number},now=Date.now(),
+ store:Pick<Storage,'getItem'|'setItem'>|null=(()=>{try{return localStorage;}catch{return null;}})()):boolean{
+ if(now-worldT<RESUME_CHECK.ms||!arrivalOk||!store||Math.hypot(p.x-stadium.x,p.z-stadium.z)>=S2_WORLD_R)return false;worldT=now;
+ const b=lastSpotBake();if(!b)return false;
+ try{const r=JSON.parse(store.getItem(LAST_SPOT_KEY)||'null') as {x?:number;z?:number;bake?:string}|null;
+  if(r&&r.bake===b&&Math.hypot((r.x??1e9)-stadium.x,(r.z??1e9)-stadium.z)<S2_WORLD_R)return false;
+  store.setItem(LAST_SPOT_KEY,JSON.stringify({v:1,x:arr.x,z:arr.z,yaw:arr.yaw,bake:b,at:now}));return true;}catch{return false;}}
 async function cacheResumeSet(a:{x:number;z:number}){if(resumeDone)return;resumeDone=true;
  try{if(typeof caches==='undefined')return;if(await resumeSetCached(a)){arrivalOk=true;return;}
   const ptr=await (await fetch('/island/current-s2.json',{cache:'no-cache'})).json() as {comic?:string}|null,id=ptr&&ptr.comic;if(!id)return;
@@ -109,6 +126,7 @@ const P:S2Policy={
   skip:(s,id)=>s.low&&!inside&&isWest(id)&&rectPointDistance(bowlShape(L).rect,s.x,s.z)>AWAY_R,
   moved:(sign,ids,mb,res)=>{const n=ids.filter(isWest).length;if(!n)return;let w=0;for(const id of res)if(isWest(id))w++;D.beacon(`s2w:${sign}${n} r${mb.toFixed(0)} p${w}`.slice(0,32));},
   tick:s=>{const d=Math.hypot(st.x-s.x,st.z-s.z);if(!resumeDone&&Math.hypot(s.x-L.S2_STADIUM.x,s.z-L.S2_STADIUM.z)<170)void cacheResumeSet(L.S2_ARRIVAL);/* at the stadium only */
+   if(s2WorldResume(s,L.S2_STADIUM,L.S2_ARRIVAL))D.beacon('s2:resume world');/* x6 M3 */
    /* X5 (Dec 15 2026): the first time the player is at the stadium (within 120 m of the centre: the arrival spot is 111 m, the facade 82.5 m;
       by map, train or on foot) the travel map's "NEW" on its pin goes (IslandTravelMap.tsx STADIUM_SEEN_KEY: the same string). Once a page. */
    if(!seenDone&&Math.hypot(s.x-L.S2_STADIUM.x,s.z-L.S2_STADIUM.z)<120){seenDone=true;try{localStorage.setItem('fi2-stadium-seen-v1','1');}catch{/* private mode: NEW stays */}}
