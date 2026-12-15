@@ -78,7 +78,7 @@ export function s2NameBoardParts():Part[]{const B=WEST_BOARD,out:Part[]=[];
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
-import {installStadium2Area,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
+import {installStadium2Area,s2ResumeGuard,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S,S2_SHUTTLE_ON} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';export * as shuttle from './shuttleLine';/* stadium-fix13: the proof scripts (shuttle/journeys.cjs) read the line from the bowl chunk */
 
@@ -436,7 +436,11 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
 export const S2_STORE_BOXES:readonly {x:number;z:number;w:number;d:number}[]=[{x:-206.005,z:-87.5,w:.95,d:25.9},{x:-206.005,z:-19.5,w:.95,d:25.9}];
 /** R12a + gate thresholds (stadium-S1b; lazy): inside the new bowl or within S2_THRESHOLD_M m outside its walls -> the Main Entrance plaza. */
 export const S2_THRESHOLD_M=2;
-export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{const S=S2_STADIUM;// the same object when it is fine (S1c: lastSpot keeps no copy logic)
+/** x1-phone-flow (B4): the stadium world (this far from the bowl's centre: the road's east end is 181 m) saves only spots whose resume set
+ *  is verified in Cache Storage (stadium2Area.ts s2ResumeGuard); elsewhere the island's rule is untouched. */
+export const S2_RESUME_WORLD_R=230;
+export function s2SpotGuard<P extends {x:number;z:number;yaw:number}>(p:P):P{const g=s2SpotGuard0(p);return Math.hypot(p.x-S2_STADIUM.x,p.z-S2_STADIUM.z)<S2_RESUME_WORLD_R?s2ResumeGuard(g,S2_ARRIVAL):g;}
+function s2SpotGuard0<P extends {x:number;z:number;yaw:number}>(p:P):P{const S=S2_STADIUM;// the same object when it is fine (S1c: lastSpot keeps no copy logic)
  void S;if(inS2Bowl(p.x,p.z,-S2_THRESHOLD_M))/* stadium-shape: the rounded wall */return {...p,x:S2_ARRIVAL.x,z:S2_ARRIVAL.z,yaw:S2_ARRIVAL.yaw};
  /* stadium-shuttle: a quit on the Stadium Shuttle's bed (outside the plaza, where it is flush paving) resumes on the footpath beside it */
  const h=shuttleNearest(p.x,p.z,1.9);if(h&&(h.s<SHUTTLE_PLAZA_S.s0||h.s>SHUTTLE_PLAZA_S.s1)){const f=shuttleSide(h.s,6.5);return {...p,x:f.x,z:f.z};}return p;}

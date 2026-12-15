@@ -49,6 +49,12 @@ export function setStoreEnter(f:((store:string)=>boolean)|null){storeDoor.enter=
 export const STORE_FRONT={awning:2.2,walk:2.8,solid:.95} as const;
 /** Metres from the walk-up line that count as "at the store". */
 export const STORE_REACH=3.2;
+/** x1-phone-flow (audit B3, Dec 15: "Enter the Matchday Store" showed on the mid concourse 7.5 m above the door): a front's prompt shows only
+ *  to a walker on the door's own level (|feet y - floor| <= STORE_LEVEL m) and on the outside of the bay back (>= -.2 m: never from behind
+ *  the facade). The island's Enter prompts are radius-only (no facing rule), so neither is this one. */
+export const STORE_LEVEL=1.5;
+export function storeSpotOk(m:{x:number;y:number;z:number;yaw:number},x:number,z:number,y?:number){
+ return (y==null||Math.abs(y-m.y)<=STORE_LEVEL)&&(x-m.x)*Math.sin(m.yaw)-(z-m.z)*Math.cos(m.yaw)>=-.2;}
 /** round4-Q4: the shop atlas's anisotropy (the tilted name boards and the blades are read at a slant from the forecourt; was 1). */
 export const STORE_ATLAS_ANISO=4;
 /** stadium-entrances (owner Dec 12): the shop signs stand out of the facade. box = the bay board's reach past the facade line; the name
@@ -218,7 +224,7 @@ export function linkedTexturedMaterial(scene:T.Object3D,renderer:T.WebGLRenderer
  return best;
 }
 
-export type StoreFrontsUpdate={x:number;z:number;onFoot:boolean;canEnter:boolean;focusKey:string|null;camera:T.Camera;width:number;height:number;
+export type StoreFrontsUpdate={x:number;z:number;/** x1 (B3): the walker's feet y (Town's groundY); a prompt shows only on its own level (STORE_LEVEL) */y?:number;onFoot:boolean;canEnter:boolean;focusKey:string|null;camera:T.Camera;width:number;height:number;
  ui:<E extends HTMLElement>(selector:string)=>E|null|undefined;place:(el:HTMLElement,x:number,y:number)=>void;hide:(el:HTMLElement,hidden:boolean)=>void};
 
 export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer;mounts:readonly StoreFrontMount[];onOpen?:()=>void;/** stadium-concourse: the kiosk windows draw only while this is true (the ring is in view) */extraOn?:()=>boolean}){
@@ -264,7 +270,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
    if(STADIUM_NIGHT.value!==nightAt){nightAt=STADIUM_NIGHT.value;const col=(material as T.MeshStandardMaterial|null)?.color;if(col){const [r,g,b]=shopNightColor(nightAt);col.setRGB(r,g,b);}}
    if(opts.extraOn){const on=opts.extraOn();if(on!==extraShown&&geo&&baseIdx>=0){extraShown=on;geo.setDrawRange(0,on?Infinity:baseIdx);}}
    near=null;let best=R2;
-   let nt=0;if(c.onFoot&&c.canEnter&&!storePanel.get())for(const s of spots){const d2=lineD2(s,c.x,c.z);if(d2<best){best=d2;near=s;nt=s.t;}}
+   let nt=0;if(c.onFoot&&c.canEnter&&!storePanel.get())for(const s of spots){if(!storeSpotOk(s.m,c.x,c.z,c.y))continue;const d2=lineD2(s,c.x,c.z);if(d2<best){best=d2;near=s;nt=s.t;}}
    /* stadium-fix2: the button lives in the store HUD's own root on <body> (mount.ts s2Stores), outside the game UI that c.ui searches:
       c.ui never found it, so the prompt never showed. Look it up on the document (kept while connected). */
    const el=goEl&&goEl.isConnected?goEl:(goEl=c.ui<HTMLButtonElement>('[data-s2store-go]')??document.querySelector<HTMLButtonElement>('[data-s2store-go]'));

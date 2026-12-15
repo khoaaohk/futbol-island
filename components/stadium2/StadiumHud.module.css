@@ -1,0 +1,30 @@
+/* week-W6 (Dec 14 2026, audit fix 10): the stadium's phone HUD layout rules. Lazy: this file loads with the World Globe's HUD chunk
+ * (components/stadium2/GlobeHud.tsx, mounted by lib/town/stadium2/mount.ts on the way west); nothing of it is in first-load CSS. Every
+ * rule is keyed to a STADIUM-ONLY marker that is showing (the globe / store prompts, the stadium Sit / Stand up pill, the stadium's
+ * match bar), so the island's shared HUD (mini-map, stick, buttons) is unchanged everywhere else. `.go` = the globe prompt (always in
+ * the page once this chunk is in: the CSS-modules anchor, nothing more).
+ * Phone portrait only: landscape phones are blocked on purpose (owner), desktop / tablets keep their HUD.
+ *
+ * THE SHELF: one place for the stadium's walk-up prompts: centred, its bottom edge 12 px above the top of the thumb stick (the tallest
+ * piece of the bottom control row: --control-bottom 28 px + the home-indicator inset, then the stick, clamp(110, 100vw - 242, 160) px,
+ * globals.css "--stick-size"). Clear of the stick and the four action buttons, below the player in the follow camera (player 45-55 %
+ * of the height, the shelf's top at 72-76 %). */
+@media (max-width:600px) and (orientation:portrait){
+ /* the shelf: "See the numbers", "Enter" (both shop fronts), and "Stand up" while seated (the seat view's subject is the pitch) */
+ :global(body):has(.go) :is(:global([data-s2globe-go]),:global([data-s2store-go]),:global(.town-app [data-stadium-sit][aria-label="Stand up"]))[data-entry-prompt]{
+  left:50%!important;top:auto!important;bottom:calc(28px + env(safe-area-inset-bottom,0px) + clamp(110px,calc(100vw - 242px),160px) + 12px)!important;
+  translate:none!important;transform:translateX(-50%)!important;max-width:calc(100vw - 32px)}
+ /* "Sit and watch" (standing in the stands) keeps hanging above the player's head (lib/town/stadiumSit.ts prompt(): in the upper rows
+    the player stands IN the shelf's row, 650-780 px of 844, so a fixed shelf would cover them), but never lower than the shelf */
+ :global(body):has(.go) :global(.town-app [data-stadium-sit][data-entry-prompt]:not([aria-label="Stand up"])){
+  translate:var(--entry-x,0px) min(max(var(--entry-y,0px),var(--entry-floor,0px)),calc(100dvh - 28px - env(safe-area-inset-bottom,0px) - clamp(110px,calc(100vw - 242px),160px) - 12px))!important}
+ /* the mini-map yields (the round radar sits at 63-95 % x, 44-80 % y: over the shelf, the plaza / pitch right of the player, and the
+    Sit pill) while a stadium prompt, the Sit / Stand up pill or the stadium's match bar is showing; it fades back when they go */
+ :global(body):has(.go):has(:is(:global([data-s2globe-go]),:global([data-s2store-go]),:global([data-stadium-sit]),:global([data-field="stadium"][data-live-bar])):not([hidden])) :global(.town-app:not(.in-lesson) .town-minimap){
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .2s ease-out,visibility 0s .2s}
+}
+/* stadium-fix11's no-fly badge (globals.css ".travel-mode[data-s2-nofly]{position:relative}", the bowl's covered space only) turned the
+   ride button from static into relative, so the shared rules' right / bottom offsets (meant for the old absolute button: right 94 px,
+   bottom 28 px on a phone) started to apply: inside the bowl the button jumped 94 px left onto the thumb stick (390 x 844: 142,660 vs
+   its 236,688 slot). Relative stays (the badge's anchor); the offsets go. All widths: desktop shifted the same way. */
+:global(body):has(.go) :global(.travel-actions .travel-mode[data-s2-nofly]){inset:auto}
