@@ -8,7 +8,7 @@
 const path=require('path'),{load}=require('./stadium2-coplanar-lib.cjs');const base=path.resolve(__dirname,'..');
 const CO=load(path.join(base,'lib/town/stadium2/concourse.ts'));
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e).slice(0,4000));}};
-const A=CO.concourseArrays(),AP=A.atlas.pos,AU=A.atlas.uv,PP=A.paint.pos,AW=1024,AH=1024,MARGIN=.02,PROUD=.015-1e-4,MAXP=.1,TEXEL=.025+1e-6,
+const A=CO.concourseArrays(),AP=A.atlas.pos,AU=A.atlas.uv,PP=A.paint.pos,AW=1024,AH=CO.S2_TACTIC_WORDS?1152:1024/* week-W5: + the tactics rows */,MARGIN=.02,PROUD=.015-1e-4,MAXP=.1,TEXEL=.025+1e-6,
  /* GLYPH cells (the atlas' 48 px arrows + gate letters: one flat shape each, no text; the atlas has no room for bigger cells): <= 6.5 cm,
     a deviation from R7 listed in ROUND4-Q1.md for the coordinator */GLYPH_PX=48,GLYPH_TEXEL=.065;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l);};
