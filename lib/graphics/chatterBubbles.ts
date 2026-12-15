@@ -3,6 +3,7 @@
 // raycast, so they never block taps or the joystick. Reduced motion: the text stays, the pop (small overshoot) is dropped.
 import * as T from 'three';
 import {CHATTER} from '@/lib/town/npcChatter';
+import {tagFit} from './npcTagFocus';
 import {comicPlates, drawBalloon, plateFont, PLATE_INK, type BalloonTone,solidPlate} from './comicPlates';
 
 const W = 512, H = 128, POP = .22;
@@ -18,7 +19,7 @@ function draw(g: CanvasRenderingContext2D, str: string, tone: BalloonTone) {
   const w = Math.min(W - 8, Math.max(g.measureText(a).width, g.measureText(b).width) + 44), h = b ? 104 : 66, top = b ? 4 : 40;
   if (comic) { drawBalloon(g, {x: W / 2 - w / 2, y: b ? top + 2 : top, w, h: b ? h - 4 : h}, tone, str, tone === 'thought' ? 18 : 16, 3, 3); g.fillStyle = PLATE_INK; } // comic balloon, tail to the speaker
   else {
-  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); if (g.roundRect) g.roundRect(W / 2 - w / 2, top, w, h, 28); else g.rect(W / 2 - w / 2, top, w, h); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(W / 2 - w / 2, top, w, h, 28); g.fill(); // X5: unguarded, as islandNpcs' tag (every supported browser has it)
   g.beginPath(); g.moveTo(W / 2 - 12, top + h - 1); g.lineTo(W / 2, top + h + 16); g.lineTo(W / 2 + 12, top + h - 1); g.fill(); // the little tail
   g.fillStyle = '#3a2a12';
   }
@@ -26,7 +27,7 @@ function draw(g: CanvasRenderingContext2D, str: string, tone: BalloonTone) {
 }
 export function createChatterBubbles(scene: T.Scene) {
   const root = new T.Group(); root.name = 'npc-chatter'; scene.add(root);
-  const BASE = 3.6, items = Array.from({length: CHATTER.MAX}, () => {
+  const at = new T.Vector3(), BASE = 3.6, items = Array.from({length: CHATTER.MAX}, () => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
     const s = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 4; solidPlate(s);
@@ -41,13 +42,16 @@ export function createChatterBubbles(scene: T.Scene) {
     hide(i: number) { const it = items[i]; if (it) { it.left = 0; it.s.visible = false; } },
     follow(i: number, x: number, y: number, z: number) { items[i]?.s.position.set(x, y, z); },
     active: (i: number) => !!items[i] && items[i].left > 0,
-    update(dt: number, reduced: boolean) {
+    /** `cam` (X5): the on-screen clamp of npcTagFocus.ts tagFit, as for the name tag (a bubble 1.5 m from the lens is already small). */
+    update(dt: number, reduced: boolean, cam?: T.PerspectiveCamera) {
+      if (cam) at.setFromMatrixPosition(cam.matrixWorld);
       for (const it of items) {
         if (it.left <= 0) continue;
         it.age += dt; it.left -= dt;
         if (it.left <= 0) { it.s.visible = false; continue; }
         const k = reduced ? 1 : it.age < POP ? Math.max(.01, easeOutBack(it.age / POP)) : 1;
-        it.s.scale.set(BASE * k, BASE * H / W * k, 1);
+        const f = cam ? tagFit(at.distanceTo(it.s.position), cam, BASE) : 1;
+        it.s.scale.set(BASE * k * f, BASE * H / W * k * f, 1);
         (it.s.material as T.SpriteMaterial).opacity = Math.max(0, Math.min(1, it.left / .3, it.age / .12));
       }
     },

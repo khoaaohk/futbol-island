@@ -38,7 +38,7 @@ const CONTENT_EAST=Math.min(FLIGHT_BOUNDS.maxX+8,Math.max(Math.max(...CAY_SHORE.
  *  CONTENT_EAST, centred in the frame) and the pan arrows hide. Keep in step with the max-height:500px block in the CSS. */
 export const MAP_FIT_QUERY='(max-height:500px)';
 const CONTENT_W=CONTENT_EAST-MAP_X;
-const ARROWS:{dir:Direction;label:string;rotate:number}[]=[{dir:'up',label:'Move map up',rotate:0},{dir:'right',label:'Move map right',rotate:90},{dir:'down',label:'Move map down',rotate:180},{dir:'left',label:'Move map left',rotate:270}];
+const ARROWS=(['up','right','down','left'] as Direction[]).map((dir,i)=>({dir,label:'Move map '+dir,rotate:i*90}));// X5: derived (same labels / turns; bytes)
 /** Map key (G-13, Sep 30 2026): the same marks the map draws (IslandOverview), so a child can read V / F / J / W at a glance.
  *  The marks on the map are plain drawings; tapping V, F or J here shows what it is (Sep 30 2026, user: "the legend above is
  *  enough"). Rosa's market and "Places: tap to travel" left the key (the market and places keep their labels on the map).
@@ -49,7 +49,6 @@ type Tip={kind:MapMarkKind;x:number;top:number;bottom:number;
  /** A friend's dot (kind 'friend' from the map, not the key): their name and where they are, keyed by their id. */
  friend?:{id:number;name:string;text:string}};
 const TIP_GAP=10,TIP_PAD=8;
-const KEYS:Record<string,Direction>={ArrowUp:'up',ArrowRight:'right',ArrowDown:'down',ArrowLeft:'left'};
 export default function IslandTravelMap({position,open,onOpenChange,onSelect,roads,buildings}:Props){
  const dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null),restore=useRef<HTMLElement|null>(null);
  useEffect(()=>{const el=dialog.current;if(!el)return;let timer:ReturnType<typeof setTimeout>|undefined;if(open&&!el.open){restore.current=document.activeElement instanceof HTMLElement?document.activeElement:null;el.showModal();close.current?.focus({preventScroll:true});}else if(!open&&el.open){const finish=()=>{el.close();restore.current?.focus({preventScroll:true});};if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();else timer=setTimeout(finish,240);}return()=>clearTimeout(timer);},[open]);
@@ -84,7 +83,7 @@ export default function IslandTravelMap({position,open,onOpenChange,onSelect,roa
   if(atEdge&&active instanceof HTMLElement&&active.dataset.dir===dir)view.current?.focus({preventScroll:true});};
  const can:Record<Direction,boolean>={up:pan.y>0,left:pan.x>0,down:pan.y<maxY,right:pan.x<maxX};
  const hidden=(dir:Direction)=>dir==='up'||dir==='down'?maxY<1:maxX<1;
- const onKeyDown=(e:KeyboardEvent)=>{const dir=KEYS[e.key];if(!dir)return;e.preventDefault();move(dir);};
+ const onKeyDown=(e:KeyboardEvent)=>{if(!/^Arrow(Up|Right|Down|Left)$/.test(e.key))return;e.preventDefault();move(e.key.slice(5).toLowerCase() as Direction);};
  // Phones (Sep 30 2026, user): a finger never drags the map; taps on places and marks still work and the edge arrows pan.
  // A mouse still drags on desktop. touch-action stays none so a swipe cannot scroll or zoom the page behind the dialog.
  const onPointerDown=(e:PointerEvent<HTMLDivElement>)=>{if(!e.isPrimary||drag.current||e.button!==0||e.pointerType==='touch'||e.pointerType==='pen')return;swallowClick.current=false;const p=panRef.current;drag.current={id:e.pointerId,sx:e.clientX,sy:e.clientY,x:p.x,y:p.y,last:p,moved:false};
