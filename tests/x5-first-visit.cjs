@@ -1,7 +1,7 @@
 // x5-first-visit (Dec 15 2026, WEEK-AUDIT-2 section 5 + fixes 4 / 9 / 11 / 12): node tests/x5-first-visit.cjs
 // 1 welcome cards: 5 cards, each field's words <= before, the map + the stadium's name (brand switch) on them, no "MLS GO"; the toast
 // 2 travel map: the opening pan (stadiumPan) on 390 x 844 / 375 x 667 frames holds the stadium pin + its short label AND the square's pin;
-//   far east (Coral Cay) it still centres on the player; the pin is MAP_PLACES[5] at (-184, -95)
+//   far east (Coral Cay) it still centres on the player; the pin is MAP_PLACES[5] at the arrival (y2: -196.5, -36)
 // 3 NEW on the pin: one key, read by the map, written once by stadium2Area within 120 m (the arrival spot is inside that ring)
 // 4 arrival frame: the follow camera's model (walkControl offset, Town lookAt): yaw-independent; what the first frame holds
 // 5 tag / bubble clamp maths (npcTagFocus tagFit) + the near fade in islandNpcs; 6 globe see 1; 7 the ball spinner at 1x is unchanged
@@ -38,16 +38,16 @@ const MAP_X=S.FLIGHT_BOUNDS.minX-8,MAP_W=S.FLIGHT_BOUNDS.maxX-S.FLIGHT_BOUNDS.mi
 // frames: 390 x 844 measured on the live build (WebKit iPhone 13: the map region 346 x 480); 375 x 667 = the same chrome, 177 px shorter
 const FRAMES={'390x844':{w:346,h:480},'375x667':{w:331,h:303}};
 ok('2 travel map: the opening pan holds the stadium pin + short label and the square on both phones; far east unchanged; pin data',()=>{
- assert.equal(ML.MAP_PLACES[5].id,'stadium');assert.deepEqual([ML.MAP_PLACES[5].point.x,ML.MAP_PLACES[5].point.z],[-184,-95],'travel still lands at (-184, -95)');
+ assert.equal(ML.MAP_PLACES[5].id,'stadium');assert.deepEqual([ML.MAP_PLACES[5].point.x,ML.MAP_PLACES[5].point.z],[LAND.S2_ARRIVAL.x,LAND.S2_ARRIVAL.z],'travel lands at the arrival (y2: the Main Entrance spot -196.5, -36)');const SX=LAND.S2_ARRIVAL.x;
  assert.match(TM,/const STAD=MAP_PLACES\[5\]\.point;/);assert.match(TM,/setPan\(clamp\(stadiumPan\(\(position\.x-MAP_X\)\*scale,\(STAD\.x-MAP_X\)\*scale,size\.w\)/);
  const sq=ML.MAP_PLACES[0].point,start={x:103,z:-20};
  for(const [name,f] of Object.entries(FRAMES)){const scale=Math.max(f.w/MAP_W,f.h/MAP_H),CE=Math.min(S.FLIGHT_BOUNDS.maxX+8,1e9),maxX=Math.floor(MAP_W*scale-f.w);
-  const px=(start.x-MAP_X)*scale,sx=(-184-MAP_X)*scale,pan=Math.round(Math.min(maxX,Math.max(0,stadiumPan(px,sx,f.w)))),old=Math.round(Math.min(maxX,Math.max(0,px-f.w/2)));
+  const px=(start.x-MAP_X)*scale,sx=(SX-MAP_X)*scale,pan=Math.round(Math.min(maxX,Math.max(0,stadiumPan(px,sx,f.w)))),old=Math.round(Math.min(maxX,Math.max(0,px-f.w/2)));
   const pin=sx-pan,square=(sq.x-MAP_X)*scale-pan,me=px-pan;void CE;
   assert.ok(pin>=41&&pin<=f.w-41,`${name}: stadium pin + "STADIUM" chip in view (pin at ${pin.toFixed(0)} of ${f.w})`);
   assert.ok(square>=0&&square<=f.w&&me>=0&&me<=f.w,`${name}: the square + the player in view (${square.toFixed(0)}, ${me.toFixed(0)})`);
   console.log(`     ${name}: scale ${scale.toFixed(3)}, pan ${old} -> ${pan}; stadium pin at ${pin.toFixed(0)} px (was ${(sx-old).toFixed(0)}), square ${square.toFixed(0)}, player ${me.toFixed(0)} of ${f.w}`);}
- const f=FRAMES['390x844'],scale=f.h/MAP_H,px=(588-MAP_X)*scale;assert.equal(stadiumPan(px,(-184-MAP_X)*scale,f.w),px-f.w/2,'Coral Cay: centred on the player as before');});
+ const f=FRAMES['390x844'],scale=f.h/MAP_H,px=(588-MAP_X)*scale;assert.equal(stadiumPan(px,(SX-MAP_X)*scale,f.w),px-f.w/2,'Coral Cay: centred on the player as before');});
 
 // 3 ------------------------------------------------------------------------------------------------------------------------------
 ok('3 NEW on the stadium pin: one key (map reads, stadium2Area writes once within 120 m); the arrival spot is inside the ring',()=>{
@@ -61,14 +61,13 @@ ok('3 NEW on the stadium pin: one key (map reads, stadium2Area writes once withi
 const proj=(P,Q,aspect)=>{const O=[16,23,33],C=[P[0]+O[0],P[1]+O[1],P[2]+O[2]],n=Math.hypot(...O),f=O.map(v=>-v/n),cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
  let r=cr(f,[0,1,0]);const rn=Math.hypot(...r);r=r.map(v=>v/rn);const u=cr(r,f),d=Q.map((v,i)=>v-C[i]),z=d[0]*f[0]+d[1]*f[1]+d[2]*f[2],t=Math.tan(20*Math.PI/180);
  return [(d[0]*r[0]+d[1]*r[1]+d[2]*r[2])/(z*t*aspect),(d[0]*u[0]+d[1]*u[1]+d[2]*u[2])/(z*t)];};
-ok('4 arrival frame: the follow camera ignores yaw (fixed offset 16 / 23 / 33, 40 deg fov); from (-184, -95) the NE facade is up-frame and the Main Entrance is out of frame for EVERY yaw; from the old spot it is centred',()=>{
+ok('4 arrival frame (y2-arrival, owner Dec 15: "move the arrival to the main entrance"): the follow camera ignores yaw (fixed offset 16 / 23 / 33, 40 deg fov); from the arrival the Main Entrance is in the middle 70 % on both phones; from round4-Q8\'s (-184, -95) it was off frame for EVERY yaw',()=>{
  const W=load(path.join(base,'lib/town/walkControl.ts')),o={x:0,z:0};W.walkCameraOffset(390/844,o);assert.equal(o.x+','+o.z,'16,33');
  assert.match(read('components/Town.tsx'),/lookAt\.set\(camera\.position\.x-16,camera\.position\.y-23,camera\.position\.z-33\)/,'the walk camera never turns');
- const A=[LAND.S2_ARRIVAL.x,4.2,LAND.S2_ARRIVAL.z],me=[-205,8,-53.5],ne=[-205,4.2,-135];
- for(const asp of [390/844,375/667]){const [mx]=proj(A,me,asp),[nx,ny]=proj(A,ne,asp);assert.ok(Math.abs(mx)>1,'Main Entrance off frame from the arrival: '+mx.toFixed(1));
-  assert.ok(Math.abs(nx)<.35&&ny>.5&&ny<1,`NE facade (z -135) foot in the frame's upper middle: ${nx.toFixed(2)}, ${ny.toFixed(2)}`);
-  const K=[LAND.S2_ARRIVAL_KEEP.x,4.2,LAND.S2_ARRIVAL_KEEP.z],[kx,ky]=proj(K,me,asp);assert.ok(Math.abs(kx)<.7&&Math.abs(ky)<.7,'from the old arrival the entrance is in the middle 70 %');}
- assert.ok(Math.abs(LAND.S2_ARRIVAL.yaw-Math.atan2(-1,-1))<1e-9,'yaw kept: the walker faces the stadium wall that IS in frame (NW)');});
+ const A=[LAND.S2_ARRIVAL.x,4.2,LAND.S2_ARRIVAL.z],me=[-205,8,-53.5],Q8=[-184,4.2,-95];
+ for(const asp of [390/844,375/667]){const [mx,my]=proj(A,me,asp);assert.ok(Math.abs(mx)<.7&&Math.abs(my)<.7,`the entrance in the middle 70 % from the arrival: ${mx.toFixed(2)}, ${my.toFixed(2)}`);
+  const [qx]=proj(Q8,me,asp);assert.ok(Math.abs(qx)>1,'from the round4-Q8 spot the entrance was off frame: '+qx.toFixed(1));}
+ assert.ok(Math.abs(LAND.S2_ARRIVAL.yaw-Math.atan2(-205-LAND.S2_ARRIVAL.x,-53.5-LAND.S2_ARRIVAL.z))<1e-9,'the walker faces the Main Entrance');});
 
 // 5 ------------------------------------------------------------------------------------------------------------------------------
 ok('5 tag / bubble clamp: <= 60 % of the screen width on a portrait phone at any distance; untouched at the island camera; near fade in islandNpcs',()=>{

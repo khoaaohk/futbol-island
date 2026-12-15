@@ -47,13 +47,13 @@ export const S2_STADIUM={x:-287.5,z:-53.5,bowlW:165,bowlL:205} as const;
  *  bays (stadium2/layout.ts s2Stores: z -100.5..-74.5 Club Shop, z -32.5..-6.5 Matchday Store); the old store bands are free forecourt. */
 export const S2_FORECOURT={minX:-190,maxX:-130,minZ:-103.5,maxZ:-3.5} as const;
 /** The map / travel arrival (every route: Town go('stadium') via westParkLayout STADIUM_ARRIVAL, the resume spot, the bowl eject). */
-export const S2_ARRIVAL={x:-184,z:-95,yaw:Math.atan2(-1,-1)} as const;/* round4-Q8 (owner Dec 13: "when transporting to the stadium, place the player between
-   the stadium and globe"): on the plaza's north half, on the line from the Club Shop's facade middle (-205, -87.5: layout.ts s2Stores) to
-   the World Globe's centre (globe/placement.ts globePlace: -164, -106), 51 % of the way; 9.3 m off the pool rim, 7.7 m from the nearest
-   kiosk, 4.9 m from the nearest tree's trunk; z > -100 keeps it in the old arrival's land tile (-4:-2); out of both walk-up prompts; facing north-west (the facade + the black MLS GO sign ahead-left, the globe to the right).
-   tests/stadium2-arrival.cjs proves the band, the clearances and the tile. The walk-up planting keeps clear of S2_ARRIVAL_KEEP (the
-   old spot) so the baked plaza is unchanged. Portrait phones: the fixed follow camera (+-9.5 deg across) cannot hold both from any
-   point between them: the facade + sign read up-frame, the globe sits just right of the frame (one step east shows it). */
+export const S2_ARRIVAL={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)} as const;/* y2-arrival (owner Dec 15 2026: "move the arrival to the main
+   entrance"; was round4-Q8's (-184, -95) between the Club Shop and the globe: a phone saw paving + wall): back on the Main Entrance's VIEW
+   axis, the spot S2_ARRIVAL_KEEP below (the s2 bake's own 'map-stadium' arrival point, so its arrival pack set is exact, and the landscape's
+   6 m keep-clear ring is already round it). The follow camera never turns (walkControl: it looks along -16,-23,-33; +-9.5 deg across on a
+   portrait phone), so a spot on the facade's own axis (z -53.5) 12-18 m out puts the entrance ~30 deg off the frame's side: the spot stands
+   19.5 m back from the entrance ON the camera's line through it (entrance + canopy centre-top, the walker lower-middle), facing it. 17.5 m
+   north of the entrance's axis: outside every passage lead-in (|along| < 5.7 m), the shop walk-ups (18 m to the Matchday Store's), the road. */
 /** The old arrival (stadium-fix2 / stadium-merge2): the landscape's 6 m keep-clear ring stays here (landscape.ts s2KeepClear), so moving
  *  the arrival changes no baked tree / lamp / bench (the plaza packs stay byte-identical). */
 export const S2_ARRIVAL_KEEP={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)} as const;/* stadium-fix2: the follow camera never turns (it looks along -16,-23,-33: walkControl.ts), so the

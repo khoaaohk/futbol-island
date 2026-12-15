@@ -7,7 +7,7 @@
 //     no collider (+0.3 m), no tree within 2.5 m;
 //  2. upright to the reader: from the fixed follow camera (offset 16, 23, 33; 40 deg vertical fov) at the sign, a letter's top projects above
 //     its foot and its left edge left of its right edge; every arrow points at its target (within 1 deg);
-//  3. readable on the phone: with the player at the arrival (-184, -95) (and at each other sign, 3 m south of it) every letter in the
+//  3. readable on the phone: with the player at the arrival block's spot (-184, -95), at the arrival (y2: -196.5, -36) (and at each other sign, 3 m south of it) every letter in the
 //     390 x 844 portrait frame is >= 16 px tall;
 //  4. the layer stack: letters at the joints' level (no overlap with them), the circle 2 lifts over them (it crosses them); the count of
 //     triangles fits the land + dress cap with the land as built (23,200).
@@ -48,12 +48,13 @@ const none=(a,msg)=>assert.ok(a.length===0,`${msg||''} ${a.length}: ${JSON.strin
    if(Math.abs(Math.atan2(Math.sin(want-got),Math.cos(want-got)))>Math.PI/180)bad.push(s.id+' arrow off its target');}
   none(bad);});
  await ok('3. readable on the phone (390 x 844, 40 deg): every letter in frame >= 16 px tall, from the arrival and beside each sign',()=>{const bad=[];let min=1e9,seen=0;
-  const views=[[-184,-95],...LS.S2_WAYFIND_SIGNS.map(s=>[s.x0+4,s.zj+LS.S2_WAYFIND.rows[s.half]+5])];
+  const BLOCK=[-184,-95]/* the arrival block's spot (round4-Q8's arrival; y2-arrival moved the arrival to the Main Entrance's view line: the block stays, a normal place) */,ARR=[-196.5,-36]/* lib/town/stadium2Land.ts S2_ARRIVAL (y2) */;
+  const views=[BLOCK,ARR,...LS.S2_WAYFIND_SIGNS.map(s=>[s.x0+4,s.zj+LS.S2_WAYFIND.rows[s.half]+5])];
   for(const [px,pz] of views){const P=cam(px,pz);for(const b of boxes.filter(b=>b.kind==='glyph')){const y=yAt(b.x0,b.z0),t=P((b.x0+b.x1)/2,y,b.z0),f=P((b.x0+b.x1)/2,y,b.z1);
    if(!t.in||t.sx<0||t.sx>390||f.sy<0||t.sy>844)continue;seen++;const h=f.sy-t.sy;min=Math.min(min,h);if(h<16)bad.push(b.id+' '+h.toFixed(1)+' px from '+px+','+pz);}}
   console.log(`     ${seen} letters in frame over ${views.length} views, the smallest ${min.toFixed(1)} px tall`);assert.ok(seen>20,'letters seen '+seen);none(bad);
-  {const P=cam(-184,-95),arr=boxes.filter(b=>['globe','trains','beach','club-shop','entrance'].includes(b.id));const inF=arr.filter(b=>{const p=P((b.x0+b.x1)/2,yAt(b.x0,b.z0),(b.z0+b.z1)/2);return p.in&&p.sx>0&&p.sx<390&&p.sy>0&&p.sy<844;});
-   console.log(`     from the arrival: ${inF.length} of ${arr.length} boxes of the arrival block in the portrait frame`);assert.ok(inF.length>=arr.length*.7,'arrival block mostly in frame');}});
+  {const P=cam(...BLOCK),arr=boxes.filter(b=>['globe','trains','beach','club-shop','entrance'].includes(b.id));const inF=arr.filter(b=>{const p=P((b.x0+b.x1)/2,yAt(b.x0,b.z0),(b.z0+b.z1)/2);return p.in&&p.sx>0&&p.sx<390&&p.sy>0&&p.sy<844;});
+   console.log(`     from the arrival block's spot: ${inF.length} of ${arr.length} boxes of the arrival block in the portrait frame`);assert.ok(inF.length>=arr.length*.7,'arrival block mostly in frame');}});
  await ok('4. the layer stack + the triangle cap: letters at the joints\' level, the circle 2 lifts over; land + dress + wayfinding <= 23,200',()=>{
   const parts=LS.s2WayfindParts(yAt),pos=parts[0].pos;assert.equal(pos.length,R.tris.length*9);const C=LS.S2_CENTRE_CIRCLE,bad=[];
   for(let i=0;i<pos.length;i+=9){const x=(pos[i]+pos[i+3]+pos[i+6])/3,z=(pos[i+2]+pos[i+5]+pos[i+8])/3,y=pos[i+1]-yAt(x,z),inC=Math.hypot(x-C.x,z-C.z)<C.r+1,sq=LS.onS2Inlay(x,z);

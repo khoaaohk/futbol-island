@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// round4-Q8 (Dec 13 2026, owner: "when transporting to the stadium, place the player between the stadium and globe"): with the switch on
+// y2-arrival (Dec 15 2026, owner: "move the arrival to the main entrance"; was round4-Q8 Dec 13 "between the stadium and globe"): with the switch on
 // every stadium trip (Town go('stadium') -> westParkLayout STADIUM_ARRIVAL = stadium2Land S2_ARRIVAL; the resume spot; the bowl eject)
 // lands on the plaza between the east facade and the World Globe, clear of every plaza collider; with the switch off it is today's
 // (-135, -30); the landscape's keep-clear ring stays at the old spot (no baked prop moves). Run: node tests/stadium2-arrival.cjs
@@ -29,13 +29,14 @@ ok('switch ON: every trip uses S2_ARRIVAL (westParkLayout STADIUM_ARRIVAL, Town 
  const W=load('lib/town/westParkLayout');assert.equal(W.STADIUM_ARRIVAL,A);
  assert.match(read('components/Town.tsx'),/to==='stadium'\?STADIUM_ARRIVAL:/);
  assert.match(read('lib/town/stadium2Area.ts'),/cacheResumeSet\(L\.S2_ARRIVAL\)/);assert.match(read('lib/town/stadium2/mount.ts'),/return \{\.\.\.p,x:S2_ARRIVAL\.x,z:S2_ARRIVAL\.z,yaw:S2_ARRIVAL\.yaw\}/);});
-ok('switch ON: between the facade (the Club Shop) and the globe: 35-65 % along the Club Shop facade-middle -> globe-centre line, < 4 m off it, plaza north half, facing north-west',()=>{
- const shop=load('lib/town/stadium2/storeFronts.ts').contractMounts().find(m=>m.store==='club-shop'),S={x:FACADE_X,z:shop.z};
- const dx=G.x-S.x,dz=G.z-S.z,l2=dx*dx+dz*dz,t=((A.x-S.x)*dx+(A.z-S.z)*dz)/l2,off=Math.abs((A.x-S.x)*dz-(A.z-S.z)*dx)/Math.sqrt(l2);
- assert.ok(t>=.35&&t<=.65,'fraction '+t.toFixed(3));assert.ok(off<4,'off the line '+off.toFixed(2));
- const tf=(A.x-FACADE_X)/(G.x-FACADE_X);assert.ok(tf>=.35&&tf<=.65,'facade plane -> globe centre (x) fraction '+tf.toFixed(3));
- const F=Land.S2_FORECOURT;assert.ok(A.x>F.minX-16&&A.x<F.maxX&&A.z>F.minZ&&A.z<F.maxZ,'on the forecourt / plaza box');assert.ok(A.z<Land.S2_STADIUM.z,'north half (north of the Main Entrance axis)');
- assert.ok(Math.abs(A.yaw-Math.atan2(-1,-1))<1e-9,'faces north-west');});
+ok('switch ON (y2-arrival, owner Dec 15: "move the arrival to the main entrance"): on the follow camera\'s line through the Main Entrance, 15-20 m out, facing it, out of its passage lead-in',()=>{
+ const W=load('lib/town/westParkLayout'),E={x:W.STADIUM_GATE.x,z:W.STADIUM_GATE.z},vx=16,vz=33,vl=Math.hypot(vx,vz);assert.equal(E.x,FACADE_X);assert.equal(E.z,Land.S2_STADIUM.z);
+ const dx=A.x-E.x,dz=A.z-E.z,d=Math.hypot(dx,dz),off=Math.abs(dx*vz-dz*vx)/vl;
+ assert.ok(off<.5,'off the camera line '+off.toFixed(2));assert.ok(d>=15&&d<=20,'distance '+d.toFixed(2));
+ assert.ok(Math.abs(Math.atan2(E.x-A.x,E.z-A.z)-A.yaw)<1e-9,'faces the entrance');
+ assert.ok(Math.abs(A.z-E.z)>W.STADIUM_GATE.halfWidth+3,'out of the passage lead-in band (+3 m)');
+ const F=Land.S2_FORECOURT;assert.ok(A.x>FACADE_X&&A.x<F.maxX&&A.z>F.minZ&&A.z<F.maxZ,'on the forecourt / plaza box');
+ assert.deepEqual({...A},{...Land.S2_ARRIVAL_KEEP},'= the s2 bake\'s map-stadium arrival point (its arrival pack set, the keep-clear ring)');});
 ok('switch ON: >= 3 m clear of every plaza collider: pool rim, globe kiosks, trees, lamps, benches, planters, shrubs, hedges, the facade + shop fronts',()=>{
  const rim=Math.hypot(A.x-G.x,A.z-G.z)-G.R;assert.ok(rim>=3,'pool rim '+rim.toFixed(2));
  for(const k of G.kiosks)assert.ok(Math.hypot(A.x-k.x,A.z-k.z)-1>=3,'kiosk '+k.stat);
