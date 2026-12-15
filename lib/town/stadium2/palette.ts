@@ -10,7 +10,7 @@ export const S2C={
  /* ink: sign boards, bands, posts, rails, floodlight heads; glass: every window */
  ink:'#244d49',inkSoft:'#4b6663',inkDeep:'#1d2b2a',glass:'#2f5d62',glassLight:'#9ccdd0',
  /* brand: MLS GO green (small areas), its variants for wayfinding / a few crowd cards */
- brand:'#5fbf4e',brandDeep:'#2e8048',blue:'#3f8fd0',yellow:'#f2c230',purple:'#8f6ad8',
+ brand:'#5fbf4e',brandDeep:'#2e8048',blue:'#3f8fd0',yellow:'#f2c230',purple:'#8f6ad8',lavender:'#c4acf2'/* night-D: the rooftop flower strip */,
  /* signage + small things */
  cream:'#f4efe2',steel:'#dcd8cc',wood:'#a67d55',woodDark:'#6b4e36',
  /* stadium-open (owner Dec 12: the mid concourse "should feel more open"): its ceiling (the upper deck's soffit) and back wall in a LIT

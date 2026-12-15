@@ -157,8 +157,10 @@ export function buildFront(/* exported for tests/stadium2-dress.cjs (coplanar sw
  box(wx0,wx1,head-.1,head,FRONT-.12,FRONT,INK);// the head
  for(let k=1;k<n;k++){const x=wx0+k*pitch;box(x-.05,x+.05,sill+.08,head-.1,FRONT-.1,FRONT,INK);}// the mullions, one between each pair of cards
  // 2. THE DISPLAY: a plinth per card on the sill, the item card standing on it behind the glazing line
- const cw=Math.min(1.5,pitch*.5),ch=cw*232/168;
- for(let k=0;k<n;k++){const x=wx0+(k+.5)*pitch;box(x-cw/2-.15,x+cw/2+.15,sill+.08,sill+.48,.1,.6,'#e8dfcc');quad(cw,ch,x,sill+.53+ch/2,.35,CARD(i,k));}
+ /* night-D (NIGHT-C: "the 5 items are too small to tell apart at the game camera"): the cards take the window's full height (a low
+    plinth, the card up to 0.15 m under the head) and 60 % of the pitch (was 1.5 m capped / 50 %): ~1.5x the size, the same 5 items */
+ const PL=.3,cw=Math.min(pitch*.6,(head-.15-(sill+PL+.05))*168/232),ch=cw*232/168;
+ for(let k=0;k<n;k++){const x=wx0+(k+.5)*pitch;box(x-cw/2-.15,x+cw/2+.15,sill+.08,sill+PL,.1,.6,'#e8dfcc');quad(cw,ch,x,sill+PL+.05+ch/2,.35,CARD(i,k));}
  // 3. THE DOOR (closed; the panel is the way in): an ink leaf with a glass light, cream jambs + head, a handle
  {const d=B.door,h=d.h;box(d.x-d.w/2,d.x+d.w/2,0,h,.02,.1,'#33474c');box(d.x-d.w/2+.3,d.x+d.w/2-.3,h*.45,h-.3,.1,.13,'#2b4a52');
   for(const sg of [-1,1])box(sg<0?d.x-d.w/2-.15:d.x+d.w/2,sg<0?d.x-d.w/2:d.x+d.w/2+.15,0,h,0,.3,CREAM);

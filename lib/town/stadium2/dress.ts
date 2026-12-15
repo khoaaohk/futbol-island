@@ -82,11 +82,16 @@ export const LAWS_OF_THE_GAME=[
 export const LAW_TITLE={n:0,name:'The Laws of the Game',words:'THE 17 LAWS OF THE GAME',pic:'book'} as const;
 /** The bays (side-local a, the walk's order on each side) and the board's shape (m; side-local a / h / proud from the wall line). */
 export const LAW_WALK={north:[35,20,4,-4,-20,-35],west:[-44,-28,-12,12,28,44],south:[-35,-20,-4,4,20,35]} as const;
-export const LAW_BOARD={w:2.6,h0:.92,h1:1.98,frame:.04,face:.06,inset:.07,ink:.08,over:.095,
+/* night-D (NIGHT-C: "the boards are small on the phone: 25-45 px"): the board uses ALL the height the bay gives (the base course's top
+   is 0.85, the washer under the sill starts at 1.99) and is wider (3.4 m of the 7 m between the piers); the content band fills the face:
+   number + pictogram 1.30x (0.74 -> 0.965 m tall). Only sizes changed: +0 triangles a Law board. */
+export const LAW_BOARD={w:3.4,h0:.88,h1:1.985,frame:.04,face:.06,inset:.05,ink:.08,over:.095,
  /** the content band (number + pictogram): the whole face while the words are off; the upper part when they are on */
- band:{full:[1.08,1.82] as const,words:[1.36,1.86] as const},digit:{w:.27,t:.07,gap:.07,u0:-1.08},pic:{u:.5,w:1.04},
- /** the words strip (8 : 1 = the label atlas's cell) */words:{hc:1.18,w:2.08,h:.26},
- /** the washer fitting under the sill (the sill's front face bottom is 2.05) */light:{w:1.7,h0:1.99,h1:2.05,proud:.14}} as const;
+ band:{full:[.95,1.915] as const,words:[1.3,1.9] as const},digit:{w:.27,t:.07,gap:.07,u0:-1.41},pic:{u:.68,w:1.36},
+ /** the words strip (8 : 1 = the label atlas's cell) */words:{hc:1.12,w:2.72,h:.34},
+ /** the washer fitting under the sill (the sill's front face bottom is 2.05) */light:{w:2.2,h0:1.99,h1:2.05,proud:.14}} as const;
+/** the pictograms are drawn for a 0.74 m band (lawPic's metres): scaled by the band's height / 0.74 */
+const LAW_PIC_K=(LAW_BOARD.band.full[1]-LAW_BOARD.band.full[0])/.74;
 /** The Law's name on the board as label quads: OFF until the label atlas has rows for them (WEEK-W3.md: the atlas owner's edit). */
 export const S2_LAW_WORDS=false;
 export const LAW_C={frame:'#f4efe2',face:'#161a19',digit:'#f2c230',cream:'#f4efe2',field:'#2e8048',green:'#5fbf4e',blue:'#3f8fd0',yellow:'#f2c230',red:'#d9483b',ink:'#161a19',light:'#fffbe8'} as const;// week-W3: move to palette.ts as law* roles
@@ -156,11 +161,17 @@ export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<s
     const cr=(t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[1][1]-t[0][1])*(t[2][0]-t[0][0]);/* counter-clockwise in (u right, h up) = facing the viewer */if(cr<0)t=[t[0],t[2],t[1]];for(const [u,hh] of t)outT.push(V(u,hh,d));}return outT;};
   const W2=B.w/2,BN=LAW_NIGHT.board;
   put('frame',LAW_C.frame,BN,quad(-W2,W2,B.h0,B.h1,B.frame));put('face',LAW_C.face,BN,quad(-W2+B.inset,W2-B.inset,B.h0+B.inset,B.h1-B.inset,B.face));
-  const [v0,v1]=S2_LAW_WORDS?B.band.words:B.band.full,Hc=v1-v0,D=B.digit,str=b.n?String(b.n):'17';
+  const [v0,v1]=S2_LAW_WORDS?B.band.words:B.band.full,Hc=v1-v0,D=B.digit,str=String(b.n);
   /* the number: block digits, its box at the face's left, the digits right-aligned to a fixed column (1 and 17 line up from board to board) */
   const dw=D.w*Hc/.6,dt=D.t*Hc/.6,dg=D.gap*Hc/.6,nw=str.length*dw+(str.length-1)*dg,u1=D.u0+2*dw+dg;
-  [...str].forEach((ch,k)=>{const ux=u1-nw+k*(dw+dg);for(const [a0,a1,y0,y1] of digitRects(ch,dt,dw,Hc))put('digit',LAW_C.digit,BN,flat([[ux+a0,v0+y0],[ux+a1,v0+y0],[ux+a1,v0+y1],[ux+a0,v0+y0],[ux+a1,v0+y1],[ux+a0,v0+y1]],B.ink));});
-  const pc=B.pic.u,pv=(v0+v1)/2;for(const sh of lawPic(b.pic,B.pic.w,Hc))put('pic'+sh.c+sh.layer,sh.c,BN,flat(sh.tri.map(([u,v])=>[pc+u,pv+v] as [number,number]),sh.layer?B.over:B.ink));
+  const rect=(a0:number,a1:number,y0:number,y1:number)=>put('digit',LAW_C.digit,BN,flat([[a0,y0],[a1,y0],[a1,y1],[a0,y0],[a1,y1],[a0,y1]],B.ink));
+  if(b.n)[...str].forEach((ch,k)=>{const ux=u1-nw+k*(dw+dg);for(const [a0,a1,y0,y1] of digitRects(ch,dt,dw,Hc))rect(ux+a0,ux+a1,v0+y0,v0+y1);});
+  else{/* night-D (NIGHT-C: the title showed "17" and read like a second Law 17): the title board reads "1-17" (the walk = Laws 1 to 17)
+    in smaller block digits, a dash between, right-aligned to the same column, beside the rule-book pictogram. +4 triangles (title only). */
+   const Ht=Hc*.7,tw=D.w*Ht/.6,tt=D.t*Ht/.6,tg=D.gap*Ht/.6,dash=tw*.7,y0=v0+(Hc-Ht)/2,glyph:[string,number][]=[['1',tt],['-',dash],['1',tt],['7',tw]];
+   let ux=u1-glyph.reduce((n,[,w])=>n+w,0)-tg*(glyph.length-1);
+   for(const [ch,w] of glyph){if(ch==='-')rect(ux,ux+w,y0+Ht/2-tt/2,y0+Ht/2+tt/2);else for(const [a0,a1,ya,yb] of digitRects(ch,tt,ch==='1'?tt:tw,Ht))rect(ux+a0,ux+a1,y0+ya,y0+yb);ux+=w+tg;}}
+  const pc=B.pic.u,pv=(v0+v1)/2,K=LAW_PIC_K;for(const sh of lawPic(b.pic,B.pic.w/K,Hc/K))put('pic'+sh.c+sh.layer,sh.c,BN,flat(sh.tri.map(([u,v])=>[pc+u*K,pv+v*K] as [number,number]),sh.layer?B.over:B.ink));
   /* the washer: a slim fitting under the sill, its front (cream) and its lit underside */
   const L=B.light;put('washer-front',LAW_C.cream,[0,0],quad(-L.w/2,L.w/2,L.h0,L.h1,L.proud));
   {const q=[V(-L.w/2,L.h0,0),V(L.w/2,L.h0,0),V(L.w/2,L.h0,L.proud),V(-L.w/2,L.h0,L.proud)],e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]],ny=e1[2]*e2[0]-e1[0]*e2[2];

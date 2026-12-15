@@ -151,6 +151,32 @@ ok('sign-centre: the Futbol Island lock-up (fi, the default) is centred left / r
    const cat=JSON.parse(fs.readFileSync(path.join(base,'lib/town/stadium2/storeCatalog.json'),'utf8')),st=Array.isArray(cat)?cat:(cat.stores||Object.values(cat));
    for(const s0 of st){const ids=[...s0.window,...s0.items.map(x=>x.id).filter(id=>!s0.window.includes(id))].slice(0,5);assert.equal(new Set(ids).size,ids.length,'a repeat');}}
   const feet=L.s2RoofMasts().flatMap(q=>q.feet);assert.equal(all.filter(p=>p.kind==='beam'&&feet.some(f=>Math.hypot(p.a[0]-f.x,p.a[2]-f.z)<1e-6)).length,0,'struts as capless tubes');});}
+// night-D (Dec 16 2026, NIGHT-C's visible flaws): the Laws title board, the boards' size, the rooftop flower strip, the shop-window cards.
+{const B=DR.s2LawBoards(),LP=DR.s2LawParts(),BW=DR.LAW_BOARD,SP=m('lib/town/stadium2/standsParts.ts');
+ /* digit-colour triangles near a board, in (u = the viewer's right, h) */
+ const digitsOf=b=>{const out=[];const r0=b.x*b.nz-b.z*b.nx;for(const p of LP){if(p.c!==DR.LAW_C.digit)continue;for(let k=0;k+8<p.pos.length;k+=9){const cx=(p.pos[k]+p.pos[k+3]+p.pos[k+6])/3,cz=(p.pos[k+2]+p.pos[k+5]+p.pos[k+8])/3;if(Math.hypot(cx-b.x,cz-b.z)>BW.w/2+.05)continue;
+  out.push([0,3,6].map(j=>[p.pos[k+j]*b.nz-p.pos[k+j+2]*b.nx-r0,p.pos[k+j+1]-P.baseY]));}}return out;};
+ ok('night-D (a): the TITLE board is not a second Law 17: it reads "1-17" (5 glyph bars incl. a flat dash, smaller than a Law\'s number) + the book',()=>{
+  const t=digitsOf(B[0]),l17=digitsOf(B[B.length-1]);assert.equal(B[0].n,0);assert.equal(t.length,10,'title digit triangles');assert.ok(l17.length<t.length,'Law 17 has fewer bars than the title');
+  const hs=tr=>{const ys=tr.flat().map(v=>v[1]);return Math.max(...ys)-Math.min(...ys);},ws=tr=>{const us=tr.flat().map(v=>v[0]);return Math.max(...us)-Math.min(...us);};
+  assert.ok(hs(t)<hs(l17)*.8,'title numerals smaller '+hs(t)+' vs '+hs(l17));void ws;
+  /* a dash: one bar wider than tall, at the numerals' mid height */
+  const bars=[];for(let i=0;i<t.length;i+=2){const v=[...t[i],...t[i+1]],us=v.map(q=>q[0]),ys=v.map(q=>q[1]);bars.push({w:Math.max(...us)-Math.min(...us),h:Math.max(...ys)-Math.min(...ys),y:(Math.max(...ys)+Math.min(...ys))/2});}
+  const mid=(Math.max(...t.flat().map(v=>v[1]))+Math.min(...t.flat().map(v=>v[1])))/2;assert.ok(bars.some(b=>b.w>b.h*1.5&&Math.abs(b.y-mid)<.02),'the dash');
+  assert.equal(B[0].pic,'book');});
+ ok('night-D (d): the boards use the bay\'s height (base course top 0.85 .. washer 1.99) and the numbers are >= 0.9 m tall (was 0.74): +0 triangles a Law board (546 = night-C 542 + 4 on the title)',()=>{
+  assert.ok(BW.h0>=.85&&BW.h0<=.9&&BW.h1<BW.light.h0&&BW.h1>=1.98,'heights '+BW.h0+'..'+BW.h1);assert.ok(BW.band.full[1]-BW.band.full[0]>=.9,'band');
+  for(const b of B.slice(1)){const d=digitsOf(b),ys=d.flat().map(v=>v[1]);assert.ok(Math.max(...ys)-Math.min(...ys)>=.9,'law '+b.n+' number height');}
+  const tris=LP.reduce((n,p)=>n+p.pos.length/9,0);assert.equal(tris,546,'Laws paint triangles (night-C 542 + 4 on the title)');});
+ ok('night-D (b): the rooftop planted strip is a LIGHT lavender flower bed, 1 m deep, clearly lighter + more violet than the lawn and the hedge',()=>{
+  const lum=h=>{const n=parseInt(h.slice(1),16);return .2126*(n>>16&255)+.7152*(n>>8&255)+.0722*(n&255);},rgb=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255];};
+  assert.equal(SP.ROOF_BED.c,PAL.S2C.lavender);assert.ok(SP.ROOF_BED.w>=1);const [r,g,b2]=rgb(SP.ROOF_BED.c);assert.ok(b2>g+40&&r>g,'violet');
+  for(const h of [PAL.S2C_DRESS.lawn,PAL.S2C_DRESS.hedge])assert.ok(lum(SP.ROOF_BED.c)>lum(h)*1.4,'lighter than '+h);
+  assert.ok(SP.s2RooftopTris()<=884);});
+ ok('night-D (c): the shop-window cards take the window height (>= 2.2 m wide, was 1.5) and stay inside the window frame',()=>{
+  const SF=fs.readFileSync(path.join(base,'lib/town/stadium2/storeFronts.ts'),'utf8');assert.ok(/const PL=\.3,cw=Math\.min\(pitch\*\.6,\(head-\.15-\(sill\+PL\+\.05\)\)\*168\/232\)/.test(SF),'card rule');
+  for(const st of P.sides.flatMap(s=>s.stores)){const S=L.S2_LAYOUT?L.S2_LAYOUT.store:{window:{h0:.6,h1:4.4,margin:1.5},door:{w:2.4}};const span=Math.abs(st.a1-st.a0),ww=span-S.window.margin*2-S.door.w-.8,n=Math.min(5,Math.max(3,Math.round(ww/3.3))),pitch=ww/n;
+   const cw=Math.min(pitch*.6,(4.4-.15-(.6+.35))*168/232),ch=cw*232/168;assert.ok(cw>=2.2,st.id+' card '+cw);assert.ok(.6+.35+ch<=4.4-.1+1e-9,'under the head');assert.ok(cw+.3<pitch-.1,'clear of the mullions');}});}
 if(mf){const r=JSON.parse(fs.readFileSync(mf,'utf8')).cost;for(const [id,[d,t]] of Object.entries(BUDGET))ok(`budget ${id}: draws <= ${d}, triangles <= ${t}`,()=>{const c=r[id];assert.ok(c,'no row');
   assert.ok(c.draws<=d+2,'draws '+c.draws);assert.ok(c.tris<=t*1.02,'tris '+c.tris);/* +2 draws / +2 %: the run-to-run noise of a live match */});}
 console.log(failed?`\n${failed} FAILED`:'\nstadium2-polish: all ok');process.exit(failed?1:0);

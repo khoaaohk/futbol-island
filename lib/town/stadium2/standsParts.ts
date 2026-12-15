@@ -381,6 +381,9 @@ export function s2RooftopParts():Part[]{const P=s2Params(),acc=new Map<string,{f
    face(S2C.cream,[P0(L(au1),Vv(av)-.05,.105),P0(L(au1)+.08,Vv(av),.105),P0(L(au1),Vv(av)+.05,.105)],FW,true);}}
  const out:Part[]=[];for(const v of acc.values()){if(v.c===ROOF_LAWN_KEY){roofLawnPos=v.pos;continue;}/* ROUND4-Q7: the lawn is its own mesh */out.push({kind:'mesh',group:'outer',far:v.far,c:v.c,pos:v.pos,id:'rooftop'});}return out;}
 /** week-W3: the rooftop's planted strip along the hedges (m deep, lift over the lawn, the two flower colours: existing palette roles) */
-export const ROOF_BED={w:.55,y:.02,c:S2C.purple} as const;
+/* night-D (NIGHT-C: "the rooftop strip reads green-lime, not lavender" at the play camera): 0.55 -> 1.0 m deep and LIGHT lavender
+   (S2C.lavender: the comic tone darkens lit paint ~0.5x, so the old purple role read as a dark line beside the dark hedge). ONE colour
+   (the corner facets overlap their neighbours: two colours there z-fight, stadium2-dress fix5). +0 triangles. */
+export const ROOF_BED={w:1,y:.02,c:S2C.lavender} as const;
 /** ROUND3 R1: the rooftop dress's triangles (budget pin: <= 884, the bowl <= 24,000). */
 export const s2RooftopTris=()=>s2RooftopParts().reduce((n,p)=>n+(p.kind==='mesh'?p.pos.length/9:0),0);
