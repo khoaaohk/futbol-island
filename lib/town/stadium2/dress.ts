@@ -95,7 +95,10 @@ export const LAW_BOARD={w:3.4,h0:.88,h1:1.985,frame:.04,face:.06,inset:.05,ink:.
 const LAW_PIC_K=(LAW_BOARD.band.full[1]-LAW_BOARD.band.full[0])/.74;
 /** The Law's name on the board as label quads: OFF until the label atlas has rows for them (WEEK-W3.md: the atlas owner's edit). */
 export const S2_LAW_WORDS=false;
-export const LAW_C={frame:'#f4efe2',face:'#161a19',digit:'#f2c230',cream:'#f4efe2',field:'#2e8048',green:'#5fbf4e',blue:'#3f8fd0',yellow:'#f2c230',red:'#d9483b',ink:'#161a19',light:'#fffbe8'} as const;// week-W3: move to palette.ts as law* roles
+/* night-E (coordinator: the boards read as small BLACK boxes low on the wall, like vents): a light TEACHING board in the ring's tactics
+   boards' look: a slim dark frame (inkDeep, the tactics boards' frame tone), a cream face, the number in the sign ink (dark green), the pictogram in
+   colour with its cream strokes drawn dark (lawPicC). Colours only: +0 triangles / materials. */
+export const LAW_C={frame:'#1d2b2a'/* S2C.inkDeep */,face:'#f4efe2',digit:'#244d49'/* S2C.ink */,gold:'#e09a1c',cream:'#f4efe2',field:'#2e8048',green:'#5fbf4e',blue:'#3f8fd0',yellow:'#f2c230',red:'#d9483b',ink:'#161a19',light:'#fffbe8'} as const;// week-W3: move to palette.ts as law* roles
 /** night: the boards lit (own colour, the indoor wall level) and the washers' undersides (warm lit) */
 export const LAW_NIGHT={board:[S2N.indoor.wall,1000] as S2Mark,washer:[S2N.window.lit,S2N_WARM] as S2Mark} as const;
 export type LawBoard={n:number;name:string;words:string;pic:string;side:'north'|'west'|'south';a:number;x:number;y:number;z:number;yaw:number;nx:number;nz:number};
@@ -147,6 +150,11 @@ function lawPic(pic:string,W:number,H:number):Shape[]{const out:Shape[]=[],C=LAW
   case 'book':T3([-.4,-.16],[-.02,-.2],[-.02,.2],C.cream);T3([-.4,-.16],[-.02,.2],[-.4,.24],C.cream);T3([.02,-.2],[.4,-.16],[.4,.24],C.cream);T3([.02,-.2],[.4,.24],[.02,.2],C.cream);
    for(const v of [.1,0,-.1]){R(-.34,-.08,v,v+.025,C.ink,1);R(.08,.34,v,v+.025,C.ink,1);}break;}
  return out;}
+/** night-E: the space between the number and the pictogram (m) */
+export const LAW_GAP=.32;
+/** night-E: the pictograms were drawn for a black face: on the cream face their cream strokes (layer 0) are drawn dark, the dark details
+ *  over them (layer 1) cream, and yellow a deeper gold (yellow on cream did not read); cream over a coloured shape (the field's lines) stays. */
+export function lawPicC(c:string,layer:0|1):string{if(layer===0){if(c===LAW_C.cream)return LAW_C.ink;if(c===LAW_C.yellow)return LAW_C.gold;return c;}return c===LAW_C.ink?LAW_C.cream:c;}
 /** The boards + washers as paint pieces (one mesh piece per colour and layer: few parts, 'outer' group). */
 export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<string,{c:string;night:S2Mark;pos:number[]}>();
  const put=(key:string,c:string,night:S2Mark,tri:number[][])=>{let e=acc.get(key);if(!e){e={c,night,pos:[]};acc.set(key,e);}for(const v of tri)e.pos.push(...v);};
@@ -162,17 +170,21 @@ export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<s
     const cr=(t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[1][1]-t[0][1])*(t[2][0]-t[0][0]);/* counter-clockwise in (u right, h up) = facing the viewer */if(cr<0)t=[t[0],t[2],t[1]];for(const [u,hh] of t)outT.push(V(u,hh,d));}return outT;};
   const W2=B.w/2,BN=LAW_NIGHT.board;
   put('frame',LAW_C.frame,BN,quad(-W2,W2,B.h0,B.h1,B.frame));put('face',LAW_C.face,BN,quad(-W2+B.inset,W2-B.inset,B.h0+B.inset,B.h1-B.inset,B.face));
-  const [v0,v1]=S2_LAW_WORDS?B.band.words:B.band.full,Hc=v1-v0,D=B.digit,str=String(b.n);
-  /* the number: block digits, its box at the face's left, the digits right-aligned to a fixed column (1 and 17 line up from board to board) */
-  const dw=D.w*Hc/.6,dt=D.t*Hc/.6,dg=D.gap*Hc/.6,nw=str.length*dw+(str.length-1)*dg,u1=D.u0+2*dw+dg;
+  const [v0,v1]=S2_LAW_WORDS?B.band.words:B.band.full,Hc=v1-v0,D=B.digit,str=String(b.n),K=LAW_PIC_K,shapes=lawPic(b.pic,B.pic.w/K,Hc/K);
+  /* night-E (owner's standard: centred): the number + pictogram GROUP is centred on the board (was: the number right-aligned in a fixed
+     two-digit column, so Laws 1-9 sat off-centre with a gap on their left). Group = the number's width + LAW_GAP + the pictogram's drawn width. */
+  const dw=D.w*Hc/.6,dt=D.t*Hc/.6,dg=D.gap*Hc/.6,Ht=Hc*.7,tw=D.w*Ht/.6,tt=D.t*Ht/.6,tg=D.gap*Ht/.6,
+   glyph:[string,number][]=b.n?[...str].map(ch=>[ch,dw] as [string,number]):[['1',tt],['-',tw*.7],['1',tt],['7',tw]],gap=b.n?dg:tg,
+   nw=glyph.reduce((n,[,w])=>n+w,0)+gap*(glyph.length-1),pu=shapes.flatMap(sh=>sh.tri.map(([u])=>u*K)),p0=Math.min(...pu),p1=Math.max(...pu),
+   /* the number's DRAWN extent (a "1" is one bar at its box's right): its leading blank (lead) is left out of the group */
+   lead=b.n?dw-(glyph[0][0]==='1'?dt:dw):0,vis=nw-lead,left=-(vis+LAW_GAP+p1-p0)/2-lead;
   const rect=(a0:number,a1:number,y0:number,y1:number)=>put('digit',LAW_C.digit,BN,flat([[a0,y0],[a1,y0],[a1,y1],[a0,y0],[a1,y1],[a0,y1]],B.ink));
-  if(b.n)[...str].forEach((ch,k)=>{const ux=u1-nw+k*(dw+dg);for(const [a0,a1,y0,y1] of digitRects(ch,dt,dw,Hc))rect(ux+a0,ux+a1,v0+y0,v0+y1);});
+  if(b.n)glyph.forEach(([ch],k)=>{const ux=left+k*(dw+dg);for(const [a0,a1,y0,y1] of digitRects(ch,dt,dw,Hc))rect(ux+a0,ux+a1,v0+y0,v0+y1);});
   else{/* night-D (NIGHT-C: the title showed "17" and read like a second Law 17): the title board reads "1-17" (the walk = Laws 1 to 17)
-    in smaller block digits, a dash between, right-aligned to the same column, beside the rule-book pictogram. +4 triangles (title only). */
-   const Ht=Hc*.7,tw=D.w*Ht/.6,tt=D.t*Ht/.6,tg=D.gap*Ht/.6,dash=tw*.7,y0=v0+(Hc-Ht)/2,glyph:[string,number][]=[['1',tt],['-',dash],['1',tt],['7',tw]];
-   let ux=u1-glyph.reduce((n,[,w])=>n+w,0)-tg*(glyph.length-1);
+    in smaller block digits, a dash between, beside the rule-book pictogram. +4 triangles (title only). */
+   const y0=v0+(Hc-Ht)/2;let ux=left;
    for(const [ch,w] of glyph){if(ch==='-')rect(ux,ux+w,y0+Ht/2-tt/2,y0+Ht/2+tt/2);else for(const [a0,a1,ya,yb] of digitRects(ch,tt,ch==='1'?tt:tw,Ht))rect(ux+a0,ux+a1,y0+ya,y0+yb);ux+=w+tg;}}
-  const pc=B.pic.u,pv=(v0+v1)/2,K=LAW_PIC_K;for(const sh of lawPic(b.pic,B.pic.w/K,Hc/K))put('pic'+sh.c+sh.layer,sh.c,BN,flat(sh.tri.map(([u,v])=>[pc+u*K,pv+v*K] as [number,number]),sh.layer?B.over:B.ink));
+  const pc=left+nw+LAW_GAP-p0,pv=(v0+v1)/2;/* left + nw = the number's right edge (every last glyph fills its box's right) */for(const sh of shapes){const c=lawPicC(sh.c,sh.layer);put('pic'+c+sh.layer,c,BN,flat(sh.tri.map(([u,v])=>[pc+u*K,pv+v*K] as [number,number]),sh.layer?B.over:B.ink));}
   /* the washer: a slim fitting under the sill, its front (cream) and its lit underside */
   const L=B.light;put('washer-front',LAW_C.cream,[0,0],quad(-L.w/2,L.w/2,L.h0,L.h1,L.proud));
   {const q=[V(-L.w/2,L.h0,0),V(L.w/2,L.h0,0),V(L.w/2,L.h0,L.proud),V(-L.w/2,L.h0,L.proud)],e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]],ny=e1[2]*e2[0]-e1[0]*e2[2];

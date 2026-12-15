@@ -124,11 +124,18 @@ ok('sign-centre: the Futbol Island lock-up (fi, the default) is centred left / r
  ok('night-C: every board front faces the walk (no face into the wall) and reads NOT mirrored: the number on the viewer\'s left, the pictogram on the right',()=>{
   const LP=DR.s2LawParts();let into=0;for(const p of LP)for(let k=0;k+8<p.pos.length;k+=9){const q=p.pos,ux=q[k+3]-q[k],uy=q[k+4]-q[k+1],uz=q[k+5]-q[k+2],vx=q[k+6]-q[k],vy=q[k+7]-q[k+1],vz=q[k+8]-q[k+2],nx=uy*vz-uz*vy,nz=ux*vy-uy*vx,l=Math.hypot(nx,uz*vx-ux*vz,nz)||1,cx=(q[k]+q[k+3]+q[k+6])/3,cz=(q[k+2]+q[k+5]+q[k+8])/3;
    let b=B[0],bd=1e9;for(const c of B){const d=Math.hypot(c.x-cx,c.z-cz);if(d<bd){bd=d;b=c;}}if((nx*b.nx+nz*b.nz)/l<-.5)into++;}assert.equal(into,0,'triangles facing into the wall');
-  /* viewer's right facing the wall = (nz, -nx). Layout: the number's box ends at u < -0.3, the pictogram spans u -0.02 .. 1.02. So, on the
-     content layer (ink depth and over), everything left of -0.05 is the number (digit colour) and the right half holds the pictogram. */
-  const BW=DR.LAW_BOARD;for(const b of B){const r0=b.x*b.nz-b.z*b.nx;let left=0,leftBad=0,right=0;for(const p of LP)for(let k=0;k<p.pos.length;k+=3){const x=p.pos[k],z=p.pos[k+2],y=p.pos[k+1]-P.baseY;
-    if(Math.hypot(x-b.x,z-b.z)>BW.w/2+.05||y<BW.h0+BW.inset||y>BW.h1-BW.inset||(x-b.x)*b.nx+(z-b.z)*b.nz<BW.ink-BW.face-1e-3)continue;const r=x*b.nz-z*b.nx-r0;if(r<-.05){left++;if(p.c!==DR.LAW_C.digit)leftBad++;}else if(r>.1)right++;}
-   assert.ok(left>0&&right>0,'law '+b.n+' content both sides');assert.equal(leftBad,0,'law '+b.n+': pictogram paint left of centre = MIRRORED');}});
+  /* viewer's right facing the wall = (nz, -nx). night-E layout: the number + pictogram group is CENTRED on the board, the number on the
+     viewer's LEFT of every pictogram vertex (MIRRORED = the pictogram on the left), and the group's extent centred within 2 cm. */
+  const BW=DR.LAW_BOARD;for(const b of B){const r0=b.x*b.nz-b.z*b.nx;let dMax=-9,pMin=9,lo=9,hi=-9,nd=0,np=0;for(const p of LP)for(let k=0;k<p.pos.length;k+=3){const x=p.pos[k],z=p.pos[k+2],y=p.pos[k+1]-P.baseY;
+    if(Math.hypot(x-b.x,z-b.z)>BW.w/2+.05||y<BW.h0+BW.inset||y>BW.h1-BW.inset||(x-b.x)*b.nx+(z-b.z)*b.nz<BW.ink-BW.face-1e-3)continue;const r=x*b.nz-z*b.nx-r0;lo=Math.min(lo,r);hi=Math.max(hi,r);
+    if(p.c===DR.LAW_C.digit){nd++;dMax=Math.max(dMax,r);}else{np++;pMin=Math.min(pMin,r);}}
+   assert.ok(nd>0&&np>0,'law '+b.n+' number + pictogram');assert.ok(dMax<pMin,'law '+b.n+': the number is not left of the pictogram = MIRRORED');
+   assert.ok(Math.abs((lo+hi)/2)<.02,'law '+b.n+' group centred: '+lo.toFixed(3)+'..'+hi.toFixed(3)+' d<'+dMax.toFixed(3)+' p>'+pMin.toFixed(3));}});
+ ok('night-E: a light teaching board (cream face, slim dark frame = the tactics boards\' ink, a dark number; no cream-on-cream / yellow-on-cream pictogram paint on the face)',()=>{
+  const lum=h=>{const n=parseInt(h.slice(1),16);return .2126*(n>>16&255)+.7152*(n>>8&255)+.0722*(n&255);},C=DR.LAW_C;
+  assert.ok(lum(C.face)>200,'light face');assert.ok(lum(C.frame)<70,'dark frame');assert.ok(lum(C.digit)<lum(C.face)/2.5,'dark number');
+  const LP=DR.s2LawParts(),L0=new Set(LP.filter(p=>p.c!==C.digit).map(p=>p.c));assert.ok(!L0.has(C.yellow),'no plain yellow on the face');
+  for(const sh of ['field','ball','book','clock'])void sh;assert.equal(DR.lawPicC(C.cream,0),C.ink);assert.equal(DR.lawPicC(C.ink,1),C.cream);assert.equal(DR.lawPicC(C.cream,1),C.cream);});
  ok('week-W3 fix 4: every gate has a void + a day frame (paint above white) + its name; the West Gate screen is glazed (light glass, no ink panel) with 4 apron chevrons outside',()=>{
   const Q=EN.entranceQuads(),texts=new Set([...PT.s2Parts({platform:false}).labels,...DR.s2Dress().labels].map(l=>l.text));
   for(const M of EN.entranceMouths()){const q=Q.filter(x=>x.gate===M.id);assert.ok(q.some(x=>x.kind==='void'),'void '+M.id);assert.ok(q.some(x=>x.kind==='frame'&&x.f.every(f=>f>=EN.GLOW_GAIN-1e-9)&&x.glow>0),'day frame '+M.id);assert.ok(texts.has(M.name),'name '+M.name);}
