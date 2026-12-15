@@ -54,7 +54,7 @@ export const S2_ARRIVAL={x:-197.6,z:-38.2,yaw:Math.atan2(-7.4,-15.3)} as const;/
    Entrance ON the camera's line through it, facing it (the passage + its chevrons + the canopy up-frame, measured on the build: 19.5 m put
    the canopy under the top HUD, 13 m and nearer fire the gate-keeper's "Talk to" prompt). 2.4 m from S2_ARRIVAL_KEEP (the s2 bake's own
    'map-stadium' arrival point, inside the landscape's 6 m keep-clear ring: same arrival pack set, no baked prop moves); 15.3 m off the
-   entrance's axis (passage lead-in |along| < 5.7 m), 19 m from the Matchday Store's walk-up, 2.7 m west of the STORE floor word. */
+   entrance's axis (passage lead-in |along| < 5.7 m), 19 m from the Matchday Store's walk-up, 2.7 m west of where the STORE floor word was (S2_GROUND_WORDS off). */
 /** The old arrival (stadium-fix2 / stadium-merge2): the landscape's 6 m keep-clear ring stays here (landscape.ts s2KeepClear), so moving
  *  the arrival changes no baked tree / lamp / bench (the plaza packs stay byte-identical). */
 export const S2_ARRIVAL_KEEP={x:-196.5,z:-36,yaw:Math.atan2(-8.5,-17.5)} as const;/* stadium-fix2: the follow camera never turns (it looks along -16,-23,-33: walkControl.ts), so the
