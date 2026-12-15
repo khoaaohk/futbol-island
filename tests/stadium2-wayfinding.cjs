@@ -60,7 +60,8 @@ const none=(a,msg)=>assert.ok(a.length===0,`${msg||''} ${a.length}: ${JSON.strin
    const want=(sq?-.0175:LS.PLAZA_JOINT.y)+LS.S2_WAYFIND.lift*(inC?2:1);if(Math.abs(y-want)>1e-6)bad.push([x.toFixed(1),z.toFixed(1),y.toFixed(3)]);}
   none(bad,'paint off its level');
   const dst=L('lib/town/stadium2/dress.ts').s2DressStats(),land=(()=>{let st=null;on.scene.traverse(o=>{if(o.userData&&o.userData.s2Landscape)st=o.userData.s2Landscape;});return st;})();
-  const landTris=land?land.triangles:null;console.log(`     wayfinding ${R.tris.length} + dress ${dst.tris} + land ${landTris} = ${R.tris.length+dst.tris+(landTris||0)} (cap 23,200)`);
-  assert.ok(landTris,'land stats');assert.ok(R.tris.length+dst.tris+landTris<=23200,'over the land + dress cap');});
+  const hooked=/^ for\(const w of s2WayfindParts\(groundLift\)\)parts\.push/m.test(require('fs').readFileSync(path.join(base,'lib/town/stadium2/dress.ts'),'utf8'))/* night-B: dress.ts 12b connected = the dress count already holds the paint */;
+  const wf=hooked?0:R.tris.length,landTris=land?land.triangles:null;console.log(`     wayfinding ${R.tris.length}${hooked?' (in the dress)':''} + dress ${dst.tris} + land ${landTris} = ${wf+dst.tris+(landTris||0)} (cap 23,200)`);
+  assert.ok(landTris,'land stats');assert.ok(wf+dst.tris+landTris<=23200,'over the land + dress cap');});
  console.log(failed?`\n${failed} FAILED`:'\nstadium2-wayfinding: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

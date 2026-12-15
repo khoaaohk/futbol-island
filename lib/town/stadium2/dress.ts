@@ -5,7 +5,8 @@
 // (hidden with it when it would block the camera: nothing floats). Gate names reuse the label atlas's existing cells (no new text).
 // Not here: colliders (none added: every piece stands <= 0.6 m proud of a wall that already collides) and the land around (landscape.ts).
 import {s2Params,sideDepths,worldBox,s2World,spans,s2Gates,s2Facade,outYaw,s2Corners,cornerXZ,cornerDU,cornerWallU,cornerCutT,cornerAxis,type S2Side,type WBox} from './layout';
-import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,S2_COURT_ON,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY} from './landscape';
+import {s2PlazaJoints,PLAZA_JOINT,S2_COURT,S2_COURT_ON,FC_WALK,WALK_JOINT,LAND_C,LAND_Y,S2_INLAY,s2WayfindParts} from './landscape';
+import {groundLift} from '../elevation';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 import {S2N,S2N_WARM,type S2Mark} from './night';import {S2C_DRESS} from './palette';
 /** = mount.ts S2_GROUND_EPS (a box this close to the datum is built without its bottom; mount.ts imports this file). */
@@ -309,9 +310,9 @@ export function s2Dress():{parts:Part[];labels:LabelPart[]}{
  // 12. polish2-P3 THE PLAZA'S JOINT GRID (audit A5: "the paving lines are there but too pale to see"): one flat quad per joint run, in the
  //     darker joint tone, 12 mm over the apron (landscape.ts PLAZA_JOINT, s2PlazaJoints: the forecourt + the globe's square, off the walks)
  for(const r of s2PlazaJoints()){const y=P.baseY+PLAZA_JOINT.y;parts.push({kind:'mesh',group:'outer',far:false,c:PLAZA_JOINT.c,id:'dress',pos:[r.x0,y,r.z0,r.x0,y,r.z1,r.x1,y,r.z1,r.x0,y,r.z0,r.x1,y,r.z1,r.x1,y,r.z0]});}
- // 12b. week-W4 PLAZA WAYFINDING (W4's data, landscape.ts s2WayfindParts on branch week-w4): UNCOMMENT AFTER MERGING week-w4, and add
+ // 12b. week-W4 PLAZA WAYFINDING (W4's data, landscape.ts s2WayfindParts): connected by night-B (Dec 15); was a commented hook needing
  //     `s2WayfindParts` to the './landscape' import (line 8) + `import {groundLift} from '../elevation';` (565 tris of the shared land + dress cap)
- // for(const w of s2WayfindParts(groundLift))parts.push({kind:'mesh',group:'outer',far:false,c:w.c,id:'dress',pos:w.pos});
+ for(const w of s2WayfindParts(groundLift))parts.push({kind:'mesh',group:'outer',far:false,c:w.c,id:'dress',pos:w.pos});
  // 13. ROUND3-R3 THE 5-A-SIDE COURT (landscape.ts S2_COURT; audit #5 "the south half is an empty slab"): flat paint on the paving (the joint
  //     level, its lines 12 mm over it), two goals (3 bars each), two rows of step seats behind the west goal (their collider: landscapeBuild)
  if(S2_COURT_ON){const K=S2_COURT,flat=(x0:number,x1:number,z0:number,z1:number,y:number,c:string)=>parts.push({kind:'mesh',group:'outer',far:false,c,id:'dress',pos:[x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0]});

@@ -37,11 +37,12 @@ const find=(scene,key)=>{let v=null;scene.traverse(o=>{if(v===null&&o.userData&&
    const lamp=lamps.some(l=>Math.hypot(s.x-l.x,s.z-l.z)<2),globe=Math.hypot(s.x-G.x,s.z-G.z)<2;
    const shop=stores.some(b=>{const ox=Math.sin(b.yaw),oz=-Math.cos(b.yaw),out=(s.x-b.window.x)*ox+(s.z-b.window.z)*oz,along=(s.x-b.window.x)*oz*-1+(s.z-b.window.z)*ox;return out>0&&out<LB.SHOP_SPILL.out+2&&Math.abs(along)<b.window.w/2+2;});
    const gate=gates.some(g=>{const dx=s.x-g.x,dz=s.z-g.z,out=dx*g.outX+dz*g.outZ,along=dx*g.alongX+dz*g.alongZ;return out>-1&&out<16&&Math.abs(along)<1;});
+   const wash=L('lib/town/stadium2/nightOutside.ts').s2PerimPools().some(q=>Math.hypot(s.x-q.x,s.z-q.z)<.05)/* week-W3: under a Laws board washer */;
    const bowl=s.x>f.minX-1&&s.x<f.maxX+1&&s.z>f.minZ-1&&s.z<f.maxZ+1;
-   if(!(lamp||globe||shop||gate||bowl))bad.push(`spot (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) r ${s.r}`);
+   if(!(lamp||globe||shop||gate||bowl||wash))bad.push(`spot (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) r ${s.r}`);
    if(!lamp&&oldLamps.some(o=>Math.hypot(s.x-o.x,s.z-o.z)<3))bad.push(`spot on an old lamp (${s.x.toFixed(1)}, ${s.z.toFixed(1)})`);}
   assert.ok(n>=lamps.length+10+1,'spots on the land '+n);assert.deepEqual(bad,[]);
-  const kinds={};for(const s of land.spots)kinds[s.kind]=(kinds[s.kind]||0)+1;assert.deepEqual(kinds,{globe:1,lamp:land.lamps,shop:2*LB.SHOP_SPILL.along.length});});
+  const kinds={};for(const s of land.spots)kinds[s.kind]=(kinds[s.kind]||0)+1;assert.deepEqual(kinds,{globe:1,lamp:land.lamps,shop:2*LB.SHOP_SPILL.along.length,wash:L('lib/town/stadium2/nightOutside.ts').s2PerimPools().length});});
 
  await ok('shop fronts at night: white by Day / Sunset (night 0), the S2N.shop lift x the R6 cap at night, monotone, one material colour',()=>{
   const SF=L('lib/town/stadium2/nightOutside.ts');assert.equal(JSON.stringify(SF.shopNightColor(0)),'[1,1,1]');const top=SF.shopNightColor(1);

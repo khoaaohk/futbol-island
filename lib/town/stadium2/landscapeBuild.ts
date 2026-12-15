@@ -21,7 +21,7 @@ import {WALL} from '../westTerrain';
 import {buildLift,groundLift} from '../elevation';
 import {glowSpot} from '../comicProps';
 import {S2N} from './night';
-import {LAMP_POOL,SHOP_SPILL_SPOTS} from './nightOutside';
+import {LAMP_POOL,SHOP_SPILL_SPOTS,s2PerimPools} from './nightOutside';
 import {parkPathLines,segDistance,TRAIL_WIDTH,STADIUM_PLAZA} from '../westParkLayout';
 import {trunkCollider,type Obstacle} from '../simulation';
 import type {PropTagger} from '../../graphics/propReactions';
@@ -94,7 +94,7 @@ export const KERB_SHRUB_STEP=9.6;
  *  (comicProps glowSpot: the island's ONE instanced pool draw, drawn at Night only (sunsetLights.ts), baked into the switch-on bake's
  *  handles.glowSpots): a pool + head halo under each real lamp post, three spill pools in front of each shop's window, one soft pool on
  *  the globe's water. Kinds + centres go to stats.spots (tests/stadium2-night-outside.cjs pairs each with its source). */
-export type S2Spot={kind:'lamp'|'shop'|'globe';x:number;z:number;r:number};
+export type S2Spot={kind:'lamp'|'shop'|'globe'|'wash';x:number;z:number;r:number};
 /** the shops' spill: metres out from the bay back (the glazing line is 0.9 m out: + S2N.shopSpill.out) and the along-bay offsets (x the window width) */
 export const SHOP_SPILL={out:.9+SHOP_SPILL_SPOTS.out,along:SHOP_SPILL_SPOTS.along,r:SHOP_SPILL_SPOTS.r} as const;
 /** ...except in the forecourt's tile, whose land batch rides in the GLOBAL pack loaded at the town square: left exactly as it was there. */
@@ -270,6 +270,9 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  // ---- lamp posts (the island's park lamp: no real light; its lens glows by the night factor like every other lamp) ----
  for(const l of plan.lamps){if(!free(l.x,l.z,.5)){continue;}placed.push([l.x,l.z,.5]);let head=0;prop('lamp',()=>{head=lampPost(put,l.x,l.z,0,'park');});collide({x:l.x,z:l.z,w:.42,d:.42},'lamp');st.lamps++;
   /* night-n3: its pool on the ground + the head's halo (the town's park lamp, comicPlaza.ts:224) */const g=groundLift(l.x,l.z),P=LAMP_POOL;spot('lamp',l.x,g+head,l.z,g+.03,P.r,P.halo);glowSpot(l.x,g+head,l.z,g+.03,P.core,0)/* night-merge: the stacked core pool */;}
+ /* week-W3 fix 7 (connected by night-B): a pool on the perimeter walk under each Laws board's washer (its source), the lamps' size;
+    kind 'wash' so the lamp count stays the posts; +36 instances in the ONE glow draw */
+ for(const q of s2PerimPools()){const g=groundLift(q.x,q.z);spot('wash',q.x,q.head,q.z,g+.03,q.r,q.halo);glowSpot(q.x,q.head,q.z,g+.03,q.core,0);}
  /* night-n3: the shops' spill (NIGHT-SPEC section 3 "Shop front spill": 3 spots a shop, 1.6 m out from the windows), on the shop walk */
  for(const b of s2Stores()){const ox=Math.sin(b.yaw),oz=-Math.cos(b.yaw),ax=Math.cos(b.yaw),az=Math.sin(b.yaw);
   for(const f of SHOP_SPILL.along){const x=b.window.x+ox*SHOP_SPILL.out+ax*f*b.window.w,z=b.window.z+oz*SHOP_SPILL.out+az*f*b.window.w;spot('shop',x,b.front.y+1,z,b.front.y+.03,SHOP_SPILL.r);}}
