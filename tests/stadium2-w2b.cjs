@@ -130,9 +130,13 @@ ok('T3 approach: a jetpack flight from the square (0 -> 34 m/s at 5 m/s2, from r
  const b=fly(150,1e6);const lb=Math.max(...b.p.slices.map(s=>s.len)),left=b.p.run.done?0:(()=>{let n=0;const clock=b.p.clock,t0=clock.t;b.p.run.finish();return clock.t-t0;})();void lb;
  console.log('     150 m/s hop from ready: '+(b.p.near?'near at +'+(b.p.near.t/1000).toFixed(2)+' s, ':'built first, ')+b.p.slices.length+' approach slices (longest '+lb.toFixed(1)+' ms est.), left for the near frame '+left.toFixed(0)+' ms est.');
  assert.ok(lb<50,'approach slices < 50 ms');
+ // jetpack DASH spam from ready (jetpackActions.ts: 128 m/s for 0.45 s; re-armed when idle: one every ~0.55 s) = the fastest real approach
+ {const p=page();let x=308,last=0;p.step(30000,{dist:t=>{const dt=(t-last)/1000;last=t;if(t%550<450)x-=128*dt;return x;}});const l=Math.max(...p.slices.map(s=>s.len));
+  const left=p.run.done?0:(()=>{const t0=p.clock.t;p.run.finish();return p.clock.t-t0;})();assert.ok(l<50,'dash: slices < 50 ms');
+  console.log('     jetpack dash spam from ready: '+(p.near?'150 m at +'+(p.near.t/1000).toFixed(2)+' s, ':'built first, ')+p.slices.length+' slices (longest '+l.toFixed(1)+' ms est.), left for the near frame '+left.toFixed(0)+' ms est.');}
  const s=M0.s2ApproachBudget;const J=JSON.stringify;assert.equal(J(s(308,0,33,0,0)),J({budget:M0.S2_SLICE_MS,urgent:false}),'standing: idle');
- const j=s(250,34,33,0,1000);assert.ok(j.budget>=M0.S2_SLICE_MS&&j.budget<=3*M0.S2_SLICE_MS);
- const fast=s(250,150,33,0,0);assert.equal(fast.urgent,true);assert.equal(fast.budget,3*M0.S2_SLICE_MS);
+ const j=s(250,34,33,0,1000);assert.ok(j.budget>=M0.S2_SLICE_MS&&j.budget<=M0.S2_COVER_SLICE_MS);
+ const fast=s(250,150,33,0,0);assert.equal(fast.urgent,true);assert.equal(fast.budget,M0.S2_COVER_SLICE_MS);
  const done=s(250,150,33,M0.S2_BUILD_EST_MS,0);assert.equal(J(done),J({budget:M0.S2_SLICE_MS,urgent:false}));
  // "by 150 m at flight speed there are several seconds": the square is 308 m from the wall; the jetpack needs (34/5)/2*... to cover 158 m
  let x=0,v=0,t=0;while(x<308-M0.S2_MOUNT_NOW_M){v=Math.min(34,v+5*.01);x+=v*.01;t+=.01;}console.log('     the jetpack needs '+t.toFixed(1)+' s from the square to 150 m');assert.ok(t>5);});

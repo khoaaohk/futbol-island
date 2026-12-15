@@ -519,7 +519,7 @@ export const S2_SLICE_MS=8;
  *  player is not moving; the map stays responsive between them); never while the tab is hidden (it waits for visibilitychange);
  *  (c) a map ask for the stadium (Town go() -> prepAsk('map')) takes S2_COVER_SLICE_MS slices (the travel's pill / hold; whatever is left at
  *  arrival is the 'near' finish, normally nothing); a train ask 3 x S2_SLICE_MS; (d) an approach (any mode) sizes each frame's slice to the
- *  time left before S2_MOUNT_NOW_M (s2ApproachBudget) and starts before the wait when the idle pace would not make it. */
+ *  time left before S2_MOUNT_NOW_M (s2ApproachBudget, <= S2_COVER_SLICE_MS) and starts before the wait when the idle pace would not make it. */
 export const S2_COVER_SLICE_MS=30;
 /** w2b: no frame for this long = Town's loop sleeps behind a cover (map, settings): the timer drives the slices */
 export const S2_COVER_GAP_MS=250;
@@ -560,12 +560,12 @@ export function s2Slicer(steps:Generator<unknown,unknown,unknown>,now:()=>number
  return {slice:(b=budget)=>run(b),finish:()=>run(Infinity),get done(){return done;},stats:()=>({slices,longest,work})};}
 /** w2b (3) THE APPROACH: the slice budget a frame for a player / camera closing on the wall at v m/s from d m, frames of f ms, `done` ms of
  *  work already spent and `since` ms since the first frame: the work left (S2_BUILD_EST_MS - done) spread over the frames left before
- *  S2_MOUNT_NOW_M with a x1.5 margin, never under S2_SLICE_MS nor over 3 x S2_SLICE_MS; `urgent` = the plain idle pace (S2_SLICE_MS a frame
+ *  S2_MOUNT_NOW_M with a x1.5 margin, never under S2_SLICE_MS nor over S2_COVER_SLICE_MS (jetpack dashes: 128 m/s); `urgent` = the plain idle pace (S2_SLICE_MS a frame
  *  from S2_DEFER_WAIT_MS) would not finish in time: start now. PURE (tests/stadium2-w2b.cjs). */
 export function s2ApproachBudget(d:number,v:number,f:number,done:number,since:number):{budget:number;urgent:boolean}{
  const left=Math.max(0,S2_BUILD_EST_MS-done);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
  const tLeft=Math.max(0,(d-S2_MOUNT_NOW_M)/v*1000),frames=Math.max(1,tLeft/Math.max(f,1)),idle=Math.max(0,S2_DEFER_WAIT_MS-since)+left/S2_SLICE_MS*f;
- return {budget:Math.min(3*S2_SLICE_MS,Math.max(S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
+ return {budget:Math.min(S2_COVER_SLICE_MS,Math.max(S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
 /** w2b: the clock / timers / page visibility the slice driver uses (the browser's; fakes in tests/stadium2-w2b.cjs) */
 export type S2Clock={now:()=>number;setTimeout:(f:()=>void,ms:number)=>unknown;clearTimeout:(h:unknown)=>void;hidden:()=>boolean;onShow:(f:()=>void)=>void};
 export const S2_BROWSER_CLOCK:S2Clock={now:()=>performance.now(),setTimeout:(f,ms)=>setTimeout(f,ms),clearTimeout:h=>clearTimeout(h as ReturnType<typeof setTimeout>),
@@ -587,7 +587,7 @@ export function s2SliceDriver(run:ReturnType<typeof s2Slicer>,C:S2Clock){
  return {why:()=>why,
   frame(d:number):boolean{if(run.done)return false;if(d<S2_MOUNT_NOW_M){why='near';return true;}
    const t=C.now();if(first<0){first=t;kick(S2_COVER_GAP_MS);/* the watchdog: a cover in the first second still builds */}
-   if(lastFrame>=0){const dt=t-lastFrame;if(dt>0&&dt<S2_COVER_GAP_MS){fEma+=(dt-fEma)*.2;if(dPrev>=0){const dd=dPrev-d;vEma=Math.abs(dd)>40?0/* a teleport */:vEma+(dd/(dt/1000)-vEma)*.3;}}}lastFrame=t;dPrev=d;
+   if(lastFrame>=0){const dt=t-lastFrame;if(dt>0&&dt<S2_COVER_GAP_MS){fEma+=(dt-fEma)*.2;if(dPrev>=0){const dd=dPrev-d;vEma=Math.abs(dd)>40?0/* a teleport */:vEma+(dd/(dt/1000)-vEma)*.5;}}}lastFrame=t;dPrev=d;
    const a=s2ApproachBudget(d,vEma,fEma,run.stats().work,t-first);budget=a.budget;urgent=a.urgent;
    if(urgent||ask||t-first>=S2_DEFER_WAIT_MS)kick(0);return false;},
   hurry(w:string){if(run.done)return;if(ask!=='map')ask=w==='map'?'map':'ask';kick(0);},
