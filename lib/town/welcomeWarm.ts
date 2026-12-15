@@ -28,13 +28,13 @@ export const WELCOME3_CAP_MS=12_000,WELCOME3_BUSY_MS=8_000,WELCOME3_POLL_MS=200,
 /** `&lag_welcomeprep=3` (DARK): the warm starts after frame 0, paced; the welcome opens on `wl:ready` (cap 12 s after frame 0). */
 export function welcomePaced():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='3';}
 /** The Spend step's ball is the baked 2D picture (no third WebGL renderer): lag_welcomewarm, or lag_welcomeprep=3. */
-export function welcomeBakedBall():boolean{return lagOn('welcomewarm')||welcomePaced()||welcomeLight();}
+export function welcomeBakedBall():boolean{return lagOn('welcomewarm')||welcomePaced()||welcomeLight()&&lagLevel('welcomeprep')!=='7';/* y3 =7: the default card, step 5 included */}
 /** welcome3 (Dec 8 2026, DARK `&lag_welcomeprep=4`; _recovery-nov20/WELCOME3-DEC8.md): no warm at all; the welcome's preview is LIGHT
  *  (CharacterPreview `light`: no shadow pass, no ink pass, fewer programs, compiled with KHR and shown only once linked) and the welcome
  *  opens on the first calm island frame after frame 0 (late links / load warm idle), at the latest WELCOME4_CAP_MS after frame 0. */
-export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return v==='4'||v==='5'||v==='6';/* phone-prep: =5 = =4 + the merged preview; welcome6: =6 */}
+export function welcomeLight():boolean{if(!lagOn('welcomeprep'))return false;const v=lagLevel('welcomeprep');return !!v&&v>'3';/* phone-prep: =5 = =4 + the merged preview; welcome6: =6; y3: =7 (=6 with the full look) */}
 /** welcome6 (DARK `&lag_welcomeprep=6`): =5 + the stage linked before the open, the open on calm frame time, the room held (WELCOME6-DEC10.md). */
-export function welcome6():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')==='6';}
+export function welcome6():boolean{return lagOn('welcomeprep')&&lagLevel('welcomeprep')!>'5';}/* =6, y3 =7 */
 export const WELCOME4_CAP_MS=5_000;
 let armed:CharacterCustomization|null=null,f0At=0,loaded:Mod|null=null,importFailed=false,busy4:(()=>boolean)|null=null;
 /** First-ever sessions only (the caller decides); once per page. */

@@ -18,7 +18,7 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
 // ── 1. switches ──
 ok('lag switches: welcomeprep off everywhere EXCEPT level 6 on the XS class (welcome-on Dec 10 2026, REAL-XS-DEC2.md shift 17; DARK since rc-28b: =1..=6 on, lag=0 off), welcomewarm dark (=1 on, lag=0 off)',()=>{
  globalThis.window=undefined;const L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
- assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),true,'welcome3: =4 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=5'),true,'phone-prep: =5 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=6'),true);/* welcome6 */assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=7'),false);
+ assert.equal(L.lagOn('welcomeprep',''),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=0'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=1'),true);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=2'),true);assert.equal(L.lagOn('welcomeprep','?lag=0&lag_welcomeprep=1'),false);assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=3'),true,'welcome2: =3 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=4'),true,'welcome3: =4 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=5'),true,'phone-prep: =5 on');assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=6'),true);/* welcome6 */assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=7'),true);/* y3 =7 */assert.equal(L.lagOn('welcomeprep','?lag_welcomeprep=8'),false);
  assert.equal(L.lagOn('welcomewarm',''),false);assert.equal(L.lagOn('welcomewarm','?lag_welcomewarm=1'),true);assert.equal(L.lagOn('welcomewarm','?lag=0&lag_welcomewarm=1'),false);
  assert.ok(L.LAG_DEFAULT_OFF.includes('welcomewarm')&&L.LAG_DEFAULT_OFF.includes('welcomeprep'));assert.equal(L.lagLevel('welcomeprep',''),null,'non-XS: no level');
  /* welcome-on (Dec 10 2026): the XS class (375x812 / 414x896 @3) defaults to =6; =0 restores today's welcome there; =5 / =6 still work */
@@ -91,7 +91,7 @@ ok('Town: first-ever sessions start the warm with the loaded look; the open wait
 ok('IslandOnboarding: the Spend step ball uses the baked picture only with lag_welcomewarm or lag_welcomeprep=3',()=>{
  const s=read('components/IslandOnboarding.tsx');
  assert.match(s,/const atlasGear=welcomeBakedBall\(\)&&!!vendingBallPicture\(GEAR_BALL\);/);
- assert.match(read('lib/town/welcomeWarm.ts'),/export function welcomeBakedBall\(\):boolean\{return lagOn\('welcomewarm'\)\|\|welcomePaced\(\)\|\|welcomeLight\(\);\}/);
+ assert.match(read('lib/town/welcomeWarm.ts'),/export function welcomeBakedBall\(\):boolean\{return lagOn\('welcomewarm'\)\|\|welcomePaced\(\)\|\|welcomeLight\(\)&&lagLevel\('welcomeprep'\)!=='7';/);
  assert.match(s,/useStorePreviews\(open&&step===LEARN_STEP&&!atlasGear,GEAR_BALL\)/);
 });
 
@@ -173,7 +173,7 @@ ok('welcome3 =4 wiring: Town opens via whenWelcomeOpen4 only under =4; the welco
  const t=read('components/Town.tsx');assert.match(t,/if\(welcomeLight\(\)\)return whenWelcomeOpen4\(\(\)=>setOnboardingOpen\(true\),\(\)=>welcomeCalm\.current\(\)\);/);
  assert.match(read('components/IslandOnboarding.tsx'),/<CharacterPreview open=\{open&&step===0\} value=\{value\} light=\{welcomeLight\(\)\}\/>/);
  const s=read('components/CharacterPreview.tsx');
- assert.match(s,/renderer\.shadowMap\.enabled=!light;/);assert.match(s,/sun\.castShadow=!light;/);assert.match(s,/\{ink:light\?'none':'pass',/);assert.match(s,/if\(!light\)turntable\.add\(ground\);/);
+ assert.match(s,/const lv=light\?lagLevel\('welcomeprep'\):null,full=lv==='7',fullLook=!light\|\|full;/);/* y3 =7: the light path with the full look */assert.match(s,/renderer\.shadowMap\.enabled=fullLook;/);assert.match(s,/sun\.castShadow=fullLook;/);assert.match(s,/\{ink:fullLook\?'pass':'none',/);assert.match(s,/if\(fullLook\)turntable\.add\(ground\);/);assert.match(s,/const lightCompile=\(\)=>full\?fullCompile\(\):new Promise/);
  /* rc-34: the light stage polls its own compile (three's compileAsync threw on a material disposed mid-poll) */assert.match(s,/lightCompile\(\)\.then\(/);assert.match(s,/const p=props\.get\(m\)\.currentProgram;ok=!p\|\|p\.isReady\(\);/);assert.ok(!/compileAsync\(scene/.test(s),'no unguarded compileAsync in the preview');assert.match(s,/if\(lightState!=='ready'\)\{lightKick\(\);return;\}/);
  assert.match(s,/if\(light\)\{const p6=light6&&!light6\.lost\?light6:null,l=p6\?\?buildStage\(true\);[^\n]*\n  const st=characterPreviewWarm\(\),keep=lagOn\('lookkeep'\),warmed=takeWarm\(\),s=warmed\?\?\(keep\?takeKept\(\):null\)\?\?buildStage\(\);/,'default path: the same stage choice');
  assert.match(s,/lightState:'idle'\|'compiling'\|'upload'\|'ready'=light\?'idle':'ready'/,'default: always ready (no gate)');
@@ -182,11 +182,11 @@ ok('welcome3 =4 wiring: Town opens via whenWelcomeOpen4 only under =4; the welco
 
 ok('phone-prep =5: welcomeLight on for =4 and =5; the merged module only by dynamic import under =5; visible-only compile + merge before the light compile',()=>{
  const s=read('components/CharacterPreview.tsx');
- assert.match(s,/const lv=light\?lagLevel\('welcomeprep'\):null,w6=lv==='6',merged=light&&\(lv==='5'\|\|w6\);/);assert.match(s,/if\(merged\)void import\('@\/lib\/graphics\/beanMerged'\)/);
+ assert.match(s,/const w6=lv==='6'\|\|full,merged=lv==='5'\|\|lv==='6';/);assert.match(s,/if\(merged\)void import\('@\/lib\/graphics\/beanMerged'\)/);
  assert.ok(!/^import [^\n]*beanMerged/m.test(s),'no static import of the merged module');
  assert.match(s,/const mats=mm\?mm\.visibleCompile\(renderer,scene,camera\):renderer\.compile\(scene,camera\) as Set<T\.Material>/);
  assert.match(s,/if\(mm\)\{mm\.mergeBeanMaterials\(scene\);/);
- for(const f of ['lib/town/welcomeWarm.ts','lib/town/welcomeLazy.ts'])assert.match(read(f),/return v==='4'\|\|v==='5'\|\|v==='6';/);
+ for(const f of ['lib/town/welcomeWarm.ts','lib/town/welcomeLazy.ts'])assert.match(read(f),/return !!v&&v>'3';/);
 });
 ok('phone-prep =5: beanMerged sources: one beanShape per kind renamed + one dispatcher, attributes / varyings declared once, kind-picked paint',()=>{
  const V=(attrs,body)=>attrs+'\nvoid beanShape(){'+body+'}';
@@ -240,7 +240,7 @@ ok('welcome6 room: programs grouped by their compiled program, one group a calm 
  assert.equal(R.firstUse6Line({programs:38,uploads:7,frames:60,waits:3,skips:2,heldMs:9000.4,worstMs:41.6,urgent:false}),'rf6:38p 7t 60f w3 s2 h9000 m42');
  const src=read('lib/rooms/roomFirstUse6.ts');assert.doesNotMatch(src,/getProgramParameter|LINK_STATUS|COMPLETION_STATUS_KHR\)/);assert.match(src,/if\(welcomeHold6\(\)\)\{r\.heldMs\+=dt;continue;\}/);assert.match(src,/if\(dt>=LONG_MS\|\|document\.hidden\)\{r\.skips\+\+;continue;\}/);
  const sc=read('lib/arcade/arcadeRoomScene.ts');assert.match(sc,/if\(p6\)\{const fu=await roomFirstUse6\(/);
- const mo=read('lib/rooms/arcadeRoomModule.ts');assert.match(mo,/const welcome6=\(\)=>lagOn\('welcomeprep'\)&&lagLevel\('welcomeprep'\)==='6';/);assert.match(mo,/welcome6\(\)\?\{urgent:\(\)=>!!slice\.urgent,/);
+ const mo=read('lib/rooms/arcadeRoomModule.ts');assert.match(mo,/const welcome6=\(\)=>lagOn\('welcomeprep'\)&&lagLevel\('welcomeprep'\)!>'5';/);assert.match(mo,/welcome6\(\)\?\{urgent:\(\)=>!!slice\.urgent,/);
 });
 ok('welcome6 =6: nothing before frame 0 (no chunk fetch at evaluation; the look is only stored until welcomeAfterFrame0)',()=>{
  const z=read('lib/town/welcomeLazy.ts');assert.match(z,/if\(typeof window!=='undefined'&&welcomeDark\(\)&&!w6\(\)\)void ww\(\);/);assert.match(z,/w6\(\)\?f0Seen\.then\(\(\)=>import\('\.\/welcomeWarm'\)\)/);
