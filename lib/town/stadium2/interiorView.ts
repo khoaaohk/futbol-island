@@ -56,6 +56,8 @@ export const BLEND_S=.6,REVERSE_HOLD=.6,CTL_BLEND=.3,CTL_TURN=2.5;
 export const LEAD=4;
 /** The camera's spring (rad/s): settles in ~0.5 s, trails a walker by ~0.2 s. */
 export const SPRING=9;
+/** Y4: the frame length whose spring trail every view is drawn with (the phone's 30-fps cap; the tests' step). */
+export const TRAIL_DT=1/30;
 /** The island's own stick frame (Town: Up = (-.515, -.857)): the heading a frozen outdoor frame maps with (= Town's mapping exactly). */
 const ISLAND_UP=Math.atan2(-.515,-.857);
 
@@ -296,7 +298,8 @@ export function createInteriorView(){
  let key=-1,dir:1|-1=1,flips=0,revT=0,w=0,yawE=Math.atan2(-16,-33),B=0,H=0,A=0,LH=0,floorE=NaN,lastX=NaN,lastZ=NaN,vx=0,vz=0,fovK=40,farK=500,synced=false;
  let skyS:0|1|-1=0;/* week-W1: the terrace camera's side (0 = not chosen yet) */let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false,gripA=0,outT=0,leftWall=false,leftOrbit=false,lvY=0,lvP=0,lvOK=false;/* round3-R4: the view's last yaw / pitch (rad) */
  const st:InteriorState={off:false,key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
- const ax={x:0,z:0},cv={x:0,y:0,z:0};
+ const ax={x:0,z:0},cv={x:0,y:0,z:0},/* Y4: the spring on its own fixed clock: the drawn offset last added to st.cam (taken off again before the spring steps), the target
+    last frame, the time since the last step */off={x:0,y:0,z:0},tp={x:0,y:0,z:0},pv={x:0,y:0,z:0};let acc=0;
  const ang=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
  function pickDir(k:number,px:number,pz:number,face:number,h:number){axisOf(k,px,pz,ax);const sp=Math.hypot(vx,vz),al=(vx*ax.x+vz*ax.z);
   if(sp>.6&&Math.abs(al)>.5*sp)return al>=0?1:-1;
@@ -484,8 +487,12 @@ export function createInteriorView(){
     // the clamps above move the target with the zone (a ring's outer face changes depth at a corner, a stair's shaft): the camera eases
     // to it (no jump), and starts there when the view comes in from the follow camera (the blend weight does that ease)
     // a critically damped spring (smooth start and stop: no step in the camera's speed at a zone change or a clamp)
-    if(w<=d/BLEND_S+1e-6||reduced){st.cam.x=cx;st.cam.y=cy;st.cam.z=cz;cv.x=cv.y=cv.z=0;}
-    else{const O=SPRING,c=st.cam,ox=c.x,oz=c.z;cv.x+=(O*O*(cx-c.x)-2*O*cv.x)*d;cv.y+=(O*O*(cy-c.y)-2*O*cv.y)*d;cv.z+=(O*O*(cz-c.z)-2*O*cv.z)*d;c.x+=cv.x*d;c.y+=cv.y*d;c.z+=cv.z*d;
+    st.cam.x-=off.x;st.cam.y-=off.y;st.cam.z-=off.z;off.x=off.y=off.z=0;/* Y4: the spring's own state (below) */
+    if(w<=d/BLEND_S+1e-6||reduced){st.cam.x=cx;st.cam.y=cy;st.cam.z=cz;cv.x=cv.y=cv.z=0;pv.x=pv.y=pv.z=0;acc=0;}
+    else{const O=SPRING,c=st.cam,ox=c.x,oz=c.z,a0=acc,hs=TRAIL_DT;acc+=d;
+     /* Y4: fixed TRAIL_DT steps, each with the target where it was at that instant (on the line from last frame's target to this one) */
+     for(let t=hs-a0;acc>=hs-1e-9;t+=hs){const u=d>0?Math.min(1,t/d):1,tx=u>=1?cx:tp.x+(cx-tp.x)*u,ty=u>=1?cy:tp.y+(cy-tp.y)*u,tz=u>=1?cz:tp.z+(cz-tp.z)*u;/* (the frame's own target exactly at its end) */
+      pv.x=cv.x;pv.y=cv.y;pv.z=cv.z;      cv.x+=(O*O*(tx-c.x)-2*O*cv.x)*hs;cv.y+=(O*O*(ty-c.y)-2*O*cv.y)*hs;cv.z+=(O*O*(tz-c.z)-2*O*cv.z)*hs;c.x+=cv.x*hs;c.y+=cv.y*hs;c.z+=cv.z*hs;acc-=hs;}
      // never slide in under a ceiling lower than the camera (it comes down first, then moves in: no clipping, no snap)
      if(kind!==VIEW.STAND&&kind!==VIEW.STAIR&&h<HIGH&&c.y>ceilingAt(c.x,c.z)-.6&&!(c.y>ceilingAt(ox,oz)-.6)){c.x=ox;c.z=oz;cv.x=cv.z=0;}
      // stadium-fix10: easing in to a stair camera from the mid concourse, the camera never crosses the outer block: inside the block it stays in the shaft's footprint
@@ -505,6 +512,15 @@ export function createInteriorView(){
     if(vomI>=0){const v=voms[vomI],ca=(st.cam.x-v.fx)*v.ux+(st.cam.z-v.fz)*v.uz,lo=floor+STAIR_HMIN;if(st.cam.y<lo&&(ca>=SLOT0-.05||lo<=MID_CEIL)){st.cam.y=lo;if(cv.y<0)cv.y=0;}}/* round3-R4: the spring's lag on a climb never takes the camera under STAIR_HMIN over the walker (open slot / room under the soffit only) */
     /* polish2-P4: the wall camera's spring never carries it into the bowl's outer wall (pushed back out along the wall's normal) */
     if(wk&&st.cam.y<P.baseY+P.outer.top+P.outer.parapet+1){const dc=wallD(st.cam.x,st.cam.z);if(dc<1){const m=wallNormal(st.cam.x,st.cam.z);st.cam.x+=m.x*(1-dc);st.cam.z+=m.z*(1-dc);}}
+    /* Y4 (owner Dec 15, iPhone: "when walking the view from the back is jittery"): the spring was stepped once per FRAME with the
+       frame's dt; its semi-implicit step trails a walker by v x (2/SPRING - dt), so the trail changed with every frame's length: a phone's
+       uneven frames (the 30-fps cap's 33 ms slots with a 50 / 17 ms one between) moved the camera ~6 cm toward / away from the walker
+       on that frame and back after it, and with the look held on the walker the near passage walls and the scenery jumped (~20 px on a
+       portrait lens; the island camera, 43 m off with a fixed heading, shows none of it). Now the spring steps on its OWN clock
+       (TRAIL_DT, the 30-fps cap: at dt = 1/30 it is the old step exactly, every framing tuned at 30 fps unchanged), each step fed the
+       target at that instant, and the drawn camera is the state carried forward (velocity + last step's change of it) over the time since the last step
+       (off, taken off again before the next step). tests/stadium2-cam-jitter.cjs. */
+    tp.x=cx;tp.y=cy;tp.z=cz;if(acc>0){const q=acc*acc*.5/TRAIL_DT;off.x=cv.x*acc+(cv.x-pv.x)*q;off.y=cv.y*acc+(cv.y-pv.y)*q;off.z=cv.z*acc+(cv.z-pv.z)*q;st.cam.x+=off.x;st.cam.y+=off.y;st.cam.z+=off.z;}
     const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
     /* stadium-fix11 (interior: out of frame on phone corners / the concourse): a portrait lens is narrow (~18 deg each side): its look point
        stays nearer the walker (PORTRAIT_LEAD of the look-ahead), so a camera the ring's walls push sideways in a turn keeps them in frame */

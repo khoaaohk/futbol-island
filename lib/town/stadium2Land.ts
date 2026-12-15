@@ -241,11 +241,16 @@ const S2_ARRIVAL_ROWS=((z:number,P:number):readonly MRow[]=>[
 /* ROUND4-Q5: the matchday rows left on the square without a mirror partner (trees (-88,-64.5) / (-120.6,-42.9), flag (-88,-45.1)) are
    KEPT: dropping them changed the global pack (chunks -2:-2 / -2:-1) and shifted 23 other packs (build 1, comics2-8b3b02accc); the
    one-line drop (filter kinds 'tree' / 'flag' here) waits for a release that may change the global pack. */
-export function s2Matchday(approach:MatchdayDef,steps:MatchdayDef):readonly MatchdayDef[]{const keep=(d:MatchdayDef):MatchdayDef=>({...d,rows:d.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X)});
+/* Y4 (owner Dec 15, phone, from a front-row seat: "there is the string of flags on the field"): `keep` dropped the West Steps' ROWS
+   (shifted west past MATCHDAY_S2_WEST_X: the old stair head is gone) but passed its `lines` through UNSHIFTED, so its one bunting line
+   (-283.7, -15.2 -> -21.8, 3.4 m up) hung on the new pitch by the south penalty arc with no masts. Lines now move with the rows and
+   are kept by the same rule (min x >= MATCHDAY_S2_WEST_X); tests/stadium2-no-leftovers.cjs checks nothing old stands in the bowl. */
+export function s2Matchday(approach:MatchdayDef,steps:MatchdayDef):readonly MatchdayDef[]{const keep=(d:MatchdayDef):MatchdayDef=>({...d,rows:d.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X),lines:(d.lines??[]).filter(l=>Math.min(l[1],l[3])>=MATCHDAY_S2_WEST_X)});
+ const shiftLine=<L extends readonly unknown[]>(l:L,dx:number,dz:number):L=>{const c=[...l] as number[];c[1]+=dx;c[3]+=dx;c[2]+=dz;c[4]+=dz;return c as unknown as L;};
  const pz=S2_PLAZA_DZ,a=approach,plaza:MatchdayDef={...a,box:[a.box[0],a.box[1],a.box[2]+pz,a.box[3]+pz],
   rows:[...a.rows.filter(r=>r[1]>=MATCHDAY_S2_WEST_X&&r[1]<-76&&!inCorridor(r[1])).map(r=>shiftRow(r,0,pz)),...S2_ARRIVAL_ROWS],
   lines:(a.lines??[]).filter(l=>Math.min(l[1],l[3])>=MATCHDAY_S2_WEST_X&&!inCorridor(l[1])&&!inCorridor(l[3])).map(l=>{const c=[...l] as number[];c[2]+=pz;c[4]+=pz;return c as unknown as typeof l;})};
- const dx=-98,dz=S2_STAIR_Z+18.5;return [plaza,keep({...steps,box:[steps.box[0]+dx,steps.box[1]+dx,steps.box[2]+dz,steps.box[3]+dz],rows:steps.rows.map(r=>shiftRow(r,dx,dz))})];}
+ const dx=-98,dz=S2_STAIR_Z+18.5;return [plaza,keep({...steps,box:[steps.box[0]+dx,steps.box[1]+dx,steps.box[2]+dz,steps.box[3]+dz],rows:steps.rows.map(r=>shiftRow(r,dx,dz)),lines:(steps.lines??[]).map(l=>shiftLine(l,dx,dz))})];}
 /** Fishing spots on the new coast (by id). */
 const S2_IDS:Record<string,object>={'west-cove':S2_SEA.westCove,'north-point':S2_SEA.northPoint,'stadium-rocks':S2_SEA.stadiumRocks,'sunset-shoals':S2_SEA.sunsetShoals};
 export function s2Ids<T extends {id:string}>(l:T[]):T[]{return l.map(e=>{const o=S2_IDS[e.id] as {buoy?:object}|undefined;return o?{...e,...o,...(o.buoy?{buoy:{...o.buoy}}:{})}:e;});}
