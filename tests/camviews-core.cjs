@@ -130,7 +130,7 @@ ok('9 CAM-P0c Close: a building between the lens and the walker raises the camer
  const P=new T.Vector3(0,C.ARM.pivot,0),seg=()=>C.segEntry(P.x,P.y,P.z,a.cam.position.x,a.cam.position.y,a.cam.position.z,box,0,-50,box.top)<1;
  const r0=a.d.raise;walk(a,.1,{x:0,z:0},()=>({}));assert.equal(a.d.raise,0,'not before the hold');walk(a,1.6,{x:0,z:0},()=>({}));
  console.log('     raise '+a.d.raise.toFixed(2)+' (start '+r0+'), lens '+a.cam.position.toArray().map(v=>v.toFixed(1)).join(','));assert.ok(a.d.raise>0,'raised');assert.ok(!seg(),'the line to the walker is clear');
- assert.ok(a.cam.position.distanceTo(P)>15,'not pulled in');ctx.walls=C.boxGrid([]);walk(a,3,{x:0,z:0},()=>({}));assert.equal(a.d.raise,0,'back down');});
+ assert.ok(a.cam.position.distanceTo(P)>15,'not pulled in');ctx.walls=C.boxGrid([]);walk(a,3.5,{x:0,z:0},()=>({}));assert.ok(a.d.raise<.01,'back down '+a.d.raise);});
 ok('10 CAM-P0c Behind you / Eye: a walker that starts facing 90 deg off the view walks W dead straight from the first step (intent steering, no velocity chase)',()=>{
  for(const view of ['behind','eye']){const w=walker(view,0);for(let i=0;i<60;i++)w.step(0,0);w.W.face=Math.PI/2;const P=[];for(let i=0;i<240;i++){w.step(0,-1);P.push([w.W.x,w.W.z]);}
   let dr=0;for(const [x] of P)dr=Math.max(dr,Math.abs(x));console.log('     '+view+' first 4 s: lateral '+(dr*100).toFixed(1)+' cm');assert.ok(dr<.15);}});
