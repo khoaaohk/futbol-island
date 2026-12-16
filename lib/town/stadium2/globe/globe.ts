@@ -21,7 +21,7 @@ import {globePlace,GLOBE_PROJECTOR,GLOBE_RULES,type GlobeStatId} from './placeme
 import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
 import {paintGlobeAtlas,atlasCheck,ATLAS_CHECK} from './atlasPaint';
 import {globePanel} from './globePanelState';
-import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeFarLink,type GlobeViewState} from './globeView';
+import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep,globeFarLink,type GlobeViewState} from './globeView';
 import {linkedTexturedMaterial,STORE_LEVEL,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
 import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from '../outline';
@@ -205,7 +205,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      /* Y7 (owner: "from far away, i should see a faint hologram of the globe"): the far view (globeFar.ts) stands in beyond GLOBE_FAR.band;
         this sphere fades in across the band by distance with the same dither + clock, and tells the far view its fade (never both at
         full, never neither); beyond the band it is not drawn at all (was: drawn to GLOBE_RANGE.far once mounted) */
-     const dt2=on?globeDistFade(d):1;dF=jump&&dt>0?dt2:globeFadeStep(dF,dt2,dt);/* the first frame shown eases in (no pop); a teleport sets it */uni.uFade.value=Math.max(vF,dF);globeFarLink.near=on?dF:-1;}
+     const dt2=on?globeDistFade(d):1;dF=jump&&dt>0?dt2:globeDistStep(dF,dt2,dt);/* the first frame shown eases in (no pop); a teleport sets it */uni.uFade.value=Math.max(vF,dF);globeFarLink.near=on?dF:-1;}
     const faded=uni.uFade.value>=.999;sphere!.visible=!faded;/* fully faded: neither the sphere nor its points / arcs are drawn (-2 draws) */
     group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;if(water)water.visible=rim!.visible;glow!.visible=on&&d<GLOBE_RANGE.near;/* week-W1: the points / arcs / projector light fade with the sphere (GLOW_FS x (1 - uFade)) */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();

@@ -58,6 +58,6 @@ export function mountGlobeFar(parent:T.Object3D):GlobeFar{const G=globePlace(),g
  const stats={draws:0,tris:g.tris,opacity:0};let yaw=NaN;
  return {mesh,stats,update(cx,cy,cz,night){const d=Math.hypot(cx-G.x,cy-(G.y+G.cy),cz-G.z),o=globeFarOpacity(d,globeFarLink.near,night,G.r);
    stats.opacity=o;const on=o>.004;if(mesh.visible!==on)mesh.visible=on;stats.draws=on?1:0;if(!on)return;
-   if(mat.opacity!==o)mat.opacity=o;const y=Math.atan2(cx-G.x,cz-G.z);if(Math.abs(y-yaw)>.002){yaw=y;mesh.rotation.y=y;mesh.updateMatrix();}},
+   if(mat.opacity!==o)mat.opacity=o;const y=Math.atan2(cx-G.x,cz-G.z);if(!(Math.abs(y-yaw)<=.002)){yaw=y;/* NaN at first: turned on the first frame it shows */mesh.rotation.y=y;mesh.updateMatrix();}},
   dispose(){mesh.removeFromParent();geo.dispose();mat.dispose();}};}
 export {GLOBE_FAR};

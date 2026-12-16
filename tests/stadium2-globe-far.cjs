@@ -31,15 +31,15 @@ ok('+0 programs: ONE MeshBasicMaterial with the island\'s existing vertex-colour
  assert.doesNotMatch(m[1],/side:|alphaTest|map/);assert.equal((FS.match(/new T\.(Mesh|InstancedMesh|Points|Sprite)\(/g)||[]).length,1);
  assert.match(FS,/mesh\.renderOrder=3;/,'after the real sphere (renderOrder 1, depth-writing): hidden where the sphere is drawn');
 });
-// the real globe as globe.ts runs it: dF eased toward globeDistFade(d) by globeFadeStep; shown share = 1 - max(vF, dF) (vF 0 off the plaza)
+// the real globe as globe.ts runs it: dF eased toward globeDistFade(d) by globeDistStep (1 s clock); shown share = 1 - max(vF, dF) (vF 0 off the plaza)
 function ride(path,{shownAt=0}={}){const out=[];let dF=1,shown=false,prev=null;for(let i=0;i<path.length;i++){const [t,d]=path[i],dt=prev?t-prev[0]:0;
   if(!shown&&t>=shownAt&&d<PL.GLOBE_MOUNT.load+20)shown=true;let near=-1;
-  if(shown){const on=d<520,tg=on?V.globeDistFade(d):1,jump=prev&&Math.abs(d-prev[1])>8;dF=jump&&dt>0?tg:V.globeFadeStep(dF,tg,dt);near=on?dF:-1;}
+  if(shown){const on=d<520,tg=on?V.globeDistFade(d):1,jump=prev&&Math.abs(d-prev[1])>8;dF=jump&&dt>0?tg:V.globeDistStep(dF,tg,dt);near=on?dF:-1;}
   const nearShare=shown&&near>=0?1-near:0,farOp=V.globeFarOpacity(d,near,0,G.r),farShare=farOp/FAR.level;out.push({t,d,nearShare,farShare,fog:1-Math.min(1,Math.max(0,(d-FAR.fog[0])/(FAR.fog[1]-FAR.fog[0])))});prev=[t,d];}return out;}
 ok(`cross-fade: band ${FAR.band.join('..')} m, never both at full, never neither (walk, train, jetpack, a late mount, a teleport)`,()=>{
  assert.ok(FAR.band[0]<FAR.band[1]&&FAR.band[1]<=PL.GLOBE_MOUNT.load-20,'the band ends well inside the mount range ('+PL.GLOBE_MOUNT.load+')');
  assert.ok(PL.GLOBE_MOUNT.load<PL.GLOBE_MOUNT.drop,'hysteresis kept');assert.ok(FAR.fog[1]<=500&&FAR.fog[0]>=380,'fades with the far draw');
- for(const [name,v,shownAt] of [['walk',1.6,0],['train',14,0],['jetpack',34,0],['late mount',14,12]]){const p=[];for(let t=0;t<=420/v;t+=1/30)p.push([t,440-v*t]);
+ for(const [name,v,shownAt] of [['walk',1.6,0],['train',14,0],['jetpack',34,0],['late mount',14,12],['town gate (shown at 105 m)',1.6,(440-105)/1.6],['town gate, running',6,(440-105)/6]]){const p=[];for(let t=0;t<=420/v;t+=1/30)p.push([t,440-v*t]);
   for(const s of ride(p,{shownAt})){if(s.d<G.r+FAR.close)continue;const sum=s.nearShare+s.farShare;
    assert.ok(!(s.nearShare>.999&&s.farShare>.001),name+': both at '+s.d.toFixed(1)+' m');
    if(s.fog>.999)assert.ok(sum>.999,name+': neither / a dip at '+s.d.toFixed(1)+' m ('+s.nearShare.toFixed(3)+' + '+s.farShare.toFixed(3)+')');}}
@@ -52,7 +52,7 @@ ok(`cross-fade: band ${FAR.band.join('..')} m, never both at full, never neither
 });
 ok('globe.ts: the distance fade rides the same dither uniform (max with the see-through fade) and tells the far view; dispose hands back',()=>{
  const g=code(src('lib/town/stadium2/globe/globe.ts'));assert.match(g,/uni\.uFade\.value=Math\.max\(vF,dF\)/);assert.match(g,/globeFarLink\.near=on\?dF:-1/);
- assert.match(g,/dispose\(\)\{gone=true;globeFarLink\.near=-1;/);assert.match(g,/dF=1/,'starts hidden: eases in when first shown');
+ assert.match(g,/dispose\(\)\{gone=true;globeFarLink\.near=-1;/);assert.match(g,/dF=1/,'starts hidden: eases in when first shown');assert.match(g,/dF=jump&&dt>0\?dt2:globeDistStep\(dF,dt2,dt\);/);
 });
 ok('no data while far: globeFar.ts fetches nothing, imports neither the globe chunk nor its data / atlas; mount.ts makes it with the land, updates it from the roof hook',()=>{
  assert.doesNotMatch(FS,/fetch\(|\/api\/globe|import\(/);const imps=[...FS.matchAll(/from '([^']+)'/g)].map(m=>m[1]);
@@ -63,5 +63,11 @@ ok('no data while far: globeFar.ts fetches nothing, imports neither the globe ch
  const hook=M.slice(M.indexOf('roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{'));assert.ok(hook.indexOf('mountGlobeFar')<hook.indexOf('if(!real&&!run.done'),'before the deferred slices of that frame');
  assert.match(M,/far\?\.dispose\(\);far=null;\}\};/);
  assert.match(M,/gd<GLOBE_MOUNT\.load/,'the real globe (and its one stats request) still only within GLOBE_MOUNT.load');
+});
+ok('the disc faces the camera from every side on its first shown frame (front faces only: a back face draws nothing)',()=>{
+ const T=require(require.resolve('three',{paths:[base]})),sc=new T.Scene(),f=F.mountGlobeFar(sc),c=new T.Vector3(),n=new T.Vector3();
+ for(const [x,z] of [[140,-207],[112,-12],[136,-106],[-400,-300],[-164,200]]){const y=G.y+G.cy+5;f.update(x,y,z,0);assert.ok(f.mesh.visible,'shown from '+x+','+z);
+  f.mesh.updateMatrixWorld(true);n.set(0,0,1).transformDirection(f.mesh.matrixWorld);c.set(x-G.x,0,z-G.z).normalize();assert.ok(n.dot(c)>.999,'faces the camera from '+x+','+z+': '+n.dot(c));}
+ assert.equal(sc.children.length,1);f.dispose();assert.equal(sc.children.length,0);
 });
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('all ok');

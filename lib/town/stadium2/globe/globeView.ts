@@ -35,7 +35,12 @@ export function globeFadeStep(f:number,target:number,dt:number){const m=Math.min
 //    or 1 while there is no shown real globe (not mounted yet, still compiling, let go): never both at full, never neither;
 //  - `fog`: fades out before the island's far fog (camera far 500, fog 440..500: the disc takes the fog, additive: gone before it adds any), `close`: never drawn within r + close m of the centre;
 //  - `level`: the day strength (additive), x (1 + night x `night`) at night (slightly brighter, not a glare).
-export const GLOBE_FAR={band:[150,200] as readonly [number,number],fog:[400,455] as readonly [number,number],close:6,level:.6,night:.2} as const;
+//  - `fadeS`: the distance fade moves at most 1 / fadeS a second (a slower clock than the see-through rule's 0.3 s): crossing the band it
+//    follows the distance; where the real globe is first shown INSIDE the band's near end (from the town the shops' hook, and with it the
+//    globe, only starts west of x = -60: ~105 m out) the two cross-fade over ~1 s instead of popping;
+export const GLOBE_FAR={band:[150,200] as readonly [number,number],fog:[400,455] as readonly [number,number],close:6,level:.6,night:.2,fadeS:1} as const;
+/** one frame of the distance fade toward its target (dt s; clamped like globeFadeStep) */
+export function globeDistStep(f:number,target:number,dt:number){const m=Math.min(.1,Math.max(0,dt))/GLOBE_FAR.fadeS;return f<target?Math.min(target,f+m):Math.max(target,f-m);}
 /** what the real globe tells the far view: its distance fade (0 shown .. 1 gone), or -1 = no real globe shown */
 export const globeFarLink={near:-1};
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
