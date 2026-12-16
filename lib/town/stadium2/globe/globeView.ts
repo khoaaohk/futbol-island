@@ -27,3 +27,20 @@ export function globeViewState(cx:number,cy:number,cz:number,sx:number,sy:number
 export const globeFadeTarget=(s:GlobeViewState)=>s===2?1:s===1?GLOBE_VIEW.see:0;
 /** one frame of the fade toward its target (dt s; clamped so a stalled tab does not jump twice) */
 export function globeFadeStep(f:number,target:number,dt:number){const m=Math.min(.1,Math.max(0,dt))/GLOBE_VIEW.rampS;return f<target?Math.min(target,f+m):Math.max(target,f-m);}
+// Y7 (Dec 15 2026, owner: "from far away, i should see a faint hologram of the globe"): the FAR VIEW's distances (camera to the sphere's
+// centre, m) and the cross-fade with the real globe (globeFar.ts draws the far view; globe.ts the real one). Pure (Node tests).
+//  - `band`: the real globe is fully shown at <= band[0] and fully faded (not drawn) at >= band[1]; between, its dither fade is the
+//    linear share (globeDistFade), eased by the same clock as the see-through rule (no pop when it is first shown mid-band);
+//  - the far view's strength = the real globe's own distance fade (globeFarLink.near, set by globe.ts every frame while it is shown),
+//    or 1 while there is no shown real globe (not mounted yet, still compiling, let go): never both at full, never neither;
+//  - `fog`: fades out before the island's far fog (camera far 500, fog 440..500: the disc takes the fog, additive: gone before it adds any), `close`: never drawn within r + close m of the centre;
+//  - `level`: the day strength (additive), x (1 + night x `night`) at night (slightly brighter, not a glare).
+export const GLOBE_FAR={band:[150,200] as readonly [number,number],fog:[400,455] as readonly [number,number],close:6,level:.6,night:.2} as const;
+/** what the real globe tells the far view: its distance fade (0 shown .. 1 gone), or -1 = no real globe shown */
+export const globeFarLink={near:-1};
+const clamp01=(v:number)=>v<0?0:v>1?1:v;
+/** the real globe's distance-fade target at camera distance d (0 = fully shown, 1 = not drawn) */
+export const globeDistFade=(d:number)=>clamp01((d-GLOBE_FAR.band[0])/(GLOBE_FAR.band[1]-GLOBE_FAR.band[0]));
+/** the far view's opacity at camera distance d, given the real globe's fade (`near`, -1 none) and the night factor (0..1) */
+export function globeFarOpacity(d:number,near:number,night:number,r:number){if(d<r+GLOBE_FAR.close)return 0;const F=GLOBE_FAR;
+ const k=near<0?1:clamp01(near),fog=1-clamp01((d-F.fog[0])/(F.fog[1]-F.fog[0]));return F.level*k*fog*(1+F.night*clamp01(night));}

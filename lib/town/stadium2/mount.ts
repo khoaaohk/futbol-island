@@ -77,7 +77,7 @@ export function s2NameBoardParts():Part[]{const B=WEST_BOARD,out:Part[]=[];
  return out;}import {buildEntrances__steps,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,mountConcourse__steps,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
-import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
+import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';import {mountGlobeFar,type GlobeFar} from './globe/globeFar';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,s2ResumeGuard,S2_WORLD_R,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S,S2_SHUTTLE_ON} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';export * as shuttle from './shuttleLine';/* stadium-fix13: the proof scripts (shuttle/journeys.cjs) read the line from the bowl chunk */
@@ -700,6 +700,10 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  const ccK=s2Keeper(()=>!!cc||!!ccMake,()=>{if(!real)return;const lab=real.labels;let mk:ReturnType<typeof s2Slicer>|null=null;mk=s2Slicer((function*(){const c=yield* mountConcourse__steps({town,paint,labels:lab,withBand});
    if(ccMake!==mk){c.dispose();return;}ccMake=null;cc=c;let done=false;ccPrep=(R,C,S)=>done||(done=cc!.prep(R,C,S));nightReset();s2Rel.ccBack++;})());ccMake=mk;},
   ()=>{if(ccMake){ccMake=null;return;}const c=cc!;cc=null;ccPrep=null;c.dispose();s2Rel.cc++;beacon('s2:rel cc');}),ccKeep=(d:number)=>ccK(d,f=>{setTimeout(f,0);});
+ /* Y7 (owner: "from far away, i should see a faint hologram of the globe"): the World Globe's far view (globe/globeFar.ts: 1 draw, 266
+    triangles, +0 programs / textures), made on the game's first frame (the roof hook below: never in a bake or a Node build, never part of
+    the town's children), independent of the deferred bowl, so it is there on the first frame the plaza is in view */
+ let far:GlobeFar|null=null;
  deferredNow=deferred;if(!deferred)run.finish();else beacon('s2:defer '+Math.round(s2WallDist(startPointNow().x,startPointNow().z)));
  /* the handle the rest of the game holds (town.userData.stadium2, the hub, f1Setup's view): the real mount once it exists */
  const h:Stadium2Mount={get meshes(){return real?real.meshes:[];},get labels(){return real?real.labels:null;},get fascia(){return real?real.fascia:null;},get colliders(){return real?real.colliders:s2Colliders();},
@@ -707,8 +711,8 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   view:()=>real?real.view():'away',onView:fn=>{fns.add(fn);return ()=>{fns.delete(fn);};},pending:()=>!real,
   prepareStep:(r,c,sc)=>{if(!real){h.hurry!('ask');return false;}return real.prepareStep(r,c,sc);},prepareCount:()=>real?real.prepareCount():{done:0,total:1},
   hurry:w=>{drv.hurry(w);},
-  dispose(){finish('dispose');real?.dispose();}};
- const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);
+  dispose(){finish('dispose');real?.dispose();far?.dispose();far=null;}};
+ const roofUpdate=roofs.update.bind(roofs);roofs.update=(dt,px,py,pz,cx,cy,cz,reduced)=>{roofUpdate(dt,px,py,pz,cx,cy,cz,reduced);(far??=mountGlobeFar(town.parent??town)).update(cx,cy,cz,STADIUM_NIGHT.value);/* Y7: a distance, a yaw, one opacity */
   if(!real&&!run.done&&drv.frame(Math.min(s2WallDist(px,pz),s2WallDist(cx,cz))))finish('near');/* in this frame, before it is drawn (w2b: normally nothing is left) */
   if(real){real.update(px,py,pz,cx,cy,cz);if(S2_RELEASE)ccKeep(s2WallDist(px,pz));if(ccMake)setTimeout(()=>{ccMake?.slice();},0);/* w2b */cc?.update(cx,cy,cz);nightStep();}s2DeckNpcNoShadow(town.parent);/* polish2-merge C-03 */};
  viewNow=h.view;town.userData.stadium2=h;{const k=s2Hooks(h);setStadium2Mounted(k);setStadiumPrepare(v=>k.prepAsk('land-'+v));}S2Land.S2RT.cam=installInteriorView();/* stadium-interior: the camera inside the bowl */setLastSpotGuard(s2SpotGuard);installStadium2Flight();installStands();parkStadium2Cast();
