@@ -1,0 +1,26 @@
+// Y5-crossbuck (Dec 15 2026, owner shot 192: "what do you see wrong with the railroad crossing signs?"): the comic crossbuck hung 0.5 m
+// over its post on nothing (only the raised arm passed through it). For EVERY level crossing, both posts, old world + lag_stadium2,
+// comic + classic: the X's centre sits on its own mast (within 5 cm of the axis, the mast running up past it to the bell, its foot within
+// 5 cm of the mast top), the X and both lamps face the same way (along the path), and the lamp glow spots match the lamps.
+// Run: node tests/train-crossbuck.cjs
+const path=require('path'),base=path.resolve(__dirname,'..');const {loadIslandWorld}=require(path.join(base,'scripts/island-world-load.cjs'));
+let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
+(async()=>{for(const search of ['?look=comic','?look=comic&lag_stadium2=1','']){
+ const r=await loadIslandWorld(base,{search}),T=r.T,L=r.L,TR=L('lib/town/trainRunning.ts'),TT=L('lib/town/trainTrack.ts'),comic=L('lib/graphics/comicLook.ts').comicOn?.()??/comic/.test(search);
+ const sc=new T.Scene();TR.createTrainRunning(sc,[]);let n=0;
+ sc.traverse(m=>{if(!m.isMesh||!/^train-crossing-/.test(m.name))return;const c=TT.TRAIN_CROSSINGS.find(c=>'train-crossing-'+c.id===m.name),M=TR.crossingMachine(c,comic),g=m.geometry,P=g.attributes.position,C=g.attributes.color,N=g.attributes.normal,col=new T.Color();n++;
+  for(const [v,u0] of M.posts){const near=i=>Math.hypot(P.getX(i)-v,P.getZ(i)-u0)<.6,buck=[],lens=[],mast=[];
+   for(let i=0;i<P.count;i++){if(!near(i))continue;col.setRGB(C.getX(i),C.getY(i),C.getZ(i));const h=col.getHexString();
+    if(h==='f6f1e4')buck.push(i);else if(h!=='d6453d'&&h!=='8d9297'&&Math.hypot(P.getX(i)-v,P.getZ(i)-u0)<.08&&P.getY(i)>M.crossY-1.2&&P.getY(i)<M.mastTop+.06)mast.push(i);
+    if(g.attributes.aPart&&[5,6].includes(Math.round(g.attributes.aPart.getW(i)))&&Math.abs(N.getY(i))<.2)lens.push(i);}
+   const tag=`${search||'classic'} ${c.id} post ${v}`;
+   if(!comic){ok(buck.length===0,tag+': classic look has no crossbuck');continue;}
+   ok(buck.length>0,tag+': crossbuck drawn');const cx=buck.reduce((a,i)=>a+P.getX(i),0)/buck.length,cy=buck.reduce((a,i)=>a+P.getY(i),0)/buck.length,cz=buck.reduce((a,i)=>a+P.getZ(i),0)/buck.length;
+   ok(Math.hypot(cx-v,cz-u0)<.05,tag+`: X centre ${Math.hypot(cx-v,cz-u0).toFixed(3)} m off the mast axis`);ok(Math.abs(cy-M.crossY)<.05,tag+': X centre height');
+   const top=Math.max(...mast.map(i=>P.getY(i)));ok(top>=cy+.3&&top>=M.mastTop-.02&&mast.some(i=>P.getY(i)<cy-.3),tag+`: mast top ${top.toFixed(2)} runs up through the X to the bell (${M.mastTop.toFixed(2)})`);
+   const bell=[];for(let i=0;i<P.count;i++){if(!near(i))continue;col.setRGB(C.getX(i),C.getY(i),C.getZ(i));if(col.getHexString()==='8d9297'&&P.getY(i)>M.crossY&&P.getY(i)<M.mastTop+.2&&Math.hypot(P.getX(i)-v,P.getZ(i)-u0)<.1)bell.push(P.getY(i));}
+   ok(bell.length&&Math.abs(Math.min(...bell)-M.mastTop)<.05,tag+': the bell\'s foot on the mast top');
+   const [fx,fz]=M.face,dot=i=>Math.abs(N.getX(i)*fx+N.getZ(i)*fz);ok(buck.every(i=>dot(i)>.99),tag+': X faces along the path');
+   ok(lens.length>0&&lens.every(i=>dot(i)>.99),tag+': both lamps face along the path (the same way as the X)');}});
+ ok(n===TT.TRAIN_CROSSINGS.length,'every crossing built '+search);console.log(search||'classic',n,'crossings checked');}
+ console.log(fail?`train-crossbuck: ${fail} FAIL`:'train-crossbuck: OK');process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1);});

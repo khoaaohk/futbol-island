@@ -122,6 +122,13 @@ let duskAt=-9,duskOn=false;
 const litFactor=(night:number,clock:number)=>{if(!comicOn())return night;if(Math.abs(clock-duskAt)>1){duskAt=clock;duskOn=(comicTimeOverride()??readTimeOfDay())==='sunset';}return duskOn&&sunsetLightsOn()?Math.max(night,DUSK_LIT):night;};// owner Dec 9 2026: carriage lights night-only (sunsetLights.ts); duskOn still drives the Sunset sun patches
 /** Comic look: the longest crossing arm (m). */
 export const XING_COMIC_ARM=3.4;
+/** Y5-crossbuck: comic look: the mast's top over the lamp bar (m): the bell's foot (barY + 0.98 - 0.05); the X's centre is barY + 0.5. */
+export const XING_MAST=.93;
+/** Y5-crossbuck: the two crossbuck faces stand this far either side of the mast's axis (m): flush on its 0.072 / 0.075 m radius. */
+export const XING_BOARD_OFF=.08;
+/** Y5-crossbuck (tests): a crossing machine's frame per post: the mast top, the X's centre, the path direction the X and lamps face (local). */
+export function crossingMachine(c:{width:number;ped?:boolean;skew?:number},comic:boolean){const barY=c.ped?1.74:2.32,bands=c.ped?5:7,sk=c.skew??0,dn=Math.hypot(1,sk);
+ return {mastTop:comic?barY+XING_MAST:.04+bands*.32,crossY:barY+.5,face:[1/dn,sk/dn] as const,posts:[-3.1,3.1].map(v=>[v,-(c.width/2+.5)+sk*v] as const)};}
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)
 function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn();
  const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g=new VGeo();
@@ -131,40 +138,46 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
  const bands=c.ped?5:7,lampY=c.ped?1.5:2.05,barY=c.ped?1.74:2.32,armY=c.ped?.85:1;
  // A skewed footpath (c.skew: metres along the line per metre across it) shifts each side's post and arm with the path, so the
  // post stands beside the path on both sides and the arm spans it.
- for(const v of [-3.1,3.1]){const u0=uBase+(c.skew??0)*v;
-  const pv:V=[v-Math.sign(v)*.2,armY,u0],seg=Math.max(4,Math.round(len/.6));
+ // Y5-crossbuck (owner 192, Dec 15 2026): with the comic look the mast now runs up through the crossbuck to the bell (XING_MAST): the X
+ // hung 0.5 m over a 1.64 / 2.28 m post on nothing (only the RAISED arm passed through it, so it floated whenever the arm was down).
+ // Same bands, longer pitch: no triangles added. The lamps and the X face along the path (dX, dZ: across the line + skew), the way the
+ // people crossing come at them (the lamps faced along the rails). hX, hZ: across the path.
+ const mastTop=comicOn()?barY+XING_MAST:.04+bands*.32,pitch=(mastTop-.04)/bands,sk=c.skew??0,dn=Math.hypot(1,sk),dX=1/dn,dZ=sk/dn,hX=-dZ,hZ=dX;
+ for(const v of [-3.1,3.1]){const u0=uBase+sk*v;
+  const pv:V=[v-Math.sign(v)*.2,armY,u0],seg=Math.max(4,Math.round(len/.6)),at=(d:number,h:number,y:number):V=>[v+dX*d+hX*h,y,u0+dZ*d+hZ*h];
   if(XSOFT){// Rail + beach props (Nov 27, owner 186: "more rounded and less blocky"): a round striped pole with a ball cap on a rounded
    // foot, round lamp housings (lens front and back, little visors), a rounded lamp bar, motor box and counterweight, and a round
    // striped arm with a rounded tip. Same parts (lamps PART.left / right, the arm PART.rearWheel about pv): timing and logic unchanged.
    g.shade=.7;g.bead(v,.02,u0,.07,.13,.07,COL.metal,10,3);
-   for(let k=0;k<bands;k++)g.rbeam([v,k?.04+k*.32:0,u0],[v,.36+k*.32,u0],.072,k%2?COL.post:COL.yellow,0,undefined,10);
-   g.bead(v,.36+(bands-1)*.32,u0,0,.072,.05,COL.yellow,10,2);
+   for(let k=0;k<bands;k++)g.rbeam([v,k?.04+k*pitch:0,u0],[v,.04+(k+1)*pitch,u0],.072,k%2?COL.post:COL.yellow,0,undefined,10);
+   g.bead(v,mastTop,u0,0,.072,.05,COL.yellow,10,2);
    g.rbox(v,barY,u0,.05,.04,.3,COL.post,.035,1);
-   for(const [dz,P] of [[-.12,PART.left],[.12,PART.right]] as const){const zc=u0+dz;g.rbeam([v,lampY,zc-.06],[v,lampY,zc+.06],.125,COL.post,0,undefined,12);// the round housing
-    for(const f of [-1,1]){const zf=zc+f*.061;for(let k=0;k<12;k++){const t0=k/12*Math.PI*2,t1=(k+1)/12*Math.PI*2,r=.105;g.tri([v,lampY,zf],[v+Math.cos(t0)*r,lampY+Math.sin(t0)*r,zf],[v+Math.cos(t1)*r,lampY+Math.sin(t1)*r,zf],COL.lamp,[v,lampY,zf-f],P);}// lens
-     for(let k=0;k<6;k++){const t0=k/6*Math.PI,t1=(k+1)/6*Math.PI,r=.13,A:V=[v+Math.cos(t0)*r,lampY+Math.sin(t0)*r,zf],B:V=[v+Math.cos(t1)*r,lampY+Math.sin(t1)*r,zf],C:V=[B[0],B[1],zf+f*.07],D:V=[A[0],A[1],zf+f*.07];
-      g.quad(A,B,C,D,COL.post,[v,lampY,zf+f*.035]);g.quad(A,D,C,B,COL.post,[v,lampY+1,zf+f*.035]);}}}// the visor (both sides seen)
+   for(const [dz,P] of [[-.12,PART.left],[.12,PART.right]] as const){g.rbeam(at(-.06,dz,lampY),at(.06,dz,lampY),.125,COL.post,0,undefined,12);// the round housing
+    for(const f of [-1,1]){const L=(r:number,t:number,e=0):V=>{const p=at(f*.061+f*e,dz+Math.cos(t)*r,lampY+Math.sin(t)*r);return p;};
+     for(let k=0;k<12;k++){const t0=k/12*Math.PI*2,t1=(k+1)/12*Math.PI*2,r=.105;g.tri(L(0,0),L(r,t0),L(r,t1),COL.lamp,at(f*.061-f,dz,lampY),P);}// lens
+     for(let k=0;k<6;k++){const t0=k/6*Math.PI,t1=(k+1)/6*Math.PI,r=.13,A=L(r,t0),B=L(r,t1),C=L(r,t1,.07),D=L(r,t0,.07);
+      g.quad(A,B,C,D,COL.post,at(f*.096,dz,lampY));g.quad(A,D,C,B,COL.post,at(f*.096,dz,lampY+1));}}}// the visor (both sides seen)
    g.rbox(pv[0],pv[1],pv[2],.12,.18,.14,COL.post,.06,1);// the arm's motor box (still)
    for(let s=0;s<seg;s++){const z0=u0+s/seg*len,z1=u0+(s+1)/seg*len;g.rbeam([pv[0],pv[1],z0],[pv[0],pv[1],z1],.048,s%2?COL.post:COL.yellow,PART.rearWheel,pv,8);}
    g.rbox(pv[0],pv[1],u0+len,.048,.048,.048,(seg-1)%2?COL.post:COL.yellow,.046,1,PART.rearWheel,pv);// the arm's round tip
    g.rbox(pv[0],pv[1],u0-.35,.07,.09,.25,COL.metal,.06,1,PART.rearWheel,pv);g.shade=0;}// counterweight
   else{
-  for(let k=0;k<bands;k++)g.box(v,.2+k*.32,u0,.075,.16,.075,k%2?COL.post:COL.yellow);// the machine's striped post
-  g.box(v,lampY,u0-.12,.13,.13,.06,COL.lamp,PART.left);g.box(v,lampY,u0+.12,.13,.13,.06,COL.lamp,PART.right);// twin lamps, flashing in turn
+  for(let k=0;k<bands;k++)g.box(v,.04+(k+.5)*pitch,u0,.075,pitch/2,.075,k%2?COL.post:COL.yellow);// the machine's striped post
+  {const [lx,,lz]=at(0,-.12,0),[rx,,rz]=at(0,.12,0);g.box(lx,lampY,lz,.06,.13,.13,COL.lamp,PART.left);g.box(rx,lampY,rz,.06,.13,.13,COL.lamp,PART.right);}// twin lamps, flashing in turn, facing the path
   g.box(v,barY,u0,.05,.04,.3,COL.post);
   g.box(pv[0],pv[1],pv[2],.12,.18,.14,COL.post);// the arm's motor box (still)
   for(let s=0;s<seg;s++){const z=u0+(s+.5)/seg*len;g.box(pv[0],pv[1],z,.04,.05,len/seg/2,s%2?COL.post:COL.yellow,PART.rearWheel,pv);}
   g.box(pv[0],pv[1],u0-.35,.07,.09,.25,COL.metal,PART.rearWheel,pv);}// counterweight
   if(comicOn()){// comic: a crossbuck over the lamps (two crossed boards with red tips, read from both sides of the line) and a bell on the post's head
-   const yc=barY+.5,r=.46,w=.06,q=Math.SQRT1_2;for(const sx of [-1,1])for(const dy of [-1,1]){const x=v+sx*.09,P=(t:number,o:number):V=>[x,yc+q*t*dy-q*o*dy,u0+q*t+q*o],ins:V=[v,yc,u0];
-    g.quad(P(-r,-w),P(-r,w),P(r,w),P(r,-w),'#f6f1e4',ins);for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',[v-sx*.5,yc,u0]);}
+   const yc=barY+.5,r=.46,w=.06,q=Math.SQRT1_2;for(const sx of [-1,1])for(const dy of [-1,1]){const P=(t:number,o:number):V=>at(sx*XING_BOARD_OFF,q*t+q*o,yc+q*t*dy-q*o*dy),ins:V=[v,yc,u0];
+    g.quad(P(-r,-w),P(-r,w),P(r,w),P(r,-w),'#f6f1e4',ins);for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',at(-sx*.5,0,yc));}
    g.box(v,barY+.98,u0,.07,.05,.07,COL.metal);g.box(v,barY+1.06,u0,.045,.035,.045,COL.yellow);}
   if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*u0,z:a.z-a.tx*v+a.tz*u0,w:.3,d:.3,train:true} as Obstacle);}
  const look=createVehicleMaterial(),mesh=new T.Mesh(g.build(),look.material);mesh.name='train-crossing-'+c.id;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
  const z=new T.Vector3(a.tx,0,a.tz),y=new T.Vector3(0,1,0),x=new T.Vector3().crossVectors(y,z);mesh.matrix.makeBasis(x,y,z).setPosition(a.x,bed,a.z);mesh.matrixWorldNeedsUpdate=true;
  mesh.visible=false;look.lamp.set(0,0,0,0);look.wheel.set(Math.cos(1.55),-Math.sin(1.55),0,0);
  /* Nov 27 2026 (owner 204): the twin lamps' world spots per post ([left, right] × 2 posts) for their glow (trainNightGlow.signal) */
- const lampAt:number[][]=[];for(const v of [-3.1,3.1]){const u0=uBase+(c.skew??0)*v;for(const dz of [-.12,.12]){const u=u0+dz;lampAt.push([a.x+x.x*v+a.tx*u,bed+lampY,a.z+x.z*v+a.tz*u]);}}
+ const lampAt:number[][]=[];for(const v of [-3.1,3.1]){const u0=uBase+sk*v;for(const dz of [-.12,.12]){const lv=v+hX*dz,u=u0+hZ*dz;lampAt.push([a.x+x.x*lv+a.tx*u,bed+lampY,a.z+x.z*lv+a.tz*u]);}}
  return {mesh,look,x:a.x,z:a.z,show:c.ped?XING_SHOW_PED:XING_SHOW,lamps:false,arm:0,target:0,moving:false,flash:0,lampAt,bed};
 }
 
