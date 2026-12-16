@@ -144,10 +144,10 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
    for(let k=0;k<bands;k++)g.rbeam([v,k?.04+k*pp:0,u0],[v,pe+k*pp,u0],.072,k%2?COL.post:COL.yellow,0,undefined,10);
    g.bead(v,pe+(bands-1)*pp,u0,0,.072,.05,COL.yellow,10,2);
    g.rbox(v,barY,u0,.05,.04,.3,COL.post,.035,1);
-   for(const [dz,P] of [[-.12,PART.left],[.12,PART.right]] as const){const zc=u0+dz,R=(p:V):V=>CM?[v+(p[2]-zc)*cX-(p[0]-v)*sX,p[1],zc+(p[2]-zc)*sX+(p[0]-v)*cX]:p;/* comic: the lamp turned to face along the (skewed) path */g.rbeam(R([v,lampY,zc-.06]),R([v,lampY,zc+.06]),.125,COL.post,0,undefined,12);// the round housing
-    for(const f of [-1,1]){const zf=zc+f*.061;for(let k=0;k<12;k++){const t0=k/12*Math.PI*2,t1=(k+1)/12*Math.PI*2,r=.105;g.tri(R([v,lampY,zf]),R([v+Math.cos(t0)*r,lampY+Math.sin(t0)*r,zf]),R([v+Math.cos(t1)*r,lampY+Math.sin(t1)*r,zf]),COL.lamp,R([v,lampY,zf-f]),P);}// lens
+   for(const [dz,P] of [[-.12,PART.left],[.12,PART.right]] as const){const zc=u0+dz;g.rbeam([v,lampY,zc-.06],[v,lampY,zc+.06],.125,COL.post,0,undefined,12);// the round housing
+    for(const f of [-1,1]){const zf=zc+f*.061;for(let k=0;k<12;k++){const t0=k/12*Math.PI*2,t1=(k+1)/12*Math.PI*2,r=.105;g.tri([v,lampY,zf],[v+Math.cos(t0)*r,lampY+Math.sin(t0)*r,zf],[v+Math.cos(t1)*r,lampY+Math.sin(t1)*r,zf],COL.lamp,[v,lampY,zf-f],P);}// lens
      for(let k=0;k<6;k++){const t0=k/6*Math.PI,t1=(k+1)/6*Math.PI,r=.13,A:V=[v+Math.cos(t0)*r,lampY+Math.sin(t0)*r,zf],B:V=[v+Math.cos(t1)*r,lampY+Math.sin(t1)*r,zf],C:V=[B[0],B[1],zf+f*.07],D:V=[A[0],A[1],zf+f*.07];
-      g.quad(R(A),R(B),R(C),R(D),COL.post,R([v,lampY,zf+f*.035]));g.quad(R(A),R(D),R(C),R(B),COL.post,R([v,lampY+1,zf+f*.035]));}}}// the visor (both sides seen)
+      g.quad(A,B,C,D,COL.post,[v,lampY,zf+f*.035]);g.quad(A,D,C,B,COL.post,[v,lampY+1,zf+f*.035]);}}}// the visor (both sides seen)
    g.rbox(pv[0],pv[1],pv[2],.12,.18,.14,COL.post,.06,1);// the arm's motor box (still)
    for(let s=0;s<seg;s++){const z0=u0+s/seg*len,z1=u0+(s+1)/seg*len;g.rbeam([pv[0],pv[1],z0],[pv[0],pv[1],z1],.048,s%2?COL.post:COL.yellow,PART.rearWheel,pv,8);}
    g.rbox(pv[0],pv[1],u0+len,.048,.048,.048,(seg-1)%2?COL.post:COL.yellow,.046,1,PART.rearWheel,pv);// the arm's round tip
