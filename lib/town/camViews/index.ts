@@ -15,6 +15,9 @@ export const S2={x:-287.5,z:-53.5,bowlW:165,bowlL:205},OLD_STADIUM={x:-205,z:-30
  *  houses' roofs + walls (lib/town/trainCamClear.ts HOUSES, as axis boxes round the hip roof; `s2` = gone or moved with the new stadium's
  *  rail-stops) and the lighthouse tower to its cap (lib/town/lighthouseGallery.ts LIGHTHOUSE, eastPier.ts JETTY_BEACON). Pinned by
  *  tests/camviews-core.cjs. */
+/** CAM-P0c: the new bowl's outer wall for the camera (rotate sweep: Original turned 270 deg at the plaza stood inside the east facade:
+ *  a black + grey screen): its footprint to ~28 m (estimate of the facade top; the raise then goes over it). New stadium only. */
+export const S2_BOWL_BOX:Box={x:S2.x,z:S2.z,w:S2.bowlW,d:S2.bowlL,floor:-1,top:28};
 export const CAM_BOXES:readonly (Box&{s2?:boolean})[]=[{x:14.61,z:-198.54,w:11.71,d:7.29,floor:-.45,top:5.49,s2:true},{x:-297.53,z:-30.51,w:7.19,d:11.66,floor:-.45,top:5.49,s2:true},
  {x:160.5,z:217.03,w:11.63,d:6.36,floor:-.45,top:5.49},{x:503.74,z:192.26,w:13.53,d:12.69,floor:.45,top:6.39},{x:588.66,z:-81.77,w:12.31,d:8.32,floor:-.45,top:5.49},
  {x:343,z:68,w:7,d:7,floor:-1,top:17.8}];
@@ -98,7 +101,7 @@ function armCtx(){
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${!!s2Land()}`;if(k===key)return ctx;key=k;
   const crowns:Box[]=[];for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01)crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:2.3,top:7});
   for(const c of w.canopies??[])crowns.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land()))]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50,floor:()=>floorY};
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?[S2_BOWL_BOX]:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50,floor:()=>floorY};
   return ctx;};
 }
 const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
