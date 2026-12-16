@@ -128,10 +128,10 @@ export const XING_MAST=.93;
 export const XING_BOARD_OFF=.08;
 /** Y5-crossbuck (tests): a crossing machine's frame per post: the mast top, the X's centre, the path direction the X and lamps face (local). */
 export function crossingMachine(c:{width:number;ped?:boolean;skew?:number},comic:boolean){const barY=c.ped?1.74:2.32,bands=c.ped?5:7,sk=c.skew??0,dn=Math.hypot(1,sk);
- return {mastTop:comic?barY+XING_MAST:.04+bands*.32,crossY:barY+.5,face:[1/dn,sk/dn] as const,posts:[-3.1,3.1].map(v=>[v,-(c.width/2+.5)+sk*v] as const)};}
+ return {mastTop:comic?barY+XING_MAST:.04+bands*.32,crossY:barY+.5,face:[1/dn,sk/dn] as const,posts:[-3.1,3.1].map(v=>[v,comic&&v>0?c.width/2+.5+sk*v:-(c.width/2+.5)+sk*v] as const)};}/* Z1: comic, the far post across the path */
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)
 function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn();
- const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g=new VGeo();
+ const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g0=new VGeo(),g2=new VGeo();
  // local frame: +z along the line (the arms lie along it, across the path), +x left of travel, y up from the bed
  const uBase=-(c.width/2+.5),len=comicOn()?Math.min(c.width+.6,XING_COMIC_ARM):c.width+.6;// comic (owner 275: "very tall plain crossing poles"): a raised arm on a wide footpath crossing (9.6 m: a 10 m pole) is capped: a half barrier at a believable height
  // Phase 4: a footpath crossing's machine is smaller (5 post bands, lamps at 1.5 m, the arm at 0.85 m: hip height for walkers).
@@ -142,8 +142,13 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
  // hung 0.5 m over a 1.64 / 2.28 m post on nothing (only the RAISED arm passed through it, so it floated whenever the arm was down).
  // Same bands, longer pitch: no triangles added. The lamps and the X face along the path (dX, dZ: across the line + skew), the way the
  // people crossing come at them (the lamps faced along the rails). hX, hZ: across the path.
- const CM=comicOn(),mastTop=CM?barY+XING_MAST:.04+bands*.32,pitch=(mastTop-.04)/bands,sk=c.skew??0,dn=Math.hypot(1,sk),dX=1/dn,dZ=sk/dn,hX=-dZ,hZ=dX;
- for(const v of [-3.1,3.1]){const u0=uBase+sk*v;
+ const CM=comicOn(),mastTop=CM?barY+XING_MAST:.04+bands*.32,pitch=(mastTop-.04)/bands,SK=c.skew??0,dn=Math.hypot(1,SK),dX=1/dn;
+ // Z1 (Y5's "Not fixed" a): comic, the far post (v > 0) stands DIAGONALLY OPPOSITE, across the path, its arm reaching back over it.
+ // The shared vehicle shader turns every arm the same way about +x (one uWheel angle a mesh), so the far post is built mirrored
+ // (sk -> -sk, so u -> -u) into g2 and drawn by a child mesh with a z-mirrored matrix on the SAME material: its arm rises like the near
+ // one and its X / lamps still face along the (skewed) path. +0 programs / materials / textures, triangles unchanged (the post moves
+ // mesh), +1 draw a crossing while shown. Classic look as shipped (one mesh).
+ for(const v of [-3.1,3.1]){const M=CM&&v>0,g=M?g2:g0,sk=M?-SK:SK,dZ=sk/dn,hX=-dZ,hZ=dX,u0=uBase+sk*v;
   const pv:V=[v-Math.sign(v)*.2,armY,u0],seg=Math.max(4,Math.round(len/.6)),at=(d:number,h:number,y:number):V=>[v+dX*d+hX*h,y,u0+dZ*d+hZ*h];
   if(XSOFT){// Rail + beach props (Nov 27, owner 186: "more rounded and less blocky"): a round striped pole with a ball cap on a rounded
    // foot, round lamp housings (lens front and back, little visors), a rounded lamp bar, motor box and counterweight, and a round
@@ -177,12 +182,12 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
    const yc=barY+.5,r=.46,w=.06,q=Math.SQRT1_2;for(const sx of [-1,1])for(const dy of [-1,1]){const P=(t:number,o:number):V=>at(sx*XING_BOARD_OFF,q*t+q*o,yc+q*t*dy-q*o*dy),ins:V=[v,yc,u0];
     g.quad(P(-r,-w),P(-r,w),P(r,w),P(r,-w),'#f6f1e4',ins);for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',at(-sx*.5,0,yc));}
    g.box(v,barY+.98,u0,.07,.05,.07,COL.metal);g.box(v,barY+1.06,u0,.045,.035,.045,COL.yellow);}
-  if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*u0,z:a.z-a.tx*v+a.tz*u0,w:.3,d:.3,train:true} as Obstacle);}
- const look=createVehicleMaterial(),mesh=new T.Mesh(g.build(),look.material);mesh.name='train-crossing-'+c.id;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
+  if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*(M?-u0:u0),z:a.z-a.tx*v+a.tz*(M?-u0:u0),w:.3,d:.3,train:true} as Obstacle);}
+ const look=createVehicleMaterial(),mesh=new T.Mesh(g0.build(),look.material);mesh.name='train-crossing-'+c.id;if(CM){const m2=new T.Mesh(g2.build(),look.material);m2.matrix.makeScale(1,1,-1);m2.matrixAutoUpdate=false;mesh.add(m2);}mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
  const z=new T.Vector3(a.tx,0,a.tz),y=new T.Vector3(0,1,0),x=new T.Vector3().crossVectors(y,z);mesh.matrix.makeBasis(x,y,z).setPosition(a.x,bed,a.z);mesh.matrixWorldNeedsUpdate=true;
  mesh.visible=false;look.lamp.set(0,0,0,0);look.wheel.set(Math.cos(1.55),-Math.sin(1.55),0,0);
  /* Nov 27 2026 (owner 204): the twin lamps' world spots per post ([left, right] × 2 posts) for their glow (trainNightGlow.signal) */
- const lampAt:number[][]=[];for(const v of [-3.1,3.1]){const u0=uBase+sk*v;for(const dz of [-.12,.12]){const lv=CM?v+hX*dz:v,u=CM?u0+hZ*dz:u0+dz;lampAt.push([a.x+x.x*lv+a.tx*u,bed+lampY,a.z+x.z*lv+a.tz*u]);}}
+ const lampAt:number[][]=[];for(const v of [-3.1,3.1]){const M=CM&&v>0,sk=M?-SK:SK,u0=uBase+sk*v;for(const dz of [-.12,.12]){const lv=CM?v-sk*dz/dn:v,u=(CM?u0+dX*dz:u0+dz)*(M?-1:1);lampAt.push([a.x+x.x*lv+a.tx*u,bed+lampY,a.z+x.z*lv+a.tz*u]);}}
  return {mesh,look,x:a.x,z:a.z,show:c.ped?XING_SHOW_PED:XING_SHOW,lamps:false,arm:0,target:0,moving:false,flash:0,lampAt,bed};
 }
 
@@ -664,7 +669,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
   get drawn(){let cars=0,far=0;for(const t of trains)if(t.mesh.visible){cars+=TRAIN_CARS;if(t.far)far+=TRAIN_CARS;}
    return {cars,far,plates:plates.visible,ridden:api.ridden.reduce((a,b)=>a+b,0),doors:doors.visible?doors.count:0,crossings:crossings.filter(x=>x.mesh.visible).length,boards:boards.meshes.filter(b=>b.mesh.visible).length,wraps:wraps.drawn,wrapArt:wraps.clubArt/* WRAPS */,now:lastNow};},
   dispose(){sunPatch?.dispose();lampPool?.dispose();nightGlow.dispose();for(const d of detail)d.geometry.dispose();for(const g of openGeo)g?.dispose();plateGeo.dispose();for(const b of boxes)b.dispose();leaf.dispose();shadowShell.dispose();for(const t of trains){t.look.material.dispose();t.mesh.dispose();}
-   doorLook.material.dispose();doors.dispose();glass.dispose();for(const x of crossings){x.mesh.geometry.dispose();x.look.material.dispose();}
+   doorLook.material.dispose();doors.dispose();glass.dispose();for(const x of crossings){x.mesh.traverse(o=>(o as T.Mesh).geometry?.dispose());x.look.material.dispose();}
    for(const b of boards.meshes)b.mesh.geometry.dispose();boards.mat.dispose();boards.tex.dispose();wraps.dispose()/* WRAPS */;root.removeFromParent();},
  };
  return api;
