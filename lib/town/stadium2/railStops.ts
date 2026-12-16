@@ -38,11 +38,16 @@ export const S2_LAP=432;
 export const S2_TRAINS=4;
 /** stationNpcs.ts: North's attendant + bench spots at the Kit Shop platform (their pre-Nov-24 spots, git 7993fbfd2, moved with the platform). */
 export const S2_NORTH_NPC={stand:{x:172.43,z:-202.15,yaw:6.2},bench:{x:175.2,z:-201.62,yaw:3.06}} as const;/* (moved -3.91, -0.3 with the platform: 166 not 170, the curve east of it is 194 m) */
-/** The paved links (trainWorld.ts): flat strips [x0, z0, x1, z1, width] from a platform to the shuttle stop / the street. */
-export const S2_RAIL_LINKS:readonly (readonly [number,number,number,number,number])[]=[
+/** The paved links (trainWorld.ts): flat strips [x0, z0, x1, z1, width] from a platform to the shuttle stop / the street; Z2: an optional
+ *  end-edge direction [.., ex, ez] (unit): the far end is cut along it through (x1, z1) (a link ending on a path's edge). */
+export const S2_RAIL_LINKS:readonly (readonly [number,number,number,number,number,number?,number?])[]=[
  /* merge-a: the Kick-about Sands link is stadium-shuttle2's SHUTTLE_LINKS[0] (re-aimed at this platform's back edge); its second leg to
     (-91.5,105.5) is gone (shuttle2's south link now joins the pond walk by the footpath junction, shuttleLine.ts) */
- [-109.2,111.6,-98.4,110.2,2.4],// Lily Pond platform (u 13, east end) -> the footpath (south-east-beach trail, 4.7 m north of the crossing) (11 m)
+ /* Z2 (owner 198 / AUDIT-3: the pale slab crossed the north path at another angle and ran 1.1 m past its centre): the Lily Pond link carries
+    the platform's line on from its EAST END (u 15.3: tucked under the end footing), v 2..5.45 (the deck's foot line to the platform's back
+    edge: no grass sliver against the track bed or the deck's foot corner), and stops ON the south-east-beach trail's west edge: its end edge
+    runs along that edge (ex, ez = the trail's straight: westParkLayout trailPoints), one shared edge, no overlap (5 m) */
+ [-106.54,112.9,-101.75,111.62,3.45,.0364,.9993],
  [154.3,-200.9,148,-191.5,2.6],[148,-191.5,148,-166,2.6],// North platform (u 12, west end) -> between the Kit Shop and its west neighbour -> its door side (39 m)
 ];
 /** The switch-on station table: today's five with North moved, plus the two halts in lap order. */
@@ -113,8 +118,11 @@ export const HALT_LAMP_BACK=.45,HALT_LAMP_Y=2.15;
 export const HALT_BOARD={w:4.06,h:1.4,y:2.05,backW:3.6,backY:1.45,backProud:.04} as const;
 /** The paved links (S2_RAIL_LINKS): flat strips 3 cm over the ground in the platform paint (2 triangles each), each merged into its
  *  50 m cell's platform batch. */
-export function s2Links(k:Kit){k.tris.links=0;for(const [x0,z0,x1,z1,w] of S2_RAIL_LINKS){const q=new k.Geo(),dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2,y=.03;
- q.quad([x0+nx,y,z0+nz],[x1+nx,y,z1+nz],[x1-nx,y,z1-nz],[x0-nx,y,z0-nz],[(x0+x1)/2,-1,(z0+z1)/2]);k.tris.links+=2;k.emit(q,k.C.platform,Math.round((x0+x1)/2),Math.round((z0+z1)/2));}}
+export function s2Links(k:Kit){k.tris.links=0;for(const L of S2_RAIL_LINKS){const [x0,z0,x1,z1,w]=L,q=new k.Geo(),dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2,y=.03;
+ const [a,b]=s2LinkEnd(L);q.quad([x0+nx,y,z0+nz],[a[0],y,a[1]],[b[0],y,b[1]],[x0-nx,y,z0-nz],[(x0+x1)/2,-1,(z0+z1)/2]);k.tris.links+=2;k.emit(q,k.C.platform,Math.round((x0+x1)/2),Math.round((z0+z1)/2));}}
+/** Z2: a link's far corners (left = +normal side, right): square across, or on the end edge (ex, ez) through (x1, z1). */
+export function s2LinkEnd(L:readonly number[]):[[number,number],[number,number]]{const [x0,z0,x1,z1,w,ex,ez]=L,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;
+ if(ex===undefined||ez===undefined)return [[x1+nx,z1+nz],[x1-nx,z1-nz]];const hit=(sx:number,sz:number):[number,number]=>{const t=((x1-sx)*ez-(z1-sz)*ex)/(dx*ez-dz*ex);return [sx+dx*t,sz+dz*t];};return [hit(x0+nx,z0+nz),hit(x0-nx,z0-nz)];}
 /** The board atlas (trainWorld.ts stationAtlas): a halt's "STADIUM SHUTTLE" sign in its row's free right part (x0 .. 1024). */
 export function s2HaltSign(g:CanvasRenderingContext2D,y0:number,x0:number,H:number,sans:string){const W=1024-x0,cx=x0+W/2;
  g.fillStyle='#fbfaf4';g.fillRect(x0,y0,W,H);g.fillStyle='#2e8b57';g.fillRect(x0+4,y0+4,W-8,H-8);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
