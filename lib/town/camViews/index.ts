@@ -92,13 +92,13 @@ const safeSet=(v:ViewId)=>{try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* pr
  *  a crown over every trunk-sized obstacle (trees: the trunk collider alone let the arm pass through the canopy) and the canopies
  *  (awnings, landable slabs) as thin slabs. Rebuilt only when the world's lists grow (the baked data arrives after the first frames). */
 /** Ground under the arm: the game's own walkable surface at or below the walker's level (terrain, Summit, pitches; not roofs above). */
-let groundFrom=0;
+let groundFrom=0,floorY=0;
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${!!s2Land()}`;if(k===key)return ctx;key=k;
   const crowns:Box[]=[];for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01)crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:2.3,top:7});
   for(const c of w.canopies??[])crowns.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land()))]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50};
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land()))]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50,floor:()=>floorY};
   return ctx;};
 }
 const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
@@ -182,7 +182,7 @@ function createRuntime(){
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
-  const P=pl.root.position;groundFrom=P.y+1;
+  const P=pl.root.position;groundFrom=P.y+1;floorY=F.rooftop?.surface(P.x,P.z,groundFrom)??P.y;
   if(inStadium(P.x,P.z))d.claim('stadium');else d.release('stadium');
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;

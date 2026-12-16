@@ -93,7 +93,7 @@ export function turnStep(h:number,target:number,dt:number,t:{rate:number;max:num
 // ---- the spring arm (trainCamClear.ts / walkControl segmentHitsBox ideas): boxes from Town's wall / roof / obstacle grids ----
 export type Box={x:number;z:number;w:number;d:number;floor?:number;top?:number};
 export type Grid={query(x:number,z:number,r:number):Box[]};
-export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number};
+export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number;/** CAM-P0c: the ground under the walker (boxes with no top stand on it: a flyer at 28 m was boxed in by walls 'py + 12' tall) */floor?:()=>number};
 /** CAM-P0b: the chunk's own box grid (lib/town/obstacleGrid.ts's idea; not imported: a module shared with the first-load chunks made
  *  webpack regroup them, +330 B gzip before the first frame). Moving boxes (getters / `dynamic`) are checked every query. */
 export function boxGrid(items:readonly Box[],cell=16):Grid{
@@ -116,7 +116,7 @@ export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:num
  const ax=px,ay=py+ARM.pivot,az=pz,dx=c.x-ax,dy=c.y-ay,dz=c.z-az,len=Math.hypot(dx,dy,dz);if(len<1e-6)return 1;
  const mx=(ax+c.x)/2,mz=(az+c.z)/2,r=Math.hypot(dx,dz)/2+2;let t=1;
  const scan=(g:Grid|undefined,defTop:number)=>{if(!g)return;for(const o of g.query(mx,mz,r)){const fl=o.floor??-50,tp=o.top??defTop;if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t)t=e;}};
- scan(ctx.walls,py+12);scan(ctx.roofs,py+12);scan(ctx.obs,py+2.4);
+ const fy=ctx.floor?Math.min(py,ctx.floor()):py;scan(ctx.walls,fy+12);scan(ctx.roofs,fy+12);scan(ctx.obs,fy+2.4);
  // the ground under the arm (Summit / the west hills / a pitch): 4 samples
  if(ctx.ground)for(let i=1;i<=4;i++){const f=i/4,x=ax+dx*f,y=ay+dy*f,z=az+dz*f,g=ctx.ground(x,z)+ARM.ground;if(y<g&&f<t){t=Math.max(0,f-.25);break;}}
  return t>=1?1:Math.max(Math.min(t,.3/len),t);

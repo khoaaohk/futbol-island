@@ -152,4 +152,9 @@ ok('12 CAM-P0c flying (owner: "jet pack is not working for some of the angles"):
   console.log(`     ${view} take-off -> fly -> land: camera ${d0.toFixed(1)} -> ${d1.toFixed(1)} -> ${prev.d.toFixed(1)} m; worst frame step ${jump.toFixed(3)} m, pitch ${(pj*180/Math.PI).toFixed(2)} deg`);
   assert.ok(jump<.25,'no jump');assert.ok(d1<d0*1.6+.5,'no zoom out');}});
 
+ok('13 CAM-P0c flying over a street: walls with no top stand on the ground (12 m), not on the flyer: Behind you at 28 m is never pulled in (the real-input strip showed 1.6 m)',()=>{
+ const walls=[];for(let z=-40;z<=40;z+=8){walls.push({x:-4,z,w:3,d:6},{x:4,z,w:3,d:6});}const ctx={walls:C.boxGrid(walls),floor:()=>0};const a=rig(ctx,1440/900);a.d.setView('behind',true);
+ let worst=99;walk(a,.5,{x:0,z:-30},()=>({}));for(let i=0;i<120;i++){const p={x:0,y:28,z:-30+i*.4,face:0,vx:0,vz:12};a.frame(1/60,p,{bits:1});worst=Math.min(worst,a.cam.position.distanceTo(new T.Vector3(p.x,28,p.z)));}
+ console.log('     closest camera while flying over the walls: '+worst.toFixed(1)+' m');assert.ok(worst>6);});
+
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
