@@ -67,6 +67,16 @@ export function turnStep(h:number,target:number,dt:number,t:{rate:number;max:num
 export type Box={x:number;z:number;w:number;d:number;floor?:number;top?:number};
 export type Grid={query(x:number,z:number,r:number):Box[]};
 export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number};
+/** CAM-P0b: the chunk's own box grid (lib/town/obstacleGrid.ts's idea; not imported: a module shared with the first-load chunks made
+ *  webpack regroup them, +330 B gzip before the first frame). Moving boxes (getters / `dynamic`) are checked every query. */
+export function boxGrid(items:readonly Box[],cell=16):Grid{
+ const m=new Map<string,Box[]>(),live:Box[]=[];
+ for(const o of items){if((o as {dynamic?:boolean}).dynamic||Object.getOwnPropertyDescriptor(o,'x')?.get){live.push(o);continue;}
+  for(let x=Math.floor((o.x-o.w/2)/cell);x<=Math.floor((o.x+o.w/2)/cell);x++)for(let z=Math.floor((o.z-o.d/2)/cell);z<=Math.floor((o.z+o.d/2)/cell);z++){const k=x+':'+z;let b=m.get(k);if(!b)m.set(k,b=[]);b.push(o);}}
+ return {query(x,z,r){const out=new Set<Box>();
+  for(let cx=Math.floor((x-r)/cell);cx<=Math.floor((x+r)/cell);cx++)for(let cz=Math.floor((z-r)/cell);cz<=Math.floor((z+r)/cell);cz++)for(const o of m.get(cx+':'+cz)??[])if(Math.abs(o.x-x)<=o.w/2+r&&Math.abs(o.z-z)<=o.d/2+r)out.add(o);
+  for(const o of live)if(Math.abs(o.x-x)<=o.w/2+r&&Math.abs(o.z-z)<=o.d/2+r)out.add(o);return [...out];}};
+}
 /** Entry fraction (0..1) of a -> b into the box grown by m; 1 = no hit; a start inside the box ignores it (a doorway, under a roof). */
 export function segEntry(ax:number,ay:number,az:number,bx:number,by:number,bz:number,o:Box,m:number,fl:number,tp:number){
  let t0=0,t1=1;const sl=(a:number,d:number,lo:number,hi:number)=>{if(Math.abs(d)<1e-9)return a>=lo&&a<=hi;let u=(lo-a)/d,v=(hi-a)/d;if(u>v){const s=u;u=v;v=s;}if(u>t0)t0=u;if(v<t1)t1=v;return t0<=t1;};

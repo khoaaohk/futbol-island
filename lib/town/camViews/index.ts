@@ -5,17 +5,30 @@
 // "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
-import {createDirector,VIEWS,VIEW_LABEL,LOW_FAR,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
-import {fieldSurfaceHeight,STADIUM_VENUE} from '@/lib/town/venues';
-import {S2_STADIUM} from '@/lib/town/stadium2Land';
-import {createObstacleGrid} from '@/lib/town/obstacleGrid';
-import {WATER_LEVEL} from '@/lib/town/water/waterDepth';
-import {xsClassPage} from '@/lib/graphics/pxClass';
-import styles from './camViews.module.css';
+import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
+/* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
+   +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
+   The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
+/** lib/town/stadium2Land.ts S2_STADIUM; lib/town/venues.ts STADIUM_VENUE (westParkLayout STADIUM x / z / pitchW / pitchL). */
+export const S2={x:-287.5,z:-53.5,bowlW:165,bowlL:205},OLD_STADIUM={x:-205,z:-30,width:63,length:100};
+/** lib/town/water/waterDepth.ts WATER_LEVEL; lib/graphics/pxClass.ts XS_CLASS_SIZES (@3x). */
+export const WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
+const xsClass=()=>{try{if(!/iPhone|iPod/.test(navigator.userAgent)||Math.round(devicePixelRatio)!==3)return false;const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);return XS_SIZES.some(([x,y])=>x===a&&y===b);}catch{return false;}};
+const CSS=`.fi-cv-chip{position:fixed;z-index:38;margin:0;box-sizing:border-box;height:30px;padding:0 13px;border:2px solid #fff2cd;border-radius:999px;background:#244d40;color:#fff2cd;font:800 13px/26px var(--font-body,Arial),sans-serif;white-space:nowrap;pointer-events:none;animation:fiCvChip 1.25s ease-out forwards}
+@keyframes fiCvChip{0%{opacity:0;transform:translateY(-4px)}12%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
+.fi-cv-menu{position:fixed;z-index:38;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;min-width:168px;padding:6px;border:3px solid #fff2cd;border-radius:22px;background:#fff1d3;box-shadow:0 5px 0 #a8863d,0 14px 30px #193f3740}
+.fi-cv-item{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;min-height:44px;padding:0 14px;border:0;border-radius:16px;background:transparent;color:#244d40;font:800 15px/1 var(--font-body,Arial),sans-serif;text-align:left;cursor:pointer;touch-action:manipulation}
+.fi-cv-item[aria-checked=true]{background:#244d40;color:#fff2cd}
+.fi-cv-item[aria-checked=true]::after{content:'';width:12px;height:7px;margin-top:-3px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;rotate:-45deg}
+.fi-cv-item:focus-visible{outline:3px solid #244d40;outline-offset:2px}
+@media(hover:hover) and (pointer:fine){.fi-cv-item:not([aria-checked=true]):hover{background:#f4cc7c66}}
+@media(prefers-reduced-motion:reduce){.fi-cv-chip{animation-name:fiCvChipStill}@keyframes fiCvChipStill{0%,85%{opacity:1}100%{opacity:0}}}`;
+const styles={chip:'fi-cv-chip',menu:'fi-cv-menu',item:'fi-cv-item'};
+function css(){if(document.getElementById('fi-cv-css'))return;const st=document.createElement('style');st.id='fi-cv-css';st.textContent=CSS;document.head.appendChild(st);}
 
 export const CAM_VIEW_KEY='fi2-camview-v1';
 type V3={x:number;y:number;z:number};
-type Fi2={player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
+type Fi2={rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;y:number}};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
 type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
@@ -23,8 +36,8 @@ type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2};
 const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium bowls (new + old), by footprint (+ the gate tunnels). */
 function inStadium(x:number,z:number){
- if(Math.abs(x-S2_STADIUM.x)<S2_STADIUM.bowlW/2+6&&Math.abs(z-S2_STADIUM.z)<S2_STADIUM.bowlL/2+6)return true;
- return Math.abs(x-STADIUM_VENUE.x)<STADIUM_VENUE.width/2+28&&Math.abs(z-STADIUM_VENUE.z)<STADIUM_VENUE.length/2+28;
+ if(Math.abs(x-S2.x)<S2.bowlW/2+6&&Math.abs(z-S2.z)<S2.bowlL/2+6)return true;
+ return Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+28&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+28;
 }
 /** DOM flags set by the modes that own the camera (globals.css uses the same ones). */
 const DOM_CLAIMS:[string,string][]=[['fishing','.town-app[data-fishing]'],['practice','.town-app[data-practice]'],['match','.town-app[data-live-join]'],['train','.town-app[data-train-riding]'],['gashapon','html[data-gashapon-open]']];
@@ -34,12 +47,14 @@ const safeSet=(v:ViewId)=>{try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* pr
 /** The spring arm's boxes (CAM-SPIKE §B1: the camera went inside things the wall grid lacks): Town's walls / roof rails / obstacles, plus
  *  a crown over every trunk-sized obstacle (trees: the trunk collider alone let the arm pass through the canopy) and the canopies
  *  (awnings, landable slabs) as thin slabs. Rebuilt only when the world's lists grow (the baked data arrives after the first frames). */
+/** Ground under the arm: the game's own walkable surface at or below the walker's level (terrain, Summit, pitches; not roofs above). */
+let groundFrom=0;
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}`;if(k===key)return ctx;key=k;
   const crowns:Box[]=[];for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01)crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:2.3,top:7});
   for(const c of w.canopies??[])crowns.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
-  ctx={walls:createObstacleGrid([...(w.walls??[])]),roofs:createObstacleGrid([...(w.roofObstacles??[]),...crowns]),obs:createObstacleGrid([...(w.obstacles??[])]),ground:(x,z)=>fieldSurfaceHeight(x,z)};
+  ctx={walls:boxGrid(w.walls??[]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50};
   return ctx;};
 }
 const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
@@ -48,7 +63,7 @@ const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
 function createRuntime(){
  const d=createDirector(armCtx());
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();
- const lowFar=xsClassPage()?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop;
+ const lowFar=xsClass()?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop;
  const held=new Set<string>();
  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
  addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>held.clear());
@@ -69,11 +84,11 @@ function createRuntime(){
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
-  const P=pl.root.position;
+  const P=pl.root.position;groundFrom=P.y+1;
   if(inStadium(P.x,P.z))d.claim('stadium');else d.release('stadium');
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;
-  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(P.y<WATER_LEVEL+.05?2:0)|flags|(p===2?64:0);
+  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(P.y<WATER_Y+.05?2:0)|flags|(p===2?64:0);
   d.post(cam,fr);
   // the stick: a held stick keeps the meaning it had (the hold rule); let go = the camera's heading (Classic = .857 / .515 exactly)
   if(cx&&!held.size&&Math.hypot(fr.vx,fr.vz)<.5){const a=d.axes(0,0);cx.c=a.c;cx.s=a.s;}
@@ -133,7 +148,7 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
 let booted=false;
 /** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
 export function boot(cx:CX){
- const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
+ css();const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
  if(booted)return;booted=true;
  addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
   if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||busyKeys())return;cycle();});

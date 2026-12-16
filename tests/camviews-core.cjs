@@ -87,4 +87,12 @@ ok('5 spring arm: street + plaza walk, all views: the camera never inside a wall
  const path=[[0,-1,24],[1,-1,8],[-1,0,6],[0,1,6],[.6,-.8,10]];for(const [vx,vz,secs] of path)for(let t=0;t<secs;t+=1/30){x+=vx*3/30;z+=vz*3/30;if(Math.abs(x)>1.2&&z<0&&z>-60)x=Math.sign(x)*1.2;const c=a.frame(1/30,{x,y:0,z,face:Math.atan2(vx,vz),vx:vx*3,vz:vz*3}).position;n++;if(inside(c)||c.y<.5){bad++;if(bad<3)console.log('   ',view,x.toFixed(2),z.toFixed(2),c.x.toFixed(2),c.y.toFixed(2),c.z.toFixed(2),JSON.stringify(a.d.debug()));}}
  assert.equal(bad,0,view+': '+bad+' of '+n+' frames inside');}});
 
+ok('6 copies pinned (CAM-P0b: the lazy chunk imports nothing the first-load chunks use): stadium footprints, water level, XS sizes',()=>{
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),J=o=>JSON.stringify(o);
+ const S2=load(path.join(base,'lib/town/stadium2Land.ts')).S2_STADIUM;assert.equal(J(I.S2),J({x:S2.x,z:S2.z,bowlW:S2.bowlW,bowlL:S2.bowlL}));
+ const ST=load(path.join(base,'lib/town/westParkLayout.ts')).STADIUM;assert.equal(J(I.OLD_STADIUM),J({x:ST.x,z:ST.z,width:ST.pitchW,length:ST.pitchL}));
+ const V=fs.readFileSync(path.join(base,'lib/town/venues.ts'),'utf8');assert.ok(V.includes('x:STADIUM.x,z:STADIUM.z,width:STADIUM.pitchW,length:STADIUM.pitchL'),'STADIUM_VENUE still built from STADIUM');
+ assert.equal(I.WATER_Y,load(path.join(base,'lib/town/water/waterDepth.ts')).WATER_LEVEL);
+ assert.equal(J(I.XS_SIZES),J(load(path.join(base,'lib/graphics/pxClass.ts')).XS_CLASS_SIZES));
+ assert.ok(!/^import(?!.*from '\.\/core')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
