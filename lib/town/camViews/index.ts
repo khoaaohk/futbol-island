@@ -109,7 +109,7 @@ function createRuntime(){
  // canvas: never the stick, a button or a prompt), mouse (any button) or one finger, after 8 px (a tap stays a tap); double-click /
  // double-tap on the view = back to the view's own angle. Q / E are taken (E = talk), the arrows move: no rotate keys.
  let down=-1,downX=0,downY=0,lastTap=0;
- const onView=(e:PointerEvent)=>(e.target as Element|null)?.tagName==='CANVAS';
+ const onView=(e:Event)=>(e.target as Element|null)?.tagName==='CANVAS';
  addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||!e.isPrimary)return;down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
  addEventListener('pointermove',e=>{if(e.pointerId!==down)return;if(drag!==down&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){drag=down;dragX=e.clientX;}if(drag===down){d.orbitBy(e.clientX-dragX,true);dragX=e.clientX;}},true);
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
