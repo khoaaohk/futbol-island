@@ -182,6 +182,7 @@ const {CUSTOMIZATION_OPTIONS,BALL_COLORS}=load(path.join(root,'lib/town/customiz
  const school=v.entries.find(e=>e.machine.id==='market');
  assert.equal(frame({at:school.front,groundY:17.23,now:5500}),'market');
  assert.equal(frame({at:school.front,groundY:0,now:5550}),null,'roof vending does not target from ground level');
+ {const pl=v.entries.find(e=>e.machine.id==='plaza');assert.equal(frame({at:{x:pl.machine.x,z:pl.machine.z},groundY:pl.machine.y+28,now:5560}),null,'Z1 (audit M1): no glow / target from the air (28 m over the machine)');assert.equal(frame({at:pl.front,groundY:pl.machine.y+3,now:5570}),null,'Z1: 3 m up at its front is still the air');}
  // Walking up to the front shows Go and highlights.
  const fx=plaza.front.x,fz=plaza.front.z;assert.equal(frame({at:{x:fx,z:fz},now:6000}),'plaza');assert.equal(prompt.hidden,false);assert.equal(prompt.dataset.vending,'plaza');assert(placed>0);
  for(let i=0;i<20;i++)frame({at:{x:fx,z:fz},now:6000+i*33});assert.equal(glow.children[0].visible,true,'building-style highlight on the machine');

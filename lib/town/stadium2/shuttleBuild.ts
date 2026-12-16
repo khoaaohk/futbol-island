@@ -107,7 +107,9 @@ export function glyphRects(g:string):[number,number,number,number][]{const out:[
 /** Triangle soup in world coordinates, made into a geometry centred on (cx, cz). */
 class Soup{p:number[]=[];
  /** round5-seam: an optional normal per triangle (the ramps take the town carriageway's: up); NaN = computed */nn:number[]=[];
- tri(a:number[],b:number[],c:number[],n?:readonly number[]){this.p.push(...a,...b,...c);const q=n??[NaN,NaN,NaN];this.nn.push(...q,...q,...q);}
+ /** Z2: an optional per-vertex tint (linear rgb multipliers, world.ts bakePiece vertexTint); null until a tinted triangle arrives */tn:number[]|null=null;
+ tri(a:number[],b:number[],c:number[],n?:readonly number[],t?:readonly (readonly number[])[]){this.p.push(...a,...b,...c);const q=n??[NaN,NaN,NaN];this.nn.push(...q,...q,...q);
+  if(t&&!this.tn)this.tn=new Array(this.p.length-9).fill(1);if(this.tn){if(t)for(const v of t)this.tn.push(v[0],v[1],v[2]);else this.tn.push(1,1,1,1,1,1,1,1,1);}}
  /** a quad a b c d (any winding); `out` = a point the face must turn AWAY from (its normal points from `out` toward the quad) */
  quad(a:number[],b:number[],c:number[],d:number[],out?:number[]){
   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
@@ -269,7 +271,7 @@ function build(t:ShuttleTools):ShuttleStats{
  const link=ON?null:buildRoadLink({soup,g,put,prop,collide,surfaceAreas:t.surfaceAreas,C:{asphalt:C.asphalt,white:C.white,pave:RL_PAVE/* the town's pavement (world.ts roadSurface) as a FrontSide paint (round5-tune) */,skirt:'#a8a091'},roadY:ROAD_Y,mark:MARK});
  // ---- the soups -> meshes (painted, keyed to the line's cell column) ----
  soups.forEach((sp,k)=>{const [paint,cell,ns]=k.split('|');const cz=(+cell.split(':')[1]+.5)*50,cx=-103,geo=sp.geometry(cx,cz);if(!geo)return;
-  const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;if(!ON&&(paint===C.asphalt||paint===RL_PAVE))m.userData.vertexTint=rlGroundTint(geo,paint===C.asphalt,cx,cz);if(ns){m.castShadow=false;m.userData.paintNoShadow=true;/* the cell's no-shadow PAINT batch (world.ts paintNoShadow) */}});
+  const m=put(geo,paint,cx,0,cz);m.userData.shuttle=true;if(!ON&&(paint===C.asphalt||paint===RL_PAVE))m.userData.vertexTint=rlGroundTint(geo,paint===C.asphalt,cx,cz);if(sp.tn){const own=new Float32Array(sp.tn),was=m.userData.vertexTint as Float32Array|undefined;if(was)for(let i=0;i<own.length;i++)own[i]*=was[i];m.userData.vertexTint=own;}/* Z2: tinted soups (the halt path's sand edges) */if(ns){m.castShadow=false;m.userData.paintNoShadow=true;/* the cell's no-shadow PAINT batch (world.ts paintNoShadow) */}});
  for(let i=n0;i<town.children.length;i++){const top=town.children[i];top.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;/* put()'s own shadow flag, as the Island Line's pieces: they join the park cells' existing batches (+0 draws; a no-shadow piece made a batch of its own in 5 cells: Node A/B +6) */m.userData.batchCell=shuttleCell(top.position.z);if(!ON){const mm=m.material as T.MeshStandardMaterial,to=LENS_CELL[m.userData.batchCell as string];if(to&&mm&&mm.color&&'#'+mm.color.getHexString()===LAMP_LENS)m.userData.batchCell=to;}st.meshes++;
   /* round5: the south link's lamps (RL_NS: east of the road's corner in cell -3:1): the painted lamp body casts no shadow, as the link's
      pieces, so it joins the cell's no-shadow paint batch (the shadow batch stretched to x -38 = a GLOBAL chunk): 3 lamps, flat comic shadows only */

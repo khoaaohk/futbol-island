@@ -19,7 +19,7 @@ const world=[{kind:'enter',key:'caykonbini',distance:-1},{kind:'vending',key:'so
 
 // ---- Town wiring (source checks: the frame loop is not runnable in Node) ----
 {const T=read('components/Town.tsx');
- assert(/const canEnter=active&&!fieldMenu\.current&&!lessonRef\.current&&!trainRide\.active;/.test(T),'canEnter (every world prompt, hover outline, pointer cursor, near-door Enter) is off while riding; per frame, so back the frame you get off');
+ assert(/const canEnter=active&&!fieldMenu\.current&&!lessonRef\.current&&!trainRide\.active(?:&&![\w.]+)*;/.test(T),'canEnter (every world prompt, hover outline, pointer cursor, near-door Enter) is off while riding; per frame, so back the frame you get off');
  const uses=(T.match(/\bcanEnter\b/g)||[]).length;assert(uses>=35,`the hover / outline / prompt paths still read canEnter (${uses})`);
  assert(/const buildingHover=!!hoverPoint&&canEnter&&/.test(T)&&/const overMuseum=!!\(hoverPoint&&canEnter&&/.test(T),'building outlines read canEnter');
  assert(/vending\.update\(\{[^;]*hoverRay:hoverPoint&&canEnter\?/.test(T),'the station drink machine ("Go") reads canEnter');

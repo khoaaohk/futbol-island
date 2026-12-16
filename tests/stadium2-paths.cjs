@@ -129,4 +129,7 @@ function trees(w,T,E,xMin,xMax){const A=(w.world.assets||[]).filter(a=>/(^|-)tre
    if(!LINE_PUSHED[key])why.push(key+' moved (not a listed line-clearance palm)');else if(!h||Math.abs(h.d-5.65)>.01||!tw||!ho||Math.abs(ho.d-5.65)>.01)why.push(key+' not a line-clearance push (on d '+(h&&h.d.toFixed(3))+', twin '+(tw?pos(tw):'none')+')');
    else if(!(t.gap<=.02&&t.gap>=-.45))why.push(key+' does not meet the ground ('+t.gap.toFixed(3)+')');else console.log('     allowed: '+key+' ('+LINE_PUSHED[key]+'), gap '+t.gap.toFixed(3));}
   assert.deepEqual(why,[]);assert.deepEqual([...diff],[])/* (diff is built in the island realm: compare its items, not its prototype) */;});
+ await ok('Z2: the sand feathering reaches the built meshes: a per-vertex tint (bakePiece vertexTint, one triple a vertex, some < 1) on the W4 beach legs and the Sands halt path / forecourt',()=>{
+  const at=(x,z,r)=>on.meshes.filter(m=>{const t=m.userData&&m.userData.vertexTint;if(!t)return false;const P=m.geometry.attributes.position;if(t.length!==P.count*3)return false;const v=new T.Vector3();for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);if(Math.hypot(v.x-x,v.z-z)<r)return [...t].some(q=>Math.abs(q-1)>.02);}return false;});
+  for(const [n,x,z] of [['west-beach sea leg',-409,-95],['park-west-trail sea leg',-407,8.5],['Sands halt path',-92.4,-197],['Sands forecourt',-103.5,-192.5]])assert.ok(at(x,z,2.5).length>0,n+': no tinted mesh there');});
  console.log(failed?`${failed} FAILED`:'all ok');process.exit(failed?1:0);})();
