@@ -185,7 +185,7 @@ function createRuntime(){
   const P=pl.root.position;groundFrom=P.y+1;floorY=F.rooftop?.surface(P.x,P.z,groundFrom)??P.y;
   if(inStadium(P.x,P.z))d.claim('stadium');else d.release('stadium');
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
-  fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;
+  fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;fr.alt=P.y-floorY;
   fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);/* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
