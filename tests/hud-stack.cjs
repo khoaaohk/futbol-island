@@ -129,7 +129,7 @@ const pick=(a,c,ctx=walk,now=0)=>a.choose(c,ctx,now)?.kind??null;
  // (docs/ui/HUD_STACK.md "Narrow windows"): the widest fine-pointer window where the centred bar (5-digit coins, "0 Empty",
  // party badge) came closer than the pair gap to Play with friends was 635 px; 660 adds a 25 px margin and keeps the 768 tablet centred.
  const NARROW='@media(max-width:660px),(max-height:480px) and (orientation:landscape),(max-device-width:480px) and (max-aspect-ratio:1/1){';
- assert.equal(jcss.split(NARROW).length-1,3,'one narrow-HUD predicate for the stretched bar, the fishing + party start and the short coin number');
+ assert.equal(jcss.split(NARROW).length-1,4,'one narrow-HUD predicate for the stretched bar, the fishing + party start, the short coin number and the camera-views row (CAM-P0, lag_camviews)');
  assert.doesNotMatch(jcss,/@media\(max-width:480px\),\(max-height:480px\) and \(orientation:landscape\)/,'no leftover phone-only (480 px) stretched-bar predicate');
  assert.match(jcss,/@media\(max-width:660px\),\(max-height:480px\) and \(orientation:landscape\),\(max-device-width:480px\) and \(max-aspect-ratio:1\/1\)\{\.wallet\[data-job-wallet\]\{--hud-bar-left:calc\(var\(--island-hud-edge,18px\) [^}]*left:var\(--hud-bar-left\);right:calc\(var\(--island-hud-edge,18px\) \+ env\(safe-area-inset-right,0px\) \+ var\(--btn-icon,44px\) \+ var\(--island-hud-pair-gap,8px\)\);transform:none;max-width:none;width:fit-content;margin-inline:auto;[^}]*\}/,'narrow windows: the bar sits between the left group and one pair-gap left of Settings, as wide as its content and centred (owner, Nov 29 2026)');
  assert.match(g,/:root\{[^}]*--island-hud-edge:24px\}/,'the row edge inset is one variable (24 px desktop)');
