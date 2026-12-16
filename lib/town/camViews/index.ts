@@ -11,6 +11,13 @@ import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,NEAR_HIDE,type ViewId,ty
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
 /** lib/town/stadium2Land.ts S2_STADIUM; lib/town/venues.ts STADIUM_VENUE (westParkLayout STADIUM x / z / pitchW / pitchL). */
 export const S2={x:-287.5,z:-53.5,bowlW:165,bowlL:205},OLD_STADIUM={x:-205,z:-30,width:63,length:100};
+/** CAM-P0c: boxes the wall grid lacks (CAM-SPIKE §B1: the camera went inside the Summit station house and the lighthouse): the station
+ *  houses' roofs + walls (lib/town/trainCamClear.ts HOUSES, as axis boxes round the hip roof; `s2` = gone or moved with the new stadium's
+ *  rail-stops) and the lighthouse tower to its cap (lib/town/lighthouseGallery.ts LIGHTHOUSE, eastPier.ts JETTY_BEACON). Pinned by
+ *  tests/camviews-core.cjs. */
+export const CAM_BOXES:readonly (Box&{s2?:boolean})[]=[{x:14.61,z:-198.54,w:11.71,d:7.29,floor:-.45,top:5.49,s2:true},{x:-297.53,z:-30.51,w:7.19,d:11.66,floor:-.45,top:5.49,s2:true},
+ {x:160.5,z:217.03,w:11.63,d:6.36,floor:-.45,top:5.49},{x:503.74,z:192.26,w:13.53,d:12.69,floor:.45,top:6.39},{x:588.66,z:-81.77,w:12.31,d:8.32,floor:-.45,top:5.49},
+ {x:343,z:68,w:7,d:7,floor:-1,top:17.8}];
 /** lib/town/water/waterDepth.ts WATER_LEVEL; lib/graphics/pxClass.ts XS_CLASS_SIZES (@3x). */
 export const WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
 const xsClass=()=>{try{if(!/iPhone|iPod/.test(navigator.userAgent)||Math.round(devicePixelRatio)!==3)return false;const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);return XS_SIZES.some(([x,y])=>x===a&&y===b);}catch{return false;}};
@@ -61,14 +68,19 @@ function css(){if(document.getElementById('fi-cv-css'))return;const st=document.
 export const CAM_VIEW_KEY='fi2-camview-v1';
 type V3={x:number;y:number;z:number};
 type Fi2={rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
- liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;y:number}};
+ liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number}};
+ emoteTest?:{moveFx?:{s:unknown}};heat?:{npcs?:{entries:{label?:unknown;rig:{root:{position:V3;visible:boolean}}}[]}};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
 type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
-type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2};
+type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
 const g=globalThis as G;
-/** Places that keep their own camera (owner Dec 16): the stadium bowls (new + old), by footprint (+ the gate tunnels). */
+/** Places that keep their own camera (owner Dec 16): the stadium that is actually in the world. CAM-P0c: the new stadium (its land
+ *  chunk is up) = the bowl's footprint + its own inside zones (hub view 'inside': the gate tunnels, the concourse) only: the plaza, the
+ *  globe pool, the east square and the road are open island (all four views). The old stadium only without it. */
+const s2Land=()=>g.__fiStadium2Land?.S2RT;
 function inStadium(x:number,z:number){
- if(Math.abs(x-S2.x)<S2.bowlW/2+6&&Math.abs(z-S2.z)<S2.bowlL/2+6)return true;
+ const rt=s2Land();
+ if(rt)return Math.abs(x-S2.x)<S2.bowlW/2&&Math.abs(z-S2.z)<S2.bowlL/2||rt.hub?.view()==='inside';
  return Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+28&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+28;
 }
 /** DOM flags set by the modes that own the camera (globals.css uses the same ones). */
@@ -83,19 +95,47 @@ const safeSet=(v:ViewId)=>{try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* pr
 let groundFrom=0;
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
- return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}`;if(k===key)return ctx;key=k;
+ return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${!!s2Land()}`;if(k===key)return ctx;key=k;
   const crowns:Box[]=[];for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01)crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:2.3,top:7});
   for(const c of w.canopies??[])crowns.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
-  ctx={walls:boxGrid(w.walls??[]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50};
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land()))]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50};
   return ctx;};
 }
 const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
+/** CAM-P0c Eye level: hand over to Behind you while dribbling (the ball at the feet and walking faster than this, m/s) */
+const DRIBBLE={near:1.4,speed:1.2};
 const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>';
 
+/* CAM-P0c: name tags, talk cards and prompts (sprites drawn over the world: depthTest off) were sized for the top-down view: in Close
+   / Behind you / Eye level the "Mr. Okafor" card filled a corner and was cut by the screen edge. While a view other than Original is
+   drawn, every such sprite is (a) capped on screen (TAG px wide, the name stays ~12 px), (b) kept inside the safe area: never under the
+   HUD rows (measured), the screen sides or the bottom controls. Done in the sprite's onBeforeRender (after the scene's matrices, before
+   the draw; re-derived from its parent each call: idempotent), so no system's own tag code changes and Original draws exactly as today. */
+const TAG={w:156,wPhone:128,side:10,bottom:96,bottomPhone:200,bottomLand:120};
+type M4={elements:number[]};
+type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:{matrixWorld:M4}|null;material:{depthTest?:boolean}};
+type LensCam=Cam&{matrixWorld:M4;matrixWorldInverse:M4};
+type Obj3={visible:boolean;position:V3;parent:Obj3|null;getObjectByName(n:string):Obj3|undefined;clone():Obj3;add(o:Obj3):unknown;scale:{setScalar(v:number):unknown};rotation:{x:number}};
+const tagState={on:false,cam:null as unknown,top:70,bottom:96,phone:false};
+function tagHook(this:Spr,_r:unknown,_s:unknown,camera:unknown){
+ if(!tagState.on||camera!==tagState.cam||this.material.depthTest!==false||!this.parent)return;
+ const cam=camera as LensCam;this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);
+ const e=this.matrixWorld.elements,iv=cam.matrixWorldInverse.elements,x=e[12],y=e[13],z=e[14];
+ const vx=iv[0]*x+iv[4]*y+iv[8]*z+iv[12],vy=iv[1]*x+iv[5]*y+iv[9]*z+iv[13],vz=iv[2]*x+iv[6]*y+iv[10]*z+iv[14],dep=-vz;if(dep<.05)return;
+ const H=2*dep*Math.tan(cam.fov*Math.PI/360),W=H*cam.aspect,ppm=innerHeight/H,sx=Math.hypot(e[0],e[1],e[2]),sy=Math.hypot(e[4],e[5],e[6]);
+ const k=Math.min(1,(tagState.phone?TAG.wPhone:TAG.w)/Math.max(1e-6,sx*ppm)),hw=sx*k/2,hh=sy*k/2;
+ if(Math.abs(vx)>W/2+hw||vy>H/2+hh*2||vy<-H/2-hh)return;/* its townsperson is off screen: the tag is not pulled in */
+ const mx=TAG.side/ppm,lo=-H/2+hh+tagState.bottom/ppm,hi=H/2-hh-tagState.top/ppm,lx=-W/2+hw+mx,rx=W/2-hw-mx;
+ const nx=lx>rx?0:Math.min(Math.max(vx,lx),rx),ny=lo>hi?(lo+hi)/2:Math.min(Math.max(vy,lo),hi);
+ for(let i=0;i<3;i++){e[i]*=k;e[4+i]*=k;}
+ if(nx!==vx||ny!==vy){const m=cam.matrixWorld.elements;for(let i=0;i<3;i++)e[12+i]=m[i]*nx+m[4+i]*ny+m[8+i]*vz+m[12+i];}
+}
+let tagProto:{onBeforeRender:unknown}|null=null;
+
 function createRuntime(){
- const d=createDirector(armCtx());
- const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();
+ const d=createDirector(armCtx(),{swing:/[?&]camswing=1(&|$)/.test(location.search)});
+ const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
  const lowFar=xsClass()?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop;
  const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0;
  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
@@ -105,16 +145,18 @@ function createRuntime(){
   stick.x=m>T?dx/m:dx/T;stick.y=m>T?dy/m:dy/T;stick.id=e.pointerId;return true;};
  addEventListener('pointerdown',e=>{pad(e);},true);addEventListener('pointermove',e=>{if(e.pointerId===stick.id)pad(e);},true);
  const up=(e:PointerEvent)=>{if(e.pointerId===stick.id){stick.x=stick.y=0;stick.id=-1;}};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
- // turn the view round the walker (owner: "be able to rotate angles from that same perspective"): a drag on the game view itself (the
- // canvas: never the stick, a button or a prompt), mouse (any button) or one finger, after 8 px (a tap stays a tap); double-click /
- // double-tap on the view = back to the view's own angle. Q / E are taken (E = talk), the arrows move: no rotate keys.
- let down=-1,downX=0,downY=0,lastTap=0;
+ // turn the view (owner: "be able to rotate angles from that same perspective"): a drag on the game view itself (the canvas: never the
+ // stick, a button or a prompt), mouse (any button) or one finger, after 8 px (shorter = a tap, which the game still gets: a townsperson,
+ // a prompt); CAM-P0c: the same arc per share of the screen on a phone and a desktop (a full-width drag = 180 deg), no inertia (kids: no
+ // spin); a drag's release never reaches the game as a tap. Double-click / double-tap on the view = back to the view's own angle.
+ let down=-1,downX=0,downY=0,lastTap=0,dragged=0;
  const onView=(e:Event)=>(e.target as Element|null)?.tagName==='CANVAS';
  addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||!e.isPrimary)return;down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
- addEventListener('pointermove',e=>{if(e.pointerId!==down)return;if(drag!==down&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){drag=down;dragX=e.clientX;}if(drag===down){d.orbitBy(e.clientX-dragX,true);dragX=e.clientX;}},true);
- addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
+ addEventListener('pointermove',e=>{if(e.pointerId!==down)return;if(drag!==down&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){drag=down;dragX=e.clientX;}if(drag===down){d.orbitBy((e.clientX-dragX)*Math.PI/Math.max(320,innerWidth),true);dragX=e.clientX;}},true);
+ addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
+ addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- let eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}|null=null,flags=0,reduced=false,cx:CX|null=null;
+ let eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,lift:0};
  function dom(F:Fi2){
   for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}
@@ -123,11 +165,20 @@ function createRuntime(){
   // the train: Friends sits left of "Get off" (IslandSettings.module.css reads its width)
   const ex=document.querySelector<HTMLElement>('[data-train-exit]');if(ex)document.documentElement.style.setProperty('--train-exit-w',ex.offsetWidth+'px');
   mountButton();
+  // tags: the safe area under the HUD rows (the top buttons, the coins bar, the talk pill) and above the bottom controls
+  let top=60;for(const el of document.querySelectorAll('nav[data-hud-triggers],[data-job-wallet],.hud-stack'))top=Math.max(top,el.getBoundingClientRect().bottom);
+  tagState.top=Math.min(innerHeight*.3,top+8);tagState.bottom=phone?(innerWidth>innerHeight?TAG.bottomLand:TAG.bottomPhone):TAG.bottom;
+  if(!tagProto){const lb=(F.heat?.npcs?.entries?.[0]?.label) as {onBeforeRender:unknown}|undefined;const pr=lb&&Object.getPrototypeOf(lb) as {onBeforeRender:unknown};if(pr){tagProto=pr;pr.onBeforeRender=tagHook;}}
+  // the mini-map's view cone (north-up map; the cone turns with the view)
+  if(!cone||!cone.isConnected){const mb=document.querySelector<HTMLElement>('[aria-label="View map"]');if(mb){cone=document.createElement('span');cone.dataset.camCone='';cone.setAttribute('aria-hidden','true');
+   cone.style.cssText='position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2;display:none';
+   cone.innerHTML='<svg width="34" height="34" viewBox="-17 -17 34 34" style="position:absolute;left:-17px;top:-17px;overflow:visible"><path d="M0 0 L-9 -15 A17.5 17.5 0 0 1 9 -15 Z" fill="#244d40" fill-opacity=".38" stroke="#fff2cd" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+   if(getComputedStyle(mb).position==='static')mb.style.position='relative';mb.appendChild(cone);coneA=NaN;}}
  }
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
-  if(p===0){if(hid&&!hid.visible)hid.visible=true;hid=null;d.pre(cam);return;}
-  if(p===3){d.end(cam);return;}
+  if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);return;}
+  if(p===3){d.end(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;return;}
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
@@ -136,15 +187,27 @@ function createRuntime(){
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;
   fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(P.y<WATER_Y+.05?2:0)|flags|(p===2?64:0);
-  // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups) hands over to Behind
-  // you, and back to Eye level 1.5 s after it ends (not remembered: the chosen view stays Eye level)
-  const play=!!bs&&PLAY.has(bs.mode);if(play)eyeT=1.5;else if(eyeT>0)eyeT-=dt;
+  // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
+  // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
+  const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99,sp=Math.hypot(fr.vx,fr.vz);
+  const play=!!bs&&(PLAY.has(bs.mode)||bs.mode==='attached'&&bd<DRIBBLE.near&&sp>DRIBBLE.speed)||!!F.emoteTest?.moveFx?.s;if(play)eyeT=1.5;else if(eyeT>0)eyeT-=dt;
   if(d.view==='eye'&&play&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   d.post(cam,fr);
-  // the stick (STICK, core.ts): keys or the thumb stick; the camera's axes are re-taken only when the input changes (Classic = .857 / .515)
+  // the stick (core.ts STICK): keys or the thumb stick, read against the view on screen (Original = .857 / .515)
   if(cx){const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
-  // the arm pulled right in: hide the walker for the frame (never the inside of the body); restored at the next frame's start
-  if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid=pl.root;}
+  const eye=d.writing&&d.target==='eye';
+  // Eye level: only the head is hidden (the body and its shadow stay: you see your own shadow); other views: the arm pulled right in
+  // hides the walker for the frame (never the inside of the body). Restored at the next frame's start.
+  if(eye){if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
+  else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
+  // townsfolk walking through the lens (CAM-SPIKE §B2): hidden while within 1.4 m of it
+  if(d.writing&&d.target!=='classic'){const c=cam.position,es=F.heat?.npcs?.entries;if(es)for(const n of es){const r=n.rig.root;if(!r.visible)continue;const q=r.position;if(Math.abs(q.x-c.x)<1.6&&Math.abs(q.z-c.z)<1.6&&Math.hypot(q.x-c.x,q.y+1-c.y,q.z-c.z)<1.4){r.visible=false;hid.push(r);}}}
+  // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),
+  // a second copy at the ball on the ground while the ball is loose or at the feet within 25 m
+  if(eye&&bs&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
+   if(ring){const gy=F.rooftop?.surface(bs.x,bs.z,P.y+1)??P.y;ring.position.x=bs.x;ring.position.y=gy+.04;ring.position.z=bs.z;ring.visible=true;}}
+  else if(ring&&ring.visible)ring.visible=false;
+  if(cone){const on=d.writing;if(!on){if(cone.style.display!=='none')cone.style.display='none';}else{if(cone.style.display==='none')cone.style.display='';const a=Math.atan2(Math.sin(d.yaw),-Math.cos(d.yaw));if(!(Math.abs(a-coneA)<.02)){coneA=a;cone.style.transform=`rotate(${a.toFixed(3)}rad)`;}}}
  }
  return {d,frame,setCx(c:CX){cx=c;}};
 }
@@ -173,7 +236,7 @@ export function picker(){
  const m=document.createElement('div');m.className=styles.menu;m.setAttribute('role','menu');m.setAttribute('aria-label','Camera view');m.dataset.camMenu='';
  for(const v of VIEWS){const it=document.createElement('button');it.type='button';it.className=styles.item;it.setAttribute('role','menuitemradio');it.setAttribute('aria-checked',String(v===d.view));it.dataset.camPick=v;
   it.textContent=VIEW_LABEL[v];it.addEventListener('click',()=>{closeMenu(true);choose(v);});m.appendChild(it);}
- if(d.orbit!==0){const it=document.createElement('button');it.type='button';it.className=styles.item;it.setAttribute('role','menuitem');it.dataset.camReset='';it.textContent='Reset angle';it.addEventListener('click',()=>{closeMenu(true);d.resetOrbit();});m.appendChild(it);}
+ if(d.turned){const it=document.createElement('button');it.type='button';it.className=styles.item;it.setAttribute('role','menuitem');it.dataset.camReset='';it.textContent='Reset angle';it.addEventListener('click',()=>{closeMenu(true);d.resetOrbit();});m.appendChild(it);}
  const r=b.getBoundingClientRect();m.style.top=`${Math.round(r.bottom+10)}px`;m.style.left=`${Math.round(r.left)}px`;
  document.body.appendChild(m);ui.menu=m;b.setAttribute('aria-expanded','true');
  document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',menuKey,true);
@@ -192,7 +255,12 @@ export function attach(btn:HTMLButtonElement){
  let hold:ReturnType<typeof setTimeout>|undefined,longed=false;
  btn.addEventListener('pointerdown',e=>{if(e.button!==0)return;longed=false;clearTimeout(hold);hold=setTimeout(()=>{longed=true;picker();},480);});
  const cancel=()=>clearTimeout(hold);btn.addEventListener('pointerup',cancel);btn.addEventListener('pointerleave',cancel);btn.addEventListener('pointercancel',cancel);
- btn.addEventListener('click',e=>{if(longed){longed=false;e.preventDefault();return;}if(ui.menu){closeMenu();return;}cycle();});
+ /* CAM-P0c: a double-tap on the button = "Reset angle" (as in the list). Only while the view is turned does a single tap wait 280 ms for
+    a second one; otherwise it cycles at once. */
+ let pend:ReturnType<typeof setTimeout>|undefined;
+ btn.addEventListener('click',e=>{if(longed){longed=false;e.preventDefault();return;}if(ui.menu){closeMenu();return;}const d=rt().d;
+  if(pend){clearTimeout(pend);pend=undefined;d.resetOrbit();chip('Angle reset');return;}
+  if(d.turned&&!d.forced){pend=setTimeout(()=>{pend=undefined;cycle();},280);return;}cycle();});
  btn.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(hold);picker();});
  sync();return api;
 }

@@ -12,15 +12,15 @@
 // Run: node tests/camviews-core.cjs
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');const base=path.resolve(__dirname,'..');
 const ts=require('typescript'),T=require('three');const cache=new Map();
-function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
- const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+function load(file,patch){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
+ const out=ts.transpileModule(patch?patch(fs.readFileSync(file,'utf8')):fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,require:id=>id==='three'?T:id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
 const C=load(path.join(base,'lib/town/camViews/core.ts'));
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
 /** A Town-like rig: follow ease (rate 4) toward player + (18,23,30), then the hook. */
-function rig(ctx,aspect=390/844){
- const cam=new T.PerspectiveCamera(40,aspect,1,500),d=C.createDirector(()=>ctx);let first=true;const tgt=new T.Vector3();
+function rig(ctx,aspect=390/844,opt){
+ const cam=new T.PerspectiveCamera(40,aspect,1,500),d=C.createDirector(()=>ctx,opt);let first=true;const tgt=new T.Vector3();
  return {cam,d,frame(dt,p,o={}){if(this.undo){this.undo(cam);this.undo=null;}/* the overrides' restore() (Town.tsx, before pre) */
   d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
   cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
@@ -44,7 +44,7 @@ ok('2 Classic identity: 200 random poses, no write (pose + lens bit-equal to a c
   a.frame(dt,p);tg.set(p.x+18,p.y+23,p.z+30);if(first){b.cam.position.copy(tg);first=false;}else b.cam.position.lerp(tg,1-Math.exp(-dt*4));b.cam.lookAt(b.cam.position.x-16,b.cam.position.y-23,b.cam.position.z-33);
   assert.deepEqual(a.cam.position.toArray(),b.cam.position.toArray());assert.deepEqual(a.cam.quaternion.toArray(),b.cam.quaternion.toArray());assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);assert.equal(a.d.writing,false);}});
 ok('2 Classic identity: stick axes = AX0; mapping equals Town\'s literal constants for 200 sticks',()=>{const d=C.createDirector();
- for(let i=0;i<200;i++){const sx=rnd()*2-1,sy=rnd()*2-1,A=d.axes(sx,sy);assert.equal(A,C.AX0);
+ for(let i=0;i<200;i++){const sx=rnd()*2-1,sy=rnd()*2-1,A=d.stickInput(sx,sy);assert.equal(A,C.AX0);
   assert.equal(sx*A.c+sy*A.s,sx*.857+sy*.515);assert.equal(-sx*A.s+sy*A.c,-sx*.515+sy*.857);}
  // the Town sites read the same names
  const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(/const CX:\{c:number;s:number;f:\(c:T\.PerspectiveCamera,p:number\)=>void\}=\{c:\.857,s:\.515,f:\(\)=>\{\}\};/.test(src));assert.equal((src.match(/\*\.857|\*\.515/g)||[]).length,0,'no hard-coded heading left');
@@ -67,8 +67,8 @@ ok('3 claims: an unknown writer (detected) owns the camera; Town\'s follow pose 
  const zoom=cam=>{cam.position.y-=2;return c=>{c.position.y+=2;};};let t=0;for(let i=0;i<180;i++){const p={x:i*.05,y:0,z:0,face:1.57,vx:3,vz:0};const o=i>60&&i<120?{override:zoom}:{};a.frame(1/60,p,o);b.frame(1/60,p,o);if(i===61)assert.equal(a.d.owners().includes('override'),true);}
  // with the hook pre() Town's own follow pose matches a camera that never had a view (b's director stays Classic)
  a.d.pre(a.cam);b.d.pre(b.cam);assert.ok(a.cam.position.distanceTo(b.cam.position)<1e-9);});
-ok('3 hold rule: a held stick keeps its meaning while the view turns; let go = the camera\'s axes',()=>{const a=rig(undefined);a.d.setView('behind');walk(a,1.2,{x:0,z:-3},()=>({}));
- const A1=a.d.axes(1,0);walk(a,1.5,{x:3,z:0},()=>({}));assert.equal(a.d.axes(1,0),A1,'held');const A2=a.d.axes(0,0);assert.notEqual(A2.c,C.AX0.c);a.d.setView('classic');walk(a,1.5,{x:0,z:0},()=>({}));assert.equal(a.d.axes(0,0),C.AX0);});
+ok('3 hold rule (CAM-P0c: the &camswing=1 alternative only): a held stick keeps its meaning while the view swings; let go = the camera\'s axes',()=>{const a=rig(undefined,390/844,{swing:true});a.d.setView('behind');walk(a,1.2,{x:0,z:-3},()=>({}));
+ const A1={...a.d.stickInput(1,0)};walk(a,1.5,{x:3,z:0},()=>({}));assert.deepEqual({...a.d.stickInput(1,0)},A1,'held');const A2=a.d.stickInput(0,0);assert.notEqual(A2.c,C.AX0.c);a.d.setView('classic');walk(a,1.5,{x:0,z:0},()=>({}));assert.equal(a.d.stickInput(0,0),C.AX0);});
 
 for(const TURN_S of [.6,.4])ok('4 fixed clock (reverse over '+TURN_S+' s'+(TURN_S<.5?', report only':'')+'): uneven phone frames within 1 cm of the even path (Behind + Side, walk with a reverse)',()=>{for(const view of ['behind','side']){
  const vel=t=>{const k=Math.min(1,Math.max(0,(t-2.5)/TURN_S)),a=Math.atan2(2,-3)+k*Math.PI;return {x:Math.sin(a)*3.6,z:Math.cos(a)*3.6};};/* a reverse turned over TURN_S (the walker's own turn) */
@@ -97,7 +97,7 @@ ok('6 copies pinned (CAM-P0b: the lazy chunk imports nothing the first-load chun
  assert.ok(!/^import(?!.*from '\.\/core')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
 // ---- controls (owner Dec 16: "when moving up key and moving forward, it turns to the side") ----
 function walker(view,h0,orbitPx=0){const a=rig(undefined,1.78);const W={x:0,z:0,vx:0,vz:0,face:h0};let t=0;const dt=1/60;
- a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx)a.d.orbitBy(orbitPx,false);
+ a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx){a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.orbitBy(orbitPx,false);}
  const step=(sx,sy)=>{const A=a.d.stickInput(sx,sy),m=Math.hypot(sx,sy);let ix=0,iz=0;if(m>.2){ix=(sx*A.c+sy*A.s)/m;iz=(-sx*A.s+sy*A.c)/m;}
   W.ix=ix;W.iz=iz;const k=1-Math.exp(-dt*10);W.vx+=(ix*3.6-W.vx)*k;W.vz+=(iz*3.6-W.vz)*k;W.x+=W.vx*dt;W.z+=W.vz*dt;if(Math.hypot(W.vx,W.vz)>.3)W.face=Math.atan2(W.vx,W.vz);t+=dt;
   const cam=a.frame(dt,{x:W.x,y:0,z:W.z,face:W.face,vx:W.vx,vz:W.vz});return cam;};
@@ -109,8 +109,9 @@ ok('7 straight line: W held 10 s walks straight away from the camera (lateral dr
   const [ax,az]=P[30],[bx,bz]=P[599],L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L;let dr=0;for(const [x,z] of P.slice(30)){const e=Math.abs((x-ax)*uz-(z-az)*ux);if(e>dr)dr=e;}
   if(dr>worst){worst=dr;wl=view+' h0 '+k*45;}assert.ok(dr<.5,view+' h0 '+k*45+' drift '+dr.toFixed(3));}
  console.log('     worst lateral drift '+(worst*100).toFixed(1)+' cm ('+wl+')');
- for(const view of ['classic','close']){const turns=Math.PI/2/C.ORBIT.perPx,w=walker(view,0,-turns);for(let i=0;i<60;i++)w.step(0,0);for(let i=0;i<300;i++)w.step(0,-1);
-  const got=Math.atan2(w.W.vx,w.W.vz),want=Math.atan2(-C.AX0.s,-C.AX0.c)+Math.PI/2;const e=Math.abs(deg(C.angWrap(got-want)));console.log('     '+view+' turned 90: Up off today\'s Up (turned) by '+e.toFixed(2)+' deg');assert.ok(e<1);}});
+ for(const view of ['classic','close']){const w=walker(view,0,-Math.PI/2);for(let i=0;i<60;i++)w.step(0,0);let cam;for(let i=0;i<300;i++)cam=w.step(0,-1);
+  /* Original: today's Up turned with the view; Close (CAM-P0c): exactly straight up the screen = the camera's horizontal forward */
+  const f=new T.Vector3();cam.getWorldDirection(f);const got=Math.atan2(w.W.vx,w.W.vz),want=view==='classic'?Math.atan2(-C.AX0.s,-C.AX0.c)+Math.PI/2:Math.atan2(f.x,f.z);const e=Math.abs(deg(C.angWrap(got-want)));console.log('     '+view+' turned 90: Up off today\'s Up (turned) by '+e.toFixed(2)+' deg');assert.ok(e<1);}});
 ok('8 control feel (report; settled p95 <= 10 deg asserted): 20 s wobble + circle + reverse + diagonal: the pushed direction (read against the camera on screen NOW) vs the walker\'s motion',()=>{
  for(const view of ['behind','eye','close']){const w=walker(view,0);for(let i=0;i<60;i++)w.step(0,0);const errs=[],settled=[];let flips=0,lastRate=0,prevYaw=null,prevStick=null,yawAtSet=0;
   for(let i=0;i<1200;i++){const t=i/60;let ang;if(t<5)ang=.44*Math.sin(2*Math.PI*t/1.5);else if(t<11)ang=2*Math.PI*(t-5)/6;else if(t<13)ang=0;else if(t<15)ang=Math.PI;else ang=Math.PI/4;
@@ -124,4 +125,18 @@ ok('8 control feel (report; settled p95 <= 10 deg asserted): 20 s wobble + circl
   const q=(a,p)=>a.length?a.slice().sort((x,y)=>x-y)[Math.floor(a.length*p)]:0;
   console.log(`     ${view}: error p50 ${q(errs,.5).toFixed(1)} / p95 ${q(errs,.95).toFixed(1)} deg (all moving frames); before the swing (camera turned < 10 deg since the input changed): p95 ${q(settled,.95).toFixed(1)} deg (${settled.length} frames); re-takes ${w.a.d.resamples}; camera turn flip-flops while the stick is still ${flips}`);
   if(view!=='close')assert.ok(q(settled,.95)<=10,view+' p95 before the swing');}});
+ok('9 CAM-P0c Close: a building between the lens and the walker raises the camera round the walker (no pull-in through crowns) after 0.3 s, and it comes back down once clear',()=>{
+ const box={x:6,z:10,w:8,d:6,top:14};const ctx={walls:C.boxGrid([box])};const a=rig(ctx,1440/900);a.d.setView('close',true);walk(a,.05,{x:0,z:0},()=>({}));
+ const P=new T.Vector3(0,C.ARM.pivot,0),seg=()=>C.segEntry(P.x,P.y,P.z,a.cam.position.x,a.cam.position.y,a.cam.position.z,box,0,-50,box.top)<1;
+ const r0=a.d.raise;walk(a,.1,{x:0,z:0},()=>({}));assert.equal(a.d.raise,0,'not before the hold');walk(a,1.6,{x:0,z:0},()=>({}));
+ console.log('     raise '+a.d.raise.toFixed(2)+' (start '+r0+'), lens '+a.cam.position.toArray().map(v=>v.toFixed(1)).join(','));assert.ok(a.d.raise>0,'raised');assert.ok(!seg(),'the line to the walker is clear');
+ assert.ok(a.cam.position.distanceTo(P)>15,'not pulled in');ctx.walls=C.boxGrid([]);walk(a,3,{x:0,z:0},()=>({}));assert.equal(a.d.raise,0,'back down');});
+ok('10 CAM-P0c Behind you / Eye: a walker that starts facing 90 deg off the view walks W dead straight from the first step (intent steering, no velocity chase)',()=>{
+ for(const view of ['behind','eye']){const w=walker(view,0);for(let i=0;i<60;i++)w.step(0,0);w.W.face=Math.PI/2;const P=[];for(let i=0;i<240;i++){w.step(0,-1);P.push([w.W.x,w.W.z]);}
+  let dr=0;for(const [x] of P)dr=Math.max(dr,Math.abs(x));console.log('     '+view+' first 4 s: lateral '+(dr*100).toFixed(1)+' cm');assert.ok(dr<.15);}});
+ok('11 CAM-P0c copies pinned: the station houses (trainCamClear.ts HOUSES as axis boxes) + the lighthouse (JETTY_BEACON) in CAM_BOXES',()=>{
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),M=load(path.join(base,'lib/town/trainCamClear.ts'),s=>s.replace('return {x:c.x,z:c.z,tx','return {id:st.id,x:c.x,z:c.z,tx')+'\nexport const __H=HOUSES;');
+ const H=M.__H.map(h=>{const ex=Math.abs(h.tx)*(M.ROOF_EW+1)+Math.abs(h.nx)*h.ed,ez=Math.abs(h.tz)*(M.ROOF_EW+1)+Math.abs(h.nz)*h.ed;return [+(h.x+h.nx*h.hm).toFixed(2),+(h.z+h.nz*h.hm).toFixed(2),+(2*ex).toFixed(2),+(2*ez).toFixed(2)];});
+ assert.equal(JSON.stringify(I.CAM_BOXES.slice(0,5).map(b=>[b.x,b.z,b.w,b.d])),JSON.stringify(H));const B=load(path.join(base,'lib/town/eastPier.ts')).JETTY_BEACON;const L=I.CAM_BOXES[5];assert.equal(JSON.stringify([L.x,L.z,L.top]),JSON.stringify([B.x,B.z,B.height]));});
+
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
