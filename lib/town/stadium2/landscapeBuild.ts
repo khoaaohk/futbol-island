@@ -153,10 +153,14 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  const FC_CELL=s2LandZoneCell((S2_FORECOURT.minX+S2_FORECOURT.maxX)/2,(S2_FORECOURT.minZ+S2_FORECOURT.maxZ)/2);
  for(const f of plan.flats){if(f.zone==='forecourt-joint')continue;/* ROUND3-R3: the baked forecourt joints lay 12 mm UNDER the apron (the dress draws the visible grid): not laid (a shimmer source, and triangles) */const m=flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone.startsWith('shop-walk')&&m)m.userData.s2Cell=FC_CELL;if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
  walk(plan.walk,plan.walkSkip);yield;
+ /* Y5: the west paths' beach legs taper over this many metres to their end, laid in ~1 m steps */
+ const WEST_SAND_TAPER=4,westSandSteps=(q:readonly (readonly [number,number])[])=>{const out:[number,number][]=[[q[0][0],q[0][1]]];for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],m=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let k=1;k<=m;k++)out.push([a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]);}return out;};
  /* WEEK-W4: the two west crossing paths (landscape.ts S2_WEST_PATHS): the platform's ends -> the decks -> the sand, draped per vertex */
  {const W=S2_WEST_PATHS,lv=(x:number,z:number)=>{const h=groundLift(x,z);return WEST_PATH_Y+(h>0?h+.03:0);};
-  for(const p of s2WestPaths())for(const pts of [p.inland,p.beach]){const n=pts.length,pos:number[]=[],idx:number[]=[];let cx=0,cz=0;for(const q of pts){cx+=q[0];cz+=q[1];}cx/=n;cz/=n;const L0=buildLift(cx,cz);
-   pts.forEach(([x,z],i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,ox=-dz/l*W.w/2,oz=dx/l*W.w/2;
+  for(const p of s2WestPaths())for(const pts0 of [p.inland,p.beach]){const pts=pts0===p.beach?westSandSteps(pts0):pts0,n=pts.length,pos:number[]=[],idx:number[]=[];let cx=0,cz=0;for(const q of pts){cx+=q[0];cz+=q[1];}cx/=n;cz/=n;const L0=buildLift(cx,cz);
+   /* Y5 (owner shot 197: "the path needs to fade into the sand more"): the beach leg narrows to a worn point over its last WEST_SAND_TAPER m
+      (no square end on the sand; one colour, no new material) */const beach=pts0===p.beach,toEnd:number[]=[];{let acc=0;for(let i=n-1;i>=0;i--){if(i<n-1)acc+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);toEnd[i]=acc;}}
+   pts.forEach(([x,z],i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,tw=beach?1-.85*Math.max(0,1-toEnd[i]/WEST_SAND_TAPER)**1.5:1,ox=-dz/l*W.w/2*tw,oz=dx/l*W.w/2*tw;
     for(const sg of [1,-1]){const vx=x+ox*sg,vz=z+oz*sg;pos.push(vx-cx,lv(vx,vz)-L0,vz-cz);}if(i)idx.push((i-1)*2,i*2,(i-1)*2+1,(i-1)*2+1,i*2,i*2+1);});
    {const v=(k:number)=>new T.Vector3(pos[k*3],0,pos[k*3+2]);if(v(idx[1]).sub(v(idx[0])).cross(v(idx[2]).sub(v(idx[0]))).y<0)for(let t=0;t<idx.length;t+=3){const q=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=q;}}
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();put(g,W.c,cx,0,cz).castShadow=false;st.flats++;

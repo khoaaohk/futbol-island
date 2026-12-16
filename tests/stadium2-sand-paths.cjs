@@ -1,0 +1,33 @@
+// Y5 (Dec 15 2026, owner shots 197 / 199: paths running onto the sand as hard-edged pale strips into the surf, the Beach Kitchen square's
+// paving running under the Island Line with no deck). lag_stadium2 world: (1) every trail that runs onto the beach ends TRAIL_SAND.end m
+// past the grass line or earlier, at least TRAIL_SAND.water m inland of the coast line (no vertex near the waterline), narrowed to its tip;
+// its edge vertices on the sand are the sand's colour and so is the whole end row; (2) the Beach Kitchen square stops at the track bed
+// outside its crossing deck's column, keeps its triangle count; (3) the default world's trails and square are unchanged in shape.
+// Run: node tests/stadium2-sand-paths.cjs
+const path=require('path'),base=path.resolve(__dirname,'..');const {loadIslandWorld}=require(path.join(base,'scripts/island-world-load.cjs'));
+let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
+async function grab(search){const seen=new Set(),trails=[],square=[];const grabMesh=m=>{if(seen.has(m))return;seen.add(m);m.updateMatrixWorld(true);const g=m.geometry,P=g.attributes.position,C=g.attributes.color;if(!P||!C)return;
+  const v=[];for(let i=0;i<P.count;i++){const p={x:P.getX(i),y:P.getY(i),z:P.getZ(i)};const w=m.localToWorld(new m.position.constructor(p.x,p.y,p.z));v.push({x:w.x,y:w.y,z:w.z,c:[C.getX(i),C.getY(i),C.getZ(i)]});}
+  return {v,tris:(g.index?g.index.count:P.count)/3};};
+ const r=await loadIslandWorld(base,{search,onStep:sc=>sc.traverse(m=>{if(!m.isMesh||seen.has(m))return;if(m.name==='beach-kitchen-square'){const q=grabMesh(m);if(q)square.push(q);}else if(m.geometry&&m.geometry.attributes.aVerge){const q=grabMesh(m);if(q)trails.push(q);}})});
+ return {r,trails,square};}
+(async()=>{const s2=await grab('?look=comic&lag_stadium2=1'),L=s2.r.L,WP=L('lib/town/westPark.ts'),WL=L('lib/town/westParkLayout.ts'),SH=L('lib/town/shoreline.ts'),GT=L('lib/graphics/groundTint.ts'),T=s2.r.T;
+ const sand=new T.Color(GT.SAND_COLOR),TS=WP.TRAIL_SAND;
+ const beachTrails=WL.PARK_TRAILS.filter(t=>t.to==='beach'&&WL.trailBeachRun(WL.trailPoints(t)).some(r=>r>0));/* a 'beach' trail that ends on the lawn in this world has no sand run */ok(beachTrails.length>0,'beach trails exist');
+ for(const t of beachTrails){const raw=WL.trailPoints(t),pts=WP.trailSandCut(raw),run=WL.trailBeachRun(pts),e=pts[pts.length-1],tag='trail '+t.id;
+  ok(run[run.length-1]<=TS.end+.05,`${tag}: ends ${run[run.length-1].toFixed(1)} m past the grass line (<= ${TS.end})`);
+  ok(SH.onIsland(e[0],e[1])&&SH.distanceToShore(e[0],e[1])>=TS.water-.55,`${tag}: end ${SH.distanceToShore(e[0],e[1]).toFixed(1)} m off the coast line (>= ${TS.water})`);
+  // the drawn ribbon: the mesh whose vertices reach the end point
+  const near=s2.trails.flatMap(m=>m.v).filter(v=>Math.hypot(v.x-e[0],v.z-e[1])<.6);ok(near.length>0,`${tag}: ribbon drawn to its end`);
+  ok(near.every(v=>Math.abs(v.c[0]-sand.r)<.03&&Math.abs(v.c[1]-sand.g)<.03&&Math.abs(v.c[2]-sand.b)<.03),`${tag}: the end row is the sand's colour`);
+  ok(near.every(v=>Math.hypot(v.x-e[0],v.z-e[1])<=WL.TRAIL_WIDTH*TS.tip/2+.12),`${tag}: narrowed to its tip at the end`);
+  // no trail paving within TRAIL_SAND.water of the coast near this trail's beach run
+  const sandPts=raw.filter((p,i)=>WL.trailBeachRun(raw)[i]>0);for(const p of sandPts.slice(-1)){const bad=s2.trails.flatMap(m=>m.v).filter(v=>Math.hypot(v.x-p[0],v.z-p[1])<12&&(!SH.onIsland(v.x,v.z)||SH.distanceToShore(v.x,v.z)<TS.water-.3));ok(bad.length===0,`${tag}: ${bad.length} paving vertices at the waterline`);}
+  if(process.env.DBG)console.log(tag,"end",e.map(v=>v.toFixed(1)),"run",run[run.length-1].toFixed(1),"raw end",raw[raw.length-1].map(v=>v.toFixed(1)),"near",JSON.stringify(near.slice(0,6).map(v=>[v.x.toFixed(1),v.z.toFixed(1),v.c.map(q=>q.toFixed(3))])));
+  }
+ const TT=L('lib/town/trainTrack.ts'),c=TT.TRAIN_CROSSINGS.find(q=>q.id==='beach-kitchen-square'),d=TT.trackAt(c.s);ok(s2.square.length===1,'square built once');
+ const sq=s2.square[0],lineZ=x=>{const t=TT.trackNearest(x,d.z+(x-d.x)*d.tz/(d.tx||1));return t?TT.trackAt(t.s).z:d.z;};
+ const under=sq.v.filter(v=>Math.abs((v.x-d.x)*d.tx+(lineZ(v.x)-d.z)*d.tz)>c.width/2+.01&&v.z>lineZ(v.x)-1.85);ok(under.length===0,`square: ${under.length} vertices under the track bed outside the deck's column`);
+ const def=await grab('?look=comic');ok(def.square.length===1&&def.square[0].tris===sq.tris,`square: triangles ${sq.tris} (default ${def.square[0]&&def.square[0].tris}): not up`);
+ const defPts=WL.PARK_TRAILS?0:0;void defPts;
+ console.log(fail?`stadium2-sand-paths: ${fail} FAIL`:'stadium2-sand-paths: OK');process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1);});

@@ -56,6 +56,18 @@ const POND_PADS=26;
 /** Trail paving that runs onto the beach: from the lawn's edge it eases to the sand's colour over BLEND m, narrows a little and
  *  settles toward the sand's height, so it fades into the beach (no squared-off end, no pale rectangle on the sand). */
 export const TRAIL_BEACH={blend:7,narrow:.3,y:-.09} as const;
+/** Y5 (owner shot 197, Dec 15 2026: "the path needs to fade into the sand more. it's too distinct the lines on the side"), lag_stadium2
+ *  only (the default world's trails are untouched): a trail's beach run ENDS `end` m past the grass line (never within `water` m of the
+ *  coast line), its sides reach the sand's colour first (`edge` m: the edges feather out, the middle follows at `blend`) and it narrows
+ *  to `tip` of its width at the end: a worn track that dies out on the upper beach, not a strip into the surf. */
+export const TRAIL_SAND={end:9,edge:3.5,tip:.12,water:6.5} as const;
+/** Y5: a beach trail's points cut where its sand run ends (TRAIL_SAND.end past the grass line, or TRAIL_SAND.water m off the coast). */
+export function trailSandCut(pts:readonly P[]):P[]{const run=trailBeachRun(pts),out:P[]=[];
+ const stop=(i:number)=>run[i]>TRAIL_SAND.end||run[i]>0&&(!onIsland(pts[i][0],pts[i][1])||distanceToShore(pts[i][0],pts[i][1])<TRAIL_SAND.water);
+ for(let i=0;i<pts.length;i++){if(!stop(i)){out.push(pts[i]);continue;}
+  if(i){const a=pts[i-1],b=pts[i];let lo=0,hi=1;for(let k=0;k<12;k++){const m=(lo+hi)/2,q:P=[a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m];if(stop(i)&&(run[i-1]+(run[i]-run[i-1])*m>TRAIL_SAND.end||!onIsland(q[0],q[1])||distanceToShore(q[0],q[1])<TRAIL_SAND.water))hi=m;else lo=m;}
+   if(lo>.02)out.push([a[0]+(b[0]-a[0])*lo,a[1]+(b[1]-a[1])*lo]);}break;}
+ return out;}
 const smooth=(a:number,b:number,v:number)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);};
 
 export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,unknown>{
@@ -79,19 +91,24 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
  /** A smooth ribbon down a polyline: miter-free (each point offset along the averaged tangent), closed loops wrap, round caps at
   *  open ends (the joins: a cap sits inside the paving it meets), and a beach end fades into the sand (TRAIL_BEACH). */
  const ribbon=(pts:readonly P[],width:number,y:number,o:{beach?:boolean;verge?:boolean}={})=>{
-  const closed=pts.length>2&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1],n=pts.length;
+  const closed=pts.length>2&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1];let n=pts.length;
   const mid=elevationOn()||surfOn();/* a centre line of vertices on raised ground (the paving follows a crowned bank); surface craft (?surf=1): the same row carries the trodden middle */
   const surf=surfOn(),cutOf=(ex:number,ez:number,ux:number,uz:number)=>{if(!surf||!elevationOn())return 0;const rise=groundLift(ex+ux*1.2,ez+uz*1.2)-groundLift(ex,ez);return Math.max(0,Math.min(1,(rise-.06)/.22));};
-  const run=o.beach?trailBeachRun(pts):null,pos:number[]=[],col:number[]=[],verge:number[]=[],idx:number[]=[];
+  const sandEnd=!!o.beach&&STADIUM2&&!closed;/* Y5: lag_stadium2's beach trails die out on the upper beach (TRAIL_SAND) */if(sandEnd){pts=trailSandCut(pts);n=pts.length;}
+  const run=o.beach?trailBeachRun(pts):null,pos:number[]=[],col:number[]=[],verge:number[]=[],idx:number[]=[],edgeC=new T.Color();
+  /* Y5: a short beach (the coast closer than TRAIL_SAND.end) fades over what there is: the blend, the feather and the taper end at the cut */
+  const runEnd=sandEnd&&run?Math.max(2,run[run.length-1]):0,B=sandEnd?Math.min(TRAIL_BEACH.blend,runEnd):TRAIL_BEACH.blend,FE=Math.min(TRAIL_SAND.edge,B*.5);
   pts.forEach(([x,z],i)=>{const [px,pz]=closed&&i===0?pts[n-2]:pts[Math.max(0,i-1)],[nx,nz]=closed&&i===n-1?pts[1]:pts[Math.min(n-1,i+1)],dx=nx-px,dz=nz-pz,l=Math.hypot(dx,dz)||1;
-   const r=run?run[i]:0,k=run?smooth(-1.5,TRAIL_BEACH.blend,r):0,w=width*(1-TRAIL_BEACH.narrow*smooth(1,TRAIL_BEACH.blend+2,r)),ox=-dz/l*w/2,oz=dx/l*w/2,yy=run?TRAIL_BEACH.y*smooth(-1,3,r)+y*(1-smooth(-1,3,r))-y:0;
+   const r=run?run[i]:0,k=run?smooth(-1.5,B,r):0,w=sandEnd?width*(1-(1-TRAIL_SAND.tip)*smooth(Math.min(1,runEnd-1),runEnd,r)):width*(1-TRAIL_BEACH.narrow*smooth(1,TRAIL_BEACH.blend+2,r)),ox=-dz/l*w/2,oz=dx/l*w/2,yy=run?TRAIL_BEACH.y*smooth(-1,3,r)+y*(1-smooth(-1,3,r))-y:0;
    if(mid)pos.push(x+ox,yy,z+oz,x,yy,z,x-ox,yy,z-oz);else pos.push(x+ox,yy,z+oz,x-ox,yy,z-oz);
    // aVerge (groundTint.ts 'trail'): offset from the centre line, half width, and how much the edge breaks into the lawn (none on sand, at an open end, or on the stadium apron).
    {const vk=o.verge===false||(!closed&&(i===0||i===n-1))?0:1-k;if(mid)verge.push(w/2,w/2,vk,0,w/2,vk,-w/2,w/2,vk);else verge.push(w/2,w/2,vk,-w/2,w/2,vk);}tmpC.copy(pathC).lerp(sandC,k);
+    /* Y5: on lag_stadium2's beach runs the sides reach the sand first (feathered edges), the middle at TRAIL_BEACH.blend */const feather=sandEnd&&r>-2;if(feather)edgeC.copy(pathC).lerp(sandC,Math.max(k,smooth(-2,FE,r)));
     // Surface craft: worn paving by vertex colour (no shader cost): the trodden middle lighter, the edges darker and dusty, and where
     // the trail climbs a bank the uphill edge darker still (the shade of the cut it sits in). None where the verge is off (ends, sand).
     if(surf&&mid){const vk=o.verge===false||(!closed&&(i===0||i===n-1))?0:1-k,ul=Math.hypot(ox,oz)||1,ux=ox/ul,uz=oz/ul,e=TRAIL_WEAR;
-     for(const side of [1,0,-1]){const f=side?1-vk*(e.edge+e.cut*cutOf(x+ox*side,z+oz*side,ux*side,uz*side)):1+vk*e.centre;col.push(tmpC.r*f,tmpC.g*f,tmpC.b*f);}}
+     for(const side of [1,0,-1]){const f=side?1-vk*(e.edge+e.cut*cutOf(x+ox*side,z+oz*side,ux*side,uz*side)):1+vk*e.centre,b=side&&feather?edgeC:tmpC;col.push(b.r*f,b.g*f,b.b*f);}}
+    else if(feather){if(mid)col.push(edgeC.r,edgeC.g,edgeC.b,tmpC.r,tmpC.g,tmpC.b,edgeC.r,edgeC.g,edgeC.b);else col.push(edgeC.r,edgeC.g,edgeC.b,edgeC.r,edgeC.g,edgeC.b);}
     else{col.push(tmpC.r,tmpC.g,tmpC.b,tmpC.r,tmpC.g,tmpC.b);if(mid)col.push(tmpC.r,tmpC.g,tmpC.b);}
    if(i){if(mid)for(const k of [0,1]){const a=(i-1)*3+k,b=i*3+k;idx.push(a,b,a+1,a+1,b,b+1);}else idx.push((i-1)*2,i*2,(i-1)*2+1,(i-1)*2+1,i*2,i*2+1);}// counter-clockwise from above: faces up
    if(i){const [qx,qz]=pts[i-1];surfaceAreas.push({kind:k>.5?'sand':'path',x:(x+qx)/2,z:(z+qz)/2,w:Math.abs(x-qx)+w,d:Math.abs(z-qz)+w});}});
