@@ -1,15 +1,16 @@
 // RC-49 (Dec 16 2026; live check of push 47: a returning player on the jetpack who taps the Stadium pin arrived FLYING ~40 m over the
-// east facade roof): map travel / go('stadium') lands a jetpack rider at once through the jetpack landing's own switch (landWalk:
-// walk mode, no pending landing), on the ground at STADIUM_ARRIVAL, facing the Main Entrance; the travel branch's rooftop.reset puts
-// the player on the ground there and the arrival camera is set the same frame. Other pins unchanged. Run: node tests/stadium-arrival-walk.cjs
+// east facade roof): map travel / go('stadium') to the stadium arrival takes a flyer's departure as on foot, so the game's own arrival
+// (applyArrival -> travelArrival) lands them: walk mode, on the ground at STADIUM_ARRIVAL, the ground camera, facing the Main Entrance.
+// Every other pin keeps the mode you left in (owner Nov 25 2026). Run: node tests/stadium-arrival-walk.cjs
 const fs=require('fs'),path=require('path');const src=fs.readFileSync(path.join(__dirname,'../components/Town.tsx'),'utf8');let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
-const lw=src.match(/const landWalk=\(\)=>\{([^}]*)\};/);ok(lw,'landWalk defined');
-if(lw){const b=lw[1];for(const p of ["pendingRide.current=null","rideRef.current='walk'","setRideMode('walk')","flight.landing=null","flight.landTime=-1"])ok(b.includes(p),'landWalk: '+p);}
 const tr=src.match(/if\(travel\.current\)\{[^\n]*/);ok(tr,'travel branch');
-if(tr){const t=tr[0];ok(/if\(travel\.current==='stadium'\)\{arrivalFacing=STADIUM_ARRIVAL\.yaw;player\.root\.rotation\.y=arrivalFacing;if\(rideRef\.current==='jetpack'\)landWalk\(\);\}/.test(t),'stadium arrival: jetpack -> landWalk, facing the entrance');
- ok((t.match(/landWalk\(\)/g)||[]).length===1,'only the stadium pin lands (other pins unchanged)');
- const i=t.indexOf('landWalk()'),j=t.indexOf('rooftop.reset(target.x,target.z)'),k=t.indexOf('camera.position.set(target.x');ok(i>0&&j>i&&k>j,'lands, then on the ground at the target, then the arrival camera (same frame)');
+if(tr){const t=tr[0],i=t.indexOf('const from=travelFrom()'),j=t.indexOf("if(from.ride==='jetpack')from.ride='walk';"),k=t.indexOf('applyArrival(from,target.x,target.z');
+ ok(/if\(travel\.current==='stadium'\)\{arrivalFacing=STADIUM_ARRIVAL\.yaw;player\.root\.rotation\.y=arrivalFacing;if\(from\.ride==='jetpack'\)from\.ride='walk';\}/.test(t),'stadium pin: a flyer departs as on foot, facing the entrance');
+ ok(i>=0&&j>i&&k>j,'the departure is read, then made on foot (stadium only), then applyArrival lands it');
+ ok((t.match(/from\.ride='/g)||[]).length===1,'only the stadium pin changes the departure (other pins keep the mode)');
  ok(/travel\.current==='stadium'\?STADIUM_ARRIVAL/.test(t),'target = STADIUM_ARRIVAL');}
-ok(/landWalk\(\);rooftop\.reset\(location\.x,location\.z,result\.height\);/.test(src),'the jetpack landing uses the same switch');
 const go=src.match(/const go=\(to:[^\n]*/);ok(go&&/travel\.current=to;/.test(go[0]),"go('stadium') commits through travel.current");
+// travelArrival: a walk departure arrives walking on the ground (not flying)
+const ta=fs.readFileSync(path.join(__dirname,'../lib/town/travelArrival.ts'),'utf8');ok(/return \{ride:from\.ride,flying:false,swimming:false,flightHeight:dest\.groundY\};/.test(ta),'travelArrival: a ground departure arrives on the ground');
+ok(/const camY=applyArrival\(from,target\.x,target\.z,stationTo>=0\);camera\.position\.set\(target\.x\+18,23\+camY,target\.z\+30\)/.test(src),'the arrival camera is set the same frame from the ground height');
 console.log(fail?`stadium-arrival-walk: ${fail} FAIL`:'stadium-arrival-walk: OK');process.exit(fail?1:0);

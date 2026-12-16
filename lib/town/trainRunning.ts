@@ -122,8 +122,6 @@ let duskAt=-9,duskOn=false;
 const litFactor=(night:number,clock:number)=>{if(!comicOn())return night;if(Math.abs(clock-duskAt)>1){duskAt=clock;duskOn=(comicTimeOverride()??readTimeOfDay())==='sunset';}return duskOn&&sunsetLightsOn()?Math.max(night,DUSK_LIT):night;};// owner Dec 9 2026: carriage lights night-only (sunsetLights.ts); duskOn still drives the Sunset sun patches
 /** Comic look: the longest crossing arm (m). */
 export const XING_COMIC_ARM=3.4;
-/** Y5-crossbuck / RC-49: comic look: the mast's top over the lamp bar (m) = the bell's foot (barY + 0.98 - 0.05); the X's centre is barY + 0.5. */
-export const XING_MAST=.93;
 /** Y5-crossbuck (tests): a crossing machine's frame per post: the mast top, the X's centre, the path direction the X and lamps face (local). */
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)
 function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn();
@@ -134,7 +132,7 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
  const bands=c.ped?5:7,lampY=c.ped?1.5:2.05,barY=c.ped?1.74:2.32,armY=c.ped?.85:1;
  // A skewed footpath (c.skew: metres along the line per metre across it) shifts each side's post and arm with the path, so the
  // post stands beside the path on both sides and the arm spans it.
- const CM=comicOn(),SK=c.skew??0,cX=1/Math.hypot(1,SK),sX=SK*cX,pp=CM?(barY+XING_MAST-.04)/bands:.32,pe=CM?pp+.04:.36;/* Y5 / RC-49 (owner 192): comic, the mast runs up through the X to the bell (same bands, longer pitch) */
+ const CM=comicOn(),SK=c.skew??0,cX=1/Math.hypot(1,SK),sX=SK*cX,pp=CM?(barY+.89)/bands:.32/* comic: the mast's top = barY + 0.93 (the bell's foot; the X's centre is barY + 0.5) */,pe=CM?pp+.04:.36;/* Y5 / RC-49 (owner 192): comic, the mast runs up through the X to the bell (same bands, longer pitch) */
  for(const v of [-3.1,3.1]){const u0=uBase+SK*v;
   const pv:V=[v-Math.sign(v)*.2,armY,u0],seg=Math.max(4,Math.round(len/.6));
   if(XSOFT){// Rail + beach props (Nov 27, owner 186: "more rounded and less blocky"): a round striped pole with a ball cap on a rounded

@@ -5,7 +5,7 @@
 // Run: node tests/train-crossbuck.cjs
 const path=require('path'),base=path.resolve(__dirname,'..');const {loadIslandWorld}=require(path.join(base,'scripts/island-world-load.cjs'));
 /* Y5's expected frame per post (RC-49: moved here from trainRunning.ts, a test-only export in first-load JS): the comic mast's top
-   = barY + XING_MAST (the bell's foot), the X's centre barY + 0.5, the path direction the X and lamps face (local), the post spots */
+   = barY + 0.93 (the bell's foot), the X's centre barY + 0.5, the path direction the X and lamps face (local), the post spots */
 const crossingMachine=(c,comic)=>{const barY=c.ped?1.74:2.32,bands=c.ped?5:7,sk=c.skew??0,dn=Math.hypot(1,sk);
  return {mastTop:comic?barY+.93:.04+bands*.32,crossY:barY+.5,face:[1/dn,sk/dn],posts:[-3.1,3.1].map(v=>[v,-(c.width/2+.5)+sk*v])};};
 let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
