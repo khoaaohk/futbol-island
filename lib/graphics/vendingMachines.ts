@@ -391,7 +391,7 @@ function buildMachineGeometry(m:VendingMachine,index:number){
  merged.userData.cut=[[front0.start,front0.count],[start(glassPart),6]];return merged;
 }
 
-export type VendingUpdate={now:number;dt:number;reduced:boolean;hoverRay:T.Raycaster|null;canEnter:boolean;flying:boolean;flightHeight:number;
+export type VendingUpdate={now:number;dt:number;reduced:boolean;hoverRay:T.Raycaster|null;canEnter:boolean;
  location:{x:number;z:number};groundY:number;camera:T.Camera;width:number;height:number;hidePrompt:boolean;
  prompt:HTMLButtonElement|null;placeUI:(el:HTMLElement,x:number,y:number)=>void;setUIHidden:(el:HTMLElement,hidden:boolean)=>void;onHoverStart:()=>void};
 /** `coins`: the player's coin balance for the coin displays (read on build and on each zoom in/out, never per frame). */
@@ -698,8 +698,8 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
    const over=o.hoverRay&&o.canEnter?pick(o.hoverRay):null;if(over&&over!==hovered)o.onHoverStart();hovered=over;
    let near:VendingMachineId|null=null,nearD=Infinity;
    if(o.canEnter&&!over)for(const e of entries){const m=e.machine;
-    const dist=o.flying?Math.hypot(m.x-o.location.x,m.z-o.location.z):Math.hypot(e.front.x-o.location.x,e.front.z-o.location.z);
-    const ok=o.flying?dist<12&&o.flightHeight<m.y+40:dist<3.2&&Math.abs(o.groundY-m.y)<1.2;
+    const dist=Math.hypot(e.front.x-o.location.x,e.front.z-o.location.z);
+    const ok=dist<3.2&&Math.abs(o.groundY-m.y)<1.2;// Z1 (audit M1): flying or on foot, a machine is near only at its own level (no glow from 28 m up; groundY is the flier's height too)
     if(ok&&dist<nearD){nearD=dist;near=m.id;}}
    const next=zoom?zoom.id:(over??near);targetDistance=zoom||over?-1:nearD;
    if(next&&next!==target){const e=entries.find(x=>x.machine.id===next)!;glowRoot.position.copy(e.mesh.position);glowRoot.rotation.y=e.machine.yaw;glowRoot.updateMatrixWorld(true);}
