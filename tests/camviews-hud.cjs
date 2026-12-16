@@ -33,12 +33,12 @@ for(const [w,coarse,label] of [[320,true,'320 phone'],[375,true,'375 x 667'],[39
   if(w===375||w===390)console.log(`     ${label}: bar room ${bar.w} px (was ${now.find(b=>b.id==='bar').w})`);});}
 ok('switch: lag_camviews is OFF by default (on only with ?lag_camviews=1); &lag=0 keeps it off',()=>{const L=load(path.join(base,'lib/lagSwitches.ts'));
  assert.equal(L.lagOn('camviews',''),false);assert.equal(L.lagOn('camviews','?lag_camviews=1'),true);assert.equal(L.lagOn('camviews','?lag_camviews=1&lag=0'),false);});
-ok('markup: the camera button only with the switch, after Paths, before Friends (Tab order = visual order); the server renders it off',()=>{const s=read('components/IslandSettings.tsx');
- assert.ok(/const \[camOn,setCamOn\]=useState\(false\);useEffect\(\(\)=>\{setCamOn\(lagOn\('camviews'\)\);\},\[\]\);/.test(s));
- const iP=s.indexOf('data-tour="quests"'),iC=s.indexOf('{camOn&&<CamViewButton'),iF=s.indexOf('{friendsOn&&(publicWorldEnabled()'),iS=s.indexOf('aria-label="Settings"');assert.ok(iP<iC&&iC<iF&&iF<iS);
- assert.ok(s.includes("data-camviews={camOn?'':undefined}"));});
+ok('markup: IslandSettings is untouched (first-load: nothing); the lazy chunk builds the button after Paths (Friends\' old spot, Tab order = visual order) with Settings\' classes; Town boots it only with the switch',()=>{
+ const s=read('components/IslandSettings.tsx');assert.ok(!/camviews|CamView/i.test(s));
+ const i=read('lib/town/camViews/index.ts');assert.ok(i.includes('paths.after(b);nav.dataset.camviews=')&&i.includes('b.className=settings.className'));
+ const t=read('components/Town.tsx');assert.ok(t.includes("if(lagOn('camviews'))import('@/lib/town/camViews/index').then(m=>m.boot(CX),()=>{});"));});
 ok('css: Friends takes the auto margin, Settings none; camera hidden fishing / train; train pill room; <= 340 drops; bar rules',()=>{const c=read('components/IslandSettings.module.css'),j=read('components/IslandJobs.module.css'),gl=read('app/globals.css');
- for(const r of ['.triggers[data-camviews] [data-party-open]{margin-left:auto}','.triggers[data-camviews] [data-party-open]~button:last-child{margin-left:0}',':global(.town-app:is([data-fishing],[data-train-riding])) .triggers .camView{display:none}','margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))'])assert.ok(c.includes(r),r);
+ for(const r of ['.triggers[data-camviews] [data-party-open]{margin-left:auto}','.triggers[data-camviews] [data-party-open]~button:last-child{margin-left:0}',':global(.town-app:is([data-fishing],[data-train-riding])) .triggers [data-cam-view]{display:none}','margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))'])assert.ok(c.includes(r),r);
  assert.ok(j.includes('nav[data-hud-triggers][data-camviews]>[data-party-open]')&&j.includes('var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2'));
  assert.ok(!/:has\([^()]*:has\(/.test(c+j+gl),'no nested :has()');assert.ok(gl.includes('.town-app:has(nav[data-hud-triggers][data-camviews]):not(:has(nav[data-hud-triggers]>[data-party-open])) .hud-stack'));});
 ok('tutorial copy: nothing points at the Friends button by its old place',()=>{const files=['lib/multiplayer/publicCopy.ts','components/party/PublicFirstCard.tsx','components/party/PeopleButton.tsx'];

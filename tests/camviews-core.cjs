@@ -24,17 +24,17 @@ function rig(ctx,aspect=390/844){
  return {cam,d,frame(dt,p,o={}){if(this.undo){this.undo(cam);this.undo=null;}/* the overrides' restore() (Town.tsx, before pre) */
   d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
   cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
-  d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face??0,vx:p.vx??0,vz:p.vz??0,bits:o.bits??0,reduced:false,phone:true});
+  d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face??0,vx:p.vx??0,vz:p.vz??0,bits:o.bits??0,reduced:false,phone:true,lowFar:o.lowFar??160});
   if(o.override)this.undo=o.override(cam)||null;d.end(cam);return cam;}};
 }
-const env=(o={})=>Object.assign({px:10,py:0,pz:-5,fx:28,fy:23,fz:25,aspect:.46,phone:true,fov0:40,far0:500},o);
+const env=(o={})=>Object.assign({px:10,py:0,pz:-5,fx:28,fy:23,fz:25,aspect:.46,phone:true,fov0:40,far0:500,lowFar:160,lift:0},o);
 
 ok('1 registry: Classic = Town pose, look on its line near the chest',()=>{const e=env(),p=C.viewPose('classic',e,0,C.newPose());assert.deepEqual([p.x,p.y,p.z,p.fov,p.far],[28,23,25,40,500]);
  const dx=p.lx-p.x,dy=p.ly-p.y,dz=p.lz-p.z,l=Math.hypot(dx,dy,dz);assert.ok(Math.abs(dx/l+16/Math.hypot(16,23,33))<1e-9&&Math.abs(dz/l+33/Math.hypot(16,23,33))<1e-9);});
 ok('1 registry: Close = same view line at half the distance, same lens',()=>{const e=env(),c=C.viewPose('classic',e,0,C.newPose()),p=C.viewPose('close',e,0,C.newPose());
  const dc=Math.hypot(c.x-c.lx,c.y-c.ly,c.z-c.lz),dp=Math.hypot(p.x-p.lx,p.y-p.ly,p.z-p.lz);assert.ok(Math.abs(dp/dc-.5)<1e-9);assert.ok(Math.abs(p.lx-c.lx)<1e-9&&Math.abs(p.lz-c.lz)<1e-9);assert.equal(p.fov,40);assert.equal(p.far,500);});
-ok('1 registry: Behind 6.5 m back, 3 m up, looks ahead of the walker; low far (phone 170 / desktop 220)',()=>{const h=.7,p=C.viewPose('behind',env(),h,C.newPose());
- assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-6.5)<1e-9&&Math.abs(p.y-3)<1e-9);assert.ok(((p.lx-p.x)*Math.sin(h)+(p.lz-p.z)*Math.cos(h))>6);assert.equal(p.far,170);assert.equal(C.viewPose('behind',env({phone:false,aspect:1.78}),h,C.newPose()).far,220);
+ok('1 registry: Behind 6.5 m back, 3 m up, looks ahead of the walker; low far (XS class 160 / iPhone 12+ and desktop 220: CAM-SPIKE §A)',()=>{const h=.7,p=C.viewPose('behind',env(),h,C.newPose());
+ assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-6.5)<1e-9&&Math.abs(p.y-3)<1e-9);assert.ok(((p.lx-p.x)*Math.sin(h)+(p.lz-p.z)*Math.cos(h))>6);assert.equal(p.far,160);assert.equal(C.viewPose('behind',env({phone:false,aspect:1.78,lowFar:220}),h,C.newPose()).far,220);assert.equal(JSON.stringify(C.LOW_FAR),JSON.stringify({desktop:220,phone:220,xs:160}));
  assert.ok(p.fov>C.BEHIND.fov&&p.fov<=C.BEHIND.fovPortrait);});
 ok('1 registry: Side 8 m out on the heading line, looks at the walker',()=>{const p=C.viewPose('side',env(),1.2,C.newPose());assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-8)<1e-9);assert.ok(Math.abs(p.lx-10)<1e-9&&Math.abs(p.lz+5)<1e-9);});
 
@@ -47,15 +47,15 @@ ok('2 Classic identity: stick axes = AX0; mapping equals Town\'s literal constan
  for(let i=0;i<200;i++){const sx=rnd()*2-1,sy=rnd()*2-1,A=d.axes(sx,sy);assert.equal(A,C.AX0);
   assert.equal(sx*A.c+sy*A.s,sx*.857+sy*.515);assert.equal(-sx*A.s+sy*A.c,-sx*.515+sy*.857);}
  // the Town sites read the same names
- const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(/const AX0=\{c:\.857,s:\.515\}/.test(src));assert.equal((src.match(/\*\.857|\*\.515/g)||[]).length,0,'no hard-coded heading left');
- assert.equal((src.match(/CVR\(\)\?\.(?:ax|axes\(sx,sy\))\?\?AX0/g)||[]).length,5,'5 heading sites (stick x3, ride drive, walk intent)');});
+ const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(/const CX:\{c:number;s:number;f\?:\(c:T\.PerspectiveCamera,p:number\)=>void\}=\{c:\.857,s:\.515\};/.test(src));assert.equal((src.match(/\*\.857|\*\.515/g)||[]).length,0,'no hard-coded heading left');
+ assert.equal((src.match(/\*CX\.c\+\w+\*CX\.s/g)||[]).length,5,'5 heading sites (stick x3, ride drive, walk intent)');assert.equal((src.match(/CX\.f\?\.\(camera,/g)||[]).length,3,'3 hook calls');});
 
 function walk(a,secs,v,o={},dtOf=()=>1/60){let t=0,x=0,z=0,i=0;const out=[];while(t<secs){const dt=dtOf(i++);t+=dt;x+=v.x*dt;z+=v.z*dt;out.push({t,cam:a.frame(dt,{x,y:0,z,face:Math.atan2(v.x,v.z),vx:v.x,vz:v.z},o(t)).position.clone(),fov:a.cam.fov,far:a.cam.far});}return out;}
 ok('3 claims: hard claim -> camera + lens back at once; soft -> eased; return after release',()=>{const a=rig(undefined);walk(a,.5,{x:0,z:-3},()=>({}));a.d.setView('behind');walk(a,1.5,{x:0,z:-3},()=>({}));
- assert.equal(a.d.writing,true);assert.ok(a.cam.fov>50&&a.cam.far===170);
+ assert.equal(a.d.writing,true);assert.ok(a.cam.fov>50&&a.cam.far===160);
  a.d.claim('shop');const r=walk(a,1/60,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false);assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);
  walk(a,1,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false);a.d.release('shop');walk(a,.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false,'holds a moment');
- walk(a,1.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);assert.equal(a.d.view,'behind');assert.ok(a.cam.far===170);
+ walk(a,1.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);assert.equal(a.d.view,'behind');assert.ok(a.cam.far===160);
  // soft claim bit (flying = bit 0): eases, then hands back
  walk(a,.1,{x:0,z:-3},()=>({bits:1}));assert.equal(a.d.writing,true,'still easing');walk(a,1,{x:0,z:-3},()=>({bits:1}));assert.equal(a.d.writing,false);assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);
  walk(a,1.5,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);});
@@ -74,7 +74,7 @@ for(const TURN_S of [.6,.4])ok('4 fixed clock (reverse over '+TURN_S+' s'+(TURN_
  const vel=t=>{const k=Math.min(1,Math.max(0,(t-2.5)/TURN_S)),a=Math.atan2(2,-3)+k*Math.PI;return {x:Math.sin(a)*3.6,z:Math.cos(a)*3.6};};/* a reverse turned over TURN_S (the walker's own turn) */
  const run=dtOf=>{const a=rig(undefined);let t=0,x=0,z=0,i=0;const out=[];a.frame(1/30,{x,y:0,z});a.d.setView(view,true);while(t<5){const dt=dtOf(i++);for(let s=0;s<Math.round(dt*240);s++){const v=vel(t);x+=v.x/240;z+=v.z/240;t+=1/240;}
    const v=vel(t);const cam=a.frame(dt,{x,y:0,z,face:Math.atan2(v.x,v.z),vx:v.x,vz:v.z});out.push({t,p:cam.position.clone().sub(new T.Vector3(x,0,z))});}return out;};
- const even=run(()=>1/60),uneven=run(i=>[1/30,1/30,.05,1/60,1/30,.0375,.0292][i%7]);
+ const even=run(()=>1/60),uneven=run(i=>[1/30,1/30,.05,1/60,1/30,.0375,7/240][i%7]/* CAM-P0b: every frame a whole number of the 1/240 s walker ticks (.0292 drifted the director 0.36 ms ahead of the walker = ~9 mm of the old 11.4) */);
  let worst=0,wt=0;for(const u of uneven){if(u.t<1)continue;let best=null;for(const e of even)if(Math.abs(e.t-u.t)<1e-6){best=e;break;}if(!best)continue;const dd=best.p.distanceTo(u.p);if(dd>worst){worst=dd;wt=u.t;}}
  console.log('     '+view+' worst '+(worst*1000).toFixed(1)+' mm at t '+wt.toFixed(3));if(TURN_S>.5)assert.ok(worst<=.01,view+' worst '+(worst*1000).toFixed(1)+' mm');}});
 

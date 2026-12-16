@@ -1,14 +1,25 @@
-// CAM-P0 (Dec 16 2026): the camera views' lazy chunk entry (loaded by lib/town/camViewsBoot.ts; switch lag_camviews). Installs ONE
-// director as the global Town's hook reads (`__fiCV`), wires the HUD camera button (tap = next view, long-press / right-click = the
-// four-view list), shows the view's name in a chip for ~1.2 s and remembers the choice on this device. No loop of its own: the
-// director runs inside Town's frame; the DOM flags below are read at most 5 times a second.
-import {createDirector,VIEWS,VIEW_LABEL,type ViewId,type Frame,type Cam,type ArmCtx} from './core';
+// CAM-P0 (Dec 16 2026; CAM-P0b: the whole feature is lazy): the camera views' chunk, booted by ONE line in components/Town.tsx when
+// lag_camviews is on (`import(...).then(m=>m.boot(CX))`). First-load code is only Town's CX object (the stick axes + one hook) and that
+// line. Everything else lives here: the HUD camera button (built here, in Friends' old spot; the nav gets data-camviews, and the CSS in
+// IslandSettings.module.css / IslandJobs.module.css moves Friends beside Settings), the chip + four-view list, the C key, the train's
+// "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
+// the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
+// checks run at most 5 times a second.
+import {createDirector,VIEWS,VIEW_LABEL,LOW_FAR,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
 import {fieldSurfaceHeight,STADIUM_VENUE} from '@/lib/town/venues';
 import {S2_STADIUM} from '@/lib/town/stadium2Land';
-import {CAM_VIEW_KEY} from '@/lib/town/camViewsBoot';
+import {createObstacleGrid} from '@/lib/town/obstacleGrid';
+import {WATER_LEVEL} from '@/lib/town/water/waterDepth';
+import {xsClassPage} from '@/lib/graphics/pxClass';
 import styles from './camViews.module.css';
 
-type G=typeof globalThis&{__fiCV?:Runtime;__fiCVctx?:ArmCtx};
+export const CAM_VIEW_KEY='fi2-camview-v1';
+type V3={x:number;y:number;z:number};
+type Fi2={player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
+ liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;y:number}};
+ world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
+type CX={c:number;s:number;f?:(c:Cam,p:number)=>void};
+type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2};
 const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium bowls (new + old), by footprint (+ the gate tunnels). */
 function inStadium(x:number,z:number){
@@ -20,23 +31,56 @@ const DOM_CLAIMS:[string,string][]=[['fishing','.town-app[data-fishing]'],['prac
 const safeGet=()=>{try{const v=localStorage.getItem(CAM_VIEW_KEY);return (VIEWS as readonly string[]).includes(v??'')?v as ViewId:'classic';}catch{return 'classic' as ViewId;}};
 const safeSet=(v:ViewId)=>{try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* private mode: not remembered */}};
 
+/** The spring arm's boxes (CAM-SPIKE §B1: the camera went inside things the wall grid lacks): Town's walls / roof rails / obstacles, plus
+ *  a crown over every trunk-sized obstacle (trees: the trunk collider alone let the arm pass through the canopy) and the canopies
+ *  (awnings, landable slabs) as thin slabs. Rebuilt only when the world's lists grow (the baked data arrives after the first frames). */
+function armCtx(){
+ let key='',ctx:ArmCtx|undefined;
+ return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}`;if(k===key)return ctx;key=k;
+  const crowns:Box[]=[];for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01)crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:2.3,top:7});
+  for(const c of w.canopies??[])crowns.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
+  ctx={walls:createObstacleGrid([...(w.walls??[])]),roofs:createObstacleGrid([...(w.roofObstacles??[]),...crowns]),obs:createObstacleGrid([...(w.obstacles??[])]),ground:(x,z)=>fieldSurfaceHeight(x,z)};
+  return ctx;};
+}
+const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
+const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>';
+
 function createRuntime(){
- const d=createDirector(()=>{const c=g.__fiCVctx;if(c&&!c.ground)c.ground=(x,z)=>fieldSurfaceHeight(x,z);return c;});
+ const d=createDirector(armCtx());
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();
- let domT=0;
- const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone};
- return {
-  d,
-  get ax(){return d.ax;},
-  axes:(sx:number,sy:number)=>d.axes(sx,sy),
-  pre:(cam:Cam)=>d.pre(cam),
-  post(cam:Cam,dt:number,px:number,py:number,pz:number,face:number,vx:number,vz:number,bits:number,reduced:boolean){
-   domT-=dt;if(domT<=0){domT=.2;for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}}
-   if(inStadium(px,pz))d.claim('stadium');else d.release('stadium');
-   fr.dt=dt;fr.px=px;fr.py=py;fr.pz=pz;fr.face=face;fr.vx=vx;fr.vz=vz;fr.bits=bits;fr.reduced=reduced;d.post(cam,fr);
-  },
-  end:(cam:Cam)=>d.end(cam),
- };
+ const lowFar=xsClassPage()?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop;
+ const held=new Set<string>();
+ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
+ addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>held.clear());
+ let domT=0,last=0,lift=0,hid:{visible:boolean}|null=null,flags=0,reduced=false,cx:CX|null=null;
+ const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,lift:0};
+ function dom(F:Fi2){
+  for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}
+  flags=(F.lessonPass?.phase?4:0)|(F.liveJoin?.joined?32:0);
+  try{reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{/* old browser */}
+  // the train: Friends sits left of "Get off" (IslandSettings.module.css reads its width)
+  const ex=document.querySelector<HTMLElement>('[data-train-exit]');if(ex)document.documentElement.style.setProperty('--train-exit-w',ex.offsetWidth+'px');
+  mountButton();
+ }
+ function frame(cam:Cam,p:number){
+  const F=g.__fi2,pl=F?.player;
+  if(p===0){if(hid&&!hid.visible)hid.visible=true;hid=null;d.pre(cam);return;}
+  if(p===3){d.end(cam);return;}
+  if(!pl){return;}
+  const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
+  domT-=dt;if(domT<=0){domT=.2;dom(F);}
+  const P=pl.root.position;
+  if(inStadium(P.x,P.z))d.claim('stadium');else d.release('stadium');
+  const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
+  fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;
+  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(P.y<WATER_LEVEL+.05?2:0)|flags|(p===2?64:0);
+  d.post(cam,fr);
+  // the stick: a held stick keeps the meaning it had (the hold rule); let go = the camera's heading (Classic = .857 / .515 exactly)
+  if(cx&&!held.size&&Math.hypot(fr.vx,fr.vz)<.5){const a=d.axes(0,0);cx.c=a.c;cx.s=a.s;}
+  // the arm pulled right in: hide the walker for the frame (never the inside of the body); restored at the next frame's start
+  if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid=pl.root;}
+ }
+ return {d,frame,setCx(c:CX){cx=c;}};
 }
 export type Runtime=ReturnType<typeof createRuntime>;
 
@@ -68,7 +112,14 @@ export function picker(){
  document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',menuKey,true);
  (m.querySelector('[aria-checked=true]') as HTMLButtonElement|null)?.focus({preventScroll:true});
 }
-/** Wire the HUD button once (the first-load button calls this after the chunk loads; later presses come here directly). */
+function mountButton(){
+ const nav=document.querySelector<HTMLElement>('nav[data-hud-triggers]');if(!nav)return;
+ if(ui.btn&&nav.contains(ui.btn))return;
+ const settings=nav.lastElementChild as HTMLElement|null,paths=nav.firstElementChild;if(!settings||!paths)return;
+ const b=document.createElement('button');b.type='button';b.className=settings.className;b.dataset.camView='classic';b.title='Camera view · C';b.innerHTML=CAM_SVG;
+ paths.after(b);nav.dataset.camviews='';attach(b);
+}
+/** Wire the HUD button (built by mountButton: same classes as Settings, right after Paths = Friends' old spot). */
 export function attach(btn:HTMLButtonElement){
  rt();if(ui.btn===btn)return api;ui.btn=btn;btn.dataset.camReady='';btn.setAttribute('aria-haspopup','menu');btn.setAttribute('aria-expanded','false');
  let hold:ReturnType<typeof setTimeout>|undefined,longed=false;
@@ -78,5 +129,16 @@ export function attach(btn:HTMLButtonElement){
  btn.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(hold);picker();});
  sync();return api;
 }
-const api={attach,cycle,picker,choose,runtime:rt};
+const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[data-live-join],[data-practice]),dialog[open]');
+let booted=false;
+/** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
+export function boot(cx:CX){
+ const r=rt();r.setCx(cx);cx.f=r.frame;mountButton();
+ if(booted)return;booted=true;
+ addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
+  if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||busyKeys())return;cycle();});
+ // the comic look's own dev chase camera (?cam=low, comicLook.ts) draws after everyone: it owns the camera while it is on
+ if(/[?&]cam=low\b/.test(location.search))r.d.claim('comic-low');
+}
+const api={attach,cycle,picker,choose,boot,runtime:rt};
 export default api;

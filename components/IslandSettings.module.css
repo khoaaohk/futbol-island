@@ -383,14 +383,14 @@
    Paths, camera, (gap), Friends, Settings. Friends takes the auto margin, so it sits immediately left of Settings (the pair gap); the
    "N on now" pill hangs under it as before. Fishing: Back keeps the top-left and Friends is hidden (as today), so the camera hides too
    (fishing keeps its own camera). On the train its own camera button already holds the top-left (TrainRideHud), so this one hides and
-   Friends sits left of the "Get off" pill (its measured width: --train-exit-w, TrainRideHud.tsx). <= 340 px: the camera drops under
+   Friends sits left of the "Get off" pill (its measured width: --train-exit-w, set by lib/town/camViews/index.ts). <= 340 px: the camera drops under
    Paths (as Friends did) and Friends drops under Settings, so the coins bar keeps the whole row. Forced-Classic places: dimmed. */
 .triggers[data-camviews] [data-party-open]{margin-left:auto}
 .triggers[data-camviews] [data-party-open]~button:last-child{margin-left:0}
-.triggers .camView{position:relative}
-.triggers .camView[data-cam-forced]{opacity:.55}
-:global(.town-app:is([data-fishing],[data-train-riding])) .triggers .camView{display:none}
+.triggers [data-cam-view]{position:relative}
+.triggers [data-cam-view][data-cam-forced]{opacity:.55}
+:global(.town-app:is([data-fishing],[data-train-riding])) .triggers [data-cam-view]{display:none}
 :global(.town-app[data-train-riding]:has([data-train-exit])) .triggers[data-camviews] [data-party-open]{margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))}
-@media(max-width:340px){.triggers[data-camviews] .camView{position:absolute;left:0;top:calc(var(--island-hud-row-height,44px) + 8px)}
+@media(max-width:340px){.triggers[data-camviews] [data-cam-view]{position:absolute;left:0;top:calc(var(--island-hud-row-height,44px) + 8px)}
  .triggers[data-camviews] [data-party-open]{left:auto;right:0}
  .triggers[data-camviews] [data-party-open]~button:last-child{margin-left:auto}}

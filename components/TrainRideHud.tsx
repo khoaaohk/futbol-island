@@ -10,7 +10,7 @@ import {trainRideStore,trainRideActions,TRAIN_VIEW_LABEL,type TrainView} from '@
 import HudSlot from './HudStack';
 import styles from './TrainRideHud.module.css';
 
-export const CamIcon=()=><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>;
+const CamIcon=()=><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>;
 /** The ride's camera button (owner, Nov 24 2026): top left in the Paths button's place, the live-join camera button's look. RIDE 3
  *  (owner shot 42): tap only: a tap (or C) cycles the views, no hold / right-click list; the view's name is only announced to screen readers (AAA 2). */
 function TrainCamera({view}:{view:TrainView}){
@@ -43,7 +43,7 @@ export default function TrainRideHud(){
       friends buttons on the left, and reads just "Get off" (the station stays in its aria-label), phone and desktop.
       Easy exit (owner, Nov 24 2026): the big primary "Get off at <Station>" pill, bottom centre, from braking in until the doors
       close (every camera view, seated or standing); a press before the doors open waits for them ("Doors opening…"). */}
-  {v.riding&&v.exitTo&&<button ref={el=>{/* CAM-P0 (lag_camviews): Friends sits left of this pill; its width each render */if(el&&document.querySelector('nav[data-camviews]'))document.documentElement.style.setProperty('--train-exit-w',el.offsetWidth+'px');}} type="button" className={`store-enter-prompt ${styles.exit}`} data-train-exit data-closing={v.closing?'':undefined} aria-label={v.exitQueued?`Getting off at ${v.exitTo} as the doors open`:`Get off at ${v.exitTo}`} onClick={()=>trainRideActions.press('getoff','tap')}>
+  {v.riding&&v.exitTo&&<button type="button" className={`store-enter-prompt ${styles.exit}`} data-train-exit data-closing={v.closing?'':undefined} aria-label={v.exitQueued?`Getting off at ${v.exitTo} as the doors open`:`Get off at ${v.exitTo}`} onClick={()=>trainRideActions.press('getoff','tap')}>
    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 3h9v18H4z M13 12h7 M17 9l3 3-3 3 M8 11v.01"/></svg>
    <span>{v.exitQueued?'Doors opening…':'Get off'}</span></button>}
   {v.riding&&<TrainCamera view={v.camView}/>}

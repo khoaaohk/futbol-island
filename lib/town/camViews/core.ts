@@ -24,9 +24,15 @@ export const AX0={c:.857,s:.515};
 export const STEP=1/30;
 /** Blend times (s): a view change, the return after a claim, a soft hand-over to Classic (take-off, into the water). */
 export const SWITCH_S=.9,RETURN_S=.6,SOFT_S=.45,RELEASE_HOLD_S=.25;
-/** Low views see less far: far plane (the haze follows it: lib/graphics/horizonHaze.ts) for Behind / Side. Research defaults
- *  (CAMERA-PERSPECTIVES-RESEARCH-DEC16 §4.2) until CAM-SPIKE's measurements replace them. */
-export const LOW_FAR={desktop:220,phone:170};
+/** Low views see less far: far plane (the haze follows it: lib/graphics/horizonHaze.ts) for Behind / Side. CAM-SPIKE-DEC16 §A (Mac,
+ *  iPhone WebKit profile, worst of 8 headings): 220 m peaks at +20 % draws vs today's worst spot, 160 m at -3 %, 0 extra pack fetches;
+ *  500 m is ~2x: never. 220 m on desktop + iPhone 12 class and newer, 160 m on the XS / 4 GB class (lib/graphics/pxClass xsClassPage). */
+export const LOW_FAR={desktop:220,phone:220,xs:160};
+/** Phone portrait (CAM-SPIKE §B4): the walker's feet sat at screen y -0.42, under the joystick + buttons. The look point drops by this
+ *  much (m, scaled by portraitK) so the walker sits near y -0.2. Sky ball / shot (§D): the view backs off and looks up by LIFT x 0..1. */
+export const PORTRAIT_DROP={behind:1.2,side:.9},LIFT={back:4,up:4.5,look:4};
+/** Closer than this (m) from the walker's head, the walker is hidden for the frame (the arm pulled right in: never inside the body). */
+export const NEAR_HIDE=1.2;
 export const CLOSE_K=.5;
 export const BEHIND={back:6.5,up:3,look:1.5,ahead:2.5,fov:55,fovPortrait:66};
 export const SIDE={out:8,up:2.4,look:1.1,fov:50,fovPortrait:64};
@@ -37,7 +43,7 @@ export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
-export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number};
+export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number};
 export const newPose=():Pose=>({x:0,y:0,z:0,lx:0,ly:0,lz:0,fov:40,far:500});
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
 export const portraitK=(aspect:number)=>clamp01((1.3-aspect)/.5);
@@ -50,9 +56,9 @@ export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  o.fov=e.fov0;o.far=e.far0;
  if(id==='classic'){o.x=e.fx;o.y=e.fy;o.z=e.fz;classicLook(e,o);return o;}
  if(id==='close'){classicLook(e,o);o.x=o.lx+(e.fx-o.lx)*CLOSE_K;o.y=o.ly+(e.fy-o.ly)*CLOSE_K;o.z=o.lz+(e.fz-o.lz)*CLOSE_K;return o;}
- const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),far=Math.min(e.far0,e.phone?LOW_FAR.phone:LOW_FAR.desktop);o.far=far;
- if(id==='behind'){o.x=e.px-sx*BEHIND.back;o.y=e.py+BEHIND.up;o.z=e.pz-sz*BEHIND.back;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
- o.x=e.px-sx*SIDE.out;o.y=e.py+SIDE.up;o.z=e.pz-sz*SIDE.out;o.lx=e.px;o.ly=e.py+SIDE.look;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
+ const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),far=Math.min(e.far0,e.lowFar||LOW_FAR.desktop),L=e.lift||0;o.far=far;
+ if(id==='behind'){const b=BEHIND.back+LIFT.back*L;o.x=e.px-sx*b;o.y=e.py+BEHIND.up+LIFT.up*L;o.z=e.pz-sz*b;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
+ const so=SIDE.out+LIFT.back*L;o.x=e.px-sx*so;o.y=e.py+SIDE.up+LIFT.up*L;o.z=e.pz-sz*so;o.lx=e.px;o.ly=e.py+SIDE.look-PORTRAIT_DROP.side*k+LIFT.look*L;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
 }
 /** One heading step toward `target` (the turn-round cap: never faster than max rad/s). */
 export function turnStep(h:number,target:number,dt:number,t:{rate:number;max:number}){const d=angWrap(target-h);let s=d*(1-Math.exp(-t.rate*dt));const cap=t.max*dt;if(s>cap)s=cap;else if(s< -cap)s=-cap;return angWrap(h+s);}
@@ -84,7 +90,7 @@ export type Cam={position:{x:number;y:number;z:number;set(x:number,y:number,z:nu
 /** Town's claim bits (components/Town.tsx post()). */
 export const CLAIM_BITS=['flying','water','lesson','tunnel','train','match','roof','emote'] as const;
 const SOFT=new Set(['flying','water']);
-export type Frame={dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;bits:number;reduced:boolean;phone?:boolean};
+export type Frame={dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;lift?:number};
 export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
  let chosen:ViewId='classic';
  const claims=new Set<string>(),frameClaims=new Set<string>();
@@ -94,7 +100,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
  let lastFace=0,writing=false,held=false,heldHard=false,releaseT=0,detected=false,lastAx:{c:number;s:number}=AX0;
  const lens={fov0:40,far0:500,mine:false,fov:NaN,far:NaN};
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
- const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500};
+ const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
  const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
  function claimed(){return claims.size>0||frameClaims.size>0||detected;}
@@ -103,11 +109,15 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
   fromSnap=true;target=to;u=uPrev=0;dur=d;
  }
  function headingInit(face:number){const fx=Math.sin(face),fz=Math.cos(face);h=hPrev=Math.atan2(fx,fz);tvx=fx*.01;tvz=fz*.01;sideH=sideHPrev=angWrap(h+side*Math.PI/2);}
- function pickSide(face:number){// keep the camera on open ground: the side whose arm is longer (ties: the camera's current side)
+ function pickSide(face:number){// broadcast rule (CAM-P0b): stay on the current side (the stick keeps its meaning); swap only when this side is
+  // blocked (arm < 60 % free: a wall, a narrow street) AND the other side is clearly more open. Only when the view starts or returns, never mid-walk.
   const ctx=ctxOf();if(!ctx){return;}const sc=(s:number)=>{const hh=angWrap(face+s*Math.PI/2);viewPose('side',env,hh,B);return armFree(env.px,env.py,env.pz,B,ctx);};
-  const a=sc(side),b=sc(-side);if(b>a+.25)side=-side as 1|-1;sideH=sideHPrev=angWrap(face+side*Math.PI/2);}
+  const a=sc(side),b=sc(-side);if(a<.6&&b>a+.25)side=-side as 1|-1;sideH=sideHPrev=angWrap(face+side*Math.PI/2);}
  let pvx=0,pvz=0;
- function step(f:Frame,k:number){const vx=pvx+(f.vx-pvx)*k,vz=pvz+(f.vz-pvz)*k;
+ function step(f:Frame,k:number){/* CAM-P0b: inside a long frame the velocity turns; interpolate its angle + speed (not the vector: a straight
+  line through a reverse shrinks + skews it, 11.4 mm off the even-frame path on a 0.4 s reverse) */
+  const s0=Math.hypot(pvx,pvz),s1=Math.hypot(f.vx,f.vz);let vx:number,vz:number;
+  if(s0>.05&&s1>.05){const a0=Math.atan2(pvx,pvz),a=a0+angWrap(Math.atan2(f.vx,f.vz)-a0)*k,sp=s0+(s1-s0)*k;vx=Math.sin(a)*sp;vz=Math.cos(a)*sp;}else{vx=pvx+(f.vx-pvx)*k;vz=pvz+(f.vz-pvz)*k;}
   uPrev=u;hPrev=h;sideHPrev=sideH;armPrev=arm;
   if(u<1)u=Math.min(1,u+STEP/dur);
   const a=1-Math.exp(-STEP/TURN.lp);tvx+=(vx-tvx)*a;tvz+=(vz-tvz)*a;
@@ -141,7 +151,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
   /** Town, right after the follow camera's lookAt. */
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;
-   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;
+   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.lift=f.lift??0;near=99;
    if(!lens.mine&&!detected&&!claimed()){lens.fov0=cam.fov;lens.far0=cam.far;}env.fov0=lens.fov0;env.far0=lens.far0;
    lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
    const was=frameClaims.size;frameClaims.clear();for(let i=0;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);
@@ -165,7 +175,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
     if(k<1){const ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*k;D.y=ay+(D.y-ay)*k;D.z=az+(D.z-az)*k;}
     if(ctx.ground){const g=ctx.ground(D.x,D.z)+ARM.ground;if(D.y<g)D.y=g;}}
    if(target==='close'||target==='classic')arm=armPrev=1;
-   cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far);writing=true;
+   cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
    const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){desired.s=-fx/l;desired.c=-fz/l;}
   },
@@ -176,6 +186,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
    else moved=chosen!=='classic'&&(Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3||cam.fov!==lens.fov0||cam.far!==lens.far0);
    if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
   },
+  /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
+  get near(){return near;},
   /** For scripts and tests. */
   debug(){return {view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far};},
  };
