@@ -81,15 +81,40 @@ function tables(L){
 
 if(process.env.QUICK==='1'){const {L}=require('./lib/tsLoad.cjs');globalThis.__fiStadium2Land=L('lib/town/stadium2Land.ts');tables(L);console.log(failed?failed+' FAILED':'all passed (quick)');process.exit(failed?1:0);}
 const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
+/* RC-49b: how far a collider's square reaches into a convex polygon (m; <= 0 = outside): the deepest of its corners + centre */
+const depthIn=(p,o)=>{let a=0;for(let i=0;i<p.length;i++){const q=p[i],w=p[(i+1)%p.length];a+=q[0]*w[1]-w[0]*q[1];}const c=a<0?p.slice().reverse():p;let best=-1e9;
+ for(const [ax,az] of [[0,0],[-1,-1],[1,-1],[1,1],[-1,1]]){const x=o.x+ax*o.w/2,z=o.z+az*o.d/2;let m=1e9;for(let i=0;i<c.length;i++){const A=c[i],B=c[(i+1)%c.length],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<1e-6)continue;m=Math.min(m,((B[0]-A[0])*(z-A[1])-(B[1]-A[1])*(x-A[0]))/l);}best=Math.max(best,m);}return best;};
 (async()=>{const env=await loadIslandWorld(ROOT,{search:'?look=comic&lag_stadium2=1'}),{L,obstacles}=env;const {G,tt,by}=tables(L);
  ok('island build: no collider in any paved link; nothing but the platform\'s own kit on the halts\' platforms',()=>{const bad=[];
-  for(const [x0,z0,x1,z1,w] of [...G.S2_RAIL_LINKS,...L('lib/town/stadium2/shuttleLine.ts').SHUTTLE_LINKS.map(k=>[k.from[0],k.from[1],k.to[0],k.to[1],k.width])]){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
+  for(const [x0,z0,x1,z1,w] of L('lib/town/stadium2/shuttleLine.ts').SHUTTLE_LINKS.map(k=>[k.from[0],k.from[1],k.to[0],k.to[1],k.width])){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
    for(const o of obstacles){const r=Math.max(o.w,o.d)/2,t=Math.max(0,Math.min(1,((o.x-x0)*dx+(o.z-z0)*dz)/(l*l))),d=Math.hypot(o.x-(x0+dx*t),o.z-(z0+dz*t));if(d<w/2+r-.05&&t>.02&&t<.98)bad.push(`link (${x0},${z0}): (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
+  /* RC-49b: the rail links by their real paving (railStops s2LinkQuads: the Lily link's notch round the crossing gate's post), the
+     collider's own square against each quad (it may touch the edge: 0.05 m), the platform end (the first 2 %) left out as before */
+  const RS=L('lib/town/stadium2/railStops.ts');for(const Lk of G.S2_RAIL_LINKS){const [x0,z0,x1,z1]=Lk,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
+   for(const o of obstacles){const t=((o.x-x0)*dx+(o.z-z0)*dz)/(l*l);if(t<.02||t>1.2)continue;if(RS.s2LinkQuads(Lk).some(q=>depthIn(q,o)>.05))bad.push(`link (${x0},${z0}): (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
   for(const id of ['sands','lily']){const st=by(id);for(const o of obstacles){const h=tt.trackNearest(o.x,o.z,8);if(!h||Math.abs(((h.s-st.s)%tt.TRACK.length+tt.TRACK.length*1.5)%tt.TRACK.length-tt.TRACK.length/2)>14||h.side!==st.side)continue;
    if(h.d>1.6&&h.d<5.2&&Math.max(o.w,o.d)>1.25)bad.push(`${id} platform: (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
   assert.deepEqual(bad.slice(0,12),[]);});
- ok('cost: each halt <= 600 triangles (platform + shelter + bench + lamp + board posts), links 2 each',()=>{const R=L('lib/town/trainWorld.ts').RAIL_STOP_TRIS;console.log('     tris',JSON.stringify(R));
-  assert(R.sands>0&&R.sands<=600&&R.lily>0&&R.lily<=600,'<= 600');assert.equal(R.links,G.S2_RAIL_LINKS.length*2);});
+ ok('RC-49b: no crossing gate post (9 crossings) and no rail furniture by the halts / shuttle stops stands in a walk path: park trails, the west crossing paths (W4), the north beach paths, the Sands halt path + forecourt, the rail + shuttle links',()=>{
+  const TT=L('lib/town/trainTrack.ts'),WL=L('lib/town/westParkLayout.ts'),SH=L('lib/town/shoreline.ts'),RL=L('lib/town/stadium2/roadLink.ts'),RLB=L('lib/town/stadium2/roadLinkBuild.ts'),LB=L('lib/town/stadium2/landscapeBuild.ts'),SLm=L('lib/town/stadium2/shuttleLine.ts'),RS=L('lib/town/stadium2/railStops.ts');
+  const S=[],rib=(pts,half,id)=>{for(let i=1;i<pts.length;i++){const q=[];for(const [j,sg] of [[i-1,1],[i,1],[i,-1],[i-1,-1]]){const a=pts[Math.max(0,j-1)],b=pts[Math.min(pts.length-1,j+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,h=typeof half==='function'?half(j):half;q.push([pts[j][0]-dz/l*h*sg,pts[j][1]+dx/l*h*sg]);}S.push({id,p:q});}};
+  for(const t of WL.PARK_TRAILS)rib(WL.trailPoints(t),WL.TRAIL_WIDTH/2,'trail:'+t.id);
+  for(const p of LB.s2WestPathEdges())for(const k of ['inland','beach']){const g=p[k];for(let i=1;i<g.L.length;i++)S.push({id:'w4:'+p.id+':'+k,p:[g.L[i-1],g.L[i],g.R[i],g.R[i-1]]});}
+  for(const b of SH.NORTH_BEACH_PATHS)S.push({id:'north-beach '+b.x,p:[[b.x-b.w/2,b.z-b.d/2],[b.x+b.w/2,b.z-b.d/2],[b.x+b.w/2,b.z+b.d/2],[b.x-b.w/2,b.z+b.d/2]]});
+  {const P=RL.RL_HALT_LINE;let T=0;const Sx=[0];for(let i=1;i<P.length;i++){T+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);Sx.push(T);}rib(P,i=>RL.rlHaltHalf(Sx[i],T),'sands-halt-path');}
+  if(RLB.rlHaltPad&&RLB.rlHaltPad())S.push({id:'sands-forecourt',p:RLB.rlHaltPad().outer});
+  for(const Lk of G.S2_RAIL_LINKS)for(const q of RS.s2LinkQuads(Lk))S.push({id:'link '+Lk[0],p:q});
+  for(const k of SLm.SHUTTLE_LINKS){const [x0,z0]=k.from,[x1,z1]=k.to,l=Math.hypot(x1-x0,z1-z0),nx=-(z1-z0)/l*k.width/2,nz=(x1-x0)/l*k.width/2;S.push({id:'shuttle-link',p:[[x0+nx,z0+nz],[x1+nx,z1+nz],[x1-nx,z1-nz],[x0-nx,z0-nz]]});}
+  const onPlatform=o=>{const h=TT.trackNearest(o.x,o.z,8);return !!h&&h.d>1.4&&h.d<5.5&&TT.TRAIN_STATIONS.some(st=>Math.abs(((h.s-st.s)%TT.TRACK.length+TT.TRACK.length*1.5)%TT.TRACK.length-TT.TRACK.length/2)<=15.2&&h.side===st.side);};
+  const bad=[],seen=new Set(),check=(o,why)=>{if(seen.has(o)||onPlatform(o))return;seen.add(o);for(const s of S){const d=depthIn(s.p,o);if(d>.02){bad.push(`${why} (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(2)} m: ${d.toFixed(2)} m into ${s.id}`);break;}}};
+  let posts=0;for(const c of TT.TRAIN_CROSSINGS){const a=TT.trackAt(c.s);for(const v of [-3.1,3.1]){const u=-(c.width/2+.5)+(c.skew||0)*v,x=a.x+a.tz*v+a.tx*u,z=a.z-a.tx*v+a.tz*u,o=obstacles.find(q=>q.train&&Math.abs(q.x-x)<.01&&Math.abs(q.z-z)<.01);if(!o)continue;posts++;
+   if(c.id==='beach-kitchen-square'){/* the square is an open 33 m plaza (not a walk line); its post stands where the LIVE one does (owner decision, RC-49b hand-back) */continue;}check(o,c.id+' gate post');}}
+  assert(posts>=16,`found ${posts} gate posts (9 crossings x 2 over land)`);
+  const spots=[...TT.TRAIN_STATIONS.filter(s=>s.halt).map(s=>TT.trackAt(s.s)),...SLm.SHUTTLE_STOPS.map(s=>SLm.shuttleAt(s.sMid))];
+  for(const sp of spots)for(const o of obstacles)if(o.train&&Math.hypot(o.x-sp.x,o.z-sp.z)<25)check(o,'rail furniture');
+  assert.deepEqual(bad,[]);});
+ ok('cost: each halt <= 600 triangles (platform + shelter + bench + lamp + board posts), links 2 each (RC-49b: + 2 for the Lily link\'s notch)',()=>{const R=L('lib/town/trainWorld.ts').RAIL_STOP_TRIS;console.log('     tris',JSON.stringify(R));
+  assert(R.sands>0&&R.sands<=600&&R.lily>0&&R.lily<=600,'<= 600');assert.equal(R.links,G.S2_RAIL_LINKS.reduce((t,Lk)=>t+L('lib/town/stadium2/railStops.ts').s2LinkQuads(Lk).length*2,0));assert(R.links<=G.S2_RAIL_LINKS.length*2+2,'one notch');});
  ok('Z1 night glow (AUDIT-3 minor 8): each halt has two lanterns in STATION_LANTERNS (the lamp post + one under the shelter roof), the shelter one over its platform top and under the roof',()=>{const SL=L('lib/town/trainWorld.ts').STATION_LANTERNS,RS=L('lib/town/stadium2/railStops.ts');
   for(const id of ['sands','lily']){const st=by(id),h=RS.S2_HALTS.find(q=>q.id===id),near=SL.filter(l=>Math.hypot(l.x-h.x,l.z-h.z)<16);
    assert.equal(near.length,2,`${id}: 2 lanterns (${near.length})`);const sh=near.find(l=>Math.abs(l.y-l.floor-RS.HALT_LAMP_Y)<.01);assert(sh,`${id}: the shelter lantern`);

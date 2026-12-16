@@ -161,6 +161,16 @@ export function s2WestPathEdges(){const W=S2_WEST_PATHS,R=WEST_SAND_RULE,sm=(a:n
   const rB=bp.map(q=>Math.hypot(q[0]-far[0],q[1]-far[1])),Fb=Math.min(F,runEnd*.5),B=runEnd,FE=Math.min(R.edge,B*.5);
   const beach=leg(bp,i=>W.w/2*(1-(1-R.tip)*sm(Math.min(1,runEnd-1),runEnd,rB[i])),i=>1-sm(0,Fb,rB[i]),footAt(side(far)),[ox,oz]);
   const mid=bp.map(q=>[q[0],q[1]] as P2),kC=rB.map(r=>sm(-1.5,B,r)),kE=rB.map((r,i)=>Math.max(kC[i],sm(-2,FE,r)));
+  /* RC-49b (stadium2-railstops: park-west's beach-side gate post stood 0.3 m inside this leg's flare to the deck corner): a crossing gate's
+     post (trainRunning buildCrossing: v +-3.1, u = -(width / 2 + 0.5) + skew v, a 0.3 m collider) inside a leg, or within 0.3 m of its
+     edge, moves that edge's nearest row (never the foot row) to 0.5 m deck-side and 0.55 m path-side of the post: the edge goes round it */
+  for(const v of [-3.1,3.1]){const u=-(c.width/2+.5)+(c.skew??0)*v,px=a.x+a.tz*v+a.tx*u,pz=a.z-a.tx*v+a.tz*u;
+   for(const lg of [inland,beach]){const n=lg.L.length,poly=(i:number)=>[lg.L[i-1],lg.L[i],lg.R[i],lg.R[i-1]];let hit=false;
+    for(let i=1;i<n&&!hit;i++){const q=poly(i);let inn=true,near=1e9,sg=0;for(let j=0;j<4;j++){const A=q[j],B=q[(j+1)%4],l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,cr=((B[0]-A[0])*(pz-A[1])-(B[1]-A[1])*(px-A[0]))/l;if(cr){if(!sg)sg=Math.sign(cr);else if(Math.sign(cr)!==sg)inn=false;}near=Math.min(near,Math.abs(cr));}
+     if(inn||near<.3)hit=true;if(!inn&&near<.3&&q.every((A,j)=>{const B=q[(j+1)%4],l2=(B[0]-A[0])**2+(B[1]-A[1])**2||1,t=((px-A[0])*(B[0]-A[0])+(pz-A[1])*(B[1]-A[1]))/l2;return t<0||t>1;}))hit=false;}
+    if(!hit)continue;const ne=(E:P2[])=>{let bi=1,bd=1e9;for(let i=1;i<n;i++){const d=Math.hypot(E[i][0]-px,E[i][1]-pz);if(d<bd){bd=d;bi=i;}}return [bi,bd];};
+    const [li,ld]=ne(lg.L),[ri,rd]=ne(lg.R),E=ld<=rd?lg.L:lg.R,bi=ld<=rd?li:ri,cx=(lg.L[bi][0]+lg.R[bi][0])/2,cz=(lg.L[bi][1]+lg.R[bi][1])/2,al=Math.sign((cx-px)*a.tx+(cz-pz)*a.tz)||1,dv=-Math.sign(v);
+    E[bi]=[px+a.tz*dv*.5+a.tx*al*.55,pz-a.tx*dv*.5+a.tz*al*.55];}}
   return {id:p.id,inland:{...inland,c:inPts},beach:{...beach,c:mid,kE,kC},runEnd};});}
 /** ROUND3-R3: the court's step seats: one collider over both rows (solid in the walk data; nothing steps up 0.45 m). */
 export function courtSeatBox(){const S=S2_COURT.seats;return {x:(S.x0+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-S.x0,d:S.z1-S.z0};}

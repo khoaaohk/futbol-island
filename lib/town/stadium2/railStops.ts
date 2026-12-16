@@ -40,14 +40,19 @@ export const S2_TRAINS=4;
 export const S2_NORTH_NPC={stand:{x:172.43,z:-202.15,yaw:6.2},bench:{x:175.2,z:-201.62,yaw:3.06}} as const;/* (moved -3.91, -0.3 with the platform: 166 not 170, the curve east of it is 194 m) */
 /** The paved links (trainWorld.ts): flat strips [x0, z0, x1, z1, width] from a platform to the shuttle stop / the street; Z2: an optional
  *  end-edge direction [.., ex, ez] (unit): the far end is cut along it through (x1, z1) (a link ending on a path's edge). */
-export const S2_RAIL_LINKS:readonly (readonly [number,number,number,number,number,number?,number?])[]=[
+export type S2Link=readonly [number,number,number,number,number,number?,number?,number?,number?];
+export const S2_RAIL_LINKS:readonly S2Link[]=[
  /* merge-a: the Kick-about Sands link is stadium-shuttle2's SHUTTLE_LINKS[0] (re-aimed at this platform's back edge); its second leg to
     (-91.5,105.5) is gone (shuttle2's south link now joins the pond walk by the footpath junction, shuttleLine.ts) */
  /* Z2 (owner 198 / AUDIT-3: the pale slab crossed the north path at another angle and ran 1.1 m past its centre): the Lily Pond link carries
     the platform's line on from its EAST END (u 15: from under the end footing), v 2..5.45 (the deck's foot line to the platform's back
     edge: no grass sliver against the track bed or the deck's foot corner), and stops ON the south-east-beach trail's west edge: its end edge
     runs along that edge (ex, ez = the trail's straight: westParkLayout trailPoints), one shared edge, no overlap (5 m) */
- [-106.83,112.98,-101.75,111.62,3.45,.0364,.9993],
+ /* RC-49b (stadium2-railstops: the near crossing gate's post (trainRunning buildCrossing, 0.3 m collider at (-102.4, 112.4)) stood 0.66 m
+    inside this link's track-side end; the gates stay on one side of the path, 5a was dropped for bytes): the link leaves a notch round it:
+    its track-side far corner is open from 0.4 m short of the post (along) and 0.4 m path-side of it (across) out to the deck's foot line and
+    the trail edge, so the post stands on the ground beside the path and the walk platform -> link -> trail keeps 1.9 m of shared edge */
+ [-106.83,112.98,-101.75,111.62,3.45,.0364,.9993,4.04,.21/* the post at 4.44, 0.61 in the link frame */],
  [154.3,-200.9,148,-191.5,2.6],[148,-191.5,148,-166,2.6],// North platform (u 12, west end) -> between the Kit Shop and its west neighbour -> its door side (39 m)
 ];
 /** The switch-on station table: today's five with North moved, plus the two halts in lap order. */
@@ -116,12 +121,19 @@ type PlaneLike={getAttribute(n:string):{array:Float32Array;needsUpdate:boolean};
 /** Z1: the shelter lantern: m in front of the shelter's back wall, and its body centre over the platform top (above the bench, under the roof). */
 export const HALT_LAMP_BACK=.45,HALT_LAMP_Y=2.15;
 export const HALT_BOARD={w:4.06,h:1.4,y:2.05,backW:3.6,backY:1.45,backProud:.04} as const;
-/** The paved links (S2_RAIL_LINKS): flat strips 3 cm over the ground in the platform paint (2 triangles each), each merged into its
+/** The paved links (S2_RAIL_LINKS): flat strips 3 cm over the ground in the platform paint (2 triangles each; 4 with a notch), each merged into its
  *  50 m cell's platform batch. */
-export function s2Links(k:Kit){k.tris.links=0;for(const L of S2_RAIL_LINKS){const [x0,z0,x1,z1,w]=L,q=new k.Geo(),dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2,y=.03;
- const [a,b]=s2LinkEnd(L);q.quad([x0+nx,y,z0+nz],[a[0],y,a[1]],[b[0],y,b[1]],[x0-nx,y,z0-nz],[(x0+x1)/2,-1,(z0+z1)/2]);k.tris.links+=2;k.emit(q,k.C.platform,Math.round((x0+x1)/2),Math.round((z0+z1)/2));}}
+export function s2Links(k:Kit){k.tris.links=0;for(const L of S2_RAIL_LINKS){const [x0,z0,x1,z1]=L,q=new k.Geo(),y=.03,inside=[(x0+x1)/2,-1,(z0+z1)/2],Q=s2LinkQuads(L);
+ for(const P of Q)q.quad([P[0][0],y,P[0][1]],[P[1][0],y,P[1][1]],[P[2][0],y,P[2][1]],[P[3][0],y,P[3][1]],inside);k.tris.links+=Q.length*2;k.emit(q,k.C.platform,Math.round((x0+x1)/2),Math.round((z0+z1)/2));}}
+/** RC-49b: a link's paving as convex quads (x, z; start left, far left, far right, start right). With a notch (L[7] = along from the start,
+ *  L[8] = across, its sign picks the side: + = left) the far corner on that side is left open from (L[7], L[8]) out to the side and the
+ *  end edges (a crossing gate's post stands in it): one quad on that side up to L[7], one over the rest up to the end edge. */
+export function s2LinkQuads(L:S2Link):[number,number][][]{const [x0,z0,x1,z1,w,,,ta,sa]=L,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,h=w/2;
+ const [a,b]=s2LinkEnd(L),S=(t:number,s:number):[number,number]=>[x0+ux*t-uz*s,z0+uz*t+ux*s];if(ta===undefined||sa===undefined)return [[S(0,h),a,b,S(0,-h)]];
+ const sg=Math.sign(sa)||1,F=sg>0?a:b,G=sg>0?b:a,k=(sg*h-sa)/(2*sg*h)/* F -> G along the end edge */,E:[number,number]=[F[0]+(G[0]-F[0])*k,F[1]+(G[1]-F[1])*k];
+ return sg>0?[[S(0,h),S(ta,h),S(ta,sa),S(0,sa)],[S(0,sa),E,b,S(0,-h)]]:[[S(0,sa),S(ta,sa),S(ta,-h),S(0,-h)],[S(0,h),a,E,S(0,sa)]];}
 /** Z2: a link's far corners (left = +normal side, right): square across, or on the end edge (ex, ez) through (x1, z1). */
-export function s2LinkEnd(L:readonly [number,number,number,number,number,number?,number?]):[[number,number],[number,number]]{const [x0,z0,x1,z1,w,ex,ez]=L,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;
+export function s2LinkEnd(L:S2Link):[[number,number],[number,number]]{const [x0,z0,x1,z1,w,ex,ez]=L,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;
  if(ex===undefined||ez===undefined)return [[x1+nx,z1+nz],[x1-nx,z1-nz]];const hit=(sx:number,sz:number):[number,number]=>{const t=((x1-sx)*ez-(z1-sz)*ex)/(dx*ez-dz*ex);return [sx+dx*t,sz+dz*t];};return [hit(x0+nx,z0+nz),hit(x0-nx,z0-nz)];}
 /** The board atlas (trainWorld.ts stationAtlas): a halt's "STADIUM SHUTTLE" sign in its row's free right part (x0 .. 1024). */
 export function s2HaltSign(g:CanvasRenderingContext2D,y0:number,x0:number,H:number,sans:string){const W=1024-x0,cx=x0+W/2;
