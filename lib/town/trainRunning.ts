@@ -125,15 +125,18 @@ export const XING_COMIC_ARM=3.4;
 /** Y5-crossbuck (tests): a crossing machine's frame per post: the mast top, the X's centre, the path direction the X and lamps face (local). */
 // ---------------------------------------------------------------- crossings (one mesh each; arms = "wheels", lamps = indicators)
 function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn();
- const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g=new VGeo();
+ const L=trainLayout(),c=TRAIN_CROSSINGS[ci],a=trackAt(c.s),i=Math.round(wrapS(c.s)/TRACK_DS)%TRACK.n,bed=L.profile.bed[i],g0=new VGeo(),g2=new VGeo();
  // local frame: +z along the line (the arms lie along it, across the path), +x left of travel, y up from the bed
  const uBase=-(c.width/2+.5),len=comicOn()?Math.min(c.width+.6,XING_COMIC_ARM):c.width+.6;// comic (owner 275: "very tall plain crossing poles"): a raised arm on a wide footpath crossing (9.6 m: a 10 m pole) is capped: a half barrier at a believable height
  // Phase 4: a footpath crossing's machine is smaller (5 post bands, lamps at 1.5 m, the arm at 0.85 m: hip height for walkers).
  const bands=c.ped?5:7,lampY=c.ped?1.5:2.05,barY=c.ped?1.74:2.32,armY=c.ped?.85:1;
  // A skewed footpath (c.skew: metres along the line per metre across it) shifts each side's post and arm with the path, so the
  // post stands beside the path on both sides and the arm spans it.
- const CM=comicOn(),SK=c.skew??0,cX=1/Math.hypot(1,SK),sX=SK*cX,pp=CM?(barY+.89)/bands:.32/* comic: the mast's top = barY + 0.93 (the bell's foot; the X's centre is barY + 0.5) */,pe=CM?pp+.04:.36;/* Y5 / RC-49 (owner 192): comic, the mast runs up through the X to the bell (same bands, longer pitch) */
- for(const v of [-3.1,3.1]){const u0=uBase+SK*v;
+ const CM=comicOn(),S0=c.skew??0,cX=1/Math.hypot(1,S0),pp=CM?(barY+.89)/bands:.32/* comic: the mast's top = barY + 0.93 (the bell's foot; the X's centre is barY + 0.5) */,pe=CM?pp+.04:.36;/* Y5 / RC-49 (owner 192): comic, the mast runs up through the X to the bell (same bands, longer pitch) */
+ /* Z1 5a (owner Dec 16: gates on both sides): comic, the far post (v > 0) stands diagonally opposite, across the path: built mirrored
+    (skew -> -skew, u -> -u) into g2, drawn by a child mesh with a z-mirrored matrix on the SAME material (its arm rises with the same
+    uWheel angle); +1 draw a shown crossing, +0 programs / materials / triangles. Classic: one mesh as shipped. */
+ for(const v of [-3.1,3.1]){const M=CM&&v>0,g=M?g2:g0,SK=M?-S0:S0,sX=SK*cX,u0=uBase+SK*v;
   const pv:V=[v-Math.sign(v)*.2,armY,u0],seg=Math.max(4,Math.round(len/.6));
   if(XSOFT){// Rail + beach props (Nov 27, owner 186: "more rounded and less blocky"): a round striped pole with a ball cap on a rounded
    // foot, round lamp housings (lens front and back, little visors), a rounded lamp bar, motor box and counterweight, and a round
@@ -161,12 +164,12 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
    const yc=barY+.5,r=.46,w=.06,q=Math.SQRT1_2;for(const sx of [-1,1])for(const dy of [-1,1]){const P=(t:number,o:number):V=>{const h=q*t+q*o,a=sx*.08;return [v+a*cX-h*sX,yc+q*t*dy-q*o*dy,u0+a*sX+h*cX];},ins:V=[v,yc,u0];/* Y5: flush on the mast (8 cm), facing along the (skewed) path */
     g.quad(P(-r,-w),P(-r,w),P(r,w),P(r,-w),'#f6f1e4',ins);for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',[v-sx*.5*cX,yc,u0-sx*.5*sX]);}
    g.box(v,barY+.98,u0,.07,.05,.07,COL.metal);g.box(v,barY+1.06,u0,.045,.035,.045,COL.yellow);}
-  if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*u0,z:a.z-a.tx*v+a.tz*u0,w:.3,d:.3,train:true} as Obstacle);}
- const look=createVehicleMaterial(),mesh=new T.Mesh(g.build(),look.material);mesh.name='train-crossing-'+c.id;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
+  if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*(M?-u0:u0),z:a.z-a.tx*v+a.tz*(M?-u0:u0),w:.3,d:.3,train:true} as Obstacle);}
+ const look=createVehicleMaterial(),mesh=new T.Mesh(g0.build(),look.material);mesh.name='train-crossing-'+c.id;if(CM){const m2=new T.Mesh(g2.build(),look.material);m2.matrix.makeScale(1,1,-1);m2.matrixAutoUpdate=false;mesh.add(m2);}mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
  const z=new T.Vector3(a.tx,0,a.tz),y=new T.Vector3(0,1,0),x=new T.Vector3().crossVectors(y,z);mesh.matrix.makeBasis(x,y,z).setPosition(a.x,bed,a.z);mesh.matrixWorldNeedsUpdate=true;
  mesh.visible=false;look.lamp.set(0,0,0,0);look.wheel.set(Math.cos(1.55),-Math.sin(1.55),0,0);
  /* Nov 27 2026 (owner 204): the twin lamps' world spots per post ([left, right] × 2 posts) for their glow (trainNightGlow.signal) */
- const lampAt:number[][]=[];for(const v of [-3.1,3.1]){const u0=uBase+SK*v;for(const dz of [-.12,.12]){const u=u0+dz;lampAt.push([a.x+x.x*v+a.tx*u,bed+lampY,a.z+x.z*v+a.tz*u]);}}
+ const lampAt:number[][]=[];for(const v of [-3.1,3.1]){const M=CM&&v>0,u0=uBase+(M?-S0:S0)*v;for(const dz of [-.12,.12]){const u=(u0+dz)*(M?-1:1);lampAt.push([a.x+x.x*v+a.tx*u,bed+lampY,a.z+x.z*v+a.tz*u]);}}
  return {mesh,look,x:a.x,z:a.z,show:c.ped?XING_SHOW_PED:XING_SHOW,lamps:false,arm:0,target:0,moving:false,flash:0,lampAt,bed};
 }
 

@@ -52,7 +52,7 @@ export const S2_RAIL_LINKS:readonly S2Link[]=[
     inside this link's track-side end; the gates stay on one side of the path, 5a was dropped for bytes): the link leaves a notch round it:
     its track-side far corner is open from 0.4 m short of the post (along) and 0.4 m path-side of it (across) out to the deck's foot line and
     the trail edge, so the post stands on the ground beside the path and the walk platform -> link -> trail keeps 1.9 m of shared edge */
- [-106.83,112.98,-101.75,111.62,3.45,.0364,.9993,4.04,.21/* the post at 4.44, 0.61 in the link frame */],
+ [-106.83,112.98,-101.75,111.62,3.45,.0364,.9993/* RC-49b: no notch: with 5a the far gate stands across the path (s2LinkQuads keeps the notch option, L[7] / L[8]) */],
  [154.3,-200.9,148,-191.5,2.6],[148,-191.5,148,-166,2.6],// North platform (u 12, west end) -> between the Kit Shop and its west neighbour -> its door side (39 m)
 ];
 /** The switch-on station table: today's five with North moved, plus the two halts in lap order. */

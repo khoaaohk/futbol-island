@@ -17,6 +17,7 @@ import {lampPost} from '../lampPost';
 import {onIsland,distanceToShore} from '../shoreline';
 import {trackNearest,trackAt,leftNormal,TRAIN_CROSSINGS} from '../trainTrack';
 import {XING_FOOT} from '../trainLayout';
+import {comicOn} from '../../graphics/comicLook';
 import {SAND_COLOR} from '../../graphics/groundTint';
 import {nearWestWall,terraceOutline,westNatural,WEST,WEST_TERRACE} from '../westElevation';
 import {WALL} from '../westTerrain';
@@ -164,7 +165,7 @@ export function s2WestPathEdges(){const W=S2_WEST_PATHS,R=WEST_SAND_RULE,sm=(a:n
   /* RC-49b (stadium2-railstops: park-west's beach-side gate post stood 0.3 m inside this leg's flare to the deck corner): a crossing gate's
      post (trainRunning buildCrossing: v +-3.1, u = -(width / 2 + 0.5) + skew v, a 0.3 m collider) inside a leg, or within 0.3 m of its
      edge, moves that edge's nearest row (never the foot row) to 0.5 m deck-side and 0.55 m path-side of the post: the edge goes round it */
-  for(const v of [-3.1,3.1]){const u=-(c.width/2+.5)+(c.skew??0)*v,px=a.x+a.tz*v+a.tx*u,pz=a.z-a.tx*v+a.tz*u;
+  for(const v of [-3.1,3.1]){const u=comicOn()&&v>0?c.width/2+.5+(c.skew??0)*v:-(c.width/2+.5)+(c.skew??0)*v/* 5a: comic, the far post across the path */,px=a.x+a.tz*v+a.tx*u,pz=a.z-a.tx*v+a.tz*u;
    for(const lg of [inland,beach]){const n=lg.L.length,poly=(i:number)=>[lg.L[i-1],lg.L[i],lg.R[i],lg.R[i-1]];let hit=false;
     for(let i=1;i<n&&!hit;i++){const q=poly(i);let inn=true,near=1e9,sg=0;for(let j=0;j<4;j++){const A=q[j],B=q[(j+1)%4],l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,cr=((B[0]-A[0])*(pz-A[1])-(B[1]-A[1])*(px-A[0]))/l;if(cr){if(!sg)sg=Math.sign(cr);else if(Math.sign(cr)!==sg)inn=false;}near=Math.min(near,Math.abs(cr));}
      if(inn||near<.3)hit=true;if(!inn&&near<.3&&q.every((A,j)=>{const B=q[(j+1)%4],l2=(B[0]-A[0])**2+(B[1]-A[1])**2||1,t=((px-A[0])*(B[0]-A[0])+(pz-A[1])*(B[1]-A[1]))/l2;return t<0||t>1;}))hit=false;}

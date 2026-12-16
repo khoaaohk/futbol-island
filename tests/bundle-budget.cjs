@@ -59,7 +59,7 @@ const MEASURED={jsGzip:2463*1024,jsRaw:7083*1024,cssGzip:54*1024};// diet-1 buil
    pass-lesson engine (lib/passPuzzle + learningPass.ts' engine half, ~48 raw) loads when a coach lesson starts (learningPassLazy.ts), the
    train talk pools (~20 raw) on the first train ride, arcadeToday reads expertIds.ts instead of the expert scenarios. Budget LOWERED to
    measured + 8 raw / + 3 gzip (2661 -> 2637, 7620 -> 7559) so the freed room stays a guard: a raise still needs a trim attempt first. */
-const JS_GZIP_BUDGET_KB=2642.7/* brand-fi (owner Dec 14: "you can raise the limit"): 2642.5 -> 2642.7 for the Futbol Island Stadium name swap (build 3 measured 2642.654) *//* round5 release prep (owner Dec 14: "okay to raise limit"): the ceiling held all week */,JS_RAW_BUDGET_KB=7570/* release-gate (owner Dec 14: "yes on the two limits"): release build .next-rcrel measures 7568 KB raw */;
+const JS_GZIP_BUDGET_KB=2706275/1024/* owner Dec 16: +150 B for crossing gates on both sides + lamps facing the path ("yes raise the limit"): 2,706,125 -> 2,706,275 B exact *//* brand-fi (owner Dec 14: "you can raise the limit"): 2642.5 -> 2642.7 for the Futbol Island Stadium name swap (build 3 measured 2642.654) *//* round5 release prep (owner Dec 14: "okay to raise limit"): the ceiling held all week */,JS_RAW_BUDGET_KB=7570/* release-gate (owner Dec 14: "yes on the two limits"): release build .next-rcrel measures 7568 KB raw */;
 const BUDGET={jsGzip:JS_GZIP_BUDGET_KB*1024,jsRaw:JS_RAW_BUDGET_KB*1024,cssGzip:Math.round(MEASURED.cssGzip*1.05)};
 const GAME_KEY='components/root/gameLoader.ts -> ./Game';
 
