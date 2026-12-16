@@ -21,7 +21,7 @@ import {globePlace,GLOBE_PROJECTOR,GLOBE_RULES,type GlobeStatId} from './placeme
 import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
 import {paintGlobeAtlas,atlasCheck,ATLAS_CHECK} from './atlasPaint';
 import {globePanel} from './globePanelState';
-import {globeViewState,globeFadeTarget,globeFadeStep,type GlobeViewState} from './globeView';
+import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep,globeFarLink,type GlobeViewState} from './globeView';
 import {linkedTexturedMaterial,STORE_LEVEL,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
 import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from '../outline';
@@ -185,7 +185,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   if(wait){raf=requestAnimationFrame(tick);return;}
   step++;if(step<=4)raf=requestAnimationFrame(tick);void t0;};
  raf=requestAnimationFrame(tick);
- const camPos=new T.Vector3(),anchor=new T.Vector3();let vS:GlobeViewState=0,vT=0,vX=0,vY=0,vZ=0;/* week-W1: the see-through rule's state, clock, last camera */
+ const camPos=new T.Vector3(),anchor=new T.Vector3();let vS:GlobeViewState=0,vT=0,vX=0,vY=0,vZ=0,vF=0,dF=1;/* Y7: vF the see-through fade, dF the distance fade (the far view's cross-fade: starts hidden, eases in) *//* week-W1: the see-through rule's state, clock, last camera */
  const kioskTargets=G.kiosks.map((k,i)=>globeKioskTarget(k,i,G.y));let outlines:PlaceOutlines|null=null;/* round4-Q8: nothing built until a kiosk is first shown */
  return {
   stats,get ready(){return shown;},/** measurement only (the cost runs: with / without): hide every globe draw */hide(h:boolean){forceHide=h;},get near(){return near?.stat??null;},place:G,
@@ -201,7 +201,11 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
        the walker = see-through; eased over ~0.3 s by the clock (a camera jump > 8 m, e.g. a teleport, sets it at once) */
     {const now=performance.now(),dt=vT?(now-vT)/1000:0,jump=Math.hypot(camPos.x-vX,camPos.y-vY,camPos.z-vZ)>8;vT=now;vX=camPos.x;vY=camPos.y;vZ=camPos.z;
      vS=on?globeViewState(camPos.x,camPos.y,camPos.z,group!.position.x,group!.position.y,group!.position.z,G.r,c.x,G.y,c.z,vS):0;const tg=globeFadeTarget(vS);
-     uni.uFade.value=jump?tg:globeFadeStep(uni.uFade.value,tg,dt);}
+     vF=jump?tg:globeFadeStep(vF,tg,dt);
+     /* Y7 (owner: "from far away, i should see a faint hologram of the globe"): the far view (globeFar.ts) stands in beyond GLOBE_FAR.band;
+        this sphere fades in across the band by distance with the same dither + clock, and tells the far view its fade (never both at
+        full, never neither); beyond the band it is not drawn at all (was: drawn to GLOBE_RANGE.far once mounted) */
+     const dt2=on?globeDistFade(d):1;dF=jump&&dt>0?dt2:globeDistStep(dF,dt2,dt);/* the first frame shown eases in (no pop); a teleport sets it */uni.uFade.value=Math.max(vF,dF);globeFarLink.near=on?dF:-1;}
     const faded=uni.uFade.value>=.999;sphere!.visible=!faded;/* fully faded: neither the sphere nor its points / arcs are drawn (-2 draws) */
     group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;if(water)water.visible=rim!.visible;glow!.visible=on&&d<GLOBE_RANGE.near;/* week-W1: the points / arcs / projector light fade with the sphere (GLOW_FS x (1 - uFade)) */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
@@ -215,7 +219,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    {const live=shown&&c.onFoot&&c.canEnter&&!globePanel.get();if(!outlines&&live)outlines=createPlaceOutlines(scene,renderer.domElement,kioskTargets);
     outlines?.update({near:near?kioskTargets[G.kiosks.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live});}
    return near?{key:GLOBE_FOCUS_KEY,distance:best}:null;},
-  dispose(){gone=true;renderer.domElement.removeEventListener('webglcontextrestored',onRestore);document.removeEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.removeEventListener?.('loadingdone',onFont);probe=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
+  dispose(){gone=true;globeFarLink.near=-1;/* Y7: the far view stands in again */renderer.domElement.removeEventListener('webglcontextrestored',onRestore);document.removeEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.removeEventListener?.('loadingdone',onFont);probe=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
    for(const m of [sphere,glow,rim,screens,water])m?.geometry.dispose();/* the pond's material is the island's: never disposed here */sphereMat?.dispose();glowMat?.dispose();bandMat?.dispose();map?.dispose();
    if(goEl)goEl.hidden=true;globePanel.close();}};}
 
