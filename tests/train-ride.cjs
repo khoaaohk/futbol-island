@@ -220,7 +220,7 @@ console.log('train-ride gameplay2: ok');
  const G=read('lib/graphics/buildingGlow.ts'),T=read('components/Town.tsx'),R3=read('lib/town/trainRide.ts');
  assert(/kind==='train'\?\[/.test(G),"buildingGlow 'train' shape");
  assert(/stampPrompt\.hover\(hoverPoint&&canEnter&&!overGasha&&!overTrain&&/.test(T),'the train beats the station house under the pointer');
- assert(/!trainRide\.active\?characterRay:null/.test(T),'no outline while riding');
+ assert(/const canEnter=[^;]*&&!trainRide\.active;/.test(T)&&/trainHover\.hover\(hoverPoint&&canEnter&&/.test(T),'no outline while riding (Y6: canEnter is off on a train)');
  assert(/distance:hoverK===i\?-1:/.test(R3),'the hovered train makes Board the hovered target');
  assert(/trainHover\.pick\(characterRay,run,location\.x,location\.z\)[^;]*;if\(tk>=0\)\{[^}]*trainRide\.board\(\)/.test(T),'a tap on the train is Board');}
 console.log('train-ride hover: ok');
