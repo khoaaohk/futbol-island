@@ -44,10 +44,10 @@ export const S2_RAIL_LINKS:readonly (readonly [number,number,number,number,numbe
  /* merge-a: the Kick-about Sands link is stadium-shuttle2's SHUTTLE_LINKS[0] (re-aimed at this platform's back edge); its second leg to
     (-91.5,105.5) is gone (shuttle2's south link now joins the pond walk by the footpath junction, shuttleLine.ts) */
  /* Z2 (owner 198 / AUDIT-3: the pale slab crossed the north path at another angle and ran 1.1 m past its centre): the Lily Pond link carries
-    the platform's line on from its EAST END (u 15.3: tucked under the end footing), v 2..5.45 (the deck's foot line to the platform's back
+    the platform's line on from its EAST END (u 15: from under the end footing), v 2..5.45 (the deck's foot line to the platform's back
     edge: no grass sliver against the track bed or the deck's foot corner), and stops ON the south-east-beach trail's west edge: its end edge
     runs along that edge (ex, ez = the trail's straight: westParkLayout trailPoints), one shared edge, no overlap (5 m) */
- [-106.54,112.9,-101.75,111.62,3.45,.0364,.9993],
+ [-106.83,112.98,-101.75,111.62,3.45,.0364,.9993],
  [154.3,-200.9,148,-191.5,2.6],[148,-191.5,148,-166,2.6],// North platform (u 12, west end) -> between the Kit Shop and its west neighbour -> its door side (39 m)
 ];
 /** The switch-on station table: today's five with North moved, plus the two halts in lap order. */
