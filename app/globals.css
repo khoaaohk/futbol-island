@@ -76,6 +76,7 @@
 
 .travel-mode{right:24px;bottom:24px}
 .travel-actions[data-on-ladder] .travel-mode{visibility:hidden;pointer-events:none}/* no Change ride mid-climb on the lighthouse ladder (QA Nov 14 2026) */
+.town-app:has(.store-enter-prompt[aria-label="Stand up"]:not([hidden])) :is(.touch-actions,.touch-emote,.travel-mode,.joystick){visibility:hidden;pointer-events:none}/* Z1 (audit M2, owner: "it shouldn't be able to see these btns"): seated in a stadium / café seat (its prompt reads Stand up: stadiumSit.ts / cafeSeat.ts) only Stand up, the view, the map, friends and settings show; the hidden stick takes no floating press (Town.tsx floating listener); back the frame you stand */
 @media(max-width:600px),(pointer:coarse){
  .travel-mode{right:24px;bottom:var(--control-bottom)}
  .touch-controls,.touch-actions{height:160px}
