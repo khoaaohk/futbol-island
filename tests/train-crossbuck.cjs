@@ -26,5 +26,10 @@ let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
    ok(bell.length&&Math.abs(Math.min(...bell)-M.mastTop)<.05,tag+': the bell\'s foot on the mast top');
    const [fx,fz]=M.face,dot=i=>Math.abs(N.getX(i)*fx+N.getZ(i)*fz);ok(buck.every(i=>dot(i)>.99),tag+': X faces along the path');
    ok(lens.length>0&&lens.every(i=>dot(i)>.99),tag+': both lamps face along the path (the same way as the X)');}});
- ok(n===TT.TRAIN_CROSSINGS.length,'every crossing built '+search);console.log(search||'classic',n,'crossings checked');}
+ ok(n===TT.TRAIN_CROSSINGS.length,'every crossing built '+search);console.log(search||'classic',n,'crossings checked');
+ /* Z2: lag_stadium2's two W4 crossings: the path's centre line meets the deck's centre (< 5 cm along the line) and both legs end ON the
+    deck's foot edge (their end rows span it corner to corner): no deck end on raw sand / grass beside the path */
+ if(/lag_stadium2=1/.test(search)){const LB=L('lib/town/stadium2/landscapeBuild.ts'),TL=L('lib/town/trainLayout.ts');for(const p of LB.s2WestPathEdges()){const c=TT.TRAIN_CROSSINGS.find(k=>k.id===p.id),a=TT.trackAt(c.s);
+  const mid=g=>[(g.L[0][0]+g.R[0][0])/2,(g.L[0][1]+g.R[0][1])/2],m1=mid(p.inland),m2=mid(p.beach),al=q=>(q[0]-a.x)*a.tx+(q[1]-a.z)*a.tz;ok(Math.abs((al(m1)+al(m2))/2)<.05,`${p.id}: the path meets the deck's centre (${((al(m1)+al(m2))/2).toFixed(3)} m)`);
+  for(const g of [p.inland,p.beach]){const span=Math.abs(al(g.L[0])-al(g.R[0]));ok(Math.abs(span-c.width)<.08,`${p.id}: a leg's end row spans the deck's foot (${span.toFixed(2)} of ${c.width} m)`);}}}}
  console.log(fail?`train-crossbuck: ${fail} FAIL`:'train-crossbuck: OK');process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1);});
