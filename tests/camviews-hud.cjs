@@ -36,7 +36,9 @@ ok('switch: lag_camviews is OFF by default (on only with ?lag_camviews=1); &lag=
 ok('markup: IslandSettings is untouched (first-load: nothing); the lazy chunk builds the button after Paths (Friends\' old spot, Tab order = visual order) with Settings\' classes; Town boots it only with the switch',()=>{
  const s=read('components/IslandSettings.tsx');assert.ok(!/camviews|CamView/i.test(s));
  const i=read('lib/town/camViews/index.ts');assert.ok(i.includes('paths.after(b);nav.dataset.camviews=')&&i.includes('b.className=settings.className'));
- const t=read('components/Town.tsx');assert.ok(t.includes("if(lagOn('camviews'))import('@/lib/town/camViews/index').then(m=>m.boot(CX),()=>{});"));});
+ const t=read('components/Town.tsx');assert.ok(t.includes("void import('@/lib/town/rowSlide').then(m=>m.installRowSlide(CX))")&&!t.includes('camViews/index'));
+ const rs=read('lib/town/rowSlide.ts');assert.ok(rs.includes('if(cx&&camViewsOn())camViewsBoot(cx);'));
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),L=load(path.join(base,'lib/lagSwitches.ts'));for(const q of ['','?lag_camviews=1','?lag_camviews=1&lag=0','?lag_camviews=0','?x=1&lag_camviews=1'])assert.equal(I.camViewsOn(q),L.lagOn('camviews',q),q);});
 ok('css: (lazy chunk only; the first-load CSS files are base) Friends takes the auto margin, Settings none; camera hidden fishing / train; train pill room; <= 340 drops; bar rules',()=>{const c=read('lib/town/camViews/index.ts'),j=c,gl=c;
  for(const r of ['nav[data-hud-triggers][data-camviews] [data-party-open]{margin-left:auto}','nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin-left:0}','.town-app:is([data-fishing],[data-train-riding]) nav[data-hud-triggers] [data-cam-view]{display:none}','margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))'])assert.ok(c.includes(r),r);
  assert.ok(j.includes('nav[data-hud-triggers][data-camviews]>[data-party-open]')&&j.includes('var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2'));

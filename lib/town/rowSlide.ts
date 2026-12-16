@@ -1,6 +1,7 @@
 // WALK-STOPS (Dec 9 2026): the walker's row slide, split from simulation.ts so first-load JS does not grow (bundle-budget). Town installs
 // it after load (installRowSlide); tests call installRowSlide() / setRowSlide(null) to compare.
 import {insideObstacle,setRowSlide,SLIDE_KEEP,type Obstacle} from './simulation';
+import {boot as camViewsBoot,camViewsOn} from './camViews/index';
 /** WALK-STOPS (Dec 9 2026): a ROW is three or more equal boxes in a line that is not along an axis: the posts of a diagonal post fence
  *  (0.24 m posts 0.53 m apart by the ride ramp, (235, 200-210)) or the cells a turned bench / planter is baked into (0.5 m cells by the café,
  *  (70.6-71.4, -46.2..-47.4)). The boxes' outline is a saw-tooth, and the axis response stopped a walker on every tooth (and every
@@ -79,4 +80,6 @@ export function rowSlide(position:{x:number;z:number},velocity:{x:number;z:numbe
   if(hit(px,pz))return false;
   position.x=px;position.z=pz;velocity.x=sx;velocity.z=sz;return true;
 }
-export function installRowSlide(){setRowSlide({slide:rowSlide,graze:rowGraze});}
+/** CAM-P0c: Town passes its camera-views hook object (CX); with lag_camviews on, the views boot from this chunk (always fetched after the
+ *  first frame): no chunk of their own = no new entry in the first-load webpack runtime (-23 B gzip), no import line in Town. */
+export function installRowSlide(cx?:Parameters<typeof camViewsBoot>[0]){setRowSlide({slide:rowSlide,graze:rowGraze});if(cx&&camViewsOn())camViewsBoot(cx);}

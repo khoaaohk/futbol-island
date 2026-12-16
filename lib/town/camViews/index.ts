@@ -71,7 +71,7 @@ type Fi2={rooftop?:{surface(x:number,z:number,from:number):number};player?:{root
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number}};
  emoteTest?:{moveFx?:{s:unknown}};heat?:{npcs?:{entries:{label?:unknown;rig:{root:{position:V3;visible:boolean}}}[]}};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
-type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
+export type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
 type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
 const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium that is actually in the world. CAM-P0c: the new stadium (its land
@@ -190,8 +190,8 @@ function createRuntime(){
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99,sp=Math.hypot(fr.vx,fr.vz);
-  const play=!!bs&&(PLAY.has(bs.mode)||bs.mode==='attached'&&bd<DRIBBLE.near&&sp>DRIBBLE.speed)||!!F.emoteTest?.moveFx?.s;if(play)eyeT=1.5;else if(eyeT>0)eyeT-=dt;
-  if(d.view==='eye'&&play&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
+  const play=!!bs&&(PLAY.has(bs.mode)||bs.mode==='attached'&&bd<DRIBBLE.near&&sp>DRIBBLE.speed)||!!F.emoteTest?.moveFx?.s;if(play||fr.bits&1)eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying (the jetpack, the parachute) in Eye level = Behind you's flying chase, back 1.5 s after landing */
+  if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   d.post(cam,fr);
   // the stick (core.ts STICK): keys or the thumb stick, read against the view on screen (Original = .857 / .515)
   if(cx){const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
@@ -265,6 +265,9 @@ export function attach(btn:HTMLButtonElement){
  sync();return api;
 }
 const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[data-live-join],[data-practice]),dialog[open]');
+/** lag_camviews (lib/lagSwitches.ts semantics, read here: this chunk imports nothing the first-load chunks use): on with
+ *  ?lag_camviews=1, never with ?lag=0. tests/camviews-hud.cjs pins it to lagOn('camviews'). */
+export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')==='1';}catch{return false;}}
 let booted=false;
 /** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
 export function boot(cx:CX){

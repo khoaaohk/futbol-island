@@ -56,8 +56,8 @@ ok('3 claims: hard claim -> camera + lens back at once; soft -> eased; return af
  a.d.claim('shop');const r=walk(a,1/60,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false);assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);
  walk(a,1,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false);a.d.release('shop');walk(a,.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false,'holds a moment');
  walk(a,1.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);assert.equal(a.d.view,'behind');assert.ok(a.cam.far===160);
- // soft claim bit (flying = bit 0): eases, then hands back
- walk(a,.1,{x:0,z:-3},()=>({bits:1}));assert.equal(a.d.writing,true,'still easing');walk(a,1,{x:0,z:-3},()=>({bits:1}));assert.equal(a.d.writing,false);assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);
+ // soft claim bit (into the water = bit 1; CAM-P0c: flying is no claim): eases, then hands back
+ walk(a,.1,{x:0,z:-3},()=>({bits:2}));assert.equal(a.d.writing,true,'still easing');walk(a,1,{x:0,z:-3},()=>({bits:2}));assert.equal(a.d.writing,false);assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);
  walk(a,1.5,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);});
 ok('3 claims: a foreign lens is never touched (a seat sets fov 72 / far 260 and keeps it; restored by its owner)',()=>{const a=rig(undefined);a.d.setView('side');walk(a,1.2,{x:3,z:0},()=>({}));
  const seat=cam=>{cam.fov=72;cam.far=260;cam.updateProjectionMatrix();};walk(a,1,{x:0,z:0},()=>({override:seat}));assert.equal(a.cam.fov,72);assert.equal(a.cam.far,260);assert.ok(a.d.owners().includes('override'));
@@ -100,7 +100,7 @@ function walker(view,h0,orbitPx=0){const a=rig(undefined,1.78);const W={x:0,z:0,
  a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx){a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.orbitBy(orbitPx,false);}
  const step=(sx,sy)=>{const A=a.d.stickInput(sx,sy),m=Math.hypot(sx,sy);let ix=0,iz=0;if(m>.2){ix=(sx*A.c+sy*A.s)/m;iz=(-sx*A.s+sy*A.c)/m;}
   W.ix=ix;W.iz=iz;const k=1-Math.exp(-dt*10);W.vx+=(ix*3.6-W.vx)*k;W.vz+=(iz*3.6-W.vz)*k;W.x+=W.vx*dt;W.z+=W.vz*dt;if(Math.hypot(W.vx,W.vz)>.3)W.face=Math.atan2(W.vx,W.vz);t+=dt;
-  const cam=a.frame(dt,{x:W.x,y:0,z:W.z,face:W.face,vx:W.vx,vz:W.vz});return cam;};
+  const cam=a.frame(dt,{x:W.x,y:W.y||0,z:W.z,face:W.face,vx:W.vx,vz:W.vz},{bits:W.bits||0});return cam;};
  return {a,W,step,get t(){return t;}};}
 const deg=r=>r*180/Math.PI;
 ok('7 straight line: W held 10 s walks straight away from the camera (lateral drift < 0.5 m over ~36 m), every view, 8 starting headings; Original / Close turned 90 deg: Up = today\'s Up turned with the view',()=>{
@@ -138,5 +138,12 @@ ok('11 CAM-P0c copies pinned: the station houses (trainCamClear.ts HOUSES as axi
  const I=load(path.join(base,'lib/town/camViews/index.ts')),M=load(path.join(base,'lib/town/trainCamClear.ts'),s=>s.replace('return {x:c.x,z:c.z,tx','return {id:st.id,x:c.x,z:c.z,tx')+'\nexport const __H=HOUSES;');
  const H=M.__H.map(h=>{const ex=Math.abs(h.tx)*(M.ROOF_EW+1)+Math.abs(h.nx)*h.ed,ez=Math.abs(h.tz)*(M.ROOF_EW+1)+Math.abs(h.nz)*h.ed;return [+(h.x+h.nx*h.hm).toFixed(2),+(h.z+h.nz*h.hm).toFixed(2),+(2*ex).toFixed(2),+(2*ez).toFixed(2)];});
  assert.equal(JSON.stringify(I.CAM_BOXES.slice(0,5).map(b=>[b.x,b.z,b.w,b.d])),JSON.stringify(H));const B=load(path.join(base,'lib/town/eastPier.ts')).JETTY_BEACON;const L=I.CAM_BOXES[5];assert.equal(JSON.stringify([L.x,L.z,L.top]),JSON.stringify([B.x,B.z,B.height]));});
+
+ok('12 CAM-P0c flying (owner: "jet pack is not working for some of the angles"): every view keeps writing while flying (no forced Original), W = away from the camera on screen, D = screen right, Behind you = the long flying chase',()=>{
+ for(const [view,orb] of [['classic',0],['classic',-Math.PI/2],['close',0],['behind',0]]){const w=walker(view,0,orb);for(let i=0;i<60;i++)w.step(0,0);w.W.bits=1;w.W.y=28;let cam;for(let i=0;i<90;i++)cam=w.step(0,0);
+  const f=new T.Vector3(),q={};const meas=(sx,sy,n)=>{for(let i=0;i<n;i++)cam=w.step(sx,sy);cam.getWorldDirection(f);const cy=Math.atan2(f.x,f.z),my=Math.atan2(w.W.ix,w.W.iz);return C.angWrap(my-cy)*180/Math.PI;};
+  q.up=meas(0,-1,120);q.right=meas(1,0,60);const off=0,tol=view==='classic'?6.5:1.5;/* Original keeps today's 5.1 deg Up */
+  const dist=cam.position.distanceTo(new T.Vector3(w.W.x,28,w.W.z));console.log(`     ${view}${orb?' turned':''} flying: writing ${w.a.d.writing} Up err ${(q.up+off).toFixed(1)} deg, Right err ${(q.right+90+off).toFixed(1)} deg, camera ${dist.toFixed(1)} m`);
+  assert.ok(view==='classic'&&!orb||w.a.d.writing,'writing');assert.ok(Math.abs(q.up)<tol,'up');assert.ok(Math.abs(C.angWrap((q.right+90)*Math.PI/180))*180/Math.PI<tol,'right');if(view==='behind')assert.ok(dist>12,'long chase');}});
 
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
