@@ -22,7 +22,39 @@ const CSS=`.fi-cv-chip{position:fixed;z-index:38;margin:0;box-sizing:border-box;
 .fi-cv-item[aria-checked=true]::after{content:'';width:12px;height:7px;margin-top:-3px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;rotate:-45deg}
 .fi-cv-item:focus-visible{outline:3px solid #244d40;outline-offset:2px}
 @media(hover:hover) and (pointer:fine){.fi-cv-item:not([aria-checked=true]):hover{background:#f4cc7c66}}
-@media(prefers-reduced-motion:reduce){.fi-cv-chip{animation-name:fiCvChipStill}@keyframes fiCvChipStill{0%,85%{opacity:1}100%{opacity:0}}}`;
+@media(prefers-reduced-motion:reduce){.fi-cv-chip{animation-name:fiCvChipStill}@keyframes fiCvChipStill{0%,85%{opacity:1}100%{opacity:0}}}
+/* the HUD move (owner: Friends to the right beside Settings, the camera in Friends' old spot): ALL of it lives here, not in the
+   first-load CSS files (their growth made Next's splitChunks regroup the Game chunk set: +300 B gzip before the first frame). Same
+   selectors as before, CSS-module classes as attributes at the same weight: .triggers = nav[data-hud-triggers], .wallet[data-job-wallet]
+   = [data-job-wallet][data-job-wallet], .basketOnly = [class*=basketOnly]. Phones: the coins bar clears two buttons on the right
+   (chips hide 52 px sooner); <= 340 px both second buttons drop under their corner; fishing + train hide the camera; Friends sits
+   left of the train's Get off pill (--train-exit-w, measured in dom()). */
+nav[data-hud-triggers][data-camviews] [data-party-open]{margin-left:auto}
+nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin-left:0}
+nav[data-hud-triggers] [data-cam-view]{position:relative}
+nav[data-hud-triggers] [data-cam-view][data-cam-forced]{opacity:.55}
+.town-app:is([data-fishing],[data-train-riding]) nav[data-hud-triggers] [data-cam-view]{display:none}
+.town-app[data-train-riding]:has([data-train-exit]) nav[data-hud-triggers][data-camviews] [data-party-open]{margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))}
+@media(max-width:340px){nav[data-hud-triggers][data-camviews] [data-cam-view]{position:absolute;left:0;top:calc(var(--island-hud-row-height,44px) + 8px)}
+nav[data-hud-triggers][data-camviews] [data-party-open]{left:auto;right:0}
+nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin-left:auto}}
+@media(max-width:660px),(max-height:480px) and (orientation:landscape),(max-device-width:480px) and (max-aspect-ratio:1/1){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet]{left:calc(var(--hud-bar-left) + var(--btn-icon,44px) + var(--island-hud-pair-gap,8px))!important}.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet]{right:calc(var(--island-hud-edge,18px) + env(safe-area-inset-right,0px) + var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2)!important}.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open] [data-party-badge]) [data-job-wallet][data-job-wallet]{right:calc(var(--island-hud-edge,18px) + env(safe-area-inset-right,0px) + var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2 + 1px)!important}}
+@media(max-width:340px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet]{left:var(--hud-bar-left)!important}.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet],.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open] [data-party-badge]) [data-job-wallet][data-job-wallet]{right:calc(var(--island-hud-edge,18px) + env(safe-area-inset-right,0px) + var(--btn-icon,44px) + var(--island-hud-pair-gap,8px))!important}}
+@media(max-width:486.98px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet] [class*="basketOnly"]{display:none}}
+@media(max-width:498.98px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet][data-coin-digits="4"] [class*="basketOnly"],.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet][data-coin-digits="5"] [class*="basketOnly"]{display:none}}
+@media(max-width:505.98px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet][data-coin-digits="5"] [class*="basketOnly"]{display:none}}
+@media(max-width:424.98px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet] [data-fuel] small{display:none!important}}
+@media(min-width:487px) and (max-width:506.98px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet]:not([data-coin-digits="4"]):not([data-coin-digits="5"]) [data-fuel] small{display:none!important}}
+@media(min-width:499px) and (max-width:518.98px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet][data-coin-digits="4"] [data-fuel] small{display:none!important}}
+@media(min-width:506px) and (max-width:525.98px){.town-app:not([data-fishing]):has(nav[data-hud-triggers][data-camviews]>[data-party-open]) [data-job-wallet][data-job-wallet][data-coin-digits="5"] [data-fuel] small{display:none!important}}
+@media(max-width:434.98px){.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet] [class*="basketOnly"]{display:none}}
+@media(max-width:446.98px){.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet][data-coin-digits="4"] [class*="basketOnly"],.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet][data-coin-digits="5"] [class*="basketOnly"]{display:none}}
+@media(max-width:453.98px){.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet][data-coin-digits="5"] [class*="basketOnly"]{display:none}}
+@media(max-width:372.98px){.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet] [data-fuel] small{display:none!important}}
+@media(min-width:435px) and (max-width:454.98px){.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet]:not([data-coin-digits="4"]):not([data-coin-digits="5"]) [data-fuel] small{display:none!important}}
+@media(min-width:447px) and (max-width:466.98px){.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet][data-coin-digits="4"] [data-fuel] small{display:none!important}}
+@media(min-width:454px) and (max-width:473.98px){.town-app:not([data-fishing]):not(:has(nav[data-hud-triggers]>[data-party-open])):has(nav[data-hud-triggers][data-camviews]) [data-job-wallet][data-job-wallet][data-coin-digits="5"] [data-fuel] small{display:none!important}}
+@media(max-width:340px){.town-app:has(nav[data-hud-triggers][data-camviews]):not(:has(nav[data-hud-triggers]>[data-party-open])) .hud-stack{top:calc(var(--island-hud-row-top) + 2 * var(--island-hud-row-height) + 8px + var(--island-hud-row-gap))}}`;
 const styles={chip:'fi-cv-chip',menu:'fi-cv-menu',item:'fi-cv-item'};
 function css(){if(document.getElementById('fi-cv-css'))return;const st=document.createElement('style');st.id='fi-cv-css';st.textContent=CSS;document.head.appendChild(st);}
 

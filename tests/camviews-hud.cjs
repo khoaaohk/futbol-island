@@ -37,10 +37,11 @@ ok('markup: IslandSettings is untouched (first-load: nothing); the lazy chunk bu
  const s=read('components/IslandSettings.tsx');assert.ok(!/camviews|CamView/i.test(s));
  const i=read('lib/town/camViews/index.ts');assert.ok(i.includes('paths.after(b);nav.dataset.camviews=')&&i.includes('b.className=settings.className'));
  const t=read('components/Town.tsx');assert.ok(t.includes("if(lagOn('camviews'))import('@/lib/town/camViews/index').then(m=>m.boot(CX),()=>{});"));});
-ok('css: Friends takes the auto margin, Settings none; camera hidden fishing / train; train pill room; <= 340 drops; bar rules',()=>{const c=read('components/IslandSettings.module.css'),j=read('components/IslandJobs.module.css'),gl=read('app/globals.css');
- for(const r of ['.triggers[data-camviews] [data-party-open]{margin-left:auto}','.triggers[data-camviews] [data-party-open]~button:last-child{margin-left:0}',':global(.town-app:is([data-fishing],[data-train-riding])) .triggers [data-cam-view]{display:none}','margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))'])assert.ok(c.includes(r),r);
+ok('css: (lazy chunk only; the first-load CSS files are base) Friends takes the auto margin, Settings none; camera hidden fishing / train; train pill room; <= 340 drops; bar rules',()=>{const c=read('lib/town/camViews/index.ts'),j=c,gl=c;
+ for(const r of ['nav[data-hud-triggers][data-camviews] [data-party-open]{margin-left:auto}','nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin-left:0}','.town-app:is([data-fishing],[data-train-riding]) nav[data-hud-triggers] [data-cam-view]{display:none}','margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))'])assert.ok(c.includes(r),r);
  assert.ok(j.includes('nav[data-hud-triggers][data-camviews]>[data-party-open]')&&j.includes('var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2'));
- assert.ok(!/:has\([^()]*:has\(/.test(c+j+gl),'no nested :has()');assert.ok(gl.includes('.town-app:has(nav[data-hud-triggers][data-camviews]):not(:has(nav[data-hud-triggers]>[data-party-open])) .hud-stack'));});
+ assert.ok(!/:has\([^()]*:has\(/.test(c),'no nested :has()');assert.ok(gl.includes('.town-app:has(nav[data-hud-triggers][data-camviews]):not(:has(nav[data-hud-triggers]>[data-party-open])) .hud-stack'));
+ for(const f of ['components/IslandSettings.module.css','components/IslandJobs.module.css','app/globals.css'])assert.ok(!/camviews|cam-view/.test(read(f)),f+' carries no camera-view rule');});
 ok('tutorial copy: nothing points at the Friends button by its old place',()=>{const files=['lib/multiplayer/publicCopy.ts','components/party/PublicFirstCard.tsx','components/party/PeopleButton.tsx'];
  for(const f of files){if(!fs.existsSync(path.join(base,f)))continue;const s=read(f);assert.ok(!/top[- ]left|on the left|left corner/i.test(s),f);}});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
