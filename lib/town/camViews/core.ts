@@ -65,7 +65,7 @@ export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number
 export function segEntry(ax:number,ay:number,az:number,bx:number,by:number,bz:number,o:Box,m:number,fl:number,tp:number){
  let t0=0,t1=1;const sl=(a:number,d:number,lo:number,hi:number)=>{if(Math.abs(d)<1e-9)return a>=lo&&a<=hi;let u=(lo-a)/d,v=(hi-a)/d;if(u>v){const s=u;u=v;v=s;}if(u>t0)t0=u;if(v<t1)t1=v;return t0<=t1;};
  const hw=o.w/2+m,hd=o.d/2+m;
- if(ax>o.x-hw&&ax<o.x+hw&&az>o.z-hd&&az<o.z+hd&&ay>fl-m&&ay<tp+m)return 1;
+ if(ax>o.x-o.w/2&&ax<o.x+o.w/2&&az>o.z-o.d/2&&az<o.z+o.d/2&&ay>fl&&ay<tp)return 1;
  return sl(ax,bx-ax,o.x-hw,o.x+hw)&&sl(az,bz-az,o.z-hd,o.z+hd)&&sl(ay,by-ay,fl-m,tp+m)?t0:1;
 }
 /** The arm's free fraction from the pivot (walker's head) to camera c: the first box it would enter, less the margin. */
@@ -76,7 +76,7 @@ export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:num
  scan(ctx.walls,py+12);scan(ctx.roofs,py+12);scan(ctx.obs,py+2.4);
  // the ground under the arm (Summit / the west hills / a pitch): 4 samples
  if(ctx.ground)for(let i=1;i<=4;i++){const f=i/4,x=ax+dx*f,y=ay+dy*f,z=az+dz*f,g=ctx.ground(x,z)+ARM.ground;if(y<g&&f<t){t=Math.max(0,f-.25);break;}}
- return Math.max(Math.min(1,ARM.min/len),t);
+ return t>=1?1:Math.max(Math.min(t,.3/len),t);
 }
 
 // ---- the director ----
@@ -106,10 +106,11 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
  function pickSide(face:number){// keep the camera on open ground: the side whose arm is longer (ties: the camera's current side)
   const ctx=ctxOf();if(!ctx){return;}const sc=(s:number)=>{const hh=angWrap(face+s*Math.PI/2);viewPose('side',env,hh,B);return armFree(env.px,env.py,env.pz,B,ctx);};
   const a=sc(side),b=sc(-side);if(b>a+.25)side=-side as 1|-1;sideH=sideHPrev=angWrap(face+side*Math.PI/2);}
- function step(f:Frame){
+ let pvx=0,pvz=0;
+ function step(f:Frame,k:number){const vx=pvx+(f.vx-pvx)*k,vz=pvz+(f.vz-pvz)*k;
   uPrev=u;hPrev=h;sideHPrev=sideH;armPrev=arm;
   if(u<1)u=Math.min(1,u+STEP/dur);
-  const a=1-Math.exp(-STEP/TURN.lp);tvx+=(f.vx-tvx)*a;tvz+=(f.vz-tvz)*a;
+  const a=1-Math.exp(-STEP/TURN.lp);tvx+=(vx-tvx)*a;tvz+=(vz-tvz)*a;
   if(Math.hypot(tvx,tvz)>TURN.min){h=f.reduced?Math.atan2(tvx,tvz):turnStep(h,Math.atan2(tvx,tvz),STEP,TURN);}
   if(Math.hypot(tvx,tvz)>SIDE_TURN.min){const want=angWrap(Math.atan2(tvx,tvz)+side*Math.PI/2);sideH=f.reduced?want:turnStep(sideH,want,STEP,SIDE_TURN);}
   arm=Math.min(1,arm+ARM.out*STEP/8);
@@ -117,10 +118,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
  function lerpHeading(a:number,b:number,t:number){return angWrap(a+angWrap(b-a)*t);}
  function live(id:ViewId,al:number,o:Pose){return viewPose(id,env,id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al),o);}
  function setLens(cam:Cam,fov:number,far:number){
-  if(!lens.mine){lens.fov0=cam.fov;lens.far0=cam.far;lens.mine=true;}
+  lens.mine=true;
   if(cam.fov!==fov||cam.far!==far){cam.fov=fov;cam.far=far;cam.updateProjectionMatrix();}lens.fov=fov;lens.far=far;
  }
- function handBackLens(cam:Cam){if(!lens.mine)return;lens.mine=false;if(cam.fov===lens.fov&&cam.far===lens.far&&(cam.fov!==lens.fov0||cam.far!==lens.far0)){cam.fov=lens.fov0;cam.far=lens.far0;cam.updateProjectionMatrix();}}
+ function handBackLens(cam:Cam){lens.mine=false;/* also after another owner put back the lens it saw from the view (a seat that sat down mid-view): SIT-RESTORE */if(cam.fov===lens.fov&&cam.far===lens.far&&(cam.fov!==lens.fov0||cam.far!==lens.far0)){cam.fov=lens.fov0;cam.far=lens.far0;cam.updateProjectionMatrix();}}
  const api={
   get view(){return chosen;},
   get target(){return target;},
@@ -141,7 +142,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;
    env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;
-   if(!lens.mine){env.fov0=cam.fov;env.far0=cam.far;}else{env.fov0=lens.fov0;env.far0=lens.far0;}
+   if(!lens.mine&&!detected&&!claimed()){lens.fov0=cam.fov;lens.far0=cam.far;}env.fov0=lens.fov0;env.far0=lens.far0;
    lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
    const was=frameClaims.size;frameClaims.clear();for(let i=0;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);
    const c=claimed(),hard=detected||claims.size>0||[...frameClaims].some(k=>!SOFT.has(k));
@@ -149,7 +150,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
     if(!held){held=true;heldHard=hard;if(writing&&!hard){startBlend('classic',SOFT_S);}else{target='classic';u=uPrev=1;}if(was===0||hard)emit();}
     else if(hard&&!heldHard){heldHard=true;target='classic';u=uPrev=1;}
    }else if(held){releaseT+=f.dt;if(releaseT>=RELEASE_HOLD_S){held=false;heldHard=false;if(chosen!=='classic'){viewPose('classic',env,h,D);headingInit(f.face);if(chosen==='side')pickSide(f.face);startBlend(chosen,RETURN_S);}emit();}}
-   if(f.dt>0){acc+=Math.min(f.dt,.25);while(acc>=STEP){acc-=STEP;step(f);}}
+   if(f.dt>0){const fd=Math.min(f.dt,.25),a0=acc;acc+=fd;let n=0;while(acc>=STEP){acc-=STEP;n++;step(f,Math.min(1,(n*STEP-a0)/fd));}pvx=f.vx;pvz=f.vz;}
    const al=acc/STEP;
    const settledClassic=target==='classic'&&u>=1;
    if(settledClassic||heldHard){if(writing){writing=false;}handBackLens(cam);return;}
@@ -172,7 +173,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
   end(cam:Cam){
    let moved:boolean;
    if(writing){const q=cam.quaternion;moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||cam.fov!==lens.fov||cam.far!==lens.far;}
-   else moved=chosen!=='classic'&&Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3;
+   else moved=chosen!=='classic'&&(Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3||cam.fov!==lens.fov0||cam.far!==lens.far0);
    if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
   },
   /** For scripts and tests. */
