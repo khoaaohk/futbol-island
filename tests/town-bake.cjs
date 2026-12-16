@@ -15,7 +15,12 @@ const base=path.resolve(__dirname,'..'),D=require(base+'/scripts/bake-island-dat
 const T=require('node:module').createRequire(base+'/package.json')('three');
 /* night-trim (Dec 9 2026): npcs pin refreshed 1db559c7139c8dca -> 0038465fdd5ee91c: the townsfolk seats moved on purpose in c19e01c28 (benches: every
    bench states its facing) and 7bd4e52ce (benches3: Bisi / Lan / Mbali / Pieter / Seo-yeon re-seated); checks 1 + 2 (baked == computed) were green throughout */
-const PIN={npcs:'0038465fdd5ee91c',ramps:'474ee59b12395941'};
+/* RC-49c (Dec 16 2026): npcs pin refreshed 0038465fdd5ee91c -> f469c183603c419b: 910397a13 (Z1 5a, owner Dec 16 "gates on both sides") moves
+   each crossing's far gate post, AND its 0.3 m collider (trainRunning buildCrossing obstacles), across the path in the comic look, in BOTH
+   worlds (comicOn, not the stadium switch). One townsperson changes: Rui's wander route gains one waypoint (-62.17, 103.40) so it goes round
+   the new post (833 -> 834 route points); homes, starts and the other 204 are identical. Proven: the same tip with the old collider spot gives
+   the old pin. A recorded fingerprint updated for an intended world change, not a looser check: checks 1 + 2 (baked == computed) stay green */
+const PIN={npcs:'f469c183603c419b',ramps:'474ee59b12395941'};
 const sha=x=>crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0,16);
 const view=entries=>entries.map(e=>({id:e.id,home:e.home,route:e.route}));
 (async()=>{
