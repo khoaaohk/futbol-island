@@ -49,7 +49,7 @@ export const BEHIND={back:6.5,up:3,look:1.5,ahead:2.5,fov:55,fovPortrait:66};
  *  (+30 %); Behind you = the same chase, its offsets scaled by up to `back` / `up` with speed; Eye level = a pilot's view tilted down by
  *  `down` m at 10 m ahead (~17 deg), no roll. `spd` = the speed (m/s) of the full scale. Eased in / out over `ease` s (fixed clock).
  *  Behind / Eye steer toward the stick within `cone` (rad: D / A held = a gentle turn, `turn`), S never swings the view round. */
-export const FLY={/** Behind / Eye far plane while flying: + this many m per m above the ground (capped at the flight camera's own far): from the
+export const FLY={/** (CAM-P0c cost table: at 40 m up on the iPhone profile Behind / Eye drew up to 2x Original's flight view at +1.5 m per m) the far grows only above farFrom m */farFrom:60,/** Behind / Eye far plane while flying: + this many m per m above the ground (capped at the flight camera's own far): from the
  *  sky launch (207 m up) the island was beyond 220 m and only sky showed */farPerM:1.5,close:.3,back:.5,up:.5,down:1.9,spd:25,ease:.8,cone:1.75,turn:{rate:.7,max:1.2}};
 /** Eye level (CAM-SPIKE cam=eye): the eyes at 1.6 m, looking 10 m ahead and a little down; fov 62 (68 phone portrait) for kids' comfort, no bob. */
 export const EYE={up:1.6,ahead:10,down:1.1,fov:62,fovPortrait:65,/** CAM-P0c: the eye sits this far in front of the head's middle (the head alone is hidden; the body + its shadow stay) */fwd:.18,/** CAM-P0c: standing with the ball at the feet, the eyes look down at it (m more drop at 10 m ahead: ~39 deg), eased */peek:7};
@@ -83,7 +83,7 @@ export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  if(id==='classic'||id==='close'){classicLook(e,o);const k=id==='close'?CLOSE_K*(1+FLY.close*fs):1;o.x=o.lx+(e.fx-o.lx)*k;o.y=o.ly+(e.fy-o.ly)*k;o.z=o.lz+(e.fz-o.lz)*k;
   const a=e.orbit||0;if(a){const c=Math.cos(a),sn=Math.sin(a),turn=(x:number,z:number)=>{const dx=x-e.px,dz=z-e.pz;return [e.px+dx*c+dz*sn,e.pz-dx*sn+dz*c];};[o.x,o.z]=turn(o.x,o.z);[o.lx,o.lz]=turn(o.lx,o.lz);}
   return o;}
- const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),low=Math.min(e.far0,e.lowFar||LOW_FAR.desktop),far=low+(e.fly||0)*Math.min(Math.max(0,e.far0-low),Math.max(0,e.alt||0)*FLY.farPerM),L=e.lift||0;o.far=far;
+ const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),low=Math.min(e.far0,e.lowFar||LOW_FAR.desktop),far=low+(e.fly||0)*Math.min(Math.max(0,e.far0-low),Math.max(0,(e.alt||0)-FLY.farFrom)*FLY.farPerM),L=e.lift||0;o.far=far;
  if(id==='behind'){const b=(BEHIND.back+LIFT.back*L)*(1+FLY.back*fs);o.x=e.px-sx*b;o.y=e.py+(BEHIND.up+LIFT.up*L)*(1+FLY.up*fs);o.z=e.pz-sz*b;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
  if(id==='eye'){o.x=e.px+sx*EYE.fwd;o.y=e.py+EYE.up;o.z=e.pz+sz*EYE.fwd;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down-FLY.down*(e.fly||0)-EYE.peek*(e.peek||0);o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;return o;}
  const so=SIDE.out+LIFT.back*L;o.x=e.px-sx*so;o.y=e.py+SIDE.up+LIFT.up*L;o.z=e.pz-sz*so;o.lx=e.px;o.ly=e.py+SIDE.look-PORTRAIT_DROP.side*k+LIFT.look*L;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
