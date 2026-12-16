@@ -40,5 +40,9 @@ async function main(){
  mode='hang';const hung=L2.loadFresh(rosa);const t=timers.at(-1);assert.equal(t[1],L2.FRESH_LOAD_MS);t[0]();assert.equal(await hung,null,'hung fetch gives up');
  mode='ok';assert.deepEqual(await L2.loadFresh(rosa),FRESH.byNpc.rosa,'retried after a miss');
  assert.equal(L2.freshFile({id:'x',fresh:{topics:[],challenges:[],openers:[],returning:[]}}),null,'inline pool wins');
+ // RC-48: the Talk prompt's islander is warmed before the tap (Town passes nearbyNpc; the closed sheet fetches it)
+ const TS=fs.readFileSync('components/Town.tsx','utf8'),NC=fs.readFileSync('components/NpcConversation.tsx','utf8');
+ assert(/<NpcConversation npc=\{talkingNpc\} next=\{nearbyNpc\}/.test(TS),'Town passes the prompt islander');
+ assert(/useEffect\(\(\)=>\{if\(next\)void loadFresh\(next\);\},\[next\]\)/.test(NC),'sheet prefetches next');
  console.log('npc-fresh-split: ok ('+ALL.length+' islanders, '+sizes.length+' files, max '+Math.max(...sizes)+' B)');}
 main().catch(e=>{console.error(e);process.exit(1);});

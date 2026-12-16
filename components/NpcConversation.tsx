@@ -24,8 +24,10 @@ const NpcClips=dynamic(()=>retryImport(()=>import('./NpcClips')),{ssr:false});
 type Exchange={id:string;question:string;answer?:string;news?:'scores'|'transfers';seen?:string};
 type Props={npc:NpcDefinition|null;open:boolean;onOpenChange:(open:boolean)=>void;
  /** Extra reply buttons (e.g. the Konbini cashier's "Browse the counter"); `practice:false` hides the island-only Practise reply. */
- actions?:{label:string;onClick:()=>void}[];practice?:boolean};
-export default function NpcConversation({npc,open,onOpenChange,actions,practice=true}:Props){
+ actions?:{label:string;onClick:()=>void}[];practice?:boolean;
+ /** RC-48: the islander whose Talk prompt shows (sheet mounted closed): their pool file is fetched before the tap. */
+ next?:NpcDefinition|null};
+export default function NpcConversation({npc,open,onOpenChange,actions,practice=true,next}:Props){
  const dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null),restore=useRef<HTMLElement|null>(null);
  const [exchanges,setExchanges]=useState<Exchange[]>([]),[thinkingId,setThinkingId]=useState<string|null>(null);
  const latest=useRef<HTMLDivElement>(null),suggestions=useRef<HTMLDivElement>(null),body=useRef<HTMLDivElement>(null);
@@ -48,6 +50,7 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
  // Fresh chats (lib/town/npcFreshPicker.ts): one plan per visit (opener or returning line, unseen topics, a challenge), remembered on device.
  // Y1 (Dec 15 2026): this islander's pool comes as its own small file (lib/town/npcFreshLoad.ts), fetched from the moment the sheet
  // mounts (closed, during the Talk wait); the frame opens at once and the first line + replies show when the pool is in (or failed).
+ useEffect(()=>{if(next)void loadFresh(next);},[next]);
  const [got,setGot]=useState<{id:string;fresh:NpcFresh|null}|null>(null),cached=npc?freshNow(npc):undefined;
  useEffect(()=>{if(!npc||freshNow(npc)!==undefined)return;let live=true;void loadFresh(npc).then(fresh=>{if(live)setGot({id:npc.id,fresh});});return()=>{live=false;};},[npc]);
  const ready=!npc||cached!==undefined||got?.id===npc.id,fresh=cached!==undefined?cached:got&&got.id===npc?.id?got.fresh:null;
