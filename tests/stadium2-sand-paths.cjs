@@ -9,12 +9,12 @@ let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
 async function grab(search){const seen=new Set(),trails=[],square=[];const grabMesh=m=>{if(seen.has(m))return;seen.add(m);m.updateMatrixWorld(true);const g=m.geometry,P=g.attributes.position,C=g.attributes.color;if(!P||!C)return;
   const v=[];for(let i=0;i<P.count;i++){const p={x:P.getX(i),y:P.getY(i),z:P.getZ(i)};const w=m.localToWorld(new m.position.constructor(p.x,p.y,p.z));v.push({x:w.x,y:w.y,z:w.z,c:[C.getX(i),C.getY(i),C.getZ(i)]});}
   return {v,tris:(g.index?g.index.count:P.count)/3};};
- const r=await loadIslandWorld(base,{search,onStep:sc=>sc.traverse(m=>{if(!m.isMesh||seen.has(m))return;if(m.name==='beach-kitchen-square'){const q=grabMesh(m);if(q)square.push(q);}else if(m.geometry&&m.geometry.attributes.aVerge){const q=grabMesh(m);if(q)trails.push(q);}})});
+ const r=await loadIslandWorld(base,{search,onStep:sc=>sc.traverse(m=>{if(m.isMesh&&m.name==='beach-kitchen-square'){seen.delete(m);const q=grabMesh(m);if(q)square[0]=q;return;}/* RC-49: the LAST sighting (lag_stadium2 rewrites it in the bowl chunk's cut, stadium2/bkSquareCut.ts) */if(!m.isMesh||seen.has(m))return;if(m.geometry&&m.geometry.attributes.aVerge){const q=grabMesh(m);if(q)trails.push(q);}})});
  return {r,trails,square};}
 (async()=>{const s2=await grab('?look=comic&lag_stadium2=1'),L=s2.r.L,WP=L('lib/town/westPark.ts'),WL=L('lib/town/westParkLayout.ts'),SH=L('lib/town/shoreline.ts'),GT=L('lib/graphics/groundTint.ts'),T=s2.r.T;
- const sand=new T.Color(GT.SAND_COLOR),TS=WP.TRAIL_SAND;
+ const sand=new T.Color(GT.SAND_COLOR),LAND=L('lib/town/stadium2/sandTrails.ts'),TS=LAND.TRAIL_SAND;/* RC-49: the sand rule moved to the lazy bowl chunk (sandTrails.ts) */
  const beachTrails=WL.PARK_TRAILS.filter(t=>t.to==='beach'&&WL.trailBeachRun(WL.trailPoints(t)).some(r=>r>0));/* a 'beach' trail that ends on the lawn in this world has no sand run */ok(beachTrails.length>0,'beach trails exist');
- for(const t of beachTrails){const raw=WL.trailPoints(t),pts=WP.trailSandCut(raw),run=WL.trailBeachRun(pts),e=pts[pts.length-1],tag='trail '+t.id;
+ for(const t of beachTrails){const raw=WL.trailPoints(t),pts=LAND.s2TrailSandCut(raw),run=WL.trailBeachRun(pts),e=pts[pts.length-1],tag='trail '+t.id;
   ok(run[run.length-1]<=TS.end+.05,`${tag}: ends ${run[run.length-1].toFixed(1)} m past the grass line (<= ${TS.end})`);
   ok(SH.onIsland(e[0],e[1])&&SH.distanceToShore(e[0],e[1])>=TS.water-.55,`${tag}: end ${SH.distanceToShore(e[0],e[1]).toFixed(1)} m off the coast line (>= ${TS.water})`);
   // the drawn ribbon: the mesh whose vertices reach the end point

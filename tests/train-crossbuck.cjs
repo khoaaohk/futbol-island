@@ -4,16 +4,16 @@
 // 5 cm of the mast top), the X and both lamps face the same way (along the path), and the lamp glow spots match the lamps.
 // Run: node tests/train-crossbuck.cjs
 const path=require('path'),base=path.resolve(__dirname,'..');const {loadIslandWorld}=require(path.join(base,'scripts/island-world-load.cjs'));
+/* Y5's expected frame per post (RC-49: moved here from trainRunning.ts, a test-only export in first-load JS): the comic mast's top
+   = barY + XING_MAST (the bell's foot), the X's centre barY + 0.5, the path direction the X and lamps face (local), the post spots */
+const crossingMachine=(c,comic)=>{const barY=c.ped?1.74:2.32,bands=c.ped?5:7,sk=c.skew??0,dn=Math.hypot(1,sk);
+ return {mastTop:comic?barY+.93:.04+bands*.32,crossY:barY+.5,face:[1/dn,sk/dn],posts:[-3.1,3.1].map(v=>[v,-(c.width/2+.5)+sk*v])};};
 let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
 (async()=>{for(const search of ['?look=comic','?look=comic&lag_stadium2=1','']){
  const r=await loadIslandWorld(base,{search}),T=r.T,L=r.L,TR=L('lib/town/trainRunning.ts'),TT=L('lib/town/trainTrack.ts'),comic=L('lib/graphics/comicLook.ts').comicOn?.()??/comic/.test(search);
  const sc=new T.Scene();TR.createTrainRunning(sc,[]);let n=0;
- sc.traverse(m=>{if(!m.isMesh||!/^train-crossing-/.test(m.name))return;const c=TT.TRAIN_CROSSINGS.find(c=>'train-crossing-'+c.id===m.name),M=TR.crossingMachine(c,comic),far=m.children[0],col=new T.Color();n++;
-  /* Z1: comic, the far post is drawn by a z-mirrored child (same material); read it in the crossing's frame */
-  ok(comic===!!far,`${search||'classic'} ${c.id}: the far post's mirrored child only in the comic look`);
-  if(far){ok(far.material===m.material&&far.matrix.determinant()<0&&Math.abs(far.matrix.elements[10]+1)<1e-9,c.id+': same material, z-mirrored matrix');ok(Math.sign(M.posts[0][1]-(c.skew??0)*M.posts[0][0])!==Math.sign(M.posts[1][1]-(c.skew??0)*M.posts[1][0]),c.id+': the two gates stand on opposite sides of the path');
-   const A=far.geometry.attributes.aPart,FP=far.geometry.attributes.position;let arm=0,bad=0;for(let i=0;i<FP.count;i++){if(Math.round(A.getW(i))!==1)continue;arm++;if(FP.getZ(i)<A.getZ(i)-.7)bad++;}ok(arm>0&&bad===0,c.id+': the far arm (+ counterweight) is built like the near one in its own frame: it rises with the same uWheel angle');}
-  for(const [v,u0] of M.posts){const g=far&&v>0?far.geometry.clone().applyMatrix4(far.matrix):m.geometry,P=g.attributes.position,C=g.attributes.color,N=g.attributes.normal;const near=i=>Math.hypot(P.getX(i)-v,P.getZ(i)-u0)<.6,buck=[],lens=[],mast=[];
+ sc.traverse(m=>{if(!m.isMesh||!/^train-crossing-/.test(m.name))return;const c=TT.TRAIN_CROSSINGS.find(c=>'train-crossing-'+c.id===m.name),M=crossingMachine(c,comic),g=m.geometry,P=g.attributes.position,C=g.attributes.color,N=g.attributes.normal,col=new T.Color();n++;
+  for(const [v,u0] of M.posts){const near=i=>Math.hypot(P.getX(i)-v,P.getZ(i)-u0)<.6,buck=[],lens=[],mast=[];
    for(let i=0;i<P.count;i++){if(!near(i))continue;col.setRGB(C.getX(i),C.getY(i),C.getZ(i));const h=col.getHexString();
     if(h==='f6f1e4')buck.push(i);else if(h!=='d6453d'&&h!=='8d9297'&&Math.hypot(P.getX(i)-v,P.getZ(i)-u0)<.08&&P.getY(i)>M.crossY-1.2&&P.getY(i)<M.mastTop+.06)mast.push(i);
     if(g.attributes.aPart&&[5,6].includes(Math.round(g.attributes.aPart.getW(i)))&&Math.abs(N.getY(i))<.2)lens.push(i);}

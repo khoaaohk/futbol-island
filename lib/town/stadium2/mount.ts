@@ -79,7 +79,7 @@ import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './
 import {mountConcourse,mountConcourse__steps,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
 import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';import {mountGlobeFar,type GlobeFar} from './globe/globeFar';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,s2ResumeGuard,S2_WORLD_R,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
-import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S,S2_SHUTTLE_ON} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
+import {s2BkSquareCut} from './bkSquareCut';import {s2SandTrails} from './sandTrails';import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S,S2_SHUTTLE_ON} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';export * as shuttle from './shuttleLine';/* stadium-fix13: the proof scripts (shuttle/journeys.cjs) read the line from the bowl chunk */
 
 /* stadium-polish (Dec 11 2026): every piece is painted through the ONE palette (palette.ts: s2Tone = the piece's role colour, s2Face =
@@ -763,6 +763,6 @@ export const s2Area=(d:S2AreaDeps)=>installStadium2Area(S2Land,d);
 export function s2Begin(town:T.Object3D,lists:unknown[][]){const n=()=>[town.children.length,...lists.map(l=>l.length)],at=[n()],keep:number[][]=[];
  return {mark:()=>{keep.push(n());},at:()=>{at.push(n());},
   *cut(gateSign:unknown,drop:unknown[][],lamps:T.Object3D,o:Omit<Parameters<typeof s2Landscape__steps>[0],'town'|'obstacles'|'surfaceAreas'>){
-   s2Cut(town,lists,at,keep,gateSign,drop,lamps);yield* s2Landscape__steps({...o,town,obstacles:lists[0],surfaceAreas:lists[2]} as Parameters<typeof s2Landscape__steps>[0]);
+   s2BkSquareCut(town);s2SandTrails(town);/* Y5 / RC-49 (owner 199 / 197): the Beach Kitchen square stops at the rails, the beach trails die out on the upper beach (bkSquareCut.ts, sandTrails.ts: were first-load world.ts / westPark.ts code) */s2Cut(town,lists,at,keep,gateSign,drop,lamps);yield* s2Landscape__steps({...o,town,obstacles:lists[0],surfaceAreas:lists[2]} as Parameters<typeof s2Landscape__steps>[0]);
    /* stadium-shuttle (stage 1): the Stadium Shuttle's track, stops, crossing scenery and hedges (shuttleBuild.ts; baked, batched) */
    yield;buildShuttle({town,put:o.put,prop:o.prop,obstacles:lists[0] as ShuttleTools['obstacles'],walkSurfaces:lists[1] as ShuttleTools['walkSurfaces'],surfaceAreas:lists[2] as ShuttleTools['surfaceAreas']});}};}

@@ -19,7 +19,7 @@ import {elevBuild,buildLift,groundLift,regionLift,anchored,unlifted,rigid,elevat
 import {drapePieces,seatProps} from './elevationDrape';
 import {surfOn,setSurfaceInput,surfaceStats,cayLawnEdges} from './surfaceEdges';
 import {mergeLawnPatch} from './westTerrain';
-import {trackNearest,TRAIN_STATIONS,trackAt,TUNNEL,TRAIN_CROSSINGS} from './trainTrack';
+import {trackNearest,TRAIN_STATIONS,trackAt,TUNNEL} from './trainTrack';
 import {groundingOn,buildGrounding,registerUpright,UPRIGHT_SINK} from './grounding';
 import {cayGround} from './coralCayElevation';
 import {CAY_BOULEVARD,ROUNDABOUT,CAUSEWAY,CAUSEWAY_PATH,onCourtBeach,onCay,CAY_LAWN} from './coralCay';import {dressRoadsComic} from './comicRoads';
@@ -91,9 +91,6 @@ import {createNeonFlicker,NEON_FLICKER_DISTANCE} from './arcadeNeonFlicker';
 import {broadleafTreesOn,broadleafTree,broadleafBush,spotHash,treeSize,TREE_GREENS,PLANTER_LOBES,RAMP_BUSH_LOBES} from './broadleafTrees';
 
 /** stadium-merge2: the new stadium's lazy chunk (lib/town/stadium2/mount.ts), handed over by stadium2Land.s2Enter BEFORE the game chunk (or by Node tools via stadium2Lazy.setStadium2Mod); undefined with the switch off. Read inline: no runtime import. */
-/** Y5 (lag_stadium2): the Beach Kitchen square's paving ends this far short of the track bed's foot (XING_FOOT 2 m off the line's centre;
- *  negative: tucked under the ballast's toe, so no grass sliver shows), and its crossing column's sides feather over BK_FEATHER m. */
-const BK_RAIL_GAP=-.1,BK_FEATHER=1.2;
 const S2L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime;S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land,S2RT=S2L&&S2L.S2RT,S2M=()=>S2RT?S2RT.mod:null;
 /* the bowl's chunk, fetched once the game's modules evaluate (switch on only; Node tools hand it in first) */
 if(S2RT&&!S2RT.mod&&typeof window!=='undefined')S2RT.wait=import('./stadium2/mount').then(m=>{S2RT.mod=m;},()=>{/* no bowl */}).finally(()=>{S2RT.wait=null;});
@@ -549,25 +546,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   function path(x:number,z:number,w:number,d:number){const area={kind:'path',x,z,w,d};surfaceAreas.push(area);rectPaths.add(area);const m=tintGroundMesh(box(w,.035,d,'#eddfbb',x,-.055,z),'path');m.userData.pathSlab=area;return m;}
   /** The Beach Kitchen square (lib/town/beachKitchenSquare.ts, Nov 13 2026): paving from both facades to the grass line, then a
    *  vertex-colour fade into the sand (no straight edge across the beach, no grass strip under the shop fronts). */
-  /** Y5 (lag_stadium2): the Beach Kitchen square vs the Island Line through it: the track's centre z at x, the stop line BK_RAIL_GAP north
-   *  of the bed (XING_FOOT 2 m off the centre) and `side` 0 inside the 'beach-kitchen-square' deck's column (its 6.6 m width along the
-   *  line), rising to 1 over BK_FEATHER m past its edges. */
-  function bkSquareRailCut(){const c=TRAIN_CROSSINGS.find(q=>q.id==='beach-kitchen-square');if(!c)return null;const d=trackAt(c.s),half=c.width/2;
-    const lineZ=(x:number)=>{const t=trackNearest(x,d.z+(x-d.x)*d.tz/(d.tx||1));return t?trackAt(t.s).z:d.z;};
-    return {lineZ,stopZ:(x:number)=>lineZ(x)-2-BK_RAIL_GAP,side:(x:number)=>{const u=Math.abs((x-d.x)*d.tx+(lineZ(x)-d.z)*d.tz);return Math.max(0,Math.min(1,(u-half+BK_FEATHER)/BK_FEATHER));}};}
   function beachKitchenSquare(){
     for(const s of squareSurfaces())surfaceAreas.push(s);
     const trail=createTrailMaterial();materials.push(trail);
     const pathC=new T.Color('#eddfbb'),sandC=new T.Color(SAND_COLOR),c=new T.Color(),pos:number[]=[],col:number[]=[],idx:number[]=[];
     const rows=8,cx=(BK_SQUARE.minX+BK_SQUARE.maxX)/2,cz=BK_SQUARE.northZ+10;let n=0;
-    const cut=S2L?bkSquareRailCut():null;
     for(let x:number=BK_SQUARE.minX;x<=BK_SQUARE.maxX+1e-6;x+=BK_SQUARE.step,n++){
       const e=squareEdge(x),zs=[BK_SQUARE.northZ,e.paved];for(let r=1;r<=rows;r++)zs.push(e.paved+BK_SQUARE.blend*r/rows);
-      /* Y5 (owner shot 199, lag_stadium2 only): outside the crossing deck's column the paving stops BK_RAIL_GAP short of the track bed (its rows
-         fold onto that line: same triangles, the folded ones have no area); in the column it runs on over the deck to the sand, its sides
-         feathering to the sand's colour south of the line */
-      const side=cut?cut.side(x):0;if(cut&&side>=1){const zs0=cut.stopZ(x);for(let r=0;r<zs.length;r++)zs[r]=Math.min(zs[r],zs0);}
-      zs.forEach((z,r)=>{const k=r<2?0:(r-1)/rows,s=Math.max(k*k*(3-2*k),cut&&side>0&&z>cut.lineZ(x)?Math.min(1,side*1.15):0);c.copy(pathC).lerp(sandC,s);
+      zs.forEach((z,r)=>{const k=r<2?0:(r-1)/rows,s=k*k*(3-2*k);c.copy(pathC).lerp(sandC,s);
         pos.push(x-cx,(BK_SQUARE.sandY-BK_SQUARE.y)*s,z-cz);col.push(c.r,c.g,c.b);});
       if(n){const a=(n-1)*(rows+2),b=n*(rows+2);for(let r=0;r<rows+1;r++)idx.push(a+r,a+r+1,b+r,b+r,a+r+1,b+r+1);}
     }
