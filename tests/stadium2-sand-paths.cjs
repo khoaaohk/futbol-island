@@ -38,6 +38,14 @@ async function grab(search){const seen=new Set(),trails=[],square=[];const grabM
    ok(p.runEnd<=R.end+.01&&SH.onIsland(e[0],e[1])&&SH.distanceToShore(e[0],e[1])>=R.water-.3,`w4 ${p.id}: beach end ${p.runEnd.toFixed(1)} m past the foot, ${SH.distanceToShore(e[0],e[1]).toFixed(1)} m off the coast`);
    ok(Math.abs(w-L('lib/town/stadium2/landscape.ts').S2_WEST_PATHS.w*R.tip)<.02,`w4 ${p.id}: narrowed to its tip (${w.toFixed(2)} m)`);
    ok(b.kE[n]>.99&&b.kC[n]>.99&&b.kE.every((k,i)=>k>=b.kC[i]-1e-9),`w4 ${p.id}: end row all sand, edges sand first`);}}
+ // Z2: Kick-about Sands: the forecourt covers the halt's phantom house shade (grounding.ts: house u -+4.3, v 5.15..10.35) and meets the
+ // halt path under its middle; the halt path's sand run is feathered (tinted soups reach the mesh as bakePiece's vertexTint)
+ {const RB=L('lib/town/stadium2/roadLinkBuild.ts'),RLd=L('lib/town/stadium2/roadLink.ts'),st=TT.TRAIN_STATIONS.find(q=>q.id==='sands'),pad=RB.rlHaltPad();ok(!!pad,'sands forecourt');
+  if(pad){const P=(u,v)=>{const f=TT.trackAt(st.s+u),n=TT.leftNormal(f.tx,f.tz);return [f.x+n.x*st.side*v,f.z+n.z*st.side*v];},I=pad.inner,inQ=(q,x,z)=>{let sg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],c=Math.sign((b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0]));if(c&&sg&&c!==sg)return false;if(c)sg=c;}return true;};
+   for(const [u,v] of [[-4.3,5.15],[4.3,5.15],[-4.3,10.35],[4.3,10.35]]){const q=P(u,v);ok(inQ(I,q[0],q[1]),`forecourt covers the house shade's corner u ${u} v ${v}`);}
+   const H=RLd.RL_HALT_PATH,e=P(pad.uPath,7);ok(Math.abs(e[0]-H.x)<.3,`the forecourt's path side under the path's middle (${e[0].toFixed(2)} vs ${H.x})`);}
+  const WLx=L('lib/town/westParkLayout.ts');ok(RLd.RL_HALT_LINE.some(p=>!WLx.onGrass(p[0],p[1])),'the halt path reaches the sand (its feathered run)');
+  const src=require('fs').readFileSync(path.join(base,'lib/town/stadium2/shuttleBuild.ts'),'utf8');ok(/if\(sp\.tn\)\{[^}]*m\.userData\.vertexTint=own/.test(src),'tinted soups set vertexTint on their mesh');}
  const def=await grab('?look=comic');ok(def.square.length===1&&def.square[0].tris===sq.tris,`square: triangles ${sq.tris} (default ${def.square[0]&&def.square[0].tris}): not up`);
  const defPts=WL.PARK_TRAILS?0:0;void defPts;
  console.log(fail?`stadium2-sand-paths: ${fail} FAIL`:'stadium2-sand-paths: OK');process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1);});

@@ -10,10 +10,13 @@ import {lampPost} from '../lampPost';
 import {glowSpot} from '../comicProps';
 import {LAMP_POOL} from './nightOutside';
 import type {Obstacle} from '../simulation';
+import {TRAIN_STATIONS,trackAt,leftNormal} from '../trainTrack';
+import {onGrass} from '../westParkLayout';
+import {SAND_COLOR} from '../../graphics/groundTint';
 import type {PropTagger} from '../../graphics/propReactions';
 
 type Put=(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh;
-export type RLTools={soup:(c:string,z:number,ns?:boolean)=>{tri(a:number[],b:number[],c:number[],n?:readonly number[]):void};g:(x:number,z:number)=>number;put:Put;prop:PropTagger;
+export type RLTools={soup:(c:string,z:number,ns?:boolean)=>{tri(a:number[],b:number[],c:number[],n?:readonly number[],t?:readonly number[][]):void};g:(x:number,z:number)=>number;put:Put;prop:PropTagger;
  collide:(o:Obstacle,kind:string)=>void;surfaceAreas:{kind:string;x:number;z:number;w:number;d:number}[];C:{asphalt:string;white:string;pave:string;skirt:string};roadY:number;mark:number};
 /** Draping: a triangle edge is split while the ground under its middle is more than RL_DRAPE.err off the straight edge (a long flat
  *  triangle would cut through a hump or hang over a dip) or it is longer than `max`; never below `min`. Flat town ground stays coarse. */
@@ -28,6 +31,26 @@ export const rlAsphaltEdge=(x:number,z:number)=>(z>-167&&z<-149&&x>-51.5)||(x>-5
 export const RL_MAX_EDGE=1.5;/* skirts: one quad a 1.5 m */
 /** How far a skirt hangs under an exposed edge (the lawn is drawn 0.112 under the ground line). */
 const SKIRT=.16;
+/** Z2 (AUDIT-3 #4, owner family 197: the Kick-about Sands halt path a straight hard-edged strip over the sand; a dark trapezoid in front of
+ *  the platform that reads as a shadow with no object): on the SAND the halt path's sides feather to the sand's colour over `edge` m past the
+ *  grass line (a middle row of vertices keeps the trodden middle in the gravel tone; no rim faces there: the rim is the hard line), and a
+ *  gravel FORECOURT lies in front of the platform where grounding.ts lays a station house's contact shade (every non-south station gets
+ *  one: a halt has no house, so the shade lay on bare sand as a dark box with an X): the house's footprint + `margin`, from under the
+ *  platform's back edge, its east side under the path, its three open sides feathered to the sand over `rim` m and eased down to the sand.
+ *  Same paint (per-vertex tint, world.ts bakePiece vertexTint): +0 materials / draws. */
+export const RL_HALT_SAND={edge:2,margin:.35,rim:1,pad:.002,drop:-.095} as const;
+type P2=[number,number];
+/** The forecourt's outline (world x, z): `inner` (gravel) and `outer` (feathered edge) rings, corners in the halt's (u, v) frame:
+ *  u along the line from the platform's centre (house u -+ 4.3), v off the line (platform back 5.45, house to 10.35). East = toward the path. */
+export function rlHaltPad(){const st=TRAIN_STATIONS.find(s=>s.id==='sands');if(!st)return null;const H=RL_HALT_PATH,S=RL_HALT_SAND,sg=st.side,
+  P=(u:number,v:number):P2=>{const f=trackAt(st.s+u),n=leftNormal(f.tx,f.tz);return [f.x+n.x*sg*v,f.z+n.z*sg*v];},c=trackAt(st.s);
+ /* the path's centre x at the platform, in u: the forecourt's path side ends under the path's middle (both gravel: no seam) */
+ const uPath=(H.x-c.x)*c.tx+(H.platZ-c.z)*c.tz,uW=4.3+S.margin,u0=Math.min(uPath,-uW),u1=Math.max(uPath,uW),v0=5.45-.3,v1=10.35+S.margin,r=S.rim;
+ const east=uPath<0?-1:1;/* the path's side in u */const ue=east<0?u0:u1,uo=east<0?u1:u0;
+ const inner=[P(ue,v0),P(uo-east*0,v0),P(uo,v1),P(ue,v1)];
+ /* the feathered ring: out by `rim` on the far u side and the back (v); along the platform and the path side it stays put */
+ const outer=[P(ue,v0),P(uo-east*r,v0),P(uo-east*r,v1+r),P(ue,v1+r)];
+ return {inner,outer,east,uPath};}
 const smooth=(t:number)=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u);};
 /** The surface height of the new pieces: ROAD_Y over the ground (as the shuttle road), easing to the town level RL.TL over the last
  *  6 m before the town's pavement (RL.ease); `town` pieces lie at RL.TL. */
@@ -87,15 +110,28 @@ export function buildRoadLink(t:RLTools):RLStats{
   {/* the paved footprint (no ground decal / tuft through it: merge-a's rule for the shuttle road) */const xs=pc.poly.map(p=>p[0]),zs=pc.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
    t.surfaceAreas.push({kind:rlAreaKind(x0,x1,z0,z1),x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0});}}
  // ---- WEEK-W4: the Kick-about Sands halt path (roadLink.ts RL_HALT_PATH): gravel over the footpath's ribbon, the zebra's landing -> the platform ----
- {const H=RL_HALT_PATH,P=RL_HALT_LINE,n=P.length,yy=(x:number,z:number)=>t.g(x,z)+H.lift;let L=0;const S=[0];for(let i=1;i<n;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);S.push(L);}
+ // Z2: on the sand its sides feather to the sand (a middle row, no rim faces), and the forecourt (rlHaltPad) covers the phantom house shade
+ {const H=RL_HALT_PATH,Z=RL_HALT_SAND,P=RL_HALT_LINE,n=P.length,yy=(x:number,z:number)=>t.g(x,z)+H.lift;let L=0;const S=[0];for(let i=1;i<n;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);S.push(L);}
+  const pc=new T.Color(H.c),sc=new T.Color(SAND_COLOR),tint=(k:number)=>[1+(sc.r/pc.r-1)*k,1+(sc.g/pc.g-1)*k,1+(sc.b/pc.b-1)*k],ONE=[1,1,1];
+  const g0=P.findIndex(p=>!onGrass(p[0],p[1])),run=S.map(s=>g0<0?-1e9:s-S[g0]),sm=(a:number,b:number,x:number)=>{const q=Math.max(0,Math.min(1,(x-a)/(b-a)));return q*q*(3-2*q);},kE=run.map(r=>sm(-1,Z.edge,r));
+  const upT=(o:ReturnType<RLTools['soup']>,a:number[],b:number[],c:number[],ta:number[],tb:number[],tc:number[])=>{const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);if(ny>=0)o.tri(a,b,c,RL_UP,[ta,tb,tc]);else o.tri(a,c,b,RL_UP,[ta,tc,tb]);};
   const side=P.map((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,h=rlHaltHalf(S[i],L);return [[p[0]-dz/l*h,p[1]+dx/l*h],[p[0]+dz/l*h,p[1]-dx/l*h]] as [Pt,Pt];});
   let k=0;for(let i=1;i<n;i++){const cz=(P[i][1]+P[i-1][1])/2,o=t.soup(H.c,cz,true),rim=t.soup(H.rim,cz,true),[a0,a1]=side[i-1],[b0,b1]=side[i];
-   const V=(q:Pt)=>[q[0],yy(q[0],q[1]),q[1]];up(o,V(a0),V(b0),V(b1),RL_UP);up(o,V(a0),V(b1),V(a1),RL_UP);k+=2;
-   /* the rim faces down both long edges (outward), from the strip's edge to 0.16 under the ground */for(const [p,q,sg] of [[a0,b0,1],[a1,b1,-1]] as const){const A=V(p),B=V(q),C=[q[0],t.g(q[0],q[1])-SKIRT,q[1]],D=[p[0],t.g(p[0],p[1])-SKIRT,p[1]];
+   const V=(q:Pt)=>[q[0],yy(q[0],q[1]),q[1]];
+   if(kE[i-1]>0||kE[i]>0){/* Z2: feathered (sand): edges -> sand, the middle row stays gravel */const ma=P[i-1],mb=P[i],tA=tint(kE[i-1]),tB=tint(kE[i]);
+    upT(o,V(a0),V(b0),V(mb),tA,tB,ONE);upT(o,V(a0),V(mb),V(ma),tA,ONE,ONE);upT(o,V(ma),V(mb),V(b1),ONE,ONE,tB);upT(o,V(ma),V(b1),V(a1),ONE,tB,tA);k+=4;}
+   else{up(o,V(a0),V(b0),V(b1),RL_UP);up(o,V(a0),V(b1),V(a1),RL_UP);k+=2;}
+   /* the rim faces down both long edges (outward), from the strip's edge to 0.16 under the ground; Z2: none where the edges are sand */if(Math.min(kE[i-1],kE[i])<.5)for(const [p,q,sg] of [[a0,b0,1],[a1,b1,-1]] as const){const A=V(p),B=V(q),C=[q[0],t.g(q[0],q[1])-SKIRT,q[1]],D=[p[0],t.g(p[0],p[1])-SKIRT,p[1]];
     const ex=q[0]-p[0],ez=q[1]-p[1],nx=-ez*sg,nz=ex*sg/* outward (left of the walking direction for side 0) */,fx=(B[1]-A[1])*(D[2]-A[2])-(B[2]-A[2])*(D[1]-A[1]),fz=(B[0]-A[0])*(D[1]-A[1])-(B[1]-A[1])*(D[0]-A[0]);
     if(fx*nx+fz*nz>=0){rim.tri(A,B,C);rim.tri(A,C,D);}else{rim.tri(A,C,B);rim.tri(A,D,C);}k+=2;}
    const xs=[a0[0],a1[0],b0[0],b1[0]],zs=[a0[1],a1[1],b0[1],b1[1]];t.surfaceAreas.push({kind:'paving',x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}
-  count('haltPath',k);}
+  count('haltPath',k);
+  /* Z2: the forecourt: inner gravel at the path's level (+2 mm: over the path where they meet), its open sides eased down to the sand in the sand's colour */
+  const pad=rlHaltPad();if(pad){const {inner:I,outer:O}=pad,cz=(I[0][1]+I[2][1])/2,o=t.soup(H.c,cz,true),Vi=(q:P2)=>[q[0],yy(q[0],q[1])+Z.pad,q[1]],Vo=(q:P2)=>[q[0],t.g(q[0],q[1])+Z.drop,q[1]],TS=tint(1);
+   upT(o,Vi(I[0]),Vi(I[1]),Vi(I[2]),ONE,ONE,ONE);upT(o,Vi(I[0]),Vi(I[2]),Vi(I[3]),ONE,ONE,ONE);
+   upT(o,Vi(I[3]),Vi(I[2]),Vo(O[2]),ONE,ONE,TS);upT(o,Vi(I[3]),Vo(O[2]),Vo(O[3]),ONE,TS,TS);/* the back */
+   upT(o,Vi(I[1]),Vo(O[1]),Vo(O[2]),ONE,TS,TS);upT(o,Vi(I[1]),Vo(O[2]),Vi(I[2]),ONE,TS,ONE);/* the far end */count('haltPad',6);
+   /* no surface area: a 'paving' rect lifts grounding.ts's shade to the path level (world.ts `clear`), over the forecourt */}}
  // ---- paint: every mark on its piece's surface + the paint lift (draped the same way) ----
  for(const mk of RL_MARKS){const cz=(mk.quad[0][1]+mk.quad[2][1])/2,o=t.soup(t.C.white,cz,RL_NS((mk.quad[0][0]+mk.quad[2][0])/2,cz))/* round5-polish: in the no-shadow area the marks join the link's no-shadow batch (in -3:1's shadow batch they stretched it to x -42: in view at the south join, +1 draw) */,town=mk.quad.every(p=>p[0]>=RL.ease.x1-1e-6);let n=0;
   for(const [a,b,c] of rlTriangles(mk.quad,(x,z)=>Y(x,z,town))){up(o,[a[0],Y(a[0],a[1],town)+t.mark,a[1]],[b[0],Y(b[0],b[1],town)+t.mark,b[1]],[c[0],Y(c[0],c[1],town)+t.mark,c[1]]);n++;}count('linkPaint',n);}
