@@ -25,7 +25,7 @@ let fail=0;const ok=(c,m)=>{if(!c){fail++;console.log('FAIL',m);}};
    const bell=[];for(let i=0;i<P.count;i++){if(!near(i))continue;col.setRGB(C.getX(i),C.getY(i),C.getZ(i));if(col.getHexString()==='8d9297'&&P.getY(i)>M.crossY&&P.getY(i)<M.mastTop+.2&&Math.hypot(P.getX(i)-v,P.getZ(i)-u0)<.1)bell.push(P.getY(i));}
    ok(bell.length&&Math.abs(Math.min(...bell)-M.mastTop)<.05,tag+': the bell\'s foot on the mast top');
    const [fx,fz]=M.face,dot=i=>Math.abs(N.getX(i)*fx+N.getZ(i)*fz);ok(buck.every(i=>dot(i)>.99),tag+': X faces along the path');
-   /* RC-49: Y5's lamp re-facing was dropped for first-load bytes (the brief's drop order; restore it with its commit): the lamps face along the rails as shipped */ok(lens.length>0&&lens.every(i=>Math.abs(N.getZ(i))>.99),tag+': both lamps as shipped (along the rails)');}});
+   ok(lens.length>0&&lens.every(i=>dot(i)>.99),tag+': both lamps face along the path (the same way as the X)');}});
  ok(n===TT.TRAIN_CROSSINGS.length,'every crossing built '+search);console.log(search||'classic',n,'crossings checked');
  /* Z2: lag_stadium2's two W4 crossings: the path's centre line meets the deck's centre (< 5 cm along the line) and both legs end ON the
     deck's foot edge (their end rows span it corner to corner): no deck end on raw sand / grass beside the path */
