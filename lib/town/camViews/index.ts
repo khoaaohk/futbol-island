@@ -89,6 +89,7 @@ function armCtx(){
   ctx={walls:boxGrid(w.walls??[]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50};
   return ctx;};
 }
+const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
 const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>';
 
@@ -96,10 +97,24 @@ function createRuntime(){
  const d=createDirector(armCtx());
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();
  const lowFar=xsClass()?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop;
- const held=new Set<string>();
+ const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0;
  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
- addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>held.clear());
- let domT=0,last=0,lift=0,hid:{visible:boolean}|null=null,flags=0,reduced=false,cx:CX|null=null;
+ addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>{held.clear();stick.x=stick.y=0;stick.id=-1;});
+ // the thumb stick (.touch-controls .joystick, pointer-captured): its pushed direction from the pad's centre
+ const pad=(e:PointerEvent)=>{const j=(e.target as Element|null)?.closest?.('.joystick');if(!j)return false;const r=j.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,m=Math.hypot(dx,dy),T=r.width*.32;
+  stick.x=m>T?dx/m:dx/T;stick.y=m>T?dy/m:dy/T;stick.id=e.pointerId;return true;};
+ addEventListener('pointerdown',e=>{pad(e);},true);addEventListener('pointermove',e=>{if(e.pointerId===stick.id)pad(e);},true);
+ const up=(e:PointerEvent)=>{if(e.pointerId===stick.id){stick.x=stick.y=0;stick.id=-1;}};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
+ // turn the view round the walker (owner: "be able to rotate angles from that same perspective"): a drag on the game view itself (the
+ // canvas: never the stick, a button or a prompt), mouse (any button) or one finger, after 8 px (a tap stays a tap); double-click /
+ // double-tap on the view = back to the view's own angle. Q / E are taken (E = talk), the arrows move: no rotate keys.
+ let down=-1,downX=0,downY=0,lastTap=0;
+ const onView=(e:PointerEvent)=>(e.target as Element|null)?.tagName==='CANVAS';
+ addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||!e.isPrimary)return;down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
+ addEventListener('pointermove',e=>{if(e.pointerId!==down)return;if(drag!==down&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){drag=down;dragX=e.clientX;}if(drag===down){d.orbitBy(e.clientX-dragX,true);dragX=e.clientX;}},true);
+ addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
+ addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
+ let eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}|null=null,flags=0,reduced=false,cx:CX|null=null;
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,lift:0};
  function dom(F:Fi2){
   for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}
@@ -121,9 +136,13 @@ function createRuntime(){
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;
   fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(P.y<WATER_Y+.05?2:0)|flags|(p===2?64:0);
+  // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups) hands over to Behind
+  // you, and back to Eye level 1.5 s after it ends (not remembered: the chosen view stays Eye level)
+  const play=!!bs&&PLAY.has(bs.mode);if(play)eyeT=1.5;else if(eyeT>0)eyeT-=dt;
+  if(d.view==='eye'&&play&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   d.post(cam,fr);
-  // the stick: a held stick keeps the meaning it had (the hold rule); let go = the camera's heading (Classic = .857 / .515 exactly)
-  if(cx&&!held.size&&Math.hypot(fr.vx,fr.vz)<.5){const a=d.axes(0,0);cx.c=a.c;cx.s=a.s;}
+  // the stick (STICK, core.ts): keys or the thumb stick; the camera's axes are re-taken only when the input changes (Classic = .857 / .515)
+  if(cx){const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
   // the arm pulled right in: hide the walker for the frame (never the inside of the body); restored at the next frame's start
   if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid=pl.root;}
  }
@@ -134,15 +153,15 @@ export type Runtime=ReturnType<typeof createRuntime>;
 let ui:{btn:HTMLButtonElement|null;chip:HTMLElement|null;chipT:ReturnType<typeof setTimeout>|undefined;menu:HTMLElement|null}={btn:null,chip:null,chipT:undefined,menu:null};
 function rt(){if(!g.__fiCV){g.__fiCV=createRuntime();g.__fiCV.d.subscribe(sync);const v=safeGet();if(v!=='classic')g.__fiCV.d.setView(v,true);}return g.__fiCV;}
 function sync(){const b=ui.btn,d=g.__fiCV?.d;if(!b||!d)return;const forced=d.forced;b.dataset.camView=d.view;b.toggleAttribute('data-cam-forced',forced);
- b.setAttribute('aria-label',`Camera view: ${VIEW_LABEL[d.view]}${forced?' (Classic here)':''}. Tap for the next view, hold for the list`);}
+ b.setAttribute('aria-label',`Camera view: ${VIEW_LABEL[d.view]}${forced?' (Original here)':''}. Tap for the next view, hold for the list`);}
 function chip(text:string){
  const b=ui.btn;if(!b)return;ui.chip?.remove();clearTimeout(ui.chipT);
  const c=document.createElement('p');c.className=styles.chip;c.setAttribute('role','status');c.setAttribute('aria-live','polite');c.dataset.camChip='';c.textContent=text;
  const r=b.getBoundingClientRect();c.style.top=`${Math.round(r.bottom+10)}px`;c.style.left=`${Math.round(r.left)}px`;
  document.body.appendChild(c);ui.chip=c;ui.chipT=setTimeout(()=>{c.remove();if(ui.chip===c)ui.chip=null;},1250);
 }
-export function choose(v:ViewId){const r=rt();r.d.setView(v);safeSet(v);sync();chip(r.d.forced?'Classic view here':VIEW_LABEL[v]);}
-export function cycle(){const d=rt().d;if(d.forced){chip('Classic view here');return;}choose(VIEWS[(VIEWS.indexOf(d.view)+1)%VIEWS.length]);}
+export function choose(v:ViewId){const r=rt();r.d.setView(v);safeSet(v);sync();chip(r.d.forced?'Original view here':VIEW_LABEL[v]);}
+export function cycle(){const d=rt().d;if(d.forced){chip('Original view here');return;}choose(VIEWS[(VIEWS.indexOf(d.view)+1)%VIEWS.length]);}
 function closeMenu(focusBtn=false){const m=ui.menu;if(!m)return;ui.menu=null;m.remove();document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',menuKey,true);ui.btn?.setAttribute('aria-expanded','false');if(focusBtn)ui.btn?.focus({preventScroll:true});}
 function outside(e:Event){if(ui.menu&&!ui.menu.contains(e.target as Node)&&e.target!==ui.btn)closeMenu();}
 function menuKey(e:KeyboardEvent){const m=ui.menu;if(!m)return;const items=[...m.querySelectorAll<HTMLButtonElement>('button')],i=items.indexOf(document.activeElement as HTMLButtonElement);
@@ -154,6 +173,7 @@ export function picker(){
  const m=document.createElement('div');m.className=styles.menu;m.setAttribute('role','menu');m.setAttribute('aria-label','Camera view');m.dataset.camMenu='';
  for(const v of VIEWS){const it=document.createElement('button');it.type='button';it.className=styles.item;it.setAttribute('role','menuitemradio');it.setAttribute('aria-checked',String(v===d.view));it.dataset.camPick=v;
   it.textContent=VIEW_LABEL[v];it.addEventListener('click',()=>{closeMenu(true);choose(v);});m.appendChild(it);}
+ if(d.orbit!==0){const it=document.createElement('button');it.type='button';it.className=styles.item;it.setAttribute('role','menuitem');it.dataset.camReset='';it.textContent='Reset angle';it.addEventListener('click',()=>{closeMenu(true);d.resetOrbit();});m.appendChild(it);}
  const r=b.getBoundingClientRect();m.style.top=`${Math.round(r.bottom+10)}px`;m.style.left=`${Math.round(r.left)}px`;
  document.body.appendChild(m);ui.menu=m;b.setAttribute('aria-expanded','true');
  document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',menuKey,true);

@@ -95,4 +95,33 @@ ok('6 copies pinned (CAM-P0b: the lazy chunk imports nothing the first-load chun
  assert.equal(I.WATER_Y,load(path.join(base,'lib/town/water/waterDepth.ts')).WATER_LEVEL);
  assert.equal(J(I.XS_SIZES),J(load(path.join(base,'lib/graphics/pxClass.ts')).XS_CLASS_SIZES));
  assert.ok(!/^import(?!.*from '\.\/core')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
+// ---- controls (owner Dec 16: "when moving up key and moving forward, it turns to the side") ----
+function walker(view,h0,orbitPx=0){const a=rig(undefined,1.78);const W={x:0,z:0,vx:0,vz:0,face:h0};let t=0;const dt=1/60;
+ a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx)a.d.orbitBy(orbitPx,false);
+ const step=(sx,sy)=>{const A=a.d.stickInput(sx,sy),m=Math.hypot(sx,sy);let ix=0,iz=0;if(m>.2){ix=(sx*A.c+sy*A.s)/m;iz=(-sx*A.s+sy*A.c)/m;}
+  W.ix=ix;W.iz=iz;const k=1-Math.exp(-dt*10);W.vx+=(ix*3.6-W.vx)*k;W.vz+=(iz*3.6-W.vz)*k;W.x+=W.vx*dt;W.z+=W.vz*dt;if(Math.hypot(W.vx,W.vz)>.3)W.face=Math.atan2(W.vx,W.vz);t+=dt;
+  const cam=a.frame(dt,{x:W.x,y:0,z:W.z,face:W.face,vx:W.vx,vz:W.vz});return cam;};
+ return {a,W,step,get t(){return t;}};}
+const deg=r=>r*180/Math.PI;
+ok('7 straight line: W held 10 s walks straight away from the camera (lateral drift < 0.5 m over ~36 m), every view, 8 starting headings; Original / Close turned 90 deg: Up = today\'s Up turned with the view',()=>{
+ let worst=0,wl='';for(const view of ['classic','close','behind','eye'])for(let k=0;k<8;k++){const h0=k*Math.PI/4,w=walker(view,h0);for(let i=0;i<60;i++)w.step(0,0);
+  const P=[];for(let i=0;i<600;i++){w.step(0,-1);P.push([w.W.x,w.W.z]);}
+  const [ax,az]=P[30],[bx,bz]=P[599],L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L;let dr=0;for(const [x,z] of P.slice(30)){const e=Math.abs((x-ax)*uz-(z-az)*ux);if(e>dr)dr=e;}
+  if(dr>worst){worst=dr;wl=view+' h0 '+k*45;}assert.ok(dr<.5,view+' h0 '+k*45+' drift '+dr.toFixed(3));}
+ console.log('     worst lateral drift '+(worst*100).toFixed(1)+' cm ('+wl+')');
+ for(const view of ['classic','close']){const turns=Math.PI/2/C.ORBIT.perPx,w=walker(view,0,-turns);for(let i=0;i<60;i++)w.step(0,0);for(let i=0;i<300;i++)w.step(0,-1);
+  const got=Math.atan2(w.W.vx,w.W.vz),want=Math.atan2(-C.AX0.s,-C.AX0.c)+Math.PI/2;const e=Math.abs(deg(C.angWrap(got-want)));console.log('     '+view+' turned 90: Up off today\'s Up (turned) by '+e.toFixed(2)+' deg');assert.ok(e<1);}});
+ok('8 control feel (report; settled p95 <= 10 deg asserted): 20 s wobble + circle + reverse + diagonal: the pushed direction (read against the camera on screen NOW) vs the walker\'s motion',()=>{
+ for(const view of ['behind','eye','close']){const w=walker(view,0);for(let i=0;i<60;i++)w.step(0,0);const errs=[],settled=[];let flips=0,lastRate=0,prevYaw=null,prevStick=null,yawAtSet=0;
+  for(let i=0;i<1200;i++){const t=i/60;let ang;if(t<5)ang=.44*Math.sin(2*Math.PI*t/1.5);else if(t<11)ang=2*Math.PI*(t-5)/6;else if(t<13)ang=0;else if(t<15)ang=Math.PI;else ang=Math.PI/4;
+   const sx=Math.sin(ang),sy=-Math.cos(ang),cam=w.step(sx,sy);const f=new T.Vector3();cam.getWorldDirection(f);const yaw=Math.atan2(f.x,f.z);
+   // what the player expects: stick up = the camera's forward on screen (Original / Close: today's mapping turned)
+   const fc=Math.hypot(f.x,f.z),ex=(f.x*-sy-f.z*sx)/fc,ez=(f.z*-sy+f.x*sx)/fc;/* right = (-fz, fx) */const sp=Math.hypot(w.W.vx,w.W.vz);
+   if(prevYaw!==null){const rate=C.angWrap(yaw-prevYaw)*60;if(prevStick===ang&&Math.abs(rate)>.05&&Math.abs(lastRate)>.05&&Math.sign(rate)!==Math.sign(lastRate))flips++;if(Math.abs(rate)>.05)lastRate=rate;
+    if(sp>2&&t>.5){const e=Math.abs(deg(C.angWrap(Math.atan2(w.W.ix,w.W.iz)-Math.atan2(ex,ez))));/* the commanded direction (the walker's own turn smoothing is the game's, not the camera's) */errs.push(e);if(process.env.CVDBG&&view==='behind'&&i%30===0)console.log('       t',t.toFixed(1),'ang',deg(ang).toFixed(0),'err',e.toFixed(0),'yaw',deg(yaw).toFixed(0));if(Math.abs(deg(C.angWrap(yaw-yawAtSet)))<10)settled.push(e);}}
+   if(prevStick!==ang)yawAtSet=yaw;
+   prevYaw=yaw;prevStick=ang;}
+  const q=(a,p)=>a.length?a.slice().sort((x,y)=>x-y)[Math.floor(a.length*p)]:0;
+  console.log(`     ${view}: error p50 ${q(errs,.5).toFixed(1)} / p95 ${q(errs,.95).toFixed(1)} deg (all moving frames); before the swing (camera turned < 10 deg since the input changed): p95 ${q(settled,.95).toFixed(1)} deg (${settled.length} frames); re-takes ${w.a.d.resamples}; camera turn flip-flops while the stick is still ${flips}`);
+  if(view!=='close')assert.ok(q(settled,.95)<=10,view+' p95 before the swing');}});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

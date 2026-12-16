@@ -16,9 +16,12 @@
 //  - The lens (fov / far) has one owner: the director only changes it while it writes, captures the base when it starts and hands it
 //    back ONCE when it stops (only if the lens is still what it set: another owner's lens is never touched).
 //  - Every smoothed quantity steps on a fixed 1/30 s clock (Y4 bug 2): uneven phone frames do not move the camera off its path.
-export type ViewId='classic'|'close'|'behind'|'side';
-export const VIEWS:readonly ViewId[]=['classic','close','behind','side'];
-export const VIEW_LABEL:Record<ViewId,string>={classic:'Classic',close:'Close',behind:'Behind you',side:'Side'};
+/* Owner Dec 16 (after the test camera): "only behind, close, and eye level for now. don't worry about sides. keep the original. but be
+   able to rotate angles from that same perspective". The button cycles Original -> Close -> Behind you -> Eye level. 'side' stays as a
+   code path only (not in the cycle or the list). Every view can be turned round the walker (orbit), keeping its own height / distance. */
+export type ViewId='classic'|'close'|'behind'|'eye'|'side';
+export const VIEWS:readonly ViewId[]=['classic','close','behind','eye'];
+export const VIEW_LABEL:Record<ViewId,string>={classic:'Original',close:'Close',behind:'Behind you',eye:'Eye level',side:'Side'};
 /** Today's stick mapping (Town.tsx: ix = sx*.857 + sy*.515, iz = -sx*.515 + sy*.857). Classic returns THIS object. */
 export const AX0={c:.857,s:.515};
 export const STEP=1/30;
@@ -33,8 +36,16 @@ export const LOW_FAR={desktop:220,phone:220,xs:160};
 export const PORTRAIT_DROP={behind:1.2,side:.9},LIFT={back:4,up:4.5,look:4};
 /** Closer than this (m) from the walker's head, the walker is hidden for the frame (the arm pulled right in: never inside the body). */
 export const NEAR_HIDE=1.2;
+/** Controls (owner Dec 16: "the controls need to be better"; "when moving up key and moving forward, it turns to the side"): the stick's
+ *  meaning is taken from the camera on screen at the PRESS and locked until every movement key / the thumb is let go: never because the
+ *  walker or the camera turned. W held = a straight line away from the camera; a reverse mid-press walks straight back, no flip. */
+export const STICK={dead:.2,resample:Infinity,/** follow cone (rad): Behind / Eye turn toward the walker only while it travels within this of the view's forward */cone:.61};/* CAM-P0b control test 8: re-taking on a direction change (0.6 rad) SPIRALS when the thumb sweeps a circle (the camera follows the walker, each re-take adds its turn: 460 deg of camera for 240 of thumb). So: locked from the press until every movement input is let go. */
+/** Desktop right-drag orbit (Behind / Side): rad per px, the limit, the ease back (/s) after the button is let go. */
+export const ORBIT={perPx:.006,max:Math.PI*.75,back:2.2};
 export const CLOSE_K=.5;
 export const BEHIND={back:6.5,up:3,look:1.5,ahead:2.5,fov:55,fovPortrait:66};
+/** Eye level (CAM-SPIKE cam=eye): the eyes at 1.6 m, looking 10 m ahead and a little down; fov 62 (68 phone portrait) for kids' comfort, no bob. */
+export const EYE={up:1.6,ahead:10,down:1.1,fov:62,fovPortrait:68};
 export const SIDE={out:8,up:2.4,look:1.1,fov:50,fovPortrait:64};
 /** Heading: travel low-pass (s), ease rate (/s), the turn-round cap (a reverse swings round in ~0.8 s), the speed below which it holds. */
 export const TURN={lp:.35,rate:3.2,max:Math.PI/.8,min:.8},SIDE_TURN={lp:1,rate:1.2,max:Math.PI/1.6,min:.8};
@@ -43,7 +54,7 @@ export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
-export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number};
+export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number};
 export const newPose=():Pose=>({x:0,y:0,z:0,lx:0,ly:0,lz:0,fov:40,far:500});
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
 export const portraitK=(aspect:number)=>clamp01((1.3-aspect)/.5);
@@ -54,10 +65,12 @@ function classicLook(e:Env,o:Pose){const t=(e.px-e.fx)*CD.x+(e.py+1.2-e.fy)*CD.y
 /** A view's pose: pure (player, heading, env) -> camera pose + lens. `h` = the camera's horizontal heading (forward = (sin h, cos h)). */
 export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  o.fov=e.fov0;o.far=e.far0;
- if(id==='classic'){o.x=e.fx;o.y=e.fy;o.z=e.fz;classicLook(e,o);return o;}
- if(id==='close'){classicLook(e,o);o.x=o.lx+(e.fx-o.lx)*CLOSE_K;o.y=o.ly+(e.fy-o.ly)*CLOSE_K;o.z=o.lz+(e.fz-o.lz)*CLOSE_K;return o;}
+ if(id==='classic'||id==='close'){classicLook(e,o);const k=id==='close'?CLOSE_K:1;o.x=o.lx+(e.fx-o.lx)*k;o.y=o.ly+(e.fy-o.ly)*k;o.z=o.lz+(e.fz-o.lz)*k;
+  const a=e.orbit||0;if(a){const c=Math.cos(a),sn=Math.sin(a),turn=(x:number,z:number)=>{const dx=x-e.px,dz=z-e.pz;return [e.px+dx*c+dz*sn,e.pz-dx*sn+dz*c];};[o.x,o.z]=turn(o.x,o.z);[o.lx,o.lz]=turn(o.lx,o.lz);}
+  return o;}
  const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),far=Math.min(e.far0,e.lowFar||LOW_FAR.desktop),L=e.lift||0;o.far=far;
  if(id==='behind'){const b=BEHIND.back+LIFT.back*L;o.x=e.px-sx*b;o.y=e.py+BEHIND.up+LIFT.up*L;o.z=e.pz-sz*b;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
+ if(id==='eye'){o.x=e.px;o.y=e.py+EYE.up;o.z=e.pz;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down;o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;return o;}
  const so=SIDE.out+LIFT.back*L;o.x=e.px-sx*so;o.y=e.py+SIDE.up+LIFT.up*L;o.z=e.pz-sz*so;o.lx=e.px;o.ly=e.py+SIDE.look-PORTRAIT_DROP.side*k+LIFT.look*L;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
 }
 /** One heading step toward `target` (the turn-round cap: never faster than max rad/s). */
@@ -107,7 +120,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
  // blend: from a frozen snapshot (relative to the walker) to the live target view
  const snap={dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let target:ViewId='classic',u=1,uPrev=1,dur=SWITCH_S,fromSnap=false;
  let h=0,hPrev=0,sideH=0,sideHPrev=0,side=1,tvx=0,tvz=0,arm=1,armPrev=1,acc=0,inited=false,sideT=0;
- let lastFace=0,writing=false,held=false,heldHard=false,releaseT=0,detected=false,lastAx:{c:number;s:number}=AX0;
+ let orbit=0,orbitHeld=false,orbitReset=false,anchor=NaN,resamples=0,lastFace=0,writing=false,held=false,heldHard=false,releaseT=0,detected=false,lastAx:{c:number;s:number}=AX0;
  const lens={fov0:40,far0:500,mine:false,fov:NaN,far:NaN};
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
@@ -131,12 +144,15 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
   uPrev=u;hPrev=h;sideHPrev=sideH;armPrev=arm;
   if(u<1)u=Math.min(1,u+STEP/dur);
   const a=1-Math.exp(-STEP/TURN.lp);tvx+=(vx-tvx)*a;tvz+=(vz-tvz)*a;
-  if(Math.hypot(tvx,tvz)>TURN.min){h=f.reduced?Math.atan2(tvx,tvz):turnStep(h,Math.atan2(tvx,tvz),STEP,TURN);}
+  /* design B (control test 8): the stick is always read against the view on screen, and the view only turns toward the walker while it
+     travels within STICK.cone of the view's forward (steering); sideways, diagonal and backward travel leave the view still (no spiral) */
+  if(Math.hypot(tvx,tvz)>TURN.min){const ta=Math.atan2(tvx,tvz),rel=Math.abs(angWrap(ta-h));if(rel<STICK.cone)h=f.reduced?ta:turnStep(h,ta,STEP,TURN);}
   if(Math.hypot(tvx,tvz)>SIDE_TURN.min){const want=angWrap(Math.atan2(tvx,tvz)+side*Math.PI/2);sideH=f.reduced?want:turnStep(sideH,want,STEP,SIDE_TURN);}
   arm=Math.min(1,arm+ARM.out*STEP/8);
+  if(!orbitHeld&&orbit!==0&&(orbitReset||(target==='behind'||target==='eye')&&Math.hypot(tvx,tvz)>TURN.min)){orbit=angWrap(orbit);orbit*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(orbit)<1e-3){orbit=0;orbitReset=false;}}
  }
  function lerpHeading(a:number,b:number,t:number){return angWrap(a+angWrap(b-a)*t);}
- function live(id:ViewId,al:number,o:Pose){return viewPose(id,env,id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al),o);}
+ function live(id:ViewId,al:number,o:Pose){return viewPose(id,env,(id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al))+(id==='behind'||id==='side'||id==='eye'?orbit:0),o);}
  function setLens(cam:Cam,fov:number,far:number){
   lens.mine=true;
   if(cam.fov!==fov||cam.far!==far){cam.fov=fov;cam.far=far;cam.updateProjectionMatrix();}lens.fov=fov;lens.far=far;
@@ -156,12 +172,22 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
   /** The stick axes with the hold rule: a held stick keeps the meaning it had until it is let go. Classic = AX0 itself. */
   axes(sx:number,sy:number){if(Math.hypot(sx,sy)<.15)lastAx=writing?desired:AX0;return lastAx;},
   get ax(){return lastAx;},
+  /** The pushed direction this frame (screen axes: x right, y down; keys or the thumb stick). Re-takes the camera's axes only on an
+   *  input change (STICK). Returns the axes Town's heading sites use. */
+  stickInput(sx:number,sy:number){const m=Math.hypot(sx,sy);
+   if(m<STICK.dead){anchor=NaN;}else anchor=Math.atan2(sx,sy);lastAx=writing?{c:desired.c,s:desired.s}:AX0;return lastAx;},
+  /** Desktop right-drag: dx px this move (0 + held=false on release). */
+  orbitBy(dx:number,held:boolean){orbitHeld=held;if(dx){orbitReset=false;orbit=angWrap(orbit-dx*ORBIT.perPx);if(!writing&&orbit!==0&&!held)return;}},
+  /** Back to the view's own angle (double-click / double-tap, or 'Reset angle' in the list): eased. */
+  resetOrbit(){if(orbit!==0)orbitReset=true;},
+  get orbit(){return orbit;},
+  get resamples(){return resamples;},
   /** Town, before its follow ease: put Town's own follow pose back if the view moved the camera last frame. */
   pre(cam:Cam){if(writing)cam.position.set(F.x,F.y,F.z);},
   /** Town, right after the follow camera's lookAt. */
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;
-   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.lift=f.lift??0;near=99;
+   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.lift=f.lift??0;env.orbit=orbit;near=99;
    if(!lens.mine&&!detected&&!claimed()){lens.fov0=cam.fov;lens.far0=cam.far;}env.fov0=lens.fov0;env.far0=lens.far0;
    lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
    const was=frameClaims.size;frameClaims.clear();for(let i=0;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);
@@ -172,7 +198,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
    }else if(held){releaseT+=f.dt;if(releaseT>=RELEASE_HOLD_S){held=false;heldHard=false;if(chosen!=='classic'){viewPose('classic',env,h,D);headingInit(f.face);if(chosen==='side')pickSide(f.face);startBlend(chosen,RETURN_S);}emit();}}
    if(f.dt>0){const fd=Math.min(f.dt,.25),a0=acc;acc+=fd;let n=0;while(acc>=STEP){acc-=STEP;n++;step(f,Math.min(1,(n*STEP-a0)/fd));}pvx=f.vx;pvz=f.vz;}
    const al=acc/STEP;
-   const settledClassic=target==='classic'&&u>=1;
+   const settledClassic=target==='classic'&&u>=1&&orbit===0;
    if(settledClassic||heldHard){if(writing){writing=false;}handBackLens(cam);return;}
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
    live(target,al,B);
@@ -187,7 +213,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
    if(target==='close'||target==='classic')arm=armPrev=1;
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
-   const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){desired.s=-fx/l;desired.c=-fz/l;}
+   if(target==='classic'||target==='close'){const a=Math.atan2(AX0.s,AX0.c)+orbit;desired.s=Math.sin(a);desired.c=Math.cos(a);}/* Up = today's screen-up, turned with the view */
+   else{const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){desired.s=-fx/l;desired.c=-fz/l;}}
   },
   /** Town, after the override chain: anyone else moved the camera or its lens -> they own it (claim 'override') until they stop. */
   end(cam:Cam){
