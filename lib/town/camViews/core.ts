@@ -44,10 +44,12 @@ export const STICK={dead:.2,resample:Infinity,/** CAM-P0c: a thumb within this o
 export const ORBIT={perPx:.006,max:Math.PI*.75,back:2.2};
 export const CLOSE_K=.5;
 export const BEHIND={back:6.5,up:3,look:1.5,ahead:2.5,fov:55,fovPortrait:66};
-/** CAM-P0c (owner: "jet pack is not working for some of the angles": the views were all forced to Original while flying): Behind you
- *  while flying = a chase from behind and above at a longer distance (m); the far plane is the flight camera's own (no LOW_FAR). Eased
- *  in / out over ~FLY.ease s on the fixed clock. Close flies as Close (half the flight camera's distance); Eye level hands over to it. */
-export const FLY={back:13,up:6,look:-1,ahead:8,ease:.8};
+/** CAM-P0c (owner: "while in any view and trying to fly. it zooms out. it should be the same perspective when flying"): flying keeps
+ *  the chosen view. Original = today's flight camera; Close = Close on the flight camera, easing out with speed by up to `close`
+ *  (+30 %); Behind you = the same chase, its offsets scaled by up to `back` / `up` with speed; Eye level = a pilot's view tilted down by
+ *  `down` m at 10 m ahead (~17 deg), no roll. `spd` = the speed (m/s) of the full scale. Eased in / out over `ease` s (fixed clock).
+ *  Behind / Eye steer toward the stick within `cone` (rad: D / A held = a gentle turn, `turn`), S never swings the view round. */
+export const FLY={close:.3,back:.5,up:.5,down:1.9,spd:25,ease:.8,cone:1.75,turn:{rate:.7,max:1.2}};
 /** Eye level (CAM-SPIKE cam=eye): the eyes at 1.6 m, looking 10 m ahead and a little down; fov 62 (68 phone portrait) for kids' comfort, no bob. */
 export const EYE={up:1.6,ahead:10,down:1.1,fov:62,fovPortrait:65,/** CAM-P0c: the eye sits this far in front of the head's middle (the head alone is hidden; the body + its shadow stay) */fwd:.18};
 export const SIDE={out:8,up:2.4,look:1.1,fov:50,fovPortrait:64};
@@ -65,7 +67,7 @@ export const SWING={rate:2.2,max:Math.PI/1.2};
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
-export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number};
+export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number;/** low-passed speed m/s */spd?:number};
 export const newPose=():Pose=>({x:0,y:0,z:0,lx:0,ly:0,lz:0,fov:40,far:500});
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
 export const portraitK=(aspect:number)=>clamp01((1.3-aspect)/.5);
@@ -76,12 +78,13 @@ function classicLook(e:Env,o:Pose){const t=(e.px-e.fx)*CD.x+(e.py+1.2-e.fy)*CD.y
 /** A view's pose: pure (player, heading, env) -> camera pose + lens. `h` = the camera's horizontal heading (forward = (sin h, cos h)). */
 export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  o.fov=e.fov0;o.far=e.far0;
- if(id==='classic'||id==='close'){classicLook(e,o);const k=id==='close'?CLOSE_K:1;o.x=o.lx+(e.fx-o.lx)*k;o.y=o.ly+(e.fy-o.ly)*k;o.z=o.lz+(e.fz-o.lz)*k;
+ const fs=(e.fly||0)*Math.min(1,(e.spd||0)/FLY.spd);
+ if(id==='classic'||id==='close'){classicLook(e,o);const k=id==='close'?CLOSE_K*(1+FLY.close*fs):1;o.x=o.lx+(e.fx-o.lx)*k;o.y=o.ly+(e.fy-o.ly)*k;o.z=o.lz+(e.fz-o.lz)*k;
   const a=e.orbit||0;if(a){const c=Math.cos(a),sn=Math.sin(a),turn=(x:number,z:number)=>{const dx=x-e.px,dz=z-e.pz;return [e.px+dx*c+dz*sn,e.pz-dx*sn+dz*c];};[o.x,o.z]=turn(o.x,o.z);[o.lx,o.lz]=turn(o.lx,o.lz);}
   return o;}
- const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),fy=e.fly||0,low=Math.min(e.far0,e.lowFar||LOW_FAR.desktop),far=low+(e.far0-low)*fy,L=e.lift||0;o.far=far;
- if(id==='behind'){const m=(a:number,b:number)=>a+(b-a)*fy,b=m(BEHIND.back+LIFT.back*L,FLY.back);o.x=e.px-sx*b;o.y=e.py+m(BEHIND.up+LIFT.up*L,FLY.up);o.z=e.pz-sz*b;const ah=m(BEHIND.ahead,FLY.ahead);o.lx=e.px+sx*ah;o.ly=e.py+m(BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L,FLY.look);o.lz=e.pz+sz*ah;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
- if(id==='eye'){o.x=e.px+sx*EYE.fwd;o.y=e.py+EYE.up;o.z=e.pz+sz*EYE.fwd;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down;o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;return o;}
+ const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),far=Math.min(e.far0,e.lowFar||LOW_FAR.desktop),L=e.lift||0;o.far=far;
+ if(id==='behind'){const b=(BEHIND.back+LIFT.back*L)*(1+FLY.back*fs);o.x=e.px-sx*b;o.y=e.py+(BEHIND.up+LIFT.up*L)*(1+FLY.up*fs);o.z=e.pz-sz*b;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
+ if(id==='eye'){o.x=e.px+sx*EYE.fwd;o.y=e.py+EYE.up;o.z=e.pz+sz*EYE.fwd;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down-FLY.down*(e.fly||0);o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;return o;}
  const so=SIDE.out+LIFT.back*L;o.x=e.px-sx*so;o.y=e.py+SIDE.up+LIFT.up*L;o.z=e.pz-sz*so;o.lx=e.px;o.ly=e.py+SIDE.look-PORTRAIT_DROP.side*k+LIFT.look*L;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
 }
 /** One heading step toward `target` (the turn-round cap: never faster than max rad/s). */
@@ -138,7 +141,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
  // blend: from a frozen snapshot (relative to the walker) to the live target view
  const snap={dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let target:ViewId='classic',u=1,uPrev=1,dur=SWITCH_S,fromSnap=false;
  let h=0,hPrev=0,sideH=0,sideHPrev=0,side=1,tvx=0,tvz=0,arm=1,armPrev=1,acc=0,inited=false,sideT=0;
- let flyOn=false,flyK=0,inAng=0,inOn=false,lockAx:{c:number;s:number}|null=null,resetH=false,raise=0,raisePrev=0,raiseTo=0,blockT=0,clearT=0,yaw=Math.atan2(-16,-33);const outAx={c:AX0.c,s:AX0.s},E=newPose();
+ let flyOn=false,flyK=0,look=0,inAng=0,inOn=false,lockAx:{c:number;s:number}|null=null,resetH=false,raise=0,raisePrev=0,raiseTo=0,blockT=0,clearT=0,yaw=Math.atan2(-16,-33);const outAx={c:AX0.c,s:AX0.s},E=newPose();
  let orbit=0,orbitHeld=false,orbitReset=false,resamples=0,lastFace=0,writing=false,held=false,heldHard=false,releaseT=0,detected=false,lastAx:{c:number;s:number}=AX0;
  const lens={fov0:40,far0:500,mine:false,fov:NaN,far:NaN};
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
@@ -170,7 +173,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
      line stays straight from the first step; a thumb pushed up-and-right within the cone keeps turning the view (a steer). */
   const mv=Math.hypot(tvx,tvz)>TURN.min;
   if(mv&&swing&&(target==='behind'||target==='eye')){const ta=Math.atan2(tvx,tvz);h=f.reduced?ta:turnStep(h,ta,STEP,SWING);resetH=false;}
-  else if(mv&&inOn&&inAng!==0&&Math.abs(inAng)<STICK.cone){h=turnStep(h,angWrap(h-inAng),STEP,TURN);resetH=false;}
+  else if(mv&&inOn&&inAng!==0&&Math.abs(inAng)<(flyOn?FLY.cone:STICK.cone)){h=turnStep(h,angWrap(h-inAng),STEP,flyOn?FLY.turn:TURN);resetH=false;}
+  if(look!==0&&!orbitHeld){look*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(look)<1e-3)look=0;}/* a look-around while flying eases back */
   if(resetH){h=turnStep(h,lastFace,STEP,TURN);if(Math.abs(angWrap(lastFace-h))<2e-3){h=lastFace;resetH=false;}}
   flyK=flyOn?Math.min(1,flyK+STEP/FLY.ease):Math.max(0,flyK-STEP/FLY.ease);
   raisePrev=raise;raise+=(raiseTo-raise)*(f.reduced?1:1-Math.exp(-RAISE.rate*STEP));if(Math.abs(raiseTo-raise)<1e-4)raise=raiseTo;
@@ -179,7 +183,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
   if(!orbitHeld&&orbit!==0&&orbitReset){orbit=angWrap(orbit);orbit*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(orbit)<1e-3){orbit=0;orbitReset=false;}}
  }
  function lerpHeading(a:number,b:number,t:number){return angWrap(a+angWrap(b-a)*t);}
- function live(id:ViewId,al:number,o:Pose){env.fly=smoother(flyK);return viewPose(id,env,(id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al))+0,o);}
+ function live(id:ViewId,al:number,o:Pose){env.fly=smoother(flyK);env.spd=Math.hypot(tvx,tvz);return viewPose(id,env,(id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al))+(id==='behind'||id==='eye'?look:0),o);}
  function setLens(cam:Cam,fov:number,far:number){
   lens.mine=true;
   if(cam.fov!==fov||cam.far!==far){cam.fov=fov;cam.far=far;cam.updateProjectionMatrix();}lens.fov=fov;lens.far=far;
@@ -208,7 +212,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
    *  level turn the view's own heading (CAM-P0c: no ease back: the stick then walks where you look). */
-  orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;return;}
+  orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;if((target==='behind'||target==='eye')&&flyOn){look=angWrap(look-rad);return;}if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;return;}
    if(target==='side'){sideH=angWrap(sideH-rad);sideHPrev=angWrap(sideHPrev-rad);return;}orbitReset=false;orbit=angWrap(orbit-rad);},
   /** Back to the view's own angle (double-click / double-tap, or 'Reset angle' in the list): eased. */
   resetOrbit(){if(target==='behind'||target==='eye')resetH=true;else if(orbit!==0)orbitReset=true;},

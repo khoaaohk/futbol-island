@@ -144,6 +144,12 @@ ok('12 CAM-P0c flying (owner: "jet pack is not working for some of the angles"):
   const f=new T.Vector3(),q={};const meas=(sx,sy,n)=>{for(let i=0;i<n;i++)cam=w.step(sx,sy);cam.getWorldDirection(f);const cy=Math.atan2(f.x,f.z),my=Math.atan2(w.W.ix,w.W.iz);return C.angWrap(my-cy)*180/Math.PI;};
   q.up=meas(0,-1,120);q.right=meas(1,0,60);const off=0,tol=view==='classic'?6.5:1.5;/* Original keeps today's 5.1 deg Up */
   const dist=cam.position.distanceTo(new T.Vector3(w.W.x,28,w.W.z));console.log(`     ${view}${orb?' turned':''} flying: writing ${w.a.d.writing} Up err ${(q.up+off).toFixed(1)} deg, Right err ${(q.right+90+off).toFixed(1)} deg, camera ${dist.toFixed(1)} m`);
-  assert.ok(view==='classic'&&!orb||w.a.d.writing,'writing');assert.ok(Math.abs(q.up)<tol,'up');assert.ok(Math.abs(C.angWrap((q.right+90)*Math.PI/180))*180/Math.PI<tol,'right');if(view==='behind')assert.ok(dist>12,'long chase');}});
+  assert.ok(view==='classic'&&!orb||w.a.d.writing,'writing');assert.ok(Math.abs(q.up)<tol,'up');assert.ok(Math.abs(C.angWrap((q.right+90)*Math.PI/180))*180/Math.PI<tol,'right');if(view==='behind')assert.ok(dist>6&&dist<12,'same chase');}
+ /* owner Dec 16: "it zooms out. it should be the same perspective when flying": the camera-to-player distance + pitch never jump on take-off / landing */
+ for(const view of ['close','behind','eye']){const w=walker(view,0);for(let i=0;i<90;i++)w.step(0,0);const P=new T.Vector3(),f=new T.Vector3();let prev=null,jump=0,pj=0,d0,d1;
+  const rec=cam=>{P.set(w.W.x,w.W.y||0,w.W.z);const d=cam.position.distanceTo(P);cam.getWorldDirection(f);const pt=Math.asin(f.y);if(prev){jump=Math.max(jump,Math.abs(d-prev.d));pj=Math.max(pj,Math.abs(pt-prev.pt));}prev={d,pt};return d;};
+  d0=rec(w.step(0,0));w.W.bits=1;for(let i=0;i<120;i++){w.W.y=Math.min(28,i*.3);rec(w.step(0,-1));}d1=prev.d;for(let i=0;i<120;i++){w.W.y=Math.max(0,28-i*.3);rec(w.step(0,-1));}w.W.bits=0;for(let i=0;i<60;i++)rec(w.step(0,0));
+  console.log(`     ${view} take-off -> fly -> land: camera ${d0.toFixed(1)} -> ${d1.toFixed(1)} -> ${prev.d.toFixed(1)} m; worst frame step ${jump.toFixed(3)} m, pitch ${(pj*180/Math.PI).toFixed(2)} deg`);
+  assert.ok(jump<.25,'no jump');assert.ok(d1<d0*1.6+.5,'no zoom out');}});
 
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

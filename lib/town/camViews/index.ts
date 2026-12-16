@@ -69,7 +69,7 @@ export const CAM_VIEW_KEY='fi2-camview-v1';
 type V3={x:number;y:number;z:number};
 type Fi2={rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number}};
- emoteTest?:{moveFx?:{s:unknown}};heat?:{npcs?:{entries:{label?:unknown;rig:{root:{position:V3;visible:boolean}}}[]}};
+ emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};heat?:{npcs?:{entries:{label?:unknown;rig:{root:{position:V3;visible:boolean}}}[]}};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
 export type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
 type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
@@ -186,11 +186,11 @@ function createRuntime(){
   if(inStadium(P.x,P.z))d.claim('stadium');else d.release('stadium');
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;
-  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(P.y<WATER_Y+.05?2:0)|flags|(p===2?64:0);
+  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);/* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99,sp=Math.hypot(fr.vx,fr.vz);
-  const play=!!bs&&(PLAY.has(bs.mode)||bs.mode==='attached'&&bd<DRIBBLE.near&&sp>DRIBBLE.speed)||!!F.emoteTest?.moveFx?.s;if(play||fr.bits&1)eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying (the jetpack, the parachute) in Eye level = Behind you's flying chase, back 1.5 s after landing */
+  const play=!!bs&&(PLAY.has(bs.mode)||bs.mode==='attached'&&bd<DRIBBLE.near&&sp>DRIBBLE.speed)||!!F.emoteTest?.moveFx?.s;if(play&&!(fr.bits&1))eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying keeps Eye level (a pilot's view) */
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   d.post(cam,fr);
   // the stick (core.ts STICK): keys or the thumb stick, read against the view on screen (Original = .857 / .515)
@@ -198,7 +198,8 @@ function createRuntime(){
   const eye=d.writing&&d.target==='eye';
   // Eye level: only the head is hidden (the body and its shadow stay: you see your own shadow); other views: the arm pulled right in
   // hides the walker for the frame (never the inside of the body). Restored at the next frame's start.
-  if(eye){if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
+  if(eye&&fr.bits&1){if(pl.root.visible){pl.root.visible=false;hid.push(pl.root);}}/* flying: the whole flyer (its pose reaches forward of the eyes) */
+  else if(eye){if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
   // townsfolk walking through the lens (CAM-SPIKE §B2): hidden while within 1.4 m of it
   if(d.writing&&d.target!=='classic'){const c=cam.position,es=F.heat?.npcs?.entries;if(es)for(const n of es){const r=n.rig.root;if(!r.visible)continue;const q=r.position;if(Math.abs(q.x-c.x)<1.6&&Math.abs(q.z-c.z)<1.6&&Math.hypot(q.x-c.x,q.y+1-c.y,q.z-c.z)<1.4){r.visible=false;hid.push(r);}}}
