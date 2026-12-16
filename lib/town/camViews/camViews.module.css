@@ -1,0 +1,12 @@
+/* CAM-P0 (Dec 16 2026): the camera view's name chip and the four-view list, under the HUD camera button (lib/town/camViews/index.ts).
+   The ride camera toast's look (TrainRideHud.module.css .camToast): ink pill, cream text, the regular UI sans at 800 (no IslandBrush on
+   controls, AGENTS.md). The chip fades by CSS and is removed after 1.25 s; nothing loops. */
+.chip{position:fixed;z-index:38;margin:0;box-sizing:border-box;height:30px;padding:0 13px;border:2px solid #fff2cd;border-radius:999px;background:#244d40;color:#fff2cd;font:800 13px/26px var(--font-body,Arial),sans-serif;white-space:nowrap;pointer-events:none;animation:camChip 1.25s ease-out forwards}
+@keyframes camChip{0%{opacity:0;transform:translateY(-4px)}12%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
+.menu{position:fixed;z-index:38;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;min-width:168px;padding:6px;border:3px solid #fff2cd;border-radius:22px;background:#fff1d3;box-shadow:0 5px 0 #a8863d,0 14px 30px #193f3740}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;min-height:44px;padding:0 14px;border:0;border-radius:16px;background:transparent;color:#244d40;font:800 15px/1 var(--font-body,Arial),sans-serif;text-align:left;cursor:pointer;touch-action:manipulation}
+.item[aria-checked=true]{background:#244d40;color:#fff2cd}
+.item[aria-checked=true]::after{content:'';width:12px;height:7px;margin-top:-3px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;rotate:-45deg}
+.item:focus-visible{outline:3px solid #244d40;outline-offset:2px}
+@media(hover:hover) and (pointer:fine){.item:not([aria-checked=true]):hover{background:#f4cc7c66}}
+@media(prefers-reduced-motion:reduce){.chip{animation-name:camChipStill}@keyframes camChipStill{0%,85%{opacity:1}100%{opacity:0}}}

@@ -8,6 +8,7 @@ import AboutGrownUps from './about/AboutGrownUps';
 import GrownUpsHost from './GrownUpsHost';
 
 import {useEffect,useRef,useState,useSyncExternalStore,type KeyboardEvent} from 'react';
+import {lagOn} from '@/lib/lagSwitches';import CamViewButton from './CamViewButton';// CAM-P0 (Dec 16 2026): camera views + Friends beside Settings (lag_camviews)
 import ParentGate from './ParentGate';
 import {parentGatePassed} from '@/lib/parentGate';
 import {multiplayerEnabled} from '@/lib/multiplayer/config';
@@ -90,6 +91,7 @@ export default function IslandSettings({voiceEnabled,onVoiceChange,coachVoice,on
   useSceneryRest(triggers,styles.hudRest,hudSettle,hudHold);
   // Battery saver (heat pass 4): read after mount (localStorage), and follow changes made elsewhere.
   const friendsAllowed=useSyncExternalStore(subscribeMultiplayerAllowed,multiplayerAllowed,()=>true),friendsOn=multiplayerEnabled()&&friendsAllowed;
+  const [camOn,setCamOn]=useState(false);useEffect(()=>{setCamOn(lagOn('camviews'));},[]);// after mount: the server renders the switch-off row
   const party=usePartyState(),partyLive=friendsOn&&(party.status==='live'||party.status==='reconnecting');
   const [friendsGate,setFriendsGate]=useState(false);
   useEffect(()=>{if(!multiplayerEnabled())stripPartyParam();},[]);// flag off: a shared ?party= link never lingers in the address bar
@@ -143,8 +145,9 @@ export default function IslandSettings({voiceEnabled,onVoiceChange,coachVoice,on
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
   };
   return <>
-    <nav ref={triggers} className={styles.triggers} data-hud-triggers aria-label="Island information" onPointerEnter={warmPanels} onPointerDown={warmPanels} onFocus={warmPanels}>
+    <nav ref={triggers} className={styles.triggers} data-hud-triggers data-camviews={camOn?'':undefined} aria-label="Island information" onPointerEnter={warmPanels} onPointerDown={warmPanels} onFocus={warmPanels}>
       <button type="button" className={`${styles.circle} ${styles.questsTrigger}`} data-tour="quests" aria-label={`Paths${pendingPicksLabel(picks)}`} aria-haspopup="dialog" aria-expanded={open&&(tab==='quests'||tab==='balls'||tab==='exploration'||tab==='cards')} onClick={()=>show('quests')}><CardOfferDot/><span className={styles.pathIconCycle} aria-hidden="true">{['bolt','book','play'].map(name=><span key={name} data-path-icon={name}><Icon name={name} size={24}/></span>)}</span></button>
+      {camOn&&<CamViewButton className={`${styles.circle} ${styles.camView}`}/>/* CAM-P0: in Friends' old spot; Friends moves right, beside Settings (CSS: .triggers[data-camviews]) */}
       {friendsOn&&(publicWorldEnabled()?<PeopleButton className={styles.circle}/>:<button type="button" className={styles.circle} data-party-open data-party-live={partyLive?'true':undefined} aria-label={partyLive?`Your party, ${party.members.length} playing`:'Play with friends'} onClick={openPartyMenu} style={partyLive?{position:'relative'}:undefined}><Icon name="people" size={24}/>{partyLive&&<span data-party-badge aria-hidden="true" style={{position:'absolute',right:-4,bottom:-4,minWidth:20,height:20,padding:'0 5px',borderRadius:10,background:'#1f8a4c',color:'#fff',font:'700 12px/20px system-ui,sans-serif',textAlign:'center'}}>{party.members.length}</span>}</button>)}
       <button type="button" className={styles.circle} aria-label="Settings" aria-haspopup="dialog" aria-expanded={open&&tab==='settings'} onClick={()=>show('settings')}><Symbol kind="settings"/></button>
     </nav>

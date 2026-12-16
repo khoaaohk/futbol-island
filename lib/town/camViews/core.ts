@@ -1,0 +1,183 @@
+// CAM-P0 (Dec 16 2026; owner: "start work on the new camera angles"): the island camera views, behind the dark switch lag_camviews.
+// Lazy chunk (lib/town/camViewsBoot.ts loads it on the first press of the camera button, the C key, or when this device remembers a
+// view other than Classic). Pure maths + one director; no THREE import (the camera is duck-typed), Node-testable (tests/camviews-*.cjs).
+//
+// ONE owner of the island camera per frame (the SIT-RESTORE / X6-M2 lessons):
+//  - Town's follow camera stays the source for Classic. With the view on Classic and settled the director writes NOTHING (byte- and
+//    behaviour-identical to today). Town calls pre() before its follow ease (puts Town's OWN last follow pose back, so a view never
+//    drags Town's eased pose: the M2 bug), post() right after the follow camera's lookAt (the base pose every override then starts
+//    from) and end() after the override chain (vending / gashapon / fishing / live match / practice / emote / jobs / cannon / easel /
+//    zipline / the new stadium's interior view / stadium sit / cafe seat / stadium shake).
+//  - Claims: any system may claim(owner) / release(owner). Town passes its own claims as bits each frame (flying, water, lessons, the
+//    tunnel, the train, a live match, the train roof, the emote camera); the DOM flags (fishing, practice, gashapon, live join, train)
+//    and the stadium bowl's footprint claim too; and end() DETECTS any other writer (the camera or its lens not where the view left
+//    it) and claims for it. While any claim holds, the view is Classic (the owner's own camera on Town's untouched pose); ~0.6 s after
+//    the last release it eases back to the player's chosen view.
+//  - The lens (fov / far) has one owner: the director only changes it while it writes, captures the base when it starts and hands it
+//    back ONCE when it stops (only if the lens is still what it set: another owner's lens is never touched).
+//  - Every smoothed quantity steps on a fixed 1/30 s clock (Y4 bug 2): uneven phone frames do not move the camera off its path.
+export type ViewId='classic'|'close'|'behind'|'side';
+export const VIEWS:readonly ViewId[]=['classic','close','behind','side'];
+export const VIEW_LABEL:Record<ViewId,string>={classic:'Classic',close:'Close',behind:'Behind you',side:'Side'};
+/** Today's stick mapping (Town.tsx: ix = sx*.857 + sy*.515, iz = -sx*.515 + sy*.857). Classic returns THIS object. */
+export const AX0={c:.857,s:.515};
+export const STEP=1/30;
+/** Blend times (s): a view change, the return after a claim, a soft hand-over to Classic (take-off, into the water). */
+export const SWITCH_S=.9,RETURN_S=.6,SOFT_S=.45,RELEASE_HOLD_S=.25;
+/** Low views see less far: far plane (the haze follows it: lib/graphics/horizonHaze.ts) for Behind / Side. Research defaults
+ *  (CAMERA-PERSPECTIVES-RESEARCH-DEC16 §4.2) until CAM-SPIKE's measurements replace them. */
+export const LOW_FAR={desktop:220,phone:170};
+export const CLOSE_K=.5;
+export const BEHIND={back:6.5,up:3,look:1.5,ahead:2.5,fov:55,fovPortrait:66};
+export const SIDE={out:8,up:2.4,look:1.1,fov:50,fovPortrait:64};
+/** Heading: travel low-pass (s), ease rate (/s), the turn-round cap (a reverse swings round in ~0.8 s), the speed below which it holds. */
+export const TURN={lp:.35,rate:3.2,max:Math.PI/.8,min:.8},SIDE_TURN={lp:1,rate:1.2,max:Math.PI/1.6,min:.8};
+/** Spring arm: margin kept off a box (m), shortest arm (m), let-out speed (m/s), ground clearance (m), pivot height (m). */
+export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
+/** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
+const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
+export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
+export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number};
+export const newPose=():Pose=>({x:0,y:0,z:0,lx:0,ly:0,lz:0,fov:40,far:500});
+const clamp01=(v:number)=>v<0?0:v>1?1:v;
+export const portraitK=(aspect:number)=>clamp01((1.3-aspect)/.5);
+export const angWrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
+export const smoother=(u:number)=>{u=clamp01(u);return u*u*u*(u*(u*6-15)+10);};
+/** The classic look point: on Town's view line, nearest the walker's chest. */
+function classicLook(e:Env,o:Pose){const t=(e.px-e.fx)*CD.x+(e.py+1.2-e.fy)*CD.y+(e.pz-e.fz)*CD.z;o.lx=e.fx+CD.x*t;o.ly=e.fy+CD.y*t;o.lz=e.fz+CD.z*t;}
+/** A view's pose: pure (player, heading, env) -> camera pose + lens. `h` = the camera's horizontal heading (forward = (sin h, cos h)). */
+export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
+ o.fov=e.fov0;o.far=e.far0;
+ if(id==='classic'){o.x=e.fx;o.y=e.fy;o.z=e.fz;classicLook(e,o);return o;}
+ if(id==='close'){classicLook(e,o);o.x=o.lx+(e.fx-o.lx)*CLOSE_K;o.y=o.ly+(e.fy-o.ly)*CLOSE_K;o.z=o.lz+(e.fz-o.lz)*CLOSE_K;return o;}
+ const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),far=Math.min(e.far0,e.phone?LOW_FAR.phone:LOW_FAR.desktop);o.far=far;
+ if(id==='behind'){o.x=e.px-sx*BEHIND.back;o.y=e.py+BEHIND.up;o.z=e.pz-sz*BEHIND.back;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
+ o.x=e.px-sx*SIDE.out;o.y=e.py+SIDE.up;o.z=e.pz-sz*SIDE.out;o.lx=e.px;o.ly=e.py+SIDE.look;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
+}
+/** One heading step toward `target` (the turn-round cap: never faster than max rad/s). */
+export function turnStep(h:number,target:number,dt:number,t:{rate:number;max:number}){const d=angWrap(target-h);let s=d*(1-Math.exp(-t.rate*dt));const cap=t.max*dt;if(s>cap)s=cap;else if(s< -cap)s=-cap;return angWrap(h+s);}
+
+// ---- the spring arm (trainCamClear.ts / walkControl segmentHitsBox ideas): boxes from Town's wall / roof / obstacle grids ----
+export type Box={x:number;z:number;w:number;d:number;floor?:number;top?:number};
+export type Grid={query(x:number,z:number,r:number):Box[]};
+export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number};
+/** Entry fraction (0..1) of a -> b into the box grown by m; 1 = no hit; a start inside the box ignores it (a doorway, under a roof). */
+export function segEntry(ax:number,ay:number,az:number,bx:number,by:number,bz:number,o:Box,m:number,fl:number,tp:number){
+ let t0=0,t1=1;const sl=(a:number,d:number,lo:number,hi:number)=>{if(Math.abs(d)<1e-9)return a>=lo&&a<=hi;let u=(lo-a)/d,v=(hi-a)/d;if(u>v){const s=u;u=v;v=s;}if(u>t0)t0=u;if(v<t1)t1=v;return t0<=t1;};
+ const hw=o.w/2+m,hd=o.d/2+m;
+ if(ax>o.x-hw&&ax<o.x+hw&&az>o.z-hd&&az<o.z+hd&&ay>fl-m&&ay<tp+m)return 1;
+ return sl(ax,bx-ax,o.x-hw,o.x+hw)&&sl(az,bz-az,o.z-hd,o.z+hd)&&sl(ay,by-ay,fl-m,tp+m)?t0:1;
+}
+/** The arm's free fraction from the pivot (walker's head) to camera c: the first box it would enter, less the margin. */
+export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:number},ctx:ArmCtx){
+ const ax=px,ay=py+ARM.pivot,az=pz,dx=c.x-ax,dy=c.y-ay,dz=c.z-az,len=Math.hypot(dx,dy,dz);if(len<1e-6)return 1;
+ const mx=(ax+c.x)/2,mz=(az+c.z)/2,r=Math.hypot(dx,dz)/2+2;let t=1;
+ const scan=(g:Grid|undefined,defTop:number)=>{if(!g)return;for(const o of g.query(mx,mz,r)){const fl=o.floor??-50,tp=o.top??defTop;if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t)t=e;}};
+ scan(ctx.walls,py+12);scan(ctx.roofs,py+12);scan(ctx.obs,py+2.4);
+ // the ground under the arm (Summit / the west hills / a pitch): 4 samples
+ if(ctx.ground)for(let i=1;i<=4;i++){const f=i/4,x=ax+dx*f,y=ay+dy*f,z=az+dz*f,g=ctx.ground(x,z)+ARM.ground;if(y<g&&f<t){t=Math.max(0,f-.25);break;}}
+ return Math.max(Math.min(1,ARM.min/len),t);
+}
+
+// ---- the director ----
+export type Cam={position:{x:number;y:number;z:number;set(x:number,y:number,z:number):unknown};quaternion:{x:number;y:number;z:number;w:number};fov:number;far:number;aspect:number;lookAt(x:number,y:number,z:number):unknown;updateProjectionMatrix():unknown};
+/** Town's claim bits (components/Town.tsx post()). */
+export const CLAIM_BITS=['flying','water','lesson','tunnel','train','match','roof','emote'] as const;
+const SOFT=new Set(['flying','water']);
+export type Frame={dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;bits:number;reduced:boolean;phone?:boolean};
+export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined){
+ let chosen:ViewId='classic';
+ const claims=new Set<string>(),frameClaims=new Set<string>();
+ // blend: from a frozen snapshot (relative to the walker) to the live target view
+ const snap={dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let target:ViewId='classic',u=1,uPrev=1,dur=SWITCH_S,fromSnap=false;
+ let h=0,hPrev=0,sideH=0,sideHPrev=0,side=1,tvx=0,tvz=0,arm=1,armPrev=1,acc=0,inited=false,sideT=0;
+ let lastFace=0,writing=false,held=false,heldHard=false,releaseT=0,detected=false,lastAx:{c:number;s:number}=AX0;
+ const lens={fov0:40,far0:500,mine:false,fov:NaN,far:NaN};
+ const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
+ const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500};
+ const desired={c:AX0.c,s:AX0.s};
+ const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
+ function claimed(){return claims.size>0||frameClaims.size>0||detected;}
+ function startBlend(to:ViewId,d:number,from?:Pose){
+  const p=from??D;snap.dx=p.x-env.px;snap.dy=p.y-env.py;snap.dz=p.z-env.pz;snap.lx=p.lx-env.px;snap.ly=p.ly-env.py;snap.lz=p.lz-env.pz;snap.fov=p.fov;snap.far=p.far;
+  fromSnap=true;target=to;u=uPrev=0;dur=d;
+ }
+ function headingInit(face:number){const fx=Math.sin(face),fz=Math.cos(face);h=hPrev=Math.atan2(fx,fz);tvx=fx*.01;tvz=fz*.01;sideH=sideHPrev=angWrap(h+side*Math.PI/2);}
+ function pickSide(face:number){// keep the camera on open ground: the side whose arm is longer (ties: the camera's current side)
+  const ctx=ctxOf();if(!ctx){return;}const sc=(s:number)=>{const hh=angWrap(face+s*Math.PI/2);viewPose('side',env,hh,B);return armFree(env.px,env.py,env.pz,B,ctx);};
+  const a=sc(side),b=sc(-side);if(b>a+.25)side=-side as 1|-1;sideH=sideHPrev=angWrap(face+side*Math.PI/2);}
+ function step(f:Frame){
+  uPrev=u;hPrev=h;sideHPrev=sideH;armPrev=arm;
+  if(u<1)u=Math.min(1,u+STEP/dur);
+  const a=1-Math.exp(-STEP/TURN.lp);tvx+=(f.vx-tvx)*a;tvz+=(f.vz-tvz)*a;
+  if(Math.hypot(tvx,tvz)>TURN.min){h=f.reduced?Math.atan2(tvx,tvz):turnStep(h,Math.atan2(tvx,tvz),STEP,TURN);}
+  if(Math.hypot(tvx,tvz)>SIDE_TURN.min){const want=angWrap(Math.atan2(tvx,tvz)+side*Math.PI/2);sideH=f.reduced?want:turnStep(sideH,want,STEP,SIDE_TURN);}
+  arm=Math.min(1,arm+ARM.out*STEP/8);
+ }
+ function lerpHeading(a:number,b:number,t:number){return angWrap(a+angWrap(b-a)*t);}
+ function live(id:ViewId,al:number,o:Pose){return viewPose(id,env,id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al),o);}
+ function setLens(cam:Cam,fov:number,far:number){
+  if(!lens.mine){lens.fov0=cam.fov;lens.far0=cam.far;lens.mine=true;}
+  if(cam.fov!==fov||cam.far!==far){cam.fov=fov;cam.far=far;cam.updateProjectionMatrix();}lens.fov=fov;lens.far=far;
+ }
+ function handBackLens(cam:Cam){if(!lens.mine)return;lens.mine=false;if(cam.fov===lens.fov&&cam.far===lens.far&&(cam.fov!==lens.fov0||cam.far!==lens.far0)){cam.fov=lens.fov0;cam.far=lens.far0;cam.updateProjectionMatrix();}}
+ const api={
+  get view(){return chosen;},
+  get target(){return target;},
+  get writing(){return writing;},
+  get forced(){return chosen!=='classic'&&(held||claimed());},
+  owners(){return [...claims,...frameClaims,...(detected?['override']:[])];},
+  subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
+  setView(id:ViewId,instant=false){if(id===chosen)return;chosen=id;if(inited&&Math.hypot(tvx,tvz)<TURN.min){h=hPrev=lastFace;}if(!held&&!claimed()){if(!writing&&id!=='classic'){/* from settled Classic */viewPose('classic',env,h,D);}
+    startBlend(id,instant?1e-6:SWITCH_S);if(id==='side'&&inited)pickSide(Math.atan2(tvx,tvz));}emit();},
+  claim(owner:string){if(!claims.has(owner)){claims.add(owner);emit();}},
+  release(owner:string){if(claims.delete(owner))emit();},
+  /** The stick axes with the hold rule: a held stick keeps the meaning it had until it is let go. Classic = AX0 itself. */
+  axes(sx:number,sy:number){if(Math.hypot(sx,sy)<.15)lastAx=writing?desired:AX0;return lastAx;},
+  get ax(){return lastAx;},
+  /** Town, before its follow ease: put Town's own follow pose back if the view moved the camera last frame. */
+  pre(cam:Cam){if(writing)cam.position.set(F.x,F.y,F.z);},
+  /** Town, right after the follow camera's lookAt. */
+  post(cam:Cam,f:Frame){
+   F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;
+   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;
+   if(!lens.mine){env.fov0=cam.fov;env.far0=cam.far;}else{env.fov0=lens.fov0;env.far0=lens.far0;}
+   lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
+   const was=frameClaims.size;frameClaims.clear();for(let i=0;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);
+   const c=claimed(),hard=detected||claims.size>0||[...frameClaims].some(k=>!SOFT.has(k));
+   if(c){releaseT=0;
+    if(!held){held=true;heldHard=hard;if(writing&&!hard){startBlend('classic',SOFT_S);}else{target='classic';u=uPrev=1;}if(was===0||hard)emit();}
+    else if(hard&&!heldHard){heldHard=true;target='classic';u=uPrev=1;}
+   }else if(held){releaseT+=f.dt;if(releaseT>=RELEASE_HOLD_S){held=false;heldHard=false;if(chosen!=='classic'){viewPose('classic',env,h,D);headingInit(f.face);if(chosen==='side')pickSide(f.face);startBlend(chosen,RETURN_S);}emit();}}
+   if(f.dt>0){acc+=Math.min(f.dt,.25);while(acc>=STEP){acc-=STEP;step(f);}}
+   const al=acc/STEP;
+   const settledClassic=target==='classic'&&u>=1;
+   if(settledClassic||heldHard){if(writing){writing=false;}handBackLens(cam);return;}
+   // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
+   live(target,al,B);
+   const ue=smoother(uPrev+(u-uPrev)*al);
+   if(fromSnap&&ue<1){D.x=env.px+snap.dx+(B.x-env.px-snap.dx)*ue;D.y=env.py+snap.dy+(B.y-env.py-snap.dy)*ue;D.z=env.pz+snap.dz+(B.z-env.pz-snap.dz)*ue;
+    D.lx=env.px+snap.lx+(B.lx-env.px-snap.lx)*ue;D.ly=env.py+snap.ly+(B.ly-env.py-snap.ly)*ue;D.lz=env.pz+snap.lz+(B.lz-env.pz-snap.lz)*ue;D.fov=snap.fov+(B.fov-snap.fov)*ue;D.far=snap.far+(B.far-snap.far)*ue;}
+   else{D.x=B.x;D.y=B.y;D.z=B.z;D.lx=B.lx;D.ly=B.ly;D.lz=B.lz;D.fov=B.fov;D.far=B.far;}
+   // the spring arm: pull in at once, let out slowly (fixed clock)
+   const ctx=ctxOf();if(ctx&&target!=='classic'){const free=armFree(env.px,env.py,env.pz,D,ctx);if(free<arm)arm=armPrev=free;const k=Math.min(armPrev+(arm-armPrev)*al,free);
+    if(k<1){const ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*k;D.y=ay+(D.y-ay)*k;D.z=az+(D.z-az)*k;}
+    if(ctx.ground){const g=ctx.ground(D.x,D.z)+ARM.ground;if(D.y<g)D.y=g;}}
+   if(target==='close'||target==='classic')arm=armPrev=1;
+   cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far);writing=true;
+   W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
+   const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){desired.s=-fx/l;desired.c=-fz/l;}
+  },
+  /** Town, after the override chain: anyone else moved the camera or its lens -> they own it (claim 'override') until they stop. */
+  end(cam:Cam){
+   let moved:boolean;
+   if(writing){const q=cam.quaternion;moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||cam.fov!==lens.fov||cam.far!==lens.far;}
+   else moved=chosen!=='classic'&&Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3;
+   if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
+  },
+  /** For scripts and tests. */
+  debug(){return {view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far};},
+ };
+ return api;
+}
+export type Director=ReturnType<typeof createDirector>;
