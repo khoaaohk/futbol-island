@@ -102,8 +102,7 @@ function armCtx(){
   return ctx;};
 }
 const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
-/** CAM-P0c Eye level: hand over to Behind you while dribbling (the ball at the feet and walking faster than this, m/s) */
-const DRIBBLE={near:1.4,speed:1.2};
+
 const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>';
 
@@ -114,12 +113,14 @@ const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
    the draw; re-derived from its parent each call: idempotent), so no system's own tag code changes and Original draws exactly as today. */
 const TAG={w:156,wPhone:128,side:10,bottom:96,bottomPhone:200,bottomLand:120};
 type M4={elements:number[]};
-type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:{matrixWorld:M4}|null;material:{depthTest?:boolean}};
+type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:{matrixWorld:M4}|null;material:{depthTest?:boolean;depthFunc?:number}};
+/** drawn over the world: depthTest off, or the comic plates' always-pass depth test (lib/graphics/comicPlates.ts solidPlate) */
+const overlay=(m?:{depthTest?:boolean;depthFunc?:number})=>!!m&&(m.depthTest===false||m.depthFunc===1);
 type LensCam=Cam&{matrixWorld:M4;matrixWorldInverse:M4};
 type Obj3={visible:boolean;position:V3;parent:Obj3|null;getObjectByName(n:string):Obj3|undefined;clone():Obj3;add(o:Obj3):unknown;scale:{setScalar(v:number):unknown};rotation:{x:number}};
 const tagState={on:false,cam:null as unknown,top:70,bottom:96,phone:false};
 function tagHook(this:Spr,_r:unknown,_s:unknown,camera:unknown){
- if(!tagState.on||camera!==tagState.cam||this.material.depthTest!==false||!this.parent)return;
+ if(!tagState.on||camera!==tagState.cam||!overlay(this.material)||!this.parent)return;
  const cam=camera as LensCam;this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);
  const e=this.matrixWorld.elements,iv=cam.matrixWorldInverse.elements,x=e[12],y=e[13],z=e[14];
  const vx=iv[0]*x+iv[4]*y+iv[8]*z+iv[12],vy=iv[1]*x+iv[5]*y+iv[9]*z+iv[13],vz=iv[2]*x+iv[6]*y+iv[10]*z+iv[14],dep=-vz;if(dep<.05)return;
@@ -156,7 +157,7 @@ function createRuntime(){
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- const folk:{position:V3;visible:boolean}[]=[];let scanT=0,peek=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ const folk:{position:V3;visible:boolean}[]=[];let scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,lift:0};
  function dom(F:Fi2){
   for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}
@@ -170,8 +171,10 @@ function createRuntime(){
   tagState.top=Math.min(innerHeight*.3,top+8);tagState.bottom=phone?(innerWidth>innerHeight?TAG.bottomLand:TAG.bottomPhone):TAG.bottom;
   // the townsfolk (their name tags carry userData.npcId; the tag's parent is the townsperson) and the sprites' class for the tag hook:
   // one scene walk every 4 s (switch on only; townsfolk far away arrive after the first frames)
-  scanT-=.2;if(scanT<=0&&F.player){scanT=4;type Nd={isSprite?:boolean;userData?:{npcId?:unknown};parent:Nd|null;material?:{depthTest?:boolean};traverse?(f:(o:Nd)=>void):void};let sc=F.player.root as unknown as Nd;while(sc.parent)sc=sc.parent;folk.length=0;
-   sc.traverse?.(o=>{if(!o.isSprite)return;if(!tagProto&&o.material?.depthTest===false){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}if(o.userData?.npcId!==undefined&&o.parent)folk.push(o.parent as unknown as {position:V3;visible:boolean});});}
+  scanT-=.2;if(scanT<=0&&F.player){scanT=4;type Nd={isSprite?:boolean;userData?:{npcId?:unknown};parent:Nd|null;material?:{depthTest?:boolean;depthFunc?:number};traverse?(f:(o:Nd)=>void):void};let sc=F.player.root as unknown as Nd;while(sc.parent)sc=sc.parent;folk.length=0;
+   sc.traverse?.(o=>{if(!o.isSprite)return;const ov=overlay(o.material);if(!tagProto&&ov){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}
+    /* a sprite with its own onBeforeRender (the comic plates' alpha step) keeps it and runs the cap after it */
+    const w=o as unknown as {onBeforeRender:(...a:unknown[])=>void;__cvTag?:boolean};if(ov&&!w.__cvTag&&Object.prototype.hasOwnProperty.call(o,'onBeforeRender')){const own=w.onBeforeRender;w.__cvTag=true;w.onBeforeRender=function(this:Spr,...a:unknown[]){own.apply(this,a);(tagHook as (...x:unknown[])=>void).apply(this,a);};}if(o.userData?.npcId!==undefined&&o.parent)folk.push(o.parent as unknown as {position:V3;visible:boolean});});}
   // the mini-map's view cone (north-up map; the cone turns with the view)
   if(!cone||!cone.isConnected){const mb=document.querySelector<HTMLElement>('[aria-label="View map"]');if(mb){cone=document.createElement('span');cone.dataset.camCone='';cone.setAttribute('aria-hidden','true');
    cone.style.cssText='position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2;display:none';
@@ -192,10 +195,9 @@ function createRuntime(){
   fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);/* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
-  const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99,sp=Math.hypot(fr.vx,fr.vz);
-  const play=!!bs&&(PLAY.has(bs.mode)||bs.mode==='attached'&&bd<DRIBBLE.near&&sp>DRIBBLE.speed)||!!F.emoteTest?.moveFx?.s;if(play&&!(fr.bits&1))eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying keeps Eye level (a pilot's view) */
+  const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99;
+  const play=!!bs&&PLAY.has(bs.mode)||!!F.emoteTest?.moveFx?.s;/* CAM-P0c: not plain dribbling: the island's ball is always at the feet ('attached'), so Eye level would never walk */if(play&&!(fr.bits&1))eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying keeps Eye level (a pilot's view) */
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
-  {const want=d.view==='eye'&&!eyeLent&&!(fr.bits&1)&&bd<2&&sp<.6?1:0;peek+=(want-peek)*(reduced?1:1-Math.exp(-dt*3));fr.peek=peek;}/* Eye level: standing with the ball at the feet = look down at it */
   d.post(cam,fr);
   // the stick (core.ts STICK): keys or the thumb stick, read against the view on screen (Original = .857 / .515)
   if(cx){const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
@@ -209,7 +211,7 @@ function createRuntime(){
   if(d.writing&&d.target!=='classic'){const c=cam.position;for(const r of folk){if(!r.visible)continue;const q=r.position;if(Math.abs(q.x-c.x)<1.6&&Math.abs(q.z-c.z)<1.6&&Math.hypot(q.x-c.x,q.y+1-c.y,q.z-c.z)<1.4){r.visible=false;hid.push(r);}}}
   // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),
   // a second copy at the ball on the ground while the ball is loose or at the feet within 25 m
-  if(eye&&bs&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
+  if(eye&&bs&&bd>2.5&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){/* the ball away from the feet (a loose ball): its ring */if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
    if(ring){const gy=F.rooftop?.surface(bs.x,bs.z,P.y+1)??P.y;ring.position.x=bs.x;ring.position.y=gy+.04;ring.position.z=bs.z;ring.visible=true;}}
   else if(ring&&ring.visible)ring.visible=false;
   if(cone){const on=d.writing;if(!on){if(cone.style.display!=='none')cone.style.display='none';}else{if(cone.style.display==='none')cone.style.display='';const a=Math.atan2(Math.sin(d.yaw),-Math.cos(d.yaw));if(!(Math.abs(a-coneA)<.02)){coneA=a;cone.style.transform=`rotate(${a.toFixed(3)}rad)`;}}}
