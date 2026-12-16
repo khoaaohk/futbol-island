@@ -47,8 +47,8 @@ ok('2 Classic identity: stick axes = AX0; mapping equals Town\'s literal constan
  for(let i=0;i<200;i++){const sx=rnd()*2-1,sy=rnd()*2-1,A=d.axes(sx,sy);assert.equal(A,C.AX0);
   assert.equal(sx*A.c+sy*A.s,sx*.857+sy*.515);assert.equal(-sx*A.s+sy*A.c,-sx*.515+sy*.857);}
  // the Town sites read the same names
- const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(/const CX:\{c:number;s:number;f\?:\(c:T\.PerspectiveCamera,p:number\)=>void\}=\{c:\.857,s:\.515\};/.test(src));assert.equal((src.match(/\*\.857|\*\.515/g)||[]).length,0,'no hard-coded heading left');
- assert.equal((src.match(/\*CX\.c\+\w+\*CX\.s/g)||[]).length,5,'5 heading sites (stick x3, ride drive, walk intent)');assert.equal((src.match(/CX\.f\?\.\(camera,/g)||[]).length,3,'3 hook calls');});
+ const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(/const CX:\{c:number;s:number;f:\(c:T\.PerspectiveCamera,p:number\)=>void\}=\{c:\.857,s:\.515,f:\(\)=>\{\}\};/.test(src));assert.equal((src.match(/\*\.857|\*\.515/g)||[]).length,0,'no hard-coded heading left');
+ assert.equal((src.match(/\*CX\.c\+\w+\*CX\.s/g)||[]).length,5,'5 heading sites (stick x3, ride drive, walk intent)');assert.equal((src.match(/CX\.f\(camera,/g)||[]).length,3,'3 hook calls');});
 
 function walk(a,secs,v,o={},dtOf=()=>1/60){let t=0,x=0,z=0,i=0;const out=[];while(t<secs){const dt=dtOf(i++);t+=dt;x+=v.x*dt;z+=v.z*dt;out.push({t,cam:a.frame(dt,{x,y:0,z,face:Math.atan2(v.x,v.z),vx:v.x,vz:v.z},o(t)).position.clone(),fov:a.cam.fov,far:a.cam.far});}return out;}
 ok('3 claims: hard claim -> camera + lens back at once; soft -> eased; return after release',()=>{const a=rig(undefined);walk(a,.5,{x:0,z:-3},()=>({}));a.d.setView('behind');walk(a,1.5,{x:0,z:-3},()=>({}));

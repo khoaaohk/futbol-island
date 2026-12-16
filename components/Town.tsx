@@ -41,7 +41,7 @@ import type {WaterSoundFrame} from '@/lib/audio/islandSound';
 /* CAM-P0 (Dec 16 2026, lag_camviews, default OFF): the stick's axes (today's .857 / .515: switch off = these numbers for ever) and the
    camera views' one hook f(camera, phase: 0 before the follow ease, 1 after its lookAt (2 = on a train roof), 3 after the override chain).
    Both are filled only by the lazy chunk lib/town/camViews/ (booted below when the switch is on); first-load cost: these lines only. */
-const CX:{c:number;s:number;f?:(c:T.PerspectiveCamera,p:number)=>void}={c:.857,s:.515};
+const CX:{c:number;s:number;f:(c:T.PerspectiveCamera,p:number)=>void}={c:.857,s:.515,f:()=>{}};/* f: a no-op until the chunk boots (a plain call is ~100 B shorter than three optional calls) */
 const NB_HOLD_MS=1500;/* noblock3 (was 4000): the longest the loading card waits for frame 0's programs (lib/graphics/noBlockPrograms.ts) */
 const REEF_TINT_MS=650;// the reef dive's soft blend through the zone's water colour (app/globals.css .water-under.is-reef)
 const SWIM_SOUND_IN:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed:0,fast:false,lite:false,reduced:false};// reused every frame (lib/audio/waterSound.ts)
@@ -2890,7 +2890,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       {const f=summitCamera.update(visualLocation.x,visualLocation.z,water.inWater?Math.max(groundY,WATER_LEVEL):groundY,camTarget.x,camTarget.y,camTarget.z,dt);if(f<1){camTarget.x=visualLocation.x+(camTarget.x-visualLocation.x)*f;camTarget.y=groundY+(camTarget.y-groundY)*f;camTarget.z=visualLocation.z+(camTarget.z-visualLocation.z)*f;}camTarget.y+=summitCamera.lift;}
       // Sky keep-up: ease the follow camera back and up (same view direction) while the ball is way up, so ball and player both stay in frame.
       {const bs=walkBall.state,want=rideRef.current==='walk'&&bs.mode==='sky'?Math.min(1,Math.max(0,(bs.y-groundY-3)/(SKY_MAX_APEX-3))):0;skyCamLift+=(want-skyCamLift)*(reduced?1:1-Math.exp(-dt*2.5));if(skyCamLift>.002){camTarget.x+=4*skyCamLift;camTarget.y+=9.75*skyCamLift;camTarget.z+=8.25*skyCamLift;}}
-      stadiumShake.restore(camera);moveNudge.restore(camera);emoteCam.restore(camera);jobs.restoreCamera(camera);liveJoin.cameraRestore(camera);practice.cameraRestore(camera);CX.f?.(camera,0);/* CAM-P0: Town's own follow pose back before its ease *//* the live-match camera angle (lib/town/liveJoinCamera.ts) and the practice pitch's */
+      stadiumShake.restore(camera);moveNudge.restore(camera);emoteCam.restore(camera);jobs.restoreCamera(camera);liveJoin.cameraRestore(camera);practice.cameraRestore(camera);CX.f(camera,0);/* CAM-P0: Town's own follow pose back before its ease *//* the live-match camera angle (lib/town/liveJoinCamera.ts) and the practice pitch's */
       // AAA 2 (owner shot 54, "riding the train from the top shakes the view"): on a roof (or hopping car to car) the follow eases in
       // the TRAIN's frame: the offset from the rider eases toward the wanted one, and the camera is put at rider + offset again right
       // after the trains move (below, roofPose), so it neither lags 3 m behind a 12.7 m/s train nor shakes with each frame's dt.
@@ -2910,7 +2910,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // Keep the viewing direction constant even while the follow position eases.
       lookAt.set(camera.position.x-16,camera.position.y-23,camera.position.z-33);
       if(!learningFormat.current)camera.lookAt(lookAt);
-      CX.f?.(camera,roofCamOn?2:1);/* CAM-P0: the chosen view, the base every override below starts from (lib/town/camViews/core.ts) */
+      CX.f(camera,roofCamOn?2:1);/* CAM-P0: the chosen view, the base every override below starts from (lib/town/camViews/core.ts) */
       // Rail fixes (Nov 26 2026): in the Summit tunnel the follow camera blends (by how far in the walker is, tunnelWalk.state.k) to a
       // chase view behind and above them along the bore; out of it, the follow's own ease brings it back (no snap either way).
       // Comic bore (Nov 28 2026): a train's headlight reads on the tunnel's walls ahead of its nose for anyone watching (a rider, a
@@ -2934,7 +2934,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(!learningFormat.current){if(emoteCam.active){const pv=player.root.position,n=emoteNpc,close=n&&(n.fx.kind>=0||n.ix!==null)&&Math.hypot(n.position.x-pv.x,n.position.z-pv.z)<(rideScript.s?EMOTE_BOUNDS.pairMaxGap:ecsRide()?7:12);emoteCam.track(rideScript.s?location.x:pv.x,pv.y,rideScript.s?location.z:pv.z,ctxOn()&&ctxFx.script!.ctx==='fly'?((ctxFx.friendD=nearestFlyingFriend(pv,friendsNow(),friendFly))>=0&&ctxFx.friendD<=FLY_CAMERA_PAIR_RANGE?friendFly:null):close?n!.position:passAirOn&&emoteFx.kind===EMOTE.PassBall?passAir:null);}emoteCam.apply(camera,dt,emoteCamSync(),reduced);{const pv=player.root.position;moveNudge.apply(camera,dt,moveFx.s?moveNudgeGoal({reduced,zooming:emoteCam.active,speed:Math.hypot(velocity.x,velocity.z),age:moveFx.age,end:moveFx.end}):0,pv.x,pv.y+1.2,pv.z);}/* a moving emote: no zoom, only a gentle eased nudge (emoteCameraMath.ts moveNudgeGoal) */}
       if(!learningFormat.current)jobs.applyCamera(camera,dt,reduced);
       if(!learningFormat.current){cannon.applyCamera(camera,dt,reduced);easel.applyCamera(camera,dt,reduced);zipline.applyCamera(camera,dt,reduced);S2G()?.cam?.apply(camera,dt,visualLocation,groundY,player.root,flying,stadiumSit,lessonRef,liveJoin,emoteCam,reduced);stadiumSit.applyCamera(camera,dt);cafeSeat.applyCamera(camera);stadiumShake.apply(camera,dt,{reduced,flying:rideRef.current==='jetpack'});}
-      CX.f?.(camera,3);/* CAM-P0: another writer moved the camera = it owns it (Classic) */
+      CX.f(camera,3);/* CAM-P0: another writer moved the camera = it owns it (Classic) */
       {const pv=player.root.position;world.stadiumRoofs.update(dt,pv.x,pv.y,pv.z,camera.position.x,camera.position.y,camera.position.z,reduced);}// West Stadium: a roof that would hide the player fades (two box tests near the stadium)
       // The eyepiece sits at the player's head: hide the player (and their ride, which hangs off player.root) while looking
       // through it, so the view never shows the character (Oct 14 2026, user). Restored exactly as it was on the way out.
