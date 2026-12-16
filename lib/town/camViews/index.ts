@@ -18,7 +18,7 @@ type V3={x:number;y:number;z:number};
 type Fi2={player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;y:number}};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
-type CX={c:number;s:number;f?:(c:Cam,p:number)=>void};
+type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
 type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2};
 const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium bowls (new + old), by footprint (+ the gate tunnels). */
@@ -133,7 +133,7 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
 let booted=false;
 /** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
 export function boot(cx:CX){
- const r=rt();r.setCx(cx);cx.f=r.frame;mountButton();
+ const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
  if(booted)return;booted=true;
  addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
   if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||busyKeys())return;cycle();});
