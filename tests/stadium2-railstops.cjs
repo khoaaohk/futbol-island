@@ -86,4 +86,8 @@ const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
   assert.deepEqual(bad.slice(0,12),[]);});
  ok('cost: each halt <= 600 triangles (platform + shelter + bench + lamp + board posts), links 2 each',()=>{const R=L('lib/town/trainWorld.ts').RAIL_STOP_TRIS;console.log('     tris',JSON.stringify(R));
   assert(R.sands>0&&R.sands<=600&&R.lily>0&&R.lily<=600,'<= 600');assert.equal(R.links,G.S2_RAIL_LINKS.length*2);});
+ ok('Z1 night glow (AUDIT-3 minor 8): each halt has two lanterns in STATION_LANTERNS (the lamp post + one under the shelter roof), the shelter one over its platform top and under the roof',()=>{const SL=L('lib/town/trainWorld.ts').STATION_LANTERNS,RS=L('lib/town/stadium2/railStops.ts');
+  for(const id of ['sands','lily']){const st=by(id),h=RS.S2_HALTS.find(q=>q.id===id),near=SL.filter(l=>Math.hypot(l.x-h.x,l.z-h.z)<16);
+   assert.equal(near.length,2,`${id}: 2 lanterns (${near.length})`);const sh=near.find(l=>Math.abs(l.y-l.floor-RS.HALT_LAMP_Y)<.01);assert(sh,`${id}: the shelter lantern`);
+   assert(sh.wx!==undefined&&Math.hypot(sh.wx,sh.wz)>.99,'it has a wall pool direction (the shelter back wall)');assert(near.every(l=>l.floor>.3&&l.floor<1.2),'pools on the platform top');}});
  console.log(failed?failed+' FAILED':'all passed');process.exit(failed?1:0);})().catch(e=>{console.error(e);process.exit(1);});

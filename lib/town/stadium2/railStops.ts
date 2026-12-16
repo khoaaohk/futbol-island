@@ -77,6 +77,10 @@ export function s2Halt(k:Kit,st:{id:string},c:{tx:number;tz:number},nrm:{x:numbe
  B(bench,SU,wb-.6,top+.6,1.3,.325,.04);B(bench,SU,wb-.6+.25,top+.91,1.3,.045,.225);for(const u of [SU-1.1,SU+1.1])B(timber,u,wb-.6,top+.28,.04,.26,.28);
  {const u=-9.5,v=v1-.7,a=P(u,v,0);B(timber,u,v,top+1.6,.06,.06,1.6);B(lantern,u,v,top+3.35,.16,.16,.2);B(cap,u,v,top+3.6,.12,.12,.03);
   k.lanterns.push({x:a[0],y:top+3.35,z:a[2],floor:top,wx:-nrm.x*sg,wz:-nrm.z*sg});k.solid({x:a[0],z:a[2],w:.3,d:.3});}
+ /* Z1 (AUDIT-3 minor 8: the halts read unlit at night beside the stations' six lanterns): a second lantern hung under the shelter's
+    roof by its back wall; it joins STATION_LANTERNS, so world.ts gives it the same halo, platform pool and wall pool as a station's
+    (one instanced draw island-wide, the lantern paint's emissive): +0 lights / materials / programs / draws, +36 triangles a halt (lantern, cap, hanger) */
+ {const v=wb-HALT_LAMP_BACK,a=P(SU,v,0),y=top+HALT_LAMP_Y;B(lantern,SU,v,y,.14,.14,.17);B(cap,SU,v,y+.2,.1,.1,.03);{const rh=top+H-.05+.4*(v-wf+.6)/(wb-wf+.9),y0=y+.23;B(timber,SU,v,(y0+rh)/2,.015,.015,(rh-y0)/2);}/* its hanger up to the roof's underside */k.lanterns.push({x:a[0],y,z:a[2],floor:top,wx:-nrm.x*sg,wz:-nrm.z*sg});}
  const row=k.stations.indexOf(st),r0=row*k.row/1024,r1=(row+1)*k.row/1024,K=k.k,sx0=Math.ceil(1024*K)/1024;
  const board=(u:number,v:number,y:number,w:number,h:number,face:number,uv:[number,number,number,number])=>{
   const geo=new k.T.PlaneGeometry(w,h),a=geo.getAttribute('uv') as Attr;for(let i=0;i<a.count;i++)a.setXY(i,uv[0]+a.getX(i)*(uv[2]-uv[0]),1-uv[3]+a.getY(i)*(uv[3]-uv[1]));
@@ -104,6 +108,8 @@ export function s2Halt(k:Kit,st:{id:string},c:{tx:number;tz:number},nrm:{x:numbe
 }
 type PlaneLike={getAttribute(n:string):{array:Float32Array;needsUpdate:boolean};setIndex(i:number[]):void;computeBoundingSphere():void};
 /** polish2-P3: a halt's name board (was 2.9 x 1 m at 1.95 m: 1.4 x) and its copy on the shelter's back wall (facing the path). */
+/** Z1: the shelter lantern: m in front of the shelter's back wall, and its body centre over the platform top (above the bench, under the roof). */
+export const HALT_LAMP_BACK=.45,HALT_LAMP_Y=2.15;
 export const HALT_BOARD={w:4.06,h:1.4,y:2.05,backW:3.6,backY:1.45,backProud:.04} as const;
 /** The paved links (S2_RAIL_LINKS): flat strips 3 cm over the ground in the platform paint (2 triangles each), each merged into its
  *  50 m cell's platform batch. */
