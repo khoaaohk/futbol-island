@@ -24,6 +24,7 @@ export type HudContext={
  /** jetpack/flying (ground prompts sleep; building doors and vending machines are fly-in destinations by design) */flying:boolean;
  /** an island job is running, or its Start job / Job done card is open: the job owns the stack and other prompts wait */jobActive:boolean;
  /** inside the Community Garden: the garden line replaces Learn Plays */inGarden:boolean;
+ /** Y6 (owner Dec 15 2026): riding the Island Line: only the ride's own Talk (a passenger) competes; no world prompt */train?:boolean;
 };
 
 /** Tiers: a ride action or a job sign always wins (the child chose to act here: a job ranks with the job panel), then proximity
@@ -38,6 +39,7 @@ const GROUND:ReadonlySet<HudFocus>=new Set(['talk','fish','sell','job-offer']);
 /** Context rules (docs/ui/HUD_STACK.md §Context): which candidates may compete at all. */
 export function eligible(kind:HudFocus,ctx:HudContext):boolean{
  if(ctx.ridingTruck)return kind==='hop-off';
+ if(ctx.train)return kind==='talk';
  if(ctx.jobActive)return kind==='hop-off'||kind==='land-truck';
  if(ctx.flying&&GROUND.has(kind))return false;
  if(ctx.inGarden&&kind==='learn')return false;
