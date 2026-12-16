@@ -69,7 +69,7 @@ export const CAM_VIEW_KEY='fi2-camview-v1';
 type V3={x:number;y:number;z:number};
 type Fi2={rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number}};
- emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};heat?:{npcs?:{entries:{label?:unknown;rig:{root:{position:V3;visible:boolean}}}[]}};
+ emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
 export type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
 type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
@@ -156,7 +156,7 @@ function createRuntime(){
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- let eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ const folk:{position:V3;visible:boolean}[]=[];let scanT=0,peek=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,lift:0};
  function dom(F:Fi2){
   for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}
@@ -168,7 +168,10 @@ function createRuntime(){
   // tags: the safe area under the HUD rows (the top buttons, the coins bar, the talk pill) and above the bottom controls
   let top=60;for(const el of document.querySelectorAll('nav[data-hud-triggers],[data-job-wallet],.hud-stack'))top=Math.max(top,el.getBoundingClientRect().bottom);
   tagState.top=Math.min(innerHeight*.3,top+8);tagState.bottom=phone?(innerWidth>innerHeight?TAG.bottomLand:TAG.bottomPhone):TAG.bottom;
-  if(!tagProto){const lb=(F.heat?.npcs?.entries?.[0]?.label) as {onBeforeRender:unknown}|undefined;const pr=lb&&Object.getPrototypeOf(lb) as {onBeforeRender:unknown};if(pr){tagProto=pr;pr.onBeforeRender=tagHook;}}
+  // the townsfolk (their name tags carry userData.npcId; the tag's parent is the townsperson) and the sprites' class for the tag hook:
+  // one scene walk every 4 s (switch on only; townsfolk far away arrive after the first frames)
+  scanT-=.2;if(scanT<=0&&F.player){scanT=4;type Nd={isSprite?:boolean;userData?:{npcId?:unknown};parent:Nd|null;material?:{depthTest?:boolean};traverse?(f:(o:Nd)=>void):void};let sc=F.player.root as unknown as Nd;while(sc.parent)sc=sc.parent;folk.length=0;
+   sc.traverse?.(o=>{if(!o.isSprite)return;if(!tagProto&&o.material?.depthTest===false){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}if(o.userData?.npcId!==undefined&&o.parent)folk.push(o.parent as unknown as {position:V3;visible:boolean});});}
   // the mini-map's view cone (north-up map; the cone turns with the view)
   if(!cone||!cone.isConnected){const mb=document.querySelector<HTMLElement>('[aria-label="View map"]');if(mb){cone=document.createElement('span');cone.dataset.camCone='';cone.setAttribute('aria-hidden','true');
    cone.style.cssText='position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2;display:none';
@@ -192,6 +195,7 @@ function createRuntime(){
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99,sp=Math.hypot(fr.vx,fr.vz);
   const play=!!bs&&(PLAY.has(bs.mode)||bs.mode==='attached'&&bd<DRIBBLE.near&&sp>DRIBBLE.speed)||!!F.emoteTest?.moveFx?.s;if(play&&!(fr.bits&1))eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying keeps Eye level (a pilot's view) */
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
+  {const want=d.view==='eye'&&!eyeLent&&!(fr.bits&1)&&bd<2&&sp<.6?1:0;peek+=(want-peek)*(reduced?1:1-Math.exp(-dt*3));fr.peek=peek;}/* Eye level: standing with the ball at the feet = look down at it */
   d.post(cam,fr);
   // the stick (core.ts STICK): keys or the thumb stick, read against the view on screen (Original = .857 / .515)
   if(cx){const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
@@ -202,7 +206,7 @@ function createRuntime(){
   else if(eye){if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
   // townsfolk walking through the lens (CAM-SPIKE §B2): hidden while within 1.4 m of it
-  if(d.writing&&d.target!=='classic'){const c=cam.position,es=F.heat?.npcs?.entries;if(es)for(const n of es){const r=n.rig.root;if(!r.visible)continue;const q=r.position;if(Math.abs(q.x-c.x)<1.6&&Math.abs(q.z-c.z)<1.6&&Math.hypot(q.x-c.x,q.y+1-c.y,q.z-c.z)<1.4){r.visible=false;hid.push(r);}}}
+  if(d.writing&&d.target!=='classic'){const c=cam.position;for(const r of folk){if(!r.visible)continue;const q=r.position;if(Math.abs(q.x-c.x)<1.6&&Math.abs(q.z-c.z)<1.6&&Math.hypot(q.x-c.x,q.y+1-c.y,q.z-c.z)<1.4){r.visible=false;hid.push(r);}}}
   // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),
   // a second copy at the ball on the ground while the ball is loose or at the feet within 25 m
   if(eye&&bs&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
