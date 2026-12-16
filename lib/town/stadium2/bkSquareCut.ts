@@ -11,7 +11,6 @@
  */
 import * as T from 'three';
 import {TRAIN_CROSSINGS,trackAt,trackNearest} from '../trainTrack';
-import {BK_SQUARE} from '../beachKitchenSquare';
 import {SAND_COLOR} from '../../graphics/groundTint';
 
 export const BK_RAIL_GAP=-.1,BK_FEATHER=1.2;
@@ -23,7 +22,7 @@ export function s2BkSquareCut(town:T.Object3D):number{
  const m=town.getObjectByName('beach-kitchen-square') as T.Mesh|undefined,c=TRAIN_CROSSINGS.find(q=>q.id==='beach-kitchen-square');if(!m||!m.isMesh||!c)return 0;
  const g=m.geometry,P=g.attributes.position as T.BufferAttribute,C=g.attributes.color as T.BufferAttribute,per=BK_ROWS+2;if(!P||!C||P.count%per)return 0;
  const d=trackAt(c.s),half=c.width/2,lineZ=(x:number)=>{const t=trackNearest(x,d.z+(x-d.x)*d.tz/(d.tx||1));return t?trackAt(t.s).z:d.z;};
- const pathC=new T.Color(PATH_C),sandC=new T.Color(SAND_COLOR),col=new T.Color(),cx=m.position.x,cz=m.position.z,dy=BK_SQUARE.sandY-BK_SQUARE.y;let changed=0;
+ const pathC=new T.Color(PATH_C),sandC=new T.Color(SAND_COLOR),col=new T.Color(),cx=m.position.x,cz=m.position.z,dy=P.getY(per-1)/* the fade's last row is all sand: (BK_SQUARE.sandY - y) x 1 (no import of beachKitchenSquare.ts here: it kept that module out of the first-load world chunk's concatenation, +B gzip) */;let changed=0;
  for(let n=0;n<P.count/per;n++){const x=P.getX(n*per)+cx,lz=lineZ(x),u=Math.abs((x-d.x)*d.tx+(lz-d.z)*d.tz),side=Math.max(0,Math.min(1,(u-half+BK_FEATHER)/BK_FEATHER));if(side<=0)continue;changed++;
   const z0=lz-2-BK_RAIL_GAP;
   for(let r=0;r<per;r++){const i=n*per+r;let z=P.getZ(i)+cz;if(side>=1)z=Math.min(z,z0);

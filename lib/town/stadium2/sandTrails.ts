@@ -14,7 +14,6 @@
  */
 import * as T from 'three';
 import {PARK_TRAILS,trailPoints,trailBeachRun,TRAIL_WIDTH,type P} from '../westParkLayout';
-import {TRAIL_BEACH,TRAIL_WEAR} from '../westPark';
 import {onIsland,distanceToShore} from '../shoreline';
 import {elevationOn,groundLift} from '../elevation';
 import {surfOn} from '../surfaceEdges';
@@ -23,6 +22,11 @@ import {LAWN_TILT} from '../westTerrain';
 import {SAND_COLOR} from '../../graphics/groundTint';
 
 export const TRAIL_SAND={end:9,edge:3.5,tip:.12,water:6.5} as const;
+/** westPark.ts TRAIL_BEACH / TRAIL_WEAR, copied (tests/stadium2-sand-paths.cjs pins them equal): importing westPark.ts from this lazy chunk
+ *  made webpack keep westPark (+ a helper) and beachKitchenSquare as separate modules in the first-load world chunk instead of
+ *  concatenating them (+289 B gzip, RC-49 build 1). */
+export const S2_TRAIL_BEACH={blend:7,narrow:.3,y:-.09} as const,S2_TRAIL_WEAR={edge:.08,centre:.05,cut:.2} as const;
+const TRAIL_BEACH=S2_TRAIL_BEACH,TRAIL_WEAR=S2_TRAIL_WEAR;
 /** westPark.ts: the trails' paving colour and level (ribbon y). */
 const PATH_C='#eddfbb',TRAIL_Y=-.045;
 const sm=(a:number,b:number,v:number)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);};
