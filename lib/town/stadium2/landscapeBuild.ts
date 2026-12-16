@@ -15,7 +15,9 @@ import {globePlace,inGlobeKeep,GLOBE_PROJECTOR} from './globe/placement';
 const PROJ_GLOW={lens:.6,collar:.5,band:.45} as const;
 import {lampPost} from '../lampPost';
 import {onIsland,distanceToShore} from '../shoreline';
-import {trackNearest} from '../trainTrack';
+import {trackNearest,trackAt,leftNormal,TRAIN_CROSSINGS} from '../trainTrack';
+import {XING_FOOT} from '../trainLayout';
+import {SAND_COLOR} from '../../graphics/groundTint';
 import {nearWestWall,terraceOutline,westNatural,WEST,WEST_TERRACE} from '../westElevation';
 import {WALL} from '../westTerrain';
 import {buildLift,groundLift} from '../elevation';
@@ -126,6 +128,40 @@ export const TRAIL_LANDING={c:'#eddfbb',y:-.01/* ROUND4-Q3 (T2): drawn >= 15 mm 
 export const S2_PAVING_KIND='paving';
 /** WEEK-W4: the west crossing paths' level over the datum (= the park trails' ribbon, westPark.ts: -0.045; + 3 cm on raised ground). */
 export const WEST_PATH_Y=-.045;
+/** Z2 (AUDIT-3 #3 / #7, owner families 197 + 198: West Beach's pale hard rectangle on the sand; park-west-trail's 9.6 m deck ending on raw
+ *  sand / grass beside a 2.6 m path): each W4 leg MEETS its deck's foot edge corner to corner (one shared edge: no grass / sand slivers),
+ *  flaring from the path over `apron` m (the deck itself is first-load + default-world data: trainTrack.ts TRAIN_CROSSINGS), and the beach
+ *  leg follows the trails' sand rule (westPark.ts TRAIL_SAND: ends `end` m past the deck's foot or `water` m off the coast line, whichever
+ *  first, narrows to `tip` of its width, its sides reach the sand colour first over `edge` m, the middle by the end): drawn with a middle row
+ *  of vertices and a per-vertex tint (world.ts bakePiece userData.vertexTint) on the same paint: +0 materials. */
+export const WEST_SAND_RULE={end:9,water:6.5,tip:.12,edge:3.5,step:1,apron:{'west-beach':2.5,'park-west-trail':6} as Record<string,number>} as const;
+type P2=[number,number];
+/** Every W4 leg's outline (world x, z): left / right edge points (and the middle line on the beach leg) + each point's sand share
+ *  (0 = the path's colour, 1 = the sand's) for the edges and the middle. Shared by the build, tests/stadium2-sand-paths.cjs and the audit. */
+export function s2WestPathEdges(){const W=S2_WEST_PATHS,R=WEST_SAND_RULE,sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ return s2WestPaths().map(p=>{const c=TRAIN_CROSSINGS.find(k=>k.id===p.id)!,a=trackAt(c.s),[lx,lz]=p.line,F=R.apron[p.id]??2.5;
+  /* the deck's foot edge on each side: the line's points at s -+ width/2, XING_FOOT m off its centre */
+  const footAt=(sg:number):[P2,P2]=>{const q=[trackAt(c.s-c.width/2),trackAt(c.s+c.width/2)].map(f=>{const n=leftNormal(f.tx,f.tz);return [f.x+n.x*sg*XING_FOOT,f.z+n.z*sg*XING_FOOT] as P2;});return [q[0],q[1]];};
+  const n0=leftNormal(a.tx,a.tz),side=(pt:readonly number[])=>Math.sign((pt[0]-a.x)*n0.x+(pt[1]-a.z)*n0.z)||1;
+  /* edge points of a centre line, each pulled onto the foot corner nearest it by `pull(i)` (1 at the foot) */
+  const leg=(pts:P2[],half:(i:number)=>number,pull:(i:number)=>number,corners:[P2,P2],dirOut:P2)=>{const L:P2[]=[],Rr:P2[]=[];
+   pts.forEach(([x,z],i)=>{const q=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-q[0],dz=b[1]-q[1],l=Math.hypot(dx,dz)||1,h=half(i),e1:P2=[x-dz/l*h,z+dx/l*h],e2:P2=[x+dz/l*h,z-dx/l*h],k=pull(i);
+    if(k>0){/* which corner is on e1's side (along the track) */const al=(v:P2)=>(v[0]-a.x)*a.tx+(v[1]-a.z)*a.tz,[c1,c2]=al(e1)-al(e2)>0===al(corners[0])-al(corners[1])>0?corners:[corners[1],corners[0]];
+     const d=Math.hypot(x-pts[0][0],z-pts[0][1]),back=(cc:P2):P2=>[cc[0]+dirOut[0]*d,cc[1]+dirOut[1]*d];const t1=back(c1),t2=back(c2);
+     e1[0]+=(t1[0]-e1[0])*k;e1[1]+=(t1[1]-e1[1])*k;e2[0]+=(t2[0]-e2[0])*k;e2[1]+=(t2[1]-e2[1])*k;}
+    L.push(e1);Rr.push(e2);});return {L,R:Rr};};
+  /* inland: the last straight re-laid in 1 m steps, ending ON the near foot edge (reversed so index 0 = the foot) */
+  const inl=p.inland.map(q=>[q[0],q[1]] as P2),near=inl[inl.length-1],prev=inl[inl.length-2],m=Math.max(1,Math.round(Math.hypot(near[0]-prev[0],near[1]-prev[1])/R.step)),steps:P2[]=[];
+  for(let k=1;k<m;k++)steps.push([prev[0]+(near[0]-prev[0])*k/m,prev[1]+(near[1]-prev[1])*k/m]);const inPts=[...inl.slice(0,-1),...steps,near].reverse();
+  let acc=0;const dIn=inPts.map((q,i)=>i?acc+=Math.hypot(q[0]-inPts[i-1][0],q[1]-inPts[i-1][1]):0);
+  const inland=leg(inPts,()=>W.w/2,i=>1-sm(0,F,dIn[i]),footAt(side(near)),[lx,lz]);
+  /* beach: from the far foot out along the path line, 1 m steps, cut by the sand rule */
+  const far=p.beach[0] as P2,ox=-lx,oz=-lz,bp:P2[]=[far];let run=0;for(;run<R.end;run+=.25){const x=far[0]+ox*(run+.25),z=far[1]+oz*(run+.25);if(!onIsland(x,z)||distanceToShore(x,z)<R.water)break;}
+  const runEnd=Math.max(2.5,run),nb=Math.max(2,Math.round(runEnd/R.step));for(let k=1;k<=nb;k++)bp.push([far[0]+ox*runEnd*k/nb,far[1]+oz*runEnd*k/nb]);
+  const rB=bp.map(q=>Math.hypot(q[0]-far[0],q[1]-far[1])),Fb=Math.min(F,runEnd*.5),B=runEnd,FE=Math.min(R.edge,B*.5);
+  const beach=leg(bp,i=>W.w/2*(1-(1-R.tip)*sm(Math.min(1,runEnd-1),runEnd,rB[i])),i=>1-sm(0,Fb,rB[i]),footAt(side(far)),[ox,oz]);
+  const mid=bp.map(q=>[q[0],q[1]] as P2),kC=rB.map(r=>sm(-1.5,B,r)),kE=rB.map((r,i)=>Math.max(kC[i],sm(-2,FE,r)));
+  return {id:p.id,inland:{...inland,c:inPts},beach:{...beach,c:mid,kE,kC},runEnd};});}
 /** ROUND3-R3: the court's step seats: one collider over both rows (solid in the walk data; nothing steps up 0.45 m). */
 export function courtSeatBox(){const S=S2_COURT.seats;return {x:(S.x0+S.x1)/2,z:(S.z0+S.z1)/2,w:S.x1-S.x0,d:S.z1-S.z0};}
 
@@ -153,18 +189,19 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  const FC_CELL=s2LandZoneCell((S2_FORECOURT.minX+S2_FORECOURT.maxX)/2,(S2_FORECOURT.minZ+S2_FORECOURT.maxZ)/2);
  for(const f of plan.flats){if(f.zone==='forecourt-joint')continue;/* ROUND3-R3: the baked forecourt joints lay 12 mm UNDER the apron (the dress draws the visible grid): not laid (a shimmer source, and triangles) */const m=flatQuad(f.x,f.z,f.w,f.d,0,f.c,f.y);if(f.zone.startsWith('shop-walk')&&m)m.userData.s2Cell=FC_CELL;if(f.zone==='central-walk'||f.zone==='shop-walk')surfaceAreas.push({kind:'path',x:f.x,z:f.z,w:f.w,d:f.d});}yield;
  walk(plan.walk,plan.walkSkip);yield;
- /* Y5: the west paths' beach legs taper over this many metres to their end, laid in ~1 m steps */
- const WEST_SAND_TAPER=4,westSandSteps=(q:readonly (readonly [number,number])[])=>{const out:[number,number][]=[[q[0][0],q[0][1]]];for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],m=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let k=1;k<=m;k++)out.push([a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]);}return out;};
- /* WEEK-W4: the two west crossing paths (landscape.ts S2_WEST_PATHS): the platform's ends -> the decks -> the sand, draped per vertex */
+ /* WEEK-W4: the two west crossing paths (landscape.ts S2_WEST_PATHS): the platform's ends -> the decks -> the sand, draped per vertex.
+    Z2: laid from s2WestPathEdges (each leg meets its deck's foot edge corner to corner; the beach leg fades into the sand: Y5's taper is in it) */
  {const W=S2_WEST_PATHS,lv=(x:number,z:number)=>{const h=groundLift(x,z);return WEST_PATH_Y+(h>0?h+.03:0);};
-  for(const p of s2WestPaths())for(const pts0 of [p.inland,p.beach]){const pts=pts0===p.beach?westSandSteps(pts0):pts0,n=pts.length,pos:number[]=[],idx:number[]=[];let cx=0,cz=0;for(const q of pts){cx+=q[0];cz+=q[1];}cx/=n;cz/=n;const L0=buildLift(cx,cz);
-   /* Y5 (owner shot 197: "the path needs to fade into the sand more"): the beach leg narrows to a worn point over its last WEST_SAND_TAPER m
-      (no square end on the sand; one colour, no new material) */const beach=pts0===p.beach,toEnd:number[]=[];{let acc=0;for(let i=n-1;i>=0;i--){if(i<n-1)acc+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);toEnd[i]=acc;}}
-   pts.forEach(([x,z],i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,tw=beach?1-.85*Math.max(0,1-toEnd[i]/WEST_SAND_TAPER)**1.5:1,ox=-dz/l*W.w/2*tw,oz=dx/l*W.w/2*tw;
-    for(const sg of [1,-1]){const vx=x+ox*sg,vz=z+oz*sg;pos.push(vx-cx,lv(vx,vz)-L0,vz-cz);}if(i)idx.push((i-1)*2,i*2,(i-1)*2+1,(i-1)*2+1,i*2,i*2+1);});
-   {const v=(k:number)=>new T.Vector3(pos[k*3],0,pos[k*3+2]);if(v(idx[1]).sub(v(idx[0])).cross(v(idx[2]).sub(v(idx[0]))).y<0)for(let t=0;t<idx.length;t+=3){const q=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=q;}}
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();put(g,W.c,cx,0,cz).castShadow=false;st.flats++;
-   for(let i=1;i<n;i++){const [ax,az]=pts[i-1],[bx,bz]=pts[i];surfaceAreas.push({kind:S2_PAVING_KIND,x:(ax+bx)/2,z:(az+bz)/2,w:Math.abs(bx-ax)+W.w*.7,d:Math.abs(bz-az)+W.w*.7});}}}
+  const pc=new T.Color(W.c),sc=new T.Color(SAND_COLOR),ratio=[sc.r/pc.r,sc.g/pc.g,sc.b/pc.b],tintK=(k:number,o:number[])=>{for(const r of ratio)o.push(1+(r-1)*k);};
+  for(const p of s2WestPathEdges())for(const legK of ['inland','beach'] as const){const lg=p[legK],beach=legK==='beach',rows:P2[][]=lg.L.map((l,i)=>beach?[l,(lg as {c:P2[]}).c[i],lg.R[i]]:[l,lg.R[i]]),cols=beach?3:2,n=rows.length;
+   let cx=0,cz=0;for(const q of lg.c){cx+=q[0];cz+=q[1];}cx/=lg.c.length;cz/=lg.c.length;const L0=buildLift(cx,cz),pos:number[]=[],idx:number[]=[],tint:number[]=[];
+   rows.forEach((row,i)=>{for(const [vx,vz] of row)pos.push(vx-cx,lv(vx,vz)-L0,vz-cz);
+    if(beach){const b=lg as {kE:number[];kC:number[]};tintK(b.kE[i],tint);tintK(b.kC[i],tint);tintK(b.kE[i],tint);}
+    if(i)for(let k=0;k<cols-1;k++){const a0=(i-1)*cols+k,b0=i*cols+k;idx.push(a0,b0,a0+1,a0+1,b0,b0+1);}});
+   /* faces up whichever way the rows run */for(let t=0;t<idx.length;t+=3){const A=idx[t],B=idx[t+1],C=idx[t+2],ux=pos[B*3]-pos[A*3],uz=pos[B*3+2]-pos[A*3+2],vx=pos[C*3]-pos[A*3],vz=pos[C*3+2]-pos[A*3+2];if(uz*vx-ux*vz<0){idx[t+1]=C;idx[t+2]=B;}}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=put(g,W.c,cx,0,cz);m.castShadow=false;if(beach)m.userData.vertexTint=new Float32Array(tint);st.flats++;
+   for(let i=1;i<n;i++){const xs=[...rows[i-1],...rows[i]].map(q=>q[0]),zs=[...rows[i-1],...rows[i]].map(q=>q[1]),sandy=beach&&(lg as {kC:number[]}).kC[i]>.5;
+    surfaceAreas.push({kind:sandy?'sand':S2_PAVING_KIND,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}}}
  yield;
  const paths=parkPathLines();
  for(const k of plan.kerb){const [ax,az]=k.a,[bx,bz]=k.b,l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const yaw=-Math.atan2(bz-az,bx-ax),cx=(ax+bx)/2,cz=(az+bz)/2;

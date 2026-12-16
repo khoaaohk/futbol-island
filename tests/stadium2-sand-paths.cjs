@@ -28,6 +28,16 @@ async function grab(search){const seen=new Set(),trails=[],square=[];const grabM
  const TT=L('lib/town/trainTrack.ts'),c=TT.TRAIN_CROSSINGS.find(q=>q.id==='beach-kitchen-square'),d=TT.trackAt(c.s);ok(s2.square.length===1,'square built once');
  const sq=s2.square[0],lineZ=x=>{const t=TT.trackNearest(x,d.z+(x-d.x)*d.tz/(d.tx||1));return t?TT.trackAt(t.s).z:d.z;};
  const under=sq.v.filter(v=>Math.abs((v.x-d.x)*d.tx+(lineZ(v.x)-d.z)*d.tz)>c.width/2+.01&&v.z>lineZ(v.x)-1.85);ok(under.length===0,`square: ${under.length} vertices under the track bed outside the deck's column`);
+ // Z2: the two W4 west crossing paths: each leg's foot row IS its deck's foot edge (corner to corner), the beach leg follows the sand rule
+ // (ends <= end m past the foot, >= water m off the coast, narrowed to its tip, the end row all sand, the edges sand before the middle)
+ {const LB=L('lib/town/stadium2/landscapeBuild.ts'),TL=L('lib/town/trainLayout.ts'),R=LB.WEST_SAND_RULE;
+  for(const p of LB.s2WestPathEdges()){const c=TT.TRAIN_CROSSINGS.find(q=>q.id===p.id),corner=(u,sg)=>{const f=TT.trackAt(c.s+u),n=TT.leftNormal(f.tx,f.tz);return [f.x+n.x*sg*TL.XING_FOOT,f.z+n.z*sg*TL.XING_FOOT];};
+   const cs=[-1,1].flatMap(sg=>[corner(-c.width/2,sg),corner(c.width/2,sg)]),near=q=>Math.min(...cs.map(k=>Math.hypot(k[0]-q[0],k[1]-q[1])));
+   for(const leg of ['inland','beach']){const g=p[leg];ok(near(g.L[0])<.02&&near(g.R[0])<.02,`w4 ${p.id} ${leg}: foot row on the deck's foot corners (${near(g.L[0]).toFixed(3)}, ${near(g.R[0]).toFixed(3)} m)`);}
+   const b=p.beach,e=b.c[b.c.length-1],n=b.c.length-1,w=Math.hypot(b.L[n][0]-b.R[n][0],b.L[n][1]-b.R[n][1]);
+   ok(p.runEnd<=R.end+.01&&SH.onIsland(e[0],e[1])&&SH.distanceToShore(e[0],e[1])>=R.water-.3,`w4 ${p.id}: beach end ${p.runEnd.toFixed(1)} m past the foot, ${SH.distanceToShore(e[0],e[1]).toFixed(1)} m off the coast`);
+   ok(Math.abs(w-L('lib/town/stadium2/landscape.ts').S2_WEST_PATHS.w*R.tip)<.02,`w4 ${p.id}: narrowed to its tip (${w.toFixed(2)} m)`);
+   ok(b.kE[n]>.99&&b.kC[n]>.99&&b.kE.every((k,i)=>k>=b.kC[i]-1e-9),`w4 ${p.id}: end row all sand, edges sand first`);}}
  const def=await grab('?look=comic');ok(def.square.length===1&&def.square[0].tris===sq.tris,`square: triangles ${sq.tris} (default ${def.square[0]&&def.square[0].tris}): not up`);
  const defPts=WL.PARK_TRAILS?0:0;void defPts;
  console.log(fail?`stadium2-sand-paths: ${fail} FAIL`:'stadium2-sand-paths: OK');process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1);});
