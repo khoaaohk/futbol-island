@@ -121,7 +121,7 @@ export const HALT_BOARD={w:4.06,h:1.4,y:2.05,backW:3.6,backY:1.45,backProud:.04}
 export function s2Links(k:Kit){k.tris.links=0;for(const L of S2_RAIL_LINKS){const [x0,z0,x1,z1,w]=L,q=new k.Geo(),dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2,y=.03;
  const [a,b]=s2LinkEnd(L);q.quad([x0+nx,y,z0+nz],[a[0],y,a[1]],[b[0],y,b[1]],[x0-nx,y,z0-nz],[(x0+x1)/2,-1,(z0+z1)/2]);k.tris.links+=2;k.emit(q,k.C.platform,Math.round((x0+x1)/2),Math.round((z0+z1)/2));}}
 /** Z2: a link's far corners (left = +normal side, right): square across, or on the end edge (ex, ez) through (x1, z1). */
-export function s2LinkEnd(L:readonly number[]):[[number,number],[number,number]]{const [x0,z0,x1,z1,w,ex,ez]=L,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;
+export function s2LinkEnd(L:readonly [number,number,number,number,number,number?,number?]):[[number,number],[number,number]]{const [x0,z0,x1,z1,w,ex,ez]=L,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;
  if(ex===undefined||ez===undefined)return [[x1+nx,z1+nz],[x1-nx,z1-nz]];const hit=(sx:number,sz:number):[number,number]=>{const t=((x1-sx)*ez-(z1-sz)*ex)/(dx*ez-dz*ex);return [sx+dx*t,sz+dz*t];};return [hit(x0+nx,z0+nz),hit(x0-nx,z0-nz)];}
 /** The board atlas (trainWorld.ts stationAtlas): a halt's "STADIUM SHUTTLE" sign in its row's free right part (x0 .. 1024). */
 export function s2HaltSign(g:CanvasRenderingContext2D,y0:number,x0:number,H:number,sans:string){const W=1024-x0,cx=x0+W/2;
