@@ -74,6 +74,8 @@ export const COMIC_GRAIN={old:.035,clean:.012,grade2:.012} as const;
 export const COMIC_SHADE=[.74,.77,1.32] as const;
 const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
 
+/** Facing term (CAM-W1): a face turned this far from the sun (cosine of the true face normal and the sun direction below -x) takes no sun. */
+export const COMIC_FACING_AWAY=.35;
 const DIR_MARK='getDirectionalLightInfo( directionalLight, directLight );';
 const HEMI_LINE='irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
 /** three's lights_fragment_begin with the comic band and shade; null when the chunk no longer has the expected markers. */
@@ -85,24 +87,33 @@ export function comicLightsChunk(chunk:string):string|null{
 #define COMIC_LIT
 float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 `;
+ // (GLSL comments live out here, not in the shipped string: CAM-W1 paid its facing line's first-load bytes with them.)
+ // - cSh: one clean cut at half coverage of the filtered shadow map.
+ // - Ground (groundTint.ts, COMIC_GROUND_BAND; Nov 28 night, the "hard band on a grass hill"): the ground mesh's interpolated normals
+ //   cross the band thresholds along its triangle rows, so an fwidth-wide cut drew a straight step across a slope. A fixed soft width
+ //   in N.L spreads the terminator over the slope instead (and drops the fwidth: cheaper).
+ // - Facing (CAM-W1, Dec 16, owner on the low camera: "there is shadows showing through the futsal court"): a face whose TRUE
+ //   orientation (screen derivatives of the view position: three's own flat-shading normal) points away from the sun by more than
+ //   COMIC_FACING_AWAY gets no sun, so no cast shadow can show on it. Normals that lie (the garage ceiling's are set UP for a pale
+ //   sky fill, parkingGarage.ts) no longer let the shadow lookup see what stands on the slab above. Shadow receivers only (a uniform
+ //   branch on three's receiveShadow: the sea and every non-receiver skip it); not on the ground (its #ifdef branch). Honest normals
+ //   change nothing: a face that far from the sun is already in the shade band (cNL < .06 even with 22-30 degree smooth-normal bends).
+ // - Warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour.
  const band=/* glsl */`
 		#ifndef COMIC_SKIP
 		{float cNL=saturate(dot(geometryNormal,directLight.direction));
 		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
 		 #ifndef COMIC_PAPER_OLD
-		 cSh=smoothstep(.42,.58,cSh);// one clean cut at half coverage of the filtered shadow map
+		 cSh=smoothstep(.42,.58,cSh);
 		 #endif
-		 // Ground (groundTint.ts, COMIC_GROUND_BAND; Nov 28 night, the "hard band on a grass hill"): the ground mesh's interpolated normals
-		 // cross the band thresholds along its triangle rows, so an fwidth-wide cut drew a straight step across a slope. A fixed soft width
-		 // in N.L spreads the terminator over the slope instead (and drops the fwidth: cheaper).
 		 #ifdef COMIC_GROUND_BAND
 		 float cL=cNL*cSh,cW=.05;
 		 #else
+		 if(receiveShadow){vec3 cG=cross(dFdx(vViewPosition),dFdy(vViewPosition));cSh*=step(${f(-COMIC_FACING_AWAY)}*length(cG),dot(cG,directLight.direction));}
 		 float cL=cNL*cSh,cW=fwidth(cL)*.9+.004;
 		 #endif
 		 float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);
 		 comicLit=min(comicLit,cB);
-		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
 		 float cUp=dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
 		 comicBounce+=comicSun*vec3(1.,.72,.45)*(.075*(1.-cB)*saturate(1.-abs(cUp)*1.4));
 		 directLight.color=comicSun*cB/max(cNL,.25);}

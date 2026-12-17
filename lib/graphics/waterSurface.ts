@@ -565,7 +565,7 @@ const SEA_TERM_OFF:Record<string,[string,string]>={
  net:['waterStreak=st*reachS','waterStreak=0.*st*reachS'],glitter:['if(uSunGlitter>0.)waterGlim=','if(false)waterGlim='],
  swell:['diffuseColor.rgb=diffuseColor.rgb*(1.+.09*sw)','sw=0.;diffuseColor.rgb=diffuseColor.rgb*(1.+.09*sw)'],
  crest:['diffuseColor.rgb+=reach*crest','reach=0.;diffuseColor.rgb+=reach*crest'],ripple:['diffuseColor.rgb*=mix(vec3(.95),ripple.rgb','diffuseColor.rgb*=mix(vec3(.95),vec3(.95)'],
- wind:['*(1.+.075*wp*','*(1.+0.*wp*'],skyalbedo:['if(fr>0.){','if(false){'],skyfar:['if(dist>60.){','if(false){'],
+ wind:['*(1.+.040*wp*','*(1.+0.*wp*'],skyalbedo:['if(fr>0.){','if(false){'],skyfar:['if(dist>60.){','if(false){'],
 };
 export function patchOceanMaterial(material:T.MeshStandardMaterial){
  const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),seaMode=comicSeaMode(),same=seaMode==='same',comic=seaMode==='draft'||seaMode==='comic2';// owner Nov 27 (shot 260): the flat banded sea was rejected; the comic look draws the shipped water until the redesign (clear shallows, depth gradient, painted wave lines) is ready. `&sea=comic` shows the rejected draft.
@@ -638,7 +638,7 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
      // Nov 10 2026: broad wind patches (slow, warped lighter/darker lanes ~130 m apart, out past ~15 m; 2 sin + ~9 ALU, every tier),
      // folded into the open-sea factor so they cost no extra smoothstep.
      {float sea=smoothstep(25.,110.,dd);
-      diffuseColor.rgb=mix(diffuseColor.rgb,${SEA_GLSL.deep},sea*.55)*(1.+.075*wp*min(1.,dd*.04-.6));}${sky?SKY_SEA_ALBEDO:''}${rings?BOAT_RING_GLSL:''}
+      diffuseColor.rgb=mix(diffuseColor.rgb,${SEA_GLSL.deep},sea*.55)*(1.+.040*wp*min(1.,dd*.04-.6));}${sky?SKY_SEA_ALBEDO:''}${rings?BOAT_RING_GLSL:''}
      // Nov 10 2026: night water, a moonlit blue instead of the day teal lit dimly (uniform set per time-of-day change; 1 ALU).
      diffuseColor.rgb*=uWaterNight;
      // Clear water over sand at the edge (SEA_SHALLOWS.sand), after the night tint.
