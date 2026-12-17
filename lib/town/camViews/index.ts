@@ -89,7 +89,8 @@ type V3={x:number;y:number;z:number};
 type Fi2={shadowFit?:{areaCap:number;setAreaCap(c:number):void};rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number;yaw:number}};
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
- world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
+ world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
+ trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
 export type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
 type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
 const g=globalThis as G;
@@ -100,6 +101,13 @@ const s2Land=()=>g.__fiStadium2Land?.S2RT as {hub?:{view:()=>string}|null;mod?:u
 /** CAM-P0g: over the bowl's footprint + `pad` m (the content gate's "follows the bowl" test; no module yet = the box) */
 function inBowl(x:number,z:number,pad:number){const rt=s2Land(),ib=(rt?.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl;
  return rt?(ib?ib(x,z,-pad):Math.abs(x-S2.x)<S2.bowlW/2+pad&&Math.abs(z-S2.z)<S2.bowlL/2+pad):Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+pad&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+pad;}
+let stIn=false,stT=9;
+function stadiumHeld(x:number,z:number,y:number,fly:boolean,dt:number){stT+=dt;const rt=s2Land();let deep:boolean,still:boolean;
+ if(rt){const ib=(rt.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl,box=(m:number)=>Math.abs(x-S2.x)<S2.bowlW/2-m&&Math.abs(z-S2.z)<S2.bowlL/2-m,inn=(m:number)=>ib?ib(x,z,m):box(m);
+  const hub=rt.hub?.view()==='inside'&&inn(0);deep=inn(ST_HYST.enter)||hub;still=inn(-ST_HYST.leave)||hub;}
+ else{const box=(m:number)=>Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+28-m&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+28-m;deep=box(ST_HYST.enter);still=box(-ST_HYST.leave);}
+ if(fly&&y>ST_HYST.rimY){deep=false;still=false;}
+ const want=stIn?still:deep;if(want!==stIn&&stT>=ST_HYST.dwell){stIn=want;stT=0;}return stIn;}
 function inStadium(x:number,z:number){
  const rt=s2Land();
  /* CAM-P0f: the bowl's real (rounded) outline + 2 m once its module is up (was the 165 x 205 box: at Gate B the hold lasted to ~18 m out) */
@@ -115,16 +123,29 @@ const safeSet=(v:ViewId)=>{try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* pr
  *  a crown over every trunk-sized obstacle (trees: the trunk collider alone let the arm pass through the canopy) and the canopies
  *  (awnings, landable slabs) as thin slabs. Rebuilt only when the world's lists grow (the baked data arrives after the first frames). */
 /** Ground under the arm: the game's own walkable surface at or below the walker's level (terrain, Summit, pitches; not roofs above). */
-let groundFrom=0,floorY=0;
+let groundFrom=0,floorY=0,waterFloor=-50,trainNear=false;
+/** CAM-P0i: crowns from the island's own tree list (world.assets: the crown's reach + height): the old rule (every square 0.3-0.7 m
+ *  obstacle is a tree) took the plaza's lamp posts for trees: a 3.2 m crown box at the moped / bike spots pulled the arm to the
+ *  handlebar (audit 3, 8), while the park's trees (1 m trunks) had none: the lens rose INTO their crowns (audit 7: the dark sheet is the
+ *  crown's inked outline seen from inside). Box: 80 % of the reach, from max(2.1, height - 0.55 x reach) to height + 0.9 over its ground. */
+export const CROWN_KINDS=new Set(['tree','palm','fruit-tree','small-tree']),CROWN={reach:.8,floor:2.1,drop:.55,top:.9};
+const TRAIN_OUT={k:0,x:0,u:0,y:0};
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
- return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${!!s2Land()}`;if(k===key)return ctx;key=k;
-  const crowns:Box[]=[],sf=g.__fi2?.rooftop;for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01){/* CAM-P0f: on its own ground (the stadium plaza is 4.2 m up: an absolute 2.3..7 m crown held the walker's head -> arm 0, walker hidden) */const gy=Math.max(0,sf?.surface(o.x,o.z,40)??0);crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:gy+2.3,top:gy+7});}
-  for(const c of w.canopies??[])crowns.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50,floor:()=>floorY};
+ return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${w.assets?.length}:${!!s2Land()}`;if(k===key)return ctx;key=k;
+  const crowns:Box[]=[],sf=g.__fi2?.rooftop;for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){const gy=Math.max(0,sf?.surface(a.x,a.z,40)??0),r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
+  const slabs:Box[]=[];for(const c of w.canopies??[])slabs.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
+  const tr=()=>g.__fi2?.trains;
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
+   ground:(x,z)=>Math.max(g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50,waterFloor),floor:()=>floorY,
+   vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;}};
   return ctx;};
 }
-const AIM_OFF=.35,PROMPT={r:12,up:6,y:-.25},PR={on:false,cam:null as unknown,x:0,y:0,z:0};type ProjProto={project:(c:unknown)=>V3;__cv?:boolean};let projOf:ProjProto|null=null;
+/** CAM-P0i (audit 5 + 14: the view flipped high / low three times in 6 s at the bowl's edge; flying along the outline flapped): the
+ *  stadium's own camera only >= `enter` m inside the outline, given back only >= `leave` m outside it, at most one change per `dwell` s;
+ *  over the rim in the air (> rimY) the bowl never claims (flying over is open island) unless the flyer comes down inside it. */
+export const ST_HYST={enter:1.5,leave:3,dwell:.6,rimY:26};
+const AIM_OFF=.35,PROMPT={r:12,up:6,y:-.25,top:.7},PR={on:false,cam:null as unknown,x:0,y:0,z:0};type ProjProto={project:(c:unknown)=>V3;__cv?:boolean};let projOf:ProjProto|null=null;
 const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
 
 const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
@@ -230,7 +251,14 @@ function createRuntime(){
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
   const P=pl.root.position;groundFrom=P.y+1;floorY=F.rooftop?.surface(P.x,P.z,groundFrom)??P.y;
-  if(inStadium(P.x,P.z))d.claim('stadium');else d.release('stadium');
+  const flyNow=F.rideRef?.current==='jetpack';
+  if(stadiumHeld(P.x,P.z,P.y,flyNow,dt))d.claim('stadium');else d.release('stadium');
+  /* CAM-P0i: the bowl's inside camera (stadium2/interiorView.ts classify) waits for this hand-over in Behind you / Eye level: its zones
+     OUTSIDE the outline (the gate lead-in, the wall walk) exist for Original's fixed camera, and its own edge had no dwell */
+  (g as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow={on:d.view==='behind'||d.view==='eye',allow:stIn};
+  /* CAM-P0i: swimming: the water surface is the lens's floor (the near plane cut under it: the khaki band), Eye's lens 0.45 m over it */
+  const swim=!!F.water?.swimming,lvl=F.waterProbe?.level;waterFloor=swim?(typeof lvl==='number'?lvl:WATER_Y):-50;fr.swimY=swim?waterFloor+.45:undefined;
+  {const T=F.trains;trainNear=!!T&&T.roofAt(P.x,P.z,TRAIN_OUT,30);}fr.ride=!!F.rideRef&&F.rideRef.current!=='walk'&&F.rideRef.current!=='jetpack';
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;fr.alt=P.y-floorY;
   fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);/* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
@@ -243,7 +271,7 @@ function createRuntime(){
   d.post(cam,fr);
   // CAM-P0f: world prompts (Enter, Talk, Board, Sit, Play, pick-ups, stores, ...) in Behind you / Eye level: an anchor within PROMPT.r m
   // of the walker that the low lens cannot project (behind it / at it) is placed centre-low above the stick instead of hidden
-  if(!projOf){projOf=Object.getPrototypeOf(P) as ProjProto;if(!projOf.__cv){const orig=projOf.project;projOf.__cv=true;projOf.project=function(this:V3,c:unknown){if(!PR.on||c!==PR.cam)return orig.call(this,c);const x=this.x,y=this.y,z=this.z;orig.call(this,c);if(this.z>=-1&&this.z<=1)return this;
+  if(!projOf){projOf=Object.getPrototypeOf(P) as ProjProto;if(!projOf.__cv){const orig=projOf.project;projOf.__cv=true;projOf.project=function(this:V3,c:unknown){if(!PR.on||c!==PR.cam)return orig.call(this,c);const x=this.x,y=this.y,z=this.z;orig.call(this,c);if(this.z>=-1&&this.z<=1&&this.y<=PROMPT.top)return this;/* CAM-P0i (audit 18): an anchor over the low lens (a door sign, a talker's head 1 m away) projected into the top band: the prompt sat top-centre under the coins pocket */
     const dx=x-PR.x,dz=z-PR.z,dd=dx*dx+dz*dz;if(dd>PROMPT.r*PROMPT.r||y>PR.y+PROMPT.up||dd<.36&&y<PR.y+2)return this;this.x=0;this.y=PROMPT.y;this.z=0;return this;};}}
   PR.on=d.writing&&(d.target==='behind'||d.target==='eye')&&!(fr.bits&1);PR.cam=cam;PR.x=P.x;PR.y=P.y;PR.z=P.z;
   // CAM-P0g: low views: content (buildings / trees / props batches, small groups, moving units) to the content distance (130 / 190 m at
@@ -264,7 +292,7 @@ function createRuntime(){
   // Eye level: only the head is hidden (the body and its shadow stay: you see your own shadow); other views: the arm pulled right in
   // hides the walker for the frame (never the inside of the body). Restored at the next frame's start.
   if(eye&&fr.bits&1){if(pl.root.visible){pl.root.visible=false;hid.push(pl.root);}}/* flying: the whole flyer (its pose reaches forward of the eyes) */
-  else if(eye){if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
+  else if(eye){if(fr.swimY!==undefined){const sp=F.rideSplash?.mesh;if(sp&&sp.visible){sp.visible=false;hid.push(sp);}}/* CAM-P0i: the swimmer's own splash at the lens */if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
   // CAM-P0d: every character type (beans: townsfolk, field players, volleyball, other players) near the lens is hidden; in the low views
   // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line, one watering

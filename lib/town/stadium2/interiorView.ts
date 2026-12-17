@@ -228,7 +228,12 @@ function inLowAisle(x:number,z:number,tol:number){const lx=x-C0.x,lz=z-C0.z,ax=M
  *  its lead-in or landings): the vomitories' treads, every radial aisle */
 export function stairAxis(key:number,x:number,z:number){const o={x:0,z:0};return axisOf(key,x,z,o);}
 export function stairCore(x:number,z:number,h:number){if(radialAt(x,z,h))return true;const i=vomZone(x,z);if(i<0)return false;const v=voms[i],al=(x-v.fx)*v.ux+(z-v.fz)*v.uz;return al>.5&&al<v.len-P.decks.vom.landing-.5&&h>P.concourse.top+.2;}
+/** CAM-P0i (camera views, lag_camviews; audit 5 / 14): in Behind you / Eye level the views' director decides when the bowl's camera
+ *  takes over (>= 1.5 m inside the outline, given back >= 3 m outside, 0.6 s dwell: camViews/index.ts ST_HYST) and publishes it here;
+ *  until then this view stays out (its outside zones were made for Original's fixed camera). No global (switch off / Original) = as before. */
+const camLow=()=>(globalThis as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow;
 export function classify(x:number,z:number,h:number):number{
+ {const G=camLow();if(G&&G.on&&!G.allow)return VIEW.OUT*16;}
  if(!inS2Bowl(x,z,0)){if(h<3)for(let i=0;i<gates.length;i++){const g=gates[i],o=(x-g.x)*g.outX+(z-g.z)*g.outZ,a=(x-g.x)*g.alongX+(z-g.z)*g.alongZ;
    if(o>-1&&o<gateLead[i]&&Math.abs(a)<g.width/2-.3)return VIEW.PASS*16+i;}
   if(h>-3&&h<3&&wallZone(x,z))return VIEW.WALL*16;/* polish2-P4: the wall walk */
