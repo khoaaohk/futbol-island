@@ -7751,3 +7751,20 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   no new programs. Frame time: no difference measurable headless (render proxy within noise). Not measured on a real phone; the
   saving is blended overdraw (the expensive part on phone GPUs), not a claimed temperature change.
 - Tests: `tests/sunset-lights.cjs` (Sunset = Day for every light effect, Night on, escape restores), `night-atmosphere` pin updated.
+
+## FAR-1: the island's far layer for the camera views (Dec 17 2026, `lag_far`, default OFF)
+
+- What: past the camera views' content distance the low views (Behind you / Eye level) used to show bare ground (owner 209 / 210:
+  flying off the coast and looking back, the town between the waterfront and the stadium was gone). Now a baked low-detail stand-in
+  is drawn there: `scripts/bake-island-far.cjs` (run by `bake-island-build.cjs` after the default + s2 bakes; writes only
+  `public/island/far/`) makes ONE add-on file per bake from the bake's own merged chunks: simple pieces (<= 24 triangles: wall boxes,
+  gable roofs, canopies) as they are, complex pieces vertex-clustered on a 3 m grid, trees as 8-triangle lumps; no lamps / signs /
+  props / ground overlays / window panes; flat faces, albedo vertex colours. 100 m area tiles grouped into 300 m super tiles: one
+  draw per super tile when all its tiles are far, else the far tiles' own vertex ranges (same GPU buffers).
+- Runtime (`lib/town/camViews/far.ts`, its own lazy chunk; the camera views' chunk only): loaded after 2.5 s of low-view frames in idle
+  time, kept resident; drawn only inside the content gate's render (no shadow pass, no other render sees it; ray casts ignore it); a
+  tile draws past max(45 m, 0.3 D) and only when it reaches past 0.9 D (wholly inside, the detail covers it); an UNDERLAY (polygon
+  offset, cluster means inside the hull) so the detailed batches cover it where they are drawn: a batch hidden or shown never uncovers
+  empty ground. While it is ready the draw budget buys no far detail batches. Material: one MeshStandardMaterial({vertexColors}) of the
+  scene's own class = the static-region program: +0 programs (measured: renderer.info.programs unchanged), +1 material.
+- Size (whole island): default ~49k triangles / ~370 KB gzip / ~1.7 MB GPU; s2 ~44k / ~357 KB / ~1.5 MB; 10 super-tile draws in all.
