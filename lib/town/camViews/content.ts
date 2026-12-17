@@ -23,7 +23,8 @@
  * flag per far object). Pure helpers first (tests/camviews-core.cjs).
  */
 export const CONTENT={/** m of content distance per m of camera height above `from` */k:4,from:8,/** haze starts at this x the content distance */fogNear:.55,
- /** ground overlays drawn to this x the content distance (CAM-P0h: phones 1.6, was 2.2 everywhere) */ground:2.2,groundPhone:1.6,
+ /** ground overlays drawn to this x the content distance (CAM-P0h: 1.6, was 2.2: paths / sand / asphalt end at ~15 % haze; desktop
+  *  flying over the west park drew 70 ground batches 400-700 m out) */ground:1.6,groundPhone:1.6,
  /** CAM-P0h: the far land (Summit Isle's hill / sand, the base grass tiles, the shore water's strips) drawn to this many m (never under the
   *  ground distance): past it the haze is ~60 % and the sea frame + haze carry the horizon */landPhone:600,landDesk:900,
  /** CAM-P0h: the stadium's BAKED dress over its footprint drawn to this x the content distance (was: never hidden); the bowl's own shell
@@ -32,13 +33,13 @@ export const CONTENT={/** m of content distance per m of camera height above `fr
 export const STADIUM_PAD=24;
 /** The content distance (m) for a camera `h` m over the ground. `base` = LOW_FAR for the device, `cap` = XS_CAP on the XS class. */
 export function contentDist(base:number,h:number,far:number,cap=Infinity,k:number=CONTENT.k){return Math.max(1,Math.min(far,cap,base+k*Math.max(0,h-CONTENT.from)));}
-/** CAM-P0h: the growth with height per device (flying 40 m: phone 130 -> ~210 m, desktop 190 -> ~290 m; was 4 m per m: 258 / 318) */
-export const CONTENT_K={phone:2.5,desktop:3} as const;
+/** CAM-P0h: the growth with height per device (flying 40 m: phone 130 -> ~210 m, desktop 190 -> ~270 m; was 4 m per m: 258 / 318) */
+export const CONTENT_K={phone:2.5,desktop:2.5} as const;
 /** CAM-P0h: the sun's shadow box in the low views. A level camera sees ground to the horizon, so the box that follows the view
  *  (islandShadows.ts createIslandShadowFit) was 2.3x Original's on foot, 1.6x flying (more casters drawn twice, coarser texels):
- *  capped at Original's size (m^2 of light space: 9,000 on foot, +600 per m of camera height over 8 m; x1.6 on wide desktop screens),
+ *  capped at Original's size (m^2 of light space: 9,000 on foot, +600 per m of camera height over 8 m; x1.2 on wide desktop screens),
  *  in 2,000 m^2 steps (a cap change refits the box: not every frame of a bobbing flight). The box shrinks toward the near ground. */
-export const SHADOW_LOW={base:9000,k:600,desk:1.6,step:2000} as const;
+export const SHADOW_LOW={base:9000,k:600,desk:1.2,step:2000} as const;
 export function shadowCap(phone:boolean,h:number){const a=(SHADOW_LOW.base+SHADOW_LOW.k*Math.max(0,h-CONTENT.from))*(phone?1:SHADOW_LOW.desk);return Math.ceil(a/SHADOW_LOW.step)*SHADOW_LOW.step;}
 /** The haze range for a content distance `D` under a far plane `far`. */
 export function contentFog(D:number,far:number,phone=false){return {near:Math.min(far-1,D*CONTENT.fogNear),far,ground:Math.min(far,D*(phone?CONTENT.groundPhone:CONTENT.ground))};}
