@@ -1,7 +1,7 @@
 // WALK-STOPS (Dec 9 2026): the walker's row slide, split from simulation.ts so first-load JS does not grow (bundle-budget). Town installs
 // it after load (installRowSlide); tests call installRowSlide() / setRowSlide(null) to compare.
 import {insideObstacle,setRowSlide,SLIDE_KEEP,type Obstacle} from './simulation';
-import {boot as camViewsBoot,camViewsOn} from './camViews/index';
+import type {boot as CamViewsBoot} from './camViews/index';
 /** WALK-STOPS (Dec 9 2026): a ROW is three or more equal boxes in a line that is not along an axis: the posts of a diagonal post fence
  *  (0.24 m posts 0.53 m apart by the ride ramp, (235, 200-210)) or the cells a turned bench / planter is baked into (0.5 m cells by the café,
  *  (70.6-71.4, -46.2..-47.4)). The boxes' outline is a saw-tooth, and the axis response stopped a walker on every tooth (and every
@@ -80,6 +80,17 @@ export function rowSlide(position:{x:number;z:number},velocity:{x:number;z:numbe
   if(hit(px,pz))return false;
   position.x=px;position.z=pz;velocity.x=sx;velocity.z=sz;return true;
 }
-/** CAM-P0c: Town passes its camera-views hook object (CX); with lag_camviews on, the views boot from this chunk (always fetched after the
- *  first frame): no chunk of their own = no new entry in the first-load webpack runtime (-23 B gzip), no import line in Town. */
-export function installRowSlide(cx?:Parameters<typeof camViewsBoot>[0]){setRowSlide({slide:rowSlide,graze:rowGraze});if(cx&&camViewsOn())camViewsBoot(cx);}
+/** CAM-P0l (owner Dec 17, the dark publish: "as long as regular users can't see it"): the camera views are ONLY for a tab whose URL asked
+ *  (?lag_camviews=1; never with ?lag=0 or ?lag_camviews=0). Nothing is kept in localStorage; the TAB remembers it (sessionStorage) only so
+ *  the game's own returns (/play?from=resume|arcade|konbini|museum|shop: a room's leave, Back) keep a test going; a plain /play (or any
+ *  other URL) clears it. The remembered view (fi-cam-view) is read only after this says yes. Pure for tests/camviews-hud.cjs. */
+export const CV_TAB_KEY='fi-cv-tab';
+export function camViewsWanted(q:string,tab:{get():string|null;set(v:string|null):void}):boolean{
+ let p:URLSearchParams;try{p=new URLSearchParams(q);}catch{return false;}const v=p.get('lag_camviews');
+ if(p.get('lag')==='0'||v==='0'){tab.set(null);return false;}if(v==='1'){tab.set('1');return true;}
+ if(p.has('from')&&tab.get()==='1')return true;tab.set(null);return false;}
+const tabStore={get:()=>{try{return sessionStorage.getItem(CV_TAB_KEY);}catch{return null;}},set:(v:string|null)=>{try{if(v===null)sessionStorage.removeItem(CV_TAB_KEY);else sessionStorage.setItem(CV_TAB_KEY,v);}catch{/* private mode: URL only */}}};
+/** CAM-P0c / CAM-P0l: Town passes its camera-views hook object (CX); the views' code is its own chunk, fetched ONLY when this tab wants it
+ *  (a visitor without the switch never downloads it). */
+export function installRowSlide(cx?:Parameters<typeof CamViewsBoot>[0]){setRowSlide({slide:rowSlide,graze:rowGraze});
+ if(cx&&typeof location!=='undefined'&&camViewsWanted(location.search,tabStore))void import('./camViews/index').then(m=>m.boot(cx),()=>{/* no chunk: today's camera */});}

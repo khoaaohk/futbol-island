@@ -37,7 +37,7 @@ ok('markup: IslandSettings is untouched (first-load: nothing); the lazy chunk bu
  const s=read('components/IslandSettings.tsx');assert.ok(!/camviews|CamView/i.test(s));
  const i=read('lib/town/camViews/index.ts');assert.ok(i.includes('paths.after(b);nav.dataset.camviews=')&&i.includes('b.className=settings.className'));
  const t=read('components/Town.tsx');assert.ok(t.includes("void import('@/lib/town/rowSlide').then(m=>m.installRowSlide(CX))")&&!t.includes('camViews/index'));
- const rs=read('lib/town/rowSlide.ts');assert.ok(rs.includes('if(cx&&camViewsOn())camViewsBoot(cx);'));
+ const rs=read('lib/town/rowSlide.ts');assert.ok(rs.includes("camViewsWanted(location.search,tabStore))void import('./camViews/index')")&&!/^import \{[^}]*\} from '\.\/camViews/m.test(rs),'own chunk, fetched only when wanted');
  const I=load(path.join(base,'lib/town/camViews/index.ts')),L=load(path.join(base,'lib/lagSwitches.ts'));for(const q of ['','?lag_camviews=1','?lag_camviews=1&lag=0','?lag_camviews=0','?x=1&lag_camviews=1'])assert.equal(I.camViewsOn(q),L.lagOn('camviews',q),q);});
 ok('css: pair gap (CAM-P0l): 13 px phones / 20 px desktop rows, set once on the app (both pairs + the bar + the train pill read it)',()=>{const c=read('lib/town/camViews/index.ts');assert.ok(c.includes('.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:13px}')&&c.includes('(pointer:fine){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:20px}}')&&c.includes('@media(max-width:380px){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:10px}}'));});
 ok('css: (lazy chunk only; the first-load CSS files are base) Friends takes the auto margin, Settings none; camera hidden fishing / train; train pill room; <= 340 drops; bar rules',()=>{const c=read('lib/town/camViews/index.ts'),j=c,gl=c;
@@ -45,6 +45,16 @@ ok('css: (lazy chunk only; the first-load CSS files are base) Friends takes the 
  assert.ok(j.includes('nav[data-hud-triggers][data-camviews]>[data-party-open]')&&j.includes('var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2'));
  assert.ok(!/:has\([^()]*:has\(/.test(c),'no nested :has()');assert.ok(gl.includes('.town-app:has(nav[data-hud-triggers][data-camviews]):not(:has(nav[data-hud-triggers]>[data-party-open])) .hud-stack'));
  for(const f of ['components/IslandSettings.module.css','components/IslandJobs.module.css','app/globals.css'])assert.ok(!/camviews|cam-view/.test(read(f)),f+' carries no camera-view rule');});
+ok('switch is per URL / per tab only (CAM-P0l, owner: regular users cannot see it): never localStorage; a return keeps a tab\'s test; plain /play clears it',()=>{
+ const R=load(path.join(base,'lib/town/rowSlide.ts'));const mk=()=>{let v=null;return {get:()=>v,set:x=>{v=x;}};};
+ let t=mk();assert.equal(R.camViewsWanted('',t),false);assert.equal(t.get(),null);
+ assert.equal(R.camViewsWanted('?from=resume',t),false,'a cold return without the tab');
+ assert.equal(R.camViewsWanted('?lag_camviews=1',t),true);assert.equal(t.get(),'1');
+ for(const f of ['resume','arcade','konbini','museum','shop'])assert.equal(R.camViewsWanted('?from='+f,t),true,f);
+ assert.equal(R.camViewsWanted('',t),false,'plain /play');assert.equal(t.get(),null,'cleared');assert.equal(R.camViewsWanted('?from=arcade',t),false,'stays off');
+ t=mk();R.camViewsWanted('?lag_camviews=1',t);assert.equal(R.camViewsWanted('?from=resume&lag=0',t),false);assert.equal(t.get(),null);
+ t=mk();assert.equal(R.camViewsWanted('?lag_camviews=1&lag=0',t),false);
+ const i=read('lib/town/camViews/index.ts');assert.ok(!/localStorage\.setItem\([^)]*lag_|sessionStorage/.test(i),'the chunk stores no switch');});
 ok('tutorial copy: nothing points at the Friends button by its old place',()=>{const files=['lib/multiplayer/publicCopy.ts','components/party/PublicFirstCard.tsx','components/party/PeopleButton.tsx'];
  for(const f of files){if(!fs.existsSync(path.join(base,f)))continue;const s=read(f);assert.ok(!/top[- ]left|on the left|left corner/i.test(s),f);}});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
