@@ -30,7 +30,8 @@ const S2_CR=46,S2_CI=13.5;export const S2_BOWL_BOXES:Box[]=[{...S2_BOWL_BOX,d:S2
 export const S2_OVERHEAD:readonly Box[]=[{x:-202.5,z:-53.5,w:5,d:15,floor:12.8,top:13.6},{x:-371.75,z:-53.5,w:3.5,d:13,floor:12.2,top:13},
  {x:-205.3,z:-87.5,w:2.6,d:26.5,floor:7,top:12.2},{x:-205.3,z:-19.5,w:2.6,d:26.5,floor:7,top:12.2}];
 export const CAM_BOXES:readonly (Box&{s2?:boolean})[]=[{x:14.61,z:-198.54,w:11.71,d:7.29,floor:-.45,top:5.49,s2:true},{x:-297.53,z:-30.51,w:7.19,d:11.66,floor:-.45,top:5.49,s2:true},
- {x:160.5,z:217.03,w:11.63,d:6.36,floor:-.45,top:5.49},{x:503.74,z:192.26,w:13.53,d:12.69,floor:.45,top:6.39},{x:588.66,z:-81.77,w:12.31,d:8.32,floor:-.45,top:5.49},
+ {x:160.5,z:217.03,w:11.63,d:6.36,floor:-.45,top:5.49},{x:503.74,z:192.26,w:13.53,d:12.69,floor:.45,top:6.39},/* CAM-P0l (Coral Cay station, Behind 2 of 8: the walker on the platform stood INSIDE this box, so no lens spot beside it was legal and the
+  arm ended at 0.01 m): the house (its obstacle footprint) solid, the rest of the box the canopy band only (from 3 m) */{x:588.7,z:-81.8,w:8.7,d:5.7,floor:-.45,top:5.49},{x:588.66,z:-81.77,w:12.31,d:8.32,floor:3,top:5.49},
  {x:343,z:68,w:7,d:7,floor:-1,top:17.8}];
 /** lib/town/water/waterDepth.ts WATER_LEVEL; lib/graphics/pxClass.ts XS_CLASS_SIZES (@3x). */
 export const WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
