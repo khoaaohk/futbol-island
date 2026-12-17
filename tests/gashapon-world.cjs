@@ -149,7 +149,8 @@ await ok('Nov 9: desktop hover glows the machine and wins over the Konbini; open
  pr.dispose();assert(!scene.getObjectByName('gashapon-selection'));
  const town=read('components/Town.tsx'),hud=read('components/GashaponHud.tsx');
  assert(/gashaPrompt\.hover\(hoverPoint&&canEnter/.test(town)&&/gashaPrompt\.holdHover\(btn\.dataset\.gashaponGo,now\)/.test(town),'Town: hover + held on the button');
- assert(/overMuseum=!!\(hoverPoint&&canEnter&&!overGasha&&/.test(town)&&/buildingHover=!!hoverPoint&&canEnter&&!overGasha/.test(town),'a hovered machine suppresses the building hover');
+ /* CAM-P0k/l (Dec 17 2026): building hover / Enter also needs "not flying" (rideRef.current!=='jetpack'); the machine still suppresses the building (!overGasha) */
+ assert(/overMuseum=!!\(hoverPoint&&canEnter&&(?:rideRef\.current!=='jetpack'&&)?!overGasha&&/.test(town)&&/buildingHover=!!hoverPoint&&canEnter&&(?:rideRef\.current!=='jetpack'&&)?!overGasha/.test(town),'a hovered machine suppresses the building hover');
  assert(/gashaPrompt\.applyCamera\(camera,dt,reduced\)/.test(town)&&/gashaponOpener\.set\(id=>gashaPrompt\.focus\(id,\(\)=>gashaponPanel\.open\(id\)\)\)/.test(town)&&/gashaPrompt\.pick\(characterRay\)/.test(town),'Town: zoom camera, opener, tap on a machine');
  assert(/gashaponOpener\.open\(id\)/.test(hud),'the button goes through the opener');
  assert(/gashaponPanel\.open\(gashaNear\)/.test(read('components/ArcadeRoom.tsx')),'the arcade pair still opens straight away');
