@@ -11,7 +11,9 @@ import type {RuleExtra} from './rules';
 import {ADDED_ES} from '@/lib/i18n/es/protectedAdditions';
 
 export type AddedFaq={q:string;a:string};
-export type Added={date:string;sections:readonly RuleExtra[];faq:readonly AddedFaq[]};
+/** `top` (Dec 17 2026, SEO batch 1): a short quick-answer block rendered right under the page's opening (components/site/AddedSections
+ *  AddedTop), also inside `data-added`; `sections` stay below the content as before. */
+export type Added={date:string;top?:readonly RuleExtra[];sections:readonly RuleExtra[];faq:readonly AddedFaq[]};
 
 const ADDED_EN:Record<string,Added>={
  '/learn/soccer-positions':{date:'2026-12-05',
@@ -95,5 +97,5 @@ const ADDED_EN:Record<string,Added>={
 export const ADDED:Readonly<Record<string,Added>>={...ADDED_EN,...ADDED_ES};
 export const addedFor=(path:string):Added|null=>ADDED[path]??null;
 /** For scripts/gen-lastmod.cjs: one record per page whose sitemap date must move (an /es twin shares its English page's date). */
-export const ADDED_DATES=Object.entries(ADDED).map(([p,a])=>({path:p.replace(/^\/es(?=\/)/,''),page:p,date:a.date,sections:a.sections,faq:a.faq}));
+export const ADDED_DATES=Object.entries(ADDED).map(([p,a])=>({path:p.replace(/^\/es(?=\/)/,''),page:p,date:a.date,sections:[...(a.top??[]),...a.sections],faq:a.faq}));
 export const addedFaq=(path:string):readonly AddedFaq[]=>ADDED[path]?.faq??[];

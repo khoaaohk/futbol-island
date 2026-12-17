@@ -1,5 +1,7 @@
 import JsonLd from '@/components/seo/JsonLd';
 import {QA} from '@/components/site/LessonHub';
+import AddedSections,{AddedTop} from '@/components/site/AddedSections';
+import {addedFaq} from '@/lib/site/protectedAdditions';
 import KeepReading from '@/components/site/KeepReading';
 import GuideQuiz from '@/components/site/GuideQuiz';
 import RailNav from '@/components/site/shell/RailNav';
@@ -63,13 +65,15 @@ export default function GapPageView({p,lang='en'}:{p:GapPage;lang?:Lang}){
  return <>
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={{...articleLd({headline:p.title,path,description:p.desc,published:p.updated??GAP_UPDATED,modified:p.updated??GAP_UPDATED,about:p.about,teaches:p.answer,image:p.image}),...(es?{inLanguage:'es'}:{}),hasPart:guideQuizPart({path,name:`${quizTitle}: ${quizName}`,questions:p.quiz})}}/>
-  <JsonLd data={faqLd(p.faq)}/>
+  <JsonLd data={faqLd([...p.faq,...addedFaq(path)])}/>
   {es
    ?<EsIntro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={p.h1} lead={p.answer} facts={facts}/>
    :<GuideIntro top rail={<RailNav rail={rail} current="#top"/>} crumbs={crumbs} h1={p.h1} lead={p.answer} facts={facts}/>}
+  <AddedTop path={path}/>{/* Dec 17 2026 (SEO batch 1): additions on protected gap pages (lib/site/protectedAdditions.ts) */}
   {p.blocks.map(b=><Block key={b.id} b={b} lang={lang}/>)}
+  <AddedSections path={path}/>
   <TryIt links={p.tryIt.map(t=>({...t,href:L(lang,t.href)}))} lang={lang}/>
-  <QA id="faq" title={es?`Preguntas sobre ${quizName}`:`Questions about ${quizName}`} faq={p.faq}/>
+  <QA id="faq" title={es?`Preguntas sobre ${quizName}`:`Questions about ${quizName}`} faq={p.faq} added={addedFaq(path)}/>
   <GuideQuiz id="quiz" name={quizName} questions={p.quiz} lang={es?'es':undefined}/>
   <p className={site.caption} data-sources="">{p.sources}</p>
   <KeepReading lang={lang} groups={withMesh([{id:'related',links}],path,lang)}/>

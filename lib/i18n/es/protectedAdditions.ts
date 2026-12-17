@@ -7,7 +7,7 @@
 import type {RuleExtra} from '@/lib/site/rules';
 
 type AddedFaq={q:string;a:string};
-export const ADDED_ES:Record<string,{date:string;sections:readonly RuleExtra[];faq:readonly AddedFaq[]}>={
+export const ADDED_ES:Record<string,{date:string;top?:readonly RuleExtra[];sections:readonly RuleExtra[];faq:readonly AddedFaq[]}>={
  '/es/learn/soccer-terms/red-card':{date:'2026-12-05',
   sections:[{id:'roja-directa-o-doble-amarilla',title:'Roja directa o doble amarilla: en qué se diferencian',
    intro:'En el fútbol de habla hispana se oye mucho “roja directa” y “doble amarilla”. Las dos terminan igual, con el jugador expulsado, pero no llegan por el mismo camino.',

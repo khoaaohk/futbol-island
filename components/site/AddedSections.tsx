@@ -8,3 +8,9 @@ export default function AddedSections({path}:{path:string}){
  const a=addedFor(path);if(!a||!a.sections.length)return null;
  return <>{a.sections.map(x=><RuleExtraSection key={x.id} x={x} added={x.id}/>)}</>;
 }
+/** Dec 17 2026 (SEO batch 1): the page's quick-answer block(s), rendered right under its opening (`top` in
+ *  lib/site/protectedAdditions.ts), inside `data-added` like the sections below. Renders nothing for any other page. */
+export function AddedTop({path}:{path:string}){
+ const a=addedFor(path);if(!a||!a.top?.length)return null;
+ return <>{a.top.map(x=><RuleExtraSection key={x.id} x={x} added={x.id}/>)}</>;
+}

@@ -1,4 +1,4 @@
-import AddedSections from '@/components/site/AddedSections';
+import AddedSections,{AddedTop} from '@/components/site/AddedSections';
 import {addedFaq} from '@/lib/site/protectedAdditions';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
 import {DiagramPicture,diagramAlt} from '@/lib/site/DiagramPicture';
@@ -100,7 +100,8 @@ export function RulesHubEsPage(){
    <CardGrid lang="es" ids="rule" cards={list.map(r=>({path:r.esPath,name:r.name,icon:'law' as const,line:firstSentence(r.answer,130)}))}/>
   </Band>;})}
   <QA id="faq" title="Preguntas sobre las reglas del fútbol" faq={H.faq}/>
-  <KeepReading lang="es" groups={[{id:'related',links:[{path:'/es/learn/football-rules-for-kids',name:'Lecciones de reglas del fútbol para niños',line:'Lecciones cortas con prueba: saques de meta, de banda, de esquina y tiros libres'}/* Nov 23 2026: the lessons hub, no longer a title twin */,{path:ES_HUBS.terms.path,name:ES_HUBS.terms.h1,line:ES_HUBS.terms.blurb},{path:ES_HUBS.positions.path,name:ES_HUBS.positions.h1,line:ES_HUBS.positions.blurb}]}]}/>
+  <KeepReading lang="es" groups={[{id:'related',links:[{path:'/es/learn/football-rules-for-kids',name:'Lecciones de reglas del fútbol para niños',line:'Lecciones cortas con prueba: saques de meta, de banda, de esquina y tiros libres'}/* Nov 23 2026: the lessons hub, no longer a title twin */,{path:ES_HUBS.terms.path,name:ES_HUBS.terms.h1,line:ES_HUBS.terms.blurb},{path:ES_HUBS.positions.path,name:ES_HUBS.positions.h1,line:ES_HUBS.positions.blurb},
+   /* Dec 17 2026 (SEO batch 1): appended */{path:'/es/learn/soccer-rules/reglas-del-futbol-tenis',name:'Reglas del fútbol tenis',line:'La cancha, los toques, los botes y los puntos'}]}]}/>
   <EsGuideEnd cta={false}/>
  </>;
 }
@@ -211,6 +212,7 @@ export function TermEsPage({t}:{t:EsTerm}){
   <JsonLd data={{'@context':'https://schema.org','@type':'DefinedTerm',name:t.name,description:t.short,url:abs(t.esPath),inLanguage:'es',inDefinedTermSet:abs(H.path)+'#terms',...(t.also?{alternateName:t.also.split(', ')}:{})}}/>
   <JsonLd data={faqLd([...t.faq,...addedFaq(t.esPath)])}/>
   <EsIntro top rail={<RailNav rail={guideRail('terms',[],true)} current="#top"/>} onward={onwardFor(t.cta,true)} game={(c=>c&&<GameCard lang="es" card={c}/>)(termGameCard(t.slug,'es',t.cta))||undefined} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
+  <AddedTop path={t.esPath}/>{/* Dec 17 2026 (SEO batch 1): a quick answer under the opening */}
   <CloseWin path={t.path} lang="es"/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <TermVisualTop slug={t.slug} lang="es"/>
   <Section id="diagram" title={`${t.name}: diagrama`}><EsSceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>

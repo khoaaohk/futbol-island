@@ -256,4 +256,42 @@ export const ASK_ES:Record<string,Words>={
   links:[{name:'El 4-3-3',line:'Un once inicial muy común'},{name:'El 4-4-2',line:'Dos líneas de cuatro'},{name:'Fútbol 7: 2-3-1',line:'Un sistema para niños'},{name:'Cambios y duración del partido',line:'Quién puede entrar y cuándo'},{name:'Posiciones del fútbol en inglés',line:'Goalkeeper, fullback, winger, striker'},{name:'Posiciones del fútbol',line:'Cada puesto de la alineación'}],
   about:'El once inicial en el fútbol',imageAlt:'Diagrama de un once inicial en 4-4-2',
   sources:'Fuentes: Reglas de Juego de la IFAB, Regla 3 (once jugadores con un portero; al menos siete; hasta cinco cambios en tres oportunidades más el descanso; de tres a quince suplentes en la lista; los nombres se dan al árbitro antes del saque inicial); normas de fútbol reducido de U.S. Soccer (4 contra 4, fútbol 7, 9 contra 9). Cómo se elige una alineación es un consejo de entrenamiento escrito para esta página.'},
+
+ /* Dec 17 2026 (SEO batch 1): football tennis rules; facts and sources in lib/site/askPages.ts (FOOTBALL_TENNIS) */
+ 'football-tennis':{hubName:'Reglas del fútbol',crumb:'Reglas del fútbol tenis',rail:'Fútbol tenis',
+  title:'Reglas del fútbol tenis: cómo se juega y cómo se cuenta',
+  desc:'Reglas del fútbol tenis (futnet) para niños y equipos: la cancha y la red, botes y toques, individual, dobles y tríos, cómo se cuenta y cómo jugar en casa.',
+  h1:'Reglas del fútbol tenis: cómo se juega',
+  answer:'El fútbol tenis, también llamado futnet, se juega por encima de una red baja con cualquier parte del cuerpo menos las manos y los brazos. En el juego oficial el balón puede botar una vez en tu lado, un equipo tiene hasta tres toques para devolverlo y un set se gana con 11 puntos. Se juega uno contra uno, dos contra dos o tres contra tres.',
+  facts:[{label:'Manos y brazos',value:'Nunca'},{label:'Toques',value:'2 individual, 3 en equipo'},{label:'Un set',value:'11 puntos, ganar por 2'},QUIZ],
+  blocks:{
+   'set-up':{title:'Arma una cancha de fútbol tenis',intro:'La cancha oficial mide 9 m de ancho y la red está a 1,10 m de alto. En casa o en la playa, una cuerda, un banco o una fila de conos hacen de red, y unos zapatos marcan las esquinas.',drills:[
+    {name:'Uno contra uno',meta:['2 jugadores','Cancha oficial de 9 x 12,8 m'],steps:['Marca una cancha con la red en el medio.','Cada jugador cuida su mitad.','En individual tienes dos toques para pasar el balón al otro lado.'],tip:'Usa el primer toque para controlar y el segundo para mandarlo donde no está tu rival.'},
+    {name:'Tres contra tres',meta:['6 jugadores','Cancha oficial de 9 x 18 m'],steps:['Tres por lado en una cancha más larga.','El equipo comparte hasta tres toques, como en el vóley: controlar, preparar y mandarlo al otro lado.','Nadie puede tocar el balón dos veces seguidas.'],tip:'Grita “¡mía!” antes de jugar el balón, para que dos compañeros no vayan a la vez.'}]},
+   'touches':{title:'Toques y botes, según el juego',head:['Juego','Jugadores por lado','Toques por lado','Botes'],rows:[
+    ['Individual','1','2','1'],['Dobles','2','Hasta 3, nadie dos veces seguidas','1 en hombres, 2 en mujeres y juveniles'],['Tríos','3','Hasta 3, nadie dos veces seguidas','1 en hombres, 2 en mujeres y juveniles']],
+    note:'Son los números del juego oficial. Cualquier parte del cuerpo cuenta como toque: pies, muslos, pecho y cabeza. Las manos y los brazos, nunca.'},
+   'scoring':{title:'Cómo se cuentan los puntos',items:[
+    'Ganas un punto cuando el otro lado no logra pasar el balón por encima de la red con sus toques y botes.',
+    'Un set lo gana el primero que llega a 11 puntos con dos de ventaja. Si sigue parejo, el set termina como mucho en 15.',
+    'Gana el partido quien gana dos sets.',
+    'Tocar la red, o jugar el balón con la mano o el brazo, le da el punto al otro lado.']},
+   'at-home':{title:'Reglas más fáciles para niños y principiantes',intro:'Nuestra propuesta para un primer partido en el patio, el parque o la playa. Empieza fácil y sube de nivel cuando los peloteos se hagan largos.',head:['Nivel','Botes','Toques por lado','Red'],rows:[
+    ['Para empezar','2','3, y los más chicos pueden atrapar una vez','A la rodilla: una cuerda o una fila de conos'],['Ya juegan bien','1','3','Más o menos a la cintura'],['Oficial','1','2 en individual, 3 en equipo','1,10 m']],
+    note:'Los dos primeros niveles son reglas de casa, no oficiales. Pónganse de acuerdo antes del primer punto.'},
+   'mistakes':{title:'Faltas comunes',items:['Dejar que el balón bote una vez de más en tu lado.','Usar la mano o el brazo para parar el balón.','Tocar la red con el cuerpo o el pie.','En equipo, que el mismo jugador toque el balón dos veces seguidas.']},
+   'tip':{title:'Consejo del entrenador',text:'El fútbol tenis es práctica de primer toque disfrazada. Pide que usen el primer toque para preparar el balón y el segundo para apuntar, y que señalen dónde quieren que caiga antes de patear.'}},
+  faq:[{q:'¿El fútbol tenis es un deporte de verdad?',a:'Sí. Empezó en Checoslovaquia en los años 20, cuando jugadores del Slavia de Praga pateaban un balón por encima de una cuerda, y hoy también se llama futnet. Tiene federaciones internacionales y campeonatos mundiales.'},
+   {q:'¿Se puede cabecear en el fútbol tenis?',a:'Sí. Vale cualquier parte del cuerpo menos las manos y los brazos, así que el cabezazo está permitido. En el fútbol infantil de Estados Unidos los menores de 11 años no cabecean en los partidos, así que a esa edad pueden jugar con pies, muslos y pecho.'},
+   {q:'¿A qué altura está la red en el fútbol tenis?',a:'A 1,10 m en el juego oficial. Para niños pequeños funciona mejor una cuerda a la altura de la rodilla o una fila de conos.'},
+   {q:'¿Cuántos toques hay en el fútbol tenis?',a:'En individual, dos. En dobles y tríos el equipo comparte hasta tres toques, y nadie puede tocar el balón dos veces seguidas.'},
+   {q:'¿A cuántos puntos se juega el fútbol tenis?',a:'Un set se juega a 11 puntos y hay que ganarlo por dos, como mucho hasta 15. Gana el partido quien gana dos sets.'}],
+  quizName:'el fútbol tenis',quiz:[
+   q('¿Qué parte del cuerpo NO puedes usar en el fútbol tenis?',['Las manos y los brazos','La cabeza','El pecho'],0,'Vale cualquier parte del cuerpo menos las manos y los brazos.'),
+   q('En dobles, ¿cuántos toques tiene un equipo?',['Hasta tres','Solo uno','Los que quiera'],0,'El equipo comparte hasta tres toques, y nadie puede tocar el balón dos veces seguidas.'),
+   q('El marcador está 11 a 10. ¿Terminó el set?',['No: hay que ganar por dos puntos','Sí: con 11 se gana','Sí: el set siempre termina en 11'],0,'Un set necesita 11 puntos y dos de ventaja, como mucho hasta 15.')],
+  tryIt:[{name:'Futbol Tennis, el juego',line:'Gratis en el navegador: control, globo y dejada por encima de la red'},{name:'Control con el muslo y el pecho',line:'Baja un balón del aire y juégalo'},{name:'Juego de dominadas',line:'Mantén el balón en el aire, algo que el fútbol tenis pide'}],
+  links:[{name:'El primer toque',line:'El toque que decide lo que puedes hacer después'},{name:'Ejercicios de primer toque',line:'Recibir y controlar el balón'},{name:'Pases contra la pared',line:'Toca y pasa contra una pared en casa'},{name:'Reglas del cabezazo para niños',line:'Cuándo pueden cabecear los niños'},{name:'Futsal vs fútbol',line:'Otro juego reducido con sus propias reglas'}],
+  about:'El fútbol tenis (futnet)',imageAlt:'Dos jugadores pelotean un balón por encima de una red en una cancha junto al mar',
+  sources:'Fuentes: UNIF (Union Internationale de Futnet), “Futnet at a glance”, y el artículo de Wikipedia sobre el fútbol tenis, para la historia, la cancha y la red, los toques y botes y la puntuación. Los niveles para niños y la cancha en casa son propuestas nuestras, no reglas oficiales. Cabezazo en niños: U.S. Soccer.'},
 };

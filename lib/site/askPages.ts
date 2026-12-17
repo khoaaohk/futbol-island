@@ -50,6 +50,7 @@ export const ASK_LINK={
  spanish:{path:`${P}/soccer-positions-in-spanish`,name:'Soccer positions in Spanish',line:'Portero, lateral, volante, delantero'},
  uMeaning:{path:`${AG}/what-does-u-mean-in-soccer`,name:'What does U mean in soccer?',line:'U8, U12, U19 and the cut-off date'},
  lineup:{path:`${T}/starting-lineup`,name:'Starting lineup',line:'What a starting XI is and how coaches pick it'},
+ /* Dec 17 2026 (SEO batch 1) */footballTennis:{path:`${R}/football-tennis-rules`,name:'Football tennis rules',line:'The court, the net, touches, bounces and scoring'},
 } as const;
 
 /* ---- 1. Direct vs indirect free kick ----------------------------------------------------------------------------------- */
@@ -348,7 +349,60 @@ const LINEUP:GapPage={key:'starting-lineup',path:ASK_LINK.lineup.path,hub:TERM_H
  about:'The starting lineup in soccer',image:formationImage('11v11-4-4-2'),imageAlt:'Diagram of an 11v11 starting lineup in a 4-4-2',lessons:['learn11_shape'],
  sources:'Sources: IFAB Laws of the Game, Law 3 (eleven players including a goalkeeper; at least seven; up to five substitutions in three opportunities plus half-time; three to fifteen named substitutes; names given to the referee before kick-off); U.S. Soccer small-sided standards (4v4, 7v7, 9v9). How coaches pick a lineup is coaching advice written for this page.'};
 
-export const ASK_PAGES:readonly GapPage[]=[FREE_KICKS,SCORE_FROM,OFFSIDE,SPANISH,U_MEANING,LINEUP];
+/* ---- 7. Football tennis rules (SEO batch 1, Dec 17 2026: "football tennis", 4,594 impressions / 28 days, mostly people who
+ * want the real sport, not our game; ~/Desktop/SEO/drafts-2026-12-17/03-games-soccer-tennis-game.md) -------------------------
+ * SOURCES, each fact in two: UNIF "Futnet at a glance" (futnetworld.com/futnet.html) and Wikipedia "Football tennis" (read Dec 17
+ * 2026): started in the 1920s in Czechoslovakia by Slavia Prague players kicking a ball over a rope; court 9 m x 12.8 m for singles
+ * and doubles, 9 m x 18 m for triples; net 1.10 m; singles two touches and one bounce; doubles and triples up to three touches, no
+ * player twice in a row, one bounce for men and two for women and juniors; any part of the body except the hands and arms; a set to
+ * 11 with a two-point lead, up to 15; two sets win the match; touching the net loses the point (Wikipedia + bownet.net); there are
+ * international federations and world championships. NOT found in two sources, so written as a home-game suggestion and said so:
+ * how to serve, the kids' bounce and touch levels, the net height for children. */
+const TENNIS_NET=[8,16,24,32,40,48,56,64,72,80,88].map(x=>[x,35] as const);
+const FOOTBALL_TENNIS:GapPage={key:'football-tennis',path:ASK_LINK.footballTennis.path,hub:RULE_HUB,crumb:'Football tennis rules',rail:'Football tennis',updated:'2026-12-17',
+ title:'Football Tennis Rules: How to Play Soccer Tennis, Scoring',
+ desc:'Football tennis (soccer tennis) rules for kids and teams: the court and net, bounces and touches, singles, doubles and triples, scoring, and how to play at home.',
+ h1:'Football tennis rules: how to play soccer tennis',
+ answer:'Football tennis, also called soccer tennis or futnet, is played over a low net with any part of the body except the hands and arms. In the official game the ball may bounce once on your side, a team gets up to three touches to send it back, and a set goes to 11 points. You can play it one against one, two against two or three against three.',
+ facts:[{icon:'ball',label:'Hands and arms',value:'Never',href:'#touches'},{icon:'steps',label:'Touches',value:'2 singles, 3 teams',href:'#touches'},{icon:'goal',label:'A set',value:'11 points, win by 2',href:'#scoring'},{icon:'quiz',label:'Quick quiz',value:'3 questions',href:'#quiz'}],
+ blocks:[
+  {k:'drills',id:'set-up',title:'Set up a football tennis court',intro:'The official court is 9 m wide with a net 1.10 m high. At home or on the beach, a rope, a bench or a line of cones makes the net, and shoes mark the corners.',drills:[
+   {id:'singles-court',name:'One against one',meta:['2 players','Official court 9 m x 12.8 m'],setup:{cones:TENNIS_NET,players:[[50,14,'A'],[50,56,'B']],balls:[[44,56]],arrows:[[48,54,54,18,'ball']]},
+    steps:['Mark a court with the net across the middle.','Each player guards their own half.','In singles you get two touches to send the ball back over.'],tip:'Use your first touch to control the ball and your second to aim it where your opponent is not.'},
+   {id:'triples-court',name:'Three against three',meta:['6 players','Official court 9 m x 18 m'],setup:{cones:TENNIS_NET,players:[[25,12,'A'],[50,20,'A'],[75,12,'A'],[25,58,'B'],[50,50,'B'],[75,58,'B']],balls:[[50,46]],arrows:[[30,56,48,50,'ball'],[52,48,72,40,'ball']]},
+    steps:['Three players a side on a longer court.','The team shares up to three touches, like a volleyball team: control, set, then send it over.','No player may touch the ball twice in a row.'],tip:'Call “mine!” before you play the ball, so two teammates do not go for it together.'}]},
+  {k:'table',id:'touches',title:'Touches and bounces, by game',head:['Game','Players a side','Touches a side','Bounces allowed'],rows:[
+   ['Singles','1','2','1'],['Doubles','2','Up to 3, no player twice in a row','1 for men, 2 for women and juniors'],['Triples','3','Up to 3, no player twice in a row','1 for men, 2 for women and juniors']],
+   note:'These are the numbers of the official game. Any part of the body counts as a touch: feet, thighs, chest and head. Hands and arms never.'},
+  {k:'list',id:'scoring',title:'How scoring works',items:[
+   'You win a point when the other side cannot send the ball back over the net within its touches and bounces.',
+   'A set goes to the first side to reach 11 points with a two-point lead. If it stays close, the set ends at 15 at the latest.',
+   'The first side to win two sets wins the match.',
+   'Touching the net, or playing the ball with a hand or arm, gives the point to the other side.']},
+  {k:'table',id:'at-home',title:'Easier rules for kids and beginners',intro:'Our suggestion for a first game in the yard, the park or on the beach. Start easy, then move up a level when rallies get long.',head:['Level','Bounces','Touches a side','Net'],rows:[
+   ['Starting out','2','3, and one may be a catch for the youngest','Knee high: a rope or a line of cones'],['Getting good','1','3','About waist high'],['Official','1','2 in singles, 3 in teams','1.10 m']],
+   note:'The starting and middle levels are house rules, not official ones. Agree on them before the first point.'},
+  {k:'callout',id:'mistakes',title:'Common faults',tone:'mistakes',items:['Letting the ball bounce one time too many on your side.','Using a hand or an arm to stop the ball.','Touching the net with your body or foot.','In teams, the same player touching the ball twice in a row.']},
+  {k:'callout',id:'tip',title:'Coach’s tip',tone:'tip',text:'Football tennis is first-touch practice in disguise. Ask players to use the first touch to set the ball up and the second to aim it, and to point at where they want it to land before they kick.'}],
+ faq:[{q:'Is football tennis a real sport?',a:'Yes. It began in Czechoslovakia in the 1920s, when Slavia Prague players kicked a ball over a rope, and today it is also called futnet. It has international federations and world championships.'},
+  {q:'Can you head the ball in football tennis?',a:'Yes. You may use any part of your body except your hands and arms, so heading is allowed. In US youth soccer, players aged 10 and under do not head the ball in matches, so kids that age can keep it to feet, thighs and chest.'},
+  {q:'How high is the net in football tennis?',a:'1.10 m in the official game. For young children, a knee-high rope or a line of cones works better.'},
+  {q:'How many touches do you get in soccer tennis?',a:'In singles, two. In doubles and triples, the team shares up to three touches, and no player may touch the ball twice in a row.'},
+  {q:'How many points is a game of football tennis?',a:'A set is played to 11 points and must be won by two, ending at 15 at the latest. The first side to win two sets wins the match.'}],
+ quizName:'football tennis',quiz:[
+  q('Which part of the body can you NOT use in football tennis?',['Your hands and arms','Your head','Your chest'],0,'Any part of the body is allowed except the hands and arms.'),
+  q('In doubles, how many touches can a team use?',['Up to three','Only one','As many as they like'],0,'A team shares up to three touches, and no player may touch the ball twice in a row.'),
+  q('The score is 11 to 10. Has the set ended?',['No: you must win by two points','Yes: 11 points wins','Yes: the set is always over at 11'],0,'A set needs 11 points and a two-point lead, up to 15 at the latest.')],
+ tryIt:[{href:'/games/soccer-tennis-game',name:'Futbol Tennis, the game',line:'Free in the browser: trap, lob and drop shot over the net'},
+  {href:'/learn/soccer-drills/thigh-and-chest-control',name:'Thigh and chest control drill',line:'Bring a ball down from the air, then play it'},
+  {href:'/games/soccer-juggling-game',name:'Juggling game',line:'Keep the ball up, a skill football tennis needs'}],
+ links:[{path:`${T}/first-touch`,name:'First touch',line:'The touch that decides what you can do next'},{path:'/learn/soccer-drills/first-touch',name:'First touch drills',line:'Receiving and controlling the ball'},
+  {path:'/learn/soccer-drills/wall-passing',name:'Wall passing drill',line:'Touch and pass against a wall at home'},{path:`${R}/heading-rules-for-kids`,name:'Heading rules for kids',line:'When young players may head the ball'},
+  {path:`${R}/futsal-vs-soccer`,name:'Futsal vs soccer',line:'Another small-sided game with its own rules'}],
+ about:'Football tennis (soccer tennis, futnet)',image:'/games/futbol-tennis-soccer-tennis-game-og.jpg',imageAlt:'Two players rally a football over a net on a court by the sea',
+ sources:'Sources: UNIF (Union Internationale de Futnet), “Futnet at a glance”, and the Wikipedia article on football tennis, for the history, the court and net, touches and bounces, and scoring. The kids’ levels and the home set-up are our suggestions, not official rules. US heading guidance: U.S. Soccer.'};
+
+export const ASK_PAGES:readonly GapPage[]=[FREE_KICKS,SCORE_FROM,OFFSIDE,SPANISH,U_MEANING,LINEUP,FOOTBALL_TENNIS];
 
 /** Links INTO the question pages from related pages that are NOT protected and had under 200 Google impressions in the 28 days to
  *  Dec 3 2026 (Search Console page table, read Dec 5). Merged into the "Keep reading" gap-guide group by lib/site/mesh.ts gapInLinks.
@@ -362,11 +416,13 @@ const OF=I(ASK_LINK.offside,['Cómo explicar el fuera de juego','Cinco pasos y u
 const SP=I(ASK_LINK.spanish,['Posiciones del fútbol en inglés','Goalkeeper, fullback, winger, striker']);
 const UM=I(ASK_LINK.uMeaning,['Qué significa Sub en fútbol','Sub-12, Sub-17 y la fecha de corte']);
 const LU=I(ASK_LINK.lineup,['Once inicial','Qué es la alineación titular y cómo se elige']);
+const FT=I(ASK_LINK.footballTennis,['Reglas del fútbol tenis','La cancha, los toques, los botes y los puntos']);/* Dec 17 2026 */
 const RAW_INLINKS:Readonly<Record<string,readonly In[]>>={
  [`${R}/advantage`]:[FK],[`${R}/drop-ball`]:[SC],[`${R}/kick-off`]:[SC],[`${R}/corner-kick`]:[SC],[`${R}/throw-in`]:[SC],[`${R}/build-out-line`]:[OF,FK],
  [`${R}/referee-signals`]:[FK,OF],[`${R}/goalkeeper-rules`]:[FK,SC],[`${T}/free-kick-wall`]:[FK],[`${T}/set-piece`]:[SC,FK],[`${T}/offside-trap`]:[OF],[`${T}/high-line`]:[OF],
  [`${P}/goalkeeper`]:[SP],[`${P}/fullback`]:[SP],[`${P}/wingback`]:[SP],[`${P}/winger`]:[SP],[`${P}/striker`]:[SP],[`${P}/types-of-midfielders`]:[SP],
  '/learn/soccer-drills/u8':[UM],'/learn/soccer-drills/u10':[UM],'/learn/soccer-drills/u12':[UM],'/learn/soccer-practice-plans/u8-first-practice':[UM],'/learn/soccer-practice-plans/u10-first-practice':[UM],'/learn/soccer-practice-plans/u12-first-practice':[UM],
+ /* Dec 17 2026 (SEO batch 1): football tennis, from first-touch drill pages (checked non-protected by tests/seo-protected-pages.cjs) */'/learn/soccer-drills/thigh-and-chest-control':[FT],'/learn/soccer-drills/wall-passing':[FT],
  [`${F}/11v11-4-3-3`]:[LU],[`${F}/11v11-4-4-2`]:[LU],[`${F}/9v9-3-2-3`]:[LU],[`${F}/7v7-2-3-1`]:[LU],
 };
 /** Only links to pages that are built (ASK_PAGES). */
