@@ -174,14 +174,18 @@ export function legalAt(x:number,y:number,z:number,ctx:ArmCtx,pad=0,fy=0){
  *  query per grid: the usual frame). */
 export function nearFor(p:{x:number;y:number;z:number},l:{x:number;y:number;z:number},fov:number,aspect:number,ctx:ArmCtx,fy=0){
  let fx=l.x-p.x,fyv=l.y-p.y,fz=l.z-p.z;const fl=Math.hypot(fx,fyv,fz)||1;fx/=fl;fyv/=fl;fz/=fl;
- const R=1.8;let any=false;for(const g of [ctx.walls,ctx.roofs,ctx.crowns,ctx.obs])if(g&&g.query(p.x,p.z,R).length){any=true;break;}
- if(!any&&ctx.ground){const g0=ctx.ground(p.x,p.z),g1=ctx.ground(p.x+fx*1.5,p.z+fz*1.5);if(p.y-R>g0&&p.y+fyv*1.5-R>g1&&!ctx.vehicle?.(p.x+fx,p.y+fyv,p.z+fz))return 1;}
- else if(!any&&!ctx.ground)return 1;
+ /* the boxes within reach of the biggest rectangle: one query per grid (no allocation per point) */
+ const R=1.8,bx:Box[]=[],tops:number[]=[];const add=(g:Grid|undefined,defTop:number,obs?:boolean)=>{if(!g)return;for(const o of g.query(p.x,p.z,R)){const tp=o.top??(obs?obsTop(o,fy):defTop);if(tp>-Infinity){bx.push(o);tops.push(tp);}}};
+ add(ctx.walls,fy+12);add(ctx.roofs,fy+12);add(ctx.crowns,fy+7);add(ctx.obs,fy+2.4,true);
+ const gr=ctx.ground,car=ctx.vehicle&&ctx.vehicle(p.x+fx,p.y+fyv,p.z+fz);
+ if(!bx.length&&!car&&(!gr||p.y-R>gr(p.x,p.z)&&p.y+fyv*1.5-R>gr(p.x+fx*1.5,p.z+fz*1.5)))return 1;
+ const free=(x:number,y:number,z:number,low:boolean)=>{for(let i=0;i<bx.length;i++){const o=bx[i];if(Math.abs(x-o.x)<o.w/2&&Math.abs(z-o.z)<o.d/2&&y>(o.floor??-50)&&y<tops[i])return false;}
+  if(low&&gr&&y<gr(x,z))return false;return !(car&&ctx.vehicle!(x,y,z));};
  // the right / up axes of the near plane
  let rx=-fz,rz=fx;const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=-fyv*rz,uy=rz*fx-rx*fz,uz=fyv*rx;
  const th=Math.tan(fov*Math.PI/360),tw=th*aspect;let best=NEARS[0];
  for(const n of NEARS){const cx=p.x+fx*n,cy=p.y+fyv*n,cz=p.z+fz*n;let ok=true;
-  for(const [a,b] of [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=cx+rx*a*n*tw+ux*b*n*th,y=cy+uy*b*n*th,z=cz+rz*a*n*tw+uz*b*n*th;if(!legalAt(x,y,z,ctx,0,fy)){ok=false;break;}}
+  for(const [a,b] of [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=cx+rx*a*n*tw+ux*b*n*th,y=cy+uy*b*n*th,z=cz+rz*a*n*tw+uz*b*n*th;if(!free(x,y,z,b<=0||uy<0)){ok=false;break;}}
   if(!ok)break;best=n;}
  return best;
 }
