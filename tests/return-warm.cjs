@@ -13,7 +13,7 @@ ok('the return page mounts the warm wrapper, which hands Town the built island',
  assert(/performance\.now\(\)-t0<RETURN_SLICE_MS/.test(w),'slices batched to a time budget');
  assert(!/requestAnimationFrame/.test(w.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'')),'no rAF');assert(w.includes('document.hidden'),'no work in a hidden tab');
  assert(/let maxMs=RETURN_WARM_MAX_MS,pb=false;try\{pb=prebuiltWanted\(\);if\(pb\)maxMs=PB_WAIT_CAP_MS;\}catch\{\}/.test(w)&&/setTimeout\(\(\)=>\{if\(pb\)prebuiltWaitCap\(\);[^\n]*done\(\);\},maxMs\)/.test(w),'fallback: Town mounts anyway (RETURN_WARM_MAX_MS unless the pre-built path is wanted)');assert(w.includes("get('returnWarm')==='0'"),'A/B escape');
- assert(/if\(!taken\)disposeWarmIsland\(\)/.test(w),'an untaken warm island is released');
+ assert(/if\(!taken\)(G\?\.)?disposeWarmIsland\(\)/.test(w),'an untaken warm island is released');
  assert(/html\[data-return-warm\]\) \.signpost\{animation:none\}/.test(read('components/IslandReturnLoading.module.css')),'the sign does not replay on the hand-off');
 });
 ok('Town cleanup: textures, shadow-pass materials and the context',()=>{
