@@ -284,4 +284,12 @@ ok('21g CAM-P0i zone hysteresis (index.ts zoneHold): walking / flying ALONG the 
  const flap=[];for(let i=0;i<300;i++)flap.push(i%20<10?4:-6);const r3=pass(flap);console.log('     a flapping edge (in / out every 0.33 s): '+r3.n+' changes, min gap '+r3.minGap.toFixed(2)+' s');assert.ok(r3.minGap>=H.dwell-1e-9);});
 ok('21h CAM-P0i swimming: Eye level\'s lens rides >= 0.45 m over the water (swimY), the look point with it',()=>{
  const e=env({py:-1.6,swimY:.02}),o=C.viewPose('eye',e,0,C.newPose());assert.ok(o.y>=.02-1e-9);const o2=C.viewPose('eye',env({py:-1.6}),0,C.newPose());assert.ok(Math.abs((o.y-o.ly)-(o2.y-o2.ly))<1e-9,'same pitch');});
+ok('21i CAM-P0i a foreign camera (the bowl\'s inside view) that saved the view\'s lens at its start and puts it back at its end does not leave \'override\' stuck: the view returns, the base lens comes back',()=>{
+ const a=rig2({ground:()=>0});a.d.setView('eye',true);const p={x:0,z:0};for(let i=0;i<40;i++)a.frame(1/30,p);const eyeLens=[a.cam.fov,a.cam.far,a.cam.near];
+ let saved=null;const foreign=cam=>{if(!saved)saved=[cam.fov,cam.far,cam.near];cam.fov=50;cam.near=.3;cam.position.y+=5;cam.updateProjectionMatrix();};
+ for(let i=0;i<30;i++){a.d.pre(a.cam);a.cam.position.set(18,23,30);a.cam.lookAt(2,0,-3);a.d.post(a.cam,{dt:1/30,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false});foreign(a.cam);a.d.end(a.cam);}
+ assert.ok(a.d.owners().includes('override'),'detected');
+ /* the foreign view ends: it restores the lens it saved (the view's), Town's pose is back */
+ a.cam.fov=saved[0];a.cam.far=saved[1];a.cam.near=saved[2];a.cam.updateProjectionMatrix();for(let i=0;i<40;i++)a.frame(1/30,p);
+ console.log('     after: owners ['+a.d.owners()+'], writing '+a.d.writing+', lens '+[a.cam.fov,a.cam.near].join(' / ')+' (the view\'s was '+eyeLens[0]+' / '+eyeLens[2]+')');assert.equal(a.d.owners().length,0);assert.equal(a.d.writing,true);});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

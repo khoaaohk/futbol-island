@@ -344,6 +344,7 @@ export function createInteriorView(){
      if(o>-1&&o<Math.max(gateLead[i],LEAD_IN+LEAD_IN_V*sp)&&Math.abs(a)<g.width/2-.3&&-(vx*g.outX+vz*g.outZ)>.8*sp){nk=VIEW.PASS*16+i;break;}}}
    /* x2: walking OUT through a gate the passage camera (behind, inside the mouth) keeps the view until it is out of the mouth too */
    if((key>>4)===VIEW.PASS&&(nk>>4)!==VIEW.PASS&&dir<0&&w>0&&!inS2Bowl(px,pz,0)){const g=gates[key&15],o=(px-g.x)*g.outX+(pz-g.z)*g.outZ,a=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ;if(o<Math.max(LEAD_OUT,gateLead[key&15])&&Math.abs(a)<g.width/2+1)nk=key;}
+   {const G=camLow();if(G&&G.on&&!G.allow)nk=VIEW.OUT*16;}/* CAM-P0i: the gate lead-in / walk-out rules above wait for the views' hand-over too */
    /* week-W1 (F3): at a lower aisle's head (rows 13-14) the concourse rail stands either side of the aisle's gap: a walker kept on the aisle's
       camera by the zone's 0.9 m hysteresis but standing beside the gap was hidden by the rail from that camera (it looks through the gap):
       there the stand camera (which clears the rail) takes over at once */

@@ -212,6 +212,11 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  let flyOn=false,flyK=0,look=0,inAng=0,inOn=false,lockAx:{c:number;s:number}|null=null,resetH=false,raise=0,raisePrev=0,raiseTo=0,blockT=0,clearT=0,yaw=Math.atan2(-16,-33);const outAx={c:AX0.c,s:AX0.s},E=newPose();
  let orbit=0,orbitHeld=false,orbitReset=false,resamples=0,lastFace=0,writing=false,held=false,heldHard=false,releaseT=0,detected=false,lastAx:{c:number;s:number}=AX0;
  const lens={fov0:40,far0:500,near0:1,mine:false,fov:NaN,far:NaN,near:NaN};
+ /* CAM-P0i (east gate: the bowl's view saved Eye level's lens at its start and put it back at its end, after the view had let go: the
+    director took that lens for a foreign one and held 'override' for good): the last 8 lenses it wrote; one of them on the camera while it
+    does not write = its own, handed back to the base */
+ const ring=new Float64Array(24).fill(NaN);let ri=0;const mine=(c:Cam)=>{for(let i=0;i<8;i++)if(ring[i*3]===c.fov&&ring[i*3+1]===c.far&&ring[i*3+2]===c.near)return true;return false;};
+ const unstale=(c:Cam)=>{if(!lens.mine&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)&&mine(c)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}};
  let liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
@@ -271,7 +276,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  function live(id:ViewId,al:number,o:Pose){env.fly=smoother(flyK);env.spd=Math.hypot(tvx,tvz);return viewPose(id,env,(id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al))+(id==='behind'||id==='eye'?look+lead:0),o);}
  function setLens(cam:Cam,fov:number,far:number,near:number){
   lens.mine=true;
-  if(cam.fov!==fov||cam.far!==far||cam.near!==near){cam.fov=fov;cam.far=far;cam.near=near;cam.updateProjectionMatrix();}lens.fov=fov;lens.far=far;lens.near=near;
+  if(cam.fov!==fov||cam.far!==far||cam.near!==near){cam.fov=fov;cam.far=far;cam.near=near;cam.updateProjectionMatrix();}if(lens.fov!==fov||lens.far!==far||lens.near!==near){ring[ri*3]=fov;ring[ri*3+1]=far;ring[ri*3+2]=near;ri=(ri+1)%8;}lens.fov=fov;lens.far=far;lens.near=near;
  }
  function handBackLens(cam:Cam){lens.mine=false;/* also after another owner put back the lens it saw from the view (a seat that sat down mid-view): SIT-RESTORE *//* CAM-P0e: per property: the train saves the view's fov at boarding (its claim arrives up to 0.2 s after its first frame) and puts it back
   at Get off while the far is already the island's: the joint test never matched -> 'override' held for good (fov 66 at Original's pose) */
@@ -320,7 +325,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;
    env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
-   if(!lens.mine&&!detected&&!claimed()){lens.fov0=cam.fov;lens.far0=cam.far;lens.near0=cam.near;}env.fov0=lens.fov0;env.far0=lens.far0;
+   if(!lens.mine&&!detected&&!claimed()){unstale(cam);lens.fov0=cam.fov;lens.far0=cam.far;lens.near0=cam.near;}env.fov0=lens.fov0;env.far0=lens.far0;
    lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    flyOn=!!(f.bits&1);
@@ -388,7 +393,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   end(cam:Cam){
    let moved:boolean;
    if(writing){const q=cam.quaternion;moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||cam.fov!==lens.fov||cam.far!==lens.far;}
-   else moved=chosen!=='classic'&&(Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3||cam.fov!==lens.fov0||cam.far!==lens.far0);
+   else{unstale(cam);moved=chosen!=='classic'&&(Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3||cam.fov!==lens.fov0||cam.far!==lens.far0);}
    if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
   },
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
