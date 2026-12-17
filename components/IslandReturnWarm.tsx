@@ -1,4 +1,5 @@
 'use client';
+import './root/s2Return';// CAM-P0g: FIRST: the new stadium's numbers handed over before Town's modules evaluate (s2Return.ts)
 import {prebuiltWanted,prebuiltWaitCap,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';
 import {useEffect,useState} from 'react';
 import Town from './Town';
