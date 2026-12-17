@@ -152,12 +152,16 @@ export function segEntry(ax:number,ay:number,az:number,bx:number,by:number,bz:nu
  *  trunks) none (they never pull the arm), up to 2 m across 1.4 m (bins, planters, kiosks), bigger 2.4 m (huts, sheds; the station
  *  houses and buildings have their own boxes). */
 export const obsTop=(o:Box,fy:number)=>Math.min(o.w,o.d)<LEGAL.thin?-Infinity:Math.max(o.w,o.d)<2?fy+1.4:fy+2.4;
+/** CAM-P0i (free walk, the store door): an unnamed wall no thicker than 15 cm and at most 4.5 m tall is a fence / rail / mesh (the
+ *  ball court's wire fence pulled the arm to 4 cm: the walker hidden behind a fence you can see through): it never pulls the arm (the
+ *  lens is still kept off it: pushOff, nearFor). */
+export const seeThrough=(o:Box&{name?:string})=>!o.name&&Math.min(o.w,o.d)<=.15&&(o.top??99)-(o.floor??0)<=4.5;
 /** The arm's free fraction from the pivot (walker's head) to camera c: the first box it would enter, less the margin. */
 export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:number},ctx:ArmCtx,hit?:ArmHit){
  const ax=px,ay=py+ARM.pivot,az=pz,dx=c.x-ax,dy=c.y-ay,dz=c.z-az,len=Math.hypot(dx,dy,dz);if(len<1e-6)return 1;
  const mx=(ax+c.x)/2,mz=(az+c.z)/2,r=Math.hypot(dx,dz)/2+2;let t=1;
  const fy=ctx.floor?Math.min(py,ctx.floor()):py;
- const scan=(g:Grid|undefined,defTop:number,src:string)=>{if(!g)return;for(const o of g.query(mx,mz,r)){const fl=o.floor??-50,tp=o.top??(src==='obs'?obsTop(o,fy):defTop);if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t){t=e;if(hit){hit.src=src;hit.box=o;}}}};
+ const scan=(g:Grid|undefined,defTop:number,src:string)=>{if(!g)return;for(const o of g.query(mx,mz,r)){if(seeThrough(o))continue;const fl=o.floor??-50,tp=o.top??(src==='obs'?obsTop(o,fy):defTop);if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t){t=e;if(hit){hit.src=src;hit.box=o;}}}};
  scan(ctx.walls,fy+12,'walls');scan(ctx.roofs,fy+12,'roofs');scan(ctx.crowns,fy+7,'crown');scan(ctx.obs,fy+2.4,'obs');
  // the ground under the arm (Summit / the west hills / a pitch): 6 samples
  /* CAM-P0f: a pivot already under it (swimming, wading) skips it: the swimmer's arm was 0 m (the lens at the walker, Behind + Eye) */

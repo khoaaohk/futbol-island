@@ -301,7 +301,7 @@ function createRuntime(){
   // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line, one watering
   // townsperson = 16; core.ts LOW_FAR has the measured grid)
   if(d.writing&&d.target!=='classic'){const c=cam.position,low=d.target==='behind'||d.target==='eye',ff=folkFar*folkFar;for(const r of beans){if(!r.visible)continue;const m=r.matrixWorld.elements,x=m[12],y=m[13],z=m[14];
-   if(low&&(x-P.x)*(x-P.x)+(z-P.z)*(z-P.z)>ff||Math.abs(x-c.x)<1.6&&Math.abs(z-c.z)<1.6&&Math.hypot(x-c.x,y+1-c.y,z-c.z)<1.4){r.visible=false;hid.push(r);}}}
+   if(low&&(x-P.x)*(x-P.x)+(z-P.z)*(z-P.z)>ff||Math.abs(x-c.x)<2.2&&Math.abs(z-c.z)<2.2&&Math.hypot(x-c.x,y+1-c.y,z-c.z)<(d.target==='eye'?2:1.4)/* CAM-P0i: Eye level: a townsperson within 2 m of the lens filled a third of the screen (the lighthouse) */){r.visible=false;hid.push(r);}}}
   // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),
   // a second copy at the ball on the ground while the ball is loose or at the feet within 25 m
   if(eye&&bs&&bd>2.5&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){/* the ball away from the feet (a loose ball): its ring */if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
