@@ -64,14 +64,20 @@ export function oceanRing(iw:number,ih:number,ow:number,oh:number,tile:number){
  *  street the near content already fills it (nothing added: the same cost as before), over open water it goes to the far island. At most
  *  `step` batches join / leave per list rebuild; one joins only with `hyst` draws of room and stays while within the wider `keepPad`
  *  cone (no flicker while turning). Small things (props, characters, dressing) stay distance-hidden. */
-export const BUDGET={phone:106,desktop:220,hyst:6,step:4,enterPad:.08,keepPad:.4} as const;
-export type Cand<T>={it:T;score:number;enter:boolean;keep:boolean};
-/** Pure (tests/camviews-core.cjs 23b): the far set after one rebuild. `room` = budget - the last measured draws (the set's own draws in). */
-export function budgetStep<T>(set:Set<T>,cands:readonly Cand<T>[],room:number,b:{hyst:number;step:number}=BUDGET){
+export const BUDGET={phone:106,desktop:220,hyst:6,step:4,enterPad:.3,keepPad:.6,/** CAM-P0l: batches that join while ON screen per rebuild (each one is a visible pop) */inView:1,/** s of look-ahead along the camera's travel */ahead:3} as const;
+/** CAM-P0l (owner 209 / 210 "when i pass it again it loads it back"; no fade: the island materials have no dither uniform and +0 programs):
+ *  the set changes where it cannot be seen. A batch joins while it is still OFF screen (the enter cone is 0.3 rad wider than the view:
+ *  turning, it is already drawn when it comes in) or because the camera's travel will bring it within the content distance in `ahead` s
+ *  (`soon`, first); at most `inView` joins per rebuild ON screen. It leaves when it is outside the keep cone (off screen), or ON screen
+ *  only while the measured draws stay over the budget by more than `hyst` (a band: no in / out flicker at the limit). */
+export type Cand<T>={it:T;score:number;enter:boolean;keep:boolean;vis?:boolean;soon?:boolean};
+/** Pure (tests/camviews-core.cjs 23b / 23g): the far set after one rebuild. `room` = budget - the last measured draws (the set's own draws in). */
+export function budgetStep<T>(set:Set<T>,cands:readonly Cand<T>[],room:number,b:{hyst:number;step:number;inView?:number}=BUDGET){
  const by=new Map<T,Cand<T>>();for(const c of cands)by.set(c.it,c);
  for(const it of [...set]){const c=by.get(it);if(!c||!c.keep)set.delete(it);}
- if(room<0){const out=[...set].sort((a,b2)=>by.get(a)!.score-by.get(b2)!.score);for(let i=0;i<Math.min(out.length,Math.ceil(-room),b.step);i++)set.delete(out[i]);}
- else if(room>b.hyst){const add=cands.filter(c=>c.enter&&!set.has(c.it)).sort((a,b2)=>b2.score-a.score);for(let i=0;i<Math.min(add.length,Math.floor(room-b.hyst),b.step);i++)set.add(add[i].it);}
+ if(room<-b.hyst||room<0&&b.inView===undefined){const out=[...set].filter(i=>b.inView===undefined||by.get(i)!.vis!==false).sort((a,b2)=>by.get(a)!.score-by.get(b2)!.score);for(let i=0;i<Math.min(out.length,Math.ceil(-room),b.step);i++)set.delete(out[i]);}
+ else if(room>b.hyst){const add=cands.filter(c=>c.enter&&!set.has(c.it)).sort((a,b2)=>(b2.soon?1:0)-(a.soon?1:0)||(a.vis?1:0)-(b2.vis?1:0)||b2.score-a.score);let n=Math.min(Math.floor(room-b.hyst),b.step),v=b.inView??Infinity;
+  for(const c of add){if(n<=0)break;if(c.vis){if(v<=0)continue;v--;}set.add(c.it);n--;}}
  return set;}
 export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content */|2/* ground overlay */|3/* far land (CAM-P0h) */|4/* the stadium's baked dress (CAM-P0h) */;
 /** Hidden for this render? `edge` = distance (m) from the camera to the nearest point of the thing's bounding sphere. `stadium` = its
@@ -104,7 +110,7 @@ function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
 /** `bowl()`: the new bowl is drawn (true) / not (false: not mounted yet, hidden); null = no new stadium in this world (nothing to follow). */
 export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean}){
  let sky:{value:number}|null=null,items:Item[]=[],kids=-1,walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];
- const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0}};
+ const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0}};
  function makeRing(sc:Node){ocean=sc.children.find(c=>c.name==='surrounding-ocean'&&!!c.isMesh)??null;if(!ocean||ring)return;
   type G={constructor:new()=>G;attributes:Record<string,{constructor:new(a:Float32Array,n:number)=>unknown;itemSize:number}>;parameters?:{width?:number;height?:number};boundingBox?:{min:V3;max:V3}|null;computeBoundingBox?():void;setAttribute(n:string,a:unknown):unknown;setIndex(i:number[]):unknown;computeBoundingSphere():void};
   const g0=ocean.geometry as unknown as G;if(!g0.parameters?.width&&!g0.boundingBox)g0.computeBoundingBox?.();/* the pre-built path's sea is a plain BufferGeometry (no PlaneGeometry parameters): its box */
@@ -122,20 +128,29 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
    for(const u of c.children){if(u.isLight||KEEP.test(u.name))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
   S.stats.items=items.length;}
- const extra=new Set<Item>(),cands:Cand<Item>[]=[];
- function scan(cx:number,cy:number,cz:number){far.length=0;cands.length=0;const bw=o.bowl?.()!==false,bud=S.budget<Infinity;
+ const extra=new Set<Item>(),cands:Cand<Item>[]=[];let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
+ /* CAM-P0l: the pop count (&camtrace / tests): batches whose drawn state changed ON screen within 400 m between two rebuilds */
+ const onScreen=(x:number,y:number,z:number,r:number,cx:number,cy:number,cz:number)=>{const dd=Math.hypot(x-cx,y-cy,z-cz);if(dd-r>400)return false;
+  return Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,r/Math.max(dd,r)))<S.half;};
+ function scan(cx:number,cy:number,cz:number,dt:number){far.length=0;cands.length=0;const bw=o.bowl?.()!==false,bud=S.budget<Infinity;
+  /* CAM-P0l: the camera's travel over the last rebuild (m/s), for the look-ahead */const vx=Number.isNaN(lx)||dt<=0?0:(cx-lx)/dt,vy=Number.isNaN(lx)||dt<=0?0:(cy-ly)/dt,vz=Number.isNaN(lx)||dt<=0?0:(cz-lz)/dt;lx=cx;ly=cy;lz=cz;
+  const ax=cx+vx*BUDGET.ahead,ay=cy+vy*BUDGET.ahead,az=cz+vz*BUDGET.ahead,mv=Math.hypot(vx,vz)>4;
   for(const it of items){const e=it.o.matrixWorld.elements,x=e[12]+it.ox,y=e[13]+it.oy,z=e[14]+it.oz;const st=it.stadium??o.inStadium(x,z),dd=Math.hypot(x-cx,y-cy,z-cz);
    if(hides(it.kind,dd-it.r,S.D,S.ground,st,bw,S.land)){far.push(it.o);
     if(bud&&it.kind===1&&it.fixed&&!st&&dd-it.r<S.fogFar){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
-     if(a<S.half+BUDGET.keepPad)cands.push({it,score:it.r/Math.max(1,dd),enter:a<S.half+BUDGET.enterPad,keep:true});}}}
+     const soon=mv&&Math.hypot(x-ax,y-ay,z-az)-it.r<=S.D;
+     if(a<S.half+BUDGET.keepPad||soon)cands.push({it,score:it.r/Math.max(1,dd),enter:a<S.half+BUDGET.enterPad||soon,keep:true,vis:a<S.half,soon});}}}
   if(bud){budgetStep(extra,cands,S.budget-S.draws);if(extra.size){const keep=new Set<Node>();for(const it of extra)keep.add(it.o);let j=0;for(const n of far)if(!keep.has(n))far[j++]=n;far.length=j;}}else extra.clear();
-  S.extra=extra.size;S.stats.far=far.length;}
+  S.extra=extra.size;S.stats.far=far.length;
+  const fs=new Set<Node>(far),now=new Set<Node>();for(const it of items){if(it.kind!==1||fs.has(it.o))continue;now.add(it.o);if(primed&&!shown.has(it.o)){const e=it.o.matrixWorld.elements;if(onScreen(e[12]+it.ox,e[13]+it.oy,e[14]+it.oz,it.r,cx,cy,cz))S.stats.popIn++;}}
+  if(primed)for(const it of items){if(it.kind!==1||!shown.has(it.o)||now.has(it.o))continue;const e=it.o.matrixWorld.elements;if(onScreen(e[12]+it.ox,e[13]+it.oy,e[14]+it.oz,it.r,cx,cy,cz))S.stats.popOut++;}
+  shown=now;primed=true;}
  return {S,
   /** Per frame (camViews post): `on` = a low view is drawn; `D` its content distance; `far0` the camera's far plane. */
-  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
+  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){primed=false;lx=NaN;}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
    walkT-=dt;/* CAM-P0h: new top-level objects (a streamed area's chunks after a take-off / a teleport: 70+ batches drawn to the horizon until the next walk) start a walk at once (at most one each 0.5 s) */
-   if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;}
-   scanT-=dt;if(scanT<=0){scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z);}},
+   if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;lx=NaN;}
+   scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}},
   /** Around one render of `target` with `camera`: hide the far list + set the haze; `after` restores both. */
   before(target:unknown,camera:unknown){S.calls++;if(S.depth||!S.on||camera!==S.cam||target!==scene)return null;S.depth=1;
    const fog=(target as {fog?:{near:number;far:number}|null}).fog,keep=fog?{near:fog.near,far:fog.far}:null;if(fog){fog.near=S.fogNear;fog.far=S.fogFar;}

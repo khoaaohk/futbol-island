@@ -393,6 +393,15 @@ ok('23b CAM-P0k look-back budget (content.ts budgetStep): never over budget (dro
  const s3=new Set([5]);K.budgetStep(s3,[{it:5,score:1,enter:false,keep:true}],50);assert.ok(s3.has(5));K.budgetStep(s3,[],50);assert.ok(!s3.has(5));
  let flips=0;const s4=new Set();let prev=new Set();for(let k=0;k<40;k++){const c=cands.map(x=>({...x,enter:(x.it+k)%7!==0,keep:true}));K.budgetStep(s4,c,budget-(100+s4.size));for(const x of s4)if(!prev.has(x))flips++;for(const x of prev)if(!s4.has(x))flips++;prev=new Set(s4);}
  assert.ok(flips<=B.step*40,'bounded');});
+ok('23g CAM-P0l look-back without pops (content.ts budgetStep): joins off screen first, at most 1 on screen per rebuild, the look-ahead first, leaves on screen only past the band',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts')),B=K.BUDGET;
+ const c=[{it:'on1',score:9,enter:true,keep:true,vis:true},{it:'on2',score:8,enter:true,keep:true,vis:true},{it:'off1',score:1,enter:true,keep:true,vis:false},{it:'off2',score:2,enter:true,keep:true,vis:false},{it:'ahead',score:.1,enter:true,keep:true,vis:true,soon:true}];
+ const s=new Set();K.budgetStep(s,c,200);assert.ok(s.has('ahead')&&s.has('off1')&&s.has('off2'),'look-ahead + off screen first');assert.equal([...s].filter(i=>c.find(x=>x.it===i).vis).length,1+0,'one on-screen join per rebuild (the look-ahead one)');
+ const s2=new Set(['on1','on2','off1']);K.budgetStep(s2,c,-B.hyst);assert.equal(s2.size,3,'inside the band: nothing leaves');K.budgetStep(s2,c,-B.hyst-1);assert.ok(!s2.has('on2')&&s2.has('off1'),'over the band: the smallest ON-screen one leaves (an off-screen one frees no draw)');
+ // a slow 360 deg turn: the view sweeps 40 batches; joins happen off screen (enter cone wider than the view): on-screen joins per rebuild <= 1
+ let onJoins=0,rebuilds=0;const s3=new Set();for(let k=0;k<160;k++){const view=k*.0393;const cc=Array.from({length:40},(_,i)=>{const a=Math.abs(Math.atan2(Math.sin(i*.157-view),Math.cos(i*.157-view)));return {it:i,score:1,enter:a<.6+B.enterPad,keep:a<.6+B.keepPad,vis:a<.6};});
+  const before=new Set(s3);K.budgetStep(s3,cc,60-[...s3].filter(i=>cc[i].vis).length);rebuilds++;for(const i of s3)if(!before.has(i)&&cc[i].vis)onJoins++;}
+ assert.ok(onJoins/rebuilds<.1,'on-screen joins per rebuild '+onJoins+'/'+rebuilds);});
 ok('23c CAM-P0k (owner 208) the pitch + apron are open to the chosen view: zoneHold with the pitch zone: no claim on the pitch, the stadium camera in the rows / tunnels, one hand-over each way with hysteresis',()=>{
  const I=load(path.join(base,'lib/town/camViews/index.ts')),S=I.S2,Z=I.PITCH_ZONE;assert.ok(I.onPitch(S.x,S.z,0)&&I.onPitch(S.x+35,S.z+53,0)&&!I.onPitch(S.x+37.6,S.z,0)&&!I.onPitch(S.x,S.z+55.1,0));/* the claim edge (+m) stays inside the first rows (40 / 57.5) */assert.ok(Z.hx+Z.m<40&&Z.hz+Z.m<57.5);
  const st={on:false,t:9};let n=0,prev=false;const H=I.ST_HYST;
