@@ -134,6 +134,8 @@ export const s2PointerFetch=(u:string)=>u==='/island/current-s2.json'?s2Pointer(
  *  The title prefetch already found no switch-on bake (S2_OFF_KEY) = ignored; else the bake gate decides; on = the numbers are handed
  *  over (`m` = this module). The bowl's chunk is fetched by world.ts when the game's modules evaluate (from INSIDE the game's chunk graph:
  *  fetched from here, webpack split the island modules it shares into extra first-load files, +1 KB gzip: MERGE2-DEC11.md). One beacon line. */
+/** CAM-P0g (owner Dec 16, 200 / 201 / 204 / 206 all on /play?from=resume): s2Enter's answer for this tab ('1' on / '0' off), for the return page. */
+export const S2_RETURN_KEY='fi2-s2-on';
 export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>boolean):Promise<void>{
  const G=globalThis as {__fiStadium2Off?:boolean;__fiStadium2Land?:unknown};
  let line='s2:off no bake';
@@ -145,6 +147,7 @@ export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>bo
    try{phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;}catch{phone=false;}
    if(!pb&&phone){g.on=false;line='s2:off device phone';G.__fiStadium2Off=true;}}
   if(g.on)G.__fiStadium2Land=m;if(g.on)import('./stadium2/mapArt').then(a=>{S2RT.map=a;},()=>{/* no map art: the map draws no new bowl */});}
+ /* CAM-P0g: the room / resume return page (/island-return: components/root/s2Return.ts) reads this page's decision synchronously */try{sessionStorage.setItem(S2_RETURN_KEY,G.__fiStadium2Land?'1':'0');}catch{/* private mode: the return takes the default world */}
  try{beacon(line.slice(0,32));}catch{/* a note only */}
 }
 /** stadium-fix13 (first-load JS, were inline ternaries in westParkLayout.ts). stadium-plaza (owner Dec 11: "shift up the plaza so it lines
