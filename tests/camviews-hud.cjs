@@ -12,9 +12,9 @@ function load(file){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.sta
  vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,URLSearchParams,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
-const BTN=44,GAP=8;
+const BTN=44;let GAP=8;/* CAM-P0l (owner 213 / 214): the pair gap with the switch: 20 px desktop rows, 13 px phones (index.ts CSS) */const gapOf=(w,coarse,cam)=>!cam?8:w>600&&!coarse?20:w<=380?10:13;
 /** The row: edge by width (IslandSettings.module.css: 24 px fine-pointer > 600, 18 px phones, right 10 px <= 350). */
-function row(w,coarse,cam,friends=true){const el=w>600&&!coarse?24:18,er=w<=350?10:el,y=20,r=[];
+function row(w,coarse,cam,friends=true){GAP=gapOf(w,coarse,cam);const el=w>600&&!coarse?24:18,er=w<=350?10:el,y=20,r=[];
  r.push({id:'paths',x:el,y,w:BTN});
  if(cam){if(w<=340){r.push({id:'cam',x:el,y:y+BTN+8,w:BTN});}else r.push({id:'cam',x:el+BTN+GAP,y,w:BTN});
   r.push({id:'settings',x:w-er-BTN,y,w:BTN});if(friends)r.push({id:'friends',x:w<=340?w-er-BTN:w-er-2*BTN-GAP,y:w<=340?y+BTN+8:y,w:BTN});}
@@ -25,9 +25,9 @@ function row(w,coarse,cam,friends=true){const el=w>600&&!coarse?24:18,er=w<=350?
 const hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+44&&b.y<a.y+44;
 for(const [w,coarse,label] of [[320,true,'320 phone'],[375,true,'375 x 667'],[390,true,'390 x 844'],[844,true,'844 x 390 landscape'],[1440,false,'1440 desktop']]){
  ok(`model ${label}: no overlap, >= 44 px, Friends left of Settings, camera in Friends' old rect`,()=>{
-  const now=row(w,coarse,false),neu=row(w,coarse,true),g=id=>neu.find(b=>b.id===id),old=now.find(b=>b.id==='friends');
+  const now=row(w,coarse,false),neu=row(w,coarse,true),g=id=>neu.find(b=>b.id===id),old=now.find(b=>b.id==='friends');GAP=gapOf(w,coarse,true);
   const bs=neu.filter(b=>b.id!=='bar');for(let i=0;i<bs.length;i++){assert.ok(bs[i].w>=44);for(let j=i+1;j<bs.length;j++)assert.ok(!hit(bs[i],bs[j]),bs[i].id+' x '+bs[j].id);}
-  assert.equal(g('cam').x,old.x);assert.equal(g('cam').y,old.y);
+  assert.equal(g('cam').x,w<=340?old.x:g('paths').x+BTN+GAP);assert.equal(g('cam').y,old.y);/* CAM-P0l: the camera one pair gap right of Paths (the wider gap moves it off Friends' old x) */
   assert.ok(g('friends').x+BTN+GAP===g('settings').x||w<=340&&g('friends').x===g('settings').x,'Friends beside Settings');
   const bar=g('bar');assert.ok(bar.w>=(w<=340?120:120),'bar room '+bar.w);for(const b of bs)if(b.y===20)assert.ok(!hit(bar,b),'bar x '+b.id);
   if(w===375||w===390)console.log(`     ${label}: bar room ${bar.w} px (was ${now.find(b=>b.id==='bar').w})`);});}
@@ -39,6 +39,7 @@ ok('markup: IslandSettings is untouched (first-load: nothing); the lazy chunk bu
  const t=read('components/Town.tsx');assert.ok(t.includes("void import('@/lib/town/rowSlide').then(m=>m.installRowSlide(CX))")&&!t.includes('camViews/index'));
  const rs=read('lib/town/rowSlide.ts');assert.ok(rs.includes('if(cx&&camViewsOn())camViewsBoot(cx);'));
  const I=load(path.join(base,'lib/town/camViews/index.ts')),L=load(path.join(base,'lib/lagSwitches.ts'));for(const q of ['','?lag_camviews=1','?lag_camviews=1&lag=0','?lag_camviews=0','?x=1&lag_camviews=1'])assert.equal(I.camViewsOn(q),L.lagOn('camviews',q),q);});
+ok('css: pair gap (CAM-P0l): 13 px phones / 20 px desktop rows, set once on the app (both pairs + the bar + the train pill read it)',()=>{const c=read('lib/town/camViews/index.ts');assert.ok(c.includes('.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:13px}')&&c.includes('(pointer:fine){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:20px}}')&&c.includes('@media(max-width:380px){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:10px}}'));});
 ok('css: (lazy chunk only; the first-load CSS files are base) Friends takes the auto margin, Settings none; camera hidden fishing / train; train pill room; <= 340 drops; bar rules',()=>{const c=read('lib/town/camViews/index.ts'),j=c,gl=c;
  for(const r of ['nav[data-hud-triggers][data-camviews] [data-party-open]{margin-left:auto}','nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin-left:0}','.town-app:is([data-fishing],[data-train-riding]) nav[data-hud-triggers] [data-cam-view]{display:none}','margin-right:calc(var(--train-exit-w,116px) + var(--island-hud-pair-gap,8px))'])assert.ok(c.includes(r),r);
  assert.ok(j.includes('nav[data-hud-triggers][data-camviews]>[data-party-open]')&&j.includes('var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2'));

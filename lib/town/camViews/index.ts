@@ -35,7 +35,13 @@ export const CAM_BOXES:readonly (Box&{s2?:boolean})[]=[{x:14.61,z:-198.54,w:11.7
 /** lib/town/water/waterDepth.ts WATER_LEVEL; lib/graphics/pxClass.ts XS_CLASS_SIZES (@3x). */
 export const WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
 const xsClass=()=>{try{if(!/iPhone|iPod/.test(navigator.userAgent)||Math.round(devicePixelRatio)!==3)return false;const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);return XS_SIZES.some(([x,y])=>x===a&&y===b);}catch{return false;}};
-const CSS=`.fi-cv-chip{position:fixed;z-index:38;margin:0;box-sizing:border-box;height:30px;padding:0 13px;border:2px solid #fff2cd;border-radius:999px;background:#244d40;color:#fff2cd;font:800 13px/26px var(--font-body,Arial),sans-serif;white-space:nowrap;pointer-events:none;animation:fiCvChip 1.25s ease-out forwards}
+const CSS=`/* CAM-P0l (owner 213 / 214: \"these two btns need more spacing\": the halos of Paths + camera and Friends + Settings touched): the pair gap
+   ~0.3 x the 44 px button: 20 px on a desktop row, 13 px on phones, 10 px at <= 380 (the coins bar keeps >= 120 px at 375); the same variable drives both
+   pairs, the bar's ends and the train's Get off spacing (one number: they match to the pixel). <= 340 the pairs are stacked (unchanged). */
+.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:13px}
+@media(min-width:600.02px) and (pointer:fine){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:20px}}
+@media(max-width:380px){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:10px}}
+.fi-cv-chip{position:fixed;z-index:38;margin:0;box-sizing:border-box;height:30px;padding:0 13px;border:2px solid #fff2cd;border-radius:999px;background:#244d40;color:#fff2cd;font:800 13px/26px var(--font-body,Arial),sans-serif;white-space:nowrap;pointer-events:none;animation:fiCvChip 1.25s ease-out forwards}
 /* CAM-P0d: Eye level's ball marker (the ball rides at the walker's feet, under the view): bottom centre, above the thumb stick's top */
 .fi-cv-ball{position:fixed;z-index:30;left:50%;bottom:var(--fi-cv-ball-b,24px);width:46px;height:46px;margin-left:-23px;box-sizing:border-box;border:3px solid #fff2cd;border-radius:50%;background:#244d40;pointer-events:none;transition:opacity .25s}
 .fi-cv-ball svg{position:absolute;inset:3px}
