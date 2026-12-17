@@ -41,7 +41,7 @@ export const XS_CAP=160;
  *  much (m, scaled by portraitK) so the walker sits near y -0.2. Sky ball / shot (§D): the view backs off and looks up by LIFT x 0..1. */
 export const PORTRAIT_DROP={behind:1.2,side:.9},LIFT={back:4,up:4.5,look:4};
 /** Closer than this (m) from the walker's head, the walker is hidden for the frame (the arm pulled right in: never inside the body). */
-export const NEAR_HIDE=1.2;
+export const NEAR_HIDE=.7;/* CAM-P0i: was 1.2 m: the over-the-shoulder pose (~1.25 m) and a stall's tight arm (0.8 m) hid the walker; the near plane now stays off the body (nearW) */
 /** Controls (owner Dec 16: "the controls need to be better"; "when moving up key and moving forward, it turns to the side"): the stick's
  *  meaning is taken from the camera on screen at the PRESS and locked until every movement key / the thumb is let go: never because the
  *  walker or the camera turned. W held = a straight line away from the camera; a reverse mid-press walks straight back, no flip. */
@@ -74,6 +74,8 @@ export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
 export const LEGAL={ground:.3,minFoot:2.2,minRide:3.2,lifts:[.2,.4,.6,.8,1],under:.3,shoulder:{back:1.1,side:.5,up:.3},thin:.8,upRate:9,downRate:2.5,downHold:.5,wallOff:.25,jump:4,slide:1.5};
 /** CAM-P0i: the near plane (Town's is 1 m: the lens 0.4 m off a wall saw 0.6 m INTO it: the yellow Coaches Centre screen, the white
  *  Summit hillside). The low views draw with the largest of these whose near-plane rectangle (and every smaller one) is clear. */
+/** CAM-P0i: Eye level's look point stays this far over the ground ahead (a steep slope up) */
+export const EYE_SLOPE=1.2;
 export const NEARS=[.08,.12,.18,.25,.35,.5,.7,1];
 /** CAM-P0c Close / a turned Original (high views): a building between the lens and the walker for > hold s RAISES the camera round the
  *  walker toward overhead (never a pull-in: from 22 m up a pull-in dived through tree crowns, owner picture Close 270 deg), in steps of
@@ -351,7 +353,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     if(target==='eye'){shoulder=false;liftK=0;arm=armPrev=1;
      /* Eye level: the lens is the head; kept wallOff off any box face (along the face's normal) and over the ground: never inside */
      pushOff(ctx,ax,az,fy);
-     if(ctx.ground){const g=ctx.ground(D.x,D.z)+LEGAL.ground;if(D.y<g){D.ly+=g-D.y;D.y=g;}}}
+     if(ctx.ground){const g=ctx.ground(D.x,D.z)+LEGAL.ground;if(D.y<g){D.ly+=g-D.y;D.y=g;}
+      /* facing up a steep slope (Summit's hillside, audit 4) the look point 10 m ahead was under the hill: a screen of grass; it stays
+         EYE_SLOPE m over the ground there (eased over the slope's start: the samples at 5 and 10 m) */
+      const ga=Math.max(ctx.ground(D.lx,D.lz),ctx.ground((D.x+D.lx)/2,(D.z+D.lz)/2)+(D.ly-D.y)*.5)+EYE_SLOPE;if(D.ly<ga)D.ly=ga;}}
     else{
      const len=Math.hypot(D.x-ax,D.y-ay,D.z-az);armLen=len;const minL=Math.min(len*.98,f.ride?LEGAL.minRide:LEGAL.minFoot);
      // the lift wanted now: the first of straight, lifted (round the head), under (a crown) whose arm is at least minL
@@ -374,6 +379,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      if(ctx.vehicle)for(let i=0;i<6&&ctx.vehicle(D.x,D.y,D.z);i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}
      pushOff(ctx,ax,az,fy);/* a grazing arm (the walker 0.33 m off a wall, the arm along it) left the lens 5 cm off the face */}
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
+    if(target!=='eye'){const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}/* a short arm (the over-the-shoulder pose): the near plane never cuts the walker */
    }
    else{arm=armPrev=1;liftK=0;shoulder=false;snapArm=true;}
    /* CAM-P0c: Close / a turned Original: a building between the lens and the walker for RAISE.hold s raises the camera (steps), back down
