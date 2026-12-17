@@ -293,6 +293,9 @@ ok('21i CAM-P0i a foreign camera (the bowl\'s inside view) that saved the view\'
  a.cam.fov=saved[0];a.cam.far=saved[1];a.cam.near=saved[2];a.cam.updateProjectionMatrix();for(let i=0;i<40;i++)a.frame(1/30,p);
  console.log('     after: owners ['+a.d.owners()+'], writing '+a.d.writing+', lens '+[a.cam.fov,a.cam.near].join(' / ')+' (the view\'s was '+eyeLens[0]+' / '+eyeLens[2]+')');assert.equal(a.d.owners().length,0);assert.equal(a.d.writing,true);});
 // ---- CAM-P0j (Fable audit CAM-AUDIT-2 majors) ----
+ok('22k CAM-P0j M5: a tree crown between the lens and the walker does not pull the arm (seen through); a lens that would sit IN a crown is pulled out of it',()=>{
+ const crown={x:0,z:-3,w:3,d:3,floor:2.1,top:6},P={x:0,y:3,z:-6.5},ctx={crowns:C.boxGrid([crown])};assert.equal(C.armFree(0,0,0,P,ctx),1);
+ const In={x:0,y:3,z:-3.5};assert.ok(C.armFree(0,0,0,In,ctx)<.7);});
 const elev=(cam,p)=>Math.atan2(cam.position.y-((p.y||0)+C.ARM.pivot),Math.hypot(cam.position.x-p.x,cam.position.z-p.z))*180/Math.PI;
 const onScreen=(cam,p)=>{cam.updateMatrixWorld();const v=new T.Vector3(p.x,(p.y||0)+1,p.z).project(cam);return Math.abs(v.x)<1&&Math.abs(v.y)<.97&&v.z<1;};
 ok('22a CAM-P0j M1: the bowl guard draws the inner shell whenever the walker or the camera is inside; the content gate never runs while a claim holds (frame = switch off); the bowl\'s own meshes are never content',()=>{
@@ -355,4 +358,10 @@ ok('22j CAM-P0j item 10: walking out of a foreign camera (the bowl\'s), no frame
  const a=rig(undefined);a.d.setView('behind',true);const p={x:0,y:0,z:0,face:0};for(let i=0;i<40;i++)a.frame(1/30,p);
  const bowl=cam=>{cam.position.set(p.x+2,1.5,p.z+8);cam.lookAt(p.x,1,p.z);};for(let i=0;i<40;i++)a.frame(1/30,p,{override:bowl});assert.ok(a.d.owners().includes('override'),'owners '+a.d.owners()+' pos '+a.cam.position.toArray());
  let high=0;for(let i=0;i<40;i++){a.frame(1/30,p);if(a.cam.position.y>12)high++;}console.log('     frames at Town\'s high pose after the bowl\'s camera let go: '+high);assert.equal(high,0);assert.equal(a.d.writing,true);});
+ok('22l CAM-P0j M7 + audit 1 regression: beside a facade (0.33 / 1.5 m), on a station platform under its canopy beside the house, at a farm stall (counter + 2.9 m canopy): Behind turning, the walker on screen in every frame',()=>{
+ const cases={'facade 0.33 m':{walls:C.boxGrid([{x:0,z:-6.33,w:22,d:12,floor:0,top:7.73,name:'coaches'}]),ground:()=>0},'facade 1.5 m':{walls:C.boxGrid([{x:0,z:-7.5,w:22,d:12,floor:0,top:7.73,name:'coaches'}]),ground:()=>0},
+  'station':{walls:C.boxGrid([{x:-4,z:-5.6,w:13.5,d:12.7,floor:.45,top:6.4,name:'station'}]),roofs:C.boxGrid([{x:0,z:2,w:14,d:6,floor:3.4,top:4}]),ground:()=>0},
+  'farm stall':{obs:C.boxGrid([{x:0,z:-1.5,w:4.2,d:1.6}]),roofs:C.boxGrid([{x:0,z:-1,w:5.6,d:3.4,floor:2.92,top:3.57}]),ground:()=>0}};
+ for(const [n,ctx] of Object.entries(cases)){const a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:Math.PI};let lost=0,frames=0,minArm=99;for(let i=0;i<30;i++)a.frame(1/30,p);
+  spin(a,'behind',p,8,{check:cam=>{frames++;if(!onScreen(cam,p))lost++;minArm=Math.min(minArm,a.d.near);}});console.log('     '+n+': walker off screen '+lost+' of '+frames+' frames, shortest arm '+minArm.toFixed(2)+' m');assert.equal(lost,0,n);assert.ok(minArm>=C.NEAR_HIDE,n+' drawn');}});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

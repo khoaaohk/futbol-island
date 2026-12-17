@@ -74,9 +74,10 @@ export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
 export const LEGAL={ground:.3,minFoot:2.2,minRide:3.2,lifts:[.2,.4,.6,.8,1],under:.3,shoulder:{back:1.1,side:.5,up:.3},thin:.8,upRate:9,downRate:2.5,downHold:.5,wallOff:.25,jump:4,slide:1.5,
  /** CAM-P0j (audit 2, M5 / M7: Behind dropped to a straight-down, player-less view by traffic-light poles, lamp posts, shop fronts, on sand):
   *  a box no wider than `pole` m both ways (posts, poles, sign legs, trunks, bollards) never changes the low views' camera (it may pass
-  *  through the view); the lift round the head stops at `liftE` rad over the level (55 deg) and `liftUp` m over the unlifted lens, and
-  *  the look point drops toward the walker's chest by `liftLook` x the lift (the walker stays in the frame, not at its bottom edge) */
- pole:1,liftE:55*Math.PI/180,liftUp:6,liftLook:.6,
+  *  through the view); the lift round the head stops at `liftE` rad over the level (55 deg) and `liftUp` m over the unlifted lens */
+ pole:1,liftE:55*Math.PI/180,liftUp:6,/** a real building face within `flush` m of the head: the lift may go to `flushE` (the Coaches Centre, the station houses) */flush:2.5,flushE:75*Math.PI/180,
+ /** a short arm (under `shortArm` m: the shoulder pose, a lift that met a wall) looks down at the walker's chest by up to `shortLook` (the walker
+  *  was at / under the bottom edge: Coaches Centre, the stations, audit 2 M7) */shortArm:4.5,shortLook:.75,
  /** CAM-P0j (M3 / M4): Eye level's lens is the walker's head (feet + EYE.up), never lifted by a roof / deck; its pitch follows the slope under
   *  the feet (ground at the feet vs `slopeAt` m ahead on the walker's own level; an uneven rise or one over `slopeStep` m = a step / kerb / roof,
   *  not a slope), at most `slopeMax` rad (12 deg), eased at `slopeRate` /s */
@@ -160,7 +161,7 @@ export function segEntry(ax:number,ay:number,az:number,bx:number,by:number,bz:nu
 /** CAM-P0i: an obstacle's assumed top over the walker's ground (obstacles carry no height): thin ones (fences, posts, poles, benches,
  *  trunks) none (they never pull the arm), up to 2 m across 1.4 m (bins, planters, kiosks), bigger 2.4 m (huts, sheds; the station
  *  houses and buildings have their own boxes). */
-export const obsTop=(o:Box,fy:number)=>Math.min(o.w,o.d)<LEGAL.thin?-Infinity:Math.max(o.w,o.d)<2?fy+1.4:fy+2.4;
+export const obsTop=(o:Box,fy:number)=>Math.min(o.w,o.d)<LEGAL.thin?-Infinity:Math.min(o.w,o.d)<2?fy+1.1:fy+2.4;/* CAM-P0j (M7, the Cay farm stall: its 4.2 x 1.6 m counter was a 2.4 m wall under a 2.9 m canopy: the walker hidden 4 of 8): narrower than 2 m one way = a counter / bench / planter / low wall (1.1 m; was 1.4 m and only under 2 m both ways) */
 /** CAM-P0i (free walk, the store door): an unnamed wall no thicker than 15 cm and at most 4.5 m tall is a fence / rail / mesh (the
  *  ball court's wire fence pulled the arm to 4 cm: the walker hidden behind a fence you can see through): it never pulls the arm (the
  *  lens is still kept off it: pushOff, nearFor). */
@@ -172,7 +173,9 @@ export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:num
  const ax=px,ay=py+ARM.pivot,az=pz,dx=c.x-ax,dy=c.y-ay,dz=c.z-az,len=Math.hypot(dx,dy,dz);if(len<1e-6)return 1;
  const mx=(ax+c.x)/2,mz=(az+c.z)/2,r=Math.hypot(dx,dz)/2+2;let t=1;
  const fy=ctx.floor?Math.min(py,ctx.floor()):py;
- const scan=(g:Grid|undefined,defTop:number,src:string)=>{if(!g)return;for(const o of g.query(mx,mz,r)){if(seeThrough(o)||pole(o))continue;const fl=o.floor??-50,tp=o.top??(src==='obs'?obsTop(o,fy):defTop);if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t){t=e;if(hit){hit.src=src;hit.box=o;}}}};
+ const scan=(g:Grid|undefined,defTop:number,src:string)=>{if(!g)return;for(const o of g.query(mx,mz,r)){if(seeThrough(o)||pole(o))continue;const fl=o.floor??-50,tp=o.top??(src==='obs'?obsTop(o,fy):defTop);if(tp<Math.min(ay,c.y)-ARM.margin)continue;/* CAM-P0j (audit 2, M5: the street / plaza / square crowns pulled the arm to 0.34 or lifted it to 55 deg): a crown only matters where the LENS would sit in it (its leaves between the lens and the walker are seen through, as from a person's eyes) */
+   if(src==='crown'&&!(Math.abs(c.x-o.x)<o.w/2+ARM.margin&&Math.abs(c.z-o.z)<o.d/2+ARM.margin&&c.y>fl-ARM.margin&&c.y<tp+ARM.margin))continue;
+   const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t){t=e;if(hit){hit.src=src;hit.box=o;}}}};
  scan(ctx.walls,fy+12,'walls');scan(ctx.roofs,fy+12,'roofs');scan(ctx.crowns,fy+7,'crown');scan(ctx.obs,fy+2.4,'obs');
  // the ground under the arm (Summit / the west hills / a pitch): 6 samples
  /* CAM-P0f: a pivot already under it (swimming, wading) skips it: the swimmer's arm was 0 m (the lens at the walker, Behind + Eye) */
@@ -286,7 +289,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   if(!orbitHeld&&orbit!==0&&orbitReset){orbit=angWrap(orbit);orbit*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(orbit)<1e-3){orbit=0;orbitReset=false;}}
  }
  /** CAM-P0i: the wanted pose D lifted round the head (r > 0, raisePose) or dropped toward under a crown (r < 0: the lens at the head + LEGAL.under), into E */
- function poseAt(r:number,ay:number,ctx?:ArmCtx,fy=0){if(r>0){raisePose(D,env.px,env.py,env.pz,r,E,capE,capUp);const q=LEGAL.liftLook*Math.min(1,r);E.lx+=(env.px-E.lx)*q;E.ly+=(env.py+1.2-E.ly)*q;E.lz+=(env.pz-E.lz)*q;}else{E.x=D.x;E.y=D.y;E.z=D.z;E.lx=D.lx;E.ly=D.ly;E.lz=D.lz;E.fov=D.fov;E.far=D.far;if(r<0)E.y=D.y+(ay+LEGAL.under-D.y)*-r;}
+ function poseAt(r:number,ay:number,ctx?:ArmCtx,fy=0){if(r>0){raisePose(D,env.px,env.py,env.pz,r,E,capE,capUp);}else{E.x=D.x;E.y=D.y;E.z=D.z;E.lx=D.lx;E.ly=D.ly;E.lz=D.lz;E.fov=D.fov;E.far=D.far;if(r<0)E.y=D.y+(ay+LEGAL.under-D.y)*-r;}
   /* a wall the arm runs along (the walker against it, the view turned along it): the lens slides out of it sideways (up to LEGAL.slide m in) instead of pulling in */
   if(ctx)pushOff(ctx,env.px,env.pz,fy,E,ARM.margin,LEGAL.slide,false);}
  /** CAM-P0i: the lens D kept LEGAL.wallOff off every box face near it (pushed out along the face's normal; the look point moves with it).
@@ -403,8 +406,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      const order=roofOver?[0,-1,...LEGAL.lifts]:[0,...LEGAL.lifts,-1];
      /* the 55 deg / +6 m cap holds everywhere but against a tall wall or roof edge within 1 m of the head (a facade right behind the walker:
         the Coaches Centre, 21a): there the lift may go on round the head (RAISE.max), as only a real building does */
-     const flush=[ctx.walls,ctx.roofs].some(g=>!!g&&g.query(ax,az,1).some(o=>!pole(o)&&!seeThrough(o)&&(o.top??fy+12)>ay+1&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<1));
-     const capT=flush?Math.PI/2:LEGAL.liftE;liftCap=jumped||f.reduced?capT:liftCap+(capT-liftCap)*(1-Math.exp(-LEGAL.upRate*f.dt));capE=capT;capUp=flush?Infinity:LEGAL.liftUp;
+     const flush=[ctx.walls,ctx.roofs].some(g=>!!g&&g.query(ax,az,LEGAL.flush).some(o=>!pole(o)&&!seeThrough(o)&&(o.top??fy+12)>ay+1&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<LEGAL.flush));
+     const capT=flush?LEGAL.flushE:LEGAL.liftE;liftCap=jumped||f.reduced?capT:liftCap+(capT-liftCap)*(1-Math.exp(-LEGAL.upRate*f.dt));capE=capT;capUp=flush?Infinity:LEGAL.liftUp;
      let want=NaN;for(const r of order){poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,ctx)*len>=minL){want=r;break;}}
      shoulder=want!==want;if(shoulder)want=0;
      const more=Math.abs(want)>Math.abs(liftK)+1e-4||want*liftK<0;
@@ -420,6 +423,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       for(const sd of [1,-1]){S2.x=ax-sx*S.back+sz*S.side*sd;S2.y=ay+S.up;S2.z=az-sz*S.back-sx*S.side*sd;const fr=armFree(env.px,env.py,env.pz,S2,ctx);if(fr>bf){bf=fr;bs=sd;}}
       const sl=Math.hypot(S.back,S.side,S.up);if(bf*sl>k*len){S2.x=ax-sx*S.back+sz*S.side*bs;S2.y=ay+S.up;S2.z=az-sz*S.back-sx*S.side*bs;D.x=ax+(S2.x-ax)*bf;D.y=ay+(S2.y-ay)*bf;D.z=az+(S2.z-az)*bf;}}
      if(ctx.ground){const g=ctx.ground(D.x,D.z)+ARM.ground;if(D.y<g)D.y=g;}
+     /* CAM-P0j: a short or steep arm looks at the walker (its look point eased toward the chest): never the walker at / under the bottom edge */
+     {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az)),q=Math.min(1,Math.max(Math.max(0,(LEGAL.shortArm-dh)/(LEGAL.shortArm-1.2)),(el-.35)/.7))*LEGAL.shortLook;
+      if(q>0){D.lx+=(env.px-D.lx)*q;D.ly+=(env.py+1-D.ly)*q;D.lz+=(env.pz-D.lz)*q;}}
      /* a train car: pulled in until outside it */
      if(ctx.vehicle)for(let i=0;i<6&&ctx.vehicle(D.x,D.y,D.z);i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}
      pushOff(ctx,ax,az,fy);/* a grazing arm (the walker 0.33 m off a wall, the arm along it) left the lens 5 cm off the face */}
