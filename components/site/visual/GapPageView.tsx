@@ -38,7 +38,9 @@ const NAV:Record<string,[en:string,es:string]>={pitch:['Tap a position','Toca un
  shapes:['By formation','Por sistema'],'with-ball':['With the ball','Con el balón'],flying:['Flying goalkeeper','Portero-jugador'],compare:['Side by side','Lado a lado'],formations:['By formation','Por sistema'],
  'which-suits':['Which suits you','Cuál te va'],where:['Where hands are OK','Dónde usar las manos'],'keeper-rules':['The rules','Las reglas'],protect:['Protecting the keeper','Proteger al portero'],'more-rules':['More rules','Más reglas'],
  referee:['Referee signals','Señales del árbitro'],assistants:['Flag signals','Señales con bandera'],'all-signals':['All signals','Todas las señales'],whistle:['The whistle','El silbato'],
- 'back-line':['Back three or four','Línea de tres o cuatro'],habits:['4 habits','4 hábitos'],'without-ball':['Without the ball','Sin el balón']};
+ 'back-line':['Back three or four','Línea de tres o cuatro'],habits:['4 habits','4 hábitos'],'without-ball':['Without the ball','Sin el balón'],
+ /* Dec 17 2026: the football tennis rules page (lib/site/askPages.ts) */
+ 'set-up':['The court','La cancha'],touches:['Touches and bounces','Toques y botes'],scoring:['Scoring','Los puntos'],'at-home':['Easier rules for kids','Reglas para niños']};
 const short=(t:string,id?:string,es=false)=>{const n=id?NAV[id]:undefined;if(n)return n[es?1:0];const s=t.replace(/:.*$/,'');if(s.length<=26)return s;const c=s.slice(0,26);return c.slice(0,c.lastIndexOf(' '));};
 function Block({b,lang}:{b:GapBlock;lang:Lang}){
  const intro='intro' in b&&b.intro?<p>{b.intro}</p>:null;
