@@ -410,7 +410,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      const order=roofOver?[0,-1,...LEGAL.lifts]:[0,...LEGAL.lifts,-1];
      /* the 55 deg / +6 m cap holds everywhere but against a tall wall or roof edge within 1 m of the head (a facade right behind the walker:
         the Coaches Centre, 21a): there the lift may go on round the head (RAISE.max), as only a real building does */
-     const flush=[ctx.walls,ctx.roofs].some(g=>!!g&&g.query(ax,az,LEGAL.flush).some(o=>!pole(o)&&!seeThrough(o)&&(o.top??fy+12)>ay+1&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<LEGAL.flush));
+     /* CAM-P0l (Coral Cay station, Behind 2 of 8: the arm ended at 0.01-0.04 m against the station house, an OBSTACLE box right behind): huts /
+        houses among the obstacles (>= 2 m across both ways: obsTop's 2.4 m class) count as a flush face too */
+     const flush=([[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const).some(([g,ob])=>!!g&&g.query(ax,az,LEGAL.flush).some(o=>!pole(o)&&!seeThrough(o)&&(ob?Math.min(o.w,o.d)>=2&&(o.floor??-50)<=ay+.5:(o.top??fy+12)>ay+1)&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<LEGAL.flush));
      const capT=LEGAL.liftE;liftCap=jumped||f.reduced?capT:liftCap+(capT-liftCap)*(1-Math.exp(-LEGAL.upRate*f.dt));capE=capT;capUp=LEGAL.liftUp;/* CAM-P0k: no 75 deg lift at a flush wall any more: the slide below */
      let want=NaN;for(const r of order){poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,ctx)*len>=minL){want=r;break;}}
      shoulder=want!==want;if(shoulder)want=0;
@@ -434,7 +436,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));let want=0;
       if(flush&&!f.ride&&(dh<SLIDE.short||el>SLIDE.steep)){/* the nearest flush face: its normal n (away from the wall) and its tangent t; the spot is along t, off the face by
         SLIDE.off: it does not move while the walker turns in place */
-       let nd=Infinity,nx=0,nz=0;for(const g of [ctx.walls,ctx.roofs])if(g)for(const o of g.query(ax,az,LEGAL.flush)){if(pole(o)||seeThrough(o)||(o.top??fy+12)<=ay+1||(o.floor??-50)>ay+.5)continue;
+       let nd=Infinity,nx=0,nz=0;for(const [g,ob] of [[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const)if(g)for(const o of g.query(ax,az,LEGAL.flush)){if(pole(o)||seeThrough(o)||(ob?Math.min(o.w,o.d)<2:(o.top??fy+12)<=ay+1)||(o.floor??-50)>ay+.5)continue;
         const qx=Math.max(o.x-o.w/2,Math.min(ax,o.x+o.w/2)),qz=Math.max(o.z-o.d/2,Math.min(az,o.z+o.d/2)),dd=Math.hypot(ax-qx,az-qz);if(dd<nd&&dd>1e-4){nd=dd;nx=(ax-qx)/dd;nz=(az-qz)/dd;}}
        let best=-1,bp:number[]|null=null,bsd=0;
        if(nd<Infinity)for(const sd of slideSd?[slideSd,-slideSd]:[1,-1]){const tx=-nz*sd,tz=nx*sd;let room=0;for(let q=.5;q<=SLIDE.probe;q+=.5){if(!legalAt(ax+tx*q+nx*(SLIDE.off-nd),ay,az+tz*q+nz*(SLIDE.off-nd),ctx,.1,fy))break;room=q;}
