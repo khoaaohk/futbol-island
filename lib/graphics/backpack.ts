@@ -146,7 +146,7 @@ export type BackpackKit={shorts:string;shirt:string;shirt2?:string};
 export function createBackpack(){
   const root=new T.Group();root.name=BACKPACK_SOCKETS.root;
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.04});
-  const flameMaterial=new T.MeshBasicMaterial({color:'#ffc35a',toneMapped:false});
+  const flameMaterial=new T.MeshBasicMaterial({color:'#6fb8ff',toneMapped:false});
   const mesh=new T.Mesh(new T.BufferGeometry(),material);mesh.name='backpack-mesh';mesh.castShadow=true;mesh.receiveShadow=true;mesh.morphTargetInfluences=[0];mesh.userData.rigGear=true;root.add(mesh);
   let roles=new Uint8Array(0);
   const sockets:Record<'sideLeft'|'sideRight'|'nozzleLeft'|'nozzleRight',T.Object3D>={sideLeft:new T.Object3D(),sideRight:new T.Object3D(),nozzleLeft:new T.Object3D(),nozzleRight:new T.Object3D()};
