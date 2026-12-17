@@ -57,6 +57,22 @@ export function oceanRing(iw:number,ih:number,ow:number,oh:number,tile:number){
  const P=[[-ow,oh],[ow,oh],[ow,-oh],[-ow,-oh],[-iw,ih],[iw,ih],[iw,-ih],[-iw,-ih]],pos:number[]=[],uv:number[]=[],nr:number[]=[];
  for(const [x,y] of P){pos.push(x,y,0);uv.push((x+iw)/tile,(y+ih)/tile);nr.push(0,0,1);}
  return {pos,uv,nr,idx:[0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]};}
+/** CAM-P0k (owner Dec 17, 209 / 210: flying off the coast and looking back, the island between the waterfront and the stadium was a bare
+ *  plain: the content distance cut every building and tree batch past 150 m): past the content distance the baked building / tree batches
+ *  in view are drawn by a DRAW BUDGET instead of a flat cut: biggest on screen (radius / distance) first, while the view's measured draws
+ *  stay under `budget` (Original's typical draws x 1.25 phone / x 1.5 desktop, camp0j/cost-table.txt: 85 / 147 -> 106 / 220); in a dense
+ *  street the near content already fills it (nothing added: the same cost as before), over open water it goes to the far island. At most
+ *  `step` batches join / leave per list rebuild; one joins only with `hyst` draws of room and stays while within the wider `keepPad`
+ *  cone (no flicker while turning). Small things (props, characters, dressing) stay distance-hidden. */
+export const BUDGET={phone:106,desktop:220,hyst:6,step:4,enterPad:.08,keepPad:.4} as const;
+export type Cand<T>={it:T;score:number;enter:boolean;keep:boolean};
+/** Pure (tests/camviews-core.cjs 23b): the far set after one rebuild. `room` = budget - the last measured draws (the set's own draws in). */
+export function budgetStep<T>(set:Set<T>,cands:readonly Cand<T>[],room:number,b:{hyst:number;step:number}=BUDGET){
+ const by=new Map<T,Cand<T>>();for(const c of cands)by.set(c.it,c);
+ for(const it of [...set]){const c=by.get(it);if(!c||!c.keep)set.delete(it);}
+ if(room<0){const out=[...set].sort((a,b2)=>by.get(a)!.score-by.get(b2)!.score);for(let i=0;i<Math.min(out.length,Math.ceil(-room),b.step);i++)set.delete(out[i]);}
+ else if(room>b.hyst){const add=cands.filter(c=>c.enter&&!set.has(c.it)).sort((a,b2)=>b2.score-a.score);for(let i=0;i<Math.min(add.length,Math.floor(room-b.hyst),b.step);i++)set.add(add[i].it);}
+ return set;}
 export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content */|2/* ground overlay */|3/* far land (CAM-P0h) */|4/* the stadium's baked dress (CAM-P0h) */;
 /** Hidden for this render? `edge` = distance (m) from the camera to the nearest point of the thing's bounding sphere. `stadium` = its
  *  centre is over the bowl's footprint (+ pad): it follows the bowl (never hidden here). */
@@ -68,7 +84,7 @@ type Geo={boundingSphere:{center:V3;radius:number}|null;computeBoundingSphere?()
 export type Node={name:string;visible:boolean;isMesh?:boolean;isInstancedMesh?:boolean;isLight?:boolean;isCamera?:boolean;isSprite?:boolean;geometry?:Geo;material?:unknown;
  children:Node[];parent:Node|null;matrixWorld:{elements:ArrayLike<number>};userData:Record<string,unknown>};
 /** Never content: the land / sea / sky / player / FX roots and the stadium bowl's own meshes (big anyway). */
-const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-foundation|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-(?!boost-ramps)|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed)/;
+const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-foundation|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-(?!boost-ramps)|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed|match-)/;
 const keyOf=(m:unknown)=>{const k=m as {customProgramCacheKey?:()=>string;name?:string}|undefined;if(!k||Array.isArray(m))return '';try{return (k.name||'')+'|'+(k.customProgramCacheKey?k.customProgramCacheKey():'');}catch{return '';}};
 const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground-tint-(land|grass-edge)\b/;
 /** CAM-P0h (the draw lists at the west park, the street, the field, Coral Cay; camp0h/logs): drawn to the horizon before, not content:
@@ -88,7 +104,7 @@ function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
 /** `bowl()`: the new bowl is drawn (true) / not (false: not mounted yet, hidden); null = no new stadium in this world (nothing to follow). */
 export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean}){
  let sky:{value:number}|null=null,items:Item[]=[],kids=-1,walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];
- const S={on:false,cam:null as unknown,D:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0}};
+ const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0}};
  function makeRing(sc:Node){ocean=sc.children.find(c=>c.name==='surrounding-ocean'&&!!c.isMesh)??null;if(!ocean||ring)return;
   type G={constructor:new()=>G;attributes:Record<string,{constructor:new(a:Float32Array,n:number)=>unknown;itemSize:number}>;parameters?:{width?:number;height?:number};boundingBox?:{min:V3;max:V3}|null;computeBoundingBox?():void;setAttribute(n:string,a:unknown):unknown;setIndex(i:number[]):unknown;computeBoundingSphere():void};
   const g0=ocean.geometry as unknown as G;if(!g0.parameters?.width&&!g0.boundingBox)g0.computeBoundingBox?.();/* the pre-built path's sea is a plain BufferGeometry (no PlaneGeometry parameters): its box */
@@ -98,7 +114,7 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
  function walk(sc:Node){items=[];if(!ring)makeRing(sc);
   /* fixed: a static batch (its stadium test once); a baked content / ground chunk over the bowl's footprint is the stadium's dress (kind 4) */
   const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements,st=fixed&&kind!==3&&o.inStadium(s.x,s.z);items.push({o:n,kind:st?4:kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?false:null});};
-  for(const c of sc.children){if(c.isLight||c.isCamera)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
+  for(const c of sc.children){if(c.isLight||c.isCamera)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
    if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name))continue;
    if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);put(c,LAND.test(k)?3:GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
@@ -106,10 +122,14 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
    for(const u of c.children){if(u.isLight||KEEP.test(u.name))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
   S.stats.items=items.length;}
- function scan(cx:number,cy:number,cz:number){far.length=0;const bw=o.bowl?.()!==false;
-  for(const it of items){const e=it.o.matrixWorld.elements,x=e[12]+it.ox,y=e[13]+it.oy,z=e[14]+it.oz;const st=it.stadium??o.inStadium(x,z);
-   if(hides(it.kind,Math.hypot(x-cx,y-cy,z-cz)-it.r,S.D,S.ground,st,bw,S.land))far.push(it.o);}
-  S.stats.far=far.length;}
+ const extra=new Set<Item>(),cands:Cand<Item>[]=[];
+ function scan(cx:number,cy:number,cz:number){far.length=0;cands.length=0;const bw=o.bowl?.()!==false,bud=S.budget<Infinity;
+  for(const it of items){const e=it.o.matrixWorld.elements,x=e[12]+it.ox,y=e[13]+it.oy,z=e[14]+it.oz;const st=it.stadium??o.inStadium(x,z),dd=Math.hypot(x-cx,y-cy,z-cz);
+   if(hides(it.kind,dd-it.r,S.D,S.ground,st,bw,S.land)){far.push(it.o);
+    if(bud&&it.kind===1&&it.fixed&&!st&&dd-it.r<S.fogFar){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
+     if(a<S.half+BUDGET.keepPad)cands.push({it,score:it.r/Math.max(1,dd),enter:a<S.half+BUDGET.enterPad,keep:true});}}}
+  if(bud){budgetStep(extra,cands,S.budget-S.draws);if(extra.size){const keep=new Set<Node>();for(const it of extra)keep.add(it.o);let j=0;for(const n of far)if(!keep.has(n))far[j++]=n;far.length=j;}}else extra.clear();
+  S.extra=extra.size;S.stats.far=far.length;}
  return {S,
   /** Per frame (camViews post): `on` = a low view is drawn; `D` its content distance; `far0` the camera's far plane. */
   frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;

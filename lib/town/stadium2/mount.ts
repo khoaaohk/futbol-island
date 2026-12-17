@@ -443,21 +443,21 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
    if(bb.max.y>=horizon||(bb.max.x>foot.x-foot.halfX&&bb.min.x<foot.x+foot.halfX&&bb.max.z>foot.z-foot.halfZ&&bb.min.z<foot.z+foot.halfZ))return;out.push({m,b:{x0:bb.min.x,x1:bb.max.x,z0:bb.min.z,z1:bb.max.z,top:bb.max.y}});};
   for(const m of meshes)add(m);let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
   root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&!(m as unknown as T.InstancedMesh).isInstancedMesh&&F1_OCC_NAMES.includes(m.name))add(m);});return out;};
- const occOff=()=>{for(const m of occHid)m.visible=true;occHid.clear();occ=null;ox=1e9;s2F1.occ=0;};
+ const occOff=()=>{for(const m of occHid)m.visible=!scrHid.has(m);occHid.clear();occ=null;ox=1e9;s2F1.occ=0;};
  /* round3-R4: the corridor hide list (F1_CORRIDOR_NAMES): looked up once (made after the world), toggled on a view change only */
  const corHid=new Map<T.Mesh,boolean>();let corList:T.Mesh[]|null=null,corSig=-1,corT=0;
  const corMeshes=()=>{if(corList)return corList;const out:T.Mesh[]=[];let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;
   root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&F1_CORRIDOR_NAMES.includes(m.name))out.push(m);});return corList=out;};
  /* week-W2 O3: the inside trim (S2_INSIDE_*): looked up once (made after the world), toggled when the camera crosses the horizon */
  const inHid=new Map<T.Mesh,boolean>();let inList:T.Mesh[]|null=null;
- const inOff=()=>{if(!inHid.size)return;for(const [m,on] of inHid)m.visible=on;inHid.clear();ox=1e9;s2F1.trim=0;};
+ const inOff=()=>{if(!inHid.size)return;for(const [m,on] of inHid)m.visible=on&&!scrHid.has(m);inHid.clear();ox=1e9;s2F1.trim=0;};
  const inStep=()=>{if(S2_CAM.y>=horizon){inOff();return;}if(inHid.size)return;
   if(!inList){const out:T.Mesh[]=[];let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;root?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh&&s2InsideTrimmed(m.name,m.parent?.name))out.push(m);});inList=out;}
-  for(const m of inList){if(was.has(m)||corHid.has(m))continue;inHid.set(m,occHid.delete(m)||m.visible);m.visible=false;}s2F1.trim=inHid.size;};
- const corOff=()=>{if(!corHid.size)return;for(const [m,on] of corHid)m.visible=on;corHid.clear();ox=1e9;/* the wall rule re-reads what it owns */s2F1.cor=0;};
+  for(const m of inList){if(was.has(m)||corHid.has(m))continue;inHid.set(m,occHid.delete(m)||m.visible||scrHid.get(m)===true);m.visible=false;}s2F1.trim=inHid.size;};
+ const corOff=()=>{if(!corHid.size)return;for(const [m,on] of corHid)m.visible=on&&!scrHid.has(m);corHid.clear();ox=1e9;/* the wall rule re-reads what it owns */s2F1.cor=0;};
  const corStep=()=>{const v=s2ViewState(),want=!!v&&!v.off&&v.w>=1&&(v.kind===VIEW.RING||v.kind===VIEW.PASS&&v.dir===1),sig=want?v!.key*2+(v!.dir>0?1:0):-1,now=performance.now();
   if(sig!==corSig){corSig=sig;corT=now;corOff();return;}if(!want||corHid.size||now-corT<F1_CORRIDOR_HOLD)return;
-  const mid=v!.kind===VIEW.RING&&corridorOpen(v!.key);for(const m of corMeshes()){if(was.has(m)||inHid.has(m)||mid&&F1_CORRIDOR_MID_KEEP.includes(m.name))continue;const on=occHid.delete(m)||m.visible;corHid.set(m,on);m.visible=false;}
+  const mid=v!.kind===VIEW.RING&&corridorOpen(v!.key);for(const m of corMeshes()){if(was.has(m)||inHid.has(m)||mid&&F1_CORRIDOR_MID_KEEP.includes(m.name))continue;const on=occHid.delete(m)||m.visible||scrHid.get(m)===true;corHid.set(m,on);m.visible=false;}
   /* round3-merge (f + owner picture 2 (c)): a view open to the bowl reaches the bowl's far corner (interiorView bowlFarFrom); the ISLAND
      keeps the view's old limit (v.islandFar): every static island mesh wholly outside the bowl's footprint whose nearest point is past it
      is hidden with this list (restored exactly with it by corOff on any view change / leaving the bowl) */
@@ -466,7 +466,7 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
     if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);if(!Number.isFinite(bb.min.x))return;
     if(bb.max.x>foot.x-foot.halfX-2&&bb.min.x<foot.x+foot.halfX+2&&bb.max.z>foot.z-foot.halfZ-2&&bb.min.z<foot.z+foot.halfZ+2)return;/* touches the bowl: kept */
     const dx=Math.max(bb.min.x-c.x,0,c.x-bb.max.x),dz=Math.max(bb.min.z-c.z,0,c.z-bb.max.z);if(Math.hypot(dx,dz)<=lim)return;
-    corHid.set(m,occHid.delete(m)||m.visible);m.visible=false;});}
+    corHid.set(m,occHid.delete(m)||m.visible||scrHid.get(m)===true);m.visible=false;});}
   s2F1.cor=corHid.size;};
  /* round3-R4 (F-02): the north screen out of the way of a player on the north rooftop (re-checked when the camera or player moved 0.5 m) */
  const SC=S2Land.s2Screen(OP.baseY),NB:S2TallBox={x:OP.centre.x,z:OP.centre.z-SC.z,w:SC.w+2,d:1.2,y0:OP.baseY+OP.outer.top,y1:SC.y+SC.h/2+.6},rimY=OP.baseY+OP.outer.top-1.5;
@@ -477,14 +477,19 @@ export function f1Setup(meshes:readonly T.Mesh[],c:{x:number;z:number},restore:(
    for(const m of meshes){if(!m.geometry||m.name===S2_BACK_LOGOS)continue;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);if(bb.containsPoint(at)&&bb.max.x-bb.min.x<120)out.push(m);}scrList=out;}
   const out=scrList.slice();let root:T.Object3D|null=meshes[0]??null;while(root&&root.parent)root=root.parent;scrLogo=null;
   root?.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;if(S2_SCREEN_N_NAMES.includes(m.name))out.push(m);else if(m.name===S2_BACK_LOGOS)scrLogo=m.geometry;});return out;};
+ /* CAM-P0k (audit 2 M1, the phone's floating north screen): every hide list here saves the mesh's visibility to give it back. The screen
+    list hid its frame chunk (-6:-3) while the inside trim / corridor list then saved that transient 'hidden' as the mesh's own state:
+    screen off gave it back, the trim's later restore hid it again, for good. A list now saves the TRUE state (what the other holder will
+    give back) and gives back only what no other list still holds (pure ordering pinned by tests/camviews-core.cjs 23a). */
+ const held=(m:T.Mesh)=>was.has(m)||occHid.has(m)||corHid.has(m)||inHid.has(m);
  const scrStep=()=>{const c=S2_CAM;if(Math.abs(c.x-sx)+Math.abs(c.y-sy)+Math.abs(c.z-sz)+Math.abs(c.px-spx)+Math.abs(c.py-spy)+Math.abs(c.pz-spz)<.5)return;sx=c.x;sy=c.y;sz=c.z;spx=c.px;spy=c.py;spz=c.pz;
   const on=s2ScreenHides(c.px,c.py,c.pz,c.x,c.y,c.z,NB,rimY);if(on===scrOn)return;scrOn=on;
   /* frame + picture + score + the NORTH back logo (the second quad: its first 6 vertices are the south back's) go and come back together */
-  if(on){for(const m of scrMeshes()){scrHid.set(m,m.visible);m.visible=false;}(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,6);}
-  else{for(const [m,v] of scrHid)m.visible=v;scrHid.clear();(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,Infinity);scrLogo=null;}s2F1.screen=on?1:0;};
+  if(on){for(const m of scrMeshes()){scrHid.set(m,m.visible||held(m));m.visible=false;}(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,6);}
+  else{for(const [m,v] of scrHid)m.visible=v&&!held(m);scrHid.clear();(scrLogo as T.BufferGeometry|null)?.setDrawRange(0,Infinity);scrLogo=null;}s2F1.screen=on?1:0;};
  const occStep=()=>{const c=S2_CAM;if(Math.abs(c.x-ox)+Math.abs(c.y-oy)+Math.abs(c.z-oz)<1)return;ox=c.x;oy=c.y;oz=c.z;if(!occ)occ=occList();
   for(const o of occ){if(corHid.has(o.m)||inHid.has(o.m))continue;const hide=s2WallHides(c.x,c.y,c.z,o.b,ops,foot,horizon,inWall);
-   if(hide){if(!occHid.has(o.m)&&o.m.visible){o.m.visible=false;occHid.add(o.m);}}else if(occHid.delete(o.m))o.m.visible=true;}
+   if(hide){if(!occHid.has(o.m)&&o.m.visible){o.m.visible=false;occHid.add(o.m);}}else if(occHid.delete(o.m))o.m.visible=!scrHid.has(o.m);}
   s2F1.occ=occHid.size;};
  const sight=s2SightTrim(meshes,{ops,foot,horizon,inWall,busy:m=>was.has(m)||occHid.has(m)||corHid.has(m)||inHid.has(m)||scrHid.has(m)});/* X4 N2 (hook) */
  return ()=>{scrStep();const inside=stadium2Inside();if(!inside){inOff();corOff();corSig=-1;sight.off();}if(!inside&&occHid.size)occOff();if(inside!==hid){hid=inside;

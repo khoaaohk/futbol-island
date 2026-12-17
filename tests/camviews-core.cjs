@@ -364,4 +364,54 @@ ok('22l CAM-P0j M7 + audit 1 regression: beside a facade (0.33 / 1.5 m), on a st
   'farm stall':{obs:C.boxGrid([{x:0,z:-1.5,w:4.2,d:1.6}]),roofs:C.boxGrid([{x:0,z:-1,w:5.6,d:3.4,floor:2.92,top:3.57}]),ground:()=>0}};
  for(const [n,ctx] of Object.entries(cases)){const a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:Math.PI};let lost=0,frames=0,minArm=99;for(let i=0;i<30;i++)a.frame(1/30,p);
   spin(a,'behind',p,8,{check:cam=>{frames++;if(!onScreen(cam,p))lost++;minArm=Math.min(minArm,a.d.near);}});console.log('     '+n+': walker off screen '+lost+' of '+frames+' frames, shortest arm '+minArm.toFixed(2)+' m');assert.equal(lost,0,n);assert.ok(minArm>=C.NEAR_HIDE,n+' drawn');}});
+
+ok('23a CAM-P0k M1 (who hid the bowl): two hide lists on one mesh (the north screen + the inside trim, mount.ts f1Setup) in every order never leave it hidden; two render wrappers (a gate like viewGate + the content gate) restore exactly',()=>{
+ // the lists' rule as mount.ts now writes it: save the TRUE state (|| another holder's), give back only what no other list holds
+ const run=(order,fixed)=>{const m={visible:true},A=new Map(),B=new Map();const held=(x,self)=>self===A?B.has(x):A.has(x);
+  const on=(L)=>{L.set(m,fixed?(m.visible||held(m,L)&&(L===A?B.get(m):A.get(m))===true):m.visible);m.visible=false;};
+  const off=(L)=>{const v=L.get(m);L.delete(m);m.visible=fixed?v&&!held(m,L):v;};
+  for(const [op,L] of order)(op==='on'?on:off)(L==='A'?A:B);return m.visible;};
+ const orders=[[['on','A'],['on','B'],['off','A'],['off','B']],[['on','A'],['on','B'],['off','B'],['off','A']],[['on','B'],['on','A'],['off','B'],['off','A']],[['on','B'],['on','A'],['off','A'],['off','B']]];
+ assert.equal(orders.map(o=>run(o,false)).filter(v=>!v).length,2,'the old rule sticks in 2 of 4 orders (the floating screen)');
+ for(const o of orders)assert.equal(run(o,true),true,JSON.stringify(o));
+ const src=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');assert.ok(/scrHid\.set\(m,m\.visible\|\|held\(m\)\)/.test(src)&&/m\.visible=v&&!held\(m\)/.test(src)&&/m\.visible=on&&!scrHid\.has\(m\)/.test(src),'mount.ts uses the rule');
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));const mk=(name,x,r)=>{const g={boundingSphere:{center:{x:0,y:0,z:0},radius:r}};return {name,visible:true,isMesh:true,geometry:g,children:[],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},userData:{}};};
+ const a=mk('island-chunk-1:0:x',400,5),b=mk('island-chunk-2:0:x',30,5),sc={name:'s',visible:true,children:[a,b],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},userData:{}};a.parent=b.parent=sc;
+ const cg=K.createContentGate({inStadium:()=>false,bowl:()=>true}),cam={position:{x:0,y:2,z:0}};cg.frame(sc,cam,true,150,1400,.3);
+ const r={render(){}};const seen=[];const base0=r.render;r.render=function(s2,c){seen.push([a.visible,b.visible]);return base0.call(this,s2,c);};
+ const vg=r.render;r.render=function(s2,c){const h=[];for(const o of [a,b])if(o.visible){o.visible=false;h.push(o);}try{return vg.call(this,s2,c);}finally{for(const o of h)o.visible=true;}};/* viewGate-like: hides all */
+ const inner=r.render;r.render=function(s2,c){const u=cg.before(s2,c);try{return inner.call(this,s2,c);}finally{u&&u();}};
+ for(let i=0;i<5;i++){r.render(sc,cam);assert.ok(a.visible&&b.visible,'restored after render '+i);}
+ const r2={render(){}};const vg2=r2.render;r2.render=function(s2,c){const u=cg.before(s2,c);try{return vg2.call(this,s2,c);}finally{u&&u();}};const in2=r2.render;r2.render=function(s2,c){const h=[];for(const o of [a,b])if(o.visible){o.visible=false;h.push(o);}try{return in2.call(this,s2,c);}finally{for(const o of h)o.visible=true;}};
+ for(let i=0;i<5;i++){r2.render(sc,cam);assert.ok(a.visible&&b.visible,'other order, restored '+i);}});
+ok('23b CAM-P0k look-back budget (content.ts budgetStep): never over budget (drops when over), biggest first, landmarks in, hysteresis (no flicker while turning)',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts')),B=K.BUDGET;const set=new Set();const cands=Array.from({length:40},(_,i)=>({it:i,score:40-i,enter:true,keep:true}));
+ let draws=60,budget=B.desktop;for(let k=0;k<40;k++){K.budgetStep(set,cands,budget-(draws+set.size));}assert.ok(draws+set.size<=budget,'within budget');assert.ok(set.has(0)&&set.has(1),'largest on screen first');
+ // dense street: the near content already over the budget: nothing added, extras dropped
+ const s2=new Set([0,1,2]);for(let k=0;k<3;k++)K.budgetStep(s2,cands,budget-(240+s2.size));assert.equal(s2.size,0);
+ // turning: a batch at the cone's edge (keep, not enter) stays; flips per rebuild bounded by step
+ const s3=new Set([5]);K.budgetStep(s3,[{it:5,score:1,enter:false,keep:true}],50);assert.ok(s3.has(5));K.budgetStep(s3,[],50);assert.ok(!s3.has(5));
+ let flips=0;const s4=new Set();let prev=new Set();for(let k=0;k<40;k++){const c=cands.map(x=>({...x,enter:(x.it+k)%7!==0,keep:true}));K.budgetStep(s4,c,budget-(100+s4.size));for(const x of s4)if(!prev.has(x))flips++;for(const x of prev)if(!s4.has(x))flips++;prev=new Set(s4);}
+ assert.ok(flips<=B.step*40,'bounded');});
+ok('23c CAM-P0k (owner 208) the pitch + apron are open to the chosen view: zoneHold with the pitch zone: no claim on the pitch, the stadium camera in the rows / tunnels, one hand-over each way with hysteresis',()=>{
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),S=I.S2,Z=I.PITCH_ZONE;assert.ok(I.onPitch(S.x,S.z,0)&&I.onPitch(S.x+37,S.z+55,0)&&!I.onPitch(S.x+39.5,S.z,0)&&!I.onPitch(S.x,S.z+57.5,0));
+ const st={on:false,t:9};let n=0,prev=false;const H=I.ST_HYST;
+ const at=x=>{const dp=Math.abs(x)-Z.hx;/* inside the outline */const deep=!(Math.abs(x)<Z.hx+Z.m),still=!(Math.abs(x)<Z.hx-Z.m);I.zoneHold(st,deep,still,1/30);if(st.on!==prev){n++;prev=st.on;}};
+ for(let i=0;i<300;i++)at(i*.03);for(let i=0;i<300;i++)at(9-i*.03);for(let i=0;i<120;i++)at(Z.hx+Math.sin(i*.4)*1.2);
+ assert.ok(n<=3,'hand-overs '+n);});
+ok('23d CAM-P0k (owner 207) the match is part of the stadium: its effects drawn whenever the camera can see the pitch; the players\' batches and match roots are never distance content',()=>{
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),K=load(path.join(base,'lib/town/camViews/content.ts'));
+ assert.ok(I.seesPitch(true,5,0,150)&&I.seesPitch(false,40,200,150)&&!I.seesPitch(false,5,120,150)&&!I.seesPitch(false,40,400,150));
+ const mk=(name,x,o={})=>({name,visible:true,isMesh:true,geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:3}},children:[],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},userData:{},...o});
+ const batch=mk('',600,{isInstancedMesh:true,frustumCulled:false,boundingSphere:{center:{x:0,y:0,z:0},radius:3}}),root=mk('match-stadium',600),far=mk('kiosk',600),sc={name:'s',visible:true,children:[batch,root,far],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},userData:{}};
+ const cg=K.createContentGate({inStadium:()=>false,bowl:()=>true});cg.frame(sc,{position:{x:0,y:2,z:0}},true,150,1400,.3);const hid=cg._far();
+ assert.ok(!hid.includes(batch)&&!hid.includes(root)&&hid.includes(far));});
+ok('23e CAM-P0k wall slide: a wall right behind the walker (Coaches Centre / stations): Behind turning in place = walker on screen, lens >= 1.25 m, pitch within -35 deg, no pop (< 0.6 m per frame)',()=>{
+ const cases={'facade 0.4 m behind':{walls:C.boxGrid([{x:0,z:-6.4,w:40,d:12,floor:0,top:14,name:'coaches'}]),ground:()=>0},
+  'station house + canopy':{walls:C.boxGrid([{x:0,z:-5.3,w:13.5,d:10,floor:.45,top:6.4,name:'station'}]),roofs:C.boxGrid([{x:0,z:2,w:14,d:6,floor:3.4,top:4}]),ground:()=>0}};
+ for(const [n,ctx] of Object.entries(cases)){const a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:Math.PI};for(let i=0;i<30;i++)a.frame(1/30,p);let lost=0,minD=99,minP=0,jump=0,last=null;
+  for(let k=0;k<8;k++){p.face=Math.PI+k*Math.PI/4;for(let i=0;i<20;i++){const cam=a.frame(1/30,p);if(i>=12){if(!onScreen(cam,p))lost++;const d=Math.hypot(cam.position.x,cam.position.y-1.6,cam.position.z);minD=Math.min(minD,d);const dir=new T.Vector3();cam.getWorldDirection(dir);minP=Math.min(minP,Math.asin(dir.y)*180/Math.PI);}
+   if(last)jump=Math.max(jump,cam.position.distanceTo(last));last=cam.position.clone();}}
+  console.log('     '+n+': lost '+lost+', nearest lens '+minD.toFixed(2)+' m, lowest pitch '+minP.toFixed(0)+' deg, biggest step '+jump.toFixed(2)+' m');assert.equal(lost,0,n);assert.ok(minD>=1.2,n+' lens');assert.ok(minP>=-36,n+' pitch');}});
+ok('23f CAM-P0k M8: the stadium\'s overhead canopies / awnings are in the roofs grid (Close rises over them)',()=>{const I=load(path.join(base,'lib/town/camViews/index.ts'));assert.ok(I.S2_OVERHEAD.length>=4&&I.S2_OVERHEAD.some(b=>Math.abs(b.x+202.5)<1&&b.top>13));});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

@@ -6,7 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
-import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,type Node as CNode} from './content';
+import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,BUDGET,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -22,6 +22,13 @@ export const S2_BOWL_BOX:Box={x:S2.x,z:S2.z,w:S2.bowlW,d:S2.bowlL,floor:-1,top:2
 /** CAM-P0f: the bowl's rounded corners (radius ~46 m: Gate B sits on the corner wall 13.4 / 14 m in from the box corner) as three boxes:
  *  the full box's square corners pulled the Behind you arm to 0 m just outside Gate B (walker hidden). */
 const S2_CR=46,S2_CI=13.5;export const S2_BOWL_BOXES:Box[]=[{...S2_BOWL_BOX,d:S2.bowlL-2*S2_CR},{...S2_BOWL_BOX,w:S2.bowlW-2*S2_CR},{...S2_BOWL_BOX,w:S2.bowlW-2*S2_CI,d:S2.bowlL-2*S2_CI}];
+/** CAM-P0k (audit 2 M8: Close dragged round at the stadium's arrival spot: a dark canopy top in no camera box hid the walker): the new
+ *  stadium's overhead pieces (stadium2/dress.ts 6 + storeFronts.ts; baseY 4.2): the Main Entrance's black canopy (5 m out of the east
+ *  wall at x -205, 15 m wide, its top 13.35 m), the West Gate's (3.5 m, 13 m wide, 12.75 m) and the two shop awnings + name boards on the
+ *  east facade (26 m bands, 7-12 m up). In the roofs grid (new stadium only): Close / a turned Original rise over them, Behind's arm
+ *  never ends inside one. */
+export const S2_OVERHEAD:readonly Box[]=[{x:-202.5,z:-53.5,w:5,d:15,floor:12.8,top:13.6},{x:-371.75,z:-53.5,w:3.5,d:13,floor:12.2,top:13},
+ {x:-205.3,z:-87.5,w:2.6,d:26.5,floor:7,top:12.2},{x:-205.3,z:-19.5,w:2.6,d:26.5,floor:7,top:12.2}];
 export const CAM_BOXES:readonly (Box&{s2?:boolean})[]=[{x:14.61,z:-198.54,w:11.71,d:7.29,floor:-.45,top:5.49,s2:true},{x:-297.53,z:-30.51,w:7.19,d:11.66,floor:-.45,top:5.49,s2:true},
  {x:160.5,z:217.03,w:11.63,d:6.36,floor:-.45,top:5.49},{x:503.74,z:192.26,w:13.53,d:12.69,floor:.45,top:6.39},{x:588.66,z:-81.77,w:12.31,d:8.32,floor:-.45,top:5.49},
  {x:343,z:68,w:7,d:7,floor:-1,top:17.8}];
@@ -92,7 +99,7 @@ type Fi2={shadowFit?:{areaCap:number;setAreaCap(c:number):void};rooftop?:{surfac
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
 export type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
-type G=typeof globalThis&{__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
+type G=typeof globalThis&{__ct?:unknown;__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
 const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium that is actually in the world. CAM-P0c: the new stadium (its land
  *  chunk is up) = the bowl's footprint + its own inside zones (hub view 'inside': the gate tunnels, the concourse) only: the plaza, the
@@ -102,6 +109,15 @@ const s2Land=()=>g.__fiStadium2Land?.S2RT as {hub?:{view:()=>string}|null;mod?:u
 function inBowl(x:number,z:number,pad:number){const rt=s2Land(),ib=(rt?.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl;
  return rt?(ib?ib(x,z,-pad):Math.abs(x-S2.x)<S2.bowlW/2+pad&&Math.abs(z-S2.z)<S2.bowlL/2+pad):Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+pad&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+pad;}
 const ZH={on:false,t:9};
+/** CAM-P0k (owner Dec 17, 208: "make sure the camera carries to walking on the live game as well"): the pitch + its apron (to the first
+ *  rows: sides 40 m, ends 57.5 m from the centre, layout.ts sides.inner, less 2 m) are open to the CHOSEN view; the rest of the bowl
+ *  (rows, concourse, tunnels, gate passages, shop rooms) keeps the stadium's own cameras. Hysteresis: the claim is taken only `m` m off
+ *  the zone, given back only `m` m into it (with ST_HYST.dwell). Pure (tests/camviews-core.cjs 23c). */
+export const PITCH_ZONE={hx:38,hz:55.5,m:1.5};
+export function onPitch(x:number,z:number,m:number,c:{x:number;z:number}=S2){return Math.abs(x-c.x)<PITCH_ZONE.hx+m&&Math.abs(z-c.z)<PITCH_ZONE.hz+m;}
+/** CAM-P0k (owner 207: the exhibition not drawn from the rim): the match's effects are drawn whenever the camera can see the pitch: within
+ *  the bowl's outline + 30 m, or over the rim within `D` + 100 m of the centre. Pure (23d). */
+export function seesPitch(camIn30:boolean,camY:number,distC:number,D:number){return camIn30||camY>ST_HYST.rimY&&distC<D+100;}
 /** CAM-P0i: the hand-over rule (pure: tests/camviews-core.cjs 21): `deep` = far enough in to take, `still` = not yet far enough out to give
  *  back; one change per ST_HYST.dwell s. `s.t` counts the time since the last change (the caller adds dt). */
 export function zoneHold(s:{on:boolean;t:number},deep:boolean,still:boolean,dt:number){s.t+=dt;const want=s.on?still:deep;if(want!==s.on&&s.t>=ST_HYST.dwell){s.on=want;s.t=0;}return s.on;}
@@ -112,7 +128,7 @@ export function bowlGuard(inner:{visible:boolean}|null|undefined,walkerIn:boolea
 export const BOWL_GUARD={repairs:0};
 function stadiumHeld(x:number,z:number,y:number,fly:boolean,dt:number){const rt=s2Land();let deep:boolean,still:boolean;
  if(rt){const ib=(rt.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl,box=(m:number)=>Math.abs(x-S2.x)<S2.bowlW/2-m&&Math.abs(z-S2.z)<S2.bowlL/2-m,inn=(m:number)=>ib?ib(x,z,m):box(m);
-  const hub=rt.hub?.view()==='inside'&&inn(0);deep=inn(ST_HYST.enter)||hub;still=inn(-ST_HYST.leave)||hub;}
+  const hub=rt.hub?.view()==='inside'&&inn(0);deep=(inn(ST_HYST.enter)||hub)&&!onPitch(x,z,PITCH_ZONE.m);still=(inn(-ST_HYST.leave)||hub)&&!onPitch(x,z,-PITCH_ZONE.m);}
  else{const box=(m:number)=>Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+28-m&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+28-m;deep=box(ST_HYST.enter);still=box(-ST_HYST.leave);}
  if(fly&&y>ST_HYST.rimY){deep=false;still=false;}
  return zoneHold(ZH,deep,still,dt);}
@@ -148,7 +164,7 @@ function armCtx(){
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
   const crowns:Box[]=[],sf=g.__fi2?.rooftop;for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
   const tr=()=>g.__fi2?.trains;
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[])]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
    ground:(x,z)=>{let y=g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;}};
   return ctx;};
@@ -196,6 +212,8 @@ let tagProto:{onBeforeRender:unknown}|null=null;
 function createRuntime(){
  const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search)});/* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
+ const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);/* CAM-P0k: A/B of the far budget */
+ if(/[?&]camtrace=1(&|$)/.test(location.search))void import('./camTrace').then(m=>m.installCamTrace()).catch(()=>{});/* CAM-P0k: dev-only hide tracer (its own chunk) */
  const xs=xsClass(),lowFar=xs?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop,folkFar=phone?FOLK_FAR.phone:FOLK_FAR.desktop,eyeBall=!/[?&]eyeball=0(&|$)/.test(location.search);
  const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0;
  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
@@ -227,7 +245,7 @@ function createRuntime(){
     they started, 31 s after load: a wrap made before that was dropped and never made again (wrapped===r), so the low views drew the
     whole island to the long far plane for the rest of the session (west park flying: 1,377 draws, Original 88). Now: a low view's
     frames that never reach the gate (3 in a row) wrap the renderer again; the gate's nesting guard keeps a double wrap harmless. */
- const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r)return;if(wrapped===r){if(cg.S.calls!==seen){seen=cg.S.calls;miss=0;return;}if(++miss<3)return;}miss=0;wrapped=r;seen=cg.S.calls;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);try{return orig.call(this,s,c);}finally{undo();}};};
+ const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r)return;if(wrapped===r){if(cg.S.calls!==seen){seen=cg.S.calls;miss=0;return;}if(++miss<3)return;}miss=0;wrapped=r;seen=cg.S.calls;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);try{return orig.call(this,s,c);}finally{undo();const n=(this as {info?:{render?:{calls?:number}}}).info?.render?.calls;if(typeof n==='number')cg.S.draws=n;}};};/* CAM-P0k: the view's measured draws feed the far budget */
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,cap:xs?XS_CAP:undefined,lift:0};
  const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];let mark:HTMLElement|null=null,markS='',markA=NaN;
  function dom(F:Fi2){
@@ -267,7 +285,7 @@ function createRuntime(){
   if(stadiumHeld(P.x,P.z,P.y,flyNow,dt))d.claim('stadium');else d.release('stadium');
   /* CAM-P0i: the bowl's inside camera (stadium2/interiorView.ts classify) waits for this hand-over in Behind you / Eye level: its zones
      OUTSIDE the outline (the gate lead-in, the wall walk) exist for Original's fixed camera, and its own edge had no dwell */
-  (g as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow={on:d.view!=='classic',allow:ZH.on};/* CAM-P0j (audit 2, M2 / 16: the north walkway's own camera took Close and held it): Close waits for the hand-over too */
+  (g as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow={on:d.view!=='classic'||!ZH.on&&!!s2Land()&&onPitch(P.x,P.z,PITCH_ZONE.m),allow:ZH.on};/* CAM-P0k: on the pitch Original is the island's own (turnable) camera too *//* CAM-P0j (audit 2, M2 / 16: the north walkway's own camera took Close and held it): Close waits for the hand-over too */
   /* CAM-P0i: swimming: the water surface is the lens's floor (the near plane cut under it: the khaki band), Eye's lens 0.45 m over it */
   const swim=!!F.water?.swimming,lvl=F.waterProbe?.level;waterFloor=swim?(typeof lvl==='number'?lvl:WATER_Y):-50;fr.swimY=swim?waterFloor+.45:undefined;
   {const T=F.trains;trainNear=!!T&&T.roofAt(P.x,P.z,TRAIN_OUT,30);}fr.ride=!!F.rideRef&&F.rideRef.current!=='walk'&&F.rideRef.current!=='jetpack';
@@ -289,14 +307,15 @@ function createRuntime(){
   // CAM-P0g: low views: content (buildings / trees / props batches, small groups, moving units) to the content distance (130 / 190 m at
   // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
-    const h=cam.position.y-Math.min(floorY,WATER_Y);cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
+    const h=cam.position.y-Math.min(floorY,WATER_Y);{const q=cam.quaternion;cg.S.fx=-2*(q.x*q.z+q.w*q.y);cg.S.fy=-2*(q.y*q.z-q.w*q.x);cg.S.fz=-(1-2*(q.x*q.x+q.y*q.y));cg.S.half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect));cg.S.budget=budgetOff?Infinity:phone?BUDGET.phone:BUDGET.desktop;}
+    cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
     const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;}}
    else{cg.frame(null as never,cam,false,0,0,dt);const sf=F.shadowFit;if(sf&&capSet!==null){if(sf.areaCap===capSet)sf.setAreaCap(capTown);capSet=null;}}}
   // CAM-P0f cost: the stadium match's live effects (ball trail, sparkle, rings: 8 draws) are walled in: hidden while the walker is outside the bowl
-  if(liveFx&&liveFx.visible&&d.writing&&!inStadium(P.x,P.z)){liveFx.visible=false;hid.push(liveFx);}/* CAM-P0j: only while a view draws (a claim = the frame as with the switch off) */
+  if(liveFx&&liveFx.visible&&d.writing&&!inStadium(P.x,P.z)&&!seesPitch(inBowl(cam.position.x,cam.position.z,30),cam.position.y,Math.hypot(cam.position.x-S2.x,cam.position.z-S2.z),cg.S.D||lowFar)){liveFx.visible=false;hid.push(liveFx);}/* CAM-P0j: only while a view draws (a claim = the frame as with the switch off) */
   {const rt0=s2Land();if(rt0){if((!innerMesh||!innerMesh.parent)&&now-innerLook>2000){innerLook=now;let sc=pl.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown};while(sc.parent)sc=sc.parent as typeof sc;innerMesh=(sc.getObjectByName?.('stadium2-inner') as typeof innerMesh)??null;}
-   const c=cam.position;if(innerMesh&&!innerMesh.visible&&bowlGuard(innerMesh,inBowl(P.x,P.z,0),inBowl(c.x,c.z,0)))BOWL_GUARD.repairs++;}}
+   const c=cam.position;if(innerMesh&&!innerMesh.visible&&bowlGuard(innerMesh,inBowl(P.x,P.z,0),inBowl(c.x,c.z,0))){BOWL_GUARD.repairs++;if(g.__ct)console.warn('[camtrace] bowl guard repaired stadium2-inner');}}}
   // CAM-P0f (owner: "a shot goes where the camera looks"): Behind you / Eye level: a shot whose wind-up starts more than AIM_OFF off the
   // view's forward (the walker steering sideways, a look-around while standing) is aimed along the view (assist / goal finishes within it stay)
   if(bs&&bs.mode==='windup'){if(!aimed&&d.writing&&(d.target==='behind'||d.target==='eye')){const w=Math.atan2(Math.sin(d.yaw-bs.yaw),Math.cos(d.yaw-bs.yaw));if(Math.abs(w)>AIM_OFF)bs.yaw=d.yaw;}aimed=true;}else aimed=false;
