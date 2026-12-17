@@ -109,7 +109,7 @@ const ADDED_EN:Record<string,Added>={
  '/learn/soccer-terms/through-ball':{date:'2026-12-17',
   top:[{id:'through-ball-quick',title:'Through ball or pass to feet?',
    intro:'A through ball goes into the empty space ahead of a running teammate, between or over the defenders. A pass to feet goes to where a teammate is standing.',
-   head:['','Through ball','Pass to feet'],
+   head:['How it differs','Through ball','Pass to feet'],
    rows:[['Where it goes','Into space, where the runner will be','To where the teammate is now'],['The defenders','Are left behind the runner','Are still in front of the ball'],['Offside','The runner must be onside when the pass is played','The same rule']]}],
   sections:[],
   faq:[{q:'Which positions play the most through balls?',a:'Attacking midfielders (number 10s) and central midfielders, because they get the ball facing the goal with the defenders in front of them. Anyone can play one, though: a defender or a goalkeeper can play a long through ball over the top.'},
