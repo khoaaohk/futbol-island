@@ -127,7 +127,7 @@ const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
    HUD rows (measured), the screen sides or the bottom controls. Done in the sprite's onBeforeRender (after the scene's matrices, before
    the draw; re-derived from its parent each call: idempotent), so no system's own tag code changes and Original draws exactly as today. */
 /** CAM-P0d: Behind / Eye hide characters beyond this of the walker (m; heat: see core.ts LOW_FAR) */
-const FOLK_FAR={desktop:100,phone:70};
+const FOLK_FAR={desktop:50,phone:40};
 const TAG={w:156,wPhone:128,side:10,bottom:96,bottomPhone:200,bottomLand:120};
 type M4={elements:number[]};
 type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:{matrixWorld:M4}|null;material:{depthTest?:boolean;depthFunc?:number}};
@@ -229,8 +229,8 @@ function createRuntime(){
   else if(eye){if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
   // CAM-P0d: every character type (beans: townsfolk, field players, volleyball, other players) near the lens is hidden; in the low views
-  // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line; Original sees
-  // ~70 m round the walker)
+  // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line, one watering
+  // townsperson = 16; core.ts LOW_FAR has the measured grid)
   if(d.writing&&d.target!=='classic'){const c=cam.position,low=d.target==='behind'||d.target==='eye',ff=folkFar*folkFar;for(const r of beans){if(!r.visible)continue;const m=r.matrixWorld.elements,x=m[12],y=m[13],z=m[14];
    if(low&&(x-P.x)*(x-P.x)+(z-P.z)*(z-P.z)>ff||Math.abs(x-c.x)<1.6&&Math.abs(z-c.z)<1.6&&Math.hypot(x-c.x,y+1-c.y,z-c.z)<1.4){r.visible=false;hid.push(r);}}}
   // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),

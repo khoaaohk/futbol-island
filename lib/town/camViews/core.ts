@@ -30,10 +30,11 @@ export const SWITCH_S=.9,RETURN_S=.6,SOFT_S=.45,RELEASE_HOLD_S=.25;
 /** Low views see less far: far plane (the haze follows it: lib/graphics/horizonHaze.ts) for Behind / Side. CAM-SPIKE-DEC16 §A (Mac,
  *  iPhone WebKit profile, worst of 8 headings): 220 m peaks at +20 % draws vs today's worst spot, 160 m at -3 %, 0 extra pack fetches;
  *  500 m is ~2x: never. 220 m on desktop + iPhone 12 class and newer, 160 m on the XS / 4 GB class (lib/graphics/pxClass xsClassPage). */
-export const LOW_FAR={desktop:220,phone:150,xs:150};
+export const LOW_FAR={desktop:190,phone:130,xs:130};
 /** CAM-P0d cost pass (Mac, iPhone WebKit profile, 8 spots x walking + flying at 40 m): at 220 m Behind / Eye drew up to 1.9x Original's
- *  draws at the same spot (the plaza 66 -> 122, Coral Cay 89 -> 177: island chunks + townsfolk 60-220 m out on the horizon line). Phone
- *  150 m + townsfolk beyond FOLK_FAR hidden in the low views brings every spot within +25 % (desktop 220 m + 100 m within +50 %).
+ *  draws at the same spot (the plaza 66 -> 122, Coral Cay 89 -> 177: island chunks + characters 40-220 m out on the horizon line; one
+ *  watering townsperson alone = 16 draws). A grid of far x character cut-offs over the 8 spots (walking + flying): phone 130 m +
+ *  characters beyond 40 m hidden in the low views (index.ts FOLK_FAR) is the first pair within +25 % everywhere; desktop 190 m + 50 m (+50 %).
  *  Tilting the low views down does not help (the horizon stays in the frame: only sky is cut). XS / 4 GB class: never past XS_CAP. */
 export const XS_CAP=160;
 /** Phone portrait (CAM-SPIKE §B4): the walker's feet sat at screen y -0.42, under the joystick + buttons. The look point drops by this
