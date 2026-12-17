@@ -36,6 +36,8 @@ export type TermPage={slug:string;path:string;name:string;also?:string;title:str
  /** Optional (SEO quick wins, Nov 24 2026): one extra section after the steps, the same shape and renderer as a rule page's
   *  extra (lib/site/rules.ts RuleExtra, GuideParts RuleExtraSection). The Spanish twin must have one too. */
  extra?:RuleExtra;
+ /** Optional (Dec 17 2026, SEO batch 1): links added to the page's "Keep reading" related group only (no text elsewhere changes). */
+ append?:{path:string;name:string;line:string}[];
  /** Optional (Dec 4 2026, not-indexed pass batch 2): a worked example from a real match, written for this page only (GuideParts RuleExtraSection). English only. */example?:RuleExtra};
 export type GlossaryEntry={term:string;id:string;def:string;to?:string;toName?:string};
 export const TERMS_HUB_PATH='/learn/soccer-terms';
@@ -946,7 +948,7 @@ export const TERM_PAGES:readonly TermPage[]=([
    {q:'What is a chipped pass?',a:'A short pass lifted over an opponent’s foot or leg to a teammate. It is useful when a defender blocks the pass along the ground.'},{q:'How do you chip the ball in soccer?',a:'Get close to the ball and lean back a little. Put your toes or your laces under the ball and make a short, sharp stab with almost no follow-through, so the ball pops up and drops. Practise the height first, then the aim.'},{q:'What does “chip the keeper” mean?',a:'It means lifting the ball over a goalkeeper who has come off the line toward you, so it drops into the goal behind them. If the goalkeeper stays on the line, a low shot to the corner is the better choice.'}],
   lessonIds:['gap11_runoncue','next7_shotreaction','expf_keeperposition'],related:['sweeper-keeper','through-ball','volley','tap-in','high-line']},
 
- {slug:'tap-in',sides:{title:'How do defenders stop a tap-in?',items:['Run back with the attacker at the far post. Do not stop to watch the ball.','Stay goal-side, between the attacker and the goal.','Clear a low pass across the goal toward the side line, not back into the middle.','The goalkeeper holds the shot or pushes it wide, away from the front of the goal.']},
+ {slug:'tap-in',/* Dec 17 2026 (SEO batch 1): "tap in game football" wants a game: the finishing game in Keep reading */append:[...(['ballblaster'] as const).filter(isGameListed).map(gameLink)],sides:{title:'How do defenders stop a tap-in?',items:['Run back with the attacker at the far post. Do not stop to watch the ball.','Stay goal-side, between the attacker and the goal.','Clear a low pass across the goal toward the side line, not back into the middle.','The goalkeeper holds the shot or pushes it wide, away from the front of the goal.']},
   name:'Tap-In',also:'tap in, easy finish',short:'A goal scored from very close to the goal with a soft touch, often into an open goal.',
   title:'Tap-In Goal in Football (Soccer): What It Means',h1:'What is a tap-in in soccer?',
   desc:'A tap-in in football (soccer) is a goal from very close to the goal with a soft touch. Why the run is the hard part, with a diagram and drills for kids.',

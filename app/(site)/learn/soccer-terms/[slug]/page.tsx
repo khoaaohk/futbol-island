@@ -46,7 +46,7 @@ export default function TermPage({params}:{params:{slug:string}}){
  const quiz=termQuiz(t,TERM_PAGES);
  /* Nov 20 2026 (SEO foundation): the term's rule and coach tool come first (lib/site/crossLinks.ts) */
  const cross=termCrossLinks(t.slug);
- const related=[...cross,...(t.links??[]).filter(l=>!cross.some(x=>x.path===l.path)),...t.related.map(s=>termBySlug(s)!).map(x=>({path:x.path,name:x.name,line:x.short})),
+ const related=[...cross,...(t.append??[])/* Dec 17 2026 (SEO batch 1) */,...(t.links??[]).filter(l=>!cross.some(x=>x.path===l.path)),...t.related.map(s=>termBySlug(s)!).map(x=>({path:x.path,name:x.name,line:x.short})),
   {path:TERMS_HUB.path,name:'All soccer terms, A to Z',line:TERMS_HUB.blurb},{path:RULES_HUB.path,name:RULES_HUB.h1,line:RULES_HUB.blurb}];
  const rel=t.related.map(s=>termBySlug(s)).find(Boolean);
  const drill=drillLinksFor(t.path)[0];

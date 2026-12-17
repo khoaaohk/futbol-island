@@ -92,6 +92,47 @@ const ADDED_EN:Record<string,Added>={
    paras:['The curved line on top of the penalty box is the penalty arc, often called the D. It is not part of the box. It only keeps the other players 10 yards (9.15 m) from the penalty spot while a penalty kick is taken.'],
    links:[{path:'/learn/soccer-rules/soccer-field-markings',name:'Soccer field markings: every line explained'},{path:'/learn/soccer-terms/goal-area',name:'The six-yard box (goal area)'}]}],
   faq:[]},
+ /* Dec 17 2026 (SEO batch 1, owner authority Dec 17: "you don't need my ok"; ~/Desktop/SEO/seo-ctr-and-es-books-2026-12-17.md
+  * part 2, drafts-2026-12-17/; log ~/Desktop/SEO/seo-change-log.md; review Jan 2). A quick answer under the opening (`top`) for
+  * the question the page's searches ask, and FAQ entries for the People-also-ask questions. Facts: the definitions already on each
+  * page and the classic numbers drawn on this site (lib/site/positions.ts); no statistics, no named players. */
+ '/learn/soccer-terms/marking':{date:'2026-12-17',
+  top:[{id:'getting-marked',title:'What does “getting marked” mean?',
+   intro:'If a coach or another parent says a player is “getting marked”, a defender from the other team is staying close to that player so they cannot get the ball easily. It is not a foul, a card or a bad mark: it usually means the other team sees that player as a threat.',
+   head:['You hear','It means'],
+   rows:[['“She’s getting marked”','A defender is following her closely'],['“Mark up!”','Defenders: each find an opponent to stay close to'],['“Lose your marker!”','Attackers: move away from the defender to get free'],['“He’s unmarked”','No defender is near him, so he is free for a pass']]}],
+  sections:[],
+  faq:[{q:'My child was told they got marked: what does that mean?',a:'It means a defender stayed close to them to stop them getting the ball. Being marked is a sign the other team sees your child as a threat. The answer is to move: a quick look over the shoulder and a short run away from the defender, then back, opens space to receive.'},
+   {q:'Is being marked a bad thing?',a:'No. Marking is something defenders do to the players they worry about. For the player being marked, the job is to keep moving: even without the ball, pulling a defender away makes space for a teammate.'},
+   {q:'What does unmarked mean in soccer?',a:'Unmarked means no defender is close to a player, so they are free to receive a pass. Teammates look for the unmarked player first.'}]},
+
+ '/learn/soccer-terms/through-ball':{date:'2026-12-17',
+  top:[{id:'through-ball-quick',title:'Through ball or pass to feet?',
+   intro:'A through ball goes into the empty space ahead of a running teammate, between or over the defenders. A pass to feet goes to where a teammate is standing.',
+   head:['','Through ball','Pass to feet'],
+   rows:[['Where it goes','Into space, where the runner will be','To where the teammate is now'],['The defenders','Are left behind the runner','Are still in front of the ball'],['Offside','The runner must be onside when the pass is played','The same rule']]}],
+  sections:[],
+  faq:[{q:'Which positions play the most through balls?',a:'Attacking midfielders (number 10s) and central midfielders, because they get the ball facing the goal with the defenders in front of them. Anyone can play one, though: a defender or a goalkeeper can play a long through ball over the top.'},
+   {q:'How do you practice through balls?',a:'Two players and two cones as defenders. One passes between the cones into space, the other times a run to arrive as the ball does. When it gets easy, add a real defender and a line for offside.'}]},
+
+ '/learn/soccer-terms/two-v-one':{date:'2026-12-17',
+  top:[{id:'two-v-one-quick',title:'In a 2v1, what should you do?',
+   intro:'Two attackers, one defender: dribble at the defender until they choose, then do the opposite.',
+   head:['The defender…','You…'],
+   rows:[['steps toward you','pass to your teammate'],['stays with your teammate','keep dribbling toward goal and shoot'],['waits in between','dribble at them until they commit, then pass or go']]}],
+  sections:[],
+  faq:[{q:'What do 3v2 and 4v3 mean in soccer?',a:'The same idea with more players: the attackers have one more player than the defenders. As in a 2v1, the aim is to make a defender choose and then use the free player.'},
+   {q:'Who should shoot in a 2v1?',a:'The player with the clearer view of the goal. Often that is the one who just got the pass, because the defender has gone toward the other attacker.'}]},
+
+ '/learn/soccer-positions/types-of-midfielders':{date:'2026-12-17',
+  top:[{id:'midfielders-at-a-glance',title:'Midfielder types and numbers at a glance',
+   intro:'The four main midfield jobs, with the letters you see on team sheets and the classic shirt numbers.',
+   head:['Type','Letters','Classic number','Main job'],
+   rows:[['Defensive midfielder','CDM or DM','6','Protects the defense and wins the ball back'],['Central midfielder','CM','8','Links defense and attack, from box to box'],['Attacking midfielder','CAM or AM','10','Makes chances behind the striker'],['Wide midfielder','LM and RM','Often 11 and 7','Works up and down one side']],
+   note:'Shirt numbers are a custom from the days when starters wore 1 to 11. Today players can choose almost any number.'}],
+  sections:[],
+  faq:[{q:'What number is a CDM in soccer?',a:'Usually 6. It is a custom, not a rule, so a CDM can wear any number, but 6 is the classic one for the player just in front of the defense.'},
+   {q:'What is a number 8 in soccer?',a:'The central midfielder who goes box to box: helps defend in front of the back line, then gets forward to pass and shoot.'}]},
 };
 
 export const ADDED:Readonly<Record<string,Added>>={...ADDED_EN,...ADDED_ES};
