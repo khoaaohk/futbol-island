@@ -189,8 +189,12 @@ function createRuntime(){
  const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
   if((!bowlMesh||!bowlMesh.parent)&&performance.now()-bowlLook>2000){bowlLook=performance.now();bowlMesh=null;let sc=g.__fi2?.player?.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown}|undefined;while(sc&&sc.parent)sc=sc.parent as typeof sc;bowlMesh=(sc?.getObjectByName?.('stadium2-outer') as typeof bowlMesh)??null;}
   if(!bowlMesh)return false;for(let n:{visible:boolean;parent:unknown}|null=bowlMesh;n;n=n.parent as typeof n)if(!n.visible)return false;return true;};
- const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown});let wrapped:unknown=null;
- const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r||wrapped===r)return;wrapped=r;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);try{return orig.call(this,s,c);}finally{undo();}};};
+ const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone});let wrapped:unknown=null,seen=-1,miss=0;
+ /* CAM-P0h (the cost after P0g): the island's load diagnostics (lib/graphics/loadDiag.ts) put renderer.render back to what it was when
+    they started, 31 s after load: a wrap made before that was dropped and never made again (wrapped===r), so the low views drew the
+    whole island to the long far plane for the rest of the session (west park flying: 1,377 draws, Original 88). Now: a low view's
+    frames that never reach the gate (3 in a row) wrap the renderer again; the gate's nesting guard keeps a double wrap harmless. */
+ const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r)return;if(wrapped===r){if(cg.S.calls!==seen){seen=cg.S.calls;miss=0;return;}if(++miss<3)return;}miss=0;wrapped=r;seen=cg.S.calls;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);try{return orig.call(this,s,c);}finally{undo();}};};
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,cap:xs?XS_CAP:undefined,lift:0};
  const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];let mark:HTMLElement|null=null,markS='',markA=NaN;
  function dom(F:Fi2){
