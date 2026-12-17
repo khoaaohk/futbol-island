@@ -191,7 +191,7 @@ export function nearFor(p:{x:number;y:number;z:number},l:{x:number;y:number;z:nu
 }
 
 // ---- the director ----
-export type Cam={position:{x:number;y:number;z:number;set(x:number,y:number,z:number):unknown};quaternion:{x:number;y:number;z:number;w:number};fov:number;far:number;aspect:number;lookAt(x:number,y:number,z:number):unknown;updateProjectionMatrix():unknown};
+export type Cam={position:{x:number;y:number;z:number;set(x:number,y:number,z:number):unknown};quaternion:{x:number;y:number;z:number;w:number};fov:number;far:number;near:number;aspect:number;lookAt(x:number,y:number,z:number):unknown;updateProjectionMatrix():unknown};
 /** Town's claim bits (components/Town.tsx post()). */
 export const CLAIM_BITS=['flying','water','lesson','tunnel','train','match','roof','emote'] as const;
 const SOFT=new Set(['flying','water']);
