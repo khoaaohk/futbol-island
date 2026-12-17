@@ -6,6 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
+import type {FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,BUDGET,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
@@ -248,7 +249,10 @@ function createRuntime(){
  const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
   if((!bowlMesh||!bowlMesh.parent)&&performance.now()-bowlLook>2000){bowlLook=performance.now();bowlMesh=null;let sc=g.__fi2?.player?.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown}|undefined;while(sc&&sc.parent)sc=sc.parent as typeof sc;bowlMesh=(sc?.getObjectByName?.('stadium2-outer') as typeof bowlMesh)??null;}
   if(!bowlMesh)return false;for(let n:{visible:boolean;parent:unknown}|null=bowlMesh;n;n=n.parent as typeof n)if(!n.visible)return false;return true;};
- const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone});let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
+ const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone});
+ /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, its own lazy chunk), loaded after the first
+    low-view frames, kept resident, drawn past farNear inside the gate's render */
+ let farL:FarLayer|null=null,farAsked=false;const farWanted=farOn();let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
  /* CAM-P0h (the cost after P0g): the island's load diagnostics (lib/graphics/loadDiag.ts) put renderer.render back to what it was when
     they started, 31 s after load: a wrap made before that was dropped and never made again (wrapped===r), so the low views drew the
     whole island to the long far plane for the rest of the session (west park flying: 1,377 draws, Original 88). Now: a low view's
@@ -316,6 +320,8 @@ function createRuntime(){
   // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
     const h=cam.position.y-Math.min(floorY,WATER_Y);{const q=cam.quaternion;cg.S.fx=-2*(q.x*q.z+q.w*q.y);cg.S.fy=-2*(q.y*q.z-q.w*q.x);cg.S.fz=-(1-2*(q.x*q.x+q.y*q.y));cg.S.half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect));cg.S.budget=budgetOff?Infinity:phone?BUDGET.phone:BUDGET.desktop;}
+    if(farWanted&&!farAsked){farAsked=true;void import('./far').then(m=>{farL=m.createFarLayer({phone});cg.setFar(farL);}).catch(()=>{});}
+    if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',dt);
     cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
     const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;}}
@@ -354,7 +360,7 @@ function createRuntime(){
   if(ms==='loose'&&mark&&bs){const a=Math.atan2(bs.x-P.x,bs.z-P.z)-d.yaw,w=Math.atan2(Math.sin(a),Math.cos(a));if(!(Math.abs(w-markA)<.03)){markA=w;(mark.lastChild as HTMLElement).style.transform=`rotate(${(-w).toFixed(3)}rad)`;}}
   if(cone){const on=d.writing;if(!on){if(cone.style.display!=='none')cone.style.display='none';}else{if(cone.style.display==='none')cone.style.display='';const a=Math.atan2(Math.sin(d.yaw),-Math.cos(d.yaw));if(!(Math.abs(a-coneA)<.02)){coneA=a;cone.style.transform=`rotate(${a.toFixed(3)}rad)`;}}}
  }
- return {d,frame,cg,guard:BOWL_GUARD,setCx(c:CX){cx=c;}};
+ return {d,frame,cg,guard:BOWL_GUARD,setCx(c:CX){cx=c;},far:()=>farL};
 }
 export type Runtime=ReturnType<typeof createRuntime>;
 
@@ -414,6 +420,8 @@ export function attach(btn:HTMLButtonElement){
 const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[data-live-join],[data-practice]),dialog[open]');
 /** lag_camviews (lib/lagSwitches.ts semantics, read here: this chunk imports nothing the first-load chunks use): on with
  *  ?lag_camviews=1, never with ?lag=0. tests/camviews-hud.cjs pins it to lagOn('camviews'). */
+/** FAR-1: lag_far (the far layer) on with ?lag_far=1 (and the camera views), never with ?lag=0 / lag_far=0. */
+export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
 export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')==='1';}catch{return false;}}
 let booted=false;
 /** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
