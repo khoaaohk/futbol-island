@@ -215,4 +215,26 @@ ok('19 CAM-P0g far sea: the frame round the ocean quad faces the quad\'s front, 
  assert.ok(Math.abs(area-(12000*12000-2100*1700))<1,'exactly the frame (no overlap, no gap)');
  /* the quad's own uv at its corners (world.ts: u = (x + 1050) / 1400, v = (y + 850) / 1400) */assert.deepEqual([r.uv[8],r.uv[9],r.uv[12],r.uv[13]],[0,1700/1400,2100/1400,0]);});
 
+ok('20 CAM-P0h cost: the stadium\'s baked dress to 1.5 D (none while the bowl is hidden; the shell never); far land / shore water to the land cap; the catenary, the grounding strips and the small islands\' decals by name; an instanced mesh by its instances\' sphere; a nested before() is a no-op and every call is counted (index.ts re-hooks the renderer when they stop); the sky\'s soft horizon only for the render; the shadow cap',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));
+ const M=(name,x,z,r,key='')=>({name,visible:true,isMesh:true,children:[],parent:null,userData:{},material:{name:'',customProgramCacheKey:()=>key},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]},geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:r}}});
+ const G=(name,x,z,kids)=>{const g={name,visible:true,children:kids,parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]}};for(const k of kids)k.parent=g;return g;};
+ const shell=M('stadium2-outer',-287,-53,110),dressNear=M('island-chunk--5:-1:a',-200,-53,20,'island-wind-v1-paint'),dressFar=M('island-chunk--6:-1:a',-300,-53,20,'island-wind-v1-paint');
+ const hill=M('island-chunk-12:2:h',700,0,40,'summit-isle-hill'),hillNear=M('island-chunk-8:2:h',500,0,40,'summit-isle-hill'),shore=G('island-shore-water',0,0,[M('s1',950,0,30),M('s2',100,0,30)]);
+ const cat=M('train-catenary',400,0,200),wide=G('',0,0,[cat,M('island-grounding',300,0,90)]);
+ const inst=M('decals-coral-cay-stones',0,0,1);inst.isInstancedMesh=true;inst.boundingSphere=null;inst.computeBoundingSphere=function(){this.boundingSphere={center:{x:600,y:0,z:0},radius:50};};const decals=G('decals-coral-cay',0,0,[inst]);wide.children.push(decals);decals.parent=wide;
+ const sky=M('sky-dome',0,0,100);sky.material.uniforms={uSoft:{value:0}};
+ const sc=G('scene',0,0,[shell,dressNear,dressFar,hill,hillNear,shore,wide,sky]);sc.fog={near:400,far:500};let bowlOn=true;
+ const inS=(x,z)=>Math.abs(x+287)<82.5+24&&Math.abs(z+53)<102.5+24,cam={position:{x:0,y:3,z:0}};
+ const gate=K.createContentGate({inStadium:inS,bowl:()=>bowlOn,phone:true});gate.frame(sc,cam,true,130,1000,1/60);
+ const c0=gate.S.calls,u=gate.before(sc,cam);assert.ok(u);assert.equal(gate.before(sc,cam),null,'nested: no-op');assert.equal(gate.S.calls,c0+2,'calls counted');
+ assert.equal(shell.visible,true,'the shell never');assert.equal(dressNear.visible,true,'dress 180 m < 1.5 x 130');assert.equal(dressFar.visible,false,'dress 280 m > 195');
+ assert.equal(hill.visible,false,'land past 600 m');assert.equal(hillNear.visible,true,'land at 460 m');assert.equal(shore.children[0].visible,false);assert.equal(shore.children[1].visible,true);
+ assert.equal(cat.visible,false,'catenary by name (200 m radius) past D');assert.equal(wide.children[1].visible,false,'grounding: ground overlay past 1.6 D on a phone');assert.equal(decals.visible,false,'decals by their instances (550 m)');
+ assert.equal(sky.material.uniforms.uSoft.value,1,'soft horizon for the render');u();assert.equal(sky.material.uniforms.uSoft.value,0,'and back');
+ assert.ok([dressFar,hill,cat,decals].every(o=>o.visible),'restored');
+ bowlOn=false;gate.frame(sc,cam,true,130,1000,.3);const u2=gate.before(sc,cam);assert.equal(dressNear.visible,false,'bowl hidden: its dress too');u2();
+ assert.ok(Math.abs(K.contentFog(130,1000,true).ground-208)<1e-9);assert.ok(Math.abs(K.contentFog(190,1400).ground-418)<1e-9);
+ assert.equal(K.shadowCap(true,3),10000);assert.equal(K.shadowCap(true,48),34000);assert.equal(K.shadowCap(false,3),16000);
+ assert.ok(Math.abs(K.contentDist(130,48,1000,Infinity,K.CONTENT_K.phone)-230)<1e-9);});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

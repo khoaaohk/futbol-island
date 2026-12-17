@@ -6,7 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
-import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,type Node as CNode} from './content';
+import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -86,7 +86,7 @@ function css(){if(document.getElementById('fi-cv-css'))return;const st=document.
 
 export const CAM_VIEW_KEY='fi2-camview-v1';
 type V3={x:number;y:number;z:number};
-type Fi2={rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
+type Fi2={shadowFit?:{areaCap:number;setAreaCap(c:number):void};rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number;yaw:number}};
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[]}};
@@ -189,7 +189,7 @@ function createRuntime(){
  const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
   if((!bowlMesh||!bowlMesh.parent)&&performance.now()-bowlLook>2000){bowlLook=performance.now();bowlMesh=null;let sc=g.__fi2?.player?.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown}|undefined;while(sc&&sc.parent)sc=sc.parent as typeof sc;bowlMesh=(sc?.getObjectByName?.('stadium2-outer') as typeof bowlMesh)??null;}
   if(!bowlMesh)return false;for(let n:{visible:boolean;parent:unknown}|null=bowlMesh;n;n=n.parent as typeof n)if(!n.visible)return false;return true;};
- const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone});let wrapped:unknown=null,seen=-1,miss=0;
+ const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone});let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
  /* CAM-P0h (the cost after P0g): the island's load diagnostics (lib/graphics/loadDiag.ts) put renderer.render back to what it was when
     they started, 31 s after load: a wrap made before that was dropped and never made again (wrapped===r), so the low views drew the
     whole island to the long far plane for the rest of the session (west park flying: 1,377 draws, Original 88). Now: a low view's
@@ -249,7 +249,10 @@ function createRuntime(){
   // CAM-P0g: low views: content (buildings / trees / props batches, small groups, moving units) to the content distance (130 / 190 m at
   // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
-    cg.frame(sc,cam,true,contentDist(lowFar,cam.position.y-Math.min(floorY,WATER_Y),cam.far,xs?XS_CAP:Infinity),cam.far,dt);}else cg.frame(null as never,cam,false,0,0,dt);}
+    const h=cam.position.y-Math.min(floorY,WATER_Y);cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
+    /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
+    const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;}}
+   else{cg.frame(null as never,cam,false,0,0,dt);const sf=F.shadowFit;if(sf&&capSet!==null){if(sf.areaCap===capSet)sf.setAreaCap(capTown);capSet=null;}}}
   // CAM-P0f cost: the stadium match's live effects (ball trail, sparkle, rings: 8 draws) are walled in: hidden while the walker is outside the bowl
   if(liveFx&&liveFx.visible&&!inStadium(P.x,P.z)){liveFx.visible=false;hid.push(liveFx);}
   // CAM-P0f (owner: "a shot goes where the camera looks"): Behind you / Eye level: a shot whose wind-up starts more than AIM_OFF off the

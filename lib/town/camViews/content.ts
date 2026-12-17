@@ -31,7 +31,15 @@ export const CONTENT={/** m of content distance per m of camera height above `fr
  /** s between list rebuilds */scan:.25,/** s between scene walks (new objects) */walk:4} as const;
 export const STADIUM_PAD=24;
 /** The content distance (m) for a camera `h` m over the ground. `base` = LOW_FAR for the device, `cap` = XS_CAP on the XS class. */
-export function contentDist(base:number,h:number,far:number,cap=Infinity){return Math.max(1,Math.min(far,cap,base+CONTENT.k*Math.max(0,h-CONTENT.from)));}
+export function contentDist(base:number,h:number,far:number,cap=Infinity,k:number=CONTENT.k){return Math.max(1,Math.min(far,cap,base+k*Math.max(0,h-CONTENT.from)));}
+/** CAM-P0h: the growth with height per device (flying 40 m: phone 130 -> ~210 m, desktop 190 -> ~290 m; was 4 m per m: 258 / 318) */
+export const CONTENT_K={phone:2.5,desktop:3} as const;
+/** CAM-P0h: the sun's shadow box in the low views. A level camera sees ground to the horizon, so the box that follows the view
+ *  (islandShadows.ts createIslandShadowFit) was 2.3x Original's on foot, 1.6x flying (more casters drawn twice, coarser texels):
+ *  capped at Original's size (m^2 of light space: 9,000 on foot, +600 per m of camera height over 8 m; x1.6 on wide desktop screens),
+ *  in 2,000 m^2 steps (a cap change refits the box: not every frame of a bobbing flight). The box shrinks toward the near ground. */
+export const SHADOW_LOW={base:9000,k:600,desk:1.6,step:2000} as const;
+export function shadowCap(phone:boolean,h:number){const a=(SHADOW_LOW.base+SHADOW_LOW.k*Math.max(0,h-CONTENT.from))*(phone?1:SHADOW_LOW.desk);return Math.ceil(a/SHADOW_LOW.step)*SHADOW_LOW.step;}
 /** The haze range for a content distance `D` under a far plane `far`. */
 export function contentFog(D:number,far:number,phone=false){return {near:Math.min(far-1,D*CONTENT.fogNear),far,ground:Math.min(far,D*(phone?CONTENT.groundPhone:CONTENT.ground))};}
 /** The low views' camera far plane (m): `base` (CAM_FAR for the device) + 10 m per m of height above 20 m, at most CAM_FAR_MAX, never under
@@ -65,12 +73,14 @@ const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground
 /** CAM-P0h (the draw lists at the west park, the street, the field, Coral Cay; camp0h/logs): drawn to the horizon before, not content:
  *  the shore water's ~30 strips and the base grass tiles (far land: kind 3); the catenary spans (~13 long thin meshes: content by name,
  *  any size); the buildings' ground contact strips (island-grounding: ground overlay); the boost ramps (24 draws: 'ride-' kept them). */
-const FAR_LAND=/^(island-shore-water|interior-island-grass-tiles)$/,BY_NAME:Record<string,Kind>={'train-catenary':1,'island-grounding':2};
+const FAR_LAND=/^(island-shore-water|interior-island-grass-tiles)$/,BY_NAME:Record<string,Kind>={'train-catenary':1,'island-grounding':2,/* the small islands' instanced stones / tufts / flowers / strips (4 draws each, to the horizon) */'decals-coral-cay':2,'decals-summit-isle':2};
 type Item={o:Node;kind:Kind;r:number;ox:number;oy:number;oz:number;fixed:boolean;stadium:boolean|null};
 /** Sphere of an object in world space: a mesh's own (static batches: fixed), a group's from its meshes (offset from its origin). */
 function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
  const pts:{x:number;y:number;z:number;r:number}[]=[];
- const add=(n:Node,depth:number)=>{if(n.isMesh&&n.geometry){const g=n.geometry;if(!g.boundingSphere)g.computeBoundingSphere?.();const b=g.boundingSphere;if(b&&isFinite(b.radius)){const e=n.matrixWorld.elements,s=Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]));
+ const add=(n:Node,depth:number)=>{if(n.isMesh&&n.geometry){const g=n.geometry,im=n as unknown as {boundingSphere?:Geo['boundingSphere'];computeBoundingSphere?():void};
+   /* CAM-P0h: an instanced mesh's own sphere (all its instances); its geometry's is one instance at the origin */
+   if(n.isInstancedMesh&&!im.boundingSphere)im.computeBoundingSphere?.();else if(!g.boundingSphere)g.computeBoundingSphere?.();const b=n.isInstancedMesh?im.boundingSphere??null:g.boundingSphere;if(b&&isFinite(b.radius)){const e=n.matrixWorld.elements,s=Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]));
    pts.push({x:e[0]*b.center.x+e[4]*b.center.y+e[8]*b.center.z+e[12],y:e[1]*b.center.x+e[5]*b.center.y+e[9]*b.center.z+e[13],z:e[2]*b.center.x+e[6]*b.center.y+e[10]*b.center.z+e[14],r:b.radius*s});}}
   if(depth<4)for(const c of n.children)add(c,depth+1);};
  add(o,0);if(!pts.length)return null;let x=0,y=0,z=0;for(const p of pts){x+=p.x;y+=p.y;z+=p.z;}x/=pts.length;y/=pts.length;z/=pts.length;let r=0;for(const p of pts)r=Math.max(r,Math.hypot(p.x-x,p.y-y,p.z-z)+p.r);return {x,y,z,r};}

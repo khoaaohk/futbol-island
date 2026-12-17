@@ -178,7 +178,7 @@ void main(){
   col+=vec3(.9,.93,1.)*step(.9955-.004*band,h)*(1.-smoothstep(.05,.2,length(f)))*smoothstep(.02,.16,e)*uStars+vec3(.1,.11,.2)*band*uStars*.5*hs;}
  float az=atan(d.z,d.x)*.1591549+.5;
  if(e>.002){vec2 dn=normalize(d.xz+1e-5);float fw=fwidth(e),ahead=max(dot(dn,uSunXZ),0.),side=smoothstep(-.3,.3,dn.x*uSunXZ.y-dn.y*uSunXZ.x);
-  col+=uGlow*(ahead*ahead*ahead*exp(-e*9.)*mix(min(e*20.,1.),smoothstep(0.,.1,e),uSoft)*uLow);// a soft warm glow low under the sun (0 at the horizon: meets the fog)
+  col+=uGlow*(ahead*ahead*ahead*exp(-e*9.)*min(e*20.,1.)*hs*uLow);// a soft warm glow low under the sun (0 at the horizon: meets the fog)
   // far layer, then the near layer over it
   {vec2 uv=vec2(az*${COMIC_SKY_LAYERS.farWrap.toFixed(1)}+uTime*.00035,e*${(.5/COMIC_SKY_LAYERS.farTop).toFixed(4)});if(uv.y<.497){vec4 p=comicClouds(uv,.5*exp(-e*7.),side,max(fw*136.,.012))*smoothstep(.002,.02,e);col=col*(1.-p.a)+p.rgb;}}
   {vec2 uv=vec2(az*${COMIC_SKY_LAYERS.nearWrap.toFixed(1)}+uTime*.0007,.5+e*${(.5/COMIC_SKY_LAYERS.nearTop).toFixed(4)});if(uv.y<.997&&uv.y>.503){vec4 p=comicClouds(uv,.2*exp(-e*5.),side,max(fw*55.,.012))*smoothstep(.01,.05,e);col=col*(1.-p.a)+p.rgb;}}}
