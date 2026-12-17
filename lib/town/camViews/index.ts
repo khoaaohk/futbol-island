@@ -5,7 +5,7 @@
 // "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
-import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
+import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -25,6 +25,18 @@ export const CAM_BOXES:readonly (Box&{s2?:boolean})[]=[{x:14.61,z:-198.54,w:11.7
 export const WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
 const xsClass=()=>{try{if(!/iPhone|iPod/.test(navigator.userAgent)||Math.round(devicePixelRatio)!==3)return false;const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);return XS_SIZES.some(([x,y])=>x===a&&y===b);}catch{return false;}};
 const CSS=`.fi-cv-chip{position:fixed;z-index:38;margin:0;box-sizing:border-box;height:30px;padding:0 13px;border:2px solid #fff2cd;border-radius:999px;background:#244d40;color:#fff2cd;font:800 13px/26px var(--font-body,Arial),sans-serif;white-space:nowrap;pointer-events:none;animation:fiCvChip 1.25s ease-out forwards}
+/* CAM-P0d: Eye level's ball marker (the ball rides at the walker's feet, under the view): bottom centre, above the thumb stick's top */
+.fi-cv-ball{position:fixed;z-index:30;left:50%;bottom:var(--fi-cv-ball-b,24px);width:46px;height:46px;margin-left:-23px;box-sizing:border-box;border:3px solid #fff2cd;border-radius:50%;background:#244d40;pointer-events:none;transition:opacity .25s}
+.fi-cv-ball svg{position:absolute;inset:3px}
+.fi-cv-ball[data-ball=loose]{opacity:.62}
+.fi-cv-ball i{position:absolute;left:50%;top:-12px;width:0;height:0;margin-left:-7px;border:7px solid transparent;border-bottom:9px solid #fff2cd;border-top:0;transform-origin:7px 32px;display:none}
+.fi-cv-ball[data-ball=loose] i{display:block}
+.fi-cv-ball[data-pulse]{animation:fiCvBall .8s ease-out 3}
+@keyframes fiCvBall{0%{transform:scale(1)}35%{transform:scale(1.14)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.fi-cv-ball[data-pulse]{animation:none}}
+/* CAM-P0d (owner pick pending; default): on a phone row (<=434 px: the fish + fruit counters already hide there) the "N on now" pill
+   under Friends shows the number only: "2 on now" touched the coins bar's corner at 375 */
+@media(max-width:434.98px){[data-party-open] [data-public-badge][style*="--fi-cv-n"]{font-size:0;padding:0 7px;min-width:20px;box-sizing:border-box;text-align:center}[data-party-open] [data-public-badge][style*="--fi-cv-n"]::before{content:var(--fi-cv-n);font-size:12px}}
 @keyframes fiCvChip{0%{opacity:0;transform:translateY(-4px)}12%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
 .fi-cv-menu{position:fixed;z-index:38;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;min-width:168px;padding:6px;border:3px solid #fff2cd;border-radius:22px;background:#fff1d3;box-shadow:0 5px 0 #a8863d,0 14px 30px #193f3740}
 .fi-cv-item{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;min-height:44px;padding:0 14px;border:0;border-radius:16px;background:transparent;color:#244d40;font:800 15px/1 var(--font-body,Arial),sans-serif;text-align:left;cursor:pointer;touch-action:manipulation}
@@ -114,6 +126,8 @@ const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
    drawn, every such sprite is (a) capped on screen (TAG px wide, the name stays ~12 px), (b) kept inside the safe area: never under the
    HUD rows (measured), the screen sides or the bottom controls. Done in the sprite's onBeforeRender (after the scene's matrices, before
    the draw; re-derived from its parent each call: idempotent), so no system's own tag code changes and Original draws exactly as today. */
+/** CAM-P0d: Behind / Eye hide characters beyond this of the walker (m; heat: see core.ts LOW_FAR) */
+const FOLK_FAR={desktop:100,phone:70};
 const TAG={w:156,wPhone:128,side:10,bottom:96,bottomPhone:200,bottomLand:120};
 type M4={elements:number[]};
 type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:{matrixWorld:M4}|null;material:{depthTest?:boolean;depthFunc?:number}};
@@ -140,7 +154,7 @@ let tagProto:{onBeforeRender:unknown}|null=null;
 function createRuntime(){
  const d=createDirector(armCtx(),{swing:/[?&]camswing=1(&|$)/.test(location.search)});
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
- const lowFar=xsClass()?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop;
+ const xs=xsClass(),lowFar=xs?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop,folkFar=phone?FOLK_FAR.phone:FOLK_FAR.desktop,eyeBall=!/[?&]eyeball=0(&|$)/.test(location.search);
  const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0;
  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
  addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>{held.clear();stick.x=stick.y=0;stick.id=-1;});
@@ -160,8 +174,9 @@ function createRuntime(){
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- const folk:{position:V3;visible:boolean}[]=[];let scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
- const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,lift:0};
+ let scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,cap:xs?XS_CAP:undefined,lift:0};
+ const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];let mark:HTMLElement|null=null,markS='',markA=NaN;
  function dom(F:Fi2){
   for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}
   flags=(F.lessonPass?.phase?4:0)|(F.liveJoin?.joined?32:0);
@@ -169,15 +184,18 @@ function createRuntime(){
   // the train: Friends sits left of "Get off" (IslandSettings.module.css reads its width)
   const ex=document.querySelector<HTMLElement>('[data-train-exit]');if(ex)document.documentElement.style.setProperty('--train-exit-w',ex.offsetWidth+'px');
   mountButton();
+  {const pb=document.querySelector<HTMLElement>('[data-party-open] [data-public-badge]');if(pb){const n=+(pb.parentElement?.dataset.publicCount||0),t='"'+(n>30?'30+':n)+'"';if(pb.style.getPropertyValue('--fi-cv-n')!==t)pb.style.setProperty('--fi-cv-n',t);}}
+  // CAM-P0d: the ball marker sits above the thumb stick's top (phone) or 24 px up (desktop)
+  {const j=document.querySelector('.touch-controls .joystick')?.getBoundingClientRect();document.documentElement.style.setProperty('--fi-cv-ball-b',(j&&j.height?Math.max(24,Math.round(innerHeight-j.top+10)):24)+'px');}
   // tags: the safe area under the HUD rows (the top buttons, the coins bar, the talk pill) and above the bottom controls
   let top=60;for(const el of document.querySelectorAll('nav[data-hud-triggers],[data-job-wallet],.hud-stack'))top=Math.max(top,el.getBoundingClientRect().bottom);
   tagState.top=Math.min(innerHeight*.3,top+8);tagState.bottom=phone?(innerWidth>innerHeight?TAG.bottomLand:TAG.bottomPhone):TAG.bottom;
   // the townsfolk (their name tags carry userData.npcId; the tag's parent is the townsperson) and the sprites' class for the tag hook:
   // one scene walk every 4 s (switch on only; townsfolk far away arrive after the first frames)
-  scanT-=.2;if(scanT<=0&&F.player){scanT=4;type Nd={isSprite?:boolean;userData?:{npcId?:unknown};parent:Nd|null;material?:{depthTest?:boolean;depthFunc?:number};traverse?(f:(o:Nd)=>void):void};let sc=F.player.root as unknown as Nd;while(sc.parent)sc=sc.parent;folk.length=0;
-   sc.traverse?.(o=>{if(!o.isSprite)return;const ov=overlay(o.material);if(!tagProto&&ov){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}
+  scanT-=.2;if(scanT<=0&&F.player){scanT=4;type Nd={name?:string;isSprite?:boolean;userData?:{npcId?:unknown;beanSync?:unknown};parent:Nd|null;material?:{depthTest?:boolean;depthFunc?:number};traverse?(f:(o:Nd)=>void):void};let sc=F.player.root as unknown as Nd;while(sc.parent)sc=sc.parent;beans.length=0;const me=F.player.root as unknown as Nd;
+   sc.traverse?.(o=>{/* CAM-P0d: every character (townsfolk, field players, volleyball, freestylers, other players): the rig root carries beanSync */if(o.userData&&'beanSync' in o.userData&&o!==me&&o.name!=='main-character')beans.push(o as unknown as typeof beans[number]);if(!o.isSprite)return;const ov=overlay(o.material);if(!tagProto&&ov){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}
     /* a sprite with its own onBeforeRender (the comic plates' alpha step) keeps it and runs the cap after it */
-    const w=o as unknown as {onBeforeRender:(...a:unknown[])=>void;__cvTag?:boolean};if(ov&&!w.__cvTag&&Object.prototype.hasOwnProperty.call(o,'onBeforeRender')){const own=w.onBeforeRender;w.__cvTag=true;w.onBeforeRender=function(this:Spr,...a:unknown[]){own.apply(this,a);(tagHook as (...x:unknown[])=>void).apply(this,a);};}if(o.userData?.npcId!==undefined&&o.parent)folk.push(o.parent as unknown as {position:V3;visible:boolean});});}
+    const w=o as unknown as {onBeforeRender:(...a:unknown[])=>void;__cvTag?:boolean};if(ov&&!w.__cvTag&&Object.prototype.hasOwnProperty.call(o,'onBeforeRender')){const own=w.onBeforeRender;w.__cvTag=true;w.onBeforeRender=function(this:Spr,...a:unknown[]){own.apply(this,a);(tagHook as (...x:unknown[])=>void).apply(this,a);};}});}
   // the mini-map's view cone (north-up map; the cone turns with the view)
   if(!cone||!cone.isConnected){const mb=document.querySelector<HTMLElement>('[aria-label="View map"]');if(mb){cone=document.createElement('span');cone.dataset.camCone='';cone.setAttribute('aria-hidden','true');
    cone.style.cssText='position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2;display:none';
@@ -210,13 +228,23 @@ function createRuntime(){
   if(eye&&fr.bits&1){if(pl.root.visible){pl.root.visible=false;hid.push(pl.root);}}/* flying: the whole flyer (its pose reaches forward of the eyes) */
   else if(eye){if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
-  // townsfolk walking through the lens (CAM-SPIKE §B2): hidden while within 1.4 m of it
-  if(d.writing&&d.target!=='classic'){const c=cam.position;for(const r of folk){if(!r.visible)continue;const q=r.position;if(Math.abs(q.x-c.x)<1.6&&Math.abs(q.z-c.z)<1.6&&Math.hypot(q.x-c.x,q.y+1-c.y,q.z-c.z)<1.4){r.visible=false;hid.push(r);}}}
+  // CAM-P0d: every character type (beans: townsfolk, field players, volleyball, other players) near the lens is hidden; in the low views
+  // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line; Original sees
+  // ~70 m round the walker)
+  if(d.writing&&d.target!=='classic'){const c=cam.position,low=d.target==='behind'||d.target==='eye',ff=folkFar*folkFar;for(const r of beans){if(!r.visible)continue;const m=r.matrixWorld.elements,x=m[12],y=m[13],z=m[14];
+   if(low&&(x-P.x)*(x-P.x)+(z-P.z)*(z-P.z)>ff||Math.abs(x-c.x)<1.6&&Math.abs(z-c.z)<1.6&&Math.hypot(x-c.x,y+1-c.y,z-c.z)<1.4){r.visible=false;hid.push(r);}}}
   // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),
   // a second copy at the ball on the ground while the ball is loose or at the feet within 25 m
   if(eye&&bs&&bd>2.5&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){/* the ball away from the feet (a loose ball): its ring */if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
    if(ring){const gy=F.rooftop?.surface(bs.x,bs.z,P.y+1)??P.y;ring.position.x=bs.x;ring.position.y=gy+.04;ring.position.z=bs.z;ring.visible=true;}}
   else if(ring&&ring.visible)ring.visible=false;
+  // CAM-P0d: Eye level's ball marker (football teaching: where the ball is): at the feet = ready to kick / pass / shoot (pulses 3 times
+  // when it comes back to the feet); loose = dimmed, its notch points to the ball on screen. Hidden in other views and while flying.
+  const ms=!eyeBall||!eye||fr.bits&1||!bs||eyeLent?'':bs.mode==='attached'&&bd<2.5?'feet':bd<60?'loose':'';
+  if(ms!==markS){if(ms&&!mark){mark=document.createElement('div');mark.className='fi-cv-ball';mark.dataset.camBall='';mark.setAttribute('role','img');
+    mark.innerHTML='<svg viewBox="-20 -20 40 40" width="34" height="34" aria-hidden="true"><circle r="17" fill="#fff2cd"/><path d="M0-6 5.7-1.9 3.5 4.9h-7L-5.7-1.9Z" fill="#244d40"/><path d="M0-6V-17M5.7-1.9 15.8-5.3M3.5 4.9 9.8 13.6M-3.5 4.9-9.8 13.6M-5.7-1.9-15.8-5.3" stroke="#244d40" stroke-width="2.4"/></svg><i></i>';document.body.appendChild(mark);}
+   if(mark){if(!ms)mark.style.display='none';else{mark.style.display='';mark.dataset.ball=ms;mark.setAttribute('aria-label',ms==='feet'?'Ball at your feet':'Ball is loose');if(ms==='feet'&&!reduced){mark.removeAttribute('data-pulse');void mark.offsetWidth;mark.setAttribute('data-pulse','');}}}markS=ms;markA=NaN;}
+  if(ms==='loose'&&mark&&bs){const a=Math.atan2(bs.x-P.x,bs.z-P.z)-d.yaw,w=Math.atan2(Math.sin(a),Math.cos(a));if(!(Math.abs(w-markA)<.03)){markA=w;(mark.lastChild as HTMLElement).style.transform=`rotate(${(-w).toFixed(3)}rad)`;}}
   if(cone){const on=d.writing;if(!on){if(cone.style.display!=='none')cone.style.display='none';}else{if(cone.style.display==='none')cone.style.display='';const a=Math.atan2(Math.sin(d.yaw),-Math.cos(d.yaw));if(!(Math.abs(a-coneA)<.02)){coneA=a;cone.style.transform=`rotate(${a.toFixed(3)}rad)`;}}}
  }
  return {d,frame,setCx(c:CX){cx=c;}};
