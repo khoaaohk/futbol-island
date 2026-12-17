@@ -63,6 +63,9 @@ ok('3 claims: a foreign lens is never touched (a seat sets fov 72 / far 260 and 
  const seat=cam=>{cam.fov=72;cam.far=260;cam.updateProjectionMatrix();};walk(a,1,{x:0,z:0},()=>({override:seat}));assert.equal(a.cam.fov,72);assert.equal(a.cam.far,260);assert.ok(a.d.owners().includes('override'));
  // the seat restores ITS base (what it saw: the view's lens) and stops: the director hands its own base back, once
  a.cam.fov=a.d.debug().fov;a.cam.far=a.d.debug().far;a.cam.updateProjectionMatrix();walk(a,.1,{x:0,z:0},()=>({}));walk(a,2,{x:0,z:0},()=>({}));assert.equal(a.d.writing,true);});
+ok('3 claims (CAM-P0e): the train puts back only the view\'s fov (far already the island\'s): the lens is handed back, the view returns',()=>{const a=rig(undefined);a.d.setView('behind');walk(a,1.5,{x:3,z:0},()=>({}));
+ const vf=a.d.debug().fov;assert.notEqual(vf,40);const ride=cam=>{cam.fov=58;cam.far=500;cam.updateProjectionMatrix();};walk(a,1,{x:0,z:0},()=>({override:ride}));assert.ok(a.d.owners().includes('override'));
+ a.cam.fov=vf;a.cam.far=500;a.cam.updateProjectionMatrix();walk(a,.1,{x:0,z:0},()=>({}));assert.equal(a.cam.fov,40);walk(a,2,{x:0,z:0},()=>({}));assert.equal(a.d.owners().length,0);assert.equal(a.d.writing,true);});
 ok('3 claims: an unknown writer (detected) owns the camera; Town\'s follow pose is never dragged by the view (M2)',()=>{const a=rig(undefined),b=rig(undefined);a.d.setView('behind');
  const zoom=cam=>{cam.position.y-=2;return c=>{c.position.y+=2;};};let t=0;for(let i=0;i<180;i++){const p={x:i*.05,y:0,z:0,face:1.57,vx:3,vz:0};const o=i>60&&i<120?{override:zoom}:{};a.frame(1/60,p,o);b.frame(1/60,p,o);if(i===61)assert.equal(a.d.owners().includes('override'),true);}
  // with the hook pre() Town's own follow pose matches a camera that never had a view (b's director stays Classic)

@@ -195,7 +195,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
   lens.mine=true;
   if(cam.fov!==fov||cam.far!==far){cam.fov=fov;cam.far=far;cam.updateProjectionMatrix();}lens.fov=fov;lens.far=far;
  }
- function handBackLens(cam:Cam){lens.mine=false;/* also after another owner put back the lens it saw from the view (a seat that sat down mid-view): SIT-RESTORE */if(cam.fov===lens.fov&&cam.far===lens.far&&(cam.fov!==lens.fov0||cam.far!==lens.far0)){cam.fov=lens.fov0;cam.far=lens.far0;cam.updateProjectionMatrix();}}
+ function handBackLens(cam:Cam){lens.mine=false;/* also after another owner put back the lens it saw from the view (a seat that sat down mid-view): SIT-RESTORE *//* CAM-P0e: per property: the train saves the view's fov at boarding (its claim arrives up to 0.2 s after its first frame) and puts it back
+  at Get off while the far is already the island's: the joint test never matched -> 'override' held for good (fov 66 at Original's pose) */
+  const f=cam.fov===lens.fov&&cam.fov!==lens.fov0,r=cam.far===lens.far&&cam.far!==lens.far0;if(f||r){if(f)cam.fov=lens.fov0;if(r)cam.far=lens.far0;cam.updateProjectionMatrix();}}
  const api={
   get view(){return chosen;},
   get target(){return target;},

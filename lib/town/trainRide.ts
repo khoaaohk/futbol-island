@@ -496,7 +496,7 @@ export function createTrainRide(ports:Ports){
   /** The Board button over the player's head (the stadium Sit prompt's placement). */
   prompt(el:HTMLButtonElement|null|undefined,show:boolean,camera:T.Camera,width:number,height:number,place:(el:HTMLElement,x:number,y:number)=>void,hide:(el:HTMLElement,hidden:boolean)=>void){
    if(!el)return;let hidden=!show||riding()||near<0;
-   if(!hidden){const q=queued>=0?'1':'';if((el.dataset.queued??'')!==q){el.dataset.queued=q;el.textContent=q?'Doors opening…':'Board';}v.set(me.x,me.h+2.1,me.z).project(camera);hidden=v.z< -1||v.z>1;if(!hidden)place(el,T.MathUtils.clamp((v.x+1)*width/2,90,width-90),T.MathUtils.clamp((1-v.y)*height/2-14,90,height-160));}
+   if(!hidden){const q=queued>=0?'1':'';if((el.dataset.queued??'')!==q){el.dataset.queued=q;el.textContent=q?'Doors opening…':'Board';}v.set(me.x,me.h+2.1,me.z).project(camera);if(v.z< -1||v.z>1)v.set(0,-.25,0);/* CAM-P0e: Eye level's lens sits at the head: the point above it never projected -> no Board pill at all; now centre-low */place(el,T.MathUtils.clamp((v.x+1)*width/2,90,width-90),T.MathUtils.clamp((1-v.y)*height/2-14,90,height-160));}
    hide(el,hidden);promptShown=!hidden;
   },
   /** Town's movement tick: riding locks input (the stick looks around instead). */
