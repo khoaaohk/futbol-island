@@ -68,9 +68,14 @@ export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
  *  walker toward overhead (never a pull-in: from 22 m up a pull-in dived through tree crowns, owner picture Close 270 deg), in steps of
  *  1/steps, eased at rate /s; it comes back down after down s clear. max = the share of the way to overhead (0.85 = ~80 deg). */
 export const RAISE={hold:.3,down:.8,steps:4,rate:2.2,max:.85};
-/** CAM-P0c: Behind you's alternative (dev URL &camswing=1, owner to compare): the view swings round behind the walker's travel whatever
- *  the direction; the stick keeps the meaning it had at the press until every movement input is let go. */
-export const SWING={rate:2.2,max:Math.PI/1.2};
+/** CAM-P0f (owner: "when walking and riding, turning should also turn the view like the flying"): Behind you / Eye level on foot and
+ *  on the rides steer EXACTLY like flight (FLY.cone, FLY.turn: view turn rate ~0.69 x the stick's angle off screen-up, rad/s, capped
+ *  1.2; W / a thumb within 8 deg = straight). The stick stays read against the view on screen. Down (beyond the cone) on the ground:
+ *  the walker / ride goes back toward the camera; held BACK s it turns round: the stick's meaning is frozen (no spiral) and the view
+ *  swings round behind the travel at TURN (~0.9 s) until the stick is let go. Rides: the turn slows by up to RIDE.slow from RIDE.from to
+ *  RIDE.to m/s, and the view looks a little into the turn (lead = view turn rate x RIDE.lead s, at most RIDE.leadMax rad, eased).
+ *  The earlier controls (design B: steer only within STICK.cone, S never swings) stay behind the dev URL &camswing=0. */
+export const SWING={rate:2.2,max:Math.PI/1.2},BACK=.35,RIDE={from:6,to:28,slow:.2,lead:.1,leadMax:.12,leadRate:3};
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
@@ -141,8 +146,8 @@ export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose){
  if(r<=0||hd<1e-4){o.x=p.x;o.y=p.y;o.z=p.z;return o;}
  const e=Math.atan2(dy,hd),e2=e+(Math.PI/2-e)*RAISE.max*Math.min(1,r),k=L*Math.cos(e2)/hd;o.x=px+dx*k;o.z=pz+dz*k;o.y=ay+L*Math.sin(e2);return o;
 }
-export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swing?:boolean}={}){
- const swing=!!opt.swing;
+export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean}={}){
+ const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;
  let chosen:ViewId='classic';
  const claims=new Set<string>(),frameClaims=new Set<string>();
  // blend: from a frozen snapshot (relative to the walker) to the live target view
@@ -178,9 +183,14 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
   /* CAM-P0c (owner: "holding Up veered sideways"; Behind drifted 0.42 m in the first second): the view steers by the stick's own angle
      off screen-up (the INTENT), not the walker's velocity: W / straight Up = travel along the view's forward = nothing to steer, the
      line stays straight from the first step; a thumb pushed up-and-right within the cone keeps turning the view (a steer). */
-  const mv=Math.hypot(tvx,tvz)>TURN.min;
-  if(mv&&swing&&(target==='behind'||target==='eye')){const ta=Math.atan2(tvx,tvz);h=f.reduced?ta:turnStep(h,ta,STEP,SWING);resetH=false;}
+  const spd=Math.hypot(tvx,tvz),mv=spd>TURN.min,low=target==='behind'||target==='eye',h0=h;
+  if(!designB&&low){/* CAM-P0f: walk + ride = flight (see FLY / RIDE) */const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from));
+   if(mv&&lockAx){const ta=Math.atan2(tvx,tvz);h=f.reduced?ta:turnStep(h,ta,STEP,TURN);resetH=false;}
+   else if(mv&&inOn&&inAng!==0&&Math.abs(inAng)<FLY.cone){RT.rate=FLY.turn.rate*(1-RIDE.slow*rk);RT.max=FLY.turn.max*(1-RIDE.slow*rk);h=turnStep(h,angWrap(h-inAng),STEP,RT);resetH=false;}
+   if(!flyOn&&mv&&inOn&&Math.abs(inAng)>=FLY.cone&&!lockAx){backT+=STEP;if(backT>=BACK)lockReq=true;}else if(!lockAx)backT=0;
+   turnW=angWrap(h-h0)/STEP;const lt=Math.max(-RIDE.leadMax,Math.min(RIDE.leadMax,turnW*RIDE.lead))*rk;lead=f.reduced?0:lead+(lt-lead)*(1-Math.exp(-RIDE.leadRate*STEP));}
   else if(mv&&inOn&&inAng!==0&&Math.abs(inAng)<(flyOn?FLY.cone:STICK.cone)){h=turnStep(h,angWrap(h-inAng),STEP,flyOn?FLY.turn:TURN);resetH=false;}
+  if(!low){lead=0;turnW=0;}
   if(look!==0&&!orbitHeld){look*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(look)<1e-3)look=0;}/* a look-around while flying eases back */
   if(resetH){h=turnStep(h,lastFace,STEP,TURN);if(Math.abs(angWrap(lastFace-h))<2e-3){h=lastFace;resetH=false;}}
   flyK=flyOn?Math.min(1,flyK+STEP/FLY.ease):Math.max(0,flyK-STEP/FLY.ease);
@@ -190,7 +200,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
   if(!orbitHeld&&orbit!==0&&orbitReset){orbit=angWrap(orbit);orbit*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(orbit)<1e-3){orbit=0;orbitReset=false;}}
  }
  function lerpHeading(a:number,b:number,t:number){return angWrap(a+angWrap(b-a)*t);}
- function live(id:ViewId,al:number,o:Pose){env.fly=smoother(flyK);env.spd=Math.hypot(tvx,tvz);return viewPose(id,env,(id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al))+(id==='behind'||id==='eye'?look:0),o);}
+ function live(id:ViewId,al:number,o:Pose){env.fly=smoother(flyK);env.spd=Math.hypot(tvx,tvz);return viewPose(id,env,(id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al))+(id==='behind'||id==='eye'?look+lead:0),o);}
  function setLens(cam:Cam,fov:number,far:number){
   lens.mine=true;
   if(cam.fov!==fov||cam.far!==far){cam.fov=fov;cam.far=far;cam.updateProjectionMatrix();}lens.fov=fov;lens.far=far;
@@ -216,7 +226,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
    *  input change (STICK). Returns the axes Town's heading sites use. */
   stickInput(sx:number,sy:number){const m=Math.hypot(sx,sy);inOn=m>=STICK.dead;inAng=inOn?Math.atan2(sx,-sy):0;if(Math.abs(inAng)<STICK.straight)inAng=0;
    if(!writing){lockAx=null;lastAx=AX0;return lastAx;}
-   if(swing&&(target==='behind'||target==='eye')){if(!inOn)lockAx=null;else if(!lockAx)lockAx={c:desired.c,s:desired.s};if(lockAx)return lastAx=lockAx;}
+   if(!inOn||!(target==='behind'||target==='eye')){lockAx=null;lockReq=false;backT=0;}else if(lockReq&&!lockAx)lockAx={c:desired.c,s:desired.s};if(lockAx)return lastAx=lockAx;
    outAx.c=desired.c;outAx.s=desired.s;return lastAx=outAx;},
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
@@ -274,7 +284,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
    {const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){yaw=Math.atan2(fx,fz);
     if(target==='classic'){const a=Math.atan2(AX0.s,AX0.c)+orbit;desired.s=Math.sin(a);desired.c=Math.cos(a);}/* Original: today's Up (5.1 deg off screen-up), turned with the view */
-    else{desired.s=-fx/l;desired.c=-fz/l;}}}/* CAM-P0c: Close too = Up is exactly straight up the screen (was today's 5.1 deg offset) */
+    else{const a=Math.atan2(fx,fz)-(target==='behind'||target==='eye'?lead:0);desired.s=-Math.sin(a);desired.c=-Math.cos(a);}}}/* CAM-P0f: the ride's look into the turn is not a steer *//* CAM-P0c: Close too = Up is exactly straight up the screen (was today's 5.1 deg offset) */
   },
   /** Town, after the override chain: anyone else moved the camera or its lens -> they own it (claim 'override') until they stop. */
   end(cam:Cam){
@@ -286,7 +296,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{swi
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
-  debug(){return {view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far};},
+  debug(){return {view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,lead,turnW,locked:!!lockAx};},
  };
  return api;
 }

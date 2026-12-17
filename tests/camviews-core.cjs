@@ -70,9 +70,8 @@ ok('3 claims: an unknown writer (detected) owns the camera; Town\'s follow pose 
  const zoom=cam=>{cam.position.y-=2;return c=>{c.position.y+=2;};};let t=0;for(let i=0;i<180;i++){const p={x:i*.05,y:0,z:0,face:1.57,vx:3,vz:0};const o=i>60&&i<120?{override:zoom}:{};a.frame(1/60,p,o);b.frame(1/60,p,o);if(i===61)assert.equal(a.d.owners().includes('override'),true);}
  // with the hook pre() Town's own follow pose matches a camera that never had a view (b's director stays Classic)
  a.d.pre(a.cam);b.d.pre(b.cam);assert.ok(a.cam.position.distanceTo(b.cam.position)<1e-9);});
-ok('3 hold rule (CAM-P0c: the &camswing=1 alternative only): a held stick keeps its meaning while the view swings; let go = the camera\'s axes',()=>{const a=rig(undefined,390/844,{swing:true});a.d.setView('behind');walk(a,1.2,{x:0,z:-3},()=>({}));
- const A1={...a.d.stickInput(1,0)};walk(a,1.5,{x:3,z:0},()=>({}));assert.deepEqual({...a.d.stickInput(1,0)},A1,'held');const A2=a.d.stickInput(0,0);assert.notEqual(A2.c,C.AX0.c);a.d.setView('classic');walk(a,1.5,{x:0,z:0},()=>({}));assert.equal(a.d.stickInput(0,0),C.AX0);});
-
+ok('3 hold rule (CAM-P0f: the turn-round): Down held past BACK s freezes the stick\'s meaning while the view swings round; let go = the camera\'s axes',()=>{const a=rig(undefined);a.d.setView('behind');walk(a,1.2,{x:0,z:-3},()=>({}));
+ a.d.stickInput(0,1);walk(a,.9,{x:0,z:3},()=>({}));const A1={...a.d.stickInput(0,1)};assert.equal(a.d.debug().locked,true,'locked');walk(a,1.5,{x:0,z:3},()=>({}));assert.deepEqual({...a.d.stickInput(0,1)},A1,'held');const A2=a.d.stickInput(0,0);assert.notEqual(A2.c,A1.c);assert.equal(a.d.debug().locked,false);a.d.setView('classic');walk(a,1.5,{x:0,z:0},()=>({}));assert.equal(a.d.stickInput(0,0),C.AX0);});
 for(const TURN_S of [.6,.4])ok('4 fixed clock (reverse over '+TURN_S+' s'+(TURN_S<.5?', report only':'')+'): uneven phone frames within 1 cm of the even path (Behind + Side, walk with a reverse)',()=>{for(const view of ['behind','side']){
  const vel=t=>{const k=Math.min(1,Math.max(0,(t-2.5)/TURN_S)),a=Math.atan2(2,-3)+k*Math.PI;return {x:Math.sin(a)*3.6,z:Math.cos(a)*3.6};};/* a reverse turned over TURN_S (the walker's own turn) */
  const run=dtOf=>{const a=rig(undefined);let t=0,x=0,z=0,i=0;const out=[];a.frame(1/30,{x,y:0,z});a.d.setView(view,true);while(t<5){const dt=dtOf(i++);for(let s=0;s<Math.round(dt*240);s++){const v=vel(t);x+=v.x/240;z+=v.z/240;t+=1/240;}
@@ -99,10 +98,10 @@ ok('6 copies pinned (CAM-P0b: the lazy chunk imports nothing the first-load chun
  assert.equal(J(I.XS_SIZES),J(load(path.join(base,'lib/graphics/pxClass.ts')).XS_CLASS_SIZES));
  assert.ok(!/^import(?!.*from '\.\/core')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
 // ---- controls (owner Dec 16: "when moving up key and moving forward, it turns to the side") ----
-function walker(view,h0,orbitPx=0){const a=rig(undefined,1.78);const W={x:0,z:0,vx:0,vz:0,face:h0};let t=0;const dt=1/60;
+function walker(view,h0,orbitPx=0,ride={speed:3.6,acc:10},opt){const a=rig(undefined,1.78,opt);const W={x:0,z:0,vx:0,vz:0,face:h0};let t=0;const dt=1/60;
  a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx){a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.orbitBy(orbitPx,false);}
  const step=(sx,sy)=>{const A=a.d.stickInput(sx,sy),m=Math.hypot(sx,sy);let ix=0,iz=0;if(m>.2){ix=(sx*A.c+sy*A.s)/m;iz=(-sx*A.s+sy*A.c)/m;}
-  W.ix=ix;W.iz=iz;const k=1-Math.exp(-dt*10);W.vx+=(ix*3.6-W.vx)*k;W.vz+=(iz*3.6-W.vz)*k;W.x+=W.vx*dt;W.z+=W.vz*dt;if(Math.hypot(W.vx,W.vz)>.3)W.face=Math.atan2(W.vx,W.vz);t+=dt;
+  W.ix=ix;W.iz=iz;const k=1-Math.exp(-dt*ride.acc);W.vx+=(ix*ride.speed-W.vx)*k;W.vz+=(iz*ride.speed-W.vz)*k;W.x+=W.vx*dt;W.z+=W.vz*dt;if(Math.hypot(W.vx,W.vz)>.3)W.face=Math.atan2(W.vx,W.vz);t+=dt;
   const cam=a.frame(dt,{x:W.x,y:W.y||0,z:W.z,face:W.face,vx:W.vx,vz:W.vz},{bits:W.bits||0});return cam;};
  return {a,W,step,get t(){return t;}};}
 const deg=r=>r*180/Math.PI;
@@ -115,8 +114,8 @@ ok('7 straight line: W held 10 s walks straight away from the camera (lateral dr
  for(const view of ['classic','close']){const w=walker(view,0,-Math.PI/2);for(let i=0;i<60;i++)w.step(0,0);let cam;for(let i=0;i<300;i++)cam=w.step(0,-1);
   /* Original: today's Up turned with the view; Close (CAM-P0c): exactly straight up the screen = the camera's horizontal forward */
   const f=new T.Vector3();cam.getWorldDirection(f);const got=Math.atan2(w.W.vx,w.W.vz),want=view==='classic'?Math.atan2(-C.AX0.s,-C.AX0.c)+Math.PI/2:Math.atan2(f.x,f.z);const e=Math.abs(deg(C.angWrap(got-want)));console.log('     '+view+' turned 90: Up off today\'s Up (turned) by '+e.toFixed(2)+' deg');assert.ok(e<1);}});
-ok('8 control feel (report; settled p95 <= 10 deg asserted): 20 s wobble + circle + reverse + diagonal: the pushed direction (read against the camera on screen NOW) vs the walker\'s motion',()=>{
- for(const view of ['behind','eye','close']){const w=walker(view,0);for(let i=0;i<60;i++)w.step(0,0);const errs=[],settled=[];let flips=0,lastRate=0,prevYaw=null,prevStick=null,yawAtSet=0;
+ok('8 control feel, design B (&camswing=0) (report; settled p95 <= 10 deg asserted): 20 s wobble + circle + reverse + diagonal: the pushed direction (read against the camera on screen NOW) vs the walker\'s motion',()=>{
+ for(const view of ['behind','eye','close']){const w=walker(view,0,0,undefined,{b:true});/* CAM-P0f: design B now lives behind &camswing=0 (the new default's checks: 14-17) */for(let i=0;i<60;i++)w.step(0,0);const errs=[],settled=[];let flips=0,lastRate=0,prevYaw=null,prevStick=null,yawAtSet=0;
   for(let i=0;i<1200;i++){const t=i/60;let ang;if(t<5)ang=.44*Math.sin(2*Math.PI*t/1.5);else if(t<11)ang=2*Math.PI*(t-5)/6;else if(t<13)ang=0;else if(t<15)ang=Math.PI;else ang=Math.PI/4;
    const sx=Math.sin(ang),sy=-Math.cos(ang),cam=w.step(sx,sy);const f=new T.Vector3();cam.getWorldDirection(f);const yaw=Math.atan2(f.x,f.z);
    // what the player expects: stick up = the camera's forward on screen (Original / Close: today's mapping turned)
@@ -159,5 +158,33 @@ ok('13 CAM-P0c flying over a street: walls with no top stand on the ground (12 m
  const walls=[];for(let z=-40;z<=40;z+=8){walls.push({x:-4,z,w:3,d:6},{x:4,z,w:3,d:6});}const ctx={walls:C.boxGrid(walls),floor:()=>0};const a=rig(ctx,1440/900);a.d.setView('behind',true);
  let worst=99;walk(a,.5,{x:0,z:-30},()=>({}));for(let i=0;i<120;i++){const p={x:0,y:28,z:-30+i*.4,face:0,vx:0,vz:12};a.frame(1/60,p,{bits:1});worst=Math.min(worst,a.cam.position.distanceTo(new T.Vector3(p.x,28,p.z)));}
  console.log('     closest camera while flying over the walls: '+worst.toFixed(1)+' m');assert.ok(worst>6);});
+
+
+// ---- CAM-P0f (owner: "when walking and riding, turning should also turn the view like the flying") ----
+const yawOf=cam=>{const f=new T.Vector3();cam.getWorldDirection(f);return Math.atan2(f.x,f.z);};
+/** steady view turn rate (deg/s) with the stick held at `ang` (deg off screen-up), measured from 1.5 s to 3 s */
+function turnRate(view,ang,mode,opt){const fly=mode==='fly',ride=mode==='walk'||fly?{speed:fly?20:3.6,acc:fly?5:10}:mode==='bike'?{speed:20,acc:7}:{speed:28,acc:6};const w=walker(view,0,0,ride,opt);for(let i=0;i<60;i++)w.step(0,0);if(fly){w.W.bits=1;w.W.y=28;}
+ for(let i=0;i<60;i++)w.step(0,-1);const r=ang*Math.PI/180,sx=Math.sin(r),sy=-Math.cos(r);let tot=0,prev=null;for(let i=0;i<180;i++){const y=w.h=w.a.d.debug().h;if(i>=90&&prev!==null)tot+=C.angWrap(y-prev);prev=y;w.step(sx,sy);}return deg(tot)/1.5;}
+ok('14 CAM-P0f turn-follow parity: walking turns the view on the SAME curve as flying (within 10 %), Behind + Eye, stick 15..90 deg; design B (&camswing=0) kept',()=>{
+ for(const view of ['behind','eye']){const row=[];for(const ang of [15,30,45,60,90]){const f=turnRate(view,ang,'fly'),g=turnRate(view,ang,'walk');row.push(ang+': fly '+f.toFixed(1)+' / walk '+g.toFixed(1));assert.ok(Math.abs(g-f)<=Math.abs(f)*.1+.2,view+' '+ang+' fly '+f+' walk '+g);}console.log('     '+view+' deg/s '+row.join(', '));}
+ const b=turnRate('behind',90,'walk',{b:true});console.log('     design B (&camswing=0) walking, D held: '+b.toFixed(1)+' deg/s (strafe, as before)');assert.ok(Math.abs(b)<1);});
+ok('15 CAM-P0f rides: the view follows the ride, a little slower as the ride is faster (bike, moped), a gentle look into the turn, no overshoot past it',()=>{
+ for(const mode of ['bike','moped']){const g=turnRate('behind',90,mode),f=turnRate('behind',90,'walk');console.log('     '+mode+' D held: view '+g.toFixed(1)+' deg/s (walk '+f.toFixed(1)+')');assert.ok(Math.abs(g)<=Math.abs(f)+.2&&Math.abs(g)>=Math.abs(f)*.75);}
+ const w=walker('behind',0,0,{speed:28,acc:6});for(let i=0;i<60;i++)w.step(0,0);for(let i=0;i<120;i++)w.step(0,-1);let lead=0;for(let i=0;i<120;i++){w.step(1,0);lead=Math.max(lead,Math.abs(w.a.d.debug().lead));}
+ const yEnd=yawOf(w.step(0,-1));let over=0;const hEnd=w.a.d.debug().h;for(let i=0;i<60;i++){const c=w.step(0,-1);over=Math.max(over,Math.abs(deg(C.angWrap(w.a.d.debug().h-hEnd))));}
+ console.log('     moped look into the turn '+deg(lead).toFixed(1)+' deg; view heading after letting go of D moves '+over.toFixed(2)+' deg (no overshoot)');assert.ok(deg(lead)<=7);assert.ok(over<1);});
+ok('16 CAM-P0f thumb circle (6 s, one turn): the walker turns ~360 deg, the view does not spiral (the earlier failure: 460 deg of camera for 240 of thumb)',()=>{
+ for(const T6 of [6,3]){const w=walker('behind',0);for(let i=0;i<60;i++)w.step(0,0);for(let i=0;i<60;i++)w.step(0,-1);let vt=0,wt=0,py=w.a.d.debug().h,pw=Math.atan2(w.W.vx,w.W.vz);
+ for(let i=0;i<T6*60;i++){const a=2*Math.PI*i/(T6*60);w.step(Math.sin(a),-Math.cos(a));const y=w.a.d.debug().h;vt+=C.angWrap(y-py);py=y;const ww=Math.atan2(w.W.vx,w.W.vz);wt+=C.angWrap(ww-pw);pw=ww;}
+ for(let i=0;i<60;i++){w.step(0,-1);const y=w.a.d.debug().h;vt+=C.angWrap(y-py);py=y;const ww=Math.atan2(w.W.vx,w.W.vz);wt+=C.angWrap(ww-pw);pw=ww;}
+ console.log('     '+T6+' s circle: walker '+deg(wt).toFixed(0)+' deg, view '+deg(vt).toFixed(0)+' deg (behind the walker again at the end: '+deg(C.angWrap(Math.atan2(w.W.vx,w.W.vz)-w.a.d.debug().h)).toFixed(1)+' deg)');
+ assert.ok(Math.abs(deg(wt)-deg(vt))<=20,'the view ends behind the walker');assert.ok(Math.abs(deg(wt))<=360+75,'no spiral (was +92 %)');}});
+ok('17 CAM-P0f quick taps + reverse: a 0.15 s tap of D turns the view < 12 deg (flight: the same); a 0.3 s tap of S never turns round; S held turns round in ~1.5 s and then walks straight away from the camera',()=>{
+ const w=walker('behind',0);for(let i=0;i<60;i++)w.step(0,0);for(let i=0;i<120;i++)w.step(0,-1);let h0=w.a.d.debug().h;for(let i=0;i<9;i++)w.step(1,-0);for(let i=0;i<60;i++)w.step(0,-1);const tap=deg(C.angWrap(w.a.d.debug().h-h0));
+ h0=w.a.d.debug().h;for(let i=0;i<18;i++)w.step(0,1);for(let i=0;i<60;i++)w.step(0,0);const rev=deg(C.angWrap(w.a.d.debug().h-h0));
+ for(let i=0;i<60;i++)w.step(0,-1);h0=w.a.d.debug().h;let t180=-1;const P=[];for(let i=0;i<240;i++){w.step(0,1);if(t180<0&&Math.abs(deg(C.angWrap(w.a.d.debug().h-h0)))>170)t180=i/60;if(i>=150)P.push([w.W.x,w.W.z]);}
+ const tv=Math.atan2(w.W.vx,w.W.vz),behind=deg(C.angWrap(tv-w.a.d.debug().h));const [ax,az]=P[0],[bx,bz]=P[P.length-1],L=Math.hypot(bx-ax,bz-az);let dr=0;for(const [x,z] of P)dr=Math.max(dr,Math.abs(((x-ax)*(bz-az)-(z-az)*(bx-ax))/L));
+ console.log('     D tap '+tap.toFixed(1)+' deg; S tap '+rev.toFixed(1)+' deg; S held: round (>170) in '+t180.toFixed(2)+' s, then travel vs view '+behind.toFixed(1)+' deg, lateral '+(dr*100).toFixed(1)+' cm over '+L.toFixed(1)+' m');
+ assert.ok(Math.abs(tap)<12);assert.ok(Math.abs(rev)<1);assert.ok(t180>0&&t180<2.2);assert.ok(Math.abs(behind)<5);assert.ok(dr<.1);});
 
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
