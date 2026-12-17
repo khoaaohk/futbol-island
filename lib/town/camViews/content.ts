@@ -34,6 +34,16 @@ export function contentFog(D:number,far:number){return {near:Math.min(far-1,D*CO
  *  the island's own far plane `far0`. */
 export const CAM_FAR={desktop:1400,phone:1000},CAM_FAR_MAX=2000;
 export function camFar(base:number,h:number,far0:number){return Math.max(far0,Math.min(CAM_FAR_MAX,base+10*Math.max(0,h-20)));}
+/** The far sea (owner 202: "the sea cut off"): the island's ocean is ONE 2100 x 1700 m quad round (350, -90) (world.ts: past the old
+ *  500 m far plane from any playable edge): from the west beach it ended ~300 m out and the dome's flat horizon colour filled the rest.
+ *  The low views add a frame round it out to OCEAN_RING m each side (same material + the same uv mapping: +0 programs / materials, +1
+ *  draw, only while a low view draws; never overlapping the quad: no z-fight). Local plane space (x along the quad's width, y along its
+ *  height); every triangle faces +z (the quad's own front). */
+export const OCEAN_RING=6000;
+export function oceanRing(iw:number,ih:number,ow:number,oh:number,tile:number){
+ const P=[[-ow,oh],[ow,oh],[ow,-oh],[-ow,-oh],[-iw,ih],[iw,ih],[iw,-ih],[-iw,-ih]],pos:number[]=[],uv:number[]=[],nr:number[]=[];
+ for(const [x,y] of P){pos.push(x,y,0);uv.push((x+iw)/tile,(y+ih)/tile);nr.push(0,0,1);}
+ return {pos,uv,nr,idx:[0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]};}
 export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content */|2/* ground overlay */;
 /** Hidden for this render? `edge` = distance (m) from the camera to the nearest point of the thing's bounding sphere. `stadium` = its
  *  centre is over the bowl's footprint (+ pad): it follows the bowl (never hidden here). */
@@ -44,7 +54,7 @@ type Geo={boundingSphere:{center:V3;radius:number}|null;computeBoundingSphere?()
 export type Node={name:string;visible:boolean;isMesh?:boolean;isInstancedMesh?:boolean;isLight?:boolean;isCamera?:boolean;isSprite?:boolean;geometry?:Geo;material?:unknown;
  children:Node[];parent:Node|null;matrixWorld:{elements:ArrayLike<number>};userData:Record<string,unknown>};
 /** Never content: the land / sea / sky / player / FX roots and the stadium bowl's own meshes (big anyway). */
-const KEEP=/^(sky-dome|surrounding-ocean|island-shore-water|curved-island-foundation|interior-island-grass-tiles|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed)/;
+const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|island-shore-water|curved-island-foundation|interior-island-grass-tiles|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed)/;
 const keyOf=(m:unknown)=>{const k=m as {customProgramCacheKey?:()=>string;name?:string}|undefined;if(!k||Array.isArray(m))return '';try{return (k.name||'')+'|'+(k.customProgramCacheKey?k.customProgramCacheKey():'');}catch{return '';}};
 const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground-tint-(land|grass-edge)\b/;
 type Item={o:Node;kind:Kind;r:number;ox:number;oy:number;oz:number;fixed:boolean;stadium:boolean|null};
@@ -57,9 +67,14 @@ function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
  add(o,0);if(!pts.length)return null;let x=0,y=0,z=0;for(const p of pts){x+=p.x;y+=p.y;z+=p.z;}x/=pts.length;y/=pts.length;z/=pts.length;let r=0;for(const p of pts)r=Math.max(r,Math.hypot(p.x-x,p.y-y,p.z-z)+p.r);return {x,y,z,r};}
 /** `bowl()`: the new bowl is drawn (true) / not (false: not mounted yet, hidden); null = no new stadium in this world (nothing to follow). */
 export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null}){
- let items:Item[]=[],walkT=0,scanT=0,scene:Node|null=null;const far:Node[]=[],hidden:Node[]=[];
+ let items:Item[]=[],walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];
  const S={on:false,cam:null as unknown,D:0,fogNear:0,fogFar:0,ground:0,stats:{items:0,far:0,hid:0}};
- function walk(sc:Node){items=[];const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;items.push({o:n,kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?o.inStadium(s.x,s.z):null});};
+ function makeRing(sc:Node){ocean=sc.children.find(c=>c.name==='surrounding-ocean'&&!!c.isMesh)??null;if(!ocean||ring)return;
+  type G={constructor:new()=>G;attributes:Record<string,{constructor:new(a:Float32Array,n:number)=>unknown;itemSize:number}>;parameters?:{width?:number;height?:number};setAttribute(n:string,a:unknown):unknown;setIndex(i:number[]):unknown;computeBoundingSphere():void};
+  const g0=ocean.geometry as unknown as G,w=g0.parameters?.width,h=g0.parameters?.height;if(!w||!h)return;const A=g0.attributes.position.constructor,r=oceanRing(w/2,h/2,OCEAN_RING,OCEAN_RING,1400);
+  const g=new g0.constructor();g.setAttribute('position',new A(new Float32Array(r.pos),3));g.setAttribute('normal',new A(new Float32Array(r.nr),3));g.setAttribute('uv',new A(new Float32Array(r.uv),2));for(const [k,a] of Object.entries(g0.attributes))if(!(k in g.attributes))g.setAttribute(k,new A(new Float32Array(8*a.itemSize),a.itemSize));/* any extra attribute the sea's program reads: zeros */g.setIndex(r.idx);g.computeBoundingSphere();
+  const m=(ocean as unknown as {clone(rec:boolean):Node}).clone(false);(m as unknown as {geometry:unknown}).geometry=g;m.name='surrounding-ocean-far';m.visible=false;(sc as unknown as {add(o:Node):void}).add(m);ring=m;}
+ function walk(sc:Node){items=[];if(!ring)makeRing(sc);const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;items.push({o:n,kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?o.inStadium(s.x,s.z):null});};
   for(const c of sc.children){if(c.isLight||c.isCamera||KEEP.test(c.name))continue;
    if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);if(!LAND.test(k))put(c,GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
@@ -80,6 +95,7 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
   before(target:unknown,camera:unknown){if(!S.on||camera!==S.cam||target!==scene)return null;
    const fog=(target as {fog?:{near:number;far:number}|null}).fog,keep=fog?{near:fog.near,far:fog.far}:null;if(fog){fog.near=S.fogNear;fog.far=S.fogFar;}
    for(const n of far)if(n.visible){n.visible=false;if(n.userData)n.userData.viewGated=true;hidden.push(n);}S.stats.hid=hidden.length;
-   return ()=>{for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
+   const sea=!!ring&&!!ocean&&ocean.visible&&!!ocean.parent;if(sea)ring!.visible=true;
+   return ()=>{if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
   /** test seam */_items:()=>items,_far:()=>far};
 }

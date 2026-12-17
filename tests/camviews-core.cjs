@@ -210,4 +210,9 @@ ok('18 CAM-P0g content gate: content past the content distance hidden for the re
  gate.frame(sc,cam,false,0,0,1/60);assert.equal(gate.before(sc,cam),null,'off in Original / Close');
  /* from 40 m up the content distance grows: the far batch is drawn */bowlOn=true;const hi={position:{x:0,y:43,z:0}};gate.frame(sc,hi,true,K.contentDist(190,43,500),500,.3);const u3=gate.before(sc,hi);assert.equal(farB.visible,true,'drawn from 40 m up');u3();});
 
+ok('19 CAM-P0g far sea: the frame round the ocean quad faces the quad\'s front, never overlaps it, and continues its ripple uv',()=>{const K=load(path.join(base,'lib/town/camViews/content.ts'));const r=K.oceanRing(1050,850,6000,6000,1400);
+ let area=0;for(let i=0;i<r.idx.length;i+=3){const [a,b,c]=r.idx.slice(i,i+3).map(k=>[r.pos[k*3],r.pos[k*3+1]]);const z=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);assert.ok(z>0,'faces +z');area+=z/2;}
+ assert.ok(Math.abs(area-(12000*12000-2100*1700))<1,'exactly the frame (no overlap, no gap)');
+ /* the quad's own uv at its corners (world.ts: u = (x + 1050) / 1400, v = (y + 850) / 1400) */assert.deepEqual([r.uv[8],r.uv[9],r.uv[12],r.uv[13]],[0,1700/1400,2100/1400,0]);});
+
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
