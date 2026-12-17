@@ -394,7 +394,7 @@ ok('23b CAM-P0k look-back budget (content.ts budgetStep): never over budget (dro
  let flips=0;const s4=new Set();let prev=new Set();for(let k=0;k<40;k++){const c=cands.map(x=>({...x,enter:(x.it+k)%7!==0,keep:true}));K.budgetStep(s4,c,budget-(100+s4.size));for(const x of s4)if(!prev.has(x))flips++;for(const x of prev)if(!s4.has(x))flips++;prev=new Set(s4);}
  assert.ok(flips<=B.step*40,'bounded');});
 ok('23c CAM-P0k (owner 208) the pitch + apron are open to the chosen view: zoneHold with the pitch zone: no claim on the pitch, the stadium camera in the rows / tunnels, one hand-over each way with hysteresis',()=>{
- const I=load(path.join(base,'lib/town/camViews/index.ts')),S=I.S2,Z=I.PITCH_ZONE;assert.ok(I.onPitch(S.x,S.z,0)&&I.onPitch(S.x+37,S.z+55,0)&&!I.onPitch(S.x+39.5,S.z,0)&&!I.onPitch(S.x,S.z+57.5,0));
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),S=I.S2,Z=I.PITCH_ZONE;assert.ok(I.onPitch(S.x,S.z,0)&&I.onPitch(S.x+35,S.z+53,0)&&!I.onPitch(S.x+37.6,S.z,0)&&!I.onPitch(S.x,S.z+55.1,0));/* the claim edge (+m) stays inside the first rows (40 / 57.5) */assert.ok(Z.hx+Z.m<40&&Z.hz+Z.m<57.5);
  const st={on:false,t:9};let n=0,prev=false;const H=I.ST_HYST;
  const at=x=>{const dp=Math.abs(x)-Z.hx;/* inside the outline */const deep=!(Math.abs(x)<Z.hx+Z.m),still=!(Math.abs(x)<Z.hx-Z.m);I.zoneHold(st,deep,still,1/30);if(st.on!==prev){n++;prev=st.on;}};
  for(let i=0;i<300;i++)at(i*.03);for(let i=0;i<300;i++)at(9-i*.03);for(let i=0;i<120;i++)at(Z.hx+Math.sin(i*.4)*1.2);

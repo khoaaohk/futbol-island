@@ -113,7 +113,7 @@ const ZH={on:false,t:9};
  *  rows: sides 40 m, ends 57.5 m from the centre, layout.ts sides.inner, less 2 m) are open to the CHOSEN view; the rest of the bowl
  *  (rows, concourse, tunnels, gate passages, shop rooms) keeps the stadium's own cameras. Hysteresis: the claim is taken only `m` m off
  *  the zone, given back only `m` m into it (with ST_HYST.dwell). Pure (tests/camviews-core.cjs 23c). */
-export const PITCH_ZONE={hx:38,hz:55.5,m:1.5};
+export const PITCH_ZONE={hx:36,hz:53.5,m:1.5};/* build 2: the claim is taken 2.5 m before the first rows / the tunnel mouth (was at the mouth: one steep frame) */
 export function onPitch(x:number,z:number,m:number,c:{x:number;z:number}=S2){return Math.abs(x-c.x)<PITCH_ZONE.hx+m&&Math.abs(z-c.z)<PITCH_ZONE.hz+m;}
 /** CAM-P0k (owner 207: the exhibition not drawn from the rim): the match's effects are drawn whenever the camera can see the pitch: within
  *  the bowl's outline + 30 m, or over the rim within `D` + 100 m of the centre. Pure (23d). */
@@ -156,7 +156,8 @@ export const CROWN_KINDS=new Set(['tree','palm','fruit-tree','small-tree']),CROW
 const TRAIN_OUT={k:0,x:0,u:0,y:0};
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
- return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${w.assets?.length}:${!!s2Land()}`;if(k===key)return ctx;key=k;
+ return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const P0=g.__fi2?.player?.root.position,pin=!!s2Land()&&!!P0&&inBowl(P0.x,P0.z,0);/* CAM-P0k: inside the bowl its solid camera box is not a wall (Close on the pitch rose to a top-down view) */
+  const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${w.assets?.length}:${!!s2Land()}:${pin}`;if(k===key)return ctx;key=k;
   const slabs:Box[]=[];for(const c of w.canopies??[])slabs.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});const slabG=boxGrid(slabs);
   /* CAM-P0j (audit 2, M5: the plaza palms' crowns from 2.1 m (the arm pulled to 0.33): the walkable surface counts every landable deck /
      canopy whatever its height (rooftopTravel surface: landableDeckHeight ignores `from`), so a crown under a deck, and the arm's "ground"
@@ -164,7 +165,7 @@ function armCtx(){
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
   const crowns:Box[]=[],sf=g.__fi2?.rooftop;for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
   const tr=()=>g.__fi2?.trains;
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[])]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()&&!pin?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[])]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
    ground:(x,z)=>{let y=g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;}};
   return ctx;};
