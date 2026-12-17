@@ -31,6 +31,8 @@ const SKIP_ROLE=/windowPaint/;
 /** a textured material's colour stands for its picture's average (no picture decode in Node): a warm light grey */
 const TEX_AVG=[.72,.68,.62];
 const SMALL=2,FLAT=.6;
+/** pieces of at most EXACT triangles (wall boxes, gable roofs, canopies) keep their own triangles; the rest are clustered */
+const EXACT=24;
 
 function loadDecoder(){
  const ts=require('node:module').createRequire(path.join(base,'package.json'))('typescript');
@@ -48,7 +50,7 @@ function matInfo(rec){if(!rec)return null;if(SKIP_RECIPE.test(rec.recipe||'')||S
 
 /** Builds the far geometry of one tile from its sources [{pos,col,idx,starts,kinds,mat}]. Returns {pos,nrm,col,tris,grid}. */
 function buildTile(src,grid){
- const cl=new Map(),tri=new Map();let lumps=[];
+ const cl=new Map(),tri=new Map();let lumps=[];const direct=[];let nExact=0,nClus=0;
  const cid=(x,y,z)=>{const k=Math.floor(x/grid)+','+Math.floor(y/grid)+','+Math.floor(z/grid);let c=cl.get(k);if(!c){c={id:cl.size,x:0,y:0,z:0,n:0};cl.set(k,c);}c.x+=x;c.y+=y;c.z+=z;c.n++;return c.id;};
  for(const s of src){const {pos,col,idx,mat,v0,v1,i0,i1:t,kind}=s;
   {
@@ -63,6 +65,15 @@ function buildTile(src,grid){
    if(!kind&&size<SMALL)continue;
    if(Math.max(x1-x0,z1-z0)>120)continue;// long thin runs (rails, wires, sea-wall rails): not a skyline shape
    if(y1-y0<FLAT)continue;// ground overlays / decks: the far land carries the ground
+   const nt=(t-i0)/3;
+   if(nt<=EXACT){nExact++;// a simple piece (a wall box, a gable roof, a canopy): its own triangles, flat
+    for(let i=i0;i<t;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];const A=[pos[a*3],pos[a*3+1],pos[a*3+2]],Bv=[pos[b*3],pos[b*3+1],pos[b*3+2]],C=[pos[c*3],pos[c*3+1],pos[c*3+2]];
+     const ux=Bv[0]-A[0],uy=Bv[1]-A[1],uz=Bv[2]-A[2],vx=C[0]-A[0],vy=C[1]-A[1],vz=C[2]-A[2];let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const l=Math.hypot(...n);if(!(l>1e-6))continue;n=n.map(q=>q/l);
+     const ca=albedo(a),cb=albedo(b),cc=albedo(c),col=[(ca[0]+cb[0]+cc[0])/3,(ca[1]+cb[1]+cc[1])/3,(ca[2]+cb[2]+cc[2])/3];direct.push([A,Bv,C,n,col]);}
+    continue;}
+   // a complex piece (a building with its windows / balconies / trims, a round tower, the bowl): vertex clustering below. (FAR-1 spike:
+   // its axis box, even inset 0.6 m and in the dominant face colour, read as dark slabs over the real fronts: rejected, far1/pictures/c6.jpg)
+   nClus++;
    for(let i=i0;i<t;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];
     const ax=pos[a*3],ay=pos[a*3+1],az=pos[a*3+2],bx=pos[b*3],by=pos[b*3+1],bz=pos[b*3+2],cx=pos[c*3],cy=pos[c*3+1],cz=pos[c*3+2];
     const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,ar=Math.hypot(nx,ny,nz)/2;if(!(ar>1e-6))continue;
@@ -81,12 +92,13 @@ function buildTile(src,grid){
   if(gx*n[0]+gy*n[1]+gz*n[2]<0){const t=b;b=c;c=t;}// keep the source side facing out
   n=[gx/gl,gy/gl,gz/gl];if(n[0]*e.nx+n[1]*e.ny+n[2]*e.nz<0)n=n.map(v=>-v);
   const col=[e.r/e.ar,e.g/e.ar,e.b/e.ar];push(a,n,col);push(b,n,col);push(c,n,col);}
+ for(const [a,b,c,n,col] of direct){push(a,n,col);push(b,n,col);push(c,n,col);}
  // tree lumps: octahedron (8 faces), flat normals
  const OCT=[[0,1,0],[1,0,0],[0,0,1],[-1,0,0],[0,0,-1],[0,-1,0]],F=[[0,2,1],[0,3,2],[0,4,3],[0,1,4],[5,1,2],[5,2,3],[5,3,4],[5,4,1]];
  for(const l of lumps){const v=OCT.map(o=>[l.x+o[0]*l.rx,l.y+o[1]*l.ry,l.z+o[2]*l.rz]);
   for(const f of F){const a=v[f[0]],b=v[f[1]],c=v[f[2]];const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const nl=Math.hypot(...n)||1;n=n.map(q=>q/nl);
    const sh=f[0]===5?.82:1;push(a,n,l.c.map(q=>q*sh));push(b,n,l.c.map(q=>q*sh));push(c,n,l.c.map(q=>q*sh));}}
- return {pos:new Float32Array(P_),nrm:new Float32Array(N),col:Cc,tris:P_.length/9,lumps:lumps.length,grid};}
+ if(process.env.FAR_DEBUG)console.error('tile modes exact',nExact,'cluster',nClus);return {pos:new Float32Array(P_),nrm:new Float32Array(N),col:Cc,tris:P_.length/9,lumps:lumps.length,grid,nExact,nClus};}
 
 /** Reads one bake and returns the far chunks (writer input for encodePack). */
 function farChunks(root,bakeId,L,o={}){
@@ -107,7 +119,7 @@ function farChunks(root,bakeId,L,o={}){
     for(let i=v0*3;i<v1*3;i+=3){const x=pos[i],y=pos[i+1],z=pos[i+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
     /* FAR-1: a piece belongs to the tile of its own centre (a chunk's cell is where it was batched: the island-wide chunks sit in 0:0) */
     const tile=tileOf((x0+x1)/2,(z0+z1)/2);if(want&&!want.has(tile))continue;let q=byTile.get(tile);if(!q){q=[];byTile.set(tile,q);}
-    q.push({pos,col,idx,mat,v0,v1,i0,i1:t,kind,box:[x0,y0,z0,x1,y1,z1]});}}}
+    const rec={pos,col,idx,mat,v0,v1,i0,i1:t,kind,box:[x0,y0,z0,x1,y1,z1]};q.push(rec);if(o.collect&&!TREES.has(kind)&&y1-y0>=FLAT&&(kind||Math.max(x1-x0,y1-y0,z1-z0)>=SMALL))o.collect.push(rec);}}}
  const out=[];let tris=0;
  for(const [tile,src] of [...byTile].sort((a,b)=>a[0]<b[0]?-1:1)){let g=o.grid||FAR_GRID,r=buildTile(src,g);while(r.tris>TILE_CAP&&g<12){g+=1;r=buildTile(src,g);}
   if(!r.tris)continue;tris+=r.tris;out.push({tile,r});}
