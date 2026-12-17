@@ -423,10 +423,12 @@ ok('23e CAM-P0k wall slide: a wall right behind the walker (Coaches Centre / sta
    if(last)jump=Math.max(jump,cam.position.distanceTo(last));last=cam.position.clone();}}
   console.log('     '+n+': lost '+lost+', nearest lens '+minD.toFixed(2)+' m, lowest pitch '+minP.toFixed(0)+' deg, biggest step '+jump.toFixed(2)+' m');assert.equal(lost,0,n);assert.ok(minD>=1.2,n+' lens');assert.ok(minP>=-36,n+' pitch');}});
 ok('23f CAM-P0k M8: the stadium\'s overhead canopies / awnings are in the roofs grid (Close rises over them)',()=>{const I=load(path.join(base,'lib/town/camViews/index.ts'));assert.ok(I.S2_OVERHEAD.length>=4&&I.S2_OVERHEAD.some(b=>Math.abs(b.x+202.5)<1&&b.top>13));});
-ok('24a FAR-1 far layer rule: a tile draws past farNear (max 45 m, 0.3 x D) with 10 m hysteresis; never flickers on a slow approach',()=>{
+ok('24a FAR-1 far layer rule: a tile draws past farNear (max 45 m, 0.3 x D) and when it reaches past the detail (0.9 D), 10 m hysteresis; never flickers on a slow approach',()=>{
  const F=load(path.join(base,'lib/town/camViews/far.ts'));assert.equal(F.farNear(100),45);assert.equal(F.farNear(200),60);
  let on=false,n=0;for(let i=0;i<400;i++){const e=120-i*.25+Math.sin(i)*3;const v=F.farTileOn(on,e,60);if(v!==on){n++;on=v;}}assert.ok(n<=2,'toggles '+n);
- assert.ok(!F.farTileOn(false,65,60)&&F.farTileOn(false,71,60)&&F.farTileOn(true,61,60)&&!F.farTileOn(true,59,60));});
+ assert.ok(!F.farTileOn(false,65,60)&&F.farTileOn(false,71,60)&&F.farTileOn(true,61,60)&&!F.farTileOn(true,59,60));
+ /* a tile wholly inside the detail's reach (farthest point < 0.9 D) is not drawn; one reaching past it is */
+ assert.ok(!F.farTileOn(true,80,60,130,135)&&F.farTileOn(true,80,60,140,135)&&!F.farTileOn(false,80,60,140,135)&&F.farTileOn(false,80,60,146,135));});
 ok('24b FAR-1 the far file: bake encoder -> runtime parser round trip (super tile + member runs, one draw when all are far; views on the buffer, positions within 1 mm per 100 m, colours / normals kept)',()=>{
  const B=require(path.join(base,'scripts/bake-island-far.cjs')),F=load(path.join(base,'lib/town/camViews/far.ts'));
  const pos=new Float32Array([0,0,0,10,0,0,0,10,5, 100,2,3,90,8,3,95,20,40]),nrm=new Float32Array([0,0,1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0]),col=[.5,.25,1,.5,.25,1,.5,.25,1,0,1,0,0,1,0,0,1,0];

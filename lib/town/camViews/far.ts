@@ -20,12 +20,15 @@
  */
 export const FAR={/** m: tiles nearer than this never draw their far mesh (close up the clusters / lumps would show through gaps) */nearMin:45,
  /** x the content distance */nearK:.3,/** m of hysteresis to come back */hyst:10,/** s after the first low-view frame before the file is fetched (idle) */delay:2.5,
+ /** a tile wholly inside this x the content distance is covered by the drawn detail: its far mesh is not drawn (saves its draw in town) */cover:.9,
  /** polygon offset (depth units) that keeps the underlay behind the real surfaces */offF:2,offU:4} as const;
 export const FAR_MAGIC=0x31464946;// 'FIF1'
 /** The far distance (m) for a content distance D. */
 export function farNear(D:number){return Math.max(FAR.nearMin,D*FAR.nearK);}
-/** Pure (tests/camviews-core.cjs 24a): is a tile drawn this rebuild? `edge` = horizontal distance (m) from the camera to the tile's box. */
-export function farTileOn(was:boolean,edge:number,near:number,hyst:number=FAR.hyst){return was?edge>near:edge>near+hyst;}
+/** Pure (tests/camviews-core.cjs 24a): is a tile drawn this rebuild? `edge` / `out` = horizontal distance (m) from the camera to the
+ *  nearest / farthest point of the tile's box; `cover` = the distance the detailed batches reach (FAR.cover x D): a tile wholly inside it is
+ *  drawn by its detail (nothing to stand in for). Hysteresis on both edges. */
+export function farTileOn(was:boolean,edge:number,near:number,out=Infinity,cover=0,hyst:number=FAR.hyst){return was?edge>near&&out>cover:edge>near+hyst&&out>cover+hyst;}
 export type FarMember={k:string;s:number;n:number;b:[number,number,number,number];t:number};
 /** One draw unit: a SUPER tile (3 x 3 area tiles) with its member 100 m tiles as contiguous vertex runs. */
 export type FarTile={k:string;n:number;c:[number,number,number];h:[number,number,number];r:number;pos:Int16Array;nrm:Int8Array;col:Uint8Array;m:FarMember[]};
@@ -68,7 +71,7 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch}){
      const g=new GeoC() as unknown as Geo;g.setAttribute('position',pa);g.setAttribute('normal',na);g.setAttribute('color',ca);g.setDrawRange(s,n);g.computeBoundingSphere();
      if(b&&g.boundingSphere){/* the member's own sphere, in the super tile's unit space (the mesh scale maps it; three scales the radius by the largest axis) */const hm=Math.max(t.h[0],t.h[1],t.h[2]);
       g.boundingSphere.center.set(((b[0]+b[2])/2-t.c[0])/t.h[0],0,((b[1]+b[3])/2-t.c[2])/t.h[2]);g.boundingSphere.radius=Math.hypot((b[2]-b[0])/2,t.h[1],(b[3]-b[1])/2)/hm;}
-     const ms=new MeshC(g,m);ms.name=name;ms.castShadow=false;ms.receiveShadow=false;ms.position.set(t.c[0],t.c[1],t.c[2]);ms.scale.set(t.h[0],t.h[1],t.h[2]);ms.matrixAutoUpdate=false;ms.updateMatrix?.();ms.visible=false;root.add!(ms);return ms;};
+     const ms=new MeshC(g,m);ms.name=name;/* never hit by the game's ray casts (three's Raycaster ignores `visible`) */(ms as unknown as {raycast:()=>void}).raycast=()=>{};ms.castShadow=false;ms.receiveShadow=false;ms.position.set(t.c[0],t.c[1],t.c[2]);ms.scale.set(t.h[0],t.h[1],t.h[2]);ms.matrixAutoUpdate=false;ms.updateMatrix?.();ms.visible=false;root.add!(ms);return ms;};
     const all=mk('island-far-'+t.k,0,t.n,null),mem:M[]=t.m.map(q=>({k:q.k,m:mk('island-far-'+q.k,q.s,q.n,q.b),x0:q.b[0],z0:q.b[1],x1:q.b[2],z1:q.b[3],t:q.n/3}));
     tiles.push({k:t.k,all,mem});S.tris+=t.n/3;S.gpu+=t.n*12;S.tiles+=mem.length;}
    sc.add!(root);root.updateMatrixWorld?.(true);group=root;S.supers=tiles.length;S.bytes=e.bytes;S.raw=buf.byteLength;S.state='ready';S.loadMs=Math.round(performance.now()-t0);
@@ -78,7 +81,7 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch}){
   tick(sc:Obj,world:string,dt:number){if(S.state==='idle'){S.state='wait';S.wait=FAR.delay;}if(S.state==='wait'){S.wait-=dt;if(S.wait<=0){S.state='loading';const go=()=>{void load(sc,world);};const ric=(globalThis as {requestIdleCallback?:(f:()=>void,o?:{timeout:number})=>void}).requestIdleCallback;if(ric)ric(go,{timeout:1500});else setTimeout(go,0);}}},
   /** Each content rebuild (0.25 s): which tiles draw. */
   scan(cx:number,cz:number,D:number){if(S.state!=='ready')return;const near=farNear(D);let n=0,tr=0;const on:boolean[]=[];
-   for(const t of tiles){on.length=0;for(const q of t.mem){const dx=Math.max(q.x0-cx,0,cx-q.x1),dz=Math.max(q.z0-cz,0,cz-q.z1),v=farTileOn(S.shown.has(q.k),Math.hypot(dx,dz),near);on.push(v);if(v){S.shown.add(q.k);tr+=q.t;}else S.shown.delete(q.k);}
+   for(const t of tiles){on.length=0;for(const q of t.mem){const dx=Math.max(q.x0-cx,0,cx-q.x1),dz=Math.max(q.z0-cz,0,cz-q.z1),ox=Math.max(cx-q.x0,q.x1-cx),oz=Math.max(cz-q.z0,q.z1-cz),v=farTileOn(S.shown.has(q.k),Math.hypot(dx,dz),near,Math.hypot(ox,oz),D*FAR.cover);on.push(v);if(v){S.shown.add(q.k);tr+=q.t;}else S.shown.delete(q.k);}
     const w=superDraw(on);t.all.visible=w==='all';if(w==='all')n++;t.mem.forEach((q,i)=>{q.m.visible=w==='some'&&on[i];if(q.m.visible)n++;});}
    S.drawn=n;S.drawnTris=tr;},
   /** Is the far layer drawing at (x, z)? (pop counter: a batch shown over a drawn tile is a refinement, not a pop from empty) */

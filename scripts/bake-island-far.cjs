@@ -3,8 +3,10 @@
 // comic bake and, with FI_BAKE_S2=1, the lag_stadium2 bake: public/island/current*.json -> <bakeId>/packs/{manifest,chunks-meta,
 // materials}.json + the content-addressed /island/p/*.bin packs) and writes, per bake, ONE extra pack of low-detail meshes: one mesh per
 // 100 m area tile (the area packs' own tile: scripts/island-area-plan.cjs TILE), made of
-//  - every building / big structure piece of the tile's chunks (the bake's own merged geometry, pieces from chunks-meta) simplified by
-//    vertex clustering on a FAR_GRID m grid (flat faces, area-weighted albedo per face = material colour x vertex colour: no textures),
+//  - every building / big structure piece of the tile's chunks (the bake's own merged geometry, pieces from chunks-meta): a simple piece
+//    (<= EXACT triangles: wall boxes, gable roofs, canopies) as its own triangles; a complex one simplified by vertex clustering on a
+//    FAR_GRID m grid (cluster = the mean of its vertices: inside a convex hull, so the detailed batch covers it); flat faces, albedo per
+//    face = material colour x vertex colour (area-weighted; no textures),
 //  - every tree / palm / bush as one green lump (an 8-triangle octahedron over its canopy),
 //  - no lamps, poles, signs, benches, fences ... (the fishing backdrop's DROPPED_KINDS), no ground overlays (flat pieces, ground / path /
 //    trail / pond / sign materials).
