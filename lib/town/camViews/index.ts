@@ -6,6 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
+import {createContentGate,contentDist,STADIUM_PAD,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -96,6 +97,9 @@ const g=globalThis as G;
  *  chunk is up) = the bowl's footprint + its own inside zones (hub view 'inside': the gate tunnels, the concourse) only: the plaza, the
  *  globe pool, the east square and the road are open island (all four views). The old stadium only without it. */
 const s2Land=()=>g.__fiStadium2Land?.S2RT as {hub?:{view:()=>string}|null;mod?:unknown}|undefined;
+/** CAM-P0g: over the bowl's footprint + `pad` m (the content gate's "follows the bowl" test; no module yet = the box) */
+function inBowl(x:number,z:number,pad:number){const rt=s2Land(),ib=(rt?.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl;
+ return rt?(ib?ib(x,z,-pad):Math.abs(x-S2.x)<S2.bowlW/2+pad&&Math.abs(z-S2.z)<S2.bowlL/2+pad):Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+pad&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+pad;}
 function inStadium(x:number,z:number){
  const rt=s2Land();
  /* CAM-P0f: the bowl's real (rounded) outline + 2 m once its module is up (was the 165 x 205 box: at Gate B the hold lasted to ~18 m out) */
@@ -180,6 +184,13 @@ function createRuntime(){
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
  let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ /* CAM-P0g: the content distance + haze of the low views (content.ts): one wrap of the renderer's render, restored after each call */
+ let bowlMesh:{visible:boolean;parent:unknown}|null=null,bowlLook=0;
+ const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
+  if((!bowlMesh||!bowlMesh.parent)&&performance.now()-bowlLook>2000){bowlLook=performance.now();bowlMesh=null;let sc=g.__fi2?.player?.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown}|undefined;while(sc&&sc.parent)sc=sc.parent as typeof sc;bowlMesh=(sc?.getObjectByName?.('stadium2-outer') as typeof bowlMesh)??null;}
+  if(!bowlMesh)return false;for(let n:{visible:boolean;parent:unknown}|null=bowlMesh;n;n=n.parent as typeof n)if(!n.visible)return false;return true;};
+ const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown});let wrapped:unknown=null;
+ const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r||wrapped===r)return;wrapped=r;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);try{return orig.call(this,s,c);}finally{undo();}};};
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,cap:xs?XS_CAP:undefined,lift:0};
  const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];let mark:HTMLElement|null=null,markS='',markA=NaN;
  function dom(F:Fi2){
@@ -230,6 +241,10 @@ function createRuntime(){
   if(!projOf){projOf=Object.getPrototypeOf(P) as ProjProto;if(!projOf.__cv){const orig=projOf.project;projOf.__cv=true;projOf.project=function(this:V3,c:unknown){if(!PR.on||c!==PR.cam)return orig.call(this,c);const x=this.x,y=this.y,z=this.z;orig.call(this,c);if(this.z>=-1&&this.z<=1)return this;
     const dx=x-PR.x,dz=z-PR.z,dd=dx*dx+dz*dz;if(dd>PROMPT.r*PROMPT.r||y>PR.y+PROMPT.up||dd<.36&&y<PR.y+2)return this;this.x=0;this.y=PROMPT.y;this.z=0;return this;};}}
   PR.on=d.writing&&(d.target==='behind'||d.target==='eye')&&!(fr.bits&1);PR.cam=cam;PR.x=P.x;PR.y=P.y;PR.z=P.z;
+  // CAM-P0g: low views: content (buildings / trees / props batches, small groups, moving units) to the content distance (130 / 190 m at
+  // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
+  {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
+    cg.frame(sc,cam,true,contentDist(lowFar,cam.position.y-floorY,cam.far,xs?XS_CAP:Infinity),cam.far,dt);}else cg.frame(null as never,cam,false,0,0,dt);}
   // CAM-P0f cost: the stadium match's live effects (ball trail, sparkle, rings: 8 draws) are walled in: hidden while the walker is outside the bowl
   if(liveFx&&liveFx.visible&&!inStadium(P.x,P.z)){liveFx.visible=false;hid.push(liveFx);}
   // CAM-P0f (owner: "a shot goes where the camera looks"): Behind you / Eye level: a shot whose wind-up starts more than AIM_OFF off the
@@ -262,7 +277,7 @@ function createRuntime(){
   if(ms==='loose'&&mark&&bs){const a=Math.atan2(bs.x-P.x,bs.z-P.z)-d.yaw,w=Math.atan2(Math.sin(a),Math.cos(a));if(!(Math.abs(w-markA)<.03)){markA=w;(mark.lastChild as HTMLElement).style.transform=`rotate(${(-w).toFixed(3)}rad)`;}}
   if(cone){const on=d.writing;if(!on){if(cone.style.display!=='none')cone.style.display='none';}else{if(cone.style.display==='none')cone.style.display='';const a=Math.atan2(Math.sin(d.yaw),-Math.cos(d.yaw));if(!(Math.abs(a-coneA)<.02)){coneA=a;cone.style.transform=`rotate(${a.toFixed(3)}rad)`;}}}
  }
- return {d,frame,setCx(c:CX){cx=c;}};
+ return {d,frame,cg,setCx(c:CX){cx=c;}};
 }
 export type Runtime=ReturnType<typeof createRuntime>;
 

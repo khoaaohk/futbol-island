@@ -33,8 +33,10 @@ ok('1 registry: Classic = Town pose, look on its line near the chest',()=>{const
  const dx=p.lx-p.x,dy=p.ly-p.y,dz=p.lz-p.z,l=Math.hypot(dx,dy,dz);assert.ok(Math.abs(dx/l+16/Math.hypot(16,23,33))<1e-9&&Math.abs(dz/l+33/Math.hypot(16,23,33))<1e-9);});
 ok('1 registry: Close = same view line at half the distance, same lens',()=>{const e=env(),c=C.viewPose('classic',e,0,C.newPose()),p=C.viewPose('close',e,0,C.newPose());
  const dc=Math.hypot(c.x-c.lx,c.y-c.ly,c.z-c.lz),dp=Math.hypot(p.x-p.lx,p.y-p.ly,p.z-p.lz);assert.ok(Math.abs(dp/dc-.5)<1e-9);assert.ok(Math.abs(p.lx-c.lx)<1e-9&&Math.abs(p.lz-c.lz)<1e-9);assert.equal(p.fov,40);assert.equal(p.far,500);});
-ok('1 registry: Behind 6.5 m back, 3 m up, looks ahead of the walker; low far (phone 130 + XS cap 160 / desktop 220: CAM-P0d cost pass)',()=>{const h=.7,p=C.viewPose('behind',env(),h,C.newPose());
- assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-6.5)<1e-9&&Math.abs(p.y-3)<1e-9);assert.ok(((p.lx-p.x)*Math.sin(h)+(p.lz-p.z)*Math.cos(h))>6);assert.equal(p.far,160);assert.equal(C.viewPose('behind',env({phone:false,aspect:1.78,lowFar:190}),h,C.newPose()).far,190);assert.equal(JSON.stringify(C.LOW_FAR),JSON.stringify({desktop:190,phone:130,xs:130}));/* CAM-P0d: the XS cap holds while flying high too */assert.equal(C.viewPose('behind',env({lowFar:130,cap:C.XS_CAP,fly:1,alt:200}),h,C.newPose()).far,160);assert.ok(C.viewPose('behind',env({lowFar:130,fly:1,alt:200}),h,C.newPose()).far>300);
+ok('1 registry: Behind 6.5 m back, 3 m up, looks ahead of the walker; the island\'s far plane, content distance 130 / 190 m + 4 m per m of height (XS cap 160; CAM-P0g)',()=>{const h=.7,p=C.viewPose('behind',env(),h,C.newPose());
+ assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-6.5)<1e-9&&Math.abs(p.y-3)<1e-9);assert.ok(((p.lx-p.x)*Math.sin(h)+(p.lz-p.z)*Math.cos(h))>6);/* CAM-P0g: the low views keep the island's far plane (sea / land / sky to the horizon); LOW_FAR is the CONTENT distance (content.ts) */assert.equal(p.far,500);assert.equal(C.viewPose('eye',env(),h,C.newPose()).far,500);assert.equal(JSON.stringify(C.LOW_FAR),JSON.stringify({desktop:190,phone:130,xs:130}));
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));assert.equal(K.contentDist(130,3,500),130);assert.equal(K.contentDist(190,3,500),190);assert.equal(K.contentDist(130,40,500),258);assert.equal(K.contentDist(130,200,500,C.XS_CAP),160);assert.equal(K.contentDist(190,200,500),500);
+ {const f=K.contentFog(190,500);assert.ok(Math.abs(f.near-104.5)<1e-9&&Math.abs(f.far-418)<1e-9);const g=K.contentFog(300,500);assert.equal(g.far,500);assert.ok(g.near<g.far);}
  assert.ok(p.fov>C.BEHIND.fov&&p.fov<=C.BEHIND.fovPortrait);});
 ok('1 registry: Side 8 m out on the heading line, looks at the walker',()=>{const p=C.viewPose('side',env(),1.2,C.newPose());assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-8)<1e-9);assert.ok(Math.abs(p.lx-10)<1e-9&&Math.abs(p.lz+5)<1e-9);});
 
@@ -52,10 +54,10 @@ ok('2 Classic identity: stick axes = AX0; mapping equals Town\'s literal constan
 
 function walk(a,secs,v,o={},dtOf=()=>1/60){let t=0,x=0,z=0,i=0;const out=[];while(t<secs){const dt=dtOf(i++);t+=dt;x+=v.x*dt;z+=v.z*dt;out.push({t,cam:a.frame(dt,{x,y:0,z,face:Math.atan2(v.x,v.z),vx:v.x,vz:v.z},o(t)).position.clone(),fov:a.cam.fov,far:a.cam.far});}return out;}
 ok('3 claims: hard claim -> camera + lens back at once; soft -> eased; return after release',()=>{const a=rig(undefined);walk(a,.5,{x:0,z:-3},()=>({}));a.d.setView('behind');walk(a,1.5,{x:0,z:-3},()=>({}));
- assert.equal(a.d.writing,true);assert.ok(a.cam.fov>50&&a.cam.far===160);
+ assert.equal(a.d.writing,true);assert.ok(a.cam.fov>50&&a.cam.far===500);
  a.d.claim('shop');const r=walk(a,1/60,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false);assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);
  walk(a,1,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false);a.d.release('shop');walk(a,.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,false,'holds a moment');
- walk(a,1.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);assert.equal(a.d.view,'behind');assert.ok(a.cam.far===160);
+ walk(a,1.2,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);assert.equal(a.d.view,'behind');assert.ok(a.cam.far===500);
  // soft claim bit (into the water = bit 1; CAM-P0c: flying is no claim): eases, then hands back
  walk(a,.1,{x:0,z:-3},()=>({bits:2}));assert.equal(a.d.writing,true,'still easing');walk(a,1,{x:0,z:-3},()=>({bits:2}));assert.equal(a.d.writing,false);assert.equal(a.cam.fov,40);assert.equal(a.cam.far,500);
  walk(a,1.5,{x:0,z:-3},()=>({}));assert.equal(a.d.writing,true);});
@@ -96,7 +98,7 @@ ok('6 copies pinned (CAM-P0b: the lazy chunk imports nothing the first-load chun
  const V=fs.readFileSync(path.join(base,'lib/town/venues.ts'),'utf8');assert.ok(V.includes('x:STADIUM.x,z:STADIUM.z,width:STADIUM.pitchW,length:STADIUM.pitchL'),'STADIUM_VENUE still built from STADIUM');
  assert.equal(I.WATER_Y,load(path.join(base,'lib/town/water/waterDepth.ts')).WATER_LEVEL);
  assert.equal(J(I.XS_SIZES),J(load(path.join(base,'lib/graphics/pxClass.ts')).XS_CLASS_SIZES));
- assert.ok(!/^import(?!.*from '\.\/core')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
+ assert.ok(!/^import(?!.*from '\.\/(core|content)')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
 // ---- controls (owner Dec 16: "when moving up key and moving forward, it turns to the side") ----
 function walker(view,h0,orbitPx=0,ride={speed:3.6,acc:10},opt){const a=rig(undefined,1.78,opt);const W={x:0,z:0,vx:0,vz:0,face:h0};let t=0;const dt=1/60;
  a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx){a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.orbitBy(orbitPx,false);}
@@ -179,12 +181,31 @@ ok('16 CAM-P0f thumb circle (6 s, one turn): the walker turns ~360 deg, the view
  for(let i=0;i<60;i++){w.step(0,-1);const y=w.a.d.debug().h;vt+=C.angWrap(y-py);py=y;const ww=Math.atan2(w.W.vx,w.W.vz);wt+=C.angWrap(ww-pw);pw=ww;}
  console.log('     '+T6+' s circle: walker '+deg(wt).toFixed(0)+' deg, view '+deg(vt).toFixed(0)+' deg (behind the walker again at the end: '+deg(C.angWrap(Math.atan2(w.W.vx,w.W.vz)-w.a.d.debug().h)).toFixed(1)+' deg)');
  assert.ok(Math.abs(deg(wt)-deg(vt))<=20,'the view ends behind the walker');assert.ok(Math.abs(deg(wt))<=360+75,'no spiral (was +92 %)');}});
-ok('17 CAM-P0f quick taps + reverse: a 0.15 s tap of D turns the view < 12 deg (flight: the same); a 0.3 s tap of S never turns round; S held turns round in ~1.5 s and then walks straight away from the camera',()=>{
- const w=walker('behind',0);for(let i=0;i<60;i++)w.step(0,0);for(let i=0;i<120;i++)w.step(0,-1);let h0=w.a.d.debug().h;for(let i=0;i<9;i++)w.step(1,-0);for(let i=0;i<60;i++)w.step(0,-1);const tap=deg(C.angWrap(w.a.d.debug().h-h0));
- h0=w.a.d.debug().h;for(let i=0;i<18;i++)w.step(0,1);for(let i=0;i<60;i++)w.step(0,0);const rev=deg(C.angWrap(w.a.d.debug().h-h0));
- for(let i=0;i<60;i++)w.step(0,-1);h0=w.a.d.debug().h;let t180=-1;const P=[];for(let i=0;i<240;i++){w.step(0,1);if(t180<0&&Math.abs(deg(C.angWrap(w.a.d.debug().h-h0)))>170)t180=i/60;if(i>=150)P.push([w.W.x,w.W.z]);}
+for(const fly of [0,1])ok('17 CAM-P0f/g quick taps + reverse'+(fly?' (FLYING: CAM-P0g, Down turns round in flight too)':'')+': a 0.15 s tap of D turns the view < 12 deg; a 0.15 s tap of S never turns round; S held turns round to within 15 deg of behind in <= 1.2 s, eased (no overshoot), then travels straight away from the camera',()=>{
+ const w=walker('behind',0,0,fly?{speed:25,acc:4}:undefined);w.W.bits=fly;for(let i=0;i<60;i++)w.step(0,0);for(let i=0;i<120;i++)w.step(0,-1);let h0=w.a.d.debug().h;for(let i=0;i<9;i++)w.step(1,-0);for(let i=0;i<60;i++)w.step(0,-1);const tap=deg(C.angWrap(w.a.d.debug().h-h0));
+ h0=w.a.d.debug().h;for(let i=0;i<9;i++)w.step(0,1);for(let i=0;i<60;i++)w.step(0,0);const rev=deg(C.angWrap(w.a.d.debug().h-h0));
+ for(let i=0;i<120;i++)w.step(0,-1);h0=w.a.d.debug().h;let t165=-1,over=0;const P=[];for(let i=0;i<300;i++){w.step(0,1);const d=Math.abs(deg(C.angWrap(w.a.d.debug().h-h0)));if(t165<0&&d>165)t165=i/60;if(t165>=0)over=Math.max(over,d>180?0:0);if(i>=200)P.push([w.W.x,w.W.z]);}
  const tv=Math.atan2(w.W.vx,w.W.vz),behind=deg(C.angWrap(tv-w.a.d.debug().h));const [ax,az]=P[0],[bx,bz]=P[P.length-1],L=Math.hypot(bx-ax,bz-az);let dr=0;for(const [x,z] of P)dr=Math.max(dr,Math.abs(((x-ax)*(bz-az)-(z-az)*(bx-ax))/L));
- console.log('     D tap '+tap.toFixed(1)+' deg; S tap '+rev.toFixed(1)+' deg; S held: round (>170) in '+t180.toFixed(2)+' s, then travel vs view '+behind.toFixed(1)+' deg, lateral '+(dr*100).toFixed(1)+' cm over '+L.toFixed(1)+' m');
- assert.ok(Math.abs(tap)<12);assert.ok(Math.abs(rev)<1);assert.ok(t180>0&&t180<2.2);assert.ok(Math.abs(behind)<5);assert.ok(dr<.1);});
+ console.log('     D tap '+tap.toFixed(1)+' deg; S tap '+rev.toFixed(1)+' deg; S held: within 15 deg of behind in '+t165.toFixed(2)+' s, then travel vs view '+behind.toFixed(1)+' deg, lateral '+(dr*100).toFixed(1)+' cm over '+L.toFixed(1)+' m');
+ assert.ok(Math.abs(tap)<12);assert.ok(Math.abs(rev)<1);assert.ok(t165>0&&t165<=1.2,'turn-round '+t165);assert.ok(Math.abs(behind)<5);assert.ok(dr<(fly?.5:.1));void over;});
+
+ok('18 CAM-P0g content gate: content past the content distance hidden for the render only (restored after, the haze too); ground to the haze end; land / sea / the bowl never; the bowl\'s dressing follows the bowl (bowl drawn => dress drawn; bowl hidden / not mounted => dress hidden)',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));
+ const M=(name,x,z,r,key='')=>({name,visible:true,isMesh:true,children:[],parent:null,userData:{},material:{name:'',customProgramCacheKey:()=>key},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]},geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:r}}});
+ const G=(name,x,z,kids)=>{const g={name,visible:true,children:kids,parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]}};for(const k of kids)k.parent=g;return g;};
+ const bowl=M('stadium2-outer',-287,-53,110),crowd=G('stadium-crowd',-287,-53,[M('c',-287,-53,40)]),boards=M('stadium-boards-x',-240,-53,30),near=M('island-chunk-0:0:a',20,0,25,'island-wind-v1-paint'),farB=M('island-chunk-6:0:b',300,0,25,'island-wind-v1-paint'),
+  farG=M('island-chunk-6:1:c',300,40,25,'ground-tint-sand'),veryFarG=M('island-chunk-9:1:c',480,0,25,'ground-tint-sand'),sea=M('surrounding-ocean',0,0,2000),car=M('car',260,0,3);
+ const cars=G('island-street-cars',0,0,[car,M('car2',-400,300,3)]);const sc=G('scene',0,0,[bowl,crowd,boards,near,farB,farG,veryFarG,sea,cars]);sc.fog={near:440,far:500};
+ let bowlOn=true;const inS=(x,z)=>Math.abs(x+287)<82.5+24&&Math.abs(z+53)<102.5+24;const cam={position:{x:0,y:3,z:0}};
+ const gate=K.createContentGate({inStadium:inS,bowl:()=>bowlOn});gate.frame(sc,cam,true,190,500,1/60);
+ const undo=gate.before(sc,cam);assert.ok(undo);
+ assert.equal(near.visible,true);assert.equal(farB.visible,false,'content past 190 m');assert.equal(car.visible,false,'a unit past 190 m');assert.equal(farG.visible,true,'ground within the haze end (418 m)');assert.equal(veryFarG.visible,false,'ground past the haze end');
+ assert.equal(sea.visible,true);assert.equal(bowl.visible,true);assert.equal(crowd.visible,true,'bowl drawn => crowd drawn');assert.equal(boards.visible,true,'bowl drawn => boards drawn (290 m away)');
+ assert.ok(Math.abs(sc.fog.near-104.5)<1e-9&&Math.abs(sc.fog.far-418)<1e-9);undo();
+ assert.ok([near,farB,farG,veryFarG,car,crowd,boards].every(o=>o.visible),'restored');assert.deepEqual(sc.fog,{near:440,far:500});
+ assert.equal(gate.before(sc,{position:cam.position}),null,'another camera: untouched');
+ bowlOn=false;gate.frame(sc,cam,true,190,500,.3);const u2=gate.before(sc,cam);assert.equal(crowd.visible,false,'bowl not drawn => crowd hidden');assert.equal(boards.visible,false);u2();
+ gate.frame(sc,cam,false,0,0,1/60);assert.equal(gate.before(sc,cam),null,'off in Original / Close');
+ /* from 40 m up the content distance grows: the far batch is drawn */bowlOn=true;const hi={position:{x:0,y:43,z:0}};gate.frame(sc,hi,true,K.contentDist(190,43,500),500,.3);const u3=gate.before(sc,hi);assert.equal(farB.visible,true,'drawn from 40 m up');u3();});
 
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

@@ -75,7 +75,11 @@ export const RAISE={hold:.3,down:.8,steps:4,rate:2.2,max:.85};
  *  swings round behind the travel at TURN (~0.9 s) until the stick is let go. Rides: the turn slows by up to RIDE.slow from RIDE.from to
  *  RIDE.to m/s, and the view looks a little into the turn (lead = view turn rate x RIDE.lead s, at most RIDE.leadMax rad, eased).
  *  The earlier controls (design B: steer only within STICK.cone, S never swings) stay behind the dev URL &camswing=0. */
-export const SWING={rate:2.2,max:Math.PI/1.2},BACK=.35,RIDE={from:6,to:28,slow:.2,lead:.1,leadMax:.12,leadRate:3};
+/** CAM-P0g (owner: "when flying going backwards, it also doesn't change and turn the camera"; faster): Down held BACK s turns round on
+ *  foot, on rides AND in flight; the swing eases out at BACK_TURN (180 deg to within 15 deg of behind ~0.45 s after the reverse; ~1 s from the press; was ~1.85 s); a tap
+ *  shorter than BACK never swings. */
+export const BACK_TURN={rate:5.5,max:6};
+export const SWING={rate:2.2,max:Math.PI/1.2},BACK=.2,RIDE={from:6,to:28,slow:.2,lead:.1,leadMax:.12,leadRate:3};
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
@@ -94,7 +98,7 @@ export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  if(id==='classic'||id==='close'){classicLook(e,o);const k=id==='close'?CLOSE_K*(1+FLY.close*fs):1;o.x=o.lx+(e.fx-o.lx)*k;o.y=o.ly+(e.fy-o.ly)*k;o.z=o.lz+(e.fz-o.lz)*k;
   const a=e.orbit||0;if(a){const c=Math.cos(a),sn=Math.sin(a),turn=(x:number,z:number)=>{const dx=x-e.px,dz=z-e.pz;return [e.px+dx*c+dz*sn,e.pz-dx*sn+dz*c];};[o.x,o.z]=turn(o.x,o.z);[o.lx,o.lz]=turn(o.lx,o.lz);}
   return o;}
- const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),low=Math.min(e.far0,e.lowFar||LOW_FAR.desktop),far=low+(e.fly||0)*Math.min(Math.max(0,e.far0-low),Math.max(0,(e.alt||0)-FLY.farFrom)*FLY.farPerM),L=e.lift||0;o.far=Math.min(far,e.cap||Infinity);
+ const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),L=e.lift||0;/* CAM-P0g: the low views keep the island's far plane (sea, land, sky to the horizon); LOW_FAR is now the CONTENT distance (content.ts) */
  if(id==='behind'){const b=(BEHIND.back+LIFT.back*L)*(1+FLY.back*fs);o.x=e.px-sx*b;o.y=e.py+(BEHIND.up+LIFT.up*L)*(1+FLY.up*fs);o.z=e.pz-sz*b;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
  if(id==='eye'){o.x=e.px+sx*EYE.fwd;o.y=e.py+EYE.up;o.z=e.pz+sz*EYE.fwd;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down-FLY.down*(e.fly||0)-EYE.peek*(e.peek||0);o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;return o;}
  const so=SIDE.out+LIFT.back*L;o.x=e.px-sx*so;o.y=e.py+SIDE.up+LIFT.up*L;o.z=e.pz-sz*so;o.lx=e.px;o.ly=e.py+SIDE.look-PORTRAIT_DROP.side*k+LIFT.look*L;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
@@ -186,9 +190,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      line stays straight from the first step; a thumb pushed up-and-right within the cone keeps turning the view (a steer). */
   const spd=Math.hypot(tvx,tvz),mv=spd>TURN.min,low=target==='behind'||target==='eye',h0=h;
   if(!designB&&low){/* CAM-P0f: walk + ride = flight (see FLY / RIDE) */const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from));
-   if(mv&&lockAx){const ta=Math.atan2(tvx,tvz);h=f.reduced?ta:turnStep(h,ta,STEP,TURN);resetH=false;}
+   if(mv&&lockAx){const ta=Math.hypot(vx,vz)>TURN.min?Math.atan2(vx,vz):Math.atan2(tvx,tvz);/* CAM-P0g: the travel itself, not its 0.35 s low-pass (the turn-round starts as soon as the walker / flyer reverses) */h=f.reduced?ta:turnStep(h,ta,STEP,BACK_TURN);resetH=false;}
    else if(mv&&inOn&&inAng!==0&&Math.abs(inAng)<FLY.cone){RT.rate=FLY.turn.rate*(1-RIDE.slow*rk);RT.max=FLY.turn.max*(1-RIDE.slow*rk);h=turnStep(h,angWrap(h-inAng),STEP,RT);resetH=false;}
-   if(!flyOn&&mv&&inOn&&Math.abs(inAng)>=FLY.cone&&!lockAx){backT+=STEP;if(backT>=BACK)lockReq=true;}else if(!lockAx)backT=0;
+   if(mv&&inOn&&Math.abs(inAng)>=FLY.cone&&!lockAx)/* CAM-P0g: flying too */{backT+=STEP;if(backT>=BACK)lockReq=true;}else if(!lockAx)backT=0;
    turnW=angWrap(h-h0)/STEP;const lt=Math.max(-RIDE.leadMax,Math.min(RIDE.leadMax,turnW*RIDE.lead))*rk;lead=f.reduced?0:lead+(lt-lead)*(1-Math.exp(-RIDE.leadRate*STEP));}
   else if(mv&&inOn&&inAng!==0&&Math.abs(inAng)<(flyOn?FLY.cone:STICK.cone)){h=turnStep(h,angWrap(h-inAng),STEP,flyOn?FLY.turn:TURN);resetH=false;}
   if(!low){lead=0;turnW=0;}
