@@ -24,6 +24,8 @@ import {guideQuizPart} from '@/lib/site/learningLd';
 import {abs,articleLd,breadcrumbLd,collectionLd,faqLd,firstSentence} from '@/lib/site/seo';
 import {SITE_UPDATED} from '@/lib/site/updated';
 import {hasEs,toEs} from '@/lib/i18n/esPaths';
+import {SITE_BOOKS,bookPath} from '@/lib/site/books';
+import {roleGuide} from '@/lib/site/related';
 import GameCard from '@/components/site/GameCard';
 import CloseWin from '@/components/site/CloseWin';
 import {termGameCard} from '@/lib/site/termGames';
@@ -234,6 +236,16 @@ export function TermEsPage({t}:{t:EsTerm}){
 }
 
 // ---- positions --------------------------------------------------------------------------------------------------------------
+/** Dec 17 2026 (SEO batch 1; ~/Desktop/SEO/seo-ctr-and-es-books-2026-12-17.md part 3): the Spanish pop-up books whose player plays
+ *  this position (the same grouping as /es/books "por posición": the card's role and its position guide), plus two books whose
+ *  player is best known in a neighbouring role. Links from indexed Spanish lessons into the Spanish books. On the protected pages
+ *  (center back, attacking and central midfielder) they are only appended to "Sigue leyendo"; elsewhere a short section. */
+const BOOKS_ALSO:Readonly<Record<string,readonly string[]>>={'wingback':['davies'],'attacking-midfielder':['zidane']};
+const POS_BOOKS_IN_KEEP_READING=new Set(['center-back','attacking-midfielder','central-midfielder']);
+function positionBooksEs(p:{slug:string;path:string}){
+ return SITE_BOOKS.filter(b=>!!b.page&&((!!b.card&&roleGuide(b.card.role)?.path===p.path)||(BOOKS_ALSO[p.slug]??[]).includes(b.id)))
+  .map(b=>({path:toEs(bookPath(b.id)),name:`Historia de ${b.player} para niños`,line:'Cuento desplegable, en español'}));
+}
 function EsDiagram({id,format,lines,what,mark,markName,image}:{id:string;format:GuideFormatAll;lines:Parameters<typeof esLines>[0];what:string;mark?:string;markName?:string;image?:string}){
  const es=esLines(lines),desc=describeEs({format,what,lines:es,highlight:markName});
  return <figure className={styles.figure}>
@@ -282,6 +294,7 @@ export function PositionEsPage({p}:{p:EsPosition}){
  const H=ES_HUBS.positions,all=ES_POSITIONS(),f=formationBySlug(p.diagram)!,lower=p.name.toLowerCase();
  const crumbs=esLibCrumbs({name:H.crumb,path:H.path},{name:p.name,path:p.esPath}),quiz=positionQuizEs(p,all,SUITS_OPEN);
  const used=ES_FORMATIONS().filter(x=>x.lines.some(l=>l.spots.some(s=>s.pos===p.slug))),compare=ES_COMPARISONS().filter(c=>c.links.slice(0,2).some(l=>l.path===p.path));
+ const books=positionBooksEs(p);
  const facts:Fact[]=[{icon:'shirt',label:'Número de camiseta',value:p.numbers,href:'#number'},{icon:'tag',label:'Nombre corto',value:p.short},
   {icon:'lineup',label:'Dónde',value:`Diagrama ${f.shape}`,href:'#where'},{icon:'quiz',label:'Prueba rápida',value:`${quiz.length} preguntas`,href:'#quiz'}];
  return <>
@@ -310,6 +323,10 @@ export function PositionEsPage({p}:{p:EsPosition}){
   <Section id="small" title="En 7v7, 9v9 y futsal" fold><p>{p.small}</p></Section>
   {(esExample('soccer-positions/'+p.slug)??esExample(p.slug))&&<RuleExtraSection x={(esExample('soccer-positions/'+p.slug)??esExample(p.slug))!}/>/* Dec 4 2026 (not-indexed pass, batch 3; b5: a family-prefixed key where the slug is shared, e.g. goalkeeper = the drill guide too) */}
   <EsLocal k={`positions/${p.slug}`}/>
+  {!POS_BOOKS_IN_KEEP_READING.has(p.slug)&&books.length>0&&<Section id="cuentos" title="Cuentos de jugadores en esta posición">
+   <p>Historias reales y cortas de jugadores que juegan de {lower}, en español, con un libro desplegable para leer en línea.</p>
+   <LinkList links={books}/>
+  </Section>/* Dec 17 2026 (SEO batch 1) */}
   <QA id="faq" title={`Preguntas sobre: ${lower}`} faq={p.faq}/>
   <EsCoachNotes name={p.name} notes={p.notes}/>
   <GuideQuiz id="quiz" name={lower} questions={quiz} lang="es"/><TestYourself enPath={p.path} lang="es"/>
@@ -321,7 +338,8 @@ export function PositionEsPage({p}:{p:EsPosition}){
    {id:'terms',links:positionTermSlugs(p.slug).map(s=>ES_TERMS().find(x=>x.slug===s)!).map(x=>({path:x.esPath,name:`${x.name} (término)`,line:x.short}))},/* Nov 22 2026, as in English */
    {id:'rules',links:positionRuleSlugs(p.slug).map(s=>ES_RULES().find(x=>x.slug===s)!).map(x=>({path:x.esPath,name:x.h1,line:`${x.law}, con diagrama`}))},/* SEO batch A, Nov 25 2026, as in English */
    {id:'compare',label:'Comparar',icon:'swap',links:compare.map(c=>({path:c.esPath,name:c.h1,line:c.answer.split('. ')[0]+'.'}))},
-   {id:'related',label:'Posición',icon:'shirt',links:[...all.filter(x=>x.slug!==p.slug).map(x=>({path:x.esPath,name:x.name,line:`Número ${x.numbers}`})),{path:H.path,name:'Todas las posiciones del fútbol',line:H.blurb}]}],p.path,'es')}/>
+   {id:'related',label:'Posición',icon:'shirt',links:[...all.filter(x=>x.slug!==p.slug).map(x=>({path:x.esPath,name:x.name,line:`Número ${x.numbers}`})),{path:H.path,name:'Todas las posiciones del fútbol',line:H.blurb}]},
+   /* Dec 17 2026 (SEO batch 1): protected pages get the books appended here only */{id:'books',label:'Cuento',icon:'deck',links:POS_BOOKS_IN_KEEP_READING.has(p.slug)?books:[]}],p.path,'es')}/>
   <EsGuideEnd checked={FAMILY_CHECKED.positions} lessonId={p.lessons[0]?.id}/>
   <EsReadNext order={esOrder('positions')} path={p.esPath}/>
  </>;
