@@ -2,7 +2,7 @@
 import {prebuiltWanted,prebuiltWaitCap,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';
 import {useEffect,useState,type ComponentType} from 'react';
 import IslandReturnLoading from './IslandReturnLoading';
-import {loadGameModule,type GameModule} from './root/gameLoader';
+import type {GameModule} from './root/gameLoader';
 import {bootMark} from '@/lib/boot/perfMarks';
 /**
  * The room-trip return (/play?from=arcade|konbini|museum|shop → /island-return; Nov 10 2026 heat pass, docs/performance-guide.md
@@ -30,7 +30,7 @@ const nextSlice=()=>new Promise<void>(resolve=>{
 export default function IslandReturnWarm(){
  const [mount,setMount]=useState(false),[Town,setTown]=useState<ComponentType<{returningFromArcade?:boolean}>|null>(null);
  useEffect(()=>{
-  let cancelled=false,taken=false,G:GameModule|null=null;const game=async()=>{for(let i=0;i<3&&!cancelled;i++){const m=await loadGameModule();if(m){G=m;if(!cancelled)setTown(()=>m.Town);return m;}await new Promise(r=>setTimeout(r,800));}return null;};const done=()=>{if(cancelled||taken)return;taken=true;
+  let cancelled=false,taken=false,G:GameModule|null=null;const game=async()=>{for(let i=0;i<3&&!cancelled;i++){const m=await import('./root/gameLoader').then(L=>L.loadGameModule(),()=>null);/* a dynamic import: a static one put this file into a chunk /play's first frame loads (+0.7 KB gzip) */if(m){G=m;if(!cancelled)setTown(()=>m.Town);return m;}await new Promise(r=>setTimeout(r,800));}return null;};const done=()=>{if(cancelled||taken)return;taken=true;
    // Town renders its own copy of this loading screen: it must not replay the sign's arrival (IslandReturnLoading.module.css).
    document.documentElement.dataset.returnWarm='1';setMount(true);};
   try{if(new URLSearchParams(window.location.search).get('returnWarm')==='0'){void game().then(done);return;}}catch{}

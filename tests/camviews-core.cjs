@@ -36,7 +36,9 @@ ok('1 registry: Close = same view line at half the distance, same lens',()=>{con
 ok('1 registry: Behind 6.5 m back, 3 m up, looks ahead of the walker; the island\'s far plane, content distance 130 / 190 m + 4 m per m of height (XS cap 160; CAM-P0g)',()=>{const h=.7,p=C.viewPose('behind',env(),h,C.newPose());
  assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-6.5)<1e-9&&Math.abs(p.y-3)<1e-9);assert.ok(((p.lx-p.x)*Math.sin(h)+(p.lz-p.z)*Math.cos(h))>6);/* CAM-P0g: the low views keep the island's far plane (sea / land / sky to the horizon); LOW_FAR is the CONTENT distance (content.ts) */assert.equal(p.far,500);assert.equal(C.viewPose('eye',env(),h,C.newPose()).far,500);assert.equal(JSON.stringify(C.LOW_FAR),JSON.stringify({desktop:190,phone:130,xs:130}));
  const K=load(path.join(base,'lib/town/camViews/content.ts'));assert.equal(K.contentDist(130,3,500),130);assert.equal(K.contentDist(190,3,500),190);assert.equal(K.contentDist(130,40,500),258);assert.equal(K.contentDist(130,200,500,C.XS_CAP),160);assert.equal(K.contentDist(190,200,500),500);
- {const f=K.contentFog(190,500);assert.ok(Math.abs(f.near-104.5)<1e-9&&Math.abs(f.far-418)<1e-9);const g=K.contentFog(300,500);assert.equal(g.far,500);assert.ok(g.near<g.far);}
+ {const f=K.contentFog(190,1400);assert.ok(Math.abs(f.near-104.5)<1e-9&&f.far===1400&&Math.abs(f.ground-418)<1e-9);const g=K.contentFog(300,500);assert.equal(g.far,500);assert.equal(g.ground,500);assert.ok(g.near<g.far);}
+ /* the low views' camera far plane: past the island's (the sea / sky reach the horizon), more with height, <= 2000 */assert.equal(K.camFar(1400,3,500),1400);assert.equal(K.camFar(1000,60,500),1400);assert.equal(K.camFar(1400,200,500),2000);assert.equal(K.camFar(100,3,500),500);
+ assert.equal(C.viewPose('behind',env({camFar:1400}),h,C.newPose()).far,1400);assert.equal(C.viewPose('classic',env({camFar:1400}),h,C.newPose()).far,500);
  assert.ok(p.fov>C.BEHIND.fov&&p.fov<=C.BEHIND.fovPortrait);});
 ok('1 registry: Side 8 m out on the heading line, looks at the walker',()=>{const p=C.viewPose('side',env(),1.2,C.newPose());assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-8)<1e-9);assert.ok(Math.abs(p.lx-10)<1e-9&&Math.abs(p.lz+5)<1e-9);});
 
@@ -201,7 +203,7 @@ ok('18 CAM-P0g content gate: content past the content distance hidden for the re
  const undo=gate.before(sc,cam);assert.ok(undo);
  assert.equal(near.visible,true);assert.equal(farB.visible,false,'content past 190 m');assert.equal(car.visible,false,'a unit past 190 m');assert.equal(farG.visible,true,'ground within the haze end (418 m)');assert.equal(veryFarG.visible,false,'ground past the haze end');
  assert.equal(sea.visible,true);assert.equal(bowl.visible,true);assert.equal(crowd.visible,true,'bowl drawn => crowd drawn');assert.equal(boards.visible,true,'bowl drawn => boards drawn (290 m away)');
- assert.ok(Math.abs(sc.fog.near-104.5)<1e-9&&Math.abs(sc.fog.far-418)<1e-9);undo();
+ assert.ok(Math.abs(sc.fog.near-104.5)<1e-9&&sc.fog.far===500);undo();
  assert.ok([near,farB,farG,veryFarG,car,crowd,boards].every(o=>o.visible),'restored');assert.deepEqual(sc.fog,{near:440,far:500});
  assert.equal(gate.before(sc,{position:cam.position}),null,'another camera: untouched');
  bowlOn=false;gate.frame(sc,cam,true,190,500,.3);const u2=gate.before(sc,cam);assert.equal(crowd.visible,false,'bowl not drawn => crowd hidden');assert.equal(boards.visible,false);u2();

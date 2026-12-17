@@ -8,7 +8,7 @@ const read=f=>fs.readFileSync(f,'utf8'),code=s=>s.replace(/\/\*[\s\S]*?\*\//g,''
 const ok=(name,fn)=>{fn();console.log('ok  ',name);};
 ok('the return page imports no island module itself',()=>{const w=code(read('components/IslandReturnWarm.tsx'));
  assert(!/from\s+'\.\/Town'|from\s+'@\/components\/Town'/.test(w),'no static Town');assert(!/from\s+'@\/lib\/town\//.test(w),'no static lib/town module');
- assert(/from\s+'\.\/root\/gameLoader'/.test(w)&&/loadGameModule\(\)/.test(w),'Town comes through the game loader');
+ assert(/import\('\.\/root\/gameLoader'\)\.then\(L=>L\.loadGameModule\(\)/.test(w)&&!/^import \{[^}]*\} from '\.\/root\/gameLoader'/m.test(w),'Town comes through the game loader (a dynamic import: never in /play\'s first-frame chunks)');
  assert(/m\.warmIslandSteps\(\)/.test(w)&&/setTown\(\(\)=>m\.Town\)/.test(w),'the warm-up and Town are the game chunk\'s');
  const p=code(read('app/island-return/page.tsx'));assert(!/components\/Town|lib\/town\//.test(p),'the page itself pulls no island module');});
 ok('the game chunk carries Town; the loader runs the stadium entry first',()=>{

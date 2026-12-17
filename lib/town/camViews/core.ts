@@ -83,7 +83,7 @@ export const SWING={rate:2.2,max:Math.PI/1.2},BACK=.2,RIDE={from:6,to:28,slow:.2
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
-export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** CAM-P0d: hard far cap (the XS class: XS_CAP everywhere, flying too) */cap?:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number;/** low-passed speed m/s */spd?:number;/** height above the ground (m) */alt?:number;/** 0..1 Eye level looks down at the ball at the feet */peek?:number};
+export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** CAM-P0d: hard far cap (the XS class: XS_CAP everywhere, flying too) */cap?:number;/** CAM-P0g: the low views' camera far plane (content.ts camFar) */camFar?:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number;/** low-passed speed m/s */spd?:number;/** height above the ground (m) */alt?:number;/** 0..1 Eye level looks down at the ball at the feet */peek?:number};
 export const newPose=():Pose=>({x:0,y:0,z:0,lx:0,ly:0,lz:0,fov:40,far:500});
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
 export const portraitK=(aspect:number)=>clamp01((1.3-aspect)/.5);
@@ -98,7 +98,7 @@ export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  if(id==='classic'||id==='close'){classicLook(e,o);const k=id==='close'?CLOSE_K*(1+FLY.close*fs):1;o.x=o.lx+(e.fx-o.lx)*k;o.y=o.ly+(e.fy-o.ly)*k;o.z=o.lz+(e.fz-o.lz)*k;
   const a=e.orbit||0;if(a){const c=Math.cos(a),sn=Math.sin(a),turn=(x:number,z:number)=>{const dx=x-e.px,dz=z-e.pz;return [e.px+dx*c+dz*sn,e.pz-dx*sn+dz*c];};[o.x,o.z]=turn(o.x,o.z);[o.lx,o.lz]=turn(o.lx,o.lz);}
   return o;}
- const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),L=e.lift||0;/* CAM-P0g: the low views keep the island's far plane (sea, land, sky to the horizon); LOW_FAR is now the CONTENT distance (content.ts) */
+ const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),L=e.lift||0;o.far=Math.max(e.far0,e.camFar||0);/* CAM-P0g: the low views keep the island's far plane (sea, land, sky to the horizon); LOW_FAR is now the CONTENT distance (content.ts) */
  if(id==='behind'){const b=(BEHIND.back+LIFT.back*L)*(1+FLY.back*fs);o.x=e.px-sx*b;o.y=e.py+(BEHIND.up+LIFT.up*L)*(1+FLY.up*fs);o.z=e.pz-sz*b;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L;o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;return o;}
  if(id==='eye'){o.x=e.px+sx*EYE.fwd;o.y=e.py+EYE.up;o.z=e.pz+sz*EYE.fwd;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down-FLY.down*(e.fly||0)-EYE.peek*(e.peek||0);o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;return o;}
  const so=SIDE.out+LIFT.back*L;o.x=e.px-sx*so;o.y=e.py+SIDE.up+LIFT.up*L;o.z=e.pz-sz*so;o.lx=e.px;o.ly=e.py+SIDE.look-PORTRAIT_DROP.side*k+LIFT.look*L;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
@@ -144,7 +144,7 @@ export type Cam={position:{x:number;y:number;z:number;set(x:number,y:number,z:nu
 /** Town's claim bits (components/Town.tsx post()). */
 export const CLAIM_BITS=['flying','water','lesson','tunnel','train','match','roof','emote'] as const;
 const SOFT=new Set(['flying','water']);
-export type Frame={/** height above the ground (m) */alt?:number;peek?:number;dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;cap?:number;lift?:number};
+export type Frame={/** height above the ground (m) */alt?:number;peek?:number;dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;cap?:number;lift?:number;/** CAM-P0g */camFar?:number};
 /** CAM-P0c: the camera turned up round the walker's head toward overhead by r (0..1 of RAISE.max); the look point stays. */
 export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose){
  const ay=py+ARM.pivot,dx=p.x-px,dy=p.y-ay,dz=p.z-pz,hd=Math.hypot(dx,dz),L=Math.hypot(hd,dy);o.lx=p.lx;o.ly=p.ly;o.lz=p.lz;o.fov=p.fov;o.far=p.far;
@@ -252,7 +252,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Town, right after the follow camera's lookAt. */
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;
-   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
+   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
    if(!lens.mine&&!detected&&!claimed()){lens.fov0=cam.fov;lens.far0=cam.far;}env.fov0=lens.fov0;env.far0=lens.far0;
    lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */

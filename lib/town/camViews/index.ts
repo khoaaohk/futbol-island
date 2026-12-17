@@ -6,7 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
-import {createContentGate,contentDist,STADIUM_PAD,type Node as CNode} from './content';
+import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -235,6 +235,7 @@ function createRuntime(){
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99;
   const play=!!bs&&PLAY.has(bs.mode)||!!F.emoteTest?.moveFx?.s;/* CAM-P0c: not plain dribbling: the island's ball is always at the feet ('attached'), so Eye level would never walk */if(play&&!(fr.bits&1))eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying keeps Eye level (a pilot's view) */
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
+  fr.camFar=camFar(phone?CAM_FAR.phone:CAM_FAR.desktop,cam.position.y-WATER_Y,0);/* CAM-P0g: the low views' far plane (content.ts): never under the island's own (core: max with far0) */
   d.post(cam,fr);
   // CAM-P0f: world prompts (Enter, Talk, Board, Sit, Play, pick-ups, stores, ...) in Behind you / Eye level: an anchor within PROMPT.r m
   // of the walker that the low lens cannot project (behind it / at it) is placed centre-low above the stick instead of hidden
@@ -244,7 +245,7 @@ function createRuntime(){
   // CAM-P0g: low views: content (buildings / trees / props batches, small groups, moving units) to the content distance (130 / 190 m at
   // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
-    cg.frame(sc,cam,true,contentDist(lowFar,cam.position.y-floorY,cam.far,xs?XS_CAP:Infinity),cam.far,dt);}else cg.frame(null as never,cam,false,0,0,dt);}
+    cg.frame(sc,cam,true,contentDist(lowFar,cam.position.y-Math.min(floorY,WATER_Y),cam.far,xs?XS_CAP:Infinity),cam.far,dt);}else cg.frame(null as never,cam,false,0,0,dt);}
   // CAM-P0f cost: the stadium match's live effects (ball trail, sparkle, rings: 8 draws) are walled in: hidden while the walker is outside the bowl
   if(liveFx&&liveFx.visible&&!inStadium(P.x,P.z)){liveFx.visible=false;hid.push(liveFx);}
   // CAM-P0f (owner: "a shot goes where the camera looks"): Behind you / Eye level: a shot whose wind-up starts more than AIM_OFF off the

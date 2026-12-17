@@ -5,35 +5,39 @@
  * the far plane -> the far plane) went fully opaque at 190 m: the sea ended in a straight line, the dome's flat below-horizon colour
  * filled the gap, a hill or a flight saw a wall of haze.
  *
- * Now the camera keeps the island's own far plane (Original's: 500 m) and the short distance is a CONTENT distance:
- *  - `contentDist`: 130 / 190 m at eye height, growing with the camera's height over the ground (+CONTENT.k m per m above CONTENT.from):
- *    from a hill or in flight the island beyond is there (a 40 m flight: ~260 / 320 m), never past the far plane (XS: never past XS_CAP);
+ * Now the low views' camera reaches PAST the island's far plane (CAM_FAR: 1400 m desktop / 1000 m phone, more with height, at most
+ * 2000 m: the sea plane is 2 km round) so the sea, the land and the sky dome reach (almost) the true horizon, and the short distance is
+ * a CONTENT distance:
+ *  - `contentDist`: 130 / 190 m at sea-level eye height, growing with the camera's height over the sea (+CONTENT.k m per m above
+ *    CONTENT.from): from a hill or in flight the island beyond is there (40 m up: ~260 / 320 m), never past the far plane (XS: XS_CAP);
  *  - island content (the baked buildings / trees / props batches, small scene groups and moving units: cars, rides, boats, birds, signs,
  *    lamp heads, flags, wires) is not drawn past it (judged by the nearest point of its bounding sphere);
- *  - the ground overlays (paths, sand, asphalt, trails, hills) are drawn to the haze's end (`fogFar`); the base land, shore, sea and sky
- *    (a handful of big draws) to the far plane;
- *  - the haze: from CONTENT.fogNear x the content distance to CONTENT.fogFar x it (capped at the far plane), in the scene's background
- *    colour, which IS the sky dome's horizon stop (comicSky.ts uHorizon = the background): content fades toward the sky's own horizon
- *    colour; nothing tall is drawn past the haze's end (a fully hazed silhouette would read as a flat cut-out against the gradient).
- *  - the stadium is ONE thing: everything whose centre is over the bowl's footprint (+ STADIUM_PAD) keeps the bowl's rule (big: drawn to
- *    the far plane, in the same haze), so the bowl and its dressing (boards, crowd, scoreboard, arch, screens) show or fade together;
- *    while the new bowl is not mounted / not drawn (`bowl()` false: a deferred mount, a region hide) its dressing is not drawn either.
+ *  - the ground overlays (paths, sand, asphalt, trails) to CONTENT.ground x it; the base land (the island's foundation, grass, shore,
+ *    Summit Isle's hill), the sea and the sky (a handful of big draws) to the camera's far plane;
+ *  - the haze: linear from CONTENT.fogNear x the content distance to the camera's far plane, in the scene's background colour, which IS
+ *    the sky dome's horizon stop (comicSky.ts uHorizon = the background): a gentle tint near (7-12 % at the content distance), the sea
+ *    melting into the sky's own horizon colour only at the far plane (a strip of ~1-2 deg from a flight, none on foot: was a flat band
+ *    from 130-190 m out, ~8-12 deg from 40 m up);
  * Only for the length of one render of the island scene with the game camera (like lib/graphics/viewGate.ts): what is hidden is
  * restored after it, the fog's range too. The candidate lists are rebuilt every CONTENT.scan s (no per-object work per frame beyond one
  * flag per far object). Pure helpers first (tests/camviews-core.cjs).
  */
 export const CONTENT={/** m of content distance per m of camera height above `from` */k:4,from:8,/** haze starts at this x the content distance */fogNear:.55,
- /** haze is full at this x the content distance (capped at the far plane) */fogFar:2.2,/** bounding radius (m) above which a group is not "content" (land, sea, the bowl) */big:60,
+ /** ground overlays drawn to this x the content distance */ground:2.2,/** bounding radius (m) above which a group is not "content" (land, sea, the bowl) */big:60,
  /** s between list rebuilds */scan:.25,/** s between scene walks (new objects) */walk:4} as const;
 export const STADIUM_PAD=24;
 /** The content distance (m) for a camera `h` m over the ground. `base` = LOW_FAR for the device, `cap` = XS_CAP on the XS class. */
 export function contentDist(base:number,h:number,far:number,cap=Infinity){return Math.max(1,Math.min(far,cap,base+CONTENT.k*Math.max(0,h-CONTENT.from)));}
 /** The haze range for a content distance `D` under a far plane `far`. */
-export function contentFog(D:number,far:number){const f=Math.min(far,D*CONTENT.fogFar);return {near:Math.min(f-1,D*CONTENT.fogNear),far:f};}
+export function contentFog(D:number,far:number){return {near:Math.min(far-1,D*CONTENT.fogNear),far,ground:Math.min(far,D*CONTENT.ground)};}
+/** The low views' camera far plane (m): `base` (CAM_FAR for the device) + 10 m per m of height above 20 m, at most CAM_FAR_MAX, never under
+ *  the island's own far plane `far0`. */
+export const CAM_FAR={desktop:1400,phone:1000},CAM_FAR_MAX=2000;
+export function camFar(base:number,h:number,far0:number){return Math.max(far0,Math.min(CAM_FAR_MAX,base+10*Math.max(0,h-20)));}
 export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content */|2/* ground overlay */;
 /** Hidden for this render? `edge` = distance (m) from the camera to the nearest point of the thing's bounding sphere. `stadium` = its
  *  centre is over the bowl's footprint (+ pad): it follows the bowl (never hidden here). */
-export function hides(kind:Kind,edge:number,D:number,fogFar:number,stadium:boolean,bowl=true){if(stadium)return !bowl;if(kind===0)return false;return kind===1?edge>D:edge>fogFar;}
+export function hides(kind:Kind,edge:number,D:number,ground:number,stadium:boolean,bowl=true){if(stadium)return !bowl;if(kind===0)return false;return kind===1?edge>D:edge>ground;}
 
 type V3={x:number;y:number;z:number};
 type Geo={boundingSphere:{center:V3;radius:number}|null;computeBoundingSphere?():void};
@@ -42,7 +46,7 @@ export type Node={name:string;visible:boolean;isMesh?:boolean;isInstancedMesh?:b
 /** Never content: the land / sea / sky / player / FX roots and the stadium bowl's own meshes (big anyway). */
 const KEEP=/^(sky-dome|surrounding-ocean|island-shore-water|curved-island-foundation|interior-island-grass-tiles|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed)/;
 const keyOf=(m:unknown)=>{const k=m as {customProgramCacheKey?:()=>string;name?:string}|undefined;if(!k||Array.isArray(m))return '';try{return (k.name||'')+'|'+(k.customProgramCacheKey?k.customProgramCacheKey():'');}catch{return '';}};
-const GROUND=/ground-tint|summit-isle-(hill|sand|ground)|park-pond/;
+const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground-tint-(land|grass-edge)\b/;
 type Item={o:Node;kind:Kind;r:number;ox:number;oy:number;oz:number;fixed:boolean;stadium:boolean|null};
 /** Sphere of an object in world space: a mesh's own (static batches: fixed), a group's from its meshes (offset from its origin). */
 function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
@@ -54,10 +58,10 @@ function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
 /** `bowl()`: the new bowl is drawn (true) / not (false: not mounted yet, hidden); null = no new stadium in this world (nothing to follow). */
 export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null}){
  let items:Item[]=[],walkT=0,scanT=0,scene:Node|null=null;const far:Node[]=[],hidden:Node[]=[];
- const S={on:false,cam:null as unknown,D:0,fogNear:0,fogFar:0,stats:{items:0,far:0,hid:0}};
+ const S={on:false,cam:null as unknown,D:0,fogNear:0,fogFar:0,ground:0,stats:{items:0,far:0,hid:0}};
  function walk(sc:Node){items=[];const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;items.push({o:n,kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?o.inStadium(s.x,s.z):null});};
   for(const c of sc.children){if(c.isLight||c.isCamera||KEEP.test(c.name))continue;
-   if(c.name.startsWith('island-chunk')){if(c.isMesh)put(c,GROUND.test(keyOf(c.material))?2:1,true);continue;}
+   if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);if(!LAND.test(k))put(c,GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
    if(s.r<=CONTENT.big){put(c,1,false);continue;}
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
@@ -65,11 +69,11 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
   S.stats.items=items.length;}
  function scan(cx:number,cy:number,cz:number){far.length=0;const bw=o.bowl?.()!==false;
   for(const it of items){const e=it.o.matrixWorld.elements,x=e[12]+it.ox,y=e[13]+it.oy,z=e[14]+it.oz;const st=it.stadium??o.inStadium(x,z);
-   if(hides(it.kind,Math.hypot(x-cx,y-cy,z-cz)-it.r,S.D,S.fogFar,st,bw))far.push(it.o);}
+   if(hides(it.kind,Math.hypot(x-cx,y-cy,z-cz)-it.r,S.D,S.ground,st,bw))far.push(it.o);}
   S.stats.far=far.length;}
  return {S,
   /** Per frame (camViews post): `on` = a low view is drawn; `D` its content distance; `far0` the camera's far plane. */
-  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0);S.fogNear=f.near;S.fogFar=f.far;
+  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
    walkT-=dt;if(walkT<=0||!items.length){walkT=CONTENT.walk;walk(sc);scanT=0;}
    scanT-=dt;if(scanT<=0){scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z);}},
   /** Around one render of `target` with `camera`: hide the far list + set the haze; `after` restores both. */
