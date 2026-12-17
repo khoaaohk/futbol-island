@@ -156,7 +156,7 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
   /** Per frame (camViews post): `on` = a low view is drawn; `D` its content distance; `far0` the camera's far plane. */
   frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){primed=false;lx=NaN;seen.clear();}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
    walkT-=dt;/* CAM-P0h: new top-level objects (a streamed area's chunks after a take-off / a teleport: 70+ batches drawn to the horizon until the next walk) start a walk at once (at most one each 0.5 s) */
-   if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;lx=NaN;{const live=new Set(items);for(const it of [...seen])if(!live.has(it))seen.delete(it.o);}}
+   if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;lx=NaN;{const live=new Set(items.map(i=>i.o));for(const n of [...seen])if(!live.has(n))seen.delete(n);}}
    scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}},
   /** Around one render of `target` with `camera`: hide the far list + set the haze; `after` restores both. */
   before(target:unknown,camera:unknown){S.calls++;if(S.depth||!S.on||camera!==S.cam||target!==scene)return null;S.depth=1;
