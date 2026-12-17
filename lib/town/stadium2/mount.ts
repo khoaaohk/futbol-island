@@ -33,6 +33,7 @@ export const ROOF_LAWN_FAR=250;
 const CROWD2=['#5fbf4e','#3f8fd0','#f2c230','#2e8048','#f4efe2','#7fcf6e','#e6dcc4','#244d49'];// POLISH2 P2: the boards' panels + the rim roundels' marks
 import {s2Tone,s2Light,s2Face,S2C,S2C_DRESS,S2_CROWN_LINEAR} from './palette';import {s2BowlHaze} from './bowlHaze';import {s2WallHides,s2SideDrops,s2ScreenHides,type S2Opening,type S2Box,type S2TallBox} from './occlude';// stadium-polish: the ONE palette + baked light; what the walls hide
 export {s2Colliders} from './parts';
+export {inS2Bowl} from './layout';/* CAM-P0f: the camera views' stadium zone (the rounded outline, camViews/index.ts) */
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
 import {STADIUM2} from '../westParkLayout';

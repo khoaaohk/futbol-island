@@ -130,7 +130,8 @@ export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:num
  const scan=(g:Grid|undefined,defTop:number)=>{if(!g)return;for(const o of g.query(mx,mz,r)){const fl=o.floor??-50,tp=o.top??defTop;if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t)t=e;}};
  const fy=ctx.floor?Math.min(py,ctx.floor()):py;scan(ctx.walls,fy+12);scan(ctx.roofs,fy+12);scan(ctx.obs,fy+2.4);
  // the ground under the arm (Summit / the west hills / a pitch): 4 samples
- if(ctx.ground)for(let i=1;i<=4;i++){const f=i/4,x=ax+dx*f,y=ay+dy*f,z=az+dz*f,g=ctx.ground(x,z)+ARM.ground;if(y<g&&f<t){t=Math.max(0,f-.25);break;}}
+ /* CAM-P0f: a pivot already under it (swimming, wading) skips it: the swimmer's arm was 0 m (the lens at the walker, Behind + Eye) */
+ if(ctx.ground&&ay>=ctx.ground(ax,az)+ARM.ground)for(let i=1;i<=4;i++){const f=i/4,x=ax+dx*f,y=ay+dy*f,z=az+dz*f,g=ctx.ground(x,z)+ARM.ground;if(y<g&&f<t){t=Math.max(0,f-.25);break;}}
  return t>=1?1:Math.max(Math.min(t,.3/len),t);
 }
 

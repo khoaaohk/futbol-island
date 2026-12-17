@@ -18,6 +18,9 @@ export const S2={x:-287.5,z:-53.5,bowlW:165,bowlL:205},OLD_STADIUM={x:-205,z:-30
 /** CAM-P0c: the new bowl's outer wall for the camera (rotate sweep: Original turned 270 deg at the plaza stood inside the east facade:
  *  a black + grey screen): its footprint to ~28 m (estimate of the facade top; the raise then goes over it). New stadium only. */
 export const S2_BOWL_BOX:Box={x:S2.x,z:S2.z,w:S2.bowlW,d:S2.bowlL,floor:-1,top:28};
+/** CAM-P0f: the bowl's rounded corners (radius ~46 m: Gate B sits on the corner wall 13.4 / 14 m in from the box corner) as three boxes:
+ *  the full box's square corners pulled the Behind you arm to 0 m just outside Gate B (walker hidden). */
+const S2_CR=46,S2_CI=13.5;export const S2_BOWL_BOXES:Box[]=[{...S2_BOWL_BOX,d:S2.bowlL-2*S2_CR},{...S2_BOWL_BOX,w:S2.bowlW-2*S2_CR},{...S2_BOWL_BOX,w:S2.bowlW-2*S2_CI,d:S2.bowlL-2*S2_CI}];
 export const CAM_BOXES:readonly (Box&{s2?:boolean})[]=[{x:14.61,z:-198.54,w:11.71,d:7.29,floor:-.45,top:5.49,s2:true},{x:-297.53,z:-30.51,w:7.19,d:11.66,floor:-.45,top:5.49,s2:true},
  {x:160.5,z:217.03,w:11.63,d:6.36,floor:-.45,top:5.49},{x:503.74,z:192.26,w:13.53,d:12.69,floor:.45,top:6.39},{x:588.66,z:-81.77,w:12.31,d:8.32,floor:-.45,top:5.49},
  {x:343,z:68,w:7,d:7,floor:-1,top:17.8}];
@@ -92,10 +95,11 @@ const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium that is actually in the world. CAM-P0c: the new stadium (its land
  *  chunk is up) = the bowl's footprint + its own inside zones (hub view 'inside': the gate tunnels, the concourse) only: the plaza, the
  *  globe pool, the east square and the road are open island (all four views). The old stadium only without it. */
-const s2Land=()=>g.__fiStadium2Land?.S2RT;
+const s2Land=()=>g.__fiStadium2Land?.S2RT as {hub?:{view:()=>string}|null;mod?:unknown}|undefined;
 function inStadium(x:number,z:number){
  const rt=s2Land();
- if(rt)return Math.abs(x-S2.x)<S2.bowlW/2&&Math.abs(z-S2.z)<S2.bowlL/2||rt.hub?.view()==='inside';
+ /* CAM-P0f: the bowl's real (rounded) outline + 2 m once its module is up (was the 165 x 205 box: at Gate B the hold lasted to ~18 m out) */
+ if(rt){const ib=(rt.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl;return (ib?ib(x,z,-2):Math.abs(x-S2.x)<S2.bowlW/2&&Math.abs(z-S2.z)<S2.bowlL/2)||rt.hub?.view()==='inside';}
  return Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+28&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+28;
 }
 /** DOM flags set by the modes that own the camera (globals.css uses the same ones). */
@@ -111,12 +115,12 @@ let groundFrom=0,floorY=0;
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${!!s2Land()}`;if(k===key)return ctx;key=k;
-  const crowns:Box[]=[];for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01)crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:2.3,top:7});
+  const crowns:Box[]=[],sf=g.__fi2?.rooftop;for(const o of w.obstacles??[])if(o.w>=.3&&o.w<=.7&&Math.abs(o.w-o.d)<.01){/* CAM-P0f: on its own ground (the stadium plaza is 4.2 m up: an absolute 2.3..7 m crown held the walker's head -> arm 0, walker hidden) */const gy=Math.max(0,sf?.surface(o.x,o.z,40)??0);crowns.push({x:o.x,z:o.z,w:3.2,d:3.2,floor:gy+2.3,top:gy+7});}
   for(const c of w.canopies??[])crowns.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?[S2_BOWL_BOX]:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50,floor:()=>floorY};
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...crowns]),obs:boxGrid(w.obstacles??[]),ground:(x,z)=>g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50,floor:()=>floorY};
   return ctx;};
 }
-const AIM_OFF=.35;
+const AIM_OFF=.35,PROMPT={r:12,up:6,y:-.25},PR={on:false,cam:null as unknown,x:0,y:0,z:0};type ProjProto={project:(c:unknown)=>V3;__cv?:boolean};let projOf:ProjProto|null=null;
 const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
 
 const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
@@ -175,7 +179,7 @@ function createRuntime(){
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- let aimed=false,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,cap:xs?XS_CAP:undefined,lift:0};
  const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];let mark:HTMLElement|null=null,markS='',markA=NaN;
  function dom(F:Fi2){
@@ -194,7 +198,7 @@ function createRuntime(){
   // the townsfolk (their name tags carry userData.npcId; the tag's parent is the townsperson) and the sprites' class for the tag hook:
   // one scene walk every 4 s (switch on only; townsfolk far away arrive after the first frames)
   scanT-=.2;if(scanT<=0&&F.player){scanT=4;type Nd={name?:string;isSprite?:boolean;userData?:{npcId?:unknown;beanSync?:unknown};parent:Nd|null;material?:{depthTest?:boolean;depthFunc?:number};traverse?(f:(o:Nd)=>void):void};let sc=F.player.root as unknown as Nd;while(sc.parent)sc=sc.parent;beans.length=0;const me=F.player.root as unknown as Nd;
-   sc.traverse?.(o=>{/* CAM-P0d: every character (townsfolk, field players, volleyball, freestylers, other players): the rig root carries beanSync */if(o.userData&&'beanSync' in o.userData&&o!==me&&o.name!=='main-character')beans.push(o as unknown as typeof beans[number]);if(!o.isSprite)return;const ov=overlay(o.material);if(!tagProto&&ov){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}
+   liveFx=null;sc.traverse?.(o=>{if(o.name==='live-effects-stadium')liveFx=o as unknown as Obj3;/* CAM-P0d: every character (townsfolk, field players, volleyball, freestylers, other players): the rig root carries beanSync */if(o.userData&&'beanSync' in o.userData&&o!==me&&o.name!=='main-character')beans.push(o as unknown as typeof beans[number]);if(!o.isSprite)return;const ov=overlay(o.material);if(!tagProto&&ov){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}
     /* a sprite with its own onBeforeRender (the comic plates' alpha step) keeps it and runs the cap after it */
     const w=o as unknown as {onBeforeRender:(...a:unknown[])=>void;__cvTag?:boolean};if(ov&&!w.__cvTag&&Object.prototype.hasOwnProperty.call(o,'onBeforeRender')){const own=w.onBeforeRender;w.__cvTag=true;w.onBeforeRender=function(this:Spr,...a:unknown[]){own.apply(this,a);(tagHook as (...x:unknown[])=>void).apply(this,a);};}});}
   // the mini-map's view cone (north-up map; the cone turns with the view)
@@ -221,6 +225,13 @@ function createRuntime(){
   const play=!!bs&&PLAY.has(bs.mode)||!!F.emoteTest?.moveFx?.s;/* CAM-P0c: not plain dribbling: the island's ball is always at the feet ('attached'), so Eye level would never walk */if(play&&!(fr.bits&1))eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying keeps Eye level (a pilot's view) */
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   d.post(cam,fr);
+  // CAM-P0f: world prompts (Enter, Talk, Board, Sit, Play, pick-ups, stores, ...) in Behind you / Eye level: an anchor within PROMPT.r m
+  // of the walker that the low lens cannot project (behind it / at it) is placed centre-low above the stick instead of hidden
+  if(!projOf){projOf=Object.getPrototypeOf(P) as ProjProto;if(!projOf.__cv){const orig=projOf.project;projOf.__cv=true;projOf.project=function(this:V3,c:unknown){if(!PR.on||c!==PR.cam)return orig.call(this,c);const x=this.x,y=this.y,z=this.z;orig.call(this,c);if(this.z>=-1&&this.z<=1)return this;
+    const dx=x-PR.x,dz=z-PR.z,dd=dx*dx+dz*dz;if(dd>PROMPT.r*PROMPT.r||y>PR.y+PROMPT.up||dd<.36&&y<PR.y+2)return this;this.x=0;this.y=PROMPT.y;this.z=0;return this;};}}
+  PR.on=d.writing&&(d.target==='behind'||d.target==='eye')&&!(fr.bits&1);PR.cam=cam;PR.x=P.x;PR.y=P.y;PR.z=P.z;
+  // CAM-P0f cost: the stadium match's live effects (ball trail, sparkle, rings: 8 draws) are walled in: hidden while the walker is outside the bowl
+  if(liveFx&&liveFx.visible&&!inStadium(P.x,P.z)){liveFx.visible=false;hid.push(liveFx);}
   // CAM-P0f (owner: "a shot goes where the camera looks"): Behind you / Eye level: a shot whose wind-up starts more than AIM_OFF off the
   // view's forward (the walker steering sideways, a look-around while standing) is aimed along the view (assist / goal finishes within it stay)
   if(bs&&bs.mode==='windup'){if(!aimed&&d.writing&&(d.target==='behind'||d.target==='eye')){const w=Math.atan2(Math.sin(d.yaw-bs.yaw),Math.cos(d.yaw-bs.yaw));if(Math.abs(w)>AIM_OFF)bs.yaw=d.yaw;}aimed=true;}else aimed=false;
@@ -244,7 +255,7 @@ function createRuntime(){
   else if(ring&&ring.visible)ring.visible=false;
   // CAM-P0d: Eye level's ball marker (football teaching: where the ball is): at the feet = ready to kick / pass / shoot (pulses 3 times
   // when it comes back to the feet); loose = dimmed, its notch points to the ball on screen. Hidden in other views and while flying.
-  const ms=!eyeBall||!eye||fr.bits&1||!bs||eyeLent?'':bs.mode==='attached'&&bd<2.5?'feet':bd<60?'loose':'';
+  const ms=!eyeBall||!(eye||eyeLent)||fr.bits&1||!bs?'':bs.mode==='attached'&&bd<2.5?'feet':bd>=2.5&&bd<60?'loose':'';/* CAM-P0f: the loose state also during the Behind hand-over (the ball away from the feet > 2.5 m), so a shot shows it */
   if(ms!==markS){if(ms&&!mark){mark=document.createElement('div');mark.className='fi-cv-ball';mark.dataset.camBall='';mark.setAttribute('role','img');
     mark.innerHTML='<svg viewBox="-20 -20 40 40" width="34" height="34" aria-hidden="true"><circle r="17" fill="#fff2cd"/><path d="M0-6 5.7-1.9 3.5 4.9h-7L-5.7-1.9Z" fill="#244d40"/><path d="M0-6V-17M5.7-1.9 15.8-5.3M3.5 4.9 9.8 13.6M-3.5 4.9-9.8 13.6M-5.7-1.9-15.8-5.3" stroke="#244d40" stroke-width="2.4"/></svg><i></i>';document.body.appendChild(mark);}
    if(mark){if(!ms)mark.style.display='none';else{mark.style.display='';mark.dataset.ball=ms;mark.setAttribute('aria-label',ms==='feet'?'Ball at your feet':'Ball is loose');if(ms==='feet'&&!reduced){mark.removeAttribute('data-pulse');void mark.offsetWidth;mark.setAttribute('data-pulse','');}}}markS=ms;markA=NaN;}
