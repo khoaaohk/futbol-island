@@ -15,6 +15,7 @@ import {FactTable,type FactRow} from '@/components/site/FactTable';
 import {regionId} from '@/lib/site/railNavCollections';
 import {hubRail,pageRail,sec} from '@/lib/site/railNavMore';
 import {roleGuide} from '@/lib/site/related';
+import {bookTalkEs} from '@/lib/i18n/es/bookTalk';
 import {cardPath} from '@/lib/site/cards';
 import {exhibitById,exhibitPath} from '@/lib/site/exhibits';
 import {SITE_FISH} from '@/lib/site/fish';
@@ -147,8 +148,10 @@ export function BookEsPage({book}:{book:SiteBook}){
  const guide=book.card?roleGuide(book.card.role):undefined,gw=book.card?ROLE_ES[book.card.role]:undefined;
  const w=es(book),path=pathEs(book.id),crumbs=esLibCrumbs({name:'Cuentos desplegables',path:HUB_ES},{name:book.title,path});
  const modified=sitePaths().find(p=>p.path===bookPath(book.id))?.lastmod??SITE_UPDATED.books;
- const facts:Fact[]=book.page!.facts.map((f,i)=>({icon:f.icon,label:w.facts[i].label,value:w.facts[i].value,href:f.href&&hasEs(f.href)?toEs(f.href):f.href}));
- const rail=pageRail('En esta página',{href:HUB_ES,name:'Todos los cuentos'},[sec('read-book','El libro desplegable'),sec('key-facts','Datos clave'),sec('story','La historia'),sec('sources','Fuentes'),sec('faq','Preguntas'),sec('keep','Sigue leyendo')],true);
+ /* Dec 17 2026 (SEO batch 1): "in English" is said once, in the reader block, so the facts row drops ", narrado en inglés" */
+ const facts:Fact[]=book.page!.facts.map((f,i)=>({icon:f.icon,label:w.facts[i].label,value:w.facts[i].value.replace(/, narrado en inglés$/,''),href:f.href&&hasEs(f.href)?toEs(f.href):f.href}));
+ const talk=bookTalkEs(book.id);
+ const rail=pageRail('En esta página',{href:HUB_ES,name:'Todos los cuentos'},[sec('key-facts','Datos clave'),sec('story','La historia'),...(talk?[sec('para-conversar','Para conversar')]:[]),sec('read-book','El libro desplegable'),sec('sources','Fuentes'),sec('faq','Preguntas'),sec('keep','Sigue leyendo')],true);
  return <>
   <JsonLd data={bookLdEs(book,w,modified)}/>
   <JsonLd data={faqLd(w.faq)}/>
@@ -159,19 +162,10 @@ export function BookEsPage({book}:{book:SiteBook}){
    <h1 className={styles.title}>{book.title}: {w.subtitle}<span className={b.sr}> — </span><span className={b.h1Tail}>un cuento desplegable para niños</span></h1>
    <QuickAnswer lead={w.summary} facts={facts}/>
   </header>
-  <section className={`${b.bookBlock} ${tgt.target}`} aria-labelledby="read" id="read-book">
-   <CoverEs book={book} tone="gold" size="lg"/>
-   <div className={b.bookText}>
-    <h2 className={styles.h2} id="read">Léelo como libro desplegable</h2>
-    <p>Pasa las páginas, toca cada dibujo para hacer su acción de papel y escucha a Coach Bella leer la historia. El libro desplegable y su narración están en inglés.</p>
-    <OpenBook book={readerBook(book)} label="Abrir el libro desplegable (en inglés)" busyLabel="Abriendo el libro…"/>
-    <p className={b.openNote}>Las mismas {book.chapters.length} páginas del libro de la isla. Abajo está toda la historia en español.</p>
-   </div>
-  </section>
   {/* Nov 23 2026 (seo-books-games): the page's own paragraph, as in English: who, the story's turn, the lesson, the ages, the position */}
   <section className={styles.section} aria-labelledby="about">
    <h2 className={styles.h2} id="about">Sobre este libro</h2>
-   <p>{restEs(w)?<>Este libro cuenta la historia de {restEs(w).replace(/\.$/,'')}. </>:null}{lessonEs(w)} Está escrito para niños de 7 a 12 años, se lee en unos 4 minutos y Coach Bella lo lee en voz alta (en inglés).{guide&&gw&&<> Su posición en el campo: <a href={hasEs(guide.path)?toEs(guide.path):guide.path}>{gw.name.toLowerCase()}</a>.</>}</p>
+   <p>{restEs(w)?<>Este libro cuenta la historia de {restEs(w).replace(/\.$/,'')}. </>:null}{lessonEs(w)} Está escrito para niños de 7 a 12 años, se lee en unos 4 minutos y Coach Bella lo lee en voz alta.{guide&&gw&&<> Su posición en el campo: <a href={hasEs(guide.path)?toEs(guide.path):guide.path}>{gw.name.toLowerCase()}</a>.</>}</p>
   </section>
   {esExample(book.id)&&<RuleExtraSection x={esExample(book.id)!}/>/* Dec 4 2026 (not-indexed pass b5): the Spanish page's own section */}
   <FactTable id="key-facts" title={`Datos de ${book.title} para niños`} label={`Datos clave de ${book.player}`} head={['Dato','Detalle']} rows={keyFactRowsEs(book,w)}
@@ -179,6 +173,26 @@ export function BookEsPage({book}:{book:SiteBook}){
   <section className={`${styles.section} ${tgt.target}`} aria-labelledby="story-title" id="story">
    <h2 className={styles.h2} id="story-title">La historia</h2>
    <ChaptersEs book={book} w={w}/>
+  </section>
+  {/* Dec 17 2026 (SEO batch 1): Spanish first. The story, then a Spanish-only "talk and practise" block (lib/i18n/es/bookTalk.ts),
+      then the pop-up reader, which is the one place that says the book is in English */}
+  {talk&&<section className={`${styles.section} ${tgt.target}`} aria-labelledby="para-conversar-title" id="para-conversar">
+   <h2 className={styles.h2} id="para-conversar-title">Para conversar y practicar</h2>
+   <h3 className={styles.h3}>Preguntas para conversar</h3>
+   <ol>{talk.questions.map(q=><li key={q}>{q}</li>)}</ol>
+   <h3 className={styles.h3}>{talk.practice.title}</h3>
+   <p>{talk.practice.text} <a href={talk.practice.link.path}>{talk.practice.link.name}</a>.</p>
+   <h3 className={styles.h3}>La lección de fútbol</h3>
+   <p>{talk.lesson.text} <a href={talk.lesson.link.path}>{talk.lesson.link.name}</a>.</p>
+  </section>}
+  <section className={`${b.bookBlock} ${tgt.target}`} aria-labelledby="read" id="read-book">
+   <CoverEs book={book} tone="gold" size="lg"/>
+   <div className={b.bookText}>
+    <h2 className={styles.h2} id="read">También como libro desplegable (en inglés)</h2>
+    <p>Pasa las páginas, toca cada dibujo para hacer su acción de papel y escucha a Coach Bella leer la historia en voz alta.</p>
+    <OpenBook book={readerBook(book)} label="Abrir el libro desplegable" busyLabel="Abriendo el libro…"/>
+    <p className={b.openNote}>Las mismas {book.chapters.length} páginas del libro de la isla. Arriba está toda la historia en español.</p>
+   </div>
   </section>
   <section className={styles.section} aria-labelledby="sources">
    <h2 className={`${styles.h2} ${tgt.target}`} id="sources">Fuentes</h2>

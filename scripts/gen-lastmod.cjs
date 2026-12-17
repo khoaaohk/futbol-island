@@ -27,19 +27,19 @@ function load(file){
 /** The data each family of pages is built from, by path prefix (first match wins). Route files are found from the path. */
 const L='lib/site/',T='lib/town/',SHARED=[L+'GuideParts.tsx',L+'readNext.ts','components/site/ReadNext.tsx',L+'protectedAdditions.ts'/* Dec 5 2026: additions on protected pages (ADDED_DATES) */],X=L+'crossLinks.ts';/* X (Nov 20 2026): the cross-cluster links */
 const DEPS=[
- [/^\/learn\/soccer-rules\/(direct-vs-indirect-free-kick|can-you-score-directly|how-to-explain-offside)$|^\/learn\/soccer-positions\/soccer-positions-in-spanish$|^\/learn\/soccer-age-groups\/what-does-u-mean-in-soccer$|^\/learn\/soccer-terms\/starting-lineup$/,[L+'askPages.ts','lib/i18n/es/askPages.ts','components/site/visual/GapPageView.tsx']],/* the question pages (Dec 5 2026) */
+ [/^\/learn\/soccer-rules\/(direct-vs-indirect-free-kick|can-you-score-directly|how-to-explain-offside|football-tennis-rules)$|^\/learn\/soccer-positions\/soccer-positions-in-spanish$|^\/learn\/soccer-age-groups\/what-does-u-mean-in-soccer$|^\/learn\/soccer-terms\/starting-lineup$/,[L+'askPages.ts','lib/i18n/es/askPages.ts','components/site/visual/GapPageView.tsx']],/* the question pages (Dec 5 2026) */
  [/^\/cards\/\d+$/,[L+'cards.ts',L+'cardNotes.ts',L+'cardNotes.json',L+'cardPlays.generated.json',L+'related.ts',L+'collections.ts',T+'playerProfiles.json',T+'playerCareers.json','components/site/RelatedLinks.tsx']],
  [/^\/cards\/./,[X,L+'collections.ts',L+'cardGroups.ts','components/site/CollectionHub.tsx',L+'cards.ts']],
  [/^\/fish\/spots$|^\/fish\/[a-z-]+-and-|^\/fish\/sharks$/,[L+'collections.ts','components/site/CollectionHub.tsx','lib/town/fishing/fishCatalog.ts']],
  [/^\/fish\/./,[L+'fish.ts',L+'fishNotes.ts',L+'fishNotes.json',L+'related.ts',L+'collections.ts','lib/town/fishing/fishCatalog.ts','components/site/RelatedLinks.tsx']],
  [/^\/exhibits\/./,[X,L+'exhibits.ts',L+'related.ts','components/site/RelatedLinks.tsx',L+'exhibitExamples.ts'/* decision A (Dec 4 2026): per-case sections */]],
  [/^\/(cards|fish|exhibits)$/,[L+'collections.ts']],
- [/^\/books(\/|$)/,[L+'books.ts','lib/books/stories','lib/books/messi.ts','components/site/books']],
+ [/^\/books(\/|$)/,[L+'books.ts','lib/books/stories','lib/books/messi.ts','components/site/books','lib/i18n/es/bookTalk.ts'/* Dec 17 2026: the Spanish talk blocks (fingerprint per book) */]],
  [/^\/learn\/lessons\/./,[L+'lessons.ts','public/lessons',L+'related.ts',L+'lessonExamples.ts'/* b6 (Dec 4 2026): per-lesson worked examples */,...SHARED]],
  [/^\/learn\/soccer-positions$/,[L+'protectedAdditions.ts']],/* Dec 5 2026: the positions hub's additions (its route file holds the rest) */
  [/^\/learn\/soccer-rules\/./,[X,L+'rules.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
  [/^\/learn\/soccer-terms\/./,[X,L+'terms.ts',L+'notesGuides.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],
- [/^\/learn\/soccer-rules\/(soccer-field-markings|goalkeeper-rules|referee-signals)$|^\/learn\/soccer-positions\/(futsal-positions|types-of-(midfielders|defenders|forwards))$/,[L+'explainPages.ts','components/site/visual/GapPageView.tsx','components/site/visual/FieldVisuals.tsx']],/* the explain pages (Dec 4 2026) */
+ [/^\/learn\/soccer-rules\/(soccer-field-markings|goalkeeper-rules|referee-signals)$|^\/learn\/soccer-positions\/(futsal-positions|types-of-(midfielders|defenders|forwards))$/,[L+'protectedAdditions.ts'/* Dec 17 2026: types-of-midfielders additions */,L+'explainPages.ts','components/site/visual/GapPageView.tsx','components/site/visual/FieldVisuals.tsx']],/* the explain pages (Dec 4 2026) */
  [/^\/learn\/soccer-positions\/.*-vs-|^\/learn\/soccer-formations\/.*-vs-/,[L+'comparisons.ts',L+'positions.ts',L+'formations.ts','components/site/ComparePage.tsx']],
  [/^\/learn\/soccer-positions\/numbers$/,[L+'positionNumbers.ts',L+'positions.ts',L+'formations.ts',...SHARED]],
  [/^\/learn\/soccer-positions\/./,[X,L+'positions.ts',L+'notesGuides.ts',L+'comparisons.ts',L+'collections.ts',L+'drillLinks.ts',L+'closeWins.ts',L+'termGames.ts',/* Dec 1 2026: per-page sections */...SHARED]],

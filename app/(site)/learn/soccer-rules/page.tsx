@@ -48,7 +48,8 @@ export default function RulesHub(){
   <KeepReading groups={[{id:'lessons',label:'Lesson',icon:'steps',links:lessonLinks(HUB.lessons)},{id:'related',links:[...CHARTS.map(c=>({path:c.path,name:c.h1,line:c.blurb})),{path:TERMS_HUB.path,name:TERMS_HUB.h1,line:TERMS_HUB.blurb},
    {path:'/learn/football-rules-for-kids',name:'Football rules lessons for kids',line:'The lessons that teach the rules on a moving pitch'},{path:'/exhibits/laws-1863',name:'Museum: The first Laws',line:'How the game got its rules in 1863'},
    /* Dec 4 2026 (owner-delegated decision D): the three rule explainers, appended at the end of this list only */
-   {path:'/learn/soccer-rules/soccer-field-markings',name:'Soccer field markings',line:'Every line, circle and box, drawn to scale'},{path:'/learn/soccer-rules/goalkeeper-rules',name:'Goalkeeper rules',line:'Hands, the eight seconds and the back pass'},{path:'/learn/soccer-rules/referee-signals',name:'Referee signals',line:'What each arm and flag means, drawn'}]}]}/>
+   {path:'/learn/soccer-rules/soccer-field-markings',name:'Soccer field markings',line:'Every line, circle and box, drawn to scale'},{path:'/learn/soccer-rules/goalkeeper-rules',name:'Goalkeeper rules',line:'Hands, the eight seconds and the back pass'},{path:'/learn/soccer-rules/referee-signals',name:'Referee signals',line:'What each arm and flag means, drawn'},
+   /* Dec 17 2026 (SEO batch 1): the new football tennis rules page, appended at the end of this list only */{path:'/learn/soccer-rules/football-tennis-rules',name:'Football tennis rules',line:'Soccer tennis: the court, touches, bounces and scoring'}]}]}/>
   <GuideEnd cta={false} path="/learn/soccer-rules"/>
  </>;
 }

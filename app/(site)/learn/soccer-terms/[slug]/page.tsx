@@ -1,4 +1,4 @@
-import AddedSections from '@/components/site/AddedSections';
+import AddedSections,{AddedTop} from '@/components/site/AddedSections';
 import {addedFaq} from '@/lib/site/protectedAdditions';
 import CloseWin from '@/components/site/CloseWin';
 import {TestYourself} from '@/components/site/quiz/QuizPages';
@@ -46,7 +46,7 @@ export default function TermPage({params}:{params:{slug:string}}){
  const quiz=termQuiz(t,TERM_PAGES);
  /* Nov 20 2026 (SEO foundation): the term's rule and coach tool come first (lib/site/crossLinks.ts) */
  const cross=termCrossLinks(t.slug);
- const related=[...cross,...(t.links??[]).filter(l=>!cross.some(x=>x.path===l.path)),...t.related.map(s=>termBySlug(s)!).map(x=>({path:x.path,name:x.name,line:x.short})),
+ const related=[...cross,...(t.append??[])/* Dec 17 2026 (SEO batch 1) */,...(t.links??[]).filter(l=>!cross.some(x=>x.path===l.path)),...t.related.map(s=>termBySlug(s)!).map(x=>({path:x.path,name:x.name,line:x.short})),
   {path:TERMS_HUB.path,name:'All soccer terms, A to Z',line:TERMS_HUB.blurb},{path:RULES_HUB.path,name:RULES_HUB.h1,line:RULES_HUB.blurb}];
  const rel=t.related.map(s=>termBySlug(s)).find(Boolean);
  const drill=drillLinksFor(t.path)[0];
@@ -63,6 +63,7 @@ export default function TermPage({params}:{params:{slug:string}}){
   <JsonLd data={{'@context':'https://schema.org','@type':'DefinedTerm',name:t.name,description:t.short,url:abs(t.path),inDefinedTermSet:abs(TERMS_HUB.path)+'#terms',...(t.also?{alternateName:t.also.split(', ')}:{})}}/>
   <JsonLd data={faqLd([...t.faq,...addedFaq(t.path)])}/>
   <GuideIntro top rail={<RailNav rail={guideRail('terms',[...(t.kinds?['types']:[]),...(t.sides?['other-side']:[]),...(t.alsoMeans?['also-means']:[])])} current="#top"/>} onward={onwardFor(t.cta)} game={(c=>c&&<GameCard card={c}/>)(termGameCard(t.slug,'en',t.cta))||undefined} crumbs={crumbs} h1={t.h1} lead={t.answer} more={more} facts={facts}/>
+  <AddedTop path={t.path}/>{/* Dec 17 2026 (SEO batch 1): a quick answer under the opening (lib/site/protectedAdditions.ts top) */}
   <TermVisualTop slug={t.slug}/>{/* Nov 26 2026 (SEO lift + visual pass): the cards / goals picture and its table, lib/site/visualExtras.ts */}
   <CloseWin path={t.path}/>{/* Dec 1 2026: close to page one (lib/site/closeWins.ts) */}
   <Section id="diagram" title={`${t.name}: diagram`}><SceneDiagram id="s0" scene={t.scene} image={diagramUrl(t.picture)} animate={(ANIMATED_TERMS as readonly string[]).includes(t.slug)?t.name.toLowerCase():undefined}/></Section>
