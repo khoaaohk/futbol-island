@@ -71,7 +71,7 @@ export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
  *  head); only when nothing is that long does it take the over-the-shoulder pose (`shoulder`, ~1.25 m: the walker stays drawn). Obstacles
  *  thinner than `thin` (fences, posts, poles, benches, trunks) never pull the arm (they pulled it to 0 m from 0.4 m away: the walker hidden
  *  for 9 s at Summit). Lift: up at `upRate` /s, down after `downHold` s clear at `downRate` /s. `wallOff`: Eye level's lens kept off a wall. */
-export const LEGAL={ground:.3,minFoot:2.2,minRide:3.2,lifts:[.2,.4,.6,.8,1],under:.3,shoulder:{back:1.1,side:.5,up:.3},thin:.8,upRate:9,downRate:2.5,downHold:.5,wallOff:.25,jump:4};
+export const LEGAL={ground:.3,minFoot:2.2,minRide:3.2,lifts:[.2,.4,.6,.8,1],under:.3,shoulder:{back:1.1,side:.5,up:.3},thin:.8,upRate:9,downRate:2.5,downHold:.5,wallOff:.25,jump:4,slide:1.5};
 /** CAM-P0i: the near plane (Town's is 1 m: the lens 0.4 m off a wall saw 0.6 m INTO it: the yellow Coaches Centre screen, the white
  *  Summit hillside). The low views draw with the largest of these whose near-plane rectangle (and every smaller one) is clear. */
 export const NEARS=[.08,.12,.18,.25,.35,.5,.7,1];
@@ -178,7 +178,7 @@ export function nearFor(p:{x:number;y:number;z:number},l:{x:number;y:number;z:nu
  if(!any&&ctx.ground){const g0=ctx.ground(p.x,p.z),g1=ctx.ground(p.x+fx*1.5,p.z+fz*1.5);if(p.y-R>g0&&p.y+fyv*1.5-R>g1&&!ctx.vehicle?.(p.x+fx,p.y+fyv,p.z+fz))return 1;}
  else if(!any&&!ctx.ground)return 1;
  // the right / up axes of the near plane
- let rx=-fz,rz=fx;const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=-fyv*rz,uy=fz*rx-fx*rz,uz=fyv*rx;
+ let rx=-fz,rz=fx;const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=-fyv*rz,uy=rz*fx-rx*fz,uz=fyv*rx;
  const th=Math.tan(fov*Math.PI/360),tw=th*aspect;let best=NEARS[0];
  for(const n of NEARS){const cx=p.x+fx*n,cy=p.y+fyv*n,cz=p.z+fz*n;let ok=true;
   for(const [a,b] of [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=cx+rx*a*n*tw+ux*b*n*th,y=cy+uy*b*n*th,z=cz+rz*a*n*tw+uz*b*n*th;if(!legalAt(x,y,z,ctx,0,fy)){ok=false;break;}}
@@ -253,7 +253,16 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   if(!orbitHeld&&orbit!==0&&orbitReset){orbit=angWrap(orbit);orbit*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(orbit)<1e-3){orbit=0;orbitReset=false;}}
  }
  /** CAM-P0i: the wanted pose D lifted round the head (r > 0, raisePose) or dropped toward under a crown (r < 0: the lens at the head + LEGAL.under), into E */
- function poseAt(r:number,ay:number){if(r>0){raisePose(D,env.px,env.py,env.pz,r,E);return;}E.x=D.x;E.y=D.y;E.z=D.z;E.lx=D.lx;E.ly=D.ly;E.lz=D.lz;E.fov=D.fov;E.far=D.far;if(r<0)E.y=D.y+(ay+LEGAL.under-D.y)*-r;}
+ function poseAt(r:number,ay:number,ctx?:ArmCtx,fy=0){if(r>0)raisePose(D,env.px,env.py,env.pz,r,E);else{E.x=D.x;E.y=D.y;E.z=D.z;E.lx=D.lx;E.ly=D.ly;E.lz=D.lz;E.fov=D.fov;E.far=D.far;if(r<0)E.y=D.y+(ay+LEGAL.under-D.y)*-r;}
+  /* a wall the arm runs along (the walker against it, the view turned along it): the lens slides out of it sideways (up to LEGAL.slide m in) instead of pulling in */
+  if(ctx)pushOff(ctx,env.px,env.pz,fy,E,ARM.margin,LEGAL.slide,false);}
+ /** CAM-P0i: the lens D kept LEGAL.wallOff off every box face near it (pushed out along the face's normal; the look point moves with it).
+  *  A box whose footprint holds the walker's head (a doorway, its roof over you) is left alone. */
+ function pushOff(ctx:ArmCtx,ax:number,az:number,fy:number,P:Pose=D,m=LEGAL.wallOff,deep=Infinity,look=true){const x0=P.x,z0=P.z;
+  for(const [g,obs] of [[ctx.walls,false],[ctx.roofs,false],[ctx.obs,true]] as const){if(!g)continue;for(const o of g.query(P.x,P.z,m+.1)){const tp=o.top??(obs?obsTop(o,fy):fy+12),fl=o.floor??-50;if(P.y<=fl-m||P.y>=tp+m)continue;
+   const ex=Math.abs(P.x-o.x)-o.w/2,ez=Math.abs(P.z-o.z)-o.d/2;if(ex>=m||ez>=m||Math.max(ex,ez)< -deep)continue;if(Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2)continue;
+   if(ex>ez)P.x=o.x+(P.x>=o.x?1:-1)*(o.w/2+m);else P.z=o.z+(P.z>=o.z?1:-1)*(o.d/2+m);if(P===D&&!hitRec.src){hitRec.src=obs?'obs':'walls';hitRec.box=o;}}}
+  if(look){P.lx+=P.x-x0;P.lz+=P.z-z0;}}
  function lerpHeading(a:number,b:number,t:number){return angWrap(a+angWrap(b-a)*t);}
  function live(id:ViewId,al:number,o:Pose){env.fly=smoother(flyK);env.spd=Math.hypot(tvx,tvz);return viewPose(id,env,(id==='side'?lerpHeading(sideHPrev,sideH,al):lerpHeading(hPrev,h,al))+(id==='behind'||id==='eye'?look+lead:0),o);}
  function setLens(cam:Cam,fov:number,far:number,near:number){
@@ -332,22 +341,20 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     const jumped=snapArm||!(Math.hypot(ax-lastP.x,az-lastP.z)<=LEGAL.jump);lastP.x=ax;lastP.z=az;snapArm=false;hitRec.src='';hitRec.box=null;
     if(target==='eye'){shoulder=false;liftK=0;arm=armPrev=1;
      /* Eye level: the lens is the head; kept wallOff off any box face (along the face's normal) and over the ground: never inside */
-     const m=LEGAL.wallOff,x0=D.x,z0=D.z;
-     for(const [g,obs] of [[ctx.walls,false],[ctx.roofs,false],[ctx.obs,true]] as const){if(!g)continue;for(const o of g.query(D.x,D.z,m+.1)){const tp=o.top??(obs?obsTop(o,fy):fy+12),fl=o.floor??-50;if(D.y<=fl-m||D.y>=tp+m)continue;
-      const ex=Math.abs(D.x-o.x)-o.w/2,ez=Math.abs(D.z-o.z)-o.d/2;if(ex>=m||ez>=m)continue;if(Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2)continue;/* the head under its roof / in its doorway */
-      if(ex>ez)D.x=o.x+(D.x>=o.x?1:-1)*(o.w/2+m);else D.z=o.z+(D.z>=o.z?1:-1)*(o.d/2+m);hitRec.src=obs?'obs':'walls';hitRec.box=o;}}
-     D.lx+=D.x-x0;D.lz+=D.z-z0;
+     pushOff(ctx,ax,az,fy);
      if(ctx.ground){const g=ctx.ground(D.x,D.z)+LEGAL.ground;if(D.y<g){D.ly+=g-D.y;D.y=g;}}}
     else{
      const len=Math.hypot(D.x-ax,D.y-ay,D.z-az);armLen=len;const minL=Math.min(len*.98,f.ride?LEGAL.minRide:LEGAL.minFoot);
      // the lift wanted now: the first of straight, lifted (round the head), under (a crown) whose arm is at least minL
-     let want=NaN;for(let i=-1;i<=LEGAL.lifts.length;i++){const r=i<0?0:i<LEGAL.lifts.length?LEGAL.lifts[i]:-1;poseAt(r,ay);if(armFree(env.px,env.py,env.pz,E,ctx)*len>=minL){want=r;break;}}
+     let want=NaN;for(let i=-1;i<=LEGAL.lifts.length;i++){const r=i<0?0:i<LEGAL.lifts.length?LEGAL.lifts[i]:-1;poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,ctx)*len>=minL){want=r;break;}}
      shoulder=want!==want;if(shoulder)want=0;
      const more=Math.abs(want)>Math.abs(liftK)+1e-4||want*liftK<0;
      if(jumped||f.reduced){liftK=want;liftDownT=0;}
      else if(more){liftK+=(want-liftK)*(1-Math.exp(-LEGAL.upRate*f.dt));liftDownT=0;if(Math.abs(want-liftK)<.01)liftK=want;}
      else if(want!==liftK){liftDownT+=f.dt;if(liftDownT>=LEGAL.downHold){liftK+=(want-liftK)*(1-Math.exp(-LEGAL.downRate*f.dt));if(Math.abs(want-liftK)<.01)liftK=want;}}
-     poseAt(liftK,ay);const free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);if(free<arm||jumped)arm=armPrev=free;const k=Math.min(armPrev+(arm-armPrev)*al,free);
+     poseAt(liftK,ay,ctx,fy);let free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);
+     /* the eased lift still too short (a wall swung into): take the wanted one at once, as the arm pulls in at once */
+     if(free*len<minL&&!shoulder&&liftK!==want){liftK=want;liftDownT=0;poseAt(liftK,ay,ctx,fy);hitRec.src='';hitRec.box=null;free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);}if(free<arm||jumped)arm=armPrev=free;const k=Math.min(armPrev+(arm-armPrev)*al,free);
      D.x=ax+(E.x-ax)*k;D.y=ay+(E.y-ay)*k;D.z=az+(E.z-az)*k;
      /* nothing reaches minL (a closet, a narrow stair): over the shoulder, the walker drawn (never the inside of the body) */
      if(shoulder&&k*len<minL){const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh),S=LEGAL.shoulder;let bf=-1,bs=1;
@@ -355,7 +362,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       const sl=Math.hypot(S.back,S.side,S.up);if(bf*sl>k*len){S2.x=ax-sx*S.back+sz*S.side*bs;S2.y=ay+S.up;S2.z=az-sz*S.back-sx*S.side*bs;D.x=ax+(S2.x-ax)*bf;D.y=ay+(S2.y-ay)*bf;D.z=az+(S2.z-az)*bf;}}
      if(ctx.ground){const g=ctx.ground(D.x,D.z)+ARM.ground;if(D.y<g)D.y=g;}
      /* a train car: pulled in until outside it */
-     if(ctx.vehicle)for(let i=0;i<6&&ctx.vehicle(D.x,D.y,D.z);i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}}
+     if(ctx.vehicle)for(let i=0;i<6&&ctx.vehicle(D.x,D.y,D.z);i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}
+     pushOff(ctx,ax,az,fy);/* a grazing arm (the walker 0.33 m off a wall, the arm along it) left the lens 5 cm off the face */}
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
    }
    else{arm=armPrev=1;liftK=0;shoulder=false;snapArm=true;}

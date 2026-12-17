@@ -101,13 +101,16 @@ const s2Land=()=>g.__fiStadium2Land?.S2RT as {hub?:{view:()=>string}|null;mod?:u
 /** CAM-P0g: over the bowl's footprint + `pad` m (the content gate's "follows the bowl" test; no module yet = the box) */
 function inBowl(x:number,z:number,pad:number){const rt=s2Land(),ib=(rt?.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl;
  return rt?(ib?ib(x,z,-pad):Math.abs(x-S2.x)<S2.bowlW/2+pad&&Math.abs(z-S2.z)<S2.bowlL/2+pad):Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+pad&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+pad;}
-let stIn=false,stT=9;
-function stadiumHeld(x:number,z:number,y:number,fly:boolean,dt:number){stT+=dt;const rt=s2Land();let deep:boolean,still:boolean;
+const ZH={on:false,t:9};
+/** CAM-P0i: the hand-over rule (pure: tests/camviews-core.cjs 21): `deep` = far enough in to take, `still` = not yet far enough out to give
+ *  back; one change per ST_HYST.dwell s. `s.t` counts the time since the last change (the caller adds dt). */
+export function zoneHold(s:{on:boolean;t:number},deep:boolean,still:boolean,dt:number){s.t+=dt;const want=s.on?still:deep;if(want!==s.on&&s.t>=ST_HYST.dwell){s.on=want;s.t=0;}return s.on;}
+function stadiumHeld(x:number,z:number,y:number,fly:boolean,dt:number){const rt=s2Land();let deep:boolean,still:boolean;
  if(rt){const ib=(rt.mod as {inS2Bowl?:(x:number,z:number,m:number)=>boolean}|null|undefined)?.inS2Bowl,box=(m:number)=>Math.abs(x-S2.x)<S2.bowlW/2-m&&Math.abs(z-S2.z)<S2.bowlL/2-m,inn=(m:number)=>ib?ib(x,z,m):box(m);
   const hub=rt.hub?.view()==='inside'&&inn(0);deep=inn(ST_HYST.enter)||hub;still=inn(-ST_HYST.leave)||hub;}
  else{const box=(m:number)=>Math.abs(x-OLD_STADIUM.x)<OLD_STADIUM.width/2+28-m&&Math.abs(z-OLD_STADIUM.z)<OLD_STADIUM.length/2+28-m;deep=box(ST_HYST.enter);still=box(-ST_HYST.leave);}
  if(fly&&y>ST_HYST.rimY){deep=false;still=false;}
- const want=stIn?still:deep;if(want!==stIn&&stT>=ST_HYST.dwell){stIn=want;stT=0;}return stIn;}
+ return zoneHold(ZH,deep,still,dt);}
 function inStadium(x:number,z:number){
  const rt=s2Land();
  /* CAM-P0f: the bowl's real (rounded) outline + 2 m once its module is up (was the 165 x 205 box: at Gate B the hold lasted to ~18 m out) */
@@ -255,7 +258,7 @@ function createRuntime(){
   if(stadiumHeld(P.x,P.z,P.y,flyNow,dt))d.claim('stadium');else d.release('stadium');
   /* CAM-P0i: the bowl's inside camera (stadium2/interiorView.ts classify) waits for this hand-over in Behind you / Eye level: its zones
      OUTSIDE the outline (the gate lead-in, the wall walk) exist for Original's fixed camera, and its own edge had no dwell */
-  (g as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow={on:d.view==='behind'||d.view==='eye',allow:stIn};
+  (g as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow={on:d.view==='behind'||d.view==='eye',allow:ZH.on};
   /* CAM-P0i: swimming: the water surface is the lens's floor (the near plane cut under it: the khaki band), Eye's lens 0.45 m over it */
   const swim=!!F.water?.swimming,lvl=F.waterProbe?.level;waterFloor=swim?(typeof lvl==='number'?lvl:WATER_Y):-50;fr.swimY=swim?waterFloor+.45:undefined;
   {const T=F.trains;trainNear=!!T&&T.roofAt(P.x,P.z,TRAIN_OUT,30);}fr.ride=!!F.rideRef&&F.rideRef.current!=='walk'&&F.rideRef.current!=='jetpack';

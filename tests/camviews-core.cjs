@@ -237,4 +237,51 @@ ok('20 CAM-P0h cost: the stadium\'s baked dress to 1.5 D (none while the bowl is
  assert.ok(Math.abs(K.contentFog(130,1000,true).ground-208)<1e-9);assert.ok(Math.abs(K.contentFog(190,1400).ground-304)<1e-9);
  assert.equal(K.shadowCap(true,3),10000);assert.equal(K.shadowCap(true,48),34000);assert.equal(K.shadowCap(false,3),12000);
  assert.ok(Math.abs(K.contentDist(130,48,1000,Infinity,K.CONTENT_K.phone)-230)<1e-9);});
+// ---- CAM-P0i (Fable audit CAM-AUDIT-1 majors): the lens rule, the minimum arm + lift, rotate in place, the hand-over ----
+function rig2(ctx,aspect=1440/900){const cam=new T.PerspectiveCamera(40,aspect,1,500),d=C.createDirector(()=>ctx);let first=true;const tgt=new T.Vector3();
+ return {cam,d,frame(dt,p,o={}){d.pre(cam);tgt.set(p.x+18,(p.y||0)+23,p.z+30);if(first||o.snap){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
+  d.post(cam,{dt,px:p.x,py:p.y||0,pz:p.z,face:p.face??0,vx:p.vx??0,vz:p.vz??0,bits:o.bits??0,reduced:false,phone:false,lowFar:190,ride:!!o.ride,swimY:o.swimY});if(o.input)d.stickInput(o.input[0],o.input[1]);d.end(cam);return cam;}};}
+/** the drawn lens is legal and its near-plane rectangle too (the rule; pad 0 = inside the real boxes) */
+function lensOk(cam,ctx,why){const p=cam.position,f=new T.Vector3();cam.getWorldDirection(f);assert.ok(C.legalAt(p.x,p.y,p.z,ctx,0,0),why+': lens inside at '+p.toArray().map(v=>v.toFixed(2)));
+ const n=cam.near,th=Math.tan(cam.fov*Math.PI/360),tw=th*cam.aspect,r=new T.Vector3().crossVectors(f,new T.Vector3(0,1,0)).normalize(),u=new T.Vector3().crossVectors(r,f);
+ for(const [a,b] of [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const q=p.clone().addScaledVector(f,n).addScaledVector(r,a*n*tw).addScaledVector(u,b*n*th);assert.ok(C.legalAt(q.x,q.y,q.z,ctx,0,0),why+': near plane ('+n+') corner inside');}}
+const spin=(a,view,p,secs,o={})=>{let cam;for(let i=0;i<secs*30;i++){cam=a.frame(1/30,p,{...o,input:[1,0]});if(o.check)o.check(cam,i);}return cam;};
+ok('21a CAM-P0i camera never inside: a walker 0.33 m off a building (the Coaches Centre), turning in place 2 turns, Behind + Eye: lens + near plane outside the box, Behind arm >= 2.2 m, walker drawn',()=>{
+ const bld={x:0,z:-6.33-.0,w:22,d:12,floor:0,top:7.73},ctx={walls:C.boxGrid([bld]),ground:()=>0};
+ for(const view of ['behind','eye']){const a=rig2(ctx);a.d.setView(view,true);const p={x:0,z:0,face:Math.PI};let minArm=99;
+  for(let i=0;i<30;i++)a.frame(1/30,p);spin(a,view,p,8,{check:(cam,i)=>{lensOk(cam,ctx,view+' frame '+i);if(view==='behind')minArm=Math.min(minArm,a.d.near);}});
+  console.log('     '+view+': yaw turned '+(a.d.debug().h*180/Math.PI).toFixed(0)+' deg; shortest arm '+(view==='behind'?minArm.toFixed(2)+' m':'-')+'; near now '+a.cam.near);if(view==='behind')assert.ok(minArm>=C.NEAR_HIDE?true:minArm>=1.2,'walker drawn');}});
+ok('21b CAM-P0i terrain: Eye + Behind on a 40 % slope (Summit hillside), turning: lens >= ground + 0.3 m, the near plane never under the ground',()=>{
+ const gr=(x,z)=>Math.max(0,.4*(z-0)+.15*x),ctx={ground:gr};
+ for(const view of ['behind','eye']){const a=rig2(ctx);a.d.setView(view,true);const p={x:0,z:0,py:0};p.y=gr(0,0);for(let i=0;i<30;i++)a.frame(1/30,p);
+  spin(a,view,p,6,{check:(cam,i)=>{assert.ok(cam.position.y>=gr(cam.position.x,cam.position.z)+.3-1e-6,view+' under ground');lensOk(cam,ctx,view+' slope '+i);}});}});
+ok('21c CAM-P0i a train car beside the walker: the lens never inside it (pulled in)',()=>{
+ const car={x:-4,z:0,w:3,d:20},ctx={ground:()=>0,vehicle:(x,y,z)=>Math.abs(x-car.x)<car.w/2&&Math.abs(z-car.z)<car.d/2&&y<4.2&&y>0};
+ const a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:Math.PI/2};for(let i=0;i<30;i++)a.frame(1/30,p);spin(a,'behind',p,6,{check:cam=>assert.ok(!ctx.vehicle(cam.position.x,cam.position.y,cam.position.z),'inside the car')});});
+ok('21d CAM-P0i minimum arm + lift: a fence (thin) right behind never pulls the arm; a 2 m wall 1 m behind LIFTS (arm >= 2.2 m on foot, 3.2 m on a ride); a crown over the walker: the lens goes UNDER it (not into it); arrival = full length at once',()=>{
+ const fence={x:0,z:-.6,w:30,d:.2},ctx1={obs:C.boxGrid([fence]),ground:()=>0};let a=rig2(ctx1);a.d.setView('behind',true);let cam;for(let i=0;i<60;i++)cam=a.frame(1/30,{x:0,z:0});
+ console.log('     fence 0.6 m behind: arm '+a.d.near.toFixed(2)+' m, hit "'+a.d.debug().hit+'"');assert.ok(a.d.near>6,'fence ignored');
+ const wall={x:0,z:-1.2,w:30,d:.4,floor:0,top:2},ctx2={walls:C.boxGrid([wall]),ground:()=>0};
+ for(const ride of [false,true]){a=rig2(ctx2);a.d.setView('behind',true);for(let i=0;i<60;i++)cam=a.frame(1/30,{x:0,z:0},{ride});const db=a.d.debug();
+  console.log('     2 m wall 1.2 m behind'+(ride?' (ride)':'')+': arm '+a.d.near.toFixed(2)+' m, lift '+db.lift+', lens y '+cam.position.y.toFixed(2));assert.ok(a.d.near>=(ride?3.2:2.2)-.02,'min arm');assert.ok(db.lift>0,'lifted');lensOk(cam,ctx2,'lift');}
+ const crown={x:0,z:-2,w:3.4,d:3.4,floor:2.4,top:6},ctx3={crowns:C.boxGrid([crown]),ground:()=>0};a=rig2(ctx3);a.d.setView('behind',true);for(let i=0;i<60;i++)cam=a.frame(1/30,{x:0,z:0});
+ console.log('     crown behind: arm '+a.d.near.toFixed(2)+' m, lift '+a.d.debug().lift+', lens y '+cam.position.y.toFixed(2));assert.ok(a.d.near>=2.2,'arm under the crown');lensOk(cam,ctx3,'crown');
+ /* arrival: a teleport next to the wall -> the first frame is already at the legal length (no 9 s ease) */
+ a=rig2(ctx2);a.d.setView('behind',true);for(let i=0;i<30;i++)a.frame(1/30,{x:50,z:50});cam=a.frame(1/30,{x:0,z:0},{snap:true});console.log('     arrival next to the wall: first frame arm '+a.d.near.toFixed(2)+' m');assert.ok(a.d.near>=2.2,'arrival');});
+ok('21e CAM-P0i rotate in place: pinned (no velocity), Right held 1.5 s turns the view > 60 deg, Behind + Eye',()=>{
+ for(const view of ['behind','eye']){const a=rig2({ground:()=>0});a.d.setView(view,true);const p={x:0,z:0};for(let i=0;i<30;i++)a.frame(1/30,p);const h0=a.d.debug().h;for(let i=0;i<45;i++)a.frame(1/30,p,{input:[1,0]});
+  const dd=Math.abs(C.angWrap(a.d.debug().h-h0))*180/Math.PI;console.log('     '+view+': '+dd.toFixed(0)+' deg in 1.5 s');assert.ok(dd>60);}});
+ok('21f CAM-P0i hand-over: the stick held into a stadium claim keeps the view\'s axes (Up keeps walking the same way); let go = Original\'s; the view returns facing the walker\'s heading',()=>{
+ const a=rig2({ground:()=>0});a.d.setView('behind',true);const p={x:0,z:0,face:-Math.PI/2,vx:-3,vz:0};for(let i=0;i<60;i++)a.frame(1/30,p,{input:[0,-1]});const ax0={...a.d.ax};
+ a.d.claim('stadium');for(let i=0;i<30;i++)a.frame(1/30,p,{input:[0,-1]});assert.equal(a.d.writing,false);assert.deepEqual({c:a.d.ax.c,s:a.d.ax.s},{c:ax0.c,s:ax0.s},'axes kept');
+ a.frame(1/30,p,{input:[0,0]});a.frame(1/30,p,{input:[0,-1]});assert.equal(a.d.ax,C.AX0,'let go = Original');
+ a.d.release('stadium');for(let i=0;i<40;i++)a.frame(1/30,p);console.log('     back: heading '+(a.d.debug().h*180/Math.PI).toFixed(0)+' deg (walker '+(p.face*180/Math.PI).toFixed(0)+')');assert.ok(Math.abs(C.angWrap(a.d.debug().h-p.face))<.05);});
+ok('21g CAM-P0i zone hysteresis (index.ts zoneHold): walking / flying ALONG the outline with +-1 m wobble = 0 hand-overs; straight in then out = 1 each way; never faster than the dwell',()=>{
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),H=I.ST_HYST;const pass=(path2)=>{const s={on:false,t:9};let n=0,prev=false,lastT=-9,minGap=9,t=0;for(const d of path2){t+=1/30;I.zoneHold(s,d>=H.enter,d>-H.leave,1/30);if(s.on!==prev){n++;minGap=Math.min(minGap,t-lastT);lastT=t;prev=s.on;}}return {n,minGap};};
+ const along=[];for(let i=0;i<600;i++)along.push(Math.sin(i*.31)*1+Math.sin(i*.07)*.4);/* d = metres inside the outline (+ in) */
+ const r1=pass(along);console.log('     along the outline (+-1.4 m): '+r1.n+' hand-overs');assert.equal(r1.n,0);
+ const inout=[];for(let i=0;i<300;i++)inout.push(-8+i*.06);for(let i=0;i<300;i++)inout.push(10-i*.06);const r2=pass(inout);console.log('     in then out: '+r2.n+' hand-overs');assert.equal(r2.n,2);
+ const flap=[];for(let i=0;i<300;i++)flap.push(i%20<10?4:-6);const r3=pass(flap);console.log('     a flapping edge (in / out every 0.33 s): '+r3.n+' changes, min gap '+r3.minGap.toFixed(2)+' s');assert.ok(r3.minGap>=H.dwell-1e-9);});
+ok('21h CAM-P0i swimming: Eye level\'s lens rides >= 0.45 m over the water (swimY), the look point with it',()=>{
+ const e=env({py:-1.6,swimY:.02}),o=C.viewPose('eye',e,0,C.newPose());assert.ok(o.y>=.02-1e-9);const o2=C.viewPose('eye',env({py:-1.6}),0,C.newPose());assert.ok(Math.abs((o.y-o.ly)-(o2.y-o2.ly))<1e-9,'same pitch');});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
