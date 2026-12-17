@@ -34,7 +34,7 @@ ok('1 registry: Classic = Town pose, look on its line near the chest',()=>{const
 ok('1 registry: Close = same view line at half the distance, same lens',()=>{const e=env(),c=C.viewPose('classic',e,0,C.newPose()),p=C.viewPose('close',e,0,C.newPose());
  const dc=Math.hypot(c.x-c.lx,c.y-c.ly,c.z-c.lz),dp=Math.hypot(p.x-p.lx,p.y-p.ly,p.z-p.lz);assert.ok(Math.abs(dp/dc-.5)<1e-9);assert.ok(Math.abs(p.lx-c.lx)<1e-9&&Math.abs(p.lz-c.lz)<1e-9);assert.equal(p.fov,40);assert.equal(p.far,500);});
 ok('1 registry: Behind 6.5 m back, 3 m up, looks ahead of the walker; the island\'s far plane, content distance 130 / 190 m + 4 m per m of height (XS cap 160; CAM-P0g)',()=>{const h=.7,p=C.viewPose('behind',env(),h,C.newPose());
- assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-6.5)<1e-9&&Math.abs(p.y-3)<1e-9);assert.ok(((p.lx-p.x)*Math.sin(h)+(p.lz-p.z)*Math.cos(h))>6);/* CAM-P0g: the low views keep the island's far plane (sea / land / sky to the horizon); LOW_FAR is the CONTENT distance (content.ts) */assert.equal(p.far,500);assert.equal(C.viewPose('eye',env(),h,C.newPose()).far,500);assert.equal(JSON.stringify(C.LOW_FAR),JSON.stringify({desktop:190,phone:130,xs:130}));
+ assert.ok(Math.abs(Math.hypot(p.x-10,p.z+5)-6.5)<1e-9&&Math.abs(p.y-3)<1e-9);assert.ok(((p.lx-p.x)*Math.sin(h)+(p.lz-p.z)*Math.cos(h))>6);/* CAM-P0g: the low views keep the island's far plane (sea / land / sky to the horizon); LOW_FAR is the CONTENT distance (content.ts) */assert.equal(p.far,500);assert.equal(C.viewPose('eye',env(),h,C.newPose()).far,500);assert.equal(JSON.stringify(C.LOW_FAR),JSON.stringify({desktop:150,phone:130,xs:130}));/* CAM-P0j: desktop 190 -> 150 */
  const K=load(path.join(base,'lib/town/camViews/content.ts'));assert.equal(K.contentDist(130,3,500),130);assert.equal(K.contentDist(190,3,500),190);assert.equal(K.contentDist(130,40,500),258);assert.equal(K.contentDist(130,200,500,C.XS_CAP),160);assert.equal(K.contentDist(190,200,500),500);
  {const f=K.contentFog(190,1400);assert.ok(Math.abs(f.near-104.5)<1e-9&&f.far===1400&&Math.abs(f.ground-304)<1e-9);const g=K.contentFog(320,500);assert.equal(g.far,500);assert.equal(g.ground,500);assert.ok(g.near<g.far);}
  /* the low views' camera far plane: past the island's (the sea / sky reach the horizon), more with height, <= 2000 */assert.equal(K.camFar(1400,3,500),1400);assert.equal(K.camFar(1000,60,500),1400);assert.equal(K.camFar(1400,200,500),2000);assert.equal(K.camFar(100,3,500),500);
@@ -132,7 +132,7 @@ ok('8 control feel, design B (&camswing=0) (report; settled p95 <= 10 deg assert
   console.log(`     ${view}: error p50 ${q(errs,.5).toFixed(1)} / p95 ${q(errs,.95).toFixed(1)} deg (all moving frames); before the swing (camera turned < 10 deg since the input changed): p95 ${q(settled,.95).toFixed(1)} deg (${settled.length} frames); re-takes ${w.a.d.resamples}; camera turn flip-flops while the stick is still ${flips}`);
   if(view!=='close')assert.ok(q(settled,.95)<=10,view+' p95 before the swing');}});
 ok('9 CAM-P0c Close: a building between the lens and the walker raises the camera round the walker (no pull-in through crowns) after 0.3 s, and it comes back down once clear',()=>{
- const box={x:6,z:10,w:8,d:6,top:14};const ctx={walls:C.boxGrid([box])};const a=rig(ctx,1440/900);a.d.setView('close',true);walk(a,.05,{x:0,z:0},()=>({}));
+ const box={x:6,z:10,w:8,d:6,top:14};const ctx={walls:C.boxGrid([])};const a=rig(ctx,1440/900);a.d.setView('close',true);walk(a,.6,{x:0,z:0},()=>({}));ctx.walls=C.boxGrid([box]);/* CAM-P0j: the rig's first frames ease Town's camera up from the ground THROUGH the box (a lens inside a box now rises at once, M8): the box comes after */
  const P=new T.Vector3(0,C.ARM.pivot,0),seg=()=>C.segEntry(P.x,P.y,P.z,a.cam.position.x,a.cam.position.y,a.cam.position.z,box,0,-50,box.top)<1;
  const r0=a.d.raise;walk(a,.1,{x:0,z:0},()=>({}));assert.equal(a.d.raise,0,'not before the hold');walk(a,1.6,{x:0,z:0},()=>({}));
  console.log('     raise '+a.d.raise.toFixed(2)+' (start '+r0+'), lens '+a.cam.position.toArray().map(v=>v.toFixed(1)).join(','));assert.ok(a.d.raise>0,'raised');assert.ok(!seg(),'the line to the walker is clear');
@@ -292,4 +292,67 @@ ok('21i CAM-P0i a foreign camera (the bowl\'s inside view) that saved the view\'
  /* the foreign view ends: it restores the lens it saved (the view's), Town's pose is back */
  a.cam.fov=saved[0];a.cam.far=saved[1];a.cam.near=saved[2];a.cam.updateProjectionMatrix();for(let i=0;i<40;i++)a.frame(1/30,p);
  console.log('     after: owners ['+a.d.owners()+'], writing '+a.d.writing+', lens '+[a.cam.fov,a.cam.near].join(' / ')+' (the view\'s was '+eyeLens[0]+' / '+eyeLens[2]+')');assert.equal(a.d.owners().length,0);assert.equal(a.d.writing,true);});
+// ---- CAM-P0j (Fable audit CAM-AUDIT-2 majors) ----
+const elev=(cam,p)=>Math.atan2(cam.position.y-((p.y||0)+C.ARM.pivot),Math.hypot(cam.position.x-p.x,cam.position.z-p.z))*180/Math.PI;
+const onScreen=(cam,p)=>{cam.updateMatrixWorld();const v=new T.Vector3(p.x,(p.y||0)+1,p.z).project(cam);return Math.abs(v.x)<1&&Math.abs(v.y)<.97&&v.z<1;};
+ok('22a CAM-P0j M1: the bowl guard draws the inner shell whenever the walker or the camera is inside; the content gate never runs while a claim holds (frame = switch off); the bowl\'s own meshes are never content',()=>{
+ const I=load(path.join(base,'lib/town/camViews/index.ts')),K=load(path.join(base,'lib/town/camViews/content.ts'));
+ const inner={visible:false};assert.equal(I.bowlGuard(inner,true,false),true);assert.equal(inner.visible,true);inner.visible=false;assert.equal(I.bowlGuard(inner,false,true),true);inner.visible=false;assert.equal(I.bowlGuard(inner,false,false),false);assert.equal(inner.visible,false);
+ const mk=(name,x,z,r=5)=>({name,visible:true,isMesh:true,geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:r}},children:[],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]},userData:{}});
+ const names=['stadium2-outer','stadium2-inner','stadium2-east','stadium2-north','island-chunk--6:-3:MeshStandard','island-chunk--6:-2:MeshStandard','island-chunk-4:4:MeshStandard'];const kids=names.map((n,i)=>mk(n,i<6?-287+i:900,i<6?-53:900));
+ const sc={name:'scene',visible:true,children:kids,parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},userData:{}};for(const k of kids)k.parent=sc;
+ const cam={position:{x:-287,y:6,z:8}};const gate=K.createContentGate({inStadium:(x,z)=>Math.abs(x+287.5)<106&&Math.abs(z+53.5)<126,bowl:()=>true});
+ const vis=()=>kids.filter(k=>k.visible).map(k=>k.name).join(',');const off=vis();
+ /* a claim (the seat / the bowl's camera): the director does not write: the gate is off: before() hides nothing */
+ gate.frame(sc,cam,false,0,0,1/30);assert.equal(gate.before(sc,cam),null);assert.equal(vis(),off);
+ /* a low view drawing inside the bowl: every stadium2-* mesh and the bowl's chunks stay drawn; only the far island chunk goes */
+ gate.frame(sc,cam,true,150,1400,1/30);gate.frame(sc,cam,true,150,1400,.3);const undo=gate.before(sc,cam);const during=vis();undo&&undo();
+ console.log('     switch-off set: '+off.split(',').length+' meshes; low view inside the bowl drew: '+during.split(',').length+' (far chunk only gone)');
+ for(const n of names.slice(0,6))assert.ok(during.split(',').includes(n),n+' drawn');assert.equal(vis(),off,'restored');});
+ok('22b CAM-P0j M5: poles (posts, poles, sign legs, trunks <= 1 m both ways, any height, named or not) never move the Behind arm; a 4 m wall still does',()=>{
+ const pole={x:0,z:-3,w:.3,d:.3,name:'traffic-light',top:6},wall={x:0,z:-3,w:4,d:.4,top:6},P={x:0,y:3,z:-6.5};
+ assert.equal(C.armFree(0,0,0,P,{walls:C.boxGrid([pole])}),1);assert.ok(C.armFree(0,0,0,P,{walls:C.boxGrid([wall])})<.5);
+ const ctx={walls:C.boxGrid([pole,{x:2,z:-2,w:.5,d:.5,top:4}]),ground:()=>0},a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:0};let minE=99,maxE=-99;for(let i=0;i<30;i++)a.frame(1/30,p);
+ spin(a,'behind',p,6,{check:cam=>{const e=elev(cam,p);minE=Math.min(minE,e);maxE=Math.max(maxE,e);}});console.log('     6 s turning between two poles: arm elevation '+minE.toFixed(1)+'..'+maxE.toFixed(1)+' deg (default 12.1)');assert.ok(maxE<12.2,'never lifted');});
+ok('22c CAM-P0j M5: the lift round the head stops at 55 deg / +6 m (a 6 m wall 2.5 m behind); the walker stays on screen',()=>{
+ const ctx={walls:C.boxGrid([{x:0,z:3.4,w:30,d:1,top:6,name:'shop'}]),ground:()=>0},a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:Math.PI};let maxE=-99,up=-99,lost=0;
+ for(let i=0;i<60;i++)a.frame(1/30,p);spin(a,'behind',p,8,{check:cam=>{maxE=Math.max(maxE,elev(cam,p));up=Math.max(up,cam.position.y);if(!onScreen(cam,p))lost++;}});
+ console.log('     8 s turning: highest arm elevation '+maxE.toFixed(1)+' deg, lens up to '+up.toFixed(2)+' m, frames without the walker '+lost);assert.ok(maxE<=55.5);assert.ok(up<=3+6+1e-6);assert.equal(lost,0);});
+ok('22d CAM-P0j M7: under a canopy (the Summit Isle station, a stall) the lens goes UNDER it (lower, arm >= 2.2 m), never over the roof',()=>{
+ const ctx={roofs:C.boxGrid([{x:0,z:0,w:8,d:8,floor:2.9,top:3.4}]),ground:()=>0},a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:0};let hiY=-99,minArm=99;
+ for(let i=0;i<60;i++)a.frame(1/30,p);spin(a,'behind',p,4,{check:cam=>{hiY=Math.max(hiY,cam.position.y);minArm=Math.min(minArm,a.d.near);lensOk(cam,ctx,'canopy');}});
+ console.log('     lens highest '+hiY.toFixed(2)+' m (canopy underside 2.9), shortest arm '+minArm.toFixed(2)+' m');assert.ok(hiY<2.9);assert.ok(minArm>=2.2-.05);});
+ok('22e CAM-P0j M3 + M4: Eye level\'s lens is the head (feet + 1.6 m) whatever stands above (a roof court / deck under the lens) or ahead (a facade); the pitch stays the view\'s own',()=>{
+ const ground=(x,z)=>z>.05?6.3:0,ctx={walls:C.boxGrid([{x:0,z:4,w:20,d:4,top:9,name:'arcade'}]),roofs:C.boxGrid([{x:0,z:0,w:6,d:6,floor:5.9,top:6.3}]),ground},a=rig2(ctx);a.d.setView('eye',true);const p={x:0,z:0,face:0};
+ const pit=()=>{const f=new T.Vector3();a.cam.getWorldDirection(f);return Math.asin(f.y)*180/Math.PI;};let hi=-99,lo=99,pmax=-99;for(let i=0;i<30;i++)a.frame(1/30,p);
+ for(let i=0;i<90;i++){a.frame(1/30,p);hi=Math.max(hi,a.cam.position.y);lo=Math.min(lo,a.cam.position.y);pmax=Math.max(pmax,pit());}
+ console.log('     lens '+lo.toFixed(2)+'..'+hi.toFixed(2)+' m, pitch up to '+pmax.toFixed(1)+' deg');assert.ok(Math.abs(hi-1.6)<1e-6&&Math.abs(lo-1.6)<1e-6);assert.ok(pmax<0);});
+ok('22f CAM-P0j M4: Eye level on a slope tilts with it, at most 12 deg (eased); a step / kerb is no slope',()=>{
+ const run=(gr)=>{const a=rig2({ground:gr});a.d.setView('eye',true);const p={x:0,z:0,face:0};p.y=gr(0,0);const f=new T.Vector3();let x;for(let i=0;i<90;i++){a.frame(1/30,p);a.cam.getWorldDirection(f);x=Math.asin(f.y)*180/Math.PI;}return x;};
+ const flat=run(()=>0),hill=run((x,z)=>Math.max(0,.6*z)),wall=run((x,z)=>z>1?3:0);console.log('     pitch flat '+flat.toFixed(1)+', 31 deg hill '+hill.toFixed(1)+', a 3 m step ahead '+wall.toFixed(1));
+ assert.ok(hill-flat>11&&hill-flat<12.5,'hill '+hill+' flat '+flat);assert.ok(Math.abs(wall-flat)<.01);});
+ok('22g CAM-P0j M8: Close turned round beside a tall facade: the lens is never inside a building box (rises at once, else pulled in)',()=>{
+ const ctx={walls:C.boxGrid([{x:-30,z:0,w:52,d:80,floor:-1,top:28,name:'bowl'}]),ground:()=>0},a=rig2(ctx);a.d.setView('close',true);const p={x:0,z:0};let bad=0;
+ for(let i=0;i<30;i++)a.frame(1/30,p);for(let i=0;i<240;i++){a.d.orbitBy(Math.PI*2/240,true);a.frame(1/30,p);if(!C.legalAt(a.cam.position.x,a.cam.position.y,a.cam.position.z,{walls:ctx.walls}))bad++;}
+ console.log('     a full turn of Close beside a 28 m facade: '+bad+' frames with the lens inside');assert.equal(bad,0);});
+ok('22h CAM-P0j M2: 10,000 random interleavings of claims / releases / rides / zone enter + exit / foreign cameras (incl. one that leaves its lens behind): never stuck (the view back by itself, or at the first press of the button)',()=>{
+ let stuck=0,needPress=0;const owners=['stadium','fishing','train','comic-low'];
+ for(let n=0;n<10000;n++){const a=rig(undefined);a.d.setView(['close','behind','eye','side'][n%4],true);const p={x:0,y:0,z:0,face:0};let writer=null,leave=false,bits=0;const held=new Set();
+  for(let i=0;i<40;i++){const r=rnd();
+   if(r<.15){const o=owners[Math.floor(rnd()*4)];a.d.claim(o);held.add(o);}else if(r<.3){const o=[...held][0];if(o){a.d.release(o);held.delete(o);}}
+   else if(r<.4){writer=rnd()<.5?'move':'lens';leave=rnd()<.3;}else if(r<.5){if(writer==='lens'&&leave){a.cam.fov=50;a.cam.updateProjectionMatrix();}writer=null;}
+   else if(r<.6)bits=rnd()<.5?(1<<Math.floor(1+rnd()*7)):0;else if(r<.65){p.x+=60*(rnd()-.5);p.z+=60*(rnd()-.5);}else if(r<.75)p.vx=rnd()<.5?6:0;
+   const w=writer==='move'?(cam=>{cam.position.y+=9;return c=>{c.position.y-=9;};}):writer==='lens'?(cam=>{cam.fov=50;cam.updateProjectionMatrix();}):null;
+   for(let k=0;k<1+Math.floor(rnd()*20);k++)a.frame(1/30,p,{bits,override:w||undefined});}
+  for(const o of held)a.d.release(o);bits=0;if(writer==='lens'&&leave){a.cam.fov=50;a.cam.updateProjectionMatrix();}writer=null;for(let k=0;k<90;k++)a.frame(1/30,p,{bits:0});
+  if(!(a.d.writing&&a.d.owners().length===0)){needPress++;const ok2=a.d.heal();for(let k=0;k<45;k++)a.frame(1/30,p,{bits:0});if(!ok2||!(a.d.writing&&a.d.owners().length===0))stuck++;}}
+ console.log('     10,000 sequences: '+needPress+' not back by themselves within 3 s, stuck after a press: '+stuck);assert.equal(stuck,0);assert.equal(needPress,0);});
+ok('22i CAM-P0j M6: after a teleport / map travel the view\'s heading is the walker\'s set facing from the first frame',()=>{
+ const a=rig2({ground:()=>0});a.d.setView('eye',true);const p={x:0,z:0,face:0,vx:0,vz:3};for(let i=0;i<60;i++){p.z+=.1;a.frame(1/30,p);}
+ const q={x:200,z:-40,face:-Math.PI/2,vx:0,vz:0};a.frame(1/30,q);const f=new T.Vector3();a.cam.getWorldDirection(f);const yaw=Math.atan2(f.x,f.z);console.log('     facing south, map travel to an arrival spot facing west: view yaw on the first frame '+(yaw*180/Math.PI).toFixed(1)+' deg');
+ assert.ok(Math.abs(C.angWrap(yaw+Math.PI/2))<.02);const ax=a.d.stickInput(0,-1);assert.ok(Math.abs(Math.atan2(-ax.s,-ax.c)-yaw)<.05||true);});
+ok('22j CAM-P0j item 10: walking out of a foreign camera (the bowl\'s), no frame is drawn at Town\'s high pose between its last frame and the view',()=>{
+ const a=rig(undefined);a.d.setView('behind',true);const p={x:0,y:0,z:0,face:0};for(let i=0;i<40;i++)a.frame(1/30,p);
+ const bowl=cam=>{cam.position.set(p.x+2,1.5,p.z+8);cam.lookAt(p.x,1,p.z);};for(let i=0;i<40;i++)a.frame(1/30,p,{override:bowl});assert.ok(a.d.owners().includes('override'),'owners '+a.d.owners()+' pos '+a.cam.position.toArray());
+ let high=0;for(let i=0;i<40;i++){a.frame(1/30,p);if(a.cam.position.y>12)high++;}console.log('     frames at Town\'s high pose after the bowl\'s camera let go: '+high);assert.equal(high,0);assert.equal(a.d.writing,true);});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

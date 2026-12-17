@@ -30,7 +30,7 @@ export const SWITCH_S=.9,RETURN_S=.6,SOFT_S=.45,RELEASE_HOLD_S=.25;
 /** Low views see less far: far plane (the haze follows it: lib/graphics/horizonHaze.ts) for Behind / Side. CAM-SPIKE-DEC16 §A (Mac,
  *  iPhone WebKit profile, worst of 8 headings): 220 m peaks at +20 % draws vs today's worst spot, 160 m at -3 %, 0 extra pack fetches;
  *  500 m is ~2x: never. 220 m on desktop + iPhone 12 class and newer, 160 m on the XS / 4 GB class (lib/graphics/pxClass xsClassPage). */
-export const LOW_FAR={desktop:190,phone:130,xs:130};
+export const LOW_FAR={desktop:150,phone:130,xs:130};/* CAM-P0j (audit 2, item 15: desktop 2.1-2.5x Original's draws at the plaza / Lily Pond / ferry / a street): desktop 190 -> 150 m */
 /** CAM-P0d cost pass (Mac, iPhone WebKit profile, 8 spots x walking + flying at 40 m): at 220 m Behind / Eye drew up to 1.9x Original's
  *  draws at the same spot (the plaza 66 -> 122, Coral Cay 89 -> 177: island chunks + characters 40-220 m out on the horizon line; one
  *  watering townsperson alone = 16 draws). A grid of far x character cut-offs over the 8 spots (walking + flying): phone 130 m +
@@ -71,7 +71,16 @@ export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
  *  head); only when nothing is that long does it take the over-the-shoulder pose (`shoulder`, ~1.25 m: the walker stays drawn). Obstacles
  *  thinner than `thin` (fences, posts, poles, benches, trunks) never pull the arm (they pulled it to 0 m from 0.4 m away: the walker hidden
  *  for 9 s at Summit). Lift: up at `upRate` /s, down after `downHold` s clear at `downRate` /s. `wallOff`: Eye level's lens kept off a wall. */
-export const LEGAL={ground:.3,minFoot:2.2,minRide:3.2,lifts:[.2,.4,.6,.8,1],under:.3,shoulder:{back:1.1,side:.5,up:.3},thin:.8,upRate:9,downRate:2.5,downHold:.5,wallOff:.25,jump:4,slide:1.5};
+export const LEGAL={ground:.3,minFoot:2.2,minRide:3.2,lifts:[.2,.4,.6,.8,1],under:.3,shoulder:{back:1.1,side:.5,up:.3},thin:.8,upRate:9,downRate:2.5,downHold:.5,wallOff:.25,jump:4,slide:1.5,
+ /** CAM-P0j (audit 2, M5 / M7: Behind dropped to a straight-down, player-less view by traffic-light poles, lamp posts, shop fronts, on sand):
+  *  a box no wider than `pole` m both ways (posts, poles, sign legs, trunks, bollards) never changes the low views' camera (it may pass
+  *  through the view); the lift round the head stops at `liftE` rad over the level (55 deg) and `liftUp` m over the unlifted lens, and
+  *  the look point drops toward the walker's chest by `liftLook` x the lift (the walker stays in the frame, not at its bottom edge) */
+ pole:1,liftE:55*Math.PI/180,liftUp:6,liftLook:.6,
+ /** CAM-P0j (M3 / M4): Eye level's lens is the walker's head (feet + EYE.up), never lifted by a roof / deck; its pitch follows the slope under
+  *  the feet (ground at the feet vs `slopeAt` m ahead on the walker's own level; an uneven rise or one over `slopeStep` m = a step / kerb / roof,
+  *  not a slope), at most `slopeMax` rad (12 deg), eased at `slopeRate` /s */
+ slopeAt:2.5,slopeStep:2,slopeMax:12*Math.PI/180,slopeRate:3};
 /** CAM-P0i: the near plane (Town's is 1 m: the lens 0.4 m off a wall saw 0.6 m INTO it: the yellow Coaches Centre screen, the white
  *  Summit hillside). The low views draw with the largest of these whose near-plane rectangle (and every smaller one) is clear. */
 /** CAM-P0i: Eye level's look point stays this far over the ground ahead (a steep slope up) */
@@ -156,12 +165,14 @@ export const obsTop=(o:Box,fy:number)=>Math.min(o.w,o.d)<LEGAL.thin?-Infinity:Ma
  *  ball court's wire fence pulled the arm to 4 cm: the walker hidden behind a fence you can see through): it never pulls the arm (the
  *  lens is still kept off it: pushOff, nearFor). */
 export const seeThrough=(o:Box&{name?:string})=>!o.name&&Math.min(o.w,o.d)<=.15&&(o.top??99)-(o.floor??0)<=4.5;
+/** CAM-P0j: a pole (posts, poles, sign legs, trunks: no wider than LEGAL.pole both ways): never moves the low views' camera */
+export const pole=(o:Box)=>Math.max(o.w,o.d)<=LEGAL.pole;
 /** The arm's free fraction from the pivot (walker's head) to camera c: the first box it would enter, less the margin. */
 export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:number},ctx:ArmCtx,hit?:ArmHit){
  const ax=px,ay=py+ARM.pivot,az=pz,dx=c.x-ax,dy=c.y-ay,dz=c.z-az,len=Math.hypot(dx,dy,dz);if(len<1e-6)return 1;
  const mx=(ax+c.x)/2,mz=(az+c.z)/2,r=Math.hypot(dx,dz)/2+2;let t=1;
  const fy=ctx.floor?Math.min(py,ctx.floor()):py;
- const scan=(g:Grid|undefined,defTop:number,src:string)=>{if(!g)return;for(const o of g.query(mx,mz,r)){if(seeThrough(o))continue;const fl=o.floor??-50,tp=o.top??(src==='obs'?obsTop(o,fy):defTop);if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t){t=e;if(hit){hit.src=src;hit.box=o;}}}};
+ const scan=(g:Grid|undefined,defTop:number,src:string)=>{if(!g)return;for(const o of g.query(mx,mz,r)){if(seeThrough(o)||pole(o))continue;const fl=o.floor??-50,tp=o.top??(src==='obs'?obsTop(o,fy):defTop);if(tp<Math.min(ay,c.y)-ARM.margin)continue;const e=segEntry(ax,ay,az,c.x,c.y,c.z,o,ARM.margin,fl,tp);if(e<t){t=e;if(hit){hit.src=src;hit.box=o;}}}};
  scan(ctx.walls,fy+12,'walls');scan(ctx.roofs,fy+12,'roofs');scan(ctx.crowns,fy+7,'crown');scan(ctx.obs,fy+2.4,'obs');
  // the ground under the arm (Summit / the west hills / a pitch): 6 samples
  /* CAM-P0f: a pivot already under it (swimming, wading) skips it: the swimmer's arm was 0 m (the lens at the walker, Behind + Eye) */
@@ -203,10 +214,10 @@ export const CLAIM_BITS=['flying','water','lesson','tunnel','train','match','roo
 const SOFT=new Set(['flying','water']);
 export type Frame={/** height above the ground (m) */alt?:number;peek?:number;dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;cap?:number;lift?:number;/** CAM-P0g */camFar?:number;/** CAM-P0i: on a ride (bike, moped, scooter, board): the longer shortest arm */ride?:boolean;/** CAM-P0i: swimming: the lens floor (m) */swimY?:number};
 /** CAM-P0c: the camera turned up round the walker's head toward overhead by r (0..1 of RAISE.max); the look point stays. */
-export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose){
+export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose,maxE=Math.PI/2,maxUp=Infinity){
  const ay=py+ARM.pivot,dx=p.x-px,dy=p.y-ay,dz=p.z-pz,hd=Math.hypot(dx,dz),L=Math.hypot(hd,dy);o.lx=p.lx;o.ly=p.ly;o.lz=p.lz;o.fov=p.fov;o.far=p.far;
  if(r<=0||hd<1e-4){o.x=p.x;o.y=p.y;o.z=p.z;return o;}
- const e=Math.atan2(dy,hd),e2=e+(Math.PI/2-e)*RAISE.max*Math.min(1,r),k=L*Math.cos(e2)/hd;o.x=px+dx*k;o.z=pz+dz*k;o.y=ay+L*Math.sin(e2);return o;
+ const e=Math.atan2(dy,hd);let e2=e+(Math.PI/2-e)*RAISE.max*Math.min(1,r);if(e2>maxE)e2=Math.max(e,maxE);if(ay+L*Math.sin(e2)>p.y+maxUp)e2=Math.max(e,Math.asin(Math.min(1,(p.y+maxUp-ay)/L)));const k=L*Math.cos(e2)/hd;o.x=px+dx*k;o.z=pz+dz*k;o.y=ay+L*Math.sin(e2);return o;
 }
 export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean}={}){
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;
@@ -223,8 +234,12 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     does not write = its own, handed back to the base */
  const ring=new Float64Array(24).fill(NaN);let ri=0;const mine=(c:Cam)=>{for(let i=0;i<8;i++)if(ring[i*3]===c.fov&&ring[i*3+1]===c.far&&ring[i*3+2]===c.near)return true;return false;};
  const unstale=(c:Cam)=>{if(!lens.mine&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)&&mine(c)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}};
- let liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
+ let capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
+ /* CAM-P0j: the pose last DRAWN (end(): whoever wrote it), relative to the walker; `freeze` = the release hold redraws it (audit 2 item 10:
+    the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
+    writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
+ const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
  const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
@@ -233,6 +248,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   const p=from??D;snap.dx=p.x-env.px;snap.dy=p.y-env.py;snap.dz=p.z-env.pz;snap.lx=p.lx-env.px;snap.ly=p.ly-env.py;snap.lz=p.lz-env.pz;snap.fov=p.fov;snap.far=p.far;
   fromSnap=true;target=to;u=uPrev=0;dur=d;snapArm=true;
  }
+ /** CAM-P0j: back to the chosen view after the last claim: from the pose last drawn (the bowl's / the seat's camera), not Town's high one */
+ function returnTo(face:number){if(Ld.ok){D.x=env.px+Ld.dx;D.y=env.py+Ld.dy;D.z=env.pz+Ld.dz;D.lx=env.px+Ld.lx;D.ly=env.py+Ld.ly;D.lz=env.pz+Ld.lz;D.fov=Ld.fov;D.far=Ld.far;}else viewPose('classic',env,h,D);
+  headingInit(face);if(chosen==='side')pickSide(face);startBlend(chosen,RETURN_S);}
  function headingInit(face:number){const fx=Math.sin(face),fz=Math.cos(face);h=hPrev=Math.atan2(fx,fz);tvx=fx*.01;tvz=fz*.01;sideH=sideHPrev=angWrap(h+side*Math.PI/2);}
  function pickSide(face:number){// broadcast rule (CAM-P0b): stay on the current side (the stick keeps its meaning); swap only when this side is
   // blocked (arm < 60 % free: a wall, a narrow street) AND the other side is clearly more open. Only when the view starts or returns, never mid-walk.
@@ -268,13 +286,13 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   if(!orbitHeld&&orbit!==0&&orbitReset){orbit=angWrap(orbit);orbit*=f.reduced?0:Math.exp(-ORBIT.back*STEP);if(Math.abs(orbit)<1e-3){orbit=0;orbitReset=false;}}
  }
  /** CAM-P0i: the wanted pose D lifted round the head (r > 0, raisePose) or dropped toward under a crown (r < 0: the lens at the head + LEGAL.under), into E */
- function poseAt(r:number,ay:number,ctx?:ArmCtx,fy=0){if(r>0)raisePose(D,env.px,env.py,env.pz,r,E);else{E.x=D.x;E.y=D.y;E.z=D.z;E.lx=D.lx;E.ly=D.ly;E.lz=D.lz;E.fov=D.fov;E.far=D.far;if(r<0)E.y=D.y+(ay+LEGAL.under-D.y)*-r;}
+ function poseAt(r:number,ay:number,ctx?:ArmCtx,fy=0){if(r>0){raisePose(D,env.px,env.py,env.pz,r,E,capE,capUp);const q=LEGAL.liftLook*Math.min(1,r);E.lx+=(env.px-E.lx)*q;E.ly+=(env.py+1.2-E.ly)*q;E.lz+=(env.pz-E.lz)*q;}else{E.x=D.x;E.y=D.y;E.z=D.z;E.lx=D.lx;E.ly=D.ly;E.lz=D.lz;E.fov=D.fov;E.far=D.far;if(r<0)E.y=D.y+(ay+LEGAL.under-D.y)*-r;}
   /* a wall the arm runs along (the walker against it, the view turned along it): the lens slides out of it sideways (up to LEGAL.slide m in) instead of pulling in */
   if(ctx)pushOff(ctx,env.px,env.pz,fy,E,ARM.margin,LEGAL.slide,false);}
  /** CAM-P0i: the lens D kept LEGAL.wallOff off every box face near it (pushed out along the face's normal; the look point moves with it).
   *  A box whose footprint holds the walker's head (a doorway, its roof over you) is left alone. */
  function pushOff(ctx:ArmCtx,ax:number,az:number,fy:number,P:Pose=D,m=LEGAL.wallOff,deep=Infinity,look=true){const x0=P.x,z0=P.z;
-  for(const [g,obs] of [[ctx.walls,false],[ctx.roofs,false],[ctx.obs,true]] as const){if(!g)continue;for(const o of g.query(P.x,P.z,m+.1)){const tp=o.top??(obs?obsTop(o,fy):fy+12),fl=o.floor??-50;if(P.y<=fl-m||P.y>=tp+m)continue;
+  for(const [g,obs] of [[ctx.walls,false],[ctx.roofs,false],[ctx.obs,true]] as const){if(!g)continue;for(const o of g.query(P.x,P.z,m+.1)){if(pole(o))continue;const tp=o.top??(obs?obsTop(o,fy):fy+12),fl=o.floor??-50;if(P.y<=fl-m||P.y>=tp+m)continue;
    const ex=Math.abs(P.x-o.x)-o.w/2,ez=Math.abs(P.z-o.z)-o.d/2;if(ex>=m||ez>=m||Math.max(ex,ez)< -deep)continue;if(Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2)continue;
    if(ex>ez)P.x=o.x+(P.x>=o.x?1:-1)*(o.w/2+m);else P.z=o.z+(P.z>=o.z?1:-1)*(o.d/2+m);if(P===D&&!hitRec.src){hitRec.src=obs?'obs':'walls';hitRec.box=o;}}}
   if(look){P.lx+=P.x-x0;P.lz+=P.z-z0;}}
@@ -290,7 +308,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  const api={
   get view(){return chosen;},
   get target(){return target;},
-  get writing(){return writing;},
+  get writing(){return writing&&!freeze;},/* CAM-P0j: the release hold's redraw of the last owner's pose is not the view */
   get forced(){return chosen!=='classic'&&(held||claimed());},
   owners(){return [...claims,...frameClaims,...(detected?['override']:[])];},
   subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
@@ -329,20 +347,31 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   pre(cam:Cam){if(writing)cam.position.set(F.x,F.y,F.z);},
   /** Town, right after the follow camera's lookAt. */
   post(cam:Cam,f:Frame){
-   F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;
+   F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;lastCam=cam;
+   /* CAM-P0j (audit 2, M2) watchdog: 'override' held for 30 frames by a LENS alone (the camera at Town's own pose, nothing claims): the base
+      lens goes back on before the override chain; a live owner writes its lens again this frame (still held, nothing drawn differently), a
+      camera that stopped and left its lens behind lets go (the view returns by itself) */
+   if(lensOnly>=30){lensOnly=0;if(cam.fov!==lens.fov0||cam.far!==lens.far0||cam.near!==lens.near0){cam.fov=lens.fov0;cam.far=lens.far0;cam.near=lens.near0;cam.updateProjectionMatrix();}}
    env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
    if(!lens.mine&&!detected&&!claimed()){unstale(cam);lens.fov0=cam.fov;lens.far0=cam.far;lens.near0=cam.near;}env.fov0=lens.fov0;env.far0=lens.far0;
    lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
+   /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
+      view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
+   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;carry=null;resetH=false;look=0;}
+   pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(f.face);}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    flyOn=!!(f.bits&1);
    const c=claimed(),hard=detected||claims.size>0||[...frameClaims].some(k=>!SOFT.has(k));
    if(c){releaseT=0;
     if(!held){held=true;heldHard=hard;if(writing&&!hard){startBlend('classic',SOFT_S);}else{target='classic';u=uPrev=1;}if(was===0||hard)emit();}
     else if(hard&&!heldHard){heldHard=true;target='classic';u=uPrev=1;}
-   }else if(held){releaseT+=f.dt;if(releaseT>=RELEASE_HOLD_S){held=false;heldHard=false;if(chosen!=='classic'){viewPose('classic',env,h,D);headingInit(f.face);if(chosen==='side')pickSide(f.face);startBlend(chosen,RETURN_S);}emit();}}
+   }else if(held){releaseT+=f.dt;if(releaseT>=RELEASE_HOLD_S){held=false;heldHard=false;if(chosen!=='classic')returnTo(f.face);emit();}}
    if(f.dt>0){const fd=Math.min(f.dt,.25),a0=acc;acc+=fd;let n=0;while(acc>=STEP){acc-=STEP;n++;step(f,Math.min(1,(n*STEP-a0)/fd));}pvx=f.vx;pvz=f.vz;}
    const al=acc/STEP;
    const settledClassic=target==='classic'&&u>=1&&orbit===0;
+   if(heldHard&&held&&!c&&Ld.ok&&chosen!=='classic'){/* CAM-P0j: the release hold redraws the last drawn pose (the lens stays the last owner's) */
+    cam.position.set(env.px+Ld.dx,env.py+Ld.dy,env.pz+Ld.dz);cam.lookAt(env.px+Ld.lx,env.py+Ld.ly,env.pz+Ld.lz);writing=true;freeze=true;near=99;W.x=cam.position.x;W.y=cam.position.y;W.z=cam.position.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;return;}
+   freeze=false;
    if(settledClassic||heldHard){if(writing){writing=false;}yaw=Math.atan2(-16,-33);raise=raisePrev=raiseTo=0;handBackLens(cam);return;}
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
    live(target,al,B);
@@ -357,20 +386,32 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     if(target==='eye'){shoulder=false;liftK=0;arm=armPrev=1;
      /* Eye level: the lens is the head; kept wallOff off any box face (along the face's normal) and over the ground: never inside */
      pushOff(ctx,ax,az,fy);
-     if(ctx.ground){const g=ctx.ground(D.x,D.z)+LEGAL.ground;if(D.y<g){D.ly+=g-D.y;D.y=g;}
-      /* facing up a steep slope (Summit's hillside, audit 4) the look point 10 m ahead was under the hill: a screen of grass; it stays
-         EYE_SLOPE m over the ground there (eased over the slope's start: the samples at 5 and 10 m) */
-      const ga=Math.max(ctx.ground(D.lx,D.lz),ctx.ground((D.x+D.lx)/2,(D.z+D.lz)/2)+(D.ly-D.y)*.5)+EYE_SLOPE;if(D.ly<ga)D.ly=ga;}}
+     /* CAM-P0j (audit 2, M3 + M4): the CAM-P0i lens floor read the top surface under the LENS (a roof / deck as soon as the lens was over a
+        footprint: 6.3 m at the garage entrance, 16 m at Gate C) and the look point's "1.2 m over the ground ahead" took a building's roof for
+        ground (26-50 deg up at every door). Now the lens is the head (feet + EYE.up, viewPose) whatever is above or ahead; the pitch follows
+        the slope under the feet only (+-12 deg, eased); a wall ahead fills the view as it would for a person (the lens kept wallOff off it) */
+     {let want=0;if(ctx.ground){const fx=D.lx-D.x,fz=D.lz-D.z,fl=Math.hypot(fx,fz)||1,g0=ctx.ground(ax,az),gm=ctx.ground(ax+fx/fl*LEGAL.slopeAt/2,az+fz/fl*LEGAL.slopeAt/2),g1=ctx.ground(ax+fx/fl*LEGAL.slopeAt,az+fz/fl*LEGAL.slopeAt),dg=g1-g0;
+       /* a slope = an even rise (the half-way sample on the line); a step / kerb / roof edge is not */
+       if(Math.abs(dg)<=LEGAL.slopeStep&&Math.abs(dg-2*(gm-g0))<.35&&Math.abs(g0-env.py)<.6)want=Math.max(-LEGAL.slopeMax,Math.min(LEGAL.slopeMax,Math.atan2(dg,LEGAL.slopeAt)));}
+      eyeTilt=jumped||f.reduced?want:eyeTilt+(want-eyeTilt)*(1-Math.exp(-LEGAL.slopeRate*f.dt));if(Math.abs(eyeTilt)>1e-4)D.ly+=Math.tan(eyeTilt)*Math.hypot(D.lx-D.x,D.lz-D.z);}}
     else{
      const len=Math.hypot(D.x-ax,D.y-ay,D.z-az);armLen=len;const minL=Math.min(len*.98,f.ride?LEGAL.minRide:LEGAL.minFoot);
      // the lift wanted now: the first of straight, lifted (round the head), under (a crown) whose arm is at least minL
-     let want=NaN;for(let i=-1;i<=LEGAL.lifts.length;i++){const r=i<0?0:i<LEGAL.lifts.length?LEGAL.lifts[i]:-1;poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,ctx)*len>=minL){want=r;break;}}
+     /* CAM-P0j (M7: the Summit Isle station canopy, the farm stall): under a roof / canopy over the head the lens goes UNDER it first (lower, the
+        arm >= minL), before any lift over it */
+     const roofOver=!!ctx.roofs&&ctx.roofs.query(ax,az,0).some(o=>!pole(o)&&(o.floor??-50)>ay+.5&&(o.floor??-50)<ay+5&&Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2);
+     const order=roofOver?[0,-1,...LEGAL.lifts]:[0,...LEGAL.lifts,-1];
+     /* the 55 deg / +6 m cap holds everywhere but against a tall wall or roof edge within 1 m of the head (a facade right behind the walker:
+        the Coaches Centre, 21a): there the lift may go on round the head (RAISE.max), as only a real building does */
+     const flush=[ctx.walls,ctx.roofs].some(g=>!!g&&g.query(ax,az,1).some(o=>!pole(o)&&!seeThrough(o)&&(o.top??fy+12)>ay+1&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<1));
+     const capT=flush?Math.PI/2:LEGAL.liftE;liftCap=jumped||f.reduced?capT:liftCap+(capT-liftCap)*(1-Math.exp(-LEGAL.upRate*f.dt));capE=capT;capUp=flush?Infinity:LEGAL.liftUp;
+     let want=NaN;for(const r of order){poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,ctx)*len>=minL){want=r;break;}}
      shoulder=want!==want;if(shoulder)want=0;
      const more=Math.abs(want)>Math.abs(liftK)+1e-4||want*liftK<0;
      if(jumped||f.reduced){liftK=want;liftDownT=0;}
      else if(more){liftK+=(want-liftK)*(1-Math.exp(-LEGAL.upRate*f.dt));liftDownT=0;if(Math.abs(want-liftK)<.01)liftK=want;}
      else if(want!==liftK){liftDownT+=f.dt;if(liftDownT>=LEGAL.downHold){liftK+=(want-liftK)*(1-Math.exp(-LEGAL.downRate*f.dt));if(Math.abs(want-liftK)<.01)liftK=want;}}
-     poseAt(liftK,ay,ctx,fy);let free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);
+     capE=Math.max(liftCap,Math.min(capE,LEGAL.liftE));poseAt(liftK,ay,ctx,fy);let free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);
      /* the eased lift still too short (a wall swung into): take the wanted one at once, as the arm pulls in at once */
      if(free*len<minL&&!shoulder&&liftK!==want){liftK=want;liftDownT=0;poseAt(liftK,ay,ctx,fy);hitRec.src='';hitRec.box=null;free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);}if(free<arm||jumped)arm=armPrev=free;const k=Math.min(armPrev+(arm-armPrev)*al,free);
      D.x=ax+(E.x-ax)*k;D.y=ay+(E.y-ay)*k;D.z=az+(E.z-az)*k;
@@ -388,11 +429,17 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    else{arm=armPrev=1;liftK=0;shoulder=false;snapArm=true;}
    /* CAM-P0c: Close / a turned Original: a building between the lens and the walker for RAISE.hold s raises the camera (steps), back down
       after RAISE.down s clear. Only the walls grid (buildings, station houses, the lighthouse): trees and awnings are seen through, as today. */
-   if(ctx&&high&&ctx.walls){const tall={walls:ctx.walls},free=(r:number)=>armFree(env.px,env.py,env.pz,raisePose(D,env.px,env.py,env.pz,r,E),tall)>=1,n=RAISE.steps,at=Math.round(raiseTo*n);
+   if(ctx&&high&&ctx.walls){const tall={walls:ctx.walls,roofs:ctx.roofs},free=(r:number)=>armFree(env.px,env.py,env.pz,raisePose(D,env.px,env.py,env.pz,r,E),tall)>=1,n=RAISE.steps,at=Math.round(raiseTo*n);
+    /* CAM-P0j (audit 2, M8: Close dragged round at the stadium's arrival spot / the Kit Shop door: the lens INSIDE the facade / a roof = a
+       black void): a lens inside a building box rises at once (no hold) to the first step outside; roofs count as buildings here */
+    const inBox=(r:number)=>{raisePose(D,env.px,env.py,env.pz,r,E);return !legalAt(E.x,E.y,E.z,tall);};
+    if(inBox(raise)){let k=at;while(k<n&&(inBox(k/n)||!free(k/n)))k++;raiseTo=Math.min(n,k)/n;raise=raisePrev=Math.max(raise,raiseTo);blockT=clearT=0;}
     if(!free(raiseTo)){clearT=0;blockT+=f.dt;if(blockT>=RAISE.hold){blockT=0;let k=at+1;while(k<n&&!free(k/n))k++;raiseTo=Math.min(n,k)/n;}}
     else{blockT=0;if(at>0&&free((at-1)/n)){clearT+=f.dt;if(clearT>=RAISE.down){clearT=0;let k=0;while(k<at-1&&!free(k/n))k++;raiseTo=k/n;}}else clearT=0;}}
    else{raiseTo=0;blockT=clearT=0;}
    {const rr=raisePrev+(raise-raisePrev)*al;if(rr>1e-4)raisePose(D,env.px,env.py,env.pz,rr,D);}
+   /* CAM-P0j (M8): still inside a building box at the top step (a tall facade beside the walker): pulled in along the arm until outside it */
+   if(ctx&&high&&ctx.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
    {const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){yaw=Math.atan2(fx,fz);
@@ -401,11 +448,21 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   },
   /** Town, after the override chain: anyone else moved the camera or its lens -> they own it (claim 'override') until they stop. */
   end(cam:Cam){
-   let moved:boolean;
-   if(writing){const q=cam.quaternion;moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||cam.fov!==lens.fov||cam.far!==lens.far;}
-   else{unstale(cam);moved=chosen!=='classic'&&(Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3||cam.fov!==lens.fov0||cam.far!==lens.far0);}
+   let moved:boolean;const q=cam.quaternion;livePos=false;
+   if(writing){moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||!freeze&&(cam.fov!==lens.fov||cam.far!==lens.far);livePos=moved;}
+   else{unstale(cam);const pm=Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3,ld=cam.fov!==lens.fov0||cam.far!==lens.far0,hard=claims.size>0||frameClaims.size>0;livePos=pm;
+    moved=chosen!=='classic'&&(pm||ld);lensOnly=moved&&!pm&&!hard?lensOnly+1:0;}
    if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
+   /* the pose drawn this frame, relative to the walker (forward = -z of the camera's quaternion) */
+   {const fx=-2*(q.x*q.z+q.w*q.y),fy=-2*(q.y*q.z-q.w*q.x),fz=-(1-2*(q.x*q.x+q.y*q.y));Ld.ok=inited;Ld.dx=cam.position.x-env.px;Ld.dy=cam.position.y-env.py;Ld.dz=cam.position.z-env.pz;Ld.lx=Ld.dx+fx*10;Ld.ly=Ld.dy+fy*10;Ld.lz=Ld.dz+fz*10;Ld.fov=cam.fov;Ld.far=cam.far;}
   },
+  /** CAM-P0j (M2): the camera button's press: a stale hold (nothing claims, nobody moves the camera) is let go and the chosen view comes
+   *  back at once; false = a live owner holds the camera (its chip). */
+  heal(){if(claims.size>0||frameClaims.size>0||livePos)return false;
+   /* CAM-P0j (M2): nobody moves the camera: a lens left on it (a camera that stopped without handing its lens back) is the stale part:
+      the base lens goes back on, then the view */
+   const c=lastCam;if(c&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}
+   if(detected||held){detected=false;held=false;heldHard=false;releaseT=0;freeze=false;if(chosen!=='classic'&&inited)returnTo(lastFace);emit();}return true;},
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
