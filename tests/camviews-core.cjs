@@ -14,7 +14,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),pat
 const ts=require('typescript'),T=require('three');const cache=new Map();
 function load(file,patch){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
  const out=ts.transpileModule(patch?patch(fs.readFileSync(file,'utf8')):fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,require:id=>id==='three'?T:id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
+ vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,TextDecoder,require:id=>id==='three'?T:id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
 const C=load(path.join(base,'lib/town/camViews/core.ts'));
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
@@ -100,7 +100,7 @@ ok('6 copies pinned (CAM-P0b: the lazy chunk imports nothing the first-load chun
  const V=fs.readFileSync(path.join(base,'lib/town/venues.ts'),'utf8');assert.ok(V.includes('x:STADIUM.x,z:STADIUM.z,width:STADIUM.pitchW,length:STADIUM.pitchL'),'STADIUM_VENUE still built from STADIUM');
  assert.equal(I.WATER_Y,load(path.join(base,'lib/town/water/waterDepth.ts')).WATER_LEVEL);
  assert.equal(J(I.XS_SIZES),J(load(path.join(base,'lib/graphics/pxClass.ts')).XS_CLASS_SIZES));
- assert.ok(!/^import(?!.*from '\.\/(core|content)')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
+ assert.ok(!/^import(?!.*from '\.\/(core|content|far)')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
 // ---- controls (owner Dec 16: "when moving up key and moving forward, it turns to the side") ----
 function walker(view,h0,orbitPx=0,ride={speed:3.6,acc:10},opt){const a=rig(undefined,1.78,opt);const W={x:0,z:0,vx:0,vz:0,face:h0};let t=0;const dt=1/60;
  a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx){a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.orbitBy(orbitPx,false);}
@@ -423,4 +423,41 @@ ok('23e CAM-P0k wall slide: a wall right behind the walker (Coaches Centre / sta
    if(last)jump=Math.max(jump,cam.position.distanceTo(last));last=cam.position.clone();}}
   console.log('     '+n+': lost '+lost+', nearest lens '+minD.toFixed(2)+' m, lowest pitch '+minP.toFixed(0)+' deg, biggest step '+jump.toFixed(2)+' m');assert.equal(lost,0,n);assert.ok(minD>=1.2,n+' lens');assert.ok(minP>=-36,n+' pitch');}});
 ok('23f CAM-P0k M8: the stadium\'s overhead canopies / awnings are in the roofs grid (Close rises over them)',()=>{const I=load(path.join(base,'lib/town/camViews/index.ts'));assert.ok(I.S2_OVERHEAD.length>=4&&I.S2_OVERHEAD.some(b=>Math.abs(b.x+202.5)<1&&b.top>13));});
+ok('24a FAR-1 far layer rule: a tile draws past farNear (max 45 m, 0.3 x D) and when it reaches past the detail (0.9 D), 10 m hysteresis; never flickers on a slow approach',()=>{
+ const F=load(path.join(base,'lib/town/camViews/far.ts'));assert.equal(F.farNear(100),45);assert.equal(F.farNear(200),60);
+ let on=false,n=0;for(let i=0;i<400;i++){const e=120-i*.25+Math.sin(i)*3;const v=F.farTileOn(on,e,60);if(v!==on){n++;on=v;}}assert.ok(n<=2,'toggles '+n);
+ assert.ok(!F.farTileOn(false,65,60)&&F.farTileOn(false,71,60)&&F.farTileOn(true,61,60)&&!F.farTileOn(true,59,60));
+ /* a tile wholly inside the detail's reach (farthest point < 0.9 D) is not drawn; one reaching past it is */
+ assert.ok(!F.farTileOn(true,80,60,130,135)&&F.farTileOn(true,80,60,140,135)&&!F.farTileOn(false,80,60,140,135)&&F.farTileOn(false,80,60,146,135));});
+ok('24b FAR-1 the far file: bake encoder -> runtime parser round trip (super tile + member runs, one draw when all are far; views on the buffer, positions within 1 mm per 100 m, colours / normals kept)',()=>{
+ const B=require(path.join(base,'scripts/bake-island-far.cjs')),F=load(path.join(base,'lib/town/camViews/far.ts'));
+ const pos=new Float32Array([0,0,0,10,0,0,0,10,5, 100,2,3,90,8,3,95,20,40]),nrm=new Float32Array([0,0,1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0]),col=[.5,.25,1,.5,.25,1,.5,.25,1,0,1,0,0,1,0,0,1,0];
+ const e=B.encodeFar([{tile:'t0_0',r:{pos:pos.slice(0,9),nrm:nrm.slice(0,9),col:col.slice(0,9),tris:1,grid:3}},{tile:'t0_1',r:{pos:pos.slice(9),nrm:nrm.slice(9),col:col.slice(9),tris:1,grid:3}}]),ab=e.buf.buffer.slice(e.buf.byteOffset,e.buf.byteOffset+e.buf.byteLength);const t=F.parseFar(ab);
+ assert.equal(t.length,1,'one super tile');assert.equal(t[0].n,6);assert.equal(JSON.stringify(t[0].m.map(q=>[q.k,q.s,q.n])),JSON.stringify([['t0_0',0,3],['t0_1',3,3]]));assert.ok(t[0].pos.buffer===ab,'a view, not a copy');
+ for(let i=0;i<18;i++){const j=i%3,v=t[0].c[j]+t[0].pos[i]/32767*t[0].h[j];assert.ok(Math.abs(v-pos[i])<.002,'pos '+i+' '+v);assert.ok(Math.abs(t[0].nrm[i]/127-nrm[i])<.01);assert.ok(Math.abs(t[0].col[i]/255-col[i])<.003);}
+ assert.deepEqual(['all','some','none','none'],[F.superDraw([true,true]),F.superDraw([true,false]),F.superDraw([false,false]),F.superDraw([])]);
+ assert.throws(()=>F.parseFar(new ArrayBuffer(16)));});
+ok('24c FAR-1 the gate with a far layer: the budget buys no far batches; the far hook runs inside the gated render only; a pop over a drawn tile is not a pop from empty',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));const calls=[];
+ const mk=(name,x)=>({name,visible:true,isMesh:true,geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:3}},children:[],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},userData:{},material:{name:'m'}});
+ const kids=[];for(let i=0;i<20;i++)kids.push(mk('island-chunk-'+i+':0:x',200+i*20));const sc={name:'s',visible:true,children:kids,parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},userData:{}};
+ for(const k of kids)k.parent=sc;
+ const cg=K.createContentGate({inStadium:()=>false,bowl:()=>true});cg.S.budget=220;cg.S.draws=10;cg.S.fx=1;cg.S.fy=0;cg.S.fz=0;
+ const far={r:true,ready(){return this.r;},scan(){calls.push('scan');},covers(){return true;},before(){calls.push('b');},after(){calls.push('a');},off(){calls.push('off');}};cg.setFar(far);
+ const cam={position:{x:0,y:2,z:0}};for(let i=0;i<8;i++)cg.frame(sc,cam,true,150,1400,.3);assert.equal(cg.S.extra,0,'no far batches bought');assert.ok(calls.includes('scan'));
+ const u=cg.before(sc,cam);assert.ok(u&&calls[calls.length-1]==='b');u();assert.equal(calls[calls.length-1],'a');
+ far.r=false;for(let i=0;i<8;i++)cg.frame(sc,cam,true,150,1400,.3);assert.ok(cg.S.extra>0,'budget back when the far layer is not ready');
+ cg.frame(null,cam,false,0,0,.3);assert.equal(calls[calls.length-1],'off');});
+ok('24f FAR-2 (owner 215 / 216): the local player own ride is never content; a moving unit whose sphere is far from its origin (stale matrices of hidden parts) is never hidden',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));
+ const M=(name,x,cx)=>({name,visible:true,isMesh:true,geometry:{boundingSphere:{center:{x:cx||0,y:0,z:0},radius:1}},children:[],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},userData:{},material:{name:'m'}});
+ const grp=(name,x,kids)=>({name,visible:true,children:kids,parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},userData:{}});
+ const ride=grp('island-vehicle',0,[M('bike',0)]);/* the rig's ride: under the player, far from the camera's content distance never matters */
+ const stale=grp('npc-scooter-1',0,[M('scooter',0,-102)]);/* a sphere ~100 m from its origin */
+ const far=grp('island-townsfolk-x',400,[M('t',400)]);
+ const sc=grp('s',0,[ride,stale,far]);for(const k of sc.children)k.parent=sc;
+ const cg=K.createContentGate({inStadium:()=>false,bowl:()=>true,own:()=>[ride]});cg.S.fx=1;cg.S.fy=0;cg.S.fz=0;
+ const cam={position:{x:300,y:2,z:0}};for(let i=0;i<4;i++)cg.frame(sc,cam,true,50,1400,.3);
+ const items=cg._items().map(i=>i.o);assert.ok(!items.includes(ride),'own ride not content');assert.ok(!items.includes(stale),'stale mover not content');assert.ok(items.includes(far),'a plain far unit is content');
+ const u=cg.before(sc,cam);assert.ok(ride.visible&&stale.visible,'never hidden');assert.equal(far.visible,false);u&&u();});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

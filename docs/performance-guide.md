@@ -7751,3 +7751,34 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   no new programs. Frame time: no difference measurable headless (render proxy within noise). Not measured on a real phone; the
   saving is blended overdraw (the expensive part on phone GPUs), not a claimed temperature change.
 - Tests: `tests/sunset-lights.cjs` (Sunset = Day for every light effect, Night on, escape restores), `night-atmosphere` pin updated.
+
+## FAR-1: the island's far layer for the camera views (Dec 17 2026, `lag_far`, default OFF)
+
+- What: past the camera views' content distance the low views (Behind you / Eye level) used to show bare ground (owner 209 / 210:
+  flying off the coast and looking back, the town between the waterfront and the stadium was gone). Now a baked low-detail stand-in
+  is drawn there: `scripts/bake-island-far.cjs` (run by `bake-island-build.cjs` after the default + s2 bakes; writes only
+  `public/island/far/`) makes ONE add-on file per bake from the bake's own merged chunks: simple pieces (<= 24 triangles: wall boxes,
+  gable roofs, canopies) as they are, complex pieces vertex-clustered on a 3 m grid, trees as 8-triangle lumps; no lamps / signs /
+  props / ground overlays / window panes; flat faces, albedo vertex colours. 100 m area tiles grouped into 300 m super tiles: one
+  draw per super tile when all its tiles are far, else the far tiles' own vertex ranges (same GPU buffers).
+- Runtime (`lib/town/camViews/far.ts`, inside the camera views' lazy chunk (FAR-2: its own chunk cost +8 B first load)): loaded after 2.5 s of low-view frames in idle
+  time, kept resident; drawn only inside the content gate's render (no shadow pass, no other render sees it; ray casts ignore it); a
+  tile draws past max(45 m, 0.3 D) and only when it reaches past 0.9 D (wholly inside, the detail covers it); an UNDERLAY (polygon
+  offset, cluster means inside the hull) so the detailed batches cover it where they are drawn: a batch hidden or shown never uncovers
+  empty ground. While it is ready the draw budget buys no far detail batches. Material: one MeshStandardMaterial({vertexColors}) of the
+  scene's own class = the static-region program: +0 programs (measured: renderer.info.programs unchanged), +1 material.
+- Size (whole island): default ~49k triangles / ~370 KB gzip / ~1.7 MB GPU; s2 ~44k / ~357 KB / ~1.5 MB; 10 super-tile draws in all.
+- FAR-2 (Dec 18 2026): the generator v2: complex pieces clustered per piece in their own frame (no merges across buildings); a
+  box-like piece's clusters snapped onto its main wall planes / top; facade detail (frames, sills, balconies, parapets) within 1.3 m of a
+  simple body piece dropped (it was the lumps + the small dark rooftop bits: ~200k source triangles); each output face coloured from the
+  source faces facing the same way; vertical faces cut into the window panes' rows (by day 30 % toward the pane colour) with a per-vertex
+  lit fraction (`gw` bytes). Night: when the window material glows (>= .9, night only) the far layer swaps to 16-bit colours = day
+  albedo + lit fraction x the windows' glow x 6 (read x 1/2048 through the material colour: no emissive per vertex, no new program);
+  made on the first night only (+~0.9 MB GPU then). A tile now stays drawn until it is wholly inside 0.6 D (was 0.9) and the pop count
+  takes a batch over a drawn 100 m tile as a replacement of its stand-in. Sizes v2: default ~51k triangles / ~389 KB gzip / 1.76 MB
+  GPU; s2 ~46k / ~376 KB / 1.59 MB. Runtime moved into the camera views' chunk (its own chunk cost +8 B of first load).
+  Then (owner 218, black strokes on the stadium roofline): sliver triangles (rails, lattices, trusses: height over longest edge < 0.2 m)
+  are dropped before clustering, and no far piece is made inside the lag_stadium2 bowl's footprint (the bowl is always drawn): default
+  ~49k triangles / 358 KB gzip / 1.70 MB GPU, s2 ~44k / 342 KB / 1.51 MB. Content gate (owner 215 / 216, the ride not drawn in a low
+  view): the local player's own ride (`__fi2.vehicle.root`) is never content, and a moving unit whose sphere centre is > 12 m from its
+  origin (stale matrices of hidden parts) is never content (tests/camviews-core.cjs 24f).

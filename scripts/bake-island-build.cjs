@@ -27,6 +27,16 @@ function bakeS2(){if(process.env.FI_BAKE_S2!=='1')return;const t=Date.now(),s2=p
  if(hurt.length){try{fs.rmSync(s2,{force:true});}catch{}console.error(`[bake-island] STADIUM2 BAKE CHANGED THE DEFAULT BAKE (${hurt.length} files, e.g. ${hurt.slice(0,3).join(', ')}): re-run the default prebuild`);process.exitCode=1;return;}
  if(q.status===0&&fs.existsSync(s2))console.log(`[bake-island] stadium2 bake ok in ${((Date.now()-t)/1000).toFixed(0)} s: ${fs.readFileSync(s2,'utf8').slice(0,60)}`);
  else{try{fs.rmSync(s2,{force:true});}catch{}console.warn(`[bake-island] stadium2 bake FAILED (status ${q.status}): the switch-on page device-builds\n${(q.stderr||'').trim().split('\n').slice(-4).join('\n')}`);}}
+/* FAR-1 (Dec 17 2026): the far layer's ADD-ON files (scripts/bake-island-far.cjs: public/island/far/<sha16>.bin + far/current.json, read
+ * only by the camera views' lag_far): made from the finished bakes AFTER the default bake, its cache entry and the s2 bake, so every
+ * other file under public/island is exactly what it is without it (checked here: any change = the far files are dropped, loudly).
+ * A failure never fails the site build (no pointer = no far layer). FI_BAKE_FAR=0 skips it. */
+function bakeFar(){if(process.env.FI_BAKE_FAR==='0')return;const t=Date.now(),farDir=path.join(island,'far');try{fs.rmSync(farDir,{recursive:true,force:true});}catch{}
+ const before=new Map(listFiles(island).map(r=>[r,sha(fs.readFileSync(path.join(island,r)))]));
+ const q=spawnSync(process.execPath,['--max-old-space-size=2048',path.join(__dirname,'bake-island-far.cjs')],{cwd:base,stdio:['ignore','pipe','pipe'],timeout:5*60*1000,encoding:'utf8',env:process.env});
+ const hurt=[...before].filter(([r,h])=>{try{return sha(fs.readFileSync(path.join(island,r)))!==h;}catch{return true;}}).map(([r])=>r);
+ if(hurt.length){try{fs.rmSync(farDir,{recursive:true,force:true});}catch{}console.error(`[bake-island] FAR STEP CHANGED A BAKE FILE (${hurt.length}, e.g. ${hurt.slice(0,3).join(', ')}): far files dropped`);process.exitCode=1;return;}
+ const ok=fs.existsSync(path.join(farDir,'current.json'));console.log(`[bake-island] far layer ${ok?'ok':'NOT made'} in ${((Date.now()-t)/1000).toFixed(0)} s\n${((q.stdout||'')+(q.stderr||'')).trim().split('\n').slice(-3).join('\n')}`);}
 const cacheOn=process.env.FI_BAKE_CACHE!=='0',cacheDir=path.resolve(base,process.env.FI_BAKE_CACHE_DIR||'.next/cache/fi-island-bake');
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const listFiles=(dir,rel='')=>{let out=[];let ents=[];try{ents=fs.readdirSync(path.join(dir,rel),{withFileTypes:true});}catch{return out;}
@@ -55,7 +65,7 @@ if(cacheOn)try{
   if(treeHash(tmp)!==e.outTree||!fs.existsSync(path.join(tmp,'current.json'))){fs.rmSync(tmp,{recursive:true,force:true});throw new Error('restore check failed');}
   fs.rmSync(island,{recursive:true,force:true});fs.renameSync(tmp,island);// public/island is only replaced by a checked copy
   console.log(`[bake-island] ok in ${((Date.now()-t0)/1000).toFixed(0)} s (cached: same inputs as the bake of ${e.made}, key ${e.key.slice(0,12)}, ${e.deps.reads.length} files read)\n${e.out||''}`);
-  bakeS2();process.exit(process.exitCode||0);/* stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only) */}
+  bakeS2();bakeFar();process.exit(process.exitCode||0);/* stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only) */}
  if(process.env.FI_BAKE_CACHE_CHECK==='1'){console.log('[bake-island] cache check: MISS');process.exit(0);}// FI_BAKE_CACHE_CHECK=1: report only, never bake
  console.log(`[bake-island] cache: no entry for these inputs (${entries.length} cached); baking`);
 }catch(e){console.warn('[bake-island] cache skipped: '+(e&&e.message));islandTree=null;}
@@ -72,7 +82,7 @@ if(r.status===0&&fs.existsSync(cur)){
   fs.renameSync(tmp,dir);console.log(`[bake-island] cached for the next build (key ${key.slice(0,12)}, ${deps.reads.length} files read)`);
  }catch(e){console.warn('[bake-island] cache not saved: '+(e&&e.message));}
  try{fs.rmSync(depsOut,{force:true});}catch{}
- bakeS2();process.exit(process.exitCode||0);/* stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only) */}
+ bakeS2();bakeFar();process.exit(process.exitCode||0);/* stadium-land-b: a switch-on bake that touched the default fails loudly (FI_BAKE_S2 only) */}
 try{fs.rmSync(depsOut,{force:true});}catch{}
 try{fs.rmSync(cur,{force:true});}catch{}
 console.warn(`[bake-island] FAILED (status ${r.status}${r.error?', '+r.error.message:''}): the site builds without the pre-built island (device build).\n${(r.stderr||'').trim().split('\n').slice(-5).join('\n')}`);

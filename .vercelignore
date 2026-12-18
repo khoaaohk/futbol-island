@@ -24,6 +24,8 @@ scripts/*
 !scripts/island-area-plan.cjs
 !scripts/area-node.cjs
 !scripts/bake-s2-jail.cjs
+# FAR-1 Dec 17: the far layer's add-on files (bake-island-build.cjs runs it after the bakes; it reads the finished bakes only)
+!scripts/bake-island-far.cjs
 PROJECT.md
 
 # Offline film authoring dependencies and source references are not server runtime.
