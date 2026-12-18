@@ -131,7 +131,7 @@ type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCa
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
-export type CX={c:number;s:number;f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt};
+export type CX={c:number;s:number;f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean)=>boolean};
 type RoofRt={surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
 /** ROOF-1: the walkable surface: __fi2.rooftop (dev hosts) or Town's own (CX.r, every host: on futbolisland.app __fi2.rooftop is absent,
  *  so the views had no ground / floor there before ROOF-1). */
@@ -359,7 +359,7 @@ function createRuntime(){
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
   if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);return;}
-  if(p===3){d.end(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;return;}
+  if(p===3){d.end(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;if(camLightOn&&LS)LS(tagState.on);return;}/* LIGHT-1: the beans' view-relative light while Close / Behind you / Eye level draws (a write only on a change) */
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
@@ -525,11 +525,14 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
  *  ?lag_camviews=1, never with ?lag=0. tests/camviews-hud.cjs pins it to lagOn('camviews'). */
 /** FAR-1: lag_far (the far layer) on with ?lag_far=1 (and the camera views), never with ?lag=0 / lag_far=0. */
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
+/** LIGHT-1: `&camlight=0` keeps the low views' character light off (A / B). */
+export function camLightFlag(q=typeof location==='undefined'?'':location.search){try{return new URLSearchParams(q).get('camlight')!=='0';}catch{return true;}}
+const camLightOn=camLightFlag();let LS:((on:boolean)=>boolean)|null=null;
 export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')==='1';}catch{return false;}}
 let booted=false,slopeDone=false;
 /** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
 export function boot(cx:CX){
- RT=cx.r??null;slopeDone=false;/* ROOF-1: pitched roofs as planes (lib/town/roofSlope.ts, installed by the frame once the world is there; &lag_roofslope=0 off) */
+ RT=cx.r??null;LS=cx.l??null;slopeDone=false;/* ROOF-1: pitched roofs as planes (lib/town/roofSlope.ts, installed by the frame once the world is there; &lag_roofslope=0 off) */
  css();const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
  if(booted)return;booted=true;
  addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
