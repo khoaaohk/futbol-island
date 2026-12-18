@@ -6,7 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
-import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,BUDGET,type Node as CNode} from './content';
+import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -98,9 +98,26 @@ nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin
 const styles={chip:'fi-cv-chip',menu:'fi-cv-menu',item:'fi-cv-item'};
 function css(){if(document.getElementById('fi-cv-css'))return;const st=document.createElement('style');st.id='fi-cv-css';st.textContent=CSS;document.head.appendChild(st);}
 
+/** CAM-SH: hide the player's own foot ring (camera views on, every view)? Not in its "hidden behind a building" state (depth test off:
+ *  the orange X-ray ring + pin = where you are). Pure (tests/camviews-core.cjs 24). */
+export function hideFootRing(r:object){const m=(r as {material?:{depthTest?:boolean}}).material;return !m||m.depthTest!==false;}
+/** CAM-SH: the player's own effects (by object name; tests/camviews-sh.cjs checks every name exists in its module): jet downwash puffs,
+ *  flight streaks / heli wake, ride dust, landing dust, the sonic burst, the pack break-up, the parachute glide trail, the swim splash. */
+export const PLAYER_FX=['jetpack-downwash','flying-car-trail','helicopter-wake','ride-dust-trail','landing-dust','jetpack-sonic-burst','jetpack-breakup','parachute-glide-trail','ride-splash'] as const;
+/** CAM-SH: 1 with the lens 2.5 m or more from the head, 0 at 0.8 m, smooth between. */
+export const LENS_FADE={from:.8,to:2.5} as const;
+/** CAM-SH: the player's effects' render order with the camera views on (above every world label; transparent pass only) */
+export const FX_ORDER=20;
+export function lensFade(dist:number){const u=Math.max(0,Math.min(1,(dist-LENS_FADE.from)/(LENS_FADE.to-LENS_FADE.from)));return u*u*(3-2*u);}
+type Inst={isInstancedMesh?:boolean;count:number;instanceMatrix:{array:Float32Array|number[];needsUpdate:boolean}};
+/** CAM-SH: an instanced effect's instances within LENS_FADE.to of the lens shrink about their own centre (scale x lensFade). The effects
+ *  rewrite every matrix each frame they are drawn, so this never compounds. Pure on the array (tests). */
+export function nearFade(o:Inst,cx:number,cy:number,cz:number){if(!o.isInstancedMesh)return 0;const a=o.instanceMatrix.array;let n=0;
+ for(let i=0;i<o.count;i++){const j=i*16,dx=a[j+12]-cx,dy=a[j+13]-cy,dz=a[j+14]-cz;if(dx*dx+dy*dy+dz*dz>=LENS_FADE.to*LENS_FADE.to)continue;const k=lensFade(Math.hypot(dx,dy,dz));for(let q=0;q<11;q++)if(q!==3&&q!==7)a[j+q]*=k;n++;}
+ if(n)o.instanceMatrix.needsUpdate=true;return n;}
 export const CAM_VIEW_KEY='fi2-camview-v1';
 type V3={x:number;y:number;z:number};
-type Fi2={shadowFit?:{areaCap:number;setAreaCap(c:number):void};rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
+type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCap(c:number):void};rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number;yaw:number}};
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
@@ -201,7 +218,17 @@ type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:
 const overlay=(m?:{depthTest?:boolean;depthFunc?:number})=>!!m&&(m.depthTest===false||m.depthFunc===1);
 type LensCam=Cam&{matrixWorld:M4;matrixWorldInverse:M4};
 type Obj3={visible:boolean;position:V3;parent:Obj3|null;getObjectByName(n:string):Obj3|undefined;clone():Obj3;add(o:Obj3):unknown;scale:{setScalar(v:number):unknown};rotation:{x:number}};
-const tagState={on:false,cam:null as unknown,top:70,bottom:96,phone:false};
+const tagState={on:false,cam:null as unknown,top:70,bottom:96,phone:false,/** CAM-SH: the player (feet) + flying, for the label rule */px:0,py:-1e9,pz:0,fly:false};
+/** CAM-SH (owner 219: "the job sign is on top of the players boost animation"): a world label drawn over the world (always-pass) never
+ *  covers the PLAYER: the player's box (0.6 m each side, feet to 2.1 m; while flying the exhaust column to 3.2 m under the feet) seen
+ *  from the lens, scaled to the label's depth; a label farther than the player (by > 0.5 m) that overlaps it is not drawn this frame.
+ *  Labels past LABEL_FAR.from m shrink away by LABEL_FAR.to (clutter in the low views). Pure: (view-space label centre x / y / depth,
+ *  its half size, the player's view-space feet x / y / depth) -> scale 0..1 (tests/camviews-sh.cjs). */
+export const LABEL_FAR={from:60,to:75} as const;
+export function labelScale(vx:number,vy:number,dep:number,hw:number,hh:number,px:number,py:number,pd:number,fly:boolean){
+ let k=1;if(dep>LABEL_FAR.from)k=Math.max(0,1-(dep-LABEL_FAR.from)/(LABEL_FAR.to-LABEL_FAR.from));
+ if(pd>.05&&dep>pd+.5){const f=dep/pd,x0=(px-.6)*f,x1=(px+.6)*f,y0=(py-(fly?3.2:.1))*f,y1=(py+2.1)*f;if(vx+hw>x0&&vx-hw<x1&&vy+hh>y0&&vy-hh<y1)k=0;}
+ return k;}
 function tagHook(this:Spr,_r:unknown,_s:unknown,camera:unknown){
  if(!tagState.on||camera!==tagState.cam||!overlay(this.material)||!this.parent)return;
  const cam=camera as LensCam;this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);
@@ -212,6 +239,8 @@ function tagHook(this:Spr,_r:unknown,_s:unknown,camera:unknown){
  if(Math.abs(vx)>W/2+hw||vy>H/2+hh*2||vy<-H/2-hh)return;/* its townsperson is off screen: the tag is not pulled in */
  const mx=TAG.side/ppm,lo=-H/2+hh+tagState.bottom/ppm,hi=H/2-hh-tagState.top/ppm,lx=-W/2+hw+mx,rx=W/2-hw-mx;
  const nx=lx>rx?0:Math.min(Math.max(vx,lx),rx),ny=lo>hi?(lo+hi)/2:Math.min(Math.max(vy,lo),hi);
+ {const px=tagState.px,py=tagState.py,pz=tagState.pz,qx=iv[0]*px+iv[4]*py+iv[8]*pz+iv[12],qy=iv[1]*px+iv[5]*py+iv[9]*pz+iv[13],qz=iv[2]*px+iv[6]*py+iv[10]*pz+iv[14];
+  const ls=labelScale(vx,vy,dep,hw,hh,qx,qy,-qz,tagState.fly);if(ls<1){if(ls<=0){for(let i=0;i<3;i++){e[i]=0;e[4+i]=0;e[8+i]=0;}return;}for(let i=0;i<3;i++){e[i]*=ls;e[4+i]*=ls;}}}/* CAM-SH: never over the player; far labels shrink away */
  for(let i=0;i<3;i++){e[i]*=k;e[4+i]*=k;}
  if(nx!==vx||ny!==vy){const m=cam.matrixWorld.elements;for(let i=0;i<3;i++)e[12+i]=m[i]*nx+m[4+i]*ny+m[8+i]*vz+m[12+i];}
 }
@@ -242,7 +271,7 @@ function createRuntime(){
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ let footRing:Obj3|null|undefined,fxOf:unknown=null;const fxList:Obj3[]=[];let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
  /* CAM-P0g: the content distance + haze of the low views (content.ts): one wrap of the renderer's render, restored after each call */
  let bowlMesh:{visible:boolean;parent:unknown}|null=null,bowlLook=0,innerMesh:{visible:boolean;parent:unknown}|null=null,innerLook=0;
  const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
@@ -281,6 +310,22 @@ function createRuntime(){
    cone.innerHTML='<svg width="34" height="34" viewBox="-17 -17 34 34" style="position:absolute;left:-17px;top:-17px;overflow:visible"><path d="M0 0 L-9 -15 A17.5 17.5 0 0 1 9 -15 Z" fill="#244d40" fill-opacity=".38" stroke="#fff2cd" stroke-width="1.5" stroke-linejoin="round"/></svg>';
    if(getComputedStyle(mb).position==='static')mb.style.position='relative';mb.appendChild(cone);coneA=NaN;}}
  }
+ /* CAM-SH: the low views' shadow box re-centred on the ground the view looks at (content.ts shadowAim), after Town's own fit in the same
+    frame (its update is wrapped once; Original / Close never move it: aim.on is false there). The move is in whole shadow texels along
+    the sun's right / up axes (the comic shadow cache's rule: no shimmer), the depth range and the box size are Town's. */
+ const aim={on:false,px:0,pz:0,keep:null as {x:number;z:number}|null,light:null as null|{position:V3&{copy(v:unknown):unknown;add(v:unknown):unknown};target:{position:V3&{copy(v:unknown):unknown}};shadow:{camera:{right:number;top:number};mapSize:{x:number;y:number}}},moves:0};
+ function aimHook(sf:unknown,F:Fi2,P:V3){aim.on=true;aim.px=P.x;aim.pz=P.z;const s=sf as {update(c:unknown):void;__aim?:1};if(s.__aim)return;const orig=s.update.bind(s);
+  s.update=(c:unknown)=>{orig(c);if(!aim.on)return;try{recentre(c as {position:V3;getWorldDirection?(v:V3):V3},F);}catch{/* never break the frame */}};s.__aim=1;}
+ function recentre(c:{position:V3;matrixWorld?:{elements:number[]}},F:Fi2){
+  if(!aim.light){((F as unknown as {scene?:unknown}).scene as {traverse(f:(o:{isDirectionalLight?:boolean;castShadow?:boolean})=>void):void}|undefined)?.traverse(o=>{if(!aim.light&&o.isDirectionalLight&&o.castShadow)aim.light=o as never;});if(!aim.light)return;}
+  const L=aim.light,t=L.target.position,lp=L.position,e=c.matrixWorld?.elements;if(!e)return;
+  const fx=-e[8],fy=-e[9],fz=-e[10],gy=floorY,look=fy<-.02?(c.position.y-gy)/-fy*Math.hypot(fx,fz):Infinity,side=2*Math.min(L.shadow.camera.right,L.shadow.camera.top);
+  const k=shadowAim(aim.px,aim.pz,fx,fz,Number.isFinite(look)?Math.max(0,look-Math.hypot(c.position.x-aim.px,c.position.z-aim.pz)):Infinity,side,aim.keep);if(k!==aim.keep){aim.keep=k;aim.moves++;}
+  // the sun's basis (three's lookAt from the light to its target): depth = toward the target, right = up x back, up = back x right
+  let bx=lp.x-t.x,by=lp.y-t.y,bz=lp.z-t.z;const bl=Math.hypot(bx,by,bz)||1;bx/=bl;by/=bl;bz/=bl;let rx=bz,rz=-bx;const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=by*rz,uy=bz*rx-bx*rz,uz=-by*rx;
+  const gx=k.x,gz=k.z,cx=t.x,cy=t.y,cz=t.z,dr=(gx-cx)*rx+(gz-cz)*rz,du=(gx-cx)*ux+(gy-cy)*uy+(gz-cz)*uz;
+  const tX=2*L.shadow.camera.right/L.shadow.mapSize.x,tY=2*L.shadow.camera.top/L.shadow.mapSize.y,sr=Math.round(dr/tX)*tX,su=Math.round(du/tY)*tY;if(!sr&&!su)return;
+  const mx=rx*sr+ux*su,my=uy*su,mz=rz*sr+uz*su;t.x+=mx;t.y+=my;t.z+=mz;lp.x+=mx;lp.y+=my;lp.z+=mz;}
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
   if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);return;}
@@ -318,8 +363,8 @@ function createRuntime(){
     const h=cam.position.y-Math.min(floorY,WATER_Y);{const q=cam.quaternion;cg.S.fx=-2*(q.x*q.z+q.w*q.y);cg.S.fy=-2*(q.y*q.z-q.w*q.x);cg.S.fz=-(1-2*(q.x*q.x+q.y*q.y));cg.S.half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect));cg.S.budget=budgetOff?Infinity:phone?BUDGET.phone:BUDGET.desktop;}
     cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
-    const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;}}
-   else{cg.frame(null as never,cam,false,0,0,dt);const sf=F.shadowFit;if(sf&&capSet!==null){if(sf.areaCap===capSet)sf.setAreaCap(capTown);capSet=null;}}}
+    const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;aimHook(sf,F,P);}}
+   else{aim.on=false;aim.keep=null;cg.frame(null as never,cam,false,0,0,dt);const sf=F.shadowFit;if(sf&&capSet!==null){if(sf.areaCap===capSet)sf.setAreaCap(capTown);capSet=null;}}}
   // CAM-P0f cost: the stadium match's live effects (ball trail, sparkle, rings: 8 draws) are walled in: hidden while the walker is outside the bowl
   if(liveFx&&liveFx.visible&&d.writing&&!inStadium(P.x,P.z)&&!seesPitch(inBowl(cam.position.x,cam.position.z,30),cam.position.y,Math.hypot(cam.position.x-S2.x,cam.position.z-S2.z),cg.S.D||lowFar)){liveFx.visible=false;hid.push(liveFx);}/* CAM-P0j: only while a view draws (a claim = the frame as with the switch off) */
   {const rt0=s2Land();if(rt0){if((!innerMesh||!innerMesh.parent)&&now-innerLook>2000){innerLook=now;let sc=pl.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown};while(sc.parent)sc=sc.parent as typeof sc;innerMesh=(sc.getObjectByName?.('stadium2-inner') as typeof innerMesh)??null;}
@@ -329,10 +374,28 @@ function createRuntime(){
   if(bs&&bs.mode==='windup'){if(!aimed&&d.writing&&(d.target==='behind'||d.target==='eye')){const w=Math.atan2(Math.sin(d.yaw-bs.yaw),Math.cos(d.yaw-bs.yaw));if(Math.abs(w)>AIM_OFF)bs.yaw=d.yaw;}aimed=true;}else aimed=false;
   // the stick (core.ts STICK): keys or the thumb stick, read against the view on screen (Original = .857 / .515)
   if(cx){const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
+  /* CAM-SH (owner Dec 17: "remove the ring that's below the player, for walking, riding and flying"): with the camera views on, the
+     player's own idle foot ring (Town.tsx 'player-foot-ring', cream #fff0b7, sized per ride) is not drawn in ANY view (Original too):
+     -1 draw. Town sets its visibility every frame before this hook, so nothing to restore. KEPT: the same ring in its "hidden behind a
+     building" state (orange, depth test off + the pin: hiddenPlayerMarker.ts: where you are), the Eye level loose-ball ring (below),
+     aim / lesson / live-game / party rings (their own meshes). Switch off = this module never loads = the ring as today. */
+  if(footRing===undefined){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;footRing=sc.getObjectByName('player-foot-ring')??null;}
+  if(footRing&&footRing.visible&&hideFootRing(footRing))footRing.visible=false;
   const eye=d.writing&&d.target==='eye';
   // Eye level: only the head is hidden (the body and its shadow stay: you see your own shadow); other views: the arm pulled right in
   // hides the walker for the frame (never the inside of the body). Restored at the next frame's start.
-  if(eye&&fr.bits&1){if(pl.root.visible){pl.root.visible=false;hid.push(pl.root);}}/* flying: the whole flyer (its pose reaches forward of the eyes) */
+  /* CAM-SH (owner 218: "when changing camera angles, this shows. it needs to disappear more smoothly"): the flyer, its ride / pack and
+     its own effects go TOGETHER by the lens's distance to the head (lensFade: 1 past 2.5 m, 0 at 0.8 m), not at the blend's start: the
+     body + ride + pack when the fade is under half (never the inside of the body), the effects shrink with it (instance scale about
+     each puff: no new material, no ghosts) and are not drawn at all in Eye level while flying (none emitted in front of the lens). The
+     same near-fade in every view: puffs within 2.5 m of the lens shrink (Behind you sat in the exhaust's path when climbing). */
+  tagState.px=P.x;tagState.py=P.y;tagState.pz=P.z;tagState.fly=!!(fr.bits&1);
+  {const c=cam.position,k=d.writing&&d.target!=='classic'?lensFade(Math.hypot(c.x-P.x,c.y-P.y-1.3,c.z-P.z)):1,flying=!!(fr.bits&1);
+   if(fxOf!==pl.root){fxOf=pl.root;fxList.length=0;let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;for(const n of PLAYER_FX){const o=sc.getObjectByName(n);if(o){fxList.push(o);(o as unknown as {renderOrder:number}).renderOrder=FX_ORDER;}}}/* CAM-SH (219): the player's effects draw after the world's labels (job badges 3, the hidden pin 11): a label behind them never paints over them */
+   const gone=eye&&flying&&k<.5||k<=0;
+   for(const o of fxList){if(!o.visible)continue;if(gone||eye&&flying){o.visible=false;hid.push(o);continue;}if(d.writing&&d.target!=='classic')nearFade(o as unknown as Inst,c.x,c.y,c.z);}
+   if(flying&&gone&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);const v=F.vehicle?.root;if(v&&v.visible){v.visible=false;hid.push(v);}}}
+  if(eye&&fr.bits&1){/* flying: above (the flyer by the lens's distance) */}
   else if(eye){if(fr.swimY!==undefined){const sp=F.rideSplash?.mesh;if(sp&&sp.visible){sp.visible=false;hid.push(sp);}}/* CAM-P0i: the swimmer's own splash at the lens */if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
   // CAM-P0d: every character type (beans: townsfolk, field players, volleyball, other players) near the lens is hidden; in the low views
