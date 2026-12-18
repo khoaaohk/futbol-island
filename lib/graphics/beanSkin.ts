@@ -4,6 +4,7 @@ import {bakedPx} from '../town/texSource';
 import {shirtDigitAtlas,shirtInk,SHIRT_NUMBER_COVER_GLSL,BEAN_NUMBER_U,BEAN_DIGIT_HEIGHT,BEAN_NAME_U,BEAN_NAME_W,BEAN_NAME_H,BEAN_NAME_CAP} from './shirtNumbers';
 import {styleIndexRange} from './playerBatch';
 import {WATER_UNIFORMS} from './waterSurface';
+import {BEAN_LOW,BEAN_LOW_PARS,BEAN_LOW_FRAG} from './beanLow';
 import {clubMarkTexture,wantClubMarks,clubCodeTexel,CLUB_PALETTE_GLSL} from './clubMark';
 import {BEAN_EYES,BEAN_MOUTHS,BEAN_EXPRESSIONS,defaultBeanLookFor,defaultOutfitForTeam,
  type BeanLook,type Outfit,type BeanExpression,type BeanBuild,type BeanEyes,type BeanMouth} from './beanLook';
@@ -660,7 +661,7 @@ beanWp=instanceMatrix*beanWp;
 #endif
 vBeanW=(modelMatrix*beanWp).xyz;}`;
 const BEAN_UNDER_PARS=/* glsl */`
-varying vec3 vBeanW;uniform float beanUnder,uWaterTime;uniform vec3 uWaterNight;uniform float uBeanWaterY,uBeanWaterStill;`;
+varying vec3 vBeanW;uniform float beanUnder,uWaterTime;uniform vec3 uWaterNight;uniform float uBeanWaterY,uBeanWaterStill;`+BEAN_LOW_PARS;// LIGHT-1: beanLow.ts
 /** The water the swimming player is in (Town.tsx sets it each frame: the sea's level or the park pond's) and 1 = moving water
  *  (0 = reduced motion / still water: the line holds still and the legs do not wobble). Shared by every bean material; only read
  *  inside the `beanUnder > 0` branch, so it never touches a bean on land, in the arcade or in a preview. */
@@ -692,7 +693,7 @@ if(beanUnder>0.){
  // The water line (Nov 17 2026, graphics plan S2): a thin foam line that laps a little, exactly where the part cuts the surface.
  float lap=uBeanWaterStill*.022*sin(vBeanW.x*7.+vBeanW.z*5.+uWaterTime*3.4),fl=1.-smoothstep(.028,.075,abs(uh-.01+lap));
  outgoingLight=mix(outgoingLight,vec3(.9,.97,1.)*uWaterNight,fl*beanUnder*.85);
-}`;
+}`+BEAN_LOW_FRAG;// LIGHT-1: the low camera views' character light (beanLow.ts; off = today's output)
 export type BeanKind='body'|'limbs'|'hair'|'hat';
 const viewport={value:800};
 const _size=new T.Vector2();
@@ -706,7 +707,7 @@ function patchVertex(src:string,kind:BeanKind,depth:boolean){
  return src.replace('#include <project_vertex>','#include <project_vertex>\n'+lod);
 }
 type BeanUniforms={beanData:{value:T.Texture|null};beanDyn:{value:T.Texture|null};beanRowU:{value:Float32Array};uBeanViewport:{value:number};beanFace:{value:T.Texture|null};beanDigits:{value:T.Texture|null};beanName:{value:T.Texture|null};beanClub:{value:T.Texture|null};
- /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number}};
+ /** 0..1 underwater look below the water line (swimClear.ts; the swimming player only, 0 = no-op for every other bean). */beanUnder:{value:number};uWaterTime:{value:number};uWaterNight:{value:T.Vector3};uBeanWaterY:{value:number};uBeanWaterStill:{value:number};beanLowA:typeof BEAN_LOW.beanLowA;beanLowB:typeof BEAN_LOW.beanLowB};
 const EMPTY_ROW=new Float32Array(BD.size*4);
 /** A rig's row wrapped as a texture handle: identifies the row for code that clones bean materials; never uploaded. */
 export function beanRowHandle(row:Float32Array){const t=new T.DataTexture(row,BD.size,1,T.RGBAFormat,T.FloatType);t.userData.beanRow=true;t.name='bean-row-handle';return t;}
@@ -720,7 +721,7 @@ const isBatchTexture=(source:RowSource)=>!!source&&!(source instanceof Float32Ar
  * frame re-uploads only the small dynamic texture.
  */
 function uniformsFor(kind:BeanKind,row:Float32Array|null,texture:T.Texture|null):BeanUniforms{
- return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill};
+ return {beanData:{value:texture},beanDyn:{value:null},beanRowU:{value:row??EMPTY_ROW},uBeanViewport:viewport,beanFace:{value:kind==='body'?beanFaceAtlas():null},beanDigits:{value:kind==='body'?shirtDigitAtlas():null},beanName:{value:null},beanClub:{value:kind==='body'||kind==='limbs'?clubMarkTexture():null},beanUnder:{value:0},uWaterTime:WATER_UNIFORMS.uWaterTime,uWaterNight:WATER_UNIFORMS.uWaterNight,uBeanWaterY:BEAN_WATER.uBeanWaterY,uBeanWaterStill:BEAN_WATER.uBeanWaterStill,beanLowA:BEAN_LOW.beanLowA,beanLowB:BEAN_LOW.beanLowB};
 }
 /** Clay MeshStandardMaterial for one bean part; clones (playerBatch) keep the shader with their own data texture. */
 export class BeanMaterial extends T.MeshStandardMaterial{

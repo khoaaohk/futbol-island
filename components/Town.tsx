@@ -12,6 +12,7 @@ import {saveMuseumDeparture,MUSEUM_URL,museumExitPoint,MUSEUM_DOOR_HINT} from '@
 import {saveShopDeparture,SHOP_URL,SHOP_DOOR,KIT_SHOP,KIT_SHOP_BOUNDS,shopDoorNear,shopExitPoint} from '@/lib/shop/shopDoors';
 import ShopDoorSlide from './shop/ShopDoorSlide';
 import {createGroundBallRoll} from '../lib/graphics/groundBallRoll';
+import {beanLowSet} from '../lib/graphics/beanLow';
 import {FORMAT_PATH_LAUNCH,validPathLaunch,type FormatPathLaunch} from '@/lib/paths/formatPaths';
 import {createTruckReactions} from '@/lib/graphics/truckReactions';
 import {truckHitsCharacter,rideHitsCharacter} from '@/lib/town/truckCollisions';
@@ -41,7 +42,7 @@ import type {WaterSoundFrame} from '@/lib/audio/islandSound';
 /* CAM-P0 (Dec 16 2026, lag_camviews, default OFF): the stick's axes (today's .857 / .515: switch off = these numbers for ever) and the
    camera views' one hook f(camera, phase: 0 before the follow ease, 1 after its lookAt (2 = on a train roof), 3 after the override chain).
    Both are filled only by the lazy chunk lib/town/camViews/ (booted below when the switch is on); first-load cost: these lines only. */
-const CX:{c:number;s:number;f:(c:T.PerspectiveCamera,p:number)=>void;r?:ReturnType<typeof createRooftopTravel>}={c:.857,s:.515,f:()=>{}};/* ROOF-1 r: the rooftop surfaces for the lazy chunk (camViews' ground, lib/town/roofSlope.ts); never on window (debug-hooks rule) *//* f: a no-op until the chunk boots (a plain call is ~100 B shorter than three optional calls) */
+const CX:{c:number;s:number;f:(c:T.PerspectiveCamera,p:number)=>void;r?:ReturnType<typeof createRooftopTravel>;l:typeof beanLowSet}={c:.857,s:.515,f:()=>{},l:beanLowSet};/* LIGHT-1 l: the beans' low-view light (lib/graphics/beanLow.ts), switched only by the lazy chunk *//* ROOF-1 r: the rooftop surfaces for the lazy chunk (camViews' ground, lib/town/roofSlope.ts); never on window (debug-hooks rule) *//* f: a no-op until the chunk boots (a plain call is ~100 B shorter than three optional calls) */
 const NB_HOLD_MS=1500;/* noblock3 (was 4000): the longest the loading card waits for frame 0's programs (lib/graphics/noBlockPrograms.ts) */
 const REEF_TINT_MS=650;// the reef dive's soft blend through the zone's water colour (app/globals.css .water-under.is-reef)
 const SWIM_SOUND_IN:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed:0,fast:false,lite:false,reduced:false};// reused every frame (lib/audio/waterSound.ts)
