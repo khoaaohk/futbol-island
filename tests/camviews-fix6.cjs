@@ -72,4 +72,84 @@ ok('B4 the aim eases (no step on take-off / landing) and is 0 flying / portrait 
   a.d.post(a.cam,{dt:1/60,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:fly?1:0,reduced:false,phone:false,lowFar:160});a.d.end(a.cam);if(prev)mx=Math.max(mx,a.cam.position.distanceTo(prev));prev=a.cam.position.clone();}
  assert.ok(mx<.25,'largest step per frame through take-off + landing '+mx.toFixed(3)+' m');});
 
+// ---------------- C: camera-only boxes (station boards, halt shelters, beach umbrellas)
+const PR=load(path.join(base,'lib/town/camViews/props.ts')),RSt=load(path.join(base,'lib/town/stadium2/railStops.ts'));
+/* the CAM-FIX-5 rig (Town's follow + the director, phone portrait) */
+function rig(ctx,aspect=390/844,opt){const cam=new T.PerspectiveCamera(40,aspect,1,500),d=C.createDirector(()=>ctx,opt);let first=true;const tgt=new T.Vector3();
+ return {cam,d,frame(dt,p,o={}){d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
+  cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face??0,vx:p.vx??0,vz:p.vz??0,bits:o.bits??0,reduced:false,phone:true,lowFar:160});d.end(cam);return cam;}};}
+const onScreen=(cam,p)=>{cam.updateMatrixWorld();const v=new T.Vector3(p.x,(p.y||0)+1,p.z).project(cam);return Math.abs(v.x)<1&&Math.abs(v.y)<.97&&v.z<1;};
+const yawOf=cam=>{const f=new T.Vector3();cam.getWorldDirection(f);return Math.atan2(f.x,f.z);};
+class Geo{constructor(){this.p=[];}box(){}quad(){}beam(){}nose(){}}
+/** A halt built by the REAL builder (railStops.ts s2Halt) with a stub kit: its train obstacles (the same `solid()` contract as trainWorld). */
+function haltObs(h){const obs=[],solid=o=>{o.train=true;obs.push(o);},side=Math.sign(h.towardZ-h.z)||1,top=.55;
+ const c={x:h.x,z:h.z,tx:1,tz:0},nrm={x:0,z:-1},sg=-side;/* leftNormal(1, 0) = (0, -1); trainWorld: P = c + t u + nrm sg v */
+ const P=(u,v,y)=>[c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v];
+ const k={T,Geo,town:{add(){}},boardMat:new T.MeshBasicMaterial(),solid,emit:()=>null,lit:()=>null,lite:false,C:{},lanterns:[],feet:[],tris:{},row:146,k:.75,stations:[h]};
+ RSt.s2Halt(k,h,c,nrm,sg,top,1.45,5.45,P,Math.round(c.x),Math.round(c.z),Array.from({length:11},()=>new Geo()));return {obs,top,P};}
+/** West Beach (a full station): the house (CAM-FIX-5 dump: 4.92 x 8.27 at (-395.46, -52.88)) + its two boards' 0.45 m feet (trainWorld.ts:512, track along z) */
+function westBeach(){const obs=[{x:-395.46,z:-52.88,w:4.92,d:8.27,train:true}],P=(u,v)=>[-399.53-(v-3.57),.55,-52+u];
+ for(const [u0,u1] of [[9.5-1.52,9.5+1.52],[-12.5-1.01,-12.5+1.01]]){const n=Math.ceil((u1-u0)/.5);for(let i=0;i<=n;i++){const a=P(u0+(u1-u0)*i/n,3.57);obs.push({x:a[0],z:a[2],w:.45,d:.45,train:true});}}return {obs,top:.55,P};}
+const ground0=top=>(x,z)=>top;
+ok('C1 boxes derived from the builders\' own data: every board foot, every shelter (wall + roof between its posts), every umbrella; nothing else',()=>{
+ const H=RSt.S2_HALTS[0],{obs,top}=haltObs(H),um=[{kind:'beach-umbrella',x:-90,z:-195,visualW:4.2},{kind:'palm',x:0,z:0}],b=PR.propCamBoxes(obs,um,ground0(top));
+ const feet=obs.filter(o=>Math.abs(o.w-.45)<.01).length,tiles=obs.filter(o=>Math.abs(o.w-.6)<.01).length;
+ assert.ok(feet>=9&&tiles>=10,'the builder made the feet / tiles '+feet+' / '+tiles);for(const o of obs.filter(o=>Math.abs(o.w-.45)<.01||Math.abs(o.w-.6)<.01))assert.ok(b.walls.some(B=>Math.abs(o.x-B.x)<=B.w/2&&Math.abs(o.z-B.z)<=B.d/2),'cell covered');
+ for(const B of [...b.walls,...b.roofs])assert.ok(Math.max(B.w,B.d)>1,'no box the arm takes for a see-through pole (<= 1 m both ways)');
+ const roof=b.roofs.filter(r=>r.floor===top+PR.PROP_CAM.roof.floor);assert.ok(roof.length>=20,'the lean-to roof cells '+roof.length);
+ for(const r of roof){const s=(r.z-H.z)*Math.sign(H.towardZ-H.z);assert.ok(s>1.5&&s<6.2,'roof cell on the shelter\'s span (v 2.1 .. 5.5): '+s.toFixed(2));assert.ok(Math.abs(r.x-(H.x-1.5))<=4,'within the shelter\'s length');}
+ assert.equal(b.roofs.length-roof.length,1,'one umbrella canopy (the palm is not one)');
+ assert.equal(PR.propCamBoxes(obs.map(o=>({...o,train:false})),[],ground0(top)).walls.length,0,'only train obstacles (never the island\'s own)');
+ const s=src('lib/town/camViews/index.ts');assert.ok(s.includes('...pc.walls]),roofs:boxGrid([')&&s.includes('...pc.roofs]),crowns:'),'camera grids only');
+ assert.ok(!/propCamBoxes/.test(src('components/Town.tsx'))&&!/props/.test(src('lib/town/walkControl.ts')),'never walking / collision');});
+ok('C2 Behind you at Kick-about Sands, Lily Pond (halts: board + shelter) and West Beach (boards), 8 headings: the player hidden by a board / the shelter (or the lens in the head) at most a third of before; the rest = the back against the shelter wall under its roof (no legal lens spot) and a board corner 1.3 m off',()=>{
+ const res=[];
+ for(const [name,st,spots] of [['Kick-about Sands',haltObs(RSt.S2_HALTS[0]),[[10,3.0],[10,4.3],[-1.5,4.3],[-1.5,3.0],[3,3.8],[-6,4.6]]],['Lily Pond',haltObs(RSt.S2_HALTS[1]),[[10,3.0],[10,4.3],[-1.5,4.3],[-4,3.2],[1.5,4.6]]],['West Beach',westBeach(),[[9.5,3.0],[9.5,4.2],[-12.5,3.0],[-12.5,4.2],[8,3.3]]]]){
+  const um=name==='Kick-about Sands'?[{kind:'beach-umbrella',x:st.P(4,6.5,0)[0],z:st.P(4,6.5,0)[2],visualW:4.2}]:[];
+  for(const withProps of [false,true]){const b=withProps?PR.propCamBoxes(st.obs,um,ground0(st.top)):{walls:[],roofs:[]};
+   const ctx={walls:C.boxGrid(b.walls),roofs:C.boxGrid(b.roofs),obs:C.boxGrid(st.obs),ground:()=>0,floor:()=>st.top};let lost=0,n=0,inside=0;
+   for(const [u,v] of spots)for(let i=0;i<8;i++){const face=i*Math.PI/4,q=st.P(u,v,st.top),p={x:q[0],y:st.top,z:q[2],face};const a=rig(ctx,390/844);a.frame(1/30,p);a.d.setView('behind',true);let cam;for(let f=0;f<45;f++)cam=a.frame(1/30,p);n++;
+    {const real=PR.propCamBoxes(st.obs,um,ground0(st.top)),c=cam.position,hid=y=>[...real.walls,...real.roofs].some(B=>WC.segmentHitsBox(c.x,c.y,c.z,p.x,p.y+y,p.z,{...B,w:B.w-.1,d:B.d-.1}));/* the props' real volumes */
+     if(!onScreen(cam,p)||c.distanceTo(new T.Vector3(p.x,p.y+1.5,p.z))<.9||hid(1)&&hid(1.5)){lost++;if(withProps&&process.env.DBG)console.log('      lost',name,u,v,i,'lens',c.toArray().map(x=>(x-0).toFixed(2)).join(','),'rel',(c.x-p.x).toFixed(2),(c.y-p.y).toFixed(2),(c.z-p.z).toFixed(2),'roofHit',hid(1),hid(1.5),JSON.stringify(a.d.debug().hit));}}
+    for(const B of [...b.walls,...b.roofs])if(Math.abs(cam.position.x-B.x)<B.w/2&&Math.abs(cam.position.z-B.z)<B.d/2&&cam.position.y>B.floor&&cam.position.y<B.top)inside++;}
+   res.push(`${name} ${withProps?'after':'before'}: lost ${lost}/${n}, lens inside a box ${inside}`);if(!withProps)res.before=(res.before||{}),res.before[name]=lost;if(withProps){assert.ok(lost<=5&&lost*3<=res.before[name],name+' lost '+lost+' (before '+res.before[name]+')');assert.equal(inside,0,name+' lens inside a prop box');}}}
+ for(const r of res)console.log('     '+r);});
+// ---------------- D: landmarks (the far globe) in the low views
+const CT=load(path.join(base,'lib/town/camViews/content.ts')),GV=load(path.join(base,'lib/town/stadium2/globe/globeView.ts'));
+ok('D1 the landmark allow-list is never hidden by the content gate, at any distance; ordinary small content is',()=>{
+ const mk=(name,x,z,r=3)=>{const g=new T.Mesh(new T.SphereGeometry(r,4,3),new T.MeshBasicMaterial());g.name=name;g.position.set(x,10,z);return g;};
+ const sc=new T.Scene();const names=[...CT.LANDMARKS];const objs=[];
+ for(const [i,dd] of [[0,150],[1,400],[2,1000],[3,1900]].entries())for(const n of names){const a=(i*7+n.length)*.3,o=n==='stadium-floodlights'||n==='rooftop-floodlights'||n==='east-pier-lighthouse-beam'?new T.Group():mk(n,0,0);if(o.isGroup){o.name=n;o.add(mk('lamp',0,0,1));}o.position.set(Math.sin(a)*dd[1],10,Math.cos(a)*dd[1]);sc.add(o);objs.push(o);}
+ const plain=mk('kiosk',0,900);sc.add(plain);const flagged=mk('somebody-tower',900,0);flagged.userData.landmark=true;sc.add(flagged);sc.updateMatrixWorld(true);
+ const cam=new T.PerspectiveCamera(40,1,1,2000);cam.position.set(0,2,0);const gate=CT.createContentGate({inStadium:()=>false,bowl:()=>null,phone:true});
+ gate.frame(sc,cam,true,130,1000,.3);const far=new Set(gate._far());
+ for(const o of objs)assert.ok(!far.has(o),o.name+' at '+Math.round(o.position.length())+' m hidden');assert.ok(!far.has(flagged),'an owner-flagged landmark');assert.ok(far.has(plain),'small content past D is still hidden');});
+ok('D2 the far globe in the low views: seen from >= 1 km (Coral Cay, Summit Isle, the sea), never brighter than in Original, faded past the sea; Original unchanged',()=>{
+ const r=8,F=GV.GLOBE_FAR;for(const d of [300,450,600,1000,1300,1600,2000]){const o=GV.globeFarLowOpacity(d,-1,0,r),n=GV.globeFarLowOpacity(d,-1,1,r);
+  assert.ok(o>=F.level*(1-GV.GLOBE_FAR_LOW.haze)-1e-9&&o<=F.level+1e-9,'day '+d+' m: '+o.toFixed(3));assert.ok(n>o&&n<=F.level*(1+F.night)+1e-9,'night a soft glow');}
+ assert.equal(GV.globeFarLowOpacity(GV.GLOBE_FAR_LOW.max+GV.GLOBE_FAR_LOW.fade+1,-1,0,r),0);
+ for(const d of [100,300,399])assert.equal(GV.globeFarLowOpacity(d,-1,0,r),GV.globeFarOpacity(d,-1,0,r),'same as Original inside the island fog');
+ for(const d of [100,180,190,250])for(const k of [0,.4,1])assert.ok(GV.globeFarLowOpacity(d,k,0,r)<=GV.globeFarOpacity(d,k,0,r)+1e-12,'the real globe cross-fade is kept');
+ assert.equal(GV.globeFarOpacity(1000,-1,0,r),0,'Original keeps its old cut (switch off unchanged)');
+ const s=src('lib/town/stadium2/globe/globeFar.ts'),i=src('lib/town/camViews/index.ts');
+ assert.ok(/GLOBE_FAR_LOW\.pull\*lf\/d/.test(s)&&/mesh\.scale\.setScalar\(p\)/.test(s),'pulled in + scaled alike past pull x far (same picture, never cut by the far plane)');
+ assert.ok(/__fiCamFar/.test(i),'camViews tells the globe its camera far plane while a view other than Original draws');});
+
+// ---------------- E: flying in Behind you keeps the horizon in the upper third
+ok('E1 flight: Behind you\'s pitch never puts the horizon above 0.8 of the height (a raised lens looked straight down at the water); the flyer stays in frame; on foot untouched',()=>{
+ const hor=o=>{const hd=Math.hypot(o.lx-o.x,o.lz-o.z),p=Math.atan2(o.ly-o.y,hd);return .5+Math.tan(-p)/Math.tan(o.fov*Math.PI/360)/2;};
+ for(const up of [4.5,10,20,40])for(const fov of [55,66]){const o={x:0,y:30+up,z:9.8,lx:0,ly:30+1.5,lz:-2.5,fov,far:1000},before=hor(o);C.flyHorizon(o,0,31,0,1);const after=hor(o);
+  assert.ok(after<=.8+1e-6||after<=before,'horizon '+after.toFixed(2)+' (was '+before.toFixed(2)+')');
+  const hd=Math.hypot(o.lx-o.x,o.lz-o.z),p=Math.atan2(o.ly-o.y,hd),ch=Math.atan2(31-o.y,Math.hypot(o.x,o.z));assert.ok(ch-p>=-.8*fov*Math.PI/360-1e-9,'the chest on screen');
+  if(up===4.5)assert.ok(Math.abs(after-before)<1e-9,'the normal flight pose (horizon '+before.toFixed(2)+') is left alone');}
+ const o={x:0,y:50,z:5,lx:0,ly:31,lz:-2.5,fov:66,far:1000},c={...o};C.flyHorizon(o,0,31,0,0);assert.deepEqual({...o},c,'w = 0 (on foot): nothing');
+ assert.ok(/if\(target==='behind'&&flyK>0\)flyHorizon\(D,/.test(src('lib/town/camViews/core.ts')),'applied to the drawn pose, flying, Behind you only');});
+// ---------------- F: a one-finger drag turns the view while flying (phone)
+ok('F1 the view drag takes ANY one finger on the view that is not the stick (flying, the drag is the second touch); a flying drag stays turned like on foot',()=>{
+ const s=src('lib/town/camViews/index.ts');assert.ok(!/!e\.isPrimary\)return/.test(s),'no isPrimary gate on the view drag');
+ assert.ok(/e\.pointerId===stick\.id\|\|d\.forced\|\|down>=0&&down!==e\.pointerId\)return;/.test(s),'one drag at a time, never the stick');
+ for(const fly of [0,1]){const a=rig({ground:()=>0,floor:()=>0},390/844),p={x:0,y:fly?28:0,z:0,face:Math.PI};a.frame(1/30,p,{bits:fly});a.d.setView('behind',true);for(let i=0;i<20;i++)a.frame(1/30,p,{bits:fly});
+  const y0=yawOf(a.cam);a.d.orbitBy(.9,true);for(let i=0;i<10;i++)a.frame(1/30,p,{bits:fly});a.d.orbitBy(0,false);for(let i=0;i<60;i++)a.frame(1/30,p,{bits:fly});
+  const dy=Math.abs(Math.atan2(Math.sin(yawOf(a.cam)-y0),Math.cos(yawOf(a.cam)-y0)));assert.ok(Math.abs(dy-.9)<.05,(fly?'flying':'on foot')+': turned '+dy.toFixed(2)+' rad 2 s after the release');}});
+
 console.log(failed?failed+' FAILED':'camviews-fix6: all ok');process.exit(failed?1:0);

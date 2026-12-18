@@ -9,6 +9,7 @@ import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
+import {propCamBoxes} from './props';/* CAM-FIX-6 (C) */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
@@ -193,6 +194,8 @@ let groundFrom=0,floorY=0,waterFloor=-50,trainNear=false;
  *  crown's inked outline seen from inside). Box: 80 % of the reach, from max(2.1, height - 0.55 x reach) to height + 0.9 over its ground. */
 export const CROWN_KINDS=new Set(['tree','palm','fruit-tree','small-tree']),CROWN={reach:.8,floor:2.1,drop:.55,top:.9};
 const TRAIN_OUT={k:0,x:0,u:0,y:0};
+/** CAM-FIX-6 (D): read by the far globe (globalThis.__fiCamFar; never set with the switch off) */
+const CAMFAR={far:0};(g as {__fiCamFar?:{far:number}}).__fiCamFar=CAMFAR;
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const P0=g.__fi2?.player?.root.position,pin=!!s2Land()&&!!P0&&inBowl(P0.x,P0.z,0);/* CAM-P0k: inside the bowl its solid camera box is not a wall (Close on the pitch rose to a top-down view) */
@@ -204,7 +207,9 @@ function armCtx(){
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
   const crowns:Box[]=[],sf=rtop();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
   const tr=()=>g.__fi2?.trains;
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()&&!pin?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[])]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
+  /* CAM-FIX-6 (C): camera-only boxes for the station / halt name boards, the halts' shelters (wall + lean-to roof) and the beach umbrellas, from the train obstacles + the beach prop list that built them (props.ts) */
+  const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
    ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;}};
   return ctx;};
@@ -295,7 +300,7 @@ function createRuntime(){
  // spin); a drag's release never reaches the game as a tap. Double-click / double-tap on the view = back to the view's own angle.
  let down=-1,downX=0,downY=0,lastTap=0,dragged=0;
  const onView=(e:Event)=>(e.target as Element|null)?.tagName==='CANVAS';
- addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||!e.isPrimary)return;down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
+ addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||down>=0&&down!==e.pointerId)return;/* CAM-FIX-6 (F; owner, phone: "a one-finger drag does not rotate the view during jetpack flight"): flying, the left thumb holds the stick, so the drag is the SECOND touch, which `!e.isPrimary` threw away (on foot he stood still and dragged with the first finger). Any one finger on the view that is not the stick is the drag; one drag at a time */down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
  addEventListener('pointermove',e=>{if(e.pointerId!==down)return;if(drag!==down&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){drag=down;dragX=e.clientX;}if(drag===down){d.orbitBy((e.clientX-dragX)*Math.PI/Math.max(320,innerWidth),true);dragX=e.clientX;}},true);
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
@@ -384,6 +389,8 @@ function createRuntime(){
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   fr.camFar=camFar(phone?CAM_FAR.phone:CAM_FAR.desktop,cam.position.y-WATER_Y,0);/* CAM-P0g: the low views' far plane (content.ts): never under the island's own (core: max with far0) */
   d.post(cam,fr);
+  /* CAM-FIX-6 (D): the far globe (stadium2/globe/globeFar.ts) is a landmark while a view other than Original draws: it reads this camera's far plane (0 = Original's own rule) */
+  CAMFAR.far=d.writing&&d.target!=='classic'?cam.far:0;
   // CAM-P0f: world prompts (Enter, Talk, Board, Sit, Play, pick-ups, stores, ...) in Behind you / Eye level: an anchor within PROMPT.r m
   // of the walker that the low lens cannot project (behind it / at it) is placed centre-low above the stick instead of hidden
   if(!projOf){projOf=Object.getPrototypeOf(P) as ProjProto;if(!projOf.__cv){const orig=projOf.project;projOf.__cv=true;projOf.project=function(this:V3,c:unknown){if(!PR.on||c!==PR.cam)return orig.call(this,c);const x=this.x,y=this.y,z=this.z;orig.call(this,c);if(this.z>=-1&&this.z<=1&&this.y<=PROMPT.top)return this;/* CAM-P0i (audit 18): an anchor over the low lens (a door sign, a talker's head 1 m away) projected into the top band: the prompt sat top-centre under the coins pocket */

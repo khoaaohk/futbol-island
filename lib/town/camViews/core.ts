@@ -183,6 +183,17 @@ export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  if(id==='eye'){o.x=e.px+sx*EYE.fwd;o.y=e.py+EYE.up;o.z=e.pz+sz*EYE.fwd;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down-FLY.down*(e.fly||0)-EYE.peek*(e.peek||0);o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;if(e.swimY!==undefined&&o.y<e.swimY){const d=e.swimY-o.y;o.y+=d;o.ly+=d;}/* CAM-P0i (audit 6: the lens at the water line, a khaki band under the surface): a swimmer's head-up view */return o;}
  const so=SIDE.out+LIFT.back*L;o.x=e.px-sx*so;o.y=e.py+SIDE.up+LIFT.up*L;o.z=e.pz-sz*so;o.lx=e.px;o.ly=e.py+SIDE.look-PORTRAIT_DROP.side*k+LIFT.look*L;o.lz=e.pz;o.fov=SIDE.fov+(SIDE.fovPortrait-SIDE.fov)*k;return o;
 }
+/** CAM-FIX-6 (E; owner, phone, Dec 18: "in Behind you over the sea the jetpack camera points steeply down at the water so the island is
+ *  never in frame"): in flight Behind you looks where you are going: the view's pitch is never steeper than the angle that puts the
+ *  horizon at `top` of the screen height (0.8: inside the upper third), over water as over land, whatever raised the lens (the lift / a
+ *  raise round a roof / the sky ball). Never so flat that the flyer's chest leaves the frame (kept `keep` x half the vertical fov below the
+ *  centre at most). `w` = the flight blend (0 on foot: nothing). Pure: changes the look point's height only (tests/camviews-fix6.cjs E). */
+export const FLY_HOR={top:.8,keep:.8,chest:1} as const;
+export function flyHorizon(o:Pose,cx:number,cy:number,cz:number,w:number){if(!(w>0))return;
+ const hx=o.lx-o.x,hz=o.lz-o.z,hd=Math.hypot(hx,hz);if(hd<1e-6)return;const half=o.fov*Math.PI/360,pitch=Math.atan2(o.ly-o.y,hd);
+ const lim=-Math.atan((2*FLY_HOR.top-1)*Math.tan(half));if(pitch>=lim)return;
+ const ch=Math.atan2(cy-o.y,Math.hypot(cx-o.x,cz-o.z)),keep=ch+FLY_HOR.keep*half;/* the chest's elevation + the room below the centre */
+ const want=Math.max(pitch,Math.min(lim,keep)),p=pitch+(want-pitch)*w;o.ly=o.y+Math.tan(p)*hd;}
 /** One heading step toward `target` (the turn-round cap: never faster than max rad/s). */
 export function turnStep(h:number,target:number,dt:number,t:{rate:number;max:number}){const d=angWrap(target-h);let s=d*(1-Math.exp(-t.rate*dt));const cap=t.max*dt;if(s>cap)s=cap;else if(s< -cap)s=-cap;return angWrap(h+s);}
 
@@ -413,7 +424,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
    *  level turn the view's own heading (CAM-P0c: no ease back: the stick then walks where you look). */
-  orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;if((target==='behind'||target==='eye')&&flyOn){look=angWrap(look-rad);return;}if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;return;}
+  orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;/* CAM-FIX-6 (F): flying, a drag turns the view and it STAYS turned, as on foot (was a look-around that eased back on release: "it does not rotate") */if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;return;}
    if(target==='side'){sideH=angWrap(sideH-rad);sideHPrev=angWrap(sideHPrev-rad);return;}orbitReset=false;orbit=angWrap(orbit-rad);},
   /** Back to the view's own angle (double-click / double-tap, or 'Reset angle' in the list): eased. */
   resetOrbit(){if(target==='behind'||target==='eye')resetH=true;else if(orbit!==0)orbitReset=true;},
@@ -577,6 +588,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    {const rr=raisePrev+(raise-raisePrev)*al;if(rr>1e-4)raisePose(D,env.px,env.py,env.pz,rr,D);}
    /* CAM-P0j (M8): still inside a building box at the top step (a tall facade beside the walker): pulled in along the arm until outside it */
    if(ctx&&high&&ctx.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
+   if(target==='behind'&&flyK>0)flyHorizon(D,env.px,env.py+FLY_HOR.chest,env.pz,smoother(flyK));/* CAM-FIX-6 (E) */
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
    {const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){yaw=Math.atan2(fx,fz);

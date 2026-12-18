@@ -105,6 +105,14 @@ export type Node={name:string;visible:boolean;isMesh?:boolean;isInstancedMesh?:b
  children:Node[];parent:Node|null;matrixWorld:{elements:ArrayLike<number>};userData:Record<string,unknown>};
 /** Never content: the land / sea / sky / player / FX roots and the stadium bowl's own meshes (big anyway). */
 const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-foundation|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-(?!boost-ramps)|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed|match-|island-far)/;
+/** CAM-FIX-6 (D; owner Dec 18: "the globe needs to be seen from far away"): LANDMARKS a player navigates by: never content (never hidden by
+ *  the content distance, never in the far budget), like the bowl itself. A short allow-list of the exact roots their OWNERS make (not a
+ *  name pattern), each a few draws: the World Globe's far hologram (stadium2/globe/globeFar.ts 's2-globe-far': 1 draw, 266 triangles;
+ *  its own distance fade), the lighthouse's night beam (lib/graphics/lighthouseBeam.ts: the sweep + the flash, shown only at night), the
+ *  island stadium's floodlight masts + glow (lib/town/fieldLighting.ts) and the Rooftop Knockout's floodlights (same owner). An owner
+ *  may also mark a root `userData.landmark = true`. Pinned by tests/camviews-fix6.cjs. */
+export const LANDMARKS:ReadonlySet<string>=new Set(['s2-globe-far','east-pier-lighthouse-beam','stadium-floodlights','rooftop-floodlights']);
+export const isLandmark=(n:{name:string;userData?:Record<string,unknown>})=>LANDMARKS.has(n.name)||n.userData?.landmark===true;
 const keyOf=(m:unknown)=>{const k=m as {customProgramCacheKey?:()=>string;name?:string}|undefined;if(!k||Array.isArray(m))return '';try{return (k.name||'')+'|'+(k.customProgramCacheKey?k.customProgramCacheKey():'');}catch{return '';}};
 const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground-tint-(land|grass-edge)\b/;
 /** CAM-P0h (the draw lists at the west park, the street, the field, Coral Cay; camp0h/logs): drawn to the horizon before, not content:
@@ -150,12 +158,12 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
      Never content: the train system's own root, and any unit that is or holds a dynamic instanced mesh (its owner places it each frame). */
   const dyn=(n:Node,d=0):boolean=>n.isInstancedMesh&&(n as unknown as {frustumCulled?:boolean}).frustumCulled===false||d<4&&n.children.some(c=>dyn(c,d+1));
   for(const c of sc.children){if(c.isLight||c.isCamera||own.has(c)||c.name===TRAIN_ROOT)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
-   if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name))continue;
+   if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name)||isLandmark(c))continue;
    if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);put(c,LAND.test(k)?3:GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
    if(s.r<=CONTENT.big){if(!dyn(c))put(c,1,false);continue;}
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
-   for(const u of c.children){if(u.isLight||KEEP.test(u.name))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}if(dyn(u))continue;const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
+   for(const u of c.children){if(u.isLight||KEEP.test(u.name)||isLandmark(u))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}if(dyn(u))continue;const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
   S.stats.items=items.length;}
  const seen=new Set<Node>();
  const extra=new Set<Item>(),cands:Cand<Item>[]=[];let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
