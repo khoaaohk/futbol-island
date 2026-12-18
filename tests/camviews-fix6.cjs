@@ -78,6 +78,7 @@ function rig(ctx,aspect=390/844,opt){const cam=new T.PerspectiveCamera(40,aspect
  return {cam,d,frame(dt,p,o={}){d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
   cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face??0,vx:p.vx??0,vz:p.vz??0,bits:o.bits??0,reduced:false,phone:true,lowFar:160});d.end(cam);return cam;}};}
 const onScreen=(cam,p)=>{cam.updateMatrixWorld();const v=new T.Vector3(p.x,(p.y||0)+1,p.z).project(cam);return Math.abs(v.x)<1&&Math.abs(v.y)<.97&&v.z<1;};
+const yawOf=cam=>{const f=new T.Vector3();cam.getWorldDirection(f);return Math.atan2(f.x,f.z);};
 class Geo{constructor(){this.p=[];}box(){}quad(){}beam(){}nose(){}}
 /** A halt built by the REAL builder (railStops.ts s2Halt) with a stub kit: its train obstacles (the same `solid()` contract as trainWorld). */
 function haltObs(h){const obs=[],solid=o=>{o.train=true;obs.push(o);},side=Math.sign(h.towardZ-h.z)||1,top=.55;
@@ -133,4 +134,13 @@ ok('D2 the far globe in the low views: seen from >= 1 km (Coral Cay, Summit Isle
  assert.ok(/GLOBE_FAR_LOW\.pull\*lf\/d/.test(s)&&/mesh\.scale\.setScalar\(p\)/.test(s),'pulled in + scaled alike past pull x far (same picture, never cut by the far plane)');
  assert.ok(/__fiCamFar/.test(i),'camViews tells the globe its camera far plane while a view other than Original draws');});
 
+// ---------------- E: flying in Behind you keeps the horizon in the upper third
+ok('E1 flight: Behind you\'s pitch never puts the horizon above 0.8 of the height (a raised lens looked straight down at the water); the flyer stays in frame; on foot untouched',()=>{
+ const hor=o=>{const hd=Math.hypot(o.lx-o.x,o.lz-o.z),p=Math.atan2(o.ly-o.y,hd);return .5+Math.tan(-p)/Math.tan(o.fov*Math.PI/360)/2;};
+ for(const up of [4.5,10,20,40])for(const fov of [55,66]){const o={x:0,y:30+up,z:9.8,lx:0,ly:30+1.5,lz:-2.5,fov,far:1000},before=hor(o);C.flyHorizon(o,0,31,0,1);const after=hor(o);
+  assert.ok(after<=.8+1e-6||after<=before,'horizon '+after.toFixed(2)+' (was '+before.toFixed(2)+')');
+  const hd=Math.hypot(o.lx-o.x,o.lz-o.z),p=Math.atan2(o.ly-o.y,hd),ch=Math.atan2(31-o.y,Math.hypot(o.x,o.z));assert.ok(ch-p>=-.8*fov*Math.PI/360-1e-9,'the chest on screen');
+  if(up===4.5)assert.ok(Math.abs(after-before)<1e-9,'the normal flight pose (horizon '+before.toFixed(2)+') is left alone');}
+ const o={x:0,y:50,z:5,lx:0,ly:31,lz:-2.5,fov:66,far:1000},c={...o};C.flyHorizon(o,0,31,0,0);assert.deepEqual({...o},c,'w = 0 (on foot): nothing');
+ assert.ok(/if\(target==='behind'&&flyK>0\)flyHorizon\(D,/.test(src('lib/town/camViews/core.ts')),'applied to the drawn pose, flying, Behind you only');});
 console.log(failed?failed+' FAILED':'camviews-fix6: all ok');process.exit(failed?1:0);
