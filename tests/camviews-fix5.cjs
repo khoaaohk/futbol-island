@@ -114,4 +114,7 @@ ok('10 audit 3B: (a) walking out of a gate: the frame the bowl\'s camera stops i
  assert.ok(/for\(const o of hats\)if\(o\.visible\)\{o\.visible=false;hid\.push\(o\);\}/.test(src('lib/town/camViews/index.ts')));
  const m=/\['coaches',nearCoaches,161,([\d.]+),/.exec(src('components/Town.tsx'));assert.ok(m&&+m[1]<=13,'anchor height');assert.ok(/PROMPT=\{r:16,up:13/.test(src('lib/town/camViews/index.ts')));});
 
+ok('11 audit 3B fault 4: a station house / waiting room (a train obstacle >= 2 m both ways, no height) is taken as STATION_TOP tall (was a 2.4 m hut: the lens over it = inside the real house); other obstacles unchanged',()=>{
+ assert.equal(C.obsTop({x:0,z:0,w:4.92,d:8.27,train:true},.55),.55+C.STATION_TOP);assert.equal(C.obsTop({x:0,z:0,w:4.92,d:8.27},.55),.55+2.4);assert.equal(C.obsTop({x:0,z:0,w:.45,d:.45,train:true},0),-Infinity);});
+
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('all camviews-fix5 checks passed');

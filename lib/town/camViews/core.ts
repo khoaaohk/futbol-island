@@ -101,6 +101,8 @@ export const SLIDE={short:2.6,steep:.61,side:1.3,off:.75,up:.2,ahead:.5,chest:1.
  *  behind (free at head height, `pad` m off boxes), raised until `dist` m from the head (at least `minUp` m of clear column), looking at
  *  `ahead` m in front of the walker at `look` m; target eased at `rate` /s, weight in at `inRate`, out at `outRate` after `hold` s clear */
 export const CRANE={short:4.5,back:5,pad:.35,dist:6.3,minUp:2.5,ahead:2.2,look:.9,rate:5,inRate:6,outRate:2,hold:.6} as const;
+/** CAM-FIX-5: a station house's assumed top over the walker's ground (trainWorld.ts station houses: eaves ~4.6, ridge ~6.4 m) */
+export const STATION_TOP=6.4;
 export const NEARS=[.08,.12,.18,.25,.35,.5,.7,1];
 /** CAM-P0c Close / a turned Original (high views): a building between the lens and the walker for > hold s RAISES the camera round the
  *  walker toward overhead (never a pull-in: from 22 m up a pull-in dived through tree crowns, owner picture Close 270 deg), in steps of
@@ -195,7 +197,7 @@ export function segEntry(ax:number,ay:number,az:number,bx:number,by:number,bz:nu
 /** CAM-P0i: an obstacle's assumed top over the walker's ground (obstacles carry no height): thin ones (fences, posts, poles, benches,
  *  trunks) none (they never pull the arm), up to 2 m across 1.4 m (bins, planters, kiosks), bigger 2.4 m (huts, sheds; the station
  *  houses and buildings have their own boxes). */
-export const obsTop=(o:Box,fy:number)=>Math.min(o.w,o.d)<LEGAL.thin?-Infinity:Math.min(o.w,o.d)<2?fy+1.1:fy+2.4;/* CAM-P0j (M7, the Cay farm stall: its 4.2 x 1.6 m counter was a 2.4 m wall under a 2.9 m canopy: the walker hidden 4 of 8): narrower than 2 m one way = a counter / bench / planter / low wall (1.1 m; was 1.4 m and only under 2 m both ways) */
+export const obsTop=(o:Box,fy:number)=>(o as {train?:boolean}).train&&Math.min(o.w,o.d)>=2?fy+STATION_TOP/* CAM-FIX-5 (audit 3B fault 4: West Beach station, the camera inside the house; station 4 lost 4/8): a station house / waiting room is a train obstacle with no height: it was taken for a 2.4 m hut and the lens sat over it, inside the real 6 m house */:Math.min(o.w,o.d)<LEGAL.thin?-Infinity:Math.min(o.w,o.d)<2?fy+1.1:fy+2.4;/* CAM-P0j (M7, the Cay farm stall: its 4.2 x 1.6 m counter was a 2.4 m wall under a 2.9 m canopy: the walker hidden 4 of 8): narrower than 2 m one way = a counter / bench / planter / low wall (1.1 m; was 1.4 m and only under 2 m both ways) */
 /** CAM-P0i (free walk, the store door): an unnamed wall no thicker than 15 cm and at most 4.5 m tall is a fence / rail / mesh (the
  *  ball court's wire fence pulled the arm to 4 cm: the walker hidden behind a fence you can see through): it never pulls the arm (the
  *  lens is still kept off it: pushOff, nearFor). */
