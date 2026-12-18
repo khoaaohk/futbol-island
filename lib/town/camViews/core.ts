@@ -105,6 +105,25 @@ export const RAISE={hold:.3,down:.8,steps:4,rate:2.2,max:.85};
  *  foot, on rides AND in flight; the swing eases out at BACK_TURN (180 deg to within 15 deg of behind ~0.45 s after the reverse; ~1 s from the press; was ~1.85 s); a tap
  *  shorter than BACK never swings. */
 export const BACK_TURN={rate:5.5,max:6};
+/** CAM-SH (owner Dec 17: "fix the turning back to make it more responsive and turn quicker and smoother"): the turn-round is a
+ *  rate- and acceleration-limited yaw controller (no wait: it starts on the press frame). The yaw eases in at `acc` rad/s^2 up to `max`
+ *  rad/s and eases out on the braking curve w ~ sqrt(2 acc d) (in whole steps), landing on the target with no overshoot; a new target (release, a second
+ *  press) only re-aims it (the rate carries over: no fight, no step). The first BACK_BRUSH s is the start of the turn: let go before it =
+ *  the view eases back (an accidental brush). Behind on foot 180 deg to within 15 deg in ~0.50 s (peak 412 deg/s); Eye ~0.54 s (355
+ *  deg/s); rides ~0.55 s; flight ~0.60 s (366 deg/s). Was: a 0.2 s wait, then 344 deg/s from the first frame (a step), ~1.0 / 0.87 s. */
+export const BACK_CTL={foot:{acc:46,max:7.2},eye:{acc:52,max:6.2},ride:{acc:44,max:7},fly:{acc:36,max:6.4}} as const;
+/** a stick / key more than this off screen-up (rad, 120 deg) is "back" (the turn-round); less = a steer */
+export const BACK_CONE=2.09,BACK_BRUSH=.12;
+/** CAM-SH proposal (&camturn=fast, the owner feels both): side turns at about twice today's rate (FLY.turn 0.7 / 1.2 rad/s), eased in at
+ *  `acc` rad/s^2 so a held side turn does not start with a jolt. Default OFF (today's curve). */
+export const SIDE_FAST={rate:1.4,max:2.2,acc:9};
+/** One step of the turn-round controller (pure, tests): heading `h` with rate `w` toward `target`; `sg` = the side to go round when the
+ *  target is (almost) straight behind (+1 / -1; 0 = the rate's side, else +1). Returns [h, w]. */
+export function backStep(h:number,w:number,target:number,dt:number,c:{acc:number;max:number},sg=0):[number,number]{
+ let d=angWrap(target-h);if(Math.abs(d)>Math.PI-.05){const s=sg||(Math.abs(w)>1e-3?Math.sign(w):Math.sign(d)||1);if(Math.sign(d)!==s)d+=s*2*Math.PI;}
+ const dv=c.acc*dt,wd=Math.sign(d)*Math.min(c.max,dv*(Math.sqrt(1+8*Math.abs(d)/(dv*dt))-1)/2);/* the braking curve in whole steps (lands with no rate step) */w+=Math.max(-dv,Math.min(dv,wd-w));
+ if(w*d>0&&Math.abs(w)*dt>=Math.abs(d)){w=Math.abs(d)<dv*dt?0:d/dt;return [angWrap(h+d),w];}
+ return [angWrap(h+w*dt),w];}
 export const SWING={rate:2.2,max:Math.PI/1.2},BACK=.2,RIDE={from:6,to:28,slow:.2,lead:.1,leadMax:.12,leadRate:3};
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
@@ -225,8 +244,10 @@ export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose,m
  if(r<=0||hd<1e-4){o.x=p.x;o.y=p.y;o.z=p.z;return o;}
  const e=Math.atan2(dy,hd);let e2=e+(Math.PI/2-e)*RAISE.max*Math.min(1,r);if(e2>maxE)e2=Math.max(e,maxE);if(ay+L*Math.sin(e2)>p.y+maxUp)e2=Math.max(e,Math.asin(Math.min(1,(p.y+maxUp-ay)/L)));const k=L*Math.cos(e2)/hd;o.x=px+dx*k;o.z=pz+dz*k;o.y=ay+L*Math.sin(e2);return o;
 }
-export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean}={}){
- const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;
+export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean}={}){
+ const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
+ /* CAM-SH turn-round: on / time since the press / the target / rate / side / the press's view heading / was the stick back last step */
+ const bk={on:false,t:0,tg:0,w:0,sg:0,h0:0,was:false};
  let chosen:ViewId='classic';
  const claims=new Set<string>(),frameClaims=new Set<string>();
  // blend: from a frozen snapshot (relative to the walker) to the live target view
@@ -278,9 +299,19 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      line stays straight from the first step; a thumb pushed up-and-right within the cone keeps turning the view (a steer). */
   const spd=Math.hypot(tvx,tvz),mv=spd>TURN.min,low=target==='behind'||target==='eye',h0=h;
   if(!designB&&low){/* CAM-P0f: walk + ride = flight (see FLY / RIDE) */const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from));
-   if(mv&&lockAx){const ta=Math.hypot(vx,vz)>TURN.min?Math.atan2(vx,vz):Math.atan2(tvx,tvz);/* CAM-P0g: the travel itself, not its 0.35 s low-pass (the turn-round starts as soon as the walker / flyer reverses) */h=f.reduced?ta:turnStep(h,ta,STEP,BACK_TURN);resetH=false;}
-   else if((mv||!flyOn)&&inOn&&inAng!==0&&Math.abs(inAng)<FLY.cone)/* CAM-P0i (audit 9): pinned at a fence / sign / pier wall the walker cannot move: the view still turns (in place) */{RT.rate=FLY.turn.rate*(1-RIDE.slow*rk);RT.max=FLY.turn.max*(1-RIDE.slow*rk);h=turnStep(h,angWrap(h-inAng),STEP,RT);resetH=false;}
-   if(mv&&inOn&&Math.abs(inAng)>=FLY.cone&&!lockAx)/* CAM-P0g: flying too */{backT+=STEP;if(backT>=BACK)lockReq=true;}else if(!lockAx)backT=0;
+   /* CAM-SH turn-round: from the press frame (no wait); the target = the travel under the axes frozen at the press (fixed: the swing never
+      bends the path); let go in the first BACK_BRUSH s = back to the press's heading (a brush), later = behind the walker's facing */
+   const backIn=inOn&&Math.abs(inAng)>=BACK_CONE;
+   if(backIn&&!bk.was){const ax=lockAx??desired;bk.h0=Math.atan2(-ax.s,-ax.c);bk.t=0;if(!bk.on){bk.on=true;bk.w=0;}bk.sg=Math.abs(Math.abs(inAng)-Math.PI)>.03?-Math.sign(inAng):0;}
+   bk.was=backIn;
+   if(bk.on){if(inOn&&lockAx){bk.t+=STEP;bk.tg=angWrap(Math.atan2(-lockAx.s,-lockAx.c)-inAng);/* held (any direction): the travel under the frozen axes (a thumb circle: the view follows the walker) */}else bk.tg=bk.t<BACK_BRUSH?bk.h0:lastFace;
+    if(!bk.sg&&backIn&&Math.abs(angWrap(lastFace-bk.h0))>.05&&Math.abs(angWrap(lastFace-bk.h0))<Math.PI-.05)bk.sg=Math.sign(angWrap(lastFace-bk.h0));/* go round the side the walker turns */
+    if(f.reduced){h=bk.tg;bk.w=0;}else{const c=target==='eye'?BACK_CTL.eye:flyOn?BACK_CTL.fly:f.ride||rk>0?BACK_CTL.ride:BACK_CTL.foot;[h,bk.w]=backStep(h,bk.w,bk.tg,STEP,c,backIn?bk.sg:0);}
+    resetH=false;if(!(inOn&&lockAx)&&Math.abs(angWrap(bk.tg-h))<1e-4&&bk.w===0)bk.on=false;}
+   else if((mv||!flyOn)&&inOn&&inAng!==0&&Math.abs(inAng)<BACK_CONE)/* CAM-P0i (audit 9): pinned at a fence / sign / pier wall the walker cannot move: the view still turns (in place) */{RT.rate=FLY.turn.rate*(1-RIDE.slow*rk);RT.max=FLY.turn.max*(1-RIDE.slow*rk);
+    if(fast){/* CAM-SH &camturn=fast: twice the rate, eased in (acc) */const want=Math.max(-SIDE_FAST.max,Math.min(SIDE_FAST.max,-inAng*SIDE_FAST.rate))*(1-RIDE.slow*rk);sideW+=Math.max(-SIDE_FAST.acc*STEP,Math.min(SIDE_FAST.acc*STEP,want-sideW));h=angWrap(h+sideW*STEP);}
+    else h=turnStep(h,angWrap(h-inAng),STEP,RT);resetH=false;}
+   if(!(inOn&&inAng!==0&&Math.abs(inAng)<BACK_CONE)||bk.on)sideW=0;
    turnW=angWrap(h-h0)/STEP;const lt=Math.max(-RIDE.leadMax,Math.min(RIDE.leadMax,turnW*RIDE.lead))*rk;lead=f.reduced?0:lead+(lt-lead)*(1-Math.exp(-RIDE.leadRate*STEP));}
   else if(mv&&inOn&&inAng!==0&&Math.abs(inAng)<(flyOn?FLY.cone:STICK.cone)){h=turnStep(h,angWrap(h-inAng),STEP,flyOn?FLY.turn:TURN);resetH=false;}
   if(!low){lead=0;turnW=0;}
@@ -334,7 +365,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(!writing){const keep=inOn&&chosen!=='classic'&&(!!carry||wasWriting)&&api.owners().every(k=>k==='stadium'||k==='override');wasWriting=false;
     if(keep){if(!carry)carry={c:lastAx.c,s:lastAx.s};return lastAx=carry;}carry=null;lockAx=null;lastAx=AX0;return lastAx;}
    wasWriting=true;carry=null;
-   if(!inOn||!(target==='behind'||target==='eye')){lockAx=null;lockReq=false;backT=0;}else if(lockReq&&!lockAx)lockAx={c:desired.c,s:desired.s};if(lockAx)return lastAx=lockAx;
+   if(!inOn||!(target==='behind'||target==='eye')){lockAx=null;lockReq=false;backT=0;}else{if(!designB&&Math.abs(inAng)>=BACK_CONE)lockReq=true;/* CAM-SH: frozen on the press frame */if(lockReq&&!lockAx)lockAx={c:desired.c,s:desired.s};}if(lockAx)return lastAx=lockAx;
    outAx.c=desired.c;outAx.s=desired.s;return lastAx=outAx;},
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
@@ -364,7 +395,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
    /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
       view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
-   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;carry=null;resetH=false;look=0;}
+   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;carry=null;resetH=false;look=0;}
    pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(f.face);}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    flyOn=!!(f.bits&1);

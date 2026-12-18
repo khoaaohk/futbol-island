@@ -218,7 +218,7 @@ function tagHook(this:Spr,_r:unknown,_s:unknown,camera:unknown){
 let tagProto:{onBeforeRender:unknown}|null=null;
 
 function createRuntime(){
- const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search)});/* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
+ const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:/[?&]camturn=fast(&|$)/.test(location.search)});/* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
  const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);/* CAM-P0k: A/B of the far budget */
  if(/[?&]camtrace=1(&|$)/.test(location.search))void import('./camTrace').then(m=>m.installCamTrace()).catch(()=>{});/* CAM-P0k: dev-only hide tracer (its own chunk) */
