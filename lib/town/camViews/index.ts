@@ -45,6 +45,7 @@ const CSS=`/* CAM-P0l (owner 213 / 214: \"these two btns need more spacing\": th
 .town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:13px}
 @media(min-width:600.02px) and (pointer:fine){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:20px}}
 @media(max-width:380px){.town-app:has(nav[data-hud-triggers][data-camviews]){--island-hud-pair-gap:10px}}
+button[data-cam-ready]{touch-action:manipulation}
 .fi-cv-chip{position:fixed;z-index:38;margin:0;box-sizing:border-box;height:30px;padding:0 13px;border:2px solid #fff2cd;border-radius:999px;background:#244d40;color:#fff2cd;font:800 13px/26px var(--font-body,Arial),sans-serif;white-space:nowrap;pointer-events:none;animation:fiCvChip 1.25s ease-out forwards}
 /* CAM-P0d: Eye level's ball marker (the ball rides at the walker's feet, under the view): bottom centre, above the thumb stick's top */
 .fi-cv-ball{position:fixed;z-index:30;left:50%;bottom:var(--fi-cv-ball-b,24px);width:46px;height:46px;margin-left:-23px;box-sizing:border-box;border:3px solid #fff2cd;border-radius:50%;background:#244d40;pointer-events:none;transition:opacity .25s}
@@ -111,6 +112,11 @@ export const PLAYER_FX=['jetpack-downwash','flying-car-trail','helicopter-wake',
 export const LENS_FADE={from:.8,to:2.5} as const;
 /** CAM-SH: the player's effects' render order with the camera views on (above every world label; transparent pass only) */
 export const FX_ORDER=20;
+/** CAM-FIX-5 (RC-51 smoke: switching to Eye level in flight, the flyer still drawn ~0.7 s, filling the frame as the lens came in): in Eye
+ *  level flying the flyer + pack go once the lens is within LENS_FADE.to of the head (k < 1) or the blend is past EYE_FLY_HIDE: hidden before
+ *  the lens reaches the body, never drawn once the blend has ended */
+export const EYE_FLY_HIDE=.55;
+export const eyeFlyGone=(k:number,blend:number)=>k<1||blend>=EYE_FLY_HIDE;
 export function lensFade(dist:number){const u=Math.max(0,Math.min(1,(dist-LENS_FADE.from)/(LENS_FADE.to-LENS_FADE.from)));return u*u*(3-2*u);}
 type Inst={isInstancedMesh?:boolean;count:number;instanceMatrix:{array:Float32Array|number[];needsUpdate:boolean}};
 /** CAM-SH: an instanced effect's instances within LENS_FADE.to of the lens shrink about their own centre (scale x lensFade). The effects
@@ -253,20 +259,32 @@ function tagHook(this:Spr,_r:unknown,_s:unknown,camera:unknown){
 }
 let tagProto:{onBeforeRender:unknown}|null=null;
 
+/** CAM-FIX-5: the stick's full tilt = Town's knob travel (lib/town/floatingStick.ts stickTravel: ring x (1 - 0.62) / 2); was ring x 0.32 */
+export const STICK_TRAVEL=.19;
+/** CAM-FIX-5: the thumb's offset from the ring's centre (px) -> the stick vector (|v| <= 1), as Town reads it */
+export function stickVec(dx:number,dy:number,w:number){const T=Math.max(1,w*STICK_TRAVEL),m=Math.hypot(dx,dy),k=m>T?1/m:1/T;return {x:dx*k,y:dy*k};}
 function createRuntime(){
- const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:/[?&]camturn=fast(&|$)/.test(location.search)});/* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
+ const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search)});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
  const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);/* CAM-P0k: A/B of the far budget */
  if(/[?&]camtrace=1(&|$)/.test(location.search))void import('./camTrace').then(m=>m.installCamTrace()).catch(()=>{});/* CAM-P0k: dev-only hide tracer (its own chunk) */
  const xs=xsClass(),lowFar=xs?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop,folkFar=phone?FOLK_FAR.phone:FOLK_FAR.desktop,eyeBall=!/[?&]eyeball=0(&|$)/.test(location.search);
- const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0;
+ const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0,cand=-1;
  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
- addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>{held.clear();stick.x=stick.y=0;stick.id=-1;});
- // the thumb stick (.touch-controls .joystick, pointer-captured): its pushed direction from the pad's centre
- const pad=(e:PointerEvent)=>{const j=(e.target as Element|null)?.closest?.('.joystick');if(!j)return false;const r=j.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,m=Math.hypot(dx,dy),T=r.width*.32;
-  stick.x=m>T?dx/m:dx/T;stick.y=m>T?dy/m:dy/T;stick.id=e.pointerId;return true;};
- addEventListener('pointerdown',e=>{pad(e);},true);addEventListener('pointermove',e=>{if(e.pointerId===stick.id)pad(e);},true);
- const up=(e:PointerEvent)=>{if(e.pointerId===stick.id){stick.x=stick.y=0;stick.id=-1;}};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
+ addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>{held.clear();stick.x=stick.y=0;stick.id=-1;cand=-1;});
+ /* the thumb stick: its pushed direction from the ring's centre. CAM-FIX-5 (phone night Q3: stick Back never turned round, the side turn
+    ~20 deg / 3 s, a stick press also turned the view): a phone's stick FLOATS (components/Town.tsx: a press anywhere in the left control zone
+    anchors the ring at the thumb, the press lands on the CANVAS, not on .joystick), so the old ".joystick under the finger" test never read
+    it: the view got no stick at all, and the thumb's own slide was taken for a view drag. Now a canvas press that Town anchors the ring for
+    (.joystick[data-anchored] right after its handler) IS the stick: read against the anchored ring, the same travel as Town's
+    (floatingStick.ts stickTravel), and never a view drag (adopt). The fixed stick (tablet / desktop) is read as before. */
+ const joy=()=>document.querySelector<HTMLElement>('.touch-controls .joystick');
+ const pad=(e:PointerEvent,j:Element|null|undefined)=>{if(!j)return false;const r=j.getBoundingClientRect(),v=stickVec(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,r.width);stick.x=v.x;stick.y=v.y;stick.id=e.pointerId;return true;};
+ const adopt=(e:PointerEvent)=>{if(e.pointerId!==cand||stick.id>=0)return;const j=joy();if(!j?.dataset.anchored)return;cand=-1;pad(e,j);if(down===e.pointerId){if(drag===down){drag=-1;d.orbitBy(0,false);}down=-1;}};
+ addEventListener('pointerdown',e=>{if(pad(e,(e.target as Element|null)?.closest?.('.joystick')))return;const j=joy();cand=j&&!j.dataset.anchored&&(e.target as Element|null)?.tagName==='CANVAS'?e.pointerId:-1;},true);
+ addEventListener('pointerdown',adopt);/* bubble: after Town's document handler anchored the ring */
+ addEventListener('pointermove',e=>{adopt(e);if(e.pointerId===stick.id){const j=joy();if(j)pad(e,j);}},true);
+ const up=(e:PointerEvent)=>{if(e.pointerId===cand)cand=-1;if(e.pointerId===stick.id){stick.x=stick.y=0;stick.id=-1;}};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
  // turn the view (owner: "be able to rotate angles from that same perspective"): a drag on the game view itself (the canvas: never the
  // stick, a button or a prompt), mouse (any button) or one finger, after 8 px (shorter = a tap, which the game still gets: a townsperson,
  // a prompt); CAM-P0c: the same arc per share of the screen on a phone and a desktop (a full-width drag = 180 deg), no inertia (kids: no
@@ -404,11 +422,11 @@ function createRuntime(){
   tagState.px=P.x;tagState.py=P.y;tagState.pz=P.z;tagState.fly=!!(fr.bits&1);
   {const c=cam.position,k=d.writing&&d.target!=='classic'?lensFade(Math.hypot(c.x-P.x,c.y-P.y-1.3,c.z-P.z)):1,flying=!!(fr.bits&1);
    if(fxOf!==pl.root){fxOf=pl.root;fxList.length=0;let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;for(const n of PLAYER_FX){const o=sc.getObjectByName(n);if(o){fxList.push(o);(o as unknown as {renderOrder:number}).renderOrder=FX_ORDER;}}}/* CAM-SH (219): the player's effects draw after the world's labels (job badges 3, the hidden pin 11): a label behind them never paints over them */
-   const gone=eye&&flying&&k<.5||k<=0;
+   const gone=eye&&flying&&eyeFlyGone(k,d.blend)||k<=0;
    for(const o of fxList){if(!o.visible)continue;if(gone||eye&&flying){o.visible=false;hid.push(o);continue;}if(d.writing&&d.target!=='classic')nearFade(o as unknown as Inst,c.x,c.y,c.z);}
    if(flying&&gone&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);const v=F.vehicle?.root;if(v&&v.visible){v.visible=false;hid.push(v);}}}
   if(eye&&fr.bits&1){/* flying: above (the flyer by the lens's distance) */}
-  else if(eye){if(fr.swimY!==undefined){const sp=F.rideSplash?.mesh;if(sp&&sp.visible){sp.visible=false;hid.push(sp);}}/* CAM-P0i: the swimmer's own splash at the lens */if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}}
+  else if(eye){if(fr.swimY!==undefined){const sp=F.rideSplash?.mesh;if(sp&&sp.visible){sp.visible=false;hid.push(sp);}}/* CAM-P0i: the swimmer's own splash at the lens */if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}if(d.eyeBack>.08&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}/* CAM-FIX-5: the lens pulled back behind the head (a wall ahead): the body too */}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
   // CAM-P0d: every character type (beans: townsfolk, field players, volleyball, other players) near the lens is hidden; in the low views
   // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line, one watering
@@ -436,7 +454,7 @@ export type Runtime=ReturnType<typeof createRuntime>;
 let ui:{btn:HTMLButtonElement|null;chip:HTMLElement|null;chipT:ReturnType<typeof setTimeout>|undefined;menu:HTMLElement|null}={btn:null,chip:null,chipT:undefined,menu:null};
 function rt(){if(!g.__fiCV){g.__fiCV=createRuntime();g.__fiCV.d.subscribe(sync);const v=safeGet();if(v!=='classic')g.__fiCV.d.setView(v,true);}return g.__fiCV;}
 function sync(){const b=ui.btn,d=g.__fiCV?.d;if(!b||!d)return;const forced=d.forced;b.dataset.camView=d.view;b.toggleAttribute('data-cam-forced',forced);
- b.setAttribute('aria-label',`Camera view: ${VIEW_LABEL[d.view]}${forced?' (Original here)':''}. Tap for the next view, hold for the list`);}
+ b.setAttribute('aria-label',`Camera view: ${VIEW_LABEL[d.view]}${forced?' (Original here)':''}. Tap for the next view, double-tap or hold to reset the angle, hold for the list`);}
 function chip(text:string){
  const b=ui.btn;if(!b)return;ui.chip?.remove();clearTimeout(ui.chipT);
  const c=document.createElement('p');c.className=styles.chip;c.setAttribute('role','status');c.setAttribute('aria-live','polite');c.dataset.camChip='';c.textContent=text;
@@ -447,6 +465,16 @@ export function choose(v:ViewId){const r=rt();r.d.setView(v);safeSet(v);sync();c
 /* CAM-P0j (audit 2, M2: the button dead for 7+ minutes): a press first lets go of a stale hold (nothing claims, nobody moves the camera);
    only a live owner (the bowl, a seat, a lesson, the train...) keeps the chip */
 export function cycle(){const d=rt().d;if(d.forced&&!d.heal()){chip('Original view here');return;}choose(VIEWS[(VIEWS.indexOf(d.view)+1)%VIEWS.length]);}
+/** CAM-FIX-5: the camera button's hold (ms) and double-tap window (ms) */
+export const LONG_MS=500,DOUBLE_MS=350;
+/** CAM-FIX-5: the button's tap rule (pure; tests): a tap within DOUBLE_MS of the last = 'reset' (+ `undo`: the view the first tap cycled
+ *  away from); a tap on a turned view waits for a second one ('wait'); else 'cycle' (at once, remembered for the undo). */
+export function tapRule(){let last=-1e9,from:ViewId|null=null;
+ const f=(t:number,view:ViewId,turned:boolean,pending:boolean):{k:'reset'|'wait'|'cycle';undo?:ViewId|null}=>{
+  if(pending){last=-1e9;from=null;return {k:'reset',undo:null};}
+  if(t-last<DOUBLE_MS&&from){const u=from;last=-1e9;from=null;return {k:'reset',undo:u};}
+  if(turned){from=null;return {k:'wait'};}last=t;from=view;return {k:'cycle'};};
+ return Object.assign(f,{cycled(view:ViewId,t:number){last=t;from=view;}});}
 function closeMenu(focusBtn=false){const m=ui.menu;if(!m)return;ui.menu=null;m.remove();document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',menuKey,true);ui.btn?.setAttribute('aria-expanded','false');if(focusBtn)ui.btn?.focus({preventScroll:true});}
 function outside(e:Event){if(ui.menu&&!ui.menu.contains(e.target as Node)&&e.target!==ui.btn)closeMenu();}
 function menuKey(e:KeyboardEvent){const m=ui.menu;if(!m)return;const items=[...m.querySelectorAll<HTMLButtonElement>('button')],i=items.indexOf(document.activeElement as HTMLButtonElement);
@@ -475,14 +503,16 @@ function mountButton(){
 export function attach(btn:HTMLButtonElement){
  rt();if(ui.btn===btn)return api;ui.btn=btn;btn.dataset.camReady='';btn.setAttribute('aria-haspopup','menu');btn.setAttribute('aria-expanded','false');
  let hold:ReturnType<typeof setTimeout>|undefined,longed=false;
- btn.addEventListener('pointerdown',e=>{if(e.button!==0)return;longed=false;clearTimeout(hold);hold=setTimeout(()=>{longed=true;picker();},480);});
+ /* CAM-FIX-5 (phone night Q2: a double-tap on the button did not reset the angle): a HOLD (LONG_MS) on a turned view resets its angle
+    ("Angle reset"); on an unturned view it opens the list as before. A double-tap (DOUBLE_MS) resets too: a first tap that already cycled is
+    undone (never two views later); the button no longer zooms on iOS (touch-action: manipulation, the CSS). Desktop double-click = the same. */
+ btn.addEventListener('pointerdown',e=>{if(e.button!==0)return;longed=false;clearTimeout(hold);hold=setTimeout(()=>{longed=true;const d=rt().d;if(d.turned&&!d.forced){d.resetOrbit();chip('Angle reset');}else picker();},LONG_MS);});
  const cancel=()=>clearTimeout(hold);btn.addEventListener('pointerup',cancel);btn.addEventListener('pointerleave',cancel);btn.addEventListener('pointercancel',cancel);
- /* CAM-P0c: a double-tap on the button = "Reset angle" (as in the list). Only while the view is turned does a single tap wait 280 ms for
-    a second one; otherwise it cycles at once. */
- let pend:ReturnType<typeof setTimeout>|undefined;
+ let pend:ReturnType<typeof setTimeout>|undefined;const tap=tapRule();
  btn.addEventListener('click',e=>{if(longed){longed=false;e.preventDefault();return;}if(ui.menu){closeMenu();return;}const d=rt().d;
-  if(pend){clearTimeout(pend);pend=undefined;d.resetOrbit();chip('Angle reset');return;}
-  if(d.turned&&!d.forced){pend=setTimeout(()=>{pend=undefined;cycle();},280);return;}cycle();});
+  const a=tap(performance.now(),d.view,d.turned&&!d.forced,!!pend);clearTimeout(pend);pend=undefined;
+  if(a.k==='reset'){if(a.undo&&a.undo!==d.view)choose(a.undo);d.resetOrbit();chip('Angle reset');return;}
+  if(a.k==='wait'){pend=setTimeout(()=>{pend=undefined;tap.cycled(d.view,performance.now());cycle();},DOUBLE_MS);return;}cycle();});
  btn.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(hold);picker();});
  sync();return api;
 }

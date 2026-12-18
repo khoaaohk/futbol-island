@@ -59,6 +59,14 @@ export const FLY={/** (CAM-P0c cost table: at 40 m up on the iPhone profile Behi
  *  sky launch (207 m up) the island was beyond 220 m and only sky showed */farPerM:1.5,close:.3,back:.5,up:.5,down:1.9,spd:25,ease:.8,cone:1.75,turn:{rate:.7,max:1.2}};
 /** Eye level (CAM-SPIKE cam=eye): the eyes at 1.6 m, looking 10 m ahead and a little down; fov 62 (68 phone portrait) for kids' comfort, no bob. */
 export const EYE={up:1.6,ahead:10,down:1.1,fov:62,fovPortrait:65,/** CAM-P0c: the eye sits this far in front of the head's middle (the head alone is hidden; the body + its shadow stay) */fwd:.18,/** CAM-P0c: standing with the ball at the feet, the eyes look down at it (m more drop at 10 m ahead: ~39 deg), eased */peek:7};
+/** CAM-FIX-5: Eye level's lens vs walls: kept `off` m off any face (was LEGAL.wallOff 0.25), a face within `look` m straight ahead pulls
+ *  the lens back along the view by up to `back` m behind the head's centre (eased at `rate` /s) */
+export const EYE_WALL={off:.35,look:.6,back:.45,rate:8};
+/** CAM-FIX-5: the distance (m) from the head (x, y, z) along the level direction (ux, uz) to the first wall / roof / box face (poles skipped), up to L */
+export function wallAhead(ctx:ArmCtx,x:number,y:number,z:number,ux:number,uz:number,L:number,fy=0){let t=1;const bx=x+ux*L,bz=z+uz*L;
+ for(const [g,obs] of [[ctx.walls,false],[ctx.roofs,false],[ctx.obs,true]] as const){if(!g)continue;for(const o of g.query((x+bx)/2,(z+bz)/2,L/2+.1)){if(pole(o))continue;const tp=o.top??(obs?obsTop(o,fy):fy+12),fl=o.floor??-50;if(y<=fl||y>=tp)continue;
+  if(Math.abs(x-o.x)<o.w/2&&Math.abs(z-o.z)<o.d/2)continue;/* the head inside its footprint (a doorway, a roof over you) */const e=segEntry(x,y,z,bx,y,bz,o,0,fl,tp);if(e<t)t=e;}}
+ return t*L;}
 export const SIDE={out:8,up:2.4,look:1.1,fov:50,fovPortrait:64};
 /** Heading: travel low-pass (s), ease rate (/s), the turn-round cap (a reverse swings round in ~0.8 s), the speed below which it holds. */
 export const TURN={lp:.35,rate:3.2,max:Math.PI/.8,min:.8},SIDE_TURN={lp:1,rate:1.2,max:Math.PI/1.6,min:.8};
@@ -115,7 +123,7 @@ export const BACK_CTL={foot:{acc:46,max:7.2},eye:{acc:52,max:6.2},ride:{acc:44,m
 /** a stick / key more than this off screen-up (rad, 120 deg) is "back" (the turn-round); less = a steer */
 export const BACK_CONE=2.09,BACK_BRUSH=.12;
 /** CAM-SH proposal (&camturn=fast, the owner feels both): side turns at about twice today's rate (FLY.turn 0.7 / 1.2 rad/s), eased in at
- *  `acc` rad/s^2 so a held side turn does not start with a jolt. Default OFF (today's curve). */
+ *  `acc` rad/s^2 so a held side turn does not start with a jolt. CAM-FIX-5: the DEFAULT in the game (index.ts passes fast unless &camturn=slow); the director's own default (tests) stays the old curve. */
 export const SIDE_FAST={rate:1.4,max:2.2,acc:9};
 /** One step of the turn-round controller (pure, tests): heading `h` with rate `w` toward `target`; `sg` = the side to go round when the
  *  target is (almost) straight behind (+1 / -1; 0 = the rate's side, else +1). Returns [h, w]. */
@@ -177,7 +185,7 @@ export function segEntry(ax:number,ay:number,az:number,bx:number,by:number,bz:nu
     whatever way the arm pointed: the arm went to 0 m in every direction (the lens in the head, the near plane in the wall). Now only the
     real box counts there (an arm pointing away from it is free), less the margin along the arm. */
  if(ax>o.x-hw&&ax<o.x+hw&&az>o.z-hd&&az<o.z+hd&&ay>fl-m&&ay<tp+m){const L=Math.hypot(bx-ax,by-ay,bz-az)||1;
-  return sl(ax,bx-ax,o.x-o.w/2,o.x+o.w/2)&&sl(az,bz-az,o.z-o.d/2,o.z+o.d/2)&&sl(ay,by-ay,fl,tp)?Math.max(0,t0-m/L):1;}
+  return sl(ax,bx-ax,o.x-o.w/2,o.x+o.w/2)&&sl(az,bz-az,o.z-o.d/2,o.z+o.d/2)&&sl(ay,by-ay,fl,tp)&&t1>t0+1e-6?Math.max(0,t0-m/L):1;}/* CAM-FIX-5 (CAM-AUDIT-3: the History Museum forecourt x = 153, player off screen at 8 of 8 headings): a head exactly ON a face (the walker against the West Wing's east wall) 'entered' it at t = 0 whatever way the arm pointed (a touch, no overlap): the arm 0.3 m at every heading. A touch is no hit. */
  return sl(ax,bx-ax,o.x-hw,o.x+hw)&&sl(az,bz-az,o.z-hd,o.z+hd)&&sl(ay,by-ay,fl-m,tp+m)?t0:1;
 }
 /** CAM-P0i: an obstacle's assumed top over the walker's ground (obstacles carry no height): thin ones (fences, posts, poles, benches,
@@ -244,6 +252,13 @@ export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose,m
  if(r<=0||hd<1e-4){o.x=p.x;o.y=p.y;o.z=p.z;return o;}
  const e=Math.atan2(dy,hd);let e2=e+(Math.PI/2-e)*RAISE.max*Math.min(1,r);if(e2>maxE)e2=Math.max(e,maxE);if(ay+L*Math.sin(e2)>p.y+maxUp)e2=Math.max(e,Math.asin(Math.min(1,(p.y+maxUp-ay)/L)));const k=L*Math.cos(e2)/hd;o.x=px+dx*k;o.z=pz+dz*k;o.y=ay+L*Math.sin(e2);return o;
 }
+/** CAM-FIX-5 (phone night: Behind / Eye arrived facing AWAY from the place at the Arcade, Kit Shop, the fields, the museum...): Town's
+ *  map travel / teleports stand the walker FACING THE CLASSIC CAMERA (Town.tsx arrivalFacing = atan2(16, 33)) unless the pin has its own
+ *  facing (the stadium: the Main Entrance; the stations); every pin is composed for the classic view, whose forward is the reverse
+ *  (atan2(-16, -33): "the gate is the first frame's centre-top"). So an arrival at that default facing takes the classic forward as the
+ *  view's heading (the place ahead), an explicit facing is kept. Instant (no swing). */
+export const ARRIVE_FACE=Math.atan2(16,33),CLASSIC_FWD=Math.atan2(-16,-33);
+export const arrivalHeading=(face:number)=>Math.abs(angWrap(face-ARRIVE_FACE))<.02?CLASSIC_FWD:face;
 export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean}={}){
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
  /* CAM-SH turn-round: on / time since the press / the target / rate / side / the press's view heading / was the stick back last step */
@@ -261,7 +276,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     does not write = its own, handed back to the base */
  const ring=new Float64Array(24).fill(NaN);let ri=0;const mine=(c:Cam)=>{for(let i=0;i<8;i++)if(ring[i*3]===c.fov&&ring[i*3+1]===c.far&&ring[i*3+2]===c.near)return true;return false;};
  const unstale=(c:Cam)=>{if(!lens.mine&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)&&mine(c)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}};
- let capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
+ let eyeShift=0,capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
  /* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
  /* CAM-P0j: the pose last DRAWN (end(): whoever wrote it), relative to the walker; `freeze` = the release hold redraws it (audit 2 item 10:
@@ -380,6 +395,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** the drawn camera's horizontal heading (forward = (sin, cos)): the mini-map's view cone */
   get yaw(){return yaw;},
   get raise(){return raise;},
+  /** CAM-FIX-5: the view blend's progress 0..1 (smootherstep; 1 = settled) */
+  get blend(){return smoother(u);},
+  /** CAM-FIX-5: Eye level's lens this far (m) behind the head's centre (a wall ahead): the body is hidden */
+  get eyeBack(){return target==='eye'&&writing?Math.max(0,eyeShift-EYE.fwd):0;},
   get resamples(){return resamples;},
   /** Town, before its follow ease: put Town's own follow pose back if the view moved the camera last frame. */
   pre(cam:Cam){if(writing)cam.position.set(F.x,F.y,F.z);},
@@ -392,11 +411,11 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(lensOnly>=30){lensOnly=0;if(cam.fov!==lens.fov0||cam.far!==lens.far0||cam.near!==lens.near0){cam.fov=lens.fov0;cam.far=lens.far0;cam.near=lens.near0;cam.updateProjectionMatrix();}}
    env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
    if(!lens.mine&&!detected&&!claimed()){unstale(cam);lens.fov0=cam.fov;lens.far0=cam.far;lens.near0=cam.near;}env.fov0=lens.fov0;env.far0=lens.far0;
-   lastFace=f.face;if(!inited){inited=true;headingInit(f.face);}
+   lastFace=f.face;if(!inited){inited=true;headingInit(arrivalHeading(f.face));}
    /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
       view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
-   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;carry=null;resetH=false;look=0;}
-   pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(f.face);}}
+   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;carry=null;resetH=false;look=0;headingInit(arrivalHeading(f.face));}
+   pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(arrivalHeading(f.face));}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    flyOn=!!(f.bits&1);
    const c=claimed(),hard=detected||claims.size>0||[...frameClaims].some(k=>!SOFT.has(k));
@@ -422,8 +441,15 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(ctx&&low){const ax=env.px,ay=env.py+ARM.pivot,az=env.pz,fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py;
     const jumped=snapArm||!(Math.hypot(ax-lastP.x,az-lastP.z)<=LEGAL.jump);lastP.x=ax;lastP.z=az;snapArm=false;hitRec.src='';hitRec.box=null;
     if(target==='eye'){shoulder=false;liftK=0;arm=armPrev=1;
-     /* Eye level: the lens is the head; kept wallOff off any box face (along the face's normal) and over the ground: never inside */
-     pushOff(ctx,ax,az,fy);
+     /* CAM-FIX-5 (phone night tour-eye: the lens flat against a wall at spawn, the Arcade, the Kit Shop, a fence at the 11v11 / futsal
+        pins): a wall / fence / box within EYE_WALL.look m straight ahead of the lens pulls the lens BACK along the view (behind the head's
+        centre by up to EYE_WALL.back m; only into a legal spot: open space behind), eased; the body is hidden while it is back (index.ts
+        eyeBack). Then the lens is kept EYE_WALL.off m off every face (slides along it). Not while flying. */
+     {let want=0;if(!flyOn){const fx=D.lx-D.x,fz=D.lz-D.z,fl=Math.hypot(fx,fz)||1,ux=fx/fl,uz=fz/fl,L=EYE_WALL.look+EYE.fwd,dw=wallAhead(ctx,ax,D.y,az,ux,uz,L,fy);
+       if(dw<L){want=Math.min(EYE_WALL.back+EYE.fwd,L-dw);while(want>.02&&!legalAt(D.x-ux*want,D.y,D.z-uz*want,ctx,EYE_WALL.off,fy))want-=.1;want=Math.max(0,want);}
+       eyeShift=jumped||f.reduced?want:eyeShift+(want-eyeShift)*(1-Math.exp(-EYE_WALL.rate*f.dt));D.x-=ux*eyeShift;D.z-=uz*eyeShift;}else eyeShift=0;}
+     /* Eye level: the lens is the head; kept EYE_WALL.off off any box face (along the face's normal) and over the ground: never inside */
+     pushOff(ctx,ax,az,fy,D,EYE_WALL.off);
      /* CAM-P0j (audit 2, M3 + M4): the CAM-P0i lens floor read the top surface under the LENS (a roof / deck as soon as the lens was over a
         footprint: 6.3 m at the garage entrance, 16 m at Gate C) and the look point's "1.2 m over the ground ahead" took a building's roof for
         ground (26-50 deg up at every door). Now the lens is the head (feet + EYE.up, viewPose) whatever is above or ahead; the pitch follows
@@ -468,7 +494,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       if(flush&&!f.ride&&(dh<SLIDE.short||el>SLIDE.steep)){/* the nearest flush face: its normal n (away from the wall) and its tangent t; the spot is along t, off the face by
         SLIDE.off: it does not move while the walker turns in place */
        let nd=Infinity,nx=0,nz=0;for(const [g,ob] of [[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const)if(g)for(const o of g.query(ax,az,LEGAL.flush)){if(pole(o)||seeThrough(o)||(ob?Math.min(o.w,o.d)<2:(o.top??fy+12)<=ay+1)||(o.floor??-50)>ay+.5)continue;
-        const qx=Math.max(o.x-o.w/2,Math.min(ax,o.x+o.w/2)),qz=Math.max(o.z-o.d/2,Math.min(az,o.z+o.d/2)),dd=Math.hypot(ax-qx,az-qz);if(dd<nd&&dd>1e-4){nd=dd;nx=(ax-qx)/dd;nz=(az-qz)/dd;}}
+        const qx=Math.max(o.x-o.w/2,Math.min(ax,o.x+o.w/2)),qz=Math.max(o.z-o.d/2,Math.min(az,o.z+o.d/2)),dd=Math.hypot(ax-qx,az-qz);if(dd<nd&&dd>1e-4){nd=dd;nx=(ax-qx)/dd;nz=(az-qz)/dd;}else if(dd<=1e-4&&nd>1e-4){/* CAM-FIX-5: the head ON the face (the museum's x = 153): the nearest face's outward normal */const ex=o.w/2-Math.abs(ax-o.x),ez=o.d/2-Math.abs(az-o.z);nd=1e-4;if(ex<=ez){nx=Math.sign(ax-o.x)||1;nz=0;}else{nx=0;nz=Math.sign(az-o.z)||1;}}}
        let best=-1,bp:number[]|null=null,bsd=0;
        if(nd<Infinity)for(const sd of slideSd?[slideSd,-slideSd]:[1,-1]){const tx=-nz*sd,tz=nx*sd;let room=0;for(let q=.5;q<=SLIDE.probe;q+=.5){if(!legalAt(ax+tx*q+nx*(SLIDE.off-nd),ay,az+tz*q+nz*(SLIDE.off-nd),ctx,.1,fy))break;room=q;}
         const X=ax+tx*SLIDE.side+nx*(SLIDE.off-nd),Z=az+tz*SLIDE.side+nz*(SLIDE.off-nd),Y=ay+SLIDE.up;
@@ -476,7 +502,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
        if(bp){want=1;slideSd=bsd;if(slideP.x!==slideP.x||jumped||f.reduced){slideP.x=bp[0];slideP.y=bp[1];slideP.z=bp[2];}else{const r=1-Math.exp(-SLIDE.rate*f.dt);slideP.x+=(bp[0]-slideP.x)*r;slideP.y+=(bp[1]-slideP.y)*r;slideP.z+=(bp[2]-slideP.z)*r;}}}
       slideK=jumped||f.reduced||want&&dh<SLIDE.min/* the plain arm would sit at the head: at once, as the arm pulls in */?want:slideK+(want-slideK)*(1-Math.exp(-SLIDE.rate*f.dt));if(want===0&&slideK<.01){slideK=0;slideSd=0;slideP.x=NaN;}
       if(slideK>0&&slideP.x===slideP.x){const hh=lerpHeading(hPrev,h,al),k=smoother(slideK);D.x+=(slideP.x-D.x)*k;D.y+=(slideP.y-D.y)*k;D.z+=(slideP.z-D.z)*k;
-       const lx=env.px+Math.sin(hh)*SLIDE.ahead,lz=env.pz+Math.cos(hh)*SLIDE.ahead,ly=env.py+SLIDE.chest;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}}
+       /* CAM-FIX-5 (museum forecourt, the view turned straight into the wall: the walker off a portrait screen's side): the look point ahead never more than half the half-width of the frame off the walker */const sa=Math.min(SLIDE.ahead,.5*Math.hypot(slideP.x-env.px,slideP.z-env.pz)*Math.tan(D.fov*Math.PI/360)*Math.min(1,env.aspect)),lx=env.px+Math.sin(hh)*sa,lz=env.pz+Math.cos(hh)*sa,ly=env.py+SLIDE.chest;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}}
      /* CAM-P0j: a short or steep arm looks at the walker (its look point eased toward the chest): never the walker at / under the bottom edge */
      {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az)),q=Math.min(1,Math.max(Math.max(0,(LEGAL.shortArm-dh)/(LEGAL.shortArm-1.2)),(el-.35)/.7))*LEGAL.shortLook*(1-slideK);/* CAM-P0k: the slide has its own look */
       if(q>0){D.lx+=(env.px-D.lx)*q;D.ly+=(env.py+1-D.ly)*q;D.lz+=(env.pz-D.lz)*q;}}
