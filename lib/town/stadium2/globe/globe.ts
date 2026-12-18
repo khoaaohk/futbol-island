@@ -21,6 +21,7 @@ import {globePlace,GLOBE_PROJECTOR,GLOBE_RULES,type GlobeStatId} from './placeme
 import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapshot} from './globeData';
 import {paintGlobeAtlas,atlasCheck,ATLAS_CHECK} from './atlasPaint';
 import {globePanel} from './globePanelState';
+import {globeFetchDue,globeRefresher,sameGlobeNumbers} from './globeRefresh';
 import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep,globeFarLink,type GlobeViewState} from './globeView';
 import {linkedTexturedMaterial,STORE_LEVEL,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
@@ -32,7 +33,7 @@ export const GLOBE_FOCUS_KEY='s2globe';
 /** round4-Q8: a kiosk's outline target (outline.ts): its body (landscapeBuild.ts: 1.8 x 2.9 x 0.5 on the ground, turned yaw) + the screen proud of it */
 export const globeKioskTarget=(k:{x:number;z:number;yaw:number},i:number,y:number):OutlineTarget=>({id:'globe-kiosk#'+i,x:k.x,y,z:k.z,rotY:k.yaw,parts:[boxSpan(-.9,.9,0,2.9,-.25,.3)]});
 /** draw ranges (m from the camera): everything / the sphere alone (a far stand-in) / nothing */
-export const GLOBE_RANGE={near:150,far:520,reach:3.4,turnS:75,rimTurnS:260,/** one stats request per session: refreshed at most this often (ms) */refreshMs:600_000} as const;
+export const GLOBE_RANGE={near:150,far:520,reach:3.4,turnS:75,rimTurnS:260,/** GLOBE-1: a remount reuses the last answer for this long (ms; globeRefresh.ts GLOBE_REFRESH.minGapMs) */refreshMs:60_000} as const;
 /** polish2-P3: the floating sphere's gentle bob (m up / down, period s) */
 export const GLOBE_BOB={m:.25,s:10} as const;
 export const GLOBE_ATLAS={w:1024,h:512,card:{y:320,h:192,w:204}} as const;
@@ -58,7 +59,8 @@ const POND_KEY='park-pond-water-v4-clear';
 export const ARCS={pairs:20,loops:2} as const;/* polish2-merge (owner: "effects for players way thinner"): 2 high loops (were 4) */
 
 export type GlobeMount=ReturnType<typeof mountGlobe>;
-/** when the stats were last asked for (this page): a remount within GLOBE_RANGE.refreshMs reuses them (one request per session) */
+/** when the stats were last asked for (this page): a remount within GLOBE_RANGE.refreshMs reuses them; GLOBE-1: an open panel asks again
+ *  at most once a minute (globeRefresh.ts) */
 let lastFetch=-1e12;
 export const globeRequests=()=>lastFetch;
 export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
@@ -72,12 +74,18 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  const font=(px:number)=>`800 ${px}px ${getComputedStyle(document.body).getPropertyValue('--font-body').trim()||'Arial'}, Arial, sans-serif`;
  const uni={uMap:{value:null as T.Texture|null},uTime:{value:0},uNight:{value:0},uDusk:{value:0},uFade:{value:0},uR:{value:G.r}};
  // ---- data: the live endpoint (CDN cached), else the bundled snapshot; repaint the tickers / cards + rebuild the points when it lands
- const load=async()=>{const have=globePanel.data();if(performance.now()-lastFetch<GLOBE_RANGE.refreshMs){if(have){data=have;stats.source=globePanel.source()??'';}return;}lastFetch=performance.now();/* one ask per 10 min, answered or not */for(const [url,from] of [['/api/globe','live'],['/globe/fallback.json','saved']] as const){try{const r=await fetch(url,{cache:'default'});if(!r.ok)continue;
+ const load=async()=>{const have=globePanel.data();if(!globeFetchDue(performance.now(),lastFetch)){if(have){data=have;stats.source=globePanel.source()??'';}return;}lastFetch=performance.now();/* GLOBE-1: one ask per mount (a remount within a minute reuses it), answered or not; the browser keeps nothing (the CDN does, ~30 s) */for(const [url,from] of [['/api/globe','live'],['/globe/fallback.json','saved']] as const){try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)continue;
    const s=cleanSnapshot(await r.json());if(s&&s.totals.days>0){data=s;stats.source=from;globePanel.setData(s,from);return;}}catch{/* next */}}
    /* polish2-P3: nothing real (a local build: the endpoint answers 503, the fallback is empty): the SAMPLE set, on a local host ONLY (the
       live site never shows it: there no data = no points and "…" in the pills) */
    if(globeSampleAllowed(location.hostname)){data=GLOBE_SAMPLE;stats.source='sample';globePanel.setData(GLOBE_SAMPLE,'sample');}};
  void load();
+ /* GLOBE-1: while a kiosk's numbers panel is open, ask the live endpoint again at most once a minute (globeRefresh.ts); a failed ask keeps
+    what is shown; unchanged numbers never repaint the atlas (only the panel's "Updated" line moves) */
+ const refresh=async()=>{lastFetch=performance.now();try{const r=await fetch('/api/globe',{cache:'no-store'});if(!r.ok||gone)return;const s=cleanSnapshot(await r.json());if(!s||!s.totals.days||gone)return;
+   if(!sameGlobeNumbers(s,data))data=s;stats.source='live';globePanel.setData(s,'live');}catch{/* keep what is shown */}};
+ const refresher=globeRefresher({ask:()=>{if(document.visibilityState!=='hidden')void refresh();/* a hidden tab asks nothing */},now:()=>performance.now(),last:()=>lastFetch,set:(f,ms)=>setTimeout(f,ms),clear:h=>clearTimeout(h as ReturnType<typeof setTimeout>)});
+ const unPanel=globePanel.subscribe(()=>{if(gone)return;if(globePanel.get())refresher.open();else refresher.close();});
  // ---- the atlas -----------------------------------------------------------------------------------------------------------------
  /* globe-ios (Dec 14, the owner's iPhone: a solid green ball + a blank band on first sight): WebKit drops this detached canvas's pixels
     seconds after a paint, so the atlas is ALWAYS painted whole (atlasPaint.ts) right before an upload (renderer.initTexture: the upload
@@ -221,7 +229,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    return near?{key:GLOBE_FOCUS_KEY,distance:best}:null;},
   dispose(){gone=true;globeFarLink.near=-1;/* Y7: the far view stands in again */renderer.domElement.removeEventListener('webglcontextrestored',onRestore);document.removeEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.removeEventListener?.('loadingdone',onFont);probe=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
    for(const m of [sphere,glow,rim,screens,water])m?.geometry.dispose();/* the pond's material is the island's: never disposed here */sphereMat?.dispose();glowMat?.dispose();bandMat?.dispose();map?.dispose();
-   if(goEl)goEl.hidden=true;globePanel.close();}};}
+   if(goEl)goEl.hidden=true;unPanel();refresher.close();/* GLOBE-1: no refresh timer outlives the globe */globePanel.close();}};}
 
 function mergeAll(parts:T.BufferGeometry[]){let n=0,ni=0;for(const p of parts){n+=p.getAttribute('position').count;ni+=p.index!.count;}
  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),idx:number[]=[];let o=0;

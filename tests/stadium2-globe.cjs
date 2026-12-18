@@ -80,8 +80,9 @@ ok('lazy: no first-load file names the globe; the bowl chunk loads globe.ts only
  assert.equal((M.match(/import\('\.\/globe\/globe'\)/g)||[]).length,1);assert.ok(!/^import \{[^}]*\} from '\.\/globe\/globe'/m.test(M),'only a type import of globe.ts');
  for(const f of ['components/Town.tsx','lib/town/world.ts','lib/town/stadium2Land.ts','lib/town/stadium2Gate.ts','lib/town/westParkLayout.ts','components/IslandMapComic.tsx'])assert.ok(!/globe\/|GlobeHud/.test(code(src(f))),f);
  assert.ok(PL.GLOBE_MOUNT.load<PL.GLOBE_MOUNT.drop&&PL.GLOBE_MOUNT.load<=450);assert.ok(Math.hypot(105-G.x,-20-G.z)>PL.GLOBE_MOUNT.drop,"the town square spawn frees it");
- // one stats request per session: a remount within refreshMs reuses the panel's snapshot
- assert.ok(/refreshMs:600_000/.test(GS)&&/if\(performance\.now\(\)-lastFetch<GLOBE_RANGE\.refreshMs\)\{if\(have\)/.test(GS));});
+ // GLOBE-1 (Dec 18): one stats request per mount (a remount within a minute reuses the panel's snapshot); an open panel asks at most
+ // once a minute (tests/stadium2-globe-live.cjs pins the timing rule)
+ assert.ok(/refreshMs:60_000/.test(GS)&&/if\(!globeFetchDue\(performance\.now\(\),lastFetch\)\)\{if\(have\)/.test(GS));});
 ok('lazy (build): no first-load chunk of / , /play or /marketing carries globe code (DIST set)',()=>{const dist=process.env.DIST;if(!dist){console.log('     (skipped: no DIST)');return;}
  const dir=path.join(base,dist),m=JSON.parse(fs.readFileSync(path.join(dir,'app-build-manifest.json'),'utf8')).pages,seen=new Set();
  for(const [page,files] of Object.entries(m))if(/^\/(page|play\/page|marketing\/page)$/.test(page))for(const f of files){if(seen.has(f)||!f.endsWith('.js'))continue;seen.add(f);
@@ -139,8 +140,8 @@ ok('cleanSnapshot: clamps junk (strings, negatives, too many places, bad coordin
  const c=D.cleanSnapshot({updatedAt:'x'.repeat(99),totals:{players:'12',countries:-3,gamesPlayed:1e3,extra:1},places:[...Array(400)].map((_,i)=>({lat:95.4,lon:-200,n:i%2?10:2,name:'kid'})),evil:1});
  assert.equal(c.totals.players,12);assert.equal(c.totals.countries,0);assert.ok(c.places.length<=300&&c.places.every(p=>p.lat===89&&p.lon===-180&&p.n===10));assert.ok(!('evil' in c)&&!('name' in c.places[0]));
  assert.equal(D.cleanSnapshot(null),null);assert.equal(D.fmtStat(1234567),'1,234,567');assert.equal(D.fmtStat(28980),'28,980');assert.equal(D.fmtStat(999),'999');assert.equal(D.fmtStat(1188180),'1,188,180');});
-ok('endpoint: aggregate-only, public cache (s-maxage >= 900 + stale-while-revalidate), no query / cookies / headers read, 503 + no-store on failure',()=>{
- const R=code(src('app/api/globe/route.ts'));assert.ok(/s-maxage=900, stale-while-revalidate=86400/.test(R));assert.ok(/export async function GET\(\)/.test(R),'GET takes no request');
+ok('endpoint: aggregate-only, short public cache (GLOBE-1: s-maxage 30 + stale-while-revalidate 15), no query / cookies / headers read, 503 + no-store on failure',()=>{
+ const R0=code(src('app/api/globe/route.ts')),R=R0+code(src('lib/town/stadium2/globe/globeServe.ts'));assert.ok(/s-maxage=30, stale-while-revalidate=15/.test(R));assert.ok(/export async function GET\(\)/.test(R0),'GET takes no request');
  assert.ok(!/cookies|headers\(|searchParams|request\./.test(R));assert.ok(/status:503,headers:\{'Cache-Control':'no-store'/.test(R));assert.ok(/aggregateGlobe\(/.test(R));});
 ok('ROUND3-R3 (owner): every stat reads "LABEL: NUMBER" (colon + thin space) from ONE helper (pills, kiosks, the panel)',()=>{const D=load('lib/town/stadium2/globe/globeData.ts');
  assert.equal(D.statParts('COUNTRIES',36).text,'COUNTRIES:\u200936');assert.equal(D.statParts('PLAYER VISITS',9660).text,'PLAYER VISITS:\u2009'+D.fmtStat(9660));assert.equal(D.statParts('X',null).num,'…');
