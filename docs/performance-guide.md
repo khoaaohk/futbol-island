@@ -7777,3 +7777,8 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   made on the first night only (+~0.9 MB GPU then). A tile now stays drawn until it is wholly inside 0.6 D (was 0.9) and the pop count
   takes a batch over a drawn 100 m tile as a replacement of its stand-in. Sizes v2: default ~51k triangles / ~389 KB gzip / 1.76 MB
   GPU; s2 ~46k / ~376 KB / 1.59 MB. Runtime moved into the camera views' chunk (its own chunk cost +8 B of first load).
+  Then (owner 218, black strokes on the stadium roofline): sliver triangles (rails, lattices, trusses: height over longest edge < 0.2 m)
+  are dropped before clustering, and no far piece is made inside the lag_stadium2 bowl's footprint (the bowl is always drawn): default
+  ~49k triangles / 358 KB gzip / 1.70 MB GPU, s2 ~44k / 342 KB / 1.51 MB. Content gate (owner 215 / 216, the ride not drawn in a low
+  view): the local player's own ride (`__fi2.vehicle.root`) is never content, and a moving unit whose sphere centre is > 12 m from its
+  origin (stale matrices of hidden parts) is never content (tests/camviews-core.cjs 24f).
