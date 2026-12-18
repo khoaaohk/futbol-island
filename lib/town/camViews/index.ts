@@ -5,7 +5,7 @@
 // "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
-import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
+import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
@@ -177,7 +177,9 @@ function inStadium(x:number,z:number){
 }
 /** DOM flags set by the modes that own the camera (globals.css uses the same ones). */
 const DOM_CLAIMS:[string,string][]=[['fishing','.town-app[data-fishing]'],['practice','.town-app[data-practice]'],['match','.town-app[data-live-join]'],['train','.town-app[data-train-riding]'],['gashapon','html[data-gashapon-open]']];
-const safeGet=()=>{try{const v=localStorage.getItem(CAM_VIEW_KEY);return (VIEWS as readonly string[]).includes(v??'')?v as ViewId:'classic';}catch{return 'classic' as ViewId;}};
+/** CAM-FIX-6: no saved choice (absent / invalid / storage blocked) = DEFAULT_VIEW (Behind you); a saved choice wins (Original stays Original) */
+export const savedView=(v:string|null|undefined):ViewId=>(VIEWS as readonly string[]).includes(v??'')?v as ViewId:DEFAULT_VIEW;
+const safeGet=()=>{try{return savedView(localStorage.getItem(CAM_VIEW_KEY));}catch{return DEFAULT_VIEW;}};
 const safeSet=(v:ViewId)=>{try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* private mode: not remembered */}};
 
 /** The spring arm's boxes (CAM-SPIKE §B1: the camera went inside things the wall grid lacks): Town's walls / roof rails / obstacles, plus
@@ -456,7 +458,7 @@ function createRuntime(){
 export type Runtime=ReturnType<typeof createRuntime>;
 
 let ui:{btn:HTMLButtonElement|null;chip:HTMLElement|null;chipT:ReturnType<typeof setTimeout>|undefined;menu:HTMLElement|null}={btn:null,chip:null,chipT:undefined,menu:null};
-function rt(){if(!g.__fiCV){g.__fiCV=createRuntime();g.__fiCV.d.subscribe(sync);const v=safeGet();if(v!=='classic')g.__fiCV.d.setView(v,true);}return g.__fiCV;}
+function rt(){if(!g.__fiCV){g.__fiCV=createRuntime();g.__fiCV.d.subscribe(sync);const v=safeGet();if(v!=='classic')g.__fiCV.d.setView(v,true);/* CAM-FIX-6: instant = the first drawn frame is already the view (core setView: no blend from Original) */}return g.__fiCV;}
 function sync(){const b=ui.btn,d=g.__fiCV?.d;if(!b||!d)return;const forced=d.forced;b.dataset.camView=d.view;b.toggleAttribute('data-cam-forced',forced);
  b.setAttribute('aria-label',`Camera view: ${VIEW_LABEL[d.view]}${forced?' (Original here)':''}. Tap for the next view, double-tap or hold to reset the angle, hold for the list`);}
 function chip(text:string){
