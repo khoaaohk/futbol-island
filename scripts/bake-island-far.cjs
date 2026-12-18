@@ -40,6 +40,48 @@ function loadDecoder(){
  const ts=require('node:module').createRequire(path.join(base,'package.json'))('typescript');
  const src=ts.transpileModule(fs.readFileSync(path.join(base,'lib/town/islandPacks.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const m={exports:{}};new Function('exports','module','require',src)(m.exports,m,require);return m.exports;}
+/** POP-1 (Dec 18 2026, AUDIT-R2 F1 / F2): the island's own land + structure tests, read from the game's TS sources (vm, no three):
+ *  - `wet(box)`: no point of a piece's footprint (5 x 5 samples) is land (landmass.ts onLand: the island, the cays, Summit Isle, the
+ *    ferry boarding, the landable decks: the East Jetty spiral, the cafe deck) -> the piece floats over open sea;
+ *  - `deck(box)`: on a deck but on no ground (a pier / jetty / deck surface: kept although flat, the sea does not carry it);
+ *  - the train's trestle (trainLayout.ts sea rows): its baked pieces (deck, sleepers, rails, bents) are long thin lattices the clustering
+ *    turned into floating dark bits (F1: "a dark slab + 5-6 small dark blocks above the water" seen from the east); they are dropped and
+ *    the trestle gets a clean proxy instead (`trestleFaces`: a deck box + the pier columns), only where its pieces were baked;
+ *  - LANDMARKS (F2: "the lighthouse + the East Jetty spiral mostly gone from the east"): listed by their owners' constants; every piece
+ *    inside one bypasses the drop rules and keeps its silhouette (a hull per piece, `hullFaces`). tests/far-packs.cjs 5 / 6. */
+const GEO={};
+/** `world` 's2': the lag_stadium2 island (its west extension's coast + land): the modules see the handed-over global as on the page
+ *  (scripts/island-world-load.cjs; one shared global object for every module's context). */
+function loadGeo(world='comic'){if(GEO[world])return GEO[world];const rq=require('node:module').createRequire(path.join(base,'package.json')),ts=rq('typescript'),vm=require('node:vm'),mods=new Map(),G0={};
+ const load=file=>{file=path.resolve(file);if(mods.has(file))return mods.get(file);const mod={exports:{}};mods.set(file,mod.exports);
+  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  const req=q=>{if(q.startsWith('.')||q.startsWith('@/')){let f=q.startsWith('@/')?path.join(base,q.slice(2)):path.resolve(path.dirname(file),q);for(const e of ['.ts','.tsx','/index.ts'])if(fs.existsSync(f+e)){f=f+e;break;}return load(f);}return rq(q);};
+  const sb={module:mod,exports:mod.exports,require:req,console,globalThis:G0,window:{location:{search:''},matchMedia:()=>({matches:false})},location:{search:''},navigator:{userAgent:'node'},URLSearchParams,performance};
+  vm.runInNewContext(out,sb);mods.set(file,mod.exports);return mod.exports;};
+ if(world==='s2'){G0.__fiStadium2Land=load(path.join(base,'lib/town/stadium2Land.ts'));load(path.join(base,'lib/town/stadium2Lazy.ts')).setStadium2Mod(load(path.join(base,'lib/town/stadium2/mount.ts')));}
+ const L=load(path.join(base,'lib/town/landmass.ts')),Sh=load(path.join(base,'lib/town/shoreline.ts')),Cy=load(path.join(base,'lib/town/coralCay.ts')),Su=load(path.join(base,'lib/town/summitIsle.ts')),
+  TL=load(path.join(base,'lib/town/trainLayout.ts')),TT=load(path.join(base,'lib/town/trainTrack.ts')),EP=load(path.join(base,'lib/town/eastPier.ts')),ZP=load(path.join(base,'lib/town/zipline.ts'));
+ /* Summit Isle's land test is its WALKABLE ground (steep hill slopes are not): for the far layer its whole terrain up to the coast counts */
+ const isle=(x,z)=>{const dx=x-Su.SUMMIT_CENTER.x,dz=z-Su.SUMMIT_CENTER.z;return Math.hypot(dx,dz)<=Su.coastRadius(Math.atan2(dz,dx));},onLand=(x,z)=>L.onLand(x,z)||isle(x,z);
+ const ground=(x,z)=>Sh.onIsland(x,z)||Cy.onCayLand(x,z)||Su.onSummitLand(x,z)||isle(x,z);
+ const lay=TL.trainLayout(),T=TT.TRACK,rows=[];for(let i=0;i<T.n;i++)if(lay.profile.kind[i]===TT.TrackKind.Sea)rows.push(i);
+ const RH=new Map(),rk=(x,z)=>Math.floor(x/8)+','+Math.floor(z/8);for(const i of rows){const k=rk(T.x[i],T.z[i]);let a=RH.get(k);if(!a){a=[];RH.set(k,a);}a.push(i);}
+ /** distance (m) from (x, z) to the nearest trestle row's centre point (Infinity past 16 m) */
+ const trestleD=(x,z)=>{let d=Infinity;for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const q=RH.get((Math.floor(x/8)+a)+','+(Math.floor(z/8)+b));if(q)for(const i of q)d=Math.min(d,Math.hypot(T.x[i]-x,T.z[i]-z));}return d;};
+ /** the nearest trestle row {d, bed} (tests: a far face over the sea must be the trestle's proxy: within its width, not over its bed) */
+ const trestleRow=(x,z)=>{let d=Infinity,k=-1;for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const q=RH.get((Math.floor(x/8)+a)+','+(Math.floor(z/8)+b));if(q)for(const i of q){const e=Math.hypot(T.x[i]-x,T.z[i]-z);if(e<d){d=e;k=i;}}}return {d,bed:k<0?NaN:lay.profile.bed[k]};};
+ const AH=new Map();for(let i=0;i<T.n;i++){const k=rk(T.x[i],T.z[i]);let a=AH.get(k);if(!a){a=[];AH.set(k,a);}a.push(i);}
+ /** distance (m) to the nearest point of the whole line (land, sea, wall rows) (Infinity past 16 m) */
+ const lineD=(x,z)=>{let d=Infinity;for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const q=AH.get((Math.floor(x/8)+a)+','+(Math.floor(z/8)+b));if(q)for(const i of q)d=Math.min(d,Math.hypot(T.x[i]-x,T.z[i]-z));}return d;};
+ const B=EP.JETTY_BEACON,Z=ZP.ZIP_TOWER;
+ const LANDMARKS=[{id:'lighthouse',owner:'lib/town/eastPierWorld.ts (JETTY_BEACON)',x:B.x,z:B.z,r:B.r+2.2},{id:'zipline-tower',owner:'lib/town/zipline.ts (ZIP_TOWER)',x:Z.x,z:Z.z,r:2.2}];
+ /* memo on a 0.5 m lattice (onIsland is a polygon walk: 25 samples x 15,000 pieces) */
+ const memo=f=>{const m=new Map();return (x,z)=>{const k=Math.round(x*2)*1e6+Math.round(z*2);let v=m.get(k);if(v===undefined){v=!!f(Math.round(x*2)/2,Math.round(z*2)/2);m.set(k,v);}return v;};},land=memo(onLand),gnd=memo(ground);
+ const samples=(b,f)=>{let n=0;for(let i=0;i<=4;i++)for(let j=0;j<=4;j++)if(f(b[0]+(b[3]-b[0])*i/4,b[2]+(b[5]-b[2])*j/4))n++;return n;};
+ GEO[world]={world,onLand:land,ground,trestleD,trestleRow,lineD,rows,lay,T,LANDMARKS,DECK_HALF:TL.DECK_HALF,PIER_COLUMN_OFFSET:TL.PIER_COLUMN_OFFSET,PIER_COLUMN_HALF:TL.PIER_COLUMN_HALF,MAIN_COLUMN_HALF:TL.MAIN_COLUMN_HALF,
+  wet:b=>samples(b,land)===0,landN:b=>samples(b,land),deck:b=>samples(b,gnd)===0&&samples(b,land)>0,
+  landmark:(x,z)=>{for(const m of LANDMARKS)if(Math.hypot(x-m.x,z-m.z)<=m.r)return m.id;return null;}};
+ return GEO[world];}
 const tileOf=(x,z)=>'t'+Math.floor(x/TILE)+'_'+Math.floor(z/TILE);
 const cellOfKey=k=>{const [cx,cz]=k.split(':');return [Number(cx),Number(cz)];};
 const tileOfKey=k=>{const [cx,cz]=cellOfKey(k);return 't'+Math.floor(cx*CELL/TILE)+'_'+Math.floor(cz*CELL/TILE);};
@@ -131,14 +173,69 @@ function clusterPiece(s,grid,albedo,faces,inBody){const {pos,idx,i0,i1:t}=s;let 
   const use=e.q[bk+3]>=.15*tot[3]?[e.q[bk],e.q[bk+1],e.q[bk+2],e.q[bk+3]]:tot;faces.push({p:[a,b,c],n,col:[use[0]/use[3],use[1]/use[3],use[2]/use[3]],tol:grid*.6+.6});}
  return {box:!!W,fill,dropped,thin};}
 
+/** POP-1: one flat face {p,n,col,tol} (n from the winding, flipped toward `out` when given) */
+function face(A,B,C,col,out){const ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=C[0]-A[0],vy=C[1]-A[1],vz=C[2]-A[2];let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const l=Math.hypot(n[0],n[1],n[2]);if(!(l>1e-9))return null;n=n.map(q=>q/l);
+ if(out&&n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0){n=n.map(q=>-q);return {p:[A,C,B],n,col,tol:.8};}return {p:[A,B,C],n,col,tol:.8};}
+/** POP-1: a quad as two faces, facing `out` */
+function quad(F,A,B,C,D,col,out){const f1=face(A,B,C,col,out),f2=face(A,C,D,col,out);if(f1)F.push(f1);if(f2)F.push(f2);}
+/** POP-1 (F2: "the lighthouse ... mostly gone"; FAR-2's clustering on a 3 m grid flattened a 4.6 m round tower into a few slivers and the
+ *  thin-triangle rule took masts / lattices): a small complex piece (footprint <= HULL_MAX m) or a landmark's piece keeps its SILHOUETTE as
+ *  a hull: round (its vertices spread round >= 8 of 16 directions): an 8-sided stack over three rings (bottom / middle / top radius, 0.97 x:
+ *  inside the real surface, so the detail covers it), else its box in its own frame (inset 5 cm). Colour: its side faces' albedo. */
+const HULL_MAX=6,HULL_MIN_H=3;
+function hullFaces(s,albedo,faces){const {pos,idx,i0,i1:t,v0,v1}=s;const [x0,y0,z0,x1,y1,z1]=s.box,dy=y1-y0;if(dy<.3)return 0;
+ const c=[0,0,0],ca=[0,0,0];let w=0,wa=0;
+ for(let i=i0;i<t;i+=3){const a=idx[i],b=idx[i+1],d=idx[i+2];const ux=pos[b*3]-pos[a*3],uy=pos[b*3+1]-pos[a*3+1],uz=pos[b*3+2]-pos[a*3+2],vx=pos[d*3]-pos[a*3],vy=pos[d*3+1]-pos[a*3+1],vz=pos[d*3+2]-pos[a*3+2];
+  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz);if(!(l>1e-9))continue;const ar=l/2,A=albedo(a),B=albedo(b),C=albedo(d);
+  for(let k=0;k<3;k++){const m=(A[k]+B[k]+C[k])/3*ar;ca[k]+=m;if(Math.abs(ny/l)<.6)c[k]+=m;}wa+=ar;if(Math.abs(ny/l)<.6)w+=ar;}
+ const col=w>0?c.map(q=>q/w):wa>0?ca.map(q=>q/wa):[.5,.5,.5],n0=faces.length;
+ const mx=(x0+x1)/2,mz=(z0+z1)/2;let rmax=0;for(let v=v0;v<v1;v++)rmax=Math.max(rmax,Math.hypot(pos[v*3]-mx,pos[v*3+2]-mz));
+ const dirs=new Set();for(let v=v0;v<v1;v++){const dx=pos[v*3]-mx,dz=pos[v*3+2]-mz;if(Math.hypot(dx,dz)>.5*rmax)dirs.add(Math.floor((Math.atan2(dz,dx)+Math.PI)/(2*Math.PI)*16)%16);}
+ const top=[0,1,0];
+ if(dirs.size>=8&&rmax>.05){const lv=[y0,(y0+y1)/2,y1],R=lv.map(L=>{let r=0;for(let v=v0;v<v1;v++)if(Math.abs(pos[v*3+1]-L)<=dy*.3)r=Math.max(r,Math.hypot(pos[v*3]-mx,pos[v*3+2]-mz));return Math.max(r,rmax*.3)*.97;});
+  /* one band (a straight / tapered tower: 22 triangles) unless the middle bulges past both ends by 15 % (a ball, a lantern: 38) */
+  const one=R[1]<=Math.max(R[0],R[2])*1.15;if(one){lv.splice(1,1);R.splice(1,1);}
+  const ring=(k)=>Array.from({length:8},(_,j)=>{const a=j/8*Math.PI*2;return [mx+Math.cos(a)*R[k],lv[k],mz+Math.sin(a)*R[k]];});const Rg=lv.map((_,k)=>ring(k));
+  for(let k=0;k<Rg.length-1;k++)for(let j=0;j<8;j++){const j2=(j+1)%8,a=(j+.5)/8*Math.PI*2;quad(faces,Rg[k][j],Rg[k][j2],Rg[k+1][j2],Rg[k+1][j],col,[Math.cos(a),0,Math.sin(a)]);}
+  for(let j=1;j<7;j++){const g=Rg[Rg.length-1],f=face(g[0],g[j],g[j+1],col,top);if(f)faces.push(f);}}
+ else{const th=pieceAngle(pos,idx,i0,t),cs=Math.cos(th),sn=Math.sin(th);let u0=Infinity,u1=-Infinity,w0=Infinity,w1=-Infinity;
+  for(let v=v0;v<v1;v++){const x=pos[v*3],z=pos[v*3+2],u=x*cs+z*sn,q=-x*sn+z*cs;if(u<u0)u0=u;if(u>u1)u1=u;if(q<w0)w0=q;if(q>w1)w1=q;}
+  const ins=Math.min(.05,(u1-u0)/4,(w1-w0)/4);u0+=ins;u1-=ins;w0+=ins;w1-=ins;const P=(u,q,y)=>[u*cs-q*sn,y,u*sn+q*cs];
+  const c4=[[u0,w0],[u1,w0],[u1,w1],[u0,w1]],ou=[[0,-1],[1,0],[0,1],[-1,0]];
+  for(let j=0;j<4;j++){const a=c4[j],b=c4[(j+1)%4],o=ou[j],on=[o[0]*cs-o[1]*sn,0,o[0]*sn+o[1]*cs];quad(faces,P(a[0],a[1],y0),P(b[0],b[1],y0),P(b[0],b[1],y1),P(a[0],a[1],y1),col,on);}
+  quad(faces,P(u0,w0,y1),P(u1,w0,y1),P(u1,w1,y1),P(u0,w1,y1),col,top);}
+ return faces.length-n0;}
+/** POP-1 (F1): the train's trestle as far proxy faces per 100 m tile: a deck box (half width DECK_HALF x 0.9, from 0.6 m under the rail bed
+ *  to 0.1 m over it) along every second sea row, and the pier columns (two per bent) from the sea to the deck's underside; only where
+ *  the bake had trestle pieces (`src`: the dropped ones). Colour = their mean albedo. */
+function trestleFaces(G,src){const out=new Map();if(!src.length)return out;const c=[0,0,0];let n=0;
+ for(const q of src){const m=q.mat.c;for(let v=q.v0;v<q.v1;v++){const k=q.mat.vc&&q.col?[m[0]*q.col[v*3],m[1]*q.col[v*3+1],m[2]*q.col[v*3+2]]:m;c[0]+=k[0];c[1]+=k[1];c[2]+=k[2];n++;}}
+ const col=c.map(v=>v/Math.max(1,n)),colP=col.map(v=>v*.85);
+ const near=(x,z)=>src.some(q=>x>=q.box[0]-3&&x<=q.box[3]+3&&z>=q.box[2]-3&&z<=q.box[5]+3);
+ const put=(x,z,F)=>{const k=tileOf(x,z);let a=out.get(k);if(!a){a=[];out.set(k,a);}a.push(...F);};
+ const {T,rows,lay}=G,bed=lay.profile.bed,hw=G.DECK_HALF*.9,up=[0,1,0];
+ for(let k=0;k+2<rows.length;k+=2){const i=rows[k],j=rows[k+2];if(j-i!==2)continue;const mx=(T.x[i]+T.x[j])/2,mz=(T.z[i]+T.z[j])/2;if(!near(mx,mz))continue;
+  const S=q=>[T.tz[q],-T.tx[q]],ya=bed[i]+.1,yb=bed[j]+.1,Si=S(i),Sj=S(j);const L=(q,s,y,sd)=>[T.x[q]+s[0]*hw*sd,y,T.z[q]+s[1]*hw*sd];const F=[];
+  quad(F,L(i,Si,ya,1),L(j,Sj,yb,1),L(j,Sj,yb,-1),L(i,Si,ya,-1),col,up);
+  for(const sd of [1,-1]){const o=[Si[0]*sd,0,Si[1]*sd];quad(F,L(i,Si,ya-.7,sd),L(j,Sj,yb-.7,sd),L(j,Sj,yb,sd),L(i,Si,ya,sd),col,o);}put(mx,mz,F);}
+ for(const p of lay.piers){if(!near(p.x,p.z))continue;const h=p.main?G.MAIN_COLUMN_HALF:G.PIER_COLUMN_HALF,top=p.bed-.6;if(top<=-.3)continue;const F=[];
+  for(const sd of [1,-1]){const cx=p.x+p.tz*G.PIER_COLUMN_OFFSET*sd,cz=p.z-p.tx*G.PIER_COLUMN_OFFSET*sd,ax=[p.tx,p.tz],bx=[p.tz,-p.tx];
+   const C=(a,b,y)=>[cx+ax[0]*a*h+bx[0]*b*h,y,cz+ax[1]*a*h+bx[1]*b*h],c4=[[-1,-1],[1,-1],[1,1],[-1,1]];
+   for(let q=0;q<4;q++){const a=c4[q],b=c4[(q+1)%4],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],o=[ax[0]*m[0]+bx[0]*m[1],0,ax[1]*m[0]+bx[1]*m[1]];quad(F,C(a[0],a[1],-.5),C(b[0],b[1],-.5),C(b[0],b[1],top),C(a[0],a[1],top),colP,o);}}
+  put(p.x,p.z,F);}
+ return out;}
+
 /** Builds the far geometry of one tile from its sources [{pos,col,idx,starts,kinds,mat}] (+ the island's window panes, hashed).
  *  Returns {pos,nrm,col,gl,tris,grid}: `gl` = per-vertex lit-window fraction (0..1, the night look). */
-function buildTile(src,grid,H){
- const faces=[];let lumps=[];let nExact=0,nClus=0,nBox=0,nDrop=0,nThin=0;
+function buildTile(src,grid,H,extra){
+ const faces=extra?extra.slice():[];let nHull=0;let lumps=[];let nExact=0,nClus=0,nBox=0,nDrop=0,nThin=0;
  /* FAR-2: the building bodies (simple pieces at least BODY m tall and wide), hashed by 10 m cells: complex pieces' triangles within
     BODY_PAD of one (outside or in) are facade detail the far body already stands for (clustered, they were the lumps + dark bits) */
  const BH=new Map();for(const s of src){if(TREES.has(s.kind)||(s.i1-s.i0)/3>EXACT)continue;const [x0,y0,z0,x1,y1,z1]=s.box;if(y1-y0<BODY||Math.max(x1-x0,z1-z0)<BODY||Math.max(x1-x0,z1-z0)>120)continue;
-  const b=[x0-BODY_PAD,y0-.5,z0-BODY_PAD,x1+BODY_PAD,y1+BODY_UP,z1+BODY_PAD];for(let cx=Math.floor(b[0]/10);cx<=Math.floor(b[3]/10);cx++)for(let cz=Math.floor(b[2]/10);cz<=Math.floor(b[5]/10);cz++){const k=cx+','+cz;let a=BH.get(k);if(!a){a=[];BH.set(k,a);}a.push(b);}}
+  const b=[x0-BODY_PAD,y0-.5,z0-BODY_PAD,x1+BODY_PAD,y1+BODY_UP,z1+BODY_PAD,Math.min(x1-x0,z1-z0)];for(let cx=Math.floor(b[0]/10);cx<=Math.floor(b[3]/10);cx++)for(let cz=Math.floor(b[2]/10);cz<=Math.floor(b[5]/10);cz++){const k=cx+','+cz;let a=BH.get(k);if(!a){a=[];BH.set(k,a);}a.push(b);}}
+ /* POP-1: a solid body (both sides >= 1.5 m: a building, not a board / banner / wall plane; standing no higher than the piece's own base:
+    not a banner / arch hung over a post): the hull rule's facade-detail test */
+ const inSolid=(x,y,z,base)=>{const a=BH.get(Math.floor(x/10)+','+Math.floor(z/10));if(!a)return false;for(const b of a)if(b[6]>=1.5&&b[1]<=base+.3&&x>=b[0]&&x<=b[3]&&z>=b[2]&&z<=b[5]&&y>=b[1]&&y<=b[4])return true;return false;};
  const inBody=(x,y,z)=>{const a=BH.get(Math.floor(x/10)+','+Math.floor(z/10));if(!a)return false;for(const b of a)if(x>=b[0]&&x<=b[3]&&z>=b[2]&&z<=b[5]&&y>=b[1]&&y<=b[4])return true;return false;};
  for(const s of src){const {pos,col,idx,mat,i0,i1:t,kind}=s;
   const [x0,y0,z0,x1,y1,z1]=s.box;
@@ -149,9 +246,17 @@ function buildTile(src,grid,H){
    for(let v=s.v0;v<s.v1;v++){const y=pos[v*3+1];if(y<cut)continue;const x=pos[v*3],z=pos[v*3+2];if(x<cx0)cx0=x;if(x>cx1)cx1=x;if(z<cz0)cz0=z;if(z>cz1)cz1=z;if(y<cy0)cy0=y;const c=albedo(v);a[0]+=c[0];a[1]+=c[1];a[2]+=c[2];n++;}
    if(n&&size>=1.5)lumps.push({x:(cx0+cx1)/2,y:(cy0+y1)/2,z:(cz0+cz1)/2,rx:Math.max(.8,(cx1-cx0)/2*.9),ry:Math.max(.8,(y1-cy0)/2*.95),rz:Math.max(.8,(cz1-cz0)/2*.9),c:a.map(v=>v/n),bottom:y0});
    continue;}
+  /* POP-1: a deck / pier surface over the sea (no ground under it): its up faces, exact (the far land does not carry it) */
+  if(s.deck){if((t-i0)/3<=600)for(let i=i0;i<t;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];const f=face([pos[a*3],pos[a*3+1],pos[a*3+2]],[pos[b*3],pos[b*3+1],pos[b*3+2]],[pos[c*3],pos[c*3+1],pos[c*3+2]],albedo(a),null);if(f&&f.n[1]>.5){f.col=[0,1,2].map(k=>(albedo(a)[k]+albedo(b)[k]+albedo(c)[k])/3);faces.push(f);}}continue;}
+  /* POP-1 (F2): a landmark's piece: its own triangles when simple, else its hull; never dropped by the size / flat / sliver rules */
+  if(s.lm){if((t-i0)/3<=EXACT){if(size<.3)continue;}else{nHull+=hullFaces(s,albedo,faces);continue;}}
+  else{
   if(!kind&&size<SMALL)continue;
   if(Math.max(x1-x0,z1-z0)>120)continue;// long thin runs (rails, wires, sea-wall rails): not a skyline shape
   if(y1-y0<FLAT)continue;// ground overlays / decks: the far land carries the ground
+  /* POP-1 (F2): a small complex piece (a round tower tier, a mast, a giant ball, a chimney) keeps its silhouette as a hull, unless it is the
+     facade detail of a building body (its top within the body's pad: the body carries it) */
+  if((t-i0)/3>EXACT&&Math.max(x1-x0,z1-z0)<=HULL_MAX&&y1-y0>=HULL_MIN_H){if(!inSolid((x0+x1)/2,y1,(z0+z1)/2,y0))nHull+=hullFaces(s,albedo,faces);continue;}}
   const nt=(t-i0)/3;
   if(nt<=EXACT){nExact++;// a simple piece (a wall box, a gable roof, a canopy): its own triangles, flat
    for(let i=i0;i<t;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];const A=[pos[a*3],pos[a*3+1],pos[a*3+2]],Bv=[pos[b*3],pos[b*3+1],pos[b*3+2]],C=[pos[c*3],pos[c*3+1],pos[c*3+2]];
@@ -176,7 +281,7 @@ function buildTile(src,grid,H){
  for(const l of lumps){const v=OCT.map(o=>[l.x+o[0]*l.rx,l.y+o[1]*l.ry,l.z+o[2]*l.rz]);
   for(const f of F){const a=v[f[0]],b=v[f[1]],c=v[f[2]];const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const nl=Math.hypot(...n)||1;n=n.map(q=>q/nl);
    const sh=f[0]===5?.82:1;push(a,n,l.c.map(q=>q*sh),0);push(b,n,l.c.map(q=>q*sh),0);push(c,n,l.c.map(q=>q*sh),0);}}
- if(process.env.FAR_DEBUG)console.error('tile modes exact',nExact,'cluster',nClus,'box',nBox,'rows',nRows,'dropped',nDrop,'thin',nThin);return {pos:new Float32Array(P_),nrm:new Float32Array(N),col:Cc,gl:G,tris:P_.length/9,lumps:lumps.length,grid,nExact,nClus,nBox};}
+ if(process.env.FAR_DEBUG)console.error('tile modes exact',nExact,'cluster',nClus,'box',nBox,'rows',nRows,'dropped',nDrop,'thin',nThin);return {pos:new Float32Array(P_),nrm:new Float32Array(N),col:Cc,gl:G,tris:P_.length/9,lumps:lumps.length,grid,nExact,nClus,nBox,nHull};}
 
 /** FAR-2: the window panes (role windowPaint: their own chunks) as {x,y,z centre, nx,nz, y0,y1, hw width, a area, c colour}: the far
  *  layer's lit window rows (faceRows). Vertical triangles only. */
@@ -194,7 +299,7 @@ function farChunks(root,bakeId,L,o={}){
  const dir=path.join(root,bakeId,'packs'),man=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8')),meta=JSON.parse(fs.readFileSync(path.join(dir,'chunks-meta.json'),'utf8')),
   mats=JSON.parse(fs.readFileSync(path.join(dir,'materials.json'),'utf8'));
  const metaBy=new Map(meta.chunks.map(c=>[c.key,c])),recBy=new Map(mats.recipes.map(r=>[r.mat,r]));
- const s2=/^comics2-/.test(bakeId),want=o.tiles?new Set(o.tiles):null,byTile=new Map(),wins=[];let srcTris=0;
+ let G=null;if(o.geo!==false)try{G=loadGeo(/^comics2-/.test(bakeId)?'s2':'comic');}catch(e){console.warn('[bake-island-far] POP-1 land / trestle / landmark rules OFF (could not load the world modules): '+(e&&e.message||e));}const st={wet:0,trestle:0,deck:0,landmark:0},trSrc=[];const s2=/^comics2-/.test(bakeId),want=o.tiles?new Set(o.tiles):null,byTile=new Map(),wins=[];let srcTris=0;
  for(const p of man.packs){const f=p.file.startsWith('/island/')?path.join(root,p.file.slice('/island/'.length)):path.join(dir,p.file);
   const gz=fs.readFileSync(f),raw=zlib.gunzipSync(gz),ab=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
   for(const c of L.decodePack(ab,p.id)){const m=metaBy.get(c.key);if(!m||!c.index)continue;if(m.flags&&m.flags.vis===false)continue;
@@ -209,12 +314,20 @@ function farChunks(root,bakeId,L,o={}){
     for(let i=v0*3;i<v1*3;i+=3){const x=pos[i],y=pos[i+1],z=pos[i+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
     /* FAR-1: a piece belongs to the tile of its own centre (a chunk's cell is where it was batched: the island-wide chunks sit in 0:0) */
     const tile=tileOf((x0+x1)/2,(z0+z1)/2);if(want&&!want.has(tile))continue;
-    if(s2&&Math.abs((x0+x1)/2-S2_BOWL.x)<S2_BOWL.hx&&Math.abs((z0+z1)/2-S2_BOWL.z)<S2_BOWL.hz)continue;let q=byTile.get(tile);if(!q){q=[];byTile.set(tile,q);}
-    const rec={pos,col,idx,mat,v0,v1,i0,i1:t,kind,box:[x0,y0,z0,x1,y1,z1]};q.push(rec);if(o.collect&&!TREES.has(kind)&&y1-y0>=FLAT&&(kind||Math.max(x1-x0,y1-y0,z1-z0)>=SMALL))o.collect.push(rec);}}}
- const out=[];let tris=0;const H=winHash(wins);
- for(const [tile,src] of [...byTile].sort((a,b)=>a[0]<b[0]?-1:1)){let g=o.grid||FAR_GRID,r=buildTile(src,g,H);while(r.tris>TILE_CAP&&g<12){g+=1;r=buildTile(src,g,H);}
+    if(s2&&Math.abs((x0+x1)/2-S2_BOWL.x)<S2_BOWL.hx&&Math.abs((z0+z1)/2-S2_BOWL.z)<S2_BOWL.hz)continue;/* POP-1 (F1 / F2): over open sea = dropped (the trestle's pieces leave a proxy); a deck surface is kept although flat; a landmark keeps its hull */
+    let lm=null,deck=false;if(G){const bx=[x0,y0,z0,x1,y1,z1],cx=(x0+x1)/2,cz=(z0+z1)/2;lm=G.landmark(cx,cz);
+     /* the trestle: a piece mostly over the sea (<= 10 of its 25 footprint samples on land: its ends may rest on the bridge heads) beside the
+        trestle's rows; else a piece with no land under it at all */
+     const ln=lm?25:G.landN(bx);
+     if(lm)st.landmark++;else if(ln<=10){let tr=Infinity;for(let i=0;i<=4&&tr>4;i++)for(let j=0;j<=4;j++)tr=Math.min(tr,G.trestleD(x0+(x1-x0)*i/4,z0+(z1-z0)*j/4));
+      if(tr<=4){st.trestle++;if(!TREES.has(kind))trSrc.push({box:bx,mat,col,v0,v1});continue;}if(!ln){st.wet++;continue;}}
+     if(!lm&&y1-y0<FLAT&&y0>-.6&&G.deck(bx)){deck=true;st.deck++;}}
+    let q=byTile.get(tile);if(!q){q=[];byTile.set(tile,q);}
+    const rec={pos,col,idx,mat,v0,v1,i0,i1:t,kind,box:[x0,y0,z0,x1,y1,z1],mk:m.mat,ck:c.key,lm,deck};q.push(rec);if(o.all)o.all.push(rec);if(o.collect&&!TREES.has(kind)&&y1-y0>=FLAT&&(kind||Math.max(x1-x0,y1-y0,z1-z0)>=SMALL))o.collect.push(rec);}}}
+ const out=[];let tris=0;const H=winHash(wins);const extra=G?trestleFaces(G,trSrc):new Map();for(const k of extra.keys())if(!byTile.has(k)&&(!want||want.has(k)))byTile.set(k,[]);
+ for(const [tile,src] of [...byTile].sort((a,b)=>a[0]<b[0]?-1:1)){let g=o.grid||FAR_GRID,r=buildTile(src,g,H,extra.get(tile));while(r.tris>TILE_CAP&&g<12){g+=1;r=buildTile(src,g,H,extra.get(tile));}
   if(!r.tris)continue;tris+=r.tris;out.push({tile,r});}
- return {out,tris,srcTris,bakeId,panes:wins.length};}
+ return {out,tris,srcTris,bakeId,panes:wins.length,pop1:{...st,trestleFaces:[...extra.values()].reduce((n,f)=>n+f.length,0)}};}
 
 /** The far file (gzip of): 'FIF1' | u32 header bytes | header JSON (space-padded to 4) | per SUPER tile (SUPER x SUPER area tiles, 300 m),
  *  4-aligned: position i16x3 normalized (over the super tile's box: centre `c` + half size `h`), normal i8x3 normalized, colour u8x3
@@ -240,10 +353,10 @@ function encodeFar(out){const parts=[],head=[];let off=0;const put=u8=>{const o=
 
 function bakeFar(root,bakeId,L,o={}){const t=Date.now(),r=farChunks(root,bakeId,L,o),e=encodeFar(r.out),gz=zlib.gzipSync(e.buf,{level:9}),mem=e.head.flatMap(h=>h.m);
  const sha=crypto.createHash('sha256').update(e.buf).digest('hex').slice(0,16),file='/island/far/'+sha+'.bin';
- return {bakeId,file,gz,raw:e.buf.length,bytes:gz.length,hash:P.fnv1a(gz),tiles:mem.length,supers:e.head.length,tris:r.tris,srcTris:Math.round(r.srcTris),ms:Date.now()-t,gpu:e.gpu,
+ return {bakeId,file,gz,raw:e.buf.length,bytes:gz.length,hash:P.fnv1a(gz),tiles:mem.length,supers:e.head.length,tris:r.tris,srcTris:Math.round(r.srcTris),ms:Date.now()-t,gpu:e.gpu,pop1:r.pop1,hulls:r.out.reduce((n,q)=>n+(q.r.nHull||0),0),
   list:mem.map(h=>({k:h.k,t:h.t,g:h.g,b:h.b}))};}
 
-module.exports={FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP,TOTAL_CAP,buildTile,farChunks,encodeFar,bakeFar,tileOf};
+module.exports={FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP,TOTAL_CAP,HULL_MAX,HULL_MIN_H,EXACT,DROP,TREES,buildTile,farChunks,encodeFar,bakeFar,tileOf,loadGeo,loadDecoder};
 
 if(require.main===module){
  const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};

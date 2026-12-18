@@ -7782,6 +7782,19 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   ~49k triangles / 358 KB gzip / 1.70 MB GPU, s2 ~44k / 342 KB / 1.51 MB. Content gate (owner 215 / 216, the ride not drawn in a low
   view): the local player's own ride (`__fi2.vehicle.root`) is never content, and a moving unit whose sphere centre is > 12 m from its
   origin (stale matrices of hidden parts) is never content (tests/camviews-core.cjs 24f).
+- POP-1 (Dec 18 2026, AUDIT-R2 "pop-in while flying" + the far layer's faults; branch `pop-1`, NOT built yet):
+  generator: pieces with no land under their footprint are dropped (landmass.ts onLand + Summit Isle's whole terrain, read in Node
+  with the world's own s2 land for the s2 bake); the train's trestle pieces (mostly over the sea beside its sea rows: they were the
+  dark floating bits seen from the east) are replaced by a clean proxy (deck box + pier columns from trainLayout.ts); flat deck
+  surfaces over the sea (the East Jetty spiral) are kept; small tall complex pieces (<= 6 m wide, >= 3 m tall: tower tiers, masts,
+  balls) and listed landmarks (lighthouse, zipline tower) keep a hull (8-sided stack or oriented box) instead of being clustered
+  flat. Sizes: default 56.4k triangles / 400 KB gzip / 1.94 MB GPU, s2 50.2k / 381 KB / 1.72 MB (tests/far-packs.cjs 5-7).
+  Night: the lit-window boost is divided by the light each far vertex receives (the scene's ambient / hemisphere / directional
+  lights at the switch to night: attribute values only, +0 programs); the window material is re-looked for every 2 s while none
+  glows. Gate (content.ts): scene groups / moving units are drawn to max(D, 38 x radius) (~3 deg) with a 1.25 hysteresis band and
+  fade in / out over 0.4 s by their own scale during the gated render (+0 programs); the catenary is drawn to 430 m (its comic
+  shader already thins it to nothing 300-420 m). Modelled draws in view (Node world, phone D): +0..+9 (mostly catenary tiles,
+  the ferry, the stadium roofs); real phone cost NOT measured yet.
 
 ## ROOF-1: pitched roofs walked as planes (Dec 17 2026, dark: with `lag_camviews`; `&lag_roofslope=0` off)
 

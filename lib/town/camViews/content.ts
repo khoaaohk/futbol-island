@@ -93,15 +93,33 @@ export function budgetStep<T>(set:Set<T>,cands:readonly Cand<T>[],room:number,b:
  else if(room>b.hyst){const add=cands.filter(c=>c.enter&&!set.has(c.it)).sort((a,b2)=>(b2.soon?1:0)-(a.soon?1:0)||(a.vis?1:0)-(b2.vis?1:0)||b2.score-a.score);let n=Math.min(Math.floor(room-b.hyst),b.step),v=b.inView??Infinity;
   for(const c of add){if(n<=0)break;if(c.vis){if(v<=0)continue;v--;}set.add(c.it);n--;}}
  return set;}
-export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content */|2/* ground overlay */|3/* far land (CAM-P0h) */|4/* the stadium's baked dress (CAM-P0h) */;
+export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content */|2/* ground overlay */|3/* far land (CAM-P0h) */|4/* the stadium's baked dress (CAM-P0h) */|5/* POP-1: own fade (the catenary) */;
+/** POP-1 (owner Dec 18: "some of the buildings are still loading again when they should be loaded already, they are popping in", "boats is
+ *  another example"; AUDIT-R2: 178 things switch on inside the view in 20 s of flight, the rail's wires the biggest at 24-33 deg each):
+ *  - SIZE: a scene group / moving unit (not a baked batch: those have the far layer under them) is hidden past a distance that grows with
+ *    its size: max(D, k x its bounding radius) (k 38 = ~3 deg of the screen: a boat, the 9v9 / futsal venue, a roof ramp stays drawn
+ *    while it would read as bigger than that), at most the haze's end; with HYSTERESIS: shown at d, hidden only past hyst x d (nothing
+ *    flickers at the edge, nothing that was drawn disappears while it is still well inside that band);
+ *  - FADE: every such unit (townsfolk, street cars, coins, boats, props) comes in / goes out over `fade` s by its own scale (an
+ *    Object3D's scale for the length of the gated render, restored after it: +0 programs, +0 materials; units whose matrices their owner
+ *    freezes (matrixAutoUpdate off) switch at once): never a hard pop. Their counts / caps are their owners' (unchanged).
+ *  - WIRE_OUT: the rail's overhead wires (train-catenary, ~150 m tiles) are no longer content: their comic shader already thins them to
+ *    nothing between 300 and 420 m (trainWorld.ts buildCatenary: smoothstep(420, 300, distance)): drawn to WIRE_OUT m, where they are
+ *    already gone (no pop at the content distance: the most visible pop in the audit). */
+export const SIZE={k:38,hyst:1.25,fade:.4} as const,WIRE_OUT=430;
+/** Pure (tests/camviews-core.cjs 25a): is a scene group / moving unit of bounding radius `r` drawn at `edge` m? `was` = drawn last rebuild. */
+export function sizeShow(was:boolean,edge:number,D:number,r:number,cap=Infinity){const d=Math.max(D,Math.min(cap,SIZE.k*r));return was?edge<=d*SIZE.hyst:edge<=d;}
+/** Pure (25b): one fade step: alpha toward `on` over SIZE.fade s; the scale factor drawn (smoothstep). */
+export function fadeStep(a:number,on:boolean,dt:number){return Math.max(0,Math.min(1,a+(on?1:-1)*dt/SIZE.fade));}
+export const fadeScale=(a:number)=>a*a*(3-2*a);
 /** Hidden for this render? `edge` = distance (m) from the camera to the nearest point of the thing's bounding sphere. `stadium` = its
  *  centre is over the bowl's footprint (+ pad): it follows the bowl (never hidden here). */
-export function hides(kind:Kind,edge:number,D:number,ground:number,stadium:boolean,bowl=true,land=Infinity){if(kind===4)return !bowl||edge>CONTENT.stadium*D;if(stadium)return !bowl;if(kind===0)return false;
+export function hides(kind:Kind,edge:number,D:number,ground:number,stadium:boolean,bowl=true,land=Infinity){if(kind===4)return !bowl||edge>CONTENT.stadium*D;if(stadium)return !bowl;if(kind===0)return false;if(kind===5)return edge>WIRE_OUT;
  return kind===1?edge>D:kind===2?edge>ground:edge>Math.max(land,ground);}
 
 type V3={x:number;y:number;z:number};
 type Geo={boundingSphere:{center:V3;radius:number}|null;computeBoundingSphere?():void};
-export type Node={name:string;visible:boolean;isMesh?:boolean;isInstancedMesh?:boolean;isLight?:boolean;isCamera?:boolean;isSprite?:boolean;geometry?:Geo;material?:unknown;
+export type Node={scale?:{x:number;y:number;z:number};matrixAutoUpdate?:boolean;name:string;visible:boolean;isMesh?:boolean;isInstancedMesh?:boolean;isLight?:boolean;isCamera?:boolean;isSprite?:boolean;geometry?:Geo;material?:unknown;
  children:Node[];parent:Node|null;matrixWorld:{elements:ArrayLike<number>};userData:Record<string,unknown>};
 /** Never content: the land / sea / sky / player / FX roots and the stadium bowl's own meshes (big anyway). */
 const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-foundation|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-(?!boost-ramps)|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed|match-|island-far)/;
@@ -118,10 +136,10 @@ const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground
 /** CAM-P0h (the draw lists at the west park, the street, the field, Coral Cay; camp0h/logs): drawn to the horizon before, not content:
  *  the shore water's ~30 strips and the base grass tiles (far land: kind 3); the catenary spans (~13 long thin meshes: content by name,
  *  any size); the buildings' ground contact strips (island-grounding: ground overlay); the boost ramps (24 draws: 'ride-' kept them). */
-const FAR_LAND=/^(island-shore-water|interior-island-grass-tiles)$/,BY_NAME:Record<string,Kind>={'train-catenary':1,'island-grounding':2,/* the small islands' instanced stones / tufts / flowers / strips (4 draws each, to the horizon) */'decals-coral-cay':2,'decals-summit-isle':2};
+const FAR_LAND=/^(island-shore-water|interior-island-grass-tiles)$/,BY_NAME:Record<string,Kind>={/* POP-1: own fade (WIRE_OUT) */'train-catenary':5,'island-grounding':2,/* the small islands' instanced stones / tufts / flowers / strips (4 draws each, to the horizon) */'decals-coral-cay':2,'decals-summit-isle':2};
 /** FAR-1: the far layer (far.ts) as the gate sees it */
-export type FarHook={ready():boolean;scan(cx:number,cz:number,D:number):void;covers(x:number,z:number):boolean;before():void;after():void;off():void};
-type Item={o:Node;kind:Kind;r:number;ox:number;oy:number;oz:number;fixed:boolean;stadium:boolean|null};
+export type FarHook={ready():boolean;scan(cx:number,cz:number,D:number,dt?:number):void;covers(x:number,z:number):boolean;before():void;after():void;off():void};
+type Item={o:Node;kind:Kind;r:number;ox:number;oy:number;oz:number;fixed:boolean;stadium:boolean|null;/** POP-1: drawn by the size rule last rebuild; fade alpha (0 hidden .. 1 whole); can it fade (its matrix follows its scale) */on:boolean;a:number;fades:boolean};
 /** Sphere of an object in world space: a mesh's own (static batches: fixed), a group's from its meshes (offset from its origin). */
 function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
  const pts:{x:number;y:number;z:number;r:number}[]=[];
@@ -141,16 +159,16 @@ export const MOVER_OFF=12;
 export const TRAIN_ROOT='island-line-trains';
 export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean;/** FAR-2: objects the local player owns (the rig's ride, ...): never content, nor anything under them */own?:()=>readonly unknown[]}){
  let sky:{value:number}|null=null,items:Item[]=[],kids=-1,walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];let farL:FarHook|null=null;
- const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0,seen:0,/** FAR-1: pops ON screen where the far layer was not drawn (from empty) */popEmpty:0}};
+ const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0,seen:0,/** FAR-1: pops ON screen where the far layer was not drawn (from empty) */popEmpty:0,/** POP-1: units that faded in on screen (not pops) / fading now */fadeIn:0,fading:0}};
  function makeRing(sc:Node){ocean=sc.children.find(c=>c.name==='surrounding-ocean'&&!!c.isMesh)??null;if(!ocean||ring)return;
   type G={constructor:new()=>G;attributes:Record<string,{constructor:new(a:Float32Array,n:number)=>unknown;itemSize:number}>;parameters?:{width?:number;height?:number};boundingBox?:{min:V3;max:V3}|null;computeBoundingBox?():void;setAttribute(n:string,a:unknown):unknown;setIndex(i:number[]):unknown;computeBoundingSphere():void};
   const g0=ocean.geometry as unknown as G;if(!g0.parameters?.width&&!g0.boundingBox)g0.computeBoundingBox?.();/* the pre-built path's sea is a plain BufferGeometry (no PlaneGeometry parameters): its box */
   const bb=g0.boundingBox,w=g0.parameters?.width??(bb?bb.max.x-bb.min.x:0),h=g0.parameters?.height??(bb?bb.max.y-bb.min.y:0);if(!(w>0)||!(h>0))return;const A=g0.attributes.position.constructor,r=oceanRing(w/2,h/2,OCEAN_RING,OCEAN_RING,1400);
   const g=new g0.constructor();g.setAttribute('position',new A(new Float32Array(r.pos),3));g.setAttribute('normal',new A(new Float32Array(r.nr),3));g.setAttribute('uv',new A(new Float32Array(r.uv),2));for(const [k,a] of Object.entries(g0.attributes))if(!(k in g.attributes))g.setAttribute(k,new A(new Float32Array(8*a.itemSize),a.itemSize));/* any extra attribute the sea's program reads: zeros */g.setIndex(r.idx);g.computeBoundingSphere();
   const m=(ocean as unknown as {clone(rec:boolean):Node}).clone(false);(m as unknown as {geometry:unknown}).geometry=g;m.name='surrounding-ocean-far';m.visible=false;(sc as unknown as {add(o:Node):void}).add(m);ring=m;}
- function walk(sc:Node){items=[];if(!ring)makeRing(sc);
+ function walk(sc:Node){const prev=new Map<Node,Item>();for(const it of items)prev.set(it.o,it);items=[];if(!ring)makeRing(sc);
   /* fixed: a static batch (its stadium test once); a baked content / ground chunk over the bowl's footprint is the stadium's dress (kind 4) */
-  const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;if(!fixed&&Math.hypot(s.x-e[12],s.z-e[14])>MOVER_OFF)return;const st=fixed&&kind!==3&&o.inStadium(s.x,s.z);items.push({o:n,kind:st?4:kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?false:null});};
+  const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;if(!fixed&&Math.hypot(s.x-e[12],s.z-e[14])>MOVER_OFF)return;const st=fixed&&kind!==3&&o.inStadium(s.x,s.z);const was=prev.get(n);items.push({o:n,kind:st?4:kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?false:null,on:was?was.on:false,a:was?was.a:-1,fades:!fixed&&!!n.scale&&n.matrixAutoUpdate!==false});};
   const own=new Set(o.own?.()??[]);
   /* LIVE-1 (owner Dec 18, "the train is missing": in Behind you the carriages were not drawn, only their boards + passengers): the train
      cars are InstancedMeshes (frustumCulled off) under the wide root 'island-line-trains' (trainRunning.ts); their cars live in the
@@ -166,11 +184,11 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
    for(const u of c.children){if(u.isLight||KEEP.test(u.name)||isLandmark(u))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}if(dyn(u))continue;const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
   S.stats.items=items.length;}
  const seen=new Set<Node>();
- const extra=new Set<Item>(),cands:Cand<Item>[]=[];let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
+ const extra=new Set<Item>(),cands:Cand<Item>[]=[],fading=new Set<Item>(),scaled:{o:Node;x:number;y:number;z:number}[]=[];let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
  /* CAM-P0l: the pop count (&camtrace / tests): batches whose drawn state changed ON screen within 400 m between two rebuilds */
  const onScreen=(x:number,y:number,z:number,r:number,cx:number,cy:number,cz:number)=>{const dd=Math.hypot(x-cx,y-cy,z-cz);if(dd-r>400)return false;
   return Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,r/Math.max(dd,r)))<S.half;};
- function scan(cx:number,cy:number,cz:number,dt:number){far.length=0;cands.length=0;const bw=o.bowl?.()!==false,fl=!!farL&&farL.ready(),bud=S.budget<Infinity&&!fl;/* FAR-1: with the far layer drawn the budget buys no far batches */if(fl)farL!.scan(cx,cz,S.D);
+ function scan(cx:number,cy:number,cz:number,dt:number){far.length=0;cands.length=0;const bw=o.bowl?.()!==false,fl=!!farL&&farL.ready(),bud=S.budget<Infinity&&!fl;/* FAR-1: with the far layer drawn the budget buys no far batches */if(fl)farL!.scan(cx,cz,S.D,dt);
   /* CAM-P0l: the camera's travel over the last rebuild (m/s), for the look-ahead */const vx=Number.isNaN(lx)||dt<=0?0:(cx-lx)/dt,vy=Number.isNaN(lx)||dt<=0?0:(cy-ly)/dt,vz=Number.isNaN(lx)||dt<=0?0:(cz-lz)/dt;lx=cx;ly=cy;lz=cz;
   const ax=cx+vx*BUDGET.ahead,ay=cy+vy*BUDGET.ahead,az=cz+vz*BUDGET.ahead,mv=Math.hypot(vx,vz)>4;
   for(const it of items){const e=it.o.matrixWorld.elements,x=e[12]+it.ox,y=e[13]+it.oy,z=e[14]+it.oz;const st=it.stadium??o.inStadium(x,z),dd=Math.hypot(x-cx,y-cy,z-cz);
@@ -179,6 +197,8 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
    if(it.kind===1&&it.fixed&&!st&&seen.has(it.o)){const ed=dd-it.r;let keep=ed<=BUDGET.seenK*S.D;
     if(!keep&&ed<=BUDGET.seenOut*S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;}
     if(keep&&ed>S.D)continue;if(!keep){seen.delete(it.o);}}
+   /* POP-1: a scene group / moving unit: the size rule with hysteresis, then its fade (a unit fading out stays drawn until its alpha is 0) */
+   if(it.kind===1&&!it.fixed&&!st){if(it.a<0){/* new: as it stands (the first rebuild of a view), else fading in */it.on=sizeShow(false,dd-it.r,S.D,it.r,S.fogFar);it.a=it.on&&!(primed&&it.fades)?1:0;}else it.on=sizeShow(it.on,dd-it.r,S.D,it.r,S.fogFar);if(!it.fades)it.a=it.on?1:0;if(it.on||it.a>0){if(it.a<1||!it.on)fading.add(it);continue;}far.push(it.o);continue;}
    if(hides(it.kind,dd-it.r,S.D,S.ground,st,bw,S.land)){far.push(it.o);
     if(bud&&it.kind===1&&it.fixed&&!st&&dd-it.r<S.fogFar){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
      const soon=mv&&Math.hypot(x-ax,y-ay,z-az)-it.r<=S.D;
@@ -186,21 +206,26 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
   if(bud){budgetStep(extra,cands,S.budget-S.draws);if(extra.size){const keep=new Set<Node>();for(const it of extra)keep.add(it.o);let j=0;for(const n of far)if(!keep.has(n))far[j++]=n;far.length=j;}}else extra.clear();
   S.extra=extra.size;S.stats.far=far.length;S.stats.seen=seen.size;
   {const fs0=new Set<Node>(far);for(const it of items)if(it.kind===1&&it.fixed&&!fs0.has(it.o))seen.add(it.o);}
-  const fs=new Set<Node>(far),now=new Set<Node>();for(const it of items){if(it.kind!==1||fs.has(it.o))continue;now.add(it.o);if(primed&&!shown.has(it.o)){const e=it.o.matrixWorld.elements;if(onScreen(e[12]+it.ox,e[13]+it.oy,e[14]+it.oz,it.r,cx,cy,cz)){S.stats.popIn++;if(!(fl&&farL!.covers(e[12]+it.ox,e[14]+it.oz)))S.stats.popEmpty++;}}}
+  const fs=new Set<Node>(far),now=new Set<Node>();for(const it of items){if(it.kind!==1||fs.has(it.o))continue;now.add(it.o);if(primed&&!shown.has(it.o)){const e=it.o.matrixWorld.elements;if(onScreen(e[12]+it.ox,e[13]+it.oy,e[14]+it.oz,it.r,cx,cy,cz)){if(!it.fixed&&it.fades&&it.a<1){S.stats.fadeIn++;continue;}S.stats.popIn++;if(!(fl&&farL!.covers(e[12]+it.ox,e[14]+it.oz)))S.stats.popEmpty++;}}}
   if(primed)for(const it of items){if(it.kind!==1||!shown.has(it.o)||now.has(it.o))continue;const e=it.o.matrixWorld.elements;if(onScreen(e[12]+it.ox,e[13]+it.oy,e[14]+it.oz,it.r,cx,cy,cz))S.stats.popOut++;}
   shown=now;primed=true;}
  return {S,
   /** Per frame (camViews post): `on` = a low view is drawn; `D` its content distance; `far0` the camera's far plane. */
-  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){primed=false;lx=NaN;seen.clear();farL?.off();}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
+  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){primed=false;lx=NaN;seen.clear();farL?.off();for(const it of fading)it.a=it.on?1:0;fading.clear();}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
    walkT-=dt;/* CAM-P0h: new top-level objects (a streamed area's chunks after a take-off / a teleport: 70+ batches drawn to the horizon until the next walk) start a walk at once (at most one each 0.5 s) */
    if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;lx=NaN;{const live=new Set(items.map(i=>i.o));for(const n of [...seen])if(!live.has(n))seen.delete(n);}}
-   scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}},
+   scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}
+   /* POP-1: the fading units' alphas (only those: a handful at a time) */for(const it of fading){it.a=fadeStep(it.a,it.on,dt);if(it.a>=1&&it.on||it.a<=0&&!it.on)fading.delete(it);}S.stats.fading=fading.size;},
   /** Around one render of `target` with `camera`: hide the far list + set the haze; `after` restores both. */
   before(target:unknown,camera:unknown){S.calls++;if(S.depth||!S.on||camera!==S.cam||target!==scene)return null;S.depth=1;
    const fog=(target as {fog?:{near:number;far:number}|null}).fog,keep=fog?{near:fog.near,far:fog.far}:null;if(fog){fog.near=S.fogNear;fog.far=S.fogFar;}
-   for(const n of far)if(n.visible){n.visible=false;if(n.userData)n.userData.viewGated=true;hidden.push(n);}S.stats.hid=hidden.length;
+   for(const n of far)if(n.visible){n.visible=false;if(n.userData)n.userData.viewGated=true;hidden.push(n);}
+   /* POP-1: a fading unit: hidden at alpha ~0, else drawn at its smoothstep scale (restored after the render) */
+   for(const it of fading){const n=it.o;if(!n.visible)continue;if(it.a<=.02){n.visible=false;if(n.userData)n.userData.viewGated=true;hidden.push(n);continue;}
+    if(it.a<1&&n.scale){const k=fadeScale(it.a);scaled.push({o:n,x:n.scale.x,y:n.scale.y,z:n.scale.z});n.scale.x*=k;n.scale.y*=k;n.scale.z*=k;}}
+   S.stats.hid=hidden.length;
    const sea=!!ring&&!!ocean&&ocean.visible&&!!ocean.parent;if(sea)ring!.visible=true;if(sky)sky.value=1;farL?.before();/* CAM-P0h: the sky's soft horizon (comicSky.ts uSoft) */
-   return ()=>{S.depth=0;farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
+   return ()=>{S.depth=0;for(const q of scaled){q.o.scale!.x=q.x;q.o.scale!.y=q.y;q.o.scale!.z=q.z;}scaled.length=0;farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
   /** FAR-1: plug the far layer in (null = out) */setFar(f:FarHook|null){farL=f;},
   /** test seam */_items:()=>items,_far:()=>far};
 }
