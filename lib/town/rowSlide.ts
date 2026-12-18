@@ -92,5 +92,9 @@ export function camViewsWanted(q:string,tab:{get():string|null;set(v:string|null
 const tabStore={get:()=>{try{return sessionStorage.getItem(CV_TAB_KEY);}catch{return null;}},set:(v:string|null)=>{try{if(v===null)sessionStorage.removeItem(CV_TAB_KEY);else sessionStorage.setItem(CV_TAB_KEY,v);}catch{/* private mode: URL only */}}};
 /** CAM-P0c / CAM-P0l: Town passes its camera-views hook object (CX); the views' code is its own chunk, fetched ONLY when this tab wants it
  *  (a visitor without the switch never downloads it). */
+/** SMART-S12 (Dec 17 2026): the dark lag_boxcull / lag_freeze slices (camViews/smart.ts) ride in the camera views' chunk; only a URL
+ *  with ?lag_boxcull=1 or ?lag_freeze=1 (never ?lag=0) fetches it for them. Pure for tests/smart-s12.cjs. */
+export function smartWanted(q:string){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_boxcull')==='1'||p.get('lag_freeze')==='1');}catch{return false;}}
 export function installRowSlide(cx?:Parameters<typeof CamViewsBoot>[0]){setRowSlide({slide:rowSlide,graze:rowGraze});
- if(cx&&typeof location!=='undefined'&&camViewsWanted(location.search,tabStore))void import('./camViews/index').then(m=>m.boot(cx),()=>{/* no chunk: today's camera */});}
+ if(cx&&typeof location!=='undefined'){const cv=camViewsWanted(location.search,tabStore),sm=smartWanted(location.search);
+  if(cv||sm)void import('./camViews/index').then(m=>{if(cv)m.boot(cx);if(sm)m.bootSmart();},()=>{/* no chunk: today's camera */});}}
