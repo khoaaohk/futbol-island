@@ -104,4 +104,14 @@ ok('9 CAM-AUDIT-3B fault 1 (Behind NO-GO: the camera on the head at any wall): w
   console.log('     '+(asp<1?'phone':'desktop')+': '+rows.map(([n,r])=>n+' '+(r.worst*100).toFixed(0)+'% arm>='+r.armMin.toFixed(1)).join(', '));
   for(const [n,r] of rows){assert.equal(r.lost,0,n);assert.ok(r.worst<=.26,n+' '+r.worst);assert.ok(r.armMin>=4.5,n+' arm '+r.armMin);assert.ok(r.step<=.3,n+' step '+r.step);}}});
 
+ok('10 audit 3B: (a) walking out of a gate: the frame the bowl\'s camera stops is NOT Town\'s high follow pose (the last drawn pose is redrawn); (b) Eye hides the bean\'s own hat / hair / helmets; (c) the Coaches Centre\'s Enter anchor (11.8 m) is within the prompt rule',()=>{
+ const a=rig(undefined);const p={x:0,y:0,z:0,face:0};a.frame(1/30,p);a.d.setView('behind',true);for(let i=0;i<40;i++)a.frame(1/30,p);
+ const bowl=cam=>{cam.position.set(p.x,4,p.z-7);cam.lookAt(p.x,1,p.z);};
+ const cam=a.cam,d=a.d,tgt=new T.Vector3();const frame=(write)=>{d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);cam.position.lerp(tgt,1-Math.exp(-4/30));cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
+  d.post(cam,{dt:1/30,px:p.x,py:p.y,pz:p.z,face:0,vx:0,vz:0,bits:0,reduced:false,phone:true,lowFar:160});if(write)bowl(cam);d.end(cam);return cam.position.y;};
+ for(let i=0;i<20;i++)frame(true);const ys=[];for(let i=0;i<4;i++)ys.push(frame(false));console.log('     camera height on the 4 frames after the bowl stops: '+ys.map(y=>y.toFixed(1)).join(', ')+' (Town\'s follow ~23)');assert.ok(Math.abs(ys[0]-4)<.1&&ys.every(y=>y<10),'the stop frame redraws the last drawn pose (was Town\'s follow pose: 6.4 here)');
+ const re=I.HAT_RE;for(const n of ['bean-hat','female-long-hair','ironman-helmet','bean-armor-helmet'])assert.ok(re.test(n),n);for(const n of ['bean-body','backpack-mesh','bean-limbs','player-head'])assert.ok(!re.test(n),n);
+ assert.ok(/for\(const o of hats\)if\(o\.visible\)\{o\.visible=false;hid\.push\(o\);\}/.test(src('lib/town/camViews/index.ts')));
+ const m=/\['coaches',nearCoaches,161,([\d.]+),/.exec(src('components/Town.tsx'));assert.ok(m&&+m[1]<=13,'anchor height');assert.ok(/PROMPT=\{r:16,up:13/.test(src('lib/town/camViews/index.ts')));});
+
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('all camviews-fix5 checks passed');

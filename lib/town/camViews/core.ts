@@ -286,7 +286,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /* CAM-P0j: the pose last DRAWN (end(): whoever wrote it), relative to the walker; `freeze` = the release hold redraws it (audit 2 item 10:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
- const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
+ const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
  const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
@@ -558,11 +558,16 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   },
   /** Town, after the override chain: anyone else moved the camera or its lens -> they own it (claim 'override') until they stop. */
   end(cam:Cam){
-   let moved:boolean;const q=cam.quaternion;livePos=false;
+   let moved:boolean;const q=cam.quaternion;livePos=false;const wasDet=lastDetected,wasDetected=(_c:Cam)=>wasDet&&!detected&&[...claims,...frameClaims].every(k=>k==='stadium');
    if(writing){moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||!freeze&&(cam.fov!==lens.fov||cam.far!==lens.far);livePos=moved;}
    else{unstale(cam);const pm=Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3,ld=cam.fov!==lens.fov0||cam.far!==lens.far0,hard=claims.size>0||frameClaims.size>0;livePos=pm;
     moved=chosen!=='classic'&&(pm||ld);lensOnly=moved&&!pm&&!hard?lensOnly+1:0;}
    if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
+   /* CAM-FIX-5 (audit 3B fault 7: walking out of the Main / NW / NE gates in Behind / Eye, ONE high Original frame): the bowl's camera
+      stopped writing this frame, so Town's own high follow pose was about to be drawn before the release hold's first redraw (next frame).
+      Draw the last drawn pose now (as the release hold does) */
+   if(!writing&&!moved&&chosen!=='classic'&&Ld.ok&&wasDetected(cam)){cam.position.set(env.px+Ld.dx,env.py+Ld.dy,env.pz+Ld.dz);cam.lookAt(env.px+Ld.lx,env.py+Ld.ly,env.pz+Ld.lz);writing=true;freeze=true;W.x=cam.position.x;W.y=cam.position.y;W.z=cam.position.z;W.qx=q.x;W.qy=q.y;W.qz=q.z;W.qw=q.w;}
+   lastDetected=detected;
    /* the pose drawn this frame, relative to the walker (forward = -z of the camera's quaternion) */
    {const fx=-2*(q.x*q.z+q.w*q.y),fy=-2*(q.y*q.z-q.w*q.x),fz=-(1-2*(q.x*q.x+q.y*q.y));Ld.ok=inited;Ld.dx=cam.position.x-env.px;Ld.dy=cam.position.y-env.py;Ld.dz=cam.position.z-env.pz;Ld.lx=Ld.dx+fx*10;Ld.ly=Ld.dy+fy*10;Ld.lz=Ld.dz+fz*10;Ld.fov=cam.fov;Ld.far=cam.far;}
   },

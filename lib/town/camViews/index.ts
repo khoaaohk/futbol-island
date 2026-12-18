@@ -211,7 +211,7 @@ function armCtx(){
  *  stadium's own camera only >= `enter` m inside the outline, given back only >= `leave` m outside it, at most one change per `dwell` s;
  *  over the rim in the air (> rimY) the bowl never claims (flying over is open island) unless the flyer comes down inside it. */
 export const ST_HYST={enter:1.5,leave:3,dwell:.6,rimY:26};
-const AIM_OFF=.35,PROMPT={r:16,up:11,y:-.25,top:.7}/* CAM-P0j (audit 2, 18: the Arcade / Museum / Coaches "Enter" anchors sit 6-10 m up the facade, 12-15 m off) */,PR={on:false,cam:null as unknown,x:0,y:0,z:0};type ProjProto={project:(c:unknown)=>V3;__cv?:boolean};let projOf:ProjProto|null=null;
+const AIM_OFF=.35,PROMPT={r:16,up:13/* CAM-FIX-5 (audit 3B fault 3: no Enter at the Coaches Centre in Behind / Eye): its anchor is 11.8 m up (Town.tsx entries), over the old 11 m: never placed */,y:-.25,top:.7}/* CAM-P0j (audit 2, 18: the Arcade / Museum / Coaches "Enter" anchors sit 6-10 m up the facade, 12-15 m off) */,PR={on:false,cam:null as unknown,x:0,y:0,z:0};type ProjProto={project:(c:unknown)=>V3;__cv?:boolean};let projOf:ProjProto|null=null;
 const PLAY=new Set(['charging','windup','shot','juggle','wall-juggle','sky']);
 
 const MOVE_KEYS=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
@@ -258,6 +258,8 @@ function tagHook(this:Spr,_r:unknown,_s:unknown,camera:unknown){
  if(nx!==vx||ny!==vy){const m=cam.matrixWorld.elements;for(let i=0;i<3;i++)e[12+i]=m[i]*nx+m[4+i]*ny+m[8+i]*vz+m[12+i];}
 }
 let tagProto:{onBeforeRender:unknown}|null=null;
+/** CAM-FIX-5: the walker's head-wear (the bean's 'bean-hat', hair, helmets, headbands): hidden in Eye level (the lens sits inside the bean's top) */
+export const HAT_RE=/(^|-)(hat|hair|helmet|headband|cap)(-|$)/;
 
 /** CAM-FIX-5: the stick's full tilt = Town's knob travel (lib/town/floatingStick.ts stickTravel: ring x (1 - 0.62) / 2); was ring x 0.32 */
 export const STICK_TRAVEL=.19;
@@ -296,7 +298,7 @@ function createRuntime(){
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- let footRing:Obj3|null|undefined,fxOf:unknown=null;const fxList:Obj3[]=[];let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ let hatT=0;const hats:Obj3[]=[];let footRing:Obj3|null|undefined,fxOf:unknown=null;const fxList:Obj3[]=[];let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
  /* CAM-P0g: the content distance + haze of the low views (content.ts): one wrap of the renderer's render, restored after each call */
  let bowlMesh:{visible:boolean;parent:unknown}|null=null,bowlLook=0,innerMesh:{visible:boolean;parent:unknown}|null=null,innerLook=0;
  const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
@@ -426,7 +428,7 @@ function createRuntime(){
    for(const o of fxList){if(!o.visible)continue;if(gone||eye&&flying){o.visible=false;hid.push(o);continue;}if(d.writing&&d.target!=='classic')nearFade(o as unknown as Inst,c.x,c.y,c.z);}
    if(flying&&gone&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);const v=F.vehicle?.root;if(v&&v.visible){v.visible=false;hid.push(v);}}}
   if(eye&&fr.bits&1){/* flying: above (the flyer by the lens's distance) */}
-  else if(eye){if(fr.swimY!==undefined){const sp=F.rideSplash?.mesh;if(sp&&sp.visible){sp.visible=false;hid.push(sp);}}/* CAM-P0i: the swimmer's own splash at the lens */if(headOf!==pl.root){headOf=pl.root;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;}if(head&&head.visible){head.visible=false;hid.push(head);}if(d.eyeBack>.08&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}/* CAM-FIX-5: the lens pulled back behind the head (a wall ahead): the body too */}
+  else if(eye){if(fr.swimY!==undefined){const sp=F.rideSplash?.mesh;if(sp&&sp.visible){sp.visible=false;hid.push(sp);}}/* CAM-P0i: the swimmer's own splash at the lens */if(headOf!==pl.root||hatT<=0){headOf=pl.root;hatT=2;head=(pl.root as unknown as Obj3).getObjectByName('player-head')??null;hats.length=0;(pl.root as unknown as {traverse(f:(o:Obj3&{name:string})=>void):void}).traverse(o=>{if(HAT_RE.test(o.name))hats.push(o);});}hatT-=dt;if(head&&head.visible){head.visible=false;hid.push(head);}for(const o of hats)if(o.visible){o.visible=false;hid.push(o);}/* CAM-FIX-5 (audit 3B fault 2: the bean's own hat as an orange wedge on 12 of 12 roofs + the zipline deck): the bean wears it on the torso, not under player-head */if(d.eyeBack>.08&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}/* CAM-FIX-5: the lens pulled back behind the head (a wall ahead): the body too */}
   else if(d.near<NEAR_HIDE&&pl.root.visible){pl.root.visible=false;hid.push(pl.root);}
   // CAM-P0d: every character type (beans: townsfolk, field players, volleyball, other players) near the lens is hidden; in the low views
   // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line, one watering
