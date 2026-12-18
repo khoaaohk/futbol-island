@@ -448,4 +448,16 @@ ok('24c FAR-1 the gate with a far layer: the budget buys no far batches; the far
  const u=cg.before(sc,cam);assert.ok(u&&calls[calls.length-1]==='b');u();assert.equal(calls[calls.length-1],'a');
  far.r=false;for(let i=0;i<8;i++)cg.frame(sc,cam,true,150,1400,.3);assert.ok(cg.S.extra>0,'budget back when the far layer is not ready');
  cg.frame(null,cam,false,0,0,.3);assert.equal(calls[calls.length-1],'off');});
+ok('24f FAR-2 (owner 215 / 216): the local player own ride is never content; a moving unit whose sphere is far from its origin (stale matrices of hidden parts) is never hidden',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));
+ const M=(name,x,cx)=>({name,visible:true,isMesh:true,geometry:{boundingSphere:{center:{x:cx||0,y:0,z:0},radius:1}},children:[],parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},userData:{},material:{name:'m'}});
+ const grp=(name,x,kids)=>({name,visible:true,children:kids,parent:null,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},userData:{}});
+ const ride=grp('island-vehicle',0,[M('bike',0)]);/* the rig's ride: under the player, far from the camera's content distance never matters */
+ const stale=grp('npc-scooter-1',0,[M('scooter',0,-102)]);/* a sphere ~100 m from its origin */
+ const far=grp('island-townsfolk-x',400,[M('t',400)]);
+ const sc=grp('s',0,[ride,stale,far]);for(const k of sc.children)k.parent=sc;
+ const cg=K.createContentGate({inStadium:()=>false,bowl:()=>true,own:()=>[ride]});cg.S.fx=1;cg.S.fy=0;cg.S.fz=0;
+ const cam={position:{x:300,y:2,z:0}};for(let i=0;i<4;i++)cg.frame(sc,cam,true,50,1400,.3);
+ const items=cg._items().map(i=>i.o);assert.ok(!items.includes(ride),'own ride not content');assert.ok(!items.includes(stale),'stale mover not content');assert.ok(items.includes(far),'a plain far unit is content');
+ const u=cg.before(sc,cam);assert.ok(ride.visible&&stale.visible,'never hidden');assert.equal(far.visible,false);u&&u();});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

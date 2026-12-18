@@ -75,11 +75,18 @@ function pieceAngle(pos,idx,i0,i1){const H=new Float64Array(90);for(let i=i0;i<i
  let pk=0;for(let i=1;i<90;i++)if(H[i]>H[pk])pk=i;let s=0,w=0;for(let k=-2;k<=2;k++){const j=(pk+k+90)%90;const off=pk+k<0?-90:pk+k>89?90:0;s+=(j+.5+off)*H[j];w+=H[j];}
  return w>0?(s/w)*Math.PI/180:0;}
 const INSET=.15,BODY=2.5,BODY_PAD=1.3,BODY_UP=.9;
+/** FAR-2 (owner 218: black hatched strokes along the stadium's roofline): in a complex piece, a sliver triangle (its height over its
+ *  longest edge under THIN m: the faces of rails, lattices, trusses, wires) is not a skyline shape: clustered, the bars became dark
+ *  strokes. Dropped before the clustering. */
+const THIN=.2;
+/** FAR-2 (owner 218): in the lag_stadium2 world the new bowl (stadium2-*, built at run time, always drawn) stands here: no far piece may
+ *  draw over / inside it (both at once = double image). = lib/town/stadium2/layout.ts s2Params() centre + footprint (tests/far-packs.cjs 5). */
+const S2_BOWL={x:-287.5,z:-53.5,hx:82.5+3,hz:102.5+3};
 /** FAR-2: one complex piece -> faces, clustered per piece on a grid in its own frame; a box-like piece (a building body: walls on four
  *  sides, a filled footprint) has its clusters near the box's main wall planes / top / base snapped onto them (straight walls, the roof
  *  line kept), never outside them (balconies / trims fold onto the wall). Colours: per output face, from the source faces that face the
  *  same way (dominant axis bucket), not the mean of everything that collapsed onto it (the dark rooftop bits). */
-function clusterPiece(s,grid,albedo,faces,inBody){const {pos,idx,i0,i1:t}=s;let dropped=0;const th=pieceAngle(pos,idx,i0,t),cs=Math.cos(th),sn=Math.sin(th);
+function clusterPiece(s,grid,albedo,faces,inBody){const {pos,idx,i0,i1:t}=s;let dropped=0,thin=0;const th=pieceAngle(pos,idx,i0,t),cs=Math.cos(th),sn=Math.sin(th);
  const toL=(x,z)=>[x*cs+z*sn,-x*sn+z*cs],toW=(u,v)=>[u*cs-v*sn,u*sn+v*cs];
  let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;const [,y0,,,y1]=s.box;
  for(let v=s.v0;v<s.v1;v++){const [u,w]=toL(pos[v*3],pos[v*3+2]);if(u<u0)u0=u;if(u>u1)u1=u;if(w<v0)v0=w;if(w>v1)v1=w;}
@@ -106,6 +113,7 @@ function clusterPiece(s,grid,albedo,faces,inBody){const {pos,idx,i0,i1:t}=s;let 
   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,ar=Math.hypot(nx,ny,nz)/2;if(!(ar>1e-6))continue;
   /* the facade detail (frames, sills, balconies, trims, parapets) on a building whose body is its own simple piece: the body carries it */
   if(!W&&inBody&&inBody((ax+bx+cx)/3,(ay+by+cy)/3,(az+bz+cz)/3)){dropped++;continue;}
+  {const l1=Math.hypot(ux,uy,uz),l2=Math.hypot(vx,vy,vz),l3=Math.hypot(cx-bx,cy-by,cz-bz),lm=Math.max(l1,l2,l3);if(lm>.6&&2*ar/lm<THIN){thin++;continue;}}
   const A=cid(ax,ay,az),B=cid(bx,by,bz),C=cid(cx,cy,cz);if(A===B||B===C||A===C)continue;
   let k;if(A<B&&A<C)k=A+'/'+B+'/'+C;else if(B<C)k=B+'/'+C+'/'+A;else k=C+'/'+A+'/'+B;
   const ca=albedo(a),cb=albedo(b),cc=albedo(c);let e=tri.get(k);if(!e){e={k,nx:0,ny:0,nz:0,ar:0,q:new Float64Array(24)};tri.set(k,e);}
@@ -121,12 +129,12 @@ function clusterPiece(s,grid,albedo,faces,inBody){const {pos,idx,i0,i1:t}=s;let 
   /* snapped clusters can make the same face twice (both windings): once */const dk=[a,b,c].map(p=>p.map(v=>v.toFixed(2)).join(',')).sort().join('|');if(done.has(dk))continue;done.add(dk);
   const bk=bucket(n[0],n[1],n[2])*4;const tot=[0,0,0,0];for(let j=0;j<24;j+=4){tot[0]+=e.q[j];tot[1]+=e.q[j+1];tot[2]+=e.q[j+2];tot[3]+=e.q[j+3];}
   const use=e.q[bk+3]>=.15*tot[3]?[e.q[bk],e.q[bk+1],e.q[bk+2],e.q[bk+3]]:tot;faces.push({p:[a,b,c],n,col:[use[0]/use[3],use[1]/use[3],use[2]/use[3]],tol:grid*.6+.6});}
- return {box:!!W,fill,dropped};}
+ return {box:!!W,fill,dropped,thin};}
 
 /** Builds the far geometry of one tile from its sources [{pos,col,idx,starts,kinds,mat}] (+ the island's window panes, hashed).
  *  Returns {pos,nrm,col,gl,tris,grid}: `gl` = per-vertex lit-window fraction (0..1, the night look). */
 function buildTile(src,grid,H){
- const faces=[];let lumps=[];let nExact=0,nClus=0,nBox=0,nDrop=0;
+ const faces=[];let lumps=[];let nExact=0,nClus=0,nBox=0,nDrop=0,nThin=0;
  /* FAR-2: the building bodies (simple pieces at least BODY m tall and wide), hashed by 10 m cells: complex pieces' triangles within
     BODY_PAD of one (outside or in) are facade detail the far body already stands for (clustered, they were the lumps + dark bits) */
  const BH=new Map();for(const s of src){if(TREES.has(s.kind)||(s.i1-s.i0)/3>EXACT)continue;const [x0,y0,z0,x1,y1,z1]=s.box;if(y1-y0<BODY||Math.max(x1-x0,z1-z0)<BODY||Math.max(x1-x0,z1-z0)>120)continue;
@@ -152,7 +160,7 @@ function buildTile(src,grid,H){
    continue;}
   // a complex piece (a building with its windows / balconies / trims, a round tower, the bowl): per-piece clustering (clusterPiece).
   // (FAR-1 spike: its axis box in the dominant face colour read as dark slabs over the real fronts: rejected, far1/pictures/c6.jpg)
-  nClus++;const q=clusterPiece(s,grid,albedo,faces,inBody);if(q.box)nBox++;nDrop+=q.dropped;}
+  nClus++;const q=clusterPiece(s,grid,albedo,faces,inBody);if(q.box)nBox++;nDrop+=q.dropped;nThin+=q.thin;}
  const P_=[],N=[],Cc=[],G=[];
  const push=(p,n,c,g)=>{P_.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);Cc.push(c[0],c[1],c[2]);G.push(g);};
  let nRows=0;
@@ -168,7 +176,7 @@ function buildTile(src,grid,H){
  for(const l of lumps){const v=OCT.map(o=>[l.x+o[0]*l.rx,l.y+o[1]*l.ry,l.z+o[2]*l.rz]);
   for(const f of F){const a=v[f[0]],b=v[f[1]],c=v[f[2]];const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const nl=Math.hypot(...n)||1;n=n.map(q=>q/nl);
    const sh=f[0]===5?.82:1;push(a,n,l.c.map(q=>q*sh),0);push(b,n,l.c.map(q=>q*sh),0);push(c,n,l.c.map(q=>q*sh),0);}}
- if(process.env.FAR_DEBUG)console.error('tile modes exact',nExact,'cluster',nClus,'box',nBox,'rows',nRows,'dropped',nDrop);return {pos:new Float32Array(P_),nrm:new Float32Array(N),col:Cc,gl:G,tris:P_.length/9,lumps:lumps.length,grid,nExact,nClus,nBox};}
+ if(process.env.FAR_DEBUG)console.error('tile modes exact',nExact,'cluster',nClus,'box',nBox,'rows',nRows,'dropped',nDrop,'thin',nThin);return {pos:new Float32Array(P_),nrm:new Float32Array(N),col:Cc,gl:G,tris:P_.length/9,lumps:lumps.length,grid,nExact,nClus,nBox};}
 
 /** FAR-2: the window panes (role windowPaint: their own chunks) as {x,y,z centre, nx,nz, y0,y1, hw width, a area, c colour}: the far
  *  layer's lit window rows (faceRows). Vertical triangles only. */
@@ -186,7 +194,7 @@ function farChunks(root,bakeId,L,o={}){
  const dir=path.join(root,bakeId,'packs'),man=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8')),meta=JSON.parse(fs.readFileSync(path.join(dir,'chunks-meta.json'),'utf8')),
   mats=JSON.parse(fs.readFileSync(path.join(dir,'materials.json'),'utf8'));
  const metaBy=new Map(meta.chunks.map(c=>[c.key,c])),recBy=new Map(mats.recipes.map(r=>[r.mat,r]));
- const want=o.tiles?new Set(o.tiles):null,byTile=new Map(),wins=[];let srcTris=0;
+ const s2=/^comics2-/.test(bakeId),want=o.tiles?new Set(o.tiles):null,byTile=new Map(),wins=[];let srcTris=0;
  for(const p of man.packs){const f=p.file.startsWith('/island/')?path.join(root,p.file.slice('/island/'.length)):path.join(dir,p.file);
   const gz=fs.readFileSync(f),raw=zlib.gunzipSync(gz),ab=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
   for(const c of L.decodePack(ab,p.id)){const m=metaBy.get(c.key);if(!m||!c.index)continue;if(m.flags&&m.flags.vis===false)continue;
@@ -200,7 +208,8 @@ function farChunks(root,bakeId,L,o={}){
     if(DROP.has(kind)||t===i0)continue;let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
     for(let i=v0*3;i<v1*3;i+=3){const x=pos[i],y=pos[i+1],z=pos[i+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
     /* FAR-1: a piece belongs to the tile of its own centre (a chunk's cell is where it was batched: the island-wide chunks sit in 0:0) */
-    const tile=tileOf((x0+x1)/2,(z0+z1)/2);if(want&&!want.has(tile))continue;let q=byTile.get(tile);if(!q){q=[];byTile.set(tile,q);}
+    const tile=tileOf((x0+x1)/2,(z0+z1)/2);if(want&&!want.has(tile))continue;
+    if(s2&&Math.abs((x0+x1)/2-S2_BOWL.x)<S2_BOWL.hx&&Math.abs((z0+z1)/2-S2_BOWL.z)<S2_BOWL.hz)continue;let q=byTile.get(tile);if(!q){q=[];byTile.set(tile,q);}
     const rec={pos,col,idx,mat,v0,v1,i0,i1:t,kind,box:[x0,y0,z0,x1,y1,z1]};q.push(rec);if(o.collect&&!TREES.has(kind)&&y1-y0>=FLAT&&(kind||Math.max(x1-x0,y1-y0,z1-z0)>=SMALL))o.collect.push(rec);}}}
  const out=[];let tris=0;const H=winHash(wins);
  for(const [tile,src] of [...byTile].sort((a,b)=>a[0]<b[0]?-1:1)){let g=o.grid||FAR_GRID,r=buildTile(src,g,H);while(r.tris>TILE_CAP&&g<12){g+=1;r=buildTile(src,g,H);}
