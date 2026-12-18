@@ -99,7 +99,7 @@ ok('9 CAM-AUDIT-3B fault 1 (Behind NO-GO: the camera on the head at any wall): w
  const wall={x:-5.3,z:0,w:10,d:200,floor:0,top:9},st=(x,z)=>Math.max(0,Math.min(6,(z+10)*.6));
  for(const asp of [390/844,1440/900]){const rows=[];
   for(const dg of [0,10,25,60,90])rows.push(['wall '+dg,run({walls:C.boxGrid([wall]),ground:()=>0},[0,-40],0,asp,undefined,dg*Math.PI/180)]);
-  rows.push(['alley 2 m',run({walls:C.boxGrid([wall,{x:6.7,z:0,w:10,d:200,floor:0,top:9}]),ground:()=>0},[.7,-40],.15,asp)]);
+  /* CAM-FIX-8: the walker kept IN the alley (was [.7,-40] at .15 rad: inside the right wall box after ~1.8 s, where the lens sat on the wall's face; CAM-FIX-8 takes a head inside a block out of it) */rows.push(['alley 2 m',run({walls:C.boxGrid([wall,{x:6.7,z:0,w:10,d:200,floor:0,top:9}]),ground:()=>0},[.5,-40],.04,asp)]);
   rows.push(['stair',run({ground:st,floor:()=>0},[0,-15],0,asp,st)]);
   console.log('     '+(asp<1?'phone':'desktop')+': '+rows.map(([n,r])=>n+' '+(r.worst*100).toFixed(0)+'% arm>='+r.armMin.toFixed(1)).join(', '));
   for(const [n,r] of rows){assert.equal(r.lost,0,n);assert.ok(r.worst<=.26,n+' '+r.worst);assert.ok(r.armMin>=4.5,n+' arm '+r.armMin);assert.ok(r.step<=.3,n+' step '+r.step);}}});

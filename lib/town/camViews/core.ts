@@ -107,6 +107,10 @@ export const SLIDE={short:2.6,steep:.61,side:1.3,off:.75,up:.2,ahead:.5,chest:1.
 export const CRANE={short:4.5,back:5,pad:.35,dist:6.3,minUp:2.5,ahead:2.2,look:.9,rate:5,inRate:6,outRate:2,hold:.6} as const;
 /** CAM-FIX-5: a station house's assumed top over the walker's ground (trainWorld.ts station houses: eaves ~4.6, ridge ~6.4 m) */
 export const STATION_TOP=6.4;
+/** CAM-FIX-8 (AUDIT-R2 part 6: the camera on the head with the back to a wall): when every spot is short, Behind you widens the vertical
+ *  field of view until the walker (1.8 m) is at most `desk` / `phone` of the screen height, up to `max` deg; eased in at `inRate`, held
+ *  `hold` s, out at `outRate` (no pumping) */
+export const WIDE={desk:.33,phone:.37,max:80,inRate:6,outRate:1.5,hold:.6} as const;
 /** CAM-FIX-7 (1, 3; audit R2 200-0016: waiting on the Kick-about Sands platform facing the stopped train, the shelter wall + its roof behind:
  *  arm 0.21 m, the player 1.0 of the screen; LIVE-1 smoke: the (-31, -66) alley, 67-90 %): the DOLLY. When the wanted arm is long but comes
  *  out under `need` m and the crane cannot rise (a canopy / roof / awning overhead), the lens goes to the best clear spot round the walker:
@@ -116,7 +120,7 @@ export const STATION_TOP=6.4;
  *  chest, `pad` m off every face (never in a wall or a train car). Score: distance (to `far`), + `back` x how much it is behind the view,
  *  + `keep` for the spot in use (no flip-flop). Searched every `every` s (at once when the spot in use turns illegal); the spot is held
  *  RELATIVE to the walker (moves with them), eased like the crane, looking at the chest `ahead` m along the view. */
-export const DOLLY={need:4,far:6,near:3,step:.75,ups:[1,.4,-.2],turns:[0,.5,-.5,1,-1,Math.PI/2,-Math.PI/2,2.1,-2.1],axisR:4,axisMin:3,pad:.35,back:1.2,keep:1.5,
+export const DOLLY={need:4,far:6.5,near:3,step:.75,ups:[1,.4,-.2,2.2,3.4],turns:[0,.5,-.5,1,-1,Math.PI/2,-Math.PI/2,2.1,-2.1],axisR:4,axisMin:3,pad:.35,back:1.2,keep:1.5,
  every:.25,rate:5,inRate:6,outRate:2,hold:.6,look:1.1,ahead:1} as const;
 /** CAM-FIX-7 (4, 5; audit R2: a street lamp post by a bench, the High School roof's vending machine, the COMMUNITY GARDEN board): a thin or
  *  single prop between the lens and the walker: the lens first SHIFTS sideways (across the view) by the smallest of `steps` m that clears
@@ -357,7 +361,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  let eyeShift=0,capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
  /* CAM-FIX-5: the crane (CRANE) */let craneK=0,craneT=9,craneH=0;const craneP={x:NaN,y:0,z:0};/* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
  /* CAM-FIX-6 */let aimE=0;const SH={on:false,x:0,z:0,wx:NaN,wz:NaN};
- /* CAM-FIX-7: the parachute pose, off a train, the dolly (DOLLY), the sideways shift (SHIFT) */let chuteK=0,offTrain=false,dollyK=0,dollyT=9,dollyS=0;const dollyP={x:NaN,y:0,z:0},dollyW={x:NaN,y:0,z:0};let shiftE=0,shiftT=0,shiftSd=0;const S4=newPose();
+ /* CAM-FIX-8: the wide lens (WIDE) */let wideA=0,wideT=9;/* CAM-FIX-7: the parachute pose, off a train, the dolly (DOLLY), the sideways shift (SHIFT) */let chuteK=0,offTrain=false,dollyK=0,dollyT=9,dollyS=0;const dollyP={x:NaN,y:0,z:0},dollyW={x:NaN,y:0,z:0};let shiftE=0,shiftT=0,shiftSd=0;const S4=newPose();
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
  /* CAM-P0j: the pose last DRAWN (end(): whoever wrote it), relative to the walker; `freeze` = the release hold redraws it (audit 2 item 10:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
@@ -586,6 +590,26 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       for(const sd of [1,-1]){S2.x=ax-sx*S.back+sz*S.side*sd;S2.y=ay+S.up;S2.z=az-sz*S.back-sx*S.side*sd;const fr=armFree(env.px,env.py,env.pz,S2,ctx);if(fr>bf){bf=fr;bs=sd;}}
       const sl=Math.hypot(S.back,S.side,S.up);if(bf*sl>k*len){S2.x=ax-sx*S.back+sz*S.side*bs;S2.y=ay+S.up;S2.z=az-sz*S.back-sx*S.side*bs;D.x=ax+(S2.x-ax)*bf;D.y=ay+(S2.y-ay)*bf;D.z=az+(S2.z-az)*bf;}}
      if(ctx.ground){const g=ctx.ground(D.x,D.z)+ARM.ground;if(D.y<g)D.y=g;}
+     /* CAM-FIX-7 (1, 3): the DOLLY (see DOLLY): the arm came out short. CAM-FIX-8: tried BEFORE the crane (the crane = top-down, the last resort) */
+     let dollyWant=false;{const dh0=Math.hypot(D.x-ax,D.y-ay,D.z-az),headIn=!!ctx.walls&&ctx.walls.query(ax,az,0).some(o=>!pole(o)&&!seeThrough(o)&&Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2&&ay>(o.floor??-50)&&ay<(o.top??99)&&!legalAt(D.x,D.y,D.z,ctx));
+      if(!flyOn&&!f.ride&&target==='behind'&&len>=CRANE.short&&craneK<.5&&(dh0<DOLLY.need||flush&&Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az))>SLIDE.steep/* lifted steep round the head at a wall (the slide's case) */||headIn/* CAM-FIX-8: the head inside a solid block (a teleport / respawn): the arm forgives the block and put the lens inside it (the museum's BLANK screen) */||!sightClear(D,env.px,env.py,env.pz,ctx,fy)/* a box at the walker the arm forgives (its head in the box's margin) hides them from the lens */)){const hh=lerpHeading(hPrev,h,al),bx=-Math.sin(hh),bz=-Math.cos(hh);
+       /* the obstacle the walker stands on / in (a roof's own building block, taken as 2.4 m over the floor) is no wall for the spot */
+       const og=ctx.obs,dctx:ArmCtx=og?{...ctx,obs:{query:(x,z,r)=>og.query(x,z,r).filter(o=>!(Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2))}}:ctx;
+       const wg=ctx.walls,inB=(o:Box)=>Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2&&ay>(o.floor??-50)&&ay<(o.top??99),rg=ctx.roofs,atHead=(o:Box)=>Math.abs(ax-o.x)<o.w/2+.8&&Math.abs(az-o.z)<o.d/2+.8&&(o.floor??-50)<ay+.5&&(o.top??99)>ay-.3,
+        sctx:ArmCtx=wg&&wg.query(ax,az,0).some(inB)||rg&&rg.query(ax,az,.8).some(atHead)?{...dctx,walls:wg&&{query:(x,z,r)=>wg.query(x,z,r).filter(o=>!inB(o))},roofs:rg&&{query:(x,z,r)=>rg.query(x,z,r).filter(o=>!atHead(o))}}:dctx;/* CAM-FIX-8 (the audit's museum blank: the head 0.6 m INSIDE the museum block, a test teleport): the box the head is in does not block the lines; nor a canopy / awning slat AT the head (within 0.8 m, 0.3 under .. 0.5 over the pivot: the arm forgives it, the chest line did not: the crane went straight up) */
+       const ok=(x:number,y:number,z:number)=>{if(!legalAt(ax+x,ay+y,az+z,dctx,DOLLY.pad,fy,true))return false;S4.x=ax+x;S4.y=ay+y;S4.z=az+z;return armFree(env.px,env.py,env.pz,S4,sctx)>=.98&&armFree(env.px,env.py-.6,env.pz,S4,sctx)>=.98&&sightClear(S4,env.px,env.py,env.pz,sctx,fy);};
+       const cur=dollyW.x===dollyW.x&&ok(dollyW.x,dollyW.y,dollyW.z);dollyS-=f.dt;let found=false;
+       if(!cur||dollyS<=0||jumped){dollyS=DOLLY.every;const dirs:[number,number][]=[];for(const t of DOLLY.turns){const c=Math.cos(t),sn=Math.sin(t);dirs.push([bx*c-bz*sn,bx*sn+bz*c]);}
+        const ca=ctx.axis?.(ax,az);if(ca)dirs.push([ca.x,ca.z],[-ca.x,-ca.z]);let wx=false,wz=false;
+        for(const g of [ctx.walls,ctx.roofs])if(g)for(const o of g.query(ax,az,DOLLY.axisR)){if(pole(o))continue;if(o.w>=DOLLY.axisMin&&o.w>=o.d*1.5)wx=true;else if(o.d>=DOLLY.axisMin&&o.d>=o.w*1.5)wz=true;}
+        if(wx)dirs.push([1,0],[-1,0]);if(wz)dirs.push([0,1],[0,-1]);
+        let best=-Infinity,bq=0;const bw=[0,0,0];
+        for(const [dx,dz] of dirs){let hit=false;for(let q=DOLLY.far;q>=DOLLY.near-1e-6&&!hit;q-=DOLLY.step)for(const u of DOLLY.ups){if(!ok(dx*q,u,dz*q))continue;
+          const sc=q+DOLLY.back*(dx*bx+dz*bz)+(cur&&Math.hypot(dx*q-dollyW.x,dz*q-dollyW.z)<1?DOLLY.keep:0)+(u>1?.2-.4*(u-1)/* CAM-FIX-8: the raised spots (over a low canopy / hedge / car) only when the normal heights are blocked */:.2*u);if(sc>best){best=sc;bq=q;bw[0]=dx*q;bw[1]=u;bw[2]=dz*q;}hit=true;break;}}
+        if(bq>(dh0<DOLLY.need?dh0+.5:DOLLY.near-1e-6)){found=true;dollyW.x=bw[0];dollyW.y=bw[1];dollyW.z=bw[2];}else if(!cur)dollyW.x=NaN;}
+       if(cur||found){dollyWant=true;if(dollyP.x!==dollyP.x||jumped||f.reduced){dollyP.x=dollyW.x;dollyP.y=dollyW.y;dollyP.z=dollyW.z;}else{const r=1-Math.exp(-DOLLY.rate*f.dt);dollyP.x+=(dollyW.x-dollyP.x)*r;dollyP.y+=(dollyW.y-dollyP.y)*r;dollyP.z+=(dollyW.z-dollyP.z)*r;}}}
+      if(dollyWant)dollyT=0;else dollyT+=f.dt;const dw=!flyOn&&(dollyWant||dollyT<DOLLY.hold&&dollyP.x===dollyP.x)?1:0;
+      dollyK=jumped||f.reduced||flyOn?dw:dollyK+(dw-dollyK)*(1-Math.exp(-(dw>dollyK?DOLLY.inRate:DOLLY.outRate)*f.dt));if(dw===0&&dollyK<.01){dollyK=0;dollyP.x=NaN;dollyW.x=NaN;}}
      /* CAM-P0k (audit 1's Coaches Centre + the stations: pitch -43..-65 deg / the walker lost with arm 0.04 against a wall right behind):
         a wall right behind and an arm that came out short or steep: the lens SLIDES to an over-the-shoulder spot BESIDE the walker along
         the wall (the side with more room), >= SLIDE.min m off, looking at the chest ahead (pitch within SLIDE.pitch); eased in and out,
@@ -599,32 +623,14 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
         and the view stays steady. */
      let craneWant=false;{const dh0=Math.hypot(D.x-ax,D.y-ay,D.z-az);
       const el0=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));
-      if(!flyOn&&len>=CRANE.short&&(dh0<CRANE.short&&free*len<CRANE.short||flush&&el0>SLIDE.steep)){/* the wanted arm is long but blocked */const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh);let b=0,bx=ax,bz=az;
+      if(!flyOn&&!dollyWant&&dollyK<.5&&len>=CRANE.short&&(dh0<DOLLY.need/* CAM-FIX-8: a 4-4.5 m arm stays (the wide lens keeps the walker small); the crane is the last resort */&&free*len<CRANE.short||flush&&el0>SLIDE.steep)){/* the wanted arm is long but blocked */const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh);let b=0,bx=ax,bz=az;
        /* the farthest spot straight back (up to CRANE.back) once pushed CRANE.pad off the faces: along a wall it slides along it (a view turned
           into the wall keeps a long, low arm beside the wall); a wall square behind leaves it at the walker (the lens goes straight up) */
-       for(let q=CRANE.back;q>=0;q-=.5){S3.x=ax-sx*q;S3.y=ay+1;S3.z=az-sz*q;S3.lx=S3.lz=0;pushOff(ctx,ax,az,fy,S3,CRANE.pad,Infinity,false);if(legalAt(S3.x,ay,S3.z,ctx,CRANE.pad*.9,fy,true)){bx=S3.x;bz=S3.z;b=Math.hypot(bx-ax,bz-az);break;}}
+       for(let q=CRANE.back;q>=0;q-=.5){S3.x=ax-sx*q;S3.y=ay+1;S3.z=az-sz*q;S3.lx=S3.lz=0;pushOff(ctx,ax,az,fy,S3,CRANE.pad,Infinity,false);if(legalAt(S3.x,ay,S3.z,ctx,CRANE.pad*.9,fy,true)&&armFree(env.px,env.py,env.pz,{x:S3.x,y:ay+1,z:S3.z},ctx)>=.97/* CAM-FIX-8: a spot the head reaches (not pushed out on the wall's far side) */){bx=S3.x;bz=S3.z;b=Math.hypot(bx-ax,bz-az);break;}}
        const want=Math.sqrt(Math.max(0,CRANE.dist*CRANE.dist-b*b));let top=0;for(let y=.5;y<=want+1e-6;y+=.5){if(!legalAt(bx,ay+y,bz,ctx,CRANE.pad,fy,true))break;top=y;}
        const cy=Math.max(Math.min(top,want),CRANE.minUp*.4);if(top>=CRANE.minUp&&armFree(env.px,env.py,env.pz,{x:bx,y:ay+cy-ARM.pivot+ARM.pivot,z:bz},ctx)>=.97/* the line from the head clear (never over a canopy / roof over the walker) */){craneWant=true;const tx=bx-ax,ty=Math.max(Math.min(top,want),CRANE.minUp*.4),tz=bz-az;/* relative to the head: it moves with the walker */if(craneP.x!==craneP.x||jumped||f.reduced){craneP.x=tx;craneP.y=ty;craneP.z=tz;}else{const r=1-Math.exp(-CRANE.rate*f.dt);craneP.x+=(tx-craneP.x)*r;craneP.y+=(ty-craneP.y)*r;craneP.z+=(tz-craneP.z)*r;}craneH=hh;}}
       if(craneWant)craneT=0;else craneT+=f.dt;const cw=!flyOn&&(craneWant||craneT<CRANE.hold&&craneP.x===craneP.x)?1:0;
       craneK=jumped||f.reduced||flyOn?cw:craneK+(cw-craneK)*(1-Math.exp(-(cw>craneK?CRANE.inRate:CRANE.outRate)*f.dt));if(cw===0&&craneK<.01){craneK=0;craneP.x=NaN;}}
-     /* CAM-FIX-7 (1, 3): the DOLLY (see DOLLY): the crane cannot rise (a canopy / roof / awning) and the arm came out short */
-     let dollyWant=false;{const dh0=Math.hypot(D.x-ax,D.y-ay,D.z-az);
-      if(!flyOn&&!f.ride&&target==='behind'&&len>=CRANE.short&&!craneWant&&craneK<.5&&(dh0<DOLLY.need||flush&&Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az))>SLIDE.steep/* lifted steep round the head at a wall (the slide's case) */||!sightClear(D,env.px,env.py,env.pz,ctx,fy)/* a box at the walker the arm forgives (its head in the box's margin) hides them from the lens */)){const hh=lerpHeading(hPrev,h,al),bx=-Math.sin(hh),bz=-Math.cos(hh);
-       /* the obstacle the walker stands on / in (a roof's own building block, taken as 2.4 m over the floor) is no wall for the spot */
-       const og=ctx.obs,dctx:ArmCtx=og?{...ctx,obs:{query:(x,z,r)=>og.query(x,z,r).filter(o=>!(Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2))}}:ctx;
-       const ok=(x:number,y:number,z:number)=>{if(!legalAt(ax+x,ay+y,az+z,dctx,DOLLY.pad,fy,true))return false;S4.x=ax+x;S4.y=ay+y;S4.z=az+z;return armFree(env.px,env.py,env.pz,S4,dctx)>=.98&&armFree(env.px,env.py-.6,env.pz,S4,dctx)>=.98&&sightClear(S4,env.px,env.py,env.pz,dctx,fy);};
-       const cur=dollyW.x===dollyW.x&&ok(dollyW.x,dollyW.y,dollyW.z);dollyS-=f.dt;let found=false;
-       if(!cur||dollyS<=0||jumped){dollyS=DOLLY.every;const dirs:[number,number][]=[];for(const t of DOLLY.turns){const c=Math.cos(t),sn=Math.sin(t);dirs.push([bx*c-bz*sn,bx*sn+bz*c]);}
-        const ca=ctx.axis?.(ax,az);if(ca)dirs.push([ca.x,ca.z],[-ca.x,-ca.z]);let wx=false,wz=false;
-        for(const g of [ctx.walls,ctx.roofs])if(g)for(const o of g.query(ax,az,DOLLY.axisR)){if(pole(o))continue;if(o.w>=DOLLY.axisMin&&o.w>=o.d*1.5)wx=true;else if(o.d>=DOLLY.axisMin&&o.d>=o.w*1.5)wz=true;}
-        if(wx)dirs.push([1,0],[-1,0]);if(wz)dirs.push([0,1],[0,-1]);
-        let best=-Infinity,bq=0;const bw=[0,0,0];
-        for(const [dx,dz] of dirs){let hit=false;for(let q=DOLLY.far;q>=DOLLY.near-1e-6&&!hit;q-=DOLLY.step)for(const u of DOLLY.ups){if(!ok(dx*q,u,dz*q))continue;
-          const sc=q+DOLLY.back*(dx*bx+dz*bz)+(cur&&Math.hypot(dx*q-dollyW.x,dz*q-dollyW.z)<1?DOLLY.keep:0)+.2*u;if(sc>best){best=sc;bq=q;bw[0]=dx*q;bw[1]=u;bw[2]=dz*q;}hit=true;break;}}
-        if(bq>(dh0<DOLLY.need?dh0+.5:DOLLY.near-1e-6)){found=true;dollyW.x=bw[0];dollyW.y=bw[1];dollyW.z=bw[2];}else if(!cur)dollyW.x=NaN;}
-       if(cur||found){dollyWant=true;if(dollyP.x!==dollyP.x||jumped||f.reduced){dollyP.x=dollyW.x;dollyP.y=dollyW.y;dollyP.z=dollyW.z;}else{const r=1-Math.exp(-DOLLY.rate*f.dt);dollyP.x+=(dollyW.x-dollyP.x)*r;dollyP.y+=(dollyW.y-dollyP.y)*r;dollyP.z+=(dollyW.z-dollyP.z)*r;}}}
-      if(dollyWant)dollyT=0;else dollyT+=f.dt;const dw=!flyOn&&(dollyWant||dollyT<DOLLY.hold&&dollyP.x===dollyP.x)?1:0;
-      dollyK=jumped||f.reduced||flyOn?dw:dollyK+(dw-dollyK)*(1-Math.exp(-(dw>dollyK?DOLLY.inRate:DOLLY.outRate)*f.dt));if(dw===0&&dollyK<.01){dollyK=0;dollyP.x=NaN;dollyW.x=NaN;}}
      {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));let want=0;
       if(flush&&!f.ride&&!craneWant&&craneK<.5&&!dollyWant&&dollyK<.5&&(dh<SLIDE.short||el>SLIDE.steep)){/* the nearest flush face: its normal n (away from the wall) and its tangent t; the spot is along t, off the face by
         SLIDE.off: it does not move while the walker turns in place */
@@ -640,7 +646,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
        /* CAM-FIX-5 (museum forecourt, the view turned straight into the wall: the walker off a portrait screen's side): the look point ahead never more than half the half-width of the frame off the walker */const sa=Math.min(SLIDE.ahead,.5*Math.hypot(slideP.x-env.px,slideP.z-env.pz)*Math.tan(D.fov*Math.PI/360)*Math.min(1,env.aspect)),lx=env.px+Math.sin(hh)*sa,lz=env.pz+Math.cos(hh)*sa,ly=env.py+SLIDE.chest;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}}
      /* CAM-P0j: a short or steep arm looks at the walker (its look point eased toward the chest): never the walker at / under the bottom edge */
      /* CAM-FIX-7: the dolly's spot (relative to the walker), looking at the chest DOLLY.ahead m along the view */
-     if(dollyK>0&&dollyP.x===dollyP.x){const k=smoother(dollyK),hh=lerpHeading(hPrev,h,al);D.x+=(ax+dollyP.x-D.x)*k;D.y+=(ay+dollyP.y-D.y)*k;D.z+=(az+dollyP.z-D.z)*k;
+     if(dollyK>0&&dollyP.x===dollyP.x){const k=smoother(dollyK),hh=lerpHeading(hPrev,h,al),d0=Math.hypot(D.x-ax,D.y-ay,D.z-az),d1=Math.hypot(dollyP.x,dollyP.y,dollyP.z);D.x+=(ax+dollyP.x-D.x)*k;D.y+=(ay+dollyP.y-D.y)*k;D.z+=(az+dollyP.z-D.z)*k;
+      /* CAM-FIX-8: the swing between the dolly's spot and the plain arm goes ROUND the walker (the distance eased, never a straight cut past the head: walking away from a wall pumped 6.1 -> 4.6 -> 6.65 m) */
+      if(k<1){const dm=Math.hypot(D.x-ax,D.y-ay,D.z-az),want=d0+(d1-d0)*k;if(dm>1e-3&&dm<want-.02){const r=want/dm,X=ax+(D.x-ax)*r,Y=ay+(D.y-ay)*r,Z=az+(D.z-az)*r;S4.x=X;S4.y=Y;S4.z=Z;if(legalAt(X,Y,Z,ctx,.2,fy,true)&&armFree(env.px,env.py,env.pz,S4,ctx)>=.98){D.x=X;D.y=Y;D.z=Z;}}}
       const lx=env.px+Math.sin(hh)*DOLLY.ahead,ly=env.py+DOLLY.look,lz=env.pz+Math.cos(hh)*DOLLY.ahead;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}
      if(craneK>0&&craneP.x===craneP.x){const k=smoother(craneK),sx=Math.sin(craneH),sz=Math.cos(craneH),d0=Math.hypot(D.x-ax,D.y-ay,D.z-az),d1=Math.hypot(craneP.x,craneP.y,craneP.z);D.x+=(ax+craneP.x-D.x)*k;D.y+=(ay+craneP.y-D.y)*k;D.z+=(az+craneP.z-D.z)*k;
       {/* the blend between the two spots never comes nearer the head than both ends (a straight lerp cut the corner: 4.6 m) */const dm=Math.hypot(D.x-ax,D.y-ay,D.z-az),want=Math.min(d0,d1);if(dm>1e-3&&dm<want){const r=want/dm,X=ax+(D.x-ax)*r,Y=ay+(D.y-ay)*r,Z=az+(D.z-az)*r;if(legalAt(X,Y,Z,ctx,.2,fy,true)){D.x=X;D.y=Y;D.z=Z;}}}
@@ -650,7 +658,13 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      /* a train car: pulled in until outside it */
      {const inCar=()=>!!ctx.vehicle?.(D.x,D.y,D.z)||!!ctx.walls?.query(D.x,D.z,0).some(o=>(o as {name?:string}).name==='train-car'&&D.y>(o.floor??-50)&&D.y<(o.top??99)&&Math.abs(D.x-o.x)<o.w/2&&Math.abs(D.z-o.z)<o.d/2);/* CAM-FIX-7: + the car boxes (a train moving into an eased / held spot) */
       for(let i=0;i<8&&inCar();i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}}
-     pushOff(ctx,ax,az,fy);/* a grazing arm (the walker 0.33 m off a wall, the arm along it) left the lens 5 cm off the face */}
+     pushOff(ctx,ax,az,fy);/* a grazing arm (the walker 0.33 m off a wall, the arm along it) left the lens 5 cm off the face */
+     /* CAM-FIX-8: the last step of the ladder (SHIFT -> DOLLY -> CRANE -> this): a lens still too near for the walker's share of the
+        frame (an arm held short under station eaves / an awning: 0.36-0.38 of a desktop screen) widens the field of view instead */
+     {let want=0;if(target==='behind'&&!flyOn){const d=Math.hypot(D.x-env.px,D.y-env.py-.9,D.z-env.pz),cap=env.aspect<1?WIDE.phone:WIDE.desk,t=1.8/(2*Math.max(.5,d)*cap);
+       want=Math.max(0,Math.min(WIDE.max-D.fov,Math.atan(t)*360/Math.PI-D.fov));}
+      if(want>wideA+.05)wideT=0;else wideT+=f.dt;const tgt=want>wideA||wideT>=WIDE.hold?want:wideA;
+      wideA=jumped||f.reduced?want:wideA+(tgt-wideA)*(1-Math.exp(-(tgt>wideA?WIDE.inRate:WIDE.outRate)*f.dt));if(wideA<.01&&want===0)wideA=0;D.fov+=wideA;}}
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
     if(target!=='eye'){const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}/* a short arm (the over-the-shoulder pose): the near plane never cuts the walker */
    }
@@ -700,7 +714,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
-  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
+  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),dolly:+dollyK.toFixed(2),shift:+shiftE.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
  };
  return api;
 }
