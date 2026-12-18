@@ -228,11 +228,15 @@ export const NUMBERS:readonly {n:number;name:string;slug:string;line:string}[]=[
  {n:11,name:'Left winger',slug:'winger',line:'Attacks wide on the left.'},
 ];
 export const POSITIONS_HUB={path:POSITIONS_HUB_PATH,crumb:'Soccer positions',blurb:`${POSITIONS.length} positions and the numbers 1 to 11 explained, each with a diagram`,
- title:'Soccer Positions: All 11 Positions and Numbers Explained',
- description:'What are the 11 positions in soccer? All of them by number, 1 to 11, goalkeeper to striker, on one field diagram for kids and parents, plus 7v7 and 9v9.',
+ /* SEO batch 2, Dec 18 2026 (owner authority Dec 17; ~/Desktop/SEO/seo-pass-2026-12-18.md, review 14 days after it is live): number
+  * queries lead this page's impressions ("soccer position numbers" 55 at 12.6, "soccer number positions" 35 at 23.8, "by number" 16 at
+  * 19.7, 7 d to Dec 16). Before: 'Soccer Positions: All 11 Positions and Numbers Explained' / 'What are the 11 positions in soccer? All of
+  * them by number, 1 to 11, goalkeeper to striker, on one field diagram for kids and parents, plus 7v7 and 9v9.' */
+ title:'Soccer Positions 1–11: Numbers, Roles and a Field Diagram',
+ description:'All 11 soccer positions by number on one field diagram: 1 goalkeeper, 2–5 defenders, 6, 8, 10 midfielders, 7, 9, 11 forwards. For kids and parents.',
  h1:'Soccer positions explained for kids',
  lessons:pick(['learn7_roles','learn9_shape','learn11_shape','learnf_roles31']),
- lead:'A soccer team has 11 positions on the field: one goalkeeper, then defenders, midfielders and forwards, each with its own job. This guide shows all eleven positions on one field, explains the numbers 1 to 11, and shows how the positions change in 7v7 and 9v9.',
+ lead:'A soccer team has 11 positions: number 1 is the goalkeeper, 2 to 5 are the defenders, 6, 8 and 10 are the midfielders, and 7, 9 and 11 are the forwards. This guide shows all eleven positions on one field, explains the numbers 1 to 11, and shows how the positions change in 7v7 and 9v9.',
  lines:[
   {name:'Goalkeeper',text:'One player guards the goal and may use their hands inside the penalty area.'},
   {name:'Defenders',text:'Center backs protect the middle. Fullbacks defend the sides and can support attacks. Wingbacks do the fullback job from higher up the field.'},
