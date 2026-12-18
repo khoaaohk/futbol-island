@@ -5,7 +5,7 @@
  * Reads the tier data directly (cardTiers.json + tierFromDemand) instead of lib/town/cardTiers.ts, so the vending and market
  * reveals don't pull in the paths progress code.
  */
-import tiers from './cardTiers.json';
+import tiers from './cardDemand.json';/* TRIM-1: demand only (= cardTiers.json without note / why) */
 import {tierFromDemand} from './cardRewards';
 import {CARD_ENTRIES,COACH_ROLE,isCoachCard} from './cardCollection';
 import {PATTERN_INTENSITY,patternForRole,type HoloPattern,type HoloTier} from '@/lib/graphics/holoFoil/patterns';
