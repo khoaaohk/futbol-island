@@ -35,4 +35,40 @@ ok('A4 the switch OFF: the views chunk is never loaded (no default change for re
  assert.ok(/const CX:\{[^}]*\}=\{c:\.857,s:\.515,f:\(\)=>\{\}\}/.test(src('components/Town.tsx')),'Town\'s hook is a no-op until the chunk boots');
  assert.ok(/const v=safeGet\(\);if\(v!=='classic'\)g\.__fiCV\.d\.setView\(v,true\)/.test(src('lib/town/camViews/index.ts')),'the boot sets the saved / default view instantly');});
 
+// ---------------- B: Original / Close centred (desktop: the walker sat left of centre)
+const WC=load(path.join(base,'lib/town/walkControl.ts'));
+const SIZES=[[1190,660,false],[1440,900,false],[1920,1080,false],[2200,900,false],[390,844,true],[440,956,true],[844,390,true]];
+/** Town's own follow (Town.tsx:2873-2878): walkCameraOffset + cameraDollyFor + walkCameraLead, eased at rate 4, lookAt -(16, 23, 33) */
+function townRig(W,H,phone,noDir=false){const asp=W/H,cam=new T.PerspectiveCamera(40,asp,1,500),d=C.createDirector(()=>undefined,{fast:true}),o={x:18,z:30},L={x:0,z:0},t=new T.Vector3();let first=true;
+ return {cam,d,frame(dt,p){if(!noDir)d.pre(cam);WC.walkCameraOffset(asp,o);const k=WC.cameraDollyFor(asp,phone,'walk');WC.walkCameraLead(p.vx||0,p.vz||0,L);t.set(p.x+o.x*k+L.x,p.y+23*k,p.z+o.z*k+L.z);
+  if(first){cam.position.copy(t);first=false;}else cam.position.lerp(t,1-Math.exp(-dt*4));cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
+  if(!noDir){d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face??Math.atan2(-16,-33),vx:p.vx||0,vz:p.vz||0,bits:0,reduced:false,phone,lowFar:160});d.end(cam);}return cam;}};}
+const sx=(cam,p)=>{cam.updateMatrixWorld();const v=new T.Vector3(p.x,p.y+1,p.z).project(cam);return (v.x+1)/2;};
+ok('B1 the copies match lib/town/walkControl.ts (walkCameraOffset, cameraDollyFor walk)',()=>{const o={x:0,z:0};
+ for(const a of [.3,.46,.8,1,1.1,1.25,1.3,1.6,1.8,2.16,2.44,3])for(const ph of [false,true]){WC.walkCameraOffset(a,o);const c=C.walkOffsetCopy(a);assert.ok(Math.abs(c.x-o.x)<1e-9&&Math.abs(c.z-o.z)<1e-9,'offset '+a);
+  assert.ok(Math.abs(C.dollyCopy(a,ph)-WC.cameraDollyFor(a,ph,'walk'))<1e-9,'dolly '+a+' '+ph);}});
+const rows=[];
+ok('B2 the walker\'s screen x: Original / Close centred (|x - 0.5| <= 0.01 standing; walking straight up / left / right <= 0.03); Behind you + Eye level centred',()=>{
+ for(const [W,H,ph] of SIZES){const r={size:W+'x'+H};
+  {const a=townRig(W,H,ph,true);const p={x:0,y:0,z:0};let c;for(let i=0;i<90;i++)c=a.frame(1/60,p);r.off=+sx(c,p).toFixed(3);}/* the director never set: Town's camera alone (the switch off) */
+  for(const v of ['classic','close','behind','eye']){const a=townRig(W,H,ph);const p={x:0,y:0,z:0};a.frame(1/60,p);a.d.setView(v,true);let c;for(let i=0;i<90;i++)c=a.frame(1/60,p);const st=sx(c,p);
+   assert.ok(Math.abs(st-.5)<=.01,`${r.size} ${v} standing x ${st.toFixed(3)}`);let wk=0;
+   for(const [vx,vz] of [[-1.6,-3.3],[-3.3,1.6],[3.3,-1.6]]){const q={x:0,y:0,z:0,vx,vz,face:Math.atan2(vx,vz)};const b=townRig(W,H,ph);b.frame(1/60,q);b.d.setView(v,true);for(let i=0;i<120;i++){q.x+=vx/60;q.z+=vz/60;c=b.frame(1/60,q);}wk=Math.max(wk,Math.abs(sx(c,q)-.5));}
+   if(v==='classic'||v==='close')assert.ok(wk<=.03,`${r.size} ${v} walking |x-.5| ${wk.toFixed(3)}`);r[v]=+st.toFixed(3);r[v+'W']=+wk.toFixed(3);}
+  rows.push(r);}
+ console.log('     size        off    classic close  behind eye   (walk max |x-.5|: classic close)');for(const r of rows)console.log('     '+r.size.padEnd(11)+' '+[r.off,r.classic,r.close,r.behind,r.eye].map(x=>String(x).padEnd(6)).join(' ')+'  '+r.classicW+' '+r.closeW);
+ assert.ok(rows.find(r=>r.size==='1190x660').off<.45,'the switch-off camera itself is unchanged (left of centre on desktop: measured live 0.443)');});
+ok('B3 Original settled: Town\'s own follow pose is put back before its ease (pre), a turned Original pivots round the walker (centred)',()=>{
+ const a=townRig(1190,660,false),p={x:5,y:0,z:5};a.frame(1/60,p);a.d.setView('classic',true);for(let i=0;i<60;i++)a.frame(1/60,p);
+ const before=a.cam.position.clone();a.d.pre(a.cam);const back=a.cam.position.clone();assert.ok(before.distanceTo(back)>2.5&&Math.abs(back.x-(p.x+18))<.05&&Math.abs(back.z-(p.z+30))<.05,'pre() puts Town\'s (18, 30) pose back: '+back.toArray().map(v=>v.toFixed(2)));
+ a.frame(1/60,p);for(const rad of [.6,1.5,-2.2]){a.d.orbitBy(rad,true);let c;for(let i=0;i<20;i++)c=a.frame(1/60,p);assert.ok(Math.abs(sx(c,p)-.5)<=.01,'turned '+rad+': x '+sx(c,p).toFixed(3));}
+ a.d.orbitBy(0,false);});
+ok('B4 the aim eases (no step on take-off / landing) and is 0 flying / portrait / a ride on a phone',()=>{
+ for(const v of [C.classicAim(1190/660,false,true,false),C.classicAim(390/844,true,false,false),C.classicAim(844/390,true,false,true)])assert.ok(Math.abs(v)<1e-9,String(v));
+ assert.ok(Math.abs(C.classicAim(1190/660,false,false,false)+3.109)<.01,'desktop: the walker 3.11 m left of the line');
+ const a=townRig(1440,900,false),p={x:0,y:0,z:0};a.frame(1/60,p);a.d.setView('close',true);let prev=null,mx=0;
+ for(let i=0;i<120;i++){const fly=i>=30&&i<80;a.d.pre(a.cam);const asp=1440/900,o={x:fly?16:18,z:fly?33:30};const t=new T.Vector3(p.x+o.x,23,p.z+o.z);a.cam.position.lerp(t,1-Math.exp(-4/60));a.cam.lookAt(a.cam.position.x-16,a.cam.position.y-23,a.cam.position.z-33);
+  a.d.post(a.cam,{dt:1/60,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:fly?1:0,reduced:false,phone:false,lowFar:160});a.d.end(a.cam);if(prev)mx=Math.max(mx,a.cam.position.distanceTo(prev));prev=a.cam.position.clone();}
+ assert.ok(mx<.25,'largest step per frame through take-off + landing '+mx.toFixed(3)+' m');});
+
 console.log(failed?failed+' FAILED':'camviews-fix6: all ok');process.exit(failed?1:0);

@@ -146,7 +146,7 @@ export const SWING={rate:2.2,max:Math.PI/1.2},BACK=.2,RIDE={from:6,to:28,slow:.2
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
-export type Env={px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** CAM-P0d: hard far cap (the XS class: XS_CAP everywhere, flying too) */cap?:number;/** CAM-P0g: the low views' camera far plane (content.ts camFar) */camFar?:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number;/** low-passed speed m/s */spd?:number;/** height above the ground (m) */alt?:number;/** 0..1 Eye level looks down at the ball at the feet */peek?:number;/** CAM-P0i: swimming: Eye level's lens never under this (the water + 0.45 m) */swimY?:number};
+export type Env={/** CAM-FIX-6: Town's sideways miss (classicAim, eased): Original / Close move by it */aim?:number;px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** CAM-P0d: hard far cap (the XS class: XS_CAP everywhere, flying too) */cap?:number;/** CAM-P0g: the low views' camera far plane (content.ts camFar) */camFar?:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number;/** low-passed speed m/s */spd?:number;/** height above the ground (m) */alt?:number;/** 0..1 Eye level looks down at the ball at the feet */peek?:number;/** CAM-P0i: swimming: Eye level's lens never under this (the water + 0.45 m) */swimY?:number};
 export const newPose=():Pose=>({x:0,y:0,z:0,lx:0,ly:0,lz:0,fov:40,far:500});
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
 export const portraitK=(aspect:number)=>clamp01((1.3-aspect)/.5);
@@ -154,11 +154,28 @@ export const angWrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
 export const smoother=(u:number)=>{u=clamp01(u);return u*u*u*(u*(u*6-15)+10);};
 /** The classic look point: on Town's view line, nearest the walker's chest. */
 function classicLook(e:Env,o:Pose){const t=(e.px-e.fx)*CD.x+(e.py+1.2-e.fy)*CD.y+(e.pz-e.fz)*CD.z;o.lx=e.fx+CD.x*t;o.ly=e.fy+CD.y*t;o.lz=e.fz+CD.z*t;}
+/** CAM-FIX-6 (owner Dec 18, desktop ~1190 x 660: "the player is not centered on the screen. they are to the left a bit"): Town's walking
+ *  follow offset on a wide screen is (18, 23, 30) (walkControl.ts walkCameraOffset, kept for wide views since A7) while the view line is
+ *  (16, 23, 33): the line passes ~3.1 m RIGHT of the walker, so the walker sits LEFT of centre (measured on the live game, switch off:
+ *  0.443 of the width at 1190 x 660, 0.435 at 1440 x 900, 0.442 at 1920 x 1080, 0.458 at 2200 x 900; portrait phones 0.50: their
+ *  offset is the centred (16, 23, 33)). With the camera views on, Original and Close are moved sideways along the view's right by this
+ *  much (the walker's signed offset, m: < 0 = left), so the line runs through the walker. Pure (tests/camviews-fix6.cjs). Zero where Town
+ *  already frames on the line: flying (16, 33), a ride on a phone (mobileTravel: 16, 33), portrait (k = 1). The walking LEAD
+ *  (walkCameraLead: 0.3 s of travel, symmetric about the travel direction, by design) is Town's and is kept. */
+export const AIM_RATE=4;
+export const AIM_RIGHT=(()=>{const n=Math.hypot(33,16);return {x:33/n,z:-16/n};})();
+/** COPIES (this chunk imports nothing the first-load chunks use: index.ts CAM-P0b), pinned to lib/town/walkControl.ts by
+ *  tests/camviews-fix6.cjs: walkCameraOffset (18 - 2k, 30 + 3k, k = (1.3 - aspect) / .5) and cameraDollyFor (LANDSCAPE_FRAME walk). */
+export function walkOffsetCopy(aspect:number){const k=Math.min(1,Math.max(0,(1.3-aspect)/.5));return {x:18-2*k,z:30+3*k};}
+export function dollyCopy(aspect:number,phone:boolean){if(!phone||!(aspect>1))return 1;const full=Math.min(2.4,Math.max(1,aspect/(.46*2))),u=Math.min(1,(aspect-1)/.3),r=u*u*(3-2*u);return 1/(1+(full-1)*r);}
+export function classicAim(aspect:number,phone:boolean,fly:boolean,ride:boolean){if(fly||ride&&phone||!(aspect>0))return 0;const o=walkOffsetCopy(aspect);
+ return -(o.x*AIM_RIGHT.x+o.z*AIM_RIGHT.z)*dollyCopy(aspect,phone);}
 /** A view's pose: pure (player, heading, env) -> camera pose + lens. `h` = the camera's horizontal heading (forward = (sin h, cos h)). */
 export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  o.fov=e.fov0;o.far=e.far0;
  const fs=(e.fly||0)*Math.min(1,(e.spd||0)/FLY.spd);
  if(id==='classic'||id==='close'){classicLook(e,o);const k=id==='close'?CLOSE_K*(1+FLY.close*fs):1;o.x=o.lx+(e.fx-o.lx)*k;o.y=o.ly+(e.fy-o.ly)*k;o.z=o.lz+(e.fz-o.lz)*k;
+  {const m=e.aim||0;if(m){o.x+=m*AIM_RIGHT.x;o.z+=m*AIM_RIGHT.z;o.lx+=m*AIM_RIGHT.x;o.lz+=m*AIM_RIGHT.z;}}/* CAM-FIX-6: the walker on the view line (centred) */
   const a=e.orbit||0;if(a){const c=Math.cos(a),sn=Math.sin(a),turn=(x:number,z:number)=>{const dx=x-e.px,dz=z-e.pz;return [e.px+dx*c+dz*sn,e.pz-dx*sn+dz*c];};[o.x,o.z]=turn(o.x,o.z);[o.lx,o.lz]=turn(o.lx,o.lz);}
   return o;}
  const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),L=e.lift||0;o.far=Math.max(e.far0,e.camFar||0);/* CAM-P0g: the low views keep the island's far plane (sea, land, sky to the horizon); LOW_FAR is now the CONTENT distance (content.ts) */
@@ -288,6 +305,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  const unstale=(c:Cam)=>{if(!lens.mine&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)&&mine(c)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}};
  let eyeShift=0,capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
  /* CAM-FIX-5: the crane (CRANE) */let craneK=0,craneT=9,craneH=0;const craneP={x:NaN,y:0,z:0};/* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
+ /* CAM-FIX-6 */let aimE=0;const SH={on:false,x:0,z:0,wx:NaN,wz:NaN};
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
  /* CAM-P0j: the pose last DRAWN (end(): whoever wrote it), relative to the walker; `freeze` = the release hold redraws it (audit 2 item 10:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
@@ -411,7 +429,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   get eyeBack(){return target==='eye'&&writing?Math.max(0,eyeShift-EYE.fwd):0;},
   get resamples(){return resamples;},
   /** Town, before its follow ease: put Town's own follow pose back if the view moved the camera last frame. */
-  pre(cam:Cam){if(writing)cam.position.set(F.x,F.y,F.z);},
+  pre(cam:Cam){if(writing)cam.position.set(F.x,F.y,F.z);else if(SH.on){/* CAM-FIX-6: Town's own follow pose back (only if nobody moved the camera since) */if(cam.position.x===SH.wx&&cam.position.z===SH.wz){cam.position.x-=SH.x;cam.position.z-=SH.z;}}SH.on=false;},
   /** Town, right after the follow camera's lookAt. */
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;lastCam=cam;
@@ -421,6 +439,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(lensOnly>=30){lensOnly=0;if(cam.fov!==lens.fov0||cam.far!==lens.far0||cam.near!==lens.near0){cam.fov=lens.fov0;cam.far=lens.far0;cam.near=lens.near0;cam.updateProjectionMatrix();}}
    env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
    if(!lens.mine&&!detected&&!claimed()){unstale(cam);lens.fov0=cam.fov;lens.far0=cam.far;lens.near0=cam.near;}env.fov0=lens.fov0;env.far0=lens.far0;
+   {const a=classicAim(cam.aspect,!!f.phone,!!(f.bits&1),!!f.ride);aimE=!inited||f.reduced?a:aimE+(a-aimE)*(1-Math.exp(-AIM_RATE*Math.min(f.dt,.25)));if(Math.abs(aimE)<1e-4)aimE=0;env.aim=aimE;}/* CAM-FIX-6: eased like Town's own follow (rate 4): no step on take-off / landing */
    lastFace=f.face;if(!inited){inited=true;headingInit(arrivalHeading(f.face));}
    /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
       view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
@@ -439,7 +458,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(heldHard&&held&&!c&&Ld.ok&&chosen!=='classic'){/* CAM-P0j: the release hold redraws the last drawn pose (the lens stays the last owner's) */
     cam.position.set(env.px+Ld.dx,env.py+Ld.dy,env.pz+Ld.dz);cam.lookAt(env.px+Ld.lx,env.py+Ld.ly,env.pz+Ld.lz);writing=true;freeze=true;near=99;W.x=cam.position.x;W.y=cam.position.y;W.z=cam.position.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;return;}
    freeze=false;
-   if(settledClassic||heldHard){if(writing){writing=false;}yaw=Math.atan2(-16,-33);raise=raisePrev=raiseTo=0;handBackLens(cam);return;}
+   if(settledClassic||heldHard){if(writing){writing=false;}yaw=Math.atan2(-16,-33);raise=raisePrev=raiseTo=0;handBackLens(cam);
+    if(!heldHard&&aimE){/* CAM-FIX-6: settled Original: Town's own pose moved sideways (same orientation), undone in pre() */SH.x=aimE*AIM_RIGHT.x;SH.z=aimE*AIM_RIGHT.z;cam.position.x+=SH.x;cam.position.z+=SH.z;SH.wx=cam.position.x;SH.wz=cam.position.z;SH.on=true;}
+    return;}
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
    live(target,al,B);
    const ue=smoother(uPrev+(u-uPrev)*al);
@@ -566,7 +587,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   end(cam:Cam){
    let moved:boolean;const q=cam.quaternion;livePos=false;const wasDet=lastDetected,wasDetected=(_c:Cam)=>wasDet&&!detected&&[...claims,...frameClaims].every(k=>k==='stadium');
    if(writing){moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||!freeze&&(cam.fov!==lens.fov||cam.far!==lens.far);livePos=moved;}
-   else{unstale(cam);const pm=Math.abs(cam.position.x-F.x)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z)>1e-3,ld=cam.fov!==lens.fov0||cam.far!==lens.far0,hard=claims.size>0||frameClaims.size>0;livePos=pm;
+   else{unstale(cam);const sx=SH.on?SH.x:0,sz=SH.on?SH.z:0,pm=Math.abs(cam.position.x-F.x-sx)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z-sz)>1e-3,ld=cam.fov!==lens.fov0||cam.far!==lens.far0,hard=claims.size>0||frameClaims.size>0;livePos=pm;
     moved=chosen!=='classic'&&(pm||ld);lensOnly=moved&&!pm&&!hard?lensOnly+1:0;}
    if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
    /* CAM-FIX-5 (audit 3B fault 7: walking out of the Main / NW / NE gates in Behind / Eye, ONE high Original frame): the bowl's camera
