@@ -424,7 +424,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
    *  level turn the view's own heading (CAM-P0c: no ease back: the stick then walks where you look). */
-  orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;if((target==='behind'||target==='eye')&&flyOn){look=angWrap(look-rad);return;}if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;return;}
+  orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;/* CAM-FIX-6 (F): flying, a drag turns the view and it STAYS turned, as on foot (was a look-around that eased back on release: "it does not rotate") */if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;return;}
    if(target==='side'){sideH=angWrap(sideH-rad);sideHPrev=angWrap(sideHPrev-rad);return;}orbitReset=false;orbit=angWrap(orbit-rad);},
   /** Back to the view's own angle (double-click / double-tap, or 'Reset angle' in the list): eased. */
   resetOrbit(){if(target==='behind'||target==='eye')resetH=true;else if(orbit!==0)orbitReset=true;},

@@ -143,4 +143,12 @@ ok('E1 flight: Behind you\'s pitch never puts the horizon above 0.8 of the heigh
   if(up===4.5)assert.ok(Math.abs(after-before)<1e-9,'the normal flight pose (horizon '+before.toFixed(2)+') is left alone');}
  const o={x:0,y:50,z:5,lx:0,ly:31,lz:-2.5,fov:66,far:1000},c={...o};C.flyHorizon(o,0,31,0,0);assert.deepEqual({...o},c,'w = 0 (on foot): nothing');
  assert.ok(/if\(target==='behind'&&flyK>0\)flyHorizon\(D,/.test(src('lib/town/camViews/core.ts')),'applied to the drawn pose, flying, Behind you only');});
+// ---------------- F: a one-finger drag turns the view while flying (phone)
+ok('F1 the view drag takes ANY one finger on the view that is not the stick (flying, the drag is the second touch); a flying drag stays turned like on foot',()=>{
+ const s=src('lib/town/camViews/index.ts');assert.ok(!/!e\.isPrimary\)return/.test(s),'no isPrimary gate on the view drag');
+ assert.ok(/e\.pointerId===stick\.id\|\|d\.forced\|\|down>=0&&down!==e\.pointerId\)return;/.test(s),'one drag at a time, never the stick');
+ for(const fly of [0,1]){const a=rig({ground:()=>0,floor:()=>0},390/844),p={x:0,y:fly?28:0,z:0,face:Math.PI};a.frame(1/30,p,{bits:fly});a.d.setView('behind',true);for(let i=0;i<20;i++)a.frame(1/30,p,{bits:fly});
+  const y0=yawOf(a.cam);a.d.orbitBy(.9,true);for(let i=0;i<10;i++)a.frame(1/30,p,{bits:fly});a.d.orbitBy(0,false);for(let i=0;i<60;i++)a.frame(1/30,p,{bits:fly});
+  const dy=Math.abs(Math.atan2(Math.sin(yawOf(a.cam)-y0),Math.cos(yawOf(a.cam)-y0)));assert.ok(Math.abs(dy-.9)<.05,(fly?'flying':'on foot')+': turned '+dy.toFixed(2)+' rad 2 s after the release');}});
+
 console.log(failed?failed+' FAILED':'camviews-fix6: all ok');process.exit(failed?1:0);

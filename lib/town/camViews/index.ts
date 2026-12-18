@@ -300,7 +300,7 @@ function createRuntime(){
  // spin); a drag's release never reaches the game as a tap. Double-click / double-tap on the view = back to the view's own angle.
  let down=-1,downX=0,downY=0,lastTap=0,dragged=0;
  const onView=(e:Event)=>(e.target as Element|null)?.tagName==='CANVAS';
- addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||!e.isPrimary)return;down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
+ addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||down>=0&&down!==e.pointerId)return;/* CAM-FIX-6 (F; owner, phone: "a one-finger drag does not rotate the view during jetpack flight"): flying, the left thumb holds the stick, so the drag is the SECOND touch, which `!e.isPrimary` threw away (on foot he stood still and dragged with the first finger). Any one finger on the view that is not the stick is the drag; one drag at a time */down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
  addEventListener('pointermove',e=>{if(e.pointerId!==down)return;if(drag!==down&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){drag=down;dragX=e.clientX;}if(drag===down){d.orbitBy((e.clientX-dragX)*Math.PI/Math.max(320,innerWidth),true);dragX=e.clientX;}},true);
  addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
