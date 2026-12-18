@@ -41,8 +41,22 @@ export const CONTENT_K={phone:2.5,desktop:2.5} as const;
  *  in 2,000 m^2 steps (a cap change refits the box: not every frame of a bobbing flight). The box shrinks toward the near ground. */
 export const SHADOW_LOW={base:9000,k:600,desk:1.2,step:2000} as const;
 export function shadowCap(phone:boolean,h:number){const a=(SHADOW_LOW.base+SHADOW_LOW.k*Math.max(0,h-CONTENT.from))*(phone?1:SHADOW_LOW.desk);return Math.ceil(a/SHADOW_LOW.step)*SHADOW_LOW.step;}
+/** CAM-SH (owner 217 "the shadows are not looking great"; data: the capped box sat 76-85 m ahead of the walker on foot, 110-240 m
+ *  flying: Town's fit shrinks toward a point a quarter up the screen, which a level / high low-view camera puts far ahead, so the walker
+ *  and the near ground sat at the box's soft edge): in the low views the capped box is centred on the ground the view looks at, no
+ *  further than half the box minus SHADOW_AIM.back m ahead of the walker (the walker + the ground just behind always inside), moved
+ *  only when that point drifts more than SHADOW_AIM.hyst m (a turn does not slide the box every frame: the shadow cache keeps its map).
+ *  Same box size (the cap): +0 area, +0 passes. `look` = horizontal distance from the walker to where the view's centre ray meets the
+ *  ground (Infinity = above the horizon). Returns the ground point (x, z) the box is centred on. */
+export const SHADOW_AIM={back:12,hyst:12,min:6} as const;
+export function shadowAim(px:number,pz:number,fx:number,fz:number,look:number,side:number,keep:{x:number;z:number}|null){
+ const fl=Math.hypot(fx,fz)||1,a=Math.max(SHADOW_AIM.min,Math.min(look,side/2-SHADOW_AIM.back)),x=px+fx/fl*a,z=pz+fz/fl*a;
+ if(keep&&keep.x===keep.x&&Math.hypot(keep.x-x,keep.z-z)<=SHADOW_AIM.hyst&&Math.hypot(keep.x-px,keep.z-pz)<=side/2-SHADOW_AIM.back)return keep;return {x,z};}
+/** CAM-SH (i): the haze never starts nearer than this (m) from the CAMERA (three's fog = view depth), more with height (m per m above
+ *  CONTENT.from): the player and characters near the lens are never tinted. (It was already 71 m+ at 0.55 x 130: this is the floor.) */
+export const FOG_MIN={near:25,perM:.5} as const;
 /** The haze range for a content distance `D` under a far plane `far`. */
-export function contentFog(D:number,far:number,phone=false){return {near:Math.min(far-1,D*CONTENT.fogNear),far,ground:Math.min(far,D*(phone?CONTENT.groundPhone:CONTENT.ground))};}
+export function contentFog(D:number,far:number,phone=false,h=0){return {near:Math.min(far-1,Math.max(FOG_MIN.near+FOG_MIN.perM*Math.max(0,h-CONTENT.from),D*CONTENT.fogNear)),far,ground:Math.min(far,D*(phone?CONTENT.groundPhone:CONTENT.ground))};}
 /** The low views' camera far plane (m): `base` (CAM_FAR for the device) + 10 m per m of height above 20 m, at most CAM_FAR_MAX, never under
  *  the island's own far plane `far0`. */
 export const CAM_FAR={desktop:1400,phone:1000},CAM_FAR_MAX=2000;
