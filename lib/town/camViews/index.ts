@@ -412,7 +412,9 @@ function createRuntime(){
      building" state (orange, depth test off + the pin: hiddenPlayerMarker.ts: where you are), the Eye level loose-ball ring (below),
      aim / lesson / live-game / party rings (their own meshes). Switch off = this module never loads = the ring as today. */
   if(footRing===undefined){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;footRing=sc.getObjectByName('player-foot-ring')??null;}
-  if(footRing&&footRing.visible&&hideFootRing(footRing))footRing.visible=false;
+  if(footRing){const L=(footRing as unknown as {layers:{mask:number}}).layers,m=hideFootRing(footRing)?2:1;if(L.mask!==m)L.mask=m;}/* CAM-FIX-5 (audit 3B fault 8: Close, the player behind a building and no marker): the ring is no longer made invisible (Town's
+     behind-a-building marker only runs while ring.visible: hiddenPlayerMarker.ts): it is moved off the camera's layer (not drawn: still -1 draw) and back
+     on in its orange X-ray state */
   const eye=d.writing&&d.target==='eye';
   // Eye level: only the head is hidden (the body and its shadow stay: you see your own shadow); other views: the arm pulled right in
   // hides the walker for the frame (never the inside of the body). Restored at the next frame's start.
