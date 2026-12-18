@@ -24,7 +24,8 @@ import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Ga
 import type {JobPose} from '../town/jobs/jobMoves';
 import type {ZipRigPose} from '../town/zipline';
 import {createSwimPoser,type SwimRigPose} from './swimPose';
-import {createDribbleFeel,resetDribbleFeel,stepDribbleFeel,startSoleControl,DRIBBLE,GAIT_TUNE} from '../town/dribbleStop';
+import {createDribbleFeel,resetDribbleFeel,stepDribbleFeel,startSoleControl,DRIBBLE} from '../town/dribbleStop';
+import type {DribbleFeel} from '../town/dribbleStop';
 import {createYawState,stepYaw,gaitStride,MOTION} from '../town/match/matchMotion';
 const DRIBBLE_SOLE_BACK=DRIBBLE.soleBack;
 import {effectiveTier} from './heatTier';
@@ -311,6 +312,11 @@ export type PlayerProfile = {
   weight: number;   // plant/brake force look: sink, dwell, bounce (0.85 light … 1.25 heavy)
   crouch: number;   // defensive ready-stance depth multiplier (0.8–1.3)
 };
+/** WALK-2 (Dec 17 2026, lag_camviews): the smooth boot plant's ONE slot on a rig's own profile object, set (non-enumerable) only by the
+ *  lazy camera-views chunk (lib/town/camViews/gait.ts) on the local rig; absent = today's gait, bit for bit. g stands in for two calls:
+ *  the swing curve smooth(recoveryT) (gets duty and t too) and stepDribbleFeel (gets it last); while set, a boot lands at its swing's end
+ *  instead of the early touch-down lock. */
+export type GaitSlot={g?:((rT:number,duty:number,t:number)=>number)&((f:DribbleFeel,dt:number,speed:number,yaw:number,target:number,phase:number,reduced:boolean,orig:typeof stepDribbleFeel)=>void)};
 export const PROFILE_RANGES: Record<keyof PlayerProfile, [number, number]> = {
   height: [.94, 1.08], build: [.9, 1.18], legs: [.96, 1.06], stride: [.9, 1.15], cadence: [.9, 1.15],
   lean: [.8, 1.3], armSwing: [.8, 1.25], agility: [.85, 1.2], weight: [.85, 1.25], crouch: [.8, 1.3],
@@ -503,7 +509,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   let costumeId='none',clubCostume:ReturnType<typeof createClubCostume>;
   // Shape = customization × profile. Both are group scales/offsets on existing joints;
   // uniform hip scale avoids shearing the shin when the knee rotates.
-  let P:PlayerProfile={...IDENTITY_PROFILE},strideScale=1,profileScale=1,bodyScaleX=1,faceScaleX=1,shoulderX=.235;
+  let P:PlayerProfile&GaitSlot={...IDENTITY_PROFILE},strideScale=1,profileScale=1,bodyScaleX=1,faceScaleX=1,shoulderX=.235;
   const rootBase=new T.Vector3(1,1,1);
   // Torso shape scale before the squash spring multiplies it (the spring never changes geometry).
   const torsoBase=new T.Vector3(1,1,1);
@@ -1171,7 +1177,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     if(oldPivotSide&&oldPivotSide!==pivotSide){const i=oldPivotSide<0?0:1;replant[i]=replantTotal[i]=.18;replantAnchors[i].copy(shownFeet[i]);}
     const hardReset=discontinuity||!!sample||rideBase||reduced;
     // Dribble footwork (sole stop / drag-back / touch rhythm): stepped from this rig's own speed, yaw and gait phase.
-    if(feelOn&&dribbleActive&&!sample&&!rideBase){if(!feelLive||discontinuity){resetDribbleFeel(feel,yaw,phase);if(!discontinuity&&motion?.soleControl)startSoleControl(feel,motion.soleControl,reduced||effectiveTier()>=3);}else if(!frozen)stepDribbleFeel(feel,dt,speed,yaw,previousYaw+delta,phase,reduced||effectiveTier()>=3);feelLive=true;}else feelLive=false;
+    if(feelOn&&dribbleActive&&!sample&&!rideBase){if(!feelLive||discontinuity){resetDribbleFeel(feel,yaw,phase);if(!discontinuity&&motion?.soleControl)startSoleControl(feel,motion.soleControl,reduced||effectiveTier()>=3);}else if(!frozen)(P.g||stepDribbleFeel)(feel,dt,speed,yaw,previousYaw+delta,phase,reduced||effectiveTier()>=3,stepDribbleFeel);/* WALK-2: P.g = camViews/gait.ts's step (lazy, lag_camviews): today's step, then its touch accent */feelLive=true;}else feelLive=false;
     const flowingBody=!rideBase&&!reduced&&motion?.juggle===undefined&&motion?.shotStep===undefined&&!motion?.parachute&&!motion?.rooftopPose&&!swimming&&motion?.stunAge===undefined&&!motion?.wallSplat;
     const resetBody=hardReset||!flowingBody||!bodyResponseActive;
     const nextBodyMode=(action>0?1:0)+(receive>.05?2:0)+(jockey>.3?4:0)+(brake>.3?8:0)+(backpedal>.4?16:0)+(opening>.1?32:0)+(motion?.keeperReach&&motion.keeperReach>.1?64:0);
@@ -1392,7 +1398,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       const swing = Math.sin(recoveryT*Math.PI);
       // Stance speed matches travel (stride * duty), with swing clearance and flat support feet.
       const reachZ = stride*duty*.5;
-      let footZ = (stance ? reachZ-2*reachZ*t : -reachZ+2*reachZ*smooth(recoveryT)-GAIT_TUNE.plant*2*reachZ*(1-duty)/duty*t*(1-t)*(1-2*t))*stepAmount;/* WALK-1: + the stance's speed at both ends (lag_camviews; GAIT_TUNE in dribbleStop.ts) */
+      let footZ = (stance ? reachZ-2*reachZ*t : -reachZ+2*reachZ*(P.g||smooth)(recoveryT,duty,t))*stepAmount;/* WALK-2: P.g = the lazy camera-views chunk's swing curve (camViews/gait.ts: + the stance's speed at both ends) */
       let footX=footZ*gaitSide;
       // A defensive shuffle opens the leading foot and gathers the trailing foot;
       // it never crosses one boot through the other on a lateral step.
@@ -1482,7 +1488,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       // A boot still finishing a step (release or lift-off blend) lands when the blend ends, not mid-air.
       // A boot that was already on the pitch last frame locks on its first stance frame (no landing skid).
       // A late swing that is already back on the pitch has touched down: it holds too.
-      const touchDown=!stance&&t>.7&&!sample&&!reduced&&!motion?.juggle&&moving&&action===0&&(receive<.05||supportLeg)&&!reactFree&&shownFeet[index].y<.09&&!liftOff[index];
+      const touchDown=!P.g&&!stance&&t>.7&&!sample&&!reduced&&!motion?.juggle&&moving&&action===0&&(receive<.05||supportLeg)&&!reactFree&&shownFeet[index].y<.09&&!liftOff[index];/* WALK-2: with the slot (P.g) the swing ends at the stance's speed: it lands at its end, no early lock (a 1.4 cm drop + 2.4 m/s stop) */
       const gaitLock=(plantStance||touchDown)&&(stancePlanted[index]||shownFeet[index].y<.09&&!liftOff[index])&&!spent[index]&&!(replant[index]>0&&!footLocked[index]);
       let lockWeight=(pivotSide===side||gaitLock)&&!discontinuity?1:0;
       if(footLocked[index]&&!discontinuity)lockWeight=Math.max(lockWeight,lockBlend[index]);
