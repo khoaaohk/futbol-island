@@ -115,9 +115,52 @@ function away(name,x,z,f,ctx,y=0,asp=1440/900,o={}){const q0=standAt(x,z,y),g=pl
  return {name,s0,q,mxStep,peak:Math.max(...fr),over,rev,camd:q.map(s=>s.camd)};}
 const AWAYS=()=>[['school-front',98.2,2.8,4.516,mkCtx({}),0],['alley-awning',-31,-66,5.890,mkCtx({roofs:[AWN]}),0],['garden-house',116,-144,1.178,mkCtx({}),0],['museum-wing',153.6,180,1.5708,museumRoof(),5.23]];
 if(process.env.FIX9_TRACE){const m=process.env.FIX9_TRACE;
- if(m==='rua'){const r=ruaSide();console.log('rua side: jumps',r.j,'flips',r.fl,'moved',r.moved.toFixed(1),'\n camd',r.q.map(s=>s.camd.toFixed(1)).join(','),'\n rel',r.q.map(s=>s.rel.toFixed(0)).join(','),'\n share',r.q.map(s=>s.share.toFixed(2)).join(','));}
+ if(m==='rua'){const r=ruaSide();console.log('brg',r.q.map(s=>(s.brg*DEG).toFixed(0)).join(','));console.log('rua side: jumps',r.j,'flips',r.fl,'moved',r.moved.toFixed(1),'\n camd',r.q.map(s=>s.camd.toFixed(1)).join(','),'\n rel',r.q.map(s=>s.rel.toFixed(0)).join(','),'\n share',r.q.map(s=>s.share.toFixed(2)).join(','));}
  if(m==='away')for(const [n,x,z,f,ctx,y] of AWAYS()){const r=away(n,x,z,f,ctx,y);console.log(n,'stand ang',r.s0.ang.toFixed(0),'camd',r.s0.camd.toFixed(1),'| ang',r.q.map(s=>s.ang.toFixed(0)).join(','),'| camd',r.camd.map(v=>v.toFixed(1)).join(','),'| max step/0.2s',r.mxStep.toFixed(0),'peak deg/s',r.peak.toFixed(0),'overshoot',r.over.toFixed(0),'reversals',r.rev);}
  process.exit(0);}
+const B=!!BEFORE,tag=B?'release-3':'cam-fix-9';
+ok('H1 RUA ALLEY, walking sideways (A held 8 s from the audit film\'s start, 26,-129 facing 4.32), desktop + phone: <= 1 re-framing (camera distance jump > 1.5 m between 0.2 s samples), 0 side flips, the walker on screen',()=>{
+ for(const [sz,asp] of SIZES){const r=ruaSide(asp),off=r.q.filter(s=>s.share>=1).length;console.log(`     ${tag} ${sz}: re-framings ${r.j}, side flips ${r.fl}, biggest bearing step / 0.2 s ${r.mxd.toFixed(0)} deg, share ${Math.min(...r.q.map(s=>s.share)).toFixed(2)}..${Math.max(...r.q.map(s=>s.share)).toFixed(2)}, cut / off ${off}/40 | camd ${r.q.map(s=>s.camd.toFixed(1)).join(',')}`);
+  if(!B){assert.ok(r.j<=1,'re-framings '+r.j);assert.equal(r.fl,0);assert.equal(off,0);}}});
+/* the hand-over swing: frames with debug().swing; its starts, the spot changes during it, its peak bearing rate, its overshoot */
+function awayDbg(x,z,f,ctx,y,asp){const q0=standAt(x,z,y),g=play(ctx,{x:q0.x,y,z:q0.z,face:f},asp);for(let i=0;i<60;i++)g.step();let starts=0,was=false,peak=0,prev=null,re=0,dw=null;const sw=[];
+ for(let i=0;i<120;i++){const cam=g.step(0,-1),d=g.a.d.debug?.()||{},s=sample(cam,g.p),on=!!d.swing;if(on&&!was)starts++;if(on&&was&&dw&&String(d.dw)!==dw)re++;
+  if(prev&&Math.abs(g.p.y-prev.py)<1.5){const r=Math.abs(angW(s.brg-prev.brg))*DEG*30;if(on||B)peak=Math.max(peak,r);}if(on)sw.push(s.brg);was=on;dw=String(d.dw);prev={...s,py:g.p.y};}
+ let over=0;if(sw.length>2){const end=sw[sw.length-1],s0=Math.sign(angW(sw[0]-end));for(const b of sw){const dd=angW(b-end)*DEG;if(s0&&Math.sign(dd)===-s0)over=Math.max(over,Math.abs(dd));}}
+ return {starts,peak,re,over};}
+ok('H2 + H3 WALK AWAY from the wall (the audit\'s away films: school front, awning alley, Garden House, museum wing on its roof), desktop + phone, 4 s of W: ONE hand-over swing at most, no second re-solve during it, peak bearing rate round the walker <= 180 deg/s in it, the museum swing overshoot <= 5 deg (the Node walker drops off the museum roof in ONE frame: that cut is the drop, outside the swing)',()=>{
+ const bad=[];for(const [sz,asp] of SIZES)for(const [n,x,z,f,ctx,y] of AWAYS()){const r=away(n,x,z,f,ctx,y,asp),s=awayDbg(x,z,f,ctx,y,asp);
+  console.log(`     ${tag} ${sz} ${n.padEnd(12)}: biggest step / 0.2 s ${r.mxStep.toFixed(0)} deg, camd ${Math.min(...r.camd).toFixed(1)}..${Math.max(...r.camd).toFixed(1)}${B?`, peak ${s.peak.toFixed(0)} deg/s`:`; swings ${s.starts}, re-solves in it ${s.re}, peak in it ${s.peak.toFixed(0)} deg/s, overshoot ${s.over.toFixed(1)} deg`}`);
+  if(!B&&!(s.starts<=1&&s.re===0&&s.peak<=181&&(n!=='museum-wing'||s.over<=5)))bad.push(sz+' '+n);}
+ if(!B)assert.deepEqual(bad,[]);});
+const TURN6=[['museum-wing',153.6,180,0,'roof'],['alley-school',98,12,0],['alley-cay-hostel',566,-117,0],['alley-rua',26,-129,0],['halt-lily',-121,117.7,0,'st'],['halt-stn4',160.5,220.6,0,'st']];
+ok('H4 STEERING AT A WALL (the audit\'s 6 places where the view held through a 1 s right turn): D held 3 s; once walking in the new direction > 0.5 s the view comes round behind the travel when a spot there is valid (camera within 60 deg of the walker\'s back at the end), else stays a valid view',()=>{
+ let came=0,n=0;const rows=[];for(const [nm,x,z,f,kind] of TURN6){const pl=PLACES.find(p=>p[0]===nm)||[nm,x,z,kind];const {ctx,y,o}=kind==='roof'?{ctx:museumRoof(),y:5.23,o:{}}:placeCtx(pl);const q0=standAt(x,z,y),g=play(ctx,{x:q0.x,y,z:q0.z,face:f},1440/900,o);
+  for(let i=0;i<45;i++)g.step();const s0=sample(g.cam,g.p);for(let i=0;i<90;i++)g.step(1,0);const s=sample(g.cam,g.p);n++;if(Math.abs(s.ang)<=60)came++;rows.push(`${nm} ${s0.ang.toFixed(0)}->${s.ang.toFixed(0)} (share ${s.share.toFixed(2)})`);
+  if(!B)assert.ok(s.share<.45&&s.share>.1,nm+' share '+s.share);}
+ console.log(`     ${tag}: camera behind the travel (<= 60 deg) after 3 s of D at ${came}/${n}: ${rows.join(', ')}`);if(!B)assert.ok(came>=5,'came round '+came);});
+ok('H5 GET OFF (West Beach, the train standing; the ride camera beside / in the car until the claim drops): the FIRST frame after the release already looks along the platform, the lens never in a car, the walker in view (frames 0-5)',()=>{
+ const st=STATIONS.find(s=>s.name==='West Beach'),cars=standingCars(st),ground=()=>st.top,p={x:-399.9,y:st.top,z:-55.3,face:Math.atan2(st.nx,st.nz)};
+ for(const [sz,asp] of SIZES){const ctx=mkCtx({cars,ground,floorY:st.top}),cam=new T.PerspectiveCamera(40,asp,1,500),d=CD.createDirector(()=>ctx,{fast:true});const c0=cars[0];let rows=[],bad=0;
+  const fr=(ride)=>{d.pre(cam);cam.position.set(p.x+18,p.y+23,p.z+30);cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt:1/30,px:ride?c0.x:p.x,py:p.y,pz:ride?c0.z:p.z,face:p.face,vx:0,vz:0,bits:ride?16:0,reduced:false,phone:asp<1,lowFar:160});
+   if(ride){cam.position.set(c0.x+st.nx*.3,p.y+1.6,c0.z+st.nz*.3);cam.lookAt(c0.x+st.tx*5,p.y+1.4,c0.z+st.tz*5);}d.end(cam);return cam;};
+  fr(false);d.setView('behind',true);for(let i=0;i<20;i++)fr(false);for(let i=0;i<60;i++)fr(true);
+  for(let i=0;i<6;i++){const c=fr(false),f=new T.Vector3();c.getWorldDirection(f);const along=Math.abs(f.x*st.tx+f.z*st.tz)/Math.hypot(f.x,f.z),inC=inside(c.position,cars),sh=share(c,p);rows.push(`${along.toFixed(2)}${inC?' IN-CAR':''}/${sh.toFixed(2)}`);if(along<.8||inC||sh>.4||sh<.1)bad++;}
+  console.log(`     ${tag} ${sz}: frames 0-5 after Get off (along the platform / share): ${rows.join(' ')}`);if(!B)assert.equal(bad,0);}});
+ok('H6 PARACHUTE (Behind you + Close, desktop + phone): the whole canopy (top at 6.4 m) under the HUD row (screen y <= 0.40 of the half-height), the walker\'s feet in frame, looking down at the ground (pitch < -12 deg), the move eased',()=>{
+ for(const v of ['behind','close'])for(const [sz,asp] of SIZES){const p={x:0,y:120,z:-600,face:0,vz:2},a=rig(mkCtx({}),asp);a.frame(1/30,p,{bits:1});a.d.setView(v,true);let cam,mx=0,prev=null;for(let i=0;i<30;i++)cam=a.frame(1/30,p,{bits:1});
+  for(let i=0;i<150;i++){cam=a.frame(1/30,p,{bits:1,chute:true});const c=cam.position.clone();if(prev)mx=Math.max(mx,c.distanceTo(prev));prev=c;}
+  cam.updateMatrixWorld();const top=new T.Vector3(p.x,p.y+6.4,p.z).project(cam).y,feet=new T.Vector3(p.x,p.y,p.z).project(cam).y,rim=new T.Vector3(p.x+2.5,p.y+5.2,p.z).project(cam).x,f=new T.Vector3();cam.getWorldDirection(f);const pitch=Math.asin(f.y)*DEG;
+  console.log(`     ${tag} ${v} ${sz}: canopy top ${top.toFixed(2)}, feet ${feet.toFixed(2)}, rim x ${rim.toFixed(2)}, pitch ${pitch.toFixed(0)} deg, max step ${mx.toFixed(2)} m/frame`);
+  if(!B){assert.ok(top<=.4&&feet>-.8&&Math.abs(rim)<.95,'framing');assert.ok(pitch< -12,'down');assert.ok(mx<.8,'eased');}}});
+ok('H7 A WAITING ISLANDER on the sight line (Kick-about Sands platform, the train standing, the 4 waiting headings): standing in the line for 1 s = a side-step <= 1.2 m that leaves them >= 0.45 m off the line (a 1.2 m step at the lens moves the line 0.6 m half-way); one walking across at 1.4 m/s moves nothing (no twitch)',()=>{
+ const pl=PLACES.find(p=>p[0]==='halt-sands-train'),{ctx,y,o}=placeCtx(pl),q0=standAt(pl[1],pl[2],y),folk=[];ctx.folk=()=>folk;const rows=[];let bad=0;
+ for(let i=0;i<4;i++){const p={x:q0.x,y,z:q0.z,face:i*Math.PI/2};const a=rig(ctx,1440/900);folk.length=0;a.frame(1/30,p,o);a.d.setView('behind',true);let cam;for(let k=0;k<60;k++)cam=a.frame(1/30,p,o);
+  const c0=cam.position.clone(),m={x:(c0.x+p.x)/2,y,z:(c0.z+p.z)/2};folk.push(m);let mxS=0;for(let k=0;k<45;k++){cam=a.frame(1/30,p,o);mxS=Math.max(mxS,Math.abs(a.d.debug().folk||0));}
+  const c=cam.position,sx=p.x-c.x,sz=p.z-c.z,L=Math.hypot(sx,sz),pd=Math.abs((m.x-c.x)*sz-(m.z-c.z)*sx)/L,sh=share(cam,p);
+  /* walking past (a fresh view): across the line at 1.4 m/s, through its middle */const ux=-sz/L,uz=sx/L;folk.length=0;const a2=rig(ctx,1440/900);a2.frame(1/30,p,o);a2.d.setView('behind',true);for(let k=0;k<60;k++)a2.frame(1/30,p,o);const w={x:m.x-ux*3,y,z:m.z-uz*3};folk.push(w);let tw=0;for(let k=0;k<130;k++){w.x+=ux*1.4/30;w.z+=uz*1.4/30;a2.frame(1/30,p,o);tw=Math.max(tw,Math.abs(a2.d.debug().folk||0));}
+  rows.push(`h${i}: step ${mxS.toFixed(2)} m, off the line ${pd.toFixed(2)} m, share ${sh.toFixed(2)}, walker-by ${tw.toFixed(2)} m`);if(!B&&(mxS>1.2+1e-6||pd<.45||sh>.35||tw>.05))bad++;}
+ console.log(`     ${tag}: ${rows.join(' | ')}`);if(!B)assert.equal(bad,0);});
 /*TESTS*/
 console.log(failed?`\n${failed} FAILED`:'\nall camviews-fix9 checks passed');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

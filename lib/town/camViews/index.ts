@@ -201,6 +201,10 @@ const TRAIN_OUT={k:0,x:0,u:0,y:0};
  *  (trainRunning.ts carMatrixOf: the logical car, no rattle); a 16-float shim stands in for THREE.Matrix4 (no three import here). */
 export const CAR_REACH=45;
 const CARS:CarBox[]=[];
+/* CAM-FIX-9 (6; AUDIT-R3 C2: a waiting islander between the lens and the player filled the middle of the picture): the characters the frame
+   scan found (beans: townsfolk, field players, other players; rescanned every 4 s), read where they stand now for the director's side-step */
+let folkSrc:readonly {visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];const FOLK_OUT:{x:number;y:number;z:number}[]=[];
+export function folkNear(src:readonly {visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[],x:number,z:number,r:number,out=FOLK_OUT){out.length=0;for(const b of src){if(!b.visible)continue;const m=b.matrixWorld.elements;if(Math.abs(m[12]-x)<=r&&Math.abs(m[14]-z)<=r)out.push({x:m[12],y:m[13],z:m[14]});}return out;}
 const carM={elements:new Float64Array(16),makeBasis(x:V3,y:V3,z:V3){const e=this.elements;e[0]=x.x;e[1]=x.y;e[2]=x.z;e[4]=y.x;e[5]=y.y;e[6]=y.z;e[8]=z.x;e[9]=z.y;e[10]=z.z;return this;},setPosition(x:number,y:number,z:number){const e=this.elements;e[12]=x;e[13]=y;e[14]=z;return this;}};
 export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:number,out:never):unknown}|undefined,px:number,pz:number,out:CarBox[]=CARS){out.length=0;if(!T?.carMatrixOf||!T.states)return out;
  for(let k=0;k<T.states.length;k++)for(let c=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);}
@@ -227,7 +231,7 @@ function armCtx(){
   ctx={walls:withCars(boxGrid([...(w.walls??[]),...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
    ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;},
-   /* CAM-FIX-7 (2): the platform's long axis while a train stands / passes within 8 m (Get off faces along it) */axis:(x,z)=>CARS.length?carAxis(CARS,x,z,GET_OFF.r):null};
+   /* CAM-FIX-7 (2): the platform's long axis while a train stands / passes within 8 m (Get off faces along it) */axis:(x,z)=>CARS.length?carAxis(CARS,x,z,GET_OFF.r):null,folk:(x,z,r)=>folkNear(folkSrc,x,z,r)};
   return ctx;};
 }
 /** CAM-P0i (audit 5 + 14: the view flipped high / low three times in 6 s at the bowl's edge; flying along the outline flapped): the
@@ -338,7 +342,7 @@ function createRuntime(){
     frames that never reach the gate (3 in a row) wrap the renderer again; the gate's nesting guard keeps a double wrap harmless. */
  const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r)return;if(wrapped===r){if(cg.S.calls!==seen){seen=cg.S.calls;miss=0;return;}if(++miss<3)return;}miss=0;wrapped=r;seen=cg.S.calls;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);try{return orig.call(this,s,c);}finally{undo();const n=(this as {info?:{render?:{calls?:number}}}).info?.render?.calls;if(typeof n==='number')cg.S.draws=n;}};};/* CAM-P0k: the view's measured draws feed the far budget */
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,cap:xs?XS_CAP:undefined,lift:0};
- const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];let mark:HTMLElement|null=null,markS='',markA=NaN;
+ const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];folkSrc=beans;let mark:HTMLElement|null=null,markS='',markA=NaN;
  function dom(F:Fi2){
   for(const [k,sel] of DOM_CLAIMS){let on=false;try{on=!!document.querySelector(sel);}catch{/* no DOM */}if(on)d.claim(k);else d.release(k);}
   flags=(F.lessonPass?.phase?4:0)|(F.liveJoin?.joined?32:0);
