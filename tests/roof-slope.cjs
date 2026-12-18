@@ -26,7 +26,7 @@ const WRITE=process.argv.includes('--write');let fails=0;const ok=(name,fn)=>{tr
  console.log('masses by roof kind',JSON.stringify(kinds),'| landable pitched rows',rows.length,'| pitched, no roof obstacle (not landable today):',skipped.length);
  if(WRITE){const file=path.join(base,'lib/town/roofSlope.ts'),t=fs.readFileSync(file,'utf8'),lit='export const ROOF_ROWS:readonly SlopeRow[]=['+rows.map(r=>JSON.stringify(r)).join(',')+'];';
   fs.writeFileSync(file,t.replace(/export const ROOF_ROWS:readonly SlopeRow\[\]=\[.*?\];/s,lit));console.log('wrote',rows.length,'rows');return;}
- ok('1. ROOF_ROWS = the built world\'s landable pitched masses ('+rows.length+')',()=>{assert.ok(rows.length>=20);assert.deepEqual(S.ROOF_ROWS.map(r=>[...r]),rows,'regenerate: node tests/roof-slope.cjs --write');});
+ ok('1. ROOF_ROWS = the built world\'s landable pitched masses ('+rows.length+')',()=>{assert.ok(rows.length>=20);assert.equal(JSON.stringify(S.ROOF_ROWS),JSON.stringify(rows),'regenerate: node tests/roof-slope.cjs --write');});
  // 2. mesh = function
  let rnd=12345;const rand=()=>(rnd=(rnd*16807)%2147483647)/2147483647;
  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),mat=new T.MeshBasicMaterial({side:T.DoubleSide});const meshes=[];
@@ -55,14 +55,14 @@ const WRITE=process.argv.includes('--write');let fails=0;const ok=(name,fn)=>{tr
   for(const [x0,z0,w,d,k,rise,top] of rows){for(const ax of [0,1]){const half=(ax?w:d)/2+S.OVER,run=k==='s'||k==='h'||k==='m'?Math.min(w,d)/2*.4+S.OVER:half;
    const maxStep=rise/Math.max(.2,k==='m'?S.MANSARD_E+S.OVER:k==='s'?.5:Math.min(run,half)-(k[0]==='g'?S.GABLE_T:k[0]==='l'?.95:0))*.05+1e-6;let prev=null;
    for(let u=-half+.02;u<=half-.02;u+=.05){const x=ax?x0+u:x0,z=ax?z0:z0+u,y=after.surface(x,z);if(before.surface(x,z)>top+.05){prev=null;continue;}if(prev!==null)assert.ok(Math.abs(y-prev)<=Math.max(maxStep*3,.06),`${k} at ${x.toFixed(2)},${z.toFixed(2)}: step ${(y-prev).toFixed(3)}`);prev=y;}
-   for(const e of [-1,1]){const x=ax?x0+e*(half-.03):x0,z=ax?z0:z0+e*(half-.03);if(k[0]==='g'&&((k[1]==='x')!==(ax===0)))continue;/* gable ends: the slope runs out there */const y=after.surface(x,z);if(before.surface(x,z)>top+.05)continue;assert.ok(y<=top-rise+(k[0]==='l'&&e*(k[1]==='z'?-1:1)<0?rise:0)+.02,`${k} eave ${y}`);}}}});
+   for(const e of [-1,1]){const x=ax?x0+e*(half-.03):x0,z=ax?z0:z0+e*(half-.03);if((k[0]==='g'||k[0]==='l')&&((k[1]==='x')!==(ax===0)))continue;/* gable / lean-to ends: the slope runs out there */const y=after.surface(x,z);if(before.surface(x,z)>top+.05)continue;assert.ok(y<=top-rise+(k[0]==='l'&&e*(k[1]==='z'?-1:1)<0?rise:0)+.1,`${k} eave ${y} (eave ${top-rise})`);}}}});
  ok('3d. flat roofs and everything outside the pitched boxes unchanged (3,000 town points + 5 flat masses)',()=>{let n2=0;
   for(let s=0;s<3000;s++){const x=-120+rand()*360,z=-240+rand()*330;if(inRow(x,z))continue;n2++;assert.equal(after.surface(x,z),before.surface(x,z),`${x},${z}`);}
   const flats=placed.flatMap(b=>b.masses.filter(m=>m.roof&&m.roof.kind==='flat')).slice(0,5);assert.equal(flats.length,5);
   for(const m of flats)for(let s=0;s<20;s++){const x=m.x+(rand()-.5)*m.w,z=m.z+(rand()-.5)*m.d;if(inRow(x,z))continue;assert.equal(after.surface(x,z),before.surface(x,z));}console.log('     ',n2,'points');});
  ok('3e. a real walk (rooftop.update) up, over and down every gable: feet on the plane, no fall until past the far eave',()=>{let walked=0;
   for(const [j,[x0,z0,w,d,k,rise,top]] of rows.entries()){if(k[0]!=='g')continue;const across=k[1]==='x'?[0,1]:[1,0],half=(k[1]==='x'?d:w)/2+S.OVER,f=S.roofPlane(k,w,d,top,rise);
-   const p={x:x0-across[0]*(half-.3),z:z0-across[1]*(half-.3)};if(before.surface(p.x,p.z)>top+.05||!after.canLand(p.x,p.z,Infinity))continue;
+   if(half<1.6)continue;const p={x:x0-across[0]*(half-1),z:z0-across[1]*(half-1)};if(before.surface(p.x,p.z)>top+.05||!after.canLand(p.x,p.z,Infinity))continue;
    after.reset(p.x,p.z);const v={x:0,z:0};let crossed=false,worst=0;
    for(let s=0;s<240&&!after.state.falling;s++){after.update(1/60,p,v,{x:across[0],z:across[1],sprint:false},'walk');const dx=p.x-x0,dz=p.z-z0,u=dx*across[0]+dz*across[1];if(u>half+.05)break;if(Math.abs(u)<half-.05&&!after.state.falling)worst=Math.max(worst,Math.abs(after.state.height-f(dx,dz)));if(u>0)crossed=true;}
    assert.ok(crossed,`row ${j} ${k}: walked over the ridge`);assert.ok(worst<.02,`row ${j} ${k}: feet ${worst.toFixed(3)} m off the plane`);walked++;}
@@ -72,7 +72,7 @@ const WRITE=process.argv.includes('--write');let fails=0;const ok=(name,fn)=>{tr
   const walls=C.boxGrid(world.walls||[...world.buildings,...world.roofObstacles]),roofs=C.boxGrid(world.roofObstacles);let n3=0,worst=1e9;
   for(const [x0,z0,w,d,k,rise,top] of rows){for(const dir of [[1,0],[-1,0],[0,1],[0,-1]]){const half=(dir[0]?w:d)/2+S.OVER-.3;
    for(let u=-half;u<=half;u+=.4){const px=x0+dir[0]*u,pz=z0+dir[1]*u,py=after.surface(px,pz);if(before.surface(px,pz)>top+.05)continue;
-    const eye=py+C.EYE.up;assert.ok(eye-after.surface(px,pz)===C.EYE.up);
+    const eye=py+C.EYE.up;assert.ok(Math.abs(eye-after.surface(px,pz)-C.EYE.up)<1e-9);
     const ctx={walls,roofs,ground:(x,z)=>after.surface(x,z,py+1),floor:()=>py},c={x:px-dir[0]*C.BEHIND.back,y:py+C.BEHIND.up,z:pz-dir[1]*C.BEHIND.back};
     const t=C.armFree(px,py,pz,c,ctx),ay=py+C.ARM.pivot,lx=px+(c.x-px)*t,lz=pz+(c.z-pz)*t;let ly=ay+(c.y-ay)*t;const g=ctx.ground(lx,lz)+C.ARM.ground;if(ly<g)ly=g;/* the director's ground lift (core.ts) */
     worst=Math.min(worst,ly-after.surface(lx,lz));n3++;

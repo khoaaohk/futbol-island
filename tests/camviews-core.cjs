@@ -51,7 +51,7 @@ ok('2 Classic identity: stick axes = AX0; mapping equals Town\'s literal constan
  for(let i=0;i<200;i++){const sx=rnd()*2-1,sy=rnd()*2-1,A=d.stickInput(sx,sy);assert.equal(A,C.AX0);
   assert.equal(sx*A.c+sy*A.s,sx*.857+sy*.515);assert.equal(-sx*A.s+sy*A.c,-sx*.515+sy*.857);}
  // the Town sites read the same names
- const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(/const CX:\{c:number;s:number;f:\(c:T\.PerspectiveCamera,p:number\)=>void\}=\{c:\.857,s:\.515,f:\(\)=>\{\}\};/.test(src));assert.equal((src.match(/\*\.857|\*\.515/g)||[]).length,0,'no hard-coded heading left');
+ const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(/const CX:\{c:number;s:number;f:\(c:T\.PerspectiveCamera,p:number\)=>void;r\?:ReturnType<typeof createRooftopTravel>\}=\{c:\.857,s:\.515,f:\(\)=>\{\}\};/.test(src));/* ROOF-1: + r (the rooftop, set once: CX.r=rooftop) */assert.equal((src.match(/CX\.r=rooftop;/g)||[]).length,1);assert.equal((src.match(/\*\.857|\*\.515/g)||[]).length,0,'no hard-coded heading left');
  assert.equal((src.match(/\*CX\.c\+\w+\*CX\.s/g)||[]).length,5,'5 heading sites (stick x3, ride drive, walk intent)');assert.equal((src.match(/CX\.f\(camera,/g)||[]).length,3,'3 hook calls');});
 
 function walk(a,secs,v,o={},dtOf=()=>1/60){let t=0,x=0,z=0,i=0;const out=[];while(t<secs){const dt=dtOf(i++);t+=dt;x+=v.x*dt;z+=v.z*dt;out.push({t,cam:a.frame(dt,{x,y:0,z,face:Math.atan2(v.x,v.z),vx:v.x,vz:v.z},o(t)).position.clone(),fov:a.cam.fov,far:a.cam.far});}return out;}
@@ -100,7 +100,7 @@ ok('6 copies pinned (CAM-P0b: the lazy chunk imports nothing the first-load chun
  const V=fs.readFileSync(path.join(base,'lib/town/venues.ts'),'utf8');assert.ok(V.includes('x:STADIUM.x,z:STADIUM.z,width:STADIUM.pitchW,length:STADIUM.pitchL'),'STADIUM_VENUE still built from STADIUM');
  assert.equal(I.WATER_Y,load(path.join(base,'lib/town/water/waterDepth.ts')).WATER_LEVEL);
  assert.equal(J(I.XS_SIZES),J(load(path.join(base,'lib/graphics/pxClass.ts')).XS_CLASS_SIZES));
- assert.ok(!/^import(?!.*from '\.\/(core|content)')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core');});
+ assert.ok(!/^import(?!.*from '(\.\/(core|content)|\.\.\/roofSlope)')/m.test(fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8')),'index.ts imports only ./core, ./content and ../roofSlope (ROOF-1)');assert.ok(!/^import /m.test(fs.readFileSync(path.join(base,'lib/town/roofSlope.ts'),'utf8')),'roofSlope.ts imports nothing');});
 // ---- controls (owner Dec 16: "when moving up key and moving forward, it turns to the side") ----
 function walker(view,h0,orbitPx=0,ride={speed:3.6,acc:10},opt){const a=rig(undefined,1.78,opt);const W={x:0,z:0,vx:0,vz:0,face:h0};let t=0;const dt=1/60;
  a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.setView(view,true);if(orbitPx){a.frame(dt,{x:0,y:0,z:0,face:h0});a.d.orbitBy(orbitPx,false);}

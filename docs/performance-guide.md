@@ -7751,3 +7751,9 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   no new programs. Frame time: no difference measurable headless (render proxy within noise). Not measured on a real phone; the
   saving is blended overdraw (the expensive part on phone GPUs), not a claimed temperature change.
 - Tests: `tests/sunset-lights.cjs` (Sunset = Day for every light effect, Night on, escape restores), `night-atmosphere` pin updated.
+
+## ROOF-1: pitched roofs walked as planes (Dec 17 2026, dark: with `lag_camviews`; `&lag_roofslope=0` off)
+
+- Before: each comic-facade extra storey (gable / lean-to / hip / mansard / spire, `comicFacades.ts` massKit) was one roof-obstacle box with top = the ridge, so the walk surface on a pitched roof was the ridge everywhere out to the eaves (the walker floated; obvious from Behind you / Eye level).
+- Now (`lib/town/roofSlope.ts`, in the lazy camera-views chunk, no imports): once at load, 38 landable pitched roofs (`ROOF_ROWS`, generated from the built comic world by `node tests/roof-slope.cjs --write`) get a height function = the mesh's own planes; their landing surface height and roof-obstacle top become the eave. First-load: one optional call in `rooftopTravel.surface`, `L:landingSurfaces` on its return, `CX.r=rooftop` in Town (the camera chunk also uses it for its ground on production hosts, where `__fi2.rooftop` is absent).
+- Cost: ~38 rows matched once at load; one closure call per surface query on a pitched roof; nothing per frame otherwise. Pinned by `tests/roof-slope.cjs` (mesh vs function within 5 cm, ridge continuity, eaves, everything else unchanged, a real walk, camera arm). No device measurement.
