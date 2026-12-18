@@ -28,9 +28,10 @@ ok('A3 first frames: the boot view set before the first frame is drawn from the 
    d.post(cam,{dt:i===0?0:1/60,px:P.x,py:P.y,pz:P.z,face:Math.atan2(-16,-33),vx:0,vz:0,bits:0,reduced:false,phone:ph,lowFar:160});d.end(cam);poses.push(cam.position.clone());
    if(i===0){assert.ok(d.writing,'the view draws the first frame');const dist=Math.hypot(cam.position.x-P.x,cam.position.z-P.z);assert.ok(dist<9&&cam.position.y-P.y<5,'frame 1 is Behind you (low, close), not the high Original: '+dist.toFixed(1)+' m, '+(cam.position.y-P.y).toFixed(1)+' m up');}}
   let mx=0;for(let i=1;i<30;i++)mx=Math.max(mx,poses[i].distanceTo(poses[i-1]));assert.ok(mx<.05,'no swing over 30 frames: max step '+mx.toFixed(3)+' m');}});
-ok('A4 the switch OFF: the views chunk is never loaded (no default change for regular players)',()=>{
+ok('A4 (LIVE-1 Dec 18: ON for everyone) the switch OFF (?lag_camviews=0 / ?lag=0): the views chunk is never loaded; plain /play and returns load it',()=>{
  const tab={v:null,get(){return this.v;},set(x){this.v=x;}};
- for(const q of ['','?from=resume','?lag=0&lag_camviews=1','?lag_camviews=0'])assert.equal(RS.camViewsWanted(q,tab),false,q);
+ for(const q of ['?lag=0&lag_camviews=1','?lag_camviews=0'])assert.equal(RS.camViewsWanted(q,tab),false,q);
+ tab.v=null;for(const q of ['','?from=resume'])assert.equal(RS.camViewsWanted(q,tab),true,q);
  assert.equal(RS.camViewsWanted('?lag_camviews=1',tab),true);
  assert.ok(/const CX:\{[^}]*\}=\{c:\.857,s:\.515,f:\(\)=>\{\}\}/.test(src('components/Town.tsx')),'Town\'s hook is a no-op until the chunk boots');
  assert.ok(/const v=safeGet\(\);if\(v!=='classic'\)g\.__fiCV\.d\.setView\(v,true\)/.test(src('lib/town/camViews/index.ts')),'the boot sets the saved / default view instantly');});
