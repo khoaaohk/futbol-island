@@ -7768,3 +7768,12 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   empty ground. While it is ready the draw budget buys no far detail batches. Material: one MeshStandardMaterial({vertexColors}) of the
   scene's own class = the static-region program: +0 programs (measured: renderer.info.programs unchanged), +1 material.
 - Size (whole island): default ~49k triangles / ~370 KB gzip / ~1.7 MB GPU; s2 ~44k / ~357 KB / ~1.5 MB; 10 super-tile draws in all.
+- FAR-2 (Dec 18 2026): the generator v2: complex pieces clustered per piece in their own frame (no merges across buildings); a
+  box-like piece's clusters snapped onto its main wall planes / top; facade detail (frames, sills, balconies, parapets) within 1.3 m of a
+  simple body piece dropped (it was the lumps + the small dark rooftop bits: ~200k source triangles); each output face coloured from the
+  source faces facing the same way; vertical faces cut into the window panes' rows (by day 30 % toward the pane colour) with a per-vertex
+  lit fraction (`gw` bytes). Night: when the window material glows (>= .9, night only) the far layer swaps to 16-bit colours = day
+  albedo + lit fraction x the windows' glow x 6 (read x 1/2048 through the material colour: no emissive per vertex, no new program);
+  made on the first night only (+~0.9 MB GPU then). A tile now stays drawn until it is wholly inside 0.6 D (was 0.9) and the pop count
+  takes a batch over a drawn 100 m tile as a replacement of its stand-in. Sizes v2: default ~51k triangles / ~389 KB gzip / 1.76 MB
+  GPU; s2 ~46k / ~376 KB / 1.59 MB. Runtime moved into the camera views' chunk (its own chunk cost +8 B of first load).

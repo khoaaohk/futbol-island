@@ -20,11 +20,13 @@
  */
 export const FAR={/** m: tiles nearer than this never draw their far mesh (close up the clusters / lumps would show through gaps) */nearMin:45,
  /** x the content distance */nearK:.3,/** m of hysteresis to come back */hyst:10,/** s after the first low-view frame before the file is fetched (idle) */delay:2.5,
- /** a tile wholly inside this x the content distance is covered by the drawn detail: its far mesh is not drawn (saves its draw in town) */cover:.9,
+ /** a tile wholly inside this x the content distance is covered by the drawn detail: its far mesh is not drawn (saves its draw in town;
+ FAR-2: .9 -> .6: a tile kept to well inside the detail, so a batch at the content edge always lands on a drawn stand-in) */cover:.6,
  /** polygon offset (depth units) that keeps the underlay behind the real surfaces */offF:2,offU:4,
  /** FAR-2 night: a lit-window face's albedo = its day albedo + its lit fraction x the town windows' glow colour x nightGain (the far
   *  layer has no emissive per vertex: at night its colours go to a 16-bit attribute read x 1/NIGHT_ONE, so an albedo can pass 1);
-  *  the town's windows glow from the window material's own emissive (world.ts updateTrafficSignals: night only, 1.3) */nightGain:5,
+  *  the town's windows glow from the window material's own emissive (world.ts updateTrafficSignals: night only, 1.3); FAR-2 calibrated on
+  *  far1/pictures/FAR2-night-calib2.jpg: 6 = the far rows as bright as the detailed lit windows (10 too hot) */nightGain:6,
  /** window material emissiveIntensity at / over which the far layer shows its lit rows (Sunset = Day for lights: 0 / dusk .26) */nightOn:.9} as const;
 const NIGHT_ONE=2048;
 export const FAR_MAGIC=0x31464946;// 'FIF1'
@@ -101,7 +103,7 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch}){
     const w=superDraw(on);t.all.visible=w==='all';if(w==='all')n++;t.mem.forEach((q,i)=>{q.m.visible=w==='some'&&on[i];if(q.m.visible)n++;});}
    S.drawn=n;S.drawnTris=tr;},
   /** Is the far layer drawing at (x, z)? (pop counter: a batch shown over a drawn tile is a refinement, not a pop from empty) */
-  covers(x:number,z:number){if(S.state!=='ready'||!S.on)return false;for(const t of tiles)for(const q of t.mem)if(x>=q.x0-1&&x<=q.x1+1&&z>=q.z0-1&&z<=q.z1+1&&S.shown.has(q.k))return true;return false;},
+  covers(x:number,z:number){if(S.state!=='ready'||!S.on)return false;/* FAR-2: the 100 m tile under (x, z) drawn = the batch replaces its tile's stand-in (a mixed batch's centre can sit outside its tile's far box) */if(S.shown.has('t'+Math.floor(x/100)+'_'+Math.floor(z/100)))return true;for(const t of tiles)for(const q of t.mem)if(x>=q.x0-1&&x<=q.x1+1&&z>=q.z0-1&&z<=q.z1+1&&S.shown.has(q.k))return true;return false;},
   ready:()=>S.state==='ready',
   /** test seam (picture runs): the night gain; drops the made night colours */tune(o:{gain?:number}){if(o.gain!==undefined){gain=o.gain;for(const t of tiles)t.cn=null;S.nightGpu=0;if(S.night){S.night=false;night();}}},
   /** Around the gated render only. */
