@@ -41,7 +41,11 @@ export type ChunkAttribute={array:ViewArray;type:ElemType;itemSize:number;normal
 export type PackChunk={key:string;packId:string;count:number;attributes:Record<string,ChunkAttribute>;index:{array:Uint16Array|Uint32Array;type:'u16'|'u32'}|null;
  drawRange:{start:number;count:number}|null;groups:{start:number;count:number;materialIndex?:number}[]|null;
  /** [cx,cy,cz,r] and [minX,minY,minZ,maxX,maxY,maxZ] from the bake: no bounds compute on the device. */ sphere:[number,number,number,number];box:[number,number,number,number,number,number];
- /** bake metadata passed through (today {i: merge index, tag, mat, cast}). */ meta:Record<string,unknown>|null};
+ /** bake metadata passed through (today {i: merge index, tag, mat, cast}). */ meta:Record<string,unknown>|null;
+ /** WELD-1 (lag_weld): the remap of a chunk left unexpanded (attributes = its stored vertices); chunkToGeometry finishes it */w?:Int32Array|null|false};
+/** WELD-1 (lag_weld, DARK; _recovery-nov20/WELD-1.md): islandPackWeld.ts sets `on` (a remapped chunk is then left unexpanded), `f`
+ *  (finish one: weld or expand) and `r` (prebuiltData hands it each prop / gashapon vertex run to re-point). Empty = today. */
+export const packWeld:{on?:boolean;f?:(c:PackChunk,meta?:unknown)=>PackChunk;r?:(run:{start:number;count:number},ref:unknown)=>void}={};
 export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[];/** area-load pool: call once nothing views the decode buffer any more */done?:()=>void};
 export type FetchLike=(url:string,init?:RequestInit)=>Promise<Response>;
 type CacheLike={match(url:string):Promise<Response|undefined>;put(url:string,r:Response):Promise<void>;delete(url:string|Request):Promise<boolean>;keys?():Promise<readonly (Request|{url:string})[]>};
@@ -152,15 +156,15 @@ function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLen
  const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>len)throw new PrebuiltUnavailable('integrity',id+' section');};
  for(const c of head.chunks){const attributes:Record<string,ChunkAttribute>={};
   if((c.r||Object.values(c.a).some(a=>a.q))&&head.v<2)throw new PrebuiltUnavailable('integrity',id+' q1 in v'+head.v);
-  const map=c.r?readRemap(u8,start,c.r,c.count,id):null;
+  const map=c.r?readRemap(u8,start,c.r,c.count,id):null,W=packWeld.on&&map;
   for(const name in c.a){const a=c.a[name];let arr:ViewArray;
    if(a.q){if(a.t!=='f32')throw new PrebuiltUnavailable('integrity',id+' q1 type');arr=decodeQ1Attr(u8,start,a as Parameters<typeof decodeQ1Attr>[2],id);}
    else{check(a.o,a.l,a.t);arr=view(buffer,a.t,start+a.o,a.l);}
-   if(map)arr=expandRemap(arr,a.s,map,c.r!.u,id);
+   if(map&&!W)arr=expandRemap(arr,a.s,map,c.r!.u,id);
    attributes[name]={array:arr,type:a.t,itemSize:a.s,normalized:!!a.n};}
   let index:PackChunk['index']=null;
   if(c.x){const x=c.x;check(x.o,x.l,x.t);const arr=view(buffer,x.t,start+x.o,x.l) as Uint16Array|Uint32Array;if(x.f==='d')unfilterIndex(u8,start+x.o,x.l,ELEM[x.t],arr);index={array:arr,type:x.t};}
-  yield {key:c.key,packId:id,count:c.count,attributes,index,drawRange:c.draw?{start:c.draw[0],count:c.draw[1]}:null,groups:c.groups??null,sphere:c.sphere,box:c.box,meta:c.m??null};}
+  yield {key:c.key,packId:id,count:c.count,attributes,index,drawRange:c.draw?{start:c.draw[0],count:c.draw[1]}:null,groups:c.groups??null,sphere:c.sphere,box:c.box,meta:c.m??null,w:W};}
 }
 
 const sleep=(ms:number,signal?:AbortSignal)=>new Promise<void>((res,rej)=>{const t=setTimeout(res,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);rej(new PrebuiltUnavailable('aborted'));},{once:true});});

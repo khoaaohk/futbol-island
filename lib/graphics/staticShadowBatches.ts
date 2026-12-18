@@ -70,13 +70,16 @@ export function beginStaticShadowBatches(plan:StaticShadowPlan,fast=false){
    const pm=plan.groups[slot.group].members[slot.member],group=groups[slot.group];
    if(group.members[slot.member])throw new Error('static shadow batches: chunk '+id+' added twice');
    const p=mesh.geometry.getAttribute('position'),idx=mesh.geometry.index,n=Math.min(idx?.count??p.count,(mesh.userData.shadowCount as number|undefined)??Infinity);
-   if(p.count!==pm.vertexCount||n!==pm.indexCount)throw new Error(`static shadow batches: chunk ${id} counts ${p.count}/${n} differ from the plan ${pm.vertexCount}/${pm.indexCount}`);
+   if(p.count>pm.vertexCount||n!==pm.indexCount)throw new Error(`static shadow batches: chunk ${id} counts ${p.count}/${n} differ from the plan ${pm.vertexCount}/${pm.indexCount}`);
    mesh.updateMatrixWorld(true);const v=new T.Vector3(),out=group.positions;
    const pa=(p as T.BufferAttribute).array as ArrayLike<number>|undefined,ia=idx?.array as ArrayLike<number>|undefined;
    // pack-place (lag_packfast): a plain Float32 xyz attribute on an identity world matrix (every pre-built chunk: the slots sit at the
    // scene origin) is copied as is (one memcpy), and the index read straight from its array: the same numbers, no per-vertex Vector3 work
    if(fast&&pa instanceof Float32Array&&p.itemSize===3&&!p.normalized&&!(p as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&mesh.matrixWorld.equals(IDENTITY)&&pa.length>=p.count*3)out.set(pa.subarray(0,p.count*3),pm.vertex*3);
    else for(let i=0,o=pm.vertex*3;i<p.count;i++,o+=3){v.fromBufferAttribute(p as T.BufferAttribute,i).applyMatrix4(mesh.matrixWorld);out[o]=v.x;out[o+1]=v.y;out[o+2]=v.z;}
+   // WELD-1 (lag_weld): a welded chunk (fewer vertices, same triangles) fills less than its planned slot: the rest repeat its last vertex
+   // (unreferenced; the batch's bounds stay the chunks')
+   for(let o=(pm.vertex+p.count)*3;o<(pm.vertex+pm.vertexCount)*3;o++)out[o]=out[o-3];
    const ix=group.indices;
    if(fast&&ia&&(ia instanceof Uint16Array||ia instanceof Uint32Array)){const b=pm.vertex;for(let i=0,k=pm.index;i<n;i++)ix[k++]=b+ia[i];}
    else for(let i=0,k=pm.index;i<n;i++)ix[k++]=pm.vertex+(idx?idx.getX(i):i);

@@ -3,6 +3,7 @@ import * as T from 'three';
 import {CHUNK_PREFIX} from './prebuiltMeta';
 import {clothWindState,setClothWindState} from '../graphics/clothWind';
 import {islandGashaponMachines} from '../gashapon/machines';
+import {packWeld} from './islandPacks';
 /**
  * Prebuilt island, GAMEPLAY DATA (Nov 30 2026, lane "bake-data"; PREBUILT-ISLAND-PLAN.md §1b, §5).
  *
@@ -122,6 +123,9 @@ export function makeGashaponStatic(byId:Map<string,{attribute:T.BufferAttribute;
  show(id:string){for(const r of byId.get(id)??[]){if(!r.saved)continue;(r.attribute.array as Float32Array).set(r.saved,r.start*3);r.attribute.clearUpdateRanges();r.attribute.addUpdateRange(r.start*3,r.saved.length);r.attribute.needsUpdate=true;r.saved=undefined;}},
  has:(id:string)=>(byId.get(id)?.length??0)>0,
 };}
+/** WELD-1 (lag_weld, DARK): a vertex run of a baked chunk is handed to the weld (islandPackWeld.ts), which re-points its start / count
+ *  when that chunk keeps each stored vertex once. Off: nothing. */
+function weldRun<R>(q:R,ref:unknown):R{packWeld.r?.(q as {start:number;count:number},ref);return q;}/* a declaration: a generic arrow breaks the tests' TS loaders */
 /**
  * Write the bake's data into `target`. 'pre': `target` holds world.ts's local arrays at batch-prep (any subset of DATA_FIELDS /
  * DATA_OBJECTS; `walls` is ignored: world.ts builds it at return). 'final': `target` is the returned world (needs `ctx`).
@@ -138,7 +142,7 @@ export function* applyWorldData__steps(target:Record<string,unknown>,data:WorldD
  if(!ctx)throw new Error('world data: the final stage needs the scene and the chunks');if(paceDue())yield;
  const specs=target.propSpecs as Row[]|undefined;if(paceDue())yield;
  if(specs){const fresh=data.propSpecs.map(s=>{const o:Row={};for(const [k,v] of Object.entries(s)){
-    if(k==='parts')o.parts=(v as Row[]).map(p=>{const q:Row={attribute:positionOf(resolveObject(p.r as RefV1,ctx)),start:p.s,count:p.n};for(const [pk,pv] of Object.entries(p))if(pk!=='r'&&pk!=='s'&&pk!=='n')q[pk]=pv;return q;});
+    if(k==='parts')o.parts=(v as Row[]).map(p=>{const q:Row={attribute:positionOf(resolveObject(p.r as RefV1,ctx)),start:p.s,count:p.n};for(const [pk,pv] of Object.entries(p))if(pk!=='r'&&pk!=='s'&&pk!=='n')q[pk]=pv;return weldRun(q,p.r);});
     else if(k==='light'){const l=v as {r:RefV1;i:number};o.light={mesh:resolveObject(l.r,ctx),index:l.i};}
     else o[k]=structuredClone(v);}return o;});
   // a spec the device already built over the same buffer run (plaza flags, stadium lamps) keeps its identity
@@ -148,7 +152,7 @@ export function* applyWorldData__steps(target:Record<string,unknown>,data:WorldD
    if(i<0)return f;const s=l!.splice(i,1)[0];for(const k of Object.keys(s))delete s[k];Object.assign(s,f);return s;});
   specs.length=0;for(const s of out)specs.push(s);}if(paceDue())yield;
  const gs=target.gashaponStatic as Record<string,unknown>|undefined;if(paceDue())yield;
- if(gs){const byId=new Map(data.gashapon.map(([id,runs])=>[id,runs.map(r=>({attribute:positionOf(resolveObject(r.r,ctx)),start:r.s,count:r.n}))]));Object.assign(gs,makeGashaponStatic(byId));}if(paceDue())yield;
+ if(gs){const byId=new Map(data.gashapon.map(([id,runs])=>[id,runs.map(r=>weldRun({attribute:positionOf(resolveObject(r.r,ctx)),start:r.s,count:r.n},r.r))]));Object.assign(gs,makeGashaponStatic(byId));}if(paceDue())yield;
  setClothWindState(data.cloth);
 }
 /** title-smooth: the same build in one call (other callers, tests); the warm uses applyWorldData__steps. */

@@ -321,7 +321,7 @@ function showSlot(s:Slot){const k=s.mesh.userData[AREA_MASK];if(typeof k==='numb
 const arrBytesOf=(c:PackChunk)=>{let n=c.index?.array.byteLength??0;for(const k in c.attributes)n+=c.attributes[k].array.byteLength;return n;};
 /** One chunk into its slot (the stream's per-chunk body; phase 2 uses it too). Returns the new geometry. */
 function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{addChunk(m:T.Mesh):void}|null):T.BufferGeometry{
- const g=chunkToGeometry(c),old=s.mesh.geometry;
+ const g=chunkToGeometry(c,s.meta),old=s.mesh.geometry;
  // area-load: move the data into the slot's kept position attribute object (see placeholder)
  const kept=old.userData.areaPos as T.BufferAttribute|undefined,np=g.getAttribute('position') as T.BufferAttribute|undefined;
  if(kept&&np&&!(np as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute){kept.array=np.array;(kept as {count:number}).count=np.count;kept.itemSize=np.itemSize;kept.normalized=np.normalized;kept.needsUpdate=true;g.setAttribute('position',kept);}
