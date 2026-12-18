@@ -9,6 +9,7 @@ import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
+import {propCamBoxes} from './props';/* CAM-FIX-6 (C) */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
@@ -204,7 +205,9 @@ function armCtx(){
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
   const crowns:Box[]=[],sf=rtop();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
   const tr=()=>g.__fi2?.trains;
-  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()&&!pin?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[])]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
+  /* CAM-FIX-6 (C): camera-only boxes for the station / halt name boards, the halts' shelters (wall + lean-to roof) and the beach umbrellas, from the train obstacles + the beach prop list that built them (props.ts) */
+  const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
+  ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
    ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;}};
   return ctx;};
