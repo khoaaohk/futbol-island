@@ -246,7 +246,7 @@ ok('20 CAM-P0h cost: the stadium\'s baked dress to 1.5 D (none while the bowl is
  const c0=gate.S.calls,u=gate.before(sc,cam);assert.ok(u);assert.equal(gate.before(sc,cam),null,'nested: no-op');assert.equal(gate.S.calls,c0+2,'calls counted');
  assert.equal(shell.visible,true,'the shell never');assert.equal(dressNear.visible,true,'dress 180 m < 1.5 x 130');assert.equal(dressFar.visible,false,'dress 280 m > 195');
  assert.equal(hill.visible,false,'land past 600 m');assert.equal(hillNear.visible,true,'land at 460 m');assert.equal(shore.children[0].visible,false);assert.equal(shore.children[1].visible,true);
- assert.equal(cat.visible,false,'catenary by name (200 m radius) past D');assert.equal(wide.children[1].visible,false,'grounding: ground overlay past 1.6 D on a phone');assert.equal(decals.visible,false,'decals by their instances (550 m)');
+ assert.equal(cat.visible,true,'POP-1: the catenary by name (200 m radius, edge 200 m) past D is drawn: its own shader thins it out 300-420 m (WIRE_OUT 430)');assert.equal(wide.children[1].visible,false,'grounding: ground overlay past 1.6 D on a phone');assert.equal(decals.visible,false,'decals by their instances (550 m)');
  assert.equal(sky.material.uniforms.uSoft.value,1,'soft horizon for the render');u();assert.equal(sky.material.uniforms.uSoft.value,0,'and back');
  assert.ok([dressFar,hill,cat,decals].every(o=>o.visible),'restored');
  bowlOn=false;gate.frame(sc,cam,true,130,1000,.3);const u2=gate.before(sc,cam);assert.equal(dressNear.visible,false,'bowl hidden: its dress too');u2();
@@ -476,4 +476,44 @@ ok('24f FAR-2 (owner 215 / 216): the local player own ride is never content; a m
  const cam={position:{x:300,y:2,z:0}};for(let i=0;i<4;i++)cg.frame(sc,cam,true,50,1400,.3);
  const items=cg._items().map(i=>i.o);assert.ok(!items.includes(ride),'own ride not content');assert.ok(!items.includes(stale),'stale mover not content');assert.ok(items.includes(far),'a plain far unit is content');
  const u=cg.before(sc,cam);assert.ok(ride.visible&&stale.visible,'never hidden');assert.equal(far.visible,false);u&&u();});
+// POP-1 (Dec 18 2026, owner "buildings ... popping in", "boats is another example"; AUDIT-R2 F4): the gate's size rule, fades, wires, hysteresis
+ok('25a POP-1 size rule: a unit is drawn to max(D, 38 x its radius) (~3 deg), capped at the haze end; shown at d, hidden only past 1.25 d',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));const D=150;
+ assert.equal(K.sizeShow(false,149,D,1),true);assert.equal(K.sizeShow(false,151,D,1),false,'a townsperson: the content distance');
+ assert.equal(K.sizeShow(false,370,D,10),true,'a boat (r 10) at 370 m');assert.equal(K.sizeShow(false,390,D,10),false);
+ for(let e=0;e<=380*1.25;e+=5)assert.equal(K.sizeShow(true,e,D,10),true,'shown at d stays shown to 1.25 d ('+e+')');assert.equal(K.sizeShow(true,380*1.25+1,D,10),false);
+ assert.equal(K.sizeShow(false,700,D,40,600),false,'capped at the haze end');assert.equal(K.sizeShow(false,590,D,40,600),true);
+ assert.equal(K.hides(5,429,D,240,false),false,'wires drawn to WIRE_OUT');assert.equal(K.hides(5,431,D,240,false),true);});
+ok('25b POP-1 fades: 0 -> 1 in SIZE.fade s (0.4), smoothstep scale, monotonic',()=>{const K=load(path.join(base,'lib/town/camViews/content.ts'));
+ let a=0,t=0,last=-1;while(a<1){a=K.fadeStep(a,true,1/60);t+=1/60;const k=K.fadeScale(a);assert.ok(k>=last);last=k;}assert.ok(Math.abs(t-.4)<.02,'fade in '+t.toFixed(3));
+ a=1;t=0;while(a>0){a=K.fadeStep(a,false,1/60);t+=1/60;}assert.ok(Math.abs(t-.4)<.02);});
+ok('25c POP-1 the gate: a boat fades in at its size distance, stays through the 1.25 band, fades out (never a hard pop); a townsperson fades too; the scale is restored after the render',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));
+ const U=(name,x,r)=>({name,visible:true,isMesh:true,children:[],parent:null,userData:{},scale:{x:1,y:1,z:1},matrixAutoUpdate:true,material:{name:''},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]},geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:r}}});
+ const boat=U('boat',600,10),kid=U('kid',300,1),root={name:'boats',visible:true,children:[boat,kid,{...U('far-anchor',-200,1)}],parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}};
+ for(const k of root.children)k.parent=root;const sc={name:'s',visible:true,children:[root],parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}};root.parent=sc;
+ const cg=K.createContentGate({inStadium:()=>false,bowl:()=>null});cg.S.fx=1;cg.S.fy=0;cg.S.fz=0;const cam={position:{x:0,y:2,z:0}};
+ const run=(sec,dt=1/30)=>{const seen=[];for(let t=0;t<sec;t+=dt){cg.frame(sc,cam,true,150,1400,dt);const u=cg.before(sc,cam);seen.push({b:boat.visible?boat.scale.x:0,k:kid.visible?kid.scale.x:0});u&&u();assert.equal(boat.scale.x,1,'scale restored');}return seen;};
+ let f=run(1);assert.equal(f[f.length-1].b,0,'boat at 590 m: not drawn');
+ boat.matrixWorld.elements[12]=370;f=run(1);assert.ok(f.some(q=>q.b>0&&q.b<1),'boat fades in (partial scales seen)');assert.equal(f[f.length-1].b,1);
+ boat.matrixWorld.elements[12]=450;f=run(1);assert.ok(f.every(q=>q.b===1),'inside the 1.25 band: stays whole');
+ boat.matrixWorld.elements[12]=520;f=run(1);assert.ok(f.some(q=>q.b>0&&q.b<1),'fades out');assert.equal(f[f.length-1].b,0);
+ kid.matrixWorld.elements[12]=140;f=run(1);assert.ok(f.some(q=>q.k>0&&q.k<1),'a townsperson fades in at D');assert.equal(f[f.length-1].k,1);
+ assert.equal(cg.S.stats.popIn,0,'no hard pops of units');});
+ok('25d POP-1 a baked batch once drawn stays drawn past 1.25 D (seenK 1.6 D) on screen; budget pressure lets the smallest / farthest go first',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));
+ const M=(name,x,z,r,key='')=>({name,visible:true,isMesh:true,children:[],parent:null,userData:{},material:{name:'',customProgramCacheKey:()=>key},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]},geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:r}}});
+ const b=M('island-chunk-3:0:a',200,0,5,'island-wind-v1-paint'),sc={name:'s',visible:true,children:[b],parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}};b.parent=sc;
+ const cg=K.createContentGate({inStadium:()=>false,bowl:()=>null});cg.S.fx=1;cg.S.fy=0;cg.S.fz=0;const cam={position:{x:60,y:2,z:0}};
+ const vis=()=>{const u=cg.before(sc,cam);const v=b.visible;u&&u();return v;};for(let i=0;i<6;i++)cg.frame(sc,cam,true,150,1400,.3);assert.ok(vis(),'drawn at 135 m');
+ for(const x of [40,20,0,-20,-30])for(let i=0;i<3;i++){cam.position.x=x;cg.frame(sc,cam,true,150,1400,.3);assert.ok(vis(),'still drawn at '+(195-x)+' m ('+((195-x)/150).toFixed(2)+' D)');}
+ const set=new Set(['a','b','c']),cands=[{it:'a',score:.9,enter:true,keep:true,vis:true},{it:'b',score:.1,enter:true,keep:true,vis:true},{it:'c',score:.5,enter:true,keep:true,vis:true}];
+ K.budgetStep(set,cands,-7,{hyst:6,step:1,inView:1});assert.deepEqual([...set].sort(),['a','c'],'the smallest on screen (farthest) leaves first');});
+ok('25e POP-1 far night rows: the lit-window boost is per unit of light received, so a row reads as its lit fraction x the windows glow under any night light',()=>{
+ const F=load(path.join(base,'lib/town/camViews/far.ts'));const L={amb:[.1,.1,.2],hemi:[{sky:[.2,.2,.4],ground:[.05,.05,.05],d:[0,1,0]}],dir:[{c:[.3,.3,.5],d:[0,.8,.6]}]};
+ const col=new Uint8Array([128,128,128,128,128,128]),gw=new Uint8Array([255,0]),nrm=new Int8Array([0,0,127,0,0,127]),glow=[1.3,.69,.23];
+ const out=F.nightColours(col,gw,glow,F.FAR.nightK,undefined,nrm,(x,y,z)=>F.lightAt(L,x,y,z));const Lc=F.lightAt(L,0,0,1);
+ for(let k=0;k<3;k++){const shown=out[k]/2048*Lc[k],want=128/255*Lc[k]+F.FAR.nightK*glow[k];assert.ok(Math.abs(shown-want)<.02*want+.002,'row radiance '+shown.toFixed(3)+' vs '+want.toFixed(3));}
+ for(let k=0;k<3;k++)assert.ok(Math.abs(out[3+k]/2048-128/255)<.002,'an unlit face keeps its day albedo');
+ const old=F.nightColours(col,gw,glow,6);assert.ok(old[0]/2048>1,'without lights: the FAR-2 rule');});
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
