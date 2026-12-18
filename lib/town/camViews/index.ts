@@ -6,7 +6,8 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
-import type {FarLayer} from './far';
+/* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
+import {createFarLayer,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,BUDGET,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
@@ -250,7 +251,7 @@ function createRuntime(){
   if((!bowlMesh||!bowlMesh.parent)&&performance.now()-bowlLook>2000){bowlLook=performance.now();bowlMesh=null;let sc=g.__fi2?.player?.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown}|undefined;while(sc&&sc.parent)sc=sc.parent as typeof sc;bowlMesh=(sc?.getObjectByName?.('stadium2-outer') as typeof bowlMesh)??null;}
   if(!bowlMesh)return false;for(let n:{visible:boolean;parent:unknown}|null=bowlMesh;n;n=n.parent as typeof n)if(!n.visible)return false;return true;};
  const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone});
- /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, its own lazy chunk), loaded after the first
+ /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, inside this lazy chunk), loaded after the first
     low-view frames, kept resident, drawn past farNear inside the gate's render */
  let farL:FarLayer|null=null,farAsked=false;const farWanted=farOn();let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
  /* CAM-P0h (the cost after P0g): the island's load diagnostics (lib/graphics/loadDiag.ts) put renderer.render back to what it was when
@@ -320,7 +321,7 @@ function createRuntime(){
   // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
     const h=cam.position.y-Math.min(floorY,WATER_Y);{const q=cam.quaternion;cg.S.fx=-2*(q.x*q.z+q.w*q.y);cg.S.fy=-2*(q.y*q.z-q.w*q.x);cg.S.fz=-(1-2*(q.x*q.x+q.y*q.y));cg.S.half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect));cg.S.budget=budgetOff?Infinity:phone?BUDGET.phone:BUDGET.desktop;}
-    if(farWanted&&!farAsked){farAsked=true;void import('./far').then(m=>{farL=m.createFarLayer({phone});cg.setFar(farL);}).catch(()=>{});}
+    if(farWanted&&!farAsked){farAsked=true;farL=createFarLayer({phone});cg.setFar(farL);}
     if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',dt);
     cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */

@@ -7761,7 +7761,7 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   gable roofs, canopies) as they are, complex pieces vertex-clustered on a 3 m grid, trees as 8-triangle lumps; no lamps / signs /
   props / ground overlays / window panes; flat faces, albedo vertex colours. 100 m area tiles grouped into 300 m super tiles: one
   draw per super tile when all its tiles are far, else the far tiles' own vertex ranges (same GPU buffers).
-- Runtime (`lib/town/camViews/far.ts`, its own lazy chunk; the camera views' chunk only): loaded after 2.5 s of low-view frames in idle
+- Runtime (`lib/town/camViews/far.ts`, inside the camera views' lazy chunk (FAR-2: its own chunk cost +8 B first load)): loaded after 2.5 s of low-view frames in idle
   time, kept resident; drawn only inside the content gate's render (no shadow pass, no other render sees it; ray casts ignore it); a
   tile draws past max(45 m, 0.3 D) and only when it reaches past 0.9 D (wholly inside, the detail covers it); an UNDERLAY (polygon
   offset, cluster means inside the hull) so the detailed batches cover it where they are drawn: a batch hidden or shown never uncovers
