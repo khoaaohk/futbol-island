@@ -88,4 +88,11 @@ ok('night-trim: the train talk pools are a lazy chunk (first train ride); nothin
  assert.match(k,/if\(k>=0&&!P\)loadTalkPools\(\);/);assert.match(k,/if\(!P&&!base\.boarder\)\{loadTalkPools\(\);return null;\}/);
  assert.deepEqual(staticImporters(/^import \{[^}]*\} from '[^']*trainPassengerTalkPools'/m),[],'value imports of the pools: dynamic only');
 });
+ok('TRIM-1: the game reads card demand from cardDemand.json (= cardTiers.json without the note / why texts); nothing in the app imports cardTiers.json',()=>{
+ const full=JSON.parse(read('lib/town/cardTiers.json')),slim=JSON.parse(read('lib/town/cardDemand.json'));
+ const want={thresholds:full.thresholds,overrides:full.overrides,cards:Object.fromEntries(Object.entries(full.cards).map(([n,c])=>[n,{demand:c.demand}]))};
+ assert.equal(JSON.stringify(slim),JSON.stringify(want),'cardDemand.json must equal cardTiers.json minus note / why (same order): regenerate it from cardTiers.json after a demand / threshold / override edit');
+ assert.deepEqual(staticImporters(/from '[^']*cardTiers\.json'/),[],'app code imports cardDemand.json, never the full cardTiers.json');
+ assert.deepEqual(staticImporters(/from '\.\/cardDemand\.json'/).sort(),['lib/town/cardFoil.ts','lib/town/cardTiers.ts']);
+});
 Promise.all(pending).then(()=>{if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');});

@@ -1,4 +1,4 @@
-import data from './cardTiers.json';
+import data from './cardDemand.json';/* TRIM-1: the game reads demand only; cardDemand.json = cardTiers.json without note / why (tests/bundle-trim.cjs keeps them equal) */
 import {FORMAT_PATHS,lessonEvidence} from '../paths/formatPaths';
 import {sanitizeQuestEvidence} from './questModel';
 import {QUEST_STORAGE_KEY} from './questProgress';
@@ -10,7 +10,7 @@ import {devUnlockHostAllowed} from '../dev/devUnlockGate';
  * Card value tiers and the path progress that unlocks them (docs/card-rewards.md "Value tiers"). The tier data (a fan-demand
  * judgement score and a short reason per card) is lib/town/cardTiers.json; the unlock rules are in cardRewards.ts.
  */
-type TierData={thresholds:{icon:number;elite:number};overrides:Record<string,string>;cards:Record<string,{demand:number;why:string}>};
+type TierData={thresholds:{icon:number;elite:number};overrides:Record<string,string>;cards:Record<string,{demand:number}>};
 const TIERS=data as TierData;
 export const cardDemand=(name:string)=>TIERS.cards[name]?.demand;
 export const cardTier=(name:string):CardTier=>tierFromDemand(cardDemand(name),TIERS.thresholds,TIERS.overrides[name]);
