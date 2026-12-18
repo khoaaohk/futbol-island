@@ -11,6 +11,7 @@ import {createFarLayer,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes} from './props';/* CAM-FIX-6 (C) */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
+import {gaitFrame} from './gait';/* WALK-1/2: the smooth boot plant + touch accent (player.ts GaitSlot on the local rig) + the ball as drawn, switch on only */
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -369,6 +370,7 @@ function createRuntime(){
   if(p===3){d.end(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;return;}
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
+  gaitFrame(F as never,dt);
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
   const P=pl.root.position;groundFrom=P.y+1;floorY=rtop()?.surface(P.x,P.z,groundFrom)??P.y;/* ROOF-1: the roof planes (roofSlope.ts) once their install ran */if(!slopeDone)slopeDone=installRoofSlope(RT,F.world as never)!==false;
   const flyNow=F.rideRef?.current==='jetpack';
