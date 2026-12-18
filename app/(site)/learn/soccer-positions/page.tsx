@@ -1,4 +1,4 @@
-import AddedSections from '@/components/site/AddedSections';
+import AddedSections,{AddedTop} from '@/components/site/AddedSections';
 import {addedFaq} from '@/lib/site/protectedAdditions';
 import JsonLd from '@/components/seo/JsonLd';
 import RailNav from '@/components/site/shell/RailNav';
@@ -29,6 +29,7 @@ export default function PositionsHub(){
   <JsonLd data={collectionLd({name:HUB.h1,path:HUB.path,description:HUB.description,published:SITE_UPDATED.guides,modified:SITE_UPDATED.guides,items:POSITIONS.map(p=>({name:p.name,path:p.path}))})}/>
   <JsonLd data={faqLd([...HUB.faq,...addedFaq(HUB.path)])}/>
   <GuideIntro top rail={<RailNav rail={hubRail('Soccer positions on this page',[{title:'Each position',items:POSITIONS.map(p=>anchor('position',p.path,p.name))}])} current="#top"/>} crumbs={crumbs} h1={HUB.h1} lead={HUB.lead} cta/>
+  <AddedTop path={HUB.path}/>{/* Dec 18 2026 (SEO batch 2): quick answers under the opening (lib/site/protectedAdditions.ts top) */}
   <Section id="pitch" title="All eleven positions on one field">
    <Diagram id="all" format="11v11" lines={full.lines} what="the eleven soccer positions in a 4-3-3 formation" image={formationImage(full.slug)}/>
    <ul>{HUB.lines.map(l=><li key={l.name}><b>{l.name}.</b> {l.text}</li>)}</ul>

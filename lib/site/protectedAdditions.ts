@@ -16,7 +16,20 @@ export type AddedFaq={q:string;a:string};
 export type Added={date:string;top?:readonly RuleExtra[];sections:readonly RuleExtra[];faq:readonly AddedFaq[]};
 
 const ADDED_EN:Record<string,Added>={
- '/learn/soccer-positions':{date:'2026-12-05',
+ '/learn/soccer-positions':{date:'2026-12-19',/* Dec 5 additions (sections + first 3 FAQ); SEO batch 2, Dec 18 2026: + `top` quick answers and the number FAQ */
+  top:[{id:'which-position-does-what',title:'Which soccer position does what? Quick answers',
+   intro:'Short answers to the questions players, parents and teachers ask most about positions, with each position’s usual shirt number.',
+   head:['Question','Position','Usual number'],
+   rows:[['Who guards the goal and may use their hands?','Goalkeeper','1'],
+    ['Who stays near the sideline, defends the wing and crosses the ball?','Fullback (in a back four) or wingback (in a back three)','2 and 3'],
+    ['Who protects the middle in front of the goalkeeper?','Center back','4 and 5'],
+    ['Who sits in front of the defense and wins the ball back?','Defensive midfielder (CDM)','6'],
+    ['Who attacks and defends and covers the most ground?','Central, or box-to-box, midfielder','8'],
+    ['Who creates chances behind the striker?','Attacking midfielder (CAM)','10'],
+    ['Who plays wide and dribbles past the fullbacks?','Winger','7 and 11'],
+    ['Who finishes most of the chances?','Striker, or center forward','9']],
+   note:'Classic numbers for a 4-3-3, as used on this page. Numbers are a custom, not a rule: players can wear other numbers.',
+   links:[{path:'/learn/soccer-positions/numbers',name:'Soccer positions by number'},{path:'/learn/soccer-positions/abbreviations',name:'Position abbreviations: CB, CDM, CAM, ST'},{path:'/tools/soccer-field-diagrams/soccer-positions-and-numbers',name:'Printable positions and numbers chart'}]}],
   sections:[{id:'positions-by-formation',title:'The same eleven positions in four common formations',
    intro:'Every 11v11 team has one goalkeeper and ten outfield players, but the formation decides how many play in each line, and so which position names you hear. A formation is read from the back: 4-3-3 means four defenders, three midfielders and three forwards. The goalkeeper is never counted.',
    head:['Formation','Defenders (4 or 3)','Midfielders','Forwards'],
@@ -30,7 +43,13 @@ const ADDED_EN:Record<string,Added>={
    note:'Formations as drawn in this site’s formation guides. Teams change shape during a game, so these are starting places.'}],
   faq:[{q:'What are the 11 positions in soccer in order?',a:'Using the classic numbers in a 4-3-3: 1 goalkeeper, 2 right back, 3 left back, 4 and 5 center backs, 6 defensive midfielder, 7 right winger, 8 central midfielder, 9 striker, 10 attacking or second central midfielder, 11 left winger. The order is a custom, so some teams number them differently.'},
    {q:'Are soccer positions called something different in British English?',a:'Some are. A center back is often called a centre-back or centre-half, a fullback is a right back or left back, the goalkeeper is the keeper, and a defensive midfielder is often called a holding midfielder or a number 6. The jobs are the same.'},
-   {q:'Which formation should a youth team use?',a:'It depends on the format. In 7v7 a 2-3-1 is common, in 9v9 a 3-2-3, and in 11v11 a 4-3-3 or 4-4-2. Simple shapes with clear jobs help young players learn where to stand.'}]},
+   {q:'Which formation should a youth team use?',a:'It depends on the format. In 7v7 a 2-3-1 is common, in 9v9 a 3-2-3, and in 11v11 a 4-3-3 or 4-4-2. Simple shapes with clear jobs help young players learn where to stand.'},
+   /* SEO batch 2, Dec 18 2026: the number questions people search for */
+   {q:'What is the 9 position in soccer?',a:'Number 9 is the striker, or center forward: the player closest to the other team’s goal, whose main job is to score and to hold the ball up for teammates.'},
+   {q:'What is the 10 position in soccer?',a:'Number 10 is the attacking midfielder, or playmaker: the player between the midfield and the striker who makes the last pass and often shoots from outside the box.'},
+   {q:'What is the 7 position in soccer?',a:'Number 7 is usually the right winger: a fast wide forward who stretches the defense, dribbles at the fullback and crosses the ball.'},
+   {q:'What is the 11 position in soccer?',a:'Number 11 is usually the left winger: a wide forward who attacks down the left side and crosses or cuts inside to shoot.'},
+   {q:'What position is 17 in soccer?',a:'None. Numbers above 11 are squad numbers, so a player can wear 17 in any position. Only 1 to 11 come with a traditional place on the field.'}]},
 
  '/learn/soccer-terms/red-card':{date:'2026-12-05',
   sections:[{id:'who-and-when',title:'Who can be shown a red card, and when?',
@@ -133,6 +152,21 @@ const ADDED_EN:Record<string,Added>={
   sections:[],
   faq:[{q:'What number is a CDM in soccer?',a:'Usually 6. It is a custom, not a rule, so a CDM can wear any number, but 6 is the classic one for the player just in front of the defense.'},
    {q:'What is a number 8 in soccer?',a:'The central midfielder who goes box to box: helps defend in front of the back line, then gets forward to pass and shoot.'}]},
+ /* SEO batch 2, Dec 18 2026: 1,373 impr / 0 clicks at 8.4 (7 d to Dec 16); the searches compare center backs and fullbacks
+  * ("fullback vs center back" and its variants ~46 impr at 9-12, "cb in soccer" 20 at 9.0). Facts: the page's own comparison table. */
+ '/learn/soccer-positions/types-of-defenders':{date:'2026-12-19',
+  top:[{id:'center-back-vs-fullback',title:'Center back vs fullback: the difference',
+   intro:'Both are defenders in a back four. The difference is where they stand and what they do with the ball.',
+   head:['','Center back (CB)','Fullback (LB, RB)'],
+   rows:[['Where','The middle of the defense, in front of the goal','The left or right side of the defense'],
+    ['Classic number','4 and 5','2 (right back) and 3 (left back)'],
+    ['Main job without the ball','Marks the striker, heads the ball clear, blocks shots','Stops the winger, tucks in when the ball is on the far side'],
+    ['With the ball','Passes out from the back','Overlaps the winger and crosses'],
+    ['Wingback instead?','No: a back three uses three center backs','Yes: in a back three, wingbacks play the sides higher up']],
+   note:'Numbers are a custom, not a rule.'}],
+  sections:[],
+  faq:[{q:'What is a CB in soccer?',a:'CB stands for center back: a defender who plays in the middle of the back line, in front of the goalkeeper. Most teams play two center backs in a back four, or three in a back three.'},
+   {q:'Can a fullback play center back?',a:'Often, yes. Both use the same defending habits (stay goal side, jockey, cover and talk), so youth coaches rotate players between the two spots. A center back needs to win more headers; a fullback needs more running up and down the side.'}]},
 };
 
 export const ADDED:Readonly<Record<string,Added>>={...ADDED_EN,...ADDED_ES};
