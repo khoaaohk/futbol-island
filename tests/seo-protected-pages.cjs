@@ -144,7 +144,7 @@ const approvedRest=(p,a,b)=>{const ps=restPairs(p);return !!ps&&typeof a==='stri
 // questions, and the new link targets. Everything else on the page must equal live. Inert once live has them; delete the entry after.
 // The two Spanish pages are not in PROTECTED_PAGES (that list drives other code) but qualify by their numbers, so they are checked here too.
 const APPROVED_ADDITIONS={
- '/learn/soccer-positions':{date:'2026-12-19',sections:['positions-by-formation',/* SEO batch 2, Dec 18 2026: quick answers under the opening */'which-position-does-what'],faq:['What are the 11 positions in soccer in order?','Are soccer positions called something different in British English?','Which formation should a youth team use?',
+ '/learn/soccer-positions':{date:'2026-12-18',sections:['positions-by-formation',/* SEO batch 2, Dec 18 2026: quick answers under the opening */'which-position-does-what'],faq:['What are the 11 positions in soccer in order?','Are soccer positions called something different in British English?','Which formation should a youth team use?',
    /* SEO batch 2, Dec 18 2026 */'What is the 9 position in soccer?','What is the 10 position in soccer?','What is the 7 position in soccer?','What is the 11 position in soccer?','What position is 17 in soccer?'],
   links:['/learn/soccer-formations/11v11-4-4-2','/learn/soccer-formations/11v11-4-2-3-1','/learn/soccer-formations/11v11-3-5-2','/learn/soccer-positions/numbers','/learn/soccer-positions/abbreviations','/tools/soccer-field-diagrams/soccer-positions-and-numbers']},
  '/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['who-and-when'],faq:['Can a player get a red card at half-time?','Can VAR give a red card?','When were red cards first used?'],
@@ -170,7 +170,7 @@ const APPROVED_ADDITIONS={
  '/learn/soccer-terms/two-v-one':{date:'2026-12-17',sections:['two-v-one-quick'],faq:['What do 3v2 and 4v3 mean in soccer?','Who should shoot in a 2v1?'],links:[/* mesh neighbour shifted by the through-ball description change (lib/site/mesh.ts) */'/learn/soccer-terms/cutback']},
  '/learn/soccer-positions/types-of-midfielders':{date:'2026-12-17',sections:['midfielders-at-a-glance'],faq:['What number is a CDM in soccer?','What is a number 8 in soccer?'],links:[]},
  /* SEO batch 2, Dec 18 2026 (1,373 impr / 0 clicks; center back vs fullback searches): a comparison under the opening + 2 FAQ */
- '/learn/soccer-positions/types-of-defenders':{date:'2026-12-19',sections:['center-back-vs-fullback'],faq:['What is a CB in soccer?','Can a fullback play center back?'],links:[]}};
+ '/learn/soccer-positions/types-of-defenders':{date:'2026-12-18',sections:['center-back-vs-fullback'],faq:['What is a CB in soccer?','Can a fullback play center back?'],links:[]}};
 /** Check the cut-out blocks of an approved page: exactly the approved sections + FAQ questions, new links only from the approved list. */
 function checkAdded(p,a,b){
  const o=APPROVED_ADDITIONS[p],errs=[];

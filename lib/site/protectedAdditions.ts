@@ -16,7 +16,7 @@ export type AddedFaq={q:string;a:string};
 export type Added={date:string;top?:readonly RuleExtra[];sections:readonly RuleExtra[];faq:readonly AddedFaq[]};
 
 const ADDED_EN:Record<string,Added>={
- '/learn/soccer-positions':{date:'2026-12-19',/* Dec 5 additions (sections + first 3 FAQ); SEO batch 2, Dec 18 2026: + `top` quick answers and the number FAQ */
+ '/learn/soccer-positions':{date:'2026-12-18',/* Dec 5 additions (sections + first 3 FAQ); SEO batch 2, Dec 18 2026: + `top` quick answers and the number FAQ */
   top:[{id:'which-position-does-what',title:'Which soccer position does what? Quick answers',
    intro:'Short answers to the questions players, parents and teachers ask most about positions, with each position’s usual shirt number.',
    head:['Question','Position','Usual number'],
@@ -154,7 +154,7 @@ const ADDED_EN:Record<string,Added>={
    {q:'What is a number 8 in soccer?',a:'The central midfielder who goes box to box: helps defend in front of the back line, then gets forward to pass and shoot.'}]},
  /* SEO batch 2, Dec 18 2026: 1,373 impr / 0 clicks at 8.4 (7 d to Dec 16); the searches compare center backs and fullbacks
   * ("fullback vs center back" and its variants ~46 impr at 9-12, "cb in soccer" 20 at 9.0). Facts: the page's own comparison table. */
- '/learn/soccer-positions/types-of-defenders':{date:'2026-12-19',
+ '/learn/soccer-positions/types-of-defenders':{date:'2026-12-18',
   top:[{id:'center-back-vs-fullback',title:'Center back vs fullback: the difference',
    intro:'Both are defenders in a back four. The difference is where they stand and what they do with the ball.',
    head:['','Center back (CB)','Fullback (LB, RB)'],
