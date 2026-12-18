@@ -6,6 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box} from './core';
+import {gaitTune} from './gait';/* WALK-1: the smooth boot plant + touch accent (dribbleStop.ts GAIT_TUNE), switch on only */
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,BUDGET,type Node as CNode} from './content';
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
@@ -420,6 +421,7 @@ let booted=false;
 export function boot(cx:CX){
  css();const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
  if(booted)return;booted=true;
+ gaitTune(true);
  addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
   if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||busyKeys())return;cycle();});
  // the comic look's own dev chase camera (?cam=low, comicLook.ts) draws after everyone: it owns the camera while it is on

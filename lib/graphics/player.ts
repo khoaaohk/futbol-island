@@ -24,7 +24,7 @@ import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Ga
 import type {JobPose} from '../town/jobs/jobMoves';
 import type {ZipRigPose} from '../town/zipline';
 import {createSwimPoser,type SwimRigPose} from './swimPose';
-import {createDribbleFeel,resetDribbleFeel,stepDribbleFeel,startSoleControl,DRIBBLE} from '../town/dribbleStop';
+import {createDribbleFeel,resetDribbleFeel,stepDribbleFeel,startSoleControl,DRIBBLE,GAIT_TUNE} from '../town/dribbleStop';
 import {createYawState,stepYaw,gaitStride,MOTION} from '../town/match/matchMotion';
 const DRIBBLE_SOLE_BACK=DRIBBLE.soleBack;
 import {effectiveTier} from './heatTier';
@@ -1392,7 +1392,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       const swing = Math.sin(recoveryT*Math.PI);
       // Stance speed matches travel (stride * duty), with swing clearance and flat support feet.
       const reachZ = stride*duty*.5;
-      let footZ = (stance ? reachZ-2*reachZ*t : -reachZ+2*reachZ*smooth(recoveryT))*stepAmount;
+      let footZ = (stance ? reachZ-2*reachZ*t : -reachZ+2*reachZ*smooth(recoveryT)-GAIT_TUNE.plant*2*reachZ*(1-duty)/duty*t*(1-t)*(1-2*t))*stepAmount;/* WALK-1: + the stance's speed at both ends (lag_camviews; GAIT_TUNE in dribbleStop.ts) */
       let footX=footZ*gaitSide;
       // A defensive shuffle opens the leading foot and gathers the trailing foot;
       // it never crosses one boot through the other on a lateral step.

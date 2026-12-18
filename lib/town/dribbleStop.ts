@@ -45,6 +45,10 @@ export const DRIBBLE={
  controlTime:.56,controlTimeReduced:.36,controlSkip:1.9,stopSkip:1.2,
 } as const;
 
+/** WALK-1 (Dec 17 2026): the gait's smooth-plant tune, filled only by the lazy camera-views chunk (lib/town/camViews/gait.ts) when
+ *  lag_camviews is on; untouched (plant 0, no accent hook) = today's motion for every player. On globalThis so that chunk imports no
+ *  first-load module (CAM-P0b rule). plant: player.ts swing tangent weight; acc: the touch accent (replaces the in-air reach-and-pull-back). */
+export const GAIT_TUNE:{plant:number;acc?:(f:DribbleFeel,toNext:number,stepF:number,k:number)=>void}=(globalThis as {__fiGait?:typeof GAIT_TUNE}).__fiGait={plant:0};
 export const MOVE_ROLL=0,MOVE_STOP=1,MOVE_TURN=2;
 /** Touch styles in the rolling rhythm. */
 export const TOUCH_LACES=0,TOUCH_INSIDE=1,TOUCH_OUTSIDE=2;
@@ -151,6 +155,7 @@ export function stepDribbleFeel(f:DribbleFeel,dt:number,speed:number,yaw:number,
  // The touch foot's accent: in the last .4 step before the touch it reaches through to the ball (forward for the laces, across for
  // an inside touch, out for the outside of the boot).
  const toNext=f.touchStep+f.perTouch-stepF;
+ if(GAIT_TUNE.acc)return GAIT_TUNE.acc(f,toNext,stepF,move*(reduced?.5:1));
  if(move>0&&toNext<=.4&&toNext>=0){
   const a=Math.sin(Math.PI*(1-toNext/.4))*move*(reduced?.5:1),next=(f.touchStep+f.perTouch)%2?1:-1;
   f.accSide=next;f.accFwd=.06*a+.25*f.push*a;f.accLift=.03*a;
