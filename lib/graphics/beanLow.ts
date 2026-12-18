@@ -26,7 +26,7 @@ if(beanLowA.x>0.){
 vec3 bn=normalize(normal),bv=normalize(vViewPosition),bs=directionalLights[0].direction,bk=normalize(mix(bs,vec3(.78,.5,.38),beanLowB.z));
 float bb=smoothstep(-.02,.3,dot(bn,bk)),bf=1.-saturate(dot(bn,bv));bf*=bf;
 vec3 bi=reflectedLight.indirectDiffuse,bc=diffuseColor.rgb,o=outgoingLight,bu=comicSun*RECIPROCAL_PI;float bil=dot(bi,vec3(.3333)),bl=dot(bc,vec3(.2126,.7152,.0722));
-o*=1.-beanLowA.y*(1.-bb);o+=bc*bu*beanLowB.w*bb*(1.-comicLit);
+o*=1.-beanLowA.y*(1.-bb)*(1.-.6*beanFaceMask);o+=bc*bu*beanLowB.w*bb*(1.-comicLit);
 float br=smoothstep(.72,.84,bf),bw=saturate(dot(bn,bs)*2.+.6);
 o+=bc*br*(bu*vec3(1.,.85,.65)*bw*beanLowA.z+bi*vec3(.8,.9,1.2)*(1.-bw)*beanLowA.w);
 o+=vec3(max(beanLowB.y-bl,0.))*(bil*(.3+.9*bb)+bu*.3*smoothstep(.9,.95,dot(bn,normalize(bk+bv))));
