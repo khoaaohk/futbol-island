@@ -548,5 +548,7 @@ export function boot(cx:CX){
  // the comic look's own dev chase camera (?cam=low, comicLook.ts) draws after everyone: it owns the camera while it is on
  if(/[?&]cam=low\b/.test(location.search))r.d.claim('comic-low');
 }
+/** SMART-S12 (Dec 17 2026): the dark lag_boxcull / lag_freeze slices ride in this chunk (rowSlide.ts boots them; no chunk of their own). */
+export {bootSmart} from './smart';
 const api={attach,cycle,picker,choose,boot,runtime:rt};
 export default api;
