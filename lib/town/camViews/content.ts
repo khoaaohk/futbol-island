@@ -129,6 +129,8 @@ function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
  *  offset could point ~100 m away and the unit was cut as "past the content distance" while it was under the player. A moving unit whose
  *  sphere centre sits more than MOVER_OFF m from its own origin is never content (always drawn: its sphere is not to be trusted). */
 export const MOVER_OFF=12;
+/** LIVE-1: trainRunning.ts's root (the cars, doors, glass, boards, passengers): never content, in any view */
+export const TRAIN_ROOT='island-line-trains';
 export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean;/** FAR-2: objects the local player owns (the rig's ride, ...): never content, nor anything under them */own?:()=>readonly unknown[]}){
  let sky:{value:number}|null=null,items:Item[]=[],kids=-1,walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];let farL:FarHook|null=null;
  const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0,seen:0,/** FAR-1: pops ON screen where the far layer was not drawn (from empty) */popEmpty:0}};
@@ -142,13 +144,18 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
   /* fixed: a static batch (its stadium test once); a baked content / ground chunk over the bowl's footprint is the stadium's dress (kind 4) */
   const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;if(!fixed&&Math.hypot(s.x-e[12],s.z-e[14])>MOVER_OFF)return;const st=fixed&&kind!==3&&o.inStadium(s.x,s.z);items.push({o:n,kind:st?4:kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?false:null});};
   const own=new Set(o.own?.()??[]);
-  for(const c of sc.children){if(c.isLight||c.isCamera||own.has(c))continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
+  /* LIVE-1 (owner Dec 18, "the train is missing": in Behind you the carriages were not drawn, only their boards + passengers): the train
+     cars are InstancedMeshes (frustumCulled off) under the wide root 'island-line-trains' (trainRunning.ts); their cars live in the
+     instance matrices, so the sphere taken at the walk was where the train WAS, and the car was cut as "past the content distance".
+     Never content: the train system's own root, and any unit that is or holds a dynamic instanced mesh (its owner places it each frame). */
+  const dyn=(n:Node,d=0):boolean=>n.isInstancedMesh&&(n as unknown as {frustumCulled?:boolean}).frustumCulled===false||d<4&&n.children.some(c=>dyn(c,d+1));
+  for(const c of sc.children){if(c.isLight||c.isCamera||own.has(c)||c.name===TRAIN_ROOT)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
    if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name))continue;
    if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);put(c,LAND.test(k)?3:GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
-   if(s.r<=CONTENT.big){put(c,1,false);continue;}
+   if(s.r<=CONTENT.big){if(!dyn(c))put(c,1,false);continue;}
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
-   for(const u of c.children){if(u.isLight||KEEP.test(u.name))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
+   for(const u of c.children){if(u.isLight||KEEP.test(u.name))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}if(dyn(u))continue;const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
   S.stats.items=items.length;}
  const seen=new Set<Node>();
  const extra=new Set<Item>(),cands:Cand<Item>[]=[];let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
