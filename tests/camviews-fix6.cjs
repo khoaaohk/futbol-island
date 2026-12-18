@@ -112,4 +112,25 @@ ok('C2 Behind you at Kick-about Sands, Lily Pond (halts: board + shelter) and We
     for(const B of [...b.walls,...b.roofs])if(Math.abs(cam.position.x-B.x)<B.w/2&&Math.abs(cam.position.z-B.z)<B.d/2&&cam.position.y>B.floor&&cam.position.y<B.top)inside++;}
    res.push(`${name} ${withProps?'after':'before'}: lost ${lost}/${n}, lens inside a box ${inside}`);if(!withProps)res.before=(res.before||{}),res.before[name]=lost;if(withProps){assert.ok(lost<=5&&lost*3<=res.before[name],name+' lost '+lost+' (before '+res.before[name]+')');assert.equal(inside,0,name+' lens inside a prop box');}}}
  for(const r of res)console.log('     '+r);});
+// ---------------- D: landmarks (the far globe) in the low views
+const CT=load(path.join(base,'lib/town/camViews/content.ts')),GV=load(path.join(base,'lib/town/stadium2/globe/globeView.ts'));
+ok('D1 the landmark allow-list is never hidden by the content gate, at any distance; ordinary small content is',()=>{
+ const mk=(name,x,z,r=3)=>{const g=new T.Mesh(new T.SphereGeometry(r,4,3),new T.MeshBasicMaterial());g.name=name;g.position.set(x,10,z);return g;};
+ const sc=new T.Scene();const names=[...CT.LANDMARKS];const objs=[];
+ for(const [i,dd] of [[0,150],[1,400],[2,1000],[3,1900]].entries())for(const n of names){const a=(i*7+n.length)*.3,o=n==='stadium-floodlights'||n==='rooftop-floodlights'||n==='east-pier-lighthouse-beam'?new T.Group():mk(n,0,0);if(o.isGroup){o.name=n;o.add(mk('lamp',0,0,1));}o.position.set(Math.sin(a)*dd[1],10,Math.cos(a)*dd[1]);sc.add(o);objs.push(o);}
+ const plain=mk('kiosk',0,900);sc.add(plain);const flagged=mk('somebody-tower',900,0);flagged.userData.landmark=true;sc.add(flagged);sc.updateMatrixWorld(true);
+ const cam=new T.PerspectiveCamera(40,1,1,2000);cam.position.set(0,2,0);const gate=CT.createContentGate({inStadium:()=>false,bowl:()=>null,phone:true});
+ gate.frame(sc,cam,true,130,1000,.3);const far=new Set(gate._far());
+ for(const o of objs)assert.ok(!far.has(o),o.name+' at '+Math.round(o.position.length())+' m hidden');assert.ok(!far.has(flagged),'an owner-flagged landmark');assert.ok(far.has(plain),'small content past D is still hidden');});
+ok('D2 the far globe in the low views: seen from >= 1 km (Coral Cay, Summit Isle, the sea), never brighter than in Original, faded past the sea; Original unchanged',()=>{
+ const r=8,F=GV.GLOBE_FAR;for(const d of [300,450,600,1000,1300,1600,2000]){const o=GV.globeFarLowOpacity(d,-1,0,r),n=GV.globeFarLowOpacity(d,-1,1,r);
+  assert.ok(o>=F.level*(1-GV.GLOBE_FAR_LOW.haze)-1e-9&&o<=F.level+1e-9,'day '+d+' m: '+o.toFixed(3));assert.ok(n>o&&n<=F.level*(1+F.night)+1e-9,'night a soft glow');}
+ assert.equal(GV.globeFarLowOpacity(GV.GLOBE_FAR_LOW.max+GV.GLOBE_FAR_LOW.fade+1,-1,0,r),0);
+ for(const d of [100,300,399])assert.equal(GV.globeFarLowOpacity(d,-1,0,r),GV.globeFarOpacity(d,-1,0,r),'same as Original inside the island fog');
+ for(const d of [100,180,190,250])for(const k of [0,.4,1])assert.ok(GV.globeFarLowOpacity(d,k,0,r)<=GV.globeFarOpacity(d,k,0,r)+1e-12,'the real globe cross-fade is kept');
+ assert.equal(GV.globeFarOpacity(1000,-1,0,r),0,'Original keeps its old cut (switch off unchanged)');
+ const s=src('lib/town/stadium2/globe/globeFar.ts'),i=src('lib/town/camViews/index.ts');
+ assert.ok(/GLOBE_FAR_LOW\.pull\*lf\/d/.test(s)&&/mesh\.scale\.setScalar\(p\)/.test(s),'pulled in + scaled alike past pull x far (same picture, never cut by the far plane)');
+ assert.ok(/__fiCamFar/.test(i),'camViews tells the globe its camera far plane while a view other than Original draws');});
+
 console.log(failed?failed+' FAILED':'camviews-fix6: all ok');process.exit(failed?1:0);

@@ -49,3 +49,13 @@ export const globeDistFade=(d:number)=>clamp01((d-GLOBE_FAR.band[0])/(GLOBE_FAR.
 /** the far view's opacity at camera distance d, given the real globe's fade (`near`, -1 none) and the night factor (0..1) */
 export function globeFarOpacity(d:number,near:number,night:number,r:number){if(d<r+GLOBE_FAR.close)return 0;const F=GLOBE_FAR;
  const k=near<0?1:clamp01(near),fog=1-clamp01((d-F.fog[0])/(F.fog[1]-F.fog[0]));return F.level*k*fog*(1+F.night*clamp01(night));}
+/** CAM-FIX-6 (D; owner Dec 18, flying in Behind you from Coral Cay ~1000 m out: "the globe needs to be seen from this far away, but the
+ *  detail can be simplified"): with a camera view other than Original drawing (camViews: globalThis.__fiCamFar.far > 0) the far view is a
+ *  LANDMARK: the low views' camera reaches 1000-2000 m, so the old cut before the island's 440-500 m fog would hide it from most of the
+ *  island. Same strength as Original up to fog[0] (never brighter), then a gentle haze (x (1 - haze) at `max`) and a fade to 0 over
+ *  [max, max + fade] (past the far sea). The camera views' own linear haze (content.ts) is not applied to the disc (it would turn the
+ *  additive disc into a sky-coloured blob): this distance fade is its haze. Beyond `pull` x the camera's far plane it is drawn pulled in
+ *  along the line of sight and scaled by the same factor (globeFar.ts): the same picture, never cut by the far plane. Pure (tests). */
+export const GLOBE_FAR_LOW={haze:.35,max:2200,fade:300,pull:.85} as const;
+export function globeFarLowOpacity(d:number,near:number,night:number,r:number){if(d<r+GLOBE_FAR.close)return 0;const F=GLOBE_FAR,L=GLOBE_FAR_LOW;
+ const k=near<0?1:clamp01(near),h=1-L.haze*clamp01((d-F.fog[0])/(L.max-F.fog[0])),out=1-clamp01((d-L.max)/L.fade);return F.level*k*h*out*(1+F.night*clamp01(night));}

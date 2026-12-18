@@ -194,6 +194,8 @@ let groundFrom=0,floorY=0,waterFloor=-50,trainNear=false;
  *  crown's inked outline seen from inside). Box: 80 % of the reach, from max(2.1, height - 0.55 x reach) to height + 0.9 over its ground. */
 export const CROWN_KINDS=new Set(['tree','palm','fruit-tree','small-tree']),CROWN={reach:.8,floor:2.1,drop:.55,top:.9};
 const TRAIN_OUT={k:0,x:0,u:0,y:0};
+/** CAM-FIX-6 (D): read by the far globe (globalThis.__fiCamFar; never set with the switch off) */
+const CAMFAR={far:0};(g as {__fiCamFar?:{far:number}}).__fiCamFar=CAMFAR;
 function armCtx(){
  let key='',ctx:ArmCtx|undefined;
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const P0=g.__fi2?.player?.root.position,pin=!!s2Land()&&!!P0&&inBowl(P0.x,P0.z,0);/* CAM-P0k: inside the bowl its solid camera box is not a wall (Close on the pitch rose to a top-down view) */
@@ -387,6 +389,8 @@ function createRuntime(){
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   fr.camFar=camFar(phone?CAM_FAR.phone:CAM_FAR.desktop,cam.position.y-WATER_Y,0);/* CAM-P0g: the low views' far plane (content.ts): never under the island's own (core: max with far0) */
   d.post(cam,fr);
+  /* CAM-FIX-6 (D): the far globe (stadium2/globe/globeFar.ts) is a landmark while a view other than Original draws: it reads this camera's far plane (0 = Original's own rule) */
+  CAMFAR.far=d.writing&&d.target!=='classic'?cam.far:0;
   // CAM-P0f: world prompts (Enter, Talk, Board, Sit, Play, pick-ups, stores, ...) in Behind you / Eye level: an anchor within PROMPT.r m
   // of the walker that the low lens cannot project (behind it / at it) is placed centre-low above the stick instead of hidden
   if(!projOf){projOf=Object.getPrototypeOf(P) as ProjProto;if(!projOf.__cv){const orig=projOf.project;projOf.__cv=true;projOf.project=function(this:V3,c:unknown){if(!PR.on||c!==PR.cam)return orig.call(this,c);const x=this.x,y=this.y,z=this.z;orig.call(this,c);if(this.z>=-1&&this.z<=1&&this.y<=PROMPT.top)return this;/* CAM-P0i (audit 18): an anchor over the low lens (a door sign, a talker's head 1 m away) projected into the top band: the prompt sat top-centre under the coins pocket */

@@ -14,7 +14,7 @@
 import * as T from 'three';
 import {globePlace,GLOBE_PROJECTOR} from './placement';
 import {LAND,WATER} from './landMask';
-import {GLOBE_FAR,globeFarOpacity,globeFarLink} from './globeView';
+import {GLOBE_FAR,GLOBE_FAR_LOW,globeFarOpacity,globeFarLowOpacity,globeFarLink} from './globeView';
 
 /** rings of the disc (fraction of the sphere radius) and their brightness (additive, linear): faint middle, bright rim, soft halo */
 const RINGS:readonly (readonly [number,number])[]=[[0,.15],[.3,.16],[.55,.19],[.75,.24],[.9,.34],[1,.46],[1.12,0]];
@@ -55,9 +55,19 @@ export function mountGlobeFar(parent:T.Object3D):GlobeFar{const G=globePlace(),g
     the island's fog (440..500 m) only starts where this has already faded out (GLOBE_FAR.fog) */
  const mesh=new T.Mesh(geo,mat);mesh.name='s2-globe-far';mesh.position.set(G.x,G.y+G.cy,G.z);mesh.castShadow=mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();
  mesh.renderOrder=3;/* after the real sphere (1) and its points (2): where the sphere writes depth this disc is hidden */mesh.visible=false;parent.add(mesh);
- const stats={draws:0,tris:g.tris,opacity:0};let yaw=NaN;
- return {mesh,stats,update(cx,cy,cz,night){const d=Math.hypot(cx-G.x,cy-(G.y+G.cy),cz-G.z),o=globeFarOpacity(d,globeFarLink.near,night,G.r);
+ const stats={draws:0,tris:g.tris,opacity:0,pull:1};let yaw=NaN,pull=1;
+ /* CAM-FIX-6 (D): a camera view other than Original (camViews sets globalThis.__fiCamFar.far = its camera's far plane while it draws, else
+    0; the switch off never sets it): the landmark rule (globeView.ts GLOBE_FAR_LOW). While it draws, the scene's haze is lifted for this
+    one draw (its own distance fade is the haze); three refreshes a material's fog uniforms when the material changes, and this disc is the
+    only user of its material. Nothing changes for Original or with the switch off (the hooks return at once). */
+ const low=()=>{const L=(globalThis as {__fiCamFar?:{far:number}}).__fiCamFar;return L&&L.far>0?L.far:0;};const fogSave={on:false,near:0,far:0};
+ mesh.onBeforeRender=(_r,sc)=>{const f=(sc as T.Scene).fog as T.Fog|null;if(!f||!('far' in f)||!low())return;fogSave.on=true;fogSave.near=f.near;fogSave.far=f.far;f.near=f.far=1e9;};
+ mesh.onAfterRender=(_r,sc)=>{if(!fogSave.on)return;fogSave.on=false;const f=(sc as T.Scene).fog as T.Fog|null;if(f){f.near=fogSave.near;f.far=fogSave.far;}};
+ return {mesh,stats,update(cx,cy,cz,night){const lf=low(),d=Math.hypot(cx-G.x,cy-(G.y+G.cy),cz-G.z),o=lf?globeFarLowOpacity(d,globeFarLink.near,night,G.r):globeFarOpacity(d,globeFarLink.near,night,G.r);
    stats.opacity=o;const on=o>.004;if(mesh.visible!==on)mesh.visible=on;stats.draws=on?1:0;if(!on)return;
-   if(mat.opacity!==o)mat.opacity=o;const y=Math.atan2(cx-G.x,cz-G.z);if(!(Math.abs(y-yaw)<=.002)){yaw=y;/* NaN at first: turned on the first frame it shows */mesh.rotation.y=y;mesh.updateMatrix();}},
+   /* CAM-FIX-6: past `pull` x the far plane, pulled in along the line of sight and scaled alike: the same screen picture, inside the frustum */
+   const p=lf&&d>GLOBE_FAR_LOW.pull*lf?GLOBE_FAR_LOW.pull*lf/d:1;stats.pull=p;
+   if(mat.opacity!==o)mat.opacity=o;const y=Math.atan2(cx-G.x,cz-G.z);if(!(Math.abs(y-yaw)<=.002)||p!==pull){yaw=y;/* NaN at first: turned on the first frame it shows */mesh.rotation.y=y;
+    if(p!==pull||p!==1){pull=p;mesh.position.set(cx+(G.x-cx)*p,cy+(G.y+G.cy-cy)*p,cz+(G.z-cz)*p);mesh.scale.setScalar(p);}mesh.updateMatrix();}},
   dispose(){mesh.removeFromParent();geo.dispose();mat.dispose();}};}
 export {GLOBE_FAR};
