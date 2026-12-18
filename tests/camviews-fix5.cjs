@@ -90,4 +90,18 @@ ok('8 Eye level flying: flyer hidden from 2.5 m of the lens or past 55 % of the 
  assert.ok(/const gone=eye&&flying&&eyeFlyGone\(k,d\.blend\)\|\|k<=0;/.test(src('lib/town/camViews/index.ts')));
  const a=rig(undefined);a.frame(1/30,{x:0,y:28,z:0});a.d.setView('eye');const b=[];for(let i=0;i<40;i++){a.frame(1/30,{x:0,y:28,z:0},{bits:1});b.push(a.d.blend);}assert.ok(b[0]<.2&&b[39]===1,'blend runs 0 -> 1 over SWITCH_S');});
 
+ok('9 CAM-AUDIT-3B fault 1 (Behind NO-GO: the camera on the head at any wall): walking along a straight wall 0.3 m off it with the view 0-90 deg into it, a 2 m alley, a stair rising behind: the player on screen every frame, never over 26 % of the screen height (the open-ground Behind = 19 % phone / 25 % desktop), the arm >= 4.5 m once settled, <= 0.3 m arm change per frame (no pumping)',()=>{
+ const frac=(cam,p)=>{cam.updateMatrixWorld();const a=new T.Vector3(p.x,p.y,p.z).project(cam),b=new T.Vector3(p.x,p.y+1.8,p.z).project(cam);return Math.abs(b.y-a.y)/2;};
+ const run=(ctx,start,dir,aspect,yOf,view=0)=>{const a=rig(ctx,aspect);const p={x:start[0],y:yOf?yOf(start[0],start[1]):0,z:start[1],face:dir};a.frame(1/30,p);a.d.setView('behind',true);a.frame(1/30,p);if(view)a.d.orbitBy(-view,false);
+  let worst=0,lost=0,step=0,last=null,armMin=99;for(let i=0;i<150;i++){p.x+=Math.sin(dir)*3.6/30;p.z+=Math.cos(dir)*3.6/30;if(yOf)p.y=yOf(p.x,p.z);const cam=a.frame(1/30,{...p,vx:Math.sin(dir)*3.6,vz:Math.cos(dir)*3.6});if(i<60)continue;/* the first 2 s: the arrival snap */
+   worst=Math.max(worst,frac(cam,p));if(!onScreen(cam,p))lost++;const arm=Math.hypot(cam.position.x-p.x,cam.position.y-p.y-1.6,cam.position.z-p.z);armMin=Math.min(armMin,arm);if(last!==null)step=Math.max(step,Math.abs(arm-last));last=arm;}
+  return {worst,lost,step,armMin};};
+ const wall={x:-5.3,z:0,w:10,d:200,floor:0,top:9},st=(x,z)=>Math.max(0,Math.min(6,(z+10)*.6));
+ for(const asp of [390/844,1440/900]){const rows=[];
+  for(const dg of [0,10,25,60,90])rows.push(['wall '+dg,run({walls:C.boxGrid([wall]),ground:()=>0},[0,-40],0,asp,undefined,dg*Math.PI/180)]);
+  rows.push(['alley 2 m',run({walls:C.boxGrid([wall,{x:6.7,z:0,w:10,d:200,floor:0,top:9}]),ground:()=>0},[.7,-40],.15,asp)]);
+  rows.push(['stair',run({ground:st,floor:()=>0},[0,-15],0,asp,st)]);
+  console.log('     '+(asp<1?'phone':'desktop')+': '+rows.map(([n,r])=>n+' '+(r.worst*100).toFixed(0)+'% arm>='+r.armMin.toFixed(1)).join(', '));
+  for(const [n,r] of rows){assert.equal(r.lost,0,n);assert.ok(r.worst<=.26,n+' '+r.worst);assert.ok(r.armMin>=4.5,n+' arm '+r.armMin);assert.ok(r.step<=.3,n+' step '+r.step);}}});
+
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('all camviews-fix5 checks passed');

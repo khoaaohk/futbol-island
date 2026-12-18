@@ -336,7 +336,7 @@ ok('22b CAM-P0j M5: poles (posts, poles, sign legs, trunks <= 1 m both ways, any
 ok('22c CAM-P0j M5: the lift round the head stops at 55 deg / +6 m (a 6 m wall 2.5 m behind); the walker stays on screen',()=>{
  const ctx={walls:C.boxGrid([{x:0,z:3.4,w:30,d:1,top:6,name:'shop'}]),ground:()=>0},a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:Math.PI};let maxE=-99,up=-99,lost=0;
  for(let i=0;i<60;i++)a.frame(1/30,p);spin(a,'behind',p,8,{check:cam=>{maxE=Math.max(maxE,elev(cam,p));up=Math.max(up,cam.position.y);if(!onScreen(cam,p))lost++;}});
- console.log('     8 s turning: highest arm elevation '+maxE.toFixed(1)+' deg, lens up to '+up.toFixed(2)+' m, frames without the walker '+lost);assert.ok(maxE<=55.5);assert.ok(up<=3+6+1e-6);assert.equal(lost,0);});
+ console.log('     8 s turning: highest arm elevation '+maxE.toFixed(1)+' deg, lens up to '+up.toFixed(2)+' m, frames without the walker '+lost);assert.ok(maxE<=70,'CAM-FIX-5: past 55 deg only as the crane (the wall too close for the arm: the lens over the head, the player small)');assert.ok(up<=3+6+1e-6);assert.equal(lost,0);});
 ok('22d CAM-P0j M7: under a canopy (the Summit Isle station, a stall) the lens goes UNDER it (lower, arm >= 2.2 m), never over the roof',()=>{
  const ctx={roofs:C.boxGrid([{x:0,z:0,w:8,d:8,floor:2.9,top:3.4}]),ground:()=>0},a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:0};let hiY=-99,minArm=99;
  for(let i=0;i<60;i++)a.frame(1/30,p);spin(a,'behind',p,4,{check:cam=>{hiY=Math.max(hiY,cam.position.y);minArm=Math.min(minArm,a.d.near);lensOk(cam,ctx,'canopy');}});
@@ -437,7 +437,7 @@ ok('23e CAM-P0k wall slide: a wall right behind the walker (Coaches Centre / sta
  for(const [n,ctx] of Object.entries(cases)){const a=rig2(ctx);a.d.setView('behind',true);const p={x:0,z:0,face:Math.PI};for(let i=0;i<30;i++)a.frame(1/30,p);let lost=0,minD=99,minP=0,jump=0,last=null;
   for(let k=0;k<8;k++){p.face=Math.PI+k*Math.PI/4;for(let i=0;i<20;i++){const cam=a.frame(1/30,p);if(i>=12){if(!onScreen(cam,p))lost++;const d=Math.hypot(cam.position.x,cam.position.y-1.6,cam.position.z);minD=Math.min(minD,d);const dir=new T.Vector3();cam.getWorldDirection(dir);minP=Math.min(minP,Math.asin(dir.y)*180/Math.PI);}
    if(last)jump=Math.max(jump,cam.position.distanceTo(last));last=cam.position.clone();}}
-  console.log('     '+n+': lost '+lost+', nearest lens '+minD.toFixed(2)+' m, lowest pitch '+minP.toFixed(0)+' deg, biggest step '+jump.toFixed(2)+' m');assert.equal(lost,0,n);assert.ok(minD>=1.2,n+' lens');assert.ok(minP>=-36,n+' pitch');}});
+  console.log('     '+n+': lost '+lost+', nearest lens '+minD.toFixed(2)+' m, lowest pitch '+minP.toFixed(0)+' deg, biggest step '+jump.toFixed(2)+' m');assert.equal(lost,0,n);assert.ok(minD>=1.2,n+' lens');assert.ok(minP>=-56,n+' pitch (CAM-FIX-5: the crane looks down from ~5.8 m; was the 1.3 m slide within -35 deg: the head filled the screen, audit 3B fault 1)');}});
 ok('23f CAM-P0k M8: the stadium\'s overhead canopies / awnings are in the roofs grid (Close rises over them)',()=>{const I=load(path.join(base,'lib/town/camViews/index.ts'));assert.ok(I.S2_OVERHEAD.length>=4&&I.S2_OVERHEAD.some(b=>Math.abs(b.x+202.5)<1&&b.top>13));});
 ok('24a FAR-1 far layer rule: a tile draws past farNear (max 45 m, 0.3 x D) and when it reaches past the detail (0.9 D), 10 m hysteresis; never flickers on a slow approach',()=>{
  const F=load(path.join(base,'lib/town/camViews/far.ts'));assert.equal(F.farNear(100),45);assert.equal(F.farNear(200),60);

@@ -97,6 +97,10 @@ export const EYE_SLOPE=1.2;
 /** CAM-P0k: the wall slide (Behind you, a wall within LEGAL.flush m of the head and an arm shorter than `short` m or steeper than `steep`
  *  rad): `side` m beside the walker, `back` m behind (first clear), `up` m over the pivot, `ahead` m look point at `chest` m. Pinned by 23e. */
 export const SLIDE={short:2.6,steep:.61,side:1.3,off:.75,up:.2,ahead:.5,chest:1.1,probe:3,rate:6,min:1.25,pitch:35*Math.PI/180} as const;
+/** CAM-FIX-5: the crane (a wall / alley / stair behind the walker): used when the straight arm is under `short` m; the lens `back` m at most
+ *  behind (free at head height, `pad` m off boxes), raised until `dist` m from the head (at least `minUp` m of clear column), looking at
+ *  `ahead` m in front of the walker at `look` m; target eased at `rate` /s, weight in at `inRate`, out at `outRate` after `hold` s clear */
+export const CRANE={short:4.5,back:5,pad:.35,dist:6.3,minUp:2.5,ahead:2.2,look:.9,rate:5,inRate:6,outRate:2,hold:.6} as const;
 export const NEARS=[.08,.12,.18,.25,.35,.5,.7,1];
 /** CAM-P0c Close / a turned Original (high views): a building between the lens and the walker for > hold s RAISES the camera round the
  *  walker toward overhead (never a pull-in: from 22 m up a pull-in dived through tree crowns, owner picture Close 270 deg), in steps of
@@ -213,9 +217,9 @@ export function armFree(px:number,py:number,pz:number,c:{x:number;y:number;z:num
  return t>=1?1:Math.max(Math.min(t,.3/len),t);
 }
 /** CAM-P0i: is the point (x, y, z) a legal place for the lens (rule (a)-(c) of LEGAL; `pad` m round the boxes)? */
-export function legalAt(x:number,y:number,z:number,ctx:ArmCtx,pad=0,fy=0){
+export function legalAt(x:number,y:number,z:number,ctx:ArmCtx,pad=0,fy=0,noPole=false){
  if(ctx.ground&&y<ctx.ground(x,z)+LEGAL.ground*(pad>0?1:0))return false;
- const inn=(g:Grid|undefined,defTop:number,obs?:boolean)=>{if(!g)return false;for(const o of g.query(x,z,pad+.1)){const tp=o.top??(obs?obsTop(o,fy):defTop),fl=o.floor??-50;if(Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.d/2+pad&&y>fl-pad&&y<tp+pad)return true;}return false;};
+ const inn=(g:Grid|undefined,defTop:number,obs?:boolean)=>{if(!g)return false;for(const o of g.query(x,z,pad+.1)){if(noPole&&pole(o))continue;const tp=o.top??(obs?obsTop(o,fy):defTop),fl=o.floor??-50;if(Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.d/2+pad&&y>fl-pad&&y<tp+pad)return true;}return false;};
  if(inn(ctx.walls,fy+12)||inn(ctx.roofs,fy+12)||inn(ctx.crowns,fy+7)||inn(ctx.obs,fy+2.4,true))return false;
  return !ctx.vehicle?.(x,y,z);
 }
@@ -277,7 +281,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  const ring=new Float64Array(24).fill(NaN);let ri=0;const mine=(c:Cam)=>{for(let i=0;i<8;i++)if(ring[i*3]===c.fov&&ring[i*3+1]===c.far&&ring[i*3+2]===c.near)return true;return false;};
  const unstale=(c:Cam)=>{if(!lens.mine&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)&&mine(c)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}};
  let eyeShift=0,capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
- /* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
+ /* CAM-FIX-5: the crane (CRANE) */let craneK=0,craneT=9,craneH=0;const craneP={x:NaN,y:0,z:0};/* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
  const F={x:0,y:0,z:0},W={x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1};
  /* CAM-P0j: the pose last DRAWN (end(): whoever wrote it), relative to the walker; `freeze` = the release hold redraws it (audit 2 item 10:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
@@ -490,8 +494,25 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
         a wall right behind and an arm that came out short or steep: the lens SLIDES to an over-the-shoulder spot BESIDE the walker along
         the wall (the side with more room), >= SLIDE.min m off, looking at the chest ahead (pitch within SLIDE.pitch); eased in and out,
         the spot itself eased (no pop turning in place) */
+     /* CAM-FIX-5 (CAM-AUDIT-3B fault 1, NO-GO: next to any wall / in an alley / on a stair the arm came out short and the slide put the lens
+        1.3 m beside the head: the player filled a third to half of the screen, all the way along a wall): the CRANE. When the straight arm
+        is shorter than CRANE.short, the lens keeps the view's yaw and goes UP over the room there is behind the walker (b: free at head
+        height, up to CRANE.back) until it is CRANE.dist from the head (so the player stays small: <= ~22 % of the screen), looking down at a
+        point CRANE.ahead m in front of the walker. Only where the column over that spot is clear (a roof / canopy / umbrella over it: the
+        old slide). Eased in (target and weight), held CRANE.hold s before it lets go: walking along a wall the spot moves with the walker
+        and the view stays steady. */
+     let craneWant=false;{const dh0=Math.hypot(D.x-ax,D.y-ay,D.z-az);
+      const el0=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));
+      if(!flyOn&&len>=CRANE.short&&(dh0<CRANE.short&&free*len<CRANE.short||flush&&el0>SLIDE.steep)){/* the wanted arm is long but blocked */const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh);let b=0,bx=ax,bz=az;
+       /* the farthest spot straight back (up to CRANE.back) once pushed CRANE.pad off the faces: along a wall it slides along it (a view turned
+          into the wall keeps a long, low arm beside the wall); a wall square behind leaves it at the walker (the lens goes straight up) */
+       for(let q=CRANE.back;q>=0;q-=.5){S3.x=ax-sx*q;S3.y=ay+1;S3.z=az-sz*q;S3.lx=S3.lz=0;pushOff(ctx,ax,az,fy,S3,CRANE.pad,Infinity,false);if(legalAt(S3.x,ay,S3.z,ctx,CRANE.pad*.9,fy,true)){bx=S3.x;bz=S3.z;b=Math.hypot(bx-ax,bz-az);break;}}
+       const want=Math.sqrt(Math.max(0,CRANE.dist*CRANE.dist-b*b));let top=0;for(let y=.5;y<=want+1e-6;y+=.5){if(!legalAt(bx,ay+y,bz,ctx,CRANE.pad,fy,true))break;top=y;}
+       const cy=Math.max(Math.min(top,want),CRANE.minUp*.4);if(top>=CRANE.minUp&&armFree(env.px,env.py,env.pz,{x:bx,y:ay+cy-ARM.pivot+ARM.pivot,z:bz},ctx)>=.97/* the line from the head clear (never over a canopy / roof over the walker) */){craneWant=true;const tx=bx-ax,ty=Math.max(Math.min(top,want),CRANE.minUp*.4),tz=bz-az;/* relative to the head: it moves with the walker */if(craneP.x!==craneP.x||jumped||f.reduced){craneP.x=tx;craneP.y=ty;craneP.z=tz;}else{const r=1-Math.exp(-CRANE.rate*f.dt);craneP.x+=(tx-craneP.x)*r;craneP.y+=(ty-craneP.y)*r;craneP.z+=(tz-craneP.z)*r;}craneH=hh;}}
+      if(craneWant)craneT=0;else craneT+=f.dt;const cw=!flyOn&&(craneWant||craneT<CRANE.hold&&craneP.x===craneP.x)?1:0;
+      craneK=jumped||f.reduced||flyOn?cw:craneK+(cw-craneK)*(1-Math.exp(-(cw>craneK?CRANE.inRate:CRANE.outRate)*f.dt));if(cw===0&&craneK<.01){craneK=0;craneP.x=NaN;}}
      {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));let want=0;
-      if(flush&&!f.ride&&(dh<SLIDE.short||el>SLIDE.steep)){/* the nearest flush face: its normal n (away from the wall) and its tangent t; the spot is along t, off the face by
+      if(flush&&!f.ride&&!craneWant&&craneK<.5&&(dh<SLIDE.short||el>SLIDE.steep)){/* the nearest flush face: its normal n (away from the wall) and its tangent t; the spot is along t, off the face by
         SLIDE.off: it does not move while the walker turns in place */
        let nd=Infinity,nx=0,nz=0;for(const [g,ob] of [[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const)if(g)for(const o of g.query(ax,az,LEGAL.flush)){if(pole(o)||seeThrough(o)||(ob?Math.min(o.w,o.d)<2:(o.top??fy+12)<=ay+1)||(o.floor??-50)>ay+.5)continue;
         const qx=Math.max(o.x-o.w/2,Math.min(ax,o.x+o.w/2)),qz=Math.max(o.z-o.d/2,Math.min(az,o.z+o.d/2)),dd=Math.hypot(ax-qx,az-qz);if(dd<nd&&dd>1e-4){nd=dd;nx=(ax-qx)/dd;nz=(az-qz)/dd;}else if(dd<=1e-4&&nd>1e-4){/* CAM-FIX-5: the head ON the face (the museum's x = 153): the nearest face's outward normal */const ex=o.w/2-Math.abs(ax-o.x),ez=o.d/2-Math.abs(az-o.z);nd=1e-4;if(ex<=ez){nx=Math.sign(ax-o.x)||1;nz=0;}else{nx=0;nz=Math.sign(az-o.z)||1;}}}
@@ -504,7 +525,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       if(slideK>0&&slideP.x===slideP.x){const hh=lerpHeading(hPrev,h,al),k=smoother(slideK);D.x+=(slideP.x-D.x)*k;D.y+=(slideP.y-D.y)*k;D.z+=(slideP.z-D.z)*k;
        /* CAM-FIX-5 (museum forecourt, the view turned straight into the wall: the walker off a portrait screen's side): the look point ahead never more than half the half-width of the frame off the walker */const sa=Math.min(SLIDE.ahead,.5*Math.hypot(slideP.x-env.px,slideP.z-env.pz)*Math.tan(D.fov*Math.PI/360)*Math.min(1,env.aspect)),lx=env.px+Math.sin(hh)*sa,lz=env.pz+Math.cos(hh)*sa,ly=env.py+SLIDE.chest;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}}
      /* CAM-P0j: a short or steep arm looks at the walker (its look point eased toward the chest): never the walker at / under the bottom edge */
-     {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az)),q=Math.min(1,Math.max(Math.max(0,(LEGAL.shortArm-dh)/(LEGAL.shortArm-1.2)),(el-.35)/.7))*LEGAL.shortLook*(1-slideK);/* CAM-P0k: the slide has its own look */
+     if(craneK>0&&craneP.x===craneP.x){const k=smoother(craneK),sx=Math.sin(craneH),sz=Math.cos(craneH),d0=Math.hypot(D.x-ax,D.y-ay,D.z-az),d1=Math.hypot(craneP.x,craneP.y,craneP.z);D.x+=(ax+craneP.x-D.x)*k;D.y+=(ay+craneP.y-D.y)*k;D.z+=(az+craneP.z-D.z)*k;
+      {/* the blend between the two spots never comes nearer the head than both ends (a straight lerp cut the corner: 4.6 m) */const dm=Math.hypot(D.x-ax,D.y-ay,D.z-az),want=Math.min(d0,d1);if(dm>1e-3&&dm<want){const r=want/dm,X=ax+(D.x-ax)*r,Y=ay+(D.y-ay)*r,Z=az+(D.z-az)*r;if(legalAt(X,Y,Z,ctx,.2,fy,true)){D.x=X;D.y=Y;D.z=Z;}}}
+      const lx=env.px+sx*CRANE.ahead,ly=env.py+CRANE.look,lz=env.pz+sz*CRANE.ahead;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}
+     {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az)),q=Math.min(1,Math.max(Math.max(0,(LEGAL.shortArm-dh)/(LEGAL.shortArm-1.2)),(el-.35)/.7))*LEGAL.shortLook*(1-slideK)*(1-craneK);/* CAM-P0k: the slide has its own look */
       if(q>0){D.lx+=(env.px-D.lx)*q;D.ly+=(env.py+1-D.ly)*q;D.lz+=(env.pz-D.lz)*q;}}
      /* a train car: pulled in until outside it */
      if(ctx.vehicle)for(let i=0;i<6&&ctx.vehicle(D.x,D.y,D.z);i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}
@@ -552,7 +576,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
-  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {slide:+slideK.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
+  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
  };
  return api;
 }
