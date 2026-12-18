@@ -9,6 +9,7 @@ import {createDirector,boxGrid,VIEWS,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type Vi
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
+import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
    The numbers below are copies, pinned to their sources by tests/camviews-core.cjs: */
@@ -124,7 +125,11 @@ type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCa
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
-export type CX={c:number;s:number;f?:(c:never,p:number)=>void};/* Town passes its PerspectiveCamera-typed object */
+export type CX={c:number;s:number;f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt};
+type RoofRt={surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
+/** ROOF-1: the walkable surface: __fi2.rooftop (dev hosts) or Town's own (CX.r, every host: on futbolisland.app __fi2.rooftop is absent,
+ *  so the views had no ground / floor there before ROOF-1). */
+let RT:RoofRt|null=null;const rtop=()=>(g.__fi2?.rooftop??RT??undefined);/* Town passes its PerspectiveCamera-typed object */
 type G=typeof globalThis&{__ct?:unknown;__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
 const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium that is actually in the world. CAM-P0c: the new stadium (its land
@@ -189,10 +194,10 @@ function armCtx(){
      canopy whatever its height (rooftopTravel surface: landableDeckHeight ignores `from`), so a crown under a deck, and the arm's "ground"
      under an awning, read the deck. A surface that IS a slab's top is not ground: the lowest surface just outside the slab is */
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
-  const crowns:Box[]=[],sf=g.__fi2?.rooftop;for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
+  const crowns:Box[]=[],sf=rtop();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
   const tr=()=>g.__fi2?.trains;
   ctx={walls:boxGrid([...(w.walls??[]),...CAM_BOXES.filter(b=>!(b.s2&&s2Land())),...(s2Land()&&!pin?S2_BOWL_BOXES:[])]),roofs:boxGrid([...(w.roofObstacles??[]),...slabs,...(s2Land()?S2_OVERHEAD:[])]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
-   ground:(x,z)=>{let y=g.__fi2?.rooftop?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,
+   ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;}};
   return ctx;};
 }
@@ -338,7 +343,7 @@ function createRuntime(){
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
-  const P=pl.root.position;groundFrom=P.y+1;floorY=F.rooftop?.surface(P.x,P.z,groundFrom)??P.y;
+  const P=pl.root.position;groundFrom=P.y+1;floorY=rtop()?.surface(P.x,P.z,groundFrom)??P.y;/* ROOF-1: the roof planes (roofSlope.ts) once their install ran */if(!slopeDone)slopeDone=installRoofSlope(RT,F.world as never)!==false;
   const flyNow=F.rideRef?.current==='jetpack';
   if(stadiumHeld(P.x,P.z,P.y,flyNow,dt))d.claim('stadium');else d.release('stadium');
   /* CAM-P0i: the bowl's inside camera (stadium2/interiorView.ts classify) waits for this hand-over in Behind you / Eye level: its zones
@@ -413,7 +418,7 @@ function createRuntime(){
   // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),
   // a second copy at the ball on the ground while the ball is loose or at the feet within 25 m
   if(eye&&bs&&bd>2.5&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){/* the ball away from the feet (a loose ball): its ring */if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
-   if(ring){const gy=F.rooftop?.surface(bs.x,bs.z,P.y+1)??P.y;ring.position.x=bs.x;ring.position.y=gy+.04;ring.position.z=bs.z;ring.visible=true;}}
+   if(ring){const gy=rtop()?.surface(bs.x,bs.z,P.y+1)??P.y;ring.position.x=bs.x;ring.position.y=gy+.04;ring.position.z=bs.z;ring.visible=true;}}
   else if(ring&&ring.visible)ring.visible=false;
   // CAM-P0d: Eye level's ball marker (football teaching: where the ball is): at the feet = ready to kick / pass / shoot (pulses 3 times
   // when it comes back to the feet); loose = dimmed, its notch points to the ball on screen. Hidden in other views and while flying.
@@ -487,9 +492,10 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
 /** FAR-1: lag_far (the far layer) on with ?lag_far=1 (and the camera views), never with ?lag=0 / lag_far=0. */
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
 export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')==='1';}catch{return false;}}
-let booted=false;
+let booted=false,slopeDone=false;
 /** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
 export function boot(cx:CX){
+ RT=cx.r??null;slopeDone=false;/* ROOF-1: pitched roofs as planes (lib/town/roofSlope.ts, installed by the frame once the world is there; &lag_roofslope=0 off) */
  css();const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
  if(booted)return;booted=true;
  addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
