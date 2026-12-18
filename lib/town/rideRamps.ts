@@ -6,7 +6,8 @@ import {TRAVEL_MODES,type TravelMode} from './travelModes';
 export type RideRamp={id:string;x:number;z:number;yaw:number;width:number;length:number;height:number;label:string;base?:number;cannon?:boolean;landingOnly?:boolean;target?:{x:number;z:number;height:number}};
 type Point={x:number;z:number};
 export function rampLocal(r:RideRamp,p:Point){const dx=p.x-r.x,dz=p.z-r.z;return {side:dx*Math.cos(r.yaw)-dz*Math.sin(r.yaw),along:dx*Math.sin(r.yaw)+dz*Math.cos(r.yaw)};}
-export function rampSurface(ramps:RideRamp[],x:number,z:number){for(const r of ramps){const p=rampLocal(r,{x,z});if(Math.abs(p.side)<=r.width/2&&p.along>=0&&p.along<=r.length)return (r.base??0)+p.along/r.length*r.height;}return 0;}
+/** RAMP-1 (Dec 18 2026): a point whose |dx| + |dz| from the ramp's origin is ≥ width + 2·length (> √2·√(length² + (width/2)²), the footprint's farthest corner) skips the trig: same results, near-free off the ramps (tests/ramp-surface-equal.cjs). */
+export function rampSurface(ramps:RideRamp[],x:number,z:number){for(const r of ramps){if(Math.abs(x-r.x)+Math.abs(z-r.z)<r.width+r.length+r.length){const p=rampLocal(r,{x,z});if(Math.abs(p.side)<=r.width/2&&p.along>=0&&p.along<=r.length)return (r.base??0)+p.along/r.length*r.height;}}return 0;}
 /** Place ramps along clear road shoulders, with a full unobstructed landing corridor.
  *  Preload pass (Oct 9 2026): `blocked` used to scan every obstacle for each of the ~100 k corridor samples (2.6 s of the island's
  *  4×-throttled phone build). It now gets only the obstacles near the sample from a grid built once (a superset of the ones that can
