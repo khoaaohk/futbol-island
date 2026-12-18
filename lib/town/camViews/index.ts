@@ -276,7 +276,8 @@ export function stickVec(dx:number,dy:number,w:number){const T=Math.max(1,w*STIC
 function createRuntime(){
  const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search)});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
- const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);/* CAM-P0k: A/B of the far budget */
+ const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);
+ const gaitLive=gaitWanted();/* REL-2: WALK-1/2 (boot landing + ball easing) is built, not audited: DARK unless ?lag_gait=1 (lib/lagSwitches.ts 'gait') *//* CAM-P0k: A/B of the far budget */
  if(/[?&]camtrace=1(&|$)/.test(location.search))void import('./camTrace').then(m=>m.installCamTrace()).catch(()=>{});/* CAM-P0k: dev-only hide tracer (its own chunk) */
  const xs=xsClass(),lowFar=xs?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop,folkFar=phone?FOLK_FAR.phone:FOLK_FAR.desktop,eyeBall=!/[?&]eyeball=0(&|$)/.test(location.search);
  const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0,cand=-1;
@@ -370,7 +371,7 @@ function createRuntime(){
   if(p===3){d.end(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;return;}
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
-  gaitFrame(F as never,dt);
+  if(gaitLive)gaitFrame(F as never,dt);
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
   const P=pl.root.position;groundFrom=P.y+1;floorY=rtop()?.surface(P.x,P.z,groundFrom)??P.y;/* ROOF-1: the roof planes (roofSlope.ts) once their install ran */if(!slopeDone)slopeDone=installRoofSlope(RT,F.world as never)!==false;
   const flyNow=F.rideRef?.current==='jetpack';
@@ -535,6 +536,7 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
 /** lag_camviews (lib/lagSwitches.ts semantics, read here: this chunk imports nothing the first-load chunks use): on with
  *  ON by default since LIVE-1 (Dec 18), off with ?lag_camviews=0 or ?lag=0. tests/camviews-hud.cjs pins it to lagOn('camviews'). */
 /** FAR-1: lag_far (the far layer) on with ?lag_far=1 (and the camera views), never with ?lag=0 / lag_far=0. */
+export function gaitWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_gait')==='1';}catch{return false;}}/* REL-2: the WALK-1/2 gait in the views, default OFF */
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
 export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')!=='0';}catch{return true;}}/* LIVE-1: ON by default; ?lag_camviews=0 / ?lag=0 off */
 let booted=false,slopeDone=false;

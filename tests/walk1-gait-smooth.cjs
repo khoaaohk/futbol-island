@@ -70,6 +70,7 @@ if(require.main===module){
  assert.equal(G.TOUCH.inside,DS.TOUCH_INSIDE);assert.equal(G.TOUCH.outside,DS.TOUCH_OUTSIDE);assert.equal(G.TOUCH.roll,DS.MOVE_ROLL);
  const gsrc=fs.readFileSync(path.join(ROOT,'lib/town/camViews/gait.ts'),'utf8');
  assert(!/^import (?!type )/m.test(gsrc),'gait.ts: type imports only (the camera chunk imports no first-load module)');
+ assert(/if\(gaitLive\)gaitFrame\(F/.test(fs.readFileSync(path.join(ROOT,'lib/town/camViews/index.ts'),'utf8'))&&/p\.get\('lag_gait'\)==='1'/.test(fs.readFileSync(path.join(ROOT,'lib/town/camViews/index.ts'),'utf8')),'REL-2: the gait runs only with ?lag_gait=1 (DARK)');
  assert(/gaitFrame\(F/.test(fs.readFileSync(path.join(ROOT,'lib/town/camViews/index.ts'),'utf8')),'the camera frame fills the slot + eases the ball');
  const res={};
  for(const fps of [60,30])for(const [name,o] of [['walk',{}],['sprint',{sprint:true}],['turn',{turn:.5}]])for(const sm of [false,true]){
