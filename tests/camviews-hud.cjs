@@ -31,8 +31,8 @@ for(const [w,coarse,label] of [[320,true,'320 phone'],[375,true,'375 x 667'],[39
   assert.ok(g('friends').x+BTN+GAP===g('settings').x||w<=340&&g('friends').x===g('settings').x,'Friends beside Settings');
   const bar=g('bar');assert.ok(bar.w>=(w<=340?120:120),'bar room '+bar.w);for(const b of bs)if(b.y===20)assert.ok(!hit(bar,b),'bar x '+b.id);
   if(w===375||w===390)console.log(`     ${label}: bar room ${bar.w} px (was ${now.find(b=>b.id==='bar').w})`);});}
-ok('switch: lag_camviews is OFF by default (on only with ?lag_camviews=1); &lag=0 keeps it off',()=>{const L=load(path.join(base,'lib/lagSwitches.ts'));
- assert.equal(L.lagOn('camviews',''),false);assert.equal(L.lagOn('camviews','?lag_camviews=1'),true);assert.equal(L.lagOn('camviews','?lag_camviews=1&lag=0'),false);});
+ok('switch: lag_camviews is ON by default since LIVE-1 (Dec 18); ?lag_camviews=0 and &lag=0 turn it off',()=>{const L=load(path.join(base,'lib/lagSwitches.ts'));
+ assert.equal(L.lagOn('camviews',''),true);assert.equal(L.lagOn('camviews','?lag_camviews=0'),false);assert.equal(L.lagOn('camviews','?lag_camviews=1'),true);assert.equal(L.lagOn('camviews','?lag_camviews=1&lag=0'),false);});
 ok('markup: IslandSettings is untouched (first-load: nothing); the lazy chunk builds the button after Paths (Friends\' old spot, Tab order = visual order) with Settings\' classes; Town boots it only with the switch',()=>{
  const s=read('components/IslandSettings.tsx');assert.ok(!/camviews|CamView/i.test(s));
  const i=read('lib/town/camViews/index.ts');assert.ok(i.includes('paths.after(b);nav.dataset.camviews=')&&i.includes('b.className=settings.className'));
@@ -45,15 +45,16 @@ ok('css: (lazy chunk only; the first-load CSS files are base) Friends takes the 
  assert.ok(j.includes('nav[data-hud-triggers][data-camviews]>[data-party-open]')&&j.includes('var(--btn-icon,44px) * 2 + var(--island-hud-pair-gap,8px) * 2'));
  assert.ok(!/:has\([^()]*:has\(/.test(c),'no nested :has()');assert.ok(gl.includes('.town-app:has(nav[data-hud-triggers][data-camviews]):not(:has(nav[data-hud-triggers]>[data-party-open])) .hud-stack'));
  for(const f of ['components/IslandSettings.module.css','components/IslandJobs.module.css','app/globals.css'])assert.ok(!/camviews|cam-view/.test(read(f)),f+' carries no camera-view rule');});
-ok('switch is per URL / per tab only (CAM-P0l, owner: regular users cannot see it): never localStorage; a return keeps a tab\'s test; plain /play clears it',()=>{
- const R=load(path.join(base,'lib/town/rowSlide.ts'));const mk=()=>{let v=null;return {get:()=>v,set:x=>{v=x;}};};
- let t=mk();assert.equal(R.camViewsWanted('',t),false);assert.equal(t.get(),null);
- assert.equal(R.camViewsWanted('?from=resume',t),false,'a cold return without the tab');
- assert.equal(R.camViewsWanted('?lag_camviews=1',t),true);assert.equal(t.get(),'1');
- for(const f of ['resume','arcade','konbini','museum','shop'])assert.equal(R.camViewsWanted('?from='+f,t),true,f);
- assert.equal(R.camViewsWanted('',t),false,'plain /play');assert.equal(t.get(),null,'cleared');assert.equal(R.camViewsWanted('?from=arcade',t),false,'stays off');
- t=mk();R.camViewsWanted('?lag_camviews=1',t);assert.equal(R.camViewsWanted('?from=resume&lag=0',t),false);assert.equal(t.get(),null);
+ok('switch (LIVE-1 Dec 18): ON for everyone; ?lag_camviews=0 / ?lag=0 off; the tab remembers an OFF only across the game\'s returns (?from=); a plain /play forgets it',()=>{
+ const R=load(path.join(base,'lib/rowSlide.ts'.replace('lib/','lib/town/')));const mk=()=>{let v=null;return {get:()=>v,set:x=>{v=x;}};};
+ let t=mk();assert.equal(R.camViewsWanted('',t),true,'plain /play: ON');assert.equal(t.get(),null);
+ assert.equal(R.camViewsWanted('?from=resume',t),true,'a cold return: ON');
+ assert.equal(R.camViewsWanted('?lag_camviews=0',t),false);assert.equal(t.get(),'0');
+ for(const f of ['resume','arcade','konbini','museum','shop'])assert.equal(R.camViewsWanted('?from='+f,t),false,f+' keeps the OFF');
+ assert.equal(R.camViewsWanted('',t),true,'plain /play forgets the OFF');assert.equal(t.get(),null,'cleared');assert.equal(R.camViewsWanted('?from=arcade',t),true,'stays on');
+ t=mk();assert.equal(R.camViewsWanted('?from=resume&lag=0',t),false);assert.equal(R.camViewsWanted('?lag_camviews=1',t),true,'=1 wins');assert.equal(t.get(),null);
  t=mk();assert.equal(R.camViewsWanted('?lag_camviews=1&lag=0',t),false);
+ const D=load(path.join(base,'lib/town/camViews/index.ts'));assert.equal(D.DEFAULT_VIEW,'behind','Behind you is the default view');
  const i=read('lib/town/camViews/index.ts');assert.ok(!/localStorage\.setItem\([^)]*lag_|sessionStorage/.test(i),'the chunk stores no switch');});
 ok('tutorial copy: nothing points at the Friends button by its old place',()=>{const files=['lib/multiplayer/publicCopy.ts','components/party/PublicFirstCard.tsx','components/party/PeopleButton.tsx'];
  for(const f of files){if(!fs.existsSync(path.join(base,f)))continue;const s=read(f);assert.ok(!/top[- ]left|on the left|left corner/i.test(s),f);}});

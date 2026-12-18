@@ -80,15 +80,17 @@ export function rowSlide(position:{x:number;z:number},velocity:{x:number;z:numbe
   if(hit(px,pz))return false;
   position.x=px;position.z=pz;velocity.x=sx;velocity.z=sz;return true;
 }
-/** CAM-P0l (owner Dec 17, the dark publish: "as long as regular users can't see it"): the camera views are ONLY for a tab whose URL asked
+/** LIVE-1 Dec 18: now ON for everyone (rule below). Was CAM-P0l (owner Dec 17, the dark publish): the camera views were ONLY for a tab whose URL asked
  *  (?lag_camviews=1; never with ?lag=0 or ?lag_camviews=0). Nothing is kept in localStorage; the TAB remembers it (sessionStorage) only so
  *  the game's own returns (/play?from=resume|arcade|konbini|museum|shop: a room's leave, Back) keep a test going; a plain /play (or any
  *  other URL) clears it. The remembered view (fi-cam-view) is read only after this says yes. Pure for tests/camviews-hud.cjs. */
 export const CV_TAB_KEY='fi-cv-tab';
 export function camViewsWanted(q:string,tab:{get():string|null;set(v:string|null):void}):boolean{
  let p:URLSearchParams;try{p=new URLSearchParams(q);}catch{return false;}const v=p.get('lag_camviews');
- if(p.get('lag')==='0'||v==='0'){tab.set(null);return false;}if(v==='1'){tab.set('1');return true;}
- if(p.has('from')&&tab.get()==='1')return true;tab.set(null);return false;}
+ /* LIVE-1 (owner Dec 18: views ON for everyone): ON unless asked off; the tab remembers an OFF (support / rollback aid) only across the
+  game's own returns (?from=...); a plain /play (any URL without from) forgets it, so nothing switches the views off by accident */
+ if(p.get('lag')==='0'||v==='0'){tab.set('0');return false;}if(v==='1'){tab.set(null);return true;}
+ if(p.has('from')&&tab.get()==='0')return false;tab.set(null);return true;}
 const tabStore={get:()=>{try{return sessionStorage.getItem(CV_TAB_KEY);}catch{return null;}},set:(v:string|null)=>{try{if(v===null)sessionStorage.removeItem(CV_TAB_KEY);else sessionStorage.setItem(CV_TAB_KEY,v);}catch{/* private mode: URL only */}}};
 /** CAM-P0c / CAM-P0l: Town passes its camera-views hook object (CX); the views' code is its own chunk, fetched ONLY when this tab wants it
  *  (a visitor without the switch never downloads it). */

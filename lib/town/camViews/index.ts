@@ -177,7 +177,9 @@ function inStadium(x:number,z:number){
 }
 /** DOM flags set by the modes that own the camera (globals.css uses the same ones). */
 const DOM_CLAIMS:[string,string][]=[['fishing','.town-app[data-fishing]'],['practice','.town-app[data-practice]'],['match','.town-app[data-live-join]'],['train','.town-app[data-train-riding]'],['gashapon','html[data-gashapon-open]']];
-const safeGet=()=>{try{const v=localStorage.getItem(CAM_VIEW_KEY);return (VIEWS as readonly string[]).includes(v??'')?v as ViewId:'classic';}catch{return 'classic' as ViewId;}};
+/* LIVE-1 (owner Dec 18: "behind view default"): no valid saved choice = Behind you; a saved choice (incl. 'classic') wins */
+export const DEFAULT_VIEW:ViewId='behind';
+const safeGet=()=>{try{const v=localStorage.getItem(CAM_VIEW_KEY);return (VIEWS as readonly string[]).includes(v??'')?v as ViewId:DEFAULT_VIEW;}catch{return DEFAULT_VIEW;}};
 const safeSet=(v:ViewId)=>{try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* private mode: not remembered */}};
 
 /** The spring arm's boxes (CAM-SPIKE §B1: the camera went inside things the wall grid lacks): Town's walls / roof rails / obstacles, plus
@@ -522,10 +524,10 @@ export function attach(btn:HTMLButtonElement){
 }
 const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[data-live-join],[data-practice]),dialog[open]');
 /** lag_camviews (lib/lagSwitches.ts semantics, read here: this chunk imports nothing the first-load chunks use): on with
- *  ?lag_camviews=1, never with ?lag=0. tests/camviews-hud.cjs pins it to lagOn('camviews'). */
+ *  ON by default since LIVE-1 (Dec 18), off with ?lag_camviews=0 or ?lag=0. tests/camviews-hud.cjs pins it to lagOn('camviews'). */
 /** FAR-1: lag_far (the far layer) on with ?lag_far=1 (and the camera views), never with ?lag=0 / lag_far=0. */
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
-export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')==='1';}catch{return false;}}
+export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')!=='0';}catch{return true;}}/* LIVE-1: ON by default; ?lag_camviews=0 / ?lag=0 off */
 let booted=false,slopeDone=false;
 /** Town calls this once per mount when lag_camviews is on: hook + button + C key. */
 export function boot(cx:CX){
