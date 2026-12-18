@@ -106,9 +106,22 @@ export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content *
  *  - WIRE_OUT: the rail's overhead wires (train-catenary, ~150 m tiles) are no longer content: their comic shader already thins them to
  *    nothing between 300 and 420 m (trainWorld.ts buildCatenary: smoothstep(420, 300, distance)): drawn to WIRE_OUT m, where they are
  *    already gone (no pop at the content distance: the most visible pop in the audit). */
-export const SIZE={k:38,hyst:1.25,fade:.4} as const,WIRE_OUT=430;
-/** Pure (tests/camviews-core.cjs 25a): is a scene group / moving unit of bounding radius `r` drawn at `edge` m? `was` = drawn last rebuild. */
-export function sizeShow(was:boolean,edge:number,D:number,r:number,cap=Infinity){const d=Math.max(D,Math.min(cap,SIZE.k*r));return was?edge<=d*SIZE.hyst:edge<=d;}
+/** REL-4 cost trim (AUDIT-R3: the plaza (-103,-53) looking east drew +10-12 % on the phone profile: the 9v9 venue, three boost ramps, the
+ *  arrival marker (15 meshes), coin spots and townsfolk kept to 1.25 x D by the band; each one twice with its shadow):
+ *  - kPhone: the size multiplier on phones (29 x r = ~4 deg; desktop keeps 38 = ~3 deg);
+ *  - margin: a unit whose size distance is the content distance itself (townsfolk, coins, cars) gets a `margin` m band, not 1.25 x D;
+ *  - minDeg: beyond D nothing under ~2 deg on screen is drawn (it reads as nothing; it still costs a draw + a shadow draw);
+ *  - EXEMPT: at most phone 4 / desktop 8 units drawn beyond D near the view (inside its half width + BUDGET.keepPad), the biggest on
+ *    screen first (a drawn one counts SIZE.hyst x: no swapping at equal size); the rest fade out (off screen first: the pad). */
+export const SIZE={k:38,kPhone:29,hyst:1.25,fade:.4,margin:6,minDeg:2} as const,WIRE_OUT=430,EXEMPT={phone:4,desktop:8} as const;
+/** Pure (tests/camviews-core.cjs 25a / 25d): is a scene group / moving unit of bounding radius `r` drawn at `edge` m? `was` = drawn last
+ *  rebuild; `cap` = the haze's end; `k` = the size multiplier (SIZE.kPhone on phones). */
+export function sizeShow(was:boolean,edge:number,D:number,r:number,cap=Infinity,k:number=SIZE.k){const kd=Math.min(cap,k*r);
+ if(kd<=D)return edge<=(was?D+SIZE.margin:D);if(edge>(was?kd*SIZE.hyst:kd))return false;return edge<=D||2*Math.atan2(r,edge+r)>=SIZE.minDeg*Math.PI/180;}
+/** Pure (25d): which of the exempted units (drawn beyond D, near the view) stay: at most `n`, the biggest on screen (`deg`) first; a unit
+ *  drawn last rebuild counts SIZE.hyst x (it keeps its place against an equal newcomer). */
+export function capExempt<T>(c:readonly {it:T;deg:number;was:boolean}[],n:number):Set<T>{
+ return new Set(c.slice().sort((a,b)=>(b.was?b.deg*SIZE.hyst:b.deg)-(a.was?a.deg*SIZE.hyst:a.deg)).slice(0,Math.max(0,n)).map(x=>x.it));}
 /** Pure (25b): one fade step: alpha toward `on` over SIZE.fade s; the scale factor drawn (smoothstep). */
 export function fadeStep(a:number,on:boolean,dt:number){return Math.max(0,Math.min(1,a+(on?1:-1)*dt/SIZE.fade));}
 export const fadeScale=(a:number)=>a*a*(3-2*a);
@@ -159,7 +172,7 @@ export const MOVER_OFF=12;
 export const TRAIN_ROOT='island-line-trains';
 export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean;/** FAR-2: objects the local player owns (the rig's ride, ...): never content, nor anything under them */own?:()=>readonly unknown[]}){
  let sky:{value:number}|null=null,items:Item[]=[],kids=-1,walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];let farL:FarHook|null=null;
- const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0,seen:0,/** FAR-1: pops ON screen where the far layer was not drawn (from empty) */popEmpty:0,/** POP-1: units that faded in on screen (not pops) / fading now */fadeIn:0,fading:0}};
+ const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0,seen:0,/** FAR-1: pops ON screen where the far layer was not drawn (from empty) */popEmpty:0,/** POP-1: units that faded in on screen (not pops) / fading now */fadeIn:0,fading:0,/** REL-4: exempted units kept / cut by EXEMPT at the last rebuild */exempt:0,capped:0}};
  function makeRing(sc:Node){ocean=sc.children.find(c=>c.name==='surrounding-ocean'&&!!c.isMesh)??null;if(!ocean||ring)return;
   type G={constructor:new()=>G;attributes:Record<string,{constructor:new(a:Float32Array,n:number)=>unknown;itemSize:number}>;parameters?:{width?:number;height?:number};boundingBox?:{min:V3;max:V3}|null;computeBoundingBox?():void;setAttribute(n:string,a:unknown):unknown;setIndex(i:number[]):unknown;computeBoundingSphere():void};
   const g0=ocean.geometry as unknown as G;if(!g0.parameters?.width&&!g0.boundingBox)g0.computeBoundingBox?.();/* the pre-built path's sea is a plain BufferGeometry (no PlaneGeometry parameters): its box */
@@ -188,6 +201,9 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
  /* CAM-P0l: the pop count (&camtrace / tests): batches whose drawn state changed ON screen within 400 m between two rebuilds */
  const onScreen=(x:number,y:number,z:number,r:number,cx:number,cy:number,cz:number)=>{const dd=Math.hypot(x-cx,y-cy,z-cz);if(dd-r>400)return false;
   return Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,r/Math.max(dd,r)))<S.half;};
+ /* POP-1: a unit's fade / hidden state once its `on` is decided (`a` < 0: new: as it stands on the first rebuild of a view, else fading in) */
+ const settle=(it:Item)=>{if(it.a<0)it.a=it.on&&!(primed&&it.fades)?1:0;if(!it.fades)it.a=it.on?1:0;if(it.on||it.a>0){if(it.a<1||!it.on)fading.add(it);return;}far.push(it.o);};
+ const ex:{it:Item;deg:number;was:boolean}[]=[],k=o.phone?SIZE.kPhone:SIZE.k;
  function scan(cx:number,cy:number,cz:number,dt:number){far.length=0;cands.length=0;const bw=o.bowl?.()!==false,fl=!!farL&&farL.ready(),bud=S.budget<Infinity&&!fl;/* FAR-1: with the far layer drawn the budget buys no far batches */if(fl)farL!.scan(cx,cz,S.D,dt);
   /* CAM-P0l: the camera's travel over the last rebuild (m/s), for the look-ahead */const vx=Number.isNaN(lx)||dt<=0?0:(cx-lx)/dt,vy=Number.isNaN(lx)||dt<=0?0:(cy-ly)/dt,vz=Number.isNaN(lx)||dt<=0?0:(cz-lz)/dt;lx=cx;ly=cy;lz=cz;
   const ax=cx+vx*BUDGET.ahead,ay=cy+vy*BUDGET.ahead,az=cz+vz*BUDGET.ahead,mv=Math.hypot(vx,vz)>4;
@@ -198,11 +214,14 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
     if(!keep&&ed<=BUDGET.seenOut*S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;}
     if(keep&&ed>S.D)continue;if(!keep){seen.delete(it.o);}}
    /* POP-1: a scene group / moving unit: the size rule with hysteresis, then its fade (a unit fading out stays drawn until its alpha is 0) */
-   if(it.kind===1&&!it.fixed&&!st){if(it.a<0){/* new: as it stands (the first rebuild of a view), else fading in */it.on=sizeShow(false,dd-it.r,S.D,it.r,S.fogFar);it.a=it.on&&!(primed&&it.fades)?1:0;}else it.on=sizeShow(it.on,dd-it.r,S.D,it.r,S.fogFar);if(!it.fades)it.a=it.on?1:0;if(it.on||it.a>0){if(it.a<1||!it.on)fading.add(it);continue;}far.push(it.o);continue;}
+   if(it.kind===1&&!it.fixed&&!st){const was=it.a>=0&&it.on;it.on=sizeShow(was,dd-it.r,S.D,it.r,S.fogFar,k);
+    /* REL-4: an exempted unit near the view waits for the cap (EXEMPT) */if(it.on&&dd-it.r>S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
+     if(a<S.half+BUDGET.keepPad){ex.push({it,deg:2*Math.atan2(it.r,dd)*57.3,was});continue;}}settle(it);continue;}
    if(hides(it.kind,dd-it.r,S.D,S.ground,st,bw,S.land)){far.push(it.o);
     if(bud&&it.kind===1&&it.fixed&&!st&&dd-it.r<S.fogFar){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
      const soon=mv&&Math.hypot(x-ax,y-ay,z-az)-it.r<=S.D;
      if(a<S.half+BUDGET.keepPad||soon)cands.push({it,score:it.r/Math.max(1,dd),enter:a<S.half+BUDGET.enterPad||soon,keep:true,vis:a<S.half,soon});}}}
+  {const keep=capExempt(ex,o.phone?EXEMPT.phone:EXEMPT.desktop);S.stats.exempt=keep.size;S.stats.capped=ex.length-keep.size;for(const c of ex){if(!keep.has(c.it))c.it.on=false;settle(c.it);}ex.length=0;}
   if(bud){budgetStep(extra,cands,S.budget-S.draws);if(extra.size){const keep=new Set<Node>();for(const it of extra)keep.add(it.o);let j=0;for(const n of far)if(!keep.has(n))far[j++]=n;far.length=j;}}else extra.clear();
   S.extra=extra.size;S.stats.far=far.length;S.stats.seen=seen.size;
   {const fs0=new Set<Node>(far);for(const it of items)if(it.kind===1&&it.fixed&&!fs0.has(it.o))seen.add(it.o);}
