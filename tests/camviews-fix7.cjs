@@ -98,7 +98,7 @@ ok('F5 GET OFF at West Beach (audit 200-0028 / 230-0033: the walker steps off fa
   console.log(`     ${before?'before':'after '} ${sz}: frames with the lens in a car ${inCar}/78, the walker behind a car ${hidden}/78, share > 0.35 ${bad}/78; view along the platform ${yawOff.toFixed(2)} (1 = along)`);
   if(!before){assert.equal(inCar,0);assert.equal(hidden,0);assert.ok(bad===0,'share');assert.ok(yawOff>.9,'faces along the platform '+yawOff.toFixed(2));}}});
 
-ok('F6 a train PASSING the walker on a platform (North) and at the North Beach foot crossing (-45, -205): no frame with the lens inside a car, the walker behind a car in <= 2 % of frames (8 headings, the train at 8 m/s)',()=>{
+ok('F6 a train PASSING the walker on a platform (North): no frame with the lens inside a car, the walker behind a car in <= 2 % of frames (8 headings, the train at 8 m/s)',()=>{
  const st=STATIONS.find(s=>s.name==='North'),ground=()=>st.top,q=P(st,0,2.3);let inCar=0,hidden=0,n=0;
  for(let i=0;i<8;i++){const p={x:q.x,y:st.top,z:q.z,face:Math.atan2(-st.nx,-st.nz)+i*Math.PI/4};const cars=[];const ctx=mkCtx({cars,ground,floorY:st.top}),a=rig(ctx,390/844);a.frame(1/30,p);a.d.setView('behind',true);
   for(let k=0;k<30;k++)a.frame(1/30,p);for(let k=0;k<330;k++){cars.length=0;cars.push(...standingCars(st,-45+k*8/30));const c=a.frame(1/30,p).position;n++;if(inside(c,cars))inCar++;if(hit(c,p,cars,1)&&hit(c,p,cars,1.5))hidden++;}}
