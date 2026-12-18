@@ -46,7 +46,7 @@ ok('css: (lazy chunk only; the first-load CSS files are base) Friends takes the 
  assert.ok(!/:has\([^()]*:has\(/.test(c),'no nested :has()');assert.ok(gl.includes('.town-app:has(nav[data-hud-triggers][data-camviews]):not(:has(nav[data-hud-triggers]>[data-party-open])) .hud-stack'));
  for(const f of ['components/IslandSettings.module.css','components/IslandJobs.module.css','app/globals.css'])assert.ok(!/camviews|cam-view/.test(read(f)),f+' carries no camera-view rule');});
 ok('switch (LIVE-1 Dec 18): ON for everyone; ?lag_camviews=0 / ?lag=0 off; the tab remembers an OFF only across the game\'s returns (?from=); a plain /play forgets it',()=>{
- const R=load(path.join(base,'lib/rowSlide.ts'.replace('lib/','lib/town/')));const mk=()=>{let v=null;return {get:()=>v,set:x=>{v=x;}};};
+ const R=load(path.join(base,'lib/town/rowSlide.ts'));const mk=()=>{let v=null;return {get:()=>v,set:x=>{v=x;}};};
  let t=mk();assert.equal(R.camViewsWanted('',t),true,'plain /play: ON');assert.equal(t.get(),null);
  assert.equal(R.camViewsWanted('?from=resume',t),true,'a cold return: ON');
  assert.equal(R.camViewsWanted('?lag_camviews=0',t),false);assert.equal(t.get(),'0');
@@ -54,7 +54,7 @@ ok('switch (LIVE-1 Dec 18): ON for everyone; ?lag_camviews=0 / ?lag=0 off; the t
  assert.equal(R.camViewsWanted('',t),true,'plain /play forgets the OFF');assert.equal(t.get(),null,'cleared');assert.equal(R.camViewsWanted('?from=arcade',t),true,'stays on');
  t=mk();assert.equal(R.camViewsWanted('?from=resume&lag=0',t),false);assert.equal(R.camViewsWanted('?lag_camviews=1',t),true,'=1 wins');assert.equal(t.get(),null);
  t=mk();assert.equal(R.camViewsWanted('?lag_camviews=1&lag=0',t),false);
- const D=load(path.join(base,'lib/town/camViews/index.ts'));assert.equal(D.DEFAULT_VIEW,'behind','Behind you is the default view');
+ const D=load(path.join(base,'lib/town/camViews/core.ts'));assert.equal(D.DEFAULT_VIEW,'behind','Behind you is the default view');
  const i=read('lib/town/camViews/index.ts');assert.ok(!/localStorage\.setItem\([^)]*lag_|sessionStorage/.test(i),'the chunk stores no switch');});
 ok('tutorial copy: nothing points at the Friends button by its old place',()=>{const files=['lib/multiplayer/publicCopy.ts','components/party/PublicFirstCard.tsx','components/party/PeopleButton.tsx'];
  for(const f of files){if(!fs.existsSync(path.join(base,f)))continue;const s=read(f);assert.ok(!/top[- ]left|on the left|left corner/i.test(s),f);}});

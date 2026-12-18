@@ -20,7 +20,11 @@
    able to rotate angles from that same perspective". The button cycles Original -> Close -> Behind you -> Eye level. 'side' stays as a
    code path only (not in the cycle or the list). Every view can be turned round the walker (orbit), keeping its own height / distance. */
 export type ViewId='classic'|'close'|'behind'|'eye'|'side';
-export const VIEWS:readonly ViewId[]=['classic','close','behind','eye'];
+/** CAM-FIX-6 (owner Dec 18: "by default the view should be behind you from now on"): the button's cycle / the list's order starts at the
+ *  default, Behind you, then the next-closest look (Close), Original, Eye level. Was Original -> Close -> Behind you -> Eye level. */
+export const VIEWS:readonly ViewId[]=['behind','close','classic','eye'];
+/** CAM-FIX-6: the view a player with no saved choice (fi2-camview-v1 absent / invalid) starts in, with the camera views on */
+export const DEFAULT_VIEW:ViewId='behind';
 export const VIEW_LABEL:Record<ViewId,string>={classic:'Original',close:'Close',behind:'Behind you',eye:'Eye level',side:'Side'};
 /** Today's stick mapping (Town.tsx: ix = sx*.857 + sy*.515, iz = -sx*.515 + sy*.857). Classic returns THIS object. */
 export const AX0={c:.857,s:.515};
@@ -372,7 +376,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   owners(){return [...claims,...frameClaims,...(detected?['override']:[])];},
   subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   setView(id:ViewId,instant=false){if(id===chosen)return;chosen=id;resetH=false;raiseTo=0;if(inited&&Math.hypot(tvx,tvz)<TURN.min){h=hPrev=lastFace;}if(!held&&!claimed()){if(!writing&&id!=='classic'){/* from settled Classic */viewPose('classic',env,h,D);}
-    startBlend(id,instant?1e-6:SWITCH_S);if(id==='side'&&inited)pickSide(Math.atan2(tvx,tvz));}emit();},
+    startBlend(id,instant?1e-6:SWITCH_S);if(instant){/* CAM-FIX-6: start AT the end state (the boot's saved / default view): no frame of the snapshot (before the first post() the snapshot is of an empty env) */u=uPrev=1;fromSnap=false;}if(id==='side'&&inited)pickSide(Math.atan2(tvx,tvz));}emit();},
   claim(owner:string){if(!claims.has(owner)){claims.add(owner);emit();}},
   release(owner:string){if(claims.delete(owner))emit();},
   /** The stick axes with the hold rule: a held stick keeps the meaning it had until it is let go. Classic = AX0 itself. */
