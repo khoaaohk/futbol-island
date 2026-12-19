@@ -84,7 +84,9 @@ function ExploreMarks({localMap,layout,comic}:{localMap:boolean;layout?:MapLayou
 const NONE:ReadonlySet<string>=new Set();
 export type MapFootprint={x:number;z:number;w:number;d:number;cornerRadius?:number;/** the world's building label (comic map: its facade's colours) */name?:string};
 export type MapDestination=Format|'square'|'store'|'coaches'|'cay'|'museum'|'shop'|'summit'|'stadium'|`station-${TrainStation['id']}`;
-function IslandOverview({roads,buildings,position,markerPosition,onSelect,active=true,frames,friends,onFriendTip,labelScale=1}:{roads:MapFootprint[];buildings:MapFootprint[];position?:{x:number;z:number};markerPosition?:{x:number;z:number};onSelect?:(destination:MapDestination)=>void;active?:boolean;frames?:(listener:(x:number,z:number)=>void)=>()=>void;
+/** RADAR-1: a wedge from the apex (0 0) pointing up (-z, north) `len` long, `deg` wide, closed by a soft arc. */
+export function conePathD(len:number,deg:number){const a=deg*Math.PI/360,x=+(len*Math.sin(a)).toFixed(2),y=+(-len*Math.cos(a)).toFixed(2);return `M0 0L${-x} ${y}A${len} ${len} 0 0 1 ${x} ${y}Z`;}
+function IslandOverview({roads,buildings,position,markerPosition,onSelect,active=true,frames,friends,onFriendTip,labelScale=1}:{roads:MapFootprint[];buildings:MapFootprint[];position?:{x:number;z:number};markerPosition?:{x:number;z:number};onSelect?:(destination:MapDestination)=>void;active?:boolean;frames?:(listener:(x:number,z:number,yaw?:number,hfov?:number)=>void)=>()=>void;
  /** Full map: draw the party's friend dots (true only while the travel map is open). The minimap draws them while `active`. */
  friends?:boolean;onFriendTip?:(dot:FriendDot,text:string,el:Element|null)=>void;
  /** Travel map: the label size step for this frame (lib/town/mapLayout.ts mapLabelScale). */
@@ -100,9 +102,16 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
  // Heat pass 3: with a frame source (Town's rendered frames) the layer moves on the island's own frames and has no CSS transition,
  // so a moving minimap adds no compositor frames of its own. React then leaves the transform to this writer.
  const layer=useRef<HTMLDivElement>(null),latest=useRef(position);latest.current=position;
- useEffect(()=>{const el=layer.current;if(!frames||!el)return;let last='';const write=(x:number,z:number)=>{const t=`translate(${(b.minX-8-x)/(w+16)*100}%, ${(b.minZ-8-z)/(h+16)*100}%)`;if(t!==last){last=t;el.style.transform=t;}};
-  if(latest.current)write(latest.current.x,latest.current.z);return frames(write);},[frames,b.minX,b.minZ,w,h]);
- const radius=position&&!onLand(position.x,position.z)?95:65;
+ // RADAR-1 (owner Dec 19 2026): the view cone. Its apex is the "You" dot (same viewBox, centred on 0 0), it turns with the heading of
+ // the camera that drew the frame (any view, ride or flight) and opens to that camera's horizontal FOV. Same frame writer as the
+ // layer, written only when it moves a whole degree: no extra frames, no React.
+ const cone=useRef<SVGSVGElement>(null),conePath=useRef<SVGPathElement>(null);
+ const radius=position&&!onLand(position.x,position.z)?95:65,coneLen=radius*.5;
+ useEffect(()=>{const el=layer.current,cn=cone.current,cp=conePath.current;if(!frames||!el)return;let last='',lastRot=NaN,lastSpread=NaN;const write=(x:number,z:number,yaw?:number,hfov?:number)=>{const t=`translate(${(b.minX-8-x)/(w+16)*100}%, ${(b.minZ-8-z)/(h+16)*100}%)`;if(t!==last){last=t;el.style.transform=t;}
+   if(!cn||!cp||yaw===undefined||hfov===undefined)return;const rot=Math.round(180-yaw*180/Math.PI),spread=Math.round(Math.min(140,Math.max(20,hfov*180/Math.PI)));
+   if(spread!==lastSpread){lastSpread=spread;cp.setAttribute('d',conePathD(coneLen,spread));if(lastRot!==lastRot)cn.style.visibility='visible';}
+   if(rot!==lastRot){lastRot=rot;cn.style.transform=`rotate(${rot}deg)`;}};
+  if(latest.current)write(latest.current.x,latest.current.z);return frames(write);},[frames,b.minX,b.minZ,w,h,coneLen]);
  const shorePoints=ISLAND_SHORE.map(p=>svgPoint(p)).join(' ');
  const view=position?`${-radius} ${-radius} ${radius*2} ${radius*2}`:`${b.minX-8} ${b.minZ-8} ${w+16} ${h+16}`;
  const localMap=!!position;
@@ -248,6 +257,8 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
   <div ref={layer} className="minimap-layer" data-frame-driven={frames?'true':undefined} style={frames?{width:`${(w+16)/(radius*2)*100}%`,height:`${(h+16)/(radius*2)*100}%`,transitionDuration:'0ms'}:{width:`${(w+16)/(radius*2)*100}%`,height:`${(h+16)/(radius*2)*100}%`,transform:`translate(${(b.minX-8-position.x)/(w+16)*100}%, ${(b.minZ-8-position.z)/(h+16)*100}%)`,transitionDuration:jumped?'0ms':undefined}}>
    <svg viewBox={`${b.minX-8} ${b.minZ-8} ${w+16} ${h+16}`} width="100%" height="100%" aria-hidden="true"><g className="minimap-terrain">{terrain}</g><FriendMapDots mode="mini" live={active}/></svg>
   </div>
+  {frames&&<svg ref={cone} className="minimap-cone" data-view-cone="" viewBox={view} aria-hidden="true" style={{visibility:'hidden'}}><defs><linearGradient id="minimap-cone-fade" x1="0" y1="0" x2="0" y2={-coneLen} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor={INK} stopOpacity=".34"/><stop offset="1" stopColor={INK} stopOpacity=".12"/></linearGradient></defs>
+   <path ref={conePath} d={conePathD(coneLen,60)} fill="url(#minimap-cone-fade)" stroke={comic?COMIC_MAP.cream:'#fff0cf'} strokeOpacity=".85" strokeWidth="1.1" strokeLinejoin="round"/></svg>}
   <svg className="minimap-player" viewBox={view} aria-hidden="true"><g aria-label="Your position"><circle cx={0} cy={0} r="4.5" fill="#314f43"/><circle cx={0} cy={0} r="3" fill="#fff0cf" stroke="#fff0cf" strokeWidth="1"/></g></svg>
  </div>;
  if(!mounted)return null;

@@ -563,6 +563,7 @@
 .local-overview .minimap-layer{position:absolute;left:50%;top:50%;transform-origin:0 0;transition:transform 160ms linear;will-change:transform;pointer-events:none}
 .local-overview .minimap-layer>svg{display:block;max-width:none;max-height:none}
 .local-overview .minimap-player{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.local-overview .minimap-cone{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;transform-origin:50% 50%}/* RADAR-1: the view cone; the frame writer turns it (one transform per whole degree) */
 @media(prefers-reduced-motion:reduce){.local-overview .minimap-layer{transition:none}}
 /* Mobile dialogs occupy the usable browser viewport, just like the drawers. */
 @media(max-width:600px),(pointer:coarse){
