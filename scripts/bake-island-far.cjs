@@ -210,14 +210,21 @@ function hullFaces(s,albedo,faces){const {pos,idx,i0,i1:t,v0,v1}=s;const [x0,y0,
  *  the bake had trestle pieces (`src`: the dropped ones). Colour = their mean albedo. */
 function trestleFaces(G,src){const out=new Map();if(!src.length)return out;const c=[0,0,0];let n=0;
  for(const q of src){const m=q.mat.c;for(let v=q.v0;v<q.v1;v++){const k=q.mat.vc&&q.col?[m[0]*q.col[v*3],m[1]*q.col[v*3+1],m[2]*q.col[v*3+2]]:m;c[0]+=k[0];c[1]+=k[1];c[2]+=k[2];n++;}}
- const col=c.map(v=>v/Math.max(1,n)),colP=col.map(v=>v*.85);
+ /* FAR-4 (D: "no hard pop where the real bridge ends and the stand-in starts: match colours at the swap distance"): the deck top, the
+    deck sides and the piers each take the AREA-weighted mean colour of the real trestle's faces of that orientation (the vertex mean was
+    pulled by the many small rail / bolt / sleeper vertices: one colour for all, too dark on top, too pale on the girders) */
+ const acc={top:[0,0,0,0],side:[0,0,0,0]};
+ for(const q of src){const m=q.mat.c,P=q.pos,I=q.idx;if(!P||!I)continue;for(let t=q.i0;t<q.i1;t+=3){const a=I[t],b=I[t+1],d=I[t+2],ux=P[b*3]-P[a*3],uy=P[b*3+1]-P[a*3+1],uz=P[b*3+2]-P[a*3+2],vx=P[d*3]-P[a*3],vy=P[d*3+1]-P[a*3+1],vz=P[d*3+2]-P[a*3+2];
+   const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,ar=Math.hypot(nx,ny,nz)/2;if(!(ar>1e-6))continue;const up=ny/(2*ar);const A=up>.6?acc.top:Math.abs(up)<.6?acc.side:null;if(!A)continue;
+   for(const v of [a,b,d]){const k=q.mat.vc&&q.col?[m[0]*q.col[v*3],m[1]*q.col[v*3+1],m[2]*q.col[v*3+2]]:m;for(let e=0;e<3;e++)A[e]+=k[e]*ar/3;}A[3]+=ar;}}
+ const mean=c.map(v=>v/Math.max(1,n)),avg=A=>A[3]>0?A.slice(0,3).map(v=>v/A[3]):mean,col=avg(acc.top),colS=avg(acc.side),colP=colS.map(v=>v*.92);
  const near=(x,z)=>src.some(q=>x>=q.box[0]-3&&x<=q.box[3]+3&&z>=q.box[2]-3&&z<=q.box[5]+3);
  const put=(x,z,F)=>{const k=tileOf(x,z);let a=out.get(k);if(!a){a=[];out.set(k,a);}a.push(...F);};
  const {T,rows,lay}=G,bed=lay.profile.bed,hw=G.DECK_HALF*.9,up=[0,1,0];
  for(let k=0;k+2<rows.length;k+=2){const i=rows[k],j=rows[k+2];if(j-i!==2)continue;const mx=(T.x[i]+T.x[j])/2,mz=(T.z[i]+T.z[j])/2;if(!near(mx,mz))continue;
   const S=q=>[T.tz[q],-T.tx[q]],ya=bed[i]+.1,yb=bed[j]+.1,Si=S(i),Sj=S(j);const L=(q,s,y,sd)=>[T.x[q]+s[0]*hw*sd,y,T.z[q]+s[1]*hw*sd];const F=[];
   quad(F,L(i,Si,ya,1),L(j,Sj,yb,1),L(j,Sj,yb,-1),L(i,Si,ya,-1),col,up);
-  for(const sd of [1,-1]){const o=[Si[0]*sd,0,Si[1]*sd];quad(F,L(i,Si,ya-.7,sd),L(j,Sj,yb-.7,sd),L(j,Sj,yb,sd),L(i,Si,ya,sd),col,o);}put(mx,mz,F);}
+  for(const sd of [1,-1]){const o=[Si[0]*sd,0,Si[1]*sd];quad(F,L(i,Si,ya-.7,sd),L(j,Sj,yb-.7,sd),L(j,Sj,yb,sd),L(i,Si,ya,sd),colS,o);}put(mx,mz,F);}
  for(const p of lay.piers){if(!near(p.x,p.z))continue;const h=p.main?G.MAIN_COLUMN_HALF:G.PIER_COLUMN_HALF,top=p.bed-.6;if(top<=-.3)continue;const F=[];
   for(const sd of [1,-1]){const cx=p.x+p.tz*G.PIER_COLUMN_OFFSET*sd,cz=p.z-p.tx*G.PIER_COLUMN_OFFSET*sd,ax=[p.tx,p.tz],bx=[p.tz,-p.tx];
    const C=(a,b,y)=>[cx+ax[0]*a*h+bx[0]*b*h,y,cz+ax[1]*a*h+bx[1]*b*h],c4=[[-1,-1],[1,-1],[1,1],[-1,1]];
@@ -320,7 +327,7 @@ function farChunks(root,bakeId,L,o={}){
         trestle's rows; else a piece with no land under it at all */
      const ln=lm?25:G.landN(bx);
      if(lm)st.landmark++;else if(ln<=10){let tr=Infinity;for(let i=0;i<=4&&tr>4;i++)for(let j=0;j<=4;j++)tr=Math.min(tr,G.trestleD(x0+(x1-x0)*i/4,z0+(z1-z0)*j/4));
-      if(tr<=4){st.trestle++;if(!TREES.has(kind))trSrc.push({box:bx,mat,col,v0,v1});continue;}if(!ln){st.wet++;continue;}}
+      if(tr<=4){st.trestle++;if(!TREES.has(kind))trSrc.push({box:bx,mat,col,v0,v1,pos,idx,i0,i1:t});continue;}if(!ln){st.wet++;continue;}}
      if(!lm&&y1-y0<FLAT&&y0>-.6&&G.deck(bx)){deck=true;st.deck++;}}
     let q=byTile.get(tile);if(!q){q=[];byTile.set(tile,q);}
     const rec={pos,col,idx,mat,v0,v1,i0,i1:t,kind,box:[x0,y0,z0,x1,y1,z1],mk:m.mat,ck:c.key,lm,deck};q.push(rec);if(o.all)o.all.push(rec);if(o.collect&&!TREES.has(kind)&&y1-y0>=FLAT&&(kind||Math.max(x1-x0,y1-y0,z1-z0)>=SMALL))o.collect.push(rec);}}}
@@ -356,7 +363,7 @@ function bakeFar(root,bakeId,L,o={}){const t=Date.now(),r=farChunks(root,bakeId,
  return {bakeId,file,gz,raw:e.buf.length,bytes:gz.length,hash:P.fnv1a(gz),tiles:mem.length,supers:e.head.length,tris:r.tris,srcTris:Math.round(r.srcTris),ms:Date.now()-t,gpu:e.gpu,pop1:r.pop1,hulls:r.out.reduce((n,q)=>n+(q.r.nHull||0),0),
   list:mem.map(h=>({k:h.k,t:h.t,g:h.g,b:h.b}))};}
 
-module.exports={FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP,TOTAL_CAP,HULL_MAX,HULL_MIN_H,EXACT,DROP,TREES,buildTile,farChunks,encodeFar,bakeFar,tileOf,loadGeo,loadDecoder};
+module.exports={SKIP_RECIPE,S2_BOWL,FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP,TOTAL_CAP,HULL_MAX,HULL_MIN_H,EXACT,DROP,TREES,buildTile,farChunks,encodeFar,bakeFar,tileOf,loadGeo,loadDecoder};
 
 if(require.main===module){
  const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};

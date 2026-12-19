@@ -250,6 +250,9 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
       only while OFF screen (or past seenOut x D, where the haze is thick): passing again never re-shows it; it costs draws only on screen */
    if(!W&&it.kind===1&&it.fixed&&!st&&seen.has(it.o)){const ed=dd-it.r;let keep=ed<=BUDGET.seenK*S.D;
     if(!keep&&ed<=BUDGET.seenOut*S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;}
+    /* FAR-4 (C; AUDIT-R3 E: far ON drew +58 at night from the north): with the far layer standing in, a kept batch past D is let go while
+       the view is over its budget (the night's glows / lamps fill it): the budget never evicted them with the layer ready (`bud` off) */
+    if(keep&&ed>S.D&&fl&&S.budget<Infinity&&S.draws>S.budget+BUDGET.hyst)keep=false;
     if(keep&&ed>S.D)continue;if(!keep){seen.delete(it.o);}}
    /* POP-1: a scene group / moving unit: the size rule with hysteresis, then its fade (a unit fading out stays drawn until its alpha is 0) */
    if(it.kind===1&&!it.fixed&&!st){const was=it.a>=0&&it.on;it.on=sizeShow(was,dd-it.r,S.D,it.r,S.fogFar,k);
