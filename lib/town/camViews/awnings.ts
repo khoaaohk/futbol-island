@@ -25,5 +25,6 @@ export const AWNING_ROWS:readonly number[]=[
  526.8,-177.51,2.89,1.05,2.4,3.17, 535.33,-176,1.38,10.76,1.66,2.61, 543,-181.93,2,0.9,2.34,3, 543,-169.83,13.76,1.38,1.66,2.61, 556,-125.93,2,0.9,3.74,4.4, 562,-181.93,2,0.9,4.29,4.95,
  562,-169.83,13.76,1.38,3.64,4.56, 562,-96.73,2,0.9,3.01,3.67, 566,-107.73,2,0.9,4.19,4.85, 579,-108.53,2,0.9,5.04,5.7, 580,-187.43,2,0.9,5.94,6.6, 580,-127.23,2,0.9,5.79,6.45,
  588.37,-79.13,4.82,1.05,2.23,2.83, 712.51,-99.5,1.07,2.1,2.19,2.88];
-/** the rows as camera boxes (the roofs grid): only in the comic look (the facades are comic-only; comicLook.ts comicOn, copied: no shared import) */
-export function awningBoxes(){const out:{x:number;z:number;w:number;d:number;floor:number;top:number}[]=[];const R=AWNING_ROWS;for(let i=0;i+5<R.length;i+=6)out.push({x:R[i],z:R[i+1],w:R[i+2],d:R[i+3],floor:R[i+4],top:R[i+5]});return out;}
+/** the rows as camera boxes (index.ts: the roofs grid, in the comic look only). `awn`: the dolly never forgives one at the head (core.ts
+ *  atHead: a canopy slat the head is IN; the walker UNDER an awning is hidden from any spot over it) */
+export function awningBoxes(){const out:{x:number;z:number;w:number;d:number;floor:number;top:number;awn:true}[]=[];const R=AWNING_ROWS;for(let i=0;i+5<R.length;i+=6)out.push({x:R[i],z:R[i+1],w:R[i+2],d:R[i+3],floor:R[i+4],top:R[i+5],awn:true});return out;}

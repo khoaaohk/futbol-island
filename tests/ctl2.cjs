@@ -83,6 +83,7 @@ const lineHit=(c,p,boxes)=>boxes.some(B=>[1,1.5].some(y=>C.segEntry(c.x,c.y,c.z,
 const inBox=(c,boxes)=>boxes.some(B=>Math.abs(c.x-B.x)<B.w/2&&Math.abs(c.z-B.z)<B.d/2&&c.y>B.floor&&c.y<B.top);
 const awnNear=(x,z)=>AWN.filter(B=>Math.abs(B.x-x)<B.w/2+9&&Math.abs(B.z-z)<B.d/2+9);
 
+if(V==='arm'){const ctx=mkCtx({});const h={src:'',box:null};console.log('armFree',C.armFree(116,0,-105,{x:116,y:3,z:-111.5},ctx,h),h.src,JSON.stringify(h.box),'roofs q',JSON.stringify(ctx.roofs.query(116,-108,4).filter(b=>b.top<4)));}
 ok('C1 the awning camera boxes = every awning the comic facades draw (count + each box within 2 cm)',()=>{const got=sceneAwnings();
  if(process.env.CTL2_WRITE==='1'){const f=path.join(base,'lib/town/camViews/awnings.ts'),s=fs.readFileSync(f,'utf8'),lines=[];for(let i=0;i<got.length;i+=6)lines.push(' '+got.slice(i,i+6).map(q=>q.join(',')).join(', '));
   fs.writeFileSync(f,s.replace(/export const AWNING_ROWS:readonly number\[\]=\[[\s\S]*?\];/,'export const AWNING_ROWS:readonly number[]=[\n'+lines.join(',\n')+'];').replace(/\d+ awnings\./,got.length+' awnings.'));console.log('  wrote '+got.length);}
@@ -94,7 +95,7 @@ ok('C1 the awning camera boxes = every awning the comic facades draw (count + ea
 /* the awning places: the Nursery's side-shop awning (116.17, -103: the REL-7 place, standing under its end) and the Corner's front */
 const AWNP=[['nursery',116,-105,0],['nursery-front',109,-94.5,0],['corner',-31,-66,5.89],['corner-2',-29,-64.8,Math.PI]];
 function awnHidden(awn,core){let bad=0,inside=0;const rows=[];for(const [n,x,z,f] of AWNP)for(const phone of [false,true])for(let k=0;k<8;k++){
-  const st=rig({x,z,face:f+k*Math.PI/4,phone,co:{awn},core}).settle(90),c=st.cam.position,B=awnNear(st.p.x,st.p.z),h=lineHit(c,st.p,B),i=inBox(c,B);if(h)bad++;if(i)inside++;if(h||i)rows.push(n+(phone?'/phone':'/desk')+'@'+k*45);}
+  const st=rig({x,z,face:f+k*Math.PI/4,phone,co:{awn},core}).settle(90),c=st.cam.position,B=awnNear(st.p.x,st.p.z),h=lineHit(c,st.p,B),i=inBox(c,B);if(h)bad++;if(i)inside++;if(h||i)rows.push(n+(phone?'/phone':'/desk')+'@'+k*45);if(V==='awn'&&(h||i)){const d=st.d.debug();console.log(n,phone,k*45,'p',st.p.x.toFixed(2),st.p.z.toFixed(2),'lens',c.x.toFixed(2),c.y.toFixed(2),c.z.toFixed(2),'d',d.dolly,'c',d.crane,'s',d.slide,'fov',st.cam.fov.toFixed(0),d.hit,'ho',d.ho,'why',d.why,JSON.stringify(d).slice(0,700));}}
  return {bad,inside,rows};}
 ok('C2 the Nursery / the Corner awnings never hide the player (8 headings standing, desk + phone; lines lens -> chest / head)',()=>{
  const before=awnHidden(false,C),after=awnHidden(true);console.log('  hidden / lens inside: without the awning boxes '+before.bad+' / '+before.inside+' of 64 ('+before.rows.slice(0,6).join(' ')+'); with '+after.bad+' / '+after.inside);
@@ -105,7 +106,7 @@ const AWAY=[['school-front',98.2,2.8,4.516],['museum-wing',153.6,180,1.5708,muse
 function away(pl,phone,core){const [n,x,z,f,co]=pl,st=rig({x,z,face:f,phone,co:co||{},core}).settle(150),y0=st.yaw,p0={x:st.p.x,z:st.p.z};let t0=NaN,tIn=NaN,maxStep=0,prev=st.yaw,lx=st.p.x,lz=st.p.z;const hist=[];
  for(let i=0;i<180;i++){st.step(0,-1);const s=Math.abs(angW(st.yaw-prev))*DEG;maxStep=Math.max(maxStep,s);prev=st.yaw;hist.push([st.p.x,st.p.z]);
   if(t0!==t0&&Math.hypot(st.p.x-p0.x,st.p.z-p0.z)>.1)t0=st.t;if(t0===t0&&tIn!==tIn&&hist.length>3){const q=hist[hist.length-4],dx=st.p.x-q[0],dz=st.p.z-q[1];if(Math.hypot(dx,dz)>.05&&Math.abs(angW(Math.atan2(dx,dz)-st.yaw))*DEG<=20)tIn=st.t-t0;}
-  if(V==='away'&&i%6===0){const d=st.d.debug();console.log(n,i,(angW(st.yaw-Math.atan2(st.p.vx,st.p.vz))*DEG).toFixed(0),'d',d.dolly,d.swing,'c',d.crane,'s',d.slide,'tk',d.tk,'ho',d.ho);}}
+  if(V==='away'&&i%3===0&&(!process.env.CTL2_P||process.env.CTL2_P===n+(phone?'p':'d'))){const d=st.d.debug();console.log(n,i,'off',(angW(st.yaw-Math.atan2(st.p.vx,st.p.vz))*DEG).toFixed(0),'d',d.dolly,d.swing,'c',d.crane,'s',d.slide,'tk',d.tk,'ho',d.ho,'walkT',d.walkT,'db',d.db.join(),'arm',(+d.arm).toFixed(2),'gov',d.gov);}}
  return {n,start:Math.round(angW(y0-f)*DEG),tIn,maxStep};}
 ok('C3 walk-away from a held / side view: the view within 20 deg of the travel <= 0.6 s (desk + phone), no frame step > 8 deg',()=>{const rows=[];
  for(const pl of AWAY)for(const phone of [false,true]){const r=away(pl,phone);rows.push(r.n+(phone?'/p':'/d')+' start '+r.start+' t '+(r.tIn===r.tIn?r.tIn.toFixed(2):'never')+' step '+r.maxStep.toFixed(1));
