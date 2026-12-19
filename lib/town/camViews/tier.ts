@@ -6,8 +6,10 @@
  *  STRONG  every baked batch drawn to the camera's far plane (FAR-4's whole-island tier, content.ts hides()). Desktop (fine pointer) as
  *          before; phones / tablets only when the device CLASS allows it AND a short MEASURED PROBE passes; a runtime GUARD steps a
  *          strong phone down to MID once (sticky for the session, never back up).
- *  MID     the baked far stand-ins (far.ts, lag_far) under the real batches: past the content distance the stand-in is what is seen,
- *          so a batch shown again lands on its own stand-in (never from empty).
+ *  MID     REL-10 look check (build 1, WebKit phone profile: the stand-ins read as dark / black blocks by day and at sunset): NOT the
+ *          stand-ins (only with ?lag_far=1), but today's rule with a LONGER content distance (MID.far m base, phone 130) and a TIME
+ *          hysteresis: a baked batch once within the content distance stays drawn MID.hold s after it was last inside it (on top of
+ *          the seen rule's 1.6 x D), so a just-passed area is still there on the way back.
  *  WEAK    live, bit for bit: the XS / 4 GB class and every phone not in the candidate class (lag_far only with ?lag_far=1, as live).
  *
  * CLASS (what iOS Safari can tell us: no deviceMemory, hardwareConcurrency not trusted there, the GPU string is "Apple GPU"):
@@ -33,6 +35,7 @@ export type TierClass='desk'|'cand'|'mid'|'weak';
 /** iPhone screens (CSS points, portrait) at @3x that may be strong (see the header): pinned by tests/whole-tiers.cjs against pxClass.ts. */
 export const CAND_IPHONE:readonly (readonly [number,number])[]=[[390,844],[428,926],[393,852],[430,932],[402,874],[440,956],[420,912]];
 export const PROBE={settle:3,win:5,min:60,/* REL-10 build 1: headless WebKit on the Mac measured 26.9 us / p90 51 ms (1 ms clock, 30 fps cap): 30 / 60 */us:30,p90:60,trim:.1} as const;
+export const MID={far:180,hold:20} as const;
 export const GUARD={win:3,n:3,renderMs:14,heat:1,wait:6} as const;
 export type TierIn={coarse:boolean;ua:string;touch:number;sw:number;sh:number;dpr:number;mem?:number|null;cores?:number|null;crash:number};
 export function tierClass(i:TierIn):TierClass{
@@ -57,10 +60,10 @@ export function probeVerdict(r:readonly (readonly [number,number])[],gaps:readon
 /** Pure: the tier controller. `cls` = tierClass(); `q` = tierQuery(). Per low-view frame: frame(dt, heat, farReady); per gated render:
  *  render(ms, draws). Reads: whole (content gate), far (stand-ins wanted), tier. */
 export function createTierCtl(cls:TierClass,q:ReturnType<typeof tierQuery>){
- const farOk=!q.off&&q.far!=='0',wholeOk=!q.off&&q.whole!=='0';
+ const farOk=!q.off&&q.far==='1'/* REL-10: MID's stand-ins only on request (look check) */,wholeOk=!q.off&&q.whole!=='0';
  const S={cls,tier:'weak' as Tier,whole:false,far:false,stage:'set' as 'probe'|'set'|'down',why:'',probe:null as null|ReturnType<typeof probeVerdict>,
   guard:cls!=='desk',trips:0,downAt:-1,t:0,bad:0,win:[] as number[],winT:0,pr:[] as [number,number][],pg:[] as number[],pT:0};
- const set=(t:Tier,why:string)=>{S.tier=t;S.why=why;if(t==='strong'){S.whole=wholeOk;S.far=!S.whole&&!q.off&&q.far==='1';}else if(t==='mid'){S.whole=false;S.far=farOk;}else{S.whole=false;S.far=!q.off&&q.far==='1';}};
+ const set=(t:Tier,why:string)=>{S.tier=t;S.why=why;if(t==='strong'){S.whole=wholeOk;S.far=!S.whole&&!q.off&&q.far==='1';}else if(t==='mid'){S.whole=false;S.far=farOk;}/* MID's longer distance + hold: index.ts / content.ts read tier==='mid' */else{S.whole=false;S.far=!q.off&&q.far==='1';}};
  if(cls==='desk'){/* desktop: as live (wholeOn / farOn) unless forced */set(q.force??'strong',q.force?'forced':'desk');S.guard=false;}
  else if(q.force)set(q.force,'forced');
  else if(q.whole==='1'&&wholeOk)set('strong','lag_whole=1');

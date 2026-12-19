@@ -37,7 +37,7 @@ ok('2 live equivalence (desktop + weak, every override mix)',()=>{for(const q of
  for(let i=0;i<600;i++){w.frame(1/30,0,false,true);w.render(30,900);}assert.equal(w.whole,false);assert.equal(w.tier,'weak');}});
 const run=(c,n,ms,draws,gap=1/30,heat=0,saver=false,ready=true)=>{for(let i=0;i<n;i++){c.render(ms,draws);c.frame(gap,heat,saver,ready);}};
 ok('3 probe',()=>{
- let c=K.createTierCtl('cand',K.tierQuery(''));assert.equal(c.tier,'mid');assert.equal(c.far,true,'MID draws the stand-ins');assert.equal(c.whole,false);
+ let c=K.createTierCtl('cand',K.tierQuery(''));assert.equal(c.tier,'mid');assert.equal(c.far,false,'MID: no stand-ins by default (REL-10 look check)');assert.equal(c.whole,false);
  run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1.5,150);assert.equal(c.tier,'strong');assert.equal(c.whole,true);assert.equal(c.far,false);assert(c.S.probe.pass&&c.S.probe.us<=10);
  c=K.createTierCtl('cand',K.tierQuery(''));run(c,30*(K.PROBE.settle+K.PROBE.win)+2,6,150);assert.equal(c.tier,'mid','40 us per draw fails');assert.equal(c.S.why,'probe-fail');
  c=K.createTierCtl('cand',K.tierQuery(''));run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1,150,.07);assert.equal(c.tier,'mid','70 ms frames fail');
@@ -50,16 +50,19 @@ ok('3 probe',()=>{
  c=K.createTierCtl('cand',K.tierQuery('?lag_whole=1'));assert.equal(c.tier,'strong');
  c=K.createTierCtl('cand',K.tierQuery('?lag=0'));assert.equal(c.whole,false);assert.equal(c.far,false);});
 ok('4 guard',()=>{
- let c=K.createTierCtl('cand',K.tierQuery('?tier=strong'));run(c,600,6,700);assert.equal(c.tier,'strong','6 ms renders: stays');
+ let c=K.createTierCtl('cand',K.tierQuery('?tier=strong&lag_far=1'));run(c,600,6,700);assert.equal(c.tier,'strong','6 ms renders: stays');
  run(c,30*K.GUARD.win*(K.GUARD.n-1),20,700);assert.equal(c.tier,'strong','two slow windows: not yet');run(c,30*K.GUARD.win*2+2,20,700,1/30,0,false,false);
  assert.equal(c.S.stage,'down');assert.equal(c.far,true,'stand-ins asked');assert.equal(c.whole,true,'whole kept until they are ready');
  run(c,10,20,700,1/30,0,false,true);assert.equal(c.tier,'mid');assert.equal(c.whole,false);assert.equal(c.S.trips,1);
  run(c,3000,1,100);assert.equal(c.tier,'mid','never back up');assert.equal(c.S.trips,1,'once');
- c=K.createTierCtl('cand',K.tierQuery('?tier=strong'));run(c,5,6,700,1/30,1);assert.equal(c.S.stage,'down','heat tier 1');run(c,30*K.GUARD.wait+5,6,700,1/30,0,false,false);assert.equal(c.tier,'mid','after GUARD.wait without stand-ins');
+ c=K.createTierCtl('cand',K.tierQuery('?tier=strong&lag_far=1'));run(c,5,6,700,1/30,1);assert.equal(c.S.stage,'down','heat tier 1');run(c,30*K.GUARD.wait+5,6,700,1/30,0,false,false);assert.equal(c.tier,'mid','after GUARD.wait without stand-ins');
  c=K.createTierCtl('cand',K.tierQuery('?tier=strong'));run(c,5,6,700,1/30,0,true);assert.equal(c.S.why,'guard:saver');
- c=K.createTierCtl('cand',K.tierQuery('?tier=strong&lag_far=0'));run(c,5,6,700,1/30,2);assert.equal(c.tier,'mid');assert.equal(c.whole,false,'no stand-ins: at once');
+ c=K.createTierCtl('cand',K.tierQuery('?tier=strong'));run(c,5,6,700,1/30,2);assert.equal(c.tier,'mid');assert.equal(c.whole,false,'default (no stand-ins): at once');
  c=K.createTierCtl('desk',K.tierQuery(''));run(c,3000,30,1500,1/30,3,true);assert.equal(c.tier,'strong','desktop: no guard');assert.equal(c.whole,true);});
 ok('5 wiring',()=>{
+ assert.match(idx,/get hold\(\)\{return tc\.tier==='mid'\?MID\.hold:0;\}/,'MID: the time hold');assert.match(idx,/contentDist\(tc\.tier==='mid'&&!xs\?MID\.far:lowFar/,'MID: the longer distance (never on the XS class)');
+ assert.ok(K.MID.far>130&&K.MID.hold>=20,'MID: longer than the phone 130 m, held >= 20 s');
+ const ct=fs.readFileSync(path.join(base,'lib/town/camViews/content.ts'),'utf8');assert.match(ct,/if\(!keep&&hold>0\)\{const t=lastIn\.get\(it\.o\);if\(t!==undefined&&clk-t<hold\)keep=true;\}/);
  assert.match(idx,/createContentGate\(\{get whole\(\)\{return tc\.whole;\}/,'the gate reads whole per scan');
  assert.match(idx,/const fo=!!farL&&tc\.far&&!tc\.whole;/,'the far layer only while not whole');
  assert.match(idx,/tc\.render\(performance\.now\(\)-t0,n\)/,'the probe / guard sample is the gated render');

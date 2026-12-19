@@ -8,7 +8,7 @@
 import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,farComic,type FarLayer} from './far';
-import {createTierCtl,tierClass,tierInputs,tierQuery} from './tier';/* REL-10: pure, no imports of its own */
+import {createTierCtl,tierClass,tierInputs,tierQuery,MID} from './tier';/* REL-10: pure, no imports of its own */
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes,carPieces,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
@@ -420,7 +420,7 @@ function createRuntime(){
     tier controller (tier.ts): desktop = whole as before; strong phones / tablets (class + measured probe) whole too, with a sticky
     runtime guard down to MID (the far stand-ins); the XS / 4 GB class and other phones = live. The gate reads `whole` per scan. */
  const tc=createTierCtl(tierClass(tierInputs()),tierQuery(location.search));tagState.whole=tc.whole;(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;/* REL-10: globeView.ts globeFull */
- const cg=createContentGate({get whole(){return tc.whole;},inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
+ const cg=createContentGate({get whole(){return tc.whole;},get hold(){return tc.tier==='mid'?MID.hold:0;},inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
  /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, inside this lazy chunk), loaded after the first
     low-view frames, kept resident, drawn past farNear inside the gate's render */
  let farL:FarLayer|null=null,farAsked=false;/* REL-10: stand-ins wanted = tc.far (live: farOn()&&!whole); drawn only while not whole */let farOnGate=false;let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
@@ -515,7 +515,7 @@ function createRuntime(){
     if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',dt);
     /* REL-10: the tier step (probe / guard: __fi2.heat = lib/graphics/islandHeat.ts) and the far layer plugged in only while not whole */
     {const ht=(F as unknown as {heat?:{tier?:number;saver?:boolean}}).heat;tc.frame(dt,ht?.tier??0,!!ht?.saver,!!farL?.ready());tagState.whole=tc.whole;/* REL-10: the full globe on the strong tier (globeView.ts globeFull) */(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;const fo=!!farL&&tc.far&&!tc.whole;if(fo!==farOnGate){farOnGate=fo;if(!fo)farL?.off();cg.setFar(fo?farL:null);}}
-    cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
+    cg.frame(sc,cam,true,contentDist(tc.tier==='mid'&&!xs?MID.far:lowFar/* REL-10: MID's longer content distance */,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
     const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;aimHook(sf,F,P);}}
    else{aim.on=false;aim.keep=null;cg.frame(null as never,cam,false,0,0,dt);const sf=F.shadowFit;if(sf&&capSet!==null){if(sf.areaCap===capSet)sf.setAreaCap(capTown);capSet=null;}}}
