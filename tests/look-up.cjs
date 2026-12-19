@@ -59,7 +59,7 @@ ok('L5 return: holds standing (10 s) and with the finger down while moving; afte
  {const s=mk();tick(s,10,O);assert.equal(s.v,.6,'standing holds');}
  {const s=mk();tick(s,5,{...O,drag:true,moving:true});assert.equal(s.v,.6,'finger down holds');}
  {const s=mk();tick(s,1.1,{...O,moving:true});assert.equal(s.v,.6,'1.1 s moving holds');tick(s,.4,{...O,moving:true});assert.ok(s.v<.6&&s.v>.3,'eases');tick(s,.9,{...O,moving:true});assert.ok(Math.abs(s.v)<.01,'back by 2.4 s: '+s.v);}
- {const s=mk();tick(s,1,{...O,moving:true});tick(s,.5,O);tick(s,1,{...O,moving:true});assert.equal(s.v,.6,'a stop resets the clock');}
+ {const s=mk();tick(s,1,{...O,moving:true});tick(s,L.stopReset+.2,O);tick(s,1,{...O,moving:true});assert.equal(s.v,.6,'a stop longer than LOOK.stopReset (LOOK-3: 1.5 s) resets the clock');}
  {const s=mk();tick(s,2.9,{...O,moving:true,hold:L.eyeHold,back:L.eyeBack});assert.equal(s.v,.6,'Eye on foot holds 2.9 s');}
  // return speed: <= 180 deg/s, step <= 6
  {const s=C.newLook();s.lo=-2;s.hi=2;s.t=s.v=64/DEG;let prev=s.v,peak=0;for(let i=0;i<180;i++){C.lookTick(s,1/60,{...O,moving:true});peak=Math.max(peak,Math.abs(s.v-prev)*DEG*60);prev=s.v;}assert.ok(peak<=180,'return rate '+peak.toFixed(0));}});
@@ -176,6 +176,25 @@ ok('D6 a short arm (a wall 1.3 m behind: the ladder looks down at the walker): t
   for(let i=0;i<24;i++){if(i<12){st.d.orbitBy(0,true);st.d.pitchBy(3/DEG);}else if(i===12)st.d.orbitBy(0,false);st.step();tr();}for(let i=0;i<60;i++){st.step();tr();}
   if(end==='walk')for(let i=0;i<240;i++){st.p.vx=0;st.p.vz=2;st.p.z+=2/60;st.step(1/60,0,0,-1);tr();}else{st.d.clearTilt();st.d.setView('close');for(let i=0;i<120;i++){st.step();tr();}}
   assert.ok(ms<=Math.max(6,lvl)+.3,(desk?'desk ':'phone ')+end+' step '+ms.toFixed(2)+' (level switch '+lvl.toFixed(2)+')');}});
+
+/* LOOK-3: the plaza's roof-finale ramp (60, -22; rideRamps planRoofRamps: 1.5 m under the walker, rising along x, 4 m wide) with the 1.6 m
+   prop box 2 m behind (obstacles carry no height: obsTop = the walker's floor + 1.1) */
+const rampG=(x,z)=>z>=-2.3&&z<=1.7&&x>=-4&&x<=4?Math.max(0,1.5-(x)*.375):0;
+const rampRig=o=>{const st=rig({...o,y:1.5,ctx:{ground:rampG,floor:()=>rampG(st.p.x,st.p.z),obs:C.boxGrid([{x:0,z:-2,w:1.6,d:1.6}])}});return st;};
+ok('D7 ROOF JAM (LOOK-2 caveat): on the ramp a full drag up keeps the arm >= 2.2 m (was 0.82: the back filled the frame), the walker\'s head + shoulders in frame; walking off the ramp\'s edge: steps <= 6 deg and the tilt eases back within 3 s',()=>{
+ for(const desk of [true,false]){const st=rampRig({desk,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const c=st.cam.position,arm=Math.hypot(c.x-st.p.x,c.y-st.p.y-1.2,c.z-st.p.z);
+  assert.ok(arm>=2.2,(desk?'desk':'phone')+' arm '+arm.toFixed(2));const h=st.ndc(st.p.x,st.p.y+1.75,st.p.z),s=st.ndc(st.p.x,st.p.y+1.35,st.p.z);assert.ok(h.y<1&&s.y>-1&&Math.abs(h.x)<1,'head + shoulders in frame '+h.y.toFixed(2)+' '+s.y.toFixed(2));
+  const dt=desk?1/60:1/30;let pp=st.pitch(),ms=0,back=null,vy=0;for(let i=0;i<3/dt;i++){st.p.vz=3.7;st.p.z+=3.7*dt;const g=rampG(st.p.x,st.p.z);if(st.p.y>g){vy+=9.8*dt;st.p.y=Math.max(g,st.p.y-vy*dt);}else{st.p.y=g;vy=0;}st.step(dt);const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;if(back===null&&st.d.look.v===0)back=i*dt;}
+  assert.ok(ms<=6.01,(desk?'desk':'phone')+' walk-off step '+ms.toFixed(2));assert.ok(back!==null&&back<3,'eased back '+back);}});
+ok('D8 TAKE-OFF while tilted (browser 7-10 deg steps from the ramp): steps <= 6 deg (desktop 60 fps, phone 30 fps)',()=>{
+ for(const desk of [true,false])for(const vy of [3,8]){const st=rampRig({desk,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const dt=desk?1/60:1/30;let pp=camOf(st),ms=0;
+  for(let i=0;i<4/dt;i++){st.p.y=Math.min(28,st.p.y+vy*dt*Math.min(1,i*dt/.5));st.step(dt,1);const q=camOf(st);ms=Math.max(ms,Math.abs(C.angWrap(q.y-pp.y))*DEG,Math.abs(q.p-pp.p)*DEG);pp=q;}
+  assert.ok(ms<=6.01,(desk?'desk':'phone')+' vy '+vy+' step '+ms.toFixed(2));}});
+ok('D9 PHONE FRAMING looking up (portrait): the up arm 4.4 m (ride 4.8) when clear, the head + shoulders in frame, the drawn walker <= 30 % of the screen height; desktop unchanged (2.8 m); a stop under LOOK.stopReset keeps the walking clock',()=>{
+ assert.equal(C.lookArmOf('behind',false,true).dh,4.4);assert.equal(C.lookArmOf('behind',true,true).dh,4.8);assert.equal(C.lookArmOf('behind',false).dh,2.8);assert.equal(C.lookArmOf('classic',false,true).dh,14);
+ for(const desk of [false,true])for(const view of ['behind','close']){const st=rig({desk,view,ctx:flat,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const p=st.p,h=st.ndc(p.x,1.75,p.z),s=st.ndc(p.x,1.35,p.z),f=st.ndc(p.x,0,p.z);
+  const share=(Math.min(1,h.y)-Math.max(-1,f.y))/2;assert.ok(h.y<1&&s.y>-1,view+' head / shoulders '+h.y.toFixed(2)+' / '+s.y.toFixed(2));if(!desk)assert.ok(share<=.3,view+' phone share '+share.toFixed(2));}
+ const s={...C.newLook(),t:.5,v:.5,hi:1};for(let i=0;i<60;i++)C.lookTick(s,1/60,{drag:false,moving:true,hold:1.2,back:.8});for(let i=0;i<60;i++)C.lookTick(s,1/60,{drag:false,moving:false,hold:1.2,back:.8});assert.ok(s.mv>.9,'a 1 s stop (a landing) keeps the clock '+s.mv.toFixed(2));});
 
 console.log((failed?failed+' FAILED':'look-up: all ok')+(PROD?' (production frame)':''));
 if(!PROD&&!process.env.LOOKUP_ONE){const r=cp.spawnSync(process.execPath,[__filename],{env:{...process.env,LOOKUP_PROD:'1'},stdio:'inherit'});if(r.status)failed++;}
