@@ -114,6 +114,24 @@ export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content *
  *  - EXEMPT: at most phone 4 / desktop 8 units drawn beyond D near the view (inside its half width + BUDGET.keepPad), the biggest on
  *    screen first (a drawn one counts SIZE.hyst x: no swapping at equal size); the rest fade out (off screen first: the pad). */
 export const SIZE={k:38,kPhone:26,hyst:1.25,fade:.4,margin:6,minDeg:2} as const,WIRE_OUT=430,EXEMPT={phone:4,desktop:8} as const;
+/** FAR-4 (owner Dec 18, 234 / 235: "island is still not loading and only does so when you get near it", "when i pass by it and go back,
+ *  it still has to load again"): the WHOLE-ISLAND tier (desktop / strong devices: index.ts wholeTier): every BAKED batch (buildings,
+ *  trees, props, ground, far land, the stadium's dress) is drawn to the camera's far plane in the low views: they are all in memory
+ *  already (a visibility rule, not loading), so from anywhere the island is whole and nothing that was drawn is hidden again on a
+ *  fly-past (no hide -> show cycle). The haze is unchanged; moving units (townsfolk, cars, coins, boats) keep the size rule + fades.
+ *  WIRE_HAZE (A, owner 234: "the overhead wire is a hard black line across the bay"): the catenary tiles take the haze by distance as
+ *  uniforms of their OWN material copy (same program: +0 programs; colour x (1 - k) + the haze colour x k as emissive, where k = the
+ *  scene's linear haze at the tile, lifted by `lift` from `liftFrom` m, then to 1 by the wires' end: phone / far tier from `from` x D to
+ *  `to` x D (where the real bridge gives way to its far stand-in), whole tier 300 -> WIRE_OUT (the comic shader's own thinning)); a
+ *  tile with k over `inkK` is drawn last among the opaque (renderOrder) WITHOUT depth write, so the comic ink pass (depth edges) no
+ *  longer outlines a 1.5 px wire in black at 400 m. */
+export const WIRE_HAZE={from:1,to:1.6,wholeFrom:300,lift:.35,liftFrom:80,liftTo:250,inkK:.15,order:1e6} as const;
+const sstep=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+/** Pure (tests/camviews-core.cjs 26d): the wire's haze k (0 = its own colour, 1 = the haze colour) at `d` m. */
+export function wireHaze(d:number,D:number,fogNear:number,fogFar:number,whole:boolean){const lin=Math.max(0,Math.min(1,(d-fogNear)/Math.max(1,fogFar-fogNear)));
+ const end=whole?sstep(WIRE_HAZE.wholeFrom,WIRE_OUT,d):sstep(WIRE_HAZE.from*D,Math.min(WIRE_OUT,WIRE_HAZE.to*D),d);return Math.max(lin,WIRE_HAZE.lift*sstep(WIRE_HAZE.liftFrom,WIRE_HAZE.liftTo,d),end);}
+/** The wires' end (m): past it a wire tile is not drawn. */
+export const wireEnd=(D:number,whole:boolean)=>whole?WIRE_OUT:Math.min(WIRE_OUT,WIRE_HAZE.to*D);
 /** HOT-3: a camera move over `dist` m in one frame is a jump: no fades for `snap` s after it */
 export const JUMP={dist:30,snap:1.5} as const;
 /** Pure (tests/camviews-core.cjs 25a / 25d): is a scene group / moving unit of bounding radius `r` drawn at `edge` m? `was` = drawn last
@@ -129,7 +147,9 @@ export function fadeStep(a:number,on:boolean,dt:number){return Math.max(0,Math.m
 export const fadeScale=(a:number)=>a*a*(3-2*a);
 /** Hidden for this render? `edge` = distance (m) from the camera to the nearest point of the thing's bounding sphere. `stadium` = its
  *  centre is over the bowl's footprint (+ pad): it follows the bowl (never hidden here). */
-export function hides(kind:Kind,edge:number,D:number,ground:number,stadium:boolean,bowl=true,land=Infinity){if(kind===4)return !bowl||edge>CONTENT.stadium*D;if(stadium)return !bowl;if(kind===0)return false;if(kind===5)return edge>WIRE_OUT;
+export function hides(kind:Kind,edge:number,D:number,ground:number,stadium:boolean,bowl=true,land=Infinity,whole=false,far=Infinity){if(kind===5)return edge>wireEnd(D,whole);
+ /* FAR-4: the whole-island tier: a baked batch only past the camera's far plane (the bowl's rule kept) */if(whole&&kind!==0)return kind===4||stadium?!bowl:edge>far;
+ if(kind===4)return !bowl||edge>CONTENT.stadium*D;if(stadium)return !bowl;if(kind===0)return false;
  return kind===1?edge>D:kind===2?edge>ground:edge>Math.max(land,ground);}
 
 type V3={x:number;y:number;z:number};
@@ -172,7 +192,7 @@ function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
 export const MOVER_OFF=12;
 /** LIVE-1: trainRunning.ts's root (the cars, doors, glass, boards, passengers): never content, in any view */
 export const TRAIN_ROOT='island-line-trains';
-export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean;/** FAR-2: objects the local player owns (the rig's ride, ...): never content, nor anything under them */own?:()=>readonly unknown[]}){
+export function createContentGate(o:{/** FAR-4: the whole-island tier (baked batches never hidden by distance) */whole?:boolean;inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean;/** FAR-2: objects the local player owns (the rig's ride, ...): never content, nor anything under them */own?:()=>readonly unknown[]}){
  let sky:{value:number}|null=null,items:Item[]=[],kids=-1,walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];let farL:FarHook|null=null;
  const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0,seen:0,/** FAR-1: pops ON screen where the far layer was not drawn (from empty) */popEmpty:0,/** POP-1: units that faded in on screen (not pops) / fading now */fadeIn:0,fading:0,/** REL-4: exempted units kept / cut by EXEMPT at the last rebuild */exempt:0,capped:0}};
  function makeRing(sc:Node){ocean=sc.children.find(c=>c.name==='surrounding-ocean'&&!!c.isMesh)??null;if(!ocean||ring)return;
@@ -204,6 +224,12 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
   {const by=new Map<Node,Item>();for(const it of items)if(!by.has(it.o))by.set(it.o,it);const was=[...fading];fading.clear();for(const it of was){const n=by.get(it.o);if(n)fading.add(n);}}
   S.stats.items=items.length;}
  const seen=new Set<Node>();
+ /* FAR-4 (A): the wire tiles drawn this rebuild + their haze; each tile's own material copy (same program: the copy keeps the original's
+    onBeforeCompile + customProgramCacheKey); what before() changed, restored by its undo */
+ type WM={color:{r:number;g:number;b:number;setScalar(v:number):unknown};emissive:{r:number;g:number;b:number;setRGB(r:number,g:number,b:number):unknown};depthWrite:boolean;userData:Record<string,unknown>;clone():WM;onBeforeCompile?:unknown;customProgramCacheKey?:unknown};
+ const wires:{o:Node;k:number}[]=[],wired:{o:Node;m:WM;ro:number}[]=[];
+ const ownWire=(n:Node):WM|null=>{const m=n.material as WM|undefined;if(!m||Array.isArray(m)||!m.color||!m.emissive)return null;if(m.userData?.wireOwn===n)return m;
+  const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;c.userData={...m.userData,wireOwn:n};(n as unknown as {material:unknown}).material=c;return c;};
  const extra=new Set<Item>(),cands:Cand<Item>[]=[],fading=new Set<Item>(),scaled:{o:Node;x:number;y:number;z:number}[]=[],scaledSet=new Set<Node>();let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
  /* HOT-3: a camera jump (teleport, map travel, room exit, resume): fades snap to their end state, and for JUMP.snap s every unit is
     simply there / gone (no fade) on arrival */
@@ -216,20 +242,22 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
  const ex:{it:Item;deg:number;was:boolean}[]=[],k=o.phone?SIZE.kPhone:SIZE.k;
  /* HOT-3 + REL-4: within JUMP.snap s of a jump a unit is simply there / gone (no fade), after the size rule + the EXEMPT cap */
  const place=(it:Item)=>{if(snapT<=0){settle(it);return;}it.a=it.on?1:0;fading.delete(it);if(!it.on)far.push(it.o);};
- function scan(cx:number,cy:number,cz:number,dt:number){far.length=0;cands.length=0;const bw=o.bowl?.()!==false,fl=!!farL&&farL.ready(),bud=S.budget<Infinity&&!fl;/* FAR-1: with the far layer drawn the budget buys no far batches */if(fl)farL!.scan(cx,cz,S.D,dt);
+ function scan(cx:number,cy:number,cz:number,dt:number){far.length=0;cands.length=0;wires.length=0;const W=!!o.whole,bw=o.bowl?.()!==false,fl=!!farL&&farL.ready(),bud=S.budget<Infinity&&!fl&&!W;/* FAR-1: with the far layer drawn the budget buys no far batches */if(fl)farL!.scan(cx,cz,S.D,dt);
   /* CAM-P0l: the camera's travel over the last rebuild (m/s), for the look-ahead */const vx=Number.isNaN(lx)||dt<=0?0:(cx-lx)/dt,vy=Number.isNaN(lx)||dt<=0?0:(cy-ly)/dt,vz=Number.isNaN(lx)||dt<=0?0:(cz-lz)/dt;lx=cx;ly=cy;lz=cz;
   const ax=cx+vx*BUDGET.ahead,ay=cy+vy*BUDGET.ahead,az=cz+vz*BUDGET.ahead,mv=Math.hypot(vx,vz)>4;
   for(const it of items){const e=it.o.matrixWorld.elements,x=e[12]+it.ox,y=e[13]+it.oy,z=e[14]+it.oz;const st=it.stadium??o.inStadium(x,z),dd=Math.hypot(x-cx,y-cy,z-cz);
    /* CAM-P0l ("when i pass it again it loads it back"): a content batch that was drawn stays drawn while within seenK x D; it is let go
       only while OFF screen (or past seenOut x D, where the haze is thick): passing again never re-shows it; it costs draws only on screen */
-   if(it.kind===1&&it.fixed&&!st&&seen.has(it.o)){const ed=dd-it.r;let keep=ed<=BUDGET.seenK*S.D;
+   if(!W&&it.kind===1&&it.fixed&&!st&&seen.has(it.o)){const ed=dd-it.r;let keep=ed<=BUDGET.seenK*S.D;
     if(!keep&&ed<=BUDGET.seenOut*S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;}
     if(keep&&ed>S.D)continue;if(!keep){seen.delete(it.o);}}
    /* POP-1: a scene group / moving unit: the size rule with hysteresis, then its fade (a unit fading out stays drawn until its alpha is 0) */
    if(it.kind===1&&!it.fixed&&!st){const was=it.a>=0&&it.on;it.on=sizeShow(was,dd-it.r,S.D,it.r,S.fogFar,k);
     /* REL-4: an exempted unit near the view waits for the cap (EXEMPT) */if(it.on&&dd-it.r>S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
      if(a<S.half+BUDGET.keepPad){ex.push({it,deg:2*Math.atan2(it.r,dd)*57.3,was});continue;}}place(it);continue;}
-   if(hides(it.kind,dd-it.r,S.D,S.ground,st,bw,S.land)){far.push(it.o);
+   /* FAR-4 (A): a wire tile: to the wires' end, hazed by its distance (applied in before()) */
+   if(it.kind===5){if(hides(5,dd-it.r,S.D,S.ground,st,bw,S.land,W,S.fogFar))far.push(it.o);else wires.push({o:it.o,k:wireHaze(dd-it.r*.5,S.D,S.fogNear,S.fogFar,W)});continue;}
+   if(hides(it.kind,dd-it.r,S.D,S.ground,st,bw,S.land,W&&it.fixed,S.fogFar)){far.push(it.o);
     if(bud&&it.kind===1&&it.fixed&&!st&&dd-it.r<S.fogFar){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
      const soon=mv&&Math.hypot(x-ax,y-ay,z-az)-it.r<=S.D;
      if(a<S.half+BUDGET.keepPad||soon)cands.push({it,score:it.r/Math.max(1,dd),enter:a<S.half+BUDGET.enterPad||soon,keep:true,vis:a<S.half,soon});}}}
@@ -256,8 +284,11 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
    for(const it of fading){const n=it.o;if(!n.visible)continue;if(it.a<=.02){n.visible=false;if(n.userData)n.userData.viewGated=true;hidden.push(n);continue;}
     if(it.a<1&&n.scale&&!scaledSet.has(n)){scaledSet.add(n);const k=fadeScale(it.a);scaled.push({o:n,x:n.scale.x,y:n.scale.y,z:n.scale.z});n.scale.x*=k;n.scale.y*=k;n.scale.z*=k;}}
    S.stats.hid=hidden.length;
+   /* FAR-4 (A): the wires take the haze (colour x (1-k) + haze x k); far ones skip the depth write (no ink outline), drawn last */
+   {const fc=(target as {fog?:{color?:{r:number;g:number;b:number}}|null}).fog?.color;if(fc)for(const w of wires){if(w.k<=.001||!w.o.visible)continue;const m=ownWire(w.o);if(!m)continue;const ro=(w.o as unknown as {renderOrder:number}).renderOrder;wired.push({o:w.o,m,ro});
+     m.color.setScalar(1-w.k);m.emissive.setRGB(fc.r*w.k,fc.g*w.k,fc.b*w.k);if(w.k>WIRE_HAZE.inkK){m.depthWrite=false;(w.o as unknown as {renderOrder:number}).renderOrder=WIRE_HAZE.order;}}}
    const sea=!!ring&&!!ocean&&ocean.visible&&!!ocean.parent;if(sea)ring!.visible=true;if(sky)sky.value=1;farL?.before();/* CAM-P0h: the sky's soft horizon (comicSky.ts uSoft) */
-   return ()=>{S.depth=0;for(let i=scaled.length-1;i>=0;i--){const q=scaled[i];q.o.scale!.x=q.x;q.o.scale!.y=q.y;q.o.scale!.z=q.z;}scaled.length=0;scaledSet.clear();farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
+   return ()=>{S.depth=0;for(const w of wired){w.m.color.setScalar(1);w.m.emissive.setRGB(0,0,0);w.m.depthWrite=true;(w.o as unknown as {renderOrder:number}).renderOrder=w.ro;}wired.length=0;for(let i=scaled.length-1;i>=0;i--){const q=scaled[i];q.o.scale!.x=q.x;q.o.scale!.y=q.y;q.o.scale!.z=q.z;}scaled.length=0;scaledSet.clear();farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
   /** FAR-1: plug the far layer in (null = out) */setFar(f:FarHook|null){farL=f;},
   /** test seam */_items:()=>items,_far:()=>far};
 }

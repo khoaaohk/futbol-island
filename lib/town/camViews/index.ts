@@ -7,7 +7,7 @@
 // checks run at most 5 times a second.
 import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
-import {createFarLayer,type FarLayer} from './far';
+import {createFarLayer,farComic,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes,carPieces,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
@@ -258,7 +258,7 @@ type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:
 const overlay=(m?:{depthTest?:boolean;depthFunc?:number})=>!!m&&(m.depthTest===false||m.depthFunc===1);
 type LensCam=Cam&{matrixWorld:M4;matrixWorldInverse:M4};
 type Obj3={visible:boolean;position:V3;parent:Obj3|null;getObjectByName(n:string):Obj3|undefined;clone():Obj3;add(o:Obj3):unknown;scale:{setScalar(v:number):unknown};rotation:{x:number}};
-const tagState={on:false,cam:null as unknown,top:70,bottom:96,phone:false,/** CAM-SH: the player (feet) + flying, for the label rule */px:0,py:-1e9,pz:0,fly:false};
+const tagState={on:false,cam:null as unknown,top:70,bottom:96,phone:false,/** FAR-4: the whole-island tier */whole:false,/** CAM-SH: the player (feet) + flying, for the label rule */px:0,py:-1e9,pz:0,fly:false};
 /** CAM-SH (owner 219: "the job sign is on top of the players boost animation"): a world label drawn over the world (always-pass) never
  *  covers the PLAYER: the player's box (0.6 m each side, feet to 2.1 m; while flying the exhaust column to 3.2 m under the feet) seen
  *  from the lens, scaled to the label's depth; a label farther than the player (by > 0.5 m) that overlaps it is not drawn this frame.
@@ -332,10 +332,14 @@ function createRuntime(){
  const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
   if((!bowlMesh||!bowlMesh.parent)&&performance.now()-bowlLook>2000){bowlLook=performance.now();bowlMesh=null;let sc=g.__fi2?.player?.root as unknown as {parent:unknown;getObjectByName?(n:string):unknown}|undefined;while(sc&&sc.parent)sc=sc.parent as typeof sc;bowlMesh=(sc?.getObjectByName?.('stadium2-outer') as typeof bowlMesh)??null;}
   if(!bowlMesh)return false;for(let n:{visible:boolean;parent:unknown}|null=bowlMesh;n;n=n.parent as typeof n)if(!n.visible)return false;return true;};
- const cg=createContentGate({inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
+ /* FAR-4 (owner Dec 18, 234 / 235): the WHOLE-ISLAND tier (content.ts: baked batches never hidden by distance in the low views) on the
+    game's own strong-device class: not a coarse pointer (phone / tablet) and not the XS class (pxClass.ts): the same split the views
+    already use for LOW_FAR / BUDGET (never the window size); lag_whole (default ON there, ?lag_whole=0 / ?lag=0 off). It needs no far layer. */
+ const whole=!phone&&!xs&&wholeOn();tagState.whole=whole;
+ const cg=createContentGate({whole,inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
  /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, inside this lazy chunk), loaded after the first
     low-view frames, kept resident, drawn past farNear inside the gate's render */
- let farL:FarLayer|null=null,farAsked=false;const farWanted=farOn();let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
+ let farL:FarLayer|null=null,farAsked=false;const farWanted=farOn()&&!whole;let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
  /* CAM-P0h (the cost after P0g): the island's load diagnostics (lib/graphics/loadDiag.ts) put renderer.render back to what it was when
     they started, 31 s after load: a wrap made before that was dropped and never made again (wrapped===r), so the low views drew the
     whole island to the long far plane for the rest of the session (west park flying: 1,377 draws, Original 88). Now: a low view's
@@ -423,7 +427,7 @@ function createRuntime(){
   // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
     const h=cam.position.y-Math.min(floorY,WATER_Y);{const q=cam.quaternion;cg.S.fx=-2*(q.x*q.z+q.w*q.y);cg.S.fy=-2*(q.y*q.z-q.w*q.x);cg.S.fz=-(1-2*(q.x*q.x+q.y*q.y));cg.S.half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect));cg.S.budget=budgetOff?Infinity:phone?BUDGET.phone:BUDGET.desktop;}
-    if(farWanted&&!farAsked){farAsked=true;farL=createFarLayer({phone});cg.setFar(farL);}
+    if(farWanted&&!farAsked){farAsked=true;farL=createFarLayer({phone,comic:farComic()});cg.setFar(farL);}
     if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',dt);
     cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
@@ -557,7 +561,12 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
  *  ON by default since LIVE-1 (Dec 18), off with ?lag_camviews=0 or ?lag=0. tests/camviews-hud.cjs pins it to lagOn('camviews'). */
 /** FAR-1: lag_far (the far layer) on with ?lag_far=1 (and the camera views), never with ?lag=0 / lag_far=0. */
 export function gaitWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_gait')==='1';}catch{return false;}}/* REL-2: the WALK-1/2 gait in the views, default OFF */
-export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
+/** FAR-4: the far layer's DEFAULT (outside the whole-island tier, i.e. phones / tablets / the XS class). THE SWITCH: `true` turns
+ *  lag_far on by default there (?lag_far=0 off); flip only after the build + audit + a real phone (FAR-4.md). */
+export const FAR_DEFAULT=false;
+export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_far')==='1'||FAR_DEFAULT&&p.get('lag_far')!=='0');}catch{return false;}}
+/** FAR-4: lag_whole (the whole-island tier on strong devices): default ON, ?lag_whole=0 / ?lag=0 off. */
+export function wholeOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_whole')!=='0';}catch{return true;}}
 /** LIGHT-1: `&camlight=0` keeps the low views' character light off (A / B). */
 export function camLightFlag(q=typeof location==='undefined'?'':location.search){try{return new URLSearchParams(q).get('camlight')!=='0';}catch{return true;}}
 const camLightOn=camLightFlag();let LS:((on:boolean)=>boolean)|null=null;
