@@ -232,8 +232,8 @@ export const YAW_GOV={o:12,acc:10.5,max:Math.PI};
  *  standing and turning keep 600 / 180. */
 /** CTL-2 (5): the governor's share of the drawn yaw's acceleration bound (the heading moves in 30 Hz steps under 60 Hz frames: 1.0 measured 635 deg/s^2) */
 export const CTL2_SUM=.9;
-export const CTL2_CATCH={off:.785,acc:21,max:2*Math.PI,w:11,rate:2*Math.PI};
-export const REL7_BACK={centre:.35,recent:.3,/** (f) a2 / c: moving this long (s) lets a held side spot go */walk:.12};
+export const CTL2_CATCH={off:.785,acc:21,max:2*Math.PI,w:16,rate:2*Math.PI,/** the walk-away swing goes on with an arm this short (m; = LEGAL.minFoot: 1.2 gave 0.52-0.70 s but a lens at the head under the Corner's awning) */arm:2.2};
+export const REL7_BACK={centre:.35,recent:.3,/** (f) a2 / c: moving this long (s) lets a held side spot go (CTL-2 (2): .12 + the 0.09 s to walking speed was a third of the walk-away) */walk:.05};
 export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
 export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
@@ -837,7 +837,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          const nd=d+dlW*dt;if(nd*d<0){dlB=tb;dlW=0;}else dlB=angWrap(dlB+dlW*dt);}
         const k=1-Math.exp(-DOLLY9.dist*f.dt);dlR+=(tr-dlR)*k;dlY+=(ty-dlY)*k;
         /* the eased lens would be pulled in hard (its line through a corner): a cut to the target (never a close-up on the way) */S5.x=ax+Math.sin(dlB)*dlR;S5.y=ay+dlY;S5.z=az+Math.cos(dlB)*dlR;if(!dlSwing&&armFree(env.px,env.py,env.pz,S5,ctx)<DOLLY9.cut){if(dlTk===7){/* CAM-FIX-10: a turn-follow move whose way round got cut: given up (back to the spot it left), never a cut */dollyW.x=dlPrev.x;dollyW.y=dlPrev.y;dollyW.z=dlPrev.z;dlTk=8;dlW=0;dlDir=0;}else{dlB=tb;dlR=tr;dlY=ty;dlW=0;dlDir=0;}}}
-       if(dlSwing&&!dlSkip&&Math.hypot(D.x-ax,D.y-ay,D.z-az)<(dlFast?LEGAL.minFoot:DOLLY.need)){/* the arm went short mid-swing: back to the held spot (no swing into a wall) */dlSwing=false;dlBad=0;dlDir=0;dlLook=0;}
+       if(dlSwing&&!dlSkip&&Math.hypot(D.x-ax,D.y-ay,D.z-az)<(dlFast?CTL2_CATCH.arm:DOLLY.need)){/* the arm went short mid-swing: back to the held spot (no swing into a wall) */dlSwing=false;dlBad=0;dlDir=0;dlLook=0;}
        if(dlSwing&&!skip){const rest=Math.abs(angWrap(dlB-tb));dlLook=Math.max(dlLook,1-Math.min(1,rest/.6));if(rest<.02&&Math.hypot(D.x-ax,D.z-az)>=dlR-.15&&Math.abs(dlY-ty)<.15){dlOn=false;dlSwing=false;dlCool=0;}}}
       dollyK=dlOn?1:0;if(!dlOn){dollyP.x=NaN;dollyW.x=NaN;dlLook=0;}else{arm=armPrev=1;/* the plain arm under the dolly is not drawn: no let-out lag at the hand-over *//* CAM-FIX-10: h is NOT the drawn heading while the dolly holds (CAM-FIX-9 made it so: a turn on the spot then walked the player to screen-right instead of turning them, AUDIT-R4): h is the control heading, it turns at the designed rate and the hand-over swings behind it once the arm there is clear */}}
      /* CAM-P0k (audit 1's Coaches Centre + the stations: pitch -43..-65 deg / the walker lost with arm 0.04 against a wall right behind):
@@ -925,7 +925,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
        if(Math.hypot(fx,fz)>1e-4){const off=angWrap(Math.atan2(fx,fz)-hh);
         if(jumped||f.reduced||!gvOn||u<1&&fromSnap){gvOff=off;gvW=0;}
         else{const dt=Math.min(f.dt,.1),e=angWrap(off-gvOff),o=YAW_GOV.o;if(Math.abs(e)<1e-4&&Math.abs(gvW)<1e-3){gvOff=off;gvW=0;}else{let a=o*o*e-2*o*gvW;
-         /* CTL-2 (2): moving and far off (or too fast to stop in the error at the normal cap): the catch-up limits */const moving=!f.ride&&Math.hypot(f.vx,f.vz)>TURN.min/* on foot: a ride keeps 600 / 180 (REL-7's town jerks) */,cat=moving&&(Math.abs(e)>CTL2_CATCH.off||gvW*e>0&&gvW*gvW/(2*YAW_GOV.acc)>Math.abs(e)),A=cat?CTL2_CATCH.acc:YAW_GOV.acc,M=cat?CTL2_CATCH.max:YAW_GOV.max;
+         /* CTL-2 (2): moving and far off (or too fast to stop in the error at the normal cap): the catch-up limits */const moving=!f.ride&&Math.hypot(f.vx,f.vz)>TURN.min/* on foot: a ride keeps 600 / 180 (REL-7's town jerks) */,cat=moving&&(Math.abs(gvOff)>CTL2_CATCH.off/* the view still far off the heading (the walk-away swing: the heading IS the travel) */||gvW*e>0&&gvW*gvW/(2*YAW_GOV.acc)>Math.abs(e)),A=cat?CTL2_CATCH.acc:YAW_GOV.acc,M=cat?CTL2_CATCH.max:YAW_GOV.max;
          /* CTL-2 (5): the drawn yaw = heading + offset: the offset's acceleration is bounded so that the SUM stays within A (the heading's own
             rate spring already uses up to 600 deg/s^2 at a key press: the two added up to 745-963 on scooter / moped); not in a turn-round */const hA=fbm===2?0:fwv;
          a=Math.max(-A*CTL2_SUM-hA,Math.min(A*CTL2_SUM-hA,a));gvW=Math.max(-M,Math.min(M,gvW+a*dt));gvOff=angWrap(gvOff+gvW*dt);if(Math.abs(angWrap(off-gvOff))<1e-4&&Math.abs(gvW)<.02){gvOff=off;gvW=0;}}}
