@@ -22,7 +22,7 @@ function rig(o={}){const desk=o.desk!==false,aspect=o.aspect??(desk?1440/900:390
  const K=o.core||C,d=K.createDirector(()=>o.ctx,o.ctl==='a'?{fast:true}:{fast:true,ctl:o.ctl||'a2'});const p={x:o.x??0,y:o.y??0,z:o.z??0,vx:0,vz:0,face:o.face??0};let first=true;const tgt=new T.Vector3();
  const st={cam,d,p,t:0};
  st.step=(dt=1/60,bits=0,sx=0,sy=0)=>{d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
-  cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face,vx:p.vx,vz:p.vz,bits,reduced:false,phone,lowFar:160,ride:!!o.ride});d.end(cam);d.stickInput(sx,sy);st.t+=dt;return st;};
+  cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face,vx:p.vx,vz:p.vz,bits,reduced:false,phone,lowFar:160,ride:!!o.ride});d.end(cam);st.ax=d.stickInput(sx,sy);st.t+=dt;return st;};
  st.settle=(n=60)=>{st.step();d.setView(o.view||'behind',true);for(let i=0;i<n;i++)st.step();return st;};
  st.pitch=()=>{const f=new T.Vector3();cam.getWorldDirection(f);return Math.asin(Math.max(-1,Math.min(1,f.y)))*DEG;};
  st.ndc=(x,y,z)=>{cam.updateMatrixWorld();return new T.Vector3(x,y,z).project(cam);};
@@ -94,8 +94,28 @@ function pair(o,script){const a=rig({...o,core:C}),b=rig({...o,core:C0});for(con
 const sideways={n:300,at:i=>i<120?{orbit:i%3?.004:-.002,held:true}:i===120?{orbit:0,held:false}:{vx:Math.sin(i/40)*3,vz:Math.cos(i/40)*3,face:Math.atan2(Math.sin(i/40),Math.cos(i/40)),sy:-1,sx:Math.sin(i/30)*.4,orbit:i<200?.003:undefined,held:i<200}};
 ok('L8 a pure sideways drag (standing, then walking with the stick + drag) is bit for bit 44f46e5cf, frame by frame: a2 + ctl=a, Behind / Close / Original / Eye, desk + phone',()=>{
  let n=0;for(const ctl of ['a2','a'])for(const view of ['behind','close','classic','eye'])for(const desk of [true,false])n+=pair({ctl,view,desk,ctx:{...flat,walls:C.boxGrid([{x:3,z:-5,w:2,d:2,floor:0,top:6}])}},sideways);console.log('     '+n+' frames identical');});
-ok('L9 flight: a drag (sideways + vertical) is bit for bit 44f46e5cf (pitch ignored in the air)',()=>{
- const fly={n:200,at:i=>({bits:1,orbit:i<150?.005:0,held:i<150,pitch:i<150?.02:0,vx:4,vz:6})};for(const view of ['behind','eye','close'])for(const desk of [true,false])pair({view,desk,ctx:flat,y:20},fly);});
+ok('L9 flight: a pure sideways drag is bit for bit 44f46e5cf, frame by frame (Behind / Eye / Close / Original, desk + phone)',()=>{
+ const fly={n:200,at:i=>({bits:1,orbit:i<150?.005:0,held:i<150,vx:4,vz:6})};for(const view of ['behind','eye','close','classic'])for(const desk of [true,false])pair({view,desk,ctx:flat,y:20},fly);});
+/* FLIGHT (owner: "also allow panning down when flying to look down too") */
+const fly=(o)=>{const st=rig({ctx:flat,y:30,...o});st.step(1/60,1);st.d.setView(o.view||'behind',true);for(let i=0;i<90;i++)st.step(1/60,1);return st;};
+const tilt=(st,deg,bits=1)=>{for(let i=0;i<12;i++){st.d.orbitBy(0,true);st.d.pitchBy(deg/12/DEG);st.step(1/60,bits);}st.d.orbitBy(0,false);for(let i=0;i<90;i++)st.step(1/60,bits);};
+ok('F1 flight ranges: Behind / Close -70..+35, Eye -80..+60, Original its own pitch -> -80 (map-like) and up to the horizon; the flyer in frame (upper-middle looking down)',()=>{
+ assert.deepEqual([...L.fly.behind],[-70,35]);assert.deepEqual([...L.fly.eye],[-80,60]);assert.deepEqual([...L.fly.classic],[-80,0]);
+ for(const [view,deg,lo,hi] of [['behind',-200,-70.01,-66],['behind',200,30,35.01],['close',-200,-70.01,-64],['close',200,25,35.01],['eye',-200,-80.01,-79],['eye',200,59,60.01],['classic',-200,-80.01,-75],['classic',200,-1,.01]])for(const desk of [true,false]){
+  const st=fly({view,desk});const p0=st.pitch();tilt(st,deg);const p=st.pitch();assert.ok(p>=lo&&p<=hi,view+(desk?' desk ':' phone ')+(deg<0?'down':'up')+': '+p0.toFixed(1)+' -> '+p.toFixed(1));
+  if(view!=='eye'){const q=st.ndc(st.p.x,st.p.y+L.q,st.p.z);assert.ok(Math.abs(q.y)<1&&Math.abs(q.x)<1,view+(deg<0?' down':' up')+' flyer in frame '+q.x.toFixed(2)+', '+q.y.toFixed(2));if(deg<0&&view!=='classic')assert.ok(q.y>0,view+' looking down: the flyer above the centre '+q.y.toFixed(2));}}});
+ok('F2 the flight path (axes, heading, position over time) is the same with and without a tilt for the same stick + sideways drag (a2 + ctl=a)',()=>{
+ for(const ctl of ['a2','a'])for(const view of ['behind','eye','close'])for(const deg of [-60,30]){const A=fly({view,ctl}),B=fly({view,ctl});tilt(A,deg);for(let i=0;i<102;i++)B.step(1/60,1);
+  for(let i=0;i<300;i++){const sx=Math.sin(i/40)*.8,sy=-.9;for(const s of [A,B]){if(i<120)s.d.orbitBy(.003,true);else if(i===120)s.d.orbitBy(0,false);const ax=s.ax,ix=sx*ax.c-sy*ax.s,iz=-sx*ax.s-sy*ax.c;s.p.vx=ix*20;s.p.vz=iz*20;s.p.x+=s.p.vx/60;s.p.z+=s.p.vz/60;s.step(1/60,1,sx,sy);}
+   assert.ok(Math.abs(A.p.x-B.p.x)<1e-9&&Math.abs(A.p.z-B.p.z)<1e-9,ctl+' '+view+' '+deg+' frame '+i+' path '+(A.p.x-B.p.x));assert.ok(Math.abs(C.angWrap(A.d.yaw-B.d.yaw))<1e-9,'yaw frame '+i);}
+  assert.ok(Math.abs(A.d.look.v-Math.max(A.d.look.lo,Math.min(A.d.look.hi,A.d.look.v)))<1e-12&&A.d.look.v!==0,'tilt kept while flying');}});
+ok('F3 flight hold: the tilt HOLDS 20 s of cruising + turning, and a boost (speed x3) leaves it exactly as it was',()=>{
+ const st=fly({});tilt(st,-50);const v=st.d.look.v;for(let i=0;i<1200;i++){const sp=i>600&&i<700?34:12;st.p.vx=0;st.p.vz=-sp;st.p.z-=sp/60;if(i<300)st.d.orbitBy(.002,true);else if(i===300)st.d.orbitBy(0,false);st.step(1/60,1);}assert.equal(st.d.look.v,v,'held + boost');});
+ok('F4 landing while tilted down: eases back (no frame step > 6 deg, lens >= 0.5 m), the foot rules take over; take-off while tilted up carries it',()=>{
+ for(const view of ['behind','eye','close'])for(const desk of [true,false]){const st=fly({view,desk,y:3});tilt(st,-60);let pp=st.pitch(),ms=0,minY=99;for(let i=0;i<180;i++){st.p.y=Math.max(0,3-i*.05);st.step(1/60,i<60?1:0);const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;minY=Math.min(minY,st.cam.position.y);}
+  assert.ok(ms<=6,view+' landing step '+ms.toFixed(2));assert.ok(minY>=.5);assert.ok(Math.abs(st.d.look.v)<.01,view+' eased back '+st.d.look.v);}
+ {const st=rig({ctx:flat}).settle();up(st,60);for(let i=0;i<60;i++)st.step();const v=st.d.look.v;let pp=st.pitch(),ms=0;for(let i=0;i<120;i++){st.p.y=i*.1;st.step(1/60,1);const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;}assert.ok(ms<=6,'take-off step '+ms.toFixed(2));assert.ok(st.d.look.v>0&&st.d.look.v<=v,'carried, clamped to the flight range');}});
+ok('F5 a claim in flight (the stadium camera / another owner) snaps it off; a view switch clears it',()=>{const st=fly({});tilt(st,-40);st.d.claim('x');st.step(1/60,1);assert.equal(st.d.look.v,0);st.d.release('x');for(let i=0;i<30;i++)st.step(1/60,1);tilt(st,-40);st.d.setView('eye');assert.equal(st.d.look.v,0);});
 ok('L10 a claim (train / lesson / emote / another camera): the tilt is ignored and snaps off; a view switch / teleport clears it',()=>{
  const st=rig({ctx:flat}).settle();up(st,60);for(let i=0;i<30;i++)st.step();assert.ok(st.d.look.v>.5);st.d.claim('x');st.step();assert.equal(st.d.look.v,0,'claim snaps it off');st.d.pitchBy(.5);st.step();assert.equal(st.d.look.t,0);st.d.release('x');for(let i=0;i<30;i++)st.step();
  up(st,60);for(let i=0;i<30;i++)st.step();st.step(1/60,1<<4);assert.equal(st.d.look.v,0,'train bit');for(let i=0;i<30;i++)st.step();
