@@ -33,7 +33,7 @@ ok('A4 (LIVE-1 Dec 18: ON for everyone) the switch OFF (?lag_camviews=0 / ?lag=0
  for(const q of ['?lag=0&lag_camviews=1','?lag_camviews=0'])assert.equal(RS.camViewsWanted(q,tab),false,q);
  tab.v=null;for(const q of ['','?from=resume'])assert.equal(RS.camViewsWanted(q,tab),true,q);
  assert.equal(RS.camViewsWanted('?lag_camviews=1',tab),true);
- assert.ok(/const CX:\{[^}]*\}=\{c:\.857,s:\.515,f:\(\)=>\{\}(,l:beanLowSet)?\}/.test(src('components/Town.tsx')),'Town\'s hook is a no-op until the chunk boots');
+ assert.ok(/const CX:\{[^}]*\}=\{c:\.857,s:\.515,f:\(\)=>\{\}(,l:beanLowSet)?(,m:meRingOff)?/.test(src('components/Town.tsx')),'Town\'s hook is a no-op until the chunk boots');
  assert.ok(/const v=safeGet\(\);if\(v!=='classic'\)g\.__fiCV\.d\.setView\(v,true\)/.test(src('lib/town/camViews/index.ts')),'the boot sets the saved / default view instantly');});
 
 // ---------------- B: Original / Close centred (desktop: the walker sat left of centre)
