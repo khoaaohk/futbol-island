@@ -356,7 +356,7 @@ function createRuntime(){
  /* FEEL-1: with a scheme other than today's, the axes are refreshed the moment the stick / keys change (Town moves BEFORE the frame hook
     reads the stick: a thumb sweep showed the old axes for one frame = the walker's heading off the view by the sweep's step) */
  const sxy=()=>[stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0)] as const;
- const freshAx=cw.ctl==='a'?()=>{}:()=>{if(!cx)return;const [x,y]=sxy(),a=d.axesNow(x,y);if(a){cx.c=a.c;cx.s=a.s;}};
+ const freshAx=()=>{/* FLY-TURN: every scheme (flight is turn-with-view in all of them; axesNow returns null when it has nothing to refresh) */if(!cx)return;const [x,y]=sxy(),a=d.axesNow(x,y);if(a){cx.c=a.c;cx.s=a.s;}};
  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k)){held.add(k);freshAx();}},true);
  addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());freshAx();},true);addEventListener('blur',()=>{held.clear();stick.x=stick.y=0;stick.id=-1;cand=-1;});
  /* the thumb stick: its pushed direction from the ring's centre. CAM-FIX-5 (phone night Q3: stick Back never turned round, the side turn
