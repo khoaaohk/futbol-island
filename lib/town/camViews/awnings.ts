@@ -2,7 +2,7 @@
 // awning(): shop fronts, side shops, back doors, landmark fronts; comicProps.ts awning(): kiosks / stalls) are paint in the facade batch, in
 // no collider and no camera box, so the spring arm put the lens under / behind them. Their world boxes (x, z, w, d, floor, top; the drawn
 // extent + 5 cm), one row each, generated from the comic Node island by tests/ctl2.cjs (C1 rebuilds them and fails on any drift: re-run
-// with CTL2_WRITE=1 after a facade change). Lazy chunk only (no import from the facade code: CAM-P0b). 122 awnings.
+// with CTL2_WRITE=1 after a facade change). Lazy chunk only (no import from the facade code: CAM-P0b); not for ?ctl=a (bit for bit). 122 awnings.
 export const AWNING_ROWS:readonly number[]=[
  -398.11,-52.84,0.6,4.81,2.23,2.83, -70,76.57,2,0.9,2.34,3, -70,87.67,9,1.38,2.45,3.37, -64,-115.93,2,0.9,2.34,3, -64,-101.83,11,1.38,2.09,2.91, -64,-97.93,2,0.9,2.34,3,
  -64,-79.93,2,0.9,2.34,3, -64,-65.83,13.76,1.38,1.99,2.91, -64,-4.43,2,0.9,2.34,3, -64,8.67,13.76,1.38,1.96,2.91, -64,15.57,2,0.9,2.34,3, -64,35.57,2,0.9,2.34,3,

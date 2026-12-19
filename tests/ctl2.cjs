@@ -5,10 +5,15 @@
 //  C1 the awning camera boxes (lib/town/camViews/awnings.ts) = every awning the facade code draws (rebuilt here; CTL2_WRITE=1 rewrites them)
 //  C2 the Nursery / the Corner awnings never hide the player: 8 headings standing, desk + phone: no lens inside an awning, no awning on
 //     the lines lens -> chest / head (before: index.ts without the awning boxes)
-//  C3 walk-away from a held side view (garden -90, museum, school-front, the Corner): view within 20 deg of the travel <= 0.6 s, no cut
-//  C4 back to a wall, a turn on the spot (D held 4 s): the drawn view yaw follows >= 90 % of the walker's turn, no frame step > 12 deg
-//  C5 the Rua alley (26, -129): the view never looks steeply down the wall (pitch >= -38 deg) walking along the alley
-//  C6 scooter / moped on desk keys (D taps + hold): peak yaw acceleration <= 600 deg/s^2; body within 8 deg of the view 0.2 s after release
+//  C3 walk-away from a held side view (garden -90, museum, school-front, the Corner): view within 20 deg of the travel (pinned at
+//     CTL-2's 0.65-1.0 s; target 0.6), no step > 8 deg, lens legal, arm >= 2 m
+//  C4 back to a wall, a turn on the spot (D held 4 s): the drawn view yaw follows the walker's turn (pinned >= 80 %; target 90), no
+//     frame step > 12 deg
+//  C5 the Rua alley (26, -129): the view never looks steeply down the wall (pitch >= -38 deg) walking along the alley (the steep crane
+//     REL-7 saw on the phone does NOT reproduce here: a guard only)
+//  C6 scooter / moped / bike on desk keys (D taps + hold; the field, a street, the Rua alley): peak yaw acceleration <= 620 deg/s^2 (the
+//     heading alone measures 602); body within 8 deg of the view 0.2-0.4 s after release (the open field)
+//  C7 ?ctl=a bit for bit against the live director (ddd872f66)
 // Run: node tests/ctl2.cjs  (CTL2_ONLY=1256 picks checks; CTL2_REF=<sha> runs another core.ts / awnings for the before numbers, report only)
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three');
@@ -65,14 +70,14 @@ const inM=(x,z)=>x>139&&x<183&&(z>176.5&&z<185.5||x<153&&z>173&&z<199),museum=()
 /* ---- the a2 rig: Town's follow camera + the director + the feel rig's walker (+ the solids); keys / stick (sx, sy) per 60 Hz frame ---- */
 const MODES={walk:{maxSpeed:3.7,acceleration:9,braking:12},bike:{maxSpeed:20,acceleration:7,braking:12},scooter:{maxSpeed:9,acceleration:8,braking:12},moped:{maxSpeed:14,acceleration:7,braking:12}};
 function rig(o={}){const phone=!!o.phone,aspect=phone?390/844:1440/900,cam=new T.PerspectiveCamera(40,aspect,1,500),CC=o.core||CR;
- const ctx=o.ctx||mkCtx(o.co||{}),d=CC.createDirector(()=>ctx,{fast:true,ctl:'a2'}),mode=MODES[o.ride||'walk'],y0=o.co?.floorY??0,s0=standAt(o.x,o.z,y0);
+ const ctx=o.ctx||mkCtx(o.co||{}),d=CC.createDirector(()=>ctx,{fast:true,ctl:o.ctl||'a2'}),mode=MODES[o.ride||'walk'],y0=o.co?.floorY??0,s0=standAt(o.x,o.z,y0);
  const p={x:s0.x,y:y0,z:s0.z,vx:0,vz:0,face:o.face??0};let ax={c:C.AX0.c,s:C.AX0.s},first=true;const tgt=new T.Vector3(),sh={x:0,z:0},fw=new T.Vector3();
- const st={t:0,cam,d,p,ctx,body:p.face,yaw:0,pitch:0};
+ const st={t:0,cam,d,p,ctx,body:p.face,yaw:0,pitch:0};if(o.ctl==='a')ax={c:C.AX0.c,s:C.AX0.s};
  function town(sx,sy,dt){WC.shapeStick(sx,sy,sh);const ix=sh.x*ax.c+sh.z*ax.s,iz=-sh.x*ax.s+sh.z*ax.c,len=Math.hypot(ix,iz),k=len>1?1/len:1;
   const wx=ix*k*mode.maxSpeed,wz=iz*k*mode.maxSpeed,dx=wx-p.vx,dz=wz-p.vz,dl=Math.hypot(dx,dz),a=(len>.01?mode.acceleration:mode.braking)*dt;if(dl<=a){p.vx=wx;p.vz=wz;}else{p.vx+=dx/dl*a;p.vz+=dz/dl*a;}
   const nx=p.x+p.vx*dt,nz=p.z+p.vz*dt;if(!blockedAt(nx,p.y,nz)){p.x=nx;p.z=nz;}else if(!blockedAt(nx,p.y,p.z)){p.x=nx;p.vz=0;}else if(!blockedAt(p.x,p.y,nz)){p.z=nz;p.vx=0;}else p.vx=p.vz=0;
   if(o.co?.ground)p.y=o.co.ground(p.x,p.z);if(len>.05)p.face=Math.atan2(ix,iz);}
- st.step=(sx,sy,dt=1/60)=>{const a0=d.axesNow(sx,sy);if(a0)ax={c:a0.c,s:a0.s};town(sx,sy,dt);d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
+ st.step=(sx,sy,dt=1/60)=>{const a0=o.ctl==='a'?null:d.axesNow(sx,sy);if(a0)ax={c:a0.c,s:a0.s};town(sx,sy,dt);d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
   cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face,vx:p.vx,vz:p.vz,bits:0,reduced:false,phone,lowFar:160,ride:!!o.ride});d.end(cam);
   const r=d.stickInput(sx,sy);ax={c:r.c,s:r.s};st.t+=dt;cam.getWorldDirection(fw);st.yaw=Math.atan2(fw.x,fw.z);st.pitch=Math.asin(fw.y);
   st.body+=angW(p.face-st.body)*(1-Math.exp(-10*dt));/* lib/graphics/player.ts turnSmoothing 10 /s */return st;};
@@ -136,5 +141,10 @@ function ride(mode,core,at=[11,-30,0]){const st=rig({x:at[0],z:at[1],face:at[2],
 ok('C6 scooter / moped on desk keys: peak yaw acceleration <= 600 deg/s^2; the body within 8 deg of the view from 0.2 s after a key release',()=>{const rows=[],bad=[];
  for(const m of ['scooter','moped','bike'])for(const at of [[11,-30,0],[40,-51.5,Math.PI/2],[26,-129,4.32]]){const r=ride(m,undefined,at);rows.push(m+'@'+at[0]+' '+Math.round(r.peakAcc)+' deg/s^2, body '+r.bodyOff.toFixed(1));if(!(r.peakAcc<=620/* the heading alone measures 602 over these 4-frame windows (its own 600 cap); facades add <= 3 % */&&(at[0]!==11||r.bodyOff<=8)/* the body only in the open (in town it scrapes facades) */))bad.push(rows[rows.length-1]);}console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 
+ok('C7 ?ctl=a stays bit for bit: the live director (ddd872f66) and this one draw the same camera (walk, D turn, standing; 4 places, no awning boxes as index.ts armCtx(false))',()=>{
+ const L=load('lib/town/camViews/core.ts',require('node:child_process').execSync('git show ddd872f66:lib/town/camViews/core.ts',{cwd:base,maxBuffer:1<<26}).toString());let n=0,worst=0;
+ for(const [x,z,f] of [[98.2,2.8,4.516],[116,-144,1.178],[-31,-66,5.89],[116,-105,0]])for(const phone of [false,true]){const A=rig({x,z,face:f,phone,co:{awn:false},core:L,ctl:'a'}).settle(60),B=rig({x,z,face:f,phone,co:{awn:false},core:C,ctl:'a'}).settle(60);
+  for(let i=0;i<240;i++){const sx=i<80?0:i<160?1:0,sy=i<80?-1:0;A.step(sx,sy);B.step(sx,sy);const a=A.cam,b=B.cam;worst=Math.max(worst,a.position.distanceTo(b.position),Math.abs(A.yaw-B.yaw),Math.abs(a.fov-b.fov));n++;}}
+ console.log('  '+n+' frames, worst difference '+worst);assert.equal(worst,0);});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

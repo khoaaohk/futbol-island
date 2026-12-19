@@ -100,7 +100,7 @@ ok('C1 boxes derived from the builders\' own data: every board foot, every shelt
  for(const r of roof){const s=(r.z-H.z)*Math.sign(H.towardZ-H.z);assert.ok(s>1.5&&s<6.2,'roof cell on the shelter\'s span (v 2.1 .. 5.5): '+s.toFixed(2));assert.ok(Math.abs(r.x-(H.x-1.5))<=4,'within the shelter\'s length');}
  assert.equal(b.roofs.length-roof.length,1,'one umbrella canopy (the palm is not one)');
  assert.equal(PR.propCamBoxes(obs.map(o=>({...o,train:false})),[],ground0(top)).walls.length,0,'only train obstacles (never the island\'s own)');
- const s=src('lib/town/camViews/index.ts');assert.ok(/\.\.\.pc\.walls\]\)\)?,roofs:boxGrid\(\[/.test(s)&&s.includes('...pc.roofs,...(comicLook()?awningBoxes():[])]),crowns:')/* CTL-2: + the comic awnings (tests/ctl2.cjs C1) */,'camera grids only');/* CAM-FIX-7: the walls grid is wrapped (withCars) */
+ const s=src('lib/town/camViews/index.ts');assert.ok(/\.\.\.pc\.walls\]\)\)?,roofs:boxGrid\(\[/.test(s)&&s.includes('...pc.roofs,...(awn&&comicLook()?awningBoxes():[])]),crowns:')/* CTL-2: + the comic awnings (tests/ctl2.cjs C1) */,'camera grids only');/* CAM-FIX-7: the walls grid is wrapped (withCars) */
  assert.ok(!/propCamBoxes/.test(src('components/Town.tsx'))&&!/props/.test(src('lib/town/walkControl.ts')),'never walking / collision');});
 ok('C2 Behind you at Kick-about Sands, Lily Pond (halts: board + shelter) and West Beach (boards), 8 headings: the player hidden by a board / the shelter (or the lens in the head) at most a third of before; the rest = the back against the shelter wall under its roof (no legal lens spot) and a board corner 1.3 m off',()=>{
  const res=[];
