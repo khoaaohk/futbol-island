@@ -292,6 +292,55 @@ export const HAT_RE=/(^|-)(hat|hair|helmet|headband|cap)(-|$)/;
 export const STICK_TRAVEL=.19;
 /** CAM-FIX-5: the thumb's offset from the ring's centre (px) -> the stick vector (|v| <= 1), as Town reads it */
 export function stickVec(dx:number,dy:number,w:number){const T=Math.max(1,w*STICK_TRAVEL),m=Math.hypot(dx,dy),k=m>T?1/m:1/T;return {x:dx*k,y:dy*k};}
+/** BOOST-1 (owner, phone: "the boost btn on behind view doesn't work properly on mobile, it changes the camera angle slightly then works";
+ *  MOBILE-AUDIT part 1: a press just OFF the button (the 18 px strip right of it, the ~62 px under it on an iPhone, the gaps between the
+ *  action buttons) with a thumb roll > 8 px became a VIEW DRAG). A press that STARTS in a no-drag zone never turns the view: `margin` px
+ *  round every HUD control, round each control cluster's box (the gaps between its buttons), and the strip from a control to a screen
+ *  edge closer than `edge` px (under / right of the boost button down to the edge, the safe-area inset included). A short still tap in
+ *  a zone (< tapMs, < tapPx) goes to the ONE control whose edge is within `near` px (two within reach: nothing). The drag threshold is
+ *  `touch` px for a finger (thumb rolls), `mouse` px for a mouse; a drag starting within `afterPress` ms of a button press by the same
+ *  pointer is ignored. Pure (tests/camviews-nodrag.cjs). */
+export const NODRAG={margin:28,edge:100,near:24,tapMs:250,tapPx:16,mouse:8,touch:14,afterPress:150} as const;
+export type Rc={l:number;t:number;r:number;b:number};
+export function noDragZones(ctl:readonly Rc[],clusters:readonly Rc[],W:number,H:number):Rc[]{
+ const m=NODRAG.margin,E=NODRAG.edge,out:Rc[]=[];
+ for(const c of [...ctl,...clusters]){if(!(c.r>c.l&&c.b>c.t))continue;
+  out.push({l:c.l<=E?-1e5:c.l-m,t:c.t<=E?-1e5:c.t-m,r:W-c.r<=E?1e5:c.r+m,b:H-c.b<=E?1e5:c.b+m});}
+ return out;}
+export const inZones=(x:number,y:number,z:readonly Rc[])=>z.some(r=>x>=r.l&&x<=r.r&&y>=r.t&&y<=r.b);
+/** the one control whose edge is within NODRAG.near px of (x, y), or -1 (none, or two within reach: ambiguous) */
+export function nearMiss(x:number,y:number,ctl:readonly Rc[]){let k=-1;
+ for(let i=0;i<ctl.length;i++){const c=ctl[i],dx=Math.max(c.l-x,0,x-c.r),dy=Math.max(c.t-y,0,y-c.b);if(Math.hypot(dx,dy)<=NODRAG.near){if(k>=0)return -1;k=i;}}
+ return k;}
+/** the view drag of the low views (one pointer at a time). `zone` = the press starts in a no-drag zone; `near` = the control to forward a
+ *  near-miss tap to (-1: none); `fire` activates it. up() says what the release was: a drag (the game never gets it), a forwarded
+ *  near-miss, a still tap in a zone, a plain tap on the view, or not ours. */
+export function createViewGesture(o:{orbit(dx:number,live:boolean):void;W():number;zone(x:number,y:number):boolean;near(x:number,y:number):number;fire(i:number):void}){
+ let down=-1,drag=-1,x0=0,y0=0,dragX=0,t0=0,touch=false,nz=false,blocked=false,pressId=-1,pressT=-1e9;
+ return {
+  get down(){return down;},
+  press(id:number,t:number){pressId=id;pressT=t;},
+  start(id:number,x:number,y:number,t:number,isTouch:boolean){if(down>=0&&down!==id)return;down=id;x0=dragX=x;y0=y;t0=t;touch=isTouch;nz=o.zone(x,y);blocked=nz;},
+  move(id:number,x:number,y:number,t:number){if(id!==down)return;
+   if(drag!==down){if(blocked||Math.hypot(x-x0,y-y0)<=(touch?NODRAG.touch:NODRAG.mouse))return;if(id===pressId&&t-pressT<NODRAG.afterPress){blocked=true;return;}drag=down;dragX=x;}
+   o.orbit((x-dragX)*Math.PI/Math.max(320,o.W()),true);dragX=x;},
+  end(id:number,x:number,y:number,t:number):'drag'|'near'|'zone'|'tap'|'none'{if(id!==down)return 'none';down=-1;
+   if(drag===id){drag=-1;o.orbit(0,false);return 'drag';}
+   if(!nz)return 'tap';
+   if(touch&&t-t0<=NODRAG.tapMs&&Math.hypot(x-x0,y-y0)<NODRAG.tapPx){const i=o.near(x0,y0);if(i>=0){o.fire(i);return 'near';}}
+   return 'zone';},
+  cancel(id:number){if(id!==down)return;if(drag===id){drag=-1;o.orbit(0,false);}down=-1;},
+ };}
+/** BOOST-1: the HUD controls a view drag keeps clear of (rects read on each press on the view: a handful, never per frame) */
+const HUD_SEL='button,a[href],[role="button"],[data-job-wallet]',HUD_CLUSTERS='.travel-actions,.town-top-actions,nav[data-hud-triggers],.town-minimap';
+function hudControls(){const els:HTMLElement[]=[],rs:Rc[]=[],cl:Rc[]=[];const W=innerWidth,H=innerHeight;
+ try{for(const el of document.querySelectorAll<HTMLElement>(HUD_SEL)){if(el.closest('[hidden],[aria-hidden="true"],[inert],.joystick'))continue;const r=el.getBoundingClientRect();
+   if(r.width<1||r.height<1||r.right<0||r.bottom<0||r.left>W||r.top>H||r.width>W*.9&&r.height>H*.5)continue;els.push(el);rs.push({l:r.left,t:r.top,r:r.right,b:r.bottom});}
+  for(const c of document.querySelectorAll(HUD_CLUSTERS)){let b:Rc|null=null;for(let i=0;i<els.length;i++)if(c.contains(els[i])){const r=rs[i];b=b?{l:Math.min(b.l,r.l),t:Math.min(b.t,r.t),r:Math.max(b.r,r.r),b:Math.max(b.b,r.b)}:{...r};}if(b)cl.push(b);}}catch{/* no DOM */}
+ return {els,rs,zones:noDragZones(rs,cl,W,H)};}
+/** a forwarded near-miss: the button's own click path (Town's action buttons and JobActionButton take a click with detail 0 as one tap;
+ *  no pointer events are made up, so nothing fires twice). A hold button (data-job-hold) has no click path: it is left alone. */
+function fireControl(el:HTMLElement|undefined){if(!el||el.matches('[data-job-hold]'))return;try{el.click();}catch{/* never break input */}}
 function createRuntime(){
  const cw=ctlWanted();const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
@@ -299,7 +348,7 @@ function createRuntime(){
  const gaitLive=gaitWanted();/* REL-2: WALK-1/2 (boot landing + ball easing) is built, not audited: DARK unless ?lag_gait=1 (lib/lagSwitches.ts 'gait') *//* CAM-P0k: A/B of the far budget */
  if(/[?&]camtrace=1(&|$)/.test(location.search))void import('./camTrace').then(m=>m.installCamTrace()).catch(()=>{});/* CAM-P0k: dev-only hide tracer (its own chunk) */
  const xs=xsClass(),lowFar=xs?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop,folkFar=phone?FOLK_FAR.phone:FOLK_FAR.desktop,eyeBall=!/[?&]eyeball=0(&|$)/.test(location.search);
- const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0,cand=-1;
+ const held=new Set<string>(),stick={x:0,y:0,id:-1};let cand=-1;
  /* FEEL-1: with a scheme other than today's, the axes are refreshed the moment the stick / keys change (Town moves BEFORE the frame hook
     reads the stick: a thumb sweep showed the old axes for one frame = the walker's heading off the view by the sweep's step) */
  const sxy=()=>[stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0)] as const;
@@ -314,7 +363,7 @@ function createRuntime(){
     (floatingStick.ts stickTravel), and never a view drag (adopt). The fixed stick (tablet / desktop) is read as before. */
  const joy=()=>document.querySelector<HTMLElement>('.touch-controls .joystick');
  const pad=(e:PointerEvent,j:Element|null|undefined)=>{if(!j)return false;const r=j.getBoundingClientRect(),v=stickVec(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,r.width);stick.x=v.x;stick.y=v.y;stick.id=e.pointerId;freshAx();return true;};
- const adopt=(e:PointerEvent)=>{if(e.pointerId!==cand||stick.id>=0)return;const j=joy();if(!j?.dataset.anchored)return;cand=-1;pad(e,j);if(down===e.pointerId){if(drag===down){drag=-1;d.orbitBy(0,false);}down=-1;}};
+ const adopt=(e:PointerEvent)=>{if(e.pointerId!==cand||stick.id>=0)return;const j=joy();if(!j?.dataset.anchored)return;cand=-1;pad(e,j);vg.cancel(e.pointerId);};
  addEventListener('pointerdown',e=>{if(pad(e,(e.target as Element|null)?.closest?.('.joystick')))return;const j=joy();cand=j&&!j.dataset.anchored&&(e.target as Element|null)?.tagName==='CANVAS'?e.pointerId:-1;},true);
  addEventListener('pointerdown',adopt);/* bubble: after Town's document handler anchored the ring */
  addEventListener('pointermove',e=>{adopt(e);if(e.pointerId===stick.id){const j=joy();if(j)pad(e,j);}},true);
@@ -323,11 +372,15 @@ function createRuntime(){
  // stick, a button or a prompt), mouse (any button) or one finger, after 8 px (shorter = a tap, which the game still gets: a townsperson,
  // a prompt); CAM-P0c: the same arc per share of the screen on a phone and a desktop (a full-width drag = 180 deg), no inertia (kids: no
  // spin); a drag's release never reaches the game as a tap. Double-click / double-tap on the view = back to the view's own angle.
- let down=-1,downX=0,downY=0,lastTap=0,dragged=0;
+ let lastTap=0,dragged=0,hud:ReturnType<typeof hudControls>|null=null;
  const onView=(e:Event)=>(e.target as Element|null)?.tagName==='CANVAS';
- addEventListener('pointerdown',e=>{if(!onView(e)||e.pointerId===stick.id||d.forced||down>=0&&down!==e.pointerId)return;/* CAM-FIX-6 (F; owner, phone: "a one-finger drag does not rotate the view during jetpack flight"): flying, the left thumb holds the stick, so the drag is the SECOND touch, which `!e.isPrimary` threw away (on foot he stood still and dragged with the first finger). Any one finger on the view that is not the stick is the drag; one drag at a time */down=e.pointerId;downX=dragX=e.clientX;downY=e.clientY;},true);
- addEventListener('pointermove',e=>{if(e.pointerId!==down)return;if(drag!==down&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){drag=down;dragX=e.clientX;}if(drag===down){d.orbitBy((e.clientX-dragX)*Math.PI/Math.max(320,innerWidth),true);dragX=e.clientX;}},true);
- addEventListener('pointerup',e=>{if(e.pointerId!==down)return;const was=drag===down;down=-1;if(was){drag=-1;d.orbitBy(0,false);dragged=performance.now();e.stopPropagation();return;}if(!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
+ /* BOOST-1: the drag itself is createViewGesture (pure); the HUD's rects are read on each press on the view (they move with rides / the HUD) */
+ const vg=createViewGesture({orbit:(dx,live)=>d.orbitBy(dx,live),W:()=>innerWidth,zone:(x,y)=>inZones(x,y,(hud=hudControls()).zones),near:(x,y)=>hud?nearMiss(x,y,hud.rs):-1,fire:i=>fireControl(hud?.els[i])});
+ const isTouch=(e:PointerEvent)=>e.pointerType!=='mouse';
+ addEventListener('pointerdown',e=>{if(!onView(e)){if((e.target as Element|null)?.closest?.(HUD_SEL))vg.press(e.pointerId,performance.now());return;}if(e.pointerId===stick.id||d.forced)return;/* CAM-FIX-6 (F; owner, phone: "a one-finger drag does not rotate the view during jetpack flight"): flying, the left thumb holds the stick, so the drag is the SECOND touch, which `!e.isPrimary` threw away (on foot he stood still and dragged with the first finger). Any one finger on the view that is not the stick is the drag; one drag at a time */vg.start(e.pointerId,e.clientX,e.clientY,performance.now(),isTouch(e));},true);
+ addEventListener('pointermove',e=>vg.move(e.pointerId,e.clientX,e.clientY,performance.now()),true);
+ addEventListener('pointerup',e=>{const r=vg.end(e.pointerId,e.clientX,e.clientY,performance.now());if(r==='none')return;if(r==='drag'||r==='near'){dragged=performance.now();e.stopPropagation();return;}if(r!=='tap'||!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
+ addEventListener('pointercancel',e=>vg.cancel(e.pointerId),true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
  let hatT=0;const hats:Obj3[]=[];let footRing:Obj3|null|undefined,fxOf:unknown=null;const fxList:Obj3[]=[];let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;

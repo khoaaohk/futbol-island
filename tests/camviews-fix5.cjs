@@ -35,7 +35,7 @@ ok('1 floating stick: a canvas press Town anchors the ring for is read as the st
  const w=132,T0=FS.stickTravel(w);for(const [dx,dy] of [[0,T0],[0,T0*3],[-T0*.6,T0*.8],[T0*.1,0]]){const v=I.stickVec(dx,dy,w),t=FS.stickInput(dx,dy,T0);assert.ok(Math.abs(v.x-t.x)<1e-9&&Math.abs(v.y-t.y)<1e-9,'same vector as Town '+JSON.stringify([v,t]));}
  const s=src('lib/town/camViews/index.ts');
  assert.ok(/addEventListener\('pointerdown',adopt\);/.test(s),'bubble-phase adoption after Town\'s document handler');
- assert.ok(/if\(!j\?\.dataset\.anchored\)return;cand=-1;pad\(e,j\);if\(down===e\.pointerId\)\{if\(drag===down\)\{drag=-1;d\.orbitBy\(0,false\);\}down=-1;\}/.test(s),'the adopted pointer is never a view drag');
+ assert.ok(/if\(!j\?\.dataset\.anchored\)return;cand=-1;pad\(e,j\);vg\.cancel\(e\.pointerId\);\};/.test(s),'the adopted pointer is never a view drag');
  assert.ok(/pointermove',e=>\{adopt\(e\);/.test(s),'also adopted on its first move');
  assert.ok(/el\.dataset\.anchored='true'/.test(src('components/Town.tsx'))&&/t instanceof HTMLCanvasElement&&t\.closest\('\.town-scene'\)/.test(src('components/Town.tsx')),'Town anchors the floating ring on a canvas press (the contract this reads)');});
 
