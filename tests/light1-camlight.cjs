@@ -26,7 +26,7 @@ ok('2 the camera views drive it: in the end-of-frame phase, from the views\' own
  const s=src('lib/town/camViews/index.ts');
  assert.match(s,/if\(p===3\)\{d\.end\(cam\);tagState\.on=d\.writing&&d\.target!=='classic';tagState\.cam=cam;if\(camLightOn&&LS\)LS\(tagState\.on\);return;\}/);
  assert.equal((s.match(/LS\(/g)||[]).length,1,'one call site');assert.match(s,/LS=cx\.l\?\?null;/);assert.doesNotMatch(s,/from '[^']*beanLow'/,'not imported by the lazy chunk (CAM-P0b): Town hands it over');
- assert.match(src('components/Town.tsx'),/f:\(\)=>\{\},l:beanLowSet\}/,'Town passes beanLowSet in CX (only used by the lazy chunk)');
+ assert.match(src('components/Town.tsx'),/f:\(\)=>\{\},l:beanLowSet[,}]/,/* RING-2: + m after it */'Town passes beanLowSet in CX (only used by the lazy chunk)');
  const I=load('lib/town/camViews/index.ts');assert.equal(I.camLightFlag('?lag_camviews=1&camlight=0'),false);assert.equal(I.camLightFlag('?lag_camviews=1'),true);assert.equal(I.camLightFlag(''),true);});
 
 ok('3 feature off = no writes: only the lazy camera views call beanLowSet (Town never does); beanLow has no imports (no three, nothing pulled into first load)',()=>{
