@@ -487,6 +487,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
  const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
  const cwS=newCw(),cwU=newPose();/* CAM-WALLS */
+ /** CAM-WALLS (5): an arrival (map travel / teleport) whose view heading has no room behind (a shelter wall: Kick-about Sands, the phone
+  *  lens 1 m behind the head for 6 s+) takes the heading round the walker with the most room, from the first frame */
+ const cwArr=(hd:number)=>{const c=CB&&chosen==='behind'&&!flyOn&&!fRide?ctxOf():undefined;return c?cwArriveHeading(c,F0.px,F0.py,F0.pz,hd):hd;},F0={px:0,py:0,pz:0};
  const LK=newLook(),S6=newPose();let lkRide=false,lkFly=false,lkE=0,pendV:ViewId|null=null;/* LOOK-UP; LOOK-2: lkE = the tilt's extra pitch drawn (rate-capped), pendV = a view switch waiting for the tilt to ease off */
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
@@ -672,11 +675,12 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
    if(!lens.mine&&!detected&&!claimed()){unstale(cam);lens.fov0=cam.fov;lens.far0=cam.far;lens.near0=cam.near;}env.fov0=lens.fov0;env.far0=lens.far0;
    {const a=classicAim(cam.aspect,!!f.phone,!!(f.bits&1),!!f.ride);aimE=!inited||f.reduced?a:aimE+(a-aimE)*(1-Math.exp(-AIM_RATE*Math.min(f.dt,.25)));if(Math.abs(aimE)<1e-4)aimE=0;env.aim=aimE;}/* CAM-FIX-6: eased like Town's own follow (rate 4): no step on take-off / landing */
+   F0.px=f.px;F0.py=f.py;F0.pz=f.pz;/* CAM-WALLS (5) */
    lastFace=f.face;if(!inited){inited=true;headingInit(arrivalHeading(f.face));}
    /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
       view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
-   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;LK.t=LK.v=LK.w=0;LK.ret=-1;lkE=0;/* LOOK-UP */headingInit(arrivalHeading(f.face));}
-   pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(arrivalHeading(f.face));}}
+   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;LK.t=LK.v=LK.w=0;LK.ret=-1;lkE=0;/* LOOK-UP */headingInit(cwArr(arrivalHeading(f.face)));}
+   pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(cwArr(arrivalHeading(f.face)));}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    {const was=flyOn;flyOn=!!(f.bits&1);fvx=f.vx;fvz=f.vz;/* FLY-TURN: take-off / landing under today's scheme switches the steering path: no turn state carries across */
     if(was!==flyOn&&!CB){fbm=0;fw=fwv=0;bk.on=false;bk.w=0;lockAx=null;lockReq=false;sideW=0;}}
@@ -1130,7 +1134,7 @@ export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:n
  *  than CW.sideB m of room straight back (the lens straight over the head: it must look down to see the walker) at CW.craneUp m over
  *  the pivot (tried: no crane there = the lens in the head; the slide = the view stopped following the turn: ctl2 C4 25 %); any lens still steeper comes down its own column (legal, head-visible spots only) until the head is in frame
  *  at CW.pitch. (3) ON SCREEN: the head kept within CW.keep of the half-frame (the look point turns toward it). A drag's tilt is added after. */
-export const CW={pitch:40*Math.PI/180,over:1.2,top:5,thick:1.5,edge:.35,pad:.25,headUp:.4,minUnder:1,armMin:1.8,arm:6.5,step:.5,look:1.3,ahead:1.5,inRate:9,outRate:3,follow:10,head:1.7,keep:.8,lowMin:1.2,craneMin:1,sideB:1.2,craneUp:2.6,fade:.8,rise:1.1,riseFrom:1.1,riseFull:.4,keepFrom:1,keepFade:1.5} as const;
+export const CW={pitch:40*Math.PI/180,over:1.2,top:5,thick:1.5,edge:.35,pad:.25,headUp:.4,minUnder:1,armMin:1.8,arm:6.5,step:.5,look:1.3,ahead:1.5,inRate:9,outRate:3,follow:10,head:1.7,keep:.8,lowMin:1.2,craneMin:1,sideB:1.2,craneUp:2.6,fade:.8,rise:1.1,riseFrom:1.1,riseFull:.4,keepFrom:1,keepFade:1.5,arrOk:3,arrBetter:1.5,arrTurns:[Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI]} as const;
 export type CwState={k:number;on:boolean;x:number;y:number;z:number;lx:number;ly:number;lz:number};
 export const newCw=():CwState=>({k:0,on:false,x:NaN,y:0,z:0,lx:0,ly:0,lz:0});
 const cwSlab=(o:Box)=>o.floor!==undefined&&o.top!==undefined&&o.top-o.floor<=CW.thick&&!pole(o);
@@ -1184,3 +1188,9 @@ export function cwStep(D:Pose,s:CwState,ctx:ArmCtx,px:number,py:number,pz:number
   if(s.x!==s.x||snap||s.k<.01){s.x=nx;s.y=ny;s.z=nz;s.lx=lx;s.ly=ly;s.lz=lz;}else{const r=1-Math.exp(-CW.follow*dt);s.x+=(nx-s.x)*r;s.y+=(ny-s.y)*r;s.z+=(nz-s.z)*r;s.lx+=(lx-s.lx)*r;s.ly+=(ly-s.ly)*r;s.lz+=(lz-s.lz)*r;}}
  s.on=want;const t=want?1:0;s.k=snap?t:s.k+(t-s.k)*(1-Math.exp(-(t>s.k?CW.inRate:CW.outRate)*dt));if(!want&&s.k<.01){s.k=0;s.x=NaN;}
  if(s.k>0&&s.x===s.x){const k=smoother(s.k);D.x+=(px+s.x-D.x)*k;D.y+=(py+s.y-D.y)*k;D.z+=(pz+s.z-D.z)*k;D.lx+=(px+s.lx-D.lx)*k;D.ly+=(py+s.ly-D.ly)*k;D.lz+=(pz+s.lz-D.lz)*k;}}
+/** (5) the arrival heading: h while its arm behind (at the lens height used there: under a roof or Behind's) is CW.arrOk m; else the one of
+ *  CW.arrTurns round the walker with the longest clear arm, if it is CW.arrBetter m longer */
+export function cwArmAt(ctx:ArmCtx,px:number,py:number,pz:number,h:number){const fl=cwRoofAt(ctx,px,py,pz),y=fl===fl?Math.min(fl-CW.pad,py+ARM.pivot+CW.headUp):py+ARM.pivot+1,sx=-Math.sin(h),sz=-Math.cos(h),q={x:0,y,z:0},fy=ctx.floor?Math.min(py,ctx.floor()):py;
+ for(let r=CW.arm;r>=.5;r-=CW.step){q.x=px+sx*r;q.z=pz+sz*r;if(legalAt(q.x,y,q.z,ctx,.2,fy,true)&&armFree(px,py,pz,q,ctx)>=.98&&cwCanopyFree(ctx,px,py+ARM.pivot,pz,q)>=.98)return r;}return 0;}
+export function cwArriveHeading(ctx:ArmCtx,px:number,py:number,pz:number,h:number){const a0=cwArmAt(ctx,px,py,pz,h);if(a0>=CW.arrOk)return h;let best=h,ba=a0;
+ for(const t of CW.arrTurns){const a=cwArmAt(ctx,px,py,pz,h+t);if(a>ba+1e-6){ba=a;best=angWrap(h+t);}}return ba>=a0+CW.arrBetter?best:h;}

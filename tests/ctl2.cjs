@@ -16,7 +16,7 @@
 //  C7 ?ctl=a bit for bit against the live director (ddd872f66)
 //  C8 (REL-9) rides past trees / props: no crane, no lift, no rise-and-return (only architecture moves the camera)
 //  C9 (CAM-WALLS) under roofs: at the stations / halt / Nursery the lens is UNDER the canopy over the walker (never in / over it), the arm
-//     >= 1.8 m, the head in frame; arrival by a jump: the first frame is the settled spot (no 6 s settle)
+//     >= 1.4 m, the head in frame; arrival by a jump: the first frame is the settled spot with an arm >= 3 m (no 6 s settle)
 //  CA (CAM-WALLS) back to a wall, turning: pitch never steeper than -40 deg with the lens >= 1.2 m off the walker (the crane over the
 //     head: <= 4.3 m up, live 7.6), the head in frame, no pitch step > 8 deg
 // Run: node tests/ctl2.cjs  (CTL2_ONLY=1256 picks checks; CTL2_REF=<sha> runs another core.ts / awnings for the before numbers, report only)
@@ -169,7 +169,7 @@ ok('C8 rides past trees / props (8 lined routes x bike / scooter / moped): no cr
 /* ---- CAM-WALLS (Dec 19): roofs over the walker, arrivals, the pitch at walls ---- */
 const headNdc=st=>{st.cam.updateMatrixWorld();const v=new T.Vector3(st.p.x,st.p.y+1.7,st.p.z).project(st.cam);return v;};
 const CWP=[['kickabout',-97.5,-201.7],['north',168,-203],['halt-west',-400.6,-52.8],['nursery',116,-105]];
-ok('C9 under roofs: the lens under the canopy over the walker (8 headings, desk + phone), arm >= 1.4 m (a shelter wall behind: Kick-about Sands 1.42), head in frame; a jump arrival is settled in its first frame',()=>{const rows=[],bad=[];
+ok('C9 under roofs: the lens under the canopy over the walker (8 headings, desk + phone), arm >= 1.4 m (a shelter wall behind: Kick-about Sands 1.42), head in frame; a jump arrival is settled in its first frame with an arm >= 3 m (CAM-WALLS (5): the heading with room)',()=>{const rows=[],bad=[];
  for(const [n,x,z] of CWP)for(const phone of [false,true]){let under=0,roofs=0,minArm=99,off=0,over=0;for(let k=0;k<8;k++){const st=rig({x,z,face:k*Math.PI/4,phone}).settle(90),c=st.cam.position,fl=C.cwRoofAt(st.ctx,st.p.x,st.p.y,st.p.z);
    const arm=Math.hypot(c.x-st.p.x,c.y-st.p.y-1.6,c.z-st.p.z);minArm=Math.min(minArm,arm);const v=headNdc(st);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05||v.z>1)off++;
    if(fl===fl){roofs++;if(c.y<fl)under++;else over++;}if(V==='cw'){const U=C.newPose(),ok2=C.cwUnder(st.ctx,st.p.x,st.p.y,st.p.z,k*Math.PI/4,6.5,0,U);console.log(n,phone,k*45,'p',st.p.x.toFixed(2),st.p.z.toFixed(2),'lens',c.x.toFixed(2),c.y.toFixed(2),c.z.toFixed(2),'fl',fl,'under?',ok2,U.x.toFixed(2),U.y.toFixed(2),U.z.toFixed(2),JSON.stringify(st.d.debug()).slice(0,160));}}
@@ -177,7 +177,7 @@ ok('C9 under roofs: the lens under the canopy over the walker (8 headings, desk 
  /* arrival: settled in the open, then the walker jumps to the station (a map trip): the arm of frame 1 vs frame 60 */
  for(const [n,x,z] of CWP.slice(0,3))for(const phone of [false,true]){const st=rig({x:11,z:-30,face:0,phone}).settle(60),s1=standAt(x,z,0);st.p.x=s1.x;st.p.z=s1.z;st.p.vx=st.p.vz=0;st.p.face=Math.PI;
   const arm=()=>{const c=st.cam.position;return Math.hypot(c.x-st.p.x,c.y-st.p.y-1.6,c.z-st.p.z);};st.step(0,0);const a1=arm(),y1=st.cam.position.y;for(let i=0;i<60;i++)st.step(0,0);const a60=arm(),v=headNdc(st);
-  rows.push('arrive '+n+(phone?'/p':'/d')+' arm '+a1.toFixed(2)+' -> '+a60.toFixed(2)+' camH '+y1.toFixed(2)+' -> '+st.cam.position.y.toFixed(2));if(a1<1.4||Math.abs(a60-a1)>.6||Math.abs(v.y)>1.05)bad.push(rows[rows.length-1]);}
+  rows.push('arrive '+n+(phone?'/p':'/d')+' arm '+a1.toFixed(2)+' -> '+a60.toFixed(2)+' camH '+y1.toFixed(2)+' -> '+st.cam.position.y.toFixed(2));if(a1<3||Math.abs(a60-a1)>.6||Math.abs(v.y)>1.05)bad.push(rows[rows.length-1]);}
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 ok('CA back to a wall, turning: pitch >= -40 deg with the lens >= 1.2 m off the walker, the head in frame (<= 6 frames off; live: museum 31), desk + phone (pitch steps: reported, the ladder own: live 10-49)',()=>{const rows=[],bad=[];
  for(const core of REF?[CR,C]:[C])for(const pl of SPIN)for(const phone of [false,true]){const [n,x,z,f,co]=pl,st=rig({x,z,face:f,phone,co:co||{},core}).settle(120);let minP=0,minPall=0,maxUp=0,off=0,ps=0,pp=null;
