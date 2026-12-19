@@ -107,6 +107,8 @@ export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content *
  *    nothing between 300 and 420 m (trainWorld.ts buildCatenary: smoothstep(420, 300, distance)): drawn to WIRE_OUT m, where they are
  *    already gone (no pop at the content distance: the most visible pop in the audit). */
 export const SIZE={k:38,hyst:1.25,fade:.4} as const,WIRE_OUT=430;
+/** HOT-3: a camera move over `dist` m in one frame is a jump: no fades for `snap` s after it */
+export const JUMP={dist:30,snap:1.5} as const;
 /** Pure (tests/camviews-core.cjs 25a): is a scene group / moving unit of bounding radius `r` drawn at `edge` m? `was` = drawn last rebuild. */
 export function sizeShow(was:boolean,edge:number,D:number,r:number,cap=Infinity){const d=Math.max(D,Math.min(cap,SIZE.k*r));return was?edge<=d*SIZE.hyst:edge<=d;}
 /** Pure (25b): one fade step: alpha toward `on` over SIZE.fade s; the scale factor drawn (smoothstep). */
@@ -182,9 +184,17 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
    if(s.r<=CONTENT.big){if(!dyn(c))put(c,1,false);continue;}
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
    for(const u of c.children){if(u.isLight||KEEP.test(u.name)||isLandmark(u))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}if(dyn(u))continue;const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
+  /* HOT-3 (live Dec 18: the rooftop ramp's scale 3.1e-10, umbrella canopies gone after a jump): `fading` held the PREVIOUS walk's
+     Item objects; the new walk's Item for the same node was added too, so one node was scaled twice in a render and the second
+     restore put back the first's faded scale: it compounded every frame and stuck. A walk now carries each fade over to the new
+     Item of its node (one Item per node) and drops the fades of nodes that left the tracked set. */
+  {const by=new Map<Node,Item>();for(const it of items)if(!by.has(it.o))by.set(it.o,it);const was=[...fading];fading.clear();for(const it of was){const n=by.get(it.o);if(n)fading.add(n);}}
   S.stats.items=items.length;}
  const seen=new Set<Node>();
- const extra=new Set<Item>(),cands:Cand<Item>[]=[],fading=new Set<Item>(),scaled:{o:Node;x:number;y:number;z:number}[]=[];let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
+ const extra=new Set<Item>(),cands:Cand<Item>[]=[],fading=new Set<Item>(),scaled:{o:Node;x:number;y:number;z:number}[]=[],scaledSet=new Set<Node>();let shown=new Set<Node>(),primed=false,lx=NaN,ly=0,lz=0;
+ /* HOT-3: a camera jump (teleport, map travel, room exit, resume): fades snap to their end state, and for JUMP.snap s every unit is
+    simply there / gone (no fade) on arrival */
+ let px=NaN,py=0,pz=0,snapT=0;
  /* CAM-P0l: the pop count (&camtrace / tests): batches whose drawn state changed ON screen within 400 m between two rebuilds */
  const onScreen=(x:number,y:number,z:number,r:number,cx:number,cy:number,cz:number)=>{const dd=Math.hypot(x-cx,y-cy,z-cz);if(dd-r>400)return false;
   return Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,r/Math.max(dd,r)))<S.half;};
@@ -198,7 +208,7 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
     if(!keep&&ed<=BUDGET.seenOut*S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;}
     if(keep&&ed>S.D)continue;if(!keep){seen.delete(it.o);}}
    /* POP-1: a scene group / moving unit: the size rule with hysteresis, then its fade (a unit fading out stays drawn until its alpha is 0) */
-   if(it.kind===1&&!it.fixed&&!st){if(it.a<0){/* new: as it stands (the first rebuild of a view), else fading in */it.on=sizeShow(false,dd-it.r,S.D,it.r,S.fogFar);it.a=it.on&&!(primed&&it.fades)?1:0;}else it.on=sizeShow(it.on,dd-it.r,S.D,it.r,S.fogFar);if(!it.fades)it.a=it.on?1:0;if(it.on||it.a>0){if(it.a<1||!it.on)fading.add(it);continue;}far.push(it.o);continue;}
+   if(it.kind===1&&!it.fixed&&!st){if(snapT>0){it.on=sizeShow(it.a<0?false:it.on,dd-it.r,S.D,it.r,S.fogFar);it.a=it.on?1:0;fading.delete(it);if(it.on)continue;far.push(it.o);continue;}if(it.a<0){/* new: as it stands (the first rebuild of a view), else fading in */it.on=sizeShow(false,dd-it.r,S.D,it.r,S.fogFar);it.a=it.on&&!(primed&&it.fades)?1:0;}else it.on=sizeShow(it.on,dd-it.r,S.D,it.r,S.fogFar);if(!it.fades)it.a=it.on?1:0;if(it.on||it.a>0){if(it.a<1||!it.on)fading.add(it);continue;}far.push(it.o);continue;}
    if(hides(it.kind,dd-it.r,S.D,S.ground,st,bw,S.land)){far.push(it.o);
     if(bud&&it.kind===1&&it.fixed&&!st&&dd-it.r<S.fogFar){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));
      const soon=mv&&Math.hypot(x-ax,y-ay,z-az)-it.r<=S.D;
@@ -211,9 +221,10 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
   shown=now;primed=true;}
  return {S,
   /** Per frame (camViews post): `on` = a low view is drawn; `D` its content distance; `far0` the camera's far plane. */
-  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){primed=false;lx=NaN;seen.clear();farL?.off();for(const it of fading)it.a=it.on?1:0;fading.clear();}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
+  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){primed=false;lx=NaN;px=NaN;snapT=0;seen.clear();farL?.off();/* HOT-3: a view that starts again takes every unit as it stands (no fades) */for(const it of items)it.a=-1;fading.clear();}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
    walkT-=dt;/* CAM-P0h: new top-level objects (a streamed area's chunks after a take-off / a teleport: 70+ batches drawn to the horizon until the next walk) start a walk at once (at most one each 0.5 s) */
    if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;lx=NaN;{const live=new Set(items.map(i=>i.o));for(const n of [...seen])if(!live.has(n))seen.delete(n);}}
+   {const c=cam.position,j=!Number.isNaN(px)&&Math.hypot(c.x-px,c.y-py,c.z-pz)>JUMP.dist;px=c.x;py=c.y;pz=c.z;if(j){snapT=JUMP.snap;for(const it of fading)it.a=it.on?1:0;fading.clear();scanT=0;}else if(snapT>0)snapT-=dt;}
    scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}
    /* POP-1: the fading units' alphas (only those: a handful at a time) */for(const it of fading){it.a=fadeStep(it.a,it.on,dt);if(it.a>=1&&it.on||it.a<=0&&!it.on)fading.delete(it);}S.stats.fading=fading.size;},
   /** Around one render of `target` with `camera`: hide the far list + set the haze; `after` restores both. */
@@ -222,10 +233,10 @@ export function createContentGate(o:{inStadium:(x:number,z:number)=>boolean;bowl
    for(const n of far)if(n.visible){n.visible=false;if(n.userData)n.userData.viewGated=true;hidden.push(n);}
    /* POP-1: a fading unit: hidden at alpha ~0, else drawn at its smoothstep scale (restored after the render) */
    for(const it of fading){const n=it.o;if(!n.visible)continue;if(it.a<=.02){n.visible=false;if(n.userData)n.userData.viewGated=true;hidden.push(n);continue;}
-    if(it.a<1&&n.scale){const k=fadeScale(it.a);scaled.push({o:n,x:n.scale.x,y:n.scale.y,z:n.scale.z});n.scale.x*=k;n.scale.y*=k;n.scale.z*=k;}}
+    if(it.a<1&&n.scale&&!scaledSet.has(n)){scaledSet.add(n);const k=fadeScale(it.a);scaled.push({o:n,x:n.scale.x,y:n.scale.y,z:n.scale.z});n.scale.x*=k;n.scale.y*=k;n.scale.z*=k;}}
    S.stats.hid=hidden.length;
    const sea=!!ring&&!!ocean&&ocean.visible&&!!ocean.parent;if(sea)ring!.visible=true;if(sky)sky.value=1;farL?.before();/* CAM-P0h: the sky's soft horizon (comicSky.ts uSoft) */
-   return ()=>{S.depth=0;for(const q of scaled){q.o.scale!.x=q.x;q.o.scale!.y=q.y;q.o.scale!.z=q.z;}scaled.length=0;farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
+   return ()=>{S.depth=0;for(let i=scaled.length-1;i>=0;i--){const q=scaled[i];q.o.scale!.x=q.x;q.o.scale!.y=q.y;q.o.scale!.z=q.z;}scaled.length=0;scaledSet.clear();farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
   /** FAR-1: plug the far layer in (null = out) */setFar(f:FarHook|null){farL=f;},
   /** test seam */_items:()=>items,_far:()=>far};
 }
