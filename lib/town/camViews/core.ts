@@ -661,7 +661,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          if(Ld.ok&&!jumped&&Math.hypot(Ld.dx,Ld.dz)>Math.hypot(D.x-ax,D.z-az))polar(Ld.dx,Ld.dy-ARM.pivot,Ld.dz);else polar(D.x-ax,D.y-ay,D.z-az);
          S5.x=ax+Math.sin(dlB)*dlR;S5.y=ay+dlY;S5.z=az+Math.cos(dlB)*dlR;if(jumped||armFree(env.px,env.py,env.pz,S5,sctx)*Math.hypot(dlR,dlY)<LEGAL.minFoot)polar(r.x,r.y,r.z);/* a start the head cannot see (inside a block now): the spot at once */
          {dlTk=1;take(r);}if(inOn&&!lockAx)lockAx={c:desired.c,s:desired.s};/* the walker keeps going straight while the lens moves */}}
-       else if(jumped){const r=search(dh0);if(r){polar(r.x,r.y,r.z);{dlTk=2;take(r);}dlSwing=false;dlLook=0;}else{dlOn=false;dlSwing=false;}}
+       else if(jumped){/* REL-4B (jump scan: after a teleport / map travel from a dolly spot the view kept that bearing at the open plaza, standing, whatever the arrival heading): a jump to a spot where the plain arm is fine lets the dolly go (the view takes the arrival heading); only a bad arrival re-searches */const r=plainBad?search(dh0):null;if(r){polar(r.x,r.y,r.z);{dlTk=2;take(r);}dlSwing=false;dlLook=0;}else{dlOn=false;dlSwing=false;}}
        else if(!dlSwing){
         /* the hand-over: the plain arm behind the travel (walking) / behind the view (standing, not steering in place) + a clear way round to it, for DOLLY9.clear s */
         const hoH=walking?ht:NaN;/* standing (steering in place or not): the valid spot stays */let armOk=false,ad=0;
