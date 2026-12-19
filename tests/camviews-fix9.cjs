@@ -98,8 +98,8 @@ function sample(cam,p){const dx=cam.position.x-p.x,dz=cam.position.z-p.z,bx=-Mat
  const f=new T.Vector3();cam.getWorldDirection(f);return {camd:Math.hypot(dx,cam.position.y-p.y,dz),ang:Math.atan2(bx*dz-bz*dx,bx*dx+bz*dz)*DEG,brg:Math.atan2(dx,dz),share:share(cam,p),yaw:Math.atan2(f.x,f.z),x:cam.position.x,y:cam.position.y,z:cam.position.z,px:p.x,pz:p.z};}
 /* re-framings: camd jumps > 1.5 m between samples 0.2 s apart (the audit's "j"); side flips: the camera's bearing round the walker relative
    to the view's travel (the walker's back) crossing from > +25 deg to < -25 deg or back (each a re-frame to the other side) */
-function reframes(q){let j=0,fl=0,sd=0,mxd=0;for(let i=1;i<q.length;i++){if(Math.abs(q[i].camd-q[i-1].camd)>1.5)j++;mxd=Math.max(mxd,Math.abs(angW(q[i].brg-q[i-1].brg))*DEG);}
- for(const s of q){const a=s.rel;if(a>25){if(sd<0)fl++;sd=1;}else if(a< -25){if(sd>0)fl++;sd=-1;}}return {j,fl,mxd};}
+function reframes(q){let j=0,fl=0,sd=0,mxd=0,cuts=0;for(let i=1;i<q.length;i++){if(Math.abs(q[i].camd-q[i-1].camd)>1.5)j++;const st=Math.abs(angW(q[i].brg-q[i-1].brg))*DEG;if(st>90)cuts++;mxd=Math.max(mxd,st);}
+ for(const s of q){const a=s.rel;if(a>25){if(sd<0)fl++;sd=1;}else if(a< -25){if(sd>0)fl++;sd=-1;}}return {j,fl,mxd,cuts};}
 /* 1 RUA: teleport (26, -129) facing 4.320 rad (the audit film's start), settle 1.8 s, hold A (left) 8 s; 5 fps samples */
 function ruaSide(asp=1440/900){const pl=PLACES.find(p=>p[0]==='alley-rua'),{ctx,y,o}=placeCtx(pl),q0=standAt(26,-129,y),g=play(ctx,{x:q0.x,y,z:q0.z,face:4.320},asp,o);
  for(let i=0;i<54;i++)g.step();const q=[];for(let i=0;i<240;i++){const cam=g.step(-1,0);if(process.env.FIX9_V&&i%3===0){const d=g.a.d.debug(),c=cam.position;console.log(i,"p",g.p.x.toFixed(2),g.p.z.toFixed(2),"f",g.p.face.toFixed(2),"h",d.h.toFixed(2),"rel",(c.x-g.p.x).toFixed(1),(c.y-g.p.y).toFixed(1),(c.z-g.p.z).toFixed(1),"d",d.dolly,d.swing,d.dside,"c",d.crane,"s",d.slide,"fov",cam.fov.toFixed(0),d.hit);}if(i%6===5){const s=sample(cam,g.p),wb=Math.atan2(-Math.sin(g.a.d.debug().h),-Math.cos(g.a.d.debug().h));s.rel=angW(s.brg-wb)*DEG;q.push(s);}}
@@ -121,7 +121,7 @@ if(process.env.FIX9_TRACE){const m=process.env.FIX9_TRACE;
 const B=!!BEFORE,tag=B?'release-3':'cam-fix-9';
 ok('H1 RUA ALLEY, walking sideways (A held 8 s from the audit film\'s start, 26,-129 facing 4.32), desktop + phone: <= 1 re-framing (camera distance jump > 1.5 m between 0.2 s samples), 0 side flips, the walker on screen',()=>{
  for(const [sz,asp] of SIZES){const r=ruaSide(asp),off=r.q.filter(s=>s.share>=1).length;console.log(`     ${tag} ${sz}: re-framings ${r.j}, side flips ${r.fl}, biggest bearing step / 0.2 s ${r.mxd.toFixed(0)} deg, share ${Math.min(...r.q.map(s=>s.share)).toFixed(2)}..${Math.max(...r.q.map(s=>s.share)).toFixed(2)}, cut / off ${off}/40 | camd ${r.q.map(s=>s.camd.toFixed(1)).join(',')}`);
-  if(!B){assert.ok(r.j<=1,'re-framings '+r.j);assert.equal(r.fl,0);assert.equal(off,0);}}});
+  if(!B){assert.ok(r.j<=1,'re-framings '+r.j);/* CAM-FIX-10 (owner Dec 16: turning turns the view): A is a steer again, the walker turns round in the alley and the view follows (side flips are the turn itself, as live): <= 1 cut */assert.ok(r.cuts<=1,'cuts '+r.cuts);assert.equal(off,0);}}});
 /* the hand-over swing: frames with debug().swing; its starts, the spot changes during it, its peak bearing rate, its overshoot */
 function awayDbg(x,z,f,ctx,y,asp){const q0=standAt(x,z,y),g=play(ctx,{x:q0.x,y,z:q0.z,face:f},asp);for(let i=0;i<60;i++)g.step();let starts=0,was=false,peak=0,prev=null,re=0,dw=null;const sw=[];
  for(let i=0;i<120;i++){const cam=g.step(0,-1),d=g.a.d.debug?.()||{},s=sample(cam,g.p),on=!!d.swing;if(on&&!was)starts++;if(on&&was&&dw&&String(d.dw)!==dw)re++;
@@ -134,9 +134,9 @@ ok('H2 + H3 WALK AWAY from the wall (the audit\'s away films: school front, awni
   if(!B&&!(s.starts<=1&&s.re===0&&s.peak<=181&&(n!=='museum-wing'||s.over<=5)))bad.push(sz+' '+n);}
  if(!B)assert.deepEqual(bad,[]);});
 const TURN6=[['museum-wing',153.6,180,0,'roof'],['alley-school',98,12,0],['alley-cay-hostel',566,-117,0],['alley-rua',26,-129,0],['halt-lily',-121,117.7,0,'st'],['halt-stn4',160.5,220.6,0,'st']];
-ok('H4 STEERING AT A WALL (the audit\'s 6 places where the view held through a 1 s right turn): D held 3 s; once walking in the new direction > 0.5 s the view comes round behind the travel when a spot there is valid (camera within 60 deg of the walker\'s back at the end), else stays a valid view',()=>{
+ok('H4 STEERING AT A WALL (the audit\'s 6 places where the view held through a 1 s right turn): D held 3 s; CAM-FIX-10: D turns the player AND the view (as live): over the 3 s the view turns at least half as far as the player at >= 5 of 6, the share in bounds',()=>{
  let came=0,n=0;const rows=[];for(const [nm,x,z,f,kind] of TURN6){const pl=PLACES.find(p=>p[0]===nm)||[nm,x,z,kind];const {ctx,y,o}=kind==='roof'?{ctx:museumRoof(),y:5.23,o:{}}:placeCtx(pl);const q0=standAt(x,z,y),g=play(ctx,{x:q0.x,y,z:q0.z,face:f},1440/900,o);
-  for(let i=0;i<45;i++)g.step();const s0=sample(g.cam,g.p);for(let i=0;i<90;i++)g.step(1,0);const s=sample(g.cam,g.p);n++;if(Math.abs(s.ang)<=60)came++;rows.push(`${nm} ${s0.ang.toFixed(0)}->${s.ang.toFixed(0)} (share ${s.share.toFixed(2)})`);
+  for(let i=0;i<45;i++)g.step();const s0=sample(g.cam,g.p);const yw=c=>{const f=new T.Vector3();c.getWorldDirection(f);return Math.atan2(f.x,f.z);};let vy=yw(g.cam),pf=g.p.face,vt=0,pt=0;for(let i=0;i<90;i++){g.step(1,0);vt+=Math.abs(angW(yw(g.cam)-vy));pt+=Math.abs(angW(g.p.face-pf));vy=yw(g.cam);pf=g.p.face;}const s=sample(g.cam,g.p);n++;if(B?Math.abs(s.ang)<=60:vt>=.5*pt)came++;rows.push(`${nm} ${s0.ang.toFixed(0)}->${s.ang.toFixed(0)}, player / view turned ${(pt*DEG).toFixed(0)} / ${(vt*DEG).toFixed(0)} deg (share ${s.share.toFixed(2)})`);
   if(!B)assert.ok(s.share<.45&&s.share>.1,nm+' share '+s.share);}
  console.log(`     ${tag}: camera behind the travel (<= 60 deg) after 3 s of D at ${came}/${n}: ${rows.join(', ')}`);if(!B)assert.ok(came>=5,'came round '+came);});
 ok('H5 GET OFF (West Beach, the train standing; the ride camera beside / in the car until the claim drops): the FIRST frame after the release already looks along the platform, the lens never in a car, the walker in view (frames 0-5)',()=>{
