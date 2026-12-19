@@ -464,7 +464,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
  const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
- const LK=newLook();/* LOOK-UP */
+ const LK=newLook();let lkRide=false;/* LOOK-UP */
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
  const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
@@ -612,7 +612,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;/* CAM-FIX-6 (F): flying, a drag turns the view and it STAYS turned, as on foot (was a look-around that eased back on release: "it does not rotate") */if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;if(CB&&!flyOn&&!fRide)dragFace=true;/* REL-7 (h) */return;}
    if(target==='side'){sideH=angWrap(sideH-rad);sideHPrev=angWrap(sideHPrev-rad);return;}orbitReset=false;orbit=angWrap(orbit-rad);},
   /** LOOK-UP: a drag's vertical part (rad this move, + = up; index.ts has already taken the dead cone off). Not in flight, a claim, Side. */
-  pitchBy(rad:number){if(!rad||flyOn||held||claimed()||target==='side'||u<1)return;LK.t=Math.max(LK.lo,Math.min(LK.hi,LK.t+rad));LK.ret=-1;LK.mv=0;},
+  pitchBy(rad:number){if(!rad||flyOn||held||claimed()||target==='side'||u<1)return;if(LK.hi===0&&LK.lo===0&&lastCam){/* settled Original (Town's own camera: no frame of ours yet): its limits from that camera */const q=lastCam.quaternion,fy=-2*(q.y*q.z-q.w*q.x);[LK.lo,LK.hi]=lookLimits(target,Math.asin(Math.max(-1,Math.min(1,fy))),lastCam.fov,lkRide);}LK.t=Math.max(LK.lo,Math.min(LK.hi,LK.t+rad));LK.ret=-1;LK.mv=0;},
   /** LOOK-UP: the tilt drawn / wanted (rad over the view's own pitch) */
   get look(){return {v:LK.v,t:LK.t,lo:LK.lo,hi:LK.hi,arm:LK.arm};},
   /** Back to the view's own angle (double-click / double-tap, or 'Reset angle' in the list): eased. */
@@ -660,7 +660,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    const al=acc/STEP;
    /* LOOK-UP: the tilt's frame (limits from the last drawn frame's own pitch; a claim snaps it off, flying eases it off) */
    if(held||c||target==='side'){LK.t=LK.v=LK.w=0;LK.ret=-1;LK.mv=0;}
-   else{if(flyOn){LK.t=0;LK.ret=-1;}const eyeFoot=target==='eye'&&!f.ride;lookTick(LK,f.dt,{drag:orbitHeld,moving:Math.hypot(f.vx,f.vz)>TURN.min,hold:eyeFoot?LOOK.eyeHold:LOOK.hold,back:eyeFoot?LOOK.eyeBack:LOOK.back});
+   else{if(flyOn){LK.t=0;LK.ret=-1;}const eyeFoot=target==='eye'&&!f.ride;lkRide=!!f.ride;lookTick(LK,f.dt,{drag:orbitHeld,moving:Math.hypot(f.vx,f.vz)>TURN.min,hold:eyeFoot?LOOK.eyeHold:LOOK.hold,back:eyeFoot?LOOK.eyeBack:LOOK.back});
     LK.arm+=((dollyK>0||craneK>0||slideK>0?0:1)-LK.arm)*(1-Math.exp(-LOOK.armRate*Math.min(f.dt,.25)));if(LK.arm>.999)LK.arm=1;else if(LK.arm<.001)LK.arm=0;}
    const settledClassic=target==='classic'&&u>=1&&orbit===0&&LK.v===0&&LK.t===0;
    if(heldHard&&held&&!c&&Ld.ok&&chosen!=='classic'){/* CAM-P0j: the release hold redraws the last drawn pose (the lens stays the last owner's) */
@@ -953,7 +953,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(ctx&&high&&ctx.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
    if(LK.v!==0){/* LOOK-UP stage B: the view's tilt on the lens the ladder left (up: never past the pitch that keeps the player low in frame; Eye level: the head) */const pc=pitchOf(D);
     if(target==='eye')lookAim(D,Math.max(LOOK.range.eye[0]*LK_D,Math.min(LOOK.range.eye[1]*LK_D,pc+LK.v)));
-    else if(LK.v>0)lookAim(D,Math.max(pc,Math.min(pc+LK.v,lkP0+LK.v,framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov))));}
+    else lookAim(D,Math.max(pc,Math.min(lkP0+LK.v,framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov))));/* never steeper down than the ladder left it (a short / steep arm looks at the player: LEGAL.shortLook) */}
    if(target==='behind'&&flyK>0)flyHorizon(D,env.px,env.py+FLY_HOR.chest,env.pz,smoother(flyK)*(1-(env.chute||0)));/* CAM-FIX-9 (5): not under the canopy (it lifted the look: the canopy behind the HUD) *//* CAM-FIX-6 (E) */
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
@@ -1035,7 +1035,7 @@ export const lookArmOf=(id:ViewId,ride:boolean)=>id==='behind'?(ride?LOOK.arm.ri
  *  frame limit at the full arm (orbit views) */
 export function lookLimits(id:ViewId,p0:number,fov:number,ride:boolean){const r=LOOK.range[id]??[0,0];let hi=r[1]*LK_D;
  if(id!=='eye'&&id!=='side'){const c=lookArmOf(id,ride);hi=Math.min(hi,Math.atan2(LOOK.q-c.y,c.dh)+Math.atan(LOOK.k*Math.tan(fov*Math.PI/360)));}
- return [Math.min(0,r[0]*LK_D-p0),Math.max(0,hi-p0)] as const;}
+ return [id==='classic'?0:Math.min(0,r[0]*LK_D-p0),Math.max(0,hi-p0)] as const;}
 /** one frame of the tilt: the return rule, then the critically damped follow (rate + per-frame step capped) */
 export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:number;back:number}){if(!(dt>0))return;dt=Math.min(dt,.25);
  if(s.t<s.lo)s.t=s.lo;else if(s.t>s.hi)s.t=s.hi;
