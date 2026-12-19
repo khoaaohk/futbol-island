@@ -42,7 +42,7 @@ function mkCtx(o={}){const crowns=[],slabs=[];for(const c of W.canopies)slabs.pu
 /* Town's follow + the director (the CAM-FIX-5 rig); desktop 1440x900 or phone portrait */
 const BEFORE=process.env.FIX10_REF||'';
 const CD=BEFORE?(()=>{const f=path.join(require('node:os').tmpdir(),'camfix10-'+BEFORE+'-core.ts');fs.writeFileSync(f,require('node:child_process').execSync('git show '+BEFORE+':lib/town/camViews/core.ts',{cwd:base}));return load(f);})():C;
-function rig(ctx,aspect){const cam=new T.PerspectiveCamera(40,aspect,1,500),d=CD.createDirector(()=>ctx,{fast:true});let first=true;const tgt=new T.Vector3();
+function rig(ctx,aspect){const cam=new T.PerspectiveCamera(40,aspect,1,500),d=CD.createDirector(()=>ctx,{fast:true,...(process.env.FIX10_CTL?{ctl:process.env.FIX10_CTL}:{})});let first=true;const tgt=new T.Vector3();
  return {cam,d,frame(dt,p,o={}){d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
   cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face??0,vx:p.vx??0,vz:p.vz??0,bits:o.bits??0,reduced:false,phone:aspect<1,lowFar:160,chute:o.chute});d.end(cam);return cam;}};}
 const share=(cam,p)=>{cam.updateMatrixWorld();const a=new T.Vector3(p.x,p.y,p.z).project(cam),b=new T.Vector3(p.x,p.y+1.8,p.z).project(cam);
