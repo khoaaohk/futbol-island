@@ -66,4 +66,10 @@ ok('B7 a 30 fps dash with the body spinning: the view yaw stays put when the tel
 ok('B8 the teleport test gets Town\'s speed on every host (CX.v -> fr.jv); the speed-driven view terms keep production\'s input (__fi2.velocity, 0 there)',()=>{
  const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');assert.ok(/CX\.r=rooftop;CX\.v=velocity;/.test(town));assert.ok(/fr\.vx=F\.velocity\?\.x\?\?0;fr\.vz=F\.velocity\?\.z\?\?0;\{const v=cx\?\.v;fr\.jv=v\?Math\.hypot\(v\.x,v\.z\):0;\}/.test(idx));assert.ok(/LEGAL\.jump\+Math\.max\(Math\.hypot\(f\.vx,f\.vz\),f\.jv\?\?0\)/.test(rd('lib/town/camViews/core.ts')));
  assert.ok(/debugMove\?\{location,velocity,rooftop\}:\{\}/.test(town),'velocity on __fi2 stays dev-only');});
+ok('B9 REL-11: a jetpack dash keeps Town\'s follow offset rigid (index.ts rigidDash before Town\'s ease, every view; Close / Original no longer lag the 128 m/s move); a 30 fps dash: the offset is the pre-dash one on every frame',()=>{
+ const idx=rd('lib/town/camViews/index.ts');assert.ok(/d\.pre\(cam\);if\(pl\)rigidDash\(cam,pl\.root\.position,\(F as [^)]*\)\.jetActions\?\.state\?\.phase==='dash'\);return;/.test(idx));
+ const m=idx.match(/const RD=\{[^\n]*\n function rigidDash[^\n]*\n[^\n]*\n[^\n]*RD\.pz=P\.z;\}/);assert.ok(m,'rigidDash source');const f=new Function(m[0].replace(/:Cam|:V3|:boolean/g,'')+';return rigidDash;')();
+ const cam={position:{x:0,y:10,z:20,set(x,y,z){this.x=x;this.y=y;this.z=z;}}},P={x:0,y:5,z:0};f(cam,P,false);
+ for(let i=1;i<=14;i++){P.z-=4.3;/* Town's ease toward its target (rate 14, 30 fps), after rigidDash */f(cam,P,true);const k=1-Math.exp(-14/30);cam.position.z+=(P.z+15-cam.position.z)*k;assert.ok(Math.abs(cam.position.z-P.z-20+5*k)<1e-9,'frame '+i+' offset '+(cam.position.z-P.z));}
+ f(cam,P,false);P.z-=.1;f(cam,P,false);assert.equal(cam.position.z,P.z+.1+20-5*(1-Math.exp(-14/30)),'after the dash: untouched');});
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('boost2: all pass');
