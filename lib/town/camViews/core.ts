@@ -411,7 +411,7 @@ export type Cam={position:{x:number;y:number;z:number;set(x:number,y:number,z:nu
 /** Town's claim bits (components/Town.tsx post()). */
 export const CLAIM_BITS=['flying','water','lesson','tunnel','train','match','roof','emote'] as const;
 const SOFT=new Set(['flying','water']);
-export type Frame={/** height above the ground (m) */alt?:number;peek?:number;dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;cap?:number;lift?:number;/** CAM-P0g */camFar?:number;/** CAM-P0i: on a ride (bike, moped, scooter, board): the longer shortest arm */ride?:boolean;/** CAM-P0i: swimming: the lens floor (m) */swimY?:number;/** CAM-FIX-7 (6): under the parachute (jetActions phase 'parachute') */chute?:boolean};
+export type Frame={/** height above the ground (m) */alt?:number;peek?:number;dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;/** BOOST-2: Town's travel speed for the teleport test only (index.ts; __fi2.velocity is dev-only) */jv?:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;cap?:number;lift?:number;/** CAM-P0g */camFar?:number;/** CAM-P0i: on a ride (bike, moped, scooter, board): the longer shortest arm */ride?:boolean;/** CAM-P0i: swimming: the lens floor (m) */swimY?:number;/** CAM-FIX-7 (6): under the parachute (jetActions phase 'parachute') */chute?:boolean};
 /** CAM-P0c: the camera turned up round the walker's head toward overhead by r (0..1 of RAISE.max); the look point stays. */
 export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose,maxE=Math.PI/2,maxUp=Infinity){
  const ay=py+ARM.pivot,dx=p.x-px,dy=p.y-ay,dz=p.z-pz,hd=Math.hypot(dx,dz),L=Math.hypot(hd,dy);o.lx=p.lx;o.ly=p.ly;o.lz=p.lz;o.fov=p.fov;o.far=p.far;
@@ -608,6 +608,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** REL-7 (h; owner: the camera and the player turn together): after a drag in Behind you / Eye level, standing on foot (a2 / c), the
    *  heading the body faces (Town: motion facing), else undefined */
   faceNow(){return dragFace&&writing&&(target==='behind'||target==='eye')?h:undefined;},
+  /** BOOST-2: flying in Behind you / Eye level the view IS the heading (turn-with-view): a dash / boost goes along it (Town: jetActions.start),
+   *  not along the body's last travel (a drag while hovering turns the view and leaves the body ~15 deg off); undefined = the body's yaw */
+  dashHeading(){return writing&&flyRigid()&&(target==='behind'||target==='eye')?h:undefined;},
   orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;/* CAM-FIX-6 (F): flying, a drag turns the view and it STAYS turned, as on foot (was a look-around that eased back on release: "it does not rotate") */if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;if(CB&&!flyOn&&!fRide)dragFace=true;/* REL-7 (h) */return;}
    if(target==='side'){sideH=angWrap(sideH-rad);sideHPrev=angWrap(sideHPrev-rad);return;}orbitReset=false;orbit=angWrap(orbit-rad);},
   /** Back to the view's own angle (double-click / double-tap, or 'Reset angle' in the list): eased. */
@@ -638,7 +641,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    lastFace=f.face;if(!inited){inited=true;headingInit(arrivalHeading(f.face));}
    /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
       view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
-   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;headingInit(arrivalHeading(f.face));}
+   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;headingInit(arrivalHeading(f.face));}
    pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(arrivalHeading(f.face));}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    {const was=flyOn;flyOn=!!(f.bits&1);fvx=f.vx;fvz=f.vz;/* FLY-TURN: take-off / landing under today's scheme switches the steering path: no turn state carries across */
