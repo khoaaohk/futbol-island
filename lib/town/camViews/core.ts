@@ -325,6 +325,19 @@ export type Box={x:number;z:number;w:number;d:number;floor?:number;top?:number};
 export type Grid={query(x:number,z:number,r:number):Box[]};
 export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number;/** CAM-P0c: the ground under the walker (boxes with no top stand on it: a flyer at 28 m was boxed in by walls 'py + 12' tall) */floor?:()=>number;
  /** CAM-P0i: tree / palm crowns (world.assets: visualW + canopyHeight; the lamp posts are no longer taken for trees) */crowns?:Grid;/** CAM-P0i: inside a train car (trains.roofAt) */vehicle?:(x:number,y:number,z:number)=>boolean;/** CAM-FIX-7 (2): the long axis of a train car within reach (a platform's axis while a train stands), or null */axis?:(x:number,z:number)=>{x:number;z:number}|null;/** CAM-FIX-9 (6): the characters (not the walker) standing within r m of (x, z) */folk?:(x:number,z:number,r:number)=>readonly {x:number;y:number;z:number}[]};
+/** REL-9 (9; owner Dec 19, real phone: "riding near trees or npcs the camera shows the player from above and pans back"; "other objects
+ *  too"): only ARCHITECTURE moves the low views' camera (the lift round the head, the crane, the dolly, the wall slide): building walls /
+ *  roofs / eaves, awnings, the stadium, train cars, station houses: a box ARCH.min m or more on its longer side (or an awning / a car
+ *  slice / a station house). Trees (crowns), townsfolk / players, lamps, signs, poles, benches, kiosks, stalls, vending machines, planters,
+ *  umbrellas, sheds, fences: never a rise; on foot they may still shorten the arm along its own line (and the side shift), on a ride they
+ *  do nothing (the lens is still kept out of them: legalAt / nearFor). Rides: the crane / lift only after the architecture has blocked
+ *  the arm ARCH.rideHold s AND would still block it ARCH.rideAhead s ahead along the travel (brushing a corner never pops the view up). */
+export const ARCH={min:6,rideHold:.4,rideAhead:.6,/** a ride's lens in a crown this long before the arm shortens for it */crownHold:.3} as const;
+export const isArch=(o:Box)=>!!(o as {awn?:boolean}).awn||(o as {name?:string}).name==='train-car'||Math.max(o.w,o.d)>=ARCH.min;
+const archOf=new WeakMap<ArmCtx,ArmCtx>();
+const archGrid=(g:Grid|undefined,keep:(o:Box)=>boolean):Grid|undefined=>g&&{query:(x,z,r)=>g.query(x,z,r).filter(keep)};
+export function archCtx(ctx:ArmCtx):ArmCtx{let a=archOf.get(ctx);if(!a){a={...ctx,walls:archGrid(ctx.walls,isArch),roofs:archGrid(ctx.roofs,isArch),
+ obs:archGrid(ctx.obs,o=>isArch(o)||!!(o as {train?:boolean}).train&&Math.min(o.w,o.d)>=2/* a station house / waiting room */),crowns:undefined,folk:undefined};archOf.set(ctx,a);}return a;}
 /** CAM-P0i: what the arm hit last (debug + the audit's "log the object") */
 export type ArmHit={src:string;box:Box|null};
 /** CAM-P0b: the chunk's own box grid (lib/town/obstacleGrid.ts's idea; not imported: a module shared with the first-load chunks made
@@ -463,7 +476,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  const ring=new Float64Array(24).fill(NaN);let ri=0;const mine=(c:Cam)=>{for(let i=0;i<8;i++)if(ring[i*3]===c.fov&&ring[i*3+1]===c.far&&ring[i*3+2]===c.near)return true;return false;};
  const unstale=(c:Cam)=>{if(!lens.mine&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)&&mine(c)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}};
  let eyeShift=0,capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
- /* CAM-FIX-5: the crane (CRANE) */let craneK=0,craneT=9,craneH=0;const craneP={x:NaN,y:0,z:0};/* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
+ /* CAM-FIX-5: the crane (CRANE) */let craneK=0,craneT=9,craneH=0,archT=0,crownT=0/* REL-9 (9) */;const craneP={x:NaN,y:0,z:0};/* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
  /* CAM-FIX-6 */let aimE=0;const SH={on:false,x:0,z:0,wx:NaN,wz:NaN};
  /* CAM-FIX-8: the wide lens (WIDE) */let wideA=0,wideT=9;/* CAM-FIX-7: the parachute pose, off a train, the dolly (DOLLY), the sideways shift (SHIFT) */let chuteK=0,offTrain=false,dollyK=0,dollyS=0;const dollyP={x:NaN,y:0,z:0},dollyW={x:NaN,y:0,z:0};let shiftE=0,shiftT=0,shiftSd=0;const S4=newPose();
  /* CAM-FIX-9: the sticky dolly (DOLLY9): on / the eased bearing, distance, height, bearing rate (relative to the head) / side + its age / time hidden / time a better spot won / the hand-over clock / swinging back to the arm / the look blend / skip one spring step / since the last hand-over / time walking */
@@ -700,6 +713,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       eyeTilt=jumped||f.reduced?want:eyeTilt+(want-eyeTilt)*(1-Math.exp(-LEGAL.slopeRate*f.dt));if(Math.abs(eyeTilt)>1e-4)D.ly+=Math.tan(eyeTilt)*Math.hypot(D.lx-D.x,D.lz-D.z);}}
     else{
      const len=Math.hypot(D.x-ax,D.y-ay,D.z-az);armLen=len;const minL=Math.min(len*.98,f.ride?LEGAL.minRide:LEGAL.minFoot);
+     /* REL-9 (9): the architecture-only context (the triggers) and, on a ride, the hold + the look ahead along the travel */
+     const old=ctl==='a'/* ?ctl=a: today's scheme bit for bit */,actx=old?ctx:archCtx(ctx),rctx:ArmCtx=old?ctx:f.ride?{...actx,crowns:ctx.crowns/* the lens never INSIDE a crown (armFree: crowns count only there) */}:ctx;
+     poseAt(0,ay,ctx,fy);const archL=armFree(env.px,env.py,env.pz,E,actx)*len,archBad=archL<Math.max(minL,CRANE.short);archT=archBad?archT+f.dt:0;
+     const rideGo=old||!f.ride||jumped||craneK>.05||Math.abs(liftK)>.05/* started: no toggling */||archL<LEGAL.minRide/* a wall right behind (riding into it), not a corner brushed: at once */||archT>=ARCH.rideHold&&armFree(env.px+tvx*ARCH.rideAhead,env.py,env.pz+tvz*ARCH.rideAhead,{x:E.x+tvx*ARCH.rideAhead,y:E.y,z:E.z+tvz*ARCH.rideAhead},actx)*len<Math.max(minL,CRANE.short);
      // the lift wanted now: the first of straight, lifted (round the head), under (a crown) whose arm is at least minL
      /* CAM-P0j (M7: the Summit Isle station canopy, the farm stall): under a roof / canopy over the head the lens goes UNDER it first (lower, the
         arm >= minL), before any lift over it */
@@ -709,15 +726,15 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
         the Coaches Centre, 21a): there the lift may go on round the head (RAISE.max), as only a real building does */
      /* CAM-P0l (Coral Cay station, Behind 2 of 8: the arm ended at 0.01-0.04 m against the station house, an OBSTACLE box right behind): huts /
         houses among the obstacles (>= 2 m across both ways: obsTop's 2.4 m class) count as a flush face too */
-     const flush=([[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const).some(([g,ob])=>!!g&&g.query(ax,az,LEGAL.flush).some(o=>!pole(o)&&!seeThrough(o)&&(ob?Math.min(o.w,o.d)>=2&&(o.floor??-50)<=ay+.5:(o.top??fy+12)>ay+1)&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<LEGAL.flush));
+     const flush=([[actx.walls,0],[actx.roofs,0],[actx.obs,1]] as const).some(([g,ob])=>!!g&&g.query(ax,az,LEGAL.flush).some(o=>!pole(o)&&!seeThrough(o)&&(ob?Math.min(o.w,o.d)>=2&&(o.floor??-50)<=ay+.5:(o.top??fy+12)>ay+1)&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<LEGAL.flush));
      const capT=LEGAL.liftE;liftCap=jumped||f.reduced?capT:liftCap+(capT-liftCap)*(1-Math.exp(-LEGAL.upRate*f.dt));capE=capT;capUp=LEGAL.liftUp;/* CAM-P0k: no 75 deg lift at a flush wall any more: the slide below */
-     let want=NaN;for(const r of order){poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,ctx)*len>=minL){want=r;break;}}
+     let want=NaN;if(rideGo){for(const r of order){poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,actx)*len>=minL){want=r;break;}}}else want=0;
      shoulder=want!==want;if(shoulder)want=0;
      const more=Math.abs(want)>Math.abs(liftK)+1e-4||want*liftK<0;
      if(jumped||f.reduced){liftK=want;liftDownT=0;}
      else if(more){liftK+=(want-liftK)*(1-Math.exp(-LEGAL.upRate*f.dt));liftDownT=0;if(Math.abs(want-liftK)<.01)liftK=want;}
      else if(want!==liftK){liftDownT+=f.dt;if(liftDownT>=LEGAL.downHold){liftK+=(want-liftK)*(1-Math.exp(-LEGAL.downRate*f.dt));if(Math.abs(want-liftK)<.01)liftK=want;}}
-     capE=Math.max(liftCap,Math.min(capE,LEGAL.liftE));poseAt(liftK,ay,ctx,fy);let free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);
+     capE=Math.max(liftCap,Math.min(capE,LEGAL.liftE));poseAt(liftK,ay,ctx,fy);if(f.ride&&!old)armFree(env.px,env.py,env.pz,E,ctx,hitRec)/* debug: what WOULD have cut it */;const freeAr=f.ride&&!old?armFree(env.px,env.py,env.pz,E,actx):1;let free=armFree(env.px,env.py,env.pz,E,rctx,f.ride&&!old?undefined:hitRec);if(f.ride&&!old){if(free<freeAr-1e-6){crownT+=f.dt;if(crownT<ARCH.crownHold&&!jumped)free=freeAr;/* a crown passed on a ride: nothing (the lens may brush the leaves for < 0.3 s) */}else crownT=0;}
      /* CAM-FIX-7 (4, 5): a single prop (a box no more than SHIFT_MAX m across) or a post between the lens and the walker: the smallest sideways
         shift (SHIFT.steps, the side in use first) whose head + chest lines are clear, before the arm pulls in; nothing clears: as before */
      if(target==='behind'&&!flyOn&&!f.ride){const hh=lerpHeading(hPrev,h,al),rx=Math.cos(hh),rz=-Math.sin(hh);
@@ -729,7 +746,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       if(shiftE){E.x+=rx*shiftE;E.z+=rz*shiftE;hitRec.src='';hitRec.box=null;free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);}}
      else{shiftE=0;shiftSd=0;}
      /* the eased lift still too short (a wall swung into): take the wanted one at once, as the arm pulls in at once */
-     if(free*len<minL&&!shoulder&&liftK!==want){liftK=want;liftDownT=0;poseAt(liftK,ay,ctx,fy);hitRec.src='';hitRec.box=null;free=armFree(env.px,env.py,env.pz,E,ctx,hitRec);}if(free<arm||jumped)arm=armPrev=free;const k=Math.min(armPrev+(arm-armPrev)*al,free);
+     if(free*len<minL&&!shoulder&&liftK!==want){liftK=want;liftDownT=0;poseAt(liftK,ay,ctx,fy);hitRec.src='';hitRec.box=null;free=armFree(env.px,env.py,env.pz,E,rctx,hitRec);}
+     const freeA=old?free:f.ride?freeAr:armFree(env.px,env.py,env.pz,E,actx)/* REL-9 (9): the arm architecture alone leaves (the dolly / crane triggers) */;if(free<arm||jumped)arm=armPrev=free;const k=Math.min(armPrev+(arm-armPrev)*al,free);
      D.x=ax+(E.x-ax)*k;D.y=ay+(E.y-ay)*k;D.z=az+(E.z-az)*k;
      /* nothing reaches minL (a closet, a narrow stair): over the shoulder, the walker drawn (never the inside of the body) */
      if(shoulder&&k*len<minL){const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh),S=LEGAL.shoulder;let bf=-1,bs=1;
@@ -750,7 +768,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          DOLLY9.clear s; the view's heading takes that heading then (no swing past it). */
       /* CAM-FIX-10 (a): what cut the arm: a small box / a crown is a thin obstacle (the shift + the pull-in, never the sticky spot) */
       const hbx=hitRec.box as Box|null,smallHit=(hitRec.src==='crown'||(hitRec.src==='walls'||hitRec.src==='obs')&&!!hbx&&Math.max(hbx.w,hbx.d)<=SHIFT_MAX&&(hbx as {name?:string}).name!=='train-car'/* a car is cut in slices: a car */&&Math.hypot(Math.max(0,Math.abs(ax-hbx.x)-hbx.w/2),Math.max(0,Math.abs(az-hbx.z)-hbx.d/2))>=1/* between, not AT the walker (a shelter's end wall right behind = a wall, as the SHIFT rule) */);
-      const plainBad=dh0<DOLLY.need||flush&&Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az))>SLIDE.steep/* lifted steep round the head at a wall (the slide's case) */||headIn/* CAM-FIX-8: the head inside a solid block (a teleport / respawn): the arm forgives the block and put the lens inside it (the museum's BLANK screen) */||!sightClear(D,env.px,env.py,env.pz,ctx,fy)/* a box at the walker the arm forgives (its head in the box's margin) hides them from the lens */;
+      const dhA=old?dh0:Math.max(dh0,freeA*len),plainBad=dhA<DOLLY.need||flush&&Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az))>SLIDE.steep/* lifted steep round the head at a wall (the slide's case) */||headIn/* CAM-FIX-8: the head inside a solid block (a teleport / respawn): the arm forgives the block and put the lens inside it (the museum's BLANK screen) */||!sightClear(D,env.px,env.py,env.pz,actx,fy)/* a box at the walker the arm forgives (its head in the box's margin) hides them from the lens */;
       const can=!flyOn&&!f.ride&&target==='behind'&&len>=CRANE.short,spd=Math.hypot(tvx,tvz);walkT=spd>TURN.min?walkT+f.dt:0;dlSideT+=f.dt;dlCool+=f.dt;
       const walking=walkT>=DOLLY9.walk,ht=Math.atan2(tvx,tvz);
       if(!can||f.reduced&&!plainBad){dlOn=false;dlSwing=false;}
@@ -853,7 +871,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
         and the view stays steady. */
      let craneWant=false;{const dh0=Math.hypot(D.x-ax,D.y-ay,D.z-az);
       const el0=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));
-      if(!flyOn&&!dollyWant&&dollyK<.5&&len>=CRANE.short&&(dh0<DOLLY.need/* CAM-FIX-8: a 4-4.5 m arm stays (the wide lens keeps the walker small); the crane is the last resort */&&free*len<CRANE.short||flush&&el0>SLIDE.steep)){/* the wanted arm is long but blocked */const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh);let b=0,bx=ax,bz=az;
+      const dhA=old?dh0:Math.max(dh0,freeA*len);
+      if(!flyOn&&rideGo&&!dollyWant&&dollyK<.5&&len>=CRANE.short&&(dhA<DOLLY.need/* CAM-FIX-8: a 4-4.5 m arm stays (the wide lens keeps the walker small); the crane is the last resort */&&freeA*len<CRANE.short||flush&&el0>SLIDE.steep)){/* the wanted arm is long but blocked */const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh);let b=0,bx=ax,bz=az;
        /* the farthest spot straight back (up to CRANE.back) once pushed CRANE.pad off the faces: along a wall it slides along it (a view turned
           into the wall keeps a long, low arm beside the wall); a wall square behind leaves it at the walker (the lens goes straight up) */
        for(let q=CRANE.back;q>=0;q-=.5){S3.x=ax-sx*q;S3.y=ay+1;S3.z=az-sz*q;S3.lx=S3.lz=0;pushOff(ctx,ax,az,fy,S3,CRANE.pad,Infinity,false);if(legalAt(S3.x,ay,S3.z,ctx,CRANE.pad*.9,fy,true)&&armFree(env.px,env.py,env.pz,{x:S3.x,y:ay+1,z:S3.z},ctx)>=.97/* CAM-FIX-8: a spot the head reaches (not pushed out on the wall's far side) */){bx=S3.x;bz=S3.z;b=Math.hypot(bx-ax,bz-az);break;}}
@@ -887,7 +906,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      if(craneK>0&&craneP.x===craneP.x){const k=smoother(craneK),sx=Math.sin(craneH),sz=Math.cos(craneH),d0=Math.hypot(D.x-ax,D.y-ay,D.z-az),d1=Math.hypot(craneP.x,craneP.y,craneP.z);D.x+=(ax+craneP.x-D.x)*k;D.y+=(ay+craneP.y-D.y)*k;D.z+=(az+craneP.z-D.z)*k;
       {/* the blend between the two spots never comes nearer the head than both ends (a straight lerp cut the corner: 4.6 m) */const dm=Math.hypot(D.x-ax,D.y-ay,D.z-az),want=Math.min(d0,d1);if(dm>1e-3&&dm<want){const r=want/dm,X=ax+(D.x-ax)*r,Y=ay+(D.y-ay)*r,Z=az+(D.z-az)*r;if(legalAt(X,Y,Z,ctx,.2,fy,true)){D.x=X;D.y=Y;D.z=Z;}}}
       const lx=env.px+sx*CRANE.ahead,ly=env.py+CRANE.look,lz=env.pz+sz*CRANE.ahead;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}
-     {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az)),q=Math.min(1,Math.max(Math.max(0,(LEGAL.shortArm-dh)/(LEGAL.shortArm-1.2)),(el-.35)/.7))*LEGAL.shortLook*(1-slideK)*(1-craneK)*(1-dollyK);/* CAM-P0k: the slide has its own look */
+     {const dh0=Math.hypot(D.x-ax,D.y-ay,D.z-az),dh=old?dh0:Math.max(dh0,freeA*len)/* REL-9 (9): an arm shortened by a tree / prop keeps its look (no tilt down onto the walker) */,el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az)),q=Math.min(1,Math.max(Math.max(0,(LEGAL.shortArm-dh)/(LEGAL.shortArm-1.2)),(el-.35)/.7))*LEGAL.shortLook*(1-slideK)*(1-craneK)*(1-dollyK);/* CAM-P0k: the slide has its own look */
       if(q>0){D.lx+=(env.px-D.lx)*q;D.ly+=(env.py+1-D.ly)*q;D.lz+=(env.pz-D.lz)*q;}}
      /* CAM-FIX-9 (6; AUDIT-R3 C2: a waiting islander between the lens and the player filled the middle of the picture, 2 of 12 frames): a
         character near the sight line (within FOLK.r m at the lens end, FOLK.rWalker at the walker's, not within FOLK.near of the walker) for

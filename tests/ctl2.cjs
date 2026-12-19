@@ -14,6 +14,7 @@
 //  C6 scooter / moped / bike on desk keys (D taps + hold; the field, a street, the Rua alley): peak yaw acceleration <= 620 deg/s^2 (the
 //     heading alone measures 602); body within 8 deg of the view 0.2-0.4 s after release (the open field)
 //  C7 ?ctl=a bit for bit against the live director (ddd872f66)
+//  C8 (REL-9) rides past trees / props: no crane, no lift, no rise-and-return (only architecture moves the camera)
 // Run: node tests/ctl2.cjs  (CTL2_ONLY=1256 picks checks; CTL2_REF=<sha> runs another core.ts / awnings for the before numbers, report only)
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three');
@@ -135,7 +136,7 @@ ok('C5 the Rua alley: the view never looks steeply down the wall walking along i
 /* rides on desk keys (camviews-feel F5's pattern + a weave): D taps + a hold + release, W held; the yaw acceleration over 30 Hz director steps */
 function ride(mode,core,at=[11,-30,0]){const st=rig({x:at[0],z:at[1],face:at[2],ride:mode,core}).settle(60);const rates=[];let prev=st.yaw,peakAcc=0,bodyOff=0,relT=-1;
  for(let i=0;i<420;i++){const key=i%90<10||i>=200&&i<300?1:i>=360&&i<370?-1:0;st.step(key,-1);const r=angW(st.yaw-prev)*60;prev=st.yaw;rates.push(r);
-  if(rates.length>=8){const n=rates.length,av=j=>(rates[j]+rates[j-1]+rates[j-2]+rates[j-3])/4,ac=Math.abs(av(n-1)-av(n-5))/(4/60)*DEG;if(V==='ride'&&mode===process.env.CTL2_P&&(ac>550||i%15===0)){const d=st.d.debug();console.log(mode,i,'key',key,'acc',ac.toFixed(0),'rate',(r*DEG).toFixed(0),'h',(d.h*DEG).toFixed(1),'turnW',(d.turnW*DEG).toFixed(0),'lead',d.lead,'gov',d.gov,'yaw',(st.yaw*DEG).toFixed(1),'body',(st.body*DEG).toFixed(1));}peakAcc=Math.max(peakAcc,ac);}
+  if(rates.length>=8){const n=rates.length,av=j=>(rates[j]+rates[j-1]+rates[j-2]+rates[j-3])/4,ac=Math.abs(av(n-1)-av(n-5))/(4/60)*DEG;if(V==='ride'&&mode===process.env.CTL2_P&&(ac>550||i%15===0)){const d=st.d.debug();console.log(mode,i,'key',key,'acc',ac.toFixed(0),'rate',(r*DEG).toFixed(0),'h',(d.h*DEG).toFixed(1),'turnW',(d.turnW*DEG).toFixed(0),'lead',d.lead,'gov',d.gov,'yaw',(st.yaw*DEG).toFixed(1),'body',(st.body*DEG).toFixed(1),'hit',d.hit,'crane',d.crane,'lift',d.lift,'arm',(+d.arm).toFixed(2),'x',st.p.x.toFixed(0),st.p.z.toFixed(0));}peakAcc=Math.max(peakAcc,ac);}
   if(i===300&&Math.hypot(st.p.vx,st.p.vz)>2)relT=st.t;/* not stopped against a facade */if(relT>=0&&st.t-relT>=.2&&st.t-relT<.4&&Math.hypot(st.p.vx,st.p.vz)>2)bodyOff=Math.max(bodyOff,Math.abs(angW(st.body-st.yaw))*DEG);}
  return {mode,peakAcc,bodyOff,steps:0};}
 ok('C6 scooter / moped on desk keys: peak yaw acceleration <= 600 deg/s^2; the body within 8 deg of the view from 0.2 s after a key release',()=>{const rows=[],bad=[];
@@ -146,5 +147,20 @@ ok('C7 ?ctl=a stays bit for bit: the live director (ddd872f66) and this one draw
  for(const [x,z,f] of [[98.2,2.8,4.516],[116,-144,1.178],[-31,-66,5.89],[116,-105,0]])for(const phone of [false,true]){const A=rig({x,z,face:f,phone,co:{awn:false},core:L,ctl:'a'}).settle(60),B=rig({x,z,face:f,phone,co:{awn:false},core:C,ctl:'a'}).settle(60);
   for(let i=0;i<240;i++){const sx=i<80?0:i<160?1:0,sy=i<80?-1:0;A.step(sx,sy);B.step(sx,sy);const a=A.cam,b=B.cam;worst=Math.max(worst,a.position.distanceTo(b.position),Math.abs(A.yaw-B.yaw),Math.abs(a.fov-b.fov));n++;}}
  console.log('  '+n+' frames, worst difference '+worst);assert.equal(worst,0);});
+/* REL-9 (9; owner Dec 19: "riding near trees or npcs the camera shows the player from above and pans back"; "other objects too"):
+   rides (bike / scooter / moped, stick forward) along the island's most tree- and prop-lined open lines (no building within 0.8 m of
+   the line): no crane, no lift round the head, no rise-and-return (the view's pitch down > 10 deg that comes back within 3 s), pitch
+   range < 5 deg; walls / awnings still handled (C2-C5). CTL2_REF=<sha> prints the before numbers. */
+function propRoutes(){const T=W.assets.filter(a=>/tree|palm/.test(a.kind)),S=W.obstacles.filter(o=>Math.max(o.w,o.d)<6),B=[...W.walls,...W.obstacles.filter(o=>Math.max(o.w,o.d)>=6)];
+ const blocked=(x0,z0,x1,z1)=>{for(let i=0;i<=30;i++){const x=x0+(x1-x0)*i/30,z=z0+(z1-z0)*i/30;for(const o of B)if(Math.abs(x-o.x)<o.w/2+.8&&Math.abs(z-o.z)<o.d/2+.8)return true;if(blockedAt(x,0,z,.5))return true;}return false;};
+ const out=[];for(let gx=-420;gx<=420;gx+=6)for(let gz=-300;gz<=300;gz+=6)for(let k=0;k<4;k++){const a=k*Math.PI/4,dx=Math.sin(a),dz=Math.cos(a),L=55;let n=0;
+  for(const t of [...T,...S]){const u=(t.x-gx)*dx+(t.z-gz)*dz;if(u<0||u>L)continue;const v=Math.abs((t.x-gx)*dz-(t.z-gz)*dx);if(v>.9&&v<3.5)n++;}if(n<6||blocked(gx,gz,gx+dx*L,gz+dz*L))continue;out.push([n,gx,gz,a]);}
+ out.sort((p,q)=>q[0]-p[0]);const pick=[];for(const r of out){if(pick.every(p=>Math.hypot(p[1]-r[1],p[2]-r[2])>40))pick.push(r);if(pick.length>=8)break;}return pick;}
+ok('C8 rides past trees / props (8 lined routes x bike / scooter / moped): no crane, no lift, no rise-and-return, pitch range < 5 deg',()=>{const rows=[],bad=[];const R=[/* the browser's lined routes (REL-9 rel9/cR: live crane / lift / rise-and-return by crowns here) */[0,-240,108,Math.PI/2],[0,-132,-12,0],[0,-300,84,Math.PI/2],[0,-276,-192,Math.PI/2],[0,-120,-192,0],...propRoutes().slice(0,3)];
+ for(const core of REF?[CR,C]:[C])for(const m of ['bike','scooter','moped'])for(const [n,x,z,a] of R){const st=rig({x,z,face:a,ride:m,core}).settle(60),x0=st.p.x,z0=st.p.z;let cr=0,li=0,c0=false,l0=false;const P=[];
+  for(let i=0;i<360;i++){st.step(0,-1);const d=st.d.debug();if(d.crane>.5&&!c0)cr++;c0=d.crane>.5;if(d.lift>.3&&!l0)li++;l0=d.lift>.3;if(i>=60)P.push([st.t,st.pitch*DEG]);}
+  let rr=0;for(let i=0;i<P.length;i++){const p0=P[i][1];let lo=false;for(let j=i+1;j<P.length&&P[j][0]-P[i][0]<3;j++){if(P[j][1]<p0-10)lo=true;if(lo&&P[j][1]>=p0-3){rr++;i=j;break;}}}
+  const pr=Math.max(...P.map(q=>q[1]))-Math.min(...P.map(q=>q[1]));const row=(core===C?'':'REF ')+m+'@'+x+','+z+' crane '+cr+' lift '+li+' rr '+rr+' pitch '+pr.toFixed(1)+' m '+Math.hypot(st.p.x-x0,st.p.z-z0).toFixed(0)+' n'+n+' arm '+st.cam.position.distanceTo(new T.Vector3(st.p.x,st.p.y+1.2,st.p.z)).toFixed(1);rows.push(row);if(core===C&&(cr||li||rr||pr>=5))bad.push(row);}
+ console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
