@@ -32,7 +32,7 @@ export type Tier='strong'|'mid'|'weak';
 export type TierClass='desk'|'cand'|'mid'|'weak';
 /** iPhone screens (CSS points, portrait) at @3x that may be strong (see the header): pinned by tests/whole-tiers.cjs against pxClass.ts. */
 export const CAND_IPHONE:readonly (readonly [number,number])[]=[[390,844],[428,926],[393,852],[430,932],[402,874],[440,956],[420,912]];
-export const PROBE={settle:3,win:5,min:60,us:20,p90:50,trim:.1} as const;
+export const PROBE={settle:3,win:5,min:60,/* REL-10 build 1: headless WebKit on the Mac measured 26.9 us / p90 51 ms (1 ms clock, 30 fps cap): 30 / 60 */us:30,p90:60,trim:.1} as const;
 export const GUARD={win:3,n:3,renderMs:14,heat:1,wait:6} as const;
 export type TierIn={coarse:boolean;ua:string;touch:number;sw:number;sh:number;dpr:number;mem?:number|null;cores?:number|null;crash:number};
 export function tierClass(i:TierIn):TierClass{

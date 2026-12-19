@@ -39,7 +39,7 @@ const run=(c,n,ms,draws,gap=1/30,heat=0,saver=false,ready=true)=>{for(let i=0;i<
 ok('3 probe',()=>{
  let c=K.createTierCtl('cand',K.tierQuery(''));assert.equal(c.tier,'mid');assert.equal(c.far,true,'MID draws the stand-ins');assert.equal(c.whole,false);
  run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1.5,150);assert.equal(c.tier,'strong');assert.equal(c.whole,true);assert.equal(c.far,false);assert(c.S.probe.pass&&c.S.probe.us<=10);
- c=K.createTierCtl('cand',K.tierQuery(''));run(c,30*(K.PROBE.settle+K.PROBE.win)+2,4.5,150);assert.equal(c.tier,'mid','30 us per draw fails');assert.equal(c.S.why,'probe-fail');
+ c=K.createTierCtl('cand',K.tierQuery(''));run(c,30*(K.PROBE.settle+K.PROBE.win)+2,6,150);assert.equal(c.tier,'mid','40 us per draw fails');assert.equal(c.S.why,'probe-fail');
  c=K.createTierCtl('cand',K.tierQuery(''));run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1,150,.07);assert.equal(c.tier,'mid','70 ms frames fail');
  c=K.createTierCtl('cand',K.tierQuery(''));for(let i=0;i<300;i++)c.frame(1/30,0,false,true);assert.equal(c.S.stage,'probe','no renders: keeps probing');run(c,300,1,150);assert.equal(c.tier,'strong');
  c=K.createTierCtl('cand',K.tierQuery('?lag_whole=0'));run(c,600,1,150);assert.equal(c.tier,'mid');assert.equal(c.whole,false);
@@ -76,9 +76,9 @@ ok('6 full globe on the strong tier (owner Dec 19: "the strong devices show the 
  const gl=fs.readFileSync(path.join(base,'lib/town/stadium2/globe/globe.ts'),'utf8');
  assert.match(gl,/on=\(full\|\|d<GLOBE_RANGE\.far\)&&!forceHide/);assert.match(gl,/dt2=on\?\(full\?globeFullFade\(d,/);assert.match(gl,/rim!\.visible=screens!\.visible=on&&\(full\|\|d<GLOBE_RANGE\.near\)/);assert.match(gl,/glow!\.visible=on&&\(full\|\|d<GLOBE_RANGE\.near\)/);
  const mt=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');assert.match(mt,/\(full\|\|gd<GLOBE_MOUNT\.load\)/);assert.match(mt,/gd>GLOBE_MOUNT\.drop&&!full/);
- assert.match(fs.readFileSync(path.join(base,'lib/town/stadium2Land.ts'),'utf8'),/a\.x<-60\|\|\(globalThis as \{__fiGlobeFull\?:boolean\}\)\.__fiGlobeFull===true/,'the globe hook at once');
+ assert.match(fs.readFileSync(path.join(base,'lib/town/stadium2Land.ts'),'utf8'),/a\.x<-60\|\|\(globalThis as \{__fiWhole\?:boolean\}\)\.__fiWhole===true/,'the globe hook at once');
  const ct=fs.readFileSync(path.join(base,'lib/town/camViews/content.ts'),'utf8');assert.match(ct,/if\(o\.whole&&GLOBE_ROOT\.test\(c\.name\)\)continue;/);
  const GR=/^s2-globe(-rim|-screens|-water)?$/;for(const n of ['s2-globe','s2-globe-rim','s2-globe-screens','s2-globe-water'])assert.ok(GR.test(n));assert.ok(!GR.test('s2-globe-far'),'the far disc is a landmark already');
  for(const n of ['s2-globe','s2-globe-rim','s2-globe-screens','s2-globe-water'])assert.match(gl,new RegExp("name='"+n+"'"),'root name '+n);
- assert.match(idx,/__fiGlobeFull=tc\.whole/,'the flag follows the tier (guard step-down = today again)');});
+ assert.match(fs.readFileSync(path.join(base,'lib/town/areaResidency.ts'),'utf8'),/release:S\.low&&!S\.keep&&\(globalThis as \{__fiWhole\?:boolean\}\)\.__fiWhole!==true/,'the strong tier releases no packs');assert.match(idx,/__fiWhole=tc\.whole/,'the flag follows the tier (guard step-down = today again)');});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('whole-tiers: all ok');
