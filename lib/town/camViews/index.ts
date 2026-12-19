@@ -5,7 +5,7 @@
 // "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
-import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF} from './core';
+import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF,LOOK,lookShare} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,farComic,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
@@ -344,8 +344,8 @@ export const EDGE_PX=12;
  *  height over it only past TRICK_LIFT m (a ladder / a long fall still lift the view, continuously). A trick, a hop or a kick-up never
  *  moves the view. */
 export const TRICK_LIFT=1,TRICK_RIDES:ReadonlySet<string>=new Set(['scooter','bike','moped']);/* ground rides only: never on foot (ladders, trains, seats), flying or in the water */
-export function createViewGesture(o:{orbit(dx:number,live:boolean):void;W():number;zone(x:number,y:number):boolean;near(x:number,y:number):number;fire(i:number):void;hold?():boolean}){
- let down=-1,drag=-1,x0=0,y0=0,dragX=0,t0=0,touch=false,nz=false,blocked=false,pressId=-1,pressT=-1e9,second=-1;
+export function createViewGesture(o:{orbit(dx:number,live:boolean):void;/** LOOK-UP: the drag's vertical part (rad, + = up), the dead cone already applied */pitch?(dy:number):void;W():number;zone(x:number,y:number):boolean;near(x:number,y:number):number;fire(i:number):void;hold?():boolean}){
+ let dragY=0,ex=0,ey=0;/* LOOK-UP */let down=-1,drag=-1,x0=0,y0=0,dragX=0,t0=0,touch=false,nz=false,blocked=false,pressId=-1,pressT=-1e9,second=-1;
  const stop=()=>{blocked=nz=true;if(drag>=0){drag=-1;o.orbit(0,false);}};
  return {
   get down(){return down;},
@@ -353,8 +353,10 @@ export function createViewGesture(o:{orbit(dx:number,live:boolean):void;W():numb
   start(id:number,x:number,y:number,t:number,isTouch:boolean){if(down>=0&&down!==id){if(isTouch&&touch)second=id;return;}down=id;x0=dragX=x;y0=y;t0=t;touch=isTouch;nz=o.zone(x,y);blocked=nz||isTouch&&(x<EDGE_PX||x>o.W()-EDGE_PX);second=-1;},
   move(id:number,x:number,y:number,t:number){if(id!==down)return;
    if(second>=0||o.hold?.()){if(!blocked||drag>=0)stop();return;}
-   if(drag!==down){if(blocked||Math.hypot(x-x0,y-y0)<=(touch?NODRAG.touch:NODRAG.mouse))return;if(id===pressId&&t-pressT<NODRAG.afterPress){blocked=true;return;}drag=down;dragX=x0;}
-   o.orbit((x-dragX)*Math.PI/Math.max(320,o.W()),true);dragX=x;},
+   if(drag!==down){if(blocked||Math.hypot(x-x0,y-y0)<=(touch?NODRAG.touch:NODRAG.mouse))return;if(id===pressId&&t-pressT<NODRAG.afterPress){blocked=true;return;}drag=down;dragX=x0;dragY=y0;ex=ey=0;}
+   o.orbit((x-dragX)*Math.PI/Math.max(320,o.W()),true);
+   if(o.pitch){/* LOOK-UP: same deg per px as the turn; the recent travel's direction (~LOOK.mem px) within the cone of level = no tilt */const mx=x-dragX,my=y-dragY,k=Math.exp(-Math.hypot(mx,my)/LOOK.mem);ex=ex*k+mx;ey=ey*k+my;const g=lookShare(ex,ey);if(g>0&&my)o.pitch(-my*g*Math.PI/Math.max(320,o.W()));}
+   dragX=x;dragY=y;},
   end(id:number,x:number,y:number,t:number):'drag'|'near'|'zone'|'tap'|'none'{if(id===second){second=-1;blocked=true;return 'none';}if(id!==down)return 'none';down=-1;
    if(drag===id){drag=-1;o.orbit(0,false);return 'drag';}
    if(!nz)return 'tap';
@@ -406,7 +408,7 @@ function createRuntime(){
  let lastTap=0,dragged=0,hud:ReturnType<typeof hudControls>|null=null;
  const onView=(e:Event)=>(e.target as Element|null)?.tagName==='CANVAS';
  /* BOOST-1: the drag itself is createViewGesture (pure); the HUD's rects are read on each press on the view (they move with rides / the HUD) */
- const vg=createViewGesture({orbit:(dx,live)=>d.orbitBy(dx,live),W:()=>innerWidth,zone:(x,y)=>inZones(x,y,(hud=hudControls()).zones),near:(x,y)=>hud?nearMiss(x,y,hud.rs):-1,fire:i=>fireControl(hud?.els[i]),hold:()=>!!joy()?.dataset.pinch});
+ const vg=createViewGesture({orbit:(dx,live)=>d.orbitBy(dx,live),pitch:dy=>d.pitchBy(dy),W:()=>innerWidth,zone:(x,y)=>inZones(x,y,(hud=hudControls()).zones),near:(x,y)=>hud?nearMiss(x,y,hud.rs):-1,fire:i=>fireControl(hud?.els[i]),hold:()=>!!joy()?.dataset.pinch});
  const isTouch=(e:PointerEvent)=>e.pointerType!=='mouse';
  addEventListener('pointerdown',e=>{if(!onView(e)){if((e.target as Element|null)?.closest?.(HUD_SEL))vg.press(e.pointerId,performance.now());return;}if(e.pointerId===stick.id||d.forced)return;/* CAM-FIX-6 (F; owner, phone: "a one-finger drag does not rotate the view during jetpack flight"): flying, the left thumb holds the stick, so the drag is the SECOND touch, which `!e.isPrimary` threw away (on foot he stood still and dragged with the first finger). Any one finger on the view that is not the stick is the drag; one drag at a time */vg.start(e.pointerId,e.clientX,e.clientY,performance.now(),isTouch(e));},true);
  addEventListener('pointermove',e=>vg.move(e.pointerId,e.clientX,e.clientY,performance.now()),true);
