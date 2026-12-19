@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// boost2 (BOOST-2, Dec 19 2026; owner on his iPhone: "after tapping boost it turns the player and makes them turn sideways and glitches
-// then boosts them forward"). CAUSE: lib/town/frame/jetTwist.ts spun the classic / helicopter jetpack body 360 / 720 deg round its
-// VERTICAL axis during the 0.45 s dash (rotateY): the camera never moved (BOOST-1 / MOBILE-FIX-1 measured the view: 0), the body did.
-// Pins: the dash never changes the body's heading; the blast spin + the other packs are unchanged; flying in Behind you / Eye level the
-// dash goes along the view's heading (core.ts dashHeading -> CX.b -> Town jetActions.start); a body left off it lines up < 1 deg a frame.
+// boost2 (BOOST-2, Dec 19 2026; owner: "when using boost it changes the camera angle ... it swings sideways and then returns", phone + desktop,
+// flying; the body spin itself is intended). CAUSE: index.ts read the speed from window.__fi2.velocity, which only dev hosts expose: on
+// futbolisland.app the director had 0 m/s, so a 30 fps dash frame (4.3 m > LEGAL.jump 4) was a teleport and the view took the spinning
+// body's yaw (jetTwist) for 0.3 s. Pins: the spin = live; the speed reaches the camera on every host (B7 reproduces both); the dash goes
+// along the view's heading in Behind you / Eye level and the body under the spin eases onto it.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three');
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+String(e&&e.message||e).split('\n').slice(0,6).join('\n  '));}};
@@ -17,13 +17,9 @@ const heading=o=>{const v=new T.Vector3(0,0,1).applyQuaternion(o.quaternion);ret
 function twist(pack,phase,yaw){const player={root:new T.Object3D()},vehicle={root:new T.Object3D()},st={phase,age:0},R=[];
  const fr={reduced:false,jetActions:{state:st},customizationRef:{current:{jetpack:pack}},player,vehicle};const dur=phase==='dash'?.45:1.05;
  for(let t=0;t<=dur+1e-9;t+=1/30){player.root.rotation.set(0,yaw,0);vehicle.root.rotation.set(0,yaw,0);st.age=t;J.applyJetTwist(fr);R.push([heading(player.root),heading(vehicle.root)]);}return R;}
-ok('B1 the dash (Blast forward) never turns the body or the pack round: classic + helicopter + ironman, 30 fps, from 3 headings',()=>{
- for(const pack of ['classic','helicopter','ironman'])for(const yaw of [0,1.2,-2.6]){const R=twist(pack,'dash',yaw);let prev=yaw;
-  for(const [h,v] of R){assert.ok(Math.abs(W(h-yaw))*DEG<1e-6,pack+' body '+(W(h-yaw)*DEG).toFixed(1));assert.ok(Math.abs(W(v-yaw))*DEG<1e-6,pack+' pack');assert.ok(Math.abs(W(h-prev))*DEG<=2);prev=h;}}});
-ok('B2 unchanged: the blast still spins (classic 360, helicopter 720), flying-car / mini-plane roll, rocketboard flips, ironman surges',()=>{
- const src=rd('lib/town/frame/jetTwist.ts');assert.ok(/else if\(jetActions\.state\.phase==='blast'\)\{player\.root\.rotateY\(twist\);vehicle\.root\.rotateY\(twist\);\}/.test(src));
- const R=twist('classic','blast',0);let turned=0;for(let i=1;i<R.length;i++)turned+=Math.abs(W(R[i][0]-R[i-1][0]));assert.ok(turned*DEG>300,'blast spin '+(turned*DEG).toFixed(0));
- for(const pack of ['flying-car','mini-plane'])for(const [h] of twist(pack,'dash',.5))assert.ok(Math.abs(W(h-.5))<1e-6,pack+' roll keeps the heading');});
+ok('B1 the dash spin is the intended animation (owner Dec 19: "it spins the body which is correct"): classic 360 / helicopter 720 deg round the vertical, as on live',()=>{
+ const src=rd('lib/town/frame/jetTwist.ts'),live=require('node:child_process').execSync('git show 44f46e5cf:lib/town/frame/jetTwist.ts',{cwd:base}).toString();assert.equal(src,live,'jetTwist.ts = live bit for bit');
+ for(const [pack,turns] of [['classic',1],['helicopter',2]]){const R=twist(pack,'dash',0);let t=0;for(let i=1;i<R.length;i++)t+=W(R[i][0]-R[i-1][0]);assert.ok(Math.abs(Math.abs(t)*DEG-360*turns)<3,pack+' '+(t*DEG).toFixed(0));}});
 // the director flying in a view (camviews-flyturn rig, cut down): hover, a drag turns the view, the body (p.face) stays
 function rig(scheme,view){const cam=new T.PerspectiveCamera(40,390/844,1,500),d=C.createDirector(()=>undefined,scheme==='a'?{fast:true}:{fast:true,ctl:scheme});
  const p={x:0,y:28,z:0,face:0};let first=true;const tgt=new T.Vector3();
@@ -56,4 +52,18 @@ ok('B6 the body after a hover drag (15 deg off the view) lines up with no frame 
  assert.ok(m,'Town dash facing block');for(const fps of [30,60]){const r=body(15,0,fps);assert.ok(r.max<=2,fps+' fps drag '+r.max.toFixed(2));assert.ok(r.end<1,'lined up '+r.end.toFixed(2));
   const t=body(13,114,fps);assert.ok(t.max<=6,fps+' fps turning '+t.max.toFixed(2));}
  const z=body(0,0);assert.ok(z.max<1e-9,'no offset, no turn');console.log('     B6 max body step deg: drag 30fps '+body(15,0).max.toFixed(2)+' 60fps '+body(15,0,60).max.toFixed(2)+'; turning 30fps '+body(13,114).max.toFixed(2)+' 60fps '+body(13,114,60).max.toFixed(2));});
+// THE CAUSE (owner: "when using boost it changes the camera angle ... it swings sideways and then returns"): the director's arrival rule
+// (core.ts: a move > LEGAL.jump 4 m + speed x dt x 1.5 = a teleport -> 0.3 s of headingInit(face)) with the speed index.ts read from
+// window.__fi2.velocity, which only dev hosts have: on futbolisland.app it was 0, a 30 fps dash frame moves 4.3 m, the face is the
+// SPINNING body (jetTwist) -> the view swung with the spin and came back. Every harness runs on 127.0.0.1, where velocity exists.
+function dashCam(vel,fps=30,view='behind'){const cam=new T.PerspectiveCamera(40,390/844,1,500),d=C.createDirector(()=>undefined,{fast:true,ctl:'a2'}),dt=1/fps;const p={x:0,y:28,z:0};let first=true;const tgt=new T.Vector3();
+ const step=(face,vx,vz)=>{d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-4*dt));cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
+  d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face,vx,vz,bits:1,reduced:false,phone:true,lowFar:160,alt:28});d.end(cam);d.stickInput(0,0);};
+ for(let i=0;i<60;i++)step(0,0,0);d.setView(view,true);for(let i=0;i<60;i++)step(0,0,0);const h0=d.yaw;let dev=0;
+ for(let t=0;t<2;t+=dt){const dash=t<.45,u=Math.min(1,t/.45),spin=dash?2*Math.PI*u*u*(3-2*u):0;if(dash)p.z+=128*dt;step(spin,0,dash&&vel?128:0);dev=Math.max(dev,Math.abs(W(d.yaw-h0))*DEG);}return dev;}
+ok('B7 a 30 fps dash with the body spinning: the view yaw stays put when the director gets the speed (<= 2 deg); without it (the live production frame) it swings',()=>{
+ for(const v of ['behind','eye']){const good=dashCam(true,30,v),bad=dashCam(false,30,v);console.log('     B7 '+v+' view-yaw peak: speed given '+good.toFixed(2)+' deg, speed 0 (live prod) '+bad.toFixed(1)+' deg');assert.ok(good<=2,v+' '+good);assert.ok(bad>20,'the fault reproduces '+bad);}});
+ok('B8 the speed reaches the camera on every host: Town hands CX.v = velocity; index.ts reads __fi2.velocity ?? cx.v',()=>{
+ const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');assert.ok(/CX\.r=rooftop;CX\.v=velocity;/.test(town));assert.ok(/\{const v=F\.velocity\?\?cx\?\.v;fr\.vx=v\?\.x\?\?0;fr\.vz=v\?\.z\?\?0;\}/.test(idx));
+ assert.ok(/debugMove\?\{location,velocity,rooftop\}:\{\}/.test(town),'velocity on __fi2 stays dev-only');});
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('boost2: all pass');
