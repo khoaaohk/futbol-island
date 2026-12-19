@@ -14,15 +14,16 @@ const old=f=>run(cp.execSync('git show '+REF+':'+f,{cwd:base}).toString(),path.j
 const C=load(path.join(base,'lib/town/camViews/core.ts')),I=load(path.join(base,'lib/town/camViews/index.ts'));
 const C0=old('lib/town/camViews/core.ts'),I0=old('lib/town/camViews/index.ts');
 const {makeLoader}=require('./lib/s2load.cjs'),G=makeLoader()('lib/town/stadium2/globe/placement.ts').globePlace();
-let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+String(e&&e.message||e).split('\n').slice(0,6).join('\n  '));}};
+/* LOOK-2: PROD=1 = the production frame (futbolisland.app has no __fi2.velocity: vx / vz 0, the speed only as jv = Town's CX.v); the file runs itself once more with it */
+const PROD=process.env.LOOKUP_PROD==='1';let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+String(e&&e.message||e).split('\n').slice(0,6).join('\n  '));}};
 const DEG=180/Math.PI,L=C.LOOK;
 
 /* a rig: Town's follow camera + the director (as tests/camviews-feel.cjs) */
 function rig(o={}){const desk=o.desk!==false,aspect=o.aspect??(desk?1440/900:390/844),phone=!desk,cam=new T.PerspectiveCamera(40,aspect,1,500);
  const K=o.core||C,d=K.createDirector(()=>o.ctx,o.ctl==='a'?{fast:true}:{fast:true,ctl:o.ctl||'a2'});const p={x:o.x??0,y:o.y??0,z:o.z??0,vx:0,vz:0,face:o.face??0};let first=true;const tgt=new T.Vector3();
  const st={cam,d,p,t:0};
- st.step=(dt=1/60,bits=0,sx=0,sy=0)=>{d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));
-  cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face,vx:p.vx,vz:p.vz,bits,reduced:false,phone,lowFar:160,ride:!!o.ride});d.end(cam);st.ax=d.stickInput(sx,sy);st.t+=dt;return st;};
+ st.step=(dt=1/60,bits=0,sx=0,sy=0)=>{d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first||o.rigid){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));/* rigid: Town's follow held rigid (index.ts rigidDash) */
+  cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face,vx:(o.prod??PROD)?0:p.vx,vz:(o.prod??PROD)?0:p.vz,jv:Math.hypot(p.vx,p.vz),bits,reduced:false,phone,lowFar:160,ride:!!o.ride});d.end(cam);st.ax=d.stickInput(sx,sy);st.t+=dt;return st;};
  st.settle=(n=60)=>{st.step();d.setView(o.view||'behind',true);for(let i=0;i<n;i++)st.step();return st;};
  st.pitch=()=>{const f=new T.Vector3();cam.getWorldDirection(f);return Math.asin(Math.max(-1,Math.min(1,f.y)))*DEG;};
  st.ndc=(x,y,z)=>{cam.updateMatrixWorld();return new T.Vector3(x,y,z).project(cam);};
@@ -65,16 +66,16 @@ ok('L5 return: holds standing (10 s) and with the finger down while moving; afte
 
 /* the director, open ground with a floor + ground */
 const flat={ground:()=>0,floor:()=>0};
-ok('L6 Behind you, open ground: a full upward drag tilts to ~48 deg desktop / ~53 phone; the lens >= 0.5 m over the floor every frame; the chin in the lower third',()=>{
+ok('L6 Behind you, open ground: a full upward drag tilts (LOOK-2: ~35 desktop / ~40 phone: the lens >= 2.8 m back, the waist in frame, the head visible in the bottom ~25 %); the lens >= 0.5 m over the floor every frame; the chin in the lower third',()=>{
  for(const desk of [true,false])for(const ride of [false,true]){const st=rig({desk,ride,ctx:flat}).settle();const p0=st.pitch();let minY=99;let pp=p0,ms=0;const tr=()=>{const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;minY=Math.min(minY,st.cam.position.y);};for(let i=0;i<10;i++){st.d.orbitBy(0,true);st.d.pitchBy(20/DEG);st.step();tr();}st.d.orbitBy(0,false);
   for(let i=0;i<90;i++){st.step();tr();}assert.ok(ms<=6,'frame step '+ms.toFixed(2));
   const p=st.pitch(),q=st.ndc(0,L.q,0);
-  assert.ok(p>(ride?33:desk?45:50),(desk?'desk':'phone')+(ride?' ride':'')+' pitch '+p0.toFixed(1)+' -> '+p.toFixed(1));assert.ok(minY>=.5,'lens y '+minY.toFixed(2));
-  assert.ok(q.y<=-1/3+1e-6&&q.y>-1&&Math.abs(q.x)<.2,'chin at NDC '+q.y.toFixed(2)+' x '+q.x.toFixed(2));const ft=st.ndc(0,1,0);assert.ok(ft.y>-1.6,'body near the frame');
+  assert.ok(p>(ride?27:desk?30:35),(desk?'desk':'phone')+(ride?' ride':'')+' pitch '+p0.toFixed(1)+' -> '+p.toFixed(1));assert.ok(minY>=.5,'lens y '+minY.toFixed(2));
+  assert.ok(q.y<=-1/3+1e-6&&q.y>-1&&Math.abs(q.x)<.2,'chin at NDC '+q.y.toFixed(2)+' x '+q.x.toFixed(2));const ft=st.ndc(0,1,0),hd=st.ndc(0,1.8,0);assert.ok(ft.y>-1,'LOOK-2: the waist in frame '+ft.y.toFixed(2));console.log('     L6 '+(desk?'desk':'phone')+(ride?' ride':'')+' pitch '+p.toFixed(1)+' head-top NDC '+hd.y.toFixed(2)+' waist '+ft.y.toFixed(2)+' chin '+q.y.toFixed(2)+' arm '+Math.hypot(st.cam.position.x,st.cam.position.z).toFixed(2)+' fov '+st.cam.fov.toFixed(0));assert.ok(hd.y<-.25&&hd.y>-1,'LOOK-2: the head visible, the player low '+hd.y.toFixed(2));if(!ride)assert.ok(Math.hypot(st.cam.position.x,st.cam.position.z)>=2.55,'LOOK-2: the arm >= 2.6 m on foot '+Math.hypot(st.cam.position.x,st.cam.position.z).toFixed(2));
   /* walk off: back to the view's own pitch */for(let i=0;i<210;i++){st.p.vx=0;st.p.vz=-3;st.p.z-=3/60;st.p.face=Math.PI;st.step(1/60,0,0,-1);tr();}assert.ok(ms<=6,'return step '+ms.toFixed(2));assert.equal(st.d.look.v,0,'eased back after walking 3.5 s');
   if(!desk&&!ride)console.log('     Behind phone '+p0.toFixed(1)+' -> '+p.toFixed(1)+' deg, lens '+st.cam.position.y.toFixed(2)+' m up, '+Math.hypot(st.cam.position.x,st.cam.position.z).toFixed(2)+' m back, fov '+st.cam.fov.toFixed(0));}});
 ok('L6b Eye level -60..+75; Close / Original tilt up (Original <= horizon + 25), never down past their own pitch; down in Behind <= -35',()=>{
- for(const [view,dir,lo,hi] of [['eye',1,74,75.01],['eye',-1,-60.01,-59],['close',1,30,55],['classic',1,15,25.01],['behind',-1,-35.01,-34]]){const st=rig({view,ctx:flat}).settle();const p0=st.pitch();up(st,dir*300);for(let i=0;i<90;i++)st.step();const p=st.pitch();
+ for(const [view,dir,lo,hi] of [['eye',1,74,75.01],['eye',-1,-60.01,-59],['close',1,20,55],['classic',1,15,25.01],['behind',-1,-35.01,-34]]){const st=rig({view,ctx:flat}).settle();const p0=st.pitch();up(st,dir*300);for(let i=0;i<90;i++)st.step();const p=st.pitch();
   assert.ok(p>=lo&&p<=hi,view+' '+(dir>0?'up':'down')+': '+p0.toFixed(1)+' -> '+p.toFixed(1));if(view!=='eye'){const q=st.ndc(0,L.q,0);assert.ok(q.y>-1&&q.y<1,view+' player in frame '+q.y.toFixed(2));}assert.ok(st.cam.position.y>=.5);}
  {const st=rig({view:'classic',ctx:flat}).settle();const p0=st.pitch();up(st,-60);for(let i=0;i<60;i++)st.step();assert.ok(Math.abs(st.pitch()-p0)<.05,'Original never tilts down');}});
 
@@ -119,7 +120,7 @@ ok('F5 a claim in flight (the stadium camera / another owner) snaps it off; a vi
 ok('L10 a claim (train / lesson / emote / another camera): the tilt is ignored and snaps off; a view switch / teleport clears it',()=>{
  const st=rig({ctx:flat}).settle();up(st,60);for(let i=0;i<30;i++)st.step();assert.ok(st.d.look.v>.5);st.d.claim('x');st.step();assert.equal(st.d.look.v,0,'claim snaps it off');st.d.pitchBy(.5);st.step();assert.equal(st.d.look.t,0);st.d.release('x');for(let i=0;i<30;i++)st.step();
  up(st,60);for(let i=0;i<30;i++)st.step();st.step(1/60,1<<4);assert.equal(st.d.look.v,0,'train bit');for(let i=0;i<30;i++)st.step();
- up(st,60);for(let i=0;i<30;i++)st.step();st.d.setView('eye');assert.equal(st.d.look.v,0,'view switch');
+ up(st,60);for(let i=0;i<30;i++)st.step();st.d.setView('eye');assert.equal(st.d.view,'eye','LOOK-2: the list shows the new view at once');let pp=st.pitch(),ms=0;for(let i=0;i<60;i++){st.step();const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;}assert.equal(st.d.look.v,0,'view switch');assert.equal(st.d.target,'eye');assert.ok(ms<=6.01,'LOOK-2: the switch while tilted <= 6 deg a frame '+ms.toFixed(2));st.d.setView('behind',true);for(let i=0;i<30;i++)st.step();
  up(st,60);for(let i=0;i<30;i++)st.step();st.p.x+=50;st.step();assert.equal(st.d.look.v,0,'teleport');
  {const s2=rig({ctx:flat}).settle();up(s2,60);for(let i=0;i<30;i++)s2.step();assert.ok(s2.d.turned,'Reset angle offered');s2.d.resetOrbit();for(let i=0;i<90;i++)s2.step();assert.equal(s2.d.look.v,0,'reset eases it back');}});
 ok('L11 the source wiring: index.ts passes pitch to pitchBy; Stage A before the blend, Stage B before the write; WIDE held off while tilted up',()=>{
@@ -138,4 +139,37 @@ ok(`G1 the World Globe (${G.x}, ${G.z}; ground ${G.y}, sphere r ${G.r}, top ${G.
   if(view==='eye'&&off===30)/* Eye level's +75 looks PAST a globe 41 m away (its top is ~38 deg up): the top must be in frame on the way up */{assert.ok(maxY<=1,rows.at(-1));seen[desk?1:0]=seenOnWay;}else assert.ok(maxY<=1&&apex.y<=1&&maxY>-1,rows.at(-1));if(view==='behind'){const q=st.ndc(px,gy+L.q,pz);assert.ok(q.y>-1&&q.y<-.3,'player in the lower third '+q.y.toFixed(2));}}
  assert.ok(seen[0]&&seen[1],'Eye 30 m: the top seen on the way up '+seen);console.log('     '+rows.join('\n     ')+'\n     Eye 30 m: the top in frame on the way up (desk, phone): '+seen);});
 
-console.log(failed?failed+' FAILED':'look-up: all ok');process.exit(failed?1:0);
+/* LOOK-2 (REL-11's browser faults, production frame) */
+const town=()=>{const B=[];for(let i=-6;i<30;i++)for(const sx of [-9,9,-24,24])B.push({x:sx,z:i*11,w:8,d:8,floor:0,top:8+(i*7%5)*2});const g=C.boxGrid(B);return {...flat,walls:g,roofs:g};};
+const camOf=st=>{const f=new T.Vector3();st.cam.getWorldDirection(f);return {y:Math.atan2(f.x,f.z),p:Math.asin(Math.max(-1,Math.min(1,f.y))),x:st.cam.position.x-st.p.x,yy:st.cam.position.y-st.p.y,z:st.cam.position.z-st.p.z,fov:st.cam.fov};};
+ok('D1 a jetpack dash while tilted (down -50 / up +25, all four views, 30 + 60 fps, desk + phone, open sky + low over a town): the view does not change at all (yaw, pitch, lens offset, FOV); production frame (vx 0, Town speed as jv)',()=>{
+ let worst=0;for(const view of ['behind','eye','close','classic'])for(const deg of [-50,25,0])for(const fps of [30,60])for(const desk of [true,false])for(const [nm,ctx,y] of [['sky',flat,30],['town',town(),14]]){const dt=1/fps,st=rig({ctx,y,desk,view,prod:true,rigid:true});st.step(dt,1);st.d.setView(view,true);for(let i=0;i<60;i++)st.step(dt,1);
+  for(let i=0;i<12;i++){st.d.orbitBy(0,true);st.d.pitchBy(deg/12/DEG);st.step(dt,1);}st.d.orbitBy(0,false);for(let i=0;i<60;i++)st.step(dt,1);const a=camOf(st);let dev=0;
+  for(let t=0;t<2;t+=dt){const dash=t<.45,u=Math.min(1,t/.45),sp=dash?128:Math.max(0,40-(t-.45)*30);st.p.z+=sp*dt;st.p.vx=0;st.p.vz=sp;st.p.face=dash?2*Math.PI*u*u*(3-2*u):0;st.step(dt,1);const b=camOf(st);
+   dev=Math.max(dev,Math.abs(C.angWrap(b.y-a.y))*DEG,Math.abs(b.p-a.p)*DEG,Math.hypot(b.x-a.x,b.yy-a.yy,b.z-a.z)*10,Math.abs(b.fov-a.fov));}
+  worst=Math.max(worst,dev);assert.ok(dev<1e-3,view+' '+deg+' '+fps+'fps '+(desk?'desk':'phone')+' '+nm+': view change '+dev.toExponential(2));}
+ console.log('     D1 worst view change (deg / 0.1 m) '+worst.toExponential(1)+(PROD?' (production frame)':''));});
+ok('D2 flying tilted down 20 s (cruise + turns) low over a town, Behind you / Close: no frame step over 6 deg, the tilt held',()=>{
+ for(const view of ['behind','close'])for(const desk of [true,false]){const st=rig({ctx:town(),y:12,desk,view,prod:true});st.step(1/30,1);st.d.setView(view,true);for(let i=0;i<60;i++)st.step(1/30,1);tilt(st,-50);const v=st.d.look.v;let pp=camOf(st),ms=0;
+  for(let i=0;i<600;i++){const sx=Math.sin(i/50)*.8,sy=-1,ax=st.ax||{c:1,s:0},ix=sx*ax.c-sy*ax.s,iz=-sx*ax.s-sy*ax.c,n=Math.hypot(ix,iz);st.p.vx=ix/n*18;st.p.vz=iz/n*18;st.p.x+=st.p.vx/30;st.p.z+=st.p.vz/30;st.p.face=Math.atan2(st.p.vx,st.p.vz);st.step(1/30,1,sx,sy);
+   const q=camOf(st);ms=Math.max(ms,Math.abs(C.angWrap(q.y-pp.y))*DEG,Math.abs(q.p-pp.p)*DEG);pp=q;}
+  assert.ok(ms<=6,view+(desk?' desk':' phone')+' step '+ms.toFixed(2));assert.ok(Math.abs(st.d.look.v-v)<1e-9,'held');}});
+ok('D3 the camera button while tilted (each view, up + down, desk + phone): the list shows the next view at once, the tilt eases off (<= 6 deg a frame), then the normal switch: no frame step over the live switch\'s own',()=>{
+ const order=['behind','eye','close','classic'];for(const view of order)for(const deg of [40,-25])for(const desk of [true,false]){
+  const run=tiltIt=>{const st=rig({ctx:flat,desk,view}).settle(90);if(tiltIt){up(st,deg);for(let i=0;i<40;i++)st.step();}const nx=order[(order.indexOf(view)+1)%4];st.d.clearTilt();st.d.setView(nx);const shown=st.d.view;let pp=camOf(st),ms=0,n=0;
+   for(let i=0;i<120;i++){st.step();const q=camOf(st);const s1=Math.max(Math.abs(C.angWrap(q.y-pp.y))*DEG,Math.abs(q.p-pp.p)*DEG);ms=Math.max(ms,s1);pp=q;if(st.d.target!==nx)n++;}return {ms,n,shown,nx,st};};
+  const a=run(true),b=run(false);assert.equal(a.shown,a.nx,'shown at once');assert.equal(a.st.d.target,a.nx,'switched');assert.equal(a.st.d.look.v,0);
+  assert.ok(a.ms<=Math.max(6,b.ms)+.5,view+' '+deg+(desk?' desk':' phone')+': tilted switch step '+a.ms.toFixed(2)+' vs level '+b.ms.toFixed(2));assert.ok(a.n<=40,'waits <= 0.67 s '+a.n);}});
+ok('D4 walking tilted up past a wall that pulls the arm in at once, and under a canopy: the pitch moves <= 6 deg a frame; the waist in frame under the canopy',()=>{
+ for(const desk of [true,false]){const ctx={...flat,walls:C.boxGrid([{x:0,z:-6.2,w:3,d:1,floor:0,top:6},{x:2.2,z:-14,w:1,d:1,floor:0,top:6}]),roofs:C.boxGrid([{x:0,z:-22,w:8,d:8,floor:2.6,top:3}])};
+  const st=rig({desk,ctx,face:Math.PI}).settle(90);up(st,40);for(let i=0;i<30;i++)st.step();let pp=st.pitch(),ms=0,out=0;
+  for(let i=0;i<240;i++){st.p.vx=0;st.p.vz=-1.5;st.p.z-=1.5/60;st.p.face=Math.PI;if(i%20===0){st.d.orbitBy(0,true);st.d.pitchBy(.01);}else if(i%20===1)st.d.orbitBy(0,false);st.step(1/60,0,0,-1);const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;const w=st.ndc(st.p.x,st.p.y+1,st.p.z);if(st.p.z<-18&&!(w.y>-1.02))out++;}
+  assert.ok(ms<=6.01,(desk?'desk':'phone')+' pitch step '+ms.toFixed(2));assert.equal(out,0,'waist out of frame under the canopy '+out);}});
+ok('D5 the return in the production frame: tilt, stand 3 s (holds), walk: eases from ~1.2 s, level by ~2.0 s (+- 0.15); Eye level 3 s + 1.2 s',()=>{
+ for(const view of ['behind','close','classic','eye'])for(const desk of [true,false]){const st=rig({ctx:flat,desk,view,prod:true}).settle();up(st,40);for(let i=0;i<180;i++)st.step();const t0=st.d.look.t;assert.ok(t0>0,'tilted');let start=null,back=null;
+  for(let i=0;i<360;i++){st.p.vx=0;st.p.vz=4;st.p.z+=4/60;st.p.face=0;st.step(1/60,0,0,-1);if(start===null&&st.d.look.t<t0-1e-9)start=(i+1)/60;if(back===null&&Math.abs(st.d.look.v)<.5/DEG)back=(i+1)/60;}
+  const [h,b]=view==='eye'?[L.eyeHold,L.eyeBack]:[L.hold,L.back];assert.ok(start!==null&&Math.abs(start-h)<.1,view+' ease starts '+start);assert.ok(back!==null&&back<=h+b+.3,view+' level by '+back);}});
+
+console.log((failed?failed+' FAILED':'look-up: all ok')+(PROD?' (production frame)':''));
+if(!PROD&&!process.env.LOOKUP_ONE){const r=cp.spawnSync(process.execPath,[__filename],{env:{...process.env,LOOKUP_PROD:'1'},stdio:'inherit'});if(r.status)failed++;}
+process.exit(failed?1:0);

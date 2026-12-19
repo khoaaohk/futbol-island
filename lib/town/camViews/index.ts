@@ -412,7 +412,8 @@ function createRuntime(){
  const vg=createViewGesture({orbit:(dx,live)=>d.orbitBy(dx,live),pitch:dy=>d.pitchBy(dy),W:()=>innerWidth,zone:(x,y)=>inZones(x,y,(hud=hudControls()).zones),near:(x,y)=>hud?nearMiss(x,y,hud.rs):-1,fire:i=>fireControl(hud?.els[i]),hold:()=>!!joy()?.dataset.pinch});
  const isTouch=(e:PointerEvent)=>e.pointerType!=='mouse';
  addEventListener('pointerdown',e=>{if(!onView(e)){if((e.target as Element|null)?.closest?.(HUD_SEL))vg.press(e.pointerId,performance.now());return;}if(e.pointerId===stick.id||d.forced)return;/* CAM-FIX-6 (F; owner, phone: "a one-finger drag does not rotate the view during jetpack flight"): flying, the left thumb holds the stick, so the drag is the SECOND touch, which `!e.isPrimary` threw away (on foot he stood still and dragged with the first finger). Any one finger on the view that is not the stick is the drag; one drag at a time */vg.start(e.pointerId,e.clientX,e.clientY,performance.now(),isTouch(e));},true);
- addEventListener('pointermove',e=>vg.move(e.pointerId,e.clientX,e.clientY,performance.now()),true);
+ addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&e.buttons===0&&vg.down===e.pointerId){vg.cancel(e.pointerId);return;}/* LOOK-2: a mouse released outside the window (no pointerup): the drag ends, so a held tilt can ease back */vg.move(e.pointerId,e.clientX,e.clientY,performance.now());},true);
+ addEventListener('blur',()=>{if(vg.down>=0)vg.cancel(vg.down);});/* LOOK-2 */
  addEventListener('pointerup',e=>{const r=vg.end(e.pointerId,e.clientX,e.clientY,performance.now());if(r==='none')return;if(r==='drag'||r==='near'){dragged=performance.now();e.stopPropagation();return;}if(r!=='tap'||!onView(e))return;const t=performance.now();if(t-lastTap<320){d.resetOrbit();lastTap=0;}else lastTap=t;},true);
  addEventListener('pointercancel',e=>vg.cancel(e.pointerId),true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);

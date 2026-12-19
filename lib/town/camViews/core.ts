@@ -486,7 +486,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
  const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
- const LK=newLook(),S6=newPose();let lkRide=false,lkFly=false;/* LOOK-UP */
+ const LK=newLook(),S6=newPose();let lkRide=false,lkFly=false,lkE=0,pendV:ViewId|null=null;/* LOOK-UP; LOOK-2: lkE = the tilt's extra pitch drawn (rate-capped), pendV = a view switch waiting for the tilt to ease off */
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
  const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
@@ -590,13 +590,15 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   at Get off while the far is already the island's: the joint test never matched -> 'override' held for good (fov 66 at Original's pose) */
   const f=cam.fov===lens.fov&&cam.fov!==lens.fov0,r=cam.far===lens.far&&cam.far!==lens.far0,n=cam.near===lens.near&&cam.near!==lens.near0;if(f||r||n){if(f)cam.fov=lens.fov0;if(r)cam.far=lens.far0;if(n)cam.near=lens.near0;cam.updateProjectionMatrix();}}
  const api={
-  get view(){return chosen;},
+  get view(){return pendV??chosen;},
   get target(){return target;},
   get writing(){return writing&&!freeze;},/* CAM-P0j: the release hold's redraw of the last owner's pose is not the view */
   get forced(){return chosen!=='classic'&&(held||claimed());},
   owners(){return [...claims,...frameClaims,...(detected?['override']:[])];},
   subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
-  setView(id:ViewId,instant=false){if(id===chosen)return;chosen=id;resetH=false;LK.t=LK.v=LK.w=0;LK.ret=-1;/* LOOK-UP: the switch eases from the drawn pose */raiseTo=0;if(inited&&Math.hypot(tvx,tvz)<TURN.min){h=hPrev=lastFace;}if(!held&&!claimed()){if(!writing&&id!=='classic'){/* from settled Classic */viewPose('classic',env,h,D);}
+  setView(id:ViewId,instant=false){/* LOOK-2 (REL-11: the camera button while tilted drew a 47-61 deg frame step; a live switch is 17.6): while a tilt is drawn the switch WAITS for it to ease off (<= LOOK.stepMax a frame, LOOK.wSwitch), then runs from the level pose exactly as live */
+   if(!instant&&inited&&!held&&!claimed()&&(Math.abs(LK.v)>LOOK.swEps||pendV!==null)){pendV=id===chosen?null:id;LK.t=0;LK.ret=-1;emit();return;}pendV=null;
+   if(id===chosen)return;chosen=id;resetH=false;LK.t=LK.v=LK.w=0;LK.ret=-1;lkE=0;/* LOOK-UP: the switch eases from the drawn pose */raiseTo=0;if(inited&&Math.hypot(tvx,tvz)<TURN.min){h=hPrev=lastFace;}if(!held&&!claimed()){if(!writing&&id!=='classic'){/* from settled Classic */viewPose('classic',env,h,D);}
     const ld=!instant&&writing&&Ld.ok?{x:env.px+Ld.dx,y:env.py+Ld.dy,z:env.pz+Ld.dz,lx:env.px+Ld.lx,ly:env.py+Ld.ly,lz:env.pz+Ld.lz,fov:Ld.fov,far:Ld.far} as Pose:undefined;
     startBlend(id,instant?1e-6:ld?VIEW_EASE_S:SWITCH_S,ld);if(instant){/* CAM-FIX-6: start AT the end state (the boot's saved / default view): no frame of the snapshot (before the first post() the snapshot is of an empty env) */u=uPrev=1;fromSnap=false;}if(id==='side'&&inited)pickSide(Math.atan2(tvx,tvz));}emit();},
   claim(owner:string){if(!claims.has(owner)){claims.add(owner);emit();}},
@@ -672,7 +674,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    lastFace=f.face;if(!inited){inited=true;headingInit(arrivalHeading(f.face));}
    /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
       view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
-   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;LK.t=LK.v=LK.w=0;LK.ret=-1;/* LOOK-UP */headingInit(arrivalHeading(f.face));}
+   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;LK.t=LK.v=LK.w=0;LK.ret=-1;lkE=0;/* LOOK-UP */headingInit(arrivalHeading(f.face));}
    pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(arrivalHeading(f.face));}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    {const was=flyOn;flyOn=!!(f.bits&1);fvx=f.vx;fvz=f.vz;/* FLY-TURN: take-off / landing under today's scheme switches the steering path: no turn state carries across */
@@ -689,8 +691,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    const al=acc/STEP;
    /* LOOK-UP: the tilt's frame (limits from the last drawn frame's own pitch; a claim snaps it off). FLIGHT: it holds (no return on
       movement, a boost leaves it alone); landing eases it back (the foot rules take over) */
+   if(pendV!==null&&(Math.abs(LK.v)<=LOOK.swEps||held||c)){const v=pendV,wr=writing;pendV=null;LK.t=LK.v=LK.w=0;if(target==='classic'&&orbit===0)writing=false;/* from Original: as from its settled camera (live: the 0.9 s switch) */api.setView(v);writing=wr;}/* LOOK-2: the waiting switch, once level */
    if(held||c||target==='side'){LK.t=LK.v=LK.w=0;LK.ret=-1;LK.mv=0;}
-   else{if(lkFly&&!flyOn&&LK.t!==0&&LK.ret<0){LK.ret=0;LK.from=LK.t;}const eyeFoot=target==='eye'&&!f.ride;lkRide=!!f.ride;lookTick(LK,f.dt,{drag:orbitHeld,moving:!flyOn&&Math.max(Math.hypot(f.vx,f.vz),f.jv??0)>TURN.min/* REL-11: f.vx / f.vz are 0 on futbolisland.app (__fi2.velocity is dev-only): Town's speed (jv) */,hold:flyOn?Infinity:eyeFoot?LOOK.eyeHold:LOOK.hold,back:eyeFoot?LOOK.eyeBack:LOOK.back});
+   else{if(lkFly&&!flyOn&&LK.t!==0&&LK.ret<0){LK.ret=0;LK.from=LK.t;}const eyeFoot=target==='eye'&&!f.ride;lkRide=!!f.ride;lookTick(LK,f.dt,{drag:orbitHeld,moving:!flyOn&&Math.max(Math.hypot(f.vx,f.vz),f.jv??0)>TURN.min/* REL-11: f.vx / f.vz are 0 on futbolisland.app (__fi2.velocity is dev-only): Town's speed (jv) */,hold:flyOn?Infinity:eyeFoot?LOOK.eyeHold:LOOK.hold,back:eyeFoot?LOOK.eyeBack:LOOK.back,w:pendV!==null?LOOK.wSwitch:LOOK.w});
     LK.arm+=((dollyK>0||craneK>0||slideK>0?0:1)-LK.arm)*(1-Math.exp(-LOOK.armRate*Math.min(f.dt,.25)));if(LK.arm>.999)LK.arm=1;else if(LK.arm<.001)LK.arm=0;}
    lkFly=flyOn;const settledClassic=target==='classic'&&u>=1&&orbit===0&&LK.v===0&&LK.t===0;
    if(heldHard&&held&&!c&&Ld.ok&&chosen!=='classic'){/* CAM-P0j: the release hold redraws the last drawn pose (the lens stays the last owner's) */
@@ -702,8 +705,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
    live(target,al,B);
    let lkP0=0;const lkF=smoother(flyK);{const p0=pitchOf(B),[lo,hi]=flyOn?lookLimitsFly(target,p0):lookLimits(target,p0,B.fov,!!f.ride);LK.lo=lo;LK.hi=hi;lkP0=p0;/* LOOK-UP stage A: the lens (orbit views) */
-    if(LK.v!==0&&target!=='eye'&&target!=='side'){if(lkF>0){/* flight: the lens orbits round the look point (over the flyer to look down, under it to look up) */S6.x=B.x;S6.y=B.y;S6.z=B.z;S6.lx=B.lx;S6.ly=B.ly;S6.lz=B.lz;lookOrbitAt(S6,env.px,env.py+LOOK.q,env.pz,pitchToward(B,env.px,env.py+LOOK.q,env.pz)+LOOK.flyLens*LK.v);
-      const g=ctxOf()?.ground;if(g){const gy=g(S6.x,S6.z)+LOOK.arm.behind.y;if(S6.y<gy){S6.ly+=gy-S6.y;S6.y=gy;}}}
+    if(LK.v!==0&&target!=='eye'&&target!=='side'){if(lkF>0){/* flight: the lens orbits round the look point (over the flyer to look down, under it to look up). LOOK-2: Behind you's orbit runs AFTER the wall ladder (stage B): the ladder ran on the orbited lens high over the flyer and stepped (cruise 13.8 deg frames, a dash 154 deg); here S6 = its untilted lens */S6.x=B.x;S6.y=B.y;S6.z=B.z;S6.lx=B.lx;S6.ly=B.ly;S6.lz=B.lz;if(target!=='behind'){lookOrbitAt(S6,env.px,env.py+LOOK.q,env.pz,pitchToward(B,env.px,env.py+LOOK.q,env.pz)+LOOK.flyLens*LK.v);
+      const g=ctxOf()?.ground;if(g){const gy=g(S6.x,S6.z)+LOOK.arm.behind.y;if(S6.y<gy){S6.ly+=gy-S6.y;S6.y=gy;}}}}
      if(lkF>=1){B.x=S6.x;B.y=S6.y;B.z=S6.z;B.lx=S6.lx;B.ly=S6.ly;B.lz=S6.lz;}else{if(LK.v>0){const fy0=ctxOf()?.floor?.()??env.py,fl=Math.min(env.py,fy0);lookArm(B,env.px,env.pz,Math.min(1,LK.v/Math.max(hi,1e-3))*LK.arm,lookArmOf(target,!!f.ride),fl);
       const g=ctxOf()?.ground;if(g&&target!=='behind'){const gy=g(B.x,B.z)+LOOK.arm.behind.y;if(B.y<gy){B.ly+=gy-B.y;B.y=gy;}}/* Close / Original: no arm floor of their own */}
      else lookOrbit(B,p0+LK.v);
@@ -994,11 +997,18 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    {const rr=raisePrev+(raise-raisePrev)*al;if(rr>1e-4)raisePose(D,env.px,env.py,env.pz,rr,D);}
    /* CAM-P0j (M8): still inside a building box at the top step (a tall facade beside the walker): pulled in along the arm until outside it */
    if(ctx&&high&&ctx.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
-   if(LK.v!==0){/* LOOK-UP stage B: the view's tilt on the lens the ladder left (up: never past the pitch that keeps the player low in frame; Eye level: the head) */const pc=pitchOf(D);
+   if(LK.v!==0){/* LOOK-UP stage B: the view's tilt on the lens the ladder left (up: never past the pitch that keeps the player low in frame; Eye level: the head) */
+    if(target==='behind'&&lkF>0){/* LOOK-2: Behind you's flight orbit round the flyer (stage A's, moved here: after the ladder; rigid with the flyer, so a dash changes nothing) */lookOrbitAt(D,env.px,env.py+LOOK.q,env.pz,pitchToward(D,env.px,env.py+LOOK.q,env.pz)+LOOK.flyLens*LK.v*lkF);
+     const g=ctx?.ground;if(g){const gy=g(D.x,D.z)+LOOK.arm.behind.y;if(D.y<gy){D.ly+=gy-D.y;D.y=gy;}}
+     if(ctx?.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}}
+    const pc=pitchOf(D);
     if(target==='eye'){const R=LOOK.range.eye,Q=LOOK.fly.eye,lo=(R[0]+(Q[0]-R[0])*lkF)*LK_D,hi=(R[1]+(Q[1]-R[1])*lkF)*LK_D;lookAim(D,Math.max(lo,Math.min(hi,pc+LK.v)));}
-    else{const pf=Math.max(pc,Math.min(lkP0+LK.v,framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov)));let p=pf;
-     if(lkF>0){/* flight: the asked pitch, the flyer kept between LOOK.k below and LOOK.kTop above the centre */const e=Math.atan2(env.py+LOOK.q-D.y,Math.hypot(env.px-D.x,env.pz-D.z)),th=Math.tan(D.fov*Math.PI/360),pF=Math.max(e-Math.atan(LOOK.kTop*th),Math.min(e+Math.atan(LOOK.k*th),lkP0+LK.v));p=pf+(pF-pf)*lkF;}
-     lookAim(D,p);}/* never steeper down than the ladder left it (a short / steep arm looks at the player: LEGAL.shortLook) */}
+    else{const fp=framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov),pf=Math.max(pc,Math.min(lkP0+LK.v,fp));let p=pf;
+     if(LK.v>0&&lkF<1){/* LOOK-2: on foot / a ride, up: the waist kept in frame (under a canopy / a short arm the chin rule alone let the walker leave the bottom), never above the ladder's own pitch's limit */const pw=Math.min(pf,Math.max(pc,waistPitch(D,env.px,env.py,env.pz,D.fov)));p=pf+(pw-pf)*(1-lkF);}
+     if(lkF>0){/* flight: the asked pitch, the flyer kept between LOOK.k below and LOOK.kTop above the centre */const e=Math.atan2(env.py+LOOK.q-D.y,Math.hypot(env.px-D.x,env.pz-D.z)),th=Math.tan(D.fov*Math.PI/360),pF=Math.max(e-Math.atan(LOOK.kTop*th),Math.min(e+Math.atan(LOOK.k*th),lkP0+LK.v));p=p+(pF-p)*lkF;}
+     /* LOOK-2 (REL-11: walking tilted drew one-frame pitch steps of 14 / 23 deg: the arm pulled in at once and the chin limit jumped with it): the tilt's extra pitch over the ladder's moves <= LOOK.stepMax a frame */
+     const e0=p-pc;lkE=f.reduced?e0:lkE+Math.max(-LOOK.stepMax,Math.min(LOOK.stepMax,e0-lkE));lookAim(D,pc+lkE);}/* never steeper down than the ladder left it (a short / steep arm looks at the player: LEGAL.shortLook) */}
+   else lkE=0;
    if(target==='behind'&&flyK>0)flyHorizon(D,env.px,env.py+FLY_HOR.chest,env.pz,smoother(flyK)*(1-(env.chute||0))*(LK.v<0?1-smoother(-LK.v/LOOK.flyHor):1));/* LOOK-UP: a look down is not pulled back to the horizon (faded out over the first LOOK.flyHor) *//* CAM-FIX-9 (5): not under the canopy (it lifted the look: the canopy behind the HUD) *//* CAM-FIX-6 (E) */
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
@@ -1057,7 +1067,10 @@ export type Director=ReturnType<typeof createDirector>;
 const LK_D=Math.PI/180;
 export const LOOK={cone:8*LK_D,full:20*LK_D,mem:40,w:14,max:Math.PI,stepMax:6*LK_D,hold:1.2,back:.8,eyeHold:3,eyeBack:1.2,
  range:{behind:[-35,55],close:[-35,55],classic:[-90,25],eye:[-60,75],side:[0,0]} as Record<ViewId,readonly [number,number]>,
- arm:{behind:{dh:1.6,y:.65},ride:{dh:3.2,y:.65},close:{dh:2.2,y:.65},classic:{dh:14,y:.65}},q:1.5,k:.72,armRate:4,
+ arm:{behind:{dh:2.8,y:.65},ride:{dh:3.2,y:.65},close:{dh:2.8,y:.65},classic:{dh:14,y:.65}},q:1.5,k:.72,armRate:4,
+ /** LOOK-2 (REL-11 phone: the head filled the lower frame at 1.6 m; under the West halt canopy the walker left the frame): the arm stays >= 2.8 m on foot
+  *  (Behind / Close, when clear behind) and the up tilt never lifts the WAIST (feet + waist.y) past waist.k of the half-height below the centre */waist:{y:1,k:1},
+ /** LOOK-2: a view switch while tilted waits until the tilt drawn is within swEps (rad) of level, the tilt easing off with this spring */swEps:.4*LK_D,wSwitch:24,
  /** FLIGHT (owner Dec 19: "also allow panning down when flying to look down too"): absolute pitch ranges (deg) */
  fly:{behind:[-70,35],close:[-70,35],classic:[-80,0],eye:[-80,60],side:[0,0]} as Record<ViewId,readonly [number,number]>,
  /** flight: the lens orbits this share of the tilt (the view the rest: the flyer sits above the centre looking down, below it looking up) */flyLens:.85,
@@ -1074,6 +1087,8 @@ export function lookShare(ex:number,ey:number){const a=Math.atan2(Math.abs(ey),M
 export function lookAim(o:Pose,p:number){const fx=o.lx-o.x,fy=o.ly-o.y,fz=o.lz-o.z,hd=Math.hypot(fx,fz),L=Math.hypot(hd,fy);if(hd<1e-6)return;const c=Math.cos(p)*L/hd;o.lx=o.x+fx*c;o.lz=o.z+fz*c;o.ly=o.y+Math.sin(p)*L;}
 /** the highest pitch that keeps (px, qy, pz) LOOK.k of the half-height below the frame's centre (vertical fov in deg) */
 export function framePitch(o:{x:number;y:number;z:number},px:number,qy:number,pz:number,fov:number){return Math.atan2(qy-o.y,Math.hypot(px-o.x,pz-o.z))+Math.atan(LOOK.k*Math.tan(fov*Math.PI/360));}
+/** LOOK-2: the highest pitch that keeps the waist (feet py + LOOK.waist.y) LOOK.waist.k of the half-height below the centre */
+export function waistPitch(o:{x:number;y:number;z:number},px:number,py:number,pz:number,fov:number){return Math.atan2(py+LOOK.waist.y-o.y,Math.hypot(px-o.x,pz-o.z))+Math.atan(LOOK.waist.k*Math.tan(fov*Math.PI/360));}
 /** Up (u 0..1): the lens down toward floor + c.y and in toward c.dh m (never further / higher than it is), the look point moved with it */
 export function lookArm(o:Pose,px:number,pz:number,u:number,c:{dh:number;y:number},floorY:number){const wx=o.x-px,wz=o.z-pz,d0=Math.hypot(wx,wz);if(d0<1e-4||!(u>0))return;
  const dT=d0+(Math.min(d0,c.dh)-d0)*u,yT=o.y+(Math.min(o.y,floorY+c.y)-o.y)*Math.min(1,u*1.5),nx=px+wx/d0*dT,nz=pz+wz/d0*dT,ex=nx-o.x,ey=yT-o.y,ez=nz-o.z;
@@ -1090,14 +1105,14 @@ export const lookArmOf=(id:ViewId,ride:boolean)=>id==='behind'?(ride?LOOK.arm.ri
 /** the tilt limits (rad, relative to the view's own pitch p0) for a view: its absolute range, and up no higher than the open-ground
  *  frame limit at the full arm (orbit views) */
 export function lookLimits(id:ViewId,p0:number,fov:number,ride:boolean){const r=LOOK.range[id]??[0,0];let hi=r[1]*LK_D;
- if(id!=='eye'&&id!=='side'){const c=lookArmOf(id,ride);hi=Math.min(hi,Math.atan2(LOOK.q-c.y,c.dh)+Math.atan(LOOK.k*Math.tan(fov*Math.PI/360)));}
+ if(id!=='eye'&&id!=='side'){const c=lookArmOf(id,ride),th=Math.tan(fov*Math.PI/360);hi=Math.min(hi,Math.atan2(LOOK.q-c.y,c.dh)+Math.atan(LOOK.k*th),Math.atan2(LOOK.waist.y-c.y,c.dh)+Math.atan(LOOK.waist.k*th));}
  return [id==='classic'?0:Math.min(0,r[0]*LK_D-p0),Math.max(0,hi-p0)] as const;}
 /** one frame of the tilt: the return rule, then the critically damped follow (rate + per-frame step capped) */
-export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:number;back:number}){if(!(dt>0))return;dt=Math.min(dt,.25);
+export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:number;back:number;w?:number}){if(!(dt>0))return;dt=Math.min(dt,.25);
  if(s.t<s.lo)s.t=s.lo;else if(s.t>s.hi)s.t=s.hi;
  if(o.drag){s.mv=0;s.ret=-1;}else if(o.moving)s.mv+=dt;else s.mv=0;
  if(s.ret<0&&s.mv>o.hold&&s.t!==0){s.ret=0;s.from=s.t;}
  if(s.ret>=0){s.ret+=dt;const u=Math.min(1,s.ret/o.back);s.t=s.from*(1-smoother(u));if(u>=1){s.t=0;s.ret=-1;}}
- const v0=s.v,W=LOOK.w;let r=dt;while(r>1e-9){const h=Math.min(r,1/120);r-=h;const a=W*W*(s.t-s.v)-2*W*s.w;s.w=Math.max(-LOOK.max,Math.min(LOOK.max,s.w+a*h));s.v+=s.w*h;}
+ const v0=s.v,W=o.w??LOOK.w;let r=dt;while(r>1e-9){const h=Math.min(r,1/120);r-=h;const a=W*W*(s.t-s.v)-2*W*s.w;s.w=Math.max(-LOOK.max,Math.min(LOOK.max,s.w+a*h));s.v+=s.w*h;}
  if(s.v-v0>LOOK.stepMax)s.v=v0+LOOK.stepMax;else if(v0-s.v>LOOK.stepMax)s.v=v0-LOOK.stepMax;
  if(Math.abs(s.t-s.v)<1e-4&&Math.abs(s.w)<1e-3){s.v=s.t;s.w=0;}}
