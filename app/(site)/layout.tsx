@@ -42,6 +42,8 @@ export default function SiteLayout({children}:{children:React.ReactNode}){
    <a href="/privacy">Privacy</a>
    <a href="/about">About</a>{/* Nov 20 2026: About and Safety left the header (SiteNav.tsx); they live here now */}
    <a href={SAFE_GUIDE.path}>Safety</a>
+   {/* Dec 18 2026 (owner): WSV Labs, the soccer marketplace, links to Futbol Island; the same in return, in the site footer */}
+   <a href="https://wsvlabs.com/" rel="noopener">WSV Labs</a>
    <LangSwitch/>{/* EN | ES where the page has a Spanish version (Nov 15 2026) */}
   </div>
   </footer>

@@ -30,6 +30,7 @@ export default function EsLayout({children}:{children:React.ReactNode}){
    <a href={toEs('/')}>Qué hay en la isla</a>
    <a href={toEs('/about')}>Acerca de</a>{/* Nov 20 2026: About and Safety left the header (SiteNavEs.tsx) */}
    <a href={toEs('/safe-football-game-for-kids')}>Seguridad</a>
+   <a href="https://wsvlabs.com/" rel="noopener">WSV Labs</a>{/* Dec 18 2026 (owner): the link in return, as in the English footer */}
    <a href={toEs('/about/how-we-check-facts')}>Cómo revisamos los datos</a>
    <a href="/privacy">Privacidad (en inglés)</a>
    <LangSwitch/>
