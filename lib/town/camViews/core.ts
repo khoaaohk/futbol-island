@@ -608,6 +608,9 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** REL-7 (h; owner: the camera and the player turn together): after a drag in Behind you / Eye level, standing on foot (a2 / c), the
    *  heading the body faces (Town: motion facing), else undefined */
   faceNow(){return dragFace&&writing&&(target==='behind'||target==='eye')?h:undefined;},
+  /** BOOST-2: flying in Behind you / Eye level the view IS the heading (turn-with-view): a dash / boost goes along it (Town: jetActions.start),
+   *  not along the body's last travel (a drag while hovering turns the view and leaves the body ~15 deg off); undefined = the body's yaw */
+  dashHeading(){return writing&&flyRigid()&&(target==='behind'||target==='eye')?h:undefined;},
   orbitBy(rad:number,held:boolean){orbitHeld=held;if(!rad)return;/* CAM-FIX-6 (F): flying, a drag turns the view and it STAYS turned, as on foot (was a look-around that eased back on release: "it does not rotate") */if(target==='behind'||target==='eye'){h=angWrap(h-rad);hPrev=angWrap(hPrev-rad);resetH=false;if(CB&&!flyOn&&!fRide)dragFace=true;/* REL-7 (h) */return;}
    if(target==='side'){sideH=angWrap(sideH-rad);sideHPrev=angWrap(sideHPrev-rad);return;}orbitReset=false;orbit=angWrap(orbit-rad);},
   /** Back to the view's own angle (double-click / double-tap, or 'Reset angle' in the list): eased. */
