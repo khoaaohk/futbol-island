@@ -213,6 +213,8 @@ export const SIDE_FAST={rate:1.4,max:2.2,acc:9};
 export const FOOT_LEAD={tau:.14,max:.6};
 /** REL-6: a2 / c walking: a held dolly spot further than this (rad) off behind the travel lets go at once (DOLLY10.walkCone = 46 deg spots stay) */
 export const REL6_FREE=.85;
+/** REL-6: a stick swept round the rim into the back cone starts the turn-round only after this long there (s) */
+export const REL6_SWEEP=.35;
 export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
 export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
@@ -417,6 +419,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
  const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,CBB=ctl==='b'?CTL.b:null;
  /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
+ let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */
  let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
  /* FLY-TURN: turn-with-view (the FEEL-1 a2 / c path) in flight in every scheme; the command's lead for the jetpack's velocity lag */
@@ -492,7 +495,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   fRide=!!f.ride;
   if(low&&(CB||CBB&&target==='eye'||flyRigid())){/* FEEL-1 a2 / c (B's Eye level = a2: no body to follow): turn-with-view, analogue */const P=CB??CTL.a2,id=CB?ctl as 'a2'|'c':'a2';
    const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from)),max=(flyOn?P.fly:env.phone?P.max.phone:P.max.desk)*(1-P.rideSlow*rk),ab=Math.abs(rawAng),backIn=fOn&&ab>=BACK_CONE;
-   if((fbm===0||fbm===4)&&backIn){fbH0=fbm===4?fbH0:h;fbt=0;fbSg=Math.abs(ab-Math.PI)>.03?-Math.sign(rawAng):Math.abs(fw)>.05?Math.sign(fw):1;fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);}
+   /* REL-6 (phone: a thumb circling the rim flipped the view 180 deg at every pass through the bottom): a stick SWEPT into the back cone
+      by a small continuous step from a side push (no let-go, no jump) is not a turn-round unless held there REL6_SWEEP s */
+   if(!backIn)fSwept=false;else if(fBackT===0)fSwept=fPrevOn&&fPrevAb<BACK_CONE&&ab-fPrevAb<.6/* entered by a small continuous step round the rim */;fBackT=backIn?fBackT+STEP:0;fPrevOn=fOn;fPrevAb=ab;
+   if((fbm===0||fbm===4)&&backIn&&(!fSwept||fBackT>=REL6_SWEEP)){fbH0=fbm===4?fbH0:h;fbt=0;fbSg=Math.abs(ab-Math.PI)>.03?-Math.sign(rawAng):Math.abs(fw)>.05?Math.sign(fw):1;fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);}
    if(fbm===1){fbt+=STEP;[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<P.exit)fbm=0;else if(fbt>=P.stepT){fbm=2;fbt=0;fbH0=h;fbTg=angWrap(h+Math.PI);}}
    else if(fbm===2){fbt+=STEP;if(fbt-STEP<BACK_BRUSH&&(!fOn||ab<P.exit))fbm=4;/* FLY-TURN: the time HELD (fbt counts this step too: a 0.1 s tap was read as 0.13 s and turned right round) *//* a brush: the rate carries into the normal turn */
     else if(f.reduced){h=fbTg;fw=fwv=0;fbm=fOn&&ab>=P.exit?3:0;}else{[h,fw]=backStep(h,fw,fbTg,STEP,target==='eye'?BACK_EYE_A2:{acc:P.backAcc,max:P.backMax},fbSg);/* FLY-TURN: Eye level keeps CAM-SH's gentler first-person cap (<= 360 deg/s) */fwv=0;if(Math.abs(angWrap(fbTg-h))<1e-4&&fw===0)fbm=fOn&&ab>=P.exit?3:0;}}
