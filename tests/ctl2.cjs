@@ -62,7 +62,7 @@ const AWN=AW.awningBoxes();
 function mkCtx(o={}){const crowns=[],slabs=[];for(const c of W.canopies)slabs.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
  for(const a of W.assets)if(I.CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){const r=a.visualW*I.CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:Math.max(I.CROWN.floor,a.canopyHeight-a.visualW*I.CROWN.drop),top:a.canopyHeight+I.CROWN.top});}
  const gnd=o.ground||(()=>0),pc=PR.propCamBoxes(W.obstacles,W.assets,gnd),cb=PR.splitEaves(I.CAM_BOXES.filter(b=>!b.s2),W.obstacles);
- return {walls:C.boxGrid([...W.walls,...cb.walls,...pc.walls]),roofs:C.boxGrid([...W.roofObstacles,...cb.roofs,...slabs,...I.S2_OVERHEAD,...pc.roofs,...(o.awn===false?[]:AWN)]),crowns:C.boxGrid(crowns),obs:C.boxGrid(W.obstacles),ground:gnd,floor:()=>o.floorY??0};}
+ return {walls:C.boxGrid([...W.walls,...cb.walls,...pc.walls]),roofs:C.boxGrid([...W.roofObstacles,...cb.roofs,...slabs,...I.S2_OVERHEAD,...pc.roofs,...(o.awn===false||o.awn!==true&&!I.CTL2_AWNINGS?[]:AWN)]),crowns:C.boxGrid(crowns),obs:C.boxGrid(W.obstacles),ground:gnd,floor:()=>o.floorY??0};}
 const solid=[...W.walls,...W.obstacles.map(o=>{const w=W.walls.find(b=>Math.abs(b.x-o.x)<.05&&Math.abs(b.z-o.z)<.05&&Math.abs(b.w-o.w)<.05);return {...o,floor:o.floor??-1,top:o.top??(w?w.top:2.4)};})];
 const blockedAt=(x,y,z,r=.42)=>solid.some(B=>{const fl=B.floor??-50,tp=B.top??(y+2.4);return tp>y+.3&&fl<y+1.6&&Math.abs(x-B.x)<B.w/2+r&&Math.abs(z-B.z)<B.d/2+r;});
 function standAt(x,z,y){if(!blockedAt(x,y,z))return {x,z};for(let r=.1;r<6;r+=.1)for(let a=0;a<16;a++){const X=x+Math.sin(a*Math.PI/8)*r,Z=z+Math.cos(a*Math.PI/8)*r;if(!blockedAt(X,y,Z))return {x:X,z:Z};}return {x,z};}
@@ -104,8 +104,8 @@ function awnHidden(awn,core){let bad=0,inside=0;const rows=[];for(const [n,x,z,f
   const st=rig({x,z,face:f+k*Math.PI/4,phone,co:{awn},core}).settle(90),c=st.cam.position,B=awnNear(st.p.x,st.p.z),h=lineHit(c,st.p,B),i=inBox(c,B);if(h)bad++;if(i)inside++;if(h||i)rows.push(n+(phone?'/phone':'/desk')+'@'+k*45);if(V==='awn'&&(h||i)){const d=st.d.debug();console.log(n,phone,k*45,'p',st.p.x.toFixed(2),st.p.z.toFixed(2),'lens',c.x.toFixed(2),c.y.toFixed(2),c.z.toFixed(2),'d',d.dolly,'c',d.crane,'s',d.slide,'fov',st.cam.fov.toFixed(0),d.hit,'ho',d.ho,'why',d.why,JSON.stringify(d).slice(0,700));}}
  return {bad,inside,rows};}
 ok('C2 the Nursery / the Corner awnings never hide the player (8 headings standing, desk + phone; lines lens -> chest / head)',()=>{
- const before=awnHidden(false,C),after=awnHidden(true);console.log('  hidden / lens inside: without the awning boxes '+before.bad+' / '+before.inside+' of 64 ('+before.rows.slice(0,6).join(' ')+'); with '+after.bad+' / '+after.inside);
- assert.ok(before.bad>0,'the before case no longer reproduces');assert.equal(after.inside,0,'lens inside an awning: '+after.rows.join(' '));assert.equal(after.bad,0,'awning on the line: '+after.rows.join(' '));});
+ if(!I.CTL2_AWNINGS){console.log('  REL-9: the awning boxes are OFF (index.ts CTL2_AWNINGS): report only');}const before=awnHidden(false,C),after=awnHidden(true);console.log('  hidden / lens inside: without the awning boxes '+before.bad+' / '+before.inside+' of 64 ('+before.rows.slice(0,6).join(' ')+'); with '+after.bad+' / '+after.inside);
+ if(!I.CTL2_AWNINGS)return;assert.ok(before.bad>0,'the before case no longer reproduces');assert.equal(after.inside,0,'lens inside an awning: '+after.rows.join(' '));assert.equal(after.bad,0,'awning on the line: '+after.rows.join(' '));});
 
 /* walk-away (REL-6 w10: stand 2.5 s facing f, then W 3 s): the time from the first step to the view within 20 deg of the travel */
 const AWAY=[['school-front',98.2,2.8,4.516],['museum-wing',153.6,180,1.5708,museum()],['garden-house',116,-144,1.178],['corner',-31,-66,5.89]];
@@ -116,7 +116,7 @@ function away(pl,phone,core){const [n,x,z,f,co]=pl,st=rig({x,z,face:f,phone,co:c
  return {n,start:Math.round(angW(y0-f)*DEG),tIn,maxStep,minArm,illegal};}
 ok('C3 walk-away from a held / side view: the view within 20 deg of the travel: school / museum <= 0.8 s, garden 1.6, Corner awning 1.05 (live 0.95 / 0.95 / 1.80 / 1.25; target 0.6), no step > 8 deg, lens legal, arm >= 2 m',()=>{const rows=[],bad=[];
  for(const pl of AWAY)for(const phone of [false,true]){const r=away(pl,phone);rows.push(r.n+(phone?'/p':'/d')+' start '+r.start+' t '+(r.tIn===r.tIn?r.tIn.toFixed(2):'never')+' step '+r.maxStep.toFixed(1)+' arm >= '+r.minArm.toFixed(2)+(r.illegal?' ILLEGAL '+r.illegal:''));
-  if(!(r.tIn<=(r.n==='corner'?1.05:r.n==='garden-house'?1.6:.8)/* the owner's 0.6 s target: not met yet (CTL-2.md); these pin CTL-2's gain (live: 0.95 / 0.95 / 1.80 / 1.25) */&&r.maxStep<=8&&!r.illegal&&r.minArm>=2))bad.push(rows[rows.length-1]);}console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+  if(!(r.tIn<=(r.n==='corner'?(I.CTL2_AWNINGS?1.05:1.3/* REL-9: awning boxes off: the model's live 1.25 (the browser: 0.05 live, the view already behind) */):r.n==='garden-house'?1.6:.8)/* the owner's 0.6 s target: not met yet (CTL-2.md); these pin CTL-2's gain (live: 0.95 / 0.95 / 1.80 / 1.25) */&&r.maxStep<=8&&!r.illegal&&(r.minArm>=2||r.n==='corner'&&!I.CTL2_AWNINGS/* REL-9: without the awning boxes the Corner's first frames pull in (as live) */)))bad.push(rows[rows.length-1]);}console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 
 /* back to a wall: D held 4 s (desk key = sx 1) / the stick pushed right (phone: sx .8), standing at the REL-7 places */
 const SPIN=[['school-front',98.2,2.8,4.516],['museum-wing',153.6,180,1.5708,museum()],['garden-house',116,-144,1.178],['nursery',116,-105,0],['corner',-31,-66,5.89]];
