@@ -57,13 +57,13 @@ ok('B6 the body after a hover drag (15 deg off the view) lines up with no frame 
 // window.__fi2.velocity, which only dev hosts have: on futbolisland.app it was 0, a 30 fps dash frame moves 4.3 m, the face is the
 // SPINNING body (jetTwist) -> the view swung with the spin and came back. Every harness runs on 127.0.0.1, where velocity exists.
 function dashCam(vel,fps=30,view='behind'){const cam=new T.PerspectiveCamera(40,390/844,1,500),d=C.createDirector(()=>undefined,{fast:true,ctl:'a2'}),dt=1/fps;const p={x:0,y:28,z:0};let first=true;const tgt=new T.Vector3();
- const step=(face,vx,vz)=>{d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-4*dt));cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
-  d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face,vx,vz,bits:1,reduced:false,phone:true,lowFar:160,alt:28});d.end(cam);d.stickInput(0,0);};
+ const step=(face,vx,vz,jv)=>{d.pre(cam);tgt.set(p.x+18,p.y+23,p.z+30);if(first){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-4*dt));cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
+  d.post(cam,{dt,px:p.x,py:p.y,pz:p.z,face,vx,vz,jv,bits:1,reduced:false,phone:true,lowFar:160,alt:28});d.end(cam);d.stickInput(0,0);};
  for(let i=0;i<60;i++)step(0,0,0);d.setView(view,true);for(let i=0;i<60;i++)step(0,0,0);const h0=d.yaw;let dev=0;
- for(let t=0;t<2;t+=dt){const dash=t<.45,u=Math.min(1,t/.45),spin=dash?2*Math.PI*u*u*(3-2*u):0;if(dash)p.z+=128*dt;step(spin,0,dash&&vel?128:0);dev=Math.max(dev,Math.abs(W(d.yaw-h0))*DEG);}return dev;}
-ok('B7 a 30 fps dash with the body spinning: the view yaw stays put when the director gets the speed (<= 2 deg); without it (the live production frame) it swings',()=>{
+ for(let t=0;t<2;t+=dt){const dash=t<.45,u=Math.min(1,t/.45),spin=dash?2*Math.PI*u*u*(3-2*u):0;if(dash)p.z+=128*dt;step(spin,0,0,dash&&vel?128:0);dev=Math.max(dev,Math.abs(W(d.yaw-h0))*DEG);}return dev;}
+ok('B7 a 30 fps dash with the body spinning: the view yaw stays put when the teleport test gets the speed (vx/vz 0 as production) (<= 2 deg); without it (the live production frame) it swings',()=>{
  for(const v of ['behind','eye']){const good=dashCam(true,30,v),bad=dashCam(false,30,v);console.log('     B7 '+v+' view-yaw peak: speed given '+good.toFixed(2)+' deg, speed 0 (live prod) '+bad.toFixed(1)+' deg');assert.ok(good<=2,v+' '+good);assert.ok(bad>20,'the fault reproduces '+bad);}});
-ok('B8 the speed reaches the camera on every host: Town hands CX.v = velocity; index.ts reads __fi2.velocity ?? cx.v',()=>{
- const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');assert.ok(/CX\.r=rooftop;CX\.v=velocity;/.test(town));assert.ok(/\{const v=F\.velocity\?\?cx\?\.v;fr\.vx=v\?\.x\?\?0;fr\.vz=v\?\.z\?\?0;\}/.test(idx));
+ok('B8 the teleport test gets Town\'s speed on every host (CX.v -> fr.jv); the speed-driven view terms keep production\'s input (__fi2.velocity, 0 there)',()=>{
+ const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');assert.ok(/CX\.r=rooftop;CX\.v=velocity;/.test(town));assert.ok(/fr\.vx=F\.velocity\?\.x\?\?0;fr\.vz=F\.velocity\?\.z\?\?0;\{const v=cx\?\.v;fr\.jv=v\?Math\.hypot\(v\.x,v\.z\):0;\}/.test(idx));assert.ok(/LEGAL\.jump\+Math\.max\(Math\.hypot\(f\.vx,f\.vz\),f\.jv\?\?0\)/.test(rd('lib/town/camViews/core.ts')));
  assert.ok(/debugMove\?\{location,velocity,rooftop\}:\{\}/.test(town),'velocity on __fi2 stays dev-only');});
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('boost2: all pass');
