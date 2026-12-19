@@ -5,7 +5,7 @@
 // "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
-import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF} from './core';
+import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,type FarLayer} from './far';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
@@ -293,15 +293,19 @@ export const STICK_TRAVEL=.19;
 /** CAM-FIX-5: the thumb's offset from the ring's centre (px) -> the stick vector (|v| <= 1), as Town reads it */
 export function stickVec(dx:number,dy:number,w:number){const T=Math.max(1,w*STICK_TRAVEL),m=Math.hypot(dx,dy),k=m>T?1/m:1/T;return {x:dx*k,y:dy*k};}
 function createRuntime(){
- const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search)});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
+ const cw=ctlWanted();const d=createDirector(armCtx(),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
  const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);
  const gaitLive=gaitWanted();/* REL-2: WALK-1/2 (boot landing + ball easing) is built, not audited: DARK unless ?lag_gait=1 (lib/lagSwitches.ts 'gait') *//* CAM-P0k: A/B of the far budget */
  if(/[?&]camtrace=1(&|$)/.test(location.search))void import('./camTrace').then(m=>m.installCamTrace()).catch(()=>{});/* CAM-P0k: dev-only hide tracer (its own chunk) */
  const xs=xsClass(),lowFar=xs?LOW_FAR.xs:phone?LOW_FAR.phone:LOW_FAR.desktop,folkFar=phone?FOLK_FAR.phone:FOLK_FAR.desktop,eyeBall=!/[?&]eyeball=0(&|$)/.test(location.search);
  const held=new Set<string>(),stick={x:0,y:0,id:-1};let drag=-1,dragX=0,cand=-1;
- addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k))held.add(k);},true);
- addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);addEventListener('blur',()=>{held.clear();stick.x=stick.y=0;stick.id=-1;cand=-1;});
+ /* FEEL-1: with a scheme other than today's, the axes are refreshed the moment the stick / keys change (Town moves BEFORE the frame hook
+    reads the stick: a thumb sweep showed the old axes for one frame = the walker's heading off the view by the sweep's step) */
+ const sxy=()=>[stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0)] as const;
+ const freshAx=cw.ctl==='a'?()=>{}:()=>{if(!cx)return;const [x,y]=sxy(),a=d.axesNow(x,y);if(a){cx.c=a.c;cx.s=a.s;}};
+ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MOVE_KEYS.has(k)){held.add(k);freshAx();}},true);
+ addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());freshAx();},true);addEventListener('blur',()=>{held.clear();stick.x=stick.y=0;stick.id=-1;cand=-1;});
  /* the thumb stick: its pushed direction from the ring's centre. CAM-FIX-5 (phone night Q3: stick Back never turned round, the side turn
     ~20 deg / 3 s, a stick press also turned the view): a phone's stick FLOATS (components/Town.tsx: a press anywhere in the left control zone
     anchors the ring at the thumb, the press lands on the CANVAS, not on .joystick), so the old ".joystick under the finger" test never read
@@ -309,7 +313,7 @@ function createRuntime(){
     (.joystick[data-anchored] right after its handler) IS the stick: read against the anchored ring, the same travel as Town's
     (floatingStick.ts stickTravel), and never a view drag (adopt). The fixed stick (tablet / desktop) is read as before. */
  const joy=()=>document.querySelector<HTMLElement>('.touch-controls .joystick');
- const pad=(e:PointerEvent,j:Element|null|undefined)=>{if(!j)return false;const r=j.getBoundingClientRect(),v=stickVec(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,r.width);stick.x=v.x;stick.y=v.y;stick.id=e.pointerId;return true;};
+ const pad=(e:PointerEvent,j:Element|null|undefined)=>{if(!j)return false;const r=j.getBoundingClientRect(),v=stickVec(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,r.width);stick.x=v.x;stick.y=v.y;stick.id=e.pointerId;freshAx();return true;};
  const adopt=(e:PointerEvent)=>{if(e.pointerId!==cand||stick.id>=0)return;const j=joy();if(!j?.dataset.anchored)return;cand=-1;pad(e,j);if(down===e.pointerId){if(drag===down){drag=-1;d.orbitBy(0,false);}down=-1;}};
  addEventListener('pointerdown',e=>{if(pad(e,(e.target as Element|null)?.closest?.('.joystick')))return;const j=joy();cand=j&&!j.dataset.anchored&&(e.target as Element|null)?.tagName==='CANVAS'?e.pointerId:-1;},true);
  addEventListener('pointerdown',adopt);/* bubble: after Town's document handler anchored the ring */
@@ -559,6 +563,14 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
 export function gaitWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_gait')==='1';}catch{return false;}}/* REL-2: the WALK-1/2 gait in the views, default OFF */
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
 /** LIGHT-1: `&camlight=0` keeps the low views' character light off (A / B). */
+/** FEEL-1: the dev control scheme (core.ts CTL): &ctl=a2 | c | b (and &ctlback=turn | step) is remembered on this device (localStorage
+ *  'fi-ctl'); &ctl=a puts today's scheme back and forgets it. Absent + nothing stored = today's scheme. Read only by this lazy chunk. */
+export function ctlWanted(q=typeof location==='undefined'?'':location.search,st:{getItem(k:string):string|null;setItem(k:string,v:string):void;removeItem?(k:string):void}|null=(()=>{try{return localStorage;}catch{return null;}})()):{ctl:CtlId;back?:CtlBack}{
+ const ok=(v:string|null|undefined):v is CtlId=>v==='a'||v==='a2'||v==='b'||v==='c',okB=(v:string|null|undefined):v is CtlBack=>v==='turn'||v==='step';
+ try{const p=new URLSearchParams(q),c=p.get('ctl'),b=p.get('ctlback');
+  if(ok(c)){try{if(c==='a'){st?.removeItem?.('fi-ctl');}else st?.setItem('fi-ctl',c+(okB(b)?':'+b:''));}catch{}return {ctl:c,back:okB(b)?b:undefined};}
+  const v=(()=>{try{return st?.getItem('fi-ctl')??'';}catch{return '';}})(),[c2,b2]=v.split(':');if(ok(c2))return {ctl:c2,back:okB(b)?b:okB(b2)?b2:undefined};
+  return {ctl:'a',back:undefined};}catch{return {ctl:'a'};}}
 export function camLightFlag(q=typeof location==='undefined'?'':location.search){try{return new URLSearchParams(q).get('camlight')!=='0';}catch{return true;}}
 const camLightOn=camLightFlag();let LS:((on:boolean)=>boolean)|null=null;
 export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')!=='0';}catch{return true;}}/* LIVE-1: ON by default; ?lag_camviews=0 / ?lag=0 off */

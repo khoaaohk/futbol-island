@@ -184,6 +184,40 @@ export const BACK_CONE=2.09,BACK_BRUSH=.12;
 /** CAM-SH proposal (&camturn=fast, the owner feels both): side turns at about twice today's rate (FLY.turn 0.7 / 1.2 rad/s), eased in at
  *  `acc` rad/s^2 so a held side turn does not start with a jolt. CAM-FIX-5: the DEFAULT in the game (index.ts passes fast unless &camturn=slow); the director's own default (tests) stays the old curve. */
 export const SIDE_FAST={rate:1.4,max:2.2,acc:9};
+/** FEEL-1 (owner Dec 18: "the turning is still not great and easy to use for desktop and mobile"; "when turning the camera should go with
+ *  it for the behind and first person view"): selectable control schemes for Behind you + Eye level (on foot, rides, flight), dev URL
+ *  &ctl=a2 | c | b (index.ts ctlWanted; remembered); absent / 'a' = today's scheme, bit for bit. Close + Original: unchanged.
+ *  a2 = TURN-WITH-VIEW, analogue: the walker always travels along the view heading h (the camera is rigidly behind); the stick's
+ *       SIDEWAYS amount sets the turn rate (dead zone dz, curve power, max per device); forward speed kept up to `full` off up, then
+ *       eased down to kMin at 90 deg (a pure sideways push = turn on the spot with tiny steps); stick back = a quick turn-round
+ *       (back 'turn': the walker turns WITH the view on a tight arc at backSpd) or back 'step' (back-pedal toward the camera for stepT s,
+ *       then the view + walker come round together).
+ *  c  = HYBRID: also rigid, but the turn rate follows the stick's ANGLE: within ±cone a slow precision turn (coneMax at the cone's
+ *       edge), beyond it rising progressively (curve) to max at 90 deg; back = 'step'.
+ *  b  = (hidden comparison only: breaks the owner's rule) camera-relative move: the stick is a direction on screen, the view eases
+ *       behind the travel on its own after `delay` s (rate k x the angle off behind, <= max; x upSlow within upCone of straight up;
+ *       none for awayT s while travelling toward the camera; paused during a drag and for dragPause s after).
+ *  All: the yaw rate w follows its target with a critically damped spring (omega `spring`) whose acceleration is capped at `acc`
+ *  rad/s^2 (10.5 = 600 deg/s^2); the turn-round has its own (backAcc, backMax: quicker by design, see FEEL-1.md). Rides: the rate
+ *  slows by up to rideSlow at RIDE.to m/s. Values are rad, rad/s, s; phone / desk where they differ. */
+export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
+export const CTL={
+ a2:{dz:.07,curve:1.6,max:{phone:3,desk:2.6},fly:2.2,rideSlow:.35,spring:18,acc:10.5,full:.79,kMin:{foot:.06,ride:.5,fly:.35},back:'turn' as CtlBack,backAcc:32,backMax:7,backSpd:.55,stepT:.3,exit:1.75},
+ c:{dz:.07,cone:.61,coneMax:.6,curve:1.5,max:{phone:3,desk:2.6},fly:2.2,rideSlow:.35,spring:18,acc:10.5,full:1.05,kMin:{foot:.06,ride:.5,fly:.35},back:'step' as CtlBack,backAcc:32,backMax:7,backSpd:.55,stepT:.3,exit:1.75},
+ b:{delay:.25,k:2.5,max:2.09,upSlow:.3,upCone:.26,awayT:.6,away:2.09,dragPause:1.5,spring:12,acc:10.5}
+};
+/** FEEL-1: the analogue turn target (rad/s, + = view turns left / counter-clockwise as h grows) for a2 / c from the stick (sx right, sy down,
+ *  raw angle `ang` off screen-up, + = right); pure, tests. */
+export function ctlTurn(id:'a2'|'c',sx:number,ang:number,max:number){
+ if(id==='a2'){const P=CTL.a2,x=Math.abs(sx);if(x<=P.dz)return 0;const u=Math.min(1,(x-P.dz)/(1-P.dz));return -Math.sign(sx)*max*Math.pow(u,P.curve);}
+ const P=CTL.c,a=Math.min(Math.PI/2,Math.abs(ang));if(a<=P.dz)return 0;
+ const w=a<=P.cone?P.coneMax*(a-P.dz)/(P.cone-P.dz):P.coneMax+(max-P.coneMax)*Math.pow((a-P.cone)/(Math.PI/2-P.cone),P.curve);return -Math.sign(ang)*w;}
+/** FEEL-1: the forward-speed share for a stick `a` rad off up (1 up to `full`, smoothstep down to kMin at 90 deg, kMin beyond) */
+export function ctlSpeed(a:number,full:number,kMin:number){a=Math.abs(a);if(a<=full)return 1;const u=clamp01((a-full)/(Math.PI/2-full)),s=u*u*(3-2*u);return 1+(kMin-1)*s;}
+/** FEEL-1: one step of the yaw-rate spring (critically damped, omega o, its acceleration capped at acc): [w, w'] */
+export function rateStep(w:number,wv:number,want:number,dt:number,o:number,acc:number):[number,number]{
+ /* the rate is the spring's position, w' (the yaw acceleration) its velocity: semi-implicit, then |w'| <= acc */
+ wv+=(o*o*(want-w)-2*o*wv)*dt;if(wv>acc)wv=acc;else if(wv< -acc)wv=-acc;w+=wv*dt;if(Math.abs(want-w)<1e-4&&Math.abs(wv)<1e-3){w=want;wv=0;}return [w,wv];}
 /** One step of the turn-round controller (pure, tests): heading `h` with rate `w` toward `target`; `sg` = the side to go round when the
  *  target is (almost) straight behind (+1 / -1; 0 = the rate's side, else +1). Returns [h, w]. */
 export function backStep(h:number,w:number,target:number,dt:number,c:{acc:number;max:number},sg=0):[number,number]{
@@ -362,7 +396,11 @@ export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose,m
  *  view's heading (the place ahead), an explicit facing is kept. Instant (no swing). */
 export const ARRIVE_FACE=Math.atan2(16,33),CLASSIC_FWD=Math.atan2(-16,-33);
 export const arrivalHeading=(face:number)=>Math.abs(angWrap(face-ARRIVE_FACE))<.02?CLASSIC_FWD:face;
-export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean}={}){
+export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean;ctl?:CtlId;ctlBack?:CtlBack}={}){
+ /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
+ const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,CBB=ctl==='b'?CTL.b:null;
+ /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
+ let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
  /* CAM-SH turn-round: on / time since the press / the target / rate / side / the press's view heading / was the stick back last step */
  const bk={on:false,t:0,tg:0,w:0,sg:0,h0:0,was:false};
@@ -428,7 +466,22 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      off screen-up (the INTENT), not the walker's velocity: W / straight Up = travel along the view's forward = nothing to steer, the
      line stays straight from the first step; a thumb pushed up-and-right within the cone keeps turning the view (a steer). */
   const spd=Math.hypot(tvx,tvz),mv=spd>TURN.min,low=target==='behind'||target==='eye',h0=h;
-  if(!designB&&low){/* CAM-P0f: walk + ride = flight (see FLY / RIDE) */const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from));
+  fRide=!!f.ride;
+  if(low&&(CB||CBB&&target==='eye')){/* FEEL-1 a2 / c (B's Eye level = a2: no body to follow): turn-with-view, analogue */const P=CB??CTL.a2,id=CB?ctl as 'a2'|'c':'a2';
+   const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from)),max=(flyOn?P.fly:env.phone?P.max.phone:P.max.desk)*(1-P.rideSlow*rk),ab=Math.abs(rawAng),backIn=fOn&&ab>=BACK_CONE;
+   if(fbm===0&&backIn){fbH0=h;fbt=0;fbSg=Math.abs(ab-Math.PI)>.03?-Math.sign(rawAng):Math.abs(fw)>.05?Math.sign(fw):1;fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);}
+   if(fbm===1){fbt+=STEP;[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<P.exit)fbm=0;else if(fbt>=P.stepT){fbm=2;fbt=0;fbH0=h;fbTg=angWrap(h+Math.PI);}}
+   else if(fbm===2){fbt+=STEP;if(fbt<BACK_BRUSH&&(!fOn||ab<P.exit))fbm=0;/* a brush: the rate carries into the normal turn */
+    else if(f.reduced){h=fbTg;fw=fwv=0;fbm=fOn&&ab>=P.exit?3:0;}else{[h,fw]=backStep(h,fw,fbTg,STEP,{acc:P.backAcc,max:P.backMax},fbSg);fwv=0;if(Math.abs(angWrap(fbTg-h))<1e-4&&fw===0)fbm=fOn&&ab>=P.exit?3:0;}}
+   else if(fbm===3){[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<P.exit)fbm=0;}
+   if(fbm===0){const want=fOn?ctlTurn(id,rawX,rawAng,max):0;[fw,fwv]=rateStep(fw,fwv,want,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);}
+   if(fw!==0)resetH=false;
+   turnW=angWrap(h-h0)/STEP;lead=0;/* rigid: no look into the turn (the view IS the heading) */}
+  else if(CBB&&low){/* FEEL-1 b (hidden comparison): camera-relative move, the view eases behind the travel on its own */const P=CBB;dragT=orbitHeld?0:dragT+STEP;
+   const moving=fOn&&spd>TURN.min,off=angWrap(Math.atan2(tvx,tvz)-h);if(moving){fTravT+=STEP;fAwayT=Math.abs(off)>P.away?fAwayT+STEP:0;}else fTravT=fAwayT=0;
+   let want=0;if(moving&&fTravT>=P.delay&&dragT>=P.dragPause&&!(Math.abs(off)>P.away&&fAwayT<P.awayT)){want=Math.max(-P.max,Math.min(P.max,P.k*off));if(Math.abs(rawAng)<P.upCone)want*=P.upSlow;}
+   [fw,fwv]=rateStep(fw,fwv,want,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(fw!==0)resetH=false;turnW=angWrap(h-h0)/STEP;lead=0;}
+  else if(!designB&&low){/* CAM-P0f: walk + ride = flight (see FLY / RIDE) */const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from));
    /* CAM-SH turn-round: from the press frame (no wait); the target = the travel under the axes frozen at the press (fixed: the swing never
       bends the path); let go in the first BACK_BRUSH s = back to the press's heading (a brush), later = behind the walker's facing */
    const backIn=inOn&&Math.abs(inAng)>=BACK_CONE;
@@ -490,13 +543,24 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** The pushed direction this frame (screen axes: x right, y down; keys or the thumb stick). Re-takes the camera's axes only on an
    *  input change (STICK). Returns the axes Town's heading sites use. */
   stickInput(sx:number,sy:number){const m=Math.hypot(sx,sy);inOn=m>=STICK.dead;inAng=inOn?Math.atan2(sx,-sy):0;if(Math.abs(inAng)<STICK.straight)inAng=0;
+   if(ctl!=='a'){/* FEEL-1: the raw stick (Town's own dead zone, 0.12) */fOn=m>=.12;rawX=fOn?sx:0;rawAng=m>.01?Math.atan2(sx,-sy):0;}
    /* CAM-P0i (audit 5: Up from the plaza, the stadium's camera took over and the stick turned into Original's axes: the walker turned
       67 deg and ran along the facade): a stick HELD into a stadium / foreign-camera claim keeps the view's axes until it is let go */
    if(!writing){const keep=inOn&&chosen!=='classic'&&(!!carry||wasWriting)&&api.owners().every(k=>k==='stadium'||k==='override');wasWriting=false;
     if(keep){if(!carry)carry={c:lastAx.c,s:lastAx.s};return lastAx=carry;}carry=null;lockAx=null;lastAx=AX0;return lastAx;}
    wasWriting=true;carry=null;
+   if(ctl!=='a'&&(target==='behind'||target==='eye')){/* FEEL-1: the axes put the stick's own direction onto the travel line fDir, scaled by the speed share fK (Town: move = R(axes) x stick) */lockAx=null;lockReq=false;
+    const P=CB??CTL.a2,hd=h/* the stepped heading: it leads the drawn one by ~1 frame on average, which Town's one-frame-late read of the axes cancels (the drawn heading measured worse) */,stepB=P.back==='step',useA2=!!CB||target==='eye',kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;
+    if(!useA2){fDir=angWrap(h-rawAng);fK=1;}else if(fbm===1||fbm===2&&stepB){fDir=fbm===1?angWrap(h-rawAng):angWrap(fbH0-rawAng);fK=1;}else if(fbm===2){fDir=hd;fK=P.backSpd;}else if(fbm===3){fDir=hd;fK=1;}else{fDir=hd;fK=ctlSpeed(rawAng,P.full,kMin);}
+    const a=fDir+rawAng;outAx.c=-Math.cos(a)*fK;outAx.s=-Math.sin(a)*fK;return lastAx=outAx;}
    if(!inOn||!(target==='behind'||target==='eye')){lockAx=null;lockReq=false;backT=0;steerOff=false;}else{if(!designB&&Math.abs(inAng)>=BACK_CONE)lockReq=true;/* CAM-SH: frozen on the press frame */if(lockReq&&!lockAx)lockAx={c:desired.c,s:desired.s};}if(lockAx)return lastAx=lockAx;
    outAx.c=desired.c;outAx.s=desired.s;return lastAx=outAx;},
+  /** FEEL-1: the axes for a stick that changed since the last frame (index.ts, on the pointer / key event), from the current state;
+   *  null = today's scheme or not a low view (nothing to refresh) */
+  axesNow(sx:number,sy:number){if(ctl==='a'||!writing||!(target==='behind'||target==='eye'))return null;const m=Math.hypot(sx,sy);if(m<=.01)return null;const ang=Math.atan2(sx,-sy);
+   const P=CB??CTL.a2,useA2=!!CB||target==='eye',kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;let a:number,k=1;
+   if(!useA2||fbm===1)a=h;else if(fbm===2&&P.back==='step')a=fbH0;else{a=h+ang;k=fbm===2?P.backSpd:fbm===3?1:ctlSpeed(ang,P.full,kMin);}
+   outAx.c=-Math.cos(a)*k;outAx.s=-Math.sin(a)*k;return lastAx=outAx;},
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
    *  level turn the view's own heading (CAM-P0c: no ease back: the stick then walks where you look). */
@@ -530,7 +594,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    lastFace=f.face;if(!inited){inited=true;headingInit(arrivalHeading(f.face));}
    /* CAM-P0j (audit 2, M6: Eye at the Main Entrance from the map-arrival spot: Up walked back out): a teleport / map travel / arrival = the
       view's heading is the walker's set facing from the first frame (and for 0.3 s while it settles), the stick re-read from it */
-   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;carry=null;resetH=false;look=0;headingInit(arrivalHeading(f.face));}
+   else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;headingInit(arrivalHeading(f.face));}
    pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(arrivalHeading(f.face));}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
    flyOn=!!(f.bits&1);
@@ -636,7 +700,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       const walking=walkT>=DOLLY9.walk,ht=Math.atan2(tvx,tvz);
       if(!can||f.reduced&&!plainBad){dlOn=false;dlSwing=false;}
       /* CAM-FIX-10: steering (the view turning) into a wall: the dolly takes over while the arm is only starting to pull in (a spot no nearer than it), not after it went short (the Rua turn: 6.2 -> 4.6 -> 7 m) */
-      const steering=inOn&&inAng!==0&&Math.abs(inAng)<BACK_CONE,steerIn=steering&&!flush&&!headIn,early=!plainBad&&steerIn&&dh0<len*DOLLY10.early;
+      const steering=ctl==='a'?inOn&&inAng!==0&&Math.abs(inAng)<BACK_CONE:Math.abs(fw)>.05&&fbm!==1&&fbm!==2/* FEEL-1: turning = the yaw rate */,steerIn=steering&&!flush&&!headIn,early=!plainBad&&steerIn&&dh0<len*DOLLY10.early;
       if(can&&(dlOn||craneK<.5&&(plainBad||early)&&(dlCool>=DOLLY9.clear||dh0<LEGAL.minFoot||jumped))){
        /* the obstacle the walker stands on / in (a roof's own building block, taken as 2.4 m over the floor) is no wall for the spot */
        const og=ctx.obs,dctx:ArmCtx=og?{...ctx,obs:{query:(x,z,r)=>og.query(x,z,r).filter(o=>!(Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2))}}:ctx;
