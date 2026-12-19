@@ -144,7 +144,7 @@ type S2Policy={keep?(s:AreaPlanState,packs:readonly AreaPack[]):Set<string>|null
  tick?(s:AreaPlanState):void;moved?(sign:'+'|'-',ids:readonly string[],residentMB:number,resident:ReadonlySet<string>):void};
 export function s2PolicyEngine(P:S2Policy):import('./areaResidency').AreaPolicy{let res:Set<string>=new Set();
  const moved=(sign:'+'|'-',ids:readonly string[])=>{if(P.moved&&ids.length)try{P.moved(sign,ids,D.areaStats?.().residentMB??0,res);}catch{/* a note only */}};
- return {plan(S,t,x,z,urgent){const s:AreaPlanState={t,x,z,y:S.py,vx:S.vx,vz:S.vz,train:S.train,low:S.low&&!S.keep},packs=S.packs,resident=S.resident;/* stadium-trim: built here, not in first-load areaResidency */res=resident;let fk:Set<string>|null=null;try{fk=P.keep?.(s,packs)??null;}catch{fk=null;}
+ return {plan(S,t,x,z,urgent){const s:AreaPlanState={t,x,z,y:S.py,vx:S.vx,vz:S.vz,train:S.train,low:S.low&&!S.keep&&(globalThis as {__fiWhole?:boolean}).__fiWhole!==true/* REL-10: the strong tier keeps the west packs too */},packs=S.packs,resident=S.resident;/* stadium-trim: built here, not in first-load areaResidency */res=resident;let fk:Set<string>|null=null;try{fk=P.keep?.(s,packs)??null;}catch{fk=null;}
    if(fk)for(const id of [...urgent])if(!fk.has(id))urgent.delete(id);
    return {after(plan,protect,rel,released){if(fk){for(const id of protect)fk.add(id);plan.fetch=plan.fetch.filter(id=>fk!.has(id));}
      else if(P.skip)try{plan.fetch=plan.fetch.filter(id=>urgent.has(id)||protect.has(id)||!P.skip!(s,id));}catch{/* the plan's own list */}
