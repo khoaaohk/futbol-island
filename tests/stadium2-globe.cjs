@@ -73,10 +73,10 @@ ok('cost: ONE texture, 1024 x 512 RGBA8, no mip chain (2 MB GPU); 2 new programs
  assert.ok(!/new T\.\w*Light\b/.test(GS)&&!/castShadow=true/.test(GS),'no lights / shadows');assert.ok(/compileAsync/.test(GS),'compiled ahead of first sight');});
 ok('cost: per frame only uniforms + rotations, only while within range; nothing allocated per frame in update()',()=>{
  const u=/update\(c:StoreFrontsUpdate\)[\s\S]*?\n  dispose\(\)/.exec(GS)[0],hot=u.replace(/if\(data&&built!==data\)[\s\S]*?\}\}/,'');
- assert.ok(!/new [A-Z]|\[\.\.\.|\.map\(|\.filter\(/.test(hot.replace(/if\(data&&painted!==data\)\{[^}]*\}/,'')),'allocation in the per-frame path');assert.ok(/on=d<GLOBE_RANGE\.far/.test(u)&&/if\(on\)/.test(u));});
+ assert.ok(!/new [A-Z]|\[\.\.\.|\.map\(|\.filter\(/.test(hot.replace(/if\(data&&painted!==data\)\{[^}]*\}/,'')),'allocation in the per-frame path');assert.ok(/on=\(full\|\|d<GLOBE_RANGE\.far\)/.test(u)/* REL-10: the strong tier (globeFull) draws it at any distance */&&/if\(on\)/.test(u));});
 // ---- lazy ----
 ok('lazy: no first-load file names the globe; the bowl chunk loads globe.ts only by distance (GLOBE_MOUNT) and lets it go beyond drop',()=>{
- const M=src('lib/town/stadium2/mount.ts');assert.ok(/gd<GLOBE_MOUNT\.load/.test(M)&&/gd>GLOBE_MOUNT\.drop\)\{gl\.dispose\(\)/.test(M));
+ const M=src('lib/town/stadium2/mount.ts');assert.ok(/gd<GLOBE_MOUNT\.load/.test(M)&&/gd>GLOBE_MOUNT\.drop&&!full\)\{gl\.dispose\(\)/.test(M)/* REL-10: never dropped on the strong tier */);
  assert.equal((M.match(/import\('\.\/globe\/globe'\)/g)||[]).length,1);assert.ok(!/^import \{[^}]*\} from '\.\/globe\/globe'/m.test(M),'only a type import of globe.ts');
  for(const f of ['components/Town.tsx','lib/town/world.ts','lib/town/stadium2Land.ts','lib/town/stadium2Gate.ts','lib/town/westParkLayout.ts','components/IslandMapComic.tsx'])assert.ok(!/globe\/|GlobeHud/.test(code(src(f))),f);
  assert.ok(PL.GLOBE_MOUNT.load<PL.GLOBE_MOUNT.drop&&PL.GLOBE_MOUNT.load<=450);assert.ok(Math.hypot(105-G.x,-20-G.z)>PL.GLOBE_MOUNT.drop,"the town square spawn frees it");

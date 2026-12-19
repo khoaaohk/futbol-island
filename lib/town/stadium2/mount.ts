@@ -78,7 +78,7 @@ export function s2NameBoardParts():Part[]{const B=WEST_BOARD,out:Part[]=[];
  return out;}import {buildEntrances__steps,isOldGateFrame} from './entrances';
 import {installInteriorView,midKeepsDeck,s2ViewState,VIEW,corridorOpen} from './interiorView';
 import {mountConcourse,mountConcourse__steps,CC} from './concourse';import {concourseMounts} from './concourseData';// stadium-concourse: the ground ring's dress
-import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';import {mountGlobeFar,type GlobeFar} from './globe/globeFar';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
+import type {StoreFronts,StoreFrontsUpdate} from './storeFronts';import type {GlobeMount} from './globe/globe';import {globeMapMark,GLOBE_MOUNT} from './globe/placement';import {mountGlobeFar,type GlobeFar} from './globe/globeFar';import {globeFull} from './globe/globeView';export {globeMapMark};import {s2ShopPlugin,s2RoomsBridge} from '../../rooms/stadium2/shopPlugin';
 import {installStadium2Area,s2ResumeGuard,S2_WORLD_R,type S2AreaDeps} from '../stadium2Area';import * as S2Land from '../stadium2Land';// stadium-merge2: the shops live in this chunk (Town has no import of its own)
 import {s2BkSquareCut} from './bkSquareCut';import {s2SandTrails} from './sandTrails';import {s2Landscape__steps} from './landscapeBuild';export {s2Landscape__steps};import {buildShuttle,type ShuttleTools} from './shuttleBuild';import {shuttleNearest,shuttleSide,SHUTTLE_PLAZA_S,S2_SHUTTLE_ON} from './shuttleLine';// stadium-dress: world.ts places the land round the bowl before the batch pass (baked)
 export * as layout from './layout';export * as shuttle from './shuttleLine';/* stadium-fix13: the proof scripts (shuttle/journeys.cjs) read the line from the bowl chunk */
@@ -758,8 +758,9 @@ export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=
  return {update:(a:StoreFrontsUpdate)=>{const gd=Math.hypot(a.x-GM.x,a.z-GM.z);
   if(S2_RELEASE&&sfMount){const d=s2WallDist(a.x,a.z),mk=sfMount;if(!s&&!sfAsk&&d<S2_RELEASE_M-S2_RELEASE_HYST){sfAsk=true;void import('./storeFronts').then(m=>{sfAsk=false;if(!s&&s2Rel.stores)s2Rel.storesBack++;mk(m);}).catch(()=>{sfAsk=false;});}
    else if(s&&d>S2_RELEASE_M){s.dispose();s=null;(window as unknown as {__s2?:unknown}).__s2=null;s2Rel.stores++;}}
-  if(!gl&&!glAsk&&gd<GLOBE_MOUNT.load&&typeof window!=='undefined'){glAsk=true;void import('./globe/globe').then(m=>{glAsk=false;if(gone)return;gl=m.mountGlobe(o);(window as unknown as {__s2globe?:unknown}).__s2globe=gl;}).catch(()=>{glAsk=false;});}
-  else if(gl&&gd>GLOBE_MOUNT.drop){gl.dispose();gl=null;(window as unknown as {__s2globe?:unknown}).__s2globe=null;}
+  const full=globeFull();/* REL-10: the strong tier keeps the real globe mounted from load */
+  if(!gl&&!glAsk&&(full||gd<GLOBE_MOUNT.load)&&typeof window!=='undefined'){glAsk=true;void import('./globe/globe').then(m=>{glAsk=false;if(gone)return;gl=m.mountGlobe(o);(window as unknown as {__s2globe?:unknown}).__s2globe=gl;}).catch(()=>{glAsk=false;});}
+  else if(gl&&gd>GLOBE_MOUNT.drop&&!full){gl.dispose();gl=null;(window as unknown as {__s2globe?:unknown}).__s2globe=null;}
   const g=gl?gl.update(a):null;if(!s)return g;const r=s.update(a),id=s.near;if(plug&&id&&!plug.doors[id]&&spots[id])plug.doors[id]=spots[id];return g&&(!r||g.distance<r.distance)?g:r;},
   dispose(){gone=true;try{un?.();unG?.();}catch{/* unmounting never stops the dispose */}un=null;unG=null;gl?.dispose();gl=null;s?.dispose();s=null;if(B&&plug){const i=B.plugins.indexOf(plug);if(i>=0)B.plugins.splice(i,1);B.fallback=undefined;}}};}
 /** stadium-merge2: the land's residency policy (lib/town/stadium2Area.ts) rides in this chunk; prebuiltIsland.ts hands the deps in. */

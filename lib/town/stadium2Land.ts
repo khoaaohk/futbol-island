@@ -39,7 +39,7 @@ export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl 
  map?:typeof import('./stadium2/mapArt')|null;
  st?:(o:Parameters<typeof import('./stadium2/mount').s2Stores>[0])=>{update:(a:import('./stadium2/storeFronts').StoreFrontsUpdate)=>{key:string;distance:number}|null;dispose:()=>void}};
 export const S2RT:S2Runtime={st(o){let h:ReturnType<typeof import('./stadium2/mount').s2Stores>|null=null,gone=false;
- return {update:a=>{if(!h&&!gone&&S2RT.mod&&a.x<-60)h=S2RT.mod.s2Stores(o);/* the fronts + HUD chunks (~45 KB JS + css) load on the way west, not at the square (x ~100) */return h?h.update(a):null;},dispose(){gone=true;h?.dispose();h=null;}};}};
+ return {update:a=>{if(!h&&!gone&&S2RT.mod&&(a.x<-60||(globalThis as {__fiWhole?:boolean}).__fiWhole===true))h=S2RT.mod.s2Stores(o);/* REL-10: the strong tier mounts the globe from load (globeView.ts globeFull) *//* the fronts + HUD chunks (~45 KB JS + css) load on the way west, not at the square (x ~100) */return h?h.update(a):null;},dispose(){gone=true;h?.dispose();h=null;}};}};
 export const S2_ALLOWED={x:-287.5,z:-53.5,w:195,d:233,r:40} as const;
 /** The stadium centre and today's planned bowl (165 x 205). Growth margin: (S2_ALLOWED.w - w) / 2 = 15 m a side in x, 14 m in z. */
 export const S2_STADIUM={x:-287.5,z:-53.5,bowlW:165,bowlL:205} as const;

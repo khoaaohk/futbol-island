@@ -8,6 +8,7 @@
 import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF,LOOK,lookShare} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,farComic,type FarLayer} from './far';
+import {createTierCtl,tierClass,tierInputs,tierQuery,tierMem,MID} from './tier';/* REL-10: pure, no imports of its own */
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes,carPieces,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
@@ -425,16 +426,19 @@ function createRuntime(){
  /* FAR-4 (owner Dec 18, 234 / 235): the WHOLE-ISLAND tier (content.ts: baked batches never hidden by distance in the low views) on the
     game's own strong-device class: not a coarse pointer (phone / tablet) and not the XS class (pxClass.ts): the same split the views
     already use for LOW_FAR / BUDGET (never the window size); lag_whole (default ON there, ?lag_whole=0 / ?lag=0 off). It needs no far layer. */
- const whole=!phone&&!xs&&wholeOn();tagState.whole=whole;
- const cg=createContentGate({whole,inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
+ /* REL-10 (owner Dec 19: "the island ... should already be loaded" on devices that can handle it; "xs can stay like that"): the
+    tier controller (tier.ts): desktop = whole as before; strong phones / tablets (class + measured probe) whole too, with a sticky
+    runtime guard down to MID (the far stand-ins); the XS / 4 GB class and other phones = live. The gate reads `whole` per scan. */
+ const tc=createTierCtl(tierClass(tierInputs()),tierQuery(location.search,tierMem));tagState.whole=tc.whole;(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;/* REL-10: globeView.ts globeFull */
+ const cg=createContentGate({get whole(){return tc.whole;},get hold(){return tc.tier==='mid'?MID.hold:0;},inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
  /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, inside this lazy chunk), loaded after the first
     low-view frames, kept resident, drawn past farNear inside the gate's render */
- let farL:FarLayer|null=null,farAsked=false;const farWanted=farOn()&&!whole;let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
+ let farL:FarLayer|null=null,farAsked=false;/* REL-10: stand-ins wanted = tc.far (live: farOn()&&!whole); drawn only while not whole */let farOnGate=false;let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
  /* CAM-P0h (the cost after P0g): the island's load diagnostics (lib/graphics/loadDiag.ts) put renderer.render back to what it was when
     they started, 31 s after load: a wrap made before that was dropped and never made again (wrapped===r), so the low views drew the
     whole island to the long far plane for the rest of the session (west park flying: 1,377 draws, Original 88). Now: a low view's
     frames that never reach the gate (3 in a row) wrap the renderer again; the gate's nesting guard keeps a double wrap harmless. */
- const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r)return;if(wrapped===r){if(cg.S.calls!==seen){seen=cg.S.calls;miss=0;return;}if(++miss<3)return;}miss=0;wrapped=r;seen=cg.S.calls;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);try{return orig.call(this,s,c);}finally{undo();const n=(this as {info?:{render?:{calls?:number}}}).info?.render?.calls;if(typeof n==='number')cg.S.draws=n;}};};/* CAM-P0k: the view's measured draws feed the far budget */
+ const wrap=(r:{render:(s:unknown,c:unknown)=>unknown}|undefined)=>{if(!r)return;if(wrapped===r){if(cg.S.calls!==seen){seen=cg.S.calls;miss=0;return;}if(++miss<3)return;}miss=0;wrapped=r;seen=cg.S.calls;const orig=r.render;r.render=function(this:unknown,s:unknown,c:unknown){const undo=cg.before(s,c);if(!undo)return orig.call(this,s,c);const t0=performance.now();try{return orig.call(this,s,c);}finally{undo();const n=(this as {info?:{render?:{calls?:number}}}).info?.render?.calls;if(typeof n==='number'){cg.S.draws=n;tc.render(performance.now()-t0,n);/* REL-10: the probe / guard sample */}}};};/* CAM-P0k: the view's measured draws feed the far budget */
  const fr:Frame={dt:0,px:0,py:0,pz:0,face:0,vx:0,vz:0,bits:0,reduced:false,phone,lowFar,cap:xs?XS_CAP:undefined,lift:0};
  const beans:{position:V3;visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];folkSrc=beans;let mark:HTMLElement|null=null,markS='',markA=NaN;
  function dom(F:Fi2){
@@ -529,9 +533,11 @@ function createRuntime(){
   // eye height, more with the camera's height), ground overlays to the haze's end, land / sea / sky / the bowl to the far plane
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
     const h=cam.position.y-Math.min(floorY,WATER_Y);{const q=cam.quaternion;cg.S.fx=-2*(q.x*q.z+q.w*q.y);cg.S.fy=-2*(q.y*q.z-q.w*q.x);cg.S.fz=-(1-2*(q.x*q.x+q.y*q.y));cg.S.half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect));cg.S.budget=budgetOff?Infinity:phone?BUDGET.phone:BUDGET.desktop;}
-    if(farWanted&&!farAsked){farAsked=true;farL=createFarLayer({phone,comic:farComic()});cg.setFar(farL);}
+    if(tc.far&&!farAsked){farAsked=true;farL=createFarLayer({phone,comic:farComic()});}
     if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',dt);
-    cg.frame(sc,cam,true,contentDist(lowFar,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
+    /* REL-10: the tier step (probe / guard: __fi2.heat = lib/graphics/islandHeat.ts) and the far layer plugged in only while not whole */
+    {const ht=(F as unknown as {heat?:{tier?:number;saver?:boolean}}).heat;const wasW=tc.whole;tc.frame(dt,ht?.tier??0,!!ht?.saver,!!farL?.ready());if(wasW&&!tc.whole)cg.soften();/* REL-10 (D): no pop storm on a step-down */tagState.whole=tc.whole;/* REL-10: the full globe on the strong tier (globeView.ts globeFull) */(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;const fo=!!farL&&tc.far&&!tc.whole;if(fo!==farOnGate){farOnGate=fo;if(!fo)farL?.off();cg.setFar(fo?farL:null);}}
+    cg.frame(sc,cam,true,contentDist(tc.tier==='mid'&&!xs?MID.far:lowFar/* REL-10: MID's longer content distance */,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
     const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;aimHook(sf,F,P);}}
    else{aim.on=false;aim.keep=null;cg.frame(null as never,cam,false,0,0,dt);const sf=F.shadowFit;if(sf&&capSet!==null){if(sf.areaCap===capSet)sf.setAreaCap(capTown);capSet=null;}}}
@@ -589,7 +595,7 @@ function createRuntime(){
   if(ms==='loose'&&mark&&bs){const a=Math.atan2(bs.x-P.x,bs.z-P.z)-d.yaw,w=Math.atan2(Math.sin(a),Math.cos(a));if(!(Math.abs(w-markA)<.03)){markA=w;(mark.lastChild as HTMLElement).style.transform=`rotate(${(-w).toFixed(3)}rad)`;}}
   if(cone){const on=d.writing;if(!on){if(cone.style.display!=='none')cone.style.display='none';}else{if(cone.style.display==='none')cone.style.display='';const a=Math.atan2(Math.sin(d.yaw),-Math.cos(d.yaw));if(!(Math.abs(a-coneA)<.02)){coneA=a;cone.style.transform=`rotate(${a.toFixed(3)}rad)`;}}}
  }
- return {d,frame,cg,guard:BOWL_GUARD,setCx(c:CX){cx=c;},far:()=>farL};
+ return {d,frame,cg,guard:BOWL_GUARD,setCx(c:CX){cx=c;},far:()=>farL,/** REL-10: the tier read-out */tier:()=>tc.info()};
 }
 export type Runtime=ReturnType<typeof createRuntime>;
 
@@ -664,7 +670,9 @@ const busyKeys=()=>!!document.querySelector('.town-app:is([data-train-riding],[d
 /** FAR-1: lag_far (the far layer) on with ?lag_far=1 (and the camera views), never with ?lag=0 / lag_far=0. */
 export function gaitWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_gait')==='1';}catch{return false;}}/* REL-2: the WALK-1/2 gait in the views, default OFF */
 /** FAR-4: the far layer's DEFAULT (outside the whole-island tier, i.e. phones / tablets / the XS class). THE SWITCH: `true` turns
- *  lag_far on by default there (?lag_far=0 off); flip only after the build + audit + a real phone (FAR-4.md). */
+ *  lag_far on by default there (?lag_far=0 off); flip only after the build + audit + a real phone (FAR-4.md).
+ *  REL-10: the runtime now takes the tier controller (tier.ts: MID draws the stand-ins by default); farOn / wholeOn are kept as the
+ *  live rule for the WEAK / desktop tiers (tier.ts reproduces them; tests/whole-tiers.cjs checks the two agree). */
 export const FAR_DEFAULT=false;
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_far')==='1'||FAR_DEFAULT&&p.get('lag_far')!=='0');}catch{return false;}}
 /** FAR-4: lag_whole (the whole-island tier on strong devices): default ON, ?lag_whole=0 / ?lag=0 off. */

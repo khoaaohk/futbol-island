@@ -165,6 +165,8 @@ const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-fou
  *  island stadium's floodlight masts + glow (lib/town/fieldLighting.ts) and the Rooftop Knockout's floodlights (same owner). An owner
  *  may also mark a root `userData.landmark = true`. Pinned by tests/camviews-fix6.cjs. */
 export const LANDMARKS:ReadonlySet<string>=new Set(['s2-globe-far','east-pier-lighthouse-beam','stadium-floodlights','rooftop-floodlights']);
+/** REL-10: the real World Globe's scene roots (stadium2/globe/globe.ts: s2-globe, -rim, -screens, -water): never content on the whole tier */
+export const GLOBE_ROOT=/^s2-globe(-rim|-screens|-water)?$/;
 export const isLandmark=(n:{name:string;userData?:Record<string,unknown>})=>LANDMARKS.has(n.name)||n.userData?.landmark===true;
 const keyOf=(m:unknown)=>{const k=m as {customProgramCacheKey?:()=>string;name?:string}|undefined;if(!k||Array.isArray(m))return '';try{return (k.name||'')+'|'+(k.customProgramCacheKey?k.customProgramCacheKey():'');}catch{return '';}};
 const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground-tint-(land|grass-edge)\b/;
@@ -192,7 +194,7 @@ function sphereOf(o:Node):{x:number;y:number;z:number;r:number}|null{
 export const MOVER_OFF=12;
 /** LIVE-1: trainRunning.ts's root (the cars, doors, glass, boards, passengers): never content, in any view */
 export const TRAIN_ROOT='island-line-trains';
-export function createContentGate(o:{/** FAR-4: the whole-island tier (baked batches never hidden by distance) */whole?:boolean;inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean;/** FAR-2: objects the local player owns (the rig's ride, ...): never content, nor anything under them */own?:()=>readonly unknown[]}){
+export function createContentGate(o:{/** FAR-4: the whole-island tier (baked batches never hidden by distance) */whole?:boolean;/** REL-10 (MID tier): s a baked batch stays drawn after it was last within the content distance (0 / absent = today) */hold?:number;inStadium:(x:number,z:number)=>boolean;bowl?:()=>boolean|null;phone?:boolean;/** FAR-2: objects the local player owns (the rig's ride, ...): never content, nor anything under them */own?:()=>readonly unknown[]}){
  let sky:{value:number}|null=null,items:Item[]=[],kids=-1,walkT=0,scanT=0,scene:Node|null=null,ocean:Node|null=null,ring:Node|null=null;const far:Node[]=[],hidden:Node[]=[];let farL:FarHook|null=null;
  const S={on:false,cam:null as unknown,D:0,/** CAM-P0k: the far budget (BUDGET), the last measured draws (index.ts), the view's forward + half width (rad) */budget:Infinity,draws:0,fx:0,fy:0,fz:1,half:.6,extra:0,fogNear:0,fogFar:0,ground:0,land:o.phone?CONTENT.landPhone:CONTENT.landDesk,/** CAM-P0h: before() calls (index.ts re-hooks the renderer when they stop) and the nesting guard */calls:0,depth:0,stats:{items:0,far:0,hid:0,popIn:0,popOut:0,seen:0,/** FAR-1: pops ON screen where the far layer was not drawn (from empty) */popEmpty:0,/** POP-1: units that faded in on screen (not pops) / fading now */fadeIn:0,fading:0,/** REL-4: exempted units kept / cut by EXEMPT at the last rebuild */exempt:0,capped:0}};
  function makeRing(sc:Node){ocean=sc.children.find(c=>c.name==='surrounding-ocean'&&!!c.isMesh)??null;if(!ocean||ring)return;
@@ -211,7 +213,7 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
      Never content: the train system's own root, and any unit that is or holds a dynamic instanced mesh (its owner places it each frame). */
   const dyn=(n:Node,d=0):boolean=>n.isInstancedMesh&&(n as unknown as {frustumCulled?:boolean}).frustumCulled===false||d<4&&n.children.some(c=>dyn(c,d+1));
   for(const c of sc.children){if(c.isLight||c.isCamera||own.has(c)||c.name===TRAIN_ROOT)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
-   if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name)||isLandmark(c))continue;
+   if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name)||isLandmark(c))continue;/* REL-10: the whole tier draws the full globe from anywhere */if(o.whole&&GLOBE_ROOT.test(c.name))continue;
    if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);put(c,LAND.test(k)?3:GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
    if(s.r<=CONTENT.big){if(!dyn(c))put(c,1,false);continue;}
@@ -224,6 +226,10 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
   {const by=new Map<Node,Item>();for(const it of items)if(!by.has(it.o))by.set(it.o,it);const was=[...fading];fading.clear();for(const it of was){const n=by.get(it.o);if(n)fading.add(n);}}
   S.stats.items=items.length;}
  const seen=new Set<Node>();
+ /* REL-10: MID's time hold: the gate's clock (s) and when each baked batch was last within the content distance */
+ let clk=0;const lastIn=new Map<Node,number>();
+ /* REL-10 (D): after a strong -> MID step-down, the batches drawn at that moment are let go only once OFF screen (no pop storm) */
+ const sticky=new Set<Node>();
  /* FAR-4 (A): the wire tiles drawn this rebuild + their haze; each tile's own material copy (same program: the copy keeps the original's
     onBeforeCompile + customProgramCacheKey); what before() changed, restored by its undo */
  type WM={color:{r:number;g:number;b:number;setScalar(v:number):unknown};emissive:{r:number;g:number;b:number;setRGB(r:number,g:number,b:number):unknown};depthWrite:boolean;userData:Record<string,unknown>;clone():WM;onBeforeCompile?:unknown;customProgramCacheKey?:unknown};
@@ -248,7 +254,9 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
   for(const it of items){const e=it.o.matrixWorld.elements,x=e[12]+it.ox,y=e[13]+it.oy,z=e[14]+it.oz;const st=it.stadium??o.inStadium(x,z),dd=Math.hypot(x-cx,y-cy,z-cz);
    /* CAM-P0l ("when i pass it again it loads it back"): a content batch that was drawn stays drawn while within seenK x D; it is let go
       only while OFF screen (or past seenOut x D, where the haze is thick): passing again never re-shows it; it costs draws only on screen */
-   if(!W&&it.kind===1&&it.fixed&&!st&&seen.has(it.o)){const ed=dd-it.r;let keep=ed<=BUDGET.seenK*S.D;
+   const hold=o.hold||0;if(hold>0&&!W&&it.kind===1&&it.fixed&&!st&&dd-it.r<=S.D)lastIn.set(it.o,clk);
+   if(!W&&it.kind===1&&it.fixed&&!st&&seen.has(it.o)){const ed=dd-it.r;let keep=ed<=BUDGET.seenK*S.D;if(!keep&&hold>0){const t=lastIn.get(it.o);if(t!==undefined&&clk-t<hold)keep=true;}
+    if(!keep&&sticky.has(it.o)){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;if(!keep)sticky.delete(it.o);}
     if(!keep&&ed<=BUDGET.seenOut*S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;}
     /* FAR-4 (C; AUDIT-R3 E: far ON drew +58 at night from the north): with the far layer standing in, a kept batch past D is let go while
        the view is over its budget (the night's glows / lamps fill it): the budget never evicted them with the layer ready (`bud` off) */
@@ -277,7 +285,7 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
    walkT-=dt;/* CAM-P0h: new top-level objects (a streamed area's chunks after a take-off / a teleport: 70+ batches drawn to the horizon until the next walk) start a walk at once (at most one each 0.5 s) */
    if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;lx=NaN;{const live=new Set(items.map(i=>i.o));for(const n of [...seen])if(!live.has(n))seen.delete(n);}}
    {const c=cam.position,j=!Number.isNaN(px)&&Math.hypot(c.x-px,c.y-py,c.z-pz)>JUMP.dist;px=c.x;py=c.y;pz=c.z;if(j){snapT=JUMP.snap;for(const it of fading)it.a=it.on?1:0;fading.clear();scanT=0;}else if(snapT>0)snapT-=dt;}
-   scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}
+   clk+=dt;scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}
    /* POP-1: the fading units' alphas (only those: a handful at a time) */for(const it of fading){it.a=fadeStep(it.a,it.on,dt);if(it.a>=1&&it.on||it.a<=0&&!it.on)fading.delete(it);}S.stats.fading=fading.size;},
   /** Around one render of `target` with `camera`: hide the far list + set the haze; `after` restores both. */
   before(target:unknown,camera:unknown){S.calls++;if(S.depth||!S.on||camera!==S.cam||target!==scene)return null;S.depth=1;
@@ -292,6 +300,7 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
      m.color.setScalar(1-w.k);m.emissive.setRGB(fc.r*w.k,fc.g*w.k,fc.b*w.k);if(w.k>WIRE_HAZE.inkK){m.depthWrite=false;(w.o as unknown as {renderOrder:number}).renderOrder=WIRE_HAZE.order;}}}
    const sea=!!ring&&!!ocean&&ocean.visible&&!!ocean.parent;if(sea)ring!.visible=true;if(sky)sky.value=1;farL?.before();/* CAM-P0h: the sky's soft horizon (comicSky.ts uSoft) */
    return ()=>{S.depth=0;for(const w of wired){w.m.color.setScalar(1);w.m.emissive.setRGB(0,0,0);w.m.depthWrite=true;(w.o as unknown as {renderOrder:number}).renderOrder=w.ro;}wired.length=0;for(let i=scaled.length-1;i>=0;i--){const q=scaled[i];q.o.scale!.x=q.x;q.o.scale!.y=q.y;q.o.scale!.z=q.z;}scaled.length=0;scaledSet.clear();farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
+  /** REL-10 (D): the strong tier stepped down: what is drawn now leaves only off screen */soften(){for(const n of seen)sticky.add(n);},
   /** FAR-1: plug the far layer in (null = out) */setFar(f:FarHook|null){farL=f;},
   /** test seam */_items:()=>items,_far:()=>far};
 }
