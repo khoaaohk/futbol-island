@@ -108,12 +108,12 @@ export type Kind=0/* keep: land, sea, sky, the bowl, the player */|1/* content *
  *    already gone (no pop at the content distance: the most visible pop in the audit). */
 /** REL-4 cost trim (AUDIT-R3: the plaza (-103,-53) looking east drew +10-12 % on the phone profile: the 9v9 venue, three boost ramps, the
  *  arrival marker (15 meshes), coin spots and townsfolk kept to 1.25 x D by the band; each one twice with its shadow):
- *  - kPhone: the size multiplier on phones (29 x r = ~4 deg; desktop keeps 38 = ~3 deg);
+ *  - kPhone: the size multiplier on phones (26 x r = ~4.4 deg: measured, 29 left two boost ramps at the plaza; desktop keeps 38 = ~3 deg);
  *  - margin: a unit whose size distance is the content distance itself (townsfolk, coins, cars) gets a `margin` m band, not 1.25 x D;
  *  - minDeg: beyond D nothing under ~2 deg on screen is drawn (it reads as nothing; it still costs a draw + a shadow draw);
  *  - EXEMPT: at most phone 4 / desktop 8 units drawn beyond D near the view (inside its half width + BUDGET.keepPad), the biggest on
  *    screen first (a drawn one counts SIZE.hyst x: no swapping at equal size); the rest fade out (off screen first: the pad). */
-export const SIZE={k:38,kPhone:29,hyst:1.25,fade:.4,margin:6,minDeg:2} as const,WIRE_OUT=430,EXEMPT={phone:4,desktop:8} as const;
+export const SIZE={k:38,kPhone:26,hyst:1.25,fade:.4,margin:6,minDeg:2} as const,WIRE_OUT=430,EXEMPT={phone:4,desktop:8} as const;
 /** Pure (tests/camviews-core.cjs 25a / 25d): is a scene group / moving unit of bounding radius `r` drawn at `edge` m? `was` = drawn last
  *  rebuild; `cap` = the haze's end; `k` = the size multiplier (SIZE.kPhone on phones). */
 export function sizeShow(was:boolean,edge:number,D:number,r:number,cap=Infinity,k:number=SIZE.k){const kd=Math.min(cap,k*r);

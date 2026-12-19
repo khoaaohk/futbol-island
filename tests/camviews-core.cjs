@@ -502,19 +502,19 @@ ok('25c POP-1 the gate: a boat fades in at its size distance, stays through the 
  assert.equal(cg.S.stats.popIn,0,'no hard pops of units');});
 // REL-4 (Dec 18 2026, AUDIT-R3 part B: the plaza looking east +10-12 % draws on the phone profile): phone multiplier, small units' margin,
 // the 2 deg floor beyond D, and the EXEMPT cap (the biggest on screen first; a drawn one holds its place)
-ok('25f REL-4 cost trim: phone k 29, a 6 m band for D-sized units, nothing under 2 deg beyond D, at most EXEMPT units drawn beyond D near the view',()=>{
+ok('25f REL-4 cost trim: phone k 26, a 6 m band for D-sized units, nothing under 2 deg beyond D, at most EXEMPT units drawn beyond D near the view',()=>{
  const K=load(path.join(base,'lib/town/camViews/content.ts'));const D=130;
- assert.equal(K.SIZE.kPhone,29);assert.equal(K.EXEMPT.phone,4);assert.equal(K.EXEMPT.desktop,8);
- assert.equal(K.sizeShow(false,170,D,4.7),true,'desktop: a ramp (r 4.7) at 170 m (38 x r = 179)');assert.equal(K.sizeShow(false,170,D,4.7,Infinity,K.SIZE.kPhone),false,'phone: not past 29 x r = 136');
+ assert.equal(K.SIZE.kPhone,26);assert.equal(K.EXEMPT.phone,4);assert.equal(K.EXEMPT.desktop,8);
+ assert.equal(K.sizeShow(false,170,D,4.7),true,'desktop: a ramp (r 4.7) at 170 m (38 x r = 179)');assert.equal(K.sizeShow(false,170,D,4.7,Infinity,K.SIZE.kPhone),false,'phone: not past 26 x r = 122');
  assert.equal(K.sizeShow(false,300,D,15.6,Infinity,K.SIZE.kPhone),true,'phone: the ferry (r 15.6) still at 300 m');assert.equal(K.sizeShow(false,1000,D,54,1058,K.SIZE.kPhone),true,'the 9v9 venue to the haze');
  assert.equal(K.sizeShow(true,D+5,D,1.9),true,'a townsperson drawn stays to D + 6');assert.equal(K.sizeShow(true,D+7,D,1.9),false,'... not to 1.25 D (was 162 m)');
  assert.equal(K.sizeShow(true,D+5,D,.4),true);assert.equal(K.sizeShow(false,D+1,D,.4),false,'a manhole coin: the content distance');
  for(let e=0;e<=600;e+=2){const r=4;if(e>D&&K.sizeShow(true,e,D,r))assert.ok(2*Math.atan2(r,e+r)*57.3>=1.999,'beyond D nothing under 2 deg ('+e+')');}
  const c=[{it:'venue',deg:22,was:false},{it:'ramp1',deg:3.7,was:false},{it:'arrival',deg:3.2,was:false},{it:'ramp2',deg:3.0,was:true},{it:'coin',deg:2.6,was:false},{it:'landing',deg:4.1,was:false}];
  const k4=K.capExempt(c,4);assert.deepEqual([...k4].sort(),['landing','ramp1','ramp2','venue'],'the 4 biggest; ramp2 (drawn, 3.0 x 1.25) beats the arrival marker (3.2)');assert.equal(K.capExempt(c,0).size,0);assert.equal(K.capExempt(c,99).size,6);
- // the gate: 7 units (r 6) beyond D in a row in front of a phone camera: 4 drawn (the nearest = biggest on screen); one behind the camera is not counted
+ // the gate: 7 units (r 7) beyond D in a row in front of a phone camera: 4 drawn (the nearest = biggest on screen); one behind the camera is not counted
  const U=(name,x,z,r)=>({name,visible:true,isMesh:true,children:[],parent:null,userData:{},scale:{x:1,y:1,z:1},matrixAutoUpdate:true,material:{name:''},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]},geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:r}}});
- const us=[0,1,2,3,4,5,6].map(i=>U('u'+i,140+i*4,(i-3)*8,6)),back=U('back',-150,0,6),root={name:'props',visible:true,children:[...us,back],parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}};
+ const us=[0,1,2,3,4,5,6].map(i=>U('u'+i,140+i*4,(i-3)*8,7)),back=U('back',-150,0,7),root={name:'props',visible:true,children:[...us,back],parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}};
  for(const q of root.children)q.parent=root;const sc={name:'s',visible:true,children:[root],parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}};root.parent=sc;
  const cg=K.createContentGate({inStadium:()=>false,bowl:()=>null,phone:true});cg.S.fx=1;cg.S.fy=0;cg.S.fz=0;const cam={position:{x:0,y:2,z:0}};
  let drawn=[];for(let t=0;t<2;t+=1/30){cg.frame(sc,cam,true,D,1400,1/30);const u=cg.before(sc,cam);drawn=us.filter(q=>q.visible).map(q=>q.name);var bv=back.visible;u&&u();}
