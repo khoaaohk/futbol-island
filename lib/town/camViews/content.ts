@@ -228,6 +228,8 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
  const seen=new Set<Node>();
  /* REL-10: MID's time hold: the gate's clock (s) and when each baked batch was last within the content distance */
  let clk=0;const lastIn=new Map<Node,number>();
+ /* REL-10 (D): after a strong -> MID step-down, the batches drawn at that moment are let go only once OFF screen (no pop storm) */
+ const sticky=new Set<Node>();
  /* FAR-4 (A): the wire tiles drawn this rebuild + their haze; each tile's own material copy (same program: the copy keeps the original's
     onBeforeCompile + customProgramCacheKey); what before() changed, restored by its undo */
  type WM={color:{r:number;g:number;b:number;setScalar(v:number):unknown};emissive:{r:number;g:number;b:number;setRGB(r:number,g:number,b:number):unknown};depthWrite:boolean;userData:Record<string,unknown>;clone():WM;onBeforeCompile?:unknown;customProgramCacheKey?:unknown};
@@ -254,6 +256,7 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
       only while OFF screen (or past seenOut x D, where the haze is thick): passing again never re-shows it; it costs draws only on screen */
    const hold=o.hold||0;if(hold>0&&!W&&it.kind===1&&it.fixed&&!st&&dd-it.r<=S.D)lastIn.set(it.o,clk);
    if(!W&&it.kind===1&&it.fixed&&!st&&seen.has(it.o)){const ed=dd-it.r;let keep=ed<=BUDGET.seenK*S.D;if(!keep&&hold>0){const t=lastIn.get(it.o);if(t!==undefined&&clk-t<hold)keep=true;}
+    if(!keep&&sticky.has(it.o)){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;if(!keep)sticky.delete(it.o);}
     if(!keep&&ed<=BUDGET.seenOut*S.D){const a=Math.acos(Math.max(-1,Math.min(1,((x-cx)*S.fx+(y-cy)*S.fy+(z-cz)*S.fz)/Math.max(1e-3,dd))))-Math.asin(Math.min(1,it.r/Math.max(dd,it.r)));keep=a<S.half+.05;}
     /* FAR-4 (C; AUDIT-R3 E: far ON drew +58 at night from the north): with the far layer standing in, a kept batch past D is let go while
        the view is over its budget (the night's glows / lamps fill it): the budget never evicted them with the layer ready (`bud` off) */
@@ -297,6 +300,7 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
      m.color.setScalar(1-w.k);m.emissive.setRGB(fc.r*w.k,fc.g*w.k,fc.b*w.k);if(w.k>WIRE_HAZE.inkK){m.depthWrite=false;(w.o as unknown as {renderOrder:number}).renderOrder=WIRE_HAZE.order;}}}
    const sea=!!ring&&!!ocean&&ocean.visible&&!!ocean.parent;if(sea)ring!.visible=true;if(sky)sky.value=1;farL?.before();/* CAM-P0h: the sky's soft horizon (comicSky.ts uSoft) */
    return ()=>{S.depth=0;for(const w of wired){w.m.color.setScalar(1);w.m.emissive.setRGB(0,0,0);w.m.depthWrite=true;(w.o as unknown as {renderOrder:number}).renderOrder=w.ro;}wired.length=0;for(let i=scaled.length-1;i>=0;i--){const q=scaled[i];q.o.scale!.x=q.x;q.o.scale!.y=q.y;q.o.scale!.z=q.z;}scaled.length=0;scaledSet.clear();farL?.after();if(sky)sky.value=0;if(sea)ring!.visible=false;for(const n of hidden){n.visible=true;if(n.userData)n.userData.viewGated=false;}hidden.length=0;if(fog&&keep){fog.near=keep.near;fog.far=keep.far;}};},
+  /** REL-10 (D): the strong tier stepped down: what is drawn now leaves only off screen */soften(){for(const n of seen)sticky.add(n);},
   /** FAR-1: plug the far layer in (null = out) */setFar(f:FarHook|null){farL=f;},
   /** test seam */_items:()=>items,_far:()=>far};
 }

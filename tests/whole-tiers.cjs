@@ -60,6 +60,7 @@ ok('4 guard',()=>{
  c=K.createTierCtl('cand',K.tierQuery('?tier=strong'));run(c,5,6,700,1/30,2);assert.equal(c.tier,'mid');assert.equal(c.whole,false,'default (no stand-ins): at once');
  c=K.createTierCtl('desk',K.tierQuery(''));run(c,3000,30,1500,1/30,3,true);assert.equal(c.tier,'strong','desktop: no guard');assert.equal(c.whole,true);});
 ok('5 wiring',()=>{
+ assert.match(idx,/if\(wasW&&!tc\.whole\)cg\.soften\(\);/,'a step-down lets the drawn batches go only off screen');
  assert.match(idx,/get hold\(\)\{return tc\.tier==='mid'\?MID\.hold:0;\}/,'MID: the time hold');assert.match(idx,/contentDist\(tc\.tier==='mid'&&!xs\?MID\.far:lowFar/,'MID: the longer distance (never on the XS class)');
  assert.ok(K.MID.far>130&&K.MID.hold>=20,'MID: longer than the phone 130 m, held >= 20 s');
  const ct=fs.readFileSync(path.join(base,'lib/town/camViews/content.ts'),'utf8');assert.match(ct,/if\(!keep&&hold>0\)\{const t=lastIn\.get\(it\.o\);if\(t!==undefined&&clk-t<hold\)keep=true;\}/);
