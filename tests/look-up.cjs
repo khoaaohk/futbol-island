@@ -68,9 +68,10 @@ const flat={ground:()=>0,floor:()=>0};
 ok('L6 Behind you, open ground: a full upward drag tilts to ~48 deg desktop / ~53 phone; the lens >= 0.5 m over the floor every frame; the chin in the lower third',()=>{
  for(const desk of [true,false])for(const ride of [false,true]){const st=rig({desk,ride,ctx:flat}).settle();const p0=st.pitch();let minY=99;let pp=p0,ms=0;const tr=()=>{const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;minY=Math.min(minY,st.cam.position.y);};for(let i=0;i<10;i++){st.d.orbitBy(0,true);st.d.pitchBy(20/DEG);st.step();tr();}st.d.orbitBy(0,false);
   for(let i=0;i<90;i++){st.step();tr();}assert.ok(ms<=6,'frame step '+ms.toFixed(2));
-  /* walk off: back to the view's own pitch */for(let i=0;i<210;i++){st.p.vx=0;st.p.vz=-3;st.p.z-=3/60;st.p.face=Math.PI;st.step(1/60,0,0,-1);tr();}assert.ok(ms<=6,'return step '+ms.toFixed(2));assert.equal(st.d.look.v,0,'eased back after walking 3.5 s');const p=st.pitch(),q=st.ndc(0,L.q,0);
+  const p=st.pitch(),q=st.ndc(0,L.q,0);
   assert.ok(p>(ride?33:desk?45:50),(desk?'desk':'phone')+(ride?' ride':'')+' pitch '+p0.toFixed(1)+' -> '+p.toFixed(1));assert.ok(minY>=.5,'lens y '+minY.toFixed(2));
   assert.ok(q.y<=-1/3+1e-6&&q.y>-1&&Math.abs(q.x)<.2,'chin at NDC '+q.y.toFixed(2)+' x '+q.x.toFixed(2));const ft=st.ndc(0,1,0);assert.ok(ft.y>-1.6,'body near the frame');
+  /* walk off: back to the view's own pitch */for(let i=0;i<210;i++){st.p.vx=0;st.p.vz=-3;st.p.z-=3/60;st.p.face=Math.PI;st.step(1/60,0,0,-1);tr();}assert.ok(ms<=6,'return step '+ms.toFixed(2));assert.equal(st.d.look.v,0,'eased back after walking 3.5 s');
   if(!desk&&!ride)console.log('     Behind phone '+p0.toFixed(1)+' -> '+p.toFixed(1)+' deg, lens '+st.cam.position.y.toFixed(2)+' m up, '+Math.hypot(st.cam.position.x,st.cam.position.z).toFixed(2)+' m back, fov '+st.cam.fov.toFixed(0));}});
 ok('L6b Eye level -60..+75; Close / Original tilt up (Original <= horizon + 25), never down past their own pitch; down in Behind <= -35',()=>{
  for(const [view,dir,lo,hi] of [['eye',1,74,75.01],['eye',-1,-60.01,-59],['close',1,30,55],['classic',1,15,25.01],['behind',-1,-35.01,-34]]){const st=rig({view,ctx:flat}).settle();const p0=st.pitch();up(st,dir*300);for(let i=0;i<90;i++)st.step();const p=st.pitch();
