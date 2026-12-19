@@ -224,7 +224,7 @@ export const REL6_SWEEP=.35;
 export const YAW_GOV={o:12,acc:10.5,max:Math.PI};
 /** REL-7 (d): the stick counts as pulled back from the CENTRE (a turn-round) only if it was within `centre` (share of full tilt) of the
  *  middle at most `recent` s before it reached the back cone, or it jumped there (a key / a flick); swept round the rim it never is */
-export const REL7_BACK={centre:.35,recent:.3};
+export const REL7_BACK={centre:.35,recent:.3,/** (f) a2 / c: moving this long (s) lets a held side spot go */walk:.12};
 export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
 export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
@@ -802,7 +802,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
         dlHo=armOk?dlHo+f.dt:0;
         /* REL-6 (field: the view turned 25 deg while the player turned 1287; walk-away held 1.9-2.2 s): in a2 / c the held spot lets go at once
            (one eased swing behind h) when the player turns, or walks with the spot > REL6_FREE rad off behind the travel */
-        const forceGo=!!CB&&!dlSwing&&(steering||walking&&Math.abs(angWrap(dlB-Math.atan2(-Math.sin(ht),-Math.cos(ht))))>REL6_FREE);
+        const forceGo=!!CB&&!dlSwing&&(steering||(walking||walkT>=REL7_BACK.walk/* REL-7 (f): the held side spot waited DOLLY9.walk (0.5 s) + the ramp: 1.1 s before the swing */)&&Math.abs(angWrap(dlB-Math.atan2(-Math.sin(ht),-Math.cos(ht))))>REL6_FREE);
         if(dlHo>=(steering?DOLLY10.steerClear:DOLLY9.clear)||dlReset&&armOk||forceGo){dlSwing=true;dlSwT=0;dlHo=0;dlW=0;dlDir=ad;h=hPrev=hoH;resetH=false;dlSkip=true;dlReset=false;liftK=0;liftDownT=0;/* CAM-FIX-10: the lift eased up behind the held (blocked) control heading is not the new arm's *//* CAM-FIX-10: steering goes on through the swing (its target is the arm behind h) */}
         else if(dlOn&&dlReset){/* reset, the arm behind the facing blocked: the valid spot nearest behind it */dlReset=false;const r=search(dh0,false,Math.atan2(-Math.sin(h),-Math.cos(h)),DOLLY10.resetK);if(r){dlTk=6;take(r);}}
         else if(dlOn){const w=why(dollyW.x,dollyW.y,dollyW.z),soon=w!==2&&(lox||loz)&&why(dollyW.x,dollyW.y,dollyW.z,lox,loz)===2;/* walking: illegal DOLLY9.look s on: re-pick now, while the move round can still be eased */dlWhy=soon?3+w:w;dlBadT=dlBad;dlBad=w===0?0:dlBad+f.dt;dollyS-=f.dt;let r:ReturnType<typeof search>=null;
@@ -918,7 +918,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
         else{const dt=Math.min(f.dt,.1),e=angWrap(off-gvOff),o=YAW_GOV.o;if(Math.abs(e)<1e-4&&Math.abs(gvW)<1e-3){gvOff=off;gvW=0;}else{let a=o*o*e-2*o*gvW;a=Math.max(-YAW_GOV.acc,Math.min(YAW_GOV.acc,a));gvW=Math.max(-YAW_GOV.max,Math.min(YAW_GOV.max,gvW+a*dt));gvOff=angWrap(gvOff+gvW*dt);if(Math.abs(angWrap(off-gvOff))<1e-4&&Math.abs(gvW)<.02){gvOff=off;gvW=0;}}}
         gvOn=true;const r=angWrap(gvOff-off);
         if(Math.abs(r)>1e-5){const c=Math.cos(r),s=Math.sin(r),rot=(x:number,z:number):[number,number]=>{const dx=x-env.px,dz=z-env.pz;return [env.px+dx*c+dz*s,env.pz-dx*s+dz*c];};[D.x,D.z]=rot(D.x,D.z);[D.lx,D.lz]=rot(D.lx,D.lz);
-         const t=armFree(env.px,env.py,env.pz,D,ctx);if(t<1){D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}}}
+         /* short of any box on the new line: the look point moves WITH the lens (pulling the lens alone toward the head re-aimed the view: 35-70 deg one-frame steps by the Nursery / the Corner) */
+         const t=armFree(env.px,env.py,env.pz,D,ctx);if(t<1){const X=ax+(D.x-ax)*t,Y=ay+(D.y-ay)*t,Z=az+(D.z-az)*t;D.lx+=X-D.x;D.ly+=Y-D.y;D.lz+=Z-D.z;D.x=X;D.y=Y;D.z=Z;}}}}
       else gvOn=false;}
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
     if(target!=='eye'){const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}/* a short arm (the over-the-shoulder pose): the near plane never cuts the walker */
