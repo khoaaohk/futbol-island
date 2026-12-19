@@ -232,7 +232,7 @@ export const YAW_GOV={o:12,acc:10.5,max:Math.PI};
  *  standing and turning keep 600 / 180. */
 /** CTL-2 (5): the governor's share of the drawn yaw's acceleration bound (the heading moves in 30 Hz steps under 60 Hz frames: 1.0 measured 635 deg/s^2) */
 export const CTL2_SUM=.9;
-export const CTL2_CATCH={off:.785,acc:21,max:2*Math.PI,w:16,rate:2*Math.PI,/** the walk-away swing goes on with an arm this short (m; = LEGAL.minFoot: 1.2 gave 0.52-0.70 s but a lens at the head under the Corner's awning) */arm:2.2};
+export const CTL2_CATCH={off:.785,acc:21,max:2*Math.PI,w:16,rate:2*Math.PI,/** (3) the crane's let-go rate (1/s) while a2 / c turn in place (CRANE.outRate 2: the view's yaw trailed the turn ~0.5 s) */craneOut:6,/** the walk-away swing goes on with an arm this short (m; = LEGAL.minFoot: 1.2 gave 0.52-0.70 s but a lens at the head under the Corner's awning) */arm:2.2};
 export const REL7_BACK={centre:.35,recent:.3,/** (f) a2 / c: moving this long (s) lets a held side spot go (CTL-2 (2): .12 + the 0.09 s to walking speed was a third of the walk-away) */walk:.05};
 export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
@@ -859,8 +859,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
        for(let q=CRANE.back;q>=0;q-=.5){S3.x=ax-sx*q;S3.y=ay+1;S3.z=az-sz*q;S3.lx=S3.lz=0;pushOff(ctx,ax,az,fy,S3,CRANE.pad,Infinity,false);if(legalAt(S3.x,ay,S3.z,ctx,CRANE.pad*.9,fy,true)&&armFree(env.px,env.py,env.pz,{x:S3.x,y:ay+1,z:S3.z},ctx)>=.97/* CAM-FIX-8: a spot the head reaches (not pushed out on the wall's far side) */){bx=S3.x;bz=S3.z;b=Math.hypot(bx-ax,bz-az);break;}}
        const want=Math.sqrt(Math.max(0,CRANE.dist*CRANE.dist-b*b));let top=0;for(let y=.5;y<=want+1e-6;y+=.5){if(!legalAt(bx,ay+y,bz,ctx,CRANE.pad,fy,true))break;top=y;}
        const cy=Math.max(Math.min(top,want),CRANE.minUp*.4);if(top>=CRANE.minUp&&armFree(env.px,env.py,env.pz,{x:bx,y:ay+cy-ARM.pivot+ARM.pivot,z:bz},ctx)>=.97/* the line from the head clear (never over a canopy / roof over the walker) */){craneWant=true;const tx=bx-ax,ty=Math.max(Math.min(top,want),CRANE.minUp*.4),tz=bz-az;/* relative to the head: it moves with the walker */if(craneP.x!==craneP.x||jumped||f.reduced){craneP.x=tx;craneP.y=ty;craneP.z=tz;}else{const r=1-Math.exp(-CRANE.rate*f.dt);craneP.x+=(tx-craneP.x)*r;craneP.y+=(ty-craneP.y)*r;craneP.z+=(tz-craneP.z)*r;}craneH=hh;}}
-      if(craneWant)craneT=0;else craneT+=f.dt;const cw=!flyOn&&(craneWant||craneT<CRANE.hold&&craneP.x===craneP.x)?1:0;
-      craneK=jumped||f.reduced||flyOn?cw:craneK+(cw-craneK)*(1-Math.exp(-(cw>craneK?CRANE.inRate:CRANE.outRate)*f.dt));if(cw===0&&craneK<.01){craneK=0;craneP.x=NaN;}}
+      const cTurn=!!CB&&Math.abs(fw)>.05&&fbm!==1&&fbm!==2/* CTL-2 (3): a2 / c turning in place: the crane never holds a spot (it froze the view's yaw while the player turned: 23-40 % followed) */;if(craneWant)craneT=0;else craneT+=cTurn?CRANE.hold:f.dt;const cw=!flyOn&&(craneWant||craneT<CRANE.hold&&craneP.x===craneP.x)?1:0;
+      craneK=jumped||f.reduced||flyOn?cw:craneK+(cw-craneK)*(1-Math.exp(-(cw>craneK?CRANE.inRate:cTurn?CTL2_CATCH.craneOut:CRANE.outRate)*f.dt));if(cw===0&&craneK<.01){craneK=0;craneP.x=NaN;}}
      {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));let want=0;
       if(flush&&!f.ride&&!craneWant&&craneK<.5&&!dollyWant&&dollyK<.5&&(dh<SLIDE.short||el>SLIDE.steep)){/* the nearest flush face: its normal n (away from the wall) and its tangent t; the spot is along t, off the face by
         SLIDE.off: it does not move while the walker turns in place */
