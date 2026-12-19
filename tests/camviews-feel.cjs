@@ -46,7 +46,7 @@ const bearing=(p,x,z)=>Math.atan2(x-p.x,z-p.z);
 const SCHEMES=['a','a2','c','b'];
 
 /* ---------------- part 1: checks ---------------- */
-ok('F1 ctl absent = today bit for bit (a scripted 12 s thumb run: lens + axes identical to cam-fix-10 97fd30b19, phone + desktop, behind + eye)',()=>{
+ok('F1 ctl=a = the old scheme bit for bit (a scripted 12 s thumb run: lens + axes identical to cam-fix-10 97fd30b19, phone + desktop, behind + eye)',()=>{
  for(const phone of [true,false])for(const view of ['behind','eye']){const A=rig('a',{phone,view}),B=rig('a',{phone,view,core:C0});A.settle();B.settle();seed=3;const th=thumb();
   for(let i=0;i<720;i++){const ang=Math.sin(i/90)*2.4,m=i%200<170?1:0,sx=Math.sin(ang)*m,sy=-Math.cos(ang)*m;A.step(sx,sy);B.step(sx,sy);
    const a=A.cam.position,b=B.cam.position;assert.ok(a.x===b.x&&a.y===b.y&&a.z===b.z&&A.d.ax.c===B.d.ax.c&&A.d.ax.s===B.d.ax.s,`diverged at frame ${i} (${phone?'phone':'desk'} ${view})`);}void th;}});
@@ -72,11 +72,12 @@ ok('F6 b: no view yaw for 0.25 s of sideways travel, then follows; none while ru
 ok('F7 a2 back (turn): the view + walker come round together (<= 0.85 s to within 15 deg, lag <= 3 deg after the start); back (step): 0.3 s back-pedal with no view yaw, then round',()=>{
  for(const back of ['turn','step']){const st=rig('a2',{back}).settle();const y0=st.yaw;let t15=NaN,t0=NaN;for(let i=0;i<120;i++){st.step(.02,1);if(t0!==t0&&Math.abs(W(st.yaw-y0))>.01)t0=st.t;if(t15!==t15&&Math.abs(W(st.yaw-y0-Math.PI))<15/DEG)t15=st.t;}
   if(back==='turn'){assert.ok(t15<=.85,`turn: ${t15}`);assert.ok(t0<.1,`turn starts at once (${t0})`);}else{assert.ok(t0>=.28&&t0<.4,`step: view held ${t0}`);assert.ok(t15<=1.2,`step: ${t15}`);}}});
-ok('F8 ctlWanted: &ctl=a2 remembered, &ctl=a forgets, junk ignored',()=>{const st=new Map(),S={getItem:k=>st.has(k)?st.get(k):null,setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)};
- const src=fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8'),m=src.match(/export function ctlWanted[\s\S]*?\n  return \{ctl:'a',back:undefined\};\}catch\{return \{ctl:'a'\};\}\}/);assert.ok(m,'ctlWanted not found');
+ok('F8 ctlWanted (REL-6): absent = a2; &ctl=c remembered; &ctl=a remembered; junk ignored',()=>{const st=new Map(),S={getItem:k=>st.has(k)?st.get(k):null,setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)};
+ const src=fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8'),m=src.match(/export function ctlWanted[\s\S]*?\n  return \{ctl:'a2',back:okB\(b\)\?b:undefined\};\}catch\{return \{ctl:'a2'\};\}\}/);assert.ok(m,'ctlWanted not found');
  const f=vm.runInContext('('+ts.transpile(m[0].replace('export ',''),{target:ts.ScriptTarget.ES2020})+')',vm.createContext({URLSearchParams,localStorage:null}));
  assert.equal(JSON.stringify(f('?ctl=a2',S)),JSON.stringify({ctl:'a2',back:undefined}));assert.equal(JSON.stringify(f('',S)),JSON.stringify({ctl:'a2',back:undefined}));assert.equal(JSON.stringify(f('?ctl=c&ctlback=turn',S)),JSON.stringify({ctl:'c',back:'turn'}));assert.equal(JSON.stringify(f('',S)),JSON.stringify({ctl:'c',back:'turn'}));
- assert.equal(JSON.stringify(f('?ctl=a',S)),JSON.stringify({ctl:'a',back:undefined}));assert.equal(JSON.stringify(f('',S)),JSON.stringify({ctl:'a',back:undefined}));assert.equal(JSON.stringify(f('?ctl=zz',S)),JSON.stringify({ctl:'a',back:undefined}));});
+ assert.equal(JSON.stringify(f('?ctl=a',S)),JSON.stringify({ctl:'a',back:undefined}));assert.equal(JSON.stringify(f('',S)),JSON.stringify({ctl:'a',back:undefined}));assert.equal(JSON.stringify(f('?ctl=zz',S)),JSON.stringify({ctl:'a',back:undefined}));
+ const e=new Map(),E={getItem:k=>e.has(k)?e.get(k):null,setItem:(k,v)=>e.set(k,v),removeItem:k=>e.delete(k)};assert.equal(JSON.stringify(f('',E)),JSON.stringify({ctl:'a2',back:undefined}),'fresh device = a2');assert.equal(JSON.stringify(f('?ctl=zz',E)),JSON.stringify({ctl:'a2',back:undefined}));assert.equal(JSON.stringify(f('?ctlback=step',E)),JSON.stringify({ctl:'a2',back:'step'}));assert.equal(JSON.stringify(f('',null)),JSON.stringify({ctl:'a2',back:undefined}),'no storage = a2');});
 
 /* ---------------- part 2: the task table ---------------- */
 function task(name,scheme,o){seed=11;const st=rig(scheme,o).settle(),th=thumb();const r=o.run(st,th);

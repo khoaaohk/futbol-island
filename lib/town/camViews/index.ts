@@ -568,13 +568,14 @@ export function gaitWanted(q=typeof location==='undefined'?'':location.search){t
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_far')==='1';}catch{return false;}}
 /** LIGHT-1: `&camlight=0` keeps the low views' character light off (A / B). */
 /** FEEL-1: the dev control scheme (core.ts CTL): &ctl=a2 | c | b (and &ctlback=turn | step) is remembered on this device (localStorage
- *  'fi-ctl'); &ctl=a puts today's scheme back and forgets it. Absent + nothing stored = today's scheme. Read only by this lazy chunk. */
+ *  'fi-ctl'). REL-6 (owner Dec 18: "we need the new easier to use controls up and running"): absent + nothing stored = a2 (turn-with-view)
+ *  for everyone; &ctl=a gives the old scheme back and is remembered on the device too. Read only by this lazy chunk. */
 export function ctlWanted(q=typeof location==='undefined'?'':location.search,st:{getItem(k:string):string|null;setItem(k:string,v:string):void;removeItem?(k:string):void}|null=(()=>{try{return localStorage;}catch{return null;}})()):{ctl:CtlId;back?:CtlBack}{
  const ok=(v:string|null|undefined):v is CtlId=>v==='a'||v==='a2'||v==='b'||v==='c',okB=(v:string|null|undefined):v is CtlBack=>v==='turn'||v==='step';
  try{const p=new URLSearchParams(q),c=p.get('ctl'),b=p.get('ctlback');
-  if(ok(c)){try{if(c==='a'){st?.removeItem?.('fi-ctl');}else st?.setItem('fi-ctl',c+(okB(b)?':'+b:''));}catch{}return {ctl:c,back:okB(b)?b:undefined};}
+  if(ok(c)){try{st?.setItem('fi-ctl',c+(okB(b)?':'+b:''));}catch{}return {ctl:c,back:okB(b)?b:undefined};}
   const v=(()=>{try{return st?.getItem('fi-ctl')??'';}catch{return '';}})(),[c2,b2]=v.split(':');if(ok(c2))return {ctl:c2,back:okB(b)?b:okB(b2)?b2:undefined};
-  return {ctl:'a',back:undefined};}catch{return {ctl:'a'};}}
+  return {ctl:'a2',back:okB(b)?b:undefined};}catch{return {ctl:'a2'};}}
 export function camLightFlag(q=typeof location==='undefined'?'':location.search){try{return new URLSearchParams(q).get('camlight')!=='0';}catch{return true;}}
 const camLightOn=camLightFlag();let LS:((on:boolean)=>boolean)|null=null;
 export function camViewsOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_camviews')!=='0';}catch{return true;}}/* LIVE-1: ON by default; ?lag_camviews=0 / ?lag=0 off */

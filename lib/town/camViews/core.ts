@@ -186,7 +186,8 @@ export const BACK_CONE=2.09,BACK_BRUSH=.12;
 export const SIDE_FAST={rate:1.4,max:2.2,acc:9};
 /** FEEL-1 (owner Dec 18: "the turning is still not great and easy to use for desktop and mobile"; "when turning the camera should go with
  *  it for the behind and first person view"): selectable control schemes for Behind you + Eye level (on foot, rides, flight), dev URL
- *  &ctl=a2 | c | b (index.ts ctlWanted; remembered); absent / 'a' = today's scheme, bit for bit. Close + Original: unchanged.
+ *  &ctl=a2 | c | b | a (index.ts ctlWanted; remembered). REL-6: the GAME default is a2 (ctlWanted); 'a' = the old scheme, bit for bit
+ *  (also the director's own default when opt.ctl is absent: the older Node tests). Close + Original: unchanged.
  *  a2 = TURN-WITH-VIEW, analogue: the walker always travels along the view heading h (the camera is rigidly behind); the stick's
  *       SIDEWAYS amount sets the turn rate (dead zone dz, curve power, max per device); forward speed kept up to `full` off up, then
  *       eased down to kMin at 90 deg (a pure sideways push = turn on the spot with tiny steps); stick back = a quick turn-round
