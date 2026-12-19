@@ -413,7 +413,7 @@ const outsideCut:MovePage={
 /** The built pages, in the library's teaching order (the catalog's order). */
 const croqueta:MovePage={
  slug:'croqueta',move:'croqueta',path:`${MOVES_HUB_PATH}/croqueta`,name:'Croqueta',
- title:'How to Do La Croqueta: Soccer Skill for Kids',
+ title:'La Croqueta Soccer Move: How to Do Iniesta’s Skill, for Kids',/* SEO Dec 19 2026 pilot (was 'How to Do La Croqueta: Soccer Skill for Kids'): "la croqueta" 569 impr / 0 clicks at 8.8 in 28 d; review Jan 9 */
  h1:'How to do la croqueta',
  desc:'La croqueta for kids: slide the ball from the inside of one foot to the other, past the tackle, then burst away. Six steps from any angle, plus a drill.',
  answer:'To do la croqueta, use the inside of your kicking foot to push the ball sideways across your body, then meet it straight away with the inside of your other foot and push it forward, past the defender. It is two quick touches, one with each foot, while you shuffle sideways with the ball. The defender’s foot comes in where the ball was a moment ago.',

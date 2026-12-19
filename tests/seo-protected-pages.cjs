@@ -151,8 +151,9 @@ const APPROVED_ADDITIONS={
   links:['/learn/soccer-rules/referee-signals','/learn/soccer-rules/substitutions-and-game-length']},
  '/learn/soccer-rules/back-pass-rule':{date:'2026-12-05',sections:['pass-back-safely'],faq:['Does the back pass rule apply to a free kick or goal kick?','Can the goalkeeper pick up a back pass outside the penalty area?','Can a goalkeeper catch a back pass that a teammate volleys?'],
   links:['/learn/soccer-rules/goalkeeper-rules','/learn/soccer-terms/penalty-area','/learn/soccer-positions/goalkeeper','/learn/soccer-rules/build-out-line']},
- '/learn/soccer-positions/center-back':{date:'2026-12-05',sections:['back-four-three-five'],faq:['How many center backs are on a soccer team?','What do LCB and RCB mean?','Do center backs go up for corners?'],
-  links:['/learn/soccer-positions/types-of-defenders','/learn/soccer-positions/fullback','/learn/soccer-positions/wingback','/learn/soccer-formations/11v11-3-5-2']},
+ /* center-back: Dec 5 additions REVERTED Dec 19 2026 (change-log revert rule: main queries lost > 3 positions). Kept here with empty lists so the
+    live render's data-added blocks are cut from the compare and the working tree must carry NO added blocks; delete this entry once the revert is live. */
+ '/learn/soccer-positions/center-back':{date:'2026-12-19',sections:[],faq:[],links:[]},
  '/es/learn/soccer-terms/red-card':{date:'2026-12-05',sections:['roja-directa-o-doble-amarilla'],faq:['¿Qué es una roja directa?','¿El VAR puede sacar una tarjeta roja?','¿Puede ver la roja un suplente o el entrenador?'],
   links:['/es/learn/soccer-rules/yellow-and-red-cards','/es/learn/soccer-terms/yellow-card']},
  /* Dec 17 2026 (SEO batch 1, owner authority Dec 17): + a quick answer and "Falsos 9 famosos" (Sindelar, Hidegkuti, Messi, Firmino) and 2 FAQ */
