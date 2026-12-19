@@ -66,12 +66,15 @@ ok('B7 a 30 fps dash with the body spinning: the view yaw stays put when the tel
 ok('B8 the teleport test gets Town\'s speed on every host (CX.v -> fr.jv); the speed-driven view terms keep production\'s input (__fi2.velocity, 0 there)',()=>{
  const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');assert.ok(/CX\.r=rooftop;CX\.v=velocity;/.test(town));assert.ok(/fr\.vx=F\.velocity\?\.x\?\?0;fr\.vz=F\.velocity\?\.z\?\?0;\{const v=cx\?\.v;fr\.jv=v\?Math\.hypot\(v\.x,v\.z\):0;\}/.test(idx));assert.ok(/LEGAL\.jump\+Math\.max\(Math\.hypot\(f\.vx,f\.vz\),f\.jv\?\?0\)/.test(rd('lib/town/camViews/core.ts')));
  assert.ok(/debugMove\?\{location,velocity,rooftop\}:\{\}/.test(town),'velocity on __fi2 stays dev-only');});
-ok('B9 REL-11: a jetpack dash keeps Town\'s follow offset rigid (index.ts rigidDash before Town\'s ease + again before the director reads it, every view): a 30 fps dash incl. its last step (the frame the phase ends) = the pre-dash offset on every frame; then Town\'s own ease',()=>{
+ok('B9 REL-11: a jetpack dash keeps Town\'s follow offset rigid (index.ts rigidDash before Town\'s ease + again before the director reads it, every view) through the dash, its last step (the frame the phase ends) and the coast after it, until the flyer is back to its pre-dash speed; then Town\'s own ease',()=>{
  const idx=rd('lib/town/camViews/index.ts');assert.ok(/d\.pre\(cam\);if\(pl\)rigidDash\(cam,pl\.root\.position,\(F as [^)]*\)\.jetActions\?\.state\?\.phase==='dash'\);return;/.test(idx));
  assert.ok(/if\(RD\.on\)cam\.position\.set\(P\.x\+RD\.x,P\.y\+RD\.y,P\.z\+RD\.z\);[^\n]*\n  d\.post\(cam,fr\);/.test(idx),'post stage: exact');
- const m=idx.match(/const RD=\{[^\n]*\n function rigidDash[^\n]*\n(?:[^\n]*\n){2}[^\n]*RD\.pz=P\.z;\}/);assert.ok(m,'rigidDash source');const f=new Function(m[0].replace(/:Cam|:V3|:boolean/g,'')+';return [rigidDash,RD];')(),[rig,RD]=f;
- const cam={position:{x:0,y:10,z:20,set(x,y,z){this.x=x;this.y=y;this.z=z;}}},P={x:0,y:5,z:0},k=1-Math.exp(-14/30);
- const frame=(dash,move)=>{P.z-=move;rig(cam,P,dash);cam.position.z+=(P.z+15-cam.position.z)*k;/* Town's ease */if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);/* post */};
- frame(false,0);const o0=cam.position.z-P.z;for(let i=1;i<=14;i++){frame(i<14,4.3);/* the 14th step lands as the phase is already idle */assert.ok(Math.abs(cam.position.z-P.z-o0)<1e-9,'frame '+i+' offset '+(cam.position.z-P.z));}
- frame(false,0);assert.ok(Math.abs(cam.position.z-P.z-(o0+(15-o0)*k))<1e-9,'then Town eases (damped) toward its own target');});
+ const m=idx.match(/ const RD=\{[^\n]*\n function rigidDash[^]*?RD\.pz=P\.z;\}/);assert.ok(m,'rigidDash source');const clock={t:0},[rig,RD]=new Function('performance',m[0].replace(/:Cam|:V3|:boolean/g,'')+';return [rigidDash,RD];')({now:()=>clock.t});
+ for(const [s0,label] of [[0,'standing'],[1,'cruising 30 m/s']]){RD.on=false;RD.px=NaN;
+  const cam={position:{x:0,y:10,z:20,set(x,y,z){this.x=x;this.y=y;this.z=z;}}},P={x:0,y:5,z:0},k=1-Math.exp(-14/30);
+  const frame=(dash,move)=>{clock.t+=1000/30;P.z-=move;rig(cam,P,dash);cam.position.z+=(P.z+15-cam.position.z)*k;/* Town's ease */if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);/* post */};
+  for(let i=0;i<8;i++)frame(false,s0);const o0=cam.position.z-P.z;
+  for(let i=1;i<=14;i++){frame(i<14,4.3);assert.ok(Math.abs(cam.position.z-P.z-o0)<1e-9,label+' dash frame '+i+' offset '+(cam.position.z-P.z));}
+  let sp=4;while(sp>s0+.12){frame(false,sp);assert.ok(Math.abs(cam.position.z-P.z-o0)<1e-9,label+' coast '+sp.toFixed(2));sp=Math.max(s0,sp*.75);}
+  for(let i=0;i<3;i++)frame(false,s0);assert.equal(RD.on,false,label+': released');assert.ok(Math.abs(cam.position.z-P.z-o0)<.3,label+': Town takes over within 0.3 m');}});
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('boost2: all pass');

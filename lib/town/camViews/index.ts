@@ -478,14 +478,16 @@ function createRuntime(){
   const gx=k.x,gz=k.z,cx=t.x,cy=t.y,cz=t.z,dr=(gx-cx)*rx+(gz-cz)*rz,du=(gx-cx)*ux+(gy-cy)*uy+(gz-cz)*uz;
   const tX=2*L.shadow.camera.right/L.shadow.mapSize.x,tY=2*L.shadow.camera.top/L.shadow.mapSize.y,sr=Math.round(dr/tX)*tX,su=Math.round(du/tY)*tY;if(!sr&&!su)return;
   const mx=rx*sr+ux*su,my=uy*su,mz=rz*sr+uz*su;t.x+=mx;t.y+=my;t.z+=mz;lp.x+=mx;lp.y+=my;lp.z+=mz;}
- /* REL-11 (owner Dec 19: "when using boost it should still maintain the same view and not shift the view at all"): during a jetpack dash
-    Town's follow camera keeps its offset to the flyer from the frame before the dash (Town's ease at 14/s - 20/s + the phone's 1.2 m bound
-    let the 128 m/s dash pull the arm out 0.7-7 m in Close / Original). Put back before Town's ease each frame, so its ease toward its own
-    target is the only change (a fixed share); after the dash Town's own ease settles it (~0.15 s). Every view reads this pose. */
- const RD={on:false,tail:0,x:0,y:0,z:0,px:NaN,py:0,pz:0};
+ /* REL-11 (owner Dec 19: "when using boost it should still maintain the same view and not shift the view at all"): from a jetpack dash
+    until the flyer's coast after it is back to the speed it had before (the dash is 128 m/s, then the flight's own momentum glides on
+    ~17 m), Town's follow camera keeps the offset to the flyer it had the frame before the dash (Town's ease at 14/s - 20/s + the phone's
+    1.2 m bound let it lag 0.7-7 m in Close / Original). Set before Town's ease and again before the director reads it (exact); after it
+    Town's own ease takes over from a pose within ~0.2 m of its own. Every view reads this pose; ?lag_camviews=0 has no chunk = as live. */
+ const RD={on:false,age:0,s:0,t:0,x:0,y:0,z:0,px:NaN,py:0,pz:0};
  function rigidDash(cam:Cam,P:V3,dash:boolean){
-  if(dash)RD.tail=2;else if(RD.tail>0)RD.tail--;/* + the frame after: the dash's last 128 m/s step lands in the frame its phase ends */
-  if(RD.tail>0&&RD.px===RD.px){if(!RD.on){RD.on=true;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);}else RD.on=false;
+  const now=performance.now(),dt=Math.min(.25,(now-RD.t)/1000),sp=dt>0&&RD.px===RD.px?Math.hypot(P.x-RD.px,P.z-RD.pz)/dt:0;RD.t=now;
+  if(RD.on){RD.age+=dt;if(!dash&&(sp<=RD.s+3||RD.age>2.5))RD.on=false;}else if(dash&&RD.px===RD.px){RD.on=true;RD.age=0;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}else RD.s=sp;
+  if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);
   RD.px=P.x;RD.py=P.y;RD.pz=P.z;}
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
