@@ -67,4 +67,18 @@ ok('5 wiring',()=>{
  assert.doesNotMatch(idx,/const whole=!phone&&!xs&&wholeOn\(\)/,'the old fixed split is gone');
  const src=fs.readFileSync(path.join(base,'lib/town/camViews/tier.ts'),'utf8');assert.doesNotMatch(src,/^import /m,'tier.ts imports nothing');
  assert.match(src,/fi2-crash-v1/);assert.match(fs.readFileSync(path.join(base,'lib/playSession.ts'),'utf8'),/CRASH_KEY='fi2-crash-v1'/,'crash key copy pinned');});
+ok('6 full globe on the strong tier (owner Dec 19: "the strong devices show the full globe at all times")',()=>{
+ const gv=fs.readFileSync(path.join(base,'lib/town/stadium2/globe/globeView.ts'),'utf8'),m={exports:{}};
+ vm.runInNewContext(ts.transpileModule(gv,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,globalThis:{}});const V=m.exports;
+ assert.equal(V.globeFull(),false,'no flag = today');assert.equal(V.globeFullFade(880,1050),0,'full detail inside the camera reach');assert.equal(V.globeFullFade(1000,1050),1,'past pull x far: the far disc');
+ for(const d of [10,150,199,250,520,800])assert.equal(V.globeFullFade(d,1050),0,'never the stand-in at '+d+' m (desktop / phone low views)');
+ assert.equal(V.globeFarOpacity(300,0,0,6),0,'real globe shown (near 0): the far disc is off');
+ const gl=fs.readFileSync(path.join(base,'lib/town/stadium2/globe/globe.ts'),'utf8');
+ assert.match(gl,/on=\(full\|\|d<GLOBE_RANGE\.far\)&&!forceHide/);assert.match(gl,/dt2=on\?\(full\?globeFullFade\(d,/);assert.match(gl,/rim!\.visible=screens!\.visible=on&&\(full\|\|d<GLOBE_RANGE\.near\)/);assert.match(gl,/glow!\.visible=on&&\(full\|\|d<GLOBE_RANGE\.near\)/);
+ const mt=fs.readFileSync(path.join(base,'lib/town/stadium2/mount.ts'),'utf8');assert.match(mt,/\(full\|\|gd<GLOBE_MOUNT\.load\)/);assert.match(mt,/gd>GLOBE_MOUNT\.drop&&!full/);
+ assert.match(fs.readFileSync(path.join(base,'lib/town/stadium2Land.ts'),'utf8'),/a\.x<-60\|\|\(globalThis as \{__fiGlobeFull\?:boolean\}\)\.__fiGlobeFull===true/,'the globe hook at once');
+ const ct=fs.readFileSync(path.join(base,'lib/town/camViews/content.ts'),'utf8');assert.match(ct,/if\(o\.whole&&GLOBE_ROOT\.test\(c\.name\)\)continue;/);
+ const GR=/^s2-globe(-rim|-screens|-water)?$/;for(const n of ['s2-globe','s2-globe-rim','s2-globe-screens','s2-globe-water'])assert.ok(GR.test(n));assert.ok(!GR.test('s2-globe-far'),'the far disc is a landmark already');
+ for(const n of ['s2-globe','s2-globe-rim','s2-globe-screens','s2-globe-water'])assert.match(gl,new RegExp("name='"+n+"'"),'root name '+n);
+ assert.match(idx,/__fiGlobeFull=tc\.whole/,'the flag follows the tier (guard step-down = today again)');});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('whole-tiers: all ok');

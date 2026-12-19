@@ -43,6 +43,14 @@ export const GLOBE_FAR={band:[150,200] as readonly [number,number],fog:[400,455]
 export function globeDistStep(f:number,target:number,dt:number){const m=Math.min(.1,Math.max(0,dt))/GLOBE_FAR.fadeS;return f<target?Math.min(target,f+m):Math.max(target,f-m);}
 /** what the real globe tells the far view: its distance fade (0 shown .. 1 gone), or -1 = no real globe shown */
 export const globeFarLink={near:-1};
+/** REL-10 (owner Dec 19: "make sure the strong devices show the full globe at all times"): on the strong tier (camViews tier.ts: the
+ *  whole island drawn) the camera views runtime sets globalThis.__fiGlobeFull; then the real globe is mounted from load (stadium2Land /
+ *  mount.ts s2Stores), never dropped, never faded by distance, its rim / screens / points / water drawn at any distance, and the far
+ *  disc stays at 0 (globeFarLink.near = 0). Off (T-MID / T-WEAK, or no camera views) = the rules above, unchanged. */
+/** REL-10: the full globe's distance-fade target: 0 (fully drawn) out to GLOBE_FAR_LOW.pull x the camera's far plane; past it (the far
+ *  sea, beyond what the camera draws at all) the far disc's pulled-in picture takes over through the usual 1 s cross-fade. Pure. */
+export const globeFullFade=(d:number,camFar:number)=>d>GLOBE_FAR_LOW.pull*camFar?1:0;
+export const globeFull=()=>{try{return (globalThis as {__fiGlobeFull?:boolean}).__fiGlobeFull===true;}catch{return false;}};
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
 /** the real globe's distance-fade target at camera distance d (0 = fully shown, 1 = not drawn) */
 export const globeDistFade=(d:number)=>clamp01((d-GLOBE_FAR.band[0])/(GLOBE_FAR.band[1]-GLOBE_FAR.band[0]));

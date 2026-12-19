@@ -22,7 +22,7 @@ import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapsh
 import {paintGlobeAtlas,atlasCheck,ATLAS_CHECK} from './atlasPaint';
 import {globePanel} from './globePanelState';
 import {globeFetchDue,globeRefresher,sameGlobeNumbers} from './globeRefresh';
-import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep,globeFarLink,type GlobeViewState} from './globeView';
+import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep,globeFarLink,globeFull,globeFullFade,type GlobeViewState} from './globeView';
 import {linkedTexturedMaterial,STORE_LEVEL,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
 import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from '../outline';
@@ -203,7 +203,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    if(el){let hidden=!(near&&c.focusKey===GLOBE_FOCUS_KEY);if(!hidden&&near){anchor.set(near.x,G.y+2.9,near.z).project(c.camera);hidden=anchor.z< -1||anchor.z>1;
      if(!hidden){c.place(el,Math.max(90,Math.min(c.width-90,(anchor.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-anchor.y)*c.height/2)));if(el.dataset.s2globeGo!==near.stat)el.dataset.s2globeGo=near.stat;}}
     c.hide(el,hidden);}
-   if(shown){c.camera.getWorldPosition(camPos);const d=camPos.distanceTo(group!.position),on=d<GLOBE_RANGE.far&&!forceHide;
+   if(shown){c.camera.getWorldPosition(camPos);const full=globeFull()/* REL-10: the strong tier: full globe at any distance */,d=camPos.distanceTo(group!.position),on=(full||d<GLOBE_RANGE.far)&&!forceHide;
     /* week-W1 (audit F1: the follow camera inside the sphere = a screen of green dots): the see-through rule (globeView.ts), one analytic
        sphere test a frame: the camera in / within 2 m of the sphere = the sphere + its points / arcs gone; the sphere between the camera and
        the walker = see-through; eased over ~0.3 s by the clock (a camera jump > 8 m, e.g. a teleport, sets it at once) */
@@ -213,9 +213,9 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      /* Y7 (owner: "from far away, i should see a faint hologram of the globe"): the far view (globeFar.ts) stands in beyond GLOBE_FAR.band;
         this sphere fades in across the band by distance with the same dither + clock, and tells the far view its fade (never both at
         full, never neither); beyond the band it is not drawn at all (was: drawn to GLOBE_RANGE.far once mounted) */
-     const dt2=on?globeDistFade(d):1;dF=jump&&dt>0?dt2:globeDistStep(dF,dt2,dt);/* the first frame shown eases in (no pop); a teleport sets it */uni.uFade.value=Math.max(vF,dF);globeFarLink.near=on?dF:-1;}
+     const dt2=on?(full?globeFullFade(d,(c.camera as T.PerspectiveCamera).far):globeDistFade(d)):1;dF=jump&&dt>0?dt2:globeDistStep(dF,dt2,dt);/* the first frame shown eases in (no pop); a teleport sets it */uni.uFade.value=Math.max(vF,dF);globeFarLink.near=on?dF:-1;}
     const faded=uni.uFade.value>=.999;sphere!.visible=!faded;/* fully faded: neither the sphere nor its points / arcs are drawn (-2 draws) */
-    group!.visible=on;rim!.visible=screens!.visible=on&&d<GLOBE_RANGE.near;if(water)water.visible=rim!.visible;glow!.visible=on&&d<GLOBE_RANGE.near;/* week-W1: the points / arcs / projector light fade with the sphere (GLOW_FS x (1 - uFade)) */
+    group!.visible=on;rim!.visible=screens!.visible=on&&(full||d<GLOBE_RANGE.near);if(water)water.visible=rim!.visible;glow!.visible=on&&(full||d<GLOBE_RANGE.near);/* week-W1: the points / arcs / projector light fade with the sphere (GLOW_FS x (1 - uFade)) */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
      /* night-n3: the kiosk screens + the rim band (one cloned island material) lit at night like the shop fronts (one uniform, set on change) */

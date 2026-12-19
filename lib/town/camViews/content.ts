@@ -165,6 +165,8 @@ const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-fou
  *  island stadium's floodlight masts + glow (lib/town/fieldLighting.ts) and the Rooftop Knockout's floodlights (same owner). An owner
  *  may also mark a root `userData.landmark = true`. Pinned by tests/camviews-fix6.cjs. */
 export const LANDMARKS:ReadonlySet<string>=new Set(['s2-globe-far','east-pier-lighthouse-beam','stadium-floodlights','rooftop-floodlights']);
+/** REL-10: the real World Globe's scene roots (stadium2/globe/globe.ts: s2-globe, -rim, -screens, -water): never content on the whole tier */
+export const GLOBE_ROOT=/^s2-globe(-rim|-screens|-water)?$/;
 export const isLandmark=(n:{name:string;userData?:Record<string,unknown>})=>LANDMARKS.has(n.name)||n.userData?.landmark===true;
 const keyOf=(m:unknown)=>{const k=m as {customProgramCacheKey?:()=>string;name?:string}|undefined;if(!k||Array.isArray(m))return '';try{return (k.name||'')+'|'+(k.customProgramCacheKey?k.customProgramCacheKey():'');}catch{return '';}};
 const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground-tint-(land|grass-edge)\b/;
@@ -211,7 +213,7 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
      Never content: the train system's own root, and any unit that is or holds a dynamic instanced mesh (its owner places it each frame). */
   const dyn=(n:Node,d=0):boolean=>n.isInstancedMesh&&(n as unknown as {frustumCulled?:boolean}).frustumCulled===false||d<4&&n.children.some(c=>dyn(c,d+1));
   for(const c of sc.children){if(c.isLight||c.isCamera||own.has(c)||c.name===TRAIN_ROOT)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
-   if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name)||isLandmark(c))continue;
+   if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name)||isLandmark(c))continue;/* REL-10: the whole tier draws the full globe from anywhere */if(o.whole&&GLOBE_ROOT.test(c.name))continue;
    if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);put(c,LAND.test(k)?3:GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
    if(s.r<=CONTENT.big){if(!dyn(c))put(c,1,false);continue;}
