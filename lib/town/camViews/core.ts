@@ -1134,7 +1134,7 @@ export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:n
  *  than CW.sideB m of room straight back (the lens straight over the head: it must look down to see the walker) at CW.craneUp m over
  *  the pivot (tried: no crane there = the lens in the head; the slide = the view stopped following the turn: ctl2 C4 25 %); any lens still steeper comes down its own column (legal, head-visible spots only) until the head is in frame
  *  at CW.pitch. (3) ON SCREEN: the head kept within CW.keep of the half-frame (the look point turns toward it). A drag's tilt is added after. */
-export const CW={pitch:40*Math.PI/180,over:1.2,top:5,thick:1.5,edge:.35,pad:.25,headUp:.4,minUnder:1,armMin:1.8,arm:6.5,step:.5,look:1.3,ahead:1.5,inRate:9,outRate:3,follow:10,head:1.7,keep:.8,lowMin:1.2,craneMin:1,sideB:1.2,craneUp:2.6,fade:.8,rise:1.1,riseFrom:1.1,riseFull:.4,keepFrom:1,keepFade:1.5,arrOk:3,arrBetter:1.5,arrTurns:[Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI]} as const;
+export const CW={pitch:40*Math.PI/180,over:1.2,top:5,thick:1.5,edge:.35,pad:.25,headUp:.4,minUnder:1,armMin:1.8,arm:6.5,step:.5,look:1.3,ahead:1.5,inRate:9,outRate:3,follow:10,head:1.7,keep:.8,lowMin:1.2,waist:1,craneMin:1,sideB:1.2,craneUp:2.6,fade:.8,rise:1.1,riseFrom:1.1,riseFull:.4,keepFrom:1,keepFade:1.5,arrOk:3,arrBetter:1.5,arrTurns:[Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI]} as const;
 export type CwState={k:number;on:boolean;x:number;y:number;z:number;lx:number;ly:number;lz:number};
 export const newCw=():CwState=>({k:0,on:false,x:NaN,y:0,z:0,lx:0,ly:0,lz:0});
 const cwSlab=(o:Box)=>o.floor!==undefined&&o.top!==undefined&&o.top-o.floor<=CW.thick&&!pole(o);
@@ -1176,7 +1176,7 @@ export function cwFrame(D:Pose,ctx:ArmCtx,px:number,py:number,pz:number,fy:numbe
    if(y<D.y)D.y=y;}
   p=pitchOf(D);if(p< -pl){lookAim(D,-pl);p=-pl;}}
  /* (3) the head in frame: vertically (below the bottom edge: look down to it), and sideways (turn the look point toward it) */
- const ph=Math.atan2(py+CW.head-D.y,Math.max(hd,.05)),lim=CW.keep*half;if(ph<p-lim)lookAim(D,Math.max(-1.5,ph+lim));else if(ph>p+lim)lookAim(D,Math.min(1.2,ph-lim));/* a lens under an awning, below the head */
+ const pw=Math.atan2(py+CW.waist-D.y,Math.max(hd,.05)),ph=Math.atan2(py+CW.head-D.y,Math.max(hd,.05)),lim=CW.keep*half;if(pw<p-lim){p=Math.max(-1.5,pw+lim);lookAim(D,p);}if(ph>p+lim)lookAim(D,Math.min(1.2,ph-lim));/* the waist above the bottom edge (the body in frame); the head below the top wins *//* a lens under an awning, below the head */
  if(hd<CW.keepFrom)return;
  const halfW=Math.atan(Math.tan(half)*aspect),fx=D.lx-D.x,fz=D.lz-D.z,fl=Math.hypot(fx,fz);if(fl<1e-4)return;
  const off=angWrap(Math.atan2(hx,hz)-Math.atan2(fx,fz)),wH=clamp01((hd-CW.keepFrom)/CW.keepFade),limW=CW.keep*halfW+(Math.PI-CW.keep*halfW)*(1-wH)/* a lens near the walker: the bearing swings fast (no yaw steps): faded out */;
