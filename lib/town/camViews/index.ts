@@ -107,7 +107,11 @@ function css(){if(document.getElementById('fi-cv-css'))return;const st=document.
 
 /** CAM-SH: hide the player's own foot ring (camera views on, every view)? Not in its "hidden behind a building" state (depth test off:
  *  the orange X-ray ring + pin = where you are). Pure (tests/camviews-core.cjs 24). */
-export function hideFootRing(r:object){const m=(r as {material?:{depthTest?:boolean}}).material;return !m||m.depthTest!==false;}
+export function hideFootRing(r:object,view?:string){const m=(r as {material?:{depthTest?:boolean}}).material;return !m||m.depthTest!==false||view!=='classic';}
+/** RING-2 (owner Dec 18: "i'm still seeing the player ring"): the layer the hidden foot ring is moved to. CAM-FIX-5 used layer 1 (mask 2),
+ *  but Town's camera ENABLES layer 1 for the sky dome (Town.tsx skyDome: camera.layers.enable(1)), so the ring was still drawn. Layer 27:
+ *  used by nothing (1 sky, 29 static shadow cache, 31 room first-use / bean heads). */
+export const RING_OFF_MASK=1<<27;
 /** CAM-SH: the player's own effects (by object name; tests/camviews-sh.cjs checks every name exists in its module): jet downwash puffs,
  *  flight streaks / heli wake, ride dust, landing dust, the sonic burst, the pack break-up, the parachute glide trail, the swim splash. */
 export const PLAYER_FX=['jetpack-downwash','flying-car-trail','helicopter-wake','ride-dust-trail','landing-dust','jetpack-sonic-burst','jetpack-breakup','parachute-glide-trail','ride-splash'] as const;
@@ -134,7 +138,7 @@ type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCa
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
-export type CX={c:number;s:number;f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean)=>boolean};
+export type CX={c:number;s:number;/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean)=>boolean};
 type RoofRt={surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
 /** ROOF-1: the walkable surface: __fi2.rooftop (dev hosts) or Town's own (CX.r, every host: on futbolisland.app __fi2.rooftop is absent,
  *  so the views had no ground / floor there before ROOF-1). */
@@ -448,7 +452,7 @@ function createRuntime(){
      building" state (orange, depth test off + the pin: hiddenPlayerMarker.ts: where you are), the Eye level loose-ball ring (below),
      aim / lesson / live-game / party rings (their own meshes). Switch off = this module never loads = the ring as today. */
   if(footRing===undefined){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;footRing=sc.getObjectByName('player-foot-ring')??null;}
-  if(footRing){const L=(footRing as unknown as {layers:{mask:number}}).layers,m=hideFootRing(footRing)?2:1;if(L.mask!==m)L.mask=m;}/* CAM-FIX-5 (audit 3B fault 8: Close, the player behind a building and no marker): the ring is no longer made invisible (Town's
+  if(footRing){const L=(footRing as unknown as {layers:{mask:number}}).layers,m=hideFootRing(footRing,d.view)?RING_OFF_MASK:1;if(L.mask!==m)L.mask=m;}if(cx?.m)cx.m.on=true;/* RING-2 (via Town's CX: the lazy chunk imports nothing first-load): the party's own colour ring (my colour, tilted with the flying body: the teal / maroon ring in the owner's Dec 18 pictures) is not drawn either; RING-2: the orange behind-a-building state only in Original (the other views keep the player in view; its pin above the head stays) *//* CAM-FIX-5 (audit 3B fault 8: Close, the player behind a building and no marker): the ring is no longer made invisible (Town's
      behind-a-building marker only runs while ring.visible: hiddenPlayerMarker.ts): it is moved off the camera's layer (not drawn: still -1 draw) and back
      on in its orange X-ray state */
   const eye=d.writing&&d.target==='eye';

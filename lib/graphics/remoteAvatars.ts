@@ -57,7 +57,7 @@ export interface MemberStyle{hex:string}
 /** `pitch` (rad, + leans forward) and `yaw` = the local body's real flight pitch / heading: the ring follows the body while flying (Mode.Jetpack). */
 /** A friend's sampled ball (lib/multiplayer/roomParty.ts): state = BallState; x / y / z (m) for a Free ball. */
 export interface RemoteBall{state:number;x:number;y:number;z:number}
-export interface LocalRing{x:number;y:number;z:number;hex:string;mode?:number;pitch?:number;yaw?:number}
+export interface LocalRing{x:number;y:number;z:number;hex:string;mode?:number;pitch?:number;yaw?:number;/** RING-2: my ring not drawn (camera views on); the spot still feeds duets / bumps */off?:boolean}
 export interface RemoteAvatars{
  readonly root:T.Object3D;
  /** The label / status / emote sprites (each at its friend's position): the only children the view gate may treat as units. */
@@ -563,6 +563,7 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
   ballsShown=n;candBall.length=0;
  }
  function addLocalRing(l:LocalRing,cam:T.Vector3){
+  if(l.off)return;
   if(l.hex!==localHex){localHex=l.hex;localColour.set(l.hex);}
   const dx=l.x-cam.x,dz=l.z-cam.z;
   ringAdd(l.x,l.y,l.z,0,localColour,ringSizeFor(l.mode??0),1,ringPitchFor(l.mode??0,l.pitch??0),l.yaw??0);/* my own ring never grows with the camera distance: it matches the island's foot ring exactly */

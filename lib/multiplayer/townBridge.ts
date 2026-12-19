@@ -9,6 +9,7 @@ import { arcadeDoorHintText } from '../town/arcadeDoorHint';
 import { bounceOffField, fieldHit, type FieldBall } from '../town/forceFieldBounce';
 import { NOT_BUSY, type LocalSeat, type LocalTrain, armEntryWarp, entryWarp, entryWarpDue, fillLocalBody, islandJump, localPoseState, roomActivity, roomText } from './presence';
 import { multiplayerEnabled } from './config';
+import { meRingOff } from './meRingFlag';
 import { POSE_EXT_LEN, encodeExt } from '../../multiplayer/protocol';
 import { localAnimOf } from './localAnim';
 import type { RemotePose } from './interp';
@@ -23,6 +24,7 @@ import * as T3 from 'three';
 
 // The shared parts (one connection per page, Hide / Mute, the look, the friend core) live in roomParty.ts, used by rooms too.
 import type { RiderSpots } from '../graphics/rideSplash';
+export { meRingOff } from './meRingFlag';
 export { partyConnection, setHiddenFriends, setMutedFriends, hiddenFriends, mutedFriends, partyLook } from './roomParty';
 
 /** activity: NOT_BUSY (-1) while playing, else the Activity code (lib/multiplayer/presence.ts townActivity); optional for old callers. */
@@ -197,7 +199,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   // origin was off screen (found Oct 22 2026 with the presence check); the remote layer already culls itself per friend.
   ctx.viewGate.addUnitRoots([avatars.labels]);
   const body: PoseBody = [0, 0, 0, 0, 0, Mode.Idle, Zone.Main, 0];
-  const ring = { x: 0, y: 0, z: 0, hex: '', mode: 0, pitch: 0, yaw: 0 };
+  const ring = { x: 0, y: 0, z: 0, hex: '', mode: 0, pitch: 0, yaw: 0, off: false };
   let drawnLast = false; // the friend layer drew something last frame
   let jumpX = NaN, jumpZ = NaN; // the local spot last frame: a teleport sends Warp (presence.ts islandJump)
   let lastUpdateAt = -1e12;
@@ -387,7 +389,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
       if (!busyMe) {
         const showRing = conn.status === 'live' && meHex !== '' && !l.hidden && l.zone !== Zone.Indoors;
         meRingOn = showRing;
-        if (showRing) { ring.x = l.x; ring.y = l.y; ring.z = l.z; ring.hex = meHex; ring.mode = l.mode; ring.pitch = l.pitch ?? 0; ring.yaw = l.facing; }
+        if (showRing) { ring.x = l.x; ring.y = l.y; ring.z = l.z; ring.hex = meHex; ring.mode = l.mode; ring.pitch = l.pitch ?? 0; ring.yaw = l.facing; ring.off = meRingOff.on; }
         avatars.update(dt, poses, camera, ctx.reducedMotion(), showRing ? ring : null, core.balls);
         if (hints.length) for (const h of hints) if (h.n > 0) { const dx = h.d.x - camera.position.x, dz = h.d.z - camera.position.z; h.sprite.visible = h.d.room !== mutedHint && dx * dx + dz * dz < HINT_RANGE * HINT_RANGE; }
       }
