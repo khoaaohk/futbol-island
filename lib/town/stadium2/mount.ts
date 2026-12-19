@@ -60,6 +60,19 @@ export const S2_LABEL_ATLAS={mips:true,aniso:4,inset:1.5,px:512,rows:8} as const
  *  fascia's own canvas on the panel), centred on the side (a 0: under the screen). The cream box emits no back face (R3): 10 + 2 triangles a
  *  board on the outer mesh; the sign = +2 triangles in the fascia's one geometry (0 draws, 0 materials, 0 textures, 0 programs). */
 export const S2_NAME_BOARD_SIDES:readonly SideId[]=['north','south'];
+/** SIGN-FLICKER (owner Dec 19 2026, flying 600-900 m off at sunset: "the futbol island stadium name flickers from far away"): the name
+ *  signs (this fascia mesh: the east fascia 4 cm proud of its dark frame, the west / north / south boards' signs 3 cm proud of their
+ *  panels) and the band marks (stadium2-labels) sit a few cm in front of the paint behind them. The main camera's near plane is 1 m
+ *  (24-bit depth): one depth step is ~d^2 / (1 m x 2^24), 2 cm at 600 m, 4.3 cm at 850 m, 12 cm at the 1,420 m far plane the strong tier
+ *  draws to, so from ~600 m the frame won the depth test on some frames and pixels and the sign flickered / vanished (headless A/B,
+ *  live: at 848 m the whole sign was hidden behind the frame). Fix: while THESE meshes draw (onBeforeRender / onAfterRender), their
+ *  material takes a polygon offset (factor -1, units -4: four depth steps toward the camera at any distance: 0.02 mm at 10 m, ~17 cm
+ *  at 850 m). GL state only: same material object, same program, no cache-key change (the bake match holds), +0 draws; restored right
+ *  after, so the old gate sign that shares the fascia's material (baked, not drawn) and every other user keep their state. */
+export const S2_SIGN_OFFSET={factor:-1,units:-4} as const;
+export function s2SignInFront(mesh:T.Mesh){const m=mesh.material as T.Material;let p0=false,f0=0,u0=0;
+ mesh.onBeforeRender=()=>{p0=m.polygonOffset;f0=m.polygonOffsetFactor;u0=m.polygonOffsetUnits;m.polygonOffset=true;m.polygonOffsetFactor=S2_SIGN_OFFSET.factor;m.polygonOffsetUnits=S2_SIGN_OFFSET.units;};
+ mesh.onAfterRender=()=>{m.polygonOffset=p0;m.polygonOffsetFactor=f0;m.polygonOffsetUnits=u0;};return mesh;}
 /** The MLS GO name canvas's width (the east fascia 26 m across: 26 / 1040 = 2.5 cm a texel; the 12 m boards 1.15 cm). */
 export const S2_FASCIA_PX=1040;
 /** The name boards: per side, the cream box (local a / h / proud from WEST_BOARD), the panel and the sign quad in world terms. */
@@ -158,7 +171,7 @@ export function* mountStadium2__steps(o:MountOpts):Generator<void,Stadium2Mount,
   mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;mesh.userData.s2Group=gid;/* M1: counts cached (the arrays are freed after upload: geometryCopies.ts) */
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);yield;}
  {const e=yield* buildEntrances__steps(T,o.paintMaterial);if(e){{const eg=e.geometry,ua=eg.getAttribute('uv');if(ua)s2FillIndoorUV(eg.getAttribute('position').array as Float32Array,eg.getAttribute('normal').array as Float32Array,ua.array as Float32Array);}/* N1: its unmarked indoor faces (ring slabs, passage walls) lit with the ring */meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
- yield;const labelMesh=buildLabels(labels,o.textures,o.materials);yield;
+ yield;const labelMesh=buildLabels(labels,o.textures,o.materials);if(labelMesh)s2SignInFront(labelMesh);/* SIGN-FLICKER */yield;
  // "MLS GO Stadium" (stadium-fix1; shape3): the old gate sign's MATERIAL (its canvas = the MLS GO lock-up; on the pre-built path the
  // bake's role material, its map handed in from the live builder) on ONE quad that fills the facade frame (26 x 4.4 m). The old sign
  // itself is not moved any more: on the pre-built path it sits baked in its own chunk at the old arch, inside the new east stand
@@ -180,7 +193,7 @@ export function* mountStadium2__steps(o:MountOpts):Generator<void,Stadium2Mount,
   if(tex&&cv&&ctx&&typeof ctx.fillRect==='function'){const W=S2_FASCIA_PX,H=Math.round(W*f.h/f.w);/* round4-Q4: 1040 px (was 1024: 26 m / 1024 = 2.54 cm a texel, over the R7 2.5 cm cap) */
    const paint=(img:BrandArt|null)=>{if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;tex.dispose();}drawGateSign(ctx,W,H,img,S2C_DRESS.signBlack);tex.needsUpdate=true;};/* round4-merge (owner Dec 13): black background, logo + lettering unchanged */
    paint(null);withBand(img=>{if(img)paint(img);});}
-  fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;}
+  fascia=new T.Mesh(g,o.gateSign);fascia.name='stadium2-fascia';fascia.matrixAutoUpdate=false;fascia.updateMatrix();fascia.userData.ownDraw=true;fascia.userData.skipRoofObstacle=true;s2SignInFront(fascia);/* SIGN-FLICKER */}
  yield;const boxes=(['east','west','north','south'] as SideId[]).map(id=>{const b=sideTallBox(sideById(id));return {id,b,mesh:meshes.find(m=>m.userData.s2Group===id)!,hideT:0};});
  const outer=meshes.find(m=>m.userData.s2Group==='outer'),inner=meshes.find(m=>m.userData.s2Group==='inner');let hiddenNow:SideId[]=[],view:StadiumView='away';const viewFns=new Set<(v:StadiumView)=>void>();
  // F1: inside = past the perimeter's wall line by HYST (in) / back out past it by HYST (out); 'air' by the CAMERA (seated / flying /
