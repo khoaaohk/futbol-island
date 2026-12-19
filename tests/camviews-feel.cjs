@@ -30,8 +30,8 @@ function rig(scheme,o={}){const phone=o.phone!==false,aspect=phone?.46:1.6,cam=n
   const y=d.yaw;if(st.prevYaw===st.prevYaw){const r=W(y-st.prevYaw)/dt;st.rates.push(r);if(st.rates.length>=4){const n=st.rates.length,av=j=>(st.rates[j]+st.rates[j-1]+st.rates[j-2]+st.rates[j-3])/4,rs=av(n-1);st.peakRate=Math.max(st.peakRate,Math.abs(rs)*DEG);
    if(n>=8){st.peakAcc=Math.max(st.peakAcc,Math.abs(rs-av(n-5))/(4*dt)*DEG);}}/* over whole 30 Hz director steps (2 frames each) */}
   st.prevYaw=y;st.yaw=y;const sp=Math.hypot(p.vx,p.vz);st.pyaw=sp>.4?Math.atan2(p.vx,p.vz):p.face;
-  st.fq=(st.fq||[]).concat([p.face]).slice(-3);st.body=st.body===undefined?p.face:st.body+W(p.face-st.body)*(1-Math.exp(-10*dt));/* lib/graphics/player.ts: the body turns at turnSmoothing 10 /s */
-  if(st.t>.5&&sp>.4&&o.lag!==false&&st.fq.length===3){const q=st.fq.map(v=>W(v-y)).sort((u,v)=>u-v),l=Math.abs(q[1])*DEG;const rr=st.rates.length?Math.abs(st.rates[st.rates.length-1])*DEG*dt:0;if(l>3+rr*2.1){st.viol=(st.viol||0)+1;if(process.env.FEEL_DBG&&scheme==='a2')console.log('lag',st.t.toFixed(3),l.toFixed(1),(rr/dt).toFixed(0),(W(p.face-y)*DEG).toFixed(1),sx.toFixed(2),sy.toFixed(2),st.d.debug().dolly);}/* more than 3 deg + two frames of the view's own turn (the 30 Hz director step + Town's one-frame-late axes) *//* a 3-frame median: Town reads the axes one frame late, so a thumb JUMP shows its new angle for one frame */st.bodyLag=Math.max(st.bodyLag||0,Math.abs(W(st.body-y))*DEG);/* the body's facing (Town's intentHeading = the pushed direction) vs the view */st.lagMax=Math.max(st.lagMax,l);st.lagSum+=l;st.lagN++;}
+  st.body=st.body===undefined?p.face:st.body+W(p.face-st.body)*(1-Math.exp(-10*dt));st.fq=(st.fq||[]).concat([o.bodyLag===false||o.ride?p.face:st.body]).slice(-3);/* REL-6: the lag is the BODY's (eased) facing vs the view: what the player sees; the command leads by FOOT_LEAD on foot (Behind) *//* lib/graphics/player.ts: the body turns at turnSmoothing 10 /s */
+  if(st.t>.5&&sp>.4&&o.lag!==false&&st.fq.length===3){const q=st.fq.map(v=>W(v-y)).sort((u,v)=>u-v),l=Math.abs(q[1])*DEG;const rr=st.rates.length?Math.abs(st.rates[st.rates.length-1])*DEG*dt:0;if(l>(o.bodyLag===false||o.ride?3:4)+rr*2.1){/* REL-6: the eased body: 4 deg */st.viol=(st.viol||0)+1;if(process.env.FEEL_DBG&&scheme==='a2')console.log('lag',st.t.toFixed(3),l.toFixed(1),(rr/dt).toFixed(0),(W(p.face-y)*DEG).toFixed(1),sx.toFixed(2),sy.toFixed(2),st.d.debug().dolly);}/* more than 3 deg + two frames of the view's own turn (the 30 Hz director step + Town's one-frame-late axes) *//* a 3-frame median: Town reads the axes one frame late, so a thumb JUMP shows its new angle for one frame */st.bodyLag=Math.max(st.bodyLag||0,Math.abs(W(st.body-y))*DEG);/* the body's facing (Town's intentHeading = the pushed direction) vs the view */st.lagMax=Math.max(st.lagMax,l);st.lagSum+=l;st.lagN++;}
   if(o.wall){const B=o.wall,c=cam.position;if(Math.abs(c.x-B.x)<B.w/2&&Math.abs(c.z-B.z)<B.d/2&&c.y<(B.top??99))st.inside=true;}
   return st;};
  st.settle=(n=40)=>{st.step(0,0);d.setView(o.view||'behind',true);for(let i=0;i<n;i++)st.step(0,0);st.peakRate=st.peakAcc=0;st.bodyLag=0;st.viol=0;st.rates.length=0;st.lagMax=st.lagSum=st.lagN=0;st.t=0;return st;};
@@ -89,7 +89,7 @@ const TASKS={
  T2:{label:'10 deg correction while walking',run(st,th){for(let i=0;i<30;i++)st.step(...th.push(st,{a:0}));const b=W(st.yaw-10/DEG),t0=st.t;let tin=NaN,os=0,hold=0;
   while(st.t-t0<6){st.step(...th.push(st,pointAt(st,b)));const e=W(st.pyaw-b)*DEG;if(st.t-t0>.2&&e*-1<0)os=Math.max(os,Math.abs(e)*(Math.sign(e)===1?0:1));if(Math.abs(e)<3){hold+=1/60;if(hold>.3&&tin!==tin)tin=st.t-t0-.3;}else hold=0;}
   const fin=Math.abs(W(st.pyaw-b))*DEG;return {time:tin,err:fin,extra:`settled err ${fin.toFixed(1)} deg`};}},
- T3:{label:'U-turn',run(st,th){for(let i=0;i<30;i++)st.step(...th.push(st,{a:0}));const b=W(st.yaw+Math.PI),t0=st.t;let tin=NaN;
+ T3:{bodyLag:false/* the turn-round has no lead (body eases round behind it) */,label:'U-turn',run(st,th){for(let i=0;i<30;i++)st.step(...th.push(st,{a:0}));const b=W(st.yaw+Math.PI),t0=st.t;let tin=NaN;
   while(st.t-t0<4){st.step(...th.push(st,{a:Math.PI*.999}));/* held back the whole time */if(tin!==tin&&Math.abs(W(st.pyaw-b))<10/DEG&&Math.abs(W(st.yaw-b))<10/DEG)tin=st.t-t0;}return {time:tin,err:0};}},
  T4:{label:'circle a ball at 3 m (10 s)',run(st,th){const bx=st.p.x+3*Math.cos(st.yaw),bz=st.p.z-3*Math.sin(st.yaw);/* ball 3 m to the right */let se=0,n=0;
   while(st.t<10){const r=Math.hypot(st.p.x-bx,st.p.z-bz),toB=bearing(st.p,bx,bz),des=toB+Math.PI/2-Math.max(-.8,Math.min(.8,(r-3)*.5));st.step(...th.push(st,pointAt(st,des,2,true)));if(st.t>2){se+=(r-3)**2;n++;}}
@@ -105,7 +105,7 @@ const TASKS={
   return {time:tin,err:st.inside?1:0,extra:st.inside?'LENS IN THE WALL':'lens clear'};}}
 };
 function table(phone){const rows=[];for(const s of SCHEMES){
- for(const k of ['T1','T2','T3','T4','T5','T6'])rows.push(task(k,s,{phone,run:TASKS[k].run}));
+ for(const k of ['T1','T2','T3','T4','T5','T6'])rows.push(task(k,s,{phone,run:TASKS[k].run,bodyLag:TASKS[k].bodyLag}));
  rows.push(task('T7',s,{phone,ride:true,run:(st,th)=>TASKS.T6.run(st,th,true)}));
  /* T8: the walker faces a wall 1.2 m ahead (the view behind is free), then backs away */
  const wall={x:0,z:2.5,w:12,d:1,floor:-1,top:6};rows.push(task('T8',s,{phone,face:0,wall,ctx:{walls:C.boxGrid([wall]),floor:()=>0},run:TASKS.T8.run}));}

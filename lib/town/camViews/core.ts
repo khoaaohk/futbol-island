@@ -209,6 +209,10 @@ export const SIDE_FAST={rate:1.4,max:2.2,acc:9};
  *  at a turn rate w the travel would trail the view by atan(w tau) (24 deg at 126 deg/s): the command leads the view by that angle
  *  (<= leadMax rad), plus fb x what is left of the path's angle off the view, so the flight path stays on the view's line. tau .15 +
  *  fb 2 = tuned in tests/camviews-flyturn.cjs (the feedback carries part of the 0.2 s lag): path <= 4.5 deg off the view, drift <= 0.4 m/s. */
+/** REL-6: on foot (Behind you, a2 / c), the command's lead over the view while turning = atan(w x tau), <= max rad (see footLead) */
+export const FOOT_LEAD={tau:.14,max:.6};
+/** REL-6: a2 / c walking: a held dolly spot further than this (rad) off behind the travel lets go at once (DOLLY10.walkCone = 46 deg spots stay) */
+export const REL6_FREE=.85;
 export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
 export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
@@ -416,6 +420,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
  /* FLY-TURN: turn-with-view (the FEEL-1 a2 / c path) in flight in every scheme; the command's lead for the jetpack's velocity lag */
+ /* REL-6 (FEEL-1 "a build must check": the body trailed the view by ~21 deg at a full turn on foot): Town's body faces its TRAVEL eased at
+    turnSmoothing 10 /s (player.ts:1017, first-load: not touched), so on foot in Behind you the command leads the view by atan(w x FOOT_LEAD.tau):
+    the eased body then sits on the view's line */
+ const footLead=()=>!flyOn&&!fRide&&target==='behind'?Math.max(-FOOT_LEAD.max,Math.min(FOOT_LEAD.max,Math.atan(fw*FOOT_LEAD.tau))):0;
  const flyRigid=()=>flyOn&&!designB,flyLead=()=>{if(!flyOn)return 0;const sp=Math.hypot(fvx,fvz),e=sp>1?angWrap(h-Math.atan2(fvx,fvz)):0;return Math.max(-FLY_TURN.leadMax,Math.min(FLY_TURN.leadMax,Math.atan(fw*FLY_TURN.tau)+FLY_TURN.fb*e));};let fvx=0,fvz=0;
  /* CAM-SH turn-round: on / time since the press / the target / rate / side / the press's view heading / was the stick back last step */
  const bk={on:false,t:0,tg:0,w:0,sg:0,h0:0,was:false};
@@ -567,7 +575,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    wasWriting=true;carry=null;
    if((ctl!=='a'||flyRigid())&&(target==='behind'||target==='eye')){/* FEEL-1: the axes put the stick's own direction onto the travel line fDir, scaled by the speed share fK (Town: move = R(axes) x stick) */lockAx=null;lockReq=false;
     const P=CB??CTL.a2,hd=h/* the stepped heading: it leads the drawn one by ~1 frame on average, which Town's one-frame-late read of the axes cancels (the drawn heading measured worse) */,stepB=P.back==='step',useA2=!!CB||target==='eye'||flyRigid(),kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;
-    if(!useA2){fDir=angWrap(h-rawAng);fK=1;}else if(fbm===1||fbm===2&&stepB){fDir=fbm===1?angWrap(h-rawAng):angWrap(fbH0-rawAng);fK=1;}else if(fbm===2){fDir=hd+flyLead();fK=P.backSpd;}else if(fbm===3){fDir=hd+flyLead();fK=1;}else{fDir=hd+flyLead();fK=ctlSpeed(rawAng,P.full,kMin);}
+    if(!useA2){fDir=angWrap(h-rawAng);fK=1;}else if(fbm===1||fbm===2&&stepB){fDir=fbm===1?angWrap(h-rawAng):angWrap(fbH0-rawAng);fK=1;}else if(fbm===2){fDir=hd+flyLead();fK=P.backSpd;}else if(fbm===3){fDir=hd+flyLead();fK=1;}else{fDir=hd+flyLead()+footLead();fK=ctlSpeed(rawAng,P.full,kMin);}
     const a=fDir+rawAng;outAx.c=-Math.cos(a)*fK;outAx.s=-Math.sin(a)*fK;return lastAx=outAx;}
    if(!inOn||!(target==='behind'||target==='eye')){lockAx=null;lockReq=false;backT=0;steerOff=false;}else{if(!designB&&Math.abs(inAng)>=BACK_CONE)lockReq=true;/* CAM-SH: frozen on the press frame */if(lockReq&&!lockAx)lockAx={c:desired.c,s:desired.s};}if(lockAx)return lastAx=lockAx;
    outAx.c=desired.c;outAx.s=desired.s;return lastAx=outAx;},
@@ -575,7 +583,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    *  null = today's scheme or not a low view (nothing to refresh) */
   axesNow(sx:number,sy:number){if(ctl==='a'&&!flyRigid()||!writing||!(target==='behind'||target==='eye'))return null;const m=Math.hypot(sx,sy);if(m<=.01)return null;const ang=Math.atan2(sx,-sy);
    const P=CB??CTL.a2,useA2=!!CB||target==='eye'||flyRigid(),kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;let a:number,k=1;
-   if(!useA2||fbm===1)a=h;else if(fbm===2&&P.back==='step')a=fbH0;else{a=h+flyLead()+ang;k=fbm===2?P.backSpd:fbm===3?1:ctlSpeed(ang,P.full,kMin);}
+   if(!useA2||fbm===1)a=h;else if(fbm===2&&P.back==='step')a=fbH0;else{a=h+flyLead()+(fbm===0?footLead():0)+ang;k=fbm===2?P.backSpd:fbm===3?1:ctlSpeed(ang,P.full,kMin);}
    outAx.c=-Math.cos(a)*k;outAx.s=-Math.sin(a)*k;return lastAx=outAx;},
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
@@ -718,7 +726,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       if(!can||f.reduced&&!plainBad){dlOn=false;dlSwing=false;}
       /* CAM-FIX-10: steering (the view turning) into a wall: the dolly takes over while the arm is only starting to pull in (a spot no nearer than it), not after it went short (the Rua turn: 6.2 -> 4.6 -> 7 m) */
       const steering=ctl==='a'?inOn&&inAng!==0&&Math.abs(inAng)<BACK_CONE:Math.abs(fw)>.05&&fbm!==1&&fbm!==2/* FEEL-1: turning = the yaw rate */,steerIn=steering&&!flush&&!headIn,early=!plainBad&&steerIn&&dh0<len*DOLLY10.early;
-      if(can&&(dlOn||craneK<.5&&(plainBad||early)&&(dlCool>=DOLLY9.clear||dh0<LEGAL.minFoot||jumped))){
+      if(can&&(dlOn||!(CB&&steering)/* REL-6: a2 / c turning: never a held side spot (the view turns with the player; the plain arm pulls in) */&&craneK<.5&&(plainBad||early)&&(dlCool>=DOLLY9.clear||dh0<LEGAL.minFoot||jumped))){
        /* the obstacle the walker stands on / in (a roof's own building block, taken as 2.4 m over the floor) is no wall for the spot */
        const og=ctx.obs,dctx:ArmCtx=og?{...ctx,obs:{query:(x,z,r)=>og.query(x,z,r).filter(o=>!(Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2))}}:ctx;
        const wg=ctx.walls,inB=(o:Box)=>Math.abs(ax-o.x)<o.w/2&&Math.abs(az-o.z)<o.d/2&&ay>(o.floor??-50)&&ay<(o.top??99),rg=ctx.roofs,atHead=(o:Box)=>Math.abs(ax-o.x)<o.w/2+.8&&Math.abs(az-o.z)<o.d/2+.8&&(o.floor??-50)<ay+.5&&(o.top??99)>ay-.3,
@@ -771,7 +779,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          if(armOk){const [d,n]=arc(Math.atan2(S5.x-ax,S5.z-az),Math.hypot(S5.x-ax,S5.z-az),S5.y-ay);armOk=n<=1;ad=d;if(!armOk)hoWhy=5;
           if(!armOk&&dlReset){/* reset with no clear way round: a cut to the plain arm (never through a wall) */dlReset=false;dlOn=false;dlSwing=false;dlCool=0;}}}
         dlHo=armOk?dlHo+f.dt:0;
-        if(dlHo>=(steering?DOLLY10.steerClear:DOLLY9.clear)||dlReset&&armOk){dlSwing=true;dlSwT=0;dlHo=0;dlW=0;dlDir=ad;h=hPrev=hoH;resetH=false;dlSkip=true;dlReset=false;liftK=0;liftDownT=0;/* CAM-FIX-10: the lift eased up behind the held (blocked) control heading is not the new arm's *//* CAM-FIX-10: steering goes on through the swing (its target is the arm behind h) */}
+        /* REL-6 (field: the view turned 25 deg while the player turned 1287; walk-away held 1.9-2.2 s): in a2 / c the held spot lets go at once
+           (one eased swing behind h) when the player turns, or walks with the spot > REL6_FREE rad off behind the travel */
+        const forceGo=!!CB&&!dlSwing&&(steering||walking&&Math.abs(angWrap(dlB-Math.atan2(-Math.sin(ht),-Math.cos(ht))))>REL6_FREE);
+        if(dlHo>=(steering?DOLLY10.steerClear:DOLLY9.clear)||dlReset&&armOk||forceGo){dlSwing=true;dlSwT=0;dlHo=0;dlW=0;dlDir=ad;h=hPrev=hoH;resetH=false;dlSkip=true;dlReset=false;liftK=0;liftDownT=0;/* CAM-FIX-10: the lift eased up behind the held (blocked) control heading is not the new arm's *//* CAM-FIX-10: steering goes on through the swing (its target is the arm behind h) */}
         else if(dlOn&&dlReset){/* reset, the arm behind the facing blocked: the valid spot nearest behind it */dlReset=false;const r=search(dh0,false,Math.atan2(-Math.sin(h),-Math.cos(h)),DOLLY10.resetK);if(r){dlTk=6;take(r);}}
         else if(dlOn){const w=why(dollyW.x,dollyW.y,dollyW.z),soon=w!==2&&(lox||loz)&&why(dollyW.x,dollyW.y,dollyW.z,lox,loz)===2;/* walking: illegal DOLLY9.look s on: re-pick now, while the move round can still be eased */dlWhy=soon?3+w:w;dlBadT=dlBad;dlBad=w===0?0:dlBad+f.dt;dollyS-=f.dt;let r:ReturnType<typeof search>=null;
          const badT=ctx.axis?.(ax,az)||!!ctx.walls?.query(ax,az,DOLLY.far+1).some(o=>(o as {name?:string}).name==='train-car')?0:DOLLY9.bad;/* a train within reach moves: hidden behind a car = re-pick at once */
