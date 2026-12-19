@@ -225,14 +225,14 @@ export const YAW_GOV={o:12,acc:10.5,max:Math.PI};
 /** REL-7 (d): the stick counts as pulled back from the CENTRE (a turn-round) only if it was within `centre` (share of full tilt) of the
  *  middle at most `recent` s before it reached the back cone, or it jumped there (a key / a flick); swept round the rim it never is */
 /** CTL-2 (2): walking away from a held side view (a2 / c): REL-7 took 0.9-1.8 s to bring the view within 20 deg of the travel (the swing
- *  waited for a 4 m arm behind, then eased at <= 180 deg/s and the governor at <= 600 deg/s^2). While the walker MOVES: the swing starts
- *  with an arm of LEGAL.minFoot (walking away it only lengthens), comes in with the arm instead of a cut, and runs on a quicker spring
+ *  waited 0.12 s + the ramp to walking speed, then eased at <= 180 deg/s and the governor at <= 600 deg/s^2). While the walker MOVES: the
+ *  swing starts after 0.05 s, comes in with the arm instead of a cut, and runs on a quicker spring
  *  (w rad/s, <= rate rad/s); the governor may then catch up at <= acc rad/s^2 / max rad/s while its error is > off rad (or its rate
  *  could not stop in the error at the normal 600 deg/s^2). 1200 deg/s^2 + 360 deg/s cover 70 deg in ~0.35 s (600 + 180: 0.54 s);
  *  standing and turning keep 600 / 180. */
 /** CTL-2 (5): the governor's share of the drawn yaw's acceleration bound (the heading moves in 30 Hz steps under 60 Hz frames: 1.0 measured 635 deg/s^2) */
 export const CTL2_SUM=.9;
-export const CTL2_CATCH={off:.785,acc:21,max:2*Math.PI,w:16,rate:2*Math.PI,/** (3) the crane's let-go rate (1/s) while a2 / c turn in place (CRANE.outRate 2: the view's yaw trailed the turn ~0.5 s) */craneOut:6,/** the walk-away swing goes on with an arm this short (m; = LEGAL.minFoot: 1.2 gave 0.52-0.70 s but a lens at the head under the Corner's awning) */arm:2.2};
+export const CTL2_CATCH={off:.785,acc:21,max:2*Math.PI,w:16,rate:2*Math.PI,/** (3) the crane's let-go rate (1/s) while a2 / c turn in place (CRANE.outRate 2: the view's yaw trailed the turn ~0.5 s) */craneOut:6,/** the walk-away swing needs an arm this long behind (m; = DOLLY.need: 2.2 gave 0.62-0.80 s but lifted the short arm to -51 deg in the Rua alley, tests/ctl2.cjs C5) */arm:4};
 export const REL7_BACK={centre:.35,recent:.3,/** (f) a2 / c: moving this long (s) lets a held side spot go (CTL-2 (2): .12 + the 0.09 s to walking speed was a third of the walk-away) */walk:.05};
 export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
