@@ -34,7 +34,24 @@ export const FAR={/** m: tiles nearer than this never draw their far mesh (close
   *  directional lights at the switch to night, per vertex normal, MeshStandardMaterial's Lambert: irradiance / pi), so a row's radiance
   *  is ~ its lit fraction x the windows' glow x nightK, whatever the night light: warm rows like the detailed windows' glow. Attribute
   *  values only (+0 programs, +0 uniforms). */nightK:1.2,/** floor of the light estimate (no divide by ~0 on an unlit face) */nightFloor:.03,
- /** s between scene re-walks while no glowing window material has been found (the window chunks may stream in after the far load) */rewalk:2} as const;
+ /** s between scene re-walks while no glowing window material has been found (the window chunks may stream in after the far load) */rewalk:2,
+ /** FAR-4 (owner Dec 18 + AUDIT-R3 E "pale cream / lilac rows"): the night colours are re-made when the scene's light moved by more than
+  *  this (max relative change of the summed light) AND has settled (< nightSettle change over the last scan): POP-1 made them ONCE at
+  *  the switch, i.e. against the SUNSET / day lights still fading out (islandLighting.ts lerps for ~2.9 s while the windows jump to
+  *  1.3 at once): the boost was divided by a light ~3-4x brighter and warmer than the night's, so the rows came out at ~1/3 of the glow,
+  *  tinted by night / sunset = blue: pale lilac-cream. */nightRe:.04,nightSettle:.01,
+ /** FAR-4: the window MASK = lit fraction ^ nightPow (a far face averages lit panes with wall: half the far rows are 13-37 % lit, and
+  *  at that fraction the moonlit wall's lavender out-weighed the glow (B > G); the eye reads lit panes as warm points, not as their
+  *  average): .5 lifts a 25 % row to 50 %, a fully lit face stays 1 */nightPow:.5,
+ /** FAR-4 (C, cost): far members drawn as contiguous RUNS of their super tile's vertex list (one draw per run): a member that is off
+  *  only because it is wholly inside the drawn detail (FAR.cover) is bridged (an underlay behind drawn detail: triangles, no draw);
+  *  a member off because it is NEAR the camera (lumps would show through gaps close up) splits the run. */bridge:true} as const;
+/** FAR-4 (B): three's comic light chunk, grade 1 (lib/graphics/comicLook.ts comicLightsChunk + COLOR_POST, the live look): the far
+ *  material is a MeshStandardMaterial in the island renderer, so it is lit by the SAME patched chunk. Mirrored here (this chunk may not
+ *  import comicLook: first-load module); tests/camviews-core.cjs 26b pins these to comicLook's own exports / source. */
+export const COMIC_FAR={shade:[.74,.77,1.32] as [number,number,number],fill:1.18,flat:.45,band:[.06,.26],bandW:[.45,.55],bounce:[1,.72,.45] as [number,number,number],bounceK:.075,sat:1.12,minNL:.25};
+/** Is the comic look on (comicLook.ts comicOn, read the same way: the build's default + ?look=)? */
+export function farComic(q=typeof location==='undefined'?'':location.search){let d=false;try{d=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{/* no process */}try{const l=new URLSearchParams(q).get('look');return l==='comic'||(d&&l!=='classic');}catch{return false;}}
 const NIGHT_ONE=2048;
 export const FAR_MAGIC=0x31464946;// 'FIF1'
 /** The far distance (m) for a content distance D. */
@@ -54,10 +71,14 @@ export function parseFar(buf:ArrayBuffer):FarTile[]{
  return head.tiles.map(t=>{const end=Math.max(o0+t.cl+t.n*3,t.gw!==undefined?o0+t.gw+t.n:0);if(end>buf.byteLength||(o0+t.p)%2)throw new Error('far: bounds '+t.k);let s=0;for(const m of t.m){if(m.s!==s)throw new Error('far: members '+t.k);s+=m.n;}if(s!==t.n)throw new Error('far: members '+t.k);
   return {k:t.k,n:t.n,c:t.c,h:t.h,r:t.r,m:t.m,pos:new Int16Array(buf,o0+t.p,t.n*3),nrm:new Int8Array(buf,o0+t.nr,t.n*3),col:new Uint8Array(buf,o0+t.cl,t.n*3),gw:t.gw!==undefined?new Uint8Array(buf,o0+t.gw,t.n):null};});}
 /** Pure (tests 24e): the night colours of one super tile: day albedo (u8) + lit fraction x glow (linear rgb) x gain, in 1/NIGHT_ONE units. */
-export function nightColours(col:Uint8Array,gw:Uint8Array|null,glow:[number,number,number],gain:number,out=new Uint16Array(col.length),nrm?:Int8Array|null,light?:((nx:number,ny:number,nz:number)=>[number,number,number])|null){
- for(let v=0,i=0;i<col.length;v++,i+=3){const f=gw?gw[v]/255*gain:0;
+export function nightColours(col:Uint8Array,gw:Uint8Array|null,glow:[number,number,number],gain:number,out=new Uint16Array(col.length),nrm?:Int8Array|null,light?:((nx:number,ny:number,nz:number)=>[number,number,number])|null,sat=1){
+ /* FAR-4: the comic COLOR_POST raises the albedo's saturation (x sat round its luminance, linear in the albedo): the boost is pre-divided
+    so the row's glow comes out at the windows' own hue (else the boost's saturation grows and the base's does not) */
+ const a=[0,0,0];
+ for(let v=0,i=0;i<col.length;v++,i+=3){const f=gw?(light?Math.pow(gw[v]/255,FAR.nightPow):gw[v]/255)*gain:0;
   /* POP-1: with the light estimate, the boost is per unit of light received (see FAR.nightK) */const L=f>0&&light&&nrm?light(nrm[i]/127,nrm[i+1]/127,nrm[i+2]/127):null;
-  for(let k=0;k<3;k++)out[i+k]=Math.min(65535,Math.round((col[i+k]/255+(L?f*glow[k]/Math.max(FAR.nightFloor,L[k]):f*glow[k]))*NIGHT_ONE));}return out;}
+  for(let k=0;k<3;k++)a[k]=L?f*glow[k]/Math.max(FAR.nightFloor,L[k]):f*glow[k];const l=a[0]*.2126+a[1]*.7152+a[2]*.0722;
+  for(let k=0;k<3;k++)out[i+k]=Math.min(65535,Math.max(0,Math.round((col[i+k]/255+l+(a[k]-l)/sat)*NIGHT_ONE)));}return out;}
 /** Pure (tests/camviews-core.cjs 24g): the Lambert irradiance / pi a MeshStandardMaterial face with normal n receives from `lights`
  *  (three's own sums: ambient + hemisphere mix + directional dot(n, l); colours already x intensity). */
 export type LightSum={amb:[number,number,number];hemi:{sky:[number,number,number];ground:[number,number,number];d:[number,number,number]}[];dir:{c:[number,number,number];d:[number,number,number]}[]};
@@ -65,7 +86,26 @@ export function lightAt(S:LightSum,nx:number,ny:number,nz:number):[number,number
  for(const h of S.hemi){const w=.5*(nx*h.d[0]+ny*h.d[1]+nz*h.d[2])+.5;for(let k=0;k<3;k++)o[k]+=h.ground[k]+(h.sky[k]-h.ground[k])*w;}
  for(const l of S.dir){const d=Math.max(0,nx*l.d[0]+ny*l.d[1]+nz*l.d[2]);for(let k=0;k<3;k++)o[k]+=l.c[k]*d;}
  for(let k=0;k<3;k++)o[k]/=Math.PI;return o;}
+/** Pure (tests 26a): the same irradiance / pi under the COMIC light chunk (grade 1, the live look; comicLook.ts comicLightsChunk): the
+ *  hemisphere fill flattened toward its mean (.45) and tinted COMIC_SHADE x 1.18 (lavender: Lambert under-counted blue by ~1.5x and
+ *  over-counted red, which is what tinted the rows lilac); the sun cut into bands (0 / .45 / 1 at N.L .06 / .26, then x N.L / max(N.L,
+ *  .25)); the warm bounce on shaded upright faces. A far face receives no shadows (its band only). */
+export function lightAtComic(S:LightSum,nx:number,ny:number,nz:number):[number,number,number]{const C=COMIC_FAR,o:[number,number,number]=[S.amb[0],S.amb[1],S.amb[2]];let bo:[number,number,number]=[0,0,0];
+ for(const l of S.dir){const nl=Math.max(0,nx*l.d[0]+ny*l.d[1]+nz*l.d[2]),cB=(nl>=C.band[0]?C.bandW[0]:0)+(nl>=C.band[1]?C.bandW[1]:0),up=Math.max(0,Math.min(1,1-Math.abs(ny)*1.4));
+  for(let k=0;k<3;k++){o[k]+=l.c[k]*cB*nl/Math.max(nl,C.minNL);bo[k]+=l.c[k]*C.bounce[k]*C.bounceK*(1-cB)*up;}}
+ for(const h of S.hemi){const w=.5*(nx*h.d[0]+ny*h.d[1]+nz*h.d[2])+.5;for(let k=0;k<3;k++){const cH=h.ground[k]+(h.sky[k]-h.ground[k])*w,cM=(h.sky[k]+h.ground[k])*.5;o[k]+=(cH+(cM-cH)*C.flat)*C.shade[k]*C.fill+bo[k];}bo=[0,0,0];}
+ for(let k=0;k<3;k++)o[k]/=Math.PI;return o;}
+/** Pure (tests 26a): the row's on-screen radiance (before tone mapping / haze) for a far vertex: what the shader makes of the night colour
+ *  (albedo = night colour, the comic saturation lift, x the light received). */
+export function farRadiance(night:readonly number[],L:readonly number[],sat=1):[number,number,number]{const a=night.map(v=>v/NIGHT_ONE),l=a[0]*.2126+a[1]*.7152+a[2]*.0722;return [0,1,2].map(k=>Math.max(0,l+(a[k]-l)*sat)*L[k]) as [number,number,number];}
+/** Pure (tests 26c): one super tile's far members as draw RUNS [first, last] (member indices, inclusive): a run starts at an ON member and
+ *  goes on through ON members and `bridge` members (off, wholly inside the drawn detail: an underlay, harmless); it ends before any other
+ *  member (off because near the camera); trailing bridges are dropped. */
+export function superRuns(on:readonly boolean[],bridge:readonly boolean[]):[number,number][]{const r:[number,number][]=[];let a=-1,last=-1;
+ for(let i=0;i<on.length;i++){if(on[i]){if(a<0)a=i;last=i;}else if(!(bridge[i]&&a>=0)){if(a>=0)r.push([a,last]);a=-1;}}if(a>=0)r.push([a,last]);return r;}
 /** Pure (tests 24d): which meshes of one super tile draw: 'all' (every member far: ONE draw) or the far members' own ranges. */
+/** FAR-4: the largest relative change between two light sums (summed over the lights: a light-level measure) */
+export function lightDiff(a:LightSum,b:LightSum){const t=(s:LightSum)=>{const o=[...s.amb];for(const h of s.hemi)for(let k=0;k<3;k++)o[k]+=(h.sky[k]+h.ground[k])/2;for(const l of s.dir)for(let k=0;k<3;k++)o[k]+=l.c[k];return o;};const x=t(a),y=t(b);let m=0;for(let k=0;k<3;k++)m=Math.max(m,Math.abs(x[k]-y[k])/Math.max(.02,y[k]));return m;}
 export function superDraw(on:readonly boolean[]):'all'|'some'|'none'{let k=0;for(const v of on)if(v)k++;return k===on.length&&k>0?'all':k?'some':'none';}
 
 type V3={x:number;y:number;z:number};
@@ -74,28 +114,39 @@ type Obj={name:string;visible:boolean;isMesh?:boolean;geometry?:{constructor:unk
  updateMatrix?():void;updateMatrixWorld?(f?:boolean):void;add?(o:Obj):void;remove?(o:Obj):void;userData:Record<string,unknown>};
 type Ptr={format?:string;v?:number}&Record<string,{bakeId:string;file:string;bytes:number;raw:number;tiles:number;tris:number;gpu:number}|unknown>;
 
-export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch}){
- const S={state:'idle' as 'idle'|'wait'|'loading'|'ready'|'failed',why:'',world:'',bytes:0,raw:0,gpu:0,tris:0,tiles:0,drawn:0,drawnTris:0,supers:0,loadMs:0,on:false,wait:0,/** FAR-2: the lit-window colours are on (night) + their GPU bytes */night:false,nightGpu:0,/** POP-1: the night colours were made against the scene's lights */nightLit:false,/** tiles whose far mesh is drawn (by key) */shown:new Set<string>()};
+export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch;/** FAR-4: the comic light chunk lights the far material (farComic()) */comic?:boolean}){
+ const S={state:'idle' as 'idle'|'wait'|'loading'|'ready'|'failed',why:'',world:'',bytes:0,raw:0,gpu:0,tris:0,tiles:0,drawn:0,drawnTris:0,supers:0,loadMs:0,on:false,wait:0,/** FAR-2: the lit-window colours are on (night) + their GPU bytes */night:false,nightGpu:0,/** POP-1: the night colours were made against the scene's lights */nightLit:false,/** FAR-4: night colour re-makes (light settled after the switch) */nightMade:0,/** tiles whose far mesh is drawn (by key) */shown:new Set<string>()};
  type M={k:string;m:Obj;x0:number;x1:number;z0:number;z1:number;t:number};type Geo0={setAttribute(n:string,a:unknown):unknown};
- type T={k:string;all:Obj;mem:M[];geos:Geo0[];ca:unknown;cn:unknown;col:Uint8Array;gw:Uint8Array|null;nrm:Int8Array};let tiles:T[]=[],group:Obj|null=null,mat:{dispose?():void;color?:{setScalar(v:number):unknown}}|null=null;
- type EM={emissiveIntensity:number;emissive:{r:number;g:number;b:number}};let emis:EM[]=[],AttrK:(new(a:ArrayLike<number>,s:number,n?:boolean)=>unknown)|null=null,gain:number=FAR.nightGain,sc0:Obj|null=null,rewalkT=0;
+ type T={k:string;runs:Obj[];mk:(i:number)=>Obj;mem:M[];geos:Geo0[];ca:unknown;cn:(Record<string,unknown>&{array:Uint16Array})|null;col:Uint8Array;gw:Uint8Array|null;nrm:Int8Array};let tiles:T[]=[],group:Obj|null=null,mat:{dispose?():void;color?:{setScalar(v:number):unknown}}|null=null;
+ const tdata=new Map<string,FarTile>();type EM={emissiveIntensity:number;emissive:{r:number;g:number;b:number}};let emis:EM[]=[],AttrK:(new(a:ArrayLike<number>,s:number,n?:boolean)=>unknown)|null=null,gain:number=FAR.nightGain,sc0:Obj|null=null,rewalkT=0;
  /** POP-1 (F3): the island's emissive vertex-colour materials (the window paint glows 1.3 at night); re-walked (each FAR.rewalk s) while none
   *  glows, so window chunks that stream in after the far file are still found */
  function findEmis(sc:Obj){const seen=new Set<unknown>(emis);const w2=(n:Obj)=>{if(n.isMesh&&n.name.startsWith('island-chunk')){const q=n.material as (EM&{vertexColors?:boolean})|undefined;if(q&&!Array.isArray(q)&&q.vertexColors&&q.emissive&&!seen.has(q)){seen.add(q);emis.push(q);}}for(const c of n.children)w2(c);};w2(sc);}
  /** POP-1 (F3): the scene's lights now (colour x intensity, world directions) for lightAt */
- function lightSum(sc:Obj):LightSum|null{const S:LightSum={amb:[0,0,0],hemi:[],dir:[]};let n=0;type L={isLight?:boolean;visible:boolean;intensity:number;color:{r:number;g:number;b:number};groundColor?:{r:number;g:number;b:number};type?:string;matrixWorld:{elements:ArrayLike<number>};target?:{matrixWorld:{elements:ArrayLike<number>}};children:Obj[]};
-  const w=(o:Obj)=>{const l=o as unknown as L;if(!o.visible)return;if(l.isLight){const c:[number,number,number]=[l.color.r*l.intensity,l.color.g*l.intensity,l.color.b*l.intensity];const e=l.matrixWorld.elements;
+ let lights:Obj[]|null=null,usedL:LightSum|null=null,prevL:LightSum|null=null,glowNow:[number,number,number]=[0,0,0];
+ /** FAR-4: the lights are found once (one scene walk), then only read (a few numbers per scan) */
+ function lightSum(sc:Obj):LightSum|null{if(!lights){lights=[];const f=(q:Obj)=>{if((q as unknown as {isLight?:boolean}).isLight)lights!.push(q);for(const c of q.children)f(c);};f(sc);}
+  const root={visible:true,children:lights} as unknown as Obj;return sumLights(root);}
+ /** the lights in `sc.children` (a flat list; one hidden by itself or a parent does not count) */
+ function sumLights(sc:Obj):LightSum|null{const S:LightSum={amb:[0,0,0],hemi:[],dir:[]};let n=0;type L={isLight?:boolean;visible:boolean;intensity:number;color:{r:number;g:number;b:number};groundColor?:{r:number;g:number;b:number};type?:string;matrixWorld:{elements:ArrayLike<number>};target?:{matrixWorld:{elements:ArrayLike<number>}};children:Obj[]};
+  const w=(o:Obj)=>{const l=o as unknown as L;for(let q:Obj|null=o;q;q=q.parent)if(!q.visible)return;if(l.isLight){const c:[number,number,number]=[l.color.r*l.intensity,l.color.g*l.intensity,l.color.b*l.intensity];const e=l.matrixWorld.elements;
     if(l.type==='AmbientLight'){for(let k=0;k<3;k++)S.amb[k]+=c[k];n++;}
     else if(l.type==='HemisphereLight'&&l.groundColor){const q=Math.hypot(e[12],e[13],e[14])||1;S.hemi.push({sky:c,ground:[l.groundColor.r*l.intensity,l.groundColor.g*l.intensity,l.groundColor.b*l.intensity],d:[e[12]/q,e[13]/q,e[14]/q]});n++;}
     else if(l.type==='DirectionalLight'&&l.target){const t=l.target.matrixWorld.elements,dx=e[12]-t[12],dy=e[13]-t[13],dz=e[14]-t[14],q=Math.hypot(dx,dy,dz)||1;S.dir.push({c,d:[dx/q,dy/q,dz/q]});n++;}}
-   for(const c of o.children)w(c);};w(sc);return n?S:null;}
+   };for(const c of sc.children)w(c);return n?S:null;}
  /** FAR-2: night on / off (the window material's own glow), each scan; the 16-bit night colours are made on the first night only */
  function night(dt=0){let e:EM|null=null;for(const m of emis)if(!e||m.emissiveIntensity>e.emissiveIntensity)e=m;let on=!!e&&e.emissiveIntensity>=FAR.nightOn;
   if(!on&&sc0&&(rewalkT-=dt)<=0){rewalkT=FAR.rewalk;findEmis(sc0);for(const m of emis)if(!e||m.emissiveIntensity>e.emissiveIntensity)e=m;on=!!e&&e.emissiveIntensity>=FAR.nightOn;}
-  if(on===S.night)return;S.night=on;const ls=on&&sc0?lightSum(sc0):null;S.nightLit=!!ls;
-  const glow:[number,number,number]=e?[e.emissive.r*e.emissiveIntensity,e.emissive.g*e.emissiveIntensity,e.emissive.b*e.emissiveIntensity]:[0,0,0];
-  for(const t of tiles){if(on&&!t.cn&&AttrK){t.cn=new AttrK(nightColours(t.col,t.gw,glow,ls?FAR.nightK:gain,undefined,t.nrm,ls?(x,y,z)=>lightAt(ls,x,y,z):null),3,false);S.nightGpu+=t.col.length*2;}for(const g of t.geos)g.setAttribute('color',on?t.cn:t.ca);}
+  if(on&&e)glowNow=[e.emissive.r*e.emissiveIntensity,e.emissive.g*e.emissiveIntensity,e.emissive.b*e.emissiveIntensity];
+  if(on===S.night){/* FAR-4: re-made once the night light has settled away from the light they were made against */
+   if(on&&usedL&&sc0){const ls=lightSum(sc0);if(ls){const settled=!!prevL&&lightDiff(ls,prevL)<FAR.nightSettle;prevL=ls;if(settled&&lightDiff(ls,usedL)>FAR.nightRe)make(ls);}}return;}
+  S.night=on;const ls=on&&sc0?lightSum(sc0):null;S.nightLit=!!ls;prevL=ls;if(on)make(ls);
+  for(const t of tiles)for(const g of t.geos)g.setAttribute('color',on?t.cn:t.ca);
   mat?.color?.setScalar(on?1/NIGHT_ONE:1);}
+ /** the night colours of every tile against `ls` (in place after the first: one GPU re-upload, no new buffers) */
+ function make(ls:LightSum|null){usedL=ls;S.nightMade++;const sat=o.comic?COMIC_FAR.sat:1,lf=ls?(x:number,y:number,z:number)=>(o.comic?lightAtComic:lightAt)(ls,x,y,z):null;
+  for(const t of tiles){if(!AttrK)break;const arr=nightColours(t.col,t.gw,glowNow,ls?FAR.nightK:gain,t.cn?t.cn.array:undefined,t.nrm,lf,sat);
+   if(!t.cn){t.cn=new AttrK(arr,3,false) as T['cn'];S.nightGpu+=t.col.length*2;}else (t.cn as unknown as {needsUpdate:boolean}).needsUpdate=true;}}
  async function load(sc:Obj,world:string){S.state='loading';S.world=world;const t0=performance.now();
   try{const f=o.fetchImpl??fetch;const pr=await f('/island/far/current.json',{cache:'no-cache'});if(!pr.ok)throw new Error('no pointer');const ptr=await pr.json() as Ptr;
    const e=(ptr[world]??ptr.comic) as {file:string;bytes:number;raw:number;gpu:number;tris:number}|undefined;if(!e||typeof e.file!=='string')throw new Error('no far for '+world);
@@ -119,25 +170,30 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch}){
      if(b&&g.boundingSphere){/* the member's own sphere, in the super tile's unit space (the mesh scale maps it; three scales the radius by the largest axis) */const hm=Math.max(t.h[0],t.h[1],t.h[2]);
       g.boundingSphere.center.set(((b[0]+b[2])/2-t.c[0])/t.h[0],0,((b[1]+b[3])/2-t.c[2])/t.h[2]);g.boundingSphere.radius=Math.hypot((b[2]-b[0])/2,t.h[1],(b[3]-b[1])/2)/hm;}
      const ms=new MeshC(g,m);ms.name=name;/* never hit by the game's ray casts (three's Raycaster ignores `visible`) */(ms as unknown as {raycast:()=>void}).raycast=()=>{};ms.castShadow=false;ms.receiveShadow=false;ms.position.set(t.c[0],t.c[1],t.c[2]);ms.scale.set(t.h[0],t.h[1],t.h[2]);ms.matrixAutoUpdate=false;ms.updateMatrix?.();ms.visible=false;root.add!(ms);return ms;};
-    const all=mk('island-far-'+t.k,0,t.n,null),mem:M[]=t.m.map(q=>({k:q.k,m:mk('island-far-'+q.k,q.s,q.n,q.b),x0:q.b[0],z0:q.b[1],x1:q.b[2],z1:q.b[3],t:q.n/3}));
-    tiles.push({k:t.k,all,mem,geos,ca,cn:null,col:t.col,gw:t.gw,nrm:t.nrm});S.tris+=t.n/3;S.gpu+=t.n*12;S.tiles+=mem.length;}
+    /* FAR-4 (C): run meshes made on demand (usually ONE per super tile: its far members as one contiguous vertex range) */
+    const mem:M[]=t.m.map(q=>({k:q.k,m:null as unknown as Obj,x0:q.b[0],z0:q.b[1],x1:q.b[2],z1:q.b[3],t:q.n/3})),runs:Obj[]=[],tk=t.k,tm=t.m;
+    const mkRun=(i:number)=>{while(runs.length<=i){const r=mk('island-far-'+tk+'-r'+runs.length,0,t.n,null);r.userData.run=1;runs.push(r);}return runs[i];};void tm;
+    tdata.set(t.k,t);tiles.push({k:t.k,runs,mk:mkRun,mem,geos,ca,cn:null,col:t.col,gw:t.gw,nrm:t.nrm});S.tris+=t.n/3;S.gpu+=t.n*12;S.tiles+=mem.length;}
    sc.add!(root);root.updateMatrixWorld?.(true);group=root;S.supers=tiles.length;S.bytes=e.bytes;S.raw=buf.byteLength;S.state='ready';S.loadMs=Math.round(performance.now()-t0);
   }catch(err){S.state='failed';S.why=String((err as Error)?.message??err).slice(0,120);}}
  return {S,
   /** Per low-view frame: starts the load once (after FAR.delay s of low views). `world` = 's2' on the new-stadium island. */
   tick(sc:Obj,world:string,dt:number){if(S.state==='idle'){S.state='wait';S.wait=FAR.delay;}if(S.state==='wait'){S.wait-=dt;if(S.wait<=0){S.state='loading';const go=()=>{void load(sc,world);};const ric=(globalThis as {requestIdleCallback?:(f:()=>void,o?:{timeout:number})=>void}).requestIdleCallback;if(ric)ric(go,{timeout:1500});else setTimeout(go,0);}}},
   /** Each content rebuild (0.25 s): which tiles draw. */
-  scan(cx:number,cz:number,D:number,dt=.25){if(S.state!=='ready')return;night(dt);const near=farNear(D);let n=0,tr=0;const on:boolean[]=[];
-   for(const t of tiles){on.length=0;for(const q of t.mem){const dx=Math.max(q.x0-cx,0,cx-q.x1),dz=Math.max(q.z0-cz,0,cz-q.z1),ox=Math.max(cx-q.x0,q.x1-cx),oz=Math.max(cz-q.z0,q.z1-cz),v=farTileOn(S.shown.has(q.k),Math.hypot(dx,dz),near,Math.hypot(ox,oz),D*FAR.cover);on.push(v);if(v){S.shown.add(q.k);tr+=q.t;}else S.shown.delete(q.k);}
-    const w=superDraw(on);t.all.visible=w==='all';if(w==='all')n++;t.mem.forEach((q,i)=>{q.m.visible=w==='some'&&on[i];if(q.m.visible)n++;});}
+  scan(cx:number,cz:number,D:number,dt=.25){if(S.state!=='ready')return;night(dt);const near=farNear(D);let n=0,tr=0;const on:boolean[]=[],br:boolean[]=[];
+   for(const t of tiles){on.length=0;br.length=0;for(const q of t.mem){const dx=Math.max(q.x0-cx,0,cx-q.x1),dz=Math.max(q.z0-cz,0,cz-q.z1),ox=Math.max(cx-q.x0,q.x1-cx),oz=Math.max(cz-q.z0,q.z1-cz),ed=Math.hypot(dx,dz),v=farTileOn(S.shown.has(q.k),ed,near,Math.hypot(ox,oz),D*FAR.cover);on.push(v);br.push(FAR.bridge&&!v&&ed>near+FAR.hyst);if(v){S.shown.add(q.k);tr+=q.t;}else S.shown.delete(q.k);}
+    const rs=superRuns(on,br),td=tdata.get(t.k)!;rs.forEach(([a,b],i)=>{const m=t.mk(i),g=(m as unknown as {geometry:{setDrawRange(s:number,n:number):void;boundingSphere:{center:{set(x:number,y:number,z:number):unknown};radius:number}|null}}).geometry,A=td.m[a],B=td.m[b];
+      g.setDrawRange(A.s,B.s+B.n-A.s);let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(let j=a;j<=b;j++){const q=td.m[j].b;x0=Math.min(x0,q[0]);z0=Math.min(z0,q[1]);x1=Math.max(x1,q[2]);z1=Math.max(z1,q[3]);}
+      if(g.boundingSphere){const hm=Math.max(td.h[0],td.h[1],td.h[2]);g.boundingSphere.center.set(((x0+x1)/2-td.c[0])/td.h[0],0,((z0+z1)/2-td.c[2])/td.h[2]);g.boundingSphere.radius=Math.hypot((x1-x0)/2,td.h[1],(z1-z0)/2)/hm;}
+      for(let j=a;j<=b;j++)if(!on[j])tr+=t.mem[j].t;m.visible=true;n++;});for(let i=rs.length;i<t.runs.length;i++)t.runs[i].visible=false;}
    S.drawn=n;S.drawnTris=tr;},
   /** Is the far layer drawing at (x, z)? (pop counter: a batch shown over a drawn tile is a refinement, not a pop from empty) */
   covers(x:number,z:number){if(S.state!=='ready'||!S.on)return false;/* FAR-2: the 100 m tile under (x, z) drawn = the batch replaces its tile's stand-in (a mixed batch's centre can sit outside its tile's far box) */if(S.shown.has('t'+Math.floor(x/100)+'_'+Math.floor(z/100)))return true;for(const t of tiles)for(const q of t.mem)if(x>=q.x0-1&&x<=q.x1+1&&z>=q.z0-1&&z<=q.z1+1&&S.shown.has(q.k))return true;return false;},
   ready:()=>S.state==='ready',
-  /** test seam (picture runs): the night gain; drops the made night colours */tune(o:{gain?:number}){if(o.gain!==undefined){gain=o.gain;for(const t of tiles)t.cn=null;S.nightGpu=0;if(S.night){S.night=false;night();}}},
+  /** test seam (picture runs): the night gain; drops the made night colours */tune(q:{gain?:number}){if(q.gain!==undefined){gain=q.gain;for(const t of tiles)t.cn=null;S.nightGpu=0;if(S.night){S.night=false;night();}}},
   /** Around the gated render only. */
   before(){if(group&&S.state==='ready'){group.visible=true;S.on=true;}},after(){if(group)group.visible=false;},
   /** the low views stopped drawing */off(){S.on=false;},
-  dispose(){if(group?.parent)group.parent.remove!(group);mat?.dispose?.();tiles=[];group=null;sc0=null;emis=[];S.state='idle';}};
+  dispose(){if(group?.parent)group.parent.remove!(group);mat?.dispose?.();tiles=[];tdata.clear();lights=null;usedL=prevL=null;group=null;sc0=null;emis=[];S.state='idle';}};
 }
 export type FarLayer=ReturnType<typeof createFarLayer>;

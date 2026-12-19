@@ -484,7 +484,9 @@ ok('25a POP-1 size rule: a unit is drawn to max(D, 38 x its radius) (~3 deg), ca
  assert.equal(K.sizeShow(false,370,D,10),true,'a boat (r 10) at 370 m');assert.equal(K.sizeShow(false,390,D,10),false);
  for(let e=0;e<=380*1.25;e+=5)assert.equal(K.sizeShow(true,e,D,10),true,'shown at d stays shown to 1.25 d ('+e+')');assert.equal(K.sizeShow(true,380*1.25+1,D,10),false);
  assert.equal(K.sizeShow(false,700,D,40,600),false,'capped at the haze end');assert.equal(K.sizeShow(false,590,D,40,600),true);
- assert.equal(K.hides(5,429,D,240,false),false,'wires drawn to WIRE_OUT');assert.equal(K.hides(5,431,D,240,false),true);});
+ /* FAR-4: whole-island tier: to WIRE_OUT; else to WIRE_HAZE.to x D (where the real bridge gives way to its stand-in) */
+ assert.equal(K.hides(5,429,D,240,false,true,Infinity,true),false,'wires drawn to WIRE_OUT');assert.equal(K.hides(5,431,D,240,false,true,Infinity,true),true);
+ assert.equal(K.hides(5,K.WIRE_HAZE.to*D-1,D,240,false),false);assert.equal(K.hides(5,K.WIRE_HAZE.to*D+1,D,240,false),true);});
 ok('25b POP-1 fades: 0 -> 1 in SIZE.fade s (0.4), smoothstep scale, monotonic',()=>{const K=load(path.join(base,'lib/town/camViews/content.ts'));
  let a=0,t=0,last=-1;while(a<1){a=K.fadeStep(a,true,1/60);t+=1/60;const k=K.fadeScale(a);assert.ok(k>=last);last=k;}assert.ok(Math.abs(t-.4)<.02,'fade in '+t.toFixed(3));
  a=1;t=0;while(a>0){a=K.fadeStep(a,false,1/60);t+=1/60;}assert.ok(Math.abs(t-.4)<.02);});
@@ -538,4 +540,48 @@ ok('25e POP-1 far night rows: the lit-window boost is per unit of light received
  for(let k=0;k<3;k++){const shown=out[k]/2048*Lc[k],want=128/255*Lc[k]+F.FAR.nightK*glow[k];assert.ok(Math.abs(shown-want)<.02*want+.002,'row radiance '+shown.toFixed(3)+' vs '+want.toFixed(3));}
  for(let k=0;k<3;k++)assert.ok(Math.abs(out[3+k]/2048-128/255)<.002,'an unlit face keeps its day albedo');
  const old=F.nightColours(col,gw,glow,6);assert.ok(old[0]/2048>1,'without lights: the FAR-2 rule');});
+
+/* ---- FAR-4 (Dec 18 2026) ---- */
+{const lin=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);return v.map(c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4));},mul=(v,k)=>v.map(x=>x*k);
+ const sunD=(()=>{const p=[-288,252,198],q=Math.hypot(...p);return p.map(v=>v/q);})();
+ /* lib/graphics/islandLighting.ts comicPresets (the live look): night + sunset */
+ const PRE={night:{upper:'#9a9ce4',lower:'#4d4262',sun:'#b8c2f0',hemi:1.2,direct:.75},sunset:{upper:'#e8c3e6',lower:'#b98a5e',sun:'#ffc383',hemi:1.3,direct:3.3}};
+ const lights=p=>({amb:[0,0,0],hemi:[{sky:mul(lin(p.upper),p.hemi),ground:mul(lin(p.lower),p.hemi),d:[0,1,0]}],dir:[{c:mul(lin(p.sun),p.direct),d:sunD}]});
+ const glow=mul(lin('#ffc176'),1.3);/* world.ts updateTrafficSignals: windowPaint at night */
+ const hs=c=>{const mx=Math.max(...c),mn=Math.min(...c);return {sat:mx>0?(mx-mn)/mx:0,warm:c[0]>c[1]&&c[1]>c[2]};};
+ const cols=[[222,204,172],[190,120,96],[150,170,190]],gwv=[60,90,140],nrms=[[1,0,0],[0,0,1],[-.75,0,.66],[0,0,-1],[.6,.3,-.74]];
+ ok('26a FAR-4 B night rows read WARM: under the comic night light (comicLightsChunk grade 1 + COLOR_POST, the live look) a lit row\'s radiance is R > G > B, saturation >= 0.35 (facade colours x lit fractions x facings); POP-1\'s rule (made at the switch against the sunset light, Lambert) was pale',()=>{
+  const F=load(path.join(base,'lib/town/camViews/far.ts'));const N=lights(PRE.night),Sset=lights(PRE.sunset);let worst=1,oldWorst=1,oldWarm=0,n=0;
+  for(const c of cols)for(const g of gwv)for(const nv of nrms){const col=new Uint8Array(c),gw=new Uint8Array([g]),nrm=new Int8Array(nv.map(v=>Math.round(v*127))),Ln=F.lightAtComic(N,nrm[0]/127,nrm[1]/127,nrm[2]/127);
+   const out=F.nightColours(col,gw,glow,F.FAR.nightK,undefined,nrm,(x,y,z)=>F.lightAtComic(N,x,y,z),F.COMIC_FAR.sat),r=F.farRadiance([...out],Ln,F.COMIC_FAR.sat),h=hs(r);n++;
+   assert.ok(h.warm,'hue '+r.map(v=>v.toFixed(3))+' col '+c+' gw '+g+' n '+nv);worst=Math.min(worst,h.sat);
+   /* the glow part matches the windows' glow x lit fraction x nightK (radiance, per channel, within 3 %) */
+   const base0=F.farRadiance([...F.nightColours(col,new Uint8Array([0]),glow,0)],Ln,F.COMIC_FAR.sat);for(let k=0;k<3;k++){const want=Math.pow(g/255,F.FAR.nightPow)*F.FAR.nightK*glow[k];assert.ok(Math.abs(r[k]-base0[k]-want)<=.03*want+.002,'glow '+k+' '+(r[k]-base0[k]).toFixed(3)+' vs '+want.toFixed(3));}
+   const old=F.nightColours(col,gw,glow,F.FAR.nightK,undefined,nrm,(x,y,z)=>F.lightAt(Sset,x,y,z)),ro=F.farRadiance([...old],Ln,F.COMIC_FAR.sat),ho=hs(ro);oldWorst=Math.min(oldWorst,ho.sat);if(ho.warm&&ho.sat>=.35)oldWarm++;}
+  console.log(`     ${n} cases: FAR-4 worst saturation ${worst.toFixed(2)} (all R>G>B); POP-1's rule: ${oldWarm}/${n} warm enough, worst saturation ${oldWorst.toFixed(2)}`);
+  assert.ok(worst>=.35,'saturation '+worst.toFixed(2));});
+ ok('26b FAR-4 the far night maths mirror the comic light chunk (COMIC_SHADE, fill x 1.18 + .45 flattening, bands .06 / .26 at .45 / .55, N.L floor .25, COLOR_POST 1.12)',()=>{
+  const F=load(path.join(base,'lib/town/camViews/far.ts')),src=fs.readFileSync(path.join(base,'lib/graphics/comicLook.ts'),'utf8');
+  const m=src.match(/export const COMIC_SHADE=\[([^\]]+)\]/);assert.ok(m,'COMIC_SHADE');assert.equal(JSON.stringify(m[1].split(',').map(Number)),JSON.stringify(F.COMIC_FAR.shade));
+  for(const s of ['mix(cH,cM,.45)','*1.18+comicBounce','float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);','directLight.color=comicSun*cB/max(cNL,.25);','comicSun*vec3(1.,.72,.45)*(.075*(1.-cB)','diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,1.12),0.);'])assert.ok(src.includes(s),'comicLook.ts no longer has: '+s);});
+ ok('26c FAR-4 C far members draw as runs: one draw per super tile unless a member NEAR the camera splits it; members inside the drawn detail are bridged',()=>{
+  const F=load(path.join(base,'lib/town/camViews/far.ts'));const T=true,f=false;
+  const J=(a,b,m)=>assert.equal(JSON.stringify(a),JSON.stringify(b),m);J(F.superRuns([T,T,T],[f,f,f]),[[0,2]]);J(F.superRuns([T,f,T],[f,T,f]),[[0,2]],'bridged');J(F.superRuns([T,f,T],[f,f,f]),[[0,0],[2,2]],'split by a near member');
+  J(F.superRuns([f,T,f,f],[T,f,T,T]),[[1,1]],'no leading / trailing bridges');J(F.superRuns([f,f],[T,T]),[]);});
+ ok('26d FAR-4 A wire haze: the wire colour at 100 / 250 / 400 m moves monotonically toward the haze colour (both tiers), gone by the wires\' end',()=>{
+  const K=load(path.join(base,'lib/town/camViews/content.ts'));const wire=lin('#33393a'),fog=lin('#f3a774');
+  for(const [whole,D,far] of [[false,130,1000],[false,210,1000],[true,190,1400],[true,245,1400]]){const f=K.contentFog(D,far,!whole,30);const ks=[100,250,400].map(d=>K.wireHaze(d,D,f.near,f.far,whole));
+   const dist=ks.map(k=>Math.hypot(...[0,1,2].map(i=>wire[i]*(1-k)+fog[i]*k-fog[i])));console.log(`     ${whole?'whole':'far  '} D ${D}: k at 100/250/400 m = ${ks.map(k=>k.toFixed(2)).join(' / ')}`);
+   assert.ok(dist[0]>dist[1]&&dist[1]>=dist[2]&&(dist[1]>dist[2]||ks[1]>.99),'monotonic toward the haze '+ks);assert.ok(K.wireHaze(K.wireEnd(D,whole)-.01,D,f.near,f.far,whole)>.99,'gone by the end');}});
+ ok('26e FAR-4 whole-island tier: along a figure of eight no baked batch flips drawn -> hidden -> drawn; every batch within the far plane is drawn; movers still hidden far away',()=>{
+  const K=load(path.join(base,'lib/town/camViews/content.ts'));const E=(x,z)=>({elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]});
+  const kids=[];for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++)kids.push({name:'island-chunk-'+i+':'+j+':a',visible:true,isMesh:true,children:[],parent:null,userData:{},material:{name:'m'},matrixWorld:E(i*70,j*70),geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:8}}});
+  const mover={name:'folk',visible:true,isMesh:true,children:[],parent:null,userData:{},matrixWorld:E(400,400),scale:{x:1,y:1,z:1},geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:.8}}};
+  const sc={name:'s',visible:true,children:[...kids,mover],parent:null,userData:{},matrixWorld:E(0,0)};for(const k of sc.children)k.parent=sc;
+  const run=whole=>{const cg=K.createContentGate({whole,inStadium:()=>false,bowl:()=>null});const cam={position:{x:0,y:35,z:0}};const st=new Map(),flips=new Map();let moverSeen=0;
+   for(let i=0;i<=480;i++){const a=i/480*Math.PI*2;cam.position.x=Math.sin(a)*380;cam.position.z=Math.sin(2*a)*200;cg.S.fx=Math.cos(a);cg.S.fz=2*Math.cos(2*a)/1.9;cg.frame(sc,cam,true,K.contentDist(190,35,1400,Infinity,2.5),1400,.1);
+    const u=cg.before(sc,cam);for(const k of kids){const v=k.visible,p=st.get(k);if(p!==undefined&&p!==v)flips.set(k,(flips.get(k)||0)+1);st.set(k,v);}if(mover.visible)moverSeen++;u&&u();}
+   let cyc=0,hid=0;for(const [k,n] of flips)if(n>=2)cyc++;for(const k of kids)if(!st.get(k))hid++;return {cyc,hid,moverSeen};};
+  const w=run(true),b=run(false);console.log(`     whole: ${w.cyc} batches hidden -> shown again, ${w.hid} hidden at the end; the far tier: ${b.cyc} cycle (covered by the far layer there)`);
+  assert.equal(w.cyc,0);assert.equal(w.hid,0);assert.ok(b.cyc>0,'the far tier does cycle (the stand-ins cover it)');});}
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);

@@ -55,5 +55,26 @@ if(!process.argv.includes('--quick'))for(const w of ['comic','s2']){const e=ptr[
    console.log(`     ${w}: ${m.id} silhouette width far / baked at 8 heights: ${lv.join(' ')}`);assert.ok(thin<=1,m.id+' silhouette '+lv.join(' '));}});
  ok(`7 ${w}: small tall pieces (towers, masts, balls) keep >= 85 % of their height`,()=>{const bad=[];let n=0;for(const r of all){const [x0,y0,z0,x1,y1,z1]=r.box;if(FB.TREES.has(r.kind)||FB.DROP.has(r.kind)||(r.i1-r.i0)/3<=FB.EXACT||Math.max(x1-x0,z1-z0)>FB.HULL_MAX||y1-y0<FB.HULL_MIN_H)continue;
    if(G.wet([x0,y0,z0,x1,y1,z1])&&!G.landmark((x0+x1)/2,(z0+z1)/2))continue;n++;const far=topIn(x0-1.8,z0-1.8,x1+1.8,z1+1.8);/* a facade piece is carried by its building body within 1.3 m (the generator's BODY_PAD) */if(!(far-y0>=.85*(y1-y0)))bad.push(`${((x0+x1)/2).toFixed(0)},${((z0+z1)/2).toFixed(0)} top ${y1.toFixed(1)} far ${far.toFixed(1)}`);}
-  console.log(`     ${w}: ${n} small tall pieces, ${bad.length} short${bad.length?' ('+bad.join(' | ')+')':''}`);/* <= 1 %: a post inside a stand's wall box whose own far faces sit beside it */assert.ok(bad.length<=Math.max(1,Math.floor(n/100)),bad.slice(0,6).join(' | '));});}
+  console.log(`     ${w}: ${n} small tall pieces, ${bad.length} short${bad.length?' ('+bad.join(' | ')+')':''}`);/* <= 1 %: a post inside a stand's wall box whose own far faces sit beside it */assert.ok(bad.length<=Math.max(1,Math.floor(n/100)),bad.slice(0,6).join(' | '));});
+/* FAR-4 (owner Dec 18, 234: Coral Cay bare from ~500 m): 8. COVERAGE by area: every listed area has far faces; there, >= 85 % of the
+   baked pieces >= 1.5 m tall and >= 2 m across (not dropped kinds: lamps, signs, fences ...) and >= 98 % of the trees have far faces over their footprint
+   (+1.5 m) reaching half their height */
+ const AREAS=[['Coral Cay huts',null,b=>[[531,-139],[550,-134],[569,-139],[626,-222],[651,-190]].some(([x,z])=>Math.hypot((b[0]+b[3])/2-x,(b[2]+b[5])/2-z)<4)],['Coral Cay hostel',[545,-128,567,-110]],['Coral Cay farm',[597,-129,689,-89]],
+  ['Coral Cay',[480,-300,760,-40]],['Summit Isle',[640,-30,870,300]],['town',[-100,-120,260,120]]];
+ {const lh=G.LANDMARKS.find(q=>q.id==='lighthouse');if(lh)AREAS.push(['lighthouse + jetty',[lh.x-40,lh.z-40,lh.x+40,lh.z+40]]);}
+ ok(`8 ${w}: far coverage by area (pieces >= 1.5 m: >= 85 %, trees >= 98 %)`,()=>{const bad=[];for(const [nm,box,f] of AREAS){let n=0,c=0,tn=0,tc=0,ft=0;
+   if(box)for(const q of tri)if(q[0]>=box[0]&&q[0]<=box[2]&&q[2]>=box[1]&&q[2]<=box[3])ft++;
+   for(const r of all){const b=r.box,cx=(b[0]+b[3])/2,cz=(b[2]+b[5])/2;if(box&&!(cx>=box[0]&&cx<=box[2]&&cz>=box[1]&&cz<=box[3]))continue;if(f&&!f(b))continue;if(FB.DROP.has(r.kind)||b[4]-b[1]<1.5||Math.max(b[3]-b[0],b[5]-b[2])<2)continue;
+    const okp=topIn(b[0]-1.5,b[2]-1.5,b[3]+1.5,b[5]+1.5)>=b[1]+.5*(b[4]-b[1]);if(FB.TREES.has(r.kind)){tn++;if(okp)tc++;}else{n++;if(okp)c++;}}
+   console.log(`     ${w}: ${nm.padEnd(20)} far triangles ${box?ft:'-'}, pieces ${c}/${n}, trees ${tc}/${tn}`);
+   if(box&&!ft)bad.push(nm+' no far faces');if(n&&c<Math.min(.85*n,n-2))bad.push(nm+' pieces '+c+'/'+n);if(tn&&tc<.98*tn)bad.push(nm+' trees '+tc+'/'+tn);}
+  assert.equal(bad.length,0,bad.join(' | '));});
+ /* FAR-4: 9. the phone tier's promise: with the far layer on, EVERY baked content batch on land (chunks-meta: one draw each; not a
+    material the far layer never carries: ground tint, trails, signs, glass, neon, ponds; not props only; >= 3 m round, >= 1.5 m tall: flat paint is carried by the ground) has far faces within its bounding sphere, so
+    past the content distance (where the batch is hidden) something always stands in for it */
+ ok(`9 ${w}: every baked content batch on land has a far stand-in`,()=>{const P=path.join(root,e.bakeId,'packs'),meta=JSON.parse(fs.readFileSync(path.join(P,'chunks-meta.json'),'utf8')).chunks,rec=new Map(JSON.parse(fs.readFileSync(path.join(P,'materials.json'),'utf8')).recipes.map(r=>[r.mat,r.recipe||'']));
+  let n=0;const miss=[];for(const c of meta){const r=rec.get(c.fp)||'';if(FB.SKIP_RECIPE.test(r))continue;const [x,y,z,R]=c.sphere;if(!G.onLand(x,z)&&!G.landmark(x,z))continue;if(w==="s2"&&Math.abs(x-FB.S2_BOWL.x)<FB.S2_BOWL.hx+R&&Math.abs(z-FB.S2_BOWL.z)<FB.S2_BOWL.hz+R)continue;/* the new bowl (always drawn) stands in for its own dress */if(R<3||!c.box||c.box[4]-c.box[1]<1.5||!(c.pieces?.kinds||[]).some(k=>!FB.DROP.has(k||'')))continue;/* props only (lamps, signs, benches, fences: never in the far layer) or under 3 m round */n++;
+   if(topIn(x-R,z-R,x+R,z+R)===-Infinity)miss.push(`${x.toFixed(0)},${z.toFixed(0)} r${R.toFixed(0)} ${r.slice(0,24)}`);}
+  console.log(`     ${w}: ${n} baked content batches on land, ${miss.length} without far faces${miss.length?' ('+miss.slice(0,5).join(' | ')+')':''}`);assert.ok(miss.length<=Math.floor(n*.02),miss.slice(0,8).join(' | '));});}
+
 console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
