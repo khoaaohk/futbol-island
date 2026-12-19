@@ -324,7 +324,7 @@ export function turnStep(h:number,target:number,dt:number,t:{rate:number;max:num
 export type Box={x:number;z:number;w:number;d:number;floor?:number;top?:number};
 export type Grid={query(x:number,z:number,r:number):Box[]};
 export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number;/** CAM-P0c: the ground under the walker (boxes with no top stand on it: a flyer at 28 m was boxed in by walls 'py + 12' tall) */floor?:()=>number;
- /** CAM-P0i: tree / palm crowns (world.assets: visualW + canopyHeight; the lamp posts are no longer taken for trees) */crowns?:Grid;/** CAM-P0i: inside a train car (trains.roofAt) */vehicle?:(x:number,y:number,z:number)=>boolean;/** CAM-FIX-7 (2): the long axis of a train car within reach (a platform's axis while a train stands), or null */axis?:(x:number,z:number)=>{x:number;z:number}|null;/** CAM-FIX-9 (6): the characters (not the walker) standing within r m of (x, z) */folk?:(x:number,z:number,r:number)=>readonly {x:number;y:number;z:number}[]};
+ /** CAM-P0i: tree / palm crowns (world.assets: visualW + canopyHeight; the lamp posts are no longer taken for trees) */crowns?:Grid;/** CAM-P0i: inside a train car (trains.roofAt) */vehicle?:(x:number,y:number,z:number)=>boolean;/** CAM-FIX-7 (2): the long axis of a train car within reach (a platform's axis while a train stands), or null */axis?:(x:number,z:number)=>{x:number;z:number}|null;/** CAM-WALLS: the comic awning slabs (awnings.ts): a roof to go UNDER (cwRoofAt / cwCanopyFree), never a wall */canopy?:Grid;/** CAM-FIX-9 (6): the characters (not the walker) standing within r m of (x, z) */folk?:(x:number,z:number,r:number)=>readonly {x:number;y:number;z:number}[]};
 /** REL-9 (9; owner Dec 19, real phone: "riding near trees or npcs the camera shows the player from above and pans back"; "other objects
  *  too"): only ARCHITECTURE moves the low views' camera (the lift round the head, the crane, the dolly, the wall slide): building walls /
  *  roofs / eaves, awnings, the stadium, train cars, station houses: a box ARCH.min m or more on its longer side (or an awning / a car
@@ -486,6 +486,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
  const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
+ const cwS=newCw(),cwU=newPose();/* CAM-WALLS */
  const LK=newLook(),S6=newPose();let lkRide=false,lkFly=false,lkE=0,pendV:ViewId|null=null;/* LOOK-UP; LOOK-2: lkE = the tilt's extra pitch drawn (rate-capped), pendV = a view switch waiting for the tilt to ease off */
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
@@ -904,7 +905,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
           into the wall keeps a long, low arm beside the wall); a wall square behind leaves it at the walker (the lens goes straight up) */
        for(let q=CRANE.back;q>=0;q-=.5){S3.x=ax-sx*q;S3.y=ay+1;S3.z=az-sz*q;S3.lx=S3.lz=0;pushOff(ctx,ax,az,fy,S3,CRANE.pad,Infinity,false);if(legalAt(S3.x,ay,S3.z,ctx,CRANE.pad*.9,fy,true)&&armFree(env.px,env.py,env.pz,{x:S3.x,y:ay+1,z:S3.z},ctx)>=.97/* CAM-FIX-8: a spot the head reaches (not pushed out on the wall's far side) */){bx=S3.x;bz=S3.z;b=Math.hypot(bx-ax,bz-az);break;}}
        const want=Math.sqrt(Math.max(0,CRANE.dist*CRANE.dist-b*b));let top=0;for(let y=.5;y<=want+1e-6;y+=.5){if(!legalAt(bx,ay+y,bz,ctx,CRANE.pad,fy,true))break;top=y;}
-       const cy=Math.max(Math.min(top,want),CRANE.minUp*.4);if(top>=CRANE.minUp&&armFree(env.px,env.py,env.pz,{x:bx,y:ay+cy-ARM.pivot+ARM.pivot,z:bz},ctx)>=.97/* the line from the head clear (never over a canopy / roof over the walker) */){craneWant=true;const tx=bx-ax,ty=Math.max(Math.min(top,want),CRANE.minUp*.4),tz=bz-az;/* relative to the head: it moves with the walker */if(craneP.x!==craneP.x||jumped||f.reduced){craneP.x=tx;craneP.y=ty;craneP.z=tz;}else{const r=1-Math.exp(-CRANE.rate*f.dt);craneP.x+=(tx-craneP.x)*r;craneP.y+=(ty-craneP.y)*r;craneP.z+=(tz-craneP.z)*r;}craneH=hh;}}
+       let cy=Math.max(Math.min(top,want),CRANE.minUp*.4);/* CAM-WALLS (2): capped to CW.pitch (a2 / c on foot) */const cyCap=CB&&!f.ride?(b<CW.sideB?Math.min(cy,CW.craneUp)/* a wall square behind: the lens straight over the head (it must look down to see the walker): only lower */:cwCraneCap(b+CRANE.ahead,cy)):cy;if(cyCap===cyCap)cy=cyCap;if(cyCap===cyCap&&top>=CRANE.minUp&&armFree(env.px,env.py,env.pz,{x:bx,y:ay+cy-ARM.pivot+ARM.pivot,z:bz},ctx)>=.97/* the line from the head clear (never over a canopy / roof over the walker) */){craneWant=true;const tx=bx-ax,ty=cy,tz=bz-az;/* relative to the head: it moves with the walker */if(craneP.x!==craneP.x||jumped||f.reduced){craneP.x=tx;craneP.y=ty;craneP.z=tz;}else{const r=1-Math.exp(-CRANE.rate*f.dt);craneP.x+=(tx-craneP.x)*r;craneP.y+=(ty-craneP.y)*r;craneP.z+=(tz-craneP.z)*r;}craneH=hh;}}
       const cTurn=!!CB&&Math.abs(fw)>.05&&fbm!==1&&fbm!==2/* CTL-2 (3): a2 / c turning in place: the crane never holds a spot (it froze the view's yaw while the player turned: 23-40 % followed) */;if(craneWant)craneT=0;else craneT+=cTurn?CRANE.hold:f.dt;const cw=!flyOn&&(craneWant||craneT<CRANE.hold&&craneP.x===craneP.x)?1:0;
       craneK=jumped||f.reduced||flyOn?cw:craneK+(cw-craneK)*(1-Math.exp(-(cw>craneK?CRANE.inRate:cTurn?CTL2_CATCH.craneOut:CRANE.outRate)*f.dt));if(cw===0&&craneK<.01){craneK=0;craneP.x=NaN;}}
      {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));let want=0;
@@ -956,6 +957,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      {const inCar=()=>!!ctx.vehicle?.(D.x,D.y,D.z)||!!ctx.walls?.query(D.x,D.z,0).some(o=>(o as {name?:string}).name==='train-car'&&D.y>(o.floor??-50)&&D.y<(o.top??99)&&Math.abs(D.x-o.x)<o.w/2&&Math.abs(D.z-o.z)<o.d/2);/* CAM-FIX-7: + the car boxes (a train moving into an eased / held spot) */
       for(let i=0;i<8&&inCar();i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}}
      pushOff(ctx,ax,az,fy);/* a grazing arm (the walker 0.33 m off a wall, the arm along it) left the lens 5 cm off the face */
+     if(CB&&target==='behind'&&!flyOn&&!f.ride){/* CAM-WALLS (1) under a roof, (2) pitch, (3) the head on screen */cwStep(D,cwS,ctx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),Math.hypot(B.x-ax,B.z-az),fy,f.dt,jumped||f.reduced,cwU);}else{cwS.k=0;cwS.x=NaN;}
      /* CAM-FIX-8: the last step of the ladder (SHIFT -> DOLLY -> CRANE -> this): a lens still too near for the walker's share of the
         frame (an arm held short under station eaves / an awning: 0.36-0.38 of a desktop screen) widens the field of view instead */
      {let want=0;if(target==='behind'&&!flyOn){const d=Math.hypot(D.x-env.px,D.y-env.py-.9,D.z-env.pz),cap=env.aspect<1?WIDE.phone:WIDE.desk,t=1.8/(2*Math.max(.5,d)*cap);
@@ -980,6 +982,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          /* short of any box on the new line: the look point moves WITH the lens (pulling the lens alone toward the head re-aimed the view: 35-70 deg one-frame steps by the Nursery / the Corner) */
          const t=armFree(env.px,env.py,env.pz,D,ctx);if(t<1){const X=ax+(D.x-ax)*t,Y=ay+(D.y-ay)*t,Z=az+(D.z-az)*t;D.lx+=X-D.x;D.ly+=Y-D.y;D.lz+=Z-D.z;D.x=X;D.y=Y;D.z=Z;}}}}
       else gvOn=false;}
+    if(CB&&target==='behind'&&!flyOn&&!f.ride)cwFrame(D,ctx,env.px,env.py,env.pz,fy,env.aspect);/* CAM-WALLS (2) (3) (4): on the widened, yaw-governed lens */
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
     if(target!=='eye'){const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}/* a short arm (the over-the-shoulder pose): the near plane never cuts the walker */
    }
@@ -1042,7 +1045,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
-  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {gov:[+(gvOff*180/Math.PI).toFixed(1),+(gvW*180/Math.PI).toFixed(0)],ho:hoWhy,crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),dolly:+dollyK.toFixed(2),swing:dlSwing,dside:dlSide,why:dlWhy,tk:dlTk,bad:+dlBadT.toFixed(2),dw:[dollyW.x,dollyW.y,dollyW.z].map(v=>+v.toFixed(1)),db:[dlB,dlR,dlY].map(v=>+v.toFixed(2)),walkT:+walkT.toFixed(2),shift:+shiftE.toFixed(2),folk:+folkE.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
+  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {cw:+cwS.k.toFixed(2),gov:[+(gvOff*180/Math.PI).toFixed(1),+(gvW*180/Math.PI).toFixed(0)],ho:hoWhy,crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),dolly:+dollyK.toFixed(2),swing:dlSwing,dside:dlSide,why:dlWhy,tk:dlTk,bad:+dlBadT.toFixed(2),dw:[dollyW.x,dollyW.y,dollyW.z].map(v=>+v.toFixed(1)),db:[dlB,dlR,dlY].map(v=>+v.toFixed(2)),walkT:+walkT.toFixed(2),shift:+shiftE.toFixed(2),folk:+folkE.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
  };
  return api;
 }
@@ -1117,3 +1120,67 @@ export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:n
  const v0=s.v,W=o.w??LOOK.w;let r=dt;while(r>1e-9){const h=Math.min(r,1/120);r-=h;const a=W*W*(s.t-s.v)-2*W*s.w;s.w=Math.max(-LOOK.max,Math.min(LOOK.max,s.w+a*h));s.v+=s.w*h;}
  if(s.v-v0>LOOK.stepMax)s.v=v0+LOOK.stepMax;else if(v0-s.v>LOOK.stepMax)s.v=v0-LOOK.stepMax;
  if(Math.abs(s.t-s.v)<1e-4&&Math.abs(s.w)<1e-3){s.v=s.t;s.w=0;}}
+
+// ---- CAM-WALLS (Dec 19 2026; AUDIT-LIVE-DEC19 M1, M2, m4, m5): Behind you on foot against walls and under roofs (a2 / c only: ?ctl=a bit for bit) ----
+/** (1) UNDER: a roof over the walker (an awning, a station / halt canopy, a verandah: a slab CW.over..CW.top m over the feet, at most
+ *  CW.thick deep) is a roof over the player, not a wall to climb over: the lens goes UNDER it at head height (CW.pad under its floor, at most
+ *  CW.headUp over the pivot) straight back along the view, as far as the walls let it (CW.armMin .. the view's own arm), looking at
+ *  CW.look m CW.ahead m on. Eased in at CW.inRate, out at CW.outRate; at once after a teleport / map travel (the first frame is the spot).
+ *  (2) PITCH: the crane (it rose to 7.6 m over a walker with the back to a wall) is capped to CW.pitch down at its look point; with less
+ *  than CW.sideB m of room straight back (the lens straight over the head: it must look down to see the walker) at CW.craneUp m over
+ *  the pivot (tried: no crane there = the lens in the head; the slide = the view stopped following the turn: ctl2 C4 25 %); any lens still steeper comes down its own column (legal, head-visible spots only) until the head is in frame
+ *  at CW.pitch. (3) ON SCREEN: the head kept within CW.keep of the half-frame (the look point turns toward it). A drag's tilt is added after. */
+export const CW={pitch:40*Math.PI/180,over:1.2,top:5,thick:1.5,edge:.35,pad:.25,headUp:.4,minUnder:1,armMin:1.8,arm:6.5,step:.5,look:1.3,ahead:1.5,inRate:9,outRate:3,follow:10,head:1.7,keep:.8,lowMin:1.2,craneMin:1,sideB:1.2,craneUp:2.6,fade:.8,rise:1.1,riseFrom:1.1,riseFull:.4,keepFrom:1,keepFade:1.5} as const;
+export type CwState={k:number;on:boolean;x:number;y:number;z:number;lx:number;ly:number;lz:number};
+export const newCw=():CwState=>({k:0,on:false,x:NaN,y:0,z:0,lx:0,ly:0,lz:0});
+const cwSlab=(o:Box)=>o.floor!==undefined&&o.top!==undefined&&o.top-o.floor<=CW.thick&&!pole(o);
+/** the floor of the lowest roof slab over (x, z) (footprint grown by `edge`) CW.over..CW.top m over the feet; NaN: none */
+export function cwRoofAt(ctx:ArmCtx,x:number,py:number,z:number,edge:number=CW.edge){let f=NaN;
+ for(const g of [ctx.canopy,ctx.roofs])if(g)for(const o of g.query(x,z,edge)){if(!cwSlab(o))continue;const fl=o.floor as number;if(fl<py+CW.over||fl>py+CW.top)continue;if(Math.abs(x-o.x)<o.w/2+edge&&Math.abs(z-o.z)<o.d/2+edge&&!(fl>=f))f=fl;}
+ return f;}
+/** the share of the line a -> q clear of the awning slabs (ArmCtx.canopy: in no other camera box) */
+export function cwCanopyFree(ctx:ArmCtx,ax:number,ay:number,az:number,q:{x:number;y:number;z:number}){const g=ctx.canopy;if(!g)return 1;let t=1;
+ for(const o of g.query((ax+q.x)/2,(az+q.z)/2,Math.hypot(q.x-ax,q.z-az)/2+1)){const e=segEntry(ax,ay,az,q.x,q.y,q.z,o,.05,o.floor??-50,o.top??99);if(e<t)t=e;}return t;}
+/** (1) the spot under the roof over the walker: straight back along heading h first, then along the bearing of the ladder's lens `L`
+ *  (a dolly / slide spot beside the wall, lowered under the roof: its look kept, lowered with it); false: no roof / no clear spot */
+export function cwUnder(ctx:ArmCtx,px:number,py:number,pz:number,h:number,arm:number,fy:number,out:Pose,L?:Pose):boolean{
+ const fl=cwRoofAt(ctx,px,py,pz);if(fl!==fl)return false;const y=Math.min(fl-CW.pad,py+ARM.pivot+CW.headUp);if(y<py+CW.minUnder)return false;
+ const q={x:0,y,z:0},dirs:[number,number,number][]=[[-Math.sin(h),-Math.cos(h),Math.min(arm,CW.arm)]];
+ if(L){const lx=L.x-px,lz=L.z-pz,ld=Math.hypot(lx,lz);if(ld>CW.armMin)dirs.push([lx/ld,lz/ld,Math.min(ld,CW.arm)]);}
+ for(let i=0;i<dirs.length;i++){const [sx,sz,r0]=dirs[i];
+  for(let r=r0;r>=CW.armMin-1e-6;r-=CW.step){q.x=px+sx*r;q.z=pz+sz*r;
+   if(!legalAt(q.x,y,q.z,ctx,.2,fy,true)||armFree(px,py,pz,q,ctx)<.98||cwCanopyFree(ctx,px,py+ARM.pivot,pz,q)<.98)continue;
+   const f2=cwRoofAt(ctx,q.x,py,q.z,.1);if(f2===f2&&y>f2-CW.pad)continue;/* under every slab over the lens too */
+   out.x=q.x;out.y=y;out.z=q.z;if(i===0||!L){out.lx=px-sx*CW.ahead;out.ly=py+CW.look;out.lz=pz-sz*CW.ahead;}else{out.lx=L.lx;out.ly=L.ly-(L.y-y);out.lz=L.lz;}return true;}}
+ return false;}
+/** (2) the crane's height (over the pivot; hl = the lens's level distance to its look point) capped so that its look (CRANE.ahead m on at CRANE.look) is no steeper than CW.pitch (the wide
+ *  lens and cwFrame keep the head in frame); NaN: not CW.craneMin m within that */
+export function cwCraneCap(hl:number,cy:number){const m=Math.tan(CW.pitch)*hl-(ARM.pivot-CRANE.look);return m<CW.craneMin?NaN:Math.min(cy,m);}
+/** (2) + (3) on the finished lens: down its own column to the head-visible height for CW.pitch, then the head kept on screen */
+export function cwFrame(D:Pose,ctx:ArmCtx,px:number,py:number,pz:number,fy:number,aspect:number){
+ const half=D.fov*Math.PI/360,hx=px-D.x,hz=pz-D.z,hd=Math.hypot(hx,hz);
+ /* (4) a lens pulled in onto the head (a wall square behind / a corner: 0.2-0.8 m, the head filled the frame or left it: the museum
+    wing 31 frames) rises over the head by up to CW.rise m (a short look down at the walker), only through clear, legal space */
+ {const up=CW.rise*clamp01((CW.riseFrom-hd)/(CW.riseFrom-CW.riseFull)),y0=py+ARM.pivot+up;if(up>0&&D.y<y0){let y=y0;for(;y>D.y;y-=.2)if(legalAt(D.x,y,D.z,ctx,.15,fy,true)&&armFree(px,py,pz,{x:D.x,y,z:D.z},ctx)>=.97&&Number.isNaN(cwRoofAt(ctx,D.x,py,D.z,.2))/* no roof over the lens (under one it stays under) */)break;if(y>D.y)D.y=y;}}
+ let p=pitchOf(D);
+ /* a lens over the head (nearer than CW.sideB) has to look down to see the walker: the limit fades from CW.pitch (at CW.sideB m) to none
+    (at CW.sideB - CW.fade m): no step where the lens crosses it */
+ const w=clamp01((hd-CW.sideB+CW.fade)/CW.fade),pl=CW.pitch+(1-w)*(Math.PI/2-CW.pitch);
+ if(p< -pl){
+  const yMax=Math.max(py+CW.lowMin,py+CW.head+hd*Math.tan(Math.min(1.4,pl+CW.keep*half)));
+  if(w>0&&D.y>yMax){let y=yMax;for(;y<D.y;y+=.25)if(legalAt(D.x,y,D.z,ctx,.1,fy,true)&&armFree(px,py,pz,{x:D.x,y,z:D.z},ctx)>=.97&&cwCanopyFree(ctx,px,py+ARM.pivot,pz,{x:D.x,y,z:D.z})>=.97)break;
+   if(y<D.y)D.y=y;}
+  p=pitchOf(D);if(p< -pl){lookAim(D,-pl);p=-pl;}}
+ /* (3) the head in frame: vertically (below the bottom edge: look down to it), and sideways (turn the look point toward it) */
+ const ph=Math.atan2(py+CW.head-D.y,Math.max(hd,.05)),lim=CW.keep*half;if(ph<p-lim)lookAim(D,Math.max(-1.5,ph+lim));else if(ph>p+lim)lookAim(D,Math.min(1.2,ph-lim));/* a lens under an awning, below the head */
+ if(hd<CW.keepFrom)return;
+ const halfW=Math.atan(Math.tan(half)*aspect),fx=D.lx-D.x,fz=D.lz-D.z,fl=Math.hypot(fx,fz);if(fl<1e-4)return;
+ const off=angWrap(Math.atan2(hx,hz)-Math.atan2(fx,fz)),wH=clamp01((hd-CW.keepFrom)/CW.keepFade),limW=CW.keep*halfW+(Math.PI-CW.keep*halfW)*(1-wH)/* a lens near the walker: the bearing swings fast (no yaw steps): faded out */;
+ if(Math.abs(off)>limW){const r=off-Math.sign(off)*limW,c=Math.cos(r),s=Math.sin(r);/* the look point turned round the lens by r (yaw) */D.lx=D.x+fx*c+fz*s;D.lz=D.z-fx*s+fz*c;}}
+/** (1) eased: the under-roof spot (relative to the walker) blended over the ladder's lens */
+export function cwStep(D:Pose,s:CwState,ctx:ArmCtx,px:number,py:number,pz:number,h:number,arm:number,fy:number,dt:number,snap:boolean,U:Pose){
+ const want=cwUnder(ctx,px,py,pz,h,arm,fy,U,D)&&(Math.hypot(D.x-px,D.z-pz)<Math.hypot(U.x-px,U.z-pz)-.3||D.y>U.y+.15);
+ if(want){const nx=U.x-px,ny=U.y-py,nz=U.z-pz,lx=U.lx-px,ly=U.ly-py,lz=U.lz-pz;
+  if(s.x!==s.x||snap||s.k<.01){s.x=nx;s.y=ny;s.z=nz;s.lx=lx;s.ly=ly;s.lz=lz;}else{const r=1-Math.exp(-CW.follow*dt);s.x+=(nx-s.x)*r;s.y+=(ny-s.y)*r;s.z+=(nz-s.z)*r;s.lx+=(lx-s.lx)*r;s.ly+=(ly-s.ly)*r;s.lz+=(lz-s.lz)*r;}}
+ s.on=want;const t=want?1:0;s.k=snap?t:s.k+(t-s.k)*(1-Math.exp(-(t>s.k?CW.inRate:CW.outRate)*dt));if(!want&&s.k<.01){s.k=0;s.x=NaN;}
+ if(s.k>0&&s.x===s.x){const k=smoother(s.k);D.x+=(px+s.x-D.x)*k;D.y+=(py+s.y-D.y)*k;D.z+=(pz+s.z-D.z)*k;D.lx+=(px+s.lx-D.lx)*k;D.ly+=(py+s.ly-D.ly)*k;D.lz+=(pz+s.lz-D.lz)*k;}}
