@@ -3,7 +3,7 @@ const fs=require('fs'),assert=require('assert'),read=p=>fs.readFileSync(p,'utf8'
 let n=0;const ok=(name,fn)=>{fn();n++;};
 ok('map: the name layer is drawn after "You", so the You dot never covers a place name',()=>{const m=read('components/IslandOverview.tsx');
  assert.match(m,/const labelsTop=useMemo\(\(\)=> <>/);
- assert.match(m,/\{you\}\{labelsTop\}<\/svg>;/,'labels come after the You marker in the full map');
+ assert.match(m,/\{labelsTop\}\{you\}<\/svg>;/,'owner Dec 19 2026: the You marker is drawn last, above every name');
  const terrainEnd=m.indexOf('],[roads,buildings,onSelect,localMap]);'.slice(1)),top=m.indexOf('className="map-labels-top"');assert.ok(top>terrainEnd,'the layer is out of the terrain memo');});
 ok('keyboard: Tab goes top row (Paths, friends, Settings, pocket) before the bottom controls, by DOM order',()=>{const t=read('components/Town.tsx');
  const scene=t.indexOf('<div className="town-scene" ref={host}/>'),settings=t.indexOf('<IslandSettings '),jobs=t.indexOf('<IslandJobs '),mini=t.indexOf('<aside className={\'town-minimap\''),travel=t.indexOf('<div className="travel-actions"');
