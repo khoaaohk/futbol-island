@@ -418,7 +418,7 @@ function createRuntime(){
  addEventListener('pointercancel',e=>vg.cancel(e.pointerId),true);
  addEventListener('click',e=>{if(performance.now()-dragged<400&&onView(e)){e.stopPropagation();dragged=0;}},true);
  addEventListener('contextmenu',e=>{if(onView(e))e.preventDefault();},true);
- let hatT=0;const hats:Obj3[]=[];let footRing:Obj3|null|undefined,fxOf:unknown=null;const fxList:Obj3[]=[];let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null,cone:HTMLElement|null=null,coneA=NaN;
+ let hatT=0;const hats:Obj3[]=[];let footRing:Obj3|null|undefined,fxOf:unknown=null;const fxList:Obj3[]=[];let aimed=false,liveFx:Obj3|null=null,scanT=0,eyeT=0,eyeLent=false,domT=0,last=0,lift=0,hid:{visible:boolean}[]=[],flags=0,reduced=false,cx:CX|null=null,ring:Obj3|null=null,head:Obj3|null=null,headOf:unknown=null;
  /* CAM-P0g: the content distance + haze of the low views (content.ts): one wrap of the renderer's render, restored after each call */
  let bowlMesh:{visible:boolean;parent:unknown}|null=null,bowlLook=0,innerMesh:{visible:boolean;parent:unknown}|null=null,innerLook=0;
  const bowlShown=():boolean|null=>{const rt=s2Land();if(!rt)return null;const h=rt.hub as {pending?:()=>boolean}|null|undefined;if(h?.pending?.())return false;
@@ -461,11 +461,8 @@ function createRuntime(){
    liveFx=null;sc.traverse?.(o=>{if(o.name==='live-effects-stadium')liveFx=o as unknown as Obj3;/* CAM-P0d: every character (townsfolk, field players, volleyball, freestylers, other players): the rig root carries beanSync */if(o.userData&&'beanSync' in o.userData&&o!==me&&o.name!=='main-character')beans.push(o as unknown as typeof beans[number]);if(!o.isSprite)return;const ov=overlay(o.material);if(!tagProto&&ov){const pr=Object.getPrototypeOf(o) as {onBeforeRender:unknown};tagProto=pr;pr.onBeforeRender=tagHook;}
     /* a sprite with its own onBeforeRender (the comic plates' alpha step) keeps it and runs the cap after it */
     const w=o as unknown as {onBeforeRender:(...a:unknown[])=>void;__cvTag?:boolean};if(ov&&!w.__cvTag&&Object.prototype.hasOwnProperty.call(o,'onBeforeRender')){const own=w.onBeforeRender;w.__cvTag=true;w.onBeforeRender=function(this:Spr,...a:unknown[]){own.apply(this,a);(tagHook as (...x:unknown[])=>void).apply(this,a);};}});}
-  // the mini-map's view cone (north-up map; the cone turns with the view)
-  if(!cone||!cone.isConnected){const mb=document.querySelector<HTMLElement>('[aria-label="View map"]');if(mb){cone=document.createElement('span');cone.dataset.camCone='';cone.setAttribute('aria-hidden','true');
-   cone.style.cssText='position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2;display:none';
-   cone.innerHTML='<svg width="34" height="34" viewBox="-17 -17 34 34" style="position:absolute;left:-17px;top:-17px;overflow:visible"><path d="M0 0 L-9 -15 A17.5 17.5 0 0 1 9 -15 Z" fill="#244d40" fill-opacity=".38" stroke="#fff2cd" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-   if(getComputedStyle(mb).position==='static')mb.style.position='relative';mb.appendChild(cone);coneA=NaN;}}
+  // RADAR-1 (owner Dec 19 2026): the mini-map's view cone moved to the minimap itself (components/IslandOverview.tsx, from Town's drawn camera):
+  // this span (centred on the 'View map' button, sized by `.town-minimap svg{width:100%}` = detached in Safari; the director's yaw only) is gone.
  }
  /* CAM-SH: the low views' shadow box re-centred on the ground the view looks at (content.ts shadowAim), after Town's own fit in the same
     frame (its update is wrapped once; Original / Close never move it: aim.on is false there). The move is in whole shadow texels along
@@ -594,7 +591,6 @@ function createRuntime(){
     mark.innerHTML='<svg viewBox="-20 -20 40 40" width="34" height="34" aria-hidden="true"><circle r="17" fill="#fff2cd"/><path d="M0-6 5.7-1.9 3.5 4.9h-7L-5.7-1.9Z" fill="#244d40"/><path d="M0-6V-17M5.7-1.9 15.8-5.3M3.5 4.9 9.8 13.6M-3.5 4.9-9.8 13.6M-5.7-1.9-15.8-5.3" stroke="#244d40" stroke-width="2.4"/></svg><i></i>';document.body.appendChild(mark);}
    if(mark){if(!ms)mark.style.display='none';else{mark.style.display='';mark.dataset.ball=ms;mark.setAttribute('aria-label',ms==='feet'?'Ball at your feet':'Ball is loose');if(ms==='feet'&&!reduced){mark.removeAttribute('data-pulse');void mark.offsetWidth;mark.setAttribute('data-pulse','');}}}markS=ms;markA=NaN;}
   if(ms==='loose'&&mark&&bs){const a=Math.atan2(bs.x-P.x,bs.z-P.z)-d.yaw,w=Math.atan2(Math.sin(a),Math.cos(a));if(!(Math.abs(w-markA)<.03)){markA=w;(mark.lastChild as HTMLElement).style.transform=`rotate(${(-w).toFixed(3)}rad)`;}}
-  if(cone){const on=d.writing;if(!on){if(cone.style.display!=='none')cone.style.display='none';}else{if(cone.style.display==='none')cone.style.display='';const a=Math.atan2(Math.sin(d.yaw),-Math.cos(d.yaw));if(!(Math.abs(a-coneA)<.02)){coneA=a;cone.style.transform=`rotate(${a.toFixed(3)}rad)`;}}}
  }
  return {d,frame,cg,guard:BOWL_GUARD,setCx(c:CX){cx=c;},far:()=>farL,/** REL-10: the tier read-out */tier:()=>tc.info()};
 }

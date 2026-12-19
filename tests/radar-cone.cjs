@@ -49,4 +49,6 @@ ok('4 heat: one frame writer, whole-degree writes, Town passes the drawn camera,
  const st=S.createPositionStore({x:0,z:0});let hits=0,arg;const cam=camFor('behind',1,1.6);st.frame(1,2,cam);const off=st.subscribeFrame((...a)=>{hits++;arg=a;});st.frame(3,4,cam);off();st.frame(5,6,cam);
  assert.equal(hits,1);assert.equal(arg[0],3);assert.ok(Math.abs(wrap(arg[2]-1))<.05);assert.ok(arg[3]>0);});
 ok('5 look: see-through fill (ink, 0.34 at the dot fading to 0.12) and a soft cream edge',()=>{assert.match(src,/stopOpacity="\.34"/);assert.match(src,/stopOpacity="\.12"/);assert.match(src,/strokeOpacity="\.85"/);});
+ok('6 one cone: the camera views no longer hang their own (detached in Safari) cone on the View map button',()=>{const cv=fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8');
+ assert.ok(!/dataset\.camCone|data-cam-cone|coneA/.test(cv),'old camViews cone still present');assert.equal((src.match(/data-view-cone/g)||[]).length,1);});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('radar-cone: all passed');
