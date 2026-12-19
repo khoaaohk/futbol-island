@@ -35,6 +35,10 @@
    whose escaped ">" made React's hydration text check fail and re-render the whole document on the client) */
 :global([data-reading-page]):has(.root)>:global(header){display:none}
 :global([data-reading-page]):has(.root) :global(footer) a[href="/"]{display:none}
+/* Dec 18 2026 (owner: "fix the island tab footer to match the width of games and education"): the tour has no side rail, so its footer
+   kept the reading column (736px) while Games and Education use the wide shell. Same content width here, centred. */
+:global([data-reading-page]):has(.root) :global(footer)>*{max-width:1180px}
+@media(min-width:1280px){:global([data-reading-page]):has(.root) :global(footer)>*{max-width:min(var(--shell-max,1520px),calc(100vw - 344px))}}
 @media(prefers-reduced-motion:no-preference){:global(html):has(.root:not([data-calm])){scroll-behavior:smooth}}
 .root *{box-sizing:border-box}
 .root h1,.root h2,.root h3,.root p,.root ul,.root ol,.root figure{margin:0}
