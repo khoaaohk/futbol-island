@@ -62,7 +62,8 @@ ok('4 camera button: tap cycles at once; a second tap within 350 ms resets and U
  assert.equal(t(1000,'behind',false,false).k,'cycle');const r=t(1200,'eye',false,false);assert.equal(r.k,'reset');assert.equal(r.undo,'behind','back to the view the first tap left');
  assert.equal(t(1300,'behind',false,false).k,'cycle');assert.equal(t(1700,'eye',false,false).k,'cycle','400 ms later = a second cycle');
  assert.equal(t(3000,'eye',true,false).k,'wait');const r2=t(3200,'eye',true,true);assert.equal(r2.k,'reset');assert.equal(r2.undo,null);
- const s=src('lib/town/camViews/index.ts');assert.ok(/longed=true;const d=rt\(\)\.d;if\(d\.turned&&!d\.forced\)\{d\.resetOrbit\(\);chip\('Angle reset'\);\}else picker\(\);/.test(s),'hold: reset when turned, else the list');
+ const s=src('lib/town/camViews/index.ts');assert.ok(/longed=true;const d=rt\(\)\.d;if\(d\.swung&&!d\.forced\)\{d\.resetOrbit\(\);chip\('Angle reset'\);\}else picker\(\);/.test(s),'hold: reset when turned, else the list');
+ assert.ok(/const a=tap\(performance\.now\(\),d\.view,d\.swung&&!d\.forced,!!pend\)/.test(s)&&/export function cycle\(\)\{const d=rt\(\)\.d;d\.clearTilt\(\);/.test(s),'REL-11: a look-up tilt alone never turns a tap into Reset angle: the tap cycles and clears the tilt');
  assert.ok(/button\[data-cam-ready\]\{touch-action:manipulation\}/.test(s),'no iOS double-tap zoom on the button');assert.ok(/double-tap or hold to reset the angle/.test(s),'hint text');});
 
 ok('5 Eye level vs walls: a wall 0.5 m ahead, room behind: the lens pulled back (>= 0.55 m off the wall, the body hidden: eyeBack > 0); a 1.1 m corridor: >= 0.35 m off both faces; open ground unchanged',()=>{

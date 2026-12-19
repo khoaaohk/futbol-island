@@ -478,9 +478,17 @@ function createRuntime(){
   const gx=k.x,gz=k.z,cx=t.x,cy=t.y,cz=t.z,dr=(gx-cx)*rx+(gz-cz)*rz,du=(gx-cx)*ux+(gy-cy)*uy+(gz-cz)*uz;
   const tX=2*L.shadow.camera.right/L.shadow.mapSize.x,tY=2*L.shadow.camera.top/L.shadow.mapSize.y,sr=Math.round(dr/tX)*tX,su=Math.round(du/tY)*tY;if(!sr&&!su)return;
   const mx=rx*sr+ux*su,my=uy*su,mz=rz*sr+uz*su;t.x+=mx;t.y+=my;t.z+=mz;lp.x+=mx;lp.y+=my;lp.z+=mz;}
+ /* REL-11 (owner Dec 19: "when using boost it should still maintain the same view and not shift the view at all"): during a jetpack dash
+    Town's follow camera keeps its offset to the flyer from the frame before the dash (Town's ease at 14/s - 20/s + the phone's 1.2 m bound
+    let the 128 m/s dash pull the arm out 0.7-7 m in Close / Original). Put back before Town's ease each frame, so its ease toward its own
+    target is the only change (a fixed share); after the dash Town's own ease settles it (~0.15 s). Every view reads this pose. */
+ const RD={on:false,x:0,y:0,z:0,px:NaN,py:0,pz:0};
+ function rigidDash(cam:Cam,P:V3,dash:boolean){
+  if(dash&&RD.px===RD.px){if(!RD.on){RD.on=true;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);}else RD.on=false;
+  RD.px=P.x;RD.py=P.y;RD.pz=P.z;}
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
-  if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);return;}
+  if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);if(pl)rigidDash(cam,pl.root.position,(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='dash');return;}
   if(p===3){d.end(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;if(camLightOn&&LS)LS(tagState.on);return;}/* LIGHT-1: the beans' view-relative light while Close / Behind you / Eye level draws (a write only on a change) */
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
@@ -591,10 +599,10 @@ function chip(text:string){
  const r=b.getBoundingClientRect();c.style.top=`${Math.round(r.bottom+10)}px`;c.style.left=`${Math.round(r.left)}px`;
  document.body.appendChild(c);ui.chip=c;ui.chipT=setTimeout(()=>{c.remove();if(ui.chip===c)ui.chip=null;},1250);
 }
-export function choose(v:ViewId){const r=rt();r.d.setView(v);safeSet(v);sync();chip(r.d.forced?'Original view here':VIEW_LABEL[v]);}
+export function choose(v:ViewId){const r=rt();r.d.clearTilt();/* REL-11 */r.d.setView(v);safeSet(v);sync();chip(r.d.forced?'Original view here':VIEW_LABEL[v]);}
 /* CAM-P0j (audit 2, M2: the button dead for 7+ minutes): a press first lets go of a stale hold (nothing claims, nobody moves the camera);
    only a live owner (the bowl, a seat, a lesson, the train...) keeps the chip */
-export function cycle(){const d=rt().d;if(d.forced&&!d.heal()){chip('Original view here');return;}choose(VIEWS[(VIEWS.indexOf(d.view)+1)%VIEWS.length]);}
+export function cycle(){const d=rt().d;d.clearTilt();/* REL-11 */if(d.forced&&!d.heal()){chip('Original view here');return;}choose(VIEWS[(VIEWS.indexOf(d.view)+1)%VIEWS.length]);}
 /** CAM-FIX-5: the camera button's hold (ms) and double-tap window (ms) */
 export const LONG_MS=500,DOUBLE_MS=350;
 /** CAM-FIX-5: the button's tap rule (pure; tests): a tap within DOUBLE_MS of the last = 'reset' (+ `undo`: the view the first tap cycled
@@ -636,11 +644,11 @@ export function attach(btn:HTMLButtonElement){
  /* CAM-FIX-5 (phone night Q2: a double-tap on the button did not reset the angle): a HOLD (LONG_MS) on a turned view resets its angle
     ("Angle reset"); on an unturned view it opens the list as before. A double-tap (DOUBLE_MS) resets too: a first tap that already cycled is
     undone (never two views later); the button no longer zooms on iOS (touch-action: manipulation, the CSS). Desktop double-click = the same. */
- btn.addEventListener('pointerdown',e=>{if(e.button!==0)return;longed=false;clearTimeout(hold);hold=setTimeout(()=>{longed=true;const d=rt().d;if(d.turned&&!d.forced){d.resetOrbit();chip('Angle reset');}else picker();},LONG_MS);});
+ btn.addEventListener('pointerdown',e=>{if(e.button!==0)return;longed=false;clearTimeout(hold);hold=setTimeout(()=>{longed=true;const d=rt().d;if(d.swung&&!d.forced){d.resetOrbit();chip('Angle reset');}else picker();},LONG_MS);});
  const cancel=()=>clearTimeout(hold);btn.addEventListener('pointerup',cancel);btn.addEventListener('pointerleave',cancel);btn.addEventListener('pointercancel',cancel);
  let pend:ReturnType<typeof setTimeout>|undefined;const tap=tapRule();
  btn.addEventListener('click',e=>{if(longed){longed=false;e.preventDefault();return;}if(ui.menu){closeMenu();return;}const d=rt().d;
-  const a=tap(performance.now(),d.view,d.turned&&!d.forced,!!pend);clearTimeout(pend);pend=undefined;
+  const a=tap(performance.now(),d.view,d.swung&&!d.forced,!!pend);/* REL-11: a tilt alone never makes a tap wait / reset: the tap cycles as always and the switch clears the tilt */clearTimeout(pend);pend=undefined;
   if(a.k==='reset'){if(a.undo&&a.undo!==d.view)choose(a.undo);d.resetOrbit();chip('Angle reset');return;}
   if(a.k==='wait'){pend=setTimeout(()=>{pend=undefined;tap.cycled(d.view,performance.now());cycle();},DOUBLE_MS);return;}cycle();});
  btn.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(hold);picker();});

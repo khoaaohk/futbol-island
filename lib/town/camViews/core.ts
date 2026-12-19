@@ -645,6 +645,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   get orbit(){return orbit;},
   /** turned away from the view's own angle (the list's "Reset angle") */
   get turned(){return orbit!==0||Math.abs(LK.t)>.05||(target==='behind'||target==='eye')&&Math.abs(angWrap(h-lastFace))>.15;},
+  /** REL-11: turned round (orbit / heading) only, a tilt not counted: the camera button's tap rule (a tilt never turns a tap into Reset angle) */
+  get swung(){return orbit!==0||(target==='behind'||target==='eye')&&Math.abs(angWrap(h-lastFace))>.15;},
+  /** REL-11: clear a look-up / down tilt (eased), nothing else */
+  clearTilt(){if(LK.t!==0&&LK.ret<0){LK.ret=0;LK.from=LK.t;}},
   /** the drawn camera's horizontal heading (forward = (sin, cos)): the mini-map's view cone */
   get yaw(){return yaw;},
   get raise(){return raise;},
@@ -686,7 +690,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    /* LOOK-UP: the tilt's frame (limits from the last drawn frame's own pitch; a claim snaps it off). FLIGHT: it holds (no return on
       movement, a boost leaves it alone); landing eases it back (the foot rules take over) */
    if(held||c||target==='side'){LK.t=LK.v=LK.w=0;LK.ret=-1;LK.mv=0;}
-   else{if(lkFly&&!flyOn&&LK.t!==0&&LK.ret<0){LK.ret=0;LK.from=LK.t;}const eyeFoot=target==='eye'&&!f.ride;lkRide=!!f.ride;lookTick(LK,f.dt,{drag:orbitHeld,moving:!flyOn&&Math.hypot(f.vx,f.vz)>TURN.min,hold:flyOn?Infinity:eyeFoot?LOOK.eyeHold:LOOK.hold,back:eyeFoot?LOOK.eyeBack:LOOK.back});
+   else{if(lkFly&&!flyOn&&LK.t!==0&&LK.ret<0){LK.ret=0;LK.from=LK.t;}const eyeFoot=target==='eye'&&!f.ride;lkRide=!!f.ride;lookTick(LK,f.dt,{drag:orbitHeld,moving:!flyOn&&Math.max(Math.hypot(f.vx,f.vz),f.jv??0)>TURN.min/* REL-11: f.vx / f.vz are 0 on futbolisland.app (__fi2.velocity is dev-only): Town's speed (jv) */,hold:flyOn?Infinity:eyeFoot?LOOK.eyeHold:LOOK.hold,back:eyeFoot?LOOK.eyeBack:LOOK.back});
     LK.arm+=((dollyK>0||craneK>0||slideK>0?0:1)-LK.arm)*(1-Math.exp(-LOOK.armRate*Math.min(f.dt,.25)));if(LK.arm>.999)LK.arm=1;else if(LK.arm<.001)LK.arm=0;}
    lkFly=flyOn;const settledClassic=target==='classic'&&u>=1&&orbit===0&&LK.v===0&&LK.t===0;
    if(heldHard&&held&&!c&&Ld.ok&&chosen!=='classic'){/* CAM-P0j: the release hold redraws the last drawn pose (the lens stays the last owner's) */
