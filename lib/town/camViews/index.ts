@@ -326,6 +326,12 @@ export function nearMiss(x:number,y:number,ctl:readonly Rc[]){let k=-1;
  *  the stick let go); F (audit 9) the turn is the finger's whole travel from its touch-down once past the threshold (a flick used to lose
  *  the first move event's distance: 30.8 vs 41.5 deg per 100 px), so the degrees depend on distance only. */
 export const EDGE_PX=12;
+/** MOBILE-FIX-1 G (audit 7, measured on live at the stadium plaza (-160,-84), Behind you, still: a bike 'Front wheelie' lifts the rider's
+ *  root 0.4 m off the floor (the bike pitched 34 deg) and the arm by the wall re-solved: the lens rose 4.6 m, pitch -18.6 -> -45 deg for
+ *  the whole trick): on a ground ride (scooter / bike / moped; not Eye level, which is the head) the low views follow the FLOOR under the player, and
+ *  height over it only past TRICK_LIFT m (a ladder / a long fall still lift the view, continuously). A trick, a hop or a kick-up never
+ *  moves the view. */
+export const TRICK_LIFT=1,TRICK_RIDES:ReadonlySet<string>=new Set(['scooter','bike','moped']);/* ground rides only: never on foot (ladders, trains, seats), flying or in the water */
 export function createViewGesture(o:{orbit(dx:number,live:boolean):void;W():number;zone(x:number,y:number):boolean;near(x:number,y:number):number;fire(i:number):void;hold?():boolean}){
  let down=-1,drag=-1,x0=0,y0=0,dragX=0,t0=0,touch=false,nz=false,blocked=false,pressId=-1,pressT=-1e9,second=-1;
  const stop=()=>{blocked=nz=true;if(drag>=0){drag=-1;o.orbit(0,false);}};
@@ -474,7 +480,7 @@ function createRuntime(){
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;fr.alt=P.y-floorY;
   fr.chute=(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='parachute';/* CAM-FIX-7 (6) */
-  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);/* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
+  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);if(TRICK_RIDES.has(F.rideRef?.current??'')&&d.view!=='eye'){const al=fr.alt??0;if(al>0)fr.py=floorY+Math.max(0,al-TRICK_LIFT);}/* MOBILE-FIX-1 G *//* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99;

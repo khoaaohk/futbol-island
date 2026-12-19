@@ -84,4 +84,9 @@ ok('M12 C: the game guard on /play only: refcounted with the arcade room; the re
  assert.ok(ls.includes('gesturestart')&&ls.includes('touchmove')&&ls.includes('contextmenu')&&ls.includes('selectstart'));
  const css=rd('app/globals.css');assert.ok(css.includes('html[data-game-guard],html[data-game-guard] body{touch-action:pan-x pan-y;overscroll-behavior:none}')&&css.includes('-webkit-touch-callout:none'));
  assert.ok(/maximumScale:1/.test(rd('app/play/layout.tsx')),'/play caps the zoom');assert.ok(!/maximumScale|userScalable/.test(rd('app/layout.tsx')),'the root (reading pages) does not');});
+ok('M13 G: a ground-ride trick (the wheelie lifts the root 0.4 m) never moves the view: the low views follow the floor; Eye level, on foot and flight untouched',()=>{
+ const src=rd('lib/town/camViews/index.ts');assert.equal(I.TRICK_LIFT,1);assert.deepEqual([...I.TRICK_RIDES].sort(),['bike','moped','scooter']);
+ assert.ok(/fr\.alt=P\.y-floorY;[^]*?fr\.bits=[^;]*;if\(TRICK_RIDES\.has\(F\.rideRef\?\.current\?\?''\)&&d\.view!=='eye'\)\{const al=fr\.alt\?\?0;if\(al>0\)fr\.py=floorY\+Math\.max\(0,al-TRICK_LIFT\);\}/.test(src));
+ const py=al=>4.2+Math.max(0,al-I.TRICK_LIFT);assert.equal(py(.4),4.2);assert.equal(py(1),4.2);assert.ok(Math.abs(py(1.5)-4.7)<1e-9,'a long fall still lifts, continuously');});
+ok('M14 H: the Welcome cards teach the stick + drag-to-look as football',()=>{const o=rd('components/IslandOnboarding.tsx');assert.ok(o.includes('Walk with the stick, ride or open the map. Look up before you receive: drag to look around.'));});
 console.log(failed?failed+' FAILED':'mobile-fix1: all passed');process.exit(failed?1:0);
