@@ -59,7 +59,7 @@ ok('N3 a drag mid-screen right still turns the view (touch past 14 px; a mouse p
 ok('N4 CAM-FIX-6 F kept: the stick held (finger 1), a second finger dragging open canvas turns the view; one drag at a time',()=>{
  const [W,H,inset]=SCREENS[0],L=layout(W,H,inset),r=rig(L,W);/* the stick finger never reaches start() (index.ts: stick.id / adopt -> cancel) */
  r.g.start(1,70,H-150,0,true);r.g.cancel(1);/* adopted as the stick */
- r.g.start(2,W*.7,H*.4,10,true);r.g.start(9,W*.3,H*.3,12,true);/* a third finger: ignored */for(let s=1;s<=8;s++)r.g.move(2,W*.7-s*6,H*.4,10+s*16);
+ r.g.start(2,W*.7,H*.4,10,true);/* MOBILE-FIX-1 E: a THIRD finger on the view = a pinch (tests/mobile-fix1.cjs M5), so N4 keeps two */for(let s=1;s<=8;s++)r.g.move(2,W*.7-s*6,H*.4,10+s*16);
  assert.ok(r.yaw<-.2,'second finger turned the view: '+r.yaw);assert.equal(r.g.end(2,W*.7-48,H*.4,200),'drag');assert.equal(r.g.end(9,W*.3,H*.3,210),'none');});
 
 ok('N5 a drag that starts within 0.15 s of a button press by the same pointer is ignored (another pointer, or later, still drags)',()=>{

@@ -114,7 +114,7 @@ function island({hold=50,stopAt=6,wall=false,top=6}={}){const b=W.createWalkBall
  const town=read('components/Town.tsx'),css=read('app/globals.css');
  assert(/const strayAfterKeepUp=\(\)=>strayAfterKeepUpPress\(keepUpBusy\.current,performance\.now\(\),keepUpPressAt\.current\);/.test(town),'Town: busy = the run, the press time from the keep-up button');
  assert(/const actionDown=\([^)]*\)=>\{if\(action==='kick'&&strayAfterKeepUp\(\)\)\{e\.preventDefault\(\);return;\}/.test(town)&&/const actionClick=\([^)]*\)=>\{if\(action==='kick'&&strayAfterKeepUp\(\)\)return;/.test(town),'Kick down / click guarded');
- assert(/onPointerDown=\{e=>travelControlDown\(e,guardedCycleRide\)\} onClick=\{e=>travelControlClick\(e,guardedCycleRide\)\}/.test(town),'ride switch guarded');
+ assert(/onClick=\{e=>travelControlClick\(e,\(\)=>\{guardedCycleRide\(\);/.test(town),'ride switch guarded (MOBILE-FIX-1 D: on release inside, lib/town/hudPress.ts)');
  assert(/keepUpHeld\.current=true;keepUpPressAt\.current=performance\.now\(\);/.test(town),'the keep-up press time is recorded');
  // Colour: the island keep-up is sky blue (#9fd8ff, dark icon), not the Shoot colour; phones: 20 px between Keep-up and Shoot.
  assert(/\.town-app \.travel-actions \.touch-juggle\[data-keepup-button\]\{background:#9fd8ff [^}]*color:#17323b!important/.test(css),'sky-blue keep-up');

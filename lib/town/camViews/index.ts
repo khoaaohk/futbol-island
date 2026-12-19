@@ -294,6 +294,12 @@ export const HAT_RE=/(^|-)(hat|hair|helmet|headband|cap)(-|$)/;
 
 /** CAM-FIX-5: the stick's full tilt = Town's knob travel (lib/town/floatingStick.ts stickTravel: ring x (1 - 0.62) / 2); was ring x 0.32 */
 export const STICK_TRAVEL=.19;
+/** MOBILE-FIX-1 A: a COPY of lib/town/floatingStick.ts FLOAT + floatStick (CAM-P0b: this chunk imports nothing first-load; pinned equal by
+ *  tests/mobile-fix1.cjs): the floating stick read from its touch-down point (Town writes it on .joystick as data-ox / data-oy) */
+export const FLOAT={dead:8,full:60,curve:1.35,dz:.12} as const;
+export function floatStick(o:{x:number;y:number},x:number,y:number){let dx=x-o.x,dy=y-o.y;const m=Math.hypot(dx,dy);
+ if(m>FLOAT.full){const k=FLOAT.full/m;o.x=x-dx*k;o.y=y-dy*k;dx*=k;dy*=k;}const d=Math.min(m,FLOAT.full);if(d<=FLOAT.dead)return {x:0,y:0,followed:m>FLOAT.full};
+ const u=(d-FLOAT.dead)/(FLOAT.full-FLOAT.dead),mag=FLOAT.dz+.001+(1-FLOAT.dz-.001)*Math.pow(u,FLOAT.curve);return {x:dx/d*mag,y:dy/d*mag,followed:m>FLOAT.full};}
 /** CAM-FIX-5: the thumb's offset from the ring's centre (px) -> the stick vector (|v| <= 1), as Town reads it */
 export function stickVec(dx:number,dy:number,w:number){const T=Math.max(1,w*STICK_TRAVEL),m=Math.hypot(dx,dy),k=m>T?1/m:1/T;return {x:dx*k,y:dy*k};}
 /** BOOST-1 (owner, phone: "the boost btn on behind view doesn't work properly on mobile, it changes the camera angle slightly then works";
@@ -319,21 +325,34 @@ export function nearMiss(x:number,y:number,ctl:readonly Rc[]){let k=-1;
 /** the view drag of the low views (one pointer at a time). `zone` = the press starts in a no-drag zone; `near` = the control to forward a
  *  near-miss tap to (-1: none); `fire` activates it. up() says what the release was: a drag (the game never gets it), a forwarded
  *  near-miss, a still tap in a zone, a plain tap on the view, or not ours. */
-export function createViewGesture(o:{orbit(dx:number,live:boolean):void;W():number;zone(x:number,y:number):boolean;near(x:number,y:number):number;fire(i:number):void}){
- let down=-1,drag=-1,x0=0,y0=0,dragX=0,t0=0,touch=false,nz=false,blocked=false,pressId=-1,pressT=-1e9;
+/** MOBILE-FIX-1: E (audit 11, 12) a touch that starts within EDGE_PX of a side edge never turns the view (iOS back swipe); a second
+ *  finger on the view while one is down (a pinch) stops the turn and blocks both until the first lifts (`hold()`: Town's pinch flag,
+ *  the stick let go); F (audit 9) the turn is the finger's whole travel from its touch-down once past the threshold (a flick used to lose
+ *  the first move event's distance: 30.8 vs 41.5 deg per 100 px), so the degrees depend on distance only. */
+export const EDGE_PX=12;
+/** MOBILE-FIX-1 G (audit 7, measured on live at the stadium plaza (-160,-84), Behind you, still: a bike 'Front wheelie' lifts the rider's
+ *  root 0.4 m off the floor (the bike pitched 34 deg) and the arm by the wall re-solved: the lens rose 4.6 m, pitch -18.6 -> -45 deg for
+ *  the whole trick): on a ground ride (scooter / bike / moped; not Eye level, which is the head) the low views follow the FLOOR under the player, and
+ *  height over it only past TRICK_LIFT m (a ladder / a long fall still lift the view, continuously). A trick, a hop or a kick-up never
+ *  moves the view. */
+export const TRICK_LIFT=1,TRICK_RIDES:ReadonlySet<string>=new Set(['scooter','bike','moped']);/* ground rides only: never on foot (ladders, trains, seats), flying or in the water */
+export function createViewGesture(o:{orbit(dx:number,live:boolean):void;W():number;zone(x:number,y:number):boolean;near(x:number,y:number):number;fire(i:number):void;hold?():boolean}){
+ let down=-1,drag=-1,x0=0,y0=0,dragX=0,t0=0,touch=false,nz=false,blocked=false,pressId=-1,pressT=-1e9,second=-1;
+ const stop=()=>{blocked=nz=true;if(drag>=0){drag=-1;o.orbit(0,false);}};
  return {
   get down(){return down;},
   press(id:number,t:number){pressId=id;pressT=t;},
-  start(id:number,x:number,y:number,t:number,isTouch:boolean){if(down>=0&&down!==id)return;down=id;x0=dragX=x;y0=y;t0=t;touch=isTouch;nz=o.zone(x,y);blocked=nz;},
+  start(id:number,x:number,y:number,t:number,isTouch:boolean){if(down>=0&&down!==id){if(isTouch&&touch)second=id;return;}down=id;x0=dragX=x;y0=y;t0=t;touch=isTouch;nz=o.zone(x,y);blocked=nz||isTouch&&(x<EDGE_PX||x>o.W()-EDGE_PX);second=-1;},
   move(id:number,x:number,y:number,t:number){if(id!==down)return;
-   if(drag!==down){if(blocked||Math.hypot(x-x0,y-y0)<=(touch?NODRAG.touch:NODRAG.mouse))return;if(id===pressId&&t-pressT<NODRAG.afterPress){blocked=true;return;}drag=down;dragX=x;}
+   if(second>=0||o.hold?.()){if(!blocked||drag>=0)stop();return;}
+   if(drag!==down){if(blocked||Math.hypot(x-x0,y-y0)<=(touch?NODRAG.touch:NODRAG.mouse))return;if(id===pressId&&t-pressT<NODRAG.afterPress){blocked=true;return;}drag=down;dragX=x0;}
    o.orbit((x-dragX)*Math.PI/Math.max(320,o.W()),true);dragX=x;},
-  end(id:number,x:number,y:number,t:number):'drag'|'near'|'zone'|'tap'|'none'{if(id!==down)return 'none';down=-1;
+  end(id:number,x:number,y:number,t:number):'drag'|'near'|'zone'|'tap'|'none'{if(id===second){second=-1;blocked=true;return 'none';}if(id!==down)return 'none';down=-1;
    if(drag===id){drag=-1;o.orbit(0,false);return 'drag';}
    if(!nz)return 'tap';
    if(touch&&t-t0<=NODRAG.tapMs&&Math.hypot(x-x0,y-y0)<NODRAG.tapPx){const i=o.near(x0,y0);if(i>=0){o.fire(i);return 'near';}}
    return 'zone';},
-  cancel(id:number){if(id!==down)return;if(drag===id){drag=-1;o.orbit(0,false);}down=-1;},
+  cancel(id:number){if(id===second){second=-1;return;}if(id!==down)return;if(drag===id){drag=-1;o.orbit(0,false);}down=-1;},
  };}
 /** BOOST-1: the HUD controls a view drag keeps clear of (rects read on each press on the view: a handful, never per frame) */
 const HUD_SEL='button,a[href],[role="button"],[data-job-wallet]',HUD_CLUSTERS='.travel-actions,.town-top-actions,nav[data-hud-triggers],.town-minimap';
@@ -366,9 +385,9 @@ function createRuntime(){
     (.joystick[data-anchored] right after its handler) IS the stick: read against the anchored ring, the same travel as Town's
     (floatingStick.ts stickTravel), and never a view drag (adopt). The fixed stick (tablet / desktop) is read as before. */
  const joy=()=>document.querySelector<HTMLElement>('.touch-controls .joystick');
- const pad=(e:PointerEvent,j:Element|null|undefined)=>{if(!j)return false;const r=j.getBoundingClientRect(),v=stickVec(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,r.width);stick.x=v.x;stick.y=v.y;stick.id=e.pointerId;freshAx();return true;};
+ const pad=(e:PointerEvent,j:HTMLElement|null|undefined)=>{if(!j)return false;const ds=j.dataset;if(ds.floating==='true'){/* MOBILE-FIX-1 A: the floating stick reads from its touch-down point, as Town does (floatStick); not anchored (a pinch, released) = centred */const v=ds.anchored&&ds.ox?floatStick({x:+ds.ox,y:+(ds.oy??0)},e.clientX,e.clientY):{x:0,y:0};stick.x=v.x;stick.y=v.y;}else{const r=j.getBoundingClientRect(),v=stickVec(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,r.width);stick.x=v.x;stick.y=v.y;}stick.id=e.pointerId;freshAx();return true;};
  const adopt=(e:PointerEvent)=>{if(e.pointerId!==cand||stick.id>=0)return;const j=joy();if(!j?.dataset.anchored)return;cand=-1;pad(e,j);vg.cancel(e.pointerId);};
- addEventListener('pointerdown',e=>{if(pad(e,(e.target as Element|null)?.closest?.('.joystick')))return;const j=joy();cand=j&&!j.dataset.anchored&&(e.target as Element|null)?.tagName==='CANVAS'?e.pointerId:-1;},true);
+ addEventListener('pointerdown',e=>{if(pad(e,(e.target as Element|null)?.closest?.<HTMLElement>('.joystick')))return;const j=joy();cand=j&&!j.dataset.anchored&&(e.target as Element|null)?.tagName==='CANVAS'?e.pointerId:-1;},true);
  addEventListener('pointerdown',adopt);/* bubble: after Town's document handler anchored the ring */
  addEventListener('pointermove',e=>{adopt(e);if(e.pointerId===stick.id){const j=joy();if(j)pad(e,j);}},true);
  const up=(e:PointerEvent)=>{if(e.pointerId===cand)cand=-1;if(e.pointerId===stick.id){stick.x=stick.y=0;stick.id=-1;}};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
@@ -379,7 +398,7 @@ function createRuntime(){
  let lastTap=0,dragged=0,hud:ReturnType<typeof hudControls>|null=null;
  const onView=(e:Event)=>(e.target as Element|null)?.tagName==='CANVAS';
  /* BOOST-1: the drag itself is createViewGesture (pure); the HUD's rects are read on each press on the view (they move with rides / the HUD) */
- const vg=createViewGesture({orbit:(dx,live)=>d.orbitBy(dx,live),W:()=>innerWidth,zone:(x,y)=>inZones(x,y,(hud=hudControls()).zones),near:(x,y)=>hud?nearMiss(x,y,hud.rs):-1,fire:i=>fireControl(hud?.els[i])});
+ const vg=createViewGesture({orbit:(dx,live)=>d.orbitBy(dx,live),W:()=>innerWidth,zone:(x,y)=>inZones(x,y,(hud=hudControls()).zones),near:(x,y)=>hud?nearMiss(x,y,hud.rs):-1,fire:i=>fireControl(hud?.els[i]),hold:()=>!!joy()?.dataset.pinch});
  const isTouch=(e:PointerEvent)=>e.pointerType!=='mouse';
  addEventListener('pointerdown',e=>{if(!onView(e)){if((e.target as Element|null)?.closest?.(HUD_SEL))vg.press(e.pointerId,performance.now());return;}if(e.pointerId===stick.id||d.forced)return;/* CAM-FIX-6 (F; owner, phone: "a one-finger drag does not rotate the view during jetpack flight"): flying, the left thumb holds the stick, so the drag is the SECOND touch, which `!e.isPrimary` threw away (on foot he stood still and dragged with the first finger). Any one finger on the view that is not the stick is the drag; one drag at a time */vg.start(e.pointerId,e.clientX,e.clientY,performance.now(),isTouch(e));},true);
  addEventListener('pointermove',e=>vg.move(e.pointerId,e.clientX,e.clientY,performance.now()),true);
@@ -465,7 +484,7 @@ function createRuntime(){
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;fr.reduced=reduced;fr.lift=lift;fr.alt=P.y-floorY;
   fr.chute=(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='parachute';/* CAM-FIX-7 (6) */
-  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);/* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
+  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);if(TRICK_RIDES.has(F.rideRef?.current??'')&&d.view!=='eye'){const al=fr.alt??0;if(al>0)fr.py=floorY+Math.max(0,al-TRICK_LIFT);}/* MOBILE-FIX-1 G *//* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99;

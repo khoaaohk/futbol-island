@@ -30,6 +30,10 @@ export const VIEW_LABEL:Record<ViewId,string>={classic:'Original',close:'Close',
 export const AX0={c:.857,s:.515};
 export const STEP=1/30;
 /** Blend times (s): a view change, the return after a claim, a soft hand-over to Classic (take-off, into the water). */
+/** MOBILE-FIX-1 D (audit 14: Behind you -> Close by the button = a 35 deg cut, 2 of 42 frames with the player off screen): a view chosen by
+ *  the player eases in VIEW_EASE_S from the pose last DRAWN (Ld: after the arm, the dolly, the wall pose; it was the pre-arm pose D), and the
+ *  blend swings round the player (direction + distance, never a straight line through the head), so the player stays on screen. */
+export const VIEW_EASE_S=.35;
 export const SWITCH_S=.9,RETURN_S=.6,SOFT_S=.45,RELEASE_HOLD_S=.25;
 /** Low views see less far: far plane (the haze follows it: lib/graphics/horizonHaze.ts) for Behind / Side. CAM-SPIKE-DEC16 §A (Mac,
  *  iPhone WebKit profile, worst of 8 headings): 220 m peaks at +20 % draws vs today's worst spot, 160 m at -3 %, 0 extra pack fetches;
@@ -564,7 +568,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   owners(){return [...claims,...frameClaims,...(detected?['override']:[])];},
   subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   setView(id:ViewId,instant=false){if(id===chosen)return;chosen=id;resetH=false;raiseTo=0;if(inited&&Math.hypot(tvx,tvz)<TURN.min){h=hPrev=lastFace;}if(!held&&!claimed()){if(!writing&&id!=='classic'){/* from settled Classic */viewPose('classic',env,h,D);}
-    startBlend(id,instant?1e-6:SWITCH_S);if(instant){/* CAM-FIX-6: start AT the end state (the boot's saved / default view): no frame of the snapshot (before the first post() the snapshot is of an empty env) */u=uPrev=1;fromSnap=false;}if(id==='side'&&inited)pickSide(Math.atan2(tvx,tvz));}emit();},
+    const ld=!instant&&writing&&Ld.ok?{x:env.px+Ld.dx,y:env.py+Ld.dy,z:env.pz+Ld.dz,lx:env.px+Ld.lx,ly:env.py+Ld.ly,lz:env.pz+Ld.lz,fov:Ld.fov,far:Ld.far} as Pose:undefined;
+    startBlend(id,instant?1e-6:ld?VIEW_EASE_S:SWITCH_S,ld);if(instant){/* CAM-FIX-6: start AT the end state (the boot's saved / default view): no frame of the snapshot (before the first post() the snapshot is of an empty env) */u=uPrev=1;fromSnap=false;}if(id==='side'&&inited)pickSide(Math.atan2(tvx,tvz));}emit();},
   claim(owner:string){if(!claims.has(owner)){claims.add(owner);emit();}},
   release(owner:string){if(claims.delete(owner))emit();},
   /** The stick axes with the hold rule: a held stick keeps the meaning it had until it is let go. Classic = AX0 itself. */
@@ -649,7 +654,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
    live(target,al,B);
    const ue=smoother(uPrev+(u-uPrev)*al);
-   if(fromSnap&&ue<1){D.x=env.px+snap.dx+(B.x-env.px-snap.dx)*ue;D.y=env.py+snap.dy+(B.y-env.py-snap.dy)*ue;D.z=env.pz+snap.dz+(B.z-env.pz-snap.dz)*ue;
+   if(fromSnap&&ue<1){{/* MOBILE-FIX-1 D: round the player (nlerp of the direction, lerp of the length), not a straight line through the head */const ax=snap.dx,ay=snap.dy,az=snap.dz,bx=B.x-env.px,by=B.y-env.py,bz=B.z-env.pz,la=Math.hypot(ax,ay,az),lb=Math.hypot(bx,by,bz);
+     if(la>1e-3&&lb>1e-3){const nx=ax/la+(bx/lb-ax/la)*ue,ny=ay/la+(by/lb-ay/la)*ue,nz=az/la+(bz/lb-az/la)*ue,n=Math.hypot(nx,ny,nz),L=la+(lb-la)*ue;if(n>1e-3){D.x=env.px+nx/n*L;D.y=env.py+ny/n*L;D.z=env.pz+nz/n*L;}else{D.x=env.px+ax+(bx-ax)*ue;D.y=env.py+ay+(by-ay)*ue;D.z=env.pz+az+(bz-az)*ue;}}else{D.x=env.px+ax+(bx-ax)*ue;D.y=env.py+ay+(by-ay)*ue;D.z=env.pz+az+(bz-az)*ue;}}
     D.lx=env.px+snap.lx+(B.lx-env.px-snap.lx)*ue;D.ly=env.py+snap.ly+(B.ly-env.py-snap.ly)*ue;D.lz=env.pz+snap.lz+(B.lz-env.pz-snap.lz)*ue;D.fov=snap.fov+(B.fov-snap.fov)*ue;D.far=snap.far+(B.far-snap.far)*ue;}
    else{D.x=B.x;D.y=B.y;D.z=B.z;D.lx=B.lx;D.ly=B.ly;D.lz=B.lz;D.fov=B.fov;D.far=B.far;}
    // the spring arm: pull in at once, let out at ARM.out m/s (fixed clock). CAM-P0i: + the lens rule (LEGAL), the lift, the near plane
