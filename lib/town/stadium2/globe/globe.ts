@@ -22,7 +22,7 @@ import {cleanSnapshot,statParts,GLOBE_SAMPLE,globeSampleAllowed,type GlobeSnapsh
 import {paintGlobeAtlas,atlasCheck,ATLAS_CHECK} from './atlasPaint';
 import {globePanel} from './globePanelState';
 import {globeFetchDue,globeRefresher,sameGlobeNumbers} from './globeRefresh';
-import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep,globeFarLink,globeFull,globeFullFade,type GlobeViewState} from './globeView';
+import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep,globeFarLink,globeFull,GLOBE_FAR_LOW,type GlobeViewState} from './globeView';
 import {linkedTexturedMaterial,STORE_LEVEL,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
 import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from '../outline';
@@ -213,10 +213,14 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
      /* Y7 (owner: "from far away, i should see a faint hologram of the globe"): the far view (globeFar.ts) stands in beyond GLOBE_FAR.band;
         this sphere fades in across the band by distance with the same dither + clock, and tells the far view its fade (never both at
         full, never neither); beyond the band it is not drawn at all (was: drawn to GLOBE_RANGE.far once mounted) */
-     const dt2=on?(full?globeFullFade(d,(c.camera as T.PerspectiveCamera).far):globeDistFade(d)):1;dF=jump&&dt>0?dt2:globeDistStep(dF,dt2,dt);/* the first frame shown eases in (no pop); a teleport sets it */uni.uFade.value=Math.max(vF,dF);globeFarLink.near=on?dF:-1;}
+     const dt2=on?(full?0:globeDistFade(d)):1;dF=jump&&dt>0?dt2:globeDistStep(dF,dt2,dt);/* the first frame shown eases in (no pop); a teleport sets it */uni.uFade.value=Math.max(vF,dF);globeFarLink.near=on?dF:-1;}
     const faded=uni.uFade.value>=.999;sphere!.visible=!faded;/* fully faded: neither the sphere nor its points / arcs are drawn (-2 draws) */
     group!.visible=on;rim!.visible=screens!.visible=on&&(full||d<GLOBE_RANGE.near);if(water)water.visible=rim!.visible;glow!.visible=on&&(full||d<GLOBE_RANGE.near);/* week-W1: the points / arcs / projector light fade with the sphere (GLOW_FS x (1 - uFade)) */
     if(on){const t=performance.now()/1000;uni.uTime.value=t%3600;sphere!.rotation.y=(t%GLOBE_RANGE.turnS)/GLOBE_RANGE.turnS*Math.PI*2;group!.position.y=G.y+G.cy+GLOBE_BOB.m*Math.sin((t%GLOBE_BOB.s)/GLOBE_BOB.s*Math.PI*2);/* polish2-P3: a slow float (the rotation's own update) */rim!.rotation.y=-(t%GLOBE_RANGE.rimTurnS)/GLOBE_RANGE.rimTurnS*Math.PI*2;rim!.updateMatrix();
+     /* REL-10: the full globe past the camera's own far plane (Original / Close: 500 m; the low views' far sea): drawn PULLED IN along the
+        line of sight and scaled by the same factor (the same picture, never cut by the far plane: globeFar.ts's rule); its small base
+        pieces (rim / screens / water) are not drawn while pulled */
+     {const pf=GLOBE_FAR_LOW.pull*(c.camera as T.PerspectiveCamera).far,k=full&&d>pf?pf/d:1;group!.scale.setScalar(k);if(k<1){const gy=group!.position.y;group!.position.set(camPos.x+(G.x-camPos.x)*k,camPos.y+(gy-camPos.y)*k,camPos.z+(G.z-camPos.z)*k);rim!.visible=screens!.visible=false;if(water)water.visible=false;}else{group!.position.x=G.x;group!.position.z=G.z;}}
      uni.uNight.value=STADIUM_NIGHT.value;uni.uDusk.value=COMIC_DUSK.value>0&&STADIUM_NIGHT.value<.5?1:0;
      /* night-n3: the kiosk screens + the rim band (one cloned island material) lit at night like the shop fronts (one uniform, set on change) */
      if(bandNight!==STADIUM_NIGHT.value){bandNight=STADIUM_NIGHT.value;const col=(bandMat as T.MeshStandardMaterial|null)?.color;if(col){const [r,gg,b]=shopNightColor(bandNight);col.setRGB(r,gg,b);}}

@@ -35,6 +35,12 @@ export type TierClass='desk'|'cand'|'mid'|'weak';
 /** iPhone screens (CSS points, portrait) at @3x that may be strong (see the header): pinned by tests/whole-tiers.cjs against pxClass.ts. */
 export const CAND_IPHONE:readonly (readonly [number,number])[]=[[390,844],[428,926],[393,852],[430,932],[402,874],[440,956],[420,912]];
 export const PROBE={settle:3,win:5,min:60,/* REL-10 build 1: headless WebKit on the Mac measured 26.9 us / p90 51 ms (1 ms clock, 30 fps cap): 30 / 60 */us:30,p90:60,trim:.1} as const;
+/** held Dec 19 until a real-phone heat + memory check; flip to true to enable the probe / MID for everyone. While false every
+ *  NON-desktop device without an override is 'weak' = live, bit for bit (no probe, no MID distance / hold, no pack retention, today's
+ *  globe). Per device opt-in by URL, REMEMBERED (localStorage TIER_KEY): ?tier=auto (class -> probe -> strong / mid + guard),
+ *  ?tier=strong|mid|weak; ?tier=off forgets it. */
+export const PHONE_TIERS_AUTO=false;
+export const TIER_KEY='fi2-tier-v1';
 export const MID={far:180,hold:20} as const;
 export const GUARD={win:3,n:3,renderMs:14,heat:1,wait:6} as const;
 export type TierIn={coarse:boolean;ua:string;touch:number;sw:number;sh:number;dpr:number;mem?:number|null;cores?:number|null;crash:number};
@@ -51,7 +57,12 @@ export function tierInputs():TierIn{const n=(typeof navigator!=='undefined'?navi
  let sw=0,sh=0,dpr=1;try{sw=screen.width;sh=screen.height;dpr=devicePixelRatio||1;}catch{/* none */}
  return {coarse,ua:n.userAgent??'',touch:n.maxTouchPoints??0,sw,sh,dpr,mem:n.deviceMemory??null,cores:n.hardwareConcurrency??null,crash};}
 /** The URL overrides (see the header). */
-export function tierQuery(q:string){const p=new URLSearchParams(q),t=p.get('tier');return {off:p.get('lag')==='0',force:(t==='strong'||t==='mid'||t==='weak'?t:null) as Tier|null,whole:p.get('lag_whole') as string|null,far:p.get('lag_far') as string|null};}
+export function tierQuery(q:string,mem?:{get():string|null;set(v:string|null):void}){const p=new URLSearchParams(q);let t=p.get('tier');
+ /* REL-10 hold: ?tier= is remembered on this device (like ?ctl); ?tier=off forgets it */
+ if(mem){try{if(t==='off'){mem.set(null);t=null;}else if(t==='auto'||t==='strong'||t==='mid'||t==='weak')mem.set(t);else t=mem.get();}catch{/* no storage */}}
+ return {off:p.get('lag')==='0',force:(t==='strong'||t==='mid'||t==='weak'?t:null) as Tier|null,auto:t==='auto',whole:p.get('lag_whole') as string|null,far:p.get('lag_far') as string|null};}
+/** This page's remembered override (try/catch). */
+export const tierMem={get:()=>{try{return localStorage.getItem(TIER_KEY);}catch{return null;}},set:(v:string|null)=>{try{if(v)localStorage.setItem(TIER_KEY,v);else localStorage.removeItem(TIER_KEY);}catch{/* none */}}};
 /** Pure: the probe's verdict from gated renders [ms, draws] and frame gaps (ms). */
 export function probeVerdict(r:readonly (readonly [number,number])[],gaps:readonly number[]){
  const us=r.filter(x=>x[1]>0).map(x=>1000*x[0]/x[1]).sort((a,b)=>a-b),k=us.slice(0,Math.max(1,Math.ceil(us.length*(1-PROBE.trim)))),g=[...gaps].sort((a,b)=>a-b);
@@ -59,7 +70,9 @@ export function probeVerdict(r:readonly (readonly [number,number])[],gaps:readon
  return {pass:us.length>=PROBE.min&&m<=PROBE.us&&p90<=PROBE.p90,us:+m.toFixed(2),p90:+p90.toFixed(1),n:us.length};}
 /** Pure: the tier controller. `cls` = tierClass(); `q` = tierQuery(). Per low-view frame: frame(dt, heat, farReady); per gated render:
  *  render(ms, draws). Reads: whole (content gate), far (stand-ins wanted), tier. */
-export function createTierCtl(cls:TierClass,q:ReturnType<typeof tierQuery>){
+export function createTierCtl(cls0:TierClass,q:ReturnType<typeof tierQuery>,auto=PHONE_TIERS_AUTO){
+ /* REL-10 hold: without the automatic path (or ?tier=auto) a non-desktop device is weak = live */
+ const cls:TierClass=cls0!=='desk'&&!auto&&!q.auto&&!q.force&&q.whole!=='1'?'weak':cls0;
  const farOk=!q.off&&q.far==='1'/* REL-10: MID's stand-ins only on request (look check) */,wholeOk=!q.off&&q.whole!=='0';
  const S={cls,tier:'weak' as Tier,whole:false,far:false,stage:'set' as 'probe'|'set'|'down',why:'',probe:null as null|ReturnType<typeof probeVerdict>,
   guard:cls!=='desk',trips:0,downAt:-1,t:0,bad:0,win:[] as number[],winT:0,pr:[] as [number,number][],pg:[] as number[],pT:0};

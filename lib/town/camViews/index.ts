@@ -8,7 +8,7 @@
 import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,farComic,type FarLayer} from './far';
-import {createTierCtl,tierClass,tierInputs,tierQuery,MID} from './tier';/* REL-10: pure, no imports of its own */
+import {createTierCtl,tierClass,tierInputs,tierQuery,tierMem,MID} from './tier';/* REL-10: pure, no imports of its own */
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes,carPieces,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
@@ -419,7 +419,7 @@ function createRuntime(){
  /* REL-10 (owner Dec 19: "the island ... should already be loaded" on devices that can handle it; "xs can stay like that"): the
     tier controller (tier.ts): desktop = whole as before; strong phones / tablets (class + measured probe) whole too, with a sticky
     runtime guard down to MID (the far stand-ins); the XS / 4 GB class and other phones = live. The gate reads `whole` per scan. */
- const tc=createTierCtl(tierClass(tierInputs()),tierQuery(location.search));tagState.whole=tc.whole;(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;/* REL-10: globeView.ts globeFull */
+ const tc=createTierCtl(tierClass(tierInputs()),tierQuery(location.search,tierMem));tagState.whole=tc.whole;(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;/* REL-10: globeView.ts globeFull */
  const cg=createContentGate({get whole(){return tc.whole;},get hold(){return tc.tier==='mid'?MID.hold:0;},inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
  /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, inside this lazy chunk), loaded after the first
     low-view frames, kept resident, drawn past farNear inside the gate's render */
