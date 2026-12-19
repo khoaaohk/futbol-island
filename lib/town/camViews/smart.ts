@@ -36,7 +36,8 @@ type ShadowMap={render:(this:unknown,...a:unknown[])=>unknown};
 export const BOX_PAD=1.5,CHUNK='island-chunk-',RESCAN_MS=1000,SCAN_MS=2000,FULL_MS=15000,CHECK_N=200;
 /** Pure: the URL's switch (lib/lagSwitches.ts semantics for a LAG_DEFAULT_OFF switch: on only with `lag_<name>=1`, never with lag=0).
  *  Pinned to lagOn() by tests/smart-s12.cjs. */
-export function smartOn(name:'boxcull'|'freeze',q:string){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_'+name)==='1';}catch{return false;}}
+/* REL-8 (Dec 19): boxcull ON by default (=0 off), freeze DARK (=1 on): mirrors lagOn */
+export function smartOn(name:'boxcull'|'freeze',q:string){try{const p=new URLSearchParams(q);if(p.get('lag')==='0')return false;const v=p.get('lag_'+name);return name==='boxcull'?v!=='0':v==='1';}catch{return name==='boxcull';}}
 /** Pure: out = a x b (4x4, column-major like three's Matrix4.elements). */
 export function mul4(a:ArrayLike<number>,b:ArrayLike<number>,out:Float64Array){for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];out[c*4+r]=s;}return out;}
 /** Pure: the 6 clip planes (nx, ny, nz, d) of a view-projection matrix (three's Frustum.setFromProjectionMatrix, WebGL clip space;

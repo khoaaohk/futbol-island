@@ -40,7 +40,7 @@ t('synthetic: segments apart, keep ranges, index width',()=>{const Wd=loadWeld()
  const sw=Wd.weldWith(small,new Int32Array(0),new Int32Array(0));assert.equal(sw.chunk.index.type,'u16');assert.ok(sw.chunk.index.array instanceof Uint16Array);assert.equal(sw.f.W,3);
 });
 t('switch registered default OFF',()=>{const S=loadTs('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
- assert.ok(S.LAG_DEFAULT_OFF.includes('weld'));assert.equal(S.lagOn('weld',''),false);assert.equal(S.lagOn('weld','?lag_weld=1'),true);assert.equal(S.lagOn('weld','?lag_weld=1&lag=0'),false);});
+ /* REL-8: ON by default */assert.ok(!S.LAG_DEFAULT_OFF.includes('weld'));assert.equal(S.lagOn('weld',''),true);assert.equal(S.lagOn('weld','?lag_weld=0'),false);assert.equal(S.lagOn('weld','?lag_weld=1'),true);assert.equal(S.lagOn('weld','?lag_weld=1&lag=0'),false);});
 t('first-load hooks are inert while off (packWeld empty)',()=>{assert.deepEqual(Object.keys(L.packWeld),[]);
  const src=fs.readFileSync(path.join(base,'lib/town/prebuiltData.ts'),'utf8');assert.match(src,/function weldRun<R>\(q:R,ref:unknown\):R\{packWeld\.r\?\.\(/);
  assert.match(fs.readFileSync(path.join(base,'lib/town/islandPacksThree.ts'),'utf8'),/if\(c\.w\)c=packWeld\.f!\(c,m\);/);

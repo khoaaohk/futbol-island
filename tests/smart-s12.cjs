@@ -24,13 +24,13 @@ ok('1a switches: smartOn / smartWanted = lagOn (default OFF), lag=0 wins',()=>{
  const R=load('lib/town/rowSlide.ts',{'./simulation':{insideObstacle:()=>false,setRowSlide:()=>{},SLIDE_KEEP:0}});
  for(const q of ['','?lag_boxcull=1','?lag_freeze=1','?lag_boxcull=0','?lag_freeze=1&lag=0','?lag_boxcull=2','?lag_boxcull=1&lag_freeze=1','?lag_camviews=1','?lag_boxcull=true'])
   for(const n of ['boxcull','freeze']){assert.equal(S.smartOn(n,q),L.lagOn(n,q),n+' '+q);}
- for(const q of ['','?lag_camviews=1','?lag_boxcull=0','?lag=0&lag_freeze=1'])assert.equal(R.smartWanted(q),false,q);
- for(const q of ['?lag_boxcull=1','?lag_freeze=1','?lag_camviews=1&lag_freeze=1'])assert.equal(R.smartWanted(q),true,q);
- assert.ok(L.LAG_DEFAULT_OFF.includes('boxcull')&&L.LAG_DEFAULT_OFF.includes('freeze'));
+ /* REL-8: boxcull ON by default */for(const q of ['?lag_boxcull=0','?lag=0&lag_freeze=1','?lag=0','?lag_camviews=1&lag_boxcull=0'])assert.equal(R.smartWanted(q),false,q);
+ for(const q of ['','?lag_camviews=1','?lag_boxcull=1','?lag_freeze=1','?lag_boxcull=0&lag_freeze=1','?lag_camviews=1&lag_freeze=1'])assert.equal(R.smartWanted(q),true,q);
+ assert.ok(!L.LAG_DEFAULT_OFF.includes('boxcull')&&L.LAG_DEFAULT_OFF.includes('freeze'));
 });
 
 ok('1b switches off = today: rowSlide fetches the chunk only for camviews / the two switches; bootSmart does nothing without them; one importer',()=>{
- /* REL-2 (LIVE-1: camviews ON for everyone): a plain /play boots the views; ?lag_camviews=0 does not */for(const [q,want] of [['',['boot']],['?lag_camviews=0',[]],['?lag_camviews=1',['boot']],['?lag_freeze=1',['boot','smart']],['?lag_camviews=0&lag_freeze=1',['smart']],['?lag_boxcull=1&lag_camviews=1',['boot','smart']],['?lag=0&lag_boxcull=1',[]]]){
+ /* REL-2 (LIVE-1: camviews ON for everyone): a plain /play boots the views; ?lag_camviews=0 does not *//* REL-8: boxcull ON by default: the smart boot runs for everyone unless ?lag_boxcull=0 */for(const [q,want] of [['',['boot','smart']],['?lag_camviews=0',['smart']],['?lag_camviews=0&lag_boxcull=0',[]],['?lag_camviews=1',['boot','smart']],['?lag_boxcull=0',['boot']],['?lag_freeze=1',['boot','smart']],['?lag_camviews=0&lag_freeze=1',['smart']],['?lag_boxcull=1&lag_camviews=1',['boot','smart']],['?lag=0&lag_boxcull=1',[]]]){
   const calls=[];const store=new Map();
   const R=load('lib/town/rowSlide.ts',{'./simulation':{insideObstacle:()=>false,setRowSlide:()=>{},SLIDE_KEEP:0},'./camViews/index':{boot:()=>calls.push('boot'),bootSmart:()=>calls.push('smart')}},
    {location:{search:q},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
@@ -41,7 +41,7 @@ ok('1b switches off = today: rowSlide fetches the chunk only for camviews / the 
  assert.ok(!/bootSmart|smart\.ts/.test(read('components/Town.tsx')),'Town untouched');
  const B=load('lib/town/camViews/smart.ts');let touched=false;B.bootSmart.call(null);assert.equal(touched,false);// no window in node: returns at once
  // with a window but no switch: returns before reading __fi2
- const C=load('lib/town/camViews/smart.ts',{},{window:{get __fi2(){touched=true;return undefined;}},location:{search:'?lag_camviews=1',hostname:'localhost'}});C.bootSmart();assert.equal(touched,false);
+ const C=load('lib/town/camViews/smart.ts',{},{window:{get __fi2(){touched=true;return undefined;}},location:{search:'?lag_camviews=1&lag_boxcull=0',hostname:'localhost'}});C.bootSmart();assert.equal(touched,false);
 });
 
 /* ---------- 2. the box test ---------- */
