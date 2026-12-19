@@ -170,6 +170,13 @@ ok('D5 the return in the production frame: tilt, stand 3 s (holds), walk: eases 
   for(let i=0;i<360;i++){st.p.vx=0;st.p.vz=4;st.p.z+=4/60;st.p.face=0;st.step(1/60,0,0,-1);if(start===null&&st.d.look.t<t0-1e-9)start=(i+1)/60;if(back===null&&Math.abs(st.d.look.v)<.5/DEG)back=(i+1)/60;}
   const [h,b]=view==='eye'?[L.eyeHold,L.eyeBack]:[L.hold,L.back];assert.ok(start!==null&&Math.abs(start-h)<.1,view+' ease starts '+start);assert.ok(back!==null&&back<=h+b+.3,view+' level by '+back);}});
 
+ok('D6 a short arm (a wall 1.3 m behind: the ladder looks down at the walker): tilting up and back, walking off and the camera button: no frame step over 6 deg (the tilt rides on the ladder\'s pitch: no jump at its start / end)',()=>{
+ for(const desk of [true,false])for(const end of ['walk','button']){const ctx={...flat,walls:C.boxGrid([{x:0,z:-1.8,w:10,d:1,floor:0,top:7}])};const st=rig({desk,ctx,prod:true}).settle(120);let pp=camOf(st),ms=0;const tr=()=>{const q=camOf(st);ms=Math.max(ms,Math.abs(C.angWrap(q.y-pp.y))*DEG,Math.abs(q.p-pp.p)*DEG);pp=q;};
+  let lvl=0;if(end==='button'){const s2=rig({desk,ctx,prod:true}).settle(120);let q0=camOf(s2);s2.d.setView('close');for(let i=0;i<120;i++){s2.step();const q=camOf(s2);lvl=Math.max(lvl,Math.abs(C.angWrap(q.y-q0.y))*DEG,Math.abs(q.p-q0.p)*DEG);q0=q;}}
+  for(let i=0;i<24;i++){if(i<12){st.d.orbitBy(0,true);st.d.pitchBy(3/DEG);}else if(i===12)st.d.orbitBy(0,false);st.step();tr();}for(let i=0;i<60;i++){st.step();tr();}
+  if(end==='walk')for(let i=0;i<240;i++){st.p.vx=0;st.p.vz=2;st.p.z+=2/60;st.step(1/60,0,0,-1);tr();}else{st.d.clearTilt();st.d.setView('close');for(let i=0;i<120;i++){st.step();tr();}}
+  assert.ok(ms<=Math.max(6,lvl)+.3,(desk?'desk ':'phone ')+end+' step '+ms.toFixed(2)+' (level switch '+lvl.toFixed(2)+')');}});
+
 console.log((failed?failed+' FAILED':'look-up: all ok')+(PROD?' (production frame)':''));
 if(!PROD&&!process.env.LOOKUP_ONE){const r=cp.spawnSync(process.execPath,[__filename],{env:{...process.env,LOOKUP_PROD:'1'},stdio:'inherit'});if(r.status)failed++;}
 process.exit(failed?1:0);

@@ -708,7 +708,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     if(LK.v!==0&&target!=='eye'&&target!=='side'){if(lkF>0){/* flight: the lens orbits round the look point (over the flyer to look down, under it to look up). LOOK-2: Behind you's orbit runs AFTER the wall ladder (stage B): the ladder ran on the orbited lens high over the flyer and stepped (cruise 13.8 deg frames, a dash 154 deg); here S6 = its untilted lens */S6.x=B.x;S6.y=B.y;S6.z=B.z;S6.lx=B.lx;S6.ly=B.ly;S6.lz=B.lz;if(target!=='behind'){lookOrbitAt(S6,env.px,env.py+LOOK.q,env.pz,pitchToward(B,env.px,env.py+LOOK.q,env.pz)+LOOK.flyLens*LK.v);
       const g=ctxOf()?.ground;if(g){const gy=g(S6.x,S6.z)+LOOK.arm.behind.y;if(S6.y<gy){S6.ly+=gy-S6.y;S6.y=gy;}}}}
      if(lkF>=1){B.x=S6.x;B.y=S6.y;B.z=S6.z;B.lx=S6.lx;B.ly=S6.ly;B.lz=S6.lz;}else{if(LK.v>0){const fy0=ctxOf()?.floor?.()??env.py,fl=Math.min(env.py,fy0);lookArm(B,env.px,env.pz,Math.min(1,LK.v/Math.max(hi,1e-3))*LK.arm,lookArmOf(target,!!f.ride),fl);
-      const g=ctxOf()?.ground;if(g&&target!=='behind'){const gy=g(B.x,B.z)+LOOK.arm.behind.y;if(B.y<gy){B.ly+=gy-B.y;B.y=gy;}}/* Close / Original: no arm floor of their own */}
+      const g=ctxOf()?.ground;if(g){const gy=g(B.x,B.z)+Math.max(LOOK.arm.behind.y,ARM.ground+.1);if(B.y<gy){B.ly+=gy-B.y;B.y=gy;}}/* Close / Original: no arm floor of their own. LOOK-2: Behind you too: the lens lowered over rising ground behind (the plaza steps) met the ladder's ground rule and the arm pulled in to 0.8 m (the back filled the frame) */}
      else lookOrbit(B,p0+LK.v);
      if(lkF>0){B.x+=(S6.x-B.x)*lkF;B.y+=(S6.y-B.y)*lkF;B.z+=(S6.z-B.z)*lkF;B.lx+=(S6.lx-B.lx)*lkF;B.ly+=(S6.ly-B.ly)*lkF;B.lz+=(S6.lz-B.lz)*lkF;}/* take-off / landing: the foot lens <-> the flight lens with the flight blend */}}}
    const ue=smoother(uPrev+(u-uPrev)*al);
@@ -997,17 +997,18 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    {const rr=raisePrev+(raise-raisePrev)*al;if(rr>1e-4)raisePose(D,env.px,env.py,env.pz,rr,D);}
    /* CAM-P0j (M8): still inside a building box at the top step (a tall facade beside the walker): pulled in along the arm until outside it */
    if(ctx&&high&&ctx.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
-   if(LK.v!==0){/* LOOK-UP stage B: the view's tilt on the lens the ladder left (up: never past the pitch that keeps the player low in frame; Eye level: the head) */
+   if(LK.v!==0||lkE!==0&&target!=='eye'){/* LOOK-UP stage B: the view's tilt on the lens the ladder left (up: never past the pitch that keeps the player low in frame; Eye level: the head) */
     if(target==='behind'&&lkF>0){/* LOOK-2: Behind you's flight orbit round the flyer (stage A's, moved here: after the ladder; rigid with the flyer, so a dash changes nothing) */lookOrbitAt(D,env.px,env.py+LOOK.q,env.pz,pitchToward(D,env.px,env.py+LOOK.q,env.pz)+LOOK.flyLens*LK.v*lkF);
      const g=ctx?.ground;if(g){const gy=g(D.x,D.z)+LOOK.arm.behind.y;if(D.y<gy){D.ly+=gy-D.y;D.y=gy;}}
      if(ctx?.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}}
     const pc=pitchOf(D);
     if(target==='eye'){const R=LOOK.range.eye,Q=LOOK.fly.eye,lo=(R[0]+(Q[0]-R[0])*lkF)*LK_D,hi=(R[1]+(Q[1]-R[1])*lkF)*LK_D;lookAim(D,Math.max(lo,Math.min(hi,pc+LK.v)));}
-    else{const fp=framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov),pf=Math.max(pc,Math.min(lkP0+LK.v,fp));let p=pf;
+    else{/* LOOK-2: the up tilt is added to the pitch the ladder left (pc; flight: the view's own, lkP0): it was lkP0 + tilt, so where the ladder looked down at the walker (a short arm) a small tilt jumped to the view's own pitch and its end dropped back in one frame (REL-11: the camera button 47-61 deg, walking 14 / 23 deg) */const fp=framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov),base=pc+(lkP0-pc)*lkF,pf=LK.v>0?Math.max(pc,Math.min(base+LK.v,fp)):Math.max(pc,Math.min(lkP0+LK.lo,lkP0));/* down: the lens orbit carries it, never steeper than the view's floor */let p=pf;
      if(LK.v>0&&lkF<1){/* LOOK-2: on foot / a ride, up: the waist kept in frame (under a canopy / a short arm the chin rule alone let the walker leave the bottom), never above the ladder's own pitch's limit */const pw=Math.min(pf,Math.max(pc,waistPitch(D,env.px,env.py,env.pz,D.fov)));p=pf+(pw-pf)*(1-lkF);}
      if(lkF>0){/* flight: the asked pitch, the flyer kept between LOOK.k below and LOOK.kTop above the centre */const e=Math.atan2(env.py+LOOK.q-D.y,Math.hypot(env.px-D.x,env.pz-D.z)),th=Math.tan(D.fov*Math.PI/360),pF=Math.max(e-Math.atan(LOOK.kTop*th),Math.min(e+Math.atan(LOOK.k*th),lkP0+LK.v));p=p+(pF-p)*lkF;}
+     if(LK.v===0)p=pc;/* the last frames of the extra easing out */
      /* LOOK-2 (REL-11: walking tilted drew one-frame pitch steps of 14 / 23 deg: the arm pulled in at once and the chin limit jumped with it): the tilt's extra pitch over the ladder's moves <= LOOK.stepMax a frame */
-     const e0=p-pc;lkE=f.reduced?e0:lkE+Math.max(-LOOK.stepMax,Math.min(LOOK.stepMax,e0-lkE));lookAim(D,pc+lkE);}/* never steeper down than the ladder left it (a short / steep arm looks at the player: LEGAL.shortLook) */}
+     const e0=p-pc;lkE=f.reduced?e0:lkE+Math.max(-LOOK.stepMax,Math.min(LOOK.stepMax,e0-lkE));if(Math.abs(lkE)<1e-5&&LK.v===0)lkE=0;else lookAim(D,pc+lkE);}/* never steeper down than the ladder left it (a short / steep arm looks at the player: LEGAL.shortLook) */}
    else lkE=0;
    if(target==='behind'&&flyK>0)flyHorizon(D,env.px,env.py+FLY_HOR.chest,env.pz,smoother(flyK)*(1-(env.chute||0))*(LK.v<0?1-smoother(-LK.v/LOOK.flyHor):1));/* LOOK-UP: a look down is not pulled back to the horizon (faded out over the first LOOK.flyHor) *//* CAM-FIX-9 (5): not under the canopy (it lifted the look: the canopy behind the HUD) *//* CAM-FIX-6 (E) */
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
@@ -1067,18 +1068,18 @@ export type Director=ReturnType<typeof createDirector>;
 const LK_D=Math.PI/180;
 export const LOOK={cone:8*LK_D,full:20*LK_D,mem:40,w:14,max:Math.PI,stepMax:6*LK_D,hold:1.2,back:.8,eyeHold:3,eyeBack:1.2,
  range:{behind:[-35,55],close:[-35,55],classic:[-90,25],eye:[-60,75],side:[0,0]} as Record<ViewId,readonly [number,number]>,
- arm:{behind:{dh:2.8,y:.65},ride:{dh:3.2,y:.65},close:{dh:2.8,y:.65},classic:{dh:14,y:.65}},q:1.5,k:.72,armRate:4,
+ arm:{behind:{dh:2.8,y:.7},ride:{dh:3.2,y:.7},close:{dh:2.8,y:.7},classic:{dh:14,y:.7}},q:1.5,k:.72,armRate:4,
  /** LOOK-2 (REL-11 phone: the head filled the lower frame at 1.6 m; under the West halt canopy the walker left the frame): the arm stays >= 2.8 m on foot
-  *  (Behind / Close, when clear behind) and the up tilt never lifts the WAIST (feet + waist.y) past waist.k of the half-height below the centre */waist:{y:1,k:1},
- /** LOOK-2: a view switch while tilted waits until the tilt drawn is within swEps (rad) of level, the tilt easing off with this spring */swEps:.4*LK_D,wSwitch:24,
+  *  (Behind / Close, when clear behind) and the up tilt never lifts the WAIST (feet + waist.y) past waist.k of the half-height below the centre */waist:{y:1,k:.96},
+ /** LOOK-2: a view switch while tilted waits until the tilt drawn is within swEps (rad) of level, the tilt easing off with this spring */swEps:.4*LK_D,wSwitch:24,/** LOOK-2: the walking clock resets after a stop this long (s) */stopReset:.3,
  /** FLIGHT (owner Dec 19: "also allow panning down when flying to look down too"): absolute pitch ranges (deg) */
  fly:{behind:[-70,35],close:[-70,35],classic:[-80,0],eye:[-80,60],side:[0,0]} as Record<ViewId,readonly [number,number]>,
  /** flight: the lens orbits this share of the tilt (the view the rest: the flyer sits above the centre looking down, below it looking up) */flyLens:.85,
  /** flight: the flyer never more than this x the half-height above the centre */kTop:.6,/** flight: flyHorizon fades out over this much look-down */flyHor:10*LK_D} as const;
 /** FLIGHT: the tilt limits (rad, relative to the view's own pitch p0); Original never above the horizon */
 export function lookLimitsFly(id:ViewId,p0:number){const r=LOOK.fly[id]??[0,0];return [Math.min(0,r[0]*LK_D-p0),Math.max(0,r[1]*LK_D-p0)] as const;}
-export type LookS={t:number;v:number;w:number;mv:number;ret:number;from:number;lo:number;hi:number;arm:number};
-export const newLook=():LookS=>({t:0,v:0,w:0,mv:0,ret:-1,from:0,lo:0,hi:0,arm:1});
+export type LookS={t:number;v:number;w:number;mv:number;st:number;ret:number;from:number;lo:number;hi:number;arm:number};
+export const newLook=():LookS=>({t:0,v:0,w:0,mv:0,st:0,ret:-1,from:0,lo:0,hi:0,arm:1});
 /** the view's pitch (rad, + = up) */
 export const pitchOf=(o:Pose)=>Math.atan2(o.ly-o.y,Math.hypot(o.lx-o.x,o.lz-o.z));
 /** the gesture's tilt share for a drag direction (ex, ey = recent travel): 0 within LOOK.cone of level, 1 from LOOK.full */
@@ -1110,7 +1111,7 @@ export function lookLimits(id:ViewId,p0:number,fov:number,ride:boolean){const r=
 /** one frame of the tilt: the return rule, then the critically damped follow (rate + per-frame step capped) */
 export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:number;back:number;w?:number}){if(!(dt>0))return;dt=Math.min(dt,.25);
  if(s.t<s.lo)s.t=s.lo;else if(s.t>s.hi)s.t=s.hi;
- if(o.drag){s.mv=0;s.ret=-1;}else if(o.moving)s.mv+=dt;else s.mv=0;
+ if(o.drag){s.mv=0;s.ret=-1;s.st=0;}else if(o.moving){s.mv+=dt;s.st=0;}else if((s.st+=dt)>LOOK.stopReset)s.mv=0;/* LOOK-2: a stop shorter than stopReset (a bump, a kerb) keeps the walking clock */
  if(s.ret<0&&s.mv>o.hold&&s.t!==0){s.ret=0;s.from=s.t;}
  if(s.ret>=0){s.ret+=dt;const u=Math.min(1,s.ret/o.back);s.t=s.from*(1-smoother(u));if(u>=1){s.t=0;s.ret=-1;}}
  const v0=s.v,W=o.w??LOOK.w;let r=dt;while(r>1e-9){const h=Math.min(r,1/120);r-=h;const a=W*W*(s.t-s.v)-2*W*s.w;s.w=Math.max(-LOOK.max,Math.min(LOOK.max,s.w+a*h));s.v+=s.w*h;}
