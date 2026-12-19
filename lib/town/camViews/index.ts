@@ -482,9 +482,10 @@ function createRuntime(){
     Town's follow camera keeps its offset to the flyer from the frame before the dash (Town's ease at 14/s - 20/s + the phone's 1.2 m bound
     let the 128 m/s dash pull the arm out 0.7-7 m in Close / Original). Put back before Town's ease each frame, so its ease toward its own
     target is the only change (a fixed share); after the dash Town's own ease settles it (~0.15 s). Every view reads this pose. */
- const RD={on:false,x:0,y:0,z:0,px:NaN,py:0,pz:0};
+ const RD={on:false,tail:0,x:0,y:0,z:0,px:NaN,py:0,pz:0};
  function rigidDash(cam:Cam,P:V3,dash:boolean){
-  if(dash&&RD.px===RD.px){if(!RD.on){RD.on=true;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);}else RD.on=false;
+  if(dash)RD.tail=2;else if(RD.tail>0)RD.tail--;/* + the frame after: the dash's last 128 m/s step lands in the frame its phase ends */
+  if(RD.tail>0&&RD.px===RD.px){if(!RD.on){RD.on=true;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);}else RD.on=false;
   RD.px=P.x;RD.py=P.y;RD.pz=P.z;}
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
@@ -513,6 +514,7 @@ function createRuntime(){
   const play=!!bs&&PLAY.has(bs.mode)||!!F.emoteTest?.moveFx?.s;/* CAM-P0c: not plain dribbling: the island's ball is always at the feet ('attached'), so Eye level would never walk */if(play&&!(fr.bits&1))eyeT=1.5;else if(eyeT>0)eyeT-=dt;/* CAM-P0c: flying keeps Eye level (a pilot's view) */
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   fr.camFar=camFar(phone?CAM_FAR.phone:CAM_FAR.desktop,cam.position.y-WATER_Y,0);/* CAM-P0g: the low views' far plane (content.ts): never under the island's own (core: max with far0) */
+  if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);/* REL-11: exact through the dash (Town's ease share + its height lock undone; its view direction is fixed, so the look is unchanged) */
   d.post(cam,fr);
   /* CAM-FIX-6 (D): the far globe (stadium2/globe/globeFar.ts) is a landmark while a view other than Original draws: it reads this camera's far plane (0 = Original's own rule) */
   CAMFAR.far=d.writing&&d.target!=='classic'?cam.far:0;
