@@ -37,11 +37,23 @@ ok('B3 flying in Behind you / Eye level (a2 default + ctl=a + c): after a hover 
 ok('B4 Original / Close and walking: no dash heading (the body\'s own yaw, as before)',()=>{
  for(const v of ['classic','close']){const {d}=rig('a2',v);assert.equal(d.dashHeading(),undefined,v);}
  const {d,step}=rig('a2','behind');for(let i=0;i<30;i++)step(0);assert.equal(d.dashHeading(),undefined,'on foot');});
-ok('B5 Town: the dash starts along CX.b (else the body yaw), the burst too; index.ts writes cx.b each frame; the dash eases the body at 4 /s',()=>{
+ok('B5 Town: the dash starts along CX.b (else the body yaw), the burst too, and turns with it; index.ts writes cx.b each frame',()=>{
  const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');
  assert.ok(/if\(bp\.fire\)\{const dy=\(CX as \{b\?:number\}\)\.b\?\?player\.root\.rotation\.y;[^}]*jetActions\.start\(0,flight\.height,dy,null\);sonicBurst\.trigger\(location\.x,flight\.height,location\.z,dy,/.test(town));
+ assert.ok(/if\(jetActions\.state\.phase==='dash'\)\{const b=\(CX as \{b\?:number\}\)\.b;if\(b!==undefined\)jetActions\.state\.yaw=b;\}/.test(town));
  assert.ok(/cx\.y=d\.faceNow\(\);\/\* REL-7 \(h\) \*\/cx\.b=d\.dashHeading\(\);/.test(idx));
- assert.ok(/jetActions\.state\.phase==='dash'\?4\/\*/.test(town));
- // player.ts eases yaw += delta x (1 - e^(-dt x smoothing)): a 15 deg offset at 60 fps (30 fps dash frames are > 3 m = held) < 1 deg a frame
- assert.ok(15*(1-Math.exp(-4/60))<1);});
+ assert.ok(/turnSmoothing:[^,]*Number\.isNaN\(dashFace\)\?undefined:60/.test(town));assert.ok(/\.y\?\?\(Number\.isNaN\(dashFace\)\?arrivalFacing:dashFace\)/.test(town));});
+// Town's dash facing (copied from the source and run): the body as player.ts draws it at 30 fps: a dash frame moves 4.3 m > 3 m = a
+// 'discontinuity' (yaw = facing), other frames ease at turnSmoothing; after the tail the usual 10 /s toward the travel (= the view, a2)
+const SRC=rd('components/Town.tsx'),m=SRC.match(/\{const d=active\?dt:0,b=rideRef\.current==='jetpack'\?\(CX as \{b\?:number\}\)\.b:undefined,dash=[\s\S]*?else dashFace=NaN;\}/);
+function body(off,rate,fps=30){/* off: body - view at the tap (deg); rate: view turn deg/s (stick held sideways) */const dt=1/fps;let view=0,yaw=off/DEG,st={dashFace:NaN,dashTail:0},max=0,phase='idle',age=0;
+ const step=new Function('S','active','dt','rideRef','CX','jetActions','player','with(S){'+m[0].replace(/ as \{b\?:number\}/g,'')+'}');
+ for(let i=0;i<fps*2;i++){if(i===3){phase='dash';age=0;}else if(phase==='dash'&&(age+=dt)>=.45)phase='idle';view+=rate/DEG*dt;
+  const root={rotation:{y:yaw}};step(st,true,dt,{current:'jetpack'},{b:view},{state:{phase}},{root});const disc=phase==='dash';
+  const face=Number.isNaN(st.dashFace)?undefined:st.dashFace,tg=face??view,k=Number.isNaN(st.dashFace)?10:60;const prev=yaw;
+  yaw=disc?tg:yaw+W(tg-yaw)*(1-Math.exp(-dt*k));if(i>=3)max=Math.max(max,Math.abs(W(yaw-prev))*DEG);}return {max,end:Math.abs(W(yaw-view))*DEG};}
+ok('B6 the body after a hover drag (15 deg off the view) lines up with no frame over 2 deg (30 + 60 fps); held stick turning 114 deg/s: no catch-up step over 6 deg',()=>{
+ assert.ok(m,'Town dash facing block');for(const fps of [30,60]){const r=body(15,0,fps);assert.ok(r.max<=2,fps+' fps drag '+r.max.toFixed(2));assert.ok(r.end<1,'lined up '+r.end.toFixed(2));
+  const t=body(13,114,fps);assert.ok(t.max<=6,fps+' fps turning '+t.max.toFixed(2));}
+ const z=body(0,0);assert.ok(z.max<1e-9,'no offset, no turn');console.log('     B6 max body step deg: drag 30fps '+body(15,0).max.toFixed(2)+' 60fps '+body(15,0,60).max.toFixed(2)+'; turning 30fps '+body(13,114).max.toFixed(2)+' 60fps '+body(13,114,60).max.toFixed(2));});
 if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('boost2: all pass');

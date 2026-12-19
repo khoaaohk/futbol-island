@@ -20,5 +20,5 @@ ok('R3 the yaw governor: a2 / c Behind you only (ctl=a untouched), acceleration 
 ok('R4 a stick swept round the rim never starts the turn-round (REL-6 let a 0.35 s linger do it); pulled back through the centre does',()=>{
  assert.ok(/backIn&&!fSwept\/\*/.test(core),'no linger rule');assert.ok(/fCtrT>REL7_BACK\.recent/.test(core));assert.ok(C.REL7_BACK.centre>0&&C.REL7_BACK.centre<.5);});
 ok('R5 a drag in Behind you / Eye level turns the standing body (Town motion facing <- CX.y, cleared by the stick / a ride / flight)',()=>{
- assert.ok(/cx\.y=d\.faceNow\(\)/.test(idx));assert.ok(/\(CX as \{y\?:number\}\)\.y\?\?arrivalFacing/.test(town));assert.ok(/if\(fOn\|\|flyOn\|\|fRide\|\|!low\)dragFace=false/.test(core));});
+ assert.ok(/cx\.y=d\.faceNow\(\)/.test(idx));assert.ok(/\(CX as \{y\?:number\}\)\.y\?\?\(Number\.isNaN\(dashFace\)\?arrivalFacing:dashFace\)/.test(town));/* BOOST-2: the dash facing in the fallback */assert.ok(/if\(fOn\|\|flyOn\|\|fRide\|\|!low\)dragFace=false/.test(core));});
 console.log(failed?failed+' FAILED':'rel7: all ok');process.exit(failed?1:0);
