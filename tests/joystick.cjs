@@ -22,11 +22,11 @@ const full = F.stickInput(500, 0, F.stickTravel(220)); assert(near(full.x, 1) &&
 const L = F.stickZone(852, 393, { top: 0, right: 59, bottom: 21, left: 59 }, 134, 706);
 eq(L, { left: 67, top: 146, right: 426, bottom: 364 }, 'landscape zone');
 const P = F.stickZone(393, 852, { top: 59, right: 0, bottom: 34, left: 0 }, 60, 247);
-assert.equal(P.right, 235, 'portrait zone runs to 12 px before the button column'); assert.equal(P.top, 72, 'zone starts below the safe area / HUD');
-assert(F.inRect(100, 500, P) && !F.inRect(300, 500, P) && !F.inRect(100, 40, P), 'inRect');
+assert(near(P.right, 393 * F.STICK_ZONE_SHARE, 1e-9), 'MOBILE-FIX-1 A: portrait zone = the left 55 % whatever the button column (Emotes no longer narrows it)'); assert.equal(P.top, 72, 'zone starts below the safe area / HUD');
+assert(F.inRect(100, 500, P) && F.inRect(200, 500, P) && !F.inRect(300, 500, P) && !F.inRect(100, 40, P), 'inRect');
 // Anchor clamping keeps the whole ring inside the zone; a press inside the clamp box anchors exactly there.
 const r = 100;
-eq(F.clampAnchor(120, 400, P, r), { x: 120, y: 400 }, 'free anchor');
+eq(F.clampAnchor(110, 400, P, r), { x: 110, y: 400 }, 'free anchor');
 eq(F.clampAnchor(10, 840, P, r), { x: P.left + r, y: P.bottom - r }, 'bottom-left corner press clamps inward');
 eq(F.clampAnchor(230, 75, P, r), { x: P.right - r, y: P.top + r }, 'top-right corner press clamps inward');
 assert.equal(F.clampAnchor(0, 0, { left: 0, top: 0, right: 100, bottom: 400 }, r).x, 50, 'a zone narrower than the ring centres it');

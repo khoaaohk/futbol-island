@@ -29,6 +29,9 @@ export const JETPACK_TAKEOFF_TIME=1.05;
 export function jetpackTakeoffHeight(start:number,top:number,time:number,reduced=false){
  const t=Math.max(0,Math.min(1,time/JETPACK_TAKEOFF_TIME)),q=t-1,ease=reduced?t:1+1.9*q*q*q+.9*q*q;return start+(top-start)*ease;
 }
+/** MOBILE-FIX-1 D (audit 10): a Blast-forward tap during the 0.45 s dash is QUEUED (one) and fires the frame the dash ends; any other
+ *  phase (charge / blast / parachute / fall) drops the queue. Pure: Town keeps `queued` (tests/mobile-fix1.cjs). */
+export function boostPress(phase:string,queued:boolean,kick:boolean){if(phase==='idle')return {fire:kick||queued,queued:false};return {fire:false,queued:phase==='dash'&&(queued||kick)};}
 export function createJetpackActions(){
  const state={phase:'idle' as 'idle'|'dash'|'charge'|'blast'|'parachute'|'fall',age:0,scanAge:-1,scanYaw:0,scanSpeed:0,scanRadius:0,scanIntensity:0,juggleAge:-1,startHeight:0,yaw:0,target:null as Point|null};
  let canopyCut=false,aimX=NaN,aimZ=NaN,aimAge=0,fallSpeed=0,glideVX=0,glideVZ=0,spiralX=0,spiralZ=0,spiralRadius=0,settleAge=0,bestD=Infinity,bestH=Infinity,assistAge=-1;

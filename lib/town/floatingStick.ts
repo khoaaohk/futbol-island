@@ -24,10 +24,27 @@ export function stickInput(dx: number, dy: number, travel: number) {
  *  middle (landscape) or of the right-side button column (portrait, where half the width is narrower than the ring). */
 export function stickZone(vw: number, vh: number, insets: Insets, hudBottom: number, buttonsLeft: number): Rect {
   const portrait = vh >= vw, buttonEdge = buttonsLeft - 12;
-  const right = portrait ? Math.max(vw * .5, buttonEdge) : Math.min(vw * .5, buttonEdge);
+  /* MOBILE-FIX-1 A (audit 2): portrait = the left STICK_ZONE_SHARE of the screen whatever the button column does (the Emotes button at
+     x 166 cut it to 8..195 on foot); a press on a button still goes to the button (its element is the target, not the canvas) */
+  const right = portrait ? vw * STICK_ZONE_SHARE : Math.min(vw * .5, buttonEdge);
   return { left: insets.left + 8, top: Math.max(insets.top, hudBottom) + 12, right, bottom: vh - insets.bottom - 8 };
 }
 
+export const STICK_ZONE_SHARE = .55;
+/** MOBILE-FIX-1 A (owner: "make the mobile controllers smooth and easier to use"; audit 2: a press near the zone edge got a ring that was
+ *  NOT under the thumb = an instant push): the floating stick's NEUTRAL point is always exactly where the thumb touched down. `o` = that
+ *  origin (mutated: a "dragging base": past `full` px the origin follows the thumb, so a reversal answers at once). Dead zone `dead` px,
+ *  then a soft curve to full tilt at `full` px. The magnitude it returns starts just past walkControl's STICK_DEAD_ZONE (shapeStick), so
+ *  the first walking step is at `dead` px. The ring is drawn where it fits (clampAnchor): visual only. */
+export const FLOAT = { dead: 8, full: 60, curve: 1.35, dz: .12 } as const;
+export function floatStick(o: { x: number; y: number }, x: number, y: number) {
+  let dx = x - o.x, dy = y - o.y; const m = Math.hypot(dx, dy);
+  if (m > FLOAT.full) { const k = FLOAT.full / m; o.x = x - dx * k; o.y = y - dy * k; dx *= k; dy *= k; }
+  const d = Math.min(m, FLOAT.full);
+  if (d <= FLOAT.dead) return { x: 0, y: 0, followed: m > FLOAT.full };
+  const u = (d - FLOAT.dead) / (FLOAT.full - FLOAT.dead), mag = FLOAT.dz + .001 + (1 - FLOAT.dz - .001) * Math.pow(u, FLOAT.curve);
+  return { x: dx / d * mag, y: dy / d * mag, followed: m > FLOAT.full };
+}
 /** Clamp the ring centre so the whole ring (radius r) stays inside the zone; a zone smaller than the ring centres it. */
 export function clampAnchor(x: number, y: number, zone: Rect, r: number) {
   const fit = (v: number, lo: number, hi: number) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
