@@ -71,17 +71,18 @@ ok('5 wiring',()=>{
  assert.doesNotMatch(idx,/const whole=!phone&&!xs&&wholeOn\(\)/,'the old fixed split is gone');
  const src=fs.readFileSync(path.join(base,'lib/town/camViews/tier.ts'),'utf8');assert.doesNotMatch(src,/^import /m,'tier.ts imports nothing');
  assert.match(src,/fi2-crash-v1/);assert.match(fs.readFileSync(path.join(base,'lib/playSession.ts'),'utf8'),/CRASH_KEY='fi2-crash-v1'/,'crash key copy pinned');});
-ok('7 phone tiers HELD (PHONE_TIERS_AUTO false): default phone = weak = live; tier=auto / strong / mid remembered; desktop unchanged',()=>{
- assert.equal(K.PHONE_TIERS_AUTO,false);
- for(const cls of ['cand','mid','weak']){const c=K.createTierCtl(cls,K.tierQuery(''));assert.equal(c.tier,'weak',cls);assert.equal(c.whole,false);assert.equal(c.far,false);assert.equal(c.S.stage,'set');run(c,900,1,150);assert.equal(c.tier,'weak','no probe');}
- for(const q of QS){if(/lag_whole=1/.test(q)&&!/lag=0/.test(q))continue;const c=K.createTierCtl('cand',K.tierQuery(q));assert.equal(c.whole,false,q);assert.equal(c.far,farOn(q),'live far rule '+q);}
+ok('7 phone tiers ON (owner Dec 19 after his phone test: "switch it on"); with auto=false: default phone = weak = live; tier=auto / strong / mid remembered; desktop unchanged',()=>{
+ assert.equal(K.PHONE_TIERS_AUTO,true);
+ for(const cls of ['cand','mid','weak']){const c=K.createTierCtl(cls,K.tierQuery(''),false);assert.equal(c.tier,'weak',cls);assert.equal(c.whole,false);assert.equal(c.far,false);assert.equal(c.S.stage,'set');run(c,900,1,150);assert.equal(c.tier,'weak','no probe');}
+ for(const q of QS){if(/lag_whole=1/.test(q)&&!/lag=0/.test(q))continue;const c=K.createTierCtl('cand',K.tierQuery(q),false);assert.equal(c.whole,false,q);assert.equal(c.far,farOn(q),'live far rule '+q);}
  const d=K.createTierCtl('desk',K.tierQuery(''));assert.equal(d.whole,true,'desktop: whole');
  let st=null;const mem={get:()=>st,set:v=>{st=v;}};
  let c=K.createTierCtl('cand',K.tierQuery('?tier=auto',mem));assert.equal(st,'auto','remembered');assert.equal(c.S.stage,'probe','auto = the probe path');run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1.5,150);assert.equal(c.tier,'strong');
  c=K.createTierCtl('cand',K.tierQuery('',mem));assert.equal(c.S.stage,'probe','a reload without the parameter keeps auto');
  c=K.createTierCtl('weak',K.tierQuery('?tier=mid',mem));assert.equal(c.tier,'mid');assert.equal(st,'mid');
- c=K.createTierCtl('cand',K.tierQuery('?tier=off',mem));assert.equal(st,null,'off forgets');assert.equal(c.tier,'weak');
- c=K.createTierCtl('cand',K.tierQuery('',mem));assert.equal(c.tier,'weak');
+ c=K.createTierCtl('cand',K.tierQuery('?tier=off',mem),false);assert.equal(st,null,'off forgets');assert.equal(c.tier,'weak');
+ c=K.createTierCtl('cand',K.tierQuery('',mem),false);assert.equal(c.tier,'weak');
+ c=K.createTierCtl('cand',K.tierQuery(''));assert.equal(c.S.stage,'probe','default ON: a candidate phone probes');c=K.createTierCtl('weak',K.tierQuery(''));assert.equal(c.tier,'weak','XS class stays as live');
  c=K.createTierCtl('cand',K.tierQuery(''),true);assert.equal(c.S.stage,'probe','PHONE_TIERS_AUTO true = the full automatic path');});
 ok('6 full globe on the strong tier (owner Dec 19: "the strong devices show the full globe at all times")',()=>{
  const gv=fs.readFileSync(path.join(base,'lib/town/stadium2/globe/globeView.ts'),'utf8'),m={exports:{}};

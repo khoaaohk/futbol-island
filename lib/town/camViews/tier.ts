@@ -39,7 +39,7 @@ export const PROBE={settle:3,win:5,min:60,/* REL-10 build 1: headless WebKit on 
  *  NON-desktop device without an override is 'weak' = live, bit for bit (no probe, no MID distance / hold, no pack retention, today's
  *  globe). Per device opt-in by URL, REMEMBERED (localStorage TIER_KEY): ?tier=auto (class -> probe -> strong / mid + guard),
  *  ?tier=strong|mid|weak; ?tier=off forgets it. */
-export const PHONE_TIERS_AUTO=false;
+export const PHONE_TIERS_AUTO=true;/* ON since Dec 19 2026: the owner tested ?tier=auto on his phone and said "switch it on". false = every phone as before (weak). A device can opt out with ?tier=weak (remembered). */
 export const TIER_KEY='fi2-tier-v1';
 export const MID={far:180,hold:20} as const;
 export const GUARD={win:3,n:3,renderMs:14,heat:1,wait:6} as const;
