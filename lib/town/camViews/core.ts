@@ -200,6 +200,16 @@ export const SIDE_FAST={rate:1.4,max:2.2,acc:9};
  *  All: the yaw rate w follows its target with a critically damped spring (omega `spring`) whose acceleration is capped at `acc`
  *  rad/s^2 (10.5 = 600 deg/s^2); the turn-round has its own (backAcc, backMax: quicker by design, see FEEL-1.md). Rides: the rate
  *  slows by up to rideSlow at RIDE.to m/s. Values are rad, rad/s, s; phone / desk where they differ. */
+/** FLY-TURN (owner Dec 18, on live: "when using the left keyboard key, it goes sideways, doesn't turn"; "when turning the camera should go
+ *  with it for the behind and first person view"): IN FLIGHT, Behind you + Eye level steer turn-with-view (CTL.a2's curves, `fly` rate,
+ *  back = the turn-round) in EVERY scheme (today's 'a' and 'b' too; &camswing=0 keeps design B). Was (scheme a): Left = travel to
+ *  screen-left (camera-relative) while the view chased at <= 126 deg/s: the flyer crossed the screen side-on, 55-65 deg off the view.
+ *  The jetpack's velocity follows its command with a time constant (Town stepPlayer: TRAVEL_MODES.jetpack.acceleration 5 /s = 0.2 s), so
+ *  at a turn rate w the travel would trail the view by atan(w tau) (24 deg at 126 deg/s): the command leads the view by that angle
+ *  (<= leadMax rad), plus fb x what is left of the path's angle off the view, so the flight path stays on the view's line. tau .15 +
+ *  fb 2 = tuned in tests/camviews-flyturn.cjs (the feedback carries part of the 0.2 s lag): path <= 4.5 deg off the view, drift <= 0.4 m/s. */
+export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
+const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
 export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
 export const CTL={
  a2:{dz:.07,curve:1.6,max:{phone:3,desk:2.6},fly:2.2,rideSlow:.35,spring:18,acc:10.5,full:.79,kMin:{foot:.06,ride:.5,fly:.35},back:'turn' as CtlBack,backAcc:32,backMax:7,backSpd:.55,stepT:.3,exit:1.75},
@@ -402,6 +412,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
  let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
+ /* FLY-TURN: turn-with-view (the FEEL-1 a2 / c path) in flight in every scheme; the command's lead for the jetpack's velocity lag */
+ const flyRigid=()=>flyOn&&!designB,flyLead=()=>{if(!flyOn)return 0;const sp=Math.hypot(fvx,fvz),e=sp>1?angWrap(h-Math.atan2(fvx,fvz)):0;return Math.max(-FLY_TURN.leadMax,Math.min(FLY_TURN.leadMax,Math.atan(fw*FLY_TURN.tau)+FLY_TURN.fb*e));};let fvx=0,fvz=0;
  /* CAM-SH turn-round: on / time since the press / the target / rate / side / the press's view heading / was the stick back last step */
  const bk={on:false,t:0,tg:0,w:0,sg:0,h0:0,was:false};
  let chosen:ViewId='classic';
@@ -467,12 +479,13 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      line stays straight from the first step; a thumb pushed up-and-right within the cone keeps turning the view (a steer). */
   const spd=Math.hypot(tvx,tvz),mv=spd>TURN.min,low=target==='behind'||target==='eye',h0=h;
   fRide=!!f.ride;
-  if(low&&(CB||CBB&&target==='eye')){/* FEEL-1 a2 / c (B's Eye level = a2: no body to follow): turn-with-view, analogue */const P=CB??CTL.a2,id=CB?ctl as 'a2'|'c':'a2';
+  if(low&&(CB||CBB&&target==='eye'||flyRigid())){/* FEEL-1 a2 / c (B's Eye level = a2: no body to follow): turn-with-view, analogue */const P=CB??CTL.a2,id=CB?ctl as 'a2'|'c':'a2';
    const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from)),max=(flyOn?P.fly:env.phone?P.max.phone:P.max.desk)*(1-P.rideSlow*rk),ab=Math.abs(rawAng),backIn=fOn&&ab>=BACK_CONE;
-   if(fbm===0&&backIn){fbH0=h;fbt=0;fbSg=Math.abs(ab-Math.PI)>.03?-Math.sign(rawAng):Math.abs(fw)>.05?Math.sign(fw):1;fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);}
+   if((fbm===0||fbm===4)&&backIn){fbH0=fbm===4?fbH0:h;fbt=0;fbSg=Math.abs(ab-Math.PI)>.03?-Math.sign(rawAng):Math.abs(fw)>.05?Math.sign(fw):1;fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);}
    if(fbm===1){fbt+=STEP;[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<P.exit)fbm=0;else if(fbt>=P.stepT){fbm=2;fbt=0;fbH0=h;fbTg=angWrap(h+Math.PI);}}
-   else if(fbm===2){fbt+=STEP;if(fbt<BACK_BRUSH&&(!fOn||ab<P.exit))fbm=0;/* a brush: the rate carries into the normal turn */
-    else if(f.reduced){h=fbTg;fw=fwv=0;fbm=fOn&&ab>=P.exit?3:0;}else{[h,fw]=backStep(h,fw,fbTg,STEP,{acc:P.backAcc,max:P.backMax},fbSg);fwv=0;if(Math.abs(angWrap(fbTg-h))<1e-4&&fw===0)fbm=fOn&&ab>=P.exit?3:0;}}
+   else if(fbm===2){fbt+=STEP;if(fbt-STEP<BACK_BRUSH&&(!fOn||ab<P.exit))fbm=4;/* FLY-TURN: the time HELD (fbt counts this step too: a 0.1 s tap was read as 0.13 s and turned right round) *//* a brush: the rate carries into the normal turn */
+    else if(f.reduced){h=fbTg;fw=fwv=0;fbm=fOn&&ab>=P.exit?3:0;}else{[h,fw]=backStep(h,fw,fbTg,STEP,target==='eye'?BACK_EYE_A2:{acc:P.backAcc,max:P.backMax},fbSg);/* FLY-TURN: Eye level keeps CAM-SH's gentler first-person cap (<= 360 deg/s) */fwv=0;if(Math.abs(angWrap(fbTg-h))<1e-4&&fw===0)fbm=fOn&&ab>=P.exit?3:0;}}
+   else if(fbm===4){/* FLY-TURN: a brush of back eases back to the press's heading (as CAM-SH; was: the rate coasted on ~40 deg) */[h,fw]=backStep(h,fw,fbH0,STEP,{acc:P.backAcc,max:P.backMax});fwv=0;if(Math.abs(angWrap(fbH0-h))<1e-4&&fw===0)fbm=0;}
    else if(fbm===3){[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<P.exit)fbm=0;}
    if(fbm===0){const want=fOn?ctlTurn(id,rawX,rawAng,max):0;[fw,fwv]=rateStep(fw,fwv,want,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);}
    if(fw!==0)resetH=false;
@@ -543,23 +556,23 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** The pushed direction this frame (screen axes: x right, y down; keys or the thumb stick). Re-takes the camera's axes only on an
    *  input change (STICK). Returns the axes Town's heading sites use. */
   stickInput(sx:number,sy:number){const m=Math.hypot(sx,sy);inOn=m>=STICK.dead;inAng=inOn?Math.atan2(sx,-sy):0;if(Math.abs(inAng)<STICK.straight)inAng=0;
-   if(ctl!=='a'){/* FEEL-1: the raw stick (Town's own dead zone, 0.12) */fOn=m>=.12;rawX=fOn?sx:0;rawAng=m>.01?Math.atan2(sx,-sy):0;}
+   {/* FEEL-1: the raw stick (Town's own dead zone, 0.12); FLY-TURN: every scheme (flight) */fOn=m>=.12;rawX=fOn?sx:0;rawAng=m>.01?Math.atan2(sx,-sy):0;}
    /* CAM-P0i (audit 5: Up from the plaza, the stadium's camera took over and the stick turned into Original's axes: the walker turned
       67 deg and ran along the facade): a stick HELD into a stadium / foreign-camera claim keeps the view's axes until it is let go */
    if(!writing){const keep=inOn&&chosen!=='classic'&&(!!carry||wasWriting)&&api.owners().every(k=>k==='stadium'||k==='override');wasWriting=false;
     if(keep){if(!carry)carry={c:lastAx.c,s:lastAx.s};return lastAx=carry;}carry=null;lockAx=null;lastAx=AX0;return lastAx;}
    wasWriting=true;carry=null;
-   if(ctl!=='a'&&(target==='behind'||target==='eye')){/* FEEL-1: the axes put the stick's own direction onto the travel line fDir, scaled by the speed share fK (Town: move = R(axes) x stick) */lockAx=null;lockReq=false;
-    const P=CB??CTL.a2,hd=h/* the stepped heading: it leads the drawn one by ~1 frame on average, which Town's one-frame-late read of the axes cancels (the drawn heading measured worse) */,stepB=P.back==='step',useA2=!!CB||target==='eye',kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;
-    if(!useA2){fDir=angWrap(h-rawAng);fK=1;}else if(fbm===1||fbm===2&&stepB){fDir=fbm===1?angWrap(h-rawAng):angWrap(fbH0-rawAng);fK=1;}else if(fbm===2){fDir=hd;fK=P.backSpd;}else if(fbm===3){fDir=hd;fK=1;}else{fDir=hd;fK=ctlSpeed(rawAng,P.full,kMin);}
+   if((ctl!=='a'||flyRigid())&&(target==='behind'||target==='eye')){/* FEEL-1: the axes put the stick's own direction onto the travel line fDir, scaled by the speed share fK (Town: move = R(axes) x stick) */lockAx=null;lockReq=false;
+    const P=CB??CTL.a2,hd=h/* the stepped heading: it leads the drawn one by ~1 frame on average, which Town's one-frame-late read of the axes cancels (the drawn heading measured worse) */,stepB=P.back==='step',useA2=!!CB||target==='eye'||flyRigid(),kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;
+    if(!useA2){fDir=angWrap(h-rawAng);fK=1;}else if(fbm===1||fbm===2&&stepB){fDir=fbm===1?angWrap(h-rawAng):angWrap(fbH0-rawAng);fK=1;}else if(fbm===2){fDir=hd+flyLead();fK=P.backSpd;}else if(fbm===3){fDir=hd+flyLead();fK=1;}else{fDir=hd+flyLead();fK=ctlSpeed(rawAng,P.full,kMin);}
     const a=fDir+rawAng;outAx.c=-Math.cos(a)*fK;outAx.s=-Math.sin(a)*fK;return lastAx=outAx;}
    if(!inOn||!(target==='behind'||target==='eye')){lockAx=null;lockReq=false;backT=0;steerOff=false;}else{if(!designB&&Math.abs(inAng)>=BACK_CONE)lockReq=true;/* CAM-SH: frozen on the press frame */if(lockReq&&!lockAx)lockAx={c:desired.c,s:desired.s};}if(lockAx)return lastAx=lockAx;
    outAx.c=desired.c;outAx.s=desired.s;return lastAx=outAx;},
   /** FEEL-1: the axes for a stick that changed since the last frame (index.ts, on the pointer / key event), from the current state;
    *  null = today's scheme or not a low view (nothing to refresh) */
-  axesNow(sx:number,sy:number){if(ctl==='a'||!writing||!(target==='behind'||target==='eye'))return null;const m=Math.hypot(sx,sy);if(m<=.01)return null;const ang=Math.atan2(sx,-sy);
-   const P=CB??CTL.a2,useA2=!!CB||target==='eye',kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;let a:number,k=1;
-   if(!useA2||fbm===1)a=h;else if(fbm===2&&P.back==='step')a=fbH0;else{a=h+ang;k=fbm===2?P.backSpd:fbm===3?1:ctlSpeed(ang,P.full,kMin);}
+  axesNow(sx:number,sy:number){if(ctl==='a'&&!flyRigid()||!writing||!(target==='behind'||target==='eye'))return null;const m=Math.hypot(sx,sy);if(m<=.01)return null;const ang=Math.atan2(sx,-sy);
+   const P=CB??CTL.a2,useA2=!!CB||target==='eye'||flyRigid(),kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;let a:number,k=1;
+   if(!useA2||fbm===1)a=h;else if(fbm===2&&P.back==='step')a=fbH0;else{a=h+flyLead()+ang;k=fbm===2?P.backSpd:fbm===3?1:ctlSpeed(ang,P.full,kMin);}
    outAx.c=-Math.cos(a)*k;outAx.s=-Math.sin(a)*k;return lastAx=outAx;},
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
@@ -597,7 +610,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    else if(pj.x===pj.x&&Math.hypot(f.px-pj.x,f.pz-pj.z)>LEGAL.jump+Math.hypot(f.vx,f.vz)*Math.min(f.dt,.25)*1.5){arriveT=.3;lockAx=null;lockReq=false;backT=0;bk.on=false;bk.w=0;fbm=0;fw=fwv=0;carry=null;resetH=false;look=0;headingInit(arrivalHeading(f.face));}
    pj.x=f.px;pj.z=f.pz;if(arriveT>0){arriveT-=f.dt;if(!inOn){headingInit(arrivalHeading(f.face));}}
    const was=frameClaims.size;frameClaims.clear();for(let i=1;i<CLAIM_BITS.length;i++)if(f.bits&1<<i)frameClaims.add(CLAIM_BITS[i]);/* bit 0 (flying) is no claim since CAM-P0c: every view flies (step: flyK) */
-   flyOn=!!(f.bits&1);
+   {const was=flyOn;flyOn=!!(f.bits&1);fvx=f.vx;fvz=f.vz;/* FLY-TURN: take-off / landing under today's scheme switches the steering path: no turn state carries across */
+    if(was!==flyOn&&!CB){fbm=0;fw=fwv=0;bk.on=false;bk.w=0;lockAx=null;lockReq=false;sideW=0;}}
    /* CAM-FIX-7 */{const c=f.chute?1:0;chuteK=f.reduced||!inited?c:chuteK+(c-chuteK)*(1-Math.exp(-CHUTE.rate*Math.min(f.dt,.25)));if(Math.abs(c-chuteK)<1e-3)chuteK=c;env.chute=smoother(chuteK);
     if(claims.has('train')||frameClaims.has('train'))offTrain=true;else if(!held)offTrain=false;
     /* CAM-FIX-9 (4): the ride camera's last write (seen by end() as a foreign writer) does not hold the view one more frame after Get off */if(offTrain&&detected&&!claims.has('train')&&!frameClaims.has('train'))detected=false;}
