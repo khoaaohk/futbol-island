@@ -138,7 +138,7 @@ type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCa
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
-export type CX={c:number;s:number;/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean)=>boolean};
+export type CX={c:number;s:number;/** REL-7 (h): the heading a standing body faces after a drag (Town: motion facing) */y?:number;/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean)=>boolean};
 type RoofRt={surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
 /** ROOF-1: the walkable surface: __fi2.rooftop (dev hosts) or Town's own (CX.r, every host: on futbolisland.app __fi2.rooftop is absent,
  *  so the views had no ground / floor there before ROOF-1). */
@@ -296,7 +296,7 @@ export const HAT_RE=/(^|-)(hat|hair|helmet|headband|cap)(-|$)/;
 export const STICK_TRAVEL=.19;
 /** MOBILE-FIX-1 A: a COPY of lib/town/floatingStick.ts FLOAT + floatStick (CAM-P0b: this chunk imports nothing first-load; pinned equal by
  *  tests/mobile-fix1.cjs): the floating stick read from its touch-down point (Town writes it on .joystick as data-ox / data-oy) */
-export const FLOAT={dead:8,full:60,curve:1.35,dz:.12} as const;
+export const FLOAT={dead:8,full:50,curve:1.35,dz:.12} as const;
 export function floatStick(o:{x:number;y:number},x:number,y:number){let dx=x-o.x,dy=y-o.y;const m=Math.hypot(dx,dy);
  if(m>FLOAT.full){const k=FLOAT.full/m;o.x=x-dx*k;o.y=y-dy*k;dx*=k;dy*=k;}const d=Math.min(m,FLOAT.full);if(d<=FLOAT.dead)return {x:0,y:0,followed:m>FLOAT.full};
  const u=(d-FLOAT.dead)/(FLOAT.full-FLOAT.dead),mag=FLOAT.dz+.001+(1-FLOAT.dz-.001)*Math.pow(u,FLOAT.curve);return {x:dx/d*mag,y:dy/d*mag,followed:m>FLOAT.full};}
@@ -517,7 +517,7 @@ function createRuntime(){
   // view's forward (the walker steering sideways, a look-around while standing) is aimed along the view (assist / goal finishes within it stay)
   if(bs&&bs.mode==='windup'){if(!aimed&&d.writing&&(d.target==='behind'||d.target==='eye')){const w=Math.atan2(Math.sin(d.yaw-bs.yaw),Math.cos(d.yaw-bs.yaw));if(Math.abs(w)>AIM_OFF)bs.yaw=d.yaw;}aimed=true;}else aimed=false;
   // the stick (core.ts STICK): keys or the thumb stick, read against the view on screen (Original = .857 / .515)
-  if(cx){const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
+  if(cx){cx.y=d.faceNow();/* REL-7 (h) */const a=d.stickInput(stick.x+(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0),stick.y+(held.has('s')||held.has('arrowdown')?1:0)-(held.has('w')||held.has('arrowup')?1:0));cx.c=a.c;cx.s=a.s;}
   /* CAM-SH (owner Dec 17: "remove the ring that's below the player, for walking, riding and flying"): with the camera views on, the
      player's own idle foot ring (Town.tsx 'player-foot-ring', cream #fff0b7, sized per ride) is not drawn in ANY view (Original too):
      -1 draw. Town sets its visibility every frame before this hook, so nothing to restore. KEPT: the same ring in its "hidden behind a

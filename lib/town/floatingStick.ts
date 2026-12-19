@@ -36,7 +36,7 @@ export const STICK_ZONE_SHARE = .55;
  *  origin (mutated: a "dragging base": past `full` px the origin follows the thumb, so a reversal answers at once). Dead zone `dead` px,
  *  then a soft curve to full tilt at `full` px. The magnitude it returns starts just past walkControl's STICK_DEAD_ZONE (shapeStick), so
  *  the first walking step is at `dead` px. The ring is drawn where it fits (clampAnchor): visual only. */
-export const FLOAT = { dead: 8, full: 60, curve: 1.35, dz: .12 } as const;
+export const FLOAT = { dead: 8, full: 50, curve: 1.35, dz: .12 } as const; // REL-7: full tilt at 50 px (was 60): a 40 px thumb travel turns briskly
 export function floatStick(o: { x: number; y: number }, x: number, y: number) {
   let dx = x - o.x, dy = y - o.y; const m = Math.hypot(dx, dy);
   if (m > FLOAT.full) { const k = FLOAT.full / m; o.x = x - dx * k; o.y = y - dy * k; dx *= k; dy *= k; }

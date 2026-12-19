@@ -20,13 +20,13 @@ ok('M1 A: the floating stick is neutral exactly at the touch-down point, whereve
  // the 390 x 844 ring (148 px) at the old clamp: a press at (160,450) used to sit 34 px right of the ring centre = 1.2 x the old travel
  const zone=F.stickZone(390,844,{top:0,right:0,bottom:34,left:0},60,166);assert.ok(Math.abs(zone.right-390*.55)<1e-9,'portrait zone = 55 % (Emotes at 166 no longer narrows it)');
  assert.ok(F.inRect(200,500,zone)&&!F.inRect(230,500,zone));});
-ok('M2 A: dead zone 8 px, soft monotonic curve to full tilt at 60 px; the first step clears walkControl\'s dead zone (walks at the floor)',()=>{
+ok('M2 A: dead zone 8 px, soft monotonic curve to full tilt at FLOAT.full (REL-7: 50 px); the first step clears walkControl\'s dead zone (walks at the floor)',()=>{
  let prev=0;for(let d=0;d<=80;d+=.5){const v=F.floatStick({x:0,y:0},d,0),m=Math.hypot(v.x,v.y);if(d<=8)assert.equal(m,0);else{assert.ok(m>=prev-1e-12&&m<=1+1e-12);}prev=m;}
  const just=F.floatStick({x:0,y:0},8.5,0),o=W.shapeStick(just.x,just.y,{x:0,z:0});assert.ok(Math.hypot(o.x,o.z)>=W.STICK_WALK_FLOOR-1e-9,'8.5 px walks');
- assert.ok(Math.hypot(...Object.values(F.floatStick({x:0,y:0},34,0)).slice(0,2))<.6,'half way is a soft push (analogue)');});
-ok('M3 A: the dragging base: past 60 px the origin follows the thumb, so a reversal answers at once',()=>{
- const o={x:100,y:600};for(let x=100;x<=260;x+=10)F.floatStick(o,x,600);assert.equal(o.x,200,'origin followed to 60 px behind the thumb');
- const back=F.floatStick(o,190,600);assert.ok(back.x<0,'70 px back = already pushing the other way');
+ assert.ok(Math.hypot(...Object.values(F.floatStick({x:0,y:0},29,0)).slice(0,2))<.6,'half way is a soft push (analogue)');});
+ok('M3 A: the dragging base: past FLOAT.full (REL-7: 50 px) the origin follows the thumb, so a reversal answers at once',()=>{
+ const o={x:100,y:600};for(let x=100;x<=260;x+=10)F.floatStick(o,x,600);assert.equal(o.x,260-F.FLOAT.full,'origin followed to FLOAT.full px behind the thumb (REL-7: 50)');
+ const back=F.floatStick(o,250-F.FLOAT.full,600);assert.ok(back.x<0,'10 px back past the origin = already pushing the other way');
  const o2={x:0,y:0};F.floatStick(o2,30,0);assert.deepEqual([o2.x,o2.y],[0,0],'inside the ring the origin never moves');});
 ok('M4 A: camViews reads the same stick (its CAM-P0b copy is pinned equal); Town draws the ring where it fits but reads from the touch',()=>{
  assert.deepEqual(JSON.parse(JSON.stringify(I.FLOAT)),JSON.parse(JSON.stringify(F.FLOAT)));
