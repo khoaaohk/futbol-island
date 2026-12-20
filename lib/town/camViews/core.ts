@@ -487,10 +487,16 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
  const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
  const cwS=newCw(),cwU=newPose();/* CAM-WALLS */
+ /** REL-12 (CAM-WALLS + LOOK-3): the ORDER under a roof. The wall rules pick the spot (cwStep's choice is made on the untilted spot, so a tilt
+  *  only lowers the ladder lens it is compared with); the up tilt's lowering then applies ON TOP of that spot (the same lookArm as the open-ground lens: down toward
+  *  floor + 0.7 m, in toward the up arm); its floor (coneGround, LOOK-3) may lift it back up but never above the under-roof height (under the
+  *  slab: the canopy-under spot is never undone by the tilt's floor). Before: the spot dropped the tilt (nursery: 1.41 m / 6.5 m back) or the
+  *  tilt dropped the spot (cw fading out), by heading */
+ const cwTilt=(U:Pose)=>{if(!(lkU>0))return;const y1=U.y;lookArm(U,env.px,env.pz,lkU,lkC,lkFl);const g=ctxOf()?.ground;if(g){const gy=coneGround(g,U.x,U.z)+Math.max(LOOK.arm.behind.y,ARM.ground+.1);if(U.y<gy){const ny=Math.min(gy,y1);U.ly+=ny-U.y;U.y=ny;}}};
  /** CAM-WALLS (5): an arrival (map travel / teleport) whose view heading has no room behind (a shelter wall: Kick-about Sands, the phone
   *  lens 1 m behind the head for 6 s+) takes the heading round the walker with the most room, from the first frame */
  const cwArr=(hd:number)=>{const c=CB&&chosen==='behind'&&!flyOn&&!fRide?ctxOf():undefined;return c?cwArriveHeading(c,F0.px,F0.py,F0.pz,hd):hd;},F0={px:0,py:0,pz:0};
- const LK=newLook(),S6=newPose();const LKC={x:0,y:0,z:0};let lkRide=false,lkPhone=false,lkFly=false,lkE=0,lkUp=0/* LOOK-3: the lowered lens's lift out of boxes (m) */,pendV:ViewId|null=null;/* LOOK-UP; LOOK-2: lkE = the tilt's extra pitch drawn (rate-capped), pendV = a view switch waiting for the tilt to ease off */
+ const LK=newLook(),S6=newPose();const LKC={x:0,y:0,z:0};let lkRide=false,lkPhone=false,lkFly=false,lkE=0,lkUp=0/* LOOK-3: the lowered lens's lift out of boxes (m) */,lkU=0,lkFl=0,lkC:{dh:number;y:number}=LOOK.arm.behind/* REL-12: the up tilt's lowering (share, floor, arm) for the under-roof spot */,pendV:ViewId|null=null;/* LOOK-UP; LOOK-2: lkE = the tilt's extra pitch drawn (rate-capped), pendV = a view switch waiting for the tilt to ease off */
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
  const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
@@ -709,10 +715,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     return;}
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
    live(target,al,B);
-   let lkP0=0;const lkF=smoother(flyK);{const p0=pitchOf(B),[lo,hi]=flyOn?lookLimitsFly(target,p0):lookLimits(target,p0,B.fov,!!f.ride,lkPhone);LK.lo=lo;LK.hi=hi;lkP0=p0;/* LOOK-UP stage A: the lens (orbit views) */if(!(LK.v>0)||lkF>=1)lkUp=0;
+   let lkP0=0;const lkF=smoother(flyK);{const p0=pitchOf(B),[lo,hi]=flyOn?lookLimitsFly(target,p0):lookLimits(target,p0,B.fov,!!f.ride,lkPhone);LK.lo=lo;LK.hi=hi;lkP0=p0;/* LOOK-UP stage A: the lens (orbit views) */if(!(LK.v>0)||lkF>=1){lkUp=0;lkU=0;}
     if(LK.v!==0&&target!=='eye'&&target!=='side'){if(lkF>0){/* flight: the lens orbits round the look point (over the flyer to look down, under it to look up). LOOK-2: Behind you's orbit runs AFTER the wall ladder (stage B): the ladder ran on the orbited lens high over the flyer and stepped (cruise 13.8 deg frames, a dash 154 deg); here S6 = its untilted lens */S6.x=B.x;S6.y=B.y;S6.z=B.z;S6.lx=B.lx;S6.ly=B.ly;S6.lz=B.lz;if(target!=='behind'){lookOrbitAt(S6,env.px,env.py+LOOK.q,env.pz,pitchToward(B,env.px,env.py+LOOK.q,env.pz)+LOOK.flyLens*LK.v);
       const g=ctxOf()?.ground;if(g){const gy=g(S6.x,S6.z)+LOOK.arm.behind.y;if(S6.y<gy){S6.ly+=gy-S6.y;S6.y=gy;}}}}
-     if(lkF>=1){B.x=S6.x;B.y=S6.y;B.z=S6.z;B.lx=S6.lx;B.ly=S6.ly;B.lz=S6.lz;}else{if(LK.v>0){const fy0=ctxOf()?.floor?.()??env.py,fl=Math.min(env.py,fy0),y0=B.y;lookArm(B,env.px,env.pz,Math.min(1,LK.v/Math.max(hi,1e-3))*LK.arm,lookArmOf(target,!!f.ride,lkPhone),fl);
+     if(lkF>=1){B.x=S6.x;B.y=S6.y;B.z=S6.z;B.lx=S6.lx;B.ly=S6.ly;B.lz=S6.lz;}else{if(LK.v>0){const fy0=ctxOf()?.floor?.()??env.py,fl=Math.min(env.py,fy0),y0=B.y;lkU=Math.min(1,LK.v/Math.max(hi,1e-3))*LK.arm;lkC=lookArmOf(target,!!f.ride,lkPhone);lkFl=fl;lookArm(B,env.px,env.pz,lkU,lkC,fl);
       const g=ctxOf()?.ground;if(g){const gy=coneGround(g,B.x,B.z)/* LOOK-3: the ground round the lens (a ramp's / kerb's edge under the lowered lens dropped it 0.8 m in one frame: an 8.4 deg pitch step) */+Math.max(LOOK.arm.behind.y,ARM.ground+.1);if(B.y<gy){B.ly+=gy-B.y;B.y=gy;}}/* Close / Original: no arm floor of their own. LOOK-2: Behind you too: the lens lowered over rising ground behind (the plaza steps) met the ladder's ground rule and the arm pulled in to 0.8 m (the back filled the frame) */
       /* LOOK-3 (LOOK-2's rooftop caveat: on the plaza's roof-finale ramp (60, -22) the lens lowered to the walker's floor + 0.7 m sat behind a
          1.6 m prop box (60, -24: obsTop = the walker's floor + 1.1) and the ladder pulled the arm in to 0.82 m: the back filled the frame):
@@ -968,7 +974,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      {const inCar=()=>!!ctx.vehicle?.(D.x,D.y,D.z)||!!ctx.walls?.query(D.x,D.z,0).some(o=>(o as {name?:string}).name==='train-car'&&D.y>(o.floor??-50)&&D.y<(o.top??99)&&Math.abs(D.x-o.x)<o.w/2&&Math.abs(D.z-o.z)<o.d/2);/* CAM-FIX-7: + the car boxes (a train moving into an eased / held spot) */
       for(let i=0;i<8&&inCar();i++){D.x=ax+(D.x-ax)*.7;D.y=ay+(D.y-ay)*.7;D.z=az+(D.z-az)*.7;hitRec.src='train';}}
      pushOff(ctx,ax,az,fy);/* a grazing arm (the walker 0.33 m off a wall, the arm along it) left the lens 5 cm off the face */
-     if(CB&&target==='behind'&&!flyOn&&!f.ride){/* CAM-WALLS (1) under a roof, (2) pitch, (3) the head on screen */cwStep(D,cwS,ctx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),Math.hypot(B.x-ax,B.z-az),fy,f.dt,jumped||f.reduced,cwU);}else{cwS.k=0;cwS.x=NaN;}
+     if(CB&&target==='behind'&&!flyOn&&!f.ride){/* CAM-WALLS (1) under a roof, (2) pitch, (3) the head on screen */cwStep(D,cwS,ctx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),Math.hypot(B.x-ax,B.z-az),fy,f.dt,jumped||f.reduced,cwU,cwTilt);}else{cwS.k=0;cwS.x=NaN;}
      /* CAM-FIX-8: the last step of the ladder (SHIFT -> DOLLY -> CRANE -> this): a lens still too near for the walker's share of the
         frame (an arm held short under station eaves / an awning: 0.36-0.38 of a desktop screen) widens the field of view instead */
      {let want=0;if(target==='behind'&&!flyOn){const d=Math.hypot(D.x-env.px,D.y-env.py-.9,D.z-env.pz),cap=env.aspect<1?WIDE.phone:WIDE.desk,t=1.8/(2*Math.max(.5,d)*cap);
@@ -1196,8 +1202,9 @@ export function cwFrame(D:Pose,ctx:ArmCtx,px:number,py:number,pz:number,fy:numbe
  const off=angWrap(Math.atan2(hx,hz)-Math.atan2(fx,fz)),wH=clamp01((hd-CW.keepFrom)/CW.keepFade),limW=CW.keep*halfW+(Math.PI-CW.keep*halfW)*(1-wH)/* a lens near the walker: the bearing swings fast (no yaw steps): faded out */;
  if(Math.abs(off)>limW){const r=off-Math.sign(off)*limW,c=Math.cos(r),s=Math.sin(r);/* the look point turned round the lens by r (yaw) */D.lx=D.x+fx*c+fz*s;D.lz=D.z-fx*s+fz*c;}}
 /** (1) eased: the under-roof spot (relative to the walker) blended over the ladder's lens */
-export function cwStep(D:Pose,s:CwState,ctx:ArmCtx,px:number,py:number,pz:number,h:number,arm:number,fy:number,dt:number,snap:boolean,U:Pose){
+export function cwStep(D:Pose,s:CwState,ctx:ArmCtx,px:number,py:number,pz:number,h:number,arm:number,fy:number,dt:number,snap:boolean,U:Pose,tilt?:(U:Pose)=>void){
  const want=cwUnder(ctx,px,py,pz,h,arm,fy,U,D)&&(Math.hypot(D.x-px,D.z-pz)<Math.hypot(U.x-px,U.z-pz)-.3||D.y>U.y+.15);
+ if(want&&tilt)tilt(U);/* REL-12: the up tilt on top of the chosen spot */
  if(want){const nx=U.x-px,ny=U.y-py,nz=U.z-pz,lx=U.lx-px,ly=U.ly-py,lz=U.lz-pz;
   if(s.x!==s.x||snap||s.k<.01){s.x=nx;s.y=ny;s.z=nz;s.lx=lx;s.ly=ly;s.lz=lz;}else{const r=1-Math.exp(-CW.follow*dt);s.x+=(nx-s.x)*r;s.y+=(ny-s.y)*r;s.z+=(nz-s.z)*r;s.lx+=(lx-s.lx)*r;s.ly+=(ly-s.ly)*r;s.lz+=(lz-s.lz)*r;}}
  s.on=want;const t=want?1:0;s.k=snap?t:s.k+(t-s.k)*(1-Math.exp(-(t>s.k?CW.inRate:CW.outRate)*dt));if(!want&&s.k<.01){s.k=0;s.x=NaN;}

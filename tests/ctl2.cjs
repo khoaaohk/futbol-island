@@ -184,5 +184,21 @@ ok('CA back to a wall, turning: pitch >= -40 deg with the lens >= 1.2 m off the 
   for(let i=0;i<240;i++){st.step(phone?.8:1,0);const c=st.cam.position,hd=Math.hypot(c.x-st.p.x,c.z-st.p.z),P=st.pitch*DEG;minPall=Math.min(minPall,P);if(hd>=1.2)minP=Math.min(minP,P);maxUp=Math.max(maxUp,c.y-st.p.y-1.6);{const w=headNdc(st,1);if(Math.abs(w.x)>1.05||Math.abs(w.y)>1.05||w.z>1)offW++;}const v=headNdc(st);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05||v.z>1){off++;if(V==='caoff'&&core===C){const d=st.d.debug();console.log('OFF',n,phone,i,'ndc',v.x.toFixed(2),v.y.toFixed(2),v.z.toFixed(3),'hd',hd.toFixed(2),'camH',(c.y-st.p.y).toFixed(2),'pitch',P.toFixed(0),'c',d.crane,'s',d.slide,'d',d.dolly,'cw',d.cw,'lift',d.lift,'fov',st.cam.fov.toFixed(0),'near',st.cam.near);}}if(pp!==null)ps=Math.max(ps,Math.abs(P-pp));if(V==='ca'&&core===C&&pp!==null&&Math.abs(P-pp)>8){const d=st.d.debug();console.log(n,phone,i,'pitch',pp.toFixed(1),'->',P.toFixed(1),'hd',hd.toFixed(2),'camH',(c.y-st.p.y).toFixed(2),'c',d.crane,'s',d.slide,'d',d.dolly,'cw',d.cw,'lift',d.lift,'fov',st.cam.fov.toFixed(0));}pp=P;}
   rows.push((core===C?'':'REF ')+n+(phone?'/p':'/d')+' pitch '+minP.toFixed(0)+' (over the head '+minPall.toFixed(0)+') up '+maxUp.toFixed(1)+' off '+off+' waist off '+offW+' pitch step '+ps.toFixed(1));if(core===C&&(minP< -40.5||off>6))bad.push(rows[rows.length-1]);}
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+/* ---- REL-12 (Dec 19): CAM-WALLS + LOOK-3 together: a look-up drag at the wall places and under the canopies. The wall rules (cwStep under a
+   roof, cwFrame) decide the lens; the up tilt lowers it ON TOP (the under-roof spot lowered, never lifted into / over the slab by the tilt's floor
+   or the prop lift) ---- */
+const tiltUp=(st,deg=300)=>{for(let i=0;i<10;i++){st.d.orbitBy(0,true);st.d.pitchBy(deg/10/DEG);st.step(0,0);}st.d.orbitBy(0,false);};
+ok('CB look up at walls + under canopies: the lens under the slab over the walker while tilted (never in / over it), the head in frame, the tilt drawn >= 8 deg up, pitch steps <= 6.5 deg a frame, desk + phone x 4 headings',()=>{const rows=[],bad=[];
+ const PL=[...CWP.map(q=>[q[0],q[1],q[2],0]),...SPIN.filter(q=>!/nursery/.test(q[0]))];
+ for(const core of REF?[CR,C]:[C])for(const pl of PL)for(const phone of [false,true]){const [n,x,z,f0,co]=pl;let over=0,roofs=0,off=0,minTilt=99,ps=0,minArm=99;
+  for(let k=0;k<4;k++){const st=rig({x,z,face:(f0||0)+k*Math.PI/2,phone,co:co||{},core}).settle(90),p0=st.pitch*DEG;let pp=p0;
+   const rec=()=>{const c=st.cam.position,P=st.pitch*DEG;ps=Math.max(ps,Math.abs(P-pp));pp=P;const fl=C.cwRoofAt(st.ctx,st.p.x,st.p.y,st.p.z);if(fl===fl&&c.y>=fl-.05)over++;};
+   for(let i=0;i<10;i++){st.d.orbitBy(0,true);st.d.pitchBy(30/DEG);st.step(0,0);rec();}st.d.orbitBy(0,false);for(let i=0;i<50;i++){st.step(0,0);rec();}
+   const c=st.cam.position,fl=C.cwRoofAt(st.ctx,st.p.x,st.p.y,st.p.z);if(fl===fl)roofs++;const v=headNdc(st);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05||v.z>1)off++;
+   minTilt=Math.min(minTilt,st.pitch*DEG-p0);minArm=Math.min(minArm,Math.hypot(c.x-st.p.x,c.z-st.p.z));
+   if(V==='cb')console.log(n,phone,k,'p0',p0.toFixed(1),'p',(st.pitch*DEG).toFixed(1),'lens',(c.x-st.p.x).toFixed(2),(c.y-st.p.y).toFixed(2),(c.z-st.p.z).toFixed(2),'fl',fl,'ndc',v.x.toFixed(2),v.y.toFixed(2),JSON.stringify(st.d.debug()).slice(0,120));}
+  rows.push((core===C?'':'REF ')+n+(phone?'/p':'/d')+' roof '+roofs+'/4 over '+over+' off '+off+' tilt >= '+minTilt.toFixed(1)+' arm >= '+minArm.toFixed(2)+' step '+ps.toFixed(1));
+  if(core===C&&(over||off||minTilt<8||ps>6.5))bad.push(rows[rows.length-1]);}
+ console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
