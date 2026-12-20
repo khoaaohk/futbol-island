@@ -210,5 +210,12 @@ ok('CC CAM-4: moving car = object for crane / lift (standing = architecture); ar
  assert.equal(C.cwArriveHeading(open,0,0,0,0),0,'nobody: the heading kept');assert.ok(C.cwFolkOnLine(withF,0,0,0,6),'the character 3 m behind is on the line');
  const h=C.cwArriveHeading(withF,0,0,0,0);assert.ok(Math.abs(h)>.5&&!C.cwFolkOnLine(withF,0,0,h,6),'turned off it: '+h.toFixed(2));
  folk[0].x=4;assert.equal(C.cwArriveHeading(withF,0,0,0,0),0,'a character 4 m to the side: kept');});
+/* CAM-4 (1): REL-12's tree route (-120, -192) walking +z past a 5.2 m crown (-123, -189.3): the arm cut by the crown is pulled in along its line,
+   the look kept (cwFrame's waist / pitch rules not on a tree cut): no rise-and-return (pitch down > 10 deg that comes back within 3 s), desk + phone */
+ok('CD CAM-4 tree route: a walk past a crown, no look-down-and-back (> 10 deg), desk + phone',()=>{const rows=[],bad=[];
+ for(const core of REF?[CR,C]:[C])for(const phone of [false,true]){const st=rig({x:-120,z:-192,face:0,phone,core}).settle(90);const P=[];for(let i=0;i<360;i++){st.step(0,-1);P.push(st.pitch*DEG);}
+  let rr=0;for(let i=0;i<P.length;i++){let mi=-1;for(let j=i+1;j<P.length&&j-i<180;j++){if(mi<0&&P[j]<P[i]-10)mi=j;if(mi>=0&&P[j]>=P[i]-3){rr++;i=j;break;}}}
+  rows.push((core===C?'':'REF ')+(phone?'phone':'desk')+' moved '+Math.hypot(st.p.x+120,st.p.z+192).toFixed(1)+' m, pitch '+Math.min(...P).toFixed(1)+'..'+Math.max(...P).toFixed(1)+' rr '+rr);if(core===C&&rr)bad.push(rows[rows.length-1]);}
+ console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
