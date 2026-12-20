@@ -288,7 +288,8 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
    return near?{key:STORE_FOCUS_KEY,distance:Math.sqrt(best)}:null;
   },
   /** round4-Q8: the outline handle (probes: hover / built) */get outlines(){return outlines;},
-  dispose(){gone=true;storeDoor.enter=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
+  dispose(){gone=true;storeDoor.enter=null;/* AUDIT20-FIX (Dec 20): the fronts are let go by distance (mount.ts s2Stores, S2_RELEASE_M) after a map trip / train: the
+    prompt lives in its own HUD root on <body> and stayed shown wherever the player went; hide it with the fronts */if(goEl){goEl.hidden=true;}goEl=null;near=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);unsub();storePanel.close();mesh?.removeFromParent();geo?.dispose();map?.dispose();material?.dispose();mesh=null;geo=null;map=null;},
  };
  return api;
 }
