@@ -93,6 +93,16 @@ const lineHit=(c,p,boxes)=>boxes.some(B=>[1,1.5].some(y=>C.segEntry(c.x,c.y,c.z,
 const inBox=(c,boxes)=>boxes.some(B=>Math.abs(c.x-B.x)<B.w/2&&Math.abs(c.z-B.z)<B.d/2&&c.y>B.floor&&c.y<B.top);
 const awnNear=(x,z)=>AWN.filter(B=>Math.abs(B.x-x)<B.w/2+9&&Math.abs(B.z-z)<B.d/2+9);
 
+if(V==='arr'){for(const phone of [false,true])for(const fc of [0,Math.PI/2,Math.PI,-Math.PI/2]){const st=rig({x:11,z:-30,face:0,phone}).settle(60),s1=standAt(-97.5,-201.7,0);st.p.x=s1.x;st.p.z=s1.z;st.p.vx=st.p.vz=0;st.p.face=fc;const o=[];
+ for(let i=0;i<70;i++){st.step(0,0);const c=st.cam.position;if(i%6===0)o.push(Math.hypot(c.x-st.p.x,c.y-st.p.y-1.6,c.z-st.p.z).toFixed(1)+'/'+(st.yaw*DEG).toFixed(0)+'/'+(st.body*DEG).toFixed(0));}console.log(phone?'P':'D',(fc*DEG).toFixed(0),o.join(' '));}process.exit(0);}
+if(V==='replay'){/* CAM-5: replay a browser route (cam5 raw-*.json G rows: t, yaw, pitch, dist, ndc x / y, face deg, x, z, y, camH) through the director */
+ const R=JSON.parse(fs.readFileSync(process.env.RP,'utf8')),G=R.G,m=process.env.RP_M||'bike',core=REF?CR:C,phone=!!process.env.RP_P;const g0=G[0];const st=rig({x:g0[7],z:g0[8],face:g0[6]/DEG,ride:m==='walk'?undefined:m,core,phone}).settle(60);
+ for(let i=1;i<G.length;i++){const g=G[i],q=G[i-1],dt=Math.max(.001,(g[0]-q[0])/1000);const p=st.p;p.vx=(g[7]-q[7])/dt;p.vz=(g[8]-q[8])/dt;p.x=g[7];p.z=g[8];p.y=g[9];p.face=g[6]/DEG;
+  st.d.pre(st.cam);st.d.post(st.cam,{dt,px:p.x,py:p.y,pz:p.z,face:p.face,vx:process.env.RP_DEV?p.vx:0,vz:process.env.RP_DEV?p.vz:0,jv:Math.hypot(p.vx,p.vz),bits:0,reduced:false,phone,lowFar:160,ride:m!=='walk'});st.d.end(st.cam);
+  const fw=new T.Vector3();st.cam.getWorldDirection(fw);const c=st.cam.position,d=st.d.debug(),pit=Math.asin(fw.y)*DEG,dist=Math.hypot(c.x-p.x,c.y-p.y-1,c.z-p.z);
+  if(i%(+process.env.RP_N||3)===0||d.crane>.05)console.log(Math.round(g[0]-g0[0]),'P',p.x.toFixed(2),p.z.toFixed(2),'v',p.vx.toFixed(1),p.vz.toFixed(1),'pit',pit.toFixed(1),'dist',dist.toFixed(2),'| live pit',g[2],'dist',g[3],'| cr',(+d.crane).toFixed(2),'lift',(+d.lift).toFixed(2),'hit',JSON.stringify(d.hit||'').slice(0,40),'gov',d.gov,'db',d.db,'arm',d.arm);}
+ process.exit(0);}
+if(V==='box'){const [qx,qz]=(process.env.BOX_AT||'-37.5,-103').split(',').map(Number);for(const B of solid)if(Math.abs(qx-B.x)<B.w/2+3&&Math.abs(qz-B.z)<B.d/2+3)console.log('solid',B.name||B.kind||'',B.x,B.z,B.w,B.d,B.floor,B.top);const cx=mkCtx({});for(const k of ['walls','roofs','crowns','obs'])for(const B of cx[k].query(qx,qz,8))console.log(k,B.name||B.kind||'',+B.x.toFixed(1),+B.z.toFixed(1),+B.w.toFixed(1),+B.d.toFixed(1),B.floor,B.top,C.isArch(B));}
 if(V==='arm'){const ctx=mkCtx({});const h={src:'',box:null};console.log('armFree',C.armFree(116,0,-105,{x:116,y:3,z:-111.5},ctx,h),h.src,JSON.stringify(h.box),'roofs q',JSON.stringify(ctx.roofs.query(116,-108,4).filter(b=>b.top<4)));}
 ok('C1 the awning camera boxes = every awning the comic facades draw (count + each box within 2 cm)',()=>{const got=sceneAwnings();
  if(process.env.CTL2_WRITE==='1'){const f=path.join(base,'lib/town/camViews/awnings.ts'),s=fs.readFileSync(f,'utf8'),lines=[];for(let i=0;i<got.length;i+=6)lines.push(' '+got.slice(i,i+6).map(q=>q.join(',')).join(', '));
@@ -216,6 +226,22 @@ ok('CD CAM-4 tree route: a walk past a crown, no look-down-and-back (> 10 deg), 
  for(const core of REF?[CR,C]:[C])for(const phone of [false,true]){const st=rig({x:-120,z:-192,face:0,phone,core}).settle(90);const P=[];for(let i=0;i<360;i++){st.step(0,-1);P.push(st.pitch*DEG);}
   let rr=0;for(let i=0;i<P.length;i++){let mi=-1;for(let j=i+1;j<P.length&&j-i<180;j++){if(mi<0&&P[j]<P[i]-10)mi=j;if(mi>=0&&P[j]>=P[i]-3){rr++;i=j;break;}}}
   rows.push((core===C?'':'REF ')+(phone?'phone':'desk')+' moved '+Math.hypot(st.p.x+120,st.p.z+192).toFixed(1)+' m, pitch '+Math.min(...P).toFixed(1)+'..'+Math.max(...P).toFixed(1)+' rr '+rr);if(core===C&&rr)bad.push(rows[rows.length-1]);}
+ console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+/* CAM-5 (1; AUDIT-LIVE-DEC19B #1: after CAM-4 the Rua alley (-37.5, -110) on bike / moped craned + rose-and-returned (tilt range 63 deg, arm
+   0.9-1.3 m, player off screen 2-3 frames; before: 0) and the Community Park (11, -30) walk tilted 53 deg, arm 0.6 m, 6 frames off): Behind you, +z, forward 6 s */
+ok('CE CAM-5 Rua alley + Community Park routes: no crane / rise-and-return, pitch range < 20 deg, arm >= 1.5 m, head in frame (desk + phone, walk / bike / moped)',()=>{const rows=[],bad=[];
+ for(const core of REF?[CR,C]:[C])for(const [x,z,a] of (process.env.CE_R?JSON.parse(process.env.CE_R):[[-37.2,-110,0],[-36.5,-110,0],[-38.8,-110,0],[11,-30,0],[11.6,-30,0]]))for(const m of ['walk','bike','moped'])for(const phone of [false,true]){const st=rig({x,z,face:a,phone,ride:m==='walk'?undefined:m,core}).settle(60);let cr=0,c0=false,li=0,l0=false,off=0,minA=99;const P=[];
+  for(let i=0;i<(m==='walk'?420:360);i++){st.step(0,-1);const d=st.d.debug();if(d.crane>.5&&!c0)cr++;c0=d.crane>.5;if(d.lift>.3&&!l0)li++;l0=d.lift>.3;if(i>=60){P.push([st.t,st.pitch*DEG]);const c=st.cam.position;minA=Math.min(minA,Math.hypot(c.x-st.p.x,c.y-st.p.y-1.2,c.z-st.p.z));const v=headNdc(st,m==='walk'?1.7:1.5);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05||v.z>1)off++;}
+   if(V==='ce'&&core===C&&i%6===0&&x<0===(process.env.CE_X!=='park')&&m===(process.env.CE_M||'bike')&&phone===!!process.env.CE_P){const c=st.cam.position;console.log(i,'p',st.p.x.toFixed(1),st.p.z.toFixed(1),'pitch',(st.pitch*DEG).toFixed(1),'rel',(c.x-st.p.x).toFixed(1),(c.y-st.p.y).toFixed(1),(c.z-st.p.z).toFixed(1),JSON.stringify(d).slice(0,260));}}
+  let rr=0;for(let i=0;i<P.length;i++){const p0=P[i][1];let lo=false;for(let j=i+1;j<P.length&&P[j][0]-P[i][0]<3;j++){if(P[j][1]<p0-10)lo=true;if(lo&&P[j][1]>=p0-3){rr++;i=j;break;}}}
+  const pr=Math.max(...P.map(q=>q[1]))-Math.min(...P.map(q=>q[1]));const row=(core===C?'':'REF ')+m+'@'+x+','+z+(phone?'/p':'/d')+' crane '+cr+' lift '+li+' rr '+rr+' pitch '+pr.toFixed(1)+' arm >= '+minA.toFixed(1)+' off '+off+' moved '+Math.hypot(st.p.x-x,st.p.z-z).toFixed(0);rows.push(row);if(core===C&&(cr||rr||pr>=20||minA<1.5||off))bad.push(row);}
+ console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+/* CAM-5 (5; AUDIT-LIVE-DEC19B: the phone camera button Behind you -> Close: a 53 deg yaw step in one frame; a 180 deg swing went over the head):
+   a view switch blends round the player: per-frame yaw step <= 30 deg at 30 fps (the swing spread over the blend), the lens never over the head */
+ok('CF CAM-5 view switch Behind you -> Close / Close -> Behind you while standing: yaw step <= 22 deg a frame (30 fps; live 60-79), the lens >= 1 m out',()=>{const rows=[],bad=[];
+ for(const core of REF?[CR,C]:[C])for(const phone of [false,true])for(const fd of [0,60,120,155,180,-120]){const st=rig({x:11,z:-50,face:fd/DEG,phone,core}).settle(90);let ms=0,mr=99;
+  for(const v of ['close','behind']){let py=st.yaw;st.d.setView(v);for(let i=0;i<45;i++){st.step(0,0,1/30);const c=st.cam.position;mr=Math.min(mr,Math.hypot(c.x-st.p.x,c.z-st.p.z));ms=Math.max(ms,Math.abs(C.angWrap(st.yaw-py))*DEG);py=st.yaw;}}
+  const row=(core===C?'':'REF ')+(phone?'p':'d')+' face '+fd+' step '+ms.toFixed(1)+' r>= '+mr.toFixed(2);rows.push(row);if(core===C&&(ms>22||mr<1))bad.push(row);}
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -190,6 +190,12 @@ ok('D8 TAKE-OFF while tilted (browser 7-10 deg steps from the ramp): steps <= 6 
  for(const desk of [true,false])for(const vy of [3,8]){const st=rampRig({desk,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const dt=desk?1/60:1/30;let pp=camOf(st),ms=0;
   for(let i=0;i<4/dt;i++){st.p.y=Math.min(28,st.p.y+vy*dt*Math.min(1,i*dt/.5));st.step(dt,1);const q=camOf(st);ms=Math.max(ms,Math.abs(C.angWrap(q.y-pp.y))*DEG,Math.abs(q.p-pp.p)*DEG);pp=q;}
   assert.ok(ms<=6.01,(desk?'desk':'phone')+' vy '+vy+' step '+ms.toFixed(2));}});
+/* CAM-5 (4; AUDIT-LIVE-DEC19B: a take-off while looking up, desktop: the flyer above the top of the frame 20-23 frames): the flyer (feet + 1 m) stays in frame */
+ok('D11 TAKE-OFF while tilted: the flyer in frame every frame (desktop + phone, climb 3 / 8 / 14 m/s), steps <= 6 deg',()=>{const rows=[];
+ for(const desk of [true,false])for(const vy of [3,8,14]){const st=rampRig({desk,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const dt=desk?1/60:1/30;let off=0,top=-9,pp=camOf(st),ms=0;
+  for(let i=0;i<4/dt;i++){st.p.y=Math.min(40,st.p.y+vy*dt*Math.min(1,i*dt/.5));st.step(dt,1);const q=camOf(st);ms=Math.max(ms,Math.abs(C.angWrap(q.y-pp.y))*DEG,Math.abs(q.p-pp.p)*DEG);pp=q;const n=st.ndc(st.p.x,st.p.y+1,st.p.z);top=Math.max(top,n.y);if(n.y>1)off++;}
+  rows.push((desk?'desk':'phone')+' vy '+vy+' top '+top.toFixed(2)+' off '+off+' step '+ms.toFixed(1));assert.ok(off===0&&ms<=6.01,rows[rows.length-1]);}
+ console.log('  '+rows.join('; '));});
 ok('D9 PHONE FRAMING looking up (portrait): the up arm 4.4 m (ride 4.8) when clear, the head + shoulders in frame, the drawn walker <= 30 % of the screen height; desktop unchanged (2.8 m); a stop under LOOK.stopReset keeps the walking clock',()=>{
  assert.equal(C.lookArmOf('behind',false,true).dh,5);assert.equal(C.lookArmOf('behind',true,true).dh,5.4);/* CAM-4: 4.4 / 4.8 -> 5 / 5.4 */assert.equal(C.lookArmOf('behind',false).dh,2.8);assert.equal(C.lookArmOf('classic',false,true).dh,14);
  for(const desk of [false,true])for(const view of ['behind','close']){const st=rig({desk,view,ctx:flat,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const p=st.p,h=st.ndc(p.x,1.75,p.z),s=st.ndc(p.x,1.35,p.z),f=st.ndc(p.x,0,p.z);

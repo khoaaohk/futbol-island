@@ -266,6 +266,12 @@ const CAM_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
    the draw; re-derived from its parent each call: idempotent), so no system's own tag code changes and Original draws exactly as today. */
 /** CAM-P0d: Behind / Eye hide characters beyond this of the walker (m; heat: see core.ts LOW_FAR) */
 const FOLK_FAR={desktop:50,phone:40};
+/** CAM-5 (6; AUDIT-LIVE-DEC19B: after map jumps on the phone a townsperson stood between the lens and the walker, a big blue cap filling the lower
+ *  left): a character in the FOREGROUND of the lens line (within LENS_LINE.near m of the lens, LENS_LINE.side m of the line to the walker, at
+ *  least LENS_LINE.gap m short of the walker) is hidden with the near-lens rule below (Behind you / Close; not Eye level, not Original) */
+export const LENS_LINE={near:3.5,side:1.2,gap:1} as const;
+export function folkOnLens(x:number,z:number,cx:number,cz:number,px:number,pz:number){const lx=px-cx,lz=pz-cz,L=Math.hypot(lx,lz);if(L<LENS_LINE.gap+.3)return false;const ux=lx/L,uz=lz/L,dx=x-cx,dz=z-cz,t=dx*ux+dz*uz;
+ return t>-.3&&t<Math.min(LENS_LINE.near,L-LENS_LINE.gap)&&Math.abs(dx*uz-dz*ux)<LENS_LINE.side;}
 const TAG={w:156,wPhone:128,side:10,bottom:96,bottomPhone:200,bottomLand:120};
 type M4={elements:number[]};
 type Spr={matrixWorld:M4&{multiplyMatrices(a:M4,b:M4):unknown};matrix:M4;parent:{matrixWorld:M4}|null;material:{depthTest?:boolean;depthFunc?:number}};
@@ -580,7 +586,7 @@ function createRuntime(){
   // (Behind / Eye) characters beyond FOLK_FAR of the walker are hidden too (heat: they drew 30+ calls on the horizon line, one watering
   // townsperson = 16; core.ts LOW_FAR has the measured grid)
   if(d.writing&&d.target!=='classic'){const c=cam.position,low=d.target==='behind'||d.target==='eye',ff=folkFar*folkFar;for(const r of beans){if(!r.visible)continue;const m=r.matrixWorld.elements,x=m[12],y=m[13],z=m[14];
-   if(low&&(x-P.x)*(x-P.x)+(z-P.z)*(z-P.z)>ff||Math.abs(x-c.x)<2.2&&Math.abs(z-c.z)<2.2&&Math.hypot(x-c.x,y+1-c.y,z-c.z)<(d.target==='eye'?2:1.4)/* CAM-P0i: Eye level: a townsperson within 2 m of the lens filled a third of the screen (the lighthouse) */){r.visible=false;hid.push(r);}}}
+   if(low&&(x-P.x)*(x-P.x)+(z-P.z)*(z-P.z)>ff||Math.abs(x-c.x)<2.2&&Math.abs(z-c.z)<2.2&&Math.hypot(x-c.x,y+1-c.y,z-c.z)<(d.target==='eye'?2:1.4)/* CAM-P0i: Eye level: a townsperson within 2 m of the lens filled a third of the screen (the lighthouse) */||d.target!=='eye'&&folkOnLens(x,z,c.x,c.z,P.x,P.z)){r.visible=false;hid.push(r);}}}
   // Eye level's ball marker (football teaching: "the ball is here"): the walker's own foot ring (same mesh + material: +0 programs),
   // a second copy at the ball on the ground while the ball is loose or at the feet within 25 m
   if(eye&&bs&&bd>2.5&&bd<25&&(bs.mode==='attached'||bs.mode==='return'||bs.mode==='drop')){/* the ball away from the feet (a loose ball): its ring */if(!ring){let sc=pl.root as unknown as Obj3;while(sc.parent)sc=sc.parent;const fr0=sc.getObjectByName('player-foot-ring');if(fr0){ring=fr0.clone();ring.scale.setScalar(.72);sc.add(ring);}}
