@@ -20,7 +20,7 @@ export const BOOK_TALK_ES:Readonly<Record<string,BookTalk>>={
   'La mamá de Marcus tenía más de un trabajo para sacar adelante a sus hijos. ¿Quién te ayuda a ti a poder jugar?',
   'En 2020 Marcus escribió una carta abierta para que los niños siguieran teniendo el almuerzo gratis de la escuela. ¿Para qué usarías tú tu voz?',
   'Su penal en la final de la Eurocopa pegó en el poste, y después la gente de su barrio llenó su mural de corazones. ¿Cómo apoyas a un compañero que falló?'],
-  practice:{title:'Para practicar (extremo)',text:'Un compañero te pasa el balón a la banda. Controla hacia adentro y tira a la portería en dos toques. Haz cinco por la izquierda y cinco por la derecha.',link:{path:D+'crossing-and-finishing',name:'Ejercicio: centro y remate'}},
+  practice:{title:'Para practicar (extremo)',text:'Un compañero te pasa el balón a la banda. Controla hacia adentro y tira al arco en dos toques. Haz cinco por la izquierda y cinco por la derecha.',link:{path:D+'crossing-and-finishing',name:'Ejercicio: centro y remate'}},
   lesson:{text:'Un extremo le da amplitud al equipo. Cuando entra hacia el centro, deja la banda libre para que suba el lateral.',link:{path:P+'winger',name:'Qué hace un extremo'}}},
  zidane:{questions:[
   'Zinedine creció en Marsella, hijo de padres de Cabilia, en Argelia: dos hogares, una historia. ¿De dónde viene tu familia?',
