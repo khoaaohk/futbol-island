@@ -230,7 +230,13 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
  let clock=0,active=0,lastStart:{kind:PropReactionKind;x:number;y:number;z:number;dress:boolean;puff:boolean;/** the prop's height, m (audit 3: a pot's puff is smaller) */h:number}|null=null;
  const stats={hits:0,started:0,reducedHits:0,dropped:0,idleUpdates:0,activeUpdates:0,vertexWrites:0,uploads:0,
   /** kick-react3: GPU readbacks (one per part per hit), their total / worst time (ms), GPU writes, hits dropped for no buffer */
-  readbacks:0,readbackMs:0,readbackMaxMs:0,gpuWrites:0,gpuMissing:0};
+  readbacks:0,readbackMs:0,readbackMaxMs:0,gpuWrites:0,gpuMissing:0,
+  /** stall-freeze (Dec 20 2026): reactions stopped by an error (the prop then plays its sound only), hits refused because a CPU run
+   *  no longer fits its array (freed geometry) */
+  errors:0,unfit:0};
+ let errLogged=false;
+ /** The part's run lies inside its attribute's CPU array (a freed array is empty: lib/graphics/geometryCopies.ts). */
+ const fits=(part:PropPart)=>((part.attribute.array as Float32Array|undefined)?.length??0)>=(part.start+part.count)*3;
  let gpuWarmed=false;const warmRun=new Float32Array(3);
  const onGpu=(p:{dress?:true;parts:PropPart[]})=>!!(gpu&&p.dress&&p.parts.some(q=>gpu.freed(q.attribute)));
 
@@ -245,13 +251,23 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
  }
  function restore(s:Slot){
   const p=props[s.prop];let o=0;
-  for(let k=0;k<p.parts.length;k++){const part=p.parts[k],a=part.attribute;
-   if(s.gpu){gpu!.write(a,part.start*3,s.orig!,o,part.count*3);stats.gpuWrites++;}
-   else{(a.array as Float32Array).set(s.orig!.subarray(o,o+part.count*3),part.start*3);upload(part,0,part.count);}
-   o+=part.count*3;}
-  if(p.light&&p.style.flicker){const m=p.light.mesh.instanceMatrix.array,b=p.light.index*16;m[b]=s.light0;m[b+10]=s.light2;p.light.mesh.instanceMatrix.addUpdateRange(b,16);p.light.mesh.instanceMatrix.needsUpdate=true;}
-  if(p.followers)for(const f of p.followers)f(null);
-  p.slot=-1;s.prop=-1;active--;
+  // stall-freeze: the slot is released even when a write throws (a slot that throws every frame froze the 3D view), and a CPU run
+  // that no longer fits its array is skipped rather than thrown on.
+  try{
+   for(let k=0;k<p.parts.length;k++){const part=p.parts[k],a=part.attribute;
+    if(s.gpu){gpu!.write(a,part.start*3,s.orig!,o,part.count*3);stats.gpuWrites++;}
+    else if(fits(part)){(a.array as Float32Array).set(s.orig!.subarray(o,o+part.count*3),part.start*3);upload(part,0,part.count);}
+    o+=part.count*3;}
+   if(p.light&&p.style.flicker){const m=p.light.mesh.instanceMatrix.array,b=p.light.index*16;m[b]=s.light0;m[b+10]=s.light2;p.light.mesh.instanceMatrix.addUpdateRange(b,16);p.light.mesh.instanceMatrix.needsUpdate=true;}
+   if(p.followers)for(const f of p.followers)f(null);
+  }finally{p.slot=-1;s.prop=-1;active--;}
+ }
+ /** stall-freeze: an error in prop i's reaction never reaches the frame loop: its slot is released (originals put back where they
+  *  fit), the prop plays its sound only for the rest of the session, counted in stats.errors, logged once. */
+ function fail(i:number,e:unknown){
+  const p=props[i];stats.errors++;if(!p)return;p.animatable=false;
+  if(p.slot>=0){const s=slots[p.slot];if(s.prop===i){try{restore(s);}catch{/* released in restore's finally */}}else p.slot=-1;}
+  if(!errLogged){errLogged=true;console.warn('[propReactions] a prop stopped reacting (sound only from now on):',p.kind,i,e);}
  }
  // The motion of the slot being updated, for followers (set just before they are called; no allocation per frame).
  let mTheta=0,mShake=0,mA=0,mB=0,mJolt=0,mBob=0,mUx=0,mUz=1,mPx=0,mPy=0,mPz=0,mInvH=1,mOx=0,mOy=0,mOz=0;
@@ -270,6 +286,9 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
   */
  function hit(x:number,y:number,z:number,vx:number,vz:number,reduced=false):PropReactionCue|null{
   const i=find(x,y,z);if(i<0)return null;
+  try{return start(i,x,y,z,vx,vz,reduced);}catch(e){fail(i,e);return props[i].style.cue;}
+ }
+ function start(i:number,x:number,y:number,z:number,vx:number,vz:number,reduced:boolean):PropReactionCue|null{
   const p=props[i],style=p.style,speed=Math.hypot(vx,vz);
   if(!(speed>=style.minSpeed)||clock<p.readyAt)return null;
   p.readyAt=clock+style.cooldown;stats.hits++;
@@ -277,8 +296,10 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
   if(!p.animatable){stats.dropped++;return style.cue;}
   let s=p.slot>=0?slots[p.slot]:undefined;
   if(!s){const free=slots.findIndex(s=>s.prop<0);if(free<0){stats.dropped++;return style.cue;}
-   s=slots[free];s.orig??=new Float32Array(capacity*3);
    const g=onGpu(p);let o=0;
+   // stall-freeze: a CPU run whose array was freed cannot be copied, moved or put back: the sound only, for the session
+   if(!g&&!p.parts.every(fits)){p.animatable=false;stats.unfit++;stats.dropped++;return style.cue;}
+   s=slots[free];s.orig??=new Float32Array(capacity*3);
    if(g){// kick-react3: the rest copy comes back from the GPU buffer (once per hit), straight into the slot's buffer
     const t0=performance.now();let ok=true;
     for(const part of p.parts){if(!gpu!.read(part.attribute,part.start*3,s.orig,o,part.count*3)){ok=false;break;}stats.readbacks++;o+=part.count*3;}
@@ -303,10 +324,12 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
   clock+=dt;
   if(active===0){stats.idleUpdates++;return;}
   stats.activeUpdates++;
-  for(const s of slots){if(s.prop<0)continue;const p=props[s.prop],st=p.style;
+  for(const s of slots){if(s.prop<0)continue;const i=s.prop;try{step(s,dt,reduced);}catch(e){fail(i,e);}}
+ }
+ function step(s:Slot,dt:number,reduced:boolean){{const p=props[s.prop],st=p.style;
    s.age+=dt;
-   if(s.age>=st.duration||reduced&&!s.gentle){restore(s);continue;}
-   if(dt<=0)continue;
+   if(s.age>=st.duration||reduced&&!s.gentle){restore(s);return;}
+   if(dt<=0)return;
    const t=s.age,phase=t*st.freq*Math.PI*2,fadeStart=st.duration*.65;
    const fade=t<fadeStart?1:1-(t-fadeStart)/(st.duration-fadeStart);
    let env=s.strength*Math.exp(-st.damping*t)*fade*fade;const osc=Math.sin(phase);
@@ -370,6 +393,9 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
   attach(kind:PropReactionKind,x:number,z:number,parts:readonly PropPart[]){
    if(active>0||!parts.length)return false;
    const p=props.find(p=>p.kind===kind&&x>=p.min.x&&x<=p.max.x&&z>=p.min.z&&z<=p.max.z);if(!p||p.offset)return false;
+   // stall-freeze (root cause): the attached runs (the fishing world's own meshes) keep their CPU copy like the prop's own runs
+   // (constructor above); without it, phones' geometry freeing emptied them and the restore threw every frame (the 3D view froze).
+   if(!(p.dress&&gpu))for(const q of parts)keepCpu(q.attribute as T.BufferAttribute);
    p.parts=[...p.parts,...parts];p.verts=p.parts.reduce((n,q)=>n+q.count,0);
    p.animatable=p.verts>0&&p.verts<=MAX_PROP_VERTICES&&p.parts.length<=MAX_PARTS;
    const grown=p.animatable&&p.verts>capacity;if(grown){capacity=p.verts;for(const s of slots)s.orig=null;}
