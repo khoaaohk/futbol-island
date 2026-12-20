@@ -714,7 +714,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          the lowered lens is lifted (never above its unlowered height) until the line from the head is clear of every box; up at once,
          down eased (LOOK.clearDown /s) so passing a prop does not bob */
       const cx2=ctxOf();let need=0;if(cx2&&y0>B.y){const P=LKC;P.x=B.x;P.z=B.z;const clear=(y:number)=>{P.y=y;return armFree(env.px,env.py,env.pz,P,cx2)>=LOOK.clearFree;};
-       if(!clear(B.y)){let lo=B.y,hi2=y0;if(clear(hi2)){for(let i=0;i<LOOK.clearIt;i++){const m=(lo+hi2)/2;if(clear(m))hi2=m;else lo=m;}need=hi2-B.y;}/* not clear even unlowered (a wall right behind): the ladder's pull-in as before */}}
+       if(!clear(B.y)){let lo=B.y,hi2=y0;if(clear(hi2)){for(let i=0;i<LOOK.clearIt;i++){const m=(lo+hi2)/2;if(clear(m))hi2=m;else lo=m;}need=hi2-B.y;if(need>LOOK.clearMax)need=0;/* a tall box (the nursery's awning / a facade: build 1 lifted the lens 4.4 m and the tilt dropped to 6 deg): the ladder's pull-in as before */}/* not clear even unlowered (a wall right behind): the ladder's pull-in as before */}}
       lkUp=need>=lkUp||f.reduced?need:lkUp+(need-lkUp)*(1-Math.exp(-LOOK.clearDown*f.dt));if(lkUp>1e-4){B.y+=lkUp;B.ly+=lkUp;}}
      else lookOrbit(B,p0+LK.v);
      if(lkF>0){B.x+=(S6.x-B.x)*lkF;B.y+=(S6.y-B.y)*lkF;B.z+=(S6.z-B.z)*lkF;B.lx+=(S6.lx-B.lx)*lkF;B.ly+=(S6.ly-B.ly)*lkF;B.lz+=(S6.lz-B.lz)*lkF;}/* take-off / landing: the foot lens <-> the flight lens with the flight blend */}}}
@@ -1081,7 +1081,7 @@ export const LOOK={cone:8*LK_D,full:20*LK_D,mem:40,w:14,max:Math.PI,stepMax:6*LK
  /** LOOK-2 (REL-11 phone: the head filled the lower frame at 1.6 m; under the West halt canopy the walker left the frame): the arm stays >= 2.8 m on foot
   *  (Behind / Close, when clear behind) and the up tilt never lifts the WAIST (feet + waist.y) past waist.k of the half-height below the centre */waist:{y:1,k:.96},
  /** LOOK-2: a view switch while tilted waits until the tilt drawn is within swEps (rad) of level, the tilt easing off with this spring */swEps:.4*LK_D,wSwitch:24,/** LOOK-2: the walking clock resets after a stop this long (s). LOOK-3: 0.3 -> 1.5 (the plaza ramp: walking off its 1.5 m edge, the landing held the walker ~1.2 s and the clock restarted: the tilt never eased in a 3 s walk) */stopReset:1.5,
- /** LOOK-3: the lowered lens is lifted until the head's line is this clear (armFree share); bisection steps; the lift eases down at this rate (/s) */clearFree:.97,clearIt:6,clearDown:2.5,/** LOOK-3: the lens floor's cone (coneGround) */cone2:{r:1.5,n:6,k:1},
+ /** LOOK-3: the lowered lens is lifted until the head's line is this clear (armFree share); bisection steps; the lift eases down at this rate (/s) */clearFree:.97,clearIt:6,clearDown:2.5,/** LOOK-3: only a prop-height lift (m); more = a building: left to the ladder */clearMax:1.2,/** LOOK-3: the lens floor's cone (coneGround) */cone2:{r:1.5,n:6,k:1,rise:3.5},
  /** FLIGHT (owner Dec 19: "also allow panning down when flying to look down too"): absolute pitch ranges (deg) */
  fly:{behind:[-70,35],close:[-70,35],classic:[-80,0],eye:[-80,60],side:[0,0]} as Record<ViewId,readonly [number,number]>,
  /** flight: the lens orbits this share of the tilt (the view the rest: the flyer sits above the centre looking down, below it looking up) */flyLens:.85,
@@ -1107,8 +1107,8 @@ export function lookArm(o:Pose,px:number,pz:number,u:number,c:{dh:number;y:numbe
 /** Down (p < the view's pitch): the lens orbits up round the look point to pitch p (the distance kept) */
 export function lookOrbit(o:Pose,p:number){const dx=o.x-o.lx,dy=o.y-o.ly,dz=o.z-o.lz,hd=Math.hypot(dx,dz),L=Math.hypot(hd,dy);if(hd<1e-4)return;const nh=L*Math.cos(p);o.x=o.lx+dx/hd*nh;o.y=o.ly-L*Math.sin(p);o.z=o.lz+dz/hd*nh;}
 /** LOOK-3: the highest ground within LOOK.cone2.r m of (x, z), falling off LOOK.cone2.k m per m of distance (a 1:1 cone): the lowered lens's floor
- *  changes by no more than its own travel when it crosses a step / ramp edge (25 samples, only while tilted up) */
-export function coneGround(g:(x:number,z:number)=>number,x:number,z:number){let y=g(x,z);const {r,n,k}=LOOK.cone2;for(let i=1;i<=n;i++){const d=r*i/n,o=d*k;for(const [u,v] of CONE_DIRS){const q=g(x+u*d,z+v*d)-o;if(q>y)y=q;}}return y;}
+ *  changes by no more than its own travel when it crosses a step / ramp edge up to `rise` m (25 samples, only while tilted up) */
+export function coneGround(g:(x:number,z:number)=>number,x:number,z:number){const g0=g(x,z);let y=g0;const {r,n,k,rise}=LOOK.cone2;for(let i=1;i<=n;i++){const d=r*i/n,o=d*k;for(const [u,v] of CONE_DIRS){const h=g(x+u*d,z+v*d);if(h-g0>rise)continue;/* a roof / deck beside the lens (the nursery: 8 m) is a building, not a ramp: the ladder's */const q=h-o;if(q>y)y=q;}}return y;}
 const CONE_DIRS=[[1,0],[-1,0],[0,1],[0,-1]] as const;
 /** the pitch (rad) from the lens toward (x, y, z) */
 export const pitchToward=(o:{x:number;y:number;z:number},x:number,y:number,z:number)=>Math.atan2(y-o.y,Math.hypot(x-o.x,z-o.z));
