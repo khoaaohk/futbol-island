@@ -243,5 +243,9 @@ ok('CF CAM-5 view switch Behind you -> Close / Close -> Behind you while standin
   for(const v of ['close','behind']){let py=st.yaw;st.d.setView(v);for(let i=0;i<45;i++){st.step(0,0,1/30);const c=st.cam.position;mr=Math.min(mr,Math.hypot(c.x-st.p.x,c.z-st.p.z));ms=Math.max(ms,Math.abs(C.angWrap(st.yaw-py))*DEG);py=st.yaw;}}
   const row=(core===C?'':'REF ')+(phone?'p':'d')+' face '+fd+' step '+ms.toFixed(1)+' r>= '+mr.toFixed(2);rows.push(row);if(core===C&&(ms>22||mr<1))bad.push(row);}
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+/* CAM-5 (6; AUDIT-LIVE-DEC19B: after map jumps on the phone a townsperson stood between the lens and the walker, a big blue cap lower left) */
+ok('CG CAM-5 a character in the lens-line foreground is hidden (index.ts folkOnLens): on the line near the lens yes; 2 m aside, past 3.5 m, at / beyond the walker no',()=>{const f=I.folkOnLens;
+ assert.ok(f(0,-4.5,0,-6.5,0,0),'2 m in front of the lens, on the line');assert.ok(f(.9,-5,0,-6.5,0,0),'0.9 m aside near the lens');assert.ok(!f(2,-5,0,-6.5,0,0),'2 m aside');
+ assert.ok(!f(0,-2.5,0,-6.5,0,0),'4 m from the lens (mid-ground)');assert.ok(!f(0,-.5,0,-6.5,0,0),'beside the walker');assert.ok(!f(0,1,0,-6.5,0,0),'beyond the walker');});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
