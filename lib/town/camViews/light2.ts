@@ -3,7 +3,7 @@
 // LIGHT-1's BEAN_LOW_LOOK. A = (on, shade-side darkening, warm rim, cool rim), B = (own-hue keep, dark lift luma, key toward the
 // shoulder, sun wrap), C = (on, bounce fill, rim widening, face lift), D = (dark-kit floor by the ambient level, -, -, -).
 // `&light2v=a0,a1,..,d3` (16 numbers) overrides it for tuning by eye (no rebuild).
-export const LIGHT2_LOOK={A:[1,.34,.42,.34],B:[.45,.14,.6,.16],C:[1,.3,.06,.14],D:[.55,0,0,0]};
+export const LIGHT2_LOOK={A:[1,.28,.55,.45],B:[.5,.18,.6,.22],C:[1,.5,.09,.22],D:[.9,0,0,0]};/* tuned by eye on the build (desk, coast kit, plaza / front / night lamp): the middle of three strengths */
 type L2={A:number[];B:number[];C:number[];D:number[]};
 export function light2Wanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_light2')==='1';}catch{return false;}}
 export function light2Look(q=typeof location==='undefined'?'':location.search):L2{

@@ -26,7 +26,7 @@ ok('2 switch off: the fragment minus the C block (C.z = 0) is LIGHT-1\'s live te
 function load2(text){const m={exports:{}};vm.runInNewContext(ts.transpileModule(text,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports});return {FRAG:m.exports.BEAN_LOW_FRAG,PARS:m.exports.BEAN_LOW_PARS};}
 ok('3 switch on: ?lag_light2=1 (and not lag=0) hands the round-2 look over; its terms are in the shader; &light2v overrides for tuning',()=>{
  assert.equal(L2.light2Wanted(''),false);assert.equal(L2.light2Wanted('?lag_light2=1'),true);assert.equal(L2.light2Wanted('?lag_light2=1&lag=0'),false);assert.equal(L2.light2Wanted('?lag_light2=0'),false);
- const L=L2.light2Look('');assert.equal(JSON.stringify(L),JSON.stringify({A:[1,.34,.42,.34],B:[.45,.14,.6,.16],C:[1,.3,.06,.14],D:[.55,0,0,0]}));
+ const L=L2.light2Look('');assert.equal(JSON.stringify(L),JSON.stringify({A:[1,.28,.55,.45],B:[.5,.18,.6,.22],C:[1,.5,.09,.22],D:[.9,0,0,0]}));
  BL.beanLowSet(true,L);assert.deepEqual([...v('beanLowA'),...v('beanLowB'),...v('beanLowC'),...v('beanLowD')],[...L.A,...L.B,...L.C,...L.D]);BL.beanLowSet(false);
  const o=L2.light2Look('?light2v='+Array.from({length:16},(_,i)=>i/20).join(','));assert.equal(o.B[1],.25);assert.equal(o.A[0],1,'on stays on');assert.equal(o.C[0],1);
  assert.equal(JSON.stringify(L2.light2Look('?light2v=1,2')),JSON.stringify(L),'a bad override keeps the look');
