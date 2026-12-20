@@ -24,7 +24,7 @@ ok('1 off at load (all zeros = the branch is skipped: today\'s output); on write
 
 ok('2 the camera views drive it: in the end-of-frame phase, from the views\' own "a low view draws" state (Close / Behind you / Eye level; not Original, not a claim), gated by &camlight=0',()=>{
  const s=src('lib/town/camViews/index.ts');
- assert.match(s,/if\(p===3\)\{d\.end\(cam\);tagState\.on=d\.writing&&d\.target!=='classic';tagState\.cam=cam;if\(camLightOn&&LS\)LS\(tagState\.on\);return;\}/);
+ assert.match(s,/if\(p===3\)\{d\.end\(cam\);tagState\.on=d\.writing&&d\.target!=='classic';tagState\.cam=cam;if\(camLightOn&&LS\)LS\(tagState\.on,L2\);return;\}/);/* LIGHT-2: + the round-2 look (undefined unless ?lag_light2=1) */
  assert.equal((s.match(/LS\(/g)||[]).length,1,'one call site');assert.match(s,/LS=cx\.l\?\?null;/);assert.doesNotMatch(s,/from '[^']*beanLow'/,'not imported by the lazy chunk (CAM-P0b): Town hands it over');
  assert.match(src('components/Town.tsx'),/f:\(\)=>\{\},l:beanLowSet[,}]/,/* RING-2: + m after it */'Town passes beanLowSet in CX (only used by the lazy chunk)');
  const I=load('lib/town/camViews/index.ts');assert.equal(I.camLightFlag('?lag_camviews=1&camlight=0'),false);assert.equal(I.camLightFlag('?lag_camviews=1'),true);assert.equal(I.camLightFlag(''),true);});
@@ -43,7 +43,7 @@ ok('4 +0 programs / +0 materials: every bean material shares the ONE uniform pai
  for(const m of mats){assert.deepEqual(Object.keys(m.defines||{}),['STANDARD'],'no define added (three\'s own STANDARD only)');
   const sh={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader};m.onBeforeCompile(sh);
   assert.equal(sh.uniforms.beanLowA,BL.BEAN_LOW.beanLowA);assert.equal((sh.fragmentShader.match(/if\(beanLowA\.x>0\.\)\{/g)||[]).length,1);
-  assert.equal((sh.fragmentShader.match(/uniform vec4 beanLowA,beanLowB;/g)||[]).length,1);
+  assert.equal((sh.fragmentShader.match(/uniform vec4 beanLowA,beanLowB,beanLowC,beanLowD;/g)||[]).length,1);
   assert.ok(sh.fragmentShader.indexOf('if(beanLowA.x>0.)')<sh.fragmentShader.indexOf('#include <opaque_fragment>'),'before the output');}
  assert.match(BL.BEAN_LOW_FRAG,/#if defined\(COMIC_LIT\)&&NUM_DIR_LIGHTS>0/,'comic look only (comicSun / comicLit exist there)');
  assert.match(BL.BEAN_LOW_FRAG,/outgoingLight=mix\(outgoingLight,max\(o,0\.\),beanLowA\.x\);\}/,'A.x = 0: the output is untouched');
