@@ -333,7 +333,7 @@ export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number
  *  do nothing (the lens is still kept out of them: legalAt / nearFor). Rides: the crane / lift only after the architecture has blocked
  *  the arm ARCH.rideHold s AND would still block it ARCH.rideAhead s ahead along the travel (brushing a corner never pops the view up). */
 export const ARCH={min:6,rideHold:.4,rideAhead:.6,/** a ride's lens in a crown this long before the arm shortens for it */crownHold:.3} as const;
-export const isArch=(o:Box)=>!!(o as {awn?:boolean}).awn||(o as {name?:string}).name==='train-car'||Math.max(o.w,o.d)>=ARCH.min;
+export const isArch=(o:Box)=>!!(o as {awn?:boolean}).awn||(o as {name?:string}).name==='train-car'?!(o as {mv?:boolean}).mv/* CAM-4 (1; owner: a passing train must not pop the view up and back): a MOVING car is an object here (the arm pulls in along its line; legalAt keeps the lens out of it) */:Math.max(o.w,o.d)>=ARCH.min;
 const archOf=new WeakMap<ArmCtx,ArmCtx>();
 const archGrid=(g:Grid|undefined,keep:(o:Box)=>boolean):Grid|undefined=>g&&{query:(x,z,r)=>g.query(x,z,r).filter(keep)};
 export function archCtx(ctx:ArmCtx):ArmCtx{let a=archOf.get(ctx);if(!a){a={...ctx,walls:archGrid(ctx.walls,isArch),roofs:archGrid(ctx.roofs,isArch),
@@ -486,7 +486,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
  const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
- const cwS=newCw(),cwU=newPose();/* CAM-WALLS */
+ const cwS=newCw(),cwU=newPose();/* CAM-WALLS */let cwObj=false/* CAM-4 (1): the arm was shortened by a tree / prop (not architecture) this frame */;
  /** REL-12 (CAM-WALLS + LOOK-3): the ORDER under a roof. The wall rules pick the spot (cwStep's choice is made on the untilted spot, so a tilt
   *  only lowers the ladder lens it is compared with); the up tilt's lowering then applies ON TOP of that spot (the same lookArm as the open-ground lens: down toward
   *  floor + 0.7 m, in toward the up arm); its floor (coneGround, LOOK-3) may lift it back up but never above the under-roof height (under the
@@ -496,7 +496,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /** CAM-WALLS (5): an arrival (map travel / teleport) whose view heading has no room behind (a shelter wall: Kick-about Sands, the phone
   *  lens 1 m behind the head for 6 s+) takes the heading round the walker with the most room, from the first frame */
  const cwArr=(hd:number)=>{const c=CB&&chosen==='behind'&&!flyOn&&!fRide?ctxOf():undefined;return c?cwArriveHeading(c,F0.px,F0.py,F0.pz,hd):hd;},F0={px:0,py:0,pz:0};
- const LK=newLook(),S6=newPose();const LKC={x:0,y:0,z:0};let lkRide=false,lkPhone=false,lkFly=false,lkE=0,lkUp=0/* LOOK-3: the lowered lens's lift out of boxes (m) */,lkU=0,lkFl=0,lkC:{dh:number;y:number}=LOOK.arm.behind/* REL-12: the up tilt's lowering (share, floor, arm) for the under-roof spot */,pendV:ViewId|null=null;/* LOOK-UP; LOOK-2: lkE = the tilt's extra pitch drawn (rate-capped), pendV = a view switch waiting for the tilt to ease off */
+ const LK=newLook(),S6=newPose(),lkPd={p:NaN,x:NaN,z:NaN}/* CAM-4 (4): the last drawn tilted pitch */;const LKC={x:0,y:0,z:0};let lkRide=false,lkPhone=false,lkFly=false,lkE=0,lkUp=0/* LOOK-3: the lowered lens's lift out of boxes (m) */,lkU=0,lkFl=0,lkC:{dh:number;y:number}=LOOK.arm.behind/* REL-12: the up tilt's lowering (share, floor, arm) for the under-roof spot */,pendV:ViewId|null=null;/* LOOK-UP; LOOK-2: lkE = the tilt's extra pitch drawn (rate-capped), pendV = a view switch waiting for the tilt to ease off */
  const A=newPose(),B=newPose(),D=newPose(),env:Env={px:0,py:0,pz:0,fx:0,fy:0,fz:0,aspect:1,phone:false,fov0:40,far0:500,lowFar:LOW_FAR.desktop,lift:0};let near=99;
  const desired={c:AX0.c,s:AX0.s};
  const listeners=new Set<()=>void>();const emit=()=>{for(const f of listeners)f();};
@@ -951,6 +951,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      if(craneK>0&&craneP.x===craneP.x){const k=smoother(craneK),sx=Math.sin(craneH),sz=Math.cos(craneH),d0=Math.hypot(D.x-ax,D.y-ay,D.z-az),d1=Math.hypot(craneP.x,craneP.y,craneP.z);D.x+=(ax+craneP.x-D.x)*k;D.y+=(ay+craneP.y-D.y)*k;D.z+=(az+craneP.z-D.z)*k;
       {/* the blend between the two spots never comes nearer the head than both ends (a straight lerp cut the corner: 4.6 m) */const dm=Math.hypot(D.x-ax,D.y-ay,D.z-az),want=Math.min(d0,d1);if(dm>1e-3&&dm<want){const r=want/dm,X=ax+(D.x-ax)*r,Y=ay+(D.y-ay)*r,Z=az+(D.z-az)*r;if(legalAt(X,Y,Z,ctx,.2,fy,true)){D.x=X;D.y=Y;D.z=Z;}}}
       const lx=env.px+sx*CRANE.ahead,ly=env.py+CRANE.look,lz=env.pz+sz*CRANE.ahead;D.lx+=(lx-D.lx)*k;D.ly+=(ly-D.ly)*k;D.lz+=(lz-D.lz)*k;}
+     cwObj=!old&&craneK<.01&&dollyK<.01&&slideK<.01&&freeA*len>Math.hypot(D.x-ax,D.y-ay,D.z-az)+CW.objCut;/* CAM-4 (1): the plain arm, cut by a tree / prop */
      {const dh0=Math.hypot(D.x-ax,D.y-ay,D.z-az),dh=old?dh0:Math.max(dh0,freeA*len)/* REL-9 (9): an arm shortened by a tree / prop keeps its look (no tilt down onto the walker) */,el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az)),q=Math.min(1,Math.max(Math.max(0,(LEGAL.shortArm-dh)/(LEGAL.shortArm-1.2)),(el-.35)/.7))*LEGAL.shortLook*(1-slideK)*(1-craneK)*(1-dollyK);/* CAM-P0k: the slide has its own look */
       if(q>0){D.lx+=(env.px-D.lx)*q;D.ly+=(env.py+1-D.ly)*q;D.lz+=(env.pz-D.lz)*q;}}
      /* CAM-FIX-9 (6; AUDIT-R3 C2: a waiting islander between the lens and the player filled the middle of the picture, 2 of 12 frames): a
@@ -999,7 +1000,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          /* short of any box on the new line: the look point moves WITH the lens (pulling the lens alone toward the head re-aimed the view: 35-70 deg one-frame steps by the Nursery / the Corner) */
          const t=armFree(env.px,env.py,env.pz,D,ctx);if(t<1){const X=ax+(D.x-ax)*t,Y=ay+(D.y-ay)*t,Z=az+(D.z-az)*t;D.lx+=X-D.x;D.ly+=Y-D.y;D.lz+=Z-D.z;D.x=X;D.y=Y;D.z=Z;}}}}
       else gvOn=false;}
-    if(CB&&target==='behind'&&!flyOn&&!f.ride)cwFrame(D,ctx,env.px,env.py,env.pz,fy,env.aspect);/* CAM-WALLS (2) (3) (4): on the widened, yaw-governed lens */
+    if(CB&&target==='behind'&&!flyOn&&!f.ride&&!cwObj)cwFrame(D,ctx,env.px,env.py,env.pz,fy,env.aspect);/* CAM-4 (1; REL-12 tree routes: a walk past a crown drew a -39 deg look down and back: cwFrame's waist / pitch rules re-aimed the arm a TREE had shortened): not on an arm cut by a tree / prop (pulled in along its own line only, the look kept: REL-9) *//* CAM-WALLS (2) (3) (4): on the widened, yaw-governed lens */
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
     if(target!=='eye'){const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}/* a short arm (the over-the-shoulder pose): the near plane never cuts the walker */
    }
@@ -1023,13 +1024,19 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      if(ctx?.walls){const tall={walls:ctx.walls,roofs:ctx.roofs};if(!legalAt(D.x,D.y,D.z,tall)){const t=armFree(env.px,env.py,env.pz,D,tall),ax=env.px,ay=env.py+ARM.pivot,az=env.pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}}
     const pc=pitchOf(D);
     if(target==='eye'){const R=LOOK.range.eye,Q=LOOK.fly.eye,lo=(R[0]+(Q[0]-R[0])*lkF)*LK_D,hi=(R[1]+(Q[1]-R[1])*lkF)*LK_D;lookAim(D,Math.max(lo,Math.min(hi,pc+LK.v)));}
-    else{/* LOOK-2: the up tilt is added to the pitch the ladder left (pc; flight: the view's own, lkP0): it was lkP0 + tilt, so where the ladder looked down at the walker (a short arm) a small tilt jumped to the view's own pitch and its end dropped back in one frame (REL-11: the camera button 47-61 deg, walking 14 / 23 deg) */const fp=framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov),base=pc+(lkP0-pc)*lkF,pf=LK.v>0?Math.max(pc,Math.min(base+LK.v,fp)):Math.max(pc,Math.min(lkP0+LK.lo,lkP0));/* down: the lens orbit carries it, never steeper than the view's floor */let p=pf;
+    else{/* LOOK-2: the up tilt is added to the pitch the ladder left (pc; flight: the view's own, lkP0): it was lkP0 + tilt, so where the ladder looked down at the walker (a short arm) a small tilt jumped to the view's own pitch and its end dropped back in one frame (REL-11: the camera button 47-61 deg, walking 14 / 23 deg) */const fp0=framePitch(D,env.px,env.py+LOOK.q,env.pz,D.fov),fp=lkPhone&&target==='behind'?fp0+(Math.min(fp0,framePitch(D,env.px,env.py+(f.ride?LOOK.phone.qRide:LOOK.phone.q),env.pz,D.fov,LOOK.phone.k))-fp0)*(1-lkF)/* CAM-4 (3): phone, the shoulders above the HUD band */:fp0,base=pc+(lkP0-pc)*lkF,pf=LK.v>0?Math.max(pc,Math.min(base+LK.v,fp)):Math.max(pc,Math.min(lkP0+LK.lo,lkP0));/* down: the lens orbit carries it, never steeper than the view's floor */let p=pf;
      if(LK.v>0&&lkF<1){/* LOOK-2: on foot / a ride, up: the waist kept in frame (under a canopy / a short arm the chin rule alone let the walker leave the bottom), never above the ladder's own pitch's limit */const pw=Math.min(pf,Math.max(pc,waistPitch(D,env.px,env.py,env.pz,D.fov)));p=pf+(pw-pf)*(1-lkF);}
      if(lkF>0){/* flight: the asked pitch, the flyer kept between LOOK.k below and LOOK.kTop above the centre */const e=Math.atan2(env.py+LOOK.q-D.y,Math.hypot(env.px-D.x,env.pz-D.z)),th=Math.tan(D.fov*Math.PI/360),pF=Math.max(e-Math.atan(LOOK.kTop*th),Math.min(e+Math.atan(LOOK.k*th),lkP0+LK.v));p=p+(pF-p)*lkF;}
      if(LK.v===0)p=pc;/* the last frames of the extra easing out */
      /* LOOK-2 (REL-11: walking tilted drew one-frame pitch steps of 14 / 23 deg: the arm pulled in at once and the chin limit jumped with it): the tilt's extra pitch over the ladder's moves <= LOOK.stepMax a frame */
      const e0=p-pc;lkE=f.reduced?e0:lkE+Math.max(-LOOK.stepMax,Math.min(LOOK.stepMax,e0-lkE));if(Math.abs(lkE)<1e-5&&LK.v===0)lkE=0;else lookAim(D,pc+lkE);}/* never steeper down than the ladder left it (a short / steep arm looks at the player: LEGAL.shortLook) */}
    else lkE=0;
+   /* CAM-4 (4; REL-12: walking off the plaza ramp's 1.5 m edge while tilted drew one 13 deg (desk) / 21 deg (phone) pitch step: the ladder's
+      own pitch (pc) stepped at the landing; LOOK-2's cap holds only the tilt's extra): while a tilt is drawn the drawn pitch moves <= LOOK.stepMax
+      a frame (not on a cut: a teleport / map travel, a view switch, reduced motion, flight) */
+   {const pd=pitchOf(D),cut=f.reduced||arriveT>0||lkF>0||target==='eye'||!(Math.hypot(env.px-lkPd.x,env.pz-lkPd.z)<=LEGAL.jump);
+    if(CB&&lkE!==0&&!cut&&lkPd.p===lkPd.p&&Math.abs(pd-lkPd.p)>LOOK.stepMax)lookAim(D,lkPd.p+Math.sign(pd-lkPd.p)*LOOK.stepMax);
+    lkPd.p=CB&&lkE!==0&&lkF===0&&target!=='eye'?pitchOf(D):NaN;lkPd.x=env.px;lkPd.z=env.pz;}
    if(target==='behind'&&flyK>0)flyHorizon(D,env.px,env.py+FLY_HOR.chest,env.pz,smoother(flyK)*(1-(env.chute||0))*(LK.v<0?1-smoother(-LK.v/LOOK.flyHor):1));/* LOOK-UP: a look down is not pulled back to the horizon (faded out over the first LOOK.flyHor) *//* CAM-FIX-9 (5): not under the canopy (it lifted the look: the canopy behind the HUD) *//* CAM-FIX-6 (E) */
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
@@ -1090,7 +1097,10 @@ export const LOOK={cone:8*LK_D,full:20*LK_D,mem:40,w:14,max:Math.PI,stepMax:6*LK
  range:{behind:[-35,55],close:[-35,55],classic:[-90,25],eye:[-60,75],side:[0,0]} as Record<ViewId,readonly [number,number]>,
  arm:{behind:{dh:2.8,y:.7},ride:{dh:3.2,y:.7},close:{dh:2.8,y:.7},classic:{dh:14,y:.7}},
  /** LOOK-3 (LOOK-2 phone sheet: nursery / halt-west / moped-up: the head and back filled the lower third, the rider half cut): on a phone (portrait) the
-  *  up-tilt arm stays this long when clear behind (the walker ~30 % of the screen height, head + shoulders in frame); desktop as before */armPhone:{behind:{dh:4.4,y:.7},ride:{dh:4.8,y:.7},close:{dh:4.4,y:.7}},q:1.5,k:.72,armRate:4,
+  *  up-tilt arm stays this long when clear behind (the walker ~30 % of the screen height, head + shoulders in frame); desktop as before */armPhone:{behind:{dh:5,y:.7},ride:{dh:5.4,y:.7},close:{dh:4.4,y:.7}},
+ /** CAM-4 (3; REL-12 phone sheet: the moped rider cropped, the head cut under the nursery / West Beach halt canopies, behind the stick / ride
+  *  buttons): on a phone (portrait, Behind / Close) the up tilt also keeps this point (over the feet; a rider sits lower) k of the half-height (Behind you; its arm 4.4 -> 5 m, ride 4.8 -> 5.4: the walker <= ~30 %)
+  *  below the centre: the shoulders above the bottom HUD band (its lower ~25 %) */phone:{q:1.35,qRide:1.2,k:.5},q:1.5,k:.72,armRate:4,
  /** LOOK-2 (REL-11 phone: the head filled the lower frame at 1.6 m; under the West halt canopy the walker left the frame): the arm stays >= 2.8 m on foot
   *  (Behind / Close, when clear behind) and the up tilt never lifts the WAIST (feet + waist.y) past waist.k of the half-height below the centre */waist:{y:1,k:.96},
  /** LOOK-2: a view switch while tilted waits until the tilt drawn is within swEps (rad) of level, the tilt easing off with this spring */swEps:.4*LK_D,wSwitch:24,/** LOOK-2: the walking clock resets after a stop this long (s). LOOK-3: 0.3 -> 1.5 (the plaza ramp: walking off its 1.5 m edge, the landing held the walker ~1.2 s and the clock restarted: the tilt never eased in a 3 s walk) */stopReset:1.5,
@@ -1110,7 +1120,7 @@ export function lookShare(ex:number,ey:number){const a=Math.atan2(Math.abs(ey),M
 /** the look direction tilted to pitch p (the horizontal bearing and the look distance kept) */
 export function lookAim(o:Pose,p:number){const fx=o.lx-o.x,fy=o.ly-o.y,fz=o.lz-o.z,hd=Math.hypot(fx,fz),L=Math.hypot(hd,fy);if(hd<1e-6)return;const c=Math.cos(p)*L/hd;o.lx=o.x+fx*c;o.lz=o.z+fz*c;o.ly=o.y+Math.sin(p)*L;}
 /** the highest pitch that keeps (px, qy, pz) LOOK.k of the half-height below the frame's centre (vertical fov in deg) */
-export function framePitch(o:{x:number;y:number;z:number},px:number,qy:number,pz:number,fov:number){return Math.atan2(qy-o.y,Math.hypot(px-o.x,pz-o.z))+Math.atan(LOOK.k*Math.tan(fov*Math.PI/360));}
+export function framePitch(o:{x:number;y:number;z:number},px:number,qy:number,pz:number,fov:number,k:number=LOOK.k){return Math.atan2(qy-o.y,Math.hypot(px-o.x,pz-o.z))+Math.atan(k*Math.tan(fov*Math.PI/360));}
 /** LOOK-2: the highest pitch that keeps the waist (feet py + LOOK.waist.y) LOOK.waist.k of the half-height below the centre */
 export function waistPitch(o:{x:number;y:number;z:number},px:number,py:number,pz:number,fov:number){return Math.atan2(py+LOOK.waist.y-o.y,Math.hypot(px-o.x,pz-o.z))+Math.atan(LOOK.waist.k*Math.tan(fov*Math.PI/360));}
 /** Up (u 0..1): the lens down toward floor + c.y and in toward c.dh m (never further / higher than it is), the look point moved with it */
@@ -1133,7 +1143,7 @@ export const lookArmOf=(id:ViewId,ride:boolean,phone=false)=>{const A=phone?LOOK
 /** the tilt limits (rad, relative to the view's own pitch p0) for a view: its absolute range, and up no higher than the open-ground
  *  frame limit at the full arm (orbit views) */
 export function lookLimits(id:ViewId,p0:number,fov:number,ride:boolean,phone=false){const r=LOOK.range[id]??[0,0];let hi=r[1]*LK_D;
- if(id!=='eye'&&id!=='side'){const c=lookArmOf(id,ride,phone),th=Math.tan(fov*Math.PI/360);hi=Math.min(hi,Math.atan2(LOOK.q-c.y,c.dh)+Math.atan(LOOK.k*th),Math.atan2(LOOK.waist.y-c.y,c.dh)+Math.atan(LOOK.waist.k*th));}
+ if(id!=='eye'&&id!=='side'){const c=lookArmOf(id,ride,phone),th=Math.tan(fov*Math.PI/360);hi=Math.min(hi,Math.atan2(LOOK.q-c.y,c.dh)+Math.atan(LOOK.k*th),Math.atan2(LOOK.waist.y-c.y,c.dh)+Math.atan(LOOK.waist.k*th));if(phone&&id==='behind')hi=Math.min(hi,Math.atan2((ride?LOOK.phone.qRide:LOOK.phone.q)-c.y,c.dh)+Math.atan(LOOK.phone.k*th));/* CAM-4 (3) */}
  return [id==='classic'?0:Math.min(0,r[0]*LK_D-p0),Math.max(0,hi-p0)] as const;}
 /** one frame of the tilt: the return rule, then the critically damped follow (rate + per-frame step capped) */
 export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:number;back:number;w?:number}){if(!(dt>0))return;dt=Math.min(dt,.25);
@@ -1154,7 +1164,7 @@ export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:n
  *  than CW.sideB m of room straight back (the lens straight over the head: it must look down to see the walker) at CW.craneUp m over
  *  the pivot (tried: no crane there = the lens in the head; the slide = the view stopped following the turn: ctl2 C4 25 %); any lens still steeper comes down its own column (legal, head-visible spots only) until the head is in frame
  *  at CW.pitch. (3) ON SCREEN: the head kept within CW.keep of the half-frame (the look point turns toward it). A drag's tilt is added after. */
-export const CW={pitch:40*Math.PI/180,over:1.2,top:5,thick:1.5,edge:.35,pad:.25,headUp:.4,minUnder:1,armMin:1.8,arm:6.5,step:.5,look:1.3,ahead:1.5,inRate:9,outRate:3,follow:10,head:1.7,keep:.8,lowMin:1.2,waist:1,craneMin:1,sideB:1.2,craneUp:2.6,fade:.8,rise:1.1,riseFrom:1.1,riseFull:.4,keepFrom:1,keepFade:1.5,arrOk:3,arrBetter:1.5,arrTurns:[Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI]} as const;
+export const CW={pitch:40*Math.PI/180,over:1.2,top:5,thick:1.5,edge:.35,pad:.25,headUp:.4,minUnder:1,armMin:1.8,arm:6.5,step:.5,look:1.3,ahead:1.5,inRate:9,outRate:3,follow:10,head:1.7,keep:.8,lowMin:1.2,waist:1,craneMin:1,sideB:1.2,craneUp:2.6,fade:.8,rise:1.1,riseFrom:1.1,riseFull:.4,keepFrom:1,keepFade:1.5,arrOk:3,arrBetter:1.5,/** CAM-4 (1): an arm this much (m) shorter than architecture alone leaves = cut by a tree / prop */objCut:.3,/** CAM-4 (5) */folkW:1.5,folkNear:.4,arrTurns:[Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI]} as const;
 export type CwState={k:number;on:boolean;x:number;y:number;z:number;lx:number;ly:number;lz:number};
 export const newCw=():CwState=>({k:0,on:false,x:NaN,y:0,z:0,lx:0,ly:0,lz:0});
 const cwSlab=(o:Box)=>o.floor!==undefined&&o.top!==undefined&&o.top-o.floor<=CW.thick&&!pole(o);
@@ -1205,6 +1215,7 @@ export function cwFrame(D:Pose,ctx:ArmCtx,px:number,py:number,pz:number,fy:numbe
 export function cwStep(D:Pose,s:CwState,ctx:ArmCtx,px:number,py:number,pz:number,h:number,arm:number,fy:number,dt:number,snap:boolean,U:Pose,tilt?:(U:Pose)=>void){
  const want=cwUnder(ctx,px,py,pz,h,arm,fy,U,D)&&(Math.hypot(D.x-px,D.z-pz)<Math.hypot(U.x-px,U.z-pz)-.3||D.y>U.y+.15);
  if(want&&tilt)tilt(U);/* REL-12: the up tilt on top of the chosen spot */
+
  if(want){const nx=U.x-px,ny=U.y-py,nz=U.z-pz,lx=U.lx-px,ly=U.ly-py,lz=U.lz-pz;
   if(s.x!==s.x||snap||s.k<.01){s.x=nx;s.y=ny;s.z=nz;s.lx=lx;s.ly=ly;s.lz=lz;}else{const r=1-Math.exp(-CW.follow*dt);s.x+=(nx-s.x)*r;s.y+=(ny-s.y)*r;s.z+=(nz-s.z)*r;s.lx+=(lx-s.lx)*r;s.ly+=(ly-s.ly)*r;s.lz+=(lz-s.lz)*r;}}
  s.on=want;const t=want?1:0;s.k=snap?t:s.k+(t-s.k)*(1-Math.exp(-(t>s.k?CW.inRate:CW.outRate)*dt));if(!want&&s.k<.01){s.k=0;s.x=NaN;}
@@ -1213,5 +1224,12 @@ export function cwStep(D:Pose,s:CwState,ctx:ArmCtx,px:number,py:number,pz:number
  *  CW.arrTurns round the walker with the longest clear arm, if it is CW.arrBetter m longer */
 export function cwArmAt(ctx:ArmCtx,px:number,py:number,pz:number,h:number){const fl=cwRoofAt(ctx,px,py,pz),y=fl===fl?Math.min(fl-CW.pad,py+ARM.pivot+CW.headUp):py+ARM.pivot+1,sx=-Math.sin(h),sz=-Math.cos(h),q={x:0,y,z:0},fy=ctx.floor?Math.min(py,ctx.floor()):py;
  for(let r=CW.arm;r>=.5;r-=CW.step){q.x=px+sx*r;q.z=pz+sz*r;if(legalAt(q.x,y,q.z,ctx,.2,fy,true)&&armFree(px,py,pz,q,ctx)>=.98&&cwCanopyFree(ctx,px,py+ARM.pivot,pz,q)>=.98)return r;}return 0;}
-export function cwArriveHeading(ctx:ArmCtx,px:number,py:number,pz:number,h:number){const a0=cwArmAt(ctx,px,py,pz,h);if(a0>=CW.arrOk)return h;let best=h,ba=a0;
+/** CAM-4 (5; North station phone arrival: a townsperson filled the foreground): a character between the lens (arm a back along h) and the
+ *  walker, within CW.folkW m of that line */
+export function cwFolkOnLine(ctx:ArmCtx,px:number,pz:number,h:number,a:number){if(!ctx.folk)return false;const sx=-Math.sin(h),sz=-Math.cos(h),L=Math.min(Math.max(a,CW.armMin),CW.arm);
+ for(const q of ctx.folk(px+sx*L/2,pz+sz*L/2,L/2+CW.folkW)){const dx=q.x-px,dz=q.z-pz,t=dx*sx+dz*sz;if(t<CW.folkNear||t>L+.5)continue;if(Math.abs(dx*sz-dz*sx)<CW.folkW)return true;}return false;}
+export function cwArriveHeading(ctx:ArmCtx,px:number,py:number,pz:number,h:number){const a0=cwArmAt(ctx,px,py,pz,h);
+ if(a0>=CW.arrOk){if(!cwFolkOnLine(ctx,px,pz,h,a0))return h;/* CAM-4 (5): room, but a character in the foreground: the nearest turn with room and nobody on the line */
+  for(const t of CW.arrTurns){const a=cwArmAt(ctx,px,py,pz,h+t);if(a>=CW.arrOk&&!cwFolkOnLine(ctx,px,pz,h+t,a))return angWrap(h+t);}return h;}
+ let best=h,ba=a0;
  for(const t of CW.arrTurns){const a=cwArmAt(ctx,px,py,pz,h+t);if(a>ba+1e-6){ba=a;best=angWrap(h+t);}}return ba>=a0+CW.arrBetter?best:h;}

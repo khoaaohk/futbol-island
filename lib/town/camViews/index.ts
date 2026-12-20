@@ -205,7 +205,7 @@ const TRAIN_OUT={k:0,x:0,u:0,y:0};
 /** CAM-FIX-7 (2): the cars of the trains within CAR_REACH m, as camera boxes in the walls grid (props.ts carPieces), refilled every frame
  *  while a train is near (trainNear: the usual frame has none and does nothing). From the train system's own car matrices
  *  (trainRunning.ts carMatrixOf: the logical car, no rattle); a 16-float shim stands in for THREE.Matrix4 (no three import here). */
-export const CAR_REACH=45;
+export const CAR_REACH=45,/** CAM-4 (1): m/s */CAR_MOVING=.5;
 const CARS:CarBox[]=[];
 /* CAM-FIX-9 (6; AUDIT-R3 C2: a waiting islander between the lens and the player filled the middle of the picture): the characters the frame
    scan found (beans: townsfolk, field players, other players; rescanned every 4 s), read where they stand now for the director's side-step */
@@ -213,7 +213,8 @@ let folkSrc:readonly {visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[
 export function folkNear(src:readonly {visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[],x:number,z:number,r:number,out=FOLK_OUT){out.length=0;for(const b of src){if(!b.visible)continue;const m=b.matrixWorld.elements;if(Math.abs(m[12]-x)<=r&&Math.abs(m[14]-z)<=r)out.push({x:m[12],y:m[13],z:m[14]});}return out;}
 const carM={elements:new Float64Array(16),makeBasis(x:V3,y:V3,z:V3){const e=this.elements;e[0]=x.x;e[1]=x.y;e[2]=x.z;e[4]=y.x;e[5]=y.y;e[6]=y.z;e[8]=z.x;e[9]=z.y;e[10]=z.z;return this;},setPosition(x:number,y:number,z:number){const e=this.elements;e[12]=x;e[13]=y;e[14]=z;return this;}};
 export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:number,out:never):unknown}|undefined,px:number,pz:number,out:CarBox[]=CARS){out.length=0;if(!T?.carMatrixOf||!T.states)return out;
- for(let k=0;k<T.states.length;k++)for(let c=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);}
+ for(let k=0;k<T.states.length;k++)for(let c=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1,n0=out.length;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);
+  /* CAM-4 (1): a MOVING car (the train's own speed) is an object for the crane / lift (core.ts isArch), still solid for the lens */if(Math.abs((T.states[k] as {v?:number}).v??0)>CAR_MOVING)for(let i=n0;i<out.length;i++)out[i].mv=true;}
  return out;}
 /** the walls grid + the cars (one array per query, as boxGrid's own) */
 const withCars=(a:Grid):Grid=>({query(x,z,r){const o=a.query(x,z,r);if(!CARS.length)return o;for(const c of CARS)if(Math.abs(c.x-x)<=c.w/2+r&&Math.abs(c.z-z)<=c.d/2+r)o.push(c);return o;}});

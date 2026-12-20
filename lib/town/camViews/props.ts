@@ -57,7 +57,7 @@ export function propCamBoxes(obs:readonly Ob[],assets:readonly Asset[],ground:(x
  *  trainSchedule.ts (CAR_LENGTH 12, CAR_GAP 0.4), not imported (first-load modules; pinned by tests/camviews-fix7.cjs). The car is laid in
  *  `piece` m slices along its own axis, each slice's axis box (on a diagonal line a slice's box overshoots the real side by <= 0.3 m). */
 export const CAR_CAM={half:1.4,len:12,gap:.4,piece:.4,floor:-.3,top:3.85} as const;
-export type CarBox=PBox&{name:string;ux:number;uz:number};
+export type CarBox=PBox&{name:string;ux:number;uz:number;/** CAM-4: the train is moving */mv?:boolean};
 /** Car centre (cx, cy = its rail-top origin, cz), unit axis (ux, uz) along it: its slices appended to `out`. Allocation per slice only. */
 export function carPieces(cx:number,cy:number,cz:number,ux:number,uz:number,out:CarBox[]){const n=Math.ceil(CAR_CAM.len/CAR_CAM.piece-1e-9),p=CAR_CAM.len/n/2,ax=Math.abs(ux),az=Math.abs(uz),hw=CAR_CAM.half;
  for(let i=0;i<n;i++){const t=-CAR_CAM.len/2+(2*i+1)*p;out.push({name:'train-car',x:cx+ux*t,z:cz+uz*t,w:2*(ax*p+az*hw),d:2*(az*p+ax*hw),floor:cy+CAR_CAM.floor,top:cy+CAR_CAM.top,ux,uz});}}

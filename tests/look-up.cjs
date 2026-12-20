@@ -70,7 +70,7 @@ ok('L6 Behind you, open ground: a full upward drag tilts (LOOK-2: ~35 desktop / 
  for(const desk of [true,false])for(const ride of [false,true]){const st=rig({desk,ride,ctx:flat}).settle();const p0=st.pitch();let minY=99;let pp=p0,ms=0;const tr=()=>{const q=st.pitch();ms=Math.max(ms,Math.abs(q-pp));pp=q;minY=Math.min(minY,st.cam.position.y);};for(let i=0;i<10;i++){st.d.orbitBy(0,true);st.d.pitchBy(20/DEG);st.step();tr();}st.d.orbitBy(0,false);
   for(let i=0;i<90;i++){st.step();tr();}assert.ok(ms<=6,'frame step '+ms.toFixed(2));
   const p=st.pitch(),q=st.ndc(0,L.q,0);
-  assert.ok(p>(ride?27:desk?30:35),(desk?'desk':'phone')+(ride?' ride':'')+' pitch '+p0.toFixed(1)+' -> '+p.toFixed(1));assert.ok(minY>=.5,'lens y '+minY.toFixed(2));
+  assert.ok(p>(desk?(ride?27:30):22/* CAM-4 (3): the phone's Behind tilt keeps the shoulders above the HUD band (~25 deg; was ~35) */),(desk?'desk':'phone')+(ride?' ride':'')+' pitch '+p0.toFixed(1)+' -> '+p.toFixed(1));assert.ok(minY>=.5,'lens y '+minY.toFixed(2));
   assert.ok(q.y<=-1/3+1e-6&&q.y>-1&&Math.abs(q.x)<.2,'chin at NDC '+q.y.toFixed(2)+' x '+q.x.toFixed(2));const ft=st.ndc(0,1,0),hd=st.ndc(0,1.8,0);assert.ok(ft.y>-1,'LOOK-2: the waist in frame '+ft.y.toFixed(2));console.log('     L6 '+(desk?'desk':'phone')+(ride?' ride':'')+' pitch '+p.toFixed(1)+' head-top NDC '+hd.y.toFixed(2)+' waist '+ft.y.toFixed(2)+' chin '+q.y.toFixed(2)+' arm '+Math.hypot(st.cam.position.x,st.cam.position.z).toFixed(2)+' fov '+st.cam.fov.toFixed(0));assert.ok(hd.y<-.25&&hd.y>-1,'LOOK-2: the head visible, the player low '+hd.y.toFixed(2));if(!ride)assert.ok(Math.hypot(st.cam.position.x,st.cam.position.z)>=2.55,'LOOK-2: the arm >= 2.6 m on foot '+Math.hypot(st.cam.position.x,st.cam.position.z).toFixed(2));
   /* walk off: back to the view's own pitch */for(let i=0;i<210;i++){st.p.vx=0;st.p.vz=-3;st.p.z-=3/60;st.p.face=Math.PI;st.step(1/60,0,0,-1);tr();}assert.ok(ms<=6,'return step '+ms.toFixed(2));assert.equal(st.d.look.v,0,'eased back after walking 3.5 s');
   if(!desk&&!ride)console.log('     Behind phone '+p0.toFixed(1)+' -> '+p.toFixed(1)+' deg, lens '+st.cam.position.y.toFixed(2)+' m up, '+Math.hypot(st.cam.position.x,st.cam.position.z).toFixed(2)+' m back, fov '+st.cam.fov.toFixed(0));}});
@@ -191,11 +191,19 @@ ok('D8 TAKE-OFF while tilted (browser 7-10 deg steps from the ramp): steps <= 6 
   for(let i=0;i<4/dt;i++){st.p.y=Math.min(28,st.p.y+vy*dt*Math.min(1,i*dt/.5));st.step(dt,1);const q=camOf(st);ms=Math.max(ms,Math.abs(C.angWrap(q.y-pp.y))*DEG,Math.abs(q.p-pp.p)*DEG);pp=q;}
   assert.ok(ms<=6.01,(desk?'desk':'phone')+' vy '+vy+' step '+ms.toFixed(2));}});
 ok('D9 PHONE FRAMING looking up (portrait): the up arm 4.4 m (ride 4.8) when clear, the head + shoulders in frame, the drawn walker <= 30 % of the screen height; desktop unchanged (2.8 m); a stop under LOOK.stopReset keeps the walking clock',()=>{
- assert.equal(C.lookArmOf('behind',false,true).dh,4.4);assert.equal(C.lookArmOf('behind',true,true).dh,4.8);assert.equal(C.lookArmOf('behind',false).dh,2.8);assert.equal(C.lookArmOf('classic',false,true).dh,14);
+ assert.equal(C.lookArmOf('behind',false,true).dh,5);assert.equal(C.lookArmOf('behind',true,true).dh,5.4);/* CAM-4: 4.4 / 4.8 -> 5 / 5.4 */assert.equal(C.lookArmOf('behind',false).dh,2.8);assert.equal(C.lookArmOf('classic',false,true).dh,14);
  for(const desk of [false,true])for(const view of ['behind','close']){const st=rig({desk,view,ctx:flat,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const p=st.p,h=st.ndc(p.x,1.75,p.z),s=st.ndc(p.x,1.35,p.z),f=st.ndc(p.x,0,p.z);
-  const share=(Math.min(1,h.y)-Math.max(-1,f.y))/2;assert.ok(h.y<1&&s.y>-1,view+' head / shoulders '+h.y.toFixed(2)+' / '+s.y.toFixed(2));if(!desk)assert.ok(share<=.3,view+' phone share '+share.toFixed(2));}
+  const share=(Math.min(1,h.y)-Math.max(-1,f.y))/2;assert.ok(h.y<1&&s.y>-1,view+' head / shoulders '+h.y.toFixed(2)+' / '+s.y.toFixed(2));if(!desk)assert.ok(share<=.33,view+' phone share '+share.toFixed(2));}
  const s={...C.newLook(),t:.5,v:.5,hi:1};for(let i=0;i<60;i++)C.lookTick(s,1/60,{drag:false,moving:true,hold:1.2,back:.8});for(let i=0;i<60;i++)C.lookTick(s,1/60,{drag:false,moving:false,hold:1.2,back:.8});assert.ok(s.mv>.9,'a 1 s stop (a landing) keeps the clock '+s.mv.toFixed(2));});
 
+/* CAM-4 (3; REL-12 phone sheet: the moped rider cropped at the bottom, under the nursery / West Beach halt canopies the head cut): on a phone
+   (portrait) looking up, the head + shoulders stay ABOVE the bottom HUD band (the stick / ride buttons: the lower ~25 % of the screen; NDC y
+   >= -0.5) and the walker / rider <= ~30 % of the screen height, on foot and on every ride; desktop as before */
+ok('D10 PHONE look-up on foot + rides: head + shoulders above the bottom HUD band (NDC y >= -0.5), drawn <= ~30 % (<= 0.34) of the screen height (Behind you)',()=>{const rows=[],bad=[];
+ for(const ride of [false,'bike','moped'])for(const view of ['behind']){const st=rig({desk:false,view,ride:!!ride,ctx:flat,prod:true}).settle(90);up(st,300);for(let i=0;i<40;i++)st.step();const p=st.p,hy=ride?2.05:1.75,h=st.ndc(p.x,hy,p.z),s=st.ndc(p.x,hy-.4,p.z),f=st.ndc(p.x,0,p.z);
+  const share=(Math.min(1,h.y)-Math.max(-1,f.y))/2;rows.push((ride||'foot')+'/'+view+' pitch '+st.pitch().toFixed(1)+' head '+h.y.toFixed(2)+' shoulders '+s.y.toFixed(2)+' feet '+f.y.toFixed(2)+' share '+share.toFixed(2));
+  if(!(h.y<1&&s.y>=-.51&&share<=.34))bad.push(rows[rows.length-1]);}
+ console.log('     '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 console.log((failed?failed+' FAILED':'look-up: all ok')+(PROD?' (production frame)':''));
 if(!PROD&&!process.env.LOOKUP_ONE){const r=cp.spawnSync(process.execPath,[__filename],{env:{...process.env,LOOKUP_PROD:'1'},stdio:'inherit'});if(r.status)failed++;}
 process.exit(failed?1:0);
