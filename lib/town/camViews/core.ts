@@ -1305,11 +1305,11 @@ export function cam6Step(D:Pose,s:C6,ctx:ArmCtx,px:number,py:number,pz:number,hh
  if(bad&&s.k<.5&&!s.rel&&s.pb===s.pb){s.o=angWrap(s.pb-bd);s.sd=Math.abs(s.o)>.02?Math.sign(s.o):0;}/* engaging: from the bearing drawn last frame (the yaw governor's offset kept: no yaw step) */
  /* the bearing offset: to the edge on the side in use; past the middle, round the open side to the other edge */
  let oT=s.o;const mv=s.mx===s.mx&&dt>0&&Math.hypot(px-s.mx,pz-s.mz)/dt>CAM6.walk;s.mx=px;s.mz=pz;/* walking (Town's velocity is 0 on production: the walker's own move) */
- if(!s.rel){if(s.sd===0){const a=c6Need(ctx,px,py,pz,bd,1,fy),b=c6Need(ctx,px,py,pz,bd,-1,fy);if(a!==a&&b!==b){oT=0;}else if(!(b<a)){oT=a;if(a>0)s.sd=1;}else{oT=-b;if(b>0)s.sd=-1;}}
+ if(!s.rel){if(s.sd===0){const a=c6Need(ctx,px,py,pz,bd,1,fy),b=c6Need(ctx,px,py,pz,bd,-1,fy);if(a!==a&&b!==b){oT=0;}else if(b!==b||a===a&&a<=b){oT=a;if(a>0)s.sd=1;}else{oT=-b;if(b>0)s.sd=-1;}/* one side may have no room (NaN) */}
   else if(mv&&c6Free(ctx,px,py,pz,bd,fy)>=CAM6.walkNeed)oT=0;/* walking away: back behind once there is room (no hold) */
   else{const nS=c6Need(ctx,px,py,pz,bd,s.sd,fy),nO=c6Need(ctx,px,py,pz,bd,-s.sd,fy);if(nS===0){oT=0;}else if(nO===nO&&(nS!==nS||nO<nS-CAM6.swap)){s.rel=true;oT=s.sd*(2*Math.PI-nO);}else oT=nS===nS?s.sd*nS:s.o;}}
  else{const nO=c6Need(ctx,px,py,pz,bd,-s.sd,fy);if(nO!==nO){s.rel=false;}else oT=s.sd*(2*Math.PI-nO);}
- {const d=oT-s.o,m=CAM6.rate*dt;s.o+=Math.max(-m,Math.min(m,d));}
+ if(oT!==oT)oT=s.o;{const d=oT-s.o,m=CAM6.rate*dt;s.o+=Math.max(-m,Math.min(m,d));}if(s.o!==s.o){s.o=0;s.sd=0;s.rel=false;}/* never NaN */
  if(s.rel&&Math.abs(oT-s.o)<1e-3){s.o=angWrap(s.o);s.sd=-s.sd;s.rel=false;}
  if(!s.rel&&Math.abs(s.o)<1e-3&&oT===0){s.o=0;s.sd=0;}
  let L=c6Free(ctx,px,py,pz,bd+s.o,fy);if(L<CAM6.need2&&!mv){const sg=s.sd||1;for(const m of [1,-1,2,-2,3,-3])if(c6Free(ctx,px,py,pz,bd+s.o+sg*m*CAM6.step,fy)>=CAM6.need2){s.o+=sg*m*CAM6.step;L=c6Free(ctx,px,py,pz,bd+s.o,fy);break;}}/* the bearing in use blocked (the edge moved on / a stricter spot than the ladder's): nudged to a free one beside it (<= 3 steps) */

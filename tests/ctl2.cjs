@@ -259,6 +259,7 @@ function wspin(pl,phone,core,o={}){const [n,x,z,f,co]=pl,st=rig({x,z,face:(f||0)
   out[k]={off,cut,steep,near};}return out;}
 /* CAM-6 (2): a train standing at the West Beach halt (two cars along z beside the platform, x off the walker) vs the same cars moving */
 const haltCars=(dx,mv)=>{const o=[];for(const cz of [-52.8-6.2,-52.8+6.2])PR.carPieces(-400.6+dx,0,cz,0,1,o);if(mv)for(const c of o)c.mv=true;return o;};
+if(V==='nan'){for(const pl of [...WSP,['mus0',153.48,176.14,1.5708],['mus1',153.48,176.14,1.5708,{floorY:5.23}],['mus2',153.48,176.14,1.5708,{ground:()=>5.23,floorY:0}]]){const [n,x,z,f,co]=pl;const st=rig({x,z,face:f,phone:true,co:co||{}}).settle(60);let bad=-1;for(let i=0;i<300;i++){const p=st.p;p.vx=0;p.vz=0;st.step(i<150?1:-1,0,1/30);const c=st.cam.position;if(!(c.x===c.x&&c.y===c.y&&st.cam.quaternion.x===st.cam.quaternion.x)){bad=i;break;}}console.log('nan',n,bad,JSON.stringify(st.d.debug().c6));}process.exit(0);}
 if(V==='halt'){for(const dx of [-3.2,3.2,-2.6,2.6])for(const mv of [false,true])for(const phone of [false,true]){const r=wspin(['halt-west',-400.6,-52.8,0],phone,REF?CR:C,{co:{cars:haltCars(dx,mv)}});console.log('halt dx',dx,mv?'moving':'standing',phone?'p':'d',JSON.stringify(r));}process.exit(0);}
 ok('CH CAM-6 phone + desk wall spins (the browser spin: D 1.6 s, A 3.2 s): the walker (+1 m) on screen every frame, no cut, pitch >= -55 deg (8 places)',()=>{const rows=[],bad=[];
  for(const core of REF?[CR,C]:[C])for(const pl of WSP)for(const phone of [false,true]){const r=wspin(pl,phone,core);const s=k=>k+' off '+r[k].off+' cut '+r[k].cut+' steep '+r[k].steep.toFixed(0)+' near '+r[k].near.toFixed(1);
@@ -267,5 +268,8 @@ ok('CH CAM-6 phone + desk wall spins (the browser spin: D 1.6 s, A 3.2 s): the w
 ok('CI CAM-6 (2) a train standing at the West Beach halt (2 cars beside the platform, either side, 2.6 / 3.2 m off): phone spins keep the lens >= 2.5 m, pitch >= -55 deg, no cut, the walker on screen (live: 1.3 m, -64 / -67 deg)',()=>{const rows=[],bad=[];
  for(const dx of [-3.2,3.2,-2.6,2.6])for(const mv of [false,true]){const r=wspin(['halt-west',-400.6,-52.8,0],true,C,{co:{cars:haltCars(dx,mv)}});const row=dx+(mv?' moving':' standing')+' '+['d','a'].map(k=>k+' off '+r[k].off+' cut '+r[k].cut+' steep '+r[k].steep.toFixed(0)+' near '+r[k].near.toFixed(1)).join(' | ');rows.push(row);if(['d','a'].some(k=>r[k].off||r[k].cut||r[k].steep< -55||r[k].near<2.5))bad.push(row);}
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+/* CAM-6: build 1 drew a NaN camera on the phone at the museum wing (one side with no room: c6Need NaN taken as the offset) */
+ok('CK CAM-6 the phone camera never NaN (8 places + the museum wing off its floor, 30 fps, Town velocity 0)',()=>{for(const pl of [...WSP,['mus0',153.48,176.14,1.5708],['mus1',153.48,176.14,1.5708,{floorY:5.23}]]){const [n,x,z,f,co]=pl;const st=rig({x,z,face:f,phone:true,co:co||{}}).settle(60);
+ for(let i=0;i<300;i++){st.p.vx=st.p.vz=0;st.step(i<150?1:-1,0,1/30);const c=st.cam.position,q=st.cam.quaternion;assert.ok(c.x===c.x&&c.y===c.y&&c.z===c.z&&q.x===q.x,n+' NaN at frame '+i);}}});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
