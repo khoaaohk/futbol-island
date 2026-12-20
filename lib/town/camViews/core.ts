@@ -1189,14 +1189,15 @@ export function lookTick(s:LookS,dt:number,o:{drag:boolean;moving:boolean;hold:n
 /** CAM-5 (5; AUDIT-LIVE-DEC19B: the phone camera button Behind you -> Close drew a 53 deg yaw step in one frame (a 180 deg swing: the lens went
  *  over the head and the look flipped): the nlerp round the player + the straight look-point lerp turn the view in one frame when the two ends
  *  face apart. A view switch (a2 / c) blends ROUND the player: the lens bearing along the shorter arc, its radius and height lerped, the look
- *  direction's yaw along the same arc and its pitch lerped (the look length kept). False (the old blend) when an end is over the head (< 0.3 m out). */
+ *  direction's yaw along the same arc and its pitch lerped (the look length kept). False (the old blend) only when both ends are over the head (< 0.3 m out). */
 /** CAM-5 (5): the bearing swing of a view switch at most this fast on average (rad/s; 300 deg/s) */
 export const SWITCH_ARC={rate:300*Math.PI/180} as const;
 export function blendArc(D:Pose,a:{dx:number;dy:number;dz:number;lx:number;ly:number;lz:number;fov:number;far:number},B:Pose,px:number,py:number,pz:number,t:number){
- const ra=Math.hypot(a.dx,a.dz),bx=B.x-px,bz=B.z-pz,rb=Math.hypot(bx,bz);if(ra<.3||rb<.3)return false;
- const ha=Math.atan2(a.dx,a.dz),hb=Math.atan2(bx,bz),dh=angWrap(hb-ha),h=ha+dh*t,r=ra+(rb-ra)*t;D.x=px+Math.sin(h)*r;D.y=py+a.dy+(B.y-py-a.dy)*t;D.z=pz+Math.cos(h)*r;
+ const ra=Math.hypot(a.dx,a.dz),bx=B.x-px,bz=B.z-pz,rb=Math.hypot(bx,bz);if(ra<.3&&rb<.3)return false;
+ /* an end straight over the head (the phone's Close / Original from above) has no bearing: it takes the other end's (no swap to the old blend mid-way: 47-52 deg pitch steps) */
+ const ha0=Math.atan2(a.dx,a.dz),hb0=Math.atan2(bx,bz),ha=ra<.3?hb0:ha0,hb=rb<.3?ha0:hb0,dh=angWrap(hb-ha),h=ha+dh*t,r=ra+(rb-ra)*t;D.x=px+Math.sin(h)*r;D.y=py+a.dy+(B.y-py-a.dy)*t;D.z=pz+Math.cos(h)*r;
  const fx=a.lx-a.dx,fy=a.ly-a.dy,fz=a.lz-a.dz,gx=B.lx-B.x,gy=B.ly-B.y,gz=B.lz-B.z,fh=Math.hypot(fx,fz),gh=Math.hypot(gx,gz),La=Math.hypot(fh,fy),Lb=Math.hypot(gh,gy);
- const ya=Math.atan2(fx,fz),yb=fh>1e-6?Math.atan2(gx,gz):ya,pa=Math.atan2(fy,fh),pb=Math.atan2(gy,gh),yw=ya+(dh+angWrap((yb-hb)-(ya-ha)))*t/* the look turns with the lens (the same way round) */,pt=pa+(pb-pa)*t,L=La+(Lb-La)*t;
+ const ya=fh>1e-3?Math.atan2(fx,fz):gh>1e-3?Math.atan2(gx,gz):ha,yb=gh>1e-3?Math.atan2(gx,gz):ya,pa=Math.atan2(fy,fh),pb=Math.atan2(gy,gh),yw=ya+(dh+angWrap((yb-hb)-(ya-ha)))*t/* the look turns with the lens (the same way round) */,pt=pa+(pb-pa)*t,L=La+(Lb-La)*t;
  D.lx=D.x+Math.sin(yw)*Math.cos(pt)*L;D.ly=D.y+Math.sin(pt)*L;D.lz=D.z+Math.cos(yw)*Math.cos(pt)*L;D.fov=a.fov+(B.fov-a.fov)*t;D.far=a.far+(B.far-a.far)*t;return true;}
 /** CAM-5 (3): an arrival's heading is held until the walker has moved this far (m) */
 export const ARR_HOLD={move:.3} as const;

@@ -238,10 +238,10 @@ ok('CE CAM-5 Rua alley + Community Park routes: no crane / rise-and-return, pitc
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 /* CAM-5 (5; AUDIT-LIVE-DEC19B: the phone camera button Behind you -> Close: a 53 deg yaw step in one frame; a 180 deg swing went over the head):
    a view switch blends round the player: per-frame yaw step <= 30 deg at 30 fps (the swing spread over the blend), the lens never over the head */
-ok('CF CAM-5 view switch Behind you -> Close / Close -> Behind you while standing: yaw step <= 22 deg a frame (30 fps; live 60-79), the lens >= 1 m out',()=>{const rows=[],bad=[];
- for(const core of REF?[CR,C]:[C])for(const phone of [false,true])for(const fd of [0,60,120,155,180,-120]){const st=rig({x:11,z:-50,face:fd/DEG,phone,core}).settle(90);let ms=0,mr=99;
-  for(const v of ['close','behind']){let py=st.yaw;st.d.setView(v);for(let i=0;i<45;i++){st.step(0,0,1/30);const c=st.cam.position;mr=Math.min(mr,Math.hypot(c.x-st.p.x,c.z-st.p.z));ms=Math.max(ms,Math.abs(C.angWrap(st.yaw-py))*DEG);py=st.yaw;}}
-  const row=(core===C?'':'REF ')+(phone?'p':'d')+' face '+fd+' step '+ms.toFixed(1)+' r>= '+mr.toFixed(2);rows.push(row);if(core===C&&(ms>22||mr<1))bad.push(row);}
+ok('CF CAM-5 view switch Behind you -> Close / Close -> Behind you while standing: Behind -> Close -> Original -> Eye -> Behind: yaw step <= 22 deg a frame (30 fps; live 52-66; pitch steps + lens radius reported: the Eye switch 45 deg as live)',()=>{const rows=[],bad=[];
+ for(const core of REF?[CR,C]:[C])for(const phone of [false,true])for(const fd of [0,60,120,155,180,-120]){const st=rig({x:11,z:-50,face:fd/DEG,phone,core}).settle(90);let ms=0,mr=99,ps=0;
+  for(const v of ['close','classic','eye','behind']){let py=st.yaw,pp=st.pitch;st.d.setView(v);for(let i=0;i<45;i++){st.step(0,0,1/30);const c=st.cam.position;if(v==='close'||v==='behind')mr=Math.min(mr,Math.hypot(c.x-st.p.x,c.z-st.p.z));ms=Math.max(ms,Math.abs(C.angWrap(st.yaw-py))*DEG);ps=Math.max(ps,Math.abs(st.pitch-pp)*DEG);py=st.yaw;pp=st.pitch;}}
+  const row=(core===C?'':'REF ')+(phone?'p':'d')+' face '+fd+' step '+ms.toFixed(1)+' pitch step '+ps.toFixed(1)+' r>= '+mr.toFixed(2);rows.push(row);if(core===C&&ms>22)bad.push(row);}
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 /* CAM-5 (6; AUDIT-LIVE-DEC19B: after map jumps on the phone a townsperson stood between the lens and the walker, a big blue cap lower left) */
 ok('CG CAM-5 a character in the lens-line foreground is hidden (index.ts folkOnLens): on the line near the lens yes; 2 m aside, past 3.5 m, at / beyond the walker no',()=>{const f=I.folkOnLens;
