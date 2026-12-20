@@ -64,11 +64,14 @@ providers.push(rimSurface,aisleSurface,standsSurface);
 /** plaza-globe (Dec 12 2026): the World Globe on the north plaza (globe/placement.ts) is as tall as the rim: a flyer is lifted over it
  *  (its top + GLOBE_FLY_CLEAR, ramping down 1 in 5 from its edge) and bumps off its body (round solids per latitude band, s2Solids). */
 export const GLOBE_FLY_CLEAR=2.5;
-export function s2FlightNeed(x:number,z:number){const n=s2FlightNeed0(x,z),g=globePlace(),d=Math.hypot(x-g.x,z-g.z)-g.r-FLIGHT_BODY.r;
+/** AUDIT20-FIX item 7 (owner Dec 20: "allow flying through the globe and not bounce off because it's a hologram"): GLOBE_HOLO = the
+ *  sphere is no flight solid and no lift-over (s2FlightNeed / s2HoverFloor / s2Solids); the plinth stays solid. false = the old lift + bands. */
+export const GLOBE_HOLO=true;
+export function s2FlightNeed(x:number,z:number){const n=s2FlightNeed0(x,z);if(GLOBE_HOLO)return n;const g=globePlace(),d=Math.hypot(x-g.x,z-g.z)-g.r-FLIGHT_BODY.r;
  return d<40?Math.max(n,g.y+g.top+GLOBE_FLY_CLEAR-S2_FLIGHT.rampGrade*2*Math.max(0,d)):n;}
 /** round3-finish (the hover latch, summitIsle.ts): the lowest a hovering flyer is held at: 2 m over a solid's top (the rim / screens / banks
  *  / the approach ramp: the cruise hold less its 6 m comfort) and the globe's own clearance; -Infinity away from them. */
-export function s2HoverFloor(x:number,z:number){const n=s2FlightNeed0(x,z)-S2_FLIGHT.clear+2,g=globePlace(),d=Math.hypot(x-g.x,z-g.z)-g.r-FLIGHT_BODY.r;
+export function s2HoverFloor(x:number,z:number){const n=s2FlightNeed0(x,z)-S2_FLIGHT.clear+2;if(GLOBE_HOLO)return n;const g=globePlace(),d=Math.hypot(x-g.x,z-g.z)-g.r-FLIGHT_BODY.r;
  return d<40?Math.max(n,g.y+g.top+GLOBE_FLY_CLEAR-S2_FLIGHT.rampGrade*2*Math.max(0,d)):n;}
 /** round3-finish (owner: "it should keep the same flying height"): the hover rule summitIsle.ts's lift asks inside the tall box (first-load
  *  JS: the rule lives here, in the lazy chunk). A flyer that WAS moving and then brakes (round4-q0: any braking, a turning stop too) or slows under 4 m/s is
@@ -119,7 +122,7 @@ export function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],
  for(const sg of [1,-1])out.push({kind:'stand',x:STADIUM.x,z:STADIUM.z+sg*F.screen.z,hw:F.screen.hw,hd:.6,c:1,s:0,y0:B+F.outerTop,y1:B+F.screen.top,round:false,flag:-1,reach:F.screen.hw});// kind 'stand' (a bump); night-n4: both end screens
  for(const M of masts())out.push({kind:'head',x:M.cx,z:M.cz,hw:F.mast.head,hd:F.mast.deep,c:M.c,s:M.s,y0:B+F.outerTop,y1:M.top,round:false,flag:-1,reach:Math.hypot(F.mast.head,F.mast.deep)});/* night-n4: the eight rim banks (struts + grid: one box from the rim to the grid's top) */
  /* plaza-globe: the globe's body (an upright drum per latitude band) and its plinth */
- {const g=globePlace();for(const b of globeFlightBands())out.push({kind:'stand',x:g.x,z:g.z,hw:b.r,hd:b.r,c:1,s:0,y0:b.y0,y1:b.y1,round:true,flag:-1,reach:b.r});
+ {const g=globePlace();if(!GLOBE_HOLO)for(const b of globeFlightBands())out.push({kind:'stand',x:g.x,z:g.z,hw:b.r,hd:b.r,c:1,s:0,y0:b.y0,y1:b.y1,round:true,flag:-1,reach:b.r});
   out.push({kind:'stand',x:g.x,z:g.z,hw:g.R,hd:g.R,c:1,s:0,y0:g.y,y1:g.y+1.6,round:true,flag:-1,reach:g.R});}
  return out;}
 /** the upper deck's rake for the solids: the aisle (depth, floor), row 5's top (in front of the mid concourse), row 9's top (over its front) */

@@ -30,7 +30,7 @@ const PTm=load(path.join(base,'lib/town/stadium2/parts.ts'));ok(L.s2RoofMasts().
 const MT=Math.max(...L.s2RoofMasts().map(m=>m.hy+F.mast.half));
 // 2. flights
 const solids=FL.stadiumFlightSolids(),R=FL.FLIGHT_BODY.r,H=FL.FLIGHT_BODY.h;
-ok(solids.length===20+4*5*5+2+8+6/* plaza-globe: the World Globe (5 latitude drums + the plinth) */&&solids.every(q=>q.y1<=Math.max(F.base+F.outerTop,F.base+F.screen.top,MT)+1e-9),'night-n4: 20 straight + 100 corner-facet solids (the upper deck as its rake: the aisle open above) + the 2 screens + 8 banks (struts + grid), none above the screen / bank tops');
+ok(solids.length===20+4*5*5+2+8+(S2F.GLOBE_HOLO?1:6)/* plaza-globe: the World Globe (5 latitude drums + the plinth); AUDIT20-FIX 7: a hologram (the plinth only) */&&solids.every(q=>q.y1<=Math.max(F.base+F.outerTop,F.base+F.screen.top,MT)+1e-9),'night-n4: 20 straight + 100 corner-facet solids (the upper deck as its rake: the aisle open above) + the 2 screens + 8 banks (struts + grid), none above the screen / bank tops');
 const inside=(x,y,z,r,h)=>solids.find(q=>{if(!(y<q.y1&&y+h>q.y0))return false;const dx=x-q.x,dz=z-q.z;if(q.round)return Math.hypot(dx,dz)<q.hw+r;const lx=dx*q.c+dz*q.s,lz=-dx*q.s+dz*q.c;return Math.abs(lx)<q.hw+r&&Math.abs(lz)<q.hd+r;});/* stadium-shape: oriented (corner facets) and round (masts) solids */
 const C=WP.STADIUM,CRUISE=28,DT=1/30,CAM=[18,23,30];
 const standTop=(x,z)=>{const dx=Math.abs(x-C.x),dz=Math.abs(z-C.z);if(!L.inS2Bowl(x,z,-R))return -Infinity;if(dx<F.ew.upperFront-R&&dz<F.ns.upperFront-R){const q=L.cornerOf(x,z);if(!q||L.cornerRing(q,x,z).u<F.ew.upperFront-F.ew.inner-R)return -Infinity;}return F.base+F.outerTop;};/* stadium-shape: the stands (straight + corners) up to the rim */
