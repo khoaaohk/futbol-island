@@ -15,7 +15,7 @@ ok('1. store fronts: dispose hides the Enter / Look inside prompt and forgets it
  assert.match(d,/if\(goEl\)\{?goEl\.hidden=true/);assert.match(d,/goEl=null/);assert.match(d,/near=null/);});
 ok('1. world globe: dispose hides the kiosk prompt',()=>{
  const d=body(read('lib/town/stadium2/globe/globe.ts'),'  dispose(){');
- assert.match(d,/if\(goEl\)goEl\.hidden=true/);});
+ assert.match(d,/if\(ge\)ge\.hidden=true/);});
 ok('1. both are let go by distance (the leak path the fix covers)',()=>{
  const m=read('lib/town/stadium2/mount.ts');
  assert.match(m,/else if\(s&&d>S2_RELEASE_M\)\{s\.dispose\(\)/);assert.match(m,/else if\(gl&&gd>GLOBE_MOUNT\.drop&&!full\)\{gl\.dispose\(\)/);});
