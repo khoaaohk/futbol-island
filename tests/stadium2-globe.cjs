@@ -42,9 +42,9 @@ ok('the plaza trees / lamps / benches / planters in its footprint are dropped (l
  const plan=LS.s2LandscapePlan(),inside=[...plan.trees,...plan.lamps,...plan.benches,...plan.planters].filter(p=>PL.inGlobeKeep(p.x,p.z,.5));
  /* ROUND4-Q7: the plaza grove is laid on the grid clear of the globe (no row through its footprint any more): nothing in the plan stands in the keep; the builder's reject rule stays */assert.ok(!plan.trees.some(p=>PL.inGlobeKeep(p.x,p.z,.5)),'a grove tree in the globe keep');assert.ok(/inGlobeKeep\(x,z,r\)\)return reject\('globe'\)/.test(src('lib/town/stadium2/landscapeBuild.ts')));
  console.log('     plan pieces cleared: '+inside.length+' ('+inside.map(p=>p.x+','+p.z).join(' ')+')');});
-ok('flight: lifted over the top (hold >= top + 2.5 over it), bumps off its body (round solids up to the top)',()=>{
- const F=load('lib/town/stadium2/flight.ts');assert.ok(F.s2FlightNeed(G.x,G.z)>=G.y+G.top+2.5-1e-6);assert.ok(F.s2FlightNeed(G.x+G.r,G.z)>=G.y+G.top);
- const s=F.s2Solids().filter(o=>o.x===G.x&&o.z===G.z);assert.ok(s.length>=6);assert.ok(Math.abs(Math.max(...s.map(o=>o.y1))-(G.y+G.top))<1e-6);assert.ok(s.some(o=>Math.abs(o.hw-G.r)<1e-6));});
+ok('flight (AUDIT20-FIX 7, owner Dec 20: a hologram): no lift over the sphere and no solid sphere bands; the plinth stays solid',()=>{
+ const F=load('lib/town/stadium2/flight.ts');assert.equal(F.GLOBE_HOLO,true);assert.match(src('lib/town/stadium2/flight.ts'),/s2FlightNeed0\(x,z\);if\(GLOBE_HOLO\)return n;/,'still lifted over the globe');
+ const s=F.s2Solids().filter(o=>o.x===G.x&&o.z===G.z);assert.equal(s.length,1,'the plinth only');assert.ok(Math.abs(s[0].hw-G.R)<1e-6&&s[0].y1<=G.y+1.6+1e-6);});
 // ---- cost (the owner's hard limits) ----
 const GS=code(src('lib/town/stadium2/globe/globe.ts'));
 const num=re=>{const m=re.exec(GS);assert.ok(m,'not found: '+re);return m.slice(1).map(Number);};
