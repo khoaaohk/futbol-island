@@ -15,6 +15,10 @@
 //     heading alone measures 602); body within 8 deg of the view 0.2-0.4 s after release (the open field)
 //  C7 ?ctl=a bit for bit against the live director (ddd872f66)
 //  C8 (REL-9) rides past trees / props: no crane, no lift, no rise-and-return (only architecture moves the camera)
+//  C9 (CAM-WALLS) under roofs: at the stations / halt / Nursery the lens is UNDER the canopy over the walker (never in / over it), the arm
+//     >= 1.4 m, the head in frame; arrival by a jump: the first frame is the settled spot with an arm >= 3 m (no 6 s settle)
+//  CA (CAM-WALLS) back to a wall, turning: pitch never steeper than -40 deg with the lens >= 1.2 m off the walker (the crane over the
+//     head: <= 4.3 m up, live 7.6), the head in frame, no pitch step > 8 deg
 // Run: node tests/ctl2.cjs  (CTL2_ONLY=1256 picks checks; CTL2_REF=<sha> runs another core.ts / awnings for the before numbers, report only)
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three');
@@ -62,7 +66,7 @@ const AWN=AW.awningBoxes();
 function mkCtx(o={}){const crowns=[],slabs=[];for(const c of W.canopies)slabs.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});
  for(const a of W.assets)if(I.CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){const r=a.visualW*I.CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:Math.max(I.CROWN.floor,a.canopyHeight-a.visualW*I.CROWN.drop),top:a.canopyHeight+I.CROWN.top});}
  const gnd=o.ground||(()=>0),pc=PR.propCamBoxes(W.obstacles,W.assets,gnd),cb=PR.splitEaves(I.CAM_BOXES.filter(b=>!b.s2),W.obstacles);
- return {walls:C.boxGrid([...W.walls,...cb.walls,...pc.walls]),roofs:C.boxGrid([...W.roofObstacles,...cb.roofs,...slabs,...I.S2_OVERHEAD,...pc.roofs,...(o.awn===false||o.awn!==true&&!I.CTL2_AWNINGS?[]:AWN)]),crowns:C.boxGrid(crowns),obs:C.boxGrid(W.obstacles),ground:gnd,floor:()=>o.floorY??0};}
+ return {walls:C.boxGrid([...W.walls,...cb.walls,...pc.walls]),roofs:C.boxGrid([...W.roofObstacles,...cb.roofs,...slabs,...I.S2_OVERHEAD,...pc.roofs,...(o.awn===false||o.awn!==true&&!I.CTL2_AWNINGS?[]:AWN)]),crowns:C.boxGrid(crowns),obs:C.boxGrid(W.obstacles),ground:gnd,floor:()=>o.floorY??0,canopy:o.awn===false?undefined:C.boxGrid(AWN)/* CAM-WALLS: index.ts armCtx(true) */};}
 const solid=[...W.walls,...W.obstacles.map(o=>{const w=W.walls.find(b=>Math.abs(b.x-o.x)<.05&&Math.abs(b.z-o.z)<.05&&Math.abs(b.w-o.w)<.05);return {...o,floor:o.floor??-1,top:o.top??(w?w.top:2.4)};})];
 const blockedAt=(x,y,z,r=.42)=>solid.some(B=>{const fl=B.floor??-50,tp=B.top??(y+2.4);return tp>y+.3&&fl<y+1.6&&Math.abs(x-B.x)<B.w/2+r&&Math.abs(z-B.z)<B.d/2+r;});
 function standAt(x,z,y){if(!blockedAt(x,y,z))return {x,z};for(let r=.1;r<6;r+=.1)for(let a=0;a<16;a++){const X=x+Math.sin(a*Math.PI/8)*r,Z=z+Math.cos(a*Math.PI/8)*r;if(!blockedAt(X,y,Z))return {x:X,z:Z};}return {x,z};}
@@ -122,7 +126,7 @@ ok('C3 walk-away from a held / side view: the view within 20 deg of the travel: 
 const SPIN=[['school-front',98.2,2.8,4.516],['museum-wing',153.6,180,1.5708,museum()],['garden-house',116,-144,1.178],['nursery',116,-105,0],['corner',-31,-66,5.89]];
 function spin(pl,phone,core){const [n,x,z,f,co]=pl,st=rig({x,z,face:f,phone,co:co||{},core}).settle(120);let pv=0,vv=0,pb=st.p.face,py=st.yaw,maxStep=0;
  for(let i=0;i<240;i++){st.step(phone?.8:1,0);pv+=angW(st.p.face-pb);vv+=angW(st.yaw-py);maxStep=Math.max(maxStep,Math.abs(angW(st.yaw-py))*DEG);pb=st.p.face;py=st.yaw;
-  if(V==='spin'&&i%(+process.env.CTL2_EVERY||10)===0&&(!process.env.CTL2_P||process.env.CTL2_P===n+(phone?'p':'d'))){const d=st.d.debug(),c=st.cam.position;console.log(n,i,'face',(pv*DEG).toFixed(0),'view',(vv*DEG).toFixed(0),'arm',Math.hypot(c.x-st.p.x,c.y-st.p.y-1.6,c.z-st.p.z).toFixed(2),'d',d.dolly,d.swing,'c',d.crane,'s',d.slide,'tk',d.tk,'why',d.why,'ho',d.ho,'db',d.db.join(),'gov',d.gov.join(),d.hit);}}
+  if(V==='spin'&&i%(+process.env.CTL2_EVERY||10)===0&&(!process.env.CTL2_P||process.env.CTL2_P===n+(phone?'p':'d'))){const d=st.d.debug(),c=st.cam.position;console.log(n,i,'face',(pv*DEG).toFixed(0),'view',(vv*DEG).toFixed(0),'arm',Math.hypot(c.x-st.p.x,c.y-st.p.y-1.6,c.z-st.p.z).toFixed(2),'camH',(c.y-st.p.y).toFixed(2),'hd',Math.hypot(c.x-st.p.x,c.z-st.p.z).toFixed(2),'pitch',(st.pitch*DEG).toFixed(0),'fov',st.cam.fov.toFixed(0),'cw',d.cw,'d',d.dolly,d.swing,'c',d.crane,'s',d.slide,'tk',d.tk,'why',d.why,'ho',d.ho,'db',d.db.join(),'gov',d.gov.join(),d.hit);}}
  return {n,player:Math.abs(pv)*DEG,view:Math.abs(vv)*DEG,share:Math.abs(vv)/Math.max(1e-6,Math.abs(pv)),maxStep};}
 ok('C4 back to a wall, a turn on the spot: the view yaw follows >= 80 % of the turn (target 90; under the awnings >= 22 %), desk + phone, no frame step > 12 deg',()=>{const rows=[],bad=[];
  for(const pl of SPIN)for(const phone of [false,true]){const r=spin(pl,phone);rows.push(r.n+(phone?'/p':'/d')+' '+Math.round(r.view)+'/'+Math.round(r.player)+' step '+r.maxStep.toFixed(1));
@@ -161,6 +165,24 @@ ok('C8 rides past trees / props (8 lined routes x bike / scooter / moped): no cr
   for(let i=0;i<360;i++){st.step(0,-1);const d=st.d.debug();if(d.crane>.5&&!c0)cr++;c0=d.crane>.5;if(d.lift>.3&&!l0)li++;l0=d.lift>.3;if(i>=60)P.push([st.t,st.pitch*DEG]);}
   let rr=0;for(let i=0;i<P.length;i++){const p0=P[i][1];let lo=false;for(let j=i+1;j<P.length&&P[j][0]-P[i][0]<3;j++){if(P[j][1]<p0-10)lo=true;if(lo&&P[j][1]>=p0-3){rr++;i=j;break;}}}
   const pr=Math.max(...P.map(q=>q[1]))-Math.min(...P.map(q=>q[1]));const row=(core===C?'':'REF ')+m+'@'+x+','+z+' crane '+cr+' lift '+li+' rr '+rr+' pitch '+pr.toFixed(1)+' m '+Math.hypot(st.p.x-x0,st.p.z-z0).toFixed(0)+' n'+n+' arm '+st.cam.position.distanceTo(new T.Vector3(st.p.x,st.p.y+1.2,st.p.z)).toFixed(1);rows.push(row);if(core===C&&(cr||li||rr||pr>=5))bad.push(row);}
+ console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+/* ---- CAM-WALLS (Dec 19): roofs over the walker, arrivals, the pitch at walls ---- */
+const headNdc=(st,y=1.7)=>{st.cam.updateMatrixWorld();const v=new T.Vector3(st.p.x,st.p.y+y,st.p.z).project(st.cam);return v;};
+const CWP=[['kickabout',-97.5,-201.7],['north',168,-203],['halt-west',-400.6,-52.8],['nursery',116,-105]];
+ok('C9 under roofs: the lens under the canopy over the walker (8 headings, desk + phone), arm >= 1.4 m (a shelter wall behind: Kick-about Sands 1.42), head in frame; a jump arrival is settled in its first frame with an arm >= 3 m (CAM-WALLS (5): the heading with room)',()=>{const rows=[],bad=[];
+ for(const [n,x,z] of CWP)for(const phone of [false,true]){let under=0,roofs=0,minArm=99,off=0,over=0;for(let k=0;k<8;k++){const st=rig({x,z,face:k*Math.PI/4,phone}).settle(90),c=st.cam.position,fl=C.cwRoofAt(st.ctx,st.p.x,st.p.y,st.p.z);
+   const arm=Math.hypot(c.x-st.p.x,c.y-st.p.y-1.6,c.z-st.p.z);minArm=Math.min(minArm,arm);const v=headNdc(st);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05||v.z>1)off++;
+   if(fl===fl){roofs++;if(c.y<fl)under++;else over++;}if(V==='cw'){const U=C.newPose(),ok2=C.cwUnder(st.ctx,st.p.x,st.p.y,st.p.z,k*Math.PI/4,6.5,0,U);console.log(n,phone,k*45,'p',st.p.x.toFixed(2),st.p.z.toFixed(2),'lens',c.x.toFixed(2),c.y.toFixed(2),c.z.toFixed(2),'fl',fl,'under?',ok2,U.x.toFixed(2),U.y.toFixed(2),U.z.toFixed(2),JSON.stringify(st.d.debug()).slice(0,160));}}
+  rows.push(n+(phone?'/p':'/d')+' roof '+roofs+'/8 under '+under+' arm >= '+minArm.toFixed(2)+' off '+off);if(over||off||roofs&&minArm<1.4)bad.push(rows[rows.length-1]);}
+ /* arrival: settled in the open, then the walker jumps to the station (a map trip): the arm of frame 1 vs frame 60 */
+ for(const [n,x,z] of CWP.slice(0,3))for(const phone of [false,true]){const st=rig({x:11,z:-30,face:0,phone}).settle(60),s1=standAt(x,z,0);st.p.x=s1.x;st.p.z=s1.z;st.p.vx=st.p.vz=0;st.p.face=Math.PI;
+  const arm=()=>{const c=st.cam.position;return Math.hypot(c.x-st.p.x,c.y-st.p.y-1.6,c.z-st.p.z);};st.step(0,0);const a1=arm(),y1=st.cam.position.y;for(let i=0;i<60;i++)st.step(0,0);const a60=arm(),v=headNdc(st);
+  rows.push('arrive '+n+(phone?'/p':'/d')+' arm '+a1.toFixed(2)+' -> '+a60.toFixed(2)+' camH '+y1.toFixed(2)+' -> '+st.cam.position.y.toFixed(2));if(a1<3||Math.abs(a60-a1)>.6||Math.abs(v.y)>1.05)bad.push(rows[rows.length-1]);}
+ console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+ok('CA back to a wall, turning: pitch >= -40 deg with the lens >= 1.2 m off the walker, the head in frame (<= 6 frames off; the waist reported; live: museum 31), desk + phone (pitch steps: reported, the ladder own: live 10-49)',()=>{const rows=[],bad=[];
+ for(const core of REF?[CR,C]:[C])for(const pl of SPIN)for(const phone of [false,true]){const [n,x,z,f,co]=pl,st=rig({x,z,face:f,phone,co:co||{},core}).settle(120);let minP=0,minPall=0,maxUp=0,off=0,offW=0,ps=0,pp=null;
+  for(let i=0;i<240;i++){st.step(phone?.8:1,0);const c=st.cam.position,hd=Math.hypot(c.x-st.p.x,c.z-st.p.z),P=st.pitch*DEG;minPall=Math.min(minPall,P);if(hd>=1.2)minP=Math.min(minP,P);maxUp=Math.max(maxUp,c.y-st.p.y-1.6);{const w=headNdc(st,1);if(Math.abs(w.x)>1.05||Math.abs(w.y)>1.05||w.z>1)offW++;}const v=headNdc(st);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05||v.z>1){off++;if(V==='caoff'&&core===C){const d=st.d.debug();console.log('OFF',n,phone,i,'ndc',v.x.toFixed(2),v.y.toFixed(2),v.z.toFixed(3),'hd',hd.toFixed(2),'camH',(c.y-st.p.y).toFixed(2),'pitch',P.toFixed(0),'c',d.crane,'s',d.slide,'d',d.dolly,'cw',d.cw,'lift',d.lift,'fov',st.cam.fov.toFixed(0),'near',st.cam.near);}}if(pp!==null)ps=Math.max(ps,Math.abs(P-pp));if(V==='ca'&&core===C&&pp!==null&&Math.abs(P-pp)>8){const d=st.d.debug();console.log(n,phone,i,'pitch',pp.toFixed(1),'->',P.toFixed(1),'hd',hd.toFixed(2),'camH',(c.y-st.p.y).toFixed(2),'c',d.crane,'s',d.slide,'d',d.dolly,'cw',d.cw,'lift',d.lift,'fov',st.cam.fov.toFixed(0));}pp=P;}
+  rows.push((core===C?'':'REF ')+n+(phone?'/p':'/d')+' pitch '+minP.toFixed(0)+' (over the head '+minPall.toFixed(0)+') up '+maxUp.toFixed(1)+' off '+off+' waist off '+offW+' pitch step '+ps.toFixed(1));if(core===C&&(minP< -40.5||off>6))bad.push(rows[rows.length-1]);}
  console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
 console.log(failed?failed+' FAILED':'ctl2: all ok');process.exit(failed?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
