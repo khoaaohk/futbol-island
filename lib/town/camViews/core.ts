@@ -451,7 +451,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
  const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,CBB=ctl==='b'?CTL.b:null;
  /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
- let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */let gvOn=false,gvOff=0,gvW=0,rawM=0,fCtrT=9,dragFace=false;/* REL-7: the yaw governor; the stick's size + time since it was near the centre */
+ let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */const c6=newC6(),c6H={x:NaN,y:0,z:0,lx:0,ly:0,lz:0,px:0,py:0,pz:0,t:0};/* CAM-6 (1), (3) */let gvOn=false,gvOff=0,gvW=0,rawM=0,fCtrT=9,dragFace=false;/* REL-7: the yaw governor; the stick's size + time since it was near the centre */
  let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
  /* FLY-TURN: turn-with-view (the FEEL-1 a2 / c path) in flight in every scheme; the command's lead for the jetpack's velocity lag */
@@ -1018,6 +1018,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
          /* short of any box on the new line: the look point moves WITH the lens (pulling the lens alone toward the head re-aimed the view: 35-70 deg one-frame steps by the Nursery / the Corner) */
          const t=armFree(env.px,env.py,env.pz,D,ctx);if(t<1){const X=ax+(D.x-ax)*t,Y=ay+(D.y-ay)*t,Z=az+(D.z-az)*t;D.lx+=X-D.x;D.ly+=Y-D.y;D.lz+=Z-D.z;D.x=X;D.y=Y;D.z=Z;}}}}
       else gvOn=false;}
+    cam6Step(D,c6,ctx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),fy,f.dt,jumped||!!f.reduced,!!CB&&target==='behind'&&!flyOn&&!f.ride&&!cwObj&&(!CAM6.phoneOnly||env.aspect<1));/* CAM-6 (1): the wall slide round the walker (after the yaw governor, before cwFrame) */
     if(CB&&target==='behind'&&!flyOn&&!f.ride&&!cwObj)cwFrame(D,ctx,env.px,env.py,env.pz,fy,env.aspect);/* CAM-4 (1; REL-12 tree routes: a walk past a crown drew a -39 deg look down and back: cwFrame's waist / pitch rules re-aimed the arm a TREE had shortened): not on an arm cut by a tree / prop (pulled in along its own line only, the look kept: REL-9) *//* CAM-WALLS (2) (3) (4): on the widened, yaw-governed lens */
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
     if(target!=='eye'){const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}/* a short arm (the over-the-shoulder pose): the near plane never cuts the walker */
@@ -1060,6 +1061,14 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       above LOOK.flyTop of the half-height over the centre (the look rises to it; not in Eye level) */
    if(CB&&flyOn&&target!=='eye'&&(lkE!==0||LK.v!==0)){const e=Math.atan2(env.py+LOOK.q-D.y,Math.hypot(env.px-D.x,env.pz-D.z)),lo=e-Math.atan(LOOK.flyTop*Math.tan(D.fov*Math.PI/360)),pd=pitchOf(D);if(pd<lo)lookAim(D,lo);}
    if(target==='behind'&&flyK>0)flyHorizon(D,env.px,env.py+FLY_HOR.chest,env.pz,smoother(flyK)*(1-(env.chute||0))*(LK.v<0?1-smoother(-LK.v/LOOK.flyHor):1));/* LOOK-UP: a look down is not pulled back to the horizon (faded out over the first LOOK.flyHor) *//* CAM-FIX-9 (5): not under the canopy (it lifted the look: the canopy behind the HUD) *//* CAM-FIX-6 (E) */
+   /* CAM-6 (3; REL-13 park walk: walking +z along RUA DO SOL's west face with the head ON the face (x 7.96, the face at 8) the arm collapsed to
+      0.6 m looking up +37 deg for 1-3 frames until the dolly's spot (6.7 m) took over): a lens that collapses in one frame (from >= CAM6.collFrom m
+      to < CAM6.coll m, Behind you on foot, no jump / switch) keeps last frame's lens, moved with the walker, for <= CAM6.hold s while that spot
+      is legal (a box test: the head line is the one that failed): the ladder's next spot takes over from a long arm */
+   {const hdN=Math.hypot(D.x-env.px,D.z-env.pz),mv=Math.hypot(env.px-c6H.px,env.pz-c6H.pz),ok=f.dt>0&&mv/f.dt>=CAM6.walk/* walking (a turn on the spot: the wall slide's / the ladder's) */&&!!CB&&target==='behind'&&!flyOn&&!f.ride&&u>=1&&arriveT<=0&&!f.reduced&&mv<=LEGAL.jump&&c6H.x===c6H.x;
+    if(ok&&hdN<CAM6.coll&&(c6H.t>0||Math.hypot(c6H.x-c6H.px,c6H.z-c6H.pz)>=CAM6.collFrom)&&c6H.t<CAM6.hold&&ctx){const dx=env.px-c6H.px,dz=env.pz-c6H.pz,dy=env.py-c6H.py;if(legalAt(c6H.x+dx,c6H.y+dy,c6H.z+dz,ctx,.1,env.py,true)){D.x=c6H.x+dx;D.y=c6H.y+dy;D.z=c6H.z+dz;D.lx=c6H.lx+dx;D.ly=c6H.ly+dy;D.lz=c6H.lz+dz;c6H.t+=f.dt;}else c6H.t=CAM6.hold;}
+    else if(hdN>=CAM6.coll)c6H.t=0;
+    c6H.x=D.x;c6H.y=D.y;c6H.z=D.z;c6H.lx=D.lx;c6H.ly=D.ly;c6H.lz=D.lz;c6H.px=env.px;c6H.py=env.py;c6H.pz=env.pz;if(!ok)c6H.t=0;}
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
    {const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){yaw=Math.atan2(fx,fz);
@@ -1091,7 +1100,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
-  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {cw:+cwS.k.toFixed(2),gov:[+(gvOff*180/Math.PI).toFixed(1),+(gvW*180/Math.PI).toFixed(0)],ho:hoWhy,crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),dolly:+dollyK.toFixed(2),swing:dlSwing,dside:dlSide,why:dlWhy,tk:dlTk,bad:+dlBadT.toFixed(2),dw:[dollyW.x,dollyW.y,dollyW.z].map(v=>+v.toFixed(1)),db:[dlB,dlR,dlY].map(v=>+v.toFixed(2)),walkT:+walkT.toFixed(2),shift:+shiftE.toFixed(2),folk:+folkE.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
+  debug(){const b=hitRec.box as (Box&{name?:string})|null;return {c6:[+(c6.o*180/Math.PI).toFixed(0),c6.sd,c6.rel?1:0,+c6.k.toFixed(2),+c6.r.toFixed(1)],cw:+cwS.k.toFixed(2),gov:[+(gvOff*180/Math.PI).toFixed(1),+(gvW*180/Math.PI).toFixed(0)],ho:hoWhy,crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),dolly:+dollyK.toFixed(2),swing:dlSwing,dside:dlSide,why:dlWhy,tk:dlTk,bad:+dlBadT.toFixed(2),dw:[dollyW.x,dollyW.y,dollyW.z].map(v=>+v.toFixed(1)),db:[dlB,dlR,dlY].map(v=>+v.toFixed(2)),walkT:+walkT.toFixed(2),shift:+shiftE.toFixed(2),folk:+folkE.toFixed(2),slideSd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
  };
  return api;
 }
@@ -1272,3 +1281,43 @@ export function cwArriveHeading(ctx:ArmCtx,px:number,py:number,pz:number,h:numbe
   for(const t of CW.arrTurns){const a=cwArmAt(ctx,px,py,pz,h+t);if(a>=CW.arrOk&&!cwFolkOnLine(ctx,px,pz,h+t,a))return angWrap(h+t);}return h;}
  let best=h,ba=a0;
  for(const t of CW.arrTurns){const a=cwArmAt(ctx,px,py,pz,h+t);if(a>ba+1e-6){ba=a;best=angWrap(h+t);}}return ba>=a0+CW.arrBetter?best:h;}
+
+/** CAM-6 (1; REL-13 phone wall spins: the museum wing / the Nursery / the Corner / the garden house: with the back to a wall, turning on the spot,
+ *  the arm behind collapsed to 0.4-0.9 m in 2-3 frames (the lens's bearing crossed the wall's plane), the crane then rose over the head
+ *  (-57..-68 deg) and the walker (+1 m) left a portrait frame for ~12 frames): the lens SLIDES round the walker to the nearest bearing with a
+ *  free arm (>= need m) on the side it came from, a long, low arm along the wall, looking at the walker's chest (the walker centred). When the
+ *  heading has turned past the wall's middle (the other side's edge is the nearer one) the lens swings round the open side to it (<= rate rad/s:
+ *  no cut, the walker centred all the way), never over the head. Eased out once the ladder's own arm behind is free again. a2 / c, Behind you,
+ *  on foot only (?ctl=a: never called). */
+export const CAM6={phoneOnly:true,walk:1,coll:1.2,collFrom:3,hold:.2,drop:1.5,room:1.9,walkNeed:2,walkHd:1.5,walkPitch:-45*Math.PI/180,need:4,need2:2.6,arm:6,step:7.5*Math.PI/180,rate:4.5,minHd:2,steep:-40*Math.PI/180,out:3,inRate:8,outRate:3,chest:1.1,ahead:1.5,y0:1.45,yk:.25,pad:.3,swap:.15,lookRate:12} as const;
+export type C6={o:number;sd:number;rel:boolean;k:number;r:number;pb:number;lk:number;mx:number;mz:number;ph:number};
+export const newC6=():C6=>({o:0,sd:0,rel:false,k:0,r:0,pb:NaN,lk:0,mx:NaN,mz:0,ph:NaN});
+const c6Q={x:0,y:0,z:0};
+const c6Y=(ctx:ArmCtx,px:number,py:number,pz:number,x:number,z:number,r:number)=>{let y=py+CAM6.y0+CAM6.yk*r;for(const fl of [cwRoofAt(ctx,px,py,pz),cwRoofAt(ctx,x,py,z,.1)])if(fl===fl)y=Math.min(y,fl-CW.pad);return Math.max(y,py+CW.minUnder);};
+/** the free arm (m) along bearing b at the slide's height: the longest legal spot (<= CAM6.arm) the head sees */
+export function c6Free(ctx:ArmCtx,px:number,py:number,pz:number,b:number,fy:number){const sx=Math.sin(b),sz=Math.cos(b);
+ for(let r=CAM6.arm;r>=.5;r-=.5){c6Q.x=px+sx*r;c6Q.z=pz+sz*r;c6Q.y=c6Y(ctx,px,py,pz,c6Q.x,c6Q.z,r);if(legalAt(c6Q.x,c6Q.y,c6Q.z,ctx,CAM6.pad,fy,true)&&armFree(px,py,pz,c6Q,ctx)>=.98&&cwCanopyFree(ctx,px,py+ARM.pivot,pz,c6Q)>=.98)return r;}return 0;}
+function c6Need(ctx:ArmCtx,px:number,py:number,pz:number,bd:number,sd:number,fy:number){let r2=NaN;for(let r=0;r<=Math.PI+1e-6;r+=CAM6.step){const L=c6Free(ctx,px,py,pz,bd+sd*r,fy);if(L>=CAM6.need)return r;if(L>=CAM6.need2&&r2!==r2)r2=r;}return r2;/* a long arm first; else the nearest >= need2 */}
+export function cam6Step(D:Pose,s:C6,ctx:ArmCtx,px:number,py:number,pz:number,hh:number,fy:number,dt:number,reset:boolean,on:boolean){
+ if(reset||!on){s.o=0;s.sd=0;s.rel=false;s.k=0;s.r=0;s.pb=NaN;s.lk=0;s.mx=NaN;s.ph=NaN;return;}
+ const bd=Math.atan2(-Math.sin(hh),-Math.cos(hh)),hd=Math.hypot(D.x-px,D.z-pz),L0=c6Free(ctx,px,py,pz,bd+s.o,fy),blocked=L0<CAM6.need2,bad=blocked||hd<CAM6.minHd||pitchOf(D)<CAM6.steep||s.ph-hd>CAM6.drop/* the ladder's arm pulled in hard in one frame */;s.ph=hd;
+ if(!bad&&s.k===0&&Math.abs(s.o)<1e-3){if(hd>.5)s.pb=Math.atan2(D.x-px,D.z-pz);return;}
+ if(bad&&s.k<.5&&!s.rel&&s.pb===s.pb){s.o=angWrap(s.pb-bd);s.sd=Math.abs(s.o)>.02?Math.sign(s.o):0;}/* engaging: from the bearing drawn last frame (the yaw governor's offset kept: no yaw step) */
+ /* the bearing offset: to the edge on the side in use; past the middle, round the open side to the other edge */
+ let oT=s.o;const mv=s.mx===s.mx&&dt>0&&Math.hypot(px-s.mx,pz-s.mz)/dt>CAM6.walk;s.mx=px;s.mz=pz;/* walking (Town's velocity is 0 on production: the walker's own move) */
+ if(!s.rel){if(s.sd===0){const a=c6Need(ctx,px,py,pz,bd,1,fy),b=c6Need(ctx,px,py,pz,bd,-1,fy);if(a!==a&&b!==b){oT=0;}else if(!(b<a)){oT=a;if(a>0)s.sd=1;}else{oT=-b;if(b>0)s.sd=-1;}}
+  else if(mv&&c6Free(ctx,px,py,pz,bd,fy)>=CAM6.walkNeed)oT=0;/* walking away: back behind once there is room (no hold) */
+  else{const nS=c6Need(ctx,px,py,pz,bd,s.sd,fy),nO=c6Need(ctx,px,py,pz,bd,-s.sd,fy);if(nS===0){oT=0;}else if(nO===nO&&(nS!==nS||nO<nS-CAM6.swap)){s.rel=true;oT=s.sd*(2*Math.PI-nO);}else oT=nS===nS?s.sd*nS:s.o;}}
+ else{const nO=c6Need(ctx,px,py,pz,bd,-s.sd,fy);if(nO!==nO){s.rel=false;}else oT=s.sd*(2*Math.PI-nO);}
+ {const d=oT-s.o,m=CAM6.rate*dt;s.o+=Math.max(-m,Math.min(m,d));}
+ if(s.rel&&Math.abs(oT-s.o)<1e-3){s.o=angWrap(s.o);s.sd=-s.sd;s.rel=false;}
+ if(!s.rel&&Math.abs(s.o)<1e-3&&oT===0){s.o=0;s.sd=0;}
+ let L=c6Free(ctx,px,py,pz,bd+s.o,fy);if(L<CAM6.need2&&!mv){const sg=s.sd||1;for(const m of [1,-1,2,-2,3,-3])if(c6Free(ctx,px,py,pz,bd+s.o+sg*m*CAM6.step,fy)>=CAM6.need2){s.o+=sg*m*CAM6.step;L=c6Free(ctx,px,py,pz,bd+s.o,fy);break;}}/* the bearing in use blocked (the edge moved on / a stricter spot than the ladder's): nudged to a free one beside it (<= 3 steps) */
+ const act=(bad||Math.abs(s.o)>.02||s.rel)&&!(mv&&hd>=CAM6.walkHd&&pitchOf(D)>=CAM6.walkPitch)&&(L>=CAM6.room||s.rel)/* no room on the slide's bearing: the ladder's own */,b=bd+s.o;/* walking, the ladder's own lens fair: handed back to it (eased out) */L=Math.max(.5,L);
+ s.r=s.k<.01||L<s.r?L:s.r+(L-s.r)*(1-Math.exp(-CAM6.out*dt));
+ const t=act?1:0;s.k=act&&(blocked||hd<CAM6.minHd)?1:s.k+(t-s.k)*(1-Math.exp(-(t>s.k?CAM6.inRate:CAM6.outRate)*dt));s.lk=s.lk+(s.k-s.lk)*(s.k>s.lk?1-Math.exp(-CAM6.lookRate*dt):1);/* the look eased in (the ladder's look may point 40 deg off the walker: a dolly) */if(!act&&s.k<.01){s.k=0;s.lk=0;s.o=0;s.sd=0;if(hd>.5)s.pb=Math.atan2(D.x-px,D.z-pz);return;}
+ const sx=Math.sin(b),sz=Math.cos(b),x=px+sx*s.r,z=pz+sz*s.r,y=c6Y(ctx,px,py,pz,x,z,s.r),k=smoother(s.k),kl=smoother(s.lk);
+ D.lx+=x-D.x;D.ly+=y-D.y;D.lz+=z-D.z;/* the look moves with the lens first (kept direction) */D.lx-=(x-D.x)*(1-k);D.ly-=(y-D.y)*(1-k);D.lz-=(z-D.z)*(1-k);
+ {/* round the walker (bearing, radius, height: a straight blend cut past the head: 0.5 m), then short of any box on the line */const bL=Math.atan2(D.x-px,D.z-pz),rL=Math.hypot(D.x-px,D.z-pz),bb=bL+angWrap(b-bL)*k,rr=rL+(s.r-rL)*k,X=px+Math.sin(bb)*rr,Z=pz+Math.cos(bb)*rr,Y=D.y+(y-D.y)*k;D.lx+=X-x*k-D.x*(1-k);D.lz+=Z-z*k-D.z*(1-k);D.x=X;D.y=Y;D.z=Z;
+  const t=armFree(px,py,pz,D,ctx);if(t<1){const ax=px,ay=py+ARM.pivot,az=pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
+ D.lx+=(px-sx*CAM6.ahead-D.lx)*kl;D.ly+=(py+CAM6.chest-D.ly)*kl;D.lz+=(pz-sz*CAM6.ahead-D.lz)*kl;if(Math.hypot(D.x-px,D.z-pz)>.5)s.pb=Math.atan2(D.x-px,D.z-pz);}
