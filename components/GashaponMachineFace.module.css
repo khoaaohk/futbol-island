@@ -68,6 +68,8 @@
 @keyframes glow{50%{opacity:.55}}
 .tray[hidden]{display:none}
 .trayLabel{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:#244d40;color:#fff3d2;font-size:16px;font-weight:800;white-space:nowrap}
+/* LANDSCAPE (Dec 21 2026): on a short sideways screen the tray sits at the bottom edge, so the label under it was cut: beside the tray there */
+@media(orientation:landscape) and (max-height:500px){.trayLabel{left:calc(100% + 10px);top:50%;transform:translateY(-50%)}}
 
 /* Chips centred on the top row between Toy Shelf and Done (desktop, owner Nov 10 2026) / in the row just under it (phone). */
 .dock{display:contents}

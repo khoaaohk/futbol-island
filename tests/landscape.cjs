@@ -93,4 +93,11 @@ const load = (f, ctx = {}) => { const m = { exports: {} }; vm.runInNewContext(ts
   // the binder page fits the height sideways (the geometry of CardCollection.tsx, land branch)
   for (const H of [375, 390, 412, 430, 440]) { const head = 64, dock = 26, cover = 5, headH = 26, inner = 8, gap = 10, pp = 2; const availH = H - head - dock - cover * 2, byH = ((availH - inner * 2 - headH - gap * 2) / 3 - pp * 2) / 1.4 + pp * 2, pocketW = Math.max(40, Math.floor(Math.min(byH, 230))), pocketH = Math.round((pocketW - pp * 2) * 1.4 + pp * 2), pageH = pocketH * 3 + gap * 2 + inner * 2 + headH; assert(head + pageH + cover * 2 <= H - dock + 2, `binder page fits at ${H} px (${head + pageH + cover * 2})`); assert(pocketW >= 50, `pockets stay readable at ${H} px (${pocketW})`); }
 }
+// ---- L6 (after build 2; CSS / one attribute, checked by injecting them into the served page): lure panel, capsule label, radar for a 2nd finger
+{
+  assert.match(read('components/FishingLureButton.module.css'), /@media\(orientation:landscape\) and \(max-height:500px\)\{\.panel\{right:calc\(var\(--fish-action-size,58px\) \+ 12px\);bottom:0;max-height:calc\(100dvh - var\(--control-bottom,16px\) - 76px - env\(safe-area-inset-top,0px\)\)/, 'lure panel: beside the button, under the top bar');
+  assert.match(read('components/GashaponMachineFace.module.css'), /@media\(orientation:landscape\) and \(max-height:500px\)\{\.trayLabel\{left:calc\(100% \+ 10px\);top:50%;transform:translateY\(-50%\)\}\}/, 'capsule tray label: beside the tray sideways');
+  assert.match(read('components/Town.tsx'), /id="corner-map" className="minimap-content" data-hud-press=""/, 'the radar opens the map for any finger');
+  assert.match(read('lib/town/hudPress.ts'), /PRESS_SCOPE = '[^']*\[data-hud-press\]'/, 'hudPress honours data-hud-press');
+}
 console.log('landscape: OK');

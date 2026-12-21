@@ -3353,7 +3353,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     </div>
 
     {ready&&!failed&&<><aside className={'town-minimap'+(minimapCollapsed?' is-minimized':'')}>
-      {<button tabIndex={minimapCollapsed?-1:0} aria-hidden={minimapCollapsed} id="corner-map" className="minimap-content" aria-label="View map" onClick={()=>setMap(true)}><div className="minimap-heading">Explore the island <span>N <Icon name="up"/></span></div><MovingIslandOverview roads={mapFootprints.roads} buildings={mapFootprints.buildings} store={positionStore} active={!minimapCollapsed}/><div className="minimap-footer">View Map <span><Icon name="external"/></span></div></button>}
+      {<button tabIndex={minimapCollapsed?-1:0} aria-hidden={minimapCollapsed} id="corner-map" className="minimap-content" data-hud-press=""/* LANDSCAPE (Dec 21 2026): two-thumb play: the radar opens the map for a second finger too (lib/town/hudPress.ts PRESS_SCOPE) */ aria-label="View map" onClick={()=>setMap(true)}><div className="minimap-heading">Explore the island <span>N <Icon name="up"/></span></div><MovingIslandOverview roads={mapFootprints.roads} buildings={mapFootprints.buildings} store={positionStore} active={!minimapCollapsed}/><div className="minimap-footer">View Map <span><Icon name="external"/></span></div></button>}
     </aside>
 
 
