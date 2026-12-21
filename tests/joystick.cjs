@@ -20,7 +20,7 @@ const full = F.stickInput(500, 0, F.stickTravel(220)); assert(near(full.x, 1) &&
 
 // Zone: left half in landscape (stops 12 px before the right column), up to the button column in portrait, below the HUD row.
 const L = F.stickZone(852, 393, { top: 0, right: 59, bottom: 21, left: 59 }, 134, 706);
-eq(L, { left: 67, top: 146, right: 426, bottom: 364 }, 'landscape zone');
+eq(L, { left: 12, top: 146, right: 426, bottom: 364 }, 'landscape zone');// LANDSCAPE (Dec 21 2026): starts at the edge guard, not right of the notch (tests/landscape.cjs L2)
 const P = F.stickZone(393, 852, { top: 59, right: 0, bottom: 34, left: 0 }, 60, 247);
 assert(near(P.right, 393 * F.STICK_ZONE_SHARE, 1e-9), 'MOBILE-FIX-1 A: portrait zone = the left 55 % whatever the button column (Emotes no longer narrows it)'); assert.equal(P.top, 72, 'zone starts below the safe area / HUD');
 assert(F.inRect(100, 500, P) && F.inRect(200, 500, P) && !F.inRect(300, 500, P) && !F.inRect(100, 40, P), 'inRect');

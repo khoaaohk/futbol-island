@@ -22,7 +22,9 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 const url = urlArg || `http://localhost:${port}`;
 const gameQs = arg('qs', '');// --qs=look=comic: extra query for the game room (/play), e.g. the comic look (Nov 29 2026)
 const allow = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-align-allowlist.json'), 'utf8')); } catch { return []; } })();
-const VIEWPORTS = [{ name: 'phone', vp: { width: 390, height: 844 }, mobile: true }, { name: 'desktop', vp: { width: 1280, height: 800 }, mobile: false }, { name: 'tablet', vp: { width: 820, height: 1180 }, mobile: true, opt: true }]
+const VIEWPORTS = [{ name: 'phone', vp: { width: 390, height: 844 }, mobile: true }, { name: 'desktop', vp: { width: 1280, height: 800 }, mobile: false }, { name: 'tablet', vp: { width: 820, height: 1180 }, mobile: true, opt: true },
+  // LANDSCAPE (Dec 21 2026): the island plays sideways too: --vp=land (844x390) / --vp=land2 (932x430), on request like the tablet
+  { name: 'land', vp: { width: 844, height: 390 }, mobile: true, opt: true }, { name: 'land2', vp: { width: 932, height: 430 }, mobile: true, opt: true }]
   .filter((v) => vpOnly ? v.name === vpOnly : !v.opt);// --vp=tablet (820x1180) only on request
 const found = new Map(); const covered = []; const missed = []; let checkedTotal = 0;
 

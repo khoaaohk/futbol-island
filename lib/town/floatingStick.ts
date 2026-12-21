@@ -28,7 +28,8 @@ export function stickZone(vw: number, vh: number, insets: Insets, hudBottom: num
      x 166 cut it to 8..195 on foot); a press on a button still goes to the button (its element is the target, not the canvas) */
   /* LANDSCAPE (Dec 21 2026): sideways the zone is sized by thumb reach from the left safe edge (LAND_REACH px), not by a share of a very wide screen */
   const right = portrait ? vw * STICK_ZONE_SHARE : Math.min(vw * .5, insets.left + LAND_REACH, buttonEdge);
-  return { left: insets.left + 8, top: Math.max(insets.top, hudBottom) + 12, right, bottom: vh - insets.bottom - 8 };
+  /* LANDSCAPE: sideways the notch side is still glass under the thumb: the zone starts at the edge guard (12 px: camViews ignores edge swipes there), the ring is drawn inside the safe area */
+  return { left: portrait ? insets.left + 8 : 12, top: Math.max(insets.top, hudBottom) + 12, right, bottom: vh - insets.bottom - 8 };
 }
 
 export const STICK_ZONE_SHARE = .55;

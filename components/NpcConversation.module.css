@@ -71,3 +71,7 @@
 @media(hover:hover) and (pointer:fine){
  .dialog .suggestions>button:not(:disabled):not([aria-disabled=true]):hover,.dialog .newsHeader button:not(:disabled):not([aria-disabled=true]):hover,.dialog .matchStory button:not(:disabled):not([aria-disabled=true]):hover,.dialog .rankTabs button:not(:disabled):not([aria-disabled=true]):hover,.dialog .rankList button:not(:disabled):not([aria-disabled=true]):hover,.dialog .clip button:not(:disabled):not([aria-disabled=true]):hover,.goodbye.goodbye:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+
+/* LANDSCAPE (owner, Dec 21 2026): sideways the notch / Dynamic Island side covered the panel's edge (text and buttons under it). The
+   full-width phone panel keeps its art to the glass edge and its content inside the safe area: a transparent border, both sides. */
+@media(orientation:landscape) and (pointer:coarse){.dialog[open] .panel.panel{box-sizing:border-box;border-left:env(safe-area-inset-left,0px) solid transparent!important;border-right:env(safe-area-inset-right,0px) solid transparent!important}}

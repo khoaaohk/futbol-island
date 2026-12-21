@@ -172,16 +172,16 @@ export default function CardCollection(){
 
  // ── Geometry: a spread on wide screens, one page on phones; the 3 × 3 pockets as large as the space between the
  // floating header and the dock allows (5:7 cards). Nothing here depends on search.
- const {width:W,height:H}=size,spread=W>=880&&H>=560;
+ const {width:W,height:H}=size,spread=W>=880&&H>=560,land=!spread&&H>0&&H<480&&W>H;/* LANDSCAPE (Dec 21 2026): a phone held sideways: the page takes the whole height (the dock sits at the right side: CardCollection.module.css), pockets may go under 60 px (the page was cut at the second row, the third off screen) */
  const g=useMemo(()=>{
-  const head=spread?76:72,dock=spread?80:78,cover=spread?14:5,spine=spread?30:0,tab=spread?26:18,headH=26,inner=spread?12:14,gap=spread?16:22,pocketPad=spread?4:2,margin=spread?10:0;
+  const head=spread?76:land?64:72,dock=spread?80:land?26:78,cover=spread?14:5,spine=spread?30:0,tab=spread?26:18,headH=26,inner=spread?12:land?8:14,gap=spread?16:land?10:22,pocketPad=spread?4:2,margin=spread?10:0;
   const availW=W-margin*2-cover*2-tab*(spread?2:1)-spine,availH=H-head-dock-cover*2;
   const byW=((spread?availW/2:availW)-inner*2-gap*2)/3,byH=((availH-inner*2-headH-gap*2)/3-pocketPad*2)/1.4+pocketPad*2;
-  const pocketW=Math.max(60,Math.floor(Math.min(byW,byH,230))),cardW=pocketW-pocketPad*2,pocketH=Math.round(cardW*1.4+pocketPad*2);
+  const pocketW=Math.max(land?40:60,Math.floor(Math.min(byW,byH,230))),cardW=pocketW-pocketPad*2,pocketH=Math.round(cardW*1.4+pocketPad*2);
   const pageW=pocketW*3+gap*2+inner*2,pageH=pocketH*3+gap*2+inner*2+headH,binderW=(spread?pageW*2+spine:pageW)+cover*2,binderH=pageH+cover*2;
   const top=Math.round(head+Math.max(0,(availH+cover*2-binderH)/2));
   return {cover,spine,tab,headH,inner,gap,pocketPad,pocketW,pocketH,cardW,pageW,pageH,binderW,binderH,top};
- },[W,H,spread]);
+ },[W,H,spread,land]);
  const step=spread?2:1,start=viewStart(page,spread),last=viewStart(pages.length-1,spread),strips=spread?5:4;
  // Photos for the pages on show and the spreads either side load ahead, so a lifted card never waits for its photo and a
  // turn (forward or back, dragged or tapped) never shows a photo popping in mid-turn.

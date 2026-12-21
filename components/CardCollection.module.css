@@ -287,3 +287,9 @@
 @media(hover:hover) and (pointer:fine){
  .viewer .cardHost>div>div:last-child>button:not([aria-pressed]):not(:disabled):not([aria-disabled=true]):hover,.turn.turn:not(:disabled):not([aria-disabled=true]):hover,.searchButton.searchButton:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+/* LANDSCAPE (owner, Dec 21 2026): a phone held sideways (the same test as CardCollection.tsx `land`): the dock is a column at the right
+   side, clear of the page, so the page keeps the whole height. */
+@media(orientation:landscape) and (max-height:479px){
+ .dock{left:auto;right:calc(12px + env(safe-area-inset-right,0px));bottom:50%;transform:translateY(50%);flex-direction:column;border-radius:36px;max-width:none}
+ .seg{flex-direction:column}.seg button{justify-content:center}
+}

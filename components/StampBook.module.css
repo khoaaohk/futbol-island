@@ -4,7 +4,7 @@
 .dialog{--paper:#f7f0de;--spine:#ebe0c4;--text:#2d2a24;--muted:#6b6352;--pen:#2c3f73;--green:#1f5a46;--cream:#fff3d1;--gold:#c48a22;--dash:#c4b591;
  position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--cream);overflow:hidden;font-family:var(--font-body),Arial,Helvetica,sans-serif}
 .dialog::backdrop{background:rgba(10,22,19,.88)}
-.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))/* LANDSCAPE (Dec 21 2026): Done and the pager clear the notch side */}
 /* Header (owner, Nov 25 2026): the count on the left, the title in the middle, Done on the right. */
 .bar{width:min(960px,100%);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px}
 .bar h2{margin:0;white-space:nowrap;text-align:center;font:400 28px/1 IslandBrush,sans-serif;color:var(--cream)}

@@ -761,6 +761,15 @@ html:has([data-update-ready]) .hud-stack{top:calc(env(safe-area-inset-top,0px) +
  .town-app .hud-stack.hud-stack.hud-stack>[data-hud-slot=toast] span{font-size:12px;line-height:1.25}
  .town-app .hud-stack.hud-stack.hud-stack>[data-hud-slot=toast] span+span{display:none}
 }
+/* LANDSCAPE (owner, Dec 21 2026: the island plays sideways): on a short sideways phone (iPhone 12-16: 390-393 px tall with the home bar) the
+   radar's top sits 25 px under the HUD row, so a docked note (above) lay over its top third. While a note shows, the radar steps back
+   (85 px, from its bottom-right corner, on its own .24 s ease) and the note is capped at the room that leaves; taller phones (>= 421 px) have the room already. */
+@media (orientation:landscape) and (max-height:420px) and (min-height:351px) and (pointer:coarse){
+ .town-app.town-app:not(.in-lesson):has(.hud-stack>[data-hud-slot=toast]) .town-minimap:not(.is-collapsed):not(.is-minimized){scale:.76;transform-origin:100% 100%}
+ .town-app .hud-stack.hud-stack.hud-stack>[data-hud-slot=toast]{max-height:min(18dvh,calc(100dvh - var(--control-bottom,16px) - 142px - 86px - var(--island-hud-row-top,16px) - var(--island-hud-row-height,44px) - var(--island-hud-row-gap,14px) - 4px))}
+}
+/* the lesson card's small kicker line wrapped with one word alone ("... FUTSAL / PATH"): balanced lines sideways */
+@media(orientation:landscape) and (pointer:coarse){.field-learn-card>span:first-child{text-wrap:balance}}
 /* One toast timing (docs/ui/UI_SPEC.md): every stack piece drops in over .3s ease, whatever its own module said. */
 /* Door / post prompts (Enter, Fish, Sell, Go) follow their door on screen but never rise into the stack: Town publishes the stack's
    bottom edge as --hud-floor (one ResizeObserver; it fires only when the column's size changes). */

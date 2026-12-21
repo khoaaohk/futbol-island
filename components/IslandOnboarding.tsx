@@ -121,7 +121,7 @@ export default function IslandOnboarding({open,onClose,value,onChange}:Props){
  // Side gutter = --phone-gutter (18px, app/globals.css; docs/ui/UI_SPEC.md).
  const cardWidth=Math.min(440,viewportWidth-36);
  const cardTop=placed?gap.start+(gap.end-gap.start-cardHeight)/2:(viewportHeight-cardHeight)/2;
- const placement={'--tour-width':`${cardWidth}px`,'--tour-height':tall?`${cardHeight}px`:'auto',position:'fixed' as const,left:(viewportWidth-cardWidth)/2,top:cardTop,width:cardWidth,height:tall?cardHeight:'auto',maxHeight:viewportHeight-24,margin:0};
+ const placement={'--tour-width':`${cardWidth}px`,'--tour-height':tall?`${cardHeight}px`:'auto',position:'fixed' as const,left:(viewportWidth-cardWidth)/2,top:cardTop,width:cardWidth,height:tall?cardHeight:'auto',maxHeight:Math.min(viewportHeight-24,viewportHeight-12-cardTop)/* LANDSCAPE (Dec 21 2026, 844 x 390: 'Follow your Path' was placed under the lit top row from a height measured too early, its Back / Next off the bottom edge): a placed card never passes the bottom; its body scrolls, the footer stays */,margin:0};
  // One read after each render; converges in one extra render because the height never depends on the card's top.
  useLayoutEffect(()=>{const h=card.current?.getBoundingClientRect().height??0;if(!tall&&h>0&&Math.abs(h-measured)>1)setMeasured(h);});
  return <dialog ref={dialog} className={styles.dialog} data-onboarding-step={save?`save-${save}`:current.id} aria-labelledby="island-welcome-title" aria-describedby="island-welcome-copy" onCancel={e=>{e.preventDefault();dismiss();}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();dismiss();}}} onKeyUp={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
