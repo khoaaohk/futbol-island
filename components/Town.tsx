@@ -29,6 +29,7 @@ import {createPartyRuntime,meRingOff,partyLocal,partyConnection,partyLook,setHid
 import {paintJoystick} from '@/lib/town/joystickFeedback';
 import {installHudPress} from '@/lib/town/hudPress';
 import {installGameGuard} from '@/lib/arcade/gameGuard';
+import {requestIslandOrientation,pinPortraitOnly} from '@/lib/orientationMode';
 import {HUD_ROW_MAX,PHONE_STICK_QUERY,STICK_HUD_SELECTOR,STICK_RIGHT_SELECTOR,clampAnchor,floatStick,inRect,stickInput,stickTravel,stickZone} from '@/lib/town/floatingStick';
 import type {Solid} from '@/lib/town/emoteCamClear';import {RT,RT_CH,brakeSeconds,brakeSpeed,isRideEmote,rideScriptFor,rideScriptStop,sampleRideTrick,trickRootOffset,type RideCue,type RideScript} from '@/lib/town/rideEmotes';import {applyRideTrickBody} from '@/lib/graphics/rideEmotePose';import {EMOTE_BOUNDS} from '@/lib/town/emoteBounds';import {AIR_PARTNER,JUGGLE_GAP,JUGGLE_SECONDS,JUGGLE_SOLO_SECONDS,PASS_GAP,PASS_REACH,actorMotion,createPassBallOut,juggleBallAt,juggleSoloAt,passBallAt,pickBallRoutine} from '@/lib/town/emotePass';import {applyEmoteArms,emoteBody} from '@/lib/graphics/emotePose';import {seatPickable} from '@/lib/town/npcStandUp';import {FIELD_COOLDOWN,createRefusalBag,fieldWins,juggleCounterStart,keepUpLine,npcEmoteClass,npcScriptFor,npcSetFor,pickFieldPlayer,setNpcWins,type FieldCandidate,type NpcScript,type NpcSetKind} from '@/lib/town/npcEmoteSets';import {NPC_EMOTE_RANGE as EMOTE_RANGE} from '@/lib/town/emoteReact';import {FLY_RANGE,modeIsFlying,modeIsSwimming,FLY_CAMERA_PAIR_RANGE,ctxScriptFor,ctxStillValid,emoteCtxStore,flourishAt,isFlying,isSharedWire,nearestFlyingFriend,sharedBlocked,type CtxScript,type Flourish} from '@/lib/town/emoteContexts';
 import {shapeStick,walkCameraOffset,walkCameraLead,createOcclusionProbe,segmentHitsBox,cameraDollyFor,createDollyEase,isPhoneViewport} from '@/lib/town/walkControl';
@@ -390,6 +391,8 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   const saveArcadeDeparture=useRef<()=>void>(()=>{});
   const backToIslandRef=useRef<()=>void>(()=>{window.location.replace(resumeUrl());});
   // A document boundary aborts island loading and releases its complete runtime.
+  /* LANDSCAPE (owner, Dec 21 2026): the island plays either way up; the Arcade (room + games) keeps portrait-only for now (lib/orientationMode.ts) */
+  useEffect(()=>requestIslandOrientation(),[]);useEffect(()=>{if(arcadeOpen)return pinPortraitOnly();},[arcadeOpen]);
   useEffect(()=>{if(!arcadeOpen)return;saveArcadeDeparture.current();if(arcadeInpage&&!arcadeQueryRef.current)return;/* rooms R5: in-page (the saved spot is where a game trip comes back to); fallback = this navigation */musicRef.current?.setSceneActive(false);stopIslandNarration();const disposeSound=leaveIslandSound();const timer=setTimeout(()=>{disposeSound();window.location.assign(withComicQuery('/arcade'+arcadeQueryRef.current));},matchMedia('(prefers-reduced-motion:reduce)').matches?120:380);return()=>clearTimeout(timer);},[arcadeOpen]);
   // The Store became eight vending machines (docs/vending-machines.md); storeOpen = a vending machine's dialog is open.
   const [storeOpen,setStoreOpen]=useState(false),[vendingId,setVendingId]=useState<VendingMachineId>('plaza'),vendingRef=useRef<VendingMachines|null>(null);
@@ -691,8 +694,11 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
       joystickBounds.current=new DOMRect(a.x-r,a.y-r,r*2,r*2);floatO.current={x:e.clientX,y:e.clientY};el.dataset.ox=String(e.clientX);el.dataset.oy=String(e.clientY);joystickPointer.current=e.pointerId;if(e.cancelable)e.preventDefault();updateStickRef.current(e);
     };
     const move=(e:PointerEvent)=>{if(e.pointerId===joystickPointer.current&&el.dataset.anchored)updateStickRef.current(e);};
+    /* LANDSCAPE (Dec 21 2026): turning the phone mid-press: the anchored ring, its cached rect and the zone belong to the old layout. The stick
+       lets go (the thumb re-presses; iOS cancels the touch itself), a pinch flag never outlives the turn. One media-query listener, no polling. */
+    const turnMq=window.matchMedia('(orientation:portrait)'),turned=()=>{fingers.clear();delete el.dataset.pinch;joystickBounds.current=null;if(joystickPointer.current!==null)releaseStick();};turnMq.addEventListener('change',turned);
     document.addEventListener('pointerdown',down,{passive:false});window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerup',lift,true);window.addEventListener('pointercancel',lift,true);
-    return()=>{mq.removeEventListener('change',sync);document.removeEventListener('pointerdown',down);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',lift,true);window.removeEventListener('pointercancel',lift,true);clearTimeout(floatFade.current);};
+    return()=>{turnMq.removeEventListener('change',turned);mq.removeEventListener('change',sync);document.removeEventListener('pointerdown',down);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',lift,true);window.removeEventListener('pointercancel',lift,true);clearTimeout(floatFade.current);};
   },[ready,failed]);
   /* MOBILE-FIX-1 B: one press rule for the click-only HUD controls + prompt pills (any finger: lib/town/hudPress.ts); C: the game guard
      (lib/arcade/gameGuard.ts: no pinch / double-tap zoom, no long-press callout or selection) on the island only, never the reading pages */

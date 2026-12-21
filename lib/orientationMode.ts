@@ -1,4 +1,5 @@
-/** App orientation on phones (Oct 26 2026, owner, docs/STRIKERS_LANDSCAPE_OCT26.md). The app is portrait-only on phones
+/** LANDSCAPE (Dec 21 2026): the island itself now plays either way up; see requestIslandOrientation below.
+ *  App orientation on phones (Oct 26 2026, owner, docs/STRIKERS_LANDSCAPE_OCT26.md). The app is portrait-only on phones
  *  (components/RotateLock.tsx), with one exception: Island Strikers plays sideways. A screen that wants landscape calls
  *  requestLandscape() while mounted; RotateLock then shows its "turn sideways" card for upright phones instead of the
  *  "turn upright" card for sideways ones, and pauses the game the same way (a window blur). Releasing it restores portrait.
@@ -18,7 +19,7 @@ export const LANDSCAPE_ONLY_QUERY = '(pointer:coarse) and (orientation:portrait)
 /** The media query that shows the wrong-orientation card in a mode. */
 export const wrongOrientationQuery = (mode: OrientationMode) => mode === 'any' ? 'not all' : mode === 'landscape' ? LANDSCAPE_ONLY_QUERY : PORTRAIT_ONLY_QUERY;
 
-let mode: OrientationMode = 'portrait', holders = 0, anyHolders = 0;
+let mode: OrientationMode = 'portrait', holders = 0, anyHolders = 0, islandHolders = 0, pins = 0;
 const listeners = new Set<() => void>();
 
 export const getOrientationMode = () => mode;
@@ -36,17 +37,22 @@ function setMode(next: OrientationMode) {
   lockScreenOrientation(next);
   for (const listener of listeners) listener();
 }
+/** LANDSCAPE (owner, Dec 21 2026: "the option to rotate the game"): the island (title screen, the game, its rooms) plays either way up
+ *  (requestIslandOrientation); the Arcade stays as it was (owner: "we will revisit that later"): while it is open Town pins portrait
+ *  (pinPortraitOnly), so the room and its upright games show the card exactly as before. Order: a landscape game (Strikers) > an
+ *  either-way game (Breakaway Run) > the Arcade's portrait pin > the island's either-way > portrait (every other screen). */
+const resolve = (): OrientationMode => holders ? 'landscape' : anyHolders ? 'any' : pins ? 'portrait' : islandHolders ? 'any' : 'portrait';
+const counted = (add: (n: number) => void) => { add(1); setMode(resolve()); let released = false; return () => { if (released) return; released = true; add(-1); setMode(resolve()); }; };
 
 /** Ask for landscape while a screen is mounted; returns the release. Counted, so a remount never leaves the app sideways. */
-export function requestLandscape() {
-  holders++; setMode('landscape');
-  let released = false;
-  return () => { if (released) return; released = true; holders = Math.max(0, holders - 1); if (!holders) setMode(anyHolders ? 'any' : 'portrait'); };
-}
-
+export const requestLandscape = () => counted(n => { holders = Math.max(0, holders + n); });
 /** Either way up while a screen is mounted (Breakaway Run); returns the release. A landscape request wins while both are held. */
-export function requestAnyOrientation() {
-  anyHolders++; if (!holders) setMode('any');
-  let released = false;
-  return () => { if (released) return; released = true; anyHolders = Math.max(0, anyHolders - 1); if (!anyHolders && !holders) setMode('portrait'); };
-}
+export const requestAnyOrientation = () => counted(n => { anyHolders = Math.max(0, anyHolders + n); });
+/** The island plays upright and sideways (the title screen and Town hold this while mounted); returns the release. */
+export const requestIslandOrientation = () => counted(n => { islandHolders = Math.max(0, islandHolders + n); });
+/** The Arcade inside the island keeps the app's portrait-only rule while it is open; returns the release. */
+export const pinPortraitOnly = () => counted(n => { pins = Math.max(0, pins + n); });
+/** True while the "turn your phone upright" card covers the screen (a live MediaQueryList is passed in: one property read). */
+export const portraitCardShown = (sideways: { matches: boolean } | null | undefined) => !!sideways?.matches && mode === 'portrait';
+/** The Arcade opened inside the island (Town's pin): the card's Back button shows there too. */
+export const arcadePinned = () => pins > 0;

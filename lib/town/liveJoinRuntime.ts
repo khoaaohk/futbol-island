@@ -18,7 +18,7 @@ import {LONG_BALL,AIM_MARKS,SHOT_AIM,SHOT_FX,POWER_SHOT,pickAimMark} from './mat
 import {shotMouthX} from './shotPlacement';
 import {SLOW_MO,slowMoScale,punchWeight} from './slowMo';
 import {matchFxLevel} from './matchFxSetting';
-import {wrongOrientationQuery} from '../orientationMode';
+import {wrongOrientationQuery,portraitCardShown} from '../orientationMode';
 import {joinModes,tackleNear,stickSprint,stickSprintEnabled,runEffort,RANGE_SETTLE,bufferedA,graceA,hotButton,OPEN_CALL_W,hapticTick,HAPTIC,PRESS_BUFFER,type JoinMode,type JoinModes} from './liveControls';
 import {createPhraseHud} from './livePhraseHud';
 import {createJoinCamera,createJoinCamFrame,joinCamFrame,replayCamFrame,createReplayCamShot,nextJoinCamAngle,isJoinCamAngle,turnStick,JOIN_CAM_LABEL,ballLookTarget,BALL_LOOK,type JoinCamPitch} from './liveJoinCamera';
@@ -384,10 +384,10 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     /** Town, after its fixed-direction lookAt: ease toward the chosen angle (behind / wide / close) and write it. Costs a few
      *  multiplies and one lookAt while an angle is shown; nothing at all on Broadcast once the weight is back to 0. */
     /** Trick slow motion (owner Nov 4 2026): Town multiplies the live field runtime's dt by this (1 = normal time). */
-    get timeScale(){return format&&games.shared(format)?1:sideways?.matches&&state.phase==='joined'?0:timeScale;},// friends on my match: no slow motion (it would slow their game too)
+    get timeScale(){return format&&games.shared(format)?1:portraitCardShown(sideways)&&state.phase==='joined'?0:timeScale;},// friends on my match: no slow motion (it would slow their game too)
     /** QA round 2 (Nov 6 2026): a phone turned sideways shows "Turn your phone upright" (components/RotateLock.tsx) and "the game waits
      *  behind it"; a solo match kept playing behind the card (the AI scored on a kid who could not see). Solo only: 0 while it shows. */
-    get sideways(){return !!sideways?.matches;},
+    get sideways(){return portraitCardShown(sideways);/* LANDSCAPE: only while the card really covers the screen (the island plays sideways now) */},
     /** The shared slow-motion hook (owner Nov 4 2026): run the joined match at `scale` for `hold` real s, ease back over
      *  `ease`, with the camera `zoom` of the way to you. Joined only; ignored with reduced motion (Town's matchMedia). */
     slowMo(o:JoinSlowMo){if(state.phase!=='joined'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;fx.scale=o.scale;fx.hold=o.hold;fx.ease=o.ease;fx.zoom=o.zoom;fx.zoomIn=o.zoomIn;fxAge=0;games.sound('slow',.8);},

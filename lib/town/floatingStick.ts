@@ -26,11 +26,14 @@ export function stickZone(vw: number, vh: number, insets: Insets, hudBottom: num
   const portrait = vh >= vw, buttonEdge = buttonsLeft - 12;
   /* MOBILE-FIX-1 A (audit 2): portrait = the left STICK_ZONE_SHARE of the screen whatever the button column does (the Emotes button at
      x 166 cut it to 8..195 on foot); a press on a button still goes to the button (its element is the target, not the canvas) */
-  const right = portrait ? vw * STICK_ZONE_SHARE : Math.min(vw * .5, buttonEdge);
+  /* LANDSCAPE (Dec 21 2026): sideways the zone is sized by thumb reach from the left safe edge (LAND_REACH px), not by a share of a very wide screen */
+  const right = portrait ? vw * STICK_ZONE_SHARE : Math.min(vw * .5, insets.left + LAND_REACH, buttonEdge);
   return { left: insets.left + 8, top: Math.max(insets.top, hudBottom) + 12, right, bottom: vh - insets.bottom - 8 };
 }
 
 export const STICK_ZONE_SHARE = .55;
+/** Landscape: how far right of the left safe edge a press still anchors the stick (px): a left thumb's comfortable reach on a phone held sideways. */
+export const LAND_REACH = 420;
 /** MOBILE-FIX-1 A (owner: "make the mobile controllers smooth and easier to use"; audit 2: a press near the zone edge got a ring that was
  *  NOT under the thumb = an instant push): the floating stick's NEUTRAL point is always exactly where the thumb touched down. `o` = that
  *  origin (mutated: a "dragging base": past `full` px the origin follows the thumb, so a reversal answers at once). Dead zone `dead` px,

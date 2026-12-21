@@ -1110,7 +1110,7 @@ assert.match(fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),/pe\?\.style\
  assert.equal(SM.punchWeight(-1),0);assert.equal(SM.punchWeight(W.punchIn+W.punchOut),0);assert(SM.punchWeight(W.punchIn)>.99,'the hard-shot camera punch');
  const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');
  assert.match(rt,/timeScale=slowMoScale\(fxAge,fx\.scale,fx\.hold,fx\.ease\)/,'the trick uses the eased curve');assert.match(rt,/slowMoScale\(shotAge,SHOT_FX\.scale,SHOT_FX\.hold,SLOW_MO\.out,SLOW_MO\.freeze\)/,'the shot too');
- assert.match(rt,/get timeScale\(\)\{return format&&games\.shared\(format\)\?1:sideways\?\.matches&&state\.phase==='joined'\?0:timeScale;\}/,'a shared match never slows (friends\' sims keep real time)');
+ assert.match(rt,/get timeScale\(\)\{return format&&games\.shared\(format\)\?1:portraitCardShown\(sideways\)&&state\.phase==='joined'\?0:timeScale;\}/,'a shared match never slows (friends\' sims keep real time)');
  assert.match(rt,/const fxOn=state\.phase==='joined'&&!reduced;if\(!fxOn\)\{pauseT=shakeT=0;punchAge=-1;\}/,'reduced motion: no hit pause, shake or punch');
  assert.deepEqual({...H.TACKLE_ASSIST},{assistR:24,lunge:1.2,lungePace:1.3,front:.95,chanceAway:.75,behindCos:-.45,recover:.15,pokeSpeed:48,back:2.5,backChance:.97,pickup:3.5,magnetR:20,magnetCos:.55,idleR:9},'TACKLE_ASSIST unchanged (tuned)');
  // 2. every format: kicks, passes, receptions, tackles (AI, and a human's clean win + poke-away) and goals spawn their effects;
@@ -1410,7 +1410,7 @@ assert.match(fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),/pe\?\.style\
  const O=load('lib/town/orientationMode.ts'.replace('town/',''));assert.equal(O.wrongOrientationQuery('portrait'),O.PORTRAIT_ONLY_QUERY,'the island card query');
  assert.match(lock,/ROTATE_LOCK_QUERY = PORTRAIT_ONLY_QUERY/);
  assert.match(rt,/sideways=typeof matchMedia==='function'\?matchMedia\(wrongOrientationQuery\('portrait'\)\):null/,'one MediaQueryList, made once');
- assert.match(rt,/get timeScale\(\)\{return format&&games\.shared\(format\)\?1:sideways\?\.matches&&state\.phase==='joined'\?0:timeScale;\}/,'solo: 0 behind the card, shared: 1');
+ assert.match(rt,/get timeScale\(\)\{return format&&games\.shared\(format\)\?1:portraitCardShown\(sideways\)&&state\.phase==='joined'\?0:timeScale;\}/,'solo: 0 behind the card, shared: 1');
  console.log('PASS join-live-game (QA round 2 robustness): held buttons let go on hide, solo match waits behind the rotate card');}
 
 // ---- QA round 2 (balance, Nov 6 2026; docs/join-live-game-design.md "QA round 2 (balance)"): how hard the AI defends a HUMAN side ----
