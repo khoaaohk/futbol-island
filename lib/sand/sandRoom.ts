@@ -17,6 +17,7 @@
  */
 import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
+import {plainRender} from '@/lib/graphics/comicLook';
 import {creditRun} from '@/lib/arcade/arcadeWallet';
 import {createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,WAVES,BUCKET,BUILD,CRUMBS,baseAt,type SandGrid,type SandSim,type SandSnapshot,type SandResult,type WallSize} from './sandSim';
 import {loadSpot,saveSpot,clearSpot,applyPreset,coachLine,sandCoins,takePaidRun,type SandSpot,type CoachLine} from './sandSpots';
@@ -192,18 +193,20 @@ export function createSandRoom(ports:SandRoomPorts){
 
  // ---- the loop
  let frame=0,last=0,acc=0,slot=0,idle=0,time=0,disposed=false,cover:(()=>void)|null=null,shadowAuto=true,wetTo=BEACH.sea+.05,outT=0,appliedState=false;
+ const gaps=new Float32Array(900);let gapN=0;
  const stats={frames:0,simSteps:0,workMs:0,workMax:0,gapMax:0,calls:0,tris:0,islandCalls:0,asleepFrames:0};
  const coarse=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})(),frameMs=coarse?33:16;
  const keep={tone:renderer.toneMapping,auto:renderer.autoClear};
+ const plain=plainRender(renderer);/* the comic look wraps renderer.render (lib/graphics/comicLook.ts): the island draws through it, the plot straight onto the canvas after it */
  function draw(){
   renderer.setRenderTarget(null);renderer.autoClear=true;renderer.render(island,cam);stats.islandCalls=renderer.info.render.calls;
   const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=false;renderer.clearDepth();
-  try{renderer.render(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
+  try{plain(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
   stats.calls=renderer.info.render.calls;stats.tris=renderer.info.render.triangles;}
  function tick(now:number){frame=0;if(disposed)return;
   const live=!sim.asleep||!!stroke||blend<1||state.phase!=='play'||liveGrains>0||pinch!==null||pan!==null;
   const interval=live?frameMs:AMBIENT_MS;if(now-slot<interval-2){frame=requestAnimationFrame(tick);return;}
-  const gap=last?now-last:0,dt=Math.min(.1,gap/1000);if(last&&live&&gap>stats.gapMax)stats.gapMax=gap;last=now;slot=now;const t0=performance.now();
+  const gap=last?now-last:0,dt=Math.min(.1,gap/1000);if(last&&live){if(gap>stats.gapMax)stats.gapMax=gap;gaps[gapN++%gaps.length]=gap;}last=now;slot=now;const t0=performance.now();
   time+=dt;U.uTime.value=time;
   if(state.phase==='in'){blend=Math.min(1,blend+dt/IN_S);U.uAppear.value=Math.min(1,blend*1.8);if(blend>=1){set({phase:'play'});noteUntil=performance.now()+4000;}}
   else if(state.phase==='out'){outT+=dt;blend=Math.max(0,1-outT/OUT_S);U.uAppear.value=Math.min(1,blend*1.6);if(blend<=0){close();return;}}
@@ -232,7 +235,7 @@ export function createSandRoom(ports:SandRoomPorts){
  /** The island's own displayed sand and sea colours at this beach: the plot is drawn in them, so its rim disappears into the island. */
  function sampleIsland(){try{const gl=renderer.getContext(),px=new Uint8Array(4),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
    const save={b:blend};blend=1;placeCamera();renderer.setRenderTarget(null);renderer.autoClear=true;renderer.render(island,cam);
-   const read=(pts2:[number,number][])=>{const got:number[][]=[];for(const [x,z] of pts2){tmpV.set(x,z<0?BEACH.sea:baseAt(Math.min(12,z)),z);toWorld(tmpV).project(cam);if(Math.abs(tmpV.x)>.98||Math.abs(tmpV.y)>.98)continue;
+   renderer.setRenderTarget(null);const read=(pts2:[number,number][])=>{const got:number[][]=[];for(const [x,z] of pts2){tmpV.set(x,z<0?BEACH.sea:baseAt(Math.min(12,z)),z);toWorld(tmpV).project(cam);if(Math.abs(tmpV.x)>.98||Math.abs(tmpV.y)>.98)continue;
       gl.readPixels(Math.round((tmpV.x*.5+.5)*W),Math.round((tmpV.y*.5+.5)*H),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);if(px[3]>0)got.push([px[0]/255,px[1]/255,px[2]/255]);}
     got.sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));return got.length?got[got.length>>1]:null;};
    const s=read([[2.5,11.2],[13.5,11.2],[1.2,9.5],[14.8,9.5],[8,11.7],[4,10.6],[12,10.6]]),w=read([[8,-7],[2,-8],[14,-8],[5,-10],[11,-10],[8,-4.5]]);
@@ -268,8 +271,10 @@ export function createSandRoom(ports:SandRoomPorts){
   coach(){if(sim.waves)return;pushUndo();applyPreset(sim,spot.preset);fall.clear();clearSpot(spot);mine=false;set({mine:false,result:null});touched();},
   exit(){if(state.phase==='out')return;if(stroke)end(true);if(sim.waves)sim.stopWaves();if(mine||undo.length||dirtyEver)saveSpot(sim,spot);ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',result:null,note:null});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
-  get stats(){return {...stats,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,sand:sim.sand,towers:sim.towers.filter(t=>t.alive).length,wave:sim.wave,float:floatOk,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
-  resetStats(){stats.frames=0;stats.workMs=0;stats.workMax=0;stats.gapMax=0;stats.simSteps=0;stats.asleepFrames=0;},
+  get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,sand:sim.sand,towers:sim.towers.filter(t=>t.alive).length,wave:sim.wave,float:floatOk,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
+  /** Plot metres -> client px (the probes drive real touches with it). */
+  screenOf(x:number,z:number){const r=el?.getBoundingClientRect();if(!r)return null;const cx=Math.min(cols-1,Math.max(0,Math.floor(x/sim.cell))),cz=Math.min(rows-1,Math.max(0,Math.floor(z/sim.cell)));tmpV.set(x,sim.h[cz*cols+cx],z);toWorld(tmpV).project(cam);return {x:r.left+(tmpV.x*.5+.5)*r.width,y:r.top+(1-(tmpV.y*.5+.5))*r.height};},
+  resetStats(){gapN=0;stats.frames=0;stats.workMs=0;stats.workMax=0;stats.gapMax=0;stats.simSteps=0;stats.asleepFrames=0;},
   sim,
  };
  listeners.add(()=>{if(state.canUndo)dirtyEver=true;});
