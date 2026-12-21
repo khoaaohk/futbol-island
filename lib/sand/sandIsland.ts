@@ -1,0 +1,72 @@
+/**
+ * SANDCASTLE (Dec 21 2026, `lag_sand`, DARK): the island side. Loaded by lib/town/sandLazy.ts ONLY when the switch is on; with the
+ * switch off none of this (nor the sim, the view, the HUD) is requested.
+ *  - a cheap static preview of each spot's castle on the real beach: one small merged mesh a spot (the built bump on a 25 cm grid +
+ *    its towers, flags and a red bucket), existing material type, no light, no animation, no shadow; built the first time the
+ *    player comes within PREVIEW_NEAR metres, rebuilt when a castle changes, frustum-culled like any prop;
+ *  - the "Build" pill at a spot (the island's own store-enter-prompt, arbitrated by Town's HUD focus like every other prompt);
+ *  - Build: the view's chunks (lib/sand/sandRoom.ts + components/sand/SandHud.tsx) load, the island pauses, the camera zooms in.
+ * Idle cost: update() = 6 squared distances at 4 Hz inside Town's frame; nothing else runs.
+ */
+import * as T from 'three';
+import {SAND_SPOTS,SAND_REACH,PREVIEW,previewField,spotToWorld,type SandSpot} from './sandSpots';
+import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
+import {retryImport} from '../retryImport';
+
+const PREVIEW_NEAR=170,CHECK_MS=250,FLAGS=['#e5484d','#f5b83d','#3d7ef5','#2fa86a','#f08ac0','#f4f1e6'];
+const SAND_A=new T.Color('#ecd9a6'),SAND_B=new T.Color('#d9bf86');
+
+function buildPreview(spot:SandSpot,mat:T.Material):T.Mesh{
+ const f=previewField(spot),P:number[]=[],N:number[]=[],C:number[]=[],c=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),nn=new T.Vector3();
+ const W=(px:number,py:number,pz:number)=>{const w=spotToWorld(spot,px,pz);return new T.Vector3(w.x,spot.y+py,w.z);};
+ const tri=(p0:T.Vector3,p1:T.Vector3,p2:T.Vector3,col:T.Color)=>{a.subVectors(p1,p0);b.subVectors(p2,p0);nn.crossVectors(a,b).normalize();if(nn.y<0){const t=p1;p1=p2;p2=t;nn.negate();}
+  for(const p of [p0,p1,p2]){P.push(p.x,p.y,p.z);N.push(nn.x,nn.y,nn.z);C.push(col.r,col.g,col.b);}};
+ // the built bump (only where something stands)
+ const H=(i:number,j:number)=>f.bump[j*f.nx+i];
+ for(let j=0;j<f.nz-1;j++)for(let i=0;i<f.nx-1;i++){const h00=H(i,j),h10=H(i+1,j),h01=H(i,j+1),h11=H(i+1,j+1);if(Math.max(h00,h10,h01,h11)<.04)continue;
+  const x=PREVIEW.x0+i*PREVIEW.step,z=PREVIEW.z0+j*PREVIEW.step,s=PREVIEW.step,p00=W(x,h00,z),p10=W(x+s,h10,z),p01=W(x,h01,z+s),p11=W(x+s,h11,z+s);
+  c.copy(SAND_B).lerp(SAND_A,Math.min(1,(h00+h11)*.9));tri(p00,p01,p10,c);tri(p10,p01,p11,c);}
+ // towers: a drum, a flag
+ const box=(cx:number,cy:number,cz:number,sx:number,sy:number,sz:number,col:T.Color)=>{const g=new T.BoxGeometry(sx,sy,sz).toNonIndexed(),p=g.getAttribute('position');
+  for(let k=0;k<p.count;k+=3){const v=[0,1,2].map(m=>W(cx+p.getX(k+m),cy+p.getY(k+m),cz+p.getZ(k+m)));tri(v[0],v[1],v[2],col);}g.dispose();};
+ for(const t of f.towers){const g=new T.CylinderGeometry(.4,.47,t.h,10,1,false).toNonIndexed(),p=g.getAttribute('position'),gy=Math.max(0,t.g-(-.5+.085*t.z));
+  for(let k=0;k<p.count;k+=3){const v=[0,1,2].map(m=>W(t.x+p.getX(k+m),gy+t.h/2+p.getY(k+m),t.z+p.getZ(k+m)));tri(v[0],v[1],v[2],SAND_A);}g.dispose();
+  box(t.x,gy+t.h+.38,t.z,.04,.76,.04,c.set('#6b4d33'));const fc=new T.Color(FLAGS[t.flag%FLAGS.length]),y=gy+t.h;
+  tri(W(t.x,y+.76,t.z),W(t.x,y+.54,t.z),W(t.x+.36,y+.65,t.z),fc);tri(W(t.x,y+.76,t.z+.01),W(t.x+.36,y+.65,t.z+.01),W(t.x,y+.54,t.z+.01),fc);}
+ // the bucket that says "you can build here"
+ {const g=new T.CylinderGeometry(.24,.18,.36,10,1,false).toNonIndexed(),p=g.getAttribute('position'),red=new T.Color('#d8433f');
+  for(let k=0;k<p.count;k+=3){const v=[0,1,2].map(m=>W(12.4+p.getX(k+m),.18+p.getY(k+m),10.6+p.getZ(k+m)));tri(v[0],v[1],v[2],red);}g.dispose();}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('normal',new T.Float32BufferAttribute(N,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.computeBoundingSphere();
+ const m=new T.Mesh(geo,mat);m.name='sand-castle-'+spot.id;m.matrixAutoUpdate=false;m.castShadow=false;m.receiveShadow=false;return m;}
+
+export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
+ const mat=new T.MeshLambertMaterial({vertexColors:true});
+ const previews=new Map<string,T.Mesh>();let next=0,near:SandSpot|null=null,nearD=Infinity,button:HTMLButtonElement|null=null,opening=false,inside=false,gone=false;
+ const anchor=new T.Vector3();
+ const drop=(id:string)=>{const m=previews.get(id);if(m){m.removeFromParent();m.geometry.dispose();previews.delete(id);}};
+ const ensure=(s:SandSpot)=>{if(previews.has(s.id))return;try{const m=buildPreview(s,mat);ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);}catch(e){console.error('sand castle preview failed',e);}};
+ async function enter(spot:SandSpot){if(opening||inside||gone)return;opening=true;if(button)button.textContent='Opening…';
+  try{const [R,H,React,Dom]=await Promise.all([retryImport(()=>import('./sandRoom')),retryImport(()=>import('../../components/sand/SandHud')),import('react'),import('react-dom/client')]);
+   if(gone)return;ports.onOpen();
+   const host=document.createElement('div');host.setAttribute('data-sand-host','');document.body.appendChild(host);const root=Dom.createRoot(host);
+   const pv=previews.get(spot.id);if(pv)pv.visible=false;
+   const room=R.createSandRoom({scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,onClosed:()=>{inside=false;root.unmount();host.remove();drop(spot.id);ensure(spot);next=0;}});
+   inside=true;room.open();root.render(React.createElement(H.default,{room}));
+  }catch(e){console.error('sand castle failed to open',e);inside=false;}
+  finally{opening=false;if(button)button.textContent='Build';}}
+ slot.u=(c:SandPromptArgs)=>{
+  if(inside)return null;const t=performance.now();
+  if(t>=next){next=t+CHECK_MS;near=null;nearD=Infinity;
+   for(const s of SAND_SPOTS){const d=Math.hypot(s.x-c.x,s.z-c.z);if(d<PREVIEW_NEAR)ensure(s);if(d<nearD){nearD=d;near=d<SAND_REACH?s:null;}}}
+  const spot=near&&c.onFoot&&c.canEnter?near:null,key=spot?'sand:'+spot.id:null;
+  if(!button&&spot){const host=c.ui<HTMLElement>('[data-cafe-go]')?.parentElement;if(host){button=document.createElement('button');button.type='button';button.className='store-enter-prompt';button.setAttribute('data-sand-go','');button.textContent='Build';button.hidden=true;
+    button.addEventListener('click',()=>{if(near)void enter(near);});host.appendChild(button);}}
+  if(button){let hidden=!(spot&&c.focusKey===key);
+   if(!hidden&&spot){anchor.set(spot.x,spot.y+1.5,spot.z).project(c.camera);hidden=anchor.z<-1||anchor.z>1;
+    if(!hidden){button.setAttribute('aria-label',`Build at the ${spot.title} sand castle`);c.place(button,Math.max(75,Math.min(c.width-75,(anchor.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-anchor.y)*c.height/2)));}}
+   c.hide(button,hidden&&!opening);}
+  return spot&&key?{key,distance:nearD}:null;};
+ // probes / tests: open a spot without walking (the pill does the same)
+ (window as unknown as {__sandIsland?:unknown}).__sandIsland={spots:SAND_SPOTS,open:(id:string)=>{const s=SAND_SPOTS.find(x=>x.id===id);return s?enter(s):Promise.resolve();},get inside(){return inside;},previews};
+ return()=>{gone=true;slot.u=null;button?.remove();for(const id of [...previews.keys()])drop(id);mat.dispose();delete (window as unknown as {__sandIsland?:unknown}).__sandIsland;};
+}

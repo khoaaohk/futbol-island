@@ -1,0 +1,14 @@
+/**
+ * SANDCASTLE (Dec 21 2026): Town's ONE hook for the sand castle game, dark behind `lag_sand` (default OFF: lib/lagSwitches.ts).
+ * Switch off: this file is all the island loads (no request, `SAND.u` stays null: one null test a frame). Switch on: the island
+ * side (lib/sand/sandIsland.ts: castle previews, the Build pill) loads as its own chunk after the island is built; the building
+ * view and its HUD are two more chunks, loaded on Build.
+ */
+import type * as T from 'three';
+import {lagOn} from '../lagSwitches';
+export type SandPromptArgs={x:number;z:number;onFoot:boolean;canEnter:boolean;focusKey:string|null;camera:T.Camera;width:number;height:number;
+ ui:<E extends HTMLElement>(selector:string)=>E|null|undefined;place:(el:HTMLElement,x:number,y:number)=>void;hide:(el:HTMLElement,hidden:boolean)=>void};
+export type SandPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;onOpen:()=>void};
+export type SandSlot={u:((c:SandPromptArgs)=>{key:string;distance:number}|null)|null};
+export const SAND:SandSlot={u:null};
+export function sandBoot(p:SandPorts,onDispose:(f:()=>void)=>void){if(lagOn('sand'))void import('../sand/sandIsland').then(m=>onDispose(m.mountSand(p,SAND))).catch(()=>{});}
