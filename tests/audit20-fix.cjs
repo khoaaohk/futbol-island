@@ -46,10 +46,10 @@ ok('5. train roof: the chosen view runs (no roof claim bit), the train under the
  assert.match(s,/for\(let k=0;k<T\.states\.length;k\+\+\)if\(k!==ride\)for/);assert.match(s,/fillCars\(T as never,P\.x,P\.z,CARS,\(F as \{roofRide\?:\{k:number\}\}\)\.roofRide\?\.k\?\?-1\)/);
  assert.match(read('components/Town.tsx'),/CX\.f\(camera,roofCamOn\?2:1\)/);});
 ok('8. stray Kick Wall bunting: folded at chunk fill inside STRAY_CUT; the source entry is unchanged (bake ids)',()=>{
- const s=read('lib/town/prebuiltIsland.ts');assert.match(s,/STRAY_CUT:readonly \(readonly number\[\]\)\[\]=\[\[60\.85,66\.15,1\.7,3\.25,-20\.95,-20\.15\]\]/);assert.match(s,/const g=chunkToGeometry\(c,s\.meta\),old=s\.mesh\.geometry;if\(STRAY_CUT\.length\)STRAY\.n\+=strayCut\(g,s\.meta\.box\);/);
+ const s=read('lib/town/islandPacksThree.ts');assert.match(s,/STRAY_CUT:readonly \(readonly number\[\]\)\[\]=\[\[60\.7,66\.3,1\.7,3\.25,-20\.95,-20\.15\]\]/);assert.ok(s.includes('if(STRAY_CUT.length&&c.box)STRAY.n+=strayCut(g,c.box);return g;'));
  assert.ok(read('lib/town/comicPlazaDress.ts').includes("['bunting',60.6,-20.55,66.4,-20.55,2.95,2]"));
  // the fold, on a tiny geometry stand-in: a triangle inside the box collapses, one with a corner outside stays
- const fn=s.slice(s.indexOf('function strayCut'),s.indexOf('function fillSlot'));const js=ts.transpileModule('const STRAY_CUT=[[60.85,66.15,1.7,3.25,-20.95,-20.15]];'+fn+';module.exports=strayCut;',{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+ const fn=s.slice(s.indexOf('function strayCut'),s.indexOf('export function chunkToGeometry'));const js=ts.transpileModule('const T={DataUtils:{fromHalfFloat:x=>x}};const STRAY_CUT=[[60.7,66.3,1.7,3.25,-20.95,-20.15]];'+fn+';module.exports=strayCut;',{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
  const m={exports:{}};new Function('module','exports',js)(m,m.exports);const P=[61,2.5,-20.5, 62,2.6,-20.5, 61.5,2.9,-20.6, 61,2.5,-20.5, 62,2.6,-20.5, 70,2.9,-20.6];
  const A={getX:i=>P[i*3],getY:i=>P[i*3+1],getZ:i=>P[i*3+2],setXYZ:(i,x,y,z)=>{P[i*3]=x;P[i*3+1]=y;P[i*3+2]=z;},count:6};
  const n=m.exports({getAttribute:()=>A,index:null},[0,0,-30,100,10,0]);assert.equal(n,1);assert.deepEqual(P.slice(3,9),[61,2.5,-20.5,61,2.5,-20.5]);assert.equal(P[15],70);});
