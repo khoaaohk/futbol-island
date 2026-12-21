@@ -23,7 +23,7 @@
 .header h2{font:400 clamp(24px,3vw,38px)/1.2 IslandBrush,sans-serif;letter-spacing:0}
 .eyebrow{color:#32775c;font-weight:800}.note{background:#beded1;border-radius:22px 28px 20px 18px}.note svg{color:#244d40}.preview{background:#e8d5ad url('/stories/films/assets/entry-grain.png');background-blend-mode:soft-light;border-radius:26px}
 .dialog .card>.footer{background:transparent!important;border:0;padding-top:10px}.saved{color:#40594c}
-.dialog[open]>.card{width:var(--tour-width)!important;height:var(--tour-height)!important;max-height:calc(100dvh - 24px)!important;border-radius:30px 42px 26px 26px!important}
+.dialog[open]>.card{width:var(--tour-width)!important;height:var(--tour-height)!important;max-height:min(calc(100dvh - 24px),var(--tour-max,100dvh))!important;border-radius:30px 42px 26px 26px!important}
 
 /* Stable header (Skip top right) and three evenly anchored tour controls (Back left, progress centre, Next/Explore right; same size). */
 .dialog .card>.header{align-items:center!important;grid-template-columns:76px minmax(0,1fr) 76px}

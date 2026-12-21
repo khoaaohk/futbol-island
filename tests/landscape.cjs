@@ -100,4 +100,9 @@ const load = (f, ctx = {}) => { const m = { exports: {} }; vm.runInNewContext(ts
   assert.match(read('components/Town.tsx'), /id="corner-map" className="minimap-content" data-hud-press=""/, 'the radar opens the map for any finger');
   assert.match(read('lib/town/hudPress.ts'), /PRESS_SCOPE = '[^']*\[data-hud-press\]'/, 'hudPress honours data-hud-press');
 }
+// ---- L7 the Welcome tour card never passes the bottom edge (844 x 390: 'Follow your Path' had Back / Next cut)
+{
+  assert.match(read('components/IslandOnboarding.tsx'), /'--tour-max':`\$\{Math\.max\(160,viewportHeight-12-cardTop\)\}px`/, 'the placed top travels to the CSS as --tour-max');
+  assert.match(read('components/IslandOnboarding.module.css'), /max-height:min\(calc\(100dvh - 24px\),var\(--tour-max,100dvh\)\)!important/, 'the card ends 12 px above the bottom wherever it was placed');
+}
 console.log('landscape: OK');
