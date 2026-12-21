@@ -25,7 +25,7 @@ ok('2 switch off: the fragment minus the C block (C.z = 0) is LIGHT-1\'s live te
  assert.equal(BL.BEAN_LOW_PARS,L1.PARS.replace('beanLowA,beanLowB;','beanLowA,beanLowB,beanLowC,beanLowD;'));});
 function load2(text){const m={exports:{}};vm.runInNewContext(ts.transpileModule(text,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports});return {FRAG:m.exports.BEAN_LOW_FRAG,PARS:m.exports.BEAN_LOW_PARS};}
 ok('3 switch on: ?lag_light2=1 (and not lag=0) hands the round-2 look over; its terms are in the shader; &light2v overrides for tuning',()=>{
- assert.equal(L2.light2Wanted(''),false);assert.equal(L2.light2Wanted('?lag_light2=1'),true);assert.equal(L2.light2Wanted('?lag_light2=1&lag=0'),false);assert.equal(L2.light2Wanted('?lag_light2=0'),false);
+ assert.equal(L2.light2Wanted(''),true,'REL-14: on by default');assert.equal(L2.light2Wanted('?lag_light2=1'),true);assert.equal(L2.light2Wanted('?lag_light2=1&lag=0'),false);assert.equal(L2.light2Wanted('?lag_light2=0'),false);
  const L=L2.light2Look('');assert.equal(JSON.stringify(L),JSON.stringify({A:[1,.28,.55,.45],B:[.5,.18,.6,.22],C:[1,.5,.09,.22],D:[.9,0,0,0]}));
  BL.beanLowSet(true,L);assert.deepEqual([...v('beanLowA'),...v('beanLowB'),...v('beanLowC'),...v('beanLowD')],[...L.A,...L.B,...L.C,...L.D]);BL.beanLowSet(false);
  const o=L2.light2Look('?light2v='+Array.from({length:16},(_,i)=>i/20).join(','));assert.equal(o.B[1],.25);assert.equal(o.A[0],1,'on stays on');assert.equal(o.C[0],1);
@@ -33,7 +33,7 @@ ok('3 switch on: ?lag_light2=1 (and not lag=0) hands the round-2 look over; its 
  const f=BL.BEAN_LOW_FRAG;for(const t of ['if(beanLowC.x>0.){','beanLowC.y*(1.-comicLit)','o*=1.+beanLowC.w*beanFaceMask','beanLowD.x*(.6+.4*bt)','smoothstep(.72-beanLowC.z,.84-beanLowC.z,bf)'])assert.ok(f.includes(t),t);
  const s=src('lib/town/camViews/index.ts');assert.match(s,/const L2=light2Wanted\(\)\?light2Look\(\):undefined;/);assert.match(s,/LS\(tagState\.on,L2\)/);
  assert.doesNotMatch(src('lib/town/camViews/light2.ts'),/^import /m,'the values live in the lazy chunk, no imports');
- assert.ok(load('lib/lagSwitches.ts').LAG_DEFAULT_OFF.includes('light2'),'DARK by default');});
+ assert.ok(!load('lib/lagSwitches.ts').LAG_DEFAULT_OFF.includes('light2'),'REL-14: ON by default');});
 ok('4 +0 programs / materials: the four bean program keys and defines unchanged; C / D shared by every bean material and its clones',()=>{
  const B=load('lib/graphics/beanSkin.ts');const kinds=['body','limbs','hair','hat'],mats=kinds.map(k=>new B.BeanMaterial(k)),cl=mats.map(m=>m.clone());
  for(const m of [...mats,...cl]){assert.equal(m.beanUniforms.beanLowC,BL.BEAN_LOW.beanLowC);assert.equal(m.beanUniforms.beanLowD,BL.BEAN_LOW.beanLowD);}
