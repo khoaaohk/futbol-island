@@ -110,7 +110,7 @@ export const TOWN_SQUARE:PlazaDef={id:'town-square',density:1,x:85,z:-35,w:54,d:
   ['tree',104.6,-30.9,0,5.4,2],['bench',107.5,-32.3,0,2,0]/* Dec 6: 2.8 m east: the tree's trunk stood 1.4 m in front of its knees (now 3.2 m, 64° aside; north is the east walk) */,['lamp',100.6,-27.6,0,1,2],['lamp',109.7,-42.2,P/2,2,3],['pot',111.2,-32.3,0,2,1],['pot',110.4,-31.9,0,0,3],['pigeons',106.5,-41.6,0,3,.6],['bed',111.3,-40.6,P/2,3.6,1.1],['bed',58.75,-30.9,P/2,3,1.1],
  ],
  lines:[['bunting',77.3,-41.2,87.7,-41.2,3.26,0],['bunting',77.3,-30.8,87.7,-30.8,3.26,1],['bulbs',77.3,-41.2,77.3,-30.8,3.26,0],['bulbs',87.7,-41.2,87.7,-30.8,3.26,0],
-  ['bulbs',64.5,-39.9,72.7,-38.5,3.0,1],['bulbs',72.7,-38.5,72.7,-44.1,3.1,1],['bulbs',72.7,-44.1,64.5,-42.1,3.1,1],['bunting',60.6,-20.55,66.4,-20.55,2.95,2]],
+  ['bulbs',64.5,-39.9,72.7,-38.5,3.0,1],['bulbs',72.7,-38.5,72.7,-44.1,3.1,1],['bulbs',72.7,-44.1,64.5,-42.1,3.1,1],['bunting',60.6,-20.55,66.4,-20.55,2.95,2]/* AUDIT20-FIX 8: the Kick Wall's old run, now over the roof-finale landing ramp (one end in mid-air): hidden at load by prebuiltIsland.ts STRAY_CUT; DELETE this entry with the next island version (deleting it now changes the bake ids) */],
  glow:[[103,2.4,-51.8,4.6,0],[71,2.4,-51.6,3.6,0]],
 };
 export const COMIC_PLAZAS:readonly PlazaDef[]=[TOWN_SQUARE];

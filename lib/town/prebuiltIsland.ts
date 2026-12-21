@@ -320,8 +320,20 @@ function hideSlot(s:Slot){if(s.mesh.userData[AREA_MASK]===undefined)s.mesh.userD
 function showSlot(s:Slot){const k=s.mesh.userData[AREA_MASK];if(typeof k==='number')s.mesh.layers.mask=k;}
 const arrBytesOf=(c:PackChunk)=>{let n=c.index?.array.byteLength??0;for(const k in c.attributes)n+=c.attributes[k].array.byteLength;return n;};
 /** One chunk into its slot (the stream's per-chunk body; phase 2 uses it too). Returns the new geometry. */
+/** AUDIT20-FIX item 8 (owner Dec 20: "remove the stray flags on the ramp"): the town square's Kick Wall bunting (comicPlazaDress.ts
+ *  lines 'bunting' 60.6..66.4, z -20.55, 2.95 m) hangs over the roof-finale landing ramp (rideRamps.ts, x 60-68) since the wall went
+ *  (Nov 28). It is baked: without a new island version its triangles (all three corners inside this box: x0,x1,y0,y1,z0,z1) are
+ *  folded to a point as a chunk arrives. Empty = nothing cut. */
+export const STRAY={n:0};(globalThis as {__fiPbStray?:unknown}).__fiPbStray=STRAY;/* folded triangles (probe) */
+export const STRAY_CUT:readonly (readonly number[])[]=[[60.85,66.15,1.7,3.25,-20.95,-20.15]];
+function strayCut(g:T.BufferGeometry,box:readonly number[]){const P=g.getAttribute('position') as T.BufferAttribute|undefined;if(!P)return 0;let n=0;
+ for(const b of STRAY_CUT){if(box[3]<b[0]||box[0]>b[1]||box[4]<b[2]||box[1]>b[3]||box[5]<b[4]||box[2]>b[5])continue;
+  const I=g.index,cnt=I?I.count:P.count,inB=(v:number)=>{const x=P.getX(v),y=P.getY(v),z=P.getZ(v);return x>b[0]&&x<b[1]&&y>b[2]&&y<b[3]&&z>b[4]&&z<b[5];};
+  for(let t=0;t+2<cnt;t+=3){const a=I?I.getX(t):t,c=I?I.getX(t+1):t+1,d=I?I.getX(t+2):t+2;if(!inB(a)||!inB(c)||!inB(d))continue;n++;
+   if(I){I.setX(t+1,a);I.setX(t+2,a);}else{P.setXYZ(c,P.getX(a),P.getY(a),P.getZ(a));P.setXYZ(d,P.getX(a),P.getY(a),P.getZ(a));}}}
+ return n;}
 function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{addChunk(m:T.Mesh):void}|null):T.BufferGeometry{
- const g=chunkToGeometry(c,s.meta),old=s.mesh.geometry;
+ const g=chunkToGeometry(c,s.meta),old=s.mesh.geometry;if(STRAY_CUT.length)STRAY.n+=strayCut(g,s.meta.box);
  // area-load: move the data into the slot's kept position attribute object (see placeholder)
  const kept=old.userData.areaPos as T.BufferAttribute|undefined,np=g.getAttribute('position') as T.BufferAttribute|undefined;
  if(kept&&np&&!(np as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute){kept.array=np.array;(kept as {count:number}).count=np.count;kept.itemSize=np.itemSize;kept.normalized=np.normalized;kept.needsUpdate=true;g.setAttribute('position',kept);}

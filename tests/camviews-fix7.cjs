@@ -58,7 +58,7 @@ const SIZES=[['desk',1440/900],['phone',390/844]];
 ok('F1 the copied numbers and the grids match their sources (car size, the walls grid wrap, vending + garden board, chute flag)',()=>{
  assert.equal(PR.CAR_CAM.half,CM.HALF_W);assert.ok(Math.abs(PR.CAR_CAM.top-(CM.ROOF_TOP+.1))<1e-9);assert.equal(PR.CAR_CAM.len,TS.CAR_LENGTH);assert.equal(PR.CAR_CAM.gap,TS.CAR_GAP);assert.equal(TS.TRAIN_CARS,2,'fillCars lays 2 cars a train');
  const s=src('lib/town/camViews/index.ts');assert.ok(s.includes('ctx={walls:withCars(boxGrid([...(w.walls??[]),...vendingCamBoxes(vend),...cb.walls,')&&s.includes('const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land()))')&&s.includes('roofs:boxGrid([...(w.roofObstacles??[]),...cb.roofs,'),'walls = island walls + vending + CAM_BOXES houses (+ cars); eaves = roofs');
- assert.ok(/if\(trainNear\)fillCars\(T as never,P\.x,P\.z\);else CARS\.length=0;/.test(s),'cars only while a train is near');
+ assert.ok(/if\(trainNear\)fillCars\(T as never,P\.x,P\.z,CARS,[^;]*roofRide\?\.k\?\?-1\);else CARS\.length=0;/.test(s),'cars only while a train is near (AUDIT20-FIX 5: not the train under the feet)');
  assert.ok(/sign\('COMMUNITY GARDEN',13,1\.1,207,2\.5,5\.5,/.test(src('lib/town/world.ts')),'the garden board is where CAM_BOXES has it');
  const gb=I.CAM_BOXES.find(b=>b.name==='garden-sign');assert.ok(gb&&gb.x===207&&gb.z===5.5&&gb.w>=13&&gb.floor<=1.95&&gb.top>=3.05);
  assert.ok(/fr\.chute=\(F as \{jetActions\?/.test(s)&&/jetActions/.test(src('components/Town.tsx')),'the parachute phase read from __fi2.jetActions');

@@ -213,8 +213,13 @@ const CARS:CarBox[]=[];
 let folkSrc:readonly {visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];const FOLK_OUT:{x:number;y:number;z:number}[]=[];
 export function folkNear(src:readonly {visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[],x:number,z:number,r:number,out=FOLK_OUT){out.length=0;for(const b of src){if(!b.visible)continue;const m=b.matrixWorld.elements;if(Math.abs(m[12]-x)<=r&&Math.abs(m[14]-z)<=r)out.push({x:m[12],y:m[13],z:m[14]});}return out;}
 const carM={elements:new Float64Array(16),makeBasis(x:V3,y:V3,z:V3){const e=this.elements;e[0]=x.x;e[1]=x.y;e[2]=x.z;e[4]=y.x;e[5]=y.y;e[6]=y.z;e[8]=z.x;e[9]=z.y;e[10]=z.z;return this;},setPosition(x:number,y:number,z:number){const e=this.elements;e[12]=x;e[13]=y;e[14]=z;return this;}};
-export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:number,out:never):unknown}|undefined,px:number,pz:number,out:CarBox[]=CARS){out.length=0;if(!T?.carMatrixOf||!T.states)return out;
- for(let k=0;k<T.states.length;k++)for(let c=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1,n0=out.length;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);
+/** AUDIT20-FIX item 5 (owner Dec 20: "allow changing camera when riding on the train"): on a moving train's roof (Town roofCamOn, frame pass 2)
+ *  the chosen view runs (Behind you / Close / Eye level follow the walker, whom the roof carries every frame); false = the old 'roof'
+ *  claim (Original only, the camera button greyed). */
+export const ROOF_VIEWS=true;
+/** AUDIT20-FIX item 5: `ride` = the train whose roof the walker stands on (Town roofRide.k): its cars are part of the walker (no box: no pull-in / crane off the car under the feet) */
+export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:number,out:never):unknown}|undefined,px:number,pz:number,out:CarBox[]=CARS,ride=-1){out.length=0;if(!T?.carMatrixOf||!T.states)return out;
+ for(let k=0;k<T.states.length;k++)if(k!==ride)for(let c=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1,n0=out.length;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);
   /* CAM-4 (1): a MOVING car (the train's own speed) is an object for the crane / lift (core.ts isArch), still solid for the lens */if(Math.abs((T.states[k] as {v?:number}).v??0)>CAR_MOVING)for(let i=n0;i<out.length;i++)out[i].mv=true;}
  return out;}
 /** the walls grid + the cars (one array per query, as boxGrid's own) */
@@ -516,11 +521,11 @@ function createRuntime(){
   (g as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow={on:d.view!=='classic'||!ZH.on&&!!s2Land()&&onPitch(P.x,P.z,PITCH_ZONE.m),allow:ZH.on};/* CAM-P0k: on the pitch Original is the island's own (turnable) camera too *//* CAM-P0j (audit 2, M2 / 16: the north walkway's own camera took Close and held it): Close waits for the hand-over too */
   /* CAM-P0i: swimming: the water surface is the lens's floor (the near plane cut under it: the khaki band), Eye's lens 0.45 m over it */
   const swim=!!F.water?.swimming,lvl=F.waterProbe?.level;waterFloor=swim?(typeof lvl==='number'?lvl:WATER_Y):-50;fr.swimY=swim?waterFloor+.45:undefined;
-  {const T=F.trains;trainNear=!!T&&T.roofAt(P.x,P.z,TRAIN_OUT,30);if(trainNear)fillCars(T as never,P.x,P.z);else CARS.length=0;}/* CAM-FIX-7 (2) */fr.ride=!!F.rideRef&&F.rideRef.current!=='walk'&&F.rideRef.current!=='jetpack';
+  {const T=F.trains;trainNear=!!T&&T.roofAt(P.x,P.z,TRAIN_OUT,30);if(trainNear)fillCars(T as never,P.x,P.z,CARS,(F as {roofRide?:{k:number}}).roofRide?.k??-1);else CARS.length=0;}/* CAM-FIX-7 (2) */fr.ride=!!F.rideRef&&F.rideRef.current!=='walk'&&F.rideRef.current!=='jetpack';
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;{const v=cx?.v;fr.jv=v?Math.hypot(v.x,v.z):0;}/* BOOST-2: the teleport test's speed from Town (CX.v): on futbolisland.app __fi2.velocity is not there (lib/dev/debugHooks.ts), the director saw 0 m/s, so a 30 fps dash frame (4.3 m > LEGAL.jump 4) read as a teleport and the view took the SPINNING body's yaw for 0.3 s (the swing and back). Only the teleport test reads it: the speed-driven view terms stay as production has them (0) */fr.reduced=reduced;fr.lift=lift;fr.alt=P.y-floorY;
   fr.chute=(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='parachute';/* CAM-FIX-7 (6) */
-  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2?64:0);if(TRICK_RIDES.has(F.rideRef?.current??'')&&d.view!=='eye'){const al=fr.alt??0;if(al>0)fr.py=floorY+Math.max(0,al-TRICK_LIFT);}/* MOBILE-FIX-1 G *//* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
+  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2&&!ROOF_VIEWS?64:0);if(TRICK_RIDES.has(F.rideRef?.current??'')&&d.view!=='eye'){const al=fr.alt??0;if(al>0)fr.py=floorY+Math.max(0,al-TRICK_LIFT);}/* MOBILE-FIX-1 G *//* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99;
