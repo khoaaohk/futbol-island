@@ -5,7 +5,7 @@
 // (simulation.ts blocked / flightBlocked), land tests (landmass.ts), ground height (venues.ts fieldSurfaceHeight), the 3D build
 // (summitIsleWorld.ts) and the maps all read these same shapes. coralCay.ts stays import-free (many tests load it on its own).
 // Nov 23 2026: one import, trainTrack.ts (itself import-free): the Island Line's cutting carve in summitGround.
-import {trainCut} from './trainTrack';
+import {trainCut,trainCutDistance} from './trainTrack';
 //
 // One polar description keeps every query O(1): the coast is a radius per bearing from SUMMIT_CENTER (a 720-entry table traced
 // once from a smooth outline), the summit plateau a rounded rectangle (superellipse) round the same centre, and the ground
@@ -153,6 +153,15 @@ function trailCarve(x:number,z:number,h:number){const g=TRAIL_GRID;if(!g)return 
  const i=Math.floor(fx),j=Math.floor(fz),tx=fx-i,tz=fz-j,k=j*g.nx+i,k2=k+g.nx;
  const lerp2=(a:Float32Array)=>(a[k]*(1-tx)+a[k+1]*tx)*(1-tz)+(a[k2]*(1-tx)+a[k2+1]*tx)*tz;
  const d=lerp2(g.dist);if(d>=TRAIL_EDGE)return h;const w=d<=TRAIL_FLAT?1:1-smooth(TRAIL_FLAT,TRAIL_EDGE,d);return h+(lerp2(g.height)-h)*w;}
+/** REL-14 (owner Dec 20: "go with your recommendation"; AUDIT20-FIX item 6): the hill is drawn as a coarser triangulation of summitGround
+ *  (summitIsleWorld: 192 bearings, refined only near the trails), up to ~0.3 m under it on the open slopes, so the walker floated. Town
+ *  registers the DRAWN hill's height (lib/town/drawnGround.ts over the hill / sand meshes, baked or built) and the walk height follows it:
+ *  drawn + SUMMIT_VISUAL_DROP (the flat ground's designed foot offset). The terrace stays level; where the drawn surface is missing or far
+ *  from the walked one (> 2.5 m: none on the hill today) it eases back to summitGround (no step); the Island Line's cut keeps the walked height. Unset (bakes, Node, tests): summitGround. */
+let drawnHill:((x:number,z:number)=>number)|null=null;
+export function setSummitDrawnHeight(fn:((x:number,z:number)=>number)|null){drawnHill=fn;}
+export function summitWalkGround(x:number,z:number){const h=summitGround(x,z),f=drawnHill;if(!f||h<=0||h===PITCH_HEIGHT&&terraceWeight(x,z)>=.999||trainCutDistance(x,z)<1e3)return h;/* the Island Line's cut / station flat: the train's own heights */
+ const d=f(x,z)+SUMMIT_VISUAL_DROP,e=Math.abs(d-h);return e<2.5?d:e<3.5?h+(d-h)*(3.5-e):h;}
 /** Distance (m) to the nearest trail centre line, from the trail grid (1e3 away from the trails). */
 export function summitTrailDistance(x:number,z:number){const g=TRAIL_GRID;if(!g)return 1e3;const fx=x-g.x0,fz=z-g.z0;if(fx<0||fz<0||fx>=g.nx-1||fz>=g.nz-1)return 1e3;
  const i=Math.floor(fx),j=Math.floor(fz),tx=fx-i,tz=fz-j,k=j*g.nx+i,k2=k+g.nx,a=g.dist;return (a[k]*(1-tx)+a[k+1]*tx)*(1-tz)+(a[k2]*(1-tx)+a[k2+1]*tx)*tz;}

@@ -1,5 +1,5 @@
 import {BEACH_COURT} from './coralCay';
-import {summitGround} from './summitIsle';
+import {summitWalkGround} from './summitIsle';/* REL-14: the walk height follows the drawn hill */
 import {groundLift} from './elevation';
 import {STADIUM_BASE} from './westElevation';
 import './coralCayElevation';// registers the Coral Cay region
@@ -78,7 +78,7 @@ export function parkingSurfaceHeight(x:number,z:number){
 export function fieldSurfaceHeight(x:number,z:number,margin=0){
  const v=VENUES.find(v=>Math.abs(x-v.x)<=v.width/2+3+margin&&Math.abs(z-v.z)<=v.length/2+3+margin);
  // Summit Isle's mountain (summitIsle.ts, Oct 12 2026): 0 outside its box after four comparisons.
- return v?(v.elevation??0)+FIELD_SURFACE_Y:parkingSurfaceHeight(x,z)||summitGround(x,z)||groundLift(x,z);// (elevation.ts regions: ?elev=1, 0 otherwise)
+ return v?(v.elevation??0)+FIELD_SURFACE_Y:parkingSurfaceHeight(x,z)||summitWalkGround(x,z)||groundLift(x,z);// (elevation.ts regions: ?elev=1, 0 otherwise)
 }
 
 export const ISLAND_SQUARE={x:95,z:-35};

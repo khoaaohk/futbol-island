@@ -19,7 +19,7 @@ import {truckHitsCharacter,rideHitsCharacter} from '@/lib/town/truckCollisions';
 import {isFilmPlaying,isVideoPlaying,subscribeVideoPlayback} from '@/lib/videoPlayback';
 import {useJoystickBounds} from '@/lib/town/useJoystickBounds';
 import {rideSurfacePose,rideSlopePose} from '@/lib/town/rideSurfacePose';
-import {createDrawnGround} from '@/lib/town/drawnGround';
+import {createDrawnGround} from '@/lib/town/drawnGround';import {summitDrawnHeight} from '@/lib/town/summitDrawnHill';
 import {createPitchVisibility} from '@/lib/town/pitchVisibility';
 import {createObstacleGrid} from '@/lib/town/obstacleGrid';
 import {createShadowVisibility} from '@/lib/graphics/shadowVisibility';
@@ -265,7 +265,7 @@ import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, fl
 import {ballGround,OUT_OF_PLAY_NOTE} from '@/lib/town/ballSea';
 import {createPierTarget} from '@/lib/town/eastPierChallenge';
 import {CORAL_CAY_ARRIVAL} from '@/lib/town/coralCay';
-import {summitGoalCrossed,createSummitCameraPull,createSummitFlightLift,summitCruiseHeight,summitSolid,SUMMIT_LANDMARKS,SUMMIT_VISUAL_DROP} from '@/lib/town/summitIsle';
+import {summitGoalCrossed,createSummitCameraPull,createSummitFlightLift,summitCruiseHeight,summitSolid,SUMMIT_LANDMARKS,SUMMIT_VISUAL_DROP,setSummitDrawnHeight} from '@/lib/town/summitIsle';
 import {createRideSuspension,nearSummit,summitGradient} from '@/lib/town/rideSlope';
 import {createSummitActivities} from '@/lib/graphics/summitActivities';// Summit Kick (Oct 12 2026)
 import SummitKickHud from './SummitKickHud';
@@ -1835,6 +1835,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // Rides rest on Summit Isle's DRAWN grass (lib/town/drawnGround.ts), which stands above the walked height where its coarse mesh
     // strays; the triangle index is built on the first ride there. Elsewhere: the walked height, unchanged.
     yield;seg('drawn');const summitDrawn=createDrawnGround(()=>{const out:T.Mesh[]=[];scene.traverse(o=>{if((o as T.Mesh).isMesh&&/^(summit-isle-ground-|summit-isle-pitch$|summit-sandbar-)/.test(o.name))out.push(o as T.Mesh);});return out;});
+    setSummitDrawnHeight(summitDrawnHeight);disposers.add(()=>setSummitDrawnHeight(null));/* REL-14 (AUDIT20-FIX 6): the walk height on the hill follows the DRAWN hill (summitDrawnHill.ts, summitIsle.ts summitWalkGround) */
     const rideGround=(x:number,z:number)=>{const h=fieldSurfaceHeight(x,z);if(!nearSummit(x,z))return h;const d=summitDrawn.height(x,z)+SUMMIT_VISUAL_DROP;return d>h?d:h;};let rideRoll=0;// Summit Isle: smoothed flight height and camera pull-in
     function liftJetpack(dt:number){// take off to the height cruise holds over this spot (Summit Isle: over the mountain), the same curve everywhere
       const top=flight.takeoffTime<1.05?summitCruiseHeight(location.x,location.z,flight.cruiseHeight):flight.cruiseHeight;
