@@ -107,7 +107,7 @@ function fingerprint(p,deps){
   /* b5 (Dec 4 2026): a family-prefixed key ('soccer-positions/goalkeeper', lib/i18n/es/examples.ts) where the slug is shared */
   {const seg2=p.split('/').filter(Boolean).slice(-2).join('/');if(seg2!==seg&&Object.prototype.hasOwnProperty.call(v,seg2)&&typeof v[seg2]==='object')hits.push(v[seg2]);}
   for(const x of Object.values(v))if(x&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype&&depth<1)scan(x,depth+1);};
- for(const rel of [...deps,...ES_MODS]){const m=mod(rel);if(m)for(const v of Object.values(m))scan(v,0);}
+ for(const rel of [...deps,...ES_MODS]){const m=mod(rel);if(m)for(const v of Object.values(m)){if(rel==='lib/site/positionNumbers.ts'&&v&&v.path===p)hits.push(v);/* SEO-REL-21: the numbers page's own object (NUMBERS_PAGE: intro + FAQ) */scan(v,0);}}
  if(!hits.length)return null;
  return crypto.createHash('sha1').update(JSON.stringify(hits,plain)).digest('hex').slice(0,12);
 }
