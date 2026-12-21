@@ -61,9 +61,11 @@ export const BEHIND={back:6.5,up:3,look:1.5,ahead:2.5,fov:55,fovPortrait:66};
 /** LANDREL heat guard (AGENTS.md: phone heat is primary; LANDSCAPE.md: Behind you sideways drew up to 2.75x portrait's draws, plaza 176 vs
  *  64): a PHONE held sideways (camera aspect > `aspect`) on the WEAK / MID tiers (tier.ts). The low views' content distance base is `far` m
  *  (not LOW_FAR.phone 130 / MID.far 180; the haze follows it: contentFog) and Behind you's lens is at most `fov` deg. STRONG phones (they
- *  already draw the whole island) and desktop: unchanged. Measured per tier in _recovery-nov20/LANDSCAPE-REL.md. Mutable (runtime
- *  `landGuard`) only for the measuring run; never written by the game. */
-export const LAND_GUARD={aspect:1.3,far:80,fov:50};
+ *  already draw the whole island) and desktop: unchanged. Chosen from a headless sweep (844x390 vs 390x844, weak tier, draws x portrait at
+ *  plaza / north beach / stadium front): 80 m + 50 deg 1.50 / 1.29 / 1.15; 70 + 45 1.33 / 1.16 / 1.08; 65 + 45 1.29 / 1.09 / 1.05 (target <= ~1.3).
+ *  Distance alone stalls at the plaza (dense near sides): the narrower lens is the second lever. Mutable (runtime `landGuard`) only for
+ *  measuring; never written by the game. */
+export const LAND_GUARD={aspect:1.3,far:65,fov:45};
 /** CAM-P0c (owner: "while in any view and trying to fly. it zooms out. it should be the same perspective when flying"): flying keeps
  *  the chosen view. Original = today's flight camera; Close = Close on the flight camera, easing out with speed by up to `close`
  *  (+30 %); Behind you = the same chase, its offsets scaled by up to `back` / `up` with speed; Eye level = a pilot's view tilted down by
