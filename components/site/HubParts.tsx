@@ -13,7 +13,7 @@ import h from './hub.module.css';
  *  - Hero: the hub's intro beside its game clip (GuideVideo) on wide screens, stacked on phones.
  */
 export type HubCard={path:string;name:string;meta?:string;line?:string;icon:FactIconKind;badge?:string};
-const WORDS={en:{all:(n:number)=>`Show all ${n}`},es:{all:(n:number)=>`Ver las ${n}`}};
+const WORDS={en:{all:(n:number)=>`Show all ${n}`},es:{all:(n:number)=>`Ver las ${n}`},pt:{all:(n:number)=>`Ver todas as ${n}`}};
 
 export function Hero({children,video}:{children:ReactNode;video:ReactNode}){
  if(!video)return <>{children}</>;
@@ -28,7 +28,7 @@ function Card({c,ids}:{c:HubCard;ids?:string}){
  </a></li>;
 }
 /** `ids` (layout batch 3, Nov 20 2026): give each card an id (`<ids>-<slug>`) that the hub's rail links to. */
-export function CardGrid({cards,show=6,lang='en',ids}:{cards:readonly HubCard[];show?:number;lang?:'en'|'es';ids?:string}){
+export function CardGrid({cards,show=6,lang='en',ids}:{cards:readonly HubCard[];show?:number;lang?:'en'|'es'|'pt';ids?:string}){
  const first=cards.slice(0,show),rest=cards.slice(show);
  return <div className={h.cards}>
   <ul className={h.grid}>{first.map(c=><Card key={c.path} c={c} ids={ids}/>)}</ul>

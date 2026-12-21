@@ -1,5 +1,6 @@
 import generated from './lastmodData.generated';
 import {toEn} from '../i18n/esPaths';
+import {ptToEn} from '../i18n/ptPaths';
 /**
  * The ONE date of a page's last real change (SEO foundation, Nov 20 2026). Before, three dates disagreed: the sitemap said
  * Nov 17 or 18 (scripts/gen-lastmod.cjs), JSON-LD dateModified said Nov 8, 10 or 14 (the hand-kept section dates in
@@ -13,7 +14,7 @@ import {toEn} from '../i18n/esPaths';
  */
 const LASTMOD=generated as Record<string,string>;
 export function pageModified(path:string,fallback:string):string{
- const en=path.startsWith('/es')?toEn(path)??path:path;
+ const en=path.startsWith('/es')?toEn(path)??path:path.startsWith('/pt/')?ptToEn(path)??path:path;/* Dec 21 2026: a pt-BR page too */
  return LASTMOD[en]??LASTMOD[path]??fallback;
 }
 /** datePublished can never be after dateModified. */

@@ -23,5 +23,5 @@ import {STORAGE_FALLBACK_BOOT} from '@/lib/storageFallback';
  */
 // Spacing kept from the old root layout (tests/admin-analytics.cjs, qa-robust-nov14.cjs read these lines).
 const VISITS = process.env.VERCEL_ENV === 'production' || process.env.FI_VISITS_LOCAL === '1';
-export default function HtmlShell({ lang = 'en', children }: { lang?: 'en' | 'es'; children: React.ReactNode }) { return <html lang={lang} suppressHydrationWarning><head/><body><script dangerouslySetInnerHTML={{ __html: STORAGE_FALLBACK_BOOT }}/>{children}<NetSaveNotice/><WelcomeTally/><RotateLock/><ExternalLinkGate/>{VISITS && <VisitTracker allowLocalhost={process.env.FI_VISITS_LOCAL === '1'}/>}{VISITS && <ErrorBeacon/>}
+export default function HtmlShell({ lang = 'en', children }: { lang?: 'en' | 'es' | 'pt-BR'; children: React.ReactNode }) { return <html lang={lang} suppressHydrationWarning><head/><body><script dangerouslySetInnerHTML={{ __html: STORAGE_FALLBACK_BOOT }}/>{children}<NetSaveNotice/><WelcomeTally/><RotateLock/><ExternalLinkGate/>{VISITS && <VisitTracker allowLocalhost={process.env.FI_VISITS_LOCAL === '1'}/>}{VISITS && <ErrorBeacon/>}
   </body></html>; }

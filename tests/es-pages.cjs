@@ -10,7 +10,7 @@
 // usage: node tests/es-pages.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {root,L,read,render,React,ldOf}=require('./lib/tsLoad.cjs');process.chdir(root);
-const ep=L('lib/i18n/esPaths.ts'),scope=L('lib/i18n/esScope.ts'),routes=L('components/es/routes.tsx'),seo=L('lib/site/seo.ts'),gl=L('lib/i18n/es-glossary.ts');
+const ep=L('lib/i18n/esPaths.ts'),scope=L('lib/i18n/esScope.ts'),routes=L('components/es/routes.tsx'),seo=L('lib/site/seo.ts'),gl=L('lib/i18n/es-glossary.ts'),pt=L('lib/i18n/ptPaths.ts');
 const paths=L('lib/site/paths.ts').sitePaths().map(p=>p.path);
 // ---- 1. coverage ----
 const pending={};
@@ -86,7 +86,7 @@ for(const enPath of ep.ES_PAGES){
  assert(m.description.length>=70&&m.description.length<=155,`${esPath}: description ${m.description.length} chars`);
  assert(!titles.has(title),`${esPath}: duplicate title`);titles.add(title);assert(!descs.has(m.description),`${esPath}: duplicate description`);descs.add(m.description);
  assert.equal(m.alternates.canonical,esPath,`${esPath}: self canonical`);
- assert.deepEqual(m.alternates.languages,{en:enPath,es:esPath,'x-default':enPath},`${esPath}: hreflang set`);
+ assert.deepEqual(m.alternates.languages,{en:enPath,es:esPath,...(pt.hasPt(enPath)?{'pt-BR':pt.toPt(enPath)}:{}),'x-default':enPath},`${esPath}: hreflang set`);/* Dec 21 2026: + pt-BR on the pilot's pages (tests/pt-pages.cjs) */
  assert.equal(m.openGraph.locale,'es_US');
  const enMeta=seo.pageMeta('X','A description that is long enough to be kept exactly as it is, for this test only.',enPath);
  assert.deepEqual(enMeta.alternates.languages,m.alternates.languages,`${enPath}: the English page names the same pair (reciprocal)`);
@@ -129,7 +129,7 @@ assert.match(read('app/es/layout.tsx'),/<HtmlShell lang="es">/,'Spanish pages: <
 assert.match(read('components/site/HtmlShell.tsx'),/<html lang=\{lang\} suppressHydrationWarning>/);
 assert(!/<html/.test(read('app/layout.tsx').replace(/\/\/.*$/gm,'')),'the root layout is a pass-through');
 for(const d of fs.readdirSync(path.join(root,'app'),{withFileTypes:true})){
- if(!d.isDirectory()||d.name==='es'||d.name==='api')continue;
+ if(!d.isDirectory()||d.name==='es'||d.name==='pt'/* Dec 21 2026: the pt-BR pilot, tests/pt-pages.cjs */||d.name==='api')continue;
  const dir=path.join(root,'app',d.name),walk=x=>fs.readdirSync(x,{withFileTypes:true}).some(y=>y.isDirectory()?walk(path.join(x,y.name)):y.name==='page.tsx');
  if(!walk(dir))continue;
  assert.match(fs.readFileSync(path.join(dir,'layout.tsx'),'utf8'),/<HtmlShell lang="en">/,`app/${d.name}: its layout renders the English document shell`);

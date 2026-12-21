@@ -9,7 +9,7 @@ import k from './keep.module.css';
  * engines lose nothing. Heat: one IntersectionObserver, no timers, no scroll listener; it is disconnected on unmount.
  */
 type H={id:string;text:string};
-export default function OnThisPage({lang='en'}:{lang?:'en'|'es'}){
+export default function OnThisPage({lang='en'}:{lang?:'en'|'es'|'pt'}){
  const [list,setList]=useState<H[]>([]),[at,setAt]=useState('');
  useEffect(()=>{
   const hs=[...document.querySelectorAll<HTMLElement>('main h2[id]')].filter(h=>!h.closest('[data-toc]'));
@@ -19,8 +19,8 @@ export default function OnThisPage({lang='en'}:{lang?:'en'|'es'}){
   hs.forEach(h=>io.observe(h));
   return ()=>io.disconnect();
  },[]);
- return <nav className={k.toc} aria-label={lang==='es'?'En esta página':'On this page'} data-toc="" data-empty={list.length<3||undefined}>
-  <p className={k.tocH}>{lang==='es'?'En esta página':'On this page'}</p>
+ return <nav className={k.toc} aria-label={lang==='es'?'En esta página':lang==='pt'?'Nesta página':'On this page'} data-toc="" data-empty={list.length<3||undefined}>
+  <p className={k.tocH}>{lang==='es'?'En esta página':lang==='pt'?'Nesta página':'On this page'}</p>
   <ol>{list.map(h=><li key={h.id}><a href={`#${h.id}`} aria-current={at===h.id?'location':undefined}>{h.text}</a></li>)}</ol>
  </nav>;
 }

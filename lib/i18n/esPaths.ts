@@ -6,6 +6,7 @@
  * (lib/i18n/es/registry.ts): a page listed here must render, and every translated record must be listed.
  */
 import {LESSON_TABLE} from '../analytics/learningIds.generated';/* plain generated data, no imports */
+import {PT_LANG,hasPt,toPt} from './ptPaths';/* plain data, no imports (pt-BR pilot, Dec 21 2026) */
 export const ES_PREFIX='/es';
 const R='/learn/soccer-rules',T='/learn/soccer-terms',P='/learn/soccer-positions';
 export const ES_RULE_SLUGS=['offside','throw-in','goal-kick','corner-kick','handball','fouls-and-free-kicks','penalty-kick','yellow-and-red-cards','back-pass-rule','build-out-line','kick-off','drop-ball','advantage','substitutions-and-game-length','heading-rules-for-kids','futsal-rules'] as const;
@@ -79,5 +80,6 @@ export const toEs=(enPath:string)=>enPath==='/'?ES_PREFIX:ES_PREFIX+(ES_SLUGS[en
 export const enOfEs=(suffix:string):string|null=>ES_SLUGS_BACK[suffix]??(ES_SLUGS[suffix]?null:suffix);
 /** /es/learn/x -> /learn/x, /es -> / (null when the path is not a Spanish one). */
 export const toEn=(esPath:string)=>{if(esPath===ES_PREFIX||esPath===ES_PREFIX+'/')return '/';if(!esPath.startsWith(ES_PREFIX+'/'))return null;const rest=esPath.slice(ES_PREFIX.length);return ES_SLUGS_BACK[rest]??rest;};
-/** hreflang alternates for a page pair, the same on both language versions (x-default = English). */
-export const languageAlternates=(enPath:string)=>({en:enPath,es:toEs(enPath),'x-default':enPath});
+/** hreflang alternates for a page set, the same on every language version (x-default = English). Dec 21 2026 (pt-BR pilot,
+    lib/i18n/ptPaths.ts): a page with a Brazilian Portuguese version also names `pt-BR`; es is named only where a Spanish page exists. */
+export const languageAlternates=(enPath:string):Record<string,string>=>({en:enPath,...(SET.has(enPath)?{es:toEs(enPath)}:{}),...(hasPt(enPath)?{[PT_LANG]:toPt(enPath)}:{}),'x-default':enPath});

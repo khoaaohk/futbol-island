@@ -13,7 +13,7 @@ export function DiagramPicture({image,alt,label}:{image:string;alt:string;label:
  </a>;
 }
 /** Plain alt text for a diagram picture, from its title ("the 2-3-1 formation", "Offside"). */
-export const diagramAlt=(title:string,lang:'en'|'es'='en')=>{
- const t=title.replace(/^(the|la|el|las|los)\s+/i,'');
- return lang==='es'?`Diagrama de fútbol: ${t}`:`Soccer diagram: ${t}`;
+export const diagramAlt=(title:string,lang:'en'|'es'|'pt'='en')=>{
+ const t=title.replace(/^(the|la|el|las|los|o|a|os|as)\s+/i,'');
+ return lang==='es'?`Diagrama de fútbol: ${t}`:lang==='pt'?`Diagrama de futebol: ${t}`:`Soccer diagram: ${t}`;
 };

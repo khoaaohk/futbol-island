@@ -18,7 +18,7 @@ import {ES_DRILLS,ES_DRILL_HUBS} from '@/lib/i18n/es/drillsRegistry';
  */
 export type RailItem={href:string;name:string};
 export type RailGroup={title?:string;items:RailItem[]};
-export type Rail={label:string;up:RailItem[];groups:RailGroup[]};
+export type Rail={label:string;up:RailItem[];groups:RailGroup[];/** Dec 21 2026: a pt-BR page's rail (the Back word) */pt?:boolean};
 export type RailFamily='rules'|'terms'|'drills'|'positions'|'formations';
 const byName=(a:RailItem,b:RailItem)=>a.name.localeCompare(b.name);
 const LIB_EN={href:LIBRARY_PATH,name:'Education'},LIB_ES={href:toEs(LIBRARY_PATH),name:'Educación'};
