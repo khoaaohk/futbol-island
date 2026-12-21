@@ -41,7 +41,11 @@ function setMode(next: OrientationMode) {
  *  (requestIslandOrientation); the Arcade stays as it was (owner: "we will revisit that later"): while it is open Town pins portrait
  *  (pinPortraitOnly), so the room and its upright games show the card exactly as before. Order: a landscape game (Strikers) > an
  *  either-way game (Breakaway Run) > the Arcade's portrait pin > the island's either-way > portrait (every other screen). */
-const resolve = (): OrientationMode => holders ? 'landscape' : anyHolders ? 'any' : pins ? 'portrait' : islandHolders ? 'any' : 'portrait';
+/** Owner Dec 21 2026 11:45: "let's turn off phone rotation for now, we have too many issues to fix": the island's either-way mode is
+ *  OFF (phones are portrait-only again, as before Dec 21). Testers can still opt in on one load with ?landscape=1. Flip to true to re-enable. */
+export const ISLAND_LANDSCAPE = false;
+const islandLandscapeOn = () => ISLAND_LANDSCAPE || (typeof location !== 'undefined' && /[?&]landscape=1(?:&|$)/.test(location.search));
+const resolve = (): OrientationMode => holders ? 'landscape' : anyHolders ? 'any' : pins ? 'portrait' : islandHolders && islandLandscapeOn() ? 'any' : 'portrait';
 const counted = (add: (n: number) => void) => { add(1); setMode(resolve()); let released = false; return () => { if (released) return; released = true; add(-1); setMode(resolve()); }; };
 
 /** Ask for landscape while a screen is mounted; returns the release. Counted, so a remount never leaves the app sideways. */

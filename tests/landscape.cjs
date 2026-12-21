@@ -8,10 +8,14 @@ const load = (f, ctx = {}) => { const m = { exports: {} }; vm.runInNewContext(ts
 
 // ---- L1 orientation modes: island = any; Arcade pin = portrait; a landscape game > an either-way game > the pin > the island
 {
-  const O = load('lib/orientationMode.ts');
+  const loc = { search: '' }, O = load('lib/orientationMode.ts', { location: loc });
   assert.equal(O.getOrientationMode(), 'portrait', 'every other screen: portrait-only as before');
+  // Owner Dec 21 11:45: rotation hidden for now (ISLAND_LANDSCAPE false): the island stays portrait-only unless ?landscape=1.
+  assert.equal(O.ISLAND_LANDSCAPE, false, 'landscape is hidden by default');
+  { const off = O.requestIslandOrientation(); assert.equal(O.getOrientationMode(), 'portrait', 'hidden: the island is portrait-only'); off(); }
+  loc.search = '?landscape=1';
   const island = O.requestIslandOrientation();
-  assert.equal(O.getOrientationMode(), 'any', 'the island plays either way up');
+  assert.equal(O.getOrientationMode(), 'any', 'with ?landscape=1 the island plays either way up');
   assert.equal(O.wrongOrientationQuery(O.getOrientationMode()), 'not all', 'no card and no pause (blur) on the island');
   const pin = O.pinPortraitOnly();
   assert.equal(O.getOrientationMode(), 'portrait', 'the Arcade inside the island: portrait-only, the card as before');
