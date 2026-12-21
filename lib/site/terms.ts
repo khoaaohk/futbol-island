@@ -382,7 +382,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   lessonIds:['def_7_goalside','learn9_cover','trn_11_recover'],related:['red-card','free-kick-wall','tackle','marking']},
 
  {slug:'red-card',kinds:{title:'Straight red card or two yellows?',rows:[['Straight red card','Shown at once, with no yellow first, for a sending-off offense such as serious foul play, violent conduct or a handball that stops a goal.'],['Two yellow cards','Two cautions in the same game. The referee shows the second yellow card, then the red card.'],['After either one','The player leaves the field and the bench area, the team plays one short, and the league decides how many games the player misses.']]},
-  name:'Red Card',also:'sending-off',title:'Red Card in Soccer: What It Means and What Happens Next',
+  name:'Red Card',also:'sending-off',/* SEO Dec 21 2026 (CTR + football-wording pilot; review Jan 11). Before: 'Red Card in Soccer: What It Means and What Happens Next' */title:'Red Card in Soccer (Football): What It Means, Games Missed',
   short:'Shown to a player who is sent off. The player leaves for the rest of the game, and the team plays one player short.',
   desc:'A red card in soccer sends a player off, and the team plays one short. The 7 sending-off offenses, two yellows, the next game, and a quiz for kids.',
   answer:'A red card in soccer (football) means the referee has sent a player off, for a serious offense or for a second yellow card in the same game. The player leaves the field for the rest of the game, and the team plays one player short, because no one can replace them.',
@@ -763,7 +763,7 @@ export const TERM_PAGES:readonly TermPage[]=([
 
  {slug:'own-goal',sides:{title:'How do you avoid an own goal?',items:['Clear the ball toward the side of the field, not across your own goal.','Pass back to the goalkeeper to the side of the goal, never straight at it.','Talk. The goalkeeper calls “keeper’s” or “away”, so nobody guesses.','Face the ball and get your body set before you clear it.']},
   name:'Own Goal',also:'OG',short:'A goal a player scores by accident in their own team’s goal. It counts for the other team.',
-  title:'What Is an Own Goal (OG) in Soccer? How It Counts',h1:'What is an own goal in soccer?',
+  /* SEO Dec 21 2026 (football-wording pilot; review Jan 11). Before: 'What Is an Own Goal (OG) in Soccer? How It Counts' */title:'What Is an Own Goal (OG) in Football (Soccer)? How It Counts',h1:'What is an own goal in soccer?',
   desc:'An own goal (OG) in soccer is when a player puts the ball into their own team’s goal. It counts for the other team. Who gets credit, and when it counts.',
   answer:'An own goal in soccer (football) is when a player puts the ball into their own team’s goal. The goal counts for the other team. It almost always happens by accident, from a deflection, a bad clearance or a pass back that goes wrong.',
   scene:{title:'An own goal',who:'G@45,5 4@53,11 5@38,14 !7@86,16 !9@61,19',ball:[85,17],passes:['85,17>55,12','53,10>53,2'],
@@ -1126,7 +1126,7 @@ export const TERM_PAGES:readonly TermPage[]=([
 
  {slug:'penalty-shoot-out',sides:{title:'What can a goalkeeper do in a shoot-out?',items:['Stay on the goal line until the ball is kicked. Part of one foot must be on the line or level with it.','Stand tall in the middle and stay calm. The kicker feels the pressure too.','Watch the kicker’s run and the standing foot.','Choose a side and dive with full effort.']},
   name:'Penalty Shoot-Out',also:'penalty shootout, shootout, penalties, kicks from the penalty mark, PKs',short:'A way to decide a tied cup game: each team takes five kicks from the penalty mark in turns, and more if it is still tied.',
-  title:'Penalty Shootout in Soccer: Rules, 5 Kicks and Sudden Death',h1:'What is a penalty shootout (shoot-out) in soccer?',
+  /* SEO Dec 21 2026 (football-wording pilot; review Jan 11). Before: 'Penalty Shootout in Soccer: Rules, 5 Kicks and Sudden Death' */title:'Penalty Shootout in Football (Soccer): 5 Kicks, Sudden Death',h1:'What is a penalty shootout (shoot-out) in soccer?',
   desc:'How a penalty shootout (shoot-out) works: each team takes 5 kicks in turns, then sudden death. Who may kick, where everyone stands, with a diagram.',
   answer:'A penalty shootout (penalty shoot-out) decides a tied knockout soccer (football) game that needs a winner. Each team takes five kicks from the penalty mark in turns. The team that scores more wins, and if they are level the kicks go on until one team is ahead. The Laws of the Game call it kicks from the penalty mark.',
   scene:{title:'A penalty shoot-out',who:'9@50,86 G@82,99.5 4@39,50 5@45,56 10@45,44 !G@50,99.5 !7@56,44 !8@56,56 !6@62,50',ball:[50,89.5],passes:['50,89.5>46.6,100'],
