@@ -5,7 +5,7 @@
 // "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
-import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF,LOOK,lookShare} from './core';
+import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,LAND_GUARD,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF,LOOK,lookShare} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,farComic,type FarLayer} from './far';
 import {createTierCtl,tierClass,tierInputs,tierQuery,tierMem,MID} from './tier';/* REL-10: pure, no imports of its own */
@@ -533,6 +533,7 @@ function createRuntime(){
   if(d.view==='eye'&&eyeT>0&&!eyeLent){eyeLent=true;d.setView('behind');}else if(eyeLent&&d.view==='behind'&&eyeT<=0){eyeLent=false;d.setView('eye');}else if(eyeLent&&d.view!=='behind')eyeLent=false;
   fr.camFar=camFar(phone?CAM_FAR.phone:CAM_FAR.desktop,cam.position.y-WATER_Y,0);/* CAM-P0g: the low views' far plane (content.ts): never under the island's own (core: max with far0) */
   if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);/* REL-11: exact through the dash (Town's ease share + its height lock undone; its view direction is fixed, so the look is unchanged) */
+  fr.land=phone&&tc.tier!=='strong'&&cam.aspect>LAND_GUARD.aspect;/* LANDREL heat guard (core.ts LAND_GUARD): weak / mid phones sideways */
   d.post(cam,fr);
   /* CAM-FIX-6 (D): the far globe (stadium2/globe/globeFar.ts) is a landmark while a view other than Original draws: it reads this camera's far plane (0 = Original's own rule) */
   CAMFAR.far=d.writing&&d.target!=='classic'?cam.far:0;
@@ -549,7 +550,7 @@ function createRuntime(){
     if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',dt);
     /* REL-10: the tier step (probe / guard: __fi2.heat = lib/graphics/islandHeat.ts) and the far layer plugged in only while not whole */
     {const ht=(F as unknown as {heat?:{tier?:number;saver?:boolean}}).heat;const wasW=tc.whole;tc.frame(dt,ht?.tier??0,!!ht?.saver,!!farL?.ready());if(wasW&&!tc.whole)cg.soften();/* REL-10 (D): no pop storm on a step-down */tagState.whole=tc.whole;/* REL-10: the full globe on the strong tier (globeView.ts globeFull) */(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;const fo=!!farL&&tc.far&&!tc.whole;if(fo!==farOnGate){farOnGate=fo;if(!fo)farL?.off();cg.setFar(fo?farL:null);}}
-    cg.frame(sc,cam,true,contentDist(tc.tier==='mid'&&!xs?MID.far:lowFar/* REL-10: MID's longer content distance */,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
+    cg.frame(sc,cam,true,contentDist(fr.land?LAND_GUARD.far/* LANDREL heat guard */:tc.tier==='mid'&&!xs?MID.far:lowFar/* REL-10: MID's longer content distance */,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
     /* CAM-P0h: the shadow box capped (content.ts SHADOW_LOW); Town's own cap (phone landscape) kept when smaller, given back after */
     const sf=F.shadowFit;if(sf){if(sf.areaCap!==capSet)capTown=sf.areaCap;const w=Math.min(capTown,shadowCap(phone,h));if(sf.areaCap!==w)sf.setAreaCap(w);capSet=w;aimHook(sf,F,P);}}
    else{aim.on=false;aim.keep=null;cg.frame(null as never,cam,false,0,0,dt);const sf=F.shadowFit;if(sf&&capSet!==null){if(sf.areaCap===capSet)sf.setAreaCap(capTown);capSet=null;}}}
@@ -606,7 +607,7 @@ function createRuntime(){
    if(mark){if(!ms)mark.style.display='none';else{mark.style.display='';mark.dataset.ball=ms;mark.setAttribute('aria-label',ms==='feet'?'Ball at your feet':'Ball is loose');if(ms==='feet'&&!reduced){mark.removeAttribute('data-pulse');void mark.offsetWidth;mark.setAttribute('data-pulse','');}}}markS=ms;markA=NaN;}
   if(ms==='loose'&&mark&&bs){const a=Math.atan2(bs.x-P.x,bs.z-P.z)-d.yaw,w=Math.atan2(Math.sin(a),Math.cos(a));if(!(Math.abs(w-markA)<.03)){markA=w;(mark.lastChild as HTMLElement).style.transform=`rotate(${(-w).toFixed(3)}rad)`;}}
  }
- return {d,frame,cg,guard:BOWL_GUARD,setCx(c:CX){cx=c;},far:()=>farL,/** REL-10: the tier read-out */tier:()=>tc.info()};
+ return {d,frame,cg,guard:BOWL_GUARD,setCx(c:CX){cx=c;},far:()=>farL,/** REL-10: the tier read-out */tier:()=>tc.info(),/** LANDREL: the sideways heat guard (read-out; the object only for the measuring run) */land:()=>!!fr.land,landGuard:LAND_GUARD};
 }
 export type Runtime=ReturnType<typeof createRuntime>;
 

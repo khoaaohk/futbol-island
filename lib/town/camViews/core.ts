@@ -58,6 +58,12 @@ export const STICK={dead:.2,resample:Infinity,/** CAM-P0c: a thumb within this o
 export const ORBIT={perPx:.006,max:Math.PI*.75,back:2.2};
 export const CLOSE_K=.5;
 export const BEHIND={back:6.5,up:3,look:1.5,ahead:2.5,fov:55,fovPortrait:66};
+/** LANDREL heat guard (AGENTS.md: phone heat is primary; LANDSCAPE.md: Behind you sideways drew up to 2.75x portrait's draws, plaza 176 vs
+ *  64): a PHONE held sideways (camera aspect > `aspect`) on the WEAK / MID tiers (tier.ts). The low views' content distance base is `far` m
+ *  (not LOW_FAR.phone 130 / MID.far 180; the haze follows it: contentFog) and Behind you's lens is at most `fov` deg. STRONG phones (they
+ *  already draw the whole island) and desktop: unchanged. Measured per tier in _recovery-nov20/LANDSCAPE-REL.md. Mutable (runtime
+ *  `landGuard`) only for the measuring run; never written by the game. */
+export const LAND_GUARD={aspect:1.3,far:80,fov:50};
 /** CAM-P0c (owner: "while in any view and trying to fly. it zooms out. it should be the same perspective when flying"): flying keeps
  *  the chosen view. Original = today's flight camera; Close = Close on the flight camera, easing out with speed by up to `close`
  *  (+30 %); Behind you = the same chase, its offsets scaled by up to `back` / `up` with speed; Eye level = a pilot's view tilted down by
@@ -265,7 +271,7 @@ export const SWING={rate:2.2,max:Math.PI/1.2},BACK=.2,RIDE={from:6,to:28,slow:.2
 /** The classic view line (Town.tsx: lookAt = camera - (16, 23, 33)). */
 const CD=(()=>{const l=Math.hypot(16,23,33);return {x:-16/l,y:-23/l,z:-33/l};})();
 export type Pose={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;far:number};
-export type Env={/** CAM-FIX-6: Town's sideways miss (classicAim, eased): Original / Close move by it */aim?:number;px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** CAM-P0d: hard far cap (the XS class: XS_CAP everywhere, flying too) */cap?:number;/** CAM-P0g: the low views' camera far plane (content.ts camFar) */camFar?:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number;/** low-passed speed m/s */spd?:number;/** height above the ground (m) */alt?:number;/** 0..1 Eye level looks down at the ball at the feet */peek?:number;/** CAM-P0i: swimming: Eye level's lens never under this (the water + 0.45 m) */swimY?:number;/** CAM-FIX-7 (6): 0..1 under the parachute (eased) */chute?:number};
+export type Env={/** CAM-FIX-6: Town's sideways miss (classicAim, eased): Original / Close move by it */aim?:number;px:number;py:number;pz:number;/** Town's follow camera */fx:number;fy:number;fz:number;aspect:number;phone:boolean;fov0:number;far0:number;/** LOW_FAR for this device */lowFar:number;/** sky ball / shot pull-back 0..1 */lift:number;/** CAM-P0d: hard far cap (the XS class: XS_CAP everywhere, flying too) */cap?:number;/** CAM-P0g: the low views' camera far plane (content.ts camFar) */camFar?:number;/** orbit yaw (rad): Original / Close turn round the walker */orbit?:number;/** 0..1 flying (CAM-P0c) */fly?:number;/** low-passed speed m/s */spd?:number;/** height above the ground (m) */alt?:number;/** 0..1 Eye level looks down at the ball at the feet */peek?:number;/** CAM-P0i: swimming: Eye level's lens never under this (the water + 0.45 m) */swimY?:number;/** CAM-FIX-7 (6): 0..1 under the parachute (eased) */chute?:number;/** LANDREL: the sideways heat guard is on (LAND_GUARD) */land?:boolean};
 export const newPose=():Pose=>({x:0,y:0,z:0,lx:0,ly:0,lz:0,fov:40,far:500});
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
 export const portraitK=(aspect:number)=>clamp01((1.3-aspect)/.5);
@@ -300,7 +306,7 @@ export function viewPose(id:ViewId,e:Env,h:number,o:Pose):Pose{
  const sx=Math.sin(h),sz=Math.cos(h),k=portraitK(e.aspect),L=e.lift||0;o.far=Math.max(e.far0,e.camFar||0);/* CAM-P0g: the low views keep the island's far plane (sea, land, sky to the horizon); LOW_FAR is now the CONTENT distance (content.ts) */
  if(id==='behind'){const b0=BEHIND.back+LIFT.back*L,u0=BEHIND.up+LIFT.up*L,b=b0*(1+FLY.back*fs),u=u0*(1+FLY.up*fs);o.x=e.px-sx*b;o.y=e.py+u;o.z=e.pz-sz*b;o.lx=e.px+sx*BEHIND.ahead;o.ly=e.py+BEHIND.look-PORTRAIT_DROP.behind*k+LIFT.look*L;
   /* BOOST-1 (MOBILE-AUDIT: a boost from a hover dipped the pitch 2.2 deg in 0.1 s and eased back ~1 s after the dash: the arm grows back x FLY.back but up x FLY.up toward a fixed look point = a steeper look): the arm still grows with the speed, the look point rises with it so the pitch is the hover pose's at every speed */
-  if(fs>0){const hd0=b0+BEHIND.ahead;o.ly=o.y+(o.ly-e.py-u0)*(b+BEHIND.ahead)/hd0;}o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;
+  if(fs>0){const hd0=b0+BEHIND.ahead;o.ly=o.y+(o.ly-e.py-u0)*(b+BEHIND.ahead)/hd0;}o.lz=e.pz+sz*BEHIND.ahead;o.fov=BEHIND.fov+(BEHIND.fovPortrait-BEHIND.fov)*k;if(e.land)o.fov=Math.min(o.fov,LAND_GUARD.fov);/* LANDREL heat guard */
   {const c=e.chute||0;if(c>0){o.x+=(e.px-sx*CHUTE.back-o.x)*c;o.y+=(e.py+CHUTE.up-o.y)*c;o.z+=(e.pz-sz*CHUTE.back-o.z)*c;o.lx+=(e.px+sx*CHUTE.ahead-o.lx)*c;o.ly+=(e.py+CHUTE.look-o.ly)*c;o.lz+=(e.pz+sz*CHUTE.ahead-o.lz)*c;}}/* CAM-FIX-7 (6) */
   return o;}
  if(id==='eye'){o.x=e.px+sx*EYE.fwd;o.y=e.py+EYE.up;o.z=e.pz+sz*EYE.fwd;o.lx=e.px+sx*EYE.ahead;o.ly=e.py+EYE.up-EYE.down-FLY.down*(e.fly||0)-EYE.peek*(e.peek||0);o.lz=e.pz+sz*EYE.ahead;o.fov=EYE.fov+(EYE.fovPortrait-EYE.fov)*k;if(e.swimY!==undefined&&o.y<e.swimY){const d=e.swimY-o.y;o.y+=d;o.ly+=d;}/* CAM-P0i (audit 6: the lens at the water line, a khaki band under the surface): a swimmer's head-up view */return o;}
@@ -433,7 +439,7 @@ export type Cam={position:{x:number;y:number;z:number;set(x:number,y:number,z:nu
 /** Town's claim bits (components/Town.tsx post()). */
 export const CLAIM_BITS=['flying','water','lesson','tunnel','train','match','roof','emote'] as const;
 const SOFT=new Set(['flying','water']);
-export type Frame={/** height above the ground (m) */alt?:number;peek?:number;dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;/** BOOST-2: Town's travel speed for the teleport test only (index.ts; __fi2.velocity is dev-only) */jv?:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;cap?:number;lift?:number;/** CAM-P0g */camFar?:number;/** CAM-P0i: on a ride (bike, moped, scooter, board): the longer shortest arm */ride?:boolean;/** CAM-P0i: swimming: the lens floor (m) */swimY?:number;/** CAM-FIX-7 (6): under the parachute (jetActions phase 'parachute') */chute?:boolean};
+export type Frame={/** height above the ground (m) */alt?:number;peek?:number;dt:number;px:number;py:number;pz:number;face:number;vx:number;vz:number;/** BOOST-2: Town's travel speed for the teleport test only (index.ts; __fi2.velocity is dev-only) */jv?:number;bits:number;reduced:boolean;phone?:boolean;lowFar?:number;cap?:number;lift?:number;/** CAM-P0g */camFar?:number;/** CAM-P0i: on a ride (bike, moped, scooter, board): the longer shortest arm */ride?:boolean;/** CAM-P0i: swimming: the lens floor (m) */swimY?:number;/** CAM-FIX-7 (6): under the parachute (jetActions phase 'parachute') */chute?:boolean;/** LANDREL: a weak / mid phone sideways (index.ts; LAND_GUARD) */land?:boolean};
 /** CAM-P0c: the camera turned up round the walker's head toward overhead by r (0..1 of RAISE.max); the look point stays. */
 export function raisePose(p:Pose,px:number,py:number,pz:number,r:number,o:Pose,maxE=Math.PI/2,maxUp=Infinity){
  const ay=py+ARM.pivot,dx=p.x-px,dy=p.y-ay,dz=p.z-pz,hd=Math.hypot(dx,dz),L=Math.hypot(hd,dy);o.lx=p.lx;o.ly=p.ly;o.lz=p.lz;o.fov=p.fov;o.far=p.far;
@@ -678,7 +684,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
       lens goes back on before the override chain; a live owner writes its lens again this frame (still held, nothing drawn differently), a
       camera that stopped and left its lens behind lets go (the view returns by itself) */
    if(lensOnly>=30){lensOnly=0;if(cam.fov!==lens.fov0||cam.far!==lens.far0||cam.near!==lens.near0){cam.fov=lens.fov0;cam.far=lens.far0;cam.near=lens.near0;cam.updateProjectionMatrix();}}
-   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
+   env.px=f.px;env.py=f.py;env.pz=f.pz;env.fx=F.x;env.fy=F.y;env.fz=F.z;env.aspect=cam.aspect;env.phone=!!f.phone;env.lowFar=f.lowFar??LOW_FAR.desktop;env.cap=f.cap;env.land=!!f.land;env.camFar=f.camFar;env.lift=f.lift??0;env.alt=f.alt??0;env.peek=f.peek??0;env.orbit=orbit;near=99;
    if(!lens.mine&&!detected&&!claimed()){unstale(cam);lens.fov0=cam.fov;lens.far0=cam.far;lens.near0=cam.near;}env.fov0=lens.fov0;env.far0=lens.far0;
    {const a=classicAim(cam.aspect,!!f.phone,!!(f.bits&1),!!f.ride);aimE=!inited||f.reduced?a:aimE+(a-aimE)*(1-Math.exp(-AIM_RATE*Math.min(f.dt,.25)));if(Math.abs(aimE)<1e-4)aimE=0;env.aim=aimE;}/* CAM-FIX-6: eased like Town's own follow (rate 4): no step on take-off / landing */
    F0.px=f.px;F0.py=f.py;F0.pz=f.pz;/* CAM-WALLS (5) */

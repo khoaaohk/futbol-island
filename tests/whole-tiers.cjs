@@ -61,7 +61,7 @@ ok('4 guard',()=>{
  c=K.createTierCtl('desk',K.tierQuery(''));run(c,3000,30,1500,1/30,3,true);assert.equal(c.tier,'strong','desktop: no guard');assert.equal(c.whole,true);});
 ok('5 wiring',()=>{
  assert.match(idx,/if\(wasW&&!tc\.whole\)cg\.soften\(\);/,'a step-down lets the drawn batches go only off screen');
- assert.match(idx,/get hold\(\)\{return tc\.tier==='mid'\?MID\.hold:0;\}/,'MID: the time hold');assert.match(idx,/contentDist\(tc\.tier==='mid'&&!xs\?MID\.far:lowFar/,'MID: the longer distance (never on the XS class)');
+ assert.match(idx,/get hold\(\)\{return tc\.tier==='mid'\?MID\.hold:0;\}/,'MID: the time hold');assert.match(idx,/contentDist\((?:fr\.land\?LAND_GUARD\.far[^:]*:)?tc\.tier==='mid'&&!xs\?MID\.far:lowFar/,/* LANDREL: the sideways heat guard goes first (tests/landscape.cjs L8) */'MID: the longer distance (never on the XS class)');
  assert.ok(K.MID.far>130&&K.MID.hold>=20,'MID: longer than the phone 130 m, held >= 20 s');
  const ct=fs.readFileSync(path.join(base,'lib/town/camViews/content.ts'),'utf8');assert.match(ct,/if\(!keep&&hold>0\)\{const t=lastIn\.get\(it\.o\);if\(t!==undefined&&clk-t<hold\)keep=true;\}/);
  assert.match(idx,/createContentGate\(\{get whole\(\)\{return tc\.whole;\}/,'the gate reads whole per scan');

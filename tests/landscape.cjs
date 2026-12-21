@@ -105,4 +105,17 @@ const load = (f, ctx = {}) => { const m = { exports: {} }; vm.runInNewContext(ts
   assert.match(read('components/IslandOnboarding.tsx'), /'--tour-max':`\$\{Math\.max\(160,viewportHeight-12-cardTop\)\}px`/, 'the placed top travels to the CSS as --tour-max');
   assert.match(read('components/IslandOnboarding.module.css'), /max-height:min\(calc\(100dvh - 24px\),var\(--tour-max,100dvh\)\)!important/, 'the card ends 12 px above the bottom wherever it was placed');
 }
+// ---- L8 LANDREL heat guard: weak / mid phones sideways draw a shorter content distance + a narrower Behind lens; strong phones + desktop as before
+{
+  const core = read('lib/town/camViews/core.ts'), idx = read('lib/town/camViews/index.ts');
+  const m = core.match(/export const LAND_GUARD=\{aspect:([\d.]+),far:(\d+),fov:(\d+)\};/); assert(m, 'LAND_GUARD in core.ts');
+  const [asp, far, fov] = m.slice(1).map(Number), LF = +core.match(/export const LOW_FAR=\{desktop:\d+,phone:(\d+)/)[1], BF = +core.match(/export const BEHIND=\{[^}]*?fov:(\d+)/)[1];
+  assert.equal(asp, 1.3, 'sideways = the aspect where the portrait framing has faded out (portraitK)');
+  assert(far > 40 && far <= LF, `content distance ${far} m: never over the phone's ${LF} m (MID's 180 never applies sideways)`);
+  assert(fov >= 40 && fov <= BF, `Behind lens ${fov} deg: never wider than the landscape ${BF}`);
+  assert.match(core, /if\(e\.land\)o\.fov=Math\.min\(o\.fov,LAND_GUARD\.fov\)/, 'Behind you: the lens cap only with the guard on');
+  assert.match(core, /env\.land=!!f\.land;/, 'the frame hands the guard to the director every frame');
+  assert.match(idx, /fr\.land=phone&&tc\.tier!=='strong'&&cam\.aspect>LAND_GUARD\.aspect;/, 'phones only (coarse pointer), weak / mid only, sideways only');
+  assert.match(idx, /contentDist\(fr\.land\?LAND_GUARD\.far[^:]*:tc\.tier==='mid'&&!xs\?MID\.far:lowFar/, 'the content distance: the guard first, else MID / the device as before');
+}
 console.log('landscape: OK');
