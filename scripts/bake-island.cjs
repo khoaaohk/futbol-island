@@ -30,6 +30,7 @@ const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise
 // --phone: what a phone's build sees (coarse pointer, DPR 3, 393x852): the bake must match the device that loads it.
 if(args.includes('--phone')){Object.assign(context.window,{matchMedia:q=>({matches:/coarse/.test(q)&&!/fine/.test(q),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),devicePixelRatio:3,innerWidth:393,innerHeight:852});context.navigator.userAgent='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';context.navigator.maxTouchPoints=5;}
 if(process.env.BAKE_PROBE)process.on('exit',()=>{});
+context.__fiBakeKeepStray=true;/* SEO-REL-21: record the uncut island (islandPacksThree.ts strayCutMerged; the cut runs at load) */
 let s2Pending=S2BAKE;
 function load(name){
  if(s2Pending){s2Pending=false;context.__fiStadium2Land=load('lib/town/stadium2Land.ts');load('lib/town/stadium2Lazy.ts').setStadium2Mod(load('lib/town/stadium2/mount.ts'));/* stadium-join: the packs world gets S1's cut too (same as bake-island-data.cjs) */}

@@ -36,3 +36,9 @@ export function chunkToGeometry(c:PackChunk,m?:unknown):T.BufferGeometry{
  g.name='island-pack-'+c.key;
  if(STRAY_CUT.length&&c.box)STRAY.n+=strayCut(g,c.box);return g;
 }
+/** SEO-REL-21 (AUDIT20-FIX 8 parity): the SAME cut on the device-built island (lib/town/world.ts merge: the fallback / ?prebuilt=0),
+ *  so both paths draw identical chunks (tests/prebuilt-image.cjs). The bakes set `__fiBakeKeepStray` (scripts/bake-island.cjs,
+ *  bake-island-data.cjs): the bake records the UNCUT chunk (bake ids unchanged) and chunkToGeometry cuts it at load, as here.
+ *  The box is the merged geometry's sphere bounds (a superset of the bake's box: same triangles, a few more chunks scanned). */
+export function strayCutMerged(g:T.BufferGeometry){if(!STRAY_CUT.length||(globalThis as {__fiBakeKeepStray?:boolean}).__fiBakeKeepStray)return;
+ const s=g.boundingSphere;if(!s)return;const {x,y,z}=s.center,r=s.radius;STRAY.n+=strayCut(g,[x-r,y-r,z-r,x+r,y+r,z+r]);}

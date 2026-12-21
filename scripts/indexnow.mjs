@@ -7,7 +7,7 @@
  *   node scripts/indexnow.mjs                              every URL of the live sitemap
  *   node scripts/indexnow.mjs --changed-since 2026-11-08   only URLs whose <lastmod> is on or after that day
  *   node scripts/indexnow.mjs --dry-run                    read and count, send nothing
- *   --sitemap <url|file>   another sitemap (a local file for tests)        --quiet-exit   exit 0 even when a batch fails
+ *   --sitemap <url|file>   another sitemap or sitemap index (a local file for tests)        --quiet-exit   exit 0 even when a batch fails
  *
  * Reads the LIVE sitemap, so run it AFTER the deploy is live. Before sending it checks that the key file answers on the live
  * site with the key (IndexNow rejects a submission whose key file is missing: HTTP 403). Prints a short summary only.
@@ -48,6 +48,28 @@ export function selectUrls(entries,{since=null,host=HOST}={}){
   seen.add(e.url);return true;
  }).map(e=>e.url);
 }
+/** SEO-REL-21 (Dec 21 2026): the <loc>s of a sitemap INDEX (<sitemapindex><sitemap><loc>), else null (a plain <urlset>). */
+export function parseSitemapIndex(xml){
+ if(!/<sitemapindex\b/.test(xml))return null;
+ return [...xml.matchAll(/<sitemap\b[^>]*>([\s\S]*?)<\/sitemap>/g)].map(m=>m[1].match(/<loc>\s*([^<\s]+)\s*<\/loc>/)).filter(Boolean).map(m=>m[1].replace(/&amp;/g,'&'));
+}
+/** Where a child sitemap lives: a URL stays a URL, a relative loc resolves against its parent; under a LOCAL index (tests) an
+ *  https child is read from the index's own folder by its file name when that file exists (no network for a fixture). */
+export function childSource(loc,parent){
+ if(/^https?:/.test(parent))return new URL(loc,parent).href;
+ const dir=path.dirname(parent);if(!/^https?:/.test(loc))return path.resolve(dir,loc);
+ const local=path.join(dir,path.basename(new URL(loc).pathname));return fs.existsSync(local)?local:loc;
+}
+/** Every <url> entry under `src`: a plain sitemap as before, or an index followed into each child sitemap (nested indexes up to
+ *  `depth` levels; each child once). `read(src)` returns the XML (a string or a promise). */
+export async function collectEntries(src,read,depth=3,seen=new Set()){
+ if(seen.has(src))return [];seen.add(src);
+ const xml=await read(src),kids=parseSitemapIndex(xml);
+ if(!kids)return parseSitemap(xml);
+ if(depth<=0)throw new Error('sitemap index nested too deep at '+src);
+ const parts=await Promise.all(kids.map(k=>collectEntries(childSource(k,src),read,depth-1,seen)));
+ return parts.flat();
+}
 export const batches=(urls,size=MAX_BATCH)=>Array.from({length:Math.ceil(urls.length/size)},(_,i)=>urls.slice(i*size,(i+1)*size));
 export const payload=(key,urlList,host=HOST)=>({host,key,keyLocation:`https://${host}/${key}.txt`,urlList});
 
@@ -57,10 +79,8 @@ async function main(argv){
  if(since!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(since)){console.error('indexnow: --changed-since needs a date like 2026-11-08');return 2;}
  const key=readKey();
  const read=s=>/^https?:/.test(s)?fetch(s).then(r=>{if(!r.ok)throw new Error(`sitemap HTTP ${r.status}`);return r.text();}):fs.readFileSync(s,'utf8');
- /* Nov 21 2026: /sitemap.xml is a sitemap index (lib/site/sitemaps.ts): read every family sitemap it names */
- let xml=await read(src);
- if(/<sitemapindex\b/.test(xml))xml=(await Promise.all([...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m=>read(m[1].replace(/&amp;/g,'&'))))).join('\n');
- const all=parseSitemap(xml),urls=selectUrls(all,{since});
+ /* Nov 21 2026: /sitemap.xml is a sitemap index (lib/site/sitemaps.ts): every family sitemap it names is read (collectEntries) */
+ const all=await collectEntries(src,read),urls=selectUrls(all,{since});
  const head=`indexnow: ${urls.length} of ${all.length} sitemap URLs${since?` changed since ${since}`:''}, key file /${key}.txt`;
  if(dry){console.log(`${head}; dry run, nothing sent (${batches(urls).length} batch${batches(urls).length===1?'':'es'}).`);return 0;}
  if(!urls.length){console.log(`${head}; nothing to send.`);return 0;}
