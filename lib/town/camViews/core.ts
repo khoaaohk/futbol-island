@@ -1289,7 +1289,7 @@ export function cwArriveHeading(ctx:ArmCtx,px:number,py:number,pz:number,h:numbe
  *  heading has turned past the wall's middle (the other side's edge is the nearer one) the lens swings round the open side to it (<= rate rad/s:
  *  no cut, the walker centred all the way), never over the head. Eased out once the ladder's own arm behind is free again. a2 / c, Behind you,
  *  on foot only (?ctl=a: never called). */
-export const CAM6={phoneOnly:true,walk:1,coll:1.2,collFrom:3,hold:.2,drop:1.5,room:1.9,walkNeed:2,walkHd:1.5,walkPitch:-45*Math.PI/180,need:4,need2:2.6,arm:6,step:7.5*Math.PI/180,rate:4.5,minHd:2,steep:-40*Math.PI/180,out:3,inRate:8,outRate:3,chest:1.1,ahead:1.5,y0:1.45,yk:.25,pad:.3,swap:.15,lookRate:12} as const;
+export const CAM6={phoneOnly:true,walk:1,coll:1.2,collFrom:3,hold:0/* REL-14: (3) the walking collapse hold OFF (it was on desktop too: its release stepped the desktop Community Park weave 15.7 deg vs live 2.9; unproven in Node). Was .2 */,drop:1.5,room:1.9,walkNeed:2,walkHd:1.5,walkPitch:-45*Math.PI/180,need:4,need2:2.6,arm:6,step:7.5*Math.PI/180,rate:4.5,minHd:2,steep:-40*Math.PI/180,out:3,inRate:8,outRate:3,chest:1.1,ahead:1.5,y0:1.45,yk:.25,pad:.3,swap:.15,lookRate:12} as const;
 export type C6={o:number;sd:number;rel:boolean;k:number;r:number;pb:number;lk:number;mx:number;mz:number;ph:number};
 export const newC6=():C6=>({o:0,sd:0,rel:false,k:0,r:0,pb:NaN,lk:0,mx:NaN,mz:0,ph:NaN});
 const c6Q={x:0,y:0,z:0};
