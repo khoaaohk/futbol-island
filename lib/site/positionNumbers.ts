@@ -49,7 +49,7 @@ export const NUMBERS_PAGE={path:NUMBERS_PATH,crumb:'Positions by number',
   {q:'What number is a center back in soccer?',a:'Usually 4 and 5, one for each center back in a pair. Some countries use 5 and 6. It is a custom, not a rule, so a team can number its players any way it likes.'},
   {q:'What does LCM mean in soccer?',a:'LCM means left central midfielder: the central midfielder on the left side when a team plays two or three in the middle. RCM is the one on the right.'},
   {q:'What does DF mean in soccer?',a:'DF, or sometimes D, simply means defender. A team sheet uses it for any defender, whether that player is a center back, a fullback or a wingback.'},
-  {q:'What are the 11 positions in soccer?',a:'In a 4-3-3: goalkeeper, right back, left back, two center backs, a defensive, a central and an attacking midfielder, a right winger, a striker and a left winger.'},
+  /* SEO Dec 21 2026: asked as a numbers question, so the hub keeps "what are the 11 positions in soccer" (hub lost it 13.4 -> 16.3; review Jan 11) */{q:'What are the 11 positions in soccer by number?',a:'In a 4-3-3: goalkeeper (1), right back (2), left back (3), two center backs (4 and 5), a defensive (6), a central (8) and an attacking midfielder (10), a right winger (7), a striker (9) and a left winger (11). The positions page explains every position, including the ones a 4-3-3 does not use.'},
   {q:'What number is a striker in soccer?',a:'Usually 9. The 9 is the striker who plays highest up the field, nearest the other team’s goal. The wingers on either side are often 7 and 11.'}] as Faq[],
  lessons:pick(['learn11_shape','learn9_shape','learn7_roles']),
 };
