@@ -190,7 +190,7 @@ vec3 whiteAt(vec4 fo,vec2 q,float d,float away,float px,float adv){
  return vec3(w*thin*(.42+.56*smoothstep(.15,.75,life))*mix(mix(.22,1.,smoothstep(.01,.07,d)),1.,smoothstep(.15,.6,adv)*smoothstep(.006,.035,d))/* what lies on a last film is only a veil; a front that runs up stays white */,lit,w2*(1.-w)*thin*.15);}
 // the foam laid over c: warm white in the sun, pale blue-grey underneath
 // the film of water on sand it has just left: the grain stays, a cool tone and soft streaks of sky over it, more at a flat angle
-vec3 gloss(vec3 c,vec2 p,vec3 n,vec3 view,float film){if(film<.02)return c;float s=smoothstep(.42,.85,.65*noise(p*vec2(1.3,.45)+3.)+.35*noise(p*vec2(3.7,1.4))),k=pow(1.-max(dot(n,view),0.),1.4);
+vec3 gloss(vec3 c,vec2 p,vec3 n,vec3 view,float film){film*=smoothstep(.8,.96,n.y);/* water does not stand on a wall, and the lip of a film is no mirror */if(film<.02)return c;float s=smoothstep(.42,.85,.65*noise(p*vec2(1.3,.45)+3.)+.35*noise(p*vec2(3.7,1.4))),k=pow(1.-max(dot(n,view),0.),1.4);
  return c*(1.+film*vec3(.02,.08,.12))+film*(.05+.13*s)*(.6+3.*k)*vec3(.74,.93,1.)*uLight;}
 vec3 foamOn(vec3 c,vec3 wh,float shade){return mix(c*(1.-wh.z),mix(vec3(.6,.74,.83),vec3(1.,.99,.965),smoothstep(0.,1.,wh.y))*(1.-.16*shade)*uLight,wh.x);}
 // a thin sheet ends in fingers that draw back, it does not fade where it lies
@@ -202,7 +202,7 @@ vec3 seaLook(vec2 bed,float d,float L,vec3 n,vec3 nr,vec3 view,vec3 under,float 
  c*=1.+.6*clamp(dot(n,uSun)-uSun.y,-.05,.16)*smoothstep(.02,.15,d)*(1.-.7*smoothstep(.3,.9,d));// a wave's two sides
  float low=1.-max(dot(nr,view),0.);c=mix(c,vec3(.7,.87,.95)*uLight,.03+.75*low*low*low*low);// the sky, only where the eye skims the water
  // glints: small sparks where a ripple faces the sun, never a pane
- float spec=pow(max(dot(reflect(-uSun,nr),view),0.),120.)*texture2D(uLace,bed*vec2(.9,1.3)+uTime*vec2(.05,-.07)).a;c+=(.34*uLight+.3*(1.-uLight.r))*smoothstep(.0,.8,spec)/* by night the moon's path glitters */*(1.-shade);
+ float spec=pow(max(dot(reflect(-uSun,nr),view),0.),mix(34.,120.,smoothstep(.45,.85,uLight.r)))*texture2D(uLace,bed*vec2(.9,1.3)+uTime*vec2(.05,-.07)).a;c+=(.34*uLight+.3*(1.-uLight.r))*smoothstep(.0,.8,spec)/* by night the moon's path glitters */*(1.-shade);
  return foamOn(c,white,shade);}
 `;
 const VERT_HEAD=/* glsl */`
