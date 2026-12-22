@@ -12,7 +12,7 @@ const V=(yaw:number,pitch:number,zoom:number,tx:number,tz:number):SandPose=>({ya
 /** The four views of sandCamera.ts, a little steeper and closer: a low camera shows 30 m of beach, more than a phone can simulate. */
 export const PHYS_VIEWS:Record<'wide'|'tall',readonly SandPose[]>={
  wide:[V(2.15,.95,1.26,8.8,5.9),V(-2.15,.95,1.26,7.2,5.9),V(Math.PI,1.15,1.35,8,6.8),V(.25,.62,1.15,8,7.4)],
- tall:[V(2.2,1.05,1.02,10.7,5.9),V(-2.2,1.05,1.02,5.3,5.9),V(Math.PI,1.2,1,8,6.6),V(.35,.72,1.12,7.2,6.7)]};
+ /* owner, Dec 21: on a phone only the castle */tall:[V(2.35,1.05,.88,9.2,7),V(-2.35,1.05,.88,6.8,7),V(Math.PI,1.2,.9,8,7),V(.35,.8,.95,7.5,7)]};
 /** Sand starts here (m from the plot's zero line): below it is sea. The sea edge of the simulation; the widest it may get along the shore. */
 export const SHORE_Z=2,SEA_EDGE=-2,X_MIN=-7,X_MAX=23;
 /** The corners of the sand a pose shows (the picture's outline on the beach, cut at the shoreline): x, z pairs. */

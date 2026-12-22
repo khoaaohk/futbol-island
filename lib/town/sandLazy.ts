@@ -8,7 +8,7 @@ import type * as T from 'three';
 import {lagOn} from '../lagSwitches';
 export type SandPromptArgs={x:number;z:number;onFoot:boolean;canEnter:boolean;focusKey:string|null;camera:T.Camera;width:number;height:number;
  ui:<E extends HTMLElement>(selector:string)=>E|null|undefined;place:(el:HTMLElement,x:number,y:number)=>void;hide:(el:HTMLElement,hidden:boolean)=>void};
-export type SandPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;onOpen:()=>void;/** SAND-2: the island's ground obstacles (castle previews are solid) */obs?:{x:number;z:number;w:number;d:number;cornerRadius?:number}[]};
+export type SandPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;onOpen:()=>void;/** SAND-9: the player, what they ride and the people near them: never seen while building */people?:()=>T.Object3D[];/** SAND-2: the island's ground obstacles (castle previews are solid) */obs?:{x:number;z:number;w:number;d:number;cornerRadius?:number}[]};
 export type SandSlot={u:((c:SandPromptArgs)=>{key:string;distance:number}|null)|null};
 export const SAND:SandSlot={u:null};
 export function sandBoot(p:SandPorts,onDispose:(f:()=>void)=>void){if(lagOn('sand'))void import('../sand/sandIsland').then(m=>onDispose(m.mountSand(p,SAND))).catch(()=>{});}
