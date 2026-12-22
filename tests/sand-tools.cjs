@@ -10,6 +10,7 @@
 //  8. smoothing keeps the sand and flattens a heap; piling stops gently at the height limit
 //  9. a line with a child's wobble needs few pieces; joined pieces are found again after a save's rounding
 // 10. the GPU stamp (sandDetail.ts) takes every shape constant from the sim (no second copy to drift)
+// 11. sandPlan.ts records a dab in a small square only: undo still takes every grain back
 // Run: node tests/sand-tools.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');
@@ -51,9 +52,10 @@ ok('5 crossing, undo',()=>{const sim=S.createSandSim(S.GRID_FINE);sim.setHook({t
 ok('6 a dry castle stands still',()=>{for(const g of GRIDS){const sim=S.createSandSim(g);sim.wallPath([[6,8.6],[6,5.8],[10,5.8],[10,8.6]],'m');for(const [x,z] of [[6,5.8],[10,5.8],[7.6,7.3]])sim.tower(x,z);for(let i=0;i<30;i++)sim.step(1/30);const a=sim.h.slice();
   for(let i=0;i<900;i++){sim.wake();sim.step(1/30);}let m=0;for(let i=0;i<a.length;i++)m=Math.max(m,Math.abs(a[i]-sim.h[i]));assert.ok(m<.02,`${g.cols}: at most 2 cm in 30 s (${m.toFixed(4)})`);for(const t of sim.towers)assert.ok(t.alive&&sim.towerHealth(t)>.9,'towers whole: '+sim.towerHealth(t).toFixed(2));}});
 
-ok('7 forgiving places',()=>{const sim=S.createSandSim(S.GRID_FINE);assert.ok(sim.tower(S.GOAL.x+.4,S.GOAL.z)!==null,'a tap by the ball builds beside it');const t=sim.towers[0];assert.ok(sim.canAdd(t.x,t.z));
+ok('7 forgiving places',()=>{const sim=S.createSandSim(S.GRID_FINE);assert.ok(sim.tower(S.GOAL.x+.4,S.GOAL.z)!==null,'a tap by the ball builds beside it');const t=sim.towers[0];assert.ok(sim.canAdd(t.x,t.z));for(const [x,z] of [[7.4,10],[9,10],[8,9.4]]){const s=S.createSandSim(S.GRID_FINE);assert.ok(s.tower(x,z)!==null);assert.ok(s.towerHealth(s.towers[0])>.97,'a whole tower beside the goal');}
  assert.ok(sim.tower(6,2.5)!==null,'in shallow water');near(sim.towers[1].g,S.groundAt(6,2.5),.05,'from the ground under the water');assert.equal(sim.tower(8,-1.5),null,'far out: nothing');
- assert.ok(sim.tower(10,7)!==null&&sim.tower(10.5,7)!==null&&sim.wall(9,7,12,7,'m')!==null,'close together and across a wall');});
+ assert.ok(sim.tower(10,7)!==null&&sim.tower(10.6,7)!==null&&sim.wall(9,7,12,7,'m')!==null,'close together and across a wall');
+ {const [a,b]=sim.towers.slice(-2);const d=Math.hypot(a.x-b.x,a.z-b.z);assert.ok(d>=S.TOWER_GAP-1e-6&&d<S.TOWER_GAP+.1,'side by side, not into each other: '+d.toFixed(2));}});
 
 ok('8 smooth and pile',()=>{for(const g of GRIDS){const sim=S.createSandSim(g);sim.pile(8,7,.42,.4);const v=sim.volume(),top=up(sim,8,7);for(let i=0;i<8;i++)sim.smooth(8,7,.6,1);near(sim.volume(),v,1e-5,'sand kept');assert.ok(up(sim,8,7)<top*.6,'flatter: '+top.toFixed(2)+' -> '+up(sim,8,7).toFixed(2));
   let last=0,step=1;for(let i=0;i<900;i++){sim.pile(5,7,.42,.01);const y=up(sim,5,7);assert.ok(y-last<=step+1e-6);last=y;}assert.ok(last<=1.2501&&last>1.1,'up to the limit: '+last.toFixed(2));balance(sim,'pile');}});
@@ -63,6 +65,9 @@ ok('9 lines',()=>{const wob=[];for(let i=0;i<=200;i++)wob.push([4+i*.04,7+.005*M
  assert.equal(S.wallRuns(sim.walls).length,2,'a wall that starts where another ended is its own wall');const saved=sim.walls.map(w=>[...w.slice(0,4).map(v=>+v.toFixed(2)),w[4]]);assert.equal(S.wallRuns(saved).length,2,'also after a save');});
 
 ok('10 one formula',()=>{const f=fs.readFileSync(path.join(ROOT,'lib/sand/sandDetail.ts'),'utf8'),stamp=f.slice(f.indexOf('const STAMP='),f.indexOf('const FROM_COARSE='));
- for(const n of ['BUILD.x0','BUILD.x1','BUILD.z0','BUILD.digZ0','BUILD.z1','GOAL.x','GOAL.z','CREN','WALL_SIDE','WALL_FOOT','WALL_FRONT','TOWER_EDGE','TOWER_SIDE','DIG_RING.scale','DIG_RING.mid','DIG_RING.half'])assert.ok(stamp.includes('${fl('+n)||stamp.includes(n+')}'),'STAMP uses '+n);assert.ok(f.includes('${fl(UNPACK)}')&&f.includes('${fl(SOAK)}'));});
+ for(const n of ['BUILD.x0','BUILD.x1','BUILD.z0','BUILD.digZ0','BUILD.z1','GOAL.x','GOAL.z','CREN','WALL_SIDE','WALL_FOOT','WALL_FRONT','TOWER_EDGE','TOWER_SIDE','TOWER_KEEP','DIG_RING.scale','DIG_RING.mid','DIG_RING.half'])assert.ok(stamp.includes('${fl('+n)||stamp.includes(n+')}'),'STAMP uses '+n);assert.ok(f.includes('${fl(UNPACK)}')&&f.includes('${fl(SOAK)}'));});
+
+ok('11 the plan sees every grain a brush moves',()=>{const Q=require(path.join(ROOT,'lib/sand/sandPlan.ts'));for(const g of GRIDS)for(const tool of ['dig','pile','smooth']){const sim=S.createSandSim(g);sim.pile(6,7,.42,.4);sim.pile(15.5,11,.42,.2);const plan=Q.createSandPlan(sim,true),h=sim.h.slice();
+  plan.begin();for(let i=0;i<30;i++)sim[tool](4+i*.4,7+(i%5)*.9,tool==='smooth'?.6:.42,tool==='smooth'?1:.1,1,0);plan.end(true);assert.ok(plan.undo());let m=0;for(let i=0;i<h.length;i++)m=Math.max(m,Math.abs(sim.h[i]-h[i]));assert.ok(m<1e-5,`${tool} ${g.cols}: undo leaves nothing behind (${m})`);}});
 
 console.log(`sand-tools: ${passed} checks passed`);

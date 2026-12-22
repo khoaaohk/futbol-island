@@ -57,12 +57,16 @@ export const wallEdge=(size:WallSize)=>WALLS[size].half+.05+WALLS[size].h/(2*WAL
 export const crenAt=(s:number)=>CREN*Math.max(-1,Math.min(1,1.6*Math.cos(s*2*Math.PI/CREN_P)));
 /** Wall height above the beach at `d` metres from its line, `top` = its height there (0 outside). */
 export function wallAt(d:number,edge:number,top:number){const f=Math.max(0,Math.min(1,(edge+.1-d)/.18));return Math.max(Math.min(top,WALL_SIDE*(edge-d)),WALL_FOOT*f*f);}
-/** The rim a spade throws: a soft ring outside the bite. */
-export const DIG_RING={in:.66,mid:.83,half:.17,scale:1.45} as const;
+/** The rim a spade throws: one soft ring round the bite (its height over `half` either side of `mid`, as shares of the ring's radius). */
+export const DIG_RING={mid:.72,half:.28,scale:1.85} as const;
+export const digRim=(q:number)=>{const w=Math.max(0,1-Math.abs(q-DIG_RING.mid)/DIG_RING.half);return w*w*(3-2*w);};
 /** A bucket tower's sand: a tapered drum just inside the drawn drum (sandRoom.ts towerGeo: radius .4 to .47) and a soft foot round it. */
 export const TOWER_EDGE=.41,TOWER_SIDE=5.5,/** the drum's sand ends this far under the drawn top */TOWER_IN=.04,TOWER_FOOT={r:.7,h:.13} as const;
-/** The tower's sand at `d` metres from its middle: the drum (above the tower's own ground) and the foot (above the beach there). */
-export const towerDrum=(d:number)=>Math.max(0,Math.min(TOWER.h-TOWER_IN,TOWER_SIDE*(TOWER_EDGE-d)));
+/** How far a tower's middle stays from the goal's (its drum and foot stand whole), how close its foot may come, and the gap between two towers. */
+export const TOWER_GOAL=GOAL.r+.84,TOWER_KEEP=GOAL.r+.14,TOWER_GAP=.98;
+/** The tower's sand at `d` metres from its middle, above the beach there: the drum up to `top` (its side always starts at the beach, also when
+ * the tower stands on a wall: no ledge to crumble) and the foot. */
+export const towerDrum=(d:number,top:number)=>Math.max(0,Math.min(top,TOWER_SIDE*(TOWER_EDGE-d)));
 export const towerFoot=(d:number)=>{const f=Math.max(0,Math.min(1,(TOWER_FOOT.r-d)/(TOWER_FOOT.r-.42)));return TOWER_FOOT.h*f*f;};
 /** The recorded pieces as whole walls (index of the first piece, count, metres). */
 export function wallRuns(walls:readonly SandWallSeg[]):{at:number;n:number;len:number}[]{const out:{at:number;n:number;len:number}[]=[];
@@ -242,7 +246,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
 
  /** Mean built height left under a tower, 0..1 of what was built. */
  function towerHealth(t:SandTower){if(t.up!==undefined)return 1;const x0=gx(t.x-TOWER.r*.6),x1=gx(t.x+TOWER.r*.6),z0=gz(t.z-TOWER.r*.6),z1=gz(t.z+TOWER.r*.6);let a=0,c=0,full=0;
-  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){a+=h[z*cols+x]-t.g;full+=towerDrum(Math.hypot((x+.5)*cell-t.x,(z+.5)*cell-t.z));c++;}return c&&full>0?Math.max(0,Math.min(1,a/full)):0;}
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const i=z*cols+x;a+=h[i]-t.g;full+=base[i]-t.g+towerDrum(Math.hypot((x+.5)*cell-t.x,(z+.5)*cell-t.z),t.g+TOWER.h-TOWER_IN-base[i]);c++;}return c&&full>0?Math.max(0,Math.min(1,a/full)):0;}
 
  // ---- tools (metres). Each returns the sand it put into the field (m^3; negative = taken out), or null when nothing was done. Sand is
  // unlimited; `added` keeps the balance: volume() + lost = added.
@@ -252,6 +256,11 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  function nearest(x:number,z:number,reach:number):{x:number;z:number}|null{let nx=Math.max(BUILD.x0,Math.min(BUILD.x1,x)),nz=Math.max(BUILD.z0,Math.min(BUILD.z1,z));
   if(inGoal(nx,nz,.3)){const R=GOAL.r+.31,dx=nx-GOAL.x,dz=nz-GOAL.z,L=Math.hypot(dx,dz);nx=GOAL.x+(L>.01?dx/L:0)*R;nz=GOAL.z+(L>.01?dz/L:-1)*R;}
   return canAdd(nx,nz)&&Math.hypot(nx-x,nz-z)<=reach?{x:nx,z:nz}:null;}
+ /** Room for a whole tower: on the building ground, clear of the goal and not into another tower. */
+ const towerFits=(x:number,z:number)=>x>=BUILD.x0&&x<=BUILD.x1&&z>=BUILD.z0&&z<=BUILD.z1&&Math.hypot(x-GOAL.x,z-GOAL.z)>=TOWER_GOAL&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP);
+ /** The nearest place where a whole tower fits, at most `reach` metres away (beside the goal, beside the tower that is already there). */
+ function towerPlace(x:number,z:number,reach=1.8):{x:number;z:number}|null{const x0=Math.max(BUILD.x0,Math.min(BUILD.x1,x)),z0=Math.max(BUILD.z0,Math.min(BUILD.z1,z));
+  for(let r=0;r<=reach;r+=.06)for(let k=0;k<(r?48:1);k++){const a=k/48*Math.PI*2,px=x0+Math.cos(a)*r,pz=z0+Math.sin(a)*r;if(towerFits(px,pz))return Math.hypot(px-x,pz-z)<=reach?{x:px,z:pz}:null;}return null;}
  // SAND-4: walls and towers RISE: a plan (cells, their final height above the beach, metres along the wall) that rise(dt) works off at the
  // drawn frame's beat. snapshot() finishes what is still rising, so an undo step is always a whole wall.
  type Rise={cells:number[];/** where a cell starts (below 0 in a hole that was dug) */from:number[];top:number[];s:number[];t:number;secs:number;len:number;begun:boolean;segs:SandWallSeg[];phase:[number,number][];tower:SandTower|null};
@@ -262,11 +271,11 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** Let the walls and towers rise by dt seconds; true while something does. */
  function rise(dt:number):boolean{if(!rising.length)return false;for(let q=0;q<rising.length;q++){const r=rising[q];r.t+=dt;const u=Math.min(1,r.t/r.secs);if(u>=1){rising.splice(q--,1);lift(r,1e3,1);}else lift(r,u*(r.len+WALL_FRONT),u*u*(3-2*u));}return true;}
  const settle=()=>{for(const r of rising)lift(r,1e3,1);rising.length=0;};
- /** The bucket: a round tower on the ground under it (it may overlap a wall or another tower). null = cannot stand there. `secs` = how long it takes to pop up. */
+ /** The bucket: a round tower on the ground under it (it may stand on a wall; beside the goal or another tower it takes the nearest free place). null = no room. `secs` = how long it takes to pop up. */
  function tower(x:number,z:number,flag=0,_free?:boolean,secs=0):number|null{
-  const near=nearest(x,z,1);if(!near)return null;x=near.x;z=near.z;
+  const near=towerPlace(x,z);if(!near)return null;x=near.x;z=near.z;
   const g=Math.min(h[gz(z)*cols+gx(x)],baseAt(z)+.3),R=TOWER_FOOT.r,cells:number[]=[],top:number[]=[];
-  for(let zz=gz(z-R);zz<=gz(z+R);zz++)for(let xx=gx(x-R);xx<=gx(x+R);xx++){const mx=(xx+.5)*cell,mz=(zz+.5)*cell,d=Math.hypot(mx-x,mz-z),i=zz*cols+xx,p=towerDrum(d),q=Math.max(p>0?g+p-base[i]:0,towerFoot(d));if(q>0&&interior(xx,zz)&&canAdd(mx,mz)){cells.push(i);top.push(q);}}
+  for(let zz=gz(z-R);zz<=gz(z+R);zz++)for(let xx=gx(x-R);xx<=gx(x+R);xx++){const mx=(xx+.5)*cell,mz=(zz+.5)*cell,d=Math.hypot(mx-x,mz-z),i=zz*cols+xx,q=Math.max(towerDrum(d,g+TOWER.h-TOWER_IN-base[i]),towerFoot(d));if(q>0&&interior(xx,zz)&&Math.hypot(mx-GOAL.x,mz-GOAL.z)>=TOWER_KEEP&&mx>=BUILD.x0-TOWER_FOOT.r&&mx<=BUILD.x1+TOWER_FOOT.r&&mz<=BUILD.z1+TOWER_FOOT.r){cells.push(i);top.push(q);}}
   const old=towers.findIndex(t=>!t.alive&&Math.hypot(t.x-x,t.z-z)<.3);if(old>=0)towers.splice(old,1);/* its flag stood on a melted mound here: the tower is built again */
   const t:SandTower={x,z,g,h:TOWER.h,flag,alive:true};if(secs>0)t.up=0;towers.push(t);
   return start({cells,top,s:[],t:0,secs,len:0,begun:false,segs:[],phase:[],tower:t});}
@@ -290,7 +299,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  function brush(x:number,z:number,r:number,f:(i:number,k:number,mx:number,mz:number)=>void){const a=Math.max(MARGIN,gx(x-r)),b=Math.min(cols-MARGIN-1,gx(x+r)),c=Math.max(MARGIN,gz(z-r)),d=Math.min(rows-MARGIN-1,gz(z+r));
   for(let zz=c;zz<=d;zz++)for(let xx=a;xx<=b;xx++){const mx=(xx+.5)*cell,mz=(zz+.5)*cell,q=Math.hypot(mx-x,mz-z)/r;if(q<1)f(zz*cols+xx,(1-q*q)*(1-q*q),mx,mz);}}
  /** The rim's weight at an offset from the spade: a soft ring; a moving spade throws to its sides only, never into its own groove. */
- const rimAt=(ox:number,oz:number,R:number,tx:number,tz:number)=>{const L=Math.hypot(ox,oz),w=1-Math.abs(L/R-DIG_RING.mid)/DIG_RING.half;if(w<=0)return 0;const c=(ox*tz-oz*tx)/L;return tx===0&&tz===0?w:w*c*c;};
+ const rimAt=(ox:number,oz:number,R:number,tx:number,tz:number)=>{const L=Math.hypot(ox,oz),w=digRim(L/R);if(w<=0)return 0;const c=(ox*tz-oz*tx)/L;return tx===0&&tz===0?w:w*c*c;};
  /** The spade: lower the sand (a moat, a channel). `tx, tz` = its direction (0, 0 = standing still). */
  function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0):number|null{let got=0;
   brush(x,z,r,(i,k,mx,mz)=>{if(!canDig(mx,mz))return;const d=Math.min(amount*k,h[i]-(base[i]-DIG_FLOOR));if(d>0){h[i]-=d;got+=d;if(pack[i]>0)pack[i]=Math.max(0,pack[i]-d*6);}});
@@ -337,7 +346,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   get asleep(){return asleep;},get steps(){return steps;},/** the next bigger wave's report, once */takeReport():SandReport|null{return reports.shift()??null;},
   /** sand in the field + in the water (m^3): volume() + lost = added */
   volume(){let a=0;for(let i=0;i<n;i++)a+=h[i]-base[i]+s[i];return a*area;},
-  reset,wake,step,startWaves,stopWaves,bigWave,towerHealth,tower,wall,wallPath,rise,settle,get rising(){return rising.length;},dig,pile,smooth,flagAt,snap,canAdd,canDig,nearest,snapshot,restore,encode,decode,restWater};
+  reset,wake,step,startWaves,stopWaves,bigWave,towerHealth,tower,wall,wallPath,rise,settle,get rising(){return rising.length;},dig,pile,smooth,flagAt,snap,canAdd,canDig,nearest,towerFits,towerPlace,snapshot,restore,encode,decode,restWater};
 }
 export type SandSim=ReturnType<typeof createSandSim>;
 /** The byte a cell at exactly beach height encodes to (decode keeps those cells exact). */

@@ -56,10 +56,11 @@ varying vec3 vWorld;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 void dissolve(){if(uAppear<1.&&hash(floor(gl_FragCoord.xy*.5))>uAppear)discard;}
-float bands(float l){return .7+.16*smoothstep(.2,.26,l)+.14*smoothstep(.5,.56,l)+.07*smoothstep(.8,.86,l);}
+// SAND-4: soft steps: with hard ones a low rim of dug sand drew a dark scratch along the moat
+float bands(float l){return .7+.16*smoothstep(.08,.34,l)+.14*smoothstep(.3,.58,l)+.07*smoothstep(.72,.96,l);}
 // in the shade of what is built: h = metres over the untouched slope, softer with the distance
 float shadeAt(vec2 p,float h){vec2 dir=normalize(uSun.xz);float rise=uSun.y/length(uSun.xz)-.1*dir.y,sh=0.;
- for(int i=0;i<5;i++){float s=i==0?.09:i==1?.2:i==2?.38:i==3?.64:1.;sh=max(sh,smoothstep(.0,.05+.07*s,builtAt(p+dir*s)-(h+rise*s)-.015));}return sh;}
+ for(int i=0;i<5;i++){float s=i==0?.09:i==1?.2:i==2?.38:i==3?.64:1.;sh=max(sh,smoothstep(.0,.05+.07*s,builtAt(p+dir*s)-(h+rise*s)-.03));}return sh;}
 // sand seen from above: p plot xz, n its normal, wet 0..1 (1 = the water is there or has just left; dry after 30 s), shade 0..1 (in the
 // sun shadow), built = metres above the beach, pk = packed 0..1, fresh = moved in the last second, px = metres a pixel covers
 vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk,float fresh,float px){
@@ -213,5 +214,5 @@ uniform float uAppear;
 varying vec3 vCol;varying float vL;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){if(uAppear<1.&&hash(floor(gl_FragCoord.xy*.5))>uAppear)discard;
- float b=.7+.16*smoothstep(.2,.26,vL)+.14*smoothstep(.5,.56,vL)+.07*smoothstep(.8,.86,vL);
+ float b=.7+.16*smoothstep(.0,.4,vL)+.14*smoothstep(.3,.72,vL)+.07*smoothstep(.66,.96,vL);// soft: a round tower shades round
  gl_FragColor=vec4(vCol*b,1.);}`;
