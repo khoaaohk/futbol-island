@@ -103,7 +103,7 @@ float whiteAt(vec4 fo,vec2 q,float d,float away,float px){
 vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white){
  under*=1.+.2*caustic(p)*smoothstep(.01,.09,d)*exp(-d*2.2)*(1.-.7*shade);
  vec3 pale=mix(uSeaCol,vec3(.55,.9,.84),.6),mid=mix(uSeaCol,vec3(.3,.8,.82),.45),deep=uSeaCol*vec3(.72,.86,1.);
- vec3 c=mix(under,pale,.34*smoothstep(.004,.07,d));// a see-through sheet over wet sand
+ vec3 c=mix(under,pale,(.12*smoothstep(.004,.012,d)+.24*smoothstep(.01,.06,d)));// a see-through sheet over wet sand
  c=mix(c,mid,smoothstep(.02,.24,d)*.66);c=mix(c,deep,smoothstep(.2,1.3,d)*.72);
  c*=1.+.9*clamp(dot(n,uSun)-uSun.y,-.16,.16);// a wave's two sides
  c*=1.-.2*shade;
@@ -154,12 +154,12 @@ void main(){dissolve();
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
  fo.rg*=smoothstep(2.2,2.8,p.y);// the sim holds the first metres as open sea
- gl_FragColor=vec4(seaLook(p,d,n,view,sandLook(q,ns,1.-.26*smoothstep(.015,.08,d),sh*.6,b,view,1.,0.,px),sh,whiteAt(fo,p-fo.ba,d,away,px)),1.);}`;
+ gl_FragColor=vec4(seaLook(p,d,n,view,sandLook(q,ns,1.-.26*smoothstep(.004,.035,d),sh*.6,b,view,1.,0.,px),sh,whiteAt(fo,p-fo.ba,d,away,px)),1.);}`;
 // beside the plot: q = where this place looks into the plot (mirrored at the side, at most 3 m in, moved along the front's own slope)
 const OUTER_SEA=/* glsl */`
 vec2 insideOf(vec2 p){float o=max(max(-p.x,p.x-uPlot.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<0.?s:p.x>uPlot.x?uPlot.x-s:p.x,clamp(p.y-2.*s*(p.x<0.?uEdge.x:uEdge.y),0.,uPlot.y));}
 // while the Wave button is held the far sea gathers: a long hump out there grows and creeps in
-float swellAt(vec2 p){float c=-7.5+2.2*uSwell+.5*sin(p.x*.23+.8),u=(p.y-c)/(1.7+.3*sin(p.x*.31));return uSwell*.62*exp(-u*u)*(.85+.15*sin(p.x*.4+2.));}
+float swellAt(vec2 p){float c=-4.6+1.9*uSwell+.4*sin(p.x*.23+.8),u=(p.y-c)/(1.3+.3*sin(p.x*.31));return uSwell*.62*exp(-u*u)*(.85+.15*sin(p.x*.4+2.));}
 float outerDepth(vec2 p,vec4 f,vec2 q){float h=beach(p.y),lv=mix(uSea,f.r,exp(min(p.y,0.)/3.5))+(p.y<0.?swellAt(p):0.),back=max(p.y-uPlot.y,0.);
  return mix(depthOver(f,beach(q.y)),lv-h,smoothstep(.08,.3,f.g))-.05*back;}
 `;
@@ -181,10 +181,10 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
  if(d>.004){float flip=p.x<0.||p.x>uPlot.x?-1.:1.;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
   vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(p.y,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y+(p.y<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
   float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
-  c=seaLook(p,d,nw,view,sandLook(p,n,1.-.26*smoothstep(.015,.08,d),0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px));}
+  c=seaLook(p,d,nw,view,sandLook(p,n,1.-.26*smoothstep(.004,.035,d),0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px));}
  else c=sandLook(p,n,f.b,0.,0.,view,0.,0.,px);
  // the rim fades into the island's own beach and sea
- float out_=max(max(-p.x,p.x-uPlot.x),max(-p.y*.62,p.y-uPlot.y));
+ float out_=max(max(-p.x,p.x-uPlot.x),max(-p.y*.62,(p.y-uPlot.y)*1.9));/* inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches */
  gl_FragColor=vec4(c,1.-smoothstep(3.5,8.5,out_));}`;
 export const PROP_VERT=/* glsl */`
 uniform vec3 uSun;
