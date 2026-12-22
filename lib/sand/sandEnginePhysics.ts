@@ -144,7 +144,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  function look(w:SandWave){const a=heard?.t0??w.t0;watchTo=a+(w.sent===undefined?w.rise+w.hold+w.fall+2.5:4+8*w.sent);goalWet=0;wetBall=touched=moat=false;ring.fill(0);sent=w.sent;upBefore=towers.filter(t=>t.alive).length;}
  function judge(){watchTo=-1;const up=towers.filter(t=>t.alive).length;reports.push({sent:sent!==undefined,strength:sent??0,dry:!wetBall,touched,round:ring[1]+ring[2]>ring[0]*1.4,moat,fell:Math.max(0,upBefore-up),towers:up});if(reports.length>4)reports.shift();}
  const wetBy=(x:number,z:number,r:number)=>{for(let k=0;k<6;k++)if(phys.waterAt(x+Math.cos(k*1.047)*r,z+Math.sin(k*1.047)*r)>.025)return true;return false;};
- function watch(dt:number){if(phys.copySerial!==copy){copy=phys.copySerial;for(const t of towers)if(t.alive&&t.up===undefined&&towerHealth(t)<.5)t.alive=false;}
+ function watch(dt:number){if(phys.copySerial!==copy){copy=phys.copySerial;for(const t of towers)if(t.alive&&t.up===undefined&&towerHealth(t)<.5)t.alive=false;
+   /* a wall the sea took no longer guides new towers and walls (undo and reset bring it back) */if(!rising.length&&walls.length&&copy%8===0)for(let i=walls.length-1;i>=0;i--){const w=walls[i];if(phys.builtAt(w[0]*.7+w[2]*.3,w[1]*.7+w[3]*.3)<.14&&phys.builtAt(w[0]*.3+w[2]*.7,w[1]*.3+w[3]*.7)<.14)walls.splice(i,1);}}
   if(watchTo<0)return;if(phys.wetShare(GOAL.x,GOAL.z,GOAL.r*.6,.03)>.5){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(let k=0;k<3;k++){const a=(k===0?0:k===1?-1.25:1.25);ring[k]+=(phys.waterAt(GOAL.x+Math.sin(a)*1.35,GOAL.z-Math.cos(a)*1.35)+phys.waterAt(GOAL.x+Math.sin(a+.3)*1.35,GOAL.z-Math.cos(a+.3)*1.35))*dt*(k?1:.75);}
   if(!touched)touched=towers.some(t=>t.alive&&wetBy(t.x,t.z,TOWER.r+.2))||walls.some(w=>wetBy((w[0]+w[2])/2,(w[1]+w[3])/2,.45));
