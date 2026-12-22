@@ -1,3 +1,4 @@
+import {lagOn} from '../lagSwitches';
 import * as T from 'three';
 import {puffLevel} from './softBox';
 import {patchTuftWind} from './islandWind';
@@ -156,7 +157,7 @@ function boulderGeometry(){ // surf: a low, flat-topped, slightly lopsided stone
  g.setAttribute('color',new T.BufferAttribute(new Float32Array(pos.length).fill(1),3));return g;
 }
 function stripGeometry(){ // one flat quad (2 tris), long axis x, facing up
- const g=new T.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);if(surfOn())g.setAttribute('color',new T.BufferAttribute(new Float32Array(12).fill(1),3));return g;
+ const g=new T.PlaneGeometry(1,1),p=g.attributes.position;/* SAND-22: a strand of weed, pointed at both ends, not a plank; with the castles only, the shipped island stays as it is */if(lagOn('sand')){p.setXY(0,-.08,.5);p.setXY(1,.5,.08);p.setXY(2,-.5,-.04);p.setXY(3,.16,-.5);}g.rotateX(-Math.PI/2);if(surfOn())g.setAttribute('color',new T.BufferAttribute(new Float32Array(12).fill(1),3));return g;
 }
 
 /** Builds the instanced meshes under `parent` (call AFTER the static batching pass: it merges every plain Mesh, instanced ones included).
