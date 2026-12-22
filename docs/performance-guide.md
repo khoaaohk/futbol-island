@@ -1,5 +1,27 @@
 # Performance reference for future Futbol Island updates
 
+## Sand castle game "Hold the Line" (Dec 21 2026, branch `sandcastle`, DARK `lag_sand`, local, not deployed, no phone test)
+
+A building game at six castle spots on the shores (lib/sand/, components/sand/, plan: `_recovery-nov20/SANDCASTLE-PLAN.md`). Football
+purpose: the castle is a defence, the sea the attack; compact, connected, close to goal holds; the coach says why a wave got through.
+- **Switch off (the default): nothing.** Town imports only `lib/town/sandLazy.ts` (one null test a frame, one HUD candidate push):
+  first-load JS 2,703,220 B gzip (+191 B vs live, cap 2,706,275); no request, no mesh, no listener (checked in a headless run).
+- **Switch on, walking the island:** one lazy chunk (9.6 KB gzip): a static merged preview mesh per spot (40-640 triangles, built
+  within 170 m, frustum-culled, no light / shadow / animation) and the Build pill; idle cost = 6 distances at 4 Hz in Town's frame.
+- **Building (two more chunks, 13.1 KB gzip):** the island's loop, simulation and sound are PAUSED (`holdIslandCover`, as in the
+  in-page rooms); the camera zooms in on the real beach and only the plot runs: a height-field sand + shallow-water sim on the CPU
+  (128 x 96 cells, or 96 x 72 / 192 x 144 by a timing on entry), one float texture upload per step, 5 small programs, 5-7 draws and
+  ~30-51 k triangles (the island on the same beach: 55 draws / 116 k). The frozen island behind is drawn only while the view's camera
+  moves; when it is still its last frame is one textured quad. No shadow-map pass (autoUpdate off while inside), no light.
+- **Sleep:** the sim stops stepping when no wave runs and water on the beach is still; the loop then runs at 12 fps (sea shimmer only),
+  and stops after 45 s without input or when the tab is hidden. Leaving frees every GPU object and resumes the island untouched.
+- **Measured (headless Chrome, phone profile 390 x 844 and 440 x 956 @3, CPU throttle 4x; NOT heat, not a real phone):** walking that
+  beach on the island: 34-35 ms a frame, p95 48 ms, 7 of 160 frames over 50 ms. In the view: a steady 33.4 ms beat; work per frame
+  3-6 ms while building, 7-8 ms (max 19-23 ms) while waves hit; 0-1 frame over 50 ms in 900. Desktop: 16.8 ms p95, 0.7 ms work.
+  WebKit (Playwright): opens, builds, waves run. A real iPhone has not run it: no heat claim.
+- **Trade-offs:** the sim is CPU and 8-17 cm cells (a GPU sim at 2-4 cm is the v2 step); on wide screens the plot's side edges show
+  during backwash (the surround is a quasi-static sea, the plot is dynamic); previews have no collider.
+
 ## Detail budget: comic look toward the classic look's cost (Dec 2 2026, branch `detail-budget`, local, not deployed, no phone test)
 
 Plan + numbers: `.claude/worktrees/_recovery-nov20/COVE-COST-DEC2.md` (plan) and `DETAIL-BUDGET-DEC2.md` (results). Each item is a lag switch (`lib/lagSwitches.ts`), default ON except A3, `&lag_<name>=0` = before. Measured (Mac GPU, static frame, 15 Plus profile, noisy): cove -0.6 ms standing, swimming -0.9, every view -0.8 to -1.0 ms while moving (B1). Not tried on a phone:
