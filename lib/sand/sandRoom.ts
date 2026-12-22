@@ -18,7 +18,7 @@
 import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
-import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,CRUMBS,standingLines,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
+import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,CRUMBS,standingLines,WALL_FRONT,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
 import {coachLine,fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createClassicEngine,type SandEngine,type SandEngineCtx,type SandObstacle} from './sandEngine';/* SAND-9 */
 import {createSandSound,type SandSoundSim} from './sandSound';/* SAND-8 */
@@ -152,7 +152,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function shake(s:Stroke,went:number){shed+=went;const n=Math.min(3,Math.floor(shed/.09));if(!n)return;shed=0;for(let i=0;i<n;i++){const x=s.qx+rnd(.3),z=s.qz+rnd(.3),y=heightAt(s.qx,s.qz);if(y<sim.sea)return;
    if(s.tool==='pile')spray(x,y+.5+rnd(.2),z,0,-.4,0,.42);else if(s.tool==='dig'){const e=Math.random()<.5?1:-1;spray(x,y+.1,z,-s.tz*e*(.7+rnd(.5))-s.tx*.3,1.2+rnd(.5),s.tx*e*(.7+rnd(.5))-s.tz*.3,.55);}}}
  /** the wall that rises now: its line, metres and seconds */let climb:{line:readonly P2[];len:number;t:number;secs:number;at:number}|null=null;
- function climbing(dt:number){const c=climb;if(!c)return;c.t+=dt;const front=Math.min(1,c.t/c.secs)*c.len;while(c.at<front){let d=c.at,i=1;while(i<c.line.length-1){const L=Math.hypot(c.line[i][0]-c.line[i-1][0],c.line[i][1]-c.line[i-1][1]);if(d<=L)break;d-=L;i++;}const a=c.line[i-1],b=c.line[i],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=Math.random()<.5?1:-1,x=a[0]+(b[0]-a[0])*Math.min(1,d/L),z=a[1]+(b[1]-a[1])*Math.min(1,d/L),nx=-(b[1]-a[1])/L*e,nz=(b[0]-a[0])/L*e;
+ function climbing(dt:number){const c=climb;if(!c)return;c.t+=dt;const front=Math.min(1,c.t/c.secs)*(c.len+WALL_FRONT)-WALL_FRONT*.6/* where the wall is half up (sandEnginePhysics.ts rise) */;while(c.at<Math.min(front,c.len)){let d=c.at,i=1;while(i<c.line.length-1){const L=Math.hypot(c.line[i][0]-c.line[i-1][0],c.line[i][1]-c.line[i-1][1]);if(d<=L)break;d-=L;i++;}const a=c.line[i-1],b=c.line[i],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=Math.random()<.5?1:-1,x=a[0]+(b[0]-a[0])*Math.min(1,d/L),z=a[1]+(b[1]-a[1])*Math.min(1,d/L),nx=-(b[1]-a[1])/L*e,nz=(b[0]-a[0])/L*e;
    spray(x+nx*.2,groundAt(x,z)+.3,z+nz*.2,nx*(.5+rnd(.3)),.8+rnd(.5),nz*(.5+rnd(.3)));c.at+=Math.max(.16,c.len/22);}if(c.t>=c.secs)climb=null;}
  function syncCrumbs(dt:number){climbing(dt);
   while(seen<sim.crumbCount){const k=(seen%CRUMBS)*3,g=grains[seen%CRUMBS],a=seen*2.399;g.x=sim.crumbs[k];g.y=sim.crumbs[k+1]+.05;g.z=sim.crumbs[k+2];g.vx=Math.cos(a)*.5;g.vz=Math.sin(a)*.5;g.vy=1.1+(seen%3)*.3;g.life=.7;seen++;if(sim.crumbCount-seen>CRUMBS)seen=sim.crumbCount-CRUMBS;}
