@@ -89,6 +89,11 @@ ok('11 the ball in the sea',()=>{const B=lib('sandBall').createSandBall,run=(bal
  r=run({x:8,z:1.6},60);assert.ok(S.BEACH.sea-S.groundAt(r.props.ball.x,r.props.ball.z)<.16,'the sea brings it to the shoreline: z '+r.props.ball.z.toFixed(2));for(let s=1;s<5;s++)run({x:2+s*2.6,z:3},40,1,s);
  const f=B({water(_x,_z,o){o.depth=.3;o.vx=0;o.vz=0;},rest:()=>.1,free:()=>true,home:x=>x>8?{x:-1,z:0}:null}),p={x:11,z:2};for(let i=0;i<60*12;i++)f.step(1/60,p);assert.ok(p.x<8.2,'out of the picture: it floats back in');});
 
+ok('12 a big wave takes a loose flag, a small one does not',()=>{const {props,plan,step,sim}=beach(preset);step(()=>{props.moveFlag(sim.towers[0],{x:12.8,z:8.6});});const has=()=>props.flags.length;assert.equal(has(),1);
+ for(let i=0;i<120;i++)props.tide(()=>.1,1/60);assert.equal(has(),1,'shallow water leaves it');for(let i=0;i<15;i++)props.tide(()=>.4,1/60);assert.equal(props.flags[0].tip,undefined,'a splash leaves it');for(let i=0;i<60;i++)props.tide(()=>0,1/60);
+ plan.mark();for(let i=0;i<40;i++)props.tide(()=>.4,1/60);assert.ok(props.flags[0].tip>0&&props.flags[0].z<8.6,'it falls and drifts out');for(let i=0;i<180;i++)props.tide(()=>.4,1/60);assert.equal(has(),0,'gone');assert.equal(props.built.flags.length,1,'Reset knows its place');
+ assert.ok(plan.undo());assert.equal(has(),1,'Undo of the wave plants it again');at(props.flags[0],12.8,8.6);assert.equal(props.flags[0].tip,undefined);});
+
 ok('10 only the sand view loads it',()=>{const hit=[];const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=path.join(d,e.name);if(e.isDirectory())walk(f);else if(/\.tsx?$/.test(e.name)&&/sandGrab'|sandProps'/.test(fs.readFileSync(f,'utf8')))hit.push(e.name);}};for(const d of ['lib','components','app'])walk(path.join(ROOT,d));assert.deepEqual(hit.sort(),['sandBall.ts','sandEngine.ts','sandEnginePhysics.ts','sandGrab.ts','sandPlan.ts','sandRoom.ts']);
  for(const f of ['sandEngine','sandEnginePhysics','sandPlan'])assert.ok(/import type \{[^}]+\} from '\.\/sandProps'/.test(fs.readFileSync(path.join(ROOT,'lib/sand/'+f+'.ts'),'utf8')));});
 console.log(`sand-grab: ${passed} groups pass`);
