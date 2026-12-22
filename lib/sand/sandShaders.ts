@@ -250,7 +250,7 @@ void main(){dissolve();
 #ifdef SURFACE
  // the film the water leaves is a mirror of the sky until it sinks in; the front that comes throws a soft shadow before it
 #ifdef PHYS
- float film=clamp(-1000.*f.g,0.,1.);
+ float film=max(clamp(-1000.*f.g,0.,1.),smoothstep(.86,.99,f.b));/* SAND-12: also under the last millimetres of water: no dull band round a puddle */
 #else
  float film=smoothstep(.78,.99,f.b);
 #endif
@@ -291,7 +291,7 @@ void main(){dissolve();
  fo.rg*=SEAWARD(p);// the sim holds the first metres as open sea
  vec3 white=whiteAt(fo,p-fo.ba,d,away,px,fw.xy);gl_FragColor=vec4(seaLook(q,bed.z,pathOf(deep,view),n,nr,view,sandLook(q,ns,2.,sh*.75,b,view,pk,0.,px),sh*.5,white,fw.z),1.);
 #ifdef PHYS
- gl_FragColor.a=max(smoothstep(.003,.016,d),white.x);/* SAND-12: the last of a puddle fades out into the wet sand under it, no outline */
+ gl_FragColor.a=max(smoothstep(.003,.026,d),white.x);/* SAND-12: the last of a puddle fades out into the wet sand under it, no outline */
 #endif
 }`;
 // beside the plot: q = where this place looks into the plot (mirrored at the side, at most 3 m in, moved along the front's own slope)
