@@ -63,7 +63,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const heardSim:SandSoundSim={under:eng.under,towers:sim.towers,get crumbCount(){return sim.crumbCount;},get seaTime(){return sim.seaTime;},get seaState(){return sim.seaState;}};
 
  // ---- materials (4 programs)
- const U={...eng.uniforms,uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
+ const U={...eng.uniforms,uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
   uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.16,.6,.74)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  const DEF:T.ShaderMaterialParameters={defines:eng.defines};
@@ -76,7 +76,7 @@ export function createSandRoom(ports:SandRoomPorts){
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);return g;};
  const innerGeo=plane(...eng.waterMesh,A.x0,A.z0,A.w,A.d),outerGeo=(()=>{/* SAND-6: 0.5 m round the plot (a 1 m grid drew saw-teeth along its sides), then ever wider steps out to where the sea leaves the picture */
   const line=(a:number,b:number,lo:number,hi:number)=>{const q:number[]=[];for(let v=a;v<=b+1e-6;v+=.5)q.push(v);for(let v=a,s=1;v>lo;s*=1.35){v=Math.max(lo,v-s);q.unshift(v);}for(let v=b,s=1;v<hi;s*=1.35){v=Math.min(hi,v+s);q.push(v);}return q;};
-  const xs=line(A.x0-7,AX+7,A.x0-34,AX+34),zs=line(A.z0-7,AZ+5,A.z0-46,AZ+5),g=plane(xs.length-1,zs.length-1,0,0,1,1),p=g.attributes.position;
+  const xs=line(A.x0-7,AX+7,A.x0-34,AX+34),zs=line(A.z0-7,AZ+5,A.z0-46,AZ+13),g=plane(xs.length-1,zs.length-1,0,0,1,1),p=g.attributes.position;
   for(let z=0,i=0;z<zs.length;z++)for(let x=0;x<xs.length;x++,i++)p.setXYZ(i,xs[x],0,zs[z]);return g;})();
  // GPU tier: the sand mesh is finer than the sim (6.25 cm on phones, 4.2 cm on desktops; normals come from the 2-3 cm texture)
  const sandGeo=eng.sandMesh[0]===eng.waterMesh[0]?innerGeo:plane(...eng.sandMesh,A.x0,A.z0,A.w,A.d);
@@ -342,7 +342,7 @@ export function createSandRoom(ports:SandRoomPorts){
   work(dt);// SAND-4: the tools work every drawn frame, not at the sim's beat
   if(eng.advance(dt,!!stroke,dirty)){dirty=false;syncTowers(dt);}else if(sim.towers.some(t=>!t.alive&&(t.sunk??0)<1))syncTowers(dt);
   syncCrumbs(dt);sound.frame(dt,heardSim,stroke);/* SAND-8 */
-  U.uSea.value+=(sim.sea-U.uSea.value)*Math.min(1,dt*4);U.uSwell.value=sim.seaState?.drawn??0;wetTo=Math.max(sim.sea+.04,wetTo-dt*.012);U.uWetTo.value=wetTo;
+  U.uSea.value+=(sim.sea-U.uSea.value)*Math.min(1,dt*4);U.uSwell.value=sim.seaState?.drawn??0;U.uAlone.value=aspect<1?1:0;wetTo=Math.max(sim.sea+.04,wetTo-dt*.012);U.uWetTo.value=wetTo;
   if(state.phase==='play'){if(state.rest&&sim.seaState?.ready(sim.seaTime))set({rest:0});if(state.charging)sim.seaState?.hold(charge(now));if(state.undoHint&&now>undoHintTo)set({undoHint:false});const r=sim.takeReport();if(r)judged(r);
    goals.tick(!!stroke||pts.size>0);/* SAND-7 */
    if(coming&&!goals.speaking&&!stroke&&!pts.size&&now-lastStroke>700){if(now<coming.until){lastCoach=now;set({coach:coming.line});}coming=null;}
@@ -398,7 +398,7 @@ export function createSandRoom(ports:SandRoomPorts){
   open(){cover=holdIslandCover();sound.open();/* SAND-8 */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
    hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
-   aspect=town.aspect;if(eng.fit)try{standing=standingOn(island,root.matrix,A);}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
+   aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
   attach(node:HTMLElement|null){if(el===node)return;el=node;measure();if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('pointerleave',left);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
   /** Called after every finished stroke, undo and reset; `api.sim` / `api.castle` hold the result. Returns the unsubscribe. */

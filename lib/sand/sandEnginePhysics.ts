@@ -54,7 +54,8 @@ void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vU
 export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const {renderer,render,spot}=ctx,gl=renderer.getContext() as WebGL2RenderingContext;const q=(k:string)=>{try{return new URLSearchParams(window.location.search).get(k);}catch{return null;}};
  const format=pickPhysFormat(gl,q('sand_gpu'));if(!format)return null;
- const area=areaFor(ctx.aspect,spot.back,spot.look),obst=obstacleField(spot,ctx.obstacles??[],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
+ /* a tall screen shows the castle and nothing else (owner): the sand covers what stands on the beach, so nothing is in the way and the beach goes on */
+ const alone=ctx.aspect<1,area=alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look),obst=obstacleField(spot,alone?[]:ctx.obstacles??[],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};

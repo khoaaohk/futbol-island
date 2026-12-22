@@ -23,7 +23,7 @@ import {PHYS_GROUND_GLSL} from './sandPhysicsCore';/* SAND-9: `PHYS` = the wide 
 
 const FIELD=/* glsl */`
 uniform sampler2D uField,uDetail,uRaw,uFoam;
-uniform float uSea,uTime,uCellM,uDCell,uSwell;
+uniform float uSea,uTime,uCellM,uDCell,uSwell,uAlone;
 uniform vec2 uPlot,uEdge;
 float beach(float z){return z<uPlot.y?max(-1.3,-.5+.1*z):-.5+.1*uPlot.y+.03*min(z-uPlot.y,8.);}
 #ifdef PHYS
@@ -223,7 +223,7 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
 #else
 #define RIM vec2(1.8,4.5)
 #endif
- float a=(1.-smoothstep(mix(3.5,22.,far),mix(8.5,32.,far),side))*(1.-smoothstep(RIM.x,RIM.y,p.y-HI.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
+ float a=(1.-smoothstep(mix(mix(3.5,18.,uAlone),22.,far),mix(mix(8.5,28.,uAlone),32.,far),side))*(1.-smoothstep(mix(RIM.x,10.,uAlone),mix(RIM.y,12.8,uAlone),p.y-HI.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
  vec3 view=normalize(cameraPosition-vWorld),n=normalize(vec3(0.,1.,-.1)),c;
 #ifdef SURFACE
  vec4 fo=texture2D(uFoam,UV(q));if(p.x<LO.x||p.x>HI.x)fo.b=-fo.b;
