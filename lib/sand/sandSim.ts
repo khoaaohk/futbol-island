@@ -52,7 +52,7 @@ const G=9.81,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
 export type SandTower={x:number;z:number;/** ground it was built on */g:number;/** built height */h:number;flag:number;alive:boolean};
 export type SandSnapshot={h:Float32Array;pack:Float32Array;sand:number;towers:SandTower[];walls:SandWallSeg[]};
 /** What a bigger wave did, once it has drained. */
-export type SandReport={/** the ball stayed dry */dry:boolean;/** water stood against the castle */touched:boolean;/** most of what came near the goal came round the sides */round:boolean;/** a moat held water */moat:boolean;/** towers that fell in it */fell:number;/** towers still up */towers:number};
+export type SandReport={/** sent with the Big wave button (else one of the sea's own bigger waves) */sent:boolean;/** the ball stayed dry */dry:boolean;/** water stood against the castle */touched:boolean;/** most of what came near the goal came round the sides */round:boolean;/** a moat held water */moat:boolean;/** towers that fell in it */fell:number;/** towers still up */towers:number};
 export type SandGrid={cols:number;rows:number};
 export const GRID_ULTRA:SandGrid={cols:192,rows:144},GRID_FINE:SandGrid={cols:128,rows:96},GRID_LIGHT:SandGrid={cols:96,rows:72};
 /** Crumbs: where packed sand just broke off (x, y, z triples, a ring of CRUMBS; `crumbCount` only grows). The room draws grains there. */
@@ -70,7 +70,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const i=z*cols+x,mx=(x+.5)*cell,mz=(z+.5)*cell;base[i]=groundAt(mx,mz);
   const q=Math.sin(mx*12.9898+mz*78.233)*43758.5453;soak[i]=.03*(.55+.9*(q-Math.floor(q)));}
  let sand=SAND_BUDGET,lost=0,sea:number=BEACH.sea,setOn=false,setT=0,calmFor=CALM_S,asleep=false,steps=0,
-  waves:SandSea|null=null,seen:SandSea['last']=null,/** seconds until which a bigger wave is being watched (-1: none) */watchTo=-1,goalWet=0,wetBall=false,touched=false,moatSeen=false,upBefore=0,report:SandReport|null=null;
+  waves:SandSea|null=null,seen:SandSea['last']=null,/** seconds until which a bigger wave is being watched (-1: none) */watchTo=-1,goalWet=0,wetBall=false,touched=false,moatSeen=false,upBefore=0,sent=false,report:SandReport|null=null;
  const towers:SandTower[]=[];const walls:SandWallSeg[]=[];let hook:SandHook|null=null;
  /** water arriving at the goal's ring, by side: 0 middle (sea side), 1 left, 2 right */
  const ring=new Float64Array(3);
@@ -154,13 +154,13 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** A bigger wave is watched from its arrival until it has drained: did it reach the castle, did the ball stay dry? */
  function watch(dt:number,q:SandSea){
   for(const t of towers)if(t.alive&&towerHealth(t)<.55)t.alive=false;
-  const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&(watchTo<0||v.sent)){watchTo=v.t0+v.rise+v.hold+v.fall+2.5;goalWet=0;wetBall=touched=moatSeen=false;ring.fill(0);upBefore=towers.filter(t=>t.alive).length;}}
+  const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&(watchTo<0||v.sent)){watchTo=v.t0+v.rise+v.hold+v.fall+2.5;goalWet=0;wetBall=touched=moatSeen=false;ring.fill(0);sent=!!v.sent;upBefore=towers.filter(t=>t.alive).length;}}
   if(watchTo<0)return;
   let g=0;for(const i of goalCells)g+=w[i];g/=goalCells.length;if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(const c of ringCells)ring[c.k]+=w[c.i]*dt;
   if(steps%8===0){if(!touched)touched=towers.some(t=>t.alive&&nearWater(t.x,t.z,TOWER.r+.2))||walls.some(q=>nearWater((q[0]+q[2])/2,(q[1]+q[3])/2,.45));
    if(!moatSeen)for(let z=gz(BUILD.digZ0);z<gz(GOAL.z)&&!moatSeen;z+=2)for(let x=gx(3);x<gx(SAND_W-3);x+=2){const i=z*cols+x;if(h[i]<base[i]-.1&&w[i]>.06){moatSeen=true;break;}}}
-  if(setT>watchTo){watchTo=-1;const up=towers.filter(t=>t.alive).length;report={dry:!wetBall,touched,round:ring[1]+ring[2]>ring[0]*1.4,moat:moatSeen,fell:Math.max(0,upBefore-up),towers:up};}
+  if(setT>watchTo){watchTo=-1;const up=towers.filter(t=>t.alive).length;report={sent,dry:!wetBall,touched,round:ring[1]+ring[2]>ring[0]*1.4,moat:moatSeen,fell:Math.max(0,upBefore-up),towers:up};}
  }
  /** One step of `dt` seconds (the room: 1/30). False = asleep, nothing done. */
  function step(dt:number):boolean{

@@ -55,9 +55,7 @@ export function coachLine(r:SandReport,turn=0):string{
  if(!r.touched)return r.towers?'Your team stayed deep and safe. Good defending!':'Big wave! A tower in front will guard the ball.';
  const lines:string[]=[...BLOCK];if(r.round)lines.unshift('Your wall sent the wave round the side, like a good defender.');if(r.moat)lines.unshift('Your moat slowed the wave, like a midfielder.');
  return lines[turn%lines.length];}
-/** Coins: a small thank-you when a castle the player built keeps the ball dry through a bigger wave that reached it. */
-export const SAND_COINS=3,/** new sand to put up before the next one (m^3): about a metre of wall */SAND_FRESH_MIN=.3;
-export const earned=(r:SandReport,fresh:number)=>r.dry&&r.touched&&r.towers>0&&fresh>=SAND_FRESH_MIN;
+/** The daily cap on paid sand castle rewards (the football goals, SAND-7, pay through it). */
 export const SAND_PAID_RUNS_PER_DAY=3;
 
 // ---- the save (device-local): one localStorage item, a castle per spot

@@ -18,15 +18,16 @@
 import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
-import {creditRun} from '@/lib/arcade/arcadeWallet';
 import {groundAt,createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,BUILD,CRUMBS,baseAt,type SandGrid,type SandSim,type SandReport,type WallSize} from './sandSim';
-import {loadSpot,saveSpot,clearSpot,coachLine,earned,SAND_COINS,takePaidRun,firstVisit,handSeen,type SandSpot} from './sandSpots';
+import {loadSpot,saveSpot,clearSpot,coachLine,firstVisit,handSeen,type SandSpot} from './sandSpots';
 import {createSandPlan} from './sandPlan';
 import {createSandDetail,pickDetailFormat,detailCaps,DETAIL_FINE,DETAIL_ULTRA,type SandDetail} from './sandDetail';
 import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
 
 export type SandTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
 export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;canUndo:boolean;/** the Big wave button is resting (one is on its way) */resting:boolean;/** the coach's rare line; it goes by itself */coach:string|null;/** first visit: the hand that draws a wall, until the first touch */hand:boolean;title:string};
+/** What the player just did to the castle (undo and reset change it too). */
+export type SandBuilt=SandTool|'undo'|'reset';
 export type SandRoomPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;spot:SandSpot;onClosed:()=>void};
 /** The island's sea surface (lib/town/trainLayout.ts SEA_Y): the plot's sea at rest sits on it. */
 const YAW0=2.36,ISLAND_SEA_Y=-.43,STEP=1/30,IN_S=1.25,OUT_S=.9,IDLE_STOP_S=45,AMBIENT_MS=80,FINGER_AHEAD=38,/* the coach: at most one line a minute, this long */COACH_GAP_MS=60000,COACH_MS=5200;
@@ -175,7 +176,7 @@ export function createSandRoom(ports:SandRoomPorts){
   if(s.tool==='tower'){const r=sim.tower(p.x,p.z,sim.towers.length%FLAG_COLOURS.length);if(r!==null&&!Number.isNaN(r))s.did=true;}
   else if(s.tool==='wall'){if(s.ok){const t=sim.snap(p.x,p.z,.75);const ex=t?t.x:p.x,ez=t?t.z:p.z;if(Math.hypot(ex-s.lx,ez-s.lz)>.05){const r=sim.wall(s.lx,s.lz,ex,ez,state.size);if(r&&!Number.isNaN(r))s.did=true;}}}
   else if(s.tool==='flag'){const t=sim.flagAt(p.x,p.z);if(t){t.flag=(t.flag+1)%FLAG_COLOURS.length;s.did=true;}}
-  plan.end(s.did);touched();}
+  plan.end(s.did);touched();if(s.did)onBuilt.forEach(f=>f(s.tool));}
  /** dig / pile / smooth work while the finger is down, at the sim's beat */
  function hold(dt:number){const s=stroke;if(!s)return;
   if(s.tool==='dig'){if(sim.dig(s.x,s.z,.42,.85*dt))s.did=true;}
@@ -255,12 +256,10 @@ export function createSandRoom(ports:SandRoomPorts){
  function touchedSoft(){dirty=true;}
  function wake(){idle=0;if(!frame&&!disposed&&!document.hidden){last=0;slot=0;frame=requestAnimationFrame(tick);}}
 
- // ---- after a bigger wave: now and then the coach's line (never while a finger is on the sand), rarely a few coins
+ // ---- after a bigger wave: the listeners (the football goals), and now and then the coach's line (never while a finger is on the sand)
+ const onBuilt=new Set<(what:SandBuilt)=>void>(),onWave=new Set<(r:SandReport)=>void>();
  let lastCoach=performance.now()-COACH_GAP_MS/2,lastStroke=0,turn=0,coming:{line:string;until:number}|null=null;
- function judged(r:SandReport){const now=performance.now();let line:string|null=null;
-  if(earned(r,plan.fresh))try{const d=new Date(),day=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;plan.rewarded();if(takePaidRun(day)){void creditRun(`sand:${Date.now().toString(36)}`,'island',SAND_COINS,'Sand castle · kept the ball dry');line=`The ball stayed dry! +${SAND_COINS} coins`;}}catch{/* no wallet: no coins */}
-  if(!line&&now-lastCoach>=COACH_GAP_MS)line=coachLine(r,turn++);
-  if(line)coming={line,until:now+8000};if(!stroke)persist();}
+ function judged(r:SandReport){const now=performance.now();if(now-lastCoach>=COACH_GAP_MS)coming={line:coachLine(r,turn++),until:now+8000};if(!stroke)persist();onWave.forEach(f=>f(r));}
  /** The island's own displayed sand and sea colours at this beach: the plot is drawn in them, so its rim disappears into the island. */
  function sampleIsland(){try{const gl=renderer.getContext(),px=new Uint8Array(4),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
    const save={b:blend};blend=1;placeCamera();renderer.setRenderTarget(null);renderer.autoClear=true;renderer.render(island,cam);
@@ -290,14 +289,20 @@ export function createSandRoom(ports:SandRoomPorts){
    aspect=town.aspect;sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
   attach(node:HTMLElement|null){if(el===node)return;el=node;if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
+  /** Called after every finished stroke, undo and reset; `api.sim` / `api.castle` hold the result. Returns the unsubscribe. */
+  onBuilt(f:(what:SandBuilt)=>void){onBuilt.add(f);return()=>{onBuilt.delete(f);};},
+  /** Called when a bigger wave has passed and drained: `sent` = the Big wave button's, `dry` = the ball stayed dry. Returns the unsubscribe. */
+  onBigWave(f:(r:SandReport)=>void){onWave.add(f);return()=>{onWave.delete(f);};},
+  /** The castle as the player built it (sandPlan.ts), whether it is the player's, and the spot. */
+  get castle(){return plan.castle;},get mine(){return plan.mine;},spot,
   setTool(tool:SandTool){if(stroke)end(true);set({tool});},
   setSize(size:WallSize){set({size});},
   /** Takes back the last stroke (or the last Reset) while the waves roll on. */
-  undo(){if(stroke||state.phase!=='play'||!plan.undo())return;fall.clear();touched();},
+  undo(){if(stroke||state.phase!=='play'||!plan.undo())return;fall.clear();touched();onBuilt.forEach(f=>f('undo'));},
   /** One large wave from the open sea; Undo brings the castle back as it was before it. */
   bigWave(){if(stroke||state.phase!=='play'||!sim.seaState?.ready(sim.seaTime))return;plan.mark();sim.bigWave();set({resting:true,canUndo:true});wake();},
   /** The castle as you built it; with nothing to mend, the shape this beach started with. Undo brings it back. */
-  reset(){if(state.phase!=='play')return;if(stroke)end(true);plan.reset(spot.preset);fall.clear();touched();},
+  reset(){if(state.phase!=='play')return;if(stroke)end(true);plan.reset(spot.preset);fall.clear();touched();onBuilt.forEach(f=>f('reset'));},
   /** Any touch: the first-visit hand goes (for good), the coach stops talking. */
   hush(){if(state.hand)handSeen();if(state.hand||state.coach)set({hand:false,coach:null});},
   exit(){if(state.phase==='out')return;if(stroke)end(true);sim.stopWaves();persist();ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},

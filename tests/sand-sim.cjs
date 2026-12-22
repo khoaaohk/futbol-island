@@ -9,7 +9,7 @@
 //  4. sleep: with the sea stopped a calm beach is asleep; a tool wakes it
 //  5. bounded cost: a step's time does not grow over the waves; the light grid is cheaper than the fine one
 //  6. the plan (lib/sand/sandPlan.ts): undo + reset in the middle of a wave (finite, no water made), saves hold the castle as built, old saves load
-//  7. spots, the coach's lines, the coin rule (nothing for idling, 3 a day)
+//  7. spots, the coach's lines, the report after a bigger wave, the daily cap
 //  8. dark: lag_sand is default OFF; Town imports only lib/town/sandLazy (a dynamic import behind the switch)
 //  9. SAND-2 GPU tier: the render-target format choice (float / half / none, `sand_gpu` forcing), the GLSL ground (slope + relief)
 //     equals the sim's groundAt, the relief bends water lines (no ruler-straight wet edge) and fades to 0 at the plot's rim
@@ -106,12 +106,9 @@ ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,6);const ids=new Set(P.SAND_S
   const r=P.spotToWorld(s,9,9.5),cross=(r.x-s.x)*(-s.sz)-(r.z-s.z)*(-s.sx);near(Math.abs(cross),1,.01,'x runs along the shore');}
  for(let i=0;i<P.SAND_SPOTS.length;i++)for(let j=i+1;j<P.SAND_SPOTS.length;j++)assert.ok(Math.hypot(P.SAND_SPOTS[i].x-P.SAND_SPOTS[j].x,P.SAND_SPOTS[i].z-P.SAND_SPOTS[j].z)>40,'spots are on different stretches of shore');});
 
-ok('7b coach + coins',()=>{const R=(o={})=>({dry:true,touched:true,round:false,moat:false,fell:0,towers:3,...o});
+ok('7b coach + wave report',()=>{const R=(o={})=>({sent:false,dry:true,touched:true,round:false,moat:false,fell:0,towers:3,...o});
  for(const r of [R(),R({round:true}),R({moat:true}),R({fell:1}),R({dry:false}),R({touched:false}),R({touched:false,towers:0})])for(let k=0;k<4;k++){const l=P.coachLine(r,k);assert.ok(l.length>20&&l.length<=66,'one short line: '+l);assert.ok(!/left|right|conceded|lost|bucket|out of sand/i.test(l),l);}
- // idling never pays; building pays once, then only after building again
- mem.clear();const sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.sand=1e6;assert.equal(P.earned(R(),plan.fresh),false,'nothing built');sim.startWaves(2,0);plan.begin();sim.wall(7,7.5,9,7.5,'m');plan.end(true);assert.ok(P.earned(R(),plan.fresh));assert.equal(P.earned(R({dry:false}),plan.fresh),false);assert.equal(P.earned(R({touched:false}),plan.fresh),false);
- plan.undo();assert.equal(P.earned(R(),plan.fresh),false,'built and undone does not count');plan.begin();sim.wall(7,7.5,9,7.5,'m');plan.end(true);plan.rewarded();assert.equal(P.earned(R(),plan.fresh),false,'paid once');
- sim.bigWave();let got=null;run(sim,12,()=>{got=sim.takeReport()??got;});assert.ok(got&&got.touched,'the sim reports a bigger wave');
+ mem.clear();const sim=castle('north-west');sim.startWaves(2,0);sim.bigWave();const got=[];run(sim,12,()=>{const r=sim.takeReport();if(r)got.push(r);});assert.equal(got.filter(r=>r.sent).length,1,'one report for one Big wave');assert.ok(got.find(r=>r.sent).touched&&typeof got[0].dry==='boolean');
  assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),false,'3 a day');assert.equal(P.takePaidRun('d2'),true);
  assert.equal(P.firstVisit(),true);P.handSeen();assert.equal(P.firstVisit(),false,'the hand shows on the first visit only');});
 

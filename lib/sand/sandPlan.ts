@@ -16,24 +16,23 @@ export const UNDO_MAX=6;
 /** What the sea may have taken (m^3) before Reset mends the castle instead of starting over. */
 export const MEND_FROM=.04;
 type Shape={h:Float32Array;pack:Float32Array;towers:SandTower[];walls:SandSnapshot['walls']};
-type Entry={/** the plan before */plan:Shape;mine:boolean;fresh:number;/** a whole-castle change: the field before */whole:SandSnapshot|null;
+type Entry={/** the plan before */plan:Shape;mine:boolean;/** a whole-castle change: the field before */whole:SandSnapshot|null;
  /** a stroke: the field before it, what the tools changed since, the towers it put up, how many walls were recorded before it */h0:Float32Array;pack0:Float32Array;delta:Float32Array;put:SandTower[];walls0:number};
 const same=(a:SandTower,b:SandTower)=>Math.abs(a.x-b.x)<.01&&Math.abs(a.z-b.z)<.01;
 const copyTowers=(t:readonly SandTower[])=>t.map(q=>({...q}));
 
 export function createSandPlan(sim:SandSim,mine:boolean){
  const n=sim.h.length,{cols,rows}=sim.grid,area=sim.cell*sim.cell,before=new Float32Array(n),undo:Entry[]=[],none=new Float32Array(0);
- let plan:Shape={h:sim.h.slice(),pack:sim.pack.slice(),towers:copyTowers(sim.towers),walls:sim.walls.slice()},yours=mine,/** sand the player put up since the last reward (m^3) */fresh=0,open:Entry|null=null;
+ let plan:Shape={h:sim.h.slice(),pack:sim.pack.slice(),towers:copyTowers(sim.towers),walls:sim.walls.slice()},yours=mine,open:Entry|null=null;
  const keepPlan=():Shape=>({h:plan.h.slice(),pack:plan.pack.slice(),towers:copyTowers(plan.towers),walls:plan.walls.slice()});
- function push(whole:SandSnapshot|null){const e:Entry={plan:keepPlan(),mine:yours,fresh,whole,h0:whole?none:sim.h.slice(),pack0:whole?none:sim.pack.slice(),delta:whole?none:new Float32Array(n),put:[],walls0:sim.walls.length};
+ function push(whole:SandSnapshot|null){const e:Entry={plan:keepPlan(),mine:yours,whole,h0:whole?none:sim.h.slice(),pack0:whole?none:sim.pack.slice(),delta:whole?none:new Float32Array(n),put:[],walls0:sim.walls.length};
   undo.push(e);if(undo.length>UNDO_MAX)undo.shift();return e;}
  // ---- the tools, recorded
  const tools=sim as unknown as Record<string,(...a:unknown[])=>number|null>;
  for(const name of TOOLS){const run=tools[name];tools[name]=(...a)=>{
-   before.set(sim.h);const had=sim.towers.length,r=run(...a),e=open;let up=0;
+   before.set(sim.h);const had=sim.towers.length,r=run(...a),e=open;
    for(let i=0;i<n;i++){const d=sim.h[i]-before[i];if(d===0)continue;if(e)e.delta[i]+=d;
-    if(d>0){up+=d;if(sim.h[i]>plan.h[i]){plan.h[i]=sim.h[i];plan.pack[i]=sim.pack[i];}}else if(sim.h[i]<plan.h[i]){plan.h[i]=sim.h[i];plan.pack[i]=sim.pack[i];}}
-   if(name!=='smooth')fresh+=up*area;
+    if(d>0?sim.h[i]>plan.h[i]:sim.h[i]<plan.h[i]){plan.h[i]=sim.h[i];plan.pack[i]=sim.pack[i];}}
    for(const t of sim.towers.slice(had)){plan.towers=plan.towers.filter(q=>Math.hypot(q.x-t.x,q.z-t.z)>=TOWER.r*1.2||sim.towers.some(s=>s!==t&&s.alive&&same(s,q)));plan.towers.push({...t});e?.put.push({...t});}
    return r;};}
  /** Loose heaps in the plan slide to their resting slope, as they do on the beach. */
@@ -43,7 +42,7 @@ export function createSandPlan(sim:SandSim,mine:boolean){
  const shape=():SandSnapshot=>({...sim.snapshot(),h:plan.h.slice(),pack:plan.pack.slice(),towers:plan.towers.map(t=>({...t,alive:true})),walls:plan.walls.slice()});
  const missing=()=>{let a=0;for(let i=0;i<n;i++)if(plan.h[i]>sim.h[i])a+=plan.h[i]-sim.h[i];return a*area;};
  return {
-  get canUndo(){return undo.length>0;},/** the player built here (else it is the coach's shape) */get mine(){return yours;},get fresh(){return fresh;},rewarded(){fresh=0;for(const e of undo)e.fresh=0;},
+  get canUndo(){return undo.length>0;},/** the player built here (else it is the coach's shape) */get mine(){return yours;},
   /** what a save holds */get castle(){return plan;},shape,missing,
   /** before a wave the player sent: Undo brings the castle back as it is now */mark(){if(!open)push(sim.snapshot());},
   /** a stroke starts */begin(){open=push(null);},
@@ -58,11 +57,11 @@ export function createSandPlan(sim:SandSim,mine:boolean){
     for(let i=0;i<n;i++){const d=e.delta[i];if(d===0)continue;h[i]=d>0?Math.max(Math.min(h[i],e.h0[i]),h[i]-d):Math.min(Math.max(h[i],e.h0[i]),h[i]-d);pack[i]=e.pack0[i];}
     const towers=copyTowers(sim.towers).filter(t=>t.alive&&!e.put.some(q=>same(q,t)));for(const t of towers){const p=e.plan.towers.find(q=>same(q,t));if(p)t.flag=p.flag;}
     sim.restore({...sim.snapshot(),h,pack,towers,walls:sim.walls.slice(0,e.walls0)},true);}
-   plan=e.plan;yours=e.mine;fresh=Math.min(fresh,e.fresh);return true;},
+   plan=e.plan;yours=e.mine;return true;},
   /** Reset: the castle as you built it. When the sea has taken nothing, back to the shape this beach started with. Both can be undone. */
   reset(preset:SandPreset):'mended'|'fresh'{const mend=missing()>MEND_FROM||sim.towers.filter(t=>t.alive).length<plan.towers.length;open=null;push(sim.snapshot());
    if(mend){sim.restore(shape(),true);return 'mended';}
-   const s=createSandSim(sim.grid);applyPreset(s,preset);const snap=s.snapshot();sim.restore(snap,true);plan={h:snap.h.slice(),pack:snap.pack.slice(),towers:copyTowers(snap.towers),walls:snap.walls.slice()};yours=false;fresh=0;return 'fresh';},
+   const s=createSandSim(sim.grid);applyPreset(s,preset);const snap=s.snapshot();sim.restore(snap,true);plan={h:snap.h.slice(),pack:snap.pack.slice(),towers:copyTowers(snap.towers),walls:snap.walls.slice()};yours=false;return 'fresh';},
  };
 }
 export type SandPlan=ReturnType<typeof createSandPlan>;
