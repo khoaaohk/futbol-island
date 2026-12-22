@@ -10,8 +10,7 @@
  *  - PROP   towers, flags, the goal, crumbs, the brush ring: vertex colour x instance colour, the same light bands.
  * Field texture (one per plot, RGBA float / half float, updated once per sim step): R sand height, G water depth, B wetness, A foam.
  * SAND-2 (Dec 21 2026): with `DETAIL` defined (the GPU tier, lib/sand/sandDetail.ts) the sand's height, normals, wetness, packing
- * and "fresh" sand come from the 2-3 cm detail texture (uDetail), the field's B carries the water's speed instead of wetness, and
- * the water's depth is the sim's water SURFACE over the fine sand (fine shorelines, lace and wet lines). Without it: v1, plus the
+ * and "fresh" sand come from the 2-3 cm detail texture (uDetail), and the water's depth is the sim's water SURFACE over the fine sand (fine shorelines, lace and wet lines). Without it: v1, plus the
  * beach relief (groundAt), finer foam, and the outer sea following the plot's own edge water (no hard plot edges in the backwash).
  * All positions are in plot metres (x along the shore 0..16, z from the sea 0..12); colours are written as display sRGB (the view
  * draws with tone mapping off).
@@ -23,7 +22,9 @@ uniform sampler2D uField,uDetail;
 uniform float uSea,uTime,uCellM,uDCell;
 float beach(float z){return z<12.?max(-1.3,-.5+.1*z):.7+.03*min(z-12.,8.);}
 `+GROUND_GLSL+/* glsl */`
-vec4 fieldAt(vec2 p){return texture2D(uField,p/vec2(16.,12.));}
+// the plot's two outer columns are held at sea level by the sim (its boundary): they are drawn as the first inner column, so a
+// backwash on the plot never shows a dry strip at its sides, and the outer sea beside the plot continues that inner water
+vec4 fieldAt(vec2 p){return texture2D(uField,clamp(p,vec2(2.5*uCellM,0.),vec2(16.-2.5*uCellM,12.))/vec2(16.,12.));}
 #ifdef DETAIL
 vec4 detailAt(vec2 p){return texture2D(uDetail,p/vec2(16.,12.));}
 float sandH(vec2 p){return detailAt(p).r+groundAt(p);}
@@ -41,6 +42,8 @@ varying vec3 vWorld;
 `+FIELD+/* glsl */`
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// the sim's wetness softened over ~2 cells (its 12.5 cm cells would show as a staircase along every wet edge)
+float wetAt(vec2 p){float k=uCellM*.75;return .25*(fieldAt(p+vec2(k,k)).b+fieldAt(p+vec2(-k,k)).b+fieldAt(p+vec2(k,-k)).b+fieldAt(p-vec2(k,k)).b);}
 void dissolve(){if(uAppear<1.&&hash(floor(gl_FragCoord.xy*.5))>uAppear)discard;}
 float bands(float l){return .7+.16*smoothstep(.2,.26,l)+.14*smoothstep(.5,.56,l)+.07*smoothstep(.8,.86,l);}
 // sand seen from above: p plot xz, h its height, n its normal, wet 0..1 (1 = just soaked, dries over 30 s), shade 0..1 (in the sun
@@ -55,8 +58,8 @@ vec3 sandLook(vec2 p,float h,vec3 n,float wet,float shade,float built,vec3 view,
  c*=1.-.07*fresh;
  c*=bands(l);
  // wet: dark while soaked, drying from the edges in blotches; a glossy film only on sand the water has just left
- float we=clamp(wet*1.35-.35*noise(p*7.3),0.,1.);
- c*=mix(vec3(1.),vec3(.7,.66,.6),smoothstep(0.,.55,we)*.9);
+ float we=clamp(wet*1.7-.55*noise(p*2.3)-.25*noise(p*11.)+.05,0.,1.);
+ c*=mix(vec3(1.),vec3(.7,.66,.6),smoothstep(0.,.9,we)*.9);
  float sheen=pow(max(dot(reflect(-uSun,n),view),0.),18.)*smoothstep(.8,1.,wet)*(1.-shade);
  return c+vec3(.9,.95,1.)*smoothstep(.45,.6,sheen)*.2;}
 // water of depth d over sand colour 'under'
@@ -79,10 +82,11 @@ export const SAND_FRAG=COMMON+/* glsl */`
 void main(){dissolve();
  vec2 p=vPos.xz;
 #ifdef DETAIL
- vec4 dd=detailAt(p);float e=uDCell,h=dd.r+groundAt(p),wet=dd.b,pk=dd.g,fresh=dd.a;
+ vec4 dd=detailAt(p);float e=uDCell,h=dd.r+groundAt(p),pk=dd.g,fresh=dd.a;
 #else
- vec4 f=fieldAt(p);float e=uCellM,h=f.r,wet=f.b,pk=1.,fresh=0.;
+ vec4 f=fieldAt(p);float e=uCellM,h=f.r,pk=1.,fresh=0.;
 #endif
+ float wet=wetAt(p);
  float hl=sandH(p-vec2(e,0.)),hr=sandH(p+vec2(e,0.)),hu=sandH(p-vec2(0.,e)),hd=sandH(p+vec2(0.,e));
  vec3 n=normalize(vec3(hl-hr,2.*e,hu-hd));
  // the sun's shadow through the height field: five steps towards the sun
@@ -120,6 +124,8 @@ void main(){dissolve();
  c+=vec3(1.)*.1*smoothstep(.72,.95,noise(vec2(p.x*1.3+uTime*.12,p.y*6.-uTime*.45)))*smoothstep(.05,.25,d);
  float lace=smoothstep(.024,.006,d)*(.45+.55*noise(p*16.+uTime))*(.7+.3*noise(p*60.));
  c=mix(c,vec3(1.),clamp(max(fm*.92,lace*.8),0.,1.));
+ // a steep water face (a bore's front, water spilling over a wall) is broken white water, not stretched ripples
+ float face=smoothstep(.3,.65,1.-n.y);c=mix(c,vec3(.95,.98,1.)*(.86+.14*noise(vec2(p.x*23.+p.y*9.,vWorld.y*40.-uTime*2.))),face*.8);
  gl_FragColor=vec4(c,1.);}`;
 // SAND-2: beside and in front of the plot the outer sea follows the plot's own EDGE water (fading to the open sea level over ~4 m),
 // so a wave that arrives unevenly along the plot, or its backwash, never shows the plot's straight edges against a flat sea.
@@ -139,9 +145,8 @@ void main(){dissolve();
  if(d>.004){vec3 under=sandLook(p,h,n,1.,0.,0.,view,0.,0.);under*=1.+.55*caustic(p)*smoothstep(0.,.07,d)*exp(-d*2.2);c=waterTint(under,d);
   vec2 rip=vec2(noise(p*5.+vec2(uTime*.7,0.))-.5,noise(p*5.+vec2(7.,uTime*.6))-.5)*.05;vec3 nw=normalize(vec3(rip.x,.25,rip.y));
   float spec=pow(max(dot(reflect(-uSun,nw),view),0.),70.);c+=vec3(1.)*smoothstep(.35,.55,spec)*.55;
-  vec2 cp=clamp(p,vec2(.02),vec2(15.98,11.98));float fm=foamLook(p,fieldAt(cp).a*exp(-length(p-cp)/2.5));
-  float lace=smoothstep(.024,.006,d)*(.45+.55*noise(p*16.+uTime));c=mix(c,vec3(1.),clamp(max(lace*.85,fm*.9),0.,1.));}
- else c=sandLook(p,h,n,smoothstep(uWetTo+.02,uWetTo-.02,h),0.,0.,view,0.,0.);
+  float lace=smoothstep(.024,.006,d)*(.45+.55*noise(p*16.+uTime));c=mix(c,vec3(1.),lace*.85);}
+ else{vec2 cp=clamp(p,vec2(0.),vec2(16.,12.));c=sandLook(p,h,n,max(smoothstep(uWetTo+.02,uWetTo-.02,h),wetAt(cp)*exp(-length(p-cp)/2.)),0.,0.,view,0.,0.);}
  // the rim fades into the island's own beach and sea
  float out_=max(max(-p.x,p.x-16.),max(-p.y*.62,p.y-12.));
  gl_FragColor=vec4(c,1.-smoothstep(3.5,8.5,out_));}`;

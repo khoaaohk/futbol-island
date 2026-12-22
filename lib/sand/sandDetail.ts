@@ -4,13 +4,13 @@
  * sim (lib/sand/sandSim.ts, 12.5 cm: the game's authority: sand budget, waves, towers, the coach).
  *
  * Per sim step (only while the sim is awake; the layer sleeps with it):
- *  - DOWN    the fine field averaged per CPU cell (a CPU-sized target);
+ *  - DOWN    the fine field sampled at each CPU cell's centre (a CPU-sized target);
  *  - UPDATE  one pass per fine cell: conservative slumping with the sim's own angles (packed sand stands at 73 deg, soaked packed
  *            sand at 56, loose at 34, under water at 29), the sim's water laid over the fine sand (the coarse water SURFACE meets
- *            the fine sand, so shorelines, wet lines and foam lace are fine-scale), fast water planing fine detail back to the
+ *            the fine sand, so shorelines, wet lines and foam lace are fine-scale), water loosening packed sand,
  *            coarse shape and unpacking it, wetness (1 = just soaked, dries over 30 s), "fresh" sand (moved in the last second,
  *            drawn darker and rougher), and the COUPLING: each CPU cell's fine mean is pulled to the sim's height, so the macro
- *            shape is always the sim's and only sub-cell detail is the GPU's own.
+ *            shape is always the sim's (at its cell centres) and only sub-cell detail is the GPU's own.
  *  - tools are mirrored at fine scale by STAMP passes (lib/sand/sandSim.ts SandHook): bucket towers with crisp sides, walls with
  *    CRENELLATIONS cut along their top, spade bites with a rough rim, grainy piles, smoothing.
  * No read-back in play (the probe below is for tests only). Undo / Try again restore the fine field from a GPU copy (half float).
@@ -50,9 +50,17 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 `+GROUND_GLSL;
 const VS=/* glsl */`in vec3 position;in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+// the fine field AT each CPU cell's centre (the sim's h is a point sample there: comparing it with a 4 x 4 box mean instead made the
+// coupling sharpen every curve, ringing at 25 cm: dimples and a dip at the plot's back edge)
 const DOWN=HEAD+/* glsl */`uniform sampler2D uD;uniform vec2 uCTx;
-void main(){float a=0.;for(int j=0;j<4;j++)for(int i=0;i<4;i++)a+=texture(uD,vUv+(vec2(float(i),float(j))-1.5)*.25*uCTx).r;o=vec4(a/16.,0.,0.,1.);}`;
-const UPDATE=HEAD+/* glsl */`uniform sampler2D uD,uC,uDown;uniform float uDt,uKc;
+void main(){o=vec4(texture(uD,vUv).r,0.,0.,1.);}`;
+const UPDATE=HEAD+/* glsl */`uniform sampler2D uD,uC,uDown;uniform float uDt,uKc;uniform vec2 uCSize;
+// the sim's ground interpolated exactly as the field texture interpolates (bilinear between CPU cell centres, clamped at the
+// rim): comparing the texture's bilinear height with the exact ground left a bias at the plot's back edge that rang at 25 cm
+float groundC(vec2 uv){vec2 t=uv*uCSize-.5,i=floor(t),f=fract(t),cs=vec2(16.,12.)/uCSize;
+ vec2 a=clamp(i,vec2(0.),uCSize-1.),b=clamp(i+1.,vec2(0.),uCSize-1.);
+ float g00=groundAt((a+.5)*cs),g10=groundAt((vec2(b.x,a.y)+.5)*cs),g01=groundAt((vec2(a.x,b.y)+.5)*cs),g11=groundAt((b+.5)*cs);
+ return mix(mix(g00,g10,f.x),mix(g01,g11,f.x),f.y);}
 float tanFor(float packHi,float wetHi,bool under){return packHi>.5?(under?1.5:3.2):under?.55:wetHi>.3?1.:.68;}
 void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  vec4 c=texture(uC,vUv);float depth=c.g>.002?max(0.,c.r+c.g-h):0.;
@@ -63,14 +71,16 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
   bool nHi=diff>0.;float packHi=nHi?nb.g:d.g,wetHi=nHi?nb.b:d.b,hLo=nHi?h:hn;vec4 cl=texture(uC,nHi?vUv:uv2);
   bool under=cl.g>.002&&cl.r+cl.g-hLo>.012;float T=tanFor(packHi,wetHi,under)*uCellF;if(ad<=T)continue;
   float m=min((ad-T)*.2,(ad-T)*(under?2.4:6.)*uDt*2.);dh+=nHi?m:-m;if(nHi)landed+=m;}
+ // loose sand creeps: a little conservative smoothing rounds slumped cones and crumbs (packed sand keeps its crisp edges)
+ {float q=0.;for(int k=0;k<4;k++){vec2 off=k==0?vec2(-1,0):k==1?vec2(1,0):k==2?vec2(0,-1):vec2(0,1),uv2=clamp(vUv+off*uTx,vec2(0.),vec2(1.));
+   vec4 nb=texture(uD,uv2);float pa=max(nb.g,d.g);q+=(nb.r+groundAt(P(uv2))-h)*(1.-smoothstep(.3,.6,pa));}dh+=q*.06;}
  float R=d.r+dh,pk=d.g;if(landed>.0015)pk=min(pk,.35);/* what slid down lands loose */
  // the coupling: this CPU cell's fine mean -> the sim's height there
- float cb=c.r-g;R+=uKc*(cb-texture(uDown,vUv).r);
- // fast water planes the fine detail back to the sim's shape and loosens it
- if(depth>.005&&c.b>.42)R+=(cb-R)*min(1.,(c.b-.42)*1.4*uDt);
+ float cb=c.r-groundC(vUv);R+=uKc*(cb-texture(uDown,vUv).r);
+ // water loosens packed fine sand (the sim's own erosion reaches the fine field through the coupling)
  if(depth>.02)pk=max(0.,pk-.42*uDt);
  R=max(R,-.45);
- float wet=depth>.003?1.:max(0.,d.b-uDt/30.);
+ float wet=c.b;/* the sim's wetness (smooth); a fine-depth test drew a dotted 12.5 cm lattice at every wet edge */
  float fresh=max(d.a-uDt/1.1,clamp(abs(R-d.r)/.005,0.,1.));
  o=vec4(R,pk,wet,fresh);}`;
 const STAMP=HEAD+/* glsl */`uniform sampler2D uD;uniform int uMode;uniform vec4 uA,uB,uBox;
@@ -115,7 +125,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  const mat=(fragmentShader:string,u:Record<string,T.IUniform>)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader,uniforms:{...shared,...u},depthTest:false,depthWrite:false});
  const M={
   down:mat(DOWN,{uD:{value:null},uCTx:{value:new T.Vector2(1/cc,1/cr)}}),
-  update:mat(UPDATE,{uD:{value:null},uC:{value:coarse},uDown:{value:down.texture},uDt:{value:1/30},uKc:{value:.5}}),
+  update:mat(UPDATE,{uD:{value:null},uC:{value:coarse},uDown:{value:down.texture},uDt:{value:1/30},uKc:{value:.35},uCSize:{value:new T.Vector2(cc,cr)}}),
   stamp:mat(STAMP,{uD:{value:null},uMode:{value:0},uA:{value:new T.Vector4()},uB:{value:new T.Vector4()},uBox:{value:new T.Vector4()}}),
   fromCoarse:mat(FROM_COARSE,{uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)}}),
   copy:mat(COPY,{uD:{value:null}}),
@@ -154,6 +164,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  let ready=false;
  return {hook,stats,cols,rows,cellF,
   /** the current fine field (changes every pass: read it after flush) */get texture(){return a.texture;},
+  /** tests: the current target (read-back) */get target(){return a;},
   /** Run the queued stamps, then (when the sim stepped) one update. Call after the CPU field texture was refreshed. */
   flush(stepDt:number){if(!ready){ready=true;queue.unshift(()=>{pass(M.fromCoarse,b,null);swap();});}
    for(let i=0;i<queue.length;i++)queue[i]();queue.length=0;

@@ -14,7 +14,7 @@
 //     equals the sim's groundAt, the relief bends water lines (no ruler-straight wet edge) and fades to 0 at the plot's rim
 // 10. SAND-2 half float: a JS mirror of the detail layer's slump + coupling (lib/sand/sandDetail.ts UPDATE) run with every value
 //     rounded to half float: sand is conserved, a packed tower stands dry and slumps under water, nothing goes NaN, half ~ float
-//     (the same path runs in a real browser with &sand_gpu=half: _recovery-nov20/sand2/drv-gpu.cjs, __sand.detailProbe())
+//     (the real shaders run in float AND half float in a browser: tests/sand-detail-browser.cjs; in the game: &sand_gpu=half)
 // Run: node tests/sand-sim.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');

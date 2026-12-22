@@ -66,7 +66,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const data=floatOk?new Float32Array(n*4):new Uint16Array(n*4);
  const field=new T.DataTexture(data,cols,rows,T.RGBAFormat,floatOk?T.FloatType:T.HalfFloatType);field.minFilter=field.magFilter=T.LinearFilter;field.wrapS=field.wrapT=T.ClampToEdgeWrapping;field.generateMipmaps=false;
  function pack(){const {h,w,wet,foam}=sim;
-  const b=detail?sim.vel:wet;/* GPU tier: B = the water's speed (the detail layer keeps its own wetness) */
+  const b=wet;
   if(floatOk){const d=data as Float32Array;for(let i=0,k=0;i<n;i++,k+=4){d[k]=h[i];d[k+1]=w[i];d[k+2]=b[i];d[k+3]=foam[i];}}
   else{const d=data as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0;i<n;i++,k+=4){d[k]=f(h[i]);d[k+1]=f(w[i]);d[k+2]=f(b[i]);d[k+3]=f(foam[i]);}}
   field.needsUpdate=true;}
