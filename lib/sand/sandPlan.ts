@@ -45,6 +45,7 @@ export function createSandPlan(sim:SandSim,mine:boolean){
  return {
   get canUndo(){return undo.length>0;},/** the player built here (else it is the coach's shape) */get mine(){return yours;},get fresh(){return fresh;},rewarded(){fresh=0;for(const e of undo)e.fresh=0;},
   /** what a save holds */get castle(){return plan;},shape,missing,
+  /** before a wave the player sent: Undo brings the castle back as it is now */mark(){if(!open)push(sim.snapshot());},
   /** a stroke starts */begin(){open=push(null);},
   /** the stroke is over. `did` = it changed something */
   end(did:boolean){if(!open)return;open=null;if(!did){undo.pop();return;}settle();yours=true;plan.walls=sim.walls.slice();

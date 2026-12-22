@@ -6,7 +6,7 @@ import styles from './SandHud.module.css';
 /**
  * SANDCASTLE "Hold the Line" (Dec 21 2026, `lag_sand`): the building view's controls, over the island canvas (lib/sand/sandRoom.ts
  * draws; this layer is transparent). SAND-3, owner: "very intuitive for kids and easy to use": it works without reading. Four buttons
- * at the top (Camera, Undo, Reset left; Done right), five separate pictures of what each tool makes at the bottom, nothing else: no
+ * at the top (Camera, Undo, Reset left; Done right), five separate pictures of what each tool makes at the bottom, the round Big wave button apart from them, nothing else: no
  * title, no counters, no text over the sand. A first visit shows a hand drawing a wall until the first touch; the coach says one short
  * football line about once a minute, just above the tools. One finger builds, two fingers move the camera (sandRoom.ts).
  */
@@ -46,6 +46,7 @@ export default function SandHud({room}:{room:SandRoom}){
   </header>}
   {play&&<footer className={styles.bottom}>
    <div role="status" className={styles.say}>{v.coach&&<p className={styles.coach} data-sand-coach="">{v.coach}</p>}</div>
+   <button type="button" className={styles.wave} data-sand-bigwave="" data-resting={v.resting} aria-disabled={v.resting} onClick={()=>room.bigWave()}><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#1d6f86" d="M2 36c7 0 9-6 11-13C16 11 24 4 34 4c7 0 12 5 12 11-3-4-8-5-11-2-4 4 0 13 11 14v9z"/><path fill="#fff" d="M34 4c7 0 12 5 12 11-3-4-8-5-11-2 1-3-1-5-5-4-7 1-12 8-14 15C18 12 25 4 34 4z"/><path fill="#bfe6ee" d="M4 36c8-1 12-5 16-9 3 5 13 8 26 7v2z"/></svg><span>Big wave</span></button>
    <nav className={styles.tools} aria-label="Tools">{TOOLS.map(t=><button key={t.id} type="button" data-sand-tool={t.id} aria-pressed={v.tool===t.id} onClick={()=>room.setTool(t.id)}><svg viewBox="0 0 48 46" aria-hidden="true">{t.icon}</svg><span>{t.label}</span></button>)}</nav>
   </footer>}
  </div>;

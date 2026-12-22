@@ -95,6 +95,8 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** The waves roll from now on, for ever (sandSea.ts). The same seed = the same sea. `gentle` = seconds of small waves only at first. */
  function startWaves(seed=1,gentle?:number){if(setOn)return;setOn=true;setT=0;waves=createSea(seed,cols,SAND_W,gentle);seen=null;watchTo=-1;report=null;wake();}
  function stopWaves(){if(!setOn)return;setOn=false;waves=null;watchTo=-1;seaRest();wake();}
+ /** The Big wave button: one large wave from the open sea (sandSea.ts). False = one is still about, or the sea is stopped. */
+ const bigWave=()=>{if(!waves||!waves.bigWave(setT))return false;wake();return true;};
  function seaDrive(q:SandSea){let a=0;for(let z=0,i=0;z<seaRows;z++){const off=SEA_ZONE-(z+.5)*cell;for(let x=0;x<cols;x++,i++){const v=BEACH.sea+q.at(setT,x,off);seaLv[i]=v;a+=v;}}sea=a/seaEnd;
   for(let z=seaRows;z<rows;z++){const off=SEA_ZONE-(z+.5)*cell;sideL[z]=BEACH.sea+q.at(setT,0,off);sideR[z]=BEACH.sea+q.at(setT,cols-1,off);}}
 
@@ -152,7 +154,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** A bigger wave is watched from its arrival until it has drained: did it reach the castle, did the ball stay dry? */
  function watch(dt:number,q:SandSea){
   for(const t of towers)if(t.alive&&towerHealth(t)<.55)t.alive=false;
-  const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&watchTo<0){watchTo=v.t0+v.rise+v.hold+v.fall+2.5;goalWet=0;wetBall=touched=moatSeen=false;ring.fill(0);upBefore=towers.filter(t=>t.alive).length;}}
+  const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&(watchTo<0||v.sent)){watchTo=v.t0+v.rise+v.hold+v.fall+2.5;goalWet=0;wetBall=touched=moatSeen=false;ring.fill(0);upBefore=towers.filter(t=>t.alive).length;}}
   if(watchTo<0)return;
   let g=0;for(const i of goalCells)g+=w[i];g/=goalCells.length;if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(const c of ringCells)ring[c.k]+=w[c.i]*dt;
@@ -224,7 +226,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  function snapshot():SandSnapshot{const s:SandSnapshot={h:h.slice(),pack:pack.slice(),sand,towers:towers.map(t=>({...t})),walls:walls.slice()};hook?.snapshot(s);return s;}
  /** Put a field back. `keepSea` = while the waves roll: the sea and its water stay (sand taken from under water leaves the water where it
   * is, sand put back pushes it off), so an undo in the middle of a wave neither stops the sea nor makes water. */
- function restore(snap:SandSnapshot,keepSea=false){if(keepSea)for(let i=0;i<n;i++){const up=snap.h[i]-h[i];if(up>0&&w[i]>0)w[i]=Math.max(w[i]-up,Math.min(w[i],.02));}
+ function restore(snap:SandSnapshot,keepSea=false){if(keepSea)for(let i=0;i<n;i++){if(s[i]>0){lost+=s[i]*area;s[i]=0;}/* sand afloat belongs to the field that goes */const up=snap.h[i]-h[i];if(up>0&&w[i]>0)w[i]=Math.max(w[i]-up,Math.min(w[i],.02));}
   h.set(snap.h);pack.set(snap.pack);sand=snap.sand;towers.length=0;for(const t of snap.towers)towers.push({...t});walls.length=0;for(const w of snap.walls??[])walls.push(w);
   if(!keepSea){setOn=false;waves=null;watchTo=-1;seaRest();restWater();}wake();hook?.replaced('restore',snap);}
  /** The built shape as bytes: (h - base) in 6 mm steps, one byte a cell. */
@@ -240,7 +242,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   get asleep(){return asleep;},get steps(){return steps;},/** the last bigger wave's report, once */takeReport(){const r=report;report=null;return r;},
   /** sand in the field + in the water (m^3): with `lost` and the pile it only changes by what the tools add or take */
   volume(){let a=0;for(let i=0;i<n;i++)a+=h[i]-base[i]+s[i];return a*area;},
-  reset,wake,step,startWaves,stopWaves,towerHealth,tower,wall,dig,pile,smooth,flagAt,snap,canAdd,canDig,snapshot,restore,encode,decode,restWater};
+  reset,wake,step,startWaves,stopWaves,bigWave,towerHealth,tower,wall,dig,pile,smooth,flagAt,snap,canAdd,canDig,snapshot,restore,encode,decode,restWater};
 }
 export type SandSim=ReturnType<typeof createSandSim>;
 /** The byte a cell at exactly beach height encodes to (decode keeps those cells exact). */
