@@ -66,7 +66,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  // A cell-to-cell zigzag only dies out while 4 k + 2 s + 8 nu < 2 (k = (wave speed dt / cell)^2, s = (|u| + |w|) dt / cell): over that
  // it grows into a checkerboard. So the speed cap and nu both follow from what k leaves, in every cell
  float room=1.8-4.*G*max(c.r,max(R.r,U.r))*uDt*uDt/(uC*uC);cap=min(uMax,.36*max(.5,room)*uC/uDt);
- {float nu=min(.012+.015*smoothstep(.15,.4,c.r)/* no train of ripples behind a crest */+.075*max(smoothstep(.1,.7,c.a),1.-smoothstep(.01,.04,c.r)),max(0.,room-2.*(abs(u)+abs(w))*uDt/uC)*.125),kx=1.-step(c.r*R.r,0.),kz=1.-step(c.r*U.r,0.);u+=kx*nu*(L.g+R.g+U.g+D.g-4.*u);w+=kz*nu*(L.b+R.b+U.b+D.b-4.*w);}
+ {float nu=min(.012+.075*max(smoothstep(.1,.7,c.a),1.-smoothstep(.01,.04,c.r)),max(0.,room-2.*(abs(u)+abs(w))*uDt/uC)*.125),kx=1.-step(c.r*R.r,0.),kz=1.-step(c.r*U.r,0.);u+=kx*nu*(L.g+R.g+U.g+D.g-4.*u);w+=kz*nu*(L.b+R.b+U.b+D.b-4.*w);}
  // SAND-12: what the run-up has spent runs home: on the beach a sheet that no longer climbs feels a steeper slope than it lies on (the nearly level back beach would hold it for half a minute). Not in a moat
  {float to=TOSEA(p);if(c.r>0.&&h>uSea-.02&&w*to<.25){float b=h-texelFetch(uB,p,0).r;aw+=to*PULL*uC*smoothstep(-.02,.12,h-uSea)*smoothstep(-.06,-.02,b)*(1.-smoothstep(-.05,.25,w*to));}}
  // open sides: what reaches them leaves (radiation), nothing is held to a level there, so no kink
@@ -192,7 +192,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  // packed sand: water on it or against it loosens it, in lumps (some parts hold longer), so walls let go in soft pieces
  {float lump=texelFetch(uB,p,0).g;/* hand-sized pieces and larger: finer ones left ribs and slabs */float lowW=max(max(R.r<c.r-uC?wR.r:0.,L.r<c.r-uC?wL.r:0.),max(U.r<c.r-uC?wU.r:0.,D.r<c.r-uC?wD.r:0.));
   float wash=(d>.012?.02+.22*max(0.,sp-.2)+.9*pow(max(0.,sp-.55),2.):0.)+(lowW>.012?.025+.09*smoothstep(.02,.2,lowW)+.22*smoothstep(.16,.45,lowW):0.);
-  wash=min(wash,.105);/* the giant takes a wall in seconds, not in one: foot first, standing in the water */
+  wash=min(wash,.12);/* the giant takes a wall in seconds, not in one: foot first, standing in the water */
   if(c.g>.45)c.g=max(.45,c.g-uErode*uDt*wash*lump*1.45);
   // a piece gives way as a whole: what is soaked and soft softens the standing sand beside it
   if(c.g>.45&&c.b>.4){vec4 q4=vec4(R.g,L.g,U.g,D.g),up=smoothstep(vec4(.06),vec4(.14),vec4(R.r,L.r,U.r,D.r)-base)*step(vec4(.5),vec4(R.b,L.b,U.b,D.b));vec4 s4=up*max(vec4(0.),c.g-q4);c.g-=uErode*uDt*.32*max(max(s4.x,s4.y),max(s4.z,s4.w))*(.4+lump);}
