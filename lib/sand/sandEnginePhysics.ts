@@ -15,7 +15,7 @@ import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandSho
 import {PHYS_SEA,decodeSave,waveOf,sandGround as openGround,barGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
 import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
-import {loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
+import {digBank,BANK_R,loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,viewsAt} from './sandArea';
 import type {SandEngine,SandEngineCtx,SandPlay,SandPlanApi} from './sandEngine';
 import type {PropsStep} from './sandProps';/* SAND-10 */
@@ -168,6 +168,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const put=(t:readonly SandTower[],w:readonly SandWallSeg[])=>{towers.length=0;towers.push(...copyT(t));walls.length=0;walls.push(...w);rising.length=0;};
  function preset(p:SandPreset){phys.reset();put([],[]);planTowers=[];planWalls=[];
   for(const [x0,z0,x1,z1,r,depth] of p.digs??[]){const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let k=0;k<3;k++)for(let i=0;i<=n;i++)dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);flush();}
+  for(const [x,z,h] of digBank(p.digs))pile(x,z,BANK_R,h);flush();
   for(const w of p.walls)wallPath([[w[0],w[1]],[w[2],w[3]]],w[4]);for(const t of p.towers)tower(t[0],t[1],t[2]);planWalls=walls.slice();mine=false;}
  const plan:SandPlanApi={props:null,get canUndo(){return undo.length>0;},get mine(){return mine;},get castle(){return {towers:planTowers,walls:planWalls};},
   mark(){const k=undo.length;if(k>1&&undo[k-1].wave&&undo[k-2].wave)phys.release(undo.pop()!.shot);push(true);},begin(){open=push();},

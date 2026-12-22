@@ -37,7 +37,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
  {id:'coral-cay',/* SAND-13: 11 m west: the old place lay over the bend of the beach */x:579.92,z:-258.68,y:-.105,sx:.1086,sz:-.9941,back:18,/* very shallow and clear, water far out */shore:{lobes:[[-1.7,2.5,3.2],[.9,12,5]],shift:17.9,cusps:.9,face:-.037,deep:.38},feel:{height:.7,long:1.2,slant:1.2},
   place:'Coral Cay',title:'Keeper and a moat',
   lesson:'A moat slows the wave. The wall behind it is short.',
-  preset:{towers:[[8,8.6,5]],walls:[W(6.6,8.7,9.4,8.7,'m')],digs:[[5.6,7.3,10.4,7.3,.42,.3]]}},
+  preset:{towers:[[8,8.6,5]],walls:[W(6.6,8.7,9.4,8.7,'m')],digs:[/* SAND-16: a bow round the keeper, dug by hand (it was one straight capsule) */[5.35,8.05,6.15,7.4,.36,.32],[6.15,7.4,7.4,7.05,.42,.36],[7.4,7.05,8.8,7.1,.45,.38],[8.8,7.1,9.95,7.5,.41,.36],[9.95,7.5,10.6,8.1,.35,.31]]}},
  {id:'summit',/* SAND-13: was at 630, 244; now by the boulders of the south-west shore, 267 m from the sandbar */x:523.93,z:223.22,y:-.08,sx:-.3371,sz:.9415,back:18,/* a steep pocket between boulders, livelier */shore:{lobes:[[-1.7,-1.5,2.6],[-1.9,15.5,3]],shift:21.2,cusps:.8,face:.07,deep:.72},feel:{height:1.3,long:.8,gap:.75,slant:1.4},
   place:'Summit Isle',title:'Free-kick wall',
   lesson:'A wall guards one side, the keeper the other. Mind the gap.',
@@ -56,9 +56,14 @@ export function spotToWorld(s:SandSpot,px:number,pz:number){const ix=-s.sx,iz=-s
 /** How far the "Build" pill reaches (m). */
 export const SAND_REACH=6.5;
 
+/** SAND-16: the sand that came out of a moat lies along its two sides in small uneven heaps: x, z, height. Both engines pile it. */
+export const BANK_R=.2;
+export function digBank(digs:SandPreset['digs']):[number,number,number][]{const o:[number,number,number][]=[];for(const [x0,z0,x1,z1,r] of digs??[]){const L=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/L,uz=(z1-z0)/L;for(let s=.1;s<L;s+=.19)for(const e of [-1,1]){const x=x0+ux*s,z=z0+uz*s,n=Math.sin(x*7.3+z*3.1+e*2)+Math.sin(x*3.7+e),d=r+.17+.05*n;o.push([x-uz*d*e,z+ux*d*e,.03+.014*n]);}}
+ return o.filter(p=>p[2]>.008&&(digs??[]).every(([a,b,c,d,r])=>{const u=c-a,v=d-b,k=Math.max(0,Math.min(1,((p[0]-a)*u+(p[1]-b)*v)/(u*u+v*v)));return Math.hypot(p[0]-a-u*k,p[1]-b-v*k)>r+.05;}));}
 /** Build a spot's coach shape into a fresh sim. */
 export function applyPreset(sim:SandSim,p:SandPreset){sim.reset();
  for(const d of p.digs??[]){const [x0,z0,x1,z1,r,depth]=d,L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let pass=0;pass<3;pass++)for(let i=0;i<=n;i++)sim.dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);}
+ for(const [x,z,h] of digBank(p.digs))sim.pile(x,z,BANK_R,h);
  for(const w of p.walls)sim.wall(w[0],w[1],w[2],w[3],w[4],true);
  for(const t of p.towers)sim.tower(t[0],t[1],t[2],true);
  sim.restWater();}

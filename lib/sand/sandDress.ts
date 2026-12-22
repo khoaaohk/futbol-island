@@ -20,7 +20,7 @@ const out=dressOut;
 const hush=(x:number,z:number)=>.5+.5*Math.sin(x*1.13+1.7*Math.sin(z*.71+.6))*Math.sin(z*.97+1.3*Math.sin(x*.53));
 
 /** SAND-16: how deep in the lawn a point is (0 = its edge, about .8 m a unit; below 0 = sand): long tongues that run towards the castle and never reach it. */
-export const lawnAt=(x:number,z:number)=>{const g=Math.atan2(z-8.5,x-8),t=.5+.5*Math.sin(g*7+1.6*Math.sin(g*2.7+.8)+.7);return Math.max(-1,Math.min(3,(out(x,z)-1.35+1.9*t*t*t+.22*Math.sin(x*2.3+1.3*Math.sin(z*1.7))+.1*Math.sin(x*6.1+z*4.7))/.8));};
+export const lawnAt=(x:number,z:number)=>{const g=Math.atan2(z-8.5,x-8),t=.5+.5*Math.sin(g*7+1.6*Math.sin(g*2.7+.8)+.7);return Math.max(-1,Math.min(3,(out(x,z)-1.3*Math.max(0,8.6-z)-1.35+1.9*t*t*t+.22*Math.sin(x*2.3+1.3*Math.sin(z*1.7))+.1*Math.sin(x*6.1+z*4.7))/.8));};
 /** PURE: the pieces of one beach. `tall` = a phone held upright: only a few at the far back. */
 export function dressItems(spot:SandSpot,tall=false):DressItem[]{const kind=dressKind(spot),o:DressItem[]=[];if(kind==='bare')return o;
  const r=rng(spot.id.split('').reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)),put=(k:DressItem['k'],x:number,z:number,s:number)=>{o.push({k,x,z,s,a:r()*6.283,q:r()});};
