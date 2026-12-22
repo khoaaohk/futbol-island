@@ -101,7 +101,7 @@ export const WICK=.7,SOAK=.05,SOAKED=.85;
 /** SAND-6: a wave the player sent softens built sand faster (soak, unpack: extra times over, at the giant) and carries less of it off (erode), so it leaves mounds. A tap = the sea's own waves. Both layers use it. */
 export const SURGE={soak:8,unpack:2,erode:-.5} as const;
 const G=9.81,/* SAND-6: extra drag (1/s) on a thin sheet running back to the sea */BACK=1,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
- TAN_PACK=8/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
+ TAN_PACK=8/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.65,TAN_WET_SENT=.55,SLUMP_WET=2.4,/** loose sand under water slides slower */SLUMP_SOFT=1,SLUMP_DRY=6,/* SAND-4: a loose pile stands a few of the sea's own waves; the Wave button's (surge > 0) take it */LOOSE_SOFT=.5,LOOSE_SOFT_SENT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
 
 export type SandTower={x:number;z:number;/** ground it was built on */g:number;/** built height */h:number;flag:number;alive:boolean;/** 0..1 while it pops up (left out = standing) */up?:number;/** seconds since the sea melted it (the room's fade) */sunk?:number};
 export type SandSnapshot={h:Float32Array;pack:Float32Array;sand:number;towers:SandTower[];walls:SandWallSeg[]};
@@ -192,7 +192,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    if(wi<=.004){if(s[i]>0){h[i]+=s[i];s[i]=0;}if(pack[i]>.2&&pack[i]<1&&wet[i]<=SOAKED)pack[i]=Math.min(1,pack[i]+REPACK*dt);continue;}
    const v=vel[i];
    if(pack[i]>0&&wi>.02)pack[i]=Math.max(0,pack[i]-UNPACK*(1+SURGE.unpack*surge)*dt);/* soaked: packed sand lets go */
-   if(v>V_CRIT){const built=h[i]-base[i],soft=built>.015?(pack[i]>.5?1:LOOSE_SOFT):0/* the beach itself stays: only what was built or piled washes away */,room=surge>0&&built<.3?(built-.05)*.5/* a mound's foot stays: the ruins lie as low round mounds */:built-.01;
+   if(v>V_CRIT){const built=h[i]-base[i],soft=built>.015?(pack[i]>.5?1:surge>0?LOOSE_SOFT_SENT:LOOSE_SOFT):0/* the beach itself stays: only what was built or piled washes away */,room=surge>0&&built<.3?(built-.05)*.5/* a mound's foot stays: the ruins lie as low round mounds */:built-.01;
     let e=K_ERODE*(1+SURGE.erode*surge)*dt*(v-V_CRIT)*soft;if(e>room)e=room>0?room:0;if(e>0){h[i]-=e;s[i]+=e;}}
    if(s[i]>0){const d=Math.min(s[i],K_DEPOSIT*dt*s[i]*(v<V_CRIT?1:.2));h[i]+=d;s[i]-=d;}}
   // sediment rides the water
@@ -221,10 +221,10 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   const diag=(steps&1)===1,far=diag?cell*Math.SQRT2:cell;/* SAND-4: the axis neighbours one step, the diagonal ones the next: sand slides into round cones, not square pyramids */
   const one=(i:number,j:number)=>{let d=h[i]-h[j];
    // SAND-6: running water spreads loose sand flat (it lay in rows of cell-sized lumps after a big wave). Only what lies above the beach: moats keep their shape
-   if(wet[i]>.93&&wet[j]>.93&&pack[i]<.3&&pack[j]<.3){const p=h[i]-base[i],q=h[j]-base[j];if((p>.004||q>.004)&&p>-.02&&q>-.02){const v=vel[i]>vel[j]?vel[i]:vel[j],hi=p>q?p:q,m=(p-q)*(hi<.1?1-hi*5:hi<.2?.5:1)/* lumps go, low mounds stay longer, a sharp tip is rounded off */*(v>.12?.06+.12*(v>1?1:v):w[i]>.01?0:.06/* the water has just left: it settles */);h[i]-=m;h[j]+=m;d-=2*m;}}
-  const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET*far)return;if(wet[lo]>wet[hi]+.05)wet[hi]=Math.min(wet[lo]-.03,wet[hi]+WICK*dt);
-   const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK_WET+(TAN_PACK-TAN_PACK_WET)*(pack[hi]*2-1)/* the softer it got, the flatter it lies: a tower leans into a mound, it does not break off */):under?TAN_WET:h[hi]<base[hi]+DUG_TOP?DUG:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
-   const m=Math.min((ad-T)*.5,(ad-T)*(under?SLUMP_WET:SLUMP_DRY)*dt);h[hi]-=m;h[lo]+=m;
+   if(wet[i]>.93&&wet[j]>.93&&pack[i]<.3&&pack[j]<.3){const p=h[i]-base[i],q=h[j]-base[j];if((p>.004||q>.004)&&p>-.02&&q>-.02){const v=vel[i]>vel[j]?vel[i]:vel[j],/* SAND-4: the highest sand round the pair */hi=Math.max(p,q,h[i-1]-base[i-1],h[i-cols]-base[i-cols],h[j+1]-base[j+1],h[j+cols]-base[j+cols],h[i-cols-1]-base[i-cols-1],h[j+cols+1]-base[j+cols+1]),m=(p-q)*(hi<.1?1-hi*10:0)/* lumps go; a child's pile keeps its foot, so it stands a few waves (wash() rounds sharp tips) */*(v>.12?.06+.12*(v>1?1:v):w[i]>.01?0:.06/* the water has just left: it settles */);h[i]-=m;h[j]+=m;d-=2*m;}}
+  const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET_SENT*far)return;if(wet[lo]>wet[hi]+.05)wet[hi]=Math.min(wet[lo]-.03,wet[hi]+WICK*dt);
+   const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK_WET+(TAN_PACK-TAN_PACK_WET)*(pack[hi]*2-1)/* the softer it got, the flatter it lies: a tower leans into a mound, it does not break off */):under?(surge>0?TAN_WET_SENT:TAN_WET):h[hi]<base[hi]+DUG_TOP?DUG:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
+   const m=Math.min((ad-T)*.5,(ad-T)*(under?(packed||surge>0?SLUMP_WET:SLUMP_SOFT):SLUMP_DRY)*dt);h[hi]-=m;h[lo]+=m;
    if(pack[lo]>pack[hi]*.5)pack[lo]=pack[hi]*.5;/* what slides down lands loose */
    if(m>.01&&pack[hi]>.3){const k=(crumbCount++%CRUMBS)*3,x=hi%cols;crumbs[k]=(x+.5)*cell;crumbs[k+1]=h[hi];crumbs[k+2]=((hi-x)/cols+.5)*cell;}};
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x;if(diag){if(z<rows-MARGIN-1){if(x<cols-MARGIN-1)one(i,i+cols+1);if(x>MARGIN)one(i,i+cols-1);}}else{if(x<cols-MARGIN-1)one(i,i+1);if(z<rows-MARGIN-1)one(i,i+cols);}}
