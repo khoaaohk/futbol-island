@@ -466,7 +466,10 @@ export function createSandRoom(ports:SandRoomPorts){
     else D.copy(L).multiply(tmpV.set(.62,.61,.72));
     fl.forEach((f,i)=>{if(ok&&f)flagTints[i].setRGB(f[0]/L.x,f[1]/L.y,f[2]/L.z);});}
    /* the sand keeps the island's own colour, untinted (owner, Dec 22) */
-   /* Dec 22: these are read along the sea, where it is darker; looked down on, as here, the island's sea is this much paler (measured in pairs of both views) */if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(Math.min(1,w[0]*1.15),Math.min(1,w[1]*1.065),Math.min(1,w[2]*1.04));if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(Math.min(1,o[0]*1.45),Math.min(1,o[1]*1.115),o[2]);
+   /* Dec 22: these are read along the sea from the look-out, where a beach's sky and glare change them (blue here, lilac there); looked down on, as in this view, the island's sea has one hue by day and at
+    * sunset (144,182,190 and 131,165,170 of 255, measured in pairs of both views): that hue, as bright as this beach's own reading. By night the reading stays. */
+   const seen2=(v:readonly number[]|null|undefined,to:T.Vector3,r:number)=>{if(!v||!(v[2]>v[0]+.08))return;const B=Math.min(.765,v[2]),k=Math.max(0,Math.min(1,(v[2]-.58)/.07));to.set(v[0]+(r*B-v[0])*k,v[1]+(.963*B-v[1])*k,v[2]+(B-v[2])*k);};
+   seen2(w,U.uSeaCol.value,.785);seen2(o,U.uDeepCol.value,.765);
    blend=save.b;}catch{/* keep the defaults */}
   const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x/l.x,c.y/l.y,c.z/l.z);}
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
