@@ -13,9 +13,9 @@
 import * as T from 'three';
 import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
 import {PHYS_SEA,decodeSave,waveOf,sandGround as openGround,barGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
-import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
+import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
-import {loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
+import {digBank,BANK_R,loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,viewsAt} from './sandArea';
 import type {SandEngine,SandEngineCtx,SandPlay,SandPlanApi} from './sandEngine';
 import type {PropsStep} from './sandProps';/* SAND-10 */
@@ -69,11 +69,11 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const {renderer,render,spot}=ctx,gl=renderer.getContext() as WebGL2RenderingContext;const q=(k:string)=>{try{return new URLSearchParams(window.location.search).get(k);}catch{return null;}};
  const format=pickPhysFormat(gl,q('sand_gpu'));if(!format)return null;
  /* a tall screen shows the castle and nothing else (owner): the sand covers what stands on the beach, so nothing is in the way and the beach goes on */
- const alone=ctx.aspect<1,area=bar?areaFor(ctx.aspect,0,99,true):alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look);let obst=obstacleField(spot,[...(alone?[]:ctx.obstacles??[]),...(ctx.dress??[])],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
+ const alone=ctx.aspect<1,area=bar?areaFor(ctx.aspect,0,99,true,spot.id,ctx.coarse):alone?areaFor(ctx.aspect,Math.max(20.5,spot.back),0,false,spot.id):areaFor(ctx.aspect,spot.back,spot.look,false,spot.id,ctx.coarse);let obst=obstacleField(spot,[...(alone?[]:ctx.obstacles??[]),...(ctx.dress??[])],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
- /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-.25};
+ /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-BALL_OUT};
  const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,bar,rocks:ctx.rocks?.filter(r=>r.x>area.x0-r.r&&r.x<area.x0+area.w+r.r),cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
  let phys=make();
 
@@ -176,6 +176,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const put=(t:readonly SandTower[],w:readonly SandWallSeg[])=>{towers.length=0;towers.push(...copyT(t));walls.length=0;walls.push(...w);rising.length=0;};
  function preset(p:SandPreset){phys.reset();put([],[]);planTowers=[];planWalls=[];
   for(const [x0,z0,x1,z1,r,depth] of p.digs??[]){const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let k=0;k<3;k++)for(let i=0;i<=n;i++)dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);flush();}
+  for(const [x,z,h] of digBank(p.digs))pile(x,z,BANK_R,h);flush();
   for(const w of p.walls)wallPath([[w[0],w[1]],[w[2],w[3]]],w[4]);for(const t of p.towers)tower(t[0],t[1],t[2]);planWalls=walls.slice();mine=false;}
  const plan:SandPlanApi={props:null,get canUndo(){return undo.length>0;},get mine(){return mine;},get castle(){return {towers:planTowers,walls:planWalls};},
   mark(){const k=undo.length;if(k>1&&undo[k-1].wave&&undo[k-2].wave)phys.release(undo.pop()!.shot);push(true);},begin(){open=push();},
@@ -213,7 +214,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    if(alive||dirty||stale||mix!==wasMix){pass(M.view,view);stats.view++;wasMix=mix;stale=false;foamFor=6;}
    if(foamFor>0&&dt>0){foamFor-=dt;M.foam.uniforms.uP.value=fa.texture;M.foam.uniforms.uDt.value=Math.min(dt,.1);pass(M.foam,fb);stats.foam++;const t=fa;fa=fb;fb=t;uniforms.uFoam.value=fa.texture;}
    void hand;return moved||dirty;},
-  views:a=>viewsAt(a,bar).map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
+  views:a=>viewsAt(a,bar,spot.id,ctx.coarse).map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
   save,saveAfter:2.5,
   lighter(){const next:PhysTier|null=tier==='wide'?'phone':tier==='phone'?'light':null;if(!next||force||rising.length||open)return false;const old=phys,v=view,a=fa,b=fb;tier=next;
    try{phys=make(old);}catch(e){console.error('sand: no lighter tier',e);return false;}clock=phys.time-seaTime;targets();/* the white water goes on where it was */quad.material=M.foam;M.foam.uniforms.uP.value=a.texture;M.foam.uniforms.uDt.value=0;phys.bind(both);pass(M.view,view);pass(M.foam,fa);uniforms.uFoam.value=fa.texture;

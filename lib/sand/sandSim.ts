@@ -41,6 +41,8 @@ export type SandHook={/** a bucket tower, `k` (0..1) of the way up */tower(x:num
 export type SandWallSeg=[number,number,number,number,WallSize];
 /** The goal the defence protects (metres): the coach watches whether the ball there stays dry. */
 export const GOAL={x:8,z:10.2,r:.75} as const;
+/** The ball's first place, this far out from the goal: clear of the bar from the sea and from the land (SAND-16; it was .25, half behind the bar). */
+export const BALL_OUT=.65;
 /** The open sea: this many metres from the sea edge (and the two side columns) are held at sea level. */
 export const SEA_ZONE=2.2;
 /** Unused since SAND-4 (unlimited sand): kept for old saves and presets. */
@@ -147,7 +149,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  const ring=new Float64Array(3);
  const gx=(x:number)=>Math.max(0,Math.min(cols-1,Math.floor(x/cell))),gz=(z:number)=>Math.max(0,Math.min(rows-1,Math.floor(z/cell)));
  const interior=(x:number,z:number)=>x>=MARGIN&&x<cols-MARGIN&&z>=MARGIN&&z<rows-MARGIN;
- /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-.25};
+ /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-BALL_OUT};
  const inGoal=(x:number,z:number,pad=0)=>(x-goal.x)**2+(z-goal.z)**2<(GOAL.r+pad)**2;
  const ballCells:number[]=[],ringCells:{i:number;k:number}[]=[];
  function around(){ringCells.length=0;for(let z=gz(goal.z-1.6);z<=gz(goal.z+1.6);z++)for(let x=gx(goal.x-1.6);x<=gx(goal.x+1.6);x++){const mx=(x+.5)*cell,mz=(z+.5)*cell,d=Math.hypot(mx-goal.x,mz-goal.z);

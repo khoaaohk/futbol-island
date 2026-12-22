@@ -16,7 +16,7 @@ const mem=new Map();globalThis.localStorage={getItem:k=>mem.has(k)?mem.get(k):nu
 const lib=n=>require(path.join(ROOT,'lib/sand/'+n+'.ts')),S=lib('sandSim'),P=lib('sandSpots'),Q=lib('sandPlan'),R=lib('sandProps'),H=lib('sandGrab'),T=require('three');
 let passed=0;const ok=(name,fn)=>{try{fn();passed++;}catch(e){console.error('FAIL',name);throw e;}};
 const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol,`${msg??''}: ${a} vs ${b}`),at=(p,x,z,msg)=>{near(p.x,x,.011,msg);near(p.z,z,.011,msg);};
-const preset=P.sandSpot('north-west').preset,empty=P.sandSpot('summit').preset;
+const preset=P.sandSpot('north-west').preset,empty={towers:[],walls:[]}/* SAND-16: summit has a castle now */;
 function beach(shape=preset,grid=S.GRID_FINE){const sim=S.createSandSim(grid);P.applyPreset(sim,shape);const plan=Q.createSandPlan(sim,false),cell=(x,z)=>Math.floor(z/sim.cell)*sim.grid.cols+Math.floor(x/sim.cell);
  const up=(x,z)=>sim.h[cell(x,z)]-sim.base[cell(x,z)],props=R.createSandProps({area:{x0:0,z0:0,w:S.SAND_W,d:S.SAND_D},sea:S.BEACH.sea,ground:S.groundAt,up,clear:()=>99,towers:sim.towers,walls:sim.walls,place:sim.place});plan.props=props.port;
  const step=f=>{plan.begin();f();plan.end(true);};return {sim,plan,props,up,step};}
@@ -27,15 +27,15 @@ ok('1 places',()=>{const {props,sim}=beach();for(const [x,z] of [[2,6],[13,5],[8
  assert.equal(props.nearest('ball',NaN,3),null);const t=performance.now();for(let i=0;i<50;i++)props.nearest('goal',7.9,7.6);assert.ok((performance.now()-t)/50<8,'cheap');});
 
 ok('2 undo, reset, delete',()=>{for(const g of [S.GRID_FINE,S.GRID_LIGHT]){const {props,plan,step,sim}=beach(preset,g),h=sim.h.slice();step(()=>props.moveGoal({x:3,z:9}));step(()=>props.moveBall({x:12,z:5}));at(props.goal,3,9);at(sim.goal,3,9);at(sim.ball,12,5);
-  assert.ok(plan.mine&&plan.canUndo);step(()=>sim.dig(8,5,.46,.3));props.drift(12.5,5.5);plan.undo();at(props.ball,12.5,5.5,'taking back a dig leaves the ball where the sea put it');plan.undo();at(props.ball,8,9.95);at(props.goal,3,9,'one step = one thing');plan.undo();at(props.goal,8,10.2);at(sim.goal,8,10.2);assert.ok(!plan.canUndo&&sim.h.every((v,i)=>Math.abs(v-h[i])<1e-5));
+  assert.ok(plan.mine&&plan.canUndo);step(()=>sim.dig(8,5,.46,.3));props.drift(12.5,5.5);plan.undo();at(props.ball,12.5,5.5,'taking back a dig leaves the ball where the sea put it');plan.undo();at(props.ball,8,9.55);at(props.goal,3,9,'one step = one thing');plan.undo();at(props.goal,8,10.2);at(sim.goal,8,10.2);assert.ok(!plan.canUndo&&sim.h.every((v,i)=>Math.abs(v-h[i])<1e-5));
   // delete and back
   const t=sim.towers[0],c=t.flag;let f;step(()=>{f=props.moveFlag(t,{x:3,z:5});});assert.equal(sim.towers[0].flag,-1);assert.deepEqual(props.flags,[{x:3,z:5,flag:c}]);step(()=>props.moveFlag(f,null));assert.equal(props.flags.length,0);plan.undo();assert.equal(props.flags.length,1);step(()=>props.moveFlag(sim.towers[1],null));assert.equal(sim.towers[1].flag,-1);plan.undo();assert.equal(sim.towers[1].flag,1);
   // reset: nothing to mend = the beach's first shape, everything home, and Undo brings it back
   step(()=>props.moveGoal({x:4,z:9.4}));assert.equal(plan.reset(preset),'fresh');at(props.goal,8,10.2);at(sim.goal,8,10.2);assert.equal(props.flags.length,0);assert.deepEqual(sim.towers.map(q=>q.flag),preset.towers.map(q=>q[2]));plan.undo();at(props.goal,4,9.4);assert.equal(props.flags.length,1);assert.equal(sim.towers[0].flag,-1);
   // something to mend: the castle as built, the things as put
-  props.drift(2,4);props.wash(props.flags[0]);for(let i=0;i<sim.h.length;i++)if(sim.h[i]-sim.base[i]>.3)sim.h[i]-=.25;assert.equal(plan.reset(preset),'mended');at(props.goal,4,9.4);at(props.ball,8,9.95,'the ball is back');assert.equal(props.flags.length,1,'and the flag the sea took');assert.equal(sim.towers[0].flag,-1);
+  props.drift(2,4);props.wash(props.flags[0]);for(let i=0;i<sim.h.length;i++)if(sim.h[i]-sim.base[i]>.3)sim.h[i]-=.25;assert.equal(plan.reset(preset),'mended');at(props.goal,4,9.4);at(props.ball,8,9.55,'the ball is back');assert.equal(props.flags.length,1,'and the flag the sea took');assert.equal(sim.towers[0].flag,-1);
   // a sent wave: Undo brings all of it back
-  plan.mark();props.drift(5,3);props.wash(props.flags[0]);plan.undo();at(props.ball,8,9.95);assert.equal(props.flags.length,1);}});
+  plan.mark();props.drift(5,3);props.wash(props.flags[0]);plan.undo();at(props.ball,8,9.55);assert.equal(props.flags.length,1);}});
 
 ok('3 flags',()=>{const {props,sim,step}=beach(),[a,b]=sim.towers;assert.equal(props.bare(a.x,a.z),null);let f;step(()=>{f=props.moveFlag(a,{x:2,z:9});});assert.equal(props.bare(a.x+.2,a.z),a);step(()=>{f=props.moveFlag(b,a);});assert.equal(f,a);assert.equal(a.flag,1);assert.equal(b.flag,-1);
  step(()=>{f=props.paint(a,6);});assert.equal(a.flag,2);step(()=>{f=props.paint(props.flags[0],6);});assert.equal(f.flag,1);assert.equal(props.flags.length,1);step(()=>props.moveFlag(f,b));assert.equal(b.flag,1);assert.equal(props.flags.length,0);
@@ -43,7 +43,7 @@ ok('3 flags',()=>{const {props,sim,step}=beach(),[a,b]=sim.towers;assert.equal(p
 
 ok('4 saves',()=>{const spot=P.sandSpot('north-west'),{props,sim,plan,step}=beach();step(()=>props.moveGoal({x:4,z:9}));step(()=>props.moveBall({x:11,z:4.5}));step(()=>props.moveFlag(sim.towers[2],{x:2.5,z:6.25}));props.drift(1,2);P.saveSpot(sim,spot,plan.castle);R.saveProps(spot.id,props.save());
  const two=beach(empty);assert.ok(P.loadSpot(two.sim,spot));assert.deepEqual(two.sim.towers.map(t=>t.flag),[0,1,-1,0]);two.props.load(R.loadProps(spot.id));at(two.props.goal,4,9);at(two.props.ball,11,4.5,'where it was put, not where it drifted');at(two.sim.goal,4,9);assert.deepEqual(two.props.flags,[{x:2.5,z:6.25,flag:1}]);
- assert.ok(!Array.isArray(P.previewField(spot))&&P.previewField(spot).towers.length===4);R.saveProps(spot.id,null);assert.equal(R.loadProps(spot.id),null,'an old save has none');two.props.load(null);at(two.props.goal,8,10.2);at(two.props.ball,8,9.95);
+ assert.ok(!Array.isArray(P.previewField(spot))&&P.previewField(spot).towers.length===4);R.saveProps(spot.id,null);assert.equal(R.loadProps(spot.id),null,'an old save has none');two.props.load(null);at(two.props.goal,8,10.2);at(two.props.ball,8,9.55);
  for(const bad of ['{','null','[]','{"north-west":7}','{"north-west":{"g":[1],"b":[1,2]}}','{"north-west":{"g":[1,"x"],"b":[1,2],"f":3}}']){mem.set(R.SAND_PROPS_KEY,bad);assert.equal(R.loadProps(spot.id),null,bad);}
  two.props.load({g:[-6,5],b:[22,18],f:[[21,5,2]]});assert.ok(two.props.goal.x>=1&&two.props.ball.x<=15.5&&two.props.flags[0].x<=15.5,'a wide beach saved it: here it comes to the edge');mem.clear();});
 

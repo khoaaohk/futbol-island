@@ -17,6 +17,7 @@
 .tools button{flex:0 1 72px;min-width:0;height:72px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);font:inherit;font-size:14px;line-height:1;font-weight:800;cursor:pointer;pointer-events:auto;transition:transform .14s ease-out}
 .tools svg{width:42px;height:40px}
 .tools button[aria-pressed=true]{background:var(--ink);color:#fff8e6;box-shadow:0 5px 0 var(--coral);transform:translateY(-8px)}
+/* SAND-16: the picture's dark handles (Dig, Smooth) on the dark chosen button */.tools button[aria-pressed=true] path[fill="#4a3520"]{fill:#fff8e6}
 /* SAND-10: the bin stands in the tools' middle while a flag is held; it grows when the flag is over it */
 .tools[data-away] button{opacity:0;pointer-events:none}
 .bin{position:absolute;z-index:1;left:50%;bottom:max(6px,env(safe-area-inset-bottom));width:84px;height:84px;margin-left:-42px;display:grid;place-items:center;border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);pointer-events:none;transform-origin:50% 100%;transition:transform .16s cubic-bezier(.3,1.5,.5,1),background-color .12s;animation:binIn .16s ease-out backwards}
