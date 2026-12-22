@@ -10,6 +10,7 @@ import {planMacroDetail} from './macroDetail';
 import {ISLAND_SHORE,INTERIOR_GRASS,onIsland,shoreSandWidth} from './shoreline';
 import {VENUES} from './venues';
 import {trackNearest} from './trainTrack';
+import {lagOn} from '../lagSwitches';
 /** Nov 23 2026 (owner: debris poking through by the line): no decal, pebble, shell or tuft within LINE_CLEAR m of the Island Line's
  *  centre (ballast foot ~1.9 m + 3 m). */
 export const LINE_CLEAR=4.9;const offLine=(x:number,z:number)=>!trackNearest(x,z,LINE_CLEAR);
@@ -21,6 +22,10 @@ import {SUMMIT_SHORE,coastRadius,beachWidth,SUMMIT_BOX,SUMMIT_CENTER,SUMMIT_PATH
  * pebbles and shells, tufts and flowers a metre or three beside trails, paths, roads and buildings. Every spot skips the existing
  * obstacle, building, road and surface lists (plus the four pitches, the beach court, the roundabout and the boulevard).
  */
+/** SAND-22: the eight castle beaches (x, z and the way to the sea of lib/sand/sandSpots.ts, which would bring its simulation along; tests/sand-spots.cjs compares them).
+ *  Their plots carry their own dressing, the same as in the building view: no weed, log or pebble of the island's between the castle and the water. */
+export const CASTLE_PLOTS:readonly (readonly [number,number,number,number])[]=[[-132.88,-217.47,-.0553,-.9985],[77.88,-236.65,.0174,-.9998],[-10.21,116.95,-.4373,.8993],[138,233.07,.0377,.9993],[579.92,-258.68,.1086,-.9941],[523.93,223.22,-.3371,.9415],[-170.13,146.21,.1483,.9889],[610.55,-29,-.9874,.1584]];
+export const onCastlePlot=(x:number,z:number)=>CASTLE_PLOTS.some(([X,Z,sx,sz])=>{const u=x-X,v=z-Z,in1=-(u*sx+v*sz),along=u*sz-v*sx;return Math.abs(along)<9&&in1>-8&&in1<8;});
 export type DecalWorld={obstacles:Rect[];buildings:Rect[];roads:Rect[];surfaceAreas:Rect[]};
 const SEEDS={main:20261017,cay:20261018,summit:20261019};
 const centroid=(ring:Pt[])=>({x:ring.reduce((a,p)=>a+p.x,0)/ring.length,z:ring.reduce((a,p)=>a+p.z,0)/ring.length});
@@ -67,6 +72,7 @@ export function planIslandDecals(w:DecalWorld):{main:DecalPlan;cay:DecalPlan;sum
   const before=openCoverage(scan,small),after=openCoverage(scan,[...small,...plan.macro]),big=scan.largest;
   plan.open={openCells:scan.openCells,openArea:scan.openArea,regions:scan.regions.length,largestCells:big?big.cells:0,largestKind:big?big.kind:'',largestAt:big?[Math.round(big.cx),Math.round(big.cz)]:[],grassLargest:(g=>g?[g.cells,Math.round(g.cx),Math.round(g.cz)]:[])(scan.regions.filter(r=>r.kind==='grass').sort((a,b)=>b.cells-a.cells)[0]),sandCells:scan.cells.filter(c=>c.kind==='sand').length,grassCells:scan.cells.filter(c=>c.kind==='grass').length,
    coverageBefore:+before.ratio.toFixed(3),coverageAfter:+after.ratio.toFixed(3),macro:plan.macro.length} as OpenSummary;}
+ if(lagOn('sand'))for(const p of [plans.main,plans.cay,plans.summit]){const off=(s:{x:number;z:number})=>!onCastlePlot(s.x,s.z);p.stones=p.stones.filter(off);p.tufts=p.tufts.filter(off);p.flowers=p.flowers.filter(off);p.macro=p.macro.filter(off);}
  return plans;
 }
 function planSmallDecals(w:DecalWorld):{main:DecalPlan;cay:DecalPlan;summit:DecalPlan}{
