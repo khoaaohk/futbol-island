@@ -279,7 +279,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);o=WR(c);if(vT.y>.5)r
    if(e<d){d=e;n=vec2(-ab.y,ab.x);s=dot(a,n)<0.?-e:e;w=1.-smoothstep(0.,.06,max(i==0?-t:0.,i==uSegs-1?t-L:0.));}}
   w*=1.-smoothstep(uP.x,uP.x+uP.y*.4,d);if(w<=0.)return;w*=guard(p);float m=0.,b=texelFetch(uB,p,0).r;
   for(int k=0;k<12;k++){ivec2 e=cl(p+ivec2(round(n*uP.y*((float(k)+.5)/12.-.5)/uC)));m+=clamp(RAW(uS,e).r-texelFetch(uB,e,0).r-c.r+b,-.12,.12)/12.;}
-  c.r+=w*(m-uP.z*cos(s/uP.y*6.2831853));c.g=max(c.g,.47*w);}
+  c.r+=w*(m-uP.z*cos(s/uP.y*6.2831853));c.g=max(c.g,.8*w);/* pressed firm: drawn crisp, the ridges stand */}
  o=WR(c);}`;
 /** water keeps its surface when the sand under it was raised by a tool or replaced by an undo (uAll = and, dug under the sea, the hole is full at once: it swirls, it does not boil) */
 export const REFIT_FS=HEAD+/* glsl */`uniform TEX uW,uS,uOld;uniform float uAll;uniform vec4 uStir,uPush;layout(location=0) out OUT o;
