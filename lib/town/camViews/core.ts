@@ -459,7 +459,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
  const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,CBB=ctl==='b'?CTL.b:null;
  /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
- let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */const c6=newC6(),c6H={x:NaN,y:0,z:0,lx:0,ly:0,lz:0,px:0,py:0,pz:0,t:0};/* CAM-6 (1), (3) */let gvOn=false,gvOff=0,gvW=0,rawM=0,fCtrT=9,dragFace=false;/* REL-7: the yaw governor; the stick's size + time since it was near the centre */
+ let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */const c6=newC6(),c6H={x:NaN,y:0,z:0,lx:0,ly:0,lz:0,px:0,py:0,pz:0,t:0};/* CAM-6 (1), (3) */const sc=newStCam();/* CAM-STATION */let gvOn=false,gvOff=0,gvW=0,rawM=0,fCtrT=9,dragFace=false;/* REL-7: the yaw governor; the stick's size + time since it was near the centre */
  let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
  /* FLY-TURN: turn-with-view (the FEEL-1 a2 / c path) in flight in every scheme; the command's lead for the jetpack's velocity lag */
@@ -751,7 +751,16 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    else{D.x=B.x;D.y=B.y;D.z=B.z;D.lx=B.lx;D.ly=B.ly;D.lz=B.lz;D.fov=B.fov;D.far=B.far;}
    // the spring arm: pull in at once, let out at ARM.out m/s (fixed clock). CAM-P0i: + the lens rule (LEGAL), the lift, the near plane
    const ctx=ctxOf(),low=target==='behind'||target==='eye'||target==='side',high=!low&&(target==='close'||orbit!==0||LK.v!==0);nearW=lens.near0;
-   if(ctx&&low){const ax=env.px,ay=env.py+ARM.pivot,az=env.pz,fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py;
+   /* CAM-STATION (owner, Dec 22 2026: walking round the stations "the camera was very glitchy", "happens when turning"): between a station house / shelter
+      and a train the ladder's steps (dolly, crane, slide, governor, CAM-6) handed the lens to one another every frame, or left the view where it was
+      while the player turned. Phone portrait, on foot, Behind you, within ST_CAM.near m of the railway's own pieces: none of them runs; the lens stays
+      behind the player and only its arm changes (stationCam). Everywhere else nothing changes. */
+   const stOn=!!ctx&&target==='behind'&&!!CB&&!flyOn&&!f.ride&&!f.reduced&&env.aspect<1&&stationZone(sc,ctx,env.px,env.pz);
+   if(stOn&&ctx){const fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py;stationCam(D,sc,ctx,env.px,env.py,env.pz,fy,f.dt);
+    /* the ladder starts afresh behind it */arm=armPrev=1;liftK=0;liftDownT=0;shoulder=false;snapArm=true;dlOn=dlSwing=false;dlCool=0;dollyK=0;dollyP.x=dollyW.x=NaN;dlLook=0;craneK=0;slideK=0;wideA=0;gvOn=false;gvW=0;cwObj=false;armLen=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);hitRec.src='';hitRec.box=null;
+    cam6Step(D,c6,ctx,env.px,env.py,env.pz,0,fy,f.dt,true,false);
+    nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);if(armLen<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=armLen-.6?n:b,NEARS[0]));}
+   else if(ctx&&low){const ax=env.px,ay=env.py+ARM.pivot,az=env.pz,fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py;
     const jumped=snapArm||!(Math.hypot(ax-lastP.x,az-lastP.z)<=LEGAL.jump);lastP.x=ax;lastP.z=az;snapArm=false;hitRec.src='';hitRec.box=null;
     if(target==='eye'){shoulder=false;liftK=0;arm=armPrev=1;
      /* CAM-FIX-5 (phone night tour-eye: the lens flat against a wall at spawn, the Arcade, the Kit Shop, a fence at the 11v11 / futsal
@@ -1030,6 +1039,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     if(CB&&target==='behind'&&!flyOn&&!f.ride&&!cwObj)cwFrame(D,ctx,env.px,env.py,env.pz,fy,env.aspect);/* CAM-4 (1; REL-12 tree routes: a walk past a crown drew a -39 deg look down and back: cwFrame's waist / pitch rules re-aimed the arm a TREE had shortened): not on an arm cut by a tree / prop (pulled in along its own line only, the look kept: REL-9) *//* CAM-WALLS (2) (3) (4): on the widened, yaw-governed lens */
     nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);
     if(target!=='eye'){const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}/* a short arm (the over-the-shoulder pose): the near plane never cuts the walker */
+    stationOut(D,sc,ctx,env.px,env.py,env.pz,fy,f.dt,target==='behind'&&!f.reduced);/* CAM-STATION: leaving the zone, eased */
    }
    else{arm=armPrev=1;liftK=0;shoulder=false;snapArm=true;}
    /* CAM-P0c: Close / a turned Original: a building between the lens and the walker for RAISE.hold s raises the camera (steps), back down
@@ -1329,3 +1339,55 @@ export function cam6Step(D:Pose,s:C6,ctx:ArmCtx,px:number,py:number,pz:number,hh
  {/* round the walker (bearing, radius, height: a straight blend cut past the head: 0.5 m), then short of any box on the line */const bL=Math.atan2(D.x-px,D.z-pz),rL=Math.hypot(D.x-px,D.z-pz),bb=bL+angWrap(b-bL)*k,rr=rL+(s.r-rL)*k,X=px+Math.sin(bb)*rr,Z=pz+Math.cos(bb)*rr,Y=D.y+(y-D.y)*k;D.lx+=X-x*k-D.x*(1-k);D.lz+=Z-z*k-D.z*(1-k);D.x=X;D.y=Y;D.z=Z;
   const t=armFree(px,py,pz,D,ctx);if(t<1){const ax=px,ay=py+ARM.pivot,az=pz;D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
  D.lx+=(px-sx*CAM6.ahead-D.lx)*kl;D.ly+=(py+CAM6.chest-D.ly)*kl;D.lz+=(pz-sz*CAM6.ahead-D.lz)*kl;if(Math.hypot(D.x-px,D.z-pz)>.5)s.pb=Math.atan2(D.x-px,D.z-pz);}
+
+/* ---------------------------------------------------------------- CAM-STATION (Dec 22 2026): the camera at a railway station / halt ------------------ */
+/** near / leave: m from the railway's pieces; min / far: m from the chest (never nearer than min; a short arm goes up over the shoulder to far); pad: m kept
+ *  off the boxes themselves; in / out: m/s the arm shortens / lengthens; ahead: s the turn and the walk are looked ahead, so the arm is short when it gets there;
+ *  side: rad/s to a side when a low roof leaves no room behind; back: 1/s, handing over to the ladder outside the zone */
+export const ST_CAM={near:9,leave:11,min:1.8,far:2.1,pad:.14,rMin:.45,in:15,/** m/s, when cut off */rush:30,out:6,ahead:.45,n:10,rise:7,side:5,/** rad/s2 */acc:70,/** the room a side is left / taken with (m) */keep:.2,step:Math.PI/24,scan:10,tau:.06,look:1.5,chest:1.1,back:5} as const;
+type StCam={on:boolean;zx:number;zz:number;/** drawn: bearing, radius, height over the feet, the side offset */b:number;r:number;y:number;s:number;/** the rates */sv:number;want:number;w:number;vx:number;vz:number;px:number;pz:number;pb:number;/** leaving */k:number};
+const newStCam=():StCam=>({on:false,zx:NaN,zz:0,b:0,r:NaN,y:0,s:0,sv:0,want:0,w:0,vx:0,vz:0,px:NaN,pz:0,pb:0,k:0});
+export function stationZone(o:StCam,ctx:ArmCtx,px:number,pz:number){if(!(Math.hypot(px-o.zx,pz-o.zz)<.5)){o.zx=px;o.zz=pz;o.on=!!ctx.obs?.query(px,pz,o.on?ST_CAM.leave:ST_CAM.near).some(b=>(b as {train?:boolean}).train);}return o.on;}
+/** the line head -> lens against the boxes as they are (+ pad). armFree keeps ARM.margin (0.4 m) round them: walking along a standing train a car's panel is
+ *  within that of the HEAD every metre or so, so every direction was `blocked` and the lens dropped onto the head */
+function stSees(ctx:ArmCtx,px:number,py:number,pz:number,x:number,y:number,z:number,fy:number){const P=ST_CAM.pad,hy=py+ARM.pivot,dx=x-px,dy=y-hy,dz=z-pz,r=Math.hypot(dx,dz)/2+P+.1;
+ for(const [g,ob] of [[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const){if(!g)continue;for(const o of g.query((x+px)/2,(z+pz)/2,r)){if(pole(o)||seeThrough(o))continue;const f0=o.floor??-50,t0=o.top??(ob?obsTop(o,fy):fy+12);if(!(t0>f0))continue;
+  /* the head itself within the pad of a board / post: that box as it is; within the box (a turned board's box is wider than the board): not that box */
+  const at=(q:number)=>Math.abs(px-o.x)<o.w/2+q&&Math.abs(pz-o.z)<o.d/2+q&&hy>f0-q&&hy<t0+q;let p:number=P;if(at(P)){if(at(1e-4))continue;p=0;}const fl=f0-p,tp=t0+p;
+  let a=0,b=1;const ax=(q:number,d:number,lo:number,hi:number)=>{if(Math.abs(d)<1e-6){if(q<=lo||q>=hi)a=2;}else{const t0=(lo-q)/d,t1=(hi-q)/d;a=Math.max(a,Math.min(t0,t1));b=Math.min(b,Math.max(t0,t1));}};
+  ax(px,dx,o.x-o.w/2-p,o.x+o.w/2+p);if(a<b)ax(pz,dz,o.z-o.d/2-p,o.z+o.d/2+p);if(a<b)ax(hy,dy,fl,tp);if(a<b)return false;}}
+ return legalAt(x,y,z,ctx,P,fy,true);}
+/** the lens's height over the feet at radius r: along the plain arm (radius R, height Y), a short arm up over the shoulder, under any roof */
+function stY(ctx:ArmCtx,px:number,py:number,pz:number,s:number,c:number,r:number,R:number,Y:number){let y=ARM.pivot+(Y-ARM.pivot)*Math.min(1,r/R);const u=clamp01((3.2-r)/2),e=u*u*(3-2*u);if(e>0)y=Math.max(y,y+(1+Math.sqrt(Math.max(0,ST_CAM.far*ST_CAM.far-r*r))+.35-y)*e);
+ const X=px+s*r,Z=pz+c*r,cap=(k:ArmCtx,v:number)=>{for(const fl of [cwRoofAt(k,px,py,pz),cwRoofAt(k,X,py,Z,.1)])if(fl===fl)v=Math.min(v,fl-py-CW.pad);return Math.max(v,CW.minUnder);},u0=cap(ctx,y);
+ /* a low awning on the house front (South: 1.7 m over the platform) held a short arm down at the player's back: there the lens goes over it, when it is clear of it */
+ if(ctx.canopy&&r<ST_CAM.min&&Math.hypot(r,u0-1)<ST_CAM.min){const v=cap({...ctx,canopy:undefined},y);if(v>u0&&!ctx.canopy.query(X,Z,.1).some(o=>Math.abs(X-o.x)<o.w/2+.1&&Math.abs(Z-o.z)<o.d/2+.1&&py+v<(o.top??99)+.1))return v;}
+ return u0;}
+/** the longest radius the head is seen from on a bearing (NaN = none) */
+function stR(ctx:ArmCtx,px:number,py:number,pz:number,b:number,R:number,Y:number,fy:number){const s=Math.sin(b),c=Math.cos(b),ok=(r:number)=>stSees(ctx,px,py,pz,px+s*r,py+stY(ctx,px,py,pz,s,c,r,R,Y),pz+c*r,fy);if(ok(R))return R;
+ let hi=R;for(let i=1;i<=ST_CAM.scan;i++){const r=R+(ST_CAM.rMin-R)*i/ST_CAM.scan;if(ok(r)){let lo=r;for(let k=0;k<4;k++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m;}return lo;}hi=r;}return NaN;}
+export function stationCam(D:Pose,o:StCam,ctx:ArmCtx,px:number,py:number,pz:number,fy:number,dt:number){
+ const R=Math.max(.6,Math.hypot(D.x-px,D.z-pz)),Y=D.y-py,b0=Math.atan2(D.x-px,D.z-pz),fresh=!(o.r===o.r)||!(Math.hypot(px-o.px,pz-o.pz)<=LEGAL.jump);dt=Math.max(1e-3,Math.min(dt,.1));
+ if(fresh){o.w=o.vx=o.vz=0;o.s=o.sv=o.want=0;}else{const q=1-Math.exp(-dt/ST_CAM.tau),cap=(v:number,m:number)=>Math.max(-m,Math.min(m,v));if(o.k===0)o.s=angWrap(o.b-b0);/* coming in: from the bearing drawn */o.w+=(cap(angWrap(b0-o.pb)/dt,7)-o.w)*q;o.vx+=(cap((px-o.px)/dt,8)-o.vx)*q;o.vz+=(cap((pz-o.pz)/dt,8)-o.vz)*q;}
+ o.k=1;o.px=px;o.pz=pz;o.pb=b0;
+ const room=(b:number,m:number)=>{const r=stR(ctx,px,py,pz,b,R,Y,fy);if(r!==r)return false;return Math.hypot(r,stY(ctx,px,py,pz,Math.sin(b),Math.cos(b),r,R,Y)-1)>=m;};
+ /* behind the player; to the nearest side with room only where there is none (a wall right behind under a low roof) */
+ const bA=b0+(fresh?0:o.w*.2)/* where the turn is in a moment: the swing starts before the wall is there */,M=ST_CAM.min+.1,K=ST_CAM.keep;
+ if((fresh||o.want===0)?!(room(b0,M)&&room(bA,M)):!(room(b0,M+K)&&room(bA,M+K))){if(o.want===0||!room(bA+o.want,M)){let best=NaN;const g0=Math.sign(o.want||o.s||o.w)||1;for(let i=1;i<=24&&best!==best;i++)for(const g of [g0,-g0])if(room(bA+g*i*ST_CAM.step,M+K)){best=g*Math.min(24,i+1)*ST_CAM.step;if(!room(bA+best,M))best=g*i*ST_CAM.step;break;}if(best===best)o.want=best;}}
+ else o.want=0;
+ if(fresh){o.s=o.want;o.sv=0;}else{const d=o.want-o.s,v=Math.sign(d)*Math.min(ST_CAM.side,Math.abs(d)*9),m=ST_CAM.acc*dt;o.sv+=Math.max(-m,Math.min(m,v-o.sv));o.s+=o.sv*dt;if(o.want===0&&Math.abs(o.s)<1e-3&&Math.abs(o.sv)<.02)o.s=o.sv=0;}
+ const b=b0+o.s,s=Math.sin(b),c=Math.cos(b),now=stR(ctx,px,py,pz,b,R,Y,fy);let r=now===now?now:ST_CAM.rMin;
+ if(!fresh){let T=r;if(Math.abs(o.w)>.05||Math.hypot(o.vx,o.vz)>.5)for(let i=1;i<=ST_CAM.n;i++){const t=ST_CAM.ahead*i/ST_CAM.n,f=stR(ctx,px+o.vx*t,py,pz+o.vz*t,b+o.w*t,R,Y,fy);if(f===f)T=Math.min(T,f+ST_CAM.in*t*.6);}
+  let n=Math.min(T,o.r+Math.min(ST_CAM.out*dt,Math.max(0,T-o.r)*(1-Math.exp(-6*dt))));const m=o.r-ST_CAM.in*dt;
+  if(n<m&&stSees(ctx,px,py,pz,px+s*m,py+stY(ctx,px,py,pz,s,c,m,R,Y),pz+c*m,fy))n=m;
+  else{/* cut off at once (a post, a board's end): in fast, not in one frame, as long as the lens itself is in the open: the thing crosses the picture for a tenth of a second */const q=o.r-ST_CAM.rush*dt;if(n<q&&(now!==now/* the player inside a box (Summit's turned house: its box covers part of the platform): no spot is right, no reason to jump */||legalAt(px+s*q,py+stY(ctx,px,py,pz,s,c,q,R,Y),pz+c*q,ctx,ST_CAM.pad,fy,true)))n=q;}r=Math.max(ST_CAM.rMin,Math.min(R,n));}
+ let y=stY(ctx,px,py,pz,s,c,r,R,Y);if(!fresh){const m=(Math.hypot(r,o.y-1)<ST_CAM.min?2:1)*ST_CAM.rise*dt,q=o.y+Math.max(-m,Math.min(m,y-o.y));if(Math.abs(q-y)>1e-4&&stSees(ctx,px,py,pz,px+s*r,py+q,pz+c*r,fy))y=q;}
+ /* the look: the plain one (turned with the side offset), towards the chest just ahead on a short arm */
+ const la=.6+(ST_CAM.look-.6)*clamp01((Math.hypot(r,y-1)-1.3)/.8)/* very near (passing a house wall under its eaves): the player kept in the picture */,e=clamp01((1-r/R)/.6),k=e*e*(3-2*e),cs=Math.cos(o.s),sn=Math.sin(o.s),lx=D.lx-px,lz=D.lz-pz,LX=px+lx*cs+lz*sn,LZ=pz-lx*sn+lz*cs;
+ D.x=px+s*r;D.y=py+y;D.z=pz+c*r;D.lx=LX+(px-s*la-LX)*k;D.ly+=(py+ST_CAM.chest-D.ly)*k;D.lz=LZ+(pz-c*la-LZ)*k;o.b=b;o.r=r;o.y=y;}
+/** outside the zone: the drawn bearing / radius / height remembered (coming in starts from them) and, just out of it, eased over to the ladder's lens */
+export function stationOut(D:Pose,o:StCam,ctx:ArmCtx,px:number,py:number,pz:number,fy:number,dt:number,on:boolean){
+ if(!on){o.k=0;o.r=NaN;return;}const bD=Math.atan2(D.x-px,D.z-pz),rD=Math.hypot(D.x-px,D.z-pz);
+ if(o.k>0&&o.r===o.r&&Math.hypot(px-o.px,pz-o.pz)<=LEGAL.jump){o.k*=Math.exp(-ST_CAM.back*Math.min(dt,.1));if(o.k<.02)o.k=0;const k=o.k,b=bD+angWrap(o.b-bD)*k,r=rD+(o.r-rD)*k,y=D.y+(o.y+py-D.y)*k,x=px+Math.sin(b)*r,z=pz+Math.cos(b)*r;
+  if(k>0&&stSees(ctx,px,py,pz,x,y,z,fy)){const q=angWrap(b-bD),cs=Math.cos(q),sn=Math.sin(q),lx=D.lx-px,lz=D.lz-pz;D.lx=px+lx*cs+lz*sn;D.lz=pz-lx*sn+lz*cs;D.x=x;D.y=y;D.z=z;}else o.k=0;}
+ else o.k=0;o.px=px;o.pz=pz;o.pb=bD;o.b=Math.atan2(D.x-px,D.z-pz);o.r=Math.hypot(D.x-px,D.z-pz);o.y=D.y-py;}
