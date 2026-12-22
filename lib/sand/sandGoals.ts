@@ -107,7 +107,7 @@ const COL=.25;
 function screen(s:SandScene,fresh:Fresh):Look{const t=within(team(s),5.5,.3,7.5),two=all(Math.min(2,t.length));if(t.length<2)return {mask:two,done:false};
  // the ditch: dug spots with two towers behind them; it counts by how far it runs along the shore
  const cols=new Set<number>(),pts:P[]=[];
- for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<0||x>s.w||z<0||z>s.d||s.up(x,z)>-.09)continue;
+ for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<0||x>s.w||z<0||z>s.d||s.up(x,z)>-.07)continue;
   let behind=0;for(const q of t)if(q.out<out-.3&&Math.abs(q.dx-dx)<=2.6)behind++;if(behind>=2){cols.add(i);pts.push({dx,out});}}
  const n=cols.size;return {mask:two|(n>=2?4:0)|(n>=4?8:0)|(n>=5?16:0),done:n>=5&&fresh('dig',pts,0)};}
 function banks(s:SandScene,fresh:Fresh):Look{const t=within(team(s),6.5,-.2,9);let done=false,full=false;
@@ -147,7 +147,7 @@ export const SAY_MS=5200,QUIET_MS=3500;
 export function createSandGoals(ports:SandGoalPorts){
  const now=ports.now??(()=>performance.now()),random=ports.random??Math.random,store=ports.store===undefined?deviceStore():ports.store;
  const saved=readGoals(store),keep=()=>{try{store?.setItem(SAND_GOALS_KEY,JSON.stringify(saved));}catch{/* full or private: this visit only */}};
- let bag:SandGoalId[]=[],boxes:SandBox[]=[],log:SandBox[][]=[],pen:{x0:number;x1:number;z0:number;z1:number}|null=null,wave=0,doneAt=-1e9,looked=-1e9,up=-1;
+ let bag:SandGoalId[]=[],boxes:SandBox[]=[],log:SandBox[][]=[],pen:{x0:number;x1:number;z0:number;z1:number;/** the newest tower when the finger came down */had:unknown}|null=null,wave=0,doneAt=-1e9,looked=-1e9,up=-1;
  /** First the ones never done, in order; then all of them again in a gentle random order. */
  function next(after:SandGoalId|null):SandGoalId{const first=SAND_GOALS.find(g=>!saved.done.includes(g.id)&&g.id!==after);if(first)return first.id;
   if(!bag.length){bag=SAND_GOALS.map(g=>g.id);for(let i=bag.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[bag[i],bag[j]]=[bag[j],bag[i]];}if(bag[bag.length-1]===after)bag.reverse();}
@@ -165,10 +165,18 @@ export function createSandGoals(ports:SandGoalPorts){
   get view(){return view;},
   /** the sentence is still up: other lines wait, a touch does not take it away */get speaking(){return now()-doneAt<SAY_MS;},
   /** a stroke starts / goes on, in plot metres */
-  begin(x:number,z:number){pen={x0:x,x1:x,z0:z,z1:z};},
+  begin(x:number,z:number){const t=ports.scene().towers;pen={x0:x,x1:x,z0:z,z1:z,had:t[t.length-1]};},
   trace(x:number,z:number){if(!pen)return;pen.x0=Math.min(pen.x0,x);pen.x1=Math.max(pen.x1,x);pen.z0=Math.min(pen.z0,z);pen.z1=Math.max(pen.z1,z);},
-  /** the stroke is over; `did` = it changed the beach */
-  end(kind:string,did:boolean){const p=pen;pen=null;if(!did||!p)return;mark();const g=ports.scene().goal;boxes=[...boxes.slice(-60),{kind,x0:p.x0-g.x,x1:p.x1-g.x,o0:g.z-p.z1,o1:g.z-p.z0}];look(true);},
+  /** The finger lifted; `did` = the stroke changed the beach. Noted at once (the next stroke or an undo may come before the sand has
+   * finished rising); built() follows when it stands. */
+  end(kind:string,did:boolean){const p=pen;pen=null;if(!did||!p)return;mark();const s=ports.scene(),g=s.goal,t=s.towers[s.towers.length-1],w=s.walls[s.walls.length-1];
+   if(kind==='tower'&&t===p.had)return;// a tap on a tower: only its flag changed
+   // the piece may stand a little beside the finger (it finds the nearest free sand)
+   const reach=(x:number,z:number)=>{if(x>p.x0-1.2&&x<p.x1+1.2&&z>p.z0-1.2&&z<p.z1+1.2){p.x0=Math.min(p.x0,x);p.x1=Math.max(p.x1,x);p.z0=Math.min(p.z0,z);p.z1=Math.max(p.z1,z);}};
+   if(kind==='tower'&&t)reach(t.x,t.z);else if(kind==='wall'&&w){reach(w[0],w[1]);reach(w[2],w[3]);}
+   boxes=[...boxes.slice(-60),{kind,x0:p.x0-g.x,x1:p.x1-g.x,o0:g.z-p.z1,o1:g.z-p.z0}];},
+  /** What was built stands: does it make the goal? */
+  built(){look(true);},
   /** Undo took the last step back */undone(){boxes=log.pop()??boxes;look(false);},
   /** Reset: the player's castle mended, or the coach's shape again */reset(how:'mended'|'fresh'){mark();if(how==='fresh')boxes=[];look(how==='mended');},
   /** the Wave button let a wave go, strength 0..1 */waveSent(strength:number){mark();wave=strength;look(false);},

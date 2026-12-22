@@ -280,7 +280,7 @@ export function createSandRoom(ports:SandRoomPorts){
    if(lineLen(l)<.35){/* a tap: a short piece of wall along the shore (longer from the middle of a tower, or it could not be seen) */const p=sim.nearest(s.x,s.z,1),half=sim.snap(s.x,s.z,TOWER.r)?.9:.45;l=p?[[p.x-half,p.z],[p.x+half,p.z]]:[];}
    if(l.length>1&&sim.wallPath(l,state.size,Math.min(.7,.4+lineLen(l)*.03))!==null)s.did=true;}
   else if(s.tool==='flag'){const t=sim.flagAt(s.x,s.z);if(t){t.flag=(t.flag+1)%FLAG_COLOURS.length;s.did=true;}}
-  plan.end(s.did);touched();if(s.did){later=s.tool;built();}}
+  plan.end(s.did);touched();goals.end(s.tool,s.did);/* SAND-7 */if(s.did){later=s.tool;built();}}
  function touched(){dirty=unsaved=true;set({canUndo:plan.canUndo});wake();}
 
  // ---- pointers: one builds, two move the camera
@@ -370,7 +370,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const goals=createSandGoals({scene:()=>sceneOf(sim,plan.mine),show:goal=>set({goal}),say:line=>{lastCoach=performance.now();coming=null;set({coach:line});},
   pay:(id,coins)=>{const d=new Date();if(!takePaidRun(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`))return false;void creditRun(`sand-goal:${id}`,'island',coins,'Sand castle football goal');return true;}});
  set({goal:goals.view});
- onBuilt.add(what=>what==='undo'?goals.undone():what==='reset'?goals.reset(plan.mine?'mended':'fresh'):goals.end(what,true));
+ onBuilt.add(what=>what==='undo'?goals.undone():what==='reset'?goals.reset(plan.mine?'mended':'fresh'):goals.built());
  onWave.add(r=>{if(r.sent)goals.waveDone(r.dry,r.strength);});
  function judged(r:SandReport){const now=performance.now();
   if(r.strength>.9&&r.touched&&fresh('undo')){hintSeen('undo');undoHintTo=now+7000;set({undoHint:true});}else if(now-lastCoach>=COACH_GAP_MS)coming={line:coachLine(r,turn++),until:now+8000};if(!stroke)persist();onWave.forEach(f=>f(r));}
