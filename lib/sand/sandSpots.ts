@@ -136,7 +136,7 @@ export function takePaidRun(day:string):boolean{const all=readSave(),p=all.paid&
 
 /** The castle as the island shows it: the built bump (m above the beach) on a coarse grid over the middle of the plot + the towers. */
 export const PREVIEW={x0:3.5,x1:12.5,z0:5,z1:11.75,step:.25} as const;
-export type PreviewField={x0:number;z0:number;nx:number;nz:number;bump:Float32Array;towers:SandTower[];/** SAND-19: what sandPreview.ts models: the walls as they were drawn, the sand over (+) or under (-) the beach, and where it was touched */walls:readonly SandWallSeg[];up:(x:number,z:number)=>number;area:{x0:number;z0:number;w:number;d:number}};
+export type PreviewField={x0:number;z0:number;nx:number;nz:number;bump:Float32Array;towers:SandTower[];/** SAND-19: what sandPreview.ts models: the walls as they were drawn, the sand over (+) or under (-) the beach, and where it was touched */walls:readonly SandWallSeg[];up:(x:number,z:number)=>number;area:{x0:number;z0:number;w:number;d:number};/** how firmly packed, 0..1 */pack:(x:number,z:number)=>number;/** the sand without the walls: they are pressed into it from their lines (the coach's castle, a coarse save) */loose?:(x:number,z:number)=>number};
 /** The sim's sand over its own beach, read smoothly. */
 const simUp=(sim:SandSim)=>{const {cols,rows}=sim.grid,d=new Float32Array(cols*rows);for(let i=0;i<d.length;i++)d[i]=sim.h[i]-sim.base[i];return (x:number,z:number)=>bilinear(d,cols,rows,Math.max(0,Math.min(cols-1,x/sim.cell-.5)),Math.max(0,Math.min(rows-1,z/sim.cell-.5)));};
 const PLOT={x0:0,z0:3.6,w:SAND_W,d:SAND_D-3.6} as const;
@@ -144,16 +144,22 @@ const PLOT={x0:0,z0:3.6,w:SAND_W,d:SAND_D-3.6} as const;
 function barPreview(p:SandPreset):PreviewField{const E=PREVIEW.step,x0=3.5,z0=5,nx=37,nz=37,bump=new Float32Array(nx*nz),walls=p.walls.map((w):SandWallSeg=>[...w]);
  const up=(x:number,z:number)=>{let h=0;for(const [a,b,c,d,s] of walls){const u=c-a,v=d-b,k=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v))),r=Math.hypot(x-a-u*k,z-b-v*k);h=Math.max(h,WALLS[s].h*Math.max(0,Math.min(1,(WALLS[s].half+.2-r)/.2)));}return h;};
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){bump[j*nx+i]=up(x0+i*E,z0+j*E);}
- return {x0,z0,nx,nz,bump,walls,up,area:{x0,z0,w:9,d:9},towers:p.towers.map(([x,z,flag])=>({x,z,g:groundAt(x,z),h:TOWER.h,flag,alive:true}))};}
+ return {x0,z0,nx,nz,bump,walls,up,loose:()=>0,pack:()=>1,area:{x0,z0,w:9,d:9},towers:p.towers.map(([x,z,flag])=>({x,z,g:groundAt(x,z),h:TOWER.h,flag,alive:true}))};}
+/** SAND-19: the castle as it stood when the room was left, waves and all: what the island shows for the rest of this visit (the save keeps it as it was built). */
+export const lastSeen=new Map<string,WideSave>();const coming=new Map<string,Promise<void>>();
+/** `job` reads it back from the graphics card (some frames). */
+export function keepSeen(spot:SandSpot,job:Promise<WideSave|null>):Promise<void>{const id=spot.id,p:Promise<void>=job.then(s=>{if(s)lastSeen.set(id,s);else lastSeen.delete(id);},()=>{lastSeen.delete(id);}).then(()=>{if(coming.get(id)===p)coming.delete(id);});coming.set(id,p);return p;}
+/** Settled when what was left can be read; never later than 1.5 s. */
+export const seenReady=(spot:SandSpot)=>Promise.race([coming.get(spot.id)??Promise.resolve(),new Promise<void>(r=>setTimeout(r,1500))]);
 /** `wide` = the wide engine is on: its castle, wherever on the beach it stands. */
 export function previewField(spot:SandSpot,wide=false):PreviewField{
- if(wide){const s=loadWide(spot),f=s&&'v' in s.field?decodeSave(s.field):null;if(s&&f){const E=PREVIEW.step,n=Math.floor(f.area.w/E),m=Math.floor((f.area.d-1)/E),all=new Float32Array(n*m);let a=n,b=-1,c=m,d=-1;
-   for(let j=0;j<m;j++)for(let i=0;i<n;i++){const v=bilinear(f.built,f.cols,f.rows,(i*E)/f.area.w*f.cols-.5,(j*E)/f.area.d*f.rows-.5),z=f.area.z0+j*E;if(z<3.6||v<.03)continue;all[j*n+i]=v;a=Math.min(a,i);b=Math.max(b,i);c=Math.min(c,j);d=Math.max(d,j);}
+ if(wide){const s=lastSeen.get(spot.id)??loadWide(spot),f=s&&'v' in s.field?decodeSave(s.field):null;if(s&&f){const read=(a:Float32Array)=>(x:number,z:number)=>bilinear(a,f.cols,f.rows,(x-f.area.x0)/f.area.w*f.cols-.5,(z-f.area.z0)/f.area.d*f.rows-.5),built=read(f.built),pack=f.pack?read(f.pack):null,E=PREVIEW.step,n=Math.floor(f.area.w/E),m=Math.floor((f.area.d-1)/E),all=new Float32Array(n*m);let a=n,b=-1,c=m,d=-1;
+   for(let j=0;j<m;j++)for(let i=0;i<n;i++){const v=bilinear(f.built,f.cols,f.rows,(i*E)/f.area.w*f.cols-.5,(j*E)/f.area.d*f.rows-.5),z=f.area.z0+j*E;if(v<(z<3.6?.06:.03))continue;all[j*n+i]=v;a=Math.min(a,i);b=Math.max(b,i);c=Math.min(c,j);d=Math.max(d,j);}
    if(b<0){a=b=c=d=0;}a=Math.max(0,a-1);c=Math.max(0,c-1);b=Math.min(n-1,b+1);d=Math.min(m-1,d+1);const nx=b-a+1,nz=d-c+1,bump=new Float32Array(nx*nz);for(let j=0;j<nz;j++)bump.set(all.subarray((c+j)*n+a,(c+j)*n+a+nx),j*nx);
-   return {x0:f.area.x0+a*E,z0:f.area.z0+c*E,nx,nz,bump,walls:s.walls,up:(x,z)=>bilinear(f.built,f.cols,f.rows,Math.max(0,Math.min(f.cols-1,(x-f.area.x0)/f.area.w*f.cols-.5)),Math.max(0,Math.min(f.rows-1,(z-f.area.z0)/f.area.d*f.rows-.5))),area:{x0:f.area.x0,z0:Math.max(3.6,f.area.z0),w:f.area.w,d:f.area.z0+f.area.d-Math.max(3.6,f.area.z0)},towers:s.towers.filter(t=>t.z>3.6).map(t=>({...t,/* the preview stands on the island's beach: it wants the height over the plot's */g:t.g-s.baseAt(t.x,t.z)+groundAt(t.x,t.z)}))};}}
+   return {x0:f.area.x0+a*E,z0:f.area.z0+c*E,nx,nz,bump,walls:s.walls,up:(x,z)=>{const v=built(x,z);if(z>5.2)return v;/* by the sea the waves shift the beach itself: loose sand they threw up thins out towards the water (it stood there as a shelf), what was built stays */const k=Math.min(1,(5.2-z)/1.6)*Math.max(0,Math.min(1,(.75-(pack?pack(x,z):1))/.35));return v>0?Math.max(0,v-.2*k):z<3.6?0:v;},pack:pack??(()=>1),area:{x0:f.area.x0,z0:Math.max(1,f.area.z0),w:f.area.w,d:f.area.z0+f.area.d-Math.max(1,f.area.z0)},towers:s.towers.filter(t=>t.z>1).map(t=>({...t,/* the preview stands on the island's beach: it wants the height over the plot's */g:t.g-s.baseAt(t.x,t.z)+groundAt(t.x,t.z)}))};}}
  if(spot.bar)return barPreview(spot.preset);
- const sim=createSandSim(GRID_LIGHT);loadSpot(sim,spot);
+ const sim=createSandSim(GRID_LIGHT),own=loadSpot(sim,spot);let loose=simUp(sim);if(!own){const bare=createSandSim(GRID_LIGHT);applyPreset(bare,{...spot.preset,walls:[],towers:[]});loose=simUp(bare);}
  const nx=Math.round((PREVIEW.x1-PREVIEW.x0)/PREVIEW.step)+1,nz=Math.round((PREVIEW.z1-PREVIEW.z0)/PREVIEW.step)+1,bump=new Float32Array(nx*nz),{cols,rows}=sim.grid;
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=PREVIEW.x0+i*PREVIEW.step,z=PREVIEW.z0+j*PREVIEW.step,ci=Math.min(cols-1,Math.floor(x/sim.cell)),cj=Math.min(rows-1,Math.floor(z/sim.cell)),k=cj*cols+ci;
   bump[j*nx+i]=Math.max(0,sim.h[k]-sim.base[k]);}
- return {x0:PREVIEW.x0,z0:PREVIEW.z0,nx,nz,bump,walls:sim.walls.slice(),up:simUp(sim),area:PLOT,towers:sim.towers.filter(t=>t.alive).map(t=>({...t}))};}
+ return {x0:PREVIEW.x0,z0:PREVIEW.z0,nx,nz,bump,walls:sim.walls.slice(),up:simUp(sim),loose,pack:()=>1,area:PLOT,towers:sim.towers.filter(t=>t.alive).map(t=>({...t}))};}

@@ -15,7 +15,7 @@ import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandSho
 import {PHYS_SEA,decodeSave,waveOf,sandGround as openGround,barGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
 import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
-import {digBank,BANK_R,loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
+import {digBank,BANK_R,loadWide,keepSeen,saveWide,clearSpot,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,viewsAt} from './sandArea';
 import type {SandEngine,SandEngineCtx,SandPlay,SandPlanApi} from './sandEngine';
 import type {PropsStep} from './sandProps';/* SAND-10 */
@@ -217,7 +217,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    if(foamFor>0&&dt>0){foamFor-=dt;M.foam.uniforms.uP.value=fa.texture;M.foam.uniforms.uDt.value=Math.min(dt,.1);pass(M.foam,fb);stats.foam++;const t=fa;fa=fb;fb=t;uniforms.uFoam.value=fa.texture;}
    void hand;return moved||dirty;},
   views:a=>viewsAt(a,bar,spot.id,ctx.coarse).map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
-  save,saveAfter:2.5,
+  save,keep(){settle();flush();const t=copyT(towers).filter(v=>v.alive),w=walls.slice(),p:Promise<void>=keepSeen(spot,(saving??Promise.resolve()).then(()=>phys.save('sand',phys.cell)).then(f=>f?{field:f,towers:t,walls:w,baseAt:sandGround}:null)).then(()=>{if(saving===p)saving=null;});saving=p;},saveAfter:2.5,
   lighter(){const next:PhysTier|null=tier==='wide'?'phone':tier==='phone'?'light':null;if(!next||force||rising.length||open)return false;const old=phys,v=view,a=fa,b=fb;tier=next;
    try{phys=make(old);}catch(e){console.error('sand: no lighter tier',e);return false;}clock=phys.time-seaTime;targets();/* the white water goes on where it was */quad.material=M.foam;M.foam.uniforms.uP.value=a.texture;M.foam.uniforms.uDt.value=0;phys.bind(both);pass(M.view,view);pass(M.foam,fa);uniforms.uFoam.value=fa.texture;
    old.dispose();v.dispose();a.dispose();b.dispose();stats.made++;copy=-1;return true;},
