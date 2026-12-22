@@ -434,7 +434,7 @@ export function createSandRoom(ports:SandRoomPorts){
   /** Any touch: the first-visit hand goes (for good), the coach stops talking. */
   hush(){if(state.hand)hintSeen('hand');if(state.hand||state.coach)set({hand:false,coach:goals.speaking?state.coach:null});},
   /** SAND-7: the goal card folds to a small picture and back. */
-  foldGoal(small:boolean){goals.fold(small);},
+  foldGoal(small:boolean){goals.fold(small);},/** its arrow: the next idea */nextGoal(){goals.skip();},
   exit(){if(state.phase==='out')return;api.cancelWave();if(stroke)end(true);sim.stopWaves();persist();sound.leave();/* SAND-8 */ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
   get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,float:floatOk,detail:detail?{...detail.stats,grid:`${detail.cols}x${detail.rows}`}:null,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},

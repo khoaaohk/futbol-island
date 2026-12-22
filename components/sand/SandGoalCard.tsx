@@ -4,7 +4,7 @@ import {sandGoal,type SandGoalId,type SandGoalView} from '@/lib/sand/sandGoals';
 import styles from './SandGoalCard.module.css';
 /**
  * SANDCASTLE (SAND-7, `lag_sand`): the small football idea under the round buttons. The picture IS the progress: its towers, walls and
- * ditch are pale until built, then light up. A tap folds it to a small picture and back. On a phone it is one low row that shrinks to
+ * ditch are pale until built, then light up. A tap folds it to a small picture and back; the arrow brings another idea. On a phone it is one low row that shrinks to
  * the picture by itself: at the first touch of the sand, or once it was read. Half transparent, and no obstacle, while a stroke is drawn. Rules and texts: lib/sand/sandGoals.ts.
  */
 type Pip={on:boolean};
@@ -32,7 +32,7 @@ function Picture({goal}:{goal:SandGoalView}){return <svg viewBox="0 0 120 78" ar
 
 /** The sizes that get the low row (the same query as the css). */
 const COMPACT='(max-width:759px),(max-height:599px)',/** how long the open row stands before it shrinks (ms) */READ_MS=6000;
-export function SandGoalCard({goal,onFold}:{goal:SandGoalView;onFold:(small:boolean)=>void}){
+export function SandGoalCard({goal,onFold,onNext}:{goal:SandGoalView;onFold:(small:boolean)=>void;onNext:()=>void}){
  const [drawing,setDrawing]=useState(false),[compact,setCompact]=useState(false),/* the row on a phone; a new goal opens it, unless the player folded it */[open,setOpen]=useState(!goal.small),g=sandGoal(goal.id);
  useEffect(()=>{const q=matchMedia(COMPACT),f=()=>setCompact(q.matches);f();q.addEventListener('change',f);return()=>q.removeEventListener('change',f);},[]);
  const folded=useRef(goal.small);folded.current=goal.small;
@@ -44,8 +44,9 @@ export function SandGoalCard({goal,onFold}:{goal:SandGoalView;onFold:(small:bool
   return()=>{window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',up,true);};},[]);
  let lit=0;for(let i=0;i<g.pips;i++)lit+=goal.mask>>i&1;
  const small=compact?!open:goal.small;
- return <><button type="button" className={styles.card} data-sand-goal={goal.id} data-lit={lit} data-done={goal.done} data-small={small} data-drawing={drawing} aria-expanded={!small}
-   aria-label={`${g.title}. ${g.build} ${goal.done?'Done':`${lit} of ${g.pips}`}`} onClick={()=>{setOpen(small);onFold(!small);}}>
-   <Picture goal={goal}/>{!small&&<span className={styles.text}><strong>{g.title}</strong><span>{g.build}</span></span>}</button>
+ return <><div className={styles.card} data-sand-goal={goal.id} data-lit={lit} data-done={goal.done} data-small={small} data-drawing={drawing}>
+   <button type="button" className={styles.main} aria-expanded={!small} aria-label={`${g.title}. ${g.build} ${goal.done?'Done':`${lit} of ${g.pips}`}`} onClick={()=>{setOpen(small);onFold(!small);}}>
+    <Picture goal={goal}/>{!small&&<span className={styles.text}><strong>{g.title}</strong><span>{g.build}</span></span>}</button>
+   {!small&&<button type="button" className={styles.next} data-sand-goal-next="" aria-label="Next idea" onClick={onNext}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>}</div>
   <p className={styles.quiet} aria-live="polite">{goal.done?'':`${g.title}. ${g.build}`}</p></>;
 }
