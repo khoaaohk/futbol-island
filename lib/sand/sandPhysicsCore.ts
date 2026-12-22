@@ -28,6 +28,11 @@ float sandGround(vec2 p){float x=p.x,z=p.y,u=max(0.,z-${BERM_Z.toFixed(2)}),s=${
   +.011*sin(x*.73+z*1.1+1.7)+.006*sin(x*3.7-z*2.3)+bar*.05*sin(x*.62+2.1);}
 `;
 
+/** SAND-12: how fast packed sand lets go at a place (about .2 .. 2): hand-sized pieces and larger, so a wall gives way in lumps. */
+export function lumpAt(x:number,z:number){const fr=(v:number)=>v-Math.floor(v),hash=(a:number,b:number)=>{let u=fr(a*.1031),v=fr(b*.103);const d=u*(v+33.33)+v*(u+33.33);u+=d;v+=d;return fr((u+v)*u);},
+  noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
+ return .2+1.7*Math.pow(noise(x*1.9+7,z*1.9+7),1.6)+.35*noise(x*4.3,z*4.3);}
+
 // ---- the surf
 /** One incoming wave, as it enters at the sea edge. `length` / `speed` = how long it keeps pushing (a surge, or a quick slap). */
 export type SandWave={/** sim time its crest enters (s) */t0:number;height:number;length:number;speed:number;/** radians off straight-in, + = towards +x */angle:number;/** any number: shapes the crest line */phase:number};
