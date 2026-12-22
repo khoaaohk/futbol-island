@@ -23,6 +23,7 @@ import {STADIUM,STADIUM2,STADIUM_ARRIVAL,STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,P
 import {STANDS,standBack,standRect,standSpans} from '@/lib/town/stadiumSeats';
 import SummitIsleMap from './SummitIsleMap';
 import ZiplineMapMark from './ZiplineMapMark';
+import CastleMapMarks from './CastleMapMarks';
 import {TrainLineMarks,TrainMapDots} from './TrainMapMarks';
 import type {TrainStation} from '@/lib/town/trainTrack';
 import FriendMapDots from './FriendMapDots';
@@ -217,6 +218,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
   </g>)}</g>
   {/* Reef zones to explore (Oct 20 2026; the user renamed Dive to Explore, so the mark reads E): one per zone at its buoy, the same plain mark as F (the map key explains it). */}
   <ExploreMarks localMap={localMap} layout={L} comic={comic}/>
+  <CastleMapMarks layout={L} ink={INK}/>
   {/* Island job boards (G-13, Sep 30 2026): one "J" per JOBS board on the full travel map only (the minimap stays uncluttered). Static, in the memoized terrain. */}
   {!localMap&&<g className="map-job-markers" pointerEvents="none">{JOB_MARKERS.filter(m=>!L?.pinAt['j:'+m.id]?.hidden).map(job=><g key={job.id} aria-label={`${job.title} job`} data-job-marker={job.id}>
    <circle cx={at('j',job).x} cy={at('j',job).z} r={pinR} fill="#f4cc7c" stroke={INK} strokeWidth="1.8"/>

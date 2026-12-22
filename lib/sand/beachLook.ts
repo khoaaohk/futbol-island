@@ -24,11 +24,21 @@ vec3 beachTone(vec2 q,float px,sampler2D tile){
  return pow(m,vec3(.36));}
 `;
 
-/** beachWater(c,L,sand,sea): the bed's colour c seen through L metres of water. Two things kept apart, as the island's sea does it: the water's OWN colour comes slowly with depth (its ramp from sand to
- *  sea), while what lies on the bed (ripples, stones, drowned walls: c against the plain sand) stays readable: the island's clear window lets .84 through at 5 cm, .80 at 15 and 30, .72 at 60
- *  (waterSurface.ts CLEAR_WIN .2 .. .42 over the shore distance, times underwater.ts uwTrans for the bed at that depth). `sand` = plain wet sand, `sea` = the sea's colour, both in display colours. */
+/** flood 0..1 = water a wave has thrown up the beach: thin, yet as teal as the shore (thin water never looks like sand soup, and a sea drawn thin by a wave keeps its colour).
+ *  beachWater(c, L, D, flood, sand, sea, deep): the bed's colour c seen through L metres of water, D metres offshore of the resting waterline. Read off the island's own shore (owner's picture 36): its water
+ *  turns teal with the distance from the edge, whatever the depth (this plot's bed falls only 10 cm a metre): blue is there at once, red goes over two or three metres, and green is brighter than both sand and
+ *  sea on the way. So sand and sea are never averaged (that gave olive). What lies on the bed (c against the plain sand) stays readable: .84 at 5 cm, .80 at 30, .72 at 60 (waterSurface.ts CLEAR_WIN). */
 export const BEACH_WATER_GLSL=/* glsl */`
-vec3 beachWater(vec3 c,float L,vec3 sand,vec3 sea){
- float tint=1.-exp(-2.5*L),keep=.92*exp(-.36*L)*smoothstep(4.5,1.5,L);
- return mix(sand,sea,tint)*(1.+.3*tint*(1.-tint))/* a little light comes back out of shallow water */*mix(vec3(1.),min(c/max(sand,vec3(.02)),1.7),keep);}
+vec3 beachWater(vec3 c,float L,float D,float flood,vec3 sand,vec3 sea,vec3 deep){
+ float o=min(D,6.),x=max(L*mix(5.,13.,flood),.5*o*smoothstep(0.,.05,L))+.06*o*o,t=1.-exp(-x),tb=1.-exp(-6.*x),keep=.94*exp(-.36*L)*smoothstep(4.5,1.5,L);
+ sea=mix(sea,deep,smoothstep(2.,6.,D));
+ vec3 w=mix(sand,sea,vec3(t,t,tb))+sea*vec3(0.,.075,.02)*tb*(1.-t);
+ return w*mix(vec3(1.),min(c/max(sand,vec3(.02)),1.7),keep);}
+`;
+/** bedTone(q, tone): the sea bed: the beach's own fields and wind lines (tone = beachTone there) go on under water, stronger, with the small ripples the water makes (20 cm apart), light and dark patches, and
+ *  here and there a dark one of weed. g = a slow soft noise 0..1 at that place, deep 0..1 = this is the sea's own bed, not a beach a wave has flooded. */
+export const BED_TONE_GLSL=/* glsl */`
+vec3 bedTone(vec2 q,vec3 tone,float g,float deep,float px,sampler2D tile){
+ float r=textureLod(tile,q*.62+.6*g,log2(max(px*40.,.01))).r-.5;
+ return pow(tone,vec3(1.4))*(1.+.045*r*smoothstep(.42,.58,g)*deep/* in some places only, hardly there: never stripes */+.24*(g-.5))*mix(vec3(1.),vec3(.76,.86,.8),.55*deep*smoothstep(.42,.28,g));}
 `;

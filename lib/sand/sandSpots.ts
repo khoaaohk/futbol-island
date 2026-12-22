@@ -1,5 +1,5 @@
 /**
- * SANDCASTLE (Dec 21 2026, `lag_sand`): the castle spots on the shores, their pre-built shapes, the coach's lines and the per-spot
+ * SANDCASTLE (Dec 21 2026, `lag_sand`): the castle spots on the shores, their pre-built shapes and the per-spot
  * save. PURE except the two storage calls (tests/sand-sim.cjs). Model: lib/sand/sandSim.ts; plan: _recovery-nov20/SANDCASTLE-PLAN.md.
  *
  * Every pre-built castle is a DEFENSIVE SHAPE with a football name and ONE flaw to find and fix; the plot is in beach metres
@@ -68,15 +68,6 @@ export function applyPreset(sim:SandSim,p:SandPreset){sim.reset();
  for(const t of p.towers)sim.tower(t[0],t[1],t[2],true);
  sim.restWater();}
 
-// ---- the coach: now and then one short friendly line about what a bigger wave just did (never a telling-off, no left / right: the
-// player looks at the beach from any side)
-const BLOCK=['Great block! Your wall stood firm, like a good defender.','Your team stands close together. That keeps the ball safe.'] as const;
-export function coachLine(r:SandReport,turn=0):string{
- if(!r.dry)return 'Splash! A wall by the ball will keep it dry.';
- if(r.fell>0)return 'One tower is tired. Send in a new one, like a sub!';
- if(!r.touched)return r.towers?'Your team stayed deep and safe. Good defending!':'Big wave! A tower in front will guard the ball.';
- const lines:string[]=[...BLOCK];if(r.round)lines.unshift('Your wall sent the wave round the side, like a good defender.');if(r.moat)lines.unshift('Your moat slowed the wave, like a midfielder.');
- return lines[turn%lines.length];}
 /** The daily cap on paid sand castle rewards (the football goals, SAND-7, pay through it). */
 export const SAND_PAID_RUNS_PER_DAY=3;
 
