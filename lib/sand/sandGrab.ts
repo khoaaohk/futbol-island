@@ -104,7 +104,7 @@ export function createSandGrab(o:SandGrabPorts){
   return !!h||!!fall;}
  let wasFall=false;
  return {press,move,release,ballMesh,/** once a drawn frame; the tower a flag landed on takes over its drawing again */frame(dt:number){const on=frame(dt);if(wasFall&&!fall)o.sync();wasFall=!!fall;return on;},
-  get held(){return held;},/** something is in the hand or on its way down */get busy(){return held!==null||fall!==null;},
+  get held(){return held;},/** where the goal is drawn now, in the hand too */goalAt:goalMesh.position,/** something is in the hand or on its way down */get busy(){return held!==null||fall!==null;},
   /** this tower's flag is drawn here, not on the tower */hides:(t:SandTower)=>held?.flag===t||fall?.flag===t,
   /** The mouse is here with no button down: is something to grab under it? */hoverAt(cx:number,cy:number):boolean{const u=under(cx,cy,false);hover=u?.flag??null;return u!==null;},leave(){hover=null;},
   /** the flag the Delete key means (in the hand, else under the mouse) */get marked():FlagRef|null{return held?held.flag:hover&&(isTower(hover)?hover.flag>=0&&o.towers.includes(hover):props.flags.includes(hover))?hover:null;},

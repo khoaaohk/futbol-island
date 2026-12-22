@@ -12,7 +12,7 @@ export type SandArea={/** sea side, left corner */x0:number;z0:number;/** along 
 export const PHYS_SEA=-.2,PHYS_LOW=-.5,PHYS_SLOPE=.1,/** the sea floor flattens out here: it caps the wave speed, so the number of sub-steps */FLOOR=-.85;
 /** SAND-9: the slope eases into a nearly level back beach from BERM_Z on (as real beaches do, and as the island's own flat beach): the whole
  * back is one step a full wave can flood, and the plot meets the island without a ledge. */
-export const BERM_Z=7,BERM_RUN=2.2,BERM_SLOPE=.018;
+export const BERM_Z=7,BERM_RUN=2.2,BERM_SLOPE=.026;
 export const beachRise=(z:number)=>z<=BERM_Z?PHYS_LOW+z*PHYS_SLOPE:PHYS_LOW+BERM_Z*PHYS_SLOPE+BERM_SLOPE*(z-BERM_Z)+(PHYS_SLOPE-BERM_SLOPE)*BERM_RUN*(1-Math.exp(-(z-BERM_Z)/BERM_RUN));
 /** The untouched beach. One formula, twice (JS here, GLSL in PHYS_GROUND_GLSL): keep them in step (the browser test compares them).
  * Slope + bars and cusps, so fronts bend, run-ups end in scallops and the backwash gathers into streams. */

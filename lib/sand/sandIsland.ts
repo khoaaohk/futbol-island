@@ -65,7 +65,7 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
    if(gone)return;ports.onOpen();
    const host=document.createElement('div');host.setAttribute('data-sand-host','');document.body.appendChild(host);const root=Dom.createRoot(host);
    const pv=previews.get(spot.id);if(pv)pv.visible=false;
-   const room=R.createSandRoom({scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,engine:P?.createPhysicsEngine,obstacles:WIDE&&ports.obs?ports.obs.filter(o=>!(pv?.userData.obs as Ob[]|undefined)?.includes(o)):undefined,onClosed:()=>{inside=false;root.unmount();host.remove();drop(spot.id);ensure(spot);next=0;}});
+   const room=R.createSandRoom({people:ports.people,scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,engine:P?.createPhysicsEngine,obstacles:WIDE&&ports.obs?ports.obs.filter(o=>!(pv?.userData.obs as Ob[]|undefined)?.includes(o)):undefined,onClosed:()=>{inside=false;root.unmount();host.remove();drop(spot.id);ensure(spot);next=0;}});
    inside=true;room.open();root.render(React.createElement(H.default,{room}));
   }catch(e){console.error('sand castle failed to open',e);inside=false;}
   finally{opening=false;if(button)button.textContent='Build';}}

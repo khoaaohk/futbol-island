@@ -88,14 +88,14 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  float sp=length(vec2(cu,cw));f=max(f,.75*smoothstep(1.5,2.2,sp)*smoothstep(.01,.03,d));
  f=max(0.,f-uDt*(f*(d>.12?.55:.28)+.03));
  // a thin sheet soaks in slowly (dry sand drinks faster); pools and the sea keep their water
- if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0016+.006*(1.-s.b):.0003)+uDt*.007*smoothstep(.5,.6,h-uSea);/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
+ if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0032+.006*(1.-s.b):.0003)+uDt*.013*smoothstep(.45,.6,h-uSea);/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
   d=mix(d,max(0.,uSea-uDraw+e.x-h),a);u=mix(u,e.y,a);w=mix(w,e.z,a);}
  o=WR(vec4(d,u,w,f));}`;
 const SLOPE=/* glsl */`
 // tan of the steepest slope the UPPER cell can keep; q = its (height, packed, wet, -), under = depth of water at the foot
 float repose(vec4 q,float under){float dry=mix(.62,1.5,smoothstep(.12,.4,q.g))+.45*smoothstep(.15,.5,q.b),wet=mix(.42,.8,smoothstep(.12,.5,q.g));
- return mix(dry,wet,smoothstep(.006,.03,under))+60.*smoothstep(.55,.66,q.g);}
+ return mix(dry,wet,smoothstep(.006,.03,under))+/* dry and firm: it stands. Soaked: it only stands while it is whole; softened it leans, sags and rounds, so no teeth and no thin ribs */mix(60.*smoothstep(.55,.66,q.g),60.*smoothstep(.94,.99,q.g)+7.*pow(clamp((q.g-.48)/.46,0.,1.),2.),smoothstep(.45,.8,q.b));}
 `;
 /** slides + erosion + what the water carries + wetness (stride 1), or only slides between cells `uStride` apart (long slides run fast) */
 export const SAND_FS=HEAD+SLOPE+/* glsl */`uniform TEX uW,uS;uniform sampler2D uB;uniform float uDt,uErode,uSlim;uniform int uStride;layout(location=0) out OUT o;
@@ -111,9 +111,12 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  float gR=0.,gL=0.,gU=0.,gD=0.;
  if(inside(p+sx))gR=slide(c,R,.25*(U.r-D.r+RU-RD),wc.r,wR.r);if(inside(p-sx))gL=slide(c,L,.25*(U.r-D.r+LU-LD),wc.r,wL.r);
  if(inside(p+sz))gU=slide(c,U,.25*(R.r-L.r+RU-LU),wc.r,wU.r);if(inside(p-sz))gD=slide(c,D,.25*(R.r-L.r+RD-LD),wc.r,wD.r);
+ /* SAND-9: soaked sand rounds off: corners and battlements first (small steps along the top), never a whole steep side, and no ribs stay */
+ if(n==1&&c.b>.45){float a=.022*min(1.,.0025/(uC*uC));vec4 w=smoothstep(vec4(.45),vec4(.9),min(vec4(c.b),vec4(R.b,L.b,U.b,D.b))),g=vec4(R.r,L.r,U.r,D.r)-c.r,f=a*w*g*exp(-g*g*mix(vec4(3.),vec4(22.),smoothstep(vec4(.75),vec4(.97),max(vec4(c.g),vec4(R.g,L.g,U.g,D.g)))));if(inside(p+sx))gR+=f.x;if(inside(p-sx))gL+=f.y;if(inside(p+sz))gU+=f.z;if(inside(p-sz))gD+=f.w;}
  float dh=gR+gL+gU+gD,land=max(gR,0.)+max(gL,0.)+max(gU,0.)+max(gD,0.);
  if(n>1){// a soaked core with nothing beside it 20 cm off in any direction cannot stay up: it crumbles to a mound, never a spike
   if(uSlim>.5&&c.b>.5&&c.g>.5){float a=c.r-max(max(R.r,L.r),max(U.r,D.r)),e=c.r-max(min(R.r,L.r),min(U.r,D.r));/* (corners the water itself reached go too, slower) */c.g-=uDt*uSlim*(1.6*smoothstep(.08,.2,a)+.45*smoothstep(.12,.3,e)*smoothstep(.88,.96,c.b));}
+  if(uSlim>.5&&c.g>.5){float a=c.r-max(max(R.r,L.r),max(U.r,D.r)),near=max(max(R.b,L.b),max(U.b,D.b));c.g-=uDt*uSlim*2.6*smoothstep(.02,.1,a)*smoothstep(.5,.75,near);}/* SAND-9: a tip with nothing beside it and a wet foot loses its hold: battlements soften first, no needle is left over a slumped wall */
   c.r+=dh;c.g*=1.-clamp(land/.2,0.,1.);o=WR(c);return;}
  float d=wc.r,base=texelFetch(uB,p,0).r;vec2 v=.5*vec2(wc.g+wL.g,wc.b+wD.b);float sp=d>.004?length(v):0.;
  // the bank: fast water at the foot of a slope takes sand from its side (walls are gnawed at the foot, corners round off)
@@ -125,20 +128,24 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  // the bed: fast water lifts sand, slow water drops it; only what was built or piled, and a skin of the beach
  float sed=c.a;
  if(d>.004){float built=c.r-base,cap=.075*max(0.,sp-.45)*min(1.,d/.06),can=smoothstep(0.,.04,built)*mix(1.,.3,smoothstep(.3,.8,c.g));
-   if(sed<cap){float e=uErode*uDt*1.7*(cap-sed)*can;c.r-=e;sed+=e;}else{float e=min(sed,uDt*1.3*(sed-cap));c.r+=e;sed-=e;}}
+   if(v.y<0.&&built<.02){float l=smoothstep(.25,.7,-v.y)*(1.-smoothstep(.05,.12,d));can=max(can,.5*l*smoothstep(-.035,-.01,built));cap=max(cap,.012*l);}/* the backwash draws shallow rills in the bare beach; they fill again below */
+   if(sed<cap){float e=uErode*uDt*1.7*(cap-sed)*can;c.r-=e;sed+=e;}else{float e=min(sed,uDt*.7*(sed-cap));/* it travels a little: a low fan, not a heap at the foot */c.r+=e;sed-=e;}}
  else if(sed>0.){c.r+=sed;sed=0.;}
+ {float b0=c.r-base;if(c.g<.5&&abs(b0)<.045&&c.b>.3)c.r-=b0*uDt*.012;}/* rills and thin fans go in a minute or two of waves: the beach never digs itself away */
  // carried sand rides the water (a little slower than it)
  {float k=uDt/uC,x1=inside(p+X)?clamp(wc.g*k,-.24,.24):0.,x0=inside(p-X)?clamp(wL.g*k,-.24,.24):0.,z1=inside(p+Z)?clamp(wc.b*k,-.24,.24):0.,z0=inside(p-Z)?clamp(wD.b*k,-.24,.24):0.;
   // uses last step's load on every side, so both cells of a face agree
   sed+=(x0>0.?x0*L.a:x0*c.a)-(x1>0.?x1*c.a:x1*R.a)+(z0>0.?z0*D.a:z0*c.a)-(z1>0.?z1*c.a:z1*U.a);}
  c.r+=dh;c.a=sed;
  // packed sand: water on it or against it loosens it, in lumps (some parts hold longer), so walls let go in soft pieces
- {vec2 q=pos(p);float lump=.25+1.5*pow(noise(q*3.1+7.),1.5)+.35*noise(q*11.);float lowW=max(max(R.r<c.r-uC?wR.r:0.,L.r<c.r-uC?wL.r:0.),max(U.r<c.r-uC?wU.r:0.,D.r<c.r-uC?wD.r:0.));
+ {vec2 q=pos(p);float lump=.2+1.7*pow(noise(q*1.9+7.),1.6)+.35*noise(q*4.3);/* hand-sized pieces and larger: finer ones left ribs and slabs */float lowW=max(max(R.r<c.r-uC?wR.r:0.,L.r<c.r-uC?wL.r:0.),max(U.r<c.r-uC?wU.r:0.,D.r<c.r-uC?wD.r:0.));
   float wash=(d>.012?.02+.22*max(0.,sp-.2):0.)+(lowW>.012?.025+.09*smoothstep(.02,.2,lowW):0.);
   if(c.g>.45)c.g=max(.45,c.g-uErode*uDt*wash*lump*2.2);
+  // a piece gives way as a whole: what is soaked and soft softens the standing sand beside it
+  if(c.g>.45&&c.b>.4){vec4 q4=vec4(R.g,L.g,U.g,D.g),up=smoothstep(vec4(.06),vec4(.14),vec4(R.r,L.r,U.r,D.r)-base)*step(vec4(.5),vec4(R.b,L.b,U.b,D.b));vec4 s4=up*max(vec4(0.),c.g-q4);c.g-=uErode*uDt*.8*max(max(s4.x,s4.y),max(s4.z,s4.w))*(.4+lump);}
   c.g*=1.-clamp(land/.25,0.,1.);}
  // wet: water on it at once; it creeps a little way up and into dry sand beside it; the sun dries it
- {float n4=max(max(R.b-2.*max(0.,c.r-R.r),L.b-2.*max(0.,c.r-L.r)),max(U.b-2.*max(0.,c.r-U.r),D.b-2.*max(0.,c.r-D.r))),hw=max(max(wR.r>.004?R.r+wR.r:-9.,wL.r>.004?L.r+wL.r:-9.),max(wU.r>.004?U.r+wU.r:-9.,wD.r>.004?D.r+wD.r:-9.));
+ {float up=mix(2.,1.,smoothstep(.6,.8,c.g))/* firm sand draws the wet up a hand's width more */,n4=max(max(R.b-up*max(0.,c.r-R.r),L.b-up*max(0.,c.r-L.r)),max(U.b-up*max(0.,c.r-U.r),D.b-up*max(0.,c.r-D.r))),hw=max(max(wR.r>.004?R.r+wR.r:-9.,wL.r>.004?L.r+wL.r:-9.),max(wU.r>.004?U.r+wU.r:-9.,wD.r>.004?D.r+wD.r:-9.));
   if(d>.0015)c.b=1.;else{float rate=1./70.;c.b=max(0.,c.b-vT.x*rate);if(hw>c.r-.10)c.b=max(c.b,min(.9,c.b+uDt*2.*smoothstep(-.10,.02,hw-c.r)));else if(n4>c.b+.12)c.b+=uDt*.35*(n4-.12-c.b);}}
  o=WR(c);}`;
 /** SAND-9: the same slides on the castle as built (dry: no water, no sea): a loose pile lies in the save as it lies on the beach */
