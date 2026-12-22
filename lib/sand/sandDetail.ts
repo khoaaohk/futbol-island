@@ -18,7 +18,7 @@
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,DUG,DUG_TOP,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,DUG,DUG_TOP,SOAK,SOAKED,SURGE,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -55,7 +55,7 @@ const VS=/* glsl */`in vec3 position;in vec2 uv;out vec2 vUv;void main(){vUv=uv;
 const DOWN=HEAD+/* glsl */`uniform sampler2D uD;uniform vec2 uCTx;
 void main(){o=vec4(texture(uD,vUv).r,0.,0.,1.);}`;
 const fl=(v:number)=>{const t=String(+v.toFixed(5));return /[.e]/.test(t)?t:t+'.';};
-const UPDATE=HEAD+/* glsl */`uniform sampler2D uD,uC,uDown;uniform float uDt,uKc,uDiag;uniform vec2 uCSize;
+const UPDATE=HEAD+/* glsl */`uniform sampler2D uD,uC,uDown;uniform float uDt,uKc,uDiag,uSurge;uniform vec2 uCSize;
 // the sim's ground interpolated exactly as the field texture interpolates (bilinear between CPU cell centres, clamped at the
 // rim): comparing the texture's bilinear height with the exact ground left a bias at the plot's back edge that rang at 25 cm
 float groundC(vec2 uv){vec2 t=uv*uCSize-.5,i=floor(t),f=fract(t),cs=vec2(16.,12.)/uCSize;
@@ -83,8 +83,8 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  // built (packed) sand keeps its own crisp shape: the sim only moves it once it is really lower or higher there (SAND-4)
  R+=uKc*sign(off2)*max(0.,abs(off2)-.045*smoothstep(.2,.7,d.g));
  // water loosens packed fine sand (the sim's own erosion reaches the fine field through the coupling)
- if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*uDt);
- if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*uDt);/* soaked all through: it goes soft and round */
+ if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*(1.+${fl(SURGE.unpack)}*uSurge)*uDt);
+ if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*(1.+${fl(SURGE.soak)}*uSurge)*uDt);/* soaked all through: it goes soft and round */
  else if(depth<=.004&&pk>.2)pk=min(1.,pk+${fl(REPACK)}*uDt);/* drained: it sets again, as the sim's */
  R=max(R,-.45);
  float wet=c.b;/* the sim's wetness (smooth); a fine-depth test drew a dotted 12.5 cm lattice at every wet edge */
@@ -95,7 +95,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
 // nothing left to pull after a stroke.
 export const DABS=WALL_PIECES;
 const STAMP=HEAD+`#define DABS ${DABS}
-`+/* glsl */`uniform sampler2D uD,uC,uWas;uniform vec2 uCSize;uniform int uMode,uN;uniform vec4 uA[DABS],uB[DABS],uK,uBox;
+`+/* glsl */`uniform sampler2D uD,uC,uWas,uGuard;uniform vec2 uCSize;uniform int uMode,uN;uniform vec4 uA[DABS],uB[DABS],uK,uBox;
 bool canAdd(vec2 p){return p.x>=${fl(BUILD.x0)}&&p.x<=${fl(BUILD.x1)}&&p.y>=${fl(BUILD.z0)}&&p.y<=${fl(BUILD.z1)}&&length(p-vec2(${fl(GOAL.x)},${fl(GOAL.z)}))>=${fl(GOAL.r+.3)};}
 bool canDig(vec2 p){return p.x>=${fl(BUILD.x0)}&&p.x<=${fl(BUILD.x1)}&&p.y>=${fl(BUILD.digZ0)}&&p.y<=${fl(BUILD.z1)}&&length(p-vec2(${fl(GOAL.x)},${fl(GOAL.z)}))>=${fl(GOAL.r+.15)};}
 // the sim's height round here, without its cells' corners (a quadratic B-spline)
@@ -118,14 +118,14 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);o=d;if(p.x<uBox.x||p.x>uBox.z||
    if(coarseH(on/P(vec2(1.)))-groundAt(on)>uK.y*.68){o.r=d.a>.2?max(d.r,h):h>.1?h:min(d.r,h);o.g=h>.1?1.:d.g;o.a=.25;}return;}
   float ws=texture(uWas,vUv).r,k=smoothstep(0.,1.,(uK.z-s)/${fl(WALL_FRONT)});if(k<=0.||ws>=uK.y-${fl(CREN)}-.01)return;/* a wall top that stood before is not cut or filled again */
   h=mix(min(0.,ws),h,k);if(h>o.r){o.r=h;o.g=1.;o.a=1.;}}
- else if(uMode==3){/* spade. uA = x, z, amount, rim; uB = direction; uK = r */float R=uK.x*${fl(DIG_RING.scale)};if(!dg)return;
+ else if(uMode==3){/* spade. uA = x, z, amount, rim; uB = direction; uK = r, may it cut into a wall */float R=uK.x*${fl(DIG_RING.scale)},G=uK.y>.5?1.:texture(uGuard,vUv).r;if(!dg||G<=0.)return;
   for(int i=0;i<uN;i++){vec2 v=p-uA[i].xy;float L=length(v),q=L/uK.x;
-   if(q<1.){float k=(1.-q*q)*(1.-q*q),dd=min(uA[i].z*k,o.r+.42);if(dd>0.){o.r-=dd;o.g=max(0.,o.g-dd*6.);o.a=max(o.a,min(1.,dd*60.));}}
-   float w=1.-abs(L/R-${fl(DIG_RING.mid)})/${fl(DIG_RING.half)};if(w>0.){w=w*w*(3.-2.*w);vec2 u=uB[i].xy;float c=(v.x*u.y-v.y*u.x)/L;if(dot(u,u)>0.)w*=c*c;w*=uA[i].w;o.r+=w;o.g*=max(0.,1.-w*6.);o.a=max(o.a,min(1.,w*60.));/* fades in with the rim: no dark outline */}}}
+   if(q<1.){float k=(1.-q*q)*(1.-q*q),dd=min(uA[i].z*k*G,o.r+.42);if(dd>0.){o.r-=dd;o.g=max(0.,o.g-dd*6.);o.a=max(o.a,min(1.,dd*60.));}}
+   float w=1.-abs(L/R-${fl(DIG_RING.mid)})/${fl(DIG_RING.half)};if(w>0.){w=w*w*(3.-2.*w);vec2 u=uB[i].xy;float c=(v.x*u.y-v.y*u.x)/L;if(dot(u,u)>0.)w*=c*c;w*=uA[i].w*G;o.r+=w;o.g*=max(0.,1.-w*6.);o.a=max(o.a,min(1.,w*60.));/* fades in with the rim: no dark outline */}}}
  else if(uMode==4){/* pile. uA = x, z, amount; uK = r */if(!add)return;
-  for(int i=0;i<uN;i++){float q=length(p-uA[i].xy)/uK.x;if(q<1.){float k=(1.-q*q)*(1.-q*q),u=uA[i].z*k*clamp((1.25-o.r)/.3,0.,1.);o.r+=u;o.g*=max(0.,1.-u*6.);o.a=max(o.a,min(1.,u*60.));}}}
- else if(uMode==5){/* smooth: the fine sand goes to the sim's own smoothed surface. uA = x, z, strength; uK = r */if(!dg)return;float keep=1.;
-  for(int i=0;i<uN;i++){float q=length(p-uA[i].xy)/uK.x;if(q<1.)keep*=1.-min(1.,uA[i].z*.6)*min(1.,2.*(1.-q*q)*(1.-q*q));}
+  for(int i=0;i<uN;i++){float q=length(p-uA[i].xy)/uK.x;if(q<1.){float k=(1.-q*q)*(1.-q*q),u=uA[i].z*k*clamp((1.25-o.r)/.3,0.,1.);o.r+=u;if(o.g<=.5)o.g*=max(0.,1.-u*6.);/* a wall it lands on stays firm */o.a=max(o.a,min(1.,u*60.));}}}
+ else if(uMode==5){/* smooth: the fine sand goes to the sim's own smoothed surface. uA = x, z, strength; uK = r, may it touch a wall */if(!dg)return;float keep=1.,G=uK.y>.5?1.:texture(uGuard,vUv).r;
+  for(int i=0;i<uN;i++){float q=length(p-uA[i].xy)/uK.x;if(q<1.)keep*=1.-min(1.,uA[i].z*.6)*min(1.,2.*(1.-q*q)*(1.-q*q))*G;}
   if(keep<1.){o.r=mix(coarseH(vUv)-groundAt(p),d.r,keep);o.a=max(d.a,.4*(1.-keep));}}}`;
 const FROM_COARSE=HEAD+/* glsl */`uniform sampler2D uC;uniform vec2 uCSize;
 void main(){vec2 p=P(vUv),t=vUv*uCSize-.5,i=floor(t),f=smoothstep(.15,.85,fract(t));vec4 c=texture(uC,(i+f+.5)/uCSize);
@@ -148,8 +148,8 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  const mat=(fragmentShader:string,u:Record<string,T.IUniform>)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader,uniforms:{...shared,...u},depthTest:false,depthWrite:false});
  const M={
   down:mat(DOWN,{uD:{value:null},uCTx:{value:new T.Vector2(1/cc,1/cr)}}),
-  update:mat(UPDATE,{uD:{value:null},uC:{value:coarse},uDown:{value:down.texture},uDt:{value:1/30},uKc:{value:.35},uDiag:{value:0},uCSize:{value:new T.Vector2(cc,cr)}}),
-  stamp:mat(STAMP,{uD:{value:null},uWas:{value:null},uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)},uMode:{value:0},uN:{value:0},uA:{value:Array.from({length:DABS},()=>new T.Vector4())},uB:{value:Array.from({length:DABS},()=>new T.Vector4())},uK:{value:new T.Vector4()},uBox:{value:new T.Vector4()}}),
+  update:mat(UPDATE,{uD:{value:null},uC:{value:coarse},uDown:{value:down.texture},uDt:{value:1/30},uKc:{value:.35},uDiag:{value:0},uSurge:{value:0},uCSize:{value:new T.Vector2(cc,cr)}}),
+  stamp:mat(STAMP,{uD:{value:null},uWas:{value:null},uGuard:{value:null},uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)},uMode:{value:0},uN:{value:0},uA:{value:Array.from({length:DABS},()=>new T.Vector4())},uB:{value:Array.from({length:DABS},()=>new T.Vector4())},uK:{value:new T.Vector4()},uBox:{value:new T.Vector4()}}),
   fromCoarse:mat(FROM_COARSE,{uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)}}),
   copy:mat(COPY,{uD:{value:null}}),
   probe:mat(PROBE,{uD:{value:null},uC:{value:coarse}}),
@@ -180,13 +180,16 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  // ---- undo copies (half float, made on demand, at most SNAPS)
  const SNAPS=8,pool:T.WebGLRenderTarget[]=[],owner:(SandSnapshot|null)[]=[];let ring=0;const slotOf=new WeakMap<SandSnapshot,number>();
  /** the sand just before the newest wall (what already stood is not cut again while it rises); made with the first wall */let was:T.WebGLRenderTarget|null=null;
+ /** where walls and towers stand (sandSim.ts guard): one byte a sim cell, uploaded when it changed */
+ const guardTex=new T.DataTexture(new Uint8Array(sim.grid.cols*sim.grid.rows),sim.grid.cols,sim.grid.rows,T.RedFormat,T.UnsignedByteType);guardTex.minFilter=guardTex.magFilter=T.LinearFilter;guardTex.generateMipmaps=false;M.stamp.uniforms.uGuard.value=guardTex;
+ let guardAt=-1;const guard=()=>{const g=sim.guard();if(sim.guardRev===guardAt)return;guardAt=sim.guardRev;(guardTex.image.data as Uint8Array).set(g);guardTex.needsUpdate=true;};
  const hook:SandHook={
   tower(x,z,g,k){stamp(1,[TOWER.h,0,0,0],[x,z,g,k],[0,0,0,0],x,z,TOWER_FOOT.r);},
   wall(segs,ph,size,front,first){const e=wallEdge(size),q=batch(2,[e,WALLS[size].h,front,0]);
    segs.forEach((w,i)=>put(q,[w[0],w[1],w[2],w[3]],[ph[i][0],ph[i][1],0,0],w[2],w[3],e+.1));if(first)queue.push(()=>{was??=mkRT(cols,rows,T.HalfFloatType);pass(M.copy,was,a.texture);M.stamp.uniforms.uWas.value=was.texture;});queue.push(q);},
-  dig(x,z,r,amount,tx,tz,rim){stamp(3,[r,0,0,0],[x,z,amount,rim],[tx,tz,0,0],x,z,r*DIG_RING.scale);},
+  dig(x,z,r,amount,tx,tz,rim,meant){guard();stamp(3,[r,meant?1:0,0,0],[x,z,amount,rim],[tx,tz,0,0],x,z,r*DIG_RING.scale);},
   pile(x,z,r,amount){stamp(4,[r,0,0,0],[x,z,amount,0],[0,0,0,0],x,z,r);},
-  smooth(x,z,r,strength){stamp(5,[r,0,0,0],[x,z,strength,0],[0,0,0,0],x,z,r);},
+  smooth(x,z,r,strength,meant){guard();stamp(5,[r,meant?1:0,0,0],[x,z,strength,0],[0,0,0,0],x,z,r);},
   melt(x,z){stamp(9,[0,0,0,0],[x,z,0,0],[0,0,0,0],x,z,.5);},
   replaced(why,snap){/* queued work stays: a pending undo copy must still be taken before this */
    if(why==='reset'){const q=batch(6,[0,0,0,0]);put(q,[0,0,0,0],[0,0,0,0],SAND_W,SAND_D,1);queue.push(q);return;}
@@ -203,12 +206,12 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
   /** Run the queued stamps, then (when the sim stepped) one update. Call after the CPU field texture was refreshed. */
   flush(stepDt:number){if(!ready){ready=true;queue.unshift(()=>{pass(M.fromCoarse,b,null);swap();cutWalls();});}
    for(let i=0;i<queue.length;i++){const q=queue[i];if(typeof q==='function')q();else run(q);}queue.length=0;
-   if(stepDt>0){pass(M.down,down,a.texture);M.update.uniforms.uDt.value=stepDt;M.update.uniforms.uDiag.value=stats.steps&1;pass(M.update,b,a.texture);swap();stats.steps++;}},
+   if(stepDt>0){pass(M.down,down,a.texture);M.update.uniforms.uDt.value=stepDt;M.update.uniforms.uDiag.value=stats.steps&1;M.update.uniforms.uSurge.value=sim.surge;pass(M.update,b,a.texture);swap();stats.steps++;}},
   /** Tests / probes only (a read-back): built height range, wet share, water share and NaN count over a 64 x 48 sample. */
   probe(){const rt=new T.WebGLRenderTarget(64,48,{type:T.UnsignedByteType,format:T.RGBAFormat,depthBuffer:false});pass(M.probe,rt,a.texture);
    const px=new Uint8Array(64*48*4);renderer.readRenderTargetPixels(rt,0,0,64,48,px);rt.dispose();let mx=-1,mn=9,wet=0,water=0,bad=0;
    for(let i=0;i<px.length;i+=4){const r=px[i]/255*2-.5;mx=Math.max(mx,r);mn=Math.min(mn,r);if(px[i+2]>127)wet++;if(px[i+1]>4)water++;if(px[i+3]>127)bad++;}
    const N=64*48;return {maxBuilt:+mx.toFixed(3),minBuilt:+mn.toFixed(3),wet:+(wet/N).toFixed(3),water:+(water/N).toFixed(3),nan:bad,format};},
-  dispose(){for(const r of [a,b,down,was,...pool])r?.dispose();for(const m of Object.values(M))m.dispose();quad.geometry.dispose();},
+  dispose(){guardTex.dispose();for(const r of [a,b,down,was,...pool])r?.dispose();for(const m of Object.values(M))m.dispose();quad.geometry.dispose();},
  };
 }

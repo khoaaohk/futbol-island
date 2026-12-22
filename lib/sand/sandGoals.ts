@@ -18,7 +18,7 @@ export type SandGoal={id:SandGoalId;/** at most 3 words */title:string;/** at mo
 /** Easiest first. */
 export const SAND_GOALS:readonly SandGoal[]=[
  {id:'keeper',title:'Keeper',build:'Put a tower in front of the goal.',idea:'Great keeper! The keeper is the last one guarding the goal.',pips:1},
- {id:'back-four',title:'Back four',build:'Four towers side by side, guarding the goal.',idea:'A back four! Defenders stay in a line, close together.',pips:4},
+ {id:'back-four',title:'Back four',build:'Four towers in a row by the goal.',idea:'A back four! Defenders stay in a line, close together.',pips:4},
  {id:'free-kick-wall',title:'Free-kick wall',build:'Draw a wall between the ball and sea.',idea:'Super wall! Players stand like this to block a free kick.',pips:3},
  {id:'midfield-three',title:'Midfield three',build:'Build three towers in a triangle, further out.',idea:'A midfield triangle! Everyone has two friends to pass to.',pips:3},
  {id:'low-block',title:'Low block',build:'Join three towers with walls near the goal.',idea:'A low block! The team defends close to its own goal.',pips:5},
@@ -107,7 +107,7 @@ const COL=.25;
 function screen(s:SandScene,fresh:Fresh):Look{const t=within(team(s),5.5,.3,7.5),two=all(Math.min(2,t.length));if(t.length<2)return {mask:two,done:false};
  // the ditch: dug spots with two towers behind them; it counts by how far it runs along the shore
  const cols=new Set<number>(),pts:P[]=[];
- for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<0||x>s.w||z<0||z>s.d||s.up(x,z)>-.09)continue;
+ for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<0||x>s.w||z<0||z>s.d||s.up(x,z)>-.07)continue;
   let behind=0;for(const q of t)if(q.out<out-.3&&Math.abs(q.dx-dx)<=2.6)behind++;if(behind>=2){cols.add(i);pts.push({dx,out});}}
  const n=cols.size;return {mask:two|(n>=2?4:0)|(n>=4?8:0)|(n>=5?16:0),done:n>=5&&fresh('dig',pts,0)};}
 function banks(s:SandScene,fresh:Fresh):Look{const t=within(team(s),6.5,-.2,9);let done=false,full=false;
@@ -132,11 +132,12 @@ export function lookAt(id:SandGoalId,s:SandScene,boxes:readonly SandBox[]):Look{
 
 // ---- progress on this device
 export const SAND_GOALS_KEY='fi2-sand-goals-v1';
-type Saved={v:1;/** done at least once */done:SandGoalId[];/** the card is folded */small:boolean};
+type Saved={v:1;/** done at least once */done:SandGoalId[];/** done, but over the daily cap: still to be paid, once */owed:SandGoalId[];/** the idea on the card */at:SandGoalId|null;/** the card is folded */small:boolean};
 type Store=Pick<Storage,'getItem'|'setItem'>;
 const deviceStore=():Store|null=>{try{return typeof localStorage==='undefined'?null:localStorage;}catch{return null;}};
 export function readGoals(store:Store|null=deviceStore()):Saved{try{const v=JSON.parse(store?.getItem(SAND_GOALS_KEY)??'null') as Partial<Saved>|null;
-  if(v&&v.v===1)return {v:1,done:Array.isArray(v.done)?SAND_GOALS.filter(g=>v.done!.includes(g.id)).map(g=>g.id):[],small:v.small===true};}catch{/* broken or blocked: start again */}return {v:1,done:[],small:false};}
+  const known=(a:unknown)=>Array.isArray(a)?SAND_GOALS.filter(g=>a.includes(g.id)).map(g=>g.id):[];
+  if(v&&v.v===1){const done=known(v.done);return {v:1,done,owed:known(v.owed).filter(id=>done.includes(id)),at:known([v.at])[0]??null,small:v.small===true};}}catch{/* broken or blocked: start again */}return {v:1,done:[],owed:[],at:null,small:false};}
 
 export type SandGoalView={id:SandGoalId;/** lit pips, bit 0 first */mask:number;done:boolean;small:boolean};
 export type SandGoalPorts={scene():SandScene;/** the view changed */show(v:SandGoalView):void;/** the friendly sentence, where the coach speaks */say(line:string):void;
@@ -147,35 +148,50 @@ export const SAY_MS=5200,QUIET_MS=3500;
 export function createSandGoals(ports:SandGoalPorts){
  const now=ports.now??(()=>performance.now()),random=ports.random??Math.random,store=ports.store===undefined?deviceStore():ports.store;
  const saved=readGoals(store),keep=()=>{try{store?.setItem(SAND_GOALS_KEY,JSON.stringify(saved));}catch{/* full or private: this visit only */}};
- let bag:SandGoalId[]=[],boxes:SandBox[]=[],log:SandBox[][]=[],pen:{x0:number;x1:number;z0:number;z1:number}|null=null,wave=0,doneAt=-1e9,looked=-1e9,up=-1;
- /** First the ones never done, in order; then all of them again in a gentle random order. */
- function next(after:SandGoalId|null):SandGoalId{const first=SAND_GOALS.find(g=>!saved.done.includes(g.id)&&g.id!==after);if(first)return first.id;
+ let bag:SandGoalId[]=[],boxes:SandBox[]=[],log:SandBox[][]=[],pen:{x0:number;x1:number;z0:number;z1:number;/** the newest tower when the finger came down */had:unknown}|null=null,wave=0,doneAt=-1e9,looked=-1e9,up=-1;
+ /** The next one never done, in order and round again (so a skipped idea comes back); when all are done, all of them in a gentle random order. */
+ function next(after:SandGoalId|null):SandGoalId{const from=SAND_GOALS.findIndex(g=>g.id===after),round=SAND_GOALS.map((_,i)=>SAND_GOALS[(from+1+i)%SAND_GOALS.length]).filter(g=>g.id!==after),open=round.find(g=>!saved.done.includes(g.id));if(open)return open.id;
+  if(after&&!saved.done.includes(after))return round[0].id;// the last one left: an idea done before, then back to it
   if(!bag.length){bag=SAND_GOALS.map(g=>g.id);for(let i=bag.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[bag[i],bag[j]]=[bag[j],bag[i]];}if(bag[bag.length-1]===after)bag.reverse();}
   return bag.pop()!;}
- let view:SandGoalView={id:next(null),mask:0,done:false,small:saved.small};
+ const first=saved.at&&!saved.done.includes(saved.at)?saved.at:next(saved.at);
+ let view:SandGoalView={id:first,mask:0,done:false,small:saved.small};
  const show=(p:Partial<SandGoalView>)=>{const v={...view,...p};if(v.id===view.id&&v.mask===view.mask&&v.done===view.done&&v.small===view.small)return;view=v;ports.show(view);};
  const standing=()=>{let n=0;for(const t of ports.scene().towers)if(t.alive)n++;return n;};
  function finish(){const g=sandGoal(view.id);let line=g.idea;doneAt=now();show({mask:all(g.pips),done:true});
-  if(!saved.done.includes(g.id)){saved.done.push(g.id);keep();let paid=false;try{paid=ports.pay(g.id,SAND_GOAL_COINS);}catch{/* no wallet: no coins */}if(paid)line+=` +${SAND_GOAL_COINS} coins`;}
+  // the first time, or the first time under the daily cap: paid once ever
+  if(!saved.done.includes(g.id)){saved.done.push(g.id);saved.owed.push(g.id);keep();}
+  if(saved.owed.includes(g.id)){let paid=false;try{paid=ports.pay(g.id,SAND_GOAL_COINS);}catch{/* no wallet: later */}if(paid){saved.owed=saved.owed.filter(id=>id!==g.id);keep();line+=` +${SAND_GOAL_COINS} coins`;}}
   ports.say(line);}
  function look(may:boolean){if(view.done)return;looked=now();up=standing();const r=lookAt(view.id,ports.scene(),boxes);if(may&&r.done)finish();else{const n=sandGoal(view.id).pips;show({mask:(r.mask===all(n)?all(n-1):r.mask)|(view.id==='clean-sheet'&&wave>=CLEAN_WAVE?2:0)});}}
+ const move=()=>{boxes=[];log=[];const id=next(view.id);saved.at=id;keep();show({id,mask:0,done:false});look(false);};
  const mark=()=>{log.push(boxes);if(log.length>12)log.shift();};
  look(false);
  return {
   get view(){return view;},
   /** the sentence is still up: other lines wait, a touch does not take it away */get speaking(){return now()-doneAt<SAY_MS;},
   /** a stroke starts / goes on, in plot metres */
-  begin(x:number,z:number){pen={x0:x,x1:x,z0:z,z1:z};},
+  begin(x:number,z:number){const t=ports.scene().towers;pen={x0:x,x1:x,z0:z,z1:z,had:t[t.length-1]};},
   trace(x:number,z:number){if(!pen)return;pen.x0=Math.min(pen.x0,x);pen.x1=Math.max(pen.x1,x);pen.z0=Math.min(pen.z0,z);pen.z1=Math.max(pen.z1,z);},
-  /** the stroke is over; `did` = it changed the beach */
-  end(kind:string,did:boolean){const p=pen;pen=null;if(!did||!p)return;mark();const g=ports.scene().goal;boxes=[...boxes.slice(-60),{kind,x0:p.x0-g.x,x1:p.x1-g.x,o0:g.z-p.z1,o1:g.z-p.z0}];look(true);},
+  /** The finger lifted; `did` = the stroke changed the beach. Noted at once (the next stroke or an undo may come before the sand has
+   * finished rising); built() follows when it stands. */
+  end(kind:string,did:boolean){const p=pen;pen=null;if(!did||!p)return;mark();const s=ports.scene(),g=s.goal,t=s.towers[s.towers.length-1],w=s.walls[s.walls.length-1];
+   if(kind==='tower'&&t===p.had)return;// a tap on a tower: only its flag changed
+   // the piece may stand a little beside the finger (it finds the nearest free sand)
+   const reach=(x:number,z:number)=>{if(x>p.x0-1.2&&x<p.x1+1.2&&z>p.z0-1.2&&z<p.z1+1.2){p.x0=Math.min(p.x0,x);p.x1=Math.max(p.x1,x);p.z0=Math.min(p.z0,z);p.z1=Math.max(p.z1,z);}};
+   if(kind==='tower'&&t)reach(t.x,t.z);else if(kind==='wall'&&w){reach(w[0],w[1]);reach(w[2],w[3]);}
+   boxes=[...boxes.slice(-60),{kind,x0:p.x0-g.x,x1:p.x1-g.x,o0:g.z-p.z1,o1:g.z-p.z0}];},
+  /** What was built stands: does it make the goal? */
+  built(){look(true);},
   /** Undo took the last step back */undone(){boxes=log.pop()??boxes;look(false);},
   /** Reset: the player's castle mended, or the coach's shape again */reset(how:'mended'|'fresh'){mark();if(how==='fresh')boxes=[];look(how==='mended');},
   /** the Wave button let a wave go, strength 0..1 */waveSent(strength:number){mark();wave=strength;look(false);},
   /** that wave is over (the room's onBigWave report) */waveDone(dry:boolean,strength:number){const strong=strength>=CLEAN_WAVE;wave=0;if(view.id!=='clean-sheet'||view.done)return;if(strong&&dry&&shield(ports.scene()))finish();else look(false);},
   /** From the room's loop; `busy` = a finger is on the sand. */
-  tick(busy:boolean){const t=now();if(view.done){if(!busy&&t-doneAt>SAY_MS+QUIET_MS){boxes=[];log=[];const id=next(view.id);show({id,mask:0,done:false});look(false);}return;}
+  tick(busy:boolean){const t=now();if(view.done){if(!busy&&t-doneAt>SAY_MS+QUIET_MS)move();return;}
    if(!busy&&t-looked>1000){looked=t;if(standing()!==up)look(false);}},
+  /** The arrow on the card: another idea. The castle and what was done stay. */
+  skip(){move();},
   /** The card folds to a small picture and back; remembered on this device. */
   fold(small:boolean){saved.small=small;keep();show({small});},
  };
