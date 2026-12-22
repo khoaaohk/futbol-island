@@ -46,7 +46,7 @@ export default function SandHud({room}:{room:SandRoom}){
    {v.undoHint&&<p className={styles.tip} role="status" data-sand-undo-hint="">Undo brings it back</p>}
    <DoneButton className={styles.done} data-sand-exit="" onDone={()=>room.exit()}/>
   </header>}
-  {play&&v.goal&&<SandGoalCard goal={v.goal} onFold={small=>room.foldGoal(small)}/>}{/* SAND-7 */}
+  {play&&v.goal&&<SandGoalCard goal={v.goal} onFold={small=>room.foldGoal(small)} onNext={()=>room.nextGoal()}/>}{/* SAND-7 */}
   {play&&<footer className={styles.bottom}>
    <div role="status" className={styles.say}>{v.coach&&<p className={styles.coach} data-sand-coach="">{v.coach}</p>}</div>
    <div className={styles.waveBox}>{v.holdHint&&!v.charging&&<p className={styles.bubble} aria-hidden="true" data-sand-hold-hint="">Hold</p>}<button type="button" className={styles.wave} data-sand-wave={v.charging?'charging':v.rest?'resting':'ready'} aria-label="Wave. Hold for a bigger one" aria-disabled={v.rest>0} style={{'--rest':`${v.rest}s`} as CSSProperties}

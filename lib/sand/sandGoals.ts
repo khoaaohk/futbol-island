@@ -132,11 +132,12 @@ export function lookAt(id:SandGoalId,s:SandScene,boxes:readonly SandBox[]):Look{
 
 // ---- progress on this device
 export const SAND_GOALS_KEY='fi2-sand-goals-v1';
-type Saved={v:1;/** done at least once */done:SandGoalId[];/** the card is folded */small:boolean};
+type Saved={v:1;/** done at least once */done:SandGoalId[];/** done, but over the daily cap: still to be paid, once */owed:SandGoalId[];/** the idea on the card */at:SandGoalId|null;/** the card is folded */small:boolean};
 type Store=Pick<Storage,'getItem'|'setItem'>;
 const deviceStore=():Store|null=>{try{return typeof localStorage==='undefined'?null:localStorage;}catch{return null;}};
 export function readGoals(store:Store|null=deviceStore()):Saved{try{const v=JSON.parse(store?.getItem(SAND_GOALS_KEY)??'null') as Partial<Saved>|null;
-  if(v&&v.v===1)return {v:1,done:Array.isArray(v.done)?SAND_GOALS.filter(g=>v.done!.includes(g.id)).map(g=>g.id):[],small:v.small===true};}catch{/* broken or blocked: start again */}return {v:1,done:[],small:false};}
+  const known=(a:unknown)=>Array.isArray(a)?SAND_GOALS.filter(g=>a.includes(g.id)).map(g=>g.id):[];
+  if(v&&v.v===1){const done=known(v.done);return {v:1,done,owed:known(v.owed).filter(id=>done.includes(id)),at:known([v.at])[0]??null,small:v.small===true};}}catch{/* broken or blocked: start again */}return {v:1,done:[],owed:[],at:null,small:false};}
 
 export type SandGoalView={id:SandGoalId;/** lit pips, bit 0 first */mask:number;done:boolean;small:boolean};
 export type SandGoalPorts={scene():SandScene;/** the view changed */show(v:SandGoalView):void;/** the friendly sentence, where the coach speaks */say(line:string):void;
@@ -148,17 +149,22 @@ export function createSandGoals(ports:SandGoalPorts){
  const now=ports.now??(()=>performance.now()),random=ports.random??Math.random,store=ports.store===undefined?deviceStore():ports.store;
  const saved=readGoals(store),keep=()=>{try{store?.setItem(SAND_GOALS_KEY,JSON.stringify(saved));}catch{/* full or private: this visit only */}};
  let bag:SandGoalId[]=[],boxes:SandBox[]=[],log:SandBox[][]=[],pen:{x0:number;x1:number;z0:number;z1:number;/** the newest tower when the finger came down */had:unknown}|null=null,wave=0,doneAt=-1e9,looked=-1e9,up=-1;
- /** First the ones never done, in order; then all of them again in a gentle random order. */
- function next(after:SandGoalId|null):SandGoalId{const first=SAND_GOALS.find(g=>!saved.done.includes(g.id)&&g.id!==after);if(first)return first.id;
+ /** The next one never done, in order and round again (so a skipped idea comes back); when all are done, all of them in a gentle random order. */
+ function next(after:SandGoalId|null):SandGoalId{const from=SAND_GOALS.findIndex(g=>g.id===after),round=SAND_GOALS.map((_,i)=>SAND_GOALS[(from+1+i)%SAND_GOALS.length]).filter(g=>g.id!==after),open=round.find(g=>!saved.done.includes(g.id));if(open)return open.id;
+  if(after&&!saved.done.includes(after))return round[0].id;// the last one left: an idea done before, then back to it
   if(!bag.length){bag=SAND_GOALS.map(g=>g.id);for(let i=bag.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[bag[i],bag[j]]=[bag[j],bag[i]];}if(bag[bag.length-1]===after)bag.reverse();}
   return bag.pop()!;}
- let view:SandGoalView={id:next(null),mask:0,done:false,small:saved.small};
+ const first=saved.at&&!saved.done.includes(saved.at)?saved.at:next(saved.at);
+ let view:SandGoalView={id:first,mask:0,done:false,small:saved.small};
  const show=(p:Partial<SandGoalView>)=>{const v={...view,...p};if(v.id===view.id&&v.mask===view.mask&&v.done===view.done&&v.small===view.small)return;view=v;ports.show(view);};
  const standing=()=>{let n=0;for(const t of ports.scene().towers)if(t.alive)n++;return n;};
  function finish(){const g=sandGoal(view.id);let line=g.idea;doneAt=now();show({mask:all(g.pips),done:true});
-  if(!saved.done.includes(g.id)){saved.done.push(g.id);keep();let paid=false;try{paid=ports.pay(g.id,SAND_GOAL_COINS);}catch{/* no wallet: no coins */}if(paid)line+=` +${SAND_GOAL_COINS} coins`;}
+  // the first time, or the first time under the daily cap: paid once ever
+  if(!saved.done.includes(g.id)){saved.done.push(g.id);saved.owed.push(g.id);keep();}
+  if(saved.owed.includes(g.id)){let paid=false;try{paid=ports.pay(g.id,SAND_GOAL_COINS);}catch{/* no wallet: later */}if(paid){saved.owed=saved.owed.filter(id=>id!==g.id);keep();line+=` +${SAND_GOAL_COINS} coins`;}}
   ports.say(line);}
  function look(may:boolean){if(view.done)return;looked=now();up=standing();const r=lookAt(view.id,ports.scene(),boxes);if(may&&r.done)finish();else{const n=sandGoal(view.id).pips;show({mask:(r.mask===all(n)?all(n-1):r.mask)|(view.id==='clean-sheet'&&wave>=CLEAN_WAVE?2:0)});}}
+ const move=()=>{boxes=[];log=[];const id=next(view.id);saved.at=id;keep();show({id,mask:0,done:false});look(false);};
  const mark=()=>{log.push(boxes);if(log.length>12)log.shift();};
  look(false);
  return {
@@ -182,8 +188,10 @@ export function createSandGoals(ports:SandGoalPorts){
   /** the Wave button let a wave go, strength 0..1 */waveSent(strength:number){mark();wave=strength;look(false);},
   /** that wave is over (the room's onBigWave report) */waveDone(dry:boolean,strength:number){const strong=strength>=CLEAN_WAVE;wave=0;if(view.id!=='clean-sheet'||view.done)return;if(strong&&dry&&shield(ports.scene()))finish();else look(false);},
   /** From the room's loop; `busy` = a finger is on the sand. */
-  tick(busy:boolean){const t=now();if(view.done){if(!busy&&t-doneAt>SAY_MS+QUIET_MS){boxes=[];log=[];const id=next(view.id);show({id,mask:0,done:false});look(false);}return;}
+  tick(busy:boolean){const t=now();if(view.done){if(!busy&&t-doneAt>SAY_MS+QUIET_MS)move();return;}
    if(!busy&&t-looked>1000){looked=t;if(standing()!==up)look(false);}},
+  /** The arrow on the card: another idea. The castle and what was done stay. */
+  skip(){move();},
   /** The card folds to a small picture and back; remembered on this device. */
   fold(small:boolean){saved.small=small;keep();show({small});},
  };

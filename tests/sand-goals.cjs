@@ -4,6 +4,7 @@
 //  3. pips fill and go out   4. order, the quiet pause, the second round   5. coins on the first completion only, under the cap
 //  6. undo / reset / the wave's strength   7. broken or blocked storage   8. texts are short; nothing reaches the first load
 //  9. a look is cheap   10. the room's real timing: pieces rise after the finger lifts (SAND-4), quick building, undo while rising
+// 11. the arrow: every idea can be left and comes back   12. coins over the daily cap are paid on a later day, once
 // Run: node tests/sand-goals.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');
@@ -83,6 +84,23 @@ ok('5 coins',()=>{const store=memory(),b=beach({at:null,store}).T([0,1.4]);asser
  const cap=beach({pay:()=>false}).T([0,1.4]);assert.ok(cap.g.view.done);assert.equal(cap.said[0],G.sandGoal('keeper').idea,'over the daily cap: the goal still counts');
  const none=beach({pay:()=>{throw new Error('no wallet');}}).T([0,1.4]);assert.ok(none.g.view.done);
  const mem=memory();globalThis.localStorage=mem;let n=0;for(let i=0;i<8;i++)if(P.takePaidRun('2026-12-21'))n++;assert.equal(n,P.SAND_PAID_RUNS_PER_DAY);delete globalThis.localStorage;});
+
+ok('11 next idea',()=>{const ids=G.SAND_GOALS.map(g=>g.id),b=beach({at:null}),went=[];for(let i=0;i<9;i++){went.push(b.g.view.id);b.g.skip();}assert.deepEqual(went,[...ids,'keeper'],'in order, and round again');b.g.skip();
+ assert.deepEqual(G.readGoals(b.store).done,[]);assert.equal(b.said.length+b.paid.length,0,'a skip says and pays nothing');assert.equal(b.g.view.id,'free-kick-wall');
+ assert.equal(beach({at:null,store:b.store}).g.view.id,'free-kick-wall','the same idea on the next visit');
+ b.W([-1,2],[1,2]);assert.ok(b.g.view.done);b.g.skip();assert.equal(b.g.view.id,'midfield-three','the arrow also ends the pause');b.t+=60000;b.g.tick(false);assert.equal(b.g.view.id,'midfield-three');
+ const back=[];for(let i=0;i<7;i++){back.push(b.g.view.id);b.g.skip();}assert.deepEqual(back,[...ids.slice(3),'keeper','back-four'],'the skipped ones come back, the done one does not');
+ const c=beach({at:'back-four'}).T([-3,2.5],[-1,2.7],[1,2.7]);c.g.skip();while(c.g.view.id!=='back-four')c.g.skip();assert.equal(c.lit(),3,'the castle still counts');c.T([3,2.5]);assert.ok(c.g.view.done);
+ const one=beach({at:'clean-sheet'});assert.equal(one.g.view.id,'clean-sheet');one.g.skip();assert.equal(one.g.view.id,'keeper','only one left: another idea all the same');one.T([0,1.4]);assert.ok(one.g.view.done);assert.equal(one.paid.length,0);one.g.skip();assert.equal(one.g.view.id,'clean-sheet');
+ const free=beach({at:null,store:memory([[G.SAND_GOALS_KEY,JSON.stringify({v:1,done:ids})]])}),seen=new Set();let last=null;for(let i=0;i<8;i++){assert.notEqual(free.g.view.id,last);last=free.g.view.id;seen.add(last);free.g.skip();}assert.equal(seen.size,8,'all done: all of them again');});
+
+ok('12 coins over the daily cap come later',()=>{const ids=G.SAND_GOALS.map(g=>g.id),wallet=memory(),store=memory();let day='2026-12-21';globalThis.localStorage=wallet;const got=[];
+ const pay=id=>{if(!P.takePaidRun(day))return false;got.push(day.slice(-2)+' '+id);return true;};
+ const visit=list=>{for(const id of list){const b=beach({at:null,store,pay});for(let i=0;b.g.view.id!==id&&i<40;i++)b.g.skip();assert.equal(b.g.view.id,id);if(id==='clean-sheet'){b.W([-1,2],[1,2]);b.g.waveSent(1);b.g.waveDone(true,1);}else yes[id][0](b);assert.ok(b.g.view.done,id);assert.equal(b.said[0].endsWith('+3 coins'),b.paid.length===1);}};
+ try{visit(ids);assert.deepEqual(got,ids.slice(0,3).map(i=>'21 '+i));assert.deepEqual(G.readGoals(store).owed,ids.slice(3));visit([ids[3],ids[4]]);assert.equal(got.length,3,'the same day: still over the cap');
+  day='2026-12-22';visit([ids[0],...ids.slice(3)]);assert.deepEqual(got.slice(3),ids.slice(3,6).map(i=>'22 '+i),'a paid goal never pays again, the owed ones do, three a day');
+  day='2026-12-23';visit(ids);assert.deepEqual(got.slice(6),ids.slice(6).map(i=>'23 '+i));day='2026-12-24';visit(ids);assert.equal(got.length,8,'once per goal, ever');assert.deepEqual(G.readGoals(store).owed,[]);}finally{delete globalThis.localStorage;}
+ const old=G.readGoals(memory([[G.SAND_GOALS_KEY,'{"v":1,"done":["keeper"],"owed":["screen",7],"at":"nope"}']]));assert.deepEqual([old.done,old.owed,old.at],[['keeper'],[],null]);});
 
 ok('6 undo and reset',()=>{const b=beach({at:'keeper',preset:P.sandSpot('coral-cay').preset});assert.ok(!b.g.view.done);
  const u=beach({at:'back-four'}).T([-3,2.5],[-1,2.7],[1,2.7]);u.sim.towers.pop();u.g.undone();assert.equal(u.lit(),2);u.T([1,2.7],[3,2.5]);assert.ok(u.g.view.done);u.sim.towers.pop();u.g.undone();assert.ok(u.g.view.done,'done stays done');
