@@ -24,59 +24,59 @@ export const BAR_BACK=2*BAR_Z+2;
  * of the picture, on every screen. The buttons leave a free part that is even on all sides, so that is the picture's own middle. */
 const C=(yaw:number,pitch:number,zoom:number)=>V(yaw,pitch,zoom,8,8.5);
 /** Upright the sand covers what stands on the beach, so it may go on this far (m). */export const TALL_BACK=24;
-/** Views 1 and 2 look over the castle at the sea: it stands this much (of the picture) up and away from it, for more water. */const LEAN=.03;
+/** Views 1 and 2 look over the castle at the sea: it stands this much (of the picture) up and away from it, for more water. */const LEAN=.035;
 type Mark=readonly [number,number,number,boolean];const marks=new Map<string,Mark[]>();
 /** The starting castle's outline: x, y, z, and whether it is the goal's. */
 function castleMarks(id:string):Mark[]{let o=marks.get(id);if(o)return o;const s=sandSpot(id),pre=s?.preset,G=packShore(s?.shore),g=(x:number,z:number)=>s?.bar?barGround(x,z):shoreGround(G,x,z);o=[];
  for(const t of pre?.towers??[]){const y=g(t[0],t[1]);for(const u of [-.42,.42])for(const w of [-.42,.42])o.push([t[0]+u,y,t[1]+w,false],[t[0]+u*.7,y+1,t[1]+w*.7,false]);o.push([t[0],y+1.75,t[1],false]);}
  for(const w of pre?.walls??[])for(const i of [0,2] as const)for(const h of [0,.55])o.push([w[i],g(w[i],w[i+1] as number)+h,w[i+1] as number,false]);
  for(const x of [6.95,9.05])for(const h of [0,1.05])o.push([x,g(x,10.2)+h,10.2,true]);marks.set(id,o);return o;}
-/** Mostly what is built, a little the whole with the goal (at palm-coast the goal stands 4 m behind the walls). */const mid=(own:number,all:number)=>own*.36+all*.14;
+/** The middle of what is built; in views 3 and 4 a little of the whole with the goal too (at palm-coast it stands 4 m behind the walls, near the tools). */const mid=(own:number,all:number,goal:number)=>own*(.5-goal)+all*goal;
 /** Slide a view (tx, tz) until that castle stands in the middle; `lean` = this part of the picture left (right for the mirror view) and `up` of it. */
-export function centreView(p:SandPose,aspect:number,id:string,lean=0,up=lean):SandPose{const M=castleMarks(id),e:number[]=[],half=Math.tan(sandCamera(p,aspect,e)*Math.PI/360);
+export function centreView(p:SandPose,aspect:number,id:string,lean=0,up=lean):SandPose{const M=castleMarks(id),e:number[]=[],G=lean||up>0?0:.14,half=Math.tan(sandCamera(p,aspect,e)*Math.PI/360);
  for(let i=0;i<8;i++){sandCamera(p,aspect,e);const f=[e[3]-e[0],e[4]-e[1],e[5]-e[2]],L=Math.hypot(f[0],f[1],f[2]),l=Math.hypot(f[0],f[2]),X=f[0]/l,Z=f[2]/l,cp=l/L,sp=-f[1]/L,own=[9,-9,9,-9],all=[9,-9,9,-9];
   for(const [x,y,z,goal] of M){const a=x-e[0],b=y-e[1],c=z-e[2],n=a*X+c*Z,w=n*cp-b*sp,u=(c*X-a*Z)/w/half/aspect,v=(n*sp+b*cp)/w/half;for(const q of goal?[all]:[own,all]){q[0]=Math.min(q[0],u);q[1]=Math.max(q[1],u);q[2]=Math.min(q[2],v);q[3]=Math.max(q[3],v);}}
-  const du=(mid(own[0]+own[1],all[0]+all[1])+Math.sign(p.yaw)*lean*2)*half*aspect*L,dv=(mid(own[2]+own[3],all[2]+all[3])-up*2)*half*L/sp;p.tx+=X*dv-Z*du;p.tz+=Z*dv+X*du;}
+  const du=(mid(own[0]+own[1],all[0]+all[1],G)+Math.sign(p.yaw)*lean*2)*half*aspect*L,dv=(mid(own[2]+own[3],all[2]+all[3],G)-up*2)*half*L/sp;p.tx+=X*dv-Z*du;p.tz+=Z*dv+X*du;}
  return p;}
 /** A phone or tablet held upright: castle, sand and sea only. 1 from the sea side, 2 its mirror, 3 from above, 4 from the land, the sea across the top. Found by _recovery-nov20/sandcam/solve2.cjs: run it again when a beach's castle or coast changes. */
 const TALL_VIEWS:Record<string,readonly SandPose[]>={
- 'north-west':[C(2.85,1.02,0.99),C(-2.75,1.08,0.99),C(0,1.2,1.2),C(0.29,0.88,0.97)],
- 'north-east':[C(2.75,1.08,0.96),C(-2.85,1.25,1.14),C(0,1.2,1.47),C(0.3,0.77,0.9)],
- 'palm-coast':[C(2.52,1.3,1.1),C(-2.53,1.29,1.1),C(0,1.2,1.24),C(0.5,0.88,1.1)],
- 'south-east':[C(2.85,1.02,0.99),C(-2.85,1.02,0.99),C(0,1.2,1.1),C(0.42,0.88,0.82)],
- 'coral-cay':[C(2.85,1.08,1.05),C(-2.85,1.02,0.99),C(0,1.2,1.19),C(0.41,0.7,0.74)],
- 'summit':[C(2.85,1.08,1.05),C(-2.80,1.02,0.99),C(0,1.2,1.1),C(0.48,0.74,0.67)],
- 'pond-beach':[C(2.85,1.08,0.96),C(-2.85,1.15,1.02),C(0,1.2,1.18),C(0.37,0.83,0.91)],
+ 'north-west':[C(2.64,1.12,.97),C(-2.60,1.25,1.08),C(0,1.2,1.2),C(0.29,0.88,0.97)],
+ 'north-east':[C(2.70,1.08,0.96),C(-2.85,1.30,1.23),C(0,1.2,1.47),C(0.3,0.77,0.9)],
+ 'palm-coast':[C(2.65,1.20,1.11),C(-2.55,1.20,1.05),C(0,1.2,1.24),C(0.5,0.88,1.1)],
+ 'south-east':[C(2.70,1.02,0.96),C(-2.70,1.08,0.99),C(0,1.2,1.1),C(0.42,0.88,0.82)],
+ 'coral-cay':[C(2.80,1.02,0.99),C(-2.85,1.08,1.08),C(0,1.2,1.19),C(0.41,0.7,0.74)],
+ 'summit':[C(2.75,1.02,0.99),C(-2.65,1.20,1.11),C(0,1.2,1.1),C(0.48,0.74,0.67)],
+ 'pond-beach':[C(2.80,1.20,1.08),C(-2.80,1.20,1.08),C(0,1.2,1.18),C(0.37,0.83,0.91)],
  'sandbar':[C(2.5,1.15,1.1),C(-2.5,1.15,1.09),C(0,1.2,0.91),C(0.78,1.07,1.1)],
 };
 /** A phone held sideways: low and wide, the buttons take almost half of it. */
 const SIDE_VIEWS:Record<string,readonly SandPose[]>={
- 'north-west':[C(2.64,1.50,1.51),C(-2.64,1.50,1.51),C(0,1.08,1.4),C(0.12,0.74,1.07)],
- 'north-east':[C(1.80,1.25,1.11),C(-1.92,1.35,1.11),C(0,0.9,1.34),C(.12,.75,1.1)],
- 'palm-coast':[C(2.46,1.20,1.39),C(-2.46,1.30,1.43),C(0.00,1.30,1.84),C(0.05,0.60,1.52)],
- 'south-east':[C(1.98,1.15,1.03),C(-2.04,1.20,1.07),C(0.00,1.20,1.64),C(0.45,1.00,1.28)],
- 'coral-cay':[C(1.62,1.25,1.03),C(-1.74,1.25,0.99),C(0.00,1.00,1.40),C(0.35,0.80,1.08)],
- 'summit':[C(1.86,1.30,0.99),C(-1.62,1.30,1.11),C(0.00,1.15,1.56),C(0.05,0.80,1.40)],
- 'pond-beach':[C(2.58,1.50,1.35),C(-2.64,1.50,1.43),C(0,1.03,1.5),C(.08,.78,1.2)],
+ 'north-west':[C(2.64,1.45,1.47),C(-2.64,1.50,1.51),C(0,1.08,1.4),C(0.12,0.74,1.07)],
+ 'north-east':[C(1.98,1.4,1.17),C(-2.10,1.45,1.19),C(0,0.9,1.34),C(.12,.75,1.1)],
+ 'palm-coast':[C(2.34,1.5,1.63),C(-2.28,1.50,1.59),C(0.00,1.30,1.84),C(0.05,0.60,1.52)],
+ 'south-east':[C(2.04,1.2,1.13),C(-2.10,1.15,1.07),C(0.00,1.20,1.64),C(0.45,1.00,1.28)],
+ 'coral-cay':[C(1.98,1.50,1.03),C(-1.98,1.45,0.99),C(0.00,1.00,1.40),C(0.35,0.80,1.08)],
+ 'summit':[C(1.98,1.40,1.03),C(-1.92,1.50,1.15),C(0.00,1.15,1.56),C(0.05,0.80,1.40)],
+ 'pond-beach':[C(2.52,1.50,1.27),C(-2.52,1.50,1.27),C(0,1.03,1.5),C(.08,.78,1.2)],
  'sandbar':[C(1.82,1.00,1.40),C(-1.82,1.00,1.40),C(0,1.26,1.57),C(1.32,.93,1.42)],
 };
 /** Desktops, and tablets held sideways. 1 the beach at the top left and the sea right, 2 its mirror, 3 and 4 from the land. */
 const WIDE_VIEWS:Record<string,readonly SandPose[]>={
- 'north-west':[C(1.65,1.02,1.24),C(-1.65,1.14,1.33),C(0,1.06,1.4),C(0.34,0.7,1.03)],
- 'north-east':[C(1.65,1.14,1.30),C(-1.65,1.14,1.30),C(0,1.05,1.67),C(.2,.72,1.04)],
- 'palm-coast':[C(2.00,0.96,1.30),C(-2.00,0.96,1.30),C(0.00,1.20,1.68),C(0.45,0.95,1.48)],
- 'south-east':[C(1.65,0.96,1.24),C(-1.65,0.96,1.24),C(0.00,1.20,1.64),C(0.40,0.80,1.12)],
- 'coral-cay':[C(1.65,1.14,1.09),C(-1.65,1.08,1.06),C(0,1.06,1.47),C(0.44,0.7,0.99)],
- 'summit':[C(1.65,1.08,1.15),C(-1.65,0.96,1.09),C(0.00,1.20,1.72),C(0.40,0.80,1.12)],
- 'pond-beach':[C(1.65,1.08,1.21),C(-1.65,1.14,1.21),C(0,1,1.53),C(0.4,0.63,0.89)],
- 'sandbar':[C(2,1.02,1.24),C(-2,1.02,1.24),C(0,1.2,1.78),C(0.8,0.95,1.39)],
+ 'north-west':[C(2.12,1.26,1.3),C(-2.00,1.26,1.29),C(0,1.06,1.4),C(0.34,0.7,1.03)],
+ 'north-east':[C(1.75,1.26,1.32),C(-2.25,1.26,1.26),C(0,1.05,1.67),C(.2,.72,1.04)],
+ 'palm-coast':[C(2.10,1.02,1.38),C(-2.00,1.26,1.62),C(0.00,1.20,1.68),C(0.45,0.95,1.48)],
+ 'south-east':[C(2.00,1.26,1.35),C(-2.00,1.26,1.35),C(0.00,1.20,1.64),C(0.40,0.80,1.12)],
+ 'coral-cay':[C(1.80,1.20,1.11),C(-2.05,1.26,1.08),C(0,1.06,1.47),C(0.44,0.7,0.99)],
+ 'summit':[C(2.10,1.26,1.14),C(-1.90,1.26,1.23),C(0.00,1.20,1.72),C(0.40,0.80,1.12)],
+ 'pond-beach':[C(1.95,1.26,1.20),C(-1.98,1.26,1.2),C(0,1,1.53),C(0.4,0.63,0.89)],
+ 'sandbar':[C(2.1,1.02,1.28),C(-2.1,1.02,1.28),C(0,1.2,1.78),C(0.8,0.95,1.39)],
 };
 /** A squarer screen of the same kind shows less to the sides: a little further off, so the sea stays in the picture. */
 export const viewZoom=(aspect:number,touch:boolean)=>aspect<1?1+.95*Math.max(0,aspect-.462):1+.2*Math.max(0,(touch?2.16:1.8)-aspect);
 let seenAt='',seenViews:readonly SandPose[]=[];
 /** `id` = the beach (its own views), `touch` = a finger, not a mouse. */
 export function viewsAt(aspect:number,bar=false,id='',touch=false):readonly SandPose[]{const own=(aspect<1?TALL_VIEWS:touch&&aspect>1.65?SIDE_VIEWS:WIDE_VIEWS)[id];if(!own)return (bar?BAR_VIEWS:PHYS_VIEWS)[aspect<1?'tall':'wide'];
- const side=aspect>1.65&&touch,key=id+aspect+touch;if(key!==seenAt){seenViews=own.map((v,n)=>centreView({...v,zoom:v.zoom*viewZoom(aspect,side)},aspect,id,n<2?LEAN:0,side?-.01/* the tools are nearer the foot than the buttons are deep */:n<2?LEAN:0));seenAt=key;}return seenViews;}
+ const side=aspect>1.65&&touch,key=id+aspect+touch;if(key!==seenAt){seenViews=own.map((v,n)=>centreView({...v,zoom:v.zoom*viewZoom(aspect,side)},aspect,id,n<2&&aspect>1?LEAN:0/* upright it fills the width: the same room on both sides */,side?-.01/* the tools are nearer the foot than the buttons are deep */:n<2?LEAN:0));seenAt=key;}return seenViews;}
 /** Sand starts here (m from the plot's zero line): below it is sea. The sea edge of the simulation; the widest it may get along the shore. */
 export const SHORE_Z=2,SEA_EDGE=-2,X_MIN=-7,X_MAX=23;
 /** The corners of the sand a pose shows (the picture's outline on the beach, cut at the shoreline): x, z pairs. */
