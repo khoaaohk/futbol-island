@@ -2,9 +2,9 @@
 // sand-grab-browser (SAND-10, switch lag_sand): the REAL building view and its REAL buttons (lib/sand/sandRoom.ts, components/sand/SandHud.tsx) on a fake
 // flat island, both engines, without a Next build; driven by real mouse and touch events. Phone 390 x 844 and desktop 1680 x 935: lift within two frames,
 // move the ball, the goal and a flag, colour by a tap, the bin, Delete, Undo, Reset, Done and open again.
-// Run: node tests/sand-grab-browser.cjs [picture folder] (Chrome; port 10324)
+// Run: node tests/sand-grab-browser.cjs [picture folder] [phone1 | phone2 | desk1 | desk2] (Chrome; port 10324)
 'use strict';
-const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),PORT=10324,PIC=process.argv[2];
+const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),PORT=10324,PIC=process.argv[2],ONLY=process.argv[3];
 // ---- a tiny bundle: every module as CommonJS in one script
 const STUB={'@/lib/videoPlayback':'exports.holdIslandCover=()=>()=>{};','@/lib/graphics/comicLook':'exports.plainRender=r=>r.renderPlain||r.render.bind(r);','@/lib/arcade/arcadeWallet':'exports.creditRun=async()=>{};','../games/sound':'exports.getSoundVolume=()=>0;exports.isSoundEnabled=()=>false;','../audio/islandSound':'exports.ISLAND_SFX_MASTER=1;exports.UI_CLICK=1;','../konbini/konbiniSound':'exports.konbiniAudioContext=()=>null;exports.KONBINI_UNLOCK_EVENTS=[];'};
 const mods=new Map();let css='';
@@ -26,9 +26,9 @@ const html=()=>`<!doctype html><meta charset="utf-8"><meta name="viewport" conte
 if(process.argv.includes('--bundle')){console.log(mods.size,'modules',(bundle.length/1e6).toFixed(1),'MB');process.exit(0);}
 const srv=http.createServer((q,s)=>{const js=q.url.startsWith('/b.js');s.writeHead(200,{'content-type':js?'text/javascript':'text/html'});s.end(js?bundle:html());}).listen(PORT,'127.0.0.1');
 (async()=>{const b=await chromium.launch({channel:'chrome',args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});try{
- for(const phone of [true,false])for(const engine of ['1','2']){const name=(phone?'phone':'desk')+engine,ctx=await b.newContext(phone?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1680,height:935}}),errs=[];
+ for(const phone of [true,false])for(const engine of ['1','2']){const name=(phone?'phone':'desk')+engine;if(ONLY&&ONLY!==name)continue;const ctx=await b.newContext(phone?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1680,height:935}}),errs=[];
   const open=async()=>{const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,300));});await p.goto(`http://127.0.0.1:${PORT}/?engine=${engine}`);await p.waitForFunction(()=>window.__room?.view.phase==='play',null,{timeout:30000});await p.waitForTimeout(500);return p;};
-  let p=await open();const cdp=phone?await ctx.newCDPSession(p):null,shot=async n=>{if(PIC)await p.screenshot({path:path.join(PIC,`${name}-${n}.jpg`),type:'jpeg',quality:80});};
+  let p=await open();let cdp=phone?await ctx.newCDPSession(p):null,shot=async n=>{if(PIC)await p.screenshot({path:path.join(PIC,`${name}-${n}.jpg`),type:'jpeg',quality:80});};
   const st=()=>p.evaluate(()=>{const r=__room,s=r.engine.play;return {goal:{...r.props.goal},ball:{...r.props.ball},flags:r.props.flags.map(f=>({...f})),on:s.towers.filter(t=>t.alive).map(t=>t.flag),towers:s.towers.length,walls:s.walls.length,undo:r.view.canUndo,bin:r.view.bin,keep:[s.goal.x,s.goal.z]};});
   // where a thing is on the screen: its own middle, through the room's camera
   const px=(what,i=0)=>p.evaluate(([what,i])=>{const r=__room,s=r.engine.play,t=s.towers[i];const y=what==='goal'?.62:what==='ball'?.17:what==='flag'?t.h+.45:.5,q=what==='goal'?[r.props.goal.x+.45,r.props.goal.z+.1]:what==='ball'?[r.props.ball.x,r.props.ball.z]:what==='flag'?[t.x,t.z]:[r.props.flags[i].x,r.props.flags[i].z];return r.pointOf(q[0],(what==='flag'?t.g:r.engine.height(q[0],q[1]))+y,q[1]);},[what,i]);
@@ -50,8 +50,11 @@ const srv=http.createServer((q,s)=>{const js=q.url.startsWith('/b.js');s.writeHe
   // the wall tool still builds on sand
   await p.locator('[data-sand-tool=tower]')[phone?'tap':'click']();q={x:w*.5,y:h*.68};await down(q);await up();await p.waitForTimeout(600);s=await st();assert.equal(s.towers,s0.towers+1,name+': a press on sand is the tool');
   // Done, open again
-  await p.evaluate(()=>__room.exit());await p.waitForFunction(()=>window.__closed,null,{timeout:9000});await p.waitForTimeout(500);await p.close();p=await open();const again=await st();assert.ok(Math.hypot(again.goal.x-s.goal.x,again.goal.z-s.goal.z)<.02&&again.flags.length===s.flags.length,name+': saved');assert.equal(again.on.filter(f=>f<0).length,1);await shot('6-again');
+  await p.evaluate(()=>__room.exit());await p.waitForFunction(()=>window.__closed,null,{timeout:9000});await p.waitForTimeout(500);await p.close();p=await open();if(phone)cdp=await ctx.newCDPSession(p);const again=await st();assert.ok(Math.hypot(again.goal.x-s.goal.x,again.goal.z-s.goal.z)<.02&&again.flags.length===s.flags.length,name+': saved');assert.equal(again.on.filter(f=>f<0).length,1);await shot('6-again');
   // Reset: maybe a mend first, then the beach's first shape
   for(let i=0;i<2;i++){await p.locator('[data-sand-reset]')[phone?'tap':'click']();await p.waitForTimeout(300);}s=await st();assert.deepEqual([s.goal,s.ball,s.flags.length,s.on.includes(-1)],[s0.goal,s0.ball,0,false],name+': Reset');
-  assert.deepEqual(errs,[]);console.log(`ok  ${name}: lift ${lift} frame(s)`);await ctx.close();}
+  // the ball in the sea: far out it lands in the shallows and floats; a giant wave moves it, it is never lost
+  q=await px('ball');const sea=await p.evaluate(()=>__room.screenOf(8,2.2));await drag(q,sea);const b0=(await st()).ball;await shot('7-sea');await p.evaluate(()=>{window.__top=0;const m=__room.ballMesh,f=()=>{const r=__room;window.__top=Math.max(window.__top,m.matrix.elements[13]-r.engine.height(r.props.ball.x,r.props.ball.z));requestAnimationFrame(f);};f();__room.engine.play.bigWave(1);});await p.waitForTimeout(3800);await shot('8-wave');await p.waitForTimeout(7000);s=await st();const top=await p.evaluate(()=>window.__top),area=await p.evaluate(()=>__room.engine.area);
+  assert.ok(b0.z>1&&s.ball.z>.3&&s.ball.z<area.z0+area.d&&s.ball.x>area.x0&&s.ball.x<area.x0+area.w,name+': '+JSON.stringify([b0,s.ball]));assert.ok(Math.hypot(s.ball.x-b0.x,s.ball.z-b0.z)>.1,'the wave moved it');assert.ok(top>.22,'it floated: '+top);
+  assert.deepEqual(errs,[]);console.log(`ok  ${name}: lift ${lift} frame(s), ball in the sea ${JSON.stringify([b0,s.ball])} floated ${top.toFixed(2)}`);await ctx.close();}
 }finally{await b.close();srv.close();}})().catch(e=>{console.error('FAIL',e.message);process.exit(1);});

@@ -44,7 +44,7 @@ export function createSandProps(world:PropsWorld){
  /** ... clear of towers, walls and the other things */
  function free(kind:PropKind,x:number,z:number,walls:readonly SandWallSeg[],self:FlagRef|null=null):boolean{
   if(kind==='goal'){for(const t of world.towers)if(t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GOAL-.02)return false;
-   return walls.every(w=>segDist(x,z,w[0],w[1],w[2],w[3])>GOAL.r+.32&&[0,.25,.5,.75,1].every(k=>!inGoal({x,z},w[0]+(w[2]-w[0])*k,w[1]+(w[3]-w[1])*k,wallEdge(w[4]))));}
+   return walls.every(w=>segDist(x,z,w[0],w[1],w[2],w[3])>GOAL.r+.32&&[0,.25,.5,.75,1].every(k=>!inGoal({x,z},w[0]+(w[2]-w[0])*k,w[1]+(w[3]-w[1])*k,wallEdge(w[4])+.14)));}
   const near=kind==='ball'?TOWER.r+.3:TOWER.r+.18;for(const t of world.towers)if(t.alive?Math.hypot(t.x-x,t.z-z)<near:t!==self&&t.flag>=0&&Math.hypot(t.x-x,t.z-z)<.25)return false;
   for(const f of now.flags)if(f!==self&&Math.hypot(f.x-x,f.z-z)<.24)return false;
   if(kind==='ball')return frameDist(now.goal,x,z)>BALL_R+.05&&walls.every(w=>segDist(x,z,w[0],w[1],w[2],w[3])>wallEdge(w[4])+.1);
@@ -63,7 +63,9 @@ export function createSandProps(world:PropsWorld){
   take(all=false){step={now:copy(now),built:copy(built),all,did:new Set()};return step;},
   back(s){step=null;for(const k of ['goal','ball'] as const)if(s.all||s.did.has(k)){now[k]={...s.now[k]};built[k]={...s.built[k]};}if(s.all||s.did.has('flag')){now.flags=s.now.flags.slice();built.flags=s.built.flags.slice();}tell();},
   home(){now=first();built=first();tell();},mend(){now=copy(built);tell();}};
- return {port,fits,nearest,standing,makeRoom,
+ /** The rolling ball: where it may go (as far out as the sea carries it before it comes back). */
+ const rolls=(x:number,z:number,walls:readonly SandWallSeg[])=>x>=A.x0+.5&&x<=A.x0+A.w-.5&&z<=A.z0+A.d-.5&&world.sea-world.ground(x,z)<.34&&world.clear(x,z)>.25&&free('ball',x,z,walls);
+ return {port,fits,rolls,nearest,standing,makeRoom,
   get goal():Readonly<Spot>{return now.goal;},get ball():Readonly<Spot>{return now.ball;},get flags():readonly FreeFlag[]{return now.flags;},get built():Readonly<Places>{return built;},
   /** a tower without a flag that a flag dropped here goes on */bare(x:number,z:number,reach=.55):SandTower|null{let best:SandTower|null=null;for(const t of world.towers){const d=Math.hypot(t.x-x,t.z-z);if(t.alive&&t.flag<0&&d<reach){reach=d;best=t;}}return best;},
   // ---- the player's moves: between the plan's begin() and end()

@@ -186,7 +186,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  return {kind:'physics',area,get cell(){return phys.cell;},play,plan,maxTowers:240,
   ground:sandGround,base:(z,x=8)=>sandGround(x,z),height:(x,z)=>phys.heightAt(x,z),cellHeight:(x,z)=>phys.heightAt(x,z),
   frozen(){const s=phys.small,was=s.seen.slice();return (x,z)=>{const u=Math.max(0,Math.min(s.cols-1.001,(x-X0)/s.step-.5)),v=Math.max(0,Math.min(s.rows-1.001,(z-Z0)/s.step-.5)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=(j*s.cols+i)*4,n=s.cols*4;return sandGround(x,z)+(was[k]*(1-a)+was[k+4]*a)*(1-b)+(was[k+n]*(1-a)+was[k+n+4]*a)*b;};},
-  under(x,z){const water=phys.waterAt(x,z);return {wet:water>.004?1:wetness(x,z),water};},clear:(x,z)=>obst.at(x,z),up:(x,z)=>phys.builtAt(x,z),
+  under(x,z){const water=phys.waterAt(x,z);return {wet:water>.004?1:wetness(x,z),water};},clear:(x,z)=>obst.at(x,z),flow(x,z,out){const s=phys.surfaceAt(x,z);out.depth=s.depth;out.vx=s.vx;out.vz=s.vz;},up:(x,z)=>phys.builtAt(x,z),
   defines:{PHYS:'',DETAIL:'',SURFACE:''},uniforms,sandMesh:tier==='wide'?[Math.round(area.w/.06),Math.round(area.d/.06)]:[Math.round(area.w/.095),Math.round(area.d/.095)],waterMesh:tier==='wide'?[Math.round(area.w/.11),Math.round(area.d/.11)]:[Math.round(area.w/.16),Math.round(area.d/.16)],
   advance(dt,hand,dirty){flush();const s0=phys.stats.steps;drive(Math.min(dt,PHYS_STEP*3));const alive=phys.advance(dt);const moved=phys.stats.steps!==s0;calm=!alive&&(!sea||!sea.active(seaTime));watch(dt);
    phys.bind(both);const mix=both.uMix.value as number;
