@@ -69,7 +69,7 @@ export const TOWER_EDGE=.41,TOWER_SIDE=5.5,/** the drum's sand ends this far und
 export const TOWER_GOAL=GOAL.r+.84,TOWER_KEEP=GOAL.r+.14,TOWER_GAP=.98;
 /** The tower's sand at `d` metres from its middle, above the beach there: the drum up to `top` (its side always starts at the beach, also when
  * the tower stands on a wall: no ledge to crumble) and the foot. */
-export const towerDrum=(d:number,top:number)=>Math.max(0,Math.min(top,TOWER_SIDE*(TOWER_EDGE-d)));
+export const towerDrum=(d:number,top:number,side=TOWER_SIDE)=>Math.max(0,Math.min(top,side*(TOWER_EDGE-d)));
 export const towerFoot=(d:number)=>{const f=Math.max(0,Math.min(1,(TOWER_FOOT.r-d)/(TOWER_FOOT.r-.42)));return TOWER_FOOT.h*f*f;};
 /** The walls' lines where they still stand (metres), broken where the sea took them: what the Tower tool guides and snaps to. `up` = metres over the beach. */
 export function standingLines(walls:readonly SandWallSeg[],up:(x:number,z:number)=>number):[number,number][][]{const out:[number,number][][]=[];
