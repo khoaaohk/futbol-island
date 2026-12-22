@@ -60,7 +60,7 @@ export function createSandGrab(o:SandGrabPorts){
   // the outline of its eight corners, `pad` px wider
   pts.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);const turn=(p:number[],q:number[],r:number[])=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]),half=(l:[number,number][])=>{const h:[number,number][]=[];for(const p of l){while(h.length>1&&turn(h[h.length-2],h[h.length-1],p)<=0)h.pop();h.push(p);}h.pop();return h;};
   const hull=[...half(pts),...half(pts.slice().reverse())],wide=pts[pts.length-1][0]-pts[0][0],pad=Math.max(3,least-wide/2);return hull.every((p,i)=>{const q=hull[(i+1)%hull.length];return turn(p,q,[cx,cy])>-pad*Math.hypot(q[0]-p[0],q[1]-p[1]);})&&!o.hidden(x,y+.6,z+.1);}
- function under(cx:number,cy:number,touch:boolean):{kind:PropKind;flag:FlagRef|null}|null{const least=touch?24:12,ball=ballUnder(cx,cy,touch?24:14),flag=flagUnder(cx,cy,least);
+ function under(cx:number,cy:number,touch:boolean):{kind:PropKind;flag:FlagRef|null}|null{const least=touch?24:12,ball=ballUnder(cx,cy,touch?24:14),flag=flagUnder(cx,cy,touch?15:8)/* close: a flag stands in front of the sand behind its tower, and building there comes first */;
   if(ball&&(ball.far<=ball.r||!flag||ball.far-ball.r<flag.far))return {kind:'ball',flag:null};if(flag)return {kind:'flag',flag:flag.flag};return goalUnder(cx,cy,touch?24:12)?{kind:'goal',flag:null}:null;}
 
  // ---- the hand
