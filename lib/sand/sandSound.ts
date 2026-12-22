@@ -16,14 +16,15 @@ import {konbiniAudioContext,KONBINI_UNLOCK_EVENTS} from '../konbini/konbiniSound
 
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,mix=(a:number,b:number,k:number)=>a+(b-a)*k;
 /** The mix, before the limiter and the island's effects level (ISLAND_SFX_MASTER x volume). Change loudness here. */
-export const SAND_MIX={bed:.13,wave:1.05,deep:1.5,foam:.34,swell:.8,stroke:.62,hit:.75,thump:.5,pop:.16,/** nothing leaves the mix louder than this */ceiling:.9} as const;
+export const SAND_MIX={bed:.15,wave:1.15,deep:1.15,foam:.6,swell:.85,stroke:.85,hit:.85,thump:.5,pop:.16,/** nothing leaves the mix louder than this */ceiling:.9} as const;
 
 export type SoundWave={t0:number;height:number;speed:number;rise:number;hold:number;fall:number;sent?:number};
 /** What one wave sounds like. Times are seconds of the sea's clock. */
 export function waveSound(w:SoundWave){const size=clamp((w.height-.12)/.7),quick=clamp((w.speed-1.1)/2.9);
  return {size,/** loudness of the break */body:mix(.12,1,Math.pow(size,1.25))*(1+.15*quick),/** the low boom: bigger ones only */deep:Math.pow(clamp((size-.3)/.7),1.4),/** hiss of the foam */foam:mix(.3,1,Math.pow(size,.8)),
   /** colour of the break (Hz): small and quick = light, big and slow = dark */bright:mix(2500,1150,size)*mix(.85,1.3,quick),foamHz:mix(5600,3600,size),
-  from:w.t0-mix(.9,1.7,size),breakAt:w.t0,peakAt:w.t0+w.rise*mix(.55,.3,quick),turnAt:w.t0+w.rise+w.hold*.7+.25,endAt:w.t0+w.rise+w.hold+w.fall+mix(.5,1.6,size)};}
+  // measured on the sim (_recovery-nov20/sand8/timing.cjs): white water peaks 1.2-1.7 s after the foot arrives, the sheet turns about .6 s after the level has fallen
+  from:w.t0-mix(.6,1.3,size),breakAt:w.t0+.2,peakAt:w.t0+w.rise+mix(.25,.4,size)-.15*quick,turnAt:w.t0+w.rise+w.hold+w.fall+mix(.4,1,size),endAt:w.t0+w.rise+w.hold+w.fall+mix(1.8,3.4,size)};}
 export type SoundTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
 /** What a moving tool sounds like: `speed` m/s on the sand, `wet` 0..1, `water` m deep. Null = this tool is silent until it lands. */
 export function strokeSound(tool:SoundTool,speed:number,wet:number,water:number){const v=clamp(speed/3),slosh=clamp((water-.015)/.07),damp=Math.max(clamp(wet),slosh);
@@ -52,7 +53,7 @@ function noises(c:BaseAudioContext,rnd:()=>number){const n=RATE*LOOP_S,make=(f:(
    let e=0;for(let i=0;i<n;i++)e+=d[i]*d[i];const k=rms/Math.sqrt(e/n);for(let i=0;i<n;i++)d[i]*=k;
    // the seam: the last 1/8 s blends into what comes before the start
    const x=RATE>>3;for(let i=0;i<x;i++){const q=i/x;d[n-x+i]=d[n-x+i]*Math.sqrt(1-q)+d[x-1-i]*Math.sqrt(q);}return b;};
- const sea=make(d=>{let a=0,b=0,m=1,to=1,left=0;for(let i=0;i<n;i++){const w=rnd()*2-1;a+=(w-a)*.012;b+=(w-b)*.14;if(left--<=0){left=RATE*(.03+rnd()*.12)|0;to=.7+rnd()*.6;}m+=(to-m)*.0012;d[i]=(a*7+b*1.5+w*.3)*m;}},.25);
+ const sea=make(d=>{let a=0,b=0,m=1,to=1,left=0;for(let i=0;i<n;i++){const w=rnd()*2-1;a+=(w-a)*.012;b+=(w-b)*.14;if(left--<=0){left=RATE*(.03+rnd()*.12)|0;to=.7+rnd()*.6;}m+=(to-m)*.0012;d[i]=(a*4+b*1.8+w*.42)*m;}},.25);
  const grit=make(d=>{let g=0,fall=.99,q=0;for(let i=0;i<n;i++){if(rnd()<.022){g=Math.max(g,.25+rnd()*rnd());fall=1-1/(RATE*(.0006+rnd()*.0035));}g*=fall;const w=rnd()*2-1;q+=(w-q)*.6;d[i]=q*(g+.07);}},.2);
  return {sea,grit};}
 
@@ -79,7 +80,7 @@ function build(c:AudioContext,rnd:()=>number){
   noise(B.sea,.8+i*.13,lo.n,dp.n);noise(B.grit,1.45+i*.12,hi.n);return {w:null as SoundWave|null,s:null as ReturnType<typeof waveSound>|null,phase:0,body:body.g,deep:deep.g,foam:foam.g,lo:lo.hz,hi:hi.hz};});
  const swG=gain(bus),swF=filter(swG.n,'lowpass',160,3.2);noise(B.sea,1.07,swF.n);
  // the tool under the finger
- const sG=gain(bus),sF=filter(sG.n,'bandpass',2600,.8),bG=gain(bus),bF=filter(bG.n,'lowpass',520,.6),wG=gain(bus),wF=filter(wG.n,'bandpass',700,1.3);
+ const sG=gain(bus),sF=filter(sG.n,'bandpass',2600,.8),bG=gain(bus),bF=filter(bG.n,'bandpass',400,.6),wG=gain(bus),wF=filter(wG.n,'bandpass',700,1.3);
  const stroke={grit:sG.g,hz:sF.hz,rate:noise(B.grit,1,sF.n),body:bG.g,slosh:wG.g,sloshHz:wF.hz};noise(B.sea,1.21,bF.n,wF.n);
  // what lands: sand pushed up, a pat, a pop, a crumble
  const aG=gain(bus),aF=filter(aG.n,'bandpass',2000,.7);noise(B.grit,.9,aF.n);const pG=gain(bus),pF=filter(pG.n,'lowpass',380,.7);noise(B.sea,1.4,pF.n);
@@ -91,7 +92,7 @@ const OWN='[data-sand-hud] button:not([data-sand-wave])';
 export function createSandSound(o:{/** tests and offline renders */context?:()=>AudioContext|null;rnd?:()=>number}={}){
  const rnd=o.rnd??Math.random,r=(a:number,b:number)=>a+(b-a)*rnd(),M=SAND_MIX;
  let c:AudioContext|null=null,g:ReturnType<typeof build>|null=null,opened=false,closed=false,leaving=false,listening=false,lastWave:SoundWave|null=null;
- let tool:SoundTool|null=null,px=0,pz=0,v=0,left=0,heardV=0,moved=false,dead=0,crumbs=-1,crumbWait=0,charging=false;
+ let tool:SoundTool|null=null,px=0,pz=0,v=0,left=0,heardV=0,moved=false,dead=0,crumbs=-1,crumbWait=0,charging=false,/** 1 = the tool moves sand, falls to .3 while it has nothing to do (the hole is as deep as it goes) */bite=1;
  const level=()=>isSoundEnabled()?ISLAND_SFX_MASTER*getSoundVolume():0;
  const live=()=>!!g&&!!c&&!closed&&c.state==='running'&&!(typeof document!=='undefined'&&document.hidden);
  // ---- starting: iOS and Chrome only let a touch start the sound; until then nothing is scheduled
@@ -112,14 +113,14 @@ export function createSandSound(o:{/** tests and offline renders */context?:()=>
    const d=p<5?Math.max(.05,marks[p]-t):.1,A=M.wave*s.body,D=M.deep*s.deep,F=M.foam*s.foam;
    if(p===1){q.body.to(d*.6,A*.1,d*.4,A*.3);q.lo.to(.02,240,d,mix(420,700,1-s.size));q.deep.to(d,D*.35);q.hi.to(.02,s.foamHz*.8);}
    else if(p===2){q.body.to(d*.5,A*.6,d*.5,A);q.lo.to(d,s.bright);q.deep.to(d*.8,D);q.foam.to(d,F*.45);}
-   else if(p===3){q.body.to(d*.18,A*.72,d*.32,A*.42,d*.5,A*.26);q.lo.to(d*.4,s.bright*.6,d*.6,s.bright*.42);q.deep.to(d*.35,D*.45,d*.65,D*.12);q.foam.to(d*.4,F,d*.6,F*.62);q.hi.to(d,s.foamHz);}
-   else if(p===4){q.body.to(d*.4,A*.12,d*.6,0);q.deep.to(d*.5,0);q.foam.to(d*.3,F*.8,d*.35,F*.34,d*.35,0);q.hi.to(d,s.foamHz*1.35);}
+   else if(p===3){q.body.to(d*.18,A*.72,d*.32,A*.42,d*.5,A*.26);q.lo.to(d*.4,s.bright*.6,d*.6,s.bright*.42);q.deep.to(d*.35,D*.45,d*.65,D*.12);q.foam.to(d*.22,F,d*.4,F*.5,d*.38,F*.42);q.hi.to(d,s.foamHz);}
+   else if(p===4){q.body.to(d*.4,A*.12,d*.6,0);q.deep.to(d*.5,0);q.foam.to(d*.32,F*.66,d*.33,F*.3,d*.35,0);q.hi.to(d,s.foamHz*1.35);}
    else{q.body.to(.1,0);q.deep.to(.1,0);q.foam.to(.1,0);q.w=null;q.s=null;q.phase=0;}}}
  function calm(sec:number){for(const q of g!.waves)if(q.s){q.body.to(sec,0);q.deep.to(sec,0);q.foam.to(sec,0);q.w=null;q.s=null;q.phase=0;}}
 
  // ---- the finger
- function scoop(k:NonNullable<ReturnType<typeof strokeSound>>,first=false){const s=g!.stroke,e=k.every*r(.82,1.2),p=k.peak*r(.82,1.1)*M.stroke,h=k.hz*r(.88,1.14),up=first?.018:e*r(.28,.42),f=1-up/e;
-  s.grit.to(up,p,e*f*.5,p*mix(k.floor,1,.45),e*f*.5,p*k.floor);s.hz.to(first?.004:up,h*1.12,e*f,h*.86);s.rate.to(first?.004:up,k.rate*r(.92,1.1));s.body.to(up,k.body*M.stroke*r(.8,1.1),e*f,k.body*k.floor*M.stroke);
+ function scoop(k:NonNullable<ReturnType<typeof strokeSound>>,first=false){const s=g!.stroke,e=k.every*r(.82,1.2),p=k.peak*r(.82,1.1)*M.stroke*(first?1:bite),h=k.hz*r(.88,1.14),up=first?.018:e*r(.28,.42),f=1-up/e;
+  s.grit.to(up,p,e*f*.5,p*mix(k.floor,1,.45),e*f*.5,p*k.floor);s.hz.to(first?.004:up,h*1.12,e*f,h*.86);s.rate.to(first?.004:up,k.rate*r(.92,1.1));s.body.to(up,k.body*M.stroke*bite*r(.8,1.1),e*f,k.body*k.floor*bite*M.stroke);
   s.slosh.to(up*1.6,k.slosh*M.stroke*r(.7,1.2),e*.7,k.slosh*M.stroke*.35);s.sloshHz.to(first?.004:up,r(420,620),e*f,r(750,1250));left=e;heardV=v;}
  const under=(sim:SandSoundSim|null)=>{if(!sim)return {wet:0,water:0};const {cols,rows}=sim.grid,i=clamp(Math.floor(pz/sim.cell),0,rows-1)*cols+clamp(Math.floor(px/sim.cell),0,cols-1);return {wet:sim.wet[i]||0,water:sim.w[i]||0};};
  function lift(){if(!tool)return;tool=null;if(!g)return;const s=g.stroke;s.grit.to(.07,0);s.body.to(.07,0);s.slosh.to(.12,0);}
@@ -143,8 +144,10 @@ export function createSandSound(o:{/** tests and offline renders */context?:()=>
    // the next scoop when this one is over, or at once when the finger clearly speeds up or stops
    if(left<=0||(!moved&&v>.1)||(v>heardV*1.7+.35&&left>.05)||(v<heardV*.3&&heardV>.4)){if(v>.1)moved=true;const u=under(sim),k=strokeSound(tool,v,u.wet,u.water);if(k)scoop(k);}},
   /** A finger goes down with a tool: heard at once. */
-  press(s:SandSoundStroke,sim:SandSoundSim){tool=s.tool;px=s.x;pz=s.z;v=heardV=0;moved=false;left=0;if(!live())return;const u=under(sim),k=strokeSound(s.tool,0,u.wet,u.water);if(k)scoop(k,true);},
+  press(s:SandSoundStroke,sim:SandSoundSim){tool=s.tool;px=s.x;pz=s.z;v=heardV=0;moved=false;left=0;bite=1;if(!live())return;const u=under(sim),k=strokeSound(s.tool,0,u.wet,u.water);if(k)scoop(k,true);},
   lift,
+  /** Every dab of dig / pile / smooth: did it move sand? */
+  dab(did:boolean){bite+=((did?1:.3)-bite)*.12;},
   /** Something was built: `secs` = how long it takes to rise on screen. */
   built(what:string,secs=.45){if(!live())return;const a=g!.shhk;crumbWait=1.2;
    if(what==='wall'){a.hz.to(.004,1300,secs,3900*r(.9,1.1),.12,2600);a.g.to(secs*.55,M.hit*.42,secs*.4,M.hit*.75,.1,M.hit*.2,.12,0);thump(secs,.7,88);}
