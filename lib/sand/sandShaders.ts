@@ -146,7 +146,11 @@ vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white)
 #ifdef PHYS
  spec*=smoothstep(.45,.75,noise(p*3.7+vec2(uTime*.5,-uTime*.3)));/* a real wave's long flank would shine as one pane: broken into glints */
 #endif
+ #ifdef PHYS
+ c+=vec3(1.)*smoothstep(.2,1.,spec)*.12*(1.-shade);/* soft: hard-edged it stood as pale blobs on a long wave's flank */
+#else
  c+=vec3(1.)*smoothstep(.35,.7,spec)*.2*(1.-shade);
+#endif
  return mix(c,vec3(.97,.99,1.)*(1.-.16*shade),white);}
 `;
 const VERT_HEAD=/* glsl */`
@@ -217,7 +221,15 @@ void main(){dissolve();
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
  fo.rg*=SEAWARD(p);// the sim holds the first metres as open sea
- gl_FragColor=vec4(seaLook(p,d,n,view,sandLook(q,ns,1.-.26*smoothstep(.004,.035,d),sh*.6,b,view,1.,0.,px),sh,whiteAt(fo,p-fo.ba,d,away,px)),1.);}`;
+ float white=whiteAt(fo,p-fo.ba,d,away,px);vec3 below=sandLook(q,ns,1.-.26*smoothstep(.004,.035,d),sh*.6,b,view,1.,0.,px);
+#ifdef PHYS
+ vec3 wat=seaLook(p,d,n,view,below,sh,0.);
+ wat=mix(wat,uSandCol*.86,.5*smoothstep(.002,.03,texture2D(uPack,UV(p)).a*(.35+1.1*noise((p-fo.ba)*2.6))));/* the sand it carries clouds it, in streaks, under the foam */
+ wat=mix(wat,seaLook(p,d,n,view,below,sh,1.),white);
+#else
+ vec3 wat=seaLook(p,d,n,view,below,sh,white);
+#endif
+ gl_FragColor=vec4(wat,1.);}`;
 // beside the plot: q = where this place looks into the plot (mirrored at the side, at most 3 m in, moved along the front's own slope)
 const OUTER_SEA=/* glsl */`
 vec2 insideOf(vec2 p){vec2 a=LO,b=HI;float o=max(max(a.x-p.x,p.x-b.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<a.x?a.x+s:p.x>b.x?b.x-s:p.x,clamp(p.y-2.*s*(p.x<a.x?uEdge.x:uEdge.y),a.y,b.y));}
@@ -260,7 +272,7 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
 // SAND-4: towers. The drum is a mesh (a height field cannot draw a clean one), its sand is sandLook, as the walls'
 const DRUM_AT=/* glsl */`
 // a drum is drawn a hand nearer than it is, so the corners of the sand's mesh do not bite into its foot (TOWER_FRAG cuts it along the smooth sand)
-vec4 drumAt(vec4 w){vec4 a=projectionMatrix*viewMatrix*w,b=projectionMatrix*viewMatrix*vec4(w.xyz+normalize(cameraPosition-w.xyz)*.09,1.);a.z=b.z/b.w*a.w;return a;}
+vec4 drumAt(vec4 w,float k){vec4 a=projectionMatrix*viewMatrix*w,b=projectionMatrix*viewMatrix*vec4(w.xyz+normalize(cameraPosition-w.xyz)*.09*k,1.);a.z=b.z/b.w*a.w;return a;}
 `;
 export const DRUM_VERT=DRUM_AT+/* glsl */`
 varying vec3 vPos;varying vec3 vWorld;varying vec3 vN;
@@ -274,7 +286,7 @@ void main(){
  // patted by hand: no edge is quite even, no two towers are the same
  float a=sin(q.x*21.+q.z*13.+c.x*5.)+sin(q.z*27.-q.y*17.+c.z*3.),b=sin(q.x*17.-q.z*23.+c.z*7.);
  q.xz+=normalize(q.xz-c.xz+1e-4)*a*.006;q.y+=b*.009;
- vPos=q;vec4 w=modelMatrix*vec4(q,1.);vWorld=w.xyz;gl_Position=drumAt(w);}`;
+ vPos=q;vec4 w=modelMatrix*vec4(q,1.);vWorld=w.xyz;gl_Position=drumAt(w,1.);}`;
 export const TOWER_FRAG=COMMON+/* glsl */`
 varying vec3 vN;
 void main(){dissolve();
@@ -300,6 +312,24 @@ void main(){
  #endif
  vCol=c;vec3 n=normalize(mat3(m)*normal);vL=max(dot(n,normalize(mat3(modelMatrix)*uSun)),0.);
  gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`;
+/** SAND-9 (the wide engine): a tower's drum lies ON the sand that carries it. Every corner goes down with the sand below it, the side the water
+ * gnawed draws in, battlements round off first, and where the sand has gone the drum is under the sand's own surface: what is left to see is the
+ * sand. Untouched, it is the drum exactly, so there is no moment at which one is swapped for the other. */
+export const TOWER_VERT=VERT_HEAD+DRUM_AT+/* glsl */`
+varying vec3 vN;
+void main(){
+ vec4 q=instanceMatrix*vec4(position,1.);vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
+ vec2 e=r>1e-4?a/r:vec2(0.);a+=e*.006*(sin(q.x*21.+q.z*13.+c.x*5.)+sin(q.z*27.-q.y*17.+c.y*3.));/* patted by hand: no edge is quite even */
+ /* the core, and the rim with some slack: the field's cells are 5-8 cm */float lim=min(sandH(c+e*min(r*.4,.15))+.04,sandH(c+e*min(r*.62,.25))+.2),gone=top-lim;
+ // the side: how much sand is left at its middle radius, against a whole drum
+ float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,whole-side)*smoothstep(.0,.05,r):0.;
+ q.xz=c+a*(1.-.34*thin);
+ float body=min(q.y,top),crown=max(0.,q.y-top)*(1.-smoothstep(.015,.09,gone));
+ q.y=min(body,lim-.07*smoothstep(.03,.16,gone))+crown;
+ vec3 n=normalize(mat3(instanceMatrix)*normal);float k=smoothstep(.02,.12,gone);
+ if(k>0.){float d=.09;vec2 p=q.xz;n=normalize(mix(n,normalize(vec3(sandH(p-vec2(d,0.))-sandH(p+vec2(d,0.)),2.*d,sandH(p-vec2(0.,d))-sandH(p+vec2(0.,d)))),k));}
+ vN=n;// SAND-4's sand (TOWER_FRAG) lights it and wets its foot
+ vec4 w=modelMatrix*vec4(q.xyz,1.);vPos=q.xyz;vWorld=w.xyz;gl_Position=drumAt(w,1.-smoothstep(.0,.06,gone));/* a worn drum lies under its sand */}`;
 export const PROP_FRAG=/* glsl */`
 precision highp float;
 uniform float uAppear;
