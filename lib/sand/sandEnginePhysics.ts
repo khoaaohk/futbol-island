@@ -37,7 +37,8 @@ const VIEW=HEAD+/* glsl */`uniform sampler2D uBase;uniform ivec2 uN;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelFetch(uNA,p,0),uMix);float pk=texelFetch(uNB,p,0).b,base=texelFetch(uBase,p,0).r;
  vec2 uv=vUv,e=.6/vec2(uN);vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 q=uv+e*vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);s+=.25*mix(texture(uPA,q),texture(uNA,q),uMix);}
  float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);c.b=s.b;
- float lv=c.g+${PHYS_SEA},d=lv-base-c.r;o=vec4(lv,max(d,0.),c.b,c.r);}`;
+ float lv=c.g+${PHYS_SEA},d=lv-base-c.r;
+ /* SAND-6: the high-water mark fades from wet to dry over about half a metre, no outline */if(d<.004){float b=0.;for(int j=0;j<10;j++){float a=float(j)*2.399963;b+=.1*texture(uNA,vUv+vec2(cos(a),sin(a))*.42*sqrt((float(j)+.5)/10.)/uArea.zw).b;}c.b=mix(min(c.b,smoothstep(.1,.95,b)*max(c.b,b)),c.b,smoothstep(.0005,.004,d));}o=vec4(lv,max(d,0.),c.b,c.r);}`;
 /** SAND-6's white water, from this simulation: born where a front is steep and climbing or runs into something, then carried by the flow. */
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uV;uniform float uDt,uE;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -48,7 +49,7 @@ void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vU
   if(drop>0.)born=face*min(1.,(v-.2)/(.75+.5*smoothstep(.1,.3,s.g)))*min(1.,.35+s.g/.14);
   if(wall>s.g+.03)born=max(born,min(1.,(v-.25)*1.7)*min(1.,s.g/.04));}
  vec2 st=w*uDt;vec4 q=texture(uP,vUv-st/uArea.zw);vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-q.ba)*2.3);born*=smoothstep(.1,.6,n*.75+born*.6);
- float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.5+1.6*n:.6)),min(1.,r*1.1));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.12+.5*smoothstep(.6,1.6,v)));o=vec4(r,g,d);}`;
+ float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.1+2.8*n*n:1.2+2.*n)),min(1.,r*1.05));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.5+4.*smoothstep(.3,1.3,v)));o=vec4(r,g,d);}`;
 
 /** null = this device cannot run it (no WebGL2 targets): the room keeps the classic engine. */
 export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{

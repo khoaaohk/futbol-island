@@ -38,8 +38,8 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 v=texture(uV,vUv).rg*uDt;vec4 q=texture(uP,vUv-v/uPlot),s=texture(uF,vUv);vec2 p=vUv*uPlot;
  float n=noise((p-q.ba)*2.3),born=s.a*smoothstep(.1,.6,n*.75+s.a*.6);
- float r=max(q.r*exp(-uDt/.42),born),g=max(q.g*exp(-uDt/(s.g>.012?1.7+1.9*n:.8)),min(1.,r*1.25));
- vec2 d=(q.ba+v)*exp(-uDt*(g<.03?5.:.4+.9*smoothstep(.6,1.8,length(v)/max(uDt,.001))));
+ float r=max(q.r*exp(-uDt/.42),born),g=max(q.g*exp(-uDt/(s.g>.012?1.1+2.8*n*n:1.2+2.*n)),min(1.,r*1.05));
+ vec2 d=(q.ba+v)*exp(-uDt*(g<.03?5.:.5+4.*smoothstep(.3,1.3,length(v)/max(uDt,.001))));
  o=vec4(r,g,d);}`;
 
 export function createSandSurface(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c:T.Camera)=>void;sim:SurfaceSource;floatOk:boolean;/** half-float render targets */targets:boolean}){
