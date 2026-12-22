@@ -140,7 +140,7 @@ export const WATER_FRAG=COMMON+/* glsl */`
 void main(){dissolve();
  vec2 p=vPos.xz;vec4 f=fieldAt(p);float h=sandH(p),d=depthOver(f,h);
  if(d<.004)discard;
- float px=length(fwidth(p)),e=uCellM*2.1;vec3 view=normalize(cameraPosition-vWorld);
+ float px=length(fwidth(p)),e=uCellM*1.5;vec3 view=normalize(cameraPosition-vWorld);
  vec4 fl=fieldAt(p-vec2(e,0.)),fr=fieldAt(p+vec2(e,0.)),fu=fieldAt(p-vec2(0.,e)),fd=fieldAt(p+vec2(0.,e));vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;
  vec3 n=normalize(vec3(fl.r-fr.r+rip.x,2.*e,fu.r-fd.r+rip.y));
  float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
@@ -167,7 +167,7 @@ void main(){vec3 p=position;vec2 q=insideOf(p.xz);float d=outerDepth(p.xz,fieldA
 export const OUTER_FRAG=COMMON+OUTER_SEA+/* glsl */`
 void main(){dissolve();
  vec2 p=vPos.xz,q=insideOf(p);if(min(min(p.x,uPlot.x-p.x),min(p.y,uPlot.y-p.y))>.05)discard;/* the skirt under the plot's rim closes the seam, no more */
-vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*2.1;
+vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
  vec3 view=normalize(cameraPosition-vWorld),n=normalize(vec3(0.,1.,-.1)),c;
 #ifdef SURFACE
  vec4 fo=texture2D(uFoam,q/uPlot);if(p.x<0.||p.x>uPlot.x)fo.b=-fo.b;

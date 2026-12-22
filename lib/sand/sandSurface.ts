@@ -27,7 +27,7 @@ void main(){
  vec2 t=vec2(clamp(vUv.x*uCS.x,3.5,uCS.x-3.5),vUv.y*uCS.y),i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),w1=.75-f*f,w2=.5*(.5+f)*(.5+f);
  float L=0.,C=0.,D=0.,W=0.,F=0.,low=0.;ivec2 hi=ivec2(uCS)-1;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float k=(x<0?w0.x:x>0?w2.x:w1.x)*(y<0?w0.y:y>0?w2.y:w1.y);ivec2 q=clamp(ivec2(i)+ivec2(x,y),ivec2(0),hi);
-  vec4 v=mix(texelFetch(uA,q,0),texelFetch(uB,q,0),uK);float c=k*smoothstep(0.,.006,v.g);L+=c*(v.r+v.g);C+=c;D+=k*v.g;W+=k*v.b;F+=k*v.a;low+=k*v.r;}
+  vec4 v=texelFetch(uB,q,0);v.gba=mix(texelFetch(uA,q,0).gba,v.gba,uK);/* the water is blended, the sand is always the newest: a stroke shows at once */float c=k*smoothstep(0.,.006,v.g);L+=c*(v.r+v.g);C+=c;D+=k*v.g;W+=k*v.b;F+=k*v.a;low+=k*v.r;}
  o=vec4(C>.0005?L/C:low-.1,D,W,F);}`;
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uF,uV;uniform float uDt;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -50,7 +50,7 @@ export function createSandSurface(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,
  const M={copy:mat(COPY,{uB:{value:raw}}),mix:mat(MIX,{uA:{value:prev?.texture??null},uB:{value:raw},uK:{value:1}}),
   foam:mat(FOAM,{uP:{value:null},uF:{value:mixed?.texture??null},uV:{value:vel},uDt:{value:0}})};
  function pass(m:T.RawShaderMaterial,to:T.WebGLRenderTarget){quad.material=m;const was=renderer.getRenderTarget();renderer.setRenderTarget(to);render(scene,cam);renderer.setRenderTarget(was);}
- let first=true,span=0,lastK=-1;
+ let first=true,stale=true,span=0,lastK=0;
  const edge=new T.Vector2();
  /** How the front runs on beyond the plot: metres inland per metre outwards at each side, from the plot's own water. */
  function slopes(dt:number){const z0=Math.ceil(2.2/sim.cell),front=(m:number)=>{let a=0;const x0=Math.round(m/sim.cell);for(let j=0;j<4;j++){let z=z0;const x=x0+j;while(z<rows-3&&sim.w[z*cols+x]>.008)z++;a+=z;}return a*.25*sim.cell;};
@@ -58,18 +58,18 @@ export function createSandSurface(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,
   edge.x+=(l-edge.x)*k;edge.y+=(r-edge.y)*k;}
  return {dbg:mixed,/** the sim's latest state as uploaded (R height, G water, B wet, A foam): the detail layer couples to it */raw,ok,edge,
   get field():T.Texture{return mixed?mixed.texture:raw;},get foam():T.Texture{return fa?fa.texture:raw;},
-  /** The sim moved on by `dt` seconds (0 = the sand was changed by a tool or an undo: nothing to blend). */
+  /** The sim moved on by `dt` seconds (0 = a tool or an undo changed the sand between two steps: the new sand shows at once, the water's blend runs on). */
   push(dt:number){const {h,w,wet,foam,vx,vz}=sim;
-   if(prev&&!first)pass(M.copy,prev);// the state the texture still holds becomes the previous one
+   if(prev&&!first&&dt>0)pass(M.copy,prev);// the state the texture still holds becomes the previous one
    if(floatOk){const d=raw.image.data as unknown as Float32Array,v=vel.image.data as unknown as Float32Array;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=2){d[k]=h[i];d[k+1]=w[i];d[k+2]=wet[i];d[k+3]=foam[i];v[j]=vx[i];v[j+1]=vz[i];}}
    else{const d=raw.image.data as unknown as Uint16Array,v=vel.image.data as unknown as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=2){d[k]=f(h[i]);d[k+1]=f(w[i]);d[k+2]=f(wet[i]);d[k+3]=f(foam[i]);v[j]=f(vx[i]);v[j+1]=f(vz[i]);}}
-   raw.needsUpdate=true;if(ok)vel.needsUpdate=true;span=dt;lastK=-1;if(dt>0)slopes(dt);
+   raw.needsUpdate=true;if(ok)vel.needsUpdate=true;if(dt>0){span=dt;lastK=0;slopes(dt);}stale=true;
    if(prev&&first){first=false;pass(M.copy,prev);}},
   /** Before each draw: `late` = seconds the clock is past the sim's last step (the picture runs one step behind it), `dt` = this frame. */
   frame(late:number,dt:number){if(!mixed||!fa||!fb)return;
    const k=span>0?Math.max(0,Math.max(lastK,Math.min(1,1-(1/30-late)/span))):1;
-   if(k!==lastK){lastK=k;M.mix.uniforms.uK.value=k;pass(M.mix,mixed);}
-   if(dt>0){M.foam.uniforms.uP.value=fa.texture;M.foam.uniforms.uDt.value=Math.min(dt,.05);pass(M.foam,fb);const t=fa;fa=fb;fb=t;}},
+   if(stale||k!==lastK){lastK=k;stale=false;M.mix.uniforms.uK.value=k;pass(M.mix,mixed);}
+   if(dt>0){M.foam.uniforms.uP.value=fa.texture;M.foam.uniforms.uDt.value=Math.min(dt,.1);pass(M.foam,fb);const t=fa;fa=fb;fb=t;}},
   dispose(){for(const t of [raw,vel,prev,mixed,fa,fb])t?.dispose();for(const m of Object.values(M))m.dispose();quad.geometry.dispose();}};
 }
 export type SandSurface=ReturnType<typeof createSandSurface>;

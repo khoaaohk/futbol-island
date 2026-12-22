@@ -120,6 +120,10 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   for(let z=seaRows;z<rows;z++){const a=z*cols,b=a+cols-1;side(a,a+1,a+2);side(b,b-1,b-2);}
   return peak;}
 
+ /** SAND-6: the pipes leave a washboard of 3-cell ripples behind every front. This moves water between neighbours by the third difference of
+  * the level: such ripples are gone within a few steps, anything longer than a metre is left alone; no water is made or lost. */
+ function calm(o:number,z0:number,z1:number,x0:number,x1:number){for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){const i=z*cols+x,j=i+o,a=w[i-o],b=w[i],c=w[j],d=w[j+o];if(a<.012||b<.012||c<.012||d<.012)continue;
+   let q=.035*(h[j+o]+d-3*(h[j]+c-h[i]-b)-h[i-o]-a);const m=.15*(q>0?b:c);if(q>m)q=m;else if(q<-m)q=-m;w[i]=b-q;w[j]=c+q;}}
  function erode(dt:number){
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x,wi=w[i];
    if(wi>.005){wet[i]=1;}
@@ -177,7 +181,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   let rolling=false;if(waves){setT+=dt;waves.advance(setT);rolling=waves.active(setT);if(rolling&&asleep)wake();}
   if(asleep)return false;steps++;if(waves)seaDrive(waves);
   let peak=0;for(let k=0;k<SUB;k++)peak=Math.max(peak,flow(dt/SUB));
-  erode(dt);whiten(dt);slump(dt);if(waves)watch(dt,waves);
+  calm(cols,seaRows,rows-2,1,cols-1);calm(1,seaRows,rows-1,1,cols-3);erode(dt);whiten(dt);slump(dt);if(waves)watch(dt,waves);
   if(!rolling&&peak<CALM_FLOW){calmFor+=dt;if(calmFor>=CALM_S&&watchTo<0)asleep=true;}else calmFor=0;
   return true;}
 

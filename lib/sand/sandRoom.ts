@@ -217,9 +217,7 @@ export function createSandRoom(ports:SandRoomPorts){
  let frame=0,last=0,acc=0,slot=0,idle=0,time=0,disposed=false,cover:(()=>void)|null=null,shadowAuto=true,wetTo=BEACH.sea+.05,outT=0,appliedState=false;
  const gaps=new Float32Array(900);let gapN=0;
  const stats={islandDraws:0,frames:0,simSteps:0,workMs:0,workMax:0,gapMax:0,calls:0,tris:0,islandCalls:0,asleepFrames:0};
- // SAND-6: drawn at the screen's 60 (the sim's two states are blended, so 30 steps a second do not show); 30 on the light grid, and for
- // the rest of the visit on a device that does not keep up
- let frameMs=coarse&&grid===GRID_LIGHT?33:16,slowT=0,slowN=0;
+ const frameMs=coarse?33:16;/* SAND-4 owns the frame-rate rule; the field blending below works at any rate */
  const keep={tone:renderer.toneMapping,auto:renderer.autoClear};
  // The island behind the plot is frozen, so its picture only changes when this camera moves: while the camera is still the island is
  // NOT drawn again: its last frame is kept in a texture (one copy when the camera stops) and laid down as one quad.
@@ -240,8 +238,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function tick(now:number){frame=0;if(disposed)return;
   const live=!sim.asleep||!!stroke||!!glide||blend<1||state.phase!=='play'||liveGrains>0||pinch!==null||pan!==null;
   const interval=live?frameMs:AMBIENT_MS;if(now-slot<interval-2){frame=requestAnimationFrame(tick);return;}
-  const gap=last?now-last:0,dt=Math.min(.1,gap/1000);if(last&&live){if(gap>stats.gapMax)stats.gapMax=gap;gaps[gapN++%gaps.length]=gap;
-   if(coarse&&frameMs<33&&state.phase==='play'){slowT+=Math.min(gap,80);if(++slowN>=150){if(slowT/slowN>21)frameMs=33;slowT=slowN=0;}}}last=now;slot=now;const t0=performance.now();
+  const gap=last?now-last:0,dt=Math.min(.1,gap/1000);if(last&&live){if(gap>stats.gapMax)stats.gapMax=gap;gaps[gapN++%gaps.length]=gap;}last=now;slot=now;const t0=performance.now();
   time+=dt;U.uTime.value=time;
   if(state.phase==='in'){blend=Math.min(1,blend+dt/IN_S);U.uAppear.value=Math.min(1,blend*1.8);if(blend>=1){set({phase:'play'});noteUntil=performance.now()+4000;}}
   else if(state.phase==='out'){outT+=dt;blend=Math.max(0,1-outT/OUT_S);U.uAppear.value=Math.min(1,blend*1.6);if(blend<=0){close();return;}}

@@ -7,8 +7,8 @@ export type SandPose={yaw:number;pitch:number;zoom:number;tx:number;tz:number};
 const V=(yaw:number,pitch:number,zoom:number,tx:number,tz:number):SandPose=>({yaw,pitch,zoom,tx,tz});
 /** 1 the reference angle, 2 its mirror, 3 from above (drawing shapes), 4 low and close from the land side. `wide` and `tall` screens. */
 export const SAND_VIEWS:Record<'wide'|'tall',readonly SandPose[]>={
- wide:[V(2.15,.72,1.4,8.6,5.6),V(-2.15,.72,1.4,7.4,5.6),V(Math.PI,1.15,1.45,8,6.6),V(.4,.55,1.4,8,8.2)],
- tall:[V(2.3,.8,1.25,10.7,6.4),V(-2.3,.8,1.25,5.3,6.4),V(Math.PI,1.2,1.1,8,6.8),V(.35,.66,1.15,7.6,7.4)]};
+ wide:[V(2.15,.72,1.32,8.6,5.9),V(-2.15,.72,1.32,7.4,5.9),V(Math.PI,1.15,1.45,8,6.6),V(.4,.55,1.4,8,8.2)],
+ tall:[V(2.3,.8,1.25,10.7,6.4),V(-2.3,.8,1.25,5.3,6.4),V(Math.PI,1.2,1.1,8,6.8),V(.35,.66,1.12,7.6,6.8)]};
 export const viewsFor=(aspect:number)=>SAND_VIEWS[aspect<1?'tall':'wide'];
 /** Camera position and aim in plot metres (`out` = px, py, pz, ax, ay, az); returns the field of view. */
 export function sandCamera(p:SandPose,aspect:number,out:number[]):number{const tall=aspect<1,fov=tall?50:38,half=Math.tan(fov*Math.PI/360),
