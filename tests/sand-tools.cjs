@@ -10,6 +10,7 @@
 //  8. smoothing keeps the sand and flattens a heap; piling stops gently at the height limit
 //  9. a line with a child's wobble needs few pieces; joined pieces are found again after a save's rounding
 // 10. the GPU stamp (sandDetail.ts) takes every shape constant from the sim (no second copy to drift)
+// 11. sandPlan.ts records a dab in a small square only: undo still takes every grain back
 // Run: node tests/sand-tools.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');
@@ -64,5 +65,8 @@ ok('9 lines',()=>{const wob=[];for(let i=0;i<=200;i++)wob.push([4+i*.04,7+.005*M
 
 ok('10 one formula',()=>{const f=fs.readFileSync(path.join(ROOT,'lib/sand/sandDetail.ts'),'utf8'),stamp=f.slice(f.indexOf('const STAMP='),f.indexOf('const FROM_COARSE='));
  for(const n of ['BUILD.x0','BUILD.x1','BUILD.z0','BUILD.digZ0','BUILD.z1','GOAL.x','GOAL.z','CREN','WALL_SIDE','WALL_FOOT','WALL_FRONT','TOWER_EDGE','TOWER_SIDE','DIG_RING.scale','DIG_RING.mid','DIG_RING.half'])assert.ok(stamp.includes('${fl('+n)||stamp.includes(n+')}'),'STAMP uses '+n);assert.ok(f.includes('${fl(UNPACK)}')&&f.includes('${fl(SOAK)}'));});
+
+ok('11 the plan sees every grain a brush moves',()=>{const Q=require(path.join(ROOT,'lib/sand/sandPlan.ts'));for(const g of GRIDS)for(const tool of ['dig','pile','smooth']){const sim=S.createSandSim(g);sim.pile(6,7,.42,.4);sim.pile(15.5,11,.42,.2);const plan=Q.createSandPlan(sim,true),h=sim.h.slice();
+  plan.begin();for(let i=0;i<30;i++)sim[tool](4+i*.4,7+(i%5)*.9,tool==='smooth'?.6:.42,tool==='smooth'?1:.1,1,0);plan.end(true);assert.ok(plan.undo());let m=0;for(let i=0;i<h.length;i++)m=Math.max(m,Math.abs(sim.h[i]-h[i]));assert.ok(m<1e-5,`${tool} ${g.cols}: undo leaves nothing behind (${m})`);}});
 
 console.log(`sand-tools: ${passed} checks passed`);
