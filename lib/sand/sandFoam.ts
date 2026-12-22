@@ -18,7 +18,7 @@ float soft(float n,float seed){vec2 p=vUv*n,i=floor(p),f=p-i;f=f*f*(3.-2.*f);
 // light bent by the waves on the sea bed: long lines that merge and thin out (a warp fed back into itself a few times)
 float light(){vec2 p=vUv*6.2831853-250.,i=p;float c=1.;for(int n=0;n<5;n++){float t=23.*(1.-3.5/float(n+1));i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x));
   c+=1./length(vec2(p.x/(sin(i.x+t)/.005),p.y/(cos(i.y+t)/.005)));}return pow(abs(1.17-pow(c/5.,1.4)),8.);}
-void main(){float t=min(min(bubbles(7.,3.,.22,.86,.72),bubbles(17.,71.,.2,.86,.5)),bubbles(43.,157.,.2,.74,.34)),l=.5*soft(6.,11.)+.3*soft(14.,23.)+.2*soft(31.,37.),
+void main(){float t=min(min(bubbles(7.,3.,.22,.86,.72),bubbles(17.,71.,.2,.86,.5)),bubbles(43.,157.,.12,.7,.52)),l=.5*soft(6.,11.)+.3*soft(14.,23.)+.2*soft(31.,37.),
  s=min(bubbles(70.,211.,.35,.7,.9),bubbles(118.,307.,.35,.7,.9));o=vec4(min(t,1.5)/1.5,l,min(s,1.),min(light(),1.));}`;
 /** metres one tile covers (whiteAt in sandShaders.ts divides by it) */
 export const FOAM_TILE=4.6;

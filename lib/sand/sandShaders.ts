@@ -174,8 +174,8 @@ vec3 whiteAt(vec4 fo,vec2 q,float d,float away,float px,vec2 v){
  vec2 at=q+fo.ba;float n=noise(at*.9+vec2(uTime*.05,3.)),m=noise(at*3.1);
  // how much life is in it: breaking water, what it left, the line of bubbles at the edge, loose patches between the waves
  float act=clamp(.1+.4*smoothstep(.05,.4,length(v))+fo.r*1.3+fo.g*.7,0.,1.),wide=smoothstep(.3,.72,noise(at*vec2(.55,.3)+vec2(uTime*.07,9.))),rim=(1.-smoothstep(0.,.02+(.1+.75*wide)*(.3+m)*act,away))*act*(.2+.8*wide);/* thick here, nearly nothing there */
- float patches=.42*smoothstep(.3,.52,noise(q*vec2(.62,.8)+vec2(uTime*.11,4.-uTime*.07))*noise(q*vec2(.5,.41)+vec2(30.-uTime*.09,uTime*.1)))/* two maps that pass each other: patches drift, die and come up elsewhere */*smoothstep(.03,.12,d)*(1.-smoothstep(.4,.9,d));
- float life=max(max(min(1.,fo.g*(.85+.6*n)),rim),max(patches,smoothstep(.1,.9,fo.r)*(.45+.35*wide+.4*m)));if(life<.03)return vec3(0.,1.,0.);
+ float patches=.42*smoothstep(.36,.6,noise(q*vec2(.62,.8)+vec2(uTime*.11,4.-uTime*.07))*noise(q*vec2(.5,.41)+vec2(30.-uTime*.09,uTime*.1)))/* two maps that pass each other: patches drift, die and come up elsewhere */*smoothstep(.03,.12,d)*(1.-smoothstep(.4,.9,d));
+ float life=max(max(min(1.,fo.g*(.85+.6*n)),rim),max(patches,smoothstep(.1,.9,fo.r)*(.1+.7*wide+.35*m+.4*smoothstep(.75,1.,fo.r))));if(life<.03)return vec3(0.,1.,0.);
  // where the water would pull the froth into strings, and where it breaks, the froth stands in place and boils
  mat2 P=mat2(dFdx(at),dFdy(at)),Q=mat2(dFdx(q),dFdy(q));float det=P[0].x*P[1].y-P[1].x*P[0].y;mat2 J=abs(det)<1e-12?mat2(1.):Q*mat2(P[1].y,-P[0].y,-P[1].x,P[0].x)/det;
  float tr=dot(J[0],J[0])+dot(J[1],J[1]),dj=J[0].x*J[1].y-J[1].x*J[0].y,big=.5*(tr+sqrt(max(tr*tr-4.*dj*dj,0.))),pull=max(big,big/max(dj*dj,1e-4));/* the square of how far it is pulled, or squeezed */
@@ -187,7 +187,7 @@ vec3 whiteAt(vec4 fo,vec2 q,float d,float away,float px,vec2 v){
  float w=smoothstep(open,open+soft,t.r*1.5),w2=smoothstep(open,open+soft*1.6,t2.r*1.5),thin=smoothstep(.03,.4,life);
  float thick=w*(.45+.55*t.g)*(.5+.5*life),thick2=w2*(.45+.55*t2.g)*(.5+.5*life);
  float lit=clamp(.66+1.9*(thick-thick2)+2.6*(t.g-t2.g)+.5*(t.g-.5)-.3*(1.-t.b)*smoothstep(.022,.01,px)-.3*(1.-smoothstep(.25,.7,t.r*1.5))*fo.r,0.,1.);
- return vec3(w*thin*(.42+.56*smoothstep(.15,.75,life)),lit,w2*(1.-w)*thin*.15);}
+ return vec3(w*thin*(.42+.56*smoothstep(.15,.75,life))*mix(.4,1.,smoothstep(.004,.035,d))/* a last film carries only a veil */,lit,w2*(1.-w)*thin*.15);}
 // the foam laid over c: warm white in the sun, pale blue-grey underneath
 vec3 foamOn(vec3 c,vec3 wh,float shade){return mix(c*(1.-wh.z),mix(vec3(.6,.74,.83),vec3(1.,.99,.965),smoothstep(0.,1.,wh.y))*(1.-.16*shade)*uLight,wh.x);}
 // a thin sheet ends in fingers that draw back, it does not fade where it lies
@@ -246,11 +246,17 @@ void main(){dissolve();
  vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*contact(p,built);
 #ifdef SURFACE
  // the film the water leaves is a mirror of the sky until it sinks in; the front that comes throws a soft shadow before it
- float film=smoothstep(.78,.99,f.b)*(1.-smoothstep(.04,.2,built))*(.6+.6*noise(p*vec2(.8,2.1)));
- c=mix(c,min(mix(uSeaCol,uSandCol,.35)*1.28,1.),film*(.24+.7*pow(1.-max(dot(n,view),0.),2.)));
+#ifdef PHYS
+ float film=clamp(-1000.*f.g,0.,1.);
+#else
+ float film=smoothstep(.78,.99,f.b);
+#endif
+ film*=(1.-smoothstep(.04,.2,built))*(.55+.6*noise(p*vec2(1.6,.6)+3.));
+ c+=(1.-c)*vec3(.62,.86,1.)*uLight*film*(.1+.75*pow(1.-max(dot(n,view),0.),1.3));/* laid over the sand like glass: its grain and colour stay */
  c*=1.-.2*smoothstep(.012,.06,fieldAt(p+normalize(uSun.xz)*.1).g);
- // foam the water left on the sand: a few streaks that fade in half a second
- vec4 fo=texture2D(uFoam,UV(p));if(fo.g>.04&&built<.3){vec3 wh=whiteAt(vec4(0.,fo.gba),p-fo.ba,0.,9.,px,vec2(0.));c=foamOn(c,wh,0.);}
+ // what foam leaves on the sand: a faint broken lace that thins out where it lies. One read: no dashes, no hard edge
+ vec4 fo=texture2D(uFoam,UV(p));if(fo.g>.03&&built<.3&&f.g<.003){vec3 t=texture2D(uLace,p/3.7).rgb;float o=1.05-.75*min(fo.g,1.);
+  c=mix(c,vec3(.97,.98,.97)*uLight,smoothstep(o,o+.6,t.r*1.5+.5*(t.g-.5))*smoothstep(.03,.5,fo.g)*.42*(1.-smoothstep(.02,.07,built))*smoothstep(.9,.975,n.y));}
 #endif
  gl_FragColor=vec4(c,1.);}`;
 // the water's skin lies on the sand where there is none (and is cut away there per pixel), so no edge ever follows the mesh
