@@ -26,7 +26,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
   place:'North Beach',title:'Low block',
   lesson:'Deep and narrow round the goal. The walls are thin.',
   preset:{towers:[[6.3,8.4,2],[9.7,8.4,2]],walls:[W(6.3,8.4,9.7,8.4,'s'),W(6.3,8.4,6,11.3,'s'),W(9.7,8.4,10,11.3,'s')]}},
- {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,back:17,look:3,/* a curved bay */shore:{lobes:[[-3,-4.2,5.4],[-2.4,18.6,4.2]],shift:9.3,cusps:.6,face:-.01},feel:{height:.9,long:1.15,slant:.4},
+ {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,back:17,look:3,/* a curved bay */shore:{lobes:[[-3,-4.2,5.4],[-2.9,17.6,6.2]],shift:9.3,cusps:.6,face:.018},feel:{height:.9,long:1.15,slant:.4},
   place:'South Beach',title:'High line',
   lesson:'A line far from goal. Watch where the wave goes.',
   preset:{towers:[[4,6.4,3],[6.7,6.2,3],[9.3,6.2,3],[12,6.4,3]],walls:[W(4,6.4,6.7,6.2,'m'),W(6.7,6.2,9.3,6.2,'m'),W(9.3,6.2,12,6.4,'m')]}},
@@ -121,6 +121,11 @@ export function saveWide(spot:SandSpot,field:SandSave2,towers:readonly SandTower
 export type SandHint='hand'|'hold'|'undo';
 export const fresh=(what:SandHint)=>{try{return !store()?.getItem(`fi2-sand-${what}`);}catch{return false;}};
 export const seen=(what:SandHint)=>{try{store()?.setItem(`fi2-sand-${what}`,'1');}catch{/* private mode: it shows again next time */}};
+/** SAND-14: where the first-visit hand draws its wall: on free, dry sand in the middle of the picture, never over the castle that stands there. */
+export function handLine(towers:readonly {x:number;z:number}[],walls:readonly (readonly [number,number,number,number,...unknown[]])[],ground:(x:number,z:number)=>number,sea=-.2):readonly [readonly [number,number],readonly [number,number]]{
+ const from=(x:number,z:number,w:readonly [number,number,number,number,...unknown[]])=>{const u=w[2]-w[0],v=w[3]-w[1],k=Math.max(0,Math.min(1,((x-w[0])*u+(z-w[1])*v)/(u*u+v*v||1)));return Math.hypot(x-w[0]-u*k,z-w[1]-v*k);};let best:readonly [readonly [number,number],readonly [number,number]]=[[6,6.2],[10,6.2]],most=-9;
+ for(const z of [6.2,5.7,8.3,7.4,13])for(const x of [6,5,7]){let free=9;for(let k=0;k<=8;k++){const X=x+k*.5;for(const t of towers)free=Math.min(free,Math.hypot(t.x-X,t.z-z)-.2);for(const w of walls)free=Math.min(free,from(X,z,w));free=Math.min(free,Math.hypot(X-8,z-10.2),(ground(X,z)-sea-.03)*12);}if(free>=1)return [[x,z],[x+4,z]];if(free>most){most=free;best=[[x,z],[x+4,z]];}}
+ return best;}
 /** Count a paid run today; false once the day's paid runs are used. */
 export function takePaidRun(day:string):boolean{const all=readSave(),p=all.paid&&all.paid.day===day?all.paid:{day,n:0};if(p.n>=SAND_PAID_RUNS_PER_DAY)return false;all.paid={day,n:p.n+1};writeSave(all);return true;}
 

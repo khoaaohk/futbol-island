@@ -143,6 +143,7 @@ ok('7a SAND-14: every beach has its own coast, bank and sea',()=>{const C=requir
   if(!s.shore){assert.equal(s.id,'plain');lines.push(line(g));continue;}
   for(let x=-7;x<23;x+=.5)for(let z=-2;z<13;z+=.05)assert.ok(Math.abs(g(x,z+.05)-g(x,z))<.0125,s.id+': no step in the sand at '+x+', '+z.toFixed(2));
   for(let x=-6;x<=22;x+=1){const d=C.PHYS_SEA-g(x,-2);assert.ok(d>.15,s.id+': room for a wave at the sea edge, '+d.toFixed(2)+' m at '+x);assert.ok(Math.abs(g(x,11.5)-C.beachRise(11.5))<.065/* its bars and cusps */,s.id+': the back beach is the island beach');}
+  {const [a,b]=P.handLine(s.preset.towers.map(t=>({x:t[0],z:t[1]})),s.preset.walls,g);assert.ok(b[0]-a[0]===4&&a[1]===b[1]);for(let x=a[0];x<=b[0];x+=.5)for(const t of s.preset.towers)assert.ok(Math.hypot(t[0]-x,t[1]-a[1])>1.1,s.id+': the first hand draws on free sand');}
   for(const t of s.preset.towers)assert.ok(g(t[0],t[1])>C.PHYS_SEA+.27,s.id+': the first castle stands dry');for(const x of [-26,42])assert.ok(Math.abs(C.coastAt(S1,x))<.3,s.id+': the coast is the island coast again far off');lines.push(line(g));}
  for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){let d=0;lines[i].forEach((v,k)=>d+=Math.abs(v-lines[j][k])/lines[i].length);assert.ok(d>.12,'two beaches share one coast: '+i+', '+j+' '+d.toFixed(2));}
  // ... and its own waves; the plain sea is back when the view closes

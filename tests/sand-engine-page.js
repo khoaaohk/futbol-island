@@ -26,15 +26,15 @@ window.__cmd={run,to:async t=>{let i=0;while(room.sim.seaTime<t){tick();if(++i%5
 window.__room=room;window.__T=T;window.__pt=pt;window.__pad=pad;window.__tick=tick;window.__clock=()=>clock;window.__ready=true;
 // every one of 12 x 20 screen points: is there sand (over the sea's line) and does a tap build there / dig there? `far` = zoomed out and slid about first
 const evt=(type,x,y,buttons=0,button=0)=>pad.dispatchEvent(new PointerEvent(type,{pointerId:7,clientX:x,clientY:y,pointerType:'mouse',button,buttons,bubbles:true,cancelable:true}));
-window.__tap=async(far)=>{const res={sand:0,water:0,sky:0,tower:0,dig:0,noTower:[],noDig:[],shift:0,maxShift:0,edge:0};
+window.__tap=async(far)=>{const res={/* on a stone or a log: tools leave it alone (a tower lands beside it) */stone:0,stoneDug:0,sand:0,water:0,sky:0,tower:0,dig:0,noTower:[],noDig:[],shift:0,maxShift:0,edge:0};
  if(far){for(let i=0;i<30;i++){pad.dispatchEvent(new WheelEvent('wheel',{deltaY:120,bubbles:true,cancelable:true}));tick();}for(let i=0;i<30;i++)tick();}
  const A=room.engine.area,big=CW>CH,nx=big?20:12,ny=big?12:20;let n=0;
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=(i+.5)/nx*CW,y=(j+.5)/ny*CH,p=room.pick(x,y);if(!p){res.sky++;continue;}
   if(p.x<A.x0||p.x>A.x0+A.w||p.z>A.z0+A.d){res.edge++;}
-  if(p.z<3.2||room.engine.under(p.x,p.z).water>.03){res.water++;continue;}res.sand++;
+  if(room.engine.ground(p.x,p.z)<-.17/* SAND-14: each beach has its own water line */||p.z<A.z0+2||room.engine.under(p.x,p.z).water>.03){res.water++;continue;}res.sand++;
   for(const tool of ['tower','dig']){room.setTool(tool);const T0=room.sim.towers.length,F0=room.sim.towers.map(t=>t.flag+'/'+t.alive).join(),h0=tool==='dig'?room.engine.frozen():null;evt('pointerdown',x,y,1);tick();tick();if(tool==='dig'){tick();tick();tick();tick();}evt('pointerup',x,y);tick();tick();
    if(tool==='tower'){const t=room.sim.towers[room.sim.towers.length-1],ok=room.sim.towers.length>T0||room.sim.towers.map(t=>t.flag+'/'+t.alive).join()!==F0;if(ok){res.tower++;if(room.sim.towers.length>T0){const s=Math.hypot(t.x-p.x,t.z-p.z);res.shift+=s;res.maxShift=Math.max(res.maxShift,s);}}else res.noTower.push([+p.x.toFixed(1),+p.z.toFixed(1)]);}
-   else{let d=0;for(let a=0;a<9;a++){const X=p.x+(a%3-1)*.25,Z=p.z+(Math.floor(a/3)-1)*.25;d=Math.max(d,Math.abs(room.engine.height(X,Z)-h0(X,Z)));}if(d>.004||Math.hypot(p.x-8,p.z-10.2)<1)res.dig++;/* the goal's own ground is kept, on both engines */else res.noDig.push([+p.x.toFixed(1),+p.z.toFixed(1)]);}
+   else{let d=0;for(let a=0;a<9;a++){const X=p.x+(a%3-1)*.25,Z=p.z+(Math.floor(a/3)-1)*.25;d=Math.max(d,Math.abs(room.engine.height(X,Z)-h0(X,Z)));}if(room.engine.kind==='physics'&&room.engine.clear(p.x,p.z)<.1){res.stone++;if(d>.004)res.stoneDug++;}else if(d>.004||Math.hypot(p.x-8,p.z-10.2)<1)res.dig++;/* the goal's own ground is kept, on both engines */else res.noDig.push([+p.x.toFixed(1),+p.z.toFixed(1)]);}
    room.undo();tick();}
   if(++n%8===0)await rest();}
  res.shift=+(res.shift/Math.max(1,res.tower)).toFixed(3);res.maxShift=+res.maxShift.toFixed(2);for(const k of ['noTower','noDig'])res[k]=[res[k].length,...res[k].slice(0,8)];res.area=[A.x0,A.z0,A.w,A.d].map(v=>+v.toFixed(1));return JSON.stringify(res);};

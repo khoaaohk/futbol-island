@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// sand-shores-browser (SAND-14, switch lag_sand): every beach's own coast (sandSpots.ts `shore`) in the GPU simulation, in a REAL browser without
+// a Next build: a small and a medium wave from the Wave button come up the sand and leave the starting castle and the goal dry, the giant
+// floods the whole beach and runs off again, sand is kept, nothing breaks. Run: node tests/sand-shores-browser.cjs [id] (Chrome; port 10348)
+'use strict';
+const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'),assert=require('node:assert/strict');
+const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),DIR=fs.mkdtempSync(path.join(os.tmpdir(),'sand-shores-'));
+for(const f of ['sandPhysics','sandPhysicsCore','sandPhysicsGlsl','sandSpots','sandSim','sandArea','sandCamera','sandSea'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
+for(const f of ['three.module.js','three.core.js']){const p=path.join(ROOT,'node_modules/three/build',f);if(fs.existsSync(p))fs.copyFileSync(p,path.join(DIR,f));}
+fs.writeFileSync(path.join(DIR,'page.html'),'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><body><script type="module" src="page.js"></script>');
+fs.writeFileSync(path.join(DIR,'page.js'),`import * as T from './three.module.js';import {createSandPhysics} from './sandPhysics.js';import * as C from './sandPhysicsCore.js';
+const tick=()=>new Promise(r=>setTimeout(r,0));
+import {SAND_SPOTS} from './sandSpots.js';import {areaFor} from './sandArea.js';window.__ids=SAND_SPOTS.filter(s=>!s.bar).map(s=>s.id);
+window.__run=async id=>{const shader=[],spot=SAND_SPOTS.find(s=>s.id===id),canvas=document.createElement('canvas');const renderer=new T.WebGLRenderer({canvas});renderer.setSize(64,64,false);renderer.debug.onShaderError=(gl,p,v,f)=>shader.push(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f));
+ C.openShore(spot);const area=areaFor(1.8,spot.back),cell=.08,sim=createSandPhysics({renderer,area,cell}),out={id,shader};
+ const run=async s=>{for(let n=Math.round(s*30);n>0;n-=5){sim.debug.steps(Math.min(5,n));await tick();sim.debug.sync();}},vol=async()=>{sim.debug.sync();const f=await sim.readField();let v=0,bad=sim.stats.bad;for(const b of f.built)Number.isFinite(b)?v+=b:bad++;return {v:v*cell*cell,bad};};
+ for(const [x,z,f] of spot.preset.towers)sim.tower(x,z,{flag:f});for(const w of spot.preset.walls)sim.wall([[w[0],w[1]],[w[2],w[3]]]);await run(2);const a=await vol();
+ const P=[];for(let x=area.x0+1;x<area.x0+area.w-.9;x+=.5)for(let z=4;z<area.z0+area.d-.7;z+=.5)P.push([x,z]);const swash=[];/* dry sand from this beach's own water line on */for(let x=area.x0+1;x<area.x0+area.w-.9;x+=.5)for(let z=0;z<9;z+=.25)if(C.sandGround(x,z)>-.14)swash.push([x,z]);const castle=[[8,10.2],[8,11.2],[6.5,10],[9.5,10],...spot.preset.towers.flatMap(([x,z])=>[[x,z+.75],[x,z]])];
+ for(const [name,k] of [['small',.12],['medium',.33],['giant',1]]){sim.setWaves([]);const w=C.waveOf(k,sim.time);sim.addWave({...w,height:w.height*1.12,length:w.length*1.12});let in1=0,reach=0;const seen=new Uint8Array(P.length);
+  for(let i=0;i<(k<1?30:36);i++){await run(.3);for(const [x,z] of castle)in1=Math.max(in1,sim.waterAt(x,z));let r=0;for(const [x,z] of swash)if(sim.waterAt(x,z)>.004)r++;reach=Math.max(reach,r/swash.length);P.forEach(([x,z],j)=>{if(sim.waterAt(x,z)>.004){seen[j]=1;}});}
+  let n=0,far=0;P.forEach((p,j)=>{if(seen[j]){n++;far=Math.max(far,p[1]);}});out[name]={castle:+in1.toFixed(3),reach:+reach.toFixed(3),wet:+(n/P.length).toFixed(2),far};if(k===1){out.miss=P.filter((p,j)=>!seen[j]).slice(0,6);await run(8);let l=0;for(const [x,z] of P)if(z>6&&sim.waterAt(x,z)>.02)l++;out.left=+(l/P.length).toFixed(3);}else await run(4);}
+ const b=await vol();out.sand=[+a.v.toFixed(2),+b.v.toFixed(2)];out.bad=b.bad;out.gl=renderer.getContext().getError();sim.dispose();renderer.dispose();renderer.forceContextLoss();C.openShore(null);return out;};window.__ready=true;`);
+const srv=http.createServer((q,s)=>{const f=path.join(DIR,path.basename(q.url.split('?')[0]));if(!fs.existsSync(f)){s.writeHead(404);return s.end();}s.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':'text/html'});s.end(fs.readFileSync(f));}).listen(10348,'127.0.0.1');
+(async()=>{const b=await chromium.launch({channel:'chrome',args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});try{const p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));await p.goto('http://127.0.0.1:10348/page.html');await p.waitForFunction(()=>window.__ready,null,{timeout:15000});const only=process.argv[2],ids=(await p.evaluate(()=>window.__ids)).filter(i=>!only||i===only);assert.ok(ids.length);const bad=[];
+  for(const id of ids){const o=await p.evaluate(i=>window.__run(i),id);console.log(JSON.stringify(o));const T=(ok,m)=>{if(!ok)bad.push(id+': '+m);};T(!o.shader.length,o.shader[0]);T(o.bad===0&&o.gl===0,'finite');
+   T(o.small.reach>.01&&o.small.castle<.006,'a small wave reaches the sand and leaves the castle dry');T(o.medium.castle<.006&&o.medium.reach>o.small.reach,'a medium wave leaves the castle dry');
+   T(o.giant.wet>=.97,'the giant floods the whole beach, '+o.giant.wet);T(o.left<.05,'and runs off, '+o.left);T(Math.abs(o.sand[1]-o.sand[0])<.02*Math.max(3,o.sand[0]),'sand kept');}
+  assert.deepEqual(errs,[]);assert.deepEqual(bad,[]);console.log('sand-shores-browser: passed');
+ }finally{await b.close();srv.close();fs.rmSync(DIR,{recursive:true,force:true});}})().catch(e=>{console.error(e.message);process.exit(1);});
