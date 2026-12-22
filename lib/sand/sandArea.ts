@@ -40,13 +40,13 @@ export function centreView(p:SandPose,aspect:number,id:string,lean=0,up=lean):Sa
  return p;}
 /** A phone or tablet held upright: castle, sand and sea only. 1 from the sea side, 2 its mirror, 3 from above, 4 from the land, the sea across the top. Found by _recovery-nov20/sandcam/solve2.cjs: run it again when a beach's castle or coast changes. */
 const TALL_VIEWS:Record<string,readonly SandPose[]>={
- 'north-west':[C(2.64,1.12,.97),C(-2.60,1.25,1.08),C(0,1.2,1.2),C(0.29,0.88,0.97)],
+ 'north-west':[C(2.64,1.24,1.08),C(-2.60,1.25,1.08),C(0,1.2,1.2),C(.29,.88,1.05)],
  'north-east':[C(2.70,1.08,0.96),C(-2.85,1.30,1.23),C(0,1.2,1.47),C(0.3,0.77,0.9)],
  'palm-coast':[C(2.65,1.20,1.11),C(-2.55,1.20,1.05),C(0,1.2,1.24),C(0.5,0.88,1.1)],
  'south-east':[C(2.70,1.02,0.96),C(-2.70,1.08,0.99),C(0,1.2,1.1),C(0.42,0.88,0.82)],
  'coral-cay':[C(2.80,1.02,0.99),C(-2.85,1.08,1.08),C(0,1.2,1.19),C(0.41,0.7,0.74)],
  'summit':[C(2.75,1.02,0.99),C(-2.65,1.20,1.11),C(0,1.2,1.1),C(0.48,0.74,0.67)],
- 'pond-beach':[C(2.80,1.20,1.08),C(-2.80,1.20,1.08),C(0,1.2,1.18),C(0.37,0.83,0.91)],
+ 'pond-beach':[C(2.80,1.20,1.08),C(-2.80,1.20,1.08),C(0,1.2,1.18),C(.37,.83,1.02)],
  'sandbar':[C(2.5,1.15,1.1),C(-2.5,1.15,1.09),C(0,1.2,0.91),C(0.78,1.07,1.1)],
 };
 /** A phone held sideways: low and wide, the buttons take almost half of it. */
