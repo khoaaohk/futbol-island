@@ -146,7 +146,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
   c.g*=1.-clamp(land/.25,0.,1.);}
  // wet: water on it at once; it creeps a little way up and into dry sand beside it; the sun dries it
  {float up=mix(2.,1.,smoothstep(.6,.8,c.g))/* firm sand draws the wet up a hand's width more */,n4=max(max(R.b-up*max(0.,c.r-R.r),L.b-up*max(0.,c.r-L.r)),max(U.b-up*max(0.,c.r-U.r),D.b-up*max(0.,c.r-D.r))),hw=max(max(wR.r>.004?R.r+wR.r:-9.,wL.r>.004?L.r+wL.r:-9.),max(wU.r>.004?U.r+wU.r:-9.,wD.r>.004?D.r+wD.r:-9.));
-  if(d>.0015)c.b=1.;else{float rate=1./70.;c.b=max(0.,c.b-vT.x*rate);if(hw>c.r-.10)c.b=max(c.b,min(.9,c.b+uDt*2.*smoothstep(-.10,.02,hw-c.r)));else if(n4>c.b+.12)c.b+=uDt*.35*(n4-.12-c.b);}}
+  if(d>.0015)c.b=1.;else{float rate=mix(1./95.,1./45.,smoothstep(.08,.5,c.r-uSea));/* dries from the top down */c.b=max(0.,c.b-vT.x*rate);if(hw>c.r-.10)c.b=max(c.b,min(.9,c.b+uDt*2.*smoothstep(-.10,.02,hw-c.r)));else if(n4>c.b+.12)c.b+=uDt*.35*(n4-.12-c.b);}}
  o=WR(c);}`;
 /** SAND-9: the same slides on the castle as built (dry: no water, no sea): a loose pile lies in the save as it lies on the beach */
 export const PLAN_FS=SAND_FS.replace(/AT\(uW,[^()]*\)|RAW\(uW,p\)/g,'vec4(0.)');
