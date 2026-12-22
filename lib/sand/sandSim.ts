@@ -181,7 +181,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** how hard the sent wave that is on the beach now bites, 0..1 (it goes as the wave drains) */let surge=0;
  function erode(dt:number){
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x,wi=w[i];
-   if(pack[i]>0&&wet[i]>SOAKED)pack[i]=Math.max(0,pack[i]-SOAK*(1+SURGE.soak*surge)*dt);
+   if(pack[i]>0&&wet[i]>SOAKED){pack[i]=Math.max(0,pack[i]-SOAK*(1+SURGE.soak*surge)*dt);if(surge>.3&&pack[i]<.6&&pack[i]>.15)pack[i]=.15;/* what a giant softened does not set again: it lies round */}
    if(wi>.005){wet[i]=1;}
    else if(wet[i]>0)wet[i]=Math.max(0,wet[i]-dt/30);
    if(wi<=.004){if(s[i]>0){h[i]+=s[i];s[i]=0;}if(pack[i]>.2&&pack[i]<1&&wet[i]<=SOAKED)pack[i]=Math.min(1,pack[i]+REPACK*dt);continue;}
@@ -216,7 +216,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   const diag=(steps&1)===1,far=diag?cell*Math.SQRT2:cell;/* SAND-4: the axis neighbours one step, the diagonal ones the next: sand slides into round cones, not square pyramids */
   const one=(i:number,j:number)=>{let d=h[i]-h[j];
    // SAND-6: running water spreads loose sand flat (it lay in rows of cell-sized lumps after a big wave). Only what lies above the beach: moats keep their shape
-   if(wet[i]>.93&&wet[j]>.93&&pack[i]<.3&&pack[j]<.3){const p=h[i]-base[i],q=h[j]-base[j];if((p>.004||q>.004)&&p>-.02&&q>-.02){const v=vel[i]>vel[j]?vel[i]:vel[j],hi=p>q?p:q,m=(p-q)*(hi<.2?1-hi*4:.2)/* lumps go, mounds stay */*(v>.12?.06+.12*(v>1?1:v):w[i]>.01?0:.06/* the water has just left: it settles */);h[i]-=m;h[j]+=m;d-=2*m;}}
+   if(wet[i]>.93&&wet[j]>.93&&pack[i]<.3&&pack[j]<.3){const p=h[i]-base[i],q=h[j]-base[j];if((p>.004||q>.004)&&p>-.02&&q>-.02){const v=vel[i]>vel[j]?vel[i]:vel[j],hi=p>q?p:q,m=(p-q)*(hi<.1?1-hi*5:hi<.2?.5:1)/* lumps go, low mounds stay longer, a sharp tip is rounded off */*(v>.12?.06+.12*(v>1?1:v):w[i]>.01?0:.06/* the water has just left: it settles */);h[i]-=m;h[j]+=m;d-=2*m;}}
   const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET*far)return;if(wet[lo]>wet[hi]+.05)wet[hi]=Math.min(wet[lo]-.03,wet[hi]+WICK*dt);
    const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK_WET+(TAN_PACK-TAN_PACK_WET)*(pack[hi]*2-1)/* the softer it got, the flatter it lies: a tower leans into a mound, it does not break off */):under?TAN_WET:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
    const m=Math.min((ad-T)*.5,(ad-T)*(under?SLUMP_WET:SLUMP_DRY)*dt);h[hi]-=m;h[lo]+=m;

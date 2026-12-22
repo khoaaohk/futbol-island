@@ -86,7 +86,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*(1.+${fl(SURGE.unpack)}*uSurge)*uDt);
  if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*(1.+${fl(SURGE.soak)}*uSurge)*uDt);/* soaked all through: it goes soft and round */
  else if(depth<=.004&&pk>.2)pk=min(1.,pk+${fl(REPACK)}*uDt);/* drained: it sets again, as the sim's */
- if(c.b>.93&&uSurge>.05&&c.r-groundC(vUv)<.3)pk=min(pk,.25);/* SAND-6: the sim has let go of it: a loose mound, no hard core that stands on as a spike */
+ if(c.b>.93&&uSurge>.05&&c.r-groundC(vUv)<.6)pk=min(pk,.15);/* SAND-6: the sim has let go of it: a loose mound, no hard core that stands on as a spike */
  R=max(R,-.45);
  float wet=c.b;/* the sim's wetness (smooth); a fine-depth test drew a dotted 12.5 cm lattice at every wet edge */
  float fresh=max(d.a-uDt/1.1,clamp(abs(R-d.r)/.005,0.,1.));
