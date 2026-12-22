@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type CSSProperties,type MouseEvent,type PointerEvent} from 'react';
 import {DoneButton} from '../DoneButton';
 import type {SandRoom,SandTool} from '@/lib/sand/sandRoom';
+import {handLine} from '@/lib/sand/sandSpots';
 import styles from './SandHud.module.css';
 /**
  * SANDCASTLE "Hold the Line" (Dec 21 2026, `lag_sand`): the building view's controls, over the island canvas (lib/sand/sandRoom.ts
@@ -20,12 +21,11 @@ const TOOLS:{id:SandTool;label:string;icon:JSX.Element}[]=[
 ];
 /** The island's own camera button's icon (TrainRideHud.tsx). */
 const LINE={fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round',strokeLinejoin:'round'} as const;
-/** The hand's line on the plot (metres), in front of the castle. */
-const HAND_LINE=[[6,6.2],[10,6.2]] as const,FINGER=28/* = FINGER_AHEAD in sandRoom.ts */;
+const FINGER=28/* = FINGER_AHEAD in sandRoom.ts */;
 
 function Hand({room}:{room:SandRoom}){
  const [at,setAt]=useState<CSSProperties|null>(null);
- useEffect(()=>{const place=()=>{const a=room.screenOf(HAND_LINE[0][0],HAND_LINE[0][1]),b=room.screenOf(HAND_LINE[1][0],HAND_LINE[1][1]);if(!a||!b)return;
+ useEffect(()=>{/* SAND-14: on free sand, whatever stands there */const line=handLine(room.sim.towers,room.sim.walls,room.engine.ground),place=()=>{const a=room.screenOf(line[0][0],line[0][1]),b=room.screenOf(line[1][0],line[1][1]);if(!a||!b)return;
    const l=a.x<=b.x?a:b,r=l===a?b:a,touch=matchMedia('(pointer:coarse)').matches?FINGER:0;// left to right, as you write
    setAt({left:l.x,top:l.y,'--dx':`${r.x-l.x}px`,'--dy':`${r.y-l.y}px`,'--len':`${Math.hypot(r.x-l.x,r.y-l.y)}px`,'--turn':`${Math.atan2(r.y-l.y,r.x-l.x)}rad`,'--finger':`${touch}px`} as CSSProperties);};
   place();window.addEventListener('resize',place);return()=>window.removeEventListener('resize',place);},[room]);

@@ -26,6 +26,7 @@ import {createSandProps,loadProps,saveProps} from './sandProps';import {createSa
 import {sentWave,CHARGE_S} from './sandSea';
 import {standingOn,hidePeople} from './sandStanding';
 import {createDress,dressFor} from './sandDressRoom';
+import {openShore} from './sandPhysicsCore';
 import {createFoamTexture} from './sandFoam';
 import {sandCamera} from './sandCamera';
 import {createSandShade} from './sandShade';
@@ -59,14 +60,14 @@ export function createSandRoom(ports:SandRoomPorts){
 
  // ---- SAND-9: what moves the sand and the water (sandEngine.ts): the classic 16 x 12 m plot, or the wide GPU simulation
  const plainR=plainRender(renderer),engineCtx={renderer,render:plainR,spot,coarse,aspect:town.aspect,obstacles:ports.obstacles,...dressFor(spot,town.aspect<1)/* SAND-13: the beach's own stones */};
- let made:SandEngine|null=null;if(ports.engine)try{made=ports.engine(engineCtx);}catch(e){console.error('sand engine off',e);}
+ /* SAND-14: this beach's own coast and sea */let shore=openShore(ports.engine&&!spot.bar?spot:null),made:SandEngine|null=null;if(ports.engine)try{made=ports.engine(engineCtx);}catch(e){console.error('sand engine off',e);}if(!made)shore=openShore(null);
  const eng:SandEngine=made??createClassicEngine(engineCtx),sim=eng.play,plan=eng.plan,A=eng.area,AX=A.x0+A.w,AZ=A.z0+A.d;
  const sound=createSandSound();/* SAND-8: the sea and the sand; sound.frame in tick follows the sim's waves, falling towers and the stroke */
  const heardSim:SandSoundSim={under:eng.under,towers:sim.towers,get crumbCount(){return sim.crumbCount;},get seaTime(){return sim.seaTime;},get seaState(){return sim.seaState;}};
 
  // ---- materials (5 programs)
  const froth=createFoamTexture(renderer,plainR);/* SAND-6 */
- const U={...eng.uniforms,uLace:{value:froth.texture},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
+ const U={...eng.uniforms,uShore:{value:[0,4,8].map(i=>new T.Vector4(shore[i],shore[i+1],shore[i+2],shore[i+3]))},uLace:{value:froth.texture},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
   uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  /* SAND-4: the shadows' texture; `goalAt` = where the goal stands */const goalAt=new T.Vector2(GOAL.x,GOAL.z),shade='SURFACE' in eng.defines?createSandShade({renderer,render:plainR,uniforms:Object.assign(U,{uGoalAt:{value:goalAt},uShade:{value:null as T.Texture|null}}),defines:eng.defines,w:A.w,d:A.d,coarse}):null;let shadeDue=true;
@@ -412,7 +413,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();openShore(null);shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */

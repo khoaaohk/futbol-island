@@ -14,13 +14,32 @@ export const PHYS_SEA=-.2,PHYS_LOW=-.5,PHYS_SLOPE=.1,/** the sea floor flattens 
  * back is one step a full wave can flood, and the plot meets the island without a ledge. */
 export const BERM_Z=7,BERM_RUN=2.2,BERM_SLOPE=.026;
 export const beachRise=(z:number)=>z<=BERM_Z?PHYS_LOW+z*PHYS_SLOPE:PHYS_LOW+BERM_Z*PHYS_SLOPE+BERM_SLOPE*(z-BERM_Z)+(PHYS_SLOPE-BERM_SLOPE)*BERM_RUN*(1-Math.exp(-(z-BERM_Z)/BERM_RUN));
+/** SAND-14 (Dec 21 2026; owner: "make each sand castle place different"): a beach's own coast, as numbers on its spot (sandSpots.ts). All of it dies out
+ * along the shore and inland, so the castle's ground, the flood of a full wave and the join to the island stay what they were. */
+export type Shore={/** the coast line leaves the straight: metres (+ = inland, a bay; - = out to sea, a point), at x, half width */lobes?:readonly (readonly [number,number,number])[];
+ /** metres a metre along the shore: the coast runs at a slant */tilt?:number;/** the small bars and cusps: another place of the same pattern (m), and how strong (1 = as ever) */shift?:number;cusps?:number;
+ /** the slope at the water line over the usual .1: + = a steep bank, - = a flat */face?:number;/** how deep the sea floor flattens out (m under the sea at rest, .65 = as ever) */deep?:number};
+export const PLAIN:readonly number[]=[0,0,0,0,0,0,0,0,0,0,0,0];
+/** ... packed for the shaders (three vec4; all noughts = the plain beach) */
+export function packShore(s?:Shore):readonly number[]{if(!s)return PLAIN;const l=s.lobes??[],k=(i:number)=>l[i]?[l[i][0],l[i][1],1/l[i][2]]:[0,0,0];return [...k(0),s.tilt??0,...k(1),s.shift??0,(s.cusps??1)-1,s.face??0,PHYS_SEA-FLOOR-(s.deep??PHYS_SEA-FLOOR),0];}
+/** How a beach's sea moves (sandSea.ts): times its waves' height over the smallest, their length in time, the gaps between them, their slant. */
+export type SeaFeel={height:number;long:number;gap:number;slant:number};
+export const FEEL:SeaFeel={height:1,long:1,gap:1,slant:1};
+/** The beach that is open. One castle view runs at a time; it says which when it opens and puts the plain one back when it closes. */
+let open:readonly number[]=PLAIN,sea:SeaFeel=FEEL;
+export function openShore(s?:{shore?:Shore;feel?:Partial<SeaFeel>}|null){open=packShore(s?.shore);sea={...FEEL,...s?.feel};return open;}
+export const openFeel=()=>sea;
 /** The untouched beach. One formula, twice (JS here, GLSL in PHYS_GROUND_GLSL): keep them in step (the browser test compares them).
  * Slope + bars and cusps, so fronts bend, run-ups end in scallops and the backwash gathers into streams. */
-export function sandGround(x:number,z:number){
- const s=beachRise(z),k=.09,a=s-FLOOR,base=FLOOR+.5*(a+Math.sqrt(a*a+k*k));
+export const sandGround=(x:number,z:number)=>shoreGround(open,x,z);
+/** metres the coast lies further inland (+) or out (-) at x */
+export function coastAt(S:readonly number[],x:number){const a=(x-S[1])*S[2],b=(x-S[5])*S[6],c=x-8;return S[0]*Math.exp(-a*a)+S[4]*Math.exp(-b*b)+S[3]*c*Math.exp(-c*c/121);}
+export function shoreGround(S:readonly number[],x0:number,z0:number){
+ const q=Math.max(0,Math.min(1,(z0-4)/7)),z=z0-coastAt(S,x0)*(1-q*q*(3-2*q)),x=x0+S[7],t=z-3,floor=FLOOR+S[10];
+ const s=beachRise(z)+S[9]*(t>0?t*Math.exp(-t/1.5):t),k=.09,a=s-floor,base=floor+.5*(a+Math.sqrt(a*a+k*k));
  const bar=Math.exp(-((z-1.2)*(z-1.2))/6);
- return base+.030*Math.sin(x*1.05+Math.sin(z*.55)*1.1+.6)*Math.sin(z*.62+1.1)+.016*Math.sin(x*1.9+Math.sin(z*.8)*1.3)*Math.sin(z*1.4+.7)
-  +.011*Math.sin(x*.73+z*1.1+1.7)+.006*Math.sin(x*3.7-z*2.3)+bar*.05*Math.sin(x*.62+2.1);}
+ return base+(1+S[8])*(.030*Math.sin(x*1.05+Math.sin(z*.55)*1.1+.6)*Math.sin(z*.62+1.1)+.016*Math.sin(x*1.9+Math.sin(z*.8)*1.3)*Math.sin(z*1.4+.7)
+  +.011*Math.sin(x*.73+z*1.1+1.7)+.006*Math.sin(x*3.7-z*2.3)+bar*.05*Math.sin(x*.62+2.1));}
 /** SAND-13: a sandbar: a low crest along BAR_Z, the beach falls to a sea on BOTH sides (plot z -2 .. 21), saddles about 7 m left and right of
  * the middle where water washes over first. The same two copies: JS here, `BAR` in the GLSL. */
 export const BAR_Z=9.5,BAR_TOP=.15,BAR_ROUND=1.7,/** both water lines (m from the crest) */BAR_HALF=4.9;
@@ -34,10 +53,13 @@ float sandGround(vec2 p){float x=p.x,z=p.y,u=z-${BAR_Z.toFixed(2)},s=${BAR_TOP}-
  return base+.045*cos((x-8.)*.45)*exp(-u*u/12.)+.020*sin(x*1.05+sin(z*.55)*1.1+.6)*sin(z*.62+1.1)+.012*sin(x*1.9+sin(z*.8)*1.3)*sin(z*1.4+.7)
   +.010*sin(x*.73+z*1.1+1.7)+.005*sin(x*3.7-z*2.3)+.05*exp(-e*e/6.)*sin(x*.62+2.1+(u>0.?2.:0.));}
 #else
-float sandGround(vec2 p){float x=p.x,z=p.y,u=max(0.,z-${BERM_Z.toFixed(2)}),s=${PHYS_LOW}+min(z,${BERM_Z.toFixed(2)})*${PHYS_SLOPE}+${BERM_SLOPE}*u+${((PHYS_SLOPE-BERM_SLOPE)*BERM_RUN).toFixed(6)}*(1.-exp(-u/${BERM_RUN})),a=s-(${FLOOR}),base=${FLOOR}+.5*(a+sqrt(a*a+.0081));
+uniform vec4 uShore[3];/* SAND-14: this beach's own coast (packShore); all noughts = the plain one */
+float sandGround(vec2 p){vec4 A=uShore[0],B=uShore[1],C=uShore[2];float e=(p.x-A.y)*A.z,f=(p.x-B.y)*B.z,c=p.x-8.,x=p.x+B.w,
+  z=p.y-(A.x*exp(-e*e)+B.x*exp(-f*f)+A.w*c*exp(-c*c/121.))*(1.-smoothstep(4.,11.,p.y)),t=z-3.,fl=${FLOOR}+C.z;
+ float u=max(0.,z-${BERM_Z.toFixed(2)}),s=${PHYS_LOW}+min(z,${BERM_Z.toFixed(2)})*${PHYS_SLOPE}+${BERM_SLOPE}*u+${((PHYS_SLOPE-BERM_SLOPE)*BERM_RUN).toFixed(6)}*(1.-exp(-u/${BERM_RUN}))+C.y*(t>0.?t*exp(-t/1.5):t),a=s-fl,base=fl+.5*(a+sqrt(a*a+.0081));
  float bar=exp(-((z-1.2)*(z-1.2))/6.);
- return base+.030*sin(x*1.05+sin(z*.55)*1.1+.6)*sin(z*.62+1.1)+.016*sin(x*1.9+sin(z*.8)*1.3)*sin(z*1.4+.7)
-  +.011*sin(x*.73+z*1.1+1.7)+.006*sin(x*3.7-z*2.3)+bar*.05*sin(x*.62+2.1);}
+ return base+(1.+C.x)*(.030*sin(x*1.05+sin(z*.55)*1.1+.6)*sin(z*.62+1.1)+.016*sin(x*1.9+sin(z*.8)*1.3)*sin(z*1.4+.7)
+  +.011*sin(x*.73+z*1.1+1.7)+.006*sin(x*3.7-z*2.3)+bar*.05*sin(x*.62+2.1));}
 #endif
 `;
 
