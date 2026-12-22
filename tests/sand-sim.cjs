@@ -5,7 +5,8 @@
 //  2. waves conserve sand: field + sediment + washed-out-to-sea is constant; only built sand is ever lost; every value stays finite
 //  3. SAND-3 the endless sea: 10 seeded minutes: heights, speeds and gaps spread, no two neighbours alike, a gentle start, the same seed =
 //     the same sea; the standard castle lives for minutes; building during any wave; finite values
-//  3b. the Big wave button: one tap = one wave, no stacking, a level without jumps, the castle partly stands, Undo brings it back
+//  3b. the Wave button: tap < 1 s < 2 s < giant (height, speed, run-up), one press = one wave, a cancelled press none, no stacking, a level
+//     without jumps, the giant stops short of the plot's back edge and drains to nothing, Undo brings the castle back
 //  4. sleep: with the sea stopped a calm beach is asleep; a tool wakes it
 //  5. bounded cost: a step's time does not grow over the waves; the light grid is cheaper than the fine one
 //  6. the plan (lib/sand/sandPlan.ts): undo + reset in the middle of a wave (finite, no water made), saves hold the castle as built, old saves load
@@ -63,15 +64,32 @@ ok('3 the endless sea',()=>{
  // building during any wave
  const b=S.createSandSim(S.GRID_LIGHT);b.sand=1e6;b.startWaves(5,0);let k=0;run(b,60,i=>{if(i%45===0){const x=3+(k*1.7)%10,z=5+(k*.9)%4;[()=>b.tower(x,z),()=>b.wall(x,z,x+1,z+.3,'m'),()=>b.dig(x,z,.42,.2),()=>b.pile(x,z,.42,.2),()=>b.smooth(x,z,.6,.5)][k++%5]();}});finite(b);assert.ok(b.volume()>.5,'sand was put up while the waves came in');});
 
-ok('3b Big wave',()=>{
- const sea=E.createSea(4,96,S.SAND_W);let n=0,jump=0,last=0,first=null,top=0,other=0;const T0=40;
- for(let t=0;t<60;t+=1/30){sea.advance(t);if(t>=T0&&n===0){const b=sea.born;assert.equal(sea.bigWave(t),true);assert.equal(sea.born,b+1,'one tap = one wave');n++;other=sea.at(t,48,S.SEA_ZONE);}
-  if(t>T0&&t<T0+5.9)assert.equal(sea.bigWave(t),false,'extra taps do nothing');const q=sea.at(t,48,S.SEA_ZONE);jump=Math.max(jump,Math.abs(q-last));last=q;if(t>T0){top=Math.max(top,q);if(first===null&&q>other+.05)first=t-T0;}}
- assert.ok(jump<.06,'no jump in the level: '+jump.toFixed(3)+' m a step');assert.ok(first!==null&&first<1.3,'seen offshore soon after the tap: '+first?.toFixed(2)+' s');assert.ok(top>.8&&top<=E.SEA_TOP);
- assert.ok(E.BIG_WAVE.height>.7*1.2-.01,'clearly bigger than the biggest natural one');assert.ok(E.BIG_WAVE.lead>=2&&E.BIG_WAVE.lead<=3);
- for(const id of ['north-west','north-east','south-east']){const sim=castle(id),plan=Q.createSandPlan(sim,false),n0=up(sim);sim.startWaves(4);run(sim,10);const h=sim.h.slice(),v=sim.volume();plan.mark();assert.equal(sim.bigWave(),true);assert.equal(sim.bigWave(),false);let g=0;run(sim,9,()=>{let d=0;for(let i=0;i<h.length;i++)d=Math.max(d,Math.abs(h[i]-sim.h[i]));g=d;});
-  assert.ok(g>.05,id+': it leaves a mark ('+g.toFixed(2)+' m)');assert.ok(up(sim)>=1&&sim.volume()>v*.6,id+': something still stands ('+up(sim)+' of '+n0+' towers)');console.log(`   ${id}: ${up(sim)} of ${n0} towers after one Big wave`);
-  assert.equal(plan.undo(),true);let d=0;for(let i=0;i<h.length;i++)d=Math.max(d,Math.abs(h[i]-sim.h[i]));assert.ok(d<1e-6,'undo: as before the wave');assert.equal(sim.waves,true,'and the sea goes on');finite(sim);}});
+ok('3b the Wave button',()=>{
+ const send=(k,seed=4)=>{const sea=E.createSea(seed,96,S.SAND_W),T0=40;let sent=-1,jump=0,last=0,first=null,top=0,quiet=0,back=0;
+  for(let t=0;t<60;t+=1/30){sea.advance(t);const b=sea.born;
+   if(t>=T0-3&&t<T0)sea.hold(k*(t-T0+3)/3);
+   if(t>=T0&&sent<0){back=sea.drawn;sent=t;assert.equal(sea.bigWave(t,k),true);assert.equal(sea.born,b+1,'one press = one wave');quiet=sea.at(t,48,2.2);}
+   else if(sent>0&&t<sent+E.sentWave(k).rest-.05){assert.equal(sea.bigWave(t,1),false,'no stacking while it rests');assert.equal(sea.born,b);}
+   const q=sea.at(t,48,2.2);if(t>0)jump=Math.max(jump,Math.abs(q-last));last=q;if(sent>0&&t<sent+6){top=Math.max(top,q);if(first===null&&q>quiet+.05)first=t-sent;}}
+  assert.ok(sea.ready(60));return {top,jump,first,back};};
+ const Ks=[0,1/3,2/3,1],R=Ks.map(k=>send(k));for(const r of R){assert.ok(r.jump<.06,'no jump in the level: '+r.jump.toFixed(3));assert.ok(r.first!==null&&r.first<1.4,'seen offshore soon');assert.ok(r.top<=E.SEA_TOP);}
+ for(let i=1;i<4;i++)assert.ok(R[i].top>R[i-1].top+.08,'the longer the hold the higher the wave');assert.ok(R[3].back>.3&&R[0].back<.01,'the sea draws back while a wave is held');
+ const W=[0,.25,.5,.75,1].map(E.sentWave);for(let i=1;i<5;i++)for(const f of ['height','speed','hold','fall','rest'])assert.ok(W[i][f]>W[i-1][f],f+' grows with the hold');assert.ok(W[0].height<.4&&W[0].rest===2&&W[4].rest===8&&W.every(w=>w.lead>=1.6&&w.lead<=3));assert.deepEqual(E.sentWave(7),E.sentWave(1),'capped');
+ // let go of without sending: no wave, and the sea is as it was
+ {const a=E.createSea(9,96,S.SAND_W),b=E.createSea(9,96,S.SAND_W);for(let t=0;t<50;t+=1/30){a.advance(t);b.advance(t);a.hold(t>20&&t<22?1:0);}assert.equal(a.born,b.born,'a cancelled press sends nothing');near(a.at(50,48,1),b.at(50,48,1),1e-3,'and the sea is as it was');}
+ // hammering the button is not a flood
+ {const s=E.createSea(5,96,S.SAND_W);let top=0;for(let t=0;t<60;t+=1/30){s.advance(t);if(t>10)s.bigWave(t,0);top=Math.max(top,s.at(t,48,1));}assert.ok(top<.85,'taps do not pile up: '+top.toFixed(2));}
+ // how far each runs up the bare beach; the giant covers it but not the plot's last rows, and drains to nothing
+ const runup=Ks.map(k=>{let far=0,edge=0,left=0,speed=0;for(const g of [S.GRID_LIGHT,S.GRID_FINE]){const s=S.createSandSim(g),c=g.cols,n=s.w.length;s.startWaves(4);run(s,8);assert.equal(s.bigWave(k),true);run(s,12.5,()=>{for(let i=n-1;i>=0;i--)if(s.w[i]>.01&&i%c>6&&i%c<c-6){far=Math.max(far,Math.ceil((i+1)/c)*s.cell);break;}for(let i=n-2*c;i<n;i++)edge=Math.max(edge,s.w[i]);});finite(s);
+   for(let z=Math.ceil(6.5/s.cell);z<g.rows;z++)for(let x=2;x<c-2;x++)left=Math.max(left,s.w[z*c+x]);}return {far,edge,left};});
+ console.log('   tap / 1 s / 2 s / 3 s: height',W&&Ks.map(k=>E.sentWave(k).height.toFixed(2)).join(' / '),'m, speed',Ks.map(k=>E.sentWave(k).speed.toFixed(1)).join(' / '),'m/s, runs up to z',runup.map(r=>r.far.toFixed(1)).join(' / '),'of',S.SAND_D,'m, seen after',R.map(r=>r.first.toFixed(1)).join(' / '),'s');
+ for(let i=1;i<4;i++)assert.ok(runup[i].far>runup[i-1].far+1,'and the further it runs up the sand');assert.ok(runup[3].far>S.SAND_D-1,'the giant covers the beach');assert.ok(runup[3].edge<.01,'no water against the plot\'s back edge: '+runup[3].edge.toFixed(3));for(const r of runup)assert.ok(r.left<.005,'drained, no sheet left: '+r.left.toFixed(4));
+ for(const id of ['north-west','north-east','south-east'])for(const k of [0,1]){const sim=castle(id),plan=Q.createSandPlan(sim,false),n0=up(sim);sim.startWaves(4);run(sim,10);const h=sim.h.slice();plan.mark();assert.equal(sim.bigWave(k),true);assert.equal(sim.bigWave(k),false);run(sim,11);
+  const g=h.reduce((a,q,i)=>Math.max(a,Math.abs(q-sim.h[i])),0);if(k===0)assert.equal(up(sim),n0,id+': a tap only nibbles');else assert.ok(g>.15,id+': a giant bites ('+g.toFixed(2)+' m)');
+  console.log(`   ${id}, ${k?'giant':'tap'}: ${up(sim)} of ${n0} towers up`);plan.undo();assert.deepEqual(sim.h,h,'undo: as before the wave');assert.equal(up(sim),n0);assert.equal(sim.waves,true,'and the sea goes on');finite(sim);}
+ // many waves do not push the building steps out of the undo list; a wave sent in the middle of a stroke
+ {const sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.sand=1e6;sim.startWaves(4,0);plan.begin();sim.wall(7,7.5,9,7.5,'m');plan.end(true);for(let i=0;i<9;i++)plan.mark();let n=0;while(plan.undo())n++;assert.equal(n,3);assert.equal(plan.mine,false);
+  plan.begin();sim.pile(8,6,.42,.2);plan.mark();sim.bigWave(1);sim.pile(8,6,.42,.2);plan.end(true);run(sim,3);plan.undo();plan.undo();finite(sim);assert.equal(plan.canUndo,false);assert.equal(plan.mine,false);}});
 
 ok('4 sleep',()=>{const sim=S.createSandSim(S.GRID_LIGHT);let n=0;while(!sim.asleep&&n<200){sim.step(1/30);n++;}assert.ok(sim.asleep&&n<=90,'a calm sea is asleep within 3 s ('+n+' steps)');
  const h=sim.h.slice(),w=sim.w.slice(),steps=sim.steps;for(let i=0;i<50;i++)assert.equal(sim.step(1/30),false);assert.equal(sim.steps,steps);assert.deepEqual(sim.h,h);assert.deepEqual(sim.w,w);
@@ -106,11 +124,11 @@ ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,6);const ids=new Set(P.SAND_S
   const r=P.spotToWorld(s,9,9.5),cross=(r.x-s.x)*(-s.sz)-(r.z-s.z)*(-s.sx);near(Math.abs(cross),1,.01,'x runs along the shore');}
  for(let i=0;i<P.SAND_SPOTS.length;i++)for(let j=i+1;j<P.SAND_SPOTS.length;j++)assert.ok(Math.hypot(P.SAND_SPOTS[i].x-P.SAND_SPOTS[j].x,P.SAND_SPOTS[i].z-P.SAND_SPOTS[j].z)>40,'spots are on different stretches of shore');});
 
-ok('7b coach + wave report',()=>{const R=(o={})=>({sent:false,dry:true,touched:true,round:false,moat:false,fell:0,towers:3,...o});
+ok('7b coach + wave report',()=>{const R=(o={})=>({sent:false,strength:0,dry:true,touched:true,round:false,moat:false,fell:0,towers:3,...o});
  for(const r of [R(),R({round:true}),R({moat:true}),R({fell:1}),R({dry:false}),R({touched:false}),R({touched:false,towers:0})])for(let k=0;k<4;k++){const l=P.coachLine(r,k);assert.ok(l.length>20&&l.length<=66,'one short line: '+l);assert.ok(!/left|right|conceded|lost|bucket|out of sand/i.test(l),l);}
- mem.clear();const sim=castle('north-west');sim.startWaves(2,0);sim.bigWave();const got=[];run(sim,12,()=>{const r=sim.takeReport();if(r)got.push(r);});assert.equal(got.filter(r=>r.sent).length,1,'one report for one Big wave');assert.ok(got.find(r=>r.sent).touched&&typeof got[0].dry==='boolean');
+ mem.clear();const sim=castle('north-west');sim.startWaves(2,0);sim.bigWave(.8);const got=[];run(sim,12,()=>{const r=sim.takeReport();if(r)got.push(r);});assert.equal(got.filter(r=>r.sent).length,1,'one report for one wave');assert.ok(got.find(r=>r.sent).touched&&typeof got[0].dry==='boolean');assert.equal(got.find(r=>r.sent).strength,.8);
  assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),false,'3 a day');assert.equal(P.takePaidRun('d2'),true);
- assert.equal(P.firstVisit(),true);P.handSeen();assert.equal(P.firstVisit(),false,'the hand shows on the first visit only');});
+ assert.equal(P.fresh('hand'),true);P.seen('hand');assert.equal(P.fresh('hand'),false,'the hand shows on the first visit only');assert.equal(P.fresh('hold'),true);});
 
 ok('8 dark + first load',()=>{assert.equal(L.lagOn('sand',''),false);assert.equal(L.lagOn('sand','?lag_sand=1'),true);assert.equal(L.lagOn('sand','?lag_sand=0'),false);assert.ok(L.LAG_DEFAULT_OFF.includes('sand'));
  const town=fs.readFileSync(path.join(ROOT,'components/Town.tsx'),'utf8'),lazy=fs.readFileSync(path.join(ROOT,'lib/town/sandLazy.ts'),'utf8');
