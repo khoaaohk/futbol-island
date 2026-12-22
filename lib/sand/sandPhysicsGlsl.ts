@@ -42,7 +42,7 @@ export const FLOW_FS=HEAD+/* glsl */`uniform TEX uW,uS;uniform float uDt,uMax;la
 float cap;
 float face(float h0,float d0,float h1,float d1,float u,float adv){float hf=max(h0,h1),e0=max(h0+d0,hf),e1=max(h1+d1,hf),df=max(e0,e1)-hf;if(df<3e-4)return 0.;
  u+=uDt*(-adv-G*(e1-e0)/uC);u/=1.+uDt*(.007*abs(u)/(df*sqrt(sqrt(df))+1e-5)+.02/(1.+df*200.)+.45*(1.-smoothstep(.02,.14,abs(u))));/* the last: slow leftover sloshing dies out, so a calm sea can sleep */float e=e1-e0,q=clamp(u,-cap,cap)*df;/* a face steeper than water can stand tumbles down: it spreads instead of growing spikes */
- return q-uC/uDt*.07*e*smoothstep(.45,1.3,abs(e)/uC)*smoothstep(.01,.05,df);}
+ return q-uC/uDt*.07*e*mix(smoothstep(.45,1.3,abs(e)/uC),smoothstep(.14,.6,abs(e)/uC),smoothstep(.05,.2,hf-uSea))/* on the beach a tongue flattens sooner: a sheet, not a bulge */*smoothstep(.01,.05,df);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);return;}
  vec4 R=AT(uW,p+X),L=AT(uW,p-X),U=AT(uW,p+Z),D=AT(uW,p-Z),RD=AT(uW,p+X-Z),LU=AT(uW,p-X+Z);
  if(c.r+R.r+U.r<=0.){o=WR(vec4(c.r,0.,0.,c.a));return;}
@@ -88,7 +88,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  float sp=length(vec2(cu,cw));f=max(f,.75*smoothstep(1.5,2.2,sp)*smoothstep(.01,.03,d));
  f=max(0.,f-uDt*(f*(d>.12?.55:.28)+.03));
  // a thin sheet soaks in slowly (dry sand drinks faster); pools and the sea keep their water
- if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0032+.006*(1.-s.b):.0003)+uDt*.013*smoothstep(.45,.6,h-uSea);/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
+ if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0032+.006*(1.-s.b)+.005*smoothstep(.12,.3,h-uSea):.0003)+uDt*.013*smoothstep(.45,.6,h-uSea);/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
   d=mix(d,max(0.,uSea-uDraw+e.x-h),a);u=mix(u,e.y,a);w=mix(w,e.z,a);}
  o=WR(vec4(d,u,w,f));}`;
