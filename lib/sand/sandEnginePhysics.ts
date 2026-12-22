@@ -39,7 +39,14 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelF
  vec2 uv=vUv,e=.6/vec2(uN);vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 q=uv+e*vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);s+=.25*mix(texture(uPA,q),texture(uNA,q),uMix);}
  float film=0.,loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);c.b=s.b;film=smoothstep(.93,.99,s.b);/* film = how fresh the wet skin on bare sand is; wet and deep water are smoothed in the simulation's own picture (SHOW_FS) */
  float lv=c.g+${PHYS_SEA},d=lv-base-c.r;/* SAND-6: the high-water mark fades from wet to dry over about half a metre, no outline */if(d<.004){float b=0.;for(int j=0;j<7;j++){float a=float(j)*2.399963;b+=.142857*texture(uNA,vUv+vec2(cos(a),sin(a))*.7*sqrt((float(j)+.5)/7.)/uArea.zw).b;}c.b=mix(min(c.b,smoothstep(.1,.95,b)*max(c.b,b)),c.b,smoothstep(.0005,.004,d));}
-  d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,d>0.?d:-.001*(1.-film)/* SAND-6: on bare sand: 0 = the water has just left it .. -.001 = its film has sunk in (3-5 s) */,c.b,c.r);}`;
+  d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;
+  /* SAND-17: the crest, for the eye only (the simulation's own front is a low step that reads flat from this high camera). A fast deep front stands up in a round
+   * hump just behind its edge: ahead = metres of deep water still in front of this place, up to the first drop. The level carries it, so the mesh, its slopes, the
+   * foam and the shadow all follow; level - sand - depth gives it back to whoever needs the true depth. */
+  if(d>.03){vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vUv).rg,uMix);float v=length(w);if(v>.45){vec2 f=w/v/uArea.zw,u=vUv+w*(1.-uMix)*${PHYS_STEP.toFixed(5)}/uArea.zw/* uNA is up to a step ahead of the drawn moment */;
+   vec4 q=texture(uNA,u-f*.4);float rise=texture(uBase,vUv+f*1.2).r-base,D=max(d,min(q.g+${PHYS_SEA}-q.r-base+rise*.33,d*1.6)),run=1.,ahead=0.;for(int i=1;i<6;i++){q=texture(uNA,u+f*.24*float(i));run*=smoothstep(.3,.75,(q.g+${PHYS_SEA}-q.r-base-rise*.2*float(i))/D);ahead+=.24*run;}
+   vec2 at=uArea.xy+vUv*uArea.zw;lv+=min(D,.5)*(1.15+.2*sin(at.x*1.3+at.y*.6)+.13*sin(at.x*3.1-at.y*1.4))/* nowhere quite even */*smoothstep(.45,1.5,v)*smoothstep(.06,.26,D)*smoothstep(.1,.75,d/D)*(1.-smoothstep(.2,1.2,ahead));}}
+  o=vec4(lv,d>0.?d:-.001*(1.-film)/* SAND-6: on bare sand: 0 = the water has just left it .. -.001 = its film has sunk in (3-5 s) */,c.b,c.r);}`;
 /** SAND-6's white water, from this simulation: born where a front is steep and climbing or runs into something, then carried by the flow. */
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uV,uBase;uniform float uDt,uE;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -50,6 +57,7 @@ void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vU
   face*=smoothstep(.3,.85,b.g/(s.g+.003));/* SAND-15: water that runs off a mound or a puddle's rim has none behind it: no white ring */
   if(drop>0.)born=face*min(1.,(v-.18)/(.7+.55*smoothstep(.1,.3,s.g)))*min(1.,.35+s.g/.14);
   float st=max(texture(uBase,vUv+f*1.7).b,.6*texture(uBase,vUv-f*1.5).b);if(st>.3)born=max(born,min(1.,(v-.1)*2.2)*smoothstep(.01,.08,s.g)*min(st,1.));/* SAND-15: it froths against a stone, and less in its lee */
+  float crest=s.r-texture(uBase,vUv).r-s.a-s.g;born=max(born,smoothstep(.03,.17,crest)*smoothstep(-.035,.03,drop)*smoothstep(.02,.1,s.g));/* SAND-17: the lip of the crest is white and tumbles down its front */
   if(wall>s.g+.03)born=max(born,min(1.,(v-.25)*1.7)*min(1.,s.g/.04));}
  vec2 st=w*uDt;vec4 q=texture(uP,vUv-st/uArea.zw);
   /* SAND-9: its neighbours' travel is mixed in, so the pattern is not pulled into stripes */{vec2 g=.3/uArea.zw,u=vUv-st/uArea.zw;vec2 m=.25*(texture(uP,u+vec2(g.x,0.)).ba+texture(uP,u-vec2(g.x,0.)).ba+texture(uP,u+vec2(0.,g.y)).ba+texture(uP,u-vec2(0.,g.y)).ba);q.ba=mix(q.ba,m,1.-exp(-uDt*7.));}vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-.35*q.ba)*2.3),lie=noise((p-.35*q.ba)*vec2(.42,.95)+5.);born*=smoothstep(.04,.5,n*.75+born*.7);born*=mix(smoothstep(.36,.6,.75*noise(p*.55+3.)+.3*n),1.,smoothstep(.07,.2,s.g));/* SAND-15: a small wave whitens here and there, not along its whole edge */
