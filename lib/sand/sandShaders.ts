@@ -365,7 +365,11 @@ vec4 f=fieldAt(q);float hp=slopeAt(p),hq=slopeAt(q),hump=f.g>.02&&SY(p)>-9.?hump
 #endif
  fo.rg*=SEAWARD(q);
  if(d>.003){float flip=p.x<LO.x||p.x>HI.x?-1.:1.,sy=SY(p);vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
-  vec2 rip=ripple(p)*smoothstep(.01,.12,d);float k=exp(min(sy,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k,2.*e,(fu.r-fd.r)*k+(sy<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
+  vec2 rip=ripple(p)*smoothstep(.01,.12,d);float k=exp(min(sy,0.)/2.);vec2 fall=vec2((fl.r-fr.r)*flip*k,(fu.r-fd.r)*k+(sy<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.));
+#ifdef PHYS
+  {float s=length(fall)/(2.*e);fall/=1.+s*s*18.;}/* SAND-20: folded exactly as the plot folds its own (WATER_FRAG): without it the crest's shaded side was a dark wedge from the plot's edge on */
+#endif
+  vec3 nw=normalize(vec3(fall.x,2.*e,fall.y));
   float away=(d-.003)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035),L=pathOf(d,view)+.16*max(-sy-.5,0.)/* the open sea falls away: bluer and bluer */;L=max(L,.6*(uSea-f.r+d));gLift=smoothstep(.02,.18,f.r-uSea)*smoothstep(-.4,-.06,hp-uSea);L*=1.-.42*gLift;vec3 fw=flowAt(q);
   nw.xz+=swellLines(p,d);nw=normalize(nw);
   vec2 bed=p-(view.xz/max(view.y,.3)*BEND-(nw.xz+rip*.22)*.3)*d;
