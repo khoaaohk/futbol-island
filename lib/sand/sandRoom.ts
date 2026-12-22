@@ -100,10 +100,10 @@ export function createSandRoom(ports:SandRoomPorts){
  const towerGeo=mergeGeo([{g:new T.LatheGeometry([[.475,0],[.465,.2],[.455,.35],[.445,.5],[.43,.7],[.415,.9],[.405,.96],[.385,.99],[.35,1],[.001,1]].map(q=>new T.Vector2(q[0],q[1])),28)/* a rounded rim, as the walls' */,c:SANDC},
   ...Array.from({length:6},(_,i)=>({g:softBox(.095,.085,.085),c:SANDC,m:new T.Matrix4().makeRotationY(i/6*Math.PI*2).multiply(at(0,1.06,.31))}))]);
  const MAXT=eng.maxTowers/* sand is unlimited: children stand many */,towersMesh=add(new T.InstancedMesh(towerGeo,towerMat,MAXT));
- const pennant=new T.BufferGeometry();{const v=[0,.78,0, 0,.56,0, .36,.67,0, 0,.78,0, .36,.67,0, 0,.56,0];pennant.setAttribute('position',new T.Float32BufferAttribute(v,3));pennant.setAttribute('normal',new T.Float32BufferAttribute([0,.6,.8,0,.6,.8,0,.6,.8,0,.6,-.8,0,.6,-.8,0,.6,-.8],3));}
+ const pennant=new T.BufferGeometry();{/* Dec 22: longer and taller (it was .36 x .22: hard to see beside its pole from the cameras); sandPreview.ts draws the same size */const v=[0,.79,0, 0,.49,0, .52,.64,0, 0,.79,0, .52,.64,0, 0,.49,0];pennant.setAttribute('position',new T.Float32BufferAttribute(v,3));pennant.setAttribute('normal',new T.Float32BufferAttribute([0,.6,.8,0,.6,.8,0,.6,.8,0,.6,-.8,0,.6,-.8,0,.6,-.8],3));}
  /** SAND-20: a flag in display colours, as the island's light leaves it; sampleIsland measures it, this is midday */
  const flagTints=FLAG_COLOURS.map(c=>new T.Color(c).convertLinearToSRGB().multiply(new T.Color(.74,.83,.76)));
- const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[-.5,.33,.25],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
+ const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[-.68,.46,.34]/* Dec 22: it read as black by day */,m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
  const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT),2);
  /* SAND-21: the soft dark under a flag that lies on the sand (pole and pennant), draped over it; no draw while none lies. Its matrix's y scale = its strength */
  const lieGeo=new T.PlaneGeometry(.72,1.1,8,12).rotateX(Math.PI/2).translate(.17,0,.4),lieMat=new T.ShaderMaterial({uniforms:U,defines:DEF.defines,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
