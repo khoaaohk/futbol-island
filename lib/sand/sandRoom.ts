@@ -25,6 +25,7 @@ import {createSandSound,type SandSoundSim} from './sandSound';/* SAND-8 */
 import {createSandGoals,type SandGoalView} from './sandGoals';/* SAND-7 */
 import {creditRun} from '@/lib/arcade/arcadeWallet';/* SAND-7 */
 import {sentWave,CHARGE_S} from './sandSea';
+import {standingOn} from './sandStanding';
 import {sandCamera} from './sandCamera';
 import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
 
@@ -310,6 +311,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const bgMat=new T.ShaderMaterial({uniforms:{t:{value:null as T.Texture|null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}',depthTest:false,depthWrite:false,toneMapped:false});
  const bgScene=new T.Scene(),bgCam=new T.OrthographicCamera(-1,1,1,-1,0,1),bgQuad=new T.Mesh(new T.PlaneGeometry(2,2),bgMat);bgQuad.frustumCulled=false;bgScene.add(bgQuad);
  let bg:T.FramebufferTexture|null=null,bgKey='',camKey='',still=0;const zero=new T.Vector2(0,0);
+ let standing:T.Scene|null=null,slow=0;/* SAND-9: palms and huts on the building ground; the governor's count of slow frames */
  const plain=plainR;/* the comic look wraps renderer.render (lib/graphics/comicLook.ts): the island draws through it, the plot straight onto the canvas after it */
  function draw(){
   const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,key=`${pose.yaw},${pose.pitch},${pose.zoom},${pose.tx},${pose.tz},${aspect},${blend},${W},${H}`;
@@ -319,7 +321,7 @@ export function createSandRoom(ports:SandRoomPorts){
   else{renderer.render(island,cam);stats.islandCalls=renderer.info.render.calls;stats.islandDraws++;
    if(still>=1){try{renderer.setRenderTarget(null);if(!bg||bg.image.width!==W||bg.image.height!==H){bg?.dispose();bg=new T.FramebufferTexture(W,H);bg.minFilter=bg.magFilter=T.NearestFilter;bgMat.uniforms.t.value=bg;}renderer.copyFramebufferToTexture(bg,zero);bgKey=key;}catch{bgKey='';}}}
   const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=false;renderer.clearDepth();
-  try{plain(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
+  try{if(standing)plain(standing,cam);/* SAND-9 */plain(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
   stats.calls=renderer.info.render.calls;stats.tris=renderer.info.render.triangles;}
  function tick(now:number){frame=0;if(disposed)return;if(document.hidden){last=0;return;}/* vis wakes it */
   const live=!sim.asleep||!!stroke||sim.rising>0||now-hoverAt<150||!!glide||blend<1||state.phase!=='play'||liveGrains>0||pinch!==null||pan!==null;
@@ -339,6 +341,9 @@ export function createSandRoom(ports:SandRoomPorts){
   if(glide){glide.t=Math.min(1,glide.t+dt/.4);const v=VIEWS()[viewIdx],e=glide.t*glide.t*(3-2*glide.t),f=glide.from;
    pose.yaw=f.yaw+(v.yaw-f.yaw)*e;pose.pitch=f.pitch+(v.pitch-f.pitch)*e;pose.zoom=f.zoom+(v.zoom-f.zoom)*e;pose.tx=f.tx+(v.tx-f.tx)*e;pose.tz=f.tz+(v.tz-f.tz)*e;if(glide.t>=1)glide=null;}
   placeCamera();draw();
+  // SAND-9: frames that keep coming late while only the plot runs: a lighter tier (the field, the water and the undo steps move over)
+  if(eng.fit&&state.phase==='play'&&live&&gap>0&&still>3){slow=gap>interval*1.65?slow+1:Math.max(slow<0?slow:0,slow-.35);if(slow<0)slow++;if(slow>40&&!stroke&&!sim.rising)slow=eng.lighter()?-150:0;}
+  if(eng.saveAfter&&unsaved&&!stroke&&!sim.rising&&now-lastInput>eng.saveAfter*1000)persist();
   const w=performance.now()-t0;stats.frames++;stats.workMs+=w;if(w>stats.workMax&&stats.frames>3)stats.workMax=w;
   if(live)idle=0;else{idle+=dt;stats.asleepFrames++;}
   if(!live&&(idle>IDLE_STOP_S||document.hidden)){last=0;return;}// stopped: an input wakes it
@@ -372,7 +377,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,goalGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat,overMat,ghostMat,bgMat])m.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,goalGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat,overMat,ghostMat,bgMat])m.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */
@@ -384,7 +389,7 @@ export function createSandRoom(ports:SandRoomPorts){
   open(){cover=holdIslandCover();sound.open();/* SAND-8 */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
    hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
-   aspect=town.aspect;sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
+   aspect=town.aspect;if(eng.fit)try{standing=standingOn(island,root.matrix,A);}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
   attach(node:HTMLElement|null){if(el===node)return;el=node;measure();if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('pointerleave',left);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
   /** Called after every finished stroke, undo and reset; `api.sim` / `api.castle` hold the result. Returns the unsubscribe. */
@@ -418,7 +423,7 @@ export function createSandRoom(ports:SandRoomPorts){
   foldGoal(small:boolean){goals.fold(small);},/** its arrow: the next idea */nextGoal(){goals.skip();},
   exit(){if(state.phase==='out')return;api.cancelWave();if(stroke)end(true);sim.stopWaves();persist();sound.leave();/* SAND-8 */ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
-  get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,engine:eng.kind,simSteps:eng.simSteps-stepsAt,avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,...eng.stats(),sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
+  get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,engine:eng.kind,simSteps:eng.simSteps-stepsAt,avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,...eng.stats(),standing:standing?.children.length??0,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
   /** Plot metres -> client px (the probes drive real touches with it). */
   screenOf(x:number,z:number){const r=el?.getBoundingClientRect();if(!r)return null;tmpV.set(x,eng.cellHeight(x,z),z);toWorld(tmpV).project(cam);return {x:r.left+(tmpV.x*.5+.5)*r.width,y:r.top+(1-(tmpV.y*.5+.5))*r.height};},
   /** SAND-2 probes: the GPU detail layer's sample (null on the CPU-only tier) */detailProbe(){return eng.probe();},

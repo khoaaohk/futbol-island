@@ -133,7 +133,11 @@ vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white)
  c=mix(c,mid,smoothstep(.02,.24,d)*.66);c=mix(c,deep,smoothstep(.2,1.3,d)*.72);
  c*=1.+.9*clamp(dot(n,uSun)-uSun.y,-.16,.16);// a wave's two sides
  c*=1.-.2*shade;
- float spec=pow(max(dot(reflect(-uSun,n),view),0.),90.);c+=vec3(1.)*smoothstep(.35,.7,spec)*.2*(1.-shade);
+ float spec=pow(max(dot(reflect(-uSun,n),view),0.),90.);
+#ifdef PHYS
+ spec*=smoothstep(.45,.75,noise(p*3.7+vec2(uTime*.5,-uTime*.3)));/* a real wave's long flank would shine as one pane: broken into glints */
+#endif
+ c+=vec3(1.)*smoothstep(.35,.7,spec)*.2*(1.-shade);
  return mix(c,vec3(.97,.99,1.)*(1.-.16*shade),white);}
 `;
 const VERT_HEAD=/* glsl */`

@@ -11,26 +11,26 @@ import {decodeSave,bilinear,sandGround,toByte,type SandSave1,type SandSave2} fro
 export type SandPreset={towers:readonly (readonly [number,number,number])[];walls:readonly (readonly [number,number,number,number,WallSize])[];
  /** moats: x0, z0, x1, z1, radius, depth */digs?:readonly (readonly [number,number,number,number,number,number])[]};
 export type SandSpot={id:string;/** island position of the plot point (8, 9.5): 6 m in from the water's edge, so the plot's waterline lies on the island's; the visual sand height there */x:number;z:number;y:number;
- /** unit direction to the sea */sx:number;sz:number;place:string;title:string;/** the shape in one line, and what to look for */lesson:string;preset:SandPreset;/** SAND-9: how far inland the open sand goes here (plot metres): the rails, a lawn or huts come next */back:number};
+ /** unit direction to the sea */sx:number;sz:number;place:string;title:string;/** the shape in one line, and what to look for */lesson:string;preset:SandPreset;/** SAND-9: how far inland the open sand goes here (plot metres): the rails, a lawn or huts come next */back:number;/** ... and how much of those the picture may show */look?:number};
 
 const W=(a:number,b:number,c:number,d:number,s:WallSize)=>[a,b,c,d,s] as const;
 export const SAND_SPOTS:readonly SandSpot[]=[
- {id:'north-west',x:-133.52,z:-220.04,y:-.105,sx:-.0165,sz:-.9999,back:18.5,place:'North Beach',title:'Back four',
+ {id:'north-west',x:-133.52,z:-220.04,y:-.105,sx:-.0165,sz:-.9999,back:20.5,place:'North Beach',title:'Back four',
   lesson:'Four defenders in a line. Look between the two in the middle.',
   preset:{towers:[[5.4,7.7,0],[7,7.5,1],[9,7.5,1],[10.6,7.7,0]],walls:[W(5.4,7.7,7,7.5,'m'),W(9,7.5,10.6,7.7,'m'),W(5.4,7.7,5.1,11.3,'m'),W(10.6,7.7,10.9,11.3,'m')]}},
- {id:'north-east',x:127.54,z:-233.43,/* SAND-2: 12 m east along the shore (v1 at 115.6, -234.62 sat beside the umbrella set at 105, -227) */y:-.105,sx:.0992,sz:-.9951,back:18.5,place:'North Beach',title:'Low block',
+ {id:'north-east',x:127.54,z:-233.43,/* SAND-2: 12 m east along the shore (v1 at 115.6, -234.62 sat beside the umbrella set at 105, -227) */y:-.105,sx:.0992,sz:-.9951,back:20.5,place:'North Beach',title:'Low block',
   lesson:'Deep and narrow round the goal. The walls are thin.',
   preset:{towers:[[6.3,8.4,2],[9.7,8.4,2]],walls:[W(6.3,8.4,9.7,8.4,'s'),W(6.3,8.4,6,11.3,'s'),W(9.7,8.4,10,11.3,'s')]}},
- {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,back:17,place:'South Beach',title:'High line',
+ {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,back:17,look:3,place:'South Beach',title:'High line',
   lesson:'A line far from goal. Watch where the wave goes.',
   preset:{towers:[[4,6.4,3],[6.7,6.2,3],[9.3,6.2,3],[12,6.4,3]],walls:[W(4,6.4,6.7,6.2,'m'),W(6.7,6.2,9.3,6.2,'m'),W(9.3,6.2,12,6.4,'m')]}},
- {id:'south-east',x:22.95,z:157.09,y:-.105,sx:-.9883,sz:.1526,back:16.8,place:'South Beach',title:'Back three and a sweeper',
+ {id:'south-east',x:22.95,z:157.09,y:-.105,sx:-.9883,sz:.1526,back:16.8,look:3,place:'South Beach',title:'Back three and a sweeper',
   lesson:'Three in front, one covering behind. Look at the sides.',
   preset:{/* SAND-3: 0.6 m further out: the sweeper stood in the goal's keep-out, half a tower that fell at once */towers:[[6.1,8.1,4],[8,7.4,4],[9.9,8.1,4],[8,8.6,5]],walls:[W(6.1,8.1,8,7.4,'m'),W(8,7.4,9.9,8.1,'m')]}},
- {id:'coral-cay',x:591.16,z:-255.88,y:-.105,sx:-.2124,sz:-.9772,back:18.5,place:'Coral Cay',title:'Keeper and a moat',
+ {id:'coral-cay',x:591.16,z:-255.88,y:-.105,sx:-.2124,sz:-.9772,back:20.5,place:'Coral Cay',title:'Keeper and a moat',
   lesson:'A moat slows the wave. The wall behind it is short.',
   preset:{towers:[[8,8.6,5]],walls:[W(6.6,8.7,9.4,8.7,'m')],digs:[[5.6,7.3,10.4,7.3,.42,.3]]}},
- {id:'summit',x:630.02,z:244.05,y:-.064,sx:-.0872,sz:.9962,back:18.5,place:'Summit Isle',title:'Your own defence',
+ {id:'summit',x:630.02,z:244.05,y:-.064,sx:-.0872,sz:.9962,back:20.5,place:'Summit Isle',title:'Your own defence',
   lesson:'An empty beach. Build close to your goal.',
   preset:{towers:[],walls:[]}},
 ];
