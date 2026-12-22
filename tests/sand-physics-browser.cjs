@@ -7,7 +7,10 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'),assert=require('node:assert/strict');
 const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),DIR=fs.mkdtempSync(path.join(os.tmpdir(),'sand-phys-'));
-for(const f of ['sandPhysics','sandPhysicsCore','sandPhysicsGlsl'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
+// sand is counted with one rule off: thin fans and rills on the bare beach fade back to its own shape in a minute or two (on purpose, so the beach
+// never digs itself away); everything else (slides, bites, carried sand) must keep every grain
+const FADE='c.r-=b0*uDt*.012',read=f=>{const s=fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8');if(f!=='sandPhysicsGlsl')return s;assert.ok(s.includes(FADE),'the fade rule has moved');return s.replace(FADE,'c.r-=0.');};
+for(const f of ['sandPhysics','sandPhysicsCore','sandPhysicsGlsl'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
 fs.copyFileSync(path.join(ROOT,'node_modules/three/build/three.module.js'),path.join(DIR,'three.module.js'));
 fs.writeFileSync(path.join(DIR,'page.html'),'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><body><script type="module" src="page.js"></script>');
 fs.writeFileSync(path.join(DIR,'page.js'),`import * as T from './three.module.js';import {createSandPhysics} from './sandPhysics.js';import * as C from './sandPhysicsCore.js';
@@ -29,6 +32,6 @@ const srv=http.createServer((q,s)=>{const f=path.join(DIR,path.basename(q.url.sp
 (async()=>{const b=await chromium.launch({channel:'chrome',args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});try{
  for(const fmt of ['float','uint']){const p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));await p.goto('http://127.0.0.1:10318/page.html');await p.waitForFunction(()=>window.__ready);const o=await p.evaluate(f=>window.__run(f),fmt);console.log(JSON.stringify(o));
   assert.deepEqual(errs,[]);assert.deepEqual(o.shader,[]);assert.equal(o.format,fmt);assert.ok(o.pickAtOnce>.05&&o.fieldAtOnce>.05&&o.stepsForStroke===0,'strokes at once');assert.ok(o.cone.round>.88,'round');assert.ok(o.cone.deg>29&&o.cone.deg<38,'angle '+o.cone.deg);
-  assert.ok(o.still<.02,'still');assert.ok(o.asleep,'asleep');assert.equal(o.bad,0);assert.ok(Math.abs(o.drift)<.01,'drift '+o.drift);assert.ok(Math.abs(o.driftBig)<.02);assert.ok(o.back>.03,'flood reaches the back');assert.ok(o.left<.02,'drains');
+  assert.ok(o.still<.02,'still');assert.ok(o.asleep,'asleep');assert.equal(o.bad,0);assert.ok(Math.abs(o.drift)<.01,'drift '+o.drift);assert.ok(Math.abs(o.driftBig)<.02,'giant drift '+o.driftBig);assert.ok(o.back>.03,'flood reaches the back');assert.ok(o.left<.02,'drains');
   assert.ok(o.undo&&o.undoError<.002,'undo');assert.ok(o.loaded&&o.loadError<.006,'load');assert.ok(o.quietWhenLost&&Math.abs(o.backAfterLoss)<.05,'context loss');assert.equal(o.gl,0);await p.close();console.log('ok  '+fmt);}
  }finally{await b.close();srv.close();fs.rmSync(DIR,{recursive:true,force:true});}})().catch(e=>{console.error(e.message);process.exit(1);});
