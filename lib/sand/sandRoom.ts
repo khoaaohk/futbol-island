@@ -100,6 +100,10 @@ export function createSandRoom(ports:SandRoomPorts){
  const pennant=new T.BufferGeometry();{const v=[0,.78,0, 0,.56,0, .36,.67,0, 0,.78,0, .36,.67,0, 0,.56,0];pennant.setAttribute('position',new T.Float32BufferAttribute(v,3));pennant.setAttribute('normal',new T.Float32BufferAttribute([0,.6,.8,0,.6,.8,0,.6,.8,0,.6,-.8,0,.6,-.8,0,.6,-.8],3));}
  const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[.42,.3,.2],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
  const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT),2);
+ /* SAND-21: the soft dark under a flag that lies on the sand (pole and pennant), draped over it; no draw while none lies. Its matrix's y scale = its strength */
+ const lieGeo=new T.PlaneGeometry(.72,1.1,8,12).rotateX(Math.PI/2).translate(.17,0,.4),lieMat=new T.ShaderMaterial({uniforms:U,defines:DEF.defines,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
+  vertexShader:PROP_VERT.slice(0,PROP_VERT.indexOf('uniform vec3 uSun;'))+'varying vec3 vL;void main(){vec3 q=(instanceMatrix*vec4(position,1.)).xyz;q.y=sandH(q.xz)+.012;vL=vec3(position.xz,length(instanceMatrix[1].xyz)*(1.-smoothstep(.02,.08,fieldAt(q.xz).g)));vPos=q;vec4 w=modelMatrix*vec4(q,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:'varying vec3 vL;void main(){float a=length(vec2(vL.x,vL.y-clamp(vL.y,.0,.8))),k=clamp(vL.x/.36,0.,1.),b=length(vec2(vL.x-k*.36,max(0.,abs(vL.y-.67)-.11*(1.-k))));gl_FragColor=vec4(.26,.18,.12,vL.z*max(.55*(1.-smoothstep(.0,.075,a)),.42*(1.-smoothstep(-.02,.07,b))));}'}),lieMesh=add(new T.InstancedMesh(lieGeo,lieMat,MAXT),1);lieMesh.count=0;lieMesh.visible=false;
  const groundAt=eng.ground,baseAt=eng.base;
  const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.IcosahedronGeometry(.032,0),c:SANDC}])/* SAND-2: soft lumps, not little cubes */,propMat,CRUMBS),2);crumbMesh.count=0;
  // SAND-4: the cursor ring, the wall's line and the dashed guide lie over everything; the ghost tower is a see-through drum (all the props' program)
@@ -117,20 +121,23 @@ export function createSandRoom(ports:SandRoomPorts){
  /** The highest sand inside its rim: none of it may stick out of the drum's top. */
  const sandIn=(t:SandTower)=>{let y=flagSand(t);for(let i=0;i<6;i++){const a=i*Math.PI/3;y=Math.max(y,eng.cellHeight(t.x+Math.cos(a)*.27,t.z+Math.sin(a)*.27));}return y;};
  /** SAND-9, the wide engine: the drum follows the sand by itself (TOWER_VERT); the flag stands in what is left and leans to where the sand went */
- const poles=new WeakMap<SandTower,{y:number;a:number;b:number}>();
+ const poles=new WeakMap<SandTower,{y:number;a:number;b:number;/** SAND-21: which way it lies (radians) */way?:number}>();
  /* SAND-10 */const drawnFlags:DrawnFlag[]=[];
- function syncWide(dt:number){let k=0,f=0;drawnFlags.length=0;for(const t of sim.towers){if(k>=MAXT||f>=MAXT)break;const pop=t.up===undefined?1:Math.max(.02,1+2.2*(t.up-1)**3+1.2*(t.up-1)**2),hp=sim.towerHealth(t),foot=footOf(t),top=t.g+t.h*pop;
+ function syncWide(dt:number){let k=0,f=0,lying=0;drawnFlags.length=0;for(const t of sim.towers){if(k>=MAXT||f>=MAXT)break;const pop=t.up===undefined?1:Math.max(.02,1+2.2*(t.up-1)**3+1.2*(t.up-1)**2),hp=sim.towerHealth(t),foot=footOf(t),top=t.g+t.h*pop;
    if((hp>.12&&!t.away)||t.up!==undefined){tmpS.set(1,Math.max(.02,top-foot),1);tmpM.compose(tmpV.set(t.x,foot,t.z),tmpQ.identity(),tmpS);towersMesh.setMatrixAt(k,tmpM);towersMesh.setColorAt(k,sandInst);k++;}
    if(t.flag<0||grab.hides(t))continue;/* SAND-10 */
    const h=(x:number,z:number)=>eng.height(t.x+x,t.z+z),loss=Math.max(0,1-hp),want=t.up!==undefined?top-.05:Math.min(top-.05,Math.max(h(0,0),h(.1,0),h(-.1,0),h(0,.1),h(0,-.1))-.02),lean=(d:number)=>Math.max(-.42,Math.min(.42,d*.9*Math.min(1,loss*2)));
    let p=poles.get(t);if(!p||t.up!==undefined)poles.set(t,p={y:want,a:0,b:0});const u=1-Math.exp(-dt*5);p.y+=(want-p.y)*u;p.a+=(lean(h(-.25,0)-h(.25,0))-p.a)*u*.5;p.b+=(lean(h(0,-.25)-h(0,.25))-p.b)*u*.5;
    tmpQ.setFromUnitVectors(tmpV.set(0,1,0),tmpV2.set(p.a,1,p.b).normalize());let y=p.y;
    if(t.tip){/* SAND-4: its mound is gone: it falls over and lies on the sand, then a wave takes it. SAND-18: along the sand (or the water that is there) under its whole length: laid level, its end hung in the air over a slope */
-    const a=t.x*7+t.z*3,e=t.tip*t.tip,ex=-Math.sin(a),ez=Math.cos(a),lie=(r:number)=>{const w=eng.under(t.x+ex*r,t.z+ez*r).water;return h(ex*r,ez*r)+(w>.04?w:0);},y0=lie(0),drop=Math.max(-.5,Math.min(.6,Math.min((y0-lie(.75))/.75,(y0-lie(.4))/.4)));
-    tmpQ.setFromAxisAngle(tmpV.set(Math.cos(a),0,Math.sin(a)),(Math.PI/2+Math.atan(drop))*e);p.y+=(y0-p.y)*e*u;y=p.y+(y0-p.y)*e+.03*t.tip-(t.away??0)*.12;}
+    /* SAND-21: it turns (as the wet sand gives way under it) until its whole length has sand or water below it: across the edge of a mound its end stood out in the air, which looked like a flag hanging at a slant */
+    const e=t.tip*t.tip,bed=(a:number,r:number)=>{const X=-Math.sin(a)*r,Z=Math.cos(a)*r,w=eng.under(t.x+X,t.z+Z).water;return h(X,Z)+(w>.04?w:0);},y0=bed(0,0),drop=(a:number)=>Math.max(-.35,Math.min(.35,Math.min((y0-bed(a,.8))/.8,(y0-bed(a,.4))/.4))),gap=(a:number)=>{const s=drop(a);return Math.max(0,y0-s*.8-bed(a,.8))+Math.max(0,y0-s*.4-bed(a,.4))+.25*Math.abs(s);};
+    let a=p.way??=t.x*7+t.z*3;{const g=gap(a),l=gap(a-.3),r=gap(a+.3);if(Math.min(l,r)<g-.006)a=p.way+=(l<r?-1:1)*Math.min(.25,dt*1.5);}
+    /* the pennant lies flat too: it is turned along the axis the pole falls about */tmpQ.setFromAxisAngle(tmpV.set(Math.cos(a),0,Math.sin(a)),(Math.PI/2+Math.atan(drop(a)))*e).multiply(lieQ.setFromAxisAngle(tmpV.set(0,1,0),-Math.atan2(Math.sin(a),Math.cos(a))*e));p.y+=(y0-p.y)*e*u;y=p.y+(y0-p.y)*e+.022*t.tip-(t.away??0)*.12;
+    if(e>.3){tmpM.compose(tmpV.set(t.x,0,t.z),lieQ.setFromAxisAngle(tmpV2.set(0,1,0),-a),tmpS.set(1,Math.max(.001,(e-.3)/.7*(1-(t.away??0))),1));lieMesh.setMatrixAt(lying++,tmpM);}}
    drawnFlags.push({t,x:t.x,y,z:t.z});tmpS.setScalar(1-(t.away??0)*.6);tmpM.compose(tmpV.set(t.x,y,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,tmpC.set(FLAG_COLOURS[t.flag%FLAG_COLOURS.length]));f++;}
-  towersMesh.count=k;flagsMesh.count=f;towersMesh.instanceMatrix.needsUpdate=flagsMesh.instanceMatrix.needsUpdate=true;if(towersMesh.instanceColor)towersMesh.instanceColor.needsUpdate=true;if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
- const tmpV2=new T.Vector3();
+  lieMesh.count=lying;lieMesh.visible=lying>0;if(lying)lieMesh.instanceMatrix.needsUpdate=true;towersMesh.count=k;flagsMesh.count=f;towersMesh.instanceMatrix.needsUpdate=flagsMesh.instanceMatrix.needsUpdate=true;if(towersMesh.instanceColor)towersMesh.instanceColor.needsUpdate=true;if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
+ const tmpV2=new T.Vector3(),lieQ=new T.Quaternion();
  function syncTowers(dt:number){if(eng.kind==='physics')return syncWide(dt);let k=0,f=0;drawnFlags.length=0;
   for(const t of sim.towers){if(k>=MAXT||f>=MAXT)break;let s=1;
    if(!t.alive){const a=t.sunk=(t.sunk??0)+dt;s=Math.max(0,1-a/.9);s=s*s*(3-2*s);if(flagSand(t)<Math.min(t.g,groundAt(t.x,t.z))-.08)continue;}
@@ -417,7 +424,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();openShore(null);shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();openShore(null);shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */

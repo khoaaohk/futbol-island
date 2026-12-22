@@ -83,7 +83,8 @@ export function layFlags(towers:SandTower[],up:(x:number,z:number)=>number,water
  for(let k=towers.length-1;k>=0;k--){const t=towers[k];if(t.alive)continue;const d=water(t.x,t.z);
   /* a mound holds it, but not one the sea is over: the water takes it out of soft sand */if(!t.away&&(t.tip??0)<1&&up(t.x,t.z)>MOUND&&!(flow&&d>.06)){if(t.tip)t.tip=Math.max(0,t.tip-dt*2);continue;}
   t.tip=Math.min(1,(t.tip??0)+dt/(flow?.45:.6));if(t.tip<1)continue;if(d<.02)t.dry=(t.dry??0)+dt;
-  if(t.away||d>(flow?.09:.25)/* SAND-9: deep water floats it off at once: no flag stands in the sea */||((t.dry??0)>1&&d>.1)){t.away=(t.away??0)+dt/(flow?3:2);
+  /* SAND-21: a fast backwash takes it along too, though it is only a hand's breadth deep */let run=false;if(flow&&!t.away&&d>.04){flow(t.x,t.z,AFLOAT);run=Math.hypot(AFLOAT.vx,AFLOAT.vz)>.35;}
+  if(t.away||run||d>(flow?.09:.25)/* SAND-9: deep water floats it off at once: no flag stands in the sea */||((t.dry??0)>1&&d>.1)){t.away=(t.away??0)+dt/(flow?3:2);
    if(flow){flow(t.x,t.z,AFLOAT);t.x+=AFLOAT.vx*dt*.85;t.z=Math.max(1,t.z+AFLOAT.vz*dt*.85);}else t.z=Math.max(1,t.z-dt*.9);if(t.away>=1)towers.splice(k,1);}}}
 const AFLOAT={vx:0,vz:0};
 /** The recorded pieces as whole walls (index of the first piece, count, metres). */
