@@ -23,8 +23,8 @@ void main(){vec2 k=vec2(.6*soft(5.,5.)+.3*soft(13.,9.)+.15*soft(37.,4.),.6*soft(
  o=vec4(smoothstep(0.,.97,f),g,min(web(vUv+k*.05,83.,211.)*1.6,1.),min(light(),1.));}`;
 /** metres one tile covers (whiteAt in sandShaders.ts divides by it) */
 export const FOAM_TILE=4.6;
-export function createFoamTexture(renderer:T.WebGLRenderer,render:(s:T.Scene,c:T.Camera)=>void){
- const to=new T.WebGLRenderTarget(512,512,{depthBuffer:false,stencilBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
+export function createFoamTexture(renderer:T.WebGLRenderer,render:(s:T.Scene,c:T.Camera)=>void,size=512){
+ const to=new T.WebGLRenderTarget(size,size,{depthBuffer:false,stencilBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
  const paint=()=>{const mat=new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader:FS,depthTest:false,depthWrite:false}),geo=new T.PlaneGeometry(2,2),quad=new T.Mesh(geo,mat),s=new T.Scene(),was=renderer.getRenderTarget();
   quad.frustumCulled=false;s.add(quad);renderer.setRenderTarget(to);render(s,new T.OrthographicCamera(-1,1,1,-1,0,1));renderer.setRenderTarget(was);mat.dispose();geo.dispose();};
  const again=()=>setTimeout(paint,60);/* the graphics chip lost its memory: paint it again */

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {seaClear} from '../../graphics/islandSea';
 import {CLEAR_WIN,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SHORE_GLSL,SEA_GLSL,SEA_SHALLOWS,WATER_UNIFORMS,clearWinK,clearWinNoise} from '../../graphics/waterSurface';
 import {createOceanBlend} from '../../graphics/swimClear';
 import type {IsleCpuField} from '../../graphics/islandShore';
@@ -227,7 +228,7 @@ export function underMaterial(kind:'bed'|'reef'|'shoal'|CreatureKind,uniforms:Re
    .replace('#include <project_vertex>',`#include <project_vertex>\n{vec4 cwp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ncwp=instanceMatrix*cwp;\n#endif\nvCwPos=(modelMatrix*cwp).xyz;
 // Refraction: seen through moving water, deeper things shimmer more (display only; vCwPos stays put).
 float cwWh=min(max(0.,${UW_SURFACE.toFixed(3)}-vCwPos.y),2.5);if(cwWh>0.&&uWaterDetail>.5){float cwt=uWaterTime;vec2 cwB=vec2(sin(vCwPos.x*1.7+vCwPos.z*.9+cwt*1.256637)+.5*sin(vCwPos.z*2.3-cwt*.897598),cos(vCwPos.z*1.9-vCwPos.x*.7+cwt*1.570796)+.5*cos(vCwPos.x*2.1+cwt*.897598))*cwWh*.03;gl_Position=projectionMatrix*viewMatrix*vec4(vCwPos.x+cwB.x,vCwPos.y,vCwPos.z+cwB.y,1.);}}`);
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCwPos;varying vec2 vCwN;\n'+CLEAR_WIN_GLSL+SHORE_GLSL+UNDERWATER_GLSL+CW_CAUSTIC)
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCwPos;varying vec2 vCwN;\n'+CLEAR_WIN_GLSL+seaClear(SHORE_GLSL)+UNDERWATER_GLSL+CW_CAUSTIC)
    .replace('#include <color_fragment>',kind==='bed'
     // Pale sand, a little patchy on the field's 14 m / 5 m noise.
     ?`#include <color_fragment>\ndiffuseColor.rgb=mix(vec3(.72,.68,.52),vec3(.86,.82,.66),smoothstep(.3,.75,vCwN.x*.6+vCwN.y*.5));

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {seaClear} from './islandSea';
 import {SHORE_GLSL,SEA_GLSL,SEA_SHALLOWS,SWIM_CLEAR,SWIM_CLEAR_UNIFORMS,WATER_UNIFORMS} from './waterSurface';
 import {oceanFrameFor,type OceanFrame,type SeeRect} from './oceanFrame';
 import {lagOn} from '../lagSwitches';
@@ -81,7 +82,7 @@ export function createSwimClear(scene:T.Scene,opts:{hole?:boolean}={}){
  bedMat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,WATER_UNIFORMS,bedUniforms);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vBedP,vBedXZ;').replace('#include <project_vertex>','#include <project_vertex>\nvBedP=position.xz;vBedXZ=(modelMatrix*vec4(transformed,1.)).xz;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vBedP,vBedXZ;uniform float uSwimShadow;\n'+SHORE_GLSL)
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vBedP,vBedXZ;uniform float uSwimShadow;\n'+seaClear(SHORE_GLSL))
    .replace('#include <color_fragment>',`#include <color_fragment>
    // Nov 25 2026: the sea's own shore ramp (waterSurface.ts SEA_SHALLOWS), so the disc shows what the opaque sea draws there.
    {float d=isleSample(vBedXZ).r;

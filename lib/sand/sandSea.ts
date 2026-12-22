@@ -7,9 +7,8 @@
  * Cost: a pool of POOL waves, their per-column shapes worked out once when a wave is born; no allocation in `at`.
  */
 import {openFeel} from './sandPhysicsCore';
-export type SandWave={/** seconds at which its foot reaches the beach (the middle of the plot) */t0:number;/** peak above the sea at rest (m) */height:number;
- /** how fast the front travels (m/s) */speed:number;rise:number;hold:number;fall:number;/** radians to the shore */angle:number;/** a bigger one: it can take a bite */big:boolean;
- /** seconds after the wave before it */gap:number;/** asked for with the Wave button: its strength 0..1 (left out = the sea's own) */sent?:number};
+import {createRhythm,ease,seaRandom,type SandWave} from './seaRhythm';
+export {seaRandom,type SandWave};
 export const SEA_GENTLE_S=30;
 /** The highest the sea may stand over its rest level (m), overlapping waves included. */
 export const SEA_TOP=1.5;
@@ -24,40 +23,18 @@ export const CHARGE_S=3;
 /** How far the sea draws back while a full wave is being charged (m). */
 export const DRAW_BACK=.07;
 const POOL=8;
-export function seaRandom(seed:number){let a=seed>>>0;return ()=>{a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
-/** The next wave after `prev`. `mood` 0 = flat calm .. 1 = the bigger waves are about. */
-function nextWave(rnd:()=>number,prev:SandWave|null,mood:number,gentle:boolean,lull:boolean):SandWave{
- const r=(a:number,b:number)=>a+(b-a)*rnd();
- for(let k=0;;k++){
-  const big=!gentle&&!(prev?.big)&&rnd()<.01+.16*mood*mood,mid=!big&&rnd()<.25+.4*mood;
-  const height=gentle?r(.15,.32):big?r(.48,.6):mid?r(.34,.52):r(.17,.34),
-   // choppy (short, steep, quick) .. rolling (long and slow): independent of the height, so small ones can race and big ones stroll
-   roll=rnd(),speed=r(1.1,1.9)+(1-roll)*1.9+height*.7,rise=.5+roll*1.3+r(0,.3),hold=.15+roll*(big?.7:1.2)+r(0,.25),fall=1.2+roll*1.7+r(0,.6),
-   gap=lull?r(7,9):Math.max(3,Math.min(9,r(3,5.2)+roll*1.8+(big?1:0))),angle=(rnd()<.5?-1:1)*r(.02,.17);
-  const w={t0:prev?prev.t0+gap:.4,height,speed,rise,hold,fall,angle,big,gap:prev?gap:0};
-  if(!prev||k>20)return w;
-  // never two neighbours alike
-  const far=(a:number,b:number,s:number)=>Math.abs(a-b)/s;
-  if(far(w.height,prev.height,.1)+far(w.speed,prev.speed,.6)+far(w.rise+w.hold+w.fall,prev.rise+prev.hold+prev.fall,.9)+far(w.gap,prev.gap,.9)>2.2
-   &&far(w.speed,prev.speed,1)>.15)return w;}}
-const ease=(x:number)=>x<=0?0:x>=1?1:x*x*(3-2*x);
-
 export function createSea(seed:number,cols:number,width:number,gentleFor=SEA_GENTLE_S){
  const F=openFeel(),/** SAND-14: this beach's own sea: the same endless variety, higher or lower, longer or shorter, closer or further apart */own=(w:SandWave):SandWave=>({...w,height:.15+(w.height-.15)*F.height,rise:w.rise*F.long,hold:w.hold*F.long,fall:w.fall*F.long,angle:w.angle*F.slant});
  const rnd=seaRandom(seed),pool=Array.from({length:POOL},()=>({w:null as SandWave|null,/** seconds each column is late */lag:new Float32Array(cols),/** each column's share of the height */gain:new Float32Array(cols),end:0}));
- let prev:SandWave|null=null,mood=.35,lull=false,born=0,restTo=-99,/** 0..1: how much of a wave the player is holding back; `drawn` follows it */charge=0,drawn=0,was=0,last:SandWave|null=null,next=nextWave(rnd,null,0,gentleFor>0,false);
+ const R=createRhythm(rnd,gentleFor);let born=0,restTo=-99,/** 0..1: how much of a wave the player is holding back; `drawn` follows it */charge=0,drawn=0,was=0,last:SandWave|null=null;
  function spawn(w:SandWave){let s=pool[0];for(const q of pool){if(q.w===null){s=q;break;}if(q.end<s.end)s=q;}s.w=w;born++;last=w;let late=0;
   const k1=.35+rnd()*.4,k2=.9+rnd()*.8,k3=.25+rnd()*.35,k4=.8+rnd()*.7,p1=rnd()*6.283,p2=rnd()*6.283,p3=rnd()*6.283,p4=rnd()*6.283,a1=.18+rnd()*.3,a2=.08+rnd()*.14,b1=.08+rnd()*.1,b2=.03+rnd()*.06;
   for(let x=0;x<cols;x++){const m=(x+.5)/cols*width;s.lag[x]=(m-width/2)*Math.tan(w.angle)/w.speed+a1*Math.sin(m*k1+p1)+a2*Math.sin(m*k2+p2);
    s.gain[x]=1+b1*Math.sin(m*k3+p3)+b2*Math.sin(m*k4+p4)-(b1+b2)*.4;late=Math.max(late,s.lag[x]);}
   if(w.sent!==undefined)for(let x=0;x<cols;x++)s.gain[x]=1+(s.gain[x]-1)*.35;
   s.end=late+w.t0+w.rise+w.hold+w.fall+1;}
- function schedule(){const p=next;prev=p;
-  // the mood drifts at random; now and then (more likely after a bigger one) the sea takes a breath
-  mood=Math.max(0,Math.min(1,mood+(rnd()-.5)*.55+(.42-mood)*.12));if(p.big)mood*=.55;
-  lull=!lull&&rnd()<(p.big?.5:.09);next=nextWave(rnd,prev,mood,p.t0<gentleFor-3,lull);if(F.gap!==1){next.gap*=F.gap;next.t0=p.t0+next.gap;}}
  /** Bring in the waves that are due by time t (born early: the offshore part arrives first). */
- function advance(t:number){const dt=Math.max(0,Math.min(.2,t-was));was=t;drawn+=(charge-drawn)*Math.min(1,dt*2.5);while(next.t0-2.6<=t){spawn(own(next));schedule();}for(const s of pool)if(s.w!==null&&t>s.end)s.w=null;}
+ function advance(t:number){const dt=Math.max(0,Math.min(.2,t-was));was=t;drawn+=(charge-drawn)*Math.min(1,dt*2.5);while(R.next.t0-2.6<=t){spawn(own(R.next));R.schedule(F.gap);}for(const s of pool)if(s.w!==null&&t>s.end)s.w=null;}
  const ready=(t:number)=>t>=restTo;
  /** Send one wave of `strength` 0..1 at time t. False (and nothing happens) while the last one rests: they cannot be stacked into a flood. */
  function bigWave(t:number,strength=1):boolean{charge=0;if(!ready(t))return false;const {lead,rest,...w}=sentWave(strength);restTo=t+rest;
