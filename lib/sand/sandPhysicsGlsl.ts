@@ -13,7 +13,7 @@
  * moves along that gradient, so a pile is a round cone. Every exchange is computed identically from both sides: sand is conserved.
  */
 import {PHYS_GROUND_GLSL,MAX_WAVES} from './sandPhysicsCore';
-export const MAX_SEGS=16;
+export const MAX_SEGS=48;/* SAND-9: one wall is one pass, so every grain follows its nearest piece */
 const HEAD=/* glsl */`precision highp float;precision highp int;precision highp sampler2D;precision highp usampler2D;
 #ifdef UINT
 #define TEX usampler2D
@@ -58,7 +58,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  {float k=sqrt(G*max(c.r,.01));if(p.x>=uN.x-2)au=(u-L.g)*k-max(0.,-u)*.03*uC/uDt;if(p.x==0)au=(u-R.g)*k+max(0.,u)*.03*uC/uDt;}if(p.y==uN.y-1)aw=(w-D.b)*sqrt(G*max(c.r,.01));
  o=WR(vec4(c.r,face(h,c.r,hR,R.r,u,au/uC),face(h,c.r,hU,U.r,w,aw/uC),c.a));}`;
 /** discharges -> new depth, speeds, foam; the sea edge */
-export const DEPTH_FS=HEAD+/* glsl */`uniform TEX uW,uS;uniform float uDt,uTime,uZone,uWidth;uniform vec4 uWA[${MAX_WAVES}];uniform vec2 uWB[${MAX_WAVES}];uniform int uWaves;layout(location=0) out OUT o;
+export const DEPTH_FS=HEAD+/* glsl */`uniform TEX uW,uS;uniform float uDt,uTime,uZone,uWidth;uniform vec4 uWA[${MAX_WAVES}];uniform vec2 uWB[${MAX_WAVES}];uniform int uWaves;uniform float uDraw;layout(location=0) out OUT o;
 // WA = crest time, height, span (s), angle; WB = phase, -
 vec3 incoming(vec2 q,float dd){vec3 r=vec3(0.);float c=sqrt(G*dd),x=q.x-uO.x-.5*uWidth,z=q.y-uO.y;
  for(int i=0;i<${MAX_WAVES};i++){if(i>=uWaves)break;vec4 a=uWA[i];float ph=uWB[i].x,sn=sin(a.w),cs=cos(a.w);
@@ -90,7 +90,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  // a thin sheet soaks in slowly (dry sand drinks faster); pools and the sea keep their water
  if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0016+.006*(1.-s.b):.0003);if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
-  d=mix(d,max(0.,uSea+e.x-h),a);u=mix(u,e.y,a);w=mix(w,e.z,a);}
+  d=mix(d,max(0.,uSea-uDraw+e.x-h),a);u=mix(u,e.y,a);w=mix(w,e.z,a);}
  o=WR(vec4(d,u,w,f));}`;
 const SLOPE=/* glsl */`
 // tan of the steepest slope the UPPER cell can keep; q = its (height, packed, wet, -), under = depth of water at the foot
@@ -141,10 +141,12 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  {float n4=max(max(R.b-2.*max(0.,c.r-R.r),L.b-2.*max(0.,c.r-L.r)),max(U.b-2.*max(0.,c.r-U.r),D.b-2.*max(0.,c.r-D.r))),hw=max(max(wR.r>.004?R.r+wR.r:-9.,wL.r>.004?L.r+wL.r:-9.),max(wU.r>.004?U.r+wU.r:-9.,wD.r>.004?D.r+wD.r:-9.));
   if(d>.0015)c.b=1.;else{float rate=1./70.;c.b=max(0.,c.b-vT.x*rate);if(hw>c.r-.10)c.b=max(c.b,min(.9,c.b+uDt*2.*smoothstep(-.10,.02,hw-c.r)));else if(n4>c.b+.12)c.b+=uDt*.35*(n4-.12-c.b);}}
  o=WR(c);}`;
+/** SAND-9: the same slides on the castle as built (dry: no water, no sea): a loose pile lies in the save as it lies on the beach */
+export const PLAN_FS=SAND_FS.replace(/AT\(uW,[^()]*\)|RAW\(uW,p\)/g,'vec4(0.)');
 /** the tools: one shape a pass (a tower, or up to MAX_SEGS capsule segments of one stroke) */
-export const STAMP_FS=HEAD+/* glsl */`uniform TEX uS;uniform sampler2D uB;uniform int uMode,uSegs;uniform vec4 uSeg[${MAX_SEGS}];uniform float uArc[${MAX_SEGS}];uniform vec4 uP,uQ;layout(location=0) out OUT o;
+export const STAMP_FS=HEAD+/* glsl */`uniform TEX uS;uniform sampler2D uB;uniform int uMode,uSegs;uniform vec4 uSeg[${MAX_SEGS}];uniform vec2 uArc[${MAX_SEGS}];uniform vec4 uP,uQ,uKeep;layout(location=0) out OUT o;
 float along,seat;
-float dist(vec2 q){float b=1e9;along=0.;for(int i=0;i<${MAX_SEGS};i++){if(i>=uSegs)break;vec2 a=uSeg[i].xy,ab=uSeg[i].zw-a;float L2=dot(ab,ab),t=L2>1e-9?clamp(dot(q-a,ab)/L2,0.,1.):0.,d=length(q-a-ab*t);if(d<b){b=d;along=uArc[i]+t*sqrt(L2);}}return b;}
+float dist(vec2 q){float b=1e9;along=0.;for(int i=0;i<${MAX_SEGS};i++){if(i>=uSegs)break;vec2 a=uSeg[i].xy,ab=uSeg[i].zw-a;float L2=dot(ab,ab),t=L2>1e-9?clamp(dot(q-a,ab)/L2,0.,1.):0.,d=length(q-a-ab*t);if(d<b){b=d;along=mix(uArc[i].x,uArc[i].y,t);}}return b;}
 float kern(float q){return q<1.?(1.-q*q)*(1.-q*q):0.;}
 float merlon(float a){float f=fract(a);return smoothstep(0.,.1,f)-smoothstep(.55,.65,f);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);o=WR(c);if(vT.y>.5)return;vec2 q=pos(p);
@@ -166,6 +168,19 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);o=WR(c);if(vT.y>.5)r
   if(dist(q)<uP.x+uC*3.){for(int s=1;s<3;s++)for(int i=0;i<4;i++){ivec2 e=(i==0?X:i==1?-X:i==2?Z:-Z)*s,n=p+e;if(n.x<0||n.y<0||n.x>=uN.x||n.y>=uN.y)continue;
     c.r+=(RAW(uS,n).r-RAW(uS,p).r)*.11*uP.y*kern(dist(q+vec2(e)*.5*uC)/uP.x);}
    float k=kern(dist(q)/uP.x);if(c.g<.5)c.g=mix(c.g,.5,k*uP.y*.2);}}
+ // ---- SAND-9: today's tools (sandSim.ts / sandDetail.ts shapes), so a castle feels and looks the same on both engines
+ else if(uMode==10){/* bucket tower: P = drum edge, side, top (height), share risen; Q = foot radius, foot height, foot start */
+  float r=length(q-uSeg[0].xy);if(r>uQ.x)return;float b=texelFetch(uB,p,0).r,f=clamp((uQ.x-r)/(uQ.x-uQ.z),0.,1.),y=b+max(clamp(uP.y*(uP.x-r),0.,uP.z-b),uQ.y*f*f)*uP.w;if(y>c.r){c.r=y;c.g=1.;}}
+ else if(uMode==11){/* a wall along its pieces: P = edge, height, front (m risen), front's length; Q = side, foot height, battlement +-, spacing */
+  float r=dist(q);if(r>uP.x+.1)return;float b=texelFetch(uB,p,0).r,u=clamp((uP.z-along)/uP.w,0.,1.),f=clamp((uP.x+.1-r)/.18,0.,1.),top=uP.y+uQ.z*clamp(1.6*cos(along*6.2831853/uQ.w),-1.,1.),y=b+max(min(top,uQ.x*(uP.x-r)),uQ.y*f*f)*u*u*(3.-2.*u);if(u>0.&&y>c.r){c.r=y;c.g=1.;}}
+ else if(uMode==12||uMode==13){/* dabs: uSeg = place, amount, direction (9 = none); arc.x = rim thrown; P = radius, floor / height limit; Q = rim radius, mid, half */
+  if(length(q-uKeep.xy)<uKeep.z)return;float b=texelFetch(uB,p,0).r,e=0.,m=0.;
+  for(int i=0;i<${MAX_SEGS};i++){if(i>=uSegs)break;vec2 a=q-uSeg[i].xy;float L=length(a);e+=uSeg[i].z*kern(L/uP.x);
+   if(uMode==12){float w=max(0.,1.-abs(L/uQ.x-uQ.y)/uQ.z);w*=w*(3.-2.*w);if(uSeg[i].w<8.){float k=(a.x*sin(uSeg[i].w)-a.y*cos(uSeg[i].w))/max(L,1e-4);w*=k*k;}m+=uArc[i].x*w;}}
+  if(uMode==12){float d=min(e,max(0.,c.r-(b-uP.y)));c.r+=m-d;c.g*=max(0.,1.-m*6.);c.g=max(0.,c.g-d*6.);}
+  else{e*=clamp((b+uP.y-c.r)/.3,0.,1.);c.r+=e;c.g*=max(0.,1.-e*6.);}}
+ else if(uMode==14){/* smooth, at three widths at once: sand moves between neighbours, none is made. P = radius, strength 0..1 */
+  if(dist(q)<uP.x+uC*6.)for(int s=1;s<6;s+=2)for(int i=0;i<4;i++){ivec2 e=(i==0?X:i==1?-X:i==2?Z:-Z)*s,n=p+e;if(n.x<0||n.y<0||n.x>=uN.x||n.y>=uN.y)continue;c.r+=(RAW(uS,n).r-RAW(uS,p).r)*.075*uP.y*kern(dist(q+vec2(e)*.5*uC)/uP.x);}}
  o=WR(c);}`;
 /** water keeps its surface when the sand under it was raised by a tool or replaced by an undo (uAll = and, dug under the sea, the hole is full at once: it swirls, it does not boil) */
 export const REFIT_FS=HEAD+/* glsl */`uniform TEX uW,uS,uOld;uniform float uAll;uniform vec4 uStir,uPush;layout(location=0) out OUT o;
@@ -180,8 +195,11 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=RAW(uS,p),w=RAW(uW,p);float e=
  float uL=AT(uW,p-X).g,wD=AT(uW,p-Z).b;
  o0=vec4(s.r-texelFetch(uB,p,0).r,e-uSea,s.b,w.a);o1=vec4(.5*(w.g+uL),.5*(w.b+wD),s.g,s.a);}`;
 /** the CPU's small copy: one texel for 4 x 4 cells, two halves side by side. Right half: water surface, flow x, z (depth-weighted), foam. Left half: r = mean built height, g = deepest water, b = water speed + 10 x sand moved (1e-5 m), a = mean packed + 2 when wet but not under water */
-export const COPY_FS=HEAD+/* glsl */`uniform TEX uW,uS,uOld;uniform sampler2D uB;uniform int uHalf;layout(location=0) out OUT o;
-void main(){ivec2 g=ivec2(gl_FragCoord.xy);if(g.x>=uHalf){vec4 a=vec4(0.);float dd=0.,n=0.,e=0.;ivec2 q=ivec2(g.x-uHalf,g.y)*4;
+export const COPY_FS=HEAD+/* glsl */`uniform TEX uW,uS,uOld,uPlan;uniform sampler2D uB;uniform int uHalf;layout(location=0) out OUT o;
+void main(){ivec2 g=ivec2(gl_FragCoord.xy);
+ /* SAND-9: the castle as built (mean height over the beach), its packed share */
+ if(g.x>=uHalf*2){ivec2 q=ivec2(g.x-uHalf*2,g.y)*4;float a=0.,k=0.,n=0.;for(int j=0;j<4;j++)for(int i=0;i<4;i++){ivec2 p=q+ivec2(i,j);if(p.x>=uN.x||p.y>=uN.y)continue;vec4 s=RAW(uPlan,p);a+=s.r-texelFetch(uB,p,0).r;k+=s.g;n+=1.;}n=max(n,1.);o=WR(vec4(a/n,k/n,0.,0.));return;}
+ if(g.x>=uHalf){vec4 a=vec4(0.);float dd=0.,n=0.,e=0.;ivec2 q=ivec2(g.x-uHalf,g.y)*4;
   for(int j=0;j<4;j++)for(int i=0;i<4;i++){ivec2 p=cl(q+ivec2(i,j));vec4 w=RAW(uW,p);float h=RAW(uS,p).r;n+=1.;if(w.r>.003){e+=(h+w.r)*w.r;a.yzw+=w.gba*w.r;dd+=w.r;}else a.x+=h;}
   o=WR(dd>0.?vec4(e,a.yzw)/dd:vec4(a.x/n,0.,0.,0.));return;}
  ivec2 q=g*4;float b=0.,k=0.,d=0.,v=0.,m=0.,wt=0.,n=0.;
@@ -193,8 +211,19 @@ export const FILL_FS=HEAD+/* glsl */`uniform sampler2D uB,uFrom;uniform TEX uS;u
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);float b=texelFetch(uB,p,0).r;
  if(uMode==0)o=WR(vec4(b,.45,b<uSea?1.:0.,0.));/* the untouched beach */
  else if(uMode==1){vec4 f=texelFetch(uFrom,p,0);o=WR(vec4(b+f.r,f.g,f.b,0.));}/* built, packed, wet */
+ else if(uMode==3){vec4 f=texelFetch(uFrom,p,0);o=WR(vec4(b+f.r,mod(f.g,32.)/31.,f.b,0.));}/* SAND-9: an undo copy (SNAP_FS): the sand */
+ else if(uMode==4){vec4 f=texelFetch(uFrom,p,0);o=WR(vec4(b+f.a,floor(f.g/32.)/31.,0.,0.));}/* ... the castle as built */
+ else if(uMode==5){vec4 s=RAW(uS,p);o=WR(vec4(s.r,s.g,.2,0.));}/* the other field's sand: the castle mended */
  else o=WR(vec4(b<uSea?max(0.,uSea-RAW(uS,p).r):0.,0.,0.,0.));}/* the sea at rest */`;
-export const SNAP_FS=HEAD+/* glsl */`uniform TEX uS;uniform sampler2D uB;layout(location=0) out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=RAW(uS,p);o=vec4(s.r+s.a-texelFetch(uB,p,0).r,s.g,s.b,0.);}`;
+/** SAND-9: the same field at another cell size (the governor's lighter tier): bilinear, all four values */
+export const ADOPT_FS=HEAD+/* glsl */`uniform TEX uS;uniform ivec2 uM;layout(location=0) out OUT o;
+void main(){vec2 t=gl_FragCoord.xy/vec2(uN)*vec2(uM)-.5,f=fract(t);ivec2 i=ivec2(floor(t)),m=uM-1;
+#define Q(a,b) RAW(uS,clamp(i+ivec2(a,b),ivec2(0),m))
+ o=WR(mix(mix(Q(0,0),Q(1,0),f.x),mix(Q(0,1),Q(1,1),f.x),f.y));}`;
+/** ... and an undo copy (its g holds two packings: never blended) */
+export const RESHOT_FS=HEAD+/* glsl */`uniform sampler2D uF;uniform ivec2 uM;layout(location=0) out vec4 o;void main(){o=texelFetch(uF,min(ivec2(gl_FragCoord.xy/vec2(uN)*vec2(uM)),uM-1),0);}`;
+export const SNAP_FS=HEAD+/* glsl */`uniform TEX uS,uPlan;uniform sampler2D uB;layout(location=0) out vec4 o;
+/* one undo copy: the sand (r height, b wet), the castle as built (a height), both packings in g */void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=RAW(uS,p),k=RAW(uPlan,p);float b=texelFetch(uB,p,0).r;o=vec4(s.r+s.a-b,floor(clamp(s.g,0.,1.)*31.+.5)+32.*floor(clamp(k.g,0.,1.)*31.+.5),s.b,k.r-b);}`;
 /** For the view's shaders: declare it, then sandNow(p) / sandFlow(p) at plot metres. uPA,uPB = previous, uNA,uNB = now, uMix = blend. */
 export const SAND_SAMPLE_GLSL=/* glsl */`uniform sampler2D uPA,uNA,uPB,uNB;uniform float uMix;uniform vec4 uArea;
 vec2 sandUv(vec2 p){return (p-uArea.xy)/uArea.zw;}

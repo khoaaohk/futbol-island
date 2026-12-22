@@ -10,15 +10,19 @@
  */
 export type SandArea={/** sea side, left corner */x0:number;z0:number;/** along the shore, inland */w:number;d:number};
 export const PHYS_SEA=-.2,PHYS_LOW=-.5,PHYS_SLOPE=.1,/** the sea floor flattens out here: it caps the wave speed, so the number of sub-steps */FLOOR=-.85;
+/** SAND-9: the slope eases into a nearly level back beach from BERM_Z on (as real beaches do, and as the island's own flat beach): the whole
+ * back is one step a full wave can flood, and the plot meets the island without a ledge. */
+export const BERM_Z=7,BERM_RUN=2.2,BERM_SLOPE=.012;
+export const beachRise=(z:number)=>z<=BERM_Z?PHYS_LOW+z*PHYS_SLOPE:PHYS_LOW+BERM_Z*PHYS_SLOPE+BERM_SLOPE*(z-BERM_Z)+(PHYS_SLOPE-BERM_SLOPE)*BERM_RUN*(1-Math.exp(-(z-BERM_Z)/BERM_RUN));
 /** The untouched beach. One formula, twice (JS here, GLSL in PHYS_GROUND_GLSL): keep them in step (the browser test compares them).
  * Slope + bars and cusps, so fronts bend, run-ups end in scallops and the backwash gathers into streams. */
 export function sandGround(x:number,z:number){
- const s=PHYS_LOW+z*PHYS_SLOPE,k=.09,a=s-FLOOR,base=FLOOR+.5*(a+Math.sqrt(a*a+k*k));
+ const s=beachRise(z),k=.09,a=s-FLOOR,base=FLOOR+.5*(a+Math.sqrt(a*a+k*k));
  const bar=Math.exp(-((z-1.2)*(z-1.2))/6);
  return base+.030*Math.sin(x*1.05+Math.sin(z*.55)*1.1+.6)*Math.sin(z*.62+1.1)+.016*Math.sin(x*1.9+Math.sin(z*.8)*1.3)*Math.sin(z*1.4+.7)
   +.011*Math.sin(x*.73+z*1.1+1.7)+.006*Math.sin(x*3.7-z*2.3)+bar*.05*Math.sin(x*.62+2.1);}
 export const PHYS_GROUND_GLSL=/* glsl */`
-float sandGround(vec2 p){float x=p.x,z=p.y,s=${PHYS_LOW}+z*${PHYS_SLOPE},a=s-(${FLOOR}),base=${FLOOR}+.5*(a+sqrt(a*a+.0081));
+float sandGround(vec2 p){float x=p.x,z=p.y,u=max(0.,z-${BERM_Z.toFixed(2)}),s=${PHYS_LOW}+min(z,${BERM_Z.toFixed(2)})*${PHYS_SLOPE}+${BERM_SLOPE}*u+${((PHYS_SLOPE-BERM_SLOPE)*BERM_RUN).toFixed(6)}*(1.-exp(-u/${BERM_RUN})),a=s-(${FLOOR}),base=${FLOOR}+.5*(a+sqrt(a*a+.0081));
  float bar=exp(-((z-1.2)*(z-1.2))/6.);
  return base+.030*sin(x*1.05+sin(z*.55)*1.1+.6)*sin(z*.62+1.1)+.016*sin(x*1.9+sin(z*.8)*1.3)*sin(z*1.4+.7)
   +.011*sin(x*.73+z*1.1+1.7)+.006*sin(x*3.7-z*2.3)+bar*.05*sin(x*.62+2.1);}
