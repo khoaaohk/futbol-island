@@ -255,6 +255,30 @@ void main(){
  #endif
  vCol=c;vec3 n=normalize(mat3(m)*normal);vL=max(dot(n,normalize(mat3(modelMatrix)*uSun)),0.);
  gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`;
+/** SAND-9 (the wide engine): a tower's drum lies ON the sand that carries it. Every corner goes down with the sand below it, the side the water
+ * gnawed draws in, battlements round off first, and where the sand has gone the drum is under the sand's own surface: what is left to see is the
+ * sand. Untouched, it is the drum exactly, so there is no moment at which one is swapped for the other. */
+export const TOWER_VERT=VERT_HEAD+/* glsl */`
+uniform vec3 uSun;
+varying vec3 vCol;varying float vL;
+void main(){
+ vec4 q=instanceMatrix*vec4(position,1.);vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
+ vec2 e=r>1e-4?a/r:vec2(0.);float lim=sandH(c+e*min(r*.62,.24))+.04,gone=top-lim;
+ // the side: how much sand is left at its middle radius, against a whole drum
+ float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.06,.4,whole-side)*smoothstep(.0,.05,r):0.;
+ q.xz=c+a*(1.-.34*thin);
+ float body=min(q.y,top),crown=max(0.,q.y-top)*(1.-smoothstep(.015,.09,gone));
+ q.y=min(body,lim-.07*smoothstep(.03,.16,gone))+crown;
+ vec3 n=normalize(mat3(instanceMatrix)*normal);float k=smoothstep(.02,.12,gone);
+ if(k>0.){float d=.09;vec2 p=q.xz;n=normalize(mix(n,normalize(vec3(sandH(p-vec2(d,0.))-sandH(p+vec2(d,0.)),2.*d,sandH(p-vec2(0.,d))-sandH(p+vec2(0.,d)))),k));}
+ // the wet creeps up from the foot
+ vec4 f=fieldAt(c+e*.5);float up=q.y-max(f.r,g+.02),wet=f.b*(1.-smoothstep(.02,.3,up));
+ vec3 col=vec3(1.);
+ #ifdef USE_INSTANCING_COLOR
+ col*=instanceColor;
+ #endif
+ vCol=col*mix(vec3(1.),vec3(.74,.7,.66),wet);vL=max(dot(n,normalize(uSun)),0.);
+ vec4 w=modelMatrix*vec4(q.xyz,1.);vPos=q.xyz;vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const PROP_FRAG=/* glsl */`
 precision highp float;
 uniform float uAppear;
