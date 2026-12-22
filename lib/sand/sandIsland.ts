@@ -15,6 +15,7 @@ import * as T from 'three';
 import {SAND_SPOTS,SAND_REACH,PREVIEW,previewField,seenReady,spotToWorld,type SandSpot} from './sandSpots';
 import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
 import {retryImport} from '../retryImport';
+import {towerSize} from './sandSim';
 import {islandSunOffset} from '../graphics/comicLook';
 
 const PREVIEW_NEAR=170,CHECK_MS=250,/** the castle throws the island's own shadow only while the player is this near (one more draw in the shadow pass) */SHADOW_NEAR=42;
@@ -26,7 +27,7 @@ export function spotsFor(r:T.WebGLRenderer):readonly SandSpot[]{let ok=WIDE;try{
 type Ob={x:number;z:number;w:number;d:number;cornerRadius?:number};
 /** The castle's footprint as island obstacles. */
 function previewObstacles(spot:SandSpot,f:ReturnType<typeof previewField>,bucket:boolean):Ob[]{const out:Ob[]=[];
- for(const t of f.towers){const w=spotToWorld(spot,t.x,t.z);out.push({x:w.x,z:w.z,w:.94,d:.94,cornerRadius:.47});}
+ for(const t of f.towers){const w=spotToWorld(spot,t.x,t.z);const r=.47*towerSize(t);out.push({x:w.x,z:w.z,w:r*2,d:r*2,cornerRadius:r});}
  const k=2/* 2 preview cells = 0.5 m */;for(let j=0;j<f.nz;j+=k)for(let i=0;i<f.nx;i+=k){let m=0;for(let b=0;b<k&&j+b<f.nz;b++)for(let a=0;a<k&&i+a<f.nx;a++)m=Math.max(m,f.bump[(j+b)*f.nx+i+a]);
   if(m<.25||out.length>=90)continue;const x=f.x0+(i+.5)*PREVIEW.step,z=f.z0+(j+.5)*PREVIEW.step;if(f.towers.some(t=>Math.hypot(t.x-x,t.z-z)<.5))continue;
   const w=spotToWorld(spot,x,z);out.push({x:w.x,z:w.z,w:.5,d:.5});}

@@ -14,6 +14,8 @@
 // 12. digging beside a dry wall or tower never fells it (all grids, moats .5 to 1.2 m in front); a dig that starts on it does cut it
 // 13. a pile in front of the castle keeps over half its height through two natural waves (no gentle start), 3 seas, 2 grids
 // 14. washed-away stretches of wall no longer guide or snap; a flag without a mound tips over and a later wave takes it
+// 15. (SAND-24) the second kinds: a small tower has its own size, gap and foot, stands whole on every grid, on a wall too, goes back with Undo;
+//     a small shovel opens a wall in two strokes and leaves a narrower groove, a handful is less than a hill; an old save's towers are full size
 // Run: node tests/sand-tools.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');
@@ -88,5 +90,12 @@ ok('14 washed-away walls and flags',()=>{const lines=s=>S.standingLines(s.walls,
  for(let i=0;i<40;i++)sim.dig(7.2+i*.04,6.02,.42,.3,1,0,true);const l=lines(sim);assert.equal(l.length,2,'a gap in the middle breaks it');for(const q of l)for(const [x] of q)assert.ok(x<7.3||x>8.6,'nothing guides over empty sand: '+x);
  sim.reset();assert.equal(lines(sim).length,0);sim.tower(6,5);sim.tower(10,5);for(const t of sim.towers)t.alive=false;for(let i=0;i<12;i++)sim.dig(6,5,.6,.2,0,0,true);sim.startWaves(2,40);const snap=sim.snapshot();for(let i=0;i<60;i++)sim.step(1/30);
  assert.ok(sim.towers[0].tip===1&&!sim.towers[1].tip,'without a mound the flag lies, on its mound it stands');for(let i=0;i<30*90&&sim.towers.length>1;i++)sim.step(1/30);assert.ok(sim.towers.length<2,'a later wave carries it off');sim.restore(snap,true);assert.equal(sim.towers.length,2,'undo of the wave brings it back');});
+
+ok('15 the second kinds',()=>{const K=S.SMALL_TOWER;assert.equal(S.towerSize({h:.85}),1);assert.equal(S.towerSize({h:.85*K}),K);
+ for(const g of GRIDS){const sim=S.createSandSim(g),empty=sim.snapshot();const a=sim.tower(4,6,1,true),b=sim.tower(7,6,1,true,0,K);assert.ok(b<a*.45&&b>a*.1,`${g.cols}: ${b} of ${a} m3`);const [T,t]=sim.towers;near(t.h,.5525,1e-9,'height');near(sim.towerHealth(t),1,.06,'whole');near(up(sim,7,6),.5525-.026,.05,'its sand');assert.ok(up(sim,7.42,6)<.12&&up(sim,4.3,6)>.3,'narrower');balance(sim,'small tower');
+  assert.ok(sim.towerFits(7+S.TOWER_GAP*K+.01,6,K)&&!sim.towerFits(7+S.TOWER_GAP*K+.01,6),'small ones stand closer');sim.wallPath([[9,6],[13,6]],'m');sim.tower(11,6,0,true,0,K);const w=sim.towers[2];assert.ok(w.g+w.h-S.baseAt(6)>.56+.07+.1,'it looks over the wall it stands on');near(sim.towerHealth(w),1,.08,'whole on a wall');for(let i=0;i<300;i++)sim.step(1/30);assert.ok(sim.towers.every(q=>q.alive),'dry, it stands');sim.restore(empty);assert.equal(sim.towers.length,0);
+  // the shovel (sandRoom.ts BRUSH: .25 m, .27 m a pass, 2.2 times in a wall; against .46 and .32)
+  sim.wallPath([[4,6],[10,6]],'m');const across=(z0,z1,r,deep)=>{const gap=r*.25,n=Math.round((z1-z0)/gap);for(let i=0;i<n;i++)sim.dig(7,z0+(i+.5)*gap,r,deep/(1.067*r)*gap,0,1,true);};across(5.4,6.6,.25,.27*2.2);across(5.4,6.6,.25,.27*2.2);assert.ok(up(sim,7,6)<.12,`${g.cols}: a gate, ${up(sim,7,6).toFixed(2)} m left`);assert.ok(up(sim,6.4,6)>.4&&up(sim,7.6,6)>.4,'the wall beside it stands');
+  sim.reset();const h=sim.pile(5,8,.42,.2),f=sim.pile(9,8,.23,.11);assert.ok(f<h*.3,'a handful');}});
 
 console.log(`sand-tools: ${passed} checks passed`);

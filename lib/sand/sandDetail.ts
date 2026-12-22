@@ -18,7 +18,7 @@
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,WORN,DUG,DUG_TOP,SOAK,SOAKED,SURGE,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,towerSize,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,WORN,DUG,DUG_TOP,SOAK,SOAKED,SURGE,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -106,9 +106,9 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);o=d;if(p.x<uBox.x||p.x>uBox.z||
  if(uMode==6){/* clear: an untouched beach */o=vec4(0.);return;}
  if(uMode==9){/* a tower melted: its core lets go and slides into a mound */for(int i=0;i<uN;i++)if(length(p-uA[i].xy)<.45)o.g=min(o.g,.4);return;}
  bool add=canAdd(p),dg=canDig(p);
- if(uMode==1||uMode==8){/* bucket tower. uA = x, z, ground, how far up; uK.x = its height */if(length(p-uGoal)<${fl(TOWER_KEEP)})return;
-  for(int i=0;i<uN;i++){float L=length(p-uA[i].xy);if(L>=${fl(TOWER_FOOT.r)})continue;
-   float dr=clamp(${fl(TOWER_SIDE)}*(${fl(TOWER_EDGE)}-L),0.,max(0.,uA[i].z+uK.x-${fl(TOWER_IN)}-groundAt(p))),f=clamp((${fl(TOWER_FOOT.r)}-L)/${fl(TOWER_FOOT.r-.42)},0.,1.),h=max(dr,${fl(TOWER_FOOT.h)}*f*f)*uA[i].w;
+ if(uMode==1||uMode==8){/* bucket tower. uA = x, z, ground, how far up; uK.x = its height, uK.y = its size (SAND-24) */if(length(p-uGoal)<${fl(TOWER_KEEP)})return;
+  for(int i=0;i<uN;i++){float L=length(p-uA[i].xy)/uK.y;if(L>=${fl(TOWER_FOOT.r)})continue;
+   float dr=clamp(${fl(TOWER_SIDE)}*uK.y*(${fl(TOWER_EDGE)}-L),0.,max(0.,uA[i].z+uK.x-${fl(TOWER_IN)}*uK.y-groundAt(p))),f=clamp((${fl(TOWER_FOOT.r)}-L)/${fl(TOWER_FOOT.r-.42)},0.,1.),h=max(dr,${fl(TOWER_FOOT.h)}*uK.y*f*f)*uA[i].w;
    if(uMode==8){o.r=o.a>.2?max(o.r,h):h>.1?h:min(o.r,h);o.g=h>.1?1.:o.g;o.a=.25;}
    else if(h>o.r){o.r=h;o.g=1.;o.a=1.;}}}
  else if(uMode==2||uMode==7){/* a whole wall. uA = its pieces, uB = battlement metres at a piece's two ends; uK = edge, top, front; uWas = the sand when it was begun */
@@ -173,7 +173,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
   if(!q||typeof q==='function'||q.mode!==mode||q.a.length>=DABS||q.k.some((v,i)=>v!==k[i])){q=batch(mode,k);queue.push(q);}put(q,a4,b4,x1,z1,pad);}
  /** rebuild from the CPU field (a saved castle, an undo whose GPU copy is gone), then cut the shape of its towers and walls that still stand */
  const cutWalls=()=>{let q:Batch|null=null;
-  for(const t of sim.towers){if(!t.alive||sim.towerHealth(t)<.8)continue;if(!q||q.a.length>=DABS){if(q)run(q);q=batch(8,[TOWER.h,0,0,0]);}put(q,[t.x,t.z,t.g,1],[0,0,0,0],t.x,t.z,TOWER_FOOT.r);}
+  for(const t of sim.towers){if(!t.alive||sim.towerHealth(t)<.8)continue;const S=towerSize(t);if(!q||q.a.length>=DABS||q.k[1]!==S){if(q)run(q);q=batch(8,[TOWER.h*S,S,0,0]);}put(q,[t.x,t.z,t.g,1],[0,0,0,0],t.x,t.z,TOWER_FOOT.r);}
   const ph=wallPhase(sim.walls);
   for(let i=0;i<sim.walls.length;i++){const w=sim.walls[i],e=wallEdge(w[4]);if(!q||q.mode!==7||q.a.length>=DABS||q.k[0]!==e){if(q)run(q);q=batch(7,[e,WALLS[w[4]].h,0,0]);}
    put(q,[w[0],w[1],w[2],w[3]],[ph[i][0],ph[i][1],0,0],w[2],w[3],e+.1);}if(q)run(q);};
@@ -185,7 +185,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  const guardTex=new T.DataTexture(new Uint8Array(sim.grid.cols*sim.grid.rows),sim.grid.cols,sim.grid.rows,T.RedFormat,T.UnsignedByteType);guardTex.minFilter=guardTex.magFilter=T.LinearFilter;guardTex.generateMipmaps=false;M.stamp.uniforms.uGuard.value=guardTex;
  let guardAt=-1;const guard=()=>{const g=sim.guard();if(sim.guardRev===guardAt)return;guardAt=sim.guardRev;(guardTex.image.data as Uint8Array).set(g);guardTex.needsUpdate=true;};
  const hook:SandHook={
-  tower(x,z,g,k){stamp(1,[TOWER.h,0,0,0],[x,z,g,k],[0,0,0,0],x,z,TOWER_FOOT.r);},
+  tower(x,z,g,k,S){stamp(1,[TOWER.h*S,S,0,0],[x,z,g,k],[0,0,0,0],x,z,TOWER_FOOT.r);},
   wall(segs,ph,size,front,first){const e=wallEdge(size),q=batch(2,[e,WALLS[size].h,front,0]);
    segs.forEach((w,i)=>put(q,[w[0],w[1],w[2],w[3]],[ph[i][0],ph[i][1],0,0],w[2],w[3],e+.1));if(first)queue.push(()=>{was??=mkRT(cols,rows,T.HalfFloatType);pass(M.copy,was,a.texture);M.stamp.uniforms.uWas.value=was.texture;});queue.push(q);},
   dig(x,z,r,amount,tx,tz,rim,meant){guard();stamp(3,[r,meant?1:0,0,0],[x,z,amount,rim],[tx,tz,0,0],x,z,r*DIG_RING.scale);},
