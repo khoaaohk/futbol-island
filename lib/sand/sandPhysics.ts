@@ -13,7 +13,7 @@
  * times a second while something moves: it drives the tiles, picking, colliders, floating things and "is the goal wet".
  */
 import * as T from 'three';
-import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround,createTiles,resample,waveOf,lumpAt,waveOver,waveSpan,encodeSave,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
+import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,waveOver,waveSpan,encodeSave,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
 import {TILE_VS,FLOW_FS,DEPTH_FS,SAND_FS,STAMP_FS,REFIT_FS,SHOW_FS,COPY_FS,FILL_FS,SNAP_FS,PLAN_FS,ADOPT_FS,RESHOT_FS,MAX_SEGS} from './sandPhysicsGlsl';
 
 export const PHYS_STEP=1/30;
@@ -25,13 +25,14 @@ export function pickPhysFormat(gl:WebGL2RenderingContext,force?:string|null):Phy
 export type SandTowerP={id:number;x:number;z:number;/** ground height it was built on */g:number;h:number;r:number;flag:number;alive:boolean;/** sim time it finished rising */up:number};
 export type SandShot={/** GPU copy slot, checked by `serial` */slot:number;serial:number;towers:SandTowerP[];/** the CPU copy with it: picking is right at once after an undo */copy:Float32Array};
 export type SandPhysicsOpts={renderer:T.WebGLRenderer;/** draws a scene with a camera (the plain renderer, not the comic wrapper) */render?:(s:T.Scene,c:T.Camera)=>void;area:SandArea;cell:number;format?:PhysFormat;/** undo copies kept (half float, 8 bytes a cell each, made on demand) */shots?:number;/** strength of the sea's bite, 1 = normal */erode?:number;
- /** SAND-9: keep a second field that only the tools change (the castle as built: saves and Reset read it) */plan?:boolean;/** x, z, r: no loose sand is put or dug here (the goal) */keep?:[number,number,number];/** packed sand just broke off at x, y, z */onCrumb?:(x:number,y:number,z:number)=>void;/** take over another simulation's field, water, clock and undo copies (then it can be disposed) */from?:SandPhysics};
+ /** SAND-9: keep a second field that only the tools change (the castle as built: saves and Reset read it) */plan?:boolean;/** x, z, r: no loose sand is put or dug here (the goal) */keep?:[number,number,number];/** SAND-13: a sandbar, sea on both sides (sandPhysicsCore.ts barGround) */bar?:boolean;/** packed sand just broke off at x, y, z */onCrumb?:(x:number,y:number,z:number)=>void;/** take over another simulation's field, water, clock and undo copies (then it can be disposed) */from?:SandPhysics};
 type Pair={a:T.WebGLRenderTarget;b:T.WebGLRenderTarget;/** tiles where a and b differ */dirty:Uint8Array};
 type Job={mode:number;segs:number[][];arcs:number[];P:number[];Q:number[];/** water keeps its level */raise:boolean;box?:Box;/** x, z, radius, spin, push x, z */stir?:number[];/** SAND-9: metres (or battlement phase) at each piece's end */ends?:number[]};
 type Box=[number,number,number,number];/* cells: x0, z0, x1, z1 */
 type Geo={g:T.InstancedBufferGeometry;at:T.InstancedBufferAttribute};
 
 export function createSandPhysics(o:SandPhysicsOpts){
+ const sandGround=o.bar?barGround:openGround;/* SAND-13 */
  const {renderer,area,cell}=o,gl=renderer.getContext() as WebGL2RenderingContext,render=o.render??((s:T.Scene,c:T.Camera)=>renderer.render(s,c));
  const fmt=o.format??pickPhysFormat(gl);if(!fmt)throw new Error('sand: no WebGL2 render targets');
  const cols=Math.max(16,Math.round(area.w/cell)),rows=Math.max(16,Math.round(area.d/cell)),cc=Math.ceil(cols/4),cr=Math.ceil(rows/4);
@@ -55,7 +56,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
   G.g.instanceCount=k/4;G.at.clearUpdateRanges();G.at.addUpdateRange(0,k);G.at.needsUpdate=true;return G.g;}
  fill(gAll,full,null);
  const com={uN:{value:[cols,rows]},uC:{value:cell},uSea:{value:PHYS_SEA},uO:{value:new T.Vector2(area.x0,area.z0)},uTiles:{value:new T.Vector2(TILE/cols,TILE/rows)}};
- const mat=(fragmentShader:string,u:Record<string,T.IUniform>={},whole=false)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:TILE_VS,fragmentShader,defines:int?{UINT:''}:{},uniforms:{...com,...(whole?{uTiles:{value:new T.Vector2(1,1)}}:{}),...u},depthTest:false,depthWrite:false,blending:T.NoBlending});
+ const mat=(fragmentShader:string,u:Record<string,T.IUniform>={},whole=false)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:TILE_VS,fragmentShader,defines:{...(int?{UINT:''}:{}),...(o.bar?{BAR:''}:{})},uniforms:{...com,...(whole?{uTiles:{value:new T.Vector2(1,1)}}:{}),...u},depthTest:false,depthWrite:false,blending:T.NoBlending});
  const v4=(n:number)=>Array.from({length:n},()=>new T.Vector4()),nul=():T.IUniform=>({value:null});
  const M={flow:mat(FLOW_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:.01},uMax:{value:2}}),
   depth:mat(DEPTH_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:.01},uTime:{value:0},uZone:{value:Math.min(1.8,area.d*.2)},uWidth:{value:area.w},uWA:{value:v4(MAX_WAVES)},uWB:{value:Array.from({length:MAX_WAVES},()=>new T.Vector2())},uWaves:{value:0},uDraw:{value:0}}),
@@ -146,14 +147,14 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const addWave=(w:SandWave)=>{waves.push(w);waves.sort((a,b)=>a.t0-b.t0);};
  /** the waves at the sea edge now -> uniforms; returns the tallest */
  function feed():number{for(let i=waves.length-1;i>=0;i--)if(waveOver(waves[i],area.w)<time)waves.splice(i,1);
-  const u=M.depth.uniforms;let k=0,top=0;for(const w of waves){if(w.t0-waveSpan(w)*.9-.6-Math.abs(Math.sin(w.angle))*area.w/3>time)continue;if(k>=MAX_WAVES){/* a big one takes the smallest one's place */let s=0;for(let i=1;i<k;i++)if((u.uWA.value as T.Vector4[])[i].y<(u.uWA.value as T.Vector4[])[s].y)s=i;if((u.uWA.value as T.Vector4[])[s].y>=w.height)continue;(u.uWA.value as T.Vector4[])[s].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[s].set(w.phase,0);}
-    else{(u.uWA.value as T.Vector4[])[k].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[k].set(w.phase,0);k++;}top=Math.max(top,w.height);}
-  u.uWaves.value=k;if(k)W.touch(0,0,cols-1,Math.ceil(3/cell),14);return top;}
+  const u=M.depth.uniforms;let k=0,top=0;for(const w of waves){if(w.t0-waveSpan(w)*.9-.6-Math.abs(Math.sin(w.angle))*area.w/3>time)continue;if(k>=MAX_WAVES){/* a big one takes the smallest one's place */let s=0;for(let i=1;i<k;i++)if((u.uWA.value as T.Vector4[])[i].y<(u.uWA.value as T.Vector4[])[s].y)s=i;if((u.uWA.value as T.Vector4[])[s].y>=w.height)continue;(u.uWA.value as T.Vector4[])[s].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[s].set(w.phase,w.side??0);}
+    else{(u.uWA.value as T.Vector4[])[k].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[k].set(w.phase,w.side??0);k++;}top=Math.max(top,w.height);}
+  u.uWaves.value=k;if(k)W.touch(0,0,cols-1,Math.ceil(3/cell),14);if(k&&o.bar)W.touch(0,rows-Math.ceil(3/cell),cols-1,rows-1,14);return top;}
 
  // ---- a step
  const far=[...new Set([.2,.12,.08].map(m=>Math.max(2,Math.round(m/cell))))];
  const sMask=new Uint8Array(nT),shown=new Uint8Array(nT),dry=new Float32Array(nT),lastSand=new Float64Array(nT),deep=new Uint8Array(nT);let turn=0;
- for(let i=0;i<nT;i++){const x=i%W.nx,z=Math.floor(i/W.nx),zz=Math.min(rows-1,(z+1)*TILE);let m=-9;for(let a=x*TILE;a<Math.min(cols,(x+1)*TILE);a+=4)m=Math.max(m,baseData[zz*cols+a]);deep[i]=m<PHYS_SEA-.42?1:0;}
+ for(let i=0;i<nT;i++){const x=i%W.nx,z=Math.floor(i/W.nx),zz=Math.min(rows-1,(z+1)*TILE);let m=-9;for(let a=x*TILE;a<Math.min(cols,(x+1)*TILE);a+=4){m=Math.max(m,baseData[zz*cols+a]);if(o.bar)m=Math.max(m,baseData[z*TILE*cols+a]);}deep[i]=m<PHYS_SEA-.42?1:0;}
  const lastBusy=new Float64Array(nT).fill(-99);let swell=-1;
  function step():boolean{
   time+=PHYS_STEP;const top=feed();slidePlan();

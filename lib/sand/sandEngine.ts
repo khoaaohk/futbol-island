@@ -21,7 +21,7 @@ export type SandPlay=Pick<SandSim,'towers'|'walls'|'crumbs'|'tower'|'wallPath'|'
  &{readonly rising:number;readonly asleep:boolean;readonly crumbCount:number;readonly sea:number;readonly seaTime:number};
 /** Undo, Reset and the castle as built (sandPlan.ts). */
 export type SandPlanApi={/** SAND-10: goal, ball and flags share the undo steps */props:PropsPort|null;readonly canUndo:boolean;readonly mine:boolean;readonly castle:{towers:SandTower[];walls:SandWallSeg[]};mark():void;begin():void;end(did:boolean):void;undo():boolean;reset(preset:SandPreset):'mended'|'fresh'};
-export type SandBounds={x0:number;z0:number;w:number;d:number;/** how far past its back the picture may look: what is there is no beach any more (rails, a lawn) */look?:number};
+export type SandBounds={x0:number;z0:number;w:number;d:number;/** how far past its back the picture may look: what is there is no beach any more (rails, a lawn) */look?:number;/** SAND-13: a sandbar: sea at the back too */bar?:boolean};
 export type SandObstacle={x:number;z:number;w:number;d:number;cornerRadius?:number};
 export type SandEngineCtx={renderer:T.WebGLRenderer;/** draws past the comic wrapper */render:(s:T.Scene,c:T.Camera)=>void;spot:SandSpot;/** a finger, not a mouse */coarse:boolean;/** width / height of the picture */aspect:number;/** what stands on the island's beach (island metres) */obstacles?:readonly SandObstacle[]};
 export type SandEngine={
