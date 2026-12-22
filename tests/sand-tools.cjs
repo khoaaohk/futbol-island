@@ -12,6 +12,8 @@
 // 10. the GPU stamp (sandDetail.ts) takes every shape constant from the sim (no second copy to drift)
 // 11. sandPlan.ts records a dab in a small square only: undo still takes every grain back
 // 12. digging beside a dry wall or tower never fells it (all grids, moats .5 to 1.2 m in front); a dig that starts on it does cut it
+// 13. a pile in front of the castle keeps over half its height through two natural waves (no gentle start), 3 seas, 2 grids
+// 14. washed-away stretches of wall no longer guide or snap; a flag without a mound tips over and a later wave takes it
 // Run: node tests/sand-tools.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');
@@ -77,5 +79,14 @@ ok('12 a moat never fells a dry wall',()=>{const Q=require(path.join(ROOT,'lib/s
   let m=0,low=0;for(let i=0;i<a.length;i++){if(firm[i])m=Math.max(m,a[i]-sim.h[i]);low=Math.min(low,sim.h[i]-sim.base[i]);}assert.ok(m<=.02,`${g.cols} ${id}, moat ${off} m in front: the wall lost ${m.toFixed(3)} m in 20 s`);assert.ok(low<(off<.6?-.1:-.2),`${g.cols} ${id} ${off}: still a moat (${low.toFixed(2)})`);
   for(const q of sim.towers)assert.ok(q.alive&&sim.towerHealth(q)>.97);
   const y=up(sim,(x0+x1)/2,z);sim.dig((x0+x1)/2,z,.46,.18);assert.ok(up(sim,(x0+x1)/2,z)>y-.001,'passing over a wall leaves it');sim.dig((x0+x1)/2,z,.46,.18,0,0,true);assert.ok(up(sim,(x0+x1)/2,z)<y-.1,'a dig that starts on it cuts it');}});
+
+ok("13 a child's pile stands a few natural waves",()=>{for(const g of [S.GRID_LIGHT,S.GRID_FINE])for(const seed of [1,2,3]){const sim=S.createSandSim(g),z=5.6;for(let k=0;k<4;k++)for(let i=0;i<12;i++)sim.pile(7.8+i*.035,z,.42,.035);for(let i=0;i<30;i++)sim.step(1/30);
+  const top=()=>{let m=0;for(let a=-4;a<=4;a++)for(let b=-6;b<=6;b++)m=Math.max(m,up(sim,8+b*.1,z+a*.1));return m;},t0=top();sim.startWaves(seed,0);let hits=0,was=false;for(let i=0;i<1800&&hits<2;i++){sim.step(1/30);const now=sim.w[Math.floor((z-.5)/sim.cell)*g.cols+Math.floor(8/sim.cell)]>.02;if(was&&!now)hits++;was=now;}
+  assert.ok(hits===2&&top()>t0*.5,`${g.cols}, seed ${seed}: over half its height after two waves (${t0.toFixed(2)} -> ${top().toFixed(2)})`);}});
+
+ok('14 washed-away walls and flags',()=>{const lines=s=>S.standingLines(s.walls,(x,z)=>up(s,x,z));const sim=S.createSandSim(S.GRID_FINE);sim.wallPath([[4,6],[8,6],[12,7]],'m');near(lines(sim).length,1,0,'one whole line');near(lines(sim)[0].length,3,0,'its corner points only');
+ for(let i=0;i<40;i++)sim.dig(7.2+i*.04,6.02,.42,.3,1,0,true);const l=lines(sim);assert.equal(l.length,2,'a gap in the middle breaks it');for(const q of l)for(const [x] of q)assert.ok(x<7.3||x>8.6,'nothing guides over empty sand: '+x);
+ sim.reset();assert.equal(lines(sim).length,0);sim.tower(6,5);sim.tower(10,5);for(const t of sim.towers)t.alive=false;for(let i=0;i<12;i++)sim.dig(6,5,.6,.2,0,0,true);sim.startWaves(2,40);const snap=sim.snapshot();for(let i=0;i<60;i++)sim.step(1/30);
+ assert.ok(sim.towers[0].tip===1&&!sim.towers[1].tip,'without a mound the flag lies, on its mound it stands');for(let i=0;i<30*90&&sim.towers.length>1;i++)sim.step(1/30);assert.ok(sim.towers.length<2,'a later wave carries it off');sim.restore(snap,true);assert.equal(sim.towers.length,2,'undo of the wave brings it back');});
 
 console.log(`sand-tools: ${passed} checks passed`);

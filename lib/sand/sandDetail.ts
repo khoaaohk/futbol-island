@@ -18,7 +18,7 @@
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,DUG,DUG_TOP,SOAK,SOAKED,SURGE,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,WORN,DUG,DUG_TOP,SOAK,SOAKED,SURGE,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -76,7 +76,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
   float m=min((ad-T)*.2,(ad-T)*(under?2.4:6.)*uDt*2.);dh+=nHi?m:-m;if(nHi)landed+=m;}
  // loose sand creeps: a little conservative smoothing rounds slumped cones and crumbs (packed sand keeps its crisp edges)
  {float q=0.;for(int k=0;k<4;k++){vec2 off=nbr(k),uv2=clamp(vUv+off*uTx,vec2(0.),vec2(1.));
-   vec4 nb=texture(uD,uv2);float pa=max(nb.g,d.g);q+=(nb.r+groundAt(P(uv2))-h)*(1.-smoothstep(.3,.6,pa));}dh+=q*.06;}
+   vec4 nb=texture(uD,uv2);float pa=max(nb.g,d.g);q+=(nb.r+groundAt(P(uv2))-h)*(1.-smoothstep(.3,.6,pa)+.3*smoothstep(.3,.6,pa)*(1.-smoothstep(.84,.96,pa)));/* a worn wall loses its ribs and sharp edges, a new one keeps them */}dh+=q*.06;}
  float R=d.r+dh,pk=d.g;if(landed>.0015)pk=min(pk,.35);/* what slid down lands loose */
  // the coupling: this CPU cell's fine mean -> the sim's height there
  float cb=c.r-groundC(vUv);float off2=cb-texture(uDown,vUv).r;
@@ -85,7 +85,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  // water loosens packed fine sand (the sim's own erosion reaches the fine field through the coupling)
  if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*(1.+${fl(SURGE.unpack)}*uSurge)*uDt);
  if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*(1.+${fl(SURGE.soak)}*uSurge)*uDt);/* soaked all through: it goes soft and round */
- else if(depth<=.004&&pk>.2)pk=min(1.,pk+${fl(REPACK)}*uDt);/* drained: it sets again, as the sim's */
+ else if(depth<=.004&&pk>.2&&pk<${fl(WORN)})pk=min(${fl(WORN)},pk+${fl(REPACK)}*uDt);/* drained: it sets again, as the sim's */
  if(c.b>.93&&uSurge>.05&&c.r-groundC(vUv)<.6)pk=min(pk,.15);/* SAND-6: the sim has let go of it: a loose mound, no hard core that stands on as a spike */
  R=max(R,-.45);
  float wet=c.b;/* the sim's wetness (smooth); a fine-depth test drew a dotted 12.5 cm lattice at every wet edge */

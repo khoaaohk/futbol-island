@@ -2,7 +2,6 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type CSSProperties,type MouseEvent,type PointerEvent} from 'react';
 import {DoneButton} from '../DoneButton';
 import type {SandRoom,SandTool} from '@/lib/sand/sandRoom';
-import {SandGoalCard} from './SandGoalCard';/* SAND-7 */
 import styles from './SandHud.module.css';
 /**
  * SANDCASTLE "Hold the Line" (Dec 21 2026, `lag_sand`): the building view's controls, over the island canvas (lib/sand/sandRoom.ts
@@ -33,7 +32,7 @@ function Hand({room}:{room:SandRoom}){
  return at&&<div className={styles.hand} style={at} aria-hidden="true" data-sand-hand=""><i/><svg viewBox="0 0 48 56"><path fill="#fff8e6" stroke={I} strokeWidth="2.6" strokeLinejoin="round" d="M13 4c3 0 5 2 5 5v15l3-1c2-1 4 0 5 2 2-1 5 0 5 3 3-1 6 1 6 4v9c0 8-5 13-13 13-6 0-9-3-12-8L4 33c-2-4 2-7 5-4l-1-20c0-3 2-5 5-5z"/></svg></div>;}
 
 /** SAND-4: these buttons act when they go DOWN (a tap feels immediate). A keyboard's or a screen reader's press has no pointer: its click does it. */
-const press=(f:()=>void)=>({onPointerDown:(e:PointerEvent)=>{if(e.button===0)f();},onClick:(e:MouseEvent)=>{if(e.detail===0)f();}});
+const press=(f:()=>void)=>({onPointerDown:(e:PointerEvent)=>{if(e.button===0)f();},/* a mouse never takes the focus: the ring is for the keyboard */onMouseDown:(e:MouseEvent)=>{e.preventDefault();},onClick:(e:MouseEvent)=>{if(e.detail===0)f();}});
 export default function SandHud({room}:{room:SandRoom}){
  const v=useSyncExternalStore(room.subscribe,()=>room.view,()=>room.view),surface=useRef<HTMLDivElement>(null);
  useEffect(()=>{room.attach(surface.current);return()=>room.attach(null);},[room]);
@@ -48,7 +47,6 @@ export default function SandHud({room}:{room:SandRoom}){
    {v.undoHint&&<p className={styles.tip} role="status" data-sand-undo-hint="">Undo brings it back</p>}
    <DoneButton className={styles.done} data-sand-exit="" onDone={()=>room.exit()}/>
   </header>}
-  {play&&v.goal&&<SandGoalCard goal={v.goal} onFold={small=>room.foldGoal(small)} onNext={()=>room.nextGoal()}/>}{/* SAND-7 */}
   {play&&<footer className={styles.bottom}>
    <div role="status" className={styles.say}>{v.coach&&<p className={styles.coach} data-sand-coach="">{v.coach}</p>}</div>
    <div className={styles.waveBox}>{v.holdHint&&!v.charging&&<p className={styles.bubble} aria-hidden="true" data-sand-hold-hint="">Hold</p>}<button type="button" className={styles.wave} data-sand-wave={v.charging?'charging':v.rest?'resting':'ready'} aria-label="Wave. Hold for a bigger one" aria-disabled={v.rest>0} style={{'--rest':`${v.rest}s`} as CSSProperties}

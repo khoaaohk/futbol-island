@@ -17,8 +17,8 @@ import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
 import {retryImport} from '../retryImport';
 
 const PREVIEW_NEAR=170,CHECK_MS=250,FLAGS=['#e5484d','#f5b83d','#3d7ef5','#2fa86a','#f08ac0','#f4f1e6'];
-/** SAND-9: `&sand_engine=2` (inside lag_sand=1) = the GPU sand + water engine, its own chunk; anything else = the classic one. */
-export const WIDE=(()=>{try{return new URLSearchParams(window.location.search).get('sand_engine')==='2';}catch{return false;}})();
+/** SAND-9: the GPU sand + water engine, its own chunk, is the main one (owner, Dec 21); `&sand_engine=1` = the classic one, which also steps in where the new one cannot run. */
+export const WIDE=(()=>{try{return new URLSearchParams(window.location.search).get('sand_engine')!=='1';}catch{return false;}})();
 const SAND_A=new T.Color('#ecd9a6'),SAND_B=new T.Color('#d9bf86');
 
 type Ob={x:number;z:number;w:number;d:number;cornerRadius?:number};
@@ -64,7 +64,7 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
    if(gone)return;ports.onOpen();
    const host=document.createElement('div');host.setAttribute('data-sand-host','');document.body.appendChild(host);const root=Dom.createRoot(host);
    const pv=previews.get(spot.id);if(pv)pv.visible=false;
-   const room=R.createSandRoom({scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,engine:P?.createPhysicsEngine,obstacles:WIDE&&ports.obs?ports.obs.filter(o=>!(pv?.userData.obs as Ob[]|undefined)?.includes(o)):undefined,onClosed:()=>{inside=false;root.unmount();host.remove();drop(spot.id);ensure(spot);next=0;}});
+   const room=R.createSandRoom({people:ports.people,scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,engine:P?.createPhysicsEngine,obstacles:WIDE&&ports.obs?ports.obs.filter(o=>!(pv?.userData.obs as Ob[]|undefined)?.includes(o)):undefined,onClosed:()=>{inside=false;root.unmount();host.remove();drop(spot.id);ensure(spot);next=0;}});
    inside=true;room.open();root.render(React.createElement(H.default,{room}));
   }catch(e){console.error('sand castle failed to open',e);inside=false;}
   finally{opening=false;if(button)button.textContent='Build';}}
