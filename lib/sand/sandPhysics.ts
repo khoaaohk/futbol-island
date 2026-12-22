@@ -58,7 +58,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const v4=(n:number)=>Array.from({length:n},()=>new T.Vector4()),nul=():T.IUniform=>({value:null});
  const M={flow:mat(FLOW_FS,{uW:nul(),uS:nul(),uDt:{value:.01},uMax:{value:2}}),
   depth:mat(DEPTH_FS,{uW:nul(),uS:nul(),uDt:{value:.01},uTime:{value:0},uZone:{value:Math.min(1.8,area.d*.2)},uWidth:{value:area.w},uWA:{value:v4(MAX_WAVES)},uWB:{value:Array.from({length:MAX_WAVES},()=>new T.Vector2())},uWaves:{value:0}}),
-  sand:mat(SAND_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:PHYS_STEP},uStride:{value:1},uErode:{value:o.erode??1}}),
+  sand:mat(SAND_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:PHYS_STEP},uStride:{value:1},uSlim:{value:0},uErode:{value:o.erode??1}}),
   stamp:mat(STAMP_FS,{uS:nul(),uB:{value:base},uMode:{value:0},uSegs:{value:0},uSeg:{value:v4(MAX_SEGS)},uArc:{value:new Array(MAX_SEGS).fill(0)},uP:{value:new T.Vector4()},uQ:{value:new T.Vector4()}}),
   refit:mat(REFIT_FS,{uW:nul(),uS:nul(),uOld:nul(),uAll:{value:0},uStir:{value:new T.Vector4()},uPush:{value:new T.Vector4()}}),show:mat(SHOW_FS,{uW:nul(),uS:nul(),uB:{value:base}}),
   copy:mat(COPY_FS,{uW:nul(),uS:nul(),uOld:nul(),uB:{value:base},uHalf:{value:cc}},true),fill:mat(FILL_FS,{uB:{value:base},uFrom:nul(),uS:nul(),uMode:{value:0}}),snap:mat(SNAP_FS,{uS:nul(),uB:{value:base}})};
@@ -89,7 +89,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
  /** what the copy says about each tile: water moving, sand moving, wet */
  function learn(){let bad=0;deepest=PHYS_SEA-FLOOR;wetTile.fill(0);moveW.fill(0);moveS.fill(0);
   for(let z=0,i=0;z<cr;z++)for(let x=0;x<cc;x++,i+=4){const t=Math.floor(z/per)*W.nx+Math.floor(x/per),b=seen[i+2],d=seen[i+1];if(!(b<1e6)){bad++;continue;}const mv=Math.floor(b/10),v=b-mv*10;
-   if(d>.003&&v>.035)moveW[t]=1;if(mv>=4)moveS[t]=1;if(seen[i+3]>=2)wetTile[t]=1;if(v>.2&&d>deepest)deepest=d;}
+   if(d>.003&&v>.035)moveW[t]=1;if(mv>=14)moveS[t]=1;/* 0.14 mm a step: slower than that nobody sees it, it may stop */if(seen[i+3]>=2)wetTile[t]=1;if(v>.2&&d>deepest)deepest=d;}
   stats.bad=bad;for(let i=0;i<nT;i++){if(moveW[i])W.spread(i,14);if(moveS[i])S.spread(i,20);}
   for(const t of towers)if(t.alive&&time>t.up+.8&&towerHealth(t)<.5)t.alive=false;}
 
@@ -104,8 +104,8 @@ export function createSandPhysics(o:SandPhysicsOpts){
   for(let i=0;i<p.length-1;){const segs:number[][]=[],arcs:number[]=[];for(;i<p.length-1&&segs.length<MAX_SEGS;i++){segs.push([p[i][0],p[i][1],p[i+1][0],p[i+1][1]]);arcs.push(arc);arc+=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);}out.push({mode,segs,arcs,P,Q,raise});}return out;}
  function stamp(j:Job,mask:Uint8Array,main:T.InstancedBufferGeometry){const u=bind(M.stamp).uniforms;u.uMode.value=j.mode;u.uSegs.value=j.segs.length;j.segs.forEach((s,i)=>{(u.uSeg.value as T.Vector4[])[i].fromArray(s);(u.uArc.value as number[])[i]=j.arcs[i];});
   (u.uP.value as T.Vector4).fromArray(j.P);(u.uQ.value as T.Vector4).fromArray(j.Q);pass(M.stamp,sand,mask,main);
-  if(j.raise||j.stir)refit(mask,main,j.raise,j.stir);}
- function refit(mask:Uint8Array,main:T.InstancedBufferGeometry,raise:boolean,s?:number[]){const m=bind(M.refit,raise?sand.b:sand.a),u=m.uniforms;(u.uStir.value as T.Vector4).set(s?s[0]:0,s?s[1]:0,s?s[2]:0,s?s[3]:0);(u.uPush.value as T.Vector4).set(s?s[4]:0,s?s[5]:0,0,0);pass(m,water,mask,main);}
+  if(j.raise||j.stir)refit(mask,main,j.raise,j.mode===3,j.stir);}
+ function refit(mask:Uint8Array,main:T.InstancedBufferGeometry,raise:boolean,dug:boolean,s?:number[]){const m=bind(M.refit,raise||dug?sand.b:sand.a),u=m.uniforms;u.uAll.value=dug?1:0;(u.uStir.value as T.Vector4).set(s?s[0]:0,s?s[1]:0,s?s[2]:0,s?s[3]:0);(u.uPush.value as T.Vector4).set(s?s[4]:0,s?s[5]:0,0,0);pass(m,water,mask,main);}
  const ease=(x:number)=>1-(1-x)*(1-x);
 
  /** a stroke on the CPU's copy, in the same shapes as STAMP_FS: picking follows the player's own hand at once */
@@ -140,27 +140,31 @@ export function createSandPhysics(o:SandPhysicsOpts){
   u.uWaves.value=k;if(k)W.touch(0,0,cols-1,Math.ceil(3/cell),14);return top;}
 
  // ---- a step
+ const far=[...new Set([.2,.12,.08].map(m=>Math.max(2,Math.round(m/cell))))];
  const sMask=new Uint8Array(nT),shown=new Uint8Array(nT),dry=new Float32Array(nT),lastSand=new Float64Array(nT),deep=new Uint8Array(nT);let turn=0;
- for(let i=0;i<nT;i++){const x=i%W.nx,z=Math.floor(i/W.nx),zz=Math.min(rows-1,(z+1)*TILE);let m=-9;for(let a=x*TILE;a<Math.min(cols,(x+1)*TILE);a+=4)m=Math.max(m,baseData[zz*cols+a]);deep[i]=m<PHYS_SEA-.25?1:0;}
+ for(let i=0;i<nT;i++){const x=i%W.nx,z=Math.floor(i/W.nx),zz=Math.min(rows-1,(z+1)*TILE);let m=-9;for(let a=x*TILE;a<Math.min(cols,(x+1)*TILE);a+=4)m=Math.max(m,baseData[zz*cols+a]);deep[i]=m<PHYS_SEA-.42?1:0;}
+ const lastBusy=new Float64Array(nT).fill(-99);let swell=-1;
  function step():boolean{
   time+=PHYS_STEP;const top=feed();
   for(let i=rising.length-1;i>=0;i--){const r=rising[i];r.t+=PHYS_STEP;const p=Math.min(1,r.t/Math.max(.001,r.over));jobs.push({...r.make(ease(p)),box:r.box});wake(r.box);if(p>=1)rising.splice(i,1);}
   const nW=W.tick();S.tick();
   // sand runs where water moves too (not under the deep sea, unless something was built or dug there)
-  for(let i=0;i<nT;i++)sMask[i]=S.mask[i]||(W.mask[i]&&(!deep[i]||built[i]))?1:0;
+  // (a big wave drags sand all the way out: then the deep tiles run too, or what drifts into them would be lost)
+  if(top>.22||deepest>.95)swell=time+15;const all=time<swell;
+  for(let i=0;i<nT;i++){sMask[i]=S.mask[i]||(W.mask[i]&&(all||!deep[i]||built[i]))?1:0;if(sMask[i])lastBusy[i]=time;}
   // wet tiles that sleep still dry: a few a step, each with the time it slept
-  for(let k=Math.ceil(nT/60),g=0;k>0&&g<nT;g++){turn=(turn+1)%nT;if(sMask[turn]||!wetTile[turn]||deep[turn]||time-lastSand[turn]<1.5)continue;sMask[turn]=1;k--;}
+  for(let k=Math.ceil(nT/60),g=0;k>0&&g<nT;g++){turn=(turn+1)%nT;if(sMask[turn]||!wetTile[turn]||deep[turn]||time-lastSand[turn]<1.5||time-lastBusy[turn]>80)continue;/* 80 s: dry by then, or damp for good beside the sea */sMask[turn]=1;k--;}
   let nS=0;for(let i=0;i<nT;i++)if(sMask[i]){nS++;dry[i]=Math.min(30,Math.max(PHYS_STEP,time-lastSand[i]));lastSand[i]=time;}
   applyNow();stats.tilesW=nW;stats.tilesS=nS;if(!nW&&!nS)return false;stats.steps++;
   const mainS=nS?fill(gSand,sMask,null,dry):null;
   if(nW){const main=fill(gWater,W.mask,null),depth=Math.max(PHYS_SEA-FLOOR+top*1.35,deepest+.05),c=Math.sqrt(5*depth);
-   // a wave may not cross more than 0.55 cell a sub-step (0.7 is the bare limit without damping): a giant wave gets more sub-steps, a small one fewer
-   const sub=Math.max(1,Math.min(10,Math.ceil(c*PHYS_STEP/(.55*cell)))),dt=PHYS_STEP/sub;stats.sub=sub;M.flow.uniforms.uDt.value=M.depth.uniforms.uDt.value=dt;M.flow.uniforms.uMax.value=Math.min(4,.6*cell/dt);
+   // a wave may not cross more than half a cell a sub-step (0.7 is the bare limit without damping): a giant wave gets more sub-steps, a small one fewer
+   const sub=Math.max(1,Math.min(10,Math.ceil(c*PHYS_STEP/(.5*cell)))),dt=PHYS_STEP/sub;stats.sub=sub;M.flow.uniforms.uDt.value=M.depth.uniforms.uDt.value=dt;M.flow.uniforms.uMax.value=Math.min(4,.6*cell/dt);
    for(let k=0;k<sub;k++){M.depth.uniforms.uTime.value=time-PHYS_STEP+dt*(k+1);pass(bind(M.flow),water,W.mask,main);pass(bind(M.depth),water,W.mask,main);}}
-  if(mainS){const u=M.sand.uniforms;// long slides first (cells 5, 3, 2 apart, in turns): a tall pile reaches its angle in about a second, not half a minute
+  if(mainS){const u=M.sand.uniforms;// long slides first (cells about 20, 12 and 8 cm apart): a tall pile reaches its angle in about a second, not half a minute
    // (all three while sand slides somewhere, one in turn while only water works; always the same tiles as below, or sand would be made at a tile's edge)
    let sl=false;for(let i=0;i<nT&&!sl;i++)sl=S.mask[i]>0;
-   for(const n of sl?[5,3,2]:[[5,3,2][stats.steps%3]]){u.uStride.value=n;pass(bind(M.sand),sand,sMask,mainS,dry);}u.uStride.value=1;pass(bind(M.sand),sand,sMask,mainS,dry);}
+   for(const n of sl?far:[far[stats.steps%far.length]]){u.uStride.value=n;u.uSlim.value=n===far[0]?(sl?1:far.length):0;pass(bind(M.sand),sand,sMask,mainS,dry);}u.uStride.value=1;pass(bind(M.sand),sand,sMask,mainS,dry);}
   for(let i=0;i<nT;i++)shown[i]=sMask[i]||W.mask[i]?1:0;publish(shown);
   if(++sinceCopy>=6||(wantCopy&&sinceCopy>=3))askCopy();
   return true;}
@@ -169,9 +173,11 @@ export function createSandPhysics(o:SandPhysicsOpts){
  function publish(mask:Uint8Array){let k=0;for(let i=0;i<nT;i++){pub[i]=mask[i]||show.dirty[i]?1:0;k+=pub[i];}if(!k)return;draw(bind(M.show),show.b,fill(gShow,pub,null));show.dirty.set(mask);flip(show);}
 
  // ---- whole-field writes
- function fillAll(P:Pair,mode:number,from:T.Texture|null=null){const u=M.fill.uniforms;u.uFrom.value=from;u.uS.value=P===sand?null:sand.a.texture;u.uMode.value=mode;draw(M.fill,P.b,gAll.g);P.dirty.fill(1);flip(P);}
+ function fillAll(P:Pair,mode:number,from:T.Texture|null=null){const u=M.fill.uniforms;u.uFrom.value=from;u.uS.value=(P===sand?water:sand).a.texture;/* never empty: an integer sampler with no texture is an error */u.uMode.value=mode;draw(M.fill,P.b,gAll.g);P.dirty.fill(1);flip(P);}
  function redraw(){publish(full);publish(full);W.all(20);S.all(30);wantCopy=true;sinceCopy=99;}
  function clear(){jobs.length=0;rising.length=0;ops.length=0;askedAt=opN;stale=fence!==null;}
+ /** three sets a target up when it is first drawn to; until then sampling it gives a texture of the wrong kind (an error with integer targets) */
+ const setUp=()=>{for(const t of [sand.a,sand.b,water.a,water.b,show.a,show.b,small])renderer.initRenderTarget(t);};
  function reset(){guarded(()=>{fillAll(sand,0);fillAll(water,2);redraw();});clear();towers.length=0;built.fill(0);seen.fill(0);
   for(let z=0,i=0;z<cr;z++)for(let x=0;x<cc;x++,i+=4){const b=baseData[Math.min(rows-1,z*4+2)*cols+Math.min(cols-1,x*4+2)];seen[i+3]=.45;seen[i+1]=Math.max(0,PHYS_SEA-b);flow[i]=Math.max(PHYS_SEA,b);flow[i+1]=flow[i+2]=flow[i+3]=0;}}
  /** put a loaded field down (any size, any place: sampled in metres; outside it the beach is untouched) */
@@ -188,7 +194,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const settle=()=>{applyNow();};
  function snapshot():SandShot{const slot=serial%SHOTS;serial++;if(!pool[slot])pool[slot]=half(cols,rows);serials[slot]=serial;guarded(()=>{settle();draw(bind(M.snap),pool[slot],gAll.g);});return {slot,serial,towers:towers.map(t=>({...t})),copy:seen.slice()};}
  /** false = that copy is gone (more than `shots` snapshots ago, or the context was lost). The sea goes on as it is. */
- function restore(s:SandShot):boolean{if(lost||serials[s.slot]!==s.serial)return false;clear();guarded(()=>{fillAll(sand,1,pool[s.slot].texture);refit(full,gAll.g,true);redraw();});
+ function restore(s:SandShot):boolean{if(lost||serials[s.slot]!==s.serial)return false;clear();guarded(()=>{fillAll(sand,1,pool[s.slot].texture);refit(full,gAll.g,true,false);redraw();});
   towers.length=0;for(const t of s.towers)towers.push({...t});built.fill(1);for(let i=0;i<seen.length;i+=4)seen[i]=s.copy[i];return true;}
 
  // ---- the full field (saving): never waits; resolves when the GPU is done
@@ -205,7 +211,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
   else for(const t of s.t??[])if(t[5])tower(t[0],t[1],{flag:t[4],h:t[3],ground:t[2],over:0});return true;}
 
  // ---- a lost context: the last save (or, failing that, the small copy) comes back
- const cv=renderer.domElement,onLost=()=>{lost=true;pbo=null;fence=null;},onBack=()=>{setTimeout(()=>{lost=false;serials.length=0;base.needsUpdate=true;const keep=towers.map(t=>({...t})),b=new Float32Array(cc*cr),p=new Float32Array(cc*cr);
+ const cv=renderer.domElement,onLost=()=>{lost=true;pbo=null;fence=null;},onBack=()=>{setTimeout(()=>{lost=false;setUp();serials.length=0;base.needsUpdate=true;const keep=towers.map(t=>({...t})),b=new Float32Array(cc*cr),p=new Float32Array(cc*cr);
    for(let i=0;i<b.length;i++){b[i]=seen[i*4];const v=seen[i*4+3];p[i]=v>=2?v-2:v;}
    const f=(lastSave&&decodeSave(lastSave))||{area:{x0:area.x0,z0:area.z0,w:cc*4*cell,d:cr*4*cell},cols:cc,rows:cr,built:b,pack:p};reset();setField(f);towers.push(...keep);},0);};
  cv.addEventListener('webglcontextlost',onLost);cv.addEventListener('webglcontextrestored',onBack);
@@ -225,12 +231,12 @@ export function createSandPhysics(o:SandPhysicsOpts){
   for(const j of js){const box=boxOf(j.segs.flatMap(s=>[[s[0],s[1]],[s[2],s[3]]] as SandPt[]),half+.2);mark(box);wake(box);rising.push({t:0,over:p.over??.7,box,make:e=>({...j,P:[half,h,e,p.batter??.07]})});jobs.push({...j,P:[half,h,.08,p.batter??.07],box});}}
  /** Continuous strokes: call every frame with the points the finger passed since the last call (its place again while it rests) and the time that took. */
  function stroke(mode:number,pts:readonly SandPt[],r:number,P:number[],raise:boolean,dt:number){if(!pts.length)return;const line=resample(pts,Math.max(cell*2,r*.35)),box=boxOf(line,r*1.5);mark(box);wake(box);const js=lines(line,mode,P,[0,0,0,0],raise);
-  if(mode!==5){const a=line[0],b=line[line.length-1];if(waterAt(b[0],b[1])>.03){const s=1/Math.max(dt,.016),px=(b[0]-a[0])*s,pz=(b[1]-a[1])*s,L=Math.hypot(px,pz),k=Math.min(.12,L*.08)/(L||1);js[js.length-1].stir=[b[0],b[1],r*1.3,.05,px*k,pz*k];}}for(const j of js)j.box=box;jobs.push(...js);}
+  if(mode!==5){const a=line[0],b=line[line.length-1];if(waterAt(b[0],b[1])>.03){const s=1/Math.max(dt,.016),px=(b[0]-a[0])*s,pz=(b[1]-a[1])*s,L=Math.hypot(px,pz),k=Math.min(.05,L*.03)/(L||1);js[js.length-1].stir=[b[0],b[1],r*1.3,.03,px*k,pz*k];}}for(const j of js)j.box=box;jobs.push(...js);}
  const dig=(pts:readonly SandPt[],dt:number,p:{r?:number;rate?:number;depth?:number;spill?:number}={})=>stroke(3,pts,p.r??.34,[p.r??.34,(p.rate??1.1)*dt,p.depth??.75,p.spill??.22],false,dt);
  const pile=(pts:readonly SandPt[],dt:number,p:{r?:number;rate?:number;max?:number}={})=>stroke(4,pts,p.r??.3,[p.r??.3,(p.rate??1.3)*dt,p.max??1.25,0],true,dt);
  const smooth=(pts:readonly SandPt[],dt:number,p:{r?:number;strength?:number}={})=>stroke(5,pts,p.r??.45,[p.r??.45,Math.min(1,(p.strength??1)*dt*30),0,0],false,dt);
 
- let acc=0,mixV=1,awake=false;reset();
+ let acc=0,mixV=1,awake=false;setUp();reset();
  return {area,cell,cols,rows,towers,waves,stats,format:fmt,
   /** Move on by a frame. At most 3 steps (a slow frame slows the sea, it never piles up work). false = nothing moves: the view may stop drawing. */
   advance(dt:number):boolean{if(lost)return false;takeCopy();acc+=Math.min(dt,PHYS_STEP*3);
@@ -248,7 +254,8 @@ export function createSandPhysics(o:SandPhysicsOpts){
   /** share of a disc standing under more than `d` of water (the goal: > .5 for a quarter second = conceded) */wetShare:(x:number,z:number,r:number,d=.03)=>around(x,z,r,(a,b)=>waterAt(a,b)>d?1:0),
   pick:(org:readonly [number,number,number],dir:readonly [number,number,number])=>rayHit(heightAt,area,org,dir),
   /** GPU memory held (bytes) */get gpuBytes(){return cols*rows*(16*4+16*2+4+8*pool.filter(Boolean).length)+cc*2*cr*16;},
-  /** tests only: exact steps, and waiting for the copy */debug:{steps(n:number){guarded(()=>{for(let i=0;i<n;i++){awake=step();takeCopy(true);}});mixV=1;},sync(){guarded(()=>{takeCopy(true);askCopy();takeCopy(true);});},get sand(){return sand.a;},get water(){return water.a;},baseData,S,W},
+  /** tests only: exact steps, and waiting for the copy */debug:{steps(n:number){guarded(()=>{for(let i=0;i<n;i++){awake=step();takeCopy(true);}});mixV=1;},sync(){guarded(()=>{takeCopy(true);askCopy();takeCopy(true);});},get sand(){return sand.a;},get water(){return water.a;},baseData,S,W,
+   /** what keeps tiles awake: [x, z, speed or sand moved (m a step), depth] */moving(){const w:number[][]=[],m:number[][]=[];for(let i=0;i<cc*cr;i++){const b=seen[i*4+2],k=Math.floor(b/10),v=b-k*10,at=[area.x0+(i%cc*4+2)*cell,area.z0+(Math.floor(i/cc)*4+2)*cell];if(v>.035&&seen[i*4+1]>.003)w.push([...at,v,seen[i*4+1]]);if(k>=14)m.push([...at,k*1e-5,seen[i*4+1]]);}return {w,s:m};}},
   dispose(){lost=true;cv.removeEventListener('webglcontextlost',onLost);cv.removeEventListener('webglcontextrestored',onBack);for(const r of [sand.a,sand.b,water.a,water.b,show.a,show.b,small,...pool.filter(Boolean)])r.dispose();for(const m of Object.values(M))m.dispose();
    for(const g of geos)g.g.dispose();base.dispose();if(fence)gl.deleteSync(fence);if(pbo)gl.deleteBuffer(pbo);}};
 }
