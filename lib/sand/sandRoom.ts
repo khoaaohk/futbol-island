@@ -18,11 +18,12 @@
 import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
-import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,CRUMBS,standingLines,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
+import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,CRUMBS,standingLines,WALL_FRONT,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
 import {coachLine,fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createClassicEngine,type SandEngine,type SandEngineCtx,type SandObstacle} from './sandEngine';/* SAND-9 */
 import {createSandSound,type SandSoundSim} from './sandSound';/* SAND-8 */
-import {createSandProps,loadProps,saveProps} from './sandProps';import {createSandGrab,type DrawnFlag} from './sandGrab';/* SAND-10 */
+import {createSandProps,loadProps,saveProps} from './sandProps';import {createWallGhost} from './sandGhost';
+import {createSandGrab,type DrawnFlag} from './sandGrab';/* SAND-10 */
 import {sentWave,CHARGE_S} from './sandSea';
 import {standingOn,hidePeople} from './sandStanding';
 import {createDress,dressFor} from './sandDressRoom';
@@ -105,6 +106,7 @@ export function createSandRoom(ports:SandRoomPorts){
  // SAND-4: the cursor ring, the wall's line and the dashed guide lie over everything; the ghost tower is a see-through drum (all the props' program)
  const overMat=mk(PROP_VERT,PROP_FRAG,{...DEF,vertexColors:true,depthTest:false,depthWrite:false,side:T.DoubleSide}),ghostMat=mk(PROP_VERT,PROP_FRAG,{...DEF,vertexColors:true,transparent:true,blending:T.CustomBlending,blendSrc:T.ConstantAlphaFactor,blendDst:T.OneMinusConstantAlphaFactor,blendAlpha:.62});
  const ghost=add(new T.Mesh(towerGeo,ghostMat),2);ghost.visible=false;
+ const wallGhost=createWallGhost(ghostMat,(x,z)=>groundAt(x,z),(x,z)=>sim.canAdd(x,z));add(wallGhost.mesh,2);/* SAND-19 */
  const ring=add(new T.Mesh(mergeGeo([{g:new T.RingGeometry(.86,1,28).rotateX(-Math.PI/2),c:[1,1,1]}]),overMat),3);ring.visible=false;
  const RIB=900,ribGeo=()=>{const g=new T.BufferGeometry(),f=(v:number)=>new T.BufferAttribute(new Float32Array(RIB*18).fill(v),3);const up=f(0);for(let i=0;i<up.count;i++)up.setY(i,1);g.setAttribute('position',f(0));g.setAttribute('normal',up);g.setAttribute('color',f(1));g.setDrawRange(0,0);return g;};
  const lineMesh=add(new T.Mesh(ribGeo(),overMat),3),guideMesh=add(new T.Mesh(ribGeo(),overMat),3);lineMesh.visible=guideMesh.visible=false;
@@ -145,7 +147,16 @@ export function createSandRoom(ports:SandRoomPorts){
   if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
  // crumbs: grains thrown off where packed sand breaks
  const grains=Array.from({length:CRUMBS},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,life:0}));let seen=sim.crumbCount,liveGrains=0;
- function syncCrumbs(dt:number){
+ /** SAND-19: a few grains of the player's own: thrown aside by the spade, poured from the hand, shaken off where a wall or a tower comes up. They share the
+  * sea's grains (one instanced draw, only while some fly). */
+ let mine=0;const spray=(x:number,y:number,z:number,vx:number,vy:number,vz:number,life=.6)=>{const g=grains[mine=(mine+7)%CRUMBS];g.x=x;g.y=y;g.z=z;g.vx=vx;g.vy=vy;g.vz=vz;g.life=life;liveGrains++;},rnd=(a:number)=>(Math.random()-.5)*a;
+ /** metres since the last grain */let shed=0;
+ function shake(s:Stroke,went:number){shed+=went;const n=Math.min(3,Math.floor(shed/.09));if(!n)return;shed=0;for(let i=0;i<n;i++){const x=s.qx+rnd(.3),z=s.qz+rnd(.3),y=heightAt(s.qx,s.qz);if(y<sim.sea)return;
+   if(s.tool==='pile')spray(x,y+.5+rnd(.2),z,0,-.4,0,.42);else if(s.tool==='dig'){const e=Math.random()<.5?1:-1;spray(x,y+.1,z,-s.tz*e*(.7+rnd(.5))-s.tx*.3,1.2+rnd(.5),s.tx*e*(.7+rnd(.5))-s.tz*.3,.55);}}}
+ /** the wall that rises now: its line, metres and seconds */let climb:{line:readonly P2[];len:number;t:number;secs:number;at:number}|null=null;
+ function climbing(dt:number){const c=climb;if(!c)return;c.t+=dt;const front=Math.min(1,c.t/c.secs)*(c.len+WALL_FRONT)-WALL_FRONT*.6/* where the wall is half up (sandEnginePhysics.ts rise) */;while(c.at<Math.min(front,c.len)){let d=c.at,i=1;while(i<c.line.length-1){const L=Math.hypot(c.line[i][0]-c.line[i-1][0],c.line[i][1]-c.line[i-1][1]);if(d<=L)break;d-=L;i++;}const a=c.line[i-1],b=c.line[i],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=Math.random()<.5?1:-1,x=a[0]+(b[0]-a[0])*Math.min(1,d/L),z=a[1]+(b[1]-a[1])*Math.min(1,d/L),nx=-(b[1]-a[1])/L*e,nz=(b[0]-a[0])/L*e;
+   spray(x+nx*.2,groundAt(x,z)+.3,z+nz*.2,nx*(.5+rnd(.3)),.8+rnd(.5),nz*(.5+rnd(.3)));c.at+=Math.max(.16,c.len/22);}if(c.t>=c.secs)climb=null;}
+ function syncCrumbs(dt:number){climbing(dt);
   while(seen<sim.crumbCount){const k=(seen%CRUMBS)*3,g=grains[seen%CRUMBS],a=seen*2.399;g.x=sim.crumbs[k];g.y=sim.crumbs[k+1]+.05;g.z=sim.crumbs[k+2];g.vx=Math.cos(a)*.5;g.vz=Math.sin(a)*.5;g.vy=1.1+(seen%3)*.3;g.life=.7;seen++;if(sim.crumbCount-seen>CRUMBS)seen=sim.crumbCount-CRUMBS;}
   let k=0;for(const g of grains){if(g.life<=0)continue;g.life-=dt;g.vy-=6*dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.z+=g.vz*dt;const s=Math.max(.2,g.life/.7);tmpS.set(s,s,s);tmpM.compose(tmpV.set(g.x,g.y,g.z),tmpQ.identity(),tmpS);crumbMesh.setMatrixAt(k,tmpM);crumbMesh.setColorAt(k,sandInst);k++;}
   liveGrains=k;crumbMesh.count=k;if(k){crumbMesh.instanceMatrix.needsUpdate=true;if(crumbMesh.instanceColor)crumbMesh.instanceColor.needsUpdate=true;}}
@@ -186,7 +197,7 @@ export function createSandRoom(ports:SandRoomPorts){
  //  - Dig / Pile / Smooth: dabs evenly spaced along the path, the same amount a metre at any speed, plus a slower part at rest. Their pen
  //    trails the cursor by a few cm, so a child's wobble comes out as a smooth groove.
  type P2=[number,number];
- type Stroke={id:number;tool:SandTool;/** the cursor on the sand */x:number;z:number;lift:number;/** the sand at pointer-down */was:(x:number,z:number)=>number;/** new since the last drawn frame: client pixels, then sand */px:number[];path:number[];/** where the pointer is heading (the ring and the line only) */ahead:P2|null;
+ type Stroke={/** SAND-19: it began on a tower or a wall and is still inside it */out?:boolean;id:number;tool:SandTool;/** the cursor on the sand */x:number;z:number;lift:number;/** the sand at pointer-down */was:(x:number,z:number)=>number;/** new since the last drawn frame: client pixels, then sand */px:number[];path:number[];/** where the pointer is heading (the ring and the line only) */ahead:P2|null;
   /** the cursor at the last drawn frame */ox:number;oz:number;/** the pen */qx:number;qz:number;/** where the sand was last worked */lx:number;lz:number;/** the pen's direction, the cursor's speed */tx:number;tz:number;v:number;
   /** the wall's line as drawn */line:P2[];/** it began on a wall or tower: it may cut into it */meant:boolean;/** metres worked so far */gone:number;first:boolean;did:boolean;/** SAND-10: wall pieces before it */walls:number;t0:number;touch:boolean};
  let stroke:Stroke|null=null;const ray=new T.Raycaster(),ndc=new T.Vector2(),o=new T.Vector3(),d=new T.Vector3();
@@ -238,9 +249,17 @@ export function createSandRoom(ports:SandRoomPorts){
   for(let i=1;i<raw.length;i++){const [x0,z0]=raw[i-1],[x1,z1]=raw[i],L=Math.hypot(x1-x0,z1-z0);let u=gap-run;while(u<=L){p.push([x0+(x1-x0)*u/L,z0+(z1-z0)*u/L]);u+=gap;}run=L-(u-gap);}
   p.push(raw[raw.length-1]);const n=p.length,sum=new Float64Array((n+1)*2);for(let i=0;i<n;i++){sum[i*2+2]=sum[i*2]+p[i][0];sum[i*2+3]=sum[i*2+1]+p[i][1];}
   return p.map((q,i):P2=>{const w=Math.min(4,i,n-1-i),a=(i-w)*2,b=(i+w+1)*2,m=2*w+1;return w?[(sum[b]-sum[a])/m,(sum[b+1]-sum[a+1])/m]:q;});}
+ /** SAND-19: the line as it is built: its ends stop where sand cannot stand (in the goal, off the beach) instead of sliding along the edge, and it
+  * runs straight into what it joins. */
+ function neat(l:P2[],join:P2|null):P2[]{let a=0,b=l.length;while(a<b&&!sim.canAdd(l[a][0],l[a][1]))a++;while(b>a&&!sim.canAdd(l[b-1][0],l[b-1][1]))b--;const o=b-a>1?l.slice(a,b):l;
+  if(join){while(o.length>1&&Math.hypot(o[o.length-1][0]-join[0],o[o.length-1][1]-join[1])<.45)o.pop();o.push(join);}return o;}
  const lineLen=(p:readonly P2[])=>{let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return L;};
+ /** SAND-19: the wall that stands here: its nearest end, else the nearest point of its line. A stroke that begins or ends on a wall grows out of it, without a crack. */
+ function onWall(x:number,z:number):P2|null{let best:P2|null=null,d=.5,mid:P2|null=null,m=.36;for(const l of standingLines(sim.walls,eng.up))for(let i=0;i<l.length;i++){const q=l[i];
+   if(i===0||i===l.length-1){const far=Math.hypot(q[0]-x,q[1]-z);if(far<d){d=far;best=[q[0],q[1]];}}if(i){const a=l[i-1],u=q[0]-a[0],v=q[1]-a[1],k=Math.max(0,Math.min(1,((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1))),px=a[0]+u*k,pz=a[1]+v*k,far=Math.hypot(px-x,pz-z);if(far<m){m=far;mid=[px,pz];}}}
+  return best??mid;}
  /** Where a line that ends here would join: its own start (the shape closes) or a tower near by. */
- function joinAt(s:Stroke):P2|null{const a=s.line[0],long=lineLen(s.line)>1.6;if(long&&Math.hypot(s.x-a[0],s.z-a[1])<.6)return [a[0],a[1]];const t=sim.snap(s.x,s.z,.6);return t&&(long||Math.hypot(t.x-a[0],t.z-a[1])>.7)?[t.x,t.z]:null;}
+ function joinAt(s:Stroke):P2|null{const a=s.line[0],long=lineLen(s.line)>1.6;if(long&&Math.hypot(s.x-a[0],s.z-a[1])<.6)return [a[0],a[1]];const t=sim.snap(s.x,s.z,.6);if(t)return long||Math.hypot(t.x-a[0],t.z-a[1])>.7?[t.x,t.z]:null;const w=onWall(s.x,s.z);return w&&Math.hypot(w[0]-a[0],w[1]-a[1])>.7?w:null;}
  /** Where a tower would land: on the tower under the cursor (its flag changes), on a wall's corner or end, on its line, or right here. */
  function towerSpot(p:{x:number;z:number}):{x:number;z:number;on:SandTower|null;guide:P2[]|null}|null{
   let on:SandTower|null=null,bd=.5;for(const t of sim.towers)if(t.alive||flagSand(t)>=Math.min(t.g,groundAt(t.x,t.z))-.08){const q=Math.hypot(t.x-p.x,t.z-p.z);if(q<bd){bd=q;on=t;}}if(on)return {x:on.x,z:on.z,on,guide:null};
@@ -252,7 +271,7 @@ export function createSandRoom(ports:SandRoomPorts){
     if(i){const a=l[i-1],dx=q[0]-a[0],dz=q[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1))),c:P2=[a[0]+dx*t,a[1]+dz*t],e=Math.hypot(c[0]-p.x,c[1]-p.z);if(e<ld&&free(c)){ld=e;mid=c;midG=l;}}}
   if(best)return {x:best[0],z:best[1],on:null,guide};if(mid)return {x:mid[0],z:mid[1],on:null,guide:midG};const q=sim.towerPlace(p.x,p.z);return q&&{...q,on:null,guide:null};}
  let hoverAt=0,lastInput=-1e4;
- function hidePreview(){ghost.visible=guideMesh.visible=lineMesh.visible=ring.visible=false;}
+ function hidePreview(){wallGhost.hide();ghost.visible=guideMesh.visible=lineMesh.visible=ring.visible=false;}
  /** The tower that would land here: its ring, a pale ghost, and the wall it joins as a dashed line. */
  function preview(cx:number,cy:number){hoverAt=performance.now();const p=pick(cx,cy),t=p&&towerSpot(p);if(!t){hidePreview();return;}
   const g=Math.min(heightAt(t.x,t.z),baseAt(t.z)+.3),low=Math.min(g,groundAt(t.x,t.z))-.04;ghost.visible=!t.on?.alive;ghost.matrix.compose(tmpV.set(t.x,low,t.z),tmpQ.identity(),tmpS.set(1,g+TOWER.h-low,1));ghost.matrixWorldNeedsUpdate=true;
@@ -263,7 +282,7 @@ export function createSandRoom(ports:SandRoomPorts){
   if(grab.press(id,cx,cy,touch)){/* SAND-10: it began on the ball, the goal or a flag */plan.begin();built();cursor('grabbing');wake();return;}
   const wallsWere=sim.walls.length;const p=pick(cx,cy-ahead(touch));if(!p)return;
   const tool=state.tool;plan.begin();built();stroke={id,tool,x:p.x,z:p.z,lift:p.lift,was:eng.frozen(),px:[],path:[],ahead:null,ox:p.x,oz:p.z,qx:p.x,qz:p.z,lx:p.x,lz:p.z,tx:0,tz:0,v:0,line:[[p.x,p.z]],first:true,meant:sim.onBuilt(p.x,p.z),gone:0,did:false,walls:wallsWere,t0:performance.now(),touch};
-  if(tool==='wall'){const t=sim.snap(p.x,p.z,.6);if(t)stroke.line=[[t.x,t.z],[p.x,p.z]];}
+  if(tool==='wall'){const t=sim.snap(p.x,p.z,.6);const w=t?null:onWall(p.x,p.z);if(t||w){stroke.line=[t?[t.x,t.z]:w!];stroke.out=true;}/* it leaves from there: no kink back to where the finger came down */}
   if(tool==='tower')preview(cx,cy-ahead(touch));else showRing(p,tool);wake();sound.press(stroke,heardSim);/* SAND-8 */}
  /** One point of the stroke, on the sand. */
  function move(s:Stroke,cx:number,cy:number){const y=cy-ahead(s.touch);
@@ -280,10 +299,10 @@ export function createSandRoom(ports:SandRoomPorts){
  function dab(s:Stroke,x:number,z:number,amount:number,still:boolean){if(!(amount>0))return;
   const r=s.tool==='dig'?sim.dig(x,z,BRUSH.dig.r,amount,still?0:s.tx,still?0:s.tz,s.meant):s.tool==='pile'?sim.pile(x,z,BRUSH.pile.r,amount):sim.smooth(x,z,BRUSH.smooth.r,amount,s.meant);sound.dab(r!==null);/* SAND-8 */if(r!==null){s.did=true;dirty=true;}}
  /** Work the stroke's new points in (once a drawn frame; `last` = the pointer went up). */
- function work(dt:number,last=false){if(sim.rising&&sim.rise(dt))dirty=true;built();const s=stroke;if(!s)return;
+ function work(dt:number,last=false){if(sim.rising&&sim.rise(dt))dirty=true;built();const s=stroke;if(!s){if(wallGhost.mesh.visible&&!sim.rising)wallGhost.hide();return;}
   for(let i=0;i<s.px.length;i+=2)move(s,s.px[i],s.px[i+1]);if(!s.px.length)s.ahead=null;s.px.length=0;const at=tip(s);if(s.tool==='tower')return;if(!last)showRing(at,s.tool);if(s.tool==='flag')return;
-  if(s.tool==='wall'){for(let i=0;i<s.path.length;i+=2){const e=s.line[s.line.length-1];if(Math.hypot(s.path[i]-e[0],s.path[i+1]-e[1])>.015)s.line.push([s.path[i],s.path[i+1]]);}s.path.length=0;
-   if(!last){const l=soften(s.line);l.push([at.x,at.z]);ribbon(lineMesh,l,coarse?5:7,0);const j=joinAt(s);if(j)showRing({x:j[0],z:j[1]},'flag');}return;}
+  if(s.tool==='wall'){for(let i=0;i<s.path.length;i+=2){const e=s.line[s.line.length-1],far=Math.hypot(s.path[i]-e[0],s.path[i+1]-e[1]);if(s.out&&far<.45)continue;s.out=false;if(far>.015)s.line.push([s.path[i],s.path[i+1]]);}s.path.length=0;
+   if(!last){const l=soften(s.line);l.push([at.x,at.z]);ribbon(lineMesh,l,coarse?5:7,0);wallGhost.show(l,state.size);const j=joinAt(s);if(j)showRing({x:j[0],z:j[1]},'flag');}return;}
   const B=BRUSH[s.tool],Q:number[]=[];let px=s.ox,pz=s.oz,went=0;
   const step=(k:number,x:number,z:number)=>{const nx=s.qx+(x-s.qx)*k,nz=s.qz+(z-s.qz)*k,L=Math.hypot(nx-s.qx,nz-s.qz);if(L<1e-5)return;
    const w=s.tx===0&&s.tz===0?1:1-Math.exp(-L/.2),ax=s.tx+((nx-s.qx)/L-s.tx)*w,az=s.tz+((nz-s.qz)/L-s.tz)*w,A=Math.hypot(ax,az);if(A>.05){s.tx=ax/A;s.tz=az/A;}s.qx=nx;s.qz=nz;Q.push(nx,nz);};
@@ -294,15 +313,16 @@ export function createSandRoom(ports:SandRoomPorts){
   if(total>1e-4){const n=Math.min(64,Math.ceil(total/(B.r*.25))),gap=total/n,amount=B.pass/(1.067*B.r)*gap;let next=gap*.5,run=0,x=s.lx,z=s.lz;
    for(let i=0;i<Q.length;i+=2){const ex=Q[i],ez=Q[i+1],L=Math.hypot(ex-x,ez-z);while(L>0&&next<=run+L+1e-9){const u=(next-run)/L;dab(s,x+(ex-x)*u,z+(ez-z)*u,s.tool==='smooth'?amount:amount*Math.min(1,.5+.5*s.gone/B.r)/* the first tap already did part of it: no deep spot where a stroke began */,false);s.gone+=gap;next+=gap;}run+=L;x=ex;z=ez;}
    s.lx=x;s.lz=z;}
-  if(dt>0){s.v+=(went/dt-s.v)*Math.min(1,dt*12);dab(s,s.qx,s.qz,Math.max(0,1-s.v/.5)*B.rest*dt,true);}}
+  shake(s,went);if(dt>0){s.v+=(went/dt-s.v)*Math.min(1,dt*12);dab(s,s.qx,s.qz,Math.max(0,1-s.v/.5)*B.rest*dt,true);}}
  function end(cancel=false){const s=stroke;if(!s)return;if(!cancel)work(0,true);stroke=null;lastStroke=performance.now();hidePreview();sound.lift();/* SAND-8 */
   if(cancel){plan.end(s.did);if(s.did)plan.undo();touched();return;}
   if(s.tool==='tower'){const t=towerSpot(s);if(t?.on&&!t.on.alive){/* a flag on a melted mound: its tower comes back */if(sim.tower(t.x,t.z,Math.max(0,t.on.flag),true,.3)!==null)s.did=true;}
    else if(t?.on){t.on.flag=(t.on.flag<0?sim.towers.indexOf(t.on)/* SAND-10: a bare tower gets a flag */:t.on.flag+1)%FLAG_COLOURS.length;s.did=true;}else if(t&&sim.tower(t.x,t.z,sim.towers.length%FLAG_COLOURS.length,true,.3)!==null)s.did=true;
+   if(s.did&&t&&!t.on?.alive)for(let i=0;i<9;i++){const a=i*.698+rnd(.4),c=Math.cos(a),q=Math.sin(a);spray(t.x+c*.5,groundAt(t.x,t.z)+.12,t.z+q*.5,c*(.8+rnd(.4)),.9+rnd(.5),q*(.8+rnd(.4)),.5);}
    if(s.did)sound.built(t?.on?.alive?'flag':'tower',.3);/* SAND-8 */}
-  else if(s.tool==='wall'){const j=joinAt(s);let l=soften(s.line);if(j)l.push(j);
+  else if(s.tool==='wall'){const j=joinAt(s);let l=neat(soften(s.line),j);
    if(lineLen(l)<.35){/* a tap: a short piece of wall along the shore (longer from the middle of a tower, or it could not be seen) */const p=sim.nearest(s.x,s.z,1),half=sim.snap(s.x,s.z,TOWER.r)?.9:.45;l=p?[[p.x-half,p.z],[p.x+half,p.z]]:[];}
-   if(l.length>1&&sim.wallPath(l,state.size,Math.min(.7,.4+lineLen(l)*.03))!==null){s.did=true;sound.built('wall',Math.min(.7,.4+lineLen(l)*.03));/* SAND-8 */}}
+   if(l.length>1&&sim.wallPath(l,state.size,Math.min(.7,.4+lineLen(l)*.03))!==null){s.did=true;wallGhost.show(l,state.size,true);/* the wall rises in it */climb={line:l,len:lineLen(l),t:0,secs:Math.min(.7,.4+lineLen(l)*.03),at:0};sound.built('wall',Math.min(.7,.4+lineLen(l)*.03));/* SAND-8 */}}
   else if(s.tool==='flag'){const t=sim.flagAt(s.x,s.z);if(t){t.flag=(t.flag+1)%FLAG_COLOURS.length;s.did=true;}}
   if(s.did&&(s.tool==='tower'||s.tool==='wall')&&props.makeRoom(Math.min(s.walls,sim.walls.length)))syncTowers(0);/* SAND-10: the ball or a flag under it hops aside */
   plan.end(s.did);touched();if(s.did){later=s.tool;built();}}
@@ -417,7 +437,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();openShore(null);shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();openShore(null);shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */
@@ -430,7 +450,7 @@ export function createSandRoom(ports:SandRoomPorts){
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
    hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
    aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);eng.clearGround?.((standing?.userData.stands as ((x:number,z:number,r:number)=>boolean)|undefined)??(()=>false));}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);
-   if(eng.kind==='physics')try{const all=[ghost,ring,lineMesh,guideMesh],was=all.map(o=>o.visible),n=crumbMesh.count;for(const o of all)o.visible=true;crumbMesh.count=1;placeCamera();plain(view,cam);all.forEach((o,i)=>{o.visible=was[i];});crumbMesh.count=n;}catch{/* not warmed */}/* SAND-9: every program is ready before the first frame */
+   if(eng.kind==='physics')try{const all=root.children.filter(o=>!o.visible)/* SAND-19: the hand's ring and marks too */,was=all.map(o=>o.visible),n=crumbMesh.count;for(const o of all)o.visible=true;crumbMesh.count=1;placeCamera();plain(view,cam);all.forEach((o,i)=>{o.visible=was[i];});crumbMesh.count=n;}catch{/* not warmed */}/* SAND-9: every program is ready before the first frame */
    window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
   attach(node:HTMLElement|null){if(el===node)return;el=node;measure();if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('pointerleave',left);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
