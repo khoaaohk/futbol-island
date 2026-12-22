@@ -127,12 +127,13 @@ ok('6 plan: undo, reset, save',()=>{mem.clear();const spot=P.sandSpot('north-wes
  saved.s=.35;saved.b=4;delete saved.w;mem.set(P.SAND_SAVE_KEY,JSON.stringify({v:1,spots:{'north-west':saved},paid:{day:'d0',n:3}}));const o=S.createSandSim(S.GRID_LIGHT);assert.equal(P.loadSpot(o,spot),true,'an old save loads');near(o.volume(),b.volume(),1e-6,'the same castle');
  mem.set(P.SAND_SAVE_KEY,'{"v":1,"spots":{"north-west":{"c":3,"r":3,"h":"!!","t":[],"s":1}}}');assert.equal(P.loadSpot(S.createSandSim(S.GRID_LIGHT),spot),false,'a broken save = the coach shape');});
 
-ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,6);const ids=new Set(P.SAND_SPOTS.map(s=>s.id));assert.equal(ids.size,6);
+ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,8);const ids=new Set(P.SAND_SPOTS.map(s=>s.id));assert.equal(ids.size,8);for(const id of ['north-west','north-east','palm-coast','south-east','coral-cay','summit'])assert.ok(ids.has(id),'a castle saved at '+id+' keeps its beach');assert.equal(P.SAND_SPOTS.filter(s=>s.bar).length,1);
  for(const s of P.SAND_SPOTS){near(Math.hypot(s.sx,s.sz),1,.01,s.id+' sea direction');assert.ok(s.title.length<=26&&s.lesson.length<=64,s.id+' text fits a phone');
+  if(s.bar){/* SAND-13: wider than the classic plot; its preview comes from its own lines */const f=P.previewField(s);assert.equal(f.towers.length,s.preset.towers.length);assert.ok(Math.max(...f.bump)>.5);continue;}
   const sim=S.createSandSim(S.GRID_LIGHT);P.applyPreset(sim,s.preset);assert.equal(sim.towers.length,s.preset.towers.length,s.id+': every tower stands');
   const g=P.spotToWorld(s,8,9.5);near(g.x,s.x,1e-9,'the anchor');const sea=P.spotToWorld(s,8,3.5);near((sea.x-s.x)*s.sx+(sea.z-s.z)*s.sz,6,.01,s.id+': plot z runs inland');
   const r=P.spotToWorld(s,9,9.5),cross=(r.x-s.x)*(-s.sz)-(r.z-s.z)*(-s.sx);near(Math.abs(cross),1,.01,'x runs along the shore');}
- for(let i=0;i<P.SAND_SPOTS.length;i++)for(let j=i+1;j<P.SAND_SPOTS.length;j++)assert.ok(Math.hypot(P.SAND_SPOTS[i].x-P.SAND_SPOTS[j].x,P.SAND_SPOTS[i].z-P.SAND_SPOTS[j].z)>40,'spots are on different stretches of shore');});
+ for(let i=0;i<P.SAND_SPOTS.length;i++)for(let j=i+1;j<P.SAND_SPOTS.length;j++)assert.ok(Math.hypot(P.SAND_SPOTS[i].x-P.SAND_SPOTS[j].x,P.SAND_SPOTS[i].z-P.SAND_SPOTS[j].z)>90,'spots are on different stretches of shore');});
 
 ok('7b coach + wave report',()=>{const R=(o={})=>({sent:false,strength:0,dry:true,touched:true,round:false,moat:false,fell:0,towers:3,...o});
  for(const r of [R(),R({round:true}),R({moat:true}),R({fell:1}),R({dry:false}),R({touched:false}),R({touched:false,towers:0})])for(let k=0;k<4;k++){const l=P.coachLine(r,k);assert.ok(l.length>20&&l.length<=66,'one short line: '+l);assert.ok(!/left|right|conceded|lost|bucket|out of sand/i.test(l),l);}

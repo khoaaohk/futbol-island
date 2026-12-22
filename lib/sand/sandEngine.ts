@@ -60,7 +60,7 @@ export function createClassicEngine({renderer,render,spot}:SandEngineCtx):SandEn
  let detail:SandDetail|null=null;
  if(detailFormat)try{detail=createSandDetail({renderer,render,sim,coarse:field,format:detailFormat,size:grid===GRID_ULTRA?DETAIL_ULTRA:DETAIL_FINE});sim.setHook(detail.hook);}catch(e){console.error('sand detail off',e);detail=null;}
  const plan=createSandPlan(sim,loadSpot(sim,spot));surf.push(0);
- const uniforms:Record<string,T.IUniform>={uField:{value:surf.field},uFoam:{value:surf.foam},uRaw:{value:field},uEdge:{value:surf.edge},uDetail:{value:(detail?detail.texture:field) as T.Texture},uDCell:{value:detail?detail.cellF:sim.cell},uCellM:{value:sim.cell}};
+ const uniforms:Record<string,T.IUniform>={uField:{value:surf.field},uFoam:{value:surf.foam},uFlow:{value:surf.flow},uRaw:{value:field},uEdge:{value:surf.edge},uDetail:{value:(detail?detail.texture:field) as T.Texture},uDCell:{value:detail?detail.cellF:sim.cell},uCellM:{value:sim.cell}};
  const bilinear=(f:Float32Array,x:number,z:number)=>{const u=Math.max(0,Math.min(cols-1.001,x/sim.cell-.5)),v=Math.max(0,Math.min(rows-1.001,z/sim.cell-.5)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*cols+i;
   return (f[k]*(1-a)+f[k+1]*a)*(1-b)+(f[k+cols]*(1-a)+f[k+cols+1]*a)*b;};
  const cellOf=(x:number,z:number)=>Math.max(0,Math.min(rows-1,Math.floor(z/sim.cell)))*cols+Math.max(0,Math.min(cols-1,Math.floor(x/sim.cell)));

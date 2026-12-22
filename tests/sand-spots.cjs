@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// sand-spots (SAND-13, switch lag_sand): the eight castle beaches against the town the game really builds (with the west extension's coast,
+// as players have it): on sand, facing the sea at the right distance, nothing standing in the castle's area, clear of paths, rails, fishing
+// posts and prompts, spread over the map; the sandbar lies on the crest with water on both sides and leaves a lane to walk past.
+// Run: node tests/sand-spots.cjs (about a minute: it builds the town)
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
+(async()=>{const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
+const cache=new Map(),store=new Map(),gradient={addColorStop(){}},g2=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
+const context=vm.createContext({console,Math,Set,Map,performance,Date,URLSearchParams,Float32Array,Float64Array,Uint8Array,Int8Array,Int16Array,Uint16Array,Uint32Array,Int32Array,window:{addEventListener(){},removeEventListener(){},matchMedia:()=>({matches:false}),location:{search:''}},requestAnimationFrame:()=>1,setTimeout:()=>1,setInterval:()=>1,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},document:{createElement:()=>({width:0,height:0,getContext:()=>g2})}});
+function load(name){const file=path.resolve(base,name);if(cache.has(file))return cache.get(file);const mod={exports:{}};cache.set(file,mod.exports);const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ vm.runInContext('(function(exports,module,require){'+code+'\n})',context)(mod.exports,mod,q=>{if(q==='three')return T;if(q.includes('BufferGeometryUtils'))return utils;if(!q.startsWith('.')&&!q.startsWith('@/'))return req(q);let f=q.startsWith('@/')?path.join(base,q.slice(2)):path.resolve(path.dirname(file),q);for(const e of ['.ts','.tsx','/index.ts','.json',''])if(fs.existsSync(f+e)&&fs.statSync(f+e).isFile()){f+=e;break;}return f.endsWith('.json')?JSON.parse(fs.readFileSync(f,'utf8')):load(f);});cache.set(file,mod.exports);return mod.exports;}
+context.__fiStadium2Land=load('lib/town/stadium2Land.ts');
+const S=load('lib/sand/sandSpots.ts'),I=load('lib/town/shoreline.ts'),C=load('lib/town/coralCay.ts'),U=load('lib/town/summitIsle.ts'),F=load('lib/town/fishing/fishSpots.ts'),R=load('lib/town/trainTrack.ts'),{onLand}=load('lib/town/landmass.ts');
+const world=load('lib/town/world.ts').buildTown(new T.Scene()),obs=[...world.obstacles,...world.buildings];console.log('town built: '+obs.length+' things');
+const sand=(x,z)=>U.onSummitSandbar(x,z)||I.onIsland(x,z)||C.onCay(x,z)||U.onSummitIsle(x,z);
+const ok=(n,f)=>{f();console.log('ok  '+n);};
+for(const s of S.SAND_SPOTS)ok(s.id+' ('+s.place+')',()=>{const at=(x,z)=>S.spotToWorld(s,x,z);
+ // sand under the castle's ground, sea in front of it
+ const wide=s.bar?[7.6,9.5,11.4]:[5,7,9,11,13];for(const x of [2,5,8,11,14])for(const z of wide){const p=at(x,z);assert.ok(sand(p.x,p.z),`sand at ${x}, ${z}`);}
+ for(const x of [3,8,13]){const p=at(x,s.bar?3.4:1.2);assert.ok(!onLand(p.x,p.z),'open sea in front at '+x);if(s.bar){const q=at(x,15.6);assert.ok(!onLand(q.x,q.z),'... and behind it at '+x);}}
+ {let shore=9.5;while(shore>-2){const p=at(8,shore);if(!sand(p.x,p.z))break;shore-=.1;}assert.ok(s.bar?shore>6&&shore<8:shore>2.2&&shore<4.6,'the shore is at plot z '+shore.toFixed(1));}
+ // nothing stands where a castle goes; the rocks of the cove stand beside it
+ for(const o of obs){const u=o.x-s.x,v=o.z-s.z,ix=-s.sx,iz=-s.sz,x=u*iz-v*ix+8,z=u*ix+v*iz+9.5,r=Math.min(o.w,o.d)/2;if(x>2.4-r&&x<13.6+r&&z>4.6-r&&z<14+r)assert.fail(`${s.id}: something stands at ${x.toFixed(1)}, ${z.toFixed(1)} (${o.w} x ${o.d})`);}
+ for(const p of I.NORTH_BEACH_PATHS)assert.ok(Math.max(Math.abs(p.x-s.x)-p.w/2,Math.abs(p.z-s.z)-p.d/2)>8,'clear of the beach paths');
+ for(const f of F.FISH_SPOTS)assert.ok(Math.hypot(f.x-s.x,f.z-s.z)>S.SAND_REACH+8,'clear of the Fish prompt of '+f.id);
+ const rail=R.trackNearest(s.x,s.z,32);if(rail)assert.ok(rail.d>9,'the railway is '+rail.d.toFixed(1)+' m away');});
+ok('spread: always one near, never two together',()=>{const L=S.SAND_SPOTS;for(const a of L){const d=Math.min(...L.filter(b=>b!==a).map(b=>Math.hypot(a.x-b.x,a.z-b.z)));assert.ok(d>55,a.id+' '+d);}});
+ok('sandbar: half of it stays free to walk',()=>{const s=S.sandSpot('sandbar');let n=0;for(let z=9.6;z<11.7;z+=.1){const p=S.spotToWorld(s,8,z);if(U.onSummitSandbar(p.x,p.z))n++;}assert.ok(n>=18,'lane '+n/10+' m');});
+console.log('sand-spots: all passed');})().catch(e=>{console.error(e.message);process.exit(1);});
