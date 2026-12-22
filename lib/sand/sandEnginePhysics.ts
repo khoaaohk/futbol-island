@@ -39,7 +39,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelF
  vec2 uv=vUv,e=.6/vec2(uN);vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 q=uv+e*vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);s+=.25*mix(texture(uPA,q),texture(uNA,q),uMix);}
  float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);{vec2 r=3./vec2(uN);float a=0.;for(int i=0;i<4;i++){vec2 q=uv+r*vec2(i<2?-1.:1.,(i&1)==0?-.6:.6)*((i==1||i==2)?1.:.7);a+=.25*mix(texture(uPA,q).b,texture(uNA,q).b,uMix);}c.b=mix(s.b,a,.65);}/* wet fades into dry, no cut edge */
  /* churned and deep water shows no single cells and no hard creases: its surface is read a hand's width wide */
- {float dw=c.g+${PHYS_SEA}-base-c.r,k=.85*max(smoothstep(.12,.3,dw),smoothstep(.25,.7,c.a)*smoothstep(.01,.04,dw));if(k>.01){vec2 r=2.6/vec2(uN);float a=0.;for(int i=0;i<8;i++){float t=float(i)*.7853982;vec2 q=uv+r*vec2(cos(t),sin(t));a+=mix(texture(uPA,q).g,texture(uNA,q).g,uMix);}c.g=mix(c.g,a*.125,k);}}
+ {float dw=c.g+${PHYS_SEA}-base-c.r,k=.85*max(smoothstep(.03,.14,dw),smoothstep(.25,.7,c.a)*smoothstep(.01,.04,dw));if(k>.01){vec2 r=2.6/vec2(uN);float a=0.;for(int i=0;i<8;i++){float t=float(i)*.7853982;vec2 q=uv+r*vec2(cos(t),sin(t));a+=mix(texture(uPA,q).g,texture(uNA,q).g,uMix);}c.g=mix(c.g,a*.125,k);}}
  float lv=c.g+${PHYS_SEA},d=lv-base-c.r;d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,max(d,0.),c.b,c.r);}`;
 /** SAND-6's white water, from this simulation: born where a front is steep and climbing or runs into something, then carried by the flow. */
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uV;uniform float uDt,uE;

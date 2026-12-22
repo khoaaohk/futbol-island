@@ -69,7 +69,7 @@ ok('9 the hand',()=>{const {props,sim,step,plan}=beach();const cam=new T.Perspec
  // the ball lies in front of the goal and wins; 44 px for a finger
  let p=ballPx();assert.ok(g.press(1,p.x,p.y,false));assert.equal(g.held.kind,'ball');const y0=meshes[1].matrix.elements[13];g.frame(1/60);const y1=meshes[1].matrix.elements[13];g.frame(1/60);assert.ok(meshes[1].matrix.elements[13]>y0+.08&&y1>0,'it is up within two frames');assert.equal(g.release().did,false,'a tap moves nothing');for(let i=0;i<30;i++)g.frame(1/60);
  assert.ok(g.press(1,p.x,p.y+21,true)&&g.held.kind==='ball','21 px off still counts for a finger');g.release(true);
- p=goal();assert.ok(g.press(1,p.x,p.y,false));assert.equal(g.held.kind,'goal');g.release(true);
+ p=goal();assert.ok(g.press(1,p.x,p.y,false));assert.equal(g.held.kind,'goal');g.move(p.x+60,p.y+20);g.frame(1/60);const e=meshes[0].matrix.elements;assert.ok(Math.hypot(e[12]-props.goal.x,e[14]-props.goal.z)>.3,'the goal is off its place');at(g.goalAt,e[12],e[14]);/* its shadow is under it */g.release(true);for(let i=0;i<40;i++)g.frame(1/60);at(g.goalAt,props.goal.x,props.goal.z);
  // move the ball: it lands where the finger goes, its foot as far from the finger as at the press
  const to=scr(3,S.baseAt(5.5),5.5);let r=drag(ballPx(),{x:to.x,y:to.y-14});assert.ok(r.did&&r.kind==='ball');near(props.ball.x,3,.5,'x');near(props.ball.z,5.5,.7,'z');
  r=drag(goal(),{x:goal().x-280,y:goal().y});assert.ok(r.did&&Math.abs(props.goal.x-8)>1.5);plan.undo();sync();at(props.goal,8,10.2);
