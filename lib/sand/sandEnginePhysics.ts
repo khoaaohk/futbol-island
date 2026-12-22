@@ -104,7 +104,9 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  // ---- walls and towers rise
  type Rise={t:number;secs:number;len:number;segs:SandWallSeg[];phase:[number,number][];size:WallSize;tower:SandTower|null};
  const rising:Rise[]=[],DRUM={edge:TOWER_EDGE,side:TOWER_SIDE,foot:TOWER_FOOT.r,footH:TOWER_FOOT.h,footIn:.42};
- function lift(r:Rise,front:number,k:number){if(r.tower){r.tower.up=k;if(k>=1)delete r.tower.up;phys.stampTower(r.tower.x,r.tower.z,{...DRUM,top:r.tower.g+TOWER.h-TOWER_IN},k);}
+ /** SAND-19: the side of a tower that stands on a wall is steeper by as much as it is taller: with the bare sand's slope its rim lay .4 m under the drawn top, and TOWER_VERT took its battlements for washed away */
+ const sideOf=(t:SandTower)=>TOWER_SIDE*Math.max(1,(t.g+TOWER.h-TOWER_IN-sandGround(t.x,t.z))/(TOWER.h-TOWER_IN));
+ function lift(r:Rise,front:number,k:number){if(r.tower){r.tower.up=k;if(k>=1)delete r.tower.up;phys.stampTower(r.tower.x,r.tower.z,{...DRUM,side:sideOf(r.tower),top:r.tower.g+TOWER.h-TOWER_IN},k);}
   else phys.stampWall(r.segs.map(w=>[w[0],w[1],w[2],w[3]] as const),r.phase,{edge:wallEdge(r.size),h:WALLS[r.size].h,run:WALL_FRONT,side:WALL_SIDE,footH:WALL_FOOT,cren:CREN,gap:CREN_P},front);}
  function start(r:Rise){if(r.secs<=0)lift(r,1e3,1);else rising.push(r);}
  function rise(dt:number){if(!rising.length)return false;for(let i=0;i<rising.length;i++){const r=rising[i];r.t+=dt;const u=Math.min(1,r.t/r.secs);if(u>=1){rising.splice(i--,1);lift(r,1e3,1);}else lift(r,u*(r.len+WALL_FRONT),u*u*(3-2*u));}return true;}
@@ -137,7 +139,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  // ---- how whole a tower is: the sand that stands there against what the bucket left (seen through the same coarse copy)
  const whole=new WeakMap<SandTower,number>(),RING:[number,number][]=[[0,0]];for(let k=0;k<8;k++)RING.push([Math.cos(k*Math.PI/4)*.22,Math.sin(k*Math.PI/4)*.22]);
  const meanAt=(x:number,z:number,g:number)=>{let a=0;for(const [u,v] of RING)a+=phys.heightAt(x+u,z+v)-g;return a/RING.length;};
- function full(t:SandTower){let f=whole.get(t);if(f!==undefined)return f;const step=phys.cell*4,tex=new Map<number,number>(),texel=(i:number,j:number)=>{const k=i*4096+j;let v=tex.get(k);if(v===undefined){v=0;for(let b=0;b<4;b++)for(let a=0;a<4;a++){const x=X0+i*step+(a+.5)*phys.cell,z=Z0+j*step+(b+.5)*phys.cell,r=Math.hypot(x-t.x,z-t.z);v+=Math.max(towerDrum(r,t.g+TOWER.h-TOWER_IN-sandGround(x,z)),towerFoot(r))/16;}tex.set(k,v);}return v;};
+ function full(t:SandTower){let f=whole.get(t);if(f!==undefined)return f;const step=phys.cell*4,tex=new Map<number,number>(),texel=(i:number,j:number)=>{const k=i*4096+j;let v=tex.get(k);if(v===undefined){v=0;for(let b=0;b<4;b++)for(let a=0;a<4;a++){const x=X0+i*step+(a+.5)*phys.cell,z=Z0+j*step+(b+.5)*phys.cell,r=Math.hypot(x-t.x,z-t.z);v+=Math.max(towerDrum(r,t.g+TOWER.h-TOWER_IN-sandGround(x,z),sideOf(t)),towerFoot(r))/16;}tex.set(k,v);}return v;};
   f=0;for(const [u,v] of RING){const x=t.x+u,z=t.z+v,a=(x-X0)/step-.5,b=(z-Z0)/step-.5,i=Math.floor(a),j=Math.floor(b),p=a-i,s=b-j;f+=(sandGround(x,z)-t.g+(texel(i,j)*(1-p)+texel(i+1,j)*p)*(1-s)+(texel(i,j+1)*(1-p)+texel(i+1,j+1)*p)*s)/RING.length;}whole.set(t,f);return f;}
  const towerHealth=(t:SandTower)=>{if(t.up!==undefined)return 1;const f=full(t);return f>.05?Math.max(0,Math.min(1,meanAt(t.x,t.z,t.g)/f)):1;};
 
