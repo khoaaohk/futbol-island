@@ -22,7 +22,7 @@ import {GROUND_GLSL} from './sandDetail';
 
 const FIELD=/* glsl */`
 uniform sampler2D uField,uDetail,uRaw,uFoam;
-uniform float uSea,uTime,uCellM,uDCell,uSwell;
+uniform float uSea,uTime,uCellM,uDCell,uSwell,uAlone;
 uniform vec2 uPlot,uEdge;
 float beach(float z){return z<uPlot.y?max(-1.3,-.5+.1*z):-.5+.1*uPlot.y+.03*min(z-uPlot.y,8.);}
 `+GROUND_GLSL+/* glsl */`
@@ -176,7 +176,7 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
  // the rim: sand fades into the island's own beach within 8.5 m, the sea goes on to the edge of the picture (SAND-6: the island's shallows
  // and beach showed through as a pale haze in the far corner). Inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches
  float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,p.y)),side=max(max(-p.x,p.x-uPlot.x),0.);
- float a=(1.-smoothstep(mix(3.5,22.,far),mix(8.5,32.,far),side))*(1.-smoothstep(1.8,4.5,p.y-uPlot.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
+ float a=(1.-smoothstep(mix(mix(3.5,18.,uAlone),22.,far),mix(mix(8.5,28.,uAlone),32.,far),side))*(1.-smoothstep(mix(1.8,10.,uAlone),mix(4.5,12.8,uAlone),p.y-uPlot.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
  vec3 view=normalize(cameraPosition-vWorld),n=normalize(vec3(0.,1.,-.1)),c;
 #ifdef SURFACE
  vec4 fo=texture2D(uFoam,q/uPlot);if(p.x<0.||p.x>uPlot.x)fo.b=-fo.b;
