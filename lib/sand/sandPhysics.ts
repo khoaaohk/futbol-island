@@ -13,7 +13,7 @@
  * times a second while something moves: it drives the tiles, picking, colliders, floating things and "is the goal wet".
  */
 import * as T from 'three';
-import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,waveOver,waveSpan,encodeSave,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
+import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,waveOver,waveSpan,encodeSave,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
 import {TILE_VS,FLOW_FS,DEPTH_FS,SAND_FS,STAMP_FS,REFIT_FS,SHOW_FS,COPY_FS,FILL_FS,SNAP_FS,PLAN_FS,ADOPT_FS,RESHOT_FS,MAX_SEGS} from './sandPhysicsGlsl';
 
 export const PHYS_STEP=1/30;
@@ -42,8 +42,9 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const half=(w:number,h:number,count=1)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,format:T.RGBAFormat,internalFormat:'RGBA16F',minFilter:T.LinearFilter,magFilter:T.LinearFilter,wrapS:T.ClampToEdgeWrapping,wrapT:T.ClampToEdgeWrapping,depthBuffer:false,stencilBuffer:false,generateMipmaps:false,count});
  const pair=(f:()=>T.WebGLRenderTarget):Pair=>({a:f(),b:f(),dirty:new Uint8Array(nT).fill(1)});
  const sand=pair(()=>state(cols,rows)),water=pair(()=>state(cols,rows)),show=pair(()=>half(cols,rows,2)),small=state(cc*3,cr),plan=o.plan?pair(()=>state(cols,rows)):null;
- const baseData=new Float32Array(cols*rows);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++)baseData[i]=sandGround(area.x0+(x+.5)*cell,area.z0+(z+.5)*cell);
- const base=new T.DataTexture(baseData,cols,rows,T.RedFormat,T.FloatType);base.internalFormat='R32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
+ /** SAND-13: how high a stone stands over the sand (m) */const stoneAt=(x:number,z:number)=>{let h=0;for(const q of o.rocks!){const a=x-q.x,b=z-q.z,r=q.r*(1+.09*Math.sin(3*Math.atan2(b,a)+q.x)),t=Math.max(0,Math.min(1,(Math.hypot(a,b)-r*.86)/(r*.14)));h=Math.max(h,3*(1-t*t*(3-2*t)));}return h;};
+ const baseData=new Float32Array(cols*rows),rk=o.rocks?.length?4:2,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(rk===4)baseLump[i*4+2]=stoneAt(X,Z);}
+ const base=new T.DataTexture(baseLump,cols,rows,rk===4?T.RGBAFormat:T.RGFormat,T.FloatType);base.internalFormat=rk===4?'RGBA32F':'RG32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
  // ---- one instanced quad per tile
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),mesh=new T.Mesh();mesh.frustumCulled=false;scene.add(mesh);
  const corners=new T.BufferAttribute(new Float32Array([0,0,0,1,0,0,1,1,0,0,1,0]),3),quadIdx=new T.BufferAttribute(new Uint16Array([0,1,2,0,2,3]),1),geos:Geo[]=[];
@@ -52,14 +53,14 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const full=new Uint8Array(nT).fill(1);
  /** instances for `mask`; `sync` = other tiles that only need copying across */
  function fill(G:Geo,mask:Uint8Array,sync:Uint8Array|null,dry?:Float32Array){const a=G.at.array as Float32Array;let k=0;
-  for(let i=0;i<nT;i++){const m=mask[i];if(!m&&!(sync&&sync[i]))continue;a[k++]=i%W.nx;a[k++]=Math.floor(i/W.nx);a[k++]=dry?dry[i]:PHYS_STEP;a[k++]=m?0:1;}
+  for(let i=0;i<nT;i++){const m=mask[i];if(!m&&!(sync&&sync[i]))continue;const x=i%W.nx,z=(i-x)/W.nx;a[k++]=x;a[k++]=z;a[k++]=dry?dry[i]:PHYS_STEP;/* sand: which neighbours do not run (their faces are shut) */a[k++]=!m?1:dry?-((x>0&&!mask[i-1]?1:0)+(x<W.nx-1&&!mask[i+1]?2:0)+(z>0&&!mask[i-W.nx]?4:0)+(z<W.nz-1&&!mask[i+W.nx]?8:0)):0;}
   G.g.instanceCount=k/4;G.at.clearUpdateRanges();G.at.addUpdateRange(0,k);G.at.needsUpdate=true;return G.g;}
  fill(gAll,full,null);
- const com={uN:{value:[cols,rows]},uC:{value:cell},uSea:{value:PHYS_SEA},uO:{value:new T.Vector2(area.x0,area.z0)},uTiles:{value:new T.Vector2(TILE/cols,TILE/rows)},...(o.rocks?.length?{uRock:{value:o.rocks.map(r=>new T.Vector3(r.x,r.z,r.r))}}:{})};
- const mat=(fragmentShader:string,u:Record<string,T.IUniform>={},whole=false)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:TILE_VS,fragmentShader,defines:{...(int?{UINT:''}:{}),...(o.bar?{BAR:''}:{}),...(o.rocks?.length?{ROCKS:o.rocks.length}:{})},uniforms:{...com,...(whole?{uTiles:{value:new T.Vector2(1,1)}}:{}),...u},depthTest:false,depthWrite:false,blending:T.NoBlending});
+ const com={uN:{value:[cols,rows]},uC:{value:cell},uSea:{value:PHYS_SEA},uO:{value:new T.Vector2(area.x0,area.z0)},uTiles:{value:new T.Vector2(TILE/cols,TILE/rows)}};
+ const mat=(fragmentShader:string,u:Record<string,T.IUniform>={},whole=false)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:TILE_VS,fragmentShader,defines:{...(int?{UINT:''}:{}),...(o.bar?{BAR:''}:{}),...(o.rocks?.length?{ROCKS:''}:{})},uniforms:{...com,...(whole?{uTiles:{value:new T.Vector2(1,1)}}:{}),...u},depthTest:false,depthWrite:false,blending:T.NoBlending});
  const v4=(n:number)=>Array.from({length:n},()=>new T.Vector4()),nul=():T.IUniform=>({value:null});
- const M={flow:mat(FLOW_FS,{uW:nul(),uS:nul(),uDt:{value:.01},uMax:{value:2}}),
-  depth:mat(DEPTH_FS,{uW:nul(),uS:nul(),uDt:{value:.01},uTime:{value:0},uZone:{value:Math.min(1.8,area.d*.2)},uWidth:{value:area.w},uWA:{value:v4(MAX_WAVES)},uWB:{value:Array.from({length:MAX_WAVES},()=>new T.Vector2())},uWaves:{value:0},uDraw:{value:0}}),
+ const M={flow:mat(FLOW_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:.01},uMax:{value:2}}),
+  depth:mat(DEPTH_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:.01},uTime:{value:0},uZone:{value:Math.min(1.8,area.d*.2)},uWidth:{value:area.w},uWA:{value:v4(MAX_WAVES)},uWB:{value:Array.from({length:MAX_WAVES},()=>new T.Vector2())},uWaves:{value:0},uDraw:{value:0}}),
   sand:mat(SAND_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:PHYS_STEP},uStride:{value:1},uSlim:{value:0},uErode:{value:o.erode??1}}),
   stamp:mat(STAMP_FS,{uS:nul(),uB:{value:base},uMode:{value:0},uSegs:{value:0},uSeg:{value:v4(MAX_SEGS)},uArc:{value:Array.from({length:MAX_SEGS},()=>new T.Vector2())},uP:{value:new T.Vector4()},uQ:{value:new T.Vector4()},uKeep:{value:new T.Vector3(...(o.keep??[0,0,0]))}}),
   slide:mat(PLAN_FS,{uS:nul(),uB:{value:base},uDt:{value:PHYS_STEP},uStride:{value:1},uSlim:{value:0},uErode:{value:0}}),
@@ -111,8 +112,8 @@ export function createSandPhysics(o:SandPhysicsOpts){
   (u.uP.value as T.Vector4).fromArray(j.P);(u.uQ.value as T.Vector4).fromArray(j.Q);pass(M.stamp,sand,mask,main);if(plan){u.uS.value=plan.a.texture;pass(M.stamp,plan,mask,main);if(j.mode===13||j.mode===12||j.mode===14)for(let i=0;i<nT;i++)if(mask[i])loose[i]=24;}
   if(j.raise||j.stir)refit(mask,main,j.raise,j.mode===3||j.mode===12,j.stir);}
  function refit(mask:Uint8Array,main:T.InstancedBufferGeometry,raise:boolean,dug:boolean,s?:number[]){const m=bind(M.refit,raise||dug?sand.b:sand.a),u=m.uniforms;u.uAll.value=dug?1:0;(u.uStir.value as T.Vector4).set(s?s[0]:0,s?s[1]:0,s?s[2]:0,s?s[3]:0);(u.uPush.value as T.Vector4).set(s?s[4]:0,s?s[5]:0,0,0);pass(m,water,mask,main);}
- /** tiles of the built castle where loose sand may still slide (steps) */const loose=new Uint8Array(nT),pMask=new Uint8Array(nT);
- function slidePlan(){if(!plan)return;let k=0;for(let i=0;i<nT;i++){pMask[i]=loose[i]?1:0;if(loose[i]){k++;loose[i]--;}}if(!k)return;const g=fill(gPlan,pMask,null),u=M.slide.uniforms;for(const n of [far[0],far[far.length-1],1]){u.uStride.value=n;u.uS.value=plan.a.texture;pass(M.slide,plan,pMask,g);}}
+ /** tiles of the built castle where loose sand may still slide (steps) */const loose=new Uint8Array(nT),pMask=new Uint8Array(nT),step1=new Float32Array(nT).fill(PHYS_STEP);
+ function slidePlan(){if(!plan)return;let k=0;for(let i=0;i<nT;i++){pMask[i]=loose[i]?1:0;if(loose[i]){k++;loose[i]--;}}if(!k)return;const g=fill(gPlan,pMask,null,step1),u=M.slide.uniforms;for(const n of [far[0],far[far.length-1],1]){u.uStride.value=n;u.uS.value=plan.a.texture;pass(M.slide,plan,pMask,g,step1);}}
  const ease=(x:number)=>1-(1-x)*(1-x);
 
  /** a stroke on the CPU's copy, in the same shapes as STAMP_FS: picking follows the player's own hand at once */
@@ -138,7 +139,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
   for(let z=Math.max(0,Math.floor(b/TILE));z<=Math.min(W.nz-1,Math.floor(d/TILE));z++)for(let x=Math.max(0,Math.floor(a/TILE));x<=Math.min(W.nx-1,Math.floor(c/TILE));x++)jm[z*W.nx+x]=1;
   const g=fill(gTool,jm,null);for(const j of jobs.splice(0)){stamp(j,jm,g);onCopy(j);ops.push({n:++opN,j});}if(ops.length>400)ops.splice(0,ops.length-400);
   // both shows, only inside the strokes' own box: elsewhere the water keeps its smooth blend
-  const x=Math.max(0,Math.floor(a)-2),z=Math.max(0,Math.floor(b)-2),w=Math.min(cols,Math.ceil(c)+2)-x,h=Math.min(rows,Math.ceil(d)+2)-z;
+  const x=Math.max(0,Math.floor(a)-3),z=Math.max(0,Math.floor(b)-3),w=Math.min(cols,Math.ceil(c)+3)-x,h=Math.min(rows,Math.ceil(d)+3)-z;
   if(w>0&&h>0)for(const t of [show.a,show.b]){t.scissor.set(x,z,w,h);t.scissorTest=true;draw(bind(M.show),t,g);t.scissorTest=false;t.scissor.set(0,0,cols,rows);}
   stats.strokes++;return true;}
 

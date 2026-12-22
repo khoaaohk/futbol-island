@@ -63,6 +63,11 @@ float sandGround(vec2 p){vec4 A=uShore[0],B=uShore[1],C=uShore[2];float e=(p.x-A
 #endif
 `;
 
+/** SAND-12: how fast packed sand lets go at a place (about .2 .. 2): hand-sized pieces and larger, so a wall gives way in lumps. */
+export function lumpAt(x:number,z:number){const fr=(v:number)=>v-Math.floor(v),hash=(a:number,b:number)=>{let u=fr(a*.1031),v=fr(b*.103);const d=u*(v+33.33)+v*(u+33.33);u+=d;v+=d;return fr((u+v)*u);},
+  noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
+ return .2+1.7*Math.pow(noise(x*1.9+7,z*1.9+7),1.6)+.35*noise(x*4.3,z*4.3);}
+
 // ---- the surf
 /** One incoming wave, as it enters at the sea edge. `length` / `speed` = how long it keeps pushing (a surge, or a quick slap). */
 export type SandWave={/** sim time its crest enters (s) */t0:number;height:number;length:number;speed:number;/** radians off straight-in, + = towards +x */angle:number;/** any number: shapes the crest line */phase:number;/** SAND-13: a sandbar's other sea: it enters at the far edge */side?:0|1};
@@ -88,7 +93,7 @@ export function createSurf(seed=1,mood:SurfMood='playful'){
   setMood(v:SurfMood){m=v;},get next(){return next;}};}
 
 /** The Wave button: strength 0 (a tap) .. 1 (a full hold: floods the whole beach, then drains). Its push starts at once; it adds to the running surf. */
-export function waveOf(strength:number,now:number,phase=0):SandWave{const s=Math.max(0,Math.min(1,strength)),span=1.1+3.4*s;return {t0:now+span*.55,height:.07+.8*Math.pow(s,1.6),length:span,speed:1,angle:.12*Math.sin(phase*7.3)*(1-s*.6),phase};}
+export function waveOf(strength:number,now:number,phase=0):SandWave{const s=Math.max(0,Math.min(1,strength)),span=1.1+2.7*s/* SAND-12: was 3.4: it kept pouring in long after its crest */;return {t0:now+span*.55,height:.07+.745*Math.pow(s,1.4)/* SAND-12: was .8 and longer: it stood 1.3 m deep over the towers and hid what it did */,length:span,speed:1,angle:.12*Math.sin(phase*7.3)*(1-s*.6),phase};}
 
 // ---- tools
 export type SandPt=[number,number];

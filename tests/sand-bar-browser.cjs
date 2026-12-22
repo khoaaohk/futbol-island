@@ -5,7 +5,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'),assert=require('node:assert/strict');
 const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),DIR=fs.mkdtempSync(path.join(os.tmpdir(),'sand-bar-'));
-for(const f of ['sandPhysics','sandPhysicsCore','sandPhysicsGlsl'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8')/* as tests/sand-physics-browser.cjs: the slow fade of thin fans is off while sand is counted */.replace('c.r-=b0*uDt*.012','c.r-=0.'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
+for(const f of ['sandPhysics','sandPhysicsCore','sandPhysicsGlsl'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
 for(const f of ['three.module.js','three.core.js']){const p=path.join(ROOT,'node_modules/three/build',f);if(fs.existsSync(p))fs.copyFileSync(p,path.join(DIR,f));}
 fs.writeFileSync(path.join(DIR,'page.html'),'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><body><script type="module" src="page.js"></script>');
 fs.writeFileSync(path.join(DIR,'page.js'),`import * as T from './three.module.js';import {createSandPhysics} from './sandPhysics.js';import * as C from './sandPhysicsCore.js';
@@ -24,5 +24,5 @@ const srv=http.createServer((q,s)=>{const f=path.join(DIR,path.basename(q.url.sp
   assert.deepEqual(errs,[]);assert.deepEqual(o.shader,[]);assert.equal(o.bad,0);assert.equal(o.gl,0);
   for(const s of [0,1]){assert.ok(o['small'+s].reach>.01,'a small wave comes up side '+s);assert.ok(o['small'+s].crest<.01,'... and leaves the crest dry');}
   for(const g of o.giant){assert.ok(g.deep>.15,'giant over the crest from side '+g.side);assert.ok(g.through>4,'it runs through to the other sea: '+g.through);assert.ok(g.other>.1);assert.ok(g.leftTop<.02&&g.leftNear<.03&&g.leftFar<.03,'dry again on both sides '+JSON.stringify(g));}
-  assert.ok(Math.abs(o.sand[1]-o.sand[0])/Math.max(1,Math.abs(o.sand[0]))<.2,'sand kept '+o.sand);assert.ok(o.asleep,'asleep when calm');console.log('sand-bar-browser: passed');
+  assert.ok(Math.abs(o.sand[1]-o.sand[0])/Math.max(1,Math.abs(o.sand[0]))<.005,'sand kept '+o.sand);assert.ok(o.asleep,'asleep when calm');console.log('sand-bar-browser: passed');
  }finally{await b.close();srv.close();fs.rmSync(DIR,{recursive:true,force:true});}})().catch(e=>{console.error(e.message);process.exit(1);});
