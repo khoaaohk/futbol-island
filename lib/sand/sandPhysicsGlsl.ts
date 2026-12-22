@@ -30,6 +30,12 @@ uniform ivec2 uN;uniform float uC,uSea;uniform vec2 uO;
 flat in vec2 vT;/* x = drying time (s), y = 1: only copy */
 ivec2 cl(ivec2 p){return clamp(p,ivec2(0),uN-1);}
 #define AT(t,p) RAW(t,cl(p))
+/* SAND-13, BAR: sea on both sides */
+#ifdef BAR
+#define TOSEA(p) ((float((p).y)+.5)*uC+uO.y<9.5?1.:-1.)
+#else
+#define TOSEA(p) 1.
+#endif
 const ivec2 X=ivec2(1,0),Z=ivec2(0,1);const float G=5.;
 vec2 pos(ivec2 p){return uO+(vec2(p)+.5)*uC;}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -61,16 +67,29 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
 export const DEPTH_FS=HEAD+/* glsl */`uniform TEX uW,uS;uniform float uDt,uTime,uZone,uWidth;uniform vec4 uWA[${MAX_WAVES}];uniform vec2 uWB[${MAX_WAVES}];uniform int uWaves;uniform float uDraw;layout(location=0) out OUT o;
 // WA = crest time, height, span (s), angle; WB = phase, -
 vec3 incoming(vec2 q,float dd){vec3 r=vec3(0.);float c=sqrt(G*dd),x=q.x-uO.x-.5*uWidth,z=q.y-uO.y;
- for(int i=0;i<${MAX_WAVES};i++){if(i>=uWaves)break;vec4 a=uWA[i];float ph=uWB[i].x,sn=sin(a.w),cs=cos(a.w);
+#ifdef BAR
+ float far=z>.5*float(uN.y)*uC?1.:0.;if(far>.5)z=float(uN.y)*uC-z;
+#endif
+ for(int i=0;i<${MAX_WAVES};i++){if(i>=uWaves)break;
+#ifdef BAR
+  if(abs(uWB[i].y-far)>.5)continue;
+#endif
+  vec4 a=uWA[i];float ph=uWB[i].x,sn=sin(a.w),cs=cos(a.w);
   float lag=.34*sin(x*.42+ph*1.7)+.16*sin(x*1.15+ph),amp=1.+min(1.,.2/a.y)*(.32*sin(x*.5+ph)+.2*sin(x*1.27+ph*2.3));
   float t=(uTime-a.x-(x*sn+z*cs)/c-lag)/a.z,k=1./cosh(min(20.,abs(t*(t<0.?4.4:3.)))),b=1./cosh(min(20.,abs((t-1.05)*3.)));
   float e=a.y*amp*(k*k-.16*b*b);r+=vec3(e,vec2(sn,cs)*2.*(sqrt(G*max(dd+e,.02))-c));}/* the speed a wave of that height really has (long-wave invariant), also for a giant one */
+#ifdef BAR
+ if(far>.5)r.z=-r.z;
+#endif
  return r;}
 float lim(float d,float a,float b,float c,float e){float s=max(a,0.)+max(-b,0.)+max(c,0.)+max(-e,0.);return s*uDt>d*uC?d*uC/(s*uDt):1.;}
 float dface(float h0,float d0,float h1,float d1){float hf=max(h0,h1);return max(max(h0+d0,h1+d1)-hf,0.);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);return;}
  vec4 R=AT(uW,p+X),L=AT(uW,p-X),U=AT(uW,p+Z),D=AT(uW,p-Z);
  float zone=1.-(float(p.y)+.5)*uC/uZone;
+#ifdef BAR
+ zone=max(zone,1.-(float(uN.y-1-p.y)+.5)*uC/uZone);
+#endif
  if(c.r+R.r+L.r+U.r+D.r<=0.&&zone<=0.){o=WR(vec4(0.));return;}
  vec4 LL=AT(uW,p-X-X),LD=AT(uW,p-X-Z),LU=AT(uW,p-X+Z),RD=AT(uW,p+X-Z),DD=AT(uW,p-Z-Z),s=RAW(uS,p);
  float k=uDt/uC,m=lim(c.r,c.g,L.g,c.b,D.b),mL=lim(L.r,L.g,LL.g,L.b,LD.b),mR=lim(R.r,R.g,c.g,R.b,RD.b),mU=lim(U.r,U.g,LU.g,U.b,c.b),mD=lim(D.r,D.g,LD.g,D.b,DD.b);
@@ -78,7 +97,9 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  float d=max(0.,c.r+k*(qL-qx+qD-qz)),h=s.r;
  float hR=AT(uS,p+X).r,hU=AT(uS,p+Z).r,fx=dface(h,c.r,hR,R.r),fz=dface(h,c.r,hU,U.r),u=fx>3e-4?qx/fx:0.,w=fz>3e-4?qz/fz:0.;
  // the landward edge lets water out and none in: a flood runs off it, nothing comes back
+#ifndef BAR
  if(p.y==uN.y-1)w=max(w,0.);
+#endif
  // the side columns copy their neighbour's surface: with the radiating faces, a front runs off the side as if the beach went on
  if(p.x==0||p.x==uN.x-1){bool a=p.x==0;vec4 n=a?R:L;float hn=a?hR:AT(uS,p-X).r,e=n.r+hn;e-=.012*max(0.,e-max(uSea,hn));/* and slowly off it: a flood drains sideways too, never pours in */d=n.r>0.?max(0.,e-h):0.;w=n.b;c.a=n.a;}
  // foam: born where the surface jumps up, carried by the water, thins out into lace
@@ -88,8 +109,16 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  float sp=length(vec2(cu,cw));f=max(f,.75*smoothstep(1.5,2.2,sp)*smoothstep(.01,.03,d));
  f=max(0.,f-uDt*(f*(d>.12?.55:.28)+.03));
  // a thin sheet soaks in slowly (dry sand drinks faster); pools and the sea keep their water
- if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0032+.006*(1.-s.b)+.008*smoothstep(.1,.25,h-uSea):.0003+.013*(1.-smoothstep(.05,.13,d))*smoothstep(.04,.16,h-uSea))+uDt*.013*smoothstep(.45,.6,h-uSea);/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
+ if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0032+.006*(1.-s.b)+.008*smoothstep(.1,.25,h-uSea):.0003+.013*(1.-smoothstep(.05,.13,d))*smoothstep(.04,.16,h-uSea))+uDt*.013*smoothstep(.45,.6,h-uSea)
+#ifdef BAR
+  +uDt*.010*smoothstep(.12,.26,h-uSea)*(1.-smoothstep(.1,.3,d))/* a bar is all sand: what stands on its top sinks in within seconds */
+#endif
+  ;/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
+#ifdef BAR
+  if(p.y>=uN.y-2)a=1.;
+#endif
+ 
   d=mix(d,max(0.,uSea-uDraw+e.x-h),a);u=mix(u,e.y,a);w=mix(w,e.z,a);}
  o=WR(vec4(d,u,w,f));}`;
 const SLOPE=/* glsl */`
@@ -128,7 +157,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  // the bed: fast water lifts sand, slow water drops it; only what was built or piled, and a skin of the beach
  float sed=c.a;
  if(d>.004){float built=c.r-base,cap=.075*max(0.,sp-.45)*min(1.,d/.06),can=smoothstep(0.,.04,built)*mix(1.,.3,smoothstep(.3,.8,c.g));
-   if(v.y<0.&&built<.02){float l=smoothstep(.25,.7,-v.y)*(1.-smoothstep(.05,.12,d));can=max(can,.5*l*smoothstep(-.035,-.01,built));cap=max(cap,.012*l);}/* the backwash draws shallow rills in the bare beach; they fill again below */
+   if(v.y*TOSEA(p)<0.&&built<.02){float l=smoothstep(.25,.7,-v.y*TOSEA(p))*(1.-smoothstep(.05,.12,d));can=max(can,.5*l*smoothstep(-.035,-.01,built));cap=max(cap,.012*l);}/* the backwash draws shallow rills in the bare beach; they fill again below */
    if(sed<cap){float e=uErode*uDt*1.7*(cap-sed)*can;c.r-=e;sed+=e;}else{float e=min(sed,uDt*.7*(sed-cap));/* it travels a little: a low fan, not a heap at the foot */c.r+=e;sed-=e;}}
  else if(sed>0.){c.r+=sed;sed=0.;}
  {float b0=c.r-base;if(c.g<.5&&abs(b0)<.045&&c.b>.3)c.r-=b0*uDt*.012;}/* rills and thin fans go in a minute or two of waves: the beach never digs itself away */

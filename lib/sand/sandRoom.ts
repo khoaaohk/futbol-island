@@ -78,7 +78,7 @@ export function createSandRoom(ports:SandRoomPorts){
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);return g;};
  const innerGeo=plane(...eng.waterMesh,A.x0,A.z0,A.w,A.d),outerGeo=(()=>{/* SAND-6: 0.5 m round the plot (a 1 m grid drew saw-teeth along its sides), then ever wider steps out to where the sea leaves the picture */
   const line=(a:number,b:number,lo:number,hi:number)=>{const q:number[]=[];for(let v=a;v<=b+1e-6;v+=.5)q.push(v);for(let v=a,s=1;v>lo;s*=1.35){v=Math.max(lo,v-s);q.unshift(v);}for(let v=b,s=1;v<hi;s*=1.35){v=Math.min(hi,v+s);q.push(v);}return q;};
-  const xs=line(A.x0-7,AX+7,A.x0-34,AX+34),zs=line(A.z0-7,AZ+5,A.z0-46,AZ+13),g=plane(xs.length-1,zs.length-1,0,0,1,1),p=g.attributes.position;
+  const xs=line(A.x0-7,AX+7,A.x0-34,AX+34),zs=line(A.z0-7,AZ+(A.bar?7:5),A.z0-46,AZ+(A.bar?46:13)),g=plane(xs.length-1,zs.length-1,0,0,1,1),p=g.attributes.position;
   for(let z=0,i=0;z<zs.length;z++)for(let x=0;x<xs.length;x++,i++)p.setXYZ(i,xs[x],0,zs[z]);return g;})();
  // GPU tier: the sand mesh is finer than the sim (6.25 cm on phones, 4.2 cm on desktops; normals come from the 2-3 cm texture)
  const sandGeo=eng.sandMesh[0]===eng.waterMesh[0]?innerGeo:plane(...eng.sandMesh,A.x0,A.z0,A.w,A.d);
@@ -191,14 +191,14 @@ export function createSandRoom(ports:SandRoomPorts){
  function aimRay(cx:number,cy:number){const r=box;if(!r)return false;ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1));ray.setFromCamera(ndc,cam);
   o.copy(ray.ray.origin).applyMatrix4(inv);d.copy(ray.ray.direction).transformDirection(inv);return d.y-BEACH.slope*d.z<-.04;}
  /** ...where it meets the untouched beach raised by `lift`. */
- const meet=(lift:number)=>{let x=0,z=0,bump=0;for(let i=0;i<3;i++){const t=(baseAt(o.z)+lift+bump-o.y)/(d.y-BEACH.slope*d.z);x=o.x+d.x*t;z=o.z+d.z*t;bump=inPlot(x,z)?groundAt(x,z)-baseAt(z):0;}return {x,z};};
+ const meet=(lift:number)=>{let x=0,z=0,bump=0;for(let i=0;i<6;i++){const t=(baseAt(o.z)+lift+bump-o.y)/(d.y-BEACH.slope*d.z);x=o.x+d.x*t;z=o.z+d.z*t;bump=(inPlot(x,z)?groundAt(x,z):baseAt(z))-baseAt(o.z)-BEACH.slope*(z-o.z);/* SAND-13: the beach as it is (a bent one or a sandbar), not one slope */}return {x,z};};
  /** Screen point -> the first sand its ray hits (towers and walls hide what is behind them). */
  function pick(cx:number,cy:number):{x:number;z:number;lift:number}|null{if(!aimRay(cx,cy))return null;const dt=.05/Math.max(.05,Math.hypot(d.x,d.z));let t=Math.max(0,(1.6-o.y)/Math.min(-.02,d.y)),gap=1;
   for(let i=0;i<400;i++,t+=dt){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t,g=y-(inPlot(x,z)?heightAt(x,z):baseAt(z));
    if(g<=0){const q=t-dt*(g/(g-gap)),X=o.x+d.x*q,Z=o.z+d.z*q;return {x:X,z:Z,lift:o.y+d.y*q-(inPlot(X,Z)?groundAt(X,Z):baseAt(Z))};}gap=g;}
   return {...meet(0),lift:0};}
  // ---- SAND-10: the goal, the ball and the flags can be picked up with any tool (sandGrab.ts; where they may stand: sandProps.ts)
- const props=createSandProps({area:A,sea:BEACH.sea,ground:groundAt,up:eng.up,clear:eng.clear,towers:sim.towers,walls:sim.walls,place:sim.place});plan.props=props.port;if(plan.mine)props.load(loadProps(spot.id));
+ const props=createSandProps({area:A,sea:BEACH.sea,ground:groundAt,up:eng.up,clear:eng.clear,bar:A.bar,towers:sim.towers,walls:sim.walls,place:sim.place});plan.props=props.port;if(plan.mine)props.load(loadProps(spot.id));
  let binEl:HTMLElement|null=null;const softMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true,depthTest:false,depthWrite:false,side:T.DoubleSide,transparent:true,blending:T.CustomBlending,blendSrc:T.ConstantAlphaFactor,blendDst:T.OneMinusConstantAlphaFactor,blendAlpha:.7});
  const toScreen=(x:number,y:number,z:number,out:{x:number;y:number})=>{const r=box;toWorld(tmpV.set(x,y,z)).project(cam);out.x=(r?.left??0)+(tmpV.x*.5+.5)*(r?.width??1);out.y=(r?.top??0)+(.5-tmpV.y*.5)*(r?.height??1);};
  const grab=createSandGrab({props,towers:sim.towers,colours:FLAG_COLOURS,add,merge:mergeGeo,flagGeo,solid:propMat,soft:softMat,height:heightAt,flow:eng.flow,rest:(x,z)=>BEACH.sea-groundAt(x,z),

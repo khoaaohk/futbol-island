@@ -12,11 +12,11 @@
  */
 import * as T from 'three';
 import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
-import {PHYS_SEA,decodeSave,waveOf,sandGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
+import {PHYS_SEA,decodeSave,waveOf,sandGround as openGround,barGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
 import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
 import {loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
-import {areaFor,fitPose,obstacleField,PHYS_VIEWS} from './sandArea';
+import {areaFor,fitPose,obstacleField,viewsAt} from './sandArea';
 import type {SandEngine,SandEngineCtx,SandPlay,SandPlanApi} from './sandEngine';
 import type {PropsStep} from './sandProps';/* SAND-10 */
 import {MEND_FROM,UNDO_MAX} from './sandPlan';
@@ -25,7 +25,7 @@ import {MEND_FROM,UNDO_MAX} from './sandPlan';
 export const TIERS={wide:{cell:.04,cap:280000,foam:.0625},phone:{cell:.05,cap:110000,foam:.085},light:{cell:.08,cap:52000,foam:.12}} as const;
 export type PhysTier=keyof typeof TIERS;
 export const tierCell=(w:number,d:number,t:PhysTier)=>Math.max(TIERS[t].cell,Math.sqrt(w*d/TIERS[t].cap));
-const DIG_FLOOR=.42,MAX_UP=1.25,DIG_RIM=.3,/** sea edge to the waterline (m), and the mean speed a wave does it at */RUN=5.1,PACE=1.55;
+const DIG_FLOOR=.42,MAX_UP=1.25,DIG_RIM=.3,/** sea edge to the waterline (m), and the mean speed a wave does it at */RUN_IN=5.1,PACE=1.55;
 /** integral of the rim's weight and of the spade's over their discs, a metre of radius (sandSim.ts dig works them out cell by cell) */
 const RIM_SUM=(()=>{let a=0;for(let q=.005;q<1;q+=.01)a+=digRim(q)*q*.01;return a*2*Math.PI;})(),BITE_SUM=Math.PI/3;
 
@@ -57,15 +57,16 @@ void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vU
 
 /** null = this device cannot run it (no WebGL2 targets): the room keeps the classic engine. */
 export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
+ const bar=!!ctx.spot.bar,sandGround=bar?barGround:openGround;/* SAND-13: a sandbar has sea on both sides */
  const {renderer,render,spot}=ctx,gl=renderer.getContext() as WebGL2RenderingContext;const q=(k:string)=>{try{return new URLSearchParams(window.location.search).get(k);}catch{return null;}};
  const format=pickPhysFormat(gl,q('sand_gpu'));if(!format)return null;
  /* a tall screen shows the castle and nothing else (owner): the sand covers what stands on the beach, so nothing is in the way and the beach goes on */
- const alone=ctx.aspect<1,area=alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look);let obst=obstacleField(spot,alone?[]:ctx.obstacles??[],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
+ const alone=ctx.aspect<1,area=bar?areaFor(ctx.aspect,0,99,true):alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look);let obst=obstacleField(spot,alone?[]:ctx.obstacles??[],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
  /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-.25};
- const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
+ const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,bar,cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
  let phys=make();
 
  // ---- the two passes a drawn frame
@@ -81,13 +82,13 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  let foamFor=0,stale=true;targets();
 
  // ---- places
- const inside=(x:number,z:number,m:number)=>x>=X0+m&&x<=X1-m&&z>=Z0+1.9&&z<=Z1-m,goalD=(x:number,z:number)=>Math.hypot(x-goal.x,z-goal.z);
+ const inside=(x:number,z:number,m:number)=>x>=X0+m&&x<=X1-m&&z>=Z0+1.9&&z<=Z1-(bar?1.9:m),goalD=(x:number,z:number)=>Math.hypot(x-goal.x,z-goal.z);
  const place=(g:{x:number;z:number},b:{x:number;z:number})=>{ball.x=b.x;ball.z=b.z;if(g.x===goal.x&&g.z===goal.z)return;flush();goal.x=g.x;goal.z=g.z;phys.setKeep(g.x,g.z,GOAL.r+.2);};
  const canAdd=(x:number,z:number)=>inside(x,z,.35)&&goalD(x,z)>=GOAL.r+.3&&obst.at(x,z)>.12;
  const towers:SandTower[]=[],walls:SandWallSeg[]=[];
  const towerFits=(x:number,z:number)=>inside(x,z,.5)&&goalD(x,z)>=TOWER_GOAL&&obst.at(x,z)>=.5&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP);
  /** the nearest place that `ok`s, in rings that widen */
- function around(x:number,z:number,reach:number,ok:(x:number,z:number)=>boolean):{x:number;z:number}|null{const cx=Math.max(X0+.5,Math.min(X1-.5,x)),cz=Math.max(Z0+1.9,Math.min(Z1-.5,z));if(Math.hypot(cx-x,cz-z)>reach)return null;
+ function around(x:number,z:number,reach:number,ok:(x:number,z:number)=>boolean):{x:number;z:number}|null{const cx=Math.max(X0+.5,Math.min(X1-.5,x)),cz=Math.max(Z0+1.9,Math.min(Z1-(bar?1.9:.5),z));if(Math.hypot(cx-x,cz-z)>reach)return null;
   for(let r=0;r<=reach;r+=r<1.2?.06:.15)for(let k=0;k<(r?48:1);k++){const a=k/48*Math.PI*2,px=cx+Math.cos(a)*r,pz=cz+Math.sin(a)*r;if(ok(px,pz))return {x:px,z:pz};}return null;}
  const nearest=(x:number,z:number,reach:number)=>around(x,z,reach,canAdd),towerPlace=(x:number,z:number,reach=7)=>around(x,z,reach,towerFits);
  function near(x:number,z:number,reach:number){let best:SandTower|null=null,bd=reach;for(const t of towers){if(!t.alive)continue;const d=Math.hypot(t.x-x,t.z-z);if(d<bd){bd=d;best=t;}}return best;}
@@ -119,7 +120,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   if(heaps.length){phys.dabs(heaps,{r:heapR,limit:MAX_UP,rim:heapR,mid:DIG_RING.mid,half:DIG_RING.half},true);heaps=[];}
   if(brushAt.length){let L=0;for(let i=1;i<brushAt.length;i++)L+=Math.hypot(brushAt[i][0]-brushAt[i-1][0],brushAt[i][1]-brushAt[i-1][1]);const s=brushSum/Math.max(1,L/(brushR*.5)),n=Math.max(1,Math.min(4,Math.ceil(s*2)));phys.even(brushAt,brushR,Math.min(1,s*2/n),n,keep);brushAt=[];brushSum=0;}}
  /** a brush just past the plot's end works along its end */
- const cx=(x:number)=>Math.max(X0+.3,Math.min(X1-.3,x)),cz=(z:number)=>Math.min(Z1-.3,z);
+ const cx=(x:number)=>Math.max(X0+.3,Math.min(X1-.3,x)),cz=(z:number)=>Math.min(Z1-(bar?2:.3),z);
  function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1)||goalD(x,z)<GOAL.r+.2)return null;const left=Math.max(0,Math.min(1,(phys.builtAt(x,z)+DIG_FLOOR)/Math.max(.03,amount)));if(left<=0)return null;
   const still=tx===0&&tz===0,R=r*DIG_RING.scale,each=left*Math.min(amount*.6,DIG_RIM*amount*BITE_SUM*r*r/(RIM_SUM*R*R*(still?1:.5)));biteR=r;bites.push([x,z,amount,still?9:Math.atan2(tz,tx),each]);return -amount*BITE_SUM*r*r;}
  function pile(x:number,z:number,r:number,amount:number):number|null{if(!canAdd(x,z)){const p=nearest(x,z,2.5);if(!p)return null;x=p.x;z=p.z;}if(phys.builtAt(x,z)>MAX_UP-.01)return null;heapR=r;heaps.push([x,z,amount,9,0]);return amount*BITE_SUM*r*r;}
@@ -133,17 +134,19 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const towerHealth=(t:SandTower)=>{if(t.up!==undefined)return 1;const f=full(t);return f>.05?Math.max(0,Math.min(1,meanAt(t.x,t.z,t.g)/f)):1;};
 
  // ---- the sea
- let sea:SandSea|null=null,seaTime=0,born=0,heard:SandWave|null=null,phase=1;const COLS=64;
+ let sea:SandSea|null=null,/** SAND-13: the sandbar's other sea: its own waves in its own time; the Wave button's come from either side in turn */sea2:SandSea|null=null,born2=0,turn:0|1=0,echo:{at:number;k:number;side:0|1}|null=null,seaTime=0,born=0,heard:SandWave|null=null,phase=1;const COLS=64;
  const seaState=new Proxy({} as SandSea,{get:(_t,k)=>k==='last'?heard:sea?(sea as unknown as Record<PropertyKey,unknown>)[k]:undefined});
  /** one of today's waves as a wave of the simulation; it leaves the sea edge as soon as it can. `heard` = when it really arrives. */
- function send(w:SandWave){const sent=w.sent!==undefined,base=waveOf(w.sent??0,0),span=sent?base.length*1.12:Math.max(.55,(w.rise+w.hold+w.fall)*.4),height=sent?base.height*1.12:.1+Math.max(0,w.height-.15)/.45*.27,
-   t0=Math.max(seaTime+span*.42,w.t0-RUN/PACE),p:PhysWave={t0:t0+clock,height,length:span,speed:1,angle:Math.max(-.3,Math.min(.3,w.angle*1.4)),phase:phase+=7.31};phys.addWave(p);
+ function send(w:SandWave,side:0|1=0){const RUN=bar?6.4:RUN_IN;const sent=w.sent!==undefined,base=waveOf(w.sent??0,0),span=sent?base.length*1.12:Math.max(.55,(w.rise+w.hold+w.fall)*.4),height=sent?base.height*1.12:.1+Math.max(0,w.height-.15)/.45*.27,
+   t0=Math.max(seaTime+span*.42,w.t0-RUN/PACE),p:PhysWave={t0:t0+clock,height,length:span,speed:1,angle:Math.max(-.3,Math.min(.3,w.angle*1.4)),phase:phase+=7.31,...(side?{side}:{})};phys.addWave(p);if(side&&!sent)return;/* the sound and the coach follow the near sea and the sent waves */
   const run=RUN/(PACE*(sent?1+.5*(w.sent??0):1));heard={...w,t0:t0+run};}
  /** the simulation's clock less the sea's */let clock=0;
- function startWaves(seed=1,gentle?:number){if(sea)return;sea=createSea(seed,COLS,area.w,gentle);seaTime=0;born=0;clock=phys.time;heard=null;watchTo=-1;reports.length=0;}
- function stopWaves(){if(!sea)return;sea=null;heard=null;watchTo=-1;phys.setWaves([]);phys.draw=0;}
- function bigWave(strength=1){if(!sea||!sea.bigWave(seaTime,strength))return false;born=sea.born;send(sea.last!);if(watchTo>=0)judge();look(sea.last!);return true;}
- function drive(dt:number){if(!sea)return;seaTime+=dt;clock=phys.time-seaTime;sea.advance(seaTime);if(sea.born!==born){born=sea.born;const w=sea.last;if(w){send(w);if(w.big&&watchTo<0)look(w);}}phys.draw=sea.drawn*DRAW_BACK;}
+ function startWaves(seed=1,gentle?:number){if(sea)return;sea=createSea(seed,COLS,area.w,gentle);if(bar){sea2=createSea(seed*31+7,COLS,area.w,gentle);sea2.advance(0);born2=sea2.born;echo=null;}seaTime=0;born=0;clock=phys.time;heard=null;watchTo=-1;reports.length=0;}
+ function stopWaves(){if(!sea)return;sea=sea2=null;echo=null;heard=null;watchTo=-1;phys.setWaves([]);phys.draw=0;}
+ function bigWave(strength=1){if(!sea||!sea.bigWave(seaTime,strength))return false;born=sea.born;send(sea.last!,turn);if(bar){/* the other sea answers a strong one: they meet on the crest */if(strength>.4)echo={at:seaTime+1.1,k:strength*.42,side:turn?0:1};turn=turn?0:1;}if(watchTo>=0)judge();look(sea.last!);return true;}
+ function drive(dt:number){if(!sea)return;seaTime+=dt;clock=phys.time-seaTime;sea.advance(seaTime);if(sea.born!==born){born=sea.born;const w=sea.last;if(w){send(w);if(w.big&&watchTo<0)look(w);}}
+  if(sea2){sea2.advance(seaTime);if(sea2.born!==born2){born2=sea2.born;if(sea2.last)send(sea2.last,1);}if(echo&&seaTime>=echo.at){const b=waveOf(echo.k,0);phys.addWave({...b,t0:phys.time+b.length*.5,length:b.length,phase:phase+=7.31,side:echo.side});echo=null;}}
+  phys.draw=sea.drawn*DRAW_BACK;}
  // ---- what a bigger wave did (the coach, the football goals)
  let watchTo=-1,sent:number|undefined,goalWet=0,wetBall=false,touched=false,moat=false,upBefore=0,copy=-1;const ring=[0,0,0],reports:SandReport[]=[];
  function look(w:SandWave){const a=heard?.t0??w.t0;watchTo=a+(w.sent===undefined?w.rise+w.hold+w.fall+2.5:4+8*w.sent);goalWet=0;wetBall=touched=moat=false;ring.fill(0);sent=w.sent;upBefore=towers.filter(t=>t.alive).length;}
@@ -155,7 +158,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   if(watchTo<0)return;if(phys.wetShare(ball.x,ball.z,.36,.03)>.5){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(let k=0;k<3;k++){const a=(k===0?0:k===1?-1.25:1.25);ring[k]+=(phys.waterAt(goal.x+Math.sin(a)*1.35,goal.z-Math.cos(a)*1.35)+phys.waterAt(goal.x+Math.sin(a+.3)*1.35,goal.z-Math.cos(a+.3)*1.35))*dt*(k?1:.75);}
   if(!touched)touched=towers.some(t=>t.alive&&wetBy(t.x,t.z,TOWER.r+.2))||walls.some(w=>wetBy((w[0]+w[2])/2,(w[1]+w[3])/2,.45));
-  if(!moat){const s=phys.small;for(let i=0;i<s.seen.length;i+=4)if(s.seen[i]<-.1&&s.seen[i+1]>.06){const z=Z0+(Math.floor(i/4/s.cols)+.5)*s.step;if(z>3.5&&z<goal.z){moat=true;break;}}}
+  if(!moat){const s=phys.small;for(let i=0;i<s.seen.length;i+=4)if(s.seen[i]<-.1&&s.seen[i+1]>.06){const z=Z0+(Math.floor(i/4/s.cols)+.5)*s.step;if(z>3.5&&(z<goal.z||bar)){moat=true;break;}}}
   if(seaTime>watchTo)judge();}
 
  // ---- undo, reset, save
@@ -196,13 +199,13 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   ground:sandGround,base:(z,x=8)=>sandGround(x,z),height:(x,z)=>phys.heightAt(x,z),cellHeight:(x,z)=>phys.heightAt(x,z),
   frozen(){const s=phys.small,was=s.seen.slice();return (x,z)=>{const u=Math.max(0,Math.min(s.cols-1.001,(x-X0)/s.step-.5)),v=Math.max(0,Math.min(s.rows-1.001,(z-Z0)/s.step-.5)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=(j*s.cols+i)*4,n=s.cols*4;return sandGround(x,z)+(was[k]*(1-a)+was[k+4]*a)*(1-b)+(was[k+n]*(1-a)+was[k+n+4]*a)*b;};},
   under(x,z){const water=phys.waterAt(x,z);return {wet:water>.004?1:wetness(x,z),water};},clear:(x,z)=>obst.at(x,z),flow(x,z,out){const s=phys.surfaceAt(x,z);out.depth=s.depth;out.vx=s.vx;out.vz=s.vz;},up:(x,z)=>phys.builtAt(x,z),
-  defines:{PHYS:'',DETAIL:'',SURFACE:''},uniforms,sandMesh:tier==='wide'?[Math.round(area.w/.06),Math.round(area.d/.06)]:[Math.round(area.w/.095),Math.round(area.d/.095)],waterMesh:tier==='wide'?[Math.round(area.w/.11),Math.round(area.d/.11)]:[Math.round(area.w/.16),Math.round(area.d/.16)],
+  defines:{PHYS:'',DETAIL:'',SURFACE:'',...(bar?{BAR:''}:{})},uniforms,sandMesh:tier==='wide'?[Math.round(area.w/.06),Math.round(area.d/.06)]:[Math.round(area.w/.095),Math.round(area.d/.095)],waterMesh:tier==='wide'?[Math.round(area.w/.11),Math.round(area.d/.11)]:[Math.round(area.w/.16),Math.round(area.d/.16)],
   advance(dt,hand,dirty){flush();const s0=phys.stats.steps;drive(Math.min(dt,PHYS_STEP*3));const alive=phys.advance(dt);const moved=phys.stats.steps!==s0;calm=!alive&&(!sea||!sea.active(seaTime));watch(dt);
    phys.bind(both);const mix=both.uMix.value as number;
    if(alive||dirty||stale||mix!==wasMix){pass(M.view,view);stats.view++;wasMix=mix;stale=false;foamFor=6;}
    if(foamFor>0&&dt>0){foamFor-=dt;M.foam.uniforms.uP.value=fa.texture;M.foam.uniforms.uDt.value=Math.min(dt,.1);pass(M.foam,fb);stats.foam++;const t=fa;fa=fb;fb=t;uniforms.uFoam.value=fa.texture;}
    void hand;return moved||dirty;},
-  views:a=>PHYS_VIEWS[a<1?'tall':'wide'].map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
+  views:a=>viewsAt(a,bar).map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
   save,saveAfter:2.5,
   lighter(){const next:PhysTier|null=tier==='wide'?'phone':tier==='phone'?'light':null;if(!next||force||rising.length||open)return false;const old=phys,v=view,a=fa,b=fb;tier=next;
    try{phys=make(old);}catch(e){console.error('sand: no lighter tier',e);return false;}clock=phys.time-seaTime;targets();/* the white water goes on where it was */quad.material=M.foam;M.foam.uniforms.uP.value=a.texture;M.foam.uniforms.uDt.value=0;phys.bind(both);pass(M.view,view);pass(M.foam,fa);uniforms.uFoam.value=fa.texture;

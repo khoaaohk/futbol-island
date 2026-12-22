@@ -41,6 +41,13 @@ uniform sampler2D uPack;uniform vec4 uArea;
 #define slopeAt(p) beach((p).y)
 `+GROUND_GLSL+/* glsl */`
 #endif
+#ifdef BAR
+#define SY(p) min((p).y-LO.y,HI.y-(p).y)/* SAND-13: a sandbar: metres inside either sea edge */
+#define INLAND(p) 0.
+#else
+#define SY(p) ((p).y-LO.y)
+#define INLAND(p) max((p).y-HI.y,0.)
+#endif
 vec4 fieldAt(vec2 p){
 #ifdef SURFACE
  return texture2D(uField,UV(p));
@@ -66,7 +73,7 @@ float depthOver(vec4 f,float h){return f.g<.0015?0.:min(f.r-h,f.g*1.8);}
 `;
 const COMMON=/* glsl */`
 #ifdef PHYS
-#define SEAWARD(p) smoothstep(uArea.y+1.6,uArea.y+2.6,(p).y)
+#define SEAWARD(p) smoothstep(1.6,2.6,SY(p))
 #else
 #define SEAWARD(p) smoothstep(2.2,2.8,(p).y)
 #endif
@@ -238,8 +245,8 @@ void main(){dissolve();
 const OUTER_SEA=/* glsl */`
 vec2 insideOf(vec2 p){vec2 a=LO,b=HI;float o=max(max(a.x-p.x,p.x-b.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<a.x?a.x+s:p.x>b.x?b.x-s:p.x,clamp(p.y-2.*s*(p.x<a.x?uEdge.x:uEdge.y),a.y,b.y));}
 // while the Wave button is held the far sea gathers: a long hump out there grows and creeps in
-float swellAt(vec2 p){p.y-=LO.y;float c=-4.6+1.9*uSwell+.4*sin(p.x*.23+.8),u=(p.y-c)/(1.3+.3*sin(p.x*.31));return uSwell*.62*exp(-u*u)*(.85+.15*sin(p.x*.4+2.));}
-float outerDepth(vec2 p,vec4 f,vec2 q){float sy=p.y-LO.y,h=slopeAt(p),lv=mix(uSea,f.r,exp(min(sy,0.)/3.5))+(sy<0.?swellAt(p):0.),back=max(p.y-HI.y,0.);
+float swellAt(vec2 p){p.y=SY(p);float c=-4.6+1.9*uSwell+.4*sin(p.x*.23+.8),u=(p.y-c)/(1.3+.3*sin(p.x*.31));return uSwell*.62*exp(-u*u)*(.85+.15*sin(p.x*.4+2.));}
+float outerDepth(vec2 p,vec4 f,vec2 q){float sy=SY(p),h=slopeAt(p),lv=mix(uSea,f.r,exp(min(sy,0.)/3.5))+(sy<0.?swellAt(p):0.),back=INLAND(p);
  return mix(depthOver(f,slopeAt(q)),lv-h,smoothstep(.08,.3,f.g))-.05*back;}
 `;
 export const OUTER_VERT=VERT_HEAD+OUTER_SEA+/* glsl */`
@@ -252,13 +259,13 @@ void main(){dissolve();
 vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
  // the rim: sand fades into the island's own beach within 8.5 m, the sea goes on to the edge of the picture (SAND-6: the island's shallows
  // and beach showed through as a pale haze in the far corner). Inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches
- float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,p.y)),side=max(max(LO.x-p.x,p.x-HI.x),0.);
+ float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,SY(p)+LO.y)),side=max(max(LO.x-p.x,p.x-HI.x),0.);
 #ifdef PHYS
 #define RIM vec2(.2,1.6)
 #else
 #define RIM vec2(1.8,4.5)
 #endif
- float a=(1.-smoothstep(mix(mix(3.5,18.,uAlone),22.,far),mix(mix(8.5,28.,uAlone),32.,far),side))*(1.-smoothstep(mix(RIM.x,10.,uAlone),mix(RIM.y,12.8,uAlone),p.y-HI.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
+ float a=(1.-smoothstep(mix(mix(3.5,18.,uAlone),22.,far),mix(mix(8.5,28.,uAlone),32.,far),side))*(1.-smoothstep(mix(RIM.x,10.,uAlone),mix(RIM.y,12.8,uAlone),INLAND(p)))*(1.-smoothstep(28.,44.,-SY(p)-LO.y));if(a<.004)discard;
  vec3 view=normalize(cameraPosition-vWorld),n=normalize(vec3(0.,1.,-.1)),c;
 #ifdef SURFACE
  vec4 fo=texture2D(uFoam,UV(q));if(p.x<LO.x||p.x>HI.x)fo.b=-fo.b;
@@ -266,7 +273,7 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
  fo.rg*=SEAWARD(q);
- if(d>.004){float flip=p.x<LO.x||p.x>HI.x?-1.:1.,sy=p.y-LO.y;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
+ if(d>.004){float flip=p.x<LO.x||p.x>HI.x?-1.:1.,sy=SY(p);vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
   vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(sy,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y+(sy<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
   float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
   c=seaLook(p,d,nw,view,sandLook(p,n,1.-.26*smoothstep(.004,.035,d),0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px));}
