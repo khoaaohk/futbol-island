@@ -12,7 +12,7 @@ import {GOAL,TOWER,TOWER_GOAL,wallEdge,type SandTower,type SandWallSeg} from './
 
 export type Spot={x:number;z:number};
 /** Never changed in place (undo steps share them): a moved flag is a new object. */
-export type FreeFlag={readonly x:number;readonly z:number;readonly flag:number};
+export type FreeFlag={readonly x:number;readonly z:number;readonly flag:number;/** SAND-4: a big wave has it: 0..1 fallen over, 0..1 carried off */readonly tip?:number;readonly away?:number};
 export type PropKind='goal'|'ball'|'flag';
 export const NO_FLAG=-1,BALL_HOME={x:GOAL.x,z:GOAL.z-.25} as const,BALL_R=.17,MAX_FREE=60,/** rest water a thing may stand in (m) */SHALLOW=.2;
 type Places={goal:Spot;ball:Spot;flags:FreeFlag[]};
@@ -65,7 +65,15 @@ export function createSandProps(world:PropsWorld){
   home(){now=first();built=first();tell();},mend(){now=copy(built);tell();}};
  /** The rolling ball: where it may go (as far out as the sea carries it before it comes back). */
  const rolls=(x:number,z:number,walls:readonly SandWallSeg[])=>x>=A.x0+.5&&x<=A.x0+A.w-.5&&z<=A.z0+A.d-.5&&world.sea-world.ground(x,z)<.34&&world.clear(x,z)>.25&&free('ball',x,z,walls);
- return {port,fits,rolls,nearest,standing,makeRoom,
+ const soak=new WeakMap<FreeFlag,number>();
+ /** SAND-4: a big wave (metres of water over what the sea at rest leaves there) knocks a loose flag over and carries it out; a small one only wets it.
+  * True = one moved. The player's own place stays in `built`: Undo of the wave and Reset plant it again. */
+ function tide(water:(x:number,z:number)=>number,dt:number,held:FlagRef|null=null):boolean{let any=false;
+  for(let i=now.flags.length-1;i>=0;i--){const f=now.flags[i];if(f===held)continue;
+   if(f.tip===undefined){const deep=water(f.x,f.z)-Math.max(0,world.sea-world.ground(f.x,f.z)),s=deep>.16?(soak.get(f)??0)+dt:0;soak.set(f,s);if(s<.35)continue;}
+   any=true;const away=(f.away??0)+dt/2.4;if(away>=1)now.flags.splice(i,1);else now.flags[i]={x:f.x,z:f.z-dt*.8,flag:f.flag,tip:Math.min(1,(f.tip??0)+dt/.6),away};}
+  return any;}
+ return {port,fits,rolls,nearest,standing,makeRoom,tide,
   get goal():Readonly<Spot>{return now.goal;},get ball():Readonly<Spot>{return now.ball;},get flags():readonly FreeFlag[]{return now.flags;},get built():Readonly<Places>{return built;},
   /** a tower without a flag that a flag dropped here goes on */bare(x:number,z:number,reach=.55):SandTower|null{let best:SandTower|null=null;for(const t of world.towers){const d=Math.hypot(t.x-x,t.z-z);if(t.alive&&t.flag<0&&d<reach){reach=d;best=t;}}return best;},
   // ---- the player's moves: between the plan's begin() and end()
