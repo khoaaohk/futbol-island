@@ -37,9 +37,7 @@ const HEAD=/* glsl */`precision highp float;precision highp sampler2D;in vec2 vU
 const VIEW=HEAD+/* glsl */`uniform sampler2D uBase;uniform ivec2 uN;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelFetch(uNA,p,0),uMix);float pk=texelFetch(uNB,p,0).b,base=texelFetch(uBase,p,0).r;
  vec2 uv=vUv,e=.6/vec2(uN);vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 q=uv+e*vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);s+=.25*mix(texture(uPA,q),texture(uNA,q),uMix);}
- float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);{vec2 r=3./vec2(uN);float a=0.;for(int i=0;i<4;i++){vec2 q=uv+r*vec2(i<2?-1.:1.,(i&1)==0?-.6:.6)*((i==1||i==2)?1.:.7);a+=.25*mix(texture(uPA,q).b,texture(uNA,q).b,uMix);}c.b=mix(s.b,a,.65);}/* wet fades into dry, no cut edge */
- /* churned and deep water shows no single cells and no hard creases: its surface is read a hand's width wide */
- {float dw=c.g+${PHYS_SEA}-base-c.r,k=.85*max(smoothstep(.03,.14,dw),smoothstep(.25,.7,c.a)*smoothstep(.01,.04,dw));if(k>.01){vec2 r=2.6/vec2(uN);float a=0.;for(int i=0;i<8;i++){float t=float(i)*.7853982;vec2 q=uv+r*vec2(cos(t),sin(t));a+=mix(texture(uPA,q).g,texture(uNA,q).g,uMix);}c.g=mix(c.g,a*.125,k);}}
+ float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);c.b=s.b;/* wet and deep water are smoothed in the simulation's own picture (SHOW_FS) */
  float lv=c.g+${PHYS_SEA},d=lv-base-c.r;/* SAND-6: the high-water mark fades from wet to dry over about half a metre, no outline */if(d<.004){float b=0.;for(int j=0;j<10;j++){float a=float(j)*2.399963;b+=.1*texture(uNA,vUv+vec2(cos(a),sin(a))*.42*sqrt((float(j)+.5)/10.)/uArea.zw).b;}c.b=mix(min(c.b,smoothstep(.1,.95,b)*max(c.b,b)),c.b,smoothstep(.0005,.004,d));}
   d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,max(d,0.),c.b,c.r);}`;
 /** SAND-6's white water, from this simulation: born where a front is steep and climbing or runs into something, then carried by the flow. */

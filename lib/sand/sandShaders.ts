@@ -122,7 +122,7 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
   sp=step(.984-.1*line,gh)*smoothstep(.2,.1,gd),sh2=step(.996,hash(gi+11.3))*smoothstep(.16,.08,gd);
  c*=.965+.07*mix(.5,noise(gq*42.),k1)+.04*(noise(gq*97.)-.5)*k2*(1.+2.*fresh)+.035*(noise(p*3.1)-.5);
  c*=1.-(.14*(1.-wet)+.2*line)*sp*k3;c+=vec3(.1,.09,.07)*sh2*(1.-wet)*k3;// line: the grains the water leaves at its highest mark
- float ly=built*12.+.5*noise(p*2.3)+.25*noise(gq*vec2(5.,2.));c*=1.-.075*b*pk*smoothstep(.45,.7,abs(fract(ly)*2.-1.))*(.25+.75*noise(vec2(gq.x*3.1,floor(ly)*4.7)));// packed sand shows its layers: uneven, here and there
+ float ly=built*12.+.5*noise(p*2.3)+.25*noise(gq*vec2(5.,2.));c*=1.-.075*b*pk*(1.-smoothstep(.45,.8,n.y))/* on steep sides only: on a worn top they were rings */*smoothstep(.45,.7,abs(fract(ly)*2.-1.))*(.25+.75*noise(vec2(gq.x*3.1,floor(ly)*4.7)));// packed sand shows its layers: uneven, here and there
  c*=1.-.07*fresh;
  // light and shade: warm in the sun, cooler in the shade
  // loose sand (piles, slumped mounds) is soft: its light has no bands and its far side is never black
@@ -319,7 +319,7 @@ varying vec3 vN;
 void main(){dissolve();
  vec2 p=vPos.xz;float built=vPos.y-slopeAt(p),px=length(fwidth(vPos));vec3 n=normalize(vN);
  float e=vPos.y*19.,g=1.-smoothstep(.006,.02,px);n=normalize(n+.22*g*vec3(noise(vec2(p.y*17.,e))-.5,0.,noise(vec2(p.x*17.,e+5.))-.5));
- vec2 out1=normalize(vN.xz+1e-4);float wet=fieldAt(p).b,foot=vPos.y-sandH(p+out1*.1);if(foot<.0&&abs(vN.y)<.5)discard;
+ vec2 out1=normalize(vN.xz+1e-4);float wet=fieldAt(p).b,foot=vPos.y-sandH(p+out1*.1);if(foot<.0&&abs(n.y)<.5&&dot(vN,vN)<1.2)discard;
  wet=max(wet,fieldAt(p+normalize(n.xz+1e-4)*.16).b*(1.-smoothstep(.02,.22,foot+.06*noise(p*9.))));// damp climbs into its foot
  gl_FragColor=vec4(sandLook(p,n,wet,shadeAt(p,built),max(built,.15),normalize(cameraPosition-vWorld),1.,0.,px)*contact(p,built)*(1.-.12*(1.-smoothstep(0.,.1,foot))),1.);}`;
 // Props: towers, flags, the goal, the ball. Below the water they are drawn over it, tinted like the sand there: the vertex is bent up as the
@@ -357,9 +357,10 @@ void main(){
  q.xz=c+a*(1.-.34*thin);
  float body=min(q.y,top),crown=max(0.,q.y-top)*(1.-smoothstep(.015,.09,gone));
  q.y=min(body,lim-.07*smoothstep(.03,.16,gone))+crown;
+ /* SAND-12: once one side has gone, the whole drum gives way to the sand's own surface, or its other half stands there as a thin shell */{float full=min(.44,max(.05,top-.04-g)),l=min(min(builtAt(c+vec2(.3,0.)),builtAt(c-vec2(.3,0.))),min(builtAt(c+vec2(0.,.3)),builtAt(c-vec2(0.,.3)))),m=smoothstep(.09,.26,full-l);q.y=mix(q.y,min(q.y,sandH(q.xz)-.06),m);gone=max(gone,m*.2);}
  vec3 n=normalize(mat3(instanceMatrix)*normal);float k=smoothstep(.02,.12,gone);
  if(k>0.){float d=.09;vec2 p=q.xz;n=normalize(mix(n,normalize(vec3(sandH(p-vec2(d,0.))-sandH(p+vec2(d,0.)),2.*d,sandH(p-vec2(0.,d))-sandH(p+vec2(0.,d)))),k));}
- vN=n;// SAND-4's sand (TOWER_FRAG) lights it and wets its foot
+ vN=n*(1.+4.*smoothstep(.0,.05,gone));/* longer = worn: TOWER_FRAG cuts nothing out of it */// SAND-4's sand (TOWER_FRAG) lights it and wets its foot
  vec4 w=modelMatrix*vec4(q.xyz,1.);vPos=q.xyz;vWorld=w.xyz;gl_Position=drumAt(w,1.-smoothstep(.0,.06,gone));/* a worn drum lies under its sand */}`;
 export const PROP_FRAG=COMMON+/* glsl */`
 uniform float uProp;

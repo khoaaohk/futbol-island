@@ -137,7 +137,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
   for(let z=Math.max(0,Math.floor(b/TILE));z<=Math.min(W.nz-1,Math.floor(d/TILE));z++)for(let x=Math.max(0,Math.floor(a/TILE));x<=Math.min(W.nx-1,Math.floor(c/TILE));x++)jm[z*W.nx+x]=1;
   const g=fill(gTool,jm,null);for(const j of jobs.splice(0)){stamp(j,jm,g);onCopy(j);ops.push({n:++opN,j});}if(ops.length>400)ops.splice(0,ops.length-400);
   // both shows, only inside the strokes' own box: elsewhere the water keeps its smooth blend
-  const x=Math.max(0,Math.floor(a)-2),z=Math.max(0,Math.floor(b)-2),w=Math.min(cols,Math.ceil(c)+2)-x,h=Math.min(rows,Math.ceil(d)+2)-z;
+  const x=Math.max(0,Math.floor(a)-3),z=Math.max(0,Math.floor(b)-3),w=Math.min(cols,Math.ceil(c)+3)-x,h=Math.min(rows,Math.ceil(d)+3)-z;
   if(w>0&&h>0)for(const t of [show.a,show.b]){t.scissor.set(x,z,w,h);t.scissorTest=true;draw(bind(M.show),t,g);t.scissorTest=false;t.scissor.set(0,0,cols,rows);}
   stats.strokes++;return true;}
 
