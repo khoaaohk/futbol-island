@@ -49,7 +49,7 @@ export function createSurf(seed=1,mood:SurfMood='playful'){
   setMood(v:SurfMood){m=v;},get next(){return next;}};}
 
 /** The Wave button: strength 0 (a tap) .. 1 (a full hold: floods the whole beach, then drains). Its push starts at once; it adds to the running surf. */
-export function waveOf(strength:number,now:number,phase=0):SandWave{const s=Math.max(0,Math.min(1,strength)),span=1.1+3.4*s;return {t0:now+span*.55,height:.07+1.05*Math.pow(s,1.7),length:span,speed:1,angle:.12*Math.sin(phase*7.3)*(1-s*.6),phase};}
+export function waveOf(strength:number,now:number,phase=0):SandWave{const s=Math.max(0,Math.min(1,strength)),span=1.1+3.4*s;return {t0:now+span*.55,height:.07+.8*Math.pow(s,1.6),length:span,speed:1,angle:.12*Math.sin(phase*7.3)*(1-s*.6),phase};}
 
 // ---- tools
 export type SandPt=[number,number];
