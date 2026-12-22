@@ -78,7 +78,7 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
   if(inside)return null;const t=performance.now();
   if(t>=next){next=t+CHECK_MS;near=null;nearD=Infinity;
    for(const s of SPOTS){const d=Math.hypot(s.x-c.x,s.z-c.z);if(d<PREVIEW_NEAR)ensure(s);if(d<nearD){nearD=d;near=d<SAND_REACH?s:null;}}}
-  const spot=near&&c.onFoot&&c.canEnter?near:null,key=spot?'sand:'+spot.id:null;
+  /* SAND-14: on the slim bar the sea starts 2 m from the castle: who stands in it there may build too */const spot=near&&(c.onFoot||near.bar&&c.wading)&&c.canEnter?near:null,key=spot?'sand:'+spot.id:null;
   if(!button&&spot){const host=c.ui<HTMLElement>('[data-cafe-go]')?.parentElement;if(host){button=document.createElement('button');button.type='button';button.className='store-enter-prompt';button.setAttribute('data-sand-go','');button.textContent='Build';button.hidden=true;
     button.addEventListener('click',()=>{if(near)void enter(near);});host.appendChild(button);}}
   if(button){let hidden=!(spot&&c.focusKey===key);
