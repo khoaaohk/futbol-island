@@ -253,15 +253,15 @@ export const REFIT_FS=HEAD+/* glsl */`uniform TEX uW,uS,uOld;uniform float uAll;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y<.5){if(uStir.z>0.&&c.r>.03){vec2 q=(pos(p)-uStir.xy)/uStir.z;float k=exp(-dot(q,q)*2.);c.gb+=k*(uPush.xy+uStir.w*vec2(-q.y,q.x));c.a=max(c.a,.3*k*min(1.,length(uPush.xy)*5.));}float e=RAW(uS,p).r-RAW(uOld,p).r;if(e>0.)c.r=max(0.,c.r-e);else if(uAll>.5&&c.r>.05&&RAW(uOld,p).r+c.r<uSea+.06)c.r-=e;}o=WR(c);}`;
 /** what the picture is drawn from: two half-float textures with smooth sampling. A = built height, water surface over the sea, wet, foam; B = flow x, z, packed, carried sand */
 export const SHOW_FS=HEAD+/* glsl */`uniform TEX uW,uS;uniform sampler2D uB;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
-const ivec2 RING[8]=ivec2[8](ivec2(3,0),ivec2(2,2),ivec2(0,3),ivec2(-2,2),ivec2(-3,0),ivec2(-2,-2),ivec2(0,-3),ivec2(2,-2));
+const ivec2 RING[4]=ivec2[4](ivec2(3,1),ivec2(-1,3),ivec2(-3,-1),ivec2(1,-3));
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=RAW(uS,p),w=RAW(uW,p);float e=s.r+w.r;
  if(w.r<.0015){/* dry: the neighbours' surface runs on under the sand, so the water's edge is where the two meet, finer than a cell */
   float a=0.,n=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){ivec2 q=cl(p+ivec2(i,j));float d=RAW(uW,q).r;if(d>=.0015){a+=RAW(uS,q).r+d;n+=1.;}}
   e=n>0.?min(a/n,s.r+.004):s.r-.02;}
  /* SAND-12 (moved here from the view's pass: that ran over the whole field in every drawn frame, this runs once a step where something moves): churned
   * and deep water shows no single cells and no hard creases, its surface is read a hand's width wide; wet fades into dry, no cut edge */
- else{float k=.85*max(smoothstep(.03,.14,w.r),smoothstep(.25,.7,w.a)*smoothstep(.01,.04,w.r));if(k>.01){float a=0.;for(int i=0;i<8;i++){ivec2 q=cl(p+RING[i]);float d=RAW(uW,q).r;a+=d<.0015?e:RAW(uS,q).r+d;}e=mix(e,a*.125,k);}}
- s.b=mix(s.b,.25*(AT(uS,p+ivec2(-2,-2)).b+AT(uS,p+ivec2(3,-1)).b+AT(uS,p+ivec2(-3,1)).b+AT(uS,p+ivec2(2,2)).b),.65);
+ else{float k=.85*max(smoothstep(.03,.14,w.r),smoothstep(.25,.7,w.a)*smoothstep(.01,.04,w.r));if(k>.01){float a=0.;for(int i=0;i<4;i++){ivec2 q=cl(p+RING[i]);float d=RAW(uW,q).r;a+=d<.0015?e:RAW(uS,q).r+d;}e=mix(e,a*.25,k);}}
+ if(w.r<.02)/* under water all is wet */s.b=mix(s.b,.25*(AT(uS,p+ivec2(-2,-2)).b+AT(uS,p+ivec2(3,-1)).b+AT(uS,p+ivec2(-3,1)).b+AT(uS,p+ivec2(2,2)).b),.65);
  float uL=AT(uW,p-X).g,wD=AT(uW,p-Z).b;
  o0=vec4(s.r-texelFetch(uB,p,0).r,e-uSea,s.b,w.a);o1=vec4(.5*(w.g+uL),.5*(w.b+wD),s.g,s.a);}`;
 /** the CPU's small copy: one texel for 4 x 4 cells, two halves side by side. Right half: water surface, flow x, z (depth-weighted), foam. Left half: r = mean built height, g = deepest water, b = water speed + 10 x sand moved (1e-5 m), a = mean packed + 2 when wet but not under water */
