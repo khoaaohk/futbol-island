@@ -24,7 +24,7 @@ import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,SMALL_TOWER,towerSize,towerLift,
 import {fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createClassicEngine,type SandEngine,type SandEngineCtx,type SandObstacle} from './sandEngine';/* SAND-9 */
 import {createSandSound,type SandSoundSim} from './sandSound';/* SAND-8 */
-import {createSandProps,loadProps,saveProps} from './sandProps';import {createWallGhost} from './sandGhost';
+import {createSandProps} from './sandProps';import {createWallGhost} from './sandGhost';
 import {createSandGrab,type DrawnFlag} from './sandGrab';/* SAND-10 */
 import {sentWave,CHARGE_S} from './sandSea';
 import {standingOn,hidePeople} from './sandStanding';
@@ -201,8 +201,8 @@ export function createSandRoom(ports:SandRoomPorts){
  const set=(p:Partial<SandView>)=>{let ch=false;for(const k in p)if(!Object.is((state as Record<string,unknown>)[k],(p as Record<string,unknown>)[k])){ch=true;break;}if(!ch)return;state={...state,...p};listeners.forEach(f=>f());};
 
  // ---- undo + strokes (sandPlan.ts records what the sim's tools do from plan.begin on: the castle as built, and each stroke's own undo)
- let dirty=false,/* built since the last save */unsaved=false,/** told to onBuilt once the wall or tower has come up */later:SandBuilt|null=null;
- const built=()=>{if(later&&!sim.rising){const w=later;later=null;unsaved=true;onBuilt.forEach(f=>f(w));}};
+ let dirty=false,/** told to onBuilt once the wall or tower has come up */later:SandBuilt|null=null;
+ const built=()=>{if(later&&!sim.rising){const w=later;later=null;onBuilt.forEach(f=>f(w));}};
  // SAND-4: one stroke. Pointer events only collect points (strokeMove); the drawn frame works them off once (work), so the sand or the
  // line follows in the very next frame at any drag speed.
  //  - the picked point never depends on the sand the stroke itself moves: the cursor's ray meets the beach (plane + relief) raised by
@@ -236,7 +236,7 @@ export function createSandRoom(ports:SandRoomPorts){
    if(g<=0){const q=t-dt*(g/(g-gap)),X=o.x+d.x*q,Z=o.z+d.z*q;return {x:X,z:Z,lift:o.y+d.y*q-(inPlot(X,Z)?groundAt(X,Z):baseAt(Z))};}gap=g;}
   return {...meet(0),lift:0};}
  // ---- SAND-10: the goal, the ball and the flags can be picked up with any tool (sandGrab.ts; where they may stand: sandProps.ts)
- const props=createSandProps({area:A,sea:BEACH.sea,ground:groundAt,up:eng.up,clear:eng.clear,bar:A.bar,towers:sim.towers,walls:sim.walls,place:sim.place});plan.props=props.port;if(plan.mine)props.load(loadProps(spot.id));
+ const props=createSandProps({area:A,sea:BEACH.sea,ground:groundAt,up:eng.up,clear:eng.clear,bar:A.bar,towers:sim.towers,walls:sim.walls,place:sim.place});plan.props=props.port;
  let binEl:HTMLElement|null=null;const softMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true,depthTest:false,depthWrite:false,side:T.DoubleSide,transparent:true,blending:T.CustomBlending,blendSrc:T.ConstantAlphaFactor,blendDst:T.OneMinusConstantAlphaFactor,blendAlpha:.7});
  const toScreen=(x:number,y:number,z:number,out:{x:number;y:number})=>{const r=box;toWorld(tmpV.set(x,y,z)).project(cam);out.x=(r?.left??0)+(tmpV.x*.5+.5)*(r?.width??1);out.y=(r?.top??0)+(.5-tmpV.y*.5)*(r?.height??1);};
  const grab=createSandGrab({props,towers:sim.towers,colours:FLAG_COLOURS,add:(m,order=2)=>add(m,order)/* SAND-6: after the water: seen through it */,merge:mergeGeo,flagGeo,solid:propMat,soft:softMat,height:heightAt,flow:eng.flow,rest:(x,z)=>BEACH.sea-groundAt(x,z),
@@ -350,7 +350,7 @@ export function createSandRoom(ports:SandRoomPorts){
   else if(s.tool==='flag'){const t=sim.flagAt(s.x,s.z);if(t){t.flag=(t.flag+1)%FLAG_COLOURS.length;s.did=true;}}
   if(s.did&&(s.tool==='tower'||s.tool==='wall')&&props.makeRoom(Math.min(s.walls,sim.walls.length)))syncTowers(0);/* SAND-10: the ball or a flag under it hops aside */
   plan.end(s.did);touched();if(s.did){later=s.tool;built();}}
- function touched(){dirty=unsaved=true;set({canUndo:plan.canUndo});wake();}
+ function touched(){dirty=true;set({canUndo:plan.canUndo});wake();}
 
  // ---- pointers: one builds, two move the camera
  /** hovering asks for the surface's place once after a resize, not per move */let sized=true;const measureOnce=()=>{if(sized||!box){sized=false;measure();}};
@@ -378,8 +378,8 @@ export function createSandRoom(ports:SandRoomPorts){
  const keyUp=(e:KeyboardEvent)=>{if(e.key.toLowerCase()==='b')api.releaseWave();},blur=()=>api.cancelWave();
  const resize=()=>{measure();sized=true;const c=renderer.domElement;aspect=(c.clientWidth||1)/(c.clientHeight||1);fit();wake();};
  /** Tab hidden: the sea stands still (no frames) and the castle as built is saved. */
- const vis=()=>{if(document.hidden){api.cancelWave();if(grab.held)letGo(true);persist();}else wake();};
- function persist(){sim.settle();if(!unsaved)return;unsaved=false;eng.save();saveProps(spot.id,plan.mine?props.save():null);/* SAND-10 */}
+ const vis=()=>{if(document.hidden){api.cancelWave();if(grab.held)letGo(true);sim.settle();}else wake();};
+
 
  // ---- the loop
  let hideCss:HTMLStyleElement|null=null;
@@ -424,7 +424,7 @@ export function createSandRoom(ports:SandRoomPorts){
   placeCamera();grab.frame(dt);/* SAND-10: with this picture's camera and the newest pointer position */if(Math.hypot(grab.goalAt.x-goalAt.x,grab.goalAt.z-goalAt.y)>.005){goalAt.set(grab.goalAt.x,grab.goalAt.z);shade?.update();}/* its shadow goes along, in the hand too */U.uEye.value.copy(cam.position).applyMatrix4(inv);draw();
   // SAND-9: frames that keep coming late while only the plot runs: a lighter tier (the field, the water and the undo steps move over)
   if(eng.fit&&state.phase==='play'&&live&&gap>0&&still>3){slow=gap>interval*1.65?slow+1:Math.max(slow<0?slow:0,slow-.35);if(slow<0)slow++;if(slow>40&&!stroke&&!grab.held&&!sim.rising)slow=eng.lighter()?-150:0;}
-  if(eng.saveAfter&&unsaved&&!stroke&&!grab.held&&!sim.rising&&now-lastInput>eng.saveAfter*1000)persist();
+
   const w=performance.now()-t0;stats.frames++;stats.workMs+=w;if(w>stats.workMax&&stats.frames>3)stats.workMax=w;
   if(live)idle=0;else{idle+=dt;stats.asleepFrames++;}
   if(!live&&(idle>IDLE_STOP_S||document.hidden)){last=0;return;}// stopped: an input wakes it
@@ -436,7 +436,7 @@ export function createSandRoom(ports:SandRoomPorts){
  // ---- after a bigger wave: the listeners (the football goals)
  const onBuilt=new Set<(what:SandBuilt)=>void>(),onWave=new Set<(r:SandReport)=>void>();
  function judged(r:SandReport){const now=performance.now();
-  if(r.strength>.9&&r.touched&&fresh('undo')){hintSeen('undo');undoHintTo=now+7000;set({undoHint:true});}if(!stroke&&!grab.held)persist();onWave.forEach(f=>f(r));}
+  if(r.strength>.9&&r.touched&&fresh('undo')){hintSeen('undo');undoHintTo=now+7000;set({undoHint:true});}if(!stroke&&!grab.held)sim.settle();onWave.forEach(f=>f(r));}
  /** The island's own displayed sand and sea colours at this beach: the plot is drawn in them, so its rim disappears into the island. */
  function sampleIsland(){try{const gl=renderer.getContext(),px=new Uint8Array(4),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
    const save={b:blend};blend=1;placeCamera();renderer.setRenderTarget(null);renderer.autoClear=true;renderer.render(island,cam);
@@ -516,7 +516,7 @@ export function createSandRoom(ports:SandRoomPorts){
   reset(){if(state.phase!=='play')return;if(grab.held)letGo(true);if(stroke)end(true);plan.reset(spot.preset);syncTowers(0);touched();onBuilt.forEach(f=>f('reset'));},
   /** Any touch: the first-visit hand goes (for good). */
   hush(){if(state.hand)hintSeen('hand');if(state.hand)set({hand:false});},
-  exit(){if(state.phase==='out')return;api.cancelWave();if(grab.held)letGo(true);if(stroke)end(true);sim.stopWaves();eng.hurry?.();persist();eng.keep?.();sound.leave();/* SAND-8 */ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',hand:false});wake();},
+  exit(){if(state.phase==='out')return;api.cancelWave();if(grab.held)letGo(true);if(stroke)end(true);sim.stopWaves();sim.settle();sound.leave();/* SAND-8 */ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',hand:false});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
   get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,engine:eng.kind,simSteps:eng.simSteps-stepsAt,avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,...eng.stats(),standing:standing?.children.length??0,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray(),/* SAND-20: what was measured in the island's light */light:{deep:U.uDeepCol.value.toArray(),white:U.uLight.value.toArray(),dim:U.uDim.value.toArray(),shade:U.uShadeK.value.toArray(),sky:U.uSky.value.toArray(),flags:flagTints.map(c=>c.toArray())}};},
   /** Plot metres -> client px (the probes drive real touches with it). */

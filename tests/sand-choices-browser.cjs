@@ -57,9 +57,8 @@ try{for(const dev of only){const phone=dev==='phone',[w,h]=phone?[390,844]:[1190
  // keys: 1-5 again switches
  if(!phone){await p.keyboard.press('3');const a=await view();await p.keyboard.press('3');const c=await view();ok(a.tool==='dig'&&c.choice.dig===(a.choice.dig?0:1),'3, 3: the other shovel');await p.waitForTimeout(900);ok((await view()).pair===null,'the pair closes by itself');}
  if(phone){await p.setViewportSize({width:360,height:740});for(const t of ['wall','tower','dig','pile','smooth']){const c=(await view()).choice[t];await take(t,c);}await shot('360 px');await p.setViewportSize({width:w,height:h});await run(.2);}
- // saved, opened again; the island's picture
- f=await field();const was=f,n0=await p.evaluate(()=>__room.sim.towers.map(t=>t.h));await p.evaluate(async()=>{__room.exit();for(let i=0;i<260&&!window.__closed;i++)__tick();});await p.waitForTimeout(1500);const isl=[];for(const a of [[.5,11,5.5],[-.7,7,3.2]])isl.push(await p.evaluate(a=>__island(...a),a));for(const o of isl)sheet.push(['on the island ('+o.tris+' triangles)',o.u.split(',')[1]]);await p.close();await open();f=await field();
- let e=0,n=0;for(let i=0;i<f.b.length;i++){if(Math.abs(was.b[i])>.01||Math.abs(f.b[i])>.01){e+=Math.abs(was.b[i]-f.b[i]);n++;}}const n1=await p.evaluate(()=>__room.sim.towers.map(t=>t.h));assert.deepEqual(n1,n0);ok(e/n<.012,`saved and opened: ${(e/n*1000).toFixed(1)} mm mean difference, towers ${n1}`);await run(.5);await shot('opened again');
+ // Done and opened again: the starting beach, the choices kept while the page is open
+ const n1=await p.evaluate(()=>__room.sim.towers.length);await p.evaluate(async()=>{__room.exit();for(let i=0;i<260&&!window.__closed;i++)__tick();});await p.close();await open();ok((await p.evaluate(()=>__room.sim.towers.length))<n1,'Done: the starting beach again');
  // a wave
  const h0=await p.evaluate(()=>__room.sim.towers.map(t=>__room.sim.towerHealth(t)));
  ok(errs.length===0,'no errors '+errs.slice(0,3).join(' | '));

@@ -9,7 +9,7 @@
  */
 import type * as T from 'three';
 import {groundAt,baseAt,createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,type SandGrid,type SandSim,type SandTower,type SandWallSeg} from './sandSim';
-import {loadSpot,saveSpot,clearSpot,type SandPreset,type SandSpot} from './sandSpots';
+import {applyPreset,type SandPreset,type SandSpot} from './sandSpots';
 import {createSandPlan} from './sandPlan';
 import type {PropsPort} from './sandProps';/* SAND-10 */
 import {createSandDetail,pickDetailFormat,detailCaps,DETAIL_FINE,DETAIL_ULTRA,type SandDetail} from './sandDetail';
@@ -37,7 +37,7 @@ export type SandEngine={
  /** The sea and the sand move on by a drawn frame. `hand` = a finger is on the sand, `dirty` = a tool changed it. True = the sand may have changed. */
  advance(dt:number,hand:boolean,dirty:boolean):boolean;
  views(aspect:number):readonly SandPose[];/** a camera that would show the plot's end is brought back (null = anything goes) */fit:((p:SandPose,aspect:number)=>void)|null;
- /** only what really stands on the ground is in the way: a test for a spot in island metres (small beach things are hidden while building) *//** SAND-19: the room closes: the sand as it lies now, waves and all, is kept for the island */keep?():void;clearGround?(stands:(x:number,z:number,r:number)=>boolean):void;/** the castle as built is stored *//** the room is closing: finish a save quickly */hurry?():void;save():void;/** seconds after the last touch at which the room stores it (0 = after waves, on Done and when the tab hides) */saveAfter:number;
+ /** only what really stands on the ground is in the way: a test for a spot in island metres (small beach things are hidden while building) */clearGround?(stands:(x:number,z:number,r:number)=>boolean):void;
  /** the frames got slow: a lighter tier, or false when there is none */lighter():boolean;
  readonly simSteps:number;stats():Record<string,unknown>;probe():unknown;/** probes only */sim:unknown;dispose():void};
 const STEP=1/30;
@@ -59,7 +59,7 @@ export function createClassicEngine({renderer,render,spot}:SandEngineCtx):SandEn
  const surf=createSandSurface({renderer,render,sim,floatOk,targets:(()=>{try{const c=detailCaps(renderer.getContext());return c.webgl2&&(c.colorHalf||c.colorFloat);}catch{return false;}})()}),field=surf.raw;
  let detail:SandDetail|null=null;
  if(detailFormat)try{detail=createSandDetail({renderer,render,sim,coarse:field,format:detailFormat,size:grid===GRID_ULTRA?DETAIL_ULTRA:DETAIL_FINE});sim.setHook(detail.hook);}catch(e){console.error('sand detail off',e);detail=null;}
- const plan=createSandPlan(sim,loadSpot(sim,spot));surf.push(0);
+ applyPreset(sim,spot.preset);const plan=createSandPlan(sim,false);surf.push(0);
  const uniforms:Record<string,T.IUniform>={uField:{value:surf.field},uFoam:{value:surf.foam},uFlow:{value:surf.flow},uRaw:{value:field},uEdge:{value:surf.edge},uDetail:{value:(detail?detail.texture:field) as T.Texture},uDCell:{value:detail?detail.cellF:sim.cell},uCellM:{value:sim.cell}};
  const bilinear=(f:Float32Array,x:number,z:number)=>{const u=Math.max(0,Math.min(cols-1.001,x/sim.cell-.5)),v=Math.max(0,Math.min(rows-1.001,z/sim.cell-.5)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*cols+i;
   return (f[k]*(1-a)+f[k+1]*a)*(1-b)+(f[k+cols]*(1-a)+f[k+cols+1]*a)*b;};
@@ -75,7 +75,7 @@ export function createClassicEngine({renderer,render,spot}:SandEngineCtx):SandEn
    acc=Math.min(acc+dt,hand?STEP:STEP*2);let stepped=false,simDt=0;while(acc>=STEP){acc-=STEP;if(sim.step(STEP)){stepped=true;steps++;simDt+=STEP;}else if(hand)stepped=true;}
    if(stepped||dirty)surf.push(simDt);if(detail){detail.flush(simDt);uniforms.uDetail.value=detail.texture;}
    surf.frame(acc,dt);uniforms.uField.value=surf.field;uniforms.uFoam.value=surf.foam;return stepped||dirty;},
-  views:viewsFor,fit:null,save(){if(plan.mine)saveSpot(sim,spot,plan.castle);else clearSpot(spot);},saveAfter:0,lighter:()=>false,
+  views:viewsFor,fit:null,lighter:()=>false,
   get simSteps(){return steps;},stats:()=>({grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),float:floatOk,detail:detail?{...detail.stats,grid:`${detail.cols}x${detail.rows}`}:null}),
   probe:()=>detail?detail.probe():null,sim,dispose(){detail?.dispose();sim.setHook(null);surf.dispose();}};}
 /** The sea at rest, on both engines. */
