@@ -96,9 +96,9 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
 // nothing left to pull after a stroke.
 export const DABS=WALL_PIECES;
 const STAMP=HEAD+`#define DABS ${DABS}
-`+/* glsl */`uniform sampler2D uD,uC,uWas,uGuard;uniform vec2 uCSize;uniform int uMode,uN;uniform vec4 uA[DABS],uB[DABS],uK,uBox;
-bool canAdd(vec2 p){return p.x>=${fl(BUILD.x0)}&&p.x<=${fl(BUILD.x1)}&&p.y>=${fl(BUILD.z0)}&&p.y<=${fl(BUILD.z1)}&&length(p-vec2(${fl(GOAL.x)},${fl(GOAL.z)}))>=${fl(GOAL.r+.3)};}
-bool canDig(vec2 p){return p.x>=${fl(BUILD.x0)}&&p.x<=${fl(BUILD.x1)}&&p.y>=${fl(BUILD.digZ0)}&&p.y<=${fl(BUILD.z1)}&&length(p-vec2(${fl(GOAL.x)},${fl(GOAL.z)}))>=${fl(GOAL.r+.15)};}
+`+/* glsl */`uniform sampler2D uD,uC,uWas,uGuard;uniform vec2 uCSize;uniform int uMode,uN;uniform vec4 uA[DABS],uB[DABS],uK,uBox;uniform vec2 uGoal;/* SAND-10: the goal can be moved */
+bool canAdd(vec2 p){return p.x>=${fl(BUILD.x0)}&&p.x<=${fl(BUILD.x1)}&&p.y>=${fl(BUILD.z0)}&&p.y<=${fl(BUILD.z1)}&&length(p-uGoal)>=${fl(GOAL.r+.3)};}
+bool canDig(vec2 p){return p.x>=${fl(BUILD.x0)}&&p.x<=${fl(BUILD.x1)}&&p.y>=${fl(BUILD.digZ0)}&&p.y<=${fl(BUILD.z1)}&&length(p-uGoal)>=${fl(GOAL.r+.15)};}
 // the sim's height round here, without its cells' corners (a quadratic B-spline)
 float coarseH(vec2 uv){vec2 t=uv*uCSize,i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),w1=.75-f*f,w2=.5*(.5+f)*(.5+f);float a=0.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float wx=x<0?w0.x:x>0?w2.x:w1.x,wy=y<0?w0.y:y>0?w2.y:w1.y;a+=wx*wy*texture(uC,(i+vec2(x,y)+.5)/uCSize).r;}return a;}
@@ -106,7 +106,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);o=d;if(p.x<uBox.x||p.x>uBox.z||
  if(uMode==6){/* clear: an untouched beach */o=vec4(0.);return;}
  if(uMode==9){/* a tower melted: its core lets go and slides into a mound */for(int i=0;i<uN;i++)if(length(p-uA[i].xy)<.45)o.g=min(o.g,.4);return;}
  bool add=canAdd(p),dg=canDig(p);
- if(uMode==1||uMode==8){/* bucket tower. uA = x, z, ground, how far up; uK.x = its height */if(length(p-vec2(${fl(GOAL.x)},${fl(GOAL.z)}))<${fl(TOWER_KEEP)})return;
+ if(uMode==1||uMode==8){/* bucket tower. uA = x, z, ground, how far up; uK.x = its height */if(length(p-uGoal)<${fl(TOWER_KEEP)})return;
   for(int i=0;i<uN;i++){float L=length(p-uA[i].xy);if(L>=${fl(TOWER_FOOT.r)})continue;
    float dr=clamp(${fl(TOWER_SIDE)}*(${fl(TOWER_EDGE)}-L),0.,max(0.,uA[i].z+uK.x-${fl(TOWER_IN)}-groundAt(p))),f=clamp((${fl(TOWER_FOOT.r)}-L)/${fl(TOWER_FOOT.r-.42)},0.,1.),h=max(dr,${fl(TOWER_FOOT.h)}*f*f)*uA[i].w;
    if(uMode==8){o.r=o.a>.2?max(o.r,h):h>.1?h:min(o.r,h);o.g=h>.1?1.:o.g;o.a=.25;}
@@ -150,7 +150,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  const M={
   down:mat(DOWN,{uD:{value:null},uCTx:{value:new T.Vector2(1/cc,1/cr)}}),
   update:mat(UPDATE,{uD:{value:null},uC:{value:coarse},uDown:{value:down.texture},uDt:{value:1/30},uKc:{value:.35},uDiag:{value:0},uSurge:{value:0},uCSize:{value:new T.Vector2(cc,cr)}}),
-  stamp:mat(STAMP,{uD:{value:null},uWas:{value:null},uGuard:{value:null},uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)},uMode:{value:0},uN:{value:0},uA:{value:Array.from({length:DABS},()=>new T.Vector4())},uB:{value:Array.from({length:DABS},()=>new T.Vector4())},uK:{value:new T.Vector4()},uBox:{value:new T.Vector4()}}),
+  stamp:mat(STAMP,{uD:{value:null},uWas:{value:null},uGuard:{value:null},uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)},uMode:{value:0},uN:{value:0},uA:{value:Array.from({length:DABS},()=>new T.Vector4())},uB:{value:Array.from({length:DABS},()=>new T.Vector4())},uK:{value:new T.Vector4()},uBox:{value:new T.Vector4()},uGoal:{value:new T.Vector2()}}),
   fromCoarse:mat(FROM_COARSE,{uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)}}),
   copy:mat(COPY,{uD:{value:null}}),
   probe:mat(PROBE,{uD:{value:null},uC:{value:coarse}}),
@@ -164,7 +164,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  type V4=[number,number,number,number];type Batch={mode:number;k:V4;a:V4[];b:V4[];box:V4};
  const queue:((()=>void)|Batch)[]=[];
  /** One pass for a batch: up to DABS dabs of one kind. */
- function run(q:Batch){const u=M.stamp.uniforms;u.uMode.value=q.mode;u.uN.value=q.a.length;(u.uK.value as T.Vector4).set(...q.k);(u.uBox.value as T.Vector4).set(...q.box);
+ function run(q:Batch){const u=M.stamp.uniforms;u.uMode.value=q.mode;(u.uGoal.value as T.Vector2).set(sim.goal.x,sim.goal.z);u.uN.value=q.a.length;(u.uK.value as T.Vector4).set(...q.k);(u.uBox.value as T.Vector4).set(...q.box);
   q.a.forEach((v,i)=>{(u.uA.value as T.Vector4[])[i].set(...v);(u.uB.value as T.Vector4[])[i].set(...q.b[i]);});pass(M.stamp,b,a.texture);swap();stats.stamps++;}
  const batch=(mode:number,k:V4):Batch=>({mode,k,a:[],b:[],box:[1e9,1e9,-1e9,-1e9]});
  function put(q:Batch,a4:V4,b4:V4,x1:number,z1:number,pad:number){q.a.push(a4);q.b.push(b4);const B=q.box;B[0]=Math.min(B[0],a4[0]-pad,x1-pad);B[1]=Math.min(B[1],a4[1]-pad,z1-pad);B[2]=Math.max(B[2],a4[0]+pad,x1+pad);B[3]=Math.max(B[3],a4[1]+pad,z1+pad);}

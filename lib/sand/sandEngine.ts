@@ -11,15 +11,16 @@ import type * as T from 'three';
 import {groundAt,baseAt,createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,type SandGrid,type SandSim,type SandTower,type SandWallSeg} from './sandSim';
 import {loadSpot,saveSpot,clearSpot,type SandPreset,type SandSpot} from './sandSpots';
 import {createSandPlan} from './sandPlan';
+import type {PropsPort} from './sandProps';/* SAND-10 */
 import {createSandDetail,pickDetailFormat,detailCaps,DETAIL_FINE,DETAIL_ULTRA,type SandDetail} from './sandDetail';
 import {createSandSurface} from './sandSurface';
 import {viewsFor,type SandPose} from './sandCamera';
 
 /** What the tools, goals and sound use: the classic sim has all of it by itself. */
-export type SandPlay=Pick<SandSim,'towers'|'walls'|'crumbs'|'tower'|'wallPath'|'dig'|'pile'|'smooth'|'rise'|'settle'|'snap'|'flagAt'|'canAdd'|'onBuilt'|'towerFits'|'towerPlace'|'nearest'|'towerHealth'|'startWaves'|'stopWaves'|'bigWave'|'takeReport'|'seaState'>
+export type SandPlay=Pick<SandSim,'towers'|'walls'|'crumbs'|'tower'|'wallPath'|'dig'|'pile'|'smooth'|'rise'|'settle'|'snap'|'flagAt'|'canAdd'|'onBuilt'|'towerFits'|'towerPlace'|'nearest'|'towerHealth'|'goal'|'ball'|'place'/* SAND-10 */|'startWaves'|'stopWaves'|'bigWave'|'takeReport'|'seaState'>
  &{readonly rising:number;readonly asleep:boolean;readonly crumbCount:number;readonly sea:number;readonly seaTime:number};
 /** Undo, Reset and the castle as built (sandPlan.ts). */
-export type SandPlanApi={readonly canUndo:boolean;readonly mine:boolean;readonly castle:{towers:SandTower[];walls:SandWallSeg[]};mark():void;begin():void;end(did:boolean):void;undo():boolean;reset(preset:SandPreset):'mended'|'fresh'};
+export type SandPlanApi={/** SAND-10: goal, ball and flags share the undo steps */props:PropsPort|null;readonly canUndo:boolean;readonly mine:boolean;readonly castle:{towers:SandTower[];walls:SandWallSeg[]};mark():void;begin():void;end(did:boolean):void;undo():boolean;reset(preset:SandPreset):'mended'|'fresh'};
 export type SandBounds={x0:number;z0:number;w:number;d:number;/** how far past its back the picture may look: what is there is no beach any more (rails, a lawn) */look?:number};
 export type SandObstacle={x:number;z:number;w:number;d:number;cornerRadius?:number};
 export type SandEngineCtx={renderer:T.WebGLRenderer;/** draws past the comic wrapper */render:(s:T.Scene,c:T.Camera)=>void;spot:SandSpot;/** a finger, not a mouse */coarse:boolean;/** width / height of the picture */aspect:number;/** what stands on the island's beach (island metres) */obstacles?:readonly SandObstacle[]};
@@ -28,6 +29,8 @@ export type SandEngine={
  /** the untouched beach, and its smooth slope; the newest sand (bilinear; and the cell itself) */ground(x:number,z:number):number;base(z:number,x?:number):number;height(x:number,z:number):number;cellHeight(x:number,z:number):number;
  /** the sand as it is now, kept (a stroke's pen reads it) */frozen():(x:number,z:number)=>number;
  /** for the sound: wet 0..1 and metres of water */under(x:number,z:number):{wet:number;water:number};
+ /** SAND-10: metres to what stands on the island's beach */clear(x:number,z:number):number;
+ /** SAND-10: the water at a point: depth (m) and flow (m/s) */flow(x:number,z:number,out:{depth:number;vx:number;vz:number}):void;
  /** metres built over the beach (the goals look for moats) */up(x:number,z:number):number;
  /** shader switches and the uniforms that hold the fields (`bind` fills them before a draw) */defines:Record<string,string>;uniforms:Record<string,T.IUniform>;
  /** quads of the two meshes along x and z */sandMesh:[number,number];waterMesh:[number,number];
@@ -64,7 +67,7 @@ export function createClassicEngine({renderer,render,spot}:SandEngineCtx):SandEn
  let acc=0,steps=0;
  return {kind:'classic',area:{x0:0,z0:0,w:SAND_W,d:SAND_D},cell:sim.cell,play:sim,plan,maxTowers:80,
   ground:groundAt,base:z=>baseAt(z),height:(x,z)=>bilinear(sim.h,x,z),cellHeight:(x,z)=>sim.h[cellOf(x,z)],frozen(){const was=sim.h.slice();return (x,z)=>bilinear(was,x,z);},
-  under(x,z){const i=cellOf(x,z);return {wet:sim.wet[i]||0,water:sim.w[i]||0};},up(x,z){const i=cellOf(x,z);return sim.h[i]-sim.base[i];},
+  under(x,z){const i=cellOf(x,z);return {wet:sim.wet[i]||0,water:sim.w[i]||0};},clear:()=>99,flow(x,z,out){let d=0,a=0,b=0;for(let k=0;k<4;k++){const i=cellOf(x+(k&1?.09:-.09),z+(k&2?.09:-.09));d+=sim.w[i]/4;a+=sim.vx[i]/4;b+=sim.vz[i]/4;}out.depth=d;out.vx=a;out.vz=b;},up(x,z){const i=cellOf(x,z);return sim.h[i]-sim.base[i];},
   defines:{...(detail?{DETAIL:''}:{}),...(surf.ok?{SURFACE:''}:{})},uniforms,
   // GPU tier: the sand mesh is finer than the sim (6.25 cm on phones, 4.2 cm on desktops; normals come from the 2-3 cm texture)
   sandMesh:detail?(coarse?[255,191]:[383,287]):[cols-1,rows-1],waterMesh:[cols-1,rows-1],

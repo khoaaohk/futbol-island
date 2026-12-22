@@ -177,7 +177,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
    let sl=false;for(let i=0;i<nT&&!sl;i++)sl=S.mask[i]>0;
    for(const n of sl?far:[far[stats.steps%far.length]]){u.uStride.value=n;u.uSlim.value=n===far[0]?(sl?1:far.length):0;pass(bind(M.sand),sand,sMask,mainS,dry);}u.uStride.value=1;pass(bind(M.sand),sand,sMask,mainS,dry);}
   for(let i=0;i<nT;i++)shown[i]=sMask[i]||W.mask[i]?1:0;publish(shown);
-  if(++sinceCopy>=6||(wantCopy&&sinceCopy>=3))askCopy();
+  if(++sinceCopy>=(time<swell?10:6)||(wantCopy&&sinceCopy>=3))askCopy();
   return true;}
  const pub=new Uint8Array(nT);
  /** the next show; tiles where the older show is behind are simply drawn again (their state has not changed since) */
@@ -278,11 +278,11 @@ export function createSandPhysics(o:SandPhysicsOpts){
  let acc=0,mixV=1,awake=false;setUp();reset();if(o.from)adopt(o.from);
  return {area,cell,cols,rows,towers,waves,stats,format:fmt,
   /** Move on by a frame. At most 3 steps (a slow frame slows the sea, it never piles up work). false = nothing moves: the view may stop drawing. */
-  advance(dt:number):boolean{if(lost)return false;takeCopy();acc+=Math.min(dt,PHYS_STEP*3);
+  advance(dt:number):boolean{if(lost)return false;takeCopy();acc+=Math.min(dt,PHYS_STEP*2);if(acc>PHYS_STEP*2.2)acc=PHYS_STEP*2.2/* late frames make the sea a little slower, never more work a frame */;
    const hand=jobs.length>0;if(hand||acc>=PHYS_STEP)guarded(()=>{applyNow();while(acc>=PHYS_STEP){acc-=PHYS_STEP;awake=step();}});
    mixV=awake?acc/PHYS_STEP:1;if(!awake&&wantCopy)guarded(askCopy);return hand||awake||fence!==null||waves.length>0;},
   /** the wave button: strength 0..1, on top of the running surf */strike(strength:number){addWave(waveOf(strength,time,nextId+time));},
-  addWave,/** SAND-9 */baseTexture:base,stampTower,stampWall,dabs,even,mend,missing,release,setField,/** the sea edge drawn back (m) while a wave is held */set draw(v:number){M.depth.uniforms.uDraw.value=v;},/** the last copy: built, depth, activity, packed | surface, flow x, z, foam (16 cm or so a texel) */get small(){return {seen,flow,asBuilt,cols:cc,rows:cr,step:cell*4};},handover:()=>({cols,rows,time,waves:waves.slice(),sand:sand.a,water:water.a,plan:plan?plan.a:null,pool,serials,serial}),setWaves(l:readonly SandWave[]){waves.length=0;for(const w of l)addWave(w);},set erode(v:number){M.sand.uniforms.uErode.value=v;},
+  addWave,/** SAND-10: the goal was moved */setKeep(x:number,z:number,r:number){M.stamp.uniforms.uKeep.value.set(x,z,r);},/** SAND-9 */baseTexture:base,stampTower,stampWall,dabs,even,mend,missing,release,setField,/** the sea edge drawn back (m) while a wave is held */set draw(v:number){M.depth.uniforms.uDraw.value=v;},/** the last copy: built, depth, activity, packed | surface, flow x, z, foam (16 cm or so a texel) */get small(){return {seen,flow,asBuilt,cols:cc,rows:cr,step:cell*4};},handover:()=>({cols,rows,time,waves:waves.slice(),sand:sand.a,water:water.a,plan:plan?plan.a:null,pool,serials,serial}),setWaves(l:readonly SandWave[]){waves.length=0;for(const w of l)addWave(w);},set erode(v:number){M.sand.uniforms.uErode.value=v;},
   /** fill the uniforms SAND_SAMPLE_GLSL declares */bind(u:Record<string,T.IUniform>){u.uPA.value=show.b.textures[0];u.uPB.value=show.b.textures[1];u.uNA.value=show.a.textures[0];u.uNB.value=show.a.textures[1];u.uMix.value=mixV;},
   uniforms():Record<string,T.IUniform>{return {uPA:nul(),uPB:nul(),uNA:nul(),uNB:nul(),uMix:{value:1},uArea:{value:new T.Vector4(area.x0,area.z0,area.w,area.d)}};},
   get time(){return time;},/** goes up with every copy: rebuild colliders when it changes */get copySerial(){return serialC;},
