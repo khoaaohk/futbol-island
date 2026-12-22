@@ -6,7 +6,7 @@
 import {sandCamera,type SandPose} from './sandCamera';
 import {sandGround,BAR_Z,BAR_HALF} from './sandPhysicsCore';
 import type {SandBounds,SandObstacle} from './sandEngine';
-import {spotToWorld,type SandSpot} from './sandSpots';
+import {spotToWorld,sandSpot,type SandSpot} from './sandSpots';
 
 const V=(yaw:number,pitch:number,zoom:number,tx:number,tz:number):SandPose=>({yaw,pitch,zoom,tx,tz});
 /** The four views of sandCamera.ts, a little steeper and closer: a low camera shows 30 m of beach, more than a phone can simulate. */
@@ -25,12 +25,12 @@ export const BAR_BACK=2*BAR_Z+2;
  * the old shared four. Found by _recovery-nov20/sand16/solve.cjs: run it again when a beach's castle or coast changes. */
 export const PHONE_VIEWS:Record<string,readonly SandPose[]>={
  'north-west':[V(2.36,1.06,.95,11.2,5.72),V(-2.36,1.06,.94,4.88,5.9),V(0,1.25,.91,8,7.6),V(.55,1.02,1.05,7.5,8.4)],
- 'north-east':[V(2.28,.98,.85,11.51,5.48),V(-2.28,.98,.95,4,4.33),V(0,1.25,1.02,8,7.2),V(.58,1.02,1.09,7.46,7.4)],
+ 'north-east':[V(2.36,.98,.83,11.11,5.4),V(-2.36,.98,.93,4.51,4.24),V(0,1.25,1.02,8,7.2),V(.52,1.02,1.07,7.5,7.4)],
  'palm-coast':[V(2.28,.98,.94,11.81,3.29),V(-2.28,.98,.89,4.5,3.9),V(0,1.25,1.26,8,7.26),V(.62,1.02,1.1,8.2,6.6)],
  'south-east':[V(2.28,.98,.81,11.41,4.98),V(-2.28,.98,.83,4.37,4.99),V(0,1.25,.93,8,7.25),V(.5,1.02,.89,7.48,7.48)],
  'coral-cay':[V(2.28,.98,.75,10.92,5.37),V(-2.28,.98,.88,4.15,4.31),V(0,1.25,.91,8.3,7.4),V(.58,1.02,1.02,7.26,7.2)],
  'summit':[V(2.28,.98,.89,11.91,4.2),V(-2.28,.98,.88,4.18,4.4),V(0,1.25,.94,7.83,7.2),V(.66,1.02,.99,7.56,6.9)],
- 'pond-beach':[V(2.28,.98,.96,11.83,3.9),V(-2.28,1.06,1.04,4.3,3.7),V(0,1.25,.95,8,7.44),V(.5,1.02,1.02,7.37,7.17)],
+ 'pond-beach':[V(2.36,1.06,1.01,11.14,4.2),V(-2.36,1.06,1.04,4.84,3.75),V(0,1.25,.95,8,7.44),V(.5,1.02,1.02,7.37,7.17)],
  'sandbar':[V(2.28,1.06,.96,11,7.33),V(-2.28,1.06,.96,5.08,7.42),V(0,1.25,.88,8,9.59),V(.7,1.02,1.01,8.89,11.05)],
 };
 /** ... and held sideways: the same four; its picture is low and wide, the buttons take a third of it (sand16/solvel.cjs). */
@@ -51,17 +51,17 @@ export const viewsAt=(aspect:number,bar=false,id='',touch=false)=>aspect<1?PHONE
 /** Sand starts here (m from the plot's zero line): below it is sea. The sea edge of the simulation; the widest it may get along the shore. */
 export const SHORE_Z=2,SEA_EDGE=-2,X_MIN=-7,X_MAX=23;
 /** The corners of the sand a pose shows (the picture's outline on the beach, cut at the shoreline): x, z pairs. */
-export function sandSeen(p:SandPose,aspect:number,bar=false):[number,number][]{const e:number[]=[],fov=sandCamera(p,aspect,e),half=Math.tan(fov*Math.PI/360),F=[e[3]-e[0],e[4]-e[1],e[5]-e[2]],L=Math.hypot(F[0],F[1],F[2]);for(let i=0;i<3;i++)F[i]/=L;
+export function sandSeen(p:SandPose,aspect:number,bar=false,low=SHORE_Z):[number,number][]{const e:number[]=[],fov=sandCamera(p,aspect,e),half=Math.tan(fov*Math.PI/360),F=[e[3]-e[0],e[4]-e[1],e[5]-e[2]],L=Math.hypot(F[0],F[1],F[2]);for(let i=0;i<3;i++)F[i]/=L;
  const l=Math.hypot(F[0],F[2]),R=[-F[2]/l,0,F[0]/l],U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]],q:[number,number][]=[];
  for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const d=[0,1,2].map(i=>F[i]+R[i]*a*half*aspect+U[i]*b*half),y=sandGround(8,12),t=Math.min(300,d[1]<-1e-3?(y-e[1])/d[1]:300);q.push([e[0]+d[0]*t,e[2]+d[2]*t]);}
- const out:[number,number][]=[];for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];if(a[1]>=SHORE_Z)out.push(a);if((a[1]>=SHORE_Z)!==(b[1]>=SHORE_Z)){const k=(SHORE_Z-a[1])/(b[1]-a[1]);out.push([a[0]+(b[0]-a[0])*k,SHORE_Z]);}}
+ const out:[number,number][]=[];for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];if(a[1]>=low)out.push(a);if((a[1]>=low)!==(b[1]>=low)){const k=(low-a[1])/(b[1]-a[1]);out.push([a[0]+(b[0]-a[0])*k,low]);}}
  if(!bar)return out;/* SAND-13: ... and at the other sea */const T=BAR_Z+BAR_HALF+.8,cut:[number,number][]=[];for(let i=0;i<out.length;i++){const a=out[i],b=out[(i+1)%out.length];if(a[1]<=T)cut.push(a);if((a[1]<=T)!==(b[1]<=T)){const k=(T-a[1])/(b[1]-a[1]);cut.push([a[0]+(b[0]-a[0])*k,T]);}}return cut;}
 /** The rectangle to simulate: all the sand the four views show, as far inland as this spot's beach goes. */
-export function areaFor(aspect:number,back:number,look=0,bar=false,id='',touch=false):SandBounds{let a=2,b=14,d=13;for(const p of viewsAt(aspect,bar,id,touch))for(const [x,z] of sandSeen(p,aspect,bar)){a=Math.min(a,x);b=Math.max(b,x);d=Math.max(d,z);}
+export function areaFor(aspect:number,back:number,look=0,bar=false,id='',touch=false):SandBounds{/* SAND-16: a coast that bulges out shows its wet sand further down: the plot's end lay in the picture at palm-coast */let a=2,b=14,d=13;const cut=SHORE_Z+.45*Math.min(0,...(id&&sandSpot(id)?.shore?.lobes||[]).map(l=>l[0]));for(const p of viewsAt(aspect,bar,id,touch))for(const [x,z] of sandSeen(p,aspect,bar,cut)){a=Math.min(a,x);b=Math.max(b,x);d=Math.max(d,z);}
  // the views are each other's mirror: so is the plot (the pair 1 and 2 needs it anyway)
- const h=Math.min(8-X_MIN,Math.max(8-a,b-8)+.6),z1=bar?BAR_BACK:Math.min(back,d+.6);return {x0:8-h,z0:SEA_EDGE,w:h*2,d:z1-SEA_EDGE,look,...(bar?{bar}:{})};}
+ const h=Math.min(8-X_MIN,Math.max(8-a,b-8)+.6),z1=bar?BAR_BACK:Math.min(back,d+.6);return {x0:8-h,z0:SEA_EDGE,w:h*2,d:z1-SEA_EDGE,look,...(cut<SHORE_Z?{cut}:{}),...(bar?{bar}:{})};}
 /** How far a pose looks past the simulated sand (m; 0 = not at all). `out` = by how much on each side: left, right, back. */
-export function overlook(p:SandPose,aspect:number,area:SandBounds,out:number[]=[0,0,0]):number{const m=.35;out[0]=out[1]=out[2]=0;for(const [x,z] of sandSeen(p,aspect,area.bar)){out[0]=Math.max(out[0],area.x0+m-x);out[1]=Math.max(out[1],x-(area.x0+area.w-m));out[2]=Math.max(out[2],z-(area.z0+area.d+(area.look||-m)));}return Math.max(out[0],out[1],out[2]);}
+export function overlook(p:SandPose,aspect:number,area:SandBounds,out:number[]=[0,0,0]):number{const m=.35;out[0]=out[1]=out[2]=0;for(const [x,z] of sandSeen(p,aspect,area.bar,area.cut)){out[0]=Math.max(out[0],area.x0+m-x);out[1]=Math.max(out[1],x-(area.x0+area.w-m));out[2]=Math.max(out[2],z-(area.z0+area.d+(area.look||-m)));}return Math.max(out[0],out[1],out[2]);}
 /** Bring a camera back until only simulated sand is in the picture: slide first, then nearer. Changes `p`. */
 export function fitPose(p:SandPose,aspect:number,area:SandBounds){const o=[0,0,0];for(let i=0;i<70&&overlook(p,aspect,area,o)>.01;i++){
   if(i%3!==2){p.tx=Math.max(3.5,Math.min(12.5,p.tx+(o[0]-o[1])*.6));p.tz=Math.max(4.2,p.tz-o[2]*.6);}else p.zoom=Math.max(.4,p.zoom*.97);}}
