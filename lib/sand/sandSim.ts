@@ -81,11 +81,13 @@ export function standingLines(walls:readonly SandWallSeg[],up:(x:number,z:number
 /** A melted tower's flag whose mound is gone tips over and lies on the sand; once it has lain dry, the next deep wave takes it out to sea. */
 export function layFlags(towers:SandTower[],up:(x:number,z:number)=>number,water:(x:number,z:number)=>number,dt:number,/** SAND-12: the water's own speed (m/s); it carries the flag */flow?:(x:number,z:number,out:{vx:number;vz:number})=>void){
  for(let k=towers.length-1;k>=0;k--){const t=towers[k];if(t.alive)continue;const d=water(t.x,t.z);
-  /* a mound holds it, but not one the sea is over: the water takes it out of soft sand */if(!t.away&&(t.tip??0)<1&&up(t.x,t.z)>MOUND&&!(flow&&d>.06)){if(t.tip)t.tip=Math.max(0,t.tip-dt*2);continue;}
-  t.tip=Math.min(1,(t.tip??0)+dt/(flow?.45:.6));if(t.tip<1)continue;if(d<.02)t.dry=(t.dry??0)+dt;
-  /* SAND-21: a fast backwash takes it along too, though it is only a hand's breadth deep */let run=false;if(flow&&!t.away&&d>.04){flow(t.x,t.z,AFLOAT);run=Math.hypot(AFLOAT.vx,AFLOAT.vz)>.35;}
-  if(t.away||run||d>(flow?.09:.25)/* SAND-9: deep water floats it off at once: no flag stands in the sea */||((t.dry??0)>1&&d>.1)){t.away=(t.away??0)+dt/(flow?3:2);
-   if(flow){flow(t.x,t.z,AFLOAT);t.x+=AFLOAT.vx*dt*.85;t.z=Math.max(1,t.z+AFLOAT.vz*dt*.85);}else t.z=Math.max(1,t.z-dt*.9);if(t.away>=1)towers.splice(k,1);}}}
+  if(flow){/* SAND-21: the wide engine. Its tower is down: it tips as soon as the sea stands round it, floats flat, goes where the water goes and lies on the sand where that leaves it; only out at sea it is lost */
+   const round=Math.max(d,water(t.x+.5,t.z),water(t.x-.5,t.z),water(t.x,t.z+.5),water(t.x,t.z-.5));if(!t.away&&(t.tip??0)<1&&up(t.x,t.z)>MOUND&&round<.08){if(t.tip)t.tip=Math.max(0,t.tip-dt*2);continue;}
+   t.tip=Math.min(1,(t.tip??0)+dt/.45);if(t.tip<.5||d<.035)continue;flow(t.x,t.z,AFLOAT);const k1=dt*.8*Math.min(1,(d-.035)/.06);t.x+=AFLOAT.vx*k1;t.z=Math.max(1,t.z+AFLOAT.vz*k1);
+   if(t.away||t.z<2.4||water(t.x,t.z)>.9){t.away=(t.away??0)+dt/3;if(t.away>=1)towers.splice(k,1);}continue;}
+  if(!t.away&&(t.tip??0)<1&&up(t.x,t.z)>MOUND){if(t.tip)t.tip=Math.max(0,t.tip-dt*2);continue;}
+  t.tip=Math.min(1,(t.tip??0)+dt/.6);if(t.tip<1)continue;if(d<.02)t.dry=(t.dry??0)+dt;
+  if(t.away||d>.25||((t.dry??0)>1&&d>.1)){t.away=(t.away??0)+dt/2;t.z=Math.max(1,t.z-dt*.9);if(t.away>=1)towers.splice(k,1);}}}
 const AFLOAT={vx:0,vz:0};
 /** The recorded pieces as whole walls (index of the first piece, count, metres). */
 export function wallRuns(walls:readonly SandWallSeg[]):{at:number;n:number;len:number}[]{const out:{at:number;n:number;len:number}[]=[];
