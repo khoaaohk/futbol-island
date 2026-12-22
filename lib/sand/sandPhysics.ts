@@ -154,7 +154,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
 
  // ---- a step
  const far=[...new Set([.2,.12,.08].map(m=>Math.max(2,Math.round(m/cell))))];
- const sMask=new Uint8Array(nT),shown=new Uint8Array(nT),dry=new Float32Array(nT),lastSand=new Float64Array(nT),deep=new Uint8Array(nT);let turn=0;
+ const sMask=new Uint8Array(nT),shown=new Uint8Array(nT),dry=new Float32Array(nT),lastSand=new Float64Array(nT),deep=new Uint8Array(nT);let driedAt=0;
  for(let i=0;i<nT;i++){const x=i%W.nx,z=Math.floor(i/W.nx),zz=Math.min(rows-1,(z+1)*TILE);let m=-9;for(let a=x*TILE;a<Math.min(cols,(x+1)*TILE);a+=4){m=Math.max(m,baseData[zz*cols+a]);if(o.bar)m=Math.max(m,baseData[z*TILE*cols+a]);}deep[i]=m<PHYS_SEA-.42?1:0;}
  const lastBusy=new Float64Array(nT).fill(-99);let swell=-1;
  function step():boolean{
@@ -165,10 +165,10 @@ export function createSandPhysics(o:SandPhysicsOpts){
   // (a big wave drags sand all the way out: then the deep tiles run too, or what drifts into them would be lost)
   if(top>.22||deepest>.95)swell=time+15;const all=time<swell;
   for(let i=0;i<nT;i++){sMask[i]=S.mask[i]||(W.mask[i]&&(all||!deep[i]||built[i]))?1:0;if(sMask[i])lastBusy[i]=time;}
-  // wet tiles that sleep still dry: a few a step, each with the time it slept
-  for(let k=Math.ceil(nT/60),g=0;k>0&&g<nT;g++){turn=(turn+1)%nT;if(sMask[turn]||!wetTile[turn]||deep[turn]||time-lastSand[turn]<1.5||time-lastBusy[turn]>80)continue;/* 80 s: dry by then, or damp for good beside the sea */sMask[turn]=1;k--;}
+  // wet tiles that sleep still dry, all of them together every .4 s: one after another, each came out a shade off its neighbour (SAND-12: dark rectangles on the beach)
+  if(time-driedAt>=.4){for(let i=0;i<nT;i++)if(!sMask[i]&&wetTile[i]&&!deep[i]&&time-lastBusy[i]<=80/* 80 s: dry by then, or damp for good beside the sea */)sMask[i]=1;driedAt=time;}
   let nS=0;for(let i=0;i<nT;i++)if(sMask[i]){nS++;dry[i]=Math.min(30,Math.max(PHYS_STEP,time-lastSand[i]));lastSand[i]=time;}
-  applyNow();stats.tilesW=nW;stats.tilesS=nS;if(!nW&&!nS)return false;stats.steps++;
+  applyNow();stats.tilesW=nW;stats.tilesS=nS;if(!nW&&!nS)return false;/* nothing to draw until the wet sand's next turn */stats.steps++;
   const mainS=nS?fill(gSand,sMask,null,dry):null;
   if(nW){const main=fill(gWater,W.mask,null),depth=Math.max(PHYS_SEA-FLOOR+top*1.35,deepest+.05),c=Math.sqrt(5*depth);
    // a wave may not cross more than half a cell a sub-step (0.7 is the bare limit without damping): a giant wave gets more sub-steps, a small one fewer
