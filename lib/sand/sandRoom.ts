@@ -19,8 +19,10 @@ import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
 import {groundAt,createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,BUILD,CRUMBS,baseAt,type SandGrid,type SandSim,type SandReport,type WallSize} from './sandSim';
-import {loadSpot,saveSpot,clearSpot,coachLine,fresh,seen as hintSeen,type SandSpot} from './sandSpots';
+import {loadSpot,saveSpot,clearSpot,coachLine,takePaidRun,fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createSandPlan} from './sandPlan';
+import {createSandGoals,sceneOf,type SandGoalView} from './sandGoals';/* SAND-7 */
+import {creditRun} from '@/lib/arcade/arcadeWallet';/* SAND-7 */
 import {sentWave,CHARGE_S} from './sandSea';
 import {createSandDetail,pickDetailFormat,detailCaps,DETAIL_FINE,DETAIL_ULTRA,type SandDetail} from './sandDetail';
 import {createSandSurface} from './sandSurface';
@@ -28,7 +30,7 @@ import {viewsFor,sandCamera} from './sandCamera';
 import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
 
 export type SandTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
-export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;canUndo:boolean;/** the Wave button: being held */charging:boolean;/** resting for this many seconds (0 = ready) */rest:number;/** first visit: the Hold bubble */holdHint:boolean;/** after the first giant wave: point at Undo */undoHint:boolean;/** the coach's rare line; it goes by itself */coach:string|null;/** first visit: the hand that draws a wall, until the first touch */hand:boolean;title:string};
+export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;canUndo:boolean;/** the Wave button: being held */charging:boolean;/** resting for this many seconds (0 = ready) */rest:number;/** first visit: the Hold bubble */holdHint:boolean;/** after the first giant wave: point at Undo */undoHint:boolean;/** the coach's rare line; it goes by itself */coach:string|null;/** first visit: the hand that draws a wall, until the first touch */hand:boolean;title:string;/** SAND-7: the football idea on the card */goal:SandGoalView|null};
 /** What the player just did to the castle (undo and reset change it too). */
 export type SandBuilt=SandTool|'undo'|'reset';
 export type SandRoomPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;spot:SandSpot;onClosed:()=>void};
@@ -149,7 +151,7 @@ export function createSandRoom(ports:SandRoomPorts){
 
  // ---- the HUD's view of things
  const listeners=new Set<()=>void>();
- let state:SandView={phase:'in',tool:'wall',size:'m',canUndo:false,charging:false,rest:0,holdHint:fresh('hold'),undoHint:false,coach:null,hand:fresh('hand'),title:spot.title};
+ let state:SandView={phase:'in',tool:'wall',size:'m',canUndo:false,charging:false,rest:0,holdHint:fresh('hold'),undoHint:false,coach:null,hand:fresh('hand'),title:spot.title,goal:null};
  const set=(p:Partial<SandView>)=>{let ch=false;for(const k in p)if(!Object.is((state as Record<string,unknown>)[k],(p as Record<string,unknown>)[k])){ch=true;break;}if(!ch)return;state={...state,...p};listeners.forEach(f=>f());};
 
  // ---- undo + strokes
@@ -168,8 +170,8 @@ export function createSandRoom(ports:SandRoomPorts){
  function begin(id:number,cx:number,cy:number,touch:boolean){if(state.phase!=='play')return;const p=pick(cx,cy-(touch?FINGER_AHEAD:0));if(!p)return;
   const tool=state.tool;plan.begin();stroke={id,tool,x:p.x,z:p.z,lx:p.x,lz:p.z,did:false,t0:performance.now(),touch,ok:true};
   if(tool==='wall'){const t=sim.snap(p.x,p.z,.75);if(t){stroke.lx=t.x;stroke.lz=t.z;}}
-  showRing(p,tool);wake();}
- function move(cx:number,cy:number){const s=stroke;if(!s)return;const p=pick(cx,cy-(s.touch?FINGER_AHEAD:0));if(!p)return;s.x=p.x;s.z=p.z;showRing(p,s.tool);
+  goals.begin(p.x,p.z);showRing(p,tool);wake();}
+ function move(cx:number,cy:number){const s=stroke;if(!s)return;const p=pick(cx,cy-(s.touch?FINGER_AHEAD:0));if(!p)return;s.x=p.x;s.z=p.z;goals.trace(p.x,p.z);showRing(p,s.tool);
   if(s.tool==='wall'&&s.ok&&Math.hypot(p.x-s.lx,p.z-s.lz)>=.22){const r=sim.wall(s.lx,s.lz,p.x,p.z,state.size);if(r!==null&&Number.isNaN(r))s.ok=false;else{if(r)s.did=true;s.lx=p.x;s.lz=p.z;}}
   wake();}
  function end(cancel=false){const s=stroke;if(!s)return;stroke=null;lastStroke=performance.now();ring.visible=false;
@@ -250,7 +252,8 @@ export function createSandRoom(ports:SandRoomPorts){
   syncCrumbs(dt);
   U.uSea.value+=(sim.sea-U.uSea.value)*Math.min(1,dt*4);U.uSwell.value=sim.seaState?.drawn??0;wetTo=Math.max(sim.sea+.04,wetTo-dt*.012);U.uWetTo.value=wetTo;
   if(state.phase==='play'){if(state.rest&&sim.seaState?.ready(sim.seaTime))set({rest:0});if(state.charging)sim.seaState?.hold(charge(now));if(state.undoHint&&now>undoHintTo)set({undoHint:false});const r=sim.takeReport();if(r)judged(r);
-   if(coming&&!stroke&&!pts.size&&now-lastStroke>700){if(now<coming.until){lastCoach=now;set({coach:coming.line});}coming=null;}
+   goals.tick(!!stroke||pts.size>0);/* SAND-7 */
+   if(coming&&!goals.speaking&&!stroke&&!pts.size&&now-lastStroke>700){if(now<coming.until){lastCoach=now;set({coach:coming.line});}coming=null;}
    if(state.coach&&now-lastCoach>COACH_MS)set({coach:null});}
   if(glide){glide.t=Math.min(1,glide.t+dt/.4);const v=VIEWS()[viewIdx],e=glide.t*glide.t*(3-2*glide.t),f=glide.from;
    pose.yaw=f.yaw+(v.yaw-f.yaw)*e;pose.pitch=f.pitch+(v.pitch-f.pitch)*e;pose.zoom=f.zoom+(v.zoom-f.zoom)*e;pose.tx=f.tx+(v.tx-f.tx)*e;pose.tz=f.tz+(v.tz-f.tz)*e;if(glide.t>=1)glide=null;}
@@ -267,6 +270,12 @@ export function createSandRoom(ports:SandRoomPorts){
  // ---- after a bigger wave: the listeners (the football goals), and now and then the coach's line (never while a finger is on the sand)
  const onBuilt=new Set<(what:SandBuilt)=>void>(),onWave=new Set<(r:SandReport)=>void>();
  let lastCoach=performance.now()-COACH_GAP_MS/2,lastStroke=0,turn=0,coming:{line:string;until:number}|null=null;
+ // ---- SAND-7: small football goals (lib/sand/sandGoals.ts): fed by the strokes and the player's own waves
+ const goals=createSandGoals({scene:()=>sceneOf(sim,plan.mine),show:goal=>set({goal}),say:line=>{lastCoach=performance.now();coming=null;set({coach:line});},
+  pay:(id,coins)=>{const d=new Date();if(!takePaidRun(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`))return false;void creditRun(`sand-goal:${id}`,'island',coins,'Sand castle football goal');return true;}});
+ set({goal:goals.view});
+ onBuilt.add(what=>what==='undo'?goals.undone():what==='reset'?goals.reset(plan.mine?'mended':'fresh'):goals.end(what,true));
+ onWave.add(r=>{if(r.sent)goals.waveDone(r.dry,r.strength);});
  function judged(r:SandReport){const now=performance.now();
   if(r.strength>.9&&r.touched&&fresh('undo')){hintSeen('undo');undoHintTo=now+7000;set({undoHint:true});}else if(now-lastCoach>=COACH_GAP_MS)coming={line:coachLine(r,turn++),until:now+8000};if(!stroke)persist();onWave.forEach(f=>f(r));}
  /** The island's own displayed sand and sea colours at this beach: the plot is drawn in them, so its rim disappears into the island. */
@@ -318,13 +327,15 @@ export function createSandRoom(ports:SandRoomPorts){
   /** The Wave button goes down: the sea starts to draw back. Building goes on under another finger. */
   chargeWave(){if(state.phase!=='play'||state.charging||!sim.seaState?.ready(sim.seaTime))return;chargeAt=performance.now();set({charging:true});wake();},
   /** ... comes up: one wave, as strong as it was held. Undo brings the castle back as it was now. */
-  releaseWave(){if(!state.charging)return;const k=charge(performance.now());if(state.holdHint)hintSeen('hold');plan.mark();sim.bigWave(k);set({charging:false,rest:sentWave(k).rest,canUndo:true,holdHint:false});wake();},
+  releaseWave(){if(!state.charging)return;const k=charge(performance.now());if(state.holdHint)hintSeen('hold');plan.mark();sim.bigWave(k);goals.waveSent(k);/* SAND-7 */set({charging:false,rest:sentWave(k).rest,canUndo:true,holdHint:false});wake();},
   /** ... is taken away (a system gesture, the tab hides): no wave. */
   cancelWave(){if(!state.charging)return;sim.seaState?.hold(0);set({charging:false});},
   /** The castle as you built it; with nothing to mend, the shape this beach started with. Undo brings it back. */
   reset(){if(state.phase!=='play')return;if(stroke)end(true);plan.reset(spot.preset);fall.clear();touched();onBuilt.forEach(f=>f('reset'));},
   /** Any touch: the first-visit hand goes (for good), the coach stops talking. */
-  hush(){if(state.hand)hintSeen('hand');if(state.hand||state.coach)set({hand:false,coach:null});},
+  hush(){if(state.hand)hintSeen('hand');if(state.hand||state.coach)set({hand:false,coach:goals.speaking?state.coach:null});},
+  /** SAND-7: the goal card folds to a small picture and back. */
+  foldGoal(small:boolean){goals.fold(small);},
   exit(){if(state.phase==='out')return;api.cancelWave();if(stroke)end(true);sim.stopWaves();persist();ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
   get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,float:floatOk,detail:detail?{...detail.stats,grid:`${detail.cols}x${detail.rows}`}:null,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
