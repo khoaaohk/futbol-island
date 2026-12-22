@@ -178,6 +178,8 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    let a=fl[i]*dt/vol,b=fr[i]*dt/vol,c=fu[i]*dt/vol,d=fd[i]*dt/vol;const t=a+b+c+d;if(t<=0)continue;if(t>.9){const q=.9/t;a*=q;b*=q;c*=q;d*=q;}
    s2[i]-=si*(a+b+c+d);s2[i-1]+=si*a;s2[i+1]+=si*b;s2[i-cols]+=si*c;s2[i+cols]+=si*d;}
   s.set(s2);
+  // SAND-2: foam decays everywhere (v1 only aged it inside the margin, so the sea rows and side columns kept white 'columns')
+  for(let i=0;i<n;i++){if(foam[i]>0&&!interior(i%cols,(i-i%cols)/cols))foam[i]=Math.max(0,foam[i]-dt/.8);}
   // washed out to sea: sediment on the margin is gone
   for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){if(interior(x,z))continue;const i=z*cols+x;if(s[i]>0){lost+=s[i]*area;s[i]=0;}}
  }
