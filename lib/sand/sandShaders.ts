@@ -192,7 +192,11 @@ void main(){dissolve();
  if(d<.004)discard;
  float px=length(fwidth(p)),e=uCellM*1.5;vec3 view=normalize(cameraPosition-vWorld);
  vec4 fl=fieldAt(p-vec2(e,0.)),fr=fieldAt(p+vec2(e,0.)),fu=fieldAt(p-vec2(0.,e)),fd=fieldAt(p+vec2(0.,e));vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;
- vec3 n=normalize(vec3(fl.r-fr.r+rip.x,2.*e,fu.r-fd.r+rip.y));
+ vec2 fall=vec2(fl.r-fr.r,fu.r-fd.r);
+#ifdef PHYS
+ {float s=length(fall)/(2.*e);fall/=1.+s*s*18.;}/* a standing step in the backwash is a soft fold, not a dark crack */
+#endif
+ vec3 n=normalize(vec3(fall.x+rip.x,2.*e,fall.y+rip.y));
  float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
  // the sand under it, shifted by the depth
  vec2 q=p-view.xz/max(view.y,.35)*d*.3+n.xz*d*.3;float b0=builtAt(q),e2=uCellM*.5,b=max(b0,0.);
@@ -298,7 +302,7 @@ export const TOWER_VERT=VERT_HEAD+/* glsl */`
 varying vec3 vN;
 void main(){
  vec4 q=instanceMatrix*vec4(position,1.);vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
- vec2 e=r>1e-4?a/r:vec2(0.);if(position.y>1.001){float t=floor(atan(position.x,position.z)/1.0471976+.5)*1.0471976;e=vec2(sin(t),cos(t));r=.31;}/* a battlement sinks as one piece, never as fins *//* the core, and the rim with some slack: the field's cells are 5-8 cm */float lim=min(sandH(c+e*min(r*.4,.15))+.04,sandH(c+e*min(r*.62,.25))+.2),gone=top-lim;{float s=.24*smoothstep(.5,.78,gone/max(.1,top-g));lim-=s;gone+=s;}/* most of it gone: the drum leaves the rest to the sand, a soft mound with no rim */
+ vec2 e=r>1e-4?a/r:vec2(0.);if(position.y>1.001){float t=floor(atan(position.x,position.z)/1.0471976+.5)*1.0471976;e=vec2(sin(t),cos(t));r=.31;}/* a battlement sinks as one piece, never as fins *//* the core, and the rim with some slack: the field's cells are 5-8 cm */float rs=position.y>1.001?.42:r,lim=min(sandH(c+e*min(rs*.4,.15))+.04,sandH(c+e*min(rs*.62,.25))+.2),gone=top-lim;{float s=.24*smoothstep(.5,.78,gone/max(.1,top-g));lim-=s;gone+=s;}/* most of it gone: the drum leaves the rest to the sand, a soft mound with no rim */
  // the side: how much sand is left at its middle radius, against a whole drum
  float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,whole-side)*smoothstep(.0,.05,r):0.;
  q.xz=c+a*(1.-.34*thin);

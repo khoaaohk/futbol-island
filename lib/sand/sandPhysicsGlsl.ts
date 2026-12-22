@@ -88,7 +88,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  float sp=length(vec2(cu,cw));f=max(f,.75*smoothstep(1.5,2.2,sp)*smoothstep(.01,.03,d));
  f=max(0.,f-uDt*(f*(d>.12?.55:.28)+.03));
  // a thin sheet soaks in slowly (dry sand drinks faster); pools and the sea keep their water
- if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0032+.006*(1.-s.b)+.008*smoothstep(.1,.25,h-uSea):.0003+.006*smoothstep(.09,.03,d)*smoothstep(.08,.22,h-uSea))+uDt*.013*smoothstep(.45,.6,h-uSea);/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
+ if(h+d>uSea+.008)/* (at sea level the sand under it is full: a shore that drank for ever kept the whole sea moving) */d-=uDt*(d<.03?.0032+.006*(1.-s.b)+.008*smoothstep(.1,.25,h-uSea):.0003+.013*(1.-smoothstep(.05,.13,d))*smoothstep(.04,.16,h-uSea))+uDt*.013*smoothstep(.45,.6,h-uSea);/* SAND-9: the high back beach is dry sand: a flood sinks in there (a moat dug into it lies lower and keeps its water) */if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
   d=mix(d,max(0.,uSea-uDraw+e.x-h),a);u=mix(u,e.y,a);w=mix(w,e.z,a);}
  o=WR(vec4(d,u,w,f));}`;
