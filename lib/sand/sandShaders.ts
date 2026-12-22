@@ -63,7 +63,7 @@ float shadeAt(vec2 p,float h){vec2 dir=normalize(uSun.xz);float rise=uSun.y/leng
 // sand seen from above: p plot xz, n its normal, wet 0..1 (1 = the water is there or has just left; dry after 30 s), shade 0..1 (in the
 // sun shadow), built = metres above the beach, pk = packed 0..1, fresh = moved in the last second, px = metres a pixel covers
 vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk,float fresh,float px){
- float l=max(dot(n,uSun),0.)*(1.-.85*shade),b=smoothstep(.03,.14,built);
+ float b=smoothstep(.03,.14,built),l=max(dot(n,uSun),0.)*(1.-shade*mix(.85,.4,b*(1.-smoothstep(.3,.6,pk))));
  vec3 c=uSandCol*mix(vec3(1.),vec3(1.03,.97,.88),b);
  // grains fade out before they get smaller than a pixel (no shimmer when the camera moves)
  float k1=1.-smoothstep(.006,.016,px),k2=1.-smoothstep(.003,.008,px),k3=1.-smoothstep(.007,.02,px);
@@ -74,10 +74,11 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
  c*=1.-.05*b*pk*smoothstep(.5,.56,fract(built*12.));// packed sand shows its layers
  c*=1.-.07*fresh;
  // light and shade: warm in the sun, cooler in the shade
- float lit=bands(l);c*=mix(vec3(.66,.66,.76),vec3(1.),smoothstep(.7,.9,lit))*max(lit,.84);
+ // loose sand (piles, slumped mounds) is soft: its light has no bands and its far side is never black
+ float loose=b*(1.-smoothstep(.3,.6,pk)),lit=mix(bands(l),.74+.32*smoothstep(0.,1.,l),loose);c*=mix(vec3(.66,.66,.76),vec3(1.),smoothstep(.7,.9,lit))*max(lit,.84);
  // wet: dark as the water passes, dry again in about ten seconds, in blotches; a faint damp stays; a film shines where it has just left
- float we=clamp((wet-.64)*2.9-.35*noise(p*1.7)+.12,0.,1.);
- c*=mix(vec3(1.),vec3(.79,.75,.7),clamp(we+.12*smoothstep(0.,.3,wet),0.,1.));
+ float we=smoothstep(0.,1.,(wet-.5)*2.1-.3*noise(p*1.7)+.06);
+ c*=mix(vec3(1.),vec3(.79,.75,.7),clamp(we+.12*smoothstep(.1,.7,wet),0.,1.));
  float sheen=pow(max(dot(reflect(-uSun,n),view),0.),14.)*smoothstep(.9,1.,wet)*(1.-shade);
  return c+vec3(.8,.92,1.)*sheen*.16;}
 // ---- the sea: one look for the plot's water and the sea round it
@@ -98,7 +99,7 @@ float whiteAt(vec4 fo,vec2 q,float d,float away,float px){
   w=max(w,mix(net,.3*g,smoothstep(.12,.4,sq))*smoothstep(.03,.3,g)*.9);}
  // the edge: a thin line of uneven width, broken, stronger while the water carries foam
  float act=clamp(.22+fo.g*1.4,0.,1.),wide=(.012+.085*n*n)*act;
- w=max(w,(1.-smoothstep(wide,wide+.012+px,away))*smoothstep(.3,.5,m*.55+n*.35+act*.3)*(.5+.45*act));
+ w=max(w,(1.-smoothstep(wide,wide+.012+px,away))*smoothstep(.3,.5,m*.55+n*.35+act*.3)*(.5+.45*act)*(.3+.7*smoothstep(.02,.16,fo.g)));/* calm water: hardly a line */
  return w;}
 vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white){
  under*=1.+.2*caustic(p)*smoothstep(.01,.09,d)*exp(-d*2.2)*(1.-.7*shade);
@@ -119,7 +120,7 @@ export const SAND_FRAG=COMMON+/* glsl */`
 void main(){dissolve();
  vec2 p=vPos.xz;float px=length(fwidth(p));
 #ifdef DETAIL
- vec4 dd=detailAt(p);float e=uDCell,built=dd.r,pk=dd.g,fresh=dd.a;
+ vec4 dd=detailAt(p);float built=dd.r,pk=dd.g,fresh=dd.a,e=mix(.11,uDCell,smoothstep(.3,.6,pk));e=mix(uDCell,e,smoothstep(.02,.1,built));/* loose piles are lit round */
 #else
  float e=uCellM,built=builtAt(p),pk=1.,fresh=0.;
 #endif
@@ -171,6 +172,10 @@ export const OUTER_FRAG=COMMON+OUTER_SEA+/* glsl */`
 void main(){dissolve();
  vec2 p=vPos.xz,q=insideOf(p);if(min(min(p.x,uPlot.x-p.x),min(p.y,uPlot.y-p.y))>.05)discard;/* the skirt under the plot's rim closes the seam, no more */
 vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
+ // the rim: sand fades into the island's own beach within 8.5 m, the sea goes on to the edge of the picture (SAND-6: the island's shallows
+ // and beach showed through as a pale haze in the far corner). Inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches
+ float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,p.y)),side=max(max(-p.x,p.x-uPlot.x),0.);
+ float a=(1.-smoothstep(mix(3.5,22.,far),mix(8.5,32.,far),side))*(1.-smoothstep(1.8,4.5,p.y-uPlot.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
  vec3 view=normalize(cameraPosition-vWorld),n=normalize(vec3(0.,1.,-.1)),c;
 #ifdef SURFACE
  vec4 fo=texture2D(uFoam,q/uPlot);if(p.x<0.||p.x>uPlot.x)fo.b=-fo.b;
@@ -184,8 +189,7 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
   c=seaLook(p,d,nw,view,sandLook(p,n,1.-.26*smoothstep(.004,.035,d),0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px));}
  else c=sandLook(p,n,f.b,0.,0.,view,0.,0.,px);
  // the rim fades into the island's own beach and sea
- float out_=max(max(-p.x,p.x-uPlot.x),max(-p.y*.62,(p.y-uPlot.y)*1.9));/* inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches */
- gl_FragColor=vec4(c,1.-smoothstep(3.5,8.5,out_));}`;
+ gl_FragColor=vec4(c,a);}`;
 export const PROP_VERT=/* glsl */`
 uniform vec3 uSun;
 varying vec3 vCol;varying float vL;

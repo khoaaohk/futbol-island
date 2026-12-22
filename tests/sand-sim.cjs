@@ -6,7 +6,8 @@
 //  3. SAND-3 the endless sea: 10 seeded minutes: heights, speeds and gaps spread, no two neighbours alike, a gentle start, the same seed =
 //     the same sea; the standard castle lives for minutes; building during any wave; finite values
 //  3b. the Wave button: tap < 1 s < 2 s < giant (height, speed, run-up), one press = one wave, a cancelled press none, no stacking, a level
-//     without jumps, the giant stops short of the plot's back edge and drains to nothing, Undo brings the castle back
+//     without jumps, the giant stands over the whole plot and drains to nothing, Undo brings the castle back
+//  3c. SAND-6: the four holds against a walled castle with a moat: stands / stands / partly broken / all under water, mounds; Undo
 //  4. sleep: with the sea stopped a calm beach is asleep; a tool wakes it
 //  5. bounded cost: a step's time does not grow over the waves; the light grid is cheaper than the fine one
 //  6. the plan (lib/sand/sandPlan.ts): undo + reset in the middle of a wave (finite, no water made), saves hold the castle as built, old saves load
@@ -82,13 +83,23 @@ ok('3b the Wave button',()=>{
  const runup=Ks.map(k=>{let far=0,edge=0,left=0,speed=0;for(const g of [S.GRID_LIGHT,S.GRID_FINE]){const s=S.createSandSim(g),c=g.cols,n=s.w.length;s.startWaves(4);run(s,8);assert.equal(s.bigWave(k),true);run(s,12.5,()=>{for(let i=n-1;i>=0;i--)if(s.w[i]>.01&&i%c>6&&i%c<c-6){far=Math.max(far,Math.ceil((i+1)/c)*s.cell);break;}for(let i=n-2*c;i<n;i++)edge=Math.max(edge,s.w[i]);});finite(s);
    for(let z=Math.ceil(6.5/s.cell);z<g.rows;z++)for(let x=2;x<c-2;x++)left=Math.max(left,s.w[z*c+x]);}return {far,edge,left};});
  console.log('   tap / 1 s / 2 s / 3 s: height',W&&Ks.map(k=>E.sentWave(k).height.toFixed(2)).join(' / '),'m, speed',Ks.map(k=>E.sentWave(k).speed.toFixed(1)).join(' / '),'m/s, runs up to z',runup.map(r=>r.far.toFixed(1)).join(' / '),'of',S.SAND_D,'m, seen after',R.map(r=>r.first.toFixed(1)).join(' / '),'s');
- for(let i=1;i<4;i++)assert.ok(runup[i].far>runup[i-1].far+1,'and the further it runs up the sand');assert.ok(runup[3].far>S.SAND_D-1,'the giant covers the beach');assert.ok(runup[3].edge<.12,'nothing piles up at the back edge: '+runup[3].edge.toFixed(3));for(const r of runup)assert.ok(r.left<.005,'drained, no sheet left: '+r.left.toFixed(4));
+ for(let i=1;i<4;i++)assert.ok(runup[i].far>runup[i-1].far+1,'and the further it runs up the sand');assert.ok(runup[3].far>S.SAND_D-1,'the giant covers the beach');assert.ok(runup[3].edge>.1&&runup[3].edge<.4,'SAND-6: the giant stands over the whole plot, back edge too, and runs on inland (no pile-up): '+runup[3].edge.toFixed(3));for(const r of runup)assert.ok(r.left<.005,'drained, no sheet left: '+r.left.toFixed(4));
  for(const id of ['north-west','north-east','south-east'])for(const k of [0,1]){const sim=castle(id),plan=Q.createSandPlan(sim,false),n0=up(sim);sim.startWaves(4);run(sim,10);const h=sim.h.slice();plan.mark();assert.equal(sim.bigWave(k),true);assert.equal(sim.bigWave(k),false);run(sim,11);
   const g=h.reduce((a,q,i)=>Math.max(a,Math.abs(q-sim.h[i])),0);if(k===0)assert.equal(up(sim),n0,id+': a tap only nibbles');else assert.ok(g>.15,id+': a giant bites ('+g.toFixed(2)+' m)');
   console.log(`   ${id}, ${k?'giant':'tap'}: ${up(sim)} of ${n0} towers up`);plan.undo();assert.deepEqual(sim.h,h,'undo: as before the wave');assert.equal(up(sim),n0);assert.equal(sim.waves,true,'and the sea goes on');finite(sim);}
  // many waves do not push the building steps out of the undo list; a wave sent in the middle of a stroke
  {const sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.startWaves(4,0);plan.begin();sim.wall(7,7.5,9,7.5,'m');plan.end(true);for(let i=0;i<9;i++)plan.mark();let n=0;while(plan.undo())n++;assert.equal(n,3);assert.equal(plan.mine,false);
   plan.begin();sim.pile(8,6,.42,.2);plan.mark();sim.bigWave(1);sim.pile(8,6,.42,.2);plan.end(true);run(sim,3);plan.undo();plan.undo();finite(sim);assert.equal(plan.canUndo,false);assert.equal(plan.mine,false);}});
+
+// SAND-6 (owner's picture 18): the holds against a normal walled castle with a moat in the way
+ok('3c a walled castle',()=>{const seg=(p,f)=>{for(let i=1;i<p.length;i++)f(p[i-1],p[i]);},out=[];
+ for(const k of [0,1/3,2/3,1]){const sim=castle('north-west'),plan=Q.createSandPlan(sim,false);seg([[6.2,8.6],[7.5,8.1],[9,8.1],[10.2,8.7]],(a,b)=>sim.wall(...a,...b,'m'));for(const a of [[6.2,8.6],[10.2,8.7],[7.4,10],[9,10]])sim.tower(...a);
+  seg([[5.6,7.2],[7,6.9],[9,6.9],[10.8,7.3]],(a,b)=>{for(let i=0;i<=6;i++)sim.dig(a[0]+(b[0]-a[0])*i/6,a[1]+(b[1]-a[1])*i/6,.42,.2);});sim.startWaves(4);run(sim,10);
+  const c=sim.grid.cols,n0=up(sim),h=sim.h.slice(),row=Math.floor(11.5/sim.cell)*c,wall=()=>sim.walls.reduce((a,q)=>{const x=(q[0]+q[2])/2,z=(q[1]+q[3])/2;return a+sim.h[Math.floor(z/sim.cell)*c+Math.floor(x/sim.cell)]-S.baseAt(z);},0)/sim.walls.length,w0=wall();
+  plan.mark();assert.equal(sim.bigWave(k),true);let back=0,cover=0;run(sim,14,()=>{let a=0,n=0;for(let x=8;x<c-8;x++)a+=sim.w[row+x];back=Math.max(back,a/(c-16));for(const v of sim.w)if(v>.01)n++;cover=Math.max(cover,n/sim.w.length);});finite(sim);
+  out.push({n0,up:up(sim),wall:wall()/w0,back,cover});plan.undo();assert.deepEqual(sim.h,h,'undo brings it all back');assert.equal(up(sim),n0);}
+ console.log('   hold 0 / 1 / 2 / 3 s:',out.map(r=>`${r.up} of ${r.n0} towers, walls ${(r.wall*100).toFixed(0)} %, ${(r.cover*100).toFixed(0)} % under water, ${r.back.toFixed(2)} m at the back`).join(' | '));
+ const [a,b,c,d]=out;assert.ok(a.up===a.n0&&a.wall>.97&&b.up===b.n0&&b.wall>.9,'a tap and 1 s leave it standing');assert.ok(b.cover>a.cover+.05);assert.ok(c.up<c.n0&&c.up>0&&c.wall<.97,'2 s breaks some of it');assert.ok(d.up===0&&d.wall<.3&&d.back>.1&&d.cover>.95,'the giant covers all of it and leaves mounds');});
 
 ok('4 sleep',()=>{const sim=S.createSandSim(S.GRID_LIGHT);let n=0;while(!sim.asleep&&n<200){sim.step(1/30);n++;}assert.ok(sim.asleep&&n<=90,'a calm sea is asleep within 3 s ('+n+' steps)');
  const h=sim.h.slice(),w=sim.w.slice(),steps=sim.steps;for(let i=0;i<50;i++)assert.equal(sim.step(1/30),false);assert.equal(sim.steps,steps);assert.deepEqual(sim.h,h);assert.deepEqual(sim.w,w);

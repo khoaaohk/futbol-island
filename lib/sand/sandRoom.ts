@@ -87,7 +87,10 @@ export function createSandRoom(ports:SandRoomPorts){
   for(let z=0;z<=sz;z++)for(let x=0;x<=sx;x++){const k=(z*(sx+1)+x)*3;pos[k]=x0+x/sx*w;pos[k+1]=0;pos[k+2]=z0+z/sz*d;}
   for(let z=0;z<sz;z++)for(let x=0;x<sx;x++){const a=z*(sx+1)+x,b=a+1,c=a+sx+1,e=c+1;idx.push(a,c,b,b,c,e);}
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);return g;};
- const innerGeo=plane(cols-1,rows-1,0,0,SAND_W,SAND_D),outerGeo=plane(68,72,-9,-15,34,36);/* SAND-2: 0.5 m (a 1 m grid drew saw-teeth along the plot's sides) */
+ const innerGeo=plane(cols-1,rows-1,0,0,SAND_W,SAND_D),outerGeo=(()=>{/* SAND-6: 0.5 m round the plot (a 1 m grid drew saw-teeth along its sides), then ever wider steps out to where the sea leaves the picture */
+  const line=(a:number,b:number,lo:number,hi:number)=>{const q:number[]=[];for(let v=a;v<=b+1e-6;v+=.5)q.push(v);for(let v=a,s=1;v>lo;s*=1.35){v=Math.max(lo,v-s);q.unshift(v);}for(let v=b,s=1;v<hi;s*=1.35){v=Math.min(hi,v+s);q.push(v);}return q;};
+  const xs=line(-7,SAND_W+7,-34,SAND_W+34),zs=line(-7,SAND_D+5,-46,SAND_D+5),g=plane(xs.length-1,zs.length-1,0,0,1,1),p=g.attributes.position;
+  for(let z=0,i=0;z<zs.length;z++)for(let x=0;x<xs.length;x++,i++)p.setXYZ(i,xs[x],0,zs[z]);return g;})();
  // GPU tier: the sand mesh is finer than the sim (6.25 cm on phones, 4.2 cm on desktops; normals come from the 2-3 cm texture)
  const sandGeo=detail?(coarse?plane(255,191,0,0,SAND_W,SAND_D):plane(383,287,0,0,SAND_W,SAND_D)):innerGeo;
  const add=<M extends T.Object3D>(m:M,order=0)=>{m.frustumCulled=false;m.matrixAutoUpdate=false;m.renderOrder=order;root.add(m);return m;};

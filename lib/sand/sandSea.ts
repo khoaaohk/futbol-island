@@ -11,13 +11,13 @@ export type SandWave={/** seconds at which its foot reaches the beach (the middl
  /** seconds after the wave before it */gap:number;/** asked for with the Wave button: its strength 0..1 (left out = the sea's own) */sent?:number};
 export const SEA_GENTLE_S=30;
 /** The highest the sea may stand over its rest level (m), overlapping waves included. */
-export const SEA_TOP=1;
+export const SEA_TOP=1.5;
 /** The Wave button (owner: "hold to make it stronger", "less you hold the less strong"): one wave from the open sea. `k` 0 = a tap, a gentle
  * one like the sea's own; a third (1 s) = medium; two thirds (2 s) = big, breaks walls; 1 (3 s) = a giant that runs over the whole beach,
  * stays a moment and drains. Its foot reaches the beach `lead` s after the release (it shows offshore after about half a second); `rest` s
- * until the next. The giant's height stops just short of the plot's back edge (tests/sand-sim.cjs): the sim's plot ends there. */
+ * until the next. The giant stands about 0.4 m deep at the plot's back edge, which is open (SAND-6). */
 export function sentWave(k:number){const q=Math.max(0,Math.min(1,k)),mix=(a:number,b:number)=>a+(b-a)*q,speed=mix(1.1,1.9);
- return {height:mix(.32,.82),speed,rise:mix(.8,1.3),hold:.2+2.4*q*q*q,fall:mix(1.6,2.8),lead:2.2/speed+.5,rest:mix(2,8)};}
+ return {height:mix(.32,.9)+.42*q*q*q*q/* SAND-6: only the last second makes the giant: it stands over the whole plot */,speed,rise:mix(.8,1.3),hold:.2+3*q*q*q,fall:mix(1.6,2.8),lead:2.2/speed+.5,rest:mix(2,8)};}
 /** Seconds of holding for a full wave. */
 export const CHARGE_S=3;
 /** How far the sea draws back while a full wave is being charged (m). */
@@ -65,7 +65,9 @@ export function createSea(seed:number,cols:number,width:number,gentleFor=SEA_GEN
   for(let k=0;k<POOL;k++){const s=pool[k],w=s.w;if(w===null)continue;const u=t-w.t0-s.lag[x]+off/w.speed;if(u<=0)continue;const v=u-w.rise-w.hold;if(v>=w.fall)continue;
    const a=w.height*s.gain[x]*(u<w.rise?ease(u/w.rise):v<=0?1:1-ease(v/w.fall));if(w.sent===undefined)q+=a*a;else if(a>top)top=a;/* a sent wave does not add to the others: the higher one shows */}
   const own=q===0?0:Math.sqrt(q),a=own>top?own:top;return (a>SEA_TOP?SEA_TOP:a)-drawn*DRAW_BACK;}
- return {advance,at,bigWave,ready,/** the player holds a wave back (0 = let go of without sending): the sea draws back a little */hold(k:number){charge=Math.max(0,Math.min(1,k));},/** 0..1, smoothed: for the far sea's swell */get drawn(){return drawn;},/** is any wave on its way in or draining at time t */active(t:number){if(drawn>.02||charge>0)return true;for(const s of pool)if(s.w!==null&&t<s.end&&t>s.w.t0-3.2)return true;return false;},
+ /** how hard the sent wave on the beach bites, 0..1: nothing below a 1 s hold, then steeply up */
+ const force=(t:number)=>{let f=0;for(const s of pool){const w=s.w;if(w===null||w.sent===undefined||t<w.t0||t>s.end)continue;const k=Math.max(0,(w.sent-.3)/.7),v=t-w.t0-w.rise-w.hold;f=Math.max(f,k*k*(v>0?1-ease(v/(w.fall+1)):1));}return f;};
+ return {advance,at,force,bigWave,ready,/** the player holds a wave back (0 = let go of without sending): the sea draws back a little */hold(k:number){charge=Math.max(0,Math.min(1,k));},/** 0..1, smoothed: for the far sea's swell */get drawn(){return drawn;},/** is any wave on its way in or draining at time t */active(t:number){if(drawn>.02||charge>0)return true;for(const s of pool)if(s.w!==null&&t<s.end&&t>s.w.t0-3.2)return true;return false;},
   /** the wave born last, and how many so far */get last(){return last;},get born(){return born;}};
 }
 export type SandSea=ReturnType<typeof createSea>;

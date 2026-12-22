@@ -18,7 +18,7 @@
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,UNPACK,REPACK,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,UNPACK,REPACK,SOAK,SOAKED,SURGE,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -55,7 +55,7 @@ const VS=/* glsl */`in vec3 position;in vec2 uv;out vec2 vUv;void main(){vUv=uv;
 const DOWN=HEAD+/* glsl */`uniform sampler2D uD;uniform vec2 uCTx;
 void main(){o=vec4(texture(uD,vUv).r,0.,0.,1.);}`;
 const fl=(v:number)=>{const t=String(+v.toFixed(5));return /[.e]/.test(t)?t:t+'.';};
-const UPDATE=HEAD+/* glsl */`uniform sampler2D uD,uC,uDown;uniform float uDt,uKc,uDiag;uniform vec2 uCSize;
+const UPDATE=HEAD+/* glsl */`uniform sampler2D uD,uC,uDown;uniform float uDt,uKc,uDiag,uSurge;uniform vec2 uCSize;
 // the sim's ground interpolated exactly as the field texture interpolates (bilinear between CPU cell centres, clamped at the
 // rim): comparing the texture's bilinear height with the exact ground left a bias at the plot's back edge that rang at 25 cm
 float groundC(vec2 uv){vec2 t=uv*uCSize-.5,i=floor(t),f=fract(t),cs=vec2(16.,12.)/uCSize;
@@ -83,8 +83,8 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  // built (packed) sand keeps its own crisp shape: the sim only moves it once it is really lower or higher there (SAND-4)
  R+=uKc*sign(off2)*max(0.,abs(off2)-.045*smoothstep(.2,.7,d.g));
  // water loosens packed fine sand (the sim's own erosion reaches the fine field through the coupling)
- if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*uDt);
- if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*uDt);/* soaked all through: it goes soft and round */
+ if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*(1.+${fl(SURGE.unpack)}*uSurge)*uDt);
+ if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*(1.+${fl(SURGE.soak)}*uSurge)*uDt);/* soaked all through: it goes soft and round */
  else if(depth<=.004&&pk>.2)pk=min(1.,pk+${fl(REPACK)}*uDt);/* drained: it sets again, as the sim's */
  R=max(R,-.45);
  float wet=c.b;/* the sim's wetness (smooth); a fine-depth test drew a dotted 12.5 cm lattice at every wet edge */
@@ -147,7 +147,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
  const mat=(fragmentShader:string,u:Record<string,T.IUniform>)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader,uniforms:{...shared,...u},depthTest:false,depthWrite:false});
  const M={
   down:mat(DOWN,{uD:{value:null},uCTx:{value:new T.Vector2(1/cc,1/cr)}}),
-  update:mat(UPDATE,{uD:{value:null},uC:{value:coarse},uDown:{value:down.texture},uDt:{value:1/30},uKc:{value:.35},uDiag:{value:0},uCSize:{value:new T.Vector2(cc,cr)}}),
+  update:mat(UPDATE,{uD:{value:null},uC:{value:coarse},uDown:{value:down.texture},uDt:{value:1/30},uKc:{value:.35},uDiag:{value:0},uSurge:{value:0},uCSize:{value:new T.Vector2(cc,cr)}}),
   stamp:mat(STAMP,{uD:{value:null},uWas:{value:null},uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)},uMode:{value:0},uN:{value:0},uA:{value:Array.from({length:DABS},()=>new T.Vector4())},uB:{value:Array.from({length:DABS},()=>new T.Vector4())},uK:{value:new T.Vector4()},uBox:{value:new T.Vector4()}}),
   fromCoarse:mat(FROM_COARSE,{uC:{value:coarse},uCSize:{value:new T.Vector2(cc,cr)}}),
   copy:mat(COPY,{uD:{value:null}}),
@@ -201,7 +201,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
   /** Run the queued stamps, then (when the sim stepped) one update. Call after the CPU field texture was refreshed. */
   flush(stepDt:number){if(!ready){ready=true;queue.unshift(()=>{pass(M.fromCoarse,b,null);swap();cutWalls();});}
    for(let i=0;i<queue.length;i++){const q=queue[i];if(typeof q==='function')q();else run(q);}queue.length=0;
-   if(stepDt>0){pass(M.down,down,a.texture);M.update.uniforms.uDt.value=stepDt;M.update.uniforms.uDiag.value=stats.steps&1;pass(M.update,b,a.texture);swap();stats.steps++;}},
+   if(stepDt>0){pass(M.down,down,a.texture);M.update.uniforms.uDt.value=stepDt;M.update.uniforms.uDiag.value=stats.steps&1;M.update.uniforms.uSurge.value=sim.surge;pass(M.update,b,a.texture);swap();stats.steps++;}},
   /** Tests / probes only (a read-back): built height range, wet share, water share and NaN count over a 64 x 48 sample. */
   probe(){const rt=new T.WebGLRenderTarget(64,48,{type:T.UnsignedByteType,format:T.RGBAFormat,depthBuffer:false});pass(M.probe,rt,a.texture);
    const px=new Uint8Array(64*48*4);renderer.readRenderTargetPixels(rt,0,0,64,48,px);rt.dispose();let mx=-1,mn=9,wet=0,water=0,bad=0;

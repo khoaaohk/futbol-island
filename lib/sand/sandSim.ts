@@ -89,6 +89,8 @@ export const UNPACK=.16,/** ... and what has drained sets again (SAND-3) */REPAC
 /** SAND-4: water climbs into a wall or tower from its wet foot (WICK a second), and soaked packed sand goes soft all through (SOAK a second
  * while it is wetter than SOAKED): it settles into a round mound. Before, only the foot was cut away and the dry core stood on as a spike. */
 export const WICK=.7,SOAK=.05,SOAKED=.85;
+/** SAND-6: a wave the player sent softens built sand faster (soak, unpack: extra times over, at the giant) and carries less of it off (erode), so it leaves mounds. A tap = the sea's own waves. Both layers use it. */
+export const SURGE={soak:7,unpack:4,erode:-.5} as const;
 const G=9.81,/* SAND-6: extra drag (1/s) on a thin sheet running back to the sea */BACK=1,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
  TAN_PACK=8/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
 
@@ -172,16 +174,17 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   * the level: such ripples are gone within a few steps, anything longer than a metre is left alone; no water is made or lost. */
  function calm(o:number,z0:number,z1:number,x0:number,x1:number){for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){const i=z*cols+x,j=i+o,a=w[i-o],b=w[i],c=w[j],d=w[j+o];if(a<.012||b<.012||c<.012||d<.012)continue;
    let q=.035*(h[j+o]+d-3*(h[j]+c-h[i]-b)-h[i-o]-a);const m=.15*(q>0?b:c);if(q>m)q=m;else if(q<-m)q=-m;w[i]=b-q;w[j]=c+q;}}
+ /** how hard the sent wave that is on the beach now bites, 0..1 (it goes as the wave drains) */let surge=0;
  function erode(dt:number){
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x,wi=w[i];
-   if(pack[i]>0&&wet[i]>SOAKED)pack[i]=Math.max(0,pack[i]-SOAK*dt);
+   if(pack[i]>0&&wet[i]>SOAKED)pack[i]=Math.max(0,pack[i]-SOAK*(1+SURGE.soak*surge)*dt);
    if(wi>.005){wet[i]=1;}
    else if(wet[i]>0)wet[i]=Math.max(0,wet[i]-dt/30);
    if(wi<=.004){if(s[i]>0){h[i]+=s[i];s[i]=0;}if(pack[i]>.2&&pack[i]<1&&wet[i]<=SOAKED)pack[i]=Math.min(1,pack[i]+REPACK*dt);continue;}
    const v=vel[i];
-   if(pack[i]>0&&wi>.02)pack[i]=Math.max(0,pack[i]-UNPACK*dt);/* soaked: packed sand lets go */
+   if(pack[i]>0&&wi>.02)pack[i]=Math.max(0,pack[i]-UNPACK*(1+SURGE.unpack*surge)*dt);/* soaked: packed sand lets go */
    if(v>V_CRIT){const built=h[i]-base[i],soft=built>.015?(pack[i]>.5?1:LOOSE_SOFT):0/* the beach itself stays: only what was built or piled washes away */,room=built-.01;
-    let e=K_ERODE*dt*(v-V_CRIT)*soft;if(e>room)e=room>0?room:0;if(e>0){h[i]-=e;s[i]+=e;}}
+    let e=K_ERODE*(1+SURGE.erode*surge)*dt*(v-V_CRIT)*soft;if(e>room)e=room>0?room:0;if(e>0){h[i]-=e;s[i]+=e;}}
    if(s[i]>0){const d=Math.min(s[i],K_DEPOSIT*dt*s[i]*(v<V_CRIT?1:.2));h[i]+=d;s[i]-=d;}}
   // sediment rides the water
   s2.set(s);
@@ -231,7 +234,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** One step of `dt` seconds (the room: 1/30). False = asleep, nothing done. */
  function step(dt:number):boolean{
   let rolling=false;if(waves){setT+=dt;waves.advance(setT);rolling=waves.active(setT);if(rolling&&asleep)wake();}
-  if(asleep)return false;steps++;if(waves)seaDrive(waves);
+  if(asleep)return false;steps++;if(waves)seaDrive(waves);surge=waves?waves.force(setT):0;
   let peak=0;for(let k=0;k<SUB;k++)peak=Math.max(peak,flow(dt/SUB));
   calm(cols,seaRows,Math.min(lim,rows-2),1,cols-1);calm(1,seaRows,Math.min(lim,rows-1),1,cols-3);erode(dt);whiten(dt);slump(dt);if(waves)watch(dt,waves);
   if(!rolling&&peak<CALM_FLOW){calmFor+=dt;if(calmFor>=CALM_S&&watchTo<0)asleep=true;}else calmFor=0;
@@ -329,7 +332,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    h[i]=v===73?base[i]:base[i]+v/255*1.75-.5;pack[i]=h[i]>base[i]+.2?1:0;}walls.length=0;restWater();rebalance();wake();hook?.replaced('decode');}
 
  reset();
- return {grid,cell,h,w,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
+ return {grid,cell,h,w,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,/** SAND-6: how hard a sent wave bites now, 0..1 (the detail layer follows it) */get surge(){return surge;},setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
   get sand(){return sand;},set sand(v:number){sand=v;},/** what the tools put in minus what they took out (m^3) */get added(){return added;},get lost(){return lost;},get sea(){return sea;},get waves(){return setOn;},/** the endless sea (null while stopped) and its clock */get seaState(){return waves;},get seaTime(){return setT;},
   get asleep(){return asleep;},get steps(){return steps;},/** the next bigger wave's report, once */takeReport():SandReport|null{return reports.shift()??null;},
   /** sand in the field + in the water (m^3): volume() + lost = added */
