@@ -85,7 +85,7 @@ export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /*
   if(vFar<.999){fo=mix(textureGrad(uWaterNoise,q,gx,gy),fo,vFar);}}
  float u=vBand.w+(fo.g-.5)*.42,cover=smoothstep(e-.03,e+.05,u),wd=max(u-e,0.);
  // Clear water, per colour: what the strip lays over the real sand comes out as sand and sea mixed by seaSandW (red goes first, blue is there at once), with the sand's own ripples still in it.
- vec3 sandC=${f(C.sand)},seaC=${shallow}*uWaterNight;float x=mix(wd,max(d,0.),smoothstep(.6,1.8,d));vec3 k3=1.-seaSandW(x);seaC*=1.-.25*k3.r;
+ vec3 sandC=${f(C.sand)},seaC=${shallow}*mix(vec3(1.),uWaterNight,.3)/* the clear sea beside it shows its bed, which no night tint reaches */;float x=mix(wd,max(d,0.),smoothstep(.6,1.8,d));vec3 k3=1.-seaSandW(x);seaC*=1.-.25*k3.r;
  float a=max((.06+.86*k3.b)*(1.-.12*clearWinMask(vWaterXZ,1.)),vJoin);
  vec3 waterC=clamp(sandC+(seaC-sandC)*k3/a+vec3(0.,.12,.02)*k3.b*(1.-k3.r),0.,1.);float waterA=a*outA*mix(high,1.,smoothstep(-.2,.3,dt));
  if(uWaterDetail<.5){foam=smoothstep(0.,.05,wd)*(1.-smoothstep(.08,.35,wd))*wide*.6;}else{
@@ -98,7 +98,7 @@ export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /*
  foam=smoothstep(open-.4*soft,open+soft,fo.r)*smoothstep(.05,.3,life)*(.5+.48*smoothstep(.1,.6,life));
  // the thin white line where the water ends: a hand wide, swelling and thinning, gone here and there
  foam=max(foam,smoothstep(0.,.04,wd)*(1.-smoothstep(.04+.08*fo.g,.1+.2*fo.g+px,wd))*smoothstep(.18,.5,wide+.4*fo.g-.1+.3*climb)*(.55+.3*climb));
-  cau=uSunGlitter*(1.-vFar)*fo.a*.3*cover*smoothstep(.05,.4,wd)*exp(-.5*wd);}
+  cau=uSunGlitter*(1.-vFar)*fo.a*max(.5*uWaterNight.b-.2,0.)/* sunlight on the bed: gone at night */*cover*smoothstep(.05,.4,wd)*exp(-.5*wd);}
  foam*=cover*high*bandA;
  if(uFoamFxOn>.5){vec2 fx=foamFx(vWaterXZ,max(cover,foam));foam=max(foam*(1.-fx.x),fx.y*high*bandA);}
  // Sand a wave has left: a little darker and cooler, a soft edge, no band. Its last film shines.
@@ -107,7 +107,7 @@ export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /*
  col=mix(col,mix(${f(C.under)}*mix(vec3(1.),uWaterNight,.5),${f(C.foam)},smoothstep(.28,.62,fo.g+.35*foam)),foam);alpha=max(alpha,foam);
  diffuseColor=vec4(col,alpha*own);
  float waterLight=(foam*.16+cau*(1.-foam))*own;
- vec3 waterGlow=(film*vec3(.05,.062,.07)*(.5+fo.g))*own;`;};
+ vec3 waterGlow=(film*vec3(.05,.062,.07)*(.5+fo.g)*uWaterNight.b+cover*k3.r*(1.-foam)*vec3(.003,.03,.085)/* the sea's own faint light (SEA_WATER_LOOK) */)*own;`;};
 
 /** The sea's own shore crests (waterSurface.ts, the block from "float cyc=" to the ripple lines): the same waves, further out. */
 export const ISLAND_SEA_CREST=/* glsl */`
