@@ -21,16 +21,34 @@ export function sandGround(x:number,z:number){
  const bar=Math.exp(-((z-1.2)*(z-1.2))/6);
  return base+.030*Math.sin(x*1.05+Math.sin(z*.55)*1.1+.6)*Math.sin(z*.62+1.1)+.016*Math.sin(x*1.9+Math.sin(z*.8)*1.3)*Math.sin(z*1.4+.7)
   +.011*Math.sin(x*.73+z*1.1+1.7)+.006*Math.sin(x*3.7-z*2.3)+bar*.05*Math.sin(x*.62+2.1);}
+/** SAND-13: a sandbar: a low crest along BAR_Z, the beach falls to a sea on BOTH sides (plot z -2 .. 21), saddles about 7 m left and right of
+ * the middle where water washes over first. The same two copies: JS here, `BAR` in the GLSL. */
+export const BAR_Z=9.5,BAR_TOP=.15,BAR_ROUND=1.7,/** both water lines (m from the crest) */BAR_HALF=4.9;
+export function barGround(x:number,z:number){const u=z-BAR_Z,s=BAR_TOP-PHYS_SLOPE*(Math.sqrt(u*u+BAR_ROUND*BAR_ROUND)-BAR_ROUND),k=.09,a=s-FLOOR,base=FLOOR+.5*(a+Math.sqrt(a*a+k*k)),e=Math.abs(u)-8.3;
+ return base+.045*Math.cos((x-8)*.45)*Math.exp(-u*u/12)+.020*Math.sin(x*1.05+Math.sin(z*.55)*1.1+.6)*Math.sin(z*.62+1.1)+.012*Math.sin(x*1.9+Math.sin(z*.8)*1.3)*Math.sin(z*1.4+.7)
+  +.010*Math.sin(x*.73+z*1.1+1.7)+.005*Math.sin(x*3.7-z*2.3)+.05*Math.exp(-e*e/6)*Math.sin(x*.62+2.1+(u>0?2:0));}
+export type GroundFn=(x:number,z:number)=>number;
 export const PHYS_GROUND_GLSL=/* glsl */`
+#ifdef BAR
+float sandGround(vec2 p){float x=p.x,z=p.y,u=z-${BAR_Z.toFixed(2)},s=${BAR_TOP}-${PHYS_SLOPE}*(sqrt(u*u+${(BAR_ROUND*BAR_ROUND).toFixed(4)})-${BAR_ROUND}),a=s-(${FLOOR}),base=${FLOOR}+.5*(a+sqrt(a*a+.0081)),e=abs(u)-8.3;
+ return base+.045*cos((x-8.)*.45)*exp(-u*u/12.)+.020*sin(x*1.05+sin(z*.55)*1.1+.6)*sin(z*.62+1.1)+.012*sin(x*1.9+sin(z*.8)*1.3)*sin(z*1.4+.7)
+  +.010*sin(x*.73+z*1.1+1.7)+.005*sin(x*3.7-z*2.3)+.05*exp(-e*e/6.)*sin(x*.62+2.1+(u>0.?2.:0.));}
+#else
 float sandGround(vec2 p){float x=p.x,z=p.y,u=max(0.,z-${BERM_Z.toFixed(2)}),s=${PHYS_LOW}+min(z,${BERM_Z.toFixed(2)})*${PHYS_SLOPE}+${BERM_SLOPE}*u+${((PHYS_SLOPE-BERM_SLOPE)*BERM_RUN).toFixed(6)}*(1.-exp(-u/${BERM_RUN})),a=s-(${FLOOR}),base=${FLOOR}+.5*(a+sqrt(a*a+.0081));
  float bar=exp(-((z-1.2)*(z-1.2))/6.);
  return base+.030*sin(x*1.05+sin(z*.55)*1.1+.6)*sin(z*.62+1.1)+.016*sin(x*1.9+sin(z*.8)*1.3)*sin(z*1.4+.7)
   +.011*sin(x*.73+z*1.1+1.7)+.006*sin(x*3.7-z*2.3)+bar*.05*sin(x*.62+2.1);}
+#endif
 `;
+
+/** SAND-12: how fast packed sand lets go at a place (about .2 .. 2): hand-sized pieces and larger, so a wall gives way in lumps. */
+export function lumpAt(x:number,z:number){const fr=(v:number)=>v-Math.floor(v),hash=(a:number,b:number)=>{let u=fr(a*.1031),v=fr(b*.103);const d=u*(v+33.33)+v*(u+33.33);u+=d;v+=d;return fr((u+v)*u);},
+  noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
+ return .2+1.7*Math.pow(noise(x*1.9+7,z*1.9+7),1.6)+.35*noise(x*4.3,z*4.3);}
 
 // ---- the surf
 /** One incoming wave, as it enters at the sea edge. `length` / `speed` = how long it keeps pushing (a surge, or a quick slap). */
-export type SandWave={/** sim time its crest enters (s) */t0:number;height:number;length:number;speed:number;/** radians off straight-in, + = towards +x */angle:number;/** any number: shapes the crest line */phase:number};
+export type SandWave={/** sim time its crest enters (s) */t0:number;height:number;length:number;speed:number;/** radians off straight-in, + = towards +x */angle:number;/** any number: shapes the crest line */phase:number;/** SAND-13: a sandbar's other sea: it enters at the far edge */side?:0|1};
 export const MAX_WAVES=6;
 export const waveSpan=(w:SandWave)=>w.length/Math.max(.2,w.speed);
 /** Seconds after t0 until the wave has fully passed the sea edge of a plot `width` wide. */
@@ -53,7 +71,7 @@ export function createSurf(seed=1,mood:SurfMood='playful'){
   setMood(v:SurfMood){m=v;},get next(){return next;}};}
 
 /** The Wave button: strength 0 (a tap) .. 1 (a full hold: floods the whole beach, then drains). Its push starts at once; it adds to the running surf. */
-export function waveOf(strength:number,now:number,phase=0):SandWave{const s=Math.max(0,Math.min(1,strength)),span=1.1+3.4*s;return {t0:now+span*.55,height:.07+.8*Math.pow(s,1.6),length:span,speed:1,angle:.12*Math.sin(phase*7.3)*(1-s*.6),phase};}
+export function waveOf(strength:number,now:number,phase=0):SandWave{const s=Math.max(0,Math.min(1,strength)),span=1.1+2.7*s/* SAND-12: was 3.4: it kept pouring in long after its crest */;return {t0:now+span*.55,height:.07+.745*Math.pow(s,1.4)/* SAND-12: was .8 and longer: it stood 1.3 m deep over the towers and hid what it did */,length:span,speed:1,angle:.12*Math.sin(phase*7.3)*(1-s*.6),phase};}
 
 // ---- tools
 export type SandPt=[number,number];

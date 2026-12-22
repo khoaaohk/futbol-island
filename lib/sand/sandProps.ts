@@ -19,7 +19,7 @@ type Places={goal:Spot;ball:Spot;flags:FreeFlag[]};
 export type PropsStep={now:Places;built:Places;/** a step that covers everything (a sent wave, Reset) */all:boolean;/** what this step moved */did:Set<PropKind>};
 /** What the plan's undo list and Reset need of them. */
 export type PropsPort={take(all?:boolean):PropsStep;back(s:PropsStep):void;/** the beach's first places */home():void;/** as the player put them */mend():void};
-export type PropsWorld={area:{x0:number;z0:number;w:number;d:number};sea:number;/** the untouched beach */ground(x:number,z:number):number;/** built above it */up(x:number,z:number):number;/** metres to what stands on the island's beach */clear(x:number,z:number):number;
+export type PropsWorld={area:{x0:number;z0:number;w:number;d:number};/** SAND-13: sea on both sides */bar?:boolean;sea:number;/** the untouched beach */ground(x:number,z:number):number;/** built above it */up(x:number,z:number):number;/** metres to what stands on the island's beach */clear(x:number,z:number):number;
  towers:readonly SandTower[];walls:readonly SandWallSeg[];/** the engine's keep-out and its dry-ball watch follow */place(goal:Spot,ball:Spot):void};
 /** Where a held flag comes from: a tower, or itself. */
 export type FlagRef=SandTower|FreeFlag;
@@ -71,7 +71,7 @@ export function createSandProps(world:PropsWorld){
  function tide(water:(x:number,z:number)=>number,dt:number,held:FlagRef|null=null):boolean{let any=false;
   for(let i=now.flags.length-1;i>=0;i--){const f=now.flags[i];if(f===held)continue;
    if(f.tip===undefined){const deep=water(f.x,f.z)-Math.max(0,world.sea-world.ground(f.x,f.z)),s=deep>.16?(soak.get(f)??0)+dt:0;soak.set(f,s);if(s<.35)continue;}
-   any=true;const away=(f.away??0)+dt/2.4;if(away>=1)now.flags.splice(i,1);else now.flags[i]={x:f.x,z:f.z-dt*.8,flag:f.flag,tip:Math.min(1,(f.tip??0)+dt/.6),away};}
+   any=true;const away=(f.away??0)+dt/2.4;if(away>=1)now.flags.splice(i,1);else now.flags[i]={x:f.x,z:f.z+(world.bar&&f.z>9.5?dt:-dt)*.8,flag:f.flag,tip:Math.min(1,(f.tip??0)+dt/.6),away};}
   return any;}
  return {port,fits,rolls,nearest,standing,makeRoom,tide,
   get goal():Readonly<Spot>{return now.goal;},get ball():Readonly<Spot>{return now.ball;},get flags():readonly FreeFlag[]{return now.flags;},get built():Readonly<Places>{return built;},
