@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
 import {DoneButton} from '../DoneButton';
 import type {SandRoom,SandTool} from '@/lib/sand/sandRoom';
+import {SandGoalCard} from './SandGoalCard';/* SAND-7 */
 import styles from './SandHud.module.css';
 /**
  * SANDCASTLE "Hold the Line" (Dec 21 2026, `lag_sand`): the building view's controls, over the island canvas (lib/sand/sandRoom.ts
@@ -44,6 +45,7 @@ export default function SandHud({room}:{room:SandRoom}){
    <button type="button" className={styles.round} data-sand-reset="" aria-label="Reset castle" onClick={()=>room.reset()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M19.5 12a7.5 7.5 0 11-2.4-5.5M19.5 3v4.5H15"/></svg></button>
    <DoneButton className={styles.done} data-sand-exit="" onDone={()=>room.exit()}/>
   </header>}
+  {play&&v.goal&&<SandGoalCard goal={v.goal} onFold={small=>room.foldGoal(small)}/>}{/* SAND-7 */}
   {play&&<footer className={styles.bottom}>
    <div role="status" className={styles.say}>{v.coach&&<p className={styles.coach} data-sand-coach="">{v.coach}</p>}</div>
    <button type="button" className={styles.wave} data-sand-bigwave="" data-resting={v.resting} aria-disabled={v.resting} onClick={()=>room.bigWave()}><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#1d6f86" d="M2 36c7 0 9-6 11-13C16 11 24 4 34 4c7 0 12 5 12 11-3-4-8-5-11-2-4 4 0 13 11 14v9z"/><path fill="#fff" d="M34 4c7 0 12 5 12 11-3-4-8-5-11-2 1-3-1-5-5-4-7 1-12 8-14 15C18 12 25 4 34 4z"/><path fill="#bfe6ee" d="M4 36c8-1 12-5 16-9 3 5 13 8 26 7v2z"/></svg><span>Big wave</span></button>

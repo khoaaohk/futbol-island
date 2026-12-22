@@ -19,13 +19,15 @@ import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
 import {groundAt,createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,BUILD,CRUMBS,baseAt,type SandGrid,type SandSim,type SandReport,type WallSize} from './sandSim';
-import {loadSpot,saveSpot,clearSpot,coachLine,firstVisit,handSeen,type SandSpot} from './sandSpots';
+import {loadSpot,saveSpot,clearSpot,coachLine,takePaidRun,firstVisit,handSeen,type SandSpot} from './sandSpots';
 import {createSandPlan} from './sandPlan';
+import {createSandGoals,sceneOf,type SandGoalView} from './sandGoals';/* SAND-7 */
+import {creditRun} from '@/lib/arcade/arcadeWallet';/* SAND-7 */
 import {createSandDetail,pickDetailFormat,detailCaps,DETAIL_FINE,DETAIL_ULTRA,type SandDetail} from './sandDetail';
 import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
 
 export type SandTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
-export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;canUndo:boolean;/** the Big wave button is resting (one is on its way) */resting:boolean;/** the coach's rare line; it goes by itself */coach:string|null;/** first visit: the hand that draws a wall, until the first touch */hand:boolean;title:string};
+export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;canUndo:boolean;/** the Big wave button is resting (one is on its way) */resting:boolean;/** the coach's rare line; it goes by itself */coach:string|null;/** first visit: the hand that draws a wall, until the first touch */hand:boolean;title:string;/** SAND-7: the football idea on the card */goal:SandGoalView|null};
 /** What the player just did to the castle (undo and reset change it too). */
 export type SandBuilt=SandTool|'undo'|'reset';
 export type SandRoomPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;spot:SandSpot;onClosed:()=>void};
@@ -147,7 +149,7 @@ export function createSandRoom(ports:SandRoomPorts){
 
  // ---- the HUD's view of things
  const listeners=new Set<()=>void>();
- let state:SandView={phase:'in',tool:'wall',size:'m',canUndo:false,resting:false,coach:null,hand:firstVisit(),title:spot.title};
+ let state:SandView={phase:'in',tool:'wall',size:'m',canUndo:false,resting:false,coach:null,hand:firstVisit(),title:spot.title,goal:null};
  const set=(p:Partial<SandView>)=>{let ch=false;for(const k in p)if(!Object.is((state as Record<string,unknown>)[k],(p as Record<string,unknown>)[k])){ch=true;break;}if(!ch)return;state={...state,...p};listeners.forEach(f=>f());};
 
  // ---- undo + strokes
@@ -166,8 +168,8 @@ export function createSandRoom(ports:SandRoomPorts){
  function begin(id:number,cx:number,cy:number,touch:boolean){if(state.phase!=='play')return;const p=pick(cx,cy-(touch?FINGER_AHEAD:0));if(!p)return;
   const tool=state.tool;plan.begin();stroke={id,tool,x:p.x,z:p.z,lx:p.x,lz:p.z,did:false,t0:performance.now(),touch,ok:true};
   if(tool==='wall'){const t=sim.snap(p.x,p.z,.75);if(t){stroke.lx=t.x;stroke.lz=t.z;}}
-  showRing(p,tool);wake();}
- function move(cx:number,cy:number){const s=stroke;if(!s)return;const p=pick(cx,cy-(s.touch?FINGER_AHEAD:0));if(!p)return;s.x=p.x;s.z=p.z;showRing(p,s.tool);
+  goals.begin(p.x,p.z);showRing(p,tool);wake();}
+ function move(cx:number,cy:number){const s=stroke;if(!s)return;const p=pick(cx,cy-(s.touch?FINGER_AHEAD:0));if(!p)return;s.x=p.x;s.z=p.z;goals.trace(p.x,p.z);showRing(p,s.tool);
   if(s.tool==='wall'&&s.ok&&Math.hypot(p.x-s.lx,p.z-s.lz)>=.22){const r=sim.wall(s.lx,s.lz,p.x,p.z,state.size);if(r!==null&&Number.isNaN(r))s.ok=false;else{if(r)s.did=true;s.lx=p.x;s.lz=p.z;}}
   wake();}
  function end(cancel=false){const s=stroke;if(!s)return;stroke=null;lastStroke=performance.now();ring.visible=false;
@@ -246,7 +248,8 @@ export function createSandRoom(ports:SandRoomPorts){
   syncCrumbs(dt);
   U.uSea.value=sim.sea;wetTo=Math.max(sim.sea+.04,wetTo-dt*.012);U.uWetTo.value=wetTo;
   if(state.phase==='play'){if(state.resting&&sim.seaState?.ready(sim.seaTime))set({resting:false});const r=sim.takeReport();if(r)judged(r);
-   if(coming&&!stroke&&!pts.size&&now-lastStroke>700){if(now<coming.until){lastCoach=now;set({coach:coming.line});}coming=null;}
+   goals.tick(!!stroke||pts.size>0);/* SAND-7 */
+   if(coming&&!goals.speaking&&!stroke&&!pts.size&&now-lastStroke>700){if(now<coming.until){lastCoach=now;set({coach:coming.line});}coming=null;}
    if(state.coach&&now-lastCoach>COACH_MS)set({coach:null});}
   placeCamera();draw();
   const w=performance.now()-t0;stats.frames++;stats.workMs+=w;if(w>stats.workMax&&stats.frames>3)stats.workMax=w;
@@ -259,6 +262,12 @@ export function createSandRoom(ports:SandRoomPorts){
  // ---- after a bigger wave: the listeners (the football goals), and now and then the coach's line (never while a finger is on the sand)
  const onBuilt=new Set<(what:SandBuilt)=>void>(),onWave=new Set<(r:SandReport)=>void>();
  let lastCoach=performance.now()-COACH_GAP_MS/2,lastStroke=0,turn=0,coming:{line:string;until:number}|null=null;
+ // ---- SAND-7: small football goals (lib/sand/sandGoals.ts): fed by the strokes and the player's own waves
+ const goals=createSandGoals({scene:()=>sceneOf(sim,plan.mine),show:goal=>set({goal}),say:line=>{lastCoach=performance.now();coming=null;set({coach:line});},
+  pay:(id,coins)=>{const d=new Date();if(!takePaidRun(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`))return false;void creditRun(`sand-goal:${id}`,'island',coins,'Sand castle football goal');return true;}});
+ set({goal:goals.view});
+ onBuilt.add(what=>what==='undo'?goals.undone():what==='reset'?goals.reset(plan.mine?'mended':'fresh'):goals.end(what,true));
+ onWave.add(r=>{if(r.sent)goals.waveDone(r.dry);});
  function judged(r:SandReport){const now=performance.now();if(now-lastCoach>=COACH_GAP_MS)coming={line:coachLine(r,turn++),until:now+8000};if(!stroke)persist();onWave.forEach(f=>f(r));}
  /** The island's own displayed sand and sea colours at this beach: the plot is drawn in them, so its rim disappears into the island. */
  function sampleIsland(){try{const gl=renderer.getContext(),px=new Uint8Array(4),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
@@ -300,11 +309,13 @@ export function createSandRoom(ports:SandRoomPorts){
   /** Takes back the last stroke (or the last Reset) while the waves roll on. */
   undo(){if(stroke||state.phase!=='play'||!plan.undo())return;fall.clear();touched();onBuilt.forEach(f=>f('undo'));},
   /** One large wave from the open sea; Undo brings the castle back as it was before it. */
-  bigWave(){if(stroke||state.phase!=='play'||!sim.seaState?.ready(sim.seaTime))return;plan.mark();sim.bigWave();set({resting:true,canUndo:true});wake();},
+  bigWave(){if(stroke||state.phase!=='play'||!sim.seaState?.ready(sim.seaTime))return;plan.mark();sim.bigWave();goals.waveSent(1/* SAND-7: pass the held strength, 0..1 */);set({resting:true,canUndo:true});wake();},
   /** The castle as you built it; with nothing to mend, the shape this beach started with. Undo brings it back. */
   reset(){if(state.phase!=='play')return;if(stroke)end(true);plan.reset(spot.preset);fall.clear();touched();onBuilt.forEach(f=>f('reset'));},
   /** Any touch: the first-visit hand goes (for good), the coach stops talking. */
-  hush(){if(state.hand)handSeen();if(state.hand||state.coach)set({hand:false,coach:null});},
+  hush(){if(state.hand)handSeen();if(state.hand||state.coach)set({hand:false,coach:goals.speaking?state.coach:null});},
+  /** SAND-7: the goal card folds to a small picture and back. */
+  foldGoal(small:boolean){goals.fold(small);},
   exit(){if(state.phase==='out')return;if(stroke)end(true);sim.stopWaves();persist();ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
   get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,float:floatOk,detail:detail?{...detail.stats,grid:`${detail.cols}x${detail.rows}`}:null,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
