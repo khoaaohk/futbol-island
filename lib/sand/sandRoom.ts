@@ -103,7 +103,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const pennant=new T.BufferGeometry();{const v=[0,.78,0, 0,.56,0, .36,.67,0, 0,.78,0, .36,.67,0, 0,.56,0];pennant.setAttribute('position',new T.Float32BufferAttribute(v,3));pennant.setAttribute('normal',new T.Float32BufferAttribute([0,.6,.8,0,.6,.8,0,.6,.8,0,.6,-.8,0,.6,-.8,0,.6,-.8],3));}
  /** SAND-20: a flag in display colours, as the island's light leaves it; sampleIsland measures it, this is midday */
  const flagTints=FLAG_COLOURS.map(c=>new T.Color(c).convertLinearToSRGB().multiply(new T.Color(.74,.83,.76)));
- const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[-.4,.24,.18],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
+ const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[-.5,.33,.25],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
  const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT),2);
  const groundAt=eng.ground,baseAt=eng.base;
  const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.IcosahedronGeometry(.032,0),c:SANDC}])/* SAND-2: soft lumps, not little cubes */,propMat,CRUMBS),2);crumbMesh.count=0;
