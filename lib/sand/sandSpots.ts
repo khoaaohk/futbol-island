@@ -25,7 +25,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
   preset:{towers:[[4,6.4,3],[6.7,6.2,3],[9.3,6.2,3],[12,6.4,3]],walls:[W(4,6.4,6.7,6.2,'m'),W(6.7,6.2,9.3,6.2,'m'),W(9.3,6.2,12,6.4,'m')]}},
  {id:'south-east',x:22.95,z:157.09,y:-.105,sx:-.9883,sz:.1526,place:'South Beach',title:'Back three and a sweeper',
   lesson:'Three in front, one covering behind. Look at the sides.',
-  preset:{towers:[[6.1,8.7,4],[8,8,4],[9.9,8.7,4],[8,9.1,5]],walls:[W(6.1,8.7,8,8,'m'),W(8,8,9.9,8.7,'m')]}},
+  preset:{/* SAND-3: 0.6 m further out: the sweeper stood in the goal's keep-out, half a tower that fell at once */towers:[[6.1,8.1,4],[8,7.4,4],[9.9,8.1,4],[8,8.6,5]],walls:[W(6.1,8.1,8,7.4,'m'),W(8,7.4,9.9,8.1,'m')]}},
  {id:'coral-cay',x:591.16,z:-255.88,y:-.105,sx:-.2124,sz:-.9772,place:'Coral Cay',title:'Keeper and a moat',
   lesson:'A moat slows the wave. The wall behind it is short.',
   preset:{towers:[[8,8.6,5]],walls:[W(6.6,8.7,9.4,8.7,'m')],digs:[[5.6,7.3,10.4,7.3,.42,.3]]}},
@@ -80,10 +80,10 @@ export function saveSpot(sim:SandSim,spot:SandSpot,as:Pick<SandSnapshot,'h'|'tow
  all.spots[spot.id]={c:sim.grid.cols,r:sim.grid.rows,h:toB64(sim.encode(as.h)),t:as.towers.filter(t=>t.alive).map(t=>[+t.x.toFixed(2),+t.z.toFixed(2),+t.g.toFixed(3),t.h,t.flag,1]),
   w:as.walls.slice(-240).map(w=>[+w[0].toFixed(2),+w[1].toFixed(2),+w[2].toFixed(2),+w[3].toFixed(2),w[4]])};writeSave(all);}
 export function clearSpot(spot:SandSpot){const all=readSave();delete all.spots[spot.id];writeSave(all);}
-/** The first visit shows a hand drawing a wall, until the first touch. */
-const HAND_KEY='fi2-sand-hand';
-export const firstVisit=()=>{try{return !store()?.getItem(HAND_KEY);}catch{return false;}};
-export const handSeen=()=>{try{store()?.setItem(HAND_KEY,'1');}catch{/* private mode: it shows again next time */}};
+/** Once per device: the hand that draws a wall, the Hold bubble on the Wave button, the Undo line after the first giant wave. */
+export type SandHint='hand'|'hold'|'undo';
+export const fresh=(what:SandHint)=>{try{return !store()?.getItem(`fi2-sand-${what}`);}catch{return false;}};
+export const seen=(what:SandHint)=>{try{store()?.setItem(`fi2-sand-${what}`,'1');}catch{/* private mode: it shows again next time */}};
 /** Count a paid run today; false once the day's paid runs are used. */
 export function takePaidRun(day:string):boolean{const all=readSave(),p=all.paid&&all.paid.day===day?all.paid:{day,n:0};if(p.n>=SAND_PAID_RUNS_PER_DAY)return false;all.paid={day,n:p.n+1};writeSave(all);return true;}
 

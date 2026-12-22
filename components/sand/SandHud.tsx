@@ -6,7 +6,7 @@ import styles from './SandHud.module.css';
 /**
  * SANDCASTLE "Hold the Line" (Dec 21 2026, `lag_sand`): the building view's controls, over the island canvas (lib/sand/sandRoom.ts
  * draws; this layer is transparent). SAND-3, owner: "very intuitive for kids and easy to use": it works without reading. Four buttons
- * at the top (Camera, Undo, Reset left; Done right), five separate pictures of what each tool makes at the bottom, the round Big wave button apart from them, nothing else: no
+ * at the top (Camera, Undo, Reset left; Done right), five separate pictures of what each tool makes at the bottom, the round Wave button (hold it for a bigger one) apart from them, nothing else: no
  * title, no counters, no text over the sand. A first visit shows a hand drawing a wall until the first touch; the coach says one short
  * football line about once a minute, just above the tools. One finger builds, two fingers move the camera (sandRoom.ts).
  */
@@ -40,13 +40,17 @@ export default function SandHud({room}:{room:SandRoom}){
   {play&&v.hand&&<Hand room={room}/>}
   {play&&<header className={styles.top}>
    <button type="button" className={styles.round} data-sand-view="" aria-label="Change view" onClick={()=>(room as {nextView?:()=>void}).nextView?.()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg></button>
-   <button type="button" className={styles.round} data-sand-undo="" aria-label="Undo" disabled={!v.canUndo} onClick={()=>room.undo()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M8 4.5 3.5 9 8 13.5M4 9h9.5a5.5 5.5 0 010 11H9"/></svg></button>
+   <button type="button" className={styles.round} data-sand-undo="" aria-label="Undo" data-hint={v.undoHint||undefined} disabled={!v.canUndo} onClick={()=>room.undo()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M8 4.5 3.5 9 8 13.5M4 9h9.5a5.5 5.5 0 010 11H9"/></svg></button>
    <button type="button" className={styles.round} data-sand-reset="" aria-label="Reset castle" onClick={()=>room.reset()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M19.5 12a7.5 7.5 0 11-2.4-5.5M19.5 3v4.5H15"/></svg></button>
+   {v.undoHint&&<p className={styles.tip} role="status" data-sand-undo-hint="">Undo brings it back</p>}
    <DoneButton className={styles.done} data-sand-exit="" onDone={()=>room.exit()}/>
   </header>}
   {play&&<footer className={styles.bottom}>
    <div role="status" className={styles.say}>{v.coach&&<p className={styles.coach} data-sand-coach="">{v.coach}</p>}</div>
-   <button type="button" className={styles.wave} data-sand-bigwave="" data-resting={v.resting} aria-disabled={v.resting} onClick={()=>room.bigWave()}><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#1d6f86" d="M2 36c7 0 9-6 11-13C16 11 24 4 34 4c7 0 12 5 12 11-3-4-8-5-11-2-4 4 0 13 11 14v9z"/><path fill="#fff" d="M34 4c7 0 12 5 12 11-3-4-8-5-11-2 1-3-1-5-5-4-7 1-12 8-14 15C18 12 25 4 34 4z"/><path fill="#bfe6ee" d="M4 36c8-1 12-5 16-9 3 5 13 8 26 7v2z"/></svg><span>Big wave</span></button>
+   <div className={styles.waveBox}>{v.holdHint&&!v.charging&&<p className={styles.bubble} aria-hidden="true" data-sand-hold-hint="">Hold</p>}<button type="button" className={styles.wave} data-sand-wave={v.charging?'charging':v.rest?'resting':'ready'} aria-label="Wave. Hold for a bigger one" aria-disabled={v.rest>0} style={{'--rest':`${v.rest}s`} as CSSProperties}
+    onPointerDown={e=>{if(e.button!==0)return;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a synthetic pointer */}room.chargeWave();}} onPointerUp={()=>room.releaseWave()} onPointerCancel={()=>room.cancelWave()} onLostPointerCapture={()=>room.cancelWave()} onContextMenu={e=>e.preventDefault()}
+    onKeyDown={e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();if(!e.repeat)room.chargeWave();}} onKeyUp={e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();room.releaseWave();}} onBlur={()=>room.cancelWave()}
+    onClick={e=>{/* a screen reader's press has no pointer or key: a small wave */if(e.detail===0&&!v.charging){room.chargeWave();room.releaseWave();}}}><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#1d6f86" d="M2 36c7 0 9-6 11-13C16 11 24 4 34 4c7 0 12 5 12 11-3-4-8-5-11-2-4 4 0 13 11 14v9z"/><path fill="#fff" d="M34 4c7 0 12 5 12 11-3-4-8-5-11-2 1-3-1-5-5-4-7 1-12 8-14 15C18 12 25 4 34 4z"/><path fill="#bfe6ee" d="M4 36c8-1 12-5 16-9 3 5 13 8 26 7v2z"/></svg><span>Wave</span></button></div>
    <nav className={styles.tools} aria-label="Tools">{TOOLS.map(t=><button key={t.id} type="button" data-sand-tool={t.id} aria-pressed={v.tool===t.id} onClick={()=>room.setTool(t.id)}><svg viewBox="0 0 48 46" aria-hidden="true">{t.icon}</svg><span>{t.label}</span></button>)}</nav>
   </footer>}
  </div>;

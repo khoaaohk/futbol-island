@@ -16,7 +16,7 @@ export const UNDO_MAX=6;
 /** What the sea may have taken (m^3) before Reset mends the castle instead of starting over. */
 export const MEND_FROM=.04;
 type Shape={h:Float32Array;pack:Float32Array;towers:SandTower[];walls:SandSnapshot['walls']};
-type Entry={/** the plan before */plan:Shape;mine:boolean;/** a whole-castle change: the field before */whole:SandSnapshot|null;
+type Entry={/** the castle before a wave the player sent */wave:boolean;/** the plan before */plan:Shape;mine:boolean;/** a whole-castle change: the field before */whole:SandSnapshot|null;
  /** a stroke: the field before it, what the tools changed since, the towers it put up, how many walls were recorded before it */h0:Float32Array;pack0:Float32Array;delta:Float32Array;put:SandTower[];walls0:number};
 const same=(a:SandTower,b:SandTower)=>Math.abs(a.x-b.x)<.01&&Math.abs(a.z-b.z)<.01;
 const copyTowers=(t:readonly SandTower[])=>t.map(q=>({...q}));
@@ -25,7 +25,7 @@ export function createSandPlan(sim:SandSim,mine:boolean){
  const n=sim.h.length,{cols,rows}=sim.grid,area=sim.cell*sim.cell,before=new Float32Array(n),undo:Entry[]=[],none=new Float32Array(0);
  let plan:Shape={h:sim.h.slice(),pack:sim.pack.slice(),towers:copyTowers(sim.towers),walls:sim.walls.slice()},yours=mine,open:Entry|null=null;
  const keepPlan=():Shape=>({h:plan.h.slice(),pack:plan.pack.slice(),towers:copyTowers(plan.towers),walls:plan.walls.slice()});
- function push(whole:SandSnapshot|null){const e:Entry={plan:keepPlan(),mine:yours,whole,h0:whole?none:sim.h.slice(),pack0:whole?none:sim.pack.slice(),delta:whole?none:new Float32Array(n),put:[],walls0:sim.walls.length};
+ function push(whole:SandSnapshot|null,wave=false){const e:Entry={wave,plan:keepPlan(),mine:yours,whole,h0:whole?none:sim.h.slice(),pack0:whole?none:sim.pack.slice(),delta:whole?none:new Float32Array(n),put:[],walls0:sim.walls.length};
   undo.push(e);if(undo.length>UNDO_MAX)undo.shift();return e;}
  // ---- the tools, recorded
  const tools=sim as unknown as Record<string,(...a:unknown[])=>number|null>;
@@ -44,10 +44,10 @@ export function createSandPlan(sim:SandSim,mine:boolean){
  return {
   get canUndo(){return undo.length>0;},/** the player built here (else it is the coach's shape) */get mine(){return yours;},
   /** what a save holds */get castle(){return plan;},shape,missing,
-  /** before a wave the player sent: Undo brings the castle back as it is now */mark(){if(!open)push(sim.snapshot());},
+  /** before a wave the player sent: Undo brings the castle back as it is now */mark(){const k=undo.length;/* wave after wave keeps two steps, so the building steps are not pushed out */if(k>1&&undo[k-1].wave&&undo[k-2].wave)undo.pop();push(sim.snapshot(),true);},
   /** a stroke starts */begin(){open=push(null);},
   /** the stroke is over. `did` = it changed something */
-  end(did:boolean){if(!open)return;open=null;if(!did){undo.pop();return;}settle();yours=true;plan.walls=sim.walls.slice();
+  end(did:boolean){if(!open)return;const e=open;open=null;if(!did){const k=undo.indexOf(e);if(k>=0)undo.splice(k,1);return;}settle();yours=true;plan.walls=sim.walls.slice();
    for(const p of plan.towers){const t=sim.towers.find(q=>same(q,p));if(t)p.flag=t.flag;}},
   /** Take the last step back; the sea keeps rolling. False = nothing to undo. */
   undo():boolean{open=null;const e=undo.pop();if(!e)return false;
