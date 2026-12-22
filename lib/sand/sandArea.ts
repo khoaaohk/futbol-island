@@ -32,9 +32,10 @@ function castleMarks(id:string):Mark[]{let o=marks.get(id);if(o)return o;const s
  for(const w of pre?.walls??[])for(const i of [0,2] as const)for(const h of [0,.55])o.push([w[i],g(w[i],w[i+1] as number)+h,w[i+1] as number,false]);
  for(const x of [6.95,9.05])for(const h of [0,1.05])o.push([x,g(x,10.2)+h,10.2,true]);marks.set(id,o);return o;}
 /** The middle of what is built; in views 3 and 4 a little of the whole with the goal too (at palm-coast it stands 4 m behind the walls, near the tools). */const mid=(own:number,all:number,goal:number)=>own*(.5-goal)+all*goal;
+/** Dec 22: typed arrays on purpose. With plain ones the build's minifier took own[0]+own[1] for 9-9 = 0 (it did not see them change through `q`): every test passed and the game never centred. tests/sand-spots.cjs runs the minified code too. */const BOX=[9,-9,9,-9];
 /** Slide a view (tx, tz) until that castle stands in the middle; `lean` = this part of the picture left (right for the mirror view) and `up` of it. */
 export function centreView(p:SandPose,aspect:number,id:string,lean=0,up=lean):SandPose{const M=castleMarks(id),e:number[]=[],G=lean||up>0?0:.14,half=Math.tan(sandCamera(p,aspect,e)*Math.PI/360);
- for(let i=0;i<8;i++){sandCamera(p,aspect,e);const f=[e[3]-e[0],e[4]-e[1],e[5]-e[2]],L=Math.hypot(f[0],f[1],f[2]),l=Math.hypot(f[0],f[2]),X=f[0]/l,Z=f[2]/l,cp=l/L,sp=-f[1]/L,own=[9,-9,9,-9],all=[9,-9,9,-9];
+ for(let i=0;i<8;i++){sandCamera(p,aspect,e);const f=[e[3]-e[0],e[4]-e[1],e[5]-e[2]],L=Math.hypot(f[0],f[1],f[2]),l=Math.hypot(f[0],f[2]),X=f[0]/l,Z=f[2]/l,cp=l/L,sp=-f[1]/L,own=new Float64Array(BOX),all=new Float64Array(BOX);
   for(const [x,y,z,goal] of M){const a=x-e[0],b=y-e[1],c=z-e[2],n=a*X+c*Z,w=n*cp-b*sp,u=(c*X-a*Z)/w/half/aspect,v=(n*sp+b*cp)/w/half;for(const q of goal?[all]:[own,all]){q[0]=Math.min(q[0],u);q[1]=Math.max(q[1],u);q[2]=Math.min(q[2],v);q[3]=Math.max(q[3],v);}}
   const du=(mid(own[0]+own[1],all[0]+all[1],G)+Math.sign(p.yaw)*lean*2)*half*aspect*L,dv=(mid(own[2]+own[3],all[2]+all[3],G)-up*2)*half*L/sp;p.tx+=X*dv-Z*du;p.tz+=Z*dv+X*du;}
  return p;}

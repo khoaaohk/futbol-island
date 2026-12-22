@@ -1,0 +1,11 @@
+/** Dec 22 2026: the sand castle's pure code must give the same numbers after the build's own minifier (next/dist/build/swc) as before it. The
+ * minifier once folded an array changed through an alias to 0, and the camera never centred in the real game while every test passed. */
+const fs=require('fs'),path=require('path'),R=path.join(__dirname,'..'),ts=require(R+'/node_modules/typescript');
+(async()=>{const sw=require(R+'/node_modules/next/dist/build/swc');await sw.loadBindings();
+ const load=min=>{const cache={};const req=f=>{if(cache[f])return cache[f].exports;const m=cache[f]={exports:{}};let c=ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText;if(min)c=sw.minifySync(c,{compress:true,mangle:true}).code;new Function('require','module','exports',c)(q=>{if(q[0]!=='.'&&q[0]!=='@')return require(R+'/node_modules/'+q);const g=q[0]==='@'?path.join(R,q.slice(2)):path.resolve(path.dirname(f),q);return req(fs.existsSync(g+'.ts')?g+'.ts':g+'/index.ts');},m,m.exports);return m.exports;};return req;};
+ const A=load(false)(R+'/lib/sand/sandArea.ts'),B=load(true)(R+'/lib/sand/sandArea.ts');let worst=0;
+ for(const id of ['north-west','north-east','palm-coast','south-east','coral-cay','summit','pond-beach','sandbar'])for(const a of [.462,.7,1.33,1.6,1.78,2.16])for(const t of [false,true]){const x=A.viewsAt(a,id==='sandbar',id,t),y=B.viewsAt(a,id==='sandbar',id,t);x.forEach((v,i)=>{for(const k in v)worst=Math.max(worst,Math.abs(v[k]-y[i][k]));});}
+ const plain=load(false),small=load(true),SP=[plain,small].map(l=>l(R+'/lib/sand/sandSpots.ts')),V=[plain,small].map(l=>l(R+'/lib/sand/sandPreview.ts')),sun=[-288,252,198];let shape=0;
+ for(let n=0;n<SP[0].SAND_SPOTS.length;n++){const f=SP.map(q=>q.previewField(q.SAND_SPOTS[n]));f[0].bump.forEach((v,i)=>{shape=Math.max(shape,Math.abs(v-f[1].bump[i]));});
+  const g=V.map((q,i)=>q.previewGeometry(SP[i].SAND_SPOTS[n],f[i],sun,q.PREVIEW_PHONE));for(const k of ['position','normal','color']){const a=g[0].attributes[k].array,b=g[1].attributes[k].array;if(a.length!==b.length)shape=99;else for(let i=0;i<a.length;i++)shape=Math.max(shape,Math.abs(a[i]-b[i]));}}
+ console.log('sand minify: cameras differ by',worst,'m, castles by',shape);process.exit(worst>1e-6||shape>1e-6?1:0);})();
