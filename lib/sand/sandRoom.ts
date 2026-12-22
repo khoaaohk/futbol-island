@@ -369,7 +369,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const onBuilt=new Set<(what:SandBuilt)=>void>(),onWave=new Set<(r:SandReport)=>void>();
  let lastCoach=performance.now()-COACH_GAP_MS/2,lastStroke=0,turn=0,coming:{line:string;until:number}|null=null;
  // ---- SAND-7: small football goals (lib/sand/sandGoals.ts): fed by the strokes and the player's own waves
- const goals=createSandGoals({scene:()=>({w:SAND_W,d:SAND_D,goal:props.goal,ball:props.ball,towers:sim.towers,walls:sim.walls,mine:plan.mine,up:eng.up}),show:goal=>set({goal}),say:line=>{lastCoach=performance.now();coming=null;set({coach:line});},
+ const goals=createSandGoals({scene:()=>({w:AX,d:AZ,x0:A.x0,z0:A.z0,goal:props.goal,ball:props.ball,towers:sim.towers,walls:sim.walls,mine:plan.mine,up:eng.up}),show:goal=>set({goal}),say:line=>{lastCoach=performance.now();coming=null;set({coach:line});},
   pay:(id,coins)=>{const d=new Date();if(!takePaidRun(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`))return false;void creditRun(`sand-goal:${id}`,'island',coins,'Sand castle football goal');return true;}});
  set({goal:goals.view});
  onBuilt.add(what=>what==='undo'?goals.undone():what==='reset'?goals.reset(plan.mine?'mended':'fresh'):goals.built());

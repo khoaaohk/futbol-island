@@ -10,7 +10,7 @@
  */
 import {SAND_W,SAND_D,type SandSim} from './sandSim';
 
-export type SandScene={w:number;d:number;/** the goal's mouth faces the sea (z = 0) */goal:{x:number;z:number};/** SAND-10: the ball can stand somewhere else */ball?:{x:number;z:number};
+export type SandScene={w:number;d:number;/** SAND-10: the beach may start below 0 (the wide engine); w and d are its far edges */x0?:number;z0?:number;/** the goal's mouth faces the sea (z = 0) */goal:{x:number;z:number};/** SAND-10: the ball can stand somewhere else */ball?:{x:number;z:number};
  towers:readonly {x:number;z:number;alive:boolean}[];/** wall lines in short pieces: x0, z0, x1, z1 */walls:readonly (readonly [number,number,number,number,...unknown[]])[];
  /** metres above (+) or below (-) the untouched beach */up(x:number,z:number):number;/** the player built here (not only the coach's shape) */mine:boolean};
 export type SandGoalId='keeper'|'back-four'|'free-kick-wall'|'midfield-three'|'low-block'|'screen'|'banks-of-four'|'clean-sheet';
@@ -109,7 +109,7 @@ const COL=.25;
 function screen(s:SandScene,fresh:Fresh):Look{const t=within(team(s),5.5,.3,7.5),two=all(Math.min(2,t.length));if(t.length<2)return {mask:two,done:false};
  // the ditch: dug spots with two towers behind them; it counts by how far it runs along the shore
  const cols=new Set<number>(),pts:P[]=[];
- for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<0||x>s.w||z<0||z>s.d||s.up(x,z)>-.07)continue;
+ for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<(s.x0??0)||x>s.w||z<(s.z0??0)||z>s.d||s.up(x,z)>-.07)continue;
   let behind=0;for(const q of t)if(q.out<out-.3&&Math.abs(q.dx-dx)<=2.6)behind++;if(behind>=2){cols.add(i);pts.push({dx,out});}}
  const n=cols.size;return {mask:two|(n>=2?4:0)|(n>=4?8:0)|(n>=5?16:0),done:n>=5&&fresh('dig',pts,0)};}
 function banks(s:SandScene,fresh:Fresh):Look{const t=within(team(s),6.5,-.2,9);let done=false,full=false;
