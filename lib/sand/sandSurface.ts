@@ -15,7 +15,7 @@ import * as T from 'three';
 import {SAND_W,SAND_D} from './sandSim';
 
 /** What an engine has to offer (sandSim does; vx / vz in m/s along x / z). */
-export type SurfaceSource={grid:{cols:number;rows:number};cell:number;h:Float32Array;w:Float32Array;wet:Float32Array;foam:Float32Array;vx:Float32Array;vz:Float32Array};
+export type SurfaceSource={grid:{cols:number;rows:number};cell:number;h:Float32Array;w:Float32Array;wet:Float32Array;foam:Float32Array;/** sand carried by the water, as a height (m) */s:Float32Array;vx:Float32Array;vz:Float32Array};
 
 const VS=/* glsl */`in vec3 position;in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 const HEAD=/* glsl */`precision highp float;precision highp sampler2D;in vec2 vUv;out vec4 o;uniform vec2 uCS,uPlot;
@@ -23,14 +23,14 @@ const HEAD=/* glsl */`precision highp float;precision highp sampler2D;in vec2 vU
 const COPY=HEAD+/* glsl */`uniform sampler2D uB;void main(){o=texelFetch(uB,ivec2(vUv*uCS),0);}`;
 const MIX=HEAD+/* glsl */`uniform sampler2D uA,uB;uniform float uK;
 void main(){
- // the sim's two outermost columns are its boundary: the picture is taken from the ones next to them
- vec2 t=vec2(clamp(vUv.x*uCS.x,3.5,uCS.x-3.5),vUv.y*uCS.y),i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),w1=.75-f*f,w2=.5*(.5+f)*(.5+f);
+ // the sim's outermost columns and back rows are its boundary (they never get wet): the picture is taken from the ones next to them
+ vec2 t=vec2(clamp(vUv.x*uCS.x,3.5,uCS.x-3.5),min(vUv.y*uCS.y,uCS.y-3.5)),i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),w1=.75-f*f,w2=.5*(.5+f)*(.5+f);
  float L=0.,C=0.,D=0.,W=0.,F=0.,low=0.;ivec2 hi=ivec2(uCS)-1;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float k=(x<0?w0.x:x>0?w2.x:w1.x)*(y<0?w0.y:y>0?w2.y:w1.y);ivec2 q=clamp(ivec2(i)+ivec2(x,y),ivec2(0),hi);
   vec4 v=texelFetch(uB,q,0);v.gba=mix(texelFetch(uA,q,0).gba,v.gba,uK);/* the water is blended, the sand is always the newest: a stroke shows at once */float c=k*smoothstep(0.,.006,v.g);L+=c*(v.r+v.g);C+=c;D+=k*v.g;W+=k*v.b;F+=k*v.a;low+=k*v.r;}
  // SAND-6: a wider look round (0.4 m): the high-water mark fades from wet to dry over about half a metre, and a thin sheet's rim is a round
  // line, not the cells' corners. Where water stands the sand is wet, and nothing outside the mark turns wet.
- float bw=0.,bd=0.;vec2 c0=t/uCS;for(int j=0;j<12;j++){float a=float(j)*2.399963;vec4 v=texture(uB,clamp(c0+vec2(cos(a),sin(a))*.6*sqrt((float(j)+.5)/12.)/uPlot,vec2(3.5/uCS.x,.5/uCS.y),vec2(1.-3.5/uCS.x,1.-.5/uCS.y)));bw+=v.b/12.;bd+=v.g/12.;}
+ float bw=0.,bd=0.;vec2 c0=t/uCS;for(int j=0;j<12;j++){float a=float(j)*2.399963;vec4 v=texture(uB,clamp(c0+vec2(cos(a),sin(a))*.6*sqrt((float(j)+.5)/12.)/uPlot,vec2(3.5/uCS.x,.5/uCS.y),vec2(1.-3.5/uCS.x,1.-3.5/uCS.y)));bw+=v.b/12.;bd+=v.g/12.;}
  W=mix(min(W,smoothstep(.12,.95,bw)*max(W,bw)),W,smoothstep(.002,.012,D));D=mix(min(bd*1.15-.003,D*2.+.006),D,smoothstep(.02,.09,max(D,bd)));
  o=vec4(C>.0005?L/C:low-.1,D,W,F);}`;
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uF,uV;uniform float uDt;
@@ -38,14 +38,14 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 v=texture(uV,vUv).rg*uDt;vec4 q=texture(uP,vUv-v/uPlot),s=texture(uF,vUv);vec2 p=vUv*uPlot;
  float n=noise((p-q.ba)*2.3),born=s.a*smoothstep(.1,.6,n*.75+s.a*.6);
- float r=max(q.r*exp(-uDt/.42),born),g=max(q.g*exp(-uDt/(s.g>.012?1.5+1.6*n:.6)),min(1.,r*1.1));
- vec2 d=(q.ba+v)*exp(-uDt*(g<.03?5.:.12));
+ float r=max(q.r*exp(-uDt/.42),born),g=max(q.g*exp(-uDt/(s.g>.012?1.1+2.8*n*n:1.2+2.*n)),min(1.,r*1.05));
+ vec2 d=(q.ba+v)*exp(-uDt*(g<.03?5.:.5+4.*smoothstep(.3,1.3,length(v)/max(uDt,.001))));
  o=vec4(r,g,d);}`;
 
 export function createSandSurface(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c:T.Camera)=>void;sim:SurfaceSource;floatOk:boolean;/** half-float render targets */targets:boolean}){
  const {renderer,render,sim,floatOk}=o,{cols,rows}=sim.grid,n=cols*rows,Data=floatOk?Float32Array:Uint16Array;
  const tex=(ch:number,format:T.PixelFormat)=>{const t=new T.DataTexture(new Data(n*ch),cols,rows,format,floatOk?T.FloatType:T.HalfFloatType);t.minFilter=t.magFilter=T.LinearFilter;t.generateMipmaps=false;return t;};
- const raw=tex(4,T.RGBAFormat),vel=tex(2,T.RGFormat),FX=Math.min(256,cols*2),FZ=Math.round(FX*SAND_D/SAND_W);
+ const raw=tex(4,T.RGBAFormat),vel=tex(4,T.RGBAFormat)/* velocity x, z; carried sand */,FX=Math.min(256,cols*2),FZ=Math.round(FX*SAND_D/SAND_W);
  const rt=(w:number,h:number)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false});
  const ok=o.targets,prev=ok?rt(cols,rows):null,mixed=ok?rt(cols*2,rows*2):null;let fa=ok?rt(FX,FZ):null,fb=ok?rt(FX,FZ):null;
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;scene.add(quad);
@@ -61,12 +61,12 @@ export function createSandSurface(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,
   const k=Math.min(1,dt/.35),c=(v:number)=>Math.max(-.32,Math.min(.32,v)),l=c((front(.6)-front(2.4))/1.8),r=c((front(SAND_W-1.1)-front(SAND_W-2.9))/1.8);
   edge.x+=(l-edge.x)*k;edge.y+=(r-edge.y)*k;}
  return {dbg:mixed,/** the sim's latest state as uploaded (R height, G water, B wet, A foam): the detail layer couples to it */raw,ok,edge,
-  get field():T.Texture{return mixed?mixed.texture:raw;},get foam():T.Texture{return fa?fa.texture:raw;},
+  get field():T.Texture{return mixed?mixed.texture:raw;},/** velocity x, z (m/s), carried sand (x 0.1 m) */flow:vel as T.Texture,get foam():T.Texture{return fa?fa.texture:raw;},
   /** The sim moved on by `dt` seconds (0 = a tool or an undo changed the sand between two steps: the new sand shows at once, the water's blend runs on). */
-  push(dt:number){const {h,w,wet,foam,vx,vz}=sim;
+  push(dt:number){const {h,w,wet,foam,vx,vz,s}=sim;
    if(prev&&!first&&dt>0)pass(M.copy,prev);// the state the texture still holds becomes the previous one
-   if(floatOk){const d=raw.image.data as unknown as Float32Array,v=vel.image.data as unknown as Float32Array;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=2){d[k]=h[i];d[k+1]=w[i];d[k+2]=wet[i];d[k+3]=foam[i];v[j]=vx[i];v[j+1]=vz[i];}}
-   else{const d=raw.image.data as unknown as Uint16Array,v=vel.image.data as unknown as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=2){d[k]=f(h[i]);d[k+1]=f(w[i]);d[k+2]=f(wet[i]);d[k+3]=f(foam[i]);v[j]=f(vx[i]);v[j+1]=f(vz[i]);}}
+   if(floatOk){const d=raw.image.data as unknown as Float32Array,v=vel.image.data as unknown as Float32Array;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=4){d[k]=h[i];d[k+1]=w[i];d[k+2]=wet[i];d[k+3]=foam[i];v[j]=vx[i];v[j+1]=vz[i];v[j+2]=s[i]*10;}}
+   else{const d=raw.image.data as unknown as Uint16Array,v=vel.image.data as unknown as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=4){d[k]=f(h[i]);d[k+2]=f(wet[i]);if(w[i]>0){d[k+1]=f(w[i]);d[k+3]=f(foam[i]);v[j]=f(vx[i]);v[j+1]=f(vz[i]);v[j+2]=f(s[i]*10);}else d[k+1]=d[k+3]=v[j]=v[j+1]=v[j+2]=0;}}
    raw.needsUpdate=true;if(ok)vel.needsUpdate=true;if(dt>0){span=dt;lastK=0;slopes(dt);}stale=true;
    if(prev&&first){first=false;pass(M.copy,prev);}},
   /** Before each draw: `late` = seconds the clock is past the sim's last step (the picture runs one step behind it), `dt` = this frame. */

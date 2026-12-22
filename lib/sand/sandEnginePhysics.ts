@@ -40,7 +40,8 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelF
  float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);{vec2 r=3./vec2(uN);float a=0.;for(int i=0;i<4;i++){vec2 q=uv+r*vec2(i<2?-1.:1.,(i&1)==0?-.6:.6)*((i==1||i==2)?1.:.7);a+=.25*mix(texture(uPA,q).b,texture(uNA,q).b,uMix);}c.b=mix(s.b,a,.65);}/* wet fades into dry, no cut edge */
  /* churned and deep water shows no single cells and no hard creases: its surface is read a hand's width wide */
  {float dw=c.g+${PHYS_SEA}-base-c.r,k=.85*max(smoothstep(.03,.14,dw),smoothstep(.25,.7,c.a)*smoothstep(.01,.04,dw));if(k>.01){vec2 r=2.6/vec2(uN);float a=0.;for(int i=0;i<8;i++){float t=float(i)*.7853982;vec2 q=uv+r*vec2(cos(t),sin(t));a+=mix(texture(uPA,q).g,texture(uNA,q).g,uMix);}c.g=mix(c.g,a*.125,k);}}
- float lv=c.g+${PHYS_SEA},d=lv-base-c.r;d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,max(d,0.),c.b,c.r);}`;
+ float lv=c.g+${PHYS_SEA},d=lv-base-c.r;/* SAND-6: the high-water mark fades from wet to dry over about half a metre, no outline */if(d<.004){float b=0.;for(int j=0;j<10;j++){float a=float(j)*2.399963;b+=.1*texture(uNA,vUv+vec2(cos(a),sin(a))*.42*sqrt((float(j)+.5)/10.)/uArea.zw).b;}c.b=mix(min(c.b,smoothstep(.1,.95,b)*max(c.b,b)),c.b,smoothstep(.0005,.004,d));}
+  d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,max(d,0.),c.b,c.r);}`;
 /** SAND-6's white water, from this simulation: born where a front is steep and climbing or runs into something, then carried by the flow. */
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uV;uniform float uDt,uE;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -51,9 +52,8 @@ void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vU
   if(drop>0.)born=face*min(1.,(v-.18)/(.7+.55*smoothstep(.1,.3,s.g)))*min(1.,.35+s.g/.14);
   if(wall>s.g+.03)born=max(born,min(1.,(v-.25)*1.7)*min(1.,s.g/.04));}
  vec2 st=w*uDt;vec4 q=texture(uP,vUv-st/uArea.zw);
- // the pattern rides the water but is never pulled into stripes: its neighbours' travel is mixed in
- {vec2 g=.3/uArea.zw,u=vUv-st/uArea.zw;vec2 m=.25*(texture(uP,u+vec2(g.x,0.)).ba+texture(uP,u-vec2(g.x,0.)).ba+texture(uP,u+vec2(0.,g.y)).ba+texture(uP,u-vec2(0.,g.y)).ba);q.ba=mix(q.ba,m,1.-exp(-uDt*7.));}vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-q.ba)*2.3);born*=smoothstep(.2,.8,n*.95+born*.35);/* torn, never one slab */
- float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.2+3.2*n*n:.3)),min(1.,r*1.1));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.12+.5*smoothstep(.6,1.6,v)));o=vec4(r,g,d);}`;
+  /* SAND-9: its neighbours' travel is mixed in, so the pattern is not pulled into stripes */{vec2 g=.3/uArea.zw,u=vUv-st/uArea.zw;vec2 m=.25*(texture(uP,u+vec2(g.x,0.)).ba+texture(uP,u-vec2(g.x,0.)).ba+texture(uP,u+vec2(0.,g.y)).ba+texture(uP,u-vec2(0.,g.y)).ba);q.ba=mix(q.ba,m,1.-exp(-uDt*7.));}vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-q.ba)*2.3);born*=smoothstep(.1,.6,n*.75+born*.6);
+ float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.1+2.8*n*n:1.2+2.*n)),min(1.,r*1.05));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.5+4.*smoothstep(.3,1.3,v)));o=vec4(r,g,d);}`;
 
 /** null = this device cannot run it (no WebGL2 targets): the room keeps the classic engine. */
 export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
@@ -74,7 +74,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const both=phys.uniforms(),mat=(fragmentShader:string,u:Record<string,T.IUniform>)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader,uniforms:{...both,...u},depthTest:false,depthWrite:false});
  const M={view:mat(VIEW,{uBase:{value:null},uN:{value:[1,1]}}),foam:mat(FOAM,{uP:{value:null},uV:{value:null},uDt:{value:0},uE:{value:.13}})};
  let view!:T.WebGLRenderTarget,fa!:T.WebGLRenderTarget,fb!:T.WebGLRenderTarget;const stats={view:0,foam:0,made:0};
- const uniforms:Record<string,T.IUniform>={uField:{value:null},uFoam:{value:null},uRaw:{value:null},uDetail:{value:null},uPack:both.uNB,uEdge:{value:new T.Vector2()},uDCell:{value:.05},uCellM:{value:.1},uArea:both.uArea};
+ const uniforms:Record<string,T.IUniform>={uField:{value:null},uFoam:{value:null},uRaw:{value:null},uDetail:{value:null},uPack:both.uNB,/* velocity x, z, packed, carried sand (m) */uFlow:both.uNB,uEdge:{value:new T.Vector2()},uDCell:{value:.05},uCellM:{value:.1},uArea:both.uArea};
  function targets(){view=rt(phys.cols,phys.rows);const f=TIERS[tier].foam;fa=rt(Math.round(area.w/f),Math.round(area.d/f));fb=rt(fa.width,fa.height);for(const t of [view,fa,fb]){renderer.initRenderTarget(t);}
   M.view.uniforms.uBase.value=phys.baseTexture;M.view.uniforms.uN.value=[phys.cols,phys.rows];M.foam.uniforms.uV.value=view.texture;uniforms.uField.value=uniforms.uRaw.value=uniforms.uDetail.value=view.texture;uniforms.uFoam.value=fa.texture;uniforms.uDCell.value=phys.cell;/* the water's slopes are read over a hand's width */uniforms.uCellM.value=Math.max(.075,phys.cell);foamFor=0;stale=true;}
  function pass(m:T.RawShaderMaterial,to:T.WebGLRenderTarget){quad.material=m;const was=renderer.getRenderTarget(),ac=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(to);render(scene,cam);renderer.setRenderTarget(was);renderer.autoClear=ac;}

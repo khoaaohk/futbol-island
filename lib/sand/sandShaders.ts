@@ -14,17 +14,23 @@
  *  Foam = a crest where the water breaks, a thin broken line at the edge, and a lace that tears as it fades: all from those values, none
  *  of it scrolls. Beside the plot the outer sea goes on with the plot's own water, mirrored at the side and sheared by the front's own
  *  slope (uEdge), so a front runs straight on. uPlot = the plot's size in metres.
+ * SAND-6, second round (clear water): the look of the water is in shared functions, so any engine gets the same sea: `bedUnder` (where the
+ *  bent ray meets the sand), `throughWater` (absorption along that ray, red first, and carried sand), `whiteAt` (the foam), `seaLook`
+ *  (surface light, sky at low angles, foam on top). `flowAt(p)` = the water's velocity (m/s along x, z) and the sand it carries (0..1).
+ *  Props are drawn over the water with the same tint where they stand below it (PROP_VERT / PROP_FRAG, uProp 1): no copy of the picture.
  * With `DETAIL` (the GPU tier, lib/sand/sandDetail.ts) the sand's height, packing and "fresh" sand come from the 2-3 cm texture.
  * All positions are in plot metres (x along the shore 0..16, z from the sea 0..12); colours are written as display sRGB (the view
  * draws with tone mapping off).
  */
 import {GROUND_GLSL} from './sandDetail';
+import {FOAM_TILE} from './sandFoam';
 import {PHYS_GROUND_GLSL} from './sandPhysicsCore';/* SAND-9: `PHYS` = the wide GPU engine (sandEnginePhysics.ts): uField holds level, depth, wet, built; uPack how packed; uArea its rectangle */
 
 const FIELD=/* glsl */`
-uniform sampler2D uField,uDetail,uRaw,uFoam;
+uniform sampler2D uField,uDetail,uRaw,uFoam,uFlow,uLace;
 uniform float uSea,uTime,uCellM,uDCell,uSwell,uAlone;
-uniform vec2 uPlot,uEdge;
+uniform vec2 uPlot,uEdge;uniform vec3 uEye;// the camera in plot metres
+
 float beach(float z){return z<uPlot.y?max(-1.3,-.5+.1*z):-.5+.1*uPlot.y+.03*min(z-uPlot.y,8.);}
 #ifdef PHYS
 uniform sampler2D uPack;uniform vec4 uArea;
@@ -61,6 +67,17 @@ float sandH(vec2 p){return detailAt(p).r+groundAt(p);}
 float sandH(vec2 p){return texture2D(uRaw,p/uPlot).r;}
 float builtAt(vec2 p){return sandH(p)-beach(p.y);}
 #endif
+// the water's velocity (m/s along x, z) and how clouded it is with carried sand, 0..1
+vec3 flowAt(vec2 p){
+#ifdef PHYS
+ vec4 v=texture2D(uFlow,UV(p));return vec3(v.rg,1.-exp(-v.a*60.));
+#elif defined(SURFACE)
+ vec4 v=texture2D(uFlow,p/uPlot);return vec3(v.rg,1.-exp(-v.b*14.));
+#else
+ return vec3(0.);
+#endif
+}
+#define BEND .75 /* a ray is bent this much steeper under water: what lies below is shifted by the depth */
 // the water's depth over sand of height h: its level, but never more than about its own depth (a thin sheet ends where it ends)
 float depthOver(vec4 f,float h){return f.g<.0015?0.:min(f.r-h,f.g*1.8);}
 `;
@@ -73,7 +90,7 @@ const COMMON=/* glsl */`
 precision highp float;
 uniform vec2 uCell;      // one field texel in uv
 uniform float uWetTo,uAppear;
-uniform vec3 uSandCol,uSeaCol,uSun;
+uniform vec3 uSandCol,uSeaCol,uDeepCol,uSun;// the island's own sand, water by the shore and open water, read off its picture
 varying vec3 vPos;       // plot metres
 varying vec3 vWorld;
 `+FIELD+/* glsl */`
@@ -111,47 +128,57 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
  // loose sand (piles, slumped mounds) is soft: its light has no bands and its far side is never black
  float loose=b*(1.-smoothstep(.3,.6,pk)),lit=mix(bands(l),.81+.2*smoothstep(0.,1.,l),loose);c*=mix(vec3(.8,.785,.785)/* shaded sand stays warm */,vec3(1.),smoothstep(.7,.9,lit))*max(lit,.84);
  // wet: dark as the water passes, dry again in about ten seconds, in blotches; a faint damp stays; a film shines where it has just left
- float we=smoothstep(0.,1.,(wet-.5)*2.1-.3*noise(p*1.7)+.06);
+ float up=clamp((slopeAt(p)+built-uSea-.05)*1.7,0.,1.),we=wet>1.5?1.:smoothstep(0.,1.,(wet-.5-.17*up*(1.-smoothstep(.93,1.,wet)))*2.1-.3*noise(p*1.7)+.06);/* the beach dries from the top down */
  c*=mix(vec3(1.),vec3(.79,.75,.7),clamp(we+.12*smoothstep(.1,.7,wet),0.,1.));
- float sheen=pow(max(dot(reflect(-uSun,n),view),0.),14.)*smoothstep(.9,1.,wet)*(1.-shade);
- return c+vec3(.8,.92,1.)*sheen*.16;}
+ float film=wet>1.5?0.:smoothstep(.8,.98,wet),sheen=pow(max(dot(reflect(-uSun,n),view),0.),14.)*film*(1.-shade);
+ return mix(c,vec3(.72,.86,.93),film*(.05+.5*pow(1.-max(dot(n,view),0.),3.)))+vec3(.8,.92,1.)*sheen*.2;}/* glossy while the water has only just left */
 // ---- the sea: one look for the plot's water and the sea round it
 vec2 ripple(vec2 p){vec2 q=vec2(p.x*.6,p.y);return vec2(noise(q*2.3+vec2(uTime*.35,uTime*.2))-.5,noise(q*2.3+vec2(7.,uTime*.5))-.5+.35*(noise(q*6.+vec2(3.,uTime*.7))-.5));}
-float caustic(vec2 p){vec2 q=p*1.7+vec2(uTime*.12,uTime*.09);q+=.9*vec2(noise(q*1.3+uTime*.16),noise(q*1.3+9.-uTime*.14));float a=1.-abs(2.*noise(q*1.6)-1.),b=1.-abs(2.*noise(q*1.6+17.3)-1.);return smoothstep(.72,1.,a*.62+b*.5);}
-// foam lace: distance to the nearest cell wall of a jittered grid (0 on the wall)
-float lace(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),r=g+vec2(hash(i+g),hash(i+g+19.7))-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return sqrt(b)-sqrt(a);}
-// fo = the foam texture, q = the place this water came from (the pattern is fixed there, so it rides), d = depth, away = metres to the
-// water's edge, moving 0..1. Returns how white.
-float whiteAt(vec4 fo,vec2 q,float d,float away,float px){
- float n=noise(q*2.1+3.),m=noise(q*5.7),w=0.,sq=length(fwidth(q))*3.4,aa=min(sq,.5)+.02;
- // the crest: solid only where the water breaks hard
- w=smoothstep(.5,.78,fo.r*1.05+.34*(m-.5));
- // what it leaves: a net that thins, then tears into a few streaks
- float g=fo.g*smoothstep(.1,.45,fo.g+.5*n-.12);
- if(g>.03){float e=lace(q*vec2(2.6,3.8)+.7*vec2(n,m)),t=.03+.4*g*g;
-  float net=(1.-smoothstep(t,t+.07+aa,e))*smoothstep(.25,.5,m+g*.6);/* where the water squeezed the pattern finer than a pixel or two: its even grey */
-  w=max(w,mix(net,.3*g,smoothstep(.12,.4,sq))*smoothstep(.03,.3,g)*.9);}
- // the edge: a thin line of uneven width, broken, stronger while the water carries foam
- float act=clamp(.18+fo.r*1.6+fo.g*.35,0.,1.),wide=(.012+.085*n*n)*act;
- w=max(w,(1.-smoothstep(wide,wide+.012+px,away))*smoothstep(.3,.5,m*.55+n*.35+act*.3)*(.5+.45*act)*(.12+.88*smoothstep(.03,.3,fo.r+.25*fo.g)));/* only a front that is running up draws a line: a sheet that drains or lies still just thins out */
- return w;}
-vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white){
- under*=1.+.2*caustic(p)*smoothstep(.01,.09,d)*exp(-d*2.2)*(1.-.7*shade);
- vec3 pale=mix(uSeaCol,vec3(.55,.9,.84),.6),mid=mix(uSeaCol,vec3(.3,.8,.82),.45),deep=uSeaCol*vec3(.72,.86,1.);
- vec3 c=mix(under,pale,(.08*smoothstep(.004,.02,d)+.28*smoothstep(.012,.07,d)));// a see-through sheet over wet sand
- c=mix(c,mid,smoothstep(.02,.24,d)*.66);c=mix(c,deep,smoothstep(.2,1.3,d)*.72);
- c*=1.+.9*clamp(dot(n,uSun)-uSun.y,-.16,.16);// a wave's two sides
- c*=1.-.2*shade;
- float spec=pow(max(dot(reflect(-uSun,n),view),0.),90.);
-#ifdef PHYS
- spec*=smoothstep(.45,.75,noise(p*3.7+vec2(uTime*.5,-uTime*.3)));/* a real wave's long flank would shine as one pane: broken into glints */
-#endif
- #ifdef PHYS
- c+=vec3(1.)*smoothstep(.2,1.,spec)*.12*(1.-shade);/* soft: hard-edged it stood as pale blobs on a long wave's flank */
-#else
- c+=vec3(1.)*smoothstep(.35,.7,spec)*.2*(1.-shade);
-#endif
- return mix(c,vec3(.97,.99,1.)*(1.-.16*shade),white);}
+float caustic(vec2 p){vec2 q=p*.27+.03*vec2(sin(p.y*1.3+uTime*.5),sin(p.x*1.1-uTime*.4));float a=texture2D(uLace,q+uTime*vec2(.012,.008)).a,b=texture2D(uLace,q.yx*1.17+vec2(.4,.7)-uTime*vec2(.009,.013)).a;return sqrt(a*b)*1.2+.15*(a+b);}/* two slow nets of light, brightest where they cross */
+// the swell between the waves: long low lines that roll in from the deep and die in the shallows. The slope they add along x, z
+vec2 swellLines(vec2 p,float d){float bend=1.6*noise(p*vec2(.16,.1)+vec2(uTime*.02,3.)),y=p.y+2.*bend,a=y*1.9-uTime*1.25,b=y*3.1-uTime*1.7+2.*bend;
+ return vec2(.25,1.)*(-cos(a)*(.6+.4*sin(a))*.13-cos(b)*.05)*smoothstep(.15,.6,d)*(.35+.9*noise(p*vec2(.22,.5)+vec2(5.,-uTime*.55)));}
+// where the bent ray through surface point p (water level lv) meets the sand. x, y = the place, z = the water's depth over it
+vec3 bedUnder(vec2 p,float lv,vec3 view,vec2 rip){vec2 k=view.xz/max(view.y,.3)*BEND-rip,q=p;float t=lv-sandH(p);for(int i=0;i<3;i++){q=p-k*t;t=mix(t,max(lv-sandH(q),0.),.75);}return vec3(p-k*t,t);}
+float pathOf(float d,vec3 view){float k=length(view.xz)/max(view.y,.3)*BEND;return d*sqrt(1.+k*k);}
+// c seen through L metres of water: red goes first, then the water's own turquoise takes over, blue only in the deep. silt 0..1 = clouded by sand
+vec3 throughWater(vec3 c,float L,float silt){
+ vec3 S=mix(min(uSeaCol*vec3(.97,1.08,1.12),1.),min(uDeepCol*vec3(.98,1.04,1.04),1.),1.-exp(-max(L-.5,0.)*.95));
+ c=mix(c*mix(1.,1.2,smoothstep(0.,.05,L))*mix(vec3(1.),vec3(.99,1.19,1.46),smoothstep(.02,.26,L))*exp(-vec3(1.15,.12,.06)*L),S,1.-exp(-L*L*.85/(L+.4)))/* the first hand's breadth stays clear */;return mix(c,uSandCol*vec3(.96,.95,.92),silt*(1.-exp(-L*9.))*.26);}
+// The foam. fo = the foam texture (R fresh, G what is left, BA how far this water came), q = the place this water came from (the froth is
+// fixed there, so it rides), d = depth, away = metres to the water's edge, v = the water's velocity, px = metres a pixel covers.
+// Returns how covering it is, how lit it is (0 its shaded underside .. 1 the sun's side), and the soft shadow it throws beside itself.
+vec3 whiteAt(vec4 fo,vec2 q,float d,float away,float px,vec2 v){
+ vec2 at=q+fo.ba;float n=noise(at*.9+vec2(uTime*.05,3.)),m=noise(at*3.1);
+ // how much life is in it: breaking water, what it left, the line of bubbles at the edge, loose patches between the waves
+ float act=clamp(.1+.4*smoothstep(.05,.4,length(v))+fo.r*1.3+fo.g*.7,0.,1.),rim=(1.-smoothstep(0.,.03+.42*n*m*act,away))*act*smoothstep(.15,.5,m*.6+n*.4+act*.2);
+ float patches=.36*smoothstep(.6,.88,noise(q*vec2(.62,.8)+vec2(uTime*.05,4.-uTime*.03)))*smoothstep(.03,.12,d)*(1.-smoothstep(.4,.9,d));
+ float life=max(max(min(1.,fo.g*(.85+.6*n)),rim),max(patches,smoothstep(.1,.9,fo.r)*(.72+.4*m)));if(life<.03)return vec3(0.,1.,0.);
+ // where the water would pull the froth into strings, and where it breaks, the froth stands in place and boils
+ mat2 P=mat2(dFdx(at),dFdy(at)),Q=mat2(dFdx(q),dFdy(q));float det=P[0].x*P[1].y-P[1].x*P[0].y;mat2 J=abs(det)<1e-12?mat2(1.):Q*mat2(P[1].y,-P[0].y,-P[1].x,P[0].x)/det;
+ float tr=dot(J[0],J[0])+dot(J[1],J[1]),dj=J[0].x*J[1].y-J[1].x*J[0].y,big=.5*(tr+sqrt(max(tr*tr-4.*dj*dj,0.))),pull=max(big,big/max(dj*dj,1e-4));/* the square of how far it is pulled, or squeezed */
+ float still=max(smoothstep(1.4,2.2,pull),smoothstep(.15,.45,fo.r));
+ vec2 a=q/${FOAM_TILE.toFixed(1)},b=(at+.12*vec2(m,n)+uTime*vec2(.05,-.09))/${FOAM_TILE.toFixed(1)},sun=normalize(uSun.xz)*${(.045/FOAM_TILE).toFixed(4)};
+ vec3 t=mix(texture2D(uLace,a).rgb,texture2D(uLace,b).rgb,still),t2=mix(texture2D(uLace,a+sun).rgb,texture2D(uLace,b+sun).rgb,still);
+ // the holes open and grow as it ages, faster where it is thin, until only islands and specks are left
+ float open=mix(1.12,.12,min(1.,life))+.6*(.5-t.g),soft=.22+min(px*5.,.35);
+ float w=smoothstep(open,open+soft,t.r*1.5),w2=smoothstep(open,open+soft*1.6,t2.r*1.5),thin=smoothstep(.03,.4,life);
+ float thick=w*(.45+.55*t.g)*(.5+.5*life),thick2=w2*(.45+.55*t2.g)*(.5+.5*life);
+ float lit=clamp(.66+1.9*(thick-thick2)+2.6*(t.g-t2.g)+.5*(t.g-.5)-.3*(1.-t.b)*smoothstep(.022,.01,px)-.3*(1.-smoothstep(.25,.7,t.r*1.5))*fo.r,0.,1.);
+ return vec3(w*thin*(.42+.56*smoothstep(.15,.75,life)),lit,w2*(1.-w)*thin*.15);}
+// the foam laid over c: warm white in the sun, pale blue-grey underneath
+vec3 foamOn(vec3 c,vec3 wh,float shade){return mix(c*(1.-wh.z),mix(vec3(.6,.74,.83),vec3(1.,.99,.965),smoothstep(0.,1.,wh.y))*(1.-.16*shade),wh.x);}
+// a thin sheet ends in fingers that draw back, it does not fade where it lies
+float filmDepth(vec2 p,float d){return d-(.007*noise(p*vec2(6.,2.2))+.03*(1.-smoothstep(.25,.7,abs(HI.y-p.y))))*(1.-smoothstep(.01,.04,d));}/* and none is left on the plot's own back rim */
+// n = the wave's own slope, nr = with the small ripples; L = metres of water the eye looks through; under = the lit sand there
+vec3 seaLook(vec2 bed,float d,float L,vec3 n,vec3 nr,vec3 view,vec3 under,float shade,vec3 white,float silt){
+ under*=1.+vec3(.075,.08,.075)*caustic(bed)*smoothstep(.02,.2,d)*exp(-d*1.6)*(1.-.8*shade);
+ vec3 c=throughWater(under,L,silt);
+ c*=1.+.6*clamp(dot(n,uSun)-uSun.y,-.09,.16)*smoothstep(.02,.15,d)*(1.-.6*smoothstep(.4,1.1,d));// a wave's two sides
+ float low=1.-max(dot(nr,view),0.);c=mix(c,vec3(.7,.87,.95),.03+.75*low*low*low*low);// the sky, only where the eye skims the water
+ // glints: small sparks where a ripple faces the sun, never a pane
+ float spec=pow(max(dot(reflect(-uSun,nr),view),0.),120.)*smoothstep(.55,.85,texture2D(uLace,bed*.4+uTime*vec2(.02,-.03)).r);c+=vec3(.4)*smoothstep(.05,.9,spec)*(1.-shade);
+ return foamOn(c,white,shade);}
 `;
 const VERT_HEAD=/* glsl */`
 varying vec3 vPos;varying vec3 vWorld;
@@ -193,11 +220,11 @@ void main(){dissolve();
 #else
  vec3 n=normalize(vec3(sandH(p-vec2(e,0.))-sandH(p+vec2(e,0.)),2.*e,sandH(p-vec2(0.,e))-sandH(p+vec2(0.,e))));
 #endif
- vec4 f=fieldAt(p);vec3 view=normalize(cameraPosition-vWorld);
+ vec4 f=fieldAt(p);vec3 view=normalize(uEye-vPos);
  vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*contact(p,built);
 #ifdef SURFACE
  // foam the water left on the sand: a few streaks that fade in half a second
- vec4 fo=texture2D(uFoam,UV(p));if(fo.g>.06&&built<.2)c=mix(c,vec3(.96,.98,.97),.55*whiteAt(vec4(0.,fo.gba),p-fo.ba,0.,9.,px));
+ vec4 fo=texture2D(uFoam,UV(p));if(fo.g>.04&&built<.3){vec3 wh=whiteAt(vec4(0.,fo.gba),p-fo.ba,0.,9.,px,vec2(0.));c=foamOn(c,wh,0.);}
 #endif
  gl_FragColor=vec4(c,1.);}`;
 // the water's skin lies on the sand where there is none (and is cut away there per pixel), so no edge ever follows the mesh
@@ -205,35 +232,29 @@ export const WATER_VERT=VERT_HEAD+/* glsl */`
 void main(){vec2 q=position.xz;vec4 f=fieldAt(q);float h=sandH(q);vec3 p=vec3(q.x,f.g>.0002?max(f.r,h)+.012:h-.2,q.y);vPos=p;vec4 w=modelMatrix*vec4(p,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const WATER_FRAG=COMMON+/* glsl */`
 void main(){dissolve();
- vec2 p=vPos.xz;vec4 f=fieldAt(p);float h=sandH(p),d=depthOver(f,h);
- if(d<.004)discard;
- float px=length(fwidth(p)),e=uCellM*1.5;vec3 view=normalize(cameraPosition-vWorld);
- vec4 fl=fieldAt(p-vec2(e,0.)),fr=fieldAt(p+vec2(e,0.)),fu=fieldAt(p-vec2(0.,e)),fd=fieldAt(p+vec2(0.,e));vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;
+ vec2 p=vPos.xz;vec4 f=fieldAt(p);float d=filmDepth(p,depthOver(f,sandH(p)));
+ if(d<.003)discard;
+ float px=length(fwidth(p)),e=max(uCellM*1.5,.24);vec3 view=normalize(uEye-vPos),fw=flowAt(p);
+ vec4 fl=fieldAt(p-vec2(e,0.)),fr=fieldAt(p+vec2(e,0.)),fu=fieldAt(p-vec2(0.,e)),fd=fieldAt(p+vec2(0.,e));vec2 rip=ripple(p)*smoothstep(.01,.12,d);
  vec2 fall=vec2(fl.r-fr.r,fu.r-fd.r);
 #ifdef PHYS
- {float s=length(fall)/(2.*e);fall/=1.+s*s*18.;}/* a standing step in the backwash is a soft fold, not a dark crack */
+ {float s=length(fall)/(2.*e);fall/=1.+s*s*18.;}/* SAND-9: a standing step in the backwash is a soft fold, not a dark crack */
 #endif
- vec3 n=normalize(vec3(fall.x+rip.x,2.*e,fall.y+rip.y));
- float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
- // the sand under it, shifted by the depth
- vec2 q=p-view.xz/max(view.y,.35)*d*.3+n.xz*d*.3;float b0=builtAt(q),e2=uCellM*.5,b=max(b0,0.);
- vec3 ns=normalize(vec3(builtAt(q-vec2(e2,0.))-b0,e2,builtAt(q-vec2(0.,e2))-b0-.1*e2));
- float sh=shadeAt(p,f.r-slopeAt(p));
+ vec3 n=normalize(vec3(fall.x,2.*e,fall.y));n.xz+=swellLines(p,d);n=normalize(n);vec3 nr=normalize(n+vec3(rip.x,0.,rip.y)*.16);
+ float away=(d-.003)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
+ // the sand under it, where the bent ray meets it
+ vec3 bed=bedUnder(p,f.r,view,(n.xz+rip*.22)*.3);vec2 q=bed.xy;bed.z=max(bed.z,d*.5);/* its colour follows the water a little further round: no hard line where a wave steps down */float deep=mix(bed.z,.25*(fl.g+fr.g+fu.g+fd.g),.55*smoothstep(.05,.3,d));float b0=builtAt(q),e2=uCellM*.4,b=max(b0,0.),pk=1.;
+#if defined(DETAIL)||defined(PHYS)
+ pk=detailAt(q).g;
+#endif
+ vec3 ns=normalize(vec3(builtAt(q-vec2(e2,0.))-b0,e2,builtAt(q-vec2(0.,e2))-b0-.1*e2));float sh=shadeAt(q,b0);
 #ifdef SURFACE
  vec4 fo=texture2D(uFoam,UV(p));
 #else
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
  fo.rg*=SEAWARD(p);// the sim holds the first metres as open sea
- float white=whiteAt(fo,p-fo.ba,d,away,px);vec3 below=sandLook(q,ns,1.-.26*smoothstep(.004,.035,d),sh*.6,b,view,1.,0.,px);
-#ifdef PHYS
- vec3 wat=seaLook(p,d,n,view,below,sh,0.);
- wat=mix(wat,uSandCol*.86,.5*smoothstep(.002,.03,texture2D(uPack,UV(p)).a*(.35+1.1*noise((p-fo.ba)*2.6))));/* the sand it carries clouds it, in streaks, under the foam */
- wat=mix(wat,seaLook(p,d,n,view,below,sh,1.),white);
-#else
- vec3 wat=seaLook(p,d,n,view,below,sh,white);
-#endif
- gl_FragColor=vec4(wat,1.);}`;
+ gl_FragColor=vec4(seaLook(q,bed.z,pathOf(deep,view),n,nr,view,sandLook(q,ns,2.,sh*.75,b,view,pk,0.,px),sh*.5,whiteAt(fo,p-fo.ba,d,away,px,fw.xy),fw.z),1.);}`;
 // beside the plot: q = where this place looks into the plot (mirrored at the side, at most 3 m in, moved along the front's own slope)
 const OUTER_SEA=/* glsl */`
 vec2 insideOf(vec2 p){vec2 a=LO,b=HI;float o=max(max(a.x-p.x,p.x-b.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<a.x?a.x+s:p.x>b.x?b.x-s:p.x,clamp(p.y-2.*s*(p.x<a.x?uEdge.x:uEdge.y),a.y,b.y));}
@@ -249,7 +270,7 @@ void main(){vec3 p=position;vec2 q=insideOf(p.xz);float d=outerDepth(p.xz,fieldA
 export const OUTER_FRAG=COMMON+OUTER_SEA+/* glsl */`
 void main(){dissolve();
  vec2 p=vPos.xz,q=insideOf(p);if(min(min(p.x-LO.x,HI.x-p.x),min(p.y-LO.y,HI.y-p.y))>.05)discard;/* the skirt under the plot's rim closes the seam, no more */
-vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
+vec4 f=fieldAt(q);float d=outerDepth(p,f,q);d=min(d,filmDepth(p,d));float px=length(fwidth(p)),e=uCellM*1.5;
  // the rim: sand fades into the island's own beach within 8.5 m, the sea goes on to the edge of the picture (SAND-6: the island's shallows
  // and beach showed through as a pale haze in the far corner). Inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches
  float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,p.y)),side=max(max(LO.x-p.x,p.x-HI.x),0.);
@@ -259,17 +280,19 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
 #define RIM vec2(1.8,4.5)
 #endif
  float a=(1.-smoothstep(mix(mix(3.5,18.,uAlone),22.,far),mix(mix(8.5,28.,uAlone),32.,far),side))*(1.-smoothstep(mix(RIM.x,10.,uAlone),mix(RIM.y,12.8,uAlone),p.y-HI.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
- vec3 view=normalize(cameraPosition-vWorld),n=normalize(vec3(0.,1.,-.1)),c;
+ vec3 view=normalize(uEye-vPos),n=normalize(vec3(0.,1.,-.1)),c;
 #ifdef SURFACE
  vec4 fo=texture2D(uFoam,UV(q));if(p.x<LO.x||p.x>HI.x)fo.b=-fo.b;
 #else
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
  fo.rg*=SEAWARD(q);
- if(d>.004){float flip=p.x<LO.x||p.x>HI.x?-1.:1.,sy=p.y-LO.y;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
-  vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(sy,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y+(sy<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
-  float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
-  c=seaLook(p,d,nw,view,sandLook(p,n,1.-.26*smoothstep(.004,.035,d),0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px));}
+ if(d>.003){float flip=p.x<LO.x||p.x>HI.x?-1.:1.,sy=p.y-LO.y;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
+  vec2 rip=ripple(p)*smoothstep(.01,.12,d);float k=exp(min(sy,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k,2.*e,(fu.r-fd.r)*k+(sy<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
+  float away=(d-.003)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035),L=pathOf(d,view)+.16*max(-sy-.5,0.)/* the open sea falls away: bluer and bluer */;vec3 fw=flowAt(q);
+  nw.xz+=swellLines(p,d);nw=normalize(nw);
+  vec2 bed=p-(view.xz/max(view.y,.3)*BEND-(nw.xz+rip*.22)*.3)*d;
+  c=seaLook(bed,d,L,nw,normalize(nw+vec3(rip.x,0.,rip.y)*.16),view,sandLook(bed,n,2.,0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px,fw.xy),fw.z);}
  else c=sandLook(p,n,f.b,0.,0.,view,0.,0.,px);
  // the rim fades into the island's own beach and sea
  gl_FragColor=vec4(c,a);}`;
@@ -299,8 +322,10 @@ void main(){dissolve();
  vec2 out1=normalize(vN.xz+1e-4);float wet=fieldAt(p).b,foot=vPos.y-sandH(p+out1*.1);if(foot<.0&&abs(vN.y)<.5)discard;
  wet=max(wet,fieldAt(p+normalize(n.xz+1e-4)*.16).b*(1.-smoothstep(.02,.22,foot+.06*noise(p*9.))));// damp climbs into its foot
  gl_FragColor=vec4(sandLook(p,n,wet,shadeAt(p,built),max(built,.15),normalize(cameraPosition-vWorld),1.,0.,px)*contact(p,built)*(1.-.12*(1.-smoothstep(0.,.1,foot))),1.);}`;
-export const PROP_VERT=/* glsl */`
-uniform vec3 uSun;
+// Props: towers, flags, the goal, the ball. Below the water they are drawn over it, tinted like the sand there: the vertex is bent up as the
+// sand is, and only its depth is moved to the water's surface on the same line of sight, so waves in front still cover it.
+export const PROP_VERT=VERT_HEAD+/* glsl */`
+uniform vec3 uSun;uniform mat4 uToPlot;uniform float uProp;
 varying vec3 vCol;varying float vL;
 void main(){
  mat4 m=modelMatrix;
@@ -315,7 +340,10 @@ void main(){
  c*=instanceColor;
  #endif
  vCol=c;vec3 n=normalize(mat3(m)*normal);vL=max(dot(n,normalize(mat3(modelMatrix)*uSun)),0.);
- gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);}`;
+ vec4 w=m*vec4(position,1.);vWorld=w.xyz;vPos=(uToPlot*w).xyz;gl_Position=projectionMatrix*viewMatrix*w;
+ if(uProp>.5){vec4 f=fieldAt(vPos.xz);float under=f.r-vPos.y;
+  if(f.g>.01&&under>0.){float up=under*(1.-BEND);w.y+=up;gl_Position=projectionMatrix*viewMatrix*w;
+   vec4 s=projectionMatrix*viewMatrix*mix(w,vec4(cameraPosition,1.),clamp((under-up+.06)/max(cameraPosition.y-w.y,.5),0.,.9));gl_Position.z=s.z/s.w*gl_Position.w;}}}`;
 /** SAND-9 (the wide engine): a tower's drum lies ON the sand that carries it. Every corner goes down with the sand below it, the side the water
  * gnawed draws in, battlements round off first, and where the sand has gone the drum is under the sand's own surface: what is left to see is the
  * sand. Untouched, it is the drum exactly, so there is no moment at which one is swapped for the other. */
@@ -333,11 +361,18 @@ void main(){
  if(k>0.){float d=.09;vec2 p=q.xz;n=normalize(mix(n,normalize(vec3(sandH(p-vec2(d,0.))-sandH(p+vec2(d,0.)),2.*d,sandH(p-vec2(0.,d))-sandH(p+vec2(0.,d)))),k));}
  vN=n;// SAND-4's sand (TOWER_FRAG) lights it and wets its foot
  vec4 w=modelMatrix*vec4(q.xyz,1.);vPos=q.xyz;vWorld=w.xyz;gl_Position=drumAt(w,1.-smoothstep(.0,.06,gone));/* a worn drum lies under its sand */}`;
-export const PROP_FRAG=/* glsl */`
-precision highp float;
-uniform float uAppear;
+export const PROP_FRAG=COMMON+/* glsl */`
+uniform float uProp;
 varying vec3 vCol;varying float vL;
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-void main(){if(uAppear<1.&&hash(floor(gl_FragCoord.xy*.5))>uAppear)discard;
+void main(){dissolve();
  float b=.7+.16*smoothstep(.0,.4,vL)+.14*smoothstep(.3,.72,vL)+.07*smoothstep(.66,.96,vL);// soft: a round tower shades round
- gl_FragColor=vec4(vCol*b,1.);}`;
+ vec3 c=vCol*b;
+ if(uProp>.5){vec2 p=vPos.xz;vec4 f=fieldAt(p);float d=f.r-vPos.y;
+  if(f.g>.01&&d>0.){if(vPos.y<sandH(p)-.01)discard;/* in the sand */
+   vec3 view=normalize(uEye-vPos);p+=view.xz/max(view.y,.3)*BEND*d;/* where the line of sight enters the water */
+   c=throughWater(c,pathOf(d,view),flowAt(p).z);
+#ifdef SURFACE
+   vec4 fo=texture2D(uFoam,UV(p));c=foamOn(c,whiteAt(fo,p-fo.ba,d,9.,length(fwidth(p)),flowAt(p).xy),0.);
+#endif
+  }}
+ gl_FragColor=vec4(c,1.);}`;

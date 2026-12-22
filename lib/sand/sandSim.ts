@@ -172,14 +172,15 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
 
  function side(e:number,i:number,j:number){if(w[i]<=.004){w[e]=0;return;}const L=h[i]+w[i],d=w[j]>.004?L-h[j]-w[j]:0,v=L+(d>.02?.02:d<-.02?-.02:d)-h[e];w[e]=v>0?v:0;}
  /** rows with water in them (or in the step before) + 1: the dry beach above costs nothing */let topWas=0,lim=rows;
+ const lev=new Float64Array(n);
  function flow(dt:number){
   let last=n-1;while(last>0&&w[last]===0)last--;const top=Math.floor(last/cols);lim=Math.min(rows,Math.max(top,topWas)+2);topWas=top;
-  const k0=dt*G;
+  const k0=dt*G;for(let i=0,e=Math.min(n,(lim+1)*cols);i<e;i++)lev[i]=h[i]+w[i];/* SAND-6: each level once, not five times */
   for(let z=0;z<lim;z++)for(let x=0;x<cols;x++){const i=z*cols+x,wi=w[i];
    if(wi<=1e-6){fl[i]=fr[i]=fu[i]=fd[i]=0;continue;}
-   const H=h[i]+wi,k=k0*(wi<.05?.05:wi>.5?.5:wi)/* the pipe's section is the water's own depth: deep water runs fast, a thin sheet creeps */,damp=Math.max(0,1-dt*((setOn?.5:2.5)+.008/(wi+.01)));
-   let a=x>0?Math.max(0,fl[i]*damp+k*(H-h[i-1]-w[i-1])):0,b=x<cols-1?Math.max(0,fr[i]*damp+k*(H-h[i+1]-w[i+1])):0,
-    c=z>0?Math.max(0,fu[i]*(z>=seaRows&&wi<.1?Math.max(0,damp-dt*BACK*(1-wi*10)):damp)/* a sheet slides back slower than it came */+k*(H-h[i-cols]-w[i-cols])):0,d=z<rows-1?Math.max(0,fd[i]*damp+k*(H-h[i+cols]-w[i+cols])):0;
+   const H=lev[i],k=k0*(wi<.05?.05:wi>.5?.5:wi)/* the pipe's section is the water's own depth: deep water runs fast, a thin sheet creeps */,damp=Math.max(0,1-dt*((setOn?.5:2.5)+.008/(wi+.01)));
+   let a=x>0?Math.max(0,fl[i]*damp+k*(H-lev[i-1])):0,b=x<cols-1?Math.max(0,fr[i]*damp+k*(H-lev[i+1])):0,
+    c=z>0?Math.max(0,fu[i]*(z>=seaRows&&wi<.1?Math.max(0,damp-dt*BACK*(1-wi*10)):damp)/* a sheet slides back slower than it came */+k*(H-lev[i-cols])):0,d=z<rows-1?Math.max(0,fd[i]*damp+k*(H-lev[i+cols])):0;
    if(a<1e-12)a=0;if(b<1e-12)b=0;if(c<1e-12)c=0;if(d<1e-12)d=0;const out=(a+b+c+d)*dt;if(out>wi*area){const q=wi*area/out;a*=q;b*=q;c*=q;d*=q;}
    fl[i]=a;fr[i]=b;fu[i]=c;fd[i]=d;}
   let peak=0;
@@ -199,7 +200,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** SAND-6: the pipes leave a washboard of 3-cell ripples behind every front. This moves water between neighbours by the third difference of
   * the level: such ripples are gone within a few steps, anything longer than a metre is left alone; no water is made or lost. */
  function calm(o:number,z0:number,z1:number,x0:number,x1:number){for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){const i=z*cols+x,j=i+o,a=w[i-o],b=w[i],c=w[j],d=w[j+o];if(a<.012||b<.012||c<.012||d<.012)continue;
-   let q=.035*(h[j+o]+d-3*(h[j]+c-h[i]-b)-h[i-o]-a);const m=.15*(q>0?b:c);if(q>m)q=m;else if(q<-m)q=-m;w[i]=b-q;w[j]=c+q;}}
+   let q=.018*(h[j+o]+d-3*(h[j]+c-h[i]-b)-h[i-o]-a);const m=.15*(q>0?b:c);if(q>m)q=m;else if(q<-m)q=-m;w[i]=b-q;w[j]=c+q;}}
  /** how hard the sent wave that is on the beach now bites, 0..1 (it goes as the wave drains) */let surge=0;
  function erode(dt:number){
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x,wi=w[i];
@@ -231,20 +232,22 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
     if(v>.25){const L=h[i]+wi,ux=vx[i]/v,uz=vz[i]/v,a=ux>.38?1:ux<-.38?-1:0,b=uz>.38?1:uz<-.38?-1:0,f=i+a+b*cols,drop=L-h[f]-w[f],back=i-a-b*cols,climb=h[back]+w[back]-L;
      // the front's face: the water ahead stands lower (or there is none), the water behind higher
      const face=(w[f]<wi*.6?Math.min(1,wi/.09):0)*.35+Math.max(0,Math.min(1,(drop+climb-.05)/.16));
-     q=drop>0?face*Math.min(1,(v-.25)/1.3)*Math.min(1,.25+wi/.14):0;
+     q=drop>0?Math.min(1,face*1.25)*Math.min(1,(v-.2)/.95)*Math.min(1,.3+wi/.13):0;
      if(h[f]>L+.03)q=Math.max(q,Math.min(1,(v-.25)*1.7)*Math.min(1,wi/.04));/* against a wall */}}
    if(q>foam[i])foam[i]=q;}}
  function slump(dt:number){
   const diag=(steps&1)===1,far=diag?cell*Math.SQRT2:cell;/* SAND-4: the axis neighbours one step, the diagonal ones the next: sand slides into round cones, not square pyramids */
-  const one=(i:number,j:number)=>{let d=h[i]-h[j];
-   // SAND-6: running water spreads loose sand flat (it lay in rows of cell-sized lumps after a big wave). Only what lies above the beach: moats keep their shape
-   if(wet[i]>.93&&wet[j]>.93&&pack[i]<.3&&pack[j]<.3){const p=h[i]-base[i],q=h[j]-base[j];if((p>.004||q>.004)&&p>-.02&&q>-.02){const v=vel[i]>vel[j]?vel[i]:vel[j],/* SAND-4: the highest sand round the pair */hi=Math.max(p,q,h[i-1]-base[i-1],h[i-cols]-base[i-cols],h[j+1]-base[j+1],h[j+cols]-base[j+cols],h[i-cols-1]-base[i-cols-1],h[j+cols+1]-base[j+cols+1]),m=(p-q)*(hi<.1?1-hi*10:0)/* lumps go; a child's pile keeps its foot, so it stands a few waves (wash() rounds sharp tips) */*(v>.12?.06+.12*(v>1?1:v):w[i]>.01?0:.06/* the water has just left: it settles */);h[i]-=m;h[j]+=m;d-=2*m;}}
-  const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET_SENT*far)return;if(wet[lo]>wet[hi]+.05)wet[hi]=Math.min(wet[lo]-.03,wet[hi]+WICK*dt);
+  const flat=TAN_WET_SENT*far;/* SAND-6: nearly every pair lies flatter than this: passed over without a call */
+  const one=(i:number,j:number)=>{const d=h[i]-h[j];
+  const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(wet[lo]>wet[hi]+.05)wet[hi]=Math.min(wet[lo]-.03,wet[hi]+WICK*dt);
    const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK_WET+(TAN_PACK-TAN_PACK_WET)*(pack[hi]*2-1)/* the softer it got, the flatter it lies: a tower leans into a mound, it does not break off */):under?(surge>0?TAN_WET_SENT:TAN_WET):h[hi]<base[hi]+DUG_TOP?DUG:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
    const m=Math.min((ad-T)*.5,(ad-T)*(under?(packed||surge>0?SLUMP_WET:SLUMP_SOFT):SLUMP_DRY)*dt);h[hi]-=m;h[lo]+=m;
    if(pack[lo]>pack[hi]*.5)pack[lo]=pack[hi]*.5;/* what slides down lands loose */
    if(m>.01&&pack[hi]>.3){const k=(crumbCount++%CRUMBS)*3,x=hi%cols;crumbs[k]=(x+.5)*cell;crumbs[k+1]=h[hi];crumbs[k+2]=((hi-x)/cols+.5)*cell;}};
-  for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x;if(diag){if(z<rows-MARGIN-1){if(x<cols-MARGIN-1)one(i,i+cols+1);if(x>MARGIN)one(i,i+cols-1);}}else{if(x<cols-MARGIN-1)one(i,i+1);if(z<rows-MARGIN-1)one(i,i+cols);}}
+  const xe=cols-MARGIN-1,ze=rows-MARGIN-1;
+  for(let z=MARGIN;z<=ze;z++)for(let x=MARGIN;x<=xe;x++){const i=z*cols+x;
+   if(diag){if(z<ze){if(x<xe){const e=h[i]-h[i+cols+1];if(e>=flat||e<=-flat)one(i,i+cols+1);}if(x>MARGIN){const e=h[i]-h[i+cols-1];if(e>=flat||e<=-flat)one(i,i+cols-1);}}}
+   else{if(x<xe){const e=h[i]-h[i+1];if(e>=flat||e<=-flat)one(i,i+1);}if(z<ze){const e=h[i]-h[i+cols];if(e>=flat||e<=-flat)one(i,i+cols);}}}
  }
  /** SAND-4: water combs loose sand flat. Lumps a cell or two wide go in a second, a moat or a mound keeps its shape (a flux along the
   * slope of the CURVATURE: conserves sand). Without it washed sand lay in sharp little humps, one per cell. */
@@ -385,7 +388,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    h[i]=v===73?base[i]:base[i]+v/255*1.75-.5;pack[i]=h[i]>base[i]+.2?1:0;}walls.length=0;restWater();rebalance();wake();hook?.replaced('decode');}
 
  reset();
- return {grid,cell,/* SAND-10 */goal,ball,place,h,w,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,/** SAND-6: how hard a sent wave bites now, 0..1 (the detail layer follows it) */get surge(){return surge;},setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
+ return {grid,cell,/* SAND-10 */goal,ball,place,h,w,s,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,/** SAND-6: how hard a sent wave bites now, 0..1 (the detail layer follows it) */get surge(){return surge;},setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
   get sand(){return sand;},set sand(v:number){sand=v;},/** what the tools put in minus what they took out (m^3) */get added(){return added;},get lost(){return lost;},get sea(){return sea;},get waves(){return setOn;},/** the endless sea (null while stopped) and its clock */get seaState(){return waves;},get seaTime(){return setT;},
   get asleep(){return asleep;},get steps(){return steps;},/** the next bigger wave's report, once */takeReport():SandReport|null{return reports.shift()??null;},
   /** sand in the field + in the water (m^3): volume() + lost = added */
