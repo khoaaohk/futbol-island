@@ -16,13 +16,13 @@ import {konbiniAudioContext,KONBINI_UNLOCK_EVENTS} from '../konbini/konbiniSound
 
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,mix=(a:number,b:number,k:number)=>a+(b-a)*k;
 /** The mix, before the limiter and the island's effects level (ISLAND_SFX_MASTER x volume). Change loudness here. */
-export const SAND_MIX={bed:.15,wave:1.15,deep:1.15,foam:.6,swell:.85,stroke:.85,hit:.85,thump:.5,pop:.16,/** nothing leaves the mix louder than this */ceiling:.9} as const;
+export const SAND_MIX={/* owner, Dec 21: the water calmer and quieter (was bed .15, wave 1.15, deep 1.15, foam .6, swell .85, and brighter) */bed:.09,wave:.52,deep:.6,foam:.24,swell:.45,stroke:.85,hit:.85,thump:.5,pop:.16,/** nothing leaves the mix louder than this */ceiling:.9} as const;
 
 export type SoundWave={t0:number;height:number;speed:number;rise:number;hold:number;fall:number;sent?:number};
 /** What one wave sounds like. Times are seconds of the sea's clock. */
 export function waveSound(w:SoundWave){const size=clamp((w.height-.12)/.7),quick=clamp((w.speed-1.1)/2.9);
- return {size,/** loudness of the break */body:mix(.12,1,Math.pow(size,1.25))*(1+.15*quick),/** the low boom: bigger ones only */deep:Math.pow(clamp((size-.3)/.7),1.4),/** hiss of the foam */foam:mix(.3,1,Math.pow(size,.8)),
-  /** colour of the break (Hz): small and quick = light, big and slow = dark */bright:mix(2500,1150,size)*mix(.85,1.3,quick),foamHz:mix(5600,3600,size),
+ return {size,/** loudness of the break */body:mix(.12,1,Math.pow(size,1.25))*(1+.05*quick),/** the low boom: bigger ones only */deep:Math.pow(clamp((size-.3)/.7),1.4),/** hiss of the foam */foam:mix(.3,1,Math.pow(size,.8)),
+  /** colour of the break (Hz): small and quick = light, big and slow = dark */bright:mix(1700,850,size)*mix(.9,1.15,quick),foamHz:mix(4200,2900,size),
   // measured on the sim (_recovery-nov20/sand8/timing.cjs): white water peaks 1.2-1.7 s after the foot arrives, the sheet turns about .6 s after the level has fallen
   from:w.t0-mix(.6,1.3,size),breakAt:w.t0+.2,peakAt:w.t0+w.rise+mix(.25,.4,size)-.15*quick,turnAt:w.t0+w.rise+w.hold+w.fall+mix(.4,1,size),endAt:w.t0+w.rise+w.hold+w.fall+mix(1.8,3.4,size)};}
 export type SoundTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
@@ -58,7 +58,7 @@ function noises(c:BaseAudioContext,rnd:()=>number){const n=RATE*LOOP_S,make=(f:(
  return {sea,grit};}
 
 /** The sim, as far as the sound needs it (any later sim with these fields will do). */
-export type SandSoundSim={grid:{cols:number;rows:number};cell:number;w:ArrayLike<number>;wet:ArrayLike<number>;towers:readonly {alive:boolean}[];crumbCount:number;
+export type SandSoundSim={/** SAND-9: an engine without a grid says itself how wet a place is */under?(x:number,z:number):{wet:number;water:number};grid?:{cols:number;rows:number};cell?:number;w?:ArrayLike<number>;wet?:ArrayLike<number>;towers:readonly {alive:boolean}[];crumbCount:number;
  seaTime:number;seaState:{readonly last:SoundWave|null}|null};
 export type SandSoundStroke={tool:SoundTool;x:number;z:number};
 
@@ -106,14 +106,14 @@ export function createSandSound(o:{/** tests and offline renders */context?:()=>
  const click=(e:Event)=>{const b=(e.target as Element|null)?.closest?.(OWN) as HTMLButtonElement|null;if(!b||b.disabled||!live())return;const p=g!.pop;p.g.to(.004,0);p.hz.to(.004,UI_CLICK.from,UI_CLICK.duration,UI_CLICK.to);p.g.to(.005,0,UI_CLICK.attack,UI_CLICK.level,.03,UI_CLICK.level*.3,.055,0);};
 
  // ---- the sea
- function bedMoves(sec:number){if(!g)return;const b=g.bed;b.g.to(sec,M.bed*r(.6,1)*(charging?.6:1));b.hz.to(sec,r(330,680));b.a.to(sec*1.3,r(.62,.8));b.b.to(sec*1.3,r(.84,1.03));}
+ function bedMoves(sec:number){if(!g)return;const b=g.bed;b.g.to(sec,M.bed*r(.6,1)*(charging?.6:1));b.hz.to(sec,r(260,480));b.a.to(sec*1.3,r(.62,.8));b.b.to(sec*1.3,r(.84,1.03));}
  function hear(w:SoundWave){lastWave=w;if(!live())return;const all=g!.waves;let s=all[0];for(const q of all){if(!q.w){s=q;break;}if((q.s?.endAt??0)<(s.s?.endAt??0))s=q;}s.w=w;s.s=waveSound(w);s.phase=0;bedMoves(r(2.5,4.5));}
  /** Each wave's next phase, when the sea's clock gets there. */
  function sea(t:number){for(const q of g!.waves){const s=q.s;if(!s)continue;let p=q.phase;const marks=[s.from,s.breakAt,s.peakAt,s.turnAt,s.endAt];while(p<5&&t>=marks[p])p++;if(p===q.phase)continue;q.phase=p;
    const d=p<5?Math.max(.05,marks[p]-t):.1,A=M.wave*s.body,D=M.deep*s.deep,F=M.foam*s.foam;
    if(p===1){q.body.to(d*.6,A*.1,d*.4,A*.3);q.lo.to(.02,240,d,mix(420,700,1-s.size));q.deep.to(d,D*.35);q.hi.to(.02,s.foamHz*.8);}
    else if(p===2){q.body.to(d*.5,A*.6,d*.5,A);q.lo.to(d,s.bright);q.deep.to(d*.8,D);q.foam.to(d,F*.45);}
-   else if(p===3){q.body.to(d*.18,A*.72,d*.32,A*.42,d*.5,A*.26);q.lo.to(d*.4,s.bright*.6,d*.6,s.bright*.42);q.deep.to(d*.35,D*.45,d*.65,D*.12);q.foam.to(d*.22,F,d*.4,F*.5,d*.38,F*.42);q.hi.to(d,s.foamHz);}
+   else if(p===3){q.body.to(d*.3,A*.75,d*.35,A*.45,d*.35,A*.26);q.lo.to(d*.4,s.bright*.6,d*.6,s.bright*.42);q.deep.to(d*.35,D*.45,d*.65,D*.12);q.foam.to(d*.4,F,d*.35,F*.6,d*.25,F*.45);q.hi.to(d,s.foamHz);}
    else if(p===4){q.body.to(d*.4,A*.12,d*.6,0);q.deep.to(d*.5,0);q.foam.to(d*.32,F*.66,d*.33,F*.3,d*.35,0);q.hi.to(d,s.foamHz*1.35);}
    else{q.body.to(.1,0);q.deep.to(.1,0);q.foam.to(.1,0);q.w=null;q.s=null;q.phase=0;}}}
  function calm(sec:number){for(const q of g!.waves)if(q.s){q.body.to(sec,0);q.deep.to(sec,0);q.foam.to(sec,0);q.w=null;q.s=null;q.phase=0;}}
@@ -122,7 +122,7 @@ export function createSandSound(o:{/** tests and offline renders */context?:()=>
  function scoop(k:NonNullable<ReturnType<typeof strokeSound>>,first=false){const s=g!.stroke,e=k.every*r(.82,1.2),p=k.peak*r(.82,1.1)*M.stroke*(first?1:bite),h=k.hz*r(.88,1.14),up=first?.018:e*r(.28,.42),f=1-up/e;
   s.grit.to(up,p,e*f*.5,p*mix(k.floor,1,.45),e*f*.5,p*k.floor);s.hz.to(first?.004:up,h*1.12,e*f,h*.86);s.rate.to(first?.004:up,k.rate*r(.92,1.1));s.body.to(up,k.body*M.stroke*bite*r(.8,1.1),e*f,k.body*k.floor*bite*M.stroke);
   s.slosh.to(up*1.6,k.slosh*M.stroke*r(.7,1.2),e*.7,k.slosh*M.stroke*.35);s.sloshHz.to(first?.004:up,r(420,620),e*f,r(750,1250));left=e;heardV=v;}
- const under=(sim:SandSoundSim|null)=>{if(!sim)return {wet:0,water:0};const {cols,rows}=sim.grid,i=clamp(Math.floor(pz/sim.cell),0,rows-1)*cols+clamp(Math.floor(px/sim.cell),0,cols-1);return {wet:sim.wet[i]||0,water:sim.w[i]||0};};
+ const under=(sim:SandSoundSim|null)=>{if(!sim)return {wet:0,water:0};if(sim.under)return sim.under(px,pz);if(!sim.grid||!sim.cell||!sim.wet||!sim.w)return {wet:0,water:0};const {cols,rows}=sim.grid,i=clamp(Math.floor(pz/sim.cell),0,rows-1)*cols+clamp(Math.floor(px/sim.cell),0,cols-1);return {wet:sim.wet[i]||0,water:sim.w[i]||0};};
  function lift(){if(!tool)return;tool=null;if(!g)return;const s=g.stroke;s.grit.to(.07,0);s.body.to(.07,0);s.slosh.to(.12,0);}
  function cancel(){if(!charging)return;charging=false;if(!g)return;g.swell.g.to(.3,0);g.swell.hz.to(.3,160);}
  function crumble(k:number){const q=g!.crumble,a=M.hit*k,l=mix(.45,1,k);q.rate.to(.01,r(.5,.72));q.hz.to(.01,mix(1500,2300,k)*r(.9,1.1),l,650);q.g.to(.025,a*r(.8,1),.07*l,a*.35,.06*l,a*r(.6,.85),.14*l,a*.28,.08*l,a*r(.35,.6),.6*l,0);if(k>.6)thump(.12,.3,70);}
