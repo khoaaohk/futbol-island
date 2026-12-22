@@ -52,7 +52,7 @@ export const WALLS:Record<WallSize,{half:number;h:number}>={s:{half:.11,h:.4},m:
 // ---- SAND-4 (Dec 21 2026): the tools' shapes. ONE formula for the CPU field and the GPU layer (sandDetail.ts STAMP is its GLSL twin):
 // where both have the same height at every CPU cell's centre the coupling has nothing to pull, so nothing moves after a stroke.
 /** A wall's sides rise at 3 : 1 (packed sand stands at 3.2: a steeper stamp slumped right after it was drawn). */
-export const WALL_SIDE=3,/** rounded battlements: height + and -, and one merlon + gap (m) */CREN=.07,CREN_P=.42,/** the soft foot of sand at a wall's base */WALL_FOOT=.08;
+export const WALL_SIDE=3,/** rounded battlements: height + and -, and one merlon + gap (m) */CREN=.07,CREN_P=.48,/** the soft foot of sand at a wall's base */WALL_FOOT=.08;
 /** Half the wall's width on the ground. */
 export const wallEdge=(size:WallSize)=>WALLS[size].half+.05+WALLS[size].h/(2*WALL_SIDE);
 /** The battlements' height `s` metres along a wall. */
@@ -62,9 +62,9 @@ export function wallAt(d:number,edge:number,top:number){const f=Math.max(0,Math.
 /** The rim a spade throws: a soft ring outside the bite. */
 export const DIG_RING={in:.66,mid:.83,half:.17,scale:1.45} as const;
 /** A bucket tower's sand: a tapered drum just inside the drawn drum (sandRoom.ts towerGeo: radius .4 to .47) and a soft foot round it. */
-export const TOWER_EDGE=.46,TOWER_SIDE=5.5,TOWER_FOOT={r:.7,h:.13} as const;
+export const TOWER_EDGE=.41,TOWER_SIDE=5.5,/** the drum's sand ends this far under the drawn top */TOWER_IN=.04,TOWER_FOOT={r:.7,h:.13} as const;
 /** The tower's sand at `d` metres from its middle: the drum (above the tower's own ground) and the foot (above the beach there). */
-export const towerDrum=(d:number)=>Math.max(0,Math.min(TOWER.h,TOWER_SIDE*(TOWER_EDGE-d)));
+export const towerDrum=(d:number)=>Math.max(0,Math.min(TOWER.h-TOWER_IN,TOWER_SIDE*(TOWER_EDGE-d)));
 export const towerFoot=(d:number)=>{const f=Math.max(0,Math.min(1,(TOWER_FOOT.r-d)/(TOWER_FOOT.r-.42)));return TOWER_FOOT.h*f*f;};
 /** The recorded pieces as whole walls (index of the first piece, count, metres). */
 export function wallRuns(walls:readonly SandWallSeg[]):{at:number;n:number;len:number}[]{const out:{at:number;n:number;len:number}[]=[];
@@ -84,10 +84,12 @@ export function simplify(p:readonly (readonly [number,number])[],tol:number):[nu
   for(let i=a+1;i<b;i++){const t=L2>1e-9?Math.max(0,Math.min(1,((p[i][0]-p[a][0])*dx+(p[i][1]-p[a][1])*dz)/L2)):0,q=Math.hypot(p[i][0]-p[a][0]-t*dx,p[i][1]-p[a][1]-t*dz);if(q>far){far=q;at=i;}}
   if(at>0&&far>tol){keep[at]=1;todo.push([a,at],[at,b]);}}
  return p.filter((_,i)=>keep[i]).map(q=>[q[0],q[1]]);}
-/** Where sand may be added (metres): above the wash, inside the margin, off the goal. Digging is allowed lower down too. */
-export const BUILD={x0:1,x1:SAND_W-1,z0:4.4,z1:SAND_D-.5,digZ0:1.5} as const;
+/** Where sand may be added or dug (metres): inside the margin, off the goal, down to the shallow water. */
+export const BUILD={x0:1,x1:SAND_W-1,z0:1.5/* SAND-4: on wet sand and in shallow water too (owner) */,z1:SAND_D-.5,digZ0:1.5} as const;
+/** Packed sand under water loosens this much a second (the GPU layer uses the same). */
+export const UNPACK=.42;
 const G=9.81,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
- TAN_PACK=6/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,UNPACK=.42,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
+ TAN_PACK=8/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
 
 export type SandTower={x:number;z:number;/** ground it was built on */g:number;/** built height */h:number;flag:number;alive:boolean;/** 0..1 while it pops up (left out = standing) */up?:number};
 export type SandSnapshot={h:Float32Array;pack:Float32Array;sand:number;towers:SandTower[];walls:SandWallSeg[]};
@@ -209,8 +211,8 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   return true;}
 
  /** Mean built height left under a tower, 0..1 of what was built. */
- function towerHealth(t:SandTower){if(t.up!==undefined)return 1;const x0=gx(t.x-TOWER.r*.6),x1=gx(t.x+TOWER.r*.6),z0=gz(t.z-TOWER.r*.6),z1=gz(t.z+TOWER.r*.6);let a=0,c=0;
-  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){a+=h[z*cols+x];c++;}return Math.max(0,Math.min(1,(a/c-t.g)/t.h));}
+ function towerHealth(t:SandTower){if(t.up!==undefined)return 1;const x0=gx(t.x-TOWER.r*.6),x1=gx(t.x+TOWER.r*.6),z0=gz(t.z-TOWER.r*.6),z1=gz(t.z+TOWER.r*.6);let a=0,c=0,full=0;
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){a+=h[z*cols+x]-t.g;full+=towerDrum(Math.hypot((x+.5)*cell-t.x,(z+.5)*cell-t.z));c++;}return c&&full>0?Math.max(0,Math.min(1,a/full)):0;}
 
  // ---- tools (metres). Each returns the sand it put into the field (m^3; negative = taken out), or null when nothing was done. Sand is
  // unlimited; `added` keeps the balance: volume() + lost = added.
@@ -222,11 +224,11 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   return canAdd(nx,nz)&&Math.hypot(nx-x,nz-z)<=reach?{x:nx,z:nz}:null;}
  // SAND-4: walls and towers RISE: a plan (cells, their final height above the beach, metres along the wall) that rise(dt) works off at the
  // drawn frame's beat. snapshot() finishes what is still rising, so an undo step is always a whole wall.
- type Rise={cells:number[];top:number[];s:number[];t:number;secs:number;len:number;begun:boolean;segs:SandWallSeg[];phase:[number,number][];tower:SandTower|null};
+ type Rise={cells:number[];/** where a cell starts (below 0 in a hole that was dug) */from:number[];top:number[];s:number[];t:number;secs:number;len:number;begun:boolean;segs:SandWallSeg[];phase:[number,number][];tower:SandTower|null};
  const rising:Rise[]=[],near2=new Float32Array(n);
- function lift(r:Rise,front:number,k:number){let up=0;for(let j=0;j<r.cells.length;j++){const i=r.cells[j],t=base[i]+r.top[j]*(r.tower?k:riseAt(front,r.s[j]));if(t>h[i]){up+=t-h[i];h[i]=t;pack[i]=1;}}
+ function lift(r:Rise,front:number,k:number){let up=0;for(let j=0;j<r.cells.length;j++){const i=r.cells[j],e=r.tower?k:riseAt(front,r.s[j]);if(e<=0)continue;const t=base[i]+r.from[j]+(r.top[j]-r.from[j])*e;if(t>h[i]){const u=t-h[i];up+=u;h[i]=t;pack[i]=1;if(w[i]>.004)w[i]=Math.max(.004,w[i]-u);/* it pushes the water aside, it does not carry it up */}}
   added+=up*area;wake();if(r.tower){r.tower.up=k;if(k>=1)delete r.tower.up;hook?.tower(r.tower.x,r.tower.z,r.tower.g,k);}else hook?.wall(r.segs,r.phase,r.segs[0][4],front,!r.begun);r.begun=true;return up*area;}
- function start(r:Rise):number{if(r.secs<=0)return lift(r,1e3,1);rising.push(r);wake();let up=0;for(let j=0;j<r.cells.length;j++)up+=Math.max(0,base[r.cells[j]]+r.top[j]-h[r.cells[j]]);return up*area;}
+ function start(q:Omit<Rise,'from'>):number{const r:Rise={...q,from:q.cells.map(i=>Math.min(0,h[i]-base[i]))};if(r.secs<=0)return lift(r,1e3,1);rising.push(r);wake();let up=0;for(let j=0;j<r.cells.length;j++)up+=Math.max(0,base[r.cells[j]]+r.top[j]-h[r.cells[j]]);return up*area;}
  /** Let the walls and towers rise by dt seconds; true while something does. */
  function rise(dt:number):boolean{if(!rising.length)return false;for(let q=0;q<rising.length;q++){const r=rising[q];r.t+=dt;const u=Math.min(1,r.t/r.secs);if(u>=1){rising.splice(q--,1);lift(r,1e3,1);}else lift(r,u*(r.len+WALL_FRONT),u*u*(3-2*u));}return true;}
  const settle=()=>{for(const r of rising)lift(r,1e3,1);rising.length=0;};
@@ -238,9 +240,9 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   const t:SandTower={x,z,g,h:TOWER.h,flag,alive:true};if(secs>0)t.up=0;towers.push(t);
   return start({cells,top,s:[],t:0,secs,len:0,begun:false,segs:[],phase:[],tower:t});}
  /** A wall along a drawn line: one even wall, rounded battlements all along it, its top following the beach. Points beside the ground a wall
-  * can stand on are moved onto it; far off it the wall has a gap. A wall top that already stood (in `was`, the sand when the line was
-  * begun) is not cut or filled again. Returns the sand it takes (m^3), null = nothing to build. */
- function wallPath(line:readonly (readonly [number,number])[],size:WallSize,secs=0,was:Float32Array=h):number|null{
+  * can stand on are moved onto it; far off it the wall has a gap. A wall top that already stands is
+  * not cut or filled again. Returns the sand it takes (m^3), null = nothing to build. */
+ function wallPath(line:readonly (readonly [number,number])[],size:WallSize,secs=0):number|null{settle();
   const runs:[number,number][][]=[];let run:[number,number][]|null=null;
   for(const q of line){const p=nearest(q[0],q[1],.6);if(!p){run=null;continue;}if(!run){run=[];runs.push(run);}const e=run[run.length-1];if(!e||Math.hypot(p.x-e[0],p.z-e[1])>.01)run.push([p.x,p.z]);}
   let sum:number|null=null;const top=WALLS[size].h,edge=wallEdge(size),pad=edge+.1,cut=hook?1:0/* no GPU layer: 8-17 cm cells cannot carry battlements, a flat top is cleaner */;
@@ -249,7 +251,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    const segs=p.slice(1).map((e,i):SandWallSeg=>[p[i][0],p[i][1],e[0],e[1],size]),phase=wallPhase(segs),cells:number[]=[],tops:number[]=[],along:number[]=[];near2.fill(9);
    segs.forEach((w,k)=>{const dx=w[2]-w[0],dz=w[3]-w[1],L2=dx*dx+dz*dz||1e-9;for(let zz=gz(Math.min(w[1],w[3])-pad);zz<=gz(Math.max(w[1],w[3])+pad);zz++)for(let xx=gx(Math.min(w[0],w[2])-pad);xx<=gx(Math.max(w[0],w[2])+pad);xx++){
      const mx=(xx+.5)*cell,mz=(zz+.5)*cell,t=Math.max(0,Math.min(1,((mx-w[0])*dx+(mz-w[1])*dz)/L2)),d=Math.hypot(mx-w[0]-t*dx,mz-w[1]-t*dz),i=zz*cols+xx;if(d<pad&&d<near2[i]&&interior(xx,zz)&&canAdd(mx,mz)){if(near2[i]===9)cells.push(i);near2[i]=d;s2[i]=phase[k][0]+(phase[k][1]-phase[k][0])*t;}}});
-   let j=0;for(const i of cells){if(cut&&was[i]-base[i]>=top-CREN-.01)continue;cells[j++]=i;tops.push(wallAt(near2[i],edge,top+cut*crenAt(s2[i])));along.push(s2[i]);}cells.length=j;
+   let j=0;for(const i of cells){if(cut&&h[i]-base[i]>=top-CREN-.01)continue;cells[j++]=i;tops.push(wallAt(near2[i],edge,top+cut*crenAt(s2[i])));along.push(s2[i]);}cells.length=j;
    const over=walls.length+segs.length-600;if(over>0)walls.splice(0,over);walls.push(...segs);
    if(j)sum=(sum??0)+start({cells,top:tops,s:along,t:0,secs,len:phase[phase.length-1][1],begun:false,segs,phase,tower:null});}
   return sum;}
