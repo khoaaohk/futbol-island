@@ -12,10 +12,10 @@
  */
 import * as T from 'three';
 import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
-import {PHYS_SEA,decodeSave,waveOf,sandGround as openGround,barGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
-import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
+import {PHYS_SEA,waveOf,sandGround as openGround,barGround,type SandWave as PhysWave} from './sandPhysicsCore';
+import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,towerGoal,towerSize,towerLift,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
-import {digBank,BANK_R,loadWide,keepSeen,saveWide,clearSpot,type SandPreset} from './sandSpots';
+import {digBank,BANK_R,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,viewsAt} from './sandArea';
 import type {SandEngine,SandEngineCtx,SandPlay,SandPlanApi} from './sandEngine';
 import type {PropsStep} from './sandProps';/* SAND-10 */
@@ -99,29 +99,29 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const canAdd=(x:number,z:number)=>inside(x,z,.35)&&goalD(x,z)>=GOAL.r+.3&&obst.at(x,z)>.12;
  const towers:SandTower[]=[],walls:SandWallSeg[]=[];
  /** SAND-21: where the towers of this castle were built: their sand holds longest, also what is left of it when the tower has fallen */const homes:[number,number,number][]=[];let known=new WeakSet<SandTower>(),held=false;
- const holdTowers=()=>{for(const t of towers)if(!known.has(t)){known.add(t);if(t.alive||!t.tip){homes.push([t.x,t.z,Math.min(1,t.h/TOWER.h)]);held=false;}}if(!held){held=true;phys.hold(homes);}};
- const towerFits=(x:number,z:number)=>inside(x,z,.5)&&goalD(x,z)>=TOWER_GOAL&&obst.at(x,z)>=.5&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP);
+ const holdTowers=()=>{for(const t of towers)if(!known.has(t)){known.add(t);if(t.alive||!t.tip){homes.push([t.x,t.z,towerSize(t)]);held=false;}}if(!held){held=true;phys.hold(homes);}};
+ const towerFits=(x:number,z:number,size=1)=>inside(x,z,.5)&&goalD(x,z)>=towerGoal(size)&&obst.at(x,z)>=.5&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP*(size+towerSize(t))/2);
  /** the nearest place that `ok`s, in rings that widen */
  function around(x:number,z:number,reach:number,ok:(x:number,z:number)=>boolean):{x:number;z:number}|null{const cx=Math.max(X0+.5,Math.min(X1-.5,x)),cz=Math.max(Z0+1.9,Math.min(Z1-(bar?1.9:.5),z));if(Math.hypot(cx-x,cz-z)>reach)return null;
   for(let r=0;r<=reach;r+=r<1.2?.06:.15)for(let k=0;k<(r?48:1);k++){const a=k/48*Math.PI*2,px=cx+Math.cos(a)*r,pz=cz+Math.sin(a)*r;if(ok(px,pz))return {x:px,z:pz};}return null;}
- const nearest=(x:number,z:number,reach:number)=>around(x,z,reach,canAdd),towerPlace=(x:number,z:number,reach=7)=>around(x,z,reach,towerFits);
+ const nearest=(x:number,z:number,reach:number)=>around(x,z,reach,canAdd),towerPlace=(x:number,z:number,reach=7,size=1)=>around(x,z,reach,(a,b)=>towerFits(a,b,size));
  function near(x:number,z:number,reach:number){let best:SandTower|null=null,bd=reach;for(const t of towers){if(!t.alive)continue;const d=Math.hypot(t.x-x,t.z-z);if(d<bd){bd=d;best=t;}}return best;}
 
  // ---- walls and towers rise
  type Rise={t:number;secs:number;len:number;segs:SandWallSeg[];phase:[number,number][];size:WallSize;tower:SandTower|null};
- const rising:Rise[]=[],DRUM={edge:TOWER_EDGE,side:TOWER_SIDE,foot:TOWER_FOOT.r,footH:TOWER_FOOT.h,footIn:.42};
+ const rising:Rise[]=[],drum=(k:number)=>({edge:TOWER_EDGE*k,side:TOWER_SIDE,foot:TOWER_FOOT.r*k,footH:TOWER_FOOT.h*k,footIn:.42*k}),topOf=(t:SandTower)=>t.g+t.h-TOWER_IN*towerSize(t);
  /** SAND-19: the side of a tower that stands on a wall is steeper by as much as it is taller: with the bare sand's slope its rim lay .4 m under the drawn top, and TOWER_VERT took its battlements for washed away */
- const sideOf=(t:SandTower)=>TOWER_SIDE*Math.max(1,(t.g+TOWER.h-TOWER_IN-sandGround(t.x,t.z))/(TOWER.h-TOWER_IN));
- function lift(r:Rise,front:number,k:number){if(r.tower){r.tower.up=k;if(k>=1)delete r.tower.up;phys.stampTower(r.tower.x,r.tower.z,{...DRUM,side:sideOf(r.tower),top:r.tower.g+TOWER.h-TOWER_IN},k);}
+ const sideOf=(t:SandTower)=>TOWER_SIDE*Math.max(1,(topOf(t)-sandGround(t.x,t.z))/(topOf(t)-t.g));
+ function lift(r:Rise,front:number,k:number){if(r.tower){r.tower.up=k;if(k>=1)delete r.tower.up;phys.stampTower(r.tower.x,r.tower.z,{...drum(towerSize(r.tower)),side:sideOf(r.tower),top:topOf(r.tower)},k);}
   else phys.stampWall(r.segs.map(w=>[w[0],w[1],w[2],w[3]] as const),r.phase,{edge:wallEdge(r.size),h:WALLS[r.size].h,run:WALL_FRONT,side:WALL_SIDE,footH:WALL_FOOT,cren:CREN,gap:CREN_P},front);}
  function start(r:Rise){if(r.secs<=0)lift(r,1e3,1);else rising.push(r);}
  function rise(dt:number){if(!rising.length)return false;for(let i=0;i<rising.length;i++){const r=rising[i];r.t+=dt;const u=Math.min(1,r.t/r.secs);if(u>=1){rising.splice(i--,1);lift(r,1e3,1);}else lift(r,u*(r.len+WALL_FRONT),u*u*(3-2*u));}return true;}
  const settle=()=>{for(const r of rising)lift(r,1e3,1);rising.length=0;};
  // ---- the castle as built: the towers and walls that go with the second field
  let planTowers:SandTower[]=[],planWalls:SandWallSeg[]=[];const copyT=(t:readonly SandTower[])=>t.map(v=>({...v}));
- function tower(x:number,z:number,flag=0,_free?:boolean,secs=0):number|null{const p=towerPlace(x,z);if(!p)return null;({x,z}=p);const g=Math.min(phys.heightAt(x,z),sandGround(x,z)+.3);
-  const old=towers.findIndex(t=>!t.alive&&Math.hypot(t.x-x,t.z-z)<.3);if(old>=0)towers.splice(old,1);const t:SandTower={x,z,g,h:TOWER.h,flag,alive:true};if(secs>0)t.up=0;towers.push(t);
-  planTowers=planTowers.filter(b=>Math.hypot(b.x-x,b.z-z)>=TOWER.r*1.2);planTowers.push({x,z,g,h:TOWER.h,flag,alive:true});start({t:0,secs,len:0,segs:[],phase:[],size:'m',tower:t});return Math.PI*TOWER_EDGE*TOWER_EDGE*TOWER.h;}
+ function tower(x:number,z:number,flag=0,_free?:boolean,secs=0,size=1):number|null{const p=towerPlace(x,z,7,size);if(!p)return null;({x,z}=p);const h=TOWER.h*size,g=Math.min(phys.heightAt(x,z),sandGround(x,z)+towerLift(size));
+  const old=towers.findIndex(t=>!t.alive&&Math.hypot(t.x-x,t.z-z)<.3);if(old>=0)towers.splice(old,1);const t:SandTower={x,z,g,h,flag,alive:true};if(secs>0)t.up=0;towers.push(t);
+  planTowers=planTowers.filter(b=>Math.hypot(b.x-x,b.z-z)>=TOWER.r*1.2*size);planTowers.push({x,z,g,h,flag,alive:true});start({t:0,secs,len:0,segs:[],phase:[],size:'m',tower:t});return Math.PI*TOWER_EDGE*TOWER_EDGE*size*size*h;}
  /** One even wall along a drawn line; points beside the ground a wall can stand on are moved onto it. */
  function wallPath(line:readonly (readonly [number,number])[],size:WallSize,secs=0):number|null{settle();const runs:[number,number][][]=[];let run:[number,number][]|null=null,sum:number|null=null;
   for(const c of line){const p=canAdd(c[0],c[1])?{x:c[0],z:c[1]}:nearest(c[0],c[1],2.5);if(!p){run=null;continue;}if(!run){run=[];runs.push(run);}const e=run[run.length-1];if(!e||Math.hypot(p.x-e[0],p.z-e[1])>.01)run.push([p.x,p.z]);}
@@ -131,23 +131,28 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    let len=0;for(const g of segs)len+=Math.hypot(g[2]-g[0],g[3]-g[1]);sum=(sum??0)+len*WALLS[size].half*2*WALLS[size].h;start({t:0,secs,len:phase[phase.length-1][1],segs,phase,size,tower:null});}
   return sum;}
  // ---- dabs collect for one frame, then go to the GPU together
- let bites:[number,number,number,number,number][]=[],heaps:[number,number,number,number,number][]=[],brushAt:[number,number][]=[],brushSum=0,keep=true,biteR=.46,heapR=.42,brushR=.6;
+ let bites:[number,number,number,number,number][]=[],heaps:[number,number,number,number,number][]=[],brushAt:[number,number][]=[],brushSum=0,keep=true,biteR=.46,heapR=.42,brushR=.6,/** SAND-24: the rake's line, and what of it is new */trail:[number,number][]=[],raked=0;
  function flush(){if(bites.length){phys.dabs(bites,{r:biteR,limit:DIG_FLOOR,rim:biteR*DIG_RING.scale,mid:DIG_RING.mid,half:DIG_RING.half,keep},false);bites=[];}
   if(heaps.length){phys.dabs(heaps,{r:heapR,limit:MAX_UP,rim:heapR,mid:DIG_RING.mid,half:DIG_RING.half},true);heaps=[];}
-  if(brushAt.length){let L=0;for(let i=1;i<brushAt.length;i++)L+=Math.hypot(brushAt[i][0]-brushAt[i-1][0],brushAt[i][1]-brushAt[i-1][1]);const s=brushSum/Math.max(1,L/(brushR*.5)),n=Math.max(1,Math.min(4,Math.ceil(s*2)));phys.even(brushAt,brushR,Math.min(1,s*2/n),n,keep);brushAt=[];brushSum=0;}}
+  if(brushAt.length){let L=0;for(let i=1;i<brushAt.length;i++)L+=Math.hypot(brushAt[i][0]-brushAt[i-1][0],brushAt[i][1]-brushAt[i-1][1]);const s=brushSum/Math.max(1,L/(brushR*.5)),n=Math.max(1,Math.min(4,Math.ceil(s*2)));phys.even(brushAt,brushR,Math.min(1,s*2/n),n,keep);brushAt=[];brushSum=0;}
+  if(raked&&trail.length>1){phys.rake(trail,tines());let L=0,i=trail.length-1;while(i>0&&L<.5){L+=Math.hypot(trail[i][0]-trail[i-1][0],trail[i][1]-trail[i-1][1]);i--;}trail=trail.slice(i);raked=0;}}
+ /** tine to tine at least four cells, or the grid could not hold the grooves: five of them, three on weak phones */
+ const tines=()=>{const gap=Math.max(.18,phys.cell*4);return {gap,half:gap*(gap>.25?1.5:2.5),deep:.034};};
+ /** SAND-24: the rake: points along its line, `first` = it is put down here */
+ function rake(x:number,z:number,first=false):number|null{x=cx(x);z=cz(z);if(!inside(x,z,.1))return null;if(first){flush();trail=[];}trail.push([x,z]);raked++;return 0;}
  /** a brush just past the plot's end works along its end */
  const cx=(x:number)=>Math.max(X0+.3,Math.min(X1-.3,x)),cz=(z:number)=>Math.min(Z1-(bar?2:.3),z);
- function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1)||goalD(x,z)<GOAL.r+.2||(ctx.dress?.length&&obst.at(x,z)<.1)/* SAND-13: not under a stone */)return null;const left=Math.max(0,Math.min(1,(phys.builtAt(x,z)+DIG_FLOOR)/Math.max(.03,amount)));if(left<=0)return null;
+ function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(r!==biteR&&bites.length)flush();if(!inside(x,z,.1)||goalD(x,z)<GOAL.r+.2||(ctx.dress?.length&&obst.at(x,z)<.1)/* SAND-13: not under a stone */)return null;const left=Math.max(0,Math.min(1,(phys.builtAt(x,z)+DIG_FLOOR)/Math.max(.03,amount)));if(left<=0)return null;
   const still=tx===0&&tz===0,R=r*DIG_RING.scale,each=left*Math.min(amount*.6,DIG_RIM*amount*BITE_SUM*r*r/(RIM_SUM*R*R*(still?1:.5)));biteR=r;bites.push([x,z,amount,still?9:Math.atan2(tz,tx),each]);return -amount*BITE_SUM*r*r;}
- function pile(x:number,z:number,r:number,amount:number):number|null{if(!canAdd(x,z)){const p=nearest(x,z,2.5);if(!p)return null;x=p.x;z=p.z;}if(phys.builtAt(x,z)>MAX_UP-.01)return null;heapR=r;heaps.push([x,z,amount,9,0]);return amount*BITE_SUM*r*r;}
+ function pile(x:number,z:number,r:number,amount:number):number|null{if(!canAdd(x,z)){const p=nearest(x,z,2.5);if(!p)return null;x=p.x;z=p.z;}if(phys.builtAt(x,z)>MAX_UP-.01)return null;if(r!==heapR&&heaps.length)flush();heapR=r;heaps.push([x,z,amount,9,0]);return amount*BITE_SUM*r*r;}
  function smooth(x:number,z:number,r:number,strength:number,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1))return null;brushR=r;brushAt.push([x,z]);brushSum+=strength;return 0;}
 
  // ---- how whole a tower is: the sand that stands there against what the bucket left (seen through the same coarse copy)
  const whole=new WeakMap<SandTower,number>(),RING:[number,number][]=[[0,0]];for(let k=0;k<8;k++)RING.push([Math.cos(k*Math.PI/4)*.22,Math.sin(k*Math.PI/4)*.22]);
- const meanAt=(x:number,z:number,g:number)=>{let a=0;for(const [u,v] of RING)a+=phys.heightAt(x+u,z+v)-g;return a/RING.length;};
- function full(t:SandTower){let f=whole.get(t);if(f!==undefined)return f;const step=phys.cell*4,tex=new Map<number,number>(),texel=(i:number,j:number)=>{const k=i*4096+j;let v=tex.get(k);if(v===undefined){v=0;for(let b=0;b<4;b++)for(let a=0;a<4;a++){const x=X0+i*step+(a+.5)*phys.cell,z=Z0+j*step+(b+.5)*phys.cell,r=Math.hypot(x-t.x,z-t.z);v+=Math.max(towerDrum(r,t.g+TOWER.h-TOWER_IN-sandGround(x,z),sideOf(t)),towerFoot(r))/16;}tex.set(k,v);}return v;};
-  f=0;for(const [u,v] of RING){const x=t.x+u,z=t.z+v,a=(x-X0)/step-.5,b=(z-Z0)/step-.5,i=Math.floor(a),j=Math.floor(b),p=a-i,s=b-j;f+=(sandGround(x,z)-t.g+(texel(i,j)*(1-p)+texel(i+1,j)*p)*(1-s)+(texel(i,j+1)*(1-p)+texel(i+1,j+1)*p)*s)/RING.length;}whole.set(t,f);return f;}
- const towerHealth=(t:SandTower)=>{if(t.up!==undefined)return 1;const f=full(t);return f>.05?Math.max(0,Math.min(1,meanAt(t.x,t.z,t.g)/f)):1;};
+ const meanAt=(x:number,z:number,g:number,S:number)=>{let a=0;for(const [u,v] of RING)a+=phys.heightAt(x+u*S,z+v*S)-g;return a/RING.length;};
+ function full(t:SandTower){let f=whole.get(t);if(f!==undefined)return f;const S=towerSize(t),step=phys.cell*4,tex=new Map<number,number>(),texel=(i:number,j:number)=>{const k=i*4096+j;let v=tex.get(k);if(v===undefined){v=0;for(let b=0;b<4;b++)for(let a=0;a<4;a++){const x=X0+i*step+(a+.5)*phys.cell,z=Z0+j*step+(b+.5)*phys.cell,r=Math.hypot(x-t.x,z-t.z);v+=Math.max(towerDrum(r,topOf(t)-sandGround(x,z),sideOf(t),S),towerFoot(r,S))/16;}tex.set(k,v);}return v;};
+  f=0;for(const [u,v] of RING){const x=t.x+u*S,z=t.z+v*S,a=(x-X0)/step-.5,b=(z-Z0)/step-.5,i=Math.floor(a),j=Math.floor(b),p=a-i,s=b-j;f+=(sandGround(x,z)-t.g+(texel(i,j)*(1-p)+texel(i+1,j)*p)*(1-s)+(texel(i,j+1)*(1-p)+texel(i+1,j+1)*p)*s)/RING.length;}whole.set(t,f);return f;}
+ const towerHealth=(t:SandTower)=>{if(t.up!==undefined)return 1;const f=full(t);return f>.05?Math.max(0,Math.min(1,meanAt(t.x,t.z,t.g,towerSize(t))/f)):1;};
 
  // ---- the sea
  let sea:SandSea|null=null,/** SAND-13: the sandbar's other sea: its own waves in its own time; the Wave button's come from either side in turn */sea2:SandSea|null=null,born2=0,turn:0|1=0,echo:{at:number;k:number;side:0|1}|null=null,seaTime=0,born=0,heard:SandWave|null=null,phase=1;const COLS=64;
@@ -177,7 +182,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   if(!moat){const s=phys.small;for(let i=0;i<s.seen.length;i+=4)if(s.seen[i]<-.1&&s.seen[i+1]>.06){const z=Z0+(Math.floor(i/4/s.cols)+.5)*s.step;if(z>3.5&&(z<goal.z||bar)){moat=true;break;}}}
   if(seaTime>watchTo)judge();}
 
- // ---- undo, reset, save
+ // ---- undo, reset
  type Entry={/** SAND-10 */props?:PropsStep;wave:boolean;shot:SandShot;towers:SandTower[];walls:SandWallSeg[];planTowers:SandTower[];planWalls:SandWallSeg[];mine:boolean};
  const undo:Entry[]=[];let mine=false,open:Entry|null=null;
  function push(wave=false,whole=wave){settle();flush();const e:Entry={props:plan.props?.take(whole),wave,shot:phys.snapshot(),towers:copyT(towers),walls:walls.slice(),planTowers:copyT(planTowers),planWalls:planWalls.slice(),mine};undo.push(e);if(undo.length>UNDO_MAX)phys.release(undo.shift()!.shot);return e;}
@@ -192,24 +197,16 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   undo(){open=null;settle();flush();const e=undo.pop();if(!e)return false;if(!phys.restore(e.shot))return false;if(e.props)plan.props?.back(e.props);phys.release(e.shot);put(e.towers,e.walls);planTowers=e.planTowers;planWalls=e.planWalls;mine=e.mine;return true;},
   reset(p){settle();flush();open=null;const mend=phys.missing()>MEND_FROM||towers.filter(t=>t.alive).length<planTowers.length;push(false,true);if(mend){plan.props?.mend();phys.mend();put(planTowers.map(t=>({...t,alive:true})),planWalls);return 'mended';}
    const w=phys.waves.slice();plan.props?.home();preset(p);flush();phys.setWaves(w);return 'fresh';}};
- /** Your castle at this beach (a wide save, or one from the 16 x 12 m plot), else the coach's shape. */
- function load(){const s=loadWide(spot);if(!s){preset(spot.preset);return;}const f=decodeSave(s.field);if(!f){preset(spot.preset);return;}phys.reset();phys.setField(f);put([],[]);
-  const up=(x:number,z:number)=>{const i=Math.floor((x-f.area.x0)/f.area.w*f.cols),j=Math.floor((z-f.area.z0)/f.area.d*f.rows);return i>=0&&j>=0&&i<f.cols&&j<f.rows?f.built[j*f.cols+i]:0;};
-  // walls and towers are stamped again, crisp, where their sand still stands
-  for(const w of s.walls){walls.push(w);let k=0;for(let i=0;i<5;i++)if(up(w[0]+(w[2]-w[0])*(i+.5)/5,w[1]+(w[3]-w[1])*(i+.5)/5)>WALLS[w[4]].h*.6)k++;const ph=wallPhase([w]);if(k>=4)lift({t:0,secs:0,len:0,segs:[w],phase:ph,size:w[4],tower:null},1e3,1);}
-  for(const t of s.towers){if(up(t.x,t.z)<TOWER.h*.45||!inside(t.x,t.z,.2))continue;const b={x:t.x,z:t.z,g:Math.min(sandGround(t.x,t.z)+.3,Math.max(sandGround(t.x,t.z)-.3,sandGround(t.x,t.z)+(t.g-s.baseAt(t.x,t.z)))),h:TOWER.h,flag:t.flag,alive:true};towers.push(b);lift({t:0,secs:0,len:0,segs:[],phase:[],size:'m',tower:b},1e3,1);}
-  planTowers=copyT(towers);planWalls=walls.slice();mine=true;}
  // every program once before the view opens: a tool's first use never waits for the graphics card (then the castle is loaded over it)
- try{const x=(X0+X1)/2,z=Z0+6;phys.reset();phys.stampTower(x,z,{...DRUM,top:1},1);phys.stampWall([[x,z,x+1,z]],[[0,1]],{edge:.2,h:.4,run:WALL_FRONT,side:WALL_SIDE,footH:WALL_FOOT,cren:CREN,gap:CREN_P},9);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:DIG_FLOOR,rim:.6,mid:DIG_RING.mid,half:DIG_RING.half,keep:true},false);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:MAX_UP,rim:.4,mid:DIG_RING.mid,half:DIG_RING.half},true);phys.even([[x,z],[x+.5,z]],.5,1,1);const shot=phys.snapshot();phys.addWave({t0:phys.time+.2,height:.1,length:1,speed:1,angle:0,phase:0});for(let i=0;i<4;i++)phys.advance(1/30);phys.restore(shot);phys.release(shot);phys.setWaves([]);pass(M.view,view);pass(M.foam,fb);}catch(e){console.error('sand warm-up',e);}
- load();
+ try{const x=(X0+X1)/2,z=Z0+6;phys.reset();phys.stampTower(x,z,{...drum(1),top:1},1);phys.stampWall([[x,z,x+1,z]],[[0,1]],{edge:.2,h:.4,run:WALL_FRONT,side:WALL_SIDE,footH:WALL_FOOT,cren:CREN,gap:CREN_P},9);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:DIG_FLOOR,rim:.6,mid:DIG_RING.mid,half:DIG_RING.half,keep:true},false);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:MAX_UP,rim:.4,mid:DIG_RING.mid,half:DIG_RING.half},true);phys.even([[x,z],[x+.5,z]],.5,1,1);const shot=phys.snapshot();phys.addWave({t0:phys.time+.2,height:.1,length:1,speed:1,angle:0,phase:0});for(let i=0;i<4;i++)phys.advance(1/30);phys.restore(shot);phys.release(shot);phys.setWaves([]);pass(M.view,view);pass(M.foam,fb);}catch(e){console.error('sand warm-up',e);}
+ preset(spot.preset);
  /** a lost picture context: the simulation brings its field back by itself (sandPhysics.ts); the undo copies are gone, the view is drawn again */
  const back=()=>{setTimeout(()=>{for(const e of undo)phys.release(e.shot);undo.length=0;open=null;foamFor=0;stale=true;},60);};renderer.domElement.addEventListener('webglcontextrestored',back);
- let saving:Promise<void>|null=null,gone=false;
- function save(){settle();flush();if(!mine){clearSpot(spot);return;}const t=copyT(planTowers),w=planWalls.slice();const job:Promise<void>=phys.save('plan',phys.cell).then((f:SandSave2|null)=>{if(f)saveWide(spot,f,t,w);}).catch(()=>{}).then(()=>{if(saving===job)saving=null;});saving=job;}
+ let gone=false;
 
  /** a dig or smooth stroke that starts here is meant for the wall or tower */
- const onBuilt=(x:number,z:number)=>phys.builtAt(x,z)>.1&&(towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<.5)||walls.some(w=>{const a=w[2]-w[0],b=w[3]-w[1],L=a*a+b*b,k=L>1e-9?Math.max(0,Math.min(1,((x-w[0])*a+(z-w[1])*b)/L)):0;return Math.hypot(x-w[0]-a*k,z-w[1]-b*k)<.32;}));
- const play:SandPlay={goal,ball,place,onBuilt,towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
+ const onBuilt=(x:number,z:number)=>phys.builtAt(x,z)>.1&&(towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<.5*towerSize(t))||walls.some(w=>{const a=w[2]-w[0],b=w[3]-w[1],L=a*a+b*b,k=L>1e-9?Math.max(0,Math.min(1,((x-w[0])*a+(z-w[1])*b)/L)):0;return Math.hypot(x-w[0]-a*k,z-w[1]-b*k)<wallEdge(w[4]);}));
+ const play:SandPlay={goal,ball,place,onBuilt,towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rake,get rakeR(){return tines().half;},rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
   get seaState(){return sea?seaState:null;},get rising(){return rising.length;},get asleep(){return calm;},get crumbCount(){return crumbCount;},get sea(){return PHYS_SEA;},get seaTime(){return seaTime;}};
  let calm=false,wasMix=-1;
  return {kind:'physics',area,get cell(){return phys.cell;},play,plan,maxTowers:240,
@@ -223,13 +220,13 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    if(foamFor>0&&dt>0){foamFor-=dt;M.foam.uniforms.uP.value=fa.texture;M.foam.uniforms.uDt.value=Math.min(dt,.1);pass(M.foam,fb);stats.foam++;const t=fa;fa=fb;fb=t;uniforms.uFoam.value=fa.texture;}
    void hand;return moved||dirty;},
   views:a=>viewsAt(a,bar,spot.id,ctx.coarse).map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
-  save,hurry:()=>phys.hurry(),keep(){settle();flush();const t=copyT(towers).filter(v=>v.alive),w=walls.slice(),p:Promise<void>=keepSeen(spot,(saving??Promise.resolve()).then(()=>phys.save('sand',phys.cell)).then(f=>f?{field:f,towers:t,walls:w,baseAt:sandGround}:null)).then(()=>{if(saving===p)saving=null;});saving=p;},saveAfter:2.5,
+  
   lighter(){const next:PhysTier|null=tier==='wide'?'phone':tier==='phone'?'light':null;if(!next||force||rising.length||open)return false;const old=phys,v=view,a=fa,b=fb;tier=next;
    try{phys=make(old);held=false;}catch(e){console.error('sand: no lighter tier',e);return false;}clock=phys.time-seaTime;targets();/* the white water goes on where it was */quad.material=M.foam;M.foam.uniforms.uP.value=a.texture;M.foam.uniforms.uDt.value=0;phys.bind(both);pass(M.view,view);pass(M.foam,fa);uniforms.uFoam.value=fa.texture;
    old.dispose();v.dispose();a.dispose();b.dispose();stats.made++;copy=-1;return true;},
   get simSteps(){return phys.stats.steps;},stats:()=>({grid:`${phys.cols}x${phys.rows}`,stepMs:0,float:format==='float',detail:null,engine:'physics',tier,cellM:+phys.cell.toFixed(4),area,obstacles:obst.n,mb:+((phys.gpuBytes+view.width*view.height*8+fa.width*fa.height*16)/1048576).toFixed(1),viewPasses:stats.view,foamPasses:stats.foam,viewTexels:view.width*view.height,foamTexels:fa.width*fa.height,drops:stats.made,...phys.stats}),
   clearGround(stands){obst=obstacleField(spot,[...(alone?[]:(ctx.obstacles??[]).filter(o=>stands(o.x,o.z,Math.max(o.w,o.d)/2))),...(ctx.dress??[])],area);},
   probe:()=>null,sim:{get phys(){return phys;},get h(){return phys.small.seen;}},
-  dispose(){if(gone)return;gone=true;renderer.domElement.removeEventListener('webglcontextrestored',back);const end=()=>{phys.dispose();for(const t of [view,fa,fb])t.dispose();for(const m of Object.values(M))m.dispose();quad.geometry.dispose();};if(saving)void saving.then(end);else end();}};
+  dispose(){if(gone)return;gone=true;renderer.domElement.removeEventListener('webglcontextrestored',back);const end=()=>{phys.dispose();for(const t of [view,fa,fb])t.dispose();for(const m of Object.values(M))m.dispose();quad.geometry.dispose();};end();}};
  function wetness(x:number,z:number){const s=phys.small,i=Math.max(0,Math.min(s.cols-1,Math.floor((x-X0)/s.step))),j=Math.max(0,Math.min(s.rows-1,Math.floor((z-Z0)/s.step)));return s.seen[(j*s.cols+i)*4+3]>=2?.8:0;}
 }

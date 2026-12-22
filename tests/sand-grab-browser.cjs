@@ -50,7 +50,7 @@ const srv=http.createServer((q,s)=>{const js=q.url.startsWith('/b.js');s.writeHe
   // the wall tool still builds on sand
   await p.locator('[data-sand-tool=tower]')[phone?'tap':'click']();q={x:w*.5,y:h*.68};await down(q);await up();await p.waitForTimeout(600);s=await st();assert.equal(s.towers,s0.towers+1,name+': a press on sand is the tool');
   // Done, open again
-  await p.evaluate(()=>__room.exit());await p.waitForFunction(()=>window.__closed,null,{timeout:9000});await p.waitForTimeout(500);await p.close();p=await open();if(phone)cdp=await ctx.newCDPSession(p);const again=await st();assert.ok(Math.hypot(again.goal.x-s.goal.x,again.goal.z-s.goal.z)<.02&&again.flags.length===s.flags.length,name+': saved');assert.equal(again.on.filter(f=>f<0).length,1);await shot('6-again');
+  await p.evaluate(()=>__room.exit());await p.waitForFunction(()=>window.__closed,null,{timeout:9000});await p.waitForTimeout(500);await p.close();p=await open();if(phone)cdp=await ctx.newCDPSession(p);s=await st();assert.deepEqual([s.goal,s.ball,s.flags.length,s.on.includes(-1),s.towers],[s0.goal,s0.ball,0,false,s0.towers],name+': Done = the first places again');await shot('6-again');
   // Reset: maybe a mend first, then the beach's first shape
   for(let i=0;i<2;i++){await p.locator('[data-sand-reset]')[phone?'tap':'click']();await p.waitForTimeout(300);}s=await st();assert.deepEqual([s.goal,s.ball,s.flags.length,s.on.includes(-1)],[s0.goal,s0.ball,0,false],name+': Reset');
   // the new engine's beach is wider than the old plot: the goal goes there and is kept clear, the old place is free, an umbrella is not walked into

@@ -17,12 +17,25 @@
 .top .done.done.done[data-closing=true]{width:48px!important}
 .bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;gap:16px 10px;padding:0 max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));pointer-events:none}
 .tools{display:flex;justify-content:center;gap:8px;width:100%}
-.tools button{flex:0 1 72px;min-width:0;height:72px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);font:inherit;font-size:14px;line-height:1;font-weight:800;cursor:pointer;pointer-events:auto;transition:transform .14s ease-out}
-.tools svg{width:42px;height:40px}
-.tools button[aria-pressed=true]{background:var(--ink);color:#fff8e6;box-shadow:0 5px 0 var(--coral);transform:translateY(-8px)}
-/* SAND-16: the picture's dark handles (Dig, Smooth) on the dark chosen button */.tools button[aria-pressed=true] path[fill="#4a3520"]{fill:#fff8e6}
+.tool{position:relative;flex:0 1 72px;min-width:0}
+.pick{width:100%;height:72px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);font:inherit;font-size:14px;line-height:1;font-weight:800;cursor:pointer;pointer-events:auto;transition:transform .14s ease-out}
+.pick svg{width:42px;height:40px}
+.pick[aria-pressed=true]{background:var(--ink);color:#fff8e6;box-shadow:0 5px 0 var(--coral);transform:translateY(-8px)}
+/* SAND-16: the picture's dark handles (Dig, Smooth) on the dark chosen button */.pick[aria-pressed=true] path[fill="#4a3520"]{fill:#fff8e6}
+/* SAND-24: a tool's two kinds, just above its button; the first and the last tool's stay on the screen */
+.pair{position:absolute;z-index:2;left:50%;bottom:calc(100% + 18px);display:flex;gap:4px;margin-left:-98px;width:196px;box-sizing:border-box;padding:8px 6px 10px;border-radius:22px;background:var(--paper);box-shadow:0 3px 0 var(--paper-deep);pointer-events:auto;transform-origin:50% 110%;animation:pairIn .16s ease-out backwards}
+.pair::after{content:"";position:absolute;left:50%;top:calc(100% + 2px);margin-left:-9px;border:9px solid transparent;border-top-color:var(--paper-deep);border-bottom:0}
+.tool:first-child .pair{left:0;margin-left:0;transform-origin:18% 110%}.tool:first-child .pair::after{left:34px}
+.tool:last-child .pair{left:auto;right:0;margin-left:0;transform-origin:82% 110%}.tool:last-child .pair::after{left:auto;right:25px}
+.pair button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;line-height:1.1;font-weight:800;white-space:nowrap;cursor:pointer}
+.pair i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fffaf0}
+.pair svg{width:42px;height:40px}
+.pair button[aria-pressed=true] i{background:var(--ink);box-shadow:0 0 0 4px var(--coral)}
+.pair button[aria-pressed=true] path[fill="#4a3520"]{fill:#fff8e6}
+.pair button:active i{transform:scale(.95)}
+@keyframes pairIn{from{opacity:0;transform:scale(.7)}}
 /* SAND-10: the bin stands in the tools' middle while a flag is held; it grows when the flag is over it */
-.tools[data-away] button{opacity:0;pointer-events:none}
+.tools[data-away] .tool{opacity:0;pointer-events:none}.tools[data-away] button{pointer-events:none}
 .bin{position:absolute;z-index:1;left:50%;bottom:max(6px,env(safe-area-inset-bottom));width:84px;height:84px;margin-left:-42px;display:grid;place-items:center;border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);pointer-events:none;transform-origin:50% 100%;transition:transform .16s cubic-bezier(.3,1.5,.5,1),background-color .12s;animation:binIn .16s ease-out backwards}
 .bin svg{width:52px;height:52px;overflow:visible}
 .bin[data-sand-bin=hot]{transform:scale(1.32);background:var(--coral);color:#3a1a10;box-shadow:0 3px 0 var(--coral-deep)}
@@ -60,5 +73,5 @@
 @keyframes draw{0%{transform:none;opacity:0}8%{transform:none;opacity:1}65%,86%{transform:translate(var(--dx),var(--dy));opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
 @media(min-width:760px){.top,.group{gap:12px}.top .done.done.done{--navigation-width:92px}.wave{width:76px;height:76px}.wave svg{width:38px;height:32px}}
-@media(max-height:460px){.bottom{gap:10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.tools button{height:62px}.tools svg{height:32px}}
-@media(prefers-reduced-motion:reduce){.line,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.tools button,.bin,.lid{transition:none}.bin{animation:none}}
+@media(max-height:460px){.bottom{gap:10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.pick{height:62px}.pick svg{height:32px}}
+@media(prefers-reduced-motion:reduce){.line,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.pick,.bin,.lid{transition:none}.bin,.pair{animation:none}}

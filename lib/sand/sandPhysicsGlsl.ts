@@ -273,6 +273,14 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);o=WR(c);if(vT.y>.5)r
   else{e*=clamp((b+uP.y-c.r)/.3,0.,1.);c.r+=e;c.g*=max(0.,1.-e*6.);}}
  else if(uMode==14){/* smooth, at three widths at once: sand moves between neighbours, none is made. P = radius, strength 0..1 */
   if(dist(q)<uP.x+uC*6.)for(int s=1;s<6;s+=2)for(int i=0;i<4;i++){ivec2 e=(i==0?X:i==1?-X:i==2?Z:-Z)*s,n=p+e;if(n.x<0||n.y<0||n.x>=uN.x||n.y>=uN.y)continue;c.r+=(RAW(uS,n).r-RAW(uS,p).r)*.075*uP.y*(uP.z>.5?(1.-firm(p))*(1.-firm(n)):1.)*kern(dist(q+vec2(e)*.5*uC)/uP.x);}}
+ else if(uMode==15){/* SAND-24: a rake drawn along its line: the sand under it is levelled (the mean over one tine's width, so older lines go) and pressed into even grooves,
+  * one in the middle. The same line twice changes nothing. P = half width, tine to tine, depth; it keeps off walls, towers and the goal */
+  if(length(q-uKeep.xy)<uKeep.z)return;float d=1e9,s=0.,w=0.;vec2 n=vec2(1.,0.);
+  for(int i=0;i<${MAX_SEGS};i++){if(i>=uSegs)break;vec2 a=q-uSeg[i].xy,ab=uSeg[i].zw-uSeg[i].xy;float L=length(ab);if(L<1e-4)continue;ab/=L;float t=dot(a,ab),e=length(a-ab*clamp(t,0.,L));
+   if(e<d){d=e;n=vec2(-ab.y,ab.x);s=dot(a,n)<0.?-e:e;w=1.-smoothstep(0.,.06,max(i==0?-t:0.,i==uSegs-1?t-L:0.));}}
+  w*=1.-smoothstep(uP.x,uP.x+uP.y*.4,d);if(w<=0.)return;w*=guard(p);float m=0.,b=texelFetch(uB,p,0).r;
+  for(int k=0;k<12;k++){ivec2 e=cl(p+ivec2(round(n*uP.y*((float(k)+.5)/12.-.5)/uC)));m+=clamp(RAW(uS,e).r-texelFetch(uB,e,0).r-c.r+b,-.12,.12)/12.;}
+  c.r+=w*(m-uP.z*cos(s/uP.y*6.2831853));c.g=max(c.g,.47*w);}
  o=WR(c);}`;
 /** water keeps its surface when the sand under it was raised by a tool or replaced by an undo (uAll = and, dug under the sea, the hole is full at once: it swirls, it does not boil) */
 export const REFIT_FS=HEAD+/* glsl */`uniform TEX uW,uS,uOld;uniform float uAll;uniform vec4 uStir,uPush;layout(location=0) out OUT o;

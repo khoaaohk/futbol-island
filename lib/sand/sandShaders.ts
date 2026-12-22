@@ -141,7 +141,7 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
  // SAND-12: what comes out as nothing here is not worked out at all (same picture: a phone's pixels are wider than a grain, most sand is flat or under water)
  float g1=k1>0.?noise(gq*42.):.5,g2=k2>0.?noise(gq*97.)-.5:0.;c*=.965+.07*mix(.5,g1,k1)+.04*g2*k2*(1.+2.*fresh);
  if(b<.99){vec2 q=uPlace.xy+p.x*uPlace.zw+p.y*vec2(-uPlace.w,uPlace.z);vec3 t=beachTone(q,px,uRipple);float sea=smoothstep(2.05,2.7,wet);if(sea>0.)t=mix(t,bedTone(q,t,texture2D(uLace,q*.075).g,smoothstep(.02,-.25,slopeAt(p)-uSea),px,uRipple),sea);c*=mix(t,vec3(1.),b);}// SAND-20: the island's own broad fields of light and dark and its wind lines, going on where they are outside, and on under the water
- if(k3>0.){vec2 gp=gq*26.,gi=floor(gp);float gh=hash(gi),gd=length(fract(gp)-.25-.5*vec2(hash(gi+3.1),hash(gi+7.7))),line=smoothstep(.02,.12,wet)*(1.-smoothstep(.25,.6,wet)),
+ if(k3>0.){vec2 gp=gq*26.,gi=floor(gp);float gh=hash(gi),gd=length(fract(gp)-.25-.5*vec2(hash(gi+3.1),hash(gi+7.7))),line=smoothstep(.02,.12,wet)*(1.-smoothstep(.25,.6,wet))*(1.-b),
   sp=step(.984-.1*line,gh)*smoothstep(.2,.1,gd),sh2=step(.996,hash(gi+11.3))*smoothstep(.16,.08,gd);
  c*=1.-(.14*(1.-wet)+.2*line)*sp*k3;c+=vec3(.1,.09,.07)*sh2*(1.-wet)*k3;}// line: the grains the water leaves at its highest mark
  float lay=max(pk,.45*smoothstep(.05,.12,built));/* SAND-20: a ruin still shows a little of them */if(b*lay>0.&&n.y<.86){float ly=built*12.+.5*noise(p*2.3)+.25*noise(gq*vec2(5.,2.));c*=1.-.075*b*lay*(1.-smoothstep(.45,.86,n.y))/* on steep sides only: on a worn top they were rings */*smoothstep(.45,.7,abs(fract(ly)*2.-1.))*(.25+.75*noise(vec2(gq.x*3.1,floor(ly)*4.7)));}// packed sand shows its layers: uneven, here and there
@@ -188,7 +188,7 @@ float pathOf(float d,vec3 view){float k=length(view.xz)/max(view.y,.3)*BEND;retu
 #else
 #define OUTAT(p) max(0.,-(p).y)
 #endif
-vec3 throughWater(vec3 c,float L,float silt,vec2 p){c=beachWater(c,L,clamp((uSea-slopeAt(p))*10.,0.,3.)+OUTAT(p),uSandCol*.95,uSeaCol,uDeepCol);return mix(c,uSandCol*.95,silt*(1.-exp(-L*9.))*mix(.05,.02,gLift));}
+vec3 throughWater(vec3 c,float L,float silt,vec2 p){c=beachWater(c,L,clamp((uSea-slopeAt(p))*10.,0.,3.)+OUTAT(p),gLift,uSandCol*.95,uSeaCol,uDeepCol);return mix(c,uSandCol*.95,silt*(1.-exp(-L*9.))*mix(.025,.0,gLift));}
 // The foam. fo = the foam texture (R fresh, G what is left, BA how far this water came), q = the place this water came from (the froth is
 // fixed there, so it rides), d = depth, away = metres to the water's edge, adv = how fast the water runs towards the dry side (m/s), px = metres a pixel covers.
 // Returns how covering it is, how lit it is (0 its shaded underside .. 1 the sun's side), and the soft shadow it throws beside itself.
@@ -288,9 +288,10 @@ void main(){dissolve();
  vec3 n=normalize(vec3(sandH(p-vec2(e,0.))-sandH(p+vec2(e,0.)),2.*e,sandH(p-vec2(0.,e))-sandH(p+vec2(0.,e))));
 #endif
  vec3 view=normalize(uEye-vPos);
- // SAND-20: what a wave leaves of a wall is worn sand, not dough: its loose sides are crumbled, clod by clod
- float worn=smoothstep(.03,.1,built)*(1.-smoothstep(.35,.65,pk))*(1.-smoothstep(.02,.045,px));if(worn>.01){vec2 q=p+built*vec2(.7,-.5);n=normalize(n+vec3(noise(q*8.)-.5+.7*(noise(q*21.)-.5),0.,noise(q*8.+31.)-.5+.7*(noise(q*21.+17.)-.5))*.36*worn);}
- vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*cool(contact(p,built))*(1.+.1*worn*(noise(p*13.)-.5));
+ // SAND-20: what a wave leaves of a wall is plain smooth wet sand in soft rounded slumps, with a few larger crumbs at its foot only (a fine crumble all over looked like fur)
+ float worn=smoothstep(.03,.1,built)*(1.-smoothstep(.35,.65,pk));if(worn>.01)n=normalize(n+vec3(noise(p*2.6)-.5,0.,noise(p*2.6+31.)-.5)*.1*worn);
+ float foot=smoothstep(.015,.035,built)*(1.-smoothstep(.07,.12,built))*(1.-smoothstep(.35,.65,pk))*smoothstep(.985,.95,n.y)*(1.-smoothstep(.012,.03,px));if(foot>.01){vec2 q=p*7.,i=floor(q);float h=hash(i+2.7);if(h>.8){vec2 o=fract(q)-.35-.3*vec2(hash(i+5.1),hash(i+8.3));float r=.16+.8*(h-.8);n=normalize(n+vec3(o.x,0.,o.y)/r*.55*foot*smoothstep(r,r*.7,length(o)));}}
+ vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*cool(contact(p,built));
 #ifdef PHYS
  {/* a trench: a damp browner floor, darker sides, a light crumbly lip */float pit=smoothstep(.03,.15,-built),lip=smoothstep(.015,.07,-min(min(bL,bR),min(bD,bU)))*(1.-pit);
   if(pit+lip>.01){c=mix(c,c*vec3(.86,.82,.8),.8*pit);c*=1.+.12*lip*(.5+noise(p*19.))-.3*pit*(1.-n.y);}}
@@ -449,14 +450,14 @@ void main(){
 export const TOWER_VERT=VERT_HEAD+DRUM_AT+/* glsl */`
 varying vec3 vN;
 void main(){
- vec4 q=instanceMatrix*vec4(position,1.);vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
- vec2 e=r>1e-4?a/r:vec2(0.);a+=e*.006*(sin(q.x*21.+q.z*13.+c.x*5.)+sin(q.z*27.-q.y*17.+c.y*3.));/* patted by hand: no edge is quite even */if(position.y>1.001){float t=floor(atan(position.x,position.z)/1.0471976+.5)*1.0471976;e=vec2(sin(t),cos(t));r=.31;}/* a battlement sinks as one piece, never as fins *//* the core, and the rim with some slack: the field's cells are 5-8 cm */float rs=position.y>1.001?.42:r,lim=min(sandH(c+e*min(rs*.4,.15))+.04,sandH(c+e*min(rs*.62,.25))+.2),gone=top-lim;{float s=.24*smoothstep(.5,.78,gone/max(.1,top-g));lim-=s;gone+=s;}/* most of it gone: the drum leaves the rest to the sand, a soft mound with no rim */
+ vec4 q=instanceMatrix*vec4(position,1.);float S=length(instanceMatrix[0].xyz);/* SAND-24: 1, a small tower .65 */vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
+ vec2 e=r>1e-4?a/r:vec2(0.);a+=e*.006*(sin(q.x*21.+q.z*13.+c.x*5.)+sin(q.z*27.-q.y*17.+c.y*3.));/* patted by hand: no edge is quite even */if(position.y>1.001){float t=floor(atan(position.x,position.z)/1.0471976+.5)*1.0471976;e=vec2(sin(t),cos(t));r=.31*S;}/* a battlement sinks as one piece, never as fins *//* the core, and the rim with some slack: the field's cells are 5-8 cm */float rs=position.y>1.001?.42*S:r,lim=min(sandH(c+e*min(rs*.4,.15*S))+.04,sandH(c+e*min(rs*.62,.25*S))+.2*S),gone=top-lim;{float s=.24*S*smoothstep(.5,.78,gone/max(.1,top-g));lim-=s;gone+=s;}/* most of it gone: the drum leaves the rest to the sand, a soft mound with no rim */
  // the side: how much sand is left at its middle radius, against a whole drum
- float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,whole-side)*smoothstep(.0,.05,r):0.;
+ float side=builtAt(c+e*.33*S),whole=min(.44*S,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,(whole-side)/S)*smoothstep(.0,.05,r):0.;
  q.xz=c+a*(1.-.34*thin);
  float body=min(q.y,top),crown=max(0.,q.y-top)*(1.-smoothstep(.015,.09,gone));
  q.y=min(body,lim-.07*smoothstep(.03,.16,gone))+crown;
- /* SAND-12: once one side has gone, the whole drum gives way to the sand's own surface, or its other half stands there as a thin shell */{float full=min(.5,max(.05,top-.04-g)),l=min(min(builtAt(c+vec2(.3,0.)),builtAt(c-vec2(.3,0.))),min(builtAt(c+vec2(0.,.3)),builtAt(c-vec2(0.,.3)))),m=smoothstep(.06,.2,full-l);q.y=mix(q.y,min(q.y,sandH(q.xz)-.06-.6*smoothstep(.7,1.,m)),m);gone=max(gone,m*.2);}
+ /* SAND-12: once one side has gone, the whole drum gives way to the sand's own surface, or its other half stands there as a thin shell */{float full=min(.5*S,max(.05,top-.04-g)),R=.3*S,l=min(min(builtAt(c+vec2(R,0.)),builtAt(c-vec2(R,0.))),min(builtAt(c+vec2(0.,R)),builtAt(c-vec2(0.,R)))),m=smoothstep(.06,.2,(full-l)/S);q.y=mix(q.y,min(q.y,sandH(q.xz)-.06-.6*smoothstep(.7,1.,m)),m);gone=max(gone,m*.2);}
  vec3 n=normalize(mat3(instanceMatrix)*normal);float k=smoothstep(.02,.12,gone);
  if(k>0.){float d=.09;vec2 p=q.xz;n=normalize(mix(n,normalize(vec3(sandH(p-vec2(d,0.))-sandH(p+vec2(d,0.)),2.*d,sandH(p-vec2(0.,d))-sandH(p+vec2(0.,d)))),k));}
  vN=n*(1.+4.*smoothstep(.0,.05,gone));/* longer = worn: TOWER_FRAG cuts nothing out of it */// SAND-4's sand (TOWER_FRAG) lights it and wets its foot

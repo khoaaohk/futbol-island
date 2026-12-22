@@ -110,24 +110,19 @@ ok('5 bounded cost',()=>{const time=g=>{const sim=S.createSandSim(g);sim.tower(8
  const fine=time(S.GRID_FINE),light=time(S.GRID_LIGHT);assert.ok(fine[3]<fine[0]*2.5+.5,'a step does not get slower as the waves go on');assert.ok(light[3]<fine[3],'the light grid is cheaper');assert.ok(fine[3]<25);
  console.log(`   step ms: fine ${fine[3].toFixed(2)}, light ${light[3].toFixed(2)}`);});
 
-ok('6 plan: undo, reset, save',()=>{mem.clear();const spot=P.sandSpot('north-west'),sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.startWaves(2,0);run(sim,40);
+ok('6 plan: undo, reset',()=>{mem.clear();const spot=P.sandSpot('north-west'),sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.startWaves(2,0);run(sim,40);
  const stroke=f=>{plan.begin();const r=f();plan.end(r!==null&&!Number.isNaN(r));};const v=sim.volume(),t=up(sim),w0=water(sim);
  // undo in the middle of a wave: the stroke goes, the sea's work stays, the waves go on
  sim.bigWave();run(sim,3);stroke(()=>sim.tower(8,6));assert.equal(up(sim),t+1);assert.equal(plan.mine,true);run(sim,1);const wa=water(sim),lost=sim.lost;assert.equal(plan.undo(),true);
  finite(sim);assert.ok(water(sim)<=wa+1e-6&&water(sim)>wa*.7,'undo makes no water');assert.ok(up(sim)<=t&&!sim.towers.some(q=>Math.hypot(q.x-8,q.z-6)<.1));assert.equal(sim.waves,true);assert.equal(plan.mine,false);assert.ok(Math.abs(sim.volume()+sim.lost-v)<.25,'only that stroke is undone');
  stroke(()=>{for(let i=0;i<6;i++)sim.dig(8,6,.42,.06);return 1;});const c=Math.floor(6/sim.cell)*sim.grid.cols+Math.floor(8/sim.cell),low=sim.h[c];plan.undo();assert.ok(sim.h[c]>low+.1,'an undone hole is filled');run(sim,2);finite(sim);
- // a wall, then a lot of sea: what is saved is the castle as built
+ // a wall, then a lot of sea: the plan stays the castle as built
  stroke(()=>sim.wall(7,7.5,9,7.5,'m'));const built=Float32Array.from(plan.castle.h);sim.bigWave();run(sim,8);sim.bigWave();run(sim,5);assert.deepEqual(plan.castle.h,built,'the sea never touches the plan');assert.ok(plan.missing()>Q.MEND_FROM);
- P.saveSpot(sim,spot,plan.castle);const saved=JSON.parse(mem.get(P.SAND_SAVE_KEY)).spots['north-west'];assert.ok(!('s' in saved));const b=S.createSandSim(S.GRID_LIGHT);assert.equal(P.loadSpot(b,spot),true);let vol=0;for(let i=0;i<built.length;i++)vol+=built[i]-sim.base[i];near(b.volume(),vol*sim.cell*sim.cell,.05,'loaded = as built, not the ruin');assert.equal(b.towers.length,4,'every tower is back');
  // reset in the middle of a wave mends; undo of the reset; reset with nothing to mend = the shape this beach started with
  const ruin=sim.h.slice(),wb=water(sim);assert.equal(plan.reset(spot.preset),'mended');finite(sim);assert.ok(water(sim)<=wb+1e-6,'reset makes no water');assert.deepEqual(sim.h,built);assert.equal(up(sim),4);assert.equal(sim.waves,true);
- plan.undo();assert.deepEqual(sim.h,ruin,'reset can be undone');plan.reset(spot.preset);assert.equal(plan.reset(spot.preset),'fresh');assert.equal(plan.mine,false);near(sim.volume(),castle('north-west').volume(),1e-3,'the first shape');plan.undo();assert.equal(plan.mine,true);assert.deepEqual(sim.h,built);run(sim,20);finite(sim);
- // other grid, preview, old saves (with sand and best), broken saves
- const f=S.createSandSim(S.GRID_FINE);assert.equal(P.loadSpot(f,spot),true);near(f.volume(),b.volume(),b.volume()*.15,'the fine grid shows the same castle');assert.ok(P.previewField(spot).towers.length>=3);assert.ok(mem.get(P.SAND_SAVE_KEY).length<40000);
- saved.s=.35;saved.b=4;delete saved.w;mem.set(P.SAND_SAVE_KEY,JSON.stringify({v:1,spots:{'north-west':saved},paid:{day:'d0',n:3}}));const o=S.createSandSim(S.GRID_LIGHT);assert.equal(P.loadSpot(o,spot),true,'an old save loads');near(o.volume(),b.volume(),1e-6,'the same castle');
- mem.set(P.SAND_SAVE_KEY,'{"v":1,"spots":{"north-west":{"c":3,"r":3,"h":"!!","t":[],"s":1}}}');assert.equal(P.loadSpot(S.createSandSim(S.GRID_LIGHT),spot),false,'a broken save = the coach shape');});
+ plan.undo();assert.deepEqual(sim.h,ruin,'reset can be undone');plan.reset(spot.preset);assert.equal(plan.reset(spot.preset),'fresh');assert.equal(plan.mine,false);near(sim.volume(),castle('north-west').volume(),1e-3,'the first shape');plan.undo();assert.equal(plan.mine,true);assert.deepEqual(sim.h,built);run(sim,20);finite(sim);});
 
-ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,8);const ids=new Set(P.SAND_SPOTS.map(s=>s.id));assert.equal(ids.size,8);for(const id of ['north-west','north-east','palm-coast','south-east','coral-cay','summit'])assert.ok(ids.has(id),'a castle saved at '+id+' keeps its beach');assert.equal(P.SAND_SPOTS.filter(s=>s.bar).length,1);
+ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,8);const ids=new Set(P.SAND_SPOTS.map(s=>s.id));assert.equal(ids.size,8);for(const id of ['north-west','north-east','palm-coast','south-east','coral-cay','summit'])assert.ok(ids.has(id),id);assert.equal(P.SAND_SPOTS.filter(s=>s.bar).length,1);
  for(const s of P.SAND_SPOTS){near(Math.hypot(s.sx,s.sz),1,.01,s.id+' sea direction');assert.ok(s.title.length<=26&&s.lesson.length<=64,s.id+' text fits a phone');
   if(s.bar){/* SAND-13: wider than the classic plot; its preview comes from its own lines */const f=P.previewField(s);assert.equal(f.towers.length,s.preset.towers.length);assert.ok(Math.max(...f.bump)>.5);continue;}
   const sim=S.createSandSim(S.GRID_LIGHT);P.applyPreset(sim,s.preset);assert.equal(sim.towers.length,s.preset.towers.length,s.id+': every tower stands');
@@ -192,14 +187,13 @@ ok('10 half float: detail kernel mirror',()=>{
  assert.ok(hd.top>.8,'a dry packed tower stands in half float ('+hd.top.toFixed(3)+')');near(hd.top,fd.top,.01,'half = float for a standing tower');
  assert.ok(hw.foot>hd.foot*1.03&&hw.top<hd.top,'under water the tower slumps: its foot spreads ('+hd.foot+' -> '+hw.foot+' cells; the 12.5 cm sim + the coupling carry the macro collapse)');});
 
-ok('11 the tide: five minutes after leaving, the starting castle is back',()=>{mem.clear();const T=require(path.join(ROOT,'lib/sand/sandTide.ts')),spot=P.sandSpot('summit'),other=P.sandSpot('sandbar'),t0=1e12,min=60000;
- assert.equal(T.TIDE_MS,5*min);assert.ok(fs.readFileSync(path.join(ROOT,'lib/sand/sandProps.ts'),'utf8').includes(`SAND_PROPS_KEY='${T.PROPS_KEY}'`),'the same props key');
- const build=s=>{const sim=S.createSandSim(S.GRID_LIGHT);sim.reset();sim.tower(5,6,0,true);P.saveSpot(sim,s);},mine=s=>P.loadSpot(S.createSandSim(S.GRID_LIGHT),s);
- build(spot);build(other);mem.set(T.PROPS_KEY,JSON.stringify({summit:{a:1},sandbar:{a:1}}));
- assert.equal(T.washed(spot,t0+99*min),false,'no clock while building: nothing is reset');T.leave('summit',t0);
- assert.equal(T.washed(spot,t0+4.9*min),false);assert.ok(mine(spot),'it stands for five minutes');
- T.leave('summit',t0+4*min);assert.equal(T.washed(spot,t0+6*min),false,'coming back and leaving again starts a new clock');
- assert.equal(T.washed(spot,t0+9*min),true);assert.equal(mine(spot),false,'the starting castle');assert.deepEqual(Object.keys(JSON.parse(mem.get(T.PROPS_KEY))),['sandbar'],'its goal and flags too, no other beach');assert.ok(mine(other));
- assert.equal(T.washed(spot,t0+99*min),false,'once');T.openTide(t0);assert.equal(T.washed(other,t0+4*min),false);assert.equal(T.washed(other,t0+5*min),true,'an older save gets its clock when the island opens');});
+ok('11 no castle is kept (owner, Dec 22): Done gives the beach its starting castle back',()=>{const src=f=>fs.readFileSync(path.join(ROOT,'lib/sand',f),'utf8');
+ // old saves go, today's paid runs and the seen hints stay
+ mem.clear();mem.set(P.SAND_SAVE_KEY,JSON.stringify({v:1,spots:{summit:{c:3,r:3,h:'AAAA',t:[]}},paid:{day:'d1',n:3}}));for(const k of ['fi2-sand-wide-v1','fi2-sand-props-v1','fi2-sand-left'])mem.set(k,'{"summit":1}');mem.set('fi2-sand-hold','1');
+ P.forgetCastles();assert.deepEqual([...mem.keys()].sort(),[P.SAND_SAVE_KEY,'fi2-sand-hold'].sort());assert.deepEqual(JSON.parse(mem.get(P.SAND_SAVE_KEY)),{v:1,paid:{day:'d1',n:3}});assert.equal(P.takePaidRun('d1'),false,'no fresh rewards out of it');
+ mem.set(P.SAND_SAVE_KEY,'{"v":1,"paid":"x"}');P.forgetCastles();assert.equal(P.takePaidRun('d1'),true,'a broken one = none');mem.clear();P.forgetCastles();assert.equal(mem.size,0,'nothing is written for nothing');
+ // the island always shows the starting castle; nothing in the room or the engines writes a castle
+ for(const s of P.SAND_SPOTS)assert.equal(P.previewField(s).towers.length,s.preset.towers.length,s.id);
+ for(const f of ['sandRoom.ts','sandEngine.ts','sandEnginePhysics.ts','sandProps.ts','sandIsland.ts','sandPreview.ts'])assert.ok(!/localStorage|setItem|sessionStorage|indexedDB/.test(src(f)),f+' stores nothing');});
 
 console.log(`sand-sim: ${passed} checks passed`);
