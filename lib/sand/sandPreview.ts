@@ -12,7 +12,7 @@
 import * as T from 'three';
 import {BALL_HOME,BALL_R,loadProps} from './sandProps';
 import {propShapes,type Part} from './sandPropShapes';
-import {GOAL,TOWER_FOOT,WALLS,wallAt,wallEdge,wallPhase,crenAt,baseAt} from './sandSim';
+import {GOAL,TOWER_FOOT,towerSize,flagSize,WALLS,wallAt,wallEdge,wallPhase,crenAt,baseAt} from './sandSim';
 import {distanceToLand} from '../town/landmass';
 import {spotToWorld,type PreviewField,type SandSpot} from './sandSpots';
 
@@ -83,8 +83,8 @@ function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Gene
  const at=(x:number,z:number)=>{const u=Math.max(0,Math.min(n-.001,(x-x0)*iq)),v=Math.max(0,Math.min(n-.001,(z-z0)*iq)),i=u|0,j=v|0,a=u-i,b=v-j,c=j*N+i;return (H[c]*(1-a)+H[c+1]*a)*(1-b)+(H[c+N]*(1-a)+H[c+N+1]*a)*b;};
 
  // ---- a tower that stands is drawn as a drum over its own sand; of one that fell the sand is what is left
- const towers=f.towers.map(t=>({t,gy:Math.max(0,t.g-baseAt(t.z)),top:0})).filter(o=>{o.top=o.gy+o.t.h;let a=0;for(let i=0;i<6;i++)a+=at(o.t.x+Math.sin(i*1.0472)*.168,o.t.z+Math.cos(i*1.0472)*.168)/6;return f.loose||a>o.top-.3;}),stands=new Set(towers.map(o=>o.t));
- for(const {t} of towers){const [i0,i1]=span(t.x,t.x,TOWER_FOOT.r,x0),[j0,j1]=span(t.z,t.z,TOWER_FOOT.r,z0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const r=Math.hypot(x0+i*q-t.x,z0+j*q-t.z),g=Math.max(0,Math.min(1,(TOWER_FOOT.r-r)/(TOWER_FOOT.r-.42))),c=j*N+i;if(f.loose){const y=TOWER_FOOT.h*g*g;if(y>H[c]){H[c]=y;K[c]=1;}}}}
+ const towers=f.towers.map(t=>({t,gy:Math.max(0,t.g-baseAt(t.z)),top:0,S:towerSize(t)})).filter(o=>{o.top=o.gy+o.t.h;let a=0;for(let i=0;i<6;i++)a+=at(o.t.x+Math.sin(i*1.0472)*.168*o.S,o.t.z+Math.cos(i*1.0472)*.168*o.S)/6;return f.loose||a>o.top-.3*o.S;}),stands=new Set(towers.map(o=>o.t));
+ for(const {t,S} of towers){const [i0,i1]=span(t.x,t.x,TOWER_FOOT.r,x0),[j0,j1]=span(t.z,t.z,TOWER_FOOT.r,z0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const r=Math.hypot(x0+i*q-t.x,z0+j*q-t.z)/S,g=Math.max(0,Math.min(1,(TOWER_FOOT.r-r)/(TOWER_FOOT.r-.42))),c=j*N+i;if(f.loose){const y=TOWER_FOOT.h*S*g*g;if(y>H[c]){H[c]=y;K[c]=1;}}}}
 
  // ---- what each lattice point shows: its height (under the beach where nobody built) and its tone
  const on=new Uint8Array(N*N),hole=new Float32Array(N*N).fill(9),/** how far a point lies inside the sheet's rim (m) */rim=new Float32Array(N*N);for(let j=1;j<n;j++)for(let i=1;i<n;i++){const c=j*N+i,h=H[c];if(h>.004)on[c]|=1;if(h<-.045)hole[c]=0;}yield;
@@ -99,8 +99,8 @@ function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Gene
    else {/* the shade in a corner (sandShaders.ts contact) */const x=x0+i*q,z=z0+j*q;let a=0;for(const [u,v] of [[1,.3],[-.3,1],[-1,-.3],[.3,-1]])a+=Math.max(0,Math.min(1,(at(x+u*.13,z+v*.13)-h-.03)*2.6))+Math.max(0,Math.min(1,(at(x+u*.3,z+v*.3)-h-.05)*1.3));tone[c]=1-Math.min(1,a*.4)*mix(.3,.1,ss(.03,.14,h))*ss(.012,.05,h);
     /* a steep side a little darker than what looks up: the island's flat light shows both alike, and the battlements read as loose stones on a ridge */const gx=(H[c+1]-H[c-1])*iq*.5,gz=(H[c+N]-H[c-N])*iq*.5;tone[c]*=1-.13*ss(.5,2,Math.hypot(gx,gz))*ss(.05,.16,h);
     /* by the water low sand is wet, as the beach beside it */tone[c]*=1-.13*(1-ss(.2,1.8,J[c]))*(1-ss(.05,.3,h));/* a hole has a light lip */if(hole[c]<.2)tone[c]*=1+.09*ss(0,.05,hole[c])*(1-ss(.08,.2,hole[c]));}}if(j%24===0)yield;}
- for(const {t,gy} of towers){/* the sand of the drum itself ends in a ring of teeth just outside the drawn drum, worst between two towers: there it is no higher than the sand further out */const [i0,i1]=span(t.x,t.x,.55,x0),[j0,j1]=span(t.z,t.z,.55,z0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*N+i,u=x0+i*q-t.x,v=z0+j*q-t.z,r=Math.hypot(u,v);if(r<.38||r>=.55||Y[c]<=gy+.1)continue;const x=t.x+u/r*.58,z=t.z+v/r*.58;Y[c]=Math.min(Y[c],Math.max(gy+.1,towers.some(o=>o.t!==t&&Math.hypot(o.t.x-x,o.t.z-z)<.56)?0:at(x,z)+.03));}}
- for(const {t} of towers){/* under a drum the sand is not seen */const [i0,i1]=span(t.x,t.x,.38,x0),[j0,j1]=span(t.z,t.z,.38,z0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(Math.hypot(x0+i*q-t.x,z0+j*q-t.z)<.38){Y[j*N+i]=Math.min(Y[j*N+i],TOWER_FOOT.h);tone[j*N+i]=1;}}
+ for(const {t,gy,S} of towers){/* the sand of the drum itself ends in a ring of teeth just outside the drawn drum, worst between two towers: there it is no higher than the sand further out */const [i0,i1]=span(t.x,t.x,.55*S,x0),[j0,j1]=span(t.z,t.z,.55*S,z0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*N+i,u=x0+i*q-t.x,v=z0+j*q-t.z,r=Math.hypot(u,v);if(r<.38*S||r>=.55*S||Y[c]<=gy+.1*S)continue;const x=t.x+u/r*.58*S,z=t.z+v/r*.58*S;Y[c]=Math.min(Y[c],Math.max(gy+.1*S,towers.some(o=>o.t!==t&&Math.hypot(o.t.x-x,o.t.z-z)<.56*o.S)?0:at(x,z)+.03));}}
+ for(const {t,S} of towers){/* under a drum the sand is not seen */const [i0,i1]=span(t.x,t.x,.38,x0),[j0,j1]=span(t.z,t.z,.38,z0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(Math.hypot(x0+i*q-t.x,z0+j*q-t.z)<.38*S){Y[j*N+i]=Math.min(Y[j*N+i],TOWER_FOOT.h*S);tone[j*N+i]=1;}}
 
  // ---- the net: how wrong a triangle is if it is not cut (its height, and the tone of a painted hole), from the smallest up
  const err=new Float32Array(N*N),tris=n*n*2-2,parents=tris-n*n;
@@ -119,21 +119,21 @@ function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Gene
      /* the light falls on the broad form (over 5 cells), low and loose sand is lit softly: the island's light has steps, each small slope became a hard patch */k=ss(.02,.22,h)*mix(.45,1,ss(.3,.7,K[c])),wide=!up&&i>1&&j>1&&i<n-1&&j<n-1,ux=wide?(H[c+2]-H[c-2]+H[c+N+2]-H[c+N-2]+H[c-N+2]-H[c-N-2])*iq/12:gx,uz=wide?(H[c+2*N]-H[c-2*N]+H[c+2*N+1]-H[c-2*N+1]+H[c+2*N-1]-H[c-2*N-1])*iq/12:gz;
     return id[c]=v(x0+i*q,Y[c],z0+j*q,-ux*k,1,-uz*k,wet[c]>.004?[mix(base[0],TEAL[0],wet[c])*tone[c],mix(base[1],TEAL[1],wet[c])*tone[c],mix(base[2],TEAL[2],wet[c])*tone[c]]:H[c]<-.02?[base[0]*tone[c],base[1]*tone[c]*(1-.07*ss(.02,.09,-H[c])),base[2]*tone[c]*(1-.12*ss(.02,.09,-H[c]))]:mul(base,tone[c]),up?0:ss(.03,.14,h)*K[c]*(1-ss(.45,.8,l)),(on[c]&2)&&h<.03?ss(0,.28,rim[c]):1);};
   let low=0;for(const tall of [false,true]){if(tall)low=I.length;for(let k=0;k<faces.length;k+=3){if(Math.max(Y[faces[k]],Y[faces[k+1]],Y[faces[k+2]])>.24!==tall)continue;const a=corner(faces[k]),b=corner(faces[k+1]),d=corner(faces[k+2]),ux=P[b*3]-P[a*3],uz=P[b*3+2]-P[a*3+2],wX=P[d*3]-P[a*3],wZ=P[d*3+2]-P[a*3+2];if(uz*wX-ux*wZ>0)I.push(a,b,d);else I.push(a,d,b);if(k%6000===0)yield;}}lowest=low;}yield;
- const sand=I.length/3,put=(g:T.BufferGeometry,x:number,y:number,z:number,c?:V3,rot=0,tall=1,rib=0)=>{const p=g.attributes.position,w=g.attributes.normal,k=g.attributes.color,o=P.length/3,cs=Math.cos(rot),sn=Math.sin(rot);
-  for(let i=0;i<p.count;i++){const X=p.getX(i),Z=p.getZ(i),a=w.getX(i),b=w.getZ(i);v(x+X*cs+Z*sn,y+p.getY(i)*tall,z-X*sn+Z*cs,a*cs+b*sn,w.getY(i),-a*sn+b*cs,c??[k.getX(i),k.getY(i),k.getZ(i)],rib);}
+ const sand=I.length/3,put=(g:T.BufferGeometry,x:number,y:number,z:number,c?:V3,rot=0,tall=1,rib=0,S=1)=>{const p=g.attributes.position,w=g.attributes.normal,k=g.attributes.color,o=P.length/3,cs=Math.cos(rot),sn=Math.sin(rot);
+  for(let i=0;i<p.count;i++){const X=p.getX(i),Z=p.getZ(i),a=w.getX(i),b=w.getZ(i);v(x+(X*cs+Z*sn)*S,y+p.getY(i)*tall,z+(Z*cs-X*sn)*S,a*cs+b*sn,w.getY(i),-a*sn+b*cs,c??[k.getX(i),k.getY(i),k.getZ(i)],rib);}
   if(g.index)for(let i=0;i<g.index.count;i++)I.push(o+g.index.getX(i));else for(let i=0;i<p.count;i++)I.push(o+i);};
  // ---- the drums, their battlements (sandRoom.ts towerGeo: its proportions, from .4 m under the ground up)
  const many=towers.length>30?2:towers.length>14?1:0/* the more towers, the fewer triangles each */,seg=[size.seg,Math.min(size.seg,18),9][many],box=softBox([size.cut,Math.min(1,size.cut),0][many]),prof:readonly (readonly [number,number,number])[]=/* radius, share of the height, how far it looks up */[[.455,.35,.06],[.445,.5,.07],[.43,.7,.08],[.415,.9,.1],[.405,.96,.35],[.385,.99,.75],[.35,1,1]];
- for(const {t,gy,top} of towers){o=[t.x,t.z];const foot=gy-.4,tall=top-foot,rows:[number,number,number,number][]=[[.47,Math.min(gy,.03)-.08,.05,.86],[.462,gy+.03,.05,.88],[.457,gy+.13,.05,1],...prof.filter(p=>foot+p[1]*tall>gy+.18).map(([r,k,u])=>[r,foot+k*tall,u,1] as [number,number,number,number])];let was:number[]|null=null;
-  for(const [r,y,u,k] of rows){const now:number[]=[];for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,s=Math.sin(a),c=Math.cos(a);now.push(v(t.x+s*r,y,t.z+c*r,s*(1-u),u,c*(1-u),mul(base,k),u<.3?1:0));}if(was)for(let i=0;i<seg;i++){const j=(i+1)%seg;I.push(was[i],was[j],now[j],was[i],now[j],now[i]);}was=now;}
+ for(const {t,gy,top,S} of towers){o=[t.x,t.z];const foot=gy-.4*S,tall=top-foot,rows:[number,number,number,number][]=[[.47,Math.min(gy,.03)-.08,.05,.86],[.462,gy+.03*S,.05,.88],[.457,gy+.13*S,.05,1],...prof.filter(p=>foot+p[1]*tall>gy+.18*S).map(([r,k,u])=>[r,foot+k*tall,u,1] as [number,number,number,number])];let was:number[]|null=null;
+  for(const [r,y,u,k] of rows){const now:number[]=[];for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,s=Math.sin(a),c=Math.cos(a);now.push(v(t.x+s*r*S,y,t.z+c*r*S,s*(1-u),u,c*(1-u),mul(base,k),u<.3?1:0));}if(was)for(let i=0;i<seg;i++){const j=(i+1)%seg;I.push(was[i],was[j],now[j],was[i],now[j],now[i]);}was=now;}
   {const m=v(t.x,top-.005,t.z,0,1,0,mul(base,.95));for(let i=0;i<seg;i++)I.push(was![i],was![(i+1)%seg],m);}
-  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;put(box,t.x+Math.sin(a)*.31,foot+1.06*tall,t.z+Math.cos(a)*.31,base,a,tall);}yield;}
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;put(box,t.x+Math.sin(a)*.31*S,foot+1.06*tall,t.z+Math.cos(a)*.31*S,base,a,tall,0,S);}yield;}
  box.dispose();
- const flag=(x:number,y:number,z:number,colour:number)=>{o=[x,z];const c=lin(FLAGS[colour%FLAGS.length]),pole=new T.BoxGeometry(.035,.8,.035);put(pole,x,y+.4,z,lin('#6b4d33'));pole.dispose();
+ const flag=(x:number,y:number,z:number,colour:number,S=1)=>{o=[x,z];const c=lin(FLAGS[colour%FLAGS.length]),pole=new T.BoxGeometry(.035*S,.8*S,.035*S);put(pole,x,y+.4*S,z,lin('#6b4d33'));pole.dispose();
   // a pennant with a little belly
-  const row=[[0,.79,.49,0],[.24,.725,.55,.045],[.52,.645,.645,-.015]].map(([u,a,b,w])=>[v(x+u,y+a,z+w,-.15,.25,1,c),v(x+u,y+b,z+w,-.15,.25,1,mul(c,.86))]);for(const [a,b] of [[row[0],row[1]],[row[1],row[2]]])I.push(a[0],a[1],b[1],a[0],b[1],b[0]);};
+  const row=[[0,.79,.49,0],[.24,.725,.55,.045],[.52,.645,.645,-.015]].map(([u,a,b,w])=>[v(x+u*S,y+a*S,z+w*S,-.15,.25,1,c),v(x+u*S,y+b*S,z+w*S,-.15,.25,1,mul(c,.86))]);for(const [a,b] of [[row[0],row[1]],[row[1],row[2]]])I.push(a[0],a[1],b[1],a[0],b[1],b[0]);};
  const g=(x:number,z:number)=>Math.max(0,at(x,z)),once=(q:T.BufferGeometry,...a:[number,number,number,V3?])=>{put(q,...a);q.dispose();};
- for(const t of f.towers)if(t.flag>=0)flag(t.x,stands.has(t)?Math.max(0,t.g-baseAt(t.z))+t.h-.05:g(t.x,t.z)-.22,t.z,t.flag);
+ for(const t of f.towers)if(t.flag>=0)flag(t.x,stands.has(t)?Math.max(0,t.g-baseAt(t.z))+t.h-.05:g(t.x,t.z)-.22,t.z,t.flag,flagSize(t));
  // ---- the goal, the ball, the flags in the sand, the bucket
  let solid=0;
  {const shape=propShapes(merge);o=[ball[0],ball[1]];const gy=Math.min(g(goal[0]-.9,goal[1]+.1),g(goal[0]+.9,goal[1]+.1));shape.shadow.dispose();shape.ring.dispose();once(shape.ball,ball[0],g(ball[0],ball[1])+BALL_R-.01,ball[1]);for(const o of props?.f??[])flag(o[0],g(o[0],o[1])-.03,o[1],o[2]);

@@ -8,7 +8,7 @@
  *    things that step moved, so taking back a wall does not move a ball that rolled off since;
  *  - they are saved beside the castle under their own key: both engines read the same one, and an old castle has the old places.
  */
-import {GOAL,BALL_OUT,TOWER,TOWER_GOAL,wallEdge,type SandTower,type SandWallSeg} from './sandSim';
+import {GOAL,BALL_OUT,TOWER,towerGoal,towerSize,wallEdge,type SandTower,type SandWallSeg} from './sandSim';
 
 export type Spot={x:number;z:number};
 /** Never changed in place (undo steps share them): a moved flag is a new object. */
@@ -43,9 +43,9 @@ export function createSandProps(world:PropsWorld){
  function fits(kind:PropKind,x:number,z:number,walls:readonly SandWallSeg[],self:FlagRef|null=null):boolean{return open(kind,x,z)&&free(kind,x,z,walls,self);}
  /** ... clear of towers, walls and the other things */
  function free(kind:PropKind,x:number,z:number,walls:readonly SandWallSeg[],self:FlagRef|null=null):boolean{
-  if(kind==='goal'){for(const t of world.towers)if(t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GOAL-.02)return false;
+  if(kind==='goal'){for(const t of world.towers)if(t.alive&&Math.hypot(t.x-x,t.z-z)<towerGoal(towerSize(t))-.02)return false;
    return walls.every(w=>segDist(x,z,w[0],w[1],w[2],w[3])>GOAL.r+.32&&[0,.25,.5,.75,1].every(k=>!inGoal({x,z},w[0]+(w[2]-w[0])*k,w[1]+(w[3]-w[1])*k,wallEdge(w[4])+.14)));}
-  const near=kind==='ball'?TOWER.r+.3:TOWER.r+.18;for(const t of world.towers)if(t.alive?Math.hypot(t.x-x,t.z-z)<near:t!==self&&t.flag>=0&&Math.hypot(t.x-x,t.z-z)<.25)return false;
+  const near=kind==='ball'?.3:.18;for(const t of world.towers)if(t.alive?Math.hypot(t.x-x,t.z-z)<TOWER.r*towerSize(t)+near:t!==self&&t.flag>=0&&Math.hypot(t.x-x,t.z-z)<.25)return false;
   for(const f of now.flags)if(f!==self&&Math.hypot(f.x-x,f.z-z)<.24)return false;
   if(kind==='ball')return frameDist(now.goal,x,z)>BALL_R+.05&&walls.every(w=>segDist(x,z,w[0],w[1],w[2],w[3])>wallEdge(w[4])+.1);
   return Math.hypot(now.ball.x-x,now.ball.z-z)>.24&&frameDist(now.goal,x,z)>.1;/* a flag may stand on a wall */}
