@@ -188,7 +188,7 @@ float pathOf(float d,vec3 view){float k=length(view.xz)/max(view.y,.3)*BEND;retu
 #else
 #define OUTAT(p) max(0.,-(p).y)
 #endif
-vec3 throughWater(vec3 c,float L,float silt,vec2 p){c=beachWater(c,L,clamp((uSea-slopeAt(p))*10.,0.,3.)+OUTAT(p),uSandCol*.95,uSeaCol,uDeepCol);return mix(c,uSandCol*.95,silt*(1.-exp(-L*9.))*mix(.05,.02,gLift));}
+vec3 throughWater(vec3 c,float L,float silt,vec2 p){c=beachWater(c,L,clamp((uSea-slopeAt(p))*10.,0.,3.)+OUTAT(p),gLift,uSandCol*.95,uSeaCol,uDeepCol);return mix(c,uSandCol*.95,silt*(1.-exp(-L*9.))*mix(.025,.0,gLift));}
 // The foam. fo = the foam texture (R fresh, G what is left, BA how far this water came), q = the place this water came from (the froth is
 // fixed there, so it rides), d = depth, away = metres to the water's edge, adv = how fast the water runs towards the dry side (m/s), px = metres a pixel covers.
 // Returns how covering it is, how lit it is (0 its shaded underside .. 1 the sun's side), and the soft shadow it throws beside itself.
