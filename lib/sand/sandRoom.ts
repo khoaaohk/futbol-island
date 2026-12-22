@@ -93,9 +93,9 @@ export function createSandRoom(ports:SandRoomPorts){
  const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT));
  // the goal and its ball
  const gy=baseAt(GOAL.z),WH:[number,number,number]=[.98,.98,.96],bar=(w:number,h:number,d:number,x:number,y:number,z:number)=>({g:new T.BoxGeometry(w,h,d),c:WH,m:at(GOAL.x+x,gy+y,GOAL.z+z)});
- const ball=new T.IcosahedronGeometry(.13,1).toNonIndexed();
- const goalGeo=mergeGeo([bar(.06,.62,.06,-.66,.31,.25),bar(.06,.62,.06,.66,.31,.25),bar(1.38,.06,.06,0,.62,.25),bar(.05,.05,.5,-.66,.03,.5),bar(.05,.05,.5,.66,.03,.5),bar(1.38,.05,.05,0,.03,.75),
-  bar(.04,.04,.72,-.66,.34,.5),bar(.04,.04,.72,.66,.34,.5),{g:ball,c:WH,m:at(GOAL.x,gy+.13,GOAL.z-.15)}]);
+ const ball=new T.IcosahedronGeometry(.17,1).toNonIndexed();
+ const goalGeo=mergeGeo([bar(.08,.86,.08,-.9,.43,.1),bar(.08,.86,.08,.9,.43,.1),bar(1.88,.08,.08,0,.86,.1),bar(.06,.06,.62,-.9,.04,.4),bar(.06,.06,.62,.9,.04,.4),bar(1.88,.06,.06,0,.04,.7),
+  bar(.05,.05,.98,-.9,.45,.4),bar(.05,.05,.98,.9,.45,.4),bar(1.88,.05,.05,0,.45,.7),{g:ball,c:WH,m:at(GOAL.x,gy+.17,GOAL.z-.25)}]);
  {const c=goalGeo.getAttribute('color') as T.BufferAttribute,start=c.count-ball.getAttribute('position').count;for(let f=0;f<(c.count-start)/3;f++)if(f%5===0)for(let k=0;k<3;k++)c.setXYZ(start+f*3+k,.16,.2,.3);}
  const goalMesh=add(new T.Mesh(goalGeo,propMat));
  const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.BoxGeometry(.05,.05,.05),c:SANDC}]),propMat,CRUMBS));crumbMesh.count=0;
@@ -122,8 +122,8 @@ export function createSandRoom(ports:SandRoomPorts){
  const pose={yaw:0,zoom:1,tx:GOAL.x as number,tz:8.4},from={p:town.position.clone(),q:town.quaternion.clone(),fov:town.fov,near:town.near,far:town.far},goalP=new T.Vector3(),goalQ=new T.Quaternion(),aim=new T.PerspectiveCamera();
  let aspect=town.aspect,blend=0;
  function target(){const portrait=aspect<1,fov=portrait?50:38,pitch=portrait?.93:.86,half=Math.tan(fov*Math.PI/360),
-   dist=Math.max(5.6/(half*aspect),6.4/half)*pose.zoom*(portrait?1:.78);
-  const t=tmpV.set(pose.tx,.25,pose.tz+(portrait?.9:.2));aim.position.set(t.x+Math.sin(pose.yaw)*Math.cos(pitch)*dist,t.y+Math.sin(pitch)*dist,t.z+Math.cos(pose.yaw)*Math.cos(pitch)*dist);
+   dist=Math.max(4.1/(half*aspect),6.2/half)*pose.zoom*(portrait?1:.8);
+  const t=tmpV.set(pose.tx,.25,pose.tz+(portrait?.5:.2));aim.position.set(t.x+Math.sin(pose.yaw)*Math.cos(pitch)*dist,t.y+Math.sin(pitch)*dist,t.z+Math.cos(pose.yaw)*Math.cos(pitch)*dist);
   toWorld(aim.position);aim.up.set(0,1,0);aim.lookAt(toWorld(t.clone()));goalP.copy(aim.position);goalQ.copy(aim.quaternion);return fov;}
  function placeCamera(){const fov=target(),e=blend*blend*(3-2*blend);cam.position.lerpVectors(from.p,goalP,e);cam.quaternion.slerpQuaternions(from.q,goalQ,e);
   cam.fov=from.fov+(fov-from.fov)*e;cam.near=.5;cam.far=from.far+(140-from.far)*Math.min(1,e*3);cam.aspect=aspect;cam.updateProjectionMatrix();cam.updateMatrixWorld();}
@@ -165,7 +165,7 @@ export function createSandRoom(ports:SandRoomPorts){
   if(!s.did)dropUndo();touched();}
  /** dig / pile / smooth work while the finger is down, at the sim's beat */
  function hold(dt:number){const s=stroke;if(!s)return;
-  if(s.tool==='dig'){if(sim.dig(s.x,s.z,.42,.5*dt))s.did=true;}
+  if(s.tool==='dig'){if(sim.dig(s.x,s.z,.42,.85*dt))s.did=true;}
   else if(s.tool==='pile'){const r=sim.pile(s.x,s.z,.42,.55*dt);if(r!==null&&Number.isNaN(r)){if(performance.now()>noteUntil)say(NOTE.sand);}else if(r)s.did=true;else if(!sim.canAdd(s.x,s.z)&&performance.now()>noteUntil)say(NOTE.where,1600);}
   else if(s.tool==='smooth'){if(sim.smooth(s.x,s.z,.6,Math.min(1,9*dt))!==null)s.did=true;}}
  function touched(){dirty=true;set({sand:Math.floor(sim.sand/BUCKET+1e-6)});wake();}
@@ -192,14 +192,25 @@ export function createSandRoom(ports:SandRoomPorts){
  const vis=()=>{if(!document.hidden)wake();};
 
  // ---- the loop
+ let hideCss:HTMLStyleElement|null=null;
  let frame=0,last=0,acc=0,slot=0,idle=0,time=0,disposed=false,cover:(()=>void)|null=null,shadowAuto=true,wetTo=BEACH.sea+.05,outT=0,appliedState=false;
  const gaps=new Float32Array(900);let gapN=0;
- const stats={frames:0,simSteps:0,workMs:0,workMax:0,gapMax:0,calls:0,tris:0,islandCalls:0,asleepFrames:0};
+ const stats={islandDraws:0,frames:0,simSteps:0,workMs:0,workMax:0,gapMax:0,calls:0,tris:0,islandCalls:0,asleepFrames:0};
  const coarse=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})(),frameMs=coarse?33:16;
  const keep={tone:renderer.toneMapping,auto:renderer.autoClear};
+ // The island behind the plot is frozen, so its picture only changes when this camera moves: while the camera is still the island is
+ // NOT drawn again: its last frame is kept in a texture (one copy when the camera stops) and laid down as one quad.
+ const bgMat=new T.ShaderMaterial({uniforms:{t:{value:null as T.Texture|null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}',depthTest:false,depthWrite:false,toneMapped:false});
+ const bgScene=new T.Scene(),bgCam=new T.OrthographicCamera(-1,1,1,-1,0,1),bgQuad=new T.Mesh(new T.PlaneGeometry(2,2),bgMat);bgQuad.frustumCulled=false;bgScene.add(bgQuad);
+ let bg:T.FramebufferTexture|null=null,bgKey='',camKey='',still=0;const zero=new T.Vector2(0,0);
  const plain=plainRender(renderer);/* the comic look wraps renderer.render (lib/graphics/comicLook.ts): the island draws through it, the plot straight onto the canvas after it */
  function draw(){
-  renderer.setRenderTarget(null);renderer.autoClear=true;renderer.render(island,cam);stats.islandCalls=renderer.info.render.calls;
+  const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,key=`${pose.yaw},${pose.zoom},${pose.tx},${pose.tz},${aspect},${blend},${W},${H}`;
+  if(key!==camKey){camKey=key;still=0;}else still++;
+  renderer.setRenderTarget(null);renderer.autoClear=true;
+  if(still>=2&&bg&&bgKey===key){plain(bgScene,bgCam);stats.islandCalls=0;}
+  else{renderer.render(island,cam);stats.islandCalls=renderer.info.render.calls;stats.islandDraws++;
+   if(still>=1){try{renderer.setRenderTarget(null);if(!bg||bg.image.width!==W||bg.image.height!==H){bg?.dispose();bg=new T.FramebufferTexture(W,H);bg.minFilter=bg.magFilter=T.NearestFilter;bgMat.uniforms.t.value=bg;}renderer.copyFramebufferToTexture(bg,zero);bgKey=key;}catch{bgKey='';}}}
   const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=false;renderer.clearDepth();
   try{plain(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
   stats.calls=renderer.info.render.calls;stats.tris=renderer.info.render.triangles;}
@@ -246,16 +257,18 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  for(const g of [innerGeo,outerGeo,towerGeo,flagGeo,goalGeo,crumbMesh.geometry,ring.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat])m.dispose();field.dispose();
+  for(const g of [innerGeo,outerGeo,towerGeo,flagGeo,goalGeo,crumbMesh.geometry,ring.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat,bgMat])m.dispose();field.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
-  document.querySelector('.town-app')?.classList.remove('room-inpage-inside');
+  document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */
   delete (window as unknown as {__sand?:unknown}).__sand;ports.onClosed();}
 
  const api={
   get view(){return state;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   /** The island pauses and the camera starts its move in. */
-  open(){cover=holdIslandCover();document.querySelector('.town-app')?.classList.add('room-inpage-inside');shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
+  open(){cover=holdIslandCover();document.querySelector('.town-app')?.classList.add('room-inpage-inside');
+   // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
+   hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
    aspect=town.aspect;sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
   attach(node:HTMLElement|null){if(el===node)return;el=node;if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
