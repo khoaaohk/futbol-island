@@ -16,7 +16,7 @@ import {spotToWorld,type PreviewField,type SandSpot} from './sandSpots';
 
 type V3=readonly [number,number,number];
 const SAND='#f1d6a1'/* fields.ts continuous-sandy-shore */,FLAGS=['#e5484d','#f5b83d','#3d7ef5','#2fa86a','#f08ac0','#f4f1e6'],SINK=-.03/* rims end just under the beach */,
- /** from this many towers / metres of wall on, each is drawn with fewer triangles */BIG={towers:14,wall:45} as const;
+ /** from this many towers / metres of wall on, each is drawn with fewer triangles */BIG={towers:14,wall:45} as const,/** ... and fewer still */HUGE={towers:30,wall:120} as const;
 const lin=(c:string):V3=>{const k=new T.Color(c);return [k.r,k.g,k.b];},mul=(c:V3,k:number):V3=>[c[0]*k,c[1]*k,c[2]*k];
 
 /** The one material: the island's light and shadows, and the pressed layers of packed sand on steep sides (the building view's), gone where they would shimmer. */
@@ -49,12 +49,12 @@ export function previewGeometry(spot:SandSpot,f:PreviewField,sunOffset:readonly 
  const ix=-spot.sx,iz=-spot.sz,sl=Math.hypot(...sunOffset),wx=sunOffset[0]/sl,wz=sunOffset[2]/sl,sun:V3=[wx*iz-wz*ix,sunOffset[1]/sl,wx*ix+wz*iz];
 
  // ---- walls
- const walls=f.walls.filter(w=>f.up((w[0]+w[2])/2,(w[1]+w[3])/2)>WALLS[w[4]].h*.42),runs=wallRuns(walls),phase=wallPhase(walls),metres=runs.reduce((a,r)=>a+r.len,0),lite=metres>BIG.wall||f.towers.length>BIG.towers;
+ const walls=f.walls.filter(w=>f.up((w[0]+w[2])/2,(w[1]+w[3])/2)>WALLS[w[4]].h*.42),runs=wallRuns(walls),phase=wallPhase(walls),metres=runs.reduce((a,r)=>a+r.len,0),lite=metres>BIG.wall||f.towers.length>BIG.towers,least=metres>HUGE.wall||f.towers.length>HUGE.towers;
  for(const r of runs){const size=walls[r.at][4],h=WALLS[size].h,e=wallEdge(size),line:{x:number;z:number;s:number}[]=[];
   line.push({x:walls[r.at][0],z:walls[r.at][1],s:phase[r.at][0]});for(let q=r.at;q<r.at+r.n;q++)line.push({x:walls[q][2],z:walls[q][3],s:phase[q][1]});
   const end=line[line.length-1].s;if(r.len<.06)continue;const closed=r.n>2&&Math.hypot(line[0].x-line[line.length-1].x,line[0].z-line[line.length-1].z)<.05;
   // where the battlements bend (crenAt: a clamped cosine), so four sections a merlon carry its exact shape
-  const at:number[]=[0];for(let m=0;m<=end/CREN_P+1;m++)for(const u of [.143,.357,.643,.857]){const s=(m+u)*CREN_P;if(s>.02&&s<end-.02)at.push(s);}at.push(end);
+  const at:number[]=[0];for(let m=0;m<=end/CREN_P+1;m++)for(const u of least?[0,.5]:[.143,.357,.643,.857]){const s=(m+u)*CREN_P;if(s>.02&&s<end-.02)at.push(s);}at.push(end);
   const top=(s:number)=>h+CREN*Math.max(-1,Math.min(1,1.6*Math.cos(s*2*Math.PI/CREN_P)));
   const pos=(s:number)=>{let i=0;while(i<line.length-2&&line[i+1].s<s)i++;const a=line[i],b=line[i+1],k=b.s>a.s?Math.max(0,Math.min(1,(s-a.s)/(b.s-a.s))):0;return [a.x+(b.x-a.x)*k,a.z+(b.z-a.z)*k] as const;};
   const dir=(s:number)=>{const a=pos(Math.max(0,s-.09)),b=pos(Math.min(end,s+.09));let x=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(x,z);if(l<.02){const q=pos(Math.min(end,s+.11)),p=pos(Math.max(0,s-.11));x=q[0]-p[0];z=q[1]-p[1];l=Math.hypot(x,z)||1;}return [x/l,z/l] as const;};
@@ -62,15 +62,15 @@ export function previewGeometry(spot:SandSpot,f:PreviewField,sunOffset:readonly 
   type Row={foot:number;low:number;hip:number;rim:number;lip:number;mid:number;s:number};
   const row=(cx:number,cz:number,ox:number,oz:number,H:number,s:number):Row=>{const E=e-H/WALL_SIDE,at=(d:number,y:number,u:number,k:number,rib=0)=>v(cx+ox*d,y,cz+oz*d,ox*(1-u),u+.32*(1-u),oz*(1-u),mul(base,k),rib);
    return {foot:at(e+.17,SINK,.93,.99),low:at(e+.03,.045,.55,.9),hip:at(e-.07,.21,0,.96,1),rim:at(E+.012,H-.03,.1,1,1),lip:at(E-.035,H,.9,1.03),mid:v(cx,H+.012,cz,0,1,0,mul(base,1.03)),s};};
-  const join=(a:Row,b:Row)=>{quad(a.foot,b.foot,b.low,a.low);quad(a.low,b.low,b.hip,a.hip);quad(a.hip,b.hip,b.rim,a.rim);quad(a.rim,b.rim,b.lip,a.lip);quad(a.lip,b.lip,b.mid,a.mid);};
+  const join=(a:Row,b:Row)=>{if(lite){quad(a.foot,b.foot,b.low,a.low);quad(a.low,b.low,b.rim,a.rim);quad(a.rim,b.rim,b.mid,a.mid);return;}quad(a.foot,b.foot,b.low,a.low);quad(a.low,b.low,b.hip,a.hip);quad(a.hip,b.hip,b.rim,a.rim);quad(a.rim,b.rim,b.lip,a.lip);quad(a.lip,b.lip,b.mid,a.mid);};
   let pl:Row|null=null,pr:Row|null=null,fl:Row|null=null,fr:Row|null=null;
   for(const s of at){const [x,z]=pos(s),[dx,dz]=dir(s),H=top(s),l=row(x,z,-dz,dx,H,s),q=row(x,z,dz,-dx,H,s);if(pl&&pr){join(pl,l);join(pr,q);}else {fl=l;fr=q;}pl=l;pr=q;}
   if(closed&&pl&&pr&&fl&&fr){join(pl,fl);join(pr,fr);}
   else for(const [s,g] of [[0,-1],[end,1]] as const){const [x,z]=pos(s),[dx,dz]=dir(s);if(f.towers.some(t=>Math.hypot(t.x-x,t.z-z)<.3))continue;/* the end is in a tower */
-   const a0=Math.atan2(dx*g,-dz*g),H=top(s);let p:Row|null=null;const n=lite?4:6;for(let i=0;i<=n;i++){const a=a0+(i/n)*Math.PI,ca=Math.cos(a),sa=Math.sin(a),q=row(x,z,ca,sa,H,s);if(p)join(p,q);p=q;}}}
+   const a0=Math.atan2(dx*g,-dz*g),H=top(s);let p:Row|null=null;const n=least?2:lite?4:6;for(let i=0;i<=n;i++){const a=a0+(i/n)*Math.PI,ca=Math.cos(a),sa=Math.sin(a),q=row(x,z,ca,sa,H,s);if(p)join(p,q);p=q;}}}
 
  // ---- towers and flags
- const seg=lite?10:18,merlon=softBox(lite?1:2),prof:readonly (readonly [number,number,number,number])[]=/* radius, height (< .3: metres, else a share), how far the normal looks up, tone */[[TOWER_FOOT.r,SINK,.95,.99],[.57,.04,.75,.94],[.49,.13,.35,.88],[.463,.26,0,.95],[.445,.5,0,1],[.425,.8,0,1],[.412,.93,.25,1.02],[.385,.985,.7,1.04],[.34,1,1,1.02],[.2,.985,1,.95]];
+ const seg=least?8:lite?10:18,merlon=softBox(lite?1:2),rings:readonly (readonly [number,number,number,number])[]=/* radius, height (< .3: metres, else a share), how far the normal looks up, tone */[[TOWER_FOOT.r,SINK,.95,.99],[.57,.04,.75,.94],[.49,.13,.35,.88],[.463,.26,0,.95],[.445,.5,0,1],[.425,.8,0,1],[.412,.93,.25,1.02],[.385,.985,.7,1.04],[.34,1,1,1.02],[.2,.985,1,.95]],prof=lite?rings.filter((_,i)=>i!==1&&i!==4&&i!==5&&i!==7&&i!==9):rings;
  for(const t of f.towers){const gy=Math.max(0,t.g-baseAt(t.z)),H=gy+t.h,turn=t.x*1.7+t.z;let was:number[]|null=null;
   for(const [r,y,up,k] of prof){const Y=y<.3?y:H*y,now:number[]=[];for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,c=Math.cos(a),s=Math.sin(a);now.push(v(t.x+c*r,Y,t.z+s*r,c*(1-up),up+.07,s*(1-up),mul(base,k),up<.3?1:0));}
    if(was)for(let i=0;i<seg;i++){const j=(i+1)%seg;quad(was[i],was[j],now[j],now[i]);}was=now;}
@@ -83,18 +83,20 @@ export function previewGeometry(spot:SandSpot,f:PreviewField,sunOffset:readonly 
  merlon.dispose();
 
  // ---- piles and moats: what the walls and towers do not explain, on a 12.5 cm sheet
- {const A=f.area,S=Math.max(.125,Math.sqrt(A.w*A.d/26000)),nx=Math.floor(A.w/S)+1,nz=Math.floor(A.d/S)+1,near=new Uint8Array(nx*nz),h=new Float32Array(nx*nz),on=new Uint8Array(nx*nz);
+ const sheet=(S:number):boolean=>{const A=f.area,nx=Math.floor(A.w/S)+1,nz=Math.floor(A.d/S)+1,near=new Uint8Array(nx*nz),h=new Float32Array(nx*nz),on=new Uint8Array(nx*nz);
   const mark=(x0:number,z0:number,x1:number,z1:number,r:number)=>{const i0=Math.max(0,Math.floor((Math.min(x0,x1)-r-A.x0)/S)),i1=Math.min(nx-1,Math.ceil((Math.max(x0,x1)+r-A.x0)/S)),j0=Math.max(0,Math.floor((Math.min(z0,z1)-r-A.z0)/S)),j1=Math.min(nz-1,Math.ceil((Math.max(z0,z1)+r-A.z0)/S)),u=x1-x0,w=z1-z0,L=u*u+w*w||1;
    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=A.x0+i*S-x0,z=A.z0+j*S-z0,k=Math.max(0,Math.min(1,(x*u+z*w)/L));if(Math.hypot(x-u*k,z-w*k)<r)near[j*nx+i]=1;}};
   for(const w of walls)mark(w[0],w[1],w[2],w[3],wallEdge(w[4])+.22);for(const t of f.towers)mark(t.x,t.z,t.x,t.z,.74);
   let any=0;for(let j=0,k=0;j<nz;j++)for(let i=0;i<nx;i++,k++){h[k]=f.up(A.x0+i*S,A.z0+j*S);if(i>0&&j>0&&i<nx-1&&j<nz-1&&!near[k]&&Math.abs(h[k])>.035){on[k]=2;any++;}}
+  if(any>3200&&S<.2)return false;/* much was moved here: wider cells */
   if(any){for(const [from,to] of [[2,3],[3,4]])for(let j=1;j<nz-1;j++)for(let i=1;i<nx-1;i++){const k=j*nx+i;if(on[k]===from)for(const d of [1,-1,nx,-nx])if(!on[k+d])on[k+d]=to;}
    const id=new Int32Array(nx*nz).fill(-1),H=(i:number,j:number)=>h[Math.max(0,Math.min(nz-1,j))*nx+Math.max(0,Math.min(nx-1,i))];
    const vert=(i:number,j:number)=>{const k=j*nx+i;if(id[k]>=0)return id[k];const y=h[k],gx=(H(i+1,j)-H(i-1,j))/(2*S),gz=(H(i,j+1)-H(i,j-1))/(2*S),l=Math.hypot(gx,1,gz),flat=on[k]===2?1:on[k]===3?.55:0;let c=1,n:V3=[-gx/l,1/l,-gz/l];
     if(y<0){/* baked: the light on the slope against that on flat sand, and the shade the far side throws */const d=Math.max(0,(-gx*sun[0]+sun[1]-gz*sun[2])/l)/sun[1];let shade=1;for(let q=1;q<6;q++){const st=q*S*.8,X=(i*S+sun[0]*st)/S,Z=(j*S+sun[2]*st)/S,rise=st*sun[1]/Math.hypot(sun[0],sun[2]),over=H(Math.round(X),Math.round(Z))-y-rise;shade=Math.min(shade,1-Math.max(0,Math.min(1,over/.07)));}
      c=(.42+.58*Math.min(1.12,d)*(.25+.75*shade))*(1-.32*Math.min(1,-y/.4));c=1+(c-1)*Math.min(1,-y/.05);n=[0,1,0];}
     return id[k]=v(A.x0+i*S,flat?(Math.max(0,y)*(on[k]===2?1:.8)+.014)*flat:SINK,A.z0+j*S,n[0],n[1],n[2],mul(base,c));};
-   for(let j=0;j<nz-1;j++)for(let i=0;i<nx-1;i++){const a=on[j*nx+i],b=on[j*nx+i+1],c=on[(j+1)*nx+i],d=on[(j+1)*nx+i+1];if(!a||!b||!c||!d||a+b+c+d>15)continue;const p=vert(i,j),q=vert(i+1,j),r=vert(i,j+1),s=vert(i+1,j+1);if((i+j)&1){tri(p,q,s);tri(p,s,r);}else {tri(p,q,r);tri(q,s,r);}}}}
+   for(let j=0;j<nz-1;j++)for(let i=0;i<nx-1;i++){const a=on[j*nx+i],b=on[j*nx+i+1],c=on[(j+1)*nx+i],d=on[(j+1)*nx+i+1];if(!a||!b||!c||!d||a+b+c+d>15)continue;const p=vert(i,j),q=vert(i+1,j),r=vert(i,j+1),s=vert(i+1,j+1);if((i+j)&1){tri(p,q,s);tri(p,s,r);}else {tri(p,q,r);tri(q,s,r);}}}return true;};
+ {const S=Math.max(.125,Math.sqrt(f.area.w*f.area.d/26000));if(!sheet(S))sheet(Math.max(.21,S*1.7));}
 
  // ---- the goal, the ball, the flags in the sand, the bucket
  let solid=0;
