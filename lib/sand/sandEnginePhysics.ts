@@ -61,7 +61,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const {renderer,render,spot}=ctx,gl=renderer.getContext() as WebGL2RenderingContext;const q=(k:string)=>{try{return new URLSearchParams(window.location.search).get(k);}catch{return null;}};
  const format=pickPhysFormat(gl,q('sand_gpu'));if(!format)return null;
  /* a tall screen shows the castle and nothing else (owner): the sand covers what stands on the beach, so nothing is in the way and the beach goes on */
- const alone=ctx.aspect<1,area=bar?areaFor(ctx.aspect,0,99,true):alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look);let obst=obstacleField(spot,[...(alone?[]:ctx.obstacles??[]),...(ctx.dress??[])],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
+ const alone=ctx.aspect<1,area=bar?areaFor(ctx.aspect,0,99,true,spot.id,ctx.coarse):alone?areaFor(ctx.aspect,Math.max(20.5,spot.back),0,false,spot.id):areaFor(ctx.aspect,spot.back,spot.look,false,spot.id,ctx.coarse);let obst=obstacleField(spot,[...(alone?[]:ctx.obstacles??[]),...(ctx.dress??[])],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
@@ -205,7 +205,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    if(alive||dirty||stale||mix!==wasMix){pass(M.view,view);stats.view++;wasMix=mix;stale=false;foamFor=6;}
    if(foamFor>0&&dt>0){foamFor-=dt;M.foam.uniforms.uP.value=fa.texture;M.foam.uniforms.uDt.value=Math.min(dt,.1);pass(M.foam,fb);stats.foam++;const t=fa;fa=fb;fb=t;uniforms.uFoam.value=fa.texture;}
    void hand;return moved||dirty;},
-  views:a=>viewsAt(a,bar).map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
+  views:a=>viewsAt(a,bar,spot.id,ctx.coarse).map(v=>{const p={...v};fitPose(p,a,area);return p;}),fit:(p,a)=>fitPose(p,a,area),
   save,saveAfter:2.5,
   lighter(){const next:PhysTier|null=tier==='wide'?'phone':tier==='phone'?'light':null;if(!next||force||rising.length||open)return false;const old=phys,v=view,a=fa,b=fb;tier=next;
    try{phys=make(old);}catch(e){console.error('sand: no lighter tier',e);return false;}clock=phys.time-seaTime;targets();/* the white water goes on where it was */quad.material=M.foam;M.foam.uniforms.uP.value=a.texture;M.foam.uniforms.uDt.value=0;phys.bind(both);pass(M.view,view);pass(M.foam,fa);uniforms.uFoam.value=fa.texture;
