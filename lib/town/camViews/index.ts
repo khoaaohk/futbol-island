@@ -224,6 +224,11 @@ export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:n
  return out;}
 /** the walls grid + the cars (one array per query, as boxGrid's own) */
 const withCars=(a:Grid):Grid=>({query(x,z,r){const o=a.query(x,z,r);if(!CARS.length)return o;for(const c of CARS)if(Math.abs(c.x-x)<=c.w/2+r&&Math.abs(c.z-z)<=c.d/2+r)o.push(c);return o;}});
+/** CAM-STATION: the sand castles' part of the obstacles (lib/sand/sandIsland.ts SAND_CAM, on globalThis: no shared module). Their boxes come and go while the
+ *  player walks (170 m round each beach): they are not in the camera's grid and not in its key (each push rebuilt every grid, ~13 ms on a Mac); the
+ *  boulders are asked live, at their drawn height. */
+const sandCam=()=>(globalThis as {__fiSandCam?:{n:number;rocks:Box[]}}).__fiSandCam;
+export const withSand=(a:Grid,rocks:()=>readonly Box[]|undefined=()=>sandCam()?.rocks):Grid=>({query(x,z,r){const o=a.query(x,z,r),l=rocks();if(l)for(const c of l)if(Math.abs(c.x-x)<=c.w/2+r&&Math.abs(c.z-z)<=c.d/2+r)o.push(c);return o;}});
 /** CAM-FIX-6 (D): read by the far globe (globalThis.__fiCamFar; never set with the switch off) */
 const CAMFAR={far:0};(g as {__fiCamFar?:{far:number}}).__fiCamFar=CAMFAR;
 /** CTL-2 (1): the comic look is on (lib/graphics/comicLook.ts comicOn, copied: this chunk shares no module with first load): the awnings are comic paint */
@@ -238,7 +243,7 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
  let key='',ctx:ArmCtx|undefined;
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const P0=g.__fi2?.player?.root.position,pin=!!s2Land()&&!!P0&&inBowl(P0.x,P0.z,0);/* CAM-P0k: inside the bowl its solid camera box is not a wall (Close on the pitch rose to a top-down view) */
   const vend=(g.__fi2 as {vending?:{entries?:readonly {box?:never}[]}}|undefined)?.vending?.entries??[];
-  const k=`${w.walls?.length}:${w.roofObstacles?.length}:${w.obstacles?.length}:${w.canopies?.length}:${w.assets?.length}:${!!s2Land()}:${pin}:${vend.length}`;if(k===key)return ctx;key=k;
+  const k=`${w.walls?.length}:${w.roofObstacles?.length}:${(w.obstacles?.length??0)-(sandCam()?.n??0)}:${w.canopies?.length}:${w.assets?.length}:${!!s2Land()}:${pin}:${vend.length}`;if(k===key)return ctx;key=k;
   const slabs:Box[]=[];for(const c of w.canopies??[])slabs.push({x:c.x,z:c.z,w:c.w,d:c.d,floor:c.height-.35,top:c.height+.3});const slabG=boxGrid(slabs);
   /* CAM-P0j (audit 2, M5: the plaza palms' crowns from 2.1 m (the arm pulled to 0.33): the walkable surface counts every landable deck /
      canopy whatever its height (rooftopTravel surface: landableDeckHeight ignores `from`), so a crown under a deck, and the arm's "ground"
@@ -249,7 +254,7 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
   /* CAM-FIX-6 (C): camera-only boxes for the station / halt name boards, the halts' shelters (wall + lean-to roof) and the beach umbrellas, from the train obstacles + the beach prop list that built them (props.ts) */
   const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
   const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land())),(w.obstacles??[]) as never);/* CAM-FIX-7: the houses solid, their eaves roof */
-  ctx={walls:withCars(boxGrid([...(w.walls??[]),...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?awningBoxes():[])]),crowns:boxGrid(crowns),obs:boxGrid(w.obstacles??[]),
+  ctx={walls:withCars(boxGrid([...(w.walls??[]),...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?awningBoxes():[])]),crowns:boxGrid(crowns),obs:withSand(boxGrid((w.obstacles??[]).filter(o=>!(o as {sand?:boolean}).sand))),
    ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;},
    /* CAM-FIX-7 (2): the platform's long axis while a train stands / passes within 8 m (Get off faces along it) */axis:(x,z)=>CARS.length?carAxis(CARS,x,z,GET_OFF.r):null,folk:(x,z,r)=>folkNear(folkSrc,x,z,r)};
