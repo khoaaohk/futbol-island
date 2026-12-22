@@ -37,7 +37,9 @@ const VIEW=HEAD+/* glsl */`uniform sampler2D uBase;uniform ivec2 uN;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelFetch(uNA,p,0),uMix);float pk=texelFetch(uNB,p,0).b,base=texelFetch(uBase,p,0).r;
  vec2 uv=vUv,e=.6/vec2(uN);vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 q=uv+e*vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);s+=.25*mix(texture(uPA,q),texture(uNA,q),uMix);}
  float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);c.b=s.b;
- float lv=c.g+${PHYS_SEA},d=lv-base-c.r;o=vec4(lv,max(d,0.),c.b,c.r);}`;
+ /* churned and deep water shows no single cells and no hard creases: its surface is read a hand's width wide */
+ {float dw=c.g+${PHYS_SEA}-base-c.r,k=.85*max(smoothstep(.12,.3,dw),smoothstep(.25,.7,c.a)*smoothstep(.01,.04,dw));if(k>.01){vec2 r=2.6/vec2(uN);float a=0.;for(int i=0;i<8;i++){float t=float(i)*.7853982;vec2 q=uv+r*vec2(cos(t),sin(t));a+=mix(texture(uPA,q).g,texture(uNA,q).g,uMix);}c.g=mix(c.g,a*.125,k);}}
+ float lv=c.g+${PHYS_SEA},d=lv-base-c.r;d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,max(d,0.),c.b,c.r);}`;
 /** SAND-6's white water, from this simulation: born where a front is steep and climbing or runs into something, then carried by the flow. */
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uV;uniform float uDt,uE;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -50,7 +52,7 @@ void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vU
  vec2 st=w*uDt;vec4 q=texture(uP,vUv-st/uArea.zw);
  // the pattern rides the water but is never pulled into stripes: its neighbours' travel is mixed in
  {vec2 g=.3/uArea.zw,u=vUv-st/uArea.zw;vec2 m=.25*(texture(uP,u+vec2(g.x,0.)).ba+texture(uP,u-vec2(g.x,0.)).ba+texture(uP,u+vec2(0.,g.y)).ba+texture(uP,u-vec2(0.,g.y)).ba);q.ba=mix(q.ba,m,1.-exp(-uDt*7.));}vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-q.ba)*2.3);born*=smoothstep(.2,.8,n*.95+born*.35);/* torn, never one slab */
- float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.2+3.2*n*n:.8)),min(1.,r*1.1));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.12+.5*smoothstep(.6,1.6,v)));o=vec4(r,g,d);}`;
+ float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.2+3.2*n*n:.3)),min(1.,r*1.1));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.12+.5*smoothstep(.6,1.6,v)));o=vec4(r,g,d);}`;
 
 /** null = this device cannot run it (no WebGL2 targets): the room keeps the classic engine. */
 export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
