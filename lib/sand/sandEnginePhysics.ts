@@ -40,7 +40,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelF
  float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);{vec2 r=3./vec2(uN);float a=0.;for(int i=0;i<4;i++){vec2 q=uv+r*vec2(i<2?-1.:1.,(i&1)==0?-.6:.6)*((i==1||i==2)?1.:.7);a+=.25*mix(texture(uPA,q).b,texture(uNA,q).b,uMix);}c.b=mix(s.b,a,.65);}/* wet fades into dry, no cut edge */
  /* churned and deep water shows no single cells and no hard creases: its surface is read a hand's width wide */
  {float dw=c.g+${PHYS_SEA}-base-c.r,k=.85*max(smoothstep(.03,.14,dw),smoothstep(.25,.7,c.a)*smoothstep(.01,.04,dw));if(k>.01){vec2 r=2.6/vec2(uN);float a=0.;for(int i=0;i<8;i++){float t=float(i)*.7853982;vec2 q=uv+r*vec2(cos(t),sin(t));a+=mix(texture(uPA,q).g,texture(uNA,q).g,uMix);}c.g=mix(c.g,a*.125,k);}}
- float lv=c.g+${PHYS_SEA},d=lv-base-c.r;/* SAND-6: the high-water mark fades from wet to dry over about half a metre, no outline */if(d<.004){float b=0.;for(int j=0;j<10;j++){float a=float(j)*2.399963;b+=.1*texture(uNA,vUv+vec2(cos(a),sin(a))*.42*sqrt((float(j)+.5)/10.)/uArea.zw).b;}c.b=mix(min(c.b,smoothstep(.1,.95,b)*max(c.b,b)),c.b,smoothstep(.0005,.004,d));}
+ float lv=c.g+${PHYS_SEA},d=lv-base-c.r;/* SAND-6: the high-water mark fades from wet to dry over about half a metre, no outline */if(d<.004){float b=0.;for(int j=0;j<10;j++){float a=float(j)*2.399963;b+=.1*texture(uNA,vUv+vec2(cos(a),sin(a))*.7*sqrt((float(j)+.5)/10.)/uArea.zw).b;}c.b=mix(min(c.b,smoothstep(.1,.95,b)*max(c.b,b)),c.b,smoothstep(.0005,.004,d));}
   d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,max(d,0.),c.b,c.r);}`;
 /** SAND-6's white water, from this simulation: born where a front is steep and climbing or runs into something, then carried by the flow. */
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uV;uniform float uDt,uE;
@@ -48,12 +48,12 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vUv).rg,uMix)*smoothstep(.002,.01,s.g);float v=length(w),born=0.;
  if(s.g>.006&&v>.25){vec2 f=w/v*uE/uArea.zw;vec4 a=texture(uV,vUv+f),b=texture(uV,vUv-f);float drop=a.g>.003?s.r-a.r:s.g*.9,climb=b.r-s.r,wall=a.a-s.a,steep=(drop+climb)/(s.g+.05);/* a small wave breaks at a small step */
-  float face=(a.g<s.g*.6?min(1.,s.g/.09):0.)*.35+max(clamp((drop+climb-.05)/.16,0.,1.),smoothstep(.35,.95,steep)*smoothstep(.02,.07,s.g)*.8);
+  float face=(a.g<s.g*.6?min(1.,s.g/.09):0.)*.35+max(clamp((drop+climb-.03)/.12,0.,1.),smoothstep(.35,.95,steep)*smoothstep(.02,.07,s.g)*.8);
   if(drop>0.)born=face*min(1.,(v-.18)/(.7+.55*smoothstep(.1,.3,s.g)))*min(1.,.35+s.g/.14);
   if(wall>s.g+.03)born=max(born,min(1.,(v-.25)*1.7)*min(1.,s.g/.04));}
  vec2 st=w*uDt;vec4 q=texture(uP,vUv-st/uArea.zw);
-  /* SAND-9: its neighbours' travel is mixed in, so the pattern is not pulled into stripes */{vec2 g=.3/uArea.zw,u=vUv-st/uArea.zw;vec2 m=.25*(texture(uP,u+vec2(g.x,0.)).ba+texture(uP,u-vec2(g.x,0.)).ba+texture(uP,u+vec2(0.,g.y)).ba+texture(uP,u-vec2(0.,g.y)).ba);q.ba=mix(q.ba,m,1.-exp(-uDt*7.));}vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-q.ba)*2.3);born*=smoothstep(.1,.6,n*.75+born*.6);
- float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.1+2.8*n*n:1.2+2.*n)),min(1.,r*1.05));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.5+4.*smoothstep(.3,1.3,v)));o=vec4(r,g,d);}`;
+  /* SAND-9: its neighbours' travel is mixed in, so the pattern is not pulled into stripes */{vec2 g=.3/uArea.zw,u=vUv-st/uArea.zw;vec2 m=.25*(texture(uP,u+vec2(g.x,0.)).ba+texture(uP,u-vec2(g.x,0.)).ba+texture(uP,u+vec2(0.,g.y)).ba+texture(uP,u-vec2(0.,g.y)).ba);q.ba=mix(q.ba,m,1.-exp(-uDt*7.));}vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-.35*q.ba)*2.3);born*=smoothstep(.04,.5,n*.75+born*.7);
+ float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.1+2.8*n*n:1.7+3.*n)),min(1.,r*1.05));/* the front's own thin line of bubbles: it stays on the sand when the water slides back */if(s.g>.003)g=max(g,.62*smoothstep(.12,.4,v)*smoothstep(.05,.02,s.g)*smoothstep(.3,.6,n));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.5+4.*smoothstep(.3,1.3,v)));o=vec4(r,g,d);}`;
 
 /** null = this device cannot run it (no WebGL2 targets): the room keeps the classic engine. */
 export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
