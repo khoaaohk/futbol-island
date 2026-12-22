@@ -125,7 +125,9 @@ export function createSandRoom(ports:SandRoomPorts){
    const h=(x:number,z:number)=>eng.height(t.x+x,t.z+z),loss=Math.max(0,1-hp),want=t.up!==undefined?top-.05:Math.min(top-.05,Math.max(h(0,0),h(.1,0),h(-.1,0),h(0,.1),h(0,-.1))-.02),lean=(d:number)=>Math.max(-.42,Math.min(.42,d*.9*Math.min(1,loss*2)));
    let p=poles.get(t);if(!p||t.up!==undefined)poles.set(t,p={y:want,a:0,b:0});const u=1-Math.exp(-dt*5);p.y+=(want-p.y)*u;p.a+=(lean(h(-.25,0)-h(.25,0))-p.a)*u*.5;p.b+=(lean(h(0,-.25)-h(0,.25))-p.b)*u*.5;
    tmpQ.setFromUnitVectors(tmpV.set(0,1,0),tmpV2.set(p.a,1,p.b).normalize());let y=p.y;
-   if(t.tip){/* SAND-4: its mound is gone: it falls over and lies on the sand, then a wave takes it */const a=t.x*7+t.z*3;tmpQ.setFromAxisAngle(tmpV.set(Math.cos(a),0,Math.sin(a)),1.5*t.tip*t.tip);const deep=eng.under(t.x,t.z).water;/* SAND-12: afloat on the water that is there */y=Math.max(p.y+.05*t.tip,deep>.04?h(0,0)+deep:-9)-(t.away??0)*.12;}
+   if(t.tip){/* SAND-4: its mound is gone: it falls over and lies on the sand, then a wave takes it. SAND-18: along the sand (or the water that is there) under its whole length: laid level, its end hung in the air over a slope */
+    const a=t.x*7+t.z*3,e=t.tip*t.tip,ex=-Math.sin(a),ez=Math.cos(a),lie=(r:number)=>{const w=eng.under(t.x+ex*r,t.z+ez*r).water;return h(ex*r,ez*r)+(w>.04?w:0);},y0=lie(0),drop=Math.max(-.5,Math.min(.6,Math.min((y0-lie(.75))/.75,(y0-lie(.4))/.4)));
+    tmpQ.setFromAxisAngle(tmpV.set(Math.cos(a),0,Math.sin(a)),(Math.PI/2+Math.atan(drop))*e);p.y+=(y0-p.y)*e*u;y=p.y+(y0-p.y)*e+.03*t.tip-(t.away??0)*.12;}
    drawnFlags.push({t,x:t.x,y,z:t.z});tmpS.setScalar(1-(t.away??0)*.6);tmpM.compose(tmpV.set(t.x,y,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,tmpC.set(FLAG_COLOURS[t.flag%FLAG_COLOURS.length]));f++;}
   towersMesh.count=k;flagsMesh.count=f;towersMesh.instanceMatrix.needsUpdate=flagsMesh.instanceMatrix.needsUpdate=true;if(towersMesh.instanceColor)towersMesh.instanceColor.needsUpdate=true;if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
  const tmpV2=new T.Vector3();
