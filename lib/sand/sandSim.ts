@@ -4,19 +4,20 @@
  * the island never runs it.
  *
  * Football purpose (AGENTS.md): the castle is a DEFENCE and the sea is the ATTACK. A small goal stands at the back of the plot;
- * towers are defenders, walls the links between them, a moat the screen in front. Sand is unlimited (SAND-4): what holds is a compact,
- * connected and close to goal. `diagnose` turns what the water did into the coach's one-line reason.
+ * towers are defenders, walls the links between them, a moat the screen in front. Sand is unlimited (SAND-4): what holds is a
+ * compact, connected shape close to goal. After a bigger wave `takeReport` says what the water did (the coach's friendly line).
  *
  * The beach: SAND_W x SAND_D metres, the sea at z = 0, the land at z = SAND_D, a straight slope (baseAt). Per cell: sand height h,
  * water depth w, sediment s (sand carried by the water, as a height), wetness, foam, and four outflow fluxes (the "virtual pipes"
  * shallow-water scheme: each cell pushes water to its 4 neighbours by the difference in surface height, never more than it holds).
- *  - the sea: the seaward row and the two side columns are held at sea level; a wave = that level rising and falling (WAVES);
+ *  - the sea: the seaward row and the two side columns are held at sea level; the waves = that level, from the endless sea (sandSea.ts);
  *  - erosion: water faster than V_CRIT lifts sand into sediment (packed, built sand more easily than the beach itself), slow water
  *    drops it again; sediment travels with the water; what reaches the sea edge is gone (`lost`): everything else is conserved;
  *  - slumping: sand standing in water falls to a low angle, damp sand to a middle one, dry packed sand stands steep.
- * Bounded cost: fixed arrays, SUB sub-steps per step, no allocation in step(). SLEEP: with no wave set running, the sea at rest and
- * the water still, step() returns false and does nothing until a tool or startWaves() wakes it.
+ * Bounded cost: fixed arrays, SUB sub-steps per step, no allocation in step(). SLEEP: with no wave about and the
+ * water still, step() returns false and does nothing until a tool or the next wave wakes it (the sea's clock keeps running).
  */
+import {createSea,type SandSea} from './sandSea';
 export const SAND_W=16,SAND_D=12;
 export const BEACH={low:-.5,slope:.1,sea:-.2} as const;
 /** The untouched beach's height at z metres from the sea edge. */
@@ -36,15 +37,11 @@ export type SandHook={/** a bucket tower, `k` (0..1) of the way up */tower(x:num
  /** the whole field was replaced (reset, restore, decode) */replaced(why:'reset'|'restore'|'decode',snap?:SandSnapshot):void;snapshot(snap:SandSnapshot):void};
 /** A piece of wall: x0, z0, x1, z1, size. Pieces that join end to start are one wall (wallRuns). */
 export type SandWallSeg=[number,number,number,number,WallSize];
-/** The goal the defence protects (metres): water standing here = a goal conceded. */
+/** The goal the defence protects (metres): the coach watches whether the ball there stays dry. */
 export const GOAL={x:8,z:10.2,r:.75} as const;
-/** Sea level at each wave's peak (m): the first laps the lower beach; the goal's ground is at 0.52, the back of the beach at 0.7 (never flooded from behind). */
-export const WAVES:readonly number[]=[.3,.46,.58,.64,.69];
-export const WAVE_T={rise:1,hold:1.8,fall:1.9,gap:1.5} as const;
 /** The open sea: this many metres from the sea edge (and the two side columns) are held at sea level. */
 export const SEA_ZONE=2.2;
-export const WAVE_PERIOD=WAVE_T.rise+WAVE_T.hold+WAVE_T.fall+WAVE_T.gap;
-/** Unused since SAND-4 (unlimited sand); kept for old saves and the HUD's type. One HUD "bucket" = BUCKET m^3. */
+/** Unused since SAND-4 (unlimited sand): kept for old saves and presets. */
 export const SAND_BUDGET=4.4,BUCKET=.05;
 export const TOWER={r:.42,h:.85} as const;
 export type WallSize='s'|'m'|'l';
@@ -87,18 +84,17 @@ export function simplify(p:readonly (readonly [number,number])[],tol:number):[nu
 /** Where sand may be added or dug (metres): inside the margin, off the goal, down to the shallow water. */
 export const BUILD={x0:1,x1:SAND_W-1,z0:1.5/* SAND-4: on wet sand and in shallow water too (owner) */,z1:SAND_D-.5,digZ0:1.5} as const;
 /** Packed sand under water loosens this much a second (the GPU layer uses the same). */
-export const UNPACK=.42;
+export const UNPACK=.16,/** ... and what has drained sets again (SAND-3) */REPACK=.05;
 /** SAND-4: water climbs into a wall or tower from its wet foot (WICK a second), and soaked packed sand goes soft all through (SOAK a second
  * while it is wetter than SOAKED): it settles into a round mound. Before, only the foot was cut away and the dry core stood on as a spike. */
-export const WICK=.7,SOAK=.09,SOAKED=.8;
+export const WICK=.7,SOAK=.05,SOAKED=.85;
 const G=9.81,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
  TAN_PACK=8/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
 
-export type SandTower={x:number;z:number;/** ground it was built on */g:number;/** built height */h:number;flag:number;alive:boolean;/** 0..1 while it pops up (left out = standing) */up?:number};
+export type SandTower={x:number;z:number;/** ground it was built on */g:number;/** built height */h:number;flag:number;alive:boolean;/** 0..1 while it pops up (left out = standing) */up?:number;/** seconds since the sea melted it (the room's fade) */sunk?:number};
 export type SandSnapshot={h:Float32Array;pack:Float32Array;sand:number;towers:SandTower[];walls:SandWallSeg[]};
-export type SandCause='none'|'gap'|'round'|'washed'|'over'|'held';
-export type SandResult={/** waves held before the goal went in (5 = clean sheet) */held:number;conceded:number|null;
- /** where the water came from, seen from the goal looking at the sea */side:'middle'|'left'|'right'|null;cause:SandCause;moat:boolean;towers:number;towersLost:number};
+/** What a bigger wave did, once it has drained. */
+export type SandReport={/** sent with the Wave button (else one of the sea's own bigger waves) */sent:boolean;/** how long the button was held, 0 = a tap .. 1 = full (0 for the sea's own) */strength:number;/** the ball stayed dry */dry:boolean;/** water stood against the castle */touched:boolean;/** most of what came near the goal came round the sides */round:boolean;/** a moat held water */moat:boolean;/** towers that fell in it */fell:number;/** towers still up */towers:number};
 export type SandGrid={cols:number;rows:number};
 export const GRID_ULTRA:SandGrid={cols:192,rows:144},GRID_FINE:SandGrid={cols:128,rows:96},GRID_LIGHT:SandGrid={cols:96,rows:72};
 /** Crumbs: where packed sand just broke off (x, y, z triples, a ring of CRUMBS; `crumbCount` only grows). The room draws grains there. */
@@ -108,14 +104,15 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  const {cols,rows}=grid,n=cols*rows,cell=SAND_W/cols,area=cell*cell,MARGIN=2,SUB=cell<.1?3:2,seaRows=Math.max(1,Math.round(SEA_ZONE/cell)),seaEnd=seaRows*cols;
  const h=new Float32Array(n),w=new Float32Array(n),s=new Float32Array(n),s2=new Float32Array(n),wet=new Float32Array(n),foam=new Float32Array(n),
   fl=new Float32Array(n),fr=new Float32Array(n),fu=new Float32Array(n),fd=new Float32Array(n),vel=new Float32Array(n),base=new Float32Array(n),
-  pre=new Float32Array(n),queue=new Int32Array(n),/* SAND-2: thin sheets soak in at a rate that varies a little from cell to cell (the drying beach is blotchy, not banded) */soak=new Float32Array(n),
-  /** the sea level at each column: a wave does not arrive as a ruler-straight line (seaCols lags and swells it along the shore) */seaCol=new Float32Array(cols).fill(BEACH.sea),
+  queue=new Int32Array(n),/* SAND-2: thin sheets soak in at a rate that varies a little from cell to cell (the drying beach is blotchy, not banded) */soak=new Float32Array(n),
+  /** the sea's level at every held cell (the sea rows, the two side columns): each wave at its own speed, angle and height along the shore (sandSea.ts) */
+  seaLv=new Float32Array(seaEnd).fill(BEACH.sea),sideL=new Float32Array(rows).fill(BEACH.sea),sideR=new Float32Array(rows).fill(BEACH.sea),
   /** 1 = packed (a bucket tower, a wall: stands steep), 0 = loose (a pile, washed-out sand: slides to ~34 degrees) */pack=new Float32Array(n),crumbs=new Float32Array(CRUMBS*3);
  let crumbCount=0;
  for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const i=z*cols+x,mx=(x+.5)*cell,mz=(z+.5)*cell;base[i]=groundAt(mx,mz);
   const q=Math.sin(mx*12.9898+mz*78.233)*43758.5453;soak[i]=.03*(.55+.9*(q-Math.floor(q)));}
- let sand=SAND_BUDGET/* SAND-4: sand is unlimited (owner, Dec 21): kept only for old saves and the HUD's type */,added=0,lost=0,sea:number=BEACH.sea,setOn=false,setT=0,wave=-1,conceded:number|null=null,goalWet=0,calmFor=CALM_S,asleep=false,steps=0,
-  result:SandResult|null=null,moatSeen=false,towersAtStart=0,sets=0;
+ let sand=SAND_BUDGET/* unused since SAND-4: sand is unlimited */,added=0,lost=0,sea:number=BEACH.sea,setOn=false,setT=0,calmFor=CALM_S,asleep=false,steps=0,
+  waves:SandSea|null=null,seen:SandSea['last']=null,/** seconds until which a bigger wave is being watched (-1: none) */watchTo=-1,goalWet=0,wetBall=false,touched=false,moatSeen=false,upBefore=0,sent:number|undefined,reports:SandReport[]=[];
  const towers:SandTower[]=[];const walls:SandWallSeg[]=[];let hook:SandHook|null=null;
  /** water arriving at the goal's ring, by side: 0 middle (sea side), 1 left, 2 right */
  const ring=new Float64Array(3);
@@ -133,18 +130,17 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   for(let x=0;x<cols;x++)push(x);for(let z=0;z<rows;z++){push(z*cols);push(z*cols+cols-1);}
   while(head<tail){const i=queue[head++],x=i%cols,z=(i-x)/cols;if(x>0)push(i-1);if(x<cols-1)push(i+1);if(z>0)push(i-cols);if(z<rows-1)push(i+cols);}
   for(let i=0;i<n;i++)wet[i]=w[i]>0?1:0;}
- function reset(){rising.length=0;h.set(base);pack.fill(0);towers.length=0;walls.length=0;sand=SAND_BUDGET;added=0;lost=0;sea=BEACH.sea;seaCol.fill(sea);setOn=false;setT=0;wave=-1;conceded=null;result=null;restWater();wake();hook?.replaced('reset');}
+ function reset(){rising.length=0;h.set(base);pack.fill(0);towers.length=0;walls.length=0;sand=SAND_BUDGET;added=0;lost=0;seaRest();setOn=false;waves=null;setT=0;watchTo=-1;reports.length=0;restWater();wake();hook?.replaced('reset');}
  function wake(){asleep=false;calmFor=0;}
 
- /** Sea level `t` seconds into a wave set, and which wave (0-based; -1 after the last). */
- function seaAt(t:number):{level:number;wave:number}{const k=Math.floor(t/WAVE_PERIOD);if(k>=WAVES.length||t<0)return {level:BEACH.sea,wave:-1};
-  const u=t-k*WAVE_PERIOD,A=WAVES[k]-BEACH.sea,e=(x:number)=>x*x*(3-2*x);
-  const f=u<WAVE_T.rise?e(u/WAVE_T.rise):u<WAVE_T.rise+WAVE_T.hold?1:u<WAVE_T.rise+WAVE_T.hold+WAVE_T.fall?1-e((u-WAVE_T.rise-WAVE_T.hold)/WAVE_T.fall):0;
-  return {level:BEACH.sea+A*f,wave:k};}
- function startWaves(){if(setOn)return;sets++;pre.set(h);setOn=true;setT=0;wave=0;conceded=null;result=null;goalWet=0;ring.fill(0);moatSeen=false;towersAtStart=towers.filter(t=>t.alive).length;wake();}
- function stopWaves(){if(!setOn)return;setOn=false;wave=-1;sea=BEACH.sea;seaCol.fill(sea);wake();}
- function finish(){setOn=false;wave=-1;sea=BEACH.sea;seaCol.fill(sea);result=diagnose();}
- function seaCols(){const p=sets*1.7;for(let x=0;x<cols;x++){const m=(x+.5)*cell,lag=.42*Math.sin(m*.55+p)+.24*Math.sin(m*1.35+p*2.3),a=seaAt(setT-lag-.66);seaCol[x]=BEACH.sea+(a.level-BEACH.sea)*(1+.07*Math.sin(m*.9+p*1.3));}}
+ function seaRest(){sea=BEACH.sea;seaLv.fill(sea);sideL.fill(sea);sideR.fill(sea);}
+ /** The waves roll from now on, for ever (sandSea.ts). The same seed = the same sea. `gentle` = seconds of small waves only at first. */
+ function startWaves(seed=1,gentle?:number){if(setOn)return;setOn=true;setT=0;waves=createSea(seed,cols,SAND_W,gentle);seen=null;watchTo=-1;reports.length=0;wake();}
+ function stopWaves(){if(!setOn)return;setOn=false;waves=null;watchTo=-1;seaRest();wake();}
+ /** The Wave button: one wave of `strength` 0..1 from the open sea (sandSea.ts). False = the last one still rests, or the sea is stopped. */
+ const bigWave=(strength=1)=>{if(!waves||!waves.bigWave(setT,strength))return false;seen=waves.last;if(watchTo>=0)judge();look(seen!);wake();return true;};
+ function seaDrive(q:SandSea){let a=0;for(let z=0,i=0;z<seaRows;z++){const off=SEA_ZONE-(z+.5)*cell;for(let x=0;x<cols;x++,i++){const v=BEACH.sea+q.at(setT,x,off);seaLv[i]=v;a+=v;}}sea=a/seaEnd;
+  for(let z=seaRows;z<rows;z++){const off=SEA_ZONE-(z+.5)*cell;sideL[z]=BEACH.sea+q.at(setT,0,off);sideR[z]=BEACH.sea+q.at(setT,cols-1,off);}}
 
  function flow(dt:number){
   const k0=dt*G;
@@ -162,8 +158,8 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    let wi=w[i]+dt*net/area;wi-=dt*(wi<.04?soak[i]:.002);/* a thin sheet soaks into the sand (the backwash leaves wet sand behind); moats hold */if(wi<0)wi=0;w[i]=wi;if(net>.5*area&&wi<.35&&foam[i]<.9)foam[i]=.9;/* white water where the level jumps: a wave front, water hitting a wall */
    if(wi>.004){const vx=(inL-fl[i]+fr[i]-inR)*.5,vz=(inU-fu[i]+fd[i]-inD)*.5,v=Math.min(4,Math.sqrt(vx*vx+vz*vz)/(cell*(wi>.02?wi:.02)));vel[i]=v;if(wi>.03&&v>peak&&h[i]>BEACH.sea+.02&&x>1&&x<cols-2)peak=v;/* water on the beach itself (not the sea lapping at its edge) */}else vel[i]=0;}
   // the sea: the seaward row and the side columns sit at sea level
-  for(let z=0,i=0;z<seaRows;z++)for(let x=0;x<cols;x++,i++){const d=seaCol[x]-h[i];w[i]=d>0?d:0;}
-  for(let z=seaRows;z<rows;z++){const a=z*cols,b=a+cols-1,da=seaCol[0]-h[a],db=seaCol[cols-1]-h[b];w[a]=da>0?da:0;w[b]=db>0?db:0;}
+  for(let z=0,i=0;z<seaRows;z++)for(let x=0;x<cols;x++,i++){const d=seaLv[i]-h[i];w[i]=d>0?d:0;}
+  for(let z=seaRows;z<rows;z++){const a=z*cols,b=a+cols-1,da=sideL[z]-h[a],db=sideR[z]-h[b];w[a]=da>0?da:0;w[b]=db>0?db:0;}
   return peak;}
 
  function erode(dt:number){
@@ -172,7 +168,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    if(wi>.005){if(wet[i]<1){if(wet[i]<.3&&wi>.008)foam[i]=.75;wet[i]=1;}}
    else if(wet[i]>0)wet[i]=Math.max(0,wet[i]-dt/30);
    if(foam[i]>0)foam[i]=Math.max(0,foam[i]-dt/(wi>.15?.7:1.1));
-   if(wi<=.004){if(s[i]>0){h[i]+=s[i];s[i]=0;}continue;}
+   if(wi<=.004){if(s[i]>0){h[i]+=s[i];s[i]=0;}if(pack[i]>.2&&pack[i]<1&&wet[i]<=SOAKED)pack[i]=Math.min(1,pack[i]+REPACK*dt);continue;}
    const v=vel[i];if(v>1.5&&wi>.03&&wi<.2&&foam[i]<.55)foam[i]=.55;
    if(pack[i]>0&&wi>.02)pack[i]=Math.max(0,pack[i]-UNPACK*dt);/* soaked: packed sand lets go */
    if(v>V_CRIT){const built=h[i]-base[i],soft=built>.015?(pack[i]>.5?1:LOOSE_SOFT):0/* the beach itself stays: only what was built or piled washes away */,room=built-.01;
@@ -198,20 +194,27 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    if(m>.01&&pack[hi]>.3){const k=(crumbCount++%CRUMBS)*3,x=hi%cols;crumbs[k]=(x+.5)*cell;crumbs[k+1]=h[hi];crumbs[k+2]=((hi-x)/cols+.5)*cell;}};
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x;if(diag){if(z<rows-MARGIN-1){if(x<cols-MARGIN-1)one(i,i+cols+1);if(x>MARGIN)one(i,i+cols-1);}}else{if(x<cols-MARGIN-1)one(i,i+1);if(z<rows-MARGIN-1)one(i,i+cols);}}
  }
- function watch(dt:number){
-  let g=0;for(const i of goalCells)g+=w[i];g/=goalCells.length;
-  if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25&&conceded===null)conceded=Math.max(0,wave);}else goalWet=Math.max(0,goalWet-dt);
-  if(conceded===null)for(const c of ringCells)ring[c.k]+=w[c.i]*dt;
-  if(!moatSeen&&steps%8===0)for(let z=gz(BUILD.digZ0);z<gz(GOAL.z)&&!moatSeen;z+=2)for(let x=gx(3);x<gx(13);x+=2){const i=z*cols+x;if(pre[i]<base[i]-.1&&w[i]>.06){moatSeen=true;break;}}
+ const nearWater=(x:number,z:number,r:number)=>{for(let k=0;k<6;k++){const a=k*1.047;if(w[gz(z+Math.sin(a)*r)*cols+gx(x+Math.cos(a)*r)]>.025)return true;}return false;};
+ function look(v:NonNullable<SandSea['last']>){watchTo=v.t0+v.rise+v.hold+v.fall+2.5;goalWet=0;wetBall=touched=moatSeen=false;ring.fill(0);sent=v.sent;upBefore=towers.filter(t=>t.alive).length;}
+ /** A bigger wave is watched from its arrival until it has drained: did it reach the castle, did the ball stay dry? */
+ function watch(dt:number,q:SandSea){
   for(const t of towers)if(t.alive&&towerHealth(t)<.55)t.alive=false;
+  const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&watchTo<0)look(v);}
+  if(watchTo<0)return;
+  let g=0;for(const i of goalCells)g+=w[i];g/=goalCells.length;if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
+  for(const c of ringCells)ring[c.k]+=w[c.i]*dt;
+  if(steps%8===0){if(!touched)touched=towers.some(t=>t.alive&&nearWater(t.x,t.z,TOWER.r+.2))||walls.some(q=>nearWater((q[0]+q[2])/2,(q[1]+q[3])/2,.45));
+   if(!moatSeen)for(let z=gz(BUILD.digZ0);z<gz(GOAL.z)&&!moatSeen;z+=2)for(let x=gx(3);x<gx(SAND_W-3);x+=2){const i=z*cols+x;if(h[i]<base[i]-.1&&w[i]>.06){moatSeen=true;break;}}}
+  if(setT>watchTo)judge();
  }
+ function judge(){watchTo=-1;const up=towers.filter(t=>t.alive).length;reports.push({sent:sent!==undefined,strength:sent??0,dry:!wetBall,touched,round:ring[1]+ring[2]>ring[0]*1.4,moat:moatSeen,fell:Math.max(0,upBefore-up),towers:up});if(reports.length>4)reports.shift();}
  /** One step of `dt` seconds (the room: 1/30). False = asleep, nothing done. */
  function step(dt:number):boolean{
-  if(asleep)return false;steps++;
-  if(setOn){setT+=dt;const a=seaAt(setT);sea=a.level;seaCols();if(a.wave<0||(conceded!==null&&a.wave>conceded&&setT%WAVE_PERIOD<dt)){finish();}else wave=a.wave;}
+  let rolling=false;if(waves){setT+=dt;waves.advance(setT);rolling=waves.active(setT);if(rolling&&asleep)wake();}
+  if(asleep)return false;steps++;if(waves)seaDrive(waves);
   let peak=0;for(let k=0;k<SUB;k++)peak=Math.max(peak,flow(dt/SUB));
-  erode(dt);slump(dt);if(setOn)watch(dt);
-  if(!setOn&&peak<CALM_FLOW){calmFor+=dt;if(calmFor>=CALM_S)asleep=true;}else calmFor=0;
+  erode(dt);slump(dt);if(waves)watch(dt,waves);
+  if(!rolling&&peak<CALM_FLOW){calmFor+=dt;if(calmFor>=CALM_S&&watchTo<0)asleep=true;}else calmFor=0;
   return true;}
 
  /** Mean built height left under a tower, 0..1 of what was built. */
@@ -241,6 +244,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   const near=nearest(x,z,1);if(!near)return null;x=near.x;z=near.z;
   const g=Math.min(h[gz(z)*cols+gx(x)],baseAt(z)+.3),R=TOWER_FOOT.r,cells:number[]=[],top:number[]=[];
   for(let zz=gz(z-R);zz<=gz(z+R);zz++)for(let xx=gx(x-R);xx<=gx(x+R);xx++){const mx=(xx+.5)*cell,mz=(zz+.5)*cell,d=Math.hypot(mx-x,mz-z),i=zz*cols+xx,p=towerDrum(d),q=Math.max(p>0?g+p-base[i]:0,towerFoot(d));if(q>0&&interior(xx,zz)&&canAdd(mx,mz)){cells.push(i);top.push(q);}}
+  const old=towers.findIndex(t=>!t.alive&&Math.hypot(t.x-x,t.z-z)<.3);if(old>=0)towers.splice(old,1);/* its flag stood on a melted mound here: the tower is built again */
   const t:SandTower={x,z,g,h:TOWER.h,flag,alive:true};if(secs>0)t.up=0;towers.push(t);
   return start({cells,top,s:[],t:0,secs,len:0,begun:false,segs:[],phase:[],tower:t});}
  /** A wall along a drawn line: one even wall, rounded battlements all along it, its top following the beach. Points beside the ground a wall
@@ -289,42 +293,28 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  /** The nearest standing tower within `reach` metres (the wall tool snaps its ends to it). */
  function snap(x:number,z:number,reach:number):SandTower|null{let best:SandTower|null=null,bd=reach;for(const t of towers){if(!t.alive)continue;const d=Math.hypot(t.x-x,t.z-z);if(d<bd){bd=d;best=t;}}return best;}
 
- // ---- the coach: why the goal went in (or did not)
- function crest(from:Float32Array,ax:number,az:number){let best=-1;for(let d=.9;d<=6.6;d+=cell){const x=GOAL.x+ax*d,z=GOAL.z+az*d;if(z<BUILD.digZ0)break;const i=gz(z)*cols+gx(x);best=Math.max(best,from[i]-base[i]);}return best;}
- function diagnose():SandResult{
-  const alive=towers.filter(t=>t.alive).length,lostT=Math.max(0,towersAtStart-alive);
-  if(conceded===null)return {held:WAVES.length,conceded:null,side:null,cause:'held',moat:moatSeen,towers:alive,towersLost:lostT};
-  const k=ring[0]>=ring[1]&&ring[0]>=ring[2]?0:ring[1]>=ring[2]?1:2,side=(['middle','left','right'] as const)[k];
-  let built=0;for(let i=0;i<n;i++)if(pre[i]>base[i]+.15)built++;
-  let cause:SandCause='gap';
-  if(built*area<.25)cause='none';
-  else{// the weakest line of sight from the goal across that side: was there a wall, and is it still there?
-   const dirs=k===0?[-.45,-.2,0,.2,.45]:k===1?[-1.5,-1.2,-.9,-.65]:[1.5,1.2,.9,.65];let weakPre=9,weakNow=9;
-   for(const a of dirs){const ax=Math.sin(a),az=-Math.cos(a),p=crest(pre,ax,az),q=crest(h,ax,az);if(p<weakPre)weakPre=p;if(q<weakNow)weakNow=q;}
-   // no wall there = a gap (middle) or an open flank; a wall that shrank = washed away; a low wall still standing = it came over the
-   // top; a good wall still standing = the water went round it (the line was too far from goal or too narrow)
-   cause=weakPre<.3?(k===0?'gap':'round'):weakNow<weakPre*.7?'washed':weakNow<.5?'over':'round';}
-  return {held:conceded,conceded,side,cause,moat:moatSeen,towers:alive,towersLost:lostT};}
-
  // ---- save / undo
  const rebalance=()=>{let a=0;for(let i=0;i<n;i++)a+=h[i]-base[i]+s[i];added=a*area+lost;};
  function snapshot():SandSnapshot{settle();const s:SandSnapshot={h:h.slice(),pack:pack.slice(),sand,towers:towers.map(t=>({...t})),walls:walls.slice()};hook?.snapshot(s);return s;}
- /** `keepSea`: only the sand goes back, the water and the waves run on (a pinch that began as a dab). */
- function restore(snap:SandSnapshot,keepSea=false){rising.length=0;h.set(snap.h);pack.set(snap.pack);sand=snap.sand;towers.length=0;for(const t of snap.towers)towers.push({...t});walls.length=0;for(const w of snap.walls??[])walls.push(w);if(!keepSea){if(setOn){setOn=false;wave=-1;}sea=BEACH.sea;seaCol.fill(sea);conceded=null;restWater();}rebalance();wake();hook?.replaced('restore',snap);}
+ /** Put a field back. `keepSea` = while the waves roll: the sea and its water stay (sand taken from under water leaves the water where it
+  * is, sand put back pushes it off), so an undo in the middle of a wave neither stops the sea nor makes water. */
+ function restore(snap:SandSnapshot,keepSea=false){rising.length=0;if(keepSea)for(let i=0;i<n;i++){if(s[i]>0){lost+=s[i]*area;s[i]=0;}/* sand afloat belongs to the field that goes */const up=snap.h[i]-h[i];if(up>0&&w[i]>0)w[i]=Math.max(w[i]-up,Math.min(w[i],.02));}
+  h.set(snap.h);pack.set(snap.pack);sand=snap.sand;towers.length=0;for(const t of snap.towers)towers.push({...t});walls.length=0;for(const w of snap.walls??[])walls.push(w);
+  if(!keepSea){setOn=false;waves=null;watchTo=-1;seaRest();restWater();}rebalance();wake();hook?.replaced('restore',snap);}
  /** The built shape as bytes: (h - base) in 6 mm steps, one byte a cell. */
- function encode():Uint8Array{settle();const out=new Uint8Array(n);for(let i=0;i<n;i++)out[i]=Math.max(0,Math.min(255,Math.round((h[i]-base[i]+.5)/1.75*255)));return out;}
+ function encode(from:Float32Array=h):Uint8Array{if(from===h)settle();const out=new Uint8Array(n);for(let i=0;i<n;i++)out[i]=Math.max(0,Math.min(255,Math.round((from[i]-base[i]+.5)/1.75*255)));return out;}
  /** Load a saved shape (resampled when it was saved on the other grid). */
  function decode(bytes:Uint8Array,from:SandGrid){rising.length=0;for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const i=z*cols+x;if(!interior(x,z)){h[i]=base[i];continue;}
    const sx=Math.min(from.cols-1,Math.floor((x+.5)/cols*from.cols)),sz=Math.min(from.rows-1,Math.floor((z+.5)/rows*from.rows)),v=bytes[sz*from.cols+sx];
    h[i]=v===73?base[i]:base[i]+v/255*1.75-.5;pack[i]=h[i]>base[i]+.2?1:0;}walls.length=0;restWater();rebalance();wake();hook?.replaced('decode');}
 
  reset();
- return {grid,cell,h,w,wet,foam,vel,base,pack,crumbs,towers,walls,seaCol,setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
-  get sand(){return sand;},set sand(v:number){sand=v;},/** what the tools put in minus what they took out (m^3) */get added(){return added;},get lost(){return lost;},get sea(){return sea;},get wave(){return wave;},get waves(){return setOn;},
-  get conceded(){return conceded;},get asleep(){return asleep;},get steps(){return steps;},get result(){return result;},clearResult(){result=null;},
+ return {grid,cell,h,w,wet,foam,vel,base,pack,crumbs,towers,walls,seaLv,setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
+  get sand(){return sand;},set sand(v:number){sand=v;},/** what the tools put in minus what they took out (m^3) */get added(){return added;},get lost(){return lost;},get sea(){return sea;},get waves(){return setOn;},/** the endless sea (null while stopped) and its clock */get seaState(){return waves;},get seaTime(){return setT;},
+  get asleep(){return asleep;},get steps(){return steps;},/** the next bigger wave's report, once */takeReport():SandReport|null{return reports.shift()??null;},
   /** sand in the field + in the water (m^3): volume() + lost = added */
   volume(){let a=0;for(let i=0;i<n;i++)a+=h[i]-base[i]+s[i];return a*area;},
-  reset,wake,step,startWaves,stopWaves,seaAt,towerHealth,tower,wall,wallPath,rise,settle,get rising(){return rising.length;},dig,pile,smooth,flagAt,snap,canAdd,canDig,nearest,snapshot,restore,encode,decode,restWater,diagnose};
+  reset,wake,step,startWaves,stopWaves,bigWave,towerHealth,tower,wall,wallPath,rise,settle,get rising(){return rising.length;},dig,pile,smooth,flagAt,snap,canAdd,canDig,nearest,snapshot,restore,encode,decode,restWater};
 }
 export type SandSim=ReturnType<typeof createSandSim>;
 /** The byte a cell at exactly beach height encodes to (decode keeps those cells exact). */

@@ -18,7 +18,7 @@
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,UNPACK,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,UNPACK,REPACK,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -85,6 +85,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  // water loosens packed fine sand (the sim's own erosion reaches the fine field through the coupling)
  if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*uDt);
  if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*uDt);/* soaked all through: it goes soft and round */
+ else if(depth<=.004&&pk>.2)pk=min(1.,pk+${fl(REPACK)}*uDt);/* drained: it sets again, as the sim's */
  R=max(R,-.45);
  float wet=c.b;/* the sim's wetness (smooth); a fine-depth test drew a dotted 12.5 cm lattice at every wet edge */
  float fresh=max(d.a-uDt/1.1,clamp(abs(R-d.r)/.005,0.,1.));
