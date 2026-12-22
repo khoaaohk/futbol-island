@@ -215,7 +215,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
     if(v>.25){const L=h[i]+wi,ux=vx[i]/v,uz=vz[i]/v,a=ux>.38?1:ux<-.38?-1:0,b=uz>.38?1:uz<-.38?-1:0,f=i+a+b*cols,drop=L-h[f]-w[f],back=i-a-b*cols,climb=h[back]+w[back]-L;
      // the front's face: the water ahead stands lower (or there is none), the water behind higher
      const face=(w[f]<wi*.6?Math.min(1,wi/.09):0)*.35+Math.max(0,Math.min(1,(drop+climb-.05)/.16));
-     q=drop>0?face*Math.min(1,(v-.25)/1.3)*Math.min(1,.25+wi/.14):0;
+     q=drop>0?Math.min(1,face*1.25)*Math.min(1,(v-.2)/.95)*Math.min(1,.3+wi/.13):0;
      if(h[f]>L+.03)q=Math.max(q,Math.min(1,(v-.25)*1.7)*Math.min(1,wi/.04));/* against a wall */}}
    if(q>foam[i])foam[i]=q;}}
  function slump(dt:number){
@@ -370,7 +370,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    h[i]=v===73?base[i]:base[i]+v/255*1.75-.5;pack[i]=h[i]>base[i]+.2?1:0;}walls.length=0;restWater();rebalance();wake();hook?.replaced('decode');}
 
  reset();
- return {grid,cell,h,w,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,/** SAND-6: how hard a sent wave bites now, 0..1 (the detail layer follows it) */get surge(){return surge;},setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
+ return {grid,cell,h,w,s,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,/** SAND-6: how hard a sent wave bites now, 0..1 (the detail layer follows it) */get surge(){return surge;},setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
   get sand(){return sand;},set sand(v:number){sand=v;},/** what the tools put in minus what they took out (m^3) */get added(){return added;},get lost(){return lost;},get sea(){return sea;},get waves(){return setOn;},/** the endless sea (null while stopped) and its clock */get seaState(){return waves;},get seaTime(){return setT;},
   get asleep(){return asleep;},get steps(){return steps;},/** the next bigger wave's report, once */takeReport():SandReport|null{return reports.shift()??null;},
   /** sand in the field + in the water (m^3): volume() + lost = added */

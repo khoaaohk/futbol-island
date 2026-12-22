@@ -15,7 +15,7 @@ import * as T from 'three';
 import {SAND_W,SAND_D} from './sandSim';
 
 /** What an engine has to offer (sandSim does; vx / vz in m/s along x / z). */
-export type SurfaceSource={grid:{cols:number;rows:number};cell:number;h:Float32Array;w:Float32Array;wet:Float32Array;foam:Float32Array;vx:Float32Array;vz:Float32Array};
+export type SurfaceSource={grid:{cols:number;rows:number};cell:number;h:Float32Array;w:Float32Array;wet:Float32Array;foam:Float32Array;/** sand carried by the water, as a height (m) */s:Float32Array;vx:Float32Array;vz:Float32Array};
 
 const VS=/* glsl */`in vec3 position;in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 const HEAD=/* glsl */`precision highp float;precision highp sampler2D;in vec2 vUv;out vec4 o;uniform vec2 uCS,uPlot;
@@ -38,14 +38,14 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 v=texture(uV,vUv).rg*uDt;vec4 q=texture(uP,vUv-v/uPlot),s=texture(uF,vUv);vec2 p=vUv*uPlot;
  float n=noise((p-q.ba)*2.3),born=s.a*smoothstep(.1,.6,n*.75+s.a*.6);
- float r=max(q.r*exp(-uDt/.42),born),g=max(q.g*exp(-uDt/(s.g>.012?1.5+1.6*n:.6)),min(1.,r*1.1));
- vec2 d=(q.ba+v)*exp(-uDt*(g<.03?5.:.12));
+ float r=max(q.r*exp(-uDt/.42),born),g=max(q.g*exp(-uDt/(s.g>.012?1.7+1.9*n:.8)),min(1.,r*1.25));
+ vec2 d=(q.ba+v)*exp(-uDt*(g<.03?5.:.12+.9*smoothstep(.6,1.8,length(v)/max(uDt,.001))));
  o=vec4(r,g,d);}`;
 
 export function createSandSurface(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c:T.Camera)=>void;sim:SurfaceSource;floatOk:boolean;/** half-float render targets */targets:boolean}){
  const {renderer,render,sim,floatOk}=o,{cols,rows}=sim.grid,n=cols*rows,Data=floatOk?Float32Array:Uint16Array;
  const tex=(ch:number,format:T.PixelFormat)=>{const t=new T.DataTexture(new Data(n*ch),cols,rows,format,floatOk?T.FloatType:T.HalfFloatType);t.minFilter=t.magFilter=T.LinearFilter;t.generateMipmaps=false;return t;};
- const raw=tex(4,T.RGBAFormat),vel=tex(2,T.RGFormat),FX=Math.min(256,cols*2),FZ=Math.round(FX*SAND_D/SAND_W);
+ const raw=tex(4,T.RGBAFormat),vel=tex(4,T.RGBAFormat)/* velocity x, z; carried sand */,FX=Math.min(256,cols*2),FZ=Math.round(FX*SAND_D/SAND_W);
  const rt=(w:number,h:number)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false});
  const ok=o.targets,prev=ok?rt(cols,rows):null,mixed=ok?rt(cols*2,rows*2):null;let fa=ok?rt(FX,FZ):null,fb=ok?rt(FX,FZ):null;
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;scene.add(quad);
@@ -61,12 +61,12 @@ export function createSandSurface(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,
   const k=Math.min(1,dt/.35),c=(v:number)=>Math.max(-.32,Math.min(.32,v)),l=c((front(.6)-front(2.4))/1.8),r=c((front(SAND_W-1.1)-front(SAND_W-2.9))/1.8);
   edge.x+=(l-edge.x)*k;edge.y+=(r-edge.y)*k;}
  return {dbg:mixed,/** the sim's latest state as uploaded (R height, G water, B wet, A foam): the detail layer couples to it */raw,ok,edge,
-  get field():T.Texture{return mixed?mixed.texture:raw;},get foam():T.Texture{return fa?fa.texture:raw;},
+  get field():T.Texture{return mixed?mixed.texture:raw;},/** velocity x, z (m/s), carried sand (x 0.1 m) */flow:vel as T.Texture,get foam():T.Texture{return fa?fa.texture:raw;},
   /** The sim moved on by `dt` seconds (0 = a tool or an undo changed the sand between two steps: the new sand shows at once, the water's blend runs on). */
-  push(dt:number){const {h,w,wet,foam,vx,vz}=sim;
+  push(dt:number){const {h,w,wet,foam,vx,vz,s}=sim;
    if(prev&&!first&&dt>0)pass(M.copy,prev);// the state the texture still holds becomes the previous one
-   if(floatOk){const d=raw.image.data as unknown as Float32Array,v=vel.image.data as unknown as Float32Array;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=2){d[k]=h[i];d[k+1]=w[i];d[k+2]=wet[i];d[k+3]=foam[i];v[j]=vx[i];v[j+1]=vz[i];}}
-   else{const d=raw.image.data as unknown as Uint16Array,v=vel.image.data as unknown as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=2){d[k]=f(h[i]);d[k+1]=f(w[i]);d[k+2]=f(wet[i]);d[k+3]=f(foam[i]);v[j]=f(vx[i]);v[j+1]=f(vz[i]);}}
+   if(floatOk){const d=raw.image.data as unknown as Float32Array,v=vel.image.data as unknown as Float32Array;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=4){d[k]=h[i];d[k+1]=w[i];d[k+2]=wet[i];d[k+3]=foam[i];v[j]=vx[i];v[j+1]=vz[i];v[j+2]=s[i]*10;}}
+   else{const d=raw.image.data as unknown as Uint16Array,v=vel.image.data as unknown as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0,j=0;i<n;i++,k+=4,j+=4){d[k]=f(h[i]);d[k+2]=f(wet[i]);if(w[i]>0){d[k+1]=f(w[i]);d[k+3]=f(foam[i]);v[j]=f(vx[i]);v[j+1]=f(vz[i]);v[j+2]=f(s[i]*10);}else d[k+1]=d[k+3]=v[j]=v[j+1]=v[j+2]=0;}}
    raw.needsUpdate=true;if(ok)vel.needsUpdate=true;if(dt>0){span=dt;lastK=0;slopes(dt);}stale=true;
    if(prev&&first){first=false;pass(M.copy,prev);}},
   /** Before each draw: `late` = seconds the clock is past the sim's last step (the picture runs one step behind it), `dt` = this frame. */

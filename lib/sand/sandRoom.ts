@@ -78,12 +78,12 @@ export function createSandRoom(ports:SandRoomPorts){
  surf.push(0);
 
  // ---- materials (4 programs)
- const U={uField:{value:surf.field},uFoam:{value:surf.foam},uRaw:{value:field},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},uEdge:{value:surf.edge},/* the Wave button is held: the far sea gathers */uSwell:{value:0},uDetail:{value:(detail?detail.texture:field) as T.Texture},uDCell:{value:detail?detail.cellF:sim.cell},uCell:{value:new T.Vector2(1/cols,1/rows)},uCellM:{value:sim.cell},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
+ const U={uField:{value:surf.field},uFoam:{value:surf.foam},uFlow:{value:surf.flow},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uRaw:{value:field},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},uEdge:{value:surf.edge},/* the Wave button is held: the far sea gathers */uSwell:{value:0},uDetail:{value:(detail?detail.texture:field) as T.Texture},uDCell:{value:detail?detail.cellF:sim.cell},uCell:{value:new T.Vector2(1/cols,1/rows)},uCellM:{value:sim.cell},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
   uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.16,.6,.74)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  const DEF:T.ShaderMaterialParameters={defines:{...(detail?{DETAIL:''}:{}),...(surf.ok?{SURFACE:''}:{})}};
  const sandMat=mk(SAND_VERT,SAND_FRAG,DEF),waterMat=mk(WATER_VERT,WATER_FRAG,{...DEF,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),outerMat=mk(OUTER_VERT,OUTER_FRAG,{...DEF,transparent:true,depthWrite:false}),
-  propMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true});
+  propMat=mk(PROP_VERT,PROP_FRAG,{...DEF,vertexColors:true,uniforms:{...U,uProp:{value:1}}});/* SAND-6: what stands in the water is seen through it */
  // ---- meshes
  const plane=(sx:number,sz:number,x0:number,z0:number,w:number,d:number)=>{const g=new T.BufferGeometry(),pos=new Float32Array((sx+1)*(sz+1)*3),idx:number[]=[];
   for(let z=0;z<=sz;z++)for(let x=0;x<=sx;x++){const k=(z*(sx+1)+x)*3;pos[k]=x0+x/sx*w;pos[k+1]=0;pos[k+2]=z0+z/sz*d;}
@@ -101,10 +101,10 @@ export function createSandRoom(ports:SandRoomPorts){
  const SANDC:[number,number,number]=[1,1,1];
  const towerGeo=mergeGeo([{g:new T.CylinderGeometry(.4,.47,1,28,1,false)/* its own round normals: smooth shading */,c:SANDC,m:at(0,.5,0)},
   ...Array.from({length:6},(_,i)=>({g:new T.BoxGeometry(.15,.13,.13),c:SANDC,m:new T.Matrix4().makeRotationY(i/6*Math.PI*2).multiply(at(0,1.06,.31))}))]);
- const MAXT=80/* sand is unlimited: children stand many */,towersMesh=add(new T.InstancedMesh(towerGeo,propMat,MAXT));
+ const MAXT=80/* sand is unlimited: children stand many */,towersMesh=add(new T.InstancedMesh(towerGeo,propMat,MAXT),2);
  const pennant=new T.BufferGeometry();{const v=[0,.78,0, 0,.56,0, .36,.67,0, 0,.78,0, .36,.67,0, 0,.56,0];pennant.setAttribute('position',new T.Float32BufferAttribute(v,3));pennant.setAttribute('normal',new T.Float32BufferAttribute([0,.6,.8,0,.6,.8,0,.6,.8,0,.6,-.8,0,.6,-.8,0,.6,-.8],3));}
  const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[.42,.3,.2],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
- const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT));
+ const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT),2);
  // the goal and its ball
  const gy=groundAt(GOAL.x,GOAL.z),WH:[number,number,number]=[.98,.98,.96],bar=(w:number,h:number,d:number,x:number,y:number,z:number)=>({g:new T.BoxGeometry(w,h,d),c:WH,m:at(GOAL.x+x,gy+y,GOAL.z+z)});
  const ball=new T.IcosahedronGeometry(.17,2).toNonIndexed(),by=groundAt(GOAL.x,GOAL.z-.25)+.17;
@@ -116,10 +116,10 @@ export function createSandRoom(ports:SandRoomPorts){
   const corners=[[0,1,F],[0,1,-F],[0,-1,F],[0,-1,-F],[1,F,0],[1,-F,0],[-1,F,0],[-1,-F,0],[F,0,1],[F,0,-1],[-F,0,1],[-F,0,-1]].map(v=>new T.Vector3(...v).normalize()),q=new T.Vector3(),w3=new T.Vector3();
   for(let f=start;f<c.count;f+=3){q.set(0,0,0);for(let k=0;k<3;k++)q.add(w3.set(p.getX(f+k)-GOAL.x,p.getY(f+k)-by,p.getZ(f+k)-GOAL.z+.25));q.normalize();
    if(corners.some(v=>v.dot(q)>.955))for(let k=0;k<3;k++)c.setXYZ(f+k,.16,.2,.3);}}
- const goalMesh=add(new T.Mesh(goalGeo,propMat));
- const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.IcosahedronGeometry(.032,0),c:SANDC}])/* SAND-2: soft lumps, not little cubes */,propMat,CRUMBS));crumbMesh.count=0;
+ const goalMesh=add(new T.Mesh(goalGeo,propMat),2);
+ const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.IcosahedronGeometry(.032,0),c:SANDC}])/* SAND-2: soft lumps, not little cubes */,propMat,CRUMBS),2);crumbMesh.count=0;
  // SAND-4: the cursor ring, the wall's line and the dashed guide lie over everything; the ghost tower is a see-through drum (all the props' program)
- const overMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true,depthTest:false,depthWrite:false,side:T.DoubleSide}),ghostMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true,transparent:true,blending:T.CustomBlending,blendSrc:T.ConstantAlphaFactor,blendDst:T.OneMinusConstantAlphaFactor,blendAlpha:.62});
+ const overMat=mk(PROP_VERT,PROP_FRAG,{...DEF,vertexColors:true,depthTest:false,depthWrite:false,side:T.DoubleSide}),ghostMat=mk(PROP_VERT,PROP_FRAG,{...DEF,vertexColors:true,transparent:true,blending:T.CustomBlending,blendSrc:T.ConstantAlphaFactor,blendDst:T.OneMinusConstantAlphaFactor,blendAlpha:.62});
  const ghost=add(new T.Mesh(towerGeo,ghostMat),2);ghost.visible=false;
  const ring=add(new T.Mesh(mergeGeo([{g:new T.RingGeometry(.86,1,28).rotateX(-Math.PI/2),c:[1,1,1]}]),overMat),3);ring.visible=false;
  const RIB=900,ribGeo=()=>{const g=new T.BufferGeometry(),f=(v:number)=>new T.BufferAttribute(new Float32Array(RIB*18).fill(v),3);const up=f(0);for(let i=0;i<up.count;i++)up.setY(i,1);g.setAttribute('position',f(0));g.setAttribute('normal',up);g.setAttribute('color',f(1));g.setDrawRange(0,0);return g;};
@@ -360,7 +360,7 @@ export function createSandRoom(ports:SandRoomPorts){
    if(state.coach&&now-lastCoach>COACH_MS)set({coach:null});}
   if(glide){glide.t=Math.min(1,glide.t+dt/.4);const v=VIEWS()[viewIdx],e=glide.t*glide.t*(3-2*glide.t),f=glide.from;
    pose.yaw=f.yaw+(v.yaw-f.yaw)*e;pose.pitch=f.pitch+(v.pitch-f.pitch)*e;pose.zoom=f.zoom+(v.zoom-f.zoom)*e;pose.tx=f.tx+(v.tx-f.tx)*e;pose.tz=f.tz+(v.tz-f.tz)*e;if(glide.t>=1)glide=null;}
-  placeCamera();draw();
+  placeCamera();U.uEye.value.copy(cam.position).applyMatrix4(inv);draw();
   const w=performance.now()-t0;stats.frames++;stats.workMs+=w;if(w>stats.workMax&&stats.frames>3)stats.workMax=w;
   if(live)idle=0;else{idle+=dt;stats.asleepFrames++;}
   if(!live&&(idle>IDLE_STOP_S||document.hidden)){last=0;return;}// stopped: an input wakes it
