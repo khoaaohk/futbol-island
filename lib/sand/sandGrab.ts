@@ -39,7 +39,7 @@ type Held={kind:PropKind;flag:FlagRef|null;id:number;touch:boolean;/** the thing
 const LIFT=.26,DROP_S=.24,/** px: less than this is a tap */SLOP={mouse:5,touch:10} as const;
 
 export function createSandGrab(o:SandGrabPorts){
- const {props}=o,shape=propShapes(o.merge),goalMesh=o.add(new T.Mesh(shape.goal,o.solid)),ballMesh=o.add(new T.Mesh(shape.ball,o.solid)),shadow=o.add(new T.InstancedMesh(shape.shadow,o.solid,MAX_FREE+2)),
+ const {props}=o,goalAt={x:o.props.goal.x,z:o.props.goal.z},shape=propShapes(o.merge),goalMesh=o.add(new T.Mesh(shape.goal,o.solid)),ballMesh=o.add(new T.Mesh(shape.ball,o.solid)),shadow=o.add(new T.InstancedMesh(shape.shadow,o.solid,MAX_FREE+2)),
   ring=o.add(new T.Mesh(shape.ring,o.soft),3),loose=o.add(new T.InstancedMesh(o.flagGeo,o.solid,MAX_FREE+2));ring.visible=false;loose.count=0;
  const M=new T.Matrix4(),V=new T.Vector3(),S=new T.Vector3(),Q=new T.Quaternion(),C=new T.Color(),a={x:0,y:0},b={x:0,y:0};
  let held:Held|null=null,hover:FlagRef|null=null,fall:{kind:PropKind;flag:FlagRef|null;x:number;y:number;z:number;t:number}|null=null,wasFlags='',wasDark='';const spin=new T.Quaternion(),turn=new T.Quaternion();
@@ -95,7 +95,7 @@ export function createSandGrab(o:SandGrabPorts){
    const x=rolling.x=props.ball.x,z=rolling.z=props.ball.z,far=roll.step(dt,rolling);if(far>0){props.drift(rolling.x,rolling.z);const u=rolling.x-x,v=rolling.z-z,L=Math.hypot(u,v)||1;spin.premultiply(turn.setFromAxisAngle(V.set(v/L,0,-u/L),far/BALL_R)).normalize();}}
   /** a thing's place now: in the hand, on its way down, or at rest */
   const place=(kind:PropKind,flag:FlagRef|null)=>{if(h&&h.kind===kind&&h.flag===flag)return h;const p=footOf(kind,flag);if(fall&&fall.kind===kind&&fall.flag===flag){const u=fall.t,k=1-(1-u)*(1-u),d=Math.min(1,u*1.55);p.x+=(fall.x-p.x)*(1-k);p.z+=(fall.z-p.z)*(1-k);p.y+=(fall.y-p.y)*(1-d*d)+(u>.645?.05*Math.sin((u-.645)/.355*Math.PI):0);}return p;};
-  const g=place('goal',null);set(goalMesh,g.x,g.y,g.z);const c=place('ball',null);set(ballMesh,c.x,c.y+BALL_R,c.z,1,spin);const sand=floor(c.x,c.z),up=Math.max(0,c.y-sand);let shades=0;const shade=(x:number,z:number,y:number,s:number)=>{M.compose(V.set(x+.03,y+.008,z+.03),Q.identity(),S.set(s,1,s));shadow.setMatrixAt(shades++,M);};if(roll.lift<.01||c===h)shade(c.x,c.z,sand,1/(1+up*1.5));
+  const g=place('goal',null);set(goalMesh,g.x,g.y,g.z);goalAt.x=g.x;goalAt.z=g.z;const c=place('ball',null);set(ballMesh,c.x,c.y+BALL_R,c.z,1,spin);const sand=floor(c.x,c.z),up=Math.max(0,c.y-sand);let shades=0;const shade=(x:number,z:number,y:number,s:number)=>{M.compose(V.set(x+.03,y+.008,z+.03),Q.identity(),S.set(s,1,s));shadow.setMatrixAt(shades++,M);};if(roll.lift<.01||c===h)shade(c.x,c.z,sand,1/(1+up*1.5));
   // loose flags, and the one in the hand or on its way down
   let n=0,key='';const put=(f:FlagRef)=>{const p=place('flag',f);if(h?.flag===f&&h.hot)return;if(!isTower(f)||h?.flag===f){const y=floor(p.x,p.z);shade(p.x,p.z,y,.5/(1+Math.max(0,p.y-y)*1.5));}M.compose(V.set(p.x,p.y,p.z),Q.identity(),S.set(1,1,1));loose.setMatrixAt(n,M);loose.setColorAt(n++,C.set(o.colours[Math.max(0,f.flag)%o.colours.length]));key+=`${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)},${f.flag};`;};
   for(const f of props.flags)put(f);const t=h?.flag??fall?.flag;if(t&&isTower(t)&&t.flag>=0)put(t);
@@ -104,7 +104,7 @@ export function createSandGrab(o:SandGrabPorts){
   return !!h||!!fall;}
  let wasFall=false;
  return {press,move,release,ballMesh,/** once a drawn frame; the tower a flag landed on takes over its drawing again */frame(dt:number){const on=frame(dt);if(wasFall&&!fall)o.sync();wasFall=!!fall;return on;},
-  get held(){return held;},/** where the goal is drawn now, in the hand too */goalAt:goalMesh.position,/** something is in the hand or on its way down */get busy(){return held!==null||fall!==null;},
+  get held(){return held;},/** where the goal is drawn now, in the hand too */goalAt,/** something is in the hand or on its way down */get busy(){return held!==null||fall!==null;},
   /** this tower's flag is drawn here, not on the tower */hides:(t:SandTower)=>held?.flag===t||fall?.flag===t,
   /** The mouse is here with no button down: is something to grab under it? */hoverAt(cx:number,cy:number):boolean{const u=under(cx,cy,false);hover=u?.flag??null;return u!==null;},leave(){hover=null;},
   /** the flag the Delete key means (in the hand, else under the mouse) */get marked():FlagRef|null{return held?held.flag:hover&&(isTower(hover)?hover.flag>=0&&o.towers.includes(hover):props.flags.includes(hover))?hover:null;},
