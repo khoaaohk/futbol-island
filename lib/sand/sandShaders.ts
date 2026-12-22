@@ -172,7 +172,7 @@ vec3 throughWater(vec3 c,float L,float silt){
 vec3 whiteAt(vec4 fo,vec2 q,float d,float away,float px,float adv){
  vec2 at=q+fo.ba;float n=noise(at*.9+vec2(uTime*.05,3.)),m=noise(at*3.1);
  // how much life is in it: breaking water, what it left, the line of bubbles at the edge, loose patches between the waves
- float act=clamp(.1+.4*smoothstep(.05,.4,adv)+fo.r*1.3+fo.g*.7,0.,1.),wide=smoothstep(.3,.72,noise(at*vec2(.55,.3)+vec2(uTime*.07,9.))),rim=(1.-smoothstep(0.,.02+(.1+.75*wide)*(.3+m)*act,away))*act*(.2+.8*wide)*smoothstep(-.3,.05,adv);/* thick here, nearly nothing there */
+ float act=clamp(.1+.4*smoothstep(.05,.4,adv)+fo.r*1.3+fo.g*.7,0.,1.),wide=smoothstep(.3,.72,noise(at*vec2(.55,.3)+vec2(uTime*.07,9.))),gap=smoothstep(.3,.62,noise(at*vec2(.8,.6)+vec2(17.-uTime*.05,uTime*.06))*.7+.45*m-.12),rim=(1.-smoothstep(0.,.01+(.06+.75*wide)*(.2+m)*act*gap,away))*act*(.25+.75*wide)*gap*smoothstep(-.02,.22,adv);/* SAND-15: only where the water still climbs, thick here, nothing there: it was an even white string */
  float patches=d>.9?0.:.42*smoothstep(.36,.6,noise(q*vec2(.62,.8)+vec2(uTime*.11,4.-uTime*.07))*noise(q*vec2(.5,.41)+vec2(30.-uTime*.09,uTime*.1)))/* two maps that pass each other: patches drift, die and come up elsewhere */*smoothstep(.03,.12,d)*(1.-smoothstep(.4,.9,d));
  float life=max(max(min(1.,fo.g*(.85+.6*n)),rim),max(patches,smoothstep(.1,.9,fo.r)*(.1+.7*wide+.35*m+.4*smoothstep(.75,1.,fo.r))));if(life<.03)return vec3(0.,1.,0.);
  // where the water would pull the froth into strings, and where it breaks, the froth stands in place and boils
