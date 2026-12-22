@@ -23,14 +23,14 @@ const HEAD=/* glsl */`precision highp float;precision highp sampler2D;in vec2 vU
 const COPY=HEAD+/* glsl */`uniform sampler2D uB;void main(){o=texelFetch(uB,ivec2(vUv*uCS),0);}`;
 const MIX=HEAD+/* glsl */`uniform sampler2D uA,uB;uniform float uK;
 void main(){
- // the sim's two outermost columns are its boundary: the picture is taken from the ones next to them
- vec2 t=vec2(clamp(vUv.x*uCS.x,3.5,uCS.x-3.5),vUv.y*uCS.y),i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),w1=.75-f*f,w2=.5*(.5+f)*(.5+f);
+ // the sim's outermost columns and back rows are its boundary (they never get wet): the picture is taken from the ones next to them
+ vec2 t=vec2(clamp(vUv.x*uCS.x,3.5,uCS.x-3.5),min(vUv.y*uCS.y,uCS.y-3.5)),i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),w1=.75-f*f,w2=.5*(.5+f)*(.5+f);
  float L=0.,C=0.,D=0.,W=0.,F=0.,low=0.;ivec2 hi=ivec2(uCS)-1;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float k=(x<0?w0.x:x>0?w2.x:w1.x)*(y<0?w0.y:y>0?w2.y:w1.y);ivec2 q=clamp(ivec2(i)+ivec2(x,y),ivec2(0),hi);
   vec4 v=texelFetch(uB,q,0);v.gba=mix(texelFetch(uA,q,0).gba,v.gba,uK);/* the water is blended, the sand is always the newest: a stroke shows at once */float c=k*smoothstep(0.,.006,v.g);L+=c*(v.r+v.g);C+=c;D+=k*v.g;W+=k*v.b;F+=k*v.a;low+=k*v.r;}
  // SAND-6: a wider look round (0.4 m): the high-water mark fades from wet to dry over about half a metre, and a thin sheet's rim is a round
  // line, not the cells' corners. Where water stands the sand is wet, and nothing outside the mark turns wet.
- float bw=0.,bd=0.;vec2 c0=t/uCS;for(int j=0;j<12;j++){float a=float(j)*2.399963;vec4 v=texture(uB,clamp(c0+vec2(cos(a),sin(a))*.6*sqrt((float(j)+.5)/12.)/uPlot,vec2(3.5/uCS.x,.5/uCS.y),vec2(1.-3.5/uCS.x,1.-.5/uCS.y)));bw+=v.b/12.;bd+=v.g/12.;}
+ float bw=0.,bd=0.;vec2 c0=t/uCS;for(int j=0;j<12;j++){float a=float(j)*2.399963;vec4 v=texture(uB,clamp(c0+vec2(cos(a),sin(a))*.6*sqrt((float(j)+.5)/12.)/uPlot,vec2(3.5/uCS.x,.5/uCS.y),vec2(1.-3.5/uCS.x,1.-3.5/uCS.y)));bw+=v.b/12.;bd+=v.g/12.;}
  W=mix(min(W,smoothstep(.12,.95,bw)*max(W,bw)),W,smoothstep(.002,.012,D));D=mix(min(bd*1.15-.003,D*2.+.006),D,smoothstep(.02,.09,max(D,bd)));
  o=vec4(C>.0005?L/C:low-.1,D,W,F);}`;
 const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uF,uV;uniform float uDt;

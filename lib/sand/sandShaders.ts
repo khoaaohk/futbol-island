@@ -173,6 +173,7 @@ export const OUTER_FRAG=COMMON+OUTER_SEA+/* glsl */`
 void main(){dissolve();
  vec2 p=vPos.xz,q=insideOf(p);if(min(min(p.x,uPlot.x-p.x),min(p.y,uPlot.y-p.y))>.05)discard;/* the skirt under the plot's rim closes the seam, no more */
 vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
+ f.b*=1.-smoothstep(.2,2.2,p.y-uPlot.y+1.2*(noise(p*.8)-.5));/* after a flood the wet sand fades out behind the plot in a wavy band, no straight border */
  // the rim: sand fades into the island's own beach within 8.5 m, the sea goes on to the edge of the picture (SAND-6: the island's shallows
  // and beach showed through as a pale haze in the far corner). Inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches
  float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,p.y)),side=max(max(-p.x,p.x-uPlot.x),0.);
@@ -183,7 +184,7 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
 #else
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
- fo.rg*=smoothstep(2.2,2.8,q.y);
+ fo.rg*=smoothstep(2.2,2.8,q.y)*(1.-smoothstep(-.1,.9,p.y-uPlot.y+.5*(noise(p*1.3)-.5)));// behind the plot the last row's foam would be pulled into stripes
  if(d>.004){float flip=p.x<0.||p.x>uPlot.x?-1.:1.;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
   vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(p.y,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y+(p.y<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
   float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
