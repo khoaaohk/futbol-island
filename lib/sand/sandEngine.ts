@@ -37,7 +37,7 @@ export type SandEngine={
  /** The sea and the sand move on by a drawn frame. `hand` = a finger is on the sand, `dirty` = a tool changed it. True = the sand may have changed. */
  advance(dt:number,hand:boolean,dirty:boolean):boolean;
  views(aspect:number):readonly SandPose[];/** a camera that would show the plot's end is brought back (null = anything goes) */fit:((p:SandPose,aspect:number)=>void)|null;
- /** only what really stands on the ground is in the way: a test for a spot in island metres (small beach things are hidden while building) */clearGround?(stands:(x:number,z:number,r:number)=>boolean):void;/** the castle as built is stored */save():void;/** seconds after the last touch at which the room stores it (0 = after waves, on Done and when the tab hides) */saveAfter:number;
+ /** only what really stands on the ground is in the way: a test for a spot in island metres (small beach things are hidden while building) */clearGround?(stands:(x:number,z:number,r:number)=>boolean):void;/** the castle as built is stored *//** the room is closing: finish a save quickly */hurry?():void;save():void;/** seconds after the last touch at which the room stores it (0 = after waves, on Done and when the tab hides) */saveAfter:number;
  /** the frames got slow: a lighter tier, or false when there is none */lighter():boolean;
  readonly simSteps:number;stats():Record<string,unknown>;probe():unknown;/** probes only */sim:unknown;dispose():void};
 const STEP=1/30;

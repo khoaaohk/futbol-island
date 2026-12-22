@@ -226,7 +226,8 @@ export function createSandPhysics(o:SandPhysicsOpts){
   const poll=()=>{if(lost||!f)return done(null);const s=gl.clientWaitSync(f,0,0);if(s===gl.TIMEOUT_EXPIRED){setTimeout(poll,8);return;}gl.deleteSync(f);if(s===gl.WAIT_FAILED){gl.deleteBuffer(buf);return done(null);}
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buf);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,int?new Uint32Array(out.buffer):out);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(buf);
    const b=new Float32Array(cols*rows),p=new Float32Array(cols*rows);for(let i=0;i<b.length;i++){b[i]=out[i*4]+out[i*4+3]-baseData[i];p[i]=out[i*4+1];}done({area,cols,rows,built:b,pack:p});};setTimeout(poll,0);});}
- async function save(what:'sand'|'plan'='sand',at=.05):Promise<SandSave2|null>{const f=await readField(what);if(!f)return null;const pause=()=>typeof document==='undefined'||document.hidden?Promise.resolve():new Promise<void>(r=>setTimeout(r,16));await pause();const s=await encodeSaveSlow(f,at,pause);await pause();return lastSave=s;}
+ let rush=false;/** the room is closing: a save under way (or the next one) no longer waits between its pieces */const hurry=()=>{rush=true;};
+ async function save(what:'sand'|'plan'='sand',at=.05):Promise<SandSave2|null>{const f=await readField(what);if(!f)return null;const pause=()=>rush||typeof document==='undefined'||document.hidden?Promise.resolve():new Promise<void>(r=>setTimeout(r,16));await pause();const s=await encodeSaveSlow(f,at,pause);await pause();return lastSave=s;}
  /** a v2 save, or one of today's (16 x 12 m, 12.5 cm; its towers are stamped again, crisp) */
  function load(s:SandSave2|SandSave1):boolean{const f=decodeSave(s);if(!f)return false;reset();setField(f);if('v' in s)lastSave=s;
   else for(const t of s.t??[])if(t[5])tower(t[0],t[1],{flag:t[4],h:t[3],ground:t[2],over:0});return true;}
@@ -289,7 +290,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
   /** fill the uniforms SAND_SAMPLE_GLSL declares */bind(u:Record<string,T.IUniform>){u.uPA.value=show.b.textures[0];u.uPB.value=show.b.textures[1];u.uNA.value=show.a.textures[0];u.uNB.value=show.a.textures[1];u.uMix.value=mixV;},
   uniforms():Record<string,T.IUniform>{return {uPA:nul(),uPB:nul(),uNA:nul(),uNB:nul(),uMix:{value:1},uArea:{value:new T.Vector4(area.x0,area.z0,area.w,area.d)}};},
   get time(){return time;},/** goes up with every copy: rebuild colliders when it changes */get copySerial(){return serialC;},
-  tower,wall,dig,pile,smooth,towerHealth,snapshot,restore,save,load,readField,reset,
+  tower,wall,dig,pile,smooth,towerHealth,snapshot,restore,save,hurry,load,readField,reset,
   heightAt,builtAt,waterAt,
   /** for floating things: water surface height, depth, flow (m/s) at a point; plain numbers from the small copy */
   surfaceAt(x:number,z:number,out:{y:number;depth:number;vx:number;vz:number}={y:0,depth:0,vx:0,vz:0}){out.y=look(flow,x,z,0);out.depth=waterAt(x,z);out.vx=look(flow,x,z,1);out.vz=look(flow,x,z,2);return out;},
