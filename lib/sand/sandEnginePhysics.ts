@@ -25,7 +25,7 @@ import {MEND_FROM,UNDO_MAX} from './sandPlan';
 export const TIERS={wide:{cell:.04,cap:280000,foam:.0625},phone:{cell:.05,cap:110000,foam:.085},light:{cell:.08,cap:52000,foam:.12}} as const;
 export type PhysTier=keyof typeof TIERS;
 export const tierCell=(w:number,d:number,t:PhysTier)=>Math.max(TIERS[t].cell,Math.sqrt(w*d/TIERS[t].cap));
-const DIG_FLOOR=.42,MAX_UP=1.25,DIG_RIM=.3,/** sea edge to the waterline (m), and the mean speed a wave does it at */RUN=5.1,PACE=1.55;
+const WATER={y:0,depth:0,vx:0,vz:0},DIG_FLOOR=.42,MAX_UP=1.25,DIG_RIM=.3,/** sea edge to the waterline (m), and the mean speed a wave does it at */RUN=5.1,PACE=1.55;
 /** integral of the rim's weight and of the spade's over their discs, a metre of radius (sandSim.ts dig works them out cell by cell) */
 const RIM_SUM=(()=>{let a=0;for(let q=.005;q<1;q+=.01)a+=digRim(q)*q*.01;return a*2*Math.PI;})(),BITE_SUM=Math.PI/3;
 
@@ -151,7 +151,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const wetBy=(x:number,z:number,r:number)=>{for(let k=0;k<6;k++)if(phys.waterAt(x+Math.cos(k*1.047)*r,z+Math.sin(k*1.047)*r)>.025)return true;return false;};
  function watch(dt:number){if(phys.copySerial!==copy){copy=phys.copySerial;for(const t of towers)if(t.alive&&t.up===undefined&&towerHealth(t)<.5)t.alive=false;
    /* a wall the sea took no longer guides new towers and walls (undo and reset bring it back) */if(!rising.length&&walls.length&&copy%8===0)for(let i=walls.length-1;i>=0;i--){const w=walls[i];if(phys.builtAt(w[0]*.7+w[2]*.3,w[1]*.7+w[3]*.3)<.14&&phys.builtAt(w[0]*.3+w[2]*.7,w[1]*.3+w[3]*.7)<.14)walls.splice(i,1);}}
-  /* a mound is what stands out from the sand round it: on a wide flat fan the flag lies down */layFlags(towers,(x,z)=>phys.builtAt(x,z)-.25*(phys.builtAt(x+.9,z)+phys.builtAt(x-.9,z)+phys.builtAt(x,z+.9)+phys.builtAt(x,z-.9)),phys.waterAt,dt);/* SAND-4 */
+  /* a mound is what stands out from the sand round it: on a wide flat fan the flag lies down */layFlags(towers,(x,z)=>phys.builtAt(x,z)-.25*(phys.builtAt(x+.9,z)+phys.builtAt(x-.9,z)+phys.builtAt(x,z+.9)+phys.builtAt(x,z-.9)),phys.waterAt,dt,(x,z,o)=>{phys.surfaceAt(x,z,WATER);o.vx=WATER.vx;o.vz=WATER.vz;});/* SAND-4 */
   if(watchTo<0)return;if(phys.wetShare(ball.x,ball.z,.36,.03)>.5){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(let k=0;k<3;k++){const a=(k===0?0:k===1?-1.25:1.25);ring[k]+=(phys.waterAt(goal.x+Math.sin(a)*1.35,goal.z-Math.cos(a)*1.35)+phys.waterAt(goal.x+Math.sin(a+.3)*1.35,goal.z-Math.cos(a+.3)*1.35))*dt*(k?1:.75);}
   if(!touched)touched=towers.some(t=>t.alive&&wetBy(t.x,t.z,TOWER.r+.2))||walls.some(w=>wetBy((w[0]+w[2])/2,(w[1]+w[3])/2,.45));

@@ -57,7 +57,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const com={uN:{value:[cols,rows]},uC:{value:cell},uSea:{value:PHYS_SEA},uO:{value:new T.Vector2(area.x0,area.z0)},uTiles:{value:new T.Vector2(TILE/cols,TILE/rows)}};
  const mat=(fragmentShader:string,u:Record<string,T.IUniform>={},whole=false)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:TILE_VS,fragmentShader,defines:int?{UINT:''}:{},uniforms:{...com,...(whole?{uTiles:{value:new T.Vector2(1,1)}}:{}),...u},depthTest:false,depthWrite:false,blending:T.NoBlending});
  const v4=(n:number)=>Array.from({length:n},()=>new T.Vector4()),nul=():T.IUniform=>({value:null});
- const M={flow:mat(FLOW_FS,{uW:nul(),uS:nul(),uDt:{value:.01},uMax:{value:2}}),
+ const M={flow:mat(FLOW_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:.01},uMax:{value:2}}),
   depth:mat(DEPTH_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:.01},uTime:{value:0},uZone:{value:Math.min(1.8,area.d*.2)},uWidth:{value:area.w},uWA:{value:v4(MAX_WAVES)},uWB:{value:Array.from({length:MAX_WAVES},()=>new T.Vector2())},uWaves:{value:0},uDraw:{value:0}}),
   sand:mat(SAND_FS,{uW:nul(),uS:nul(),uB:{value:base},uDt:{value:PHYS_STEP},uStride:{value:1},uSlim:{value:0},uErode:{value:o.erode??1}}),
   stamp:mat(STAMP_FS,{uS:nul(),uB:{value:base},uMode:{value:0},uSegs:{value:0},uSeg:{value:v4(MAX_SEGS)},uArc:{value:Array.from({length:MAX_SEGS},()=>new T.Vector2())},uP:{value:new T.Vector4()},uQ:{value:new T.Vector4()},uKeep:{value:new T.Vector3(...(o.keep??[0,0,0]))}}),
