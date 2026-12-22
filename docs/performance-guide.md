@@ -13,6 +13,9 @@ purpose: the castle is a defence, the sea the attack; compact, connected, close 
   (128 x 96 cells, or 96 x 72 / 192 x 144 by a timing on entry), one float texture upload per step, 5 small programs, 5-7 draws and
   ~30-51 k triangles (the island on the same beach: 55 draws / 116 k). The frozen island behind is drawn only while the view's camera
   moves; when it is still its last frame is one textured quad. No shadow-map pass (autoUpdate off while inside), no light.
+- **Sound (SAND-8, `lib/sand/sandSound.ts`):** synthesis only, one fixed graph of 70 nodes (18 looping sources) made once when the room opens (13 ms, 2 MB of noise),
+  about 1 % of one Mac core on the audio thread (offline Chrome render), 0.002-0.008 ms a drawn frame; parameters move per wave phase or scoop, not per frame. No nodes made
+  while playing, no timers, no analyser. The context is suspended with the tab hidden, while muted and after Done. Not measured on a phone.
 - **No sleep in the view (SAND-3, owner: the waves always go):** waves roll for as long as the view is open, so the sim steps at 30 Hz
   the whole time (before: only during a wave set). It stops with the tab hidden (no frames; the castle is saved) and when the view
   closes. Node, Mac, ms a step, stopped sea / natural waves / giant wave: 96 x 72 0.45 / 0.82 / 0.77, 128 x 96 1.22 / 1.35 / 1.41,
