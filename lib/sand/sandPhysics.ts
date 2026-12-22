@@ -262,12 +262,12 @@ export function createSandPhysics(o:SandPhysicsOpts){
  function stampWall(segs:readonly (readonly [number,number,number,number])[],phase:readonly (readonly [number,number])[],p:{edge:number;h:number;run:number;side:number;footH:number;cren:number;gap:number},front:number){
   for(let i=0;i<segs.length;i+=MAX_SEGS){const s=segs.slice(i,i+MAX_SEGS),a=phase.slice(i,i+MAX_SEGS);put({mode:11,segs:s.map(q=>[q[0],q[1],q[2],q[3]]),arcs:a.map(q=>q[0]),ends:a.map(q=>q[1]),P:[p.edge,p.h,front,p.run],Q:[p.side,p.footH,p.cren,p.gap]},s.flatMap(q=>[[q[0],q[1]],[q[2],q[3]]] as SandPt[]),p.edge+.12,true);}}
  /** dabs of a spade (or, `up`, of poured sand): x, z, metres, direction (9 = none), rim thrown */
- function dabs(l:readonly (readonly [number,number,number,number,number])[],p:{r:number;limit:number;rim:number;mid:number;half:number},up:boolean){
+ function dabs(l:readonly (readonly [number,number,number,number,number])[],p:{r:number;limit:number;rim:number;mid:number;half:number;/** walls and towers are left alone */keep?:boolean},up:boolean){
   for(let i=0;i<l.length;i+=MAX_SEGS){const s=l.slice(i,i+MAX_SEGS),pts=s.map(q=>[q[0],q[1]] as SandPt),e=s[s.length-1],a=s[0],wet=waterAt(e[0],e[1])>.03,dx=e[0]-a[0],dz=e[1]-a[1],L=Math.hypot(dx,dz);
-   put({mode:up?13:12,segs:s.map(q=>[q[0],q[1],q[2],q[3]]),arcs:s.map(q=>q[4]),P:[p.r,p.limit,0,0],Q:[p.rim,p.mid,p.half,0],stir:wet?[e[0],e[1],p.r*1.3,.02,L?dx/L*Math.min(.04,L*.3):0,L?dz/L*Math.min(.04,L*.3):0]:undefined},pts,up?p.r:p.rim,up);}}
+   put({mode:up?13:12,segs:s.map(q=>[q[0],q[1],q[2],q[3]]),arcs:s.map(q=>q[4]),P:[p.r,p.limit,0,0],Q:[p.rim,p.mid,p.half,p.keep?1:0],stir:wet?[e[0],e[1],p.r*1.3,.02,L?dx/L*Math.min(.04,L*.3):0,L?dz/L*Math.min(.04,L*.3):0]:undefined},pts,up?p.r:p.rim,up);}}
  /** a brush that evens out, `passes` times along the line */
- function even(pts:readonly SandPt[],r:number,strength:number,passes:number){const line=resample(pts,Math.max(cell*2,r*.35)),segs:number[][]=[];for(let i=0;i<Math.max(1,line.length-1)&&segs.length<MAX_SEGS;i++){const b=line[Math.min(line.length-1,i+1)];segs.push([line[i][0],line[i][1],b[0],b[1]]);}
-  for(let k=0;k<passes;k++)put({mode:14,segs,arcs:segs.map(()=>0),P:[r,strength,0,0],Q:[0,0,0,0]},line,r+cell*6,false);}
+ function even(pts:readonly SandPt[],r:number,strength:number,passes:number,keep=false){const line=resample(pts,Math.max(cell*2,r*.35)),segs:number[][]=[];for(let i=0;i<Math.max(1,line.length-1)&&segs.length<MAX_SEGS;i++){const b=line[Math.min(line.length-1,i+1)];segs.push([line[i][0],line[i][1],b[0],b[1]]);}
+  for(let k=0;k<passes;k++)put({mode:14,segs,arcs:segs.map(()=>0),P:[r,strength,keep?1:0,0],Q:[0,0,0,0]},line,r+cell*6,false);}
 
  /** take over `q`'s field, water, clock and undo copies (same area, another cell size) */
  function adopt(q:SandPhysics){const t=q.handover(),m=mat(ADOPT_FS,{uS:nul(),uM:{value:[t.cols,t.rows]}});time=t.time;for(const w of t.waves)waves.push(w);

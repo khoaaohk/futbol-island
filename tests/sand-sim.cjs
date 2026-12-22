@@ -38,9 +38,9 @@ ok('1 tools conserve sand',()=>{const sim=S.createSandSim(S.GRID_FINE);near(sim.
  const step=(name,f)=>{const v=sim.volume(),s=sim.added,r=f();assert.ok(r!==null&&!Number.isNaN(r),name+' was done');near(sim.volume()-v,sim.added-s,1e-3,name+': field change = what the tool says');near(r,sim.added-s,1e-6,name+' returns it');return r;};
  assert.ok(step('tower',()=>sim.tower(6,8))>.3);assert.ok(step('wall',()=>sim.wall(6,8,9,8.2,'m'))>.3);assert.ok(step('pile',()=>sim.pile(10,9,.42,.2))>0);
  const d=step('dig',()=>sim.dig(8,6.5,.42,.2));assert.ok(d<0,'digging takes sand out');
- const v=sim.volume();assert.equal(sim.smooth(6,8,.6,.5),0);near(sim.volume(),v,2e-3,'smoothing keeps the sand');
+ const v=sim.volume();assert.equal(sim.smooth(6,8,.6,.5,true),0);near(sim.volume(),v,2e-3,'smoothing keeps the sand');
  assert.equal(sim.tower(8,-1),null,'no tower out at sea');sim.sand=0;assert.ok(sim.tower(11,8)>0,'sand never runs out');assert.equal(sim.towers.length,2);const v2=sim.volume();
- const snap=sim.snapshot();sim.dig(6,8,.42,.3);sim.restore(snap);near(sim.volume(),v2,2e-3,'undo restores the field');});
+ const snap=sim.snapshot();sim.dig(6,8,.42,.3,0,0,true);sim.restore(snap);near(sim.volume(),v2,2e-3,'undo restores the field');});
 
 ok('2 waves conserve sand',()=>{const sim=castle('palm-coast',S.GRID_FINE),v0=sim.volume();sim.startWaves(3,0);
  run(sim,90,i=>{if(i%150===0)near(sim.volume()+sim.lost,v0,8e-3,'field + sediment + washed out at step '+i);});finite(sim);assert.ok(sim.lost>=0&&sim.lost<v0,'only built sand is lost');

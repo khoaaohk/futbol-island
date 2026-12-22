@@ -147,6 +147,9 @@ export const PLAN_FS=SAND_FS.replace(/AT\(uW,[^()]*\)|RAW\(uW,p\)/g,'vec4(0.)');
 export const STAMP_FS=HEAD+/* glsl */`uniform TEX uS;uniform sampler2D uB;uniform int uMode,uSegs;uniform vec4 uSeg[${MAX_SEGS}];uniform vec2 uArc[${MAX_SEGS}];uniform vec4 uP,uQ,uKeep;layout(location=0) out OUT o;
 float along,seat;
 float dist(vec2 q){float b=1e9;along=0.;for(int i=0;i<${MAX_SEGS};i++){if(i>=uSegs)break;vec2 a=uSeg[i].xy,ab=uSeg[i].zw-a;float L2=dot(ab,ab),t=L2>1e-9?clamp(dot(q-a,ab)/L2,0.,1.):0.,d=length(q-a-ab*t);if(d<b){b=d;along=mix(uArc[i].x,uArc[i].y,t);}}return b;}
+/* SAND-4's rule: the spade and the smoother keep off standing walls and towers unless the stroke began on one. 1 = firm and built */
+float firm(ivec2 p){p=cl(p);return smoothstep(.45,.6,RAW(uS,p).g)*smoothstep(.06,.12,RAW(uS,p).r-texelFetch(uB,p,0).r);}
+float guard(ivec2 p){float f=firm(p);for(int i=0;i<8;i++){float a=float(i)*.7853982;vec2 e=vec2(cos(a),sin(a))/uC;f=max(f,max(firm(p+ivec2(round(e*.13))),.55*firm(p+ivec2(round(e*.26)))));}return 1.-f;}
 float kern(float q){return q<1.?(1.-q*q)*(1.-q*q):0.;}
 float merlon(float a){float f=fract(a);return smoothstep(0.,.1,f)-smoothstep(.55,.65,f);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);o=WR(c);if(vT.y>.5)return;vec2 q=pos(p);
@@ -177,10 +180,10 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);o=WR(c);if(vT.y>.5)r
   if(length(q-uKeep.xy)<uKeep.z)return;float b=texelFetch(uB,p,0).r,e=0.,m=0.;
   for(int i=0;i<${MAX_SEGS};i++){if(i>=uSegs)break;vec2 a=q-uSeg[i].xy;float L=length(a);e+=uSeg[i].z*kern(L/uP.x);
    if(uMode==12){float w=max(0.,1.-abs(L/uQ.x-uQ.y)/uQ.z);w*=w*(3.-2.*w);if(uSeg[i].w<8.){float k=(a.x*sin(uSeg[i].w)-a.y*cos(uSeg[i].w))/max(L,1e-4);w*=k*k;}m+=uArc[i].x*w;}}
-  if(uMode==12){float d=min(e,max(0.,c.r-(b-uP.y)));c.r+=m-d;c.g*=max(0.,1.-m*6.);c.g=max(0.,c.g-d*6.);}
+  if(uMode==12){if(uQ.w>.5&&e+m>0.){float g=guard(p);e*=g;m*=g;}float d=min(e,max(0.,c.r-(b-uP.y)));c.r+=m-d;c.g*=max(0.,1.-m*6.);c.g=max(0.,c.g-d*6.);}
   else{e*=clamp((b+uP.y-c.r)/.3,0.,1.);c.r+=e;c.g*=max(0.,1.-e*6.);}}
  else if(uMode==14){/* smooth, at three widths at once: sand moves between neighbours, none is made. P = radius, strength 0..1 */
-  if(dist(q)<uP.x+uC*6.)for(int s=1;s<6;s+=2)for(int i=0;i<4;i++){ivec2 e=(i==0?X:i==1?-X:i==2?Z:-Z)*s,n=p+e;if(n.x<0||n.y<0||n.x>=uN.x||n.y>=uN.y)continue;c.r+=(RAW(uS,n).r-RAW(uS,p).r)*.075*uP.y*kern(dist(q+vec2(e)*.5*uC)/uP.x);}}
+  if(dist(q)<uP.x+uC*6.)for(int s=1;s<6;s+=2)for(int i=0;i<4;i++){ivec2 e=(i==0?X:i==1?-X:i==2?Z:-Z)*s,n=p+e;if(n.x<0||n.y<0||n.x>=uN.x||n.y>=uN.y)continue;c.r+=(RAW(uS,n).r-RAW(uS,p).r)*.075*uP.y*(uP.z>.5?(1.-firm(p))*(1.-firm(n)):1.)*kern(dist(q+vec2(e)*.5*uC)/uP.x);}}
  o=WR(c);}`;
 /** water keeps its surface when the sand under it was raised by a tool or replaced by an undo (uAll = and, dug under the sea, the hole is full at once: it swirls, it does not boil) */
 export const REFIT_FS=HEAD+/* glsl */`uniform TEX uW,uS,uOld;uniform float uAll;uniform vec4 uStir,uPush;layout(location=0) out OUT o;

@@ -66,7 +66,7 @@ export function createSea(seed:number,cols:number,width:number,gentleFor=SEA_GEN
    const a=w.height*s.gain[x]*(u<w.rise?ease(u/w.rise):v<=0?1:1-ease(v/w.fall));if(w.sent===undefined)q+=a*a;else if(a>top)top=a;/* a sent wave does not add to the others: the higher one shows */}
   const own=q===0?0:Math.sqrt(q),a=own>top?own:top;return (a>SEA_TOP?SEA_TOP:a)-drawn*DRAW_BACK;}
  /** how hard the sent wave on the beach bites, 0..1: nothing below a 1 s hold, then steeply up */
- const force=(t:number)=>{let f=0;for(const s of pool){const w=s.w;if(w===null||w.sent===undefined||t<w.t0||t>s.end)continue;const k=Math.max(0,(w.sent-.3)/.7),v=t-w.t0-w.rise-w.hold;f=Math.max(f,k*k*(v>0?1-ease(v/(w.fall+1)):1));}return f;};
+ const force=(t:number)=>{let f=0;for(const s of pool){const w=s.w;if(w===null||w.sent===undefined||t<w.t0||t>s.end)continue;const k=Math.max(0,(w.sent-.3)/.7),v=t-w.t0-w.rise-w.hold;f=Math.max(f,k*k*(v>0?1-ease((v-1)/w.fall):1))/* it bites until the water has nearly gone: what still stands then goes soft too */;}return f;};
  return {advance,at,force,bigWave,ready,/** the player holds a wave back (0 = let go of without sending): the sea draws back a little */hold(k:number){charge=Math.max(0,Math.min(1,k));},/** 0..1, smoothed: for the far sea's swell */get drawn(){return drawn;},/** is any wave on its way in or draining at time t */active(t:number){if(drawn>.02||charge>0)return true;for(const s of pool)if(s.w!==null&&t<s.end&&t>s.w.t0-3.2)return true;return false;},
   /** the wave born last, and how many so far */get last(){return last;},get born(){return born;}};
 }

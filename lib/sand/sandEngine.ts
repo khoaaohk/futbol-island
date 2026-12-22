@@ -16,7 +16,7 @@ import {createSandSurface} from './sandSurface';
 import {viewsFor,type SandPose} from './sandCamera';
 
 /** What the tools, goals and sound use: the classic sim has all of it by itself. */
-export type SandPlay=Pick<SandSim,'towers'|'walls'|'crumbs'|'tower'|'wallPath'|'dig'|'pile'|'smooth'|'rise'|'settle'|'snap'|'flagAt'|'canAdd'|'towerFits'|'towerPlace'|'nearest'|'towerHealth'|'startWaves'|'stopWaves'|'bigWave'|'takeReport'|'seaState'>
+export type SandPlay=Pick<SandSim,'towers'|'walls'|'crumbs'|'tower'|'wallPath'|'dig'|'pile'|'smooth'|'rise'|'settle'|'snap'|'flagAt'|'canAdd'|'onBuilt'|'towerFits'|'towerPlace'|'nearest'|'towerHealth'|'startWaves'|'stopWaves'|'bigWave'|'takeReport'|'seaState'>
  &{readonly rising:number;readonly asleep:boolean;readonly crumbCount:number;readonly sea:number;readonly seaTime:number};
 /** Undo, Reset and the castle as built (sandPlan.ts). */
 export type SandPlanApi={readonly canUndo:boolean;readonly mine:boolean;readonly castle:{towers:SandTower[];walls:SandWallSeg[]};mark():void;begin():void;end(did:boolean):void;undo():boolean;reset(preset:SandPreset):'mended'|'fresh'};

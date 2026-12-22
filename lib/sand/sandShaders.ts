@@ -123,13 +123,13 @@ float whiteAt(vec4 fo,vec2 q,float d,float away,float px){
   float net=(1.-smoothstep(t,t+.07+aa,e))*smoothstep(.25,.5,m+g*.6);/* where the water squeezed the pattern finer than a pixel or two: its even grey */
   w=max(w,mix(net,.3*g,smoothstep(.12,.4,sq))*smoothstep(.03,.3,g)*.9);}
  // the edge: a thin line of uneven width, broken, stronger while the water carries foam
- float act=clamp(.22+fo.g*1.4,0.,1.),wide=(.012+.085*n*n)*act;
- w=max(w,(1.-smoothstep(wide,wide+.012+px,away))*smoothstep(.3,.5,m*.55+n*.35+act*.3)*(.5+.45*act)*(.3+.7*smoothstep(.02,.16,fo.g)));/* calm water: hardly a line */
+ float act=clamp(.18+fo.r*1.6+fo.g*.35,0.,1.),wide=(.012+.085*n*n)*act;
+ w=max(w,(1.-smoothstep(wide,wide+.012+px,away))*smoothstep(.3,.5,m*.55+n*.35+act*.3)*(.5+.45*act)*(.12+.88*smoothstep(.03,.3,fo.r+.25*fo.g)));/* only a front that is running up draws a line: a sheet that drains or lies still just thins out */
  return w;}
 vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white){
  under*=1.+.2*caustic(p)*smoothstep(.01,.09,d)*exp(-d*2.2)*(1.-.7*shade);
  vec3 pale=mix(uSeaCol,vec3(.55,.9,.84),.6),mid=mix(uSeaCol,vec3(.3,.8,.82),.45),deep=uSeaCol*vec3(.72,.86,1.);
- vec3 c=mix(under,pale,(.12*smoothstep(.004,.012,d)+.24*smoothstep(.01,.06,d)));// a see-through sheet over wet sand
+ vec3 c=mix(under,pale,(.08*smoothstep(.004,.02,d)+.28*smoothstep(.012,.07,d)));// a see-through sheet over wet sand
  c=mix(c,mid,smoothstep(.02,.24,d)*.66);c=mix(c,deep,smoothstep(.2,1.3,d)*.72);
  c*=1.+.9*clamp(dot(n,uSun)-uSun.y,-.16,.16);// a wave's two sides
  c*=1.-.2*shade;

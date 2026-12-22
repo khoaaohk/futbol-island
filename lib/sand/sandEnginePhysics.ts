@@ -106,16 +106,16 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    let len=0;for(const g of segs)len+=Math.hypot(g[2]-g[0],g[3]-g[1]);sum=(sum??0)+len*WALLS[size].half*2*WALLS[size].h;start({t:0,secs,len:phase[phase.length-1][1],segs,phase,size,tower:null});}
   return sum;}
  // ---- dabs collect for one frame, then go to the GPU together
- let bites:[number,number,number,number,number][]=[],heaps:[number,number,number,number,number][]=[],brushAt:[number,number][]=[],brushSum=0,biteR=.46,heapR=.42,brushR=.6;
- function flush(){if(bites.length){phys.dabs(bites,{r:biteR,limit:DIG_FLOOR,rim:biteR*DIG_RING.scale,mid:DIG_RING.mid,half:DIG_RING.half},false);bites=[];}
+ let bites:[number,number,number,number,number][]=[],heaps:[number,number,number,number,number][]=[],brushAt:[number,number][]=[],brushSum=0,keep=true,biteR=.46,heapR=.42,brushR=.6;
+ function flush(){if(bites.length){phys.dabs(bites,{r:biteR,limit:DIG_FLOOR,rim:biteR*DIG_RING.scale,mid:DIG_RING.mid,half:DIG_RING.half,keep},false);bites=[];}
   if(heaps.length){phys.dabs(heaps,{r:heapR,limit:MAX_UP,rim:heapR,mid:DIG_RING.mid,half:DIG_RING.half},true);heaps=[];}
-  if(brushAt.length){let L=0;for(let i=1;i<brushAt.length;i++)L+=Math.hypot(brushAt[i][0]-brushAt[i-1][0],brushAt[i][1]-brushAt[i-1][1]);const s=brushSum/Math.max(1,L/(brushR*.5)),n=Math.max(1,Math.min(4,Math.ceil(s*2)));phys.even(brushAt,brushR,Math.min(1,s*2/n),n);brushAt=[];brushSum=0;}}
+  if(brushAt.length){let L=0;for(let i=1;i<brushAt.length;i++)L+=Math.hypot(brushAt[i][0]-brushAt[i-1][0],brushAt[i][1]-brushAt[i-1][1]);const s=brushSum/Math.max(1,L/(brushR*.5)),n=Math.max(1,Math.min(4,Math.ceil(s*2)));phys.even(brushAt,brushR,Math.min(1,s*2/n),n,keep);brushAt=[];brushSum=0;}}
  /** a brush just past the plot's end works along its end */
  const cx=(x:number)=>Math.max(X0+.3,Math.min(X1-.3,x)),cz=(z:number)=>Math.min(Z1-.3,z);
- function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0):number|null{x=cx(x);z=cz(z);if(!inside(x,z,.1)||goalD(x,z)<GOAL.r+.2)return null;const left=Math.max(0,Math.min(1,(phys.builtAt(x,z)+DIG_FLOOR)/Math.max(.03,amount)));if(left<=0)return null;
+ function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1)||goalD(x,z)<GOAL.r+.2)return null;const left=Math.max(0,Math.min(1,(phys.builtAt(x,z)+DIG_FLOOR)/Math.max(.03,amount)));if(left<=0)return null;
   const still=tx===0&&tz===0,R=r*DIG_RING.scale,each=left*Math.min(amount*.6,DIG_RIM*amount*BITE_SUM*r*r/(RIM_SUM*R*R*(still?1:.5)));biteR=r;bites.push([x,z,amount,still?9:Math.atan2(tz,tx),each]);return -amount*BITE_SUM*r*r;}
  function pile(x:number,z:number,r:number,amount:number):number|null{if(!canAdd(x,z)){const p=nearest(x,z,2.5);if(!p)return null;x=p.x;z=p.z;}if(phys.builtAt(x,z)>MAX_UP-.01)return null;heapR=r;heaps.push([x,z,amount,9,0]);return amount*BITE_SUM*r*r;}
- function smooth(x:number,z:number,r:number,strength:number):number|null{x=cx(x);z=cz(z);if(!inside(x,z,.1))return null;brushR=r;brushAt.push([x,z]);brushSum+=strength;return 0;}
+ function smooth(x:number,z:number,r:number,strength:number,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1))return null;brushR=r;brushAt.push([x,z]);brushSum+=strength;return 0;}
 
  // ---- how whole a tower is: the sand that stands there against what the bucket left (seen through the same coarse copy)
  const whole=new WeakMap<SandTower,number>(),RING:[number,number][]=[[0,0]];for(let k=0;k<8;k++)RING.push([Math.cos(k*Math.PI/4)*.22,Math.sin(k*Math.PI/4)*.22]);
@@ -175,7 +175,9 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  let saving:Promise<void>|null=null,gone=false;
  function save(){settle();flush();if(!mine){clearSpot(spot);return;}const t=copyT(planTowers),w=planWalls.slice();const job:Promise<void>=phys.save('plan',phys.cell).then((f:SandSave2|null)=>{if(f)saveWide(spot,f,t,w);}).catch(()=>{}).then(()=>{if(saving===job)saving=null;});saving=job;}
 
- const play:SandPlay={towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
+ /** a dig or smooth stroke that starts here is meant for the wall or tower */
+ const onBuilt=(x:number,z:number)=>phys.builtAt(x,z)>.1&&(towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<.5)||walls.some(w=>{const a=w[2]-w[0],b=w[3]-w[1],L=a*a+b*b,k=L>1e-9?Math.max(0,Math.min(1,((x-w[0])*a+(z-w[1])*b)/L)):0;return Math.hypot(x-w[0]-a*k,z-w[1]-b*k)<.32;}));
+ const play:SandPlay={onBuilt,towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
   get seaState(){return sea?seaState:null;},get rising(){return rising.length;},get asleep(){return calm;},get crumbCount(){return crumbCount;},get sea(){return PHYS_SEA;},get seaTime(){return seaTime;}};
  let calm=false,wasMix=-1;
  return {kind:'physics',area,get cell(){return phys.cell;},play,plan,maxTowers:240,
