@@ -254,7 +254,7 @@ uniform vec3 uSun;uniform vec2 uGoalAt;varying vec2 vAt;
 `+FIELD+/* glsl */`
 float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));}
 void main(){vec2 p=LO+vAt*(HI-LO),dir=normalize(uSun.xz);float rise=uSun.y/length(uSun.xz)-.1*dir.y,h=-9.,far=0.;
- for(int i=0;i<15;i++){float s=.05+.075*float(i),b=builtAt(p+dir*s)-rise*s;if(b>h){h=b;far=s;}}
+ for(int i=0;i<18;i++){/* Dec 22: steps grow, out to 2.1 m: a tower's shadow was cut off at 1.1 m, half as long as on the island */float n=float(i),s=.05+.06*n+.0036*n*n,b=builtAt(p+dir*s)-rise*s;if(b>h){h=b;far=s;}}
  // the goal: its posts and its bar
  vec2 l=uGoalAt+vec2(-.9,.1),r=uGoalAt+vec2(.9,.1),t=-dir*.88/rise;float d=min(min(seg(p,l,l+t),seg(p,r,r+t)),seg(p,l+t,r+t));
  gl_FragColor=vec4(h,far,.6*(1.-smoothstep(.03,.1,d)),1.);}`;
