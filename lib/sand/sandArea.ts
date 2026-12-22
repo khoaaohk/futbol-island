@@ -44,8 +44,8 @@ export const SIDE_VIEWS:Record<string,readonly SandPose[]>={
  'pond-beach':[V(2.05,1,1.1,7.7,5.55),V(-2.05,1,1.1,8.25,5.55),V(0,1.2,1.6,8,7.59),V(.5,.9,1.39,11.35,6.07)],
  'sandbar':[V(2.15,.95,1.31,8.7,7.42),V(-2.15,.95,1.25,7.63,8.1),V(0,1.2,1.55,8,9.6),V(.8,.9,1.31,9.9,9.6)],
 };
-/** Wide screens share PHYS_VIEWS but for a beach whose castle would leave the picture there: pond-beach's back line stood over the top edge. */
-const WIDE_VIEWS:Record<string,readonly SandPose[]>={'pond-beach':[V(2.1,1,1.24,8,5.6),V(-2.1,1,1.24,8,5.6),...PHYS_VIEWS.wide.slice(2)]};
+/** Wide screens share PHYS_VIEWS but for a beach whose castle would leave the picture there: pond-beach's back line stood over the top edge; at coral-cay the corals lay just outside. */
+const WIDE_VIEWS:Record<string,readonly SandPose[]>={'coral-cay':[V(2.15,.95,1.26,9.5,6.05),V(-2.15,.95,1.26,6.5,6.05),...PHYS_VIEWS.wide.slice(2)],'pond-beach':[V(2.1,1,1.24,8,5.6),V(-2.1,1,1.24,8,5.6),...PHYS_VIEWS.wide.slice(2)]};
 /** `id` = the beach (its own phone views), `touch` = a finger, not a mouse. */
 export const viewsAt=(aspect:number,bar=false,id='',touch=false)=>aspect<1?PHONE_VIEWS[id]??(bar?BAR_VIEWS:PHYS_VIEWS).tall:touch&&SIDE_VIEWS[id]||WIDE_VIEWS[id]||(bar?BAR_VIEWS:PHYS_VIEWS).wide;
 /** Sand starts here (m from the plot's zero line): below it is sea. The sea edge of the simulation; the widest it may get along the shore. */
