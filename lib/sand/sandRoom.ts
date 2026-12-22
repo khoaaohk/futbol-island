@@ -18,7 +18,7 @@
 import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
-import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,CRUMBS,wallRuns,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
+import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,CRUMBS,standingLines,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
 import {coachLine,takePaidRun,fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createClassicEngine,type SandEngine,type SandEngineCtx,type SandObstacle} from './sandEngine';/* SAND-9 */
 import {createSandSound,type SandSoundSim} from './sandSound';/* SAND-8 */
@@ -28,7 +28,7 @@ import {creditRun} from '@/lib/arcade/arcadeWallet';/* SAND-7 */
 import {sentWave,CHARGE_S} from './sandSea';
 import {standingOn} from './sandStanding';
 import {sandCamera} from './sandCamera';
-import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
+import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,DRUM_VERT,TOWER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
 
 export type SandTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
 export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;canUndo:boolean;/** the Wave button: being held */charging:boolean;/** resting for this many seconds (0 = ready) */rest:number;/** first visit: the Hold bubble */holdHint:boolean;/** after the first giant wave: point at Undo */undoHint:boolean;/** the coach's rare line; it goes by itself */coach:string|null;/** first visit: the hand that draws a wall, until the first touch */hand:boolean;title:string;/** SAND-7: the football idea on the card */goal:SandGoalView|null;/** SAND-10: a flag is in the hand: the bin shows (`hot` = the flag is over it) */bin:{hot:boolean;colour:string}|null};
@@ -63,13 +63,13 @@ export function createSandRoom(ports:SandRoomPorts){
  const sound=createSandSound();/* SAND-8: the sea and the sand; sound.frame in tick follows the sim's waves, falling towers and the stroke */
  const heardSim:SandSoundSim={under:eng.under,towers:sim.towers,get crumbCount(){return sim.crumbCount;},get seaTime(){return sim.seaTime;},get seaState(){return sim.seaState;}};
 
- // ---- materials (4 programs)
+ // ---- materials (5 programs)
  const U={...eng.uniforms,uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
   uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.16,.6,.74)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  const DEF:T.ShaderMaterialParameters={defines:eng.defines};
  const sandMat=mk(SAND_VERT,SAND_FRAG,DEF),waterMat=mk(WATER_VERT,WATER_FRAG,{...DEF,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),outerMat=mk(OUTER_VERT,OUTER_FRAG,{...DEF,transparent:true,depthWrite:false}),
-  propMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true});
+  towerMat=mk(DRUM_VERT,TOWER_FRAG,DEF),propMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true});
  // ---- meshes
  const plane=(sx:number,sz:number,x0:number,z0:number,w:number,d:number)=>{const g=new T.BufferGeometry(),pos=new Float32Array((sx+1)*(sz+1)*3),idx:number[]=[];
   for(let z=0;z<=sz;z++)for(let x=0;x<=sx;x++){const k=(z*(sx+1)+x)*3;pos[k]=x0+x/sx*w;pos[k+1]=0;pos[k+2]=z0+z/sz*d;}
@@ -85,9 +85,11 @@ export function createSandRoom(ports:SandRoomPorts){
  const sandMesh=add(new T.Mesh(sandGeo,sandMat)),waterMesh=add(new T.Mesh(innerGeo,waterMat),1),outerMesh=add(new T.Mesh(outerGeo,outerMat),2);
  // towers: a tapered drum with battlements; flags: a pole and a pennant
  const SANDC:[number,number,number]=[1,1,1];
- const towerGeo=mergeGeo([{g:new T.CylinderGeometry(.4,.47,1,28,1,false)/* its own round normals: smooth shading */,c:SANDC,m:at(0,.5,0)},
-  ...Array.from({length:6},(_,i)=>({g:new T.BoxGeometry(.15,.13,.13),c:SANDC,m:new T.Matrix4().makeRotationY(i/6*Math.PI*2).multiply(at(0,1.06,.31))}))]);
- const MAXT=eng.maxTowers/* sand is unlimited: children stand many */,towersMesh=add(new T.InstancedMesh(towerGeo,propMat,MAXT));
+ /** a battlement with rounded edges (half sizes) */
+ const softBox=(a:number,b:number,c:number)=>{const g=new T.BoxGeometry(2,2,2,3,3,3),p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){const v=[p.getX(i),p.getY(i),p.getZ(i)],k=v.reduce((s,q)=>s+q**8,0)**(-1/8),w=v.map(q=>q*k),m=w.map((q,j)=>q**7/[a,b,c][j]),l=Math.hypot(m[0],m[1],m[2]);p.setXYZ(i,w[0]*a,w[1]*b,w[2]*c);n.setXYZ(i,m[0]/l,m[1]/l,m[2]/l);}return g;};
+ const towerGeo=mergeGeo([{g:new T.LatheGeometry([[.475,0],[.465,.2],[.455,.35],[.445,.5],[.43,.7],[.415,.9],[.405,.96],[.385,.99],[.35,1],[.001,1]].map(q=>new T.Vector2(q[0],q[1])),28)/* a rounded rim, as the walls' */,c:SANDC},
+  ...Array.from({length:6},(_,i)=>({g:softBox(.095,.085,.085),c:SANDC,m:new T.Matrix4().makeRotationY(i/6*Math.PI*2).multiply(at(0,1.06,.31))}))]);
+ const MAXT=eng.maxTowers/* sand is unlimited: children stand many */,towersMesh=add(new T.InstancedMesh(towerGeo,towerMat,MAXT));
  const pennant=new T.BufferGeometry();{const v=[0,.78,0, 0,.56,0, .36,.67,0, 0,.78,0, .36,.67,0, 0,.56,0];pennant.setAttribute('position',new T.Float32BufferAttribute(v,3));pennant.setAttribute('normal',new T.Float32BufferAttribute([0,.6,.8,0,.6,.8,0,.6,.8,0,.6,-.8,0,.6,-.8,0,.6,-.8],3));}
  const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[.42,.3,.2],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
  const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT));
@@ -101,22 +103,25 @@ export function createSandRoom(ports:SandRoomPorts){
  const lineMesh=add(new T.Mesh(ribGeo(),overMat),3),guideMesh=add(new T.Mesh(ribGeo(),overMat),3);lineMesh.visible=guideMesh.visible=false;
  const sandInst=new T.Color(),tmpM=new T.Matrix4(),tmpV=new T.Vector3(),tmpQ=new T.Quaternion(),tmpS=new T.Vector3(),tmpC=new T.Color();
  /** SAND-4: a tower the sea melts sinks away over about a second; its flag stays on what is left of the mound, a little lower and more
-  * tilted with it, until its sand is dug away (or Undo / Reset). A tap on it with the Tower tool builds the tower again (towerSpot). */
+  * tilted with it, until its sand is dug away (or Undo / Reset). Without a mound it lies on the sand (sandSim.ts watch). A tap on it with the Tower tool builds the tower again (towerSpot). */
  const flagSand=(t:SandTower)=>eng.cellHeight(t.x,t.z);
  /** Where a tower's drum starts: under the lowest sand round it (it may stand on a wall, or beside a moat). */
- const footOf=(t:SandTower)=>{let y=t.g;for(let i=0;i<8;i++){const a=i*Math.PI/4;y=Math.min(y,eng.cellHeight(t.x+Math.cos(a)*.47,t.z+Math.sin(a)*.47));}return y-.12;};
+ const footOf=(t:SandTower)=>{let y=t.g;for(let i=0;i<8;i++){const a=i*Math.PI/4;y=Math.min(y,eng.cellHeight(t.x+Math.cos(a)*.47,t.z+Math.sin(a)*.47));}return y-.4/* deep: a leaning drum or a slope never shows its underside */;};
+ /** The highest sand inside its rim: none of it may stick out of the drum's top. */
+ const sandIn=(t:SandTower)=>{let y=flagSand(t);for(let i=0;i<6;i++){const a=i*Math.PI/3;y=Math.max(y,eng.cellHeight(t.x+Math.cos(a)*.27,t.z+Math.sin(a)*.27));}return y;};
  /* SAND-10 */const drawnFlags:DrawnFlag[]=[];
  function syncTowers(dt:number){let k=0,f=0;drawnFlags.length=0;
   for(const t of sim.towers){if(k>=MAXT||f>=MAXT)break;let s=1;
    if(!t.alive){const a=t.sunk=(t.sunk??0)+dt;s=Math.max(0,1-a/.9);s=s*s*(3-2*s);if(flagSand(t)<Math.min(t.g,groundAt(t.x,t.z))-.08)continue;}
    const pop=t.up===undefined?1:Math.max(.02,1+2.2*(t.up-1)**3+1.2*(t.up-1)**2)/* it pops up a little past its height */,hp=sim.towerHealth(t),sandTop=flagSand(t),
-    stand=t.alive&&!t.up?Math.max(t.g+t.h*Math.max(.35,hp)*pop,sandTop+TOWER_IN)/* never lower than its own sand */:t.g+t.h*Math.max(.35,hp)*pop,top=sandTop+(stand-sandTop)*s,side=t.x>GOAL.x?1:-1,lean=(1-hp)*(t.alive?.3:.42);
+    stand=t.alive&&!t.up?Math.max(t.g+t.h*Math.max(.35,hp)*pop,sandIn(t)+TOWER_IN)/* never lower than its own sand */:t.g+t.h*Math.max(.35,hp)*pop,top=sandTop+(stand-sandTop)*s,side=t.x>GOAL.x?1:-1,lean=(1-hp)*(t.alive?.3:.42);
    tmpQ.setFromAxisAngle(tmpV.set(.6,0,.8).normalize(),lean*side);
-   if(s>.02){const foot=footOf(t);tmpS.set(.6+.4*s,Math.max(.02,top-foot),.6+.4*s);tmpM.compose(tmpV.set(t.x,foot,t.z),tmpQ,tmpS);towersMesh.setMatrixAt(k,tmpM);towersMesh.setColorAt(k,sandInst);k++;}
+   if(s>.02){const foot=footOf(t);tmpS.set(.6+.4*s,Math.max(.02,top-foot),.6+.4*s);tmpM.compose(tmpV.set(t.x,foot,t.z),tmpQ,tmpS);towersMesh.setMatrixAt(k,tmpM);k++;}
    if(t.flag<0||grab.hides(t))continue;drawnFlags.push({t,x:t.x,y:top-.05,z:t.z});/* SAND-10 */
-   tmpS.set(1,1,1);tmpM.compose(tmpV.set(t.x,top-.05,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,tmpC.set(FLAG_COLOURS[t.flag%FLAG_COLOURS.length]));f++;}
+   if(t.tip){/* its mound is gone: it falls over and lies on the sand, then a wave takes it */const a=t.x*7+t.z*3,e=t.tip*t.tip;tmpQ.setFromAxisAngle(tmpV.set(Math.cos(a),0,Math.sin(a)),lean+(1.5-lean)*e);}
+   tmpS.setScalar(1-(t.away??0)*.6);tmpM.compose(tmpV.set(t.x,t.tip?Math.max(top-.05*(1-t.tip)+.03*t.tip,t.away?sim.sea:-9)-(t.away??0)*.12:top-.05,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,tmpC.set(FLAG_COLOURS[t.flag%FLAG_COLOURS.length]));f++;}
   towersMesh.count=k;flagsMesh.count=f;towersMesh.instanceMatrix.needsUpdate=flagsMesh.instanceMatrix.needsUpdate=true;
-  if(towersMesh.instanceColor)towersMesh.instanceColor.needsUpdate=true;if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
+  if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
  // crumbs: grains thrown off where packed sand breaks
  const grains=Array.from({length:CRUMBS},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,life:0}));let seen=sim.crumbCount,liveGrains=0;
  function syncCrumbs(dt:number){
@@ -215,12 +220,11 @@ export function createSandRoom(ports:SandRoomPorts){
  const lineLen=(p:readonly P2[])=>{let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return L;};
  /** Where a line that ends here would join: its own start (the shape closes) or a tower near by. */
  function joinAt(s:Stroke):P2|null{const a=s.line[0],long=lineLen(s.line)>1.6;if(long&&Math.hypot(s.x-a[0],s.z-a[1])<.6)return [a[0],a[1]];const t=sim.snap(s.x,s.z,.6);return t&&(long||Math.hypot(t.x-a[0],t.z-a[1])>.7)?[t.x,t.z]:null;}
- const wallLines=()=>wallRuns(sim.walls).map((r):P2[]=>{const w=sim.walls.slice(r.at,r.at+r.n);return [[w[0][0],w[0][1]],...w.map((q):P2=>[q[2],q[3]])];});
  /** Where a tower would land: on the tower under the cursor (its flag changes), on a wall's corner or end, on its line, or right here. */
  function towerSpot(p:{x:number;z:number}):{x:number;z:number;on:SandTower|null;guide:P2[]|null}|null{
   let on:SandTower|null=null,bd=.5;for(const t of sim.towers)if(t.alive||flagSand(t)>=Math.min(t.g,groundAt(t.x,t.z))-.08){const q=Math.hypot(t.x-p.x,t.z-p.z);if(q<bd){bd=q;on=t;}}if(on)return {x:on.x,z:on.z,on,guide:null};
   let best:P2|null=null,guide:P2[]|null=null,cd=.75,ld=.55,mid:P2|null=null,midG:P2[]|null=null;const free=(q:P2)=>sim.canAdd(q[0],q[1])&&sim.towerFits(q[0],q[1]);
-  for(const l of wallLines())for(let i=0;i<l.length;i++){const q=l[i],far=Math.hypot(q[0]-p.x,q[1]-p.z);
+  for(const l of standingLines(sim.walls,eng.up))for(let i=0;i<l.length;i++){const q=l[i],far=Math.hypot(q[0]-p.x,q[1]-p.z);
     if(far<cd){let turn=9;if(i>0&&i<l.length-1){let a=i-1,b=i+1;while(a>0&&Math.hypot(l[a][0]-q[0],l[a][1]-q[1])<.3)a--;while(b<l.length-1&&Math.hypot(l[b][0]-q[0],l[b][1]-q[1])<.3)b++;
        const e=Math.atan2(q[1]-l[a][1],q[0]-l[a][0])-Math.atan2(l[b][1]-q[1],l[b][0]-q[0]);turn=Math.abs(Math.atan2(Math.sin(e),Math.cos(e)));}
       if(turn>.6&&free(q)){cd=far;best=q;guide=l;}}
@@ -390,7 +394,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */

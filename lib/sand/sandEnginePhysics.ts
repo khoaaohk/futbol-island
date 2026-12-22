@@ -13,7 +13,7 @@
 import * as T from 'three';
 import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
 import {PHYS_SEA,decodeSave,waveOf,sandGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
-import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
+import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
 import {loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,PHYS_VIEWS} from './sandArea';
@@ -145,6 +145,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  function judge(){watchTo=-1;const up=towers.filter(t=>t.alive).length;reports.push({sent:sent!==undefined,strength:sent??0,dry:!wetBall,touched,round:ring[1]+ring[2]>ring[0]*1.4,moat,fell:Math.max(0,upBefore-up),towers:up});if(reports.length>4)reports.shift();}
  const wetBy=(x:number,z:number,r:number)=>{for(let k=0;k<6;k++)if(phys.waterAt(x+Math.cos(k*1.047)*r,z+Math.sin(k*1.047)*r)>.025)return true;return false;};
  function watch(dt:number){if(phys.copySerial!==copy){copy=phys.copySerial;for(const t of towers)if(t.alive&&t.up===undefined&&towerHealth(t)<.5)t.alive=false;}
+  layFlags(towers,phys.builtAt,phys.waterAt,dt);/* SAND-4 */
   if(watchTo<0)return;if(phys.wetShare(ball.x,ball.z,.36,.03)>.5){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(let k=0;k<3;k++){const a=(k===0?0:k===1?-1.25:1.25);ring[k]+=(phys.waterAt(goal.x+Math.sin(a)*1.35,goal.z-Math.cos(a)*1.35)+phys.waterAt(goal.x+Math.sin(a+.3)*1.35,goal.z-Math.cos(a+.3)*1.35))*dt*(k?1:.75);}
   if(!touched)touched=towers.some(t=>t.alive&&wetBy(t.x,t.z,TOWER.r+.2))||walls.some(w=>wetBy((w[0]+w[2])/2,(w[1]+w[3])/2,.45));
