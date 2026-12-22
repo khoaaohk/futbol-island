@@ -160,15 +160,18 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  if(n==1&&max(c.b,max(max(R.b,L.b),max(U.b,D.b)))>.3){float a=.022*min(1.,.0025/(uC*uC));vec4 pk4=max(vec4(c.g),vec4(R.g,L.g,U.g,D.g)),a4=a*(1.+3.*smoothstep(vec4(.01),vec4(.05),max(vec4(wc.r),vec4(wR.r,wL.r,wU.r,wD.r)))*(1.-smoothstep(vec4(.45),vec4(.6),pk4)));/* SAND-12: loose sand under water rounds off in seconds: no kite corners, no straight ridges */vec4 wN=vec4(R.b,L.b,U.b,D.b),w=smoothstep(vec4(.3),vec4(.65)/* .3 = this block's own gate: a pair must see the same flow from both sides, or sand is made */,mix(min(vec4(c.b),wN),max(vec4(c.b),wN),.6))/* a dry ledge over a wet foot rounds off too */,g=vec4(R.r-texelFetch(uB,cl(p+X),0).r,L.r-texelFetch(uB,cl(p-X),0).r,U.r-texelFetch(uB,cl(p+Z),0).r,D.r-texelFetch(uB,cl(p-Z),0).r)-(c.r-texelFetch(uB,p,0).r)/* what was built or washed there: the beach's own bars stay */,f=a4*max(w,.6*smoothstep(vec4(.6),vec4(.75),max(vec4(c.b),wN))/* soaked by the sea: a new wall is only damp (.35) */*step(vec4(.45),pk4)*(1.-smoothstep(vec4(.7),vec4(.97),min(vec4(c.g),vec4(R.g,L.g,U.g,D.g)))))/* what the sea has bitten goes on rounding as it dries: no horn stays */*g*exp(-g*g*mix(vec4(3.),vec4(22.),smoothstep(vec4(.75),vec4(.97),pk4)));{/* SAND-12: thin fans and rills even out into the wet beach round them (they faded into nothing before: sand was made and lost there) */float b0=c.r-texelFetch(uB,p,0).r;f+=.0001*uDt/(uC*uC)*g*step(pk4,vec4(.5))*step(vec4(.3),min(vec4(c.b),wN))*step(max(abs(vec4(b0)),abs(g+b0)),vec4(.06));}
   if(inside(p+sx))gR+=f.x;if(inside(p-sx))gL+=f.y;if(inside(p+sz))gU+=f.z;if(inside(p-sz))gD+=f.w;}
  float dh=gR+gL+gU+gD,land=max(gR,0.)+max(gL,0.)+max(gU,0.)+max(gD,0.);
- if(n>1){// a soaked core with nothing beside it 20 cm off in any direction cannot stay up: it crumbles to a mound, never a spike
-  if(uSlim>.5&&c.b>.5&&c.g>.5){float a=c.r-max(max(R.r,L.r),max(U.r,D.r)),e=c.r-max(min(R.r,L.r),min(U.r,D.r));/* (corners the water itself reached go too, slower) */c.g-=uDt*uSlim*(1.6*smoothstep(.08,.2,a)+.45*smoothstep(.12,.3,e)*smoothstep(.88,.96,c.b));}
-  if(uSlim>.5&&c.g>.5){float a=c.r-max(max(R.r,L.r),max(U.r,D.r)),near=max(max(R.b,L.b),max(U.b,D.b));c.g-=uDt*uSlim*2.6*smoothstep(.02,.1,a)*smoothstep(.5,.75,near);}/* SAND-9: a tip with nothing beside it and a wet foot loses its hold: battlements soften first, no needle is left over a slumped wall */
+ if(n>1){/* SAND-18: with deep water at it standing sand holds first, then lets go in lumps: these four took a wall from whole to gone in 1.2 s under a giant. In shallow
+   * water (small and medium waves) they are what they were */
+  float SL=uSlim*mix(1.,mix(1.,.03,smoothstep(.58,.8,c.g))*(.4+.6*texelFetch(uB,p,0).g),smoothstep(.22,.4,max(wc.r,max(max(wR.r,wL.r),max(wU.r,wD.r)))));
+  // a soaked core with nothing beside it 20 cm off in any direction cannot stay up: it crumbles to a mound, never a spike
+  if(uSlim>.5&&c.b>.5&&c.g>.5){float a=c.r-max(max(R.r,L.r),max(U.r,D.r)),e=c.r-max(min(R.r,L.r),min(U.r,D.r));/* (corners the water itself reached go too, slower) */c.g-=uDt*SL*(1.6*smoothstep(.08,.2,a)+.45*smoothstep(.12,.3,e)*smoothstep(.88,.96,c.b));}
+  if(uSlim>.5&&c.g>.5){float a=c.r-max(max(R.r,L.r),max(U.r,D.r)),near=max(max(R.b,L.b),max(U.b,D.b));c.g-=uDt*SL*2.6*smoothstep(.02,.1,a)*smoothstep(.5,.75,near);}/* SAND-9: a tip with nothing beside it and a wet foot loses its hold: battlements soften first, no needle is left over a slumped wall */
   // SAND-12: a thin crest over a soaked foot sinks and rounds a little with every wave (measured across it: 20 cm to either side)
-  if(uSlim>.5&&c.g>.5){float e=c.r-min(max(R.r,L.r),max(U.r,D.r)),t=c.r-max(min(R.r,L.r),min(U.r,D.r))/* a battlement: lower both ways */,wt=max(max(R.b,L.b),max(U.b,D.b));c.g=max(.45,c.g-uErode*uDt*uSlim*(.24*smoothstep(.08,.25,e)+.5*smoothstep(.02,.09,t))*smoothstep(.72,.95,wt));}
+  if(uSlim>.5&&c.g>.5){float e=c.r-min(max(R.r,L.r),max(U.r,D.r)),t=c.r-max(min(R.r,L.r),min(U.r,D.r))/* a battlement: lower both ways */,wt=max(max(R.b,L.b),max(U.b,D.b));c.g=max(.45,c.g-uErode*uDt*SL*(.24*smoothstep(.08,.25,e)+.5*smoothstep(.02,.09,t))*smoothstep(.72,.95,wt));}
   // SAND-12: undercut: while the sea works at its foot (soaked, gone soft, a hand lower), standing sand loses its hold from that side inwards, the taller the sooner:
   // a scarp eats its way into a tower as it does into a wall. No water at the foot: it stands as it is
   if(uSlim>.5&&c.g>.5){float a=0.;vec4 q[4]=vec4[4](R,L,U,D);for(int i=0;i<4;i++)a=max(a,smoothstep(.12,.45,c.r-q[i].r)*smoothstep(.95,.995,q[i].b)*(1.-smoothstep(.6,.9,q[i].g)));
-   if(a>0.)c.g=max(.45,c.g-uErode*uDt*uSlim*.21*a*(.4+texelFetch(uB,p,0).g));}
+   if(a>0.)c.g=max(.45,c.g-uErode*uDt*SL*.21*a*(.4+texelFetch(uB,p,0).g));}
   c.r+=dh;c.g*=1.-clamp(land/.2,0.,1.);o=WR(c);return;}
  float d=wc.r,base=texelFetch(uB,p,0).r;vec2 v=.5*vec2(wc.g+wL.g,wc.b+wD.b);float sp=d>.004?length(v):0.;
  // the bank: fast water at the foot of a slope takes sand from its side (walls are gnawed at the foot, corners round off)
@@ -192,7 +195,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  // packed sand: water on it or against it loosens it, in lumps (some parts hold longer), so walls let go in soft pieces
  {float lump=texelFetch(uB,p,0).g;/* hand-sized pieces and larger: finer ones left ribs and slabs */float lowW=max(max(R.r<c.r-uC?wR.r:0.,L.r<c.r-uC?wL.r:0.),max(U.r<c.r-uC?wU.r:0.,D.r<c.r-uC?wD.r:0.));
   float wash=(d>.012?.02+.22*max(0.,sp-.2)+.9*pow(max(0.,sp-.55),2.):0.)+(lowW>.012?.025+.09*smoothstep(.02,.2,lowW)+.22*smoothstep(.16,.45,lowW):0.);
-  wash=min(wash,.12);/* the giant takes a wall in seconds, not in one: foot first, standing in the water */
+  wash=min(wash,mix(.12,.05,smoothstep(.6,.85,c.g)*smoothstep(.22,.4,max(d,lowW))));/* SAND-18: whole sand deep under water holds a moment longer. *//* the giant takes a wall in seconds, not in one: foot first, standing in the water */
   if(c.g>.45)c.g=max(.45,c.g-uErode*uDt*wash*lump*1.45);
   // a piece gives way as a whole: what is soaked and soft softens the standing sand beside it
   if(c.g>.45&&c.b>.4){vec4 q4=vec4(R.g,L.g,U.g,D.g),up=smoothstep(vec4(.06),vec4(.14),vec4(R.r,L.r,U.r,D.r)-base)*step(vec4(.5),vec4(R.b,L.b,U.b,D.b));vec4 s4=up*max(vec4(0.),c.g-q4);c.g-=uErode*uDt*.32*max(max(s4.x,s4.y),max(s4.z,s4.w))*(.4+lump);}
