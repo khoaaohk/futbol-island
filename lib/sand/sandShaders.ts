@@ -35,7 +35,8 @@ vec4 fieldAt(vec2 p){
 }
 // built = the sand's height over the untouched slope (what throws a shadow)
 #ifdef DETAIL
-vec4 detailAt(vec2 p){return texture2D(uDetail,p/uPlot);}
+// what is built fades to the beach's own height at the plot's rim: a step there drew a thin straight line behind the goal
+vec4 detailAt(vec2 p){vec4 d=texture2D(uDetail,p/uPlot);vec2 r=min(p,uPlot-p);d.ra*=smoothstep(0.,.3,min(r.x,r.y));return d;}
 float builtAt(vec2 p){return detailAt(p).r;}
 float sandH(vec2 p){return detailAt(p).r+groundAt(p);}
 #else
