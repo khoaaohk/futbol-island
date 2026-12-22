@@ -17,6 +17,8 @@ import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
 import {retryImport} from '../retryImport';
 
 const PREVIEW_NEAR=170,CHECK_MS=250,FLAGS=['#e5484d','#f5b83d','#3d7ef5','#2fa86a','#f08ac0','#f4f1e6'];
+/** SAND-9: `&sand_engine=2` (inside lag_sand=1) = the GPU sand + water engine, its own chunk; anything else = the classic one. */
+export const WIDE=(()=>{try{return new URLSearchParams(window.location.search).get('sand_engine')==='2';}catch{return false;}})();
 const SAND_A=new T.Color('#ecd9a6'),SAND_B=new T.Color('#d9bf86');
 
 type Ob={x:number;z:number;w:number;d:number;cornerRadius?:number};
@@ -24,18 +26,18 @@ type Ob={x:number;z:number;w:number;d:number;cornerRadius?:number};
 function previewObstacles(spot:SandSpot,f:ReturnType<typeof previewField>):Ob[]{const out:Ob[]=[];
  for(const t of f.towers){const w=spotToWorld(spot,t.x,t.z);out.push({x:w.x,z:w.z,w:.94,d:.94,cornerRadius:.47});}
  const k=2/* 2 preview cells = 0.5 m */;for(let j=0;j<f.nz;j+=k)for(let i=0;i<f.nx;i+=k){let m=0;for(let b=0;b<k&&j+b<f.nz;b++)for(let a=0;a<k&&i+a<f.nx;a++)m=Math.max(m,f.bump[(j+b)*f.nx+i+a]);
-  if(m<.25||out.length>=90)continue;const x=PREVIEW.x0+(i+.5)*PREVIEW.step,z=PREVIEW.z0+(j+.5)*PREVIEW.step;if(f.towers.some(t=>Math.hypot(t.x-x,t.z-z)<.5))continue;
+  if(m<.25||out.length>=90)continue;const x=f.x0+(i+.5)*PREVIEW.step,z=f.z0+(j+.5)*PREVIEW.step;if(f.towers.some(t=>Math.hypot(t.x-x,t.z-z)<.5))continue;
   const w=spotToWorld(spot,x,z);out.push({x:w.x,z:w.z,w:.5,d:.5});}
  const bk=spotToWorld(spot,12.4,10.6);out.push({x:bk.x,z:bk.z,w:.5,d:.5,cornerRadius:.25});return out;}
 function buildPreview(spot:SandSpot,mat:T.Material):T.Mesh{
- const f=previewField(spot),P:number[]=[],N:number[]=[],C:number[]=[],c=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),nn=new T.Vector3();
+ const f=previewField(spot,WIDE),P:number[]=[],N:number[]=[],C:number[]=[],c=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),nn=new T.Vector3();
  const W=(px:number,py:number,pz:number)=>{const w=spotToWorld(spot,px,pz);return new T.Vector3(w.x,spot.y+py,w.z);};
  const tri=(p0:T.Vector3,p1:T.Vector3,p2:T.Vector3,col:T.Color)=>{a.subVectors(p1,p0);b.subVectors(p2,p0);nn.crossVectors(a,b).normalize();if(nn.y<0){const t=p1;p1=p2;p2=t;nn.negate();}
   for(const p of [p0,p1,p2]){P.push(p.x,p.y,p.z);N.push(nn.x,nn.y,nn.z);C.push(col.r,col.g,col.b);}};
  // the built bump (only where something stands)
  const H=(i:number,j:number)=>f.bump[j*f.nx+i];
  for(let j=0;j<f.nz-1;j++)for(let i=0;i<f.nx-1;i++){const h00=H(i,j),h10=H(i+1,j),h01=H(i,j+1),h11=H(i+1,j+1);if(Math.max(h00,h10,h01,h11)<.04)continue;
-  const x=PREVIEW.x0+i*PREVIEW.step,z=PREVIEW.z0+j*PREVIEW.step,s=PREVIEW.step,p00=W(x,h00,z),p10=W(x+s,h10,z),p01=W(x,h01,z+s),p11=W(x+s,h11,z+s);
+  const x=f.x0+i*PREVIEW.step,z=f.z0+j*PREVIEW.step,s=PREVIEW.step,p00=W(x,h00,z),p10=W(x+s,h10,z),p01=W(x,h01,z+s),p11=W(x+s,h11,z+s);
   c.copy(SAND_B).lerp(SAND_A,Math.min(1,(h00+h11)*.9));tri(p00,p01,p10,c);tri(p10,p01,p11,c);}
  // towers: a drum, a flag
  const box=(cx:number,cy:number,cz:number,sx:number,sy:number,sz:number,col:T.Color)=>{const g=new T.BoxGeometry(sx,sy,sz).toNonIndexed(),p=g.getAttribute('position');
@@ -58,11 +60,11 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  const drop=(id:string)=>{const m=previews.get(id);if(m){unblock(m);m.removeFromParent();m.geometry.dispose();previews.delete(id);}};
  const ensure=(s:SandSpot)=>{if(previews.has(s.id))return;try{const m=buildPreview(s,mat);ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);ports.obs?.push(...(m.userData.obs as Ob[]));}catch(e){console.error('sand castle preview failed',e);}};
  async function enter(spot:SandSpot){if(opening||inside||gone)return;opening=true;if(button)button.textContent='Opening…';
-  try{const [R,H,React,Dom]=await Promise.all([retryImport(()=>import('./sandRoom')),retryImport(()=>import('../../components/sand/SandHud')),import('react'),import('react-dom/client')]);
+  try{const [R,H,React,Dom,P]=await Promise.all([retryImport(()=>import('./sandRoom')),retryImport(()=>import('../../components/sand/SandHud')),import('react'),import('react-dom/client'),WIDE?retryImport(()=>import('./sandEnginePhysics')):null]);
    if(gone)return;ports.onOpen();
    const host=document.createElement('div');host.setAttribute('data-sand-host','');document.body.appendChild(host);const root=Dom.createRoot(host);
    const pv=previews.get(spot.id);if(pv)pv.visible=false;
-   const room=R.createSandRoom({scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,onClosed:()=>{inside=false;root.unmount();host.remove();drop(spot.id);ensure(spot);next=0;}});
+   const room=R.createSandRoom({scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,engine:P?.createPhysicsEngine,obstacles:WIDE&&ports.obs?ports.obs.filter(o=>!(pv?.userData.obs as Ob[]|undefined)?.includes(o)):undefined,onClosed:()=>{inside=false;root.unmount();host.remove();drop(spot.id);ensure(spot);next=0;}});
    inside=true;room.open();root.render(React.createElement(H.default,{room}));
   }catch(e){console.error('sand castle failed to open',e);inside=false;}
   finally{opening=false;if(button)button.textContent='Build';}}

@@ -5,31 +5,32 @@
  * Every pre-built castle is a DEFENSIVE SHAPE with a football name and ONE flaw to find and fix; the plot is in beach metres
  * (x along the shore 0..16, z from the sea 0..12, the goal at 8, 10.2).
  */
-import {createSandSim,GRID_LIGHT,type SandGrid,type SandReport,type SandSim,type SandSnapshot,type SandTower,type WallSize} from './sandSim';
+import {createSandSim,groundAt,GRID_LIGHT,SAND_W,SAND_D,type SandGrid,type SandReport,type SandSim,type SandSnapshot,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
+import {decodeSave,bilinear,sandGround,toByte,type SandSave1,type SandSave2} from './sandPhysicsCore';
 
 export type SandPreset={towers:readonly (readonly [number,number,number])[];walls:readonly (readonly [number,number,number,number,WallSize])[];
  /** moats: x0, z0, x1, z1, radius, depth */digs?:readonly (readonly [number,number,number,number,number,number])[]};
 export type SandSpot={id:string;/** island position of the plot point (8, 9.5): 6 m in from the water's edge, so the plot's waterline lies on the island's; the visual sand height there */x:number;z:number;y:number;
- /** unit direction to the sea */sx:number;sz:number;place:string;title:string;/** the shape in one line, and what to look for */lesson:string;preset:SandPreset};
+ /** unit direction to the sea */sx:number;sz:number;place:string;title:string;/** the shape in one line, and what to look for */lesson:string;preset:SandPreset;/** SAND-9: how far inland the open sand goes here (plot metres): the rails, a lawn or huts come next */back:number};
 
 const W=(a:number,b:number,c:number,d:number,s:WallSize)=>[a,b,c,d,s] as const;
 export const SAND_SPOTS:readonly SandSpot[]=[
- {id:'north-west',x:-133.52,z:-220.04,y:-.105,sx:-.0165,sz:-.9999,place:'North Beach',title:'Back four',
+ {id:'north-west',x:-133.52,z:-220.04,y:-.105,sx:-.0165,sz:-.9999,back:18.5,place:'North Beach',title:'Back four',
   lesson:'Four defenders in a line. Look between the two in the middle.',
   preset:{towers:[[5.4,7.7,0],[7,7.5,1],[9,7.5,1],[10.6,7.7,0]],walls:[W(5.4,7.7,7,7.5,'m'),W(9,7.5,10.6,7.7,'m'),W(5.4,7.7,5.1,11.3,'m'),W(10.6,7.7,10.9,11.3,'m')]}},
- {id:'north-east',x:127.54,z:-233.43,/* SAND-2: 12 m east along the shore (v1 at 115.6, -234.62 sat beside the umbrella set at 105, -227) */y:-.105,sx:.0992,sz:-.9951,place:'North Beach',title:'Low block',
+ {id:'north-east',x:127.54,z:-233.43,/* SAND-2: 12 m east along the shore (v1 at 115.6, -234.62 sat beside the umbrella set at 105, -227) */y:-.105,sx:.0992,sz:-.9951,back:18.5,place:'North Beach',title:'Low block',
   lesson:'Deep and narrow round the goal. The walls are thin.',
   preset:{towers:[[6.3,8.4,2],[9.7,8.4,2]],walls:[W(6.3,8.4,9.7,8.4,'s'),W(6.3,8.4,6,11.3,'s'),W(9.7,8.4,10,11.3,'s')]}},
- {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,place:'South Beach',title:'High line',
+ {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,back:17,place:'South Beach',title:'High line',
   lesson:'A line far from goal. Watch where the wave goes.',
   preset:{towers:[[4,6.4,3],[6.7,6.2,3],[9.3,6.2,3],[12,6.4,3]],walls:[W(4,6.4,6.7,6.2,'m'),W(6.7,6.2,9.3,6.2,'m'),W(9.3,6.2,12,6.4,'m')]}},
- {id:'south-east',x:22.95,z:157.09,y:-.105,sx:-.9883,sz:.1526,place:'South Beach',title:'Back three and a sweeper',
+ {id:'south-east',x:22.95,z:157.09,y:-.105,sx:-.9883,sz:.1526,back:16.8,place:'South Beach',title:'Back three and a sweeper',
   lesson:'Three in front, one covering behind. Look at the sides.',
   preset:{/* SAND-3: 0.6 m further out: the sweeper stood in the goal's keep-out, half a tower that fell at once */towers:[[6.1,8.1,4],[8,7.4,4],[9.9,8.1,4],[8,8.6,5]],walls:[W(6.1,8.1,8,7.4,'m'),W(8,7.4,9.9,8.1,'m')]}},
- {id:'coral-cay',x:591.16,z:-255.88,y:-.105,sx:-.2124,sz:-.9772,place:'Coral Cay',title:'Keeper and a moat',
+ {id:'coral-cay',x:591.16,z:-255.88,y:-.105,sx:-.2124,sz:-.9772,back:18.5,place:'Coral Cay',title:'Keeper and a moat',
   lesson:'A moat slows the wave. The wall behind it is short.',
   preset:{towers:[[8,8.6,5]],walls:[W(6.6,8.7,9.4,8.7,'m')],digs:[[5.6,7.3,10.4,7.3,.42,.3]]}},
- {id:'summit',x:630.02,z:244.05,y:-.064,sx:-.0872,sz:.9962,place:'Summit Isle',title:'Your own defence',
+ {id:'summit',x:630.02,z:244.05,y:-.064,sx:-.0872,sz:.9962,back:18.5,place:'Summit Isle',title:'Your own defence',
   lesson:'An empty beach. Build close to your goal.',
   preset:{towers:[],walls:[]}},
 ];
@@ -79,7 +80,27 @@ export function loadSpot(sim:SandSim,spot:SandSpot):boolean{
 export function saveSpot(sim:SandSim,spot:SandSpot,as:Pick<SandSnapshot,'h'|'towers'|'walls'>=sim){const all=readSave();
  all.spots[spot.id]={c:sim.grid.cols,r:sim.grid.rows,h:toB64(sim.encode(as.h)),t:as.towers.filter(t=>t.alive).map(t=>[+t.x.toFixed(2),+t.z.toFixed(2),+t.g.toFixed(3),t.h,t.flag,1]),
   w:as.walls.slice(-240).map(w=>[+w[0].toFixed(2),+w[1].toFixed(2),+w[2].toFixed(2),+w[3].toFixed(2),w[4]])};writeSave(all);}
-export function clearSpot(spot:SandSpot){const all=readSave();delete all.spots[spot.id];writeSave(all);}
+export function clearSpot(spot:SandSpot){const all=readSave();delete all.spots[spot.id];writeSave(all);const w=readWide();if(w[spot.id]){delete w[spot.id];writeWide(w);}}
+// ---- SAND-9 (`&sand_engine=2`): the wide castle (all the sand on the screen, 4-8 cm cells). It is kept BESIDE the save above, which gets the
+// middle 16 x 12 m of it in its own form: the classic engine and the island's previews always find a castle they can read. `sig` ties the
+// two together: when the classic engine has saved since, the wide one is out of date and that save is taken.
+export const SAND_WIDE_KEY='fi2-sand-wide-v1';
+type SavedWide={f:SandSave2;t:SavedSpot['t'];w:SandWallSeg[];sig:number};
+const readWide=():Record<string,SavedWide>=>{try{const v=JSON.parse(store()?.getItem(SAND_WIDE_KEY)??'null');if(v&&typeof v==='object'&&!Array.isArray(v))return v;}catch{/* none */}return {};};
+const writeWide=(v:Record<string,SavedWide>)=>{try{store()?.setItem(SAND_WIDE_KEY,JSON.stringify(v));}catch{/* full: the small save is there */}};
+const sigOf=(s:string)=>{let a=5381;for(let i=0;i<s.length;i++)a=(a*33^s.charCodeAt(i))|0;return a;};
+const wallsOf=(w:unknown):SandWallSeg[]=>(Array.isArray(w)?w.slice(0,600):[]).filter(q=>Array.isArray(q)&&q.length===5&&q.slice(0,4).every(Number.isFinite)&&(q[4]==='s'||q[4]==='m'||q[4]==='l'))as SandWallSeg[];
+const towersOf=(t:unknown):SandTower[]=>(Array.isArray(t)?t:[]).filter(q=>Array.isArray(q)&&q.length>=6&&q.every(Number.isFinite)&&q[5]).map(q=>({x:q[0],z:q[1],g:q[2],h:q[3],flag:q[4],alive:true}));
+export type WideSave={field:SandSave2|SandSave1;towers:SandTower[];walls:SandWallSeg[];/** the beach its tower heights were measured on */baseAt:(x:number,z:number)=>number};
+/** Your castle at a spot for the wide engine: its own save, else the 16 x 12 m one. null = you have not built here. */
+export function loadWide(spot:SandSpot):WideSave|null{const old=readSave().spots[spot.id];if(!old||typeof old.h!=='string')return null;const w=readWide()[spot.id];
+ if(w&&w.sig===sigOf(old.h)&&decodeSave(w.f))return {field:w.f,towers:towersOf(w.t),walls:wallsOf(w.w),baseAt:sandGround};
+ const f:SandSave1={c:old.c,r:old.r,h:old.h};return decodeSave(f)?{field:f,towers:towersOf(old.t),walls:wallsOf(old.w),baseAt:groundAt}:null;}
+export function saveWide(spot:SandSpot,field:SandSave2,towers:readonly SandTower[],walls:readonly SandWallSeg[]){const f=decodeSave(field);if(!f)return;const c=128,r=96,b=new Uint8Array(c*r),r2=(v:number)=>+v.toFixed(2);
+ for(let z=0;z<r;z++)for(let x=0;x<c;x++){let a=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const u=((x+.25+i*.5)*SAND_W/c-f.area.x0)/f.area.w*f.cols-.5,v=((z+.25+j*.5)*SAND_D/r-f.area.z0)/f.area.d*f.rows-.5;a+=u<0||v<0||u>f.cols-1||v>f.rows-1?0:bilinear(f.built,f.cols,f.rows,u,v)/4;}b[z*c+x]=toByte(a);}
+ const on=(x:number,z:number)=>x>.6&&x<SAND_W-.6&&z>.6&&z<SAND_D-.4,t=towers.filter(q=>q.alive),W=walls.slice(-240).map((w):SandWallSeg=>[r2(w[0]),r2(w[1]),r2(w[2]),r2(w[3]),w[4]]);
+ const all=readSave(),h=toB64(b);all.spots[spot.id]={c,r,h,t:t.filter(q=>on(q.x,q.z)).map(q=>[r2(q.x),r2(q.z),+(q.g-sandGround(q.x,q.z)+groundAt(q.x,q.z)).toFixed(3),q.h,q.flag,1]),w:W.filter(w=>on(w[0],w[1])&&on(w[2],w[3]))};writeSave(all);
+ const wide=readWide();wide[spot.id]={f:field,t:t.map(q=>[r2(q.x),r2(q.z),+q.g.toFixed(3),q.h,q.flag,1]),w:W,sig:sigOf(h)};writeWide(wide);}
 /** Once per device: the hand that draws a wall, the Hold bubble on the Wave button, the Undo line after the first giant wave. */
 export type SandHint='hand'|'hold'|'undo';
 export const fresh=(what:SandHint)=>{try{return !store()?.getItem(`fi2-sand-${what}`);}catch{return false;}};
@@ -89,8 +110,15 @@ export function takePaidRun(day:string):boolean{const all=readSave(),p=all.paid&
 
 /** The castle as the island shows it: the built bump (m above the beach) on a coarse grid over the middle of the plot + the towers. */
 export const PREVIEW={x0:3.5,x1:12.5,z0:5,z1:11.75,step:.25} as const;
-export function previewField(spot:SandSpot){const sim=createSandSim(GRID_LIGHT);loadSpot(sim,spot);
+export type PreviewField={x0:number;z0:number;nx:number;nz:number;bump:Float32Array;towers:SandTower[]};
+/** `wide` = the wide engine is on: its castle, wherever on the beach it stands. */
+export function previewField(spot:SandSpot,wide=false):PreviewField{
+ if(wide){const s=loadWide(spot),f=s&&'v' in s.field?decodeSave(s.field):null;if(s&&f){const E=PREVIEW.step,n=Math.floor(f.area.w/E),m=Math.floor((f.area.d-1)/E),all=new Float32Array(n*m);let a=n,b=-1,c=m,d=-1;
+   for(let j=0;j<m;j++)for(let i=0;i<n;i++){const v=bilinear(f.built,f.cols,f.rows,(i*E)/f.area.w*f.cols-.5,(j*E)/f.area.d*f.rows-.5),z=f.area.z0+j*E;if(z<3.6||v<.03)continue;all[j*n+i]=v;a=Math.min(a,i);b=Math.max(b,i);c=Math.min(c,j);d=Math.max(d,j);}
+   if(b<0){a=b=c=d=0;}a=Math.max(0,a-1);c=Math.max(0,c-1);b=Math.min(n-1,b+1);d=Math.min(m-1,d+1);const nx=b-a+1,nz=d-c+1,bump=new Float32Array(nx*nz);for(let j=0;j<nz;j++)bump.set(all.subarray((c+j)*n+a,(c+j)*n+a+nx),j*nx);
+   return {x0:f.area.x0+a*E,z0:f.area.z0+c*E,nx,nz,bump,towers:s.towers.filter(t=>t.z>3.6).map(t=>({...t,/* the preview stands on the island's beach: it wants the height over the plot's */g:t.g-sandGround(t.x,t.z)+groundAt(t.x,t.z)}))};}}
+ const sim=createSandSim(GRID_LIGHT);loadSpot(sim,spot);
  const nx=Math.round((PREVIEW.x1-PREVIEW.x0)/PREVIEW.step)+1,nz=Math.round((PREVIEW.z1-PREVIEW.z0)/PREVIEW.step)+1,bump=new Float32Array(nx*nz),{cols,rows}=sim.grid;
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=PREVIEW.x0+i*PREVIEW.step,z=PREVIEW.z0+j*PREVIEW.step,ci=Math.min(cols-1,Math.floor(x/sim.cell)),cj=Math.min(rows-1,Math.floor(z/sim.cell)),k=cj*cols+ci;
   bump[j*nx+i]=Math.max(0,sim.h[k]-sim.base[k]);}
- return {nx,nz,bump,towers:sim.towers.filter(t=>t.alive).map(t=>({...t}))};}
+ return {x0:PREVIEW.x0,z0:PREVIEW.z0,nx,nz,bump,towers:sim.towers.filter(t=>t.alive).map(t=>({...t}))};}
