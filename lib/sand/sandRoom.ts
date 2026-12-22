@@ -429,7 +429,7 @@ export function createSandRoom(ports:SandRoomPorts){
    // only believable colours are taken (a prop or a person under a sample point would tint the whole beach)
    const fresh=!!s&&s[0]>.2&&s[0]>=s[2]-.06/* moonlit sand is a cool grey */;if(s&&fresh)U.uSandCol.value.set(s[0],s[1],s[2]);
    {const c=U.uSandCol.value,k=(v:number,day:number)=>Math.max(.35,Math.min(1,v/day));U.uLight.value.set(k(c.x,.8),k(c.y,.71),k(c.z,.6));}/* SAND-6: foam, flags and the goal stand in the same light as the beach */
-   if(fresh){const c=U.uSandCol.value,d=Math.max(0,Math.min(1,(U.uLight.value.x-.7)/.25));c.set(Math.min(1,c.x*(1+.07*d)),Math.min(1,c.y*(1+.055*d)),c.z*(1-.045*d));}/* by day the castle's sand is a little sunnier than the beach outside; evening and night keep the island's own colour */
+   /* the sand keeps the island's own colour, untinted (owner, Dec 22) */
    if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
    blend=save.b;}catch{/* keep the defaults */}
   dress.tint(U.uSandCol.value);
