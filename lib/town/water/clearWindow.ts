@@ -15,6 +15,7 @@ import {budgetPhone,shallowsTier} from '../../graphics/detailBudget';
 import {oceanFrameFor,type OceanFrame} from '../../graphics/oceanFrame';
 import {seeRect,rectAdd,diveSeeR} from './seeRect';
 import {DIVE_SLOTS} from './diveSpots';
+import {APRON,APRON_INDEX,writeApron} from './bedApron';
 
 /**
  * The clear water window (Oct 19 2026, user: the turquoise bay water near the beaches should be see-through with a sea floor and
@@ -212,7 +213,7 @@ export function underMaterial(kind:'bed'|'reef'|'shoal'|CreatureKind,uniforms:Re
   const vHead='varying vec3 vCwPos;varying vec2 vCwN;\n'+(kind==='bed'?SHORE_GLSL:kind!=='reef'&&kind!=='shoal'?LIFE_HEAD+(kind==='turtle'?SEA_TURTLE_GLSL:''):FISH_BOX+'uniform float uWaterTime,uWaterDetail;uniform vec4 uClearWin;\nattribute float aSway;\n');
   const vBody=kind==='bed'
    // The seabed: each vertex at the field's depth (the same texture and curve the CPU scatter uses).
-   ?`{vec2 wxz=(modelMatrix*vec4(transformed,1.)).xz;vec4 f=isleSample(wxz);vCwN=f.gb;transformed.y-=.05+${CLEAR_BED.floor.toFixed(2)}*(1.-exp(-max(f.r,0.)/3.4));}`
+   ?`{vec2 wxz=(modelMatrix*vec4(transformed,1.)).xz;vec4 f=isleSample(wxz);vCwN=f.gb;/* the sheet lies at y 0; the apron (bedApron.ts) brings its own depth */if(position.y>-.01)transformed.y-=.05+${CLEAR_BED.floor.toFixed(2)}*(1.-exp(-max(f.r,0.)/3.4));}`
    // Coral and grass: tips sway off the water clock (periods 5 s and 4 s divide its wrap), not on the still path.
    :kind!=='reef'&&kind!=='shoal'?lifeBody(kind)+'vCwN=vec2(0.);'
    :`vCwN=vec2(0.);
@@ -232,15 +233,17 @@ float cwWh=min(max(0.,${UW_SURFACE.toFixed(3)}-vCwPos.y),2.5);if(cwWh>0.&&uWater
     ?`#include <color_fragment>\ndiffuseColor.rgb=mix(vec3(.72,.68,.52),vec3(.86,.82,.66),smoothstep(.3,.75,vCwN.x*.6+vCwN.y*.5));
     // Past the shallows (the swim disc can show this floor out at sea) the sand sinks into the dark sea: no pale patch.
     // Sand at the beach, teal over the first metres, deep blue by ~12-24 m, and a gentle darkening toward the window's outer edge.
-    {float cwD=clearWinD(vCwPos.xz,isleSample(vCwPos.xz).r);// Nov 25 2026 (swim view = walking view): the floor follows the sea's own shore ramp (waterSurface.ts SEA_SHALLOWS: sand at the edge by
+    // cwBedH: the depth the seabed has here by the shore field: the same as the sheet's own, and what the flat apron is shaded at, so the look runs on past the sheet's border.
+    float cwBedD=isleSample(vCwPos.xz).r,cwBedH=min(UW_Y-vCwPos.y,.05+${CLEAR_BED.floor.toFixed(2)}*(1.-exp(-max(cwBedD,0.)/3.4)));
+    {float cwD=clearWinD(vCwPos.xz,cwBedD);// Nov 25 2026 (swim view = walking view): the floor follows the sea's own shore ramp (waterSurface.ts SEA_SHALLOWS: sand at the edge by
      // seaSandW, the pale turquoise over the first metres), so what shows through the window is the colour the opaque sea draws there
      // and the window's rim does not read (the darkening toward the rim is .2, was .45).
      diffuseColor.rgb=mix(${SEA_GLSL.shallow}*${CLEAR_BED_TINT.toFixed(2)},diffuseColor.rgb,seaSandW(cwD));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.08,.36,.42),smoothstep(12.,${SEA_SHALLOWS.reach.toFixed(1)},cwD));
      diffuseColor.rgb*=1.-.2*smoothstep(.7,1.,distance(vCwPos.xz,uClearWin.xy)/max(uClearWin.w,1.));}`
     :'#include <color_fragment>')
-   .replace('#include <opaque_fragment>',(kind==='bed'||kind==='shoal'?CLEAR_UNDER(.7,1.5,'1.,.7',.25,1):kind==='reef'?(COMIC?CLEAR_UNDER(.3,.8,'1.2,.9',.66,.35)/* comic look: round forms whose silhouette melts into the water (soft .66), a little more colour */:CLEAR_UNDER(.3,.8,'1.15,.85',.4,.35))/* Oct 19 2026 audit: less absorb / desat / surface-over so the coral keeps its colour */:CLEAR_UNDER(.4,.6,'1.,.7',.35,.4))+'\n#include <opaque_fragment>');
+   .replace('#include <opaque_fragment>',(kind==='bed'||kind==='shoal'?CLEAR_UNDER(.7,1.5,'1.,.7',.25,1):kind==='reef'?(COMIC?CLEAR_UNDER(.3,.8,'1.2,.9',.66,.35)/* comic look: round forms whose silhouette melts into the water (soft .66), a little more colour */:CLEAR_UNDER(.3,.8,'1.15,.85',.4,.35))/* Oct 19 2026 audit: less absorb / desat / surface-over so the coral keeps its colour */:CLEAR_UNDER(.4,.6,'1.,.7',.35,.4)).replace('UW_Y-vCwPos.y',kind==='bed'?'cwBedH':'UW_Y-vCwPos.y')+'\n#include <opaque_fragment>');
  };
- m.customProgramCacheKey=()=>'clear-window-'+kind+'-v4'+(COMIC&&kind==='reef'?'-comic':'');
+ m.customProgramCacheKey=()=>'clear-window-'+kind+(kind==='bed'?'-v5':'-v4')+(COMIC&&kind==='reef'?'-comic':'');
  return m;
 }
 
@@ -250,6 +253,10 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  // Own copies of the fishing water look (fixed, not the last fishing spot's theme), the noise texture included.
  const uniforms={uWaterNoise:{value:noise as T.Texture},uUwShallow:{value:new T.Vector3(...CLEAR_LOOK.shallow)},uUwDeep:{value:new T.Vector3(...CLEAR_LOOK.deep)},uUwClear:{value:CLEAR_LOOK.clear},uUwFloor:{value:CLEAR_BED.floor},uFishK:{value:0}};
  const n=Math.round(CLEAR_BED.half*2/CLEAR_BED.cell),bedGeo=new T.PlaneGeometry(CLEAR_BED.half*2,CLEAR_BED.half*2,n,n);bedGeo.rotateX(-Math.PI/2);bedGeo.deleteAttribute('uv');
+ const sheetIdx=(bedGeo.index!.array as Uint16Array|Uint32Array).slice(),sheetV=bedGeo.getAttribute('position').count;
+ {// room for the apron (bedApron.ts) in the sheet's own buffers: 12 vertices, 16 triangles
+  const p=new Float32Array((sheetV+APRON.verts)*3),q=new Float32Array(p.length),ix=new Uint16Array(sheetIdx.length+APRON_INDEX.length);p.set(bedGeo.getAttribute('position').array);for(let i=1;i<q.length;i+=3)q[i]=1;ix.set(sheetIdx);
+  bedGeo.setAttribute('position',new T.BufferAttribute(p,3));bedGeo.setAttribute('normal',new T.BufferAttribute(q,3));bedGeo.setIndex(new T.BufferAttribute(ix,1));bedGeo.setDrawRange(0,sheetIdx.length);}
  const bedMat=underMaterial('bed',uniforms),bed=new T.Mesh(bedGeo,bedMat);bed.name='clear-window-seabed';
  bed.frustumCulled=false;bed.castShadow=bed.receiveShadow=false;bed.matrixAutoUpdate=false;bed.raycast=()=>{};group.add(bed);
  let shoalMat:T.Material|null=null;
@@ -348,11 +355,16 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  // + BED_MARGIN for the slant view through the water; all of it while swimming / fishing, which thin the whole sea).
  const phoneB=budgetPhone(),seaOn=lagOn('ocean'),bedOn=lagOn('seabed'),frame=seaOn?oceanFrameFor(scene):null;
  const SEE_TOL=2,BED_MARGIN=12,rect={x0:0,x1:0,z0:0,z1:0},base={x0:0,x1:0,z0:0,z1:0},EMPTY={x0:0,x1:-1,z0:0,z1:-1};let baseOk=false,rcx=NaN,rcz=NaN,rcr=NaN;
- const bedIdx=bedGeo.index!,bedFull=(bedIdx.array as Uint16Array|Uint32Array).slice();let bi0=0,bi1=n-1,bj0=0,bj1=n-1,bedDrawn=n*n*2;
+ const bedIdx=bedGeo.index!,bedPos=bedGeo.getAttribute('position') as T.BufferAttribute,apronOn=lagOn('bedapron');let bi0=NaN,bi1=NaN,bj0=NaN,bj1=NaN,bedCount=sheetIdx.length,apronN=0,apronShown=true;
+ const bedRange=()=>bedGeo.setDrawRange(0,bedCount+(apronShown?apronN:0));
  const bedCells=(i0:number,i1:number,j0:number,j1:number)=>{
   if(i0===bi0&&i1===bi1&&j0===bj0&&j1===bj1)return;bi0=i0;bi1=i1;bj0=j0;bj1=j1;
-  const arr=bedIdx.array as Uint16Array|Uint32Array;let c=0;if(i1>=i0)for(let j=j0;j<=j1;j++){const a=(j*n+i0)*6,b=(j*n+i1+1)*6;arr.set(bedFull.subarray(a,b),c);c+=b-a;}
-  bedGeo.setDrawRange(0,c);bedDrawn=c/3;bedIdx.clearUpdateRanges();bedIdx.addUpdateRange(0,Math.max(c,1));bedIdx.needsUpdate=true;};
+  const arr=bedIdx.array as Uint16Array;let c=0;if(i1>=i0)for(let j=j0;j<=j1;j++){const a=(j*n+i0)*6,b=(j*n+i1+1)*6;arr.set(sheetIdx.subarray(a,b),c);c+=b-a;}
+  bedCount=c;apronN=0;
+  // the apron round the drawn cells: whatever is seen past their border still ends on a seabed (bedApron.ts)
+  if(apronOn&&c){const s=CLEAR_BED.cell,h=CLEAR_BED.half;writeApron(bedPos.array,sheetV,i0*s-h,(i1+1)*s-h,j0*s-h,(j1+1)*s-h,.05+CLEAR_BED.floor);
+   bedPos.clearUpdateRanges();bedPos.addUpdateRange(sheetV*3,APRON.verts*3);bedPos.needsUpdate=true;for(const v of APRON_INDEX)arr[c++]=sheetV+v;apronN=APRON_INDEX.length;}
+  bedRange();bedIdx.clearUpdateRanges();bedIdx.addUpdateRange(0,Math.max(c,1));bedIdx.needsUpdate=true;};
  const oceanObj=()=>scene.getObjectByName('surrounding-ocean');
  const off=()=>{group.visible=false;U.z=0;uniforms.uFishK.value=0;blend.release();frame?.clear('win');};
  return {
@@ -397,13 +409,19 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
     if(framed){if(blend.held)blend.release();}else blend.hold();
     if(bedOn){const others=((oceanObj()?.userData.oceanBlend as number|undefined)??0)-(blend.held?1:0),c=CLEAR_BED.cell,h=CLEAR_BED.half;
      if(others>0)bedCells(0,n-1,0,n-1);else if(!ok)bedCells(0,-1,0,-1);
-     else{const cl=(v:number)=>Math.max(0,Math.min(n-1,v));bedCells(cl(Math.floor((rect.x0-BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.x1+BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.z0-BED_MARGIN-cz+h)/c)),cl(Math.floor((rect.z1+BED_MARGIN-cz+h)/c)));}}
-   }else blend.hold();
+     else{const cl=(v:number)=>Math.max(0,Math.min(n-1,v));bedCells(cl(Math.floor((rect.x0-BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.x1+BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.z0-BED_MARGIN-cz+h)/c)),cl(Math.floor((rect.z1+BED_MARGIN-cz+h)/c)));}
+     // Drawn right after the opaque ocean frame and before its hole: what the frame hides is rejected by depth. Under a blended sea, or one
+     // that writes no depth (fishing, underwater.ts createOceanClear): before it, as ever.
+     const sea=oceanObj() as T.Mesh|undefined;bed.renderOrder=apronOn&&framed&&!others&&!sea?.userData.oceanLate&&(sea?.material as T.Material|undefined)?.depthWrite?frame!.hole!.renderOrder-.005:0;
+    }else bedCells(0,n-1,0,n-1);
+   }else{blend.hold();bedCells(0,n-1,0,n-1);}
+   // Under water (diving) the view stays as it was: no dish round the diver.
+   if(apronShown!==(camH>=0)){apronShown=camH>=0;bedRange();}
    for(const kind of LIFE_KINDS){const L=life[kind];L.mesh.visible=L.found>0&&served<.999;}
   },
   get strength(){return k;},
   get open(){return blend.held||!!frame?.active;},
-  get stats(){return {fish:life.fish.found,turtles:life.turtle.found,jellies:life.jelly.found,crabs:life.crab.found,formations,grass:meshes.grass.count,bedTriangles:n*n*2,bedDrawn,framed:!!frame?.active,center:[cx,cz] as const,radius,look:[lx,lz] as const,winRadius:winR};},
+  get stats(){return {fish:life.fish.found,turtles:life.turtle.found,jellies:life.jelly.found,crabs:life.crab.found,formations,grass:meshes.grass.count,bedTriangles:n*n*2,bedDrawn:bedCount/3,apron:apronShown?apronN/3:0,framed:!!frame?.active,center:[cx,cz] as const,radius,look:[lx,lz] as const,winRadius:winR};},
   meshes,bed,life,
   /** The dive shoal preview's material (shares this window's noise texture and look; built on first use, disposed with the window). */
   shoalMaterial(){return shoalMat??=underMaterial('shoal',uniforms);},

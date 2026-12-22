@@ -60,13 +60,14 @@ export const SAND_REACH=6.5;
 export const BANK_R=.2;
 export function digBank(digs:SandPreset['digs']):[number,number,number][]{const o:[number,number,number][]=[];for(const [x0,z0,x1,z1,r] of digs??[]){const L=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/L,uz=(z1-z0)/L;for(let s=.1;s<L;s+=.19)for(const e of [-1,1]){const x=x0+ux*s,z=z0+uz*s,n=Math.sin(x*7.3+z*3.1+e*2)+Math.sin(x*3.7+e),d=r+.17+.05*n;o.push([x-uz*d*e,z+ux*d*e,.03+.014*n]);}}
  return o.filter(p=>p[2]>.008&&(digs??[]).every(([a,b,c,d,r])=>{const u=c-a,v=d-b,k=Math.max(0,Math.min(1,((p[0]-a)*u+(p[1]-b)*v)/(u*u+v*v)));return Math.hypot(p[0]-a-u*k,p[1]-b-v*k)>r+.05;}));}
-/** Build a spot's coach shape into a fresh sim. */
-export function applyPreset(sim:SandSim,p:SandPreset){sim.reset();
- for(const d of p.digs??[]){const [x0,z0,x1,z1,r,depth]=d,L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let pass=0;pass<3;pass++)for(let i=0;i<=n;i++)sim.dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);}
- for(const [x,z,h] of digBank(p.digs))sim.pile(x,z,BANK_R,h);
- for(const w of p.walls)sim.wall(w[0],w[1],w[2],w[3],w[4],true);
+/** Build a spot's coach shape into a fresh sim, in pieces; `ground` is told when the moats are dug and nothing is built yet. */
+function* presetSteps(sim:SandSim,p:SandPreset,ground?:()=>void):Generator<void,void,void>{sim.reset();
+ for(const d of p.digs??[]){const [x0,z0,x1,z1,r,depth]=d,L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let pass=0;pass<3;pass++){for(let i=0;i<=n;i++)sim.dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);yield;}}
+ let k=0;for(const [x,z,h] of digBank(p.digs)){sim.pile(x,z,BANK_R,h);if(++k%12===0)yield;}ground?.();yield;
+ for(const w of p.walls)sim.wall(w[0],w[1],w[2],w[3],w[4],true);yield;
  for(const t of p.towers)sim.tower(t[0],t[1],t[2],true);
  sim.restWater();}
+export function applyPreset(sim:SandSim,p:SandPreset){for(const _ of presetSteps(sim,p));}
 
 /** The daily cap on paid sand castle rewards (the football goals, SAND-7, pay through it). */
 export const SAND_PAID_RUNS_PER_DAY=3;
@@ -104,9 +105,11 @@ function barPreview(p:SandPreset):PreviewField{const E=PREVIEW.step,x0=3.5,z0=5,
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){bump[j*nx+i]=up(x0+i*E,z0+j*E);}
  return {x0,z0,nx,nz,bump,walls,up,loose:()=>0,pack:()=>1,area:{x0,z0,w:9,d:9},towers:p.towers.map(([x,z,flag])=>({x,z,g:groundAt(x,z),h:TOWER.h,flag,alive:true}))};}
 /** The castle that stands at this beach on the island: always its starting one. */
-export function previewField(spot:SandSpot):PreviewField{
+export function previewField(spot:SandSpot):PreviewField{const g=previewSteps(spot);for(;;){const r=g.next();if(r.done)return r.value;}}
+/** The same in pieces, for whoever spreads it over frames (sandIsland.ts). */
+export function* previewSteps(spot:SandSpot):Generator<void,PreviewField,void>{
  if(spot.bar)return barPreview(spot.preset);
- const sim=createSandSim(GRID_LIGHT),bare=createSandSim(GRID_LIGHT);applyPreset(sim,spot.preset);applyPreset(bare,{...spot.preset,walls:[],towers:[]});const loose=simUp(bare);
+ const sim=createSandSim(GRID_LIGHT);yield;let loose:(x:number,z:number)=>number=()=>0;yield* presetSteps(sim,spot.preset,()=>{loose=simUp(sim);});yield;
  const nx=Math.round((PREVIEW.x1-PREVIEW.x0)/PREVIEW.step)+1,nz=Math.round((PREVIEW.z1-PREVIEW.z0)/PREVIEW.step)+1,bump=new Float32Array(nx*nz),{cols,rows}=sim.grid;
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=PREVIEW.x0+i*PREVIEW.step,z=PREVIEW.z0+j*PREVIEW.step,ci=Math.min(cols-1,Math.floor(x/sim.cell)),cj=Math.min(rows-1,Math.floor(z/sim.cell)),k=cj*cols+ci;
   bump[j*nx+i]=Math.max(0,sim.h[k]-sim.base[k]);}

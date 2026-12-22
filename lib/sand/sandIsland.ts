@@ -11,12 +11,14 @@
  * ground obstacles while the preview exists (at most 90 a castle; the obstacle grid re-buckets on the length change).
  */
 import * as T from 'three';
-import {SAND_SPOTS,SAND_REACH,PREVIEW,previewField,forgetCastles,spotToWorld,type SandSpot} from './sandSpots';
+import {SAND_SPOTS,SAND_REACH,PREVIEW,type PreviewField,previewSteps,forgetCastles,spotToWorld,type SandSpot} from './sandSpots';
 import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
 import {retryImport} from '../retryImport';
 import {towerSize} from './sandSim';
 import {islandSunOffset} from '../graphics/comicLook';
 
+/** The same a little at a time, so that a castle that comes near never holds up a frame (coral-cay's moat was 50 ms in one piece). null = not wanted any more. */
+async function previewFieldSoon(spot:SandSpot,wanted:()=>boolean,ms=3):Promise<PreviewField|null>{const g=previewSteps(spot);for(;;){const t=performance.now();do{const r=g.next();if(r.done)return r.value;}while(performance.now()-t<ms);await new Promise<void>(f=>{if(document.hidden)setTimeout(f,16);else requestAnimationFrame(()=>f());});if(!wanted())return null;}}
 const PREVIEW_NEAR=170,CHECK_MS=250,/** the castle throws the island's own shadow only while the player is this near (one more draw in the shadow pass) */SHADOW_NEAR=42;
 /** SAND-9: the GPU sand + water engine, its own chunk, is the main one (owner, Dec 21); `&sand_engine=1` = the classic one, which also steps in where the new one cannot run. */
 export const WIDE=(()=>{try{return new URLSearchParams(window.location.search).get('sand_engine')!=='1';}catch{return false;}})();
@@ -25,7 +27,7 @@ export function spotsFor(r:T.WebGLRenderer):readonly SandSpot[]{let ok=WIDE;try{
 
 type Ob={x:number;z:number;w:number;d:number;cornerRadius?:number};
 /** The castle's footprint as island obstacles. */
-function previewObstacles(spot:SandSpot,f:ReturnType<typeof previewField>,bucket:boolean):Ob[]{const out:Ob[]=[];
+function previewObstacles(spot:SandSpot,f:PreviewField,bucket:boolean):Ob[]{const out:Ob[]=[];
  for(const t of f.towers){const w=spotToWorld(spot,t.x,t.z);const r=.47*towerSize(t);out.push({x:w.x,z:w.z,w:r*2,d:r*2,cornerRadius:r});}
  const k=2/* 2 preview cells = 0.5 m */;for(let j=0;j<f.nz;j+=k)for(let i=0;i<f.nx;i+=k){let m=0;for(let b=0;b<k&&j+b<f.nz;b++)for(let a=0;a<k&&i+a<f.nx;a++)m=Math.max(m,f.bump[(j+b)*f.nx+i+a]);
   if(m<.25||out.length>=90)continue;const x=f.x0+(i+.5)*PREVIEW.step,z=f.z0+(j+.5)*PREVIEW.step;if(f.towers.some(t=>Math.hypot(t.x-x,t.z-z)<.5))continue;
@@ -48,7 +50,7 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  const warm=(m:T.Mesh)=>ready??=compiled(m),compiled=(m:T.Object3D)=>new Promise<void>(done=>{const sc=ports.scene,was=sc.onBeforeRender,end=()=>{clearTimeout(late);if(sc.onBeforeRender===once)sc.onBeforeRender=was;done();},late=setTimeout(()=>end(),2500);
   const once:typeof sc.onBeforeRender=function(this:unknown,...a){was.apply(sc,a);if(a[2]!==ports.camera)return;sc.onBeforeRender=was;try{ports.renderer.compileAsync(m,ports.camera,sc).then(end,end);}catch{end();}};sc.onBeforeRender=once;});
  const ensure=(s:SandSpot)=>{if(previews.has(s.id)||making.has(s.id))return;const token={};making.set(s.id,token);const mine=()=>!gone&&making.get(s.id)===token;
-  void retryImport(()=>import('./sandPreview')).then(async V=>{if(!mine())return;const f=previewField(s),phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,g=await V.previewSoon(s,f,islandSunOffset(),phone?V.PREVIEW_PHONE:V.PREVIEW_WIDE,mine);if(!g)return;const m=new T.Mesh(g,mat??=V.previewMaterial());m.name='sand-castle-'+s.id;m.matrixAutoUpdate=false;V.previewMatrix(s,m.matrix);m.receiveShadow=true;V.shadowWithoutNet(m);const obs=previewObstacles(s,f,V.hasBucket(f));if(!s.bar)obs.push(...V.goalObstacles(s));m.userData.obs=obs;
+  void retryImport(()=>import('./sandPreview')).then(async V=>{if(!mine())return;const f=await previewFieldSoon(s,mine);if(!f||!mine())return;const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,g=await V.previewSoon(s,f,islandSunOffset(),phone?V.PREVIEW_PHONE:V.PREVIEW_WIDE,mine);if(!g)return;const m=new T.Mesh(g,mat??=V.previewMaterial());m.name='sand-castle-'+s.id;m.matrixAutoUpdate=false;V.previewMatrix(s,m.matrix);m.receiveShadow=true;V.shadowWithoutNet(m);const obs=previewObstacles(s,f,V.hasBucket(f));if(!s.bar)obs.push(...V.goalObstacles(s));m.userData.obs=obs;
     await warm(m);if(!mine()){m.geometry.dispose();return;}making.delete(s.id);m.visible=openId!==s.id;ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);ports.obs?.push(...(m.userData.obs as Ob[]));dressUp(s,m);})
    .catch(e=>{/* its token stays: not tried again and again */console.error('sand castle preview failed',e);});};
  async function enter(spot:SandSpot){if(opening||inside||gone)return;opening=true;if(button)button.textContent='Opening…';
