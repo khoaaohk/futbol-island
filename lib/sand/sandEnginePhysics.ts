@@ -37,7 +37,7 @@ const HEAD=/* glsl */`precision highp float;precision highp sampler2D;in vec2 vU
 const VIEW=HEAD+/* glsl */`uniform sampler2D uBase;uniform ivec2 uN;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=mix(texelFetch(uPA,p,0),texelFetch(uNA,p,0),uMix);float pk=texelFetch(uNB,p,0).b,base=texelFetch(uBase,p,0).r;
  vec2 uv=vUv,e=.6/vec2(uN);vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 q=uv+e*vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);s+=.25*mix(texture(uPA,q),texture(uNA,q),uMix);}
- float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);c.b=s.b;
+ float loose=1.-smoothstep(.55,.8,pk);c.r=mix(c.r,s.r,loose);c.g=mix(c.g,s.g,.8);{vec2 r=3./vec2(uN);float a=0.;for(int i=0;i<4;i++){vec2 q=uv+r*vec2(i<2?-1.:1.,(i&1)==0?-.6:.6)*((i==1||i==2)?1.:.7);a+=.25*mix(texture(uPA,q).b,texture(uNA,q).b,uMix);}c.b=mix(s.b,a,.65);}/* wet fades into dry, no cut edge */
  /* churned and deep water shows no single cells and no hard creases: its surface is read a hand's width wide */
  {float dw=c.g+${PHYS_SEA}-base-c.r,k=.85*max(smoothstep(.12,.3,dw),smoothstep(.25,.7,c.a)*smoothstep(.01,.04,dw));if(k>.01){vec2 r=2.6/vec2(uN);float a=0.;for(int i=0;i<8;i++){float t=float(i)*.7853982;vec2 q=uv+r*vec2(cos(t),sin(t));a+=mix(texture(uPA,q).g,texture(uNA,q).g,uMix);}c.g=mix(c.g,a*.125,k);}}
  float lv=c.g+${PHYS_SEA},d=lv-base-c.r;d*=smoothstep(.0008,.007,d);/* a last film is wet sand, not water: no pale flakes */lv=d>0.?base+c.r+d:lv;o=vec4(lv,max(d,0.),c.b,c.r);}`;
@@ -151,7 +151,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const wetBy=(x:number,z:number,r:number)=>{for(let k=0;k<6;k++)if(phys.waterAt(x+Math.cos(k*1.047)*r,z+Math.sin(k*1.047)*r)>.025)return true;return false;};
  function watch(dt:number){if(phys.copySerial!==copy){copy=phys.copySerial;for(const t of towers)if(t.alive&&t.up===undefined&&towerHealth(t)<.5)t.alive=false;
    /* a wall the sea took no longer guides new towers and walls (undo and reset bring it back) */if(!rising.length&&walls.length&&copy%8===0)for(let i=walls.length-1;i>=0;i--){const w=walls[i];if(phys.builtAt(w[0]*.7+w[2]*.3,w[1]*.7+w[3]*.3)<.14&&phys.builtAt(w[0]*.3+w[2]*.7,w[1]*.3+w[3]*.7)<.14)walls.splice(i,1);}}
-  layFlags(towers,phys.builtAt,phys.waterAt,dt);/* SAND-4 */
+  /* a mound is what stands out from the sand round it: on a wide flat fan the flag lies down */layFlags(towers,(x,z)=>phys.builtAt(x,z)-.25*(phys.builtAt(x+.9,z)+phys.builtAt(x-.9,z)+phys.builtAt(x,z+.9)+phys.builtAt(x,z-.9)),phys.waterAt,dt);/* SAND-4 */
   if(watchTo<0)return;if(phys.wetShare(ball.x,ball.z,.36,.03)>.5){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(let k=0;k<3;k++){const a=(k===0?0:k===1?-1.25:1.25);ring[k]+=(phys.waterAt(goal.x+Math.sin(a)*1.35,goal.z-Math.cos(a)*1.35)+phys.waterAt(goal.x+Math.sin(a+.3)*1.35,goal.z-Math.cos(a+.3)*1.35))*dt*(k?1:.75);}
   if(!touched)touched=towers.some(t=>t.alive&&wetBy(t.x,t.z,TOWER.r+.2))||walls.some(w=>wetBy((w[0]+w[2])/2,(w[1]+w[3])/2,.45));
