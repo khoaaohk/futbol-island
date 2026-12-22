@@ -122,10 +122,10 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  // standing on something built it is gone at once; a moat or a dug hole holds its water and loses it over minutes. At sea level the sand is full
  if(h+d>uSea+.008&&d>0.){vec4 bl=texelFetch(uB,p,0);float b=h-bl.r,hi=smoothstep(.03,.34,h-uSea),k=(.003+.004*(1.-s.b)+.045*hi)*(1.-.8*smoothstep(.3,.9,sp))*(.55+.6*min(bl.g,1.6))+.03*smoothstep(.06,.16,b);
   
-  // SAND-18: water that lies level in a hollow is a pool: it soaks away in 15-30 s, its thin rim no faster than its middle; the rills stay wet while they run
-  float lv=max(R.r>.0015?abs(hR+R.r-h-c.r):0.,U.r>.0015?abs(hU+U.r-h-c.r):0.)/uC;k*=1.-.75*max(0.,bl.a)*smoothstep(-.002,-.01,b)*smoothstep(.04,.1,sp);
-  k=mix(k,.0017,min(1.,3.*(1.-smoothstep(.03,.12,lv))*(1.-smoothstep(.15,.4,sp))*(1.-smoothstep(.1,.2,b))*max(smoothstep(-.01,-.022,b),smoothstep(.02,.04,b))));
-  d-=uDt*mix(k,.0006,1.-smoothstep(-.15,-.12,b));}if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
+  // SAND-18: water that stands still a few millimetres deep is a pool, wherever it lies: it soaks away in 15-30 s. (Told by its level or by the ground under it, part of each pool kept the fast rate and drew the rest dry in 8 s.) The rills stay wet while they run
+  k*=1.-.75*max(0.,bl.a)*smoothstep(-.002,-.01,b)*smoothstep(.04,.1,sp);
+  k=mix(k,.002,smoothstep(.002,.005,d)*(1.-smoothstep(.2,.4,sp)));
+  d-=uDt*mix(k,.0006,(1.-smoothstep(-.15,-.12,b))*step(-.02,bl.a)/* a dug hole, not a scooped hollow */);}if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
 #ifdef BAR
   if(p.y>=uN.y-2)a=1.;
@@ -190,7 +190,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  float sed=c.a;
  if(d>.004){float built=c.r-base,cap=.075*max(0.,sp-.45)*min(1.,d/.06),can=smoothstep(0.,.04,built)*mix(1.,.3,smoothstep(.3,.8,c.g));
    if(built<.02){float ch=texelFetch(uB,p,0).a,hol=max(0.,-ch);ch=max(0.,ch);/* the backwash gathers in a few winding rills (rillAt) */
-   float vs=v.y*TOSEA(p),l=smoothstep(.2,.6,-vs)*(1.-smoothstep(.05,.12,d)),k=smoothstep(.3,.8,vs);can=max(can,max(l*ch*smoothstep(-.03,-.012,built),.6*k*smoothstep(-.002,.004,built)));cap=max(cap,max(.014*l*ch,.02*k));/* SAND-18: a wave that runs fast over the beach scoops a few hollows (hollowAt), no deeper than their bowl */if(hol>0.)can=max(can,hol*smoothstep(-.1*hol,-.1*hol+.025,built)*smoothstep(.8,1.4,sp));}/* SAND-12: ... and the run-up brings the spare sand of the shallows back up *//* the backwash draws shallow rills in the bare beach; they fill again below */
+   float vs=v.y*TOSEA(p),l=smoothstep(.12,.35,-vs)*(1.-smoothstep(.05,.12,d)),k=smoothstep(.3,.8,vs);can=max(can,max(l*ch*smoothstep(-.055,-.03,built),.6*k*smoothstep(-.002,.004,built)));cap=max(cap,max(.04*l*ch,.02*k));/* SAND-18: a wave that runs fast over the beach scoops a few hollows (hollowAt), no deeper than their bowl */if(hol>0.)can=max(can,hol*smoothstep(-.15*hol,-.15*hol+.025,built)*smoothstep(.8,1.4,sp));}/* SAND-12: ... and the run-up brings the spare sand of the shallows back up *//* the backwash draws shallow rills in the bare beach; they fill again below */
    if(sed<cap){float e=uErode*uDt*1.7*(cap-sed)*can;c.r-=e;sed+=e;}else{float e=min(sed,uDt*.7*(sed-cap));/* it travels a little: a low fan, not a heap at the foot */c.r+=e;sed-=e;}}
  else if(sed>0.){c.r+=sed;sed=0.;}
  // carried sand rides the water (a little slower than it)
