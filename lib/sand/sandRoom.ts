@@ -271,7 +271,7 @@ export function createSandRoom(ports:SandRoomPorts){
   pay:(id,coins)=>{const d=new Date();if(!takePaidRun(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`))return false;void creditRun(`sand-goal:${id}`,'island',coins,'Sand castle football goal');return true;}});
  set({goal:goals.view});
  onBuilt.add(what=>what==='undo'?goals.undone():what==='reset'?goals.reset(plan.mine?'mended':'fresh'):goals.end(what,true));
- onWave.add(r=>{if(r.sent)goals.waveDone(r.dry);});
+ onWave.add(r=>{if(r.sent)goals.waveDone(r.dry,r.strength);});
  function judged(r:SandReport){const now=performance.now();
   if(r.strength>.9&&r.touched&&fresh('undo')){hintSeen('undo');undoHintTo=now+7000;set({undoHint:true});}else if(now-lastCoach>=COACH_GAP_MS)coming={line:coachLine(r,turn++),until:now+8000};if(!stroke)persist();onWave.forEach(f=>f(r));}
  /** The island's own displayed sand and sea colours at this beach: the plot is drawn in them, so its rim disappears into the island. */

@@ -53,12 +53,12 @@ for(const g of G.SAND_GOALS){if(g.id==='clean-sheet')continue;
   no[g.id].forEach((f,i)=>{const b=f(beach({at:g.id}));assert.ok(!b.g.view.done,`${g.id}: near miss ${i+1} does not count`);assert.ok(b.lit()<g.pips);assert.equal(b.said.length,0);});});}
 
 ok('1 clean sheet',()=>{const id='clean-sheet',walls=[b=>b.W([-1,2],[1,2]),b=>b.T([0,1.4]),b=>b.T([-2,2],[2,2]),b=>b.W([-1.4,-.5],[-1.5,1.4],[1.5,1.4],[1.4,-.5])];
- for(const s of [.5,.7,1])for(const f of walls){const b=f(beach({at:id}));assert.equal(b.lit(),1);b.g.waveSent(s);assert.equal(b.lit(),2,'the wave is on its way');b.g.waveDone(true);assert.ok(b.g.view.done);assert.equal(b.lit(),3);}
- const miss=(f,s,dry)=>{const b=f(beach({at:id}));b.g.waveSent(s);b.g.waveDone(dry);assert.ok(!b.g.view.done);assert.equal(b.said.length,0);return b;};
+ for(const s of [.5,.7,1])for(const f of walls){const b=f(beach({at:id}));assert.equal(b.lit(),1);b.g.waveSent(s);assert.equal(b.lit(),2,'the wave is on its way');b.g.waveDone(true,s);assert.ok(b.g.view.done);assert.equal(b.lit(),3);}
+ const miss=(f,s,dry)=>{const b=f(beach({at:id}));b.g.waveSent(s);b.g.waveDone(dry,s);assert.ok(!b.g.view.done);assert.equal(b.said.length,0);return b;};
  assert.equal(miss(walls[0],1,false).lit(),1,'a wet ball: try again, no words');miss(walls[0],.49,true);miss(b=>b,1,true);
- const p=beach({at:id,preset:P.sandSpot('north-west').preset});p.g.waveSent(1);p.g.waveDone(true);assert.ok(!p.g.view.done,'the coach\'s own castle is not yours');
- const n=walls[0](beach({at:id}));n.g.waveDone(true);assert.ok(!n.g.view.done,'a wave you did not send');
- n.g.waveSent(1);n.g.waveDone(true);assert.ok(n.g.view.done,'the next try counts');});
+ const p=beach({at:id,preset:P.sandSpot('north-west').preset});p.g.waveSent(1);p.g.waveDone(true,1);assert.ok(!p.g.view.done,'the coach\'s own castle is not yours');
+ const n=walls[0](beach({at:id}));n.g.waveDone(true,0);assert.ok(!n.g.view.done,'a wave you did not send');
+ n.g.waveSent(1);n.g.waveDone(true,1);assert.ok(n.g.view.done,'the next try counts');});
 
 ok('2 presets do not complete goals',()=>{for(const spot of P.SAND_SPOTS)for(const g of G.SAND_GOALS){const b=beach({at:g.id,preset:spot.preset});
   b.t=5000;b.g.tick(false);b.g.reset('fresh');b.g.reset('mended');assert.ok(!b.g.view.done,`${spot.id} / ${g.id}`);assert.ok(b.lit()<g.pips);
@@ -75,7 +75,7 @@ ok('4 order and pause',()=>{const b=beach({at:null}),ids=G.SAND_GOALS.map(g=>g.i
  b.t=G.SAY_MS+1;assert.ok(!b.g.speaking);b.g.tick(false);assert.equal(b.g.view.id,'keeper','quiet first');b.t=G.SAY_MS+G.QUIET_MS+1;b.g.tick(true);assert.equal(b.g.view.id,'keeper','not under a finger');b.g.tick(false);assert.equal(b.g.view.id,'back-four');assert.ok(!b.g.view.done);assert.equal(b.lit(),1,'the keeper already counts as the first tower');
  const store=memory([[G.SAND_GOALS_KEY,JSON.stringify({v:1,done:ids})]]),r=beach({at:null,store}),seen=new Set();let last=null;
  for(let i=0;i<8;i++){const id=r.g.view.id;assert.notEqual(id,last);last=id;seen.add(id);// finish it by hand: a fresh beach with the right layout
-  r.sim.reset();r.g.reset('fresh');if(id==='clean-sheet'){r.W([-1,2],[1,2]);r.g.waveSent(1);r.g.waveDone(true);}else yes[id][0](r);assert.ok(r.g.view.done,id);r.t+=G.SAY_MS+G.QUIET_MS+1;r.g.tick(false);}
+  r.sim.reset();r.g.reset('fresh');if(id==='clean-sheet'){r.W([-1,2],[1,2]);r.g.waveSent(1);r.g.waveDone(true,1);}else yes[id][0](r);assert.ok(r.g.view.done,id);r.t+=G.SAY_MS+G.QUIET_MS+1;r.g.tick(false);}
  assert.equal(seen.size,8,'every idea comes round again');assert.equal(r.paid.length,0,'repeats give no coins');});
 
 ok('5 coins',()=>{const store=memory(),b=beach({at:null,store}).T([0,1.4]);assert.deepEqual(b.paid,[['keeper',G.SAND_GOAL_COINS]]);assert.equal(b.said[0],G.sandGoal('keeper').idea+' +3 coins');

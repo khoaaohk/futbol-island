@@ -172,7 +172,7 @@ export function createSandGoals(ports:SandGoalPorts){
   /** Undo took the last step back */undone(){boxes=log.pop()??boxes;look(false);},
   /** Reset: the player's castle mended, or the coach's shape again */reset(how:'mended'|'fresh'){mark();if(how==='fresh')boxes=[];look(how==='mended');},
   /** the Wave button let a wave go, strength 0..1 */waveSent(strength:number){mark();wave=strength;look(false);},
-  /** that wave is over */waveDone(dry:boolean){const strong=wave>=CLEAN_WAVE;wave=0;if(view.id!=='clean-sheet'||view.done)return;if(strong&&dry&&shield(ports.scene()))finish();else look(false);},
+  /** that wave is over (the room's onBigWave report) */waveDone(dry:boolean,strength:number){const strong=strength>=CLEAN_WAVE;wave=0;if(view.id!=='clean-sheet'||view.done)return;if(strong&&dry&&shield(ports.scene()))finish();else look(false);},
   /** From the room's loop; `busy` = a finger is on the sand. */
   tick(busy:boolean){const t=now();if(view.done){if(!busy&&t-doneAt>SAY_MS+QUIET_MS){boxes=[];log=[];const id=next(view.id);show({id,mask:0,done:false});look(false);}return;}
    if(!busy&&t-looked>1000){looked=t;if(standing()!==up)look(false);}},
