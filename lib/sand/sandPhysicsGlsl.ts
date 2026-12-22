@@ -68,7 +68,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  float room=1.8-4.*G*max(c.r,max(R.r,U.r))*uDt*uDt/(uC*uC);cap=min(uMax,.36*max(.5,room)*uC/uDt);
  {float nu=min(.012+.075*max(smoothstep(.1,.7,c.a),1.-smoothstep(.01,.04,c.r)),max(0.,room-.28/* SAND-18: the tumbling in face() works like that much more gravity: left out, tall fronts grew single spikes (45-80 cm, now under 20) */-2.*(abs(u)+abs(w))*uDt/uC)*.125),kx=1.-step(c.r*R.r,0.),kz=1.-step(c.r*U.r,0.);u+=kx*nu*(L.g+R.g+U.g+D.g-4.*u);w+=kz*nu*(L.b+R.b+U.b+D.b-4.*w);}
  // SAND-12: what the run-up has spent runs home: on the beach a sheet that no longer climbs feels a steeper slope than it lies on (the nearly level back beach would hold it for half a minute). Not in a moat
- {float to=TOSEA(p);if(c.r>0.&&h>uSea-.02&&w*to<.25){float b=h-texelFetch(uB,p,0).r;aw+=/* SAND-18: a shallow sheet that lies level is a pool: nothing pulls it out of its hollow */mix(1.,smoothstep(.001,.014,(hU+U.r-h-c.r)*to/uC),(1.-smoothstep(.05,.1,c.r))*max(smoothstep(-.004,-.012,b),smoothstep(.02,.04,b))/* only in a hollow or between fallen walls: a film on the plain beach runs off as ever */)*to*PULL*uC*smoothstep(-.02,.12,h-uSea)*smoothstep(-.06,-.02,b)*(1.-smoothstep(-.05,.25,w*to));}}
+ {float to=TOSEA(p);if(c.r>0.&&h>uSea-.02&&w*to<.25){float b=h-texelFetch(uB,p,0).r;aw+=/* SAND-18: a shallow sheet that lies level is a pool: nothing pulls it out of its hollow */mix(1.,smoothstep(.001,.014,(hU+U.r-h-c.r)*to/uC),(1.-smoothstep(.05,.1,c.r))*max(smoothstep(-.01,-.022,b),smoothstep(.02,.04,b))/* only in a hollow or between fallen walls: a film on the plain beach runs off as ever */)*to*PULL*uC*smoothstep(-.02,.12,h-uSea)*smoothstep(-.06,-.02,b)*(1.-smoothstep(-.05,.25,w*to));}}
  // open sides: what reaches them leaves (radiation), nothing is held to a level there, so no kink
  {float k=sqrt(G*max(c.r,.01));if(p.x>=uN.x-2)au=(u-L.g)*k-max(0.,-u)*.03*uC/uDt;if(p.x==0)au=(u-R.g)*k+max(0.,u)*.03*uC/uDt;}if(p.y==uN.y-1)aw=(w-D.b)*sqrt(G*max(c.r,.01));
  o=WR(vec4(c.r,face(h,c.r,hR,R.r,u,au/uC),face(h,c.r,hU,U.r,w,aw/uC),c.a));}`;
@@ -124,7 +124,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
   
   // SAND-18: water that lies level in a hollow is a pool: it soaks away in 15-30 s, its thin rim no faster than its middle; the rills stay wet while they run
   float lv=max(R.r>.0015?abs(hR+R.r-h-c.r):0.,U.r>.0015?abs(hU+U.r-h-c.r):0.)/uC;k*=1.-.75*max(0.,bl.a)*smoothstep(-.002,-.01,b)*smoothstep(.04,.1,sp);
-  k=mix(k,.0017,min(1.,3.*(1.-smoothstep(.03,.12,lv))*(1.-smoothstep(.15,.4,sp))*(1.-smoothstep(.1,.2,b))*max(smoothstep(-.004,-.012,b),smoothstep(.02,.04,b))));
+  k=mix(k,.0017,min(1.,3.*(1.-smoothstep(.03,.12,lv))*(1.-smoothstep(.15,.4,sp))*(1.-smoothstep(.1,.2,b))*max(smoothstep(-.01,-.022,b),smoothstep(.02,.04,b))));
   d-=uDt*mix(k,.0006,1.-smoothstep(-.15,-.12,b));}if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
 #ifdef BAR
