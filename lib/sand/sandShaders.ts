@@ -298,7 +298,7 @@ export const TOWER_VERT=VERT_HEAD+/* glsl */`
 varying vec3 vN;
 void main(){
  vec4 q=instanceMatrix*vec4(position,1.);vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
- vec2 e=r>1e-4?a/r:vec2(0.);/* the core, and the rim with some slack: the field's cells are 5-8 cm */float lim=min(sandH(c+e*min(r*.4,.15))+.04,sandH(c+e*min(r*.62,.25))+.2),gone=top-lim;
+ vec2 e=r>1e-4?a/r:vec2(0.);if(position.y>1.001){float t=floor(atan(position.x,position.z)/1.0471976+.5)*1.0471976;e=vec2(sin(t),cos(t));r=.31;}/* a battlement sinks as one piece, never as fins *//* the core, and the rim with some slack: the field's cells are 5-8 cm */float lim=min(sandH(c+e*min(r*.4,.15))+.04,sandH(c+e*min(r*.62,.25))+.2),gone=top-lim;{float s=.24*smoothstep(.5,.78,gone/max(.1,top-g));lim-=s;gone+=s;}/* most of it gone: the drum leaves the rest to the sand, a soft mound with no rim */
  // the side: how much sand is left at its middle radius, against a whole drum
  float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,whole-side)*smoothstep(.0,.05,r):0.;
  q.xz=c+a*(1.-.34*thin);

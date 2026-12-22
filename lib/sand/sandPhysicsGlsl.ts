@@ -140,9 +140,9 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  // packed sand: water on it or against it loosens it, in lumps (some parts hold longer), so walls let go in soft pieces
  {vec2 q=pos(p);float lump=.2+1.7*pow(noise(q*1.9+7.),1.6)+.35*noise(q*4.3);/* hand-sized pieces and larger: finer ones left ribs and slabs */float lowW=max(max(R.r<c.r-uC?wR.r:0.,L.r<c.r-uC?wL.r:0.),max(U.r<c.r-uC?wU.r:0.,D.r<c.r-uC?wD.r:0.));
   float wash=(d>.012?.02+.22*max(0.,sp-.2):0.)+(lowW>.012?.025+.09*smoothstep(.02,.2,lowW):0.);
-  if(c.g>.45)c.g=max(.45,c.g-uErode*uDt*wash*lump*2.2);
+  if(c.g>.45)c.g=max(.45,c.g-uErode*uDt*wash*lump*1.45);
   // a piece gives way as a whole: what is soaked and soft softens the standing sand beside it
-  if(c.g>.45&&c.b>.4){vec4 q4=vec4(R.g,L.g,U.g,D.g),up=smoothstep(vec4(.06),vec4(.14),vec4(R.r,L.r,U.r,D.r)-base)*step(vec4(.5),vec4(R.b,L.b,U.b,D.b));vec4 s4=up*max(vec4(0.),c.g-q4);c.g-=uErode*uDt*.8*max(max(s4.x,s4.y),max(s4.z,s4.w))*(.4+lump);}
+  if(c.g>.45&&c.b>.4){vec4 q4=vec4(R.g,L.g,U.g,D.g),up=smoothstep(vec4(.06),vec4(.14),vec4(R.r,L.r,U.r,D.r)-base)*step(vec4(.5),vec4(R.b,L.b,U.b,D.b));vec4 s4=up*max(vec4(0.),c.g-q4);c.g-=uErode*uDt*.5*max(max(s4.x,s4.y),max(s4.z,s4.w))*(.4+lump);}
   c.g*=1.-clamp(land/.25,0.,1.);}
  // wet: water on it at once; it creeps a little way up and into dry sand beside it; the sun dries it
  {float up=mix(2.,1.,smoothstep(.6,.8,c.g))/* firm sand draws the wet up a hand's width more */,n4=max(max(R.b-up*max(0.,c.r-R.r),L.b-up*max(0.,c.r-L.r)),max(U.b-up*max(0.,c.r-U.r),D.b-up*max(0.,c.r-D.r))),hw=max(max(wR.r>.004?R.r+wR.r:-9.,wL.r>.004?L.r+wL.r:-9.),max(wU.r>.004?U.r+wU.r:-9.,wD.r>.004?D.r+wD.r:-9.));
