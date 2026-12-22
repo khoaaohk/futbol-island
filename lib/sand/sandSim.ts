@@ -88,6 +88,9 @@ export function simplify(p:readonly (readonly [number,number])[],tol:number):[nu
 export const BUILD={x0:1,x1:SAND_W-1,z0:1.5/* SAND-4: on wet sand and in shallow water too (owner) */,z1:SAND_D-.5,digZ0:1.5} as const;
 /** Packed sand under water loosens this much a second (the GPU layer uses the same). */
 export const UNPACK=.42;
+/** SAND-4: water climbs into a wall or tower from its wet foot (WICK a second), and soaked packed sand goes soft all through (SOAK a second
+ * while it is wetter than SOAKED): it settles into a round mound. Before, only the foot was cut away and the dry core stood on as a spike. */
+export const WICK=.7,SOAK=.09,SOAKED=.8;
 const G=9.81,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
  TAN_PACK=8/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
 
@@ -165,6 +168,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
 
  function erode(dt:number){
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x,wi=w[i];
+   if(pack[i]>0&&wet[i]>SOAKED)pack[i]=Math.max(0,pack[i]-SOAK*dt);
    if(wi>.005){if(wet[i]<1){if(wet[i]<.3&&wi>.008)foam[i]=.75;wet[i]=1;}}
    else if(wet[i]>0)wet[i]=Math.max(0,wet[i]-dt/30);
    if(foam[i]>0)foam[i]=Math.max(0,foam[i]-dt/(wi>.15?.7:1.1));
@@ -187,8 +191,8 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  }
  function slump(dt:number){
   const diag=(steps&1)===1,far=diag?cell*Math.SQRT2:cell;/* SAND-4: the axis neighbours one step, the diagonal ones the next: sand slides into round cones, not square pyramids */
-  const one=(i:number,j:number)=>{const d=h[i]-h[j];const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET*far)return;
-   const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK):under?TAN_WET:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
+  const one=(i:number,j:number)=>{const d=h[i]-h[j];const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET*far)return;if(wet[lo]>wet[hi]+.05)wet[hi]=Math.min(wet[lo]-.03,wet[hi]+WICK*dt);
+   const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK_WET+(TAN_PACK-TAN_PACK_WET)*(pack[hi]*2-1)/* the softer it got, the flatter it lies: a tower leans into a mound, it does not break off */):under?TAN_WET:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
    const m=Math.min((ad-T)*.5,(ad-T)*(under?SLUMP_WET:SLUMP_DRY)*dt);h[hi]-=m;h[lo]+=m;
    if(pack[lo]>pack[hi]*.5)pack[lo]=pack[hi]*.5;/* what slides down lands loose */
    if(m>.01&&pack[hi]>.3){const k=(crumbCount++%CRUMBS)*3,x=hi%cols;crumbs[k]=(x+.5)*cell;crumbs[k+1]=h[hi];crumbs[k+2]=((hi-x)/cols+.5)*cell;}};

@@ -29,7 +29,7 @@ export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;/** bu
  canUndo:boolean;note:string|null;result:(CoachLine&{held:number;coins:number;clean:boolean})|null;title:string;place:string;lesson:string;mine:boolean};
 export type SandRoomPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;spot:SandSpot;onClosed:()=>void};
 /** The island's sea surface (lib/town/trainLayout.ts SEA_Y): the plot's sea at rest sits on it. */
-const YAW0=2.36,ISLAND_SEA_Y=-.43,STEP=1/30,IN_S=1.25,OUT_S=.9,IDLE_STOP_S=45,AMBIENT_MS=80,FINGER_AHEAD=38,UNDO_MAX=6;
+const YAW0=2.36,ISLAND_SEA_Y=-.43,STEP=1/30,IN_S=1.25,OUT_S=.9,IDLE_STOP_S=45,AMBIENT_MS=80,FINGER_AHEAD=28/* SAND-4: 38 felt loose; at 28 the ring still shows past a fingertip */,UNDO_MAX=6;
 export const FLAG_COLOURS=['#e5484d','#f5b83d','#3d7ef5','#2fa86a','#f08ac0','#f4f1e6'] as const;
 const NOTE={sand:'Out of sand. Dig a moat to get more.',where:'Build on the dry sand, between the sea and your goal.',
  tower:'Tap the sand to stand a tower.',wall:'Drag to draw a wall. Start on a tower to link it.',dig:'Drag to dig a moat. You get the sand back.',
@@ -128,13 +128,15 @@ export function createSandRoom(ports:SandRoomPorts){
  /** SAND-4: a tower the sea melts sinks away over about a second; its flag stays on what is left of the mound, a little lower and more
   * tilted with it, until its sand is dug away (or Undo / Reset). A tap on it with the Tower tool builds the tower again (towerSpot). */
  const flagSand=(t:SandTower)=>sim.h[Math.min(rows-1,Math.floor(t.z/sim.cell))*cols+Math.min(cols-1,Math.floor(t.x/sim.cell))];
+ /** Where a tower's drum starts: under the lowest sand round it (it may stand on a wall, or beside a moat). */
+ const footOf=(t:SandTower)=>{let y=t.g;for(let i=0;i<8;i++){const a=i*Math.PI/4,x=Math.max(0,Math.min(cols-1,Math.floor((t.x+Math.cos(a)*.47)/sim.cell))),z=Math.max(0,Math.min(rows-1,Math.floor((t.z+Math.sin(a)*.47)/sim.cell)));y=Math.min(y,sim.h[z*cols+x]);}return y-.12;};
  function syncTowers(dt:number){let k=0,f=0;
   for(const t of sim.towers){if(k>=MAXT||f>=MAXT)break;let s=1;
-   if(!t.alive){const a=(fall.get(t)??0)+dt;fall.set(t,a);s=Math.max(0,1-a/.9);s=s*s*(3-2*s);if(flagSand(t)<t.g-.08)continue;}
+   if(!t.alive){const a=(fall.get(t)??0)+dt;fall.set(t,a);s=Math.max(0,1-a/.9);s=s*s*(3-2*s);if(flagSand(t)<Math.min(t.g,groundAt(t.x,t.z))-.08)continue;}
    const pop=t.up===undefined?1:Math.max(.02,1+2.2*(t.up-1)**3+1.2*(t.up-1)**2)/* it pops up a little past its height */,hp=sim.towerHealth(t),sandTop=flagSand(t),
     stand=t.g+t.h*Math.max(.35,hp)*pop,top=sandTop+(stand-sandTop)*s,side=t.x>GOAL.x?1:-1,lean=(1-hp)*(t.alive?.3:.42);
    tmpQ.setFromAxisAngle(tmpV.set(.6,0,.8).normalize(),lean*side);
-   if(s>.02){tmpS.set(.6+.4*s,Math.max(.02,top-t.g+.12),.6+.4*s);tmpM.compose(tmpV.set(t.x,t.g-.12,t.z),tmpQ,tmpS);towersMesh.setMatrixAt(k,tmpM);towersMesh.setColorAt(k,sandInst);k++;}
+   if(s>.02){const foot=footOf(t);tmpS.set(.6+.4*s,Math.max(.02,top-foot),.6+.4*s);tmpM.compose(tmpV.set(t.x,foot,t.z),tmpQ,tmpS);towersMesh.setMatrixAt(k,tmpM);towersMesh.setColorAt(k,sandInst);k++;}
    tmpS.set(1,1,1);tmpM.compose(tmpV.set(t.x,top-.05,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,tmpC.set(FLAG_COLOURS[t.flag%FLAG_COLOURS.length]));f++;}
   towersMesh.count=k;flagsMesh.count=f;towersMesh.instanceMatrix.needsUpdate=flagsMesh.instanceMatrix.needsUpdate=true;
   if(towersMesh.instanceColor)towersMesh.instanceColor.needsUpdate=true;if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
@@ -183,17 +185,19 @@ export function createSandRoom(ports:SandRoomPorts){
  //  - Dig / Pile / Smooth: dabs evenly spaced along the path, the same amount a metre at any speed, plus a slower part at rest. Their pen
  //    trails the cursor by a few cm, so a child's wobble comes out as a smooth groove.
  type P2=[number,number];
- type Stroke={id:number;tool:SandTool;/** the cursor on the sand */x:number;z:number;lift:number;/** the sand at pointer-down */was:Float32Array;/** new since the last drawn frame */path:number[];
+ type Stroke={id:number;tool:SandTool;/** the cursor on the sand */x:number;z:number;lift:number;/** the sand at pointer-down */was:Float32Array;/** new since the last drawn frame: client pixels, then sand */px:number[];path:number[];/** where the pointer is heading (the ring and the line only) */ahead:P2|null;
   /** the cursor at the last drawn frame */ox:number;oz:number;/** the pen */qx:number;qz:number;/** where the sand was last worked */lx:number;lz:number;/** the pen's direction, the cursor's speed */tx:number;tz:number;v:number;
   /** the wall's line as drawn */line:P2[];first:boolean;did:boolean;t0:number;touch:boolean};
  let stroke:Stroke|null=null;const ray=new T.Raycaster(),ndc=new T.Vector2(),o=new T.Vector3(),d=new T.Vector3();
  /** Per tool: brush radius, depth of one pass (m; smooth: dabs), the first dab, per second at rest, how far the pen trails (m). */
  const BRUSH={dig:{r:.42,pass:.2,tap:.11,rest:.5,trail:.07},pile:{r:.42,pass:.2,tap:.14,rest:.5,trail:.07},smooth:{r:.6,pass:4,tap:1,rest:6,trail:.03}} as const;
+ /** The input surface on the screen: read at a press and on a resize, never per move. */
+ let box:{left:number;top:number;width:number;height:number}|null=null;const measure=()=>{box=el?el.getBoundingClientRect():null;};
  const heightAt=(f:Float32Array,x:number,z:number)=>{const u=Math.max(0,Math.min(cols-1.001,x/sim.cell-.5)),v=Math.max(0,Math.min(rows-1.001,z/sim.cell-.5)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*cols+i;
   return (f[k]*(1-a)+f[k+1]*a)*(1-b)+(f[k+cols]*(1-a)+f[k+cols+1]*a)*b;};
  const inPlot=(x:number,z:number)=>x>=0&&x<=SAND_W&&z>=0&&z<=SAND_D;
  /** The cursor's ray in plot metres (o, d); false = it does not go down to the beach. */
- function aimRay(cx:number,cy:number){const r=el?.getBoundingClientRect();if(!r)return false;ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1));ray.setFromCamera(ndc,cam);
+ function aimRay(cx:number,cy:number){const r=box;if(!r)return false;ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1));ray.setFromCamera(ndc,cam);
   o.copy(ray.ray.origin).applyMatrix4(inv);d.copy(ray.ray.direction).transformDirection(inv);return d.y-BEACH.slope*d.z<-.04;}
  /** ...where it meets the untouched beach raised by `lift`. */
  const meet=(lift:number)=>{let x=0,z=0,bump=0;for(let i=0;i<3;i++){const t=(baseAt(o.z)+lift+bump-o.y)/(d.y-BEACH.slope*d.z);x=o.x+d.x*t;z=o.z+d.z*t;bump=inPlot(x,z)?groundAt(x,z)-baseAt(z):0;}return {x,z};};
@@ -208,7 +212,7 @@ export function createSandRoom(ports:SandRoomPorts){
 
  // ---- the wall's line, the dashed guide, the ghost tower
  /** A white ribbon lying on the sand along `pts` (`dash` = metres on and off, 0 = whole), `px` screen pixels wide. */
- function ribbon(m:T.Mesh,pts:readonly P2[],px:number,dash:number){const g=m.geometry,pos=g.getAttribute('position') as T.BufferAttribute,A=pos.array as Float32Array,H=Math.max(1,el?.clientHeight??700);let k=0,s=0;
+ function ribbon(m:T.Mesh,pts:readonly P2[],px:number,dash:number){const g=m.geometry,pos=g.getAttribute('position') as T.BufferAttribute,A=pos.array as Float32Array,H=Math.max(1,box?.height??700);let k=0,s=0;
   const wide=2*Math.tan(cam.fov*Math.PI/360)/H*px*.5,y=(x:number,z:number)=>(inPlot(x,z)?Math.max(heightAt(sim.h,x,z),sim.sea):baseAt(z))+.01;
   for(let i=1;i<pts.length&&k<RIB*6;i++){const [x0,z0]=pts[i-1],[bx,bz]=pts[i],L=Math.hypot(bx-x0,bz-z0);if(L<1e-4)continue;const n=Math.max(1,Math.ceil(L/(dash?.05:.12))),ux=(bx-x0)/L,uz=(bz-z0)/L;
    for(let j=0;j<n&&k<RIB*6;j++){const ax2=x0+ux*L*j/n,az2=z0+uz*L*j/n,ex=x0+ux*L*(j+1)/n,ez=z0+uz*L*(j+1)/n;s+=L/n;if(dash&&s%(dash*2)>dash)continue;
@@ -226,7 +230,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const wallLines=()=>wallRuns(sim.walls).map((r):P2[]=>{const w=sim.walls.slice(r.at,r.at+r.n);return [[w[0][0],w[0][1]],...w.map((q):P2=>[q[2],q[3]])];});
  /** Where a tower would land: on the tower under the cursor (its flag changes), on a wall's corner or end, on its line, or right here. */
  function towerSpot(p:{x:number;z:number}):{x:number;z:number;on:SandTower|null;guide:P2[]|null}|null{
-  let on:SandTower|null=null,bd=.5;for(const t of sim.towers)if(t.alive||flagSand(t)>=t.g-.08){const q=Math.hypot(t.x-p.x,t.z-p.z);if(q<bd){bd=q;on=t;}}if(on)return {x:on.x,z:on.z,on,guide:null};
+  let on:SandTower|null=null,bd=.5;for(const t of sim.towers)if(t.alive||flagSand(t)>=Math.min(t.g,groundAt(t.x,t.z))-.08){const q=Math.hypot(t.x-p.x,t.z-p.z);if(q<bd){bd=q;on=t;}}if(on)return {x:on.x,z:on.z,on,guide:null};
   let best:P2|null=null,guide:P2[]|null=null,cd=.75,ld=.55,mid:P2|null=null,midG:P2[]|null=null;const free=(q:P2)=>sim.canAdd(q[0],q[1])&&!sim.towers.some(t=>t.alive&&Math.hypot(t.x-q[0],t.z-q[1])<.3);
   for(const l of wallLines())for(let i=0;i<l.length;i++){const q=l[i],far=Math.hypot(q[0]-p.x,q[1]-p.z);
     if(far<cd){let turn=9;if(i>0&&i<l.length-1){let a=i-1,b=i+1;while(a>0&&Math.hypot(l[a][0]-q[0],l[a][1]-q[1])<.3)a--;while(b<l.length-1&&Math.hypot(l[b][0]-q[0],l[b][1]-q[1])<.3)b++;
@@ -234,31 +238,37 @@ export function createSandRoom(ports:SandRoomPorts){
       if(turn>.6&&free(q)){cd=far;best=q;guide=l;}}
     if(i){const a=l[i-1],dx=q[0]-a[0],dz=q[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1))),c:P2=[a[0]+dx*t,a[1]+dz*t],e=Math.hypot(c[0]-p.x,c[1]-p.z);if(e<ld&&free(c)){ld=e;mid=c;midG=l;}}}
   if(best)return {x:best[0],z:best[1],on:null,guide};if(mid)return {x:mid[0],z:mid[1],on:null,guide:midG};const q=sim.nearest(p.x,p.z,1);return q&&{...q,on:null,guide:null};}
- let hoverAt=0;
+ let hoverAt=0,lastInput=-1e4;
  function hidePreview(){ghost.visible=guideMesh.visible=lineMesh.visible=ring.visible=false;}
  /** The tower that would land here: its ring, a pale ghost, and the wall it joins as a dashed line. */
  function preview(cx:number,cy:number){hoverAt=performance.now();const p=pick(cx,cy),t=p&&towerSpot(p);if(!t){hidePreview();return;}
-  const g=Math.min(heightAt(sim.h,t.x,t.z),baseAt(t.z)+.3);ghost.visible=!t.on?.alive;ghost.matrix.compose(tmpV.set(t.x,g-.04,t.z),tmpQ.identity(),tmpS.set(1,TOWER.h+.04,1));ghost.matrixWorldNeedsUpdate=true;
-  showRing({x:t.x,z:t.z,lift:Math.max(g,sim.sea)-groundAt(t.x,t.z)},'tower');if(t.guide)ribbon(guideMesh,t.guide,4,.14);else guideMesh.visible=false;}
+  const g=Math.min(heightAt(sim.h,t.x,t.z),baseAt(t.z)+.3),low=Math.min(g,groundAt(t.x,t.z))-.04;ghost.visible=!t.on?.alive;ghost.matrix.compose(tmpV.set(t.x,low,t.z),tmpQ.identity(),tmpS.set(1,g+TOWER.h-low,1));ghost.matrixWorldNeedsUpdate=true;
+  showRing({x:t.x,z:t.z,lift:Math.max(0,sim.sea-groundAt(t.x,t.z))},'tower');if(t.guide)ribbon(guideMesh,t.guide,4,.14);else guideMesh.visible=false;}
 
  const ahead=(touch:boolean)=>touch?FINGER_AHEAD:0;
- function begin(id:number,cx:number,cy:number,touch:boolean){if(state.phase!=='play'||state.result)return;hidePreview();const p=pick(cx,cy-ahead(touch));if(!p)return;
-  const tool=state.tool;sim.settle();pushUndo();stroke={id,tool,x:p.x,z:p.z,lift:p.lift,was:sim.h.slice(),path:[],ox:p.x,oz:p.z,qx:p.x,qz:p.z,lx:p.x,lz:p.z,tx:0,tz:0,v:0,line:[[p.x,p.z]],first:true,did:false,t0:performance.now(),touch};
+ function begin(id:number,cx:number,cy:number,touch:boolean){if(state.phase!=='play'||state.result)return;measure();lastInput=performance.now();hidePreview();const p=pick(cx,cy-ahead(touch));if(!p)return;
+  const tool=state.tool;sim.settle();pushUndo();stroke={id,tool,x:p.x,z:p.z,lift:p.lift,was:sim.h.slice(),px:[],path:[],ahead:null,ox:p.x,oz:p.z,qx:p.x,qz:p.z,lx:p.x,lz:p.z,tx:0,tz:0,v:0,line:[[p.x,p.z]],first:true,did:false,t0:performance.now(),touch};
   if(tool==='wall'){const t=sim.snap(p.x,p.z,.6);if(t)stroke.line=[[t.x,t.z],[p.x,p.z]];}
   if(tool==='tower')preview(cx,cy-ahead(touch));else showRing(p,tool);wake();}
- function move(cx:number,cy:number){const s=stroke;if(!s)return;const y=cy-ahead(s.touch);
-  if(s.tool==='tower'){preview(cx,y);const p=pick(cx,y);if(p){s.x=p.x;s.z=p.z;}wake();return;}
+ /** One point of the stroke, on the sand. */
+ function move(s:Stroke,cx:number,cy:number){const y=cy-ahead(s.touch);
+  if(s.tool==='tower'){preview(cx,y);const p=pick(cx,y);if(p){s.x=p.x;s.z=p.z;}return;}
   if(!aimRay(cx,y))return;const a=meet(s.lift),far=Math.hypot(a.x-s.x,a.z-s.z);
   let to=0;if(s.tool!=='wall'&&s.tool!=='flag')for(let i=0;i<9;i++){const x=a.x+(i%3-1)*.3,z=a.z+(Math.floor(i/3)-1)*.3;if(inPlot(x,z))to+=(heightAt(s.was,x,z)-groundAt(x,z))/9;}
-  s.lift+=(to-s.lift)*(1-Math.exp(-far/.9));const p=meet(s.lift);s.x=p.x;s.z=p.z;s.path.push(p.x,p.z);showRing(s,s.tool);wake();}
- /** Every position the mouse / finger passed since the last event (fast curves stay curves). */
- function strokeMove(e:PointerEvent){const all=stroke?.tool==='tower'?[]:e.getCoalescedEvents?.()??[];if(all.length>1)for(const c of all)move(c.clientX,c.clientY);else move(e.clientX,e.clientY);}
+  s.lift+=(to-s.lift)*(1-Math.exp(-far/.9));const p=meet(s.lift);s.x=p.x;s.z=p.z;s.path.push(p.x,p.z);}
+ /** Every position the mouse / finger passed since the last event (fast curves stay curves). Only kept here: the frame that draws them works
+  * them out with that frame's camera, just before it renders. */
+ function strokeMove(e:PointerEvent){const s=stroke;if(!s)return;lastInput=performance.now();const all=s.tool==='tower'?[]:e.getCoalescedEvents?.()??[];if(all.length>1)for(const c of all)s.px.push(c.clientX,c.clientY);else s.px.push(e.clientX,e.clientY);
+  const next=e.getPredictedEvents?.()??[],n=next[next.length-1];s.ahead=null;if(n){const dx=n.clientX-e.clientX,dy=n.clientY-e.clientY,L=Math.hypot(dx,dy),k=Math.min(1,24/Math.max(1,L))*.6;s.ahead=[e.clientX+dx*k,e.clientY+dy*k];}wake();}
+ /** The stroke's cursor for this frame: its newest point, a little ahead where the browser can tell. */
+ function tip(s:Stroke):{x:number;z:number;lift:number}{if(s.ahead&&aimRay(s.ahead[0],s.ahead[1]-ahead(s.touch)))return {...meet(s.lift),lift:s.lift};return s;}
  function dab(s:Stroke,x:number,z:number,amount:number,still:boolean){if(!(amount>0))return;
   const r=s.tool==='dig'?sim.dig(x,z,BRUSH.dig.r,amount,still?0:s.tx,still?0:s.tz):s.tool==='pile'?sim.pile(x,z,BRUSH.pile.r,amount):sim.smooth(x,z,BRUSH.smooth.r,amount);if(r!==null){s.did=true;dirty=true;}}
  /** Work the stroke's new points in (once a drawn frame; `last` = the pointer went up). */
- function work(dt:number,last=false){if(sim.rise(dt))dirty=true;const s=stroke;if(!s||s.tool==='tower'||s.tool==='flag')return;
+ function work(dt:number,last=false){if(sim.rise(dt))dirty=true;const s=stroke;if(!s)return;
+  for(let i=0;i<s.px.length;i+=2)move(s,s.px[i],s.px[i+1]);if(!s.px.length)s.ahead=null;s.px.length=0;const at=tip(s);if(s.tool==='tower')return;if(!last)showRing(at,s.tool);if(s.tool==='flag')return;
   if(s.tool==='wall'){for(let i=0;i<s.path.length;i+=2){const e=s.line[s.line.length-1];if(Math.hypot(s.path[i]-e[0],s.path[i+1]-e[1])>.015)s.line.push([s.path[i],s.path[i+1]]);}s.path.length=0;
-   if(!last){const l=soften(s.line);l.push([s.x,s.z]);ribbon(lineMesh,l,coarse?5:7,0);const j=joinAt(s);showRing(j?{x:j[0],z:j[1]}:null,'wall');}return;}
+   if(!last){const l=soften(s.line);l.push([at.x,at.z]);ribbon(lineMesh,l,coarse?5:7,0);const j=joinAt(s);if(j)showRing({x:j[0],z:j[1]},'flag');}return;}
   const B=BRUSH[s.tool],Q:number[]=[];let px=s.ox,pz=s.oz,went=0;
   const step=(k:number,x:number,z:number)=>{const nx=s.qx+(x-s.qx)*k,nz=s.qz+(z-s.qz)*k,L=Math.hypot(nx-s.qx,nz-s.qz);if(L<1e-5)return;
    const w=s.tx===0&&s.tz===0?1:1-Math.exp(-L/.2),ax=s.tx+((nx-s.qx)/L-s.tx)*w,az=s.tz+((nz-s.qz)/L-s.tz)*w,A=Math.hypot(ax,az);if(A>.05){s.tx=ax/A;s.tz=az/A;}s.qx=nx;s.qz=nz;Q.push(nx,nz);};
@@ -301,7 +311,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const key=(e:KeyboardEvent)=>{if(state.phase!=='play'||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
   if(k==='q'||k==='e'){pose.yaw=Math.max(yawC-.7,Math.min(yawC+.7,pose.yaw+(k==='q'?.2:-.2)));wake();}
   else if(k>='1'&&k<='6')api.setTool(TOOL_KEYS[+k-1]);else if(k==='z')api.undo();else if(k===' '){e.preventDefault();if(state.waves)api.stopWaves();else api.startWaves();}else if(k==='escape')api.exit();};
- const resize=()=>{const c=renderer.domElement;aspect=(c.clientWidth||1)/(c.clientHeight||1);wake();};
+ const resize=()=>{measure();const c=renderer.domElement;aspect=(c.clientWidth||1)/(c.clientHeight||1);wake();};
  const vis=()=>{if(!document.hidden)wake();};
 
  // ---- the loop
@@ -329,14 +339,14 @@ export function createSandRoom(ports:SandRoomPorts){
   stats.calls=renderer.info.render.calls;stats.tris=renderer.info.render.triangles;}
  function tick(now:number){frame=0;if(disposed)return;
   const live=!sim.asleep||!!stroke||sim.rising>0||now-hoverAt<150||!!glide||blend<1||state.phase!=='play'||liveGrains>0||pinch!==null||pan!==null;
-  const interval=live?frameMs:AMBIENT_MS;if(now-slot<interval-2){frame=requestAnimationFrame(tick);return;}
+  const busy=!!stroke||now-lastInput<500||sim.rising>0/* SAND-4: with a finger on the sand every device draws at 60; a phone falls back to 30 half a second after */,interval=live?(busy?16:frameMs):AMBIENT_MS;if(now-slot<interval-2){frame=requestAnimationFrame(tick);return;}
   const gap=last?now-last:0,dt=Math.min(.1,gap/1000);if(last&&live){if(gap>stats.gapMax)stats.gapMax=gap;gaps[gapN++%gaps.length]=gap;}last=now;slot=now;const t0=performance.now();
   time+=dt;U.uTime.value=time;
   if(state.phase==='in'){blend=Math.min(1,blend+dt/IN_S);U.uAppear.value=Math.min(1,blend*1.8);if(blend>=1){set({phase:'play'});noteUntil=performance.now()+4000;}}
   else if(state.phase==='out'){outT+=dt;blend=Math.max(0,1-outT/OUT_S);U.uAppear.value=Math.min(1,blend*1.6);if(blend<=0){close();return;}}
   work(dt);// SAND-4: the tools work every drawn frame, not at the sim's beat
   // the sim: at most 2 steps a frame
-  acc=Math.min(acc+dt,STEP*2);let stepped=false;
+  acc=Math.min(acc+dt,stroke?STEP:STEP*2);/* the finger goes first: a slow phone lets the sea run late, not the sand under the finger */let stepped=false;
   let simDt=0;while(acc>=STEP){acc-=STEP;if(sim.step(STEP)){stepped=true;stats.simSteps++;simDt+=STEP;}else if(stroke)stepped=true;}
   if(stepped||dirty){pack();dirty=false;syncTowers(dt);}else if(fall.size)syncTowers(dt);
   if(detail){detail.flush(simDt);U.uDetail.value=detail.texture;}
@@ -386,7 +396,7 @@ export function createSandRoom(ports:SandRoomPorts){
    hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
    aspect=town.aspect;sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
-  attach(node:HTMLElement|null){if(el===node)return;el=node;if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('pointerleave',left);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
+  attach(node:HTMLElement|null){if(el===node)return;el=node;measure();if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('pointerleave',left);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
   setTool(tool:SandTool){if(stroke)end(true);hidePreview();noteUntil=0;set({tool,note:NOTE[tool]});},
   setSize(size:WallSize){set({size});},
   /** SAND-2: the camera button: the next of the 4 views (a stroke in progress ends normally first). Returns the view (0..3). */

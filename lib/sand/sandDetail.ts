@@ -18,7 +18,7 @@
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,UNPACK,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,UNPACK,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -64,7 +64,7 @@ float groundC(vec2 uv){vec2 t=uv*uCSize-.5,i=floor(t),f=fract(t),cs=vec2(16.,12.
  return mix(mix(g00,g10,f.x),mix(g01,g11,f.x),f.y);}
 // SAND-4: the axis neighbours one step, the diagonal ones the next (as the sim): round cones, not square pyramids
 vec2 nbr(int k){return uDiag>.5?(k==0?vec2(-1,-1):k==1?vec2(1,1):k==2?vec2(1,-1):vec2(-1,1)):(k==0?vec2(-1,0):k==1?vec2(1,0):k==2?vec2(0,-1):vec2(0,1));}
-float tanFor(float packHi,float wetHi,bool under){return packHi>.5?(under?1.5:8.):under?.55:wetHi>.3?1.:.68;}
+float tanFor(float packHi,float wetHi,bool under){return packHi>.5?(under?1.5:1.5+6.5*(packHi*2.-1.)):under?.55:wetHi>.3?1.:.68;}
 void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  vec4 c=texture(uC,vUv);float depth=c.g>.002?max(0.,c.r+c.g-h):0.;
  float dh=0.,landed=0.,far=uDiag>.5?uCellF*1.41421356:uCellF;
@@ -84,6 +84,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  R+=uKc*sign(off2)*max(0.,abs(off2)-.045*smoothstep(.2,.7,d.g));
  // water loosens packed fine sand (the sim's own erosion reaches the fine field through the coupling)
  if(depth>.02)pk=max(0.,pk-${fl(UNPACK)}*uDt);
+ if(c.b>${fl(SOAKED)})pk=max(0.,pk-${fl(SOAK)}*uDt);/* soaked all through: it goes soft and round */
  R=max(R,-.45);
  float wet=c.b;/* the sim's wetness (smooth); a fine-depth test drew a dotted 12.5 cm lattice at every wet edge */
  float fresh=max(d.a-uDt/1.1,clamp(abs(R-d.r)/.005,0.,1.));
