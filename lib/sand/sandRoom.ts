@@ -405,8 +405,10 @@ export function createSandRoom(ports:SandRoomPorts){
    const far=cam.far;cam.far=140;toWorld(cam.position.set(8,BEACH.sea+5,9));toWorld(tmpV.set(8,BEACH.sea,-14));cam.lookAt(tmpV);cam.updateMatrixWorld();cam.updateProjectionMatrix();renderer.render(island,cam);
    const w=read([[8,-6],[4,-7],[12,-7],[6,-9],[10,-9],[2,-9],[14,-9]]),o=read([[8,-34],[0,-36],[16,-36],[4,-42],[12,-42],[-6,-40],[22,-40]]);cam.far=far;cam.updateProjectionMatrix();placeCamera();
    // only believable colours are taken (a prop or a person under a sample point would tint the whole beach)
-   if(s&&s[0]>.2&&s[0]>=s[2]-.06/* moonlit sand is a cool grey */)U.uSandCol.value.set(s[0],s[1],s[2]);
-   {const c=U.uSandCol.value,k=(v:number,day:number)=>Math.max(.35,Math.min(1,v/day));U.uLight.value.set(k(c.x,.8),k(c.y,.71),k(c.z,.6));}/* SAND-6: foam, flags and the goal stand in the same light as the beach */if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
+   const fresh=!!s&&s[0]>.2&&s[0]>=s[2]-.06/* moonlit sand is a cool grey */;if(s&&fresh)U.uSandCol.value.set(s[0],s[1],s[2]);
+   {const c=U.uSandCol.value,k=(v:number,day:number)=>Math.max(.35,Math.min(1,v/day));U.uLight.value.set(k(c.x,.8),k(c.y,.71),k(c.z,.6));}/* SAND-6: foam, flags and the goal stand in the same light as the beach */
+   if(fresh){const c=U.uSandCol.value,d=Math.max(0,Math.min(1,(U.uLight.value.x-.7)/.25));c.set(Math.min(1,c.x*(1+.07*d)),Math.min(1,c.y*(1+.055*d)),c.z*(1-.045*d));}/* by day the castle's sand is a little sunnier than the beach outside; evening and night keep the island's own colour */
+   if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
    blend=save.b;}catch{/* keep the defaults */}
   dress.tint(U.uSandCol.value);
   const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x*1.03/l.x,c.y*.97/l.y,c.z*.88/l.z);}
