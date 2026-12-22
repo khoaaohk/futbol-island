@@ -13,7 +13,7 @@
  * times a second while something moves: it drives the tiles, picking, colliders, floating things and "is the goal wet".
  */
 import * as T from 'three';
-import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,waveOver,waveSpan,encodeSave,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
+import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,rillAt,waveOver,waveSpan,encodeSaveSlow,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
 import {TILE_VS,FLOW_FS,DEPTH_FS,SAND_FS,STAMP_FS,REFIT_FS,SHOW_FS,COPY_FS,FILL_FS,SNAP_FS,PLAN_FS,ADOPT_FS,RESHOT_FS,MAX_SEGS} from './sandPhysicsGlsl';
 
 export const PHYS_STEP=1/30;
@@ -43,8 +43,8 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const pair=(f:()=>T.WebGLRenderTarget):Pair=>({a:f(),b:f(),dirty:new Uint8Array(nT).fill(1)});
  const sand=pair(()=>state(cols,rows)),water=pair(()=>state(cols,rows)),show=pair(()=>half(cols,rows,2)),small=state(cc*3,cr),plan=o.plan?pair(()=>state(cols,rows)):null;
  /** SAND-13: how high a stone stands over the sand (m) */const stoneAt=(x:number,z:number)=>{let h=0;for(const q of o.rocks!){const a=x-q.x,b=z-q.z,r=q.r*(1+.09*Math.sin(3*Math.atan2(b,a)+q.x)),t=Math.max(0,Math.min(1,(Math.hypot(a,b)-r*.86)/(r*.14)));h=Math.max(h,3*(1-t*t*(3-2*t)));}return h;};
- const baseData=new Float32Array(cols*rows),rk=o.rocks?.length?4:2,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(rk===4)baseLump[i*4+2]=stoneAt(X,Z);}
- const base=new T.DataTexture(baseLump,cols,rows,rk===4?T.RGBAFormat:T.RGFormat,T.FloatType);base.internalFormat=rk===4?'RGBA32F':'RG32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
+ const baseData=new Float32Array(cols*rows),rk=4,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(o.rocks?.length)baseLump[i*4+2]=stoneAt(X,Z);baseLump[i*4+3]=rillAt(X,Z);}
+ const base=new T.DataTexture(baseLump,cols,rows,T.RGBAFormat,T.FloatType);base.internalFormat='RGBA32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
  // ---- one instanced quad per tile
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),mesh=new T.Mesh();mesh.frustumCulled=false;scene.add(mesh);
  const corners=new T.BufferAttribute(new Float32Array([0,0,0,1,0,0,1,1,0,0,1,0]),3),quadIdx=new T.BufferAttribute(new Uint16Array([0,1,2,0,2,3]),1),geos:Geo[]=[];
@@ -225,7 +225,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
   const poll=()=>{if(lost||!f)return done(null);const s=gl.clientWaitSync(f,0,0);if(s===gl.TIMEOUT_EXPIRED){setTimeout(poll,8);return;}gl.deleteSync(f);if(s===gl.WAIT_FAILED){gl.deleteBuffer(buf);return done(null);}
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buf);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,int?new Uint32Array(out.buffer):out);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(buf);
    const b=new Float32Array(cols*rows),p=new Float32Array(cols*rows);for(let i=0;i<b.length;i++){b[i]=out[i*4]+out[i*4+3]-baseData[i];p[i]=out[i*4+1];}done({area,cols,rows,built:b,pack:p});};setTimeout(poll,0);});}
- async function save(what:'sand'|'plan'='sand',at=.05):Promise<SandSave2|null>{const f=await readField(what);return f?lastSave=encodeSave(f,at):null;}
+ async function save(what:'sand'|'plan'='sand',at=.05):Promise<SandSave2|null>{const f=await readField(what);if(!f)return null;const pause=()=>typeof document==='undefined'||document.hidden?Promise.resolve():new Promise<void>(r=>setTimeout(r,16));await pause();const s=await encodeSaveSlow(f,at,pause);await pause();return lastSave=s;}
  /** a v2 save, or one of today's (16 x 12 m, 12.5 cm; its towers are stamped again, crisp) */
  function load(s:SandSave2|SandSave1):boolean{const f=decodeSave(s);if(!f)return false;reset();setField(f);if('v' in s)lastSave=s;
   else for(const t of s.t??[])if(t[5])tower(t[0],t[1],{flag:t[4],h:t[3],ground:t[2],over:0});return true;}

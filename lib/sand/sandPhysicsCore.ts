@@ -42,6 +42,11 @@ float sandGround(vec2 p){float x=p.x,z=p.y,u=max(0.,z-${BERM_Z.toFixed(2)}),s=${
 `;
 
 /** SAND-12: how fast packed sand lets go at a place (about .2 .. 2): hand-sized pieces and larger, so a wall gives way in lumps. */
+/** SAND-12: where the backwash gathers (0..1): winding rills of unequal strength that run down the beach, meet and part again */
+export function rillAt(x:number,z:number){const hash=(a:number,b:number)=>{let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;},
+  noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
+ const N=(X:number)=>noise(X*.75+40,z*.12+5)*.75+noise(X*1.7+11,z*.22+2)*.25,X=x+1.1*(noise(x*.4+3,z*.38+9)-.5)+.45*(noise(x*1.1+20,z*.95)-.5),n=N(X),e=(n-.5)/(.05+Math.abs(N(X+.1)-n)*1.6),s=noise(x*.5+60,z*.3+30);
+ return Math.exp(-e*e*3)*Math.max(0,Math.min(1,(s-.4)*2.4));}
 export function lumpAt(x:number,z:number){const fr=(v:number)=>v-Math.floor(v),hash=(a:number,b:number)=>{let u=fr(a*.1031),v=fr(b*.103);const d=u*(v+33.33)+v*(u+33.33);u+=d;v+=d;return fr((u+v)*u);},
   noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
  return .2+1.7*Math.pow(noise(x*1.9+7,z*1.9+7),1.6)+.35*noise(x*4.3,z*4.3);}
@@ -109,10 +114,13 @@ export function unrle(b:Uint8Array,n:number):Uint8Array{const out=new Uint8Array
 export type SandSave2={v:2;a:[number,number,number,number];c:number;r:number;h:string;p:string};
 export type SandSave1={/** 16 x 12 m plot */c:number;r:number;h:string;t?:number[][];w?:unknown[]};
 export type SandField={area:SandArea;cols:number;rows:number;/** built height (m over the beach) */built:Float32Array;pack:Float32Array|null};
-export function encodeSave(f:SandField,cell=.05):SandSave2{
+/** SAND-12: the same, some rows at a time with a pause between, so storing a castle never holds up a frame */
+export async function encodeSaveSlow(f:SandField,cell:number,pause:()=>Promise<void>):Promise<SandSave2>{const it=encodeRows(f,cell);for(;;){const r=it.next();if(r.done)return r.value;await pause();}}
+export function encodeSave(f:SandField,cell=.05):SandSave2{const it=encodeRows(f,cell);for(;;){const r=it.next();if(r.done)return r.value;}}
+function* encodeRows(f:SandField,cell:number):Generator<undefined,SandSave2>{
  const c=Math.max(1,Math.round(f.area.w/cell)),r=Math.max(1,Math.round(f.area.d/cell)),h=new Uint8Array(c*r),p=new Uint8Array(c*r);
- for(let z=0;z<r;z++)for(let x=0;x<c;x++){const i=z*c+x,u=(x+.5)/c*f.cols-.5,v=(z+.5)/r*f.rows-.5;h[i]=toByte(bilinear(f.built,f.cols,f.rows,u,v));p[i]=f.pack?Math.round(bilinear(f.pack,f.cols,f.rows,u,v)*15):7;}
- return {v:2,a:[f.area.x0,f.area.z0,f.area.w,f.area.d],c,r,h:b64(rle(h)),p:b64(rle(p))};}
+ for(let z=0;z<r;z++){if(z&&z%80===0)yield;for(let x=0;x<c;x++){const i=z*c+x,u=(x+.5)/c*f.cols-.5,v=(z+.5)/r*f.rows-.5;h[i]=toByte(bilinear(f.built,f.cols,f.rows,u,v));p[i]=f.pack?Math.round(bilinear(f.pack,f.cols,f.rows,u,v)*15):7;}}
+ yield;return {v:2,a:[f.area.x0,f.area.z0,f.area.w,f.area.d],c,r,h:b64(rle(h)),p:b64(rle(p))};}
 export function decodeSave(s:SandSave2|SandSave1):SandField|null{
  if(!s||typeof s.h!=='string'||!(s.c>0&&s.r>0&&s.c*s.r<=4e6))return null;const n=s.c*s.r;
  try{if('v' in s){if(s.v!==2||!Array.isArray(s.a)||s.a.length!==4||!s.a.every(Number.isFinite))return null;const b=unrle(unb64(s.h),n),q=unrle(unb64(s.p),n);
