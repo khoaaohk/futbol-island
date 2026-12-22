@@ -21,6 +21,7 @@ import {plainRender} from '@/lib/graphics/comicLook';
 import {groundAt,createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,CRUMBS,baseAt,wallRuns,type SandGrid,type SandSim,type SandReport,type SandTower,type WallSize} from './sandSim';
 import {loadSpot,saveSpot,clearSpot,coachLine,takePaidRun,fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createSandPlan} from './sandPlan';
+import {createSandSound} from './sandSound';/* SAND-8 */
 import {createSandGoals,sceneOf,type SandGoalView} from './sandGoals';/* SAND-7 */
 import {creditRun} from '@/lib/arcade/arcadeWallet';/* SAND-7 */
 import {sentWave,CHARGE_S} from './sandSea';
@@ -73,6 +74,7 @@ export function createSandRoom(ports:SandRoomPorts){
  let detail:SandDetail|null=null;
  if(detailFormat)try{detail=createSandDetail({renderer,render:plainR,sim,coarse:field,format:detailFormat,size:grid===GRID_ULTRA?DETAIL_ULTRA:DETAIL_FINE});sim.setHook(detail.hook);}catch(e){console.error('sand detail off',e);detail=null;}
  const plan=createSandPlan(sim,loadSpot(sim,spot));
+ const sound=createSandSound();/* SAND-8: the sea and the sand; sound.frame in tick follows the sim's waves, falling towers and the stroke */
  surf.push(0);
 
  // ---- materials (4 programs)
@@ -241,7 +243,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function begin(id:number,cx:number,cy:number,touch:boolean){if(state.phase!=='play')return;measure();lastInput=performance.now();hidePreview();const p=pick(cx,cy-ahead(touch));if(!p)return;
   const tool=state.tool;plan.begin();built();stroke={id,tool,x:p.x,z:p.z,lift:p.lift,was:sim.h.slice(),px:[],path:[],ahead:null,ox:p.x,oz:p.z,qx:p.x,qz:p.z,lx:p.x,lz:p.z,tx:0,tz:0,v:0,line:[[p.x,p.z]],first:true,did:false,t0:performance.now(),touch};
   if(tool==='wall'){const t=sim.snap(p.x,p.z,.6);if(t)stroke.line=[[t.x,t.z],[p.x,p.z]];}
-  goals.begin(p.x,p.z);if(tool==='tower')preview(cx,cy-ahead(touch));else showRing(p,tool);wake();}
+  goals.begin(p.x,p.z);if(tool==='tower')preview(cx,cy-ahead(touch));else showRing(p,tool);wake();sound.press(stroke,sim);/* SAND-8 */}
  /** One point of the stroke, on the sand. */
  function move(s:Stroke,cx:number,cy:number){const y=cy-ahead(s.touch);
   if(s.tool==='tower'){preview(cx,y);const p=pick(cx,y);if(p){s.x=p.x;s.z=p.z;goals.trace(p.x,p.z);}return;}
@@ -255,7 +257,7 @@ export function createSandRoom(ports:SandRoomPorts){
  /** The stroke's cursor for this frame: its newest point, a little ahead where the browser can tell. */
  function tip(s:Stroke):{x:number;z:number;lift:number}{if(s.ahead&&aimRay(s.ahead[0],s.ahead[1]-ahead(s.touch)))return {...meet(s.lift),lift:s.lift};return s;}
  function dab(s:Stroke,x:number,z:number,amount:number,still:boolean){if(!(amount>0))return;
-  const r=s.tool==='dig'?sim.dig(x,z,BRUSH.dig.r,amount,still?0:s.tx,still?0:s.tz):s.tool==='pile'?sim.pile(x,z,BRUSH.pile.r,amount):sim.smooth(x,z,BRUSH.smooth.r,amount);if(r!==null){s.did=true;dirty=true;}}
+  const r=s.tool==='dig'?sim.dig(x,z,BRUSH.dig.r,amount,still?0:s.tx,still?0:s.tz):s.tool==='pile'?sim.pile(x,z,BRUSH.pile.r,amount):sim.smooth(x,z,BRUSH.smooth.r,amount);sound.dab(r!==null);/* SAND-8 */if(r!==null){s.did=true;dirty=true;}}
  /** Work the stroke's new points in (once a drawn frame; `last` = the pointer went up). */
  function work(dt:number,last=false){if(sim.rising&&sim.rise(dt))dirty=true;built();const s=stroke;if(!s)return;
   for(let i=0;i<s.px.length;i+=2)move(s,s.px[i],s.px[i+1]);if(!s.px.length)s.ahead=null;s.px.length=0;const at=tip(s);if(s.tool==='tower')return;if(!last)showRing(at,s.tool);if(s.tool==='flag')return;
@@ -272,13 +274,14 @@ export function createSandRoom(ports:SandRoomPorts){
    for(let i=0;i<Q.length;i+=2){const ex=Q[i],ez=Q[i+1],L=Math.hypot(ex-x,ez-z);while(L>0&&next<=run+L+1e-9){const u=(next-run)/L;dab(s,x+(ex-x)*u,z+(ez-z)*u,amount,false);next+=gap;}run+=L;x=ex;z=ez;}
    s.lx=x;s.lz=z;}
   if(dt>0){s.v+=(went/dt-s.v)*Math.min(1,dt*12);dab(s,s.qx,s.qz,Math.max(0,1-s.v/.5)*B.rest*dt,true);}}
- function end(cancel=false){const s=stroke;if(!s)return;if(!cancel)work(0,true);stroke=null;lastStroke=performance.now();hidePreview();
+ function end(cancel=false){const s=stroke;if(!s)return;if(!cancel)work(0,true);stroke=null;lastStroke=performance.now();hidePreview();sound.lift();/* SAND-8 */
   if(cancel){plan.end(s.did);if(s.did)plan.undo();touched();return;}
   if(s.tool==='tower'){const t=towerSpot(s);if(t?.on&&!t.on.alive){/* a flag on a melted mound: its tower comes back */if(sim.tower(t.x,t.z,t.on.flag,true,.3)!==null)s.did=true;}
-   else if(t?.on){t.on.flag=(t.on.flag+1)%FLAG_COLOURS.length;s.did=true;}else if(t&&sim.tower(t.x,t.z,sim.towers.length%FLAG_COLOURS.length,true,.3)!==null)s.did=true;}
+   else if(t?.on){t.on.flag=(t.on.flag+1)%FLAG_COLOURS.length;s.did=true;}else if(t&&sim.tower(t.x,t.z,sim.towers.length%FLAG_COLOURS.length,true,.3)!==null)s.did=true;
+   if(s.did)sound.built(t?.on?.alive?'flag':'tower',.3);/* SAND-8 */}
   else if(s.tool==='wall'){const j=joinAt(s);let l=soften(s.line);if(j)l.push(j);
    if(lineLen(l)<.35){/* a tap: a short piece of wall along the shore (longer from the middle of a tower, or it could not be seen) */const p=sim.nearest(s.x,s.z,1),half=sim.snap(s.x,s.z,TOWER.r)?.9:.45;l=p?[[p.x-half,p.z],[p.x+half,p.z]]:[];}
-   if(l.length>1&&sim.wallPath(l,state.size,Math.min(.7,.4+lineLen(l)*.03))!==null)s.did=true;}
+   if(l.length>1&&sim.wallPath(l,state.size,Math.min(.7,.4+lineLen(l)*.03))!==null){s.did=true;sound.built('wall',Math.min(.7,.4+lineLen(l)*.03));/* SAND-8 */}}
   else if(s.tool==='flag'){const t=sim.flagAt(s.x,s.z);if(t){t.flag=(t.flag+1)%FLAG_COLOURS.length;s.did=true;}}
   plan.end(s.did);touched();goals.end(s.tool,s.did);/* SAND-7 */if(s.did){later=s.tool;built();}}
  function touched(){dirty=unsaved=true;set({canUndo:plan.canUndo});wake();}
@@ -346,7 +349,7 @@ export function createSandRoom(ports:SandRoomPorts){
   if(stepped||dirty){surf.push(simDt);dirty=false;syncTowers(dt);}else if(sim.towers.some(t=>!t.alive&&(t.sunk??0)<1))syncTowers(dt);
   if(detail){detail.flush(simDt);U.uDetail.value=detail.texture;}
   surf.frame(acc,dt);U.uField.value=surf.field;U.uFoam.value=surf.foam;
-  syncCrumbs(dt);
+  syncCrumbs(dt);sound.frame(dt,sim,stroke);/* SAND-8 */
   U.uSea.value+=(sim.sea-U.uSea.value)*Math.min(1,dt*4);U.uSwell.value=sim.seaState?.drawn??0;wetTo=Math.max(sim.sea+.04,wetTo-dt*.012);U.uWetTo.value=wetTo;
   if(state.phase==='play'){if(state.rest&&sim.seaState?.ready(sim.seaTime))set({rest:0});if(state.charging)sim.seaState?.hold(charge(now));if(state.undoHint&&now>undoHintTo)set({undoHint:false});const r=sim.takeReport();if(r)judged(r);
    goals.tick(!!stroke||pts.size>0);/* SAND-7 */
@@ -385,7 +388,7 @@ export function createSandRoom(ports:SandRoomPorts){
    if(s&&s[0]>.55&&s[0]>=s[2])U.uSandCol.value.set(s[0],s[1],s[2]);if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);
    blend=save.b;}catch{/* keep the defaults */}
   const c=U.uSandCol.value;sandInst.setRGB(c.x*1.03,c.y*.97,c.z*.88);}
- function close(){if(disposed)return;disposed=true;cancelAnimationFrame(frame);frame=0;
+ function close(){if(disposed)return;disposed=true;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
   detail?.dispose();sim.setHook(null);for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,goalGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat,overMat,ghostMat,bgMat])m.dispose();surf.dispose();bg?.dispose();bgQuad.geometry.dispose();
@@ -397,7 +400,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const api={
   get view(){return state;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   /** The island pauses and the camera starts its move in. */
-  open(){cover=holdIslandCover();document.querySelector('.town-app')?.classList.add('room-inpage-inside');
+  open(){cover=holdIslandCover();sound.open();/* SAND-8 */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
    hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
    aspect=town.aspect;sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
@@ -421,18 +424,18 @@ export function createSandRoom(ports:SandRoomPorts){
   /** Takes back the last stroke (or the last Reset) while the waves roll on. */
   undo(){if(stroke||state.phase!=='play'||!plan.undo())return;touched();set({undoHint:false});onBuilt.forEach(f=>f('undo'));},
   /** The Wave button goes down: the sea starts to draw back. Building goes on under another finger. */
-  chargeWave(){if(state.phase!=='play'||state.charging||!sim.seaState?.ready(sim.seaTime))return;chargeAt=performance.now();set({charging:true});wake();},
+  chargeWave(){if(state.phase!=='play'||state.charging||!sim.seaState?.ready(sim.seaTime))return;chargeAt=performance.now();set({charging:true});sound.charge();/* SAND-8 */wake();},
   /** ... comes up: one wave, as strong as it was held. Undo brings the castle back as it was now. */
-  releaseWave(){if(!state.charging)return;const k=charge(performance.now());if(state.holdHint)hintSeen('hold');plan.mark();sim.bigWave(k);goals.waveSent(k);/* SAND-7 */set({charging:false,rest:sentWave(k).rest,canUndo:true,holdHint:false});wake();},
+  releaseWave(){if(!state.charging)return;const k=charge(performance.now());if(state.holdHint)hintSeen('hold');plan.mark();sim.bigWave(k);goals.waveSent(k);/* SAND-7 */sound.send(k);/* SAND-8 */set({charging:false,rest:sentWave(k).rest,canUndo:true,holdHint:false});wake();},
   /** ... is taken away (a system gesture, the tab hides): no wave. */
-  cancelWave(){if(!state.charging)return;sim.seaState?.hold(0);set({charging:false});},
+  cancelWave(){if(!state.charging)return;sim.seaState?.hold(0);sound.cancel();/* SAND-8 */set({charging:false});},
   /** The castle as you built it; with nothing to mend, the shape this beach started with. Undo brings it back. */
   reset(){if(state.phase!=='play')return;if(stroke)end(true);plan.reset(spot.preset);touched();onBuilt.forEach(f=>f('reset'));},
   /** Any touch: the first-visit hand goes (for good), the coach stops talking. */
   hush(){if(state.hand)hintSeen('hand');if(state.hand||state.coach)set({hand:false,coach:goals.speaking?state.coach:null});},
   /** SAND-7: the goal card folds to a small picture and back. */
   foldGoal(small:boolean){goals.fold(small);},
-  exit(){if(state.phase==='out')return;api.cancelWave();if(stroke)end(true);sim.stopWaves();persist();ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},
+  exit(){if(state.phase==='out')return;api.cancelWave();if(stroke)end(true);sim.stopWaves();persist();sound.leave();/* SAND-8 */ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
   get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,float:floatOk,detail:detail?{...detail.stats,grid:`${detail.cols}x${detail.rows}`}:null,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
   /** Plot metres -> client px (the probes drive real touches with it). */
