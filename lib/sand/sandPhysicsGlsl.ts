@@ -153,7 +153,7 @@ float slide(vec4 a,vec4 b,float t,float da,float db){float g=b.r-a.r,m=sqrt(g*g+
  float T=repose(hi,un)*uC*float(uStride)*(uStride>1?1.05:1.);/* long slides only while it is clearly too steep: the last bit slides cell by cell, so no lip is thrown past the foot */float creep=uStride>1?0.:sign(g)*max(0.,abs(g)-.36*uC)*.05*smoothstep(.01,.05,un)*(1.-smoothstep(.45,.6,hi.g));/* loose sand under water rounds off by itself */
  if(m<=T+.05*uC*float(uStride))return creep;/* grains stick: the last hair of a slide stops, so the sand can sleep */float rate=(uStride>1?.16:mix(.2,.11,smoothstep(.006,.03,un)))*mix(1.,.22,smoothstep(.42,.62,hi.g));/* SAND-12: what still holds together a little slumps slowly, then faster */return rate*(m-T)*g/m+creep;}
 // SAND-21: damp sand is the best building sand: only water that MOVES wears it, never wetness, a film or a still pool at its foot. 1 = the sea works here
-float works(vec4 w){float s=length(w.gb);return smoothstep(.015,.05,w.r)*max(smoothstep(.1,.3,s),smoothstep(.16,.3,w.r)*smoothstep(.02,.08,s));}
+float works(vec4 w){float s=length(w.gb);return smoothstep(.02,.06,w.r)*mix(.15,1.,smoothstep(.08,.24,w.r))/* small waves only gnaw */*max(smoothstep(.12,.45,s),smoothstep(.2,.32,w.r)*smoothstep(.05,.15,s));}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);return;}
 #ifdef ROCKS
  if(texelFetch(uB,p,0).b>.5){o=WR(c);return;}
@@ -194,7 +194,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
    // the lower cell's speed from its own faces only, so both sides of the pair see the same number
    vec2 vl=up?vec2(wc.g,wc.b):vec2(w4[i].g,w4[i].b);float hard=up?q[i].g:c.g,s=min(length(vl),mix(1.6,.85,smoothstep(.45,.6,hard)));/* SAND-12: firm sand goes at its own pace, however hard the giant hits: you can watch it go */
    float twf=textureLod(uT,(vec2(p)+.5+.5*vec2(dr[i]))/vec2(uN),0.).r;/* at the face: both sides of the pair see the same */
-   float m=uErode*uDt*.15*max(0.,s-.12)*min(1.,dl/.06)*min(1.,(abs(g)-.6*uC)/(2.*uC))*mix(1.,.42,hard)*mix(1.,.3,twf);dh+=up?m:-m;}}
+   float m=uErode*uDt*.15*max(0.,s-.12)*min(1.,dl/.06)*min(1.,(abs(g)-.6*uC)/(2.*uC))*mix(1.,.42,hard)*mix(1.,mix(.35,1.,smoothstep(.08,.24,dl)),smoothstep(.6,.9,hard))*mix(1.,.3,twf);dh+=up?m:-m;}}
  // the bed: fast water lifts sand, slow water drops it; only what was built or piled, and a skin of the beach
  float sed=c.a;
  if(d>.004){float built=c.r-base,cap=.075*max(0.,sp-.45)*min(1.,d/.06),can=smoothstep(0.,.04,built)*mix(1.,.3,smoothstep(.3,.8,c.g));
@@ -211,7 +211,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);
  {float lump=texelFetch(uB,p,0).g;lump=mix(lump,.65+.35*lump,tw);/* hand-sized pieces and larger: finer ones left ribs and slabs */float lowW=max(max(R.r<c.r-uC?wR.r:0.,L.r<c.r-uC?wL.r:0.),max(U.r<c.r-uC?wU.r:0.,D.r<c.r-uC?wD.r:0.));
   wk=max(wk,works(vec4(d,v,0.)));float wash=(d>.012?.02+.22*max(0.,sp-.2)+.9*pow(max(0.,sp-.55),2.):0.)+(lowW>.012?.025+.09*smoothstep(.02,.2,lowW)+.22*smoothstep(.16,.45,lowW):0.);
   wash=min(wash,mix(.1,.035,smoothstep(.6,.85,c.g)*smoothstep(.22,.4,max(d,lowW))));/* SAND-18: whole sand deep under water holds a moment longer. *//* the giant takes a wall in seconds, not in one: foot first, standing in the water */
-  {float L=max(d,lowW);wash=mix(wash,.012*smoothstep(.07,.16,L)+.045*smoothstep(.26,.45,L),tw);}
+  {float L=max(d,lowW);wash=mix(wash,.03*smoothstep(.07,.16,L)+.07*smoothstep(.26,.45,L),tw);}
   wash*=wk;if(c.g>.45)c.g=max(.45,c.g-uErode*uDt*wash*lump*1.45);
   float near=wk;if(c.g>.45&&c.b>.4&&wk<1.){int m=int(.2/uC+.5);ivec2 mx=X*m,mz=Z*m;near=max(near,max(max(works(AT(uW,p+mx)),works(AT(uW,p-mx))),max(works(AT(uW,p+mz)),works(AT(uW,p-mz)))));near=max(near,.2*(1.-smoothstep(.9,.96,c.g)));}
   // a piece gives way as a whole: what is soaked and soft softens the standing sand beside it
@@ -233,7 +233,7 @@ float dist(vec2 q){float b=1e9;along=0.;for(int i=0;i<${MAX_SEGS};i++){if(i>=uSe
 float firm(ivec2 p){p=cl(p);return smoothstep(.45,.6,RAW(uS,p).g)*smoothstep(.06,.12,RAW(uS,p).r-texelFetch(uB,p,0).r);}
 float guard(ivec2 p){float f=firm(p);for(int i=0;i<8;i++){float a=float(i)*.7853982;vec2 e=vec2(cos(a),sin(a))/uC;f=max(f,max(firm(p+ivec2(round(e*.13))),.55*firm(p+ivec2(round(e*.26)))));}return 1.-f;}
 /* SAND-21: building packs what it stands on and just round it (a worn stump, a slumped heap), and is itself damp, not soaked */
-void pack(inout vec4 c,float y,float b,float k){if(y>c.r&&k>.99){c.r=y;c.g=1.;c.b=min(c.b,.4);}else if(c.r>b+.03)c.g=max(c.g,k);}
+void pack(inout vec4 c,float y,float b,float k){if(y>c.r&&k>.99){c.r=y;c.g=1.;c.b=min(c.b,mix(1.,.4,smoothstep(.04,.3,y-b)));}else if(c.r>b+.03)c.g=max(c.g,k);}
 float kern(float q){return q<1.?(1.-q*q)*(1.-q*q):0.;}
 float merlon(float a){float f=fract(a);return smoothstep(0.,.1,f)-smoothstep(.55,.65,f);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);o=WR(c);if(vT.y>.5)return;vec2 q=pos(p);
