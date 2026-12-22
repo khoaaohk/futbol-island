@@ -16,6 +16,8 @@
  * (pinch zoom, drag to slide, twist to turn). Mouse: left builds, wheel zooms, right-drag slides, Q / E turn.
  */
 import * as T from 'three';
+import {rippleTile} from './beachLook';
+import {createProbe,islandSun,type RGB} from './sandLight';/* SAND-20 */
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
 import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,CRUMBS,standingLines,WALL_FRONT,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
@@ -69,7 +71,7 @@ export function createSandRoom(ports:SandRoomPorts){
  // ---- materials (5 programs)
  const froth=createFoamTexture(renderer,plainR);/* SAND-6 */
  const U={...eng.uniforms,uShore:{value:[0,4,8].map(i=>new T.Vector4(shore[i],shore[i+1],shore[i+2],shore[i+3]))},uLace:{value:froth.texture},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
-  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
+  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},/* SAND-20: see beachLook.ts, sandLight.ts */uPlace:{value:new T.Vector4(spot.x-ax*8-ix*9.5,spot.z-az*8-iz*9.5,ax,az)},uRipple:{value:rippleTile()},uShadeK:{value:new T.Vector3(.69,.68,.78)},uDim:{value:new T.Vector3(.6,.6,.72)},uSky:{value:new T.Vector3(.7,.87,.95)},uDay:{value:1},/* it comes from the sea side, so a wave is lit from behind; as high as the island's own, so its shadows are as long */uSun:{value:new T.Vector3(-.52,.56,-.58).normalize()}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  /* SAND-4: the shadows' texture; `goalAt` = where the goal stands */const goalAt=new T.Vector2(GOAL.x,GOAL.z),shade='SURFACE' in eng.defines?createSandShade({renderer,render:plainR,uniforms:Object.assign(U,{uGoalAt:{value:goalAt},uShade:{value:null as T.Texture|null}}),defines:eng.defines,w:A.w,d:A.d,coarse}):null;let shadeDue=true;
  if(shade)(U as unknown as {uShade:T.IUniform}).uShade.value=shade.texture;
@@ -99,7 +101,9 @@ export function createSandRoom(ports:SandRoomPorts){
   ...Array.from({length:6},(_,i)=>({g:softBox(.095,.085,.085),c:SANDC,m:new T.Matrix4().makeRotationY(i/6*Math.PI*2).multiply(at(0,1.06,.31))}))]);
  const MAXT=eng.maxTowers/* sand is unlimited: children stand many */,towersMesh=add(new T.InstancedMesh(towerGeo,towerMat,MAXT));
  const pennant=new T.BufferGeometry();{const v=[0,.78,0, 0,.56,0, .36,.67,0, 0,.78,0, .36,.67,0, 0,.56,0];pennant.setAttribute('position',new T.Float32BufferAttribute(v,3));pennant.setAttribute('normal',new T.Float32BufferAttribute([0,.6,.8,0,.6,.8,0,.6,.8,0,.6,-.8,0,.6,-.8,0,.6,-.8],3));}
- const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[.42,.3,.2],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
+ /** SAND-20: a flag in display colours, as the island's light leaves it; sampleIsland measures it, this is midday */
+ const flagTints=FLAG_COLOURS.map(c=>new T.Color(c).convertLinearToSRGB().multiply(new T.Color(.74,.83,.76)));
+ const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[-.4,.24,.18],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
  const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT),2);
  /* SAND-21: the soft dark under a flag that lies on the sand (pole and pennant), draped over it; no draw while none lies. Its matrix's y scale = its strength */
  const lieGeo=new T.PlaneGeometry(.72,1.1,8,12).rotateX(Math.PI/2).translate(.17,0,.4),lieMat=new T.ShaderMaterial({uniforms:U,defines:DEF.defines,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
@@ -137,7 +141,7 @@ export function createSandRoom(ports:SandRoomPorts){
     let a=p.way??=t.x*7+t.z*3;{const g=gap(a),l=gap(a-.3),r=gap(a+.3);if(Math.min(l,r)<g-.006)a=p.way+=(l<r?-1:1)*Math.min(.25,dt*1.5);}
     /* the pennant lies flat too: it is turned along the axis the pole falls about */tmpQ.setFromAxisAngle(tmpV.set(Math.cos(a),0,Math.sin(a)),(Math.PI/2+Math.atan(drop(a)))*e).multiply(lieQ.setFromAxisAngle(tmpV.set(0,1,0),-Math.atan2(Math.sin(a),Math.cos(a))*e));p.y+=(y0-p.y)*e*u;y=p.y+(y0-p.y)*e+.022*t.tip-(t.away??0)*.12;
     if(e>.3){tmpM.compose(tmpV.set(t.x,0,t.z),lieQ.setFromAxisAngle(tmpV2.set(0,1,0),-a),tmpS.set(1,Math.max(.001,(e-.3)/.7*(1-(t.away??0))),1));lieMesh.setMatrixAt(lying++,tmpM);}}
-   drawnFlags.push({t,x:t.x,y,z:t.z});tmpS.setScalar(1-(t.away??0)*.6);tmpM.compose(tmpV.set(t.x,y,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,tmpC.set(FLAG_COLOURS[t.flag%FLAG_COLOURS.length]));f++;}
+   drawnFlags.push({t,x:t.x,y,z:t.z});tmpS.setScalar(1-(t.away??0)*.6);tmpM.compose(tmpV.set(t.x,y,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,flagTints[t.flag%FLAG_COLOURS.length]);f++;}
   lieMesh.count=lying;lieMesh.visible=lying>0;if(lying)lieMesh.instanceMatrix.needsUpdate=true;towersMesh.count=k;flagsMesh.count=f;towersMesh.instanceMatrix.needsUpdate=flagsMesh.instanceMatrix.needsUpdate=true;if(towersMesh.instanceColor)towersMesh.instanceColor.needsUpdate=true;if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
  const tmpV2=new T.Vector3(),lieQ=new T.Quaternion();
  function syncTowers(dt:number){if(eng.kind==='physics')return syncWide(dt);let k=0,f=0;drawnFlags.length=0;
@@ -149,7 +153,7 @@ export function createSandRoom(ports:SandRoomPorts){
    if(s>.02){const foot=footOf(t);tmpS.set(.6+.4*s,Math.max(.02,top-foot),.6+.4*s);tmpM.compose(tmpV.set(t.x,foot,t.z),tmpQ,tmpS);towersMesh.setMatrixAt(k,tmpM);k++;}
    if(t.flag<0||grab.hides(t))continue;drawnFlags.push({t,x:t.x,y:top-.05,z:t.z});/* SAND-10 */
    if(t.tip){/* its mound is gone: it falls over and lies on the sand, then a wave takes it */const a=t.x*7+t.z*3,e=t.tip*t.tip;tmpQ.setFromAxisAngle(tmpV.set(Math.cos(a),0,Math.sin(a)),lean+(1.5-lean)*e);}
-   tmpS.setScalar(1-(t.away??0)*.6);tmpM.compose(tmpV.set(t.x,t.tip?Math.max(top-.05*(1-t.tip)+.03*t.tip,t.away?sim.sea:-9)-(t.away??0)*.12:top-.05,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,tmpC.set(FLAG_COLOURS[t.flag%FLAG_COLOURS.length]));f++;}
+   tmpS.setScalar(1-(t.away??0)*.6);tmpM.compose(tmpV.set(t.x,t.tip?Math.max(top-.05*(1-t.tip)+.03*t.tip,t.away?sim.sea:-9)-(t.away??0)*.12:top-.05,t.z),tmpQ,tmpS);flagsMesh.setMatrixAt(f,tmpM);flagsMesh.setColorAt(f,flagTints[t.flag%FLAG_COLOURS.length]);f++;}
   towersMesh.count=k;flagsMesh.count=f;towersMesh.instanceMatrix.needsUpdate=flagsMesh.instanceMatrix.needsUpdate=true;
   if(flagsMesh.instanceColor)flagsMesh.instanceColor.needsUpdate=true;}
  // crumbs: grains thrown off where packed sand breaks
@@ -435,20 +439,26 @@ export function createSandRoom(ports:SandRoomPorts){
     got.sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));return got.length?got[got.length>>1]:null;};
    const s=read([[2.5,11.2],[13.5,11.2],[1.2,9.5],[14.8,9.5],[8,11.7],[4,10.6],[12,10.6]]);
    // SAND-6: the sand view looks down past the open sea, so the water is read from where a player stands and looks out
-   const far=cam.far;cam.far=140;toWorld(cam.position.set(8,BEACH.sea+5,9));toWorld(tmpV.set(8,BEACH.sea,-14));cam.lookAt(tmpV);cam.updateMatrixWorld();cam.updateProjectionMatrix();renderer.render(island,cam);
+   const far=cam.far;cam.far=140;toWorld(cam.position.set(8,BEACH.sea+5,9));toWorld(tmpV.set(8,BEACH.sea,-14));cam.lookAt(tmpV);cam.updateMatrixWorld();cam.updateProjectionMatrix();
+   /* SAND-20: known colours in the island's own light: white and sand in the sun and in the shade, then the flags */const sunNow=islandSun(island),WHITE:RGB=[.98,.98,.96],TAN:RGB=[.86,.75,.6],probe=sunNow?createProbe([{c:WHITE},{c:WHITE,shade:true},{c:TAN},{c:TAN,shade:true},...FLAG_COLOURS.map(f=>({c:new T.Color(f).convertLinearToSRGB().toArray() as RGB}))],cam,sunNow):null;if(probe)island.add(probe.mesh);
+   let seen:(RGB|null)[]=[],skyNow:RGB|null=null;try{renderer.render(island,cam);renderer.setRenderTarget(null);if(probe)seen=probe.read(gl,W,H);
+    const q:number[][]=[];for(const [u,v] of [[.2,.9],[.35,.9],[.5,.9],[.65,.9],[.8,.9]]){gl.readPixels(Math.round(u*W),Math.round(v*H),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);if(px[3])q.push([px[0]/255,px[1]/255,px[2]/255]);}q.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);skyNow=(q[q.length>>1] as RGB|undefined)??null;}finally{if(probe){island.remove(probe.mesh);probe.dispose();}}
    const w=read([[8,-6],[4,-7],[12,-7],[6,-9],[10,-9],[2,-9],[14,-9]]),o=read([[8,-34],[0,-36],[16,-36],[4,-42],[12,-42],[-6,-40],[22,-40]]);cam.far=far;cam.updateProjectionMatrix();placeCamera();
    // only believable colours are taken (a prop or a person under a sample point would tint the whole beach)
    const fresh=!!s&&s[0]>.2&&s[0]>=s[2]-.06/* moonlit sand is a cool grey */;if(s&&fresh)U.uSandCol.value.set(s[0],s[1],s[2]);
-   {const c=U.uSandCol.value,k=(v:number,day:number)=>Math.max(.35,Math.min(1,v/day));U.uLight.value.set(k(c.x,.8),k(c.y,.71),k(c.z,.6));}/* SAND-6: foam, flags and the goal stand in the same light as the beach */
+   {const c=U.uSandCol.value,k=(v:number,day:number)=>Math.max(.35,Math.min(1,v/day)),L=U.uLight.value,D=U.uDim.value,S=U.uShadeK.value,[wl,ws,tl,ts,...fl]=seen,ok=!!(wl&&ws&&tl&&ts)&&wl.every((v,i)=>v>.2&&v>=ws[i]-.03);
+    U.uDay.value=k(c.x,.8);L.set(U.uDay.value,k(c.y,.71),k(c.z,.6));/* SAND-6: foam, flags and the goal stand in the same light as the beach */if(skyNow&&skyNow[0]+skyNow[1]+skyNow[2]>.15)U.uSky.value.set(skyNow[0],skyNow[1],skyNow[2]);
+    if(ok){/* SAND-20: measured, not guessed. The shade a touch softer than the island's: the sand stays pleasant */const soft=(q:number)=>Math.max(.4,Math.min(1,q+.05*(1-q)));L.set(wl![0]/.98,wl![1]/.98,wl![2]/.96);D.set(ws![0]/.98,ws![1]/.98,ws![2]/.96);S.set(soft(ts![0]/tl![0]),soft(ts![1]/tl![1]),soft(ts![2]/tl![2]));}
+    else D.copy(L).multiply(tmpV.set(.62,.61,.72));
+    fl.forEach((f,i)=>{if(ok&&f)flagTints[i].setRGB(f[0]/L.x,f[1]/L.y,f[2]/L.z);});}
    /* the sand keeps the island's own colour, untinted (owner, Dec 22) */
    if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
    blend=save.b;}catch{/* keep the defaults */}
-  dress.tint(U.uSandCol.value);
-  const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x*1.03/l.x,c.y*.97/l.y,c.z*.88/l.z);}
+  const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x/l.x,c.y/l.y,c.z/l.z);}
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();openShore(null);shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();openShore(null);shade?.dispose();froth.dispose();U.uRipple.value.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */
@@ -495,7 +505,7 @@ export function createSandRoom(ports:SandRoomPorts){
   hush(){if(state.hand)hintSeen('hand');if(state.hand||state.coach)set({hand:false,coach:null});},
   exit(){if(state.phase==='out')return;api.cancelWave();if(grab.held)letGo(true);if(stroke)end(true);sim.stopWaves();eng.hurry?.();persist();sound.leave();/* SAND-8 */ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',coach:null,hand:false});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
-  get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,engine:eng.kind,simSteps:eng.simSteps-stepsAt,avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,...eng.stats(),standing:standing?.children.length??0,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
+  get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,engine:eng.kind,simSteps:eng.simSteps-stepsAt,avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,towers:sim.towers.filter(t=>t.alive).length,wavesSoFar:sim.seaState?.born??0,...eng.stats(),standing:standing?.children.length??0,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray(),/* SAND-20: what was measured in the island's light */light:{deep:U.uDeepCol.value.toArray(),white:U.uLight.value.toArray(),dim:U.uDim.value.toArray(),shade:U.uShadeK.value.toArray(),sky:U.uSky.value.toArray(),flags:flagTints.map(c=>c.toArray())}};},
   /** Plot metres -> client px (the probes drive real touches with it). */
   screenOf(x:number,z:number){const r=el?.getBoundingClientRect();if(!r)return null;tmpV.set(x,eng.cellHeight(x,z),z);toWorld(tmpV).project(cam);return {x:r.left+(tmpV.x*.5+.5)*r.width,y:r.top+(1-(tmpV.y*.5+.5))*r.height};},
   /** SAND-10 probes: any plot point -> client px; the drawn ball */pointOf(x:number,y:number,z:number){const o={x:0,y:0};measure();toScreen(x,y,z,o);return o;},ballMesh:grab.ballMesh,/** SAND-14 probes: the press took the ball, the goal or a flag in the hand */get holds(){return !!grab.held;},
