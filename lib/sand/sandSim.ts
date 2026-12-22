@@ -62,7 +62,7 @@ export const CRUMBS=48;
 export function createSandSim(grid:SandGrid=GRID_FINE){
  const {cols,rows}=grid,n=cols*rows,cell=SAND_W/cols,area=cell*cell,MARGIN=2,SUB=cell<.1?3:2,seaRows=Math.max(1,Math.round(SEA_ZONE/cell)),seaEnd=seaRows*cols;
  const h=new Float32Array(n),w=new Float32Array(n),s=new Float32Array(n),s2=new Float32Array(n),wet=new Float32Array(n),foam=new Float32Array(n),
-  fl=new Float32Array(n),fr=new Float32Array(n),fu=new Float32Array(n),fd=new Float32Array(n),vel=new Float32Array(n),/* SAND-6: the water's velocity (m/s along x / z): the foam rides it */vx=new Float32Array(n),vz=new Float32Array(n),f2=new Float32Array(n),base=new Float32Array(n),
+  fl=new Float32Array(n),fr=new Float32Array(n),fu=new Float32Array(n),fd=new Float32Array(n),vel=new Float32Array(n),/* SAND-6: the water's velocity (m/s along x / z): the foam rides it */vx=new Float32Array(n),vz=new Float32Array(n),base=new Float32Array(n),
   queue=new Int32Array(n),/* SAND-2: thin sheets soak in at a rate that varies a little from cell to cell (the drying beach is blotchy, not banded) */soak=new Float32Array(n),
   /** the sea's level at every held cell (the sea rows): each wave at its own speed, angle and height along the shore (sandSea.ts) */
   seaLv=new Float32Array(seaEnd).fill(BEACH.sea),
@@ -99,9 +99,11 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  function seaDrive(q:SandSea){let a=0;for(let z=0,i=0;z<seaRows;z++){const off=SEA_ZONE-(z+.5)*cell;for(let x=0;x<cols;x++,i++){const v=BEACH.sea+q.at(setT,x,off);seaLv[i]=v;a+=v;}}sea=a/seaEnd;}
 
  function side(e:number,i:number,j:number){if(w[i]<=.004){w[e]=0;return;}const L=h[i]+w[i],d=w[j]>.004?L-h[j]-w[j]:0,v=L+(d>.02?.02:d<-.02?-.02:d)-h[e];w[e]=v>0?v:0;}
+ /** rows with water in them (or in the step before) + 1: the dry beach above costs nothing */let topWas=0,lim=rows;
  function flow(dt:number){
+  let last=n-1;while(last>0&&w[last]===0)last--;const top=Math.floor(last/cols);lim=Math.min(rows,Math.max(top,topWas)+2);topWas=top;
   const k0=dt*G;
-  for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const i=z*cols+x,wi=w[i];
+  for(let z=0;z<lim;z++)for(let x=0;x<cols;x++){const i=z*cols+x,wi=w[i];
    if(wi<=1e-6){fl[i]=fr[i]=fu[i]=fd[i]=0;continue;}
    const H=h[i]+wi,k=k0*(wi<.05?.05:wi>.5?.5:wi)/* the pipe's section is the water's own depth: deep water runs fast, a thin sheet creeps */,damp=Math.max(0,1-dt*((setOn?.5:2.5)+.008/(wi+.01)));
    let a=x>0?Math.max(0,fl[i]*damp+k*(H-h[i-1]-w[i-1])):0,b=x<cols-1?Math.max(0,fr[i]*damp+k*(H-h[i+1]-w[i+1])):0,
@@ -109,7 +111,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    if(a<1e-12)a=0;if(b<1e-12)b=0;if(c<1e-12)c=0;if(d<1e-12)d=0;const out=(a+b+c+d)*dt;if(out>wi*area){const q=wi*area/out;a*=q;b*=q;c*=q;d*=q;}
    fl[i]=a;fr[i]=b;fu[i]=c;fd[i]=d;}
   let peak=0;
-  for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const i=z*cols+x;
+  for(let z=0;z<lim;z++)for(let x=0;x<cols;x++){const i=z*cols+x;
    const inL=x>0?fr[i-1]:0,inR=x<cols-1?fl[i+1]:0,inU=z>0?fd[i-cols]:0,inD=z<rows-1?fu[i+cols]:0,net=inL+inR+inU+inD-fl[i]-fr[i]-fu[i]-fd[i];
    if(net===0&&w[i]===0){vel[i]=vx[i]=vz[i]=0;continue;}
    let wi=w[i]+dt*net/area;wi-=dt*(wi<.04?soak[i]:.002);/* a thin sheet soaks into the sand (the backwash leaves wet sand behind); moats hold */if(wi<0)wi=0;w[i]=wi;
@@ -117,7 +119,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   // the sea: the seaward rows sit at sea level
   for(let z=0,i=0;z<seaRows;z++)for(let x=0;x<cols;x++,i++){const d=seaLv[i]-h[i];w[i]=d>0?d:0;}
   // SAND-6: the sides are open: each side cell carries on the slope of the water next to it (a front meets no edge there)
-  for(let z=seaRows;z<rows;z++){const a=z*cols,b=a+cols-1;side(a,a+1,a+2);side(b,b-1,b-2);}
+  for(let z=seaRows;z<lim;z++){const a=z*cols,b=a+cols-1;side(a,a+1,a+2);side(b,b-1,b-2);}
   return peak;}
 
  /** SAND-6: the pipes leave a washboard of 3-cell ripples behind every front. This moves water between neighbours by the third difference of
@@ -147,15 +149,15 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   * still climbing (a quick small wave makes little, a big one breaking a lot), and moving water running into something it cannot climb
   * (a wall, a tower). What the foam does after that (rides, tears, fades) is drawn from the velocity (lib/sand/sandSurface.ts). */
  function whiten(dt:number){const keep=Math.exp(-dt/.12);
-  for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const i=z*cols+x,wi=w[i];let q=0;
-   if(z>seaRows&&z<rows-MARGIN&&x>=MARGIN&&x<cols-MARGIN&&wi>.006){const v=vel[i];
+  for(let i=0;i<n;i++)if(foam[i]>0)foam[i]=foam[i]>.004?foam[i]*keep:0;
+  for(let z=seaRows+1,to=Math.min(lim,rows-MARGIN);z<to;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x,wi=w[i];if(wi<=.006)continue;let q=0;
+   {const v=vel[i];
     if(v>.25){const L=h[i]+wi,ux=vx[i]/v,uz=vz[i]/v,a=ux>.38?1:ux<-.38?-1:0,b=uz>.38?1:uz<-.38?-1:0,f=i+a+b*cols,drop=L-h[f]-w[f],back=i-a-b*cols,climb=h[back]+w[back]-L;
      // the front's face: the water ahead stands lower (or there is none), the water behind higher
      const face=(w[f]<wi*.6?Math.min(1,wi/.09):0)*.35+Math.max(0,Math.min(1,(drop+climb-.05)/.16));
      q=drop>0?face*Math.min(1,(v-.25)/1.3)*Math.min(1,.25+wi/.14):0;
      if(h[f]>L+.05)q=Math.max(q,Math.min(1,(v-.25)*1.1)*Math.min(1,wi/.05));/* against a wall */}}
-   f2[i]=Math.max(q,foam[i]*keep);}
-  foam.set(f2);}
+   if(q>foam[i])foam[i]=q;}}
  function slump(dt:number){
   const one=(i:number,j:number)=>{const d=h[i]-h[j];const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET*cell)return;
    const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK):under?TAN_WET:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*cell;if(ad<=T)return;
@@ -181,7 +183,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   let rolling=false;if(waves){setT+=dt;waves.advance(setT);rolling=waves.active(setT);if(rolling&&asleep)wake();}
   if(asleep)return false;steps++;if(waves)seaDrive(waves);
   let peak=0;for(let k=0;k<SUB;k++)peak=Math.max(peak,flow(dt/SUB));
-  calm(cols,seaRows,rows-2,1,cols-1);calm(1,seaRows,rows-1,1,cols-3);erode(dt);whiten(dt);slump(dt);if(waves)watch(dt,waves);
+  calm(cols,seaRows,Math.min(lim,rows-2),1,cols-1);calm(1,seaRows,Math.min(lim,rows-1),1,cols-3);erode(dt);whiten(dt);slump(dt);if(waves)watch(dt,waves);
   if(!rolling&&peak<CALM_FLOW){calmFor+=dt;if(calmFor>=CALM_S&&watchTo<0)asleep=true;}else calmFor=0;
   return true;}
 
