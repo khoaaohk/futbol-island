@@ -44,6 +44,7 @@ function buildPreview(spot:SandSpot,mat:T.Material):T.Mesh{
   for(let k=0;k<p.count;k+=3){const v=[0,1,2].map(m=>W(cx+p.getX(k+m),cy+p.getY(k+m),cz+p.getZ(k+m)));tri(v[0],v[1],v[2],col);}g.dispose();};
  for(const t of f.towers){const g=new T.CylinderGeometry(.4,.47,t.h,10,1,false).toNonIndexed(),p=g.getAttribute('position'),gy=Math.max(0,t.g-baseAt(t.z));
   for(let k=0;k<p.count;k+=3){const v=[0,1,2].map(m=>W(t.x+p.getX(k+m),gy+t.h/2+p.getY(k+m),t.z+p.getZ(k+m)));tri(v[0],v[1],v[2],SAND_A);}g.dispose();
+  if(t.flag<0)continue;/* SAND-10: its flag was taken off */
   box(t.x,gy+t.h+.38,t.z,.04,.76,.04,c.set('#6b4d33'));const fc=new T.Color(FLAGS[t.flag%FLAGS.length]),y=gy+t.h;
   tri(W(t.x,y+.76,t.z),W(t.x,y+.54,t.z),W(t.x+.36,y+.65,t.z),fc);tri(W(t.x,y+.76,t.z+.01),W(t.x+.36,y+.65,t.z+.01),W(t.x,y+.54,t.z+.01),fc);}
  // the bucket that says "you can build here"

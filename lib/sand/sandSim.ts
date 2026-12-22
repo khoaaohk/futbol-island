@@ -144,11 +144,14 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  const ring=new Float64Array(3);
  const gx=(x:number)=>Math.max(0,Math.min(cols-1,Math.floor(x/cell))),gz=(z:number)=>Math.max(0,Math.min(rows-1,Math.floor(z/cell)));
  const interior=(x:number,z:number)=>x>=MARGIN&&x<cols-MARGIN&&z>=MARGIN&&z<rows-MARGIN;
- const inGoal=(x:number,z:number,pad=0)=>(x-GOAL.x)**2+(z-GOAL.z)**2<(GOAL.r+pad)**2;
- const goalCells:number[]=[],ringCells:{i:number;k:number}[]=[];
- for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const mx=(x+.5)*cell,mz=(z+.5)*cell,d=Math.hypot(mx-GOAL.x,mz-GOAL.z);
-  if(d<GOAL.r*.8)goalCells.push(z*cols+x);
-  else if(d>1.25&&d<1.25+cell*1.5&&mz<GOAL.z+.6){const a=Math.atan2(mx-GOAL.x,GOAL.z-mz);ringCells.push({i:z*cols+x,k:Math.abs(a)<.6?0:a<0?1:2});}}
+ /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-.25};
+ const inGoal=(x:number,z:number,pad=0)=>(x-goal.x)**2+(z-goal.z)**2<(GOAL.r+pad)**2;
+ const ballCells:number[]=[],ringCells:{i:number;k:number}[]=[];
+ function around(){ringCells.length=0;for(let z=gz(goal.z-1.6);z<=gz(goal.z+1.6);z++)for(let x=gx(goal.x-1.6);x<=gx(goal.x+1.6);x++){const mx=(x+.5)*cell,mz=(z+.5)*cell,d=Math.hypot(mx-goal.x,mz-goal.z);
+  if(d>1.25&&d<1.25+cell*1.5&&mz<goal.z+.6){const a=Math.atan2(mx-goal.x,goal.z-mz);ringCells.push({i:z*cols+x,k:Math.abs(a)<.6?0:a<0?1:2});}}}
+ function underBall(){ballCells.length=0;for(let z=gz(ball.z-.45);z<=gz(ball.z+.45);z++)for(let x=gx(ball.x-.45);x<=gx(ball.x+.45);x++)if(Math.hypot((x+.5)*cell-ball.x,(z+.5)*cell-ball.z)<.42)ballCells.push(z*cols+x);if(!ballCells.length)ballCells.push(gz(ball.z)*cols+gx(ball.x));}
+ around();underBall();
+ const place=(g:{x:number;z:number},b:{x:number;z:number})=>{if(g.x!==goal.x||g.z!==goal.z){goal.x=g.x;goal.z=g.z;around();}if(b.x!==ball.x||b.z!==ball.z){ball.x=b.x;ball.z=b.z;underBall();}};
 
  /** The sea at rest: water only where the sea can reach (flood fill from the sea edge through ground below sea level). */
  function restWater(){w.fill(0);fl.fill(0);fr.fill(0);fu.fill(0);fd.fill(0);s.fill(0);foam.fill(0);vel.fill(0);vx.fill(0);vz.fill(0);let head=0,tail=0;
@@ -257,10 +260,10 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   layFlags(towers,(x,z)=>{const i=gz(z)*cols+gx(x);return h[i]-base[i];},(x,z)=>w[gz(z)*cols+gx(x)],dt);
   const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&watchTo<0)look(v);}
   if(watchTo<0)return;
-  let g=0;for(const i of goalCells)g+=w[i];g/=goalCells.length;if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
+  let g=0;for(const i of ballCells)g+=w[i];g/=ballCells.length;if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
   for(const c of ringCells)ring[c.k]+=w[c.i]*dt;
   if(steps%8===0){if(!touched)touched=towers.some(t=>t.alive&&nearWater(t.x,t.z,TOWER.r+.2))||walls.some(q=>nearWater((q[0]+q[2])/2,(q[1]+q[3])/2,.45));
-   if(!moatSeen)for(let z=gz(BUILD.digZ0);z<gz(GOAL.z)&&!moatSeen;z+=2)for(let x=gx(3);x<gx(SAND_W-3);x+=2){const i=z*cols+x;if(h[i]<base[i]-.1&&w[i]>.06){moatSeen=true;break;}}}
+   if(!moatSeen)for(let z=gz(BUILD.digZ0);z<gz(goal.z)&&!moatSeen;z+=2)for(let x=gx(3);x<gx(SAND_W-3);x+=2){const i=z*cols+x;if(h[i]<base[i]-.1&&w[i]>.06){moatSeen=true;break;}}}
   if(setT>watchTo)judge();
  }
  function judge(){watchTo=-1;const up=towers.filter(t=>t.alive).length;reports.push({sent:sent!==undefined,strength:sent??0,dry:!wetBall,touched,round:ring[1]+ring[2]>ring[0]*1.4,moat:moatSeen,fell:Math.max(0,upBefore-up),towers:up});if(reports.length>4)reports.shift();}
@@ -283,10 +286,11 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  const canDig=(x:number,z:number)=>x>=BUILD.x0&&x<=BUILD.x1&&z>=BUILD.digZ0&&z<=BUILD.z1&&!inGoal(x,z,.15);
  /** The nearest place sand can go, at most `reach` metres away (a child's tap beside the goal or in the wash still builds). */
  function nearest(x:number,z:number,reach:number):{x:number;z:number}|null{let nx=Math.max(BUILD.x0,Math.min(BUILD.x1,x)),nz=Math.max(BUILD.z0,Math.min(BUILD.z1,z));
-  if(inGoal(nx,nz,.3)){const R=GOAL.r+.31,dx=nx-GOAL.x,dz=nz-GOAL.z,L=Math.hypot(dx,dz);nx=GOAL.x+(L>.01?dx/L:0)*R;nz=GOAL.z+(L>.01?dz/L:-1)*R;}
+  if(inGoal(nx,nz,.3)){const R=GOAL.r+.31,dx=nx-goal.x,dz=nz-goal.z,L=Math.hypot(dx,dz);nx=goal.x+(L>.01?dx/L:0)*R;nz=goal.z+(L>.01?dz/L:-1)*R;
+   /* SAND-10: the goal stands by the plot's edge: round it to the nearest side that is free */if(!canAdd(nx,nz)){const a=L>.01?Math.atan2(dz,dx):-Math.PI/2;for(let k=1;k<=24;k++){const b=a+(k&1?1:-1)*Math.ceil(k/2)*Math.PI/12,px=goal.x+Math.cos(b)*R,pz=goal.z+Math.sin(b)*R;if(canAdd(px,pz)){nx=px;nz=pz;break;}}}}
   return canAdd(nx,nz)&&Math.hypot(nx-x,nz-z)<=reach?{x:nx,z:nz}:null;}
  /** Room for a whole tower: on the building ground, clear of the goal and not into another tower. */
- const towerFits=(x:number,z:number)=>x>=BUILD.x0&&x<=BUILD.x1&&z>=BUILD.z0&&z<=BUILD.z1&&Math.hypot(x-GOAL.x,z-GOAL.z)>=TOWER_GOAL&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP);
+ const towerFits=(x:number,z:number)=>x>=BUILD.x0&&x<=BUILD.x1&&z>=BUILD.z0&&z<=BUILD.z1&&Math.hypot(x-goal.x,z-goal.z)>=TOWER_GOAL&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP);
  /** The nearest place where a whole tower fits, at most `reach` metres away (beside the goal, beside the tower that is already there). */
  function towerPlace(x:number,z:number,reach=1.8):{x:number;z:number}|null{const x0=Math.max(BUILD.x0,Math.min(BUILD.x1,x)),z0=Math.max(BUILD.z0,Math.min(BUILD.z1,z));
   for(let r=0;r<=reach;r+=.06)for(let k=0;k<(r?48:1);k++){const a=k/48*Math.PI*2,px=x0+Math.cos(a)*r,pz=z0+Math.sin(a)*r;if(towerFits(px,pz))return Math.hypot(px-x,pz-z)<=reach?{x:px,z:pz}:null;}return null;}
@@ -304,7 +308,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  function tower(x:number,z:number,flag=0,_free?:boolean,secs=0):number|null{
   const near=towerPlace(x,z);if(!near)return null;x=near.x;z=near.z;
   const g=Math.min(h[gz(z)*cols+gx(x)],baseAt(z)+.3),R=TOWER_FOOT.r,cells:number[]=[],top:number[]=[];
-  for(let zz=gz(z-R);zz<=gz(z+R);zz++)for(let xx=gx(x-R);xx<=gx(x+R);xx++){const mx=(xx+.5)*cell,mz=(zz+.5)*cell,d=Math.hypot(mx-x,mz-z),i=zz*cols+xx,q=Math.max(towerDrum(d,g+TOWER.h-TOWER_IN-base[i]),towerFoot(d));if(q>0&&interior(xx,zz)&&Math.hypot(mx-GOAL.x,mz-GOAL.z)>=TOWER_KEEP&&mx>=BUILD.x0-TOWER_FOOT.r&&mx<=BUILD.x1+TOWER_FOOT.r&&mz<=BUILD.z1+TOWER_FOOT.r){cells.push(i);top.push(q);}}
+  for(let zz=gz(z-R);zz<=gz(z+R);zz++)for(let xx=gx(x-R);xx<=gx(x+R);xx++){const mx=(xx+.5)*cell,mz=(zz+.5)*cell,d=Math.hypot(mx-x,mz-z),i=zz*cols+xx,q=Math.max(towerDrum(d,g+TOWER.h-TOWER_IN-base[i]),towerFoot(d));if(q>0&&interior(xx,zz)&&Math.hypot(mx-goal.x,mz-goal.z)>=TOWER_KEEP&&mx>=BUILD.x0-TOWER_FOOT.r&&mx<=BUILD.x1+TOWER_FOOT.r&&mz<=BUILD.z1+TOWER_FOOT.r){cells.push(i);top.push(q);}}
   const old=towers.findIndex(t=>!t.alive&&Math.hypot(t.x-x,t.z-z)<.3);if(old>=0)towers.splice(old,1);/* its flag stood on a melted mound here: the tower is built again */
   const t:SandTower={x,z,g,h:TOWER.h,flag,alive:true};if(secs>0)t.up=0;towers.push(t);
   return start({cells,top,s:[],t:0,secs,len:0,begun:false,segs:[],phase:[],tower:t});}
@@ -381,7 +385,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    h[i]=v===73?base[i]:base[i]+v/255*1.75-.5;pack[i]=h[i]>base[i]+.2?1:0;}walls.length=0;restWater();rebalance();wake();hook?.replaced('decode');}
 
  reset();
- return {grid,cell,h,w,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,/** SAND-6: how hard a sent wave bites now, 0..1 (the detail layer follows it) */get surge(){return surge;},setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
+ return {grid,cell,/* SAND-10 */goal,ball,place,h,w,wet,foam,vel,vx,vz,base,pack,crumbs,towers,walls,seaLv,/** SAND-6: how hard a sent wave bites now, 0..1 (the detail layer follows it) */get surge(){return surge;},setHook(f:SandHook|null){hook=f;},get crumbCount(){return crumbCount;},
   get sand(){return sand;},set sand(v:number){sand=v;},/** what the tools put in minus what they took out (m^3) */get added(){return added;},get lost(){return lost;},get sea(){return sea;},get waves(){return setOn;},/** the endless sea (null while stopped) and its clock */get seaState(){return waves;},get seaTime(){return setT;},
   get asleep(){return asleep;},get steps(){return steps;},/** the next bigger wave's report, once */takeReport():SandReport|null{return reports.shift()??null;},
   /** sand in the field + in the water (m^3): volume() + lost = added */

@@ -18,6 +18,7 @@ import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
 import {loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,PHYS_VIEWS} from './sandArea';
 import type {SandEngine,SandEngineCtx,SandPlay,SandPlanApi} from './sandEngine';
+import type {PropsStep} from './sandProps';/* SAND-10 */
 import {MEND_FROM,UNDO_MAX} from './sandPlan';
 
 /** Cells per tier: the cell (m) it wants, and the most cells it may run (the cell grows instead). */
@@ -63,7 +64,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
- const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[GOAL.x,GOAL.z,GOAL.r+.2],onCrumb,from});
+ /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-.25};
+ const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
  let phys=make();
 
  // ---- the two passes a drawn frame
@@ -79,7 +81,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  let foamFor=0,stale=true;targets();
 
  // ---- places
- const inside=(x:number,z:number,m:number)=>x>=X0+m&&x<=X1-m&&z>=Z0+1.9&&z<=Z1-m,goalD=(x:number,z:number)=>Math.hypot(x-GOAL.x,z-GOAL.z);
+ const inside=(x:number,z:number,m:number)=>x>=X0+m&&x<=X1-m&&z>=Z0+1.9&&z<=Z1-m,goalD=(x:number,z:number)=>Math.hypot(x-goal.x,z-goal.z);
+ const place=(g:{x:number;z:number},b:{x:number;z:number})=>{ball.x=b.x;ball.z=b.z;if(g.x===goal.x&&g.z===goal.z)return;flush();goal.x=g.x;goal.z=g.z;phys.setKeep(g.x,g.z,GOAL.r+.2);};
  const canAdd=(x:number,z:number)=>inside(x,z,.35)&&goalD(x,z)>=GOAL.r+.3&&obst.at(x,z)>.12;
  const towers:SandTower[]=[],walls:SandWallSeg[]=[];
  const towerFits=(x:number,z:number)=>inside(x,z,.5)&&goalD(x,z)>=TOWER_GOAL&&obst.at(x,z)>=.5&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP);
@@ -149,26 +152,26 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  function watch(dt:number){if(phys.copySerial!==copy){copy=phys.copySerial;for(const t of towers)if(t.alive&&t.up===undefined&&towerHealth(t)<.5)t.alive=false;
    /* a wall the sea took no longer guides new towers and walls (undo and reset bring it back) */if(!rising.length&&walls.length&&copy%8===0)for(let i=walls.length-1;i>=0;i--){const w=walls[i];if(phys.builtAt(w[0]*.7+w[2]*.3,w[1]*.7+w[3]*.3)<.14&&phys.builtAt(w[0]*.3+w[2]*.7,w[1]*.3+w[3]*.7)<.14)walls.splice(i,1);}}
   /* a mound is what stands out from the sand round it: on a wide flat fan the flag lies down */layFlags(towers,(x,z)=>phys.builtAt(x,z)-.25*(phys.builtAt(x+.9,z)+phys.builtAt(x-.9,z)+phys.builtAt(x,z+.9)+phys.builtAt(x,z-.9)),phys.waterAt,dt);/* SAND-4 */
-  if(watchTo<0)return;if(phys.wetShare(GOAL.x,GOAL.z,GOAL.r*.6,.03)>.5){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
-  for(let k=0;k<3;k++){const a=(k===0?0:k===1?-1.25:1.25);ring[k]+=(phys.waterAt(GOAL.x+Math.sin(a)*1.35,GOAL.z-Math.cos(a)*1.35)+phys.waterAt(GOAL.x+Math.sin(a+.3)*1.35,GOAL.z-Math.cos(a+.3)*1.35))*dt*(k?1:.75);}
+  if(watchTo<0)return;if(phys.wetShare(ball.x,ball.z,.36,.03)>.5){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
+  for(let k=0;k<3;k++){const a=(k===0?0:k===1?-1.25:1.25);ring[k]+=(phys.waterAt(goal.x+Math.sin(a)*1.35,goal.z-Math.cos(a)*1.35)+phys.waterAt(goal.x+Math.sin(a+.3)*1.35,goal.z-Math.cos(a+.3)*1.35))*dt*(k?1:.75);}
   if(!touched)touched=towers.some(t=>t.alive&&wetBy(t.x,t.z,TOWER.r+.2))||walls.some(w=>wetBy((w[0]+w[2])/2,(w[1]+w[3])/2,.45));
-  if(!moat){const s=phys.small;for(let i=0;i<s.seen.length;i+=4)if(s.seen[i]<-.1&&s.seen[i+1]>.06){const z=Z0+(Math.floor(i/4/s.cols)+.5)*s.step;if(z>3.5&&z<GOAL.z){moat=true;break;}}}
+  if(!moat){const s=phys.small;for(let i=0;i<s.seen.length;i+=4)if(s.seen[i]<-.1&&s.seen[i+1]>.06){const z=Z0+(Math.floor(i/4/s.cols)+.5)*s.step;if(z>3.5&&z<goal.z){moat=true;break;}}}
   if(seaTime>watchTo)judge();}
 
  // ---- undo, reset, save
- type Entry={wave:boolean;shot:SandShot;towers:SandTower[];walls:SandWallSeg[];planTowers:SandTower[];planWalls:SandWallSeg[];mine:boolean};
+ type Entry={/** SAND-10 */props?:PropsStep;wave:boolean;shot:SandShot;towers:SandTower[];walls:SandWallSeg[];planTowers:SandTower[];planWalls:SandWallSeg[];mine:boolean};
  const undo:Entry[]=[];let mine=false,open:Entry|null=null;
- function push(wave=false){settle();flush();const e:Entry={wave,shot:phys.snapshot(),towers:copyT(towers),walls:walls.slice(),planTowers:copyT(planTowers),planWalls:planWalls.slice(),mine};undo.push(e);if(undo.length>UNDO_MAX)phys.release(undo.shift()!.shot);return e;}
+ function push(wave=false,whole=wave){settle();flush();const e:Entry={props:plan.props?.take(whole),wave,shot:phys.snapshot(),towers:copyT(towers),walls:walls.slice(),planTowers:copyT(planTowers),planWalls:planWalls.slice(),mine};undo.push(e);if(undo.length>UNDO_MAX)phys.release(undo.shift()!.shot);return e;}
  const put=(t:readonly SandTower[],w:readonly SandWallSeg[])=>{towers.length=0;towers.push(...copyT(t));walls.length=0;walls.push(...w);rising.length=0;};
  function preset(p:SandPreset){phys.reset();put([],[]);planTowers=[];planWalls=[];
   for(const [x0,z0,x1,z1,r,depth] of p.digs??[]){const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let k=0;k<3;k++)for(let i=0;i<=n;i++)dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);flush();}
   for(const w of p.walls)wallPath([[w[0],w[1]],[w[2],w[3]]],w[4]);for(const t of p.towers)tower(t[0],t[1],t[2]);planWalls=walls.slice();mine=false;}
- const plan:SandPlanApi={get canUndo(){return undo.length>0;},get mine(){return mine;},get castle(){return {towers:planTowers,walls:planWalls};},
+ const plan:SandPlanApi={props:null,get canUndo(){return undo.length>0;},get mine(){return mine;},get castle(){return {towers:planTowers,walls:planWalls};},
   mark(){const k=undo.length;if(k>1&&undo[k-1].wave&&undo[k-2].wave)phys.release(undo.pop()!.shot);push(true);},begin(){open=push();},
   end(did){const e=open;open=null;if(!e)return;if(!did){const k=undo.indexOf(e);if(k>=0)undo.splice(k,1);phys.release(e.shot);return;}mine=true;planWalls=walls.slice();for(const p of planTowers){const t=towers.find(v=>Math.hypot(v.x-p.x,v.z-p.z)<.01);if(t)p.flag=t.flag;}},
-  undo(){open=null;settle();flush();const e=undo.pop();if(!e)return false;if(!phys.restore(e.shot))return false;phys.release(e.shot);put(e.towers,e.walls);planTowers=e.planTowers;planWalls=e.planWalls;mine=e.mine;return true;},
-  reset(p){settle();flush();open=null;const mend=phys.missing()>MEND_FROM||towers.filter(t=>t.alive).length<planTowers.length;push();if(mend){phys.mend();put(planTowers.map(t=>({...t,alive:true})),planWalls);return 'mended';}
-   const w=phys.waves.slice();preset(p);flush();phys.setWaves(w);return 'fresh';}};
+  undo(){open=null;settle();flush();const e=undo.pop();if(!e)return false;if(!phys.restore(e.shot))return false;if(e.props)plan.props?.back(e.props);phys.release(e.shot);put(e.towers,e.walls);planTowers=e.planTowers;planWalls=e.planWalls;mine=e.mine;return true;},
+  reset(p){settle();flush();open=null;const mend=phys.missing()>MEND_FROM||towers.filter(t=>t.alive).length<planTowers.length;push(false,true);if(mend){plan.props?.mend();phys.mend();put(planTowers.map(t=>({...t,alive:true})),planWalls);return 'mended';}
+   const w=phys.waves.slice();plan.props?.home();preset(p);flush();phys.setWaves(w);return 'fresh';}};
  /** Your castle at this beach (a wide save, or one from the 16 x 12 m plot), else the coach's shape. */
  function load(){const s=loadWide(spot);if(!s){preset(spot.preset);return;}const f=decodeSave(s.field);if(!f){preset(spot.preset);return;}phys.reset();phys.setField(f);put([],[]);
   const up=(x:number,z:number)=>{const i=Math.floor((x-f.area.x0)/f.area.w*f.cols),j=Math.floor((z-f.area.z0)/f.area.d*f.rows);return i>=0&&j>=0&&i<f.cols&&j<f.rows?f.built[j*f.cols+i]:0;};
@@ -186,13 +189,13 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
 
  /** a dig or smooth stroke that starts here is meant for the wall or tower */
  const onBuilt=(x:number,z:number)=>phys.builtAt(x,z)>.1&&(towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<.5)||walls.some(w=>{const a=w[2]-w[0],b=w[3]-w[1],L=a*a+b*b,k=L>1e-9?Math.max(0,Math.min(1,((x-w[0])*a+(z-w[1])*b)/L)):0;return Math.hypot(x-w[0]-a*k,z-w[1]-b*k)<.32;}));
- const play:SandPlay={onBuilt,towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
+ const play:SandPlay={goal,ball,place,onBuilt,towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
   get seaState(){return sea?seaState:null;},get rising(){return rising.length;},get asleep(){return calm;},get crumbCount(){return crumbCount;},get sea(){return PHYS_SEA;},get seaTime(){return seaTime;}};
  let calm=false,wasMix=-1;
  return {kind:'physics',area,get cell(){return phys.cell;},play,plan,maxTowers:240,
   ground:sandGround,base:(z,x=8)=>sandGround(x,z),height:(x,z)=>phys.heightAt(x,z),cellHeight:(x,z)=>phys.heightAt(x,z),
   frozen(){const s=phys.small,was=s.seen.slice();return (x,z)=>{const u=Math.max(0,Math.min(s.cols-1.001,(x-X0)/s.step-.5)),v=Math.max(0,Math.min(s.rows-1.001,(z-Z0)/s.step-.5)),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=(j*s.cols+i)*4,n=s.cols*4;return sandGround(x,z)+(was[k]*(1-a)+was[k+4]*a)*(1-b)+(was[k+n]*(1-a)+was[k+n+4]*a)*b;};},
-  under(x,z){const water=phys.waterAt(x,z);return {wet:water>.004?1:wetness(x,z),water};},up:(x,z)=>phys.builtAt(x,z),
+  under(x,z){const water=phys.waterAt(x,z);return {wet:water>.004?1:wetness(x,z),water};},clear:(x,z)=>obst.at(x,z),flow(x,z,out){const s=phys.surfaceAt(x,z);out.depth=s.depth;out.vx=s.vx;out.vz=s.vz;},up:(x,z)=>phys.builtAt(x,z),
   defines:{PHYS:'',DETAIL:'',SURFACE:''},uniforms,sandMesh:tier==='wide'?[Math.round(area.w/.06),Math.round(area.d/.06)]:[Math.round(area.w/.095),Math.round(area.d/.095)],waterMesh:tier==='wide'?[Math.round(area.w/.11),Math.round(area.d/.11)]:[Math.round(area.w/.16),Math.round(area.d/.16)],
   advance(dt,hand,dirty){flush();const s0=phys.stats.steps;drive(Math.min(dt,PHYS_STEP*3));const alive=phys.advance(dt);const moved=phys.stats.steps!==s0;calm=!alive&&(!sea||!sea.active(seaTime));watch(dt);
    phys.bind(both);const mix=both.uMix.value as number;
