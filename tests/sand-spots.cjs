@@ -26,6 +26,7 @@ for(const s of S.SAND_SPOTS)ok(s.id+' ('+s.place+')',()=>{const at=(x,z)=>S.spot
  for(const p of I.NORTH_BEACH_PATHS)assert.ok(Math.max(Math.abs(p.x-s.x)-p.w/2,Math.abs(p.z-s.z)-p.d/2)>8,'clear of the beach paths');
  for(const f of F.FISH_SPOTS)assert.ok(Math.hypot(f.x-s.x,f.z-s.z)>S.SAND_REACH+8,'clear of the Fish prompt of '+f.id);
  const rail=R.trackNearest(s.x,s.z,32);if(rail)assert.ok(rail.d>9,'the railway is '+rail.d.toFixed(1)+' m away');});
+ok('the island keeps its own weed and logs off the same eight plots',()=>{const P=load('lib/town/groundDecalSites.ts');assert.deepEqual(P.CASTLE_PLOTS.map(p=>[...p]),S.SAND_SPOTS.map(s=>[s.x,s.z,s.sx,s.sz]));for(const s of S.SAND_SPOTS){const a=S.spotToWorld(s,8,4),b=S.spotToWorld(s,8,30);assert.ok(P.onCastlePlot(a.x,a.z)&&!P.onCastlePlot(b.x,b.z),s.id);}});
 ok('spread: always one near, never two together',()=>{const L=S.SAND_SPOTS;for(const a of L){const d=Math.min(...L.filter(b=>b!==a).map(b=>Math.hypot(a.x-b.x,a.z-b.z)));assert.ok(d>55,a.id+' '+d);}});
 ok('sandbar: half of it stays free to walk',()=>{const s=S.sandSpot('sandbar');let n=0;for(let z=9.6;z<11.7;z+=.1){const p=S.spotToWorld(s,8,z);if(U.onSummitSandbar(p.x,p.z))n++;}assert.ok(n>=18,'lane '+n/10+' m');});
 ok('phones: every view holds the whole castle clear of the buttons, and the sea',()=>{const A=load('lib/sand/sandArea.ts'),K=load('lib/sand/sandCamera.ts'),P=load('lib/sand/sandPhysicsCore.ts');let least=1;
