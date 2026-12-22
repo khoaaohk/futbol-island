@@ -57,7 +57,7 @@ ok('5 crossing, undo',()=>{const sim=S.createSandSim(S.GRID_FINE);sim.setHook({t
 ok('6 a dry castle stands still',()=>{for(const g of GRIDS){const sim=S.createSandSim(g);sim.wallPath([[6,8.6],[6,5.8],[10,5.8],[10,8.6]],'m');for(const [x,z] of [[6,5.8],[10,5.8],[7.6,7.3]])sim.tower(x,z);for(let i=0;i<30;i++)sim.step(1/30);const a=sim.h.slice();
   for(let i=0;i<900;i++){sim.wake();sim.step(1/30);}let m=0;for(let i=0;i<a.length;i++)m=Math.max(m,Math.abs(a[i]-sim.h[i]));assert.ok(m<.02,`${g.cols}: at most 2 cm in 30 s (${m.toFixed(4)})`);for(const t of sim.towers)assert.ok(t.alive&&sim.towerHealth(t)>.9,'towers whole: '+sim.towerHealth(t).toFixed(2));}});
 
-ok('7 forgiving places',()=>{const sim=S.createSandSim(S.GRID_FINE);assert.ok(sim.tower(S.GOAL.x+.4,S.GOAL.z)!==null,'a tap by the ball builds beside it');const t=sim.towers[0];assert.ok(sim.canAdd(t.x,t.z));for(const [x,z] of [[7.4,10],[9,10],[8,9.4]]){const s=S.createSandSim(S.GRID_FINE);assert.ok(s.tower(x,z)!==null);assert.ok(s.towerHealth(s.towers[0])>.97,'a whole tower beside the goal');}
+ok('7 forgiving places',()=>{const sim=S.createSandSim(S.GRID_FINE);assert.ok(sim.tower(S.GOAL.x+.4,S.GOAL.z)!==null,'a tap by the ball builds beside it');const t=sim.towers[0];assert.ok(sim.canAdd(t.x,t.z));for(const [x,z] of [[7.4,8.5],[9,8.5],[8,7.9]]){const s=S.createSandSim(S.GRID_FINE);assert.ok(s.tower(x,z)!==null);assert.ok(s.towerHealth(s.towers[0])>.97,'a whole tower beside the goal');}
  assert.ok(sim.tower(6,2.5)!==null,'in shallow water');near(sim.towers[1].g,S.groundAt(6,2.5),.05,'from the ground under the water');assert.equal(sim.tower(8,-1.5),null,'far out: nothing');
  assert.ok(sim.tower(10,7)!==null&&sim.tower(10.6,7)!==null&&sim.wall(9,7,12,7,'m')!==null,'close together and across a wall');
  {const [a,b]=sim.towers.slice(-2);const d=Math.hypot(a.x-b.x,a.z-b.z);assert.ok(d>=S.TOWER_GAP-1e-6&&d<S.TOWER_GAP+.1,'side by side, not into each other: '+d.toFixed(2));}});
@@ -66,7 +66,7 @@ ok('8 smooth and pile',()=>{for(const g of GRIDS){const sim=S.createSandSim(g);s
   let last=0,step=1;for(let i=0;i<900;i++){sim.pile(5,7,.42,.01);const y=up(sim,5,7);assert.ok(y-last<=step+1e-6);last=y;}assert.ok(last<=1.2501&&last>1.1,'up to the limit: '+last.toFixed(2));balance(sim,'pile');}});
 
 ok('9 lines',()=>{const wob=[];for(let i=0;i<=200;i++)wob.push([4+i*.04,7+.005*Math.sin(i*1.3)]);assert.ok(S.simplify(wob,.012).length<=3,'half a cm of wobble is straight');
- const c=[];for(let i=0;i<=300;i++)c.push([8+2.5*Math.cos(i/300*6.2),6.5+2*Math.sin(i/300*6.2)]);const sim=S.createSandSim(S.GRID_FINE);sim.wallPath(c,'m');assert.ok(sim.walls.length<=S.WALL_PIECES);sim.wallPath([[c[300][0],c[300][1]],[5,9]],'m');
+ const c=[];for(let i=0;i<=300;i++)c.push([8+2.5*Math.cos(i/300*6.2),5+2*Math.sin(i/300*6.2)]);const sim=S.createSandSim(S.GRID_FINE);sim.wallPath(c,'m');assert.ok(sim.walls.length<=S.WALL_PIECES);sim.wallPath([[c[300][0],c[300][1]],[5,7.9]],'m');
  assert.equal(S.wallRuns(sim.walls).length,2,'a wall that starts where another ended is its own wall');const saved=sim.walls.map(w=>[...w.slice(0,4).map(v=>+v.toFixed(2)),w[4]]);assert.equal(S.wallRuns(saved).length,2,'also after a save');});
 
 ok('10 one formula',()=>{const f=fs.readFileSync(path.join(ROOT,'lib/sand/sandDetail.ts'),'utf8'),stamp=f.slice(f.indexOf('const STAMP='),f.indexOf('const FROM_COARSE='));

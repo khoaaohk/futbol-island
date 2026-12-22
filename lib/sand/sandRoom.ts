@@ -20,11 +20,11 @@ import {rippleTile} from './beachLook';
 import {createProbe,islandSun,type RGB} from './sandLight';/* SAND-20 */
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender,islandSunOffset} from '@/lib/graphics/comicLook';
-import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,SMALL_TOWER,towerSize,towerLift,flagSize,wallEdge,CRUMBS,standingLines,WALL_FRONT,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
+import {SAND_W,SAND_D,BEACH,GOAL,goalHome,TOWER,TOWER_IN,SMALL_TOWER,towerSize,towerLift,flagSize,wallEdge,CRUMBS,standingLines,WALL_FRONT,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
 import {fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createClassicEngine,type SandEngine,type SandEngineCtx,type SandObstacle} from './sandEngine';/* SAND-9 */
 import {createSandSound,type SandSoundSim} from './sandSound';/* SAND-8 */
-import {createSandProps} from './sandProps';import {createWallGhost} from './sandGhost';
+import {createSandProps} from './sandProps';import {createHeldTools,TOOL_SHADE_VERT,TOOL_SHADE_FRAG} from './sandTools';import {createWallGhost} from './sandGhost';
 import {createSandGrab,type DrawnFlag} from './sandGrab';/* SAND-10 */
 import {sentWave,CHARGE_S} from './sandSea';
 import {standingOn,hidePeople} from './sandStanding';
@@ -79,7 +79,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const U={...eng.uniforms,uShore:{value:[0,4,8].map(i=>new T.Vector4(shore[i],shore[i+1],shore[i+2],shore[i+3]))},uLace:{value:froth.texture},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
   uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},/* SAND-20: see beachLook.ts, sandLight.ts */uPlace:{value:new T.Vector4(spot.x-ax*8-ix*9.5,spot.z-az*8-iz*9.5,ax,az)},uRipple:{value:rippleTile()},uShadeK:{value:new T.Vector3(.69,.68,.78)},uDim:{value:new T.Vector3(.6,.6,.72)},uSky:{value:new T.Vector3(.7,.87,.95)},uDay:{value:1},/* Dec 22: the island's own sun, turned into this plot's axes: light and shadows fall as they do on the island (it was one fixed sun over the sea) */uSun:{value:sunHere(spot)}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
- /* SAND-4: the shadows' texture; `goalAt` = where the goal stands */const goalAt=new T.Vector2(GOAL.x,GOAL.z),shade='SURFACE' in eng.defines?createSandShade({renderer,render:plainR,uniforms:Object.assign(U,{uGoalAt:{value:goalAt},uShade:{value:null as T.Texture|null}}),defines:eng.defines,w:A.w,d:A.d,coarse}):null;let shadeDue=true;
+ /* SAND-4: the shadows' texture; `goalAt` = where the goal stands */const goalAt=new T.Vector2(GOAL.x,goalHome(!!spot.bar).z),shade='SURFACE' in eng.defines?createSandShade({renderer,render:plainR,uniforms:Object.assign(U,{uGoalAt:{value:goalAt},uShade:{value:null as T.Texture|null}}),defines:eng.defines,w:A.w,d:A.d,coarse}):null;let shadeDue=true;
  if(shade)(U as unknown as {uShade:T.IUniform}).uShade.value=shade.texture;
  const DEF:T.ShaderMaterialParameters={defines:{...eng.defines,...(shade?{BAKED:''}:{})}};
  const sandMat=mk(SAND_VERT,SAND_FRAG,DEF),waterMat=mk(WATER_VERT,WATER_FRAG,{...DEF,transparent:'PHYS' in eng.defines,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),outerMat=mk(OUTER_VERT,OUTER_FRAG,{...DEF,transparent:true,depthWrite:false}),
@@ -252,8 +252,14 @@ export function createSandRoom(ports:SandRoomPorts){
  function changedProps(){touched();onBuilt.forEach(f=>f('move'));}
  /** Delete / Backspace: the flag in the hand, or the one under the mouse. */
  function throwAway(){const f=grab.marked;if(!f)return false;if(grab.held){letGo(false,true);return true;}if(stroke)return false;plan.begin();props.moveFlag(f,null);plan.end(true);syncTowers(0);sound.built('flag',0);changedProps();cursor('');wake();return true;}
+ /** Dec 22: the rake and the smoothing board in your hand (sandTools.ts). */
+ const toolShadeMat=new T.ShaderMaterial({uniforms:{...U,uFoot:{value:new T.Vector3()},uTool:{value:new T.Matrix4()}},defines:DEF.defines,vertexShader:TOOL_SHADE_VERT(PROP_VERT.slice(0,PROP_VERT.indexOf('uniform vec3 uSun;'))),fragmentShader:TOOL_SHADE_FRAG,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor});
+ const held=createHeldTools({merge:mergeGeo,mat:propMat,shadow:toolShadeMat,add:(m,order)=>{add(m,order);},height:(x,z)=>inPlot(x,z)?heightAt(x,z):baseAt(z),grooves:()=>({half:sim.rakeR??.45,gap:sim.rakeGap??.18}),board:BRUSH.smooth[0].r});let handAt:P2|null=null;
+ /** once a drawn frame, after the stroke's work: with the pen while it works, under a waiting mouse a little above the sand */
+ function holdTool(dt:number){const s=stroke,on=state.phase==='play'&&!grab.held&&(s?s.tool==='smooth':state.tool==='smooth'&&!!handAt),p=s?[s.qx,s.qz]:handAt;if(!on||!p||!inPlot(p[0],p[1])){if(held.shown)held.hide();return;}
+  held.show({kind:raking('smooth')?'rake':'board',x:p[0],z:p[1],tx:s?.tx??0,tz:s?.tz??0,down:!!s},dt,pose.yaw);}
  const brushR=(tool:SandTool)=>raking(tool)?sim.rakeR??.45:tool==='dig'||tool==='pile'||tool==='smooth'?brushOf(tool).r:tool==='flag'?.3:tool==='wall'?wallEdge(state.size)*.5:.55*towerNow();
- function showRing(p:{x:number;z:number;lift?:number}|null,tool:SandTool){if(!p||!inPlot(p.x,p.z)){ring.visible=false;return;}
+ function showRing(p:{x:number;z:number;lift?:number}|null,tool:SandTool){if(!p||tool==='smooth'/* the tool itself shows how wide it is */||!inPlot(p.x,p.z)){ring.visible=false;return;}
   const r=brushR(tool);ring.visible=true;ring.matrix.compose(tmpV.set(p.x,p.lift===undefined?heightAt(p.x,p.z):groundAt(p.x,p.z)+p.lift,p.z),tmpQ.identity(),tmpS.set(r,1,r));ring.matrixWorldNeedsUpdate=true;}
 
  // ---- the wall's line, the dashed guide, the ghost tower
@@ -292,7 +298,7 @@ export function createSandRoom(ports:SandRoomPorts){
     if(i){const a=l[i-1],dx=q[0]-a[0],dz=q[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1))),c:P2=[a[0]+dx*t,a[1]+dz*t],e=Math.hypot(c[0]-p.x,c[1]-p.z);if(e<ld&&free(c)){ld=e;mid=c;midG=l;}}}
   if(best)return {x:best[0],z:best[1],on:null,guide};if(mid)return {x:mid[0],z:mid[1],on:null,guide:midG};const q=sim.towerPlace(p.x,p.z,undefined,size);return q&&{...q,on:null,guide:null};}
  let hoverAt=0,lastInput=-1e4;
- function hidePreview(){wallGhost.hide();ghost.visible=guideMesh.visible=lineMesh.visible=ring.visible=false;}
+ function hidePreview(){handAt=null;wallGhost.hide();ghost.visible=guideMesh.visible=lineMesh.visible=ring.visible=false;}
  /** The tower that would land here: its ring, a pale ghost, and the wall it joins as a dashed line. */
  function preview(cx:number,cy:number){hoverAt=performance.now();const p=pick(cx,cy),t=p&&towerSpot(p);if(!t){hidePreview();return;}
   const S=towerNow(),g=Math.min(heightAt(t.x,t.z),baseAt(t.z)+towerLift(S)),low=Math.min(g,groundAt(t.x,t.z))-.04;ghost.visible=!t.on?.alive;ghost.matrix.compose(tmpV.set(t.x,low,t.z),tmpQ.identity(),tmpS.set(S,g+TOWER.h*S-low,S));ghost.matrixWorldNeedsUpdate=true;
@@ -340,7 +346,7 @@ export function createSandRoom(ports:SandRoomPorts){
    s.lx=x;s.lz=z;}
   if(last&&raking(s.tool)&&s.gone<.05){/* a tap: a short row of lines, towards you */const u=Math.sin(pose.yaw)*.22,v=Math.cos(pose.yaw)*.22;sim.rake!(s.qx-u,s.qz-v,true);for(let k=-1;k<=2;k++)sim.rake!(s.qx+u*k/2,s.qz+v*k/2);s.did=dirty=true;}
   shake(s,went);if(dt>0){s.v+=(went/dt-s.v)*Math.min(1,dt*12);dab(s,s.qx,s.qz,Math.max(0,1-s.v/.5)*B.rest*dt,true);}}
- function end(cancel=false){const s=stroke;if(!s)return;if(!cancel)work(0,true);stroke=null;hidePreview();sound.lift();/* SAND-8 */
+ function end(cancel=false){const s=stroke;if(!s)return;if(!cancel)work(0,true);stroke=null;hidePreview();if(s.tool==='smooth'&&!s.touch)handAt=[s.x,s.z];sound.lift();/* SAND-8 */
   if(cancel){plan.end(s.did);if(s.did)plan.undo();touched();return;}
   if(s.tool==='tower'){const t=towerSpot(s);if(t?.on&&!t.on.alive){/* a flag on a melted mound: its tower comes back */if(sim.tower(t.x,t.z,Math.max(0,t.on.flag),true,.3,towerNow())!==null)s.did=true;}
    else if(t?.on){t.on.flag=(t.on.flag<0?sim.towers.indexOf(t.on)/* SAND-10: a bare tower gets a flag */:t.on.flag+1)%FLAG_COLOURS.length;s.did=true;}else if(t&&sim.tower(t.x,t.z,sim.towers.length%FLAG_COLOURS.length,true,.3,towerNow())!==null)s.did=true;
@@ -365,7 +371,7 @@ export function createSandRoom(ports:SandRoomPorts){
   else if(pts.size===2){if(grab.held)letGo(grab.held.t<.32||!grab.held.moved);if(stroke)end(performance.now()-stroke.t0<320||!stroke.did);pinch=two();}wake();e.preventDefault();};
  const moved=(e:PointerEvent)=>{if(pan){slide(e.clientX-pan.x,e.clientY-pan.y);pan={x:e.clientX,y:e.clientY};wake();return;}const p=pts.get(e.pointerId);
   if(!p){if(e.pointerType==='mouse'&&state.phase==='play'){measureOnce();if(grab.hoverAt(e.clientX,e.clientY)){cursor('grab');hidePreview();wake();return;}cursor('');}
-   if(e.pointerType==='mouse'&&state.tool==='tower'&&state.phase==='play'){preview(e.clientX,e.clientY);wake();}return;}p.x=e.clientX;p.y=e.clientY;
+   if(e.pointerType==='mouse'&&state.tool==='tower'&&state.phase==='play'){preview(e.clientX,e.clientY);wake();}else if(e.pointerType==='mouse'&&state.tool==='smooth'&&state.phase==='play'){const q=pick(e.clientX,e.clientY);handAt=q&&[q.x,q.z];wake();}return;}p.x=e.clientX;p.y=e.clientY;
   if(pts.size>=2&&pinch){const t=two();pose.zoom=Math.max(.42,Math.min(1.7,pose.zoom*pinch.d/Math.max(20,t.d)));let da=t.a-pinch.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;pose.yaw=Math.max(yawC-.7,Math.min(yawC+.7,pose.yaw-da));slide(t.cx-pinch.cx,t.cy-pinch.cy);pinch=t;fit();wake();}
   else if(grab.held?.id===e.pointerId){grab.move(e.clientX,e.clientY);lastInput=performance.now();wake();}/* SAND-10 */
   else if(stroke&&stroke.id===e.pointerId)strokeMove(e);};
@@ -423,7 +429,7 @@ export function createSandRoom(ports:SandRoomPorts){
   if(state.phase==='play'){if(state.rest&&sim.seaState?.ready(sim.seaTime))set({rest:0});if(state.charging)sim.seaState?.hold(charge(now));if(state.undoHint&&now>undoHintTo)set({undoHint:false});const r=sim.takeReport();if(r)judged(r);}
   if(glide){glide.t=Math.min(1,glide.t+dt/.4);const v=VIEWS()[viewIdx],e=glide.t*glide.t*(3-2*glide.t),f=glide.from;
    pose.yaw=f.yaw+(v.yaw-f.yaw)*e;pose.pitch=f.pitch+(v.pitch-f.pitch)*e;pose.zoom=f.zoom+(v.zoom-f.zoom)*e;pose.tx=f.tx+(v.tx-f.tx)*e;pose.tz=f.tz+(v.tz-f.tz)*e;if(glide.t>=1)glide=null;}
-  placeCamera();grab.frame(dt);/* SAND-10: with this picture's camera and the newest pointer position */if(Math.hypot(grab.goalAt.x-goalAt.x,grab.goalAt.z-goalAt.y)>.005){goalAt.set(grab.goalAt.x,grab.goalAt.z);shade?.update();}/* its shadow goes along, in the hand too */U.uEye.value.copy(cam.position).applyMatrix4(inv);draw();
+  holdTool(dt);placeCamera();grab.frame(dt);/* SAND-10: with this picture's camera and the newest pointer position */if(Math.hypot(grab.goalAt.x-goalAt.x,grab.goalAt.z-goalAt.y)>.005){goalAt.set(grab.goalAt.x,grab.goalAt.z);shade?.update();}/* its shadow goes along, in the hand too */U.uEye.value.copy(cam.position).applyMatrix4(inv);draw();
   // SAND-9: frames that keep coming late while only the plot runs: a lighter tier (the field, the water and the undo steps move over)
   if(eng.fit&&state.phase==='play'&&live&&gap>0&&still>3){slow=gap>interval*1.65?slow+1:Math.max(slow<0?slow:0,slow-.35);if(slow<0)slow++;if(slow>40&&!stroke&&!grab.held&&!sim.rising)slow=eng.lighter()?-150:0;}
 
@@ -466,7 +472,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();openShore(null);shade?.dispose();froth.dispose();U.uRipple.value.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();openShore(null);shade?.dispose();froth.dispose();U.uRipple.value.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();held.dispose();toolShadeMat.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */

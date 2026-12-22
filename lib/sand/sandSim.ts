@@ -40,7 +40,9 @@ export type SandHook={/** a bucket tower, `k` (0..1) of the way up */tower(x:num
 /** A piece of wall: x0, z0, x1, z1, size. Pieces that join end to start are one wall (wallRuns). */
 export type SandWallSeg=[number,number,number,number,WallSize];
 /** The goal the defence protects (metres): the coach watches whether the ball there stays dry. */
-export const GOAL={x:8,z:10.2,r:.75} as const;
+export const GOAL={x:8,z:8.7/* Dec 22 (owner: "see more water, or move the sand castle to the water more"): it was 10.2, every castle with it (sandSpots.ts NEARER) */,r:.75} as const;
+/** ... and where it stands at a spot: on a sandbar the middle of the crest is its place, the sea is on both sides there. */
+export const goalHome=(bar=false)=>({x:GOAL.x as number,z:bar?10.2:GOAL.z as number});
 /** The ball's first place, this far out from the goal: clear of the bar from the sea and from the land (SAND-16; it was .25, half behind the bar). */
 export const BALL_OUT=.65;
 /** The open sea: this many metres from the sea edge (and the two side columns) are held at sea level. */

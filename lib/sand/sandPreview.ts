@@ -10,9 +10,9 @@
  *    sheet 1 cm over it, with the light and shade its slopes have.
  */
 import * as T from 'three';
-import {BALL_HOME,BALL_R} from './sandProps';
+import {BALL_R} from './sandProps';
 import {propShapes,type Part} from './sandPropShapes';
-import {GOAL,TOWER_FOOT,towerSize,flagSize,WALLS,wallAt,wallEdge,wallPhase,crenAt,baseAt} from './sandSim';
+import {goalHome,BALL_OUT,TOWER_FOOT,towerSize,flagSize,WALLS,wallAt,wallEdge,wallPhase,crenAt,baseAt} from './sandSim';
 import {distanceToLand} from '../town/landmass';
 import {spotToWorld,type PreviewField,type SandSpot} from './sandSpots';
 
@@ -42,7 +42,7 @@ const BUCKET=[12.4,10.6] as const;export const hasBucket=(f:PreviewField)=>f.up(
 /** The net throws no shadow, nor does low sand (its shadow was hard flat patches on the beach): fewer triangles in the shadow pass too. */
 export function shadowWithoutNet(m:T.Mesh){m.onBeforeShadow=()=>{const g=m.geometry,u=g.userData as {low:number;solid:number};g.setDrawRange(u.low,u.solid-u.low);};m.onAfterShadow=()=>{m.geometry.setDrawRange(0,Infinity);};}
 /** The goal's frame as island obstacles: nobody walks through its posts or its back. */
-export function goalObstacles(spot:SandSpot){const g=[GOAL.x,GOAL.z];return ([[-.9,.1],[.9,.1],[-.9,.4],[.9,.4],[-.9,.7],[-.45,.7],[0,.7],[.45,.7],[.9,.7]] as const).map(([u,w])=>{const p=spotToWorld(spot,g[0]+u,g[1]+w);return {x:p.x,z:p.z,w:.2,d:.2,cornerRadius:.1};});}
+export function goalObstacles(spot:SandSpot){const h=goalHome(!!spot.bar),g=[h.x,h.z];return ([[-.9,.1],[.9,.1],[-.9,.4],[.9,.4],[-.9,.7],[-.45,.7],[0,.7],[.45,.7],[.9,.7]] as const).map(([u,w])=>{const p=spotToWorld(spot,g[0]+u,g[1]+w);return {x:p.x,z:p.z,w:.2,d:.2,cornerRadius:.1};});}
 
 /** All at once (tests, tools). */
 export function previewGeometry(spot:SandSpot,f:PreviewField,sunOffset:V3,size=PREVIEW_WIDE):T.BufferGeometry{const it=build(spot,f,sunOffset,size);for(;;){const r=it.next();if(r.done)return r.value;}}
@@ -60,7 +60,7 @@ function* groundWork(spot:SandSpot,x0:number,z0:number,x1:number,z1:number):Gene
  const inland=(x:number,z:number)=>{const u=Math.max(0,Math.min(n-1.001,(x-x0)/E)),v=Math.max(0,Math.min(m-1.001,(z-z0)/E)),i=u|0,j=v|0,p=u-i,q=v-j,c=j*n+i;return (D[c]*(1-p)+D[c+1]*p)*(1-q)+(D[c+n]*(1-p)+D[c+n+1]*p)*q;};
  return {inland,land:(x:number,z:number)=>Math.max(-1.2,slope*Math.min(0,inland(x,z)))};}
 function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Generator<undefined,T.BufferGeometry>{
- const goal=[GOAL.x,GOAL.z],ball=[BALL_HOME.x,BALL_HOME.z],A=f.area,raw=f.loose??f.up;
+ const home=goalHome(!!spot.bar),goal=[home.x,home.z],ball=[home.x,home.z-BALL_OUT],A=f.area,raw=f.loose??f.up;
  // ---- the sun, in plot axes
  const ix=-spot.sx,iz=-spot.sz,sl=Math.hypot(...sunOffset),wx=sunOffset[0]/sl,wz=sunOffset[2]/sl,sun:V3=[wx*iz-wz*ix,sunOffset[1]/sl,wx*ix+wz*iz],flat=Math.hypot(sun[0],sun[2]),
   /* Dec 22: how squarely a face meets the sun, 0..1. The island's light is even over all that is lit: seen with the sun behind you a tower had no round side and was lost in the sand (the building view's bands) */facing=(x:number,y:number,z:number)=>ss(0,.72,(x*sun[0]+y*sun[1]+z*sun[2])/(Math.hypot(x,y,z)||1));

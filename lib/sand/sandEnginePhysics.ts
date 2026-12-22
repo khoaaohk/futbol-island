@@ -13,7 +13,7 @@
 import * as T from 'three';
 import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
 import {PHYS_SEA,waveOf,sandGround as openGround,barGround,type SandWave as PhysWave} from './sandPhysicsCore';
-import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,towerGoal,towerSize,towerLift,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
+import {GOAL,goalHome,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,towerGoal,towerSize,towerLift,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
 import {digBank,BANK_R,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,viewsAt,TALL_BACK} from './sandArea';
@@ -77,7 +77,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
- /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-BALL_OUT};
+ /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal=goalHome(!!bar),ball={x:goal.x,z:goal.z-BALL_OUT};
  const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,bar,rocks:ctx.rocks?.filter(r=>r.x>area.x0-r.r&&r.x<area.x0+area.w+r.r),cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
  let phys=make();
 
@@ -206,7 +206,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
 
  /** a dig or smooth stroke that starts here is meant for the wall or tower */
  const onBuilt=(x:number,z:number)=>phys.builtAt(x,z)>.1&&(towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<.5*towerSize(t))||walls.some(w=>{const a=w[2]-w[0],b=w[3]-w[1],L=a*a+b*b,k=L>1e-9?Math.max(0,Math.min(1,((x-w[0])*a+(z-w[1])*b)/L)):0;return Math.hypot(x-w[0]-a*k,z-w[1]-b*k)<wallEdge(w[4]);}));
- const play:SandPlay={goal,ball,place,onBuilt,towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rake,get rakeR(){return tines().half;},rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
+ const play:SandPlay={goal,ball,place,onBuilt,towers,walls,crumbs,tower,wallPath,dig,pile,smooth,rake,get rakeR(){return tines().half;},get rakeGap(){return tines().gap;},rise,settle,snap:near,flagAt:(x,z)=>near(x,z,TOWER.r*2.2),canAdd,towerFits,towerPlace,nearest,towerHealth,startWaves,stopWaves,bigWave,takeReport:()=>reports.shift()??null,
   get seaState(){return sea?seaState:null;},get rising(){return rising.length;},get asleep(){return calm;},get crumbCount(){return crumbCount;},get sea(){return PHYS_SEA;},get seaTime(){return seaTime;}};
  let calm=false,wasMix=-1;
  return {kind:'physics',area,get cell(){return phys.cell;},play,plan,maxTowers:240,

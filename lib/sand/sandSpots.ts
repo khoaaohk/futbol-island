@@ -5,7 +5,7 @@
  * Every pre-built castle is a DEFENSIVE SHAPE with a football name and ONE flaw to find and fix; the plot is in beach metres
  * (x along the shore 0..16, z from the sea 0..12, the goal at 8, 10.2).
  */
-import {createSandSim,groundAt,GRID_LIGHT,SAND_W,SAND_D,WALLS,TOWER,type SandSim,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
+import {createSandSim,groundAt,GRID_LIGHT,SAND_W,SAND_D,WALLS,TOWER,GOAL,type SandSim,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
 import {bilinear,PLAIN,packShore,shoreGround,barGround,type Shore,type SeaFeel} from './sandPhysicsCore';
 
 export type SandPreset={towers:readonly (readonly [number,number,number])[];walls:readonly (readonly [number,number,number,number,WallSize])[];
@@ -17,7 +17,11 @@ export type SandSpot={id:string;/** island position of the plot point (8, 9.5): 
 
 const W=(a:number,b:number,c:number,d:number,s:WallSize)=>[a,b,c,d,s] as const;
 /* SAND-13 (Dec 21 2026): eight, after an audit of every shore (_recovery-nov20/SAND-13.md). An id stays when its beach moves. */
-export const SAND_SPOTS:readonly SandSpot[]=[
+/** Dec 22 (owner: "the views need to see more water, or move the sand castle to the water more"): every castle on a beach stands this much nearer
+ * the sea than its numbers below say, its goal and ball with it (sandSim.ts GOAL). palm-coast's line was the nearest already. */
+const NEARER=1.5,NEARER_AT:Record<string,number>={'palm-coast':.7,sandbar:0};
+const nearer=(s:SandSpot):SandSpot=>{const d=NEARER_AT[s.id]??NEARER,p=s.preset,z=(v:number)=>+(v-d).toFixed(3);return d?{...s,preset:{...p,towers:p.towers.map(t=>[t[0],z(t[1]),t[2]] as const),walls:p.walls.map(w=>[w[0],z(w[1]),w[2],z(w[3]),w[4]] as const),...(p.digs?{digs:p.digs.map(g=>[g[0],z(g[1]),g[2],z(g[3]),g[4],g[5]] as const)}:{})}}:s;};
+export const SAND_SPOTS:readonly SandSpot[]=([
  {id:'north-west',/* SAND-13: 2.6 m inland: the coast here moved with the new stadium, the castle stood in the sea */x:-132.88,z:-217.47,y:-.105,sx:-.0553,sz:-.9985,back:20.5,/* wide and gentle, long lazy waves */shore:{lobes:[[1.1,1,7]],tilt:.05,shift:2.4,cusps:.7,face:-.028,deep:.56},feel:{height:.9,long:1.5,gap:1.35,slant:.6},
   place:'North Beach',title:'Back four',
   lesson:'Four defenders in a line. Look between the two in the middle.',
@@ -49,7 +53,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
  {id:'sandbar',x:610.55,z:-29,y:-.12,sx:-.9874,sz:.1584,back:21,bar:true,place:'Summit Sandbar',title:'Full-backs',
   lesson:'Attacks come down both wings. One side has a gap.',
   preset:{towers:[[5.6,7.7,2],[10.4,7.7,2],[5.6,12.3,0],[10.4,12.3,0]],walls:[W(5.6,7.7,10.4,7.7,'m'),W(5.6,12.3,7.1,12.4,'m'),W(8.9,12.4,10.4,12.3,'m')]}},
-];
+] as readonly SandSpot[]).map(nearer);
 export const sandSpot=(id:string)=>SAND_SPOTS.find(s=>s.id===id)??null;
 /** Plot metres -> island metres at a spot (the plot's x runs along the shore, its z runs inland). */
 export function spotToWorld(s:SandSpot,px:number,pz:number){const ix=-s.sx,iz=-s.sz,ax=iz,az=-ix,u=px-8,v=pz-9.5;return {x:s.x+ax*u+ix*v,z:s.z+az*u+iz*v};}
@@ -88,13 +92,13 @@ export const seen=(what:SandHint)=>{try{store()?.setItem(`fi2-sand-${what}`,'1')
 /** SAND-14: where the first-visit hand draws its wall: on free, dry sand in the middle of the picture, never over the castle that stands there. */
 export function handLine(towers:readonly {x:number;z:number}[],walls:readonly (readonly [number,number,number,number,...unknown[]])[],ground:(x:number,z:number)=>number,sea=-.2):readonly [readonly [number,number],readonly [number,number]]{
  const from=(x:number,z:number,w:readonly [number,number,number,number,...unknown[]])=>{const u=w[2]-w[0],v=w[3]-w[1],k=Math.max(0,Math.min(1,((x-w[0])*u+(z-w[1])*v)/(u*u+v*v||1)));return Math.hypot(x-w[0]-u*k,z-w[1]-v*k);};let best:readonly [readonly [number,number],readonly [number,number]]=[[6,6.2],[10,6.2]],most=-9;
- for(const z of [6.2,5.7,8.3,7.4,13])for(const x of [6,5,7]){let free=9;for(let k=0;k<=8;k++){const X=x+k*.5;for(const t of towers)free=Math.min(free,Math.hypot(t.x-X,t.z-z)-.2);for(const w of walls)free=Math.min(free,from(X,z,w));free=Math.min(free,Math.hypot(X-8,z-10.2),(ground(X,z)-sea-.03)*12);}if(free>=1)return [[x,z],[x+4,z]];if(free>most){most=free;best=[[x,z],[x+4,z]];}}
+ for(const z of [6.2,5.7,8.3,7.4,11.2,13])for(const x of [6,5,7]){let free=9;for(let k=0;k<=8;k++){const X=x+k*.5;for(const t of towers)free=Math.min(free,Math.hypot(t.x-X,t.z-z)-.2);for(const w of walls)free=Math.min(free,from(X,z,w));free=Math.min(free,Math.hypot(X-8,z-GOAL.z),(ground(X,z)-sea-.03)*12);}if(free>=1)return [[x,z],[x+4,z]];if(free>most){most=free;best=[[x,z],[x+4,z]];}}
  return best;}
 /** Count a paid run today; false once the day's paid runs are used. */
 export function takePaidRun(day:string):boolean{const all=readSave(),p=all.paid&&all.paid.day===day?all.paid:{day,n:0};if(p.n>=SAND_PAID_RUNS_PER_DAY)return false;all.paid={day,n:p.n+1};writeSave(all);return true;}
 
 /** The castle as the island shows it: the built bump (m above the beach) on a coarse grid over the middle of the plot + the towers. */
-export const PREVIEW={x0:3.5,x1:12.5,z0:5,z1:11.75,step:.25} as const;
+export const PREVIEW={x0:3.5,x1:12.5,z0:4,z1:11.75,step:.25} as const;
 export type PreviewField={x0:number;z0:number;nx:number;nz:number;bump:Float32Array;towers:SandTower[];/** SAND-19: what sandPreview.ts models: the walls as they were drawn, the sand over (+) or under (-) the beach, and where it was touched */walls:readonly SandWallSeg[];up:(x:number,z:number)=>number;area:{x0:number;z0:number;w:number;d:number};/** how firmly packed, 0..1 */pack:(x:number,z:number)=>number;/** the sand without the walls: they are pressed into it from their lines (the coach's castle, a coarse save) */loose?:(x:number,z:number)=>number};
 /** The sim's sand over its own beach, read smoothly. */
 const simUp=(sim:SandSim)=>{const {cols,rows}=sim.grid,d=new Float32Array(cols*rows);for(let i=0;i<d.length;i++)d[i]=sim.h[i]-sim.base[i];return (x:number,z:number)=>bilinear(d,cols,rows,Math.max(0,Math.min(cols-1,x/sim.cell-.5)),Math.max(0,Math.min(rows-1,z/sim.cell-.5)));};

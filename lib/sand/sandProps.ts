@@ -8,13 +8,13 @@
  *    things that step moved, so taking back a wall does not move a ball that rolled off since;
  *  - like the castle they are not kept: every visit starts from the first places (owner, Dec 22).
  */
-import {GOAL,BALL_OUT,TOWER,towerGoal,towerSize,wallEdge,type SandTower,type SandWallSeg} from './sandSim';
+import {GOAL,goalHome,BALL_OUT,TOWER,towerGoal,towerSize,wallEdge,type SandTower,type SandWallSeg} from './sandSim';
 
 export type Spot={x:number;z:number};
 /** Never changed in place (undo steps share them): a moved flag is a new object. */
 export type FreeFlag={readonly x:number;readonly z:number;readonly flag:number;/** SAND-4: a big wave has it: 0..1 fallen over, 0..1 carried off */readonly tip?:number;readonly away?:number};
 export type PropKind='goal'|'ball'|'flag';
-export const NO_FLAG=-1,BALL_HOME={x:GOAL.x,z:GOAL.z-BALL_OUT} as const,BALL_R=.17,MAX_FREE=60,/** rest water a thing may stand in (m) */SHALLOW=.2;
+export const NO_FLAG=-1,BALL_R=.17,MAX_FREE=60,/** rest water a thing may stand in (m) */SHALLOW=.2;
 type Places={goal:Spot;ball:Spot;flags:FreeFlag[]};
 export type PropsStep={now:Places;built:Places;/** a step that covers everything (a sent wave, Reset) */all:boolean;/** what this step moved */did:Set<PropKind>};
 /** What the plan's undo list and Reset need of them. */
@@ -31,7 +31,7 @@ const inGoal=(g:Spot,x:number,z:number,pad:number)=>Math.abs(x-g.x)<.94+pad&&z-g
 const same=(a:Spot,b:Spot)=>Math.abs(a.x-b.x)<.005&&Math.abs(a.z-b.z)<.005;
 
 export function createSandProps(world:PropsWorld){
- const {area:A}=world,first=():Places=>({goal:{x:GOAL.x,z:GOAL.z},ball:{...BALL_HOME},flags:[]}),copy=(p:Places):Places=>({goal:{...p.goal},ball:{...p.ball},flags:p.flags.slice()});
+ const {area:A}=world,home=goalHome(!!world.bar),first=():Places=>({goal:{...home},ball:{x:home.x,z:home.z-BALL_OUT},flags:[]}),copy=(p:Places):Places=>({goal:{...p.goal},ball:{...p.ball},flags:p.flags.slice()});
  let now=first(),built=first(),step:PropsStep|null=null;
  const tell=()=>world.place(now.goal,now.ball),did=(k:PropKind)=>{step?.did.add(k);};
  /** On this beach, not in deep water, not in an umbrella. */

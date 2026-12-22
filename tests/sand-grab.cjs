@@ -27,22 +27,22 @@ ok('1 places',()=>{const {props,sim}=beach();for(const [x,z] of [[2,6],[13,5],[8
  assert.equal(props.nearest('ball',NaN,3),null);const t=performance.now();for(let i=0;i<50;i++)props.nearest('goal',7.9,7.6);assert.ok((performance.now()-t)/50<8,'cheap');});
 
 ok('2 undo, reset, delete',()=>{for(const g of [S.GRID_FINE,S.GRID_LIGHT]){const {props,plan,step,sim}=beach(preset,g),h=sim.h.slice();step(()=>props.moveGoal({x:3,z:9}));step(()=>props.moveBall({x:12,z:5}));at(props.goal,3,9);at(sim.goal,3,9);at(sim.ball,12,5);
-  assert.ok(plan.mine&&plan.canUndo);step(()=>sim.dig(8,5,.46,.3));props.drift(12.5,5.5);plan.undo();at(props.ball,12.5,5.5,'taking back a dig leaves the ball where the sea put it');plan.undo();at(props.ball,8,9.55);at(props.goal,3,9,'one step = one thing');plan.undo();at(props.goal,8,10.2);at(sim.goal,8,10.2);assert.ok(!plan.canUndo&&sim.h.every((v,i)=>Math.abs(v-h[i])<1e-5));
+  assert.ok(plan.mine&&plan.canUndo);step(()=>sim.dig(8,5,.46,.3));props.drift(12.5,5.5);plan.undo();at(props.ball,12.5,5.5,'taking back a dig leaves the ball where the sea put it');plan.undo();at(props.ball,8,8.05);at(props.goal,3,9,'one step = one thing');plan.undo();at(props.goal,8,8.7);at(sim.goal,8,8.7);assert.ok(!plan.canUndo&&sim.h.every((v,i)=>Math.abs(v-h[i])<1e-5));
   // delete and back
   const t=sim.towers[0],c=t.flag;let f;step(()=>{f=props.moveFlag(t,{x:3,z:5});});assert.equal(sim.towers[0].flag,-1);assert.deepEqual(props.flags,[{x:3,z:5,flag:c}]);step(()=>props.moveFlag(f,null));assert.equal(props.flags.length,0);plan.undo();assert.equal(props.flags.length,1);step(()=>props.moveFlag(sim.towers[1],null));assert.equal(sim.towers[1].flag,-1);plan.undo();assert.equal(sim.towers[1].flag,1);
   // reset: nothing to mend = the beach's first shape, everything home, and Undo brings it back
-  step(()=>props.moveGoal({x:4,z:9.4}));assert.equal(plan.reset(preset),'fresh');at(props.goal,8,10.2);at(sim.goal,8,10.2);assert.equal(props.flags.length,0);assert.deepEqual(sim.towers.map(q=>q.flag),preset.towers.map(q=>q[2]));plan.undo();at(props.goal,4,9.4);assert.equal(props.flags.length,1);assert.equal(sim.towers[0].flag,-1);
+  step(()=>props.moveGoal({x:4,z:9.4}));assert.equal(plan.reset(preset),'fresh');at(props.goal,8,8.7);at(sim.goal,8,8.7);assert.equal(props.flags.length,0);assert.deepEqual(sim.towers.map(q=>q.flag),preset.towers.map(q=>q[2]));plan.undo();at(props.goal,4,9.4);assert.equal(props.flags.length,1);assert.equal(sim.towers[0].flag,-1);
   // something to mend: the castle as built, the things as put
-  props.drift(2,4);props.wash(props.flags[0]);for(let i=0;i<sim.h.length;i++)if(sim.h[i]-sim.base[i]>.3)sim.h[i]-=.25;assert.equal(plan.reset(preset),'mended');at(props.goal,4,9.4);at(props.ball,8,9.55,'the ball is back');assert.equal(props.flags.length,1,'and the flag the sea took');assert.equal(sim.towers[0].flag,-1);
+  props.drift(2,4);props.wash(props.flags[0]);for(let i=0;i<sim.h.length;i++)if(sim.h[i]-sim.base[i]>.3)sim.h[i]-=.25;assert.equal(plan.reset(preset),'mended');at(props.goal,4,9.4);at(props.ball,8,8.05,'the ball is back');assert.equal(props.flags.length,1,'and the flag the sea took');assert.equal(sim.towers[0].flag,-1);
   // a sent wave: Undo brings all of it back
-  plan.mark();props.drift(5,3);props.wash(props.flags[0]);plan.undo();at(props.ball,8,9.55);assert.equal(props.flags.length,1);}});
+  plan.mark();props.drift(5,3);props.wash(props.flags[0]);plan.undo();at(props.ball,8,8.05);assert.equal(props.flags.length,1);}});
 
 ok('3 flags',()=>{const {props,sim,step}=beach(),[a,b]=sim.towers;assert.equal(props.bare(a.x,a.z),null);let f;step(()=>{f=props.moveFlag(a,{x:2,z:9});});assert.equal(props.bare(a.x+.2,a.z),a);step(()=>{f=props.moveFlag(b,a);});assert.equal(f,a);assert.equal(a.flag,1);assert.equal(b.flag,-1);
  step(()=>{f=props.paint(a,6);});assert.equal(a.flag,2);step(()=>{f=props.paint(props.flags[0],6);});assert.equal(f.flag,1);assert.equal(props.flags.length,1);step(()=>props.moveFlag(f,b));assert.equal(b.flag,1);assert.equal(props.flags.length,0);
  for(let i=0;i<R.MAX_FREE+5;i++)step(()=>{a.flag=i%6;props.moveFlag(a,{x:1+i*.2,z:4});});assert.equal(props.flags.length,R.MAX_FREE,'never more than can be drawn');});
 
-ok('5 the ground follows',()=>{const {props,sim,step}=beach(empty);assert.ok(!sim.canAdd(8,10.2)&&!sim.canDig(8,10.2)&&!sim.towerFits(8,9.2));step(()=>props.moveGoal({x:3.5,z:8}));assert.ok(sim.canAdd(8,10.2)&&sim.canDig(8,10.2)&&sim.towerFits(8,10.2),'free where it stood');assert.ok(!sim.canAdd(3.5,8)&&!sim.canDig(3.5,8)&&!sim.towerFits(3.5,8),'the new place is kept');
- assert.ok(sim.tower(8,10.2,0)>0);assert.ok(sim.tower(3.5,8,0)>0);const t=sim.towers[1];assert.ok(Math.hypot(t.x-3.5,t.z-8)>=S.TOWER_GOAL,'a tap on it builds beside it');assert.ok(sim.wallPath([[8,10],[9.5,10.4]],'m')>0);
+ok('5 the ground follows',()=>{const {props,sim,step}=beach(empty);assert.ok(!sim.canAdd(8,8.7)&&!sim.canDig(8,8.7)&&!sim.towerFits(8,7.7));step(()=>props.moveGoal({x:3.5,z:8}));assert.ok(sim.canAdd(8,8.7)&&sim.canDig(8,8.7)&&sim.towerFits(8,8.7),'free where it stood');assert.ok(!sim.canAdd(3.5,8)&&!sim.canDig(3.5,8)&&!sim.towerFits(3.5,8),'the new place is kept');
+ assert.ok(sim.tower(8,8.7,0)>0);assert.ok(sim.tower(3.5,8,0)>0);const t=sim.towers[1];assert.ok(Math.hypot(t.x-3.5,t.z-8)>=S.TOWER_GOAL,'a tap on it builds beside it');assert.ok(sim.wallPath([[8,8.5],[9.5,8.9]],'m')>0);
  for(const [x,z] of [[1.2,8],[14.8,11],[8,11.1],[8,1.6]]){step(()=>props.moveGoal(props.nearest('goal',x,z)));const q=sim.nearest(sim.goal.x,sim.goal.z,2.5);assert.ok(q&&sim.canAdd(q.x,q.z),'also at the edge');}});
 
 ok('6 the dry ball',()=>{const run=(ball,secs=30)=>{const {props,sim,step}=beach(empty);step(()=>props.moveBall(ball));sim.startWaves(3,0);for(let i=0;i<30*3;i++)sim.step(1/30);sim.bigWave(.4);let r=null;for(let i=0;i<30*secs&&!(r&&r.sent);i++){sim.step(1/30);r=sim.takeReport()??r;}assert.ok(r&&r.sent);return r.dry;};
@@ -59,14 +59,14 @@ ok('9 the hand',()=>{const {props,sim,step,plan}=beach();const cam=new T.Perspec
  const sync=()=>{drawn.length=0;for(const t of sim.towers)if(t.flag>=0&&!g.hides(t))drawn.push({t,x:t.x,y:t.g+t.h-.05,z:t.z});};sync();const ballPx=()=>scr(props.ball.x,height(props.ball.x,props.ball.z)+.17,props.ball.z),goal=()=>scr(props.goal.x+.6,height(props.goal.x,props.goal.z)+.5,props.goal.z+.1);
  const drag=(p,q,touch=false)=>{plan.begin();assert.ok(g.press(1,p.x,p.y,touch));for(let i=1;i<=6;i++){g.move(p.x+(q.x-p.x)*i/6,p.y+(q.y-p.y)*i/6);g.frame(1/60);}const r=g.release();plan.end(r.did);for(let i=0;i<30;i++)g.frame(1/60);assert.ok(!g.busy);return r;};
  // open sand: the tool works
- for(const [x,z] of [[2,6],[13,5],[8,4],[8,8.7]]){const p=scr(x,height(x,z),z);assert.ok(!g.press(1,p.x,p.y,true),`sand at ${x}, ${z}`);}
+ for(const [x,z] of [[2,6],[13,5],[8,4],[8,7.2]]){const p=scr(x,height(x,z),z);assert.ok(!g.press(1,p.x,p.y,true),`sand at ${x}, ${z}`);}
  // the ball lies in front of the goal and wins; 44 px for a finger
  let p=ballPx();assert.ok(g.press(1,p.x,p.y,false));assert.equal(g.held.kind,'ball');const y0=meshes[1].matrix.elements[13];g.frame(1/60);const y1=meshes[1].matrix.elements[13];g.frame(1/60);assert.ok(meshes[1].matrix.elements[13]>y0+.08&&y1>0,'it is up within two frames');assert.equal(g.release().did,false,'a tap moves nothing');for(let i=0;i<30;i++)g.frame(1/60);
  assert.ok(g.press(1,p.x,p.y+21,true)&&g.held.kind==='ball','21 px off still counts for a finger');g.release(true);
  p=goal();assert.ok(g.press(1,p.x,p.y,false));assert.equal(g.held.kind,'goal');g.move(p.x+60,p.y+20);g.frame(1/60);const e=meshes[0].matrix.elements;assert.ok(Math.hypot(e[12]-props.goal.x,e[14]-props.goal.z)>.3,'the goal is off its place');at(g.goalAt,e[12],e[14]);/* its shadow is under it */g.release(true);for(let i=0;i<40;i++)g.frame(1/60);at(g.goalAt,props.goal.x,props.goal.z);
  // move the ball: it lands where the finger goes, its foot as far from the finger as at the press
  const to=scr(3,S.baseAt(5.5),5.5);let r=drag(ballPx(),{x:to.x,y:to.y-14});assert.ok(r.did&&r.kind==='ball');near(props.ball.x,3,.5,'x');near(props.ball.z,5.5,.7,'z');
- r=drag(goal(),{x:goal().x-280,y:goal().y});assert.ok(r.did&&Math.abs(props.goal.x-8)>1.5);plan.undo();sync();at(props.goal,8,10.2);
+ r=drag(goal(),{x:goal().x-280,y:goal().y});assert.ok(r.did&&Math.abs(props.goal.x-8)>1.5);plan.undo();sync();at(props.goal,8,8.7);
  // flags: a tap = the next colour; a drag takes it off; the bin
  const top=()=>scr(sim.towers[0].x,sim.towers[0].g+sim.towers[0].h+.4,sim.towers[0].z);p=top();plan.begin();assert.ok(g.press(1,p.x,p.y,true));assert.equal(g.held.kind,'flag');r=g.release();plan.end(r.did);assert.ok(r.did);assert.equal(sim.towers[0].flag,1);for(let i=0;i<30;i++)g.frame(1/60);
  const s=scr(2.5,S.baseAt(6),6);r=drag(top(),{x:s.x,y:s.y-20});assert.ok(r.did);assert.equal(sim.towers[0].flag,-1);assert.equal(props.flags.length,1);assert.equal(bins.at(-1),null,'the bin goes away');assert.ok(bins.some(b=>b&&!b.hot));

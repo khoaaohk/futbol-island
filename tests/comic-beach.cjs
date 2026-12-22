@@ -49,6 +49,7 @@ for(const kind of ["post","torch","jar"]){const l=K.beachLantern(5,kind);ok('glo
  //    from the camera (lib/graphics/farFade.ts), marks lying flat are out of the shadow pass, each place has a density knob. Pinned so
  //    the saving is guarded and nothing a player reads from afar ever fades.
  {const F=L('lib/graphics/farFade.ts').FAR_FADE;assert.ok(F.from>=60&&F.to<=90&&F.to>F.from,'far fade starts beyond the play camera\'s near field (~40 m past the player)');
+  for(const d of D.COMIC_BEACHES)assert.ok(!d.rows.some(r=>r[0]==='castle'),d.id+': only castles one can play stand on the island (owner Dec 22)');
   for(const k of ['sign','parasol','lounger','deckChair','lifeguard','surfRack','iceStand','tree','pitch','castle'])assert.ok(!D.FAR_FADE_KITS.has(k),k+' never fades');
   for(const k of D.NO_SHADOW_KITS)assert.ok(['prints','gull','drag','seaweed','starfish'].includes(k),k+': only flat kits leave the shadow pass');
   const pins={'nutmeg-cove':{total:8300,shadow:7800,fade:5300},'kick-about-sands':{total:24200,shadow:22700,fade:16000},'golden-goal-beach':{total:15000,shadow:14600,fade:9200},'long-ball-beach':{total:9200,shadow:8700,fade:5400}};/* rows only (fences, lamps apart); measured Nov 28 */

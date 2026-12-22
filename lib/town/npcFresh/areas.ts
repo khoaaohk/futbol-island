@@ -32,7 +32,7 @@ export const FRESH_AREA_POOLS:Record<string,NpcFresh>={
    {id:'c-beach-first-touch',prompt:'The ball drops from the air onto bumpy sand. What is usually the safest first touch?',options:['Let it bounce twice and hope','Kick it as hard as you can','Cushion it before it lands'],correct:2,right:'Yes. Catching the ball softly on your foot or thigh before it hits the sand keeps it under control.',wrong:'Bumpy sand makes bounces unpredictable. A soft cushion in the air keeps the ball where you want it.'},
    {id:'c-beach-teamwork',prompt:'Your teammate is tired after a long sprint on the sand. What helps the team most?',options:['Tell them to run faster','Cover their space for a moment','Stop playing until they recover'],correct:1,right:'Right. Covering for a tired teammate keeps the team safe while they catch their breath.',wrong:'Teammates help each other. Covering their space for a moment is smarter than telling them off or stopping the game.'}
   ],
-  openers:['Sandy feet and sunny skies! Want a quick beach football question while the waves roll in?','Watch out for the sandcastle behind you. Now, shall we talk football by the water?','The breeze is perfect for a beach chat. I have something new to tell you today.'],
+  openers:['Sandy feet and sunny skies! Want a quick beach football question while the waves roll in?','Have you built a sand castle on the beach yet? Now, shall we talk football by the water?','The breeze is perfect for a beach chat. I have something new to tell you today.'],
   returning:['You found the beach again! You once asked "{topic}", so here is a fresh one.','Welcome back to the sand. I still remember you asking "{topic}" last time.']
  },
  pier:{

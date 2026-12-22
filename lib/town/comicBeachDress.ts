@@ -6,7 +6,7 @@ import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields insi
  * per beach (both share one 1024 x 512 atlas texture and one material): +1 draw call a beach, +1 texture island-wide.
  *
  *  - "Nutmeg Cove", the beach in front of the Cafe by the Sea on Coral Cay: small and lantern-lit. A rope-and-post path to the cafe
- *    steps between two lantern posts, a shade tree with deck chairs on the lawn's edge, a sandcastle, a kite, towels in the cafe's
+ *    steps between two lantern posts, a shade tree with deck chairs on the lawn's edge, a kite, towels in the cafe's
  *    colours, storm lanterns on the sand, a crab by the tide line.
  *  - "Kick-About Sands", North Beach beside the station: big and sporty. A scuffed kick-about pitch with flip-flop goals, the
  *    keeper's (lifeguard) chair, a surfboard rack, the Hat-Trick Ices cart, a row of parasols with loungers and deck chairs, a
@@ -49,6 +49,7 @@ export type BeachKitName=keyof typeof BEACH_KITS;
  *  and torch lanterns 'lamp'. Everything else (shells, towels, castles, marks, kites...) has no collider: a ball never touches it. */
 export const BEACH_REACT:Partial<Record<BeachKitName,DressKind>>={parasol:'post'/* a rigid rock on its pole, wooden tap (seat-view counts 'sign' rows as boards) */,lounger:'bench',deckChair:'bench'/* lifeguard: untagged (kick-react2: shots pass through its frame, it could never react) */,surfRack:'bike',sign:'sign',iceStand:'stall',tree:'tree'};
 export const BEACH_SOLID:Partial<Record<BeachKitName,readonly [number,number]>>={parasol:[.3,.3],lounger:[.7,1.9],deckChair:[.6,.8],lifeguard:[1.6,1.9],surfRack:[3,.8],sign:[2.5,.3],iceStand:[1.7,1.1],tree:[.6,.6]};
+/** Dec 22 2026 (owner): no 'castle' rows: every sand castle on the island can be played (lib/sand/sandSpots.ts). */
 /** [kit, x, z, yaw, a, b, tilt]: yaw turns the kit's front (+z) toward (sin yaw, cos yaw); tilt leans it (parasols). */
 export type BeachRow=readonly [kit:BeachKitName,x:number,z:number,yaw?:number,a?:number,b?:number,tilt?:number];
 export type BeachSigns={name:readonly number[];rules:readonly number[]};
@@ -64,6 +65,8 @@ export type BeachDef={id:string;rows:readonly BeachRow[];
  dist:(x:number,z:number)=>number;land:(x:number,z:number)=>boolean;clear?:(x:number,z:number)=>boolean;
  /** shore scatter: n tries in the box; inside `wet` (m from the waterline) nearly every try lands, elsewhere 1 in ~9 */
  scatter?:{box:readonly [number,number,number,number];n:number;wet:readonly [number,number];seed:number};
+ /** places the shore scatter leaves free (the four old castles stood there; without it other shells came and the beach's budget grew) */
+ free?:readonly (readonly [number,number])[];
  /** grass-to-sand edge: a dune patch every `step` m along the line, thinning toward `toward` */
  edge?:{line:readonly (readonly [number,number])[];toward:readonly [number,number];step:number;skip?:(x:number,z:number)=>boolean};
  /** per-place density of the generated kits (1 = as designed): shore scatter tries x scatter, grass-edge patches x edge (step / edge).
@@ -71,7 +74,7 @@ export type BeachDef={id:string;rows:readonly BeachRow[];
  density:{scatter:number;edge:number}};
 
 /** Shore scatter rows: tide-line groups, shells, starfish, seaweed and pebbles clustered along the wet band, sparse on dry sand. */
-export function shoreRows(d:BeachDef):BeachRow[]{const out:BeachRow[]=[],sc=d.scatter;if(!sc)return out;const [x0,z0,x1,z1]=sc.box,taken=d.rows.filter(r=>BEACH_SOLID[r[0]]||r[0]==='pitch'||r[0]==='castle'||r[0]==='towel').map(r=>[r[1],r[2],r[0]==='pitch'?5.5:1.6]);
+export function shoreRows(d:BeachDef):BeachRow[]{const out:BeachRow[]=[],sc=d.scatter;if(!sc)return out;const [x0,z0,x1,z1]=sc.box,taken=d.rows.filter(r=>BEACH_SOLID[r[0]]||r[0]==='pitch'||r[0]==='castle'||r[0]==='towel').map(r=>[r[1],r[2],r[0]==='pitch'?5.5:1.6]).concat((d.free??[]).map(f=>[f[0],f[1],1.6]));
  for(let i=0,n=Math.round(sc.n*d.density.scatter);i<n;i++){const x=x0+(x1-x0)*rnd(sc.seed,i*2+1),z=z0+(z1-z0)*rnd(sc.seed,i*2+2);if(!d.land(x,z)||(d.clear&&!d.clear(x,z)))continue;
   const w=d.dist(x,z),wet=w>=sc.wet[0]&&w<=sc.wet[1],k=rnd(sc.seed,i+900);if(w<sc.wet[0]||(!wet&&rnd(sc.seed,i+500)>.11))continue;
   if(taken.some(t=>Math.hypot(t[0]-x,t[1]-z)<t[2])||out.some(r=>Math.hypot(r[1]-x,r[2]-z)<(wet?1.5:3)))continue;
@@ -107,12 +110,12 @@ export const NUTMEG_COVE:BeachDef={id:'nutmeg-cove',density:{scatter:1,edge:1},s
   ['tree',687.1,-93.4,0,5.2,3],['deckChair',688.5,-91.8,1.75],['deckChair',688.8,-94.5,1.35],['football',687.9,-95.4,0,.11],
   ['parasol',690.6,-81.9,.4,3,1.5,.1],['lounger',691.8,-81.3,P/2-.35,0]/* benches3: faces the sea (east), was the cove sign + lamp */,
   ['towel',696.9,-83.5,.5,0],['kite',695.2,-81.4,2.6],['ball',698.6,-82.3,0,.22],['prints',692.6,-84.3,1.9,11,.4],['prints',698,-85.9,2.9,8,-.5],
-  ['castle',705.2,-82.6,.7,.9],['crab',704.2,-81.9,2.4],['crab',699.2,-80.4,.6,.8],['driftwood',701,-81.1,1.1,1.7],['starfish',702.3,-80.7,0,.26],['towel',702.4,-86.1,-.35,4],
+  ['crab',704.2,-81.9,2.4],['crab',699.2,-80.4,.6,.8],['driftwood',701,-81.1,1.1,1.7],['starfish',702.3,-80.7,0,.26],['towel',702.4,-86.1,-.35,4],
   ['driftwood',696.4,-100.6,.3,1.3],['drag',696.6,-104.5,.1,5,.6],['gull',707.6,-84.4,1.9,9],
  ],
  fences:[[[690.6,-84.7],[692.6,-84.55],[694.6,-84.6],[696.6,-84.75]]],
  lamps:[['post',690.1,-84.5,-1.2],['post',697.2,-84.9,-1.9],['jar',707.5,-84.8],['jar',710.5,-86.4],['jar',695.9,-83],['torch',704.3,-84.9]],
- scatter:{box:[690,-90,714,-78],n:240,wet:[.7,2.6],seed:41},
+ free:[[705.2,-82.6]],scatter:{box:[690,-90,714,-78],n:240,wet:[.7,2.6],seed:41},
  edge:{line:[[693.6,-105.5],[694.2,-99.2],[690.4,-98.6],[689.2,-93],[688.2,-88],[682.4,-88.6]],toward:[.75,.66],step:2.3,skip:(x,z)=>inGarden(x,z)||(x<689.5&&z>-87.2)||Math.hypot(x-687.1,z+93.4)<1.5},
 };
 /** Kick-About Sands: North Beach beside North station (track at z ~ -207; everything here is at z <= -212.8). */
@@ -125,7 +128,7 @@ export const KICK_ABOUT_SANDS:BeachDef={id:'kick-about-sands',density:{scatter:1
   ['parasol',37.5,-223.6,.3,0,1.7,.09],['lounger',36.3,-222.6,P,0],['lounger',38.8,-222.5,P+.08,2],
   ['parasol',44.3,-225.2,1.2,2,1.55,-.07],['deckChair',43.4,-224,P+.4],['deckChair',45.5,-224.2,P-.3],['towel',44.6,-227.3,.2,2],
   ['parasol',51,-223.9,2.2,4,1.7,.12],['lounger',49.9,-222.9,P-.06,3],['towel',52.7,-224.6,-.3,5],['ball',47.6,-228.4,0,.26],
-  ['castle',27.6,-233.6,2.1,1.1],['crab',29.6,-235.3,1.2],['crab',-12.4,-232.6,4],['driftwood',-21,-231.2,.8,1.9],['driftwood',45.6,-238.6,2.3,1.5],
+  ['crab',29.6,-235.3,1.2],['crab',-12.4,-232.6,4],['driftwood',-21,-231.2,.8,1.9],['driftwood',45.6,-238.6,2.3,1.5],
   ['kite',-10.5,-228.6,.9,1.1],['towel',-7.4,-221.3,1.3,1],['towel',10.9,-229.6,-.2,3],
   ['drag',57.2,-236.6,P+.75,6,.9],['drag',16.2,-217.6,P/2+.1,3.2,.55],
   ['parasol',-24.5,-227.2,1.1,5,1.6,-.08],['lounger',-23.3,-226.3,P+.1,4],['deckChair',-26,-226.4,P-.5],['ball',-21.4,-229.4,0,.24],
@@ -135,7 +138,7 @@ export const KICK_ABOUT_SANDS:BeachDef={id:'kick-about-sands',density:{scatter:1
  ],
  fences:[[[8.6,-213.2],[8.3,-215.2],[8.6,-217.2],[9.5,-219]],[[14.8,-213.2],[15.1,-215.2],[14.8,-217.2],[13.9,-219]]],
  lamps:[['torch',9.9,-219.8],['torch',13.5,-219.8],['post',22,-217,P],['post',41,-221.4,2.2],['post',-12.5,-215.2,.4],['jar',-8.6,-222.3],['jar',53.6,-225.9],['post',30.8,-229.6,-1]],
- scatter:{box:[-30,-243,62,-222],n:330,wet:[1,3.6],seed:17},
+ free:[[27.6,-233.6]],scatter:{box:[-30,-243,62,-222],n:330,wet:[1,3.6],seed:17},
  edge:{line:[[-30,-213.1],[62,-213.1]],toward:[0,-1],step:2.9,skip:x=>(x>7.6&&x<15.8)||Math.abs(x+21)<1.2||Math.abs(x-20)<1.3||Math.abs(x-60)<1.2},
 };
 /** Golden Goal Beach (Nov 28 2026): the West Beach below West Beach station (track x ~ -305; dry sand x -315 to -330, the sea from
@@ -151,10 +154,10 @@ export const GOLDEN_GOAL_BEACH:BeachDef={id:'golden-goal-beach',late:true,densit
   ['lifeguard',-327.2,-12,-P/2],['prints',-325,-15,P,8,.4],
   ['parasol',-319.2,-4,.3,1,1.6,.08],['lounger',-320.6,-3.2,-P/2,1],['deckChair',-318.2,-1.6,-P/2-.3],/* Dec 6 (benches job): both turned to look out to sea (west, like the lifeguard) */
   ['parasol',-319.6,-63,1.4,3,1.6,-.07],['lounger',-321,-62.2,-P/2,2],['towel',-322.4,-58.8,1.2,3],['kite',-325.4,-66,.5,1],
-  ['surfRack',-317.2,-70,P/2,3],['castle',-326.4,-28,2.4,1],['crab',-328.2,-31,1],['driftwood',-328.4,-57,.6,1.6],
+  ['surfRack',-317.2,-70,P/2,3],['crab',-328.2,-31,1],['driftwood',-328.4,-57,.6,1.6],
  ],
  lamps:[['torch',-319.8,-38.8],['torch',-319.8,-49.2],['post',-316.2,-27,P/2],['post',-316.4,-8,P/2],['jar',-318,-60],['post',-316.6,-66,P/2]],
- scatter:{box:[-334,-78,-320,10],n:260,wet:[.8,3.2],seed:29},
+ free:[[-326.4,-28]],scatter:{box:[-334,-78,-320,10],n:260,wet:[.8,3.2],seed:29},
  edge:{line:[[-315.2,-78],[-315.2,10]],toward:[-1,0],step:2.9,skip:(x,z)=>Math.abs(z+22.5)<2||Math.abs(z+17)<1.6||Math.abs(z+70)<2},
 };
 /** Long Ball Beach (coverage pass, Nov 28): the rest of North Beach either side of Kick-About Sands (east x 62 to 180, where the sand
@@ -166,12 +169,12 @@ export const LONG_BALL_BEACH:BeachDef={id:'long-ball-beach',density:{scatter:.5,
   ['sign',72,-217.2,0],
   ['parasol',86,-228.6,.4,1,1.6,.08],['lounger',87.3,-227.7,P,1],['towel',84.2,-231.2,.3,2],['ball',88.6,-232.4,0,.24],
   ['parasol',116,-226.2,1.3,3,1.6,-.07],['deckChair',114.8,-225.2,P+.3],['deckChair',117.4,-225.3,P-.4],['towel',118.2,-228.6,-.2,4],['kite',121,-229.6,.6,1],
-  ['parasol',149.5,-222.6,2.1,5,1.6,.1],['lounger',150.9,-221.8,P-.1,2]/* benches3: 3.5 m east: the mirrored North Beach set at (145, -220) stood 0.5 m off, the parasols overlapped */,['towel',144,-225.2,1.1,0],['castle',134,-232.2,1.8,1],['prints',100,-230,P+.3,10,.5],
+  ['parasol',149.5,-222.6,2.1,5,1.6,.1],['lounger',150.9,-221.8,P-.1,2]/* benches3: 3.5 m east: the mirrored North Beach set at (145, -220) stood 0.5 m off, the parasols overlapped */,['towel',144,-225.2,1.1,0],['prints',100,-230,P+.3,10,.5],
   ['driftwood',103,-236.4,.7,1.7],['driftwood',160,-228.6,2.1,1.4],['crab',125.6,-233.4,.6],
   ['parasol',-76,-218.6,.9,2,1.5,-.06],['towel',-78.4,-220.8,.4,1],['deckChair',-73.6,-217.8,P+.2],['kite',-92,-219.8,1.1,1],['driftwood',-58,-223.4,1.2,1.5],['towel',-46,-220.2,-.3,3],
  ],
  lamps:[['post',70,-215.6,0],['jar',112,-223.4],['post',150,-218.4,0],['post',-82,-214.6,0]],
- scatter:{box:[-110,-244,180,-213],n:700,wet:[1,3.6],seed:41},
+ free:[[134,-232.2]],scatter:{box:[-110,-244,180,-213],n:700,wet:[1,3.6],seed:41},
 };
 /** lag_stadium2 (Dec 10 2026, stadium-land): the west extension moves the West Beach coast ~90.5 m west (x at z -50: -331.8 -> -421.4,
  *  at z 0: -330.8 -> -421.7; stadium2Land.ts S2_SEA.beachScatter): Golden Goal Beach moves with it, whole (rows, lamps, scatter, edge,
