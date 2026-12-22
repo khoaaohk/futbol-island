@@ -11,7 +11,7 @@ export type SandWave={/** seconds at which its foot reaches the beach (the middl
  /** seconds after the wave before it */gap:number};
 export const SEA_GENTLE_S=30;
 /** The highest the sea may stand over its rest level (m), overlapping waves included. */
-export const SEA_TOP=.8;
+export const SEA_TOP=.9;
 const POOL=8;
 export function seaRandom(seed:number){let a=seed>>>0;return ()=>{a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 /** The next wave after `prev`. `mood` 0 = flat calm .. 1 = the bigger waves are about. */
@@ -19,7 +19,7 @@ function nextWave(rnd:()=>number,prev:SandWave|null,mood:number,gentle:boolean,l
  const r=(a:number,b:number)=>a+(b-a)*rnd();
  for(let k=0;;k++){
   const big=!gentle&&!(prev?.big)&&rnd()<.03+.24*mood*mood,mid=!big&&rnd()<.25+.4*mood;
-  const height=gentle?r(.15,.32):big?r(.56,.74):mid?r(.34,.52):r(.17,.34),
+  const height=gentle?r(.15,.32):big?r(.56,.86):mid?r(.34,.52):r(.17,.34),
    // choppy (short, steep, quick) .. rolling (long and slow): independent of the height, so small ones can race and big ones stroll
    roll=rnd(),speed=r(1.1,1.9)+(1-roll)*1.9+height*.7,rise=.5+roll*1.3+r(0,.3),hold=.15+roll*(big?.7:1.2)+r(0,.25),fall=1.2+roll*1.7+r(0,.6),
    gap=lull?r(7,9):Math.max(3,Math.min(9,r(3,5.2)+roll*1.8+(big?1:0))),angle=(rnd()<.5?-1:1)*r(.02,.17);
