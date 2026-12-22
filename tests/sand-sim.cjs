@@ -11,7 +11,7 @@
 //  4. sleep: with the sea stopped a calm beach is asleep; a tool wakes it
 //  5. bounded cost: a step's time does not grow over the waves; the light grid is cheaper than the fine one
 //  6. the plan (lib/sand/sandPlan.ts): undo + reset in the middle of a wave (finite, no water made), saves hold the castle as built, old saves load
-//  7. spots, the coach's lines, the report after a bigger wave, the daily cap
+//  7. spots, the report after a bigger wave, the daily cap
 //  8. dark: lag_sand is default OFF; Town imports only lib/town/sandLazy (a dynamic import behind the switch)
 //  9. SAND-2 GPU tier: the render-target format choice (float / half / none, `sand_gpu` forcing), the GLSL ground (slope + relief)
 //     equals the sim's groundAt, the relief bends water lines (no ruler-straight wet edge) and fades to 0 at the plot's rim
@@ -110,24 +110,19 @@ ok('5 bounded cost',()=>{const time=g=>{const sim=S.createSandSim(g);sim.tower(8
  const fine=time(S.GRID_FINE),light=time(S.GRID_LIGHT);assert.ok(fine[3]<fine[0]*2.5+.5,'a step does not get slower as the waves go on');assert.ok(light[3]<fine[3],'the light grid is cheaper');assert.ok(fine[3]<25);
  console.log(`   step ms: fine ${fine[3].toFixed(2)}, light ${light[3].toFixed(2)}`);});
 
-ok('6 plan: undo, reset, save',()=>{mem.clear();const spot=P.sandSpot('north-west'),sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.startWaves(2,0);run(sim,40);
+ok('6 plan: undo, reset',()=>{mem.clear();const spot=P.sandSpot('north-west'),sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.startWaves(2,0);run(sim,40);
  const stroke=f=>{plan.begin();const r=f();plan.end(r!==null&&!Number.isNaN(r));};const v=sim.volume(),t=up(sim),w0=water(sim);
  // undo in the middle of a wave: the stroke goes, the sea's work stays, the waves go on
  sim.bigWave();run(sim,3);stroke(()=>sim.tower(8,6));assert.equal(up(sim),t+1);assert.equal(plan.mine,true);run(sim,1);const wa=water(sim),lost=sim.lost;assert.equal(plan.undo(),true);
  finite(sim);assert.ok(water(sim)<=wa+1e-6&&water(sim)>wa*.7,'undo makes no water');assert.ok(up(sim)<=t&&!sim.towers.some(q=>Math.hypot(q.x-8,q.z-6)<.1));assert.equal(sim.waves,true);assert.equal(plan.mine,false);assert.ok(Math.abs(sim.volume()+sim.lost-v)<.25,'only that stroke is undone');
  stroke(()=>{for(let i=0;i<6;i++)sim.dig(8,6,.42,.06);return 1;});const c=Math.floor(6/sim.cell)*sim.grid.cols+Math.floor(8/sim.cell),low=sim.h[c];plan.undo();assert.ok(sim.h[c]>low+.1,'an undone hole is filled');run(sim,2);finite(sim);
- // a wall, then a lot of sea: what is saved is the castle as built
+ // a wall, then a lot of sea: the plan stays the castle as built
  stroke(()=>sim.wall(7,7.5,9,7.5,'m'));const built=Float32Array.from(plan.castle.h);sim.bigWave();run(sim,8);sim.bigWave();run(sim,5);assert.deepEqual(plan.castle.h,built,'the sea never touches the plan');assert.ok(plan.missing()>Q.MEND_FROM);
- P.saveSpot(sim,spot,plan.castle);const saved=JSON.parse(mem.get(P.SAND_SAVE_KEY)).spots['north-west'];assert.ok(!('s' in saved));const b=S.createSandSim(S.GRID_LIGHT);assert.equal(P.loadSpot(b,spot),true);let vol=0;for(let i=0;i<built.length;i++)vol+=built[i]-sim.base[i];near(b.volume(),vol*sim.cell*sim.cell,.05,'loaded = as built, not the ruin');assert.equal(b.towers.length,4,'every tower is back');
  // reset in the middle of a wave mends; undo of the reset; reset with nothing to mend = the shape this beach started with
  const ruin=sim.h.slice(),wb=water(sim);assert.equal(plan.reset(spot.preset),'mended');finite(sim);assert.ok(water(sim)<=wb+1e-6,'reset makes no water');assert.deepEqual(sim.h,built);assert.equal(up(sim),4);assert.equal(sim.waves,true);
- plan.undo();assert.deepEqual(sim.h,ruin,'reset can be undone');plan.reset(spot.preset);assert.equal(plan.reset(spot.preset),'fresh');assert.equal(plan.mine,false);near(sim.volume(),castle('north-west').volume(),1e-3,'the first shape');plan.undo();assert.equal(plan.mine,true);assert.deepEqual(sim.h,built);run(sim,20);finite(sim);
- // other grid, preview, old saves (with sand and best), broken saves
- const f=S.createSandSim(S.GRID_FINE);assert.equal(P.loadSpot(f,spot),true);near(f.volume(),b.volume(),b.volume()*.15,'the fine grid shows the same castle');assert.ok(P.previewField(spot).towers.length>=3);assert.ok(mem.get(P.SAND_SAVE_KEY).length<40000);
- saved.s=.35;saved.b=4;delete saved.w;mem.set(P.SAND_SAVE_KEY,JSON.stringify({v:1,spots:{'north-west':saved},paid:{day:'d0',n:3}}));const o=S.createSandSim(S.GRID_LIGHT);assert.equal(P.loadSpot(o,spot),true,'an old save loads');near(o.volume(),b.volume(),1e-6,'the same castle');
- mem.set(P.SAND_SAVE_KEY,'{"v":1,"spots":{"north-west":{"c":3,"r":3,"h":"!!","t":[],"s":1}}}');assert.equal(P.loadSpot(S.createSandSim(S.GRID_LIGHT),spot),false,'a broken save = the coach shape');});
+ plan.undo();assert.deepEqual(sim.h,ruin,'reset can be undone');plan.reset(spot.preset);assert.equal(plan.reset(spot.preset),'fresh');assert.equal(plan.mine,false);near(sim.volume(),castle('north-west').volume(),1e-3,'the first shape');plan.undo();assert.equal(plan.mine,true);assert.deepEqual(sim.h,built);run(sim,20);finite(sim);});
 
-ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,8);const ids=new Set(P.SAND_SPOTS.map(s=>s.id));assert.equal(ids.size,8);for(const id of ['north-west','north-east','palm-coast','south-east','coral-cay','summit'])assert.ok(ids.has(id),'a castle saved at '+id+' keeps its beach');assert.equal(P.SAND_SPOTS.filter(s=>s.bar).length,1);
+ok('7 spots',()=>{assert.equal(P.SAND_SPOTS.length,8);const ids=new Set(P.SAND_SPOTS.map(s=>s.id));assert.equal(ids.size,8);for(const id of ['north-west','north-east','palm-coast','south-east','coral-cay','summit'])assert.ok(ids.has(id),id);assert.equal(P.SAND_SPOTS.filter(s=>s.bar).length,1);
  for(const s of P.SAND_SPOTS){near(Math.hypot(s.sx,s.sz),1,.01,s.id+' sea direction');assert.ok(s.title.length<=26&&s.lesson.length<=64,s.id+' text fits a phone');
   if(s.bar){/* SAND-13: wider than the classic plot; its preview comes from its own lines */const f=P.previewField(s);assert.equal(f.towers.length,s.preset.towers.length);assert.ok(Math.max(...f.bump)>.5);continue;}
   const sim=S.createSandSim(S.GRID_LIGHT);P.applyPreset(sim,s.preset);assert.equal(sim.towers.length,s.preset.towers.length,s.id+': every tower stands');
@@ -150,8 +145,7 @@ ok('7a SAND-14: every beach has its own coast, bank and sea',()=>{const C=requir
  const mean=f=>{C.openShore(f);const sea=E.createSea(5,8,16,0),a=[];let n=0;for(let t=0;t<240;t+=1/30){sea.advance(t);if(sea.born!==n){n=sea.born;a.push(sea.last);}}C.openShore(null);return {n:a.length,h:a.reduce((q,w)=>q+w.height,0)/a.length,l:a.reduce((q,w)=>q+w.rise+w.hold+w.fall,0)/a.length};},base=mean(null),pond=mean(P.sandSpot('pond-beach')),top=mean(P.sandSpot('summit')),wide=mean(P.sandSpot('north-west'));
  assert.ok(pond.h<base.h-.05&&top.h>base.h+.03,'small waves in the cove, livelier ones between the boulders');assert.ok(wide.l>base.l*1.3&&wide.n<base.n*.85&&top.n>base.n*1.15,'long lazy waves in the north-west');assert.deepEqual(mean(null),base);assert.equal(C.sandGround(5,5),C.shoreGround(C.PLAIN,5,5));});
 
-ok('7b coach + wave report',()=>{const R=(o={})=>({sent:false,strength:0,dry:true,touched:true,round:false,moat:false,fell:0,towers:3,...o});
- for(const r of [R(),R({round:true}),R({moat:true}),R({fell:1}),R({dry:false}),R({touched:false}),R({touched:false,towers:0})])for(let k=0;k<4;k++){const l=P.coachLine(r,k);assert.ok(l.length>20&&l.length<=66,'one short line: '+l);assert.ok(!/left|right|conceded|lost|bucket|out of sand/i.test(l),l);}
+ok('7b wave report',()=>{
  mem.clear();const sim=castle('north-west');sim.startWaves(2,0);sim.bigWave(.8);const got=[];run(sim,12,()=>{const r=sim.takeReport();if(r)got.push(r);});assert.equal(got.filter(r=>r.sent).length,1,'one report for one wave');assert.ok(got.find(r=>r.sent).touched&&typeof got[0].dry==='boolean');assert.equal(got.find(r=>r.sent).strength,.8);
  assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),false,'3 a day');assert.equal(P.takePaidRun('d2'),true);
  assert.equal(P.fresh('hand'),true);P.seen('hand');assert.equal(P.fresh('hand'),false,'the hand shows on the first visit only');assert.equal(P.fresh('hold'),true);});
@@ -192,5 +186,14 @@ ok('10 half float: detail kernel mirror',()=>{
  assert.equal(hd.bad+hw.bad,0,'no NaN / Inf in half float');assert.ok(hd.drift<.01,'half float conserves sand (drift '+hd.drift.toFixed(4)+')');assert.ok(hw.drift<.01,'also while slumping');
  assert.ok(hd.top>.8,'a dry packed tower stands in half float ('+hd.top.toFixed(3)+')');near(hd.top,fd.top,.01,'half = float for a standing tower');
  assert.ok(hw.foot>hd.foot*1.03&&hw.top<hd.top,'under water the tower slumps: its foot spreads ('+hd.foot+' -> '+hw.foot+' cells; the 12.5 cm sim + the coupling carry the macro collapse)');});
+
+ok('11 no castle is kept (owner, Dec 22): Done gives the beach its starting castle back',()=>{const src=f=>fs.readFileSync(path.join(ROOT,'lib/sand',f),'utf8');
+ // old saves go, today's paid runs and the seen hints stay
+ mem.clear();mem.set(P.SAND_SAVE_KEY,JSON.stringify({v:1,spots:{summit:{c:3,r:3,h:'AAAA',t:[]}},paid:{day:'d1',n:3}}));for(const k of ['fi2-sand-wide-v1','fi2-sand-props-v1','fi2-sand-left'])mem.set(k,'{"summit":1}');mem.set('fi2-sand-hold','1');
+ P.forgetCastles();assert.deepEqual([...mem.keys()].sort(),[P.SAND_SAVE_KEY,'fi2-sand-hold'].sort());assert.deepEqual(JSON.parse(mem.get(P.SAND_SAVE_KEY)),{v:1,paid:{day:'d1',n:3}});assert.equal(P.takePaidRun('d1'),false,'no fresh rewards out of it');
+ mem.set(P.SAND_SAVE_KEY,'{"v":1,"paid":"x"}');P.forgetCastles();assert.equal(P.takePaidRun('d1'),true,'a broken one = none');mem.clear();P.forgetCastles();assert.equal(mem.size,0,'nothing is written for nothing');
+ // the island always shows the starting castle; nothing in the room or the engines writes a castle
+ for(const s of P.SAND_SPOTS)assert.equal(P.previewField(s).towers.length,s.preset.towers.length,s.id);
+ for(const f of ['sandRoom.ts','sandEngine.ts','sandEnginePhysics.ts','sandProps.ts','sandIsland.ts','sandPreview.ts'])assert.ok(!/localStorage|setItem|sessionStorage|indexedDB/.test(src(f)),f+' stores nothing');});
 
 console.log(`sand-sim: ${passed} checks passed`);

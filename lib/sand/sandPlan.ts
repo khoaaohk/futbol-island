@@ -8,7 +8,7 @@
  * It wraps the sim's tool functions (TOOLS) once: each call compares the field before and after. Cost: one copy + one pass over the grid
  * per tool call, nothing between strokes.
  */
-import {createSandSim,TOWER,type SandSim,type SandSnapshot,type SandTower} from './sandSim';
+import {createSandSim,TOWER,towerSize,type SandSim,type SandSnapshot,type SandTower} from './sandSim';
 import {applyPreset,type SandPreset} from './sandSpots';
 import type {PropsPort,PropsStep} from './sandProps';/* SAND-10 */
 
@@ -43,7 +43,7 @@ export function createSandPlan(sim:SandSim,mine:boolean){
    before.set(sim.h);const had=new Set(sim.towers),r=run(...a),e=name==='rise'||name==='settle'?late:open;
    record(e,0,cols-1,0,rows-1);
    for(const t of had)if(!sim.towers.includes(t))e?.gone.push({...t});
-   for(const t of sim.towers){if(had.has(t))continue;plan.towers=plan.towers.filter(q=>Math.hypot(q.x-t.x,q.z-t.z)>=TOWER.r*1.2||sim.towers.some(s=>s!==t&&s.alive&&same(s,q)));const whole={...t};delete whole.up;plan.towers.push(whole);e?.put.push(whole);}
+   for(const t of sim.towers){if(had.has(t))continue;plan.towers=plan.towers.filter(q=>Math.hypot(q.x-t.x,q.z-t.z)>=TOWER.r*1.2*towerSize(t)||sim.towers.some(s=>s!==t&&s.alive&&same(s,q)));const whole={...t};delete whole.up;plan.towers.push(whole);e?.put.push(whole);}
    if(!sim.rising)late=null;return r;};}
  /** Loose heaps in the plan slide to their resting slope, as they do on the beach. */
  function settle(){const T=.68*sim.cell,q=plan.h,p=plan.pack;for(let k=0;k<16;k++){let any=false;for(let z=2;z<rows-3;z++)for(let x=2;x<cols-3;x++){const i=z*cols+x;
