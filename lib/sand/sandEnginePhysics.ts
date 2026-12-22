@@ -13,7 +13,7 @@
 import * as T from 'three';
 import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
 import {PHYS_SEA,decodeSave,waveOf,sandGround as openGround,barGround,type SandSave2,type SandWave as PhysWave} from './sandPhysicsCore';
-import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
+import {GOAL,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,TOWER_GOAL,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
 import {loadWide,saveWide,clearSpot,type SandPreset} from './sandSpots';
 import {areaFor,fitPose,obstacleField,viewsAt} from './sandArea';
@@ -65,7 +65,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
- /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-.25};
+ /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-BALL_OUT};
  const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,bar,rocks:ctx.rocks?.filter(r=>r.x>area.x0-r.r&&r.x<area.x0+area.w+r.r),cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
  let phys=make();
 

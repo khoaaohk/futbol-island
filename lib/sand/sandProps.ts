@@ -8,13 +8,13 @@
  *    things that step moved, so taking back a wall does not move a ball that rolled off since;
  *  - they are saved beside the castle under their own key: both engines read the same one, and an old castle has the old places.
  */
-import {GOAL,TOWER,TOWER_GOAL,wallEdge,type SandTower,type SandWallSeg} from './sandSim';
+import {GOAL,BALL_OUT,TOWER,TOWER_GOAL,wallEdge,type SandTower,type SandWallSeg} from './sandSim';
 
 export type Spot={x:number;z:number};
 /** Never changed in place (undo steps share them): a moved flag is a new object. */
 export type FreeFlag={readonly x:number;readonly z:number;readonly flag:number;/** SAND-4: a big wave has it: 0..1 fallen over, 0..1 carried off */readonly tip?:number;readonly away?:number};
 export type PropKind='goal'|'ball'|'flag';
-export const NO_FLAG=-1,BALL_HOME={x:GOAL.x,z:GOAL.z-.25} as const,BALL_R=.17,MAX_FREE=60,/** rest water a thing may stand in (m) */SHALLOW=.2;
+export const NO_FLAG=-1,BALL_HOME={x:GOAL.x,z:GOAL.z-BALL_OUT} as const,BALL_R=.17,MAX_FREE=60,/** rest water a thing may stand in (m) */SHALLOW=.2;
 type Places={goal:Spot;ball:Spot;flags:FreeFlag[]};
 export type PropsStep={now:Places;built:Places;/** a step that covers everything (a sent wave, Reset) */all:boolean;/** what this step moved */did:Set<PropKind>};
 /** What the plan's undo list and Reset need of them. */
