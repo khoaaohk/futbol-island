@@ -52,6 +52,7 @@ export function dressItems(spot:SandSpot,tall=false):DressItem[]{const kind=dres
   const S=(x:number,z:number,s:number,q:number)=>o.push({k:'rock',x,z,s,a:r()*6.283,q});if(tall)S(-.55,6.6,1.25,.35);
   S(.75,4.25,1.02,.2);S(-.75,2.7,.95,.62);S(1.2,2.35,.55,.45);S(1.2,5.75,.5,.9);S(.65,8.9,.82,.5);S(-.5,9.7,.6,.93);
   S(15.35,4.75,1.2,.7);S(16.75,6.35,1.55,.1);S(15,6.9,.6,.88);S(16.2,2.75,.95,.4);S(14.95,2.1,.55,.8);S(17.9,3.7,1.1,.55);S(15.5,8.7,.5,.3);S(14.75,11.2,.7,.95);
+  /* one in the shallows at each side, one at the edge of the dry sand: a phone held sideways saw hardly a stone */if(!tall){S(1.1,.7,.95,.4);S(14.7,.3,.8,.7);S(12.1,13.2,.8,.2);S(3.6,13.3,.66,.9);}
   S(9.8,16.1,1.05,.6);S(8.3,16.9,.7,.3);S(5,15.7,.65,.9);S(2.3,14.3,.95,.15);S(13.9,13.9,.6,.45);
   const big=o.slice();for(const b of big)for(let i=0;i<8;i++){const a=r()*6.283,d=b.s*(1.02+.8*r()),x=b.x+Math.cos(a)*d,z=b.z+Math.sin(a)*d;if(out(x,z)>.05)put('pebble',x,z,.07+.17*r()*r());}
   /* SAND-14: rock pools at the feet of the lower stones *//* SAND-16: ... ringed with stones, a star and weed in them */for(const [x,z,s,a] of [[14.75,9.75,.62,.5],[1.3,7.35,.55,1.3]]){o.push({k:'pool',x,z,s,a,q:.3},{k:'star',x:x+.12,z:z-.08,s:.13,a:1,q:.5});for(let i=0;i<13;i++){const g=i/13*6.283,u=Math.cos(g)*s*1.02,w=Math.sin(g)*s*.72;put('pebble',x+u*Math.cos(a)-w*Math.sin(a),z+u*Math.sin(a)+w*Math.cos(a),.1+.1*r());}for(let i=0;i<4;i++)put('weed',x+(r()-.5)*s,z+(r()-.5)*s*.7,.13);}

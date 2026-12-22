@@ -25,12 +25,12 @@ export const BAR_BACK=2*BAR_Z+2;
  * the old shared four. Found by _recovery-nov20/sand16/solve.cjs: run it again when a beach's castle or coast changes. */
 export const PHONE_VIEWS:Record<string,readonly SandPose[]>={
  'north-west':[V(2.36,1.06,.95,11.2,5.72),V(-2.36,1.06,.94,4.88,5.9),V(0,1.25,.91,8,7.6),V(.55,1.02,1.05,7.5,8.4)],
- 'north-east':[V(2.36,.98,.83,11.11,5.4),V(-2.36,.98,.93,4.51,4.24),V(0,1.25,1.02,8,7.2),V(.52,1.02,1.07,7.5,7.4)],
- 'palm-coast':[V(2.28,.98,.94,11.81,3.29),V(-2.28,.98,.89,4.5,3.9),V(0,1.25,1.26,8,7.26),V(.62,1.02,1.1,8.2,6.6)],
- 'south-east':[V(2.28,.98,.81,11.41,4.98),V(-2.28,.98,.83,4.37,4.99),V(0,1.25,.93,8,7.25),V(.5,1.02,.89,7.48,7.48)],
- 'coral-cay':[V(2.28,.98,.75,10.92,5.37),V(-2.28,.98,.88,4.15,4.31),V(0,1.25,.91,8.3,7.4),V(.58,1.02,1.02,7.26,7.2)],
- 'summit':[V(2.28,.98,.89,11.91,4.2),V(-2.28,.98,.88,4.18,4.4),V(0,1.25,.94,7.83,7.2),V(.66,1.02,.99,7.56,6.9)],
- 'pond-beach':[V(2.36,1.06,1.01,11.14,4.2),V(-2.36,1.06,1.04,4.84,3.75),V(0,1.25,.95,8,7.44),V(.5,1.02,1.02,7.37,7.17)],
+ 'north-east':[V(2.36,1.06,.89,10.97,5.4),V(-2.36,.98,.95,4.3,4.25),V(0,1.25,1.02,8,7.2),V(.52,1.02,1.07,7.5,7.4)],
+ 'palm-coast':[V(2.36,.98,.96,11.85,3.8),V(-2.36,1.06,.99,5.58,4.51),V(0,1.25,1.26,8,7.26),V(.62,1.02,1.1,8.2,6.6)],
+ 'south-east':[V(2.36,1.06,.9,10.67,5.25),V(-2.36,1.06,.9,5.33,5.25),V(0,1.25,.93,8,7.25),V(.5,1.02,.89,7.48,7.48)],
+ 'coral-cay':[V(2.36,1.06,.87,10.3,5.6),V(-2.36,.98,.95,4.46,4.23),V(0,1.25,.91,8.3,7.4),V(.58,1.02,1.02,7.26,7.2)],
+ 'summit':[V(2.36,.98,.89,11.2,4.28),V(-2.36,.98,.85,5.2,4.9),V(0,1.25,.94,7.83,7.2),V(.66,1.02,.99,7.56,6.9)],
+ 'pond-beach':[V(2.36,1.06,1.01,11.35,4.25),V(-2.36,1.06,1.03,4.84,3.95),V(0,1.25,.95,8,7.44),V(.5,1.02,1.02,7.37,7.17)],
  'sandbar':[V(2.28,1.06,.96,11,7.33),V(-2.28,1.06,.96,5.08,7.42),V(0,1.25,.88,8,9.59),V(.7,1.02,1.01,8.89,11.05)],
 };
 /** ... and held sideways: the same four; its picture is low and wide, the buttons take a third of it (sand16/solvel.cjs). */
@@ -40,12 +40,12 @@ export const SIDE_VIEWS:Record<string,readonly SandPose[]>={
  'palm-coast':[V(2.3,.95,1.22,8.4,4.27),V(-2.3,.95,1.24,7.62,4.14),V(0,1.2,1.51,8.3,7.8),V(.62,.9,1.35,10.78,5.89)],
  'south-east':[V(2.05,.95,1.14,9.4,5.1),V(-2.05,.95,1.1,6.7,5.4),V(0,1.2,1.49,8,7.82),V(.5,.8,1.17,10.17,6.94)],
  'coral-cay':[V(2.05,.95,.99,8.75,5.51),V(-2.15,.95,.96,7.6,5.85),V(0,1.2,1.6,8,7.52),V(.58,.9,1.25,9.52,7.2)],
- 'summit':[V(2.05,.95,.98,8.75,5.55),V(-2.05,.95,1,7.52,5.33),V(0,1.2,1.59,8,7.65),V(.66,.9,1.34,10.5,6.3)],
- 'pond-beach':[V(2.3,1.25,1.19,5.5,4.8),V(-2.3,1.25,1.19,10.5,4.8),V(0,1.2,1.6,8,7.59),V(.5,.9,1.39,11.35,6.07)],
+ 'summit':[V(2.05,.95,1.12,8.6,5.6),V(-2.05,.95,1.12,7.5,5.5),V(0,1.2,1.59,8,7.65),V(.66,.9,1.34,10.5,6.3)],
+ 'pond-beach':[V(2.05,1,1.1,7.7,5.55),V(-2.05,1,1.1,8.25,5.55),V(0,1.2,1.6,8,7.59),V(.5,.9,1.39,11.35,6.07)],
  'sandbar':[V(2.15,.95,1.31,8.7,7.42),V(-2.15,.95,1.25,7.63,8.1),V(0,1.2,1.55,8,9.6),V(.8,.9,1.31,9.9,9.6)],
 };
 /** Wide screens share PHYS_VIEWS but for a beach whose castle would leave the picture there: pond-beach's back line stood over the top edge. */
-const WIDE_VIEWS:Record<string,readonly SandPose[]>={'pond-beach':[V(2.15,1.05,1.19,6.8,4.8),V(-2.15,1.05,1.19,9.2,4.8),...PHYS_VIEWS.wide.slice(2)]};
+const WIDE_VIEWS:Record<string,readonly SandPose[]>={'pond-beach':[V(2.1,1,1.24,8,5.6),V(-2.1,1,1.24,8,5.6),...PHYS_VIEWS.wide.slice(2)]};
 /** `id` = the beach (its own phone views), `touch` = a finger, not a mouse. */
 export const viewsAt=(aspect:number,bar=false,id='',touch=false)=>aspect<1?PHONE_VIEWS[id]??(bar?BAR_VIEWS:PHYS_VIEWS).tall:touch&&SIDE_VIEWS[id]||WIDE_VIEWS[id]||(bar?BAR_VIEWS:PHYS_VIEWS).wide;
 /** Sand starts here (m from the plot's zero line): below it is sea. The sea edge of the simulation; the widest it may get along the shore. */

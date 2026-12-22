@@ -42,7 +42,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
   place:'Summit Isle',title:'Free-kick wall',
   lesson:'A wall guards one side, the keeper the other. Mind the gap.',
   preset:{/* SAND-16: it was an empty cove, the least inviting of the eight (review): a small castle that wants more */towers:[[5.9,7.6,0],[7.7,6.9,0],[9.7,8.7,5]],walls:[W(5.9,7.6,7.7,6.9,'l')]}},
- {id:'pond-beach',x:-170.13,z:146.21,y:-.105,sx:.1483,sz:.9889,back:17,/* a small sheltered cove */shore:{lobes:[[-3.4,-1.2,3.3],[-3,17,2.8]],shift:27.5,cusps:.45,deep:.5},feel:{height:.45,long:.9,gap:1.2,slant:.5},
+ {id:'pond-beach',x:-170.13,z:146.21,y:-.105,sx:.1483,sz:.9889,back:18.9,/* a small sheltered cove */shore:{lobes:[[-3.4,-1.2,3.3],[-3,17,2.8]],shift:27.5,cusps:.45,deep:.5},feel:{height:.45,long:.9,gap:1.2,slant:.5},
   place:'Pond Beach',title:'Two holding midfielders',
   lesson:'Two midfielders shield two defenders. The middle is open.',
   preset:{/* SAND-16: two shields and two that stand free (it was a horseshoe like north-west's) */towers:[[6.2,7,1],[9.8,7,1],[5.6,9.7,3],[10.4,9.7,3]],walls:[W(6.2,7,4.7,7.9,'m'),W(6.2,7,7.3,7.9,'m'),W(9.8,7,8.7,7.9,'m'),W(9.8,7,11.3,7.9,'m')]}},
