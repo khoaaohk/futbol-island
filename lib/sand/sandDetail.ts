@@ -18,7 +18,7 @@
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,DUG,DUG_TOP,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -64,7 +64,7 @@ float groundC(vec2 uv){vec2 t=uv*uCSize-.5,i=floor(t),f=fract(t),cs=vec2(16.,12.
  return mix(mix(g00,g10,f.x),mix(g01,g11,f.x),f.y);}
 // SAND-4: the axis neighbours one step, the diagonal ones the next (as the sim): round cones, not square pyramids
 vec2 nbr(int k){return uDiag>.5?(k==0?vec2(-1,-1):k==1?vec2(1,1):k==2?vec2(1,-1):vec2(-1,1)):(k==0?vec2(-1,0):k==1?vec2(1,0):k==2?vec2(0,-1):vec2(0,1));}
-float tanFor(float packHi,float wetHi,bool under){return packHi>.5?(under?1.5:1.5+6.5*(packHi*2.-1.)):under?.55:wetHi>.3?1.:.68;}
+float tanFor(float packHi,float wetHi,bool under,float up){return packHi>.5?(under?1.5:1.5+6.5*(packHi*2.-1.)):under?.55:up<${fl(DUG_TOP)}?${fl(DUG)}:wetHi>.3?1.:.68;}
 void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
  vec4 c=texture(uC,vUv);float depth=c.g>.002?max(0.,c.r+c.g-h):0.;
  float dh=0.,landed=0.,far=uDiag>.5?uCellF*1.41421356:uCellF;
@@ -72,7 +72,7 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);float g=groundAt(p),h=d.r+g;
   if(uv2.x<0.||uv2.x>1.||uv2.y<0.||uv2.y>1.)continue;
   vec4 nb=texture(uD,uv2);float hn=nb.r+groundAt(P(uv2)),diff=hn-h,ad=abs(diff);if(ad<.5*far)continue;
   bool nHi=diff>0.;float packHi=nHi?nb.g:d.g,wetHi=nHi?nb.b:d.b,hLo=nHi?h:hn;vec4 cl=texture(uC,nHi?vUv:uv2);
-  bool under=cl.g>.002&&cl.r+cl.g-hLo>.012;float T=tanFor(packHi,wetHi,under)*far;if(ad<=T)continue;
+  bool under=cl.g>.002&&cl.r+cl.g-hLo>.012;float T=tanFor(packHi,wetHi,under,nHi?nb.r:d.r)*far;if(ad<=T)continue;
   float m=min((ad-T)*.2,(ad-T)*(under?2.4:6.)*uDt*2.);dh+=nHi?m:-m;if(nHi)landed+=m;}
  // loose sand creeps: a little conservative smoothing rounds slumped cones and crumbs (packed sand keeps its crisp edges)
  {float q=0.;for(int k=0;k<4;k++){vec2 off=nbr(k),uv2=clamp(vUv+off*uTx,vec2(0.),vec2(1.));
@@ -103,6 +103,7 @@ float coarseH(vec2 uv){vec2 t=uv*uCSize,i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float wx=x<0?w0.x:x>0?w2.x:w1.x,wy=y<0?w0.y:y>0?w2.y:w1.y;a+=wx*wy*texture(uC,(i+vec2(x,y)+.5)/uCSize).r;}return a;}
 void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);o=d;if(p.x<uBox.x||p.x>uBox.z||p.y<uBox.y||p.y>uBox.w)return;
  if(uMode==6){/* clear: an untouched beach */o=vec4(0.);return;}
+ if(uMode==9){/* a tower melted: its core lets go and slides into a mound */for(int i=0;i<uN;i++)if(length(p-uA[i].xy)<.45)o.g=min(o.g,.4);return;}
  bool add=canAdd(p),dg=canDig(p);
  if(uMode==1||uMode==8){/* bucket tower. uA = x, z, ground, how far up; uK.x = its height */if(length(p-vec2(${fl(GOAL.x)},${fl(GOAL.z)}))<${fl(TOWER_KEEP)})return;
   for(int i=0;i<uN;i++){float L=length(p-uA[i].xy);if(L>=${fl(TOWER_FOOT.r)})continue;
@@ -186,6 +187,7 @@ export function createSandDetail(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c
   dig(x,z,r,amount,tx,tz,rim){stamp(3,[r,0,0,0],[x,z,amount,rim],[tx,tz,0,0],x,z,r*DIG_RING.scale);},
   pile(x,z,r,amount){stamp(4,[r,0,0,0],[x,z,amount,0],[0,0,0,0],x,z,r);},
   smooth(x,z,r,strength){stamp(5,[r,0,0,0],[x,z,strength,0],[0,0,0,0],x,z,r);},
+  melt(x,z){stamp(9,[0,0,0,0],[x,z,0,0],[0,0,0,0],x,z,.5);},
   replaced(why,snap){/* queued work stays: a pending undo copy must still be taken before this */
    if(why==='reset'){const q=batch(6,[0,0,0,0]);put(q,[0,0,0,0],[0,0,0,0],SAND_W,SAND_D,1);queue.push(q);return;}
    const k=snap?slotOf.get(snap):undefined;

@@ -35,6 +35,7 @@ export const groundAt=(x:number,z:number)=>baseAt(z)+relief(x,z);
 export type SandHook={/** a bucket tower, `k` (0..1) of the way up */tower(x:number,z:number,g:number,k:number):void;
  /** one wall (its pieces, the battlement metres at each piece's ends), risen as far as `front` metres (a slope WALL_FRONT long) */wall(segs:readonly SandWallSeg[],s:readonly [number,number][],size:WallSize,front:number,first:boolean):void;
  dig(x:number,z:number,r:number,amount:number,/** the spade's direction (0, 0 = standing still), metres of rim thrown per unit of rim weight */tx:number,tz:number,rim:number):void;pile(x:number,z:number,r:number,amount:number):void;smooth(x:number,z:number,r:number,strength:number):void;
+ /** a tower melted here: its core lets go */melt?(x:number,z:number):void;
  /** the whole field was replaced (reset, restore, decode) */replaced(why:'reset'|'restore'|'decode',snap?:SandSnapshot):void;snapshot(snap:SandSnapshot):void};
 /** A piece of wall: x0, z0, x1, z1, size. Pieces that join end to start are one wall (wallRuns). */
 export type SandWallSeg=[number,number,number,number,WallSize];
@@ -92,6 +93,8 @@ export const BUILD={x0:1,x1:SAND_W-1,z0:1.5/* SAND-4: on wet sand and in shallow
 export const UNPACK=.16,/** ... and what has drained sets again (SAND-3) */REPACK=.05;
 /** SAND-4: water climbs into a wall or tower from its wet foot (WICK a second), and soaked packed sand goes soft all through (SOAK a second
  * while it is wetter than SOAKED): it settles into a round mound. Before, only the foot was cut away and the dry core stood on as a spike. */
+/** The beach itself is firm and a little damp: the side of a moat cut into it stands at DUG until water fills it; what lies on top is loose. */
+export const DUG=1.5,DUG_TOP=.03,/** how fast water combs lumps flat, a step */WASH=.025;
 export const WICK=.7,SOAK=.05,SOAKED=.85;
 const G=9.81,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
  TAN_PACK=8/* SAND-4: dry packed sand keeps a bucket's steep side; soaked it still falls to 1.5 */,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
@@ -212,17 +215,23 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  function slump(dt:number){
   const diag=(steps&1)===1,far=diag?cell*Math.SQRT2:cell;/* SAND-4: the axis neighbours one step, the diagonal ones the next: sand slides into round cones, not square pyramids */
   const one=(i:number,j:number)=>{const d=h[i]-h[j];const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET*far)return;if(wet[lo]>wet[hi]+.05)wet[hi]=Math.min(wet[lo]-.03,wet[hi]+WICK*dt);
-   const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK_WET+(TAN_PACK-TAN_PACK_WET)*(pack[hi]*2-1)/* the softer it got, the flatter it lies: a tower leans into a mound, it does not break off */):under?TAN_WET:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
+   const under=w[lo]>.012,packed=pack[hi]>.5,tan=packed?(under?TAN_PACK_WET:TAN_PACK_WET+(TAN_PACK-TAN_PACK_WET)*(pack[hi]*2-1)/* the softer it got, the flatter it lies: a tower leans into a mound, it does not break off */):under?TAN_WET:h[hi]<base[hi]+DUG_TOP?DUG:wet[hi]>.3?TAN_DAMP:TAN_LOOSE,T=tan*far;if(ad<=T)return;
    const m=Math.min((ad-T)*.5,(ad-T)*(under?SLUMP_WET:SLUMP_DRY)*dt);h[hi]-=m;h[lo]+=m;
    if(pack[lo]>pack[hi]*.5)pack[lo]=pack[hi]*.5;/* what slides down lands loose */
    if(m>.01&&pack[hi]>.3){const k=(crumbCount++%CRUMBS)*3,x=hi%cols;crumbs[k]=(x+.5)*cell;crumbs[k+1]=h[hi];crumbs[k+2]=((hi-x)/cols+.5)*cell;}};
   for(let z=MARGIN;z<rows-MARGIN;z++)for(let x=MARGIN;x<cols-MARGIN;x++){const i=z*cols+x;if(diag){if(z<rows-MARGIN-1){if(x<cols-MARGIN-1)one(i,i+cols+1);if(x>MARGIN)one(i,i+cols-1);}}else{if(x<cols-MARGIN-1)one(i,i+1);if(z<rows-MARGIN-1)one(i,i+cols);}}
  }
+ /** SAND-4: water combs loose sand flat. Lumps a cell or two wide go in a second, a moat or a mound keeps its shape (a flux along the
+  * slope of the CURVATURE: conserves sand). Without it washed sand lay in sharp little humps, one per cell. */
+ function wash(){const a=MARGIN+1,x1=cols-MARGIN-1,z1=rows-MARGIN-1;let z0=rows,zz=-1;
+  for(let z=a;z<z1;z++)for(let x=a;x<x1;x++){const i=z*cols+x;if(pack[i]>.3||(w[i]<=.004&&wet[i]<.7)){soft[i]=0;continue;}soft[i]=1;if(z<z0)z0=z;zz=z;const d=h[i]-base[i];lap[i]=h[i-1]-base[i-1]+h[i+1]-base[i+1]+h[i-cols]-base[i-cols]+h[i+cols]-base[i+cols]-4*d;}
+  for(let z=z0;z<=zz;z++)for(let x=a;x<x1;x++){const i=z*cols+x;if(!soft[i])continue;for(let e=0;e<2;e++){const j=e?i+cols:i+1;if(e?z>=z1-1:x>=x1-1)continue;if(!soft[j])continue;const m=WASH*(lap[i]-lap[j]);if(m>-1e-7&&m<1e-7)continue;h[i]+=m;h[j]-=m;}}}
  const nearWater=(x:number,z:number,r:number)=>{for(let k=0;k<6;k++){const a=k*1.047;if(w[gz(z+Math.sin(a)*r)*cols+gx(x+Math.cos(a)*r)]>.025)return true;}return false;};
  function look(v:NonNullable<SandSea['last']>){watchTo=v.t0+v.rise+v.hold+v.fall+2.5;goalWet=0;wetBall=touched=moatSeen=false;ring.fill(0);sent=v.sent;upBefore=towers.filter(t=>t.alive).length;}
  /** A bigger wave is watched from its arrival until it has drained: did it reach the castle, did the ball stay dry? */
  function watch(dt:number,q:SandSea){
-  for(const t of towers)if(t.alive&&towerHealth(t)<.55)t.alive=false;
+  for(const t of towers)if(t.alive&&towerHealth(t)<.55){t.alive=false;/* it melts into a round mound: its core does not stand on as a spike */
+   for(let z=gz(t.z-.5);z<=gz(t.z+.5);z++)for(let x=gx(t.x-.5);x<=gx(t.x+.5);x++){const i=z*cols+x;if(Math.hypot((x+.5)*cell-t.x,(z+.5)*cell-t.z)<.45)pack[i]=Math.min(pack[i],.4);}hook?.melt?.(t.x,t.z);}
   const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&watchTo<0)look(v);}
   if(watchTo<0)return;
   let g=0;for(const i of goalCells)g+=w[i];g/=goalCells.length;if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
@@ -237,7 +246,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   let rolling=false;if(waves){setT+=dt;waves.advance(setT);rolling=waves.active(setT);if(rolling&&asleep)wake();}
   if(asleep)return false;steps++;if(waves)seaDrive(waves);
   let peak=0;for(let k=0;k<SUB;k++)peak=Math.max(peak,flow(dt/SUB));
-  calm(cols,seaRows,Math.min(lim,rows-2),1,cols-1);calm(1,seaRows,Math.min(lim,rows-1),1,cols-3);erode(dt);whiten(dt);slump(dt);if(waves)watch(dt,waves);
+  calm(cols,seaRows,Math.min(lim,rows-2),1,cols-1);calm(1,seaRows,Math.min(lim,rows-1),1,cols-3);erode(dt);whiten(dt);slump(dt);wash();if(waves)watch(dt,waves);
   if(!rolling&&peak<CALM_FLOW){calmFor+=dt;if(calmFor>=CALM_S&&watchTo<0)asleep=true;}else calmFor=0;
   return true;}
 
@@ -261,7 +270,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  // SAND-4: walls and towers RISE: a plan (cells, their final height above the beach, metres along the wall) that rise(dt) works off at the
  // drawn frame's beat. snapshot() finishes what is still rising, so an undo step is always a whole wall.
  type Rise={cells:number[];/** where a cell starts (below 0 in a hole that was dug) */from:number[];top:number[];s:number[];t:number;secs:number;len:number;begun:boolean;segs:SandWallSeg[];phase:[number,number][];tower:SandTower|null};
- const rising:Rise[]=[],near2=new Float32Array(n);
+ const rising:Rise[]=[],soft=new Uint8Array(n),lap=new Float32Array(n),near2=new Float32Array(n);
  function lift(r:Rise,front:number,k:number){let up=0;for(let j=0;j<r.cells.length;j++){const i=r.cells[j],e=r.tower?k:riseAt(front,r.s[j]);if(e<=0)continue;const t=base[i]+r.from[j]+(r.top[j]-r.from[j])*e;if(t>h[i]){const u=t-h[i];up+=u;h[i]=t;pack[i]=1;if(w[i]>.004)w[i]=Math.max(.004,w[i]-u);/* it pushes the water aside, it does not carry it up */}}
   added+=up*area;wake();if(r.tower){r.tower.up=k;if(k>=1)delete r.tower.up;hook?.tower(r.tower.x,r.tower.z,r.tower.g,k);}else hook?.wall(r.segs,r.phase,r.segs[0][4],front,!r.begun);r.begun=true;return up*area;}
  function start(q:Omit<Rise,'from'>):number{const r:Rise={...q,from:q.cells.map(i=>Math.min(0,h[i]-base[i]))};if(r.secs<=0)return lift(r,1e3,1);rising.push(r);wake();let up=0;for(let j=0;j<r.cells.length;j++)up+=Math.max(0,base[r.cells[j]]+r.top[j]-h[r.cells[j]]);return up*area;}
