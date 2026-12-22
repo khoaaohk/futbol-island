@@ -122,6 +122,11 @@ float contact(vec2 p,float built){float ao=0.;for(int i=0;i<4;i++){vec2 o=i==0?v
 vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk,float fresh,float px){
  float b=smoothstep(.03,.14,built),l=max(dot(n,uSun),0.)*(1.-shade*mix(.85,.4,b*(1.-smoothstep(.3,.6,pk))));
  vec3 c=uSandCol*mix(vec3(1.),vec3(1.02,.985,.95),b);
+#ifdef BAR
+ {/* SAND-13: the tide's ripples: low uneven lines along the bar, finest on its crest, gone where water runs or somebody built */
+  float w=1.7*noise(p*vec2(.45,.6))+.5*noise(p*vec2(1.9,1.3)),y=p.y*4.2+p.x*.35+1.7*w,q=fract(y),e=1.-smoothstep(.02,.06,px),up=smoothstep(.12,.3,q)*(1.-smoothstep(.55,.98,q));
+  c*=1.+e*(1.-b)*(1.-smoothstep(.3,.9,wet))*(.35+.65*smoothstep(.3,.7,noise(p*.5+9.)))*(.055*up-.035);}
+#endif
  vec2 gq=n.y>.6||built<.06?p:abs(n.x)>abs(n.z)?vec2(p.y,built+7.3):vec2(p.x,built+3.7);// a steep side has its grain on the side, not smeared down it
  // grains fade out before they get smaller than a pixel (no shimmer when the camera moves)
  float k1=1.-smoothstep(.006,.016,px),k2=1.-smoothstep(.003,.008,px),k3=1.-smoothstep(.007,.02,px);

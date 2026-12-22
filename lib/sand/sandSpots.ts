@@ -32,7 +32,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
  {id:'coral-cay',/* SAND-13: 11 m west: the old place lay over the bend of the beach */x:579.92,z:-258.68,y:-.105,sx:.1086,sz:-.9941,back:18,place:'Coral Cay',title:'Keeper and a moat',
   lesson:'A moat slows the wave. The wall behind it is short.',
   preset:{towers:[[8,8.6,5]],walls:[W(6.6,8.7,9.4,8.7,'m')],digs:[[5.6,7.3,10.4,7.3,.42,.3]]}},
- {id:'summit',/* SAND-13: was at 630, 244 on the far south shore; now beside the boulder cove, a short walk from the sandbar */x:560.57,z:26.37,y:-.08,sx:-.3644,sz:-.9312,back:18,place:'Summit Isle',title:'Your own defence',
+ {id:'summit',/* SAND-13: was at 630, 244; now by the boulders of the south-west shore, 267 m from the sandbar */x:523.93,z:223.22,y:-.08,sx:-.3371,sz:.9415,back:18,place:'Summit Isle',title:'Your own defence',
   lesson:'An empty cove. Its rocks can be your first defender.',
   preset:{towers:[],walls:[]}},
  {id:'pond-beach',x:-170.13,z:146.21,y:-.105,sx:.1483,sz:.9889,back:17,place:'Pond Beach',title:'Two holding midfielders',

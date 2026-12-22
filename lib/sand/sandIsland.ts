@@ -59,10 +59,12 @@ function buildPreview(spot:SandSpot,mat:T.Material):T.Mesh{
 export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  const mat=new T.MeshLambertMaterial({vertexColors:true}),SPOTS=spotsFor(ports.renderer);
  const previews=new Map<string,T.Mesh>();let next=0,near:SandSpot|null=null,nearD=Infinity,button:HTMLButtonElement|null=null,opening=false,inside=false,gone=false;
- const anchor=new T.Vector3();
+ const anchor=new T.Vector3();let dressMat:T.MeshLambertMaterial|null=null;
  const unblock=(m:T.Mesh)=>{const obs=ports.obs,mine=m.userData.obs as Ob[]|undefined;if(!obs||!mine)return;for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}};
- const drop=(id:string)=>{const m=previews.get(id);if(m){unblock(m);m.removeFromParent();m.geometry.dispose();previews.delete(id);}};
- const ensure=(s:SandSpot)=>{if(previews.has(s.id))return;try{const m=buildPreview(s,mat);ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);ports.obs?.push(...(m.userData.obs as Ob[]));}catch(e){console.error('sand castle preview failed',e);}};
+ const drop=(id:string)=>{const m=previews.get(id);if(m){unblock(m);m.removeFromParent();for(const c of m.children)(c as T.Mesh).geometry.dispose();m.geometry.dispose();previews.delete(id);}};
+ /* SAND-13: what grows and lies round this beach (sandDress.ts, loaded when the first beach comes near) */const dressUp=(s:SandSpot,m:T.Mesh)=>{void retryImport(()=>import('./sandDress')).then(D=>{if(gone||previews.get(s.id)!==m)return;const items=D.dressItems(s),g=D.dressGeometry(items,()=>0,true);if(!g)return;
+  dressMat??=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});const d=new T.Mesh(g,dressMat);d.name='sand-castle-dress-'+s.id;d.matrixAutoUpdate=false;const ix=-s.sx,iz=-s.sz,o=spotToWorld(s,0,0);d.matrix.set(iz,0,ix,o.x,0,1,0,s.y,-ix,0,iz,o.z,0,0,0,1);m.add(d);m.updateMatrixWorld(true);const mine=D.dressObstacles(s,items) as Ob[];(m.userData.obs as Ob[]).push(...mine);ports.obs?.push(...mine);}).catch(()=>{/* no dressing: the beach works without */});};
+ const ensure=(s:SandSpot)=>{if(previews.has(s.id))return;try{const m=buildPreview(s,mat);ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);ports.obs?.push(...(m.userData.obs as Ob[]));dressUp(s,m);}catch(e){console.error('sand castle preview failed',e);}};
  async function enter(spot:SandSpot){if(opening||inside||gone)return;opening=true;if(button)button.textContent='Opening…';
   try{const [R,H,React,Dom,P]=await Promise.all([retryImport(()=>import('./sandRoom')),retryImport(()=>import('../../components/sand/SandHud')),import('react'),import('react-dom/client'),WIDE?retryImport(()=>import('./sandEnginePhysics')):null]);
    if(gone)return;ports.onOpen();
@@ -86,5 +88,5 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
   return spot&&key?{key,distance:nearD}:null;};
  // probes / tests: open a spot without walking (the pill does the same)
  (window as unknown as {__sandIsland?:unknown}).__sandIsland={spots:SPOTS,open:(id:string)=>{const s=SPOTS.find(x=>x.id===id);return s?enter(s):Promise.resolve();},get inside(){return inside;},previews};
- return()=>{gone=true;slot.u=null;button?.remove();for(const id of [...previews.keys()])drop(id);mat.dispose();delete (window as unknown as {__sandIsland?:unknown}).__sandIsland;};
+ return()=>{gone=true;slot.u=null;button?.remove();for(const id of [...previews.keys()])drop(id);mat.dispose();dressMat?.dispose();delete (window as unknown as {__sandIsland?:unknown}).__sandIsland;};
 }

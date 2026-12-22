@@ -61,12 +61,12 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const {renderer,render,spot}=ctx,gl=renderer.getContext() as WebGL2RenderingContext;const q=(k:string)=>{try{return new URLSearchParams(window.location.search).get(k);}catch{return null;}};
  const format=pickPhysFormat(gl,q('sand_gpu'));if(!format)return null;
  /* a tall screen shows the castle and nothing else (owner): the sand covers what stands on the beach, so nothing is in the way and the beach goes on */
- const alone=ctx.aspect<1,area=bar?areaFor(ctx.aspect,0,99,true):alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look);let obst=obstacleField(spot,alone?[]:ctx.obstacles??[],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
+ const alone=ctx.aspect<1,area=bar?areaFor(ctx.aspect,0,99,true):alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look);let obst=obstacleField(spot,[...(alone?[]:ctx.obstacles??[]),...(ctx.dress??[])],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
  /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal={x:GOAL.x as number,z:GOAL.z as number},ball={x:GOAL.x as number,z:GOAL.z-.25};
- const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,bar,cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
+ const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,bar,rocks:ctx.rocks?.filter(r=>r.x>area.x0-r.r&&r.x<area.x0+area.w+r.r),cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
  let phys=make();
 
  // ---- the two passes a drawn frame
@@ -121,7 +121,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   if(brushAt.length){let L=0;for(let i=1;i<brushAt.length;i++)L+=Math.hypot(brushAt[i][0]-brushAt[i-1][0],brushAt[i][1]-brushAt[i-1][1]);const s=brushSum/Math.max(1,L/(brushR*.5)),n=Math.max(1,Math.min(4,Math.ceil(s*2)));phys.even(brushAt,brushR,Math.min(1,s*2/n),n,keep);brushAt=[];brushSum=0;}}
  /** a brush just past the plot's end works along its end */
  const cx=(x:number)=>Math.max(X0+.3,Math.min(X1-.3,x)),cz=(z:number)=>Math.min(Z1-(bar?2:.3),z);
- function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1)||goalD(x,z)<GOAL.r+.2)return null;const left=Math.max(0,Math.min(1,(phys.builtAt(x,z)+DIG_FLOOR)/Math.max(.03,amount)));if(left<=0)return null;
+ function dig(x:number,z:number,r:number,amount:number,tx=0,tz=0,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1)||goalD(x,z)<GOAL.r+.2||(ctx.dress?.length&&obst.at(x,z)<.1)/* SAND-13: not under a stone */)return null;const left=Math.max(0,Math.min(1,(phys.builtAt(x,z)+DIG_FLOOR)/Math.max(.03,amount)));if(left<=0)return null;
   const still=tx===0&&tz===0,R=r*DIG_RING.scale,each=left*Math.min(amount*.6,DIG_RIM*amount*BITE_SUM*r*r/(RIM_SUM*R*R*(still?1:.5)));biteR=r;bites.push([x,z,amount,still?9:Math.atan2(tz,tx),each]);return -amount*BITE_SUM*r*r;}
  function pile(x:number,z:number,r:number,amount:number):number|null{if(!canAdd(x,z)){const p=nearest(x,z,2.5);if(!p)return null;x=p.x;z=p.z;}if(phys.builtAt(x,z)>MAX_UP-.01)return null;heapR=r;heaps.push([x,z,amount,9,0]);return amount*BITE_SUM*r*r;}
  function smooth(x:number,z:number,r:number,strength:number,meant=false):number|null{x=cx(x);z=cz(z);keep=!meant;if(!inside(x,z,.1))return null;brushR=r;brushAt.push([x,z]);brushSum+=strength;return 0;}
@@ -211,7 +211,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    try{phys=make(old);}catch(e){console.error('sand: no lighter tier',e);return false;}clock=phys.time-seaTime;targets();/* the white water goes on where it was */quad.material=M.foam;M.foam.uniforms.uP.value=a.texture;M.foam.uniforms.uDt.value=0;phys.bind(both);pass(M.view,view);pass(M.foam,fa);uniforms.uFoam.value=fa.texture;
    old.dispose();v.dispose();a.dispose();b.dispose();stats.made++;copy=-1;return true;},
   get simSteps(){return phys.stats.steps;},stats:()=>({grid:`${phys.cols}x${phys.rows}`,stepMs:0,float:format==='float',detail:null,engine:'physics',tier,cellM:+phys.cell.toFixed(4),area,obstacles:obst.n,mb:+((phys.gpuBytes+view.width*view.height*8+fa.width*fa.height*16)/1048576).toFixed(1),viewPasses:stats.view,foamPasses:stats.foam,viewTexels:view.width*view.height,foamTexels:fa.width*fa.height,drops:stats.made,...phys.stats}),
-  clearGround(stands){obst=obstacleField(spot,alone?[]:(ctx.obstacles??[]).filter(o=>stands(o.x,o.z,Math.max(o.w,o.d)/2)),area);},
+  clearGround(stands){obst=obstacleField(spot,[...(alone?[]:(ctx.obstacles??[]).filter(o=>stands(o.x,o.z,Math.max(o.w,o.d)/2))),...(ctx.dress??[])],area);},
   probe:()=>null,sim:{get phys(){return phys;},get h(){return phys.small.seen;}},
   dispose(){if(gone)return;gone=true;renderer.domElement.removeEventListener('webglcontextrestored',back);const end=()=>{phys.dispose();for(const t of [view,fa,fb])t.dispose();for(const m of Object.values(M))m.dispose();quad.geometry.dispose();};if(saving)void saving.then(end);else end();}};
  function wetness(x:number,z:number){const s=phys.small,i=Math.max(0,Math.min(s.cols-1,Math.floor((x-X0)/s.step))),j=Math.max(0,Math.min(s.rows-1,Math.floor((z-Z0)/s.step)));return s.seen[(j*s.cols+i)*4+3]>=2?.8:0;}

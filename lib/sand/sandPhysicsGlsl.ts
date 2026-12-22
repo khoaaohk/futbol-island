@@ -37,6 +37,14 @@ ivec2 cl(ivec2 p){return clamp(p,ivec2(0),uN-1);}
 #define TOSEA(p) 1.
 #endif
 const ivec2 X=ivec2(1,0),Z=ivec2(0,1);const float G=5.;
+/* SAND-13, ROCKS: stones stand in the water: it breaks on them and runs round them. The sand below goes on as sand. HT = the ground the water meets */
+#ifdef ROCKS
+uniform vec3 uRock[ROCKS];/* x, z, radius */
+float rk(ivec2 p){vec2 q=uO+(vec2(cl(p))+.5)*uC;float h=0.;for(int i=0;i<ROCKS;i++){vec2 a=q-uRock[i].xy;float r=uRock[i].z*(1.+.09*sin(3.*atan(a.y,a.x)+uRock[i].x));h=max(h,3.*(1.-smoothstep(r*.86,r,length(a))));}return h;}
+#define HT(p) (AT(uS,p).r+rk(p))
+#else
+#define HT(p) AT(uS,p).r
+#endif
 vec2 pos(ivec2 p){return uO+(vec2(p)+.5)*uC;}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -52,7 +60,7 @@ float face(float h0,float d0,float h1,float d1,float u,float adv){float hf=max(h
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);return;}
  vec4 R=AT(uW,p+X),L=AT(uW,p-X),U=AT(uW,p+Z),D=AT(uW,p-Z),RD=AT(uW,p+X-Z),LU=AT(uW,p-X+Z);
  if(c.r+R.r+U.r<=0.){o=WR(vec4(c.r,0.,0.,c.a));return;}
- float h=RAW(uS,p).r,hR=AT(uS,p+X).r,hU=AT(uS,p+Z).r;
+ float h=HT(p),hR=HT(p+X),hU=HT(p+Z);
  float u=c.g,w=c.b,wf=.25*(c.b+R.b+D.b+RD.b),uf=.25*(c.g+L.g+U.g+LU.g);
  float au=(u>0.?u*(u-L.g):u*(R.g-u))+(wf>0.?wf*(u-D.g):wf*(U.g-u)),aw=(w>0.?w*(w-D.b):w*(U.b-w))+(uf>0.?uf*(w-L.b):uf*(R.b-w));
  // where it breaks the water churns: eddies smooth the speed (and no ringing behind a front)
@@ -94,14 +102,14 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  vec4 LL=AT(uW,p-X-X),LD=AT(uW,p-X-Z),LU=AT(uW,p-X+Z),RD=AT(uW,p+X-Z),DD=AT(uW,p-Z-Z),s=RAW(uS,p);
  float k=uDt/uC,m=lim(c.r,c.g,L.g,c.b,D.b),mL=lim(L.r,L.g,LL.g,L.b,LD.b),mR=lim(R.r,R.g,c.g,R.b,RD.b),mU=lim(U.r,U.g,LU.g,U.b,c.b),mD=lim(D.r,D.g,LD.g,D.b,DD.b);
  float qx=c.g*(c.g>0.?m:mR),qz=c.b*(c.b>0.?m:mU),qL=L.g*(L.g>0.?mL:m),qD=D.b*(D.b>0.?mD:m);
- float d=max(0.,c.r+k*(qL-qx+qD-qz)),h=s.r;
- float hR=AT(uS,p+X).r,hU=AT(uS,p+Z).r,fx=dface(h,c.r,hR,R.r),fz=dface(h,c.r,hU,U.r),u=fx>3e-4?qx/fx:0.,w=fz>3e-4?qz/fz:0.;
+ float d=max(0.,c.r+k*(qL-qx+qD-qz)),h=HT(p);
+ float hR=HT(p+X),hU=HT(p+Z),fx=dface(h,c.r,hR,R.r),fz=dface(h,c.r,hU,U.r),u=fx>3e-4?qx/fx:0.,w=fz>3e-4?qz/fz:0.;
  // the landward edge lets water out and none in: a flood runs off it, nothing comes back
 #ifndef BAR
  if(p.y==uN.y-1)w=max(w,0.);
 #endif
  // the side columns copy their neighbour's surface: with the radiating faces, a front runs off the side as if the beach went on
- if(p.x==0||p.x==uN.x-1){bool a=p.x==0;vec4 n=a?R:L;float hn=a?hR:AT(uS,p-X).r,e=n.r+hn;e-=.012*max(0.,e-max(uSea,hn));/* and slowly off it: a flood drains sideways too, never pours in */d=n.r>0.?max(0.,e-h):0.;w=n.b;c.a=n.a;}
+ if(p.x==0||p.x==uN.x-1){bool a=p.x==0;vec4 n=a?R:L;float hn=a?hR:HT(p-X),e=n.r+hn;e-=.012*max(0.,e-max(uSea,hn));/* and slowly off it: a flood drains sideways too, never pours in */d=n.r>0.?max(0.,e-h):0.;w=n.b;c.a=n.a;}
  // foam: born where the surface jumps up, carried by the water, thins out into lace
  float rise=(d-c.r)/uDt,f=c.a,cu=c.r>.003?.5*(qx+qL)/max(c.r,.01):0.,cw=c.r>.003?.5*(qz+qD)/max(c.r,.01):0.;cu=clamp(cu,-2.,2.);cw=clamp(cw,-2.,2.);
  f-=k*((cu>0.?cu*(f-L.a):cu*(R.a-f))+(cw>0.?cw*(f-D.a):cw*(U.a-f)));
