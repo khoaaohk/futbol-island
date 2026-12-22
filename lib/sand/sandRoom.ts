@@ -199,9 +199,10 @@ export function createSandRoom(ports:SandRoomPorts){
  type P2=[number,number];
  type Stroke={/** SAND-19: it began on a tower or a wall and is still inside it */out?:boolean;id:number;tool:SandTool;/** the cursor on the sand */x:number;z:number;lift:number;/** the sand at pointer-down */was:(x:number,z:number)=>number;/** new since the last drawn frame: client pixels, then sand */px:number[];path:number[];/** where the pointer is heading (the ring and the line only) */ahead:P2|null;
   /** the cursor at the last drawn frame */ox:number;oz:number;/** the pen */qx:number;qz:number;/** where the sand was last worked */lx:number;lz:number;/** the pen's direction, the cursor's speed */tx:number;tz:number;v:number;
-  /** the wall's line as drawn */line:P2[];/** it began on a wall or tower: it may cut into it */meant:boolean;/** metres worked so far */gone:number;first:boolean;did:boolean;/** SAND-10: wall pieces before it */walls:number;t0:number;touch:boolean};
+  /** the wall's line as drawn */line:P2[];/** it began on a wall or tower, or the spade was led into one: it may cut into it */meant:boolean;/** metres worked so far */gone:number;first:boolean;did:boolean;/** SAND-10: wall pieces before it */walls:number;t0:number;touch:boolean};
  let stroke:Stroke|null=null;const ray=new T.Raycaster(),ndc=new T.Vector2(),o=new T.Vector3(),d=new T.Vector3();
  /** Per tool: brush radius, depth of one pass (m; smooth: dabs), the first dab, per second at rest, how far the pen trails (m). */
+ /** how much deeper the spade bites in a wall or tower: a pass is .32 m, a wall .56 m high */const DIG_WALL=2.2;
  const BRUSH={dig:{r:.46,pass:.32,tap:.18,rest:.6,trail:.07},pile:{r:.42,pass:.2,tap:.14,rest:.5,trail:.07},smooth:{r:.6,pass:4,tap:1,rest:6,trail:.03}} as const;
  /** The input surface on the screen: read at a press and on a resize, never per move. */
  let box:{left:number;top:number;width:number;height:number}|null=null;const measure=()=>{box=el?el.getBoundingClientRect():null;};
@@ -297,6 +298,9 @@ export function createSandRoom(ports:SandRoomPorts){
  /** The stroke's cursor for this frame: its newest point, a little ahead where the browser can tell. */
  function tip(s:Stroke):{x:number;z:number;lift:number}{if(s.ahead&&aimRay(s.ahead[0],s.ahead[1]-ahead(s.touch)))return {...meet(s.lift),lift:s.lift};return s;}
  function dab(s:Stroke,x:number,z:number,amount:number,still:boolean){if(!(amount>0))return;
+  // the spade goes through what it is led into (owner, Dec 22): once the finger is on a wall or tower the stroke may cut, and one pass is
+  // deep enough for a gap. Digging a moat beside a wall still leaves the wall alone.
+  if(s.tool==='dig'&&sim.onBuilt(x,z)){s.meant=true;amount*=DIG_WALL;}
   const r=s.tool==='dig'?sim.dig(x,z,BRUSH.dig.r,amount,still?0:s.tx,still?0:s.tz,s.meant):s.tool==='pile'?sim.pile(x,z,BRUSH.pile.r,amount):sim.smooth(x,z,BRUSH.smooth.r,amount,s.meant);sound.dab(r!==null);/* SAND-8 */if(r!==null){s.did=true;dirty=true;}}
  /** Work the stroke's new points in (once a drawn frame; `last` = the pointer went up). */
  function work(dt:number,last=false){if(sim.rising&&sim.rise(dt))dirty=true;built();const s=stroke;if(!s){if(wallGhost.mesh.visible&&!sim.rising)wallGhost.hide();return;}
