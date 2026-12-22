@@ -64,14 +64,16 @@ float sandGround(vec2 p){vec4 A=uShore[0],B=uShore[1],C=uShore[2];float e=(p.x-A
 `;
 
 /** SAND-12: how fast packed sand lets go at a place (about .2 .. 2): hand-sized pieces and larger, so a wall gives way in lumps. */
-/** SAND-12: where the backwash gathers (0..1): winding rills of unequal strength that run down the beach, meet and part again */
-export function rillAt(x:number,z:number){const hash=(a:number,b:number)=>{let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;},
-  noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
- const N=(X:number)=>noise(X*.75+40,z*.12+5)*.75+noise(X*1.7+11,z*.22+2)*.25,X=x+1.1*(noise(x*.4+3,z*.38+9)-.5)+.45*(noise(x*1.1+20,z*.95)-.5),n=N(X),e=(n-.5)/(.05+Math.abs(N(X+.1)-n)*1.6),s=noise(x*.5+60,z*.3+30);
- return Math.exp(-e*e*3)*Math.max(0,Math.min(1,(s-.4)*2.4));}
+/** SAND-12: where the backwash gathers (0..1): winding rills that run down the beach and meet */
+export function rillAt(x:number,up:number){/* SAND-18: a small river tree: `up` = metres above the waterline. Up the beach many thin rills, two and two they join on the way down, all of them winding */
+ up+=.4*Math.sin(x*.9+1)+.2*Math.sin(x*2.3);x+=.12*Math.sin(up*2.3+x*.7);if(up<-1.2||up>9)return 0;const h=(l:number,i:number,k:number)=>{let v=Math.imul(l+13,374761393)+Math.imul(i+977,668265263)+Math.imul(k,1274126177)|0;v=Math.imul(v^v>>>13,1274126177);return ((v^v>>>16)>>>0)/4294967296;},
+  E=[-1.2,1.5,3.6,5.8,9],S=[3.4,1.7,.85,.85],at=(l:number,i:number)=>(i+.5+.55*(h(Math.min(l,2),i,1)-.5))*S[l],l=up<E[1]?0:up<E[2]?1:up<E[3]?2:3,t=(up-E[l])/(E[l+1]-E[l]),I=Math.floor(x/S[l]);let m=0;
+ for(let i=I-2;i<=I+2;i++){if(l>1&&h(2,i,2)>.72)continue;const down=l===1||l===2?at(l-1,Math.floor(i/2)):at(l,i),X=down+(at(l,i)-down)*t*t*(3-2*t)+(.3+.25*h(l,i,3))*S[Math.min(l,2)]**.5*.5*Math.sin(t*(5+3*h(l,i,4))+h(l,i,5)*6.3)*Math.sin(Math.PI*t),
+   w=.17-.03*l,e=(x-X)/w;m=Math.max(m,Math.exp(-e*e*1.6)*(l===3?1-t:l===1&&h(2,2*i,2)>.72&&h(2,2*i+1,2)>.72?1-t*t:1));}
+ return m;}
 /** SAND-18: where a big wave scoops the beach out (0..1 = the bowl): a few wide, shallow hollows, longer along the shore, none alike. Their water stays as pools. */
 export function hollowAt(x:number,z:number){const h=(i:number,j:number,k:number)=>{let v=Math.imul(i+91,374761393)+Math.imul(j+57,668265263)+Math.imul(k,1274126177)|0;v=Math.imul(v^v>>>13,1274126177);return ((v^v>>>16)>>>0)/4294967296;},I=Math.floor(x/2.5),J=Math.floor(z/2);let m=0;
- for(let j=J-1;j<=J+1;j++)for(let i=I-1;i<=I+1;i++){if(h(i,j,1)>.55)continue;const u=x-(i+.2+.6*h(i,j,2))*2.5,v=z-(j+.2+.6*h(i,j,3))*2,a=(h(i,j,4)-.5)*1.4,c=Math.cos(a),s=Math.sin(a),k=1+.22*Math.sin(3*Math.atan2(v,u)+h(i,j,5)*6.3)+.12*Math.sin(5*Math.atan2(v,u)+h(i,j,6)*6.3),
+ for(let j=J-1;j<=J+1;j++)for(let i=I-1;i<=I+1;i++){if(h(i,j,1)>.2/* SAND-21: few (.55 left 6-7 % of the beach under water): the moat and dug holes are pools too */)continue;const u=x-(i+.2+.6*h(i,j,2))*2.5,v=z-(j+.2+.6*h(i,j,3))*2,a=(h(i,j,4)-.5)*1.4,c=Math.cos(a),s=Math.sin(a),k=1+.22*Math.sin(3*Math.atan2(v,u)+h(i,j,5)*6.3)+.12*Math.sin(5*Math.atan2(v,u)+h(i,j,6)*6.3),
    q=Math.hypot((u*c+v*s)/(.62+.5*h(i,j,7)),(v*c-u*s)/(.4+.3*h(i,j,8)))/k;if(q<1)m=Math.max(m,(1-q*q)*(1-q*q*q*q)*(.7+.3*h(i,j,9)));}
  return m;}
 export function lumpAt(x:number,z:number){const fr=(v:number)=>v-Math.floor(v),hash=(a:number,b:number)=>{let u=fr(a*.1031),v=fr(b*.103);const d=u*(v+33.33)+v*(u+33.33);u+=d;v+=d;return fr((u+v)*u);},
