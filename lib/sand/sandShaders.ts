@@ -146,11 +146,12 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
  float high=slopeAt(p)+built-uSea,up=clamp((high-.05)*1.7,0.,1.),day=smoothstep(.5,.85,uLight.r);
  // wet: dark as the water passes, dry again in about ten seconds, in blotches; a faint damp stays; a film shines where it has just left
  vec3 WET=mix(vec3(.85,.86,.9),mix(vec3(.8,.745,.672),vec3(.79,.75,.7),clamp(wet-2.,0.,1.)/* under water the sea tints it */),day);/* SAND-15: the same sand and hue, darker and a little fuller, never grey or orange; by night only darker */
- if(wet>1.5)return c*mix(WET,vec3(.9,.885,.85),gLift);/* SAND-17: up the beach the clear water leaves the sand light: no khaki; seen through water */
+ const vec3 HI_WET=vec3(.83,.785,.73);
+ if(wet>1.5)return c*mix(mix(WET,HI_WET,gLift*day),vec3(.9,.885,.85),gLift*clamp(wet*1.25-2.5,0.,1.));/* SAND-17: up the beach the clear water leaves the sand light: no khaki; seen through water. SAND-20: at the very edge it is the wet sand's own tone: no step where the water ends */
  if(wet>.015){/* SAND-20: wet sand is tone, not texture: broad soft patches (m) that dry one by one and wind the border, and a grain one hardly sees. Two reads */
   float m=texture2D(uLace,p*vec2(.17,.21)+.31).g-.5,g=texture2D(uLace,gq*.71+vec2(.17,.6)).g-.5,mid=1.-smoothstep(.86,1.,wet),we=smoothstep(0.,1.,(wet-.6-.27*up*(1.-smoothstep(.93,1.,wet)))*2.1-.04+1.1*m*mid);/* the beach dries from the top down */
   float damp=clamp(we+.2*smoothstep(.02,.75,wet+.9*m*mid)*(1.-.5*b),0.,1.);
-  c*=mix(vec3(1.),mix(WET,vec3(.83,.785,.73),smoothstep(0.,.25,up)*day),damp)*(1.+damp*(.1*g+.07*m)*(1.-.6*b)*smoothstep(.86,.985,n.y)/* calm on slopes: the light alone models a mound */);
+  c*=mix(vec3(1.),mix(WET,HI_WET,smoothstep(0.,.25,up)*day),damp)*(1.+damp*(.1*g+.07*m)*(1.-.6*b)*smoothstep(.86,.985,n.y)/* calm on slopes: the light alone models a mound */);
   // what each wave left at its highest: thin uneven lines along the shore's own contour, by the waterline only
   float low=damp*(1.-b)*smoothstep(.0,.03,high)*(1.-smoothstep(.1,.2,high))*(1.-smoothstep(.02,.06,px));if(low>.02){float q=fract(slopeAt(p)*17.+2.2*m+.5*g);c*=1.+low*.05*(q-.5)*smoothstep(0.,.12,q)*smoothstep(-.12,.2,g+m);}
   if(uLight.r<.72)c+=smoothstep(.72,.62,uLight.r)*we*vec3(.012,.02,.034)*(1.+1.4*m);/* moonlit, not black */
@@ -178,7 +179,7 @@ float pathOf(float d,vec3 view){float k=length(view.xz)/max(view.y,.3)*BEND;retu
 // c seen through L metres of water: red goes first, then the water's own turquoise takes over, blue only in the deep. silt 0..1 = clouded by sand
 vec3 throughWater(vec3 c,float L,float silt){
  vec3 S=mix(min(uSeaCol*vec3(.97,1.08,1.12),1.),min(uDeepCol*vec3(.98,1.04,1.04),1.),1.-exp(-max(L-.5,0.)*.95));
- c=mix(c*mix(1.,mix(1.2,1.06,gLift),smoothstep(0.,.05,L))*mix(vec3(1.),mix(vec3(.99,1.19,1.46),vec3(.8,1.1,1.34),gLift)*vec3(1.,1.,clamp(uSandCol.r/uSandCol.b*.78,1.,1.09))/* a golden beach keeps the water blue, not green */,smoothstep(mix(.02,.005,gLift),mix(.26,.09,gLift),L))*exp(-vec3(1.15,.12,.06)*L),S,1.-exp(-L*L*.85/(L+.4)))/* the first hand's breadth stays clear */;return mix(c,uSandCol*vec3(.96,.95,.92),silt*(1.-exp(-L*9.))*mix(.26,.1,gLift));}
+ c=mix(c*mix(1.,mix(1.2,1.06,gLift),smoothstep(.01,.12,L))*mix(vec3(1.),mix(vec3(.99,1.19,1.46),vec3(.8,1.1,1.34),gLift)*vec3(1.,1.,clamp(uSandCol.r/uSandCol.b*.78,1.,1.09))/* a golden beach keeps the water blue, not green */,smoothstep(mix(.02,.005,gLift),mix(.26,.09,gLift),L))*exp(-vec3(1.15,.12,.06)*L),S,1.-exp(-L*L*.85/(L+.4)))/* the first hand's breadth stays clear */;return mix(c,uSandCol*vec3(.96,.95,.92),silt*(1.-exp(-L*9.))*mix(.26,.1,gLift));}
 // The foam. fo = the foam texture (R fresh, G what is left, BA how far this water came), q = the place this water came from (the froth is
 // fixed there, so it rides), d = depth, away = metres to the water's edge, adv = how fast the water runs towards the dry side (m/s), px = metres a pixel covers.
 // Returns how covering it is, how lit it is (0 its shaded underside .. 1 the sun's side), and the soft shadow it throws beside itself.
@@ -207,8 +208,8 @@ vec3 whiteAt(vec4 fo,vec2 q,float d,float away,float px,float adv){
 // SAND-15: the film of water on sand it has just left. The sand keeps its own colour; the sky is only a few soft streaks that glide with the
 // draining water, strongest beside the waterline (near), and a sheen where the eye skims the beach. Never an even layer: that turned it to grey mud
 vec3 gloss(vec3 c,vec2 p,vec3 n,vec3 view,float film,float near){film*=film*smoothstep(.8,.96,n.y);/* water does not stand on a wall, and the lip of a film is no mirror */if(film<.02)return c;
- float s=texture2D(uLace,p*vec2(.045,.13)+uTime*vec2(.004,.012)).g*texture2D(uLace,p*vec2(.07,.21)+vec2(.3-uTime*.006,.6)).g;s=smoothstep(.2,.42,s);float k=1.-max(dot(n,view),0.);
- return c+film*(near*(.03+.26*s)+.65*k*k*k*k*(.4+.6*s))*vec3(.97,.98,.99)*uLight;}
+ float s=smoothstep(.36,.74,texture2D(uLace,p*vec2(.075,.1)+uTime*vec2(.003,.007)).g),k=1.-max(dot(n,view),0.);/* SAND-20: a broad soft sheen; the long bright streaks (two reads, .26) were pale rectangles in the wet sand */
+ return c+film*(near*(.012+.075*s)+.65*k*k*k*k*(.4+.6*s))*vec3(.86,.94,1.)*uLight;}
 vec3 foamOn(vec3 c,vec3 wh,float shade){return mix(c*(1.-wh.z),mix(vec3(.6,.74,.83),vec3(1.,.99,.965),smoothstep(0.,1.,wh.y))*(1.-.16*shade)*uLight,wh.x);}
 // a thin sheet ends in fingers that draw back, it does not fade where it lies
 float filmDepth(vec2 p,float d){return d-(.007*noise(p*vec2(6.,2.2))+.03*(1.-smoothstep(.25,.7,abs(HI.y-p.y))))*(1.-smoothstep(.01,.04,d));}/* and none is left on the plot's own back rim */
