@@ -231,7 +231,10 @@ export const SAND_FRAG=COMMON+/* glsl */`
 varying vec2 vRise;
 #endif
 void main(){dissolve();
- vec2 p=vPos.xz;float px=length(fwidth(vPos));
+ vec2 p=vPos.xz;float px=length(fwidth(vPos));vec4 f=fieldAt(p);
+#ifdef PHYS
+ if(f.g>.06){gl_FragColor=vec4(uSandCol*.6*uLight,1.);return;}/* SAND-12: under water: the water draws the sand it lets through itself, this is never seen. Saves half of a flooded picture */
+#endif
 #ifdef DETAIL
  vec4 dd=detailAt(p);float built=dd.r,pk=dd.g,fresh=dd.a,e=mix(.11,uDCell,smoothstep(.3,.6,pk));e=mix(uDCell,e,smoothstep(.02,.1,built));/* loose piles are lit round */
 #else
@@ -242,7 +245,7 @@ void main(){dissolve();
 #else
  vec3 n=normalize(vec3(sandH(p-vec2(e,0.))-sandH(p+vec2(e,0.)),2.*e,sandH(p-vec2(0.,e))-sandH(p+vec2(0.,e))));
 #endif
- vec4 f=fieldAt(p);vec3 view=normalize(uEye-vPos);
+ vec3 view=normalize(uEye-vPos);
  vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*contact(p,built);
 #ifdef SURFACE
  // the film the water leaves is a mirror of the sky until it sinks in; the front that comes throws a soft shadow before it
