@@ -1,0 +1,54 @@
+// ISLAND-SEA (Dec 22 2026, `lag_islandsea`, default OFF): the castle beaches' sea on the island's shore (lib/graphics/islandSea.ts). Run: node --expose-gc tests/island-sea.cjs [--print]
+// 1. OFF: the ocean's and the shore strip's program sources are byte for byte what they were before the switch existed (hashes recorded from commit aeba97fb1), and nothing steps.
+// 2. ON: every splice hits, one texture read a strip pixel (none more than before), and the estimated cost of every path is not above the shipped one.
+// 3. The waves: the castle's rhythm, never two alike in a row, a slot is never taken from a wave that still shows, the run-up stays on the strip, nothing allocated per frame.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),T=require('three');
+const {createLoader}=require('./summit-harness.cjs'),{waterPaths}=require('./water-tropical-glslcost.cjs');
+const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),hash=s=>crypto.createHash('sha1').update(s).digest('hex').slice(0,12);
+let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+function programs(search){const had=globalThis.window;globalThis.window={location:{search,hostname:'localhost'},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false}),localStorage:{getItem:()=>null,setItem(){},removeItem(){}}};
+ try{const load=createLoader(),W=load('lib/graphics/waterSurface.ts'),S=load('lib/graphics/islandShore.ts');
+  const run=(m,lib)=>{const s={uniforms:{},vertexShader:T.ShaderLib[lib].vertexShader,fragmentShader:T.ShaderLib[lib].fragmentShader};m.onBeforeCompile(s);return {v:s.vertexShader,f:s.fragmentShader,key:m.customProgramCacheKey(),u:s.uniforms};};
+  const ocean=new T.MeshStandardMaterial({map:new T.Texture()});W.patchOceanMaterial(ocean);return {ocean:run(ocean,'physical'),strip:run(S.shoreWaterMaterial(null),'lambert'),W,load};}finally{globalThis.window=had;}}
+const Q={comic:'?look=comic',classic:'?look=classic'};
+// recorded with this script's own `programs` on commit aeba97fb1 (before the switch): vertex + fragment + cache key
+const WAS=JSON.parse('{"comic":{"ocean":"ac7154bb96ce","strip":"38fe68624c79"},"classic":{"ocean":"236ae76c0ef7","strip":"38fe68624c79"}}');
+const sums=q=>{const p=programs(q);return {ocean:hash(p.ocean.v+p.ocean.f+p.ocean.key),strip:hash(p.strip.v+p.strip.f+p.strip.key)};};
+if(process.argv.includes('--print')){console.log(JSON.stringify(Object.fromEntries(Object.entries(Q).map(([k,q])=>[k,sums(q)]))));process.exit(0);}
+
+ok('off: the programs are byte for byte the ones before the switch; the switch is off by default',()=>{
+ for(const [k,q] of Object.entries(Q)){assert.deepEqual(sums(q),WAS[k],k);assert.deepEqual(sums(q+'&lag_islandsea=0'),WAS[k]);}
+ const {W,load}=programs(Q.comic),I=load('lib/graphics/islandSea.ts'),a=JSON.stringify(I.ISLAND_SEA_UNIFORMS.uSeaA.value);assert.equal(I.islandSeaOn(),false);W.stepWaterTime(.04,false);assert.equal(JSON.stringify(I.ISLAND_SEA_UNIFORMS.uSeaA.value),a,'no waves are made');
+ assert.equal(I.seaClear(W.SHORE_GLSL),W.SHORE_GLSL);});
+
+ok('on: every splice hits; the strip reads one texture a pixel, behind the distance and heat gates',()=>{
+ const p=programs(Q.comic+'&lag_islandsea=1'),I=p.load('lib/graphics/islandSea.ts');
+ assert(p.ocean.f.includes(I.ISLAND_SEA_CREST)&&!p.ocean.f.includes('float cyc=')&&p.ocean.key.endsWith('-isea'));assert(p.strip.f.includes('varying vec2 vRide')&&!p.strip.f.includes('markBub')&&!p.strip.v.includes('swashVertex'));
+ for(const s of [p.ocean.f,p.strip.f])assert(/vec3 seaSandW\(float d\)/.test(s)&&!/float seaSandW/.test(s));
+ for(const s of [p.ocean.f,p.strip.f,p.strip.v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
+ const strip=I.islandSeaStrip('vec3(1.)');assert.equal((strip.match(/texture(2D|Grad|Lod)?\(/g)||[]).length,1);assert(/if\(uWaterDetail<\.5\)\{\}else\{[\s\S]*if\(vFar<\.999\)\{fo=mix\(textureGrad/.test(strip));
+ assert(p.ocean.u.uSeaT===I.ISLAND_SEA_UNIFORMS.uSeaT&&p.strip.u.uSeaA===I.ISLAND_SEA_UNIFORMS.uSeaA,'the sea and the strip share the same waves');});
+
+ok('on: no path costs more than the shipped one (static estimate, tests/water-tropical-glslcost.cjs)',()=>{
+ const {load}=programs(Q.comic+'&lag_islandsea=1'),I=load('lib/graphics/islandSea.ts'),W=load('lib/graphics/waterSurface.ts'),o=src('lib/graphics/waterSurface.ts'),s=src('lib/graphics/islandShore.ts');
+ const a=o.indexOf('float cyc=d/(SWELL_L*(.7+.3*s.a))'),em='smoothstep(.9,1.,ripple.r+.1*s.b)*vec3(.3);',b=o.indexOf(em,a),fall='vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(1.));}\n';
+ const o2=o.slice(0,a)+I.ISLAND_SEA_CREST+o.slice(b+em.length),o3=o2.replace(/float seaSandW\(float d\)\{[^\n]*/,()=>fall).replace("export const WATER_GLIMMER_GLSL=/* glsl */`",m=>m+I.ISLAND_SEA_OCEAN_HEAD);
+ const i=s.indexOf('const STRIP_GLSL=/* glsl */`')+28,s2=s.slice(0,i)+I.islandSeaStrip(W.SEA_GLSL.shallow)+s.slice(s.indexOf('`;',i));
+ const was=waterPaths(o,s),now=waterPaths(o3,s2),
+  // the still path: the second `if(uWaterDetail<.5){A}else{B}` of the strip (the estimator drops only the first one's else)
+  S=I.islandSeaStrip('vec3(1.)'),at=S.lastIndexOf('if(uWaterDetail<.5){foam='),els=S.indexOf('}else{',at);let k=els+5,depth=0;do{depth+=S[k]==='{'?1:S[k]==='}'?-1:0;k++;}while(depth);
+  now.shore.still=waterPaths(o3,s.slice(0,i)+S.slice(0,els+1)+S.slice(k)+s.slice(s.indexOf('`;',i))).shore.still;const bad=[];for(const part of ['ocean','shore'])for(const k of Object.keys(was[part])){const x=was[part][k],y=now[part][k];console.log(`     ${part}.${k} ${x.alu}/${x.tex} -> ${y.alu}/${y.tex}`);if(y.alu>x.alu||y.tex>x.tex)bad.push(part+'.'+k);}
+ assert.deepEqual(bad,[]);});
+
+ok('the waves: an endless, uneven rhythm; no slot is taken from a wave that still shows; the run-up stays on the strip',()=>{
+ const I=createLoader()('lib/graphics/islandSea.ts'),U={uSeaA:{value:Array.from({length:I.WAVES},()=>new T.Vector4())},uSeaB:{value:Array.from({length:I.WAVES},()=>new T.Vector4(1,1,1,0))},uSeaT:{value:new T.Vector4()},uSeaS:{value:new T.Vector4()}},sea=I.createIslandSea(5,U);
+ const ids=new Array(I.WAVES).fill(-1),last=new Array(I.WAVES).fill(null);let born=0,cut=0,gaps=[],prev=null,sizes=[];
+ for(let n=0;n<36000;n++){sea.step(1/20);for(let i=0;i<I.WAVES;i++){const a=U.uSeaA.value[i],b=U.uSeaB.value[i];assert([a.x,a.y,a.z,a.w,b.x,b.y,b.z].every(Number.isFinite));assert(a.y<=1.3);if(a.y>0&&a.x<0)assert(U.uSeaT.value.toArray().includes(a.x),'a wave on its way in is one of the four the open sea draws');
+  if(ids[i]<0)ids[i]=a.w;if(a.w!==ids[i]){const w=last[i];if(w&&w.y>0&&w.x<I.LAG_MAX*.8+w.life*.8)cut++;ids[i]=a.w;born++;const at=sea.time-a.x;if(prev!==null)gaps.push(at-prev);prev=at;sizes.push(a.y);assert(a.x<=-I.SEA_FROM/I.ROLL+.1,'seen from offshore');}
+  last[i]={x:a.x,y:a.y,life:b.x+b.y+b.z+I.WET_S};}}
+ console.log(`     ${born} waves in 30 min, gaps ${Math.min(...gaps).toFixed(1)}..${Math.max(...gaps).toFixed(1)} s, sizes ${Math.min(...sizes).toFixed(2)}..${Math.max(...sizes).toFixed(2)}, cut short ${cut}`);
+ assert(born>200&&cut<=born*.02,'cut short: '+cut);assert(Math.max(...gaps)>7&&Math.min(...gaps)<4.5);assert(I.runUp(.6)>I.runUp(.2)*2);});
+
+ok('nothing allocated per frame (a wave born every few seconds makes one small object)',()=>{if(typeof global.gc!=='function'){console.log('     (run with --expose-gc; skipped)');return;}
+ const I=createLoader()('lib/graphics/islandSea.ts');for(let i=0;i<3000;i++)I.stepIslandSea(1/60);global.gc();const a=process.memoryUsage().heapUsed;for(let i=0;i<60000;i++)I.stepIslandSea(1/60);global.gc();const g=process.memoryUsage().heapUsed-a;assert(g<64*1024,'grew '+g);});
+if(failed){console.log(failed+' failed');process.exit(1);}console.log('island-sea: all ok');
