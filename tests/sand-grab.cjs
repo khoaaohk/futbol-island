@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // sand-grab (SAND-10, switch lag_sand): pick up and move the goal, the ball and the flags (lib/sand/sandProps.ts, lib/sand/sandGrab.ts) on the
-// real sand sim, plan and football goals, in Node. The wide engine's own part runs in a browser: tests/sand-grab-browser.cjs.
+// real sand sim and plan, in Node. The wide engine's own part runs in a browser: tests/sand-grab-browser.cjs.
 //  1. places: anywhere on sand and in shallow water; deep sea, outside, walls and towers send a thing to the nearest free spot
 //  2. undo takes back one move and nothing else; reset mends, then goes home; delete comes back  3. flags: tower -> sand -> bare tower
 //  4. save, load, an old save, broken saves  5. building where the goal was, the new place protected  6. the dry ball is the real ball
-//  7. football goals measured from where the goal and the ball stand, no double pay, undo  8. a tower or wall on the ball: it hops aside
+//  8. a tower or wall on the ball: it hops aside
 //  9. the hand: a press on a thing beats the tool, sand does not, taps, the ring, the bin
 // Run: node tests/sand-grab.cjs
 'use strict';
@@ -13,7 +13,7 @@ const ROOT=path.join(__dirname,'..'),resolve=Module._resolveFilename;
 Module._resolveFilename=function(r,...a){return resolve.call(this,r.startsWith('@/')?path.join(ROOT,r.slice(2)):r,...a);};
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{fileName:f,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,f);
 const mem=new Map();globalThis.localStorage={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>{mem.set(k,String(v));},removeItem:k=>{mem.delete(k);}};
-const lib=n=>require(path.join(ROOT,'lib/sand/'+n+'.ts')),S=lib('sandSim'),P=lib('sandSpots'),Q=lib('sandPlan'),G=lib('sandGoals'),R=lib('sandProps'),H=lib('sandGrab'),T=require('three');
+const lib=n=>require(path.join(ROOT,'lib/sand/'+n+'.ts')),S=lib('sandSim'),P=lib('sandSpots'),Q=lib('sandPlan'),R=lib('sandProps'),H=lib('sandGrab'),T=require('three');
 let passed=0;const ok=(name,fn)=>{try{fn();passed++;}catch(e){console.error('FAIL',name);throw e;}};
 const near=(a,b,tol,msg)=>assert.ok(Math.abs(a-b)<=tol,`${msg??''}: ${a} vs ${b}`),at=(p,x,z,msg)=>{near(p.x,x,.011,msg);near(p.z,z,.011,msg);};
 const preset=P.sandSpot('north-west').preset,empty=P.sandSpot('summit').preset;
@@ -54,17 +54,6 @@ ok('5 the ground follows',()=>{const {props,sim,step}=beach(empty);assert.ok(!si
 ok('6 the dry ball',()=>{const run=(ball,secs=30)=>{const {props,sim,step}=beach(empty);step(()=>props.moveBall(ball));sim.startWaves(3,0);for(let i=0;i<30*3;i++)sim.step(1/30);sim.bigWave(.4);let r=null;for(let i=0;i<30*secs&&!(r&&r.sent);i++){sim.step(1/30);r=sim.takeReport()??r;}assert.ok(r&&r.sent);return r.dry;};
  assert.equal(run({x:8,z:4}),false,'by the sea it gets wet');assert.equal(run({x:2,z:11.4}),true,'far up it stays dry');});
 
-ok('7 football goals',()=>{const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>{m.set(k,String(v));}};};
- const make=(id,b)=>{const store=memory(),ids=G.SAND_GOALS.map(g=>g.id);store.setItem(G.SAND_GOALS_KEY,JSON.stringify({v:1,done:ids.slice(0,ids.indexOf(id))}));const o={paid:0,t:0};o.g=G.createSandGoals({scene:()=>G.sceneOf(b.sim,true),show(){},say(){},pay(){o.paid++;return true;},now:()=>o.t,random:()=>.4,store});
-  o.T=(x,z)=>{b.plan.begin();o.g.begin(x,z);assert.ok(b.sim.tower(x,z)>0);const w=b.sim.towers.at(-1);o.g.trace(w.x,w.z);b.plan.end(true);o.g.end('tower',true);o.g.built();};
-  o.goalTo=(x,z)=>{const from={...b.props.goal};b.step(()=>b.props.moveGoal({x,z}));o.g.moved(from,b.props.goal);o.g.built();};o.ballTo=(x,z)=>{b.step(()=>b.props.moveBall({x,z}));o.g.moved();o.g.built();};return o;};
- {const b=beach(empty),o=make('keeper',b);o.T(3,6);assert.ok(!o.g.view.done,'far from the goal');o.goalTo(3,7.8);assert.ok(o.g.view.done,'the goal comes to the keeper');assert.equal(o.paid,1);o.goalTo(12,9);o.goalTo(3,7.8);b.plan.undo();o.g.undone();b.plan.undo();o.g.undone();assert.equal(o.paid,1,'paid once');o.T(8,8.7);assert.equal(o.paid,1);}
- {const b=beach(empty),o=make('keeper',b);o.goalTo(4,9);o.T(8,8.7);assert.ok(!o.g.view.done,'in front of where the goal was');o.T(4,7.3);assert.ok(o.g.view.done);}
- {const b=beach(empty),o=make('keeper',b);o.T(3,6);o.goalTo(12,9);b.plan.undo();o.g.undone();at(b.props.goal,8,10.2);b.plan.undo();o.g.undone();o.goalTo(3,7.8);assert.ok(!o.g.view.done,'no tower, no keeper');}
- {const wall=(b,o,x)=>{b.plan.begin();o.g.begin(x-1.2,7);b.sim.wallPath([[x-1.2,7],[x+1.2,7]],'m');o.g.trace(x+1.2,7);b.plan.end(true);o.g.end('wall',true);o.g.built();};const b=beach(empty),o=make('free-kick-wall',b);o.ballTo(3,9);wall(b,o,8);assert.ok(!o.g.view.done,'the ball is not there any more');wall(b,o,3);assert.ok(o.g.view.done,'between the ball and the sea');assert.equal(o.paid,1);}
- // the wide engine's beach goes on past the old plot: a ditch out there counts too
- {const dug=(x,z)=>x>-5&&x<-1&&z>12.6&&z<13.4?-.2:0,look=wide=>G.lookAt('screen',{w:wide?23:16,d:wide?20:12,x0:wide?-7:0,z0:-2,goal:{x:-3,z:16.5},towers:[{x:-4,z:15,alive:true},{x:-2,z:15,alive:true}],walls:[],mine:true,up:dug},[{kind:'dig',x0:-2,x1:2,o0:2.5,o1:4.5}]);assert.ok(look(true).done);assert.ok(!look(false).done);}});
-
 ok('8 it hops aside',()=>{const {props,sim,plan,step}=beach(empty);step(()=>props.moveBall({x:4,z:7}));plan.begin();sim.tower(4,7,0,true,.3);assert.ok(props.makeRoom());plan.end(true);assert.ok(Math.hypot(props.ball.x-4,props.ball.z-7)>.7);plan.undo();at(props.ball,4,7,'one Undo for both');
  plan.begin();const n=sim.walls.length;sim.wallPath([[3,7],[5,7]],'m',.4);assert.ok(props.makeRoom(n),'also while the wall still rises');plan.end(true);assert.ok(Math.abs(props.ball.z-7)>.4);step(()=>props.moveFlag(sim.towers[0]??{x:0,z:0,flag:1},{x:10,z:7}));plan.begin();sim.tower(10,7,0);props.makeRoom();plan.end(true);assert.ok(Math.hypot(props.flags[0].x-10,props.flags[0].z-7)>.55);
  step(()=>props.moveGoal({x:props.ball.x+.9,z:props.ball.z-.3}));assert.ok(R.frameDist(props.goal,props.ball.x,props.ball.z)>R.BALL_R,'not in a post');});
@@ -83,7 +72,7 @@ ok('9 the hand',()=>{const {props,sim,step,plan}=beach();const cam=new T.Perspec
  p=goal();assert.ok(g.press(1,p.x,p.y,false));assert.equal(g.held.kind,'goal');g.release(true);
  // move the ball: it lands where the finger goes, its foot as far from the finger as at the press
  const to=scr(3,S.baseAt(5.5),5.5);let r=drag(ballPx(),{x:to.x,y:to.y-14});assert.ok(r.did&&r.kind==='ball');near(props.ball.x,3,.5,'x');near(props.ball.z,5.5,.7,'z');
- r=drag(goal(),{x:goal().x-280,y:goal().y});assert.ok(r.did&&r.from.x===8&&Math.abs(props.goal.x-8)>1.5);plan.undo();sync();at(props.goal,8,10.2);
+ r=drag(goal(),{x:goal().x-280,y:goal().y});assert.ok(r.did&&Math.abs(props.goal.x-8)>1.5);plan.undo();sync();at(props.goal,8,10.2);
  // flags: a tap = the next colour; a drag takes it off; the bin
  const top=()=>scr(sim.towers[0].x,sim.towers[0].g+sim.towers[0].h+.4,sim.towers[0].z);p=top();plan.begin();assert.ok(g.press(1,p.x,p.y,true));assert.equal(g.held.kind,'flag');r=g.release();plan.end(r.did);assert.ok(r.did);assert.equal(sim.towers[0].flag,1);for(let i=0;i<30;i++)g.frame(1/60);
  const s=scr(2.5,S.baseAt(6),6);r=drag(top(),{x:s.x,y:s.y-20});assert.ok(r.did);assert.equal(sim.towers[0].flag,-1);assert.equal(props.flags.length,1);assert.equal(bins.at(-1),null,'the bin goes away');assert.ok(bins.some(b=>b&&!b.hot));

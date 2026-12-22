@@ -190,8 +190,8 @@ export function createSandRoom(ports:SandRoomPorts){
   binAt(){const q=binEl?.getBoundingClientRect();return q&&q.width?{x:q.left+q.width/2,y:q.top+q.height/2,r:64}:null;}});
  const cursor=(c:string)=>{if(el&&el.style.cursor!==c)el.style.cursor=c;};
  /** The hand opens (`cancel`: the thing goes back; `away`: the flag is thrown out). One undo step if something changed. */
- function letGo(cancel=false,away=false){const was=grab.release(cancel,away);if(!was)return;lastInput=lastStroke=performance.now();cursor('');plan.end(was.did);sound.built('flag',0);if(was.did)changedProps(was.from);wake();}
- function changedProps(from?:{x:number;z:number}){goals.moved(from,from&&props.goal);touched();onBuilt.forEach(f=>f('move'));}
+ function letGo(cancel=false,away=false){const was=grab.release(cancel,away);if(!was)return;lastInput=lastStroke=performance.now();cursor('');plan.end(was.did);sound.built('flag',0);if(was.did)changedProps();wake();}
+ function changedProps(){touched();onBuilt.forEach(f=>f('move'));}
  /** Delete / Backspace: the flag in the hand, or the one under the mouse. */
  function throwAway(){const f=grab.marked;if(!f)return false;if(grab.held){letGo(false,true);return true;}if(stroke)return false;plan.begin();props.moveFlag(f,null);plan.end(true);syncTowers(0);sound.built('flag',0);changedProps();cursor('');wake();return true;}
  const brushR=(tool:SandTool)=>tool==='dig'||tool==='pile'||tool==='smooth'?BRUSH[tool].r:tool==='flag'?.3:tool==='wall'?.16:.55;
@@ -369,7 +369,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const onBuilt=new Set<(what:SandBuilt)=>void>(),onWave=new Set<(r:SandReport)=>void>();
  let lastCoach=performance.now()-COACH_GAP_MS/2,lastStroke=0,turn=0,coming:{line:string;until:number}|null=null;
  // ---- SAND-7: small football goals (lib/sand/sandGoals.ts): fed by the strokes and the player's own waves
- const goals=createSandGoals({scene:()=>({w:AX,d:AZ,x0:A.x0,z0:A.z0,goal:props.goal,ball:props.ball,towers:sim.towers,walls:sim.walls,mine:plan.mine,up:eng.up}),show:goal=>set({goal}),say:line=>{lastCoach=performance.now();coming=null;set({coach:line});},
+ const goals=createSandGoals({scene:()=>({w:SAND_W,d:SAND_D,goal:GOAL,towers:sim.towers,walls:sim.walls,mine:plan.mine,up:eng.up}),show:goal=>set({goal}),say:line=>{lastCoach=performance.now();coming=null;set({coach:line});},
   pay:(id,coins)=>{const d=new Date();if(!takePaidRun(`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`))return false;void creditRun(`sand-goal:${id}`,'island',coins,'Sand castle football goal');return true;}});
  set({goal:goals.view});
  onBuilt.add(what=>what==='undo'?goals.undone():what==='reset'?goals.reset(plan.mine?'mended':'fresh'):goals.built());

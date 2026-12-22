@@ -8,9 +8,9 @@
  * A goal is done when its shape stands AND the player built part of it since the goal came up (a coach's preset never does it alone).
  * Cost: one look per finished stroke / undo / reset, and at most one a second when a tower fell; nothing per frame.
  */
-import {SAND_W,SAND_D,type SandSim} from './sandSim';
+import {SAND_W,SAND_D,GOAL,type SandSim} from './sandSim';
 
-export type SandScene={w:number;d:number;/** SAND-10: the beach may start below 0 (the wide engine); w and d are its far edges */x0?:number;z0?:number;/** the goal's mouth faces the sea (z = 0) */goal:{x:number;z:number};/** SAND-10: the ball can stand somewhere else */ball?:{x:number;z:number};
+export type SandScene={w:number;d:number;/** the goal's mouth faces the sea (z = 0) */goal:{x:number;z:number};
  towers:readonly {x:number;z:number;alive:boolean}[];/** wall lines in short pieces: x0, z0, x1, z1 */walls:readonly (readonly [number,number,number,number,...unknown[]])[];
  /** metres above (+) or below (-) the untouched beach */up(x:number,z:number):number;/** the player built here (not only the coach's shape) */mine:boolean};
 export type SandGoalId='keeper'|'back-four'|'free-kick-wall'|'midfield-three'|'low-block'|'screen'|'banks-of-four'|'clean-sheet';
@@ -31,8 +31,8 @@ export const sandGoal=(id:SandGoalId)=>SAND_GOALS.find(g=>g.id===id)!;
 export const SAND_GOAL_COINS=3,CLEAN_WAVE=.5;
 
 /** The sim as a scene (a new engine brings its own). `up` reads the cell under a point. */
-export function sceneOf(sim:Pick<SandSim,'h'|'base'|'cell'|'grid'|'towers'|'walls'|'goal'|'ball'>,mine:boolean):SandScene{const {cols,rows}=sim.grid;
- return {w:SAND_W,d:SAND_D,goal:sim.goal,ball:sim.ball,towers:sim.towers,walls:sim.walls,mine,up(x,z){const i=Math.min(rows-1,Math.max(0,Math.floor(z/sim.cell)))*cols+Math.min(cols-1,Math.max(0,Math.floor(x/sim.cell)));return sim.h[i]-sim.base[i];}};}
+export function sceneOf(sim:Pick<SandSim,'h'|'base'|'cell'|'grid'|'towers'|'walls'>,mine:boolean):SandScene{const {cols,rows}=sim.grid;
+ return {w:SAND_W,d:SAND_D,goal:GOAL,towers:sim.towers,walls:sim.walls,mine,up(x,z){const i=Math.min(rows-1,Math.max(0,Math.floor(z/sim.cell)))*cols+Math.min(cols-1,Math.max(0,Math.floor(x/sim.cell)));return sim.h[i]-sim.base[i];}};}
 
 // ---- the shapes. Everything is in "team" metres: dx = along the shore from the goal, out = from the goal towards the sea.
 type P={dx:number;out:number};
@@ -87,9 +87,7 @@ function lines(s:SandScene):Seg[][]{const L:Seg[][]=[];let last:Seg|null=null;
  const id=L.map((_,i)=>i),root=(i:number):number=>id[i]===i?i:(id[i]=root(id[i]));
  for(let i=0;i<L.length;i++)for(let j=0;j<i;j++)if(root(i)!==root(j)&&meet(L[i],L[j]))id[root(i)]=root(j);
  const out=new Map<number,Seg[]>();L.forEach((l,i)=>{const r=root(i),g=out.get(r);if(g)g.push(...l);else out.set(r,[...l]);});return [...out.values()];}
-/** SAND-10: the beach as seen from the ball: at its first place (.25 m in front of the goal) nothing changes. */
-const fromBall=(s:SandScene):SandScene=>s.ball?{...s,goal:{x:s.ball.x,z:s.ball.z+.25}}:s;
-function freeKickWall(scene:SandScene,fromGoal:Fresh):Look{const s=fromBall(scene),u=s.goal.x-scene.goal.x,v=scene.goal.z-s.goal.z,fresh:Fresh=(k,p,pad)=>fromGoal(k,p.map(q=>({dx:q.dx+u,out:q.out+v})),pad);let best=0,done=false;
+function freeKickWall(s:SandScene,fresh:Fresh):Look{let best=0,done=false;
  for(const l of lines(s)){let a=9,b=-9,len=0;const pts:P[]=[];
   for(const q of l){// only the parts that stand ACROSS the way to the ball, cut at the sides of a goal-wide lane
    const x0=Math.max(-1.6,Math.min(q.x0,q.x1)),x1=Math.min(1.6,Math.max(q.x0,q.x1)),o=(q.o0+q.o1)/2;if(x1<=x0||o<.6||o>6||Math.abs(q.x1-q.x0)<.5*Math.abs(q.o1-q.o0))continue;
@@ -109,7 +107,7 @@ const COL=.25;
 function screen(s:SandScene,fresh:Fresh):Look{const t=within(team(s),5.5,.3,7.5),two=all(Math.min(2,t.length));if(t.length<2)return {mask:two,done:false};
  // the ditch: dug spots with two towers behind them; it counts by how far it runs along the shore
  const cols=new Set<number>(),pts:P[]=[];
- for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<(s.x0??0)||x>s.w||z<(s.z0??0)||z>s.d||s.up(x,z)>-.07)continue;
+ for(let i=-Math.round(6/COL);i<=6/COL;i++)for(let j=1;j<=8.5/COL;j++){const dx=i*COL,out=j*COL,x=s.goal.x+dx,z=s.goal.z-out;if(x<0||x>s.w||z<0||z>s.d||s.up(x,z)>-.07)continue;
   let behind=0;for(const q of t)if(q.out<out-.3&&Math.abs(q.dx-dx)<=2.6)behind++;if(behind>=2){cols.add(i);pts.push({dx,out});}}
  const n=cols.size;return {mask:two|(n>=2?4:0)|(n>=4?8:0)|(n>=5?16:0),done:n>=5&&fresh('dig',pts,0)};}
 function banks(s:SandScene,fresh:Fresh):Look{const t=within(team(s),6.5,-.2,9);let done=false,full=false;
@@ -121,7 +119,7 @@ function banks(s:SandScene,fresh:Fresh):Look{const t=within(team(s),6.5,-.2,9);l
  const a=longestRow(t);if(a.length<4)return {mask:all(a.length),done:false};
  const rest=longestRow(t.filter(q=>!a.includes(q)&&Math.abs(q.out-mean(a,'out'))>=.8));return {mask:15|all(Math.min(rest.length,3))<<4,done:false};}
 /** Something of the player's stands in front of the ball. */
-function shield(scene:SandScene):boolean{const s=fromBall(scene);return s.mine&&(within(team(s),3.5,.3,9).length>0||lines(s).some(l=>l.some(q=>Math.abs(q.x0+q.x1)/2<=3.5&&q.o0+q.o1>.6)));}
+function shield(s:SandScene):boolean{return s.mine&&(within(team(s),3.5,.3,9).length>0||lines(s).some(l=>l.some(q=>Math.abs(q.x0+q.x1)/2<=3.5&&q.o0+q.o1>.6)));}
 
 /** What a goal's picture shows for this beach. `boxes` = the player's strokes since the goal came up. */
 export function lookAt(id:SandGoalId,s:SandScene,boxes:readonly SandBox[]):Look{
@@ -183,8 +181,6 @@ export function createSandGoals(ports:SandGoalPorts){
    const reach=(x:number,z:number)=>{if(x>p.x0-1.2&&x<p.x1+1.2&&z>p.z0-1.2&&z<p.z1+1.2){p.x0=Math.min(p.x0,x);p.x1=Math.max(p.x1,x);p.z0=Math.min(p.z0,z);p.z1=Math.max(p.z1,z);}};
    if(kind==='tower'&&t)reach(t.x,t.z);else if(kind==='wall'&&w){reach(w[0],w[1]);reach(w[2],w[3]);}
    boxes=[...boxes.slice(-60),{kind,x0:p.x0-g.x,x1:p.x1-g.x,o0:g.z-p.z1,o1:g.z-p.z0}];},
-  /** SAND-10: the goal (from -> to), the ball or a flag was moved: one undo step; the work so far stays where it is on the beach. built() follows. */
-  moved(from?:{x:number;z:number},to?:Readonly<{x:number;z:number}>){mark();if(!from||!to)return;const u=from.x-to.x,v=to.z-from.z;boxes=boxes.map(b=>({kind:b.kind,x0:b.x0+u,x1:b.x1+u,o0:b.o0+v,o1:b.o1+v}));},
   /** What was built stands: does it make the goal? */
   built(){look(true);},
   /** Undo took the last step back */undone(){boxes=log.pop()??boxes;look(false);},

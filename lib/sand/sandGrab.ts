@@ -34,7 +34,7 @@ export type SandGrabPorts={props:SandProps;towers:readonly SandTower[];colours:r
  height(x:number,z:number):number;/** the water at a point */flow(x:number,z:number,out:Water):void;/** ... over the untouched beach, the sea at rest */rest(x:number,z:number):number;/** the way back into the picture for a ball that floated out of it */home(x:number,z:number):Spot|null;drawn:readonly DrawnFlag[];
  /** client pixels -> the untouched beach under them */ground(cx:number,cy:number):Spot|null;/** plot metres -> client pixels */screen(x:number,y:number,z:number,out:{x:number;y:number}):void;/** sand stands in front of this point */hidden(x:number,y:number,z:number):boolean;
  /** the tower flags are to be drawn again */sync():void;/** the bin: null = away */bin(v:{hot:boolean;colour:string}|null):void;binAt():{x:number;y:number;r:number}|null};
-export type GrabEnd={kind:PropKind;/** the beach changed: an undo step */did:boolean;/** the goal's old place */from?:Spot;/** it landed (a pop) */landed:boolean};
+export type GrabEnd={kind:PropKind;/** the beach changed: an undo step */did:boolean;/** it landed (a pop) */landed:boolean};
 type Held={kind:PropKind;flag:FlagRef|null;id:number;touch:boolean;/** the thing's foot on the screen, from the finger */dx:number;dy:number;/** pressed at, now at */sx:number;sy:number;px:number;py:number;moved:boolean;t:number;x:number;y:number;z:number;at:Spot|null;tower:SandTower|null;walls:readonly SandWallSeg[];sureX:number;sureZ:number;hot:boolean;shown:boolean};
 const LIFT=.26,DROP_S=.24,/** px: less than this is a tap */SLOP={mouse:5,touch:10} as const;
 
@@ -78,7 +78,7 @@ export function createSandGrab(o:SandGrabPorts){
   const gone=h.kind==='flag'&&(away||h.hot&&!cancel);
   if(gone){props.moveFlag(h.flag!,null);end.did=true;o.sync();return end;}
   if(!cancel&&h.moved&&h.at){const p=h.at;
-   if(h.kind==='goal'){end.from={...props.goal};if(Math.hypot(p.x-end.from.x,p.z-end.from.z)>.02){props.moveGoal(p);end.did=true;}}
+   if(h.kind==='goal'){if(Math.hypot(p.x-props.goal.x,p.z-props.goal.z)>.02){props.moveGoal(p);end.did=true;}}
    else if(h.kind==='ball'){if(Math.hypot(p.x-props.ball.x,p.z-props.ball.z)>.02){props.moveBall(p);end.did=true;}}
    else if(h.tower!==h.flag){flag=props.moveFlag(h.flag!,h.tower??p);end.did=true;}}
   else if(!cancel&&h.kind==='flag'){flag=props.paint(h.flag!,o.colours.length);end.did=true;}
