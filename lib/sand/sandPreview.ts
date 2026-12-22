@@ -36,7 +36,7 @@ export function shadowWithoutNet(m:T.Mesh){m.onBeforeShadow=()=>{m.geometry.setD
 export function goalObstacles(spot:SandSpot){const g=loadProps(spot.id)?.g??[GOAL.x,GOAL.z];return ([[-.9,.1],[.9,.1],[-.9,.4],[.9,.4],[-.9,.7],[-.45,.7],[0,.7],[.45,.7],[.9,.7]] as const).map(([u,w])=>{const p=spotToWorld(spot,g[0]+u,g[1]+w);return {x:p.x,z:p.z,w:.2,d:.2,cornerRadius:.1};});}
 
 export function previewGeometry(spot:SandSpot,f:PreviewField,sunOffset:readonly [number,number,number]):T.BufferGeometry{
- const P:number[]=[],N:number[]=[],C:number[]=[],R:number[]=[],I:number[]=[],base=lin(SAND),
+ const P:number[]=[],N:number[]=[],C:number[]=[],R:number[]=[],I:number[]=[],base=mul(lin(SAND),.9)/* measured in the game: the beach's own ground tint takes this much */,
   v=(x:number,y:number,z:number,nx:number,ny:number,nz:number,c:V3,rib=0)=>{const l=Math.hypot(nx,ny,nz)||1;P.push(x,y,z);N.push(nx/l,ny/l,nz/l);C.push(c[0],c[1],c[2]);R.push(rib);return P.length/3-1;};
  /** a triangle turned so that it faces the way its first corner's normal does */
  const tri=(a:number,b:number,c:number)=>{const p=(i:number,k:number)=>P[i*3+k],ux=p(b,0)-p(a,0),uy=p(b,1)-p(a,1),uz=p(b,2)-p(a,2),wx=p(c,0)-p(a,0),wy=p(c,1)-p(a,1),wz=p(c,2)-p(a,2),nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;let d=0;for(const i of [a,b,c])d+=nx*N[i*3]+ny*N[i*3+1]+nz*N[i*3+2];
