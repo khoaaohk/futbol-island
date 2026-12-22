@@ -235,7 +235,7 @@ export const STAMP_FS=HEAD+/* glsl */`uniform TEX uS;uniform sampler2D uB;unifor
 float along,seat;
 float dist(vec2 q){float b=1e9;along=0.;for(int i=0;i<${MAX_SEGS};i++){if(i>=uSegs)break;vec2 a=uSeg[i].xy,ab=uSeg[i].zw-a;float L2=dot(ab,ab),t=L2>1e-9?clamp(dot(q-a,ab)/L2,0.,1.):0.,d=length(q-a-ab*t);if(d<b){b=d;along=mix(uArc[i].x,uArc[i].y,t);}}return b;}
 /* SAND-4's rule: the spade and the smoother keep off standing walls and towers unless the stroke began on one. 1 = firm and built */
-float firm(ivec2 p){p=cl(p);return smoothstep(.45,.6,RAW(uS,p).g)*smoothstep(.06,.12,RAW(uS,p).r-texelFetch(uB,p,0).r);}
+float firm(ivec2 p){p=cl(p);return smoothstep(.45,.6,RAW(uS,p).g)*smoothstep(.09,.15,RAW(uS,p).r-texelFetch(uB,p,0).r);}/* SAND-24: from 9 cm, so the smoother wipes the rake's ridges */
 float guard(ivec2 p){float f=firm(p);for(int i=0;i<8;i++){float a=float(i)*.7853982;vec2 e=vec2(cos(a),sin(a))/uC;f=max(f,max(firm(p+ivec2(round(e*.13))),.55*firm(p+ivec2(round(e*.26)))));}return 1.-f;}
 /* SAND-21: building packs what it stands on and just round it (a worn stump, a slumped heap), and is itself damp, not soaked */
 void pack(inout vec4 c,float y,float b,float k){if(y>c.r&&k>.99){c.r=y;c.g=1.;c.b=min(c.b,mix(1.,.4,smoothstep(.04,.3,y-b)));}else if(c.r>b+.03)c.g=max(c.g,k);}
