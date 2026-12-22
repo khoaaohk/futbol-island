@@ -150,10 +150,11 @@ export function createSandPhysics(o:SandPhysicsOpts){
  // ---- waves
  const waves:SandWave[]=[];let surge=0;
  const addWave=(w:SandWave)=>{waves.push(w);waves.sort((a,b)=>a.t0-b.t0);};
+ /** SAND-21: how high it stands at the sea edge. The false push that rang in the water also carried it up the beach: without that a medium or giant wave needs a little more height to come as far */const tall=(w:SandWave)=>{const s=Math.max(0,Math.min(1,(w.height-.1)/.2));return w.height*(1+.15*s*s*(3-2*s));};
  /** the waves at the sea edge now -> uniforms; returns the tallest */
  function feed():number{for(let i=waves.length-1;i>=0;i--)if(waveOver(waves[i],area.w)<time)waves.splice(i,1);
-  const u=M.depth.uniforms;let k=0,top=0;surge=0;for(const w of waves){/* SAND-18: the room a crest needs (a tall one carries a narrow top), only until it has come in: then the measured depth counts, so a giant that drains costs less */if(time<w.t0+waveSpan(w)*1.2+1)surge=Math.max(surge,w.height*(1.35+1.05*Math.max(0,Math.min(1,(w.height-.35)/.3))));if(w.t0-waveSpan(w)*.9-.6-Math.abs(Math.sin(w.angle))*area.w/3>time)continue;if(k>=MAX_WAVES){/* a big one takes the smallest one's place */let s=0;for(let i=1;i<k;i++)if((u.uWA.value as T.Vector4[])[i].y<(u.uWA.value as T.Vector4[])[s].y)s=i;if((u.uWA.value as T.Vector4[])[s].y>=w.height)continue;(u.uWA.value as T.Vector4[])[s].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[s].set(w.phase,w.side??0);}
-    else{(u.uWA.value as T.Vector4[])[k].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[k].set(w.phase,w.side??0);k++;}top=Math.max(top,w.height);}
+  const u=M.depth.uniforms;let k=0,top=0;surge=0;for(const w of waves){const hgt=tall(w);/* SAND-18: the room a crest needs (a tall one carries a narrow top), only until it has come in: then the measured depth counts, so a giant that drains costs less */if(time<w.t0+waveSpan(w)*1.2+1)surge=Math.max(surge,hgt*(1.35+1.05*Math.max(0,Math.min(1,(hgt-.35)/.3))));if(w.t0-waveSpan(w)*.9-.6-Math.abs(Math.sin(w.angle))*area.w/3>time)continue;if(k>=MAX_WAVES){/* a big one takes the smallest one's place */let s=0;for(let i=1;i<k;i++)if((u.uWA.value as T.Vector4[])[i].y<(u.uWA.value as T.Vector4[])[s].y)s=i;if((u.uWA.value as T.Vector4[])[s].y>=hgt)continue;(u.uWA.value as T.Vector4[])[s].set(w.t0,hgt,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[s].set(w.phase,w.side??0);}
+    else{(u.uWA.value as T.Vector4[])[k].set(w.t0,hgt,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[k].set(w.phase,w.side??0);k++;}top=Math.max(top,hgt);}
   u.uWaves.value=k;if(k)W.touch(0,0,cols-1,Math.ceil(3/cell),14);if(k&&o.bar)W.touch(0,rows-Math.ceil(3/cell),cols-1,rows-1,14);return top;}
 
  // ---- a step
