@@ -19,7 +19,7 @@ import * as T from 'three';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {plainRender} from '@/lib/graphics/comicLook';
 import {creditRun} from '@/lib/arcade/arcadeWallet';
-import {createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,WAVES,BUCKET,BUILD,CRUMBS,baseAt,type SandGrid,type SandSim,type SandSnapshot,type SandResult,type WallSize} from './sandSim';
+import {groundAt,createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,WAVES,BUCKET,BUILD,CRUMBS,baseAt,type SandGrid,type SandSim,type SandSnapshot,type SandResult,type WallSize} from './sandSim';
 import {loadSpot,saveSpot,clearSpot,applyPreset,coachLine,sandCoins,takePaidRun,type SandSpot,type CoachLine} from './sandSpots';
 import {createSandDetail,pickDetailFormat,detailCaps,DETAIL_FINE,DETAIL_ULTRA,type SandDetail} from './sandDetail';
 import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
@@ -29,7 +29,7 @@ export type SandView={phase:'in'|'play'|'out';tool:SandTool;size:WallSize;/** bu
  canUndo:boolean;note:string|null;result:(CoachLine&{held:number;coins:number;clean:boolean})|null;title:string;place:string;lesson:string;mine:boolean};
 export type SandRoomPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;spot:SandSpot;onClosed:()=>void};
 /** The island's sea surface (lib/town/trainLayout.ts SEA_Y): the plot's sea at rest sits on it. */
-const ISLAND_SEA_Y=-.43,STEP=1/30,IN_S=1.25,OUT_S=.9,IDLE_STOP_S=45,AMBIENT_MS=80,FINGER_AHEAD=38,UNDO_MAX=6;
+const YAW0=2.36,ISLAND_SEA_Y=-.43,STEP=1/30,IN_S=1.25,OUT_S=.9,IDLE_STOP_S=45,AMBIENT_MS=80,FINGER_AHEAD=38,UNDO_MAX=6;
 export const FLAG_COLOURS=['#e5484d','#f5b83d','#3d7ef5','#2fa86a','#f08ac0','#f4f1e6'] as const;
 const NOTE={sand:'Out of sand. Dig a moat to get more.',where:'Build on the dry sand, between the sea and your goal.',
  tower:'Tap the sand to stand a tower.',wall:'Drag to draw a wall. Start on a tower to link it.',dig:'Drag to dig a moat. You get the sand back.',
@@ -91,7 +91,7 @@ export function createSandRoom(ports:SandRoomPorts){
   for(let z=0;z<=sz;z++)for(let x=0;x<=sx;x++){const k=(z*(sx+1)+x)*3;pos[k]=x0+x/sx*w;pos[k+1]=0;pos[k+2]=z0+z/sz*d;}
   for(let z=0;z<sz;z++)for(let x=0;x<sx;x++){const a=z*(sx+1)+x,b=a+1,c=a+sx+1,e=c+1;idx.push(a,c,b,b,c,e);}
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);return g;};
- const innerGeo=plane(cols-1,rows-1,0,0,SAND_W,SAND_D),outerGeo=plane(34,36,-9,-15,34,36);
+ const innerGeo=plane(cols-1,rows-1,0,0,SAND_W,SAND_D),outerGeo=plane(68,72,-9,-15,34,36);/* SAND-2: 0.5 m (a 1 m grid drew saw-teeth along the plot's sides) */
  // GPU tier: the sand mesh is finer than the sim (6.25 cm on phones, 4.2 cm on desktops; normals come from the 2-3 cm texture)
  const sandGeo=detail?(coarse?plane(255,191,0,0,SAND_W,SAND_D):plane(383,287,0,0,SAND_W,SAND_D)):innerGeo;
  const add=<M extends T.Object3D>(m:M,order=0)=>{m.frustumCulled=false;m.matrixAutoUpdate=false;m.renderOrder=order;root.add(m);return m;};
@@ -105,11 +105,16 @@ export function createSandRoom(ports:SandRoomPorts){
  const flagGeo=mergeGeo([{g:new T.BoxGeometry(.035,.8,.035),c:[.42,.3,.2],m:at(0,.4,0)},{g:pennant,c:[1,1,1]}]);
  const flagsMesh=add(new T.InstancedMesh(flagGeo,propMat,MAXT));
  // the goal and its ball
- const gy=baseAt(GOAL.z),WH:[number,number,number]=[.98,.98,.96],bar=(w:number,h:number,d:number,x:number,y:number,z:number)=>({g:new T.BoxGeometry(w,h,d),c:WH,m:at(GOAL.x+x,gy+y,GOAL.z+z)});
- const ball=new T.IcosahedronGeometry(.17,1).toNonIndexed();
+ const gy=groundAt(GOAL.x,GOAL.z),WH:[number,number,number]=[.98,.98,.96],bar=(w:number,h:number,d:number,x:number,y:number,z:number)=>({g:new T.BoxGeometry(w,h,d),c:WH,m:at(GOAL.x+x,gy+y,GOAL.z+z)});
+ const ball=new T.IcosahedronGeometry(.17,2).toNonIndexed(),by=groundAt(GOAL.x,GOAL.z-.25)+.17;
+ // SAND-2: a football's 12 dark patches (round the icosahedron's 12 corners); a contact shadow so it sits on the sand
+ const shadowDisc=new T.CircleGeometry(.21,18).rotateX(-Math.PI/2);
  const goalGeo=mergeGeo([bar(.08,.86,.08,-.9,.43,.1),bar(.08,.86,.08,.9,.43,.1),bar(1.88,.08,.08,0,.86,.1),bar(.06,.06,.62,-.9,.04,.4),bar(.06,.06,.62,.9,.04,.4),bar(1.88,.06,.06,0,.04,.7),
-  bar(.05,.05,.98,-.9,.45,.4),bar(.05,.05,.98,.9,.45,.4),bar(1.88,.05,.05,0,.45,.7),{g:ball,c:WH,m:at(GOAL.x,gy+.17,GOAL.z-.25)}]);
- {const c=goalGeo.getAttribute('color') as T.BufferAttribute,start=c.count-ball.getAttribute('position').count;for(let f=0;f<(c.count-start)/3;f++)if(f%5===0)for(let k=0;k<3;k++)c.setXYZ(start+f*3+k,.16,.2,.3);}
+  bar(.05,.05,.98,-.9,.45,.4),bar(.05,.05,.98,.9,.45,.4),bar(1.88,.05,.05,0,.45,.7),{g:shadowDisc,c:[.56,.48,.36],m:at(GOAL.x+.03,by-.165,GOAL.z-.22)},{g:ball,c:WH,m:at(GOAL.x,by,GOAL.z-.25)}]);
+ {const c=goalGeo.getAttribute('color') as T.BufferAttribute,p=goalGeo.getAttribute('position') as T.BufferAttribute,start=c.count-ball.getAttribute('position').count,F=(1+Math.sqrt(5))/2;
+  const corners=[[0,1,F],[0,1,-F],[0,-1,F],[0,-1,-F],[1,F,0],[1,-F,0],[-1,F,0],[-1,-F,0],[F,0,1],[F,0,-1],[-F,0,1],[-F,0,-1]].map(v=>new T.Vector3(...v).normalize()),q=new T.Vector3(),w3=new T.Vector3();
+  for(let f=start;f<c.count;f+=3){q.set(0,0,0);for(let k=0;k<3;k++)q.add(w3.set(p.getX(f+k)-GOAL.x,p.getY(f+k)-by,p.getZ(f+k)-GOAL.z+.25));q.normalize();
+   if(corners.some(v=>v.dot(q)>.955))for(let k=0;k<3;k++)c.setXYZ(f+k,.16,.2,.3);}}
  const goalMesh=add(new T.Mesh(goalGeo,propMat));
  const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.BoxGeometry(.05,.05,.05),c:SANDC}]),propMat,CRUMBS));crumbMesh.count=0;
  const ring=add(new T.Mesh(mergeGeo([{g:new T.RingGeometry(.86,1,28).rotateX(-Math.PI/2),c:[1,1,1]}]),propMat),3);ring.visible=false;
@@ -132,11 +137,13 @@ export function createSandRoom(ports:SandRoomPorts){
 
  // ---- the camera: an angled view over the plot; yaw / zoom / slide by two fingers
  const cam=town.clone();cam.matrixAutoUpdate=true;
- const pose={yaw:0,zoom:1,tx:GOAL.x as number,tz:8.4},from={p:town.position.clone(),q:town.quaternion.clone(),fov:town.fov,near:town.near,far:town.far},goalP=new T.Vector3(),goalQ=new T.Quaternion(),aim=new T.PerspectiveCamera();
+ // SAND-2 (owner, with a reference picture): look from the SEA side towards the land, at an angle: beach top left, open water
+ // right and bottom, the shoreline running diagonally, the castle in the middle; lower than before so towers show their sides
+ const pose={yaw:YAW0,zoom:1,tx:GOAL.x as number,tz:9},from={p:town.position.clone(),q:town.quaternion.clone(),fov:town.fov,near:town.near,far:town.far},goalP=new T.Vector3(),goalQ=new T.Quaternion(),aim=new T.PerspectiveCamera();
  let aspect=town.aspect,blend=0;
- function target(){const portrait=aspect<1,fov=portrait?50:38,pitch=portrait?.93:.86,half=Math.tan(fov*Math.PI/360),
-   dist=Math.max(4.1/(half*aspect),6.2/half)*pose.zoom*(portrait?1:.8);
-  const t=tmpV.set(pose.tx,.25,pose.tz+(portrait?-.5:.2));/* SAND-2: portrait aims 1 m further to sea (v1 +.5): the castle sits in the middle third, not high */aim.position.set(t.x+Math.sin(pose.yaw)*Math.cos(pitch)*dist,t.y+Math.sin(pitch)*dist,t.z+Math.cos(pose.yaw)*Math.cos(pitch)*dist);
+ function target(){const portrait=aspect<1,fov=portrait?50:38,pitch=portrait?.7:.62,half=Math.tan(fov*Math.PI/360),
+   dist=Math.max(4.1/(half*aspect),6.2/half)*pose.zoom*(portrait?1:.62);
+  const t=tmpV.set(pose.tx,.25,pose.tz);aim.position.set(t.x+Math.sin(pose.yaw)*Math.cos(pitch)*dist,t.y+Math.sin(pitch)*dist,t.z+Math.cos(pose.yaw)*Math.cos(pitch)*dist);
   toWorld(aim.position);aim.up.set(0,1,0);aim.lookAt(toWorld(t.clone()));goalP.copy(aim.position);goalQ.copy(aim.quaternion);return fov;}
  function placeCamera(){const fov=target(),e=blend*blend*(3-2*blend);cam.position.lerpVectors(from.p,goalP,e);cam.quaternion.slerpQuaternions(from.q,goalQ,e);
   cam.fov=from.fov+(fov-from.fov)*e;cam.near=.5;cam.far=from.far+(140-from.far)*Math.min(1,e*3);cam.aspect=aspect;cam.updateProjectionMatrix();cam.updateMatrixWorld();}
@@ -192,14 +199,14 @@ export function createSandRoom(ports:SandRoomPorts){
   if(pts.size===1)begin(e.pointerId,e.clientX,e.clientY,e.pointerType!=='mouse');
   else if(pts.size===2){if(stroke)end(performance.now()-stroke.t0<320||!stroke.did);pinch=two();}wake();e.preventDefault();};
  const moved=(e:PointerEvent)=>{if(pan){slide(e.clientX-pan.x,e.clientY-pan.y);pan={x:e.clientX,y:e.clientY};wake();return;}const p=pts.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
-  if(pts.size>=2&&pinch){const t=two();pose.zoom=Math.max(.42,Math.min(1.25,pose.zoom*pinch.d/Math.max(20,t.d)));let da=t.a-pinch.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;pose.yaw=Math.max(-1.1,Math.min(1.1,pose.yaw-da));slide(t.cx-pinch.cx,t.cy-pinch.cy);pinch=t;wake();}
+  if(pts.size>=2&&pinch){const t=two();pose.zoom=Math.max(.42,Math.min(1.25,pose.zoom*pinch.d/Math.max(20,t.d)));let da=t.a-pinch.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;pose.yaw=Math.max(YAW0-.7,Math.min(YAW0+.7,pose.yaw-da));slide(t.cx-pinch.cx,t.cy-pinch.cy);pinch=t;wake();}
   else if(stroke&&stroke.id===e.pointerId)move(e.clientX,e.clientY);};
  const up=(e:PointerEvent)=>{if(pan){pan=null;return;}if(!pts.delete(e.pointerId))return;if(pts.size<2)pinch=null;if(stroke&&stroke.id===e.pointerId)end(e.type==='pointercancel');wake();};
  const wheel=(e:WheelEvent)=>{pose.zoom=Math.max(.42,Math.min(1.25,pose.zoom*Math.exp(e.deltaY*.0012)));e.preventDefault();wake();};
  const menu=(e:Event)=>e.preventDefault();
  const TOOL_KEYS:SandTool[]=['tower','wall','dig','pile','smooth','flag'];
  const key=(e:KeyboardEvent)=>{if(state.phase!=='play'||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
-  if(k==='q'||k==='e'){pose.yaw=Math.max(-1.1,Math.min(1.1,pose.yaw+(k==='q'?.2:-.2)));wake();}
+  if(k==='q'||k==='e'){pose.yaw=Math.max(YAW0-.7,Math.min(YAW0+.7,pose.yaw+(k==='q'?.2:-.2)));wake();}
   else if(k>='1'&&k<='6')api.setTool(TOOL_KEYS[+k-1]);else if(k==='z')api.undo();else if(k===' '){e.preventDefault();if(state.waves)api.stopWaves();else api.startWaves();}else if(k==='escape')api.exit();};
  const resize=()=>{const c=renderer.domElement;aspect=(c.clientWidth||1)/(c.clientHeight||1);wake();};
  const vis=()=>{if(!document.hidden)wake();};
