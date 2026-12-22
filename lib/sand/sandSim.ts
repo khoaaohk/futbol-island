@@ -47,7 +47,7 @@ export type WallSize='s'|'m'|'l';
 export const WALLS:Record<WallSize,{half:number;h:number}>={s:{half:.11,h:.4},m:{half:.17,h:.56},l:{half:.24,h:.72}};
 /** Where sand may be added (metres): above the wash, inside the margin, off the goal. Digging is allowed lower down too. */
 export const BUILD={x0:1,x1:SAND_W-1,z0:4.4,z1:SAND_D-.5,digZ0:1.5} as const;
-const G=9.81,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
+const G=9.81,/* SAND-6: extra drag (1/s) on a thin sheet running back to the sea */BACK=3,V_CRIT=.42,K_ERODE=.3,K_DEPOSIT=1.6,DIG_FLOOR=.42,MAX_UP=1.25,
  TAN_PACK=3.2,TAN_PACK_WET=1.5,TAN_LOOSE=.68,TAN_DAMP=1,TAN_WET=.55,SLUMP_WET=2.4,SLUMP_DRY=6,UNPACK=.16,/* firm sand that drains sets again */REPACK=.05,LOOSE_SOFT=1.6,DIG_RIM=.3,GOAL_DEPTH=.03,/* m/s: water deeper than 3 cm slower than this = still */CALM_FLOW=.2,CALM_S=2;
 
 export type SandTower={x:number;z:number;/** ground it was built on */g:number;/** built height */h:number;flag:number;alive:boolean};
@@ -109,7 +109,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
    if(wi<=1e-6){fl[i]=fr[i]=fu[i]=fd[i]=0;continue;}
    const H=h[i]+wi,k=k0*(wi<.05?.05:wi>.5?.5:wi)/* the pipe's section is the water's own depth: deep water runs fast, a thin sheet creeps */,damp=Math.max(0,1-dt*((setOn?.5:2.5)+.008/(wi+.01)));
    let a=x>0?Math.max(0,fl[i]*damp+k*(H-h[i-1]-w[i-1])):0,b=x<cols-1?Math.max(0,fr[i]*damp+k*(H-h[i+1]-w[i+1])):0,
-    c=z>0?Math.max(0,fu[i]*damp+k*(H-h[i-cols]-w[i-cols])):0,d=z<rows-1?Math.max(0,fd[i]*damp+k*(H-h[i+cols]-w[i+cols])):0;
+    c=z>0?Math.max(0,fu[i]*(z>=seaRows&&wi<.25?Math.max(0,damp-dt*BACK*(1-wi*4)):damp)/* a sheet slides back slower than it came */+k*(H-h[i-cols]-w[i-cols])):0,d=z<rows-1?Math.max(0,fd[i]*damp+k*(H-h[i+cols]-w[i+cols])):0;
    if(a<1e-12)a=0;if(b<1e-12)b=0;if(c<1e-12)c=0;if(d<1e-12)d=0;const out=(a+b+c+d)*dt;if(out>wi*area){const q=wi*area/out;a*=q;b*=q;c*=q;d*=q;}
    fl[i]=a;fr[i]=b;fu[i]=c;fd[i]=d;}
   let peak=0;
@@ -123,7 +123,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   // SAND-6: the sides are open: each side cell carries on the slope of the water next to it (a front meets no edge there)
   for(let z=seaRows;z<lim;z++){const a=z*cols,b=a+cols-1;side(a,a+1,a+2);side(b,b-1,b-2);}
   // and so is the back: a wave that gets there runs on inland and comes back, it does not pile up against the last row
-  if(lim===rows)for(let i=(rows-1)*cols;i<n;i++)w[i]=w[i-cols]>.004?w[i-cols]*.94:0;
+  if(lim===rows)for(let i=(rows-1)*cols;i<n;i++)w[i]=w[i-cols]>.004?w[i-cols]*.8:0;
   return peak;}
 
  /** SAND-6: the pipes leave a washboard of 3-cell ripples behind every front. This moves water between neighbours by the third difference of
@@ -160,7 +160,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
      // the front's face: the water ahead stands lower (or there is none), the water behind higher
      const face=(w[f]<wi*.6?Math.min(1,wi/.09):0)*.35+Math.max(0,Math.min(1,(drop+climb-.05)/.16));
      q=drop>0?face*Math.min(1,(v-.25)/1.3)*Math.min(1,.25+wi/.14):0;
-     if(h[f]>L+.05)q=Math.max(q,Math.min(1,(v-.25)*1.1)*Math.min(1,wi/.05));/* against a wall */}}
+     if(h[f]>L+.03)q=Math.max(q,Math.min(1,(v-.25)*1.7)*Math.min(1,wi/.04));/* against a wall */}}
    if(q>foam[i])foam[i]=q;}}
  function slump(dt:number){
   const one=(i:number,j:number)=>{const d=h[i]-h[j];const hi=d>0?i:j,lo=d>0?j:i,ad=d>0?d:-d;if(ad<TAN_WET*cell)return;
