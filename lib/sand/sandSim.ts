@@ -80,7 +80,7 @@ export function standingLines(walls:readonly SandWallSeg[],up:(x:number,z:number
 export function layFlags(towers:SandTower[],up:(x:number,z:number)=>number,water:(x:number,z:number)=>number,dt:number){
  for(let k=towers.length-1;k>=0;k--){const t=towers[k];if(t.alive)continue;if(up(t.x,t.z)>MOUND){if(t.tip)t.tip=Math.max(0,t.tip-dt*2);continue;}
   t.tip=Math.min(1,(t.tip??0)+dt/.6);if(t.tip<1)continue;const d=water(t.x,t.z);if(d<.02)t.dry=(t.dry??0)+dt;
-  if(t.away||((t.dry??0)>1&&d>.1)){t.away=(t.away??0)+dt/2;t.z=Math.max(1,t.z-dt*.9);if(t.away>=1)towers.splice(k,1);}}}
+  if(t.away||d>.25/* SAND-9: deep water floats it off at once: no flag stands in the sea */||((t.dry??0)>1&&d>.1)){t.away=(t.away??0)+dt/2;t.z=Math.max(1,t.z-dt*.9);if(t.away>=1)towers.splice(k,1);}}}
 /** The recorded pieces as whole walls (index of the first piece, count, metres). */
 export function wallRuns(walls:readonly SandWallSeg[]):{at:number;n:number;len:number}[]{const out:{at:number;n:number;len:number}[]=[];
  walls.forEach((w,i)=>{const q=walls[i-1],r=out[out.length-1],L=Math.hypot(w[2]-w[0],w[3]-w[1]);if(q&&r&&q[4]===w[4]&&Math.hypot(w[0]-q[2],w[1]-q[3])<.03){r.n++;r.len+=L;}else out.push({at:i,n:1,len:L});});return out;}
