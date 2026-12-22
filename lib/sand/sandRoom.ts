@@ -362,6 +362,7 @@ export function createSandRoom(ports:SandRoomPorts){
   else if(state.phase==='out'){outT+=dt;blend=Math.max(0,1-outT/OUT_S);U.uAppear.value=Math.min(1,blend*1.6);if(blend<=0){close();return;}}
   work(dt);// SAND-4: the tools work every drawn frame, not at the sim's beat
   if(eng.advance(dt,!!stroke,dirty)){dirty=false;shadeDue=true;syncTowers(dt);}else if(sim.towers.some(t=>!t.alive&&(t.sunk??0)<1))syncTowers(dt);
+  if(state.phase==='play'&&props.flags.length)props.tide((x,z)=>eng.under(x,z).water,dt,grab.held?.flag??null);
   if(shade&&shadeDue){shadeDue=false;shade.update();}
   syncCrumbs(dt);sound.frame(dt,heardSim,stroke);/* SAND-8 */
   U.uSea.value+=(sim.sea-U.uSea.value)*Math.min(1,dt*4);U.uSwell.value=sim.seaState?.drawn??0;U.uAlone.value=aspect<1?1:0;wetTo=Math.max(sim.sea+.04,wetTo-dt*.012);U.uWetTo.value=wetTo;
