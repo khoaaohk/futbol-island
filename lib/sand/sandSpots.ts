@@ -22,7 +22,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
   preset:{sand:1.5,towers:[[6.3,8.4,2],[9.7,8.4,2]],walls:[W(6.3,8.4,9.7,8.4,'s'),W(6.3,8.4,6,11.3,'s'),W(9.7,8.4,10,11.3,'s')]}},
  {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,place:'South Beach',title:'High line',
   lesson:'A line far from goal. Watch where the wave goes.',
-  preset:{sand:.8,towers:[[4,5.6,3],[6.7,5.4,3],[9.3,5.4,3],[12,5.6,3]],walls:[W(4,5.6,6.7,5.4,'m'),W(6.7,5.4,9.3,5.4,'m'),W(9.3,5.4,12,5.6,'m')]}},
+  preset:{sand:.8,towers:[[4,6.4,3],[6.7,6.2,3],[9.3,6.2,3],[12,6.4,3]],walls:[W(4,6.4,6.7,6.2,'m'),W(6.7,6.2,9.3,6.2,'m'),W(9.3,6.2,12,6.4,'m')]}},
  {id:'south-east',x:22.95,z:157.09,y:-.105,sx:-.9883,sz:.1526,place:'South Beach',title:'Back three and a sweeper',
   lesson:'Three in front, one covering behind. Look at the sides.',
   preset:{sand:1.6,towers:[[6.1,8.7,4],[8,8,4],[9.9,8.7,4],[8,9.1,5]],walls:[W(6.1,8.7,8,8,'m'),W(8,8,9.9,8.7,'m')]}},
