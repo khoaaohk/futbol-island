@@ -33,6 +33,7 @@ vec3 sandLook(vec2 p,float h,vec3 n,float wet,float shade,float built,vec3 view)
  vec3 c=uSandCol*mix(vec3(1.),vec3(1.03,.97,.88),smoothstep(.03,.14,built));
  float g=noise(p*42.),sp=step(.982,hash(floor(p*26.)));
  c*=.965+.07*g;c*=1.-.16*sp*(1.-wet);
+ c*=1.-.05*smoothstep(.03,.14,built)*smoothstep(.5,.56,fract(h*12.));// packed sand shows its layers
  c*=bands(l);
  c*=mix(vec3(1.),vec3(.7,.66,.6),wet*.9);
  float sheen=pow(max(dot(reflect(-uSun,n),view),0.),18.)*wet*(1.-shade);
