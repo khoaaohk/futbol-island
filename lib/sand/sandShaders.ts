@@ -143,16 +143,18 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
  // light and shade: warm in the sun, cooler in the shade
  // loose sand (piles, slumped mounds) is soft: its light has no bands and its far side is never black
  float loose=b*(1.-smoothstep(.3,.6,pk)),lit=mix(bands(l),.81+.2*smoothstep(0.,1.,l),loose);c*=mix(vec3(.8,.785,.785)/* shaded sand stays warm */,vec3(1.),smoothstep(.7,.9,lit))*max(lit,.84);
- // SAND-17: sand the sea has been over is crisp: grains with a lit and a shaded side, and faint fans where the water ran off
- float high=slopeAt(p)+built-uSea,been=(wet>1.5?clamp(3.-wet,0.,1.)*gLift:smoothstep(.04,.3,wet)*(1.-.5*b))*smoothstep(.05,.17,high)/* the shore at rest stays as it is */,k4=1.-smoothstep(.02,.05,px);
- if(been*k4>.03){float r=3.2*(texture2D(uLace,gq*.62).g-texture2D(uLace,gq*.62+vec2(-.012,-.0135)).g),f=texture2D(uLace,p*vec2(.62,.17)).g+.5*texture2D(uLace,p*vec2(1.9,.6)+.4).g-.75;c*=1.+been*(.18*k4*r+.2*f);
-  float h=hash(floor(gq*19.));c*=1.-been*k4*.2*step(.99,h)*smoothstep(.45,.2,length(fract(gq*19.)-.5));}
+ float high=slopeAt(p)+built-uSea,up=clamp((high-.05)*1.7,0.,1.),day=smoothstep(.5,.85,uLight.r);
  // wet: dark as the water passes, dry again in about ten seconds, in blotches; a faint damp stays; a film shines where it has just left
- vec3 WET=mix(vec3(.85,.86,.9),mix(vec3(.8,.745,.672),vec3(.79,.75,.7),clamp(wet-2.,0.,1.)/* under water the sea tints it */),smoothstep(.5,.85,uLight.r));/* SAND-15: the same sand and hue, darker and a little fuller, never grey or orange; by night only darker */
+ vec3 WET=mix(vec3(.85,.86,.9),mix(vec3(.8,.745,.672),vec3(.79,.75,.7),clamp(wet-2.,0.,1.)/* under water the sea tints it */),day);/* SAND-15: the same sand and hue, darker and a little fuller, never grey or orange; by night only darker */
  if(wet>1.5)return c*mix(WET,vec3(.9,.885,.85),gLift);/* SAND-17: up the beach the clear water leaves the sand light: no khaki; seen through water */
- float up=clamp((high-.05)*1.7,0.,1.),we=smoothstep(0.,1.,(wet-.6-.27*up*(1.-smoothstep(.93,1.,wet)))*2.1-.16*noise(p*.45)+.04);/* the beach dries from the top down, in broad soft areas */
- c*=mix(vec3(1.),mix(WET,vec3(.87,.83,.785),smoothstep(0.,.25,up)*smoothstep(.5,.85,uLight.r)),clamp(we+.12*smoothstep(.1,.7,wet),0.,1.));
- if(uLight.r<.72&&we>0.)c+=smoothstep(.72,.62,uLight.r)*we*vec3(.012,.02,.034)*(.4+1.2*texture2D(uLace,p*vec2(.11,.3)).g);/* moonlit, not black */
+ if(wet>.015){/* SAND-20: wet sand is tone, not texture: broad soft patches (m) that dry one by one and wind the border, and a grain one hardly sees. Two reads */
+  float m=texture2D(uLace,p*vec2(.17,.21)+.31).g-.5,g=texture2D(uLace,gq*.71+vec2(.17,.6)).g-.5,mid=1.-smoothstep(.86,1.,wet),we=smoothstep(0.,1.,(wet-.6-.27*up*(1.-smoothstep(.93,1.,wet)))*2.1-.04+1.1*m*mid);/* the beach dries from the top down */
+  float damp=clamp(we+.2*smoothstep(.02,.75,wet+.9*m*mid)*(1.-.5*b),0.,1.);
+  c*=mix(vec3(1.),mix(WET,vec3(.83,.785,.73),smoothstep(0.,.25,up)*day),damp)*(1.+damp*(.1*g+.07*m)*(1.-.6*b)*smoothstep(.86,.985,n.y)/* calm on slopes: the light alone models a mound */);
+  // what each wave left at its highest: thin uneven lines along the shore's own contour, by the waterline only
+  float low=damp*(1.-b)*smoothstep(.0,.03,high)*(1.-smoothstep(.1,.2,high))*(1.-smoothstep(.02,.06,px));if(low>.02){float q=fract(slopeAt(p)*17.+2.2*m+.5*g);c*=1.+low*.05*(q-.5)*smoothstep(0.,.12,q)*smoothstep(-.12,.2,g+m);}
+  if(uLight.r<.72)c+=smoothstep(.72,.62,uLight.r)*we*vec3(.012,.02,.034)*(1.+1.4*m);/* moonlit, not black */
+ }
  return c;}/* what shines on it: gloss */
 // ---- the sea: one look for the plot's water and the sea round it
 vec2 ripple(vec2 p){vec2 q=vec2(p.x*.6,p.y);return vec2(noise(q*2.3+vec2(uTime*.35,uTime*.2))-.5,noise(q*2.3+vec2(7.,uTime*.5))-.5+.35*(noise(q*6.+vec2(3.,uTime*.7))-.5));}
