@@ -5,7 +5,7 @@
 A building game at six castle spots on the shores (lib/sand/, components/sand/, plan: `_recovery-nov20/SANDCASTLE-PLAN.md`). Football
 purpose: the castle is a defence, the sea the attack; compact, connected, close to goal holds; the coach says why a wave got through.
 - **Switch off (the default): nothing.** Town imports only `lib/town/sandLazy.ts` (one null test a frame, one HUD candidate push):
-  first-load JS 2,703,220 B gzip (+191 B vs live, cap 2,706,275); no request, no mesh, no listener (checked in a headless run).
+  first-load JS 2,703,198 B gzip (+169 B vs live, cap 2,706,275); no request, no mesh, no listener (checked in a headless run).
 - **Switch on, walking the island:** one lazy chunk (9.6 KB gzip): a static merged preview mesh per spot (40-640 triangles, built
   within 170 m, frustum-culled, no light / shadow / animation) and the Build pill; idle cost = 6 distances at 4 Hz in Town's frame.
 - **Building (two more chunks, 13.1 KB gzip):** the island's loop, simulation and sound are PAUSED (`holdIslandCover`, as in the
