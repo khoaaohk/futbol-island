@@ -221,7 +221,7 @@ export function createSandRoom(ports:SandRoomPorts){
  /** Per tool: brush radius, depth of one pass (m; smooth: dabs), the first dab, per second at rest, how far the pen trails (m). */
  /** how much deeper the spade bites in a wall or tower: a pass is .32 m, a wall .56 m high */const DIG_WALL=2.2;
  const BRUSH={dig:[{r:.46,pass:.32,tap:.18,rest:.6,trail:.07},{r:.25,pass:.27,tap:.17,rest:.45,trail:.04}/* SAND-24: the small shovel: thin moats, windows, gates */],
-  pile:[{r:.62,pass:.3,tap:.32,rest:.9,trail:.07}/* a real mound, as wide as a tower's foot */,{r:.23,pass:.11,tap:.09,rest:.3,trail:.04}/* a handful */],
+  pile:[{r:.72,pass:.3,tap:.5,rest:.9,trail:.07}/* one tap: a mound wider than a tower (it slides to its own slope) */,{r:.23,pass:.11,tap:.09,rest:.3,trail:.04}/* a handful */],
   smooth:[{r:.6,pass:4,tap:1,rest:6,trail:.03},{r:.6,pass:4,tap:1,rest:6,trail:.06}/* the rake (without one: the smoother) */]} as const;
  const brushOf=(tool:'dig'|'pile'|'smooth')=>BRUSH[tool][state.choice[tool]],raking=(tool:SandTool)=>tool==='smooth'&&state.choice.smooth===1&&!!sim.rake,towerNow=()=>state.choice.tower?SMALL_TOWER:1;
  /** The input surface on the screen: read at a press and on a resize, never per move. */

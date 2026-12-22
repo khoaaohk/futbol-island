@@ -98,8 +98,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const place=(g:{x:number;z:number},b:{x:number;z:number})=>{ball.x=b.x;ball.z=b.z;if(g.x===goal.x&&g.z===goal.z)return;flush();goal.x=g.x;goal.z=g.z;phys.setKeep(g.x,g.z,GOAL.r+.2);};
  const canAdd=(x:number,z:number)=>inside(x,z,.35)&&goalD(x,z)>=GOAL.r+.3&&obst.at(x,z)>.12;
  const towers:SandTower[]=[],walls:SandWallSeg[]=[];
- /** SAND-21: where the towers of this castle were built: their sand holds longest, also what is left of it when the tower has fallen */const homes:[number,number,number][]=[];let known=new WeakSet<SandTower>(),held=false;
- const holdTowers=()=>{for(const t of towers)if(!known.has(t)){known.add(t);if(t.alive||!t.tip){homes.push([t.x,t.z,towerSize(t)]);held=false;}}if(!held){held=true;phys.hold(homes);}};
+ /** SAND-21: where the towers of this castle were built: their sand holds longest, also what is left of it when the tower has fallen */const homes:[number,number][]=[];let known=new WeakSet<SandTower>(),held=false;
+ const holdTowers=()=>{for(const t of towers)if(!known.has(t)){known.add(t);if(t.alive||!t.tip){homes.push([t.x,t.z]);/* SAND-24: a small tower gets a whole one's hold: thinner, it would go before a low wall */held=false;}}if(!held){held=true;phys.hold(homes);}};
  const towerFits=(x:number,z:number,size=1)=>inside(x,z,.5)&&goalD(x,z)>=towerGoal(size)&&obst.at(x,z)>=.5&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP*(size+towerSize(t))/2);
  /** the nearest place that `ok`s, in rings that widen */
  function around(x:number,z:number,reach:number,ok:(x:number,z:number)=>boolean):{x:number;z:number}|null{const cx=Math.max(X0+.5,Math.min(X1-.5,x)),cz=Math.max(Z0+1.9,Math.min(Z1-(bar?1.9:.5),z));if(Math.hypot(cx-x,cz-z)>reach)return null;
@@ -137,7 +137,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   if(brushAt.length){let L=0;for(let i=1;i<brushAt.length;i++)L+=Math.hypot(brushAt[i][0]-brushAt[i-1][0],brushAt[i][1]-brushAt[i-1][1]);const s=brushSum/Math.max(1,L/(brushR*.5)),n=Math.max(1,Math.min(4,Math.ceil(s*2)));phys.even(brushAt,brushR,Math.min(1,s*2/n),n,keep);brushAt=[];brushSum=0;}
   if(raked&&trail.length>1){phys.rake(trail,tines());let L=0,i=trail.length-1;while(i>0&&L<.5){L+=Math.hypot(trail[i][0]-trail[i-1][0],trail[i][1]-trail[i-1][1]);i--;}trail=trail.slice(i);raked=0;}}
  /** tine to tine at least four cells, or the grid could not hold the grooves: five of them, three on weak phones */
- const tines=()=>{const gap=Math.max(.18,phys.cell*4);return {gap,half:gap*(gap>.25?1.5:2.5),deep:.034};};
+ const tines=()=>{const gap=Math.max(.18,phys.cell*4);return {gap,half:gap*(gap>.25?1.5:2.5),deep:.06};};
  /** SAND-24: the rake: points along its line, `first` = it is put down here */
  function rake(x:number,z:number,first=false):number|null{x=cx(x);z=cz(z);if(!inside(x,z,.1))return null;if(first){flush();trail=[];}trail.push([x,z]);raked++;return 0;}
  /** a brush just past the plot's end works along its end */
