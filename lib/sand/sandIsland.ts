@@ -7,6 +7,8 @@
  *  - the "Build" pill at a spot (the island's own store-enter-prompt, arbitrated by Town's HUD focus like every other prompt);
  *  - Build: the view's chunks (lib/sand/sandRoom.ts + components/sand/SandHud.tsx) load, the island pauses, the camera zooms in.
  * Idle cost: update() = 6 squared distances at 4 Hz inside Town's frame; nothing else runs.
+ * SAND-2: a built preview is SOLID: its towers (round) and its walls (0.5 m boxes where the castle stands > 25 cm) join the island's
+ * ground obstacles while the preview exists (at most 90 a castle; the obstacle grid re-buckets on the length change).
  */
 import * as T from 'three';
 import {SAND_SPOTS,SAND_REACH,PREVIEW,previewField,spotToWorld,type SandSpot} from './sandSpots';
@@ -17,6 +19,14 @@ import {retryImport} from '../retryImport';
 const PREVIEW_NEAR=170,CHECK_MS=250,FLAGS=['#e5484d','#f5b83d','#3d7ef5','#2fa86a','#f08ac0','#f4f1e6'];
 const SAND_A=new T.Color('#ecd9a6'),SAND_B=new T.Color('#d9bf86');
 
+type Ob={x:number;z:number;w:number;d:number;cornerRadius?:number};
+/** The castle's footprint as island obstacles. */
+function previewObstacles(spot:SandSpot,f:ReturnType<typeof previewField>):Ob[]{const out:Ob[]=[];
+ for(const t of f.towers){const w=spotToWorld(spot,t.x,t.z);out.push({x:w.x,z:w.z,w:.94,d:.94,cornerRadius:.47});}
+ const k=2/* 2 preview cells = 0.5 m */;for(let j=0;j<f.nz;j+=k)for(let i=0;i<f.nx;i+=k){let m=0;for(let b=0;b<k&&j+b<f.nz;b++)for(let a=0;a<k&&i+a<f.nx;a++)m=Math.max(m,f.bump[(j+b)*f.nx+i+a]);
+  if(m<.25||out.length>=90)continue;const x=PREVIEW.x0+(i+.5)*PREVIEW.step,z=PREVIEW.z0+(j+.5)*PREVIEW.step;if(f.towers.some(t=>Math.hypot(t.x-x,t.z-z)<.5))continue;
+  const w=spotToWorld(spot,x,z);out.push({x:w.x,z:w.z,w:.5,d:.5});}
+ const bk=spotToWorld(spot,12.4,10.6);out.push({x:bk.x,z:bk.z,w:.5,d:.5,cornerRadius:.25});return out;}
 function buildPreview(spot:SandSpot,mat:T.Material):T.Mesh{
  const f=previewField(spot),P:number[]=[],N:number[]=[],C:number[]=[],c=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),nn=new T.Vector3();
  const W=(px:number,py:number,pz:number)=>{const w=spotToWorld(spot,px,pz);return new T.Vector3(w.x,spot.y+py,w.z);};
@@ -38,14 +48,15 @@ function buildPreview(spot:SandSpot,mat:T.Material):T.Mesh{
  {const g=new T.CylinderGeometry(.24,.18,.36,10,1,false).toNonIndexed(),p=g.getAttribute('position'),red=new T.Color('#d8433f');
   for(let k=0;k<p.count;k+=3){const v=[0,1,2].map(m=>W(12.4+p.getX(k+m),.18+p.getY(k+m),10.6+p.getZ(k+m)));tri(v[0],v[1],v[2],red);}g.dispose();}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('normal',new T.Float32BufferAttribute(N,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.computeBoundingSphere();
- const m=new T.Mesh(geo,mat);m.name='sand-castle-'+spot.id;m.matrixAutoUpdate=false;m.castShadow=false;m.receiveShadow=false;return m;}
+ const m=new T.Mesh(geo,mat);m.name='sand-castle-'+spot.id;m.matrixAutoUpdate=false;m.castShadow=false;m.receiveShadow=false;m.userData.obs=previewObstacles(spot,f);return m;}
 
 export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  const mat=new T.MeshLambertMaterial({vertexColors:true});
  const previews=new Map<string,T.Mesh>();let next=0,near:SandSpot|null=null,nearD=Infinity,button:HTMLButtonElement|null=null,opening=false,inside=false,gone=false;
  const anchor=new T.Vector3();
- const drop=(id:string)=>{const m=previews.get(id);if(m){m.removeFromParent();m.geometry.dispose();previews.delete(id);}};
- const ensure=(s:SandSpot)=>{if(previews.has(s.id))return;try{const m=buildPreview(s,mat);ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);}catch(e){console.error('sand castle preview failed',e);}};
+ const unblock=(m:T.Mesh)=>{const obs=ports.obs,mine=m.userData.obs as Ob[]|undefined;if(!obs||!mine)return;for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}};
+ const drop=(id:string)=>{const m=previews.get(id);if(m){unblock(m);m.removeFromParent();m.geometry.dispose();previews.delete(id);}};
+ const ensure=(s:SandSpot)=>{if(previews.has(s.id))return;try{const m=buildPreview(s,mat);ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);ports.obs?.push(...(m.userData.obs as Ob[]));}catch(e){console.error('sand castle preview failed',e);}};
  async function enter(spot:SandSpot){if(opening||inside||gone)return;opening=true;if(button)button.textContent='Opening…';
   try{const [R,H,React,Dom]=await Promise.all([retryImport(()=>import('./sandRoom')),retryImport(()=>import('../../components/sand/SandHud')),import('react'),import('react-dom/client')]);
    if(gone)return;ports.onOpen();

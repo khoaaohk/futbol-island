@@ -17,7 +17,7 @@ export const SAND_SPOTS:readonly SandSpot[]=[
  {id:'north-west',x:-133.52,z:-220.04,y:-.105,sx:-.0165,sz:-.9999,place:'North Beach',title:'Back four',
   lesson:'Four defenders in a line. Look between the two in the middle.',
   preset:{sand:.9,towers:[[5.4,7.7,0],[7,7.5,1],[9,7.5,1],[10.6,7.7,0]],walls:[W(5.4,7.7,7,7.5,'m'),W(9,7.5,10.6,7.7,'m'),W(5.4,7.7,5.1,11.3,'m'),W(10.6,7.7,10.9,11.3,'m')]}},
- {id:'north-east',x:115.6,z:-234.62,y:-.105,sx:.0992,sz:-.9951,place:'North Beach',title:'Low block',
+ {id:'north-east',x:127.54,z:-233.43,/* SAND-2: 12 m east along the shore (v1 at 115.6, -234.62 sat beside the umbrella set at 105, -227) */y:-.105,sx:.0992,sz:-.9951,place:'North Beach',title:'Low block',
   lesson:'Deep and narrow round the goal. The walls are thin.',
   preset:{sand:1.5,towers:[[6.3,8.4,2],[9.7,8.4,2]],walls:[W(6.3,8.4,9.7,8.4,'s'),W(6.3,8.4,6,11.3,'s'),W(9.7,8.4,10,11.3,'s')]}},
  {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,place:'South Beach',title:'High line',
@@ -64,7 +64,7 @@ export const SAND_PAID_RUNS_PER_DAY=3;
 
 // ---- the save (device-local): one localStorage item, a castle per spot
 export const SAND_SAVE_KEY='fi2-sand-v1';
-type SavedSpot={c:number;r:number;h:string;t:[number,number,number,number,number,number][];s:number;b?:number};
+type SavedSpot={c:number;r:number;h:string;t:[number,number,number,number,number,number][];s:number;b?:number;/** SAND-2: wall strokes (the GPU detail cuts their crenellations again) */w?:[number,number,number,number,WallSize][]};
 type SandSave={v:1;spots:Record<string,SavedSpot>;paid?:{day:string;n:number}};
 const store=():Storage|null=>{try{return typeof localStorage==='undefined'?null:localStorage;}catch{return null;}};
 function readSave():SandSave{try{const v=JSON.parse(store()?.getItem(SAND_SAVE_KEY)??'null') as SandSave|null;if(v&&v.v===1&&v.spots&&typeof v.spots==='object')return v;}catch{/* a broken save = no save */}return {v:1,spots:{}};}
@@ -76,10 +76,12 @@ export function loadSpot(sim:SandSim,spot:SandSpot):boolean{
  const sv=readSave().spots[spot.id];
  if(sv){try{const bytes=fromB64(sv.h),from:SandGrid={cols:sv.c,rows:sv.r};if(bytes.length===sv.c*sv.r){sim.reset();sim.decode(bytes,from);
     for(const t of sv.t){const tw:SandTower={x:t[0],z:t[1],g:t[2],h:t[3],flag:t[4],alive:!!t[5]};if(tw.alive&&sim.towerHealth(tw)>=.55)sim.towers.push(tw);}
+    for(const w of Array.isArray(sv.w)?sv.w.slice(0,600):[])if(w.length===5&&(w[4]==='s'||w[4]==='m'||w[4]==='l'))sim.walls.push(w);
     sim.sand=Math.max(0,Math.min(SAND_BUDGET*2,sv.s));return true;}}catch{/* fall through to the coach's shape */}}
  applyPreset(sim,spot.preset);return false;}
 export function saveSpot(sim:SandSim,spot:SandSpot,best?:number){const all=readSave(),old=all.spots[spot.id];
- all.spots[spot.id]={c:sim.grid.cols,r:sim.grid.rows,h:toB64(sim.encode()),t:sim.towers.filter(t=>t.alive).map(t=>[+t.x.toFixed(2),+t.z.toFixed(2),+t.g.toFixed(3),t.h,t.flag,1]),s:+sim.sand.toFixed(3),b:Math.max(old?.b??0,best??0)};writeSave(all);}
+ all.spots[spot.id]={c:sim.grid.cols,r:sim.grid.rows,h:toB64(sim.encode()),t:sim.towers.filter(t=>t.alive).map(t=>[+t.x.toFixed(2),+t.z.toFixed(2),+t.g.toFixed(3),t.h,t.flag,1]),s:+sim.sand.toFixed(3),b:Math.max(old?.b??0,best??0),
+  w:sim.walls.slice(-240).map(w=>[+w[0].toFixed(2),+w[1].toFixed(2),+w[2].toFixed(2),+w[3].toFixed(2),w[4]])};writeSave(all);}
 export function clearSpot(spot:SandSpot){const all=readSave();delete all.spots[spot.id];writeSave(all);}
 export const spotBest=(id:string)=>readSave().spots[id]?.b??0;
 /** Count a paid run today; false once the day's paid runs are used. */

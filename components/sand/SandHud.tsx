@@ -29,7 +29,7 @@ export default function SandHud({room}:{room:SandRoom}){
   <div ref={surface} className={styles.surface} data-sand-surface="" aria-label="The beach: one finger builds, two fingers move the view" role="application"/>
   {play&&<header className={styles.top}>
    <NavigationButton back label="Back" data-sand-exit="" onNavigate={()=>room.exit()}/>
-   <div className={styles.title}><h2>{v.title}</h2><p>{v.waves?`Wave ${Math.max(1,v.wave+1)} of ${WAVES.length}`:v.place}</p></div>
+   <div className={styles.title}><h2 className={v.title.length>12?styles.long:undefined}>{v.title}</h2><p>{v.waves?`Wave ${Math.max(1,v.wave+1)} of ${WAVES.length}`:v.place}</p></div>
    <div className={styles.side}>
     <p className={styles.sand} data-sand-left={v.sand} aria-label={`${v.sand} buckets of sand left`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-2 13H6zM3 5h18v2H3z"/></svg><b>{v.sand}</b></p>
     <button type="button" className={styles.round} data-sand-undo="" aria-label="Undo" disabled={!v.canUndo||busy} onClick={()=>room.undo()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L2 10l7 6v-4h5a4 4 0 010 8h-3v2h3a6 6 0 000-12H9z"/></svg></button>

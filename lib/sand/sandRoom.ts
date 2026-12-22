@@ -21,6 +21,7 @@ import {plainRender} from '@/lib/graphics/comicLook';
 import {creditRun} from '@/lib/arcade/arcadeWallet';
 import {createSandSim,GRID_FINE,GRID_LIGHT,GRID_ULTRA,SAND_W,SAND_D,BEACH,GOAL,TOWER,WAVES,BUCKET,BUILD,CRUMBS,baseAt,type SandGrid,type SandSim,type SandSnapshot,type SandResult,type WallSize} from './sandSim';
 import {loadSpot,saveSpot,clearSpot,applyPreset,coachLine,sandCoins,takePaidRun,type SandSpot,type CoachLine} from './sandSpots';
+import {createSandDetail,pickDetailFormat,detailCaps,DETAIL_FINE,DETAIL_ULTRA,type SandDetail} from './sandDetail';
 import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
 
 export type SandTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
@@ -49,8 +50,9 @@ export function createSandRoom(ports:SandRoomPorts){
  try{const force=new URLSearchParams(window.location.search).get('sand_grid');
   if(force==='light'||(!force&&stepMs>3.2)){grid=GRID_LIGHT;stepMs=timeGrid(grid);}
   else if(force==='ultra'||(!force&&stepMs<1.1)){const u=timeGrid(GRID_ULTRA);if(force==='ultra'||u<2.6){grid=GRID_ULTRA;stepMs=u;}}}catch{/* no window: the default */}
- const sim:SandSim=createSandSim(grid);let mine=loadSpot(sim,spot);
+ const sim:SandSim=createSandSim(grid);
  const {cols,rows}=grid,n=cols*rows;
+ const coarse=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();
 
  // ---- the plot's frame on the island: x along the shore, z inland, the sea at rest on the island's sea
  const ix=-spot.sx,iz=-spot.sz,ax=iz,az=-ix;
@@ -64,16 +66,25 @@ export function createSandRoom(ports:SandRoomPorts){
  const data=floatOk?new Float32Array(n*4):new Uint16Array(n*4);
  const field=new T.DataTexture(data,cols,rows,T.RGBAFormat,floatOk?T.FloatType:T.HalfFloatType);field.minFilter=field.magFilter=T.LinearFilter;field.wrapS=field.wrapT=T.ClampToEdgeWrapping;field.generateMipmaps=false;
  function pack(){const {h,w,wet,foam}=sim;
-  if(floatOk){const d=data as Float32Array;for(let i=0,k=0;i<n;i++,k+=4){d[k]=h[i];d[k+1]=w[i];d[k+2]=wet[i];d[k+3]=foam[i];}}
-  else{const d=data as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0;i<n;i++,k+=4){d[k]=f(h[i]);d[k+1]=f(w[i]);d[k+2]=f(wet[i]);d[k+3]=f(foam[i]);}}
+  const b=detail?sim.vel:wet;/* GPU tier: B = the water's speed (the detail layer keeps its own wetness) */
+  if(floatOk){const d=data as Float32Array;for(let i=0,k=0;i<n;i++,k+=4){d[k]=h[i];d[k+1]=w[i];d[k+2]=b[i];d[k+3]=foam[i];}}
+  else{const d=data as Uint16Array,f=T.DataUtils.toHalfFloat;for(let i=0,k=0;i<n;i++,k+=4){d[k]=f(h[i]);d[k+1]=f(w[i]);d[k+2]=f(b[i]);d[k+3]=f(foam[i]);}}
   field.needsUpdate=true;}
+ // ---- SAND-2: the GPU detail layer (2-3 cm) on WebGL2 devices that do not need the light grid; `&sand_gpu=0|half|float` forces
+ const gpuForce=(()=>{try{return new URLSearchParams(window.location.search).get('sand_gpu');}catch{return null;}})();
+ const detailFormat=grid===GRID_LIGHT&&gpuForce!=='half'&&gpuForce!=='float'?null:(()=>{try{return pickDetailFormat(detailCaps(renderer.getContext()),gpuForce);}catch{return null;}})();
+ const plainR=plainRender(renderer);
+ let detail:SandDetail|null=null;
+ if(detailFormat)try{detail=createSandDetail({renderer,render:plainR,sim,coarse:field,format:detailFormat,size:grid===GRID_ULTRA?DETAIL_ULTRA:DETAIL_FINE});sim.setHook(detail.hook);}catch(e){console.error('sand detail off',e);detail=null;}
+ let mine=loadSpot(sim,spot);
  pack();
 
  // ---- materials (4 programs)
- const U={uField:{value:field},uCell:{value:new T.Vector2(1/cols,1/rows)},uCellM:{value:sim.cell},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
+ const U={uField:{value:field},uDetail:{value:(detail?detail.texture:field) as T.Texture},uDCell:{value:detail?detail.cellF:sim.cell},uCell:{value:new T.Vector2(1/cols,1/rows)},uCellM:{value:sim.cell},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
   uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.16,.6,.74)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
- const sandMat=mk(SAND_VERT,SAND_FRAG),waterMat=mk(WATER_VERT,WATER_FRAG),outerMat=mk(OUTER_VERT,OUTER_FRAG,{transparent:true,depthWrite:false}),
+ const DEF=detail?{defines:{DETAIL:''}}:{};
+ const sandMat=mk(SAND_VERT,SAND_FRAG,DEF),waterMat=mk(WATER_VERT,WATER_FRAG,DEF),outerMat=mk(OUTER_VERT,OUTER_FRAG,{transparent:true,depthWrite:false}),
   propMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true});
  // ---- meshes
  const plane=(sx:number,sz:number,x0:number,z0:number,w:number,d:number)=>{const g=new T.BufferGeometry(),pos=new Float32Array((sx+1)*(sz+1)*3),idx:number[]=[];
@@ -81,8 +92,10 @@ export function createSandRoom(ports:SandRoomPorts){
   for(let z=0;z<sz;z++)for(let x=0;x<sx;x++){const a=z*(sx+1)+x,b=a+1,c=a+sx+1,e=c+1;idx.push(a,c,b,b,c,e);}
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);return g;};
  const innerGeo=plane(cols-1,rows-1,0,0,SAND_W,SAND_D),outerGeo=plane(34,36,-9,-15,34,36);
+ // GPU tier: the sand mesh is finer than the sim (6.25 cm on phones, 4.2 cm on desktops; normals come from the 2-3 cm texture)
+ const sandGeo=detail?(coarse?plane(255,191,0,0,SAND_W,SAND_D):plane(383,287,0,0,SAND_W,SAND_D)):innerGeo;
  const add=<M extends T.Object3D>(m:M,order=0)=>{m.frustumCulled=false;m.matrixAutoUpdate=false;m.renderOrder=order;root.add(m);return m;};
- const sandMesh=add(new T.Mesh(innerGeo,sandMat)),waterMesh=add(new T.Mesh(innerGeo,waterMat),1),outerMesh=add(new T.Mesh(outerGeo,outerMat),2);
+ const sandMesh=add(new T.Mesh(sandGeo,sandMat)),waterMesh=add(new T.Mesh(innerGeo,waterMat),1),outerMesh=add(new T.Mesh(outerGeo,outerMat),2);
  // towers: a tapered drum with battlements; flags: a pole and a pennant
  const SANDC:[number,number,number]=[1,1,1];
  const towerGeo=mergeGeo([{g:new T.CylinderGeometry(.4,.47,1,14,1,false),c:SANDC,m:at(0,.5,0)},
@@ -123,7 +136,7 @@ export function createSandRoom(ports:SandRoomPorts){
  let aspect=town.aspect,blend=0;
  function target(){const portrait=aspect<1,fov=portrait?50:38,pitch=portrait?.93:.86,half=Math.tan(fov*Math.PI/360),
    dist=Math.max(4.1/(half*aspect),6.2/half)*pose.zoom*(portrait?1:.8);
-  const t=tmpV.set(pose.tx,.25,pose.tz+(portrait?.5:.2));aim.position.set(t.x+Math.sin(pose.yaw)*Math.cos(pitch)*dist,t.y+Math.sin(pitch)*dist,t.z+Math.cos(pose.yaw)*Math.cos(pitch)*dist);
+  const t=tmpV.set(pose.tx,.25,pose.tz+(portrait?-.5:.2));/* SAND-2: portrait aims 1 m further to sea (v1 +.5): the castle sits in the middle third, not high */aim.position.set(t.x+Math.sin(pose.yaw)*Math.cos(pitch)*dist,t.y+Math.sin(pitch)*dist,t.z+Math.cos(pose.yaw)*Math.cos(pitch)*dist);
   toWorld(aim.position);aim.up.set(0,1,0);aim.lookAt(toWorld(t.clone()));goalP.copy(aim.position);goalQ.copy(aim.quaternion);return fov;}
  function placeCamera(){const fov=target(),e=blend*blend*(3-2*blend);cam.position.lerpVectors(from.p,goalP,e);cam.quaternion.slerpQuaternions(from.q,goalQ,e);
   cam.fov=from.fov+(fov-from.fov)*e;cam.near=.5;cam.far=from.far+(140-from.far)*Math.min(1,e*3);cam.aspect=aspect;cam.updateProjectionMatrix();cam.updateMatrixWorld();}
@@ -196,14 +209,14 @@ export function createSandRoom(ports:SandRoomPorts){
  let frame=0,last=0,acc=0,slot=0,idle=0,time=0,disposed=false,cover:(()=>void)|null=null,shadowAuto=true,wetTo=BEACH.sea+.05,outT=0,appliedState=false;
  const gaps=new Float32Array(900);let gapN=0;
  const stats={islandDraws:0,frames:0,simSteps:0,workMs:0,workMax:0,gapMax:0,calls:0,tris:0,islandCalls:0,asleepFrames:0};
- const coarse=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})(),frameMs=coarse?33:16;
+ const frameMs=coarse?33:16;
  const keep={tone:renderer.toneMapping,auto:renderer.autoClear};
  // The island behind the plot is frozen, so its picture only changes when this camera moves: while the camera is still the island is
  // NOT drawn again: its last frame is kept in a texture (one copy when the camera stops) and laid down as one quad.
  const bgMat=new T.ShaderMaterial({uniforms:{t:{value:null as T.Texture|null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}',depthTest:false,depthWrite:false,toneMapped:false});
  const bgScene=new T.Scene(),bgCam=new T.OrthographicCamera(-1,1,1,-1,0,1),bgQuad=new T.Mesh(new T.PlaneGeometry(2,2),bgMat);bgQuad.frustumCulled=false;bgScene.add(bgQuad);
  let bg:T.FramebufferTexture|null=null,bgKey='',camKey='',still=0;const zero=new T.Vector2(0,0);
- const plain=plainRender(renderer);/* the comic look wraps renderer.render (lib/graphics/comicLook.ts): the island draws through it, the plot straight onto the canvas after it */
+ const plain=plainR;/* the comic look wraps renderer.render (lib/graphics/comicLook.ts): the island draws through it, the plot straight onto the canvas after it */
  function draw(){
   const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,key=`${pose.yaw},${pose.zoom},${pose.tx},${pose.tz},${aspect},${blend},${W},${H}`;
   if(key!==camKey){camKey=key;still=0;}else still++;
@@ -223,9 +236,10 @@ export function createSandRoom(ports:SandRoomPorts){
   else if(state.phase==='out'){outT+=dt;blend=Math.max(0,1-outT/OUT_S);U.uAppear.value=Math.min(1,blend*1.6);if(blend<=0){close();return;}}
   // the sim: at most 2 steps a frame
   acc=Math.min(acc+dt,STEP*2);let stepped=false;
-  while(acc>=STEP){acc-=STEP;hold(STEP);if(sim.step(STEP)){stepped=true;stats.simSteps++;}else if(stroke)stepped=true;}
+  let simDt=0;while(acc>=STEP){acc-=STEP;hold(STEP);if(sim.step(STEP)){stepped=true;stats.simSteps++;simDt+=STEP;}else if(stroke)stepped=true;}
   if(stroke&&(stroke.tool==='dig'||stroke.tool==='pile'||stroke.tool==='smooth')&&stroke.did)touchedSoft();
   if(stepped||dirty){pack();dirty=false;syncTowers(dt);}else if(fall.size)syncTowers(dt);
+  if(detail){detail.flush(simDt);U.uDetail.value=detail.texture;}
   syncCrumbs(dt);
   U.uSea.value=sim.sea;wetTo=Math.max(sim.sea+.04,wetTo-dt*.012);U.uWetTo.value=wetTo;
   // waves: the HUD's counters, the result
@@ -257,7 +271,7 @@ export function createSandRoom(ports:SandRoomPorts){
  function close(){if(disposed)return;disposed=true;cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  for(const g of [innerGeo,outerGeo,towerGeo,flagGeo,goalGeo,crumbMesh.geometry,ring.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat,bgMat])m.dispose();field.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  detail?.dispose();sim.setHook(null);for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,goalGeo,crumbMesh.geometry,ring.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,propMat,bgMat])m.dispose();field.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */
@@ -284,9 +298,10 @@ export function createSandRoom(ports:SandRoomPorts){
   coach(){if(sim.waves)return;pushUndo();applyPreset(sim,spot.preset);fall.clear();clearSpot(spot);mine=false;set({mine:false,result:null});touched();},
   exit(){if(state.phase==='out')return;if(stroke)end(true);if(sim.waves)sim.stopWaves();if(mine||undo.length||dirtyEver)saveSpot(sim,spot);ring.visible=false;outT=0;from.p.copy(town.position);from.q.copy(town.quaternion);set({phase:'out',result:null,note:null});wake();},
   /** Measurements (the probes): grid, step cost, frame work, draws. */
-  get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,sand:sim.sand,towers:sim.towers.filter(t=>t.alive).length,wave:sim.wave,float:floatOk,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
+  get stats(){const g=Array.from(gaps.subarray(0,Math.min(gapN,gaps.length))).sort((a,b)=>a-b);return {...stats,gapAvg:g.length?+(g.reduce((a,b)=>a+b,0)/g.length).toFixed(1):0,gapP95:g.length?+g[Math.floor(g.length*.95)].toFixed(1):0,over50:g.filter(x=>x>50).length,gapN:g.length,grid:`${cols}x${rows}`,stepMs:+stepMs.toFixed(2),avgWorkMs:stats.frames?+(stats.workMs/stats.frames).toFixed(2):0,asleep:sim.asleep,sand:sim.sand,towers:sim.towers.filter(t=>t.alive).length,wave:sim.wave,float:floatOk,detail:detail?{...detail.stats,grid:`${detail.cols}x${detail.rows}`}:null,sandCol:U.uSandCol.value.toArray(),seaCol:U.uSeaCol.value.toArray()};},
   /** Plot metres -> client px (the probes drive real touches with it). */
   screenOf(x:number,z:number){const r=el?.getBoundingClientRect();if(!r)return null;const cx=Math.min(cols-1,Math.max(0,Math.floor(x/sim.cell))),cz=Math.min(rows-1,Math.max(0,Math.floor(z/sim.cell)));tmpV.set(x,sim.h[cz*cols+cx],z);toWorld(tmpV).project(cam);return {x:r.left+(tmpV.x*.5+.5)*r.width,y:r.top+(1-(tmpV.y*.5+.5))*r.height};},
+  /** SAND-2 probes: the GPU detail layer's sample (null on the CPU-only tier) */detailProbe(){return detail?detail.probe():null;},
   resetStats(){gapN=0;stats.frames=0;stats.workMs=0;stats.workMax=0;stats.gapMax=0;stats.simSteps=0;stats.asleepFrames=0;},
   sim,
  };

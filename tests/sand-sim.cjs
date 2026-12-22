@@ -10,6 +10,11 @@
 //  6. save: a castle survives save -> load, also onto the other grid; a broken save falls back to the coach's shape
 //  7. spots: 6 shores, unit sea directions, every coach shape builds, every coach line is short
 //  8. dark: lag_sand is default OFF; Town imports only lib/town/sandLazy (a dynamic import behind the switch)
+//  9. SAND-2 GPU tier: the render-target format choice (float / half / none, `sand_gpu` forcing), the GLSL ground (slope + relief)
+//     equals the sim's groundAt, the relief bends water lines (no ruler-straight wet edge) and fades to 0 at the plot's rim
+// 10. SAND-2 half float: a JS mirror of the detail layer's slump + coupling (lib/sand/sandDetail.ts UPDATE) run with every value
+//     rounded to half float: sand is conserved, a packed tower stands dry and slumps under water, nothing goes NaN, half ~ float
+//     (the same path runs in a real browser with &sand_gpu=half: _recovery-nov20/sand2/drv-gpu.cjs, __sand.detailProbe())
 // Run: node tests/sand-sim.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');
@@ -83,5 +88,36 @@ ok('8 dark + first load',()=>{assert.equal(L.lagOn('sand',''),false);assert.equa
  assert.ok(!/from '@\/lib\/sand\//.test(town)&&!/components\/sand/.test(town),'Town never imports the game');assert.equal((town.match(/sandLazy/g)||[]).length,1);
  assert.ok(/if\(lagOn\('sand'\)\)void import\('\.\.\/sand\/sandIsland'\)/.test(lazy),'the island side loads behind the switch only');assert.ok(!/^import (?!type)[^;]*from '\.\.\/sand/m.test(lazy),'no static import of the game in the hook');
  for(const f of ['lib/sand/sandSim.ts','lib/sand/sandSpots.ts'])assert.ok(!/from 'three'|document\.|window\./.test(fs.readFileSync(path.join(ROOT,f),'utf8')),f+' stays pure');});
+
+ok('9 GPU tier: format + ground',()=>{const D=require(path.join(ROOT,'lib/sand/sandDetail.ts'));
+ const caps=(o)=>({webgl2:true,colorFloat:true,colorHalf:true,floatLinear:true,...o});
+ assert.equal(D.pickDetailFormat(caps({})),'float');assert.equal(D.pickDetailFormat(caps({floatLinear:false})),'half','float targets but no float filtering: half');
+ assert.equal(D.pickDetailFormat(caps({colorFloat:false})),'half','iOS-style: half-float targets only');assert.equal(D.pickDetailFormat(caps({colorFloat:false,colorHalf:false})),null,'no renderable float: CPU path');
+ assert.equal(D.pickDetailFormat(caps({webgl2:false})),null,'WebGL1: CPU path');assert.equal(D.pickDetailFormat(caps({}),'half'),'half');assert.equal(D.pickDetailFormat(caps({}),'0'),null);
+ assert.ok(16/D.DETAIL_FINE.cols<=.04&&16/D.DETAIL_ULTRA.cols>=.02&&16/D.DETAIL_ULTRA.cols<=.025,'fine cells 2-4 cm');
+ // the GLSL ground, evaluated as JS, equals the sim's
+ const js=D.GROUND_GLSL.replace(/float (\w+)\(vec2 p\)\{/g,'function $1(p){').replace(/float t=/,'let t=').replace(/\bsin\(/g,'Math.sin(').replace(/\bmin\(/g,'Math.min(').replace(/\bmax\(/g,'Math.max(')
+  .replace(/clamp\(([^;]*),0\.,1\.\)/,'Math.min(1,Math.max(0,$1))').replace(/(\d)\.(?!\d)/g,'$1');
+ const g=new Function(js+';return groundAt;')();for(let k=0;k<400;k++){const x=Math.random()*16,z=Math.random()*12;near(g({x,y:z}),S.groundAt(x,z),1e-6,'GLSL ground = sim ground');}
+ for(const [x,z] of [[0,5],[16,5],[8,0],[8,12],[.5,6]])assert.ok(Math.abs(S.relief(x,z))<.012,'relief fades at the rim');
+ let spread=0;for(let x=2;x<14;x+=.25){let z=4;while(S.groundAt(x,z)<.3&&z<11)z+=.01;spread=Math.max(spread,z);}let lo=99;for(let x=2;x<14;x+=.25){let z=4;while(S.groundAt(x,z)<.3&&z<11)z+=.01;lo=Math.min(lo,z);}
+ assert.ok(spread-lo>.2,`a still water line on the beach meanders (${(spread-lo).toFixed(2)} m), it is not ruler-straight`);});
+
+ok('10 half float: detail kernel mirror',()=>{
+ const f16=v=>{if(!Number.isFinite(v)||v===0)return v;const a=Math.abs(v);if(a<6.103515625e-5)return Math.round(v/5.960464477539063e-8)*5.960464477539063e-8;const q=Math.pow(2,Math.floor(Math.log2(a))-10);return Math.round(v/q)*q;};
+ const run=(half,underWater)=>{const C=96,R=72,cell=16/512,n=C*R,rd=half?f16:v=>Math.fround(v);let d=new Float32Array(n),pk=new Float32Array(n);
+  for(let z=0;z<R;z++)for(let x=0;x<C;x++){const r=Math.hypot(x-48,z-36)*cell;if(r<.42){d[z*C+x]=rd(.85);pk[z*C+x]=1;}}// a bucket tower, 85 cm
+  const g=(x,z)=>rd(S.groundAt(4+x*cell,6+z*cell)),dt=1/30,tan=(p,u)=>p>.5?(u?1.5:3.2):u?.55:.68;let v0=0;for(const v of d)v0+=v;
+  for(let s=0;s<240;s++){const out=new Float32Array(n),opk=new Float32Array(pk);
+   for(let z=0;z<R;z++)for(let x=0;x<C;x++){const i=z*C+x,h=d[i]+g(x,z);let dh=0,landed=0;
+    for(const [ox,oz] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=x+ox,Z=z+oz;if(X<0||X>=C||Z<0||Z>=R)continue;const j=Z*C+X,hn=d[j]+g(X,Z),diff=hn-h,ad=Math.abs(diff);if(ad<.5*cell)continue;
+     const hi=diff>0,T=tan(hi?pk[j]:pk[i],underWater)*cell;if(ad<=T)continue;const m=Math.min((ad-T)*.2,(ad-T)*(underWater?2.4:6)*dt*2);dh+=hi?m:-m;if(hi)landed+=m;}
+    out[i]=rd(d[i]+dh);if(landed>.0015)opk[i]=Math.min(opk[i],.35);if(underWater)opk[i]=Math.max(0,opk[i]-.42*dt);}
+   d=out;pk=opk;}
+  let v1=0,top=0,bad=0,foot=0;for(const v of d){v1+=v;top=Math.max(top,v);if(v>.02)foot++;if(!Number.isFinite(v))bad++;}return {drift:Math.abs(v1-v0)/v0,top,bad,foot};};
+ const fd=run(false,false),hd=run(true,false),hw=run(true,true);
+ assert.equal(hd.bad+hw.bad,0,'no NaN / Inf in half float');assert.ok(hd.drift<.01,'half float conserves sand (drift '+hd.drift.toFixed(4)+')');assert.ok(hw.drift<.01,'also while slumping');
+ assert.ok(hd.top>.8,'a dry packed tower stands in half float ('+hd.top.toFixed(3)+')');near(hd.top,fd.top,.01,'half = float for a standing tower');
+ assert.ok(hw.foot>hd.foot*1.03&&hw.top<hd.top,'under water the tower slumps: its foot spreads ('+hd.foot+' -> '+hw.foot+' cells; the 12.5 cm sim + the coupling carry the macro collapse)');});
 
 console.log(`sand-sim: ${passed} checks passed`);
