@@ -19,7 +19,7 @@ import * as T from 'three';
 import {rippleTile} from './beachLook';
 import {createProbe,islandSun,type RGB} from './sandLight';/* SAND-20 */
 import {holdIslandCover} from '@/lib/videoPlayback';
-import {plainRender} from '@/lib/graphics/comicLook';
+import {plainRender,islandSunOffset} from '@/lib/graphics/comicLook';
 import {SAND_W,SAND_D,BEACH,GOAL,TOWER,TOWER_IN,SMALL_TOWER,towerSize,towerLift,flagSize,wallEdge,CRUMBS,standingLines,WALL_FRONT,type SandReport,type SandSim,type SandTower,type WallSize} from './sandSim';
 import {fresh,seen as hintSeen,type SandSpot} from './sandSpots';
 import {createClassicEngine,type SandEngine,type SandEngineCtx,type SandObstacle} from './sandEngine';/* SAND-9 */
@@ -35,6 +35,8 @@ import {sandCamera} from './sandCamera';
 import {createSandShade} from './sandShade';
 import {SAND_VERT,SAND_FRAG,WATER_VERT,WATER_FRAG,OUTER_VERT,OUTER_FRAG,DRUM_VERT,TOWER_VERT,TOWER_FRAG,PROP_VERT,PROP_FRAG} from './sandShaders';
 
+/** The way to the island's sun in plot axes (x along the shore, z inland). */
+const sunHere=(s:SandSpot)=>{const [x,y,z]=islandSunOffset();return new T.Vector3(z*s.sx-x*s.sz,y,-x*s.sx-z*s.sz).normalize();};
 export type SandTool='tower'|'wall'|'dig'|'pile'|'smooth'|'flag';
 /** SAND-24 (owner, Dec 22): every tool makes two things. 0 = the first, plain one. */
 export type SandChoice=0|1;export type SandKit='wall'|'tower'|'dig'|'pile'|'smooth';
@@ -75,7 +77,7 @@ export function createSandRoom(ports:SandRoomPorts){
  // ---- materials (5 programs)
  const froth=createFoamTexture(renderer,plainR);/* SAND-6 */
  const U={...eng.uniforms,uShore:{value:[0,4,8].map(i=>new T.Vector4(shore[i],shore[i+1],shore[i+2],shore[i+3]))},uLace:{value:froth.texture},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
-  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},/* SAND-20: see beachLook.ts, sandLight.ts */uPlace:{value:new T.Vector4(spot.x-ax*8-ix*9.5,spot.z-az*8-iz*9.5,ax,az)},uRipple:{value:rippleTile()},uShadeK:{value:new T.Vector3(.69,.68,.78)},uDim:{value:new T.Vector3(.6,.6,.72)},uSky:{value:new T.Vector3(.7,.87,.95)},uDay:{value:1},/* it comes from the sea side, so a wave is lit from behind; as high as the island's own, so its shadows are as long */uSun:{value:new T.Vector3(-.52,.56,-.58).normalize()}};
+  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},/* SAND-20: see beachLook.ts, sandLight.ts */uPlace:{value:new T.Vector4(spot.x-ax*8-ix*9.5,spot.z-az*8-iz*9.5,ax,az)},uRipple:{value:rippleTile()},uShadeK:{value:new T.Vector3(.69,.68,.78)},uDim:{value:new T.Vector3(.6,.6,.72)},uSky:{value:new T.Vector3(.7,.87,.95)},uDay:{value:1},/* Dec 22: the island's own sun, turned into this plot's axes: light and shadows fall as they do on the island (it was one fixed sun over the sea) */uSun:{value:sunHere(spot)}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  /* SAND-4: the shadows' texture; `goalAt` = where the goal stands */const goalAt=new T.Vector2(GOAL.x,GOAL.z),shade='SURFACE' in eng.defines?createSandShade({renderer,render:plainR,uniforms:Object.assign(U,{uGoalAt:{value:goalAt},uShade:{value:null as T.Texture|null}}),defines:eng.defines,w:A.w,d:A.d,coarse}):null;let shadeDue=true;
  if(shade)(U as unknown as {uShade:T.IUniform}).uShade.value=shade.texture;
