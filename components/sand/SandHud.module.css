@@ -17,6 +17,14 @@
 .tools button{flex:0 1 72px;min-width:0;height:72px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);font:inherit;font-size:14px;line-height:1;font-weight:800;cursor:pointer;pointer-events:auto;transition:transform .14s ease-out}
 .tools svg{width:42px;height:40px}
 .tools button[aria-pressed=true]{background:var(--ink);color:#fff8e6;box-shadow:0 5px 0 var(--coral);transform:translateY(-8px)}
+/* SAND-10: the bin stands in the tools' middle while a flag is held; it grows when the flag is over it */
+.tools[data-away] button{opacity:0;pointer-events:none}
+.bin{position:absolute;z-index:1;left:50%;bottom:max(6px,env(safe-area-inset-bottom));width:84px;height:84px;margin-left:-42px;display:grid;place-items:center;border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);pointer-events:none;transform-origin:50% 100%;transition:transform .16s cubic-bezier(.3,1.5,.5,1),background-color .12s;animation:binIn .16s ease-out backwards}
+.bin svg{width:52px;height:52px;overflow:visible}
+.bin[data-sand-bin=hot]{transform:scale(1.32);background:var(--coral);color:#3a1a10;box-shadow:0 3px 0 var(--coral-deep)}
+.lid{transition:transform .16s ease-out;transform-origin:39px 15px}
+.bin[data-sand-bin=hot] .lid{transform:translate(3px,-3px) rotate(38deg)}
+@keyframes binIn{from{opacity:0;transform:scale(.6)}}
 .say{flex:1 1 0;min-width:0;display:flex;justify-content:center;pointer-events:none}
 /* the Wave button: apart from the tools, above their right end on a phone, in the corner on a wide screen. Held, water rises in it and it
    grows a little; full, it wobbles and waits; after a wave it rests and fills up again. */
@@ -48,4 +56,4 @@
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
 @media(min-width:760px){.waveBox{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}.wave{width:88px;height:88px;font-size:14px}.wave svg{width:44px;height:37px}}
 @media(max-height:460px){.bottom{gap:10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.tools button{height:62px}.tools svg{height:32px}}
-@media(prefers-reduced-motion:reduce){.coach,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.tools button{transition:none}}
+@media(prefers-reduced-motion:reduce){.coach,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.tools button,.bin,.lid{transition:none}.bin{animation:none}}
