@@ -2,7 +2,7 @@
  * SAND-5: the passes of the sand + water simulation (lib/sand/sandPhysics.ts runs them). Two state textures, 32-bit:
  *  S (sand)  r = height (m), g = packed 0..1, b = wet 0..1, a = sand carried by the water over this cell (m)
  *  W (water) r = depth (m), g = speed through the +x face, b = speed through the +z face (m/s), a = foam 0..1
- * B (static)  r = the untouched beach (m), g = how well packed sand holds there (hand-sized pieces: the 'lump' of SAND_FS, worked out once).
+ * B (static)  r = the untouched beach (m), g = how fast packed sand lets go there (hand-sized pieces: the 'lump' of SAND_FS, worked out once).
  * State is float RGBA32F where it can be drawn to, else the same bits in RGBA32UI (every WebGL2 device can draw to that): `UINT`.
  *
  * Water: shallow-water equations with momentum on a staggered grid (heights at centres, speeds on faces), upwind, as in Stelling &
@@ -37,6 +37,13 @@ ivec2 cl(ivec2 p){return clamp(p,ivec2(0),uN-1);}
 #define TOSEA(p) 1.
 #endif
 const ivec2 X=ivec2(1,0),Z=ivec2(0,1);const float G=5.,PULL=.22;
+/* SAND-13, ROCKS: stones stand in the water: it breaks on them and runs round them. The sand below goes on as sand. HT = the ground the water meets.
+ * SAND-12: how high a stone stands here is worked out once, on the CPU (the beach texture's b) */
+#ifdef ROCKS
+#define HT(p) (AT(uS,p).r+texelFetch(uB,cl(p),0).b)
+#else
+#define HT(p) AT(uS,p).r
+#endif
 vec2 pos(ivec2 p){return uO+(vec2(p)+.5)*uC;}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -52,7 +59,7 @@ float face(float h0,float d0,float h1,float d1,float u,float adv){float hf=max(h
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);return;}
  vec4 R=AT(uW,p+X),L=AT(uW,p-X),U=AT(uW,p+Z),D=AT(uW,p-Z),RD=AT(uW,p+X-Z),LU=AT(uW,p-X+Z);
  if(c.r+R.r+U.r<=0.){o=WR(vec4(c.r,0.,0.,c.a));return;}
- float h=RAW(uS,p).r,hR=AT(uS,p+X).r,hU=AT(uS,p+Z).r;
+ float h=HT(p),hR=HT(p+X),hU=HT(p+Z);
  float u=c.g,w=c.b,wf=.25*(c.b+R.b+D.b+RD.b),uf=.25*(c.g+L.g+U.g+LU.g);
  float au=(u>0.?u*(u-L.g):u*(R.g-u))+(wf>0.?wf*(u-D.g):wf*(U.g-u)),aw=(w>0.?w*(w-D.b):w*(U.b-w))+(uf>0.?uf*(w-L.b):uf*(R.b-w));
  // where it breaks the water churns: eddies smooth the speed (and no ringing behind a front)
@@ -96,14 +103,14 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  vec4 LL=AT(uW,p-X-X),LD=AT(uW,p-X-Z),LU=AT(uW,p-X+Z),RD=AT(uW,p+X-Z),DD=AT(uW,p-Z-Z),s=RAW(uS,p);
  float k=uDt/uC,m=lim(c.r,c.g,L.g,c.b,D.b),mL=lim(L.r,L.g,LL.g,L.b,LD.b),mR=lim(R.r,R.g,c.g,R.b,RD.b),mU=lim(U.r,U.g,LU.g,U.b,c.b),mD=lim(D.r,D.g,LD.g,D.b,DD.b);
  float qx=c.g*(c.g>0.?m:mR),qz=c.b*(c.b>0.?m:mU),qL=L.g*(L.g>0.?mL:m),qD=D.b*(D.b>0.?mD:m);
- float d=max(0.,c.r+k*(qL-qx+qD-qz)),h=s.r;
- float hR=AT(uS,p+X).r,hU=AT(uS,p+Z).r,fx=dface(h,c.r,hR,R.r),fz=dface(h,c.r,hU,U.r),u=fx>3e-4?qx/fx:0.,w=fz>3e-4?qz/fz:0.;
+ float d=max(0.,c.r+k*(qL-qx+qD-qz)),h=HT(p);
+ float hR=HT(p+X),hU=HT(p+Z),fx=dface(h,c.r,hR,R.r),fz=dface(h,c.r,hU,U.r),u=fx>3e-4?qx/fx:0.,w=fz>3e-4?qz/fz:0.;
  // the landward edge lets water out and none in: a flood runs off it, nothing comes back
 #ifndef BAR
  if(p.y==uN.y-1)w=max(w,0.);
 #endif
  // the side columns copy their neighbour's surface: with the radiating faces, a front runs off the side as if the beach went on
- if(p.x==0||p.x==uN.x-1){bool a=p.x==0;vec4 n=a?R:L;float hn=a?hR:AT(uS,p-X).r,e=n.r+hn;e-=.012*max(0.,e-max(uSea,hn));/* and slowly off it: a flood drains sideways too, never pours in */d=n.r>0.?max(0.,e-h):0.;w=n.b;c.a=n.a;}
+ if(p.x==0||p.x==uN.x-1){bool a=p.x==0;vec4 n=a?R:L;float hn=a?hR:HT(p-X),e=n.r+hn;e-=.012*max(0.,e-max(uSea,hn));/* and slowly off it: a flood drains sideways too, never pours in */d=n.r>0.?max(0.,e-h):0.;w=n.b;c.a=n.a;}
  // foam: born where the surface jumps up, carried by the water, thins out into lace
  float rise=(d-c.r)/uDt,f=c.a,cu=c.r>.003?.5*(qx+qL)/max(c.r,.01):0.,cw=c.r>.003?.5*(qz+qD)/max(c.r,.01):0.;cu=clamp(cu,-2.,2.);cw=clamp(cw,-2.,2.);
  f-=k*((cu>0.?cu*(f-L.a):cu*(R.a-f))+(cw>0.?cw*(f-D.a):cw*(U.a-f)));
@@ -130,12 +137,19 @@ float repose(vec4 q,float under){float dry=mix(.62,1.5,smoothstep(.12,.4,q.g))+.
 export const SAND_FS=HEAD+SLOPE+/* glsl */`uniform TEX uW,uS;uniform sampler2D uB;uniform float uDt,uErode,uSlim;uniform int uStride;layout(location=0) out OUT o;
 // SAND-12: a face to a tile that does not run this step is shut (vT.y = -bits: left 1, right 2, sea side 4, land side 8). Before, this side gave and the
 // other never took: sand was lost and made along the sleeping tiles
-bool inside(ivec2 p){if(p.x<0||p.y<0||p.x>=uN.x||p.y>=uN.y)return false;int b=int(-vT.y+.5);if(b==0)return true;ivec2 t=(p>>5)-(ivec2(gl_FragCoord.xy)>>5);return !(t.x<0&&(b&1)!=0||t.x>0&&(b&2)!=0||t.y<0&&(b&4)!=0||t.y>0&&(b&8)!=0);}
+bool inside(ivec2 p){if(p.x<0||p.y<0||p.x>=uN.x||p.y>=uN.y)return false;
+#ifdef ROCKS
+ if(texelFetch(uB,p,0).b>.5)return false;/* no sand moves in or out under a stone */
+#endif
+ int b=int(-vT.y+.5);if(b==0)return true;ivec2 t=(p>>5)-(ivec2(gl_FragCoord.xy)>>5);return !(t.x<0&&(b&1)!=0||t.x>0&&(b&2)!=0||t.y<0&&(b&4)!=0||t.y>0&&(b&8)!=0);}
 // sand gained by a from b across one face; t = the slope along the face (height per stride)
 float slide(vec4 a,vec4 b,float t,float da,float db){float g=b.r-a.r,m=sqrt(g*g+t*t);if(m<1e-6)return 0.;bool up=g>0.;vec4 hi=up?b:a;float un=up?da:db;
  float T=repose(hi,un)*uC*float(uStride)*(uStride>1?1.05:1.);/* long slides only while it is clearly too steep: the last bit slides cell by cell, so no lip is thrown past the foot */float creep=uStride>1?0.:sign(g)*max(0.,abs(g)-.24*uC)*.05*smoothstep(.01,.05,un)*(1.-smoothstep(.45,.6,hi.g));/* loose sand under water rounds off by itself */
  if(m<=T+.05*uC*float(uStride))return creep;/* grains stick: the last hair of a slide stops, so the sand can sleep */float rate=(uStride>1?.16:mix(.2,.11,smoothstep(.006,.03,un)))*mix(1.,.22,smoothstep(.42,.62,hi.g));/* SAND-12: what still holds together a little slumps slowly, then faster */return rate*(m-T)*g/m+creep;}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uS,p);if(vT.y>.5){o=WR(c);return;}
+#ifdef ROCKS
+ if(texelFetch(uB,p,0).b>.5){o=WR(c);return;}
+#endif
  int n=uStride;ivec2 sx=X*n,sz=Z*n;
  vec4 R=AT(uS,p+sx),L=AT(uS,p-sx),U=AT(uS,p+sz),D=AT(uS,p-sz);float RU=AT(uS,p+sx+sz).r,RD=AT(uS,p+sx-sz).r,LU=AT(uS,p-sx+sz).r,LD=AT(uS,p-sx-sz).r;
  vec4 wc=RAW(uW,p),wR=AT(uW,p+sx),wL=AT(uW,p-sx),wU=AT(uW,p+sz),wD=AT(uW,p-sz);

@@ -25,6 +25,7 @@ import {createSandSound,type SandSoundSim} from './sandSound';/* SAND-8 */
 import {createSandProps,loadProps,saveProps} from './sandProps';import {createSandGrab,type DrawnFlag} from './sandGrab';/* SAND-10 */
 import {sentWave,CHARGE_S} from './sandSea';
 import {standingOn,hidePeople} from './sandStanding';
+import {createDress,dressFor} from './sandDressRoom';
 import {createFoamTexture} from './sandFoam';
 import {sandCamera} from './sandCamera';
 import {createSandShade} from './sandShade';
@@ -57,7 +58,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const toWorld=(v:T.Vector3)=>v.applyMatrix4(root.matrix),inv=root.matrix.clone().invert();
 
  // ---- SAND-9: what moves the sand and the water (sandEngine.ts): the classic 16 x 12 m plot, or the wide GPU simulation
- const plainR=plainRender(renderer),engineCtx={renderer,render:plainR,spot,coarse,aspect:town.aspect,obstacles:ports.obstacles};
+ const plainR=plainRender(renderer),engineCtx={renderer,render:plainR,spot,coarse,aspect:town.aspect,obstacles:ports.obstacles,...dressFor(spot,town.aspect<1)/* SAND-13: the beach's own stones */};
  let made:SandEngine|null=null;if(ports.engine)try{made=ports.engine(engineCtx);}catch(e){console.error('sand engine off',e);}
  const eng:SandEngine=made??createClassicEngine(engineCtx),sim=eng.play,plan=eng.plan,A=eng.area,AX=A.x0+A.w,AZ=A.z0+A.d;
  const sound=createSandSound();/* SAND-8: the sea and the sand; sound.frame in tick follows the sim's waves, falling towers and the stroke */
@@ -73,6 +74,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const DEF:T.ShaderMaterialParameters={defines:{...eng.defines,...(shade?{BAKED:''}:{})}};
  const sandMat=mk(SAND_VERT,SAND_FRAG,DEF),waterMat=mk(WATER_VERT,WATER_FRAG,{...DEF,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),outerMat=mk(OUTER_VERT,OUTER_FRAG,{...DEF,transparent:true,depthWrite:false}),
   towerMat=eng.kind==='physics'?mk(TOWER_VERT,TOWER_FRAG,{...DEF,defines:eng.defines})/* SAND-9: the drum follows the sand */:mk(DRUM_VERT,TOWER_FRAG,DEF),propMat=mk(PROP_VERT,PROP_FRAG,{...DEF,vertexColors:true,uniforms:{...U,uProp:{value:1}}});/* SAND-6: what stands in the water is seen through it */
+ const dress=createDress({spot,items:engineCtx.items,uniforms:U,defines:eng.defines,vert:PROP_VERT,frag:PROP_FRAG,ground:eng.ground,sun:U.uSun.value});/* SAND-13 */
  // ---- meshes
  const plane=(sx:number,sz:number,x0:number,z0:number,w:number,d:number)=>{const g=new T.BufferGeometry(),pos=new Float32Array((sx+1)*(sz+1)*3),idx:number[]=[];
   for(let z=0;z<=sz;z++)for(let x=0;x<=sx;x++){const k=(z*(sx+1)+x)*3;pos[k]=x0+x/sx*w;pos[k+1]=0;pos[k+2]=z0+z/sz*d;}
@@ -86,6 +88,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const sandGeo=eng.sandMesh[0]===eng.waterMesh[0]?innerGeo:plane(...eng.sandMesh,A.x0,A.z0,A.w,A.d);
  const add=<M extends T.Object3D>(m:M,order=0)=>{m.frustumCulled=false;m.matrixAutoUpdate=false;m.renderOrder=order;root.add(m);return m;};
  const sandMesh=add(new T.Mesh(sandGeo,sandMat)),waterMesh=add(new T.Mesh(innerGeo,waterMat),1),outerMesh=add(new T.Mesh(outerGeo,outerMat),2);
+ for(const m of dress.meshes)add(m,m.userData.order as number);
  // towers: a tapered drum with battlements; flags: a pole and a pennant
  const SANDC:[number,number,number]=[1,1,1];
  /** a battlement with rounded edges (half sizes) */
@@ -404,11 +407,12 @@ export function createSandRoom(ports:SandRoomPorts){
    if(s&&s[0]>.2&&s[0]>=s[2]-.06/* moonlit sand is a cool grey */)U.uSandCol.value.set(s[0],s[1],s[2]);
    {const c=U.uSandCol.value,k=(v:number,day:number)=>Math.max(.35,Math.min(1,v/day));U.uLight.value.set(k(c.x,.8),k(c.y,.71),k(c.z,.6));}/* SAND-6: foam, flags and the goal stand in the same light as the beach */if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
    blend=save.b;}catch{/* keep the defaults */}
+  dress.tint(U.uSandCol.value);
   const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x*1.03/l.x,c.y*.97/l.y,c.z*.88/l.z);}
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
-  eng.dispose();shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();bg?.dispose();bgQuad.geometry.dispose();
+  eng.dispose();shade?.dispose();froth.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */

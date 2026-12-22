@@ -28,4 +28,8 @@ for(const s of S.SAND_SPOTS)ok(s.id+' ('+s.place+')',()=>{const at=(x,z)=>S.spot
  const rail=R.trackNearest(s.x,s.z,32);if(rail)assert.ok(rail.d>9,'the railway is '+rail.d.toFixed(1)+' m away');});
 ok('spread: always one near, never two together',()=>{const L=S.SAND_SPOTS;for(const a of L){const d=Math.min(...L.filter(b=>b!==a).map(b=>Math.hypot(a.x-b.x,a.z-b.z)));assert.ok(d>55,a.id+' '+d);}});
 ok('sandbar: half of it stays free to walk',()=>{const s=S.sandSpot('sandbar');let n=0;for(let z=9.6;z<11.7;z+=.1){const p=S.spotToWorld(s,8,z);if(U.onSummitSandbar(p.x,p.z))n++;}assert.ok(n>=18,'lane '+n/10+' m');});
+ok('each beach has its own dressing, at the edges only, within its budget',()=>{const D=load('lib/sand/sandDress.ts'),kinds=new Set();for(const s of S.SAND_SPOTS){kinds.add(D.dressKind(s));const L=D.dressItems(s),again=D.dressItems(s);assert.equal(JSON.stringify(L),JSON.stringify(again),'the same pieces every time');
+ for(const i of L){assert.ok(!(i.x>3.4&&i.x<12.6&&i.z>4.5&&i.z<12),`${s.id}: ${i.k} on the castle's ground at ${i.x.toFixed(1)}, ${i.z.toFixed(1)}`);for(const t of s.preset.towers)assert.ok(Math.hypot(i.x-t[0],i.z-t[1])>1);}
+ for(const r of D.dressRocks(L))assert.ok(D.dressOut(r.x,r.z)>r.r*.4,s.id+': a stone stands clear');const g=D.dressGeometry(L,()=>0,true),n=g?g.attributes.position.count/3:0,tall=D.dressGeometry(D.dressItems(s,true),()=>0,false),m=tall?tall.attributes.position.count/3:0;console.log('   '+s.id+': '+D.dressKind(s)+', '+L.length+' pieces, '+n+' triangles, upright '+m);assert.ok(n<26000&&m<9000,s.id+' '+n);}
+ assert.equal(kinds.size,8,'no two alike');});
 console.log('sand-spots: all passed');})().catch(e=>{console.error(e.message);process.exit(1);});
