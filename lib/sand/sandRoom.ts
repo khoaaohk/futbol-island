@@ -66,7 +66,7 @@ export function createSandRoom(ports:SandRoomPorts){
  // ---- materials (5 programs)
  const froth=createFoamTexture(renderer,plainR);/* SAND-6 */
  const U={...eng.uniforms,uLace:{value:froth.texture},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
-  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
+  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},uSun:{value:new T.Vector3(-.52,.62,-.58).normalize()}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  /* SAND-4: the shadows' texture; `goalAt` = where the goal stands */const goalAt=new T.Vector2(GOAL.x,GOAL.z),shade='SURFACE' in eng.defines?createSandShade({renderer,render:plainR,uniforms:Object.assign(U,{uGoalAt:{value:goalAt},uShade:{value:null as T.Texture|null}}),defines:eng.defines,w:A.w,d:A.d,coarse}):null;let shadeDue=true;
  if(shade)(U as unknown as {uShade:T.IUniform}).uShade.value=shade.texture;
@@ -401,9 +401,10 @@ export function createSandRoom(ports:SandRoomPorts){
    const far=cam.far;cam.far=140;toWorld(cam.position.set(8,BEACH.sea+5,9));toWorld(tmpV.set(8,BEACH.sea,-14));cam.lookAt(tmpV);cam.updateMatrixWorld();cam.updateProjectionMatrix();renderer.render(island,cam);
    const w=read([[8,-6],[4,-7],[12,-7],[6,-9],[10,-9],[2,-9],[14,-9]]),o=read([[8,-34],[0,-36],[16,-36],[4,-42],[12,-42],[-6,-40],[22,-40]]);cam.far=far;cam.updateProjectionMatrix();placeCamera();
    // only believable colours are taken (a prop or a person under a sample point would tint the whole beach)
-   if(s&&s[0]>.55&&s[0]>=s[2])U.uSandCol.value.set(s[0],s[1],s[2]);if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
+   if(s&&s[0]>.2&&s[0]>=s[2]-.06/* moonlit sand is a cool grey */)U.uSandCol.value.set(s[0],s[1],s[2]);
+   {const c=U.uSandCol.value,k=(v:number,day:number)=>Math.max(.35,Math.min(1,v/day));U.uLight.value.set(k(c.x,.8),k(c.y,.71),k(c.z,.6));}/* SAND-6: foam, flags and the goal stand in the same light as the beach */if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
    blend=save.b;}catch{/* keep the defaults */}
-  const c=U.uSandCol.value;sandInst.setRGB(c.x*1.03,c.y*.97,c.z*.88);}
+  const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x*1.03/l.x,c.y*.97/l.y,c.z*.88/l.z);}
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);

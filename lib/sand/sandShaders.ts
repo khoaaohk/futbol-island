@@ -90,7 +90,7 @@ const COMMON=/* glsl */`
 precision highp float;
 uniform vec2 uCell;      // one field texel in uv
 uniform float uWetTo,uAppear;
-uniform vec3 uSandCol,uSeaCol,uDeepCol,uSun;// the island's own sand, water by the shore and open water, read off its picture
+uniform vec3 uSandCol,uSeaCol,uDeepCol,uLight,uSun;// the island's own sand, water by the shore and open water, read off its picture
 varying vec3 vPos;       // plot metres
 varying vec3 vWorld;
 `+FIELD+/* glsl */`
@@ -167,7 +167,7 @@ vec3 whiteAt(vec4 fo,vec2 q,float d,float away,float px,vec2 v){
  float lit=clamp(.66+1.9*(thick-thick2)+2.6*(t.g-t2.g)+.5*(t.g-.5)-.3*(1.-t.b)*smoothstep(.022,.01,px)-.3*(1.-smoothstep(.25,.7,t.r*1.5))*fo.r,0.,1.);
  return vec3(w*thin*(.42+.56*smoothstep(.15,.75,life)),lit,w2*(1.-w)*thin*.15);}
 // the foam laid over c: warm white in the sun, pale blue-grey underneath
-vec3 foamOn(vec3 c,vec3 wh,float shade){return mix(c*(1.-wh.z),mix(vec3(.6,.74,.83),vec3(1.,.99,.965),smoothstep(0.,1.,wh.y))*(1.-.16*shade),wh.x);}
+vec3 foamOn(vec3 c,vec3 wh,float shade){return mix(c*(1.-wh.z),mix(vec3(.6,.74,.83),vec3(1.,.99,.965),smoothstep(0.,1.,wh.y))*(1.-.16*shade)*uLight,wh.x);}
 // a thin sheet ends in fingers that draw back, it does not fade where it lies
 float filmDepth(vec2 p,float d){return d-(.007*noise(p*vec2(6.,2.2))+.03*(1.-smoothstep(.25,.7,abs(HI.y-p.y))))*(1.-smoothstep(.01,.04,d));}/* and none is left on the plot's own back rim */
 // n = the wave's own slope, nr = with the small ripples; L = metres of water the eye looks through; under = the lit sand there
@@ -175,9 +175,9 @@ vec3 seaLook(vec2 bed,float d,float L,vec3 n,vec3 nr,vec3 view,vec3 under,float 
  under*=1.+vec3(.3,.31,.29)*(caustic(bed)-.12)*smoothstep(.03,.14,d)*exp(-d*2.2)*(1.-.8*shade);
  vec3 c=throughWater(under,L,silt);
  c*=1.+.6*clamp(dot(n,uSun)-uSun.y,-.05,.16)*smoothstep(.02,.15,d)*(1.-.7*smoothstep(.3,.9,d));// a wave's two sides
- float low=1.-max(dot(nr,view),0.);c=mix(c,vec3(.7,.87,.95),.03+.75*low*low*low*low);// the sky, only where the eye skims the water
+ float low=1.-max(dot(nr,view),0.);c=mix(c,vec3(.7,.87,.95)*uLight,.03+.75*low*low*low*low);// the sky, only where the eye skims the water
  // glints: small sparks where a ripple faces the sun, never a pane
- float spec=pow(max(dot(reflect(-uSun,nr),view),0.),120.)*smoothstep(.55,.85,texture2D(uLace,bed*.4+uTime*vec2(.02,-.03)).r);c+=vec3(.4)*smoothstep(.05,.9,spec)*(1.-shade);
+ float spec=pow(max(dot(reflect(-uSun,nr),view),0.),120.)*texture2D(uLace,bed*vec2(.9,1.3)+uTime*vec2(.05,-.07)).a;c+=.34*uLight*smoothstep(.0,.8,spec)*(1.-shade);
  return foamOn(c,white,shade);}
 `;
 const VERT_HEAD=/* glsl */`
@@ -370,7 +370,7 @@ uniform float uProp;
 varying vec3 vCol;varying float vL;
 void main(){dissolve();
  float b=.7+.16*smoothstep(.0,.4,vL)+.14*smoothstep(.3,.72,vL)+.07*smoothstep(.66,.96,vL);// soft: a round tower shades round
- vec3 c=vCol*b;
+ vec3 c=vCol*b*uLight;
  if(uProp>.5){vec2 p=vPos.xz;vec4 f=fieldAt(p);float d=f.r-vPos.y;
   if(f.g>.01&&d>0.){if(vPos.y<sandH(p)-.01)discard;/* in the sand */
    vec3 view=normalize(uEye-vPos);p+=view.xz/max(view.y,.3)*BEND*d;/* where the line of sight enters the water */
