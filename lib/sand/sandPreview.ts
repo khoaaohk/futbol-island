@@ -86,7 +86,7 @@ function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Gene
   const mx=(ax+bx)>>1,my=(ay+by)>>1,m=my*N+mx,a=ay*N+ax,b=by*N+bx,e=Math.max(Math.abs((Y[a]+Y[b])/2-Y[m]),Math.abs((tone[a]+tone[b])/2-tone[m])*(on[m]&2?.12:.03),/* where sand meets bare beach every triangle is small: a long one would lie over the beach and throw a slab of shadow */Math.abs(ax-bx)+Math.abs(ay-by)>4&&Math.max(Y[a],Y[b],Y[cy*N+cx])>LOW&&Math.min(Y[a],Y[b],Y[cy*N+cx])<LOW?1:0);if(e>err[m])err[m]=e;
   if(k<parents){const l=((ay+cy)>>1)*N+((ax+cx)>>1),r=((by+cy)>>1)*N+((bx+cx)>>1),v=Math.max(err[l],err[r]);if(v>err[m])err[m]=v;}if(k%16384===0)yield;}
  let worst=.007,faces:number[]=[];const cut=(ax:number,ay:number,bx:number,by:number,cx:number,cy:number)=>{const mx=(ax+bx)>>1,my=(ay+by)>>1;if(Math.abs(ax-cx)+Math.abs(ay-cy)>1&&err[my*N+mx]>worst)  {cut(cx,cy,ax,ay,mx,my);cut(bx,by,cx,cy,mx,my);}else {const a=ay*N+ax,b=by*N+bx,c=cy*N+cx;if(Y[a]>LOW||Y[b]>LOW||Y[c]>LOW)faces.push(a,b,c);}};
- for(;;){faces=[];cut(0,0,n,n,n,0);cut(n,n,0,0,0,n);if(faces.length/3<=size.most*(f.towers.length>30?.62:1)||worst>.12)break;worst*=1.35;yield;}yield;
+ for(;;){faces=[];cut(0,0,n,n,n,0);cut(n,n,0,0,0,n);if(faces.length/3<=size.most*(f.towers.length>30?.7:1)||worst>.12)break;worst*=1.35;yield;}yield;
 
  // ---- corners
  const P:number[]=[],Q:number[]=[],C:number[]=[],R:number[]=[],I:number[]=[],base=mul(lin(SAND),.9)/* measured in the game: the beach's own ground tint takes this much */,
@@ -98,7 +98,7 @@ function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Gene
   for(let i=0;i<p.count;i++){const X=p.getX(i),Z=p.getZ(i),a=w.getX(i),b=w.getZ(i);v(x+X*cs+Z*sn,y+p.getY(i)*tall,z-X*sn+Z*cs,a*cs+b*sn,w.getY(i),-a*sn+b*cs,c??[k.getX(i),k.getY(i),k.getZ(i)],rib);}
   if(g.index)for(let i=0;i<g.index.count;i++)I.push(o+g.index.getX(i));else for(let i=0;i<p.count;i++)I.push(o+i);};
  // ---- the drums, their battlements (sandRoom.ts towerGeo: its proportions, from .4 m under the ground up)
- const many=towers.length>30?2:towers.length>14?1:0/* the more towers, the fewer triangles each */,seg=[size.seg,Math.min(size.seg,14),10][many],box=softBox([size.cut,Math.min(1,size.cut),0][many]),prof:readonly (readonly [number,number,number])[]=/* radius, share of the height, how far it looks up */[[.455,.35,.06],[.445,.5,.07],[.43,.7,.08],[.415,.9,.1],[.405,.96,.35],[.385,.99,.75],[.35,1,1]];
+ const many=towers.length>30?2:towers.length>14?1:0/* the more towers, the fewer triangles each */,seg=[size.seg,Math.min(size.seg,14),9][many],box=softBox([size.cut,Math.min(1,size.cut),0][many]),prof:readonly (readonly [number,number,number])[]=/* radius, share of the height, how far it looks up */[[.455,.35,.06],[.445,.5,.07],[.43,.7,.08],[.415,.9,.1],[.405,.96,.35],[.385,.99,.75],[.35,1,1]];
  for(const {t,gy,top} of towers){const foot=gy-.4,tall=top-foot,rows:[number,number,number,number][]=[[.47,Math.min(gy,.03)-.08,.05,.86],[.462,gy+.03,.05,.88],[.457,gy+.13,.05,1],...prof.filter(p=>foot+p[1]*tall>gy+.18).map(([r,k,u])=>[r,foot+k*tall,u,1] as [number,number,number,number])];let was:number[]|null=null;
   for(const [r,y,u,k] of rows){const now:number[]=[];for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,s=Math.sin(a),c=Math.cos(a);now.push(v(t.x+s*r,y,t.z+c*r,s*(1-u),u,c*(1-u),mul(base,k),u<.3?1:0));}if(was)for(let i=0;i<seg;i++){const j=(i+1)%seg;I.push(was[i],was[j],now[j],was[i],now[j],now[i]);}was=now;}
   {const m=v(t.x,top-.005,t.z,0,1,0,mul(base,.95));for(let i=0;i<seg;i++)I.push(was![i],was![(i+1)%seg],m);}
