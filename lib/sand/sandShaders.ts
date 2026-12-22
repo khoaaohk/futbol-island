@@ -152,7 +152,7 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
  if(wet>1.5)return c*mix(WET,vec3(.9,.885,.85),gLift);/* SAND-17: up the beach the clear water leaves the sand light: no khaki; seen through water */
  float up=clamp((slopeAt(p)+built-uSea-.05)*1.7,0.,1.),we=smoothstep(0.,1.,(wet-.6-.27*up*(1.-smoothstep(.93,1.,wet)))*2.1-.16*noise(p*.45)+.04);/* the beach dries from the top down, in broad soft areas */
  c*=mix(vec3(1.),mix(WET,vec3(.87,.83,.785),smoothstep(0.,.25,up)*smoothstep(.5,.85,uLight.r)),clamp(we+.12*smoothstep(.1,.7,wet),0.,1.));
- c+=smoothstep(.72,.62,uLight.r)*we*vec3(.012,.02,.034)*(.4+1.2*texture2D(uLace,p*vec2(.11,.3)).g);/* moonlit, not black */
+ if(uLight.r<.72&&we>0.)c+=smoothstep(.72,.62,uLight.r)*we*vec3(.012,.02,.034)*(.4+1.2*texture2D(uLace,p*vec2(.11,.3)).g);/* moonlit, not black */
  return c;}/* what shines on it: gloss */
 // ---- the sea: one look for the plot's water and the sea round it
 vec2 ripple(vec2 p){vec2 q=vec2(p.x*.6,p.y);return vec2(noise(q*2.3+vec2(uTime*.35,uTime*.2))-.5,noise(q*2.3+vec2(7.,uTime*.5))-.5+.35*(noise(q*6.+vec2(3.,uTime*.7))-.5));}
@@ -289,7 +289,7 @@ void main(){dissolve();
 #endif
  if(film>.14)c=gloss(c,p,n,view,film,.36+.32*(smoothstep(0.,.12,fieldAt(p+vec2(.25,sea)).g)+smoothstep(0.,.12,fieldAt(p+vec2(-.3,sea*1.7)).g)));
  /* SAND-17: the shadow of the water that comes: as long as its crest is high */
- {vec2 s=normalize(uSun.xz);vec4 a=fieldAt(p+s*.12),b=fieldAt(p+s*.45);c*=1.-.3*max(smoothstep(.0,.26,(a.r-vPos.y-.09)*step(.01,a.g)*step(a.a,.3)),smoothstep(.0,.4,(b.r-vPos.y-.34)*step(.01,b.g)*step(b.a,.3)));}
+ {vec2 s=normalize(uSun.xz);vec4 b=fieldAt(p+s*.45);if(b.g>.01||f.b>.9){vec4 a=fieldAt(p+s*.12);c*=1.-.3*max(smoothstep(.0,.26,(a.r-vPos.y-.09)*step(.01,a.g)*step(a.a,.3)),smoothstep(.0,.4,(b.r-vPos.y-.34)*step(.01,b.g)*step(b.a,.3)));}}
  // what foam leaves on the sand: a faint broken lace that thins out where it lies. One read: no dashes, no hard edge
  vec4 fo=texture2D(uFoam,UV(p));if(fo.g>.03&&built<.3&&f.g<.003){vec3 t=texture2D(uLace,p/3.7).rgb;float o=1.05-.75*min(fo.g,1.);
   c=mix(c,vec3(.97,.98,.97)*uLight,smoothstep(o,o+.6,t.r*1.5+.5*(t.g-.5))*smoothstep(.03,.5,fo.g)*.42*(1.-smoothstep(.02,.07,built))*smoothstep(.9,.975,n.y));}
