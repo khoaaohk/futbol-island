@@ -13,6 +13,8 @@ let S2LAND=null;const loaded=new Map();function load(file){file=path.resolve(bas
   for(const c of [t+'.ts',t+'.tsx',path.join(t,'index.ts'),t])if(fs.existsSync(c)&&fs.statSync(c).isFile())return c.endsWith('.tsx')?stub:load(c);return stub;}});return loaded.set(file,mod.exports),mod.exports;}
 if(process.env.STADIUM2==='1')S2LAND=load('lib/town/stadium2Land.ts');
 const M=load('lib/town/mapLayout.ts');
+const CM=load('lib/town/castleMarks.ts');{const S=load('lib/sand/sandSpots.ts').SAND_SPOTS;assert.equal(JSON.stringify(CM.CASTLE_BEACHES.map(b=>[b.id,b.x,b.z])),JSON.stringify(S.map(s=>[s.id,s.x,s.z])),'the map marks the real castle beaches');
+ const lines=load('lib/sand/sandLines.ts').SAND_LINES;for(const s of S){const l=lines[s.id];assert(l&&l.length>=3&&new Set(l).size===l.length,s.id+' has its opening lines');for(const t of l)assert(t.length<=50,t);}}
 const CLASSIC=M.CLASSIC_MAP_NAMES;
 // the comic look's names come from the place data files (comicBeachDress, comicParkDress, comicHarbourDress, comicFacadesDress): read the words here
 const word=(file,re)=>{const m=read(file).match(re);assert(m,file+': '+re);return m[1];};
@@ -27,6 +29,9 @@ for(const [look,names,comic] of [['classic',CLASSIC,false],['comic',COMIC,true]]
  const shown=L.labels.filter(l=>!l.hidden);
  for(const id of ['square','coaches','cay','museum','shop','stadium','venue-7v7','venue-9v9','venue-11v11','venue-futsal','summit-pitch'])assert(shown.some(l=>l.id===id),`${look} / ${view}: ${id} keeps its label`);
  if(k<=1.2)for(const id of ['summit','market','cafe','north-beach','west-beach','park','jetty','beach-soccer'])assert(shown.some(l=>l.id===id||S2LAND&&id==='north-beach'&&l.id==='station-sands'/* round3-finish: with the switch on the beach's name IS the Kick-about Sands halt's chip (a tap target) */),`${look} / ${view}: major place ${id} is labelled`);
+ // the sand castle beaches' small marks (owner, Dec 22 2026): on no name and no other mark, and near their beach
+ const castles=CM.castleMarks(L);assert.equal(castles.length,8);for(const c of castles){const b=CM.CASTLE_BEACHES.find(q=>q.id===c.id),d=Math.hypot(c.x-b.x,c.z-b.z);assert(d<=(k<=1.5?26:44),`${look} / ${view}: castle ${c.id} is ${d.toFixed(0)} from its beach`);
+  for(const p of L.pins)assert(p.hidden||Math.hypot(p.x-c.x,p.z-c.z)>=c.r+p.r,`${look} / ${view}: castle ${c.id} on ${p.kind}:${p.id}`);for(const l of shown)assert(Math.abs(l.x-c.x)>=l.w/2+c.r||Math.abs(l.z-c.z)>=l.h/2+c.r,`${look} / ${view}: castle ${c.id} on ${l.id}`);}
  for(const l of shown)assert(l.fs*M.mapFrameScale(w,h,fit)>=8.9,`${look} / ${view}: ${l.id} is ${(l.fs*M.mapFrameScale(w,h,fit)).toFixed(1)} px, too small to read`);
  const gone=L.pins.filter(p=>p.hidden).length;if(k<=1.5)assert.equal(gone,0,`${look} / ${view}: every mark is drawn`);else assert(gone<=L.pins.length*.25,`${look} / ${view}: ${gone} of ${L.pins.length} marks left out, too many`);
  for(const p of L.pins)assert(p.hidden||Math.hypot(p.x-p.ox,p.z-p.oz)<70,`${look} / ${view}: ${p.kind}:${p.id} stays near its place`);

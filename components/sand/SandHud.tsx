@@ -3,13 +3,14 @@ import {useEffect,useRef,useState,useSyncExternalStore,type CSSProperties,type M
 import {DoneButton} from '../DoneButton';
 import type {SandRoom,SandTool} from '@/lib/sand/sandRoom';
 import {handLine} from '@/lib/sand/sandSpots';
+import {nextLine} from '@/lib/sand/sandLines';
 import styles from './SandHud.module.css';
 /**
  * SANDCASTLE "Hold the Line" (Dec 21 2026, `lag_sand`): the building view's controls, over the island canvas (lib/sand/sandRoom.ts
  * draws; this layer is transparent). SAND-3, owner: "very intuitive for kids and easy to use": it works without reading. Four buttons
  * at the top (Camera left, Done right; between them, centred, Undo, the round Wave button (hold it for a bigger one) and Reset: owner, Dec 22), five separate pictures of what each tool makes at the bottom, nothing else: no
- * title, no counters, no text over the sand. A first visit shows a hand drawing a wall until the first touch; the coach says one short
- * football line about once a minute, just above the tools. One finger builds, two fingers move the camera (sandRoom.ts).
+ * title, no counters, no text over the sand. A first visit shows a hand drawing a wall until the first touch; each session opens with
+ * one short football line (sandLines.ts), gone after a few seconds or on any touch (owner, Dec 22: no messages while building). One finger builds, two fingers move the camera (sandRoom.ts).
  */
 const S='#f2cf8a',D='#cf9c50',L='#fbe6b4',I='#4a3520',SEA='#4fb0c6',F='#e5604d';
 const TOOLS:{id:SandTool;label:string;icon:JSX.Element}[]=[
@@ -33,18 +34,21 @@ function Hand({room}:{room:SandRoom}){
 
 /** SAND-4: these buttons act when they go DOWN (a tap feels immediate). A keyboard's or a screen reader's press has no pointer: its click does it. */
 const press=(f:()=>void)=>({onPointerDown:(e:PointerEvent)=>{if(e.button===0)f();},/* a mouse never takes the focus: the ring is for the keyboard */onMouseDown:(e:MouseEvent)=>{e.preventDefault();},onClick:(e:MouseEvent)=>{if(e.detail===0)f();}});
+/** The opening line: LINE_MS long, or until the first touch anywhere (that touch builds as always). */
+const LINE_MS=5000;
 export default function SandHud({room}:{room:SandRoom}){
  const v=useSyncExternalStore(room.subscribe,()=>room.view,()=>room.view),surface=useRef<HTMLDivElement>(null);
  useEffect(()=>{room.attach(surface.current);return()=>room.attach(null);},[room]);
- const play=v.phase==='play';
- return <div className={styles.root} data-sand-hud={v.phase} onPointerDownCapture={()=>room.hush()}>
+ const play=v.phase==='play',[line,setLine]=useState<string|null>(null);
+ useEffect(()=>{if(!play)return;setLine(nextLine(room.spotId));const t=setTimeout(()=>setLine(null),LINE_MS);return()=>clearTimeout(t);},[play,room]);
+ return <div className={styles.root} data-sand-hud={v.phase} onPointerDownCapture={()=>{room.hush();setLine(null);}}>
   <div ref={surface} className={styles.surface} data-sand-surface="" aria-label={`${v.title}. One finger builds, two fingers move the view`} role="application"/>
   {play&&v.hand&&<Hand room={room}/>}
   {play&&<header className={styles.top}>
    <button type="button" className={styles.round} data-sand-view="" aria-label="Change view" onClick={()=>(room as {nextView?:()=>void}).nextView?.()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg></button>
    <div className={styles.group}>
     <button type="button" className={styles.round} data-sand-undo="" aria-label="Undo" data-hint={v.undoHint||undefined} disabled={!v.canUndo} {...press(()=>room.undo())}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M8 4.5 3.5 9 8 13.5M4 9h9.5a5.5 5.5 0 010 11H9"/></svg></button>
-    <div className={styles.waveBox}>{v.holdHint&&!v.charging&&<p className={styles.bubble} aria-hidden="true" data-sand-hold-hint="">Hold</p>}<button type="button" className={styles.wave} data-sand-wave={v.charging?'charging':v.rest?'resting':'ready'} aria-label="Wave. Hold for a bigger one" aria-disabled={v.rest>0} style={{'--rest':`${v.rest}s`} as CSSProperties}
+    <div className={styles.waveBox}>{v.holdHint&&!v.charging&&!line&&<p className={styles.bubble} aria-hidden="true" data-sand-hold-hint="">Hold</p>}<button type="button" className={styles.wave} data-sand-wave={v.charging?'charging':v.rest?'resting':'ready'} aria-label="Wave. Hold for a bigger one" aria-disabled={v.rest>0} style={{'--rest':`${v.rest}s`} as CSSProperties}
     onPointerDown={e=>{if(e.button!==0)return;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a synthetic pointer */}room.chargeWave();}} onPointerUp={()=>room.releaseWave()} onPointerCancel={()=>room.cancelWave()} onLostPointerCapture={()=>room.cancelWave()} onContextMenu={e=>e.preventDefault()}
     onKeyDown={e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();if(!e.repeat)room.chargeWave();}} onKeyUp={e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();room.releaseWave();}} onBlur={()=>room.cancelWave()}
     onClick={e=>{/* a screen reader's press has no pointer or key: a small wave */if(e.detail===0&&!v.charging){room.chargeWave();room.releaseWave();}}}><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#1d6f86" d="M2 36c7 0 9-6 11-13C16 11 24 4 34 4c7 0 12 5 12 11-3-4-8-5-11-2-4 4 0 13 11 14v9z"/><path fill="#fff" d="M34 4c7 0 12 5 12 11-3-4-8-5-11-2 1-3-1-5-5-4-7 1-12 8-14 15C18 12 25 4 34 4z"/><path fill="#bfe6ee" d="M4 36c8-1 12-5 16-9 3 5 13 8 26 7v2z"/></svg><span>Wave</span></button></div>
@@ -53,8 +57,8 @@ export default function SandHud({room}:{room:SandRoom}){
    </div>
    <DoneButton className={styles.done} data-sand-exit="" onDone={()=>room.exit()}/>
   </header>}
+  <div role="status" className={styles.say}>{play&&line&&<p className={styles.line} data-sand-line="">{line}</p>}</div>
   {play&&<footer className={styles.bottom}>
-   <div role="status" className={styles.say}>{v.coach&&<p className={styles.coach} data-sand-coach="">{v.coach}</p>}</div>
    {/* SAND-10: a flag is in the hand: drop it here and it is gone (Undo brings it back) */v.bin&&<div ref={room.bin} className={styles.bin} data-sand-bin={v.bin.hot?'hot':'open'} role="img" aria-label="Bin"><svg viewBox="0 0 48 48" aria-hidden="true">{v.bin.hot&&<><path fill={I} d="M22 6h2.4v22H22z"/><path fill={v.bin.colour} d="M24.4 6 37 11l-12.6 5z"/></>}<g className={styles.lid}><path fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" d="M9 15h30M20 15v-4h8v4"/></g><path fill="currentColor" d="M12 20h24l-2.2 20a3 3 0 01-3 2.7H17.2a3 3 0 01-3-2.7z"/><path stroke={v.bin.hot?'#f0876a':'#fff4d6'} strokeWidth="2.6" strokeLinecap="round" d="M20 26l.8 10M28 26l-.8 10"/></svg></div>}
    <nav className={styles.tools} aria-label="Tools" data-away={v.bin?'':undefined}>{TOOLS.map(t=><button key={t.id} type="button" data-sand-tool={t.id} aria-pressed={v.tool===t.id} {...press(()=>room.setTool(t.id))}><svg viewBox="0 0 48 46" aria-hidden="true">{t.icon}</svg><span>{t.label}</span></button>)}</nav>
   </footer>}

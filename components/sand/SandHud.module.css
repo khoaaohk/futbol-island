@@ -29,7 +29,8 @@
 .lid{transition:transform .16s ease-out;transform-origin:39px 15px}
 .bin[data-sand-bin=hot] .lid{transform:translate(3px,-3px) rotate(38deg)}
 @keyframes binIn{from{opacity:0;transform:scale(.6)}}
-.say{flex:1 1 0;min-width:0;display:flex;justify-content:center;pointer-events:none}
+/* the opening football line, under the Wave button */
+.say{position:absolute;left:16px;right:16px;top:calc(max(10px,env(safe-area-inset-top)) + 88px);display:flex;justify-content:center;pointer-events:none}
 /* the Wave button: the middle of the top row. Held, water rises in it and it grows a little; full, it wobbles and waits; after a wave
    it rests and fills up again. */
 .waveBox{position:relative;flex:0 0 auto;pointer-events:auto}
@@ -49,7 +50,7 @@
 @keyframes grow{to{transform:scale(1.14)}}
 @keyframes wobble{0%,100%{transform:scale(1.14)}25%{transform:scale(1.14) rotate(-3deg)}75%{transform:scale(1.14) rotate(3deg)}}
 @keyframes fill{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-.coach{box-sizing:border-box;width:max-content;max-width:min(100%,520px);margin:0;padding:10px 18px;border-radius:18px;background:var(--ink);color:#fff8e6;font-size:16px;line-height:1.3;font-weight:700;text-align:center;text-wrap:balance;animation:say 5.2s ease both}
+.line{box-sizing:border-box;width:max-content;max-width:min(100%,460px);margin:0;padding:11px 20px;border-radius:18px;background:var(--ink);color:#fff8e6;font-size:17px;line-height:1.3;font-weight:700;text-align:center;text-wrap:balance;animation:say 5s ease both}
 @keyframes say{0%{opacity:0}6%{opacity:1}88%{opacity:1}100%{opacity:0}}
 /* first visit: a hand draws a white line on the sand, until the first touch */
 .hand{position:absolute;width:0;height:0;pointer-events:none}
@@ -60,4 +61,4 @@
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
 @media(min-width:760px){.top,.group{gap:12px}.top .done.done.done{--navigation-width:92px}.wave{width:76px;height:76px}.wave svg{width:38px;height:32px}}
 @media(max-height:460px){.bottom{gap:10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.tools button{height:62px}.tools svg{height:32px}}
-@media(prefers-reduced-motion:reduce){.coach,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.tools button,.bin,.lid{transition:none}.bin{animation:none}}
+@media(prefers-reduced-motion:reduce){.line,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.tools button,.bin,.lid{transition:none}.bin{animation:none}}

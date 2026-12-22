@@ -11,7 +11,7 @@
 //  4. sleep: with the sea stopped a calm beach is asleep; a tool wakes it
 //  5. bounded cost: a step's time does not grow over the waves; the light grid is cheaper than the fine one
 //  6. the plan (lib/sand/sandPlan.ts): undo + reset in the middle of a wave (finite, no water made), saves hold the castle as built, old saves load
-//  7. spots, the coach's lines, the report after a bigger wave, the daily cap
+//  7. spots, the report after a bigger wave, the daily cap
 //  8. dark: lag_sand is default OFF; Town imports only lib/town/sandLazy (a dynamic import behind the switch)
 //  9. SAND-2 GPU tier: the render-target format choice (float / half / none, `sand_gpu` forcing), the GLSL ground (slope + relief)
 //     equals the sim's groundAt, the relief bends water lines (no ruler-straight wet edge) and fades to 0 at the plot's rim
@@ -150,8 +150,7 @@ ok('7a SAND-14: every beach has its own coast, bank and sea',()=>{const C=requir
  const mean=f=>{C.openShore(f);const sea=E.createSea(5,8,16,0),a=[];let n=0;for(let t=0;t<240;t+=1/30){sea.advance(t);if(sea.born!==n){n=sea.born;a.push(sea.last);}}C.openShore(null);return {n:a.length,h:a.reduce((q,w)=>q+w.height,0)/a.length,l:a.reduce((q,w)=>q+w.rise+w.hold+w.fall,0)/a.length};},base=mean(null),pond=mean(P.sandSpot('pond-beach')),top=mean(P.sandSpot('summit')),wide=mean(P.sandSpot('north-west'));
  assert.ok(pond.h<base.h-.05&&top.h>base.h+.03,'small waves in the cove, livelier ones between the boulders');assert.ok(wide.l>base.l*1.3&&wide.n<base.n*.85&&top.n>base.n*1.15,'long lazy waves in the north-west');assert.deepEqual(mean(null),base);assert.equal(C.sandGround(5,5),C.shoreGround(C.PLAIN,5,5));});
 
-ok('7b coach + wave report',()=>{const R=(o={})=>({sent:false,strength:0,dry:true,touched:true,round:false,moat:false,fell:0,towers:3,...o});
- for(const r of [R(),R({round:true}),R({moat:true}),R({fell:1}),R({dry:false}),R({touched:false}),R({touched:false,towers:0})])for(let k=0;k<4;k++){const l=P.coachLine(r,k);assert.ok(l.length>20&&l.length<=66,'one short line: '+l);assert.ok(!/left|right|conceded|lost|bucket|out of sand/i.test(l),l);}
+ok('7b wave report',()=>{
  mem.clear();const sim=castle('north-west');sim.startWaves(2,0);sim.bigWave(.8);const got=[];run(sim,12,()=>{const r=sim.takeReport();if(r)got.push(r);});assert.equal(got.filter(r=>r.sent).length,1,'one report for one wave');assert.ok(got.find(r=>r.sent).touched&&typeof got[0].dry==='boolean');assert.equal(got.find(r=>r.sent).strength,.8);
  assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),true);assert.equal(P.takePaidRun('d1'),false,'3 a day');assert.equal(P.takePaidRun('d2'),true);
  assert.equal(P.fresh('hand'),true);P.seen('hand');assert.equal(P.fresh('hand'),false,'the hand shows on the first visit only');assert.equal(P.fresh('hold'),true);});
@@ -192,5 +191,15 @@ ok('10 half float: detail kernel mirror',()=>{
  assert.equal(hd.bad+hw.bad,0,'no NaN / Inf in half float');assert.ok(hd.drift<.01,'half float conserves sand (drift '+hd.drift.toFixed(4)+')');assert.ok(hw.drift<.01,'also while slumping');
  assert.ok(hd.top>.8,'a dry packed tower stands in half float ('+hd.top.toFixed(3)+')');near(hd.top,fd.top,.01,'half = float for a standing tower');
  assert.ok(hw.foot>hd.foot*1.03&&hw.top<hd.top,'under water the tower slumps: its foot spreads ('+hd.foot+' -> '+hw.foot+' cells; the 12.5 cm sim + the coupling carry the macro collapse)');});
+
+ok('11 the tide: five minutes after leaving, the starting castle is back',()=>{mem.clear();const T=require(path.join(ROOT,'lib/sand/sandTide.ts')),spot=P.sandSpot('summit'),other=P.sandSpot('sandbar'),t0=1e12,min=60000;
+ assert.equal(T.TIDE_MS,5*min);assert.ok(fs.readFileSync(path.join(ROOT,'lib/sand/sandProps.ts'),'utf8').includes(`SAND_PROPS_KEY='${T.PROPS_KEY}'`),'the same props key');
+ const build=s=>{const sim=S.createSandSim(S.GRID_LIGHT);sim.reset();sim.tower(5,6,0,true);P.saveSpot(sim,s);},mine=s=>P.loadSpot(S.createSandSim(S.GRID_LIGHT),s);
+ build(spot);build(other);mem.set(T.PROPS_KEY,JSON.stringify({summit:{a:1},sandbar:{a:1}}));
+ assert.equal(T.washed(spot,t0+99*min),false,'no clock while building: nothing is reset');T.leave('summit',t0);
+ assert.equal(T.washed(spot,t0+4.9*min),false);assert.ok(mine(spot),'it stands for five minutes');
+ T.leave('summit',t0+4*min);assert.equal(T.washed(spot,t0+6*min),false,'coming back and leaving again starts a new clock');
+ assert.equal(T.washed(spot,t0+9*min),true);assert.equal(mine(spot),false,'the starting castle');assert.deepEqual(Object.keys(JSON.parse(mem.get(T.PROPS_KEY))),['sandbar'],'its goal and flags too, no other beach');assert.ok(mine(other));
+ assert.equal(T.washed(spot,t0+99*min),false,'once');T.openTide(t0);assert.equal(T.washed(other,t0+4*min),false);assert.equal(T.washed(other,t0+5*min),true,'an older save gets its clock when the island opens');});
 
 console.log(`sand-sim: ${passed} checks passed`);
