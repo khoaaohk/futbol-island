@@ -68,7 +68,7 @@ export function createSandRoom(ports:SandRoomPorts){
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  const DEF:T.ShaderMaterialParameters={defines:eng.defines};
  const sandMat=mk(SAND_VERT,SAND_FRAG,DEF),waterMat=mk(WATER_VERT,WATER_FRAG,{...DEF,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),outerMat=mk(OUTER_VERT,OUTER_FRAG,{...DEF,transparent:true,depthWrite:false}),
-  propMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true}),drumMat=eng.kind==='physics'?mk(TOWER_VERT,PROP_FRAG,{}):propMat;/* SAND-9 */
+  propMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true}),drumMat=eng.kind==='physics'?mk(TOWER_VERT,PROP_FRAG,{defines:eng.defines}):propMat;/* SAND-9 */
  // ---- meshes
  const plane=(sx:number,sz:number,x0:number,z0:number,w:number,d:number)=>{const g=new T.BufferGeometry(),pos=new Float32Array((sx+1)*(sz+1)*3),idx:number[]=[];
   for(let z=0;z<=sz;z++)for(let x=0;x<=sx;x++){const k=(z*(sx+1)+x)*3;pos[k]=x0+x/sx*w;pos[k+1]=0;pos[k+2]=z0+z/sz*d;}
@@ -330,7 +330,7 @@ export function createSandRoom(ports:SandRoomPorts){
   else{renderer.render(island,cam);stats.islandCalls=renderer.info.render.calls;stats.islandDraws++;
    if(still>=1){try{renderer.setRenderTarget(null);if(!bg||bg.image.width!==W||bg.image.height!==H){bg?.dispose();bg=new T.FramebufferTexture(W,H);bg.minFilter=bg.magFilter=T.NearestFilter;bgMat.uniforms.t.value=bg;}renderer.copyFramebufferToTexture(bg,zero);bgKey=key;}catch{bgKey='';}}}
   const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=false;renderer.clearDepth();
-  try{if(standing)plain(standing,cam);/* SAND-9 */plain(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
+  try{if(standing?.children.length)plain(standing,cam);/* SAND-9 */plain(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
   stats.calls=renderer.info.render.calls;stats.tris=renderer.info.render.triangles;}
  function tick(now:number){frame=0;if(disposed)return;if(document.hidden){last=0;return;}/* vis wakes it */
   const live=!sim.asleep||!!stroke||sim.rising>0||now-hoverAt<150||!!glide||blend<1||state.phase!=='play'||liveGrains>0||pinch!==null||pan!==null;
@@ -398,7 +398,9 @@ export function createSandRoom(ports:SandRoomPorts){
   open(){cover=holdIslandCover();sound.open();/* SAND-8 */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
    hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
-   aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
+   aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);eng.clearGround?.((standing?.userData.stands as ((x:number,z:number,r:number)=>boolean)|undefined)??(()=>false));}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);
+   if(eng.kind==='physics')try{const all=[ghost,ring,lineMesh,guideMesh],was=all.map(o=>o.visible),n=crumbMesh.count;for(const o of all)o.visible=true;crumbMesh.count=1;placeCamera();plain(view,cam);all.forEach((o,i)=>{o.visible=was[i];});crumbMesh.count=n;}catch{/* not warmed */}/* SAND-9: every program is ready before the first frame */
+   window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
   attach(node:HTMLElement|null){if(el===node)return;el=node;measure();if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('pointerleave',left);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
   /** Called after every finished stroke, undo and reset; `api.sim` / `api.castle` hold the result. Returns the unsubscribe. */

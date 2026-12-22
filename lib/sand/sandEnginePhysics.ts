@@ -43,19 +43,21 @@ const FOAM=HEAD+/* glsl */`uniform sampler2D uP,uV;uniform float uDt,uE;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vUv).rg,uMix)*smoothstep(.002,.01,s.g);float v=length(w),born=0.;
- if(s.g>.006&&v>.25){vec2 f=w/v*uE/uArea.zw;vec4 a=texture(uV,vUv+f),b=texture(uV,vUv-f);float drop=a.g>.003?s.r-a.r:s.g*.9,climb=b.r-s.r,wall=a.a-s.a;
-  float face=(a.g<s.g*.6?min(1.,s.g/.09):0.)*.35+clamp((drop+climb-.05)/.16,0.,1.);
-  if(drop>0.)born=face*min(1.,(v-.2)/(.75+.5*smoothstep(.1,.3,s.g)))*min(1.,.35+s.g/.14);
+ if(s.g>.006&&v>.25){vec2 f=w/v*uE/uArea.zw;vec4 a=texture(uV,vUv+f),b=texture(uV,vUv-f);float drop=a.g>.003?s.r-a.r:s.g*.9,climb=b.r-s.r,wall=a.a-s.a,steep=(drop+climb)/(s.g+.05);/* a small wave breaks at a small step */
+  float face=(a.g<s.g*.6?min(1.,s.g/.09):0.)*.35+max(clamp((drop+climb-.05)/.16,0.,1.),smoothstep(.35,.95,steep)*smoothstep(.02,.07,s.g)*.8);
+  if(drop>0.)born=face*min(1.,(v-.18)/(.7+.55*smoothstep(.1,.3,s.g)))*min(1.,.35+s.g/.14);
   if(wall>s.g+.03)born=max(born,min(1.,(v-.25)*1.7)*min(1.,s.g/.04));}
- vec2 st=w*uDt;vec4 q=texture(uP,vUv-st/uArea.zw);vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-q.ba)*2.3);born*=smoothstep(.1,.6,n*.75+born*.6);
- float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.5+1.6*n:.6)),min(1.,r*1.1));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.12+.5*smoothstep(.6,1.6,v)));o=vec4(r,g,d);}`;
+ vec2 st=w*uDt;vec4 q=texture(uP,vUv-st/uArea.zw);
+ // the pattern rides the water but is never pulled into stripes: its neighbours' travel is mixed in
+ {vec2 g=.3/uArea.zw,u=vUv-st/uArea.zw;vec2 m=.25*(texture(uP,u+vec2(g.x,0.)).ba+texture(uP,u-vec2(g.x,0.)).ba+texture(uP,u+vec2(0.,g.y)).ba+texture(uP,u-vec2(0.,g.y)).ba);q.ba=mix(q.ba,m,1.-exp(-uDt*7.));}vec2 p=uArea.xy+vUv*uArea.zw;float n=noise((p-q.ba)*2.3);born*=smoothstep(.2,.8,n*.95+born*.35);/* torn, never one slab */
+ float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/(s.g>.012?1.2+3.2*n*n:.8)),min(1.,r*1.1));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.12+.5*smoothstep(.6,1.6,v)));o=vec4(r,g,d);}`;
 
 /** null = this device cannot run it (no WebGL2 targets): the room keeps the classic engine. */
 export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const {renderer,render,spot}=ctx,gl=renderer.getContext() as WebGL2RenderingContext;const q=(k:string)=>{try{return new URLSearchParams(window.location.search).get(k);}catch{return null;}};
  const format=pickPhysFormat(gl,q('sand_gpu'));if(!format)return null;
  /* a tall screen shows the castle and nothing else (owner): the sand covers what stands on the beach, so nothing is in the way and the beach goes on */
- const alone=ctx.aspect<1,area=alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look),obst=obstacleField(spot,alone?[]:ctx.obstacles??[],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
+ const alone=ctx.aspect<1,area=alone?areaFor(ctx.aspect,Math.max(20.5,spot.back)):areaFor(ctx.aspect,spot.back,spot.look);let obst=obstacleField(spot,alone?[]:ctx.obstacles??[],area),X0=area.x0,X1=area.x0+area.w,Z0=area.z0,Z1=area.z0+area.d;
  const force=q('sand_tier');let tier:PhysTier=force==='wide'||force==='phone'||force==='light'?force:ctx.coarse?'phone':'wide';
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
@@ -67,7 +69,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;scene.add(quad);
  const both=phys.uniforms(),mat=(fragmentShader:string,u:Record<string,T.IUniform>)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader,uniforms:{...both,...u},depthTest:false,depthWrite:false});
  const M={view:mat(VIEW,{uBase:{value:null},uN:{value:[1,1]}}),foam:mat(FOAM,{uP:{value:null},uV:{value:null},uDt:{value:0},uE:{value:.13}})};
- let view:T.WebGLRenderTarget,fa:T.WebGLRenderTarget,fb:T.WebGLRenderTarget;const stats={view:0,foam:0,made:0};
+ let view!:T.WebGLRenderTarget,fa!:T.WebGLRenderTarget,fb!:T.WebGLRenderTarget;const stats={view:0,foam:0,made:0};
  const uniforms:Record<string,T.IUniform>={uField:{value:null},uFoam:{value:null},uRaw:{value:null},uDetail:{value:null},uPack:both.uNB,uEdge:{value:new T.Vector2()},uDCell:{value:.05},uCellM:{value:.1},uArea:both.uArea};
  function targets(){view=rt(phys.cols,phys.rows);const f=TIERS[tier].foam;fa=rt(Math.round(area.w/f),Math.round(area.d/f));fb=rt(fa.width,fa.height);for(const t of [view,fa,fb]){renderer.initRenderTarget(t);}
   M.view.uniforms.uBase.value=phys.baseTexture;M.view.uniforms.uN.value=[phys.cols,phys.rows];M.foam.uniforms.uV.value=view.texture;uniforms.uField.value=uniforms.uRaw.value=uniforms.uDetail.value=view.texture;uniforms.uFoam.value=fa.texture;uniforms.uDCell.value=phys.cell;/* the water's slopes are read over a hand's width */uniforms.uCellM.value=Math.max(.075,phys.cell);foamFor=0;stale=true;}
@@ -170,6 +172,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   for(const w of s.walls){walls.push(w);let k=0;for(let i=0;i<5;i++)if(up(w[0]+(w[2]-w[0])*(i+.5)/5,w[1]+(w[3]-w[1])*(i+.5)/5)>WALLS[w[4]].h*.6)k++;const ph=wallPhase([w]);if(k>=4)lift({t:0,secs:0,len:0,segs:[w],phase:ph,size:w[4],tower:null},1e3,1);}
   for(const t of s.towers){if(up(t.x,t.z)<TOWER.h*.45||!inside(t.x,t.z,.2))continue;const b={x:t.x,z:t.z,g:Math.min(sandGround(t.x,t.z)+.3,Math.max(sandGround(t.x,t.z)-.3,sandGround(t.x,t.z)+(t.g-s.baseAt(t.x,t.z)))),h:TOWER.h,flag:t.flag,alive:true};towers.push(b);lift({t:0,secs:0,len:0,segs:[],phase:[],size:'m',tower:b},1e3,1);}
   planTowers=copyT(towers);planWalls=walls.slice();mine=true;}
+ // every program once before the view opens: a tool's first use never waits for the graphics card (then the castle is loaded over it)
+ try{const x=(X0+X1)/2,z=Z0+6;phys.reset();phys.stampTower(x,z,{...DRUM,top:1},1);phys.stampWall([[x,z,x+1,z]],[[0,1]],{edge:.2,h:.4,run:WALL_FRONT,side:WALL_SIDE,footH:WALL_FOOT,cren:CREN,gap:CREN_P},9);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:DIG_FLOOR,rim:.6,mid:DIG_RING.mid,half:DIG_RING.half,keep:true},false);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:MAX_UP,rim:.4,mid:DIG_RING.mid,half:DIG_RING.half},true);phys.even([[x,z],[x+.5,z]],.5,1,1);const shot=phys.snapshot();phys.addWave({t0:phys.time+.2,height:.1,length:1,speed:1,angle:0,phase:0});for(let i=0;i<4;i++)phys.advance(1/30);phys.restore(shot);phys.release(shot);phys.setWaves([]);pass(M.view,view);pass(M.foam,fb);}catch(e){console.error('sand warm-up',e);}
  load();
  /** a lost picture context: the simulation brings its field back by itself (sandPhysics.ts); the undo copies are gone, the view is drawn again */
  const back=()=>{setTimeout(()=>{for(const e of undo)phys.release(e.shot);undo.length=0;open=null;foamFor=0;stale=true;},60);};renderer.domElement.addEventListener('webglcontextrestored',back);
@@ -197,6 +201,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
    try{phys=make(old);}catch(e){console.error('sand: no lighter tier',e);return false;}clock=phys.time-seaTime;targets();/* the white water goes on where it was */quad.material=M.foam;M.foam.uniforms.uP.value=a.texture;M.foam.uniforms.uDt.value=0;phys.bind(both);pass(M.view,view);pass(M.foam,fa);uniforms.uFoam.value=fa.texture;
    old.dispose();v.dispose();a.dispose();b.dispose();stats.made++;copy=-1;return true;},
   get simSteps(){return phys.stats.steps;},stats:()=>({grid:`${phys.cols}x${phys.rows}`,stepMs:0,float:format==='float',detail:null,engine:'physics',tier,cellM:+phys.cell.toFixed(4),area,obstacles:obst.n,mb:+((phys.gpuBytes+view.width*view.height*8+fa.width*fa.height*16)/1048576).toFixed(1),viewPasses:stats.view,foamPasses:stats.foam,viewTexels:view.width*view.height,foamTexels:fa.width*fa.height,drops:stats.made,...phys.stats}),
+  clearGround(stands){obst=obstacleField(spot,alone?[]:(ctx.obstacles??[]).filter(o=>stands(o.x,o.z,Math.max(o.w,o.d)/2)),area);},
   probe:()=>null,sim:{get phys(){return phys;},get h(){return phys.small.seen;}},
   dispose(){if(gone)return;gone=true;renderer.domElement.removeEventListener('webglcontextrestored',back);const end=()=>{phys.dispose();for(const t of [view,fa,fb])t.dispose();for(const m of Object.values(M))m.dispose();quad.geometry.dispose();};if(saving)void saving.then(end);else end();}};
  function wetness(x:number,z:number){const s=phys.small,i=Math.max(0,Math.min(s.cols-1,Math.floor((x-X0)/s.step))),j=Math.max(0,Math.min(s.rows-1,Math.floor((z-Z0)/s.step)));return s.seen[(j*s.cols+i)*4+3]>=2?.8:0;}

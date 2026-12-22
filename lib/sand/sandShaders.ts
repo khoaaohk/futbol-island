@@ -137,7 +137,11 @@ vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white)
 #ifdef PHYS
  spec*=smoothstep(.45,.75,noise(p*3.7+vec2(uTime*.5,-uTime*.3)));/* a real wave's long flank would shine as one pane: broken into glints */
 #endif
+ #ifdef PHYS
+ c+=vec3(1.)*smoothstep(.2,1.,spec)*.12*(1.-shade);/* soft: hard-edged it stood as pale blobs on a long wave's flank */
+#else
  c+=vec3(1.)*smoothstep(.35,.7,spec)*.2*(1.-shade);
+#endif
  return mix(c,vec3(.97,.99,1.)*(1.-.16*shade),white);}
 `;
 const VERT_HEAD=/* glsl */`
@@ -198,7 +202,15 @@ void main(){dissolve();
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
  fo.rg*=SEAWARD(p);// the sim holds the first metres as open sea
- gl_FragColor=vec4(seaLook(p,d,n,view,sandLook(q,ns,1.-.26*smoothstep(.004,.035,d),sh*.6,b,view,1.,0.,px),sh,whiteAt(fo,p-fo.ba,d,away,px)),1.);}`;
+ float white=whiteAt(fo,p-fo.ba,d,away,px);vec3 below=sandLook(q,ns,1.-.26*smoothstep(.004,.035,d),sh*.6,b,view,1.,0.,px);
+#ifdef PHYS
+ vec3 wat=seaLook(p,d,n,view,below,sh,0.);
+ wat=mix(wat,uSandCol*.86,.5*smoothstep(.002,.03,texture2D(uPack,UV(p)).a*(.35+1.1*noise((p-fo.ba)*2.6))));/* the sand it carries clouds it, in streaks, under the foam */
+ wat=mix(wat,seaLook(p,d,n,view,below,sh,1.),white);
+#else
+ vec3 wat=seaLook(p,d,n,view,below,sh,white);
+#endif
+ gl_FragColor=vec4(wat,1.);}`;
 // beside the plot: q = where this place looks into the plot (mirrored at the side, at most 3 m in, moved along the front's own slope)
 const OUTER_SEA=/* glsl */`
 vec2 insideOf(vec2 p){vec2 a=LO,b=HI;float o=max(max(a.x-p.x,p.x-b.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<a.x?a.x+s:p.x>b.x?b.x-s:p.x,clamp(p.y-2.*s*(p.x<a.x?uEdge.x:uEdge.y),a.y,b.y));}
@@ -263,9 +275,9 @@ uniform vec3 uSun;
 varying vec3 vCol;varying float vL;
 void main(){
  vec4 q=instanceMatrix*vec4(position,1.);vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
- vec2 e=r>1e-4?a/r:vec2(0.);float lim=sandH(c+e*min(r*.62,.24))+.04,gone=top-lim;
+ vec2 e=r>1e-4?a/r:vec2(0.);/* the core, and the rim with some slack: the field's cells are 5-8 cm */float lim=min(sandH(c+e*min(r*.4,.15))+.04,sandH(c+e*min(r*.62,.25))+.2),gone=top-lim;
  // the side: how much sand is left at its middle radius, against a whole drum
- float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.06,.4,whole-side)*smoothstep(.0,.05,r):0.;
+ float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,whole-side)*smoothstep(.0,.05,r):0.;
  q.xz=c+a*(1.-.34*thin);
  float body=min(q.y,top),crown=max(0.,q.y-top)*(1.-smoothstep(.015,.09,gone));
  q.y=min(body,lim-.07*smoothstep(.03,.16,gone))+crown;
