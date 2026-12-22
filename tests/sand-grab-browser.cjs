@@ -6,7 +6,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),PORT=10324,PIC=process.argv[2],ONLY=process.argv[3];
 // ---- a tiny bundle: every module as CommonJS in one script
-const STUB={'@/lib/videoPlayback':'exports.holdIslandCover=()=>()=>{};','@/lib/graphics/comicLook':'exports.plainRender=r=>r.renderPlain||r.render.bind(r);','@/lib/arcade/arcadeWallet':'exports.creditRun=async()=>{};','../games/sound':'exports.getSoundVolume=()=>0;exports.isSoundEnabled=()=>false;','../audio/islandSound':'exports.ISLAND_SFX_MASTER=1;exports.UI_CLICK=1;','../konbini/konbiniSound':'exports.konbiniAudioContext=()=>null;exports.KONBINI_UNLOCK_EVENTS=[];'};
+const STUB={'@/lib/videoPlayback':'exports.holdIslandCover=()=>()=>{};','@/lib/graphics/comicLook':'exports.plainRender=r=>r.renderPlain||r.render.bind(r);exports.islandSunOffset=()=>[-288,252,198];','@/lib/arcade/arcadeWallet':'exports.creditRun=async()=>{};','../games/sound':'exports.getSoundVolume=()=>0;exports.isSoundEnabled=()=>false;','../audio/islandSound':'exports.ISLAND_SFX_MASTER=1;exports.UI_CLICK=1;','../konbini/konbiniSound':'exports.konbiniAudioContext=()=>null;exports.KONBINI_UNLOCK_EVENTS=[];'};
 const mods=new Map();let css='';
 function add(file,code){if(mods.has(file))return;mods.set(file,'');let js=code??fs.readFileSync(file,'utf8');
  if(/\.css$/.test(file)){css+=js.replace(/^@tailwind.*$/gm,'');mods.set(file,'module.exports=new Proxy({},{get:(_t,k)=>k==="__esModule"?false:String(k)});');return;}
