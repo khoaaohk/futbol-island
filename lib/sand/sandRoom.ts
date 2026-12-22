@@ -116,7 +116,7 @@ export function createSandRoom(ports:SandRoomPorts){
   for(let f=start;f<c.count;f+=3){q.set(0,0,0);for(let k=0;k<3;k++)q.add(w3.set(p.getX(f+k)-GOAL.x,p.getY(f+k)-by,p.getZ(f+k)-GOAL.z+.25));q.normalize();
    if(corners.some(v=>v.dot(q)>.955))for(let k=0;k<3;k++)c.setXYZ(f+k,.16,.2,.3);}}
  const goalMesh=add(new T.Mesh(goalGeo,propMat));
- const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.BoxGeometry(.05,.05,.05),c:SANDC}]),propMat,CRUMBS));crumbMesh.count=0;
+ const crumbMesh=add(new T.InstancedMesh(mergeGeo([{g:new T.IcosahedronGeometry(.032,0),c:SANDC}])/* SAND-2: soft lumps, not little cubes */,propMat,CRUMBS));crumbMesh.count=0;
  const ring=add(new T.Mesh(mergeGeo([{g:new T.RingGeometry(.86,1,28).rotateX(-Math.PI/2),c:[1,1,1]}]),propMat),3);ring.visible=false;
  const sandInst=new T.Color(),tmpM=new T.Matrix4(),tmpV=new T.Vector3(),tmpQ=new T.Quaternion(),tmpS=new T.Vector3(),tmpC=new T.Color();
  const fall=new Map<object,number>();// a tower that just fell: seconds since
@@ -139,9 +139,15 @@ export function createSandRoom(ports:SandRoomPorts){
  const cam=town.clone();cam.matrixAutoUpdate=true;
  // SAND-2 (owner, with a reference picture): look from the SEA side towards the land, at an angle: beach top left, open water
  // right and bottom, the shoreline running diagonally, the castle in the middle; lower than before so towers show their sides
- const pose={yaw:YAW0,zoom:1,tx:GOAL.x as number,tz:9},from={p:town.position.clone(),q:town.quaternion.clone(),fov:town.fov,near:town.near,far:town.far},goalP=new T.Vector3(),goalQ=new T.Quaternion(),aim=new T.PerspectiveCamera();
+ // SAND-2 camera views (owner: a camera button): 1 the reference angle (beach top left, sea right), 2 its mirror (beach top right,
+ // sea left), 3 from above (drawing shapes), 4 low and close from the land side, the waves coming at the castle. Turn / pinch limits
+ // are centred on the current view; a change glides in 0.4 s (instant with reduced motion). The view always opens in view 1.
+ const VIEWS=[{yaw:YAW0,pitch:.62,zoom:1,tx:8,tz:9},{yaw:-YAW0,pitch:.62,zoom:1,tx:8,tz:9},{yaw:Math.PI,pitch:1.32,zoom:.85,tx:8,tz:9.2},{yaw:.35,pitch:.3,zoom:.55,tx:8,tz:8.6}] as const;
+ let viewIdx=0,yawC:number=YAW0,glide:{from:{yaw:number;pitch:number;zoom:number;tx:number;tz:number};t:number}|null=null;
+ const reduced=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}})();
+ const pose={yaw:YAW0 as number,pitch:.62 as number,zoom:1,tx:GOAL.x as number,tz:9},from={p:town.position.clone(),q:town.quaternion.clone(),fov:town.fov,near:town.near,far:town.far},goalP=new T.Vector3(),goalQ=new T.Quaternion(),aim=new T.PerspectiveCamera();
  let aspect=town.aspect,blend=0;
- function target(){const portrait=aspect<1,fov=portrait?50:38,pitch=portrait?.7:.62,half=Math.tan(fov*Math.PI/360),
+ function target(){const portrait=aspect<1,fov=portrait?50:38,pitch=Math.min(1.4,pose.pitch+(portrait?.08:0)),half=Math.tan(fov*Math.PI/360),
    dist=Math.max(4.1/(half*aspect),6.2/half)*pose.zoom*(portrait?1:.62);
   const t=tmpV.set(pose.tx,.25,pose.tz);aim.position.set(t.x+Math.sin(pose.yaw)*Math.cos(pitch)*dist,t.y+Math.sin(pitch)*dist,t.z+Math.cos(pose.yaw)*Math.cos(pitch)*dist);
   toWorld(aim.position);aim.up.set(0,1,0);aim.lookAt(toWorld(t.clone()));goalP.copy(aim.position);goalQ.copy(aim.quaternion);return fov;}
@@ -199,14 +205,14 @@ export function createSandRoom(ports:SandRoomPorts){
   if(pts.size===1)begin(e.pointerId,e.clientX,e.clientY,e.pointerType!=='mouse');
   else if(pts.size===2){if(stroke)end(performance.now()-stroke.t0<320||!stroke.did);pinch=two();}wake();e.preventDefault();};
  const moved=(e:PointerEvent)=>{if(pan){slide(e.clientX-pan.x,e.clientY-pan.y);pan={x:e.clientX,y:e.clientY};wake();return;}const p=pts.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
-  if(pts.size>=2&&pinch){const t=two();pose.zoom=Math.max(.42,Math.min(1.25,pose.zoom*pinch.d/Math.max(20,t.d)));let da=t.a-pinch.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;pose.yaw=Math.max(YAW0-.7,Math.min(YAW0+.7,pose.yaw-da));slide(t.cx-pinch.cx,t.cy-pinch.cy);pinch=t;wake();}
+  if(pts.size>=2&&pinch){const t=two();pose.zoom=Math.max(.42,Math.min(1.25,pose.zoom*pinch.d/Math.max(20,t.d)));let da=t.a-pinch.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;pose.yaw=Math.max(yawC-.7,Math.min(yawC+.7,pose.yaw-da));slide(t.cx-pinch.cx,t.cy-pinch.cy);pinch=t;wake();}
   else if(stroke&&stroke.id===e.pointerId)move(e.clientX,e.clientY);};
  const up=(e:PointerEvent)=>{if(pan){pan=null;return;}if(!pts.delete(e.pointerId))return;if(pts.size<2)pinch=null;if(stroke&&stroke.id===e.pointerId)end(e.type==='pointercancel');wake();};
  const wheel=(e:WheelEvent)=>{pose.zoom=Math.max(.42,Math.min(1.25,pose.zoom*Math.exp(e.deltaY*.0012)));e.preventDefault();wake();};
  const menu=(e:Event)=>e.preventDefault();
  const TOOL_KEYS:SandTool[]=['tower','wall','dig','pile','smooth','flag'];
  const key=(e:KeyboardEvent)=>{if(state.phase!=='play'||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
-  if(k==='q'||k==='e'){pose.yaw=Math.max(YAW0-.7,Math.min(YAW0+.7,pose.yaw+(k==='q'?.2:-.2)));wake();}
+  if(k==='q'||k==='e'){pose.yaw=Math.max(yawC-.7,Math.min(yawC+.7,pose.yaw+(k==='q'?.2:-.2)));wake();}
   else if(k>='1'&&k<='6')api.setTool(TOOL_KEYS[+k-1]);else if(k==='z')api.undo();else if(k===' '){e.preventDefault();if(state.waves)api.stopWaves();else api.startWaves();}else if(k==='escape')api.exit();};
  const resize=()=>{const c=renderer.domElement;aspect=(c.clientWidth||1)/(c.clientHeight||1);wake();};
  const vis=()=>{if(!document.hidden)wake();};
@@ -225,7 +231,7 @@ export function createSandRoom(ports:SandRoomPorts){
  let bg:T.FramebufferTexture|null=null,bgKey='',camKey='',still=0;const zero=new T.Vector2(0,0);
  const plain=plainR;/* the comic look wraps renderer.render (lib/graphics/comicLook.ts): the island draws through it, the plot straight onto the canvas after it */
  function draw(){
-  const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,key=`${pose.yaw},${pose.zoom},${pose.tx},${pose.tz},${aspect},${blend},${W},${H}`;
+  const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,key=`${pose.yaw},${pose.pitch},${pose.zoom},${pose.tx},${pose.tz},${aspect},${blend},${W},${H}`;
   if(key!==camKey){camKey=key;still=0;}else still++;
   renderer.setRenderTarget(null);renderer.autoClear=true;
   if(still>=2&&bg&&bgKey===key){plain(bgScene,bgCam);stats.islandCalls=0;}
@@ -235,7 +241,7 @@ export function createSandRoom(ports:SandRoomPorts){
   try{plain(view,cam);}finally{renderer.toneMapping=tone;renderer.autoClear=keep.auto;}
   stats.calls=renderer.info.render.calls;stats.tris=renderer.info.render.triangles;}
  function tick(now:number){frame=0;if(disposed)return;
-  const live=!sim.asleep||!!stroke||blend<1||state.phase!=='play'||liveGrains>0||pinch!==null||pan!==null;
+  const live=!sim.asleep||!!stroke||!!glide||blend<1||state.phase!=='play'||liveGrains>0||pinch!==null||pan!==null;
   const interval=live?frameMs:AMBIENT_MS;if(now-slot<interval-2){frame=requestAnimationFrame(tick);return;}
   const gap=last?now-last:0,dt=Math.min(.1,gap/1000);if(last&&live){if(gap>stats.gapMax)stats.gapMax=gap;gaps[gapN++%gaps.length]=gap;}last=now;slot=now;const t0=performance.now();
   time+=dt;U.uTime.value=time;
@@ -253,6 +259,8 @@ export function createSandRoom(ports:SandRoomPorts){
   if(sim.waves){if(state.wave!==sim.wave)set({wave:sim.wave,waves:true});}
   else if(state.waves){const r=sim.result;if(r)finish(r);else set({waves:false,wave:-1});}
   if(state.note&&state.phase==='play'&&performance.now()>noteUntil&&state.note!==NOTE[state.tool])set({note:NOTE[state.tool]});
+  if(glide){glide.t=Math.min(1,glide.t+dt/.4);const v=VIEWS[viewIdx],e=glide.t*glide.t*(3-2*glide.t),f=glide.from;
+   pose.yaw=f.yaw+(v.yaw-f.yaw)*e;pose.pitch=f.pitch+(v.pitch-f.pitch)*e;pose.zoom=f.zoom+(v.zoom-f.zoom)*e;pose.tx=f.tx+(v.tx-f.tx)*e;pose.tz=f.tz+(v.tz-f.tz)*e;if(glide.t>=1)glide=null;}
   placeCamera();draw();
   const w=performance.now()-t0;stats.frames++;stats.workMs+=w;if(w>stats.workMax&&stats.frames>3)stats.workMax=w;
   if(live)idle=0;else{idle+=dt;stats.asleepFrames++;}
@@ -295,6 +303,13 @@ export function createSandRoom(ports:SandRoomPorts){
   attach(node:HTMLElement|null){if(el===node)return;el=node;if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
   setTool(tool:SandTool){if(stroke)end(true);noteUntil=0;set({tool,note:NOTE[tool]});},
   setSize(size:WallSize){set({size});},
+  /** SAND-2: the camera button: the next of the 4 views (a stroke in progress ends normally first). Returns the view (0..3). */
+  nextView(){if(stroke)end();viewIdx=(viewIdx+1)%VIEWS.length;const v=VIEWS[viewIdx];yawC=v.yaw;
+   // turn the short way round
+   let fy=pose.yaw;while(fy-v.yaw>Math.PI)fy-=2*Math.PI;while(v.yaw-fy>Math.PI)fy+=2*Math.PI;pose.yaw=fy;
+   if(reduced){Object.assign(pose,{yaw:v.yaw,pitch:v.pitch,zoom:v.zoom,tx:v.tx,tz:v.tz});glide=null;}else glide={from:{yaw:pose.yaw,pitch:pose.pitch,zoom:pose.zoom,tx:pose.tx,tz:pose.tz},t:0};
+   wake();return viewIdx;},
+  get viewIndex(){return viewIdx;},
   undo(){if(stroke||!undo.length||sim.waves)return;sim.restore(undo.pop()!);fall.clear();set({canUndo:undo.length>0});touched();},
   startWaves(){if(state.phase!=='play'||sim.waves||state.result)return;if(stroke)end();preWaves=sim.snapshot();undo.length=0;sim.startWaves();wetTo=BEACH.sea+.05;set({waves:true,wave:0,canUndo:false,note:null});wake();},
   stopWaves(){if(!sim.waves)return;sim.stopWaves();set({waves:false,wave:-1,note:NOTE[state.tool]});wake();},
