@@ -73,7 +73,7 @@ export function rillAt(x:number,up:number){/* SAND-18: a small river tree: `up` 
  return m;}
 /** SAND-18: where a big wave scoops the beach out (0..1 = the bowl): a few wide, shallow hollows, longer along the shore, none alike. Their water stays as pools. */
 export function hollowAt(x:number,z:number){const h=(i:number,j:number,k:number)=>{let v=Math.imul(i+91,374761393)+Math.imul(j+57,668265263)+Math.imul(k,1274126177)|0;v=Math.imul(v^v>>>13,1274126177);return ((v^v>>>16)>>>0)/4294967296;},I=Math.floor(x/2.5),J=Math.floor(z/2);let m=0;
- for(let j=J-1;j<=J+1;j++)for(let i=I-1;i<=I+1;i++){if(h(i,j,1)>.55)continue;const u=x-(i+.2+.6*h(i,j,2))*2.5,v=z-(j+.2+.6*h(i,j,3))*2,a=(h(i,j,4)-.5)*1.4,c=Math.cos(a),s=Math.sin(a),k=1+.22*Math.sin(3*Math.atan2(v,u)+h(i,j,5)*6.3)+.12*Math.sin(5*Math.atan2(v,u)+h(i,j,6)*6.3),
+ for(let j=J-1;j<=J+1;j++)for(let i=I-1;i<=I+1;i++){if(h(i,j,1)>.2/* SAND-21: few (.55 left 6-7 % of the beach under water): the moat and dug holes are pools too */)continue;const u=x-(i+.2+.6*h(i,j,2))*2.5,v=z-(j+.2+.6*h(i,j,3))*2,a=(h(i,j,4)-.5)*1.4,c=Math.cos(a),s=Math.sin(a),k=1+.22*Math.sin(3*Math.atan2(v,u)+h(i,j,5)*6.3)+.12*Math.sin(5*Math.atan2(v,u)+h(i,j,6)*6.3),
    q=Math.hypot((u*c+v*s)/(.62+.5*h(i,j,7)),(v*c-u*s)/(.4+.3*h(i,j,8)))/k;if(q<1)m=Math.max(m,(1-q*q)*(1-q*q*q*q)*(.7+.3*h(i,j,9)));}
  return m;}
 export function lumpAt(x:number,z:number){const fr=(v:number)=>v-Math.floor(v),hash=(a:number,b:number)=>{let u=fr(a*.1031),v=fr(b*.103);const d=u*(v+33.33)+v*(u+33.33);u+=d;v+=d;return fr((u+v)*u);},

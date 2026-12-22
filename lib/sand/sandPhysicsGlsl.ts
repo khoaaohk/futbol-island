@@ -124,7 +124,8 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
   
   // SAND-18: water that stands still a few millimetres deep is a pool, wherever it lies: it soaks away in 15-30 s. (Told by its level or by the ground under it, part of each pool kept the fast rate and drew the rest dry in 8 s.) The rills stay wet while they run
   k*=1.-.75*max(0.,bl.a)*smoothstep(-.002,-.01,b)*smoothstep(.04,.1,sp);
-  k=mix(k,.002,smoothstep(.002,.005,d)*(1.-smoothstep(.2,.4,sp)));
+  // SAND-21: ... and the thin rim of a pool stands over the same full sand: at the beach's own rate it drew the pool dry from its edge, 5 mm/s instead of 2
+  k=mix(k,.002,smoothstep(.004,.008,max(d,max(max(R.r,L.r),max(U.r,D.r))))*(1.-smoothstep(.2,.4,sp)));
   d-=uDt*mix(k,.0006,(1.-smoothstep(-.15,-.12,b))*step(-.02,bl.a)/* a dug hole, not a scooped hollow */);}if(d<1e-5)d=0.;if(d<3e-4)f*=.9;
  if(zone>0.){float dd=max(.08,uSea-h);vec3 e=incoming(pos(p),dd);float a=zone*zone*min(1.,uDt*22.);if(p.y<2)a=1.;
 #ifdef BAR
