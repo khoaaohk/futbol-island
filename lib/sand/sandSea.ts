@@ -6,6 +6,7 @@
  * The sim (sandSim.ts) holds its sea edge at `at`'s levels; the water on the beach itself is the sim's own physics.
  * Cost: a pool of POOL waves, their per-column shapes worked out once when a wave is born; no allocation in `at`.
  */
+import {openFeel} from './sandPhysicsCore';
 export type SandWave={/** seconds at which its foot reaches the beach (the middle of the plot) */t0:number;/** peak above the sea at rest (m) */height:number;
  /** how fast the front travels (m/s) */speed:number;rise:number;hold:number;fall:number;/** radians to the shore */angle:number;/** a bigger one: it can take a bite */big:boolean;
  /** seconds after the wave before it */gap:number;/** asked for with the Wave button: its strength 0..1 (left out = the sea's own) */sent?:number};
@@ -42,6 +43,7 @@ function nextWave(rnd:()=>number,prev:SandWave|null,mood:number,gentle:boolean,l
 const ease=(x:number)=>x<=0?0:x>=1?1:x*x*(3-2*x);
 
 export function createSea(seed:number,cols:number,width:number,gentleFor=SEA_GENTLE_S){
+ const F=openFeel(),/** SAND-14: this beach's own sea: the same endless variety, higher or lower, longer or shorter, closer or further apart */own=(w:SandWave):SandWave=>({...w,height:.15+(w.height-.15)*F.height,rise:w.rise*F.long,hold:w.hold*F.long,fall:w.fall*F.long,angle:w.angle*F.slant});
  const rnd=seaRandom(seed),pool=Array.from({length:POOL},()=>({w:null as SandWave|null,/** seconds each column is late */lag:new Float32Array(cols),/** each column's share of the height */gain:new Float32Array(cols),end:0}));
  let prev:SandWave|null=null,mood=.35,lull=false,born=0,restTo=-99,/** 0..1: how much of a wave the player is holding back; `drawn` follows it */charge=0,drawn=0,was=0,last:SandWave|null=null,next=nextWave(rnd,null,0,gentleFor>0,false);
  function spawn(w:SandWave){let s=pool[0];for(const q of pool){if(q.w===null){s=q;break;}if(q.end<s.end)s=q;}s.w=w;born++;last=w;let late=0;
@@ -53,9 +55,9 @@ export function createSea(seed:number,cols:number,width:number,gentleFor=SEA_GEN
  function schedule(){const p=next;prev=p;
   // the mood drifts at random; now and then (more likely after a bigger one) the sea takes a breath
   mood=Math.max(0,Math.min(1,mood+(rnd()-.5)*.55+(.42-mood)*.12));if(p.big)mood*=.55;
-  lull=!lull&&rnd()<(p.big?.5:.09);next=nextWave(rnd,prev,mood,p.t0<gentleFor-3,lull);}
+  lull=!lull&&rnd()<(p.big?.5:.09);next=nextWave(rnd,prev,mood,p.t0<gentleFor-3,lull);if(F.gap!==1){next.gap*=F.gap;next.t0=p.t0+next.gap;}}
  /** Bring in the waves that are due by time t (born early: the offshore part arrives first). */
- function advance(t:number){const dt=Math.max(0,Math.min(.2,t-was));was=t;drawn+=(charge-drawn)*Math.min(1,dt*2.5);while(next.t0-2.6<=t){spawn(next);schedule();}for(const s of pool)if(s.w!==null&&t>s.end)s.w=null;}
+ function advance(t:number){const dt=Math.max(0,Math.min(.2,t-was));was=t;drawn+=(charge-drawn)*Math.min(1,dt*2.5);while(next.t0-2.6<=t){spawn(own(next));schedule();}for(const s of pool)if(s.w!==null&&t>s.end)s.w=null;}
  const ready=(t:number)=>t>=restTo;
  /** Send one wave of `strength` 0..1 at time t. False (and nothing happens) while the last one rests: they cannot be stacked into a flood. */
  function bigWave(t:number,strength=1):boolean{charge=0;if(!ready(t))return false;const {lead,rest,...w}=sentWave(strength);restTo=t+rest;

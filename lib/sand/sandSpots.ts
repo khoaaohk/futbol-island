@@ -6,36 +6,44 @@
  * (x along the shore 0..16, z from the sea 0..12, the goal at 8, 10.2).
  */
 import {createSandSim,groundAt,GRID_LIGHT,SAND_W,SAND_D,WALLS,TOWER,type SandGrid,type SandReport,type SandSim,type SandSnapshot,type SandTower,type SandWallSeg,type WallSize} from './sandSim';
-import {decodeSave,bilinear,sandGround as openGround,barGround,toByte,type SandSave1,type SandSave2} from './sandPhysicsCore';
+import {decodeSave,bilinear,PLAIN,packShore,shoreGround,barGround,toByte,type Shore,type SeaFeel,type SandSave1,type SandSave2} from './sandPhysicsCore';
 
 export type SandPreset={towers:readonly (readonly [number,number,number])[];walls:readonly (readonly [number,number,number,number,WallSize])[];
  /** moats: x0, z0, x1, z1, radius, depth */digs?:readonly (readonly [number,number,number,number,number,number])[]};
 export type SandSpot={id:string;/** island position of the plot point (8, 9.5): 6 m in from the water's edge, so the plot's waterline lies on the island's; the visual sand height there */x:number;z:number;y:number;
- /** unit direction to the sea */sx:number;sz:number;place:string;title:string;/** the shape in one line, and what to look for */lesson:string;preset:SandPreset;/** SAND-9: how far inland the open sand goes here (plot metres): the rails, a lawn or huts come next */back:number;/** ... and how much of those the picture may show */look?:number;/** SAND-13: a sandbar: sea on both sides (the wide engine only) */bar?:boolean};
-const groundOf=(s:SandSpot)=>s.bar?barGround:openGround;
+ /** unit direction to the sea */sx:number;sz:number;place:string;title:string;/** the shape in one line, and what to look for */lesson:string;preset:SandPreset;/** SAND-9: how far inland the open sand goes here (plot metres): the rails, a lawn or huts come next */back:number;/** ... and how much of those the picture may show */look?:number;/** SAND-13: a sandbar: sea on both sides (the wide engine only) */bar?:boolean;
+ /** SAND-14: its own coast line, bank and sea floor, and how its sea moves (the wide engine only; left out = the plain beach) */shore?:Shore;feel?:Partial<SeaFeel>};
+const plainGround=(x:number,z:number)=>shoreGround(PLAIN,x,z),groundOf=(s:SandSpot)=>{if(s.bar)return barGround;const S=packShore(s.shore);return (x:number,z:number)=>shoreGround(S,x,z);};
 
 const W=(a:number,b:number,c:number,d:number,s:WallSize)=>[a,b,c,d,s] as const;
 /* SAND-13 (Dec 21 2026): eight, after an audit of every shore (_recovery-nov20/SAND-13.md). An id keeps its castle when its beach moves. */
 export const SAND_SPOTS:readonly SandSpot[]=[
- {id:'north-west',/* SAND-13: 2.6 m inland: the coast here moved with the new stadium, the castle stood in the sea */x:-132.88,z:-217.47,y:-.105,sx:-.0553,sz:-.9985,back:20.5,place:'North Beach',title:'Back four',
+ {id:'north-west',/* SAND-13: 2.6 m inland: the coast here moved with the new stadium, the castle stood in the sea */x:-132.88,z:-217.47,y:-.105,sx:-.0553,sz:-.9985,back:20.5,/* wide and gentle, long lazy waves */shore:{lobes:[[1.1,1,7]],tilt:.05,shift:2.4,cusps:.7,face:-.028,deep:.56},feel:{height:.9,long:1.5,gap:1.35,slant:.6},
+  place:'North Beach',title:'Back four',
   lesson:'Four defenders in a line. Look between the two in the middle.',
   preset:{towers:[[5.4,7.7,0],[7,7.5,1],[9,7.5,1],[10.6,7.7,0]],walls:[W(5.4,7.7,7,7.5,'m'),W(9,7.5,10.6,7.7,'m'),W(5.4,7.7,5.1,11.3,'m'),W(10.6,7.7,10.9,11.3,'m')]}},
- {id:'north-east',/* SAND-13: was at 127.5, -233.4 between a kite, a model castle and an umbrella; now where the path from the North Beach halt meets the sea */x:77.88,z:-236.65,y:-.105,sx:.0174,sz:-.9998,back:20.5,place:'North Beach',title:'Low block',
+ {id:'north-east',/* SAND-13: was at 127.5, -233.4 between a kite, a model castle and an umbrella; now where the path from the North Beach halt meets the sea */x:77.88,z:-236.65,y:-.105,sx:.0174,sz:-.9998,back:20.5,/* a slight point */shore:{lobes:[[-2.1,4.5,3.6],[.9,12.5,3.5]],shift:5.1,cusps:1.1},feel:{slant:1.6},
+  place:'North Beach',title:'Low block',
   lesson:'Deep and narrow round the goal. The walls are thin.',
   preset:{towers:[[6.3,8.4,2],[9.7,8.4,2]],walls:[W(6.3,8.4,9.7,8.4,'s'),W(6.3,8.4,6,11.3,'s'),W(9.7,8.4,10,11.3,'s')]}},
- {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,back:17,look:3,place:'South Beach',title:'High line',
+ {id:'palm-coast',x:-10.21,z:116.95,y:-.105,sx:-.4373,sz:.8993,back:17,look:3,/* a curved bay */shore:{lobes:[[-3,-4.2,5.4],[-2.4,18.6,4.2]],shift:9.3,cusps:.6,face:-.01},feel:{height:.9,long:1.15,slant:.4},
+  place:'South Beach',title:'High line',
   lesson:'A line far from goal. Watch where the wave goes.',
   preset:{towers:[[4,6.4,3],[6.7,6.2,3],[9.3,6.2,3],[12,6.4,3]],walls:[W(4,6.4,6.7,6.2,'m'),W(6.7,6.2,9.3,6.2,'m'),W(9.3,6.2,12,6.4,'m')]}},
- {id:'south-east',/* SAND-13: was at 23, 157, 50 m from palm-coast; the long south beach had none */x:138,z:233.07,y:-.105,sx:.0377,sz:.9993,back:16.3,look:3,place:'South Beach',title:'Back three and a sweeper',
+ {id:'south-east',/* SAND-13: was at 23, 157, 50 m from palm-coast; the long south beach had none */x:138,z:233.07,y:-.105,sx:.0377,sz:.9993,back:16.3,look:3,/* straight and long */shore:{shift:13.7,cusps:.22},feel:{gap:.9,slant:.35},
+  place:'South Beach',title:'Back three and a sweeper',
   lesson:'Three in front, one covering behind. Look at the sides.',
   preset:{/* SAND-3: 0.6 m further out: the sweeper stood in the goal's keep-out, half a tower that fell at once */towers:[[6.1,8.1,4],[8,7.4,4],[9.9,8.1,4],[8,8.6,5]],walls:[W(6.1,8.1,8,7.4,'m'),W(8,7.4,9.9,8.1,'m')]}},
- {id:'coral-cay',/* SAND-13: 11 m west: the old place lay over the bend of the beach */x:579.92,z:-258.68,y:-.105,sx:.1086,sz:-.9941,back:18,place:'Coral Cay',title:'Keeper and a moat',
+ {id:'coral-cay',/* SAND-13: 11 m west: the old place lay over the bend of the beach */x:579.92,z:-258.68,y:-.105,sx:.1086,sz:-.9941,back:18,/* very shallow and clear, water far out */shore:{lobes:[[-1.7,2.5,3.2],[.9,12,5]],shift:17.9,cusps:.9,face:-.037,deep:.38},feel:{height:.7,long:1.2,slant:1.2},
+  place:'Coral Cay',title:'Keeper and a moat',
   lesson:'A moat slows the wave. The wall behind it is short.',
   preset:{towers:[[8,8.6,5]],walls:[W(6.6,8.7,9.4,8.7,'m')],digs:[[5.6,7.3,10.4,7.3,.42,.3]]}},
- {id:'summit',/* SAND-13: was at 630, 244; now by the boulders of the south-west shore, 267 m from the sandbar */x:523.93,z:223.22,y:-.08,sx:-.3371,sz:.9415,back:18,place:'Summit Isle',title:'Your own defence',
+ {id:'summit',/* SAND-13: was at 630, 244; now by the boulders of the south-west shore, 267 m from the sandbar */x:523.93,z:223.22,y:-.08,sx:-.3371,sz:.9415,back:18,/* a steep pocket between boulders, livelier */shore:{lobes:[[-1.7,-1.5,2.6],[-1.9,15.5,3]],shift:21.2,cusps:.8,face:.07,deep:.72},feel:{height:1.3,long:.8,gap:.75,slant:1.4},
+  place:'Summit Isle',title:'Your own defence',
   lesson:'An empty cove. Its rocks can be your first defender.',
   preset:{towers:[],walls:[]}},
- {id:'pond-beach',x:-170.13,z:146.21,y:-.105,sx:.1483,sz:.9889,back:17,place:'Pond Beach',title:'Two holding midfielders',
+ {id:'pond-beach',x:-170.13,z:146.21,y:-.105,sx:.1483,sz:.9889,back:17,/* a small sheltered cove */shore:{lobes:[[-3.4,-1.2,3.3],[-3,17,2.8]],shift:27.5,cusps:.45,deep:.5},feel:{height:.45,long:.9,gap:1.2,slant:.5},
+  place:'Pond Beach',title:'Two holding midfielders',
   lesson:'Two midfielders shield two defenders. The middle is open.',
   preset:{towers:[[6.7,7,1],[9.3,7,1],[5.5,9,3],[10.5,9,3]],walls:[W(6.7,7,5.5,9,'m'),W(9.3,7,10.5,9,'m'),W(5.5,9,5.4,11.4,'m'),W(10.5,9,10.6,11.4,'m')]}},
  {id:'sandbar',x:610.55,z:-29,y:-.12,sx:-.9874,sz:.1584,back:21,bar:true,place:'Summit Sandbar',title:'Full-backs',
@@ -93,7 +101,7 @@ export function clearSpot(spot:SandSpot){const all=readSave();delete all.spots[s
 // middle 16 x 12 m of it in its own form: the classic engine and the island's previews always find a castle they can read. `sig` ties the
 // two together: when the classic engine has saved since, the wide one is out of date and that save is taken.
 export const SAND_WIDE_KEY='fi2-sand-wide-v1';
-type SavedWide={f:SandSave2;t:SavedSpot['t'];w:SandWallSeg[];sig:number};
+type SavedWide={f:SandSave2;t:SavedSpot['t'];w:SandWallSeg[];sig:number;/** SAND-14: 1 = its towers' heights were measured on the beach's own coast (left out: on the plain one) */c?:1};
 const readWide=():Record<string,SavedWide>=>{try{const v=JSON.parse(store()?.getItem(SAND_WIDE_KEY)??'null');if(v&&typeof v==='object'&&!Array.isArray(v))return v;}catch{/* none */}return {};};
 const writeWide=(v:Record<string,SavedWide>)=>{try{store()?.setItem(SAND_WIDE_KEY,JSON.stringify(v));}catch{/* full: the small save is there */}};
 const sigOf=(s:string)=>{let a=5381;for(let i=0;i<s.length;i++)a=(a*33^s.charCodeAt(i))|0;return a;};
@@ -102,13 +110,13 @@ const towersOf=(t:unknown):SandTower[]=>(Array.isArray(t)?t:[]).filter(q=>Array.
 export type WideSave={field:SandSave2|SandSave1;towers:SandTower[];walls:SandWallSeg[];/** the beach its tower heights were measured on */baseAt:(x:number,z:number)=>number};
 /** Your castle at a spot for the wide engine: its own save, else the 16 x 12 m one. null = you have not built here. */
 export function loadWide(spot:SandSpot):WideSave|null{const old=readSave().spots[spot.id];if(!old||typeof old.h!=='string')return null;const w=readWide()[spot.id];
- if(w&&w.sig===sigOf(old.h)&&decodeSave(w.f))return {field:w.f,towers:towersOf(w.t),walls:wallsOf(w.w),baseAt:groundOf(spot)};
+ if(w&&w.sig===sigOf(old.h)&&decodeSave(w.f))return {field:w.f,towers:towersOf(w.t),walls:wallsOf(w.w),baseAt:w.c||spot.bar?groundOf(spot):plainGround};
  const f:SandSave1={c:old.c,r:old.r,h:old.h};return decodeSave(f)?{field:f,towers:towersOf(old.t),walls:wallsOf(old.w),baseAt:groundAt}:null;}
 export function saveWide(spot:SandSpot,field:SandSave2,towers:readonly SandTower[],walls:readonly SandWallSeg[]){const sandGround=groundOf(spot),f=decodeSave(field);if(!f)return;const c=128,r=96,b=new Uint8Array(c*r),r2=(v:number)=>+v.toFixed(2);
  for(let z=0;z<r;z++)for(let x=0;x<c;x++){let a=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const u=((x+.25+i*.5)*SAND_W/c-f.area.x0)/f.area.w*f.cols-.5,v=((z+.25+j*.5)*SAND_D/r-f.area.z0)/f.area.d*f.rows-.5;a+=u<0||v<0||u>f.cols-1||v>f.rows-1?0:bilinear(f.built,f.cols,f.rows,u,v)/4;}b[z*c+x]=toByte(a);}
  const on=(x:number,z:number)=>x>.6&&x<SAND_W-.6&&z>.6&&z<SAND_D-.4,t=towers.filter(q=>q.alive),W=walls.slice(-240).map((w):SandWallSeg=>[r2(w[0]),r2(w[1]),r2(w[2]),r2(w[3]),w[4]]);
  const all=readSave(),h=toB64(b);all.spots[spot.id]={c,r,h,t:t.filter(q=>on(q.x,q.z)).map(q=>[r2(q.x),r2(q.z),+(q.g-sandGround(q.x,q.z)+groundAt(q.x,q.z)).toFixed(3),q.h,q.flag,1]),w:W.filter(w=>on(w[0],w[1])&&on(w[2],w[3]))};writeSave(all);
- const wide=readWide();wide[spot.id]={f:field,t:t.map(q=>[r2(q.x),r2(q.z),+q.g.toFixed(3),q.h,q.flag,1]),w:W,sig:sigOf(h)};writeWide(wide);}
+ const wide=readWide();wide[spot.id]={f:field,t:t.map(q=>[r2(q.x),r2(q.z),+q.g.toFixed(3),q.h,q.flag,1]),w:W,sig:sigOf(h),c:1};writeWide(wide);}
 /** Once per device: the hand that draws a wall, the Hold bubble on the Wave button, the Undo line after the first giant wave. */
 export type SandHint='hand'|'hold'|'undo';
 export const fresh=(what:SandHint)=>{try{return !store()?.getItem(`fi2-sand-${what}`);}catch{return false;}};
@@ -124,11 +132,11 @@ function barPreview(p:SandPreset):PreviewField{const E=PREVIEW.step,x0=3.5,z0=5,
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*E,z=z0+j*E;let h=0;for(const [a,b,c,d,s] of p.walls){const u=c-a,v=d-b,k=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v))),r=Math.hypot(x-a-u*k,z-b-v*k);h=Math.max(h,WALLS[s].h*Math.max(0,Math.min(1,(WALLS[s].half+.2-r)/.2)));}bump[j*nx+i]=h;}
  return {x0,z0,nx,nz,bump,towers:p.towers.map(([x,z,flag])=>({x,z,g:groundAt(x,z),h:TOWER.h,flag,alive:true}))};}
 /** `wide` = the wide engine is on: its castle, wherever on the beach it stands. */
-export function previewField(spot:SandSpot,wide=false):PreviewField{const sandGround=groundOf(spot);
+export function previewField(spot:SandSpot,wide=false):PreviewField{
  if(wide){const s=loadWide(spot),f=s&&'v' in s.field?decodeSave(s.field):null;if(s&&f){const E=PREVIEW.step,n=Math.floor(f.area.w/E),m=Math.floor((f.area.d-1)/E),all=new Float32Array(n*m);let a=n,b=-1,c=m,d=-1;
    for(let j=0;j<m;j++)for(let i=0;i<n;i++){const v=bilinear(f.built,f.cols,f.rows,(i*E)/f.area.w*f.cols-.5,(j*E)/f.area.d*f.rows-.5),z=f.area.z0+j*E;if(z<3.6||v<.03)continue;all[j*n+i]=v;a=Math.min(a,i);b=Math.max(b,i);c=Math.min(c,j);d=Math.max(d,j);}
    if(b<0){a=b=c=d=0;}a=Math.max(0,a-1);c=Math.max(0,c-1);b=Math.min(n-1,b+1);d=Math.min(m-1,d+1);const nx=b-a+1,nz=d-c+1,bump=new Float32Array(nx*nz);for(let j=0;j<nz;j++)bump.set(all.subarray((c+j)*n+a,(c+j)*n+a+nx),j*nx);
-   return {x0:f.area.x0+a*E,z0:f.area.z0+c*E,nx,nz,bump,towers:s.towers.filter(t=>t.z>3.6).map(t=>({...t,/* the preview stands on the island's beach: it wants the height over the plot's */g:t.g-sandGround(t.x,t.z)+groundAt(t.x,t.z)}))};}}
+   return {x0:f.area.x0+a*E,z0:f.area.z0+c*E,nx,nz,bump,towers:s.towers.filter(t=>t.z>3.6).map(t=>({...t,/* the preview stands on the island's beach: it wants the height over the plot's */g:t.g-s.baseAt(t.x,t.z)+groundAt(t.x,t.z)}))};}}
  if(spot.bar)return barPreview(spot.preset);
  const sim=createSandSim(GRID_LIGHT);loadSpot(sim,spot);
  const nx=Math.round((PREVIEW.x1-PREVIEW.x0)/PREVIEW.step)+1,nz=Math.round((PREVIEW.z1-PREVIEW.z0)/PREVIEW.step)+1,bump=new Float32Array(nx*nz),{cols,rows}=sim.grid;
