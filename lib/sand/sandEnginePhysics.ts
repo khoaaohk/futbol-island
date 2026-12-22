@@ -98,8 +98,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const place=(g:{x:number;z:number},b:{x:number;z:number})=>{ball.x=b.x;ball.z=b.z;if(g.x===goal.x&&g.z===goal.z)return;flush();goal.x=g.x;goal.z=g.z;phys.setKeep(g.x,g.z,GOAL.r+.2);};
  const canAdd=(x:number,z:number)=>inside(x,z,.35)&&goalD(x,z)>=GOAL.r+.3&&obst.at(x,z)>.12;
  const towers:SandTower[]=[],walls:SandWallSeg[]=[];
- /** SAND-21: where the towers of this castle were built: their sand holds longest, also what is left of it when the tower has fallen */const homes:[number,number][]=[];let known=new WeakSet<SandTower>(),held=false;
- const holdTowers=()=>{for(const t of towers)if(!known.has(t)){known.add(t);if(t.alive||!t.tip){homes.push([t.x,t.z]);held=false;}}if(!held){held=true;phys.hold(homes);}};
+ /** SAND-21: where the towers of this castle were built: their sand holds longest, also what is left of it when the tower has fallen */const homes:[number,number,number][]=[];let known=new WeakSet<SandTower>(),held=false;
+ const holdTowers=()=>{for(const t of towers)if(!known.has(t)){known.add(t);if(t.alive||!t.tip){homes.push([t.x,t.z,Math.min(1,t.h/TOWER.h)]);held=false;}}if(!held){held=true;phys.hold(homes);}};
  const towerFits=(x:number,z:number)=>inside(x,z,.5)&&goalD(x,z)>=TOWER_GOAL&&obst.at(x,z)>=.5&&!towers.some(t=>t.alive&&Math.hypot(t.x-x,t.z-z)<TOWER_GAP);
  /** the nearest place that `ok`s, in rings that widen */
  function around(x:number,z:number,reach:number,ok:(x:number,z:number)=>boolean):{x:number;z:number}|null{const cx=Math.max(X0+.5,Math.min(X1-.5,x)),cz=Math.max(Z0+1.9,Math.min(Z1-(bar?1.9:.5),z));if(Math.hypot(cx-x,cz-z)>reach)return null;
