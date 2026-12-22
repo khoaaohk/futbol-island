@@ -30,10 +30,17 @@ export function createSandPlan(sim:SandSim,mine:boolean){
   undo.push(e);if(undo.length>UNDO_MAX)undo.shift();return e;}
  // ---- the tools, recorded
  const tools=sim as unknown as Record<string,(...a:unknown[])=>number|null>;
- for(const name of TOOLS){const run=tools[name];tools[name]=(...a)=>{
+ /** What changed in rows z0..z1, columns x0..x1 goes into the stroke's own record and into the plan. */
+ function record(e:Entry|null,x0:number,x1:number,z0:number,z1:number){for(let z=z0;z<=z1;z++)for(let i=z*cols+x0,to=z*cols+x1;i<=to;i++){const d=sim.h[i]-before[i];if(d===0)continue;if(e)e.delta[i]+=d;
+   if(d>0?sim.h[i]>plan.h[i]:sim.h[i]<plan.h[i]){plan.h[i]=sim.h[i];plan.pack[i]=sim.pack[i];}}}
+ for(const name of TOOLS){const run=tools[name];
+  // SAND-4: a brush dab touches a small square: only that is looked at (a fast stroke has dozens of dabs in one frame)
+  if(name==='dig'||name==='pile'||name==='smooth'){tools[name]=(...a)=>{const x=a[0] as number,z=a[1] as number,far=(a[2] as number)*2+3*sim.cell,cl=(v:number,m:number)=>Math.max(0,Math.min(m-1,Math.floor(v/sim.cell)));
+    const x0=cl(x-far,cols),x1=cl(x+far,cols),z0=cl(z-far,rows),z1=cl(z+far,rows);for(let j=z0;j<=z1;j++)before.set(sim.h.subarray(j*cols+x0,j*cols+x1+1),j*cols+x0);
+    const r=run(...a);if(r!==null)record(open,x0,x1,z0,z1);return r;};continue;}
+  tools[name]=(...a)=>{
    before.set(sim.h);const had=new Set(sim.towers),r=run(...a),e=name==='rise'||name==='settle'?late:open;
-   for(let i=0;i<n;i++){const d=sim.h[i]-before[i];if(d===0)continue;if(e)e.delta[i]+=d;
-    if(d>0?sim.h[i]>plan.h[i]:sim.h[i]<plan.h[i]){plan.h[i]=sim.h[i];plan.pack[i]=sim.pack[i];}}
+   record(e,0,cols-1,0,rows-1);
    for(const t of had)if(!sim.towers.includes(t))e?.gone.push({...t});
    for(const t of sim.towers){if(had.has(t))continue;plan.towers=plan.towers.filter(q=>Math.hypot(q.x-t.x,q.z-t.z)>=TOWER.r*1.2||sim.towers.some(s=>s!==t&&s.alive&&same(s,q)));const whole={...t};delete whole.up;plan.towers.push(whole);e?.put.push(whole);}
    if(!sim.rising)late=null;return r;};}

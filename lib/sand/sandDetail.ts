@@ -5,20 +5,20 @@
  *
  * Per sim step (only while the sim is awake; the layer sleeps with it):
  *  - DOWN    the fine field sampled at each CPU cell's centre (a CPU-sized target);
- *  - UPDATE  one pass per fine cell: conservative slumping with the sim's own angles (packed sand stands at 73 deg, soaked packed
+ *  - UPDATE  one pass per fine cell: conservative slumping with the sim's own angles (dry packed sand stands almost upright, soaked packed
  *            sand at 56, loose at 34, under water at 29), the sim's water laid over the fine sand (the coarse water SURFACE meets
  *            the fine sand, so shorelines, wet lines and foam lace are fine-scale), water loosening packed sand,
  *            coarse shape and unpacking it, wetness (1 = just soaked, dries over 30 s), "fresh" sand (moved in the last second,
  *            drawn darker and rougher), and the COUPLING: each CPU cell's fine mean is pulled to the sim's height, so the macro
  *            shape is always the sim's (at its cell centres) and only sub-cell detail is the GPU's own.
- *  - tools are mirrored at fine scale by STAMP passes (lib/sand/sandSim.ts SandHook): bucket towers with crisp sides, walls with
- *    CRENELLATIONS cut along their top, spade bites with a rough rim, grainy piles, smoothing.
+ *  - tools are mirrored at fine scale by STAMP passes (lib/sand/sandSim.ts SandHook) with the SAME shape formulas as the sim (SAND-4:
+ *    nothing shifts after a stroke): tapered drums, walls with battlements by running length, smooth grooves and heaps.
  * No read-back in play (the probe below is for tests only). Undo / Try again restore the fine field from a GPU copy (half float).
  * Texel: R = sand height above the untouched beach (m; the beach = slope + relief, see groundAt), G = packed 0..1, B = wet 0..1,
  * A = fresh 0..1.
  */
 import * as T from 'three';
-import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,UNPACK,REPACK,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
+import {SAND_W,SAND_D,TOWER,WALLS,GOAL,BUILD,CREN,CREN_P,WALL_SIDE,WALL_FOOT,DIG_RING,wallEdge,wallPhase,WALL_FRONT,WALL_PIECES,TOWER_EDGE,TOWER_SIDE,TOWER_FOOT,TOWER_IN,TOWER_KEEP,UNPACK,REPACK,SOAK,SOAKED,type SandSim,type SandHook,type SandSnapshot} from './sandSim';
 
 export type DetailCaps={webgl2:boolean;colorFloat:boolean;colorHalf:boolean;floatLinear:boolean};
 export type DetailFormat='float'|'half';
@@ -104,9 +104,9 @@ float coarseH(vec2 uv){vec2 t=uv*uCSize,i=floor(t),f=t-i-.5,w0=.5*(.5-f)*(.5-f),
 void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);o=d;if(p.x<uBox.x||p.x>uBox.z||p.y<uBox.y||p.y>uBox.w)return;
  if(uMode==6){/* clear: an untouched beach */o=vec4(0.);return;}
  bool add=canAdd(p),dg=canDig(p);
- if(uMode==1||uMode==8){/* bucket tower. uA = x, z, ground, how far up; uK.x = its height */if(!add)return;
+ if(uMode==1||uMode==8){/* bucket tower. uA = x, z, ground, how far up; uK.x = its height */if(length(p-vec2(${fl(GOAL.x)},${fl(GOAL.z)}))<${fl(TOWER_KEEP)})return;
   for(int i=0;i<uN;i++){float L=length(p-uA[i].xy);if(L>=${fl(TOWER_FOOT.r)})continue;
-   float dr=clamp(${fl(TOWER_SIDE)}*(${fl(TOWER_EDGE)}-L),0.,uK.x-${fl(TOWER_IN)}),f=clamp((${fl(TOWER_FOOT.r)}-L)/${fl(TOWER_FOOT.r-.42)},0.,1.),h=max(dr>0.?uA[i].z+dr-groundAt(p):0.,${fl(TOWER_FOOT.h)}*f*f)*uA[i].w;
+   float dr=clamp(${fl(TOWER_SIDE)}*(${fl(TOWER_EDGE)}-L),0.,max(0.,uA[i].z+uK.x-${fl(TOWER_IN)}-groundAt(p))),f=clamp((${fl(TOWER_FOOT.r)}-L)/${fl(TOWER_FOOT.r-.42)},0.,1.),h=max(dr,${fl(TOWER_FOOT.h)}*f*f)*uA[i].w;
    if(uMode==8){o.r=o.a>.2?max(o.r,h):h>.1?h:min(o.r,h);o.g=h>.1?1.:o.g;o.a=.25;}
    else if(h>o.r){o.r=h;o.g=1.;o.a=1.;}}}
  else if(uMode==2||uMode==7){/* a whole wall. uA = its pieces, uB = battlement metres at a piece's two ends; uK = edge, top, front; uWas = the sand when it was begun */
@@ -119,10 +119,10 @@ void main(){vec2 p=P(vUv);vec4 d=texture(uD,vUv);o=d;if(p.x<uBox.x||p.x>uBox.z||
   h=mix(min(0.,ws),h,k);if(h>o.r){o.r=h;o.g=1.;o.a=1.;}}
  else if(uMode==3){/* spade. uA = x, z, amount, rim; uB = direction; uK = r */float R=uK.x*${fl(DIG_RING.scale)};if(!dg)return;
   for(int i=0;i<uN;i++){vec2 v=p-uA[i].xy;float L=length(v),q=L/uK.x;
-   if(q<1.){float k=(1.-q*q)*(1.-q*q),dd=min(uA[i].z*k,o.r+.42);if(dd>0.){o.r-=dd;o.g=max(0.,o.g-dd*6.);o.a=1.;}}
-   float w=1.-abs(L/R-${fl(DIG_RING.mid)})/${fl(DIG_RING.half)};if(w>0.){vec2 u=uB[i].xy;float c=(v.x*u.y-v.y*u.x)/L;if(dot(u,u)>0.)w*=c*c;w*=uA[i].w;o.r+=w;o.g*=max(0.,1.-w*6.);if(w>1e-4)o.a=1.;}}}
+   if(q<1.){float k=(1.-q*q)*(1.-q*q),dd=min(uA[i].z*k,o.r+.42);if(dd>0.){o.r-=dd;o.g=max(0.,o.g-dd*6.);o.a=max(o.a,min(1.,dd*60.));}}
+   float w=1.-abs(L/R-${fl(DIG_RING.mid)})/${fl(DIG_RING.half)};if(w>0.){w=w*w*(3.-2.*w);vec2 u=uB[i].xy;float c=(v.x*u.y-v.y*u.x)/L;if(dot(u,u)>0.)w*=c*c;w*=uA[i].w;o.r+=w;o.g*=max(0.,1.-w*6.);o.a=max(o.a,min(1.,w*60.));/* fades in with the rim: no dark outline */}}}
  else if(uMode==4){/* pile. uA = x, z, amount; uK = r */if(!add)return;
-  for(int i=0;i<uN;i++){float q=length(p-uA[i].xy)/uK.x;if(q<1.){float k=(1.-q*q)*(1.-q*q),u=uA[i].z*k*clamp((1.25-o.r)/.3,0.,1.);o.r+=u;o.g*=max(0.,1.-u*6.);if(u>1e-4)o.a=1.;}}}
+  for(int i=0;i<uN;i++){float q=length(p-uA[i].xy)/uK.x;if(q<1.){float k=(1.-q*q)*(1.-q*q),u=uA[i].z*k*clamp((1.25-o.r)/.3,0.,1.);o.r+=u;o.g*=max(0.,1.-u*6.);o.a=max(o.a,min(1.,u*60.));}}}
  else if(uMode==5){/* smooth: the fine sand goes to the sim's own smoothed surface. uA = x, z, strength; uK = r */if(!dg)return;float keep=1.;
   for(int i=0;i<uN;i++){float q=length(p-uA[i].xy)/uK.x;if(q<1.)keep*=1.-min(1.,uA[i].z*.6)*min(1.,2.*(1.-q*q)*(1.-q*q));}
   if(keep<1.){o.r=mix(coarseH(vUv)-groundAt(p),d.r,keep);o.a=max(d.a,.4*(1.-keep));}}}`;
