@@ -13,7 +13,7 @@
  * times a second while something moves: it drives the tiles, picking, colliders, floating things and "is the goal wet".
  */
 import * as T from 'three';
-import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,rillAt,waveOver,waveSpan,encodeSaveSlow,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
+import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,rillAt,hollowAt,waveOver,waveSpan,encodeSaveSlow,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
 import {TILE_VS,FLOW_FS,DEPTH_FS,SAND_FS,STAMP_FS,REFIT_FS,SHOW_FS,COPY_FS,FILL_FS,SNAP_FS,PLAN_FS,ADOPT_FS,RESHOT_FS,MAX_SEGS} from './sandPhysicsGlsl';
 
 export const PHYS_STEP=1/30;
@@ -43,7 +43,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const pair=(f:()=>T.WebGLRenderTarget):Pair=>({a:f(),b:f(),dirty:new Uint8Array(nT).fill(1)});
  const sand=pair(()=>state(cols,rows)),water=pair(()=>state(cols,rows)),show=pair(()=>half(cols,rows,2)),small=state(cc*3,cr),plan=o.plan?pair(()=>state(cols,rows)):null;
  /** SAND-13: how high a stone stands over the sand (m) */const stoneAt=(x:number,z:number)=>{let h=0;for(const q of o.rocks!){const a=x-q.x,b=z-q.z,r=q.r*(1+.09*Math.sin(3*Math.atan2(b,a)+q.x)),t=Math.max(0,Math.min(1,(Math.hypot(a,b)-r*.86)/(r*.14)));h=Math.max(h,3*(1-t*t*(3-2*t)));}return h;};
- const baseData=new Float32Array(cols*rows),rk=4,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(o.rocks?.length)baseLump[i*4+2]=stoneAt(X,Z);baseLump[i*4+3]=rillAt(X,Z);}
+ const baseData=new Float32Array(cols*rows),rk=4,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(o.rocks?.length)baseLump[i*4+2]=stoneAt(X,Z);{/* rills over 0, hollows under */const h=baseData[i]>PHYS_SEA+.12?hollowAt(X,Z):0;baseLump[i*4+3]=h>.02?-h:rillAt(X,Z);}}
  const base=new T.DataTexture(baseLump,cols,rows,T.RGBAFormat,T.FloatType);base.internalFormat='RGBA32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
  // ---- one instanced quad per tile
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),mesh=new T.Mesh();mesh.frustumCulled=false;scene.add(mesh);
@@ -95,7 +95,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
  /** what the copy says about each tile: water moving, sand moving, wet */
  function learn(){let bad=0;deepest=PHYS_SEA-FLOOR;wetTile.fill(0);moveW.fill(0);moveS.fill(0);
   for(let z=0,i=0;z<cr;z++)for(let x=0;x<cc;x++,i+=4){const t=Math.floor(z/per)*W.nx+Math.floor(x/per),b=seen[i+2],d=seen[i+1];if(!(b<1e6)){bad++;continue;}const mv=Math.floor(b/10),v=b-mv*10;
-   if(d>.003&&v>.035)moveW[t]=1;if(mv>=14)moveS[t]=1;/* 0.14 mm a step: slower than that nobody sees it, it may stop */if(seen[i+3]>=2)wetTile[t]=1;if(v>.2&&d>deepest)deepest=d;}
+   if(d>.003&&v>.035)moveW[t]=1;/* SAND-18: a pool goes on soaking away (a dug hole holds its water asleep) */if(d>.0016&&seen[i]>-.12&&flow[i]>PHYS_SEA+.03)W.ttl[t]=Math.max(W.ttl[t],14);if(mv>=14)moveS[t]=1;/* 0.14 mm a step: slower than that nobody sees it, it may stop */if(seen[i+3]>=2)wetTile[t]=1;if(v>.2&&d>deepest)deepest=d;}
   stats.bad=bad;for(let i=0;i<nT;i++){if(moveW[i])W.spread(i,14);if(moveS[i])S.spread(i,20);}
   for(const t of towers)if(t.alive&&time>t.up+.8&&towerHealth(t)<.5)t.alive=false;}
 
