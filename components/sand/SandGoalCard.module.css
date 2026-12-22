@@ -1,0 +1,29 @@
+/* SANDCASTLE (SAND-7, lag_sand): the football idea card, under the round buttons (12 + 48 + 14 px). Colours: SandHud.module.css .root. */
+.card{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 62px);width:148px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:6px 6px 10px;border:0;border-radius:18px;
+ background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;transition:opacity .16s ease-out}
+.card svg{display:block;width:100%;height:auto;border-radius:12px}
+.card strong{margin:3px 6px 0;font-size:16px;line-height:1.1;font-weight:800}
+.card span{margin:0 6px;font-size:14px;line-height:1.25;font-weight:600;text-wrap:balance}
+.card[data-small=true]{width:64px;padding:4px;border-radius:16px}
+.card[data-drawing=true]{opacity:.5;pointer-events:none}
+.card[data-done=true]{box-shadow:0 3px 0 var(--coral);animation:hop .8s ease-out}
+.beach{fill:#ecd59a}
+.net{fill:#dcc284}
+.posts{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pass{fill:none;stroke:#fff8e6;stroke-width:2.5;stroke-linejoin:round}
+.pale{opacity:1}
+.pale *{fill:#d3b777}
+.pale .water{fill:#c7aa69}
+.lit{transform-box:fill-box;transform-origin:50% 100%;animation:pop .34s ease-out}
+.lit .sand{fill:#fff0c4}
+.lit .shade{fill:#b9803a}
+.lit .pole{fill:#4a3520}
+.lit .flag{fill:#e5604d}
+.lit .water{fill:#2f93ad}
+.lit .halo{fill:#8fd08a}
+.pale .halo{fill:#d3b777}
+.quiet{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:none}}
+@keyframes hop{0%,55%,100%{transform:none}25%{transform:translateY(-9px)}78%{transform:translateY(-4px)}}
+@media(min-width:760px) and (min-height:600px){.card{width:176px}.card strong{font-size:18px}.card span{font-size:15px}.card[data-small=true]{width:72px}}
+@media(prefers-reduced-motion:reduce){.card,.card[data-done=true],.lit{animation:none;transition:none}}

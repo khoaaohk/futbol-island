@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // sand-sim (SANDCASTLE, Dec 21 2026, switch lag_sand; _recovery-nov20/SANDCASTLE-PLAN.md): the sand + water model (lib/sand/sandSim.ts),
 // the spots / coach / save (lib/sand/sandSpots.ts) and the first-load rule, in Node (no three.js, no DOM).
-//  1. tools conserve sand: what a tower / wall / pile adds leaves your pile, what the spade digs comes back (part of it lands round the hole)
+//  1. tools balance: field change = `added` (SAND-4: sand is unlimited, no tool ever refuses for lack of it; more in tests/sand-tools.cjs)
 //  2. waves conserve sand: field + sediment + washed-out-to-sea is constant; only built sand is ever lost; every value stays finite
 //  3. SAND-3 the endless sea: 10 seeded minutes: heights, speeds and gaps spread, no two neighbours alike, a gentle start, the same seed =
 //     the same sea; the standard castle lives for minutes; building during any wave; finite values
@@ -34,13 +34,12 @@ const castle=(id,grid=S.GRID_LIGHT)=>{const sim=S.createSandSim(grid);P.applyPre
 const up=sim=>sim.towers.filter(t=>t.alive).length;
 
 ok('1 tools conserve sand',()=>{const sim=S.createSandSim(S.GRID_FINE);near(sim.volume(),0,1e-6,'a fresh beach');
- const step=(name,f)=>{const v=sim.volume(),s=sim.sand,r=f();assert.ok(r!==null&&!Number.isNaN(r),name+' was done');near(sim.volume()-v,s-sim.sand,3e-3,name+': field change = pile change');return r;};
+ const step=(name,f)=>{const v=sim.volume(),s=sim.added,r=f();assert.ok(r!==null&&!Number.isNaN(r),name+' was done');near(sim.volume()-v,sim.added-s,1e-3,name+': field change = what the tool says');near(r,sim.added-s,1e-6,name+' returns it');return r;};
  assert.ok(step('tower',()=>sim.tower(6,8))>.3);assert.ok(step('wall',()=>sim.wall(6,8,9,8.2,'m'))>.3);assert.ok(step('pile',()=>sim.pile(10,9,.42,.2))>0);
- const d=step('dig',()=>sim.dig(8,6.5,.42,.2));assert.ok(d<0,'digging gives sand back');
+ const d=step('dig',()=>sim.dig(8,6.5,.42,.2));assert.ok(d<0,'digging takes sand out');
  const v=sim.volume();assert.equal(sim.smooth(6,8,.6,.5),0);near(sim.volume(),v,2e-3,'smoothing keeps the sand');
- assert.equal(sim.tower(8,10.2),null,'no tower on the goal');assert.equal(sim.tower(8,2),null,'no tower in the sea');assert.equal(sim.tower(6.1,8.05),null,'no tower inside a tower');
- sim.sand=.05;assert.ok(Number.isNaN(sim.tower(11,8)),'not enough sand = NaN, nothing built');assert.equal(sim.towers.length,1);
- const snap=sim.snapshot();sim.dig(6,8,.42,.3);sim.restore(snap);near(sim.volume(),v,2e-3,'undo restores the field');});
+ assert.equal(sim.tower(8,-1),null,'no tower out at sea');sim.sand=0;assert.ok(sim.tower(11,8)>0,'sand never runs out');assert.equal(sim.towers.length,2);const v2=sim.volume();
+ const snap=sim.snapshot();sim.dig(6,8,.42,.3);sim.restore(snap);near(sim.volume(),v2,2e-3,'undo restores the field');});
 
 ok('2 waves conserve sand',()=>{const sim=castle('palm-coast',S.GRID_FINE),v0=sim.volume();sim.startWaves(3,0);
  run(sim,90,i=>{if(i%150===0)near(sim.volume()+sim.lost,v0,8e-3,'field + sediment + washed out at step '+i);});finite(sim);assert.ok(sim.lost>=0&&sim.lost<v0,'only built sand is lost');
@@ -62,7 +61,7 @@ ok('3 the endless sea',()=>{
  for(const seed of [1,2]){const k=castle('north-west'),v0=k.volume(),falls=[];let n=up(k);k.startWaves(seed);run(k,600,i=>{const u=up(k);while(n>u){falls.push(Math.round(i/30));n--;}if(i===1800)assert.equal(u,4,'whole after the first minute');});finite(k);
   console.log(`   Back four, seed ${seed}: towers fell at ${falls.join(', ')||'never'} s; ${(k.volume()/v0*100).toFixed(0)} % of the sand still there after 10 min`);assert.ok(!falls.length||falls[0]>100,'lives long enough to enjoy');}
  // building during any wave
- const b=S.createSandSim(S.GRID_LIGHT);b.sand=1e6;b.startWaves(5,0);let k=0;run(b,60,i=>{if(i%45===0){const x=3+(k*1.7)%10,z=5+(k*.9)%4;[()=>b.tower(x,z),()=>b.wall(x,z,x+1,z+.3,'m'),()=>b.dig(x,z,.42,.2),()=>b.pile(x,z,.42,.2),()=>b.smooth(x,z,.6,.5)][k++%5]();}});finite(b);assert.ok(b.volume()>.5,'sand was put up while the waves came in');});
+ const b=S.createSandSim(S.GRID_LIGHT);b.startWaves(5,0);let k=0;run(b,60,i=>{if(i%45===0){const x=3+(k*1.7)%10,z=5+(k*.9)%4;[()=>b.tower(x,z),()=>b.wall(x,z,x+1,z+.3,'m'),()=>b.dig(x,z,.42,.2),()=>b.pile(x,z,.42,.2),()=>b.smooth(x,z,.6,.5)][k++%5]();}});finite(b);assert.ok(b.volume()>.5,'sand was put up while the waves came in');});
 
 ok('3b the Wave button',()=>{
  const send=(k,seed=4)=>{const sea=E.createSea(seed,96,S.SAND_W),T0=40;let sent=-1,jump=0,last=0,first=null,top=0,quiet=0,back=0;
@@ -88,7 +87,7 @@ ok('3b the Wave button',()=>{
   const g=h.reduce((a,q,i)=>Math.max(a,Math.abs(q-sim.h[i])),0);if(k===0)assert.equal(up(sim),n0,id+': a tap only nibbles');else assert.ok(g>.15,id+': a giant bites ('+g.toFixed(2)+' m)');
   console.log(`   ${id}, ${k?'giant':'tap'}: ${up(sim)} of ${n0} towers up`);plan.undo();assert.deepEqual(sim.h,h,'undo: as before the wave');assert.equal(up(sim),n0);assert.equal(sim.waves,true,'and the sea goes on');finite(sim);}
  // many waves do not push the building steps out of the undo list; a wave sent in the middle of a stroke
- {const sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.sand=1e6;sim.startWaves(4,0);plan.begin();sim.wall(7,7.5,9,7.5,'m');plan.end(true);for(let i=0;i<9;i++)plan.mark();let n=0;while(plan.undo())n++;assert.equal(n,3);assert.equal(plan.mine,false);
+ {const sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.startWaves(4,0);plan.begin();sim.wall(7,7.5,9,7.5,'m');plan.end(true);for(let i=0;i<9;i++)plan.mark();let n=0;while(plan.undo())n++;assert.equal(n,3);assert.equal(plan.mine,false);
   plan.begin();sim.pile(8,6,.42,.2);plan.mark();sim.bigWave(1);sim.pile(8,6,.42,.2);plan.end(true);run(sim,3);plan.undo();plan.undo();finite(sim);assert.equal(plan.canUndo,false);assert.equal(plan.mine,false);}});
 
 ok('4 sleep',()=>{const sim=S.createSandSim(S.GRID_LIGHT);let n=0;while(!sim.asleep&&n<200){sim.step(1/30);n++;}assert.ok(sim.asleep&&n<=90,'a calm sea is asleep within 3 s ('+n+' steps)');
@@ -100,7 +99,7 @@ ok('5 bounded cost',()=>{const time=g=>{const sim=S.createSandSim(g);sim.tower(8
  const fine=time(S.GRID_FINE),light=time(S.GRID_LIGHT);assert.ok(fine[3]<fine[0]*2.5+.5,'a step does not get slower as the waves go on');assert.ok(light[3]<fine[3],'the light grid is cheaper');assert.ok(fine[3]<25);
  console.log(`   step ms: fine ${fine[3].toFixed(2)}, light ${light[3].toFixed(2)}`);});
 
-ok('6 plan: undo, reset, save',()=>{mem.clear();const spot=P.sandSpot('north-west'),sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.sand=1e6;sim.startWaves(2,0);run(sim,40);
+ok('6 plan: undo, reset, save',()=>{mem.clear();const spot=P.sandSpot('north-west'),sim=castle('north-west'),plan=Q.createSandPlan(sim,false);sim.startWaves(2,0);run(sim,40);
  const stroke=f=>{plan.begin();const r=f();plan.end(r!==null&&!Number.isNaN(r));};const v=sim.volume(),t=up(sim),w0=water(sim);
  // undo in the middle of a wave: the stroke goes, the sea's work stays, the waves go on
  sim.bigWave();run(sim,3);stroke(()=>sim.tower(8,6));assert.equal(up(sim),t+1);assert.equal(plan.mine,true);run(sim,1);const wa=water(sim),lost=sim.lost;assert.equal(plan.undo(),true);
@@ -154,7 +153,7 @@ ok('10 half float: detail kernel mirror',()=>{
  const f16=v=>{if(!Number.isFinite(v)||v===0)return v;const a=Math.abs(v);if(a<6.103515625e-5)return Math.round(v/5.960464477539063e-8)*5.960464477539063e-8;const q=Math.pow(2,Math.floor(Math.log2(a))-10);return Math.round(v/q)*q;};
  const run=(half,underWater)=>{const C=96,R=72,cell=16/512,n=C*R,rd=half?f16:v=>Math.fround(v);let d=new Float32Array(n),pk=new Float32Array(n);
   for(let z=0;z<R;z++)for(let x=0;x<C;x++){const r=Math.hypot(x-48,z-36)*cell;if(r<.42){d[z*C+x]=rd(.85);pk[z*C+x]=1;}}// a bucket tower, 85 cm
-  const g=(x,z)=>rd(S.groundAt(4+x*cell,6+z*cell)),dt=1/30,tan=(p,u)=>p>.5?(u?1.5:3.2):u?.55:.68;let v0=0;for(const v of d)v0+=v;
+  const g=(x,z)=>rd(S.groundAt(4+x*cell,6+z*cell)),dt=1/30,tan=(p,u)=>p>.5?(u?1.5:8):u?.55:.68;let v0=0;for(const v of d)v0+=v;
   for(let s=0;s<240;s++){const out=new Float32Array(n),opk=new Float32Array(pk);
    for(let z=0;z<R;z++)for(let x=0;x<C;x++){const i=z*C+x,h=d[i]+g(x,z);let dh=0,landed=0;
     for(const [ox,oz] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=x+ox,Z=z+oz;if(X<0||X>=C||Z<0||Z>=R)continue;const j=Z*C+X,hn=d[j]+g(X,Z),diff=hn-h,ad=Math.abs(diff);if(ad<.5*cell)continue;
