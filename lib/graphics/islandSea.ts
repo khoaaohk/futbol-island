@@ -43,7 +43,7 @@ let sea:ReturnType<typeof createIslandSea>|null=null;
 export function stepIslandSea(dt:number){(sea??=createIslandSea()).step(dt);}
 
 /** The sand's share of the water's colour at d metres offshore, per colour. Replaces waterSurface.ts seaSandW (one share for all three) in every program that draws the shore. */
-export const SEA_CLEAR={fall:[.62,.56,1.7]} as const;
+export const SEA_CLEAR={fall:[.95,.8,1.9]} as const;
 const SAND_W_FROM=/float seaSandW\(float d\)\{[^}]*\}[^\n]*/,SAND_W_TO=`vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(${SEA_CLEAR.fall.join(',')}));}`;
 /** A program's source with the shore ramp of the switch (unchanged while it is off, or where there is none). */
 export const seaClear=(src:string):string=>islandSeaOn()?src.replace(SAND_W_FROM,SAND_W_TO):src;
@@ -75,7 +75,7 @@ const f=(v:readonly number[])=>`vec3(${v.join(',')})`;
 /** The froth tile's size on the ground (m): sandFoam.ts FOAM_TILE. */
 export const FOAM_M=4.6;
 /** The strip's own colours (linear): SAND = the beach's sand as the strip must draw it to be invisible on it. */
-export const ISLAND_SEA_TONE={sand:[.86,.68,.4],foam:[.97,.98,.96],under:[.72,.83,.9],damp:[.3,.26,.24]} as const;
+export const ISLAND_SEA_TONE={sand:[.78,.66,.42],foam:[.97,.98,.96],under:[.72,.83,.9],damp:[.3,.26,.24]} as const;
 /** The strip's fragment (replaces islandShore.ts STRIP_GLSL while the switch is on). Same outputs. `shallow` = SEA_GLSL.shallow. */
 export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /* glsl */`
  float n1=vSh.x,own=vSh.w,d=vVis,dt=vTrue,high=1.-smoothstep(.38,.42,vLift),outA=vBand.x,bandA=vBand.y,e=vSw.x,act=vSw.y,climb=vSw.z,wide=vSw2.y;
@@ -85,9 +85,9 @@ export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /*
   if(vFar<.999){fo=mix(textureGrad(uWaterNoise,q,gx,gy),fo,vFar);}}
  float u=vBand.w+(fo.g-.5)*.42,cover=smoothstep(e-.03,e+.05,u),wd=max(u-e,0.);
  // Clear water, per colour: what the strip lays over the real sand comes out as sand and sea mixed by seaSandW (red goes first, blue is there at once), with the sand's own ripples still in it.
- vec3 sandC=${f(C.sand)},seaC=${shallow}*uWaterNight;float x=mix(wd,max(d,0.),smoothstep(.6,1.8,d));vec3 k3=1.-seaSandW(x);
- float a=max(mix(.45,.86,smoothstep(0.,2.4,wd))*(1.-.35*clearWinMask(vWaterXZ,1.)),vJoin);
- vec3 waterC=clamp(sandC+(seaC-sandC)*k3/a,0.,1.);float waterA=a*outA*mix(high,1.,smoothstep(-.2,.3,dt));
+ vec3 sandC=${f(C.sand)},seaC=${shallow}*uWaterNight;float x=mix(wd,max(d,0.),smoothstep(.6,1.8,d));vec3 k3=1.-seaSandW(x);seaC*=1.-.25*k3.r;
+ float a=max((.06+.86*k3.b)*(1.-.12*clearWinMask(vWaterXZ,1.)),vJoin);
+ vec3 waterC=clamp(sandC+(seaC-sandC)*k3/a+vec3(0.,.12,.02)*k3.b*(1.-k3.r),0.,1.);float waterA=a*outA*mix(high,1.,smoothstep(-.2,.3,dt));
  if(uWaterDetail<.5){foam=smoothstep(0.,.05,wd)*(1.-smoothstep(.08,.35,wd))*wide*.6;}else{
  // the wave that breaks before it runs up: its lit back, its shaded face
  float bx=d-vSw2.z,bk=vSw2.w,face=bk*smoothstep(-.9,-.1,bx)*(1.-smoothstep(-.1,.1,bx)),back=bk*smoothstep(-.1,.15,bx)*(1.-smoothstep(.2,1.3,bx));
@@ -103,7 +103,7 @@ export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /*
  if(uFoamFxOn>.5){vec2 fx=foamFx(vWaterXZ,max(cover,foam));foam=max(foam*(1.-fx.x),fx.y*high*bandA);}
  // Sand a wave has left: a little darker and cooler, a soft edge, no band. Its last film shines.
  float wet=vSw2.x*smoothstep(vSw.w-.3,vSw.w+.22,vBand.w+(n1-.5)*.3)*(1.-cover)*high,film=wet*(1.-smoothstep(0.,.75,e-u));
- vec3 col=mix(${f(C.damp)},waterC,cover);float alpha=max(cover*waterA,wet*.2);
+ vec3 col=mix(${f(C.damp)},waterC,cover);float alpha=max(cover*waterA,wet*.26);
  col=mix(col,mix(${f(C.under)}*mix(vec3(1.),uWaterNight,.5),${f(C.foam)},smoothstep(.28,.62,fo.g+.35*foam)),foam);alpha=max(alpha,foam);
  diffuseColor=vec4(col,alpha*own);
  float waterLight=(foam*.16+cau*(1.-foam))*own;

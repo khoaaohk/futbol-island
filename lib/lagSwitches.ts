@@ -35,6 +35,8 @@
  *                   the finished picture in its own pass (one more full-size target); on = the smoother runs inside the ink pass
  *   lag_sharp=0     phones / tablets top out at 3.0 still / 2.5 moving after the step-up; on = 2.5 / 2.0, each heat tier one rung lower (quality.ts)
  *   lag_shallows=0  phones use the tier-0 clear window (100 m, 200 coral); on = the tier-1 one (70 m, 70 coral)
+ *   lag_islandsea=1 (OFF by default, Dec 22 2026) the sand castle beaches' sea on the island's own shore: waves of different sizes that run up and slide back, their froth, wet sand,
+ *                   shallows that clear by depth and colour, the sand's wind lines as strong as in the castle view (lib/graphics/islandSea.ts)
  *   lag_field=0     (Dec 2) the lag field sends nothing (lib/perf/frameStats.ts: smoothness totals from real players' devices)
  *
  * Stadium lag (Dec 2 2026, _recovery-nov20/STADIUM-LAG-DEC2.md "fixes" + "verified"; rules in lib/town/stadiumLag.ts). feed, lights,

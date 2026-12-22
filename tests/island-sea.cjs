@@ -9,11 +9,12 @@ let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){f
 function programs(search){const had=globalThis.window;globalThis.window={location:{search,hostname:'localhost'},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false}),localStorage:{getItem:()=>null,setItem(){},removeItem(){}}};
  try{const load=createLoader(),W=load('lib/graphics/waterSurface.ts'),S=load('lib/graphics/islandShore.ts');
   const run=(m,lib)=>{const s={uniforms:{},vertexShader:T.ShaderLib[lib].vertexShader,fragmentShader:T.ShaderLib[lib].fragmentShader};m.onBeforeCompile(s);return {v:s.vertexShader,f:s.fragmentShader,key:m.customProgramCacheKey(),u:s.uniforms};};
-  const ocean=new T.MeshStandardMaterial({map:new T.Texture()});W.patchOceanMaterial(ocean);return {ocean:run(ocean,'physical'),strip:run(S.shoreWaterMaterial(null),'lambert'),W,load};}finally{globalThis.window=had;}}
+  const ocean=new T.MeshStandardMaterial({map:new T.Texture()});W.patchOceanMaterial(ocean);const G=load('lib/graphics/groundTint.ts'),ground=['sand','beach','land'].map(k=>run(G.applyGroundTint(new T.MeshStandardMaterial(),k),'physical')).map(x=>x.v+x.f+x.key).join('');
+  return {ground,ocean:run(ocean,'physical'),strip:run(S.shoreWaterMaterial(null),'lambert'),W,load};}finally{globalThis.window=had;}}
 const Q={comic:'?look=comic',classic:'?look=classic'};
 // recorded with this script's own `programs` on commit aeba97fb1 (before the switch): vertex + fragment + cache key
-const WAS=JSON.parse('{"comic":{"ocean":"ac7154bb96ce","strip":"38fe68624c79"},"classic":{"ocean":"236ae76c0ef7","strip":"38fe68624c79"}}');
-const sums=q=>{const p=programs(q);return {ocean:hash(p.ocean.v+p.ocean.f+p.ocean.key),strip:hash(p.strip.v+p.strip.f+p.strip.key)};};
+const WAS=JSON.parse('{"comic":{"ocean":"ac7154bb96ce","strip":"38fe68624c79","ground":"b1a8c5bb3fb0"},"classic":{"ocean":"236ae76c0ef7","strip":"38fe68624c79","ground":"a0583524407b"}}');
+const sums=q=>{const p=programs(q);return {ocean:hash(p.ocean.v+p.ocean.f+p.ocean.key),strip:hash(p.strip.v+p.strip.f+p.strip.key),ground:hash(p.ground)};};
 if(process.argv.includes('--print')){console.log(JSON.stringify(Object.fromEntries(Object.entries(Q).map(([k,q])=>[k,sums(q)]))));process.exit(0);}
 
 ok('off: the programs are byte for byte the ones before the switch; the switch is off by default',()=>{
@@ -26,6 +27,7 @@ ok('on: every splice hits; the strip reads one texture a pixel, behind the dista
  assert(p.ocean.f.includes(I.ISLAND_SEA_CREST)&&!p.ocean.f.includes('float cyc=')&&p.ocean.key.endsWith('-isea'));assert(p.strip.f.includes('varying vec2 vRide')&&!p.strip.f.includes('markBub')&&!p.strip.v.includes('swashVertex'));
  for(const s of [p.ocean.f,p.strip.f])assert(/vec3 seaSandW\(float d\)/.test(s)&&!/float seaSandW/.test(s));
  for(const s of [p.ocean.f,p.strip.f,p.strip.v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
+ assert.notEqual(hash(p.ground),WAS.comic.ground,'the sand: stronger wind lines');
  const strip=I.islandSeaStrip('vec3(1.)');assert.equal((strip.match(/texture(2D|Grad|Lod)?\(/g)||[]).length,1);assert(/if\(uWaterDetail<\.5\)\{\}else\{[\s\S]*if\(vFar<\.999\)\{fo=mix\(textureGrad/.test(strip));
  assert(p.ocean.u.uSeaT===I.ISLAND_SEA_UNIFORMS.uSeaT&&p.strip.u.uSeaA===I.ISLAND_SEA_UNIFORMS.uSeaA,'the sea and the strip share the same waves');});
 
