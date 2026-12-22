@@ -55,7 +55,7 @@ export const FLOW_FS=HEAD+/* glsl */`uniform TEX uW,uS;uniform sampler2D uB;unif
 float cap;
 float face(float h0,float d0,float h1,float d1,float u,float adv){float hf=max(h0,h1),e0=max(h0+d0,hf),e1=max(h1+d1,hf),df=max(e0,e1)-hf;if(df<3e-4)return 0.;
  u+=uDt*(-adv-G*(e1-e0)/uC);u/=1.+uDt*(.0045*abs(u)/(df*sqrt(sqrt(df))+1e-5)+.02/(1.+df*200.)+.45*(1.-smoothstep(.02,.14,abs(u))));/* the last: slow leftover sloshing dies out, so a calm sea can sleep */float e=e1-e0,q=clamp(u,-cap,cap)*df;/* a face steeper than water can stand tumbles down: it spreads instead of growing spikes */
- return q-uC/uDt*.07*e*mix(smoothstep(.45,1.3,abs(e)/uC),smoothstep(.28,.9,abs(e)/uC),smoothstep(.05,.2,hf-uSea))/* on the beach a tongue flattens sooner: a sheet, not a bulge */*smoothstep(.01,.05,df);}
+ return q-uC/uDt*.07*e*mix(smoothstep(.8,1.9,abs(e)/uC),smoothstep(.28,.9,abs(e)/uC),smoothstep(.05,.2,hf-uSea))/* on the beach a tongue flattens sooner: a sheet, not a bulge */*smoothstep(.01,.05,df);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);return;}
  vec4 R=AT(uW,p+X),L=AT(uW,p-X),U=AT(uW,p+Z),D=AT(uW,p-Z),RD=AT(uW,p+X-Z),LU=AT(uW,p-X+Z);
  if(c.r+R.r+U.r<=0.){o=WR(vec4(c.r,0.,0.,c.a));return;}
@@ -66,7 +66,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  // A cell-to-cell zigzag only dies out while 4 k + 2 s + 8 nu < 2 (k = (wave speed dt / cell)^2, s = (|u| + |w|) dt / cell): over that
  // it grows into a checkerboard. So the speed cap and nu both follow from what k leaves, in every cell
  float room=1.8-4.*G*max(c.r,max(R.r,U.r))*uDt*uDt/(uC*uC);cap=min(uMax,.36*max(.5,room)*uC/uDt);
- {float nu=min(.012+.075*max(smoothstep(.1,.7,c.a),1.-smoothstep(.01,.04,c.r)),max(0.,room-2.*(abs(u)+abs(w))*uDt/uC)*.125),kx=1.-step(c.r*R.r,0.),kz=1.-step(c.r*U.r,0.);u+=kx*nu*(L.g+R.g+U.g+D.g-4.*u);w+=kz*nu*(L.b+R.b+U.b+D.b-4.*w);}
+ {float nu=min(.012+.075*max(smoothstep(.1,.7,c.a),1.-smoothstep(.01,.04,c.r)),max(0.,room-.28/* SAND-18: the tumbling in face() works like that much more gravity: left out, tall fronts grew single spikes (45-80 cm, now under 20) */-2.*(abs(u)+abs(w))*uDt/uC)*.125),kx=1.-step(c.r*R.r,0.),kz=1.-step(c.r*U.r,0.);u+=kx*nu*(L.g+R.g+U.g+D.g-4.*u);w+=kz*nu*(L.b+R.b+U.b+D.b-4.*w);}
  // SAND-12: what the run-up has spent runs home: on the beach a sheet that no longer climbs feels a steeper slope than it lies on (the nearly level back beach would hold it for half a minute). Not in a moat
  {float to=TOSEA(p);if(c.r>0.&&h>uSea-.02&&w*to<.25){float b=h-texelFetch(uB,p,0).r;aw+=/* SAND-18: a shallow sheet that lies level is a pool: nothing pulls it out of its hollow */mix(1.,smoothstep(.001,.014,(hU+U.r-h-c.r)*to/uC),(1.-smoothstep(.05,.1,c.r))*max(smoothstep(-.004,-.012,b),smoothstep(.02,.04,b))/* only in a hollow or between fallen walls: a film on the plain beach runs off as ever */)*to*PULL*uC*smoothstep(-.02,.12,h-uSea)*smoothstep(-.06,-.02,b)*(1.-smoothstep(-.05,.25,w*to));}}
  // open sides: what reaches them leaves (radiation), nothing is held to a level there, so no kink
@@ -86,7 +86,8 @@ vec3 incoming(vec2 q,float dd){vec3 r=vec3(0.);float c=sqrt(G*dd),x=q.x-uO.x-.5*
   vec4 a=uWA[i];float ph=uWB[i].x,sn=sin(a.w),cs=cos(a.w);
   float lag=.34*sin(x*.42+ph*1.7)+.16*sin(x*1.15+ph),amp=1.+min(1.,.2/a.y)*(.32*sin(x*.5+ph)+.2*sin(x*1.27+ph*2.3));
   float t=(uTime-a.x-(x*sn+z*cs)/c-lag)/a.z,k=1./cosh(min(20.,abs(t*(t<0.?4.4:3.)))),b=1./cosh(min(20.,abs((t-1.05)*3.)));
-  float e=a.y*amp*(k*k-.16*b*b);r+=vec3(e,vec2(sn,cs)*2.*(sqrt(G*max(dd+e,.02))-c));}/* the speed a wave of that height really has (long-wave invariant), also for a giant one */
+  // SAND-18: a tall wave carries a narrow crest on its long back: a third more height out at sea, a steep front, a rounded top
+  float pk=smoothstep(.2,.7,a.y),c2=1./cosh(min(20.,abs(t*8.5+.3))),e=a.y*amp*((1.-.28*pk)*k*k+.62*pk*c2*c2-.16*b*b);r+=vec3(e,vec2(sn,cs)*2.*(sqrt(G*max(dd+e,.02))-c));}/* the speed a wave of that height really has (long-wave invariant), also for a giant one */
 #ifdef BAR
  if(far>.5)r.z=-r.z;
 #endif

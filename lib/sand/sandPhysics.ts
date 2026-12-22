@@ -144,11 +144,11 @@ export function createSandPhysics(o:SandPhysicsOpts){
   stats.strokes++;return true;}
 
  // ---- waves
- const waves:SandWave[]=[];
+ const waves:SandWave[]=[];let surge=0;
  const addWave=(w:SandWave)=>{waves.push(w);waves.sort((a,b)=>a.t0-b.t0);};
  /** the waves at the sea edge now -> uniforms; returns the tallest */
  function feed():number{for(let i=waves.length-1;i>=0;i--)if(waveOver(waves[i],area.w)<time)waves.splice(i,1);
-  const u=M.depth.uniforms;let k=0,top=0;for(const w of waves){if(w.t0-waveSpan(w)*.9-.6-Math.abs(Math.sin(w.angle))*area.w/3>time)continue;if(k>=MAX_WAVES){/* a big one takes the smallest one's place */let s=0;for(let i=1;i<k;i++)if((u.uWA.value as T.Vector4[])[i].y<(u.uWA.value as T.Vector4[])[s].y)s=i;if((u.uWA.value as T.Vector4[])[s].y>=w.height)continue;(u.uWA.value as T.Vector4[])[s].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[s].set(w.phase,w.side??0);}
+  const u=M.depth.uniforms;let k=0,top=0;surge=0;for(const w of waves){/* SAND-18: the room a crest needs (a tall one carries a narrow top), only until it has come in: then the measured depth counts, so a giant that drains costs less */if(time<w.t0+waveSpan(w)*1.2+1)surge=Math.max(surge,w.height*(1.35+1.05*Math.max(0,Math.min(1,(w.height-.35)/.3))));if(w.t0-waveSpan(w)*.9-.6-Math.abs(Math.sin(w.angle))*area.w/3>time)continue;if(k>=MAX_WAVES){/* a big one takes the smallest one's place */let s=0;for(let i=1;i<k;i++)if((u.uWA.value as T.Vector4[])[i].y<(u.uWA.value as T.Vector4[])[s].y)s=i;if((u.uWA.value as T.Vector4[])[s].y>=w.height)continue;(u.uWA.value as T.Vector4[])[s].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[s].set(w.phase,w.side??0);}
     else{(u.uWA.value as T.Vector4[])[k].set(w.t0,w.height,waveSpan(w),w.angle);(u.uWB.value as T.Vector2[])[k].set(w.phase,w.side??0);k++;}top=Math.max(top,w.height);}
   u.uWaves.value=k;if(k)W.touch(0,0,cols-1,Math.ceil(3/cell),14);if(k&&o.bar)W.touch(0,rows-Math.ceil(3/cell),cols-1,rows-1,14);return top;}
 
@@ -170,7 +170,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
   let nS=0;for(let i=0;i<nT;i++)if(sMask[i]){nS++;dry[i]=Math.min(30,Math.max(PHYS_STEP,time-lastSand[i]));lastSand[i]=time;}
   applyNow();stats.tilesW=nW;stats.tilesS=nS;if(!nW&&!nS)return false;/* nothing to draw until the wet sand's next turn */stats.steps++;
   const mainS=nS?fill(gSand,sMask,null,dry):null;
-  if(nW){const main=fill(gWater,W.mask,null),depth=Math.max(PHYS_SEA-FLOOR+top*1.35,deepest+.05),c=Math.sqrt(5*depth);
+  if(nW){const main=fill(gWater,W.mask,null),depth=Math.max(PHYS_SEA-FLOOR+surge,deepest+.12),c=Math.sqrt(5*depth);
    // a wave may not cross more than half a cell a sub-step (0.7 is the bare limit without damping): a giant wave gets more sub-steps, a small one fewer
    const sub=Math.max(1,Math.min(10,Math.ceil(c*PHYS_STEP/(.5*cell)))),dt=PHYS_STEP/sub;stats.sub=sub;M.flow.uniforms.uDt.value=M.depth.uniforms.uDt.value=dt;M.flow.uniforms.uMax.value=Math.min(4,.6*cell/dt);
    for(let k=0;k<sub;k++){M.depth.uniforms.uTime.value=time-PHYS_STEP+dt*(k+1);pass(bind(M.flow),water,W.mask,main);pass(bind(M.depth),water,W.mask,main);}}
