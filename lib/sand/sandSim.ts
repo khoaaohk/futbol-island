@@ -69,6 +69,18 @@ export const TOWER_GOAL=GOAL.r+.84,TOWER_KEEP=GOAL.r+.14,TOWER_GAP=.98;
  * the tower stands on a wall: no ledge to crumble) and the foot. */
 export const towerDrum=(d:number,top:number)=>Math.max(0,Math.min(top,TOWER_SIDE*(TOWER_EDGE-d)));
 export const towerFoot=(d:number)=>{const f=Math.max(0,Math.min(1,(TOWER_FOOT.r-d)/(TOWER_FOOT.r-.42)));return TOWER_FOOT.h*f*f;};
+/** The walls' lines where they still stand (metres), broken where the sea took them: what the Tower tool guides and snaps to. `up` = metres over the beach. */
+export function standingLines(walls:readonly SandWallSeg[],up:(x:number,z:number)=>number):[number,number][][]{const out:[number,number][][]=[];
+ for(const r of wallRuns(walls)){let line:[number,number][]|null=null,len=0;const stop=()=>{if(line&&len<.3)out.pop();line=null;len=0;};
+  for(let q=r.at;q<r.at+r.n;q++){const [x0,z0,x1,z1,size]=walls[q],L=Math.hypot(x1-x0,z1-z0),m=Math.max(1,Math.ceil(L/.12));
+   for(let k=0;k<m;k++){const ax=x0+(x1-x0)*k/m,az=z0+(z1-z0)*k/m,bx=x0+(x1-x0)*(k+1)/m,bz=z0+(z1-z0)*(k+1)/m;if(up((ax+bx)/2,(az+bz)/2)<=WALLS[size].h*.5){stop();continue;}
+    if(!line){line=[[ax,az]];out.push(line);}else if(k>0)line.pop();/* a straight piece needs its two ends only */line.push([bx,bz]);len+=L/m;}}
+  stop();}return out;}
+/** A melted tower's flag whose mound is gone tips over and lies on the sand; once it has lain dry, the next deep wave takes it out to sea. */
+export function layFlags(towers:SandTower[],up:(x:number,z:number)=>number,water:(x:number,z:number)=>number,dt:number){
+ for(let k=towers.length-1;k>=0;k--){const t=towers[k];if(t.alive)continue;if(up(t.x,t.z)>MOUND){if(t.tip)t.tip=Math.max(0,t.tip-dt*2);continue;}
+  t.tip=Math.min(1,(t.tip??0)+dt/.6);if(t.tip<1)continue;const d=water(t.x,t.z);if(d<.02)t.dry=(t.dry??0)+dt;
+  if(t.away||((t.dry??0)>1&&d>.1)){t.away=(t.away??0)+dt/2;t.z=Math.max(1,t.z-dt*.9);if(t.away>=1)towers.splice(k,1);}}}
 /** The recorded pieces as whole walls (index of the first piece, count, metres). */
 export function wallRuns(walls:readonly SandWallSeg[]):{at:number;n:number;len:number}[]{const out:{at:number;n:number;len:number}[]=[];
  walls.forEach((w,i)=>{const q=walls[i-1],r=out[out.length-1],L=Math.hypot(w[2]-w[0],w[3]-w[1]);if(q&&r&&q[4]===w[4]&&Math.hypot(w[0]-q[2],w[1]-q[3])<.03){r.n++;r.len+=L;}else out.push({at:i,n:1,len:L});});return out;}
@@ -242,9 +254,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
  function watch(dt:number,q:SandSea){
   for(const t of towers)if(t.alive&&towerHealth(t)<.55){t.alive=false;/* it melts into a round mound: its core does not stand on as a spike */
    for(let z=gz(t.z-.5);z<=gz(t.z+.5);z++)for(let x=gx(t.x-.5);x<=gx(t.x+.5);x++){const i=z*cols+x;if(Math.hypot((x+.5)*cell-t.x,(z+.5)*cell-t.z)<.45)pack[i]=Math.min(pack[i],.4);}hook?.melt?.(t.x,t.z);}
-  // a flag whose mound is gone tips over and lies on the sand; once it has lain dry, the next deep wave takes it out to sea
-  for(let k=towers.length-1;k>=0;k--){const t=towers[k];if(t.alive)continue;const i=gz(t.z)*cols+gx(t.x),up=h[i]-base[i];if(up>MOUND){if(t.tip)t.tip=Math.max(0,t.tip-dt*2);continue;}
-   t.tip=Math.min(1,(t.tip??0)+dt/.6);if(t.tip<1)continue;if(w[i]<.02)t.dry=(t.dry??0)+dt;if(t.away||((t.dry??0)>1&&w[i]>.1)){t.away=(t.away??0)+dt/2;t.z=Math.max(1,t.z-dt*.9);if(t.away>=1)towers.splice(k,1);}}
+  layFlags(towers,(x,z)=>{const i=gz(z)*cols+gx(x);return h[i]-base[i];},(x,z)=>w[gz(z)*cols+gx(x)],dt);
   const v=q.last;if(v&&v!==seen){seen=v;if(v.big&&watchTo<0)look(v);}
   if(watchTo<0)return;
   let g=0;for(const i of goalCells)g+=w[i];g/=goalCells.length;if(g>GOAL_DEPTH){goalWet+=dt;if(goalWet>.25)wetBall=true;}else goalWet=Math.max(0,goalWet-dt);
@@ -327,12 +337,6 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   if(any){for(let z=1;z<rows-1;z++)for(let x=1;x<cols-1;x++){const i=z*cols+x;dist[i]=Math.min(dist[i],dist[i-1]+1,dist[i-cols]+1,dist[i-cols-1]+D,dist[i-cols+1]+D);}
    for(let z=rows-2;z>0;z--)for(let x=cols-2;x>0;x--){const i=z*cols+x;dist[i]=Math.min(dist[i],dist[i+1]+1,dist[i+cols]+1,dist[i+cols+1]+D,dist[i+cols-1]+D);}}
   let changed=false;for(let i=0;i<n;i++){const u=Math.max(0,Math.min(1,((dist[i]-.5)*cell-GUARD)/GUARD_SOFT)),g=Math.round(u*u*(3-2*u)*255);if(g!==guardMap[i]){guardMap[i]=g;changed=true;}}if(changed)guardRev++;return guardMap;}
- /** The walls' lines where they still stand (metres), broken where the sea took them: what the Tower tool guides and snaps to. */
- function standingLines():[number,number][][]{const out:[number,number][][]=[];for(const r of wallRuns(walls)){let line:[number,number][]|null=null,len=0;const stop=()=>{if(line&&len<.3)out.pop();line=null;len=0;};
-   for(let q=r.at;q<r.at+r.n;q++){const [x0,z0,x1,z1,size]=walls[q],L=Math.hypot(x1-x0,z1-z0),m=Math.max(1,Math.ceil(L/.12)),ok=(x:number,z:number)=>{const i=gz(z)*cols+gx(x);return h[i]-base[i]>WALLS[size].h*.5;};
-    for(let k=0;k<m;k++){const ax=x0+(x1-x0)*k/m,az=z0+(z1-z0)*k/m,bx=x0+(x1-x0)*(k+1)/m,bz=z0+(z1-z0)*(k+1)/m;if(!ok((ax+bx)/2,(az+bz)/2)){stop();continue;}
-     if(!line){line=[[ax,az]];out.push(line);}else if(k>0)line.pop();/* a straight piece needs its two ends only */line.push([bx,bz]);len+=L/m;}}
-   stop();}return out;}
  /** Is this spot a standing wall or tower? A dig or smooth stroke that STARTS on one is meant for it. */
  const onBuilt=(x:number,z:number)=>{const i=gz(z)*cols+gx(x);return pack[i]>.5&&h[i]-base[i]>.1;};
  /** The spade: lower the sand (a moat, a channel). `tx, tz` = its direction (0, 0 = standing still). It leaves walls and towers alone, and does
@@ -382,7 +386,7 @@ export function createSandSim(grid:SandGrid=GRID_FINE){
   get asleep(){return asleep;},get steps(){return steps;},/** the next bigger wave's report, once */takeReport():SandReport|null{return reports.shift()??null;},
   /** sand in the field + in the water (m^3): volume() + lost = added */
   volume(){let a=0;for(let i=0;i<n;i++)a+=h[i]-base[i]+s[i];return a*area;},
-  reset,wake,step,startWaves,stopWaves,bigWave,towerHealth,tower,wall,wallPath,rise,settle,get rising(){return rising.length;},dig,pile,smooth,flagAt,snap,canAdd,canDig,onBuilt,standingLines,guard,get guardRev(){return guardRev;},nearest,towerFits,towerPlace,snapshot,restore,encode,decode,restWater};
+  reset,wake,step,startWaves,stopWaves,bigWave,towerHealth,tower,wall,wallPath,rise,settle,get rising(){return rising.length;},dig,pile,smooth,flagAt,snap,canAdd,canDig,onBuilt,guard,get guardRev(){return guardRev;},nearest,towerFits,towerPlace,snapshot,restore,encode,decode,restWater};
 }
 export type SandSim=ReturnType<typeof createSandSim>;
 /** The byte a cell at exactly beach height encodes to (decode keeps those cells exact). */

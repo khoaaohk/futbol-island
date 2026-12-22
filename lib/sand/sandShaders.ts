@@ -19,22 +19,41 @@
  * draws with tone mapping off).
  */
 import {GROUND_GLSL} from './sandDetail';
+import {PHYS_GROUND_GLSL} from './sandPhysicsCore';/* SAND-9: `PHYS` = the wide GPU engine (sandEnginePhysics.ts): uField holds level, depth, wet, built; uPack how packed; uArea its rectangle */
 
 const FIELD=/* glsl */`
 uniform sampler2D uField,uDetail,uRaw,uFoam;
-uniform float uSea,uTime,uCellM,uDCell,uSwell;
+uniform float uSea,uTime,uCellM,uDCell,uSwell,uAlone;
 uniform vec2 uPlot,uEdge;
 float beach(float z){return z<uPlot.y?max(-1.3,-.5+.1*z):-.5+.1*uPlot.y+.03*min(z-uPlot.y,8.);}
+#ifdef PHYS
+uniform sampler2D uPack;uniform vec4 uArea;
+#define LO uArea.xy
+#define HI (uArea.xy+uArea.zw)
+#define UV(p) (((p)-uArea.xy)/uArea.zw)
+`+PHYS_GROUND_GLSL+/* glsl */`
+#define groundAt(p) sandGround(p)
+#define slopeAt(p) sandGround(p)
+#else
+#define LO vec2(0.)
+#define HI uPlot
+#define UV(p) ((p)/uPlot)
+#define slopeAt(p) beach((p).y)
 `+GROUND_GLSL+/* glsl */`
+#endif
 vec4 fieldAt(vec2 p){
 #ifdef SURFACE
- return texture2D(uField,p/uPlot);
+ return texture2D(uField,UV(p));
 #else
  vec4 r=texture2D(uRaw,clamp(p,vec2(3.5*uCellM,0.),vec2(uPlot.x-3.5*uCellM,uPlot.y))/uPlot);return vec4(r.r+r.g,r.gba);
 #endif
 }
 // built = the sand's height over the untouched slope (what throws a shadow)
-#ifdef DETAIL
+#ifdef PHYS
+vec4 detailAt(vec2 p){return vec4(texture2D(uField,UV(p)).a,texture2D(uPack,UV(p)).b,0.,0.);}
+float builtAt(vec2 p){return texture2D(uField,UV(p)).a;}
+float sandH(vec2 p){return builtAt(p)+groundAt(p);}
+#elif defined(DETAIL)
 vec4 detailAt(vec2 p){return texture2D(uDetail,p/uPlot);}
 float builtAt(vec2 p){return detailAt(p).r;}
 float sandH(vec2 p){return detailAt(p).r+groundAt(p);}
@@ -46,6 +65,11 @@ float builtAt(vec2 p){return sandH(p)-beach(p.y);}
 float depthOver(vec4 f,float h){return f.g<.0015?0.:min(f.r-h,f.g*1.8);}
 `;
 const COMMON=/* glsl */`
+#ifdef PHYS
+#define SEAWARD(p) smoothstep(uArea.y+1.6,uArea.y+2.6,(p).y)
+#else
+#define SEAWARD(p) smoothstep(2.2,2.8,(p).y)
+#endif
 precision highp float;
 uniform vec2 uCell;      // one field texel in uv
 uniform float uWetTo,uAppear;
@@ -113,15 +137,29 @@ vec3 seaLook(vec2 p,float d,vec3 n,vec3 view,vec3 under,float shade,float white)
  c=mix(c,mid,smoothstep(.02,.24,d)*.66);c=mix(c,deep,smoothstep(.2,1.3,d)*.72);
  c*=1.+.9*clamp(dot(n,uSun)-uSun.y,-.16,.16);// a wave's two sides
  c*=1.-.2*shade;
- float spec=pow(max(dot(reflect(-uSun,n),view),0.),90.);c+=vec3(1.)*smoothstep(.35,.7,spec)*.2*(1.-shade);
+ float spec=pow(max(dot(reflect(-uSun,n),view),0.),90.);
+#ifdef PHYS
+ spec*=smoothstep(.45,.75,noise(p*3.7+vec2(uTime*.5,-uTime*.3)));/* a real wave's long flank would shine as one pane: broken into glints */
+#endif
+ c+=vec3(1.)*smoothstep(.35,.7,spec)*.2*(1.-shade);
  return mix(c,vec3(.97,.99,1.)*(1.-.16*shade),white);}
 `;
 const VERT_HEAD=/* glsl */`
 varying vec3 vPos;varying vec3 vWorld;
 `+FIELD;
 export const SAND_VERT=VERT_HEAD+/* glsl */`
-void main(){vec3 p=vec3(position.x,sandH(position.xz),position.z);vPos=p;vec4 w=modelMatrix*vec4(p,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+#ifdef PHYS
+varying vec2 vRise;/* the untouched beach's own slope: worked out a corner, not a pixel */
+#endif
+void main(){
+#ifdef PHYS
+ {float g=groundAt(position.xz);vRise=vec2(groundAt(position.xz+vec2(.1,0.))-g,groundAt(position.xz+vec2(0.,.1))-g)*10.;}
+#endif
+ vec3 p=vec3(position.x,sandH(position.xz),position.z);vPos=p;vec4 w=modelMatrix*vec4(p,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const SAND_FRAG=COMMON+/* glsl */`
+#ifdef PHYS
+varying vec2 vRise;
+#endif
 void main(){dissolve();
  vec2 p=vPos.xz;float px=length(fwidth(vPos));
 #ifdef DETAIL
@@ -129,12 +167,16 @@ void main(){dissolve();
 #else
  float e=uCellM,built=builtAt(p),pk=1.,fresh=0.;
 #endif
+#ifdef PHYS
+ vec3 n=normalize(vec3(builtAt(p-vec2(e,0.))-builtAt(p+vec2(e,0.))-2.*e*vRise.x,2.*e,builtAt(p-vec2(0.,e))-builtAt(p+vec2(0.,e))-2.*e*vRise.y));
+#else
  vec3 n=normalize(vec3(sandH(p-vec2(e,0.))-sandH(p+vec2(e,0.)),2.*e,sandH(p-vec2(0.,e))-sandH(p+vec2(0.,e))));
+#endif
  vec4 f=fieldAt(p);vec3 view=normalize(cameraPosition-vWorld);
  vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*contact(p,built);
 #ifdef SURFACE
  // foam the water left on the sand: a few streaks that fade in half a second
- vec4 fo=texture2D(uFoam,p/uPlot);if(fo.g>.06&&built<.2)c=mix(c,vec3(.96,.98,.97),.55*whiteAt(vec4(0.,fo.gba),p-fo.ba,0.,9.,px));
+ vec4 fo=texture2D(uFoam,UV(p));if(fo.g>.06&&built<.2)c=mix(c,vec3(.96,.98,.97),.55*whiteAt(vec4(0.,fo.gba),p-fo.ba,0.,9.,px));
 #endif
  gl_FragColor=vec4(c,1.);}`;
 // the water's skin lies on the sand where there is none (and is cut away there per pixel), so no edge ever follows the mesh
@@ -151,50 +193,55 @@ void main(){dissolve();
  // the sand under it, shifted by the depth
  vec2 q=p-view.xz/max(view.y,.35)*d*.3+n.xz*d*.3;float b0=builtAt(q),e2=uCellM*.5,b=max(b0,0.);
  vec3 ns=normalize(vec3(builtAt(q-vec2(e2,0.))-b0,e2,builtAt(q-vec2(0.,e2))-b0-.1*e2));
- float sh=shadeAt(p,f.r-beach(p.y));
+ float sh=shadeAt(p,f.r-slopeAt(p));
 #ifdef SURFACE
- vec4 fo=texture2D(uFoam,p/uPlot);
+ vec4 fo=texture2D(uFoam,UV(p));
 #else
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
- fo.rg*=smoothstep(2.2,2.8,p.y);// the sim holds the first metres as open sea
+ fo.rg*=SEAWARD(p);// the sim holds the first metres as open sea
  gl_FragColor=vec4(seaLook(p,d,n,view,sandLook(q,ns,1.-.26*smoothstep(.004,.035,d),sh*.6,b,view,1.,0.,px),sh,whiteAt(fo,p-fo.ba,d,away,px)),1.);}`;
 // beside the plot: q = where this place looks into the plot (mirrored at the side, at most 3 m in, moved along the front's own slope)
 const OUTER_SEA=/* glsl */`
-vec2 insideOf(vec2 p){float o=max(max(-p.x,p.x-uPlot.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<0.?s:p.x>uPlot.x?uPlot.x-s:p.x,clamp(p.y-2.*s*(p.x<0.?uEdge.x:uEdge.y),0.,uPlot.y));}
+vec2 insideOf(vec2 p){vec2 a=LO,b=HI;float o=max(max(a.x-p.x,p.x-b.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<a.x?a.x+s:p.x>b.x?b.x-s:p.x,clamp(p.y-2.*s*(p.x<a.x?uEdge.x:uEdge.y),a.y,b.y));}
 // while the Wave button is held the far sea gathers: a long hump out there grows and creeps in
-float swellAt(vec2 p){float c=-4.6+1.9*uSwell+.4*sin(p.x*.23+.8),u=(p.y-c)/(1.3+.3*sin(p.x*.31));return uSwell*.62*exp(-u*u)*(.85+.15*sin(p.x*.4+2.));}
-float outerDepth(vec2 p,vec4 f,vec2 q){float h=beach(p.y),lv=mix(uSea,f.r,exp(min(p.y,0.)/3.5))+(p.y<0.?swellAt(p):0.),back=max(p.y-uPlot.y,0.);
- return mix(depthOver(f,beach(q.y)),lv-h,smoothstep(.08,.3,f.g))-.05*back;}
+float swellAt(vec2 p){p.y-=LO.y;float c=-4.6+1.9*uSwell+.4*sin(p.x*.23+.8),u=(p.y-c)/(1.3+.3*sin(p.x*.31));return uSwell*.62*exp(-u*u)*(.85+.15*sin(p.x*.4+2.));}
+float outerDepth(vec2 p,vec4 f,vec2 q){float sy=p.y-LO.y,h=slopeAt(p),lv=mix(uSea,f.r,exp(min(sy,0.)/3.5))+(sy<0.?swellAt(p):0.),back=max(p.y-HI.y,0.);
+ return mix(depthOver(f,slopeAt(q)),lv-h,smoothstep(.08,.3,f.g))-.05*back;}
 `;
 export const OUTER_VERT=VERT_HEAD+OUTER_SEA+/* glsl */`
-void main(){vec3 p=position;vec2 q=insideOf(p.xz);float d=outerDepth(p.xz,fieldAt(q),q);p.y=beach(p.z)+max(d,0.)+(d>.002?.012:.002);
- if(p.x>.01&&p.x<uPlot.x-.01&&p.z>.01&&p.z<uPlot.y-.01)p.y-=3.;// under the plot: the plot's own meshes cover it
+void main(){vec3 p=position;vec2 q=insideOf(p.xz);float d=outerDepth(p.xz,fieldAt(q),q);p.y=slopeAt(p.xz)+max(d,0.)+(d>.002?.012:.002);
+ if(p.x>LO.x+.01&&p.x<HI.x-.01&&p.z>LO.y+.01&&p.z<HI.y-.01)p.y-=3.;// under the plot: the plot's own meshes cover it
  vPos=p;vec4 w=modelMatrix*vec4(p,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const OUTER_FRAG=COMMON+OUTER_SEA+/* glsl */`
 void main(){dissolve();
- vec2 p=vPos.xz,q=insideOf(p);if(min(min(p.x,uPlot.x-p.x),min(p.y,uPlot.y-p.y))>.05)discard;/* the skirt under the plot's rim closes the seam, no more */
+ vec2 p=vPos.xz,q=insideOf(p);if(min(min(p.x-LO.x,HI.x-p.x),min(p.y-LO.y,HI.y-p.y))>.05)discard;/* the skirt under the plot's rim closes the seam, no more */
 vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
  // the rim: sand fades into the island's own beach within 8.5 m, the sea goes on to the edge of the picture (SAND-6: the island's shallows
  // and beach showed through as a pale haze in the far corner). Inland it ends within 4.5 m: the railway runs 5 m behind two of the beaches
- float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,p.y)),side=max(max(-p.x,p.x-uPlot.x),0.);
- float a=(1.-smoothstep(mix(3.5,22.,far),mix(8.5,32.,far),side))*(1.-smoothstep(1.8,4.5,p.y-uPlot.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
+ float far=smoothstep(.0,.05,d)*(1.-smoothstep(4.,8.,p.y)),side=max(max(LO.x-p.x,p.x-HI.x),0.);
+#ifdef PHYS
+#define RIM vec2(.2,1.6)
+#else
+#define RIM vec2(1.8,4.5)
+#endif
+ float a=(1.-smoothstep(mix(mix(3.5,18.,uAlone),22.,far),mix(mix(8.5,28.,uAlone),32.,far),side))*(1.-smoothstep(mix(RIM.x,10.,uAlone),mix(RIM.y,12.8,uAlone),p.y-HI.y))*(1.-smoothstep(28.,44.,-p.y));if(a<.004)discard;
  vec3 view=normalize(cameraPosition-vWorld),n=normalize(vec3(0.,1.,-.1)),c;
 #ifdef SURFACE
- vec4 fo=texture2D(uFoam,q/uPlot);if(p.x<0.||p.x>uPlot.x)fo.b=-fo.b;
+ vec4 fo=texture2D(uFoam,UV(q));if(p.x<LO.x||p.x>HI.x)fo.b=-fo.b;
 #else
  vec4 fo=vec4(f.a,f.a,0.,0.);
 #endif
- fo.rg*=smoothstep(2.2,2.8,q.y);
- if(d>.004){float flip=p.x<0.||p.x>uPlot.x?-1.:1.;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
-  vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(p.y,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y+(p.y<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
+ fo.rg*=SEAWARD(q);
+ if(d>.004){float flip=p.x<LO.x||p.x>HI.x?-1.:1.,sy=p.y-LO.y;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
+  vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(sy,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y+(sy<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
   float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
   c=seaLook(p,d,nw,view,sandLook(p,n,1.-.26*smoothstep(.004,.035,d),0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px));}
  else c=sandLook(p,n,f.b,0.,0.,view,0.,0.,px);
  // the rim fades into the island's own beach and sea
  gl_FragColor=vec4(c,a);}`;
 // SAND-4: towers. The drum is a mesh (a height field cannot draw a clean one), its sand is sandLook, as the walls'
-export const TOWER_VERT=/* glsl */`
+export const DRUM_VERT=/* glsl */`
 varying vec3 vPos;varying vec3 vWorld;varying vec3 vN;
 void main(){
  mat4 m=mat4(1.);
@@ -210,7 +257,7 @@ void main(){
 export const TOWER_FRAG=COMMON+/* glsl */`
 varying vec3 vN;
 void main(){dissolve();
- vec2 p=vPos.xz;float built=vPos.y-beach(p.y),px=length(fwidth(vPos));vec3 n=normalize(vN);
+ vec2 p=vPos.xz;float built=vPos.y-slopeAt(p),px=length(fwidth(vPos));vec3 n=normalize(vN);
  float e=vPos.y*19.,g=1.-smoothstep(.006,.02,px);n=normalize(n+.22*g*vec3(noise(vec2(p.y*17.,e))-.5,0.,noise(vec2(p.x*17.,e+5.))-.5));
  float wet=fieldAt(p).b,foot=vPos.y-sandH(p+normalize(n.xz+1e-4)*.1);
  wet=max(wet,fieldAt(p+normalize(n.xz+1e-4)*.16).b*(1.-smoothstep(.02,.22,foot+.06*noise(p*9.))));// damp climbs into its foot
