@@ -106,9 +106,8 @@ function barPreview(p:SandPreset):PreviewField{const E=PREVIEW.step,x0=3.5,z0=5,
  return {x0,z0,nx,nz,bump,walls,up,loose:()=>0,pack:()=>1,area:{x0,z0,w:9,d:9},towers:p.towers.map(([x,z,flag])=>({x,z,g:groundAt(x,z),h:TOWER.h,flag,alive:true}))};}
 /** The castle that stands at this beach on the island: always its starting one. */
 export function previewField(spot:SandSpot):PreviewField{const g=previewSteps(spot);for(;;){const r=g.next();if(r.done)return r.value;}}
-/** The same a little at a time, so that a castle that comes near never holds up a frame (coral-cay's moat was 50 ms in one piece). null = not wanted any more. */
-export async function previewFieldSoon(spot:SandSpot,wanted:()=>boolean,ms=3):Promise<PreviewField|null>{const g=previewSteps(spot);for(;;){const t=performance.now();do{const r=g.next();if(r.done)return r.value;}while(performance.now()-t<ms);await new Promise<void>(f=>{if(document.hidden)setTimeout(f,16);else requestAnimationFrame(()=>f());});if(!wanted())return null;}}
-function* previewSteps(spot:SandSpot):Generator<void,PreviewField,void>{
+/** The same in pieces, for whoever spreads it over frames (sandIsland.ts). */
+export function* previewSteps(spot:SandSpot):Generator<void,PreviewField,void>{
  if(spot.bar)return barPreview(spot.preset);
  const sim=createSandSim(GRID_LIGHT);yield;let loose:(x:number,z:number)=>number=()=>0;yield* presetSteps(sim,spot.preset,()=>{loose=simUp(sim);});yield;
  const nx=Math.round((PREVIEW.x1-PREVIEW.x0)/PREVIEW.step)+1,nz=Math.round((PREVIEW.z1-PREVIEW.z0)/PREVIEW.step)+1,bump=new Float32Array(nx*nz),{cols,rows}=sim.grid;
