@@ -11,6 +11,7 @@
 //  9. a line with a child's wobble needs few pieces; joined pieces are found again after a save's rounding
 // 10. the GPU stamp (sandDetail.ts) takes every shape constant from the sim (no second copy to drift)
 // 11. sandPlan.ts records a dab in a small square only: undo still takes every grain back
+// 12. digging beside a dry wall or tower never fells it (all grids, moats .5 to 1.2 m in front); a dig that starts on it does cut it
 // Run: node tests/sand-tools.cjs
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module'),ts=require('typescript');
@@ -69,5 +70,12 @@ ok('10 one formula',()=>{const f=fs.readFileSync(path.join(ROOT,'lib/sand/sandDe
 
 ok('11 the plan sees every grain a brush moves',()=>{const Q=require(path.join(ROOT,'lib/sand/sandPlan.ts'));for(const g of GRIDS)for(const tool of ['dig','pile','smooth']){const sim=S.createSandSim(g);sim.pile(6,7,.42,.4);sim.pile(15.5,11,.42,.2);const plan=Q.createSandPlan(sim,true),h=sim.h.slice();
   plan.begin();for(let i=0;i<30;i++)sim[tool](4+i*.4,7+(i%5)*.9,tool==='smooth'?.6:.42,tool==='smooth'?1:.1,1,0);plan.end(true);assert.ok(plan.undo());let m=0;for(let i=0;i<h.length;i++)m=Math.max(m,Math.abs(sim.h[i]-h[i]));assert.ok(m<1e-5,`${tool} ${g.cols}: undo leaves nothing behind (${m})`);}});
+
+ok('12 a moat never fells a dry wall',()=>{const Q=require(path.join(ROOT,'lib/sand/sandSpots.ts'));for(const g of GRIDS)for(const id of ['north-west','north-east'])for(const off of [.5,.7,.9,1.2]){const sim=S.createSandSim(g);Q.applyPreset(sim,Q.sandSpot(id).preset);
+  const t=[...sim.towers].sort((a,b)=>a.x-b.x),x0=t[0].x,x1=t[t.length-1].x,z=t[1].z;sim.wallPath(t.map(q=>[q.x,q.z]),'m');for(let i=0;i<60;i++)sim.step(1/30);const a=sim.h.slice(),firm=a.map((v,i)=>sim.pack[i]>.6&&v-sim.base[i]>.2?1:0);
+  const n=Math.ceil((x1-x0)/.1);for(let i=0;i<=n;i++)sim.dig(x0+(x1-x0)*i/n,z-off,.46,.32/(1.067*.46)*(x1-x0)/n,1,0);for(let i=0;i<600;i++){sim.wake();sim.step(1/30);}
+  let m=0,low=0;for(let i=0;i<a.length;i++){if(firm[i])m=Math.max(m,a[i]-sim.h[i]);low=Math.min(low,sim.h[i]-sim.base[i]);}assert.ok(m<=.02,`${g.cols} ${id}, moat ${off} m in front: the wall lost ${m.toFixed(3)} m in 20 s`);assert.ok(low<(off<.6?-.1:-.2),`${g.cols} ${id} ${off}: still a moat (${low.toFixed(2)})`);
+  for(const q of sim.towers)assert.ok(q.alive&&sim.towerHealth(q)>.97);
+  const y=up(sim,(x0+x1)/2,z);sim.dig((x0+x1)/2,z,.46,.18);assert.ok(up(sim,(x0+x1)/2,z)>y-.001,'passing over a wall leaves it');sim.dig((x0+x1)/2,z,.46,.18,0,0,true);assert.ok(up(sim,(x0+x1)/2,z)<y-.1,'a dig that starts on it cuts it');}});
 
 console.log(`sand-tools: ${passed} checks passed`);
