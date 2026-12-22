@@ -449,14 +449,14 @@ void main(){
 export const TOWER_VERT=VERT_HEAD+DRUM_AT+/* glsl */`
 varying vec3 vN;
 void main(){
- vec4 q=instanceMatrix*vec4(position,1.);vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
- vec2 e=r>1e-4?a/r:vec2(0.);a+=e*.006*(sin(q.x*21.+q.z*13.+c.x*5.)+sin(q.z*27.-q.y*17.+c.y*3.));/* patted by hand: no edge is quite even */if(position.y>1.001){float t=floor(atan(position.x,position.z)/1.0471976+.5)*1.0471976;e=vec2(sin(t),cos(t));r=.31;}/* a battlement sinks as one piece, never as fins *//* the core, and the rim with some slack: the field's cells are 5-8 cm */float rs=position.y>1.001?.42:r,lim=min(sandH(c+e*min(rs*.4,.15))+.04,sandH(c+e*min(rs*.62,.25))+.2),gone=top-lim;{float s=.24*smoothstep(.5,.78,gone/max(.1,top-g));lim-=s;gone+=s;}/* most of it gone: the drum leaves the rest to the sand, a soft mound with no rim */
+ vec4 q=instanceMatrix*vec4(position,1.);float S=length(instanceMatrix[0].xyz);/* SAND-24: 1, a small tower .65 */vec2 c=instanceMatrix[3].xz,a=q.xz-c;float r=length(a),foot=instanceMatrix[3].y,top=foot+instanceMatrix[1].y,g=groundAt(c);
+ vec2 e=r>1e-4?a/r:vec2(0.);a+=e*.006*(sin(q.x*21.+q.z*13.+c.x*5.)+sin(q.z*27.-q.y*17.+c.y*3.));/* patted by hand: no edge is quite even */if(position.y>1.001){float t=floor(atan(position.x,position.z)/1.0471976+.5)*1.0471976;e=vec2(sin(t),cos(t));r=.31*S;}/* a battlement sinks as one piece, never as fins *//* the core, and the rim with some slack: the field's cells are 5-8 cm */float rs=position.y>1.001?.42*S:r,lim=min(sandH(c+e*min(rs*.4,.15*S))+.04,sandH(c+e*min(rs*.62,.25*S))+.2*S),gone=top-lim;{float s=.24*S*smoothstep(.5,.78,gone/max(.1,top-g));lim-=s;gone+=s;}/* most of it gone: the drum leaves the rest to the sand, a soft mound with no rim */
  // the side: how much sand is left at its middle radius, against a whole drum
- float side=builtAt(c+e*.33),whole=min(.44,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,whole-side)*smoothstep(.0,.05,r):0.;
+ float side=builtAt(c+e*.33*S),whole=min(.44*S,max(.05,top-.04-g)),thin=r>.02?smoothstep(.17,.42,(whole-side)/S)*smoothstep(.0,.05,r):0.;
  q.xz=c+a*(1.-.34*thin);
  float body=min(q.y,top),crown=max(0.,q.y-top)*(1.-smoothstep(.015,.09,gone));
  q.y=min(body,lim-.07*smoothstep(.03,.16,gone))+crown;
- /* SAND-12: once one side has gone, the whole drum gives way to the sand's own surface, or its other half stands there as a thin shell */{float full=min(.5,max(.05,top-.04-g)),l=min(min(builtAt(c+vec2(.3,0.)),builtAt(c-vec2(.3,0.))),min(builtAt(c+vec2(0.,.3)),builtAt(c-vec2(0.,.3)))),m=smoothstep(.06,.2,full-l);q.y=mix(q.y,min(q.y,sandH(q.xz)-.06-.6*smoothstep(.7,1.,m)),m);gone=max(gone,m*.2);}
+ /* SAND-12: once one side has gone, the whole drum gives way to the sand's own surface, or its other half stands there as a thin shell */{float full=min(.5*S,max(.05,top-.04-g)),R=.3*S,l=min(min(builtAt(c+vec2(R,0.)),builtAt(c-vec2(R,0.))),min(builtAt(c+vec2(0.,R)),builtAt(c-vec2(0.,R)))),m=smoothstep(.06,.2,(full-l)/S);q.y=mix(q.y,min(q.y,sandH(q.xz)-.06-.6*smoothstep(.7,1.,m)),m);gone=max(gone,m*.2);}
  vec3 n=normalize(mat3(instanceMatrix)*normal);float k=smoothstep(.02,.12,gone);
  if(k>0.){float d=.09;vec2 p=q.xz;n=normalize(mix(n,normalize(vec3(sandH(p-vec2(d,0.))-sandH(p+vec2(d,0.)),2.*d,sandH(p-vec2(0.,d))-sandH(p+vec2(0.,d)))),k));}
  vN=n*(1.+4.*smoothstep(.0,.05,gone));/* longer = worn: TOWER_FRAG cuts nothing out of it */// SAND-4's sand (TOWER_FRAG) lights it and wets its foot

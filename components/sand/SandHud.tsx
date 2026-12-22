@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,useSyncExternalStore,type CSSProperties,type MouseEvent,type PointerEvent} from 'react';
 import {DoneButton} from '../DoneButton';
-import type {SandRoom,SandTool} from '@/lib/sand/sandRoom';
+import type {SandChoice,SandKit,SandRoom} from '@/lib/sand/sandRoom';
 import {handLine} from '@/lib/sand/sandSpots';
 import styles from './SandHud.module.css';
 /**
@@ -12,12 +12,18 @@ import styles from './SandHud.module.css';
  * football line about once a minute, just above the tools. One finger builds, two fingers move the camera (sandRoom.ts).
  */
 const S='#f2cf8a',D='#cf9c50',L='#fbe6b4',I='#4a3520',SEA='#4fb0c6',F='#e5604d';
-const TOOLS:{id:SandTool;label:string;icon:JSX.Element}[]=[
- {id:'wall',label:'Wall',icon:<><path fill={D} d="M4 38h40v4H4z"/><path fill={S} d="M5 20h7v5h6v-5h7v5h6v-5h7v5h5v13H5z"/><path fill={L} d="M5 20h7v3H5zM18 20h7v3h-7zM31 20h7v3h-7z"/><path fill={D} d="M12 25h6v3h-6zM25 25h6v3h-6zM38 25h5v3h-5z"/></>},
- {id:'tower',label:'Tower',icon:<><path fill={D} d="M7 40h34v3H7z"/><path fill={S} d="M13 40l3-19h-3v-7h5v3h4v-3h5v3h4v-3h4v7h-3l3 19z"/><path fill={D} d="M27 21h5l3 19h-6zM21 40v-6a3 3 0 016 0v6z"/><path fill={I} d="M23 3h2v14h-2z"/><path fill={F} d="M25 3l10 4-10 4z"/></>},
- {id:'dig',label:'Dig',icon:<><path fill={S} d="M3 28h42v14H3z"/><path fill={D} d="M8 28h26c-1 7-5 10-13 10S9 35 8 28z"/><path fill={SEA} d="M11 33h20c-2 4-5 5-10 5s-8-1-10-5z"/><path fill={I} d="M37 4l4 3-13 18-4-3z"/><path fill={I} d="M34 2l10 7-2 3-10-7z"/><path fill={F} d="M21 17l12 9-6 7c-5 2-10 0-13-5z"/></>},
- {id:'pile',label:'Pile',icon:<><path fill={S} d="M3 42c7-3 9-20 19-20 11 0 14 17 23 20z"/><path fill={D} d="M22 22c11 0 14 17 23 20H29c-3-6-3-14-7-20z"/><g fill={S}><circle cx="22" cy="16" r="2.4"/><circle cx="17" cy="9" r="2"/><circle cx="26" cy="8" r="2.4"/><circle cx="22" cy="3" r="1.7"/></g></>},
- {id:'smooth',label:'Smooth',icon:<><path fill={S} d="M3 30h42v12H3z"/><path fill={D} d="M26 30h19v12H26c4-3-4-6 0-12z" opacity=".55"/><path fill={L} d="M5 33h17v2H5zM5 38h20v2H5z"/><path fill={F} d="M17 23h26v7H17z"/><path fill={I} d="M23 14h14a3 3 0 013 3v6h-4v-5H24v5h-4v-6a3 3 0 013-3z"/></>},
+/** SAND-24 (owner, Dec 22): each tool makes two things; the button wears the picture of the one that is chosen. */
+const TOOLS:{id:SandKit;label:string;of:readonly [{label:string;icon:JSX.Element},{label:string;icon:JSX.Element}]}[]=[
+ {id:'wall',label:'Wall',of:[{label:'Castle wall',icon:<><path fill={D} d="M4 38h40v4H4z"/><path fill={S} d="M5 20h7v5h6v-5h7v5h6v-5h7v5h5v13H5z"/><path fill={L} d="M5 20h7v3H5zM18 20h7v3h-7zM31 20h7v3h-7z"/><path fill={D} d="M12 25h6v3h-6zM25 25h6v3h-6zM38 25h5v3h-5z"/></>},
+  {label:'Big wall',icon:<><path fill={D} d="M1 40h46v4H1z"/><path fill={S} d="M2 7h11v7h6V7h10v7h6V7h11v33H2z"/><path fill={L} d="M2 7h11v4H2zM19 7h10v4H19zM35 7h11v4H35z"/><path fill={D} d="M9 19h9v4H9zM25 19h9v4h-9zM2 27h7v4H2zM17 27h9v4h-9zM34 27h9v4h-9zM9 35h9v3H9zM25 35h9v3h-9z"/></>}]},
+ {id:'tower',label:'Tower',of:[{label:'Tower',icon:<><path fill={D} d="M7 40h34v3H7z"/><path fill={S} d="M13 40l3-19h-3v-7h5v3h4v-3h5v3h4v-3h4v7h-3l3 19z"/><path fill={D} d="M27 21h5l3 19h-6zM21 40v-6a3 3 0 016 0v6z"/><path fill={I} d="M23 3h2v14h-2z"/><path fill={F} d="M25 3l10 4-10 4z"/></>},
+  {label:'Small tower',icon:<><path fill={D} d="M10 41h28v3H10z"/><path fill={S} d="M16 41l2-12h-2v-5h3.5v2H23v-2h3v2h3.5v-2H33v5h-2l2 12z"/><path fill={D} d="M27 29h4l2 12h-5zM22 41v-3.5a2 2 0 014 0V41z"/><path fill={I} d="M23.6 14h1.8v12h-1.8z"/><path fill={F} d="M25.4 14l7.6 3-7.6 3z"/></>}]},
+ {id:'dig',label:'Dig',of:[{label:'Big shovel',icon:<><path fill={S} d="M3 28h42v14H3z"/><path fill={D} d="M8 28h26c-1 7-5 10-13 10S9 35 8 28z"/><path fill={SEA} d="M11 33h20c-2 4-5 5-10 5s-8-1-10-5z"/><path fill={I} d="M37 4l4 3-13 18-4-3z"/><path fill={I} d="M34 2l10 7-2 3-10-7z"/><path fill={F} d="M21 17l12 9-6 7c-5 2-10 0-13-5z"/></>},
+  {label:'Small shovel',icon:<><path fill={S} d="M3 30h42v13H3z"/><path fill={D} d="M13 30h13c0 6-2 11-6.5 11S13 36 13 30z"/><path fill={I} d="M33.5 6.5l3.6 2.8-9.2 12-3.6-2.8z"/><path fill={F} d="M36 1.5a3 3 0 014.2-.5l1.4 1.1a3 3 0 01.5 4.2l-4.6 5.9-6-4.8z"/><path fill="#8fa3ad" d="M21.5 17l8 6.2-4.5 6.3c-2.5 3.5-6 6.2-8.5 6.7-.7-3 .6-8.5 2.5-12.2z"/></>}]},
+ {id:'pile',label:'Pile',of:[{label:'Hill',icon:<><path fill={S} d="M3 42c7-3 9-20 19-20 11 0 14 17 23 20z"/><path fill={D} d="M22 22c11 0 14 17 23 20H29c-3-6-3-14-7-20z"/><g fill={S}><circle cx="22" cy="16" r="2.4"/><circle cx="17" cy="9" r="2"/><circle cx="26" cy="8" r="2.4"/><circle cx="22" cy="3" r="1.7"/></g></>},
+  {label:'Handful',icon:<><path fill={S} d="M12 43c4-2 6-10 12-10s8 8 12 10z"/><path fill={D} d="M24 33c6 0 8 8 12 10h-9c-1-4 0-7-3-10z"/><g fill={S}><circle cx="24" cy="28" r="1.9"/><circle cx="20.5" cy="24" r="1.5"/><circle cx="27" cy="23.5" r="1.7"/></g><path fill="#fff8e6" stroke={I} strokeWidth="2.4" strokeLinejoin="round" d="M6 7c4-3 9-4 14-3l13 3c3 1 3 4 0 4.5l-7-.5 8 3c3 1 2 4.5-1 4.3-5-.3-9 .7-14 .2-5-.5-9-2-13-2.5z"/></>}]},
+ {id:'smooth',label:'Smooth',of:[{label:'Smooth',icon:<><path fill={S} d="M3 30h42v12H3z"/><path fill={D} d="M26 30h19v12H26c4-3-4-6 0-12z" opacity=".55"/><path fill={L} d="M5 33h17v2H5zM5 38h20v2H5z"/><path fill={F} d="M17 23h26v7H17z"/><path fill={I} d="M23 14h14a3 3 0 013 3v6h-4v-5H24v5h-4v-6a3 3 0 013-3z"/></>},
+  {label:'Rake',icon:<><path fill={S} d="M3 22h42v21H3z"/><path fill={D} d="M9 27h3v16H9zM16 27h3v16h-3zM23 27h3v16h-3zM30 27h3v16h-3zM37 27h3v16h-3z"/><path fill={I} d="M23 2h3v16h-3z"/><path fill={F} d="M7 16h35v5H7zM9 20h3v7H9zM16 20h3v7h-3zM23 20h3v7h-3zM30 20h3v7h-3zM37 20h3v7h-3z"/></>}]},
 ];
 /** The island's own camera button's icon (TrainRideHud.tsx). */
 const LINE={fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round',strokeLinejoin:'round'} as const;
@@ -56,7 +62,9 @@ export default function SandHud({room}:{room:SandRoom}){
   {play&&<footer className={styles.bottom}>
    <div role="status" className={styles.say}>{v.coach&&<p className={styles.coach} data-sand-coach="">{v.coach}</p>}</div>
    {/* SAND-10: a flag is in the hand: drop it here and it is gone (Undo brings it back) */v.bin&&<div ref={room.bin} className={styles.bin} data-sand-bin={v.bin.hot?'hot':'open'} role="img" aria-label="Bin"><svg viewBox="0 0 48 48" aria-hidden="true">{v.bin.hot&&<><path fill={I} d="M22 6h2.4v22H22z"/><path fill={v.bin.colour} d="M24.4 6 37 11l-12.6 5z"/></>}<g className={styles.lid}><path fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" d="M9 15h30M20 15v-4h8v4"/></g><path fill="currentColor" d="M12 20h24l-2.2 20a3 3 0 01-3 2.7H17.2a3 3 0 01-3-2.7z"/><path stroke={v.bin.hot?'#f0876a':'#fff4d6'} strokeWidth="2.6" strokeLinecap="round" d="M20 26l.8 10M28 26l-.8 10"/></svg></div>}
-   <nav className={styles.tools} aria-label="Tools" data-away={v.bin?'':undefined}>{TOOLS.map(t=><button key={t.id} type="button" data-sand-tool={t.id} aria-pressed={v.tool===t.id} {...press(()=>room.setTool(t.id))}><svg viewBox="0 0 48 46" aria-hidden="true">{t.icon}</svg><span>{t.label}</span></button>)}</nav>
+   <nav className={styles.tools} aria-label="Tools" data-away={v.bin?'':undefined}>{TOOLS.map(t=>{const now=v.choice[t.id],open=v.pair===t.id;return <div key={t.id} className={styles.tool}>
+    {open&&<div className={styles.pair} role="group" aria-label={`${t.label}: two kinds`} data-sand-pair={t.id}>{t.of.map((o,i)=><button key={o.label} type="button" data-sand-choice={i} aria-pressed={now===i} {...press(()=>room.choose(t.id,i as SandChoice))}><i><svg viewBox="0 0 48 46" aria-hidden="true">{o.icon}</svg></i><span>{o.label}</span></button>)}</div>}
+    <button type="button" className={styles.pick} data-sand-tool={t.id} aria-pressed={v.tool===t.id} aria-expanded={open} aria-label={`${t.label}, ${t.of[now].label}`} {...press(()=>room.tapTool(t.id))}><svg viewBox="0 0 48 46" aria-hidden="true">{t.of[now].icon}</svg><span>{t.label}</span></button></div>;})}</nav>
   </footer>}
  </div>;
 }
