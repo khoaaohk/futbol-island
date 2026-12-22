@@ -3,14 +3,17 @@
 .root{position:fixed;inset:0;z-index:40;overflow:hidden;color:#1f4638;font-family:var(--btn-font,"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif);
  --paper:#fff4d6;--ink:#1f4638;--coral:#f0876a;--coral-deep:#b85f47;--paper-deep:#d9bf85;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .surface{position:absolute;inset:0;touch-action:none;cursor:crosshair}
-.top{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
-.top>*{pointer-events:auto}
+/* Camera | Undo Wave Reset, in the middle of the screen | Done; on a very narrow phone the group gives way instead of overlapping */
+.top{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:minmax(min-content,1fr) auto minmax(min-content,1fr);align-items:center;gap:6px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
+.top>button{pointer-events:auto}
+.group{position:relative;display:flex;align-items:center;gap:6px;pointer-events:none}
+.group>button{pointer-events:auto}
 .round{display:grid;place-items:center;flex:0 0 auto;width:48px;height:48px;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--paper-deep);cursor:pointer}
 .round svg{width:26px;height:26px}
 .round:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--paper-deep)}
 .round:disabled{color:#1f463866;cursor:default}
 /* the game's own Done button, 48 px high here */
-.top .done.done.done{--navigation-width:92px;height:48px!important;min-height:48px!important;margin-left:auto;font-size:17px;line-height:1;font-weight:800}
+.top .done.done.done{--navigation-width:76px;height:48px!important;min-height:48px!important;justify-self:end;font-size:17px;line-height:1;font-weight:800}
 .top .done.done.done[data-closing=true]{width:48px!important}
 .bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;gap:16px 10px;padding:0 max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));pointer-events:none}
 .tools{display:flex;justify-content:center;gap:8px;width:100%}
@@ -27,21 +30,21 @@
 .bin[data-sand-bin=hot] .lid{transform:translate(3px,-3px) rotate(38deg)}
 @keyframes binIn{from{opacity:0;transform:scale(.6)}}
 .say{flex:1 1 0;min-width:0;display:flex;justify-content:center;pointer-events:none}
-/* the Wave button: apart from the tools, above their right end on a phone, in the corner on a wide screen. Held, water rises in it and it
-   grows a little; full, it wobbles and waits; after a wave it rests and fills up again. */
+/* the Wave button: the middle of the top row. Held, water rises in it and it grows a little; full, it wobbles and waits; after a wave
+   it rests and fills up again. */
 .waveBox{position:relative;flex:0 0 auto;pointer-events:auto}
-.wave{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;height:76px;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:#a9dce6;color:#12382d;box-shadow:0 3px 0 #3f8ea3;font:inherit;font-size:14px;line-height:1;font-weight:800;white-space:nowrap;cursor:pointer;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.wave{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:66px;height:66px;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:#a9dce6;color:#12382d;box-shadow:0 3px 0 #3f8ea3;font:inherit;font-size:14px;line-height:1;font-weight:800;white-space:nowrap;cursor:pointer;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .wave>*{position:relative;pointer-events:none}
-.wave svg{width:38px;height:32px}
+.wave svg{width:33px;height:27px}
 .wave::before{content:"";position:absolute;inset:0;background:#5fbcd1;transform:scaleY(0);transform-origin:50% 100%}
 .wave[data-sand-wave=charging]{animation:grow 3s ease-out both,wobble .6s ease-in-out 3s infinite}
 .wave[data-sand-wave=charging]::before{animation:fill 2.85s linear .15s both}
 .wave[data-sand-wave=resting]{background:var(--paper);cursor:default}
 .wave[data-sand-wave=resting]::before{background:#a9dce6;animation:fill var(--rest,6s) linear both}
 /* once per device: Hold (the Wave button), Undo brings it back (after the first giant wave) */
-.bubble{position:absolute;right:0;left:0;bottom:calc(100% + 12px);width:max-content;margin:0 auto;padding:9px 14px;border-radius:14px;background:var(--ink);color:#fff8e6;font-size:15px;line-height:1;font-weight:800;pointer-events:none}
-.bubble::after{content:"";position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid transparent;border-top-color:var(--ink);border-bottom:0}
-.tip{flex:0 1 auto;min-width:0;margin:0;color:var(--ink);background:var(--paper);border-radius:14px;padding:9px 6px;font-size:13px;line-height:1.15;font-weight:800;text-align:center;text-wrap:balance;pointer-events:none}
+.bubble{position:absolute;right:0;left:0;top:calc(100% + 14px);width:max-content;margin:0 auto;padding:9px 14px;border-radius:14px;background:var(--ink);color:#fff8e6;font-size:15px;line-height:1;font-weight:800;pointer-events:none}
+.bubble::after{content:"";position:absolute;left:50%;bottom:100%;margin-left:-7px;border:7px solid transparent;border-bottom-color:var(--ink);border-top:0}
+.tip{position:absolute;left:50%;top:calc(100% + 12px);transform:translateX(-50%);width:max-content;margin:0;color:var(--ink);background:var(--paper);border-radius:14px;padding:9px 14px;font-size:14px;line-height:1.15;font-weight:800;text-align:center;text-wrap:balance;pointer-events:none}
 .round[data-hint]{box-shadow:0 0 0 4px var(--coral)}
 @keyframes grow{to{transform:scale(1.14)}}
 @keyframes wobble{0%,100%{transform:scale(1.14)}25%{transform:scale(1.14) rotate(-3deg)}75%{transform:scale(1.14) rotate(3deg)}}
@@ -55,6 +58,6 @@
 @keyframes line{0%,8%{transform:rotate(var(--turn)) scaleX(0);opacity:1}65%,86%{transform:rotate(var(--turn)) scaleX(1);opacity:1}100%{transform:rotate(var(--turn)) scaleX(1);opacity:0}}
 @keyframes draw{0%{transform:none;opacity:0}8%{transform:none;opacity:1}65%,86%{transform:translate(var(--dx),var(--dy));opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
-@media(min-width:760px){.waveBox{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}.wave{width:88px;height:88px;font-size:14px}.wave svg{width:44px;height:37px}}
+@media(min-width:760px){.top,.group{gap:12px}.top .done.done.done{--navigation-width:92px}.wave{width:76px;height:76px}.wave svg{width:38px;height:32px}}
 @media(max-height:460px){.bottom{gap:10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.tools button{height:62px}.tools svg{height:32px}}
 @media(prefers-reduced-motion:reduce){.coach,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.tools button,.bin,.lid{transition:none}.bin{animation:none}}
