@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
+import {useEffect,useRef,useState,useSyncExternalStore,type CSSProperties,type MouseEvent,type PointerEvent} from 'react';
 import {DoneButton} from '../DoneButton';
 import type {SandRoom,SandTool} from '@/lib/sand/sandRoom';
 import {SandGoalCard} from './SandGoalCard';/* SAND-7 */
@@ -22,7 +22,7 @@ const TOOLS:{id:SandTool;label:string;icon:JSX.Element}[]=[
 /** The island's own camera button's icon (TrainRideHud.tsx). */
 const LINE={fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round',strokeLinejoin:'round'} as const;
 /** The hand's line on the plot (metres), in front of the castle. */
-const HAND_LINE=[[6,6.2],[10,6.2]] as const,FINGER=38;
+const HAND_LINE=[[6,6.2],[10,6.2]] as const,FINGER=28/* = FINGER_AHEAD in sandRoom.ts */;
 
 function Hand({room}:{room:SandRoom}){
  const [at,setAt]=useState<CSSProperties|null>(null);
@@ -32,6 +32,8 @@ function Hand({room}:{room:SandRoom}){
   place();window.addEventListener('resize',place);return()=>window.removeEventListener('resize',place);},[room]);
  return at&&<div className={styles.hand} style={at} aria-hidden="true" data-sand-hand=""><i/><svg viewBox="0 0 48 56"><path fill="#fff8e6" stroke={I} strokeWidth="2.6" strokeLinejoin="round" d="M13 4c3 0 5 2 5 5v15l3-1c2-1 4 0 5 2 2-1 5 0 5 3 3-1 6 1 6 4v9c0 8-5 13-13 13-6 0-9-3-12-8L4 33c-2-4 2-7 5-4l-1-20c0-3 2-5 5-5z"/></svg></div>;}
 
+/** SAND-4: these buttons act when they go DOWN (a tap feels immediate). A keyboard's or a screen reader's press has no pointer: its click does it. */
+const press=(f:()=>void)=>({onPointerDown:(e:PointerEvent)=>{if(e.button===0)f();},onClick:(e:MouseEvent)=>{if(e.detail===0)f();}});
 export default function SandHud({room}:{room:SandRoom}){
  const v=useSyncExternalStore(room.subscribe,()=>room.view,()=>room.view),surface=useRef<HTMLDivElement>(null);
  useEffect(()=>{room.attach(surface.current);return()=>room.attach(null);},[room]);
@@ -41,7 +43,7 @@ export default function SandHud({room}:{room:SandRoom}){
   {play&&v.hand&&<Hand room={room}/>}
   {play&&<header className={styles.top}>
    <button type="button" className={styles.round} data-sand-view="" aria-label="Change view" onClick={()=>(room as {nextView?:()=>void}).nextView?.()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg></button>
-   <button type="button" className={styles.round} data-sand-undo="" aria-label="Undo" data-hint={v.undoHint||undefined} disabled={!v.canUndo} onClick={()=>room.undo()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M8 4.5 3.5 9 8 13.5M4 9h9.5a5.5 5.5 0 010 11H9"/></svg></button>
+   <button type="button" className={styles.round} data-sand-undo="" aria-label="Undo" data-hint={v.undoHint||undefined} disabled={!v.canUndo} {...press(()=>room.undo())}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M8 4.5 3.5 9 8 13.5M4 9h9.5a5.5 5.5 0 010 11H9"/></svg></button>
    <button type="button" className={styles.round} data-sand-reset="" aria-label="Reset castle" onClick={()=>room.reset()}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M19.5 12a7.5 7.5 0 11-2.4-5.5M19.5 3v4.5H15"/></svg></button>
    {v.undoHint&&<p className={styles.tip} role="status" data-sand-undo-hint="">Undo brings it back</p>}
    <DoneButton className={styles.done} data-sand-exit="" onDone={()=>room.exit()}/>
@@ -53,7 +55,7 @@ export default function SandHud({room}:{room:SandRoom}){
     onPointerDown={e=>{if(e.button!==0)return;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a synthetic pointer */}room.chargeWave();}} onPointerUp={()=>room.releaseWave()} onPointerCancel={()=>room.cancelWave()} onLostPointerCapture={()=>room.cancelWave()} onContextMenu={e=>e.preventDefault()}
     onKeyDown={e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();if(!e.repeat)room.chargeWave();}} onKeyUp={e=>{if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();room.releaseWave();}} onBlur={()=>room.cancelWave()}
     onClick={e=>{/* a screen reader's press has no pointer or key: a small wave */if(e.detail===0&&!v.charging){room.chargeWave();room.releaseWave();}}}><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#1d6f86" d="M2 36c7 0 9-6 11-13C16 11 24 4 34 4c7 0 12 5 12 11-3-4-8-5-11-2-4 4 0 13 11 14v9z"/><path fill="#fff" d="M34 4c7 0 12 5 12 11-3-4-8-5-11-2 1-3-1-5-5-4-7 1-12 8-14 15C18 12 25 4 34 4z"/><path fill="#bfe6ee" d="M4 36c8-1 12-5 16-9 3 5 13 8 26 7v2z"/></svg><span>Wave</span></button></div>
-   <nav className={styles.tools} aria-label="Tools">{TOOLS.map(t=><button key={t.id} type="button" data-sand-tool={t.id} aria-pressed={v.tool===t.id} onClick={()=>room.setTool(t.id)}><svg viewBox="0 0 48 46" aria-hidden="true">{t.icon}</svg><span>{t.label}</span></button>)}</nav>
+   <nav className={styles.tools} aria-label="Tools">{TOOLS.map(t=><button key={t.id} type="button" data-sand-tool={t.id} aria-pressed={v.tool===t.id} {...press(()=>room.setTool(t.id))}><svg viewBox="0 0 48 46" aria-hidden="true">{t.icon}</svg><span>{t.label}</span></button>)}</nav>
   </footer>}
  </div>;
 }
