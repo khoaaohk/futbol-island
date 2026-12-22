@@ -24,8 +24,8 @@ function Pieces({id,mask}:{id:SandGoalId;mask:number}){const on=(i:number)=>(mas
   case 'low-block':return <><Wall x={29} y={56} w={31} on={on(1)}/><Wall x={60} y={56} w={31} on={on(3)}/>{[27,60,93].map((x,i)=><Tower key={x} x={x} y={57} s={1.12} on={on(i*2)}/>)}</>;
   case 'screen':return <><Tower x={42} y={50} on={on(0)}/><Tower x={78} y={50} on={on(1)}/>{[36,60,84].map((x,i)=><Ditch key={x} x={x} y={63} on={on(i+2)}/>)}</>;
   case 'banks-of-four':return <>{[24,48,72,96].map((x,i)=><Tower key={x} x={x} y={46} s={.86} on={on(i)}/>)}{[24,48,72,96].map((x,i)=><Tower key={-x} x={x} y={70} s={.86} on={on(i+4)}/>)}</>;
-  case 'clean-sheet':return <><g className={cls(on(2))}><circle className={styles.halo} cx="60" cy="21" r="11"/></g><Ball x={60} y={21} r={6.5}/><Wall x={38} y={52} w={44} on={on(0)}/>
-   <g className={cls(on(1))}><path className={styles.water} d="M6 78c10 0 13-9 16-14 5-8 16-9 21-2-6-1-9 3-7 6 6 8 42 7 48 0 2-3-1-7-7-6 5-7 16-6 21 2 3 5 6 14 16 14z"/></g></>;
+  case 'clean-sheet':return <><g className={cls(on(2))}><circle className={styles.halo} cx="60" cy="21" r="11"/></g><Ball x={60} y={21} r={6.5}/><Wall x={38} y={49} w={44} on={on(0)}/>
+   <g className={cls(on(1))}>{/* the Wave button's own wave */}<path className={styles.water} transform="translate(43 52) scale(.7)" d="M2 36c7 0 9-6 11-13C16 11 24 4 34 4c7 0 12 5 12 11-3-4-8-5-11-2-4 4 0 13 11 14v9z"/></g></>;
  }}
 function Picture({goal}:{goal:SandGoalView}){return <svg viewBox="0 0 120 78" aria-hidden="true"><rect width="120" height="78" rx="10" className={styles.beach}/>
  <path className={styles.net} d="M42 7h36v18H42z"/><path className={styles.posts} d="M42 26V7h36v19"/><Pieces id={goal.id} mask={goal.mask}/></svg>;}
