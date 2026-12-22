@@ -10,7 +10,7 @@
  *    sheet 1 cm over it, with the light and shade its slopes have.
  */
 import * as T from 'three';
-import {BALL_HOME,BALL_R,loadProps} from './sandProps';
+import {BALL_HOME,BALL_R} from './sandProps';
 import {propShapes,type Part} from './sandPropShapes';
 import {GOAL,TOWER_FOOT,towerSize,flagSize,WALLS,wallAt,wallEdge,wallPhase,crenAt,baseAt} from './sandSim';
 import {distanceToLand} from '../town/landmass';
@@ -42,7 +42,7 @@ const BUCKET=[12.4,10.6] as const;export const hasBucket=(f:PreviewField)=>f.up(
 /** The net throws no shadow, nor does low sand (its shadow was hard flat patches on the beach): fewer triangles in the shadow pass too. */
 export function shadowWithoutNet(m:T.Mesh){m.onBeforeShadow=()=>{const g=m.geometry,u=g.userData as {low:number;solid:number};g.setDrawRange(u.low,u.solid-u.low);};m.onAfterShadow=()=>{m.geometry.setDrawRange(0,Infinity);};}
 /** The goal's frame as island obstacles: nobody walks through its posts or its back. */
-export function goalObstacles(spot:SandSpot){const g=loadProps(spot.id)?.g??[GOAL.x,GOAL.z];return ([[-.9,.1],[.9,.1],[-.9,.4],[.9,.4],[-.9,.7],[-.45,.7],[0,.7],[.45,.7],[.9,.7]] as const).map(([u,w])=>{const p=spotToWorld(spot,g[0]+u,g[1]+w);return {x:p.x,z:p.z,w:.2,d:.2,cornerRadius:.1};});}
+export function goalObstacles(spot:SandSpot){const g=[GOAL.x,GOAL.z];return ([[-.9,.1],[.9,.1],[-.9,.4],[.9,.4],[-.9,.7],[-.45,.7],[0,.7],[.45,.7],[.9,.7]] as const).map(([u,w])=>{const p=spotToWorld(spot,g[0]+u,g[1]+w);return {x:p.x,z:p.z,w:.2,d:.2,cornerRadius:.1};});}
 
 /** All at once (tests, tools). */
 export function previewGeometry(spot:SandSpot,f:PreviewField,sunOffset:V3,size=PREVIEW_WIDE):T.BufferGeometry{const it=build(spot,f,sunOffset,size);for(;;){const r=it.next();if(r.done)return r.value;}}
@@ -60,7 +60,7 @@ function* groundWork(spot:SandSpot,x0:number,z0:number,x1:number,z1:number):Gene
  const inland=(x:number,z:number)=>{const u=Math.max(0,Math.min(n-1.001,(x-x0)/E)),v=Math.max(0,Math.min(m-1.001,(z-z0)/E)),i=u|0,j=v|0,p=u-i,q=v-j,c=j*n+i;return (D[c]*(1-p)+D[c+1]*p)*(1-q)+(D[c+n]*(1-p)+D[c+n+1]*p)*q;};
  return {inland,land:(x:number,z:number)=>Math.max(-1.2,slope*Math.min(0,inland(x,z)))};}
 function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Generator<undefined,T.BufferGeometry>{
- const props=loadProps(spot.id),goal=props?props.g:[GOAL.x,GOAL.z],ball=props?props.b:[BALL_HOME.x,BALL_HOME.z],A=f.area,raw=f.loose??f.up;
+ const goal=[GOAL.x,GOAL.z],ball=[BALL_HOME.x,BALL_HOME.z],A=f.area,raw=f.loose??f.up;
  // ---- the sun, in plot axes
  const ix=-spot.sx,iz=-spot.sz,sl=Math.hypot(...sunOffset),wx=sunOffset[0]/sl,wz=sunOffset[2]/sl,sun:V3=[wx*iz-wz*ix,sunOffset[1]/sl,wx*ix+wz*iz],flat=Math.hypot(sun[0],sun[2]);
  // ---- how far the castle reaches
@@ -69,7 +69,7 @@ function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Gene
  {const S=.15;let n=0;for(let z=A.z0;z<A.z0+A.d;z+=S){for(let x=A.x0;x<A.x0+A.w;x+=S)if(Math.abs(raw(x,z))>.025)reach(x,z,.2);if(++n%24===0)yield;}}
  if(x1<x0)reach(8,8,1);x0-=.3;z0-=.3;x1+=.3;z1+=.3;
  const side=Math.max(x1-x0,z1-z0);let n=128;while(n<512&&n*size.cell<side)n*=2;const q=Math.max(size.cell,side/n),N=n+1,H=new Float32Array(N*N),K=new Float32Array(N*N),iq=1/q;x0=(x0+x1-n*q)/2;z0=(z0+z1-n*q)/2;
- // ---- the field: the save itself, or the coach's lines pressed into it as the engine does
+ // ---- the field: the sand itself, or the coach's lines pressed into it as the engine does
  for(let j=0;j<N;j++){const z=z0+j*q;for(let i=0;i<N;i++){const x=x0+i*q;if(x>=A.x0&&z>=A.z0&&x<=A.x0+A.w&&z<=A.z0+A.d){H[j*N+i]=raw(x,z);K[j*N+i]=f.loose?.25:f.pack(x,z);}}if(j%16===0)yield;}
  const span=(a:number,b:number,r:number,o:number)=>[Math.max(0,Math.ceil((Math.min(a,b)-r-o)*iq)),Math.min(n,Math.floor((Math.max(a,b)+r-o)*iq))] as const;
  if(f.loose){const ph=wallPhase(f.walls);let k=-1;for(const w of f.walls){k++;const e=wallEdge(w[4]),u=w[2]-w[0],v=w[3]-w[1],L=u*u+v*v||1,[i0,i1]=span(w[0],w[2],e+.1,x0),[j0,j1]=span(w[1],w[3],e+.1,z0);
@@ -136,7 +136,7 @@ function* build(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize):Gene
  for(const t of f.towers)if(t.flag>=0)flag(t.x,stands.has(t)?Math.max(0,t.g-baseAt(t.z))+t.h-.05:g(t.x,t.z)-.22,t.z,t.flag,flagSize(t));
  // ---- the goal, the ball, the flags in the sand, the bucket
  let solid=0;
- {const shape=propShapes(merge);o=[ball[0],ball[1]];const gy=Math.min(g(goal[0]-.9,goal[1]+.1),g(goal[0]+.9,goal[1]+.1));shape.shadow.dispose();shape.ring.dispose();once(shape.ball,ball[0],g(ball[0],ball[1])+BALL_R-.01,ball[1]);for(const o of props?.f??[])flag(o[0],g(o[0],o[1])-.03,o[1],o[2]);
+ {const shape=propShapes(merge);o=[ball[0],ball[1]];const gy=Math.min(g(goal[0]-.9,goal[1]+.1),g(goal[0]+.9,goal[1]+.1));shape.shadow.dispose();shape.ring.dispose();once(shape.ball,ball[0],g(ball[0],ball[1])+BALL_R-.01,ball[1]);
   if(hasBucket(f)){o=BUCKET;const red=lin('#d8433f'),y=g(...BUCKET),X=BUCKET[0],Z=BUCKET[1],white=lin('#f4f1e6');once(new T.CylinderGeometry(.22,.165,.34,12,1,true),X,y+.16,Z,red);once(new T.TorusGeometry(.22,.018,5,14).rotateX(Math.PI/2),X,y+.33,Z,white);once(new T.SphereGeometry(.205,10,3,0,Math.PI*2,0,Math.PI/2).scale(1,.45,1),X,y+.3,Z,base);once(new T.TorusGeometry(.215,.011,4,12,Math.PI).rotateX(-1.15),X,y+.33,Z,white);}
   // the goal; its net comes last: it is left out of the shadow (a net's shadow is dots at this size)
   o=[goal[0],goal[1]];const from=I.length;once(shape.goal,goal[0],gy,goal[1]);const net=I.splice(from),thin=(i:number)=>C[i*3]<.9;for(const last of [false,true]){if(last)solid=I.length;for(let i=0;i<net.length;i+=3)if(thin(net[i])===last)I.push(net[i],net[i+1],net[i+2]);}}

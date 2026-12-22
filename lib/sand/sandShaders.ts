@@ -141,7 +141,7 @@ vec3 sandLook(vec2 p,vec3 n,float wet,float shade,float built,vec3 view,float pk
  // SAND-12: what comes out as nothing here is not worked out at all (same picture: a phone's pixels are wider than a grain, most sand is flat or under water)
  float g1=k1>0.?noise(gq*42.):.5,g2=k2>0.?noise(gq*97.)-.5:0.;c*=.965+.07*mix(.5,g1,k1)+.04*g2*k2*(1.+2.*fresh);
  if(b<.99){vec2 q=uPlace.xy+p.x*uPlace.zw+p.y*vec2(-uPlace.w,uPlace.z);vec3 t=beachTone(q,px,uRipple);float sea=smoothstep(2.05,2.7,wet);if(sea>0.)t=mix(t,bedTone(q,t,texture2D(uLace,q*.075).g,smoothstep(.02,-.25,slopeAt(p)-uSea),px,uRipple),sea);c*=mix(t,vec3(1.),b);}// SAND-20: the island's own broad fields of light and dark and its wind lines, going on where they are outside, and on under the water
- if(k3>0.){vec2 gp=gq*26.,gi=floor(gp);float gh=hash(gi),gd=length(fract(gp)-.25-.5*vec2(hash(gi+3.1),hash(gi+7.7))),line=smoothstep(.02,.12,wet)*(1.-smoothstep(.25,.6,wet)),
+ if(k3>0.){vec2 gp=gq*26.,gi=floor(gp);float gh=hash(gi),gd=length(fract(gp)-.25-.5*vec2(hash(gi+3.1),hash(gi+7.7))),line=smoothstep(.02,.12,wet)*(1.-smoothstep(.25,.6,wet))*(1.-b),
   sp=step(.984-.1*line,gh)*smoothstep(.2,.1,gd),sh2=step(.996,hash(gi+11.3))*smoothstep(.16,.08,gd);
  c*=1.-(.14*(1.-wet)+.2*line)*sp*k3;c+=vec3(.1,.09,.07)*sh2*(1.-wet)*k3;}// line: the grains the water leaves at its highest mark
  float lay=max(pk,.45*smoothstep(.05,.12,built));/* SAND-20: a ruin still shows a little of them */if(b*lay>0.&&n.y<.86){float ly=built*12.+.5*noise(p*2.3)+.25*noise(gq*vec2(5.,2.));c*=1.-.075*b*lay*(1.-smoothstep(.45,.86,n.y))/* on steep sides only: on a worn top they were rings */*smoothstep(.45,.7,abs(fract(ly)*2.-1.))*(.25+.75*noise(vec2(gq.x*3.1,floor(ly)*4.7)));}// packed sand shows its layers: uneven, here and there
@@ -288,9 +288,10 @@ void main(){dissolve();
  vec3 n=normalize(vec3(sandH(p-vec2(e,0.))-sandH(p+vec2(e,0.)),2.*e,sandH(p-vec2(0.,e))-sandH(p+vec2(0.,e))));
 #endif
  vec3 view=normalize(uEye-vPos);
- // SAND-20: what a wave leaves of a wall is worn sand, not dough: its loose sides are crumbled, clod by clod
- float worn=smoothstep(.03,.1,built)*(1.-smoothstep(.35,.65,pk))*(1.-smoothstep(.02,.045,px));if(worn>.01){vec2 q=p+built*vec2(.7,-.5);n=normalize(n+vec3(noise(q*8.)-.5+.7*(noise(q*21.)-.5),0.,noise(q*8.+31.)-.5+.7*(noise(q*21.+17.)-.5))*.36*worn);}
- vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*cool(contact(p,built))*(1.+.1*worn*(noise(p*13.)-.5));
+ // SAND-20: what a wave leaves of a wall is plain smooth wet sand in soft rounded slumps, with a few larger crumbs at its foot only (a fine crumble all over looked like fur)
+ float worn=smoothstep(.03,.1,built)*(1.-smoothstep(.35,.65,pk));if(worn>.01)n=normalize(n+vec3(noise(p*2.6)-.5,0.,noise(p*2.6+31.)-.5)*.1*worn);
+ float foot=smoothstep(.015,.035,built)*(1.-smoothstep(.07,.12,built))*(1.-smoothstep(.35,.65,pk))*smoothstep(.985,.95,n.y)*(1.-smoothstep(.012,.03,px));if(foot>.01){vec2 q=p*7.,i=floor(q);float h=hash(i+2.7);if(h>.8){vec2 o=fract(q)-.35-.3*vec2(hash(i+5.1),hash(i+8.3));float r=.16+.8*(h-.8);n=normalize(n+vec3(o.x,0.,o.y)/r*.55*foot*smoothstep(r,r*.7,length(o)));}}
+ vec3 c=sandLook(p,n,f.b,shadeAt(p,built),built,view,pk,fresh,px)*cool(contact(p,built));
 #ifdef PHYS
  {/* a trench: a damp browner floor, darker sides, a light crumbly lip */float pit=smoothstep(.03,.15,-built),lip=smoothstep(.015,.07,-min(min(bL,bR),min(bD,bU)))*(1.-pit);
   if(pit+lip>.01){c=mix(c,c*vec3(.86,.82,.8),.8*pit);c*=1.+.12*lip*(.5+noise(p*19.))-.3*pit*(1.-n.y);}}

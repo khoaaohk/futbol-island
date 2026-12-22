@@ -3,10 +3,10 @@
  * the flags. PURE (tests/sand-grab.cjs); picking up and drawing them is lib/sand/sandGrab.ts.
  *
  *  - a flag on a tower is the tower's own `flag` (a colour 0..5, or NO_FLAG once it was taken off); every other flag is a FreeFlag;
- *  - two copies: `now` (where things are; the sea may move them) and `built` (where the player put them). Saves and Reset use `built`;
+ *  - two copies: `now` (where things are; the sea may move them) and `built` (where the player put them). Reset uses `built`;
  *  - Undo is the plan's one list of steps (sandPlan.ts, sandEnginePhysics.ts): each step keeps `take()`, and `back()` puts back only the
  *    things that step moved, so taking back a wall does not move a ball that rolled off since;
- *  - they are saved beside the castle under their own key: both engines read the same one, and an old castle has the old places.
+ *  - like the castle they are not kept: every visit starts from the first places (owner, Dec 22).
  */
 import {GOAL,BALL_OUT,TOWER,towerGoal,towerSize,wallEdge,type SandTower,type SandWallSeg} from './sandSim';
 
@@ -83,25 +83,9 @@ export function createSandProps(world:PropsWorld){
   moveFlag(from:FlagRef,to:SandTower|Spot|null):FlagRef|null{const flag=from.flag;let old:FreeFlag|null=null;if(isTower(from))from.flag=NO_FLAG;else old=from;
    if(to&&'alive' in to){to.flag=flag;swap(old,null);return to;}const put=to?{x:to.x,z:to.z,flag}:null;swap(old,put);return put;},
   /** The next colour. */paint(f:FlagRef,colours:number):FlagRef{const flag=(f.flag+1)%colours;if(isTower(f)){f.flag=flag;return f;}const put={x:f.x,z:f.z,flag};swap(f,put);return put;},
-  // ---- the sea's moves (not the player's: `built` keeps the place, so Reset, saves and a wave's Undo bring things back)
+  // ---- the sea's moves (not the player's: `built` keeps the place, so Reset and a wave's Undo bring things back)
   drift(x:number,z:number){now.ball.x=x;now.ball.z=z;tell();},
   /** SAND-4: a wave carries a flag off (or lays it down somewhere else: `to`) */wash(f:FreeFlag,to:FreeFlag|null=null){const i=now.flags.indexOf(f);if(i<0)return;if(to)now.flags[i]=to;else now.flags.splice(i,1);},
-  /** Saved places (null = the first ones). A place that is not on this screen's beach moves to the nearest one that is. */
-  load(s:SavedProps|null){now=first();if(s){now.goal={x:s.g[0],z:s.g[1]};now.ball={x:s.b[0],z:s.b[1]};now.flags=s.f.map(f=>({x:f[0],z:f[1],flag:f[2]}));
-    if(!open('goal',now.goal.x,now.goal.z))now.goal=nearest('goal',now.goal.x,now.goal.z)??first().goal;if(!open('ball',now.ball.x,now.ball.z))now.ball=nearest('ball',now.ball.x,now.ball.z)??first().ball;
-    now.flags=now.flags.flatMap(f=>{if(open('flag',f.x,f.z))return [f];const p=nearest('flag',f.x,f.z,[],f);return p?[{...p,flag:f.flag}]:[];});}
-   built=copy(now);step=null;tell();},
-  save():SavedProps{const r=(v:number)=>+v.toFixed(2);return {g:[r(built.goal.x),r(built.goal.z)],b:[r(built.ball.x),r(built.ball.z)],f:built.flags.map(f=>[r(f.x),r(f.z),f.flag])};},
  };
 }
 export type SandProps=ReturnType<typeof createSandProps>;
-
-// ---- the save (device-local), a spot each, written with the castle (sandRoom.ts persist)
-export const SAND_PROPS_KEY='fi2-sand-props-v1';
-export type SavedProps={/** goal */g:[number,number];/** ball */b:[number,number];/** free flags: x, z, colour */f:[number,number,number][]};
-const store=():Storage|null=>{try{return typeof localStorage==='undefined'?null:localStorage;}catch{return null;}};
-function all():Record<string,SavedProps>{try{const v=JSON.parse(store()?.getItem(SAND_PROPS_KEY)??'null');if(v&&typeof v==='object'&&!Array.isArray(v))return v;}catch{/* broken: none */}return {};}
-const nums=(a:unknown,n:number):a is number[]=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
-export function loadProps(spot:string):SavedProps|null{const s=all()[spot];return s&&nums(s.g,2)&&nums(s.b,2)?{g:s.g,b:s.b,f:(Array.isArray(s.f)?s.f:[]).filter(f=>nums(f,3)&&f[2]>=0).slice(-MAX_FREE)}:null;}
-/** null = forget them (the castle here is the coach's again). */
-export function saveProps(spot:string,s:SavedProps|null){const v=all();if(s)v[spot]=s;else if(v[spot])delete v[spot];else return;try{store()?.setItem(SAND_PROPS_KEY,JSON.stringify(v));}catch{/* full or private: this visit only */}}
