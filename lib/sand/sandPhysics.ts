@@ -13,7 +13,7 @@
  * times a second while something moves: it drives the tiles, picking, colliders, floating things and "is the goal wet".
  */
 import * as T from 'three';
-import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,waveOver,waveSpan,encodeSave,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
+import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,rillAt,waveOver,waveSpan,encodeSave,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
 import {TILE_VS,FLOW_FS,DEPTH_FS,SAND_FS,STAMP_FS,REFIT_FS,SHOW_FS,COPY_FS,FILL_FS,SNAP_FS,PLAN_FS,ADOPT_FS,RESHOT_FS,MAX_SEGS} from './sandPhysicsGlsl';
 
 export const PHYS_STEP=1/30;
@@ -43,8 +43,8 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const pair=(f:()=>T.WebGLRenderTarget):Pair=>({a:f(),b:f(),dirty:new Uint8Array(nT).fill(1)});
  const sand=pair(()=>state(cols,rows)),water=pair(()=>state(cols,rows)),show=pair(()=>half(cols,rows,2)),small=state(cc*3,cr),plan=o.plan?pair(()=>state(cols,rows)):null;
  /** SAND-13: how high a stone stands over the sand (m) */const stoneAt=(x:number,z:number)=>{let h=0;for(const q of o.rocks!){const a=x-q.x,b=z-q.z,r=q.r*(1+.09*Math.sin(3*Math.atan2(b,a)+q.x)),t=Math.max(0,Math.min(1,(Math.hypot(a,b)-r*.86)/(r*.14)));h=Math.max(h,3*(1-t*t*(3-2*t)));}return h;};
- const baseData=new Float32Array(cols*rows),rk=o.rocks?.length?4:2,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(rk===4)baseLump[i*4+2]=stoneAt(X,Z);}
- const base=new T.DataTexture(baseLump,cols,rows,rk===4?T.RGBAFormat:T.RGFormat,T.FloatType);base.internalFormat=rk===4?'RGBA32F':'RG32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
+ const baseData=new Float32Array(cols*rows),rk=4,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(o.rocks?.length)baseLump[i*4+2]=stoneAt(X,Z);baseLump[i*4+3]=rillAt(X,Z);}
+ const base=new T.DataTexture(baseLump,cols,rows,T.RGBAFormat,T.FloatType);base.internalFormat='RGBA32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
  // ---- one instanced quad per tile
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),mesh=new T.Mesh();mesh.frustumCulled=false;scene.add(mesh);
  const corners=new T.BufferAttribute(new Float32Array([0,0,0,1,0,0,1,1,0,0,1,0]),3),quadIdx=new T.BufferAttribute(new Uint16Array([0,1,2,0,2,3]),1),geos:Geo[]=[];

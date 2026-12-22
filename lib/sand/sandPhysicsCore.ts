@@ -42,6 +42,11 @@ float sandGround(vec2 p){float x=p.x,z=p.y,u=max(0.,z-${BERM_Z.toFixed(2)}),s=${
 `;
 
 /** SAND-12: how fast packed sand lets go at a place (about .2 .. 2): hand-sized pieces and larger, so a wall gives way in lumps. */
+/** SAND-12: where the backwash gathers (0..1): winding rills of unequal strength that run down the beach, meet and part again */
+export function rillAt(x:number,z:number){const hash=(a:number,b:number)=>{let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;},
+  noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
+ const N=(X:number)=>noise(X*.75+40,z*.12+5)*.75+noise(X*1.7+11,z*.22+2)*.25,X=x+1.1*(noise(x*.4+3,z*.38+9)-.5)+.45*(noise(x*1.1+20,z*.95)-.5),n=N(X),e=(n-.5)/(.05+Math.abs(N(X+.1)-n)*1.6),s=noise(x*.5+60,z*.3+30);
+ return Math.exp(-e*e*3)*Math.max(0,Math.min(1,(s-.4)*2.4));}
 export function lumpAt(x:number,z:number){const fr=(v:number)=>v-Math.floor(v),hash=(a:number,b:number)=>{let u=fr(a*.1031),v=fr(b*.103);const d=u*(v+33.33)+v*(u+33.33);u+=d;v+=d;return fr((u+v)*u);},
   noise=(a:number,b:number)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const p=hash(i,j),q=hash(i,j+1);return (p+(hash(i+1,j)-p)*f)*(1-g)+(q+(hash(i+1,j+1)-q)*f)*g;};
  return .2+1.7*Math.pow(noise(x*1.9+7,z*1.9+7),1.6)+.35*noise(x*4.3,z*4.3);}
