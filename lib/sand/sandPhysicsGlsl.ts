@@ -50,12 +50,14 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 `;
 export const TILE_VS=/* glsl */`precision highp float;in vec3 position;in vec4 aT;uniform vec2 uTiles;flat out vec2 vT;
 void main(){vT=aT.zw;gl_Position=vec4(min((aT.xy+position.xy)*uTiles,1.)*2.-1.,0.,1.);}`;
+const TUMBLE=/* glsl */`float tumble(float e,float hf,float df){return uC/uDt*.07*e*mix(smoothstep(.8,1.9,abs(e)/uC),smoothstep(.28,.9,abs(e)/uC),smoothstep(.05,.2,hf-uSea))/* on the beach a tongue flattens sooner: a sheet, not a bulge */*smoothstep(.01,.05,df);}
+`;
 /** speeds -> discharges (m^2/s) on the faces */
 export const FLOW_FS=HEAD+/* glsl */`uniform TEX uW,uS;uniform sampler2D uB;uniform float uDt,uMax;layout(location=0) out OUT o;
-float cap;
+${TUMBLE}float cap;
 float face(float h0,float d0,float h1,float d1,float u,float adv){float hf=max(h0,h1),e0=max(h0+d0,hf),e1=max(h1+d1,hf),df=max(e0,e1)-hf;if(df<3e-4)return 0.;
  u+=uDt*(-adv-G*(e1-e0)/uC);u/=1.+uDt*(.0045*abs(u)/(df*sqrt(sqrt(df))+1e-5)+.02/(1.+df*200.)+.45*(1.-smoothstep(.02,.14,abs(u))));/* the last: slow leftover sloshing dies out, so a calm sea can sleep */float e=e1-e0,q=clamp(u,-cap,cap)*df;/* a face steeper than water can stand tumbles down: it spreads instead of growing spikes */
- return q-uC/uDt*.07*e*mix(smoothstep(.8,1.9,abs(e)/uC),smoothstep(.28,.9,abs(e)/uC),smoothstep(.05,.2,hf-uSea))/* on the beach a tongue flattens sooner: a sheet, not a bulge */*smoothstep(.01,.05,df);}
+ return q-tumble(e,hf,df);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);return;}
  vec4 R=AT(uW,p+X),L=AT(uW,p-X),U=AT(uW,p+Z),D=AT(uW,p-Z),RD=AT(uW,p+X-Z),LU=AT(uW,p-X+Z);
  if(c.r+R.r+U.r<=0.){o=WR(vec4(c.r,0.,0.,c.a));return;}
@@ -92,7 +94,7 @@ vec3 incoming(vec2 q,float dd){vec3 r=vec3(0.);float c=sqrt(G*dd),x=q.x-uO.x-.5*
  if(far>.5)r.z=-r.z;
 #endif
  return r;}
-float lim(float d,float a,float b,float c,float e){float s=max(a,0.)+max(-b,0.)+max(c,0.)+max(-e,0.);return s*uDt>d*uC?d*uC/(s*uDt):1.;}
+${TUMBLE}float lim(float d,float a,float b,float c,float e){float s=max(a,0.)+max(-b,0.)+max(c,0.)+max(-e,0.);return s*uDt>d*uC?d*uC/(s*uDt):1.;}
 float dface(float h0,float d0,float h1,float d1){float hf=max(h0,h1);return max(max(h0+d0,h1+d1)-hf,0.);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);return;}
  vec4 R=AT(uW,p+X),L=AT(uW,p-X),U=AT(uW,p+Z),D=AT(uW,p-Z);
@@ -105,7 +107,9 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=RAW(uW,p);if(vT.y>.5){o=WR(c);
  float k=uDt/uC,m=lim(c.r,c.g,L.g,c.b,D.b),mL=lim(L.r,L.g,LL.g,L.b,LD.b),mR=lim(R.r,R.g,c.g,R.b,RD.b),mU=lim(U.r,U.g,LU.g,U.b,c.b),mD=lim(D.r,D.g,LD.g,D.b,DD.b);
  float qx=c.g*(c.g>0.?m:mR),qz=c.b*(c.b>0.?m:mU),qL=L.g*(L.g>0.?mL:m),qD=D.b*(D.b>0.?mD:m);
  float d=max(0.,c.r+k*(qL-qx+qD-qz)),h=HT(p);
- float hR=HT(p+X),hU=HT(p+Z),fx=dface(h,c.r,hR,R.r),fz=dface(h,c.r,hU,U.r),u=fx>3e-4?qx/fx:0.,w=fz>3e-4?qz/fz:0.;
+ float hR=HT(p+X),hU=HT(p+Z),fx=dface(h,c.r,hR,R.r),fz=dface(h,c.r,hU,U.r),u=0.,w=0.;
+ /* SAND-21: what tumbles down a steep face moves water, not speed: given to the speeds as well it worked like twice the gravity, and tall fronts rang from cell to cell (up to 76 cm) */
+ if(fx>3e-4){float a=max(h,hR);u=(qx+(c.g>0.?m:mR)*tumble(max(hR+R.r,a)-max(h+c.r,a),a,fx))/fx;}if(fz>3e-4){float a=max(h,hU);w=(qz+(c.b>0.?m:mU)*tumble(max(hU+U.r,a)-max(h+c.r,a),a,fz))/fz;}
  // the landward edge lets water out and none in: a flood runs off it, nothing comes back
 #ifndef BAR
  if(p.y==uN.y-1)w=max(w,0.);
