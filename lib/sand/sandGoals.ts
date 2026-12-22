@@ -18,7 +18,7 @@ export type SandGoal={id:SandGoalId;/** at most 3 words */title:string;/** at mo
 /** Easiest first. */
 export const SAND_GOALS:readonly SandGoal[]=[
  {id:'keeper',title:'Keeper',build:'Put a tower in front of the goal.',idea:'Great keeper! The keeper is the last one guarding the goal.',pips:1},
- {id:'back-four',title:'Back four',build:'Four towers side by side, guarding the goal.',idea:'A back four! Defenders stay in a line, close together.',pips:4},
+ {id:'back-four',title:'Back four',build:'Four towers in a row by the goal.',idea:'A back four! Defenders stay in a line, close together.',pips:4},
  {id:'free-kick-wall',title:'Free-kick wall',build:'Draw a wall between the ball and sea.',idea:'Super wall! Players stand like this to block a free kick.',pips:3},
  {id:'midfield-three',title:'Midfield three',build:'Build three towers in a triangle, further out.',idea:'A midfield triangle! Everyone has two friends to pass to.',pips:3},
  {id:'low-block',title:'Low block',build:'Join three towers with walls near the goal.',idea:'A low block! The team defends close to its own goal.',pips:5},

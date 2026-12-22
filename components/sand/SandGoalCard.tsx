@@ -1,11 +1,11 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {sandGoal,type SandGoalId,type SandGoalView} from '@/lib/sand/sandGoals';
 import styles from './SandGoalCard.module.css';
 /**
  * SANDCASTLE (SAND-7, `lag_sand`): the small football idea under the round buttons. The picture IS the progress: its towers, walls and
- * ditch are pale until built, then light up. A tap folds it to a small picture and back. Half transparent, and out of the way of
- * fingers, while a stroke is drawn. Rules and texts: lib/sand/sandGoals.ts.
+ * ditch are pale until built, then light up. A tap folds it to a small picture and back. On a phone it is one low row that shrinks to
+ * the picture by itself: at the first touch of the sand, or once it was read. Half transparent, and no obstacle, while a stroke is drawn. Rules and texts: lib/sand/sandGoals.ts.
  */
 type Pip={on:boolean};
 const cls=(on:boolean)=>on?styles.lit:styles.pale;
@@ -30,15 +30,22 @@ function Pieces({id,mask}:{id:SandGoalId;mask:number}){const on=(i:number)=>(mas
 function Picture({goal}:{goal:SandGoalView}){return <svg viewBox="0 0 120 78" aria-hidden="true"><rect width="120" height="78" rx="10" className={styles.beach}/>
  <path className={styles.net} d="M42 7h36v18H42z"/><path className={styles.posts} d="M42 26V7h36v19"/><Pieces id={goal.id} mask={goal.mask}/></svg>;}
 
+/** The sizes that get the low row (the same query as the css). */
+const COMPACT='(max-width:759px),(max-height:599px)',/** how long the open row stands before it shrinks (ms) */READ_MS=6000;
 export function SandGoalCard({goal,onFold}:{goal:SandGoalView;onFold:(small:boolean)=>void}){
- const [drawing,setDrawing]=useState(false),g=sandGoal(goal.id);
- // a finger on the sand (the HUD's input surface) fades the card until it is lifted
- useEffect(()=>{const down=(e:Event)=>{if((e.target as Element|null)?.closest?.('[data-sand-surface]'))setDrawing(true);},up=()=>setDrawing(false);
+ const [drawing,setDrawing]=useState(false),[compact,setCompact]=useState(false),/* the row on a phone; a new goal opens it, unless the player folded it */[open,setOpen]=useState(!goal.small),g=sandGoal(goal.id);
+ useEffect(()=>{const q=matchMedia(COMPACT),f=()=>setCompact(q.matches);f();q.addEventListener('change',f);return()=>q.removeEventListener('change',f);},[]);
+ const folded=useRef(goal.small);folded.current=goal.small;
+ useEffect(()=>{setOpen(!folded.current);},[goal.id]);
+ useEffect(()=>{if(!compact||!open)return;const t=setTimeout(()=>setOpen(false),READ_MS);return()=>clearTimeout(t);},[compact,open,goal.id]);
+ // a finger on the sand (the HUD's input surface) shrinks the row and fades the card until it is lifted
+ useEffect(()=>{const down=(e:Event)=>{if((e.target as Element|null)?.closest?.('[data-sand-surface]')){setDrawing(true);setOpen(false);}},up=()=>setDrawing(false);
   window.addEventListener('pointerdown',down,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
   return()=>{window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',up,true);};},[]);
  let lit=0;for(let i=0;i<g.pips;i++)lit+=goal.mask>>i&1;
- return <><button type="button" className={styles.card} data-sand-goal={goal.id} data-lit={lit} data-done={goal.done} data-small={goal.small} data-drawing={drawing} aria-expanded={!goal.small}
-   aria-label={`${g.title}. ${g.build} ${goal.done?'Done':`${lit} of ${g.pips}`}`} onClick={()=>onFold(!goal.small)}>
-   <Picture goal={goal}/>{!goal.small&&<><strong>{g.title}</strong><span>{g.build}</span></>}</button>
+ const small=compact?!open:goal.small;
+ return <><button type="button" className={styles.card} data-sand-goal={goal.id} data-lit={lit} data-done={goal.done} data-small={small} data-drawing={drawing} aria-expanded={!small}
+   aria-label={`${g.title}. ${g.build} ${goal.done?'Done':`${lit} of ${g.pips}`}`} onClick={()=>{setOpen(small);onFold(!small);}}>
+   <Picture goal={goal}/>{!small&&<span className={styles.text}><strong>{g.title}</strong><span>{g.build}</span></span>}</button>
   <p className={styles.quiet} aria-live="polite">{goal.done?'':`${g.title}. ${g.build}`}</p></>;
 }
