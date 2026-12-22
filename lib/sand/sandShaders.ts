@@ -22,7 +22,7 @@ import {GROUND_GLSL} from './sandDetail';
 
 const FIELD=/* glsl */`
 uniform sampler2D uField,uDetail,uRaw,uFoam;
-uniform float uSea,uTime,uCellM,uDCell;
+uniform float uSea,uTime,uCellM,uDCell,uSwell;
 uniform vec2 uPlot,uEdge;
 float beach(float z){return z<uPlot.y?max(-1.3,-.5+.1*z):-.5+.1*uPlot.y+.03*min(z-uPlot.y,8.);}
 `+GROUND_GLSL+/* glsl */`
@@ -158,7 +158,10 @@ void main(){dissolve();
 // beside the plot: q = where this place looks into the plot (mirrored at the side, at most 3 m in, moved along the front's own slope)
 const OUTER_SEA=/* glsl */`
 vec2 insideOf(vec2 p){float o=max(max(-p.x,p.x-uPlot.x),0.),s=3.*(1.-exp(-o/3.));return vec2(p.x<0.?s:p.x>uPlot.x?uPlot.x-s:p.x,clamp(p.y-2.*s*(p.x<0.?uEdge.x:uEdge.y),0.,uPlot.y));}
-float outerDepth(vec2 p,vec4 f,vec2 q){float h=beach(p.y),lv=mix(uSea,f.r,exp(min(p.y,0.)/3.5));return mix(depthOver(f,beach(q.y)),lv-h,smoothstep(.08,.3,f.g));}
+// while the Wave button is held the far sea gathers: a long hump out there grows and creeps in
+float swellAt(vec2 p){float c=-7.5+2.2*uSwell+.5*sin(p.x*.23+.8),u=(p.y-c)/(1.7+.3*sin(p.x*.31));return uSwell*.62*exp(-u*u)*(.85+.15*sin(p.x*.4+2.));}
+float outerDepth(vec2 p,vec4 f,vec2 q){float h=beach(p.y),lv=mix(uSea,f.r,exp(min(p.y,0.)/3.5))+(p.y<0.?swellAt(p):0.),back=max(p.y-uPlot.y,0.);
+ return mix(depthOver(f,beach(q.y)),lv-h,smoothstep(.08,.3,f.g))-.05*back;}
 `;
 export const OUTER_VERT=VERT_HEAD+OUTER_SEA+/* glsl */`
 void main(){vec3 p=position;vec2 q=insideOf(p.xz);float d=outerDepth(p.xz,fieldAt(q),q);p.y=beach(p.z)+max(d,0.)+(d>.002?.012:.002);
@@ -176,7 +179,7 @@ vec4 f=fieldAt(q);float d=outerDepth(p,f,q),px=length(fwidth(p)),e=uCellM*1.5;
 #endif
  fo.rg*=smoothstep(2.2,2.8,q.y);
  if(d>.004){float flip=p.x<0.||p.x>uPlot.x?-1.:1.;vec4 fl=fieldAt(q-vec2(e,0.)),fr=fieldAt(q+vec2(e,0.)),fu=fieldAt(q-vec2(0.,e)),fd=fieldAt(q+vec2(0.,e));
-  vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(p.y,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y));
+  vec2 rip=ripple(p)*smoothstep(.01,.12,d)*.05;float k=exp(min(p.y,0.)/2.);vec3 nw=normalize(vec3((fl.r-fr.r)*flip*k+rip.x,2.*e,(fu.r-fd.r)*k+rip.y+(p.y<0.?(swellAt(p-vec2(0.,e))-swellAt(p+vec2(0.,e))):0.)));
   float away=(d-.004)/max(length(vec2(fl.g-fr.g,fu.g-fd.g))/(2.*e),.035);
   c=seaLook(p,d,nw,view,sandLook(p,n,1.-.26*smoothstep(.015,.08,d),0.,0.,view,0.,0.,px),0.,whiteAt(fo,p-fo.ba,d,away,px));}
  else c=sandLook(p,n,f.b,0.,0.,view,0.,0.,px);
