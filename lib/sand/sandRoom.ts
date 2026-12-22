@@ -183,7 +183,8 @@ export function createSandRoom(ports:SandRoomPorts){
  const props=createSandProps({area:A,sea:BEACH.sea,ground:groundAt,up:eng.up,clear:eng.clear,towers:sim.towers,walls:sim.walls,place:sim.place});plan.props=props.port;if(plan.mine)props.load(loadProps(spot.id));
  let binEl:HTMLElement|null=null;const softMat=mk(PROP_VERT,PROP_FRAG,{vertexColors:true,depthTest:false,depthWrite:false,side:T.DoubleSide,transparent:true,blending:T.CustomBlending,blendSrc:T.ConstantAlphaFactor,blendDst:T.OneMinusConstantAlphaFactor,blendAlpha:.7});
  const toScreen=(x:number,y:number,z:number,out:{x:number;y:number})=>{const r=box;toWorld(tmpV.set(x,y,z)).project(cam);out.x=(r?.left??0)+(tmpV.x*.5+.5)*(r?.width??1);out.y=(r?.top??0)+(.5-tmpV.y*.5)*(r?.height??1);};
- const grab=createSandGrab({props,towers:sim.towers,colours:FLAG_COLOURS,add,merge:mergeGeo,flagGeo,solid:propMat,soft:softMat,height:heightAt,flow:eng.flow,rest:(x,z)=>BEACH.sea-groundAt(x,z),drawn:drawnFlags,sync:()=>syncTowers(0),bin:bin=>set({bin}),
+ const grab=createSandGrab({props,towers:sim.towers,colours:FLAG_COLOURS,add,merge:mergeGeo,flagGeo,solid:propMat,soft:softMat,height:heightAt,flow:eng.flow,rest:(x,z)=>BEACH.sea-groundAt(x,z),
+  home(x,z){const q={x:0,y:0},r=box;if(!r)return null;toScreen(x,heightAt(x,z),z,q);if(q.x>r.left+24&&q.x<r.left+r.width-24&&q.y>r.top+24&&q.y<r.top+r.height-110)return null;const u=pose.tx-x,v=pose.tz-z,L=Math.hypot(u,v);return L>.5?{x:u/L,z:v/L}:null;},drawn:drawnFlags,sync:()=>syncTowers(0),bin:bin=>set({bin}),
   ground:(cx,cy)=>aimRay(cx,cy)?meet(0):null,screen:toScreen,
   hidden(x,y,z){const at={x:0,y:0},far=toWorld(tmpV.set(x,y,z)).distanceTo(cam.position);toScreen(x,y,z,at);const p=pick(at.x,at.y);return !!p&&toWorld(tmpV.set(p.x,heightAt(p.x,p.z),p.z)).distanceTo(cam.position)<far-.45;},
   binAt(){const q=binEl?.getBoundingClientRect();return q&&q.width?{x:q.left+q.width/2,y:q.top+q.height/2,r:64}:null;}});

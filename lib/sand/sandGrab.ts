@@ -31,7 +31,7 @@ export function propShapes(merge:(p:Part[])=>T.BufferGeometry){
 export type DrawnFlag={t:SandTower;x:number;y:number;z:number};
 export type SandGrabPorts={props:SandProps;towers:readonly SandTower[];colours:readonly string[];
  add<M extends T.Object3D>(m:M,order?:number):M;merge:(p:Part[])=>T.BufferGeometry;flagGeo:T.BufferGeometry;solid:T.Material;/** see-through, over everything */soft:T.Material;
- height(x:number,z:number):number;/** the water at a point */flow(x:number,z:number,out:Water):void;/** ... over the untouched beach, the sea at rest */rest(x:number,z:number):number;drawn:readonly DrawnFlag[];
+ height(x:number,z:number):number;/** the water at a point */flow(x:number,z:number,out:Water):void;/** ... over the untouched beach, the sea at rest */rest(x:number,z:number):number;/** the way back into the picture for a ball that floated out of it */home(x:number,z:number):Spot|null;drawn:readonly DrawnFlag[];
  /** client pixels -> the untouched beach under them */ground(cx:number,cy:number):Spot|null;/** plot metres -> client pixels */screen(x:number,y:number,z:number,out:{x:number;y:number}):void;/** sand stands in front of this point */hidden(x:number,y:number,z:number):boolean;
  /** the tower flags are to be drawn again */sync():void;/** the bin: null = away */bin(v:{hot:boolean;colour:string}|null):void;binAt():{x:number;y:number;r:number}|null};
 export type GrabEnd={kind:PropKind;/** the beach changed: an undo step */did:boolean;/** the goal's old place */from?:Spot;/** it landed (a pop) */landed:boolean};
@@ -43,7 +43,7 @@ export function createSandGrab(o:SandGrabPorts){
   ring=o.add(new T.Mesh(shape.ring,o.soft),3),loose=o.add(new T.InstancedMesh(o.flagGeo,o.solid,MAX_FREE+2));ring.visible=false;loose.count=0;
  const M=new T.Matrix4(),V=new T.Vector3(),S=new T.Vector3(),Q=new T.Quaternion(),C=new T.Color(),a={x:0,y:0},b={x:0,y:0};
  let held:Held|null=null,hover:FlagRef|null=null,fall:{kind:PropKind;flag:FlagRef|null;x:number;y:number;z:number;t:number}|null=null,wasFlags='',wasDark='';const spin=new T.Quaternion(),turn=new T.Quaternion();
- /** the walls that stand, looked up twice a second while the ball rolls */let walls:readonly SandWallSeg[]=[],wallsAt=1e9;const roll=createSandBall({water:o.flow,rest:o.rest,free:(x,z)=>props.rolls(x,z,walls)}),rolling={x:0,z:0};
+ /** the walls that stand, looked up twice a second while the ball rolls */let walls:readonly SandWallSeg[]=[],wallsAt=1e9;const roll=createSandBall({water:o.flow,rest:o.rest,free:(x,z)=>props.rolls(x,z,walls),home:o.home}),rolling={x:0,z:0};
  // ---- where things stand
  const floor=(x:number,z:number)=>o.height(x,z),goalFloor=(g:Spot)=>(floor(g.x-.9,g.z+.1)+floor(g.x+.9,g.z+.1)+floor(g.x-.9,g.z+.7)+floor(g.x+.9,g.z+.7))/4;
  const footOf=(kind:PropKind,flag:FlagRef|null):{x:number;y:number;z:number}=>{if(kind==='goal')return {x:props.goal.x,y:goalFloor(props.goal),z:props.goal.z};if(kind==='ball')return {x:props.ball.x,y:floor(props.ball.x,props.ball.z)+roll.lift,z:props.ball.z};
