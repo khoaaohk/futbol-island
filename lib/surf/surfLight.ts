@@ -25,15 +25,17 @@ export const surfUniforms = () => ({
   /** Depth of the sea floor (m), height of the coral heads (m), size of the big patterns (1, giants 2), lumps of the lip along WRAP. */ uBig: { value: new T.Vector4(1.6, .4, 1, 18) },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   uLean: { value: 1 },
+  /** size of one picture point as an angle (radians): how fine a copy of a picture can be seen */ uPix: { value: .001 },
+  /** towards the sun, level */ uSunH: { value: new T.Vector2(0, 1) },
   /** H, tunnelLen, dir, peelSpeed / waveSpeed */ uWave: { value: new T.Vector4() },
   /** seconds; metres the water has run (wrapped); metres along the crest of the breaking point (wrapped); hollow */ uRun: { value: new T.Vector4() },
 });
 export type SurfUniforms = ReturnType<typeof surfUniforms>;
 export function setSurfLight(U: SurfUniforms, sky: SurfSky) {
-  const L = SURF_LIGHT[sky]; U.uSun.value.fromArray(L.sun).normalize();
+  const L = SURF_LIGHT[sky]; U.uSun.value.fromArray(L.sun).normalize(); U.uSunH.value.set(L.sun[0], L.sun[2]).normalize();
   for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uReef, L.reef], [U.uSand, L.sand], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */
-export const SKY_GLSL = `uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;
-vec3 skyAt(vec3 d){float e=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.2,e));c=mix(c,uZenith,smoothstep(.1,.8,e));s*=s;s*=s;float az=max(dot(d.xz,normalize(uSun.xz)),0.);az*=az;float k=.42*az*az*exp(-e*5.)+.42*s*s*s+.14*s;return c+uGlow*k*max(1.08-c,0.);}
+export const SKY_GLSL = `uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;uniform vec2 uSunH;
+vec3 skyAt(vec3 d){float e=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.2,e));c=mix(c,uZenith,smoothstep(.1,.8,e));s*=s;s*=s;float az=max(dot(d.xz,uSunH),0.);az*=az;float k=.42*az*az/(1.+e*(5.+e*12.5))+s*(.42*s*s+.14);return c+uGlow*k*max(1.08-c,0.);}
 `;

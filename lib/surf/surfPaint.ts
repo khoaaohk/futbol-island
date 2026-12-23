@@ -83,7 +83,13 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w
 /** Metres one reef picture covers (4/3 of it on giant waves: uBig.z 2). */
 export const REEF_TILE = 24;
 
-export interface SurfPaint { flow: T.Texture; ripple: T.Texture; reefTop: T.Texture | null; reefBed: T.Texture; dispose(): void }
+export interface SurfPaint {
+  readonly flow: T.Texture; readonly ripple: T.Texture; readonly reefTop: T.Texture | null; readonly reefBed: T.Texture;
+  /** Paint what is missing in one go (tests, pictures by hand). */ now(): void;
+  /** The same one picture at a time, the shaders built beside the page: no long stop. */ softly(): Promise<void>;
+  /** The coral heads are only painted for tiers 0 and 1. */ need(tier: 0 | 1 | 2): void;
+  dispose(): void;
+}
 
 export function paintSurf(renderer: T.WebGLRenderer, tier: 0 | 1 | 2 = 0): SurfPaint {
   const target = (size: number, sharp = 4) => {
@@ -91,19 +97,25 @@ export function paintSurf(renderer: T.WebGLRenderer, tier: 0 | 1 | 2 = 0): SurfP
     t.texture.anisotropy = Math.min(sharp, renderer.capabilities.getMaxAnisotropy());
     return t;
   };
-  const flow = target(512), ripple = target(256), reefBed = target(512, 2), reefTop = tier === 2 ? null : target(1024, 2);
-  const paint = () => {
-    const was = renderer.getRenderTarget(), geo = new T.BufferGeometry(), scene = new T.Scene(), cam = new T.Camera();
-    geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-    for (const [to, fs, top] of [[flow, FLOW, 0], [ripple, RIPPLE, 0], [reefBed, REEF, 0], [reefTop, REEF, 1]] as const) {
-      if (!to) continue;
-      const mat = new T.RawShaderMaterial({ uniforms: { uTop: { value: top } }, glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false });
-      const tri = new T.Mesh(geo, mat); tri.frustumCulled = false; scene.add(tri);
-      renderer.setRenderTarget(to); renderer.render(scene, cam); scene.remove(tri); mat.dispose();
-    }
-    renderer.setRenderTarget(was); geo.dispose();
+  const flow = target(512), ripple = target(256), reefBed = target(512, 2); let reefTop: T.WebGLRenderTarget | null = null, gone = false;
+  const done = new Set<T.WebGLRenderTarget>(), cam = new T.Camera(), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const jobs = () => ([[flow, FLOW], [ripple, RIPPLE], [reefBed, REEF], [reefTop, REEF]] as const).filter(([to]) => to && !done.has(to)) as [T.WebGLRenderTarget, string][];
+  const easel = (fs: string) => {
+    const mat = new T.RawShaderMaterial({ uniforms: { uTop: { value: 0 } }, glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false }), scene = new T.Scene(), tri = new T.Mesh(geo, mat); tri.frustumCulled = false; scene.add(tri);
+    return { mat, scene, draw(to: T.WebGLRenderTarget) { const was = renderer.getRenderTarget(); mat.uniforms.uTop.value = to === reefTop ? 1 : 0; renderer.setRenderTarget(to); renderer.render(scene, cam); renderer.setRenderTarget(was); done.add(to); } };
   };
-  const again = () => setTimeout(paint, 60); // the graphics chip lost its memory
-  paint(); renderer.domElement.addEventListener('webglcontextrestored', again);
-  return { flow: flow.texture, ripple: ripple.texture, reefTop: reefTop?.texture ?? null, reefBed: reefBed.texture, dispose() { renderer.domElement.removeEventListener('webglcontextrestored', again); flow.dispose(); ripple.dispose(); reefTop?.dispose(); reefBed.dispose(); } };
+  const now = () => { let e: ReturnType<typeof easel> | null = null, of = ''; for (const [to, fs] of jobs()) { if (fs !== of) { e?.mat.dispose(); e = easel(fs); of = fs; } e!.draw(to); } e?.mat.dispose(); };
+  const softly = async () => {
+    const used = new Map<string, ReturnType<typeof easel>>(), todo = jobs(); for (const [, fs] of todo) if (!used.has(fs)) used.set(fs, easel(fs));
+    const was = renderer.getRenderTarget(); renderer.setRenderTarget(flow); const built = [...used.values()].map(e => renderer.compileAsync(e.scene, cam)); renderer.setRenderTarget(was);
+    await Promise.all(built);
+    for (const [to, fs] of todo) { if (gone) break; if (!done.has(to)) used.get(fs)!.draw(to); await new Promise(go => setTimeout(go, 0)); }
+    used.forEach(e => e.mat.dispose());
+  };
+  const need = (t: 0 | 1 | 2) => { if (t < 2) reefTop ??= target(1024, 2); };
+  need(tier);
+  const again = () => setTimeout(() => { done.clear(); if (!gone) now(); }, 60); // the graphics chip lost its memory
+  renderer.domElement.addEventListener('webglcontextrestored', again);
+  return { flow: flow.texture, ripple: ripple.texture, get reefTop() { return reefTop?.texture ?? null; }, reefBed: reefBed.texture, now, softly, need,
+    dispose() { gone = true; renderer.domElement.removeEventListener('webglcontextrestored', again); geo.dispose(); flow.dispose(); ripple.dispose(); reefTop?.dispose(); reefBed.dispose(); } };
 }

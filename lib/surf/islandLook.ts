@@ -78,10 +78,10 @@ export const pointMaterial=()=>new T.MeshLambertMaterial({vertexColors:true});
 
 export const FAR={rows:18,/** the waves live north of anyone who swims from the deck (60 m) and of the edge of the world */from:-790,to:-512,speed:2.1} as const;
 /** Foam round the deck and the far waves. `aWave` = phase, height (0 = foam), along -1..1, how far in front of the crest. World metres, y above the sea. */
-export function seaGeometry(){const P:number[]=[],C:number[]=[],W:number[]=[],I:number[]=[],white=new T.Color('#ffffff'),blue=new T.Color('#2b86b4'),clear=new T.Color('#8fe3ea'),put=(x:number,y:number,z:number,c:T.Color,a:number,w:number[])=>{P.push(x,y,z);C.push(c.r,c.g,c.b,a);W.push(...w);return P.length/3-1;};
+export function seaGeometry(){const P:number[]=[],C:number[]=[],W:number[]=[],I:number[]=[],white=new T.Color('#ffffff'),blue=new T.Color('#2b86b4'),clear=new T.Color('#8fe3ea'),reef=new T.Color('#5fd6e0'),put=(x:number,y:number,z:number,c:T.Color,a:number,w:number[])=>{P.push(x,y,z);C.push(c.r,c.g,c.b,a);W.push(...w);return P.length/3-1;};
  // foam: a rounded band round the deck, bright at the hull
  const ring=(out:number,a:number,c:T.Color,lap:number)=>{const ids:number[]=[];for(let i=0;i<64;i++){const t=i/64*Math.PI*2,cx=Math.cos(t),cz=Math.sin(t),r=.5+out,x=Math.sign(cx)*(HX-.6)*Math.min(1,Math.abs(cx)*1.9),z=Math.sign(cz)*(HZ-.6)*Math.min(1,Math.abs(cz)*1.9);ids.push(put(POINT.x+x+cx*r,.03,POINT.z+z+cz*r,c,a,[i*.7,0,lap,0]));}return ids;};
- const rs=[ring(-.5,.95,white,0),ring(.45,.85,white,.25),ring(1.1,.3,clear,.6),ring(2.6,0,clear,.9)];for(let k=0;k<3;k++)for(let i=0;i<64;i++){const j=(i+1)%64,a=rs[k][i],b=rs[k][j],c=rs[k+1][i],d=rs[k+1][j];I.push(a,b,c,b,d,c);}
+ const rs=[ring(-.5,.95,white,0),ring(.45,.85,white,.25),ring(1.1,.3,clear,.6),ring(2.6,.5,clear,.9),/* the reef's own light water lies round the deck: the ride opens in the same colour */ring(15,.44,reef,0),ring(40,0,reef,0)];for(let k=0;k<5;k++)for(let i=0;i<64;i++){const j=(i+1)%64,a=rs[k][i],b=rs[k][j],c=rs[k+1][i],d=rs[k+1][j];I.push(a,b,c,b,d,c);}
  // a wave from the side: back, crest, white face, foot
  const side=[[-7,0,blue,0],[-2.4,.62,blue,.85],[-.3,1,clear,1],[.35,.98,white,1],[1.5,.42,white,.95],[3.4,.02,white,0]] as const;let s=7;const rnd=()=>{s=s*16807%2147483647;return s/2147483647;};
  for(let n=0;n<FAR.rows;n++){const x0=-330+n*62+rnd()*40,len=34+rnd()*46,ph=n*.381966%1,h=1.5+rnd()*1.5,seg=14,rows:number[][]=[];

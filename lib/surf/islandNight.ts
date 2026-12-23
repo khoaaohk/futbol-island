@@ -6,5 +6,9 @@ export const NIGHT:SurfLight={sun:[.3,.36,.88],through:[-.42,.3],sunCol:0xbfd0ff
 export type IslandTime='day'|'sunset'|'night';
 /** The surf's sky for the island's time. */
 export function skyFor(t:IslandTime):SurfSky{(SURF_LIGHT as Record<string,SurfLight>).night=NIGHT;return t as SurfSky;}
-/** The surfer's own lamps: weaker and blue at night, so nobody glows. */
-export function dimLamps(scene:T.Scene,t:IslandTime){if(t!=='night')return;scene.traverse(o=>{const l=o as T.Light;if(l.isLight){l.intensity*=.5;l.color.lerp({r:.45,g:.55,b:1} as T.Color,.55);}});}
+/** The foam rim of the opening water. */
+export const RIM:Record<IslandTime,string>={day:'#ffffff',sunset:'#ffe9d6',night:'#8fa6d8'};
+/** How the island's picture changes when the time is switched while it stands there: the change of the horizon's own colour. */
+export function horizonShift(from:IslandTime,to:IslandTime):[number,number,number]{const h=(t:IslandTime)=>{const c=SURF_LIGHT[skyFor(t)].low;return[c>>16&255,c>>8&255,c&255];},a=h(from),b=h(to);return[0,1,2].map(i=>Math.min(2.2,b[i]/a[i])) as [number,number,number];}
+/** The surfer's own lamps: weaker and blue at night, so nobody glows. Works both ways. */
+export function dimLamps(scene:T.Scene,t:IslandTime){scene.traverse(o=>{const l=o as T.Light;if(!l.isLight)return;const was=(l.userData.day??={i:l.intensity,c:l.color.clone()}) as {i:number;c:T.Color};l.intensity=was.i;l.color.copy(was.c);if(t==='night'){l.intensity*=.5;l.color.lerp({r:.45,g:.55,b:1} as T.Color,.55);}});}
