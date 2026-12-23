@@ -512,10 +512,17 @@ export function* buildCoralCay__steps(t:CayTools){
    // Elevation (Nov 26 2026): the two tracks are ONE sheet sharing the vertices of their join. As two draped boxes on the bank their
    // edges were cut at different spots, so the side face of one showed as a dark seam where they meet.
    const T0=F.track,B=F.beachTrack,zA=T0.z-T0.w/2,zB=T0.z+T0.w/2,xa=B.x-B.w/2,xb=B.x+B.w/2,cx=(T0.x0+T0.x1)/2,cz=T0.z,pos:number[]=[],idx:number[]=[],at=new Map<string,number>();
-   const vtx=(x:number,z:number)=>{const k=x.toFixed(3)+':'+z.toFixed(3);let v=at.get(k);if(v===undefined){v=pos.length/3;pos.push(x-cx,.06/* 4 cm over the tilled bed under it: the two sheets are cut at different spots, and on a twisted bank a 1 cm gap let the bed's dark soil poke through as a wedge */,z-cz);at.set(k,v);}return v;};
+   /* Dec 22 2026: the two far ends run out rounded, like a trodden path, not as a sawn plank */const END=1.2,narrow=(t:number)=>t<=0?1:Math.sqrt(1-.9*Math.min(1,t/END)**2),runOut=(a:number)=>[a-END*.6,a-END*.3,a-END*.1,a];
+   const vtx=(x0:number,z0:number)=>{const k=x0.toFixed(3)+':'+z0.toFixed(3);let v=at.get(k);if(v===undefined){const x=B.x+(x0-B.x)*(z0>zB?narrow(z0-B.z1+END):1),z=T0.z+(z0-T0.z)*narrow(x0-T0.x1+END);v=pos.length/3;pos.push(x-cx,.06/* 4 cm over the tilled bed under it: the two sheets are cut at different spots, and on a twisted bank a 1 cm gap let the bed's dark soil poke through as a wedge */,z-cz);at.set(k,v);}return v;};
    const cuts=(a:number,b:number)=>{const n=Math.max(1,Math.ceil((b-a)/1.3));return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);};
    const sheet=(xs:number[],zs:number[])=>{for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){const a=vtx(xs[i],zs[j]),b=vtx(xs[i+1],zs[j]),c=vtx(xs[i],zs[j+1]),d=vtx(xs[i+1],zs[j+1]);idx.push(a,c,b,b,c,d);}};
-   const xs=[...cuts(T0.x0,xa),...cuts(xa,xb).slice(1),...cuts(xb,T0.x1).slice(1)];sheet(xs,cuts(zA,zB));sheet(cuts(xa,xb),cuts(zB,B.z1));
+   const xs=[...cuts(T0.x0,xa),...cuts(xa,xb).slice(1),...cuts(xb,T0.x1-END).slice(1),...runOut(T0.x1)];sheet(xs,cuts(zA,zB));sheet(cuts(xa,xb),[...cuts(zB,B.z1-END),...runOut(B.z1)]);
+   // its edges roll down into the lawn (the sheet lies 13 cm over the drawn grass: along its sides it showed as a board); not where it meets the tan path
+   {const E=new Map<string,[number,number]>();for(let i=0;i<idx.length;i+=3)for(const [a,b] of [[idx[i],idx[i+1]],[idx[i+1],idx[i+2]],[idx[i+2],idx[i]]]){if(E.has(b+'>'+a))E.delete(b+'>'+a);else E.set(a+'>'+b,[a,b]);}
+    const west=T0.x0-cx+.01,out=new Map<number,[number,number]>(),rim=new Map<number,number>(),edges=[...E.values()].filter(([a,b])=>pos[a*3]>west||pos[b*3]>west);
+    for(const [a,b] of edges){const dx=pos[b*3]-pos[a*3],dz=pos[b*3+2]-pos[a*3+2],l=Math.hypot(dx,dz)||1;for(const v of [a,b]){const o=out.get(v)??[0,0];o[0]-=dz/l;o[1]+=dx/l;out.set(v,o);}}
+    for(const [v,o] of out){const l=Math.hypot(o[0],o[1])||1,w=.2+.06*Math.sin(v*2.4);rim.set(v,pos.length/3);pos.push(pos[v*3]+(pos[v*3]<=west?0:o[0]/l*w),-.1,pos[v*3+2]+o[1]/l*w);}
+    for(const [a,b] of edges)idx.push(a,rim.get(a)!,b,b,rim.get(a)!,rim.get(b)!);}
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();flat(put(g,'#c9a878',cx,-.06,cz));
   }else{
    flatBox(F.track.x1-F.track.x0,F.track.w,'#c9a878',(F.track.x0+F.track.x1)/2,-.06,F.track.z);
