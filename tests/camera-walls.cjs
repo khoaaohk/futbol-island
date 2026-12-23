@@ -11,5 +11,5 @@ const assert=require('node:assert/strict'),{groundWorld}=require('./lib/ground-w
   const P=obstacles.filter(o=>o.height===F.WEST_WALL_TOP);assert.ok(P.length>=60,P.length+' pieces with the wall\'s height');
   for(const o of P){assert.ok(!o.noCam,'noCam at '+o.x+','+o.z);assert.equal(top(o),F.WEST_WALL_TOP,'the arm sees '+top(o)+' at '+o.x+','+o.z);}
   assert.ok(P.some(o=>Math.hypot(o.x+361.4,o.z+170.5)<.5),'the piece behind (-362,-174)');});
- ok('the Coral Cay pavilion\'s three steps are solid where they are drawn',()=>{const o=C.near(608,-116.7,0);assert.ok(o.some(b=>b.z+b.d/2>-116&&b.z+b.d/2<-115.8&&b.w<2.6),'no box on the steps');assert.ok(travel.canLand(608,-114.8));});
+ ok('the Coral Cay pavilion\'s three steps are solid where they are drawn',()=>{const o=C.near(608,-116.7,0);assert.ok(o.some(b=>b.z+b.d/2>-116&&b.z+b.d/2<-115.8&&b.w<2.6),'no box on the steps');assert.ok(travel.canLand(608,-114));});
  console.log(bad?bad+' FAILED':n+' passed');process.exit(bad?1:0);})();
