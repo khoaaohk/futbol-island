@@ -41,6 +41,11 @@ export const OLD_LAND_PLANES:readonly (readonly number[])[]=[
 /** The rows of this world: with the new stadium the ground is 4.2 m up where one of those houses stood. */
 export const planesOf=(rt:{surface(x:number,z:number,from?:number):number}):readonly (readonly number[])[]=>rt.surface(-297.5,-30.5,0)>2?ROOF_PLANES:[...ROOF_PLANES,...OLD_LAND_PLANES];
 
+/** The new stadium's roof over its two inner stairs [x, z, w, d, y]: drawn like the rest of the rim, but the baked lists have no floor there and
+ *  an unseen rail on three sides. installRoofPlanes lays the floor and ends those rails at it (tests/roof-caps.cjs holds these numbers against
+ *  stadium2/layout.ts). When the island is baked anew: always the whole `-rim` canopy there, no `-rim-shaft` rails, and this goes. */
+export const STAIR_CAPS=[[-221.25,-40,4.5,15,30.3],[-353.75,-41,4.5,15,30.3]] as const;
+
 /** Steeper than this (rise per metre, 47.7 degrees) nobody stands: the rider slides down it (mansard sides, 53 to 58 degrees). */
 export const HOLD=1.1;
 /** Off a slanted roof onto something at most this far down (m) is a hop, not a knockdown: an eave onto the building's own deck (1.55 to
@@ -87,6 +92,9 @@ export function installRoofPlanes(rt:RoofRider,world:{roofObstacles?:RoofBox[];c
    for(const [a,b] of [[FEET,FEET],[FEET,-FEET],[-FEET,FEET],[-FEET,-FEET]])if(!(Math.abs(rt.surface(x+a,z+b,y+.3)-y)<.45))return false;
    return !rt.hooks.at(x,z,y,CLEAR);};
   rt.L.push(o);put(p);}
+ for(const [x,z,w,d,y] of STAIR_CAPS)if(Math.abs(rt.surface(x,z-d/2-1,y)-y)<.1){rt.L.push({x,z,w,d,height:y,overhead:true});/* overhead: nobody on the stairs below it is lifted */
+  for(const b of world.roofObstacles??[]){const o=Math.max(Math.abs(b.x-x)-w/2,Math.abs(b.z-z)-d/2);if(b.top!==undefined&&b.floor!==undefined&&o>0&&o<.2&&b.w<=w&&b.d<=d&&b.floor<y&&b.top>y)b.top=y;}
+  const s2=(globalThis as {__fiStadium2Land?:{S2RT:{caps?:boolean}}}).__fiStadium2Land?.S2RT;if(s2)s2.caps=true;/* stadium2/flight.ts: landings on it are allowed from now on */}
  /** The highest slanted roof here that is at most `over` above and `under` below height h. */
  const find=(x:number,z:number,h:number,over=.3,under=.3)=>{let best:RoofPiece|null=null,top=h-under;for(const p of cells.get(cell(at(x),at(z)))??[]){const y=p.f(x,z);if(y>=top&&y<=h+over){top=y;best=p;}}return best;};
  // the drawn floor under any point near the rider; and the ball's (walkBall.ts samples 0.2 m round it and takes the highest: less that, plus
@@ -105,16 +113,27 @@ export function installRoofPlanes(rt:RoofRider,world:{roofObstacles?:RoofBox[];c
   return ledge;};
  // the feet (footSlope.ts): only while the walk runs (not in the rail tunnel, on a train or a truck's bed) and the body is drawn at its height
  const D=rt.drawn,feet=createFeet(st,(x,z)=>D?D.floor(x,z,sf(x,z)):sf(x,z)/* CONTACT-1: the drawn ground */);let since=0;rt.hooks.feet=(dt,rig,floor,ok)=>{since+=dt;feet(dt,rig,floor,ok&&since<.15&&Math.abs(floor-(D?D.y(rig.position.x,rig.position.z,st.height):st.height))<.35&&!rt.jump.active&&!st.falling&&!st.air&&!(st.recovery>0));};
- // FEET-1b, natural ground: hillsides, banks and ramps count as slanted where the floor rises evenly over half a metre, from 5 degrees up; at a
- // stair, a kerb or an edge it does not, so there the feet stay as the gait sets them. Asked every 0.25 m where the height changes, 1.5 m on the level.
- let sx=1e9,sz=0,sh=0;const REACH=.25;
- const hill=(p:P2)=>{const way=Math.abs(p.x-sx)+Math.abs(p.z-sz),h=st.height;if(way<REACH||way<1.5&&h===sh&&!st.tilt)return;sx=p.x;sz=p.z;sh=h;
-  const a=rt.surface(p.x+REACH,p.z,h),b=rt.surface(p.x-REACH,p.z,h),c=rt.surface(p.x,p.z+REACH,h),d=rt.surface(p.x,p.z-REACH,h);lean.x=(a-b)/(2*REACH);lean.z=(c-d)/(2*REACH);const k=Math.hypot(lean.x,lean.z);
-  st.tilt=k<HOLD&&k>(st.tilt?.05:.09)&&Math.abs(a+b-2*h)<.04&&Math.abs(c+d-2*h)<.04?lean:undefined;};
+ // FEET-1b, natural ground: hillsides, banks, ramps and the crease where one begins: the floor within a boot's reach, or where the walker is in
+ // a fifth of a second (the feet ease in), is another one than here (5 degrees' worth) and nowhere jumps; at a stair, a kerb or an edge it does,
+ // so there the feet stay as the gait sets them. Asked every 0.25 m where the height changes; on the level only the look ahead that often, the
+ // whole question every 1.5 m. `own`: the last answer (a landing or a ride clears tilt: ask again).
+ let sx=1e9,sz=0,sh=0,peek=0,own=false;const REACH=.35,JUMP=.05;
+ const slanted=(x:number,z:number,h:number,vx:number,vz:number,far:number)=>{const f=(i:number,j:number)=>rt.surface(x+i,z+j,h),a=f(REACH,0),b=f(-REACH,0),c=f(0,REACH),d=f(0,-REACH);
+  const even=Math.abs(a+b-2*h)<.04&&Math.abs(c+d-2*h)<.04,y=even?h:f(0,0),min=(own?.05:.09)*REACH,other=(g:number)=>Math.abs(g-y)>min;let e=h;
+  // halved toward the larger rise until 4.5 cm are left: a kerb is still whole there
+  const jumps=(i:number,j:number,w:number,g:number)=>{let u=0,l=y;while(w-u>.045&&Math.abs(g-l)>JUMP){const m=(u+w)/2,q=f(i*m,j*m);if(Math.abs(q-l)>Math.abs(g-q)){w=m;g=q;}else{u=m;l=q;}}return Math.abs(g-l)>JUMP;};
+  lean.x=(a-b)/(2*REACH);lean.z=(c-d)/(2*REACH);
+  if(!(other(a)||other(b)||other(c)||other(d)||other(e=f(vx*far,vz*far))&&!jumps(vx,vz,far,e))||Math.hypot(lean.x,lean.z)>=HOLD)return false;
+  // even: a slope, or a stair whose treads are as long as the reach: one look the steeper way tells
+  return !(even?Math.abs(a-b)>Math.abs(c-d)?jumps(1,0,REACH,a):jumps(0,1,REACH,c):jumps(1,0,REACH,a)||jumps(-1,0,REACH,b)||jumps(0,1,REACH,c)||jumps(0,-1,REACH,d));};
+ const hill=({x,z}:P2,v:P2)=>{const way=Math.abs(x-sx)+Math.abs(z-sz),h=st.height,same=own===!!st.tilt;if(same&&way<.25||same&&!own&&h===sh&&way<Math.min(1.5,peek))return;
+  const sp=Math.hypot(v.x,v.z)||1,vx=v.x/sp,vz=v.z/sp,far=REACH+sp*.2;
+  if(same&&!own&&h===sh&&way<1.5){peek=way+.25;if(Math.abs(rt.surface(x+vx*far,z+vz*far,h)-h)<.02)return;}
+  sx=x;sz=z;sh=h;peek=.25;own=slanted(x,z,h,vx,vz,far);st.tilt=own?lean:undefined;};
  rt.hooks.tick=(dt,p,v,mode)=>{
   // the chunk arrived while the rider stood on the old box at the ridge's height: down onto the roof
   if(first){first=false;const y=rt.surface(p.x,p.z,st.height);if(st.height-y>.35&&st.height-y<3.6&&find(p.x,p.z,y))st.height=y;}
-  since=0;if(st.height<1.5||mode==='jetpack'||!(on=find(p.x,p.z,st.height))){if(st.sf)off();if(mode==='walk')hill(p);else if(st.tilt)st.tilt=undefined;return null;}
+  since=0;if(st.height<1.5||mode==='jetpack'||!(on=find(p.x,p.z,st.height))){if(st.sf)off();if(mode==='walk')hill(p,v);else if(st.tilt)st.tilt=undefined;return null;}
   lx=p.x;lz=p.z;st.sf=sf;st.bf=bf;
   const k=slopeAt(on.f,p.x,p.z,g);lean.x=g.x;lean.z=g.z;st.tilt=mode==='walk'?lean:undefined;/* footSlope.ts */if(!(k>HOLD||st.slide&&k>HOLD*.6)){st.slide=undefined;return null;}
   // too steep to stand on: down the fall line, whatever the stick says, to the eave (or to where the roof is flatter), then a soft hop
