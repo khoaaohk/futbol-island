@@ -40,7 +40,7 @@ export const RIDE={
  gift:8,giftFor:5.2,
  lipGrace:.3,foamGrace:.65,
  /** The jump: up the face this fast (m/s) and at least this share of the wave's own speed, thumb still up at the top. Then the pull of the earth, and the slowest and fastest throw. */
- airRise:2.4,airSpeed:.78,airPull:10,airFrom:4.4,airTo:8,/** Between two jumps: this long on the face first (s), for turns. */airRest:1.5,
+ airRise:2.4,airSpeed:.78,airPull:11.5,airFrom:4.4,airTo:8,/** Between two jumps: this long on the face first (s), for turns. */airRest:1.5,
  /** Seconds the board may slide along the lip. */
  slide:1.7,
  /** Thumb down this close to the moment at the top (s) = a clean turn. */
