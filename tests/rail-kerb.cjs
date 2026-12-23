@@ -1,7 +1,7 @@
 // GROUND-CAM-3 (Dec 23 2026): the railway's decks over the sea have a kerb: drawn, and it always holds. node tests/rail-kerb.cjs
 // Before, a walker or a moped went over the edge (at (487,-148.5): into the water beside the deck, hidden ~1 s) or was held, by the angle of the push.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{groundWorld}=require('./lib/ground-world.cjs');
-(async()=>{const C=await groundWorld(),{L,T,scene,world}=C,A=L('lib/town/trainLayout.ts'),K=L('lib/town/trainTrack.ts'),TR=K.TRACK,P=A.trainLayout().profile;
+(async()=>{const C=await groundWorld(),{L,T,scene,world}=C,A={...L('lib/town/trainLayout.ts'),...L('lib/town/railKerb.ts')},K=L('lib/town/trainTrack.ts'),TR=K.TRACK,P=A.trainLayout().profile;
  let n=0,bad=0;const ok=(name,f)=>{try{f();n++;console.log('ok   '+name);}catch(e){bad++;console.log('FAIL '+name+'\n     '+String(e.message).split('\n')[0]);}};
  const sea=[];for(let i=0;i<TR.n;i++)if(P.kind[i]===K.TrackKind.Sea&&P.kind[(i+1)%TR.n]===K.TrackKind.Sea)sea.push(i);
  const modes=[['walk',.3,2.2],['walk',.3,8],['ride',.5,8],['ride',.5,17]],DT=1/30;
@@ -21,5 +21,5 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{groundWorld}=r
   let miss=0;const has=(x,y,z)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let c=-1;c<2;c++)if(pts.has((Math.round(x*10)+a)+','+(Math.round(y*10)+b)+','+(Math.round(z*10)+c)))return true;return false;};
   for(let j=0;j<sea.length;j++){const i=sea[j];for(const s of [-1,1]){const k=(i+1)%TR.n,f=q=>has(TR.x[q]+TR.tz[q]*A.KERB*s,P.bed[q]+.2+A.KERB_H,TR.z[q]-TR.tx[q]*A.KERB*s);if(!f(i)&&!f(k))miss++;}}
   assert.ok(pts.size>1000,'no track found: '+pts.size);assert.equal(miss,0,miss+' of '+sea.length*2+' edges without a drawn kerb');});
- ok('the game uses it: every step on foot and on a ride, every fall into the sea',()=>{const t=fs.readFileSync(require('./lib/ground-world.cjs').base+'/components/Town.tsx','utf8');assert.ok(/kerbHold\(rampBefore,location,stairBefore/.test(t));assert.ok(/besideDeck\(location\);water\.splashDown/.test(t));assert.ok(!/deckPush/.test(t));});
+ ok('the game uses it: every step on foot and on a ride, every fall into the sea',()=>{const t=fs.readFileSync(require('./lib/ground-world.cjs').base+'/components/Town.tsx','utf8');assert.ok(/kerb\?\.\(rampBefore,location,stairBefore/.test(t));assert.ok(/beside\?\.\(location\);water\.splashDown/.test(t));assert.ok(!/deckPush/.test(t));});
  console.log(bad?bad+' FAILED':n+' passed');process.exit(bad?1:0);})();

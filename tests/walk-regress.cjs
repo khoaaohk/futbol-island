@@ -70,7 +70,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
    assert.ok(pr(lb)>=pr(la)-.05&&Math.max(...b.map(q=>q[2]))<=Math.max(...a.map(q=>q[2]))+.05,`${name}: slid round (known) but made less progress / climbed (new ${pr(lb).toFixed(2)} live ${pr(la).toFixed(2)})`);return {a,b,dev};}
   assert.ok(dev<=PATH_EPS&&dh<=.05,`${name}: new leaves live's path by ${dev.toFixed(3)} m / ${dh.toFixed(2)} m height`);return {a,b,dev};};
  // FIX-1221B: posts whose glancing walk meets the corner and is slid round by PLAY-SNAGS2/4 (header): off live's path only by going further.
- const KNOWN_SLIDE=['326.8,95.3','579.0,-145.5','233.0,144.6'/* GROUND-FIX (header) */],knownHit=[];
+ const KNOWN_SLIDE=['326.8,95.3','579.0,-145.5','233.0,144.6'/* GROUND-FIX (header) */,'233.0,74.6'/* its twin 70 m north: drawn by this test since GROUND-CAM-3 added a box; to the mm the walk of 9bda9c0f1 */],knownHit=[];
  let sameN=0;
  for(const z of [-58.48,-6.48]){
   const east=same('concourse east z'+z,-272.6,z,1,0,90),west=same('concourse west z'+z,-265.6,z,-1,0,90);sameN+=2;

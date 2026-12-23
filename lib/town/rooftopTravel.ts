@@ -4,7 +4,7 @@ import {fieldSurfaceHeight} from './venues';
 import {goalBarriersAt} from './goalCollisions';
 import {distanceToLand} from './landmass';
 import {landableDeckHeight} from './landableDecks';
-import {insideObstacle,blocked,stepPlayer,notchNow,pushOutOf,landingSpot,FLIGHT_WATER_MARGIN,type Obstacle} from './simulation';
+import {insideObstacle,blocked,stepPlayer,rowNow,pushOutOf,landingSpot,FLIGHT_WATER_MARGIN,type Obstacle} from './simulation';
 import {TRAVEL_MODES,type TravelMode} from './travelModes';
 import {createRoofJump,planRoofJump,planRoofLaunch,type RoofJumpPlan} from './rooftopJump';
 import {nearSummit,createHillAssist,climbCoast} from './rideSlope';
@@ -180,7 +180,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
     if(alongX?open(x,fromZ):!open(fromX,z)&&open(x,fromZ)){p.z=fromZ;v.z=0;}else if(open(fromX,z)){p.x=fromX;v.x=0;}else{p.x=fromX;p.z=fromZ;v.x=v.z=0;}
     floor=surface(p.x,p.z,h);if(floor-h>STEP_UP)floor=h;}
   }
-  if(mode!=='jetpack'&&!state.air)notchNow?.()?.still(p,v,fromX,fromZ,input.x,input.z,dt,(x,z)=>blocked(x,z,barriers,collisionRadius));// thrown to and fro on the spot: rest
+  if(mode!=='jetpack'&&!state.air)rowNow?.()?.notch?.still(p,v,fromX,fromZ,input.x,input.z,dt,(x,z)=>blocked(x,z,barriers,collisionRadius));// thrown to and fro on the spot: rest
   // Hops off Summit Isle's crests (slopeHop.ts; a few comparisons anywhere else).
   if(mode!=='jetpack'&&(state.air||nearSummit(p.x,p.z))){const h=hop.step(dt,mode,p.x,p.z,v.x,v.z,state.height,floor);state.air=hop.state.air;
    if(state.air){state.height=Math.max(floor,h);return;}

@@ -87,7 +87,6 @@ export function tunnelSpot(x:number,z:number,reach=TUNNEL_HALF_WIDTH+1):TunnelSp
  const hit=trackNearest(x,z,reach,W.s-4,E.s+4);if(!hit)return null;
  trackAt(hit.s,q);spot.s=hit.s;spot.d=hit.d;spot.side=hit.side||1;spot.u=Math.min(hit.s-W.s,E.s-hit.s);spot.tx=q.tx;spot.tz=q.tz;spot.cx=q.x;spot.cz=q.z;return spot;}
 
-const wrapA=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
 export const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 // ---- Tunnel entry (Nov 28 2026, owner: "when entering the tunnel, there's a glitch right at the beginning ... the summit side.
 // walking, riding, and train"). Everything through a mouth is a function of DISTANCE along the line, with no step:
@@ -120,15 +119,14 @@ export const tunnelMode=(mode:string)=>mode!=='jetpack';
 export const TUNNEL_MODE_NOTE=['Only walking and riding in the tunnel','Walk or ride out of the tunnel to fly again.'] as const;
 
 type TrainLike={s:number;v:number};
-/** OWN-CAM (Dec 23 2026, camViews/ownCams.ts; ?lag_turnback=0 = as before): with Behind you / Eye level the bore's camera goes on from the pose
- *  drawn last instead of blending down from the high island camera, and the stick pulled back turns it at once: an even turn (rad/s, rad/s^2). */
-type Low={soft?:boolean;last?:{dx:number;dy:number;dz:number;lx:number;ly:number;lz:number}|null};
+/** OWN-CAM (Dec 23 2026; ?lag_turnback=0 = as before): with Behind you / Eye level the bore's camera goes on from the pose drawn last instead of
+ *  blending down from the high island camera, and the stick pulled back turns it at once. The sums are in camViews/ownCams.ts (`tun`; not in the first load). */
+type Low=import('./camViews/ownCams').LowCam;
 const lowCam=()=>{const G=(globalThis as {__fiCamLow?:Low}).__fiCamLow;return G?.soft?G:null;};
-export const TURN={max:5,acc:16,in:.6,/** the cone round straight down (rad from up) */cone:2.3} as const;
 export function createTunnelWalk(){
  const state={active:false,k:0,/** ownCams.ts: 1 = this camera has the picture, 2 = it lets go */low:0,camV:0,back:false,ang:9,/** the chase camera's end (+1 looks +s, −1 looks −s, 0 not chosen) and its eased swing 0 … 1 */camDir:0 as 0|1|-1,camA:0,swingSide:1,/** Nov 27 2026 controls: the input frame (±1), the controls' weight (0 … 1), on (hysteresis), walking-back timer, camera end changes (count), the reduced-motion cut's dim (s) */ctlDir:0 as 0|1|-1,ctlW:0,ctlOn:false,revT:0,camFlips:0,cutFade:0,height:TUNNEL_BED+WALKWAY_TOP,mode:'walk',/** the chase camera's lean to one walkway while a train is near (-1 … 1) */camSide:0,/** Town: a train is in / near the bore by the walker; its side (±1), 0 none */trainSide:0,/** Town: the train-coming nudge (look back at it) */scan:false};
  const bump={active:false,age:0,reduced:false,x0:0,z0:0,x1:0,z1:0,h0:0,h1:0,side:1,tx:1,tz:0,dizzy:false};
- const ent={t:9,x:0,y:0,z:0,a:0,b:0,c:0};const bumpPose={flat:0,roll:0,wobble:0,hop:0};
+ const bumpPose={flat:0,roll:0,wobble:0,hop:0};
  const warnOut={train:-1,gap:Infinity,eta:Infinity};
  /** After the normal step: a walker or ground ride at track level in a mouth (or anywhere in the bore: a restored spot) starts it. */
  function tryEnter(p:{x:number;z:number},height:number,mode:string){
@@ -156,17 +154,15 @@ export function createTunnelWalk(){
   *  bore (along offset −back·cos(πa), across offset ±lim·sin(πa) toward the bore's middle), every frame held in the clamp cylinder.
   *  Reduced motion: a cut under a short dim (state.cutFade). */
  function chase(x:number,y:number,z:number,yaw:number,dt:number,reduced:boolean,cam:{x:number;y:number;z:number},look:{x:number;y:number;z:number}){
-  const f=tunnelSpot(x,z,TUNNEL_HALF_WIDTH+3);if(!f){const L=state.low===2&&lowCam()?.last;/* gone out sideways: the last view once more, then the other camera has it */if(!L)return false;cam.x=x+L.dx;cam.y=y+L.dy;cam.z=z+L.dz;look.x=x+L.lx;look.y=y+L.ly;look.z=z+L.lz;return true;}
+  const f=tunnelSpot(x,z,TUNNEL_HALF_WIDTH+3);if(!f)return state.low===2&&!!lowCam()?.tun!.keep(x,y,z,cam,look);// gone out sideways: the last view once more, then the other camera has it
   const fs=f.s,fv=f.d*f.side;
   if(!state.camDir){const fx=Math.sin(yaw),fz=Math.cos(yaw);state.camDir=fx*f.tx+fz*f.tz>=0?1:-1;state.camA=state.camDir>0?0:1;}
   // a train near: the camera moves over to the walker's walkway (beside the train, never inside a car: owner Nov 27 bump strip)
   const ws=state.trainSide;state.camSide+=(ws-state.camSide)*(reduced?1:1-Math.exp(-dt*5));
   const target=(state.scan?-1:state.camDir)>0?0:1;// scan: the train-coming nudge looks back down the bore at it (trains run +s)
   const G=lowCam(),L=G?.last,o=L?(x-f.cx)*f.tx+(z-f.cz)*f.tz:0;// o: past the line's end, outside a mouth
-  if(L&&(!state.low||state.active&&state.low>1)){state.low=1;ent.t=0;}
-  if(G&&!reduced&&(state.camA!==target||state.camV)){if(!state.camV&&(state.camA===0||state.camA===1))state.swingSide=Math.abs(fv)<.5?1:-Math.sign(fv);
-   const r=(target-state.camA)*Math.PI,m=TURN.acc*dt;state.camV+=Math.max(-m,Math.min(m,Math.sign(r)*Math.min(TURN.max,Math.sqrt(1.6*TURN.acc*Math.abs(r)))-state.camV));state.camA+=state.camV*dt/Math.PI;
-   if(Math.abs(target-state.camA)<.01&&Math.abs(state.camV)<1||state.camA<0||state.camA>1){state.camA=target;state.camV=0;}}
+  if(L&&(!state.low||state.active&&state.low>1)){state.low=1;G!.tun!.start();}
+  if(G&&!reduced)G.tun!.swing(state,target,dt,fv);
   else if(state.camA!==target){
    if(state.camA===0||state.camA===1)state.swingSide=Math.abs(fv)<.5?1:-Math.sign(fv);// round by the bore's middle (more room)
    if(reduced){state.camA=target;state.cutFade=CUT_FADE_S;}else{const st=dt/SWING_S;state.camA=target>state.camA?Math.min(target,state.camA+st):Math.max(target,state.camA-st);}}
@@ -183,8 +179,7 @@ export function createTunnelWalk(){
   // leaning over: the look point swings the other way a little (the walker stays mid-frame, not at its edge)
   if(state.camSide){const lk=-.35*cs*Math.sign(state.camSide)*lim;look.x+=m.x*lk;look.z+=m.z*lk;}
   clampCam(cam);
-  if(L&&ent.t<TURN.in){if(!ent.t){ent.x=x+L.dx-cam.x;ent.y=y+L.dy-cam.y;ent.z=z+L.dz-cam.z;/* the old view's line, as long as this one's */const d=Math.hypot(look.x-cam.x,look.y-cam.y,look.z-cam.z)/10;ent.a=x+L.dx+(L.lx-L.dx)*d-look.x;ent.b=y+L.dy+(L.ly-L.dy)*d-look.y;ent.c=z+L.dz+(L.lz-L.dz)*d-look.z;}
-   ent.t+=dt;const w=1-smooth(0,TURN.in,ent.t);cam.x+=ent.x*w;cam.y+=ent.y*w;cam.z+=ent.z*w;look.x+=ent.a*w;look.y+=ent.b*w;look.z+=ent.c*w;}
+  G?.tun!.blend(x,y,z,dt,cam,look);
   return true;}
  /** Tunnel controls (Nov 27 2026): the stick / keys / joystick (sx right +, sy down +, as Town reads them) mapped to the CHASE camera
   *  (Up = away along the bore, Down = toward the camera, Left / Right = across the bore, diagonals combine) instead of the island's
@@ -198,12 +193,10 @@ export function createTunnelWalk(){
   out.x=ix;out.z=iz;const f=state.ctlW>0?tunnelSpot(x,z,TUNNEL_HALF_WIDTH+12):null;
   if(!on&&state.ctlW===0||!f){state.revT=0;return out;}
   if(!state.camDir){const L=lowCam()?.last;/* the end the view looks to already */state.camDir=(L?(L.lx-L.dx)*f.tx+(L.lz-L.dz)*f.tz:vx*f.tx+vz*f.tz)>=0?1:-1;state.camA=state.camDir>0?0:1;}
-  const held=Math.hypot(sx,sy)>STICK_DEAD,soft=on&&lowCam(),was=state.ang,an=Math.atan2(sx,-sy),back=held&&Math.abs(an)>=TURN.cone;
+  const held=Math.hypot(sx,sy)>STICK_DEAD,soft=on&&lowCam();
   if(!state.ctlDir&&soft&&held&&Math.abs(sy)>.35)state.ctlDir=-sy*(ix*f.tx+iz*f.tz)<0?-1:1;// in with the stick held: on the way they go
   else if(!held||!state.ctlDir)state.ctlDir=state.camDir;
-  // pulled back (not swept round the rim): the camera turns round now, not after REVERSE_HOLD s
-  if(soft&&back&&!state.back&&(was===9||Math.abs(wrapA(an-was))>.6)){state.camDir=-state.camDir as 1|-1;state.revT=0;state.camFlips++;}
-  state.back=back;state.ang=held?an:9;
+  if(soft)soft.tun!.pull(state,held,sx,sy);// pulled back: the camera turns round now, not after REVERSE_HOLD s
   const d=state.ctlDir,fx=f.tx*d,fz=f.tz*d;// forward along the bore (the camera's view); right on screen = (−fz, fx)
   let tx=-fz*sx-fx*sy,tz=fx*sx-fz*sy;
   // walked back toward the camera long enough: the camera's end changes (once; held input keeps its frame until let go)
