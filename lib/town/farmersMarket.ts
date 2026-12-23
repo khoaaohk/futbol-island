@@ -21,7 +21,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
  const colors=['#477c6a','#bd7657','#d6a15d','#739568'];
  // Promenade joins the garden entrance and the existing southern pier approach.
  path(221,100,5,190);path(217,4,13,4);path(221.25,196,7.5,4);/* starts east of the ferry forecourt's bench + planter row (x 212-216.8; Oct 22 2026 path audit) */
- prop('sign',()=>{sign('EAST COAST FARMERS MARKET',18,1.1,221,3.2,98,'#477c6a');
+ prop('sign',()=>{box(18.3,1.3,.2,'#9d805b',221,3.2,98);sign('EAST COAST FARMERS MARKET',18,1.1,221,3.2,98.11,'#477c6a');/* its timber board (looks audit, Dec 22 2026: from behind there were two bare posts) */
  for(const x of [212.5,229.5])cylinder(.09,3.2,'#9d805b',x,1.6,98);});
  for(const x of [212.5,229.5])obstacles.push({x,z:98,w:.2,d:.2});
  for(let i=0;i<labels.length;i++){
@@ -54,15 +54,17 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
     put(new T.IcosahedronGeometry(i%4===2?.22:.18,0),['#739568','#d69b61','#edcf94','#bd7657'][i%4],px,1.34,pz);
    }
   }
+  // the name board: it touches the front posts (the plate hung 5 cm before them, and from behind the counter it was not there)
+  if(rosa)box(.1,.95,7.2,'#9d805b',x-3.72,2.88,z);else box(.1,.64,4.9,'#9d805b',x-3.06,2.16,z);
   sign(rosa?'ROSA’S MARKET':labels[i],rosa?7:4.8,rosa?.8:.52,x-(rosa?3.78:3.12),rosa?2.88:2.16,z,canopy,'#fff0cf',-Math.PI/2);
   if(rosa){
    // Rosa's catch hangs off both ends of the awning (two fish a side, on a string): they jiggle when a ball hits the stall
    // (propReactions 'stall'). Existing palette colours, so they batch into the stall's chunk with no new draw call.
    for(const side of [-1,1])for(const [dx,len] of [[-2.55,.62],[-1.85,.5]] as const){
-    const fz=z+side*4.32,fx=x+dx,top=roofY-.1,fy=top-.3-len/2;
+    const fz=z+side*4.32,fx=x+dx,top=roofY-.1,fy=top-.3-len*.425;/* .425: the ico fish's half height */
     cylinder(.012,.32,'#384443',fx,top-.16,fz);
     put(new T.IcosahedronGeometry(.5,0).scale(.16,len,.08),side<0?'#87b1ad':'#678f8d',fx,fy,fz);
-    put(new T.ConeGeometry(.11,.18,4),'#536b65',fx,fy-len*.5-.06,fz);// tail fan: apex into the body, wide end down
+    put(new T.ConeGeometry(.11,.18,4),'#536b65',fx,fy-len*.425-.06,fz);// tail fan: apex into the body, wide end down
    }
   }
   };

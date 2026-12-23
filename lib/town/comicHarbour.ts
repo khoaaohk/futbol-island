@@ -123,7 +123,7 @@ export function gull(b:KitBuilder,x:number,y:number,z:number,yaw:number){const f
  b.add(new T.ConeGeometry(.02,.09,4).rotateX(PI/2),K.yellow,...f(.21,.26),0,yaw);for(const s of [-1,1])b.add(new T.BoxGeometry(.03,.07,.24),'#9aa3ad',...f(-.03,.18,s*.075),0,yaw);
  b.add(new T.BoxGeometry(.08,.02,.1),'#6d7680',...f(-.17,.19),0,yaw);for(const s of [-1,1])b.beam(f(0,.09,s*.035),f(0,0,s*.035),.015,.015,K.orange);return b;}
 /** A life ring on a striped post with a little cap and a coil of line. */
-export function lifeRingPost(seed:number):HarbourProp{const b=kb();b.box(.12,1.5,.12,(_x,y)=>Math.floor((y+.75)/.25)%2?H.white:H.red,0,.75,0).box(.2,.06,.2,H.navy,0,1.53,0);
+export function lifeRingPost(seed:number):HarbourProp{const b=kb();b.add(new T.BoxGeometry(.12,1.5,.12,1,3,1),(_x,y)=>Math.floor((y+.75)/.5)%2?H.white:H.red,0,.75,0).box(.2,.06,.2,H.navy,0,1.53,0);
  b.kit(lifebuoy(seed,.3),0,1.05,.07);b.box(.12,.06,.12,H.navy,0,.03,0);return {body:b.done(),solid:[[0,0,.25,.25]]};}
 /** An upturned rowing boat on two trestles, half repainted: the hull (white topsides, red bottom), its keel, a paint pot and a brush. */
 export function upturnedDinghy(seed:number):HarbourProp{const b=kb(),c=pick([H.red,H.navy,'#3f8f8a'],seed,1),L=1.55;
@@ -137,7 +137,9 @@ export function upturnedDinghy(seed:number):HarbourProp{const b=kb(),c=pick([H.r
  *  window, a porch light, the fascia board, and a tide board on its east (+x) side. Front = +z. */
 export function harbourHut(seed:number):HarbourProp{const b=kb(),g=kb(),W=2.8,D=2.2,Hh=2.4,c1=pick(['#5f86a8','#6d9a96'],seed,1),c2=H.white;
  b.box(W+.1,.12,D+.1,H.stoneD,0,.06,0);
- for(const [w,d,x,z] of [[W,.1,0,D/2],[W,.1,0,-D/2],[.1,D,W/2,0],[.1,D,-W/2,0]] as const)b.box(w,Hh,d,(px,_y,pz)=>Math.floor(((w>d?px:pz)+5)/.22)%2?c1:c2,x,.12+Hh/2,z);
+ // upright boards, 40 cm, two paints in turn (looks audit, Dec 22 2026: one box a wall has two triangles, so each wall was painted in two halves along its diagonal)
+ for(const [len,out,a] of [[W+.1,D/2+.05,0],[W+.1,D/2+.05,PI],[D+.1,W/2+.05,PI/2],[D+.1,W/2+.05,-PI/2]] as const){const n=Math.round(len/.4),bw=len/n;
+  for(let i=0;i<n;i++){const u=(i+.5)*bw-len/2;b.add(new T.PlaneGeometry(bw,Hh),i%2?c1:c2,u*Math.cos(a)+out*Math.sin(a),.12+Hh/2,-u*Math.sin(a)+out*Math.cos(a),0,a);}}
  for(const s of [-1,1])b.box(W+.5,.08,D/2+.42,H.red,0,.12+Hh+.34,s*(D/4+.1),s*.5);b.box(W+.5,.1,.12,H.redD,0,.12+Hh+.62,0);
  for(const s of [-1,1])for(const f of [0,PI])b.add(new T.ShapeGeometry(new T.Shape([new T.Vector2(-D/2-.05,0),new T.Vector2(D/2+.05,0),new T.Vector2(0,.6)])),H.white,s*(W/2+.01),.12+Hh,0,0,s*PI/2+f);
  b.box(.34,.7,.34,H.stoneD,.8,.12+Hh+.6,-.35).box(.4,.08,.4,H.tar,.8,.12+Hh+.98,-.35);

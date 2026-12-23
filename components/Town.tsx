@@ -144,7 +144,7 @@ import {SET_TIME_EVENT,readTimeOfDay} from '@/lib/town/fishing/timeOfDay';
 import {nearBoat,resolveBoatHull,boatUnstick} from '@/lib/town/fishing/boatHull';
 import {nearFerryDeck,ferryUnstick} from '@/lib/town/ferryBoarding';
 import {onLandableDeck,registerLandableDeck} from '@/lib/town/landableDecks';
-import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';
+import {createStaticShadowBatches} from '@/lib/graphics/staticShadowBatches';import {shadowOnlyPass} from '@/lib/graphics/shadowOnly';
 import {createNpcShadowBatch} from '@/lib/graphics/npcShadowBatch';
 import {createStaticShadowCache} from '@/lib/graphics/staticShadowCache';import {createUploadGate,type UploadGate} from '@/lib/graphics/uploadBudget';import {createLinkGate,type LinkGate} from '@/lib/graphics/linkGate';import {PACE_LINKS_PHONE,PACE_LINKS_DESKTOP,PACE_HUD_MS} from '@/lib/graphics/paceBudget';import {flFast,flOn,flDefer,flArm,FL_LATE_MS,FL_NEAR_M,NPC_FILL_MS,FL_HIDE_M,FL_FORCE_MS,flSummary,TOWN_SPAWN_M} from '@/lib/fastload';import {installLoadDiag,loadDiag,DIAG_OBJECT_CAP,startPlayBeacons,installRtWatch} from '@/lib/graphics/loadDiag';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';import {shoreGround,shorePendingBytes} from '@/lib/graphics/islandShore';import {memOn,memPhoneOn} from '@/lib/memSwitches';import {createCalmQueue,type CalmQueue,CALM_FREE_MS,CALM_FREE_GAP_MS,CALM_FREE_MAX} from '@/lib/calmQueue';import {whenIdle,GAP_MS} from './root/islandPreload';
 import {noteInteractive} from '@/lib/town/prebuiltSignals';
@@ -804,7 +804,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>shadowVisibility.dispose());
     yield;const shadowCache=comicTrim('cache')?createScrollingShadowCache(renderer,scene,sun,{build:on=>{shadowVisibility.setEnabled(!on);npcShadows.setEnabled(!on);},skip:()=>(world.train?.boreDepth??0)>0}):createStaticShadowCache(renderer,scene,sun,!window.matchMedia("(pointer: coarse)").matches);/* comic saving 1: static shadow reuse while moving, every device (scrollingShadowCache.ts); the shipped look keeps the desktop at-rest cache */
     disposers.add(()=>shadowCache.dispose());
-    /* Lighting 2 (Nov 28 2026): the train casts one closed shell per car, swapped in only while the sun's shadow map is drawn (trainRunning shadowPass). */{const shadowRender=renderer.shadowMap.render;renderer.shadowMap.render=(lights,sc,cam)=>{const tr=world.trainRun;tr?.shadowPass(true);try{shadowRender.call(renderer.shadowMap,lights,sc,cam);}finally{tr?.shadowPass(false);}};}
+    /* Lighting 2 (Nov 28 2026): the train casts one closed shell per car, swapped in only while the sun's shadow map is drawn (trainRunning shadowPass). */{const shadowRender=renderer.shadowMap.render;renderer.shadowMap.render=(lights,sc,cam)=>{const tr=world.trainRun;tr?.shadowPass(true);shadowOnlyPass(true)/* shapes that exist only for the sun (the stadium's outer wall) */;try{shadowRender.call(renderer.shadowMap,lights,sc,cam);}finally{tr?.shadowPass(false);shadowOnlyPass(false);}};}
     coinHunt.connectCollisions(world.obstacles,world.roofObstacles);
     yield;const ballObstacleGrid=createObstacleGrid(world.obstacles),ballRoofGrid=createObstacleGrid(world.roofObstacles),ballWallGrid=createObstacleGrid(world.walls),playerOcclusion=createOcclusionProbe((x,z,r)=>ballWallGrid.query(x,z,r));
     const footprint=(o:{x:number;z:number;w:number;d:number})=>`${o.x}:${o.z}:${o.w}:${o.d}`;
