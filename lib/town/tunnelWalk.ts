@@ -119,8 +119,12 @@ export const tunnelMode=(mode:string)=>mode!=='jetpack';
 export const TUNNEL_MODE_NOTE=['Only walking and riding in the tunnel','Walk or ride out of the tunnel to fly again.'] as const;
 
 type TrainLike={s:number;v:number};
+/** OWN-CAM (Dec 23 2026; ?lag_turnback=0 = as before): with Behind you / Eye level the bore's camera goes on from the pose drawn last instead of
+ *  blending down from the high island camera, and the stick pulled back turns it at once. The sums are in camViews/ownCams.ts (`tun`; not in the first load). */
+type Low=import('./camViews/ownCams').LowCam;
+const lowCam=()=>{const G=(globalThis as {__fiCamLow?:Low}).__fiCamLow;return G?.soft?G:null;};
 export function createTunnelWalk(){
- const state={active:false,k:0,/** the chase camera's end (+1 looks +s, −1 looks −s, 0 not chosen) and its eased swing 0 … 1 */camDir:0 as 0|1|-1,camA:0,swingSide:1,/** Nov 27 2026 controls: the input frame (±1), the controls' weight (0 … 1), on (hysteresis), walking-back timer, camera end changes (count), the reduced-motion cut's dim (s) */ctlDir:0 as 0|1|-1,ctlW:0,ctlOn:false,revT:0,camFlips:0,cutFade:0,height:TUNNEL_BED+WALKWAY_TOP,mode:'walk',/** the chase camera's lean to one walkway while a train is near (-1 … 1) */camSide:0,/** Town: a train is in / near the bore by the walker; its side (±1), 0 none */trainSide:0,/** Town: the train-coming nudge (look back at it) */scan:false};
+ const state={active:false,k:0,/** ownCams.ts: 1 = this camera has the picture, 2 = it lets go */low:0,camV:0,back:false,ang:9,/** the chase camera's end (+1 looks +s, −1 looks −s, 0 not chosen) and its eased swing 0 … 1 */camDir:0 as 0|1|-1,camA:0,swingSide:1,/** Nov 27 2026 controls: the input frame (±1), the controls' weight (0 … 1), on (hysteresis), walking-back timer, camera end changes (count), the reduced-motion cut's dim (s) */ctlDir:0 as 0|1|-1,ctlW:0,ctlOn:false,revT:0,camFlips:0,cutFade:0,height:TUNNEL_BED+WALKWAY_TOP,mode:'walk',/** the chase camera's lean to one walkway while a train is near (-1 … 1) */camSide:0,/** Town: a train is in / near the bore by the walker; its side (±1), 0 none */trainSide:0,/** Town: the train-coming nudge (look back at it) */scan:false};
  const bump={active:false,age:0,reduced:false,x0:0,z0:0,x1:0,z1:0,h0:0,h1:0,side:1,tx:1,tz:0,dizzy:false};
  const bumpPose={flat:0,roll:0,wobble:0,hop:0};
  const warnOut={train:-1,gap:Infinity,eta:Infinity};
@@ -141,7 +145,7 @@ export function createTunnelWalk(){
   state.height+=(want-state.height)*(reduced?1:1-Math.exp(-dt*(want>state.height?16:12)));
   state.k=smooth(APPROACH_FROM,APPROACH_FULL,f.u);return 'in' as const;}
  /** Outside (not in the tunnel yet): the chase view eases in down the cutting toward a mouth. */
- function approach(x:number,z:number,ok:boolean){if(state.active)return state.k;state.k=ok?approachK(x,z):0;return state.k;}
+ function approach(x:number,z:number,ok:boolean){if(state.active)return state.k;const a=ok?approachK(x,z):0;if(lowCam()?.last){state.low=state.low===1?a>.12?1:2:0;return state.k=state.low&&1;}state.low=0;return state.k=a;}
  /** The chase pose for the walker at (x, y, z) (the game's yaw: +z at 0): camera and look point, blended in by state.k.
   *  Tunnel controls (Nov 27 2026, owner: "make it very easy to turn back and not glitchy"; "zoom out more"): the camera looks along
   *  the bore toward one end (state.camDir, ±1 along +s), chosen when the chase view starts (the way the walker faces) and changed
@@ -150,27 +154,33 @@ export function createTunnelWalk(){
   *  bore (along offset −back·cos(πa), across offset ±lim·sin(πa) toward the bore's middle), every frame held in the clamp cylinder.
   *  Reduced motion: a cut under a short dim (state.cutFade). */
  function chase(x:number,y:number,z:number,yaw:number,dt:number,reduced:boolean,cam:{x:number;y:number;z:number},look:{x:number;y:number;z:number}){
-  const f=tunnelSpot(x,z,TUNNEL_HALF_WIDTH+3);if(!f)return false;
+  const f=tunnelSpot(x,z,TUNNEL_HALF_WIDTH+3);if(!f)return state.low===2&&!!lowCam()?.tun!.keep(x,y,z,cam,look);// gone out sideways: the last view once more, then the other camera has it
   const fs=f.s,fv=f.d*f.side;
   if(!state.camDir){const fx=Math.sin(yaw),fz=Math.cos(yaw);state.camDir=fx*f.tx+fz*f.tz>=0?1:-1;state.camA=state.camDir>0?0:1;}
   // a train near: the camera moves over to the walker's walkway (beside the train, never inside a car: owner Nov 27 bump strip)
   const ws=state.trainSide;state.camSide+=(ws-state.camSide)*(reduced?1:1-Math.exp(-dt*5));
   const target=(state.scan?-1:state.camDir)>0?0:1;// scan: the train-coming nudge looks back down the bore at it (trains run +s)
-  if(state.camA!==target){
+  const G=lowCam(),L=G?.last,o=L?(x-f.cx)*f.tx+(z-f.cz)*f.tz:0;// o: past the line's end, outside a mouth
+  if(L&&(!state.low||state.active&&state.low>1)){state.low=1;G!.tun!.start();}
+  if(G&&!reduced)G.tun!.swing(state,target,dt,fv);
+  else if(state.camA!==target){
    if(state.camA===0||state.camA===1)state.swingSide=Math.abs(fv)<.5?1:-Math.sign(fv);// round by the bore's middle (more room)
    if(reduced){state.camA=target;state.cutFade=CUT_FADE_S;}else{const st=dt/SWING_S;state.camA=target>state.camA?Math.min(target,state.camA+st):Math.max(target,state.camA-st);}}
   state.cutFade=Math.max(0,state.cutFade-(reduced?dt:state.cutFade));
-  const e=smooth(0,1,state.camA),ca=Math.cos(Math.PI*e),sa=Math.sin(Math.PI*e),lim=TUNNEL_HALF_WIDTH-CAM_PAD-.1;
+  const e=G?state.camA:smooth(0,1,state.camA),ca=Math.cos(Math.PI*e),sa=Math.sin(Math.PI*e),lim=TUNNEL_HALF_WIDTH-CAM_PAD-.1,
+   /* the arm at this angle on the oval inside the bore: even turning, the same tilt all the way */R=G?1/Math.hypot(ca/CHASE.back,sa/lim):0,q1=G?R/CHASE.back:1,al=G?R:CHASE.back,ac=G?R:lim;
   // along: behind the walker (−back along the view); across: the walker's own offset pulled toward the axis, the swing's arc, the lean
-  trackAt(fs-CHASE.back*ca,cq);const n=leftNormal(cq.tx,cq.tz);
-  let v=Math.max(-lim,Math.min(lim,fv*.4))+state.swingSide*lim*sa;const cs=Math.abs(state.camSide);v+=(Math.sign(state.camSide)*lim-v)*cs;v=Math.max(-lim,Math.min(lim,v));
-  cam.x=cq.x+n.x*v;cam.z=cq.z+n.z*v;cam.y=Math.min(y+CHASE.up,TUNNEL_BED+SPRING+TUNNEL_HALF_WIDTH-.9);
+  trackAt(fs-al*ca,cq);const n=leftNormal(cq.tx,cq.tz);
+  let v=Math.max(-lim,Math.min(lim,fv*.4))+state.swingSide*ac*sa;const cs=Math.abs(state.camSide);v+=(Math.sign(state.camSide)*lim-v)*cs;v=Math.max(-lim,Math.min(lim,v));
+  cam.x=cq.x+n.x*v+f.tx*o;cam.z=cq.z+n.z*v+f.tz*o;cam.y=Math.min(y+CHASE.lookUp+(CHASE.up-CHASE.lookUp)*q1,TUNNEL_BED+SPRING+TUNNEL_HALF_WIDTH-.9);
   // the look point: ahead of the walker along the view (across the bore mid-swing), a little up: the view looks down the bore
   trackAt(fs,cq);const m=leftNormal(cq.tx,cq.tz),hx=cq.tx*ca-m.x*state.swingSide*sa,hz=cq.tz*ca-m.z*state.swingSide*sa;
-  look.x=x+hx*CHASE.ahead;look.y=y+CHASE.lookUp;look.z=z+hz*CHASE.ahead;
+  look.x=x+hx*CHASE.ahead*q1;look.y=y+CHASE.lookUp;look.z=z+hz*CHASE.ahead*q1;
   // leaning over: the look point swings the other way a little (the walker stays mid-frame, not at its edge)
   if(state.camSide){const lk=-.35*cs*Math.sign(state.camSide)*lim;look.x+=m.x*lk;look.z+=m.z*lk;}
-  clampCam(cam);return true;}
+  clampCam(cam);
+  G?.tun!.blend(x,y,z,dt,cam,look);
+  return true;}
  /** Tunnel controls (Nov 27 2026): the stick / keys / joystick (sx right +, sy down +, as Town reads them) mapped to the CHASE camera
   *  (Up = away along the bore, Down = toward the camera, Left / Right = across the bore, diagonals combine) instead of the island's
   *  fixed screen heading, blended in / out over CTL_BLEND s (no jump in direction on leaving). The frame used is state.ctlDir: it
@@ -182,8 +192,11 @@ export function createTunnelWalk(){
   state.ctlW=on?Math.min(1,state.ctlW+dt/CTL_BLEND):Math.max(0,state.ctlW-dt/CTL_BLEND);
   out.x=ix;out.z=iz;const f=state.ctlW>0?tunnelSpot(x,z,TUNNEL_HALF_WIDTH+12):null;
   if(!on&&state.ctlW===0||!f){state.revT=0;return out;}
-  if(!state.camDir)state.camDir=vx*f.tx+vz*f.tz>=0?1:-1;
-  const held=Math.hypot(sx,sy)>STICK_DEAD;if(!held||!state.ctlDir)state.ctlDir=state.camDir;
+  if(!state.camDir){const L=lowCam()?.last;/* the end the view looks to already */state.camDir=(L?(L.lx-L.dx)*f.tx+(L.lz-L.dz)*f.tz:vx*f.tx+vz*f.tz)>=0?1:-1;state.camA=state.camDir>0?0:1;}
+  const held=Math.hypot(sx,sy)>STICK_DEAD,soft=on&&lowCam();
+  if(!state.ctlDir&&soft&&held&&Math.abs(sy)>.35)state.ctlDir=-sy*(ix*f.tx+iz*f.tz)<0?-1:1;// in with the stick held: on the way they go
+  else if(!held||!state.ctlDir)state.ctlDir=state.camDir;
+  if(soft)soft.tun!.pull(state,held,sx,sy);// pulled back: the camera turns round now, not after REVERSE_HOLD s
   const d=state.ctlDir,fx=f.tx*d,fz=f.tz*d;// forward along the bore (the camera's view); right on screen = (−fz, fx)
   let tx=-fz*sx-fx*sy,tz=fx*sx-fz*sy;
   // walked back toward the camera long enough: the camera's end changes (once; held input keeps its frame until let go)
@@ -193,7 +206,7 @@ export function createTunnelWalk(){
   const w=state.ctlW,il=Math.hypot(ix,iz),tl=Math.hypot(tx,tz);if(tl>1e-6){tx*=il/tl;tz*=il/tl;}
   let ox=ix+(tx-ix)*w,oz=iz+(tz-iz)*w;const ol=Math.hypot(ox,oz);if(ol>1e-6){ox*=il/ol;oz*=il/ol;}out.x=ox;out.z=oz;return out;}
  /** Off the chase view (k back to 0, not in the bore): forget the camera's end (the next entry picks it from the walker). */
- function settle(){if(!state.active&&state.k===0&&state.ctlW===0){state.camDir=0;state.ctlDir=0;state.camA=0;state.revT=0;}}
+ function settle(){if(!state.active&&state.k===0&&state.ctlW===0){state.camDir=0;state.ctlDir=0;state.camA=state.camV=0;state.revT=0;}}
  /** Holds a camera point inside the bore cylinder (lateral ≤ half width − CAM_PAD, between the floor and the arch less CAM_PAD) when it
   *  is inside the bore's length (or within 1 m of a mouth). True when it moved it. A few float ops. */
  function clampCam(c:{x:number;y:number;z:number}){const g=tunnelSpot(c.x,c.z,TUNNEL_HALF_WIDTH+12);if(!g||g.u<CLAMP_FROM)return false;

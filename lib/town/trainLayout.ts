@@ -124,7 +124,7 @@ function headFrame(x:number,z:number){for(const h of bridgeHeads()){const dx=x-h
 /** The abutment's top under (x, z) (at least 0.05), 0 off it. */
 export function headTop(x:number,z:number){if(!headFrame(x,z)||HF.u<HEAD_BACK||HF.u>HEAD_FRONT||HF.v>HEAD_HW)return 0;return Math.max(.05,HF.u<=HEAD_SEAT?HF.bed+.09:HF.bed-.42);}/* a beach-level head (bed 0): its seat is at the waterline, still stone */
 /** The abutment's front face and the rip-rap round its foot in the water (a swimmer's wall), not its top. */
-function headRocks(x:number,z:number){return headFrame(x,z)&&HF.u>HEAD_BACK&&HF.u<HEAD_FRONT+HEAD_ROCKS&&HF.v<HEAD_ROCKS_HW&&!(HF.u<=HEAD_FRONT&&HF.v<=HEAD_HW);}
+export function headRocks(x:number,z:number){return headFrame(x,z)&&HF.u>HEAD_BACK&&HF.u<HEAD_FRONT+HEAD_ROCKS&&HF.v<HEAD_ROCKS_HW&&!(HF.u<=HEAD_FRONT&&HF.v<=HEAD_HW);}
 function lineWalkHeight(x:number,z:number,from?:number):number{
  const hit=trackNearest(x,z,3.6);if(!hit)return 0;
  const P=trainLayout().profile,i=Math.floor(hit.s/TRACK_DS)%TRACK.n,k=(i+1)%TRACK.n;
@@ -137,6 +137,8 @@ function lineWalkHeight(x:number,z:number,from?:number):number{
  return d<=1.45?top:d>=foot?0:top+(ground-top)*(d-1.45)/(foot-1.45);
 }
 
+/** The deck's kerb (GROUND-CAM-3; railKerb.ts holds the players, trainWorld.ts draws it): its inner line from the centre, width, height. */
+export const KERB=1.12,KERB_W=.16,KERB_H=.2;
 /** Is (x, z) on a trestle / bridge deck (a sea row, within DECK_HALF m of the centre line)? One hash lookup. */
 export function trainDeckAt(x:number,z:number){
  const hit=trackNearest(x,z,DECK_HALF+.05);if(!hit||hit.d>DECK_HALF)return false;

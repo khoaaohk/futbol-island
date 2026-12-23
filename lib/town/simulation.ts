@@ -226,8 +226,8 @@ function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx
 }
 /** WALK-STOPS (Dec 9 2026): the row slide (lib/town/rowSlide.ts: diagonal post fences and turned benches baked into cells, walkers
  *  only) lives in its own chunk, installed by Town after load (first-load JS budget) and by tests; until then the old response. */
-export type RowSlideImpl={slide:(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean)=>boolean;graze:(probes:number[],obstacles:Obstacle[],radius:number)=>boolean;/** NOTCH-WALK (Dec 22 2026): on foot between two things (notchWalk.ts) */notch?:import('./notchWalk').NotchImpl};
-let rowImpl:RowSlideImpl|null=null;export function setRowSlide(impl:RowSlideImpl|null){rowImpl=impl;}
+export type RowSlideImpl={/** railKerb.ts */kerb?:typeof import('./railKerb').kerbHold;beside?:typeof import('./railKerb').besideDeck;slide:(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean)=>boolean;graze:(probes:number[],obstacles:Obstacle[],radius:number)=>boolean;/** NOTCH-WALK (Dec 22 2026): on foot between two things (notchWalk.ts) */notch?:import('./notchWalk').NotchImpl};
+let rowImpl:RowSlideImpl|null=null;export function setRowSlide(impl:RowSlideImpl|null){rowImpl=impl;}export const rowNow=()=>rowImpl;
 /** Out of a collider the rider already overlaps (one that turned solid under it: the hostel's wall once a ride on the outside
  *  stair is a few treads down; standing still it would never get free, every step "into" it). Moved off the nearest face of the
  *  padded outline (or the rounded edge) to just clear of it, when that spot is free; true when moved. Only colliders whose

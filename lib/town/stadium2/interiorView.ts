@@ -17,6 +17,7 @@
 // frame it started in until the stick is let go). Town.tsx calls `cam.steer` (walk input) and `cam.apply` (after the follow camera) through
 // the S2RT global (no import: first-load JS). No allocation per frame; FOV / far restored exactly on leaving.
 import type * as T from 'three';
+import type {LowCam} from '../camViews/ownCams';
 import {inS2Skybox,S2_SKYBOX} from './skybox';
 import {s2World,s2Params,sideById,sideDepths,deckFrame,deckSides,s2Gates,cornerOf,cornerRing,s2Corners,cornerAxis as cornerAxisOf,inCornerCorridor,inS2Bowl,standAisles,inCornerAisle,cornerDeltas,upperRowTop,type S2Gate,type CornerQ} from './layout';
 import {s2WallLoop} from './perimeterWalk';
@@ -231,7 +232,7 @@ export function stairCore(x:number,z:number,h:number){if(radialAt(x,z,h))return 
 /** CAM-P0i (camera views, lag_camviews; audit 5 / 14): in Behind you / Eye level the views' director decides when the bowl's camera
  *  takes over (>= 1.5 m inside the outline, given back >= 3 m outside, 0.6 s dwell: camViews/index.ts ST_HYST) and publishes it here;
  *  until then this view stays out (its outside zones were made for Original's fixed camera). No global (switch off / Original) = as before. */
-const camLow=()=>(globalThis as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow;
+const camLow=()=>(globalThis as {__fiCamLow?:LowCam}).__fiCamLow;
 export function classify(x:number,z:number,h:number):number{
  {const G=camLow();if(G&&G.on&&!G.allow)return VIEW.OUT*16;}
  if(!inS2Bowl(x,z,0)){if(h<3)for(let i=0;i<gates.length;i++){const g=gates[i],o=(x-g.x)*g.outX+(z-g.z)*g.outZ,a=(x-g.x)*g.alongX+(z-g.z)*g.alongZ;
@@ -296,17 +297,38 @@ const SD2={on:false,ux:0,uz:1,sx:1,sz:0,ox:0,oz:0,free:0,wfree:0,room:1,froom:99
 function sideStep(X:{x:number;z:number},px:number,pz:number,y:number,h:number){const a=(X.x-px)*SD2.ux+(X.z-pz)*SD2.uz,q=SD2.min*SD2.min-a*a;if(q<=0)return;
  const lw=(px-SD2.ox)*SD2.sx+(pz-SD2.oz)*SD2.sz,lc=(X.x-SD2.ox)*SD2.sx+(X.z-SD2.oz)*SD2.sz,want=Math.min(y-P.baseY>SD2.free&&h>=SD2.wfree?SD2.froom:SD2.room,Math.max(lc,lw+Math.sqrt(q)));
  if(want>lc){const m=Math.min(want-lc,SD2.step);X.x+=SD2.sx*m;X.z+=SD2.sz*m;}}
-export type InteriorState={/** probes: true = the follow camera keeps it (A/B cost at one spot) */off:boolean;key:number;kind:ViewKind;w:number;dir:1|-1;yaw:number;flips:number;cam:{x:number;y:number;z:number};look:{x:number;y:number;z:number};fov:number;far:number;ctl:number;/** round3-merge: the far limit for the ISLAND in this view (mount.ts hides island meshes past it; the bowl keeps `far`) */islandFar?:number};
+/** OWN-CAM (Dec 23 2026; owner: "there seems to be issues when turning and the camera changes and is glitchy"): in a gate passage the view CUT by 178 deg
+ *  in one frame 0.3 s after the stick was pulled back, round the ring it waited 0.6 s and then swung with up to 17 deg a frame while the lens passed the
+ *  player. Now it turns as it does everywhere else (camViews lag_turnback, same switch): it starts with the pull, at <= max rad/s and acc rad/s^2,
+ *  round the side with more room, on an arm that is short enough for the walls BEFORE it gets there (in / out: m/s). A new zone's swing stays as it was: slower, it met the tunnels' lintels. trail: how fast the camera's lag behind a walker comes round (1/s). */
+export const TURN={acc:24,max:5.8,in:13,out:9,near:2.2,go:.7,trail:6,phone:145*Math.PI/180,keys:2.3} as const;
+export function turnWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_turnback')!=='0';}catch{return true;}}
+/** the stick pulled toward the camera (keys: S, S + A, S + D; a thumb: within 35 deg of straight down) */
+export const pullsBack=(sx:number,sy:number)=>Math.abs(Math.atan2(sx,-sy))>=(sx===0||Math.abs(Math.abs(sx)-Math.abs(sy))<1e-6?TURN.keys:TURN.phone);
+/** open floor for the turning camera (ground passages + ring, mid concourse, the wall walk) */
+function roomy(kind:ViewKind,key:number,px:number,pz:number,x:number,z:number,h:number){
+ if(kind===VIEW.WALL)return wallD(x,z)>=.8;const r=ringAt(x,z),d=r.d,oS=r.oS;
+ if(kind===VIEW.RING&&(key&15)===MID)return d>=LB+.6&&d<=oS-.6&&!voms.some(v=>x>v.x0-.3&&x<v.x1+.3&&z>v.z0-.3&&z<v.z1+.3);
+ if(d>=LB+.6&&d<=oS-.6)return true;
+ for(let i=0;i<gates.length;i++){const g=gates[i],gq=gateQ[i],o=(x-g.x)*g.outX+(z-g.z)*g.outZ,a=Math.abs((x-g.x)*g.alongX+(z-g.z)*g.alongZ);if(o>LEAD_OUT||o< -45)continue;
+  if(gq?inCornerCorridor(gq,x,z,(d<LB?P.corner.vomHalf:P.corner.tunnelHalf)-.7):a<g.width/2-.7){const q=screenOf(i);return !q||((px-g.x)*g.outX+(pz-g.z)*g.outZ-q.o)*(o-q.o)>0;}}
+ return kind===VIEW.PASS&&!inS2Bowl(x,z,0)&&wallD(x,z)>1||h<1&&d<-.5;}
+function roomAt(kind:ViewKind,key:number,px:number,pz:number,yaw:number,max:number,h:number){const fx=Math.sin(yaw),fz=Math.cos(yaw);let t=.6;
+ for(;t<max;t+=.5)if(!roomy(kind,key,px,pz,px-fx*t,pz-fz*t,h)){let a=t-.5,b=t;for(let i=0;i<4;i++){const m=(a+b)/2;if(roomy(kind,key,px,pz,px-fx*m,pz-fz*m,h))a=m;else b=m;}return a;}
+ return max;}
+export type InteriorState={/** OWN-CAM: the view is on its way round */turning?:boolean;/** probes: true = the follow camera keeps it (A/B cost at one spot) */off:boolean;key:number;kind:ViewKind;w:number;dir:1|-1;yaw:number;flips:number;cam:{x:number;y:number;z:number};look:{x:number;y:number;z:number};fov:number;far:number;ctl:number;/** round3-merge: the far limit for the ISLAND in this view (mount.ts hides island meshes past it; the bowl keeps `far`) */islandFar?:number};
 /** The view's whole state machine (pure: Node tests run it on scripted walks). step(): the walker at (px, floor y, pz), facing `yaw`
  *  (the game's: +z at 0); busy = flying / seated / a lesson / a live match / an emote's camera: the follow camera keeps it. */
-export function createInteriorView(){
+export function createInteriorView(soft=turnWanted()){
  let key=-1,dir:1|-1=1,flips=0,revT=0,w=0,yawE=Math.atan2(-16,-33),B=0,H=0,A=0,LH=0,floorE=NaN,lastX=NaN,lastZ=NaN,vx=0,vz=0,fovK=40,farK=500,synced=false;
- let skyS:0|1|-1=0;/* week-W1: the terrace camera's side (0 = not chosen yet) */let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,held=false,gripA=0,outT=0,leftWall=false,leftOrbit=false,lvY=0,lvP=0,lvOK=false;/* round3-R4: the view's last yaw / pitch (rad) */
+ let skyS:0|1|-1=0;/* week-W1: the terrace camera's side (0 = not chosen yet) */let ctlYaw=0,ctlKey=-1,ctlFlips=0,ctlW=0,ctlOn=false,held=false,gripA=0,outT=0,leftWall=false,leftOrbit=false,lvY=0,lvP=0,lvOK=false;/* round3-R4: the view's last yaw / pitch (rad) */
  const st:InteriorState={off:false,key:VIEW.OUT*16,kind:VIEW.OUT,w:0,dir:1,yaw:0,flips:0,cam:{x:0,y:0,z:0},look:{x:0,y:0,z:0},fov:40,far:500,ctl:0};
+ /* OWN-CAM: the turn: on, its rate (rad/s), side, goal; the arm short of its length; the lag it starts with; the stick's pull */let tn=false,circ=false,tw=0,ts:0|1|-1=0,tg=0,short=false,ex=0,ez=0,pulled=false,pWas=false,pAng=0,pT=0;
  const ax={x:0,z:0},cv={x:0,y:0,z:0},/* Y4: the spring on its own fixed clock: the drawn offset last added to st.cam (taken off again before the spring steps), the target
     last frame, the time since the last step */off={x:0,y:0,z:0},tp={x:0,y:0,z:0},pv={x:0,y:0,z:0};let acc=0;
  const ang=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
- function pickDir(k:number,px:number,pz:number,face:number,h:number){axisOf(k,px,pz,ax);const sp=Math.hypot(vx,vz),al=(vx*ax.x+vz*ax.z);
+ function pickDir(k:number,px:number,pz:number,face:number,h:number){axisOf(k,px,pz,ax);
+  if(tn&&k>>4!==VIEW.STAIR){const c=Math.sin(tg)*ax.x+Math.cos(tg)*ax.z;if(Math.abs(c)>.35)return c>=0?1:-1;}/* OWN-CAM: a turn on its way keeps its goal into the next zone */const sp=Math.hypot(vx,vz),al=(vx*ax.x+vz*ax.z);
   if(sp>.6&&Math.abs(al)>.5*sp)return al>=0?1:-1;
   /* stadium-open: stepping onto a stair from its side (a landing): from the top it looks DOWN the stair, from the foot UP it */
   /* week-W1 (audit F3: on the east lower stand's aisle at +21 the camera looked UP the steps, at the seats): stepping onto a RADIAL aisle
@@ -322,7 +344,7 @@ export function createInteriorView(){
   return Math.sin(face)*ax.x+Math.cos(face)*ax.z>=0?1:-1;}
  return {state:st,
   /** One frame. cam0 / look0 = the follow camera's pose (for the blend); aspect (portrait lens). */
-  step(px:number,floor:number,pz:number,face:number,dt:number,busy:boolean,reduced:boolean,cam0:{x:number;y:number;z:number},aspect:number){
+  step(px:number,floor:number,pz:number,face:number,dt:number,busy:boolean,reduced:boolean,cam0:{x:number;y:number;z:number},aspect:number,/** OWN-CAM: the pose Behind you / Eye level drew last: the view goes on from it */last:LowCam['last']=null){
    /* stadium-fix12 (interior "west phone": a walker that SPAWNS in a zone (a load / respawn / teleport at a gate) started the 0.6 s blend
       from the follow camera's fixed offset, which there sat inside the West Gate's rooftop parapet for 6 frames): a spawn (first frame, or
       a > 8 m jump) places this view's camera at once (weight 1, no easing) when its zone is an inside one */
@@ -364,17 +386,21 @@ export function createInteriorView(){
    if(active&&kind!==VIEW.STAND){axisOf(key,px,pz,ax);const al=(vx*ax.x+vz*ax.z)*dir,sp=Math.hypot(vx,vz);
     /* polish2-P4 (G2): on a stair's top landing the camera end turns round sooner (the walker is still on the landing: room beside them) */
     const si0=key&15,rh=kind===VIEW.STAIR&&si0<RADIAL&&h>=(si0<VOM0?P.concourse.top:AISLE_H)-.3?REVERSE_HOLD*.4:kind===VIEW.PASS?REVERSE_HOLD*PASS_HOLD:REVERSE_HOLD;
-    if(al< -1&&-al>.7*sp)revT+=d;else revT=Math.max(0,revT-2*d);if(revT>=rh){dir=-dir as 1|-1;revT=0;flips++;
+    if(al< -1&&-al>.7*sp)revT+=d;else revT=Math.max(0,revT-2*d);/* OWN-CAM: pulled back = round at once, not after rh s of walking at the lens */
+    const pb=pulled&&kind!==VIEW.STAIR;/* a stair keeps its own turn (after rh, at most 240 deg/s): at once it looked down 43 deg from over the walker */if(revT>=rh||pb){dir=-dir as 1|-1;revT=0;flips++;tn=false;circ=soft&&(kind===VIEW.PASS||kind===VIEW.RING||kind===VIEW.WALL);
      /* night-H (NIGHT-G strips: walking OUT of Main / Gate B / C after standing in the passage (a spawn / teleport puts the camera on the
         outer side looking IN, week-W1 A-09) or after walking in and turning round: this camera end turned round by easing its yaw ~180 deg
         about the walker, so for ~1/3 s it stood beside the walker looking at the passage's side wall: the wall filled the phone screen and
         the walker was off it (7-10 frames per turn, every gate, phone): in a gate passage / tunnel (no room to orbit) the new end is a CUT
         (as the West Gate's doorway cut): yaw, distance and camera placed at the new end's clamped target this frame */
-     if(kind===VIEW.PASS)reduced=true;}}
+     const s0=screenS(key&15,px,pz),s1=screenS(key&15,px+vx*TURN.go,pz+vz*TURN.go);if(kind===VIEW.PASS&&(!soft||Math.min(Math.abs(s0),Math.abs(s1))<TURN.near||s0*s1<0)){reduced=true;circ=false;}/* (OWN-CAM: only when the turn would end in or past the West Gate's glass doors, where no arm fits, it is still a cut) */}}
+   pulled=false;if(!active&&!(w>0)||reduced||kind===VIEW.OUT||kind===VIEW.STAIR){tn=circ=short=false;tw=0;}
+   if(active&&w===0&&last&&!spawn){w=1;const q=last,l=Math.hypot(q.lx-q.dx,q.lz-q.dz)||1;B=Math.hypot(q.dx,q.dz);yawE=Math.atan2(q.lx-q.dx,q.lz-q.dz);H=floor+q.dy-floorE;A=CAM[kind as 1].A;LH=H+(q.ly-q.dy)/l*(B+A);
+    st.cam.x=px+q.dx;st.cam.y=floor+q.dy;st.cam.z=pz+q.dz;off.x=off.y=off.z=0;cv.x=pv.x=vx;cv.z=pv.z=vz;cv.y=pv.y=0;tp.x=px-Math.sin(yawE)*B;tp.y=st.cam.y;tp.z=pz-Math.cos(yawE)*B;acc=0;tn=short=false;tw=0;}
    w=active?(spawn?1:Math.min(1,w+d/BLEND_S)):orbitOut&&!aligned?w:Math.max(0,w-d/BLEND_S);
    const k=kind===VIEW.OUT?(orbitOut?5:1):kind as 1|2|3|4|5,R0=CAM[k],wk=kind===VIEW.WALL||orbitOut&&leftWall;
    if(w>0||active){
-    SD2.on=false;axisOf(key,px,pz,ax);const isMid=kind===VIEW.RING&&(key&15)===MID,si=key&15,vomI=kind===VIEW.STAIR&&si>=VOM0&&si<RADIAL?si-VOM0:-1,radial=kind===VIEW.STAIR&&si===RADIAL;
+    const sdOn=SD2.on;SD2.on=false;axisOf(key,px,pz,ax);const isMid=kind===VIEW.RING&&(key&15)===MID,si=key&15,vomI=kind===VIEW.STAIR&&si>=VOM0&&si<RADIAL?si-VOM0:-1,radial=kind===VIEW.STAIR&&si===RADIAL;
     let hx=ax.x*(kind===VIEW.STAND?1:dir),hz=ax.z*(kind===VIEW.STAND?1:dir);
     if(isMid){const n=outward(px,pz);hx-=n.x*MID_IN;hz-=n.z*MID_IN;}/* stadium-open: the corridor camera turned toward the pitch (the balcony side in view) */
     let yT=orbitOut?fyT:kind===VIEW.OUT?yawE:Math.atan2(hx,hz);
@@ -403,11 +429,23 @@ export function createInteriorView(){
     if(kind===VIEW.PASS&&gateQ[key&15]&&ringAt(px,pz).d<VOM_BRIDGE)Ht=6.5;/* the corner vomitory's open trench (rows <= 3.5 m cut): look down into it over its walls */
     if(orbitOut){Bt=fB;Ht=fH;At=2;LHt=.8;}
     if(kind!==VIEW.OUT||orbitOut){let dy=ang(yT-yawE);
+     if(soft&&kind===VIEW.STAIR&&sdOn&&Math.abs(dy)>2.95){const q=Math.sin(yawE)*SD2.sz-Math.cos(yawE)*SD2.sx;if(Math.abs(q)>.3&&q*dy<0)dy-=2*Math.PI*Math.sign(dy);}/* OWN-CAM: half a circle: round by the side the camera steps to (sideStep below). Which way was a matter of a millimetre, and the wrong one looked down 52 deg from over the walker */
      /* polish2-P4: the wall camera turning round (walked back along the wall) swings round the walker's OPEN side (never through the wall) */
      if(wk&&Math.abs(dy)>1.6){const n=wallNormal(px,pz),di=ang(Math.atan2(-n.x,-n.z)-yawE);if(Math.sign(di)!==Math.sign(dy))dy-=2*Math.PI*Math.sign(dy);}
+     /* OWN-CAM: a big swing: the shared turn */
+     const orb=circ&&(kind===VIEW.PASS||kind===VIEW.RING||kind===VIEW.WALL);
+     if(soft&&!reduced&&kind!==VIEW.STAIR&&!orbitOut){if(!tn&&circ){tn=true;ts=0;if(orb){short=true;ex=st.cam.x-off.x-tp.x;ez=st.cam.z-off.z-tp.z;const l=Math.hypot(ex,ez);if(l>2.5){ex*=2.5/l;ez*=2.5/l;}
+       if(Math.abs(dy)>1.6){const a=roomAt(kind,key,px,pz,yawE+Math.PI/2,Bt,h),b=roomAt(kind,key,px,pz,yawE-Math.PI/2,Bt,h);ts=Math.abs(a-b)<.4?(dy>=0?1:-1):a>b?1:-1;}}}
+      if(tn){tg=yT;if(ts&&Math.abs(dy)>1.6&&Math.sign(dy)!==ts)dy+=2*Math.PI*ts;if(Math.abs(dy)<1.2)ts=0;}}
+     if(tn){const v=Math.sign(dy)*Math.min(TURN.max,Math.sqrt(2*TURN.acc*.8*Math.abs(dy)),Math.abs(dy)/Math.max(d,1e-3)),m=TURN.acc*d;tw+=Math.max(-m,Math.min(m,v-tw));yawE+=tw*d;
+      if(orb){/* the arm the walls leave on the way round, seen ahead */let r=Bt;const go=dy-tw*d,n=Math.ceil(Math.abs(go)/.2);for(let i=0;i<=n;i++){const a=n?go*i/n:0;r=Math.min(r,roomAt(kind,key,px,pz,yawE+a,Bt,h)+Math.abs(a)/TURN.max*TURN.in*.7);}
+       r=Math.max(TURN.near,r);B+=Math.max(-TURN.in*d,Math.min(TURN.out*d,r-B));}else B+=(Bt-B)*kp;
+      if(Math.abs(dy-tw*d)<.004&&Math.abs(tw)<.5){tn=circ=false;tw=0;}H+=(Ht-H)*kp;A+=(At-A)*kp;LH+=(LHt-LH)*kp;}
+     else{
      let yd=dy*ky;if(kind===VIEW.STAIR&&(key&15)!==RADIAL&&!reduced){const m=STAIR_YAW_RATE/57.29578*d;yd=Math.max(-m,Math.min(m,yd));}/* round3-R4: the stair camera's end turns round at <= 240 deg/s (it swung 230 deg in 0.25 s at the vomitory top) */
-     yawE+=yd;B+=(Bt-B)*kp;H+=(Ht-H)*kp;A+=(At-A)*kp;LH+=(LHt-LH)*kp;}
-    const fx=Math.sin(yawE),fz=Math.cos(yawE);let cx=px-fx*B,cz=pz-fz*B,cy=floorE+H;
+     yawE+=yd;B+=short?Math.min(TURN.out*d,(Bt-B)*(1-Math.exp(-d*8))):(Bt-B)*kp;H+=(Ht-H)*kp;A+=(At-A)*kp;LH+=(LHt-LH)*kp;if(short&&(B>Bt*.98||!orb))short=false;}}
+    const fx=Math.sin(yawE),fz=Math.cos(yawE);const rho=short?Math.min(1,B/Math.max(1,Bt)):1,rigid=tn&&circ&&(kind===VIEW.PASS||kind===VIEW.RING||kind===VIEW.WALL);let cx=px-fx*B,cz=pz-fz*B,cy=floorE+1.2+(H-1.2)*rho;
+    if(rigid){const k=1-Math.exp(-d*TURN.trail),t=2/SPRING-TRAIL_DT;ex+=(-vx*t-ex)*k;ez+=(-vz*t-ez)*k;cx+=ex;cz+=ez;}/* OWN-CAM: on the turn's circle, with the trail the spring has behind a walker (it cut the circle's corner, past the player) */
     // keep the camera in the walker's space: round the ring between the lower deck's back and the outer block; across a passage /
     // tunnel inside its walls; over a stair inside its shaft; always under a ceiling at ground level
     if(kind===VIEW.RING){const r=ringAt(cx,cz),lo=LB+.6,hi=r.oS-.6,want=Math.max(lo,Math.min(hi,r.d));if(want!==r.d){const n=outward(cx,cz);cx+=n.x*(want-r.d);cz+=n.z*(want-r.d);}
@@ -425,11 +463,13 @@ export function createInteriorView(){
         rows 6-9 by the vomitories): in along the line toward the walker until clear */
      if(h<P.concourse.top&&vomAt(cx,cz)){const x0=cx,z0=cz;for(let t=.05;t<=1.001&&vomAt(cx,cz);t+=.05){cx=x0+(px-x0)*t;cz=z0+(pz-z0)*t;}}}/* stadium-fix9 (HARD RULE): the stand camera never goes into the outer block (the shell is never seen from inside) */
     else if(kind===VIEW.PASS){const g=gates[key&15],gq=gateQ[key&15],ra=ringAt(cx,cz),half=(gq&&ra.d<LB?P.corner.vomHalf:g.width/2)-.7,
-      across=(cx-g.x)*g.alongX+(cz-g.z)*g.alongZ,pa=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ,want=gq&&ra.d<LB?Math.max(-1.2,Math.min(1.2,pa))/* the corner vomitory narrows to ~2.5 m at the pitch: in line with the walker, near its axis */:Math.max(-half,Math.min(half,pa*.5+(across-pa)));
+      across=(cx-g.x)*g.alongX+(cz-g.z)*g.alongZ,pa=(px-g.x)*g.alongX+(pz-g.z)*g.alongZ,want=gq&&ra.d<LB?Math.max(-1.2,Math.min(1.2,pa))/* the corner vomitory narrows to ~2.5 m at the pitch: in line with the walker, near its axis */:Math.max(-half,Math.min(half,pa*.5+(rigid?0:across-pa)));
      /* x2 (B2): a gate with a glazed screen: the camera in the walker's doorway (its line never behind the centre panel or a jamb) */
      /* (eased in over the last 3 m to the screen: elsewhere the usual framing, off the passage's side wall) */
      const sq=screenOf(key&15),lk=sq?Math.max(0,Math.min(1,(3-Math.abs((px-g.x)*g.outX+(pz-g.z)*g.outZ-sq.o))/2)):0,wantS=sq?want+((pa>=0?1:-1)*Math.max(sq.a0+SCREEN_SIDE,Math.min(sq.a1-SCREEN_SIDE,Math.abs(pa)))-want)*lk*lk*(3-2*lk):want;
-     cx+=g.alongX*(wantS-across);cz+=g.alongZ*(wantS-across);
+     /* OWN-CAM: across the passage in mid-turn the arm itself keeps inside the walls */
+     const mv0=rigid?(wantS-pa)*(fx*g.outX+fz*g.outZ)**2:wantS-across;
+     cx+=g.alongX*mv0;cz+=g.alongZ*mv0;
      /* a walker standing in front of the centre panel / a jamb (a spawn, a stop off the lanes): no doorway between them: the camera stays on
         the walker's side of the screen (closer behind them) */
      if(sq){const op=(px-g.x)*g.outX+(pz-g.z)*g.outZ,oc=(cx-g.x)*g.outX+(cz-g.z)*g.outZ;if((op-sq.o)*(oc-sq.o)<0&&Math.abs(op-sq.o)>.3){const t=(sq.o-op)/(oc-op),ac=Math.abs(pa+(wantS-pa)*t);
@@ -494,7 +534,8 @@ export function createInteriorView(){
     // to it (no jump), and starts there when the view comes in from the follow camera (the blend weight does that ease)
     // a critically damped spring (smooth start and stop: no step in the camera's speed at a zone change or a clamp)
     st.cam.x-=off.x;st.cam.y-=off.y;st.cam.z-=off.z;off.x=off.y=off.z=0;/* Y4: the spring's own state (below) */
-    if(w<=d/BLEND_S+1e-6||reduced){st.cam.x=cx;st.cam.y=cy;st.cam.z=cz;cv.x=cv.y=cv.z=0;pv.x=pv.y=pv.z=0;acc=0;}
+    if(rigid&&w>d/BLEND_S+1e-6){if(d>0){cv.x=pv.x=(cx-st.cam.x)/d;cv.y=pv.y=(cy-st.cam.y)/d;cv.z=pv.z=(cz-st.cam.z)/d;}st.cam.x=cx;st.cam.y=cy;st.cam.z=cz;acc=0;}
+    else if(w<=d/BLEND_S+1e-6||reduced){st.cam.x=cx;st.cam.y=cy;st.cam.z=cz;cv.x=cv.y=cv.z=0;pv.x=pv.y=pv.z=0;acc=0;}
     else{const O=SPRING,c=st.cam,ox=c.x,oz=c.z,a0=acc,hs=TRAIL_DT;acc+=d;
      /* Y4: fixed TRAIL_DT steps, each with the target where it was at that instant (on the line from last frame's target to this one) */
      for(let t=hs-a0;acc>=hs-1e-9;t+=hs){const u=d>0?Math.min(1,t/d):1,tx=u>=1?cx:tp.x+(cx-tp.x)*u,ty=u>=1?cy:tp.y+(cy-tp.y)*u,tz=u>=1?cz:tp.z+(cz-tp.z)*u;/* (the frame's own target exactly at its end) */
@@ -530,7 +571,7 @@ export function createInteriorView(){
     const near=Math.min(1,Math.hypot(st.cam.x-px,st.cam.z-pz)/Math.max(1,B));/* clamped in close (a shaft's end): look nearer the walker */
     /* stadium-fix11 (interior: out of frame on phone corners / the concourse): a portrait lens is narrow (~18 deg each side): its look point
        stays nearer the walker (PORTRAIT_LEAD of the look-ahead), so a camera the ring's walls push sideways in a turn keeps them in frame */
-    const lead=kind===VIEW.OUT&&!orbitOut?0:wk||sky?1:aspect<.85&&kind!==VIEW.PASS?(radial?.15:PORTRAIT_LEAD):1;/* stadium-open: a radial stair on a phone (the lifted camera over a steep run): look nearly at the walker */st.look.x=px+fx*A*near*lead;st.look.y=floorE+LH;st.look.z=pz+fz*A*near*lead;
+    const lead=kind===VIEW.OUT&&!orbitOut?0:wk||sky?1:aspect<.85&&kind!==VIEW.PASS?(radial?.15:PORTRAIT_LEAD):1;/* stadium-open: a radial stair on a phone (the lifted camera over a steep run): look nearly at the walker */st.look.x=px+fx*A*near*lead*rho;st.look.y=floorE+LH;st.look.z=pz+fz*A*near*lead*rho;
     /* polish2-P4: the wall camera aims along its own line through the walker (its spring trails a half-turn: the walker stays mid-frame on a
        narrow portrait lens) */
     if(wk){const ex=px-st.cam.x,ez=pz-st.cam.z,el=Math.hypot(ex,ez);if(el>.5){st.look.x=px+ex/el*A;st.look.z=pz+ez/el*A;}}
@@ -561,12 +602,15 @@ export function createInteriorView(){
       lvY=vy;lvP=vp;lvOK=true;}}
     fovK=aspect<.85?R0.fovP:R0.fov;farK=kind===VIEW.PASS&&dir<0||radial?Infinity:vomI>=0?CAM[1].far:kind===VIEW.PASS||isMid?bowlFarFrom(st.cam.x,st.cam.z)/* round3-R4 (owner, mid concourse at night: a black void over the far stand): a view open to the bowl (the mid concourse, a passage / tunnel looking in at the pitch) sees the whole bowl: far = the seat view's limit, never the corridor's */:kind===VIEW.RING&&h>P.concourse.top-1?90/* polish2-merge: the mid concourse at the old 90 (its P1 dressing draws upstairs: +4 at 90) */:R0.far;}/* stadium-open: a radial aisle sees the whole bowl */
    else lvOK=false;
-   st.key=key;st.kind=kind;st.w=w;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;st.islandFar=farK!==Infinity&&(kind===VIEW.PASS||kind===VIEW.RING)&&farK>BOWL_FAR-1?(kind===VIEW.PASS?R0.far:90):Infinity;void synced;return st;},
+   st.key=key;st.kind=kind;st.w=w;st.turning=tn;st.dir=dir;st.yaw=yawE;st.flips=flips;st.fov=fovK;st.far=farK;st.islandFar=farK!==Infinity&&(kind===VIEW.PASS||kind===VIEW.RING)&&farK>BOWL_FAR-1?(kind===VIEW.PASS?R0.far:90):Infinity;void synced;return st;},
   /** The walk input (Town's sx right +, sy down +, and its screen-mapped ix / iz) mapped to this view: Up = the camera's heading, Right
    *  = its right. A held stick keeps the frame it started in while the view changes kind or a corridor's camera turns round (never a
    *  reversal); round the ring / the bowl the frame follows the curve. Same length as Town's (speeds untouched). */
+  /** OWN-CAM: the picture is given back whole (Behind you / Eye level draws from here in the same frame) */
+  drop(){w=0;key=VIEW.OUT*16;tn=short=false;tw=0;lvOK=false;st.key=key;st.kind=VIEW.OUT;st.w=0;},
   steer(sx:number,sy:number,ix:number,iz:number,dt:number,out:{x:number;z:number}){
-   out.x=ix;out.z=iz;const on=w>0&&st.kind!==VIEW.OUT,hold=Math.hypot(sx,sy)>.12,keep=!on&&hold&&held&&ctlW>0&&Math.abs(ang(Math.atan2(sx,-sy)-gripA))<=.55;
+   out.x=ix;out.z=iz;const on=w>0&&st.kind!==VIEW.OUT,hold=Math.hypot(sx,sy)>.12,/* OWN-CAM */was=pWas,a0=Math.atan2(sx,-sy),back=hold&&pullsBack(sx,sy);
+   if(soft){if(on&&back&&!(held&&(was||pT>.3&&Math.abs(ang(a0-pAng))<.6)))pulled=true;/* a fresh pull, not a sweep round the rim (camViews core.ts) */pWas=back;pAng=a0;pT=hold?pT+dt:0;}const keep=!on&&hold&&held&&ctlW>0&&Math.abs(ang(Math.atan2(sx,-sy)-gripA))<=.55;
    /* stadium-open: leaving the bowl's views with the stick HELD (a stair's top onto the rooftop) keeps the frame the hold started in until
       the stick is let go or re-aimed (the island's frame turned a held climb up to 180 deg on the rooftop) */
    ctlW=on?Math.min(1,ctlW+dt/CTL_BLEND):keep?ctlW:Math.max(0,ctlW-dt/CTL_BLEND);st.ctl=ctlW;
@@ -574,9 +618,11 @@ export function createInteriorView(){
    // a new grip (or a held stick / key set turned > ~30 deg: the player re-aimed from what they see) takes the view's frame at once; a held
    // one follows the view at most CTL_TURN rad/s (a zone change turns it with the camera, smoothly); a corridor camera turning ROUND
    // (a new camera end) never turns a held stick: that frame waits for the next grip (no reversal)
-   if(!hold||!held||Math.abs(ang(sa-gripA))>.55){ctlYaw=want;ctlKey=key;ctlFlips=flips;gripA=sa;}
+   if(soft&&on&&hold&&held&&!ctlOn&&Math.hypot(ix,iz)>.05){/* OWN-CAM: coming in with the stick held, they walk on the way they go (a thumb still down after a pull back outside turned round in the gate) */
+    ctlYaw=ang(Math.atan2(ix,iz)+sa);ctlKey=key;gripA=sa;ctlFlips=Math.abs(ang(want-ctlYaw))>1.6?flips-1:flips;}
+   else if(!hold||!held||Math.abs(ang(sa-gripA))>.55){ctlYaw=want;ctlKey=key;ctlFlips=flips;gripA=sa;}
    else if(ctlFlips===flips){const dd=ang(want-ctlYaw),mx=CTL_TURN*dt;ctlYaw+=Math.max(-mx,Math.min(mx,dd));}
-   held=hold;
+   held=hold;ctlOn=on;
    if(ctlW<=0)return out;
    const fx=Math.sin(ctlYaw),fz=Math.cos(ctlYaw);let tx=-fz*sx-fx*sy,tz=fx*sx-fz*sy;
    const il=Math.hypot(ix,iz),tl=Math.hypot(tx,tz);if(tl>1e-6){tx*=il/tl;tz*=il/tl;}
@@ -619,7 +665,8 @@ export const FOLLOW_RATE=4;
  *  ndc x +0.25, its top y -0.29 on 390 x 844; the passage views hold the walker at ndc y -0.33, so the floor sits just under it: no jump
  *  when a blend starts). Pure; a few multiplies, only while 0 < weight < 1. */
 export const BLEND_FRAME={x0:-.4,x1:.24,y0:-.34,y1:.4} as const;
-export function keepInFrame(c:{x:number;y:number;z:number},look:{x:number;y:number;z:number},wx:number,wy:number,wz:number,vfovDeg:number,aspect:number,B=BLEND_FRAME){
+export const TURN_FRAME={x0:-.8,x1:.8,y0:-.75,y1:.6} as const;/* OWN-CAM: a walker beside a passage's wall while the view comes round */
+export function keepInFrame(c:{x:number;y:number;z:number},look:{x:number;y:number;z:number},wx:number,wy:number,wz:number,vfovDeg:number,aspect:number,B:{x0:number;x1:number;y0:number;y1:number}=BLEND_FRAME){
  const ldx=look.x-c.x,ldy=look.y-c.y,ldz=look.z-c.z,dl=Math.hypot(ldx,ldy,ldz),dx=wx-c.x,dy=wy-c.y,dz=wz-c.z,dw=Math.hypot(dx,dy,dz);if(dl<1e-6||dw<1e-6)return look;
  const tv=Math.tan(vfovDeg/2/57.29578),th=tv*aspect,Wx=c.x+dx/dw*dl,Wy=c.y+dy/dw*dl,Wz=c.z+dz/dw*dl;
  const ok=(s:number)=>{let fx=ldx+(Wx-c.x-ldx)*s,fy=ldy+(Wy-c.y-ldy)*s,fz=ldz+(Wz-c.z-ldz)*s;const fl=Math.hypot(fx,fy,fz);fx/=fl;fy/=fl;fz/=fl;
@@ -627,7 +674,7 @@ export function keepInFrame(c:{x:number;y:number;z:number},look:{x:number;y:numb
   const x=(dx*rx+dz*rz)/zf/th,y=(dx*ux+dy*uy+dz*uz)/zf/tv;return x>=B.x0&&x<=B.x1&&y>=B.y0&&y<=B.y1;};
  if(ok(0))return look;let lo=0,hi=1;for(let i=0;i<10;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m;}
  look.x+=(Wx-look.x)*hi;look.y+=(Wy-look.y)*hi;look.z+=(Wz-look.z)*hi;return look;}
-export function installInteriorView(){const v=createInteriorView();LIVE=v.state;const cam0={x:0,y:0,z:0},fp={x:0,y:0,z:0},wrote={x:0,y:0,z:0},bl={x:0,y:0,z:0};let fpOn=false,fov0=0,far0=0,near0=1;
+export function installInteriorView(){const v=createInteriorView();LIVE=v.state;const cam0={x:0,y:0,z:0},fp={x:0,y:0,z:0},wrote={x:0,y:0,z:0},bl={x:0,y:0,z:0};let fpOn=false,fov0=0,far0=0,near0=1;/* OWN-CAM: taken over from Behind you / Eye level: its lens, how far this view's has come (0 .. 1) */let lent=false,lw=1,lf=0,lr=0;
  let scene:{background?:unknown}|null=null,ov=0,lensWas=false;const sky={r:0,g:0,b:0},set={r:-1,g:-1,b:-1};
  /** the corridor shade over the shared background Color (k 0..1): the sky's own value is kept whenever anything else wrote it */
  const tone=(bg:RGB|null,k:number)=>{if(!bg)return;if(bg.r!==set.r||bg.g!==set.g||bg.b!==set.b){sky.r=bg.r;sky.g=bg.g;sky.b=bg.b;}
@@ -642,7 +689,9 @@ export function installInteriorView(){const v=createInteriorView();LIVE=v.state;
    if(fpOn&&Math.hypot(p.x-wrote.x,p.y-wrote.y,p.z-wrote.z)>8)fpOn=false;/* Town placed the camera itself (a teleport / respawn): in sync again */
    if(fpOn){const r=reduced?0:Math.exp(-Math.max(0,dt)*FOLLOW_RATE);fp.x=p.x+(fp.x-wrote.x)*r;fp.y=p.y+(fp.y-wrote.y)*r;fp.z=p.z+(fp.z-wrote.z)*r;}else{fp.x=p.x;fp.y=p.y;fp.z=p.z;}
    cam0.x=fp.x;cam0.y=fp.y;cam0.z=fp.z;/* x6 M2: Town's own follow pose (above) */
-   const s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect);
+   const G=camLow(),L=G?.soft&&!reduced?G.last:null;
+   if(lent&&G&&!G.allow){v.drop();lent=false;fpOn=false;fov0=far0=0;ov=0;const b=scene?.background as RGB|undefined;if(b&&typeof b.r==='number')tone(b,0);return;}
+   const w0=v.state.w,s=v.step(px,floor,pz,face,dt,busy,reduced,cam0,camera.aspect,L);if(w0===0&&s.w===1&&L){lent=true;lw=0;lf=L.fov;lr=L.far;}else if(s.w<=0)lent=false;if(lw<1)lw=Math.min(1,lw+dt/BLEND_S);
    {if(!scene){let o=root as unknown as {parent?:unknown;isScene?:boolean};while(o&&!o.isScene&&o.parent)o=o.parent as typeof o;if(o&&o.isScene)scene=o as {background?:unknown};}
     const want=s.w>.5&&!busy&&s.kind===VIEW.RING&&!corridorOpen(s.key)?1:0;/* round3-R4 (owner, mid concourse night: black void + white halos over the far stand): the corridor shade ONLY in the enclosed ground ring; the mid concourse and the passages / tunnels see the bowl or the plaza: real sky / haze */ov=reduced?want:want>ov?Math.min(1,ov+dt/CORR_EASE):Math.max(0,ov-dt/CORR_EASE);
     const bg=scene&&scene.background&&typeof (scene.background as RGB).r==='number'?scene.background as RGB:null;if(ov>0||set.r>=0)tone(bg,ov*ov*(3-2*ov));}
@@ -662,10 +711,11 @@ export function installInteriorView(){const v=createInteriorView();LIVE=v.state;
    const lx=fp.x+dx*dist,ly=fp.y+dy*dist,lz=fp.z+dz*dist;
    p.set(fp.x+(s.cam.x-fp.x)*k,fp.y+(s.cam.y-fp.y)*k,fp.z+(s.cam.z-fp.z)*k);wrote.x=p.x;wrote.y=p.y;wrote.z=p.z;fpOn=true;
    bl.x=lx+(s.look.x-lx)*k;bl.y=ly+(s.look.y-ly)*k;bl.z=lz+(s.look.z-lz)*k;
-   const f=lens?camera.fov:fov0+(s.fov-fov0)*k;if(k<1)keepInFrame(p,bl,px,floor+1,pz,f,camera.aspect);/* x6 M2: the walker stays in frame through a blend */
+   const fb=lent&&lw<1?lf:fov0,f=lens?camera.fov:fb+(s.fov-fb)*(lent&&lw<1?ease(lw):k);if(k<1)keepInFrame(p,bl,px,floor+1,pz,f,camera.aspect);/* x6 M2: the walker stays in frame through a blend */
+   else if(s.turning)keepInFrame(p,bl,px,floor+1,pz,f,camera.aspect,TURN_FRAME);
    camera.lookAt(bl.x,bl.y,bl.z);
    if(lens)return;
-   const fr=s.w>.5?Math.min(far0,s.far):far0;
+   const fr=lent&&lw<.5?Math.min(far0,Math.max(lr,1)):s.w>.5?Math.min(far0,s.far):far0;
    /* stadium-fix13 (owner picture 10-phone: a sky strip at the top of the mid concourse behind the HUD): the island camera's 1 m near plane
       reached up through the 0.5 m slab over a corridor camera 0.45 m under the soffit (portrait lens: the near plane's top edge is ~0.6 m
       over the axis), so the band above the slab (sky, palms) showed through. Inside a corridor view the near plane is 0.25 m. */

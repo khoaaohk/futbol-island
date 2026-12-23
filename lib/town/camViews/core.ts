@@ -509,7 +509,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /* CAM-P0j: the pose last DRAWN (end(): whoever wrote it), relative to the walker; `freeze` = the release hold redraws it (audit 2 item 10:
     the 0.25 s hold after the bowl's camera let go drew Town's high Original pose: one high frame on every walk-out); `livePos` = a foreign
     writer moved the camera this frame; `pj` = the walker's last position (a teleport / map travel = the view's heading is the facing) */
- const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
+ const Ld={ok:false,dx:0,dy:0,dz:0,lx:0,ly:0,lz:0,fov:40,far:500};let quick=false,lastDetected=false,freeze=false,livePos=false,arriveT=0,lastCam:Cam|null=null,lensOnly=0;const pj={x:NaN,z:NaN};
  const cwS=newCw(),cwU=newPose(),arr={on:false,h:0,x:0,z:0}/* CAM-5 (3): the arrival heading held */;/* CAM-WALLS */let cwObj=false/* CAM-4 (1): the arm was shortened by a tree / prop (not architecture) this frame */;
  /** REL-12 (CAM-WALLS + LOOK-3): the ORDER under a roof. The wall rules pick the spot (cwStep's choice is made on the untilted spot, so a tilt
   *  only lowers the ladder lens it is compared with); the up tilt's lowering then applies ON TOP of that spot (the same lookArm as the open-ground lens: down toward
@@ -627,6 +627,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  const api={
   get view(){return pendV??chosen;},
   get target(){return target;},
+  /** OWN-CAM (ownCams.ts): the pose last drawn, relative to the walker; the camera that had the picture lets go this frame: the view takes over in it */
+  get last(){return Ld.ok?Ld:null;},handOver(){quick=true;},
   get writing(){return writing&&!freeze;},/* CAM-P0j: the release hold's redraw of the last owner's pose is not the view */
   get forced(){return chosen!=='classic'&&(held||claimed());},
   owners(){return [...claims,...frameClaims,...(detected?['override']:[])];},
@@ -729,11 +731,12 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    /* CAM-FIX-7 */{const c=f.chute?1:0;chuteK=f.reduced||!inited?c:chuteK+(c-chuteK)*(1-Math.exp(-CHUTE.rate*Math.min(f.dt,.25)));if(Math.abs(c-chuteK)<1e-3)chuteK=c;env.chute=smoother(chuteK);
     if(claims.has('train')||frameClaims.has('train'))offTrain=true;else if(!held)offTrain=false;
     /* CAM-FIX-9 (4): the ride camera's last write (seen by end() as a foreign writer) does not hold the view one more frame after Get off */if(offTrain&&detected&&!claims.has('train')&&!frameClaims.has('train'))detected=false;}
+   /* OWN-CAM */const now=quick&&Ld.ok&&claims.size===0&&frameClaims.size===0;quick=false;if(now)detected=lastDetected=false;
    const c=claimed(),hard=detected||claims.size>0||[...frameClaims].some(k=>!SOFT.has(k));
    if(c){releaseT=0;
     if(!held){held=true;heldHard=hard;if(writing&&!hard){startBlend('classic',SOFT_S);}else{target='classic';u=uPrev=1;}if(was===0||hard)emit();}
     else if(hard&&!heldHard){heldHard=true;target='classic';u=uPrev=1;}
-   }else if(held){releaseT+=f.dt;if(releaseT>=RELEASE_HOLD_S||offTrain&&chosen!=='classic'/* CAM-FIX-9: off a train at once */){held=false;heldHard=false;if(chosen!=='classic')returnTo(f.face);emit();}}
+   }else if(held){releaseT+=f.dt;if(releaseT>=RELEASE_HOLD_S||now||offTrain&&chosen!=='classic'/* CAM-FIX-9: off a train at once */){held=false;heldHard=false;if(chosen!=='classic')returnTo(f.face);emit();}}
    if(f.dt>0){const fd=Math.min(f.dt,.25),a0=acc;acc+=fd;let n=0;while(acc>=STEP){acc-=STEP;n++;step(f,Math.min(1,(n*STEP-a0)/fd));}pvx=f.vx;pvz=f.vz;}
    const al=acc/STEP;
    /* LOOK-UP: the tilt's frame (limits from the last drawn frame's own pitch; a claim snaps it off). FLIGHT: it holds (no return on
@@ -746,7 +749,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(heldHard&&held&&!c&&Ld.ok&&chosen!=='classic'){/* CAM-P0j: the release hold redraws the last drawn pose (the lens stays the last owner's) */
     cam.position.set(env.px+Ld.dx,env.py+Ld.dy,env.pz+Ld.dz);cam.lookAt(env.px+Ld.lx,env.py+Ld.ly,env.pz+Ld.lz);writing=true;freeze=true;near=99;W.x=cam.position.x;W.y=cam.position.y;W.z=cam.position.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;return;}
    freeze=false;
-   if(settledClassic||heldHard){if(writing){writing=false;}yaw=Math.atan2(-16,-33);raise=raisePrev=raiseTo=0;handBackLens(cam);
+   if(settledClassic||heldHard){if(writing){writing=false;}yaw=Math.atan2(-16,-33);raise=raisePrev=raiseTo=0;if(!(lens.mine&&claims.has('tunnel')))handBackLens(cam);/* OWN-CAM: the tunnel's camera keeps this view's lens (it popped from 66 to 40 deg and back) */
     if(!heldHard&&aimE){/* CAM-FIX-6: settled Original: Town's own pose moved sideways (same orientation), undone in pre() */SH.x=aimE*AIM_RIGHT.x;SH.z=aimE*AIM_RIGHT.z;cam.position.x+=SH.x;cam.position.z+=SH.z;SH.wx=cam.position.x;SH.wz=cam.position.z;SH.on=true;}
     return;}
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
