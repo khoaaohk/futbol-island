@@ -154,15 +154,27 @@ export function groupFloat(list:Piece[]){const v=new T.Vector3();let min=Infinit
  *  each (footToGround: the rim / plinth grows into the slope). Runs after seatProps (world.ts), only with SLOPE_SEAT.on. Only what was DESIGNED
  *  to stand on the ground (its foot -2..+6 cm over its datum, as in seatProps) and stands on no floor (`onFloor`): the first run of this rule
  *  (Dec 22 2026) pulled café plants, court boards and posts off roofs and the hill. */
+/** The box of a mesh before the foot rules below touched it. The placement rules that run later judge a piece by its size ("flat things stay beside
+ *  the track", "half a metre wide = a landing": world.ts staticRegion): they ask for the box it was DESIGNED with, where it is now, so a longer foot
+ *  cannot change what they do with it. `placed`: with what went down whole taken into account (landing heights follow the real top). */
+const seated=new WeakMap<T.Object3D,{box:T.Box3;shape:T.Box3;x:number;y:number;z:number;whole:number;foot:number}>(),shiftBy=new T.Vector3();
+const noteSeat=(m:T.Mesh,whole=0)=>{let s=seated.get(m);if(!s){const box=new T.Box3().setFromObject(m),e=m.matrixWorld.elements;seated.set(m,s={box,shape:m.geometry.boundingBox!.clone(),x:e[12],y:e[13],z:e[14],whole:0,foot:0});}s.whole+=whole;return s;};
+export function designedBox(m:T.Object3D,b:T.Box3,placed=false){const s=seated.get(m);if(s){const e=m.matrixWorld.elements;b.copy(s.box).translate(shiftBy.set(e[12]-s.x,e[13]-s.y+(placed?0:s.whole),e[14]-s.z));}return b;}
+/** The same for a rule that reads the geometry itself: its own box before the foot rules, or none when they left it alone. */
+export const designedShape=(m:T.Object3D)=>seated.get(m)?.shape;
+/** How much longer the foot rules made it (metres). */
+export const footAdded=(m:T.Object3D)=>seated.get(m)?.foot??0;
+/** A copy that keeps its type name: clone() turns a custom one ("BroadleafIcosahedronClumps") into "BufferGeometry", and later rules tell crowns by it (canopySurfaces.ts). */
+export const cloneShape=(g:T.BufferGeometry)=>{const c=g.clone();(c as {type:string}).type=g.type;return c;};
 export function slopeSeat(onFloor:OnFloor=()=>false){const groups=new Map<number,Piece[]>();
  for(const p of elevBuild.pieces as (Piece&{group?:number})[])if(p.group&&p.anchored){let l=groups.get(p.group);if(!l)groups.set(p.group,l=[]);l.push(p);}
  let sunk=0,feet=0,left=0;
  for(const list of groups.values()){const f=groupFloat(list);if(!f||!f.onSlope||f.float<=SLOPE_SEAT.min)continue;const design=f.min-list[0].lift;if(design<-.02||design>.06)continue;
   let floor=false;for(let i=0;i<9&&!floor;i++)floor=onFloor(f.x0+f.w*(i%3)/2,f.z0+f.d*(i/3|0)/2,f.min);if(floor)continue;
   const wide=Math.max(f.w,f.d)>2.5,cap=(f.top-f.min)*SLOPE_SEAT.maxShare,s=wide?0:Math.min(f.float,cap);
-  if(s>0){for(const p of list){p.mesh.position.y-=s;p.lift-=s;p.mesh.updateMatrixWorld(true);}sunk++;}
+  if(s>0){for(const p of list){noteSeat(p.mesh,s);p.mesh.position.y-=s;p.lift-=s;p.mesh.updateMatrixWorld(true);}sunk++;}
   if(f.float-s>SLOPE_SEAT.min){let n=0;for(const p of list){const pos=p.mesh.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!pos)continue;const v=new T.Vector3();let m=Infinity;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(p.mesh.matrixWorld);if(v.y<m)m=v.y;}
-    if(m>f.min-s+SLOPE_SEAT.band+.3)continue;p.mesh.geometry=p.mesh.geometry.clone();if(footToGround(p.mesh,groundLift,SEAT.sink))n++;}if(n)feet++;else left++;}}
+    if(m>f.min-s+SLOPE_SEAT.band+.3)continue;const note=noteSeat(p.mesh);p.mesh.geometry=cloneShape(p.mesh.geometry);if(footToGround(p.mesh,groundLift,SEAT.sink)){n++;const q=p.mesh.geometry.getAttribute('position');let low=m;for(let i=0;i<q.count;i++)low=Math.min(low,v.fromBufferAttribute(q,i).applyMatrix4(p.mesh.matrixWorld).y);note.foot+=m-low;}}if(n)feet++;else left++;}}
  return {sunk,feet,left};}
 
 /** CONTACT-1 (Dec 22 2026; owner: "things were floating ... throughout the island"). Props, posts, trunks and walls end at the walk height, and
@@ -218,12 +230,12 @@ export function* footOnDrawn(walk:(x:number,z:number)=>number,drawn:(x:number,z:
   if(kept){for(const i of [...D.keys()])if(kept.has(key(i)))D.delete(i);if(!D.size)continue;patched++;}
   let floor=false;for(const i of D.keys())if(onFloor(X[i],Z[i],Y[i])){floor=true;break;}if(floor){floors++;if(p.group)flatGroups.add(p.group);continue;}
   if(!(Math.min(fx1-fx0,fz1-fz0)>=DRAWN_SEAT.flat||Math.min(gx1-gx0,gz1-gz0)>=DRAWN_SEAT.flat)){if(!kept&&q0<=DRAWN_SEAT.whole/* designed on this ground, not in a planter or on a plate: its top moves too */&&least>DRAWN_SEAT.min&&top-min<DRAWN_SEAT.round&&Math.max(ax1-ax0,az1-az0)<2.5&&!m.name)round.push({p,s:least});continue;}
-  if(p.group)flatGroups.add(p.group);const g=m.geometry=g0.clone(),pos=g.getAttribute('position') as T.BufferAttribute;inv.copy(m.matrixWorld).invert();
-  for(const [i,d] of D){if(d<=0)continue;v.set(X[i],Y[i]-d,Z[i]).applyMatrix4(inv);pos.setXYZ(i,v.x,v.y,v.z);}
+  if(p.group)flatGroups.add(p.group);const note=noteSeat(m),g=m.geometry=cloneShape(g0),pos=g.getAttribute('position') as T.BufferAttribute;inv.copy(m.matrixWorld).invert();
+  let low=min;for(const [i,d] of D){if(d<=0)continue;if(Y[i]-d<low)low=Y[i]-d;v.set(X[i],Y[i]-d,Z[i]).applyMatrix4(inv);pos.setXYZ(i,v.x,v.y,v.z);}note.foot+=min-low;
   pos.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();feet++;if(most>max)max=most;}
  const least=new Map<number,number>(),onPlate=round.length?plateCheck(walk,drawn):()=>false,mid=(p:Piece)=>{const b=bounds(p.mesh);return [(b.min.x+b.max.x)/2,(b.min.z+b.max.z)/2,b.min.y] as const;};
  for(let i=round.length-1;i>=0;i--){const {p}=round[i],[x,z,y]=mid(p);if(onPlate(x,z,y,p.mesh,p.group||0)){if(p.group)flatGroups.add(p.group);round.splice(i,1);floors++;}}if(due())yield;
  for(const {p,s} of round)if(p.group&&!flatGroups.has(p.group))least.set(p.group,Math.min(least.get(p.group)??Infinity,s));
- for(const {p,s} of round)if(!p.group){p.mesh.position.y-=s;p.mesh.updateMatrixWorld(true);sunk++;}
- if(least.size)for(const p of elevBuild.pieces as (Piece&{group?:number})[]){const s=p.group&&least.get(p.group);if(s){p.mesh.position.y-=s;p.lift-=s;p.mesh.updateMatrixWorld(true);sunk++;}}
+ for(const {p,s} of round)if(!p.group){noteSeat(p.mesh,s);p.mesh.position.y-=s;p.mesh.updateMatrixWorld(true);sunk++;}
+ if(least.size)for(const p of elevBuild.pieces as (Piece&{group?:number})[]){const s=p.group&&least.get(p.group);if(s){noteSeat(p.mesh,s);p.mesh.position.y-=s;p.lift-=s;p.mesh.updateMatrixWorld(true);sunk++;}}
  return {feet,sunk,max:+max.toFixed(3),patched,floors:floors+onFloors.size};}
