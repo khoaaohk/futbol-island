@@ -14,6 +14,9 @@ purpose: waiting for the right wave = timing a run, looking out = scanning; one 
   noise and one sea file, built on the first touch, suspended when hidden. The static page is 1,500 kB, 485 kB gzip (three.js and React included).
   Still NOT measured: GPU cost, a real phone, heat.
 
+### Surf water round 2 (Dec 23 2026, branch `surf-water`, local, not deployed, no phone test)
+Clear water with a reef, the island's comic sky, mist, wake ribbon (lib/surf/surf*.ts; nothing in Town imports it). Still one pass, no screen or depth copy; the reef reads sit in branches with a computed mip level. Added: about 7 MB of painted textures, 1 to 2 draws, about 3.4k triangles. GPU at 4x phone pixels on the Mac: +38 to +65 % (tier 2 +17 to +43 %), about .2 ms of it the island sky. The sky atlas is computed at start on this page (430 ms on the Mac): bake before release. Phone heat: NOT measured.
+
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 
 The stadium bowl casts nothing (its shading is baked), so its 27 m wall had no shadow, while the big screen on its rim threw a lone one on the

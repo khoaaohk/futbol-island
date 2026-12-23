@@ -39,13 +39,13 @@ export function sunPaths(hollow: number, sun: { x: number; y: number }): Float32
 }
 
 export type SurfTier = 0 | 1 | 2;
-const GRID = [{ step: 1, near: 84, far: 11 }, { step: 1, near: 62, far: 9 }, { step: 2, near: 50, far: 7 }];
+const GRID = [{ step: 1, near: 104, far: 11 }, { step: 1, near: 76, far: 9 }, { step: 2, near: 50, far: 7 }];
 
 /** Columns in D: close where the wave breaks, wide apart far away. */
 export function columns(tier: SurfTier, H: number): number[] {
   const g = GRID[tier], out: number[] = [], lo = -9, hi = 6;
-  // denser between -3 and 2
-  const w = (D: number) => 1 / (0.10 + 0.05 * Math.max(0, Math.abs(D + 0.8) - 2.4));
+  // closest where the lip leaves the wall (D -1.6 .. .8): its outline against the sky must be a curve
+  const w = (D: number) => 1 / (0.05 + 0.055 * Math.max(0, Math.abs(D + 0.4) - 1.2));
   const N = 600; let sum = 0; const cum = [0];
   for (let i = 0; i < N; i++) { sum += w(lo + ((i + 0.5) / N) * (hi - lo)); cum.push(sum); }
   for (let j = 0, i = 0; j <= g.near; j++) { const a = (j / g.near) * sum; while (i < N - 1 && cum[i + 1] < a) i++; out.push(lo + ((i + (a - cum[i]) / (cum[i + 1] - cum[i])) / N) * (hi - lo)); }
@@ -103,6 +103,8 @@ const FRAG = `precision highp float;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
 uniform vec4 uWave,uRun,uBig;uniform float uLean;uniform sampler2D uFlow,uRipple,uReefTop,uReefBed;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
 ${SKY_GLSL}
+// the small copy that fits: between the longer and the shorter side of the pixel
+float lodOf(vec2 u,float size){vec2 x=dFdx(u),y=dFdy(u);return .25*log2(max(dot(x,x),1e-12)*max(dot(y,y),1e-12))+log2(size);}
 float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
 void main(){
  float H=uWave.x,K=1./uBig.z,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
@@ -112,8 +114,8 @@ void main(){
  vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y),q1=w*vec2(1./4.,1./12.)*K,q2=w*vec2(1./1.6,1./6.)+.37;
  vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.)*K);
  float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
- // the fine lines and the fine foam: only where there are any (derivatives outside the branch)
- vec2 q2x=dFdx(q2),q2y=dFdy(q2);vec4 a2=a.garb;if(TWO&&max(max(face,in1),vFo.x)>.01)a2=textureGrad(uFlow,q2,q2x,q2y);vec4 r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
+ // the fine lines and the fine foam: only where there are any (which copy to read is worked out here, outside the branch: cheaper than handing the slopes over)
+ vec2 rq=w*vec2(1./2.,1./3.)+uRun.x*.02;float l2=lodOf(q2,512.),l3=lodOf(rq,256.);vec4 a2=a.garb,r2=r.grab;if(TWO&&max(max(face,in1),vFo.x)>.01){a2=textureLod(uFlow,q2,l2);r2=textureLod(uRipple,rq,l3);}
  float far=smoothstep(12.,90.,dist);
  // ripples lean the surface: along the crest and along the way up
  vec2 rp=((r.yx-.5)*mix(.7,1.3,calm)+(r2.xy-.5)*mix(.8,.35,calm))*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
@@ -128,15 +130,15 @@ void main(){
  vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.25*(r.a-.5)));
  // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
- vec3 dn=refract(-V,normalize(N+vec3(0.,0.,rp.x*.16)+Tn*rp.y*.15),.752);dn=normalize(dn+vec3(0.,-.30*(1.-flat_)*smoothstep(.9,.1,hgt),0.));/* the wall bends the view down more than real water does: the reef climbs into it */float down=max(-dn.y,.07),deepTo=vP.y+uBig.x,way0=deepTo/down;
- float tile=(uBig.z>1.5?.66666667:1.)/${REEF_TILE}.;vec2 at0=vec2(vP.x+run,vFl.x),bed=at0+dn.xz*way0,gx=dFdx(bed)*tile,gy=dFdy(bed)*tile;
- float clear=1.05*exp(-max(way0/uBig.x-1.,0.)*.30)*smoothstep(.04,.20,-dn.y)*(1.-smoothstep(30.,110.,dist)*.85);
- vec3 low=mix(uShallow,uBody,.35+.4*far);
+ vec3 dn=refract(-V,normalize(N+vec3(0.,0.,rp.x*.16)+Tn*rp.y*.15),.752);dn=normalize(dn+vec3(0.,-.42*(1.-flat_)*smoothstep(1.,.1,hgt),0.));/* the wall bends the view down more than real water does: the reef climbs into it */float down=max(-dn.y,.07),deepTo=vP.y+uBig.x,way0=deepTo/down;
+ float tile=(uBig.z>1.5?.75:1.)/${REEF_TILE}.;vec2 at0=vec2(vP.x+run,vFl.x),bed=at0+dn.xz*way0,bt=bed*tile;float lod=lodOf(bt,512.);
+ float clear=1.05*exp(-max(way0/uBig.x-1.,0.)*.30)*smoothstep(.04,.20,-dn.y)*(1.-smoothstep(10.,48.,dist/(.6+.4*uBig.z)));
+ vec3 low=mix(uShallow,uBody,.30+.55*far);
  if(clear>.04){
   // the coral heads first; the floor under them only where they leave it open
-  vec4 c=vec4(0.);if(TWO){vec2 top=at0+dn.xz*max(deepTo-uBig.y,0.)/down;c=textureGrad(uReefTop,top*tile,gx,gy);float px=min(max(length(gx),length(gy))*600.,.4);c.a=smoothstep(.42-px,.58+px,c.a);}
-  vec3 g=c.rgb;if(c.a<.97)g=mix(textureGrad(uReefBed,bed*tile,gx,gy).rgb,g,c.a);
-  float net0=texture2D(uFlow,bed/6.+(r.xy-.5)*.10+uRun.x*vec2(.01,.015)).a;g*=g;g+=g*uSunCol*smoothstep(.12,.85,net0)*.8;
+  vec4 c=vec4(0.);if(TWO){vec2 top=at0+dn.xz*max(deepTo-uBig.y,0.)/down;c=textureLod(uReefTop,top*tile,lod+1.);float px=clamp(lod*.12,0.,.3);c.a=smoothstep(.34-px,.66+px,c.a);}
+  vec3 g=c.rgb;if(c.a<.97)g=mix(textureLod(uReefBed,bt,lod).rgb,g,c.a);
+  float net0=texture2D(uFlow,bed/6.+(r.xy-.5)*.10+uRun.x*vec2(.01,.015)).a;g*=g;g*=mix(vec3(.74,.90,.93),vec3(1.),c.a);g+=g*uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a);
   // red goes first, then the rest: the water's own colour takes over
   float d1=way0/uBig.x;g*=exp(-vec3(.30,.03,.02)*d1)*1.12;low=mix(low,g*vec3(.93,1.04,1.04)+uShallow*.05,clear);
  }
@@ -196,7 +198,7 @@ export class SurfWave {
     this.tab.needsUpdate = this.arc.needsUpdate = true;
     this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
     this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
-    this.U.uBig.value.set(Math.max(1.4, .8 * spec.H), Math.min(1.3, Math.max(.34, .17 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
+    this.U.uBig.value.set(Math.max(1.4, .8 * spec.H), Math.min(1.8, Math.max(.5, .25 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
     this.mesh.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
     this.mesh.geometry.dispose(); this.mesh.geometry = waveGeometry(this.tier, spec.H);
   }
