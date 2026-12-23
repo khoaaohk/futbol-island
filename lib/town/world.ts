@@ -1427,7 +1427,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const z of [-50,-48]){if(paceDue())yield;box(48,.008,.025,'#d2bc94',88,.065,z);}
   for(const x of [67,75,94,111]){if(paceDue())yield;
     assets.push({kind:'planter',x,z:-46.8,w:2.4,d:1.1,visualW:2.6,visualD:1.3});
-    prop('planter',()=>{box(2.4,.42,1.1,'#bd7657',x,.27,-46.8);box(2.1,.08,.85,'#6b6049',x,.5,-46.8);
+    prop('planter',()=>{box(2.4,.52,1.1,'#bd7657',x,.22,-46.8);/* down into the paving (it ended 6 cm over it, rolled under) */box(2.1,.08,.85,'#6b6049',x,.5,-46.8);
     if(broadleafTreesOn()){const b=broadleafBush(x,-46.8,1,{soft:true,low:depthLowTier(),lobes:PLANTER_LOBES});put(b.leaves,b.paint??'#6a9662',x,.83,-46.8).userData.leafShade=b.shade;}// Leftovers B: one soft 3-clump shrub row
     else for(const dx of [-.7,0,.7]){const shrub=put(new T.IcosahedronGeometry(.6,1),dx===0?'#7a9e67':'#5b895e',x+dx,.83,-46.8);shrub.scale.y=.8;}
     for(const dx of [-.5,.45])put(new T.IcosahedronGeometry(.13,0),'#f4cc7c',x+dx,1.2,-46.7);});
