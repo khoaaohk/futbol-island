@@ -88,8 +88,11 @@ function builder(){
 }
 type B=ReturnType<typeof builder>;
 /** Bumpers, grille, plates, lamps and mirrors shared by every style. `nose`/`tail`: z of the front and rear faces; `y`: lamp height. */
-function fittings(b:B,o:{w:number;nose:number;tail:number;y:number;mirrorY:number;mirrorZ:number;mirrorX:number;bumper?:string}){
+function fittings(b:B,o:{w:number;nose:number;tail:number;y:number;mirrorY:number;mirrorZ:number;mirrorX:number;bumper?:string;jumps?:boolean}){
  const {w,nose,tail,y}=o,bumper=o.bumper??TRIM,R=vehiclesOn();
+ // The dark under a car (Dec 23 2026): the sun shone through between chassis and road, and in a shaded street nothing lay under the wheels at all, so
+ // a car read as hovering although its wheels stand within 3 cm of the road. 2 triangles in the car's own mesh. Not on the pickups: they jump.
+ if(!o.jumps){const u=w/2+.01;b.quad([-u,.045,tail+.2],[u,.045,tail+.2],[u,.045,nose-.2],[-u,.045,nose-.2],'#262a36',[0,-1,0]);}
  // ROUNDED: the bumpers wrap the chamfered corners (narrower, chamfered ends) and the lamps sit on the flat of the nose.
  if(R){b.rhull(0,.3,nose+.03,w-.04,.14,.17,bumper,{c:.06,ct:0});b.rhull(0,.3,tail-.03,w-.04,.14,.17,bumper,{c:.06,ct:0});}
  else{b.hull(0,.3,nose+.03,w+.04,.14,.17,bumper,{faces:'tflr'});b.hull(0,.3,tail-.03,w+.04,.14,.17,bumper,{faces:'tblr'});}
@@ -165,7 +168,7 @@ function pickup(paint:string,bedY:number,coolerSeat:boolean,variant:number){
  for(const side of [-1,1])R?b.panelX(side*.922,1.395,.74,.1,.35,side,paint,-.03,.07):b.panelX(side*.922,1.44,.74,.1,.46,side,paint,-.04,.08);
  if(variant===0){b.hull(0,1.77,.62,.9,.14,.1,TRIM);for(const side of [-1,1])b.panelZ(side*.26,1.82,.692,.28,.07,1,AMBER);}
  else{b.hull(0,.5,2.3,1.5,.07,.5,CHROME,{faces:'tflr'});}
- fittings(b,{w:2,nose:2.2,tail:-2.2,y:.68,mirrorY:1.2,mirrorZ:1.2,mirrorX:1.04,bumper:variant?CHROME:TRIM});wheels(b,.83,1.05);
+ fittings(b,{w:2,nose:2.2,tail:-2.2,y:.68,mirrorY:1.2,mirrorZ:1.2,mirrorX:1.04,bumper:variant?CHROME:TRIM,jumps:true});wheels(b,.83,1.05);
  // The front wheels sit under the bonnet, the rear under the bed: same axles as the old pickup (truckRampPose samples ±1.05).
  return b.done();
 }
