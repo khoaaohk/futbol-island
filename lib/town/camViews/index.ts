@@ -207,7 +207,9 @@ const TRAIN_OUT={k:0,x:0,u:0,y:0};
  *  while a train is near (trainNear: the usual frame has none and does nothing). From the train system's own car matrices
  *  (trainRunning.ts carMatrixOf: the logical car, no rattle); a 16-float shim stands in for THREE.Matrix4 (no three import here). */
 export const CAR_REACH=45,/** CAM-4 (1): m/s */CAR_MOVING=.5;
-const CARS:CarBox[]=[];
+/** a collider marked noCam (lib/town: boards, lamps, pots, barrels, bollards) is solid for the player and nothing to the camera */
+const seen=(o:object)=>!(o as {noCam?:boolean}).noCam;
+const CARS:CarBox[]=[];/* ONE-ARM: where each car was, for its direction */const carAt:{x:number;z:number;s:number}[]=[];
 /* CAM-FIX-9 (6; AUDIT-R3 C2: a waiting islander between the lens and the player filled the middle of the picture): the characters the frame
    scan found (beans: townsfolk, field players, other players; rescanned every 4 s), read where they stand now for the director's side-step */
 let folkSrc:readonly {visible:boolean;matrixWorld:{elements:ArrayLike<number>}}[]=[];const FOLK_OUT:{x:number;y:number;z:number}[]=[];
@@ -220,7 +222,8 @@ export const ROOF_VIEWS=true;
 /** AUDIT20-FIX item 5: `ride` = the train whose roof the walker stands on (Town roofRide.k): its cars are part of the walker (no box: no pull-in / crane off the car under the feet) */
 export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:number,out:never):unknown}|undefined,px:number,pz:number,out:CarBox[]=CARS,ride=-1){out.length=0;if(!T?.carMatrixOf||!T.states)return out;
  for(let k=0;k<T.states.length;k++)if(k!==ride)for(let c=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1,n0=out.length;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);
-  /* CAM-4 (1): a MOVING car (the train's own speed) is an object for the crane / lift (core.ts isArch), still solid for the lens */if(Math.abs((T.states[k] as {v?:number}).v??0)>CAR_MOVING)for(let i=n0;i<out.length;i++)out[i].mv=true;}
+  /* CAM-4 (1): a MOVING car (the train's own speed) is an object for the crane / lift (core.ts isArch), still solid for the lens */const v=Math.abs((T.states[k] as {v?:number}).v??0),q=carAt[k*2+c]??(carAt[k*2+c]={x:e[12],z:e[14],s:1}),go=(e[12]-q.x)*e[8]+(e[14]-q.z)*e[10];if(go)q.s=Math.sign(go);q.x=e[12];q.z=e[14];
+  if(v>CAR_MOVING)for(let i=n0;i<out.length;i++){const o=out[i] as CarBox&{vx?:number;vz?:number};o.mv=true;/* ONE-ARM: which way it goes (m/s) */o.vx=e[8]/l*q.s*v;o.vz=e[10]/l*q.s*v;}}
  return out;}
 /** the walls grid + the cars (one array per query, as boxGrid's own) */
 const withCars=(a:Grid):Grid=>({query(x,z,r){const o=a.query(x,z,r);if(!CARS.length)return o;for(const c of CARS)if(Math.abs(c.x-x)<=c.w/2+r&&Math.abs(c.z-z)<=c.d/2+r)o.push(c);return o;}});
@@ -254,7 +257,7 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
   /* CAM-FIX-6 (C): camera-only boxes for the station / halt name boards, the halts' shelters (wall + lean-to roof) and the beach umbrellas, from the train obstacles + the beach prop list that built them (props.ts) */
   const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
   const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land())),(w.obstacles??[]) as never);/* CAM-FIX-7: the houses solid, their eaves roof */
-  ctx={walls:withCars(boxGrid([...(w.walls??[]),...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?awningBoxes():[])]),crowns:boxGrid(crowns),obs:withSand(boxGrid((w.obstacles??[]).filter(o=>!(o as {sand?:boolean}).sand))),
+  ctx={walls:withCars(boxGrid([...(w.walls??[]).filter(seen)/* noCam: a board, a lamp, a pot that is solid for the player only */,...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]).filter(seen),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?awningBoxes():[])]),crowns:boxGrid(crowns),obs:withSand(boxGrid((w.obstacles??[]).filter(o=>!(o as {sand?:boolean}).sand&&seen(o)))),
    ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;},
    /* CAM-FIX-7 (2): the platform's long axis while a train stands / passes within 8 m (Get off faces along it) */axis:(x,z)=>CARS.length?carAxis(CARS,x,z,GET_OFF.r):null,folk:(x,z,r)=>folkNear(folkSrc,x,z,r)};
@@ -395,7 +398,7 @@ function hudControls(){const els:HTMLElement[]=[],rs:Rc[]=[],cl:Rc[]=[];const W=
  *  no pointer events are made up, so nothing fires twice). A hold button (data-job-hold) has no click path: it is left alone. */
 function fireControl(el:HTMLElement|undefined){if(!el||el.matches('[data-job-hold]'))return;try{el.click();}catch{/* never break input */}}
 function createRuntime(){
- const cw=ctlWanted();const d=createDirector(armCtx(cw.ctl!=='a'),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
+ const cw=ctlWanted();const d=createDirector(armCtx(cw.ctl!=='a'),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back,one:oneWanted()});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
  const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);
  const gaitLive=gaitWanted();/* REL-2: WALK-1/2 (boot landing + ball easing) is built, not audited: DARK unless ?lag_gait=1 (lib/lagSwitches.ts 'gait') *//* CAM-P0k: A/B of the far budget */
@@ -692,6 +695,8 @@ export function gaitWanted(q=typeof location==='undefined'?'':location.search){t
  *  live rule for the WEAK / desktop tiers (tier.ts reproduces them; tests/whole-tiers.cjs checks the two agree). */
 export const FAR_DEFAULT=false;
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_far')==='1'||FAR_DEFAULT&&p.get('lag_far')!=='0');}catch{return false;}}
+/** ONE-ARM (Dec 22 2026): lag_onearm, default ON, ?lag_onearm=0 / ?lag=0 = the camera as it was. tests/camviews-ride.cjs pins it to lagOn('onearm'). */
+export function oneWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_onearm')!=='0';}catch{return true;}}
 /** FAR-4: lag_whole (the whole-island tier on strong devices): default ON, ?lag_whole=0 / ?lag=0 off. */
 export function wholeOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_whole')!=='0';}catch{return true;}}
 /** LIGHT-1: `&camlight=0` keeps the low views' character light off (A / B). */
