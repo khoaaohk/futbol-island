@@ -9,7 +9,7 @@ import { SKY_GLSL, type SurfUniforms } from './surfLight';
 import { WRAP, type SurfTier } from './surfWave';
 
 /** Middle (xy) and half sizes (zw) of the roll at D, in H; w = 0 where there is none. */
-const ROLL_GLSL = `vec4 rollAt(float D,float L,float hollow){
+export const ROLL_GLSL = `vec4 rollAt(float D,float L,float hollow){
  float m=clamp((-1.35-D)/(L+.35),0.,1.),q=smoothstep(mix(.5,L+1.35,hollow),mix(2.2,L+2.9,hollow),-D),hi=waveCrest(D,L),pop=exp(-pow((D+L+2.9)/1.1,2.));
  m*=mix(.55,1.,hollow);vec4 ridge=vec4(1.70+.14*m,.0,.42*sqrt(m),.02+.40*m*m+.24*m)*step(D,-1.35);
  vec4 roll=vec4(.62,.26*hi,1.42,(.74*hi+.42*pop)*mix(.8,1.,hollow));
@@ -62,17 +62,17 @@ uniform highp sampler2D uWaveTab;uniform vec4 uWave,uRun;attribute vec4 aSeed;va
 void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,life=mix(.7,1.5,aSeed.y),n=uRun.x/life+aSeed.x*17.,u=fract(n),age=u*life,h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);
  float vp=uWave.w*sqrt(9.81*H/.78);vec3 p,v;float D,size;
  if(kind<.5){D=mix(-1.5,.7,h);float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f);int s=int(i+.5);vec4 c=mix(texelFetch(uWaveTab,ivec2(49,s),0),texelFetch(uWaveTab,ivec2(49,s+1),0),g);
-  p=vec3(c.xy*H,0.);v=vec3(-.5-2.2*h2,1.2+2.6*h3,0.)*sqrt(H/2.6);size=smoothstep(1.1,1.7,b)*mix(.004,.011,h2*h2);}
+  p=vec3(c.xy*H,0.);v=vec3(-.5-2.2*h2,1.2+2.6*h3,0.)*sqrt(H/2.6);size=smoothstep(1.1,1.7,b)*mix(.0025,.006,h2*h2);}
  else{D=kind<1.5?mix(-1.4,-L-2.,h):mix(-L-1.8,-L-8.,h);vec4 r=rollAt(D,L,uRun.w);p=vec3((r.x+r.z*(h2-.4)*.8)*H,(r.y+r.w*.7)*H,0.);
-  v=vec3((h2-.45)*3.4,2.2+3.6*h3*(.4+min(r.w,1.)),(h3-.5)*1.6)*sqrt(H/2.6);size=mix(.005,.02,h3*h3*h3)*smoothstep(.05,.3,r.w);}
+  v=vec3((h2-.45)*3.4,2.2+3.6*h3*(.4+min(r.w,1.)),(h3-.5)*1.6)*sqrt(H/2.6);size=mix(.003,.009,h3*h3*h3)*smoothstep(.05,.3,r.w);}
  p+=v*age+vec3(0.,-4.9*age*age,0.);p.z+=dir*(D*H-vp*age);size*=H*smoothstep(0.,.12,u)*(1.-u*u);
  vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size))*smoothstep(.2,2.5,-c.z);vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4);
- vec2 q=position.xy*s;c.xy+=ax*q.x*1.5+vec2(-ax.y,ax.x)*q.y;vL=.55+.45*position.y;gl_Position=projectionMatrix*c;}`;
+ vec2 q=position.xy*s;c.xy+=ax*q.x*2.4+vec2(-ax.y,ax.x)*q.y;vL=.55+.45*position.y;gl_Position=projectionMatrix*c;}`;
 const DROP_FRAG = `precision mediump float;varying float vL;uniform vec3 uFoam,uShade;void main(){gl_FragColor=vec4(mix(uShade,uFoam,.7+.3*vL),1.);
  #include <colorspace_fragment>
 }`;
 
-const SIZE = [{ around: 16, along: 64, drops: 240, puffs: 280 }, { around: 14, along: 48, drops: 70, puffs: 180 }, { around: 12, along: 36, drops: 28, puffs: 90 }];
+const SIZE = [{ around: 16, along: 64, drops: 120, puffs: 280 }, { around: 14, along: 48, drops: 40, puffs: 180 }, { around: 12, along: 36, drops: 16, puffs: 90 }];
 
 export class SurfFoam {
   readonly group = new T.Group(); private roll: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private drops: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private puffs: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>;

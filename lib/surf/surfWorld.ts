@@ -13,7 +13,9 @@ import { SURF_LIGHT, setSurfLight, surfUniforms, type SurfSky } from './surfLigh
 import { paintSurf } from './surfPaint';
 import { SurfWave, WRAP, type SurfTier } from './surfWave';
 import { SurfFoam } from './surfFoam';
-import { SurfBackdrop, makeSky } from './surfBackdrop';
+import { SurfMist } from './surfMist';
+import { SurfTrail, type SurfTrailInput } from './surfTrail';
+import { SurfBackdrop, SurfSkyDome } from './surfBackdrop';
 
 export type SurfView = 'beach' | 'chase' | 'tunnel';
 export interface SurfOptions { spec?: Partial<WaveSpec>; sky?: SurfSky; view?: SurfView; tier?: SurfTier; phone?: boolean; pixelRatio?: number }
@@ -30,6 +32,8 @@ export interface SurfWorld {
   /** The slow camera of the page. Set false when the ride moves `camera` itself. */
   autoCamera: boolean;
   readonly tier: SurfTier;
+  /** The board's wake: trail.push(D, t, strength) in an onFrame hook while it is on the water, trail.lift() when it leaves it. */
+  readonly trail: SurfTrailInput;
   readonly stats: { ms: number; fps: number; worst: number; draws: number; triangles: number; ratio: number };
   setSpec(change: Partial<WaveSpec>): void;
   setSky(sky: SurfSky): void;
@@ -46,12 +50,13 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   const phone = options.phone ?? isPhone(), tier: SurfTier = options.tier ?? 0;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
   renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true;
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1, .08, 4000), U = surfUniforms(), paint = paintSurf(renderer);
-  U.uFlow.value = paint.flow; U.uRipple.value = paint.ripple;
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1, .08, 4000), U = surfUniforms(), paint = paintSurf(renderer, tier);
+  U.uFlow.value = paint.flow; U.uRipple.value = paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? 'day', view: SurfView = options.view ?? 'tunnel';
   setSurfLight(U, sky);
-  const wave = new SurfWave(U, tier, spec, SURF_LIGHT[sky].through), foam = new SurfFoam(U, tier, spec), backdrop = new SurfBackdrop(), dome = makeSky(U);
-  backdrop.setSky(sky); scene.add(wave.mesh, foam.group, backdrop.mesh, dome);
+  const wave = new SurfWave(U, tier, spec, SURF_LIGHT[sky].through), foam = new SurfFoam(U, tier, spec), mist = new SurfMist(U, tier, spec), backdrop = new SurfBackdrop(), trail = new SurfTrail(U, spec), dome = new SurfSkyDome();
+  camera.layers.enable(1); dome.set(sky, camera); backdrop.setDir(spec.dir);
+  backdrop.setSky(sky); scene.add(wave.mesh, foam.group, mist.mesh, trail.mesh, backdrop.mesh, dome.mesh);
   const hooks = new Set<SurfFrame>(), stats = { ms: 0, fps: 0, worst: 0, draws: 0, triangles: 0, ratio: 1 };
   let raf = 0, last = 0, due = 0, running = false, wanted = false, blend = 1;
   const eye = new T.Vector3(), look = new T.Vector3(), eye0 = new T.Vector3(), look0 = new T.Vector3(), q = new T.Vector3();
@@ -71,21 +76,22 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   }
 
   const world: SurfWorld = {
-    renderer, scene, camera, time: 0, pace: 1, autoCamera: true, tier, stats,
+    renderer, scene, camera, time: 0, pace: 1, autoCamera: true, tier, stats, trail,
     get spec() { return spec; },
     get sky() { return sky; }, set sky(v) { world.setSky(v); },
     get view() { return view; }, set view(v) { if (v !== view) { if (blend < 1) { eye0.copy(camera.position); eye0.z -= peelZ(world.time, spec); } view = v; blend = 0; } },
-    setSpec(change) { spec = { ...spec, ...change }; wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); },
-    setSky(v) { sky = v; setSurfLight(U, v); backdrop.setSky(v); wave.setSpec(spec, SURF_LIGHT[sky].through); },
+    setSpec(change) { spec = { ...spec, ...change }; wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); mist.setSpec(spec); trail.setSpec(spec); backdrop.setDir(spec.dir); },
+    setSky(v) { sky = v; setSurfLight(U, v); dome.set(v, camera); backdrop.setSky(v); wave.setSpec(spec, SURF_LIGHT[sky].through); },
     onFrame(fn) { hooks.add(fn); return () => hooks.delete(fn); },
     step(dt) {
       const d = Math.min(dt, .1) * world.pace; world.time += d;
       const time = world.time, z = peelZ(time, spec), wrap = (v: number) => ((v % WRAP) + WRAP) % WRAP;
       U.uRun.value.set(time % 3600, wrap(time * waveSpeed(spec.H)), wrap(z), spec.hollow);
-      wave.mesh.position.z = foam.group.position.z = z;
+      wave.mesh.position.z = foam.group.position.z = mist.mesh.position.z = z;
       if (world.autoCamera) autoCamera(dt, time);
       hooks.forEach(fn => fn(d, time, world));
       backdrop.mesh.position.set(camera.position.x, 0, camera.position.z);
+      trail.update(time); dome.update(camera, d);
       renderer.render(scene, camera);
       stats.draws = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
     },
@@ -96,7 +102,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     },
     start() { wanted = true; if (running || document.hidden) return; running = true; last = 0; raf = requestAnimationFrame(tick); },
     stop() { wanted = false; halt(); },
-    dispose() { world.stop(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); hooks.clear(); wave.dispose(); foam.dispose(); backdrop.dispose(); dome.geometry.dispose(); (dome.material as T.Material).dispose(); paint.dispose(); renderer.dispose(); },
+    dispose() { world.stop(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); hooks.clear(); wave.dispose(); foam.dispose(); mist.dispose(); trail.dispose(); backdrop.dispose(); dome.dispose(); paint.dispose(); renderer.dispose(); },
   };
   const halt = () => { running = false; cancelAnimationFrame(raf); };
   const seen = () => { if (document.hidden) halt(); else if (wanted) world.start(); };
