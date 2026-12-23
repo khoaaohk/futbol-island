@@ -1,0 +1,14 @@
+/* The calm end of a surf visit: the same cream and gold as the island's buttons, over the last picture of the sea. */
+.root{position:fixed;inset:0;z-index:41;display:grid;place-items:center;padding:16px;box-sizing:border-box;background:#0f3b4a59;font-family:var(--btn-font,Arial,Helvetica,sans-serif)}
+.card{box-sizing:border-box;width:min(340px,100%);padding:26px 24px 28px;border-radius:24px;background:#fff1d3;color:#244d40;text-align:center;animation:in .22s ease-out}
+.card h1{margin:0;font-family:inherit;font-size:26px;line-height:1.15;font-weight:900;text-wrap:balance}
+.card dl{display:grid;gap:12px;margin:18px 0 0}
+.card dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.card dt{font-size:16px;font-weight:600}
+.card dd{margin:0;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card button{box-sizing:border-box;margin:24px 0 5px;min-width:180px;height:52px;padding:0 26px;border:3px solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--btn-gold,#e9c16b) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink,#244d40);box-shadow:0 5px 0 var(--btn-gold-edge,#a8863d);font:inherit;font-size:18px;font-weight:800;line-height:1;cursor:pointer}
+.card button:active{translate:0 3px;box-shadow:0 2px 0 var(--btn-gold-edge,#a8863d)}
+.card button:focus-visible{outline:3px solid #2a6fdb;outline-offset:3px}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@media(max-height:380px){.card{padding:16px 22px 18px}.card dl{margin-top:10px;gap:6px}.card button{margin-top:14px;height:48px}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}}

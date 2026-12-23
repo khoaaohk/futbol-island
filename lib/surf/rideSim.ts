@@ -19,6 +19,9 @@ export type RidePhase='sit'|'paddle'|'lift'|'popup'|'ride'|'air'|'kickout'|'fall
 export type StandGrade=''|'perfect'|'good'|'wobbly';
 export type FallCause=''|'lip'|'foam'|'air';
 /** What the ride tells the sound, the spray and the coach (rideAudio.ts, rideCoach.ts). */
+/** The best of this visit, the ride you are on included, as it stands: points of one ride and the longest tunnel in seconds. */
+export interface BestRide{rides:number;points:number;tunnel:number}
+export const bestRide=(S:{score:number;bestScore:number;tubeBest:number;tubeTime:number;stands:number}):BestRide=>({rides:S.stands,points:Math.max(S.bestScore,S.score),tunnel:Math.max(S.tubeBest,S.tubeTime)});
 export type RideEvent='wavePass'|'paddle'|'early'|'missed'|'catch'|'stand'|'carve'|'snap'|'pump'|'lipNear'|'tunnelIn'|'foamNear'|'tunnelOut'|'fall'|'cover'|'surface'|'sit'|'kickout'
  |'turn'|'air'|'land'|'closing'|'made'|'cutback'|'ready'|'give'|'giveEarly'|'spin'|'flip'|'juggle'|'bicycle'|'ballUp'|'ballAway'|'trick'|'slide'|'ballComing'|'touch'|'ballLost'|'oneTwo'|'danger'|'mult';
 /** What the ride counts. `points` = this one thing. */
@@ -144,7 +147,7 @@ export function createRideSim(o:RideOptions={}){
  const gradeOf=(late:number)=>{const a=Math.abs(late);return a<=G.perfect?'perfect':a<=G.good?'good':'wobbly';};
 
  function before(i:RideInput,dt:number){
-  catchD+=clamp((S.letGo||S.eta<1&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,(S.paddling>.06?-5:-1.4)*dt,1.4*dt);const H=S.spec.H,c=waveSpeed(H),pressed=i.hold&&!was,released=!i.hold&&was;
+  catchD+=clamp((S.letGo||S.eta<1&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,(S.paddling>.06&&!passed?-5:-1.4)*dt,1.4*dt);const H=S.spec.H,c=waveSpeed(H),pressed=i.hold&&!was,released=!i.hold&&was;
   // The surfer who never touches anything is shown how: the second good wave is paddled and stood up by itself.
   const hold=i.hold||auto&&S.eta<1.7&&S.eta>-.1;
   S.paddling+=((hold?1:0)-S.paddling)*(1-Math.exp(-dt*(hold?7:1.5)));
@@ -160,7 +163,7 @@ export function createRideSim(o:RideOptions={}){
   if(!S.letGo){
    if(released&&S.eta<G.early&&S.eta>-.3)armed=true;
    if(pressed&&S.eta>.1){armed=false;S.grade='';}
-   if(S.eta<=0&&S.x>.32*H&&S.D<1.7&&(S.paddling>.2||armed)){// caught: from here the wave carries the board
+   if(S.eta<=0&&S.x>.32*H&&S.D<1.7&&(S.paddling>(H>4?.04/* on a steep big wave a late thumb still gets the ride: sitting there it would throw you up like a lift */:.2)||armed)){// caught: from here the wave carries the board
     const t=tAtX(S.x);const b=stageOf(S.D,S.spec.tunnelLen),lo=tOfHeight(0,b),hi=tOfHeight(1,b);S.s=clamp((t-lo)/(hi-lo),.05,.9);S.v=S.spec.peelSpeed;x0=S.th;
     go('lift');say('catch',1);S.rides++;
     if(armed){const g=S.grade||'wobbly';stand(g==='perfect'||g==='good'?g:'wobbly');}
@@ -296,8 +299,8 @@ export function createRideSim(o:RideOptions={}){
  function kickout(dt:number){
   const H=S.spec.H;S.waveTime+=dt;S.seaX+=waveSpeed(H)*dt;S.tube*=1-dt*3;S.carve*=1-dt*4;S.stall=0;S.lipNear=0;S.foamNear=0;
   S.D+=(1.35-S.D)*(1-Math.exp(-dt*3));S.z=zOfD(S.D,S.waveTime,S.spec);turnTo(1.35,4,dt);
-  sideView(S.D,x0,S.spec,view);const speed=clamp(S.pt/.4,.35,1)*4.6/H;x0-=speed/Math.max(.8,Math.hypot(view[2],view[3]))*dt;
-  if(x0<=.1){S.x=at.pos.x;S.v=0;S.joy=.8;go('sit');restart();say('sit',1);return;}
+  sideView(S.D,x0,S.spec,view);const speed=clamp(S.pt/.4,.35,1)*(1+clamp(S.pt-1,0,1)*.7)*4.6/H;x0-=speed/Math.max(.8,Math.hypot(view[2],view[3]))*dt;
+  if(x0<=.1){S.x=at.pos.x;S.v=0;S.joy=.8;go('sit');{const u=S.x-best();catchD=S.D-(u>0?u:u*.12)/waveSpeed(S.spec.H)*S.spec.peelSpeed/S.spec.H;/* the wave goes on where it was */}restart();say('sit',1);return;}
   place(x0);S.x=S.pos.x;
  }
  const restart=()=>{

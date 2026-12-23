@@ -171,14 +171,19 @@ void main(){
  if(in1>.004)mir=mix(mir,mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,smoothstep(.80,.99,R.z*dir)),in1);
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // small suns
- float rs=dot(R,uSun);if(rs>.96)col+=uSunCol*smoothstep(.34,.72,exp(90.*(rs-1.))*(.30+1.05*r2.b))*.6*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
+ float rs=dot(R,uSun);if(rs>.95){// a field of sparks, never one round spot; none under the roof (only a low sun shines in along the tunnel)
+  float sp=exp(60.*(rs-1.));col+=uSunCol*smoothstep(.60,.74,r2.b*.62+r.b*.38+.26*(sp-.62))*smoothstep(.12,.5,sp)*.75*(1.-smoothstep(0.,.3,in1)*mix(.6,1.,smoothstep(.2,.4,uSun.y)))*smoothstep(.02,.30,nl);}
  // foam: a torn edge where it is thin, solid where it is thick
  mediump float fo=0.,dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  if(dens>.02||lip){
   // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
   mediump float tipK=0.,lipF=0.,web=a.g*.62+a2.g*.48;
   if(lip){float wd=(.025+.025*b)*H;tipK=Rb*(1.-smoothstep(.1*H,.5*H,dt));lipF=Rb*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));web=mix(web,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.3);}
+  // a big wave draws its long lines twice as large: near the lens the fine ones carry the foam; and it never closes under the roof
+  float rf=max(in1,.8*tipK);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));dens=min(dens,mix(1.2,.80,rf));
   float soft=.07+min(far*.4,.3);fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
+  // lace: small holes the water shows through
+  fo*=mix(1.,.15+.85*smoothstep(.32,.56,r2.b*.5+a2.g*.35+r2.a*.25+.10*(dens-.6)),rf);
   float light=clamp(.35+.5*nl+.5*mix(a.b*.6+a2.b*.5-.45,(r.b-.5)*1.1+(r.a-.5)*.5,clamp(lipF,0.,1.))+.35*thr,0.,1.);// on the lip the leaned lines meet from both sides: there the foam takes its shade from the round lumps
   col=mix(col,mix(uShade,uFoam,smoothstep(.25,.80,light))*mix(vec3(1.),uSunCol,.25*thr),fo*.96);
  }

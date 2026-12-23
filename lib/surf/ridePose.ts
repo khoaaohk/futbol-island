@@ -10,7 +10,7 @@ import * as T from 'three';
 import {CHEST_HEIGHT,LUMBAR_HEIGHT} from '../graphics/spineSurface';
 import {RIDE,type RideSim} from './rideSim';
 
-export const DECK=.055,BOARD={length:2.05,width:.56,thick:.075} as const;
+export const DECK=.055,BOARD={length:2.05,width:.56,thick:.1} as const;
 const ANKLE=.085,THIGH=.43,SHIN=.4,UPPER=.28,FORE=.28;
 /** Pose slots. */
 const PX=0,PY=1,PZ=2,TILT=3/* pitch along the board */,YAW=4,LEAN=5/* bend over the hips, towards where the chest looks */,ROLL=6,BEND=7,TWIST=8,HX=9,HY=10,HZ=11,F0=12,F1=17,A0=22,A1=25,N=28;
@@ -102,19 +102,23 @@ export function createSurferPose(root:T.Object3D){
  let caveS=0;
  return{joints:J,
   /** `upX`, `upZ`: where the sky is, seen from the board (roll and pitch the body gives back, rad). */
-  update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean){
+  update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean,own=false/** seen through the surfer's own eyes: the hands low and ahead, never an arm across the lens */){
    dt=Math.min(dt,.05);clock+=dt*(reduced?.5:1);springs(s,dt);let quick=11;
    switch(s.phase){
     case'sit':sitting(s,reduced?0:1);quick=6;break;
     case'paddle':lying(clamp(s.paddling*1.3,.25,1),0);quick=9;break;
     case'lift':lying(0,1);quick=12;break;
     case'popup':popping(s,dir);quick=22;break;
-    case'ride':case'air':case'kickout':standing(s,dir,.6,dt);quick=s.phase==='air'?26:s.rideTime<1.2?13:18;break;
+    case'kickout':if(s.pt>.6){/* over the back of the wave: sit down, look for the next one */sitting(s,reduced?0:1);quick=5;break;}standing(s,dir,.6,dt);quick=12;break;
+    case'ride':case'air':standing(s,dir,.6,dt);quick=s.phase==='air'?26:s.rideTime<1.2?13:18;break;
     case'fall':rolling(s);quick=14;break;
     case'back':surfacing(s);quick=s.pt<.3?60:10;break;
    }
+   if(own&&s.phase!=='paddle'&&s.phase!=='lift'&&s.phase!=='back'){const front=dir>0?0:1,sit=s.phase==='sit'||s.phase==='kickout'&&s.pt>.6,sw=.03*Math.sin(clock*2.3);
+    if(sit){hand(0,-.27,DECK+.16+sw,.66);hand(1,.27,DECK+.16-sw,.66);}
+    else{hand(front,dir*.2+clamp(lean*.3,-.12,.12),DECK+.46+sw,.86);hand(1-front,-dir*.3,DECK+.42,-.5);}}
    if(!started){h.set(t);started=true;}const k=1-Math.exp(-dt*quick);for(let i=0;i<N;i++)h[i]+=(t[i]-h[i])*k;
-   const up=s.phase==='ride'||s.phase==='kickout'||s.phase==='air'?1:s.phase==='popup'?clamp((s.pt/RIDE.popup-.3)*2,0,1):0;
+   const up=s.phase==='ride'||s.phase==='air'?1:s.phase==='kickout'?1-ease((s.pt-.55)/.5):s.phase==='popup'?clamp((s.pt/RIDE.popup-.3)*2,0,1):0;
    const steep=ease((.97-s.normal.y)/.45),over=ease((.45-s.normal.y)/.5),cave=caveS=s.phase==='air'?caveS*(1-Math.min(1,dt*9)):s.phase==='ride'&&s.airs&&caveS<Math.max(ease((1-s.D)/1.25),.6*steep)?Math.min(caveS+dt*4,Math.max(ease((1-s.D)/1.25),.6*steep)):Math.max(ease((1-s.D)/1.25),.6*steep);/* on a wall that hangs over you the body stands off it, not up along it */const roll=h[ROLL]+(upRoll*.62*(1-Math.max(.55*over,1*cave))+lean*(1-.5*Math.max(over,cave)))*up,pitch=h[TILT]+upPitch*.55*up;
    // Turn the upper body round the feet, never the feet themselves.
    q2.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,upPitch*.55*up));

@@ -12,14 +12,22 @@ const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** The outline: full in front, a soft point at the nose, a cut tail. u 0 tail .. 1 nose, half width 0..1. */
 const outline=(u:number)=>Math.pow(clamp(Math.sin(Math.PI*Math.pow(clamp(u*.93+.07,0,1),.86)),0,1),.52);
 const rocker=(u:number)=>.17*Math.pow(clamp((u-.55)/.45,0,1),2.2)+.05*Math.pow(clamp((.25-u)/.25,0,1),2);
-export function boardGeometry(){
- const rows=22,cols=8,pos:number[]=[],uv:number[]=[],index:number[]=[];
- for(const side of [1,-1])for(let r=0;r<=rows;r++){const u=r/rows,hw=outline(u)*BOARD.width/2*(r===rows?0:1);for(let c=0;c<=cols;c++){const a=c/cols*2-1,round=Math.sqrt(Math.max(0,1-a*a*a*a));
-   pos.push(a*hw,DECK-BOARD.thick/2+rocker(u)+side*BOARD.thick/2*round*(side>0?1:.9)*Math.min(1,outline(u)*1.6),(u-.5)*BOARD.length);uv.push(side>0?(a*hw/BOARD.width+.5)*.5:.5+(a*hw/BOARD.width+.5)*.5,u);}}
- const n=(rows+1)*(cols+1);for(let s=0;s<2;s++)for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const i=s*n+r*(cols+1)+c,j=i+cols+1;if(s===0)index.push(i,j,i+1,i+1,j,j+1);else index.push(i,i+1,j,i+1,j+1,j);}
- // three fins under the tail
- for(const [x,z,h] of [[0,-.86,.17],[-.15,-.68,.12],[.15,-.68,.12]] as const){const i=pos.length/3;for(const [fx,fy,fz] of [[-.008,0,.1],[-.008,0,-.05],[-.004,-h,-.1],[.008,0,.1],[.008,0,-.05],[.004,-h,-.1]]){pos.push(x+fx,fy+.02,z+fz);uv.push(.75,.5);}index.push(i,i+1,i+2,i+3,i+5,i+4,i,i+2,i+3,i+3,i+2,i+5,i+1,i+4,i+2,i+4,i+5,i+2);}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();return g;}
+/** One closed body: deck and underside meet in a round rail, at the point of the nose and along the squared-off tail. Three fins stand under it. */
+export function boardGeometry(rows=20,cols=8){
+ const pos:number[]=[],uv:number[]=[],index:number[]=[],L=BOARD.length,ends=[0,.008,.028,.07],at:number[]=[];
+ for(const e of ends)at.push(e/L);for(let r=1;r<rows-5;r++)at.push(ends[3]/L+(1-(ends[3]+.09)/L)*r/(rows-5));for(const e of [.09,.04,.012,0])at.push(1-e/L);
+ const last=at.length-1,wide=(u:number,r:number)=>r===last?0:outline(Math.max(u,.035))*BOARD.width/2*([.8,.92,.98][r]??1),full=(u:number,r:number)=>r===0||r===last?0:Math.min(1,Math.pow(Math.min(u*L/.07,(1-u)*L/.16,1),.5));
+ for(const side of [1,-1])at.forEach((u,r)=>{const hw=wide(u,r),k=full(u,r);for(let c=0;c<=cols;c++){const a=c===0?-1:c===cols?1:Math.sin((c/cols-.5)*Math.PI),round=Math.pow(Math.max(0,1-Math.pow(Math.abs(a),3)),.5);
+   pos.push(a*hw,DECK-BOARD.thick/2+rocker(u)+side*BOARD.thick/2*round*k,(u-.5)*L);uv.push(side>0?(a*hw/BOARD.width+.5)*.5:.5+(a*hw/BOARD.width+.5)*.5,u);}});
+ const w=cols+1,n=(last+1)*w;for(let s=0;s<2;s++)for(let r=0;r<last;r++)for(let c=0;c<cols;c++){const i=s*n+r*w+c,j=i+w,end=r===last-1;if(s===0){index.push(i,j,i+1);if(!end)index.push(i+1,j,j+1);}else{index.push(i,i+1,j);if(!end)index.push(i+1,j+1,j);}}
+ const body=pos.length/3;
+ // swept back, dark, big enough to read in a jump
+ for(const [x,z,h] of [[0,-.84,.23],[-.16,-.64,.17],[.16,-.64,.17]] as const){const i=pos.length/3,y=DECK-BOARD.thick*.8;for(const [fx,fy,fz] of [[-.012,0,.13],[-.012,0,-.07],[-.003,-h,-.13],[.012,0,.13],[.012,0,-.07],[.003,-h,-.13]]){pos.push(x+fx,fy+y,z+fz);uv.push(.75,1-150/512);}index.push(i,i+1,i+2,i+3,i+5,i+4,i,i+2,i+3,i+3,i+2,i+5,i+1,i+4,i+2,i+4,i+5,i+2);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();g.userData.body=body;
+ // deck and underside have their own picture, so the rail is there twice: one round normal for both
+ const N=g.getAttribute('normal'),seen=new Map<string,number[]>();for(let i=0;i<body;i++){const k=[0,1,2].map(q=>Math.round(pos[i*3+q]*1e5)).join();const same=seen.get(k);if(same)same.push(i);else seen.set(k,[i]);}
+ seen.forEach(same=>{if(same.length>1){let x=0,y=0,z=0;for(const i of same){x+=N.getX(i);y+=N.getY(i);z+=N.getZ(i);}const l=Math.hypot(x,y,z);if(l<.2){x=y=0;z=-1;}const m=1/Math.hypot(x,y,z);for(const i of same)N.setXYZ(i,x*m,y*m,z*m);}});
+ return g;}
 /** Deck (left half) and underside (right half): cream, one stripe, a football's patches round the middle. */
 function boardPicture(c:BoardColours){const k=document.createElement('canvas');k.width=256;k.height=512;const g=k.getContext('2d')!;
  const patch=(x:number,y:number,r:number,turn:number)=>{g.beginPath();for(let i=0;i<5;i++){const a=turn+i*Math.PI*.4;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r*.98);}g.closePath();g.fill();};
@@ -60,9 +68,10 @@ const bn=new T.Vector3(),bf=new T.Vector3(),br=new T.Vector3(),bu=new T.Vector3(
 export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOARD,water:Water={foam:new T.Color('#ffffff'),shade:new T.Color('#8fcfe6'),sun:new T.Color('#fff3cf')}){
  const root=new T.Group(),mount=new T.Group();root.name='surfer';mount.name='surfer-mount';root.add(mount);mount.add(rigRoot);rigRoot.position.set(0,0,0);rigRoot.rotation.set(0,0,0);
  const pose=createSurferPose(rigRoot);
- const board=new T.Mesh(boardGeometry(),new T.MeshStandardMaterial({map:boardPicture(colours),roughness:.38}));board.name='surfboard';mount.add(board);
+ const board=new T.Mesh(boardGeometry(),new T.MeshStandardMaterial({map:boardPicture(colours),roughness:.38,emissive:'#ffffff',emissiveIntensity:.24}));board.material.emissiveMap=board.material.map;/* the underside keeps its colours in a jump, against the sky */board.name='surfboard';mount.add(board);
  const weed=new T.Mesh(new T.TorusGeometry(.17,.035,5,12,4.2),new T.MeshStandardMaterial({color:'#4d8f5b',roughness:.8}));weed.name='seaweed';weed.rotation.set(1.35,0,.6);weed.position.set(0,.16,0);weed.visible=false;pose.joints.head.add(weed);
- const hidden=['bean-body','bean-hair','bean-hat'].map(n=>rigRoot.getObjectByName(n)).filter(Boolean) as T.Object3D[],shown=hidden.map(()=>true);let eyes=false;
+ /** With the lens at your own eyes nothing of your head may be in the picture, whatever you wear: everything but arms and legs goes. */
+ const parts:T.Object3D[]=[];rigRoot.traverse(m=>{if((m as T.Mesh).isMesh&&m.name!=='bean-limbs')parts.push(m);});const shown=parts.map(()=>true);let eyes=false;
  // drops
  const dp=new Float32Array(DROPS*3),dv=new Float32Array(DROPS*3),dk=new Float32Array(DROPS*3),dl=new Float32Array(DROPS),dt0=new Float32Array(DROPS),ds=new Float32Array(DROPS),dg=new T.InstancedBufferGeometry();
  dg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));dg.setIndex([0,1,2,0,2,3]);dg.instanceCount=DROPS;
@@ -83,20 +92,20 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  /** A fan of water thrown off the top or up by a landing. */
  const fan=(s:State,count:number,force:number)=>{for(let i=0;i<count*.6;i++){const u=rnd(),a=(u-.5)*2.6;spray(s.pos.x-s.nose.x*.6+(rnd()-.5)*.3,s.pos.y+.08,s.pos.z-s.nose.z*.6+(rnd()-.5)*.5,-Math.cos(a)*force*(.25+.4*rnd())+s.normal.x*force*.35,force*(.55+.6*rnd()),Math.sin(a)*force*.8+s.spec.dir*s.v*.45,.01+rnd()*rnd()*.045);if(i%3===0)mist(s.pos.x-s.nose.x*.7,s.pos.y+.25,s.pos.z-s.nose.z*.7,-.5-rnd(),force*(.3+.3*rnd()),(rnd()-.5)*force*.9+s.spec.dir*s.v*.45,.22+rnd()*.34,.8);}};
  return{root,pose,board,burst,spit,fan,spray,
-  update(s:State,dt:number,reduced:boolean,first:number){
+  update(s:State,dt:number,reduced:boolean,own:boolean/** the lens is at the surfer's own head */){
    dt=Math.min(dt,.05);big=Math.pow(Math.max(1,s.spec.H/2.8),.55);/* seen from further away: bigger drops */const dir=s.spec.dir,riding=s.phase==='ride'||s.phase==='popup'||s.phase==='kickout'||s.phase==='lift'||s.phase==='air';
    tilt.v+=((riding?.3:0)-tilt.v)*(1-Math.exp(-dt*6));
    boardFrame(s,tilt.v,q);n.copy(bn);f.copy(bf);
    mark.visible=s.phase==='air'&&s.airU<.98;if(mark.visible){const L=s.landing;mark.position.set(L.x+L.nx*.05,L.y+L.ny*.05,L.z);up.set(L.nx,L.ny,L.nz);r.set(0,0,dir).addScaledVector(up,-L.nz*dir).normalize();mark.quaternion.setFromRotationMatrix(bm.makeBasis(bu.crossVectors(r,up),r,up));mark.scale.setScalar(.95+.7*(big-1));(mark.material as T.ShaderMaterial).uniforms.k.value=s.airU;}
    if(riding)q.multiply(turn.setFromAxisAngle(AZ,pose.lean*.62));
    mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
-   pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced);
+   pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced,own);
    // falls: the bean turns over like a soft toy, the board hops away and comes back by its leash
    if(s.phase==='fall'){const u=s.pt,a=reduced?.6:u*7.4;rigRoot.quaternion.setFromAxisAngle(AX,-dir*a);r.set(0,.75,0).applyQuaternion(rigRoot.quaternion);rigRoot.position.set(-r.x,.55-r.y+.5*Math.sin(Math.min(1,u/.8)*Math.PI),-r.z);
     board.position.set(dir*1.1*Math.min(1,u*2),.15+.9*Math.sin(Math.min(1,u/.9)*Math.PI),-.9*u*dir);board.quaternion.setFromAxisAngle(AZ,reduced?.5:u*4.2);}
    else{rigRoot.position.set(0,0,0);rigRoot.quaternion.identity();board.position.set(0,0,0);board.quaternion.identity();}
    weed.visible=s.phase==='back'&&s.pt<2.1;
-   const e=first>.55;if(e!==eyes){eyes=e;hidden.forEach((o,i)=>{if(e){shown[i]=o.visible;o.visible=false;}else o.visible=shown[i];});}
+   if(own!==eyes){eyes=own;for(let i=0;i<parts.length;i++)if(own)shown[i]=parts[i].visible;else parts[i].visible=shown[i];}if(eyes)for(let i=0;i<parts.length;i++)parts[i].visible=false;/* a flip turns the board through the lens: not drawn while it is upside down */mount.visible=!eyes||Math.abs(s.air.flip-Math.round(s.air.flip/6.2832)*6.2832)<.35;
    // spray: off the tail, to the outside of the turn, more the harder you turn
    if(riding&&s.phase!=='lift'&&s.phase!=='air'){due+=dt*(4+80*Math.pow(s.carve,1.4)+26*clamp(s.v/s.spec.peelSpeed-.75,0,1)+40*s.slide)*(reduced?.4:1);const side=s.thRate>0?1:-1;
     while(due>1){due--;const p=(1.2+4.6*s.carve*(.4+rnd()*.6))*big;r.crossVectors(n,f);const out=side*dir*(.5+rnd()*.6);
