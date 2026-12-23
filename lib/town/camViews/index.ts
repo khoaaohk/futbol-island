@@ -14,7 +14,6 @@ import {propCamBoxes,carPieces,CAR_CAM,carAxis,vendingCamBoxes,splitEaves,type C
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
 import {awningBoxes} from './awnings';/* CTL-2 (1): the comic facades' awnings as camera boxes */
 import {light2Wanted,light2Look} from './light2';/* LIGHT-2: the round-2 character light values (DARK, ?lag_light2=1) */
-import {fieldSurfaceHeight,parkingSurfaceHeight} from '../venues';/* ONE-ARM: the bare ground (first-load code already) */
 import {gaitFrame} from './gait';/* WALK-1/2: the smooth boot plant + touch accent (player.ts GaitSlot on the local rig) + the ball as drawn, switch on only */
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
@@ -44,7 +43,7 @@ export const CAM_BOXES:readonly (Box&{s2?:boolean;name?:string})[]=[{x:14.61,z:-
  /* CAM-P0l: Coral Cay station's house walls (its obstacle footprint), solid to the roof */{x:588.7,z:-81.8,w:8.7,d:5.7,floor:-.45,top:5.49},
  /* CAM-FIX-7 (5; audit R2 220-0038: the board filled the screen): the COMMUNITY GARDEN gate board over the path (world.ts sign('COMMUNITY GARDEN',13,1.1,207,2.5,5.5): 13 x 1.1 m, 1.95-3.05 m up; only its two posts are obstacles); named = never a see-through fence */{x:207,z:5.5,w:13.2,d:.3,floor:1.85,top:3.15,name:'garden-sign'}];
 /** lib/town/water/waterDepth.ts WATER_LEVEL; lib/graphics/pxClass.ts XS_CLASS_SIZES (@3x). */
-export const WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
+export const PARKING=[-3,34,-10,46] as const/* lib/town/venues.ts parkingSurfaceHeight */,WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
 const xsClass=()=>{try{if(!/iPhone|iPod/.test(navigator.userAgent)||Math.round(devicePixelRatio)!==3)return false;const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);return XS_SIZES.some(([x,y])=>x===a&&y===b);}catch{return false;}};
 const CSS=`/* CAM-P0l (owner 213 / 214: \"these two btns need more spacing\": the halos of Paths + camera and Friends + Settings touched): the pair gap
    ~0.3 x the 44 px button: 20 px on a desktop row, 13 px on phones, 10 px at <= 380 (the coins bar keeps >= 120 px at 375); the same variable drives both
@@ -143,7 +142,7 @@ type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCa
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;w?:number;visualW?:number;canopyHeight?:number;/** trees on a hill: their canopyHeight counts from sea level */baseY?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
 export type CX={c:number;s:number;/** REL-7 (h): the heading a standing body faces after a drag (Town: motion facing) */y?:number;/** BOOST-2: the heading a dash goes along (flying, Behind you / Eye level) */b?:number;/** BOOST-2: Town's velocity (window.__fi2.velocity is dev-only) */v?:{x:number;z:number};/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean,look?:{A:readonly number[];B:readonly number[];C?:readonly number[];D?:readonly number[]})=>boolean};
-type RoofRt={surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
+type RoofRt={/** ONE-ARM: the bare ground (Town: venues.ts fieldSurfaceHeight; no import here) */soil?(x:number,z:number):number;surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
 /** ROOF-1: the walkable surface: __fi2.rooftop (dev hosts) or Town's own (CX.r, every host: on futbolisland.app __fi2.rooftop is absent,
  *  so the views had no ground / floor there before ROOF-1). */
 let RT:RoofRt|null=null;const rtop=()=>(g.__fi2?.rooftop??RT??undefined);/* Town passes its PerspectiveCamera-typed object */
@@ -264,7 +263,7 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
   const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
   const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land())),(w.obstacles??[]) as never);/* CAM-FIX-7: the houses solid, their eaves roof */
   ctx={walls:withCars(boxGrid([...(w.walls??[]).filter(seen)/* noCam: a board, a lamp, a pot that is solid for the player only */,...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]).filter(seen),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?awningBoxes():[])]),crowns:boxGrid(crowns),obs:withSand(boxGrid((w.obstacles??[]).filter(o=>!(o as {sand?:boolean}).sand&&seen(o)))),
-   ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},soil:(x,z)=>parkingSurfaceHeight(x,z)?-99:fieldSurfaceHeight(x,z)/* the parking house is a house */,floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
+   ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},soil:(x,z)=>x>=PARKING[0]&&x<=PARKING[1]&&z>=PARKING[2]&&z<=PARKING[3]?-99/* the parking house is a house */:rtop()?.soil?.(x,z)??-99,floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;},
    /* CAM-FIX-7 (2): the platform's long axis while a train stands / passes within 8 m (Get off faces along it) */axis:(x,z)=>CARS.length?carAxis(CARS,x,z,GET_OFF.r):null,folk:(x,z,r)=>folkNear(folkSrc,x,z,r)};
   return ctx;};
