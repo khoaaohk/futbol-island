@@ -25,7 +25,8 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
  const parts=()=>{const h=Math.round(Math.abs(spinTo)/PI)*180,l:string[]=[];if(struck)l.push('Overhead kick');else if(flipTo)l.push(Math.abs(flipTo)>7?'Double backflip':'Backflip');if(touches>0&&!struck)l.push(touches>1?'Juggle x'+touches:'Juggle');if(h)l.push(String(h));if(grabbed>.22)l.push('Grab');return l;};
  let sign=-1;/* the name is only put together again when something in it changed */
  const rename=()=>{const now=Math.round(spinTo/PI)*64+Math.round(flipTo)*4096+touches*4+(grabbed>.22?1:0)+(struck?2:0);if(now===sign)return;sign=now;const n=parts().slice(0,2).join(' + ');if(n!==A.name){A.name=n;if(n){A.no++;A.points=0;}}};
- return{air:A,
+ const names:string[]=[];
+ return{air:A,/** What the last clean landing was made of. */names,
   newRide(){seen.clear();lastOne='';A.combo=0;A.tricks=0;A.kinds=0;A.name='';A.points=0;A.spin=A.flip=A.grab=A.tap=A.bike=A.tuck=0;A.mode=0;},
   start(i:RideInput){spinTo=flipTo=vs=vf=0;A.spin=A.flip=0;A.mode=0;A.near=0;home=Math.hypot(i.x,i.y)<.35;lastX=0;lastY=1;rest=0;own=false;grabbed=0;touches=0;beat=0;struck=false;A.name='';A.points=0;sign=-1;},
   /** `left`: seconds until the water. */
@@ -54,8 +55,8 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
   land(level:number,out:{q:number;p:number;again:boolean}){
    const es=Math.abs(A.spin-Math.round(A.spin/PI)*PI),ef=Math.abs(A.flip-Math.round(A.flip/(2*PI))*2*PI),e=Math.max(es,ef);
    let q=e<TRICK.clean?2:e<TRICK.wobbly?1:0;if(q===2&&own&&level>0)q=1;if(q===0&&level<1)q=1;if(q)A.flip-=Math.round(A.flip/(2*PI))*2*PI;/* the last bit is put right on the water, see settle */if(A.mode)A.mode=3;
-   const half=Math.round(Math.abs(A.spin)/PI),l=parts();let p=0;A.fresh=false;
-   for(const n of l){const key=n[0]==='J'?'Juggle':n,times=seen.get(key)??0;p+=WORTH(n,half,grabbed,touches)*(times?Math.max(.1,.4-.12*times):1.7);if(q===2){seen.set(key,times+1);if(!times)A.fresh=true;}}
+   const half=Math.round(Math.abs(A.spin)/PI),l=parts();let p=0;A.fresh=false;names.length=0;
+   for(const n of l){const key=n[0]==='J'?'Juggle':n,times=seen.get(key)??0;p+=WORTH(n,half,grabbed,touches)*(times?Math.max(.1,.4-.12*times):1.7);if(q===2){seen.set(key,times+1);names.push(key);if(!times)A.fresh=true;}}
    A.kinds=seen.size;const all=l.join();if(q===2&&l.length){A.combo=A.fresh?A.combo+1:Math.max(1,A.combo);A.tricks++;}else if(q<2)A.combo=0;out.again=all===lastOne||!A.fresh;lastOne=all;way=A.spin<0?-1:1;out.q=q;out.p=q===1?p*.3:q?p:0;},
   /** A fall takes the turn it was in with it, round to the end. */
   tumble(dt:number){const e=2*PI*Math.round((A.flip-1)/(2*PI))-A.flip;A.flip+=clamp(e*7,-9,9)*dt;A.spin+=(2*PI*Math.round(A.spin/(2*PI))-A.spin)*Math.min(1,dt*5);},
