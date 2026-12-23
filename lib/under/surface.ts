@@ -16,9 +16,9 @@ void main(){
  float open=smoothstep(.66,.735,c);
  float net=texture2D(uTex,vP.xz*.066+s*.16+uTime*vec2(.004,.006)).r,fine=texture2D(uTex,vP.xz*.17-s*.2-uTime*vec2(.008,.003)).r;
  // the mirror: deep blue, turquoise where the back of a wave leans to the light, and long bright lines
- float lean=s.x*uSunDir.x+s.y*uSunDir.z;vec3 mir=mix(uAhead*.74,uAhead*.75+uUp*.26,smoothstep(-.16,.34,lean+v.y*.16));
+ float lean=s.x*uSunDir.x+s.y*uSunDir.z;vec3 mir=mix(uAhead*vec3(.45,.66,.80),uAhead*vec3(.6,.86,.92)+uUp*vec3(.10,.17,.20),smoothstep(-.16,.34,lean+v.y*.16));
  float line=smoothstep(.20,.62,net),thin=smoothstep(.30,.85,fine),edge=smoothstep(.010,.0,abs(lean-.10-.03*net));
- mir+=(uUp*.80+vec3(.14,.16,.16))*(line*.58+thin*.18+edge*.42)*(.40+.60*smoothstep(.02,.35,v.y));
+ mir+=(uUp*.85+vec3(.18,.18,.16))*(line*.62+thin*.18+edge*.42)*(.40+.60*smoothstep(.02,.35,v.y));
  vec3 sky=mix(${glColor('#6fdcf2')},${glColor('#c9f8fd')},smoothstep(.70,1.,c));float sun=max(0.,dot(normalize(v+vec3(s.x,0.,s.y)*.8),uSunDir));
  sky=sky*(.92+.25*net)+vec3(1.,.96,.80)*(pow(sun,40.)*.55+pow(sun,420.)*3.);
  float rimw=smoothstep(.09,.0,abs(c-.70));vec3 col=mix(mir,sky,open)+vec3(.5,.7,.7)*rimw*.22;col+=uGlow*pow(sun,10.)*.18;
@@ -32,7 +32,7 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 
  gl_FragColor=vec4(c,clamp(.34+f*.8+smoothstep(3.,46.,L)*.62,0.,1.));${FINISH}}`});
  const back=new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vD;
 void main(){vec3 d=normalize(vD);vec3 c;
- if(uCam.y>0.&&d.y>-.004){float h=max(0.,d.y);c=mix(${glColor('#cdf1ff')},${glColor('#1f8fee')},pow(h,.55))*1.12;vec2 q=d.xz/(h+.16);float cl=smoothstep(.52,.66,texture2D(uTex,q*.075+uTime*.0006).g*.7+texture2D(uTex,q*.21).g*.3)*smoothstep(.02,.2,h);c=mix(c,vec3(1.25),cl*.9);c+=vec3(1.,.9,.7)*pow(max(0.,dot(d,uSunDir)),260.)*2.;}
+ if(uCam.y>0.&&d.y>-uCam.y/380.-.004){float h=max(0.,d.y);c=mix(${glColor('#cdf1ff')},${glColor('#1f8fee')},pow(h,.55))*1.12;vec2 q=d.xz/(h+.16);float cl=smoothstep(.52,.66,texture2D(uTex,q*.075+uTime*.0006).g*.7+texture2D(uTex,q*.21).g*.3)*smoothstep(.02,.2,h);c=mix(c,vec3(1.25),cl*.9);c+=vec3(1.,.9,.7)*pow(max(0.,dot(d,uSunDir)),260.)*2.;}
  else{c=waterTint(d)+(uGlow*.75+.08)*sunRays(d,uSight);}
  gl_FragColor=vec4(c,1.);${FINISH}}`});
  const a=new T.Mesh(plane,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);

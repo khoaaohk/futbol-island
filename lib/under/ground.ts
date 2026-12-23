@@ -16,12 +16,12 @@ void main(){
  float calm=smoothstep(.40,.60,cloud)*(1.-smoothstep(.1,.4,vG.r))*(1.-smoothstep(.02,.16,1.-n.y));
  vec3 sand=mix(${glColor('#f7dca6')},${glColor('#fff3d6')},smoothstep(.2,.8,cloud*.7+grain*.4));sand*=mix(1.,.86+.20*rip,calm);sand*=.95+.10*grain;
  vec3 rock=mix(${glColor('#66618a')},${glColor('#a08fa6')},smoothstep(.3,.7,grain*.25+b.g*.45+c.g*.3));
- vec3 alb=mix(sand,rock,smoothstep(.36,.66,vG.r+(b.g-.5)*.7));
+ vec3 alb=mix(sand,rock,smoothstep(.47,.53,vG.r+(b.g-.5)*.9+(c.g-.5)*.35));
  // the living carpet: small round corals in families of colour, dark gaps between, thinning out to single dots on the sand
  vec4 k=texture2D(uCarpet,q*.44);float grow=vG.g*1.08+(b.g-.5)*1.5+(a.g-.5)*.9-.27,on=smoothstep(.0,.10,k.a-(1.-grow)*.95)*smoothstep(.27,.40,grow);
- float fam=texture2D(uTex,q*.026+.4).g*1.5+(k.b-.5)*.12-.25;
- vec3 co=mix(${glColor('#c2688a')},${glColor('#cf9a66')},smoothstep(.34,.36,fam));co=mix(co,${glColor('#4c9a7c')},smoothstep(.45,.47,fam));co=mix(co,${glColor('#8a6cc0')},smoothstep(.56,.58,fam));co=mix(co,${glColor('#d8c083')},smoothstep(.68,.70,fam));
- co*=.86+.30*k.b;alb=mix(alb,co*vec3(.52,.50,.60),smoothstep(.40,.66,grow)*.85);co*=.40+.74*k.a;
+ float fam=texture2D(uTex,q*.047+.4).g*1.5+(k.b-.5)*.12-.25;
+ vec3 co=mix(${glColor('#cc7a84')},${glColor('#cf9a66')},smoothstep(.34,.36,fam));co=mix(co,${glColor('#4c9a7c')},smoothstep(.45,.47,fam));co=mix(co,${glColor('#8a6cc0')},smoothstep(.56,.58,fam));co=mix(co,${glColor('#d8c083')},smoothstep(.68,.70,fam));
+ co*=.86+.30*k.b;alb=mix(alb,co*vec3(.60,.56,.64),smoothstep(.40,.66,grow)*.85);co*=.40+.74*k.a;
  alb=mix(alb,co,on);
  n.xz+=(rip-.5)*calm*vec2(-.10,.16)+(k.rg-.5)*on*.95;n=normalize(n);
  vec3 l=lightUp(alb,n,vP,1.-vG.b*.72);

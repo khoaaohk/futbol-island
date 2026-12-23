@@ -23,7 +23,7 @@ import type {Diver} from './diver';
 
 export type Tier=0|1|2;
 export type UnderEvent=SwimEvent|{find:FindId;title:string;line:string}|{place:string};
-export interface UnderOptions{base?:string;tier?:Tier;phone?:boolean;pixelRatio?:number;onEvent?:(e:UnderEvent)=>void;/** false: no diver (pictures of the sea alone). */diver?:boolean;reduced?:boolean}
+export interface UnderOptions{/** The first piece, already on its way. */first?:Promise<Response>;base?:string;tier?:Tier;phone?:boolean;pixelRatio?:number;onEvent?:(e:UnderEvent)=>void;/** false: no diver (pictures of the sea alone). */diver?:boolean;reduced?:boolean}
 const SCHOOLS:readonly School[]=[
  {x:-2,y:-1.9,z:3,rx:12,rz:9,ry:.35,turn:.3,n:64,fill:.42,w:.85,speed:1.5,size:.34,tall:1,colours:['#ffb52e','#ffd95e','#ff7a2f'],mark:0,near:true},
  {x:7,y:-2.2,z:-3,rx:6,rz:8,ry:.3,turn:1.2,n:34,fill:.5,w:.7,speed:1.1,size:.40,tall:1.25,colours:['#2f7bff','#53c2ff','#ffd84a'],mark:0,near:true},
@@ -36,8 +36,8 @@ const SCHOOLS:readonly School[]=[
 export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={}){
  const phone=o.phone??(typeof matchMedia!=='undefined'&&matchMedia('(pointer: coarse)').matches),base=o.base??'/under/',events=o.onEvent??(()=>{});
  let tier:Tier=o.tier??0;const first=performance.now();
- const load=(i:number,j:number)=>fetch(`${base}${i}_${j}.bin`).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>decodePiece(i,j,b));
- const firstPiece=load(...STRETCH_PIECES[0]);firstPiece.catch(()=>{});
+ const load=(i:number,j:number,early?:Promise<Response>)=>(early??fetch(`${base}${i}_${j}.bin`)).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>decodePiece(i,j,b));
+ const firstPiece=load(...STRETCH_PIECES[0],o.first);firstPiece.catch(()=>{});
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:false,powerPreference:'low-power'});renderer.toneMapping=T.NoToneMapping;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.12,700),U=waterUniforms(),paint=paintSea(renderer,phone?384:512);U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;U.uLampAt.value.set(GLOW.x,-24.5,GLOW.z,.0075);
  const rays=tier===0?3:tier===1?2:1,surface=createSurface(U,rays),field=createField(U,Math.min(2,rays)),ground=groundMaterial(U,rays),plain=thingMaterial(U,Math.min(2,rays),{one:true});scene.add(surface.group,field.group);
@@ -82,6 +82,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   const g=floor(eye.x,eye.z)+.42;if(eye.y<g)eye.y=g;camera.position.copy(eye);camera.lookAt(look);};
  const hemi=new T.HemisphereLight('#ffffff','#7fb6c4',2.2),sun=new T.DirectionalLight('#fff3d8',1.7);sun.position.copy(U.uSunDir.value).multiplyScalar(10);scene.add(hemi,sun);const fog=new T.Fog('#139fc6',4,60);scene.fog=fog;
  const got=new Set<FindId>();let where='',breathe=0,goalSide=0;const gp=new T.Vector3();let goalInv:T.Matrix4|null=null;
+ let detail=1;const MAX_TRIANGLES=76000;
  const stats={fps:0,worst:0,ms:0,draws:0,triangles:0,ratio:1,tier:tier as number,firstMs:performance.now()-first,pieces:1};
  const world={renderer,scene,camera,uniforms:U,input,swim,state:S,got,stats,field,surface,
   /** Set false to place the camera yourself (pictures). */
@@ -100,7 +101,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
     // through the goal, between the posts and under the bar
     if(solids.length>2){goalInv??=solids[2].inv;gp.set(S.x,S.y,S.z).applyMatrix4(goalInv);const side=gp.z>0?1:-1;if(!got.has('goal')&&goalSide&&side!==goalSide&&Math.abs(gp.x)<2&&gp.y>-.2&&gp.y<1.95&&Math.abs(gp.z)<1){got.add('goal');diver?.cheer();motes?.puff(S.x,S.y,S.z,t,14);events({find:'goal',title:GOAL_FIND.title,line:GOAL_FIND.line});}goalSide=side;}}
    {let n='';for(const p of NAMES)if(Math.hypot(S.x-p.x,S.z-p.z)<p.r){n=p.name;break;}if(n!==where){where=n;if(n)events({place:n});}}
-   field.look(camera,U.uSight.value);renderer.render(scene,camera);stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.pieces=pieces.size;},
+   field.look(camera,U.uSight.value,detail);renderer.render(scene,camera);stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;
+   // the triangle budget: a heavy view gives up full models from the far end
+   if(stats.triangles>MAX_TRIANGLES)detail=Math.max(.4,detail*.93);else if(stats.triangles<MAX_TRIANGLES*.84)detail=Math.min(1,detail*1.02);stats.pieces=pieces.size;},
   resize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;stats.ratio=o.pixelRatio??Math.min(devicePixelRatio||1,phone?[1.5,1.3,1.1][tier]:2);renderer.setPixelRatio(stats.ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?70:56;camera.updateProjectionMatrix();motes?.size(h*stats.ratio,camera.fov);halos.size(h*stats.ratio,camera.fov);},
   rest,
   async addDiver(){if(o.diver===false)return;const m=await import('./diver');if(gone)return;diver=m.createDiver();scene.add(diver.root);diver.frame(S,0,true);},

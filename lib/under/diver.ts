@@ -42,7 +42,7 @@ export function createDiver(){
    pose.effort=top?Math.min(1,s.speed/3):.12+.22*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.6+3.2*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
    root.position.set(s.x,s.y,s.z);root.rotation.set(-s.pitch*Math.min(1,s.under*1.4),s.yaw,-s.roll-(joy>0&&!reduced?Math.sin((1.1-joy)/1.1*Math.PI)**2*0:0),'YXZ');rig.root.position.y=-1;
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
-   if(s.under>.2&&!reduced){const k=s.under*(.25+.75*s.effort);for(let i=0;i<2;i++){const w=Math.sin(phase*1.35+i*Math.PI);hips[i].rotation.x+=.05*w*k-.10*s.under;knees[i].rotation.x+=.18*Math.max(0,-Math.sin(phase*1.35+i*Math.PI-.8))*k;ankles[i].rotation.x=1.5+.3*Math.sin(phase*1.35+i*Math.PI-1.3)*k;}head.rotation.x-=.10*s.under;}
+   if(s.under>.2&&!reduced){const k=s.under*(.25+.75*s.effort);for(let i=0;i<2;i++){const w=Math.sin(phase*1.35+i*Math.PI);hips[i].rotation.x+=.05*w*k-.10*s.under;knees[i].rotation.x+=.18*Math.max(0,-Math.sin(phase*1.35+i*Math.PI-.8))*k;ankles[i].rotation.x=1.0+.5*s.effort+.3*Math.sin(phase*1.35+i*Math.PI-1.3)*k;}head.rotation.x-=.10*s.under;}
   },
   dispose(){rig.dispose();gone.forEach(g=>g.dispose());}};}
 export type Diver=ReturnType<typeof createDiver>;

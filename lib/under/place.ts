@@ -60,7 +60,7 @@ export function placeThings(i:number,j:number):Thing[]{
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;
   floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),kelp=placeMask(SEA_PLACES[2],x,z)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),near=sm(2.3,1.2,q);
   if(kelp>.25&&a<.62*Math.min(1,kelp)&&free(x,z,.5)){const h=Math.min(d-.9,8.5+c*5.5);put('kelp',x,z,1.25+b*.5,b<.6?H.kelp:H.olive,H.olive,{st:h/(1.25+b*.5),lean:0});continue;}
-  if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):H.violet,H.lilac);}continue;}
+  if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.teal]),H.lilac);}continue;}
   const dens=.10+.30*near+.55*sm(.04,.16,steep)+.22*sm(.1,.8,pt);if(a>dens*.62||!free(x,z,.5))continue;
   if(b<.24)put('rock',x,z,.7+c*c*2.1,H.teal,H.violet,{sink:.12});
   else if(b<.40)put(c<.5?'heap':'bouquet',x,z,.9+c*.7,of(d>13?DEEP:WARM),of(d>13?DEEP:COOL),{lean:.8});

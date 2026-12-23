@@ -60,7 +60,7 @@ vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  float nl=dot(n,uSunDir),b=smoothstep(-.12,.10,nl)*.5+smoothstep(.38,.56,nl)*.5;vec3 sun=exp(p.y*vec3(.058,.030,.024));
  float L=distance(p,uCam),lamp=exp(-L*.055);
  vec3 amb=mix(uDown*.30+.23,uUp*.26+.36,n.y*.5+.5)*(.50+.50*sun);
- vec3 l=amb*ao+sun*vec3(1.24,1.04,.84)*(b*(.60+lightNet(p)*1.5))*mix(ao,1.,.35)+vec3(.74,.54,.42)*lamp*(1.-sun.r)*exp(p.y*.012)*(.45+.55*max(n.y*.4+.6,0.))*ao;
+ vec3 l=amb*ao+sun*vec3(1.24,1.04,.84)*(b*(.60+lightNet(p)*1.5))*mix(ao,1.,.35)+vec3(.66,.47,.43)*lamp*(1.-sun.r)*exp(p.y*.012)*(.45+.55*max(n.y*.4+.6,0.))*ao;
  vec3 g=p-uLampAt.xyz;l+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.22));}
 #include <common>

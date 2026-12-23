@@ -31,12 +31,12 @@ function tubes(s:Shape,at:V3,h:number,n:number,slot:.5|1,l:Lod,seed:number){cons
 /** A flat fan with holes read from its pattern: ribs bend with the water. */
 function fan(s:Shape,at:V3,w:number,h:number,slot:.5|1,l:Lod,yaw=0,seed=1){
  const c=Math.cos(yaw),n=Math.sin(yaw);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+h*.22,at[2]]],[.045,.035],4,{slot,ao:[.5,.9]});
- s.sheet(pick(l,12,8),pick(l,6,3),(u,v)=>{const a=(u-.5)*2.5,q=h*(.16+.84*v)*(1+.07*Math.sin(u*17+seed)*v)*(1-.10*Math.pow(Math.abs(u-.5)*2,3)),x=Math.sin(a)*q*w/h,y=Math.cos(a*.82)*q,z=(.22*(u-.5)*(u-.5)*4+.04*Math.sin(u*7+seed))*v*h;return[at[0]+x*c+z*n,at[1]+y+h*.05,at[2]-x*n+z*c];},{slot,tip:[0,.6],pat:.7,ps:1.3,sway:[0,.5],ao:[.75,1]},w*2.2,h*1.7);
+ s.sheet(pick(l,12,8),pick(l,6,3),(u,v)=>{const a=(u-.5)*2.5,q=h*(.16+.84*v)*(1+.07*Math.sin(u*17+seed)*v)*(1-.10*Math.pow(Math.abs(u-.5)*2,3)),x=Math.sin(a)*q*w/h,y=Math.cos(a*.82)*q,z=(.36*(u-.5)*(u-.5)*4+.04*Math.sin(u*7+seed))*v*h;return[at[0]+x*c+z*n,at[1]+y+h*.05,at[2]-x*n+z*c];},{slot,tip:[0,.6],pat:.7,ps:1.3,sway:[0,.5],ao:[.75,1]},w*2.2,h*1.7);
  return s;}
 /** Ruffled leaves round a middle, like a big sea lettuce. */
 function lettuce(s:Shape,at:V3,r:number,slot:.5|1,l:Lod,seed=2){const d=dice(seed),rings=2;
  for(let k=0;k<rings;k++){const n=k?3:5;for(let i=0;i<n;i++){const a0=(i+.5*k)/n*TAU+d()*.4,wd=TAU/n*(k?.95:.72),R=r*(k?.62:1),lift=k?1.05:.62,w=d()*6;
-  s.sheet(pick(l,9,4),pick(l,4,2),(u,v)=>{const a=a0+(u-.5)*wd*(1+.25*v),q=R*(.12+.88*v),wave=.13*R*v*v*Math.sin(u*(k?12:14)+w);return[at[0]+Math.cos(a)*q*(1-.12*v*v),at[1]+R*lift*(v*.55+v*v*.35)+wave,at[2]+Math.sin(a)*q*(1-.12*v*v)];},{slot,tip:[-.3,.62],pat:.3,ps:1,ao:[.35,1],sway:[0,.12]},1.2,1.1);}}
+  s.sheet(pick(l,9,4),pick(l,4,2),(u,v)=>{const a=a0+(u-.5)*wd*(1+.25*v),q=R*(.12+.88*v),wave=.13*R*v*v*Math.sin(u*(k?7:8)+w);return[at[0]+Math.cos(a)*q*(1-.12*v*v),at[1]+R*lift*(v*.55+v*v*.35)+wave,at[2]+Math.sin(a)*q*(1-.12*v*v)];},{slot,tip:[-.3,.62],pat:.3,ps:1,ao:[.35,1],sway:[0,.12]},1.2,1.1);}}
  return s;}
 function anemone(s:Shape,at:V3,r:number,l:Lod,seed=3){const d=dice(seed),n=pick(l,18,9);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+r*.55,at[2]]],[r*.42,r*.55],pick(l,8,6),{slot:.5,ao:[.5,.9]});
  for(let i=0;i<n;i++){const a=i*2.4,q=r*.52*Math.sqrt((i+.5)/n),o=.25+.75*q/(r*.52),L=r*(.75+d()*.35),x=at[0]+Math.cos(a)*q,z=at[2]+Math.sin(a)*q,y=at[1]+r*.55;
