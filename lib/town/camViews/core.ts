@@ -244,6 +244,10 @@ export const CTL2_SUM=.9;
 export const CTL2_CATCH={off:.785,acc:21,max:2*Math.PI,w:16,rate:2*Math.PI,/** (3) the crane's let-go rate (1/s) while a2 / c turn in place (CRANE.outRate 2: the view's yaw trailed the turn ~0.5 s) */craneOut:6,/** the walk-away swing needs an arm this long behind (m; = DOLLY.need: 2.2 gave 0.62-0.80 s but lifted the short arm to -51 deg in the Rua alley, tests/ctl2.cjs C5) */arm:4};
 export const REL7_BACK={centre:.35,recent:.3,/** (f) a2 / c: moving this long (s) lets a held side spot go (CTL-2 (2): .12 + the 0.09 s to walking speed was a third of the walk-away) */walk:.05};
 export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle off the view (Town's velocity, a frame late): pulls a residual drift back onto the line */fb:2};
+/** ONE-ARM's control half (Dec 22 2026): the turn-round belongs to a thumb that points DOWN (phone: within 35 deg of straight down; keys: down + a side still counts), it ends
+ *  when the thumb is back above `out`; "right and a bit down" keeps turning at the full rate (it made one 400 deg/s half-turn and then walked straight on). acc / max: the
+ *  half-turn itself, softer (0.79 s instead of 0.50; at 30 fps its rate changes by 1.5 deg a frame instead of 2). */
+export const BACK_SOFT={phone:145*Math.PI/180,keys:2.3,outPhone:125*Math.PI/180,outKeys:2,acc:24,max:5.8} as const;
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
 export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
 export const CTL={
@@ -549,17 +553,17 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   const spd=Math.hypot(tvx,tvz),mv=spd>TURN.min,low=target==='behind'||target==='eye',h0=h;
   fRide=!!f.ride;if(fOn||flyOn||fRide||!low)dragFace=false;/* REL-7 (h): the stick / a ride / flight / another view takes the body back */
   if(low&&(CB||CBB&&target==='eye'||flyRigid())){/* FEEL-1 a2 / c (B's Eye level = a2: no body to follow): turn-with-view, analogue */const P=CB??CTL.a2,id=CB?ctl as 'a2'|'c':'a2';
-   const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from)),max=(flyOn?P.fly:env.phone?P.max.phone:P.max.desk)*(1-P.rideSlow*rk),ab=Math.abs(rawAng),backIn=fOn&&ab>=BACK_CONE;
+   const rk=flyOn?0:clamp01((spd-RIDE.from)/(RIDE.to-RIDE.from)),max=(flyOn?P.fly:env.phone?P.max.phone:P.max.desk)*(1-P.rideSlow*rk),ab=Math.abs(rawAng),soft=!!opt.one&&!!CB&&!flyOn,cone=soft?env.phone?BACK_SOFT.phone:BACK_SOFT.keys:BACK_CONE,exit=soft?env.phone?BACK_SOFT.outPhone:BACK_SOFT.outKeys:P.exit,bT=soft?BACK_SOFT:{acc:P.backAcc,max:P.backMax},backIn=fOn&&ab>=cone;
    /* REL-6 (phone: a thumb circling the rim flipped the view 180 deg at every pass through the bottom): a stick SWEPT into the back cone
       by a small continuous step from a side push (no let-go, no jump) is not a turn-round unless held there REL6_SWEEP s */
-   fCtrT=!fOn||rawM<REL7_BACK.centre?0:fCtrT+STEP;if(!backIn)fSwept=false;else if(fBackT===0)fSwept=fPrevOn&&fPrevAb<BACK_CONE&&ab-fPrevAb<.6/* entered by a small continuous step round the rim */&&fCtrT>REL7_BACK.recent/* REL-7 (d): and not just pulled back through the centre */;fBackT=backIn?fBackT+STEP:0;fPrevOn=fOn;fPrevAb=ab;
+   fCtrT=!fOn||rawM<REL7_BACK.centre?0:fCtrT+STEP;if(!backIn)fSwept=false;else if(fBackT===0)fSwept=fPrevOn&&fPrevAb<cone&&ab-fPrevAb<.6/* entered by a small continuous step round the rim */&&fCtrT>REL7_BACK.recent/* REL-7 (d): and not just pulled back through the centre */;fBackT=backIn?fBackT+STEP:0;fPrevOn=fOn;fPrevAb=ab;
    if((fbm===0||fbm===4)&&backIn&&!fSwept/* REL-7 (d): a sweep round the rim never turns round (REL-6 let a 0.35 s linger there do it) */){fbH0=fbm===4?fbH0:h;fbt=0;fbSg=Math.abs(ab-Math.PI)>.03?-Math.sign(rawAng):Math.abs(fw)>.05?Math.sign(fw):1;fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);}
-   if(fbm===1){fbt+=STEP;[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<P.exit)fbm=0;else if(fbt>=P.stepT){fbm=2;fbt=0;fbH0=h;fbTg=angWrap(h+Math.PI);}}
-   else if(fbm===2){fbt+=STEP;if(fbt-STEP<BACK_BRUSH&&(!fOn||ab<P.exit))fbm=4;/* FLY-TURN: the time HELD (fbt counts this step too: a 0.1 s tap was read as 0.13 s and turned right round) *//* a brush: the rate carries into the normal turn */
-    else if(f.reduced){h=fbTg;fw=fwv=0;fbm=fOn&&ab>=P.exit?3:0;}else{[h,fw]=backStep(h,fw,fbTg,STEP,target==='eye'?BACK_EYE_A2:{acc:P.backAcc,max:P.backMax},fbSg);/* FLY-TURN: Eye level keeps CAM-SH's gentler first-person cap (<= 360 deg/s) */fwv=0;if(Math.abs(angWrap(fbTg-h))<1e-4&&fw===0)fbm=fOn&&ab>=P.exit?3:0;}}
-   else if(fbm===4){/* FLY-TURN: a brush of back eases back to the press's heading (as CAM-SH; was: the rate coasted on ~40 deg) */[h,fw]=backStep(h,fw,fbH0,STEP,{acc:P.backAcc,max:P.backMax});fwv=0;if(Math.abs(angWrap(fbH0-h))<1e-4&&fw===0)fbm=0;}
-   else if(fbm===3){[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<P.exit)fbm=0;}
-   if(fbm===0){const want=fOn?ctlTurn(id,rawX,rawAng,max):0;[fw,fwv]=rateStep(fw,fwv,want,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);}
+   if(fbm===1){fbt+=STEP;[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<exit)fbm=0;else if(fbt>=P.stepT){fbm=2;fbt=0;fbH0=h;fbTg=angWrap(h+Math.PI);}}
+   else if(fbm===2){fbt+=STEP;if(fbt-STEP<BACK_BRUSH&&(!fOn||ab<exit))fbm=4;/* FLY-TURN: the time HELD (fbt counts this step too: a 0.1 s tap was read as 0.13 s and turned right round) *//* a brush: the rate carries into the normal turn */
+    else if(f.reduced){h=fbTg;fw=fwv=0;fbm=fOn&&ab>=exit?3:0;}else{[h,fw]=backStep(h,fw,fbTg,STEP,target==='eye'?BACK_EYE_A2:bT,fbSg);/* FLY-TURN: Eye level keeps CAM-SH's gentler first-person cap (<= 360 deg/s) */fwv=0;if(Math.abs(angWrap(fbTg-h))<1e-4&&fw===0)fbm=fOn&&ab>=exit?3:0;}}
+   else if(fbm===4){/* FLY-TURN: a brush of back eases back to the press's heading (as CAM-SH; was: the rate coasted on ~40 deg) */[h,fw]=backStep(h,fw,fbH0,STEP,bT);fwv=0;if(Math.abs(angWrap(fbH0-h))<1e-4&&fw===0)fbm=0;}
+   else if(fbm===3){[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<exit)fbm=0;}
+   if(fbm===0){const want=fOn?ctlTurn(id,soft&&ab>Math.PI/2?Math.sign(rawX)*rawM*(ab<=cone?1:(Math.PI-ab)/(Math.PI-cone)):rawX,rawAng,max):0;[fw,fwv]=rateStep(fw,fwv,want,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);}
    if(fw!==0)resetH=false;
    turnW=angWrap(h-h0)/STEP;lead=0;/* rigid: no look into the turn (the view IS the heading) */}
   else if(CBB&&low){/* FEEL-1 b (hidden comparison): camera-relative move, the view eases behind the travel on its own */const P=CBB;dragT=orbitHeld?0:dragT+STEP;
@@ -748,7 +752,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      if(lkF>0){B.x+=(S6.x-B.x)*lkF;B.y+=(S6.y-B.y)*lkF;B.z+=(S6.z-B.z)*lkF;B.lx+=(S6.lx-B.lx)*lkF;B.ly+=(S6.ly-B.ly)*lkF;B.lz+=(S6.lz-B.lz)*lkF;}/* take-off / landing: the foot lens <-> the flight lens with the flight blend */}}}
    /* ONE-ARM (oneArm.ts): Behind you on the ground, on foot and on every ride: one arm, always straight behind the heading; the ladder below stays for flight, Eye level and the switch off */
    const oneOn=!!opt.one&&!!CB&&target==='behind'&&!flyOn;let oneCtx:ArmCtx|undefined;
-   if(oneOn){oneCtx=ctxOf();if(oneCtx){const bk=fbm===2;oneArm(B,oneS,oneCtx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),oneCtx.floor?Math.min(env.py,oneCtx.floor()):env.py,f.dt,fw,fwv,arriveT>0||!(Math.hypot(env.px-oneS.px,env.pz-oneS.pz)<=LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)),bk?backLeft(h,fbTg,fbSg):0,bk?CB!.backMax:0);}}else oneS.on=false;
+   if(oneOn){oneCtx=ctxOf();if(oneCtx){const bk=fbm===2;oneArm(B,oneS,oneCtx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),oneCtx.floor?Math.min(env.py,oneCtx.floor()):env.py,f.dt,fw,fwv,arriveT>0||!(Math.hypot(env.px-oneS.px,env.pz-oneS.pz)<=LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)),bk?backLeft(h,fbTg,fbSg):0,bk?BACK_SOFT.max:0);}}else oneS.on=false;
    const ue=smoother(uPrev+(u-uPrev)*al);
    if(fromSnap&&ue<1&&CB&&!arcSet){arcSet=true;const dh=Math.abs(angWrap(Math.atan2(B.x-env.px,B.z-env.pz)-Math.atan2(snap.dx,snap.dz)));dur=Math.max(dur,dh/SWITCH_ARC.rate);/* CAM-5 (5): a wide swing takes longer (<= SWITCH_ARC.rate) */}
    if(fromSnap&&ue<1&&CB&&blendArc(D,snap,B,env.px,env.py,env.pz,ue)){/* CAM-5 (5) */}
