@@ -420,26 +420,24 @@ export function legalAt(x:number,y:number,z:number,ctx:ArmCtx,pad=0,fy=0,noPole=
  if(inn(ctx.walls,fy+12)||inn(ctx.roofs,fy+12)||inn(ctx.crowns,fy+7)||inn(ctx.obs,fy+2.4,true))return false;
  return !ctx.vehicle?.(x,y,z);
 }
-const NP5=[[0,0],[1,1],[1,-1],[-1,1],[-1,-1]],NP8=[...NP5,[0,-1],[.5,-1],[-.5,-1]];/* a crest under the middle of the lower edge */
 /** CAM-P0i: the near plane for a lens at p looking at l (fov deg, aspect): the largest NEARS level whose near-plane rectangle (centre +
  *  4 corners) and every smaller level's are clear of the boxes / ground / cars. A lens with nothing within 1.8 m keeps 1 m (one grid
  *  query per grid: the usual frame). */
-export function nearFor(p:{x:number;y:number;z:number},l:{x:number;y:number;z:number},fov:number,aspect:number,ctx:ArmCtx,fy=0,all=false){
+export function nearFor(p:{x:number;y:number;z:number},l:{x:number;y:number;z:number},fov:number,aspect:number,ctx:ArmCtx,fy=0){
  let fx=l.x-p.x,fyv=l.y-p.y,fz=l.z-p.z;const fl=Math.hypot(fx,fyv,fz)||1;fx/=fl;fyv/=fl;fz/=fl;
  /* the boxes within reach of the biggest rectangle: one query per grid (no allocation per point) */
  const R=1.8,bx:Box[]=[],tops:number[]=[];const add=(g:Grid|undefined,defTop:number,obs?:boolean)=>{if(!g)return;for(const o of g.query(p.x,p.z,R)){const tp=o.top??(obs?obsTop(o,fy):defTop);if(tp>-Infinity){bx.push(o);tops.push(tp);}}};
  add(ctx.walls,fy+12);add(ctx.roofs,fy+12);add(ctx.crowns,fy+7);add(ctx.obs,fy+2.4,true);
  const gr=ctx.ground,car=ctx.vehicle&&ctx.vehicle(p.x+fx,p.y+fyv,p.z+fz);
- if(!all/* steep ground beside the lens: the corners too */&&!bx.length&&!car&&(!gr||p.y-R>gr(p.x,p.z)&&p.y+fyv*1.5-R>gr(p.x+fx*1.5,p.z+fz*1.5)))return 1;
+ if(!bx.length&&!car&&(!gr||p.y-R>gr(p.x,p.z)&&p.y+fyv*1.5-R>gr(p.x+fx*1.5,p.z+fz*1.5)))return 1;
  const free=(x:number,y:number,z:number,low:boolean)=>{for(let i=0;i<bx.length;i++){const o=bx[i];if(Math.abs(x-o.x)<o.w/2&&Math.abs(z-o.z)<o.d/2&&y>(o.floor??-50)&&y<tops[i])return false;}
-  if(low&&gr&&y<gr(x,z)+(all?.03:0))return false;return !(car&&ctx.vehicle!(x,y,z));};
+  if(low&&gr&&y<gr(x,z))return false;return !(car&&ctx.vehicle!(x,y,z));};
  // the right / up axes of the near plane
  let rx=-fz,rz=fx;const rl=Math.hypot(rx,rz)||1;rx/=rl;rz/=rl;const ux=-fyv*rz,uy=rz*fx-rx*fz,uz=fyv*rx;
  const th=Math.tan(fov*Math.PI/360),tw=th*aspect;let best=NEARS[0];
- const clear=(n:number)=>{const cx=p.x+fx*n,cy=p.y+fyv*n,cz=p.z+fz*n;
-  for(const [a,b] of all?NP8:NP5)if(!free(cx+rx*a*n*tw+ux*b*n*th,cy+uy*b*n*th,cz+rz*a*n*tw+uz*b*n*th,all||b<=0||uy<0))return false;return true;};
- if(all&&!bx.length&&!car&&clear(1))return 1;/* bare ground only: the usual distance first */
- for(const n of NEARS){if(!clear(n))break;best=n;}
+ for(const n of NEARS){const cx=p.x+fx*n,cy=p.y+fyv*n,cz=p.z+fz*n;let ok=true;
+  for(const [a,b] of [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=cx+rx*a*n*tw+ux*b*n*th,y=cy+uy*b*n*th,z=cz+rz*a*n*tw+uz*b*n*th;if(!free(x,y,z,b<=0||uy<0)){ok=false;break;}}
+  if(!ok)break;best=n;}
  return best;
 }
 
@@ -777,7 +775,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(oneOn&&ctx){const fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py,ax=env.px,ay=env.py+ARM.pivot,az=env.pz;
     /* the ladder starts afresh behind it */arm=armPrev=1;liftK=0;liftDownT=0;shoulder=false;snapArm=true;dlOn=dlSwing=false;dlCool=0;dollyK=0;dollyP.x=dollyW.x=NaN;dlLook=0;craneK=0;slideK=0;wideA=0;gvOn=false;gvW=0;cwObj=false;armLen=Math.hypot(D.x-ax,D.y-ay,D.z-az);hitRec.src='';hitRec.box=null;
     if(ue<1){const t=armFree(env.px,env.py,env.pz,D,ctx);if(t<1){D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
-    nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy,oneS.steep>0);{const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}if(ue>=1&&oneS.near>nearW)nearW=oneS.near;}
+    nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);if(oneS.steep>0)nearW=Math.min(nearW,oneS.side?.1:.35);{const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}if(ue>=1&&oneS.near>nearW)nearW=oneS.near;}
    else if(stOn&&ctx){const fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py;stationCam(D,sc,ctx,env.px,env.py,env.pz,fy,f.dt);
     /* the ladder starts afresh behind it */arm=armPrev=1;liftK=0;liftDownT=0;shoulder=false;snapArm=true;dlOn=dlSwing=false;dlCool=0;dollyK=0;dollyP.x=dollyW.x=NaN;dlLook=0;craneK=0;slideK=0;wideA=0;gvOn=false;gvW=0;cwObj=false;armLen=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);hitRec.src='';hitRec.box=null;
     cam6Step(D,c6,ctx,env.px,env.py,env.pz,0,fy,f.dt,true,false);

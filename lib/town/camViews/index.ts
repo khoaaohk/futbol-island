@@ -524,10 +524,14 @@ function createRuntime(){
     the first time it is needed. Not with the ink pass (&lag_ink=1): it reads the usual depth. */
  const oneOnly=oneWanted(),inkPass=/[?&]lag_ink=1(&|$)/.test(location.search);let hooked=false;
  /* ONE-ARM: a lens that stands in a steep bank looks out of it, for the ground is drawn from above only; under the player's feet the picture would be open to the sky's colour. There the same hill is drawn once more, BANK m lower, in those frames only: hidden by the real ground everywhere else, the right colours and light by itself, nothing to load or to compile */
- type Hill={name:string;isMesh?:boolean;visible:boolean;material:unknown;parent:{add(o:unknown):void}|null;position:{y:number};castShadow:boolean;matrixAutoUpdate:boolean;raycast:unknown;onBeforeRender:unknown;clone(deep:boolean):Hill;updateMatrix():void;updateMatrixWorld(f:boolean):void};const BANK=4;const hillOn=hillWanted();let hills:[Hill,Hill][]|null=null,hillsOn=false;
- function bank(sc:{traverse(f:(o:unknown)=>void):void},on:boolean){if(!hills){if(!on)return;hills=[];const src:Hill[]=[];sc.traverse(o=>{const m=o as Hill;if(m.isMesh&&/^(summit-isle-ground-\d+|coral-cay-lawn)$/.test(m.name))src.push(m);});
-   for(const m of src){const t=m.clone(false);t.name='camera-bank';t.castShadow=false;t.raycast=()=>{};t.onBeforeRender=m.onBeforeRender;t.position.y-=BANK;t.updateMatrix();t.matrixAutoUpdate=false;t.visible=false;m.parent?.add(t);t.updateMatrixWorld(true);hills.push([m,t]);}}
-  hillsOn=on;for(const [m,t] of hills){t.visible=on&&m.visible;if(on)t.material=m.material;}}
+ type Hill={name:string;isMesh?:boolean;visible:boolean;material:{name?:string};parent:{add(o:unknown):void;remove(o:unknown):void}|null;matrix:{elements:number[]};castShadow:boolean;matrixAutoUpdate:boolean;raycast:unknown;onBeforeRender:unknown;clone(deep:boolean):Hill;updateMatrixWorld(f:boolean):void};
+ const BANK=5,hillOn=hillWanted();let hills:[Hill,Hill][]|null=null,hillsOn=false,hillsT=0;
+ /* the hill's chunks go by their material's name (built on the phone or ready-made: comicSummit.ts / summitIsleWorld.ts); looked up at the first gap and at most every 5 s from then on (chunks come and go with the areas) */
+ function hillScan(sc:{traverse(f:(o:unknown)=>void):void}){const src:Hill[]=[],old=hills??[];sc.traverse(o=>{const m=o as Hill;if(m.isMesh&&m.name!=='camera-bank'&&/^summit-isle-(hill|ground)$/.test(m.material?.name??''))src.push(m);});const use=src.some(m=>m.material.name==='summit-isle-hill')?src.filter(m=>m.material.name==='summit-isle-hill'):src;
+  for(const [m,t] of old)if(!use.includes(m))t.parent?.remove(t);
+  hills=use.map(m=>{const had=old.find(q=>q[0]===m);if(had)return had;const t=m.clone(false);t.name='camera-bank';t.castShadow=false;t.raycast=()=>{};t.onBeforeRender=m.onBeforeRender;t.visible=false;t.matrixAutoUpdate=false;t.matrix.elements[13]-=BANK;m.parent?.add(t);t.updateMatrixWorld(true);return [m,t];});}
+ function bank(sc:{traverse(f:(o:unknown)=>void):void},on:boolean){if(on){const t=performance.now();if(!hills||t-hillsT>5000){hillsT=t;hillScan(sc);}}
+  hillsOn=on;for(const [m,t] of hills??[]){t.visible=on&&m.visible&&!!m.parent;if(on)t.material=m.material;}}
  function hookDraw(cam0:Cam){type Hook=(this:unknown,r:{shadowMap?:{render:(...a:unknown[])=>unknown}},s:unknown,c:unknown,...a:unknown[])=>void;
   const sc=(g.__fi2 as unknown as {scene?:{onBeforeRender:Hook;onAfterRender:(...a:unknown[])=>void;getObjectByName(n:string):{visible:boolean}|undefined;traverse(f:(o:unknown)=>void):void}}|undefined)?.scene;if(!sc)return;hooked=true;
   let cam:unknown=null,sm:unknown=null,pin:{visible:boolean}|undefined,was=false,calm=0,on:unknown=null;const before=sc.onBeforeRender,after=sc.onAfterRender;
