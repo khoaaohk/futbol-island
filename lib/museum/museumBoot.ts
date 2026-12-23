@@ -12,7 +12,11 @@ import type {BootModel,Collar,Laces,StudType} from '../shop/boots';
  * centred (heel → toe along +x, +z the outside of a right boot); the hall scales and turns it. Built once when the hall loads.
  */
 export type MuseumBootLook={model:BootModel;collar:Collar;laces:Laces;studs:StudType;upper:string;lining:string;sole:string;studColor:string;lace:string};
-export function buildMuseumBoot(look:MuseumBootLook):T.BufferGeometry{
+/** All in one go. */
+export function buildMuseumBoot(look:MuseumBootLook):T.BufferGeometry{const it=museumBootSteps(look);for(;;){const r=it.next();if(r.done)return r.value;}}
+/** perf-dec23: the same boot in pieces (it was one 138 ms task on a slow phone, while the player walks up to the door). The upper's
+ *  shape is module state (useShape), so it is set again after every pause. */
+export function* museumBootSteps(look:MuseumBootLook):Generator<undefined,T.BufferGeometry,void>{
  useShape(look.model);
  const parts:T.BufferGeometry[]=[],col=new T.Color();
  /** Keep position + normal (+ the index), and colour every vertex (`shade` darkens: the baked occlusion, the laces' shading). */
@@ -29,10 +33,13 @@ export function buildMuseumBoot(look:MuseumBootLook):T.BufferGeometry{
  {const ao=upper.getAttribute('aAO'),zone=upper.getAttribute('aZone');
   const ab=ao?Float32Array.from(ao.array as ArrayLike<number>):null,zw=zone?Array.from({length:zone.count},(_,i)=>Math.round(zone.getW(i))):null;
   keep(upper,i=>zw&&zw[i]===PART.lining?look.lining:look.upper,i=>ab?.55+.45*ab[i]:1);}
+ yield;useShape(look.model);
  keep(buildSoleGeometry(look.studs,'phone'),()=>look.sole);
  const studs=buildStudsGeometry(look.studs,'phone');if(studs)keep(studs,()=>look.studColor);
+ yield;useShape(look.model);
  const laces=buildLacesGeometry(),lc=laces.getAttribute('color'),lshade=lc?Float32Array.from({length:lc.count},(_,i)=>lc.getX(i)):null;
  keep(laces,()=>look.lace,i=>lshade?lshade[i]:1);
+ yield;useShape(look.model);
  const merged=mergeGeometries(parts,false)!;for(const p of parts)p.dispose();
  // Stand it on its studs and centre it.
  merged.computeBoundingBox();const bb=merged.boundingBox!;merged.translate(-(bb.min.x+bb.max.x)/2,-studGround(look.studs),-(bb.min.z+bb.max.z)/2);

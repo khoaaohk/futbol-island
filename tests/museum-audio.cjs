@@ -165,3 +165,17 @@ const live=arr=>arr.filter(s=>s.started&&!s.stopped).length;
  assert.equal(live(sources),0,'nothing left playing after five cycles');
  assert.equal(timers.length,0,'no idle timer left pending after five cycles');
  console.log('PASS 5 enter/exit cycles: the shared context is reused, nothing left playing or scheduled');}
+
+// perf-dec23: the hall's page makes the music a few ms at a time (in one go it froze the opening 1.2 s on a slow phone).
+{let tick=0;const was=global.performance;global.performance={now:()=>(tick+=4)};document.hidden=false;for(let i=sources.length;i--;)sources.pop();
+ const a=S.createMuseumAmbience({paced:true});const n0=contexts.length;S.renderMuseumHallTheme;
+ // a fresh context = nothing rendered yet
+ a.input();assert.equal(contexts.length,n0);const had=live(sources);
+ if(had===0){advance(8000);}assert.equal(live(sources),1,'the hall theme starts once, when it is whole');assert.equal(a.debug.starts,1);
+ a.setExhibit(true);advance(8000);assert.equal(a.debug.theme,'exhibit');assert.equal(live(sources),1,'crossed over to the exhibit theme');
+ a.setExhibit(false);advance(8000);assert.equal(a.debug.theme,'hall');assert.equal(live(sources),1);a.dispose();advance(8000);assert.equal(live(sources),0,'nothing starts after leaving');
+ // the samples: a few at a time = in one go; a stop in the middle makes nothing
+ const P=require(path.join(root,'lib/audio/renderPaced.ts'));function* steps(){let s=0;for(let i=0;i<50;i++){s+=i;yield;}return s;}
+ let got=null;P.renderPaced(steps(),v=>{got=v;});assert.equal(got,null);advance(20);assert.equal(got,null,'not in one task');advance(5000);assert.equal(got,P.renderNow(steps()));
+ got=null;const stop=P.renderPaced(steps(),v=>{got=v;});advance(30);stop();advance(5000);assert.equal(got,null,'cancelled');
+ global.performance=was;console.log('PASS paced: the hall page renders its music in slices, starts it once, crosses over, and leaves nothing running');}

@@ -4,7 +4,7 @@
  * It tiles. SAND-20 (owner's picture 35: round holes of one size read as cheese): R = torn froth, a web of threads with openings from a hand's breadth to a metre, spread evenly: at a threshold
  * of .7 about 70 % of the water is open; low = solid with a few tears, high = only thin threads. G = soft lumps (thick and thin places). B = fine bubbles inside thick foam. A = the light on the sea bed.
  */
-import * as T from 'three';
+import * as T from 'three';import {atOnce,type SandSteps} from './sandSteps';
 const VS=/* glsl */`in vec3 position;in vec2 uv;out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 const FS=/* glsl */`precision highp float;in vec2 vUv;out vec4 o;
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -23,10 +23,12 @@ void main(){vec2 k=vec2(.6*soft(5.,5.)+.3*soft(13.,9.)+.15*soft(37.,4.),.6*soft(
  o=vec4(smoothstep(0.,.97,f),g,min(web(vUv+k*.05,83.,211.)*1.6,1.),min(light(),1.));}`;
 /** metres one tile covers (whiteAt in sandShaders.ts divides by it) */
 export const FOAM_TILE=4.6;
-export function createFoamTexture(renderer:T.WebGLRenderer,render:(s:T.Scene,c:T.Camera)=>void,size=512){
+export const createFoamTexture=(renderer:T.WebGLRenderer,render:(s:T.Scene,c:T.Camera)=>void,size=512)=>atOnce(foamSteps(renderer,render,size));
+export function* foamSteps(renderer:T.WebGLRenderer,render:(s:T.Scene,c:T.Camera)=>void,size=512):SandSteps<{texture:T.Texture;dispose():void}>{
  const to=new T.WebGLRenderTarget(size,size,{depthBuffer:false,stencilBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
- const paint=()=>{const mat=new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader:FS,depthTest:false,depthWrite:false}),geo=new T.PlaneGeometry(2,2),quad=new T.Mesh(geo,mat),s=new T.Scene(),was=renderer.getRenderTarget();
+ const make=()=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader:FS,depthTest:false,depthWrite:false});
+ const paint=(mat=make())=>{const geo=new T.PlaneGeometry(2,2),quad=new T.Mesh(geo,mat),s=new T.Scene(),was=renderer.getRenderTarget();
   quad.frustumCulled=false;s.add(quad);renderer.setRenderTarget(to);render(s,new T.OrthographicCamera(-1,1,1,-1,0,1));renderer.setRenderTarget(was);mat.dispose();geo.dispose();};
- const again=()=>setTimeout(paint,60);/* the graphics chip lost its memory: paint it again */
- paint();renderer.domElement.addEventListener('webglcontextrestored',again);
+ const again=()=>setTimeout(()=>paint(),60);/* the graphics chip lost its memory: paint it again */
+ const first=make();yield {mats:[first]};paint(first);renderer.domElement.addEventListener('webglcontextrestored',again);
  return {texture:to.texture,dispose(){renderer.domElement.removeEventListener('webglcontextrestored',again);to.dispose();}};}

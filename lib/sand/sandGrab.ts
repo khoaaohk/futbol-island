@@ -29,7 +29,7 @@ const LIFT=.26,DROP_S=.24,/** px: less than this is a tap */SLOP={mouse:5,touch:
 
 export function createSandGrab(o:SandGrabPorts){
  const {props}=o,goalAt={x:o.props.goal.x,z:o.props.goal.z},shape=propShapes(o.merge),goalMesh=o.add(new T.Mesh(shape.goal,o.solid)),ballMesh=o.add(new T.Mesh(shape.ball,o.solid)),shadow=o.add(new T.InstancedMesh(shape.shadow,o.solid,MAX_FREE+2)),
-  ring=o.add(new T.Mesh(shape.ring,o.soft),3),loose=o.add(new T.InstancedMesh(o.flagGeo,o.solid,MAX_FREE+2));ring.visible=false;loose.count=0;
+  ring=o.add(new T.Mesh(shape.ring,o.soft),3),loose=o.add(new T.InstancedMesh(o.flagGeo,o.solid,MAX_FREE+2));ring.visible=false;loose.count=0;loose.setColorAt(0,new T.Color(1,1,1));/* its program is made with a colour per flag: it must have them before (sandSteps.ts) */
  const M=new T.Matrix4(),V=new T.Vector3(),V2=new T.Vector3(),S=new T.Vector3(),Q=new T.Quaternion(),C=new T.Color(),a={x:0,y:0},b={x:0,y:0};
  let held:Held|null=null,hover:FlagRef|null=null,fall:{kind:PropKind;flag:FlagRef|null;x:number;y:number;z:number;t:number}|null=null,wasFlags='',wasDark='';const spin=new T.Quaternion(),turn=new T.Quaternion();
  /** the walls that stand, looked up twice a second while the ball rolls */let walls:readonly SandWallSeg[]=[],wallsAt=1e9;const roll=createSandBall({water:o.flow,rest:o.rest,free:(x,z)=>props.rolls(x,z,walls),home:o.home}),rolling={x:0,z:0};

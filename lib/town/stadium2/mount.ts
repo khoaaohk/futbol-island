@@ -747,7 +747,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
 /** stadium-merge2 (Dec 11 2026, first-load JS): Town's ONE store hook (`S2RT.mod.s2Stores`): the two shop fronts (S2 storeFronts) and
  *  their HUD / panel (components/stadium2/StoreHud, its own small chunk, rendered into its own root on the page: Town carries no
  *  `dynamic()` or import for it). dispose() removes both. */
-export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=>void}){let s:StoreFronts|null=null,gone=false,un:(()=>void)|null=null,gl:GlobeMount|null=null,unG:(()=>void)|null=null,glAsk=false;const GM=globeMapMark();
+export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=>void}){let s:StoreFronts|null=null,gone=false,un:(()=>void)|null=null,gl:GlobeMount|null=null,unG:(()=>void)|null=null,glAsk=false,glWait=0;const GM=globeMapMark();
  /* stadium-shoprooms (Dec 11 2026): with Town's room bridge (the in-page rooms are on), each front's "Enter" opens its walk-in shop room
     (lib/rooms/stadium2/shopPlugin.ts); the door is registered only once the player stands at that front (spots = the walk-up point
     in front of each shop's door), so the room is prepared there. No bridge = the item panel as before. */
@@ -760,20 +760,23 @@ export function s2Stores(o:{scene:T.Object3D;renderer:T.WebGLRenderer;onOpen:()=
    for(const f of m.contractMounts()){const th=Math.PI-f.yaw;spots[f.store]={x:+(f.x+f.bay.door.x*Math.cos(th)+m.STORE_FRONT.walk*Math.sin(th)).toFixed(3),front:+(f.z-f.bay.door.x*Math.sin(th)+m.STORE_FRONT.walk*Math.cos(th)).toFixed(3)};}
    storePanelOpen=id=>m.openStorePanel(id);if(B)m.setStoreEnter(id=>{if(!plug||!plug.doors[id])return false;lastAsk=id;B.request(id);return true;});};
   if(!S2_RELEASE)void import('./storeFronts').then(sfMount).catch(()=>{/* no shops */});
-  void Promise.all([import('../../../components/stadium2/StoreHud'),import('react'),import('react-dom/client')]).then(([H,R,D])=>{if(gone)return;
+  /* perf-dec23b: the two panels' code is asked for a little later, one after the other: on arrival (a jump by map or train) all of the stadium's
+     first frames fall together, and four requests in one of them were 17 ms of its stop. The fronts and the globe take longer than this to be made */
+  const soon=<T,>(ms:number,f:()=>Promise<T>)=>new Promise<T>((ok,no)=>{setTimeout(()=>{if(!gone)f().then(ok,no);},ms);});
+  void soon(150,()=>Promise.all([import('../../../components/stadium2/StoreHud'),import('react'),import('react-dom/client')])).then(([H,R,D])=>{if(gone)return;
    const el=document.createElement('div');el.setAttribute('data-s2-hud','');document.body.appendChild(el);const root=D.createRoot(el);root.render(R.createElement(H.default));
    un=()=>{root.unmount();el.remove();};}).catch(()=>{/* no panel: the fronts still stand */});
   /* plaza-globe (Dec 12 2026): the World Globe on the north plaza (globe/globe.ts: its own chunk) + its kiosk prompt / stats panel
      (components/stadium2/GlobeHud, its own root), loaded with the shops on the way west */
   /* the 3-D globe itself is mounted / let go by distance in update() (GLOBE_MOUNT: its chunk, texture and buffers exist only near it) */
-  void Promise.all([import('../../../components/stadium2/GlobeHud'),import('react'),import('react-dom/client')]).then(([H,R,D])=>{if(gone)return;
+  void soon(300,()=>Promise.all([import('../../../components/stadium2/GlobeHud'),import('react'),import('react-dom/client')])).then(([H,R,D])=>{if(gone)return;
    const el=document.createElement('div');el.setAttribute('data-s2-globe-hud','');document.body.appendChild(el);const root=D.createRoot(el);root.render(R.createElement(H.default));
    unG=()=>{root.unmount();el.remove();};}).catch(()=>{/* no panel: the globe still turns */});}
  return {update:(a:StoreFrontsUpdate)=>{const gd=Math.hypot(a.x-GM.x,a.z-GM.z);
   if(S2_RELEASE&&sfMount){const d=s2WallDist(a.x,a.z),mk=sfMount;if(!s&&!sfAsk&&d<S2_RELEASE_M-S2_RELEASE_HYST){sfAsk=true;void import('./storeFronts').then(m=>{sfAsk=false;if(!s&&s2Rel.stores)s2Rel.storesBack++;mk(m);}).catch(()=>{sfAsk=false;});}
    else if(s&&d>S2_RELEASE_M){s.dispose();s=null;(window as unknown as {__s2?:unknown}).__s2=null;s2Rel.stores++;}}
   const full=globeFull();/* REL-10: the strong tier keeps the real globe mounted from load */
-  if(!gl&&!glAsk&&(full||gd<GLOBE_MOUNT.load)&&typeof window!=='undefined'){glAsk=true;void import('./globe/globe').then(m=>{glAsk=false;if(gone)return;gl=m.mountGlobe(o);(window as unknown as {__s2globe?:unknown}).__s2globe=gl;}).catch(()=>{glAsk=false;});}
+  if(!gl&&!glAsk&&(full||gd<GLOBE_MOUNT.load)&&typeof window!=='undefined'&&++glWait>4/* not in the fronts' first frame */){glAsk=true;void import('./globe/globe').then(m=>{glAsk=false;if(gone)return;gl=m.mountGlobe(o);(window as unknown as {__s2globe?:unknown}).__s2globe=gl;}).catch(()=>{glAsk=false;});}
   else if(gl&&gd>GLOBE_MOUNT.drop&&!full){gl.dispose();gl=null;(window as unknown as {__s2globe?:unknown}).__s2globe=null;}
   const g=gl?gl.update(a):null;if(!s)return g;const r=s.update(a),id=s.near;if(plug&&id&&!plug.doors[id]&&spots[id])plug.doors[id]=spots[id];return g&&(!r||g.distance<r.distance)?g:r;},
   dispose(){gone=true;try{un?.();unG?.();}catch{/* unmounting never stops the dispose */}un=null;unG=null;gl?.dispose();gl=null;s?.dispose();s=null;if(B&&plug){const i=B.plugins.indexOf(plug);if(i>=0)B.plugins.splice(i,1);B.fallback=undefined;}}};}
