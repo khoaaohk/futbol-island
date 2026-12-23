@@ -63,13 +63,25 @@ function keep(v:object,had:boolean,ix:number,iz:number,fx:number,fz:number,x:num
  if(other)w.t=true;w.k=1;w.px=x;w.pz=z;w.s=s;w.on=on;
 }
 function stand(v:P,x:number,z:number,ix:number,iz:number,clear:number){const w=of(v);v.x=v.z=0;w.k=2;w.x=ix;w.z=iz;w.px=x;w.pz=z;w.clear=clear;return true;}
+/** GROUND-4 (Dec 23 2026): a straight thing in the way catches the walker by its last SLIP m only (a crate's corner 2 cm into a 1 m gap stopped them for
+ *  as long as the stick was held): they step past it to the nearer side, when that leaves the way ahead free, at the pace of a slide. Only where the
+ *  old response gets nowhere; the middle of a wall still stops them (two look-ups). */
+export const SLIP=.25;
+function slip(p:P,v:P,tx:number,tz:number,h:number,top:number,was:number,ix:number,iz:number,hit:Hit):boolean{
+ const sp=Math.hypot(v.x,v.z);if(!(h>0)||sp<1e-6||!hit(p.x+ix*.06,p.z+iz*.06))return false;
+ const ox=hit(tx,p.z)?p.x:tx,oz=hit(ox,tz)?p.z:tz;if((ox-p.x)*ix+(oz-p.z)*iz>=.2*sp*h)return false;
+ let best=Infinity,side=0;for(const s of [1,-1]){const ex=-iz*s,ez=ix*s;if(hit(p.x+ex*SLIP+ix*.3,p.z+ez*SLIP+iz*.3)&&hit(p.x+ex*SLIP*.5+ix*.3,p.z+ez*SLIP*.5+iz*.3))continue;
+  for(let a=.03;a<Math.min(best,SLIP+.001);a+=.03){const x=p.x+ex*a,z=p.z+ez*a;if(hit(x,z))break;if(!hit(x+ix*.15,z+iz*.15)&&!hit(x+ix*.4,z+iz*.4)&&!hit(x+ix*.8,z+iz*.8)){best=a;side=s;break;}}}
+ if(!side)return false;const u=Math.min(Math.max(sp,was),SLIDE_KEEP.walk*top),k=Math.min(best,u*h),x=p.x-iz*side*k,z=p.z+ix*side*k;if(k<1e-5||hit(x,z))return false;
+ const past=k>=best;v.x=past?ix*u:-iz*side*u;v.z=past?iz*u:ix*side*u;p.x=x;p.z=z;return true;
+}
 export const notch={
  /** At rest and nothing changed: stay (the caller zeroes the velocity). */
  rest(p:P,v:object,ix:number,iz:number,hit:Hit):boolean{const w=ways.get(v);if(!w||w.k!==2)return false;
   const same=ix*w.x+iz*w.z>REST;if(same&&Math.hypot(p.x-w.px,p.z-w.pz)<.05)for(let a=AHEAD;a<w.clear+.01;a+=AHEAD)if(hit(p.x+ix*a,p.z+iz*a))return true;w.k=0;w.free=!same;return false;},
  /** A blocked step: true when it was taken (or the walker rests); false = the old slide. */
  step(p:P,v:P,tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,top:number,was:number,ix:number,iz:number,hit:Hit):boolean{
-  const w=held(v,ix,iz,p.x,p.z),ms=meets(p.x,p.z,[tx,tz],obstacles,radius);if(!ms.length||!w?.on&&ms.some(m=>m.wall))return false;// a straight wall: the old response
+  const w=held(v,ix,iz,p.x,p.z),ms=meets(p.x,p.z,[tx,tz],obstacles,radius);if(!ms.length)return false;if(!w?.on&&ms.some(m=>m.wall))return slip(p,v,tx,tz,h,top,was,ix,iz,hit);// a straight wall: past its end when that is near, else the old response
   // One thing: the old slide, unless the walker goes round it against the stick's lean (or the old slide would turn it for that lean).
   if(ms.length===1){if(!w)return false;const a=(-ms[0].z*ix+ms[0].x*iz)*w.s;if(a>LEAN){w.on=false;return false;}if(!w.on&&a>-LEAN)return false;}
   const sp=Math.hypot(v.x,v.z),least=Math.min(Math.max(sp,was),SLIDE_KEEP.walk*top);
