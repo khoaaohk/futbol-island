@@ -31,7 +31,7 @@ export const RIDE={
  /** Where the board settles ahead of the breaking point, and where it settles in the tunnel while the button is held (units of H). */
  pocket:.7,stallAt:-2.5,creepAfter:4,creep:.6,
  /** Every wave has a hollow stretch: when nobody has asked for the tunnel after this many seconds, the wave runs a little ahead and lays it over you. */
- gift:8,giftFor:4.2,
+ gift:8,giftFor:5.2,
  lipGrace:.3,foamGrace:.65,
  longest:48,
 } as const;
@@ -152,7 +152,7 @@ export function createRideSim(o:RideOptions={}){
   const self=clamp((mid-S.s)*(1.5+1.6*inside),-.45,.45);
   const steep=G.steep*(1-.45*inside);
   let want=climb*steep+self*(1-pull*(1-.35*assist*inside));
-  want=Math.min(want,.05+(.95-.2*inside-S.s)*5);want=Math.max(want,-.05-(S.s-(climb<-.6?LOWEST+.02:.06+.12*assist*inside))*5);
+  want=Math.min(want,.05+(.95-.33*inside-S.s)*5);want=Math.max(want,-.05-(S.s-(climb<-.6?LOWEST+.02:.06+.12*assist*inside))*5);
   // Off the top: come up fast and the board snaps round by itself. Slow, it glides along the top.
   const rise=S.v*Math.sin(S.th);
   if(snap>0){snap-=dt;want=-.85;}
