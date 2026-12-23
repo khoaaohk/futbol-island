@@ -236,7 +236,7 @@ ok('round3-R1 rooftop lines: one rim path; every band line closes with 0 breaks 
 // 7. walk step cost on a row
 ok('walk-step cost on a row, with / without the stands (us per step, 3000 steps)',()=>{
  const s=e,p0=wp(s,6.5,30),run=()=>{const p={...p0},v={x:0,z:0};travel.reset(p.x,p.z,B+L.lowerRowTop(6));const t=process.hrtime.bigint();for(let i=0;i<3000;i++){const dir=(i/300|0)%2?1:-1;travel.update(1/60,p,v,{x:0,z:dir,sprint:false},'walk');}return Number(process.hrtime.bigint()-t)/3000/1000;};
- run();const on=run();const keep=LAND.S2RT.walk;LAND.S2RT.walk=null;run();const off=run();LAND.S2RT.walk=keep;console.log('     walk step '+off.toFixed(2)+' us (no stands) -> '+on.toFixed(2)+' us (on a row)');
+ /* the quickest of 6 (Dec 22 2026): one timing on a busy Mac came out red and green for the same code; the limit is the same */const best=()=>{let b=Infinity;for(let i=0;i<6;i++)b=Math.min(b,run());return b;};run();const on=best();const keep=LAND.S2RT.walk;LAND.S2RT.walk=null;run();const off=best();LAND.S2RT.walk=keep;console.log('     walk step '+off.toFixed(2)+' us (no stands) -> '+on.toFixed(2)+' us (on a row)');
  assert.ok(on<off+60,'walk step cost');});
 // 8. the match atmosphere in the new bowl (owner: the crowd, the screen's score, the feed and the cheers): stadiumSit's want() measures the
 //    distance to the switched centre with the switch ON too (it stayed Infinity: all of them dormant); sponsors / gate count / stadpre stay off
