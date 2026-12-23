@@ -9,6 +9,6 @@ export function createSandShade(o:{renderer:T.WebGLRenderer;render:(s:T.Scene,c:
  const cell=o.coarse?.08:.055,rt=new T.WebGLRenderTarget(Math.round(o.w/cell),Math.round(o.d/cell),{type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false});
  const mat=new T.ShaderMaterial({uniforms:o.uniforms,vertexShader:SHADE_VERT,fragmentShader:SHADE_FRAG,defines:o.defines,toneMapped:false,depthTest:false,depthWrite:false}),geo=new T.PlaneGeometry(2,2),quad=new T.Mesh(geo,mat),scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  quad.frustumCulled=false;scene.add(quad);let made=0;
- return {texture:rt.texture,get made(){return made;},
+ return {texture:rt.texture,get made(){return made;},/** what is drawn, and where (its program is made before the first use) */scene,cam,target:rt,
   update(){const r=o.renderer,was=r.getRenderTarget(),ac=r.autoClear,tone=r.toneMapping;r.autoClear=false;r.toneMapping=T.NoToneMapping;try{r.setRenderTarget(rt);o.render(scene,cam);made++;}finally{r.setRenderTarget(was);r.autoClear=ac;r.toneMapping=tone;}},
   dispose(){rt.dispose();mat.dispose();geo.dispose();}};}

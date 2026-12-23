@@ -5,7 +5,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'),assert=require('node:assert/strict');
 const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),DIR=fs.mkdtempSync(path.join(os.tmpdir(),'sand-shores-'));
-for(const f of ['sandPhysics','sandPhysicsCore','sandPhysicsGlsl','sandSpots','sandSim','sandArea','sandCamera','sandSea'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
+for(const f of ['sandPhysics','sandSteps','sandPhysicsCore','sandPhysicsGlsl','sandSpots','sandSim','sandArea','sandCamera','sandSea'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
 for(const f of ['three.module.js','three.core.js']){const p=path.join(ROOT,'node_modules/three/build',f);if(fs.existsSync(p))fs.copyFileSync(p,path.join(DIR,f));}
 fs.writeFileSync(path.join(DIR,'page.html'),'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><body><script type="module" src="page.js"></script>');
 fs.writeFileSync(path.join(DIR,'page.js'),`import * as T from './three.module.js';import {createSandPhysics} from './sandPhysics.js';import * as C from './sandPhysicsCore.js';

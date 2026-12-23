@@ -9,7 +9,7 @@ const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'
 const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright'),DIR=fs.mkdtempSync(path.join(os.tmpdir(),'sand-phys-'));
 // sand is counted with every rule on: nothing makes or loses a grain (SAND-12; before, thin fans faded away and sand was lost along sleeping tiles)
 const read=f=>fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8');
-for(const f of ['sandPhysics','sandPhysicsCore','sandPhysicsGlsl'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
+for(const f of ['sandPhysics','sandSteps','sandPhysicsCore','sandPhysicsGlsl'])fs.writeFileSync(path.join(DIR,f+'.js'),ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));
 fs.copyFileSync(path.join(ROOT,'node_modules/three/build/three.module.js'),path.join(DIR,'three.module.js'));
 fs.writeFileSync(path.join(DIR,'page.html'),'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><body><script type="module" src="page.js"></script>');
 fs.writeFileSync(path.join(DIR,'page.js'),`import * as T from './three.module.js';import {createSandPhysics} from './sandPhysics.js';import * as C from './sandPhysicsCore.js';
