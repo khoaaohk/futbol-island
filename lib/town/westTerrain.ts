@@ -8,9 +8,9 @@
 //    Pieces go through world.ts `put`, so they merge into the chunk's paint batch and take its baked light (walls darken to the foot).
 import {stairTint} from './stairShade';
 import * as T from 'three';
-import {softOn,puffLevel,SoftBoxGeometry,puffRun,tintFromTo,type RunPt,type RunOpts} from '../graphics/softBox';
+import {softOn,puffLevel,joineryRadius,SoftBoxGeometry,puffRun,tintFromTo,type RunPt,type RunOpts} from '../graphics/softBox';
 /** Inflate pass (Nov 27 2026): wall copings, piers and caps as pillowed chamfer pieces (`?puff=0` = the boxes). */
-const pbox=(w:number,h:number,d:number):T.BufferGeometry=>{const p=puffLevel();return p>0?new SoftBoxGeometry(w,h,d,{seg:0,puff:p,openBottom:true}):new T.BoxGeometry(w,h,d);};
+const pbox=(w:number,h:number,d:number):T.BufferGeometry=>{/* cut stone (Dec 23 2026): puffed, a pier's cap was a lens lying on a bolster */const flat=h<.3;return puffLevel()>0?new SoftBoxGeometry(w,h,d,{seg:0,radius:joineryRadius(Math.min(w,h,d),flat),openBottom:!flat}):new T.BoxGeometry(w,h,d);};
 import {elevationOn} from './elevation';
 import {comicOn} from '../graphics/comicLook';
 import {broadleafTreesOn,hedgeClump} from './broadleafTrees';
