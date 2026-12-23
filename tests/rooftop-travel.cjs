@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path');
 function load(file){const mod={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:mod.exports,module:mod,Math,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):require(id)});return mod.exports;}
-const {createRooftopTravel,ROOF_RECOVERY_TIME,ROOF_HANG_TIME}=load('lib/town/rooftopTravel.ts');
+const {createRooftopTravel,ROOF_RECOVERY_TIME,ROOF_HANG_TIME,RIDE_RADIUS}=load('lib/town/rooftopTravel.ts');
 const roof={x:70,z:-30,w:12,d:12,height:10};
 for(const mode of ['walk','scooter','bike','moped']){
  const p={x:70,z:-30},v={x:0,z:0},travel=createRooftopTravel([roof],[roof],p);
@@ -56,8 +56,11 @@ for(const mode of ['scooter','bike','moped'])for(const side of [-1,1])for(const 
  for(let i=0;i<30;i++)travel.update(1/60,p,v,{x:side,z:0,sprint:false},mode);
  assert(Math.abs(p.x-70)<1.12,'retained walking clearance still blocks the rail');
  for(let i=0;i<15;i++)travel.update(1/60,p,v,{x:-side,z:0,sprint:false},mode);
- for(let i=0;i<30;i++)travel.update(1/60,p,v,{x:side,z:0,sprint:false},mode);
- assert(Math.abs(p.x-70)<.65,'full ride clearance returns after moving clear');
+ // Then along the rail, leaning into it, until it settles: a ride's own radius from the rail's face again (RIDE_RADIUS, .4 since GROUND-FIX 1,
+ // was .8), not the walker's .32 it mounted with. (The old check pushed for half a second and only passed because .8 m was that wide.)
+ p.z=-30;let settled=0;for(let i=0;i<60;i++){if(Math.abs(p.z+30)>12)p.z=-30;travel.update(1/60,p,v,{x:side*.6,z:direction*.8,sprint:false},mode);settled=Math.max(settled,Math.abs(p.x-70));}
+ const face=1.5-.13/2;assert(settled<=face-RIDE_RADIUS+.01,mode+': full ride clearance returns after moving clear (settled '+settled.toFixed(3)+')');
+ assert(settled>face-RIDE_RADIUS-.12,mode+' reaches the rail, so the check above means something (settled '+settled.toFixed(3)+')');
 }
 console.log('STAIR_MOUNT_PASS both rails, both directions, every ride, barriers and restored clearance');
 
