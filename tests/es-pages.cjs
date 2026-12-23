@@ -134,6 +134,8 @@ for(const d of fs.readdirSync(path.join(root,'app'),{withFileTypes:true})){
  if(!walk(dir))continue;
  assert.match(fs.readFileSync(path.join(dir,'layout.tsx'),'utf8'),/<HtmlShell lang="en">/,`app/${d.name}: its layout renders the English document shell`);
 }
+// Dec 23 2026: "arco" is masculine (a leftover of replacing "la portería" stood on five pages)
+{const bad=[],walk=d=>{for(const f of fs.readdirSync(path.join(root,d),{withFileTypes:true})){const p=d+'/'+f.name;if(f.isDirectory())walk(p);else if(/\.tsx?$/.test(f.name)){const m=read(p).match(/(?<![\p{L}])(la|una|las|unas) arcos?(?![\p{L}])/giu);if(m)bad.push(p+': '+m.join(', '));}}};['lib/i18n','lib/site','components/es','app/es'].forEach(walk);assert.deepEqual(bad,[],'el arco, los arcos');}
 const page=read('app/es/[[...path]]/page.tsx');
 assert.match(page,/export const generateStaticParams=\(\)=>\[\]/,'/es prerenders nothing at build time');assert.match(page,/export const dynamicParams=true/,'and renders on demand');
 console.log(`PASS es pages: ${ep.ES_PAGES.length} Spanish pages; pending: ${Object.entries(pending).map(([k,v])=>`${k} ${v.length}`).join(', ')}`);
