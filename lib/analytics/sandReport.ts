@@ -12,7 +12,7 @@ import {SAND_LEN_BANDS,SAND_PLACES,sandId,type SandPlace} from './countIds';
 import {bandMedian} from './liveMatchReport';
 
 /** The first day with numbers: the release that sends them. */
-export const SAND_SINCE='2026-12-22';
+export const SAND_SINCE='2026-12-23';
 const spotOf=(p:SandPlace)=>SAND_SPOTS.find(s=>s.id===p.replace(/_/g,'-'));
 export const SAND_NAME=Object.fromEntries(SAND_PLACES.map(p=>{const s=spotOf(p);return [p,s?`${s.place}, ${s.title}`:p];})) as Record<SandPlace,string>;
 export type SandRow={id:SandPlace;place:string;title:string;seconds:number;visits:number;people:number;avgSec:number|null;medianSec:number|null;waves:number;built:number};

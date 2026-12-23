@@ -1,6 +1,6 @@
 import {answerReview,applyElsewhere,dueCount,dueKeys,emptyReview,enrollPassed,isEnrolled,payReview,sanitizeReview,tick,REVIEW_SESSION_SIZE,type ReviewState} from './review';
 import {conceptLessons,conceptWords,conceptsForLesson,splitLessonKey,type ConceptId} from './conceptMap';
-import {BOOK_CHECKS} from './bookChecks';
+import {BOOK_CHECK_LESSONS} from './bookCheckLessons';
 /**
  * The review store's logic with its ports injected (the browser singleton is lib/learning/reviewStore.ts; tests pass fakes).
  * Every write merges the freshest saved state first, so another tab's reviews are never erased.
@@ -39,7 +39,6 @@ export function createReviewStore(ports:ReviewPorts){
  }
  /** The book check. `firstTry` right = counts toward the lesson's review; any right answer pays the book's coins once ever. */
  async function bookCheck(bookId:string,correct:boolean,firstTry:boolean,now=ports.now()):Promise<{coins:number;lesson:string|null}>{
-  const check=BOOK_CHECKS[bookId as keyof typeof BOOK_CHECKS];if(!check)return {coins:0,lesson:null};
   const key=bookLesson(bookId);if(!key)return {coins:0,lesson:null};
   if(!correct)return {coins:0,lesson:key};
   if(firstTry){sync(now);write(applyElsewhere(fresh(),key,now,`book:${bookId}`));}
@@ -53,4 +52,4 @@ export function createReviewStore(ports:ReviewPorts){
  return {read,sync,getDueReviews,answer,bookCheck,creditTick,describe};
 }
 /** The lesson a book check credits: the concept's lesson in the book's format, else the first format that teaches it. */
-export function bookLesson(bookId:string):string|null{const c=BOOK_CHECKS[bookId as keyof typeof BOOK_CHECKS];return c?conceptLessons(c.concept,c.format)[0]??null:null;}
+export function bookLesson(bookId:string):string|null{const c=BOOK_CHECK_LESSONS[bookId as keyof typeof BOOK_CHECK_LESSONS];return c?conceptLessons(c[0],c[1])[0]??null:null;}
