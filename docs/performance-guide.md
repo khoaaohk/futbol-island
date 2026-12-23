@@ -7842,6 +7842,16 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
 - Now (`lib/town/roofSlope.ts`, in the lazy camera-views chunk, no imports): once at load, 38 landable pitched roofs (`ROOF_ROWS`, generated from the built comic world by `node tests/roof-slope.cjs --write`) get a height function = the mesh's own planes; their landing surface height and roof-obstacle top become the eave. First-load: one optional call in `rooftopTravel.surface`, `L:landingSurfaces` on its return, `CX.r=rooftop` in Town (the camera chunk also uses it for its ground on production hosts, where `__fi2.rooftop` is absent).
 - Cost: ~38 rows matched once at load; one closure call per surface query on a pitched roof; nothing per frame otherwise. Pinned by `tests/roof-slope.cjs` (mesh vs function within 5 cm, ridge continuity, eaves, everything else unchanged, a real walk, camera arm). No device measurement.
 
+## ROOF-2 and FEET-1: a floor on every slanted roof, boots on the slope (Dec 22 2026, branch `roof-fixes`; `&lag_roofslope=0` = off)
+
+- Before: 86 slanted roofs, awnings and stall tops had no floor (the rider fell through the drawing), 7 had one in the air, and riders stood 30 cm over the flat upper storeys. Landing pushed riders off buildings at 40 to 46 % of the allowed spots, because the ground's obstacles, the building itself included, were asked after a roof landing.
+- Now: `lib/town/roofPlanes.ts` (`ROOF_PLANES`, 103 rows: the lowest of a few planes, or a round profile) and the 36 flat storeys in `roofSlope.ts`. New floors are landing surfaces with `overhead:true`: a floor only from 0.4 m under their height up, so nothing changes for walkers below, and the camera must not count them as things above the head. Faces over 47 degrees (mansard sides) refuse a landing: a slide of at most 0.35 s to the eave, then a hop.
+- Feet: `lib/town/footSlope.ts` moves each ankle by the floor height under it, tilts the sole (35 degrees at most) and lowers the hips (12 cm at most) after the frame's pose. It runs while `rooftop.state.tilt` is set: on slanted roofs and, asked every 0.25 m of walking, on hillsides from 5 degrees up; never on stairs, kerbs or level ground. Local player only, walking only.
+- Where the code is: all three files load with the camera views' lazy chunk (`tests/camviews-core.cjs` pins their imports). First-load: a few optional calls. **The first-load size has not been measured since this change** (about 3 KB were free before it).
+- Cost, in Node on the Mac: feet 1.6 microseconds a frame on a slope, 0.01 elsewhere; on hillsides four floor queries every 0.25 m. No device measurement.
+- A new or changed slanted roof: `node tests/roof-planes.cjs --fit x,z,w,d` prints its row; a new comic storey: `node tests/roof-slope.cjs --write`. Pinned by `tests/roof-planes.cjs`, `roof-slope.cjs`, `roof-landing-stays.cjs`, `foot-slope.cjs`.
+- Not audited: nothing of this had been seen in the running game when this was written.
+
 ## LANDSCAPE: the island plays sideways on phones (Dec 21 2026, branch `landscape`, not deployed)
 
 - Before: a phone held sideways saw the "Turn your phone upright" card (`components/RotateLock.tsx`, owner Oct 24); the island paused behind it.
