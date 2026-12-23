@@ -32,7 +32,7 @@ const FINGER=28/* = FINGER_AHEAD in sandRoom.ts */;
 
 function Hand({room}:{room:SandRoom}){
  const [at,setAt]=useState<CSSProperties|null>(null);
- useEffect(()=>{/* SAND-14: on free sand, whatever stands there */const line=handLine(room.sim.towers,room.sim.walls,room.engine.ground),place=()=>{const a=room.screenOf(line[0][0],line[0][1]),b=room.screenOf(line[1][0],line[1][1]);if(!a||!b)return;
+ useEffect(()=>{/* SAND-14: on free sand, whatever stands there */const shown=(x:number,z:number)=>{const p=room.screenOf(x,z);return !!p&&p.x>28&&p.x<innerWidth-52&&p.y>150&&p.y<innerHeight-170;},line=handLine(room.sim.towers,room.sim.walls,room.engine.ground,undefined,shown),place=()=>{const a=room.screenOf(line[0][0],line[0][1]),b=room.screenOf(line[1][0],line[1][1]);if(!a||!b)return;
    const l=a.x<=b.x?a:b,r=l===a?b:a,touch=matchMedia('(pointer:coarse)').matches?FINGER:0;// left to right, as you write
    setAt({left:l.x,top:l.y,'--dx':`${r.x-l.x}px`,'--dy':`${r.y-l.y}px`,'--len':`${Math.hypot(r.x-l.x,r.y-l.y)}px`,'--turn':`${Math.atan2(r.y-l.y,r.x-l.x)}rad`,'--finger':`${touch}px`} as CSSProperties);};
   place();window.addEventListener('resize',place);return()=>window.removeEventListener('resize',place);},[room]);
