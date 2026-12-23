@@ -15,7 +15,7 @@ export function createDuckHost(world:SurfWorld,surfer:ReturnType<typeof createSu
   /** Slow water while the wave rolls over: the moment you dive for. */
   pace:(S:State)=>1-.54*Math.min(1,Math.max(S.duck.over*1.3,S.duck.passed||S.duck.k<.5?0:(.7-S.duck.lead)*2))*(S.duck.rolled>.3?.4:1),
   move(C:Parameters<typeof lens.update>[0],S:State,dt:number,aspect:number,calm:boolean){
-   if(!failed&&(S.phase==='sit'||S.phase==='paddle')&&S.time>.5&&!under?.ready)try{(under??=createDuckWorld(world,surfer.root)).prepare(S);}catch(e){failed=true;console.warn('duck: no under-water picture',e);}
+   if(!failed&&(S.phase==='sit'||S.phase==='paddle')&&S.time>.15&&!under?.ready)try{(under??=createDuckWorld(world,surfer.root)).prepare(S);}catch(e){failed=true;console.warn('duck: no under-water picture',e);}
    lens.update(C,S,dt,aspect,calm,-floorOf(S.spec.H),!!under?.ready);},
   sound(S:State,live:boolean,dt:number){audio.update(lens.under,S.duck,live,dt);},
   face:(S:State)=>S.duck.rolled>.2?'surprised' as const:S.duck.t<.7?'determined' as const:'happy' as const,

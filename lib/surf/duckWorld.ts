@@ -46,6 +46,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  /** The heads of the painted reef, from a small copy of it. */
  const readReef=async()=>{const src=SU.uReefTop.value;if(!src)return null;
   const to=new T.WebGLRenderTarget(MAP,MAP,{depthBuffer:false}),s=new T.Scene(),m=new T.ShaderMaterial({uniforms:{t:{value:src}},depthTest:false,depthWrite:false,vertexShader:'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=textureLod(t,u,4.4);}'}),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));const q=new T.Mesh(g,m);q.frustumCulled=false;s.add(q);
+  await renderer.compileAsync(s,world.camera);if(dead){to.dispose();m.dispose();g.dispose();return null;}
   const was=renderer.getRenderTarget();renderer.setRenderTarget(to);renderer.render(s,world.camera);renderer.setRenderTarget(was);const px=new Uint8Array(MAP*MAP*4);
   try{await renderer.readRenderTargetPixelsAsync(to,0,0,MAP,MAP,px);}catch{return null;}finally{to.dispose();m.dispose();g.dispose();}
   const at=(i:number,j:number)=>(((j%MAP)+MAP)%MAP*MAP+((i%MAP)+MAP)%MAP)*4,A=(i:number,j:number)=>px[at(i,j)+3]/255,soft=(i:number,j:number)=>{let v=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)v+=A(i+a,j+b);return v/9;},out:Head[]=[];
@@ -92,15 +93,21 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
  let home:T.Object3D|null=null;const drops=surfer.getObjectByName('surf-spray');
  const enter=()=>{if(home)return;home=surfer.parent;box.add(surfer);if(drops)drops.visible=false;},leave=()=>{if(!home)return;home.add(surfer);home=null;if(drops)drops.visible=true;};
  const place=(S:State)=>{box.position.set(S.seaX-ax,0,-az);U.uOff.value.set(ax-S.seaX,0,peelZ(S.waveTime,S.spec)-az);};
- /** The whole picture once into one corner point of the canvas, before the real one is drawn over it: everything is on the graphics chip before it is needed. */
- const warm=()=>{enter();if(drops)drops.visible=false;veil!.mesh.visible=true;const was=world.camera.position.clone();world.camera.position.set(3,-2,0);world.camera.updateMatrixWorld();renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);try{renderer.render(scene,world.camera);}finally{renderer.setScissorTest(false);world.camera.position.copy(was);world.camera.updateMatrixWorld();veil!.mesh.visible=false;leave();}};
+ /** Everything is on the graphics chip before it is needed: one piece a picture, drawn into one corner point of the canvas before the real picture goes over it. */
+ let queue:T.Mesh[]|null=null;const warm=()=>{enter();veil!.mesh.visible=true;
+  if(!queue){queue=[];scene.traverseVisible(m=>{if((m as T.Mesh).isMesh||(m as unknown as T.Points).isPoints)queue!.push(m as T.Mesh);});}
+  const one=queue.pop();if(one){
+   // layers, not visibility: a hidden body would hide its own arms
+   one.layers.set(9);const cull=one.frustumCulled;one.frustumCulled=false;const c=world.camera.layers.mask;world.camera.layers.set(9);hemi.layers.enable(9);key.layers.enable(9);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
+   try{renderer.render(scene,world.camera);}finally{renderer.setScissorTest(false);world.camera.layers.mask=c;one.layers.set(0);one.frustumCulled=cull;}}
+  veil!.mesh.visible=false;leave();return !queue.length;};
  const cam=new T.PerspectiveCamera();
  return{scene,uniforms:U,get ready(){return ready;},get floor(){return floor;},get building(){return step;},
   /** Call once a picture while somebody waits for a wave: builds the next piece. */
   prepare(S:State){if(ready||busy||dead)return;
-   if(step<STEPS.length){busy=true;void Promise.resolve(STEPS[step++]()).catch(e=>{console.warn('duck: a piece is missing',e);dead=true;}).then(()=>{busy=false;});return;}
+   if(step<STEPS.length){busy=true;void Promise.resolve(STEPS[step++]()).catch(e=>{console.warn('duck: a piece is missing',e);dead=true;}).then(()=>{busy=false;if(!dead&&step>2)renderer.compileAsync(scene,world.camera).catch(()=>{});/* its shaders start now, beside the page */});return;}
    if(step===STEPS.length){step++;busy=true;want();this.dive(S);enter();const c=renderer.compileAsync(scene,world.camera);leave();const v=renderer.compileAsync(overVeil!,world.camera,world.scene);void Promise.all([c,v]).catch(()=>{}).then(()=>{busy=false;});return;}
-   if(step===STEPS.length+1){step++;warm();ready=true;}},
+   if(warm()){step++;ready=true;}},
   /** A dive begins here. */
   dive(S:State){const H=S.spec.H;ax=S.x+S.seaX;az=S.z;floor=-floorOf(H);U.uFloor.value=floor;if(ground)ground.position.y=floor;belly?.size(H,2);if(heads)plantReef(H,S.spec.dir);puff=0;want();meet?.(clock-1.2);},
   /** Bubbles leave the surfer: call while under. */
