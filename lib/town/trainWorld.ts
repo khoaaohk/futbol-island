@@ -102,7 +102,7 @@ class Geo{
  sbox(cx:number,cy:number,cz:number,tx:number,tz:number,hl:number,hw:number,hh:number,r:number){
   const g=new SoftBoxGeometry(hl*2,hh*2,hw*2,{radius:r,seg:0}),P=g.getAttribute('position'),N=g.getAttribute('normal'),I=g.index!.array,nx=tz,nz=-tx;
   const w=(i:number,a:T.BufferAttribute|T.InterleavedBufferAttribute,o:number[])=>{const x=a.getX(i),y=a.getY(i),z=a.getZ(i);return [o[0]+tx*x+nx*z,o[1]+y,o[2]+tz*x+nz*z];};
-  const c=[cx,cy,cz],z0=[0,0,0];for(let k=0;k<I.length;k+=3)this.triN(w(I[k],P,c),w(I[k+1],P,c),w(I[k+2],P,c),w(I[k],N,z0),w(I[k+1],N,z0),w(I[k+2],N,z0));g.dispose();}
+  const c=[cx,cy,cz],z0=[0,0,0];for(let k=0;k<I.length;k+=3)this.triN(w(I[k],P,c),w(I[k+2],P,c),w(I[k+1],P,c),w(I[k],N,z0),w(I[k+2],N,z0),w(I[k+1],N,z0));g.dispose();}/* (along, up, across) is a mirrored frame: the winding turns with it. Until Dec 22 2026 every one of these boxes was inside out: the house plinths were not drawn from outside, so the station houses hung over the lawn */
  /** A quarter-round nosing along (tx,tz), half length hl: centre c (at the edge's inner top corner), radius r, from `out` (unit,
   *  level) up to straight up, in `steps`; both ends capped. Smooth normals. */
  nose(c:number[],tx:number,tz:number,hl:number,out:number[],r:number,steps=3){
@@ -406,7 +406,10 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
    // vertex-colour batch (no new draw), no global bias change.
    {const a=Q(v1-.02,bed+.12),b=Q(v1+.42,bed-.45),wl=2.5;footing.quad([a[0]-f.tx*wl,a[1],a[2]-f.tz*wl],[a[0]+f.tx*wl,a[1],a[2]+f.tz*wl],[b[0]+f.tx*wl,b[1],b[2]+f.tz*wl],[b[0]-f.tx*wl,b[1],b[2]-f.tz*wl],[m[0],bed-3,m[2]]);
     for(const end of [-1,1])if(end<0?u===-STATION_HALF:u+5>=STATION_HALF){const ea=Q(v0,bed+.12),eb=Q(v1,bed+.12),d=end*2.5,o=end*2.92;
-     footing.quad([ea[0]+f.tx*d,ea[1],ea[2]+f.tz*d],[eb[0]+f.tx*d,eb[1],eb[2]+f.tz*d],[eb[0]+f.tx*o,bed-.45,eb[2]+f.tz*o],[ea[0]+f.tx*o,bed-.45,ea[2]+f.tz*o],[m[0],bed-3,m[2]]);}}
+     footing.quad([ea[0]+f.tx*d,ea[1],ea[2]+f.tz*d],[eb[0]+f.tx*d,eb[1],eb[2]+f.tz*d],[eb[0]+f.tx*o,bed-.45,eb[2]+f.tz*o],[ea[0]+f.tx*o,bed-.45,ea[2]+f.tz*o],[m[0],bed-3,m[2]]);
+     // the two slopes meet at the outer corner, and the end slope is closed toward the track (both were open notches: Kick-about Sands, Dec 22 2026)
+     const ec=Q(v1-.02,bed+.12),k0=[ec[0]+f.tx*d,ec[1],ec[2]+f.tz*d],bk=Q(v1+.42,bed-.45),k1=[bk[0]+f.tx*d,bk[1],bk[2]+f.tz*d],k2=[bk[0]+f.tx*o,bk[1],bk[2]+f.tz*o],k3=[eb[0]+f.tx*o,bed-.45,eb[2]+f.tz*o],inn=[m[0],bed-3,m[2]];
+     footing.tri(k0,k1,k2,inn);footing.tri(k0,k2,k3,inn);footing.tri([ea[0]+f.tx*d,ea[1],ea[2]+f.tz*d],[ea[0]+f.tx*o,bed-.45,ea[2]+f.tz*o],[ea[0]+f.tx*d,bed-.45,ea[2]+f.tz*d],inn);}}
    const e=Q(v0+.28,0);edge.box(e[0],top+.012,e[2],f.tx,f.tz,2.53,.18,.008);// 2 cm proud of the platform top (was 1 cm: flickered at range)
    // Walk surfaces: one box when the piece is near square to the axes, else overlapping 2.3 m tiles (no gaps at any yaw).
    const square=Math.min(Math.abs(f.tx),Math.abs(f.tz))<.2;
