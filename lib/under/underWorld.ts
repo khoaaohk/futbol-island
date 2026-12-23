@@ -5,7 +5,7 @@
  */
 import * as T from 'three';
 import {paintSea} from './paint';
-import {SIGHT,setMood,waterUniforms} from './water';
+import {SIGHT,setBeams,setMood,waterUniforms} from './water';
 import {decodePiece,depthIn,type Piece} from './tile';
 import {groundGeometry,groundMaterial} from './ground';
 import {createField,thingMaterial} from './field';
@@ -25,9 +25,9 @@ export type Tier=0|1|2;
 export type UnderEvent=SwimEvent|{find:FindId;title:string;line:string}|{place:string};
 export interface UnderOptions{base?:string;tier?:Tier;phone?:boolean;pixelRatio?:number;onEvent?:(e:UnderEvent)=>void;/** false: no diver (pictures of the sea alone). */diver?:boolean;reduced?:boolean}
 const SCHOOLS:readonly School[]=[
- {x:-2,y:-1.9,z:3,rx:12,rz:9,ry:.35,turn:.3,n:46,fill:.34,w:.85,speed:1.5,size:.34,tall:1,colours:['#ffb52e','#ffd95e','#ff7a2f'],mark:0,near:true},
- {x:7,y:-2.2,z:-3,rx:6,rz:8,ry:.3,turn:1.2,n:26,fill:.5,w:.7,speed:1.1,size:.40,tall:1.25,colours:['#2f7bff','#53c2ff','#ffd84a'],mark:0,near:true},
- {x:-9,y:-2.0,z:9,rx:5,rz:4,ry:.25,turn:0,n:14,fill:.8,w:.9,speed:.7,size:.42,tall:1.45,colours:['#fff3d6','#ffffff','#1c2b4a'],mark:1,near:true},
+ {x:-2,y:-1.9,z:3,rx:12,rz:9,ry:.35,turn:.3,n:64,fill:.42,w:.85,speed:1.5,size:.34,tall:1,colours:['#ffb52e','#ffd95e','#ff7a2f'],mark:0,near:true},
+ {x:7,y:-2.2,z:-3,rx:6,rz:8,ry:.3,turn:1.2,n:34,fill:.5,w:.7,speed:1.1,size:.40,tall:1.25,colours:['#2f7bff','#53c2ff','#ffd84a'],mark:0,near:true},
+ {x:-9,y:-2.0,z:9,rx:5,rz:4,ry:.25,turn:0,n:18,fill:.8,w:.9,speed:.7,size:.42,tall:1.45,colours:['#fff3d6','#ffffff','#1c2b4a'],mark:1,near:true},
  {x:2,y:-6.2,z:31,rx:15,rz:10,ry:.8,turn:.8,n:120,fill:.52,w:1.5,speed:2,size:.33,tall:.85,colours:['#58a8ff','#e9fbff','#ffd34d'],mark:2},
  {x:-20,y:-10.5,z:52,rx:4.6,rz:4.6,ry:.6,turn:0,n:150,fill:1,w:2.1,speed:1.9,size:.36,tall:.95,colours:['#7fb7d8','#f2fdff','#ffffff'],mark:0},
  {x:38,y:-7.2,z:9,rx:9,rz:12,ry:1.2,turn:.2,n:70,fill:.45,w:1.2,speed:1.6,size:.36,tall:1.15,colours:['#ff6f61','#ffb199','#fff0dc'],mark:1},
@@ -69,12 +69,12 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  };
  // ---- The eye: behind and a little over the diver, eased; never in the floor, a wreck, a rock or the water line.
  const eye=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(),aim=new T.Vector3(),e0={x:0,y:0,z:0};let ready=false,pull=1;
- const follow=(dt:number)=>{const tall=camera.aspect<1,dist=(tall?4.5:5.1)-.7*(1-S.under),pt=S.pitch*.62,cp=Math.cos(pt),fx=Math.sin(S.yaw),fz=Math.cos(S.yaw),up=(tall?1.5:1.35)+.55*(1-S.under);
+ const follow=(dt:number)=>{const tall=camera.aspect<1,dist=(tall?4.5:5.1)-.7*(1-S.under),pt=S.pitch*.62,cp=Math.cos(pt),fx=Math.sin(S.yaw),fz=Math.cos(S.yaw),up=(tall?1.95:1.7)+.55*(1-S.under);
   want.set(S.x-fx*cp*dist,S.y-Math.sin(pt)*dist+up,S.z-fz*cp*dist);
   // at the surface the eye floats over the water; under it, under the ceiling: in between it goes straight through
   const deep=Math.max(0,Math.min(1,(-S.y-.25)/1.0)),k=deep*deep*(3-2*deep),roof=-.42;want.y=(1-k)*Math.max(want.y,.72)+k*Math.min(want.y,roof);
   const f=Math.max(floor(want.x,want.z)+.55,floor((want.x+S.x)/2,(want.z+S.z)/2)+.45);if(want.y<f)want.y=Math.min(f,k>.5?roof:9);
-  aim.set(S.x+fx*cp*3.4,S.y+Math.sin(S.pitch*.8)*3.4+.42-.25*(1-k),S.z+fz*cp*3.4);
+  aim.set(S.x+fx*cp*3.4,S.y+Math.sin(S.pitch*.8)*3.4+.30-.2*(1-k),S.z+fz*cp*3.4);
   // something solid between the diver and the eye: the eye comes closer, quickly in, slowly out
   let free=1;for(let i=1;i<=7;i++){const t=i/7;e0.x=S.x+(want.x-S.x)*t;e0.y=S.y+.35*(1-t)+(want.y-S.y)*t;e0.z=S.z+(want.z-S.z)*t;const x=e0.x,y=e0.y,z=e0.z;push(e0,.28);if(Math.abs(e0.x-x)+Math.abs(e0.y-y)+Math.abs(e0.z-z)>.02){free=Math.max(.24,(i-1)/7);break;}}
   pull+=(free-pull)*(ready?1-Math.exp(-dt*(free<pull?12:1.6)):1);want.set(S.x+(want.x-S.x)*pull,S.y+.35*(1-pull)+(want.y-S.y)*pull,S.z+(want.z-S.z)*pull);
@@ -90,7 +90,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   put(x:number,y:number,z:number,yaw:number,pitch=0){S.x=x;S.y=y;S.z=z;S.yaw=yaw;S.pitch=pitch;S.atTop=y>-.1;S.speed=0;ready=false;pull=1;},
   floor,
   step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0)swim.step(dt,input);
-   if(world.autoCamera)follow(dt);camera.updateMatrixWorld();U.uCam.value.copy(camera.position);U.uDiver.value.set(S.x,S.y,S.z);setMood(U,-camera.position.y);
+   if(world.autoCamera)follow(dt);camera.updateMatrixWorld();U.uCam.value.copy(camera.position);U.uDiver.value.set(S.x,S.y,S.z);setMood(U,-camera.position.y);setBeams(U,camera.getWorldDirection(eyeDir));
    {const d=Math.max(0,-S.y),k=Math.exp(-d*.045);hemi.intensity=1.25+1.05*k;hemi.color.copy(fog.color).lerp(WHITE,.55+.25*k);hemi.groundColor.set('#6fa9bd');sun.intensity=.35+1.55*k;fog.color.setRGB(U.uAhead.value.x,U.uAhead.value.y,U.uAhead.value.z);fog.near=6;fog.far=70;}
    surface.frame(camera.position);creatures?.frame(t,S);balls?.frame(t,dt,S);
    if(diver)diver.frame(S,dt,!!o.reduced);
@@ -117,5 +117,5 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   slow=dt*1000>gap*1.35?slow+dt:Math.max(0,slow-dt*.5);if(slow>2&&o.tier===undefined&&tier<2){slow=0;tier=(tier+1) as Tier;stats.tier=tier;U.uSight.value=tier===1?58:48;world.resize();}};
  document.addEventListener('visibilitychange',vis);addEventListener('resize',world.resize);world.resize();U.uSight.value=[SIGHT,58,48][tier];follow(0);void seen;void GOAL;void bowMesh;
  return world;}
-const WHITE=new T.Color('#ffffff');
+const eyeDir=new T.Vector3(),WHITE=new T.Color('#ffffff');
 export type UnderWorld=Awaited<ReturnType<typeof createUnderWorld>>;

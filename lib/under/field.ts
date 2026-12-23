@@ -37,7 +37,8 @@ void main(){
  float net=vS.z>.01?texture2D(uTex,vT.xy*.21).r:0.;
  vec3 alb=vC;alb*=1.-vS.z*.45*smoothstep(.12,.5,net);
 ${o.one?'':` // rocks wear the same living carpet as the ground on their upper sides
- if(vT.z<.2&&vS.z>.33&&vS.z<.37){vec4 k=texture2D(uCarpet,vP.xz*.38+vP.y*.13);float g=smoothstep(.15,.55,n.y+k.a*.5-.35),f=k.b*.5+texture2D(uTex,vP.xz*.03).g;vec3 co=mix(${glColor('#c65f86')},${glColor('#3f9e8c')},smoothstep(.62,.66,f));co=mix(co,${glColor('#7d66c4')},smoothstep(.82,.86,f));co*=.36+.8*k.a;alb=mix(alb,co,g*smoothstep(.12,.3,k.a));n=normalize(n+vec3(k.r-.5,0.,k.g-.5)*g);}`}
+ if(vT.z<.2&&vS.z>.33&&vS.z<.37){vec3 an=abs(n);vec2 u=an.y>.55?vP.xz:an.x>an.z?vP.zy:vP.xy;vec4 k=texture2D(uCarpet,u*.42);float r=texture2D(uTex,vP.xz*.026+.4).g*1.5+(k.b-.5)*.14-.25,g=smoothstep(.30,.62,n.y*.75+k.a*.35+(texture2D(uTex,u*.09).g-.5)*1.1);
+  vec3 co=mix(${glColor('#c8608a')},${glColor('#d99a5c')},smoothstep(.34,.36,r));co=mix(co,${glColor('#4c9a7c')},smoothstep(.45,.47,r));co=mix(co,${glColor('#8a6cc0')},smoothstep(.56,.58,r));co*=.36+.8*k.a;alb=mix(alb,co,g*smoothstep(.10,.3,k.a));}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.86),.50),tip*tip*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things

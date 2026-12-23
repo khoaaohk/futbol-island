@@ -31,7 +31,7 @@ function tubes(s:Shape,at:V3,h:number,n:number,slot:.5|1,l:Lod,seed:number){cons
 /** A flat fan with holes read from its pattern: ribs bend with the water. */
 function fan(s:Shape,at:V3,w:number,h:number,slot:.5|1,l:Lod,yaw=0,seed=1){
  const c=Math.cos(yaw),n=Math.sin(yaw);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+h*.22,at[2]]],[.045,.035],4,{slot,ao:[.5,.9]});
- s.sheet(pick(l,12,7),pick(l,6,3),(u,v)=>{const a=(u-.5)*2.5,q=h*(.16+.84*v)*(1+.07*Math.sin(u*17+seed)*v)*(1-.10*Math.pow(Math.abs(u-.5)*2,3)),x=Math.sin(a)*q*w/h,y=Math.cos(a*.82)*q,z=.10*Math.sin(u*7+seed)*v*h;return[at[0]+x*c+z*n,at[1]+y+h*.05,at[2]-x*n+z*c];},{slot,tip:[0,.5],pat:1,ps:1,sway:[0,.5],ao:[.7,1]},w*2.2,h*1.7);
+ s.sheet(pick(l,12,7),pick(l,6,3),(u,v)=>{const a=(u-.5)*2.5,q=h*(.16+.84*v)*(1+.07*Math.sin(u*17+seed)*v)*(1-.10*Math.pow(Math.abs(u-.5)*2,3)),x=Math.sin(a)*q*w/h,y=Math.cos(a*.82)*q,z=(.22*(u-.5)*(u-.5)*4+.04*Math.sin(u*7+seed))*v*h;return[at[0]+x*c+z*n,at[1]+y+h*.05,at[2]-x*n+z*c];},{slot,tip:[0,.6],pat:.7,ps:1.3,sway:[0,.5],ao:[.75,1]},w*2.2,h*1.7);
  return s;}
 /** Ruffled leaves round a middle, like a big sea lettuce. */
 function lettuce(s:Shape,at:V3,r:number,slot:.5|1,l:Lod,seed=2){const d=dice(seed),rings=2;
@@ -56,10 +56,10 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  anemone:l=>anemone(new Shape(),[0,-.03,0],.55,l),
  grass:()=>{const s=new Shape(),d=dice(5);for(let i=0;i<7;i++){const a=i*2.4,q=.05+.22*Math.sqrt(i/7),h=.5+d()*.45,x=Math.cos(a)*q,z=Math.sin(a)*q,b=a+d()*2;s.sheet(1,2,(u,v)=>{const w=(u-.5)*.085*(1-v*.9);return[x+Math.cos(b)*w+Math.cos(a)*v*v*.22,h*v-.03,z+Math.sin(b)*w+Math.sin(a)*v*v*.22];},{slot:1,tip:[0,.45],ao:[.35,1],sway:[0,1]});}return s;},
  // One metre tall: the piece stretches it to its height (8 to 14 m) through the scale of its y.
- kelp:l=>{const s=new Shape(),d=dice(8),n=pick(l,13,7),st=pick(l,8,4);for(const [ox,oz,H] of pick(l,[[0,0,1],[.34,.2,.8]],[[0,0,1]]) as V3[]){
+ kelp:l=>{const s=new Shape(),d=dice(8),n=pick(l,14,10),st=pick(l,8,4);for(const [ox,oz,H] of pick(l,[[0,0,1],[.34,.2,.8]],[[0,0,1]]) as V3[]){
    const path=(t:number):V3=>[ox+.16*Math.sin(t*5+ox*9),t*H,oz+.16*Math.cos(t*4.2+oz*7)];s.tube(Array.from({length:st+1},(_,i)=>path(i/st)),Array.from({length:st+1},(_,i)=>.034*(1-.55*i/st)),3,{slot:.5,sway:[0,H],ao:[.5,1]});
    for(let i=0;i<n;i++){const t=.10+.88*i/(n-1),q=path(t),a=i*2.4+d()*.6,L=(.92-.38*t)*(.8+d()*.4);const y0=q[1];
-    s.sheet(1,pick(l,3,2),(u,v)=>{const w=(u-.5)*.30*Math.sin(Math.PI*Math.min(1,v*.86+.10))*(1+.2*Math.sin(v*9)),o=L*v;return[q[0]+Math.cos(a)*o-Math.sin(a)*w,y0+(.030*Math.sin(v*2.6)-.034*v*v)*1.35+Math.abs(u-.5)*.006,q[2]+Math.sin(a)*o+Math.cos(a)*w];},{slot:1,tip:[0,.42],ao:[.72,1],sway:[t*H,Math.min(1,t*H+.07)]});}}
+    s.sheet(1,pick(l,3,2),(u,v)=>{const w=(u-.5)*(l?.46:.34)*Math.sin(Math.PI*Math.min(1,v*.86+.10))*(1+.2*Math.sin(v*9)),o=L*v;return[q[0]+Math.cos(a)*o-Math.sin(a)*w,y0+(.030*Math.sin(v*2.6)-.034*v*v)*1.35+Math.abs(u-.5)*.006,q[2]+Math.sin(a)*o+Math.cos(a)*w];},{slot:1,tip:[0,.42],ao:[.72,1],sway:[t*H,Math.min(1,t*H+.07)]});}}
   return s;},
  star:()=>{const s=new Shape();s.sheet(10,1,(u,v)=>{const a=u*TAU,k=Math.round(u*10)%2?.075:.2;return[Math.cos(a)*k*v,.055*(1-v)+.012,Math.sin(a)*k*v];},{slot:1,tip:[.4,0]});return s;},
  glow:l=>{const s=new Shape(),d=dice(14),n=pick(l,6,4);for(let i=0;i<n;i++){const a=i*2.4,h=.55+d()*.7,x=Math.cos(a)*.12,z=Math.sin(a)*.12,bx=Math.cos(a)*h*.34,bz=Math.sin(a)*h*.34;s.tube([[x,-.03,z],[x+bx*.4,h*.6,z+bz*.4],[x+bx,h,z+bz]],[.035,.028,.022],pick(l,4,3),{c:STALK,slot:.5,ao:[.4,1],sway:[0,.5]});

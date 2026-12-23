@@ -14,7 +14,7 @@ import {dice} from './shapes';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,START,STERN,VENTS} from './stretch';
 
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
-const WARM=[H.red,H.orange,H.pink,H.rose,H.gold,H.peach],COOL=[H.lilac,H.violet,H.teal,H.sky,H.pink],DEEP=[H.violet,H.lilac,H.rose,H.sky,H.teal];
+const WARM=[H.red,H.orange,H.pink,H.rose,H.gold,H.peach],COOL=[H.lilac,H.violet,H.teal,H.sky,H.pink],DEEP=[H.pink,H.lilac,H.rose,H.orange,H.teal,H.gold];
 type P2={x:number;z:number;r:number};
 /** Free of the paths, the wrecks, the goal: `gap` metres round a thing. Local metres. */
 function clear(lx:number,lz:number,gap:number){

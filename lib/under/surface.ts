@@ -16,12 +16,12 @@ void main(){
  float open=smoothstep(.66,.735,c);
  float net=texture2D(uTex,vP.xz*.066+s*.16+uTime*vec2(.004,.006)).r,fine=texture2D(uTex,vP.xz*.17-s*.2-uTime*vec2(.008,.003)).r;
  // the mirror: deep blue, turquoise where the back of a wave leans to the light, and long bright lines
- float lean=s.x*uSunDir.x+s.y*uSunDir.z;vec3 mir=mix(uAhead*.72,uUp*.50,smoothstep(-.16,.34,lean+v.y*.16));
+ float lean=s.x*uSunDir.x+s.y*uSunDir.z;vec3 mir=mix(uAhead*.74,uAhead*.75+uUp*.26,smoothstep(-.16,.34,lean+v.y*.16));
  float line=smoothstep(.20,.62,net),thin=smoothstep(.30,.85,fine),edge=smoothstep(.010,.0,abs(lean-.10-.03*net));
- mir+=(uUp*.62+vec3(.10,.16,.16))*(line*.50+thin*.16+edge*.34)*(.40+.60*smoothstep(.02,.35,v.y));
- vec3 sky=mix(${glColor('#8fe9f7')},${glColor('#f4ffff')},smoothstep(.70,1.,c));float sun=max(0.,dot(normalize(v+vec3(s.x,0.,s.y)*.8),uSunDir));
- sky=sky*(.92+.25*net)+vec3(1.,.96,.80)*(pow(sun,60.)*1.6+pow(sun,900.)*5.);
- float rimw=smoothstep(.09,.0,abs(c-.70));vec3 col=mix(mir,sky,open)+vec3(.5,.7,.7)*rimw*.22;col+=uGlow*pow(sun,10.)*.45;
+ mir+=(uUp*.80+vec3(.14,.16,.16))*(line*.58+thin*.18+edge*.42)*(.40+.60*smoothstep(.02,.35,v.y));
+ vec3 sky=mix(${glColor('#6fdcf2')},${glColor('#c9f8fd')},smoothstep(.70,1.,c));float sun=max(0.,dot(normalize(v+vec3(s.x,0.,s.y)*.8),uSunDir));
+ sky=sky*(.92+.25*net)+vec3(1.,.96,.80)*(pow(sun,40.)*.55+pow(sun,420.)*3.);
+ float rimw=smoothstep(.09,.0,abs(c-.70));vec3 col=mix(mir,sky,open)+vec3(.5,.7,.7)*rimw*.22;col+=uGlow*pow(sun,10.)*.18;
  float w=max(0.,L-2.);vec3 keep=exp(-w*vec3(.040,.024,.021));
  gl_FragColor=vec4(mix(waterTint(v),col,keep)+(uGlow*.75+.08)*sunRays(v,L),1.);${FINISH}}`});
  const above=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
