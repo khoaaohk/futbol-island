@@ -168,7 +168,7 @@ const R=require('../lib/rooms/rooms.ts');
   assert.equal(typeof R.arcadeRoomDef,'function');assert.equal(R.arcadeRoomDef({}).key,'arcade:main','host key arcade:main');
   // switch off = today's navigation, untouched
   assert.match(town,/const arcadeInpage=useRef\(roomInpageOn\('arcade'\)\)\.current/,'arcade: the switch is read once per page');
-  const arcadeFx=town.slice(town.indexOf('useEffect(()=>{if(!arcadeOpen)return;'),town.indexOf('[arcadeOpen]);'));
+  const fxAt=town.indexOf('useEffect(()=>{if(!arcadeOpen)return;'),arcadeFx=town.slice(fxAt,town.indexOf('[arcadeOpen]);',fxAt));/* the first [arcadeOpen] effect is the portrait pin (LANDSCAPE 1) */assert.ok(fxAt>0);
   assert.match(arcadeFx,/^useEffect\(\(\)=>\{if\(!arcadeOpen\)return;saveArcadeDeparture\.current\(\);if\(arcadeInpage&&!arcadeQueryRef\.current\)return;/,'switch on (no game query): the door hands over to the RoomLayer; a game query still navigates');
   assert.match(arcadeFx,/window\.location\.assign\(withComicQuery\('\/arcade'\+arcadeQueryRef\.current\)\)/,'switch off: the /arcade navigation as before');
   assert.match(town,/\{arcadeOpen&&!\(arcadeInpage&&!arcadeQueryRef\.current\)&&<div className="arcade-departure-fade"/,'switch off: the departure fade as before');
