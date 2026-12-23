@@ -43,7 +43,7 @@ function load(name){
  const rnd=v=>Math.round(v*1e4)/1e4,objs=[];scene.traverse(o=>{if(o.name.startsWith('island-chunk-')||o.name.startsWith('fishing-backdrop-'))return;/* the backdrop: made during the stream in image mode, at Town's idle time otherwise */const g=o.geometry,p=g&&g.getAttribute&&g.getAttribute('position');
   objs.push([o.type,o.name,o.visible,...o.matrixWorld.elements.map(rnd),p?p.count:-1,g&&g.index?g.index.count:-1,o.material&&!Array.isArray(o.material)?o.material.type:''].join(','));});
  data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
- data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
+ data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {feet:load('lib/town/grounding.ts').groundingStats.feet,scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data};
 }
 // rc-on (Dec 2 2026): snapshot / atlases / town bake / by-area are ON by default on the pre-built path; this test pins TODAY'S IMAGE MODE
 // (their common fallback) against the device build, so it turns them off. Snapshot mode vs image mode: tests/snap-load.cjs; by area: area-load.
@@ -84,8 +84,14 @@ for(let i=0;i<A.chunks.length;i++){const a=A.chunks[i],b=B.chunks[i],ga=a.geomet
  assert.deepEqual(gb.boundingSphere.center.toArray(),ga.boundingSphere.center.toArray());}
 console.log(packV>=2?`pack v${packV}: ${A.chunks.length}/${A.chunks.length} chunks within codec bounds (max error: position ${(qErr.position*1000).toFixed(3)} mm, normal ${qErr.normal.toFixed(3)} deg, colour ${qErr.color.toExponential(2)}, uv ${qErr.uv.toExponential(2)}, other ${qErr.other.toExponential(2)}); index + userData exact`:`bit-identical: ${A.chunks.length}/${A.chunks.length} chunks; ${views} are views into a shared bin`);
 if(A.data.scene!==B.data.scene){const a=new Set(A.data.objList),b=new Set(B.data.objList);console.log('only normal:',A.data.objList.filter(x=>!b.has(x)).slice(0,8).map(x=>x.slice(0,140)));console.log('only prebuilt:',B.data.objList.filter(x=>!a.has(x)).slice(0,8).map(x=>x.slice(0,140)));}
-for(const k of [...DATA,'propSpecs','sceneObjects','scene'])assert.equal(B.data[k],A.data[k],'final '+k);
-console.log(`final scene: ${A.data.sceneObjects} non-chunk objects, hash ${A.data.scene} equal; ${JSON.parse(A.data.propSpecs).length} prop specs equal`);
+for(const k of [...DATA,'propSpecs'])assert.equal(B.data[k],A.data[k],'final '+k);
+// Dec 22 2026: two known differences, nothing else. (1) 32 contact shades (tests/lib/seat-difference.cjs). (2) Coral Cay's strip decal: the small ground
+// decals are laid clear of the boxes world.ts has at that step; GROUND-FIX corrects those at the end of a device build, the pack carries them corrected
+// from the start, so the scatter falls a little differently and one strip finds room (image and snapshot mode agree: tests/snap-load.cjs).
+{const {seatDifference,feetDifference}=require('./lib/seat-difference.cjs'),strip=x=>x.startsWith('Mesh,decals-coral-cay-strips,'),n=l=>l.filter(strip).length;
+ assert.equal(feetDifference(A.feet,B.feet),'','contact shades');assert.deepEqual([n(A.data.objList),n(B.data.objList)],[0,1],'the strip decal of Coral Cay');
+ assert.equal(seatDifference(A.data.objList,B.data.objList.filter(x=>!strip(x))),'','final scene');}
+console.log(`final scene: ${A.data.sceneObjects} non-chunk objects equal but for the known 32 contact shades and one strip decal; ${JSON.parse(A.data.propSpecs).length} prop specs equal`);
 // prebuilt-2: the streamed island's fishing backdrop is LAZY: nothing at load; built from the packs on the first step (a fishing
 // session), identical to the device build's backdrop of the same chunks; released at the session's end; built again next time.
 if(!process.env.NUDGE){const isBd=o=>o.name.startsWith('fishing-backdrop-');let at0=0;B.scene.traverse(o=>{if(isBd(o))at0++;});assert.equal(at0,0,'backdrop meshes at load');

@@ -96,7 +96,8 @@ check(S.chunks===B.chunks,`(1) chunk count ${S.chunks} = ${B.chunks}`);
  check(!bad.length,`(1) every chunk: same key, merge index, material fingerprint, program cache key, onBeforeCompile, flags${bad.length?' BAD '+bad.length+': '+bad.slice(0,3).join(' | '):''}`);}
 // (2)
 {const a=B.data.objList.slice().sort(),b=S.data.objList.slice().sort(),sa=new Set(a),sb=new Set(b);const onlyB=a.filter(x=>!sb.has(x)),onlyS=b.filter(x=>!sa.has(x));
- check(a.length===b.length&&!onlyB.length&&!onlyS.length,`(2) final scene: ${a.length} vs ${b.length} non-chunk objects, multiset equal${onlyB.length+onlyS.length?' ONLY image: '+onlyB.slice(0,4).map(x=>x.slice(0,70)).join(' ; ')+' ONLY snap: '+onlyS.slice(0,4).map(x=>x.slice(0,70)).join(' ; '):''}`);
+ const seat=require('./lib/seat-difference.cjs').seatDifference(b,a);/* '' = only the 32 contact shades image mode measures unseated (Dec 22 2026) */
+ check(a.length===b.length&&!seat,`(2) final scene: ${a.length} vs ${b.length} non-chunk objects, multiset equal but for the known contact shades${seat?' BAD '+seat:''}${seat&&onlyB.length+onlyS.length?' ONLY image: '+onlyB.slice(0,4).map(x=>x.slice(0,70)).join(' ; ')+' ONLY snap: '+onlyS.slice(0,4).map(x=>x.slice(0,70)).join(' ; '):''}`);
  console.log('       scene hash (traversal ORDER included): '+(B.data.scene===S.data.scene?'equal':'differs (order only: the ferry group is made before the leftovers)'));
  const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(kk=>[kk,x[kk]])):x);
  const order=[...DATA,'propSpecs'].filter(k=>B.data[k]!==S.data[k]);if(order.length)console.log('       key order differs (values compared with sorted keys): '+order.join(','));
