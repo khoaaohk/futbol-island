@@ -5,7 +5,7 @@
  *   off ── pb_area=1 + areas manifest ──> phase1 (loadManifest returned the arrival view; the stream fills only those packs; frame 0)
  *   phase1 ── frame 0 (game:interactive) + CALM_MS ──> phase2 (fill: packs nearest the player / its future position first)
  *   phase2 ── nothing left to fetch ──> resident (keeps planning: fill at FILL_R + prediction, release past RELEASE_R on low memory)
- * Failures in phase 2 retry with backoff (1 s .. 30 s) and are NEVER a fallback or a load failure: the island is already playable.
+ * Failures in phase 2 are asked again (area-net below) and are NEVER a fallback or a load failure: the island is already playable.
  * The tab hidden = no new request and no upload (rAF stops; the plan timer skips). Town's frame loop sleeping does not stop it: the
  * plan runs on its own timer and uploads on its own rAF (only while there is something to upload).
  *
@@ -29,13 +29,23 @@ export type AreaSlotApi={
  filled(key:string):boolean;
  /** chunk bounding spheres by key (chunks-meta) */
  spheres:ReadonlyMap<string,[number,number,number,number]>;
+ /** area-net: a pack's file is gone from the server (404: a newer release went out while this page was open) */
+ gone?():void;
 };
 /** Phase 2 waits this long after the first frame (the plan: nothing in the first 3 s). */
 export const CALM_MS=3000;
 /** Decoded bytes uploaded per frame at most, and the frame time over which nothing is uploaded (at most MAX_SKIPS frames in a row). */
 export const FRAME_UPLOAD_BYTES=2*1048576,LATE_FRAME_MS=40,MAX_SKIPS=8;
-/** Pack requests at once, the plan timer, the travel hold cap, the retry backoff. */
+/** Pack requests at once, the plan timer, the travel hold cap, the wait before a file that is gone (404) is asked for again. */
 export const AREA_REQUESTS=2,PLAN_MS=400,TRAVEL_HOLD_MS=6000,RETRY_MIN_MS=1000,RETRY_MAX_MS=30000;
+/** area-net (Dec 22 2026, _recovery-nov20/AREA-REFILL-DEC22.md): one shared network state instead of a private wait per pack (1 .. 30 s each:
+ *  a 40 s drop left the town empty for up to 29 s after the network was back, with 4 failing requests in the air all the time).
+ *  A failure = the network is DOWN (S.downAt) until a pack arrives over it. While it is down: a pack never asked for is asked once (it may be
+ *  in Cache Storage), and of those that failed ONE at a time is tried, the one that failed least and is needed most, after a quarter of the
+ *  time the drop has lasted (RETRY_MIN_MS .. NET_MAX_MS). The first that arrives ends every wait. 'online', the tab coming back and a jump try at
+ *  once. HANG_TICKS plan ticks (10 s) with requests in the air and not one byte = they are dropped and asked again (then 15 s). It all runs
+ *  on the plan tick there already was: no timer, no polling, nothing at all to do while everything is loaded. */
+export const NET_MAX_MS=8000,HANG_TICKS=25;
 /** Train: the known route is ahead along the track; its velocity predicts it TRAIN_LEAD_S seconds ahead. Walking / riding LEAD 4 s. */
 export const TRAIN_LEAD_S=8,WALK_LEAD_S=4;
 /** Churn fix (Dec 1 night, AREA-LOAD-HANDOFF "Churn"): a pack stays at least MIN_RES_MS after its fill; distance release only while the
@@ -107,7 +117,10 @@ const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlot
  viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],popLog:[] as [string,string,number,number][],guard:{packs:new Set<string>(),until:0},shore:null as null|(()=>void),
  timer:null as ReturnType<typeof setInterval>|null,unsub:null as null|(()=>void),paused:false,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
  stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0},townAt:-1e9,townGap:1000/30,beats:0,
- log:[] as [number,string,string][],urgent:new Set<string>() as ReadonlySet<string>,waitSince:new Map<string,number>(),lastWait:'',lastStuckBeacon:-1e9,soon:false};
+ log:[] as [number,string,string][],urgent:new Set<string>() as ReadonlySet<string>,waitSince:new Map<string,number>(),lastWait:'',lastStuckBeacon:-1e9,soon:false,
+ cam:null as AreaCam|null,air:new Map<string,AbortController>(),downAt:0,probeAt:0,quiet:0,jump:false};
+/** Town's THREE camera, as far as the view test reads it. */
+export type AreaCam={matrixWorld:{elements:ArrayLike<number>};fov:number;aspect:number};
 
 /** Called by prebuiltIsland.ts once phase 1 is in (the slots of the arrival packs are filled): remembers the whole manifest, the packs
  *  already resident and the slot API; phase 2 starts with `startAreaPhase2` (after the first frame + CALM_MS). */
@@ -115,7 +128,7 @@ export function beginAreaResidency(m:IslandManifest,have:Iterable<string>,api:Ar
  stopAreaResidency();const w=wholeManifest(m);
  S.m=w;S.api=api;S.packs=w.packs.map(p=>({...areaPack(p),arr:p.arr}));S.byId=new Map(w.packs.map(p=>[p.id,p]));
  S.resident=new Set(have);S.churn=areaChurnFix();S.filledAt=new Map([...S.resident].map(id=>[id,now()]));S.lastRel=-1e9;S.pending.clear();S.fails.clear();S.queue=[];S.low=areaLowMemory()&&!areaKeep();S.keep=areaKeep();S.phase='phase1';
- S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0};S.waitSince.clear();S.urgent=new Set();
+ S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0};S.waitSince.clear();S.urgent=new Set();S.air.clear();S.downAt=S.probeAt=S.quiet=0;
  beacon(`area:phase1 ${S.resident.size}/${w.packs.length} ${m.areaPoint??'rule'}${S.low?' low':''}`);
 }
 export function startAreaPhase2(){
@@ -124,21 +137,24 @@ export function startAreaPhase2(){
  // RoomLayer holds an island cover) no pack request starts and nothing is uploaded (the room may be drawing on the shared renderer);
  // in-flight fetches land in the queue and are uploaded after the cover goes (area:pause / area:resume)
  try{S.unsub=subscribeVideoPlayback(p=>{if(p===S.paused||S.phase==='off')return;S.paused=p;beacon(p?'area:pause':'area:resume');alog(p?'pause':'resume',`q${S.queue.length} p${S.pending.size}`);if(!p)S.waitSince.clear();/* area-ride: a room cover pauses requests on purpose: the stuck clock restarts */if(!p){if(S.queue.length)kick();planTick();}});}catch{S.unsub=null;}
+ try{addEventListener('online',wake);document.addEventListener('visibilitychange',wake);}catch{/* no page (tests) */}
  if(typeof setInterval==='function')S.timer=setInterval(planTick,PLAN_MS);planTick();
 }
-export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;}
+/** area-net: the device is online again / the tab is back: try now; requests still in the air get two more ticks to show a byte. */
+function wake(){if(hidden())return;S.probeAt=0;S.quiet=HANG_TICKS-2;planTick();}
+export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;S.cam=null;try{removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);}catch{/* no page */}try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;}
 export const areaPhase=()=>S.phase;
 export const areaActive=()=>S.phase!=='off';
 
-/** Town's frame (Town.tsx, after positionStore.frame): the player's position, height and whether it rides the train. */
-export function areaFrame(x:number,z:number,y=0,train=false){
- if(S.phase==='off')return;const t=now();
+/** Town's frame (Town.tsx, after positionStore.frame): the player's position, height, whether it rides the train, and the camera that drew it. */
+export function areaFrame(x:number,z:number,y=0,train=false,cam:AreaCam|null=null){
+ if(S.phase==='off'||!Number.isFinite(x+z)/* one such frame would stay in the speed for good: nothing released any more */)return;const t=now();S.cam=cam;
  if(Number.isFinite(S.px)){const dt=(t-S.lt)/1000;if(dt>0&&dt<1){const jx=(x-S.px)/dt,jz=(z-S.pz)/dt;if(Math.hypot(x-S.px,z-S.pz)>40){S.vx=0;S.vz=0;}else{S.vx+=(jx-S.vx)*.2;S.vz+=(jz-S.vz)*.2;}}}
  const jump=Number.isFinite(S.px)?Math.hypot(x-S.px,z-S.pz):0;
  S.px=x;S.pz=z;S.py=y;S.lt=t;S.train=train;
  if(jump>JUMP_M){alog('jump',`${Math.round(jump)}m to ${Math.round(x)},${Math.round(z)} y${Math.round(y)}${train?' train':''}`);
   // area-ride: an arrival (teleport, map travel, train exit) requests the ring's missing packs now, not on the next PLAN_MS tick
-  if(areaRide())refillSoon();}
+  if(areaRide()){S.jump=true;refillSoon();}}
  const gap=t-S.townAt;if(gap>0&&gap<250)S.townGap+=(gap-S.townGap)*.2;S.townAt=t;
 }
 /** An extra viewer (stadium big screen, paint easel camera) while it is active: its near set stays resident. */
@@ -179,7 +195,7 @@ const allResident=()=>S.resident.size>=S.packs.length;
 let upMsAcc=0;export function areaUploadMsTake():number{const v=upMsAcc;upMsAcc=0;return v;}
 export function areaFilling():boolean{return S.phase!=='off'&&(S.queue.length>0||S.pending.size>0);}
 export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const p=S.byId.get(id);if(p){arr+=p.arr??0;chunks+=p.chunks.length;}}
- return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,...S.stats,popLog:S.popLog.slice(-12)};}
+ return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,down:S.downAt>0,...S.stats,popLog:S.popLog.slice(-12)};}
 
 export function areaWhy(keys:readonly string[]){const of=new Map<string,string>();for(const p of S.packs)for(const k of p.chunks)of.set(k,p.id);
  const urg=S.api&&S.phase!=='off'?urgentPacks():new Set<string>(),out:Record<string,{n:number;resident:boolean;pending:boolean;queued:boolean;urgent:boolean;failed:number;ageS:number|null}>={};
@@ -192,10 +208,13 @@ const hidden=()=>{try{return typeof document!=='undefined'&&!!document.hidden;}c
 const islandPaused=()=>{try{return isVideoPlaying();}catch{return false;}};
 /* Dec 3 2026: navigator.onLine is NOT trusted any more. A desktop Chrome that was online reported onLine === false for a whole session
  * (seen on the owner's Mac): the planner then never fetched one pack after the arrival set, so 47 of 96 packs (the town's buildings, the
- * pitches, the lighthouse) never arrived and stayed missing. A truly offline device costs only failed fetches, which already back off
- * (RETRY_MIN_MS .. RETRY_MAX_MS), so the flag bought nothing. */
-const offline=()=>false;
-/** Packs holding a missing chunk the player needs NOW: within KEEP_R (ring) or in the walk camera's padded frustum within FILL_R.
+ * pitches, the lighthouse) never arrived and stayed missing. Only what the requests themselves do counts (area-net above). */
+/** area-net: may this missing pack be asked for now? Read again before every request (a try in the air holds the others back). */
+const may=(id:string,t:number)=>{const f=S.fails.get(id);return !f||t>=f.at&&(!S.downAt||t>=S.probeAt&&!S.air.size);},failsOf=(id:string)=>S.fails.get(id)?.n??0;
+/** Packs holding a missing chunk the player needs NOW: within KEEP_R (ring), or within FILL_R and in the padded frustum of the camera that
+ *  draws the picture (Dec 22 2026: it was a fixed "looking north-west from above" pose and no distance limit. Since the default view turns
+ *  with the player, Dec 18, packs in the real view were not known as needed and stayed empty for good once the budget was full, while the
+ *  huge bounding spheres of packs 300-470 m behind the haze were; without a camera (tests) the old pose, with the limit).
  *  area-refill (Dec 4 2026, AREA-REFILL-DEC4.md; ON since Dec 4 2026: `&lag_arearefill=0` = the old rule): RESIDENT packs the player needs now count too
  *  (fetch order only looks at missing packs, so this changes releases, not fetches). planResidency never
  *  releases an urgent pack, so the pack a release would empty in front of the player stays; before, a resident pack in view was
@@ -203,9 +222,9 @@ const offline=()=>false;
  *  emptied town chunks after a long flight (iPhone 13 / XS, 6 of 414). */
 function urgentPacks():Set<string>{
  const out=new Set<string>(),api=S.api;if(!api||!Number.isFinite(S.px))return out;const all=areaRefill();
- const pose=followPose(S.px,S.pz,S.py,{far:FILL_R}),pl=frustumPlanes(pose);
+ const c=S.cam,e=c?.matrixWorld.elements,pl=frustumPlanes(c&&e?{at:{x:S.px,z:S.pz},eye:[e[12],e[13],e[14]],dir:[-e[8],-e[9],-e[10]],fov:c.fov,far:1000,aspect:c.aspect}:followPose(S.px,S.pz,S.py),{aspect:1/* a narrow phone picture: room to turn */});
  for(const p of S.packs){if((!all&&S.resident.has(p.id))||!p.tile)continue;
-  for(const k of p.chunks){const s=api.spheres.get(k);if(!s)continue;const d=Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3];if(d<=KEEP_R||sphereInFrustum(pl,s[0],s[1],s[2],s[3])){out.add(p.id);break;}}}
+  for(const k of p.chunks){const s=api.spheres.get(k);if(!s)continue;const d=Math.hypot(s[0]-S.px,s[2]-S.pz)-s[3];if(d<=KEEP_R||d<=FILL_R&&sphereInFrustum(pl,s[0],s[1],s[2],s[3])){out.add(p.id);break;}}}
  return out;
 }
 /** area-refill: RESIDENT packs with a chunk within KEEP_R of where the player will be `lead` s ahead (the landing spot of a flight):
@@ -222,7 +241,7 @@ function landingKeep(lead:number):Set<string>{
  * plan() once a tick (it may drop urgent packs), after() once the budget release ran (it may filter the fetch list and release more
  * through rel(): never protected / pending, RELEASE_MAX a tick) and fill() per filled pack. */
 export type AreaPlanState={t:number;x:number;z:number;y:number;vx:number;vz:number;train:boolean;low:boolean};
-export type AreaPolicyTick={after(plan:{fetch:string[]},protect:Set<string>,rel:(id:string)=>void,released:readonly string[]):void};
+export type AreaPolicyTick={/** never fetched now (planResidency) */skip?:(id:string)=>boolean;after(plan:{fetch:string[]},protect:Set<string>,rel:(id:string)=>void,released:readonly string[]):void};
 /** stadium-trim: plan() gets the residency state itself (the lazy policy builds its AreaPlanState from it: first-load JS) */
 export type AreaPolicyState={py:number;vx:number;vz:number;train:boolean;low:boolean;keep:boolean;packs:readonly AreaPack[];resident:Set<string>};
 export type AreaPolicy={plan(S:AreaPolicyState,t:number,x:number,z:number,urgent:Set<string>):AreaPolicyTick;fill(id:string):void};
@@ -238,28 +257,29 @@ export function planTick(){
  for(const h of [...S.holds]){for(const id of h.packs)if(S.resident.has(id))h.packs.delete(id);
   if(!h.packs.size||t>=h.until){S.holds.splice(S.holds.indexOf(h),1);S.guard={packs:new Set([...(t<S.guard.until?S.guard.packs:[]),...h.all]),until:t+ARRIVAL_GUARD_MS};beacon(`area:travel ${h.name} ${Math.round(t-h.t0)}ms miss${h.packs.size}`);try{h.commit();}catch{/* Town's own */}}}
  if(!S.holds.length&&!extPill)pill(false);
- if(hidden()||islandPaused()){if(S.lastWait!=='paused'){S.lastWait='paused';alog('skip',hidden()?'hidden':'paused');}return;}
+ if(hidden()||islandPaused()){S.stats.stuck=0;if(S.lastWait!=='paused'){S.lastWait='paused';alog('skip',hidden()?'hidden':'paused');}return;}
+ S.jump=false;if(!S.air.size)S.quiet=Math.min(S.quiet,0);else if(++S.quiet>HANG_TICKS){S.quiet=-HANG_TICKS/2;for(const a of S.air.values())a.abort();}// area-net: not one byte for 10 s
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
- const pol=policy&&policy.plan(S,t,px,pz,urgent);// stadium-land-b R4: inside the new bowl only the keep set is urgent
+ const pol=policy?.plan(S,t,px,pz,urgent);// stadium-land-b R4: inside the new bowl only the keep set is urgent
  const ride=areaRide();S.urgent=urgent;if(ride&&S.queue.length>1)urgentFirst();
  // the WHOLE arrival set of a pending hold (not only its missing packs) and, for ARRIVAL_GUARD_MS after the commit, the set just arrived
  // in: the player is still at the departure point, so the budget release would otherwise free the destination's packs first
  const protect=landingKeep(lead);for(const h of S.holds)for(const id of h.all)protect.add(id);if(t<S.guard.until)for(const id of S.guard.packs)protect.add(id);
  const plan=planResidency({packs:S.packs,resident:S.resident,pending:S.pending,px,pz,vx:S.vx,vz:S.vz,lead,
-  extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep&&(globalThis as {__fiWhole?:boolean}).__fiWhole!==true/* REL-10: the strong tier (camViews tier.ts) keeps what it loaded: a passed area is still there on the way back */,evict:areaRefill()&&!airborne(),
+  extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep&&(globalThis as {__fiWhole?:boolean}).__fiWhole!==true/* REL-10: the strong tier (camViews tier.ts) keeps what it loaded: a passed area is still there on the way back */,evict:areaRefill()&&!airborne(),skip:pol?.skip,
   young:S.churn?new Set([...youngPacks(t),...protect]):protect,...(S.churn?{pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
  // release (never what a hold waits on, never a pack being filled); churn fix: rate limited unless far over the budget
  let freedArr=0,freedN=0;const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne());
- const relIds:string[]=[],rel=(id:string,max=RELEASE_MAX)=>{if(freedN>=max||protect.has(id)||S.pending.has(id))return;const p=S.byId.get(id);if(!p)return;
+ const relIds:string[]=[],rel=(id:string,max=RELEASE_MAX)=>{if(freedN>=max||urgent.has(id)/* Dec 22 2026: whoever asks: a pack the next tick fetches again (R8 did: 2.5 times a second, for good) */||protect.has(id)||S.pending.has(id))return;const p=S.byId.get(id);if(!p)return;
   relIds.push(id);for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;};
  for(const id of plan.release){if(freedN>=cap)break;rel(id,cap);}
  if(pol)pol.after(plan,protect,rel,relIds);// R4 inside / R8 away (switch-on only): the policy's fetch filter + extra releases
  if(freedN)S.lastRel=t;
  if(freedN){S.stats.releases+=freedN;beacon(`area:release ${freedN} ${(freedArr/1048576).toFixed(1)}MB`);alog('rel',`${plan.release.filter(id=>!S.resident.has(id)).slice(0,freedN).join(',')} p ${Math.round(px)},${Math.round(pz)}`);}
- // fetch (offline: wait; failed packs wait for their backoff)
- // area-ride: missing urgent packs first, up to URGENT_REQUESTS pending (then the plan's AREA_REQUESTS as before)
- if(!offline()){if(ride)urgentRefill(urgent);for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;if(S.pending.has(id))continue;const f=S.fails.get(id);if(f&&t<f.at)continue;startFetch(id,urgent.has(id));}}
+ // area-ride: missing urgent packs first, up to URGENT_REQUESTS pending (then the plan's AREA_REQUESTS as before); what failed goes last
+ if(ride)urgentRefill(urgent);if(S.fails.size)plan.fetch.sort((a,b)=>failsOf(a)-failsOf(b));
+ for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;if(!S.pending.has(id)&&may(id,t))startFetch(id,urgent.has(id));}
  waitCheck(t,urgent);
  if(S.phase==='phase2'&&!S.pending.size&&!S.queue.length&&!plan.fetch.length){S.phase='resident';beacon(`area:phase2-done ${S.resident.size}/${S.packs.length}`);}
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
@@ -274,52 +294,55 @@ export function releaseCap(churn:boolean,arr:number,sinceRel:number,lag:boolean,
 }
 /** lag_area: the player is flying (AIR_Y m over the ground... y is the height Town reports) or moving faster than walking. */
 function airborne(){return S.py>AIR_Y||Math.hypot(S.vx,S.vz)>FAST_MS;}
-/** area-ride invariant: an urgent pack (keep ring / view) that is neither resident nor pending (fetching or queued) and not waiting for a
- *  retry backoff, for more than STUCK_MS = `ar:stuck <n>` (beacon, at most every 5 s; `stats.stuck` now, `stats.stuckMax`). Logs the set. */
+/** area-ride invariant: an urgent pack (keep ring / view) that is neither resident nor pending (fetching or queued) and not waiting for the
+ *  network (area-net), for more than STUCK_MS = `ar:stuck <n>` (beacon, at most every 5 s; `stats.stuck` now, `stats.stuckMax`). Logs the set. */
 function waitCheck(t:number,urgent:ReadonlySet<string>){
- const wait:string[]=[];for(const id of urgent){if(S.resident.has(id)||S.pending.has(id)){S.waitSince.delete(id);continue;}const f=S.fails.get(id);if(f&&t<f.at){S.waitSince.delete(id);continue;}if(!S.waitSince.has(id))S.waitSince.set(id,t);wait.push(id);}
+ const wait:string[]=[];for(const id of urgent){if(S.resident.has(id)||S.pending.has(id)||!may(id,t)){S.waitSince.delete(id);continue;}if(!S.waitSince.has(id))S.waitSince.set(id,t);wait.push(id);}
  for(const id of [...S.waitSince.keys()])if(!wait.includes(id))S.waitSince.delete(id);
  let stuck=0;for(const id of wait)if(t-S.waitSince.get(id)!>STUCK_MS)stuck++;S.stats.stuck=stuck;if(stuck>S.stats.stuckMax)S.stats.stuckMax=stuck;
  const line=wait.length?`wait ${wait.join(',')} | pend ${[...S.pending].map(id=>id+(S.queue.some(j=>j.pack===id)?'q':'')+(urgent.has(id)?'!':'')).join(',')} | p ${Math.round(S.px)},${Math.round(S.pz)} y${Math.round(S.py)}${S.train?' train':''}${airborne()?' air':''}`:'';
  if(line!==S.lastWait){S.lastWait=line;alog('tick',line||'no wait');}
  if(stuck&&t-S.lastStuckBeacon>5000){S.lastStuckBeacon=t;beacon(`ar:stuck ${stuck}`);}
 }
-/** area-ride: request the missing urgent packs (nearest first, not pending, not in a retry backoff) up to URGENT_REQUESTS pending. No plan,
- *  no release: urgent packs are fetched past the budget by planResidency anyway; the tick's releases bring memory back. Cheap (the
- *  urgentPacks sphere scan, ~1000 chunks). */
-function urgentRefill(urg?:ReadonlySet<string>){
- if(!S.api||S.phase==='off'||S.phase==='phase1'||offline()||hidden()||islandPaused()||S.pending.size>=URGENT_REQUESTS)return;
- const u=urg??urgentPacks();S.urgent=u;const t=now(),miss:{id:string;d:number}[]=[];
- for(const p of S.packs){if(!u.has(p.id)||S.resident.has(p.id)||S.pending.has(p.id))continue;const f=S.fails.get(p.id);if(f&&t<f.at)continue;miss.push({id:p.id,d:packDistance(p,S.px,S.pz)});}
- miss.sort((a,b)=>a.d-b.d||(a.id<b.id?-1:1));for(const m of miss){if(S.pending.size>=URGENT_REQUESTS)break;startFetch(m.id,true);}
+/** area-ride: request the missing urgent packs (what failed last, nearest first, not pending) up to URGENT_REQUESTS pending. No plan, no
+ *  release: urgent packs are fetched past the budget by planResidency anyway; the tick's releases bring memory back. */
+function urgentRefill(u:ReadonlySet<string>){
+ if(!S.api||S.phase==='off'||S.phase==='phase1'||hidden()||islandPaused())return;const t=now();
+ for(const m of S.packs.filter(p=>u.has(p.id)&&!S.resident.has(p.id)&&!S.pending.has(p.id)).map(p=>({id:p.id,n:failsOf(p.id),d:packDistance(p,S.px,S.pz)})).sort((a,b)=>a.n-b.n||a.d-b.d||(a.id<b.id?-1:1)))
+  if(S.pending.size<URGENT_REQUESTS&&may(m.id,t))startFetch(m.id,true);
 }
-/** area-ride: one urgentRefill after the current task (a jump seen in Town's frame, an upload finished in the area rAF). */
-function refillSoon(){if(S.soon||typeof setTimeout!=='function')return;S.soon=true;setTimeout(()=>{S.soon=false;try{urgentRefill();}catch{/* next tick */}},0);}
+/** area-ride: after the current task: a jump seen in Town's frame = the whole plan now; an upload finished = the next urgent pack of the last
+ *  plan (its set: what the stadium policy took out must not come back in between, and no second sphere scan per upload). */
+function refillSoon(){if(S.soon||typeof setTimeout!=='function')return;S.soon=true;setTimeout(()=>{S.soon=false;try{if(S.jump){S.probeAt=0;planTick();}else urgentRefill(S.urgent);}catch{/* next tick */}},0);}
 /** area-ride: queue jobs not started yet, urgent first (stable); a started job keeps its place (its slots are half filled). */
 function urgentFirst(){const head=S.queue.filter(j=>j.k>0),rest=S.queue.filter(j=>j.k===0);const u=rest.filter(j=>S.urgent.has(j.pack)),o=rest.filter(j=>!S.urgent.has(j.pack));S.queue=[...head,...u,...o];}
 function youngPacks(t:number){const y=new Set<string>();for(const [id,at] of S.filledAt)if(t-at<MIN_RES_MS)y.add(id);return y;}
 function residentArr(){let n=0;for(const id of S.resident)n+=S.byId.get(id)?.arr??0;return n;}
 function startFetch(id:string,urg=false){
- const m=S.m;if(!m)return;S.pending.add(id);const t0=now();alog('start',`${id}${urg?' !':''} p${S.pending.size} q${S.queue.length}`);
- fetchAreaPack(m,id).then((pack:Pack)=>{if(!S.m||S.m!==m){return;}S.stats.bytesIn+=pack.bytes;S.fails.delete(id);
+ const m=S.m;if(!m)return;S.pending.add(id);const t0=now(),ac=new AbortController();let net=false;S.air.set(id,ac);alog('start',`${id}${urg?' !':''} p${S.pending.size} q${S.queue.length}`);
+ fetchAreaPack(m,id,{signal:ac.signal,onBytes:()=>{net=true;S.quiet=0;}}).then((pack:Pack)=>{if(S.m!==m)return;S.air.delete(id);S.stats.bytesIn+=pack.bytes;S.fails.delete(id);if(net)S.downAt=0;/* it came over the network */
   S.queue.push({pack:id,chunks:pack.chunks,k:0,done:pack.done});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);alog('got',`${id} ${Math.round(now()-t0)}ms ${pack.chunks.length}c q${S.queue.length}`);if(areaRide()&&S.queue.length>1)urgentFirst();kick();},
- (e:unknown)=>{if(S.m!==m)return;S.pending.delete(id);S.stats.fails++;alog('fail',id);const f=S.fails.get(id)??{n:0,at:0};f.n++;f.at=now()+Math.min(RETRY_MAX_MS,RETRY_MIN_MS*2**(f.n-1));S.fails.set(id,f);
-  beacon(('area:retry '+id+' '+f.n+' '+String((e as Error)?.message??e)).slice(0,72));});
+ (e:unknown)=>{if(S.m!==m)return;S.air.delete(id);S.pending.delete(id);S.stats.fails++;const t=now(),why=String((e as Error)?.message??e),n=failsOf(id)+1,gone=why.includes('HTTP 404');alog('fail',id+' '+why.slice(-60));
+  S.fails.set(id,{n,at:gone?t+RETRY_MAX_MS:0});if(gone)S.api?.gone?.();else{S.downAt||=t;S.probeAt=t+Math.min(NET_MAX_MS,Math.max(RETRY_MIN_MS,(t-S.downAt)/4));}
+  beacon(('area:retry '+id+' '+n+' '+why).slice(0,72));});
 }
 function kick(){if(S.raf||typeof requestAnimationFrame!=='function'){if(typeof requestAnimationFrame!=='function')while(S.queue.length)uploadSlice(Infinity);return;}S.lastRaf=now();S.raf=requestAnimationFrame(frame);}
 function frame(){
  S.raf=0;if(islandPaused())return;/* rc-area: resumed by the cover listener (startAreaPhase2) */const t=now(),dt=t-S.lastRaf;S.lastRaf=t;
- if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b);if(plan.skip)S.skips++;else{S.skips=0;S.beats++;uploadSlice(plan.bytes,plan.ms);}}
+ if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b,S.holds.length?2:S.queue.some(j=>S.urgent.has(j.pack))?1:0);if(plan.skip)S.skips++;else{S.skips=0;S.beats++;uploadSlice(plan.bytes,plan.ms);}}
  else if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}
  if(S.queue.length)S.raf=requestAnimationFrame(frame);
 }
 /** lag_area: this animation frame's upload plan. `since` = ms since Town's last rendered frame, `gap` = Town's frame interval (EMA).
  *  Town not drawing (no frame for 250 ms: a menu, a cover) = every beat is spare. A beat right after Town's frame (since < 0.6 x gap)
  *  is spare: AREA_FILL_MS / AREA_BEAT_BYTES (or less: the pace budget). Otherwise (Town draws in this beat) or a late frame: skip, at
- *  most MAX_SKIPS in a row, then ONE chunk (bytes 1: the first fill of a slice always runs). Pure (tests). */
-export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number}):{skip:boolean;bytes:number;ms:number}{
+ *  most MAX_SKIPS in a row, then ONE chunk (bytes 1: the first fill of a slice always runs). Pure (tests).
+ *  Dec 22 2026 `need`: 1 = a pack of the ring / the view waits in the queue: at most ONE beat is skipped, then a normal slice; 2 = the
+ *  "Loading area" pill is up: none, and the whole pace budget. A phone that draws slower than 25 frames a second has no beat that is not "late": it got one chunk in
+ *  nine frames, so after a train ride the ring took 50-110 s to fill and every map travel ran into the 6 s cap with holes. */
+export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number},need=0):{skip:boolean;bytes:number;ms:number}{
  const spare=since>=250||since<Math.max(4,gap*.6),late=dt>LATE_FRAME_MS;
- if(spare&&!late)return {skip:false,bytes:Math.min(b.bytes,AREA_BEAT_BYTES),ms:Math.min(b.ms,AREA_FILL_MS)};
+ if(need>1)return {skip:false,bytes:b.bytes,ms:b.ms};if(spare&&!late||need&&skips)return {skip:false,bytes:Math.min(b.bytes,AREA_BEAT_BYTES),ms:Math.min(b.ms,AREA_FILL_MS)};
  if(skips<MAX_SKIPS)return {skip:true,bytes:0,ms:0};
  return {skip:false,bytes:1,ms:AREA_FILL_MS};
 }
