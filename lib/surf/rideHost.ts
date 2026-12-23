@@ -58,7 +58,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   /** Slow motion for looking closely. */
   setSlow(v:number){slow=v;},
   /** Where the surfer is on the screen, 0..1; z > 1 = behind. */
-  surferOnScreen(out:{x:number;y:number}){screen.set(S.pos.x,S.pos.y+.55,S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
+  surferOnScreen(out:{x:number;y:number}){screen.set(S.pos.x,S.pos.y+(S.phase==='sit'?.5:.2),S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
   start(){world.start();},stop(){world.stop();},
   dispose(){unhook();world.stop();watchers.clear();frames.clear();surfer.dispose();rig.dispose();sky.dispose();sun.dispose();world.dispose();},
  };

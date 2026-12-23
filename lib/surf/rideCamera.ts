@@ -36,7 +36,7 @@ export function createRideCamera(){
    const gap=mix(clamp((D+.98)*H,2.5,back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(gap,into>.5?room:gap)):gap,r);
    // Looking at: the horizon behind the surfer | the wall ahead | the exit.
    const lz=dir*(EXIT.D-S.D)*H;
-   const ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x,deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(0,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);
+   const ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x-(tall?.5:.2),deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(0,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);
    // Out in front of the wave, or falling: look at the surfer first.
    stray+=((S.phase==='fall'?1:ease((.12-S.s)/.35)*close)-stray)*k(8);const tx0=mix(ax,S.phase==='fall'?0:-P.x*.2,stray),ty0=mix(ay,S.phase==='fall'?.35:.7,stray),tz0=mix(az,dir*.5,stray*.9);
    const q=k(into>0&&into<1?45:14);let nx=ox+(ex-ox)*q,ny=oy+(ey-oy)*q,nz=oz+(ez-oz)*q;
@@ -46,7 +46,7 @@ export function createRideCamera(){
    // Never in the water: over the hill outside, in the middle of the tunnel inside.
    y=Math.max(y,hill(De,x,S,.75+1.9*(1-r))-14*close);
    y=Math.max(y,.4);
-   const eye=firstPerson&&S.inTunnel&&S.phase==='ride'?1:0;C.first+=((eye?1:0)-C.first)*k(5);if(C.first<.002)C.first=0;
+   const eye=firstPerson&&S.inTunnel&&S.phase==='ride'&&S.s>.14?1:0;C.first+=((eye?1:0)-C.first)*k(5);if(C.first<.002)C.first=0;
    if(C.first>0){// the surfer's own eyes, a little ahead of the face
     const f=ease(C.first),n=S.normal,hx=P.x+(n.x*.55+0)*1.15+S.nose.x*.25,hy=P.y+(n.y*.5+.5)*1.2+S.nose.y*.25,hz=P.z+n.z*.6+S.nose.z*.25;x=mix(x,hx,f);y=mix(y,hy,f);z=mix(z,hz,f);De=S.D+dir*(z-P.z)/H;}
    // A fall: the lens stays where it was and lets you roll by.
