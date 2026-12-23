@@ -2,6 +2,8 @@
 
 ## Dec 23 2026, stutters while walking (branch perf-dec23, not deployed)
 
+Rooms: the museum and konbini music is synthesised with `lib/audio/renderPaced.ts` a few ms at a time (it froze the entry 1.2 s / 0.3 s). New synthesised music: a generator, never one go.
+
 Measured on a Mac (headless Chrome, phone page, CPU 4x): long tasks, not a phone's temperature. Report: `_recovery-nov20/PERF-DEC23.md`; tools `_recovery-nov20/perf/`.
 
 - **A room is built while the player walks to its door**, so every piece of a room builder must stay short. `roomHost` steps the builder's generator; the long pieces are now generators too: `dressMuseumSteps`, `museumBootSteps`, `paintKonbiniAtlasSteps`, `dressArcadeSteps`, `createArcadeRoomPropsSteps`. A new room or dressing: put a `yield` at every section. The plain function beside each one runs it in one go (the room's own page, tests).
