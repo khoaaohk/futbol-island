@@ -180,10 +180,10 @@ export function createIslandNpcs(scene:T.Scene,placement:Placement,reactions?:Ba
  // vending close-up rule, a truck protest, or the tagged townsperson being off screen). Labels change visibility only on change.
  type Entry=typeof entries[number];
  let tagFocus:Entry|null=null,shownTag:Entry|null=null,labelOwner:Entry|null=null;
- let tagOcclusion:{update(dt:number,who:unknown,ax:number,ay:number,az:number,cx:number,cy:number,cz:number):boolean}|null=null;const tagCam=new T.Vector3();
+ let tagOcclusion:{update(dt:number,who:unknown,ax:number,ay:number,az:number,cx:number,cy:number,cz:number):boolean;covered?:boolean}|null=null;const tagCam=new T.Vector3();
  const tagEligible=(entry:Entry)=>!entry.stunned&&!isThinned(entry)&&entry.distance<(drawLimit??Infinity);
  // Talk targets the tagged townsperson while it is in Talk range, so the tag always names the one "Talk to …" opens.
- const nearest=(player:Position,maxDistance=6)=>{if(tagFocus&&!reactions?.get('npc:'+tagFocus.id)&&!isThinned(tagFocus)&&Math.hypot(tagFocus.position.x-player.x,tagFocus.position.z-player.z,tagFocus.position.y-player.y)<maxDistance)return tagFocus.definition;let best:NpcDefinition|null=null,distance=maxDistance;for(const entry of entries){if(reactions?.get('npc:'+entry.id)||isThinned(entry))continue;const d=Math.hypot(entry.position.x-player.x,entry.position.z-player.z,entry.position.y-player.y);if(d<distance){distance=d;best=entry.definition;}}return best;};
+ const nearest=(player:Position,maxDistance=6)=>{if(tagFocus&&!reactions?.get('npc:'+tagFocus.id)&&!isThinned(tagFocus)&&Math.hypot(tagFocus.position.x-player.x,tagFocus.position.z-player.z,tagFocus.position.y-player.y)<maxDistance)return tagOcclusion?.covered?null:tagFocus.definition;let best:NpcDefinition|null=null,distance=maxDistance;for(const entry of entries){if(reactions?.get('npc:'+entry.id)||isThinned(entry))continue;const d=Math.hypot(entry.position.x-player.x,entry.position.z-player.z,entry.position.y-player.y);if(d<distance){distance=d;best=entry.definition;}}return best;};
  /** Heat pass 4 (lib/graphics/islandHeat): tier 3 / Battery saver draws and poses ambient townsfolk only within this range. */
  let drawLimit:number|null=null;
  /** Fishing focus mode (lib/graphics/focusMode.ts): townsfolk farther than r from (x, z) hold still (no routine, no posing; still drawn). */

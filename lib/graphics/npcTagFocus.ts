@@ -7,6 +7,8 @@
  * standing side by side never flicker between tags as the player walks past.
  */
 export const NPC_TAG_MARGIN=1.5;
+/** Is the person at (x, y, z) (their feet) behind a train or a pickup, seen from the camera? movingCover.ts, put here by rowSlide.ts's chunk after the first load. */
+export const tagCover:{f:((x:number,y:number,z:number,cx:number,cy:number,cz:number)=>boolean)|null}={f:null};
 export type TagCandidate={distance:number};
 /**
  * The tag focus for this frame. `current` is last frame's choice (or null); `eligible` says whether a candidate may hold a tag
