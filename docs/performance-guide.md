@@ -1,5 +1,17 @@
 # Performance reference for future Futbol Island updates
 
+## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
+
+The stadium bowl casts nothing (its shading is baked), so its 27 m wall had no shadow, while the big screen on its rim threw a lone one on the
+lawn. `lib/graphics/shadowOnly.ts` holds objects that are visible only while the sun's shadow map is drawn (Town's shadow render, beside the
+train's shells). The one user so far is `lib/town/stadium2/castShade.ts`: the lee half of the outer wall as one sheet.
+- **Cost:** +1 depth draw and +112 triangles in every render of the shadow map while the sheet touches the shadow box (that is, near the
+  stadium); 0 draws on screen, no new material, texture or program, 4 KB of positions. The bowl itself would be 7 draws and 27,179 triangles.
+- **It is not free through a cache:** `createScrollingShadowCache` is off by default (`&shcache=1`), the desktop cache for a resting view
+  treats the sheet as a moving caster and draws it again each time, and the phones' merged static shadow batches do not contain it.
+- **More shapes near the stadium (its 57 trees cast nothing either) belong in the same mesh**, so that it stays one draw.
+- Checked in Node only (`tests/stadium2-shade.cjs`, against the real bowl's triangles). Not measured on a phone.
+
 ## Sand castle game "Hold the Line" (Dec 21 2026, branch `sandcastle`, DARK `lag_sand`, local, not deployed, no phone test)
 
 A building game at six castle spots on the shores (lib/sand/, components/sand/, plan: `_recovery-nov20/SANDCASTLE-PLAN.md`). Football
