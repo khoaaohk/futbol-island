@@ -6,7 +6,10 @@ import {DEFAULT_CUSTOMIZATION} from '../town/customization';
 import {sideGameDress,npcDress} from '../town/beanLooks';
 import type {NpcDefinition} from '../town/npcDialogues';
 import type {BallReactions} from './ballReactions';
+import {drawnFloor} from '../town/drawnFloor';import {fieldSurfaceHeight} from '../town/venues';
 
+/** CONTACT-1: the sand as it is drawn, against the court's own 0. */
+const sandAt=(x:number,z:number)=>{const g=fieldSurfaceHeight(x,z);return drawnFloor(x,z,g)-g;};
 /** Four locals share a deterministic rally, driven by the island's existing clock. */
 export function createVolleyballGame(scene:T.Scene,reactions:BallReactions){
  const root=new T.Group();root.name='pier-volleyball-game';scene.add(root);
@@ -41,24 +44,24 @@ export function createVolleyballGame(scene:T.Scene,reactions:BallReactions){
    const stun=reactions.get('npc:'+e.id);if(stats.paused&&!stun)continue;poseChanged=true;
    if(!stun){e.position.x=T.MathUtils.damp(e.position.x,e.home.x+Math.sin(stats.clock*1.3+i)*.16,5,step);e.position.z=T.MathUtils.damp(e.position.z,e.home.z+Math.cos(stats.clock+i)*.18,5,step);}
    const facing=Math.atan2(72-e.position.x,198-e.position.z),receive=i===target?T.MathUtils.smoothstep(t,.58,.98):0,follow=i===source?1-T.MathUtils.smoothstep(t,0,.3):0,action=Math.max(receive,follow);
-   e.rig.update(e.position.x,e.position.z,stun?0:step,stats.clock,reduced,{facing,stunAge:stun?.age});e.rig.root.position.y=0;
+   e.rig.update(e.position.x,e.position.z,stun?0:step,stats.clock,reduced,{facing,stunAge:stun?.age});e.rig.root.position.y=sandAt(e.position.x,e.position.z);
    if(stun){reactions.apply('npc:'+e.id,e.rig.root,reduced);continue;}
    for(let arm=0;arm<2;arm++){e.shoulders[arm].rotation.set(-.3-action*.95,0,(arm?1:-1)*(.14-action*.07));e.elbows[arm].rotation.x=-.2-action*.12;}
    // A small ready crouch and occasional hop distinguish the return from standing idle.
-   if(!reduced)e.rig.root.position.y=(i===source&&cross?Math.sin(Math.min(1,t/.3)*Math.PI)*.22:0)-receive*.045;
+   if(!reduced)e.rig.root.position.y=sandAt(e.position.x,e.position.z)+(i===source&&cross?Math.sin(Math.min(1,t/.3)*Math.PI)*.22:0)-receive*.045;
   }
   // At a screen edge, native per-part culling avoids submitting hidden limbs.
   // Fully visible characters retain batching; fallback rigs still cast shadows.
   for(const e of entries){const p=e.rig.root.position;from.set(p.x,p.y+1,p.z);const inside=frustum.planes.every(plane=>plane.distanceToPoint(from)>2.5);if(inside&&(poseChanged||!e.drawn.visible))drawPlayer(e);e.drawn.visible=inside;e.fallback.visible=!inside;}
   const a=entries[source].position,b=entries[target].position,dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz),reach=.43;
   from.set(a.x+dx/length*reach,1.32,a.z+dz/length*reach);to.set(b.x-dx/length*reach,1.32,b.z-dz/length*reach);
-  ball.position.copy(from).lerp(to,t);ball.position.y+=Math.sin(Math.PI*t)*(cross?3.15:1.45);if(!stats.paused)ball.rotation.z+=step*3;
+  ball.position.copy(from).lerp(to,t);ball.position.y+=Math.sin(Math.PI*t)*(cross?3.15:1.45)+sandAt(ball.position.x,ball.position.z);if(!stats.paused)ball.rotation.z+=step*3;
   root.userData.paused=stats.paused;root.userData.rallyLeg=leg;
  }
  const pick=(ray:T.Raycaster)=>{if(!root.visible)return null;const hit=ray.intersectObjects(pickRoots,true).find(h=>h.distance<90&&h.object.userData.volleyballNpcId&&!reactions.get('npc:'+h.object.userData.volleyballNpcId));return hit?entries.find(e=>e.id===hit.object.userData.volleyballNpcId)?.definition??null:null;};
  const nearest=(p:{x:number;y:number;z:number},max=6)=>{if(!root.visible)return null;return entries.filter(e=>!reactions.get('npc:'+e.id)).map(e=>({e,d:Math.hypot(e.position.x-p.x,e.position.z-p.z,p.y)})).filter(e=>e.d<max).sort((a,b)=>a.d-b.d)[0]?.e.definition??null;};
  // Initialize the players before the first visible frame, even if a modal is open.
- entries.forEach((e,i)=>{e.rig.update(e.position.x,e.position.z,0,0,true,{facing:i<2?Math.PI/2:-Math.PI/2});e.rig.root.position.y=0;});
+ entries.forEach((e,i)=>{e.rig.update(e.position.x,e.position.z,0,0,true,{facing:i<2?Math.PI/2:-Math.PI/2});e.rig.root.position.y=sandAt(e.position.x,e.position.z);});
  entries.forEach(drawPlayer);
  return {root,entries,ball,stats,update,pick,nearest,dispose(){entries.forEach(e=>{e.batch.dispose();e.rig.dispose();});root.removeFromParent();geometry.dispose();stripeGeometry.dispose();material.dispose();stripeMaterial.dispose();}};
 }
