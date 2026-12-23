@@ -12,10 +12,11 @@ export const CAMERA={/** Nearest the lens may come to water (m). */clear:.42,/**
 /** x of the middle of the way out, y, and the place along the crest where the mouth stands open. */
 export const EXIT={x:.62,y:.5,D:-.75} as const;
 
+const k0=(dt:number,r:number)=>1-Math.exp(-dt*r);
 export function createRideCamera(){
  const w=wavePoint(),view=[0,0,0,0];
- const C={x:0,y:3,z:0,/** Where it looks. */lx:0,ly:0,lz:1,fov:64,/** 0..1 how far inside. */inside:0,first:0,cut:true};
- let pz=0,stray=0,D=2,ride=0,ox=6,oy=2.2,oz=0,dx=-1,dy=0,dz=0,s=.5,wide=0,started=false,firstPerson=false,phase='',breath=0,over=0;
+ const C={x:0,y:3,z:0,/** Where it looks. */lx:0,ly:0,lz:1,fov:64,/** Lean of the picture (rad), a little, with the turn. */roll:0,/** 0..1 how far inside. */inside:0,first:0,cut:true};
+ let pz=0,stray=0,D=2,ride=0,ox=6,oy=2.2,oz=0,dx=-1,dy=0,dz=0,s=.5,wide=0,started=false,firstPerson=false,phase='',breath=0,over=0,fly=0,lift=0;
  /** Highest water near x at this D, as a soft hill: the lens starts to climb before the wave is there. */
  const hill=(De:number,x:number,S:State,over:number)=>{let top=-9;const H=S.spec.H;for(let k=0;k<=26;k++){sideView(De,k/26,S.spec,view);top=Math.max(top,view[1]*H+over-.8*Math.abs(x-view[0]*H));}return Math.max(top,.55);};
  return{view:C,
@@ -25,18 +26,20 @@ export function createRideCamera(){
   update(S:State,dt:number,aspect:number,reduced:boolean){
    const H=S.spec.H,dir=S.spec.dir,tall=aspect<.8,P=S.pos;dt=Math.min(dt,.05);
    const cut=!started||phase!=='back'&&S.phase==='back';phase=S.phase;
-     const on=S.phase==='ride'||S.phase==='air'||S.phase==='popup'||S.phase==='lift'||S.phase==='fall'||S.phase==='paddle'&&S.eta<1.1&&!S.letGo;
-   breath=Math.max(0,breath-dt/1.5);const wide1=reduced?0:ease(Math.min(1,breath*1.6));
+     const on=S.phase==='ride'||S.phase==='air'||S.phase==='popup'||S.phase==='lift'||S.phase==='fall'||S.phase==='paddle'&&S.eta<1.1&&S.eta>-.1&&!S.letGo;
+   breath=Math.max(0,breath-dt/1.5);fly+=((S.phase==='air'?1:0)-fly)*k0(dt,4.5);
+   // A big wave is seen from far behind and low down at its foot, so it stands over you; a small one from close by.
+   const big=ease((H-2.5)/4),wide1=reduced?0:ease(Math.min(1,breath*1.6));
    ride=cut?0:clamp(ride+(on?dt/1.15:-dt/1.5),0,1);
    const k=(r:number)=>cut?1:1-Math.exp(-dt*r);
    D+=(S.D-D)*k(on?16:20);s+=(clamp(S.s,0,.9)-s)*k(4);
    // How far in under the lip: only the place decides, so the way in and the way out are the same line.
    const tube=on&&S.spec.hollow>=.6&&S.phase!=='fall';
    const into=tube?ease((.42-D)/.66):S.phase==='fall'?C.inside:0;C.inside=cut?0:into;
-   const close=tube?ease((.6-D)/.7):into,deep=ease((-.5-D)/1.6),r=ease(ride);
+   const close=tube?ease((.6-D)/.7):into,deep=ease((-.15-D)/1.5),r=ease(ride);
    // From the surfer: waiting | chase | tunnel.
-   const low=ease(close*1.7);const back=tall?6.1:5.4,ex=mix(mix(tall?6.6:6.2,mix((tall?4.9:5.2)-P.x*.4,3.4-P.x,close),r),mix(Math.max(.42*(H/2.6),Math.min(2,P.x*.6+.55)),.42*(H/2.6),deep)-P.x,into),ey=mix(mix(2.05,2.45+.3*s-P.y*.5,r),1.2*(H/2.6)-P.y,low);
-   const gap=mix(clamp((D+.98)*H,2.5,back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into),ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(gap,into>.5?room:gap)):gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),r);
+   const low=ease(close*1.7);const back=(tall?6.1:5.4)+(tall?5.6:4.6)*big+(tall?2.2:1.8)*fly*(1-into),ex=mix(mix(tall?6.6:6.2,mix((tall?4.9:5.2)+2.1*big-P.x*.4,3.4+1.6*big-P.x,close),r),mix(Math.max(.42*(H/2.6),Math.min(2,P.x*.6+.55)),.42*(H/2.6),deep)-P.x,into),ey=mix(mix(2.05,mix(2.45+.3*s-P.y*.5,1.9-P.y*mix(.5,.78,big),Math.max(big,.8*fly)),r),1.2*(H/2.6)-P.y,low);
+   const gap=mix(clamp((Math.min(D,S.D+(S.D-D)*1.6)+.94)*H,Math.min(2.5,.8*H),back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into),ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,2.75*ease(into*1.3-.3)),into>.5?room:gap)):gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),r);
    // Looking at: the horizon behind the surfer | the wall ahead | the exit.
    const lz=dir*(EXIT.D-S.D)*H;
    const ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x-(tall?.5:.2),deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(tall?2.3:.8,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);
@@ -47,7 +50,8 @@ export function createRideCamera(){
    ox=nx;oy=ny;oz=nz;
    let x=P.x+ox,y=P.y+oy;let z=P.z+oz,De=S.D+dir*oz/H;
    // Never in the water: over the hill outside, in the middle of the tunnel inside.
-   y=Math.max(y,hill(De,x,S,.75+1.9*(1-r))-14*close);
+   {const need=Math.max(0,hill(De,x,S,.75+1.9*(1-r))-14*close-y);lift=cut?need:Math.max(need,lift-7*dt);y+=on&&S.phase!=='paddle'?need:lift;}// waiting: down again softly, also when that wave has gone
+
    // A wave that rolls by between you and the lens: look over it, up in time and down again once it has passed under the camera.
    over+=(((S.letGo||S.missed>0)&&!on?ease((6.5-S.x)/4.5)*ease((S.x+ex+4)/3.5):0)-over)*k(5);y+=over*(1.5*H+.6)*(1-r);
    y=Math.max(y,.4);
@@ -62,12 +66,12 @@ export function createRideCamera(){
    C.x=x;C.y=y;
    let tx=P.x+tx0-C.x,ty=P.y+ty0-C.y,tz=P.z+tz0-C.z;const l=1/(Math.hypot(tx,ty,tz)||1);tx*=l;ty*=l;tz*=l;
    // Whatever happens, the surfer stays in the picture: the look turns only as far away from them as the picture is wide.
-   {const sx=P.x-C.x,sz=P.z-C.z,a=Math.atan2(tz*sx-tx*sz,tx*sx+tz*sz),most=Math.atan(Math.tan(C.fov*Math.PI/360)*aspect*mix(mix(tall?.5+.12*S.watch.k:.7,.62,close),1-.25*S.foamNear,into)),q=(Math.abs(a)>most?a-Math.sign(a)*most:0)*Math.max(0,1-C.first*8);if(q){const c=Math.cos(q),n=Math.sin(q),nx=tx*c+tz*n;tz=tz*c-tx*n;tx=nx;}}
+   {const sx=P.x-C.x,sz=P.z-C.z,a=Math.atan2(tz*sx-tx*sz,tx*sx+tz*sz),most=Math.atan(Math.tan(C.fov*Math.PI/360)*aspect*mix(mix(tall?.5+.12*S.watch.k:.7,.62,close)*(1-.4*fly),1-.25*S.foamNear,into)),q=(Math.abs(a)>most?a-Math.sign(a)*most:0)*Math.max(0,1-C.first*8);if(q){const c=Math.cos(q),n=Math.sin(q),nx=tx*c+tz*n;tz=tz*c-tx*n;tx=nx;}}
    if(cut){dx=tx;dy=ty;dz=tz;}else{const g=k(9+9*close);let vx=dx+(tx-dx)*g,vy=dy+(ty-dy)*g,vz=dz+(tz-dz)*g;const m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;
     const turn=Math.acos(clamp(vx*dx+vy*dy+vz*dz,-1,1)),most=CAMERA.swing*dt;if(turn>most){const f=most/turn;vx=dx+(vx-dx)*f;vy=dy+(vy-dy)*f;vz=dz+(vz-dz)*f;const e=1/Math.hypot(vx,vy,vz);vx*=e;vy*=e;vz*=e;}dx=vx;dy=vy;dz=vz;}
    C.lx=C.x+dx;C.ly=C.y+dy;C.lz=C.z+dz;
    wide+=((reduced?0:clamp((S.v/S.spec.peelSpeed-1)*7,0,5)+into*5)-wide)*k(2.4);
-   C.fov=(tall?66:50)+wide+7*wide1;C.cut=cut;started=true;
+   C.fov=(tall?66:50)+wide+7*wide1;{const want=reduced||C.first>.1?0:clamp(-S.thRate*.028*dir,-.09,.09)*(1-into)*(S.phase==='ride'?1:0);C.roll+=clamp((want-C.roll)*k(3.2),-.35*dt,.35*dt);if(cut)C.roll=0;}C.cut=cut;started=true;
   },
  };
 }

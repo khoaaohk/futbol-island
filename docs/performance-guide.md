@@ -8,6 +8,11 @@ purpose: waiting for the right wave = timing a run, looking out = scanning; one 
   the clock are written to the page directly). The picture keeps surfWorld's rule: 30 a second on phones, asleep when the tab is hidden.
 - Measured in headless Chrome on a Mac, phone profile 390 x 844 @1: 12 draws and 43,000 triangles in all, about 0.3 ms of script a frame.
   Chunk size, GPU cost, a real phone and heat: NOT measured. Validation: `tests/surf-ride.cjs`, `scripts/surf/`.
+- Round 2 (waves up to 7 m, jumps and tricks, two friends, a ball, sound): 12 to 13 draws, 43,600 triangles, 49,500 with the friends (they and the
+  ball are ONE instanced draw; the wake and the landing ring can add one each). Spray: one draw of 230 instanced quads. The wake has 60 points, each a
+  `waveAt` read a frame. Tricks (`rideTricks.ts`) build a name only when it changes; nothing is allocated per frame while flying. Sound is WebAudio
+  noise and one sea file, built on the first touch, suspended when hidden. The static page is 1,500 kB, 485 kB gzip (three.js and React included).
+  Still NOT measured: GPU cost, a real phone, heat.
 
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 

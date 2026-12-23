@@ -15,7 +15,7 @@ import {createSurfer} from './rideSurfer';
 import {createFriends} from './rideFriends';
 import {createRideAudio} from './rideAudio';
 
-export interface RideView{/** What the big button does now. */button:'wait'|'paddle'|'letgo'|'low'|'hold'|'pass'|'none';line:string;tunnel:boolean;eyes:boolean;riding:boolean}
+export interface RideView{/** What the big button does now. */button:'wait'|'paddle'|'letgo'|'low'|'hold'|'pass'|'grab'|'none';line:string;tunnel:boolean;eyes:boolean;riding:boolean;air:boolean}
 export interface RideHostOptions{world?:SurfOptions;assist?:number;first?:boolean;seed?:number;level?:number;seedLook?:Partial<CharacterCustomization>;onEvent?:(e:RideEvent,strength:number)=>void}
 /** The look chosen on the island, read only: this page never writes it. */
 function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('futbol-island-customization-v1');if(raw)return{...sanitizeCustomization(JSON.parse(raw)),costume:'none'} as CharacterCustomization;}catch{/* private browsing */}return{...DEFAULT_CUSTOMIZATION,...BEAN_PRESETS.male} as CharacterCustomization;}
@@ -23,18 +23,18 @@ function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('fu
 /** The spray wears the water's own colours, day or sunset. */
 const waterColours=(world:SurfWorld)=>{let u:Record<string,{value:unknown}>|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uFoam)u=k.uniforms;});return u?{foam:u.uFoam.value as T.Color,shade:u.uShade.value as T.Color,sun:u.uSunCol.value as T.Color}:undefined;};
 export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
- const world:SurfWorld=createSurfWorld(canvas,o.world),coach=createCoach(),cam=createRideCamera(),input:RideInput={x:0,y:0,hold:false};
+ const world:SurfWorld=createSurfWorld(canvas,o.world),coach=createCoach(),cam=createRideCamera(),input:RideInput={x:0,y:0,hold:false,touch:false};
  const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
  const surfer=createSurfer(rig.root,undefined,waterColours(world)),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio();world.scene.add(surfer.root,friends.mesh,sky,sun,sun.target);
  const events:((e:RideEvent,s:number)=>void)[]=[];if(o.onEvent)events.push(o.onEvent);
  let breath=0,glow=0,flash=0;let face:BeanExpression='neutral',eyes=false;const mood=(e:BeanExpression)=>{if(e!==face){face=e;rig.setExpression(e);}};
  const sim=createRideSim({spec:world.spec,assist:o.assist,first:o.first,seed:o.seed??Math.floor(Math.random()*1e6),level:o.level,onEvent:(e,s)=>{coach.event(e,sim.state,s);audio.event(e,s,sim.state);
-  if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.burst(sim.state,12,2.6+1.6*s);else if(e==='turn')surfer.fan(sim.state,120,3.8+3.2*s);else if(e==='air')surfer.fan(sim.state,26,3+2*s);else if(e==='land')surfer.fan(sim.state,34,2.6);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;glow=s;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
+  if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.burst(sim.state,12,2.6+1.6*s);else if(e==='turn')surfer.fan(sim.state,120,3.8+3.2*s);else if(e==='air')surfer.fan(sim.state,70,3.6+2.6*s);else if(e==='land')surfer.fan(sim.state,80,3+1.4*s);else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;glow=s;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
   for(const f of events)f(e,s);}});
  const S=sim.state;const run=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uRun)u=k.uniforms.uRun.value as T.Vector4;});return u;})();
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
- const view:RideView={button:'wait',line:'',tunnel:false,eyes:false,riding:false};let shown:RideView={...view};const watchers=new Set<()=>void>(),frames=new Set<()=>void>();
+ const view:RideView={button:'wait',line:'',tunnel:false,eyes:false,riding:false,air:false};let shown:RideView={...view};const watchers=new Set<()=>void>(),frames=new Set<()=>void>();
  const target=new T.Vector3(),screen=new T.Vector3();
  // The ride moves first, then the water is drawn at that very moment: no frame of delay between the board and the wave.
  const draw=world.step;world.pace=0;world.autoCamera=false;
@@ -42,17 +42,17 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  world.step=dt=>{
   // Time itself breathes: half a second of slow water as the tunnel lets you go, a little of it at the top of a jump.
   dt=Math.min(dt,.1);if(breath>0){breath+=dt;if(breath>1.1)breath=0;}
-  const wanted=breath>0&&breath<.42?.4:S.phase==='air'?.8:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));flash=breath>0?Math.min(1,breath/.1)*Math.pow(Math.max(0,1-breath/1.1),2)*(.35+.4*glow):0;
+  const wanted=breath>0&&breath<.42?.4:S.phase==='air'?.92:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));flash=breath>0?Math.min(1,breath/.1)*Math.pow(Math.max(0,1-breath/1.1),2)*(.35+.4*glow):0;
   const real=dt;dt*=pace;sim.update(dt*slow,input);
   if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
   world.time=S.waveTime;const calm=!!still?.matches;
   cam.setFirstPerson(eyes);cam.update(S,dt*slow,world.camera.aspect,calm);
-  const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
+  const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
   surfer.update(S,dt*slow,calm,c.first);friends.update(S,sim.mates,dt*slow,calm);audio.update(S,real);
   mood(S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
   coach.update(S,input.x,input.y,input.hold);
-  view.line=coach.line;view.tunnel=S.inTunnel&&S.phase==='ride';view.eyes=eyes;view.riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air';
-  view.button=S.phase==='ride'&&sim.mates.ball.place==='yours'&&!S.inTunnel?sim.mates.ready()>=0?'pass':'hold':view.riding?'low':S.phase==='lift'||S.phase==='paddle'&&S.eta<.32?'letgo':(S.phase==='sit'||S.phase==='paddle')?S.letGo||S.eta>6?'wait':'paddle':'none';
+  view.line=coach.line;view.tunnel=S.inTunnel&&S.phase==='ride';view.eyes=eyes;view.air=S.phase==='air';view.riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air';
+  view.button=S.phase==='air'?'grab':S.phase==='ride'&&sim.mates.ball.place==='yours'&&!S.inTunnel?sim.mates.ready()>=0?'pass':'hold':view.riding?'low':S.phase==='lift'||S.phase==='paddle'&&S.eta<.32?'letgo':(S.phase==='sit'||S.phase==='paddle')?S.letGo||S.eta>6?'wait':'paddle':'none';
   if(view.line!==shown.line||view.button!==shown.button||view.tunnel!==shown.tunnel||view.eyes!==shown.eyes||view.riding!==shown.riding){shown={...view};watchers.forEach(f=>f());}
   frames.forEach(f=>f());draw(dt);
  };

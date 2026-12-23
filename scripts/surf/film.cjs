@@ -3,7 +3,15 @@
 const http=require('http'),fs=require('fs'),path=require('path');const {bundle}=require('./bundle.cjs');
 const root=path.resolve(__dirname,'../..'),[out,names,W=390,H=760,scale=1]=process.argv.slice(2),tmp=path.join(require('os').tmpdir(),'surf-film-'+process.pid);
 const UP='!S.letGo&&S.eta<2.6&&S.eta>0&&S.phase!=="ride"';
+// One trick: run at the lip, then this much thumb at these seconds of the flight.
+const trick=(move,o={})=>({from:'S.phase==="ride"&&S.th>.7&&S.s>.7&&S.rideTime>2||S.phase==="air"',every:4,n:30,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}',
+ p:`(m=>({x:m.x||0,y:m.y||(S.phase==="ride"&&window.F&&!S.airs?1:0),hold:${UP}||!!m.g}))(S.phase==="air"?(${move})(S.pt,S.airTime-S.pt):{})`,...o});
+const T_=(a,b,x,y)=>`t>${a}&&t<${b}?{x:${x},y:${y}}:`;
 const SCENES={
+ spin:trick(`t=>${T_(.12,.25,1,0)}${T_(.32,.45,1,0)}{}`),half:trick(`t=>${T_(.12,.25,-1,0)}{}`),flip:trick(`t=>${T_(.15,.3,0,1)}{}`),juggle:trick(`t=>${T_(.12,.25,0,-1)}{}`),bike:trick(`t=>${T_(.12,.25,0,1)}${T_(.3,.42,0,-1)}{}`),grab:trick('(t,l)=>t>.15&&l>.3?{g:1}:{}'),
+ miss:trick(`t=>${T_(1.0,1.15,0,1)}{}`,{from:'S.phase==="air"&&S.airU>.5||window.L',every:7,before:'if(S.phase==="air")window.L=1;if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}'}),
+ giant:{from:'S.phase==="ride"&&S.rideTime>1',every:14,n:30,q:'level=3&seed=4',p:`({x:0,y:S.phase==="ride"?S.airs?Math.sin(S.rideTime*2.2):S.rideTime<2.2?-1:1:S.phase==="air"&&S.pt>.2&&S.pt<.35?1:0,hold:${UP}})`},
+ slide:{from:'S.phase==="ride"&&S.slide>.05',every:6,n:20,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=.9;S.s=.6;S.v=S.spec.peelSpeed*.62;S.th=.05;S.s=.8;}',p:`({x:0,y:S.phase==="ride"&&window.F?1:0,hold:${UP}})`},
  air:{from:'S.phase==="ride"&&S.th>.7&&S.s>.6&&S.rideTime>2',every:4,n:30,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}',p:`({x:0,y:S.phase==="air"?(S.airU>.45?-1:1):S.phase==="ride"&&window.F&&!S.airs?1:0,hold:${UP}})`},
  flop:{from:'S.phase==="air"&&S.airU>.5||window.L',every:5,n:20,q:'level=2&seed=4',before:'if(S.phase==="air")window.L=1;if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}',p:`({x:0,y:S.phase==="air"||S.phase==="ride"&&window.F&&!S.airs?1:0,hold:${UP}})`},
  pass:{from:'R.mates.ball.place==="mate"&&R.mates.all[0].arm>.05&&S.phase==="ride"',every:9,n:40,q:'level=1&seed=5',before:'if(S.stands===0)S.stands=1;',p:`({x:0,y:0,hold:${UP}||R.mates.ball.ring>.85})`},
@@ -38,7 +46,7 @@ const SCENES={
    await page.keyboard.down('ArrowDown');say('key down',await get('R.input.y'));await page.keyboard.up('ArrowDown');await page.keyboard.down(' ');say('space',await get('R.input.hold'));await page.keyboard.up(' ');await page.keyboard.press('c');await page.waitForTimeout(100);say('eyes',await get('R.view.eyes'));say('frame',await get('R.world.stats'));say('page errors',errors);await browser.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});process.exit(errors.length?1:0);}
   if(names==='sound'){// a whole ride rendered to a file, with its loudness second by second (dB of full scale) and the share under 500 Hz
    bundle('lib/surf/rideAudio.ts',path.join(tmp,'s.js'),{format:'iife',globalName:'SOUND',platform:'browser'});fs.writeFileSync(path.join(tmp,'s.html'),'<!doctype html><script src=s.js></script>');const page=await ctx.newPage();page.on('pageerror',e=>console.log('PAGE',e.message));await page.goto('http://localhost:10353/s.html');
-   const q=await page.evaluate(async()=>{const R=44100,L=34,c=new OfflineAudioContext(2,R*L,R),g=SOUND.buildSurfSound(c),spec={peelSpeed:6},S={phase:'sit',v:0,tube:0,carve:0,foamNear:0,cover:0,paddling:0,spec,airH:0,grade:'perfect'};g.out.gain.value=.32;
+   const q=await page.evaluate(async()=>{const R=44100,L=34,c=new OfflineAudioContext(2,R*L,R),g=SOUND.buildSurfSound(c),spec={peelSpeed:6,H:2.6},S={phase:'sit',v:0,tube:0,carve:0,foamNear:0,cover:0,paddling:0,spec,airH:0,grade:'perfect'};g.out.gain.value=.32;
      g.sea(await c.decodeAudioData(await (await fetch('/audio/sand/waves-1.m4a')).arrayBuffer()));const say=(t,e,k=1)=>g.event(e,k,S,t);say(5,'paddle');say(7,'catch');say(7.6,'stand');say(11,'turn');say(13,'air');say(14.1,'land');say(17,'tunnelIn');say(24,'tunnelOut');say(28,'ready');say(29,'give');say(30,'oneTwo');say(32,'fall');
      const at=t=>{Object.assign(S,t<7?{phase:'sit'}:t<32?{phase:'ride',v:t<10?6:8.5,tube:t>17&&t<24?1:0,carve:t>10.8&&t<11.5?.9:.1,foamNear:t>22.500&&t<24?.8:0}:{phase:'fall',cover:t>32.8?1:0});g.set(S);};
      for(let t=.1;t<L-.2;t+=.1)c.suspend(Math.round(t*R/128)*128/R).then(()=>{at(t);c.resume();});

@@ -9,21 +9,22 @@ export type WaveKind='friendly'|'green'|'wall'|'barrel'|'giant';
 export interface Section{/** Seconds into the ride. */at:number;/** How long. */for:number;/** Times the wave's own speed along the crest. */rush:number}
 export interface RideWave{kind:WaveKind;spec:WaveSpec;/** Seconds until it runs out. */length:number;sections:Section[]}
 
+/** One visit is one growing set: a wave to learn on, then one over your head, then a wall, then the giant (five times the surfer). */
 const SHAPE:Record<WaveKind,Omit<WaveSpec,'dir'>&{length:number}>={
  friendly:{H:2.3,hollow:1,peelSpeed:5.5,tunnelLen:3.4,length:32},
- green:{H:2.6,hollow:1,peelSpeed:6,tunnelLen:3.8,length:36},
- wall:{H:2.4,hollow:.85,peelSpeed:6.5,tunnelLen:2.7,length:36},// long and fast: turns and jumps
- barrel:{H:2.9,hollow:1,peelSpeed:6.5,tunnelLen:4.8,length:36},// the long tunnel
- giant:{H:3.4,hollow:.85,peelSpeed:7,tunnelLen:4.4,length:40},
+ green:{H:3.3,hollow:1,peelSpeed:6.5,tunnelLen:3.6,length:36},
+ wall:{H:4.6,hollow:.85,peelSpeed:7.7,tunnelLen:3,length:38},// long and fast: turns and jumps
+ barrel:{H:4.6,hollow:1,peelSpeed:7.5,tunnelLen:4.4,length:40},// the long tunnel
+ giant:{H:7,hollow:.9,peelSpeed:9.3,tunnelLen:3.8,length:46},
 };
-const MENU:readonly (readonly WaveKind[])[]=[['friendly','green'],['green','wall','friendly'],['wall','barrel','green'],['barrel','giant','wall']];
+const MENU:readonly (readonly WaveKind[])[]=[['friendly'],['green'],['wall','barrel'],['giant']];
 /** How much faster a closing stretch runs, how much slower an opening one, by level. */
 const CLOSE=[1,1.12,1.3,1.5],OPEN=[.92,.82,.78,.76];
 
-export function pickWave(level:number,no:number,last:WaveKind|'',rnd:()=>number,dir:1|-1):RideWave{
- const l=Math.max(0,Math.min(3,Math.round(level))),menu=MENU[l];let kind:WaveKind=no<=0?'friendly':menu[Math.floor(rnd()*menu.length)];
- if(kind===last)kind=menu[(menu.indexOf(kind)+1)%menu.length];
- const {length,...s}=SHAPE[kind],size=1+(rnd()-.5)*(l?.14:.06),sections:Section[]=[];
+export function pickWave(level:number,last:WaveKind|'',rnd:()=>number,dir:1|-1):RideWave{
+ const l=Math.max(0,Math.min(3,Math.round(level))),menu=MENU[l];let kind:WaveKind=menu[Math.floor(rnd()*menu.length)];
+ if(kind===last&&menu.length>1)kind=menu[(menu.indexOf(kind)+1)%menu.length];
+ const {length,...s}=SHAPE[kind],size=1+(rnd()-.5)*(l?.1:.06),sections:Section[]=[];
  // open, close, open, close ...: each one a surprise in time, never in kind (a closing stretch is always announced)
  let at=6+rnd()*3,close=rnd()<.5&&l>0;while(at<length-5){const f=close?1.9+rnd()*1.1+l*.35:2.6+rnd()*1.6;sections.push({at,for:f,rush:close?CLOSE[l]:OPEN[l]});at+=f+3.2+rnd()*3;close=l>0&&!close;}
  return{kind,length:length+(rnd()-.5)*6,sections,spec:{...s,H:Math.round(s.H*size*100)/100,peelSpeed:Math.round(s.peelSpeed*Math.sqrt(size)*100)/100,dir}};
