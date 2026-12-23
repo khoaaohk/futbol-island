@@ -27,7 +27,7 @@ const OUTLINE = [0, .1, .3, .9, 2.3, 6.6, 10.3, 14, 20, 25.5, 31.5, 37.7, 43.7, 
 const SPURS = [0, 0, .3, .9, 1.4, 2.6, 5.1, 8, 10.9, 13.8, 16.8, 20.5, 30, 34.5, 33.2, 31.3, 21.6, 18.6, 21.5, 26, 24.5, 19, 15.4, 12.6, 14.1, 11.8, 6.4, 3.9, 2.4, 1.3, .6, .3, .1, 0, 0];
 const read = (a: number[], u: number) => { const f = Math.min(Math.max(u, 0), 1) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(f)), k = f - i, s = k * k * (3 - 2 * k); return a[i] + (a[i + 1] - a[i]) * s; };
 
-/** Our island towards the beach and ahead (the side where the surfer looks), at the far end of the view; it follows the camera. */
+/** Our island ahead of the surfer, where the riding cameras look, at the far end of the view; it follows the camera. */
 export class SurfBackdrop {
   readonly mesh: T.Mesh; private tone: [number, number, number, number][] = []; private col: T.BufferAttribute;
   constructor() {
@@ -48,20 +48,20 @@ export class SurfBackdrop {
     };
     const disc = (az: number, el: number, w: number, h: number, r: number, k: number, m: number, haze: number, n = 9) => { for (let i = 0; i < n; i++) { const a = (Math.PI * i) / n, b = (Math.PI * (i + 1)) / n; put(az, el, r, m, m, 0, haze); put(az + Math.cos(a) * w, el + Math.sin(a) * h, r, k, m, .5 - .5 * Math.cos(a), haze); put(az + Math.cos(b) * w, el + Math.sin(b) * h, r, k, m, .5 - .5 * Math.cos(b), haze); } };
     // far shore first (it stands behind), then the island, then its woods, beach and white water
-    mount(OUTLINE, 112, 44, .13, R - 10, .52, 5, 40, 6); mount(SPURS, 26, 21, .11, R - 12, .55, 9, 36, 5);
-    mount(OUTLINE, 62, 46, .262, R - 40, .16, 21, 78, 10); mount(SPURS, 70, 43, .24, R - 60, .04, 33, 60, 8);
-    for (let i = 0; i < 58; i++) { const az = 25 + i * 1.36 + q() * .9; disc(az, .28, .75 + q() * .7, .45 + q() * .55, R - 70 - (i % 3), 0, 1, .02, 7); }
+    mount(OUTLINE, 52, 40, .13, R - 10, .52, 5, 40, 6); mount(SPURS, -47, 21, .15, R - 12, .55, 9, 36, 5);
+    mount(OUTLINE, -6, 34, .25, R - 40, .16, 21, 78, 10); mount(SPURS, 0, 32, .22, R - 60, .04, 33, 60, 8);
+    for (let i = 0; i < 58; i++) { const az = -30 + i * .95 + q() * .9; disc(az, .28, .75 + q() * .7, .45 + q() * .55, R - 70 - (i % 3), 0, 1, .02, 7); }
     const strip = (a0: number, a1: number, y: (a: number) => [number, number], r: number, k: number, haze: number, n = 70) => { for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n, [l0, h0] = y(a), [l1, h1] = y(b); put(a, l0, r, k, k, 0, haze); put(b, l1, r, k, k, 0, haze); put(b, h1, r, k, k, 0, haze); put(a, l0, r, k, k, 0, haze); put(b, h1, r, k, k, 0, haze); put(a, h0, r, k, k, 0, haze); } };
     const ends = (a: number, a0: number, a1: number) => Math.min(1, (a - a0) / 5, (a1 - a) / 5);
-    strip(20, 108, a => [-.4, .34 * ends(a, 20, 108) + .05 * Math.sin(a * 1.3)], R - 80, 2, .05);
-    strip(17, 111, a => [-.6, (.13 + .05 * Math.sin(a * 2.1) + .04 * Math.sin(a * 5.3)) * ends(a, 17, 111)], R - 90, 3, 0, 120);
+    strip(-35, 28, a => [-.4, .34 * ends(a, -35, 28) + .05 * Math.sin(a * 1.3)], R - 80, 2, .05);
+    strip(-38, 31, a => [-.6, (.13 + .05 * Math.sin(a * 2.1) + .04 * Math.sin(a * 5.3)) * ends(a, -38, 31)], R - 90, 3, 0, 120);
     // palms on the beach
-    for (let i = 0; i < 17; i++) { const az = 29 + i * 4.6 + q() * 3, h = 1.1 + q() * .9, lean = (q() - .5) * .6, r = R - 86; put(az - .06, .1, r, 4); put(az + .06, .1, r, 4); put(az + lean, h, r, 4);
-      for (let j = 0; j < 7; j++) { const a = (j / 7) * Math.PI * 2 + .3, x = Math.cos(a) * .7, y = Math.sin(a) * .34 - Math.abs(Math.cos(a)) * .16; put(az + lean, h + .05, r - 1, 1); put(az + lean + x * .55 - y * .22, h + .18 + y * .4, r - 1, 0); put(az + lean + x, h + y, r - 1, 1); } }
+    for (let i = 0; i < 17; i++) { const az = -31 + i * 3.4 + q() * 3, h = 1.1 + q() * .9, lean = (q() - .5) * .6, r = R - 86; put(az - .06, .1, r, 4); put(az + .06, .1, r, 4); put(az + lean, h, r, 4);
+      for (let j = 0; j < 7; j++) { const a = (j / 7) * Math.PI * 2 + .3, x = Math.cos(a) * .85, y = Math.sin(a) * .42 - Math.abs(Math.cos(a)) * .16; put(az + lean, h - .06, r - 1, 1); put(az + lean + x * .5, h + .2 + y * .6, r - 1, 0); put(az + lean + x, h + y, r - 1, 1); } }
     // the lighthouse on the near end
-    for (const [x0, x1, y0, y1, k] of [[-.2, .2, .2, 2.5, 3], [-.25, .25, 2.5, 2.68, 5], [-.15, .15, 2.68, 3.05, 3], [-.19, .19, .8, 1.25, 5], [-.17, .17, 1.65, 2.05, 5]] as const) { const az = 24.5, r = R - 92 - (k === 5 ? 1 : 0), w = 1 - .12 * y0; put(az + x0 * w, y0, r, k); put(az + x1 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y1, r, k); }
+    for (const [x0, x1, y0, y1, k] of [[-.2, .2, .2, 2.5, 3], [-.25, .25, 2.5, 2.68, 5], [-.15, .15, 2.68, 3.05, 3], [-.19, .19, .8, 1.25, 5], [-.17, .17, 1.65, 2.05, 5]] as const) { const az = -28, r = R - 92 - (k === 5 ? 1 : 0), w = 1 - .12 * y0; put(az + x0 * w, y0, r, k); put(az + x1 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y1, r, k); }
     // islets out at sea
-    for (const [az, w, s, z] of [[-13, 3.4, .030, .42], [-18.5, 1.5, .022, .46], [7.5, 2.2, .024, .45], [-64, 6, .03, .5], [-152, 5, .035, .45], [171, 8, .04, .42]] as const) { mount(OUTLINE, az, w, s, R - 30, z, 40 + Math.round(az), 16, 3); strip(az - w * 1.02, az + w * 1.02, a => [-.3, .05 * Math.min(1, (w - Math.abs(a - az)) * 2)], R - 34, 3, .15, 10); }
+    for (const [az, w, s, z] of [[36, 3, .03, .42], [-82, 6, .03, .5], [-152, 5, .035, .45], [171, 8, .04, .42]] as const) { mount(OUTLINE, az, w, s, R - 30, z, 40 + Math.round(az), 16, 3); strip(az - w * 1.02, az + w * 1.02, a => [-.3, .05 * Math.min(1, (w - Math.abs(a - az)) * 2)], R - 34, 3, .15, 10); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     this.col = new T.Float32BufferAttribute(new Float32Array(tone.length * 3), 3); geo.setAttribute('color', this.col);
     this.mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'surf-backdrop';
