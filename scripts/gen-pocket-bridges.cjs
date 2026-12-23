@@ -15,7 +15,7 @@ const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2;
  // and no bridge may touch one (a bridge joined to a tread made an inside corner on the Drip FC concourse where an eastbound walker stopped)
  const {climbable,touchesTread}=require('./pocket-steps.cjs').stepPieces(world,all);
  const obstacles=all.filter(o=>!o.pocket&&!o.door&&!o.dynamic&&!o.train&&o.w>0&&o.d>0&&!climbable(o));const bridges=[];let stepSkips=0;
- for(let pass=0;pass<6;pass++){const before=bridges.length;
+ for(let pass=0;pass<14;pass++){const before=bridges.length;
  const rgap=(a,b)=>{const ra=Math.min(a.cornerRadius??0,a.w/2,a.d/2),rb=Math.min(b.cornerRadius??0,b.w/2,b.d/2);
   const gx=Math.max(0,Math.abs(a.x-b.x)-(a.w/2-ra)-(b.w/2-rb)),gz=Math.max(0,Math.abs(a.z-b.z)-(a.d/2-ra)-(b.d/2-rb));return Math.hypot(gx,gz)-ra-rb;};
  // a round collider as its inscribed square (the bridge reaches into it, never past its curve)

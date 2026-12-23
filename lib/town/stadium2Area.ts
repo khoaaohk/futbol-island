@@ -20,7 +20,7 @@ export function setS2AreaDeps(d:S2AreaDeps){D=d;}
 import {onStadiumView,stadiumPrepare,type S2Land} from './stadium2Gate';
 import {lastSpotBake,LAST_SPOT_KEY} from './lastSpot';
 
-export const S2_PREP_LEAD_S=12,S2_PREP_R=120,S2_PREP_DONE_M=60,S2_PREP_FAR_M=520;
+export const S2_PREP_LEAD_S=12,S2_PREP_R=120,S2_PREP_DONE_M=60,S2_PREP_FAR_M=520,/** ms not heading for the station any more = turned away */S2_PREP_IDLE_MS=20000;
 export type FocusRect={x0:number;z0:number;x1:number;z1:number};
 /** R4 / R8 timings: the inside keep set applies FOCUS_HOLD_MS after 'inside'; a FOCUS_GATE_R ring round each gate stays; AWAY = farther
  *  than AWAY_R from the bowl for AWAY_MS (release-mode devices only: elsewhere the plan keeps every pack resident by design). */
@@ -32,8 +32,10 @@ const rectPointDistance=(r:FocusRect,x:number,z:number)=>Math.hypot(Math.max(r.x
 /** The INSIDE keep set (pure): global packs, packs meeting the bowl rect, within gateR of a gate or keepR of the player. */
 export function focusKeepSet(packs:readonly AreaPack[],rect:FocusRect,gates:readonly {x:number;z:number}[],px:number,pz:number,gateR=FOCUS_GATE_R,keepR=D.KEEP_R):Set<string>{
  const out=new Set<string>();for(const p of packs){if(!p.tile||rectPackDistance(p,rect)===0||D.packDistance(p,px,pz)<=keepR||gates.some(g=>D.packDistance(p,g.x,g.z)<=gateR))out.add(p.id);}return out;}
-/** West packs (tile box meets the west rect) that may go AWAY: resident, beyond fillR of the player. Pure. */
-export function westAwayRelease(packs:readonly AreaPack[],resident:ReadonlySet<string>,west:FocusRect,px:number,pz:number,fillR=D.FILL_R):string[]{
+/** West packs (tile box meets the west rect) that may go AWAY: resident, beyond AWAY_KEEP past the fill radius (Dec 22 2026: 220 in / 260
+ *  out like the budget's own rule: at 220 / 220 a pack whose edge is in view at 200 m loaded and went with every turn of the camera). Pure. */
+export const AWAY_KEEP=40;
+export function westAwayRelease(packs:readonly AreaPack[],resident:ReadonlySet<string>,west:FocusRect,px:number,pz:number,fillR=D.FILL_R+AWAY_KEEP):string[]{
  return packs.filter(p=>p.tile&&resident.has(p.id)&&rectPackDistance(p,west)===0&&D.packDistance(p,px,pz)>fillR).map(p=>p.id);}
 /** The west area (R8): everything west of the terrace's east edge (x -128) out to the chunk region's west edge. */
 export function westRect(L:Pick<S2Land,'S2_TERRACE'|'S2_WEST_REGION_MIN_X'>):FocusRect{const T=L.S2_TERRACE;return {x0:L.S2_WEST_REGION_MIN_X,z0:-330,x1:T.x+T.w/2,z1:240};}
@@ -114,7 +116,7 @@ let seenDone=false;
 export function installStadium2Area(L:S2Land,deps?:S2AreaDeps):()=>void{if(deps)D=deps;
  installed?.();
  const west=westRect(L),st={x:L.S2_WEST_STATION.x,z:L.S2_WEST_STATION.z},now=()=>{try{return performance.now();}catch{return Date.now();}};
- let inside:{rect:FocusRect;gates:{x:number;z:number}[];t:number}|null=null,farSince=-1,prepping=false,packs:readonly AreaPack[]=[];
+ let inside:{rect:FocusRect;gates:{x:number;z:number}[];t:number}|null=null,farSince=-1,dueAt=-1,prepping=false,packs:readonly AreaPack[]=[];
  const unView=onStadiumView(v=>{const sh=bowlShape(L);/* stadium-join: S1's bowl = the contract's (the shape seam left the first-frame gate) */const was=!!inside;inside=v==='inside'?{rect:{...sh.rect},gates:sh.gates.map(g=>({x:g.x,z:g.z})),t:now()}:null;if(was!==!!inside)D.beacon(inside?'s2v:in focus':'s2v:out focus');});
  const isWest=(id:string)=>{const p=packs.find(q=>q.id===id);return !!p&&!!p.tile&&rectPackDistance(p,west)===0;};
 const P:S2Policy={
@@ -130,8 +132,9 @@ const P:S2Policy={
    /* X5 (Dec 15 2026): the first time the player is at the stadium (within 120 m of the centre: the arrival spot is 111 m, the facade 82.5 m;
       by map, train or on foot) the travel map's "NEW" on its pin goes (IslandTravelMap.tsx STADIUM_SEEN_KEY: the same string). Once a page. */
    if(!seenDone&&Math.hypot(s.x-L.S2_STADIUM.x,s.z-L.S2_STADIUM.z)<120){seenDone=true;try{localStorage.setItem('fi2-stadium-seen-v1','1');}catch{/* private mode: NEW stays */}}
-   if(!prepping&&approachDue(s,st)){prepping=true;D.areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
-   else if(prepping&&(d<=S2_PREP_DONE_M||d>S2_PREP_FAR_M)){prepping=false;D.areaViewer('s2-west',null);}},
+   if(approachDue(s,st))dueAt=s.t;/* Dec 22 2026: a flight past the station and a landing in town (480 m away) kept the viewer for good */
+   if(!prepping&&dueAt===s.t){prepping=true;D.areaViewer('s2-west',{x:st.x,z:st.z,r:S2_PREP_R});stadiumPrepare('outside');}
+   else if(prepping&&(d<=S2_PREP_DONE_M||d>S2_PREP_FAR_M||s.t-dueAt>S2_PREP_IDLE_MS)){prepping=false;D.areaViewer('s2-west',null);}},
  };
  D.areaPolicy(s2PolicyEngine(P));
  installed=()=>{unView();D.areaPolicy(null);D.areaViewer('s2-west',null);installed=null;};
@@ -146,7 +149,7 @@ export function s2PolicyEngine(P:S2Policy):import('./areaResidency').AreaPolicy{
  const moved=(sign:'+'|'-',ids:readonly string[])=>{if(P.moved&&ids.length)try{P.moved(sign,ids,D.areaStats?.().residentMB??0,res);}catch{/* a note only */}};
  return {plan(S,t,x,z,urgent){const s:AreaPlanState={t,x,z,y:S.py,vx:S.vx,vz:S.vz,train:S.train,low:S.low&&!S.keep&&(globalThis as {__fiWhole?:boolean}).__fiWhole!==true/* REL-10: the strong tier keeps the west packs too */},packs=S.packs,resident=S.resident;/* stadium-trim: built here, not in first-load areaResidency */res=resident;let fk:Set<string>|null=null;try{fk=P.keep?.(s,packs)??null;}catch{fk=null;}
    if(fk)for(const id of [...urgent])if(!fk.has(id))urgent.delete(id);
-   return {after(plan,protect,rel,released){if(fk){for(const id of protect)fk.add(id);plan.fetch=plan.fetch.filter(id=>fk!.has(id));}
+   return {skip:id=>!urgent.has(id)&&(fk?!fk.has(id):!!P.skip?.(s,id)),after(plan,protect,rel,released){if(fk){for(const id of protect)fk.add(id);plan.fetch=plan.fetch.filter(id=>fk!.has(id));}
      else if(P.skip)try{plan.fetch=plan.fetch.filter(id=>urgent.has(id)||protect.has(id)||!P.skip!(s,id));}catch{/* the plan's own list */}
      let more:string[]=[];try{more=fk?[...resident].filter(id=>!fk!.has(id)):(P.more?.(s,packs,resident)??[]);}catch{more=[];}
      for(const id of more)if(resident.has(id))rel(id);moved('-',released);try{P.tick?.(s);}catch{/* the land's hook never stops the plan */}}};},

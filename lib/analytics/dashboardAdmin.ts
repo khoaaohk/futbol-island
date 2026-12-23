@@ -13,7 +13,7 @@ import {wantSeries,type DashSeries,type DashboardData,type PeopleStatus,type Coh
 
 /** Feature launches the charts annotate: the first day a counter family was sent (countSince.generated.ts, from git). */
 const RELEASES:[RegExp,string][]=[[/^en:/,'Engagement cards'],[/^su:/,'Summit Isle'],[/^wa:/,'Water and swimming'],[/^sh:/,'Kit Shop'],[/^mp:/,'Play with friends'],
- [/^em:/,'Emotes'],[/^mk:/,'Tour page at /'],[/^lm:/,'Live matches'],[/^mm:/,'Investor page'],[/^fi:start$/,'Fishing funnel']];
+ [/^em:/,'Emotes'],[/^mk:/,'Tour page at /'],[/^lm:/,'Live matches'],[/^mm:/,'Investor page'],[/^fi:start$/,'Fishing funnel'],[/^sc:/,'Sand castles']];
 export function releasesFrom(since:Record<string,readonly string[]>,from:string,to:string):{day:string;label:string}[]{
  const first=new Map<string,string>();
  for(const [day,ids] of Object.entries(since))for(const id of ids)for(const [re,label] of RELEASES)if(re.test(id)&&(!first.has(label)||day<first.get(label)!))first.set(label,day);

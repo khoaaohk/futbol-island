@@ -4,3 +4,5 @@
 export {POCKET_BRIDGES as POCKET_BRIDGES_SYNC} from './pocketBridges.data';
 // stadium2-land (Dec 10 2026): the switch-on island's rows (lag_stadium2; scripts/gen-pocket-bridges.cjs with STADIUM2=1).
 export {POCKET_BRIDGES as POCKET_BRIDGES_S2_SYNC} from './pocketBridges.s2.data';
+// GROUND-FIX (Dec 22 2026): the collider corrections' generated rows (colliderFixes.ts) travel the same way.
+export {COLLIDER_FIXES as COLLIDER_FIXES_SYNC} from './colliderFixes.data';

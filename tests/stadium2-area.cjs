@@ -4,7 +4,7 @@
 //  1 R8 / L1: the town square's arrival set (packs + bytes) is identical between the default and the switch-on bake, and no west pack in it
 //  2 R4 inside: areaFocus(bowl, gates) -> after 10 s only the keep set stays (bowl + 40 m gate rings + keep ring + global), nothing
 //    else is fetched; areaFocus(null) -> paced refill (no tick fills more than the plan's requests)
-//  3 R8 away: 30 s after leaving the west the west packs are released (none left beyond FILL_R), beacon lines s2w:- (<= 32 chars)
+//  3 R8 away: 30 s after leaving the west the west packs are released (none left beyond FILL_R + AWAY_KEEP), beacon lines s2w:- (<= 32 chars)
 //  4 L2: the train approach to the West station calls stadiumPrepare('outside') once and adds the s2-west viewer; it goes on arrival
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),pub=path.join(base,'public/island');
@@ -66,13 +66,13 @@ function run(){
   s.resetMax();s.G.setStadiumView('outside');s.move(-160,-53.5);await s.step(30000);const out=s.resident();
   assert.ok(out.size>inside.size,'refilled after leaving');assert.ok(s.maxFill()<=40,'paced: chunks uploaded in one 50 ms step '+s.maxFill());
   console.log(`     out +30 s ${out.size} packs ${s.R.areaStats().residentMB.toFixed(1)} MB; max chunks uploaded in one 50 ms step ${s.maxFill()} (the fake slots: no byte pacing in Node)`);});
- await ok('R8 away: 30 s after leaving the west, no west pack beyond FILL_R stays; beacon lines <= 32 chars',async()=>{
+ await ok('R8 away: 30 s after leaving the west, no west pack beyond FILL_R + 40 m stays (Dec 22 2026: 220 in / 260 out, no more coming and going with the camera); beacon lines <= 32 chars',async()=>{
   const s=run();s.S2A.installStadium2Area(L);s.move(-380,-53.5);await s.step(40000);
   const W=s.S2A.westRect(L),A=s.A,isWest=p=>p.area!=='global'&&p.tb&&!(p.tb[0]>W.x1||p.tb[2]<W.x0||p.tb[1]>W.z1||p.tb[3]<W.z0);
   const w0=[...s.resident()].filter(id=>isWest(raw.packs.find(p=>p.id===id))).length;const mbW=s.R.areaStats().residentMB;
   s.move(103,-20);await s.step(60000);
-  const left=[...s.resident()].map(id=>raw.packs.find(p=>p.id===id)).filter(p=>isWest(p)&&A.packDistance({...p,tile:p.area},103,-20)>A.FILL_R);
-  assert.deepEqual(left.map(p=>p.id),[],'west packs left beyond FILL_R');
+  const left=[...s.resident()].map(id=>raw.packs.find(p=>p.id===id)).filter(p=>isWest(p)&&A.packDistance({...p,tile:p.area},103,-20)>A.FILL_R+s.S2A.AWAY_KEEP);
+  assert.deepEqual(left.map(p=>p.id),[],'west packs left beyond FILL_R + AWAY_KEEP');
   const bl=s.beacons.filter(b=>/^s2w:/.test(b));assert.ok(bl.some(b=>b.startsWith('s2w:-')),'a release beacon');assert.ok(bl.every(b=>b.length<=32),'<= 32 chars');
   console.log(`     at the West station ${w0} west packs ${mbW.toFixed(1)} MB -> square +60 s ${s.R.areaStats().residentMB.toFixed(1)} MB; beacons: ${bl.slice(0,4).join(' | ')}`);});
  await ok('L2: the approach to the West station prepares once (stadiumPrepare outside + the s2-west viewer); arrival drops the viewer',async()=>{
@@ -88,7 +88,7 @@ function run(){
   assert.match(r('lib/town/prebuiltIsland.ts'),/R\.mod\?\.s2Area\(\{areaPolicy,areaViewer,packDistance,KEEP_R,FILL_R,beacon,areaStats\}\)/);assert.match(r('lib/town/stadium2/mount.ts'),/export const s2Area=\(d:S2AreaDeps\)=>installStadium2Area\(S2Land,d\)/);/* stadium-merge2: the deps go in through the bowl's chunk (no import() of its own in first-load) */
   assert.match(r('components/Town.tsx'),/if\(to==='stadium'\|\|to==='station-west'(\|\|to==='station-stadium')?\)S2G\(\)\?\.hub\?\.prepAsk\('map'\);/);/* stadium-fix1: the join kept S1's prepareStadium('map') (it reaches the land's prepare through setStadiumPrepare) */
   assert.match(r('components/Town.tsx'),/shoreFoam\.update\(active&&!s2In\(\)\?dt:0/);
-  assert.match(r('lib/town/world.ts'),/if\(s2F1Step\(\)\)return;train\?\.update\(camera\)/);/* stadium-fix1: the join's ONE inside gate (mount.ts f1Setup) */
+  assert.match(r('lib/town/world.ts'),/if\(s2F1Step\(\)\)(?:return;|\{if\(!westShown\)\{[^}]*\}return;\})train\?\.update\(camera\)/);/* Dec 22 2026: stale since aa7d0d763 (the west is shown first, then the same return) *//* stadium-fix1: the join's ONE inside gate (mount.ts f1Setup) */
   /* stadium-fix6: F1 also hides the island-wide extras inside (fishing posts + their shadow, floats, the old orchard's fruit): each
    * name must still be the one its maker gives (a rename would silently bring ~34k phone triangles back inside the bowl) */
   assert.match(r('lib/town/stadium2/mount.ts'),/F1_EXTRA_NAMES:readonly string\[\]=\['fishing-posts','fishing-floats','stadium-orchard-fruit'\]/);

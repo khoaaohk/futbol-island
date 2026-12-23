@@ -47,18 +47,18 @@ const inside=(c,boxes)=>boxes.some(B=>Math.abs(c.x-B.x)<B.w/2&&Math.abs(c.z-B.z)
 function settle(ctx,p,aspect,n=45,o){const a=rig(ctx,aspect);a.frame(1/30,p,o);a.d.setView('behind',true);let cam;for(let i=0;i<n;i++)cam=a.frame(1/30,p,o);return {cam,a};}
 /* a train standing at a station: its two cars centred on the stop (car pitch CAR_LENGTH + CAR_GAP), through index.ts fillCars with the
    train system's matrix contract (carMatrixOf: makeBasis(x, y, z axes) + setPosition at the rail top between the bogies) */
-function standingCars(st,shift=0){const s0=st.s+shift+(TS.CAR_LENGTH+TS.CAR_GAP)/2+TS.CAR_LENGTH/2;
+function standingCars(st,shift=0,join=false){const s0=st.s+shift+(TS.CAR_LENGTH+TS.CAR_GAP)/2+TS.CAR_LENGTH/2;
  const Tr={states:[{}],carMatrixOf(k,c,out){const sc=s0-c*(TS.CAR_LENGTH+TS.CAR_GAP)-TS.CAR_LENGTH/2,a=TT.trackAt(sc+CM.BOGIE_HALF),b=TT.trackAt(sc-CM.BOGIE_HALF),ya=TT.bedAt(L.profile,sc+CM.BOGIE_HALF)+CM.RAIL_TOP,yb=TT.bedAt(L.profile,sc-CM.BOGIE_HALF)+CM.RAIL_TOP;
   const z=new T.Vector3(a.x-b.x,ya-yb,a.z-b.z).normalize(),y=new T.Vector3(0,1,0),x=new T.Vector3().crossVectors(y,z).normalize();y.crossVectors(z,x);out.makeBasis(x,y,z);out.setPosition((a.x+b.x)/2,(ya+yb)/2,(a.z+b.z)/2);return out;}};
- const c=TT.trackAt(st.s);return I.fillCars(Tr,c.x,c.z,[]);}
+ const c=TT.trackAt(st.s);return I.fillCars(Tr,c.x,c.z,[],-1,join);}
 const STATIONS=TT.TRAIN_STATIONS.map(s=>{const c=TT.trackAt(s.s),n=TT.leftNormal(c.tx,c.tz),top=TT.bedAt(L.profile,s.s)+TT.STATION_PLATFORM_Y;return {...s,cx:c.x,cz:c.z,tx:c.tx,tz:c.tz,nx:n.x*s.side,nz:n.z*s.side,top};});
 const P=(st,u,v)=>({x:st.cx+st.tx*u+st.nx*v,z:st.cz+st.tz*u+st.nz*v});
 const SIZES=[['desk',1440/900],['phone',390/844]];
 
 ok('F1 the copied numbers and the grids match their sources (car size, the walls grid wrap, vending + garden board, chute flag)',()=>{
  assert.equal(PR.CAR_CAM.half,CM.HALF_W);assert.ok(Math.abs(PR.CAR_CAM.top-(CM.ROOF_TOP+.1))<1e-9);assert.equal(PR.CAR_CAM.len,TS.CAR_LENGTH);assert.equal(PR.CAR_CAM.gap,TS.CAR_GAP);assert.equal(TS.TRAIN_CARS,2,'fillCars lays 2 cars a train');
- const s=src('lib/town/camViews/index.ts');assert.ok(s.includes('ctx={walls:withCars(boxGrid([...(w.walls??[]),...vendingCamBoxes(vend),...cb.walls,')&&s.includes('const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land()))')&&s.includes('roofs:boxGrid([...(w.roofObstacles??[]),...cb.roofs,'),'walls = island walls + vending + CAM_BOXES houses (+ cars); eaves = roofs');
- assert.ok(/if\(trainNear\)fillCars\(T as never,P\.x,P\.z,CARS,[^;]*roofRide\?\.k\?\?-1\);else CARS\.length=0;/.test(s),'cars only while a train is near (AUDIT20-FIX 5: not the train under the feet)');
+ const s=src('lib/town/camViews/index.ts');assert.ok(/ctx=\{walls:withCars\(boxGrid\(\[\.\.\.\(w\.walls\?\?\[\]\)\.filter\(seen\)(?:\/\*[^*]*\*\/)?,\.\.\.vendingCamBoxes\(vend\),\.\.\.cb\.walls,/.test(s)/* Dec 22 2026: .filter(seen) = colliders marked noCam (boards, lamps, pots) are solid for the player only */&&s.includes('const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land()))')&&s.includes('roofs:boxGrid([...(w.roofObstacles??[]).filter(seen),...cb.roofs,'),'walls = island walls + vending + CAM_BOXES houses (+ cars); eaves = roofs');
+ assert.ok(/if\(trainNear\)fillCars\(T as never,P\.x,P\.z,CARS,[^;]*roofRide\?\.k\?\?-1,oneOnly\);else CARS\.length=0;/.test(s),'cars only while a train is near (AUDIT20-FIX 5: not the train under the feet; ONE-ARM: the two cars joined with the single arm only)');
  assert.ok(/sign\('COMMUNITY GARDEN',13,1\.1,207,2\.5,5\.5,/.test(src('lib/town/world.ts')),'the garden board is where CAM_BOXES has it');
  const gb=I.CAM_BOXES.find(b=>b.name==='garden-sign');assert.ok(gb&&gb.x===207&&gb.z===5.5&&gb.w>=13&&gb.floor<=1.95&&gb.top>=3.05);
  assert.ok(/fr\.chute=\(F as \{jetActions\?/.test(s)&&/jetActions/.test(src('components/Town.tsx')),'the parachute phase read from __fi2.jetActions');
@@ -70,6 +70,15 @@ ok('F2 carPieces: every slice inside the real car volume + 0.2 m, the car covere
   for(const b of arr)for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const x=b.x+sx*b.w/2-10,z=b.z+sz*b.d/2+5,across=Math.abs(-uz*x+ux*z);assert.ok(across<=1.4+.21,'slice corner '+across.toFixed(2));}
   const a=PR.carAxis(arr,10+uz*3,-5-ux*3,8);assert.ok(a&&Math.abs(a.x*ux+a.z*uz)>.999);}});
 
+ok('F2b (Dec 22 2026, single arm) the two cars of a standing train are one closed body: no line across the coupling is free, at every station; without it (camera as it was) there is a window',()=>{
+ const hit=(B,x0,z0,x1,z1)=>{for(let i=0;i<=60;i++){const x=x0+(x1-x0)*i/60,z=z0+(z1-z0)*i/60;if(B.some(b=>Math.abs(b.x-x)<b.w/2&&Math.abs(b.z-z)<b.d/2))return true;}return false;};let open0=0;
+ for(const st of STATIONS)for(const shift of [0,2.5,-3.1]){const A=standingCars(st,shift),B=standingCars(st,shift,true);assert.equal(B.length,A.length+1,'one piece more');const j=B[B.length-1],l=Math.hypot(j.ux,j.uz),nx=-j.uz/l,nz=j.ux/l;assert(Math.hypot(j.w,j.d)<4.2,'as wide as a car, not longer than the gap: '+j.w.toFixed(1)+' x '+j.d.toFixed(1));
+  for(let k=-.3;k<=.3;k+=.05){const x=j.x+j.ux*k,z=j.z+j.uz*k,q=[x+nx*4,z+nz*4,x-nx*4,z-nz*4];assert(hit(B,...q),st.name+': closed');if(!hit(A,...q))open0++;}}
+ assert(open0>10,'the window was there: '+open0);});
+ok('F2c (Dec 22 2026, single arm) the crowns of the trees on the hills are where they are drawn (72 of them stood up to 50 m too high, and the slim ones began 1.5 m too high: one hid the player at the Summit light)',()=>{
+ const S=load('lib/town/summitIsleWorld.ts').SUMMIT_TREE_SITES;let n=0,low=0,wide=0,at='';for(const a of W.assets){if(a.baseY===undefined||!a.visualW||a.kind!=='tree')continue;const t=S.find(t=>Math.abs(t.x-a.x)<.02&&Math.abs(t.z-a.z)<.02);if(!t||!t.rig)continue;
+  const b=I.hillCrown(a.kind,a.x,a.z,a.w/a.visualW,a.visualW,a.baseY,a.canopyHeight),c=t.rig.crown,e=b.floor-(c.y-c.ry),q=b.w/2/(c.rx+Math.hypot(c.x-a.x,c.z-a.z));n++;assert(b.floor>a.baseY+.4&&b.top<a.canopyHeight+.5&&b.floor<b.top-1,'between the ground and its top');if(Math.abs(e)>Math.abs(low)){low=e;at=(t.form||'round')+' '+a.x.toFixed(0)+','+a.z.toFixed(0);}wide=Math.max(wide,q,1/q);}
+ assert(n>=70,'trees: '+n);assert(Math.abs(low)<1.2,'the leaves begin where the camera thinks: off by '+low.toFixed(2)+' m, '+at);assert(wide<2.1,'as wide: '+wide.toFixed(2));const s=src('lib/town/camViews/index.ts');assert(/hillTrees=oneWanted\(\)/.test(s)&&/if\(hillTrees&&a\.baseY!==undefined\)/.test(s),'only with the single arm');console.log('     '+n+' trees, the leaves begin within '+Math.abs(low).toFixed(2)+' m ('+at+'), width within '+wide.toFixed(2)+' x');});
 ok('F3 STATION PLATFORMS with a train standing, all '+STATIONS.length+' stations (Summit Isle reported apart) x 6 spots x 8 headings, desktop + phone: the walker <= 0.35 of the screen height, seen (no car / wall / board between), the lens never inside a car or a box',()=>{
  const rows=[];let worst=0;
  for(const before of process.env.FIX7_BEFORE?[true,false]:[false])for(const [sz,asp] of SIZES){let n=0,big=0,hid=0,ins=0,shs=[];const sum={n:0,big:0,hid:0};

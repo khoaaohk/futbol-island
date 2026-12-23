@@ -85,6 +85,9 @@ export const dressRocks=(items:readonly DressItem[])=>items.filter(i=>i.k==='roc
 /** ... and as things that stand on the beach (island metres) */
 export const dressObstacles=(spot:SandSpot,items:readonly DressItem[])=>items.filter(i=>i.k==='rock'||i.k==='log'||i.k==='trunk').flatMap(i=>i.k==='rock'?[{x:i.x,z:i.z,d:i.s*1.72}]:i.k==='trunk'?[{x:i.x,z:i.z,d:.6}]:[-.4,-.13,.13,.4].map(u=>({x:i.x+Math.cos(i.a)*i.s*u,z:i.z+Math.sin(i.a)*i.s*u,d:.3+.05*i.s}))).map(i=>({...spotToWorld(spot,i.x,i.z),w:i.d,d:i.d,cornerRadius:i.d/2}));
 
+/** CAM-STATION: the boulders for the CAMERA (never for feet): the drawn stone's own size (measured on the geometry by tests/camviews-sand.cjs), so the arm passes over a low one and is never inside one */
+export const dressRocksCam=(spot:SandSpot,items:readonly DressItem[])=>items.filter(i=>i.k==='rock').map(i=>{const sunk=i.q>.85,h=((sunk?.5:.66+.24*i.q)+(sunk?-.06:.12+.1*i.q))*i.s*1.15+.05-.35/* the arm keeps ARM.margin (0.4 m) over a top: without this a 1.45 m stone stood higher than the head and cut the arm to 1.1 m */,d=i.s*2.3;return {...spotToWorld(spot,i.x,i.z),w:d,d,floor:spot.y-1,top:spot.y+h};});
+
 type RGB=readonly [number,number,number];
 const hex=(h:string):RGB=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255) as unknown as RGB,mix=(a:RGB,b:RGB,k:number):RGB=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
 const C={root:hex('#a59a5c'),green:hex('#5f9a45'),tip:hex('#a9c763'),straw:hex('#d9cf8a'),lawn:hex('#5fae45'),lawnTip:hex('#8fd05c'),leaf:hex('#4c9446'),leafB:hex('#79b553'),pink:hex('#e58fc0'),pinkIn:hex('#b9508f'),white:hex('#fbf7ec'),yolk:hex('#f0c443'),stone:hex('#a39a8c'),stoneTop:hex('#c6bcab'),stoneFoot:hex('#6d6456'),

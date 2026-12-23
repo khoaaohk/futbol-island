@@ -9,7 +9,7 @@ const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+String(e&&e.message||e).split('\n').slice(0,6).join('\n  '));}};
 const ctxV=vm.createContext({console,Math,Set,Map,Float64Array,Float32Array,URLSearchParams,location:{search:''}});
 function load(f){const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,mod={exports:{}};
- vm.runInContext('(function(exports,module,require){'+code+'\n})',ctxV)(mod.exports,mod,id=>{if(id==='three')return T;throw new Error('no import '+id);});return mod.exports;}
+ vm.runInContext('(function(exports,module,require){'+code+'\n})',ctxV)(mod.exports,mod,id=>{if(id==='three')return T;if(id==='./oneArm')return load('lib/town/camViews/oneArm.ts');/* Dec 22 2026: core.ts's one import (the single arm) */throw new Error('no import '+id);});return mod.exports;}
 const rd=f=>fs.readFileSync(path.join(base,f),'utf8'),DEG=180/Math.PI,W=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const J=load('lib/town/frame/jetTwist.ts'),C=load('lib/town/camViews/core.ts');
 // the body's heading = its local forward (+z) projected on the ground

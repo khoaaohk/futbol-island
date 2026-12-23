@@ -8,6 +8,7 @@ import IslandSection from './IslandSection';
 import SummitKitSection from './SummitKitSection';
 import FishingSection from './FishingSection';
 import WaterSection from './WaterSection';
+import SandSection from './SandSection';
 import FriendsSection from './FriendsSection';
 import LiveMatchesSection from './LiveMatchesSection';
 import EmoteSection from './EmoteSection';
@@ -387,6 +388,7 @@ export default function AnalyticsDashboard({initial,initialDash,initialRange,sav
      <StadiumSponsorsSection/>
      <div className={dd.mx} data-metric="engagement.summit_kit"><SummitKitSection report={report}/></div>
      <div className={dd.mx} data-metric="engagement.water"><WaterSection report={report}/></div>
+     <div className={dd.mx} data-metric="engagement.sand"><SandSection report={report}>{strip('Sand castle totals',[{key:K.sandMinutes,label:'Minutes building'},{key:K.sandVisits,label:'Visits'},{key:K.sandPeople,label:'People'},{key:K.sandAvg,label:'Time per visit'}])}</SandSection></div>
      <div className={dd.mx} data-metric="engagement.friends"><FriendsSection report={report}/></div>
      <div className={dd.mx} data-metric="engagement.emotes"><EmoteSection report={report}/></div>
      <div className={dd.mx} data-metric="engagement.party_retention"><PartyRetentionCard from={report.from} to={report.to}/></div>

@@ -10,7 +10,7 @@ let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;
 const ctxV=vm.createContext({console,Math,Set,Map,Float64Array,Float32Array,URLSearchParams,location:{search:''}});
 function load(f,ref){const src=ref?require('node:child_process').execSync('git show '+ref+':'+f,{cwd:base}).toString():fs.readFileSync(path.join(base,f),'utf8');
  const code=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,mod={exports:{}};
- vm.runInContext('(function(exports,module,require){'+code+'\n})',ctxV)(mod.exports,mod,id=>{throw new Error('no import '+id);});return mod.exports;}
+ vm.runInContext('(function(exports,module,require){'+code+'\n})',ctxV)(mod.exports,mod,id=>{if(id==='./oneArm')return load('lib/town/camViews/oneArm.ts');/* Dec 22 2026: core.ts's one import (the single arm, no imports of its own) */throw new Error('no import '+id);});return mod.exports;}
 const C=load('lib/town/camViews/core.ts'),WC=load('lib/town/walkControl.ts'),C0=load('lib/town/camViews/core.ts','97fd30b19');
 const TM={walk:{maxSpeed:3.7,acceleration:9,braking:12},bike:{maxSpeed:20,acceleration:7,braking:12}};
 const DEG=180/Math.PI,W=a=>Math.atan2(Math.sin(a),Math.cos(a));

@@ -59,6 +59,7 @@ export const METRIC_INDEX:readonly MetricEntry[]=[
  {id:'engagement.summit_kit',was:'Engagement',label:'Summit Isle and the Kit Shop',tab:'island',where:'Product usage'},
  {id:'engagement.fishing',was:'Engagement',label:'Fishing (and the fishing funnel)',tab:'fishing',where:'Fishing',def:'fishing.funnel_sessions.start'},
  {id:'engagement.water',was:'Engagement',label:'Water and swimming',tab:'island',where:'Product usage'},
+ {id:'engagement.sand',was:'(new)',label:'Sand castles (minutes, visits, people and time per visit at the eight places; since Dec 22 2026)',tab:'island',where:'Product usage',def:'sand.minutes.all'},
  {id:'engagement.friends',was:'Engagement',label:'Friends and parties (incl. relay health)',tab:'island',where:'Product usage',def:'engagement.social'},
  {id:'engagement.emotes',was:'Engagement',label:'Emotes',tab:'island',where:'Product usage',def:'engagement.emotes'},
  {id:'engagement.party_retention',was:'Engagement',label:'Party retention',tab:'island',where:'Product usage'},
