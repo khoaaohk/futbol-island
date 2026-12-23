@@ -65,7 +65,7 @@ function staticImports(src){
  for(const m of s.matchAll(/(?:^|[;\n}])\s*(import|export)\s+(type\s+)?([^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g)){if(m[2])continue;if(m[1]==='export'&&!m[3])continue;out.push(m[4]);}
  return out;
 }
-const isClient=src=>/^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/.test(src);
+const isClient=src=>{let i=0;for(;;){while(/\s/.test(src[i]||''))i++;if(src.startsWith('//',i)){const k=src.indexOf('\n',i);if(k<0)return false;i=k+1;}else if(src.startsWith('/*',i)){const k=src.indexOf('*/',i+2);if(k<0)return false;i=k+2;}else break;}return /^['"]use client['"]/.test(src.slice(i,i+14));};
 function marketingEntries(){
  const out=[];const walk=d=>{for(const e of fs.readdirSync(path.join(ROOT,d),{withFileTypes:true})){const p=d+'/'+e.name;if(e.isDirectory())walk(p);else if(/^(page|layout|error|not-found|template|loading)\.(tsx|ts|jsx|js)$/.test(e.name))out.push(p);}};
  walk('app/(site)');walk('app/es');for(const f of ['app/layout.tsx','app/error.tsx','app/not-found.tsx','app/global-error.tsx'])if(fs.existsSync(path.join(ROOT,f)))out.push(f);
