@@ -1,5 +1,21 @@
 # Performance reference for future Futbol Island updates
 
+## Surf ride prototype (Dec 23 2026, branch `surf-ride`, lab page `/surf-lab` only, local, not deployed, no phone test)
+
+Bean, board, wake, spray, cameras and controls on the surf water (lib/surf/ride*.ts, components/surf/). Nothing in Town imports it. Football
+purpose: waiting for the right wave = timing a run, looking out = scanning; one short line between waves (rideCoach.ts).
+- The ride is a fixed 120 Hz step on the CPU reading `waveShape.waveAt`; no raycasts, no physics engine, no React update per frame (the ring and
+  the clock are written to the page directly). The picture keeps surfWorld's rule: 30 a second on phones, asleep when the tab is hidden.
+- Measured in headless Chrome on a Mac, phone profile 390 x 844 @1: 12 draws and 43,000 triangles in all, about 0.3 ms of script a frame.
+  Chunk size, GPU cost, a real phone and heat: NOT measured. Validation: `tests/surf-ride.cjs`, `scripts/surf/`.
+- Round 2 (waves up to 9 m, jumps and tricks, two friends, a ball, sound, the clear water with reef merged in): headless Chrome on a Mac, 390 px: 13 to 14 draws and
+  47,000 triangles, 15 draws and 52,900 with the friends (they and the ball are ONE instanced draw; the landing mark is one while you fly). Spray: one draw of 260
+  instanced quads. The ride's own wake is gone, the water's trail replaces it. Tricks (`rideTricks.ts`) build a name only when it changes. Sound is WebAudio noise and one
+  sea file, built on the first touch, suspended when hidden. Static page 1,529 kB, 497 kB gzip (three.js and React included). Still NOT measured: GPU cost, a real phone, heat.
+
+### Surf water round 2 (Dec 23 2026, branch `surf-water`, local, not deployed, no phone test)
+Clear water with a reef, the island's comic sky, mist, wake ribbon (lib/surf/surf*.ts; nothing in Town imports it). Still one pass, no screen or depth copy; the reef reads sit in branches with a computed mip level. Added: about 7 MB of painted textures, 1 to 2 draws, about 3.4k triangles. GPU at 4x phone pixels on the Mac: +38 to +65 % (tier 2 +17 to +43 %), about .2 ms of it the island sky. The sky atlas is computed at start on this page (430 ms on the Mac): bake before release. Phone heat: NOT measured.
+
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 
 The stadium bowl casts nothing (its shading is baked), so its 27 m wall had no shadow, while the big screen on its rim threw a lone one on the

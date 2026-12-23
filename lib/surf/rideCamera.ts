@@ -1,0 +1,80 @@
+/**
+ * The surf cameras. One path, driven by where the rider is, not by a timer: waiting (looks out to sea over the surfer's shoulder), chase
+ * (behind and on the open side, the wall ahead), and, as the breaking part comes over the rider, a slide in under the lip to the tunnel
+ * view, always aimed at the bright exit. It goes in and out through the mouth, never through water: `clear` checks every frame against waveAt.
+ * Pure maths (no three.js), so node can test it: water, jumps, exit on screen.
+ */
+import {nearestT,sideView,waveAt,wavePoint} from './waveShape';
+import type {RideSim} from './rideSim';
+type State=RideSim['state'];
+const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v,mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u);
+export const CAMERA={/** Nearest the lens may come to water (m). */clear:.42,/** Fastest swing (rad/s) and slide (m/s, seen from the surfer). */swing:3.1,slide:16} as const;
+/** x of the middle of the way out, y, and the place along the crest where the mouth stands open. */
+export const EXIT={x:.62,y:.5,D:-.75} as const;
+
+const k0=(dt:number,r:number)=>1-Math.exp(-dt*r);
+export function createRideCamera(){
+ const w=wavePoint(),view=[0,0,0,0];
+ const C={x:0,y:3,z:0,/** Where it looks. */lx:0,ly:0,lz:1,fov:64,/** Lean of the picture (rad), a little, with the turn. */roll:0,/** 0..1 how far inside. */inside:0,first:0,cut:true};
+ let pz=0,stray=0,D=2,ride=0,ox=6,oy=2.2,oz=0,dx=-1,dy=0,dz=0,s=.5,wide=0,started=false,firstPerson=false,phase='',breath=0,over=0,fly=0,lift=0,near=0;
+ /** Highest water near x at this D, as a soft hill: the lens starts to climb before the wave is there. */
+ const hill=(De:number,x:number,S:State,over:number)=>{let top=-9;const H=S.spec.H;for(let k=0;k<=26;k++){sideView(De,k/26,S.spec,view);top=Math.max(top,view[1]*H+over-.8*Math.abs(x-view[0]*H));}return Math.max(top,.55);};
+ return{view:C,
+  setFirstPerson(on:boolean){firstPerson=on;},
+  /** The mouth lets you go: the picture opens and steps back for a moment. */
+  breathe(k:number){breath=Math.max(breath,k);},
+  update(S:State,dt:number,aspect:number,reduced:boolean){
+   const H=S.spec.H,dir=S.spec.dir,tall=aspect<.8,P=S.pos;dt=Math.min(dt,.05);
+   const cut=!started||phase!=='back'&&S.phase==='back';phase=S.phase;
+     const on=S.phase==='ride'||S.phase==='air'||S.phase==='popup'||S.phase==='lift'||S.phase==='fall'||S.phase==='paddle'&&S.eta<1.1&&S.eta>-.1&&!S.letGo;
+   breath=Math.max(0,breath-dt/1.5);fly+=((S.phase==='air'?1:0)-fly)*k0(dt,4.5);
+   // A big wave is seen from far behind and low down at its foot, so it stands over you; a small one from close by.
+   const big=ease((H-2.8)/5.4),wide1=reduced?0:ease(Math.min(1,breath*1.6));
+   ride=cut?0:clamp(ride+(on?dt/1.15:-dt/1.5),0,1);
+   const k=(r:number)=>cut?1:1-Math.exp(-dt*r);
+   D+=(S.D-D)*k(on?16:20);s+=(clamp(S.s,0,.9)-s)*k(4);
+   // How far in under the lip: only the place decides, so the way in and the way out are the same line.
+   const tube=on&&S.spec.hollow>=.6&&S.phase!=='fall';
+   const into=tube?ease((.42-D)/.66):S.phase==='fall'?C.inside:0;C.inside=cut?0:into;
+   const close=tube?ease((.6-D)/.7):into,deep=ease((-.15-D)/1.5),r=ease(ride);
+   // From the surfer: waiting | chase | tunnel.
+   const low=ease(close*1.7);const back=(tall?6.1:5.4)+(tall?5.6:4.6)*big+(tall?3.2:2.4)*fly*(1-into),ex=mix(mix(tall?6.6:6.2,mix((tall?4.9:5.2)+2.1*big-P.x*.4,3.4+1.6*big-P.x,close),r),mix(Math.max(.42*(H/2.6),Math.min(2,P.x*.6+.55)),.42*(H/2.6),deep)-P.x,into),ey=mix(mix(2.05,mix(2.45+.3*s-P.y*.5,1.9-P.y*mix(.5,.78,big),Math.max(big,.8*fly)),r),1.2*(H/2.6)-P.y,low);
+   const gap=mix(clamp((Math.min(D,S.D+(S.D-D)*1.6)+.94)*H,Math.min(2.5,.8*H),back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into),ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,(tall?4:3.4)*ease(into*1.7-.2)),into>.5?room:gap)):gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),r);
+   // Looking at: the horizon behind the surfer | the wall ahead | the exit.
+   const lz=dir*(EXIT.D-S.D)*H;
+   const ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x-(tall?.5:.2),deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(tall?2.3:.8,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);
+   // Out in front of the wave, or falling: look at the surfer first.
+   stray+=((S.phase==='fall'?1:Math.max(ease((.12-S.s)/.35)*close,.8*S.foamNear*into))-stray)*k(8);let tx0=mix(ax,S.phase==='fall'?0:-P.x*.2,stray);const ty0=mix(ay,S.phase==='fall'?.35:.7,stray);let tz0=mix(az,dir*.5,stray*.9);const w0=S.watch.k*(1-into)*(1-stray)*r;tx0=mix(tx0,(S.watch.x-P.x)*.5+(tall?.5:-.2),w0*.9);tz0=mix(tz0,S.watch.z*.5,w0*.9);
+   const q=k(into>0&&into<1?45:14);let nx=ox+(ex-ox)*q,ny=oy+(ey-oy)*q,nz=oz+(ez-oz)*q;
+   if(!cut){const m=Math.hypot(nx-ox,ny-oy,nz-oz),most=CAMERA.slide*dt;if(m>most){const f=most/m;nx=ox+(nx-ox)*f;ny=oy+(ny-oy)*f;nz=oz+(nz-oz)*f;}}
+   ox=nx;oy=ny;oz=nz;
+   let x=P.x+ox,y=P.y+oy;let z=P.z+oz,De=S.D+dir*oz/H;
+   // Never in the water: over the hill outside, in the middle of the tunnel inside.
+   {const need=Math.max(0,hill(De,x,S,.75+1.9*(1-r))-14*close-y);lift=cut?need:need>lift?Math.min(need,lift+24*dt):Math.max(need,lift-(on&&S.phase!=='paddle'?20:7)*dt);y+=lift;}// waiting: down again softly, also when that wave has gone
+
+   // A wave that rolls by between you and the lens: look over it, up in time and down again once it has passed under the camera.
+   over+=(((S.letGo||S.missed>0)&&!on?ease((6.5-S.x)/4.5)*ease((S.x+ex+4)/3.5):0)-over)*k(5);y+=over*(1.5*H+.6)*(1-r);
+   y=Math.max(y,.4);
+   const eye=firstPerson&&S.inTunnel&&S.phase==='ride'&&S.s>.14?1:0;C.first+=((eye?1:0)-C.first)*k(5);if(C.first<.002)C.first=0;
+   if(C.first>0){// the surfer's own eyes, a little ahead of the face
+    const f=ease(C.first),n=S.normal,hx=P.x+(n.x*.55+0)*1.15+S.nose.x*.25,hy=P.y+(n.y*.5+.5)*1.2+S.nose.y*.25,hz=P.z+n.z*.6+S.nose.z*.25;x=mix(x,hx,f);y=mix(y,hy,f);z=mix(z,hz,f);De=S.D+dir*(z-P.z)/H;}
+   // A fall: the lens stays where it was and lets you roll by.
+   if(S.phase==='fall'&&!cut){x=C.x;y=C.y;const g=(pz-C.z)*dir,want=Math.max(g,Math.min(3.2,room));z=P.z-dir*(g+(want-g)*k(5));De=S.D+dir*(z-P.z)/H;}
+   C.z=z;pz=P.z;
+   for(let i=0;i<3;i++){const t=nearestT(De,x,y,S.spec,.02,1);waveAt(De,t,S.waveTime,S.spec,w);const n=1/(Math.hypot(w.normal.x,w.normal.y)||1),vx=w.normal.x*n,vy=w.normal.y*n,away=(x-w.pos.x)*vx+(y-w.pos.y)*vy;
+    if(away<CAMERA.clear){x+=vx*(CAMERA.clear-away);y+=vy*(CAMERA.clear-away);}else break;}
+   C.x=x;C.y=y;
+   let tx=P.x+tx0-C.x,ty=P.y+ty0-C.y,tz=P.z+tz0-C.z;const l=1/(Math.hypot(tx,ty,tz)||1);tx*=l;ty*=l;tz*=l;
+   // Whatever happens, the surfer stays in the picture: the look turns only as far away from them as the picture is wide.
+   {const sx=P.x-C.x,sz=P.z-C.z,a=Math.atan2(tz*sx-tx*sz,tx*sx+tz*sz),most=Math.atan(Math.tan(C.fov*Math.PI/360)*aspect*mix(mix(tall?.5+.12*S.watch.k:.7,.62,close)*(1-.4*fly),1-.25*S.foamNear,into)),q=(Math.abs(a)>most?a-Math.sign(a)*most:0)*Math.max(0,1-C.first*8);if(q){const c=Math.cos(q),n=Math.sin(q),nx=tx*c+tz*n;tz=tz*c-tx*n;tx=nx;}}
+   // While you fly, the place where you come down stays in the picture, above the help line and the button.
+   if(fly>.02&&S.phase==='air'){const L=S.landing,f=Math.hypot(tx,tz)||1,far=((L.x-C.x)*tx+(L.z-C.z)*tz)/f;if(far>1){const want=Math.atan2(L.y-C.y,far)+Math.atan((tall?.25:.35)*Math.tan(C.fov*Math.PI/360)),have=Math.atan2(ty,f);if(have>want){const a=have+(want-have)*ease(fly*1.4),c=Math.cos(a)/f;tx*=c;tz*=c;ty=Math.sin(a);}}}
+   if(cut){dx=tx;dy=ty;dz=tz;}else{const g=k(9+9*close);let vx=dx+(tx-dx)*g,vy=dy+(ty-dy)*g,vz=dz+(tz-dz)*g;const m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;
+    const turn=Math.acos(clamp(vx*dx+vy*dy+vz*dz,-1,1)),most=CAMERA.swing*dt;if(turn>most){const f=most/turn;vx=dx+(vx-dx)*f;vy=dy+(vy-dy)*f;vz=dz+(vz-dz)*f;const e=1/Math.hypot(vx,vy,vz);vx*=e;vy*=e;vz*=e;}dx=vx;dy=vy;dz=vz;}
+   C.lx=C.x+dx;C.ly=C.y+dy;C.lz=C.z+dz;
+   wide+=((reduced?0:clamp((S.v/S.spec.peelSpeed-1)*7,0,5)+into*5)-wide)*k(2.4);
+   // Where the way in under the lip is narrow the lens comes close: then it opens, so board and bean fit.
+   near+=((on&&!C.first?clamp((4-Math.hypot(P.x-C.x,P.y+.6-C.y,P.z-C.z))/1.6,0,1)*(1-.6*deep):0)-near)*k(7);C.fov=(tall?66:50)+wide+7*wide1+(tall?15:10)*near;{const want=reduced||C.first>.1?0:clamp(-S.thRate*.028*dir,-.09,.09)*(1-into)*(S.phase==='ride'?1:0);C.roll+=clamp((want-C.roll)*k(3.2),-.35*dt,.35*dt);if(cut)C.roll=0;}C.cut=cut;started=true;
+  },
+ };
+}
