@@ -166,11 +166,15 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    uCream:{value:col(C.cream)},uGold:{value:col(C.gold)},uInk:{value:col(C.ink)},uRim:{value:col(C.rim)},uGrid:{value:col(C.grid)}}]),vertexShader:SPHERE_VS,fragmentShader:SPHERE_FS});}
  function makeGlowMat(){return new T.ShaderMaterial({name:'s2-globe-glow',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
    uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)},uBeam:{value:col(C.beam)},uLandC:{value:col(C.land)},uSea:{value:col(C.ocean)}},vertexShader:GLOW_VS,fragmentShader:GLOW_FS});}
+ /* perf-dec23b: the paint itself stays whole (above), but its letters are met one size a frame before it: the face's first use at each size was
+    most of the 142 ms stop at the stadium. Drawn on the map half, which the paint fills black first */
+ const LETTERS:readonly (readonly [number,string])[]=[[104,'FUTBOL ISLAND'],[34,'PLAYERS FROM ALL OVER THE WORLD ★ FUTBOL ISLAND'],[30,'COUNTRIES PLAYER VISITS GAMES PLAYED MINUTES CARDS COLLECTED: 0123456789,…'],[64,'0123456789,…'],[22,'COUNTRIES PLAYER VISITS GAMES PLAYED MINUTES CARDS COLLECTED:'],[16,'Tap to see more']];let letters=0;
  // ---- paced preparation: one step per animation frame (uploads, builds and links spread over calm frames, never at first sight) ----
  const tick=()=>{raf=0;if(gone)return;const t0=performance.now();let wait=false;
   if(step===0){/* globe-ios: the atlas's font ready first (fillText with a font still loading draws a fallback / nothing on iOS); <= 300 ms, then the UI sans; a font that lands later redraws (fonts 'loadingdone') */
    if(fontWait===0){fontWait=1;const fs=(document as Document&{fonts?:FontFaceSet}).fonts;const go=()=>{fontWait=2;};if(!fs)go();else{Promise.race([fs.load(font(104),'FUTBOL ISLAND').then(()=>fs.ready),new Promise(r=>setTimeout(r,300))]).then(go,go);}}
-   if(fontWait<2){raf=requestAnimationFrame(tick);return;}}
+   if(fontWait<2){raf=requestAnimationFrame(tick);return;}
+   if(letters<LETTERS.length){const [px,s]=LETTERS[letters++];g.font=font(px);g.fillStyle='#000';g.textBaseline='middle';g.textAlign='left';g.fillText(s,0,66);raf=requestAnimationFrame(tick);return;}}
   else if(step===1){map=new T.CanvasTexture(canvas);map.name='s2-globe-atlas';map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;
    map.anisotropy=1;map.generateMipmaps=false;map.minFilter=T.LinearFilter;/* 1024 x 512 RGBA8 = 2 MB on the GPU, no mip chain (the owner's memory limit) */uni.uMap.value=map;}
   else if(step===2){if(!pond&&pondTries<10&&!seekPond(2)){raf=requestAnimationFrame(tick);return;}/* round4-Q6: the pond's material, a slice a frame */
