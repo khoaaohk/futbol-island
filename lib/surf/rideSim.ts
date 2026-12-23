@@ -186,7 +186,7 @@ export function createRideSim(o:RideOptions={}){
  function dive(i:RideInput,dt:number){
   const H=S.spec.H,c=waveSpeed(H),K=S.duck,own=duck.step(S.x,S.D,H,c,!!i.dive||i.hold,dt);S.paddling=0;S.ring=0;
   // the breaking part comes over you while you are down: that is the picture you dive for
-  if(!K.guest)catchD+=clamp((K.passed?1.6:K.rise>=0?3.2:K.lead<1?-1.05:catchD)-catchD,-2.8*dt,(K.passed?1.2:5)*dt);
+  if(!K.guest)catchD+=clamp((K.passed?1.6:K.rise>=0?3.2:K.lead<1.05?(K.grade?-1.95:-1.05)/* not before the moment is judged */:catchD)-catchD,-3.1*dt,(K.passed?1.2:5)*dt);
   S.x+=(own-c)*dt;S.seaX+=c*dt;approach();S.eta=(S.x-best())/c;turnTo(PI/2,7,dt);
   if(K.over>.35&&!diveOver){diveOver=true;say('duckOver',K.rolled>.1?1:.7);}if(K.rolled>.3&&!diveRolled){diveRolled=true;say('duckRolled',1);}
   const sunk=ease(Math.min(1,K.k*1.5));place(tAtX(S.x));const flat=S.pos.y,N=S.normal,V=S.nose;

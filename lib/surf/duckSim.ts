@@ -39,6 +39,7 @@ export const deepOf=(H:number)=>.3*H+1.15;
 export const reachOf=(D:number,H:number)=>(D<.6?1.85:1.25)*H,goneOf=(H:number)=>-.75*H;
 
 export function createDuck(){
+ let soon=DUCK.clean[0];
  const K:DuckState={k:0,deep:1.5,pitch:0,t:0,rise:-1,over:0,rolled:0,grade:'',lead:99,now:false,dives:0,cleans:0,guest:false,passed:false};
  let up:number=DUCK.up,k0=0,hit=false,rolling=-1,held=false,near=false,after=0;
  /** Seconds until the wave is at a surfer who lies still. */
@@ -46,12 +47,12 @@ export function createDuck(){
  return{state:K,
   /** Every frame before the dive: is there something to dive under now? */
   watch(x:number,D:number,H:number,c:number){K.lead=x>goneOf(H)?lead(x,D,H,c):99;K.now=K.lead<DUCK.clean[1]*.8&&K.lead>DUCK.clean[0]*.8;},
-  begin(H:number){K.dives++;K.k=k0=0;K.pitch=0;K.t=0;K.rise=-1;K.over=K.rolled=0;K.grade='';K.passed=false;K.deep=deepOf(H);up=DUCK.up+.09*Math.max(0,H-2.8);/* a longer way up behind a big one */hit=false;rolling=-1;held=true;near=false;after=0;},
+  begin(H:number){K.dives++;soon=DUCK.clean[0]-.03*Math.max(0,H-2.8);/* the lip of a big one is over you sooner */K.k=k0=0;K.pitch=0;K.t=0;K.rise=-1;K.over=K.rolled=0;K.grade='';K.passed=false;K.deep=deepOf(H);up=DUCK.up+.09*Math.max(0,H-2.8);/* a longer way up behind a big one */hit=false;rolling=-1;held=true;near=false;after=0;},
   /** One step. Returns your own speed over the sea bed (m/s, + = to the beach); `end` is true when you are on the board again. */
   step(x:number,D:number,H:number,c:number,hold:boolean,dt:number):number{
    K.t+=dt;if(!hold)held=false;const gone=goneOf(H),left=lead(x,D,H,c),wave=x>gone&&left<1.1;K.lead=x>gone?left:99;K.now=false;
    if(!hit&&!K.passed&&x>gone&&left<=0){// it is here: were you ready?
-    hit=true;near=true;const at=K.t;K.grade=K.rise>=0||K.k<.3?at<.8?'late':'early':at>=DUCK.clean[0]&&at<=DUCK.clean[1]+.25?'clean':'good';
+    hit=true;near=true;const at=K.t;K.grade=K.rise>=0||K.k<.3?at<.8?'late':'early':at>=soon&&at<=DUCK.clean[1]+.25?'clean':'good';
     if(K.grade==='late'||K.grade==='early')rolling=0;}
    if(x<=gone&&!K.passed){K.passed=near;if(K.passed&&K.grade==='')K.grade='free';}
    const over=x>gone-.9*H&&x<2.1*H&&left<1.2;K.over+=((over?Math.exp(-Math.pow((x/H-.55)/1.05,2)):0)-K.over)*(1-Math.exp(-dt*9));
