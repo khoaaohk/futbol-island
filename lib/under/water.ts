@@ -14,13 +14,13 @@ const MOOD:[number,string,string,string,string][]=[
  [0,'#23b7cf','#9df3f0','#0f8fb4','#8feedd'],
  [5,'#139fc6','#6fe6ee','#0a6fa6','#7fe6dc'],
  [12,'#0b78b4','#3fc3e2','#074c8c','#58c9d6'],
- [21,'#0a4f93','#2191cb','#06306c','#2f8fc0'],
- [30,'#0a3478','#1568ab','#071f52','#1f6aa8'],
+ [21,'#08458a','#1d86c4','#062a62','#2b86ba'],
+ [29,'#071f58','#0f559a','#06153f','#1a5c98'],
 ];
 const KEYS=MOOD.map(m=>({d:m[0],a:lin(m[1]),u:lin(m[2]),l:lin(m[3]),g:lin(m[4])}));
 export function waterUniforms(){return {
  uCam:{value:new T.Vector3()},uTime:{value:0},uTex:{value:null as T.Texture|null},uCarpet:{value:null as T.Texture|null},uSwell:{value:null as T.Texture|null},uSunDir:{value:SUN.clone()},uSlant:{value:new T.Vector2(SUN.x/SUN.y,SUN.z/SUN.y)},
- uAhead:{value:new T.Vector3()},uUp:{value:new T.Vector3()},uDown:{value:new T.Vector3()},uGlow:{value:new T.Vector3()},uRay:{value:1},uBeam:{value:new T.Vector4(0,0,1,1)},uDiver:{value:new T.Vector3(0,-99,0)},uSight:{value:SIGHT},
+ uAhead:{value:new T.Vector3()},uUp:{value:new T.Vector3()},uDown:{value:new T.Vector3()},uGlow:{value:new T.Vector3()},uRay:{value:1},uBeam:{value:new T.Vector4(0,0,1,1)},uDiver:{value:new T.Vector3(0,-99,0)},uSight:{value:SIGHT},uLampAt:{value:new T.Vector4(0,-99,0,0)},uLampCol:{value:new T.Vector3(.10,.55,.75)},
 };}
 export type WaterUniforms=ReturnType<typeof waterUniforms>;
 /** The water's colours for an eye `depth` metres down (above the water: the bright sea seen from the air). */
@@ -34,14 +34,14 @@ const R1=new T.Vector3(),N1=new T.Vector3();
 export function setBeams(U:WaterUniforms,f:T.Vector3){R1.set(-f.z,0,f.x).normalize();N1.crossVectors(R1,SUN).normalize();let k=N1.dot(f);if(k<0){N1.negate();k=-k;}U.uBeam.value.set(N1.x,N1.y,N1.z,Math.max(.25,k));}
 /** `rays` = how many layers of sun rays a pixel looks up (3, 2 or 0). */
 export const WATER_GLSL=(rays=3)=>/* glsl */`
-uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uDiver;uniform float uTime,uRay,uSight;uniform vec2 uSlant;uniform vec4 uBeam;uniform sampler2D uTex;
+uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt;uniform vec3 uLampCol;uniform vec2 uSlant;uniform vec4 uBeam;uniform sampler2D uTex;
 vec3 waterTint(vec3 d){
  vec3 c=mix(uAhead,uUp,smoothstep(.02,.95,d.y));c=mix(c,uDown,smoothstep(.0,-.8,d.y));
  float s=max(dot(d,uSunDir),0.);return c+uGlow*(s*s*.10+pow(s,9.)*.42);}
 float shaft(vec3 p){vec2 q=p.xz-uSlant*p.y;float m=texture2D(uTex,q*.047+vec2(uTime*.0030,-uTime*.0021)).g;return smoothstep(.52,.66,m)*exp(p.y*.050);}
 // Each layer is a sheet that holds the sun's own direction, so a beam stays one long straight beam (uBeam: the sheet's normal, setBeams).
 float sunRays(vec3 d,float w){float r=0.,k=uBeam.w/max(dot(d,uBeam.xyz),.12);
-${[[6,.24],[14,.38],[29,.46]].slice(0,rays).map(([t,k])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.)r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p)*smoothstep(0.,2.,-p.y);}`).join('\n')}
+${[[6,.24],[14,.38],[29,.46]].slice(0,rays).map(([t,k])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.)r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p)*smoothstep(0.,6.5,-p.y);}`).join('\n')}
  return r*uRay;}
 vec3 inWater(vec3 col,vec3 p){
  vec3 v=p-uCam;float L=length(v);vec3 d=v/L;
@@ -59,8 +59,9 @@ float lightNet(vec3 p){
 vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  float nl=dot(n,uSunDir),b=smoothstep(-.12,.10,nl)*.5+smoothstep(.38,.56,nl)*.5;vec3 sun=exp(p.y*vec3(.058,.030,.024));
  float L=distance(p,uCam),lamp=exp(-L*.055);
- vec3 amb=mix(uDown*.30+.17,uUp*.26+.36,n.y*.5+.5)*(.50+.50*sun);
- vec3 l=amb*ao+sun*vec3(1.24,1.04,.84)*(b*(.60+lightNet(p)*1.5))*mix(ao,1.,.35)+vec3(.74,.54,.42)*lamp*(1.-sun.r)*(.45+.55*max(n.y*.4+.6,0.))*ao;
+ vec3 amb=mix(uDown*.30+.23,uUp*.26+.36,n.y*.5+.5)*(.50+.50*sun);
+ vec3 l=amb*ao+sun*vec3(1.24,1.04,.84)*(b*(.60+lightNet(p)*1.5))*mix(ao,1.,.35)+vec3(.74,.54,.42)*lamp*(1.-sun.r)*exp(p.y*.012)*(.45+.55*max(n.y*.4+.6,0.))*ao;
+ vec3 g=p-uLampAt.xyz;l+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.22));}
 #include <common>
 `.replace('#include <common>','');

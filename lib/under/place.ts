@@ -10,7 +10,9 @@ import {floorNormalAt,hills,seaDepthAt,placeMask} from './seaFloor';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
 import {encodePiece,type Thing} from './tile';
+import {Vector3} from 'three';
 import {dice} from './shapes';
+import {wreckFrames} from './wrecks';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,START,STERN,VENTS} from './stretch';
 
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -72,9 +74,9 @@ export function placeThings(i:number,j:number):Thing[]{
  for(const [x,z,s,st] of [[-15,30,2.3,1.5],[-19,33,1.5,1.2],[11,27,1.7,1.1],[-38,40,2.8,1.7],[-34,44,1.8,1],[6,57,2.6,1.5],[10,61,1.7,1],[-5,78,2.7,1.8],[-36,80,3.2,1.6],[25,2,2,1.4],[29,-6,1.6,1],[31,24,2.4,1.5],[58,14,2.6,1.7],[-24,-8,2,1.4],[-28,4,1.6,1]] as const){
   const x1=ORIGIN.x+x,z1=ORIGIN.z+z;put('rock',x1,z1,s,H.teal,H.pink,{sink:.14,st,lean:.2});
   for(let m=0;m<5;m++){const a=r()*6.283,q=s*(.95+r()*.4);put((['fan','tubes','lettuce','stag','heap'] as const)[m],x1+Math.cos(a)*q,z1+Math.sin(a)*q,.8+r()*.5,of(WARM),of(COOL));}}
- // 5. What the sea has planted on the wreck in the bay (heights over the floor: its decks).
- {const c=Math.cos(STERN.yaw),n=Math.sin(STERN.yaw),fy=-seaDepthAt(ORIGIN.x+STERN.x,ORIGIN.z+STERN.z);for(const [u,v,y,id,s] of [[-6.5,2.2,4.3,'fan',.9],[-3.2,2.5,4.35,'tubes',.8],[1.8,2.5,4.4,'fan',1],[4.6,2.3,4.4,'lettuce',.7],[-1,2.6,4.35,'stag',.8],[6.7,2,4.4,'tubes',.7]] as const)
-  put(id,ORIGIN.x+STERN.x+n*u+c*v,ORIGIN.z+STERN.z+c*u-n*v,s,of(WARM),of(COOL),{y:fy+y,lean:0});
+ // 5. What the sea has planted on the wreck in the bay (in the ship's own frame: across, height, along).
+ {const c=Math.cos(STERN.yaw),n=Math.sin(STERN.yaw),f=wreckFrames((x,z)=>-seaDepthAt(ORIGIN.x+x,ORIGIN.z+z)).stern,at=new Vector3();for(const [u,v,y,id,s] of [[-3.1,2.3,4.2,'fan',.9],[-2,-2.2,4.2,'tubes',.8],[1.8,2.4,4.2,'fan',1],[4.2,-2.4,4.2,'lettuce',.7],[.4,-2.4,4.2,'stag',.8],[3.6,2.3,4.2,'anemone',.9],[-6.4,1.2,6.6,'lettuce',.7],[-4.8,-1.4,6.6,'fan',.7]] as const){at.set(v,y,u).applyMatrix4(f);
+  put(id,ORIGIN.x+at.x,ORIGIN.z+at.z,s,of(WARM),of(COOL),{y:at.y,lean:0});}
   for(const [u,v,s] of [[10.5,1.5,.9],[11.8,-1.2,.8],[12.6,.6,1],[9.4,-4.4,.8],[-3,-5.2,.9],[13.8,2.6,.7]] as const)put('crate',ORIGIN.x+STERN.x+n*u+c*v,ORIGIN.z+STERN.z+c*u-n*v,s,0,0,{sink:.14,lean:1.1});}
  return out;}
 

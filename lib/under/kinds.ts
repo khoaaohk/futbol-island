@@ -4,7 +4,7 @@ export const KINDS=[
  {id:'rock',see:66,near:11,r:1.05},{id:'heap',see:62,near:9,r:1.35},{id:'bouquet',see:62,near:9,r:1.35},{id:'stag',see:42,near:8,r:.8},
  {id:'table',see:50,near:9,r:1},{id:'tubes',see:42,near:9,r:.55},{id:'fan',see:50,near:12,r:.7},{id:'brain',see:42,near:9,r:.75},
  {id:'lettuce',see:44,near:11,r:.75},{id:'anemone',see:32,near:9,r:.45},{id:'grass',see:24,near:0,r:.4},{id:'kelp',see:62,near:13,r:.6},
- {id:'star',see:15,near:0,r:.2},{id:'glow',see:58,near:12,r:.5},{id:'buds',see:22,near:0,r:.4},{id:'crate',see:50,near:9,r:.6},
+ {id:'star',see:15,near:0,r:.2},{id:'glow',see:58,near:12,r:.5},{id:'buds',see:22,near:0,r:.4},{id:'crate',see:46,near:19,r:.6},
 ] as const;
 export type KindId=(typeof KINDS)[number]['id'];
 export const kindOf=(id:KindId)=>KINDS.findIndex(k=>k.id===id);

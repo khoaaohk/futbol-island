@@ -32,7 +32,7 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 
  gl_FragColor=vec4(c,clamp(.34+f*.8+smoothstep(3.,46.,L)*.62,0.,1.));${FINISH}}`});
  const back=new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vD;
 void main(){vec3 d=normalize(vD);vec3 c;
- if(uCam.y>0.&&d.y>-.004){float h=max(0.,d.y);c=mix(${glColor('#d5f2fa')},${glColor('#3f9fe6')},pow(h,.6));vec2 q=d.xz/(h+.16);float cl=smoothstep(.52,.66,texture2D(uTex,q*.075+uTime*.0006).g*.7+texture2D(uTex,q*.21).g*.3)*smoothstep(.02,.2,h);c=mix(c,vec3(1.),cl*.85);c+=vec3(1.,.9,.7)*pow(max(0.,dot(d,uSunDir)),260.)*2.;}
+ if(uCam.y>0.&&d.y>-.004){float h=max(0.,d.y);c=mix(${glColor('#cdf1ff')},${glColor('#1f8fee')},pow(h,.55))*1.12;vec2 q=d.xz/(h+.16);float cl=smoothstep(.52,.66,texture2D(uTex,q*.075+uTime*.0006).g*.7+texture2D(uTex,q*.21).g*.3)*smoothstep(.02,.2,h);c=mix(c,vec3(1.25),cl*.9);c+=vec3(1.,.9,.7)*pow(max(0.,dot(d,uSunDir)),260.)*2.;}
  else{c=waterTint(d)+(uGlow*.75+.08)*sunRays(d,uSight);}
  gl_FragColor=vec4(c,1.);${FINISH}}`});
  const a=new T.Mesh(plane,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);
