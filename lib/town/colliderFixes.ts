@@ -45,11 +45,11 @@ function trunks(list:readonly Box[],assets:readonly {kind?:string;x:number;z:num
   o.w=o.d=o.w-2*(TRUNK_BUILT-TRUNK_AIR);o.cornerRadius=o.w/2;o.trunk=true;if(f){o.x+=f[2]/100;o.z+=f[3]/100;}}
 }
 /** Boxes far bigger than what is drawn in them (a market stall: 7 x 6 m round four posts and a counter): the old box goes, the boxes of what is
- *  drawn come. The rows of one island variant find nothing in the other. */
+ *  drawn come. The rows of one island variant find nothing in the other. A third entry: big closed boulders, which the camera must not enter. */
 function swap(list:Box[],swaps:ColliderFixes['swaps']){
  const at=new Map<number,ColliderFixes['swaps'][number][]>(),come:Box[]=[];for(const s of swaps){const k=s[0][0]*2e5+s[0][1],l=at.get(k);if(l)l.push(s);else at.set(k,[s]);}
  let n=0;for(const o of list){const s=o.pocket||o.trunk||o.noCam?undefined:at.get(key(o.x,o.z))?.find(([b])=>Math.abs(o.w*100-b[2])<.6&&Math.abs(o.d*100-b[3])<.6);
-  if(!s)list[n++]=o;else for(const r of s[1])come.push(o.train?{...rowBox(r),train:true}:rowBox(r));}
+  if(!s)list[n++]=o;else for(const r of s[1]){const b=rowBox(r);if(s[2])delete b.noCam;if(o.train)b.train=true;come.push(b);}}
  list.length=n;for(const b of come)list.push(b);
 }
 /** The last step of the island's boxes, comic look: trees, oversized boxes, then the boxes of things drawn without one. `fills`: the pocket fills that belong to the
