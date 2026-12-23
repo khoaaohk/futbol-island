@@ -262,7 +262,7 @@ import {SwimRes,ActivityRes,fishResForPage,swimResForPage,swimResWater} from '@/
 import {useRoomExitSettle} from '@/lib/town/roomExitSettle';
 import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, noStepUpOn, blockStepUp, phoneRatioState } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
-import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
+import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot } from '@/lib/town/simulation';
 import {ballGround,OUT_OF_PLAY_NOTE} from '@/lib/town/ballSea';
 import {createPierTarget} from '@/lib/town/eastPierChallenge';
 import {CORAL_CAY_ARRIVAL} from '@/lib/town/coralCay';
@@ -1850,7 +1850,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const top=flight.takeoffTime<1.05?summitCruiseHeight(location.x,location.z,flight.cruiseHeight):flight.cruiseHeight;
       flight.takeoffTime=Math.min(1.05,flight.takeoffTime+dt);flight.height=jetpackTakeoffHeight(flight.startHeight,top,flight.takeoffTime,reduced);
     }
-    let landCheck=false;// Nov 27 2026 (owner 164): a landing this frame: resolve it out of any prop collider (landingSpot below)
+    let landCheck=false;// Nov 27 2026 (owner 164): a landing this frame: resolve it out of any prop collider (rooftop.settle below)
     function landingImpact(height:number){
       coinHunt.land({x:location.x,y:height,z:location.z},true);landCheck=true;// the landing push-out (owner 164) rides this one landing path
       const nearby:BallHitTarget[]=[...islandNpcs.entries.map(e=>({id:'npc:'+e.id,...e.position})),...volleyballGame.entries.filter(()=>volleyballGame.root.visible).map(e=>({id:'npc:'+e.id,...e.position})),...coachPractice.entries.map(e=>({id:'npc:'+e.id,...e.position})),...games.entries.flatMap(e=>Array.from(e.rigs.entries()).filter(([,rig])=>e.root.visible&&rig.root.visible).map(([id,rig])=>({id:'field:'+e.venue.id+':'+id,x:rig.root.position.x,y:rig.root.position.y,z:rig.root.position.z})))];
@@ -2103,8 +2103,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // The ferry deck (live QA Nov 12 2026: stuck beside the cabin after a jetpack landing or a climb from the sea; ferryBoarding.ts): out of a cabin/rail collider at once, and a push that goes nowhere for 1.5 s is freed, like the boats.
       if(rideRef.current==='walk'&&!rooftop.state.falling&&!rooftop.jump.active&&!animalRides.riding&&!water.swimming&&rooftop.state.height>1.2&&nearFerryDeck(location.x,location.z)&&ferryUnstick(dt,location,moveLength>.3&&!holdStill))velocity.x=velocity.z=0;
       // Nov 27 2026 (owner 164: a bike landed inside the station's line board and was stuck): any landing (a fall, a jump, a jetpack
-      // touchdown) that ends inside a prop collider is moved to the nearest free spot (simulation.ts landingSpot; within 3 m).
-      if(landCheck||wasFalling&&!rooftop.state.falling){landCheck=false;if(!tunnelWalk.state.active&&!(rooftop.state.height>fieldSurfaceHeight(location.x,location.z)+1&&S2G()?.flight?.skyOk?.(location.x,location.z)!=null)/* stadium-fix7: up on the new bowl's rim / rows the ground's ball obstacles (the shop boxes under the rim, the stands' colliders) are 20 m below: their push-out threw a rim lander 1 m onto the outer parapet and off the stadium */&&landingSpot(location,ballObstacleGrid.query(location.x,location.z,3.5),rideRef.current==='walk'?.34:.6)){visualLocation.x=location.x;visualLocation.z=location.z;velocity.x=velocity.z=0;}}
+      // touchdown) that ends inside a prop collider is moved to the nearest free spot (rooftopTravel.ts settle; within 3 m, on the same floor).
+      if(landCheck||wasFalling&&!rooftop.state.falling){landCheck=false;if(!tunnelWalk.state.active&&!(rooftop.state.height>fieldSurfaceHeight(location.x,location.z)+1&&S2G()?.flight?.skyOk?.(location.x,location.z)!=null)/* stadium-fix7: up on the new bowl's rim / rows the ground's ball obstacles (the shop boxes under the rim, the stands' colliders) are 20 m below: their push-out threw a rim lander 1 m onto the outer parapet and off the stadium */&&rooftop.settle(location,rideRef.current==='walk'?.34:.6)){visualLocation.x=location.x;visualLocation.z=location.z;velocity.x=velocity.z=0;}}
       // A fall, a rooftop jump or a ride launch that ends over splashable water (decision 4): a water landing, not a knockdown.
       if(rooftop.jump.fall)launchFall=true;
       if(wasFalling&&!rooftop.state.falling&&canSplashDown(location.x,location.z)){const src:SplashSource=launchFall?'launch':'roof';rooftop.state.impact=false;rooftop.state.recovery=0;rooftop.state.landImpact=0;splashInto(src,rooftop.state.dropStart);}

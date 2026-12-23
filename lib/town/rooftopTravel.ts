@@ -4,7 +4,7 @@ import {fieldSurfaceHeight} from './venues';
 import {goalBarriersAt} from './goalCollisions';
 import {distanceToLand} from './landmass';
 import {landableDeckHeight} from './landableDecks';
-import {insideObstacle,blocked,stepPlayer,pushOutOf,FLIGHT_WATER_MARGIN,type Obstacle} from './simulation';
+import {insideObstacle,blocked,stepPlayer,pushOutOf,landingSpot,FLIGHT_WATER_MARGIN,type Obstacle} from './simulation';
 import {TRAVEL_MODES,type TravelMode} from './travelModes';
 import {createRoofJump,planRoofJump,planRoofLaunch} from './rooftopJump';
 import {nearSummit,createHillAssist,climbCoast} from './rideSlope';
@@ -188,6 +188,15 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
    state.height=step?h+Math.sign(d)*Math.min(a,Math.max((d>0?4.5:6)*dt,Math.hypot(v.x,v.z)*dt*.6,a*.25)):floor;
   }
  }
+ /** Any landing (Town.tsx landCheck): a rider who came down inside something solid (a station sign, owner 164) is moved to the nearest clear
+  *  spot, at most 3 m away. Solid is what stops a walker at the rider's own height (as in update()): on a roof the building underneath is
+  *  not. It used to be, so 46 % of the allowed spots on the island's roofs, everything within about 2.7 m of a wall, threw the player off
+  *  the building and into the street (owner, Dec 22 2026: "fix the issue with landing ... on slanted roofs"). And the new spot is on the
+  *  same floor. True when moved. */
+ function settle(p:{x:number;z:number},radius:number){
+  const h=state.height,up=h>fieldSurfaceHeight(p.x,p.z)+1;
+  return landingSpot(p,[...groundGrid.query(p.x,p.z,3.5).filter(o=>{const b=buildingFor(o);return b?b.height>h+.35:!up;}),...propGrid.query(p.x,p.z,3.5).filter(q=>h>=q.floor-.2&&h<q.top)],radius,3,(x,z)=>Math.abs(surface(x,z,h)-h)<STEP_UP);
+ }
  function startFall(p:{x:number;z:number},v:{x:number;z:number}){
   fallIgnore=new Set(groundGrid.query(p.x,p.z,1.2).filter(o=>buildingFor(o)&&insideObstacle(p.x,p.z,o,1.2)));
   state.falling=true;state.hangTime=state.height-surface(p.x,p.z,state.height)>FALL_CRASH?ROOF_HANG_TIME:0;state.dropStart=state.height;state.verticalSpeed=0;const speed=Math.hypot(v.x,v.z);driftX=speed?v.x/speed*3:0;driftZ=speed?v.z/speed*3:0;v.x=v.z=0;
@@ -219,5 +228,5 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   for(let r=startRadius;r<=maxRadius;r++){const n=r?Math.min(LANDING_RING_CAP,Math.max(32,Math.ceil(r*2*Math.PI/3))):1;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(canLand(nx,nz,from))return {x:nx,z:nz};}}
   return null;
  }
- return {state,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
+ return {state,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,settle,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
 }
