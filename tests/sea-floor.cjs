@@ -1,0 +1,19 @@
+// The floor of the whole sea (lib/under/seaFloor.ts): deterministic, under the water everywhere, today's shelf and today's 7 reefs kept,
+// deep named places, smooth joins, flat under the surf coast, no three.js. Run: node tests/sea-floor.cjs
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),seen=[],loaded=new Map(),at=p=>fs.existsSync(p+'.ts')?p+'.ts':fs.existsSync(p+'.tsx')?p+'.tsx':p+'/index.ts';
+function load(f){f=path.resolve(base,f);if(loaded.has(f))return loaded.get(f);const m={exports:{}};loaded.set(f,m.exports);
+ vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})',{filename:f})(m.exports,m,id=>id.startsWith('@/')?load(at(path.join(base,id.slice(2)))):id.startsWith('.')?load(at(path.resolve(path.dirname(f),id))):(seen.push(id),require(id)));loaded.set(f,m.exports);return m.exports;}
+let bad=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){bad++;console.log('FAIL '+n+'\n  '+e.message);}};
+const S=load('lib/under/seaFloor.ts'),D=load('lib/town/water/diveSpots.ts'),W=load('lib/town/water/waterDepth.ts'),L=load('lib/town/landmass.ts');
+const each=(step,f)=>{for(let z=-460;z<=420;z+=step)for(let x=-160;x<=1060;x+=step)f(x,z);};
+ok('no three.js behind the contract',()=>assert(!seen.includes('three'),seen.join()));
+ok('the water line is the game’s',()=>assert.equal(S.SEA_LEVEL,W.WATER_LEVEL));
+ok('never above the water, never under the deepest floor, never NaN; land is the water line',()=>each(7,(x,z)=>{const y=S.floorAt(x,z);assert(Number.isFinite(y)&&y<=S.SEA_LEVEL+1e-9&&y>=S.SEA_LEVEL-S.FLOOR_MAX_DEPTH-1e-9,x+','+z+' '+y);if(L.onLand(x,z)&&z>-318)assert.equal(y,S.SEA_LEVEL);}));
+ok('the same answer in any order',()=>{const p=[];each(41,(x,z)=>p.push([x+.3,z-.7]));const a=p.map(q=>S.floorAt(...q));loaded.clear();const S2=load('lib/under/seaFloor.ts');p.reverse();assert.deepEqual(p.map(q=>S2.floorAt(...q)).reverse(),a);});
+ok('the first metres of every beach are today’s shelf',()=>{let n=0;each(5,(x,z)=>{if(z<-300||L.onLand(x,z))return;const d=L.distanceToShelfLand(x,z);if(d>3.5)return;n++;assert(Math.abs(S.seaDepthAt(x,z)-W.waterDepthAt(x,z))<.25,x+','+z+' '+S.seaDepthAt(x,z)+' '+W.waterDepthAt(x,z));});assert(n>50,'points '+n);});
+ok('the 7 reefs keep their shape and depth (2 to 6 m)',()=>{for(const s of D.DIVE_SPOTS){const k=D.diveWreckIslandScale(s);let lo=99,hi=0;for(let a=0;a<6.28;a+=.3)for(let q=0;q<=.92;q+=.08){const R=D.diveBlobR(s,a)*q,x=Math.cos(a)*R,z=Math.sin(a)*R,y=S.seaDepthAt(s.x+x,s.z+z);assert(Math.abs(y-D.diveDepthAt(x/k,z/k,s.floor))<.02,s.id);lo=Math.min(lo,y);hi=Math.max(hi,y);}assert(lo>1.1&&lo<3&&hi<7,s.id+' '+lo.toFixed(2)+'..'+hi.toFixed(2));}});
+ok('the deep places are deep',()=>{for(const p of S.SEA_PLACES)assert(Math.abs(S.seaDepthAt(p.x,p.z)-p.depth)<2.5,p.id+' '+S.seaDepthAt(p.x,p.z));let n=0,deep=0;each(13,(x,z)=>{if(z<-318||L.onLand(x,z)||L.distanceToShelfLand(x,z)<115)return;n++;if(S.seaDepthAt(x,z)>=11)deep++;});assert(deep/n>.93,'deep share '+deep/n);});
+ok('smooth: no wall and no crease',()=>{let steep=0,kink=0,at='',st='';each(9,(x,z)=>{if(z<-335)return;const e=.5,h=S.floorAt(x,z),a=S.floorAt(x+e,z),b=S.floorAt(x-e,z);if(!L.onLand(x,z)&&L.distanceToShelfLand(x,z)>5){if(Math.abs(a-b)>steep){steep=Math.abs(a-b);st=x+','+z;}const k=Math.abs(a+b-2*h);if(k>kink){kink=k;at=x+','+z;}}});assert(steep<1.9,'steepest '+steep+' at '+st);assert(kink<.16/* Turtle Pool's ring has this bend today */,'bend '+kink+' at '+at);console.log('     steepest '+steep.toFixed(2)+' m a metre, sharpest bend '+kink.toFixed(3));});
+ok('flat under the surf coast',()=>{for(let x=-300;x<1200;x+=37)for(let z=-341;z>-900;z-=60)assert.equal(S.seaDepthAt(x,z),S.SURF_DEPTH);});
+process.exit(bad?1:0);
