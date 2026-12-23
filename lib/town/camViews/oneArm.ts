@@ -6,6 +6,8 @@
  *   - free are the arm's LENGTH, and the lens's HEIGHT + pitch that follow from it (short arm = over the head and looking down, never at it);
  *   - only BIG things shorten the arm (a wall, a house, a train car, a steep hill); a post, lamp, sign, trunk, person never does; roofs,
  *     awnings and leaves lower the lens so that it stays under them;
+ *   - bare ground (ctx.soil) never calls for that plane and is never cut where it is in the picture; a lens that stands in a steep bank looks
+ *     out of it (the ground is drawn from above only), and index.ts closes the gap under the player's feet (s.gap);
  *   - it shortens BEFORE the wall is behind the player: for every direction they could have turned to in the next .8 s (at the hardest turn
  *     they can make) the arm must be able to get short enough in time at ONE.in m/s; it grows back slowly, after a rest.
  *  Pure (no three.js, no clock); core.ts owns the state and calls it once per drawn frame. tests/camviews-ride.cjs pins it. */
@@ -28,8 +30,8 @@ export const ONE={
  /** a kerb or a step under the feet reaches the lens at this rate (per s) and never lags more than stepMax m */step:9,stepMax:.45,
 } as const;
 export type OneS={on:boolean;/** drawn: length, its speed, s since it last shortened, full length */r:number;v:number;rest:number;R:number;/** height offsets: roof (<= 0), hill (>= 0) and their speeds, kerb */y:number;yv:number;/** s since a roof last pushed the lens down */yr:number;g:number;gv:number;e:number;/** the look down on top of the plain one (rad) and its speed; the look drawn last */q:number;qv:number;pit:number;
- px:number;py:number;pz:number;vx:number;vz:number;/** m/s2: the ride is getting faster */a:number;/** nothing nearer to the lens than this plane is drawn: m behind the player's middle, upright, square to the view (0 = off); its least distance */clip:number;back:number;/** m from the lens: small things nearer than this are not drawn (0 = off), s left */near:number;nt:number;/** s a small thing has hidden the player */vt:number;/** last frame, for the tests */goal:number;hard:number;cut:number};
-export const newOne=():OneS=>({on:false,r:NaN,v:0,rest:9,R:0,y:0,yv:0,yr:9,g:0,gv:0,e:0,q:0,qv:0,pit:-.3,px:NaN,py:0,pz:0,vx:0,vz:0,a:0,clip:0,back:.35,near:0,nt:0,vt:0,goal:NaN,hard:NaN,cut:0});
+ px:number;py:number;pz:number;vx:number;vz:number;/** m/s2: the ride is getting faster */a:number;/** the picture's width over its height */asp:number;/** a steep bank or an upright side of bare ground was under the arm in the last second: the near distance looks at the corners of the picture too */steep:number;/** the lens looks out of a bank: under the player's feet the picture is open (index.ts closes it) */gap:boolean;/** nothing nearer to the lens than this plane is drawn: m behind the player's middle, upright, square to the view (0 = off); its least distance */clip:number;back:number;/** m from the lens: small things nearer than this are not drawn (0 = off), s left */near:number;nt:number;/** s a small thing has hidden the player */vt:number;/** last frame, for the tests */goal:number;hard:number;cut:number};
+export const newOne=():OneS=>({on:false,r:NaN,v:0,rest:9,R:0,y:0,yv:0,yr:9,g:0,gv:0,e:0,q:0,qv:0,pit:-.3,px:NaN,py:0,pz:0,vx:0,vz:0,a:0,clip:0,back:.35,asp:.46,gap:false,steep:0,near:0,nt:0,vt:0,goal:NaN,hard:NaN,cut:0});
 /* the big things and the roofs round the player, relative to the feet (reused arrays: no garbage per frame) */
 const B:number[]=[],K:number[]=[],S:number[]=[];let bn=0,kn=0,sn=0;const BW=8,KW=5,SW=6;
 const STATION=6;/* a station house has no height: core.ts STATION_TOP */
@@ -92,13 +94,17 @@ function lid(ox:number,oz:number,h:number,r:number){if(!kn)return 99;const sx=-M
    const l=ONE.head+(K[j+4]-ONE.pad+ONE.slope*Math.hypot(dx,dz)-ONE.head)/f;if(l<y)y=l;}}
  return y;}
 /* the ground round the player on a coarse grid, each cell asked once (ground() is the dear part: 10 us on a Mac) */
-const HN=2048,hk=new Float64Array(HN).fill(NaN),hv=new Float32Array(HN);let hc:ArmCtx|null=null,miss=0;
-function cell(ctx:ArmCtx,ix:number,iz:number,lv:number,c:number,py:number){const k=((lv*2+c+127)*4096+ix+2048)*4096+iz+2048,j=(c-1)<<10|(ix&31)<<5|iz&31;if(hk[j]===k)return hv[j];if(miss>=ONE.miss*c)return py;miss++;hk[j]=k;return hv[j]=ctx.ground!(ix*c,iz*c);}
-/** how steep the last cell asked was (m a metre): a house's edge or a cliff, not a hill, when it is over ONE.wall */let edge=0;
-function land(ctx:ArmCtx,x:number,z:number,lv:number,c:number,py:number){const u=x/c,w=z/c,i=Math.floor(u),j=Math.floor(w),a=u-i,b=w-j,p=cell(ctx,i,j,lv,c,py),q=cell(ctx,i+1,j,lv,c,py),r=cell(ctx,i,j+1,lv,c,py),t=cell(ctx,i+1,j+1,lv,c,py);edge=(Math.max(p,q,r,t)-Math.min(p,q,r,t))/c;return (p*(1-a)+q*a)*(1-b)+(r*(1-a)+t*a)*b-py;}
+const HN=2048,hk=new Float64Array(HN).fill(NaN),hv=new Float32Array(HN),hs=new Uint8Array(HN);let hc:ArmCtx|null=null,miss=0,cs=0;
+function cell(ctx:ArmCtx,ix:number,iz:number,lv:number,c:number,py:number){const k=((lv*2+c+127)*4096+ix+2048)*4096+iz+2048,j=(c-1)<<10|(ix&31)<<5|iz&31;if(hk[j]===k){cs=hs[j];return hv[j];}if(miss>=ONE.miss*c){cs=0;return py;}miss++;hk[j]=k;const g=hv[j]=ctx.ground!(ix*c,iz*c);cs=hs[j]=bare(ctx,ix*c,iz*c,g)?1:0;return g;}
+/** the ground at height g there is bare earth (not a roof, a deck, a stand) */
+const bare=(ctx:ArmCtx,x:number,z:number,g:number)=>!!ctx.soil&&g-ctx.soil(x,z)<.3;
+/** how steep the last cell asked was (m a metre): a house's edge or a cliff, not a hill, when it is over ONE.wall; dirt = it is bare ground at all four corners */let edge=0,dirt=false,rough=false;
+function land(ctx:ArmCtx,x:number,z:number,lv:number,c:number,py:number){const u=x/c,w=z/c,i=Math.floor(u),j=Math.floor(w),a=u-i,b=w-j,p=cell(ctx,i,j,lv,c,py),d0=cs,q=cell(ctx,i+1,j,lv,c,py),d1=cs,r=cell(ctx,i,j+1,lv,c,py),d2=cs,t=cell(ctx,i+1,j+1,lv,c,py);dirt=!!(d0&d1&d2&cs);edge=(Math.max(p,q,r,t)-Math.min(p,q,r,t))/c;if(dirt&&edge>1)rough=true;return (p*(1-a)+q*a)*(1-b)+(r*(1-a)+t*a)*b-py;}
 /** how far the arm reaches before the ground behind would cover the lens, or the player, even with the lens lifted by ONE.raise (n samples); need = the height the lens needs there (m over the feet) */
-let need=0;function hill(ctx:ArmCtx,ox:number,oz:number,h:number,R:number,y0:number,lv:number,py:number,n:number){const sx=-Math.sin(h),sz=-Math.cos(h),lim=y0+ONE.raise,c=n>3&&lv?1:2;let m=-9,p=-lim,q=0,b=0,wl=false;need=0;
- for(let i=1;i<=n;i++){const u=R*i/n,g=land(ctx,ox+sx*u,oz+sz*u,lv,c,py);if(edge>ONE.wall||g-b>(u-q)*ONE.wall)wl=true;b=g;m=Math.max(m,(g+.05-ONE.head)/u);const w=Math.max(g+ONE.ground,ONE.head+m*u),e=w-lim;if(e>0){/* a house's roof or a cliff is not climbed over: the height it needed so far */if(e<ONE.cliff&&!wl)need=lim;return Math.max(.8,q+(u-q)*(-p)/(e-p));}if(!wl)need=w;p=e;q=u;}return R;}
+let need=0,earth=false;function hill(ctx:ArmCtx,ox:number,oz:number,h:number,R:number,y0:number,lv:number,py:number,n:number){const sx=-Math.sin(h),sz=-Math.cos(h),lim=y0+ONE.raise,c=n>3&&lv?1:2;let m=-9,p=-lim,q=0,b=0,wl=false;need=0;earth=false;
+ for(let i=1;i<=n;i++){const u=R*i/n,g=land(ctx,ox+sx*u,oz+sz*u,lv,c,py);if(edge>ONE.wall||g-b>(u-q)*ONE.wall)wl=true;b=g;m=Math.max(m,(g+.05-ONE.head)/u);const w=Math.max(g+ONE.ground,ONE.head+m*u),e=w-lim;if(e>0){/* a house's roof or a cliff is not climbed over: the height it needed so far */earth=dirt;if(e<ONE.cliff&&!wl)need=lim;return Math.max(.8,q+(u-q)*(-p)/(e-p));}if(!wl)need=w;p=e;q=u;}return R;}
+/** where the lowest line of sight of a lens (r m behind, y over the feet, a drop of tb a metre, side = its spread to the left and right a metre) comes to the drawn ground: m behind the player, the farthest of the picture's left, middle and right (a lens inside a bank: after it came out). The ground itself is asked (bare earth; a deck or a roof is flat at the feet), not the cells: they are up to .3 m off on a steep bank */
+function meets(ctx:ArmCtx,px:number,pz:number,sx:number,sz:number,r:number,y:number,tb:number,side:number,py:number){const S=ctx.soil,on=!!S&&py-S(px,pz)>.4,G=(u:number,o:number)=>{if(!S)return 0;const x=px+sx*u+sz*o,z=pz+sz*u-sx*o;if(on)return Math.min(0,ctx.ground!(x,z)-py);const g=S(x,z);return g<-50?0:g-py;},e0=y-G(r,0);let far=-9;for(let k=-1;k<=1;k++){let e=e0,d=0;for(let j=1,m=e0>0?5:12;j<=m;j++){/* from inside a bank in finer steps: it may come out at an upright side and reach the ground soon after */let D=j<m?r*j/m:r+.4,n=y-D*tb-G(r-D,k*side*D);if(n<=0&&e>0){if(e-n>(tb+2.5)*(D-d))for(let q=0;q<3;q++){/* an upright side: closer */const M=(d+D)/2,v=y-M*tb-G(r-M,k*side*M);if(v<=0){D=M;n=v;}else{d=M;e=v;}}far=Math.max(far,r-d-(D-d)*e/(e-n)+.05);break;}if(n<=0&&j===m)far=Math.max(far,r-1.5);/* it never comes out of the bank: the copy of the ground closes that, from near the lens on */e=n;d=D;}}return far;}
 /** how far from the lens (depth, m) things can be left out of the picture: the ground at its foot stays, and so does the player */
 const foot=(y:number,p:number,half:number)=>y/Math.sin(Math.max(.2,Math.min(1.5,half-p)))*Math.cos(half)-.15,r9=(r:number,y:number,t:number)=>(r===r?r:6.5)*Math.cos(t)+(y-1.6)*Math.sin(t)-.75;
 const smooth=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u);
@@ -114,7 +120,7 @@ export function oneArm(P:Pose,s:OneS,ctx:ArmCtx,px:number,py:number,pz:number,h:
  s.px=px;s.py=py;s.pz=pz;const sp=Math.hypot(s.vx,s.vz),lv=Math.round(py/1.5),gr=!!ctx.ground;if(hc!==ctx){hc=ctx;hk.fill(NaN);}miss=0;
  gather(ctx,px,py,pz,fy,R+1+Math.min(4,sp*.5));
  /* length: now, and for a turn as hard as it can be to either side from the turn there is */
- let rise=0;const hl=gr?hill(ctx,px,pz,h,R,y0,lv,py,5):R;rise=hl>=R?need:-9;if(gr&&Math.abs(w)>.2){/* and where the turn is in a moment */hill(ctx,px+s.vx*.2,pz+s.vz*.2,h+w*.2,R,y0,lv,py,4);rise=Math.max(rise,need-ONE.lift*.1);}late=ONE.lag+d/2;const drift=sp*ONE.drift,yL=y0+s.y,now=Math.min(hl,room(0,0,h,R,yL,5)),raw=Math.min(hl+.4,room(0,0,h,R,yL,6,true)),F=Math.min(R,ONE.floor*.65/Math.tan(P.fov*Math.PI/360)),hard=Math.max(F,raw),seen=Math.min(hl,raw);let g=now;
+ rough=false;let rise=0;const hl=gr?hill(ctx,px,pz,h,R,y0,lv,py,5):R;rise=hl>=R?need:-9;const hw=earth?99:hl;if(gr&&Math.abs(w)>.2){/* and where the turn is in a moment */hill(ctx,px+s.vx*.2,pz+s.vz*.2,h+w*.2,R,y0,lv,py,4);rise=Math.max(rise,need-ONE.lift*.1);}late=ONE.lag+d/2;const drift=sp*ONE.drift,yL=y0+s.y,now=Math.min(hl,room(0,0,h,R,yL,5)),F=Math.min(R,ONE.floor*.65/Math.tan(P.fov*Math.PI/360)),wallAt=room(0,0,h,R,yL,6,true),hard=Math.max(F,Math.min(hl+.4,wallAt)),seen=Math.min(hw,wallAt);let g=now;
  for(const sd of [1,-1]){const go=sp>.3;let a=h,v=w,c=wa,ox=0,oz=0,ux=s.vx,uz=s.vz,lx=sx,lz=sz,v1=sp;for(let i=1;i<=ONE.n;i++){const t=i*ONE.dt,o0x=ox,o0z=oz;for(let q=0;q<3;q++){/* core.ts rateStep: the turn's own spring */const k=ONE.dt/3,o=ONE.spring;c+=(o*o*(sd*ONE.w-v)-2*o*c)*k;c=Math.max(-ONE.acc,Math.min(ONE.acc,c));v+=c*k;a+=v*k;
     if(go){if(s.a>1&&v1<sp+4)v1+=s.a*k;ux+=(Math.sin(a)*v1-ux)*ONE.slide*k;uz+=(Math.cos(a)*v1-uz)*ONE.slide*k;const nx=ox+ux*k,nz=oz+uz*k;/* they slide along a wall, as they do in Town */if(solid(nx,oz))ux=0;else ox=nx;if(solid(ox,nz))uz=0;else oz=nz;}}
    const nx=-Math.sin(a),nz=-Math.cos(a);if(bn)g=sweep(o0x,o0z,ox,oz,lx,lz,nx,nz,t-ONE.dt,t,ONE.in,R,yL,g,drift);lx=nx;lz=nz;const add=ONE.in*(t-late);if(add>=R)break;
@@ -132,19 +138,22 @@ export function oneArm(P:Pose,s:OneS,ctx:ArmCtx,px:number,py:number,pz:number,h:
   if(s.r>hard){/* not foreseen: pulled in fast, never cut (what is in between is not drawn, as far as the ground allows) */s.cut=s.r-hard;const most=ONE.pull*d+Math.min(0,s.v*d);if(most>0)s.r=Math.max(hard,s.r-most);s.rest=0;}}
  if(s.r>R)s.r=R;s.R=R;const r=s.r;
  /* the shortest arm stands in the wall: nothing behind the player's back is drawn (the nearest face over the width of the body) */
- const x=px+sx*r,z=pz+sz*r,f0=gr?ctx.ground!(x,z)-py:-9,own=y0+(Math.min(ONE.top,y0)-y0)*smooth((F*2-r)/F),cut0=Math.min(seen,veiled),tb=Math.tan(Math.min(1.4,P.fov*Math.PI/360-s.pit)),up=f0>.1&&f0<r*ONE.wall&&(land(ctx,x,z,lv,lv?1:2,py),edge<ONE.wall)?f0/r:0;s.clip=r>cut0+.02?Math.max(Math.min(s.back,r-.1),Math.min(cut0,room(sz*.4,-sx*.4,h,R,yL,6,true),room(-sz*.4,sx*.4,h,R,yL,6,true))-ONE.face,Math.min(r-.06,(r*tb-own-s.y-s.g)/Math.max(.05,tb-up)-.12)/* the ground at the foot of the picture stays: where the lowest line of sight meets it */):0;const rl=s.clip?Math.min(r,cut0+.1):r;
+ const x=px+sx*r,z=pz+sz*r,f0=gr?ctx.ground!(x,z)-py:-9,own=y0+(Math.min(ONE.top,y0)-y0)*smooth((F*2-r)/F),cut0=Math.min(seen,veiled),box=r>cut0+.02,rl=box?Math.min(r,cut0+.1):r;
  /* height: the arm's own, under whatever is over it, over rising ground */
  {let l=lid(0,0,h,rl);if(kn&&!snap)for(let i=1;i<=4;i++){const t=i*.1;l=Math.min(l,lid(s.vx*t,s.vz*t,h+t*Math.max(-ONE.w,Math.min(ONE.w,w+wa*t*.5)),rl)+ONE.down*t*.6);}/* where the turn and the walk are in a moment */
   let c=Math.min(own,Math.max(ONE.min,l))-own;if(snap){s.y=c;s.yv=0;s.yr=9;}else{if(c<s.y-.002)s.yr=0;else{s.yr+=d;if(s.yr<ONE.stay)c=s.y;/* not up between two trees */}[s.y,s.yv]=glide(s.y,s.yv,c,ONE.down,ONE.up,d);}}
  {const f=f0>r*ONE.wall?-9:f0+ONE.ground,c=Math.max(0,Math.min(ONE.raise+.6,Math.max(f<own+ONE.raise+.6?f:-9,rise)-own-s.y));if(snap){s.g=c;s.gv=0;}else [s.g,s.gv]=glide(s.g,s.gv,c,ONE.up,ONE.lift,d);}
- const y=own+s.y+s.g,half=P.fov*Math.PI/360,pB=Math.atan2(P.ly-P.y,Math.hypot(P.lx-P.x,P.lz-P.z));
+ const y=own+s.y+s.g,soil=f0>.3&&bare(ctx,x,z,f0+py),eye=y+s.e,open=box||soil&&f0+.05>eye,half=P.fov*Math.PI/360,pB=Math.atan2(P.ly-P.y,Math.hypot(P.lx-P.x,P.lz-P.z));
  /* where it looks: the view's own pitch; on a short arm the chest sinks a little under the middle of the picture, no further than ONE.sink */
  {const c0=Math.atan2(y0-ONE.chest,R),dc=Math.atan2(y+s.e*smooth(Math.abs(s.e)*4)-ONE.chest,r)-c0,free=Math.max(0,Math.atan(ONE.sink*Math.tan(half))-c0-pB),qT=dc>0?Math.max(dc*(1-Math.min(1,free/.38)),dc-free):dc*.5/* the lens went down under a roof: the look comes up half as much, a calm nod */;
   if(snap){s.q=qT;s.qv=0;}else{[s.q,s.qv]=glide(s.q,s.qv,qT,ONE.nod,ONE.nod,d,ONE.nodAcc);if(Math.abs(s.q)<1e-5&&qT===0)s.q=s.qv=0;}}
  const p=pB-s.q;s.pit=p;
+ /* where the lowest line of sight comes to the ground: nothing nearer to the player than that may be cut away */
+ const th=Math.tan(half),A=Math.max(.2,Math.cos(p)+th*Math.sin(p)),tb=Math.tan(Math.min(1.45,half-p)),md=!open&&!sn&&!(s.near>0)?0:gr?meets(ctx,px,pz,sx,sz,r,eye,tb,th*s.asp/A,py):r-eye/tb,most=Math.max(0,Math.min((r-md)/A-.15,r9(r,y,-p)));
+ s.clip=open?Math.max(Math.min(s.back,r-.1),!box?0:Math.min(cut0,room(sz*.4,-sx*.4,h,R,yL,6,true),room(-sz*.4,sx*.4,h,R,yL,6,true))-ONE.face,Math.min(r-.06,md)):0;s.gap=soil&&(open||f0+.6>eye);s.steep=rough?1:Math.max(0,s.steep-d);
  /* a small thing between the lens and the player is not drawn: the near plane goes behind it, up to where the ground at the foot of the picture would be cut */
- {let n=0;if(sn){const c=Math.cos(p),i=Math.sin(p),most=Math.min(foot(y,p,half),r9(r,y,-p));for(let t=0;t<2;t++){const ty=t?.9:1.55;for(let k=0;k<sn;k++){const b=line(k*SW,sx*r,y,sz*r,ty);if(b<0)continue;const z=b*(r*c+(ty-y)*i)+.08;if(z<=most+.3&&z>n)n=Math.min(z,most);}}}
-  if(n>0){s.near=s.nt>0?Math.max(s.near,n):n;s.nt=ONE.keep;}else if(s.nt>0){s.nt-=d;if(s.nt<=0)s.near=0;}}
+ {let n=0;if(sn){const c=Math.cos(p),i=Math.sin(p);for(let t=0;t<2;t++){const ty=t?.9:1.55;for(let k=0;k<sn;k++){const b=line(k*SW,sx*r,y,sz*r,ty);if(b<0)continue;const z=b*(r*c+(ty-y)*i)+.08;if(z<=most+.3&&z>n)n=Math.min(z,most);}}}
+  if(n>0){s.near=s.nt>0?Math.max(s.near,n):n;s.nt=ONE.keep;}else if(s.nt>0){s.nt-=d;if(s.nt<=0)s.near=0;}if(s.near>most)s.near=most;/* (the arm may have got shorter since) */}
  if(r>=R-1e-4&&Math.abs(y+s.e-y0)<1e-4&&s.q===0)return;
  const Y=py+s.e+y,q=r+2.5;
  P.x=x;P.y=Y;P.z=z;P.lx=x-sx*q;P.lz=z-sz*q;P.ly=Y+Math.tan(p)*q;}
