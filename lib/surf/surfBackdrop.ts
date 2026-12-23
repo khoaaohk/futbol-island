@@ -6,7 +6,7 @@ export function makeSky(U: SurfUniforms): T.Mesh {
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const mat = new T.ShaderMaterial({ uniforms: U, depthWrite: false,
     vertexShader: `varying vec3 vD;void main(){vec4 p=vec4(position.xy,1.,1.);vec4 v=inverse(projectionMatrix)*p;vD=(vec4(v.xyz/v.w,0.)*viewMatrix).xyz;gl_Position=p.xyww;gl_Position.z=gl_Position.w*.99999;}`,
-    fragmentShader: `precision highp float;varying vec3 vD;${SKY_GLSL}uniform float uDisc;void main(){vec3 d=normalize(vD);vec3 c=skyAt(d);float s=dot(d,uSun);c=mix(c,uGlow*1.05,smoothstep(.9991,.9994,s));c+=uGlow*.35*pow(max(s,0.),220.);gl_FragColor=vec4(c,1.);
+    fragmentShader: `precision highp float;varying vec3 vD;${SKY_GLSL}uniform float uDisc;void main(){vec3 d=normalize(vD);vec3 c=skyAt(d);float s=dot(d,uSun);c=mix(c,min(uGlow*1.6,vec3(1.)),smoothstep(.9989,.9993,s));c+=uGlow*.3*pow(max(s,0.),220.);gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }` });
   const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 10; m.name = 'surf-sky'; return m;

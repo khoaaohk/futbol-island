@@ -86,31 +86,33 @@ void main(){
  float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*13.+2.*sin(z*w6*5.))*.5+sin(z*w6*31.+uRun.x*1.7)*.28+sin(z*w6*57.-uRun.x*2.6)*.16;
  P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
- float front=q.x*H+e,sea=P.x,flow=t>.525?front:mix(sea,2.*(q.x*H-tip)-q.x*H,smoothstep(.2,.3,t));
+ float front=q.x*H+e,sea=P.x,flow=t>.525?front:mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
  float x=P.x/H,xb=max(-x,0.),back=step(t,.4),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
- float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.6,4.6,x))*.95)*smoothstep(-60.,-14.,D);
- float white=smoothstep(3.08,3.4,b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
- vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b)));
+ float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.8,4.6,x))*.70)*smoothstep(-60.,-14.,D);
+ float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
+ vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.41,.50,t));
  vFl=vec4(z,flow,tip,front);vI=vec4(t,b,q.y*H,q.z*H);vT=vec3(normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}
 `;
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
-uniform vec4 uWave,uRun;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold;
+uniform vec4 uWave,uRun;uniform float uLean;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
 ${SKY_GLSL}
 void main(){
  float H=uWave.x,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
  float face=vFo.w*step(.5,t)*smoothstep(.96,.86,t),in1=vFo.y;
- // the water's own coordinates: metres along the crest, metres along the way up; the lines lean a little, as they do on a wave that peels
- vec2 w=vec2(vFl.x+dir*.22*vFl.y,vFl.y+run),q1=w*vec2(1./4.,1./12.),q2=vec2(vFl.x+dir*.1*vFl.y,vFl.y+run*.75+7.)*vec2(1./1.6,1./6.)+.37;
- vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,w*vec2(1./6.,1./8.));
+ // the water's own coordinates: metres along the crest (o.x), metres along the way up (o.y). Seen by someone who rides along, water comes towards them AND climbs: the lines
+ // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
+ vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y),q1=w*vec2(1./4.,1./12.),q2=w*vec2(1./1.6,1./6.)+.37;
+ vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.));
+ float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
  vec4 a2=TWO?texture2D(uFlow,q2):a.garb,r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
  float far=smoothstep(12.,90.,dist);
  // ripples lean the surface: along the crest and along the way up
- vec2 rp=((r.xy-.5)*1.1+(r2.xy-.5)*.7)*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
+ vec2 rp=((r.yx-.5)*mix(.7,1.3,calm)+(r2.xy-.5)*mix(.8,.35,calm))*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
  float nv=max(dot(n,V),0.),nl=dot(N,uSun);
  float line=a.r*.75+a2.r*.55;
  // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
@@ -121,9 +123,9 @@ void main(){
  // the shallow, clear water in front: sand and reef below it, lit
  float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
  vec2 bed=vec2(vFl.x-V.z/(V.y+.35)*.9,vFl.w+run-V.x/(V.y+.35)*.9);vec4 g=texture2D(uRipple,bed/vec2(16.,16.));
- float reef=smoothstep(.53,.6,g.a+.35*(g.b-.5)),near=1.-smoothstep(25.,140.,dist);
- vec3 low=mix(uShallow,uSand,.26*near*(1.-reef)*V.y);low=mix(low,uDeep*vec3(1.15,.95,1.),reef*(.25+.35*near));
- low+=uSunCol*a.a*(.4+r.a)*.2*near*thr;
+ float reef=smoothstep(.50,.66,g.a+.6*(g.b-.5)+.25*(r.b-.5)),near=1.-smoothstep(25.,140.,dist);
+ vec3 low=mix(uShallow,uSand,.22*near*(1.-reef)*V.y);low=mix(low,uReef,reef*(.14+.24*near));
+ low+=uSunCol*(.05*a.a+.13*smoothstep(.10,.0,abs(r.b-.5+.12*(r2.b-.5)))*r.a)*near*thr;
  body=mix(body,low*shade,flat_*mix(.9,.55,far));
  float deepIn=in1*smoothstep(-.9,-4.6,D),exit_=in1*pow(max(-V.z*dir,0.),40.);
  vec3 col=mix(body*(.66+.3*max(nl,0.)+.12*N.y),glow*(.82+.3*to),vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1));
@@ -134,20 +136,22 @@ void main(){
  float fil=smoothstep(.42,.80,line)*face*(1.-.6*far);
  col=mix(col,col*1.35+vec3(.06,.15,.14)*(shade*.6+.6*thr),fil*(.55+.35*in1));
  col*=1.-.24*face*smoothstep(.34,.04,line);
+ col+=uBody*.28*in1*flat_;
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float fr=.02+.75*pow(1.-nv,4.6);
  float way=smoothstep(.80,.99,R.z*dir);vec3 tube=mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,way);
- col=mix(col,mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1),fr*mix(1.,.62,max(face,in1)));
+ fr*=mix(1.,.62,max(face,in1));vec3 mir=mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1);
+ col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // small suns
- float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.3,.6,sp*(.4+1.2*r2.b))*.8*(1.-in1)*step(.02,nl);
+ float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.22,.62,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
  // foam: a torn edge where it is thin, solid where it is thick
  float web=a.g*.62+a2.g*.48,dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
  float reach=smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b)),dt=abs(vFl.z),wd=(.05+.05*b)*H*.5;
- float lipF=reach*(1.-smoothstep(0.,wd*2.6,dt))*1.25;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
+ float lipF=reach*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
  float soft=.07+min(far*.4,.3),fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
- float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*thr,0.,1.);
- vec3 white=mix(uShade,uFoam,smoothstep(.2,.75,light))*mix(vec3(1.),uSunCol,.25*thr);
+ float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*thr+.3*(a.r+a2.r-.62)*lipF,0.,1.);
+ vec3 white=mix(uShade,uFoam,smoothstep(.25,.80,light))*mix(vec3(1.),uSunCol,.25*thr);
  col=mix(col,white,fo*.96);
  col=mix(col,uLow*1.05,exit_*.4*(1.-fo));
  // far away the sea becomes the sky's edge
@@ -159,21 +163,22 @@ void main(){
 export class SurfWave {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   private tab: T.DataTexture; private arc: T.DataTexture;
-  constructor(private U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
+  constructor(private U: SurfUniforms, private tier: SurfTier, spec: WaveSpec, light: readonly [number, number]) {
     const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { TWO: tier === 2 ? 'false' : 'true' } });
     const data = (n: number) => { const t = new T.DataTexture(new Float32Array(WAVE_ROWS * WAVE_STAGES * n), WAVE_ROWS, WAVE_STAGES, T.RGBAFormat, T.FloatType); return t; };
     this.tab = data(4); this.arc = data(4); U.uWaveTab.value = this.tab; U.uWaveArc.value = this.arc;
     this.mesh = new T.Mesh(waveGeometry(tier, spec.H), mat); this.mesh.frustumCulled = false; this.mesh.name = 'surf-wave';
-    this.setSpec(spec);
+    this.setSpec(spec, light);
   }
   get triangles() { return this.mesh.geometry.index!.count / 3; }
-  setSpec(spec: WaveSpec) {
-    const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, this.U.uSun.value);
+  setSpec(spec: WaveSpec, light: readonly [number, number]) {
+    const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, { x: light[0], y: light[1] });
     (this.tab.image.data as unknown as Float32Array).set(table.data);
     const tip = 0.525 * (WAVE_ROWS - 1), k0 = Math.floor(tip), f = tip - k0;
     for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) A.set([table.arc[o + k], sun[o + k], 0, table.arc[o + k] - at], (o + k) * 4); }
     this.tab.needsUpdate = this.arc.needsUpdate = true;
     this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
+    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6; // sixths: every tile still wraps at WRAP
     this.mesh.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
     this.mesh.geometry.dispose(); this.mesh.geometry = waveGeometry(this.tier, spec.H);
   }
