@@ -27,7 +27,7 @@ import {groundColor,groundAt as depthGroundAt,clipToStreets,pathClips,sheetCross
 import {VENDING_MACHINES,VENDING_SIZE} from './vendingCatalog';
 import {STADIUM_BASE} from './westElevation';
 import {buildWestWalls} from './westTerrain';
-import {fixColliders} from './colliderFixes';
+import {fixColliders,fixIsland,startColliderFixes} from './colliderFixes';
 import {buildParkingGarage,GARAGE_ENTRANCE,GARAGE_BARRIER} from './parkingGarage';
 import {westLawnTriangles} from './fields';
 import {buildSeasideCafe,type CafeBuild,buildSeasideCafe__steps} from './seasideCafeWorld';
@@ -129,6 +129,7 @@ export const SOUTH_STATION_RAIL_GAPS:[number,number][]=[[146.5,155.2],[164.8,173
 export const FERRY_LOCK_FADE=[55,90] as const;
 // rc-28: the pocket-bridge rows' lazy chunk starts as soon as the game code is evaluated (browser only; Node already has them).
 if(typeof window!=='undefined')startPocketBridges();
+if(typeof window!=='undefined')startColliderFixes();
 export function buildTown(scene: T.Scene) {return runSteps(buildTownSteps(scene));}
 export type TownWorld=ReturnType<typeof buildTown>;
 /** Runs a sliced build to the end in one go. */
@@ -2716,7 +2717,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    for(const o of [...town.children]){if(paceDue())yield;if(o.type==='Group'&&!o.name&&empty(o)){o.removeFromParent();pruned++;}}town.userData.prunedEmptyGroups=pruned;}if(paceDue())yield;
   if(train)scene.add(train.tubeRoot);// Island Line tunnel tube: its own mesh, shown only near the portals (trainWorld.ts)
   // Island Line Phase 2 (trainRunning.ts): the three running trains, the crossings' arms and lamps and the departure boards.
-  fixColliders(obstacles);/* GROUND-FIX: boxes that are not what is drawn (colliderFixes.ts; the pack gets the same in prebuiltData.ts) */
+  fixColliders(obstacles);/* GROUND-FIX: boxes with nothing there (colliderFixes.ts) */
   let trainRun:TrainRunning|null=null;if(train)try{trainRun=createTrainRunning(scene,obstacles);}catch(error){console.error('Island Line trains failed to build',error);}
   // Coral Cay sharks: added after the static batching pass so their instanced meshes stay separate (caySharks.ts).
   const sharks=createCaySharks(scene);if(paceDue())yield;
@@ -2919,6 +2920,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   // hidden with the west region through the old roofs' list (emptied above), its camera drop-out run with the roof fade's call
   // (Town.tsx), its colliders joined before Town builds its grids. Device build AND the pre-built path (stadium-join).
   {const s2m=S2M();/* stadium-join: the pre-built (image) path mounts the bowl too: the switch-on bake (FI_BAKE_S2) holds the island with the old bowl cut, and the bowl's colliders come back with its baked gameplay data */if(s2m)s2m.s2World(town,paintMaterials,textures,materials,stadiumGateSign,stadiumRoofs,obstacles,beacon,bakedData);/* week-W2 O1: the paint map (first value) + the baked data (the bowl's colliders are in it) */}
+  if(!bakedData)fixIsland(obstacles,assets);/* GROUND-FIX: every box is there now: trees to their trunks, boxes for things drawn without one (the pack gets the same step in prebuiltData.ts) */
   // Nov 23 2026 (owner: "certain angles, it doesn't show the tracks"): a chunk joins a region only when ALL its geometry lies inside
   // that region's box. Chunks are keyed by their source mesh's ORIGIN cell, and the Island Line's 100 m track chunks reach far
   // outside it (island-chunk-5:4, the South beach line, hid with the Coral Cay box). Anything outside keeps per-object culling.

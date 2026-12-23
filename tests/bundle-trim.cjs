@@ -15,6 +15,8 @@ ok('pocket bridges: the client build swaps pocketBridgesSync for the null stand-
  assert.match(read('lib/town/pocketBridgesSync.ts'),/export \{POCKET_BRIDGES as POCKET_BRIDGES_SYNC\} from '\.\/pocketBridges\.data';/);
  assert.match(read('lib/town/pocketBridges.ts'),/pending=\(S2P\?import\('\.\/pocketBridges\.s2\.data'\):import\('\.\/pocketBridges\.data'\)\)/);/* stadium-join: the switch-on rows are their own lazy chunk too (stadium2-land) */
  assert.deepEqual(staticImporters(/from '[^']*pocketBridges\.data'/),['lib/town/pocketBridgesSync.ts']);
+ // GROUND-FIX (Dec 22 2026): the collider corrections' rows leave the first download the same way
+ assert.deepEqual(staticImporters(/^(?!import type).*from '[^']*colliderFixes\.data'/m),['lib/town/pocketBridgesSync.ts']);assert.match(read('lib/town/pocketBridgesSync.web.ts'),/COLLIDER_FIXES_SYNC:[^=]+=null;/);assert.match(read('lib/town/colliderFixes.ts'),/pending=import\('\.\/colliderFixes\.data'\)/);
  const w=read('lib/town/world.ts');assert.match(w,/if\(typeof window!=='undefined'\)startPocketBridges\(\);/);
  assert.match(w,/if\(!B&&!bakedData\)\{startPocketBridges\(\);const t0=performance\.now\(\);\n\s*while\(!\(B=pocketBridgesNow\(\)\)&&!pocketBridgesFailed\(\)&&!oneGo&&performance\.now\(\)-t0<POCKET_BRIDGES_WAIT_MS\)yield;/);
  assert.match(w,/if\(B\)for\(const b of B\)obstacles\.push\(\{x:b\[0\],z:b\[1\],w:b\[2\],d:b\[3\],pocket:true\}\);/);

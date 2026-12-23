@@ -37,7 +37,7 @@ export const DISTRICTS = {
 };
 export function districtAt(z: number): District { return z < -24 ? 'lights' : z < 1 ? 'oldtown' : 'coast'; }
 /** Trees, palms and bushes are solid (Oct 13 2026, user: "don't allow going into trees and bushes"): round colliders (a box whose
- *  corner radius is half its size). A trunk's radius plus TRUNK_CLEARANCE; a bush at 70% of its canopy, fair to brush past. The
+ *  corner radius is half its size). A trunk's radius plus TRUNK_CLEARANCE (the last step of the island's boxes leaves .1 of it: colliderFixes.ts); a bush at 70% of its canopy, fair to brush past. The
  *  walker's or ride's own radius is added on top by blocked(), and stepPlayer slides round them. */
 export const TRUNK_CLEARANCE=.3;
 export function trunkCollider(x:number,z:number,trunkRadius:number):Obstacle{const r=trunkRadius+TRUNK_CLEARANCE;return {x,z,w:2*r,d:2*r,cornerRadius:r};}
