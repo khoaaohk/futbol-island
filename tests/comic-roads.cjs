@@ -32,12 +32,23 @@ const base=path.resolve(__dirname,'..');
  for(const m of r.marks){assert.ok(!venues.some(v=>Math.abs(m.x-v.x)<v.w/2&&Math.abs(m.z-v.z)<v.d/2),`${m.kind} (${m.x.toFixed(1)}, ${m.z.toFixed(1)}) is on a pitch`);
   assert.ok(!TT.trackNearest(m.x,m.z,2.5),`${m.kind} (${m.x.toFixed(1)}, ${m.z.toFixed(1)}) is on the Island Line`);}
  // 4. furniture: off the carriageway; off the pavement unless a crossing's bollard; clear of every other collider
+ // GROUND-FIX (Dec 22 2026): the bikes standing in the racks have boxes of their own now (colliderFixes.data.ts, group 'bikes'). A bike in its rack is no
+ // clash, only such a bike beside a bike rack (1.8 x .9) is let through, and nobody may be shut in between them (the flood fill below).
+ const CF=L('lib/town/colliderFixes.ts'),box=o=>[o.x,o.z,o.w,o.d].map(v=>v.toFixed(3)).join(),bikes=new Set(L('lib/town/colliderFixes.data.ts').COLLIDER_FIXES.adds.filter(g=>g.name==='bikes').flatMap(g=>g.rows.map(q=>box(CF.rowBox(q)))));
+ assert.ok(bikes.size>0,'the bikes in the racks have boxes');const racks=r.solids.filter(s=>Math.abs(Math.max(s.w,s.d)-1.8)<.01&&Math.abs(Math.min(s.w,s.d)-.9)<.01),isRack=new Set(racks);
  const mine=new Set(r.solids);
  for(const s of r.solids){const g=D.groundAt(s.x,s.z);assert.notEqual(g?.sort,'asphalt',`furniture (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) on the carriageway`);
  // TESTS-TRIAGE Dec 9 2026: pocket bridges close sub-0.64 m gaps between colliders by design (they touch both sides): not a clash, a07ca051c
   const bollard=r.marks.some(m=>m.kind==='bollard'&&Math.hypot(m.x-s.x,m.z-s.z)<.01);if(!bollard)assert.notEqual(g?.sort,'pave',`furniture (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) on the pavement (the walking line)`);
-  const hit=obstacles.find(o=>!mine.has(o)&&!o.pocket&&Math.abs(o.x-s.x)<(o.w+s.w)/2+.1&&Math.abs(o.z-s.z)<(o.d+s.d)/2+.1);
+  const hit=obstacles.find(o=>!mine.has(o)&&!o.pocket&&!(isRack.has(s)&&bikes.has(box(o)))&&Math.abs(o.x-s.x)<(o.w+s.w)/2+.1&&Math.abs(o.z-s.z)<(o.d+s.d)/2+.1);
   assert.ok(!hit,`furniture (${s.x.toFixed(1)}, ${s.z.toFixed(1)}) against another collider ${hit&&JSON.stringify(hit)}`);}
+ // a walker (.32 m) on any free spot within 3 m of a rack can walk away from it
+ for(const k of racks){const n=121,h=.05,list=obstacles.filter(b=>Math.hypot(b.x-k.x,b.z-k.z)<5+Math.max(b.w,b.d)),g=new Uint8Array(n*n),q=[];
+  const free=(x,z)=>!list.some(b=>{const t=b.turn,dx=x-b.x,dz=z-b.z,a=t?dx*t.x+dz*t.z:dx,c=t?dz*t.x-dx*t.z:dz;if(!t&&b.cornerRadius&&Math.abs(b.cornerRadius-b.w/2)<1e-6&&b.w===b.d)return Math.hypot(dx,dz)<b.w/2+.32;
+   return Math.hypot(Math.max(0,Math.abs(a)-(t?t.hl:b.w/2)),Math.max(0,Math.abs(c)-(t?t.hw:b.d/2)))<.32;});
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(free(k.x+(i-60)*h,k.z+(j-60)*h)){const e=!i||!j||i===n-1||j===n-1;g[i*n+j]=e?2:1;if(e)q.push(i*n+j);}
+  while(q.length){const c=q.pop(),i=c/n|0,j=c%n;for(const [a,b] of [[i+1,j],[i-1,j],[i,j+1],[i,j-1]])if(a>=0&&b>=0&&a<n&&b<n&&g[a*n+b]===1){g[a*n+b]=2;q.push(a*n+b);}}
+  assert.equal(g.filter(v=>v===1).length,0,`a spot to be shut in at the bike rack (${k.x.toFixed(1)}, ${k.z.toFixed(1)})`);}
  // 5. budget, density switch, determinism
  assert.ok(r.triangles<40000,`triangle budget: ${r.triangles}`);
  const T=require('three'),fake={put:()=>new T.Mesh(),obstacles:[]},none=R.dressRoadsComic(fake,{roads:[],junctions:[],crossings:[],ground:()=>null,keepClear:()=>false,rail:()=>false,sand:()=>false,stadium:{x:0,z:0}},0);
