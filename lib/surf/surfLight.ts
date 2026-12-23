@@ -14,8 +14,8 @@ export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   day: { sun: [-.46, .5, .74], through: [-.46, .5], sunCol: 0xfff3cf, low: 0xc6eefb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
     deep: 0x07628f, body: 0x12a3c4, gem: 0x08a7a6, leaf: 0x58dba0, gold: 0xf3f39a, reef: 0x2d7f9a, shallow: 0x72e2f6, sand: 0xe9d6a4, foam: 0xffffff, foamShade: 0x9fd0ea,
     cloudTop: 0xffffff, cloudBody: 0xe2e5ff, cloudUnder: 0xa9b1ee, land: 0x3f9a63, landLit: 0x7cc96a, sandLit: 0xf3dfae },
-  sunset: { sun: [.13, .115, .985], through: [-.40, .19], sunCol: 0xffc06a, low: 0xffb070, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
-    deep: 0x14507f, body: 0x23879f, gem: 0x1f8d98, leaf: 0x74c79a, gold: 0xffb964, reef: 0x4b6a92, shallow: 0x7fcfca, sand: 0xe8b98c, foam: 0xfff0dc, foamShade: 0xa08fc6,
+  sunset: { sun: [.13, .115, .985], through: [-.40, .19], sunCol: 0xffc06a, low: 0xffb070, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffc27a,
+    deep: 0x14507f, body: 0x23879f, gem: 0x1f8d98, leaf: 0x9ccf80, gold: 0xffbd62, reef: 0x4b6a92, shallow: 0x7fd3d6, sand: 0xe8b98c, foam: 0xfff0dc, foamShade: 0xa08fc6,
     cloudTop: 0xffd391, cloudBody: 0xb497da, cloudUnder: 0x927bcf, land: 0x4a5a7c, landLit: 0x8a6a80, sandLit: 0xe9a884 },
 };
 export const surfUniforms = () => ({
@@ -34,5 +34,5 @@ export function setSurfLight(U: SurfUniforms, sky: SurfSky) {
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */
 export const SKY_GLSL = `uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;
-vec3 skyAt(vec3 d){float e=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.32,e));c=mix(c,uZenith,smoothstep(.22,1.,e)*.8);s*=s;s*=s;float az=max(dot(d.xz,normalize(uSun.xz)),0.);az*=az;float k=.5*az*az*exp(-e*5.)+.5*s*s*s+.16*s;return c+uGlow*k*max(1.08-c,0.);}
+vec3 skyAt(vec3 d){float e=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.32,e));c=mix(c,uZenith,smoothstep(.22,1.,e)*.8);s*=s;s*=s;float az=max(dot(d.xz,normalize(uSun.xz)),0.);az*=az;float k=.42*az*az*exp(-e*5.)+.42*s*s*s+.14*s;return c+uGlow*k*max(1.08-c,0.);}
 `;

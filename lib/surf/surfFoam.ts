@@ -66,7 +66,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,life=mix(.7,1.5,a
  else{D=kind<1.5?mix(-1.4,-L-2.,h):mix(-L-1.8,-L-8.,h);vec4 r=rollAt(D,L,uRun.w);p=vec3((r.x+r.z*(h2-.4)*.8)*H,(r.y+r.w*.7)*H,0.);
   v=vec3((h2-.45)*3.4,2.2+3.6*h3*(.4+min(r.w,1.)),(h3-.5)*1.6)*sqrt(H/2.6);size=mix(.008,.034,h3*h3*h3)*smoothstep(.05,.3,r.w);}
  p+=v*age+vec3(0.,-4.9*age*age,0.);p.z+=dir*(D*H-vp*age);size*=H*smoothstep(0.,.12,u)*(1.-u*u);
- vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size));vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4);
+ vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size))*smoothstep(.2,2.5,-c.z);vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4);
  vec2 q=position.xy*s;c.xy+=ax*q.x*1.5+vec2(-ax.y,ax.x)*q.y;vL=.55+.45*position.y;gl_Position=projectionMatrix*c;}`;
 const DROP_FRAG = `precision mediump float;varying float vL;uniform vec3 uFoam,uShade;void main(){gl_FragColor=vec4(mix(uShade,uFoam,.7+.3*vL),1.);
  #include <colorspace_fragment>
@@ -78,7 +78,7 @@ export class SurfFoam {
   readonly group = new T.Group(); private roll: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private drops: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private puffs: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>;
   constructor(U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
     this.roll = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: U, vertexShader: ROLL_VERT, fragmentShader: ROLL_FRAG }));
-    const g = new T.InstancedBufferGeometry(), p: number[] = [], n = 7, count = SIZE[tier].drops, seed = new Float32Array(count * 4);
+    const g = new T.InstancedBufferGeometry(), p: number[] = [], n = 10, count = SIZE[tier].drops, seed = new Float32Array(count * 4);
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832; p.push(0, 0, 0, Math.cos(a), Math.sin(a), 0, Math.cos(b), Math.sin(b), 0); }
     let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < count; i++) seed.set([rnd(), rnd(), rnd(), i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2], i * 4);

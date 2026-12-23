@@ -140,9 +140,10 @@ void main(){
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float fr=.02+.75*pow(1.-nv,4.6);
  float way=smoothstep(.80,.99,R.z*dir);vec3 tube=mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,way);
- col=mix(col,mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1),fr*mix(1.,.62,max(face,in1)));
+ fr*=mix(1.,.62,max(face,in1));vec3 mir=mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1);
+ col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // small suns
- float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.3,.6,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
+ float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.22,.62,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
  // foam: a torn edge where it is thin, solid where it is thick
  float web=a.g*.62+a2.g*.48,dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way

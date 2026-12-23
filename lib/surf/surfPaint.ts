@@ -38,7 +38,7 @@ float h(vec2 u){vec2 w=vec2(noise(u,vec2(3.),1.),noise(u,vec2(3.),31.))-.5;vec2 
 void main(){float e=1./256.;vec2 u=vUv;float x=h(u+vec2(e,0.))-h(u-vec2(e,0.)),y=h(u+vec2(0.,e))-h(u-vec2(0.,e));
  float soft=noise(u,vec2(5.),41.)*.5+noise(u,vec2(11.),43.)*.3+noise(u,vec2(23.),47.)*.2;
  float wide=noise(u+vec2(soft*.1),vec2(3.),53.)*.65+noise(u,vec2(7.),59.)*.35;
- o=vec4(.5+x*9.,.5+y*9.,soft,wide);}`;
+ o=vec4(.5+x*7.,.5+y*7.,soft,wide);}`;
 
 export interface SurfPaint { flow: T.Texture; ripple: T.Texture; dispose(): void }
 
