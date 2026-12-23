@@ -1,0 +1,39 @@
+/** The small life of the water in one draw: drifting specks round the eye, bubble springs, the diver's breath; and the halos of the lamps. */
+import * as T from 'three';
+import {WATER_GLSL,type WaterUniforms} from './water';
+import {dice} from './shapes';
+export const BREATH=26;
+export function createMotes(U:WaterUniforms,vents:readonly {x:number;y:number;z:number}[],lost:readonly {x:number;y:number;z:number}[],specks:number){
+ const each=34,n=specks+vents.length*each+lost.length*7+BREATH,p=new Float32Array(n*3),k=new Float32Array(n*4),r=dice(3);let i=0;
+ for(let q=0;q<specks;q++,i++){p.set([r()*30,r()*30,r()*30],i*3);k.set([0,r(),r(),r()],i*4);}
+ for(const v of vents)for(let q=0;q<each;q++,i++){p.set([v.x,v.y,v.z],i*3);k.set([1,q/each,r(),r()],i*4);}
+ for(const v of lost)for(let q=0;q<7;q++,i++){p.set([v.x,v.y,v.z],i*3);k.set([1.5,q/7,r(),r()],i*4);}
+ const b0=i;for(let q=0;q<BREATH;q++,i++)k.set([2,-99,r(),r()],i*4);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));g.setAttribute('aK',new T.BufferAttribute(k,4).setUsage(T.DynamicDrawUsage));
+ const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900}},transparent:true,depthWrite:false,vertexShader:/* glsl */`
+attribute vec4 aK;uniform float uTime,uPx;uniform vec3 uCam;varying float vA,vB;varying vec3 vP;
+void main(){vec3 p=position;float s,a;vB=1.;
+ if(aK.x<.5){p+=vec3(sin(uTime*.21+aK.y*30.),uTime*-.05+sin(uTime*.3+aK.z*20.)*.4,cos(uTime*.17+aK.w*30.))*.9;p=mod(p-uCam+15.,30.)-15.+uCam;float d=distance(p,uCam);s=.018+.022*aK.y;a=.55*(1.-smoothstep(9.,14.5,d))*smoothstep(.6,2.2,d);vB=0.;}
+ else if(aK.x<1.7){float L=aK.x<1.2?1.:.45,top=-p.y,T=top/(1.15+.3*aK.z)/(aK.x<1.2?1.:1.),u=fract(aK.y+uTime/T);float h=u*top;p.y+=h;float sp=(.10+h*.045)*L;p.x+=sin(aK.z*40.+uTime*2.3+h*1.4)*sp+(aK.w-.5)*sp*2.;p.z+=cos(aK.w*40.+uTime*2.+h*1.2)*sp+(aK.z-.5)*sp*2.;s=(.05+.11*aK.w*aK.w)*(1.+h*.05)*L*1.15;a=.85*smoothstep(0.,.03,u);}
+ else{float t=uTime-aK.y;p.y+=t*1.25+t*t*.12;p.x+=sin(aK.z*30.+t*4.)*.10*min(1.,t);p.z+=cos(aK.w*30.+t*3.4)*.10*min(1.,t);s=(.035+.075*aK.z)*(.6+min(1.,t));a=t<0.||t>5.?0.:.9*(1.-smoothstep(3.6,5.,t));}
+ if(p.y>-.03)a=0.;vP=p;vA=a;vec4 q=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=a<=0.?vec4(2.,2.,2.,1.):q;gl_PointSize=max(1.5,s*uPx/q.w);}`,
+ fragmentShader:WATER_GLSL(0)+/* glsl */`varying float vA,vB;varying vec3 vP;
+void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 v=vP-uCam;float L=length(v);vec3 t=waterTint(v/L);
+ float ring=smoothstep(.62,.88,r)*(1.-smoothstep(.93,1.,r)),hi=smoothstep(.30,.12,length(q-vec2(-.34,-.38)));
+ float a=vB>.5?(ring*.75+hi+.10)*vA:vA*(1.-r*r);vec3 c=vB>.5?mix(t*1.5+.12,vec3(1.),hi*.9+ring*.35):t*1.2+.32;
+ gl_FragColor=vec4(c,a*exp(-L*.035));
+#include <colorspace_fragment>
+}`});
+ const e=new T.Points(g,m);e.frustumCulled=false;e.renderOrder=30;e.name='under-motes';let next=0;
+ return{points:e,size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
+  /** A breath: a few bubbles from (x, y, z). */
+  puff(x:number,y:number,z:number,t:number,count=5){for(let q=0;q<count;q++){const j=b0+next;next=(next+1)%BREATH;p[j*3]=x+(q%3-1)*.05;p[j*3+1]=y;p[j*3+2]=z+(q%2-.5)*.07;k[j*4+1]=t+q*.07;}for(const [n2,s] of [['position',3],['aK',4]] as const){const a=g.getAttribute(n2) as T.BufferAttribute;a.clearUpdateRanges();a.addUpdateRange(b0*s,BREATH*s);a.needsUpdate=true;}},
+  dispose(){g.dispose();m.dispose();}};}
+/** Soft light round every lamp (added to what is behind it). */
+export function createHalos(U:WaterUniforms,max:number){
+ const p=new Float32Array(max*3),c=new Uint8Array(max*3),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.BufferAttribute(c,3,true));g.setDrawRange(0,0);let n=0;
+ const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:/* glsl */`attribute vec3 color;uniform float uTime,uPx;uniform vec3 uCam;varying vec3 vC;void main(){vec4 q=projectionMatrix*viewMatrix*vec4(position,1.);float L=distance(position,uCam);vC=color*exp(-L*.045)*(.75+.25*sin(uTime*1.3+position.x*.7+position.z*.5))*smoothstep(1.,4.,L);gl_Position=L>46.?vec4(2.,2.,2.,1.):q;gl_PointSize=min(260.,2.7*uPx/q.w);}`,
+ fragmentShader:'varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.);float a=max(0.,1.-r);gl_FragColor=vec4(vC*a*a*.42,1.);}'});
+ const e=new T.Points(g,m);e.frustumCulled=false;e.renderOrder=28;e.visible=false;e.name='under-halos';
+ return{points:e,size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
+  add(x:number,y:number,z:number,col:T.Color){if(n>=max)return;p.set([x,y,z],n*3);c.set([col.r*255,col.g*255,col.b*255],n*3);n++;g.setDrawRange(0,n);e.visible=true;for(const a of ['position','color'])g.getAttribute(a).needsUpdate=true;},dispose(){g.dispose();m.dispose();}};}
