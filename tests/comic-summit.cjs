@@ -35,11 +35,21 @@ const base=path.resolve(__dirname,'..');
  for(const t of S.treeSpots){assert.ok(SI.summitTrailDistance(t.x,t.z)>3.4,'tree off the trails');assert.ok(SI.terraceWeight(t.x,t.z)<=0,'tree off the terrace');assert.ok(!lineOpen(t.x,t.z,4.4),'tree off the Island Line');assert.ok(SI.summitGround(t.x,t.z)>1,'tree on the island');}
  const isle=obstacles.filter(o=>Math.abs(o.x-SI.SUMMIT_PEAK.x)<200&&Math.abs(o.z-SI.SUMMIT_PEAK.z)<200),hit=(x,z,m)=>isle.find(o=>Math.abs(o.x-x)<o.w/2+m&&Math.abs(o.z-z)<o.d/2+m);
  // TESTS-TRIAGE Dec 9 2026: pocket bridges only fill sub-0.64 m gaps a walker cannot pass anyway (e.g. fence post to bench at 653.3,120.0): not new obstacles, a07ca051c
- const pIsle=plain.obstacles.filter(o=>Math.abs(o.x-SI.SUMMIT_PEAK.x)<200&&Math.abs(o.z-SI.SUMMIT_PEAK.z)<200),key=o=>o.x.toFixed(2)+','+o.z.toFixed(2),was=new Set(pIsle.map(key)),added2=isle.filter(o=>!o.pocket&&!was.has(key(o)));
- for(const o of added2){const r=Math.max(o.w,o.d)/2;assert.ok(SI.summitTrailDistance(o.x,o.z)>1.7+r,`a new collider on a trail at ${key(o)}`);assert.ok(!lineOpen(o.x,o.z,2.2+r),`a new collider on the Island Line at ${key(o)}`);}
- const F=SI.SUMMIT_FENCE,TE=SI.TERRACE;for(const o of added2)assert.ok(!(Math.abs(o.x-TE.x)<F.halfX+2.2&&Math.abs(o.z-TE.z)<F.halfZ+2.2),`a new collider in the pitch walkway at ${key(o)}`);
+ const pIsle=plain.obstacles.filter(o=>Math.abs(o.x-SI.SUMMIT_PEAK.x)<200&&Math.abs(o.z-SI.SUMMIT_PEAK.z)<200),key=o=>o.x.toFixed(2)+','+o.z.toFixed(2),was=new Set(pIsle.map(key)),added2=isle.filter(o=>!o.pocket&&!was.has(key(o))&&!pIsle.some(p=>Math.hypot(p.x-o.x,p.z-o.z)<.05&&p.w>=o.w-.03&&p.d>=o.d-.03));// GROUND-FIX: the same thing, its box rounded or made smaller, is not a new one
+ // GROUND-FIX (Dec 22 2026): the trails' 1.7 m and the line's 2.2 m are measured from the box's edge, a point every 10 cm (a circle round its long side reached 3.29 m from the 2.1 m long
+ // station piece at 597.16,-76.71, which stands on the platform, its edge 2.73 m from the track's centre).
+ const outline=o=>{const t=o.turn??{x:1,z:0,hl:o.w/2,hw:o.d/2},P=[],n=Math.max(2,Math.ceil(Math.max(t.hl,t.hw)*20));for(let i=0;i<=n;i++){const k=2*i/n-1;for(const [a,c] of [[k*t.hl,t.hw],[k*t.hl,-t.hw],[t.hl,k*t.hw],[-t.hl,k*t.hw]])P.push([o.x+a*t.x+c*t.z,o.z+a*t.z-c*t.x]);}return P;};
+ // The one thing nearer: the name sign of the Coral Cay station, solid from post to post since Dec 22. It stands on the platform, which begins 1.45 m from the track's
+ // centre (trainRide.ts PLATFORM_EDGE); its end is at 1.88 m, clear of the train and of who rides on its roof.
+ const SIGN=new Set(['613.24,-76.72']);
+ for(const o of added2){assert.ok(outline(o).every(([x,z])=>SI.summitTrailDistance(x,z)>1.7),`a new collider on a trail at ${key(o)}`);assert.ok(outline(o).every(([x,z])=>!lineOpen(x,z,SIGN.has(key(o))?1.8:2.2)),`a new collider on the Island Line at ${key(o)}`);}
+ const F=SI.SUMMIT_FENCE,TE=SI.TERRACE;// GROUND-FIX (Dec 22 2026): the sign at 645.50,132.82 has stood there all along and is solid from post to post now (owner: "these signs should not be able to
+ // walk through"); 1.33 m stay free between it and the fence, and behind it is open grass.
+ for(const o of added2)assert.ok(key(o)==='645.50,132.82'||!(Math.abs(o.x-TE.x)<F.halfX+2.2&&Math.abs(o.z-TE.z)<F.halfZ+2.2),`a new collider in the pitch walkway at ${key(o)}`);
  // 5. rocks are solid
- for(const r of SW.SUMMIT_ROCK_SITES)if(r.reach>=SW.SUMMIT_PEBBLE)assert.ok(isle.some(o=>Math.hypot(o.x-r.x,o.z-r.z)<.05&&o.w>=r.reach*2-.01),'a rock bigger than a pebble has its collider');
+ // GROUND-FIX (Dec 22 2026): 30 of the 76 have boxes that fit the rock as it is drawn (colliderFixes.ts; its table names the old box they stand for): those are solid at the rock's middle.
+ const CF=L('lib/town/colliderFixes.data.ts').COLLIDER_FIXES,{insideObstacle}=L('lib/town/simulation.ts'),fitted=r=>CF.swaps.some(([b])=>Math.abs(b[0]/100-r.x)<.011&&Math.abs(b[1]/100-r.z)<.011)&&isle.some(o=>!o.pocket&&insideObstacle(r.x,r.z,o,0));
+ for(const r of SW.SUMMIT_ROCK_SITES)if(r.reach>=SW.SUMMIT_PEBBLE)assert.ok(isle.some(o=>Math.hypot(o.x-r.x,o.z-r.z)<.05&&o.w>=r.reach*2-.01)||fitted(r),`a rock bigger than a pebble has its collider: ${r.x.toFixed(2)},${r.z.toFixed(2)}`);
  // 6. the goat track: on the island, climbing, off the open line, nothing standing on it
  const g=CS.goatTrack();assert.ok(g.length>80,'goat track length '+g.length);
  assert.ok(SI.summitGround(g[g.length-1].x,g[g.length-1].z)-SI.summitGround(g[0].x,g[0].z)>35,'the goat track climbs the hill');
