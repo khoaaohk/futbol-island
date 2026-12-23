@@ -33,7 +33,7 @@ for(const [k,v] of Object.entries({still:301,far:432,nearPhone:473,nearPhoneHot:
 //    opaque program only): the swim disc's mask was computed twice per pixel (two distance() and two identical smoothsteps), now once.
 for(const p of ['far','nearPhone','nearDesk'])BASE.ocean[p].alu+=1;
 BASE.ocean.swimFx={alu:1402,tex:4};
-const now=waterPaths(src('lib/graphics/waterSurface.ts'),src('lib/graphics/islandShore.ts'));
+const now=waterPaths(src('lib/graphics/waterSurface.ts'),require('./shore-src.cjs')());
 
 ok('fragment cost per path is not higher than before (ALU and texture reads; ocean + shore strip; phone, desktop, hot, still, far)',()=>{
  const rows=[];
@@ -45,7 +45,7 @@ ok('fragment cost per path is not higher than before (ALU and texture reads; oce
  assert(now.ocean.nearPhoneHot.alu<BASE.ocean.nearPhoneHot.alu&&now.ocean.still.alu<BASE.ocean.still.alu);});
 
 ok('no new texture, mesh, material or draw call; the noise / field textures are reused',()=>{
- const shore=src('lib/graphics/islandShore.ts'),ws=src('lib/graphics/waterSurface.ts');
+ const shore=require('./shore-src.cjs')(),ws=src('lib/graphics/waterSurface.ts');
  assert.equal((shore.match(/new T\.DataTexture\(/g)||[]).length,2,'field + lace only');
  assert.equal((ws.match(/new T\.DataTexture\(/g)||[]).length,1,'the 1x1 empty placeholder only');
  assert.equal((shore.match(/new T\.Mesh\(/g)||[]).length,1);assert.equal((shore.match(/new T\.\w*Material\(/g)||[]).length,2,'strip material + the bake-only height material');
@@ -63,7 +63,7 @@ ok('LOD: glitter only in the near-camera light-net branch, fading with the pixel
  const g=W.WATER_GLIMMER_GLSL;
  assert.match(g,/float k=uSunGlitter\*\(1\.-smoothstep\(\.055,\.11,pxm\)\);if\(k<=0\.\)return vec3\(0\.\);/,'fades out by the pixel footprint (core never under ~1.5 px), early out');
  assert(!/texture2D|texture\(/.test(g),'glitter: ALU only');
- const shore=src('lib/graphics/islandShore.ts');
+ const shore=require('./shore-src.cjs')();
  assert(/if\(vFar<\.999\)\{lz=[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if\(uSunGlitter>0\.\)\{[^}]*cau=[^}]*sparkle=/.test(shore),'caustics + glints inside the near lace branch, on the glitter gate');});
 
 ok('heat / Battery saver / reduced motion gates: glitter + caustics off at tier >= 2, governor slow, saver, reduced motion; still path draws none',()=>{
@@ -76,7 +76,7 @@ ok('heat / Battery saver / reduced motion gates: glitter + caustics off at tier 
  assert(/setWaterDetail\(stillWater\?0:quality\.phone\?1:2\);setSunGlitter\(sunGlitterLevel\(heat\.tier,heat\.saver,heat\.governor\.last\.state==='slow',reduced\)\)/.test(town),'Town sets the gate next to the detail level, once per frame');
  // no flashing: every speck's twinkle is a smooth cosine under 1 Hz (owner: nothing faster than 3 Hz)
  const m=/tw=\.5-\.5\*cos\(6\.2832\*\(uWaterTime\*\(([\d.]+)\+([\d.]+)\*h2\)\+h3\)\)/.exec(W.WATER_GLIMMER_GLSL);assert(m,'smooth cosine twinkle');assert(+m[1]+ +m[2]<1,'max '+(+m[1]+ +m[2])+' Hz');
- const shore=src('lib/graphics/islandShore.ts'),s=/sin\(t\*([\d.]+)\+lz\.r/.exec(shore);assert(s&&+s[1]/(2*Math.PI)<1,'strip glints under 1 Hz');});
+ const shore=require('./shore-src.cjs')(),s=/sin\(t\*([\d.]+)\+lz\.r/.exec(shore);assert(s&&+s[1]/(2*Math.PI)<1,'strip glints under 1 Hz');});
 
 ok('no per-frame allocation: the gate + clock step keep the heap flat',()=>{
  const U=W.WATER_UNIFORMS;const run=n=>{for(let i=0;i<n;i++){W.setSunGlitter(W.sunGlitterLevel(i%5,false,i%7===0,false));W.stepWaterTime(1/60,false);}};
@@ -92,7 +92,7 @@ ok('sea state (Nov 11 2026): exposure bake (cove < open coast), work per vertex,
  for(let z=0;z<h;z++)for(let x=0;x<w;x++){let best=1e9;for(let r=0;r<=60&&best>r;r+=1)for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]]){const xx=x+dx,zz=z+dz;if(xx>=0&&zz>=0&&xx<w&&zz<h&&land(xx,zz)!==land(x,z))best=Math.min(best,r);}sdf[z*w+x]=land(x,z)?-best:best;}
  const E=S.seaExposure(sdf,w,h,w/2,h/2),at=(x,z)=>E[Math.floor(z/2)*(w/2)+Math.floor(x/2)];
  assert(at(70,100)<at(180,100)-.25,'cove '+at(70,100).toFixed(2)+' vs open '+at(180,100).toFixed(2));
- const ws=src('lib/graphics/waterSurface.ts'),shore=src('lib/graphics/islandShore.ts');
+ const ws=src('lib/graphics/waterSurface.ts'),shore=require('./shore-src.cjs')();
  assert(/void oceanVaryings\(vec2 p\)/.test(ws)&&/oceanVaryings\(vWaterXZ\)/.test(ws),'ocean: phases, look point and dive hit per vertex');
  for(const t of W.SEA_STATE.trains)assert(Number.isInteger(t.cycles),'whole cycles per wrap');
  assert(/swashVertex\(sh,/.test(shore)&&/e=vSw\.x;rush=vSw\.y;/.test(shore),'swash per strip vertex');

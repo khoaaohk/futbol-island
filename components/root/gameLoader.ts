@@ -6,6 +6,7 @@ import {secondLoadGate} from '@/lib/memUnload';
 import {logChunkWaves} from './chunkWave';
 import {pinGameChunks} from '@/lib/gameDeployPin';
 import {beacon} from '@/lib/loadBeacon';
+import {lagOn} from '@/lib/lagSwitches';
 
 // Dec 5 2026: the game's lazy chunks stay on the deployment that served this page (Vercel Skew Protection, lib/gameDeployPin.ts).
 pinGameChunks();
@@ -41,7 +42,9 @@ export function loadGameModule(idle=false):Promise<GameModule|null>{
   const math0=prebuiltMathWanted()?(gate??Promise.resolve()).then(()=>import('@/lib/crMathProbe')).then(p=>{un=p.installBakeMath(Math);}):gate;
   /* lag_stadium2 (Dec 10 2026, stadium-land): the west extension's numbers (a lazy chunk) are handed over BEFORE the island's modules evaluate (their coast / rail / terrace tables read them at module load); switch off = not fetched */
   /* stadium-merge2 (first-load JS): the ONE stadium entry: a cheap URL test, then the lazy land chunk decides everything (stadium2Land.s2Enter: the exact switch, the switch-on bake, the bowl's chunk) BEFORE the island's modules evaluate; switch off = nothing fetched */
-  const math=!/[?&](lag_stadium2|lag)=0(&|$)/.test(location.search)?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>m.s2Enter(m,beacon,prebuiltWanted)):math0;
+  const math1=!/[?&](lag_stadium2|lag)=0(&|$)/.test(location.search)?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>m.s2Enter(m,beacon,prebuiltWanted)):math0;
+  /* island-sea-2 (Dec 23 2026): the old sea's shore text is fetched only with lag_islandsea off, BEFORE the island is built (lib/graphics/oldStrip.web.ts) */
+  const math=lagOn('islandsea')?math1:(math1??Promise.resolve()).then(()=>import('@/lib/graphics/oldStrip.web')).then(m=>m.loadOldStrip());
   const staged=idle&&stagesOn()?(math??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
   promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;

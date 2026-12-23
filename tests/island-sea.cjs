@@ -32,7 +32,7 @@ ok('on: every splice hits; the strip reads one texture a pixel, behind the dista
  assert(p.ocean.u.uSeaT===I.ISLAND_SEA_UNIFORMS.uSeaT&&p.strip.u.uSeaA===I.ISLAND_SEA_UNIFORMS.uSeaA,'the sea and the strip share the same waves');});
 
 ok('on: no path costs more than the shipped one (static estimate, tests/water-tropical-glslcost.cjs)',()=>{
- const {load}=programs(Q.comic+'&lag_islandsea=1'),I=load('lib/graphics/islandSea.ts'),W=load('lib/graphics/waterSurface.ts'),o=src('lib/graphics/waterSurface.ts'),s=src('lib/graphics/islandShore.ts');
+ const {load}=programs(Q.comic+'&lag_islandsea=1'),I=load('lib/graphics/islandSea.ts'),W=load('lib/graphics/waterSurface.ts'),o=src('lib/graphics/waterSurface.ts'),s=require('./shore-src.cjs')();
  const fall='vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(1.));}\n',cut=(t,a,b,to)=>{const i=t.indexOf(a),j=t.indexOf(b,i+1);assert(i>0&&j>0,a);return t.slice(0,i)+to+t.slice(j);},C=I.islandSeaCuts();
  let o2=o;for(const [k,[a,b,to]] of Object.entries(C))o2=cut(o2,a,k==='crest'?'`)':b,to);
  const o3=o2.replace(/float seaSandW\(float d\)\{[^\n]*/,()=>fall).replace("export const WATER_GLIMMER_GLSL=/* glsl */`",m=>m+I.ISLAND_SEA_OCEAN_HEAD);
