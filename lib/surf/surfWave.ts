@@ -135,12 +135,13 @@ void main(){
  float fil=smoothstep(.42,.80,line)*face*(1.-.6*far);
  col=mix(col,col*1.35+vec3(.06,.15,.14)*(shade*.6+.6*thr),fil*(.55+.35*in1));
  col*=1.-.24*face*smoothstep(.34,.04,line);
+ col+=uBody*.28*in1*flat_;
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float fr=.02+.75*pow(1.-nv,4.6);
  float way=smoothstep(.80,.99,R.z*dir);vec3 tube=mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,way);
  col=mix(col,mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1),fr*mix(1.,.62,max(face,in1)));
  // small suns
- float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.3,.6,sp*(.4+1.2*r2.b))*.8*(1.-in1)*step(.02,nl);
+ float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.3,.6,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
  // foam: a torn edge where it is thin, solid where it is thick
  float web=a.g*.62+a2.g*.48,dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
@@ -160,16 +161,16 @@ void main(){
 export class SurfWave {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   private tab: T.DataTexture; private arc: T.DataTexture;
-  constructor(private U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
+  constructor(private U: SurfUniforms, private tier: SurfTier, spec: WaveSpec, light: readonly [number, number]) {
     const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { TWO: tier === 2 ? 'false' : 'true' } });
     const data = (n: number) => { const t = new T.DataTexture(new Float32Array(WAVE_ROWS * WAVE_STAGES * n), WAVE_ROWS, WAVE_STAGES, T.RGBAFormat, T.FloatType); return t; };
     this.tab = data(4); this.arc = data(4); U.uWaveTab.value = this.tab; U.uWaveArc.value = this.arc;
     this.mesh = new T.Mesh(waveGeometry(tier, spec.H), mat); this.mesh.frustumCulled = false; this.mesh.name = 'surf-wave';
-    this.setSpec(spec);
+    this.setSpec(spec, light);
   }
   get triangles() { return this.mesh.geometry.index!.count / 3; }
-  setSpec(spec: WaveSpec) {
-    const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, this.U.uSun.value);
+  setSpec(spec: WaveSpec, light: readonly [number, number]) {
+    const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, { x: light[0], y: light[1] });
     (this.tab.image.data as unknown as Float32Array).set(table.data);
     const tip = 0.525 * (WAVE_ROWS - 1), k0 = Math.floor(tip), f = tip - k0;
     for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) A.set([table.arc[o + k], sun[o + k], 0, table.arc[o + k] - at], (o + k) * 4); }

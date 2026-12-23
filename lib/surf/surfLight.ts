@@ -4,15 +4,17 @@ export type SurfSky = 'day' | 'sunset';
 export interface SurfLight {
   /** Towards the sun. Behind the wave and ahead of the rider: the light comes through the lip. */
   sun: [number, number, number];
+  /** The way the light goes through the side view of the wave (it may differ from the sun you see: a low sun ahead still lights the lip). */
+  through: [number, number];
   sunCol: number; low: number; mid: number; zenith: number; glow: number;
   deep: number; body: number; shallow: number; gem: number; leaf: number; gold: number; reef: number; sand: number; foam: number; foamShade: number;
   cloudTop: number; cloudBody: number; cloudUnder: number; land: number; landLit: number; sandLit: number;
 }
 export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
-  day: { sun: [-.46, .5, .74], sunCol: 0xfff3cf, low: 0xc6eefb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
+  day: { sun: [-.46, .5, .74], through: [-.46, .5], sunCol: 0xfff3cf, low: 0xc6eefb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
     deep: 0x07628f, body: 0x12a3c4, gem: 0x08a7a6, leaf: 0x58dba0, gold: 0xf3f39a, reef: 0x2d7f9a, shallow: 0x72e2f6, sand: 0xe9d6a4, foam: 0xffffff, foamShade: 0x9fd0ea,
     cloudTop: 0xffffff, cloudBody: 0xe2e5ff, cloudUnder: 0xa9b1ee, land: 0x3f9a63, landLit: 0x7cc96a, sandLit: 0xf3dfae },
-  sunset: { sun: [-.40, .17, .9], sunCol: 0xffc06a, low: 0xffb070, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
+  sunset: { sun: [.13, .115, .985], through: [-.40, .19], sunCol: 0xffc06a, low: 0xffb070, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
     deep: 0x14507f, body: 0x23879f, gem: 0x1f8d98, leaf: 0x74c79a, gold: 0xffb964, reef: 0x4b6a92, shallow: 0x7fcfca, sand: 0xe8b98c, foam: 0xfff0dc, foamShade: 0xa08fc6,
     cloudTop: 0xffd391, cloudBody: 0xb497da, cloudUnder: 0x927bcf, land: 0x4a5a7c, landLit: 0x8a6a80, sandLit: 0xe9a884 },
 };

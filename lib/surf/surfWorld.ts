@@ -9,7 +9,7 @@
  */
 import * as T from 'three';
 import { DEFAULT_WAVE, peelZ, waveSpeed, zOfD, type WaveSpec } from './waveShape';
-import { setSurfLight, surfUniforms, type SurfSky } from './surfLight';
+import { SURF_LIGHT, setSurfLight, surfUniforms, type SurfSky } from './surfLight';
 import { paintSurf } from './surfPaint';
 import { SurfWave, WRAP, type SurfTier } from './surfWave';
 import { SurfFoam } from './surfFoam';
@@ -30,7 +30,7 @@ export interface SurfWorld {
   /** The slow camera of the page. Set false when the ride moves `camera` itself. */
   autoCamera: boolean;
   readonly tier: SurfTier;
-  readonly stats: { ms: number; fps: number; draws: number; triangles: number; ratio: number };
+  readonly stats: { ms: number; fps: number; worst: number; draws: number; triangles: number; ratio: number };
   setSpec(change: Partial<WaveSpec>): void;
   setSky(sky: SurfSky): void;
   /** Called before every drawing. Returns the way to stop it. */
@@ -50,9 +50,9 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   U.uFlow.value = paint.flow; U.uRipple.value = paint.ripple;
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? 'day', view: SurfView = options.view ?? 'tunnel';
   setSurfLight(U, sky);
-  const wave = new SurfWave(U, tier, spec), foam = new SurfFoam(U, tier, spec), backdrop = new SurfBackdrop(), dome = makeSky(U);
+  const wave = new SurfWave(U, tier, spec, SURF_LIGHT[sky].through), foam = new SurfFoam(U, tier, spec), backdrop = new SurfBackdrop(), dome = makeSky(U);
   backdrop.setSky(sky); scene.add(wave.mesh, foam.group, backdrop.mesh, dome);
-  const hooks = new Set<SurfFrame>(), stats = { ms: 0, fps: 0, draws: 0, triangles: 0, ratio: 1 };
+  const hooks = new Set<SurfFrame>(), stats = { ms: 0, fps: 0, worst: 0, draws: 0, triangles: 0, ratio: 1 };
   let raf = 0, last = 0, due = 0, running = false, wanted = false, blend = 1;
   const eye = new T.Vector3(), look = new T.Vector3(), eye0 = new T.Vector3(), look0 = new T.Vector3(), q = new T.Vector3();
 
@@ -75,8 +75,8 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     get spec() { return spec; },
     get sky() { return sky; }, set sky(v) { world.setSky(v); },
     get view() { return view; }, set view(v) { if (v !== view) { if (blend < 1) { eye0.copy(camera.position); eye0.z -= peelZ(world.time, spec); } view = v; blend = 0; } },
-    setSpec(change) { spec = { ...spec, ...change }; wave.setSpec(spec); foam.setSpec(spec); },
-    setSky(v) { sky = v; setSurfLight(U, v); backdrop.setSky(v); wave.setSpec(spec); },
+    setSpec(change) { spec = { ...spec, ...change }; wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); },
+    setSky(v) { sky = v; setSurfLight(U, v); backdrop.setSky(v); wave.setSpec(spec, SURF_LIGHT[sky].through); },
     onFrame(fn) { hooks.add(fn); return () => hooks.delete(fn); },
     step(dt) {
       const d = Math.min(dt, .1) * world.pace; world.time += d;
@@ -105,7 +105,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   function tick(now: number) {
     if (!running) return; raf = requestAnimationFrame(tick);
     if (last && now < due - 3) return;
-    const dt = last ? (now - last) / 1000 : 1 / 60; due = Math.max(now, due + gap) > now + gap ? now + gap : Math.max(now, due) + gap; last = now;
+    const dt = last ? (now - last) / 1000 : 1 / 60; due = Math.max(now, due + gap) > now + gap ? now + gap : Math.max(now, due) + gap; last = now; stats.worst = Math.max(stats.worst, dt * 1000);
     const a = performance.now(); world.step(dt); stats.ms += (performance.now() - a - stats.ms) * .05; stats.fps += (1 / Math.max(dt, .001) - stats.fps) * .05;
   }
   document.addEventListener('visibilitychange', seen); addEventListener('resize', world.resize);
