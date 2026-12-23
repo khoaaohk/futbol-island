@@ -16,7 +16,7 @@ import {buildEastCoast} from './eastCoast';
 import {buildEastPier,buildEastPier__steps} from './eastPierWorld';
 import {buildCoralCay,CAY_ARCH_LANTERNS,buildCoralCay__steps} from './coralCayWorld';
 import {elevBuild,buildLift,groundLift,regionLift,anchored,unlifted,rigid,elevationOn,insidePolygon,unliftedSteps} from './elevation';
-import {drapePieces,footOnDrawn,plateCheck,seatProps,slopeSeat,slopeSheets,DRAWN_SEAT,SLOPE_SEAT} from './elevationDrape';import {createGroundDrop,s2LandPlaces} from './groundDrop';import {SETTLE,settleThings} from './settleThings';
+import {designedBox,designedShape,drapePieces,footAdded,footOnDrawn,plateCheck,seatProps,slopeSeat,slopeSheets,DRAWN_SEAT,SLOPE_SEAT} from './elevationDrape';import {createGroundDrop,s2LandPlaces} from './groundDrop';import {SETTLE,settleThings} from './settleThings';
 import {surfOn,setSurfaceInput,surfaceStats,cayLawnEdges} from './surfaceEdges';
 import {mergeLawnPatch} from './westTerrain';
 import {trackNearest,TRAIN_STATIONS,trackAt,TUNNEL} from './trainTrack';
@@ -2196,16 +2196,20 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Props built as their own Group (a palm: pieces `put` into the group) stand at the group's spot: lifted here, once. A Group left at
   // the origin holds pieces at world coordinates: each is lifted at its own spot. `userData.ownHeight` opts a Group out.
   imgFree('elev-drape');wBeacon('w:elev-drape');if(paceDue())yield;// Rigid props on a grade stand level with their foot carried down to the ground (elevationDrape.ts seatProps; pre-push Nov 26 2026).
+  // The groups of the town are lifted onto the raised ground after the foot rules: the group itself, or each child of one at the origin.
+  const standsLater=(o:T.Object3D)=>o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train?(o.position.x===0&&o.position.y===0&&o.position.z===0?o.children:[o]):null;
   const sheets=elevBuild.active?slopeSheets(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn']):undefined;/* decided before any foot rule changes a height */
   if(elevBuild.active){elevBuild.seated=seatProps();
    // The floors above natural ground: a thing with its foot on one is never seated on the ground below it.
    const floors=[...walkSurfaces,...buildings] as (Obstacle&{height:number})[],raised=(x:number,z:number)=>parkingSurfaceHeight(x,z)||(VENUES.some(v=>v.elevation&&Math.abs(x-v.x)<=v.width/2+3&&Math.abs(z-v.z)<=v.length/2+3)?fieldSurfaceHeight(x,z):0)/* garage roof, rooftop court: walk heights that are floors */,onFloor=(x:number,z:number,y:number)=>{const top=raised(x,z);if(top&&y>top-.3&&y<top+.5)return true;for(const o of floors){const h=o.height;if(h>y+.03||h<y-.3)continue;const r=(o.w+o.d)/2;if(Math.abs(x-o.x)>r||Math.abs(z-o.z)>r)continue;if(insideObstacle(x,z,o,0)&&h>=fieldSurfaceHeight(x,z)-.02)return true;}return false;};
    if(SLOPE_SEAT.on)(elevBuild as {slope?:unknown}).slope=slopeSeat(onFloor);/* FIX-1221 item 2 */
    if(DRAWN_SEAT.on&&!image){const drop=createGroundDrop({surfaceAreas,roads},s2LandPlaces()).raw;const drawnAt=(x:number,z:number)=>fieldSurfaceHeight(x,z)-drop(x,z);(elevBuild as {drawn?:unknown}).drawn=yield* footOnDrawn(fieldSurfaceHeight,drawnAt,paceDue,onFloor,sheets?.set);
-    if(SETTLE.on){const single=new Set((elevBuild.pieces as {mesh:unknown}[]).map(p=>p.mesh)),merged:T.Mesh[]=[];town.traverse(o=>{const m=o as T.Mesh,u=m.userData,g=m.geometry;if(!m.isMesh||(m as unknown as T.InstancedMesh).isInstancedMesh||single.has(m)||!g?.getAttribute('position')||u.train||u.shuttle||u.ownDraw||u.cloth||u.clothAt||u.umbrellaAnimated||u.gashaponId||/foundation|sand|lawn|ground|terrain|water|sea|tunnel/i.test(m.name))return;merged.push(m);});(elevBuild as {settled?:unknown}).settled=yield* settleThings(merged,fieldSurfaceHeight,drawnAt,paceDue,onFloor,plateCheck(fieldSurfaceHeight,drawnAt));}}/* CONTACT-1: baked; with the baked island there is nothing to do here */}
+    if(SETTLE.on){const single=new Set((elevBuild.pieces as {mesh:unknown}[]).map(p=>p.mesh)),merged:T.Mesh[]=[],liftedLater=new Map<T.Object3D,number>();for(const o of town.children)for(const q of standsLater(o)??[]){const g=regionLift(q.position.x,q.position.z);if(g)liftedLater.set(q,g);}
+     const liftOf=(o:T.Object3D)=>{for(let a:T.Object3D|null=o;a&&a!==town;a=a.parent){const g=liftedLater.get(a);if(g)return g;}return 0;};
+     town.traverse(o=>{const m=o as T.Mesh,u=m.userData,g=m.geometry;if(!m.isMesh||(m as unknown as T.InstancedMesh).isInstancedMesh||single.has(m)||!g?.getAttribute('position')||u.train||u.shuttle||u.ownDraw||u.cloth||u.clothAt||u.umbrellaAnimated||u.gashaponId||/foundation|sand|lawn|ground|terrain|water|sea|tunnel|pond/i.test(m.name))return;merged.push(m);});(elevBuild as {settled?:unknown}).settled=yield* settleThings(merged,fieldSurfaceHeight,drawnAt,paceDue,onFloor,plateCheck(fieldSurfaceHeight,drawnAt),liftOf);}}/* CONTACT-1: baked; with the baked island there is nothing to do here */}
   if(elevBuild.active){elevBuild.stats={...drapePieces(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn'],sheets),westWall:westWalls.triangles,westLawn:westLawnTriangles};for(const b of buildings){if(paceDue())yield;b.height+=regionLift(b.x,b.z);}
    const stand=(o:T.Object3D)=>{const g=regionLift(o.position.x,o.position.z);if(g)o.position.y+=g;};
-   for(const o of town.children){if(paceDue())yield;if(o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train){if(o.position.x===0&&o.position.y===0&&o.position.z===0)o.children.forEach(stand);else stand(o);}}}if(paceDue())yield;
+   for(const o of town.children){if(paceDue())yield;standsLater(o)?.forEach(stand);}}if(paceDue())yield;
   elevBuild.active=false;elevBuild.anchor=null;elevBuild.pieces.length=0;
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   imgFree('town-depth');wBeacon('w:town-depth');
@@ -2244,7 +2248,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(const o of gone){if(paceDue())yield;o.removeFromParent();}/* wholly under the street: the batching pass ignores `visible` */pathClips.value=clips;}
    town.updateMatrixWorld(true);const groups=new Map<unknown,T.Mesh[]>(),bb=new T.Box3(),gb=new T.Box3(),v=new T.Vector3();let moved=0;const movedList:number[][]=[];
    town.traverse(o=>{if(!(o instanceof T.Mesh)||o.userData.train||o.userData.depthOwn||o.parent===ferry)return;const k=o.userData.propTag??(o.parent&&o.parent!==town?o.parent:o);const l=groups.get(k);if(l)l.push(o);else groups.set(k,[o]);});
-   for(const [k,list] of groups){if(paceDue())yield;gb.makeEmpty();for(const m of list){if(paceDue())yield;bb.setFromObject(m);gb.union(bb);}
+   for(const [k,list] of groups){if(paceDue())yield;gb.makeEmpty();for(const m of list){if(paceDue())yield;gb.union(designedBox(m,bb.setFromObject(m)));}
     if(gb.min.y>.12||gb.min.y<-.2||gb.max.x-gb.min.x>14||gb.max.z-gb.min.z>14)continue;const lift=depthLift((gb.min.x+gb.max.x)/2,(gb.min.z+gb.max.z)/2);if(lift>-.004)continue;moved++;if(movedList.length<400)movedList.push([+((gb.min.x+gb.max.x)/2).toFixed(1),+((gb.min.z+gb.max.z)/2).toFixed(1),+(gb.max.x-gb.min.x).toFixed(2),+(gb.max.z-gb.min.z).toFixed(2),+gb.max.y.toFixed(2),+lift.toFixed(3)]);
     const roots=k instanceof T.Object3D&&!(k instanceof T.Mesh)&&k!==town?[k]:list;for(const r of roots){if(paceDue())yield;r.getWorldPosition(v);v.y+=lift;r.parent!.worldToLocal(v);r.position.copy(v);}}
    town.updateMatrixWorld(true);
@@ -2263,7 +2267,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   if(train){town.updateMatrixWorld(true);const groups=new Map<unknown,T.Mesh[]>(),bb=new T.Box3(),gb=new T.Box3(),v=new T.Vector3();
    town.traverse(o=>{if(!(o instanceof T.Mesh)||o.userData.train)return;const k=o.userData.propTag??(o.parent&&o.parent!==town?o.parent:o);const l=groups.get(k);if(l)l.push(o);else groups.set(k,[o]);});
    let moved=0;
-   for(const [k,list] of groups){if(paceDue())yield;gb.makeEmpty();for(const m of list){if(paceDue())yield;bb.setFromObject(m);gb.union(bb);}
+   for(const [k,list] of groups){if(paceDue())yield;gb.makeEmpty();for(const m of list){if(paceDue())yield;gb.union(designedBox(m,bb.setFromObject(m)));}
     const w=gb.max.x-gb.min.x,d=gb.max.z-gb.min.z,h=gb.max.y-gb.min.y;if(w>3||d>3||(h<.25&&gb.min.y<.1)||gb.min.y>3)continue;
     const cx=(gb.min.x+gb.max.x)/2,cz=(gb.min.z+gb.max.z)/2,push=trackPushOut(cx,cz,Math.max(w,d)/2);if(!push)continue;moved++;
     const roots=k instanceof T.Object3D&&!(k instanceof T.Mesh)&&k!==town?[k]:list;
@@ -2316,7 +2320,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // userData.noLanding = strips [dx, dz, w, d, floor, top] (comic dressing whose top is not a floor: a tree crown, an arch's truss): a no-landing strip, so a parachute or jetpack landing is moved beside it instead of falling through what it shows. Narrow (< 0.9 m one way): never a landing surface itself.
     if(object instanceof T.Mesh&&object.userData.noLanding)for(const n of object.userData.noLanding as number[][])roofObstacles.push({x:object.position.x+n[0],z:object.position.z+n[1],w:n[2],d:n[3],floor:object.position.y+n[4],top:object.position.y+n[5],noLanding:true});
     if(!(object instanceof T.Mesh)||object.userData.skipRoofObstacle)return;
-    roofBounds.setFromObject(object);
+    designedBox(object,roofBounds.setFromObject(object),true);
     if(object.parent!==ferry&&!object.userData.umbrellaAnimated)canopyCollector.consider(object,roofBounds);
     const w=roofBounds.max.x-roofBounds.min.x,d=roofBounds.max.z-roofBounds.min.z;
     if(object.geometry instanceof T.ConeGeometry&&object.geometry.parameters.radius>1.5&&object.geometry.parameters.height<=1){roofObstacles.push({x:(roofBounds.min.x+roofBounds.max.x)/2,z:(roofBounds.min.z+roofBounds.max.z)/2,w,d,floor:0,top:0,noLanding:true});}
@@ -2507,7 +2511,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       // fading to dark at the sill.
       // Inflate pass (Nov 27 2026, softBox.ts puffLevel): a puffed soft box carries {s, crown} and takes the pool-float light below, at any height.
       const puff=object.geometry.userData.puff as {s:number;crown:Float32Array}|undefined;
-      geom.computeBoundingBox();const gb=geom.boundingBox!,gy=gb.min.y,gh=gb.max.y-gy,nrm=gh>=.15||puff?geom.getAttribute('normal'):undefined,pos=geom.getAttribute('position');
+      geom.computeBoundingBox();const gb=geom.boundingBox!,gy=gb.min.y,gh=gb.max.y-gy,nrm=gh-footAdded(object)/* its height as designed */>=.15||puff?geom.getAttribute('normal'):undefined,pos=geom.getAttribute('position');
       // Nov 21 2026 (verifier): doors and tall glass (1.7 m and up, e.g. the Arcade's double door) keep their solid colour; the sky
       // gradient read as pale blue-grey metal on them. Windows and shopfronts (up to 1.65 m) keep the gradient.
       const pane=paint===windowPaint&&gh<1.7,canopy=!pane&&object.geometry instanceof T.IcosahedronGeometry&&color.g>color.r&&color.g>color.b;
@@ -2608,7 +2612,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const batchObject=(object:T.Object3D)=>{
     if(!(object instanceof T.Mesh)||object.userData.umbrellaAnimated||object.userData.ownDraw||object.parent===ferry||Array.isArray(object.material))return;
     // Heat trim 1 (comicHeatTrim.ts, comic look only): small comic dressing is painted and receives shadows but does not cast.
-    if(trimShadow&&object.castShadow&&(object.userData.comicFlush===true||object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear&&comicSmallCaster(object))){object.castShadow=false;object.userData.paintNoShadow=true;}
+    if(trimShadow&&object.castShadow&&(object.userData.comicFlush===true||object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear&&comicSmallCaster(object,designedShape(object)))){object.castShadow=false;object.userData.paintNoShadow=true;}
     object.getWorldPosition(position);
     // West Stadium pieces (userData.stadiumPaint, stadiumWorld.ts) take a night-fill twin of their paint (stadiumNight.ts), shadowed
     // or not (the line markings), all keyed to the stadium's centre cell: two bowl-wide batches instead of a paint split per chunk.

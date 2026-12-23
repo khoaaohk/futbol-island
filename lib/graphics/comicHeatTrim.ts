@@ -23,8 +23,8 @@ export function comicTrim(name:'shadow'|'people'|'tunnel'|'night'|'cache'|'farca
  *  side, kerb trim). Big forms (kiosks, stalls, parasols, trees, lamps, fences, arches, huts) keep casting. */
 export const SMALL_CASTER={max:.9,low:.3} as const;
 const box=new T.Box3(),size=new T.Vector3();
-export function comicSmallCaster(mesh:T.Mesh):boolean{
- const g=mesh.geometry;if(!g.boundingBox)g.computeBoundingBox();box.copy(g.boundingBox!);box.getSize(size);
+export function comicSmallCaster(mesh:T.Mesh,designed?:T.Box3/* its shape before a foot rule made it longer (elevationDrape.ts) */):boolean{
+ const g=mesh.geometry;if(!g.boundingBox)g.computeBoundingBox();box.copy(designed??g.boundingBox!);box.getSize(size);
  const s=mesh.scale,x=size.x*Math.abs(s.x),y=size.y*Math.abs(s.y),z=size.z*Math.abs(s.z);
  return Math.max(x,y,z)<=SMALL_CASTER.max||y<=SMALL_CASTER.low;
 }
