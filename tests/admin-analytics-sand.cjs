@@ -72,17 +72,17 @@ const counts={'sc:open':7,'sc:palm_coast_open':4,'sc:palm_coast_min':12,'sc:palm
  'sc:sandbar_open':3,'sc:sandbar_min':20,'sc:sandbar_len_10m':3};
 const sessions={'sc:open':5,'sc:palm_coast_open':3,'sc:sandbar_open':3};
 ok('report: minutes, visits, people, average, median, rank; all eight places; ranges round the first day',()=>{
- const r=R.buildSand({counts,countSessions:sessions},{from:'2026-12-20',to:'2026-12-25'});
+ const r=R.buildSand({counts,countSessions:sessions},{from:'2026-12-21',to:'2026-12-25'});
  assert.equal(r.status,'ok');assert(r.partial);assert.equal(r.rows.length,8);assert.deepEqual(r.rows.slice(0,2).map(x=>x.id),['sandbar','palm_coast']);
  const p=r.rows[1];assert.equal(p.seconds,754);assert.equal(p.visits,4);assert.equal(p.people,3);assert.equal(p.avgSec,188.5);assert.equal(p.medianSec,180);assert.equal(p.place,'South Beach');assert.equal(p.title,'High line');
  assert.equal(r.totals.seconds,1954);assert.equal(r.totals.visits,7);assert.equal(r.totals.people,5,'a tab at two beaches is one');
  const z=r.rows[7];assert.deepEqual([z.seconds,z.visits,z.people,z.avgSec,z.medianSec],[0,0,0,null,null]);
- assert.equal(R.buildSand({counts:{},countSessions:{}},{from:'2026-12-01',to:'2026-12-07'}).status,'not_yet');assert.equal(R.buildSand({counts:{},countSessions:{}},{from:'2026-12-22',to:'2026-12-23'}).status,'empty');
+ assert.equal(R.buildSand({counts:{},countSessions:{}},{from:'2026-12-01',to:'2026-12-07'}).status,'not_yet');assert.equal(R.buildSand({counts:{},countSessions:{}},{from:'2026-12-23',to:'2026-12-24'}).status,'empty');
 });
 ok('daily layer: the same totals, not tracked before the first day; the dashboard keeps them',()=>{
  const D=L('lib/analytics/daily.ts'),DB=L('lib/analytics/dashboard.ts');
  const roll=(day,c,s)=>({...C.emptyRollup?.(day),day,visitors:9,sessions:9,pageviews:9,bounces:0,engagedMs:9e6,hist:[],dims:{},areaMs:{},placeMs:{},placeSessions:{},activityMs:{},cells:{},counts:c,countSessions:s,flags:{}});
- const layer=D.buildDailyLayer({rollups:[roll('2026-12-20',{},{}),roll('2026-12-21',{},{}),roll('2026-12-22',counts,sessions)],from:'2026-12-20',to:'2026-12-22',today:'2026-12-23'});
+ const layer=D.buildDailyLayer({rollups:[roll('2026-12-21',{},{}),roll('2026-12-22',{},{}),roll('2026-12-23',counts,sessions)],from:'2026-12-21',to:'2026-12-23',today:'2026-12-24'});
  const T=k=>D.totalOf(D.seriesByKey(layer,k)).value;
  near(T('sand.minutes.all'),1954/60,1e-6,'minutes');assert.equal(T('sand.visits.all'),7);assert.equal(T('sand.people.all'),5);near(T('sand.avg_seconds.all'),1954/7,1e-6,'average');near(T('sand.minutes.sandbar'),20,1e-6,'sandbar');
  assert.equal(D.seriesByKey(layer,'sand.minutes.all').points[0].value,null,'not tracked, not 0');
@@ -91,10 +91,10 @@ ok('daily layer: the same totals, not tracked before the first day; the dashboar
 ok('the section: rows with names and 0s, the note, empty and before counting; wired',()=>{
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),S=L('app/admin/SandSection.tsx');
  const html=(c,s,from,to)=>renderToStaticMarkup(React.createElement(S.default,{report:{sand:R.buildSand({counts:c,countSessions:s},{from,to})}}));
- const h=html(counts,sessions,'2026-12-20','2026-12-25');assert.equal((h.match(/data-sand-place=/g)||[]).length,8);
+ const h=html(counts,sessions,'2026-12-21','2026-12-25');assert.equal((h.match(/data-sand-place=/g)||[]).length,8);
  for(const s of SPOTS){assert(h.includes(s.title),s.title);assert(h.includes(s.place));}
- for(const want of ['Counted since Dec 22, 2026','<b>20</b> min','<b>13</b> min','<b>0</b> min','3 min 09 s'])assert(h.includes(want),want);
- const e=html({},{},'2026-12-22','2026-12-23');assert(e.includes('Nobody has opened a sand castle')&&(e.match(/data-sand-place=/g)||[]).length===8);
+ for(const want of ['Counted since Dec 23, 2026','<b>20</b> min','<b>13</b> min','<b>0</b> min','3 min 09 s'])assert(h.includes(want),want);
+ const e=html({},{},'2026-12-23','2026-12-24');assert(e.includes('Nobody has opened a sand castle')&&(e.match(/data-sand-place=/g)||[]).length===8);
  assert(html({},{},'2026-12-01','2026-12-02').includes('before counting began'));
  assert.equal(S.fmtMin(0),'0');assert.equal(S.fmtMin(20),'0.3');assert.equal(S.fmtMin(2),'0.1');assert.equal(S.fmtMin(3600),'60');
  assert(read('lib/analytics/report.ts').includes('report.sand=buildSand(merged,range)'));const isle=read('lib/sand/sandIsland.ts');assert(isle.includes('endCount=watchSand(room)')&&isle.includes('gone=true;endCount();'));

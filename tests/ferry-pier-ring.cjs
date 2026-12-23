@@ -27,7 +27,8 @@ const town=read('components/Town.tsx'),world=read('lib/town/world.ts'),ferry=rea
  let n=0;for(const s of P.JETTY_PATH)for(const off of [-E.walkHalf,0,E.walkHalf]){const x=s.x+s.tz*off,z=s.z-s.tx*off,R=.54*2.3;// the widest ring (moped)
   for(const [dx,dz] of [[0,0],[R,0],[-R,0],[0,R],[0,-R]])assert.equal(V.fieldSurfaceHeight(x+dx,z+dz),0,`flat ground under the ring at (${(x+dx).toFixed(1)}, ${(z+dz).toFixed(1)})`);n++;}
  assert(n>300,'every metre of the jetty');
- assert(/ring\.position\.set\(visualLocation\.x,\.10\+groundY,visualLocation\.z\)/.test(town),'the ring sits .10 m over the ground (deck)');
+ // CONTACT-1 (Dec 22 2026): groundY is the ground as drawn now (the walkway's top, not the walk height under it), so .06 m over it is enough; .10 with lag_contact=0
+ assert(/ring\.position\.set\(visualLocation\.x,\(groundDrop\?\.06:\.10\)\+groundY,visualLocation\.z\)/.test(town),'the ring sits .06 m over the drawn ground (deck), .10 m over the walk height without the drop');
  assert(/if\(sl>\.02\)\{ringNormal\.set\(-hx,1,-hz\)\.normalize\(\);ring\.quaternion\.setFromUnitVectors\(ringFace,ringNormal\)/.test(town),'slope tilt only past 2 %');
  assert(/ringFace=new T\.Vector3\(0,0,1\)/.test(town)&&/ring\.rotation\.x=-Math\.PI\/2/.test(town),'RingGeometry faces +z; flat = rotation.x −π/2');
  assert(/band\(start,last,-P\.kerbHalf,\.02,P\.kerbHalf,\.02,WALK/.test(read('lib/town/eastPierWorld.ts')),'the walkway top is 2 cm: under the ring');}

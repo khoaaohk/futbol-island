@@ -17,6 +17,7 @@ import {requestHint,requestsForDay} from '@/lib/town/fishing/requests';
 import {dayKey} from '@/lib/town/fishing/timeOfDay';
 import {FISH_REQUEST_COINS} from '@/lib/economy';
 // Nov 7 2026 return hooks (docs/fishing.md "Return hooks"): sets, today's visitors, golden and visitor marks, story chapters.
+import '@/lib/town/fishing/fishTales';/* fills the tales and chapters before the book shows them */
 import {FISH_SETS,legendChapters,pacificDay,setProgress,speciesChapters,visitorHint,visitorsFor,type HooksSave} from '@/lib/town/fishing/fishingHooks';
 import type {Fishbook} from '@/lib/town/fishing/fishingCore';
 import type {FishSpecies} from '@/lib/town/fishing/fishCatalog';

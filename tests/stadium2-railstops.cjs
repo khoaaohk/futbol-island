@@ -85,6 +85,7 @@ const {loadIslandWorld}=require('../scripts/island-world-load.cjs');
 const depthIn=(p,o)=>{let a=0;for(let i=0;i<p.length;i++){const q=p[i],w=p[(i+1)%p.length];a+=q[0]*w[1]-w[0]*q[1];}const c=a<0?p.slice().reverse():p;let best=-1e9;
  for(const [ax,az] of [[0,0],[-1,-1],[1,-1],[1,1],[-1,1]]){const x=o.x+ax*o.w/2,z=o.z+az*o.d/2;let m=1e9;for(let i=0;i<c.length;i++){const A=c[i],B=c[(i+1)%c.length],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<1e-6)continue;m=Math.min(m,((B[0]-A[0])*(z-A[1])-(B[1]-A[1])*(x-A[0]))/l);}best=Math.max(best,m);}return best;};
 (async()=>{const env=await loadIslandWorld(ROOT,{search:'?look=comic&lag_stadium2=1'}),{L,obstacles}=env;const {G,tt,by}=tables(L);
+ const HALT_BENCH=[[-97.92,-199.72],[-122.9,116.04]];
  ok('island build: no collider in any paved link; nothing but the platform\'s own kit on the halts\' platforms',()=>{const bad=[];
   for(const [x0,z0,x1,z1,w] of L('lib/town/stadium2/shuttleLine.ts').SHUTTLE_LINKS.map(k=>[k.from[0],k.from[1],k.to[0],k.to[1],k.width])){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
    for(const o of obstacles){const r=Math.max(o.w,o.d)/2,t=Math.max(0,Math.min(1,((o.x-x0)*dx+(o.z-z0)*dz)/(l*l))),d=Math.hypot(o.x-(x0+dx*t),o.z-(z0+dz*t));if(d<w/2+r-.05&&t>.02&&t<.98)bad.push(`link (${x0},${z0}): (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
@@ -93,7 +94,7 @@ const depthIn=(p,o)=>{let a=0;for(let i=0;i<p.length;i++){const q=p[i],w=p[(i+1)
   const RS=L('lib/town/stadium2/railStops.ts');for(const Lk of G.S2_RAIL_LINKS){const [x0,z0,x1,z1]=Lk,dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);
    for(const o of obstacles){const t=((o.x-x0)*dx+(o.z-z0)*dz)/(l*l);if(t<.02||t>1.2)continue;if(RS.s2LinkQuads(Lk).some(q=>depthIn(q,o)>.05))bad.push(`link (${x0},${z0}): (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
   for(const id of ['sands','lily']){const st=by(id);for(const o of obstacles){const h=tt.trackNearest(o.x,o.z,8);if(!h||Math.abs(((h.s-st.s)%tt.TRACK.length+tt.TRACK.length*1.5)%tt.TRACK.length-tt.TRACK.length/2)>14||h.side!==st.side)continue;
-   if(h.d>1.6&&h.d<5.2&&Math.max(o.w,o.d)>1.25)bad.push(`${id} platform: (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
+   if(h.d>1.6&&h.d<5.2&&Math.max(o.w,o.d)>1.25&&!HALT_BENCH.some(b=>Math.hypot(o.x-b[0],o.z-b[1])<.02)/* GROUND-FIX Dec 22 2026: the bench under each halt's shelter is solid now (colliderFixes 'halt benches'), at the back wall */)bad.push(`${id} platform: (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) ${o.w.toFixed(1)}x${o.d.toFixed(1)}`);}}
   assert.deepEqual(bad.slice(0,12),[]);});
  ok('RC-49b: no crossing gate post (9 crossings) and no rail furniture by the halts / shuttle stops stands in a walk path: park trails, the west crossing paths (W4), the north beach paths, the Sands halt path + forecourt, the rail + shuttle links',()=>{
   const TT=L('lib/town/trainTrack.ts'),WL=L('lib/town/westParkLayout.ts'),SH=L('lib/town/shoreline.ts'),RL=L('lib/town/stadium2/roadLink.ts'),RLB=L('lib/town/stadium2/roadLinkBuild.ts'),LB=L('lib/town/stadium2/landscapeBuild.ts'),SLm=L('lib/town/stadium2/shuttleLine.ts'),RS=L('lib/town/stadium2/railStops.ts');

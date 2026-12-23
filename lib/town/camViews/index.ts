@@ -43,7 +43,6 @@ export const CAM_BOXES:readonly (Box&{s2?:boolean;name?:string})[]=[{x:14.61,z:-
  /* CAM-P0l: Coral Cay station's house walls (its obstacle footprint), solid to the roof */{x:588.7,z:-81.8,w:8.7,d:5.7,floor:-.45,top:5.49},
  /* CAM-FIX-7 (5; audit R2 220-0038: the board filled the screen): the COMMUNITY GARDEN gate board over the path (world.ts sign('COMMUNITY GARDEN',13,1.1,207,2.5,5.5): 13 x 1.1 m, 1.95-3.05 m up; only its two posts are obstacles); named = never a see-through fence */{x:207,z:5.5,w:13.2,d:.3,floor:1.85,top:3.15,name:'garden-sign'}];
 /** lib/town/water/waterDepth.ts WATER_LEVEL; lib/graphics/pxClass.ts XS_CLASS_SIZES (@3x). */
-/** Summit lies past these (lib/town/summitIsle.ts SUMMIT_BOX; tests/camviews-core.cjs pins it) */export const SUMMIT_FROM=[468,-20] as const;
 export const PARKING=[-3,34,-10,46] as const/* lib/town/venues.ts parkingSurfaceHeight */,WATER_Y=-.43,XS_SIZES:readonly (readonly [number,number])[]=[[375,812],[414,896]];
 const xsClass=()=>{try{if(!/iPhone|iPod/.test(navigator.userAgent)||Math.round(devicePixelRatio)!==3)return false;const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);return XS_SIZES.some(([x,y])=>x===a&&y===b);}catch{return false;}};
 const CSS=`/* CAM-P0l (owner 213 / 214: \"these two btns need more spacing\": the halos of Paths + camera and Friends + Settings touched): the pair gap
@@ -247,7 +246,6 @@ export function comicLook(){try{const look=new URLSearchParams(typeof location==
  *  walk-away 1.03 s vs 0.05) and the walker was still hidden behind the awning at 180 deg in both: dropped (off) until the awning case
  *  has a better answer. awnings.ts stays (lazy chunk; tests/ctl2.cjs C1 keeps the table true to the facades). */
 export const CTL2_AWNINGS=false;
-/** ONE-ARM: the hill can be drawn once more, lower (not with ?lag_onehill=0, nor when its chunks were not found) */let hillThere=hillWanted();
 let cwCan:Grid|undefined;const cwCanopyGrid=()=>cwCan??=boxGrid(awningBoxes());/* CAM-WALLS: built once (122 rows) */
 function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's scheme bit for bit) */){
  let key='',ctx:ArmCtx|undefined;
@@ -265,7 +263,7 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
   const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
   const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land())),(w.obstacles??[]) as never);/* CAM-FIX-7: the houses solid, their eaves roof */
   ctx={walls:withCars(boxGrid([...(w.walls??[]).filter(seen)/* noCam: a board, a lamp, a pot that is solid for the player only */,...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]).filter(seen),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?awningBoxes():[])]),crowns:boxGrid(crowns),obs:withSand(boxGrid((w.obstacles??[]).filter(o=>!(o as {sand?:boolean}).sand&&seen(o)))),
-   ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},deep:(x,z)=>hillThere&&x>SUMMIT_FROM[0]&&z>SUMMIT_FROM[1],soil:(x,z)=>x>=PARKING[0]&&x<=PARKING[1]&&z>=PARKING[2]&&z<=PARKING[3]?-99/* the parking house is a house */:rtop()?.soil?.(x,z)??-99,floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
+   ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},soil:(x,z)=>x>=PARKING[0]&&x<=PARKING[1]&&z>=PARKING[2]&&z<=PARKING[3]?-99/* the parking house is a house */:rtop()?.soil?.(x,z)??-99,floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;},
    /* CAM-FIX-7 (2): the platform's long axis while a train stands / passes within 8 m (Get off faces along it) */axis:(x,z)=>CARS.length?carAxis(CARS,x,z,GET_OFF.r):null,folk:(x,z,r)=>folkNear(folkSrc,x,z,r)};
   return ctx;};
@@ -527,11 +525,11 @@ function createRuntime(){
  const oneOnly=oneWanted(),inkPass=/[?&]lag_ink=1(&|$)/.test(location.search);let hooked=false;
  /* ONE-ARM: a lens that stands in a steep bank looks out of it, for the ground is drawn from above only; under the player's feet the picture would be open to the sky's colour. There the same hill is drawn once more, BANK m lower, in those frames only: hidden by the real ground everywhere else, the right colours and light by itself, nothing to load or to compile */
  type Hill={name:string;isMesh?:boolean;visible:boolean;material:{name?:string};parent:{add(o:unknown):void;remove(o:unknown):void}|null;matrix:{elements:number[]};castShadow:boolean;matrixAutoUpdate:boolean;matrixWorldAutoUpdate:boolean;raycast:unknown;onBeforeRender:unknown;clone(deep:boolean):Hill;updateMatrixWorld(f:boolean):void};
- const BANK=8,hillOn=hillWanted();let hills:[Hill,Hill][]|null=null,hillsOn=false,hillsT=0;
+ const BANK=5,hillOn=hillWanted();let hills:[Hill,Hill][]|null=null,hillsOn=false,hillsT=0;
  /* the hill's chunks go by their material's name (built on the phone or ready-made: comicSummit.ts / summitIsleWorld.ts); looked up at the first gap and at most every 5 s from then on (chunks come and go with the areas) */
  function hillScan(sc:{traverse(f:(o:unknown)=>void):void}){const src:Hill[]=[],old=hills??[];sc.traverse(o=>{const m=o as Hill;if(m.isMesh&&m.name!=='camera-bank'&&/^summit-isle-(hill|ground)$/.test(m.material?.name??''))src.push(m);});const use=src.some(m=>m.material.name==='summit-isle-hill')?src.filter(m=>m.material.name==='summit-isle-hill'):src;
   for(const [m,t] of old)if(!use.includes(m))t.parent?.remove(t);
-  hills=use.map(m=>{const had=old.find(q=>q[0]===m);if(had)return had;const t=m.clone(false);t.name='camera-bank';t.castShadow=false;t.raycast=()=>{};t.onBeforeRender=m.onBeforeRender;t.visible=false;t.matrixAutoUpdate=false;t.matrix.elements[13]-=BANK;t.matrixWorldAutoUpdate=true;/* (the ready-made chunks have it off) */m.parent?.add(t);t.updateMatrixWorld(true);t.matrixWorldAutoUpdate=false;return [m,t];});hillThere=hills.length>0;}
+  hills=use.map(m=>{const had=old.find(q=>q[0]===m);if(had)return had;const t=m.clone(false);t.name='camera-bank';t.castShadow=false;t.raycast=()=>{};t.onBeforeRender=m.onBeforeRender;t.visible=false;t.matrixAutoUpdate=false;t.matrix.elements[13]-=BANK;t.matrixWorldAutoUpdate=true;/* (the ready-made chunks have it off) */m.parent?.add(t);t.updateMatrixWorld(true);t.matrixWorldAutoUpdate=false;return [m,t];});}
  function bank(sc:{traverse(f:(o:unknown)=>void):void},on:boolean){if(on){const t=performance.now();if(!hills||t-hillsT>5000){hillsT=t;hillScan(sc);}}
   hillsOn=on;for(const [m,t] of hills??[]){t.visible=on&&m.visible&&!!m.parent;if(on)t.material=m.material;}}
  function hookDraw(cam0:Cam){type Hook=(this:unknown,r:{shadowMap?:{render:(...a:unknown[])=>unknown}},s:unknown,c:unknown,...a:unknown[])=>void;
